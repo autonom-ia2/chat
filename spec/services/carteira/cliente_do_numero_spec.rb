@@ -72,7 +72,7 @@ RSpec.describe Carteira::ClienteDoNumero, :aggregate_failures do
 
     travel(11.minutes)
     expect(cliente.confirmar(cpf: cpf, placa: 'ABC1D23')).to eq(:confirmado)
-    expect(guardada).to have_attributes(erros: 0, errou_em: nil)
+    expect(cliente.bloqueado?).to be(false)
   end
 
   it 'só aceita o CPF que este número escreveu, em texto ou ditado em áudio' do
@@ -99,7 +99,7 @@ RSpec.describe Carteira::ClienteDoNumero, :aggregate_failures do
   it 'só o outro dado: vale o CPF que este número já escreveu, e nunca o de quem ele não disse' do
     create(:carteira_apolice, account: account, dono_documento: '11144477735', placa: 'XYZ9A87')
 
-    expect(cliente.confirmar_com_o_que_ja_disse(placa: 'XYZ9A87')).to eq(:falta_cpf)
+    expect(cliente.confirmar_com_o_que_ja_disse(placa: 'XYZ9A87')).to eq(:nao_bateu)
     expect(guardada.erros).to eq(1)
     expect(cliente.confirmar_com_o_que_ja_disse(placa: '12')).to eq(:falta_cpf)
     expect(guardada.erros).to eq(1)
@@ -112,23 +112,34 @@ RSpec.describe Carteira::ClienteDoNumero, :aggregate_failures do
   end
 
   it 'tentar datas de nascimento com o CPF de outra pessoa na conversa para em cinco, também sem repetir o CPF' do
-    5.times { |n| expect(cliente.confirmar_com_o_que_ja_disse(nascimento: "1985-03-1#{n + 1}")).to eq(:falta_cpf) }
+    5.times { |n| expect(cliente.confirmar_com_o_que_ja_disse(nascimento: "1985-03-1#{n + 1}")).to eq(:nao_bateu) }
 
     expect(cliente.confirmar_com_o_que_ja_disse(nascimento: '1985-03-10')).to eq(:muitas_tentativas)
     expect(cliente.documento).to be_nil
+  end
+
+  it 'acertar um CPF não devolve as tentativas, e uma lista de CPFs na conversa não vale por nenhum' do
+    4.times { cliente.confirmar(cpf: cpf, placa: 'XYZ9A87') }
+    expect(cliente.confirmar(cpf: cpf, placa: 'ABC1D23')).to eq(:confirmado)
+    expect(guardada.erros).to eq(4)
+
+    outra = create(:conversation, account: account)
+    %w[10020030088 40050060007 11144477735 52998224725].each { |numero| escreve(numero, outra) }
+    expect(described_class.new(account, outra.contact_inbox).confirmar_com_o_que_ja_disse(placa: 'ABC1D23')).to eq(:falta_cpf)
   end
 
   it 'dois CPFs desta conversa com seguro na mesma placa: ele tem de dizer qual é o dele' do
     create(:carteira_apolice, account: account, dono_documento: '40050060007', placa: 'ABC1D23')
 
     expect(cliente.confirmar_com_o_que_ja_disse(placa: 'ABC1D23')).to eq(:falta_cpf)
+    expect(guardada).to be_nil
     expect(cliente.confirmar(cpf: cpf, placa: 'ABC1D23')).to eq(:confirmado)
   end
 
   it 'só a placa de um carro que não é daqui: não lê foto nenhuma' do
     allow(Crm::Ai::LeitorDeDocumento).to receive(:new)
 
-    expect(cliente.confirmar_com_o_que_ja_disse(placa: 'XYZ9A87')).to eq(:falta_cpf)
+    expect(cliente.confirmar_com_o_que_ja_disse(placa: 'XYZ9A87')).to eq(:nao_bateu)
     expect(Crm::Ai::LeitorDeDocumento).not_to have_received(:new)
   end
 
