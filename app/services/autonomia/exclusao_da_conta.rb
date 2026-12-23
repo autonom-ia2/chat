@@ -191,6 +191,7 @@ class Autonomia::ExclusaoDaConta # rubocop:disable Metrics/ClassLength
     ['Autonomia::Guide::Execucao', :por_conta],
     ['Autonomia::Guide::Revisao', :por_conta],
     ['Autonomia::Guide::Tarefa', :por_conta],
+    ['Autonomia::Guide::SessaoDeVoz', :por_conta],
     ['Autonomia::Guide::Conversa', :por_conta],
     ['Autonomia::Guide::Vigia', :por_conta],
     # Campanhas do WhatsApp e de anúncio.
