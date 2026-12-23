@@ -436,6 +436,34 @@ describe('avisos do Guia', () => {
       wrapper.unmount();
     });
 
+    it('tocou no aviso na primeira pergunta e depois em conversa nova: a tela fica limpa', async () => {
+      const { API, emitter, BUS_EVENTS, useAvisosDoGuia } =
+        await carregarModulos();
+      API.avisos.mockResolvedValue({ data: { avisos: [], novos: 0 } });
+      const avisos = useAvisosDoGuia();
+      await avisos.carregar();
+      const wrapper = await abrirPainel(API, {});
+      API.chat.mockReturnValue(new Promise(() => {}));
+      wrapper.getComponent({ name: 'GuideComposer' }).props('onSend')('Oi');
+      await flushPromises();
+      API.conversaAtual.mockResolvedValue({
+        data: { id: 3, turnos: [PERGUNTA, turnoDeAviso(9, 'Conexão caída.')] },
+      });
+      await chegarAviso(emitter, BUS_EVENTS, 9);
+      avisos.abrirNoAviso();
+      await flushPromises();
+
+      expect(wrapper.text()).toContain('Oi');
+
+      wrapper.getComponent({ name: 'GuideHeader' }).vm.$emit('reset');
+      await flushPromises();
+      await flushPromises();
+
+      expect(wrapper.text()).not.toContain('Oi');
+      expect(wrapper.text()).not.toContain('Conexão caída.');
+      wrapper.unmount();
+    });
+
     it('reabrir com a busca falhando não apaga a pergunta que não saiu', async () => {
       const { API, emitter, BUS_EVENTS, useAvisosDoGuia } =
         await carregarModulos();

@@ -173,12 +173,12 @@ export function useAvisosNaConversa({
   watch(pedidos, async pedido => {
     if (embutido || !showPanel.value) return;
     const conta = accountId.value;
-    const lendo = store.conversaAtual();
+    // Abrir outra conversa ou começar uma nova esvazia a que está na tela.
     let escolheuOutra = false;
     const parar = watch(
-      abrindoConversa,
-      abrindo => {
-        if (abrindo) escolheuOutra = true;
+      [abrindoConversa, () => messages.length],
+      ([abrindo, tem], [abria, tinha]) => {
+        if ((abrindo && !abria) || (tinha && !tem)) escolheuOutra = true;
       },
       { flush: 'sync' }
     );
@@ -188,7 +188,6 @@ export function useAvisosNaConversa({
     // Vale a última escolha: outra conversa, conversa nova ou o painel fechado.
     const mudou =
       escolheuOutra ||
-      Boolean(lendo && !store.conversaAtual()) ||
       !showPanel.value ||
       pedidos.value !== pedido ||
       accountId.value !== conta;
