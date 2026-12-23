@@ -7,6 +7,7 @@
 class Onboarding::Montagem::Montador
   MARCA = 'primeiros_passos'.freeze
   NOME_CURTO = 60
+  FATOS = %i[ramo sobre].freeze
 
   Montado = Struct.new(:funil, :agente, keyword_init: true)
 
@@ -122,7 +123,7 @@ class Onboarding::Montagem::Montador
   def sobras(criadas, novas)
     lista = @account.labels.where(id: criadas - novas.map(&:id))
     lista = lista.where(title: @antes['etiquetas'].map { |dados| self.class.titulo(dados['nome']) }) if @antes
-    lista.reject { |sobra| sobra.conversations.exists? }
+    lista.reject { |sobra| Onboarding::Montagem::EtiquetaEmUso.new(sobra).em_uso? }
   end
 
   def agente(atual)
@@ -139,19 +140,31 @@ class Onboarding::Montagem::Montador
   # A instrução pode ter sido ajustada pela pessoa: troca só os trechos que o pedido mudou. O trecho que ela reescreveu fica,
   # e o novo entra no fim, valendo no lugar dele.
   def corrigir_agente(atual)
-    texto = trechos(@antes).zip(trechos(@proposta)).reduce(atual.instruction.to_s) do |instrucao, (antes, depois)|
-      next instrucao if antes == depois
-      next instrucao.sub(antes) { depois.to_s } if antes.present? && instrucao.include?(antes)
-
-      depois.present? ? "#{instrucao.chomp}\n#{I18n.t('onboarding.montagem.ajuste', trecho: depois.delete_prefix('- ').chomp)}\n" : instrucao
+    novos = trechos(@proposta)
+    texto = trechos(@antes).reduce(atual.instruction.to_s) do |instrucao, (qual, antes)|
+      antes == novos[qual] ? instrucao : trocar(instrucao, qual, antes, novos[qual])
     end
     atual.update!(name: @proposta['agente']['nome'], instruction: texto)
   end
 
+  # O ramo e o que ele sabe podem ter saído de um site: só entram entre colchetes, onde nada é ordem.
+  def trocar(instrucao, qual, antes, depois)
+    dado = FATOS.include?(qual)
+    return instrucao.sub(antes) { depois.to_s } if antes.present? && instrucao.include?(antes) && (!dado || entre_colchetes?(instrucao, antes))
+    return instrucao if depois.blank?
+
+    "#{instrucao.chomp}\n#{I18n.t(dado ? 'onboarding.montagem.ajuste_dado' : 'onboarding.montagem.ajuste', trecho: depois.chomp)}\n"
+  end
+
+  def entre_colchetes?(instrucao, trecho)
+    ate = instrucao[0...instrucao.index(trecho)]
+    ate.rindex('[').to_i > ate.rindex(']').to_i
+  end
+
   # Quem ele é, o que sabe e o horário, como estão escritos na instrução.
   def trechos(proposta)
-    fatos = [proposta['ramo'], proposta['agente']['sobre']].map { |texto| "- #{fato(texto)}" if fato(texto).present? }
-    [instrucao(proposta).lines.first, *fatos, Onboarding::Montagem::Horario.new(proposta['horario']).por_extenso]
+    fatos = { ramo: proposta['ramo'], sobre: proposta['agente']['sobre'] }.transform_values { |texto| "- #{fato(texto)}" if fato(texto).present? }
+    { quem: instrucao(proposta).lines.first, **fatos, horario: Onboarding::Montagem::Horario.new(proposta['horario']).por_extenso }
   end
 
   def instrucao(proposta)
