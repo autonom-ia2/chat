@@ -36,9 +36,19 @@ module Carteira::Coberturas
 
     pediu = apolice.with_lock { marcar(apolice, agora ? NA_HORA : PERDIDA) }
     fila = agora ? AgentToolsQueue::LEITURAS_AGORA : AgentToolsQueue::LEITURAS
-    Carteira::LerCoberturasJob.set(queue: fila).perform_later(apolice.id, apolice.coberturas_do_pdf) if pediu
+    Carteira::LerCoberturasJob.set(queue: fila).perform_later(apolice.id, apolice.coberturas_do_pdf) if agora ? na_frente?(apolice) : pediu
     pediu
   end
+
+  # Com o cliente perguntando, a leitura que a rotina já tinha pedido também passa na frente, uma vez por pedido. As duas não leem
+  # ao mesmo tempo (Carteira::LerCoberturasJob), e a que chega depois encontra tudo lido.
+  def na_frente?(apolice)
+    return false unless lendo?(apolice) && apolice.coberturas_falhas.to_i < INSISTE
+
+    chave = "carteira:coberturas:agora:#{apolice.id}:#{apolice.coberturas_pedidas_em.to_i}"
+    Redis::Alfred.set(chave, 1, nx: true, ex: NA_HORA.to_i).present?
+  end
+  private_class_method :na_frente?
 
   # Pedida há pouco e ainda sem resposta: dá para dizer ao cliente que ela já vem.
   def lendo?(apolice)

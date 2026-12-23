@@ -12,6 +12,7 @@ RSpec.describe Autonomia::Agents::Operate::CoberturaLidaJob, :aggregate_failures
   end
   let(:apolice) { create(:carteira_apolice, account: account, bem: 'Carro Exemplo 2022 Placa: ABC1D23') }
   let(:pedida_em) { 1.minute.ago.to_i }
+  let!(:pergunta) { create(:message, account: account, conversation: conversa, inbox: inbox, message_type: :incoming, content: 'Cobre vidro?') }
   let(:notas) { [] }
 
   around do |example|
@@ -38,47 +39,97 @@ RSpec.describe Autonomia::Agents::Operate::CoberturaLidaJob, :aggregate_failures
     apolice.update!(coberturas: { 'linhas' => [{ 'nome' => 'Para-brisa', 'contratada' => true, 'franquia' => 'R$ 350,00' }] })
   end
 
-  def rodar(*passo) = described_class.new.perform(conversa.id, agent.id, apolice.id, pedida_em, passo.presence || [0, 0])
+  def pedido(**outros)
+    { 'agente' => agent.id, 'apolice' => apolice.id, 'pedida_em' => pedida_em, 'mensagem' => pergunta.id }.merge(outros.stringify_keys)
+  end
+
+  def passo(**outros) = described_class::COMECO.merge(outros.stringify_keys)
+
+  def rodar(contadores = {}, **outros) = described_class.new.perform(conversa.id, pedido(**outros), passo(**contadores))
 
   def falas = conversa.messages.reload.where(sender_type: 'AgentBot', private: false).pluck(:content)
 
   it 'espera a leitura terminar e volta uma vez só, falando do carro sem dizer a placa' do
-    expect { rodar }.to have_enqueued_job(described_class).with(conversa.id, agent.id, apolice.id, pedida_em, [1, 0])
+    expect { rodar }.to have_enqueued_job(described_class).with(conversa.id, pedido, passo(passada: 1))
     expect(falas).to be_empty
 
     lida!
-    2.times { rodar(1, 0) }
+    2.times { rodar }
     expect(falas).to eq(['Cobre, sim: a franquia do para-brisa é R$ 350,00.'])
     expect(notas.sole).to include('foi lida', 'Carro Exemplo 2022')
     expect(notas.sole).not_to include('ABC1D23')
+    expect(conversa.reload.bot_handoff_waiting?).to be(false)
   end
 
-  it 'a leitura que não deu certo, a que passou do prazo e a apólice que saiu: o agente avisa em vez de sumir' do
+  it 'a leitura que não deu certo: o agente avisa, e a equipe é chamada mesmo que ele esqueça o sinal' do
+    account.disable_features!('agente_so_informa')
     apolice.update!(coberturas: { 'linhas' => [] })
     rodar
-    apolice.update!(coberturas: nil, coberturas_do_pdf: apolice.pdf.blob_id)
-    described_class.new.perform(conversa.id, agent.id, apolice.id, pedida_em + 1, [described_class::PASSADAS, 0])
-    described_class.new.perform(conversa.id, agent.id, 0, pedida_em)
 
-    expect(notas.size).to eq(3)
-    expect(notas).to all(include('Não deu para ler'))
+    expect(notas.sole).to include('Não deu para ler')
+    expect(falas.size).to eq(1)
+    expect(conversa.reload.bot_handoff_waiting?).to be(true)
   end
 
-  it 'com um atendente na conversa, ninguém fala por cima' do
+  it 'a leitura que passou do prazo também tem resposta' do
+    rodar({ passada: described_class::PASSADAS })
+    expect(notas.sole).to include('Não deu para ler')
+  end
+
+  it 'a apólice que saiu da carteira também tem resposta' do
+    rodar(apolice: 0)
+    expect(notas.sole).to include('Não deu para ler')
+  end
+
+  it 'com um atendente na conversa, ou com ela encerrada, ninguém fala por cima' do
     lida!
-    conversa.update!(assignee: create(:user, account: account, role: :agent))
+    conversa.resolved!
+    expect { rodar }.not_to have_enqueued_job(described_class)
+
+    conversa.update!(status: :open, assignee: create(:user, account: account, role: :agent))
+    expect { rodar }.not_to have_enqueued_job(described_class)
+    expect(notas).to be_empty
+  end
+
+  it 'a pessoa da equipe que respondeu sem assumir a conversa também cala a volta, até enquanto a IA escreve' do
+    lida!
+    colega = create(:user, account: account)
+    resposta = Autonomia::Agents::AnswerResult.new(reply: 'Cobre.', confidence: 0.9, handoff: { should: false })
+    allow(Autonomia::Agents::Answerer).to receive(:new) do
+      create(:message, account: account, conversation: conversa, inbox: inbox, message_type: :outgoing, sender: colega)
+      instance_double(Autonomia::Agents::Answerer, answer: resposta)
+    end
+
+    rodar
+    rodar({ tentativa: 1 })
+    expect(falas).to be_empty
+    expect(conversa.reload.bot_handoff_waiting?).to be(false)
+  end
+
+  it 'o turno do cliente que já trouxe as coberturas não ganha uma segunda resposta' do
+    lida!
+    Autonomia::Agents::Tools::EventoDaCobertura.do_pedido(apolice).entregue!(conversa)
 
     expect { rodar }.not_to have_enqueued_job(described_class)
-    expect(falas).to be_empty
+    expect(notas).to be_empty
   end
 
-  it 'a IA fora do ar tenta mais uma vez e depois passa a conversa para a equipe' do
+  it 'durante a ligação com a agente de voz, espera' do
+    lida!
+    allow(Autonomia::Agents::Voz::NaLigacao).to receive(:segura?).and_return(true)
+
+    expect { rodar }.to have_enqueued_job(described_class).with(conversa.id, pedido, passo(ligacao: 1))
+    rodar({ ligacao: described_class::PASSADAS_NA_LIGACAO })
+    expect(falas.size).to eq(1)
+  end
+
+  it 'a IA que não respondeu, ou calou, tenta mais uma vez e depois passa a conversa para a equipe' do
     lida!
     a_ia_responde('')
-    expect { rodar }.to have_enqueued_job(described_class).with(conversa.id, agent.id, apolice.id, pedida_em, [0, 1])
+    expect { rodar }.to have_enqueued_job(described_class).with(conversa.id, pedido, passo(tentativa: 1))
     expect(conversa.reload.bot_handoff_waiting?).to be(false)
 
-    expect { rodar(0, 1) }.not_to have_enqueued_job(described_class)
+    expect { rodar({ tentativa: 1 }) }.not_to have_enqueued_job(described_class)
     expect(conversa.reload.bot_handoff_waiting?).to be(true)
   end
 end

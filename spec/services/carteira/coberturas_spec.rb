@@ -80,6 +80,31 @@ RSpec.describe Carteira::Coberturas, :aggregate_failures do
       expect(described_class.lendo?(apolice)).to be(true)
     end
 
+    it 'a que a rotina já pediu passa na frente quando o cliente pergunta, uma vez só, e não a que já falhou paga três vezes' do
+      described_class.pedir(apolice)
+      expect { 2.times { described_class.pedir(apolice, agora: true) } }
+        .to have_enqueued_job(Carteira::LerCoberturasJob).on_queue('leituras_agora').once
+
+      travel(1.day)
+      described_class.pedir(apolice)
+      apolice.update!(coberturas_falhas: described_class::INSISTE)
+      expect { described_class.pedir(apolice, agora: true) }.not_to have_enqueued_job
+    end
+
+    it 'duas leituras do mesmo PDF não acontecem ao mesmo tempo' do
+      described_class.pedir(apolice)
+      leituras = 0
+      allow(described_class::Ler).to receive(:new) do
+        leituras += 1
+        instance_double(described_class::Ler).tap do |leitura|
+          allow(leitura).to receive(:call) { Carteira::LerCoberturasJob.perform_now(apolice.id, apolice.coberturas_do_pdf) if leituras == 1 }
+        end
+      end
+
+      Carteira::LerCoberturasJob.perform_now(apolice.id, apolice.coberturas_do_pdf)
+      expect(leituras).to eq(1)
+    end
+
     it 'a que terminou não é pedida de novo, nem a que não achou nada' do
       described_class.pedir(apolice)
       apolice.update!(coberturas: { 'linhas' => [] })

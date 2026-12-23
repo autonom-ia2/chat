@@ -72,7 +72,8 @@ class Autonomia::Agents::Tools::Native::SegurosDoCliente < Autonomia::Agents::To
              'Batida, roubo ou guincho agora: ajude e passe na hora o telefone da assistência: o de `assistencia`, se veio (é o do ' \
              'carro da placa que ele mandou), ou o de `coberturas`; senão, use o do seu material ou o do site oficial da ' \
              'seguradora. Só chame a equipe se não achar o telefone (não invente) ou se ele pedir. ' \
-             'Cobertura e franquia: responda pelo que está em `coberturas`, dizendo o limite e a franquia quando houver. A que não ' \
+             'Cobertura e franquia: responda pelo que está em `coberturas`, dizendo o limite e a franquia quando houver, e também a ' \
+             'pergunta de cobertura que você disse que já respondia. A que não ' \
              'está lá, não deduza: diga que não achou isso na apólice e passe a pergunta para a equipe. Quando `coberturas` diz ' \
              'para consultar de novo, consulte com o número do `seguro` de que ele fala; se não souber qual é, pergunte. Ter a ' \
              'cobertura não é promessa de pagamento: quem decide cada caso é a seguradora. Parcela não está aqui: é com a equipe.'
@@ -110,7 +111,10 @@ class Autonomia::Agents::Tools::Native::SegurosDoCliente < Autonomia::Agents::To
         { 'name' => 'placa', 'type' => 'string', 'required' => false,
           'description' => 'A placa do carro que ele mandou. null se ele não mandou.' },
         { 'name' => 'seguro', 'type' => 'string', 'required' => false,
-          'description' => 'O número em `seguro`, na resposta desta consulta, do que você quer ver as coberturas. null na primeira vez.' }
+          'description' => 'O número em `seguro`, na resposta desta consulta, do que você quer ver as coberturas. null na primeira vez.' },
+        { 'name' => 'cobertura', 'type' => 'boolean', 'required' => false,
+          'description' => 'true quando ele quer saber de cobertura, franquia, limite ou assistência, ou está cobrando essa resposta. ' \
+                           'false para o resto: vencimento, preço, seguradora, socorro.' }
       ]
     end
 
@@ -169,23 +173,36 @@ class Autonomia::Agents::Tools::Native::SegurosDoCliente < Autonomia::Agents::To
     apolices = cliente.seguros
     return sem_os_seguros(cliente.bloqueado? ? :muitas_tentativas : :precisa_confirmar) if apolices.nil?
 
-    seguros = ::Carteira::SegurosParaOAgente.new(conversa.account, apolices, seguro: params['seguro'], placa: params['placa'],
-                                                                             volta: !delivery.turno_de_evento?)
+    seguros = para_o_agente(apolices)
     dele = seguros.call
     return sem_os_seguros(:sem_seguro) if dele[:seguros].empty?
 
-    com_os_seguros(dele, seguros.lendo)
+    volta_da_cobertura(seguros)
+    resposta(seguros.lendo ? :lendo : :seguros, hoje: ::Carteira::Selo.hoje(conversa.account).iso8601, **dele, **assistencia)
   end
 
-  # lendo: o seguro cuja apólice está sendo lida. O agente volta sozinho com a resposta.
-  def com_os_seguros(dele, lendo)
-    voltar_com(lendo) if lendo
-    resposta(lendo ? :lendo : :seguros, hoje: ::Carteira::Selo.hoje(conversa.account).iso8601, **dele, **assistencia)
+  # No turno da volta não se promete outra.
+  def para_o_agente(apolices)
+    ::Carteira::SegurosParaOAgente.new(conversa.account, apolices, seguro: params['seguro'], placa: params['placa'],
+                                                                   cobertura: perguntou_da_cobertura?,
+                                                                   conversa: (conversa unless delivery.turno_de_evento?))
+  end
+
+  def perguntou_da_cobertura? = params['cobertura'] == true
+
+  # A apólice está sendo lida: o agente volta sozinho com a resposta. Se já foi lida, este turno responde, e a volta não repete.
+  def volta_da_cobertura(seguros)
+    return voltar_com(seguros.lendo) if seguros.lendo
+    return if seguros.lida.nil? || !perguntou_da_cobertura? || delivery.turno_de_evento?
+
+    ::Autonomia::Agents::Tools::EventoDaCobertura.do_pedido(seguros.lida).entregue!(conversa)
   end
 
   def voltar_com(apolice)
     job = ::Autonomia::Agents::Operate::CoberturaLidaJob
-    job.set(wait: job::ESPERA).perform_later(conversa.id, agent.id, apolice.id, apolice.coberturas_pedidas_em.to_i)
+    pedido = { 'agente' => agent.id, 'apolice' => apolice.id, 'pedida_em' => apolice.coberturas_pedidas_em.to_i,
+               'mensagem' => delivery.origin_message_id }
+    job.set(wait: job::ESPERA).perform_later(conversa.id, pedido)
   end
 
   def sem_os_seguros(situacao) = resposta(situacao, **assistencia)

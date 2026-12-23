@@ -1,10 +1,10 @@
-# O AGENTE VOLTA COM A RESPOSTA DA COBERTURA (#4066). Quem enfileira é a consulta (`Native::SegurosDoCliente`), quando a apólice
-# ainda não foi lida e o agente disse ao cliente que já responde. O job espera a leitura (Carteira::LerCoberturasJob) terminar e
-# aciona um turno do agente. O cliente não fica esperando: sem leitura no prazo, o agente avisa e chama a equipe, e se nem isso ele
-# consegue, a conversa vai para a equipe.
+# O AGENTE VOLTA COM A RESPOSTA DA COBERTURA (#4066). Quem enfileira é a consulta (`Native::SegurosDoCliente`), quando o cliente
+# perguntou de cobertura, a apólice ainda não foi lida e o agente disse que já responde. O job espera a leitura
+# (Carteira::LerCoberturasJob) terminar e aciona um turno do agente. O cliente não fica esperando: sem leitura no prazo, o agente
+# avisa e chama a equipe, e se nem isso ele consegue, a conversa vai para a equipe.
 #
-# Antes de falar: o turno do cliente em curso espera; a fala já postada não se repete; com um atendente na conversa, ou com o agente
-# fora, ninguém fala por cima.
+# Antes de falar: a ligação e o turno do cliente em curso esperam, e ninguém fala por cima de quem já respondeu
+# (`EventoDaCobertura#motivo_para_calar`).
 class Autonomia::Agents::Operate::CoberturaLidaJob < ApplicationJob
   queue_as :medium
 
@@ -12,58 +12,78 @@ class Autonomia::Agents::Operate::CoberturaLidaJob < ApplicationJob
   # A leitura leva de segundos a três minutos (Carteira::Coberturas::Perguntar::TIMEOUT).
   ESPERA = 15.seconds
   PASSADAS = 20
+  # Quem espera o turno do cliente espera além do prazo da leitura.
+  PASSADAS_DO_TURNO = 40
+  # 15 minutos: a ligação que dura mais que isso não segura a resposta para sempre.
+  PASSADAS_NA_LIGACAO = 60
   TENTATIVAS = 2
+  COMECO = { 'passada' => 0, 'tentativa' => 0, 'ligacao' => 0 }.freeze
 
-  # pedida_em: o instante do pedido de leitura (`coberturas_pedidas_em`), em segundos. passo: [passada, tentativa].
-  def perform(conversa_id, agente_id, apolice_id, pedida_em, passo = [0, 0])
+  # pedido: 'agente', 'apolice', 'pedida_em' (o instante do pedido de leitura, em segundos) e 'mensagem' (a pergunta do cliente).
+  def perform(conversa_id, pedido, passo = COMECO)
     @conversa = Conversation.find_by(id: conversa_id)
     return if @conversa.nil?
 
-    passada, tentativa = passo
-    @pedido = [conversa_id, agente_id, apolice_id, pedida_em]
-    @apolice = Carteira::Apolice.find_by(id: apolice_id, account_id: @conversa.account_id)
-    evento = Autonomia::Agents::Tools::EventoDaCobertura.new(apolice_id: apolice_id, apolice: @apolice, pedida_em: pedida_em, lida: lida?)
-    return anotar('ja_publicado') if evento.publicado?(@conversa)
-    return de_novo(passada + 1, tentativa) if passada < PASSADAS && (lendo? || turno_do_cliente_em_curso?)
+    @pedido = pedido
+    @passo = passo
+    @apolice = Carteira::Apolice.find_by(id: pedido['apolice'], account_id: @conversa.account_id)
+    @evento = evento
+    motivo = @evento.motivo_para_calar(@conversa)
+    return anotar(motivo) if motivo
 
-    falar(evento, passada, tentativa)
+    espera = o_que_esperar
+    espera ? de_novo(espera) : falar
   end
 
   private
 
-  def lendo? = @apolice.present? && @apolice.pdf.attached? && @apolice.coberturas.nil?
+  def evento
+    Autonomia::Agents::Tools::EventoDaCobertura.new(apolice_id: @pedido['apolice'], apolice: @apolice, pedida_em: @pedido['pedida_em'],
+                                                    lida: lida?, mensagem_id: @pedido['mensagem'])
+  end
 
   def lida? = @apolice.present? && Carteira::Coberturas.de(@apolice).to_h['linhas'].present?
+
+  def lendo? = @apolice.present? && @apolice.pdf.attached? && @apolice.coberturas.nil?
+
+  # -> o contador que anda, ou nil quando dá para falar.
+  def o_que_esperar
+    return 'ligacao' if @passo['ligacao'] < PASSADAS_NA_LIGACAO && Autonomia::Agents::Voz::NaLigacao.segura?(@conversa)
+    return 'passada' if @passo['passada'] < PASSADAS && lendo?
+
+    'passada' if @passo['passada'] < PASSADAS_DO_TURNO && turno_do_cliente_em_curso?
+  end
 
   def turno_do_cliente_em_curso?
     Operate::TurnoEmCurso.em_curso?(@conversa.id) || Operate::FalaEmCurso.ocupada_por_outro?(@conversa.id, nil)
   end
 
-  def falar(evento, passada, tentativa)
-    vinculo = Operate.eligible_agent_inbox(@conversa.reload, iniciado_em: evento.pedida_em)
-    return anotar('inelegivel') if vinculo.nil? || vinculo.autonomia_agent_id != @pedido.second
+  def falar
+    vinculo = Operate.eligible_agent_inbox(@conversa.reload, iniciado_em: @evento.pedida_em)
+    return anotar('inelegivel') if vinculo.nil? || vinculo.autonomia_agent_id != @pedido['agente']
 
-    resultado = Operate::ResponderAoEventoDaCobertura.new(conversation: @conversa, agent_inbox: vinculo, evento: evento).perform
+    resultado = Operate::ResponderAoEventoDaCobertura.new(conversation: @conversa, agent_inbox: vinculo, evento: @evento).perform
     return anotar('falou') if resultado.status == :replied
-    return anotar(resultado.error) if %w[nao_elegivel sinal].include?(resultado.error)
-    return de_novo(passada, tentativa + 1) if tentativa + 1 < TENTATIVAS
+    return anotar(resultado.error) if resultado.error == 'nao_elegivel'
+    # O silêncio aqui também é falha: o agente prometeu a resposta.
+    return de_novo('tentativa') if @passo['tentativa'] + 1 < TENTATIVAS
 
     chamar_a_equipe(vinculo)
   end
 
-  def de_novo(passada, tentativa)
-    self.class.set(wait: ESPERA).perform_later(*@pedido, [passada, tentativa])
+  def de_novo(contador)
+    self.class.set(wait: ESPERA).perform_later(@conversa.id, @pedido, @passo.merge(contador => @passo[contador] + 1))
   end
 
   def chamar_a_equipe(vinculo)
     passou = false
     @conversa.with_lock do
-      next unless Operate.espelho_no_comando?(@conversa, vinculo)
+      next unless Operate.espelho_no_comando?(@conversa, vinculo) && @evento.motivo_para_calar(@conversa).nil?
 
       @conversa.bot_handoff!
       passou = true
     end
-    return anotar('ja_com_a_equipe') unless passou
+    return anotar('ja_atendida') unless passou
 
     Operate::EventLogger.handed_off(agent: vinculo.agent, conversation: @conversa, result: nil, reason: 'ai_unavailable')
     anotar('com_a_equipe')

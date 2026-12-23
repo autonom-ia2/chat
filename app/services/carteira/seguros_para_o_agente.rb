@@ -22,6 +22,7 @@ class Carteira::SegurosParaOAgente
   ESPACO = 4_900
   PARA_VER = 'consulte de novo com este `seguro`'.freeze
   SEM_COBERTURAS = 'não lidas: passe a pergunta para a equipe'.freeze
+  A_LER = 'ainda não lidas: se ele perguntou disso, consulte de novo com `cobertura` true'.freeze
   LENDO = 'a caminho: você responde daqui a pouco, numa outra mensagem'.freeze
   HA_MAIS_COBERTURAS = 'esta lista pode estar incompleta: o que não está aqui, diga que não conseguiu confirmar e passe para a equipe'.freeze
   E_A_DELE = 'é a que o cliente mandou; se ele não falou de outro bem, é deste seguro que ele fala'.freeze
@@ -36,15 +37,18 @@ class Carteira::SegurosParaOAgente
   def self.desde(account) = Carteira::Selo.hoje(account) - ANTIGO
 
   # O seguro cuja leitura foi pedida agora, depois do `call`. nil quando não há o que esperar.
-  attr_reader :lendo
+  # lendo: o seguro cuja apólice está sendo lida. lida: o que veio com as coberturas.
+  attr_reader :lendo, :lida
 
-  # apolices: os seguros dele (relation). volta: quem chama consegue voltar a falar com o cliente quando a leitura terminar.
-  def initialize(account, apolices, seguro: nil, placa: nil, volta: false)
+  # apolices: os seguros dele (relation). cobertura: ele perguntou de cobertura. conversa: onde o agente consegue voltar a falar
+  # quando a leitura terminar.
+  def initialize(account, apolices, seguro: nil, placa: nil, cobertura: false, conversa: nil) # rubocop:disable Metrics/ParameterLists
     @account = account
     @apolices = apolices
     @seguro = seguro.to_i
     @placa = Carteira::ClienteDoNumero.placa(placa)
-    @volta = volta
+    @cobertura = cobertura
+    @conversa = conversa
     @hoje = Carteira::Selo.hoje(account)
   end
 
@@ -101,13 +105,25 @@ class Carteira::SegurosParaOAgente
     lidas = Carteira::Coberturas.de(apolice)
     return pedir_a_leitura(apolice) if lidas.nil?
 
-    lidas['linhas'].any? ? que_cabem(lidas) : SEM_COBERTURAS
+    return SEM_COBERTURAS if lidas['linhas'].empty?
+
+    @lida = apolice
+    que_cabem(lidas)
   end
 
   def pedir_a_leitura(apolice)
     Carteira::Coberturas.pedir(apolice, agora: true)
-    @lendo = apolice if @volta && Carteira::Coberturas.lendo?(apolice)
-    @lendo ? LENDO : SEM_COBERTURAS
+    return SEM_COBERTURAS unless volta?(apolice)
+    return A_LER unless @cobertura
+
+    @lendo = apolice
+    LENDO
+  end
+
+  # Um pedido de leitura tem uma volta só: a que já saiu não é prometida de novo.
+  def volta?(apolice)
+    @conversa.present? && Carteira::Coberturas.lendo?(apolice) &&
+      !Autonomia::Agents::Tools::EventoDaCobertura.do_pedido(apolice).publicado?(@conversa)
   end
 
   # A posição que não existe não esconde as coberturas do único que vale.

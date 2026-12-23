@@ -116,18 +116,27 @@ RSpec.describe Carteira::SegurosParaOAgente, :aggregate_failures do
       expect { do_agente }.to have_enqueued_job(Carteira::LerCoberturasJob).on_queue('leituras_agora')
     end
 
-    it 'enquanto lê, só diz que já responde quem consegue voltar, e por dez minutos' do
+    it 'enquanto lê, só diz que já responde a quem perguntou de cobertura, onde consegue voltar e uma vez por leitura' do
       allow(Carteira::Coberturas).to receive(:liberada?).and_return(true)
       apolice = seguro('VALE')
       guardar_pdf_na(apolice)
-      quem_volta = described_class.new(account, dele, volta: true)
+      conversa = create(:conversation, account: account)
+      ver = ->(**opcoes) { described_class.new(account, dele, **opcoes).tap(&:call) }
+      texto = ->(**opcoes) { described_class.new(account, dele, **opcoes).call[:seguros].sole[:coberturas] }
 
-      expect(quem_volta.call[:seguros].sole[:coberturas]).to eq(described_class::LENDO)
-      expect(quem_volta.lendo).to eq(apolice)
-      expect(do_agente['VALE']).to eq(described_class::SEM_COBERTURAS)
+      expect(texto.call(cobertura: true, conversa: conversa)).to eq(described_class::LENDO)
+      expect(ver.call(cobertura: true, conversa: conversa).lendo).to eq(apolice)
+      expect(texto.call(conversa: conversa)).to eq(described_class::A_LER)
+      expect(ver.call(conversa: conversa).lendo).to be_nil
+      expect(texto.call(cobertura: true)).to eq(described_class::SEM_COBERTURAS)
 
-      apolice.reload.update!(coberturas: { 'linhas' => [] })
-      expect(described_class.new(account, dele, volta: true).call[:seguros].sole[:coberturas]).to eq(described_class::SEM_COBERTURAS)
+      evento = Autonomia::Agents::Tools::EventoDaCobertura
+      create(:message, account: account, conversation: conversa, message_type: :outgoing,
+                       content_attributes: { evento::CHAVE => evento.do_pedido(apolice.reload).marca })
+      expect(texto.call(cobertura: true, conversa: conversa)).to eq(described_class::SEM_COBERTURAS)
+
+      apolice.update!(coberturas: { 'linhas' => [{ 'nome' => 'Vidros', 'contratada' => true }] })
+      expect(ver.call(cobertura: true, conversa: conversa)).to have_attributes(lendo: nil, lida: apolice)
     end
 
     it 'na lista que não cabe, o telefone da assistência vem primeiro, mesmo sendo a última linha da apólice' do

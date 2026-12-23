@@ -13,8 +13,16 @@ class Carteira::LerCoberturasJob < ApplicationJob
   # A conta foi desligada, ou ficou sem a IA, entre o pedido e a leitura.
   discard_on Carteira::Leitor::Campos::Desligada, Carteira::Leitor::Campos::SemIa
 
+  # Uma leitura por vez de cada PDF: a da rotina e a do cliente que perguntou não são pagas as duas. A trava solta sozinha se o
+  # processo cair.
+  TRAVA = 10.minutes
+
   def perform(apolice_id, arquivo_id)
     apolice = Carteira::Apolice.find_by(id: apolice_id)
-    Carteira::Coberturas::Ler.new(apolice, arquivo_id).call if apolice
+    return if apolice.nil?
+
+    Redis::LockManager.new.with_lock("carteira:coberturas:lendo:#{apolice_id}:#{arquivo_id}", TRAVA.to_i) do
+      Carteira::Coberturas::Ler.new(apolice, arquivo_id).call
+    end
   end
 end

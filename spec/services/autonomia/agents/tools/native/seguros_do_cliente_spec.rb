@@ -148,11 +148,17 @@ RSpec.describe Autonomia::Agents::Tools::Native::SegurosDoCliente, :aggregate_fa
       guardar_pdf_na(apolice)
       volta = Autonomia::Agents::Operate::CoberturaLidaJob
 
-      expect { expect(consultar(cpf: cpf, placa: 'ABC1D23')['situacao']).to eq('lendo') }
-        .to have_enqueued_job(volta).with(conversa.id, agent.id, apolice.id, kind_of(Integer))
+      expect { expect(consultar(cpf: cpf, placa: 'ABC1D23')['situacao']).to eq('seguros') }.not_to have_enqueued_job(volta)
+      expect { expect(consultar(cobertura: true)['situacao']).to eq('lendo') }
+        .to have_enqueued_job(volta).with(conversa.id, include('agente' => agent.id, 'apolice' => apolice.id, 'pedida_em' => kind_of(Integer)))
 
       entrega = Autonomia::Agents::Tools::Delivery.new(conversation: conversa, agent_inbox: nil, evento: 'cobertura_lida', marca_do_evento: 'x')
-      expect { described_class.new(agent: agent, params: {}, delivery: entrega).call }.not_to have_enqueued_job(volta)
+      expect { described_class.new(agent: agent, params: { cobertura: true }, delivery: entrega).call }.not_to have_enqueued_job(volta)
+
+      evento = Autonomia::Agents::Tools::EventoDaCobertura.do_pedido(apolice.reload)
+      apolice.update!(coberturas: { 'linhas' => [{ 'nome' => 'Vidros', 'contratada' => true }] })
+      expect { consultar }.not_to(change { evento.motivo_para_calar(conversa) }.from(nil))
+      expect { consultar(cobertura: true) }.to change { evento.motivo_para_calar(conversa) }.to('ja_respondida')
     end
 
     it 'deixa no log a conversa e o resultado, sem nada do cliente' do
