@@ -25,6 +25,7 @@ if a[1] == 'get-parameter':
     reads = state.setdefault('reads', {{}}); reads[name] = reads.get(name, 0) + 1
     later = state.get('later', {{}}).get(name)
     value = later if later is not None and reads[name] > 1 else state['parameters'].get(name)
+    if reads[name] > state.get('fail_after', {{}}).get(name, 99): fail('ThrottlingException')
     if value is None: fail('ParameterNotFound')
     if '--query' in a: json.dump(state, open(path, 'w')); print(value); sys.exit(0)
     out({{'Parameter': {{'Value': value, 'LastModifiedDate': state['changed'].get(name, '2026-12-01T09:36:18.257000-03:00')}}}})
@@ -36,6 +37,7 @@ if '--query' in a:
 if a[1] == 'describe-instances':
     assert 'Name=instance-state-name,Values=stopped' in a and 'Name=tag:Name,Values=pref-*' in a
     only = a[a.index('--instance-ids') + 1] if '--instance-ids' in a else None
+    if only in state.get('restarted', []): out({{'Reservations': []}})
     out({{'Reservations': [{{'Instances': [i]}} for i in state['instances'] if only in (None, i['InstanceId'])]}})
 if a[1] == 'terminate-instances':
     state['terminated'].append(a[a.index('--instance-ids') + 1]); out({{}})
@@ -143,6 +145,19 @@ class GuardTest(Base):
         self.state['parameters'][P + 'previous-instance-id'] = 'i-atual'
         self.assertEqual(self.guard().returncode, 1)
         self.assertEqual(self.state['terminated'], [])
+
+    def test_read_error_between_two_machines_keeps_the_second(self):
+        # Leituras de PREVIOUS: a da lista, a da primeira máquina e a da segunda, que falha.
+        self.state['instances'] = [machine('i-velha', 90), machine('i-n2', 80)]
+        self.state['fail_after'] = {P + 'previous-instance-id': 2}
+        self.assertEqual(self.guard().returncode, 1)
+        self.assertEqual(self.state['terminated'], ['i-velha'])
+
+    def test_machine_restarted_after_the_list_stays(self):
+        self.state['instances'] = [machine('i-velha', 90), machine('i-n2', 80)]
+        self.state['restarted'] = ['i-velha']
+        self.assertEqual(self.guard().returncode, 0)
+        self.assertEqual(self.state['terminated'], ['i-n2'])
 
     def test_never_accepts_less_than_a_day(self):
         self.assertEqual(self.guard('cleanup', '--min-stopped-hours', '1').returncode, 2)
