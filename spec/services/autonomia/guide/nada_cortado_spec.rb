@@ -67,6 +67,16 @@ RSpec.describe 'Guia: nada cortado no caminho até o modelo' do
                                       pedido: 'Por quê', selecao: {}, ids: [1, 2, 3], limite: 300)
   end
 
+  def encher_o_que_ele_fez
+    conversa = Autonomia::Guide::Conversa.create!(account: conta, user: admin, titulo: 'teste')
+    Array.new(12) do |n|
+      execucao = Autonomia::Guide::Execucao.abrir(account: conta, user: admin)
+      execucao.registrar_passo(acao: 'POST labels', frase: "INICIO-FEITO#{n} #{'g' * 120} FIM-FEITO#{n}", feito: true)
+      Autonomia::Guide::Turno.abrir(conversa: conversa, pedido_id: SecureRandom.uuid, pergunta: 'faz', tela: 'home')
+                             .update!(execution_id: execucao.id)
+    end
+  end
+
   def tela_cheia
     { 'rota' => 'inbox_dashboard',
       'aberto' => Array.new(3) { |n| { 'recurso' => 'contacts', 'id' => conta.contacts.create!(name: "Aberto #{n} #{'b' * 200}").id } },
@@ -82,6 +92,7 @@ RSpec.describe 'Guia: nada cortado no caminho até o modelo' do
   it 'com tudo cheio e 100 rotas novas, memória, revisão, tela, diagnóstico e fala chegam inteiros', :aggregate_failures do
     anotacoes = encher_a_memoria
     comecar_revisao
+    encher_o_que_ele_fez
     diagnostico_com(Array.new(30) { |n| "INICIO-CAIXA#{n} #{'d' * 250} FIM-CAIXA#{n}" })
     catalogo_de(catalogo_real + rotas_novas)
     historico = Array.new(20) { |n| { role: n.even? ? 'user' : 'assistant', content: 'h' * 3_900 } }
@@ -94,11 +105,13 @@ RSpec.describe 'Guia: nada cortado no caminho até o modelo' do
     expect(anotacoes.reject { |texto| tudo.include?(texto) }).to eq([])
     expect(tudo).to include(rotas_novas.last, 'Reclamações de outubro', 'acao parar.]', 'FIM-DO-FILTRO', '(50 selecionados na tela)')
     expect(mensagens.last).to eq(['user', fala])
+    expect((4..11).reject { |n| tudo.include?("FIM-FEITO#{n} (feito)") }).to eq([])
     # O diagnóstico sai em itens inteiros e diz quantos faltaram.
     inteiros = (0...30).count { |n| tudo.include?("INICIO-CAIXA#{n} #{'d' * 250} FIM-CAIXA#{n}\n") }
     expect(inteiros).to eq(14)
     expect(tudo.scan('INICIO-CAIXA').size).to eq(inteiros)
     expect(tudo).to include("- e mais #{30 - inteiros} além destes")
+    expect(registro.diagnostico['acesso']).to eq('permissoes' => ['administrator'], 'caixas' => [], 'times' => [])
     expect(registro.diagnostico['contexto']).to include('cortes' => ['diagnostico'], 'fala' => fala.length)
   end
 

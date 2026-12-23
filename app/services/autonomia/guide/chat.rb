@@ -65,10 +65,12 @@ module Autonomia
       def perform
         return unavailable if @message.strip.blank?
 
-        # AUTO-ON async: o Guia nasce sozinho em conta elegível, mas a preparação da KB roda em job.
-        # A rota de chat nunca gera embeddings no request do usuário, evitando rack-timeout.
-        agent = medir(:agente) { ::Autonomia::Guide::Seed.ready_agent_for(@account) }
-        return (::Autonomia::Guide::Seed.ensure_async_for(@account) ? preparing : unavailable) if agent.nil?
+        @registro&.acesso = ::Autonomia::Guide::AcessoDoTurno.new(@account_user).marca
+
+        # O Guia nasce sozinho em conta elegível. Na primeira pergunta o manual é preparado aqui mesmo, em segundos: esta
+        # classe roda num job, e a pessoa recebe a resposta em vez de um "tente de novo".
+        agent = medir(:agente) { ::Autonomia::Guide::Seed.ready_agent_for(@account) || preparar_agora }
+        return sem_agente if agent.nil?
 
         # V3: se o melhor fluxo recuperado é de diagnóstico (campo `diagnostic:`), lê o ESTADO REAL da
         # conta (read-only) e injeta como contexto — o Answerer explica com base no estado, não inventa.
@@ -119,6 +121,8 @@ module Autonomia
         execucao = contexto.execucao&.resumo
         registrar_decisoes(result, diagnostics, text)
         navs = navegacoes(result)
+        falha = explicar(result.error, execucao: execucao, acao: acao) if text.blank?
+        return falha if falha
         return retido(execucao, acao: acao, navs: navs) if text.blank?
 
         # #3158 — a conferência de números só registra; a resposta não muda.
@@ -138,6 +142,35 @@ module Autonomia
       end
 
       private
+
+      # O manual ainda não existe nesta conta. Se não der agora, o `EnsureJob` continua tentando.
+      def preparar_agora
+        ::Autonomia::Guide::Seed.preparar!(@account)
+      rescue StandardError => e
+        Rails.logger.warn("[autonomia][guide][chat] preparo account=#{@account&.id} #{e.class}")
+        @falha_do_preparo = ::Autonomia::Guide::MotivoDaIa.do_preparo(e, @account)
+        @preparando = @falha_do_preparo.nil? && ::Autonomia::Guide::Seed.ensure_async_for(@account)
+        nil
+      end
+
+      def sem_agente
+        return preparing if @preparando
+
+        explicar(@falha_do_preparo || ::Autonomia::Guide::MotivoDaIa.sem_chave(@account)) || unavailable
+      end
+
+      # Sem crédito, chave recusada ou conta sem chave (#4082, termo 1.6): o Guia diz o motivo e leva a quem resolve. O que
+      # ele já fez no turno vai junto. Nil quando a falha não é dessas.
+      def explicar(motivo, execucao: nil, acao: nil)
+        resposta = ::Autonomia::Guide::MotivoDaIa.resposta(motivo, account: @account, account_user: @account_user)
+        return if resposta.nil?
+
+        @registro&.sem_resposta(motivo)
+        navs = [resposta[:navigation]].compact
+        Result.new(text: resposta[:text], navigation: navs.first, navigations: navs, grounded: false, confidence: nil,
+                   available: true, escalate: false, execucao: execucao, acao: acao,
+                   graficos: @contexto&.graficos.presence, revisao: @contexto&.revisao)
+      end
 
       # #4082 — o tempo da etapa vai para o registro do pedido. Sem registro (bateria, specs), só roda o bloco.
       def medir(etapa, &) = @registro ? @registro.medir(etapa, &) : yield
@@ -201,7 +234,8 @@ module Autonomia
         @registro.decidir(
           fluxos: Array(result.used_knowledge), check: diagnostics&.dig(:check), confianca: result.confidence,
           grounded: result.answered_from_knowledge == true, escalate: result.handoff.to_h[:should] == true,
-          retido: text.blank?, resposta_retida: result.raw_reply, telas: contexto.telas, artigos: contexto.artigos,
+          retido: text.blank? && ::Autonomia::Guide::MotivoDaIa::TODOS.exclude?(result.error),
+          resposta_retida: result.raw_reply, telas: contexto.telas, artigos: contexto.artigos,
           execution_id: contexto.execucao&.id
         )
       end
@@ -288,8 +322,9 @@ module Autonomia
       end
 
       def preparing
+        @registro&.sem_resposta('preparando')
         Result.new(
-          text: 'Estou preparando o Guia da Plataforma para esta conta. Tente novamente em alguns instantes.',
+          text: I18n.t('autonomia.guide.preparando'),
           navigation: nil, grounded: false, confidence: nil, available: true, escalate: false, graficos: nil
         )
       end

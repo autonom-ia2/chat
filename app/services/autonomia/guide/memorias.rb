@@ -6,7 +6,8 @@
 # tem o próprio limite: as anotações, na gravação (`Memoria`); a tela, em `Tela`; o diagnóstico, aqui.
 #
 # - `antes`: o que muda pouco (catálogo, empresa, pessoa). Vai antes do histórico e entra no prefixo em cache;
-# - `fatos`: o que muda a cada pergunta (perfil, tela, revisão, diagnóstico). Vai logo antes da data e da fala;
+# - `fatos`: o que muda a cada pergunta (quem fala, tela, o que está em andamento, o que ele já fez, revisão,
+#   diagnóstico). Vai logo antes da data e da fala;
 # - `fala`: sempre por último, sozinha na mensagem.
 #
 # Tudo aqui é dado, nunca ordem.
@@ -60,7 +61,8 @@ class Autonomia::Guide::Memorias
   end
 
   def do_momento
-    @do_momento ||= { 'cabecalho' => cabecalho, 'tela' => tela.strip, 'revisao' => revisao.strip, 'diagnostico' => diagnostico.to_s }
+    @do_momento ||= { 'cabecalho' => cabecalho, 'tela' => tela.strip, 'em_andamento' => do_estado(EmAndamento), 'feitos' => do_estado(Feitos),
+                      'revisao' => revisao.strip, 'diagnostico' => diagnostico.to_s }
   end
 
   # O MAPA do que as ferramentas alcançam, para o modelo saber o que pedir. Sai do roteador: nasce completo e cresce
@@ -84,6 +86,14 @@ class Autonomia::Guide::Memorias
     texto = medir(:tela) { lida.bloco }
     @contexto.registro&.ver_tela(lida.registro)
     texto
+  end
+
+  # Falhou a leitura, a pergunta segue sem o bloco: lembrar do que fez ajuda, mas não pode calar o Guia.
+  def do_estado(classe)
+    classe.new(account: @contexto.account, user: @contexto.user).bloco.to_s
+  rescue ActiveRecord::ActiveRecordError => e
+    Rails.logger.error("[autonomia][guide][memorias] #{classe} account=#{@contexto.account&.id} #{e.class}")
+    ''
   end
 
   # #3158 (B8b) — a revisão de conversas desta pessoa que ainda está lendo (#3143).

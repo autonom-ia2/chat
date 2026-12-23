@@ -84,6 +84,17 @@ pt_BR:
       missing_param: 'Para isso eu preciso saber qual %{campo}.'
       no_description: 'Não consegui explicar o que ia fazer, então não vou fazer.'
       irreversible: 'Isto apaga o registro e não tem volta.'
+      preparando: 'Ainda estou me preparando para esta conta. Leva poucos minutos: me pergunte de novo daqui a pouco.'
+      conectar_ia: 'Conectar a IA da conta'
+      ia_sem_credito:
+        resolve: 'Acabou o crédito da conta de vocês na OpenAI, e é ele que me faz responder. [Coloque crédito na OpenAI](%{link}) e me pergunte de novo.'
+        avisar: 'Acabou o crédito da conta de vocês na OpenAI, e é ele que me faz responder. Peça ao administrador para colocar crédito e, depois, me pergunte de novo.'
+      ia_chave_invalida:
+        resolve: 'A OpenAI desconectou a IA da conta, e sem ela eu não consigo responder. Toque no botão abaixo, conecte a IA de novo e me faça a pergunta outra vez.'
+        avisar: 'A OpenAI desconectou a IA da conta, e sem ela eu não consigo responder. Peça ao administrador para conectar a IA de novo e, depois, me faça a pergunta outra vez.'
+      ia_sem_chave:
+        resolve: 'A IA da conta está desconectada, e sem ela eu não consigo responder. Toque no botão abaixo, conecte a IA e me faça a pergunta outra vez.'
+        avisar: 'A IA da conta está desconectada, e sem ela eu não consigo responder. Peça ao administrador para conectar a IA e, depois, me faça a pergunta outra vez.'
       already_done: 'Isto já foi feito. Não vou fazer de novo.'
       in_progress: 'Isto já está sendo feito. Espere um instante.'
       file:
