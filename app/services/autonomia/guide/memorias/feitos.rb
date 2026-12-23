@@ -66,7 +66,7 @@ class Autonomia::Guide::Memorias::Feitos
     turnos = ::Autonomia::Guide::Turno.de(@account, @user).where(created_at: JANELA.ago..).where.not(acao_estado: nil)
     turnos.order(created_at: :desc).limit(MAX_ITENS).map do |turno|
       feita = turno.acao_estado == ::Autonomia::Guide::Turno::ACAO_FEITA
-      Feito.new(turno.updated_at, turno.frase_da_acao,
+      Feito.new(turno.updated_at, @linha.frase_da_acao(turno),
                 feita ? 'a pessoa confirmou no cartão, e foi feito' : 'a pessoa confirmou no cartão, e não deu certo')
     end
   end

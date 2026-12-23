@@ -7,4 +7,9 @@ class Autonomia::Guide::Memorias::Linha
   def montar(quando, frase, limite)
     "- #{quando.in_time_zone(@fuso).strftime('%d/%m %H:%M')} #{frase.to_s.squish.truncate(limite)}"
   end
+
+  # O que a ação do cartão faz, na frase que a pessoa leu (`Acoes#descrever`).
+  def frase_da_acao(turno)
+    turno.acao.to_h.dig('descricao', 'frase')
+  end
 end

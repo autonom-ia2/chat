@@ -50,6 +50,6 @@ class Autonomia::Guide::Memorias::EmAndamento
                                      .order(created_at: :desc).first
     return [] if turno.nil? || turno.acao_estado.present?
 
-    ["#{@linha.montar(turno.created_at, turno.frase_da_acao, MAX_ITEM)} (você propôs no cartão, e ela ainda não confirmou: não foi feito)"]
+    ["#{@linha.montar(turno.created_at, @linha.frase_da_acao(turno), MAX_ITEM)} (você propôs no cartão, e ela ainda não confirmou: não foi feito)"]
   end
 end

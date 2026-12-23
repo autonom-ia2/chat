@@ -67,9 +67,16 @@ class Autonomia::Guide::Conversa < ApplicationRecord
   end
 
   def com_juntas(turno, juntas)
-    return turno.mensagens if juntas.blank? || turno.aviso_id
+    return mensagens_de(turno) if juntas.blank? || turno.aviso_id
 
     falas = (juntas + [turno]).sort_by { |t| [t.created_at, t.id] }.map { |t| { role: 'user', content: t.pergunta } }
-    falas + turno.mensagens.drop(1)
+    falas + mensagens_de(turno).drop(1)
+  end
+
+  # O Guia que só disse por que não respondeu (`Registro#sem_resposta`) fica sem fala: resolvido o motivo, a frase faria o
+  # modelo achar que a IA da conta continua sem crédito.
+  def mensagens_de(turno)
+    sem_resposta = turno.diagnostico.is_a?(Hash) && turno.diagnostico['sem_resposta'].present?
+    sem_resposta ? turno.mensagens.first(1) : turno.mensagens
   end
 end
