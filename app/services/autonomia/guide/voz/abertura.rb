@@ -27,7 +27,7 @@ class Autonomia::Guide::Voz::Abertura
   def guardar(aberta)
     tentou = false
     begin
-      ::Autonomia::Guide::SessaoDeVoz.transaction(requires_new: true) { [tirar_as_antigas, criar(aberta)].reverse }
+      ::Autonomia::Guide::SessaoDeVoz.transaction(requires_new: true) { trocar(aberta) }
     rescue ActiveRecord::RecordNotUnique
       raise if tentou
 
@@ -36,6 +36,21 @@ class Autonomia::Guide::Voz::Abertura
     end
   end
 
+  # A pessoa pode ter saído da conta enquanto a OpenAI respondia. O vínculo é relido com trava, a mesma linha que a saída
+  # apaga: ou a saída encontra esta sessão aberta, ou ela já nasce para ser encerrada, e a tela não a recebe.
+  #
+  # As travas vêm antes das sessões, na ordem da saída (vínculo, conversa, sessão). Ao contrário, as duas se esperariam.
+  def trocar(aberta)
+    return [criar(aberta, status: ::Autonomia::Guide::SessaoDeVoz::ENCERRANDO, motivo: 'saiu_da_conta'), []] unless membro?
+
+    # A conversa escrita pode ter sido apagada nesse meio-tempo.
+    conversa_id = ::Autonomia::Guide::Conversa.lock.where(id: @conversa&.id).pick(:id)
+    antigas = tirar_as_antigas
+    [criar(aberta, conversation_id: conversa_id), antigas]
+  end
+
+  def membro? = AccountUser.lock.where(account_id: @account.id, user_id: @user.id).pick(:id).present?
+
   def tirar_as_antigas
     abertas = ::Autonomia::Guide::SessaoDeVoz.abertas.where(user_id: @user.id)
     ids = abertas.pluck(:id)
@@ -43,14 +58,9 @@ class Autonomia::Guide::Voz::Abertura
     ids
   end
 
-  # A pessoa pode ter saído da conta enquanto a OpenAI respondia. O vínculo é relido com trava, a mesma linha que a saída
-  # apaga: ou a saída encontra esta sessão aberta, ou ela já nasce para ser encerrada, e a tela não a recebe.
-  def criar(aberta)
-    membro = AccountUser.lock.where(account_id: @account.id, user_id: @user.id).pick(:id)
-    sessao = ::Autonomia::Guide::SessaoDeVoz.new(account: @account, user: @user, conversa: @conversa, sessao_id: aberta.id,
-                                                 modelo: ::Autonomia::Guide::Voz::SessaoLive::MODELO,
-                                                 origem_da_chave: aberta.origem_da_chave.to_s, batimento_em: Time.current)
-    sessao.assign_attributes(status: ::Autonomia::Guide::SessaoDeVoz::ENCERRANDO, motivo: 'saiu_da_conta') if membro.nil?
-    sessao.tap(&:save!)
+  def criar(aberta, **atributos)
+    ::Autonomia::Guide::SessaoDeVoz.create!(atributos.merge(account: @account, user: @user, sessao_id: aberta.id,
+                                                            modelo: ::Autonomia::Guide::Voz::SessaoLive::MODELO,
+                                                            origem_da_chave: aberta.origem_da_chave.to_s, batimento_em: Time.current))
   end
 end

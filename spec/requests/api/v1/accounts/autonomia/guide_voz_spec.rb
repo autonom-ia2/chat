@@ -88,14 +88,27 @@ RSpec.describe 'Guia da Plataforma — conversa por voz', type: :request do
   end
 
   it 'não entrega a voz a quem saiu da conta enquanto ela abria', :aggregate_failures do
+    conversa = Autonomia::Guide::Conversa.create!(account: account, user: dona, titulo: 'Funil')
     allow(live).to receive(:abrir) do
-      account.account_users.find_by(user: dona).delete
+      account.account_users.find_by(user: dona).destroy!
       Autonomia::Guide::Voz::SessaoLive::Aberta.new(id: 'live_9', sdp: 'volta', origem_da_chave: :hook)
     end
 
-    expect { abrir }.to have_enqueued_job(Autonomia::Guide::EncerrarVozJob)
+    expect { abrir(conversa_id: conversa.id) }.to have_enqueued_job(Autonomia::Guide::EncerrarVozJob).once
     expect(response).to have_http_status(:service_unavailable)
     expect(Autonomia::Guide::SessaoDeVoz.find_by(sessao_id: 'live_9')).to have_attributes(status: 'encerrando', motivo: 'saiu_da_conta')
+  end
+
+  it 'abre mesmo que a conversa escrita tenha sido apagada nesse meio-tempo', :aggregate_failures do
+    conversa = Autonomia::Guide::Conversa.create!(account: account, user: dona, titulo: 'Funil')
+    allow(live).to receive(:abrir) do
+      conversa.delete
+      Autonomia::Guide::Voz::SessaoLive::Aberta.new(id: 'live_9', sdp: 'volta', origem_da_chave: :hook)
+    end
+    id = abrir(conversa_id: conversa.id)
+
+    expect(response).to have_http_status(:created)
+    expect(sessao(id).conversation_id).to be_nil
   end
 
   it 'responde 503 quando a OpenAI não abre, para a tela seguir por escrito', :aggregate_failures do

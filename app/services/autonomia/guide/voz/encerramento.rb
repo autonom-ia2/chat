@@ -18,14 +18,20 @@ class Autonomia::Guide::Voz::Encerramento
     @sessao = sessao
   end
 
-  # Um processo por vez fala com a OpenAI: o segundo ouviria "não existe mais" e gravaria a estimativa no lugar do tempo
-  # real que o primeiro acabou de receber. Levanta `FimDaSessao::Falhou` quando a OpenAI não respondeu, ou outro processo
-  # está nisso: quem chama tenta de novo.
-  def perform
-    travou = Redis::LockManager.new.with_lock("autonomia:guide:voz:#{@sessao.id}", TRAVA) do
-      encerrar if @sessao.reload.encerrando?
+  # Levanta `FimDaSessao::Falhou` quando a OpenAI não respondeu: quem chama tenta de novo.
+  def perform = um_por_vez { encerrar }
+
+  # A OpenAI não respondeu nenhuma vez: fecha com o que o servidor sabe.
+  def desistir = um_por_vez { fechar }
+
+  private
+
+  # O segundo processo ouviria "não existe mais" e gravaria a estimativa no lugar do tempo real que o primeiro acabou de
+  # receber. Ele sai sem fazer nada: se o primeiro cair no meio, a varredura volta a esta sessão.
+  def um_por_vez
+    Redis::LockManager.new.with_lock("autonomia:guide:voz:#{@sessao.id}", TRAVA) do
+      yield if @sessao.reload.encerrando?
     end
-    raise ::Autonomia::Guide::Voz::FimDaSessao::Falhou, 'outro_processo' unless travou
   end
 
   # O tempo real, se já foi lido; senão, o relógio.
@@ -39,8 +45,6 @@ class Autonomia::Guide::Voz::Encerramento
       cobrar(segundos) if gravou == 1
     end
   end
-
-  private
 
   # O tempo real é gravado antes da cobrança: se ela falhar, a próxima tentativa não o perde.
   def encerrar

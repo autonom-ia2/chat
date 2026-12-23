@@ -61,11 +61,16 @@ RSpec.describe Autonomia::Guide::EncerrarVozJob do
     expect(fim).to have_received(:segundos).once
   end
 
-  it 'espera quando outro processo já está encerrando' do
-    allow(fim).to receive(:segundos)
-    Redis::LockManager.new.with_lock("autonomia:guide:voz:#{sessao.id}", 30.seconds) { described_class.perform_now(sessao.id) }
+  it 'deixa com o processo que já está encerrando, sem estimar nem cobrar', :aggregate_failures do
+    allow(fim).to receive(:segundos).and_return(nil)
+    Redis::LockManager.new.with_lock("autonomia:guide:voz:#{sessao.id}", 30.seconds) do
+      perform_enqueued_jobs { described_class.perform_later(sessao.id) }
+      Autonomia::Guide::Voz::Encerramento.new(sessao).desistir
+    end
 
     expect(fim).not_to have_received(:segundos)
+    expect(sessao.reload).to have_attributes(status: 'encerrando', segundos: 0)
+    expect(cobrancas.count).to eq(0)
   end
 
   it 'não mexe na voz que está aberta', :aggregate_failures do
