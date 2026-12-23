@@ -29,6 +29,7 @@ class Carteira::Trazer::SeguroDaLinha
   end
 
   def initialize(importacao, colunas)
+    @importacao = importacao
     @colunas = colunas
     @tipos = Carteira::Trazer::TipoDoRamo.new(importacao)
     @gravador = Carteira::Guardar.new(importacao.account, origem: ORIGEM, user: importacao.user, importacao: importacao,
@@ -50,7 +51,7 @@ class Carteira::Trazer::SeguroDaLinha
 
     dados = lido.atributos.merge(tipo: @tipos.de(lido.ramo), ramo_original: lido.ramo)
     guardado = @gravador.call(dados, contato: contato, empresa: segurada(dados[:tipo], empresa))
-    Carteira::SoPeloEmail.conferir(guardado, telefone: telefone)
+    Carteira::SoPeloEmail.conferir(guardado, fonte: @importacao, telefone: telefone)
     guardado.apolice unless guardado.situacao == Carteira::Guardar::CANCELADA
   end
 

@@ -218,11 +218,13 @@ RSpec.describe Carteira::ClienteDoNumero, :aggregate_failures do
       let(:da_lista) { create(:carteira_apolice, account: account, contact: pessoa, dono_documento: nil, placa: nil) }
       let(:vinculo) { create(:contact_inbox, contact: pessoa, inbox: oficial, source_id: '5511987654321') }
 
+      let(:lote) { create(:carteira_leitura, account: account) }
+
       def quem = described_class.new(account, vinculo)
 
       def trazido(situacao, telefone, documento: nil)
         resultado = Carteira::Guardar::Resultado.new(apolice: da_lista, situacao: situacao)
-        Carteira::SoPeloEmail.conferir(resultado, telefone: telefone, documento: documento)
+        Carteira::SoPeloEmail.conferir(resultado, fonte: lote, telefone: telefone, documento: documento)
       end
 
       before { da_lista.eventos.create!(tipo: 'chegou_planilha', quando: Time.current, valores: { arquivo: 'lista.xlsx' }) }
@@ -243,6 +245,9 @@ RSpec.describe Carteira::ClienteDoNumero, :aggregate_failures do
 
           trazido('igual', telefone, documento: documento)
           expect(quem.seguros).to contain_exactly(da_lista)
+
+          Carteira::SoPeloEmail.desfazer(lote)
+          expect(quem.seguros).to be_nil
         end
       end
 
@@ -252,6 +257,14 @@ RSpec.describe Carteira::ClienteDoNumero, :aggregate_failures do
           trazido(situacao, nil)
           expect(quem.seguros).to contain_exactly(outro)
         end
+      end
+
+      it 'chegou à ficha sem telefone: o telefone que ela ganha depois não basta' do
+        pessoa.update!(phone_number: nil)
+        trazido('nova', nil)
+        pessoa.update!(phone_number: '+5511987654321')
+
+        expect(quem.seguros).to be_nil
       end
 
       it 'com o CPF que está na ficha, aparece' do
