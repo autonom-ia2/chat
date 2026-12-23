@@ -29,7 +29,7 @@ module Autonomia::Agents::Tools::Native::SeguroGarantia::ParametrosDaGarantia
     opcional('numero_de_quem_pede', 'string', 'Só quando a outra parte do processo é uma pessoa: o número da casa dela; sem número, "SN".'),
     opcional('numero_do_documento', 'string', 'O número do edital, do contrato ou do processo. O do processo judicial, só ele e inteiro, com ' \
                                               'os 20 dígitos, sem a vara. Na fiscal antecipatória, o do processo administrativo do débito, ' \
-                                              'que é o que a apólice cita; sem ele, o da ação que já existe.'),
+                                              'só o número, que é o que a apólice cita; sem ele, o da ação que já existe.'),
     opcional('numero_anterior', 'string', 'No executante, no adiantamento e nos processos (menos o recursal), quando esta mesma garantia já ' \
                                           'foi cotada com outro número e agora saiu o definitivo (o do contrato, no lugar do da ' \
                                           'licitação; o do processo judicial, no lugar do administrativo): o número usado antes. ' \

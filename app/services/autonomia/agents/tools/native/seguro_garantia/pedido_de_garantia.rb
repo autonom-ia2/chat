@@ -111,10 +111,14 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::PedidoDeGarantia
   end
 
   # A mesma garantia do contrato com o número de antes, quando ela já foi cotada com o da licitação ou do processo e o do contrato saiu;
-  # nil sem ele. Nas judiciais, o do processo administrativo ou um provisório (#4061). Na licitação não: outro número é outro edital.
+  # nil sem ele. Nas judiciais, o do processo administrativo ou um provisório, com qualquer `outra_garantia` (#4061). Na licitação não:
+  # outro número é outro edital.
   def identidade_anterior
     anterior = texto('numero_anterior')
-    identidade.merge('numero' => numero_comparavel(anterior)) if anterior && (DE_CONTRATO.include?(modalidade) || judicial?)
+    return if anterior.nil?
+    return identidade_do_processo.merge('numero' => numero_comparavel(anterior)) if judicial?
+
+    identidade.merge('numero' => numero_comparavel(anterior)) if DE_CONTRATO.include?(modalidade)
   end
 
   def numero_anterior = (texto('numero_anterior') if identidade_anterior)

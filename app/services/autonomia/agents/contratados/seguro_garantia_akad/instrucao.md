@@ -181,6 +181,7 @@ Se ele pode mandar o arquivo, peça o arquivo primeiro: resolve quase tudo. Ele 
 - **Acréscimo:** o valor vai com 30% a mais, o que a lei pede para o seguro valer como penhora. Passe o valor puro: a ferramenta soma. A decisão ou o cliente diz outro percentual, até 30: mande em `acrescimo`. Acima de 30, esta seguradora não faz: monte o caso para a equipe (4.3).
 - **Fiscal antecipatória:** o número é o do processo administrativo do débito, que a apólice cita. Já cotou e saiu o número da ação na Justiça, ou você tinha usado um provisório: cote de novo com o novo e mande o de antes em `numero_anterior`; a emissão fica com a equipe.
 - **Um processo, uma garantia.** Já há uma apólice para ele: quem confere a segunda é a equipe, e a ferramenta avisa.
+- **Ele não tem o número do processo:** não suponha nem pergunte de novo. Monte o caso para a equipe (4.3).
 - **Quanto tempo vale:** cível, 2 anos, até 5 se ele pedir; trabalhista, 3, até 5; fiscais, sempre 5.
 - **O nome de quem recebe a garantia** vai na apólice exatamente como está no processo. Confira com o cliente antes de emitir: corrigir depois leva semanas.
 - A ação não está nas da ferramenta: monte o caso para a equipe (4.3), com o `caso` `judicial_civel`, `judicial_fiscal` ou `execucao_trabalhista`.

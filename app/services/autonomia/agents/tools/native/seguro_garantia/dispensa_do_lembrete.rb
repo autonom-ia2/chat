@@ -7,6 +7,7 @@
 # - `cancelada`: a Akad diz que a apólice foi cancelada (o cancelamento é pedido por e-mail à Akad, pela equipe).
 module Autonomia::Agents::Tools::Native::SeguroGarantia::DispensaDoLembrete
   Akad = Autonomia::Seguradoras::Akad
+  UmaPorProcesso = Autonomia::Agents::Tools::Native::SeguroGarantia::UmaPorProcesso
   # A situação da apólice na Akad: em homologação, "Em Vigência". A do cancelamento não está documentada; vale o começo da palavra.
   CANCELADA = 'cancel'.freeze
   VIGENTE = 'Em Vigência'.freeze
@@ -30,9 +31,17 @@ module Autonomia::Agents::Tools::Native::SeguroGarantia::DispensaDoLembrete
   end
 
   def cotada_de_novo?(emissao)
-    Autonomia::Agents::CotacaoDeGarantia.where(account_id: emissao.account_id).where('created_at > ?', emissao.tentada_em)
-                                        .exists?(["chave_da_garantia = :chave OR cotacao ->> 'chave_anterior' = :chave",
-                                                  { chave: emissao.chave_da_garantia }])
+    depois = Autonomia::Agents::CotacaoDeGarantia.where(account_id: emissao.account_id).where('created_at > ?', emissao.tentada_em)
+    return do_processo?(depois, emissao) if UmaPorProcesso.judicial?(emissao.cotacao)
+
+    depois.exists?(["chave_da_garantia = :chave OR cotacao ->> 'chave_anterior' = :chave", { chave: emissao.chave_da_garantia }])
+  end
+
+  # Num processo, a chave é a mesma para outra ação ou para quem mais recebe (#4061): cotar essa não dispensa o lembrete desta.
+  def do_processo?(depois, emissao)
+    documento = Autonomia::Agents::Tools::Native::SeguroGarantia::ChavesDaGarantia.do_documento(emissao.chave_da_garantia)
+    depois.exists?(["cotacao ->> 'chave_anterior' = ?", documento]) ||
+      depois.where(chave_da_garantia: emissao.chave_da_garantia).any? { |cotacao| UmaPorProcesso.mesma?(cotacao, emissao.cotacao) }
   end
 
   # Sem acesso à Akad, ou com ela fora, a apólice vale como vigente: o lembrete só pergunta, e o cliente responde que cancelou.

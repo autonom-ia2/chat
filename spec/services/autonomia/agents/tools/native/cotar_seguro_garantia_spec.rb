@@ -409,12 +409,25 @@ RSpec.describe Autonomia::Agents::Tools::Native::CotarSeguroGarantia do
       stub_akad(ordem: ordem)
 
       ['5001234-56.2026', '5001234-56.2026.4.03.6100, 1ª Vara', 'a distribuir'].each do |numero|
-        expect(cotar(judicial('execucao_fiscal', numero_do_documento: numero))).to end_with(described_class::TEXTO_DO_PROCESSO)
-        expect(cotar(recursal(numero_do_documento: numero))).to end_with(described_class::TEXTO_DO_PROCESSO)
+        expect(cotar(judicial('execucao_fiscal', numero_do_documento: numero))).to include(described_class::TEXTO_DO_PROCESSO, 'caso judicial_fiscal')
+        expect(cotar(recursal(numero_do_documento: numero))).to include(described_class::TEXTO_DO_PROCESSO, 'caso outra')
       end
-      expect(cotar(judicial('civel', numero_do_documento: nil))).to end_with('nunca inventado.')
-      expect(cotar(judicial('fiscal_antecipatoria', numero_do_documento: 'a distribuir'))).to include('numero_do_documento')
+      # Quem não tem o número não fica preso na pergunta.
+      expect(cotar(judicial('civel', numero_do_documento: nil))).to include('chame montar_caso_garantia com caso judicial_civel')
+      expect(cotar(judicial('fiscal_antecipatoria', numero_do_documento: 'a distribuir')))
+        .to include(described_class::TEXTO_DO_ADMINISTRATIVO, 'caso judicial_fiscal')
+      expect(cotar(licitacao(numero_do_documento: nil))).not_to include('processo')
       expect(ordem).to be_empty
+    end
+
+    it 'o número do processo vai na apólice só ele, no formato da Justiça' do
+      pedidos = stub_akad
+
+      cotar(judicial('civel', numero_do_documento: '50012345620264036100 da Vara Cível de Campinas'))
+
+      corpo = nil
+      expect(pedidos[:cotacao].with { |pedido| corpo = JSON.parse(pedido.body) }).to have_been_requested.once
+      expect(corpo['PolicyData']).to include('ContractName' => '5001234-56.2026.4.03.6100')
     end
 
     it 'a fiscal antecipatória aceita o número do processo administrativo' do
@@ -432,6 +445,28 @@ RSpec.describe Autonomia::Agents::Tools::Native::CotarSeguroGarantia do
         .to include('emissao' => 'precisa_da_equipe')
       expect(cotacoes.order(:id).map(&:vencida?)).to eq([true, false])
       expect(cotacoes.order(:id).last.cotacao['garantia']).to include('numero_trocado' => true, 'numero_anterior' => '10880.123456/2026-11')
+    end
+
+    it 'saiu o número, e o modelo deu outro nome à garantia: a troca vale do mesmo jeito', :aggregate_failures do
+      stub_akad
+      cotar(judicial('fiscal_antecipatoria', numero_do_documento: '10880.123456/2026-11', cda: nil))
+
+      expect(cotar(judicial('execucao_fiscal', numero_anterior: '10880.123456/2026-11', outra_garantia: 'execução fiscal'), entrega: novo_turno))
+        .to include('emissao' => 'precisa_da_equipe')
+      expect(cotacoes.order(:id).map(&:vencida?)).to eq([true, false])
+      expect(cotacoes.order(:id).last.cotacao['garantia']).to include('numero_trocado' => true)
+    end
+
+    it 'a mesma CDA com outro número de processo, sem o modelo ligar os dois: a emissão fica com a equipe, noutra conversa também',
+       :aggregate_failures do
+      stub_akad
+      expect(cotar(judicial('fiscal_antecipatoria', numero_do_documento: '10880.123456/2026-11'))).not_to have_key('emissao')
+
+      outra = create(:conversation, account: account, assignee: nil)
+      noutra = Autonomia::Agents::Tools::Delivery.new(conversation: outra, agent_inbox: nil)
+      expect(cotar(judicial('execucao_fiscal', cda: '80 2 26 000123-45'), entrega: noutra)).to include('emissao' => 'precisa_da_equipe')
+      expect(cotar(judicial('execucao_fiscal', numero_do_documento: '5009999-56.2026.4.03.6100', cda: '80.2.26.000999-45'), entrega: noutra))
+        .not_to have_key('emissao')
     end
 
     it 'o acréscimo conta no que a empresa tem liberado: 20 mil com 30% não cabem em 25 mil', :aggregate_failures do
@@ -636,9 +671,10 @@ RSpec.describe Autonomia::Agents::Tools::Native::CotarSeguroGarantia do
     end
 
     # #4061: um processo tem uma garantia judicial. Cada diferença destas já deu a segunda apólice ao mesmo processo.
-    it 'judicial: a mesma com outra modalidade, outra ação, outro CNPJ de quem recebe ou o número escrito de outro jeito' do
+    it 'judicial: a mesma com outra modalidade, outra ação, outro CNPJ de quem recebe, a filial ou o número escrito de outro jeito' do
       iguais = [judicial('execucao_fiscal'), judicial('execucao_fiscal', acao: 'anulatoria'), judicial('fiscal_antecipatoria', acao: 'anulatoria'),
                 judicial('civel'), judicial('trabalhista', documento_de_quem_pede: AkadGarantia::ORGAO),
+                judicial('civel', cnpj_da_empresa: '12345678000276'),
                 judicial('civel', numero_do_documento: 'Processo nº 50012345620264036100')]
 
       expect(iguais.map { |argumentos| chave(argumentos) }.uniq.size).to eq(1)

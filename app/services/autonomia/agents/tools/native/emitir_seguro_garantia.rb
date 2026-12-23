@@ -88,7 +88,7 @@ class Autonomia::Agents::Tools::Native::EmitirSeguroGarantia < Autonomia::Agents
 
   def com_a_equipe?
     cotacao.cotacao['garantia'].to_h.values_at(*SeguroGarantia::ResumoDaGarantia::COM_A_EQUIPE).any? ||
-      SeguroGarantia::CotacaoDaGarantia.trocada?(cotacao)
+      SeguroGarantia::CotacaoDaGarantia.trocada?(cotacao) || SeguroGarantia::UmaPorProcesso.com_a_equipe?(cotacao)
   end
 
   # Com duas garantias na conversa, o número trocado pelo modelo emitiria a que o cliente não aceitou.
@@ -190,7 +190,7 @@ class Autonomia::Agents::Tools::Native::EmitirSeguroGarantia < Autonomia::Agents
   def emitida(resultado)
     Autonomia::Agents::Contratados::AcompanharGarantiaJob.depois_de_emitir(cotacao)
     origem = resultado.estado == :ja_emitida ? resultado.cotacao : cotacao
-    return com_a_equipe if origem && !SeguroGarantia::OutraGarantia.mesma?(cotacao, origem)
+    return com_a_equipe unless SeguroGarantia::UmaPorProcesso.mesma?(cotacao, origem)
 
     JSON.generate({ situacao: 'emitida', ja_estava_emitida: (true if resultado.estado == :ja_emitida), certificado: resultado.certificado,
                     valor_garantido: (SeguroGarantia::ResumoDaGarantia.da_cotacao(origem, fuso)[:valor_garantido] if origem),

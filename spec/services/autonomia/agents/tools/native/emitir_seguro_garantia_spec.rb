@@ -332,6 +332,42 @@ RSpec.describe Autonomia::Agents::Tools::Native::EmitirSeguroGarantia do
     expect(pedidos[:emissao]).to have_been_requested.once
   end
 
+  it 'já emitida, e o mesmo número escrito de outro jeito: responde que já tem; a sigla faz outro contrato', :aggregate_failures do
+    stub_akad
+    minuta_na_conversa(cotacao)
+    emitir
+
+    minuta_na_conversa(cotacao_de_garantia(conversa, agente, numero: '444', garantia: { numero_do_documento: 'Pregão nº 12/2026' }))
+    expect(emitir(numero_da_minuta: '444')).to include('ja_estava_emitida' => true)
+
+    minuta_na_conversa(cotacao_de_garantia(conversa, agente, numero: '555', garantia: { numero_do_documento: 'OS-12/2026' }))
+    expect(emitir(numero_da_minuta: '555')).to eq(described_class::TEXTO_DA_EQUIPE)
+  end
+
+  it 'num processo com apólice, a outra ação aparece no contexto ao lado da emitida, e já com a equipe', :aggregate_failures do
+    stub_akad
+    primeira = cotacao_de_garantia(conversa, agente, garantia: { modalidade: 'civel', acao: 'cobranca' })
+    minuta_na_conversa(primeira)
+    emitir
+    cotacao_de_garantia(conversa, agente, numero: '444', garantia: primeira.cotacao['garantia'].merge('acao' => 'execucao'))
+
+    contexto = no_turno.texto(conversation: conversa, agent: agente)
+    expect(contexto).to include('"numero_da_minuta":"444"', '"emissao_com_a_equipe":true', AkadGarantia::MINUTA, '"situacao":"emitida"')
+    expect(no_turno.abertura(conversation: conversa, agent: agente)).not_to include('já foi emitido')
+  end
+
+  it 'num processo com apólice cuja cotação foi apagada, a equipe confere: não há como saber se é a mesma', :aggregate_failures do
+    pedidos = stub_akad
+    primeira = cotacao_de_garantia(conversa, agente, garantia: { modalidade: 'civel', acao: 'cobranca' })
+    minuta_na_conversa(primeira)
+    emitir
+    emissoes.sole.update!(cotacao: nil)
+    minuta_na_conversa(cotacao_de_garantia(conversa, agente, numero: '444', garantia: primeira.cotacao['garantia'].merge('acao' => 'execucao')))
+
+    expect(emitir(numero_da_minuta: '444')).to eq(described_class::TEXTO_DA_EQUIPE)
+    expect(pedidos[:emissao]).to have_been_requested.once
+  end
+
   it 'a minuta não sai da Akad: passa à equipe, sem emitir', :aggregate_failures do
     stub_akad(minuta: 500)
     cotacao

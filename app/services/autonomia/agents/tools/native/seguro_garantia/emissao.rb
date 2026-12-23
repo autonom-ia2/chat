@@ -32,7 +32,6 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::Emissao
 
   # O que a equipe usa para achar a emissão no portal da Akad, e nós, na consulta. Fica na linha porque a cotação pode sumir.
   DA_PROPOSTA = %w[numero identificador operacao].freeze
-  JUDICIAIS = Akad::PedidoDeCotacao::JUDICIAIS.keys.freeze
 
   # `estado`: `:emitida`, `:ja_emitida`, `:de_outra_conversa`, `:irma_em_duvida`, `:cliente_mudou`, `:em_andamento`, `:em_conferencia`, `:vencida`,
   # `:pendente`, `:parcelas_invalidas`, `:preco_mudou` ou `:recusada` (`erro`: o `Akad::Erro`). `certificado`: na emitida e na
@@ -104,7 +103,7 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::Emissao
   # Depois de tomar a vez, e só as de antes dela: de duas ao mesmo tempo, uma passa.
   def irma_em_duvida
     irmas = do_documento.where(id: ...da_garantia.pick(:id))
-    irmas = irmas.where.not(estado: Registro::EMITIDA) unless JUDICIAIS.include?(@cotacao.cotacao.dig('garantia', 'modalidade'))
+    irmas = irmas.where.not(estado: Registro::EMITIDA) unless SeguroGarantia::UmaPorProcesso.judicial?(@cotacao)
     irma = irmas.reject { |registro| registro.estado == Registro::PREPARANDO && !registro.em_curso?(EM_CURSO) }.first
     return if irma.nil?
 
@@ -209,9 +208,7 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::Emissao
   end
 
   def do_documento
-    documento = SeguroGarantia::ChavesDaGarantia.do_documento(@cotacao.chave_da_garantia)
-    outras = Registro.sanitize_sql_like("#{documento}#{SeguroGarantia::ChavesDaGarantia::SEPARADOR}")
-    Registro.where(account_id: @cotacao.account_id).where('chave_da_garantia = ? OR chave_da_garantia LIKE ?', documento, "#{outras}%")
+    SeguroGarantia::ChavesDaGarantia.do_mesmo_documento(Registro.where(account_id: @cotacao.account_id), @cotacao.chave_da_garantia)
   end
 
   def da_linha(registro)

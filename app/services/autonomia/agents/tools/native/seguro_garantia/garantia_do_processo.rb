@@ -17,6 +17,8 @@ module Autonomia::Agents::Tools::Native::SeguroGarantia::GarantiaDoProcesso
   # junto, seria outra garantia para a trava, e a apólice sairia com o número errado (#4061).
   COM_PROCESSO = %w[recursal civel trabalhista execucao_fiscal].freeze
   DIGITOS_DO_PROCESSO = 20
+  # A raiz do CNPJ: a matriz e a filial são a mesma empresa no processo.
+  RAIZ_DO_CNPJ = 8
 
   def judicial? = self.class::JUDICIAIS.include?(modalidade)
 
@@ -37,9 +39,11 @@ module Autonomia::Agents::Tools::Native::SeguroGarantia::GarantiaDoProcesso
     judicial? && BigDecimal(@params['acrescimo'].to_s, exception: false).to_f > ACRESCIMO_MAXIMO
   end
 
-  # O cliente deu um número de processo que não serve?
-  def numero_incompleto?
-    COM_PROCESSO.include?(modalidade) && texto('numero_do_documento').present? && numero_do_documento.nil?
+  # A CDA e o auto de infração do débito, para achar a garantia dele com outro número de processo (`UmaPorProcesso.mesma_divida?`).
+  def dividas
+    { 'cda' => garantia['cda'], 'auto' => garantia['auto_de_infracao'] }.compact.map do |tipo, numero|
+      [tipo, garantia['cnpj_da_empresa'].first(RAIZ_DO_CNPJ), numero_comparavel(numero)].join(':')
+    end
   end
 
   private
@@ -48,10 +52,15 @@ module Autonomia::Agents::Tools::Native::SeguroGarantia::GarantiaDoProcesso
   # leva o número do administrativo, que não tem tamanho certo: "a distribuir" não é número.
   def numero_do_documento
     numero = texto('numero_do_documento')
-    digitos = numero.to_s.count('0-9')
-    return (numero if digitos == DIGITOS_DO_PROCESSO) if COM_PROCESSO.include?(modalidade)
+    digitos = numero.to_s.delete('^0-9')
+    return (do_cnj(digitos) if digitos.length == DIGITOS_DO_PROCESSO) if COM_PROCESSO.include?(modalidade)
 
-    numero unless judicial? && digitos.zero?
+    numero unless judicial? && digitos.empty?
+  end
+
+  # Vai assim na apólice, sem o que o modelo tenha escrito junto: 0000000-00.0000.0.00.0000.
+  def do_cnj(digitos)
+    "#{digitos[0, 7]}-#{digitos[7, 2]}.#{digitos[9, 4]}.#{digitos[13]}.#{digitos[14, 2]}.#{digitos[16, 4]}"
   end
 
   # "Pregão 012/2026" e "12/2026" são o mesmo documento: havendo números, só eles contam.
@@ -62,9 +71,10 @@ module Autonomia::Agents::Tools::Native::SeguroGarantia::GarantiaDoProcesso
 
   # O que faz duas garantias judiciais serem a mesma: a empresa e o processo. A modalidade, quem recebe e a ação ficam de fora: escritos de
   # outro jeito noutra conversa, dariam ao mesmo processo a segunda apólice. Com algum deles diferente depois de emitida, a equipe confere
-  # (`OutraGarantia.mesma?`).
+  # (`UmaPorProcesso`).
   def identidade_do_processo
-    { 'modalidade' => 'judicial', 'empresa' => garantia['cnpj_da_empresa'], 'numero' => numero_comparavel(garantia['numero_do_documento']) }
+    { 'modalidade' => 'judicial', 'empresa' => garantia['cnpj_da_empresa'].first(RAIZ_DO_CNPJ),
+      'numero' => numero_comparavel(garantia['numero_do_documento']) }
   end
 
   # Sem pedido do cliente, o primeiro da lista; nas fiscais, sempre 5.

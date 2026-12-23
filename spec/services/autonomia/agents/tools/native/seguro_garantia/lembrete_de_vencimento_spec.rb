@@ -322,6 +322,20 @@ RSpec.describe Autonomia::Agents::Tools::Native::SeguroGarantia::LembreteDeVenci
       expect(notas).to be_empty
     end
 
+    # #4061: num processo, outra ação tem a mesma chave.
+    it 'num processo, só a mesma garantia cotada de novo dispensa; a de outra ação, não' do
+      registro = emissao
+      registro.cotacao.update!(cotacao: registro.cotacao.cotacao.merge('garantia' => { 'modalidade' => 'civel', 'acao' => 'cobranca' }))
+      motivo = -> { Autonomia::Agents::Tools::Native::SeguroGarantia::DispensaDoLembrete.motivo(registro.reload) }
+      processo = { modalidade: 'civel', numero_do_documento: '' }
+
+      cotacao_de_garantia(conversa, agente, chave_da_garantia: 'g-1', garantia: { **processo, acao: 'execucao' })
+      expect(motivo.call).to be_nil
+
+      cotacao_de_garantia(conversa, agente, chave_da_garantia: 'g-1', garantia: { **processo, acao: 'cobranca' })
+      expect(motivo.call).to eq('cotada_de_novo')
+    end
+
     it 'a apólice cancelada na Akad' do
       stub_apolice('Cancelada')
 

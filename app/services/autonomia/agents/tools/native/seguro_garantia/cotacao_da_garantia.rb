@@ -41,18 +41,22 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::CotacaoDaGarantia
 
   # A garantia com este número já foi cotada ou emitida na conta? A emissão pergunta de novo: o número de antes pode ter sido cotado
   # depois desta cotação, noutra conversa.
-  def self.na_conta?(account_id, chave)
-    chave.present? && (Cotacao.exists?(account_id: account_id, chave_da_garantia: chave) ||
-                       Autonomia::Agents::EmissaoDeGarantia.exists?(account_id: account_id, chave_da_garantia: chave))
+  def self.na_conta?(account_id, chave, judicial:)
+    chave.present? && [Cotacao, Autonomia::Agents::EmissaoDeGarantia].any? do |registros|
+      SeguroGarantia::UmaPorProcesso.do_alcance(registros.where(account_id: account_id), chave, judicial: judicial).exists?
+    end
   end
 
   # O número desta garantia trocou na conta, nos dois sentidos? A emissão confere de novo: a troca pode ter sido registrada depois
   # desta cotação, noutra conversa. Com ela, a emissão fica com a equipe.
   def self.trocada?(cotacao)
+    judicial = SeguroGarantia::UmaPorProcesso.judicial?(cotacao)
+    chave = cotacao.chave_da_garantia
     outras = Cotacao.where(account_id: cotacao.account_id).where.not(id: cotacao.id)
-    na_conta?(cotacao.account_id, cotacao.cotacao['chave_anterior']) ||
-      outras.where(chave_da_garantia: cotacao.chave_da_garantia).exists?(["cotacao -> 'garantia' ->> 'numero_trocado' = 'true'"]) ||
-      outras.exists?(["cotacao ->> 'chave_anterior' = ?", cotacao.chave_da_garantia])
+    na_conta?(cotacao.account_id, cotacao.cotacao['chave_anterior'], judicial: judicial) ||
+      SeguroGarantia::UmaPorProcesso.do_alcance(outras, chave, judicial: judicial)
+                                    .exists?(["cotacao -> 'garantia' ->> 'numero_trocado' = 'true'"]) ||
+      outras.exists?(["cotacao ->> 'chave_anterior' = ?", judicial ? SeguroGarantia::ChavesDaGarantia.do_documento(chave) : chave])
   end
 
   private
@@ -75,27 +79,37 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::CotacaoDaGarantia
 
   # A emissão recusa a cotação vencida.
   def aposentar(chave)
-    Cotacao.where(conversation_id: @conversa.id, autonomia_agent_id: @agent.id, chave_da_garantia: chave)
-           .where('expira_em > ?', Time.current).find_each { |cotacao| cotacao.update!(expira_em: Time.current) }
+    do_alcance(da_conversa, chave).where('expira_em > ?', Time.current).find_each { |cotacao| cotacao.update!(expira_em: Time.current) }
+  end
+
+  def da_conversa
+    Cotacao.where(conversation_id: @conversa.id, autonomia_agent_id: @agent.id)
+  end
+
+  def do_alcance(registros, chave)
+    SeguroGarantia::UmaPorProcesso.do_alcance(registros, chave, judicial: @pedido.judicial?)
   end
 
   def guardar(recorte, para_emitir, quem_pede, contragarantia)
     garantia = @pedido.garantia.slice(*DA_GARANTIA).transform_values(&:to_s)
                       .merge('contragarantia' => contragarantia, 'pessoa' => @pedido.pessoa?, 'estendida' => @pedido.estendida?,
                              'exigencia' => herdada?('exigencia') || @pedido.garantia['exigencia_a_conferir'].present?,
-                             'numero_trocado' => (true if numero_anterior), 'numero_anterior' => numero_anterior,
-                             'supostos' => supostos.presence).compact
+                             'supostos' => supostos.presence, **do_numero).compact
     Cotacao.create!(account_id: @conversa.account_id, conversation: @conversa, agent: @agent, chave_do_pedido: chave,
                     chave_da_garantia: chave_da_garantia,
                     cotacao: recorte.merge('garantia' => garantia, 'chave_anterior' => chave_anterior).compact,
                     expira_em: vencimento(recorte['vale_ate']), dados_pessoais: { 'para_emitir' => para_emitir, 'quem_pede' => quem_pede })
   end
 
+  # O que liga esta garantia à mesma com outro número.
+  def do_numero
+    { 'numero_trocado' => (true if numero_anterior), 'numero_anterior' => numero_anterior, 'dividas' => @pedido.dividas.presence }
+  end
+
   # As cotações de antes desta garantia nesta conversa, com o número de agora ou o de antes. O que elas marcaram não some na cotação
   # refeita com outro valor: a exigência só a equipe resolve, e o suposto só o cliente confirma, ao emitir.
   def de_antes
-    @de_antes ||= Cotacao.where(conversation_id: @conversa.id, autonomia_agent_id: @agent.id,
-                                chave_da_garantia: [chave_da_garantia, chave_anterior].compact).to_a
+    @de_antes ||= [chave_da_garantia, chave_anterior].compact.flat_map { |chave| do_alcance(da_conversa, chave).to_a }
   end
 
   def herdada?(marca)
@@ -124,12 +138,12 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::CotacaoDaGarantia
   end
 
   def na_conta?(chave)
-    self.class.na_conta?(@conversa.account_id, chave)
+    self.class.na_conta?(@conversa.account_id, chave, judicial: @pedido.judicial?)
   end
 
   def anterior_de_antes
-    trocadas = Cotacao.where(account_id: @conversa.account_id, chave_da_garantia: chave_da_garantia)
-                      .where("cotacao -> 'garantia' ->> 'numero_trocado' = 'true'")
+    trocadas = do_alcance(Cotacao.where(account_id: @conversa.account_id), chave_da_garantia)
+               .where("cotacao -> 'garantia' ->> 'numero_trocado' = 'true'")
     trocadas.order(:id).last&.cotacao&.dig('garantia', 'numero_anterior')
   end
 
@@ -137,7 +151,7 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::CotacaoDaGarantia
     return @chave_anterior if defined?(@chave_anterior)
 
     anterior = @pedido.identidade_anterior
-    @chave_anterior = (SeguroGarantia::ChavesDaGarantia.da_garantia(anterior) if anterior && anterior != @pedido.identidade)
+    @chave_anterior = (SeguroGarantia::ChavesDaGarantia.da_garantia(anterior) if anterior && anterior['numero'] != @pedido.identidade['numero'])
   end
 
   def vencimento(texto)
