@@ -28,6 +28,11 @@ if a[1] == 'get-parameter':
     if value is None: fail('ParameterNotFound')
     if '--query' in a: json.dump(state, open(path, 'w')); print(value); sys.exit(0)
     out({{'Parameter': {{'Value': value}}}})
+if '--query' in a:
+    query = a[a.index('--query') + 1]
+    if query == 'Reservations[0].Instances[0]':
+        out({{'SubnetId': 'subnet-a', 'SecurityGroups': [{{'GroupId': 'sg-1'}}], 'IamInstanceProfile': {{'Arn': 'arn:aws:x/perfil'}}}})
+    print('subnet-a\tsubnet-d' if 'SubnetId' in query else 'valor'); sys.exit(0)
 if a[1] == 'describe-instances':
     assert 'Name=instance-state-name,Values=stopped' in a and 'Name=tag:Name,Values=pref-*' in a
     only = a[a.index('--instance-ids') + 1] if '--instance-ids' in a else None
@@ -72,13 +77,14 @@ class GuardTest(Base):
                              '--deploy-freeze-parameter', P + 'deploy-freeze',
                              '--deploy-freeze-released-parameter', P + 'deploy-freeze-released', *extra])
         # Log público (#2032): nenhum ID nem texto cru da AWS, em nenhum cenário.
-        for leak in ('i-atual', 'i-rollback', 'i-velha', 'i-recente', 'i-sem-data', 'i-segredo', 'arn:', 'Traceback'):
+        for leak in ('i-atual', 'i-rollback', 'i-velha', 'i-recente', 'i-sem-data', 'i-guardada', 'i-segredo', 'arn:', 'Traceback'):
             self.assertNotIn(leak, done.stdout)
         return done
 
     def test_terminates_only_the_forgotten_machine(self):
         self.state['instances'] = [machine('i-atual', 90), machine('i-rollback', 90), machine('i-recente', 23),
-                                   machine('i-sem-data', 90, reason=''), machine('i-velha', 25)]
+                                   machine('i-sem-data', 90, reason=''), machine('i-velha', 25),
+                                   {**machine('i-guardada', 90), 'Tags': [{'Key': 'Guardar', 'Value': ''}]}]
         self.assertEqual(self.guard().returncode, 0)
         self.assertEqual(self.state['terminated'], ['i-velha'])
 
@@ -124,27 +130,42 @@ class GuardTest(Base):
 
 
 class GreenSubnetTest(Base):
+    """Roda o passo inteiro do deploy que descobre a infraestrutura e olha a sub-rede entregue ao run-instances."""
+
     def choose(self):
         lines = DEPLOY.read_text().splitlines()
-        start = next(i for i, line in enumerate(lines) if 'source scripts/deploy/blue-green-recovery.sh' in line
-                     and 'GREEN_SUBNET_PARAMETER' in lines[i + 1])
-        end = next(i for i in range(start, len(lines)) if lines[i].strip() == 'esac')
-        block = '\n'.join(line[10:] for line in lines[start:end + 1])
-        return self.execute(['bash', '-eo', 'pipefail', '-c', f'subnet_id=subnet-blue\n{block}\necho "usa=$subnet_id"'],
-                            GREEN_SUBNET_PARAMETER=P + 'green-subnet-id')
+        start = lines.index('        run: |', lines.index('      - name: Discover current infrastructure')) + 1
+        end = next(i for i in range(start, len(lines)) if lines[i] and not lines[i].startswith('          '))
+        script = '\n'.join(line[10:] for line in lines[start:end])
+        files = {name: str(self.dir / name) for name in ('GITHUB_ENV', 'BASH_ENV')}
+        done = self.execute(['bash', '-eo', 'pipefail', '-c', script], ALB_NAME='alb', RUNNER_TEMP=str(self.dir),
+                            PREVIOUS_INSTANCE_PARAMETER=P + 'previous-instance-id',
+                            PREVIOUS_TG_PARAMETER=P + 'previous-target-group-arn',
+                            GREEN_SUBNET_PARAMETER=P + 'green-subnet-id', **files)
+        self.assertEqual(done.returncode, 0, done.stdout)
+        self.assertNotIn('subnet-', done.stdout)
+        self.assertNotIn('arn:', done.stdout)
+        exported = (self.dir / 'deploy-estado.sh').read_text().splitlines()
+        return next(line for line in exported if line.startswith('export SUBNET_ID=')).partition('=')[2], done.stdout
 
     def test_without_parameter_keeps_the_blue_subnet(self):
-        self.assertIn('usa=subnet-blue', self.choose().stdout)
+        self.assertEqual(self.choose()[0], 'subnet-a')
 
-    def test_parameter_wins(self):
-        self.state['parameters'][P + 'green-subnet-id'] = 'subnet-banco'
-        self.assertIn('usa=subnet-banco', self.choose().stdout)
+    def test_parameter_enabled_in_the_load_balancer_wins(self):
+        self.state['parameters'][P + 'green-subnet-id'] = 'subnet-d'
+        self.assertEqual(self.choose()[0], 'subnet-d')
 
-    def test_invalid_value_or_read_error_stops_before_the_green(self):
-        self.state['parameters'][P + 'green-subnet-id'] = 'us-east-1d'
-        self.assertNotEqual(self.choose().returncode, 0)
+    def test_subnet_outside_the_load_balancer_is_ignored_with_a_warning(self):
+        for value in ('subnet-c', 'subnet', 'us-east-1d', 'subnet-a subnet-d x', '*'):
+            with self.subTest(value=value):
+                self.state['parameters'][P + 'green-subnet-id'] = value
+                subnet, log = self.choose()
+                self.assertEqual(subnet, 'subnet-a')
+                self.assertIn('::warning::', log)
+
+    def test_read_error_keeps_the_blue_subnet(self):
         self.state['fail'] = ['get-parameter']
-        self.assertNotEqual(self.choose().returncode, 0)
+        self.assertEqual(self.choose()[0], 'subnet-a')
 
 
 if __name__ == '__main__':

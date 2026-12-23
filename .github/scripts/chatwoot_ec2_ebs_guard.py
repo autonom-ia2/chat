@@ -14,6 +14,9 @@ import subprocess
 import sys
 from datetime import datetime, timezone
 
+# Etiqueta que guarda uma máquina parada de propósito (investigação, por exemplo), com qualquer valor.
+KEEP_TAG = "Guardar"
+
 
 class GuardError(Exception):
     """Mensagem segura para o log público."""
@@ -73,8 +76,10 @@ def candidates(args, now, instance_id=None):
     protected = protected_instances(args)
     found = []
     for instance in stopped_instances(args.name_prefix, instance_id):
+        if instance["InstanceId"] in protected or any(tag["Key"] == KEEP_TAG for tag in instance.get("Tags", [])):
+            continue
         hours = stopped_hours(instance, now)
-        if instance["InstanceId"] not in protected and hours is not None and hours >= args.min_stopped_hours:
+        if hours is not None and hours >= args.min_stopped_hours:
             found.append((instance, hours))
     return found
 

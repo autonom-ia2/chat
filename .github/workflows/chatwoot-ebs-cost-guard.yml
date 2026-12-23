@@ -1,18 +1,10 @@
 name: Chatwoot EC2 EBS Cost Guard
 
-# #4064: termina a máquina de rollback antiga que sobra quando o "Desligar a blue" de um deploy é cancelado. O agendado só
-# limpa o Hub2You; o Autonomia roda à mão. Regras e proteções em .github/scripts/chatwoot_ec2_ebs_guard.py.
+# #4064: termina a máquina de rollback antiga que sobra quando o "Desligar a blue" de um deploy é cancelado. Só o
+# stack Hub2You. Regras e proteções em .github/scripts/chatwoot_ec2_ebs_guard.py.
 on:
   workflow_dispatch:
     inputs:
-      tenant:
-        description: Stack to inspect or clean.
-        required: true
-        default: hub2you
-        type: choice
-        options:
-          - hub2you
-          - autonomia
       mode:
         description: Inventory only lists. Cleanup terminates.
         required: true
@@ -39,7 +31,6 @@ jobs:
     timeout-minutes: 15
     env:
       AWS_REGION: us-east-1
-      TENANT: ${{ inputs.tenant || 'hub2you' }}
       MODE: ${{ github.event_name == 'schedule' && 'cleanup' || inputs.mode || 'inventory' }}
     steps:
       - name: Checkout
@@ -50,14 +41,14 @@ jobs:
       - name: Configure AWS credentials
         uses: aws-actions/configure-aws-credentials@v4
         with:
-          role-to-assume: ${{ inputs.tenant == 'autonomia' && 'arn:aws:iam::140023375763:role/chatwoot-autonomia-prod-github-actions-deploy' || 'arn:aws:iam::354307071110:role/chatwoot-autonomia-prod-github-actions-deploy' }}
+          role-to-assume: arn:aws:iam::354307071110:role/chatwoot-autonomia-prod-github-actions-deploy
           aws-region: ${{ env.AWS_REGION }}
 
       - name: Inventory or cleanup
         run: |
           python3 .github/scripts/chatwoot_ec2_ebs_guard.py \
             --mode "$MODE" \
-            --name-prefix "chatwoot-$TENANT-prod-ec2-green-" \
+            --name-prefix chatwoot-hub2you-prod-ec2-green- \
             --current-instance-parameter /chatwoot/prod/blue-green/current-instance-id \
             --previous-instance-parameter /chatwoot/prod/blue-green/previous-instance-id \
             --deploy-freeze-parameter /chatwoot/prod/blue-green/deploy-freeze \

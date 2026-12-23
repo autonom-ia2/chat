@@ -327,13 +327,23 @@ jobs:
             --output json)
           subnet_id=$(printf '%s' "$current_instance" | jq -r '.SubnetId')
           # #4064: o parâmetro mantém a green na zona escolhida mesmo depois de um rollback para uma máquina de outra zona.
-          source scripts/deploy/blue-green-recovery.sh
-          read_ssm_value "$GREEN_SUBNET_PARAMETER"
-          case "$SSM_VALUE" in
-            '') echo "Sub-rede da green: a mesma da blue." ;;
-            subnet-*) subnet_id="$SSM_VALUE"; echo "Sub-rede da green: a do parâmetro." ;;
-            *) echo "::error::O parâmetro da sub-rede da green não é uma sub-rede."; exit 1 ;;
-          esac
+          # Só vale sub-rede ligada no balanceador. Na dúvida, a green nasce na da blue, como sempre. Nenhum ID no log (#2032).
+          green_subnet_id=$(aws ssm get-parameter \
+            --name "$GREEN_SUBNET_PARAMETER" \
+            --query Parameter.Value \
+            --output text 2>/dev/null || true)
+          lb_subnet_ids=$(aws elbv2 describe-load-balancers \
+            --load-balancer-arns "$lb_arn" \
+            --query 'LoadBalancers[0].AvailabilityZones[].SubnetId' \
+            --output text)
+          if [ -z "$green_subnet_id" ] || [ "$green_subnet_id" = "None" ]; then
+            echo "Sub-rede da green: a mesma da blue."
+          elif [[ " ${lb_subnet_ids//[[:space:]]/ } " == *" $green_subnet_id "* ]]; then
+            subnet_id="$green_subnet_id"
+            echo "Sub-rede da green: a do parâmetro."
+          else
+            echo "::warning::A sub-rede do parâmetro não está ligada no balanceador: a green nasce na da blue."
+          fi
           security_group_ids=$(printf '%s' "$current_instance" | jq -r '[.SecurityGroups[].GroupId] | join(" ")')
           iam_profile_arn=$(printf '%s' "$current_instance" | jq -r '.IamInstanceProfile.Arn')
           iam_profile_name=${iam_profile_arn##*/}
