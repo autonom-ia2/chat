@@ -1173,6 +1173,7 @@
       "FALTA_RESPOSTA_SEM_NOME": "Diga se o cliente quer o lembrete.",
       "GUARDAR": "Guardar o seguro",
       "NAO_LEU": "Não consegui ler este PDF. Tente de novo ou escolha outro.",
+      "ARQUIVO_GRANDE": "Este PDF é grande demais. Peça ao cliente o PDF da apólice, não a cópia escaneada.",
       "NAO_GUARDOU": "Não consegui guardar o seguro. Tente de novo.",
       "NAO_DEU_PARA_LER": "Não consegui ler este PDF. Tente de novo, ou peça ao cliente o PDF da apólice, não a cópia escaneada.",
       "DESLIGADA": "A leitura de PDF não está disponível nesta conta.",

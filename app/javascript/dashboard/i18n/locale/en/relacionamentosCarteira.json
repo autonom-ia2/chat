@@ -1173,6 +1173,7 @@
       "FALTA_RESPOSTA_SEM_NOME": "Say whether the client wants the reminder.",
       "GUARDAR": "Save the policy",
       "NAO_LEU": "I could not read this PDF. Try again or choose another one.",
+      "ARQUIVO_GRANDE": "This PDF is too large. Ask the client for the policy PDF, not a scanned copy.",
       "NAO_GUARDOU": "I could not save the policy. Try again.",
       "NAO_DEU_PARA_LER": "I could not read this PDF. Try again, or ask the client for the policy PDF, not a scanned copy.",
       "DESLIGADA": "PDF reading is not available on this account.",

@@ -338,6 +338,35 @@ describe('EntradaDeFora', () => {
       expect(peca.text()).toContain('O que eu li no PDF');
     });
 
+    it('a lista não abriu e o PDF escolhido é grande demais: diz a quem pedir, e a lista volta sozinha', async () => {
+      const lista = [umPdf(true, 1), umPdf(true, 2)];
+      const { peca } = await abrirCom(0, {
+        arquivosDeFora: vi
+          .fn()
+          .mockRejectedValueOnce(new Error('rede'))
+          .mockResolvedValueOnce(lista),
+      });
+      const grande = new File(['%PDF'], 'grande.pdf');
+      Object.defineProperty(grande, 'size', {
+        value: (LIMITE_EM_MB + 1) * 1024 * 1024,
+      });
+      await escolhido(peca, grande);
+
+      expect(peca.text()).toContain('Peça ao cliente o PDF da apólice');
+      expect(linhas(peca)).toHaveLength(2);
+    });
+
+    it('o PDF da conversa que o servidor recusa por tamanho não oferece ler de novo', async () => {
+      const { peca } = await abrirCom(3, {
+        lerDeFora: vi.fn().mockRejectedValue(recusa('arquivo_grande')),
+      });
+      await linhas(peca)[0].trigger('click');
+      await flushPromises();
+
+      expect(peca.text()).toContain('Peça ao cliente o PDF da apólice');
+      expect(peca.find(daCarteira('de-fora-tentar')).exists()).toBe(false);
+    });
+
     it('o PDF solto em qualquer ponto é lido uma vez só, e fora da escolha não', async () => {
       const { fonte, peca } = await abrirCom(5);
       const arquivo = new File(['%PDF'], 'apolice.pdf');
