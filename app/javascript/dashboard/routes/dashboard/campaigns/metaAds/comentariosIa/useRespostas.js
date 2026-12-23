@@ -4,6 +4,7 @@ import { SESSION_STORAGE_KEYS } from 'dashboard/constants/sessionStorage';
 import SessionStorage from 'shared/helpers/sessionStorage';
 import comentariosInstagram from '../components/comentarios/comentariosInstagram';
 import comentariosFacebook from '../components/comentarios/comentariosFacebook';
+import { comPrazo } from './comPrazo';
 
 // Responder a um comentário de dentro de Cuidar dos comentários (#4059), no post (Seus posts) ou no anúncio, e mostrar de novo o que o
 // agente escondeu. O que a pessoa escreveu e não mandou fica guardado nesta aba, por comentário: a janela reabre como estava, e a
@@ -66,7 +67,7 @@ export const useRespostas = alvo => {
   // null quando saiu; senão, a falha.
   const agir = async chamada => {
     try {
-      await chamada();
+      await comPrazo(chamada());
       return null;
     } catch (error) {
       return falhaDaResposta(error);

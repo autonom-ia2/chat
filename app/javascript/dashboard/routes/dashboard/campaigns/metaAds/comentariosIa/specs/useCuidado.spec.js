@@ -1,5 +1,5 @@
 import { flushPromises } from '@vue/test-utils';
-import { effectScope, ref } from 'vue';
+import { computed, effectScope, ref } from 'vue';
 import ComentariosIaAPI from 'dashboard/api/comentariosIa';
 import {
   ESPERA_DA_FILA,
@@ -7,6 +7,8 @@ import {
   useCuidado,
   useResumo,
 } from '../useCuidado';
+import { PRAZO_DA_CHAMADA_MS } from '../comPrazo';
+import { lendoAgora } from '../filaDoCuidado';
 
 // #2212: o cuidado de um post vem do Painel do servidor; as escritas regravam e devolvem o Painel novo.
 vi.mock('dashboard/api/comentariosIa', () => ({
@@ -961,6 +963,73 @@ describe('useCuidado: "Tentar de novo" para todos (#4010)', () => {
       qual: 'mandarDeNovo',
     });
 
+    ComentariosIaAPI.getCuidado.mockClear();
+    await vi.advanceTimersByTimeAsync(ESPERA_DA_FILA.devagar * 3);
+    expect(ComentariosIaAPI.getCuidado).not.toHaveBeenCalled();
+  });
+
+  it('a conexão fica pendurada, sem resposta nem falha: o envio e a leitura terminam no prazo, e o botão volta', async () => {
+    const semVolta = new Promise(() => {});
+    ComentariosIaAPI.getCuidado
+      .mockResolvedValueOnce({ data: painel(fila()) })
+      .mockReturnValue(semVolta);
+    ComentariosIaAPI.mandarDeNovo.mockReturnValueOnce(semVolta);
+    const cuidado = abrir();
+    await flushPromises();
+
+    cuidado.mandarDeNovo();
+    await vi.advanceTimersByTimeAsync(PRAZO_DA_CHAMADA_MS);
+    expect(cuidado.deNovo.value).toMatchObject({ indo: false, erro: 'rede' });
+
+    ComentariosIaAPI.mandarDeNovo.mockResolvedValue({ data: { queued: 2 } });
+    cuidado.mandarDeNovo();
+    await vi.advanceTimersByTimeAsync(
+      ESPERA_DO_PRIVADO.ate + PRAZO_DA_CHAMADA_MS * 3
+    );
+    expect(cuidado.deNovo.value).toMatchObject({
+      indo: false,
+      erro: 'sem_leitura',
+    });
+  });
+
+  it('sem_leitura: a próxima leitura que funciona solta o aviso', async () => {
+    ComentariosIaAPI.getCuidado
+      .mockResolvedValueOnce({ data: painel(fila()) })
+      .mockRejectedValue(new Error('rede'));
+    ComentariosIaAPI.mandarDeNovo.mockResolvedValue({ data: { queued: 2 } });
+    const cuidado = abrir();
+    await flushPromises();
+    await cuidado.mandarDeNovo();
+    await vi.advanceTimersByTimeAsync(
+      ESPERA_DO_PRIVADO.ate + ESPERA_DA_FILA.cada
+    );
+    expect(cuidado.deNovo.value.erro).toBe('sem_leitura');
+
+    ComentariosIaAPI.getCuidado.mockResolvedValue({ data: painel(fila()) });
+    await cuidado.relerSemErro();
+    await flushPromises();
+    expect(cuidado.deNovo.value.erro).toBeNull();
+  });
+
+  it('o agente lê os antigos e nenhuma leitura funciona: passados os 10 minutos, a tela solta quem ele não leu e para', async () => {
+    ComentariosIaAPI.getCuidado
+      .mockResolvedValueOnce({
+        data: painel({
+          care: 'on',
+          read_old: true,
+          read_old_at: new Date().toISOString(),
+          to_see: [{ id: '1', kind: 'waiting' }],
+          ...fila(),
+        }),
+      })
+      .mockRejectedValue(new Error('rede'));
+    const cuidado = abrir();
+    const lendo = computed(() => lendoAgora(cuidado.naTela.value));
+    await flushPromises();
+    expect(lendo.value).toBe(1);
+
+    await vi.advanceTimersByTimeAsync(12 * 60 * 1000);
+    expect(lendo.value).toBe(0);
     ComentariosIaAPI.getCuidado.mockClear();
     await vi.advanceTimersByTimeAsync(ESPERA_DA_FILA.devagar * 3);
     expect(ComentariosIaAPI.getCuidado).not.toHaveBeenCalled();

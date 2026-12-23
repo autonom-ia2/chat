@@ -7,6 +7,7 @@ import {
   watch,
 } from 'vue';
 import ComentariosIaAPI from 'dashboard/api/comentariosIa';
+import { comPrazo } from './comPrazo';
 import { lendoAgora } from './filaDoCuidado';
 
 // Comentários que viram cliente (#2212): o cuidado de um post (Seus posts, B1) ou de um anúncio (B2). Recebe o alvo
@@ -147,7 +148,7 @@ export function useCuidado(alvo) {
     erro.value = null;
     motivo.value = null;
     try {
-      const { data } = await ComentariosIaAPI.getCuidado(target());
+      const { data } = await comPrazo(ComentariosIaAPI.getCuidado(target()));
       if (minha === leitura) painel.value = data;
     } catch (error) {
       if (minha === leitura) {
@@ -165,7 +166,7 @@ export function useCuidado(alvo) {
     salvando.value = true;
     falhaAoSalvar.value = null;
     try {
-      const { data } = await chamada();
+      const { data } = await comPrazo(chamada());
       if (data && deQuem === lido) {
         releitura += 1;
         painel.value = data;
@@ -259,7 +260,7 @@ export function useCuidado(alvo) {
   // e a tela diz que não conseguiu ver ou guardar, sem travar o passo.
   const lerOuNull = async chamada => {
     try {
-      const { data } = await chamada();
+      const { data } = await comPrazo(chamada());
       return data;
     } catch {
       return null;
@@ -272,7 +273,7 @@ export function useCuidado(alvo) {
   // "Ler e mandar" os comentários que chegaram antes de ligar: o servidor põe na fila e o Painel é lido de novo.
   const lerAntigos = async () => {
     const valeu = await escrever(async () => {
-      await ComentariosIaAPI.lerAntigos(target());
+      await comPrazo(ComentariosIaAPI.lerAntigos(target()));
       return { data: null };
     });
     if (valeu) await carregar();
@@ -324,7 +325,7 @@ export function useCuidado(alvo) {
     releitura += 1;
     const minha = releitura;
     try {
-      const { data } = await ComentariosIaAPI.getCuidado(target());
+      const { data } = await comPrazo(ComentariosIaAPI.getCuidado(target()));
       if (deQuem !== chaveDo(target()) || minha !== releitura) return false;
       painel.value = data;
       return leituraCompleta(data);
@@ -412,7 +413,7 @@ export function useCuidado(alvo) {
     };
     guardarPrivado(id, { ...estado, fase: 'enviando' });
     try {
-      await ComentariosIaAPI.mandarPrivado(target(), id);
+      await comPrazo(ComentariosIaAPI.mandarPrivado(target(), id));
     } catch (error) {
       if (deQuem !== chaveDo(target())) return false;
       const codigo = falhaDoPrivado(error);
@@ -461,8 +462,10 @@ export function useCuidado(alvo) {
       mandando && leiturasDaFila < ESPERA_DA_FILA.depressa
         ? ESPERA_DA_FILA.cada
         : ESPERA_DA_FILA.devagar;
+    const agenteLendo = lendoAgora(painel.value) > 0;
     relogioDaFila = setTimeout(async () => {
       leiturasDaFila += 1;
+      const antes = painel.value;
       if (!document.hidden) {
         await lerSemErro();
         if (aceitoSemLerAte && Date.now() > aceitoSemLerAte) {
@@ -470,11 +473,17 @@ export function useCuidado(alvo) {
           deNovo.value = { ...deNovo.value, indo: false, erro: 'sem_leitura' };
         }
       }
+      // O tempo do agente acabou, e nenhuma leitura chegou: quem ele não leu volta para a fila com o que a tela já sabe.
+      if (agenteLendo && painel.value === antes && !lendoAgora(antes)) {
+        painel.value = { ...antes };
+        return;
+      }
       olharAFila();
     }, espera);
   };
   watch(painel, () => {
-    if (aceitoSemLerAte) deNovo.value = PARADO;
+    if (aceitoSemLerAte || deNovo.value.erro === 'sem_leitura')
+      deNovo.value = PARADO;
     aceitoSemLerAte = 0;
     olharAFila();
   });
@@ -484,7 +493,7 @@ export function useCuidado(alvo) {
     deNovo.value = { indo: true, erro: null, qual };
     let erroDoPedido = null;
     try {
-      await ComentariosIaAPI[qual](target());
+      await comPrazo(ComentariosIaAPI[qual](target()));
     } catch (error) {
       erroDoPedido = falhaDoPrivado(error);
     }

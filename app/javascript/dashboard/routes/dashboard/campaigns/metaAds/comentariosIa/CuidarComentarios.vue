@@ -399,8 +399,18 @@ const recadoDoEnvio = computed(() => {
     texto: t(`${FILA}.RECADO.${chave}`, { count: retried }, retried),
   };
 });
+// O pedido para todos foi aceito, e a tela não conseguiu ler o que houve: diz só isso, até a próxima leitura.
+const recadoSemLeitura = computed(() =>
+  deNovo.value.erro === 'sem_leitura'
+    ? { tom: 'neutro', texto: genericError.value }
+    : null
+);
 const linhaDoAlto = computed(
-  () => recado.value || recadoDoPrivado.value || recadoDoEnvio.value
+  () =>
+    recado.value ||
+    recadoSemLeitura.value ||
+    recadoDoPrivado.value ||
+    recadoDoEnvio.value
 );
 const TOM = {
   verde: ['bg-n-teal-3 text-n-teal-12', 'i-lucide-check'],
@@ -701,15 +711,6 @@ const mandarDeNovoATodos = async () => {
   if (await mandarDeNovo()) focusHeading();
   else if (deNovo.value.erro) avisar('NAO_SAIU', {}, 'neutro');
 };
-// O pedido foi aceito, e a tela não conseguiu ler o que houve: ela diz só isso, e o botão volta.
-watch(
-  () => deNovo.value.erro,
-  falha => {
-    if (falha !== 'sem_leitura') return;
-    const chave = props.origin === 'anuncio' ? 'ERROR_AD' : 'ERROR';
-    recado.value = { tom: 'neutro', texto: t(`${KEY}.SCREEN.${chave}`) };
-  }
-);
 const mandandoDeNovo = computed(
   () => deNovo.value.indo && deNovo.value.qual === 'mandarDeNovo'
 );

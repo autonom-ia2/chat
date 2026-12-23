@@ -711,7 +711,16 @@ describe('CuidarComentarios (#2212)', () => {
       await flushPromises();
 
       expect(recado(wrapper)).toBe('Não consegui ler o post agora.');
-      expect(wrapper.find('[data-ia-botao]').text()).toBe('Mandar de novo');
+      const botao = wrapper.find('[data-ia-botao]');
+      expect(botao.text()).toBe('Mandar de novo');
+
+      // A leitura voltou: a linha diz quem recebeu, não a falha de antes.
+      ligado([], {
+        queue: { waiting: 0, retrying: [], hours: 0, retried: 2 },
+      });
+      await botao.trigger('click');
+      await flushPromises();
+      expect(recado(wrapper)).toBe('Pronto. 2 pessoas receberam.');
     });
 
     describe('conectar de novo sem sair da tela (#3492)', () => {
@@ -1385,6 +1394,22 @@ describe('CuidarComentarios (#2212)', () => {
       expect(wrapper.find('[data-ia-responder-campo]').element.value).toBe(
         'Tem s'
       );
+    });
+
+    it('a resposta fica pendurada, sem voltar nem falhar: passado o prazo, a tela confere e deixa mandar', async () => {
+      naFila([pergunta()]);
+      SeusPostsAPI.reply.mockReturnValue(new Promise(() => {}));
+      const wrapper = await montar();
+      await abrir(wrapper, 'Tem sim!');
+      vi.useFakeTimers();
+      await enviar(wrapper).trigger('click');
+      expect(enviar(wrapper).text()).toBe('Enviando…');
+      await vi.advanceTimersByTimeAsync(60000);
+      vi.useRealTimers();
+      await flushPromises();
+
+      expect(enviar(wrapper).text()).toBe('Enviar de novo');
+      expect(SeusPostsAPI.reply).toHaveBeenCalledTimes(1);
     });
 
     it('fechou no meio do envio: reabrir não manda duas vezes, e a falha aparece no alto', async () => {
