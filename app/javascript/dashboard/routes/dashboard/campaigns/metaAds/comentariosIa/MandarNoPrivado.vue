@@ -54,6 +54,14 @@ const continuarSemEle = async () => {
   campo.value?.focus();
 };
 onMounted(() => campo.value?.focus());
+// Outra pessoa guardou outra mensagem enquanto a janela estava fechada: a releitura chega depois de abrir, e vale a dela, não o texto antigo.
+const aoReabrir = props.retomarOTexto ? texto.value : null;
+watch(
+  () => props.data.message,
+  () => {
+    if (!props.indo && texto.value === aoReabrir) semEle.value = false;
+  }
+);
 const seguidor = computed(() => props.data.delivery === SO_SEGUIDOR);
 const mensagem = computed(() =>
   seguidor.value ? props.data.path_texts?.opening : props.data.message

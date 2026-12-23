@@ -526,6 +526,64 @@ describe('CuidarComentarios (#2212)', () => {
       expect(janela(wrapper).exists()).toBe(false);
     });
 
+    it.each([
+      ['uma pessoa', ['1'], 'mandarPrivado'],
+      ['todos', ['1', '2'], 'mandarATodos'],
+    ])(
+      '%s: outra pessoa trocou a mensagem com a janela fechada; reabrir mostra a dela, e o texto antigo não passa por cima',
+      async (_, ids, enviar) => {
+        const com = message => ({
+          data: painel({
+            care: 'on',
+            care_id: 9,
+            modes: ['comment', 'private'],
+            message,
+            to_see: ids.map(id =>
+              esperando({ id, author: `p_${id}`, can_send_all: true })
+            ),
+          }),
+        });
+        ComentariosIaAPI.getCuidado.mockResolvedValue(com('Oi! E-book aqui.'));
+        ComentariosIaAPI.saveCuidado.mockImplementation((alvo, { message }) => {
+          ComentariosIaAPI.getCuidado.mockResolvedValue(com(message));
+          return Promise.resolve(com(message));
+        });
+        ComentariosIaAPI[enviar].mockRejectedValue(new Error('x'));
+        const wrapper = await montar();
+        const campo = () => wrapper.find('[data-ia-mandar-campo]');
+        await wrapper.find('[data-ia-botao]').trigger('click');
+        await flushPromises();
+        await wrapper.find('[data-ia-mandar-sem-ele]').trigger('click');
+        await campo().setValue('Oi! Versão antiga.');
+        await wrapper.find('[data-ia-mandar-confirmar]').trigger('click');
+        await flushPromises();
+        expect(wrapper.find('[data-ia-mandar-erro]').exists()).toBe(true);
+        await campo().setValue('Oi! Versão nova.');
+        await wrapper.find('[data-ia-janela-fechar]').trigger('click');
+
+        const daOutra = 'Oi! Pegue aqui: https://loja.com/e';
+        let chegou;
+        ComentariosIaAPI.getCuidado.mockReturnValue(
+          new Promise(resolve => {
+            chegou = resolve;
+          })
+        );
+        await wrapper.find('[data-ia-botao]').trigger('click');
+        expect(campo().element.value).toBe('Oi! Versão nova.');
+        chegou(com(daOutra));
+        await flushPromises();
+        expect(campo().exists()).toBe(false);
+        expect(janela(wrapper).text()).toContain(daOutra);
+
+        ComentariosIaAPI.saveCuidado.mockClear();
+        ComentariosIaAPI[enviar].mockResolvedValue({ data: { queued: 2 } });
+        await wrapper.find('[data-ia-mandar-confirmar]').trigger('click');
+        await flushPromises();
+        expect(ComentariosIaAPI.saveCuidado).not.toHaveBeenCalled();
+        expect(ComentariosIaAPI[enviar]).toHaveBeenCalledTimes(2);
+      }
+    );
+
     it('"Colocar o material" abre a mensagem, e guardar volta para a janela de mandar', async () => {
       ligado([esperando()], {
         modes: ['comment', 'private'],

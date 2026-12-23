@@ -257,8 +257,9 @@ const paraQuemMandar = computed(() => {
 const abrirMandar = destino => {
   falhouAoMandar.value = false;
   aMandar.value = destino;
-  // Quem manda de verdade é o servidor, que confere outra vez na hora do toque; aqui, o número já é o de agora.
-  if (destino.todos) relerSemErro();
+  // Quem manda de verdade é o servidor, que confere outra vez na hora do toque; aqui, o número já é o de agora. Com
+  // um texto que não foi, relê também para uma pessoa só: outra pode ter trocado a mensagem.
+  if (destino.todos || mudouOTexto.value) relerSemErro();
 };
 const fecharMandar = () => {
   aMandar.value = null;
