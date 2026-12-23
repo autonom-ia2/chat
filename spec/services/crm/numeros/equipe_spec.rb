@@ -70,6 +70,8 @@ RSpec.describe Crm::Numeros::Equipe do
     passagem(chat, ana)
     close(card(sale, owner: ana, conversation: chat, value_cents: 100_000))
     Crm::AiUsageEvent.create!(account: account, feature: 'agente_resposta', model: 'gpt-test', cost_estimate: 2.0)
+    # O que roda na chave da plataforma não é custo da conta (#4085).
+    Crm::AiUsageEvent.create!(account: account, feature: 'agente_resposta', model: 'gpt-test', cost_estimate: 9.0, chave: 'plataforma')
 
     result = equipe
 
