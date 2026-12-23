@@ -115,7 +115,9 @@ class Autonomia::Guide::Memorias
 
     if @diagnostico[:findings].blank?
       return '[ESTADO REAL DA CONTA (diagnóstico só-leitura): nenhum problema detectado nesta área para esta conta agora. ' \
-             'Diga que está tudo certo por aqui e, se o sintoma persistir, peça mais detalhes ou oriente abrir um chamado.]'
+             'Se a pessoa só queria saber se está tudo certo, diga que sim. Se ela descreveu um sintoma, a causa está em outro ' \
+             'lugar: procure você mesmo, lendo na conta o registro de que ela falou, e só então responda. Faltou um dado ' \
+             'que só ela tem, faça uma pergunta curta, a que mais aproxima da causa.]'
     end
 
     '[ESTADO REAL DA CONTA (diagnóstico só-leitura — explique o usuário com base EXATAMENTE nestes achados e oriente ' \
