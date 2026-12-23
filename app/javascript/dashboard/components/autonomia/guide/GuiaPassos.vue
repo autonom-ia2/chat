@@ -1,0 +1,205 @@
+<script setup>
+import { computed, nextTick, ref, watch } from 'vue';
+import { useRoute } from 'vue-router';
+import { useElementSize, useWindowSize } from '@vueuse/core';
+import MessageFormatter from 'shared/helpers/MessageFormatter.js';
+import wootConstants from 'dashboard/constants/globals';
+import { useMapGetter } from 'dashboard/composables/store';
+import { useDigitando } from 'dashboard/composables/useDigitando';
+import { useReservarEspaco } from 'dashboard/composables/useEspacoDoGuia';
+import { useJanelaAberta } from 'dashboard/composables/useJanelaAberta';
+import { usePainelDoGuia } from 'dashboard/composables/usePainelDoGuia';
+import { usePassosDoGuia } from 'dashboard/composables/usePassosDoGuia';
+import { useGuideHighlight } from 'dashboard/store/modules/guideHighlight';
+import GuideDot from './GuideDot.vue';
+import GuideGrafico from './GuideGrafico.vue';
+import { pedacosDaResposta } from './graficosNaResposta';
+import { useAvisosDoGuia } from './useAvisosDoGuia';
+
+// #4084 — no celular, o passo a passo a um toque enquanto a pessoa faz: uma barra
+// no pé que abre a resposta do Guia. Ela não cobre nada: a tela, o formulário e o
+// menu terminam em cima dela (useEspacoDoGuia).
+const route = useRoute();
+const { width: larguraDaTela } = useWindowSize();
+const accountId = useMapGetter('getCurrentAccountId');
+const { aberto: painelAberto, abrir: abrirGuia } = usePainelDoGuia();
+const { passos, abertos, tirar, mudouDeTela } = usePassosDoGuia();
+const { quantidade: avisosNovos } = useAvisosDoGuia();
+const { temJanela } = useJanelaAberta();
+const destaque = useGuideHighlight();
+const digitando = useDigitando();
+
+const noCelular = computed(
+  () => larguraDaTela.value < wootConstants.SMALL_SCREEN_BREAKPOINT
+);
+const visivel = computed(
+  () =>
+    Boolean(passos.value) &&
+    noCelular.value &&
+    !painelAberto.value &&
+    !digitando.value
+);
+
+const formatar = texto => new MessageFormatter(texto).formattedMessage;
+const pedacos = computed(() =>
+  pedacosDaResposta(passos.value?.texto, passos.value?.graficos).map(pedaco =>
+    pedaco.tipo === 'texto'
+      ? { ...pedaco, html: formatar(pedaco.texto) }
+      : pedaco
+  )
+);
+const emPassos = computed(() =>
+  pedacos.value.some(pedaco => pedaco.html?.includes('<ol'))
+);
+
+const raiz = ref(null);
+const { height: altura } = useElementSize(raiz, undefined, {
+  box: 'border-box',
+});
+useReservarEspaco(
+  'embaixo',
+  computed(() => (visivel.value ? Math.ceil(altura.value) : 0))
+);
+
+watch(() => route.path, mudouDeTela);
+watch(accountId, tirar);
+
+const botaoVer = ref(null);
+const botaoEsconder = ref(null);
+const focar = async botao => {
+  await nextTick();
+  botao.value?.focus({ preventScroll: true });
+};
+
+// Abriu os passos: a tela encolheu e o botão indicado pode ter ficado para baixo.
+// O "é aqui" acende de novo e traz ele de volta à vista. Com um formulário aberto,
+// a pessoa já passou dele.
+const abrir = () => {
+  abertos.value = true;
+  focar(botaoEsconder);
+  if (passos.value.destaque && !temJanela.value) {
+    destaque.show(passos.value.destaque);
+  }
+};
+const esconder = () => {
+  abertos.value = false;
+  focar(botaoVer);
+};
+// O painel do Guia saiu da frente: o foco vem para cá, onde a bolinha estaria.
+watch(painelAberto, aberto => {
+  if (!aberto && visivel.value) focar(abertos.value ? botaoEsconder : botaoVer);
+});
+</script>
+
+<template>
+  <section
+    v-if="visivel"
+    ref="raiz"
+    data-guia-passos
+    :aria-label="
+      emPassos
+        ? $t('AUTONOMIA_GUIDE.PASSOS.TITULO')
+        : $t('AUTONOMIA_GUIDE.PASSOS.TITULO_RESPOSTA')
+    "
+    class="flex flex-col w-full shrink-0 border-t border-n-weak bg-n-solid-1 text-n-slate-12 shadow-[0_-4px_16px_rgba(0,0,0,0.06)]"
+  >
+    <div v-if="!abertos" class="flex items-stretch h-14">
+      <button
+        ref="botaoVer"
+        type="button"
+        aria-expanded="false"
+        data-ver-passos
+        class="flex flex-1 items-center gap-2 px-4 min-w-0 text-base font-semibold text-n-blue-11 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-n-blue-11"
+        @click="abrir"
+      >
+        <span class="relative grid shrink-0" aria-hidden="true">
+          <span class="i-lucide-list-ordered size-5" />
+          <GuideDot v-if="avisosNovos > 0" :numero="avisosNovos" />
+        </span>
+        <span class="truncate">
+          {{
+            emPassos
+              ? $t('AUTONOMIA_GUIDE.PASSOS.VER')
+              : $t('AUTONOMIA_GUIDE.PASSOS.VER_RESPOSTA')
+          }}
+        </span>
+        <span v-if="avisosNovos > 0" class="sr-only">
+          {{
+            $t(
+              'AUTONOMIA_GUIDE.AVISOS.LAUNCHER_LABEL',
+              { count: avisosNovos },
+              avisosNovos
+            )
+          }}
+        </span>
+        <span
+          class="i-lucide-chevron-up size-5 shrink-0 ms-auto"
+          aria-hidden="true"
+        />
+      </button>
+      <!-- Com um formulário aberto, o X some: sem ele a pessoa não perde a ajuda
+           no meio, nem acha que o X fecha o formulário. -->
+      <button
+        v-if="!temJanela"
+        type="button"
+        data-tirar-passos
+        :aria-label="$t('AUTONOMIA_GUIDE.PASSOS.TIRAR')"
+        class="flex items-center justify-end w-12 pe-4 shrink-0 text-n-slate-11 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-n-blue-11"
+        @click="tirar"
+      >
+        <span class="i-lucide-x size-5" aria-hidden="true" />
+      </button>
+    </div>
+
+    <div v-else class="flex flex-col max-h-[40dvh]">
+      <header
+        class="flex items-center justify-between shrink-0 h-[3.25rem] ps-4 border-b border-n-weak"
+      >
+        <h2 class="mb-0 text-base font-semibold text-n-slate-12">
+          {{
+            emPassos
+              ? $t('AUTONOMIA_GUIDE.PASSOS.TITULO')
+              : $t('AUTONOMIA_GUIDE.PASSOS.TITULO_RESPOSTA')
+          }}
+        </h2>
+        <button
+          ref="botaoEsconder"
+          type="button"
+          aria-expanded="true"
+          data-esconder-passos
+          class="h-11 px-4 text-base font-semibold text-n-blue-11 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-n-blue-11"
+          @click="esconder"
+        >
+          {{ $t('AUTONOMIA_GUIDE.PASSOS.ESCONDER') }}
+        </button>
+      </header>
+      <div class="flex flex-col gap-3 p-4 overflow-y-auto min-h-0">
+        <template v-for="(pedaco, indice) in pedacos" :key="indice">
+          <GuideGrafico
+            v-if="pedaco.tipo === 'grafico'"
+            :modo="pedaco.grafico.modo"
+            :titulo="pedaco.grafico.titulo"
+            :medida="pedaco.grafico.medida"
+            :barras="pedaco.grafico.barras"
+            :de="pedaco.grafico.de"
+            :ate="pedaco.grafico.ate"
+          />
+          <div
+            v-else
+            v-dompurify-html="pedaco.html"
+            class="text-base leading-6 break-words [&_p]:mb-3 [&_p:last-child]:mb-0 [&_ul]:my-3 [&_ul]:ps-5 [&_ul]:list-disc [&_ol]:my-3 [&_ol:first-child]:mt-0 [&_ol:last-child]:mb-0 [&_ol]:ps-6 [&_ol]:list-decimal [&_li]:mb-3 [&_li:last-child]:mb-0 [&_ol>li]:marker:font-semibold [&_ol>li]:marker:text-n-blue-12 [&_a]:text-n-blue-11 [&_a]:underline"
+          />
+        </template>
+      </div>
+      <button
+        type="button"
+        data-perguntar-ao-guia
+        class="shrink-0 h-12 border-t border-n-weak text-base font-semibold text-n-blue-11 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-n-blue-11"
+        @click="abrirGuia()"
+      >
+        {{ $t('AUTONOMIA_GUIDE.PASSOS.PERGUNTAR') }}
+      </button>
+    </div>
+  </section>
+  <template v-else />
+</template>

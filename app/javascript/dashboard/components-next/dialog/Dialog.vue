@@ -3,6 +3,7 @@ import { ref, computed, useId } from 'vue';
 import { OnClickOutside } from '@vueuse/components';
 import { useI18n } from 'vue-i18n';
 
+import { guiaOcupaEspaco } from 'dashboard/composables/useEspacoDoGuia';
 import Button from 'dashboard/components-next/button/Button.vue';
 import TeleportWithDirection from 'dashboard/components-next/TeleportWithDirection.vue';
 
@@ -121,6 +122,15 @@ const positionClass = computed(() =>
   props.position === 'top' ? 'dialog-position-top' : ''
 );
 
+// #4084: com o Guia na tela, a janela termina onde ele começa, e tocar nele não é
+// tocar fora: o que foi digitado fica.
+const NO_GUIA = { ignore: ['[data-guia-na-tela]'] };
+const lugarClass = computed(() =>
+  guiaOcupaEspaco.value
+    ? 'w-[calc(100%-var(--guia-ao-lado,0px))] end-[var(--guia-ao-lado,0px)] bottom-[var(--guia-embaixo,0px)] max-md:max-h-[calc(100%-var(--guia-embaixo,0px)-2rem)] max-md:overflow-y-auto'
+    : 'w-full'
+);
+
 const open = () => {
   isOpen.value = true;
   dialogRef.value?.showModal();
@@ -167,8 +177,9 @@ defineExpose({ open, close });
   <TeleportWithDirection to="body">
     <dialog
       ref="dialogRef"
-      class="w-full transition-all duration-300 ease-in-out shadow-xl rounded-xl"
+      class="transition-all duration-300 ease-in-out shadow-xl rounded-xl"
       :class="[
+        lugarClass,
         maxWidthClass,
         positionClass,
         overflowYAuto ? 'overflow-y-auto' : 'overflow-visible',
@@ -178,7 +189,7 @@ defineExpose({ open, close });
       @close.prevent="handleDialogClose"
       @cancel="handleDialogCancel"
     >
-      <OnClickOutside @trigger="handleClickOutside">
+      <OnClickOutside :options="NO_GUIA" @trigger="handleClickOutside">
         <form
           ref="dialogContentRef"
           class="flex flex-col w-full h-auto gap-6 p-6 overflow-visible text-start align-middle transition-all duration-300 ease-in-out transform bg-n-alpha-3 backdrop-blur-[100px] shadow-xl rounded-xl"

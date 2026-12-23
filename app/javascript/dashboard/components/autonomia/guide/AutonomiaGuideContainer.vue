@@ -11,8 +11,10 @@ import { useI18n } from 'vue-i18n';
 import { useRoute } from 'vue-router';
 import { useAlert } from 'dashboard/composables';
 import { useMapGetter } from 'dashboard/composables/store';
-import { useUISettings } from 'dashboard/composables/useUISettings';
+import { usePainelDoGuia } from 'dashboard/composables/usePainelDoGuia';
 import { useLarguraDoGuia } from './useLarguraDoGuia';
+import { useReservarEspaco } from 'dashboard/composables/useEspacoDoGuia';
+import { useJanelaAberta } from 'dashboard/composables/useJanelaAberta';
 import { menuEGuia } from 'dashboard/components-next/sidebar/menuEGuia';
 import { useWindowSize, useEventListener } from '@vueuse/core';
 import { vOnClickOutside } from '@vueuse/components';
@@ -92,7 +94,7 @@ const emit = defineEmits([
 
 const { t } = useI18n();
 const route = useRoute();
-const { uiSettings, updateUISettings } = useUISettings();
+const { aberto: isPanelOpen, fechar: closePanel } = usePainelDoGuia();
 const currentAccount = useMapGetter('accounts/getAccount');
 const accountId = useMapGetter('getCurrentAccountId');
 
@@ -158,10 +160,6 @@ const isEnabled = computed(
     currentAccount.value(accountId.value)?.autonomia_guide_available === true
 );
 
-const isPanelOpen = computed(
-  () => uiSettings.value.is_autonomia_guide_panel_open === true
-);
-
 // Na tela que já traz a conversa embutida, o painel lateral não abre por cima.
 const telaTemGuiaEmbutido = computed(() => route?.meta?.guiaEmbutido === true);
 
@@ -172,10 +170,23 @@ const showPanel = computed(() => {
 
 // #3184 — abrir recolhe o menu e o Guia fica com o espaço devolvido. O Guia
 // avisa o menu (menuEGuia.js); o embutido mora dentro de outra tela e não avisa.
-const { estilo: estiloDoPainel } = useLarguraDoGuia({
+const {
+  coluna: guiaAoLado,
+  largura: larguraDoPainel,
+  estilo: estiloDoPainel,
+} = useLarguraDoGuia({
   embutido: props.embutido,
   larguraDaTela: windowWidth,
 });
+if (!props.embutido) {
+  useReservarEspaco(
+    'aoLado',
+    computed(() =>
+      showPanel.value && guiaAoLado.value ? larguraDoPainel.value : 0
+    )
+  );
+}
+
 if (!props.embutido) {
   watch(
     showPanel,
@@ -254,13 +265,6 @@ const scrollToBottom = async () => {
   }
 };
 
-const closePanel = () => {
-  updateUISettings({
-    is_autonomia_guide_panel_open: false,
-    is_contact_sidebar_open: false,
-  });
-};
-
 // A confirmação de apagar uma conversa (#861) abre fora do painel; clicar
 // nela não é clicar fora do Guia.
 const handleClickOutside = () => {
@@ -327,9 +331,26 @@ const { mostraBotoes, confirmarAcao } = useAcaoDoGuia({
 const { telasValidas, layoutMultiplo, chaveDaTela, navigateTo, abrirArtigo } =
   useNavegacaoDoGuia({
     semTelas: () => props.semTelas,
-    isSmallScreen,
+    cobreATela: () => !props.embutido && isSmallScreen.value && showPanel.value,
     closePanel,
   });
+
+// #4084 — no computador o Guia fica ao lado e a resposta sobe para o começo: o
+// primeiro passo é o que a pessoa vai fazer agora.
+const FOLGA_NO_TOPO = 16;
+const irParaATela = (nav, item) => {
+  navigateTo(nav, item);
+  const lista = chatContainer.value;
+  const fala = lista?.querySelector(`[data-fala="${item.id}"]`);
+  if (!fala || !guiaAoLado.value) return;
+  const distancia =
+    fala.getBoundingClientRect().top - lista.getBoundingClientRect().top;
+  lista.scrollTop += distancia - FOLGA_NO_TOPO;
+};
+
+// Com um formulário aberto ao lado, a pessoa já está na tela: "Ir para a tela" sai.
+const { temJanela } = useJanelaAberta();
+const jaEstaFazendo = computed(() => guiaAoLado.value && temJanela.value);
 
 // Só o número de mensagens não basta: o desfecho da ação ("Pronto, feito.")
 // entra num cartão que já existe, sem criar mensagem nenhuma, e ficava abaixo
@@ -349,6 +370,8 @@ watch([scrollSignal, ocupado], () => scrollToBottom());
 // lateral, não um modal, então o foco pode estar fora dele).
 useEventListener(document, 'keydown', event => {
   if (props.embutido || event.key !== 'Escape' || !showPanel.value) return;
+  // Com uma janela aberta, o Esc é dela.
+  if (document.querySelector('dialog[open]')) return;
   closePanel();
 });
 
@@ -364,6 +387,14 @@ watch(showPanel, async aberto => {
 useAvisosNaConversa({
   embutido: props.embutido,
   showPanel,
+  conversaAVista: computed(
+    () =>
+      showPanel.value &&
+      !vendoHistorico.value &&
+      !vendoMemoria.value &&
+      !mostrarEsqueleto.value &&
+      !falhouAoAbrir.value
+  ),
   isSending,
   falhouAoAbrir,
   abrirConversa,
@@ -578,7 +609,7 @@ const classeDoPainel = computed(() =>
               destaque
               @tentar-de-novo="tentarVozDeNovo(item)"
             />
-            <div v-else class="flex flex-col gap-2 w-full">
+            <div v-else :data-fala="item.id" class="flex flex-col gap-2 w-full">
               <!-- #935 — o Guia falou primeiro: um aviso do que ele mediu na conta. -->
               <span
                 v-if="item.aviso"
@@ -760,6 +791,7 @@ const classeDoPainel = computed(() =>
               <div v-if="layoutMultiplo(item)" class="flex flex-col gap-3 ms-9">
                 <div
                   v-if="telasValidas(item).length"
+                  v-show="!jaEstaFazendo"
                   class="flex flex-wrap gap-2"
                 >
                   <Button
@@ -779,7 +811,7 @@ const classeDoPainel = computed(() =>
                     blue
                     faded
                     class="max-w-full min-h-11 [&>span]:truncate"
-                    @click="navigateTo(entrada.nav)"
+                    @click="irParaATela(entrada.nav, item)"
                   />
                 </div>
                 <div
@@ -818,13 +850,14 @@ const classeDoPainel = computed(() =>
                      sobrar é cortado. -->
                 <Button
                   v-if="telasValidas(item).length"
+                  v-show="!jaEstaFazendo"
                   :label="$t('AUTONOMIA_GUIDE.GO_TO_SCREEN')"
                   icon="i-lucide-arrow-right"
                   trailing-icon
                   blue
                   faded
                   class="max-w-full min-h-11 [&>span]:truncate"
-                  @click="navigateTo(telasValidas(item)[0].nav)"
+                  @click="irParaATela(telasValidas(item)[0].nav, item)"
                 />
                 <!-- Botão secundário, separado do de navegação: ele não leva
                      a lugar nenhum da conta, abre o artigo que a ferramenta

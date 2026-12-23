@@ -4,7 +4,7 @@ import { useI18n } from 'vue-i18n';
 import { useRouter } from 'vue-router';
 import { useStore } from 'vuex';
 import { useAlert } from 'dashboard/composables';
-import { useUISettings } from 'dashboard/composables/useUISettings';
+import { usePainelDoGuia } from 'dashboard/composables/usePainelDoGuia';
 import { useMapGetter } from 'dashboard/composables/store';
 import { useOnboardingTrail } from 'dashboard/composables/useOnboardingTrail';
 import Button from 'dashboard/components-next/button/Button.vue';
@@ -37,18 +37,11 @@ const nome = computed(() => store.getters.getCurrentUser?.name);
 // "Preciso de ajuda" abre o Guia da Plataforma, que é quem sabe responder passo
 // a passo. Só aparece quando o guia está de fato disponível na conta (mesma porta
 // do lançador global): sem chave de IA o botão levaria a um painel vazio.
-const { updateUISettings } = useUISettings();
+const { abrir: abrirGuia } = usePainelDoGuia();
 const contaAtual = useMapGetter('accounts/getAccount');
 const guiaDisponivel = computed(
   () => contaAtual.value(accountId.value)?.autonomia_guide_available === true
 );
-
-const abrirGuia = () => {
-  updateUISettings({
-    is_autonomia_guide_panel_open: true,
-    is_autonomia_copilot_panel_open: false,
-  });
-};
 
 onMounted(carregar);
 
@@ -229,7 +222,7 @@ const deslocamento = computed(
                     : 'text-n-slate-12'
                 "
               >
-                {{ indice + 1 }}.
+                {{ `${indice + 1}.` }}
                 {{ t(`ONBOARDING_TRAIL.ETAPAS.${etapa.id}`) }}
               </span>
               <span class="tabular-nums">
@@ -280,7 +273,7 @@ const deslocamento = computed(
           :account-id="accountId"
           @fazer="irPara"
           @pular="aoPular"
-          @ajuda="abrirGuia"
+          @ajuda="abrirGuia()"
         />
 
         <FirstStepsTrail

@@ -1,15 +1,22 @@
-import { useRouter } from 'vue-router';
+import { onBeforeUnmount } from 'vue';
+import {
+  NavigationFailureType,
+  isNavigationFailure,
+  useRouter,
+} from 'vue-router';
 import { useMapGetter } from 'dashboard/composables/store';
 import { useLevarAteLa } from 'dashboard/composables/useLevarAteLa';
+import { usePassosDoGuia } from 'dashboard/composables/usePassosDoGuia';
 
 const chaveDaTela = nav =>
   `${nav.route_name}:${JSON.stringify(nav.params || {})}`;
 
 // Para onde os botões da resposta levam: telas da conta e artigos (#4084).
-export function useNavegacaoDoGuia({ semTelas, isSmallScreen, closePanel }) {
+export function useNavegacaoDoGuia({ semTelas, cobreATela, closePanel }) {
   const router = useRouter();
   const accountId = useMapGetter('getCurrentAccountId');
   const { destino, acender } = useLevarAteLa();
+  const { guardar: guardarPassos } = usePassosDoGuia();
 
   // Resolve a backend `navigation` to a real router location, or null. Defense-in-depth: the route must
   // be in the guide allow-list AND resolve cleanly (router.resolve THROWS on a missing required param,
@@ -45,22 +52,38 @@ export function useNavegacaoDoGuia({ semTelas, isSmallScreen, closePanel }) {
   const layoutMultiplo = item =>
     telasValidas(item).length > 1 || (item.artigos || []).length > 1;
 
+  // No celular o Guia ocupa a tela: qualquer caminho que sai dele (tela, artigo,
+  // conversa) tira o painel da frente, mesmo que a pessoa já esteja no lugar. O
+  // `?guia=` é o contrário: é o link que abre o Guia.
+  const pararDeOuvir = router.afterEach((para, de, falha) => {
+    if (!cobreATela() || para.query?.guia || de.query?.guia) return;
+    const jaEstavaLa = isNavigationFailure(
+      falha,
+      NavigationFailureType.duplicated
+    );
+    if (!falha || jaEstavaLa) closePanel();
+  });
+  onBeforeUnmount(pararDeOuvir);
+
   // Esta função não age sobre nada: só move a pessoa até a tela e (V2) destaca o
   // elemento de lá. Quem executa ação é `confirmarAcao`
-  // (useAcaoDoGuia).
-  const navigateTo = nav => {
+  // (useAcaoDoGuia). No computador o painel fica ao lado, com o passo a passo; no
+  // celular ele sai da frente e deixa os passos no pé da tela (GuiaPassos).
+  const navigateTo = (nav, item) => {
     const target = navLocation(nav);
     if (!target) return;
-    router.push(target);
-    if (nav.highlight) {
-      // Close the chat panel so the highlighted element is fully visible (the right-docked panel would
-      // otherwise cover right-aligned action buttons). Trigger AFTER the close transition so the element
-      // is at its final position. The thread is preserved — reopening the Guia shows it again.
-      closePanel();
-      acender(nav.highlight);
-    } else if (isSmallScreen.value) {
-      closePanel();
+    if (cobreATela() && item?.message?.content) {
+      guardarPassos({
+        texto: item.message.content,
+        graficos: item.graficos,
+        destaque: nav.highlight,
+        enderecos: telasValidas(item).map(
+          ({ alvo }) => router.resolve(alvo).path
+        ),
+      });
     }
+    router.push(target);
+    acender(nav.highlight);
   };
 
   // O botão "ler o artigo completo" (#617) não passa pela guarda de rota da

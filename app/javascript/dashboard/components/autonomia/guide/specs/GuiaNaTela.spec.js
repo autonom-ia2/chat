@@ -1,0 +1,184 @@
+import { nextTick, ref } from 'vue';
+import { flushPromises, mount } from '@vue/test-utils';
+import Dialog from 'dashboard/components-next/dialog/Dialog.vue';
+import Modal from 'dashboard/components/Modal.vue';
+import { usePassosDoGuia } from 'dashboard/composables/usePassosDoGuia';
+import { useGuideHighlight } from 'dashboard/store/modules/guideHighlight';
+import GuiaNaTela from '../GuiaNaTela.vue';
+
+// #4084 (3.2) — no celular, os passos ficam a um toque enquanto a pessoa faz, e
+// mexer neles nunca fecha o formulário nem apaga o que ela digitou.
+const rota = vi.hoisted(() => ({ path: '/app/accounts/1/settings/labels' }));
+vi.mock('vue-router', () => ({ useRoute: () => rota }));
+vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: chave => chave }) }));
+vi.mock('dashboard/composables/store', () => ({
+  useMapGetter: getter => ref(getter === 'getCurrentAccountId' ? 1 : false),
+}));
+let mockAberto;
+const abrirGuia = vi.fn();
+vi.mock('dashboard/composables/usePainelDoGuia', () => ({
+  usePainelDoGuia: () => {
+    mockAberto = mockAberto || ref(false);
+    return { aberto: mockAberto, abrir: abrirGuia };
+  },
+}));
+vi.mock('../AutonomiaGuideContainer.vue', () => ({
+  default: { template: '<div />' },
+}));
+vi.mock('../useAvisosDoGuia', () => ({
+  useAvisosDoGuia: () => ({ quantidade: ref(0) }),
+}));
+
+const LISTA = '1. Toque em **Adicionar**.\n2. Escreva o nome.';
+const largura = window.innerWidth;
+const global = {
+  mocks: { $t: chave => chave },
+  directives: {
+    dompurifyHtml: (el, { value }) => {
+      el.innerHTML = value;
+    },
+  },
+};
+const { passos, guardar, tirar } = usePassosDoGuia();
+const naTela = seletor => document.querySelector(seletor);
+const tocar = async seletor => {
+  const el = naTela(seletor);
+  ['pointerdown', 'mousedown', 'mouseup', 'click'].forEach(tipo =>
+    el.dispatchEvent(new MouseEvent(tipo, { bubbles: true, composed: true }))
+  );
+  await flushPromises();
+};
+const quadro = async () => {
+  await new Promise(resolve => {
+    requestAnimationFrame(() => requestAnimationFrame(resolve));
+  });
+  await flushPromises();
+};
+
+describe('GuiaNaTela', () => {
+  let guia;
+  let tela;
+
+  beforeEach(async () => {
+    window.innerWidth = 390;
+    window.dispatchEvent(new Event('resize'));
+    Element.prototype.getClientRects = () => [{}];
+    HTMLDialogElement.prototype.showModal = function abrir() {
+      this.setAttribute('open', '');
+    };
+    HTMLDialogElement.prototype.close = function fechar() {
+      this.removeAttribute('open');
+    };
+    guia = mount(GuiaNaTela, { attachTo: document.body, global });
+    guardar({
+      texto: LISTA,
+      destaque: 'settings-add-label',
+      enderecos: [rota.path],
+    });
+    await nextTick();
+  });
+  afterEach(() => {
+    tela?.unmount();
+    guia.unmount();
+    tirar();
+    document.body.innerHTML = '';
+  });
+  afterAll(() => {
+    window.innerWidth = largura;
+    delete Element.prototype.getClientRects;
+  });
+
+  it('um toque abre os passos, outro esconde', async () => {
+    expect(naTela('[data-ver-passos]').textContent).toContain('PASSOS.VER');
+    expect(naTela('ol')).toBeNull();
+
+    const { state } = useGuideHighlight();
+    const antes = state.nonce;
+    await tocar('[data-ver-passos]');
+    expect(document.querySelectorAll('ol li')).toHaveLength(2);
+    // O "é aqui" acende de novo: a tela encolheu e o botão pode ter descido.
+    expect(state.nonce).toBe(antes + 1);
+
+    await tocar('[data-esconder-passos]');
+    expect(naTela('ol')).toBeNull();
+    expect(naTela('[data-ver-passos]')).not.toBeNull();
+  });
+
+  it('o X tira a barra; "Perguntar ao Guia" abre o Guia', async () => {
+    await tocar('[data-ver-passos]');
+    await tocar('[data-perguntar-ao-guia]');
+    expect(abrirGuia).toHaveBeenCalledTimes(1);
+
+    await tocar('[data-esconder-passos]');
+    await tocar('[data-tirar-passos]');
+    expect(passos.value).toBeNull();
+    expect(naTela('[data-guia-passos]')).toBeNull();
+  });
+
+  it('sai enquanto a pessoa escreve e só volta depois que ela termina', async () => {
+    vi.useFakeTimers();
+    const campo = document.createElement('input');
+    document.body.appendChild(campo);
+
+    campo.focus();
+    await nextTick();
+    expect(naTela('[data-guia-passos]')).toBeNull();
+
+    campo.blur();
+    await nextTick();
+    expect(naTela('[data-guia-passos]')).toBeNull();
+    vi.advanceTimersByTime(300);
+    await nextTick();
+    expect(naTela('[data-guia-passos]')).not.toBeNull();
+    vi.useRealTimers();
+  });
+
+  const JANELAS = {
+    'janela nativa': async fechou => {
+      tela = mount(Dialog, {
+        attachTo: document.body,
+        props: { onClose: fechou },
+        slots: { default: '<input id="nome" />' },
+        global: { ...global, stubs: { teleport: false } },
+      });
+      tela.vm.open();
+    },
+    'janela antiga': async fechou => {
+      tela = mount(Modal, {
+        attachTo: document.body,
+        props: { show: true, onClose: fechou },
+        slots: { default: '<input id="nome" />' },
+        global,
+      });
+    },
+  };
+
+  it.each(Object.keys(JANELAS))(
+    '%s: ler e esconder os passos não fecha nem apaga o que foi digitado',
+    async tipo => {
+      const fechou = vi.fn();
+      await JANELAS[tipo](fechou);
+      await quadro();
+      naTela('#nome').value = 'cliente novo';
+      expect(naTela('[data-tirar-passos]')).toBeNull();
+
+      await tocar('[data-ver-passos]');
+      expect(document.querySelectorAll('ol li')).toHaveLength(2);
+      await tocar('[data-esconder-passos]');
+
+      expect(fechou).not.toHaveBeenCalled();
+      expect(naTela('#nome').value).toBe('cliente novo');
+    }
+  );
+
+  it('entra na janela nativa, que trava o que está fora, e volta quando ela fecha', async () => {
+    await JANELAS['janela nativa'](vi.fn());
+    await quadro();
+    expect(naTela('dialog [data-guia-passos]')).not.toBeNull();
+
+    tela.vm.close();
+    await quadro();
+    expect(naTela('dialog [data-guia-passos]')).toBeNull();
+    expect(naTela('[data-guia-passos]')).not.toBeNull();
+  });
+});

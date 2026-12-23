@@ -103,7 +103,7 @@ defineExpose({ open, close });
     <dialog
       ref="dialog"
       aria-labelledby="tracked-link-create-title"
-      class="w-[min(60rem,calc(100vw-2rem))] max-h-[92vh] p-0 overflow-y-auto rounded-2xl border border-n-weak bg-n-solid-1 text-n-slate-12 shadow-xl backdrop:bg-modal-backdrop-light backdrop:backdrop-blur-[4px] dark:backdrop:bg-modal-backdrop-dark"
+      class="end-[var(--guia-ao-lado,0px)] bottom-[var(--guia-embaixo,0px)] w-[min(60rem,calc(100vw-var(--guia-ao-lado,0px)-2rem))] max-h-[calc(92vh-var(--guia-embaixo,0px))] p-0 overflow-y-auto rounded-2xl border border-n-weak bg-n-solid-1 text-n-slate-12 shadow-xl backdrop:bg-modal-backdrop-light backdrop:backdrop-blur-[4px] dark:backdrop:bg-modal-backdrop-dark"
       @cancel="cancel"
     >
       <form @submit.prevent="create">

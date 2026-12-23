@@ -17,15 +17,17 @@ import {
 vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: key => key }) }));
 // Espião estável: `useRouter()` roda de novo a cada teste, e um `vi.fn()`
 // novo a cada chamada não deixaria como afirmar QUAL rota o clique pediu.
-const { routerPush, routerReplace, rotaAtual, atualizarUI } = vi.hoisted(
-  () => ({
+const { routerPush, routerReplace, rotaAtual, abrirGuia, aoNavegar } =
+  vi.hoisted(() => ({
     routerPush: vi.fn(),
     routerReplace: vi.fn(),
     rotaAtual: { name: 'home' },
-    atualizarUI: vi.fn(),
-  })
-);
+    abrirGuia: vi.fn(),
+    aoNavegar: [],
+  }));
 vi.mock('vue-router', () => ({
+  NavigationFailureType: { duplicated: 16 },
+  isNavigationFailure: (falha, tipo) => falha?.type === tipo,
   useRoute: () => rotaAtual,
   // Rota real do registro do Guia (ex.: 'labels_list'): resolve de verdade, para os testes de
   // navegação (#636) poderem afirmar que o clique leva ao alvo certo.
@@ -33,6 +35,10 @@ vi.mock('vue-router', () => ({
     resolve: () => ({ matched: [{}] }),
     push: routerPush,
     replace: routerReplace,
+    afterEach: ouvir => {
+      aoNavegar.push(ouvir);
+      return () => aoNavegar.splice(aoNavegar.indexOf(ouvir), 1);
+    },
   }),
 }));
 vi.mock('dashboard/composables', () => ({ useAlert: vi.fn() }));
@@ -41,11 +47,14 @@ vi.mock('dashboard/composables/useAccount', () => ({
     accountScopedRoute: (name, params) => ({ name, params }),
   }),
 }));
-vi.mock('dashboard/composables/useUISettings', () => ({
-  useUISettings: () => ({
-    uiSettings: ref({ is_autonomia_guide_panel_open: true }),
-    updateUISettings: atualizarUI,
-  }),
+// O painel aberto; `fecharGuia` fecha de verdade.
+let mockPainel;
+const fecharGuia = vi.fn();
+vi.mock('dashboard/composables/usePainelDoGuia', () => ({
+  usePainelDoGuia: () => {
+    mockPainel = mockPainel || ref(true);
+    return { aberto: mockPainel, abrir: abrirGuia, fechar: fecharGuia };
+  },
 }));
 // A conta aberta: os testes de troca de conta mudam o valor.
 let mockContaAtual;
@@ -628,6 +637,54 @@ describe('AutonomiaGuideContainer', () => {
     });
   });
 
+  // #4084 (3.1) — no celular o Guia cobre a tela: todo botão que leva a outro
+  // lugar mostra o lugar, inclusive artigo e conversa.
+  describe('sair do Guia', () => {
+    const larguraDaJanela = window.innerWidth;
+    const tela = largura => {
+      window.innerWidth = largura;
+      window.dispatchEvent(new Event('resize'));
+    };
+    const navegou = (para = {}, falha = undefined, de = {}) =>
+      aoNavegar.forEach(ouvir =>
+        ouvir({ query: {}, ...para }, { query: {}, ...de }, falha)
+      );
+    beforeEach(() => fecharGuia.mockClear());
+    afterEach(() => tela(larguraDaJanela));
+
+    it('no celular, qualquer navegação tira o Guia da frente', async () => {
+      tela(390);
+      wrapper = mountGuide();
+      await flushPromises();
+
+      navegou();
+      expect(fecharGuia).toHaveBeenCalledTimes(1);
+      // Já estava na tela: ela também tem que aparecer.
+      navegou({}, { type: 16 });
+      expect(fecharGuia).toHaveBeenCalledTimes(2);
+    });
+
+    it('fica quando a navegação foi impedida ou é o link que abre o Guia', async () => {
+      tela(390);
+      wrapper = mountGuide();
+      await flushPromises();
+
+      navegou({}, { type: 4 });
+      navegou({ query: { guia: 'aviso' } });
+      navegou({}, undefined, { query: { guia: 'aviso' } });
+      expect(fecharGuia).not.toHaveBeenCalled();
+    });
+
+    it('no computador ele fica ao lado, com o passo a passo', async () => {
+      tela(1280);
+      wrapper = mountGuide();
+      await flushPromises();
+
+      navegou();
+      expect(fecharGuia).not.toHaveBeenCalled();
+    });
+  });
+
   // A pergunta "como eu faço X" pode trazer artigo junto com a resposta; a
   // tela precisa guardar isso no registro, do mesmo jeito que já guarda
   // `navigation` e `acao`. Aqui o backend só manda o campo SINGULAR antigo
@@ -925,11 +982,7 @@ describe('AutonomiaGuideContainer', () => {
       wrapper = mountGuide();
       await flushPromises();
 
-      expect(atualizarUI).toHaveBeenCalledWith({
-        is_autonomia_guide_panel_open: true,
-        is_autonomia_copilot_panel_open: false,
-        is_contact_sidebar_open: false,
-      });
+      expect(abrirGuia).toHaveBeenCalledTimes(1);
       expect(routerReplace).toHaveBeenCalledWith({ query: { outro: '1' } });
     } finally {
       delete rotaAtual.query;
@@ -940,9 +993,7 @@ describe('AutonomiaGuideContainer', () => {
     wrapper = mountGuide();
     await flushPromises();
 
-    expect(atualizarUI).not.toHaveBeenCalledWith(
-      expect.objectContaining({ is_autonomia_guide_panel_open: true })
-    );
+    expect(abrirGuia).not.toHaveBeenCalled();
     expect(routerReplace).not.toHaveBeenCalled();
   });
 

@@ -7,7 +7,7 @@ import {
 import AutonomiaGuideLauncher from '../AutonomiaGuideLauncher.vue';
 import { useOcuparCantoDaBolinha } from '../cantoDaBolinha';
 
-const uiSettingsRef = ref({ is_autonomia_guide_panel_open: false });
+const uiSettingsRef = ref({});
 const updateUISettings = vi.fn(patch => {
   uiSettingsRef.value = { ...uiSettingsRef.value, ...patch };
 });
@@ -16,6 +16,16 @@ vi.mock('dashboard/composables/useUISettings', () => ({
     uiSettings: uiSettingsRef,
     updateUISettings,
   }),
+}));
+const painelAberto = ref(false);
+const abrir = vi.fn(() => {
+  painelAberto.value = true;
+});
+const fechar = vi.fn(() => {
+  painelAberto.value = false;
+});
+vi.mock('dashboard/composables/usePainelDoGuia', () => ({
+  usePainelDoGuia: () => ({ aberto: painelAberto, abrir, fechar }),
 }));
 const rota = { name: 'home', meta: {}, query: {} };
 vi.mock('vue-router', () => ({ useRoute: () => rota }));
@@ -58,7 +68,8 @@ const mountLauncher = (opcoes = {}) =>
 
 describe('AutonomiaGuideLauncher', () => {
   beforeEach(() => {
-    uiSettingsRef.value = { is_autonomia_guide_panel_open: false };
+    uiSettingsRef.value = {};
+    painelAberto.value = false;
     window.sessionStorage.clear();
     Object.assign(rota, { name: 'home', meta: {}, query: {} });
   });
@@ -147,10 +158,8 @@ describe('AutonomiaGuideLauncher', () => {
       const wrapper = mountLauncher();
       expect(wrapper.find('[data-guia-ponto]').exists()).toBe(true);
       wrapper.unmount();
-      uiSettingsRef.value = {
-        is_autonomia_guide_panel_open: false,
-        autonomia_guide_opened: true,
-      };
+      painelAberto.value = false;
+      uiSettingsRef.value = { autonomia_guide_opened: true };
       const depois = mountLauncher();
       expect(depois.find('[data-guia-ponto]').exists()).toBe(false);
       depois.unmount();
@@ -196,9 +205,9 @@ describe('AutonomiaGuideLauncher', () => {
     });
 
     it('fechar o painel devolve o foco à bolinha', async () => {
-      uiSettingsRef.value = { is_autonomia_guide_panel_open: true };
+      painelAberto.value = true;
       const wrapper = mountLauncher({ attachTo: document.body });
-      uiSettingsRef.value = { is_autonomia_guide_panel_open: false };
+      painelAberto.value = false;
       await nextTick();
       await nextTick();
       expect(document.activeElement).toBe(
@@ -210,9 +219,8 @@ describe('AutonomiaGuideLauncher', () => {
     it('abrir o Guia grava que a pessoa já conhece', async () => {
       const wrapper = mountLauncher();
       await wrapper.get('[data-guia-abrir]').trigger('click');
-      expect(updateUISettings).toHaveBeenCalledWith(
+      expect(abrir).toHaveBeenCalledWith(
         expect.objectContaining({
-          is_autonomia_guide_panel_open: true,
           autonomia_guide_intro_seen: true,
           autonomia_guide_opened: true,
         })

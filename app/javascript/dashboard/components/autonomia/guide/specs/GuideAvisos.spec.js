@@ -17,9 +17,16 @@ vi.mock('dashboard/composables/store', () => ({
     return ref(() => true);
   },
 }));
-const uiSettings = ref({ is_autonomia_guide_panel_open: false });
+const painelAberto = ref(false);
 vi.mock('dashboard/composables/useUISettings', () => ({
-  useUISettings: () => ({ uiSettings, updateUISettings: vi.fn() }),
+  useUISettings: () => ({ uiSettings: ref({}), updateUISettings: vi.fn() }),
+}));
+vi.mock('dashboard/composables/usePainelDoGuia', () => ({
+  usePainelDoGuia: () => ({
+    aberto: painelAberto,
+    abrir: vi.fn(),
+    fechar: vi.fn(),
+  }),
 }));
 vi.mock('vue-i18n', () => ({
   useI18n: () => ({
@@ -27,8 +34,14 @@ vi.mock('vue-i18n', () => ({
   }),
 }));
 vi.mock('vue-router', () => ({
+  NavigationFailureType: {},
+  isNavigationFailure: () => false,
   useRoute: () => ({ name: 'home', meta: {} }),
-  useRouter: () => ({ resolve: () => ({ matched: [{}] }), push: vi.fn() }),
+  useRouter: () => ({
+    resolve: () => ({ matched: [{}] }),
+    push: vi.fn(),
+    afterEach: () => () => {},
+  }),
 }));
 vi.mock('dashboard/composables', () => ({ useAlert: vi.fn() }));
 vi.mock('dashboard/composables/useAccount', () => ({
@@ -77,7 +90,7 @@ const comDoisNovos = API =>
 describe('avisos do Guia', () => {
   beforeEach(() => {
     papel.value = 'administrator';
-    uiSettings.value = { is_autonomia_guide_panel_open: false };
+    painelAberto.value = false;
     vi.clearAllMocks();
   });
 
@@ -129,19 +142,16 @@ describe('avisos do Guia', () => {
       expect(avisos.quantidade.value).toBe(3);
     });
 
-    it('marcar como vistos zera e avisa o servidor de cada um', async () => {
+    it('marca como visto só o que apareceu e avisa o servidor', async () => {
       const { API, useAvisosDoGuia } = await carregarModulos();
       comDoisNovos(API);
       const avisos = useAvisosDoGuia();
       await avisos.carregar();
 
-      await avisos.marcarVistos();
+      await avisos.marcarVistos([7]);
 
-      expect(avisos.quantidade.value).toBe(0);
-      expect(API.marcarAviso.mock.calls).toEqual([
-        [7, 'visto'],
-        [8, 'visto'],
-      ]);
+      expect(avisos.quantidade.value).toBe(1);
+      expect(API.marcarAviso.mock.calls).toEqual([[7, 'visto']]);
     });
   });
 
@@ -198,7 +208,7 @@ describe('avisos do Guia', () => {
       });
       const avisos = useAvisosDoGuia();
       await avisos.carregar();
-      uiSettings.value = { is_autonomia_guide_panel_open: true };
+      painelAberto.value = true;
       const Container = (await import('../AutonomiaGuideContainer.vue'))
         .default;
 
@@ -226,6 +236,98 @@ describe('avisos do Guia', () => {
       ]);
       expect(API.marcarAviso).toHaveBeenCalledWith(7, 'visto');
       expect(API.marcarAviso).toHaveBeenCalledWith(8, 'visto');
+      expect(avisos.quantidade.value).toBe(0);
+      wrapper.unmount();
+    });
+
+    const abrirPainel = async (API, conversa) => {
+      API.conversaAtual.mockResolvedValue({ data: conversa });
+      painelAberto.value = true;
+      const Container = (await import('../AutonomiaGuideContainer.vue'))
+        .default;
+      const wrapper = mount(Container, {
+        attachTo: document.body,
+        global: {
+          mocks: { $t: k => k },
+          directives: { onClickOutside: {}, dompurifyHtml: {} },
+        },
+      });
+      await flushPromises();
+      await nextTick();
+      return wrapper;
+    };
+    const chegarAviso = async (emitter, BUS_EVENTS, id) => {
+      emitter.emit(BUS_EVENTS.GUIDE_AVISO_CREATED, { id, account_id: 1 });
+      await flushPromises();
+      await nextTick();
+    };
+    const PERGUNTA = {
+      ...turnoDeAviso(null, 'Vá em Etiquetas.'),
+      pedido_id: 'p1',
+      pergunta: 'Como crio uma etiqueta?',
+      aviso_id: null,
+    };
+
+    // #4084 (3.5) — aviso só conta como visto quando apareceu, e não troca a
+    // conversa que a pessoa lia.
+    it('se a conversa não abre, os avisos continuam contando', async () => {
+      const { API, useAvisosDoGuia } = await carregarModulos();
+      comDoisNovos(API);
+      const avisos = useAvisosDoGuia();
+      await avisos.carregar();
+      API.conversaAtual.mockRejectedValue(new Error('sem rede'));
+      painelAberto.value = true;
+      const Container = (await import('../AutonomiaGuideContainer.vue'))
+        .default;
+      const wrapper = mount(Container, {
+        global: {
+          mocks: { $t: k => k },
+          directives: { onClickOutside: {}, dompurifyHtml: {} },
+        },
+      });
+      await flushPromises();
+
+      expect(API.marcarAviso).not.toHaveBeenCalled();
+      expect(avisos.quantidade.value).toBe(2);
+      wrapper.unmount();
+    });
+
+    it('aviso de outra conversa não troca a que a pessoa lê, e segue contando', async () => {
+      const { API, emitter, BUS_EVENTS, useAvisosDoGuia } =
+        await carregarModulos();
+      API.avisos.mockResolvedValue({ data: { avisos: [], novos: 0 } });
+      const avisos = useAvisosDoGuia();
+      await avisos.carregar();
+      const wrapper = await abrirPainel(API, { id: 3, turnos: [PERGUNTA] });
+      API.conversaAtual.mockResolvedValue({
+        data: { id: 4, turnos: [turnoDeAviso(9, 'Conexão caída.')] },
+      });
+
+      await chegarAviso(emitter, BUS_EVENTS, 9);
+
+      expect(wrapper.findAll('[data-aviso]')).toHaveLength(0);
+      expect(wrapper.text()).toContain('Como crio uma etiqueta?');
+      expect(API.marcarAviso).not.toHaveBeenCalled();
+      expect(avisos.quantidade.value).toBe(1);
+      wrapper.unmount();
+    });
+
+    it('aviso da mesma conversa entra no fim dela e vira visto', async () => {
+      const { API, emitter, BUS_EVENTS, useAvisosDoGuia } =
+        await carregarModulos();
+      API.avisos.mockResolvedValue({ data: { avisos: [], novos: 0 } });
+      const avisos = useAvisosDoGuia();
+      await avisos.carregar();
+      const wrapper = await abrirPainel(API, { id: 3, turnos: [PERGUNTA] });
+      API.conversaAtual.mockResolvedValue({
+        data: { id: 3, turnos: [PERGUNTA, turnoDeAviso(9, 'Conexão caída.')] },
+      });
+
+      await chegarAviso(emitter, BUS_EVENTS, 9);
+
+      expect(wrapper.text()).toContain('Como crio uma etiqueta?');
+      expect(wrapper.findAll('[data-aviso]')).toHaveLength(1);
+      expect(API.marcarAviso).toHaveBeenCalledWith(9, 'visto');
       expect(avisos.quantidade.value).toBe(0);
       wrapper.unmount();
     });

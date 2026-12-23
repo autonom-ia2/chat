@@ -85,6 +85,15 @@
     "READ_ARTICLE": "Ler o artigo completo",
     "READ_ARTICLE_NAMED": "Ler: {titulo}",
     "READ_SECTION": "Para ler com calma",
+    "PASSOS": {
+      "VER": "Ver o passo a passo",
+      "VER_RESPOSTA": "Ver a resposta",
+      "TITULO": "Passo a passo",
+      "TITULO_RESPOSTA": "Resposta do Guia",
+      "ESCONDER": "Esconder",
+      "PERGUNTAR": "Perguntar ao Guia",
+      "TIRAR": "Tirar o passo a passo"
+    },
     "UNAVAILABLE": "Não consegui responder agora. Espere um minuto e toque em Tentar de novo.",
     "WITHHELD": "Não consegui montar a resposta agora. Tente de novo ou pergunte de outro jeito.",
     "ERROR": "Não consegui responder agora.",

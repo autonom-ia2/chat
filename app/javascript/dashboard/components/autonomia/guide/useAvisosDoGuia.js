@@ -6,7 +6,7 @@ import { BUS_EVENTS } from 'shared/constants/busEvents';
 
 // #935 — os avisos novos do Guia, comuns às duas entradas (barra lateral e bolinha do
 // celular) e ao painel. A bolinha mostra quantos; abrir o Guia traz os avisos para a
-// conversa e marca como vistos. O número sobe sozinho pelo ActionCable.
+// conversa, e cada um vira visto quando aparece na tela (#4084). O número sobe sozinho pelo ActionCable.
 // Só administrador recebe aviso: para os outros, nada é buscado.
 const novos = ref([]);
 let carregadoPara = null;
@@ -26,7 +26,8 @@ export function useAvisosDoGuia() {
     ouvindo = true;
   }
 
-  const quantidade = computed(() => (isAdmin.value ? novos.value.length : 0));
+  const naoVistos = computed(() => (isAdmin.value ? novos.value : []));
+  const quantidade = computed(() => naoVistos.value.length);
 
   // Uma busca por conta, mesmo com as duas entradas montadas.
   const carregar = async () => {
@@ -37,7 +38,10 @@ export function useAvisosDoGuia() {
     try {
       const { data } = await AutonomiaGuideAPI.avisos('novo');
       if (accountId.value === conta) {
-        novos.value = (data?.avisos || []).map(aviso => aviso.id);
+        // A conversa do aviso foi apagada: não há mais o que mostrar.
+        novos.value = (data?.avisos || [])
+          .filter(aviso => aviso.conversa_id !== null)
+          .map(aviso => aviso.id);
       }
     } catch {
       // Sem a contagem, a bolinha só não aparece; o Guia segue funcionando.
@@ -45,14 +49,14 @@ export function useAvisosDoGuia() {
     }
   };
 
-  const marcarVistos = async () => {
-    const ids = novos.value;
+  // Só os que apareceram na tela: os outros continuam contando.
+  const marcarVistos = async ids => {
     if (!ids.length) return;
-    novos.value = [];
+    novos.value = novos.value.filter(id => !ids.includes(id));
     await Promise.allSettled(
       ids.map(id => AutonomiaGuideAPI.marcarAviso(id, 'visto'))
     );
   };
 
-  return { quantidade, carregar, marcarVistos };
+  return { naoVistos, quantidade, carregar, marcarVistos };
 }

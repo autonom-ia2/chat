@@ -48,8 +48,8 @@ import CopilotContainer from 'dashboard/components/copilot/CopilotContainer.vue'
 // V2.3 — "Copiloto Autonom.ia" widget (kanban + copilot gated; independent of Captain).
 import AutonomiaCopilotContainer from 'dashboard/components/autonomia/copilot/AutonomiaCopilotContainer.vue';
 import AutonomiaGuideLauncher from 'dashboard/components/autonomia/guide/AutonomiaGuideLauncher.vue';
-import AutonomiaGuideContainer from 'dashboard/components/autonomia/guide/AutonomiaGuideContainer.vue';
-import GuideHighlight from 'dashboard/components/autonomia/guide/GuideHighlight.vue';
+import GuiaNaTela from 'dashboard/components/autonomia/guide/GuiaNaTela.vue';
+import { guiaOcupaEspaco } from 'dashboard/composables/useEspacoDoGuia';
 import { useTelaEmDia } from 'dashboard/components/autonomia/guide/useTelaEmDia';
 
 import MobileSidebarLauncher from 'dashboard/components-next/sidebar/MobileSidebarLauncher.vue';
@@ -68,8 +68,7 @@ export default {
     CopilotContainer,
     AutonomiaCopilotContainer,
     AutonomiaGuideLauncher,
-    AutonomiaGuideContainer,
-    GuideHighlight,
+    GuiaNaTela,
     FloatingCallWidget,
     JanelaDaLigacaoWaha,
     PlayerDaEscuta,
@@ -97,6 +96,7 @@ export default {
     const { versaoDaTela } = useTelaEmDia();
 
     return {
+      guiaOcupaEspaco,
       uiSettings,
       updateUISettings,
       accountId,
@@ -198,66 +198,76 @@ export default {
 </script>
 
 <template>
-  <div class="flex flex-grow overflow-hidden text-n-slate-12">
-    <NextSidebar
-      :is-mobile-sidebar-open="isMobileSidebarOpen"
-      @toggle-account-modal="toggleAccountModal"
-      @open-key-shortcut-modal="toggleKeyShortcutModal"
-      @close-key-shortcut-modal="closeKeyShortcutModal"
-      @show-create-account-modal="openCreateAccountModal"
-      @close-mobile-sidebar="closeMobileSidebar"
-    />
-
-    <main
-      class="flex flex-1 h-full w-full min-h-0 px-0 overflow-hidden bg-n-surface-1"
-      :class="{ 'max-md:pb-20': !telaDeConversa }"
+  <div class="flex flex-grow overflow-hidden text-n-slate-12 max-md:flex-col">
+    <!-- #4084: a página. Com o Guia na tela, o que ela prende na janela (`fixed`: gavetas, janelas, barras, o botão do
+      menu) passa a se prender a esta área e termina onde o Guia começa, sem regra em cada tela. -->
+    <div
+      data-pagina
+      class="flex flex-1 min-w-0 min-h-0 overflow-hidden"
+      :class="{ '[contain:layout]': guiaOcupaEspaco }"
     >
-      <!-- #3856: a página. Com a gaveta do menu aberta no celular, o Sidebar.vue deixa esta camada `inert`
-        (useFundoInerte.js); `contents` não muda o layout. Ligação, lembrete e as janelas que a própria gaveta abre
-        (criar conta, atalhos, aparência) ficam de fora, e a gaveta fecha quando elas abrem ou quando chega ligação:
-        o aria-modal dela as esconderia do leitor de tela. -->
-      <div data-fundo-da-gaveta class="contents">
-        <UpgradePage
-          v-show="showUpgradePage"
-          ref="upgradePageRef"
-          :bypass-upgrade-page="bypassUpgradePage"
-        >
-          <MobileSidebarLauncher
-            :is-mobile-sidebar-open="isMobileSidebarOpen"
-            @toggle="toggleMobileSidebar"
-          />
-        </UpgradePage>
+      <NextSidebar
+        :is-mobile-sidebar-open="isMobileSidebarOpen"
+        @toggle-account-modal="toggleAccountModal"
+        @open-key-shortcut-modal="toggleKeyShortcutModal"
+        @close-key-shortcut-modal="closeKeyShortcutModal"
+        @show-create-account-modal="openCreateAccountModal"
+        @close-mobile-sidebar="closeMobileSidebar"
+      />
+
+      <main
+        class="flex flex-1 h-full w-full min-h-0 px-0 overflow-hidden bg-n-surface-1"
+        :class="{ 'max-md:pb-20': !telaDeConversa }"
+      >
+        <!-- #3856: a página. Com a gaveta do menu aberta no celular, o Sidebar.vue deixa esta camada `inert`
+          (useFundoInerte.js); `contents` não muda o layout. Ligação, lembrete e as janelas que a própria gaveta abre
+          (criar conta, atalhos, aparência) ficam de fora, e a gaveta fecha quando elas abrem ou quando chega ligação:
+          o aria-modal dela as esconderia do leitor de tela. -->
+        <div data-fundo-da-gaveta class="contents">
+          <UpgradePage
+            v-show="showUpgradePage"
+            ref="upgradePageRef"
+            :bypass-upgrade-page="bypassUpgradePage"
+          >
+            <MobileSidebarLauncher
+              :is-mobile-sidebar-open="isMobileSidebarOpen"
+              @toggle="toggleMobileSidebar"
+            />
+          </UpgradePage>
+          <template v-if="!showUpgradePage">
+            <router-view :key="versaoDaTela" />
+            <AutonomiaGuideLauncher />
+            <MobileSidebarLauncher
+              :is-mobile-sidebar-open="isMobileSidebarOpen"
+              @toggle="toggleMobileSidebar"
+            />
+            <CopilotContainer />
+            <AutonomiaCopilotContainer />
+          </template>
+        </div>
         <template v-if="!showUpgradePage">
-          <router-view :key="versaoDaTela" />
-          <AutonomiaGuideLauncher />
-          <MobileSidebarLauncher
-            :is-mobile-sidebar-open="isMobileSidebarOpen"
-            @toggle="toggleMobileSidebar"
-          />
-          <CopilotContainer />
-          <AutonomiaCopilotContainer />
-          <AutonomiaGuideContainer />
-          <GuideHighlight />
+          <FloatingCallWidget v-if="hasActiveCall || hasIncomingCall" />
+          <JanelaDaLigacaoWaha />
+          <PlayerDaEscuta />
+          <CrmFollowUpReminderModal />
+          <EmailCampaignAiToast />
         </template>
-      </div>
-      <template v-if="!showUpgradePage">
-        <FloatingCallWidget v-if="hasActiveCall || hasIncomingCall" />
-        <JanelaDaLigacaoWaha />
-        <PlayerDaEscuta />
-        <CrmFollowUpReminderModal />
-        <EmailCampaignAiToast />
-      </template>
-      <CommandBarV2 v-if="hasCommandBarV2" :is-paywalled="isAccountPaywalled" />
-      <CommandBar v-else :is-paywalled="isAccountPaywalled" />
-      <AddAccountModal
-        :show="showCreateAccountModal"
-        @close-account-create-modal="closeCreateAccountModal"
-      />
-      <WootKeyShortcutModal
-        v-model:show="showShortcutModal"
-        @close="closeKeyShortcutModal"
-        @clickaway="closeKeyShortcutModal"
-      />
-    </main>
+        <CommandBarV2
+          v-if="hasCommandBarV2"
+          :is-paywalled="isAccountPaywalled"
+        />
+        <CommandBar v-else :is-paywalled="isAccountPaywalled" />
+        <AddAccountModal
+          :show="showCreateAccountModal"
+          @close-account-create-modal="closeCreateAccountModal"
+        />
+        <WootKeyShortcutModal
+          v-model:show="showShortcutModal"
+          @close="closeKeyShortcutModal"
+          @clickaway="closeKeyShortcutModal"
+        />
+      </main>
+    </div>
+    <GuiaNaTela v-if="!showUpgradePage" />
   </div>
 </template>

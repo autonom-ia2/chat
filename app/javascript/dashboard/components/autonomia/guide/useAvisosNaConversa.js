@@ -1,7 +1,9 @@
-import { watch } from 'vue';
+import { computed, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import { useUISettings } from 'dashboard/composables/useUISettings';
+import { useDocumentVisibility } from '@vueuse/core';
+import { usePainelDoGuia } from 'dashboard/composables/usePainelDoGuia';
 import AutonomiaGuideAPI from 'dashboard/api/autonomiaGuide';
+import { useAutonomiaGuideStore } from 'dashboard/store/modules/autonomiaGuide';
 import { useAvisosDoGuia } from './useAvisosDoGuia';
 
 // O que aparece na conversa quando o painel abre: a conversa guardada ou, com
@@ -9,6 +11,8 @@ import { useAvisosDoGuia } from './useAvisosDoGuia';
 export function useAvisosNaConversa({
   embutido,
   showPanel,
+  // A conversa está na tela: sem o histórico nem "O que eu sei" no lugar dela.
+  conversaAVista,
   isSending,
   falhouAoAbrir,
   abrirConversa,
@@ -16,22 +20,70 @@ export function useAvisosNaConversa({
 }) {
   const route = useRoute();
   const router = useRouter();
-  const { updateUISettings } = useUISettings();
+  const { abrir } = usePainelDoGuia();
+  const store = useAutonomiaGuideStore();
+  const { messages } = store;
+  const paginaVisivel = useDocumentVisibility();
 
-  // #935 — com aviso novo, abrir o painel traz a conversa do servidor (o aviso é
-  // um turno dela) e marca os avisos como vistos. Com o painel aberto, o aviso que
-  // chega pelo ActionCable entra do mesmo jeito. Pergunta em curso não é cortada:
-  // o aviso espera a próxima abertura.
-  const { quantidade: avisosNovos, marcarVistos } = useAvisosDoGuia();
-  const trazerAvisos = async () => {
-    if (embutido || isSending.value) return;
-    await abrirConversa(
-      () => AutonomiaGuideAPI.conversaAtual(),
-      () => {
-        falhouAoAbrir.value = true;
-      }
+  // #935 — o aviso é um turno da conversa mais recente. Os que ainda não foram
+  // vistos e já estão na conversa carregada:
+  const { naoVistos, marcarVistos } = useAvisosDoGuia();
+  const novosNaConversa = computed(() =>
+    messages
+      .map(item => item.aviso?.id)
+      .filter(id => naoVistos.value.includes(id))
+  );
+
+  // Visto é o que apareceu na frente da pessoa: conversa aberta, na aba que ela
+  // está olhando.
+  watch(
+    () =>
+      conversaAVista.value && paginaVisivel.value === 'visible'
+        ? novosNaConversa.value
+        : [],
+    ids => {
+      if (!embutido) marcarVistos(ids);
+    },
+    { immediate: true }
+  );
+
+  // A conversa de um aviso novo: quase sempre a mais recente. Se a pessoa já
+  // perguntou em outra depois dele, a do aviso.
+  const conversaDoAviso = async () => {
+    const atual = await AutonomiaGuideAPI.conversaAtual();
+    const temAviso = (atual.data?.turnos || []).some(turno =>
+      naoVistos.value.includes(turno.aviso_id)
     );
-    marcarVistos();
+    if (temAviso) return atual;
+    const { data } = await AutonomiaGuideAPI.avisos('novo');
+    const id = data?.avisos?.find(aviso => aviso.conversa_id)?.conversa_id;
+    return id && id !== atual.data?.id ? AutonomiaGuideAPI.conversa(id) : atual;
+  };
+
+  const trazerAviso = () => {
+    if (isSending.value) return;
+    abrirConversa(conversaDoAviso, () => {
+      falhouAoAbrir.value = true;
+    });
+  };
+
+  // Chegou com a pessoa lendo: entra no fim da conversa que está na tela. Se ele
+  // é de outra, nada muda aqui, e o número segue na entrada do Guia.
+  const trazerParaAConversaAberta = async () => {
+    if (isSending.value || store.arquivos.length) return;
+    const lendo = store.conversaAtual();
+    try {
+      const resposta = await AutonomiaGuideAPI.conversaAtual();
+      const mesma = resposta.data?.id === lendo;
+      const continuaLendo = store.conversaAtual() === lendo && !isSending.value;
+      if (mesma && continuaLendo)
+        abrirConversa(
+          async () => resposta,
+          () => {}
+        );
+    } catch {
+      // o número continua na entrada do Guia
+    }
   };
 
   // #861 — abrir o painel reabre a conversa guardada. Aqui embaixo, e não junto
@@ -40,14 +92,17 @@ export function useAvisosNaConversa({
     showPanel,
     aberto => {
       if (!aberto) return;
-      if (avisosNovos.value > 0 && !embutido) trazerAvisos();
+      if (naoVistos.value.length > 0 && !embutido) trazerAviso();
       else reabrirConversaAtual();
     },
     { immediate: true }
   );
 
-  watch(avisosNovos, novos => {
-    if (novos > 0 && showPanel.value) trazerAvisos();
+  watch(naoVistos, (novos, antes) => {
+    if (embutido || !showPanel.value || novos.length <= antes.length) return;
+    if (novosNaConversa.value.length === novos.length) return;
+    if (messages.length) trazerParaAConversaAberta();
+    else trazerAviso();
   });
 
   // #944 — o link do push e do e-mail do aviso urgente (`?guia=aviso`) abre o
@@ -57,11 +112,7 @@ export function useAvisosNaConversa({
     () => route?.query?.guia,
     guia => {
       if (embutido || !guia) return;
-      updateUISettings({
-        is_autonomia_guide_panel_open: true,
-        is_autonomia_copilot_panel_open: false,
-        is_contact_sidebar_open: false,
-      });
+      abrir();
       const query = Object.fromEntries(
         Object.entries(route.query).filter(([chave]) => chave !== 'guia')
       );

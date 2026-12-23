@@ -5,6 +5,7 @@ import { useMapGetter } from 'dashboard/composables/store';
 import Button from 'dashboard/components-next/button/Button.vue';
 import { useGuiaDescoberta } from './useGuiaDescoberta';
 import { useAvisosDoGuia } from './useAvisosDoGuia';
+import { usePassosDoGuia } from 'dashboard/composables/usePassosDoGuia';
 import GuideDot from './GuideDot.vue';
 
 // #3192 — o Guia no cabeçalho da conversa, SÓ NO CELULAR (md:hidden). Na
@@ -33,7 +34,11 @@ const rotulo = computed(() =>
     : t('AUTONOMIA_GUIDE.LAUNCHER_LABEL')
 );
 
-const visivel = computed(() => guiaDisponivel.value && !painelAberto.value);
+// #4084: com a barra do passo a passo no pé, a entrada do Guia é ela.
+const { passos } = usePassosDoGuia();
+const visivel = computed(
+  () => guiaDisponivel.value && !painelAberto.value && !passos.value
+);
 
 // O painel fecha e este botão volta: o foco volta para ele, senão quem usa
 // teclado recomeça do topo da página. Segue o painel, não a visibilidade, para

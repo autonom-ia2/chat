@@ -148,8 +148,7 @@ describe('Dashboard', () => {
           // without one, so they are stubbed like the upstream launchers.
           AutonomiaGuideLauncher: true,
           AutonomiaCopilotContainer: true,
-          AutonomiaGuideContainer: true,
-          GuideHighlight: true,
+          GuiaNaTela: true,
           CrmFollowUpReminderModal: true,
           EmailCampaignAiToast: true,
         },
