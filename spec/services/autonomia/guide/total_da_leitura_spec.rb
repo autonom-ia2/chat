@@ -53,8 +53,8 @@ RSpec.describe Autonomia::Guide::TotalDaLeitura do
     end
   end
 
-  def valor(meta, filtros = {}, vieram: 2)
-    described_class.new({ 'data' => { 'meta' => meta, 'payload' => [] } }, filtros: filtros, vieram: vieram).valor
+  def valor(meta, filtros = {})
+    described_class.new({ 'data' => { 'meta' => meta, 'payload' => [] } }, filtros: filtros, vieram: 2).valor
   end
 
   it 'nos artigos, o total segue a situação pedida, pelo nome ou pelo número', :aggregate_failures do
