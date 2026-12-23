@@ -41,12 +41,23 @@ module Crm::Ai::ResponsesClient::AoVivo
     ouvinte.nova_rodada
     leitura = Crm::Ai::ResponsesClient::LeituraAoVivo.new(ouvinte)
     cabecalhos = auth_headers.merge('Accept' => 'text/event-stream', 'Accept-Encoding' => 'identity')
-    resposta = Timeout.timeout(timeout, Crm::Ai::ResponsesClient::AttemptTimeout) do
-      HTTParty.post("#{api_base}/v1/responses", headers: cabecalhos, timeout: timeout, max_retries: 0, stream_body: true,
-                                                body: corpo) { |pedaco| leitura.receber(pedaco) }
+    codigo_http = nil
+    recebidos = {}
+    # Sai assim que a resposta termina. Esperar a conexão fechar poria a resposta pronta em risco: a rede que caísse ali
+    # faria repetir, e cobrar de novo, o que já chegou.
+    catch(:terminou) do
+      Timeout.timeout(timeout, Crm::Ai::ResponsesClient::AttemptTimeout) do
+        resposta = HTTParty.post("#{api_base}/v1/responses", headers: cabecalhos, timeout: timeout, max_retries: 0,
+                                                             stream_body: true, body: corpo) do |pedaco|
+          recebidos = pedaco.http_response
+          leitura.receber(pedaco)
+          throw :terminou if leitura.terminou?
+        end
+        codigo_http = resposta.code.to_i
+        recebidos = resposta.headers
+      end
     end
-    codigo, conteudo = leitura.resultado(resposta.code.to_i)
-    Resposta.new(codigo, conteudo, resposta.headers)
+    Resposta.new(*leitura.resultado(codigo_http), recebidos)
   end
 
   # A chave da conta pode não ter permissão para receber aos poucos (a OpenAI pede a organização verificada em alguns

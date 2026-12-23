@@ -22,9 +22,10 @@ const abrir = id => {
       rodada: 0,
       etapa: null,
       sobre: null,
+      // O que está na tela e o que esta rodada já escreveu. São iguais, menos
+      // quando o Guia recomeça: o que a pessoa lia fica até o novo alcançar.
       texto: '',
-      // Rodada nova: o texto que está na tela fica até o novo começar.
-      recomecou: false,
+      chegando: '',
       peloCabo: false,
       fim: false,
     });
@@ -43,7 +44,7 @@ const naRodada = (item, rodada) => {
   if (rodada < item.rodada) return false;
   if (rodada > item.rodada) {
     item.rodada = rodada;
-    item.recomecou = true;
+    item.chegando = '';
   }
   return true;
 };
@@ -51,12 +52,12 @@ const naRodada = (item, rodada) => {
 const comEtapa = (item, { etapa, sobre }) => {
   item.etapa = etapa;
   item.sobre = sobre || null;
-  item.texto = '';
+  item.chegando = '';
 };
 
 const comTexto = (item, texto) => {
-  item.texto = texto;
-  item.recomecou = false;
+  item.chegando = texto;
+  if (texto.length >= item.texto.length) item.texto = texto;
 };
 
 const receber = data => {
@@ -74,11 +75,10 @@ const receber = data => {
     return;
   }
   if (!data.texto) return;
-  const atual = item.recomecou ? '' : item.texto;
-  if (data.de <= atual.length) {
-    const novo = atual.slice(0, data.de) + data.texto;
-    // Um pedaço que a busca já tinha trazido não encurta o que está na tela.
-    if (!atual || !atual.startsWith(novo)) comTexto(item, novo);
+  if (data.de <= item.chegando.length) {
+    const novo = item.chegando.slice(0, data.de) + data.texto;
+    // Um pedaço que a busca já tinha trazido não encurta o que chegou.
+    if (!item.chegando.startsWith(novo)) comTexto(item, novo);
   } else {
     // Faltou um pedaço (o cabo caiu e voltou): a busca traz o texto inteiro.
     item.peloCabo = false;
@@ -98,12 +98,11 @@ export const andamentoDaBusca = (id, data) => {
   const item = abrir(id);
   const rodada = vindo.rodada || 0;
   if (rodada < item.rodada) return;
-  const mesma = rodada === item.rodada && !item.recomecou;
+  const mesma = rodada === item.rodada;
   naRodada(item, rodada);
   if (vindo.texto) {
-    if (!mesma || vindo.texto.length > item.texto.length)
-      comTexto(item, vindo.texto);
-  } else if (!mesma || !(item.texto || item.peloCabo)) {
+    if (vindo.texto.length > item.chegando.length) comTexto(item, vindo.texto);
+  } else if (!mesma || !(item.chegando || (item.etapa && item.peloCabo))) {
     comEtapa(item, vindo);
   }
 };
@@ -119,6 +118,8 @@ export const andamentoDoPedido = id => (id ? pedidos.get(id) : null) || null;
 // espera; com o cabo trazendo tudo, a busca é só garantia e pode ser mais rara.
 export const esperarBusca = (id, { semAviso, comAviso }) =>
   new Promise(resolve => {
+    // Outra tela (a conversa embutida) esperava o mesmo pedido: ela para aqui.
+    acordar(id);
     const item = abrir(id);
     if (item.fim) {
       item.fim = false;

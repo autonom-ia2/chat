@@ -5,8 +5,9 @@ const quantos = (texto, marca) => texto.split(marca).length - 1;
 
 const fechar = (texto, marca) => {
   if (quantos(texto, marca) % 2 === 0) return texto;
+  // Com espaço antes da marca, ela não fecha: apareceria na tela.
   return texto.endsWith(marca)
-    ? texto.slice(0, -marca.length)
+    ? texto.slice(0, -marca.length).trimEnd()
     : `${texto}${marca}`;
 };
 
@@ -31,9 +32,11 @@ const semSinalSolto = texto => {
 };
 
 export const textoProvisorio = texto => {
-  const limpo = semSinalSolto(semLinkAberto(String(texto || '')));
+  const limpo = semSinalSolto(semLinkAberto(String(texto || '')).trimEnd());
   // Um `*` solto no fim pode ser a metade de um `**`.
   const semMetade =
-    limpo.endsWith('*') && !limpo.endsWith('**') ? limpo.slice(0, -1) : limpo;
+    limpo.endsWith('*') && !limpo.endsWith('**')
+      ? limpo.slice(0, -1).trimEnd()
+      : limpo;
   return fechar(fechar(semMetade, '**'), '`');
 };

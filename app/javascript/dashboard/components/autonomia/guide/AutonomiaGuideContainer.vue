@@ -249,8 +249,13 @@ watch(
   { immediate: true }
 );
 
-const { aoFim, acompanharResposta, pessoaRolou } =
-  useRolagemDoGuia(chatContainer);
+const {
+  aoFim,
+  acompanharResposta,
+  pessoaRolou,
+  pegouABarra,
+  rolouPeloTeclado,
+} = useRolagemDoGuia(chatContainer);
 
 const closePanel = () => {
   updateUISettings({
@@ -542,7 +547,8 @@ const classeDoPainel = computed(() =>
         :aria-busy="ocupado ? 'true' : 'false'"
         :aria-label="$t('AUTONOMIA_GUIDE.A11Y.LOG')"
         class="flex-1 flex px-4 py-4 overflow-y-auto items-start bg-n-slate-2"
-        @pointerdown.self="pessoaRolou"
+        @keydown="rolouPeloTeclado"
+        @pointerdown.self="pegouABarra"
         @wheel.passive="pessoaRolou"
         @touchmove.passive="pessoaRolou"
       >
@@ -580,7 +586,7 @@ const classeDoPainel = computed(() =>
         </div>
         <div
           v-else-if="hasMessages"
-          class="space-y-5 flex-1 flex flex-col w-full"
+          class="space-y-4 md:space-y-6 flex-1 flex flex-col w-full"
         >
           <template v-for="(item, index) in messages" :key="item.id">
             <GuideUserMessage
@@ -887,7 +893,7 @@ const classeDoPainel = computed(() =>
           <!-- #3184 — a primeira fala é do Guia: o que ele faz, num cartão dele. -->
           <div class="flex items-start gap-2 w-full" data-boas-vindas>
             <span
-              class="grid place-content-center size-7 mt-1 shrink-0 rounded-lg bg-n-blue-3 text-n-blue-11"
+              class="grid place-content-center size-7 mt-3 shrink-0 rounded-lg bg-n-blue-3 text-n-blue-11"
               aria-hidden="true"
             >
               <span class="i-lucide-sparkles size-4" />

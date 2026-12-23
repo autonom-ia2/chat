@@ -88,12 +88,23 @@ RSpec.describe Autonomia::Guide::AoVivo do
     expect(dados).to eq([{ 'fim' => true }])
   end
 
-  it 'mede a primeira etapa e a primeira palavra, uma vez' do
+  it 'o aviso de fim que falha não desfaz o pedido pronto' do
+    allow(User).to receive(:where).with(id: admin.id).and_raise(ActiveRecord::ConnectionNotEstablished)
+
+    expect { described_class.avisar_fim(pedido, { 'user_id' => admin.id, 'account_id' => conta.id }) }.not_to raise_error
+  end
+
+  it 'mede a primeira etapa e a primeira palavra, uma vez', :aggregate_failures do
     ao_vivo.nova_rodada
     ao_vivo.etapa('ler_da_conta')
     escrever('{"reply":"Oi')
+    antes = registro.diagnostico['tempos'].slice('primeira_etapa_ms', 'primeira_palavra_ms')
+    sleep(0.01)
+    escrever(' tudo')
+    ao_vivo.etapa('ler_da_central')
 
-    expect(registro.diagnostico['tempos']).to include('primeira_etapa_ms' => be >= 0, 'primeira_palavra_ms' => be >= 0)
+    expect(antes.size).to eq(2)
+    expect(registro.diagnostico['tempos']).to include(antes)
   end
 
   it 'o cabo fora do ar não derruba a resposta, mas o relógio da ida ao modelo passa', :aggregate_failures do

@@ -31,10 +31,15 @@ class Crm::Ai::ResponsesClient::LeituraAoVivo
 
   # -> [código HTTP, corpo já lido]
   def resultado(codigo_http)
-    return [codigo_http, json(@corpo)] unless @eventos
+    return @final || CORTADA if @eventos
 
-    @final || CORTADA
+    corpo = json(@corpo)
+    # Um 200 que não dá para ler não é resposta: vale como a conexão cortada, que se repete.
+    corpo.nil? && codigo_http == 200 ? CORTADA : [codigo_http, corpo]
   end
+
+  # A resposta já chegou inteira: não há mais o que esperar da conexão.
+  def terminou? = @final.present?
 
   private
 

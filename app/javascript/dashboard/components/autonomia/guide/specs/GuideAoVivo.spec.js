@@ -57,10 +57,39 @@ describe('GuideAoVivo', () => {
     const comeco = wrapper.find('[data-trecho]').text();
     expect(comeco.length).toBeGreaterThan(0);
     expect(comeco.length).toBeLessThan(texto.length);
+    expect(texto.split(' ')).toContain(
+      comeco.split('\u00a0')[0].split(' ').pop()
+    );
 
     await vi.advanceTimersByTimeAsync(1000);
-    expect(wrapper.find('[data-trecho]').text()).toBe(texto);
+    expect(wrapper.find('[data-trecho]').text()).toBe(`${texto}\u00a0●`);
     expect(wrapper.find('[data-etapa-falada]').text()).toBe('');
     expect(wrapper.emitted('cresceu').length).toBeGreaterThan(1);
+  });
+
+  it.each([
+    ['parágrafo', 'Oi, Ana', 'P'],
+    ['lista', 'Passos:\n\n- um\n- dois', 'LI'],
+    ['lista com linha em branco', '1. Abra\n\n2. Toque aqui', 'P'],
+    ['lista dentro de lista', '- um\n  - dois', 'LI'],
+  ])('a bolinha fica colada na última letra: %s', async (_, texto, dono) => {
+    const wrapper = montar({ texto });
+    await vi.advanceTimersByTimeAsync(1000);
+
+    const bolinha = wrapper.find('[data-trecho] span');
+    expect(bolinha.text()).toBe('●');
+    expect(bolinha.element.parentElement.tagName).toBe(dono);
+    expect(bolinha.element.previousSibling.textContent.trim()).not.toBe('');
+    expect(wrapper.findAll('[data-trecho] span')).toHaveLength(1);
+  });
+
+  it('a etapa entra na área falada depois de ela existir', async () => {
+    const wrapper = montar({ etapa: 'juntando' });
+    expect(wrapper.find('[data-etapa-falada]').text()).toBe('');
+
+    await vi.advanceTimersByTimeAsync(100);
+    expect(wrapper.find('[data-etapa-falada]').text()).toBe(
+      'AUTONOMIA_GUIDE.STEP.PUT_TOGETHER'
+    );
   });
 });

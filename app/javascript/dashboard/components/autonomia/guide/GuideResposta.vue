@@ -31,13 +31,30 @@ const props = defineProps({
     type: String,
     default: '',
   },
+  // #4083 — o Guia ainda está escrevendo: a bolinha vai colada na última letra.
+  escrevendo: {
+    type: Boolean,
+    default: false,
+  },
 });
 
 const pedacos = computed(() =>
   pedacosDaResposta(props.message?.content, props.graficos)
 );
 
-const formatar = texto => new MessageFormatter(texto).formattedMessage;
+// A bolinha entra no texto, e não como enfeite do cartão: assim ela fica depois da
+// última letra em parágrafo, lista ou lista dentro de lista. O espaço que não
+// quebra a segura na linha da palavra.
+const MARCA = '\u2060';
+const BOLINHA =
+  '<span class="relative -top-px text-[0.7em] text-n-brand">●</span>';
+
+const formatar = texto => {
+  const { formattedMessage } = new MessageFormatter(
+    props.escrevendo ? `${texto}\u00a0${MARCA}` : texto
+  );
+  return formattedMessage.replace(MARCA, BOLINHA);
+};
 </script>
 
 <template>
@@ -46,12 +63,12 @@ const formatar = texto => new MessageFormatter(texto).formattedMessage;
       v-if="foto"
       :src="foto"
       alt=""
-      class="size-7 mt-1 shrink-0 rounded-lg object-cover"
+      class="size-7 mt-3 shrink-0 rounded-lg object-cover"
       data-foto
     />
     <span
       v-else
-      class="grid place-content-center size-7 mt-1 shrink-0 rounded-lg bg-n-blue-3 text-n-blue-11"
+      class="grid place-content-center size-7 mt-3 shrink-0 rounded-lg bg-n-blue-3 text-n-blue-11"
       aria-hidden="true"
     >
       <span class="i-lucide-sparkles size-4" />
@@ -80,7 +97,7 @@ const formatar = texto => new MessageFormatter(texto).formattedMessage;
         <div
           v-else
           v-dompurify-html="formatar(pedaco.texto)"
-          class="rounded-xl border border-n-weak bg-n-solid-1 px-4 py-3 text-base leading-relaxed break-words text-n-slate-12 [&_p]:text-base [&_p]:leading-relaxed [&_p]:mb-2 [&_p:last-child]:mb-0 [&_ul]:my-2 [&_ul]:ps-5 [&_ul]:list-disc [&_ol]:my-2 [&_ol]:ps-5 [&_ol]:list-decimal [&_a]:text-n-blue-11 [&_a]:underline"
+          class="rounded-xl border border-n-weak bg-n-solid-1 px-4 py-3 text-base leading-relaxed break-words text-n-slate-12 [&_p]:text-base [&_p]:leading-relaxed [&_p]:mb-2 [&_p:last-child]:mb-0 [&_ul]:my-2 [&_ul]:ps-5 [&_ul]:list-disc [&_ol]:my-2 [&_ol]:ps-5 [&_ol]:list-decimal [&>ul:last-child]:mb-0 [&>ol:last-child]:mb-0 [&_a]:text-n-blue-11 [&_a]:underline"
           data-trecho
         />
       </template>

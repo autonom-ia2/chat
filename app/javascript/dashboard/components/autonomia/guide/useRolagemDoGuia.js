@@ -4,6 +4,15 @@ import { nextTick } from 'vue';
 // desce com ela até o começo encostar no topo, e aí para, para a pessoa ler. Se a
 // pessoa rolar, a tela não puxa mais até a próxima pergunta.
 const FOLGA_PX = 16;
+const TECLAS_DE_ROLAR = [
+  'ArrowUp',
+  'ArrowDown',
+  'PageUp',
+  'PageDown',
+  'Home',
+  'End',
+  ' ',
+];
 
 export const useRolagemDoGuia = recipiente => {
   let soltou = false;
@@ -32,8 +41,24 @@ export const useRolagemDoGuia = recipiente => {
   };
 
   const pessoaRolou = () => {
-    soltou = true;
+    const el = recipiente.value;
+    if (el && el.scrollHeight > el.clientHeight) soltou = true;
   };
 
-  return { aoFim, acompanharResposta, pessoaRolou };
+  // Só a barra de rolagem: tocar no espaço vazio não é rolar.
+  const pegouABarra = ({ offsetX }) => {
+    if (offsetX < 0 || offsetX >= recipiente.value.clientWidth) pessoaRolou();
+  };
+
+  const rolouPeloTeclado = ({ key }) => {
+    if (TECLAS_DE_ROLAR.includes(key)) pessoaRolou();
+  };
+
+  return {
+    aoFim,
+    acompanharResposta,
+    pessoaRolou,
+    pegouABarra,
+    rolouPeloTeclado,
+  };
 };

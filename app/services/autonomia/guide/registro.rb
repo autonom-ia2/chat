@@ -53,7 +53,7 @@ class Autonomia::Guide::Registro
   # #4082 — o tempo de uma etapa do preparo. Devolve o que o bloco devolver.
   def medir(etapa, &) = @tempos.medir(etapa, &)
 
-  # #4083 — quando a pessoa viu a primeira etapa e a primeira palavra. Vale a primeira vez.
+  # #4083 — quando a primeira etapa e a primeira palavra saíram para a tela. Vale a primeira vez.
   def marcar(momento) = @tempos.marcar(momento)
 
   # Uma chamada de ferramenta. `call` é o pedido do modelo (nome e argumentos em

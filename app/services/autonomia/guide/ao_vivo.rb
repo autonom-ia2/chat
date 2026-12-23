@@ -19,9 +19,12 @@ class Autonomia::Guide::AoVivo
   JUNTANDO = 'juntando'.freeze
 
   class << self
+    # O resultado já está gravado: nada daqui pode desfazer isso.
     def avisar_fim(pedido_id, dono)
       publicar(User.where(id: dono['user_id']).pick(:pubsub_token),
                'account_id' => dono['account_id'], 'pedido_id' => pedido_id, 'fim' => true)
+    rescue StandardError => e
+      Rails.logger.warn("[autonomia][guide][ao_vivo] fim pedido=#{pedido_id} #{e.class}")
     end
 
     def publicar(token, dados)

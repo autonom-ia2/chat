@@ -110,6 +110,24 @@ RSpec.describe Crm::Ai::ResponsesClient do
     expect(perguntar(ouvinte: ouvinte)[:text]).to eq('ok')
   end
 
+  it 'um 200 que não dá para ler se repete, em vez de derrubar o turno' do
+    stub_request(:post, url).to_return(body: '<html>', headers: { 'Content-Type' => 'text/html' }).then.to_return(eventos(completa('ok')))
+
+    expect(perguntar(ouvinte: ouvinte)[:text]).to eq('ok')
+  end
+
+  it 'a resposta que já chegou inteira vale, mesmo que a conexão caia depois', :aggregate_failures do
+    http = instance_double(Net::HTTPOK, code: '200')
+    allow(http).to receive(:[]).with('content-type').and_return('text/event-stream')
+    allow(HTTParty).to receive(:post) do |*_, **_, &receber|
+      receber.call(HTTParty::ResponseFragment.new(eventos(completa('pronta'))[:body], http, nil))
+      raise Net::ReadTimeout
+    end
+
+    expect(perguntar(ouvinte: ouvinte)).to include(text: 'pronta', usage: { 'input_tokens' => 3 })
+    expect(HTTParty).to have_received(:post).once
+  end
+
   describe described_class::LeituraAoVivo do
     it 'junta o acento cortado entre dois pedaços da rede' do
       leitura = described_class.new(ouvinte)

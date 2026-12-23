@@ -58,14 +58,28 @@ describe('andamentoDoGuia', () => {
     expect(texto()).toBe('Você tem 12');
   });
 
-  it('na rodada nova, o texto fica na tela até o novo começar', () => {
+  it('quando o Guia recomeça, o que a pessoa lia fica até o novo alcançar', () => {
     chegou({ de: 0, texto: 'Primeira' });
-    andamentoDaBusca('p1', { andamento: { rodada: 2, texto: 'S' } });
-    expect(texto()).toBe('S');
+    chegou({ rodada: 2 });
+    chegou({ rodada: 2, de: 0, texto: 'Seg' });
+    expect(texto()).toBe('Primeira');
     chegou({ rodada: 1, de: 8, texto: ' atrasada' });
-    expect(texto()).toBe('S');
-    chegou({ rodada: 3, de: 0, texto: 'Terceira' });
-    expect(texto()).toBe('Terceira');
+    expect(texto()).toBe('Primeira');
+    chegou({ rodada: 2, de: 3, texto: 'unda resposta' });
+    expect(texto()).toBe('Segunda resposta');
+
+    chegou({ rodada: 2, etapa: 'ler_da_conta' });
+    expect(texto()).toBe('Segunda resposta');
+  });
+
+  it('a busca atrasada não volta a etapa que o cabo já trouxe', () => {
+    chegou({ rodada: 2, etapa: 'ler_da_conta', sobre: 'contacts' });
+    chegou({ rodada: 2, etapa: 'ler_da_conta', sobre: 'conversations' });
+    andamentoDaBusca('p1', {
+      andamento: { rodada: 2, etapa: 'ler_da_conta', sobre: 'contacts' },
+    });
+
+    expect(andamentoDoPedido('p1').sobre).toBe('conversations');
   });
 
   it('a etapa diz a ferramenta e o que ela lê', () => {
@@ -97,6 +111,17 @@ describe('andamentoDoGuia', () => {
       const adiantada = buscar();
       await vi.advanceTimersByTimeAsync(0);
       expect(adiantada).toHaveBeenCalled();
+    });
+
+    it('outra tela que passa a esperar o mesmo pedido tem o próprio relógio', async () => {
+      const antiga = buscar();
+      await vi.advanceTimersByTimeAsync(1000);
+      const nova = buscar();
+      await vi.advanceTimersByTimeAsync(600);
+      expect(antiga).toHaveBeenCalled();
+      expect(nova).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(900);
+      expect(nova).toHaveBeenCalled();
     });
 
     it('fica mais rara com o cabo vivo, e volta ao ritmo quando ele cai', async () => {
