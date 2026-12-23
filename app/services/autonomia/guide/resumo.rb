@@ -10,6 +10,8 @@
 # Cortar é o último recurso, e cortar calado é proibido — quem lê precisa saber
 # que o que chegou é um pedaço, senão conta a amostra como se fosse o total.
 class Autonomia::Guide::Resumo
+  include ::Autonomia::Guide::SemSegredos
+
   # Tetos medidos, não escolhidos no chute.
   #
   # São TETO, não custo fixo: uma conta com três caixas gasta ~1.700
@@ -39,43 +41,41 @@ class Autonomia::Guide::Resumo
   # texto dela, com folga para os números.
   MARGEM_DA_NOTA = 250
 
-  # Como cada recurso chama o total dele. Eram só `count` e `all_count`, e com
-  # isso artigos, portais e mais seis telas diziam "não sei quantos" com o
-  # número na mão — a plataforma informava, e eu não entendia a palavra.
-  CHAVES_DE_TOTAL = %w[count all_count total_count articles_count portals_count].freeze
-
-  # Segredo NUNCA sai daqui, em lista ou em item.
-  #
-  # O corte deste arquivo é por forma, e segredo é justamente o caso em que a
-  # forma não denuncia nada: `hmac_token`, `imap_password`, `smtp_password` e o
-  # `secret` de webhook são strings curtas, iguaizinhas a um nome de caixa. Iam
-  # inteiros para o modelo. Aqui o nome é a única coisa que importa, e vale para
-  # qualquer um dos 270 recursos. `pin` (#3106, revisão de segurança): o PIN de duas etapas do WhatsApp
-  # (`provider_config.verification_pin`). `qr` (#3326): o código que conecta um celular à caixa de WhatsApp.
-  SEGREDOS = %w[
-    secret hmac_token inbox_identifier
-    password imap_password smtp_password
-    token access_token auth_token refresh_token api_key apikey
-    private_key client_secret signing_key webhook_secret
-    pin qr
-  ].freeze
-
-  def initialize(corpo:, campos: nil, teto: MAX_TEXTO)
+  # `filtros`: os parâmetros da leitura, para o total ser o do recorte pedido (`TotalDaLeitura`).
+  # `trecho` (#4082, 1.7): `item`, o id de um item da lista, e `parte`, qual pedaço do texto comprido (`TextosLongos`).
+  def initialize(corpo:, campos: nil, teto: MAX_TEXTO, filtros: {}, trecho: {})
     @corpo = corpo
+    @item = trecho[:item].presence&.to_s
+    # Só a ferramenta de leitura manda `trecho`: só para ela faz sentido dizer como ler o resto.
+    @da_para_reler = trecho.key?(:parte)
+    @longos = ::Autonomia::Guide::TextosLongos.new(parte: trecho[:parte], reler: @da_para_reler)
     @campos = campos
     @teto = teto
+    @filtros = filtros
   end
 
+  attr_reader :teto
+
   def texto
-    resumir(@corpo, @campos, @teto)
+    @texto ||= resumir(@corpo, @campos, @teto)
+  end
+
+  # Algum item da lista ficou de fora por falta de espaço. Vale depois de `texto`.
+  def cortou? = @cortou == true
+
+  # A lista de uma resposta da API, no nível em que ela mora, sem cópia; nil quando não é lista.
+  def self.lista_em(dados)
+    lista = new(corpo: nil).send(:lista_de, dados)
+    lista if lista.is_a?(Array)
   end
 
   # A lista inteira e o total que a plataforma informou, sem corte e sem segredo (#936): a tarefa
   # longa precisa do id e dos campos de cada item, não de um texto para o modelo ler.
-  def self.lista_e_total(dados)
+  def self.lista_e_total(dados, filtros: {})
     resumo = new(corpo: nil)
     lista = resumo.send(:lista_de, dados)
-    [lista.is_a?(Array) ? resumo.send(:sem_segredos, lista) : nil, resumo.send(:total_de, dados)]
+    lista = nil unless lista.is_a?(Array)
+    [lista && resumo.send(:sem_segredos, lista), ::Autonomia::Guide::TotalDaLeitura.new(dados, filtros: filtros, vieram: lista&.size).valor]
   end
 
   private
@@ -86,15 +86,44 @@ class Autonomia::Guide::Resumo
   def resumir(corpo, campos, teto)
     dados = JSON.parse(corpo.to_s)
     lista = lista_de(dados)
-    return item_unico(lista, teto) unless lista.is_a?(Array)
+    return item_unico(lista, campos, teto) unless lista.is_a?(Array)
     # Lista de valores simples (as etiquetas de uma conversa: ["sinistro"]) não tem campo para resumir:
     # vai como veio. Antes, achatar um texto levantava NoMethodError DEPOIS de a ação já ter valido, e o
     # Guia dizia à pessoa que nada tinha mudado.
-    return JSON.generate(lista)[0, teto] unless lista.all?(Hash)
+    return valores_simples(lista, teto) unless lista.all?(Hash)
+    return um_da_lista(lista, campos, teto) if @item
 
     resumir_objetos(dados, lista, campos, teto)
   rescue JSON::ParserError
-    corpo.to_s[0, teto]
+    @longos.puro(corpo, teto)
+  end
+
+  def valores_simples(lista, teto)
+    texto = JSON.generate(lista)
+    return texto if texto.length <= teto
+
+    mostrados = cabem(lista, teto - MARGEM_DA_NOTA)
+    "#{JSON.generate(mostrados)} [NOTA INTERNA, não repita: são #{lista.size} nesta leitura, e só #{mostrados.size} couberam. " \
+      'Diga que está mostrando uma parte.]'
+  end
+
+  # Um item só, escolhido pelo id: é como se lê até o fim o texto comprido de um deles.
+  def um_da_lista(lista, campos, teto)
+    item = lista.find { |um| um['id'].to_s == @item }
+    if item.nil?
+      return "O item #{@item} não está nesta página da leitura. Confira o id ou leia a página em que ele está, com os " \
+             'mesmos filtros.'
+    end
+
+    limpo = sem_segredos(item)
+    lido = JSON.generate(escolhidos([limpo], campos))
+    com_notas(lido, campos.present? ? campos_inexistentes([limpo], campos) : catalogo_de_campos(limpo), teto)
+  end
+
+  # O dado e o aviso do texto cortado sempre; a nota dos campos, se ainda couber.
+  def com_notas(lido, dos_campos, teto)
+    texto = "#{lido}#{@longos.nota}"
+    texto.length + dos_campos.to_s.length <= teto ? "#{texto}#{dos_campos}" : texto
   end
 
   def resumir_objetos(dados, lista, campos, teto)
@@ -104,9 +133,13 @@ class Autonomia::Guide::Resumo
     # as duas, a resposta estoura o teto de saída da ferramenta e o `Bound`
     # corta o fim — justamente onde mora o total.
     catalogo ||= campos_inexistentes(limpos, campos)
-    mostrados = cabem(escolhidos(limpos, campos), teto - catalogo.to_s.length - MARGEM_DA_NOTA)
+    itens = escolhidos(limpos, campos)
+    mostrados = cabem(itens, teto - catalogo.to_s.length - @longos.nota.to_s.length - MARGEM_DA_NOTA)
+    @cortou = mostrados.size < itens.size
 
-    "#{JSON.generate(mostrados)}#{quantos(mostrados.size, lista.size, total_de(dados))}#{catalogo}"
+    total = ::Autonomia::Guide::TotalDaLeitura.new(dados, filtros: @filtros, vieram: lista.size)
+
+    "#{JSON.generate(mostrados)}#{total.nota(mostrados.size)}#{@longos.nota}#{catalogo}"
   end
 
   # Com `campos`, o que foi pedido; sem, o que identifica o item.
@@ -116,10 +149,14 @@ class Autonomia::Guide::Resumo
 
   # Os campos que quem chamou pediu, e só eles. Sem filtro por forma: quem pede
   # `last_non_activity_message.content` quer o texto da mensagem, e cortá-lo por
-  # ser longo seria desobedecer em silêncio. O teto por item continua valendo —
-  # um campo sozinho não pode comer a lista.
+  # ser longo seria desobedecer em silêncio. O que passa do tamanho de uma parte
+  # vem em partes, marcadas (`TextosLongos`). O teto por item continua valendo —
+  # um campo sozinho não pode comer a lista —, e o campo que não coube é dito.
   def pedidos(item, campos)
-    cabe_no_item(achatado(item).slice(*Array(campos).map(&:to_s)))
+    inteiro = achatado(item).slice(*Array(campos).map(&:to_s)).transform_values { |valor| @longos.pedaco(valor) }
+    cabe = cabe_no_item(inteiro)
+    fora = inteiro.keys - cabe.keys
+    fora.empty? ? cabe : cabe.merge('nao_couberam' => fora)
   end
 
   # Campo pedido que o recurso não tem não pode sumir calado (#593). Medido em
@@ -155,12 +192,27 @@ class Autonomia::Guide::Resumo
   # O que não é lista é o detalhe de um item: vai inteiro, menos os segredos.
   # Se ainda assim estourar, o corte é por caractere e por isso PRECISA avisar —
   # calado, ele entrega ao modelo um JSON partido no meio que parece completo.
-  def item_unico(dados, teto)
-    texto = JSON.generate(sem_segredos(dados))
+  #
+  # Não coube e quem chamou disse os campos: vão só eles, e o texto comprido em partes.
+  def item_unico(dados, campos, teto)
+    limpos = sem_segredos(dados)
+    texto = JSON.generate(limpos)
     return texto if texto.length <= teto
 
+    so_os_pedidos = limpos.is_a?(Hash) && campos.present? ? pedidos(limpos, campos) : {}
+    return com_notas(JSON.generate(so_os_pedidos), campos_inexistentes([limpos], campos), teto) if so_os_pedidos.present?
+
     "#{texto[0, teto]} (esta resposta foi cortada no meio; NÃO afirme totais nem trate a lista " \
-      'acima como completa)'
+      "acima como completa.#{campos_do_item(limpos)})"
+  end
+
+  # Os nomes que dá para pedir em `campos`, para a leitura seguinte trazer o que ficou de fora.
+  MAX_NOMES_DO_ITEM = 40
+
+  def campos_do_item(dados)
+    return unless @da_para_reler && dados.is_a?(Hash)
+
+    " Para ler o que faltou, leia de novo só com os `campos` que precisa: #{dados.keys.first(MAX_NOMES_DO_ITEM).join(', ')}."
   end
 
   # A API embrulha a lista de jeitos diferentes conforme o recurso, e às vezes em
@@ -182,22 +234,6 @@ class Autonomia::Guide::Resumo
     interno.is_a?(Hash) && interno.size == 1 && interno.values.first.is_a?(Array)
   end
 
-  # Quando a plataforma informa o total, ele sobrevive ao corte da amostra.
-  #
-  # Procura no mesmo nível em que a lista foi encontrada, não só no topo: em
-  # notificações e conversas o `meta` mora dentro de `data`, e eu estava jogando
-  # fora um total que a plataforma tinha dado. E a chave nem sempre é `count` —
-  # conversas chamam de `all_count`.
-  def total_de(dados)
-    return nil unless dados.is_a?(Hash)
-
-    meta = dados['meta']
-    return CHAVES_DE_TOTAL.filter_map { |chave| meta[chave] }.first if meta.is_a?(Hash)
-
-    interno = dados['payload'] || dados['data']
-    interno.is_a?(Hash) ? total_de(interno) : nil
-  end
-
   # Numa LISTA o que importa é distinguir um item do outro; o detalhe de um item
   # se pede pelo item — e isso funciona, porque as rotas com `:id` estão no
   # catálogo. Sem isto, uma caixa de entrada ia inteira com seus 43 campos
@@ -214,7 +250,8 @@ class Autonomia::Guide::Resumo
   def enxuto(item)
     return item unless item.is_a?(Hash)
 
-    cabe_no_item(achatado(item, so_identidade: true).select { |_campo, valor| identifica?(valor) })
+    simples = achatado(item, so_identidade: true).select { |_campo, valor| identifica?(valor) }
+    cabe_no_item(simples.transform_values { |valor| comprido?(valor) ? @longos.comeco(valor) : valor })
   end
 
   def cabe_no_item(item)
@@ -301,41 +338,15 @@ class Autonomia::Guide::Resumo
     objeto.key?('id')
   end
 
-  # Vale em lista e em item único, e desce até o fim: na lista o Hash aninhado
-  # cai por forma, mas no item único ele vai inteiro — e era ali que o
-  # `provider_config` de uma caixa de WhatsApp levava a chave da API junto.
-  # Segredo escondido dentro de um objeto continua sendo segredo.
-  def sem_segredos(dados)
-    case dados
-    when Hash then limpo_de_cascas(dados.reject { |campo, _| segredo?(campo) })
-    when Array then dados.map { |valor| sem_segredos(valor) }
-    else dados
-    end
-  end
-
-  # Tirar o segredo de dentro de um objeto deixava a casca: `{"config":{}}`,
-  # `{"lista":[{},{}]}`. Não vaza nada, mas na leitura de UM item é token gasto
-  # com objeto que não diz mais nada. Some junto com o que estava lá dentro.
-  def limpo_de_cascas(dados)
-    dados.each_with_object({}) do |(campo, valor), limpo|
-      tratado = sem_segredos(valor)
-      next if (tratado.is_a?(Hash) || tratado.is_a?(Array)) && tratado.empty? && valor.present?
-
-      limpo[campo] = tratado
-    end
-  end
-
-  def segredo?(campo)
-    nome = campo.to_s.downcase
-    SEGREDOS.any? { |proibido| nome == proibido || nome.end_with?("_#{proibido}") }
-  end
-
   def identifica?(valor)
     return false if valor.blank? && valor != false
-    return false if valor.is_a?(Hash) || valor.is_a?(Array)
 
-    !(valor.is_a?(String) && valor.length > MAX_TEXTO_DE_CAMPO)
+    !(valor.is_a?(Hash) || valor.is_a?(Array))
   end
+
+  # Passou disto, na lista vai só o começo (`TextosLongos`), marcado: antes o campo sumia sem aviso, e o e-mail comprido
+  # parecia vazio.
+  def comprido?(valor) = valor.is_a?(String) && valor.length > MAX_TEXTO_DE_CAMPO
 
   # Corta por ITEM, nunca por caractere. Cortar o texto no meio de um objeto
   # entregava ao modelo uma lista que PARECIA inteira e era um pedaço: com oito
@@ -347,49 +358,5 @@ class Autonomia::Guide::Resumo
       orcamento -= JSON.generate(item).length + 1
       orcamento.positive?
     end
-  end
-
-  # Cortar sem dizer que cortou faz o modelo contar o pedaço. Quando a plataforma
-  # informa o total, ele vai junto; quando não informa e sobrou coisa de fora, o
-  # Guia diz que não sabe o total em vez de inventar um.
-  # Quando a plataforma informa o total, ele vai junto e o modelo pode contar.
-  # Quando NÃO informa, o silêncio é proibido: a lista pode ser uma página — a
-  # API pagina de 15, de 25, depende do recurso — e ninguém aqui tem como saber
-  # o tamanho da página. Usar o nosso teto de itens como sinal de "veio inteira"
-  # era um proxy errado: subi o teto de 25 para 100 e o aviso sumiu sozinho,
-  # fazendo o Guia entregar 25 de 30 avaliações como se fossem todas.
-  def quantos(mostrados, na_pagina, total)
-    # Total e corte NUNCA se excluem. A versão anterior devolvia o total e
-    # engolia o aviso: com 25 conversas na conta e 18 cabendo, o modelo ouvia
-    # "total: 25", listava 18 e ninguém sabia das outras 7. É o defeito original
-    # — contar a amostra — voltando por outra porta.
-    cortou = mostrados < na_pagina
-    if total.present?
-      return " [NOTA INTERNA, não repita: são #{total} no total desta conta.]" unless cortou
-
-      return " [NOTA INTERNA, não repita: são #{total} no total, e só #{mostrados} couberam nesta " \
-             'lista. Diga o total e que está mostrando uma parte.]'
-    end
-
-    if cortou
-      return " [NOTA INTERNA, não repita: vieram #{na_pagina} e mostrei #{mostrados}; o resto ficou " \
-             'de fora. NÃO afirme um total.]'
-    end
-
-    # Aqui a lista veio inteira do jeito que a plataforma entregou, e ela não
-    # disse quantos existem. Duas versões anteriores erraram nas duas pontas:
-    # uma proibia responder (e o Guia se recusava a dizer quantas caixas a
-    # pessoa tem), a outra MANDAVA afirmar (e ele dizia "25" para quem tinha 30,
-    # porque a plataforma tinha paginado sem avisar).
-    #
-    # O certo é dizer o que se sabe — quantos vieram — sem mandar tratar isso
-    # como o total da conta. Quem lê decide como dizer.
-    # A marca [NOTA INTERNA, não repita] existe porque o modelo estava PAPAGAIANDO
-    # este texto na tela: a pessoa perguntava quantas caixas tinha e ouvia "a
-    # consulta retornou 3; a plataforma não informou o total". Ela não fez
-    # consulta nenhuma, fez uma pergunta — e "plataforma não informou" é a minha
-    # encanação aparecendo na conversa dela.
-    " [NOTA INTERNA, não repita: vieram #{mostrados} e estão todos aqui. Diga quantos são; se " \
-      'achar que a conta pode ter mais, diga que podem existir outros fora desta lista.]'
   end
 end

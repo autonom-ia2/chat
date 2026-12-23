@@ -1116,6 +1116,10 @@ onde=#{e[:onde]} motivo=#{motivo} faltando=#{campos} detalhe=#{Regexp.escape(e[:
         espera: { motivo: 'dados_da_garantia', slug: 'cotar_seguro_garantia', faltando: 'objeto' },
         dispara: -> { garantia_por(:CotarSeguroGarantia, licitacao(objeto: nil)) }
       },
+      'cotar_seguro_garantia.rb#acrescimo_com_a_equipe#1' => {
+        espera: { motivo: 'acrescimo_com_a_equipe', slug: 'cotar_seguro_garantia' },
+        dispara: -> { garantia_por(:CotarSeguroGarantia, judicial('civel', acrescimo: 35)) }
+      },
       'cotar_seguro_garantia.rb#ja_comecou#1' => {
         espera: { motivo: 'contrato_ja_comecou', slug: 'cotar_seguro_garantia' },
         dispara: lambda {

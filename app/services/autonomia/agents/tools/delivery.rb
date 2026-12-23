@@ -180,6 +180,14 @@ class Autonomia::Agents::Tools::Delivery
     @cartoes.to_h.values
   end
 
+  # O TURNO DA VOLTA COM A COBERTURA (#4066) consultou o seguro e recebeu as coberturas dele: a leitura terminou enquanto a IA
+  # escrevia, e o agente não precisa da equipe para responder (`ResponderAoEventoDaCobertura`).
+  def cobertura_em_maos!
+    @cobertura_em_maos = true
+  end
+
+  def cobertura_em_maos? = @cobertura_em_maos == true
+
   # AS MENSAGENS DO CLIENTE QUE ESTE TURNO LEU NO MEIO (#3225, `Operate::LeituraNoTurno`): só os ids, em memória, pelo
   # tempo do turno. É por aqui que a hora de postar e a ferramenta que confere o turno (`cotar_seguro_viagem`) sabem que a
   # mensagem mais nova do cliente já está com este turno (`ReplyJob.turno_superado?`). Vazio sem a leitura.

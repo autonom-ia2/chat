@@ -60,6 +60,8 @@ class Carteira::Trazer::Pdfs::Gravar
     item = vista.item
     pessoa = vista.pessoa || @pessoas.criar!(vista.lido)
     resultado = guardar(vista, pessoa)
+    Carteira::SoPeloEmail.conferir(resultado, fonte: @leitura, telefone: @pessoas.telefone(vista.lido),
+                                              documento: vista.lido.certo('segurado_documento'))
     passar_o_pdf(item, resultado)
     campos = vista.pessoa ? item.campos : item.campos.merge(Carteira::ItemLido::PESSOA_NOVA => Time.current.iso8601)
     item.update!(estado: 'trazido', apolice: resultado.apolice, contact: pessoa, campos: campos)

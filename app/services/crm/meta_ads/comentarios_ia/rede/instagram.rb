@@ -72,14 +72,12 @@ class Crm::MetaAds::ComentariosIa::Rede::Instagram
   end
 
   # O id da resposta fica gravado (`page_reply`), como na resposta da pessoa pelo painel (#2313): a Graph pode devolvê-la sem
-  # `from`, e sem a linha ela pareceria um comentário de cliente esperando resposta.
+  # `from`, e sem a linha ela pareceria um comentário de cliente esperando resposta. O mesmo quando a confirmação se perde (#4059).
   def responder(texto)
-    resultado = cliente.reply(@comentario.comment_id, texto)
-    if resultado.ok
-      Crm::MetaAdsCommentAction.record_reply(account: @inbox.account, ad_id: @comentario.ad_id, reply_id: resultado.data.to_h['id'],
-                                             actor: REGISTRO::ACTOR)
+    acao('reply') do
+      Instagram::RespostaPublica.new(@inbox.channel, client: cliente, ad_id: @comentario.ad_id, actor: REGISTRO::ACTOR)
+                                .enviar(@comentario.comment_id, texto)
     end
-    acao('reply') { resultado }
   end
 
   def esconder

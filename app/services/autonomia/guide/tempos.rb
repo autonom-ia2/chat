@@ -4,7 +4,8 @@
 # ferramentas. O `Registro` acumula em memória e grava uma vez, no fim do turno.
 #
 # - `fila_ms`: do pedido entrar na fila até o job começar;
-# - `agente_ms`, `diagnostico_ms`, `tela_ms`, `catalogo_ms`, `reescrita_ms`, `anexos_ms`: as partes do preparo;
+# - `agente_ms`, `diagnostico_ms`, `tela_ms`, `catalogo_ms`, `reescrita_ms`, `anexos_ms`: as partes do preparo.
+#   `reescrita_ms` é só o que se esperou por ela no fim: ela corre junto com as outras (`ReescritaAdiantada`);
 # - `busca_ms`: a busca na base e a montagem do pedido, até a primeira ida sair;
 # - `preparo_ms`: do começo do job até a primeira ida sair (relógio, não a soma das partes);
 # - `modelo_ms`: a soma das idas; `ferramentas_ms`: o relógio entre uma ida e a seguinte (inclui gravar o consumo);

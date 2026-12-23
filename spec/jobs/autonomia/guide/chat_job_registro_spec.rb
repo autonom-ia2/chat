@@ -94,7 +94,7 @@ RSpec.describe Autonomia::Guide::ChatJob do
     rodar
 
     diagnostico = turno.reload.diagnostico
-    expect(recebido[:query]).to include('CONTEXTO INTERNO')
+    expect(recebido[:memoria].fatos).to include('CONTEXTO INTERNO')
     expect(recebido[:feature]).to eq('guia')
     expect(turno.status).to eq('retido')
     expect(diagnostico).to include('retido' => true, 'resposta_retida' => 'o texto que o portão segurou',

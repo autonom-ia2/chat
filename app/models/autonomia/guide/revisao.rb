@@ -14,6 +14,8 @@ class Autonomia::Guide::Revisao < ApplicationRecord
   POR_VEZ = 300
   # As conversas que entram na escolha. Acima disso, o Guia pede para estreitar o filtro.
   MAX_IDS = 5_000
+  # Quanto tempo a revisão fica guardada: traz motivos tirados das conversas. O `LimparRevisoesJob` apaga depois.
+  VALIDADE = 30.days
   # Categorias mostradas; o resto vira "Outros motivos".
   CATEGORIAS = 5
 
@@ -36,6 +38,7 @@ class Autonomia::Guide::Revisao < ApplicationRecord
 
   scope :de, ->(account, user) { where(account: account, user: user) }
   scope :andando, -> { where(status: ANDANDO) }
+  scope :vencidas, -> { where(created_at: ...VALIDADE.ago).where.not(status: ANDANDO) }
 
   def andando?
     ANDANDO.include?(status)

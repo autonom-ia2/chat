@@ -1,14 +1,14 @@
 <script setup>
 import { computed } from 'vue';
-import { I18nT, useI18n } from 'vue-i18n';
+import { useI18n } from 'vue-i18n';
 import { estaValendo } from '../../fonte/selosDoSeguro';
 import { quandoDoSeguro } from '../../carteira/quandoDoSeguro';
 import { useTextosDoSeguro } from '../../carteira/useTextosDoSeguro';
 import SeloDoSeguro from './SeloDoSeguro.vue';
 
-// #2897 — o topo da gaveta do seguro: de quem é o seguro ("Seguro de Fulano",
-// e o nome leva à ficha da pessoa ou da empresa), o selo e UMA frase que diz
-// como o seguro está agora (quando vence, há quanto venceu ou quando foi
+// #2897 — o topo da gaveta do seguro: o selo, "Abrir a ficha" (da pessoa ou da
+// empresa segurada, cujo nome fica no cabeçalho da gaveta, #4066) e UMA frase
+// que diz como o seguro está agora (quando vence, há quanto venceu ou quando foi
 // cancelado). A regra do tempo é a mesma da lista e da ficha
 // (`quandoDoSeguro`). O seguro que vale e ainda não tem o PDF guardado diz isso
 // em seguida. O próximo passo (o botão) fica no rodapé da gaveta.
@@ -23,8 +23,7 @@ const textos = useTextosDoSeguro();
 const tf = (chave, valores) =>
   t(`RELACIONAMENTOS_CARTEIRA.GAVETA.FRASE.${chave}`, valores);
 
-// O nome e "Abrir a ficha" são um botão só; o nome dele junta os dois com
-// espaço, que o leitor de tela não poria entre os dois pedaços.
+// Para leitor de tela, o link diz de quem é a ficha.
 const abrirFicha = computed(() =>
   t('RELACIONAMENTOS_CARTEIRA.GAVETA.ABRIR_FICHA')
 );
@@ -43,33 +42,18 @@ const frases = computed(() => {
 </script>
 
 <template>
-  <div class="flex flex-col gap-3">
-    <I18nT
-      keypath="RELACIONAMENTOS_CARTEIRA.GAVETA.DE_QUEM"
-      tag="p"
-      scope="global"
-      data-carteira="de-quem"
-      class="m-0 text-base break-words text-n-slate-11"
-    >
-      <template #nome>
-        <button
-          type="button"
-          data-carteira="abrir-segurado"
-          :aria-label="nomeDoBotao"
-          class="inline-flex flex-wrap items-center p-0 text-base bg-transparent border-0 rounded-md gap-x-2 min-h-11 text-start focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-brand"
-          @click="emit('abrirSegurado', seguro.segurado)"
-        >
-          <span class="font-semibold break-words text-n-slate-12">
-            {{ seguro.segurado.nome }}
-          </span>
-          <span class="font-medium underline text-n-blue-11">
-            {{ abrirFicha }}
-          </span>
-        </button>
-      </template>
-    </I18nT>
-    <div class="flex flex-wrap items-center gap-2">
+  <div class="flex flex-col gap-2">
+    <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
       <SeloDoSeguro :seguro="seguro" :agora="agora" />
+      <button
+        type="button"
+        data-carteira="abrir-segurado"
+        :aria-label="nomeDoBotao"
+        class="relative inline-flex items-center p-0 text-base font-medium underline bg-transparent border-0 rounded-lg min-h-6 underline-offset-2 text-n-blue-11 before:absolute before:content-[''] before:inset-x-0 before:-inset-y-2.5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-n-brand"
+        @click="emit('abrirSegurado', seguro.segurado)"
+      >
+        {{ abrirFicha }}
+      </button>
     </div>
     <p
       data-carteira="frase-do-seguro"

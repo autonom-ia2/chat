@@ -5,6 +5,7 @@ import QuemAtendeAPI from 'dashboard/api/autonomia/quemAtende';
 import AgentBotsAPI from 'dashboard/api/agentBots';
 import InboxesAPI from 'dashboard/api/inboxes';
 import assignmentPoliciesAPI from 'dashboard/api/assignmentPolicies';
+import { relerNasTelas } from 'dashboard/components/autonomia/guide/contaMudou';
 import { PAUSA_MS } from '../useSalvarNaHora';
 import { NOVA_TENTATIVA_MS } from '../useCarga';
 import { CANAL, EU, BRUNO, CARLA, criarLoja, global } from './apoio';
@@ -641,6 +642,36 @@ describe('Quem atende (canal conectado)', () => {
       expect(detalhe.style.display).toBe('');
     });
 
+    it('o Guia tirou alguém no meio da escolha: salvar não devolve o acesso (#4084)', async () => {
+      const wrapper = await montar();
+      await caixa(wrapper, CARLA.id).setValue(true);
+      InboxMembersAPI.show.mockResolvedValue({
+        data: { payload: [{ id: EU.id }] },
+      });
+      relerNasTelas(['inbox_members']);
+      await flushPromises();
+      await wrapper.find('[data-salvar-pessoas]').trigger('click');
+      await flushPromises();
+      expect(InboxMembersAPI.update).toHaveBeenCalledWith({
+        inboxId: CANAL.id,
+        agentList: [EU.id, CARLA.id],
+      });
+    });
+
+    it('salvar antes de a releitura chegar também respeita quem o Guia incluiu (#4084)', async () => {
+      const wrapper = await montar();
+      await caixa(wrapper, BRUNO.id).setValue(false);
+      InboxMembersAPI.show.mockResolvedValue({
+        data: { payload: [EU, BRUNO, CARLA].map(({ id }) => ({ id })) },
+      });
+      await wrapper.find('[data-salvar-pessoas]').trigger('click');
+      await flushPromises();
+      expect(InboxMembersAPI.update).toHaveBeenCalledWith({
+        inboxId: CANAL.id,
+        agentList: [EU.id, CARLA.id],
+      });
+    });
+
     it('salva no botão do cartão e diz Salvo', async () => {
       const wrapper = await montar();
       // Sem mudança, não há o que salvar: o botão não aparece.
@@ -832,6 +863,10 @@ describe('Quem atende (canal conectado)', () => {
         await caixa(wrapper, BRUNO.id).setValue(false);
         const saida = guardas.sair(OUTRA, PARTE);
         await tocar('[data-salvar-e-sair]');
+        // O servidor guardou o primeiro salvamento: a lista de agora já tem a Carla.
+        InboxMembersAPI.show.mockResolvedValue({
+          data: { payload: [EU, BRUNO, CARLA].map(({ id }) => ({ id })) },
+        });
         responder({});
         await expect(saida).resolves.toBe(true);
         expect(InboxMembersAPI.update).toHaveBeenLastCalledWith({
