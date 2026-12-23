@@ -156,6 +156,8 @@ jobs:
       id-token: write
       # Só para o passo que pede um deploy novo quando o push mais novo perdeu a vez.
       actions: write
+      # Para o cache da imagem no pacote privado chat-build-cache (#4069). Vale para o job inteiro, que já faz o deploy.
+      packages: write
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     environment: production
@@ -846,15 +848,15 @@ jobs:
           systemctl daemon-reload
           systemctl enable chatwoot-web.service
 
-          # A green liga junto com o build (#974): espera a imagem chegar ao ECR, por até 45 min (um build sem cache
-          # leva ~24). Só repete enquanto a imagem não existe; qualquer outro erro (permissão, rede) falha na hora.
+          # A green liga junto com o build (#974): espera a imagem chegar ao ECR, por até 60 min (um build sem cache
+          # leva ~24, e uma tentativa travada no cache privado, 25: #4069). Só repete enquanto a imagem não existe; qualquer outro erro (permissão, rede) falha na hora.
           wait_for_image() {
             local repo_tag repository tag error_file attempt
             repo_tag="${IMAGE_URI#*/}"
             repository="${repo_tag%:*}"
             tag="${repo_tag##*:}"
             error_file="$(mktemp)"
-            for attempt in $(seq 1 540); do
+            for attempt in $(seq 1 720); do
               if aws ecr describe-images --region "$AWS_REGION" --repository-name "$repository" \
                 --image-ids "imageTag=$tag" >/dev/null 2>"$error_file"; then
                 rm -f "$error_file"
@@ -1010,10 +1012,35 @@ jobs:
             exit 1
           fi
 
+      # #4069: o cache é descartável. Sem este login o build só fica mais lento; o deploy segue.
+      - name: Log in to the private build cache
+        continue-on-error: true
+        timeout-minutes: 2
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
 
+      # Cache que não existe ou não responde em 1 min: o build vai direto pelo ECR.
+      - name: Check the private build cache
+        id: private-cache
+        continue-on-error: true
+        timeout-minutes: 1
+        run: docker buildx imagetools inspect ghcr.io/autonom-ia2/chat-build-cache:hub2you >/dev/null
+
+      # Cache das camadas em mode=max: guarda também a etapa pre-builder, cujo bundle install levava ~19 dos ~24 min do
+      # build (medido em 25/09). #4069: fica no pacote privado do GitHub, fora da AWS, que cobrava armazenamento e saída.
+      # O ECR é reserva de leitura até a regra das 10 últimas imagens apagar o cache antigo de lá.
+      # Uma camada do cache que não baixa derruba o build, e um registro lento o segura: por isso o teto e a segunda
+      # tentativa, sem o pacote. O que a primeira já montou fica no builder e não é refeito. O teto deixa a segunda
+      # caber nos 60 min que a green espera pela imagem.
       - name: Build and push image
+        id: build
+        if: steps.private-cache.outcome == 'success'
+        continue-on-error: true
+        timeout-minutes: 25
         uses: docker/build-push-action@v6
         with:
           context: .
@@ -1023,12 +1050,30 @@ jobs:
           tags: |
             ${{ steps.ecr.outputs.registry }}/${{ env.ECR_REPOSITORY }}:${{ github.sha }}
             ${{ steps.ecr.outputs.registry }}/${{ env.ECR_REPOSITORY }}:${{ env.STABLE_IMAGE_TAG }}
-          # Cache das camadas no próprio ECR de cada stack (tag buildcache), em mode=max: guarda também a etapa
-          # pre-builder, cujo bundle install levava ~19 dos ~24 min do build (medido em 25/09). No ECR não há o limite
-          # de 10 GB do cache do GitHub (já estourado), cada conta AWS fica com o seu, e PR de fork não lê.
-          # ignore-error mantém o deploy de pé se a gravação do cache falhar.
+          cache-from: |
+            type=registry,ref=ghcr.io/autonom-ia2/chat-build-cache:hub2you
+            type=registry,ref=${{ steps.ecr.outputs.registry }}/${{ env.ECR_REPOSITORY }}:buildcache
+
+      - name: Build and push image without the private cache
+        if: steps.build.outcome != 'success'
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: docker/Dockerfile
+          platforms: linux/amd64
+          push: true
+          tags: |
+            ${{ steps.ecr.outputs.registry }}/${{ env.ECR_REPOSITORY }}:${{ github.sha }}
+            ${{ steps.ecr.outputs.registry }}/${{ env.ECR_REPOSITORY }}:${{ env.STABLE_IMAGE_TAG }}
           cache-from: type=registry,ref=${{ steps.ecr.outputs.registry }}/${{ env.ECR_REPOSITORY }}:buildcache
-          cache-to: type=registry,ref=${{ steps.ecr.outputs.registry }}/${{ env.ECR_REPOSITORY }}:buildcache,mode=max,image-manifest=true,oci-mediatypes=true,ignore-error=true
+
+      # As duas tentativas podem somar ~50 min e o login dura 1 h.
+      - name: Refresh AWS credentials after the second build
+        if: steps.build.outcome == 'failure'
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ env.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
 
       - name: Publish runtime image parameter
         env:
@@ -1042,6 +1087,23 @@ jobs:
             --type String \
             --value "$IMAGE_URI" \
             --overwrite
+
+      # A imagem está publicada e a green sobe enquanto isto grava o cache (#4069). Falha não derruba o deploy, e o teto
+      # limita o atraso, com a blue no ar.
+      # cache-from de novo, para as camadas que vieram do registro não serem refeitas.
+      - name: Save the private build cache
+        continue-on-error: true
+        timeout-minutes: 5
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: docker/Dockerfile
+          platforms: linux/amd64
+          outputs: type=cacheonly
+          cache-from: |
+            type=registry,ref=ghcr.io/autonom-ia2/chat-build-cache:hub2you
+            type=registry,ref=${{ steps.ecr.outputs.registry }}/${{ env.ECR_REPOSITORY }}:buildcache
+          cache-to: type=registry,ref=ghcr.io/autonom-ia2/chat-build-cache:hub2you,mode=max,image-manifest=true,oci-mediatypes=true
 
       - name: Wait for green SSM and local health
         run: |
