@@ -133,6 +133,7 @@ describe('CuidarComentarios (#2212)', () => {
     jornada.conecta = true;
     caixas.porId = {};
     window.sessionStorage.clear();
+    window.localStorage.removeItem('cuidado-mensagem-sem-material');
     facebook.preloadSdk.mockResolvedValue();
     facebook.login.mockResolvedValue('token-da-pessoa');
     FBChannel.reauthorizeFacebookPage.mockResolvedValue({});
@@ -400,14 +401,18 @@ describe('CuidarComentarios (#2212)', () => {
     it('para todos: o número é o lido agora, e sem o material a janela pede ele antes', async () => {
       const pediu = id =>
         esperando({ id, author: `p_${id}`, can_send_all: true });
-      const com = ids => ({
+      const com = (ids, message = 'Oi! Aqui está o e-book.') => ({
         data: painel({
           care: 'on',
+          care_id: 9,
           modes: ['comment', 'private'],
-          message: 'Oi!',
+          para_quem: 'Quem pedir',
+          message,
           to_see: ids.map(pediu),
         }),
       });
+      const dela = 'Oi! O curso abre em março.';
+      ComentariosIaAPI.saveCuidado.mockResolvedValue(com(['1', '2'], dela));
       ComentariosIaAPI.getCuidado
         .mockResolvedValueOnce(com(['1', '2', '3']))
         .mockResolvedValue(com(['1', '2']));
@@ -429,10 +434,46 @@ describe('CuidarComentarios (#2212)', () => {
       expect(ComentariosIaAPI.mandarATodos).not.toHaveBeenCalled();
       const confirmar = wrapper.find('[data-ia-mandar-confirmar]');
       expect(confirmar.text()).toBe('Mandar para as 2');
+      await wrapper.find('[data-ia-mandar-campo]').setValue(dela);
+      ComentariosIaAPI.getCuidado.mockResolvedValue(com(['1', '2'], dela));
       await confirmar.trigger('click');
       await flushPromises();
+      // A mensagem do cuidado prometia o material: a dela fica no lugar, antes de ir.
+      expect(ComentariosIaAPI.saveCuidado.mock.lastCall[1]).toMatchObject({
+        message: dela,
+        paraQuem: 'Quem pedir',
+        status: 'on',
+      });
       expect(ComentariosIaAPI.mandarATodos).toHaveBeenCalledTimes(1);
       expect(janela(wrapper).exists()).toBe(false);
+
+      // A mensagem já é a dela: da próxima vez, a janela não pede o material de novo.
+      const depois = await montar();
+      await depois.find('[data-ia-botao]').trigger('click');
+      await flushPromises();
+      expect(janela(depois).attributes('data-ia-mandar')).toBe('mensagem');
+      expect(janela(depois).text()).toContain(dela);
+    });
+
+    it('sem o material, a mensagem que não pôde ser guardada não sai', async () => {
+      ligado([esperando()], {
+        modes: ['comment', 'private'],
+        message: 'Oi! Aqui está o e-book.',
+        button: null,
+      });
+      ComentariosIaAPI.saveCuidado.mockRejectedValue(new Error('x'));
+      const wrapper = await montar();
+      await wrapper.find('[data-ia-botao]').trigger('click');
+      await wrapper.find('[data-ia-mandar-sem-ele]').trigger('click');
+      await wrapper.find('[data-ia-mandar-campo]').setValue('Oi! Me chama?');
+      await wrapper.find('[data-ia-mandar-confirmar]').trigger('click');
+      await flushPromises();
+
+      expect(ComentariosIaAPI.mandarPrivado).not.toHaveBeenCalled();
+      expect(wrapper.find('[data-ia-mandar-erro]').exists()).toBe(true);
+      expect(wrapper.find('[data-ia-mandar-campo]').element.value).toBe(
+        'Oi! Me chama?'
+      );
     });
 
     it('"Colocar o material" abre a mensagem, e guardar volta para a janela de mandar', async () => {
@@ -1301,6 +1342,26 @@ describe('CuidarComentarios (#2212)', () => {
       expect(SeusPostsAPI.reply).toHaveBeenCalledTimes(1);
       expect(janela(wrapper).exists()).toBe(false);
       expect(recado(wrapper)).toContain('não precisa mais de resposta.');
+    });
+
+    it('entrou, e a rede do comentário não foi lida: não diz que resolveu, e o texto fica', async () => {
+      naFila([pergunta({ network: 'facebook' })], { network: 'facebook' });
+      SeusPostsAPI.reply.mockRejectedValue(falha(422, 'needs_login'));
+      const wrapper = await montar({ facebookInboxId: 9 });
+      await abrir(wrapper, 'Tem sim!');
+      await mandar(wrapper);
+      naFila([], {
+        network: 'both',
+        network_status: { instagram: 'ready', facebook: 'meta_unavailable' },
+      });
+      await mandar(wrapper);
+
+      expect(SeusPostsAPI.reply).toHaveBeenCalledTimes(1);
+      expect(janela(wrapper).exists()).toBe(true);
+      expect(wrapper.find('[data-ia-responder-campo]').element.value).toBe(
+        'Tem sim!'
+      );
+      expect(recado(wrapper)).not.toContain('não precisa mais de resposta.');
     });
 
     it('quem não pode entrar copia o link, e a resposta fica guardada', async () => {

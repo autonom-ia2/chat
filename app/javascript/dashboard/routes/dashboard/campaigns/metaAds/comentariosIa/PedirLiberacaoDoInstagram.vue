@@ -31,9 +31,6 @@ watch(
     class="flex w-full flex-col items-start gap-3"
   >
     <template v-if="!pedido.endereco">
-      <p v-if="!noAlto" class="m-0 text-base leading-6 text-n-slate-11">
-        {{ $t(`${KEY}.SEM_EMAIL`) }}
-      </p>
       <p
         data-ia-pedido-frase
         class="m-0 select-all break-words text-base font-medium leading-6 text-n-slate-12"

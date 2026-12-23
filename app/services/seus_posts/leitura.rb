@@ -16,7 +16,8 @@
 # diz se a lista acabou de ser lida (a tela não precisa pedir de novo). Meta fora: a lista guardada, com `posts_stale`.
 #
 # F2 (#2305), com a flag `seus_posts_comentarios`: cada post vem com `waiting`, os comentários que esperam a conta
-# (SeusPosts::Esperando), sem os que já receberam o privado. Como o perfil só aparece para quem vê a caixa, quem não vê
+# (SeusPosts::Esperando), sem os que já receberam o privado nem os que Cuidar dos comentários tira da fila (#4059, ForaDaEspera): o
+# número é o mesmo que a pessoa encontra ao abrir. Como o perfil só aparece para quem vê a caixa, quem não vê
 # nunca recebe a contagem. Sem a permissão de ler comentários ou com a Meta fora nessa leitura, `waiting` nulo (nunca 0)
 # e `waiting_status` diz o motivo; os números e os posts continuam.
 class SeusPosts::Leitura
@@ -128,11 +129,18 @@ class SeusPosts::Leitura
     end
     return sem_esperando(posts, lidos[:status]) unless lidos[:status] == 'ok'
 
-    privado = com_privado(canal, lidos[:pendentes])
-    { posts: posts.map { |post| post.merge(contagem(lidos[:pendentes][post[:id].to_s], privado)) }, waiting_status: 'ok' }
+    fora = nao_esperam(canal, lidos, posts)
+    { posts: posts.map { |post| post.merge(contagem(lidos[:pendentes][post[:id].to_s], fora)) }, waiting_status: 'ok' }
   rescue Crm::MetaAds::Organico::Indisponivel => e
     Rails.logger.warn("[SeusPosts] conta=#{@account.id} perfil=#{id_do(canal)} esperando=unavailable code=#{e.codigo}")
     sem_esperando(posts, 'unavailable')
+  end
+
+  # Só dos posts que vão para a tela.
+  def nao_esperam(canal, lidos, posts)
+    pendentes = lidos[:pendentes].slice(*posts.map { |post| post[:id].to_s })
+    privado = com_privado(canal, pendentes)
+    privado + SeusPosts::ForaDaEspera.new(@account, canal, lidos[:linhas].to_h).ids(pendentes, privado)
   end
 
   def sem_esperando(posts, status)
@@ -142,12 +150,12 @@ class SeusPosts::Leitura
   # Post que não veio na leitura dos comentários (publicado depois dela): sem número, nunca 0. Os comentários do
   # anúncio do post (#2804) entram só para quem pode abrir Anúncios, que é onde eles estão; `waiting_ads` diz quantos
   # esperam em cada anúncio.
-  def contagem(pendente, privado)
+  def contagem(pendente, fora)
     return { waiting: nil } if pendente.nil?
 
     ve = ve_anuncios?(pendente)
-    por_anuncio = ve ? pendente[:anuncios].to_h.transform_values { |anuncio| (anuncio[:ids] - privado).size } : {}
-    base = { waiting: (pendente[:ids] - privado).size + por_anuncio.values.sum, waiting_more: pendente[:mais] || (ve && anuncios_mais?(pendente)) }
+    por_anuncio = ve ? pendente[:anuncios].to_h.transform_values { |anuncio| (anuncio[:ids] - fora).size } : {}
+    base = { waiting: (pendente[:ids] - fora).size + por_anuncio.values.sum, waiting_more: pendente[:mais] || (ve && anuncios_mais?(pendente)) }
     por_anuncio.empty? ? base : base.merge(waiting_ads: por_anuncio)
   end
 

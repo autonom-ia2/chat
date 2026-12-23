@@ -1,12 +1,14 @@
 <script setup>
-import { computed, ref } from 'vue';
+import { computed, nextTick, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import BotaoDaJanela from './BotaoDaJanela.vue';
 import JanelaDaTela from './JanelaDaTela.vue';
-import { SO_SEGUIDOR } from './caminhoDoPrivado';
+import { CAMPO_DA_JANELA } from './campoDaJanela';
+import { SO_SEGUIDOR, vaiSemMaterial } from './caminhoDoPrivado';
 
 // "Mandar no privado" (#3489, #4059): a dona vê a mensagem como a pessoa a recebe antes de mandar, para uma ou para várias (#4039). Quem
-// pediu o material e o cuidado está sem ele: a janela pede o arquivo ou o link antes; "Continuar sem ele" só mostra a mensagem.
+// pediu o material e o cuidado está sem ele: a janela pede o arquivo ou o link antes. "Continuar sem ele" abre um campo vazio: a mensagem do
+// cuidado promete o material, e a que vai sem ele quem escreve é a dona.
 // No "só para quem me segue", a primeira mensagem é o convite com o botão.
 const props = defineProps({
   // O Painel do servidor.
@@ -22,12 +24,27 @@ const props = defineProps({
   indo: { type: Boolean, default: false },
   erro: { type: Boolean, default: false },
 });
+// mandar: com o texto, quando a dona escreveu a mensagem que vai sem o material.
 const emit = defineEmits(['fechar', 'colocar', 'mandar']);
 
 const KEY = 'META_ADS_COMMENTS_AI.MANDAR';
 const { t } = useI18n();
 const semEle = ref(false);
 const falta = computed(() => props.faltaOMaterial && !semEle.value);
+const escreve = computed(() => props.faltaOMaterial && semEle.value);
+// O que cabe num privado da rede.
+const LIMITE = 1000;
+const texto = ref('');
+const campo = ref(null);
+const tocouVazio = ref(false);
+watch(texto, () => {
+  tocouVazio.value = false;
+});
+const continuarSemEle = async () => {
+  semEle.value = true;
+  await nextTick();
+  campo.value?.focus();
+};
 const seguidor = computed(() => props.data.delivery === SO_SEGUIDOR);
 const mensagem = computed(() =>
   seguidor.value ? props.data.path_texts?.opening : props.data.message
@@ -36,7 +53,7 @@ const mensagem = computed(() =>
 const botoes = computed(() => {
   if (seguidor.value)
     return [{ texto: props.data.path_texts?.opening_button }].filter(
-      ({ texto }) => texto
+      botao => botao.texto
     );
   return [
     props.data.file && {
@@ -47,7 +64,8 @@ const botoes = computed(() => {
   ].filter(Boolean);
 });
 const nota = computed(() => {
-  if (seguidor.value) return t(`${KEY}.SEGUE`);
+  if (seguidor.value)
+    return t(`${KEY}.${vaiSemMaterial(props.data) ? 'SEGUE_SEM' : 'SEGUE'}`);
   return props.data.writes ? t(`${KEY}.TROCA`, props.agente) : '';
 });
 const frase = computed(() => props.data.phrases?.[0]);
@@ -67,6 +85,19 @@ const contado = chave =>
 const rotulo = computed(() =>
   props.erro ? t(`${KEY}.DE_NOVO`) : contado('BOTAO')
 );
+const mandar = () => {
+  if (props.indo) return;
+  if (!escreve.value) {
+    emit('mandar');
+    return;
+  }
+  if (texto.value.trim()) {
+    emit('mandar', texto.value.trim());
+    return;
+  }
+  tocouVazio.value = true;
+  campo.value.focus();
+};
 </script>
 
 <template>
@@ -91,7 +122,7 @@ const rotulo = computed(() =>
         type="button"
         data-ia-mandar-sem-ele
         class="-mb-2 min-h-11 self-center rounded-lg border-0 bg-transparent px-2 text-base font-medium text-n-blue-11 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
-        @click="semEle = true"
+        @click="continuarSemEle"
       >
         {{ $t(`${KEY}.FALTA.SEM_ELE`) }}
       </button>
@@ -101,13 +132,38 @@ const rotulo = computed(() =>
     v-else
     key="mensagem"
     :titulo="$t(`${KEY}.TITULO`)"
-    data-ia-mandar="mensagem"
+    :data-ia-mandar="escreve ? 'escrever' : 'mensagem'"
     @fechar="emit('fechar')"
   >
     <p class="m-0 break-words text-base leading-6 text-n-slate-12">
-      {{ contado('RECEBE') }}
+      {{ contado(escreve ? 'ESCREVA' : 'RECEBE') }}
     </p>
+    <div v-if="escreve" class="flex flex-col gap-1">
+      <textarea
+        ref="campo"
+        v-model="texto"
+        data-ia-mandar-campo
+        :maxlength="LIMITE"
+        :readonly="indo"
+        :aria-label="$t(`${KEY}.CAMPO`)"
+        aria-describedby="mandar-no-privado-dica"
+        :aria-invalid="tocouVazio ? 'true' : undefined"
+        :placeholder="$t(`${KEY}.EXEMPLO`)"
+        class="max-h-44 min-h-24"
+        :class="CAMPO_DA_JANELA"
+      />
+      <p
+        id="mandar-no-privado-dica"
+        :role="tocouVazio ? 'alert' : undefined"
+        data-ia-mandar-dica
+        class="m-0 text-sm leading-5"
+        :class="tocouVazio ? 'font-medium text-n-amber-12' : 'text-n-slate-11'"
+      >
+        {{ $t(`${KEY}.${tocouVazio ? 'VAZIO' : 'PROXIMOS'}`) }}
+      </p>
+    </div>
     <div
+      v-else
       class="flex flex-col gap-3 rounded-2xl bg-n-alpha-1 p-4 ring-1 ring-inset ring-n-weak"
     >
       <p
@@ -144,7 +200,7 @@ const rotulo = computed(() =>
         {{ nota }}
       </p>
     </div>
-    <p v-if="frase" class="m-0 text-base leading-6 text-n-slate-12">
+    <p v-if="frase && !escreve" class="m-0 text-base leading-6 text-n-slate-12">
       {{
         $t(`${KEY}.${variaAFrase ? 'NO_COMENTARIO_VARIA' : 'NO_COMENTARIO'}`, {
           frase,
@@ -172,7 +228,7 @@ const rotulo = computed(() =>
         :icone="erro ? 'i-lucide-refresh-cw' : 'i-lucide-send'"
         :indo="indo"
         data-ia-mandar-confirmar
-        @click="!indo && emit('mandar')"
+        @click="mandar"
       />
     </template>
   </JanelaDaTela>

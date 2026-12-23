@@ -3,7 +3,8 @@ import { NO_COMENTARIO, trava } from './quemResponde';
 
 // Cuidar dos comentários (#4059): tudo o que espera a dona do post, numa fila só. Cada linha é uma pessoa ou um grupo que um toque
 // resolve, e diz o que aconteceu (`tipo`, o texto em FILA.TITULO e FILA.MOTIVO) e o que o botão faz (`acao`). A primeira vai para o alto.
-// O que não pede resposta agora fica em "Outros comentários".
+// O que não pede resposta agora fica em "Outros comentários". Quem diz se o comentário espera é o servidor (`waiting`), a mesma conta do
+// cartão em Seus posts.
 
 // Quanto o agente tem para ler os comentários de antes de ligar. Passou disso, o que ele não leu volta para a fila, um por um.
 const ESPERA_DO_AGENTE_MS = 10 * 60 * 1000;
@@ -84,13 +85,12 @@ const grupo = (tipo, acao, itens) => ({ id: tipo, tipo, acao, itens });
 // `indo`: os comentários com a mensagem a caminho, que já saíram da fila.
 export const montarFila = (painel, { agenteLe = true, indo = [] } = {}) => {
   const itens = (painel?.to_see || []).filter(({ id }) => !indo.includes(id));
-  const comResposta = painel?.modes?.includes(NO_COMENTARIO) ?? false;
   const lendo = lendoAgora(painel) > 0;
 
   const antigos = itens.filter(({ kind, read }) => kind === 'older' && !read);
   const naoPediam = itens.filter(
-    ({ kind, read }) =>
-      (kind === 'older' && read) || (kind === 'skipped' && comResposta)
+    ({ kind, read, waiting }) =>
+      waiting === false && (kind === 'older' ? read : kind !== 'waiting')
   );
   const recebemJuntas = itens.filter(item => item.can_send_all);
   const recusadas = itens.filter(item => item.can_retry);

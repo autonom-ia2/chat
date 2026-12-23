@@ -1,7 +1,7 @@
 <script setup>
 import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { useRoute } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 import { isCrmKanbanEnabled } from 'dashboard/helper/routeHelpers';
 import { useAlert } from 'dashboard/composables';
 import { useAccount } from 'dashboard/composables/useAccount';
@@ -33,6 +33,7 @@ import AvisoRedeQueFaltou from '../../campaigns/metaAds/comentariosIa/AvisoRedeQ
 // o post sai da mesma lista da página de Seus posts. Cada ação vai à Meta e a lista de comentários é lida de novo.
 const { t, locale } = useI18n();
 const route = useRoute();
+const router = useRouter();
 const { isCloudFeatureEnabled } = useAccount();
 
 const dados = ref(null);
@@ -350,10 +351,6 @@ const esperandoNoHeroi = computed(() => {
     : numero;
 });
 const listaDeComentarios = ref(null);
-const verEsperando = () => {
-  filtro.value = 'esperando';
-  listaDeComentarios.value?.scrollIntoView({ behavior: 'smooth' });
-};
 
 // Cada ação vai à Meta; depois, o post é lido de novo: a resposta, esconder e o privado mudam a linha e quem espera.
 // Sem a permissão de comentários, a lista vira o "Libere o acesso"; outra falha, um aviso.
@@ -451,6 +448,15 @@ const cuidar = computed(() => ({
   params: { accountId: route.params.accountId, postId: postId.value },
   query: { perfil: perfilId.value, dias: route.query.dias },
 }));
+// Com o cuidado, a fila de quem espera é a dele, e a conta também (o servidor tira da conta quem o agente já resolveu).
+const verEsperando = () => {
+  if (cuidando.value) {
+    router.push(cuidar.value);
+    return;
+  }
+  filtro.value = 'esperando';
+  listaDeComentarios.value?.scrollIntoView({ behavior: 'smooth' });
+};
 const mudarCuidado = async () => {
   const valeu =
     situacaoDoCuidado.value === 'on'

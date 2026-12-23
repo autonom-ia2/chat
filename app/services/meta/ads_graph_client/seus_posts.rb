@@ -19,9 +19,10 @@ module Meta::AdsGraphClient::SeusPosts
                                 'insights.metric(views,reach,saved,shares,comments,likes)'.freeze
   COMENTARIOS_POR_POST = 50
   POSTS_COM_COMENTARIOS = 50
-  SEUS_POSTS_INSTAGRAM_COMMENTS_FIELDS = "id,comments.limit(#{COMENTARIOS_POR_POST}){id,hidden,from{id},replies{id,from{id}}}".freeze
+  SEUS_POSTS_INSTAGRAM_COMMENTS_FIELDS = "id,comments.limit(#{COMENTARIOS_POR_POST}){id,hidden,timestamp,text,from{id}," \
+                                         'replies{id,from{id}}}'.freeze
   SEUS_POSTS_PAGE_COMMENTS_FIELDS = "id,comments.filter(toplevel).limit(#{COMENTARIOS_POR_POST})" \
-                                    '{id,is_hidden,from{id},comments.limit(25){id,from{id}}}'.freeze
+                                    '{id,is_hidden,created_time,message,from{id},comments.limit(25){id,from{id}}}'.freeze
 
   def seus_posts_page(page_id, window)
     organic_posts("#{page_id}/published_posts", window.merge(fields: SEUS_POSTS_PAGE_FIELDS))

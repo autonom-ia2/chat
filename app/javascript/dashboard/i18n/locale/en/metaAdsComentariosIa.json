@@ -67,8 +67,10 @@
           "TEXTO_SEM_PERFIL": "Sign in again with your business Instagram. If another profile opens, switch before going on.",
           "AINDA_NAO": "I signed in with {'@'}{perfil} and it still didn’t work",
           "AINDA_NAO_SEM_PERFIL": "I signed in with the right Instagram and it still didn’t work",
-          "LIBERACAO": "Reading comments may not be released for {'@'}{perfil} yet. We are the ones who request the release: send the ready-made request.",
-          "LIBERACAO_SEM_PERFIL": "Reading comments may not be released for your Instagram yet. We are the ones who request the release: send the ready-made request."
+          "LIBERACAO": "Meta may still have to release {'@'}{perfil}. Send the ready-made request by email.",
+          "LIBERACAO_SEM_PERFIL": "Meta may still have to release your Instagram. Send the ready-made request by email.",
+          "LIBERACAO_COPIA": "Meta may still have to release {'@'}{perfil}. Copy the request and send it to us, on the usual WhatsApp or email.",
+          "LIBERACAO_COPIA_SEM_PERFIL": "Meta may still have to release your Instagram. Copy the request and send it to us, on the usual WhatsApp or email."
         },
         "EM_TESTE": {
           "TITULO": "{'@'}{perfil} still has to be released",
@@ -82,8 +84,9 @@
         },
         "ERRO_RETRY_AUTO": "Instagram didn’t answer. I’ll try again by myself in 1 minute; if you prefer, tap “{botao}”.",
         "SUPORTE": {
-          "TITULO": "I couldn’t open the Instagram sign-in",
-          "TEXTO": "The problem is on our side, and trying again won’t fix it. Send the ready-made request to our team."
+          "TITULO": "Instagram didn’t open",
+          "TEXTO": "Send the ready-made request by email. We sort it out.",
+          "TEXTO_SEM_EMAIL": "Copy the request and send it to us, on the usual WhatsApp or email. We sort it out."
         }
       },
       "PEDIDO": {
@@ -104,7 +107,6 @@
         "COPIAR": "Copy",
         "COPIADO": "Copied",
         "NAO_COPIOU": "I couldn’t copy it. Select the email and copy it.",
-        "SEM_EMAIL": "Copy the request and send it to us, on the usual WhatsApp or email:",
         "EMAIL": {
           "CONTA": "Account: {nome} (ID {id})",
           "PERFIL": "Instagram: {perfil}",
@@ -719,7 +721,7 @@
         "CAIU": "{rede} disconnected. Sign in again, and your reply goes along.",
         "CAIU_FORA": "{rede} disconnected. Connect again on the next screen and come back here. Your reply is kept.",
         "SEM_ACESSO": "{rede} disconnected. Send the link to whoever manages the account to sign in again. Your reply is kept.",
-        "SEM_PERMISSAO": "Only people in this inbox can reply here. Send them the link. Your reply is kept.",
+        "SEM_PERMISSAO": "You don’t have access to reply on this {rede}. Send the link to whoever manages the account.",
         "NAO_ENTROU": "Not signed in yet. Tap Sign in and send again.",
         "SEM_PAGINA": "This Page isn’t on that Facebook. Sign in with whoever manages the Page and keep it checked."
       }
@@ -728,8 +730,15 @@
       "TITULO": "Send privately",
       "RECEBE": "{nome} gets this:",
       "RECEBE_TODOS": "This person gets this: | All {count} people get this:",
+      "ESCREVA": "Write what {nome} will get, with no file or link:",
+      "ESCREVA_TODOS": "Write what the person will get, with no file or link: | Write what the {count} people will get, with no file or link:",
+      "CAMPO": "Private message",
+      "EXEMPLO": "E.g.: Hi! I saw your comment. What are you looking for?",
+      "PROXIMOS": "Whoever asks later gets this message too.",
+      "VAZIO": "Write the message first.",
       "TROCA": "{Quem} may change a few words to match the comment.",
       "SEGUE": "The person follows you, taps the button and gets the material.",
+      "SEGUE_SEM": "The person follows you, taps the button and gets your message.",
       "NO_COMENTARIO": "The comment shows: “{frase}”",
       "NO_COMENTARIO_VARIA": "The comment shows something like: “{frase}”",
       "SEM_VOLTA": "Once sent, it can’t be deleted.",

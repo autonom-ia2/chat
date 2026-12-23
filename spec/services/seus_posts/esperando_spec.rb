@@ -41,7 +41,7 @@ RSpec.describe SeusPosts::Esperando do
 
     it 'conta só o comentário de outra pessoa, não escondido e sem resposta da conta' do
       stub_comentarios([{ 'id' => 'p1', 'comments' => { 'data' => [
-                         comentario('c1', '501'),
+                         comentario('c1', '501', 'timestamp' => '2026-10-28T12:00:00+0000', 'text' => 'Quanto custa?'),
                          comentario('c2', '502', 'hidden' => true),
                          comentario('c3', '503', 'replies' => { 'data' => [comentario('r3', '900')] }),
                          comentario('c4', '504', 'replies' => { 'data' => [comentario('r4', '505')] }),
@@ -51,7 +51,10 @@ RSpec.describe SeusPosts::Esperando do
 
       resultado = described_class.new(channel: canal, periodo: periodo).perform
 
-      expect(resultado).to eq(status: 'ok', pendentes: { 'p1' => { ids: %w[c1 c4], mais: false } })
+      # De quem espera, só o que a contagem precisa (#4059): o texto nunca é guardado.
+      expect(resultado).to eq(status: 'ok', pendentes: { 'p1' => { ids: %w[c1 c4], mais: false } },
+                              linhas: { 'c1' => { from_id: '501', momento: '2026-10-28T12:00:00+0000', texto: true, post_id: 'p1' },
+                                        'c4' => { from_id: '504', momento: nil, texto: false, post_id: 'p1' } })
     end
 
     it 'resposta sem `from` que a conta publicou pelo painel conta como respondida (#2313)' do
@@ -152,14 +155,16 @@ RSpec.describe SeusPosts::Esperando do
     before { stub_request(:post, %r{graph\.facebook\.com/.*/subscribed_apps}).to_return(json({ 'success' => true })) }
 
     it 'conta o comentário de primeiro nível sem resposta da Página' do
-      linhas = [comentario('1_10', '501'), comentario('1_11', '502', 'is_hidden' => true),
+      linhas = [comentario('1_10', '501', 'created_time' => '2026-10-28T12:00:00+0000', 'message' => 'Tem no azul?'),
+                comentario('1_11', '502', 'is_hidden' => true),
                 comentario('1_12', '503', 'comments' => { 'data' => [comentario('1_13', '700')] }), comentario('1_14', '700')]
       stub_request(:get, "#{fb}/700/published_posts").with(query: hash_including('fields' => comentarios_fb))
                                                      .to_return(json({ 'data' => [{ 'id' => '700_1', 'comments' => { 'data' => linhas } }] }))
 
       resultado = described_class.new(channel: canal, periodo: periodo).perform
 
-      expect(resultado).to eq(status: 'ok', pendentes: { '700_1' => { ids: %w[1_10], mais: false } })
+      expect(resultado).to eq(status: 'ok', pendentes: { '700_1' => { ids: %w[1_10], mais: false } },
+                              linhas: { '1_10' => { from_id: '501', momento: '2026-10-28T12:00:00+0000', texto: true, post_id: '700_1' } })
     end
   end
 

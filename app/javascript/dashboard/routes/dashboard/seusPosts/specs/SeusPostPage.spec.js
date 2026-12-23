@@ -47,7 +47,10 @@ const route = reactive({
   query: { perfil: 'instagram-1', dias: '30' },
   params: { accountId: 1, postId: '17900000000000001' },
 });
-vi.mock('vue-router', () => ({ useRoute: () => route }));
+vi.mock('vue-router', () => ({
+  useRoute: () => route,
+  useRouter: () => ({ push: vi.fn() }),
+}));
 
 const UM_DIA = 24 * 60 * 60 * 1000;
 const haDias = dias => new Date(Date.now() - dias * UM_DIA).toISOString();

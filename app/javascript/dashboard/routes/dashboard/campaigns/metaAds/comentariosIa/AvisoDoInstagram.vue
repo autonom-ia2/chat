@@ -65,7 +65,8 @@ const botao = computed(() =>
 const ERRO = { retry_auto: 'ERRO_RETRY_AUTO', retry: 'ERRO_RETRY' };
 const texto = computed(() => {
   if (props.estado === 'pedir') return t(`${KEY}.PEDIR.TEXTO`);
-  if (soAjuda.value) return t(`${KEY}.SUPORTE.TEXTO`);
+  if (soAjuda.value)
+    return t(`${KEY}.SUPORTE.TEXTO${pedido.endereco ? '' : '_SEM_EMAIL'}`);
   if (ERRO[props.falha])
     return t(`${KEY}.${ERRO[props.falha]}`, { botao: botao.value });
   if (emTeste.value)
@@ -167,7 +168,7 @@ const ENTRAR =
         class="flex w-full flex-col items-start gap-3"
       >
         <p class="m-0 text-base leading-6 text-n-slate-11">
-          {{ comPerfil('NAO_DEU.LIBERACAO') }}
+          {{ comPerfil(`NAO_DEU.LIBERACAO${pedido.endereco ? '' : '_COPIA'}`) }}
         </p>
         <PedirLiberacaoDoInstagram :pedido="pedido" />
       </div>

@@ -23,7 +23,8 @@
 # - O limite de mensagens por hora da Meta (#4010, EsperaDoLimite): `queue`, quem espera a vez e o "Tentar de novo" em andamento.
 #   Quem está na fila não está com o dono; se os 7 dias passam antes da vez, passa a estar (`expired`).
 # - Como o privado chega (#3306): direto, com convite para seguir ou só para quem segue, com link e arquivo (EntregaNoPainel).
-# - Cada item diz se dá para escrever no Direct agora (`direct_open`) e se a IA já leu o comentário (`read`). Quem a equipe já atendeu
+# - Cada item diz se dá para escrever no Direct agora (`direct_open`), se a IA já leu o comentário (`read`) e se ele espera o dono agora
+#   (`waiting`, QuemEspera). Quem a equipe já atendeu
 #   por lá não está mais com o dono (#4059, NoDirect).
 # - "Ler e mandar": uma vez por cuidado ligado (trava atômica em `read_old_at`), o LerAntigosJob põe os comentários de
 #   até 7 dias que chegaram antes de ligar na fila do motor, como comentários novos. Quem não é o caso fica com o dono.
@@ -121,6 +122,12 @@ class Crm::MetaAds::ComentariosIa::Painel # rubocop:disable Metrics/ClassLength 
     # #2522: no anúncio nas duas redes, a lista pode ser só a da rede que leu: a tela avisa qual faltou.
     lista = lista(lido)
     cuidado_payload(lista[:to_see]).merge(lista, network_status: lido[:status_das_redes])
+  end
+
+  # #4059: destas linhas (na forma da Fonte), os ids das que esperam o dono agora, pela régua da fila. Não lê a Meta: é a contagem da
+  # lista de Seus posts, que já leu os comentários.
+  def esperam(linhas)
+    com_o_dono(linhas, acoes_da_ia(linhas.pluck(:id))).select { |item| item[:waiting] }.pluck(:id)
   end
 
   # escrita (#2458): { temas:, assunto_proibido:, tom: } do passo 2, só os que vieram: o que não veio fica como estava.
@@ -327,16 +334,22 @@ class Crm::MetaAds::ComentariosIa::Painel # rubocop:disable Metrics/ClassLength 
   end
 
   def lista(lido)
-    ids = lido[:linhas].pluck(:id)
-    acoes = acoes_da_ia(ids + lido[:escondidas].pluck(:id))
-    carregar(lido[:linhas], ids)
-    to_see = por_pessoa(lido, acoes).marcar(lido[:linhas].filter_map { |linha| item(linha, acoes[linha[:id].to_s]) })
+    acoes = acoes_da_ia((lido[:linhas] + lido[:escondidas]).pluck(:id))
+    to_see = com_o_dono(lido[:linhas], acoes)
     contagens(Crm::MetaAds::ComentariosIa::Fonte.que_esperam(@account, lido))
       .merge(status: 'ready', to_see: to_see, hidden: escondidas_pela_ia(lido[:escondidas], acoes), results: resultados_da_lista(to_see))
   end
 
+  def com_o_dono(linhas, acoes)
+    carregar(linhas)
+    quem_espera = Crm::MetaAds::ComentariosIa::QuemEspera.new(cuidado)
+    por_pessoa(linhas, acoes).marcar(linhas.filter_map { |linha| item(linha, acoes[linha[:id].to_s]) })
+                             .map { |item| item.merge(waiting: quem_espera.espera?(item[:kind])) }
+  end
+
   # O que cada linha da lista pergunta, lido uma vez para todas.
-  def carregar(linhas, ids)
+  def carregar(linhas)
+    ids = linhas.pluck(:id)
     @tratados = Crm::MetaAdsCommentAction.tratados_pela_pessoa(@account.id, ids)
     @proximas = Autonomia::Agents::QuemFala.comentarios_de_proximas(@account, linhas)
     privado_do_dono.carregar(ids)
@@ -344,10 +357,10 @@ class Crm::MetaAds::ComentariosIa::Painel # rubocop:disable Metrics/ClassLength 
 
   # #4039: quem pediu o material aparece uma vez, por mais que tenha comentado. A espera que passou dos 7 dias não vai mais receber: não
   # esconde o pedido novo da mesma pessoa.
-  def por_pessoa(lido, acoes)
-    na_fila = lido[:linhas].select { |linha| recente?(linha) }.pluck(:id).map(&:to_s)
-                           .select { |id| acoes[id].key?(Crm::MetaAds::ComentariosIa::Registro::NA_FILA) }
-    Crm::MetaAds::ComentariosIa::PessoasDoMaterial.new(@account.id, lido[:linhas], na_fila: na_fila, so_no_cartao: so_no_cartao)
+  def por_pessoa(linhas, acoes)
+    na_fila = linhas.select { |linha| recente?(linha) }.pluck(:id).map(&:to_s)
+                    .select { |id| acoes[id].key?(Crm::MetaAds::ComentariosIa::Registro::NA_FILA) }
+    Crm::MetaAds::ComentariosIa::PessoasDoMaterial.new(@account.id, linhas, na_fila: na_fila, so_no_cartao: so_no_cartao)
   end
 
   # Fora do envio para todos: quem a IA não ia atender, quem não cabe no "para quem", quem já teve a segunda tentativa e quem é próximo do

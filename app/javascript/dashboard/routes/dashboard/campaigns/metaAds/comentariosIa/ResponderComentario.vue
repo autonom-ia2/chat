@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n';
 import { relativeTime } from '../metaAdsHelpers';
 import BotaoDaJanela from './BotaoDaJanela.vue';
 import JanelaDaTela from './JanelaDaTela.vue';
+import { CAMPO_DA_JANELA } from './campoDaJanela';
 import { useCopiarLink } from './useCopiarLink';
 import { NOMES } from './quemResponde';
 
@@ -171,10 +172,10 @@ onMounted(() => {
                 )
               : $t(`${KEY}.PLACEHOLDER`)
           "
-          class="m-0 h-auto w-full resize-none rounded-2xl border-0 bg-n-alpha-1 p-4 text-lg leading-7 text-n-slate-12 ring-1 ring-inset ring-n-strong [field-sizing:content] placeholder:text-n-slate-11 focus:outline-none focus:ring-2 focus:ring-n-brand dark:outline-transparent dark:placeholder:text-n-slate-11 dark:hover:outline-transparent dark:focus:outline-transparent"
-          :class="
-            teclado ? 'max-h-[5.5rem] min-h-[3.75rem]' : 'max-h-44 min-h-24'
-          "
+          :class="[
+            CAMPO_DA_JANELA,
+            teclado ? 'max-h-[5.5rem] min-h-[3.75rem]' : 'max-h-44 min-h-24',
+          ]"
           @focus="aoMudarOTeclado"
           @blur="aoMudarOTeclado"
         />

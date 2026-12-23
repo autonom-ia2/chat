@@ -67,8 +67,10 @@
           "TEXTO_SEM_PERFIL": "Entre de novo com o Instagram da sua empresa. Se abrir outro perfil, troque antes de continuar.",
           "AINDA_NAO": "Entrei com o {'@'}{perfil} e mesmo assim não deu",
           "AINDA_NAO_SEM_PERFIL": "Entrei com o Instagram certo e mesmo assim não deu",
-          "LIBERACAO": "A leitura de comentários pode ainda não estar liberada para o {'@'}{perfil}. Quem pede a liberação somos nós: mande o pedido pronto.",
-          "LIBERACAO_SEM_PERFIL": "A leitura de comentários pode ainda não estar liberada para o seu Instagram. Quem pede a liberação somos nós: mande o pedido pronto."
+          "LIBERACAO": "Pode faltar a Meta liberar o {'@'}{perfil}. Mande o pedido pronto por e-mail.",
+          "LIBERACAO_SEM_PERFIL": "Pode faltar a Meta liberar o seu Instagram. Mande o pedido pronto por e-mail.",
+          "LIBERACAO_COPIA": "Pode faltar a Meta liberar o {'@'}{perfil}. Copie o pedido e mande para a gente, no WhatsApp ou e-mail de sempre.",
+          "LIBERACAO_COPIA_SEM_PERFIL": "Pode faltar a Meta liberar o seu Instagram. Copie o pedido e mande para a gente, no WhatsApp ou e-mail de sempre."
         },
         "EM_TESTE": {
           "TITULO": "Falta liberar o {'@'}{perfil}",
@@ -82,8 +84,9 @@
         },
         "ERRO_RETRY_AUTO": "O Instagram não respondeu. Tento de novo sozinho em 1 minuto; se preferir, toque em “{botao}”.",
         "SUPORTE": {
-          "TITULO": "Não consegui abrir o login do Instagram",
-          "TEXTO": "O problema está do nosso lado, e tentar de novo não resolve. Mande o pedido pronto para a nossa equipe."
+          "TITULO": "O Instagram não abriu",
+          "TEXTO": "Mande o pedido pronto por e-mail. A gente resolve.",
+          "TEXTO_SEM_EMAIL": "Copie o pedido e mande para a gente, no WhatsApp ou e-mail de sempre. A gente resolve."
         }
       },
       "PEDIDO": {
@@ -104,7 +107,6 @@
         "COPIAR": "Copiar",
         "COPIADO": "Copiado",
         "NAO_COPIOU": "Não consegui copiar. Selecione o e-mail e copie.",
-        "SEM_EMAIL": "Copie o pedido e mande para a gente, no WhatsApp ou e-mail de sempre:",
         "EMAIL": {
           "CONTA": "Conta: {nome} (ID {id})",
           "PERFIL": "Instagram: {perfil}",
@@ -719,7 +721,7 @@
         "CAIU": "O {rede} desconectou. Entre de novo, e a sua resposta vai junto.",
         "CAIU_FORA": "O {rede} desconectou. Conecte de novo na tela que vai abrir e volte aqui. A sua resposta fica guardada.",
         "SEM_ACESSO": "O {rede} desconectou. Mande o link para quem cuida da conta entrar de novo. A sua resposta fica guardada.",
-        "SEM_PERMISSAO": "Só quem participa desta caixa responde daqui. Mande o link para essa pessoa. A sua resposta fica guardada.",
+        "SEM_PERMISSAO": "Você não tem acesso para responder neste {rede}. Mande o link para quem cuida da conta.",
         "NAO_ENTROU": "Ainda não entrou. Toque em Entrar e enviar de novo.",
         "SEM_PAGINA": "Esta Página não está nesse Facebook. Entre com quem cuida da Página e deixe ela marcada."
       }
@@ -728,8 +730,15 @@
       "TITULO": "Mandar no privado",
       "RECEBE": "{nome} recebe assim:",
       "RECEBE_TODOS": "A pessoa recebe assim: | As {count} pessoas recebem assim:",
+      "ESCREVA": "Escreva o que {nome} vai receber, sem arquivo nem link:",
+      "ESCREVA_TODOS": "Escreva o que a pessoa vai receber, sem arquivo nem link: | Escreva o que as {count} pessoas vão receber, sem arquivo nem link:",
+      "CAMPO": "Mensagem no privado",
+      "EXEMPLO": "Ex.: Oi! Vi o seu comentário. Me conta o que você procura?",
+      "PROXIMOS": "Quem pedir depois também recebe esta mensagem.",
+      "VAZIO": "Escreva a mensagem primeiro.",
       "TROCA": "{Quem} pode trocar algumas palavras para combinar com o comentário.",
       "SEGUE": "A pessoa segue você, toca no botão e recebe o material.",
+      "SEGUE_SEM": "A pessoa segue você, toca no botão e recebe a sua mensagem.",
       "NO_COMENTARIO": "No comentário aparece: “{frase}”",
       "NO_COMENTARIO_VARIA": "No comentário aparece algo como: “{frase}”",
       "SEM_VOLTA": "Depois de mandar, não dá para apagar.",

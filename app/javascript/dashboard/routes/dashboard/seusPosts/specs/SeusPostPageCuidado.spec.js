@@ -49,7 +49,11 @@ const route = reactive({
   query: { perfil: 'instagram-1', dias: '30' },
   params: { accountId: 1, postId: '17900000000000001' },
 });
-vi.mock('vue-router', () => ({ useRoute: () => route }));
+const push = vi.fn();
+vi.mock('vue-router', () => ({
+  useRoute: () => route,
+  useRouter: () => ({ push }),
+}));
 
 // #2520: o cuidado segue a régua do motor: a flag dele e a dos comentários da rede do perfil.
 const TODAS = [
@@ -428,6 +432,20 @@ describe('Seus posts: o cuidado no post (#2212)', () => {
     );
     expect(heroi().attributes('data-situacao')).toBe('paused');
     expect(heroi().text()).toContain('Voltar a cuidar');
+  });
+
+  it('cuidando: "Ver quem espera" abre a fila do cuidado, que é quem o número conta', async () => {
+    ComentariosIaAPI.getCuidado.mockResolvedValue({
+      data: painel({ care: 'on' }),
+    });
+    const wrapper = await montar();
+    await wrapper.find('[data-seus-posts-ver-esperando]').trigger('click');
+
+    expect(push).toHaveBeenCalledWith({
+      name: 'seus_posts_cuidar',
+      params: { accountId: 1, postId: '17900000000000001' },
+      query: { perfil: 'instagram-1', dias: '30' },
+    });
   });
 
   it('pausar que falha avisa', async () => {

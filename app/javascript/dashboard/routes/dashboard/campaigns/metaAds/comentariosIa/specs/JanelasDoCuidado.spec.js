@@ -79,15 +79,19 @@ describe('MandarNoPrivado', () => {
   });
 
   it('só para quem segue: mostra o convite, que é o que chega primeiro', () => {
-    const wrapper = abrir({
+    const convite = {
       delivery: SO_SEGUIDOR,
       path_texts: { opening: 'Oi! Toque aqui.', opening_button: 'Quero' },
-    });
+    };
+    const wrapper = abrir({ ...convite, file: { name: 'e.pdf' } });
     expect(wrapper.find('[data-ia-mandar-mensagem]').text()).toContain(
       'Oi! Toque aqui.'
     );
     expect(wrapper.text()).toContain(
       'A pessoa segue você, toca no botão e recebe o material.'
+    );
+    expect(abrir(convite).text()).toContain(
+      'A pessoa segue você, toca no botão e recebe a sua mensagem.'
     );
   });
 
@@ -98,7 +102,7 @@ describe('MandarNoPrivado', () => {
     );
   });
 
-  it('falta o material: pede ele; "Continuar sem ele" só mostra a mensagem', async () => {
+  it('falta o material: pede ele; "Continuar sem ele" não manda a mensagem que o promete, quem escreve é a dona', async () => {
     const wrapper = abrir({}, { faltaOMaterial: true });
     expect(wrapper.text()).toContain(
       'Sem o arquivo ou o link, @lu recebe só a mensagem.'
@@ -107,8 +111,22 @@ describe('MandarNoPrivado', () => {
     expect(wrapper.emitted('colocar')).toHaveLength(1);
 
     await wrapper.find('[data-ia-mandar-sem-ele]').trigger('click');
-    expect(wrapper.text()).toContain('@lu recebe assim:');
+    expect(wrapper.text()).not.toContain('Oi! Aqui está o e-book.');
+    const campo = wrapper.find('[data-ia-mandar-campo]');
+    expect(campo.element.value).toBe('');
+
+    await wrapper.find('[data-ia-mandar-confirmar]').trigger('click');
     expect(wrapper.emitted('mandar')).toBeUndefined();
+    expect(wrapper.find('[data-ia-mandar-dica]').text()).toBe(
+      'Escreva a mensagem primeiro.'
+    );
+
+    await campo.setValue(' Oi! O curso abre em março. ');
+    expect(wrapper.find('[data-ia-mandar-dica]').text()).toBe(
+      'Quem pedir depois também recebe esta mensagem.'
+    );
+    await wrapper.find('[data-ia-mandar-confirmar]').trigger('click');
+    expect(wrapper.emitted('mandar')).toEqual([['Oi! O curso abre em março.']]);
   });
 });
 
@@ -250,7 +268,7 @@ describe('CuidarAjustes', () => {
       {
         to_see: [
           item({ id: 'a', kind: 'older' }),
-          item({ id: 'b', kind: 'older', read: true }),
+          item({ id: 'b', kind: 'older', read: true, waiting: false }),
         ],
         hidden: [item({ id: 'c' })],
       },

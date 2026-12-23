@@ -1,6 +1,6 @@
 <script setup>
 import { computed, nextTick, ref, watch } from 'vue';
-import { useEventListener } from '@vueuse/core';
+import { useEventListener, useLocalStorage } from '@vueuse/core';
 import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
 import { useAlert } from 'dashboard/composables';
@@ -229,8 +229,13 @@ const aMandar = ref(null);
 const mandando = ref(false);
 const falhouAoMandar = ref(false);
 const esperaOMaterial = item => ESPERAM_O_MATERIAL.includes(item?.kind);
+// Por cuidado, a mensagem que a dona escreveu para ir sem o material: enquanto for ela, a janela não pede o material de novo.
+const semMaterial = useLocalStorage('cuidado-mensagem-sem-material', {});
 const faltaMaterial = computed(
-  () => Boolean(painel.value) && vaiSemMaterial(painel.value)
+  () =>
+    Boolean(painel.value) &&
+    vaiSemMaterial(painel.value) &&
+    semMaterial.value[painel.value.care_id] !== painel.value.message
 );
 const recebemJuntas = computed(
   () => naTela.value?.to_see?.filter(item => item.can_send_all) || []
@@ -644,11 +649,23 @@ const DEIXA_A_JANELA = [
   'already_sent',
   'too_old',
 ];
-const confirmarMandar = async () => {
+// A que vai sem o material passa a ser a mensagem do cuidado: a anterior prometia o que não chega, também para quem pedir depois.
+const guardarSemMaterial = async message => {
+  const { care_id: care, para_quem: paraQuem, phrases } = painel.value;
+  if (!(await salvar({ message, paraQuem, phrases }))) return false;
+  semMaterial.value = { ...semMaterial.value, [care]: painel.value.message };
+  return true;
+};
+const confirmarMandar = async texto => {
   const destino = aMandar.value;
   mandando.value = true;
   falhouAoMandar.value = false;
   recado.value = null;
+  if (texto && !(await guardarSemMaterial(texto))) {
+    mandando.value = false;
+    falhouAoMandar.value = true;
+    return;
+  }
   const valeu = destino.todos
     ? await mandarATodos()
     : await mandarPrivado(destino.id);
@@ -829,13 +846,19 @@ const entrarEEnviar = async () => {
     noFacebook.value === 'sem_pagina' ? 'sem_pagina' : 'nao_entrou'
   );
 };
+const leuARede = rede =>
+  painel.value?.status === 'ready' &&
+  (painel.value.network_status?.[rede] ?? 'ready') === 'ready';
 async function enviarPendente() {
   const pendente = tirarPendente();
   const item = naTela.value?.to_see?.find(({ id }) => id === pendente);
   if (!item) {
     // Entrou com a janela aberta, e o comentário já não espera: alguém respondeu, ou ele foi apagado.
-    if (pendente && respondendo.value?.id === pendente)
+    // Sem a leitura daquela rede (no anúncio, a outra pode ter vindo sozinha), não dá para saber: a resposta fica na janela, sem enviar.
+    if (!pendente || respondendo.value?.id !== pendente) return;
+    if (leuARede(respondendo.value.network))
       saiuDaTela(respondendo.value, 'RESOLVIDO', 'neutro');
+    else ficouNaTela(respondendo.value, 'nao_saiu');
     return;
   }
   if (!textoDe(item.id).trim()) return;

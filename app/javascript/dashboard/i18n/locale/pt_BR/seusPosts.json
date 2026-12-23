@@ -191,7 +191,7 @@
         "FILTER_LABEL": "Mostrar comentários",
         "FILTERS": {
           "all": "Todos",
-          "esperando": "Esperando você",
+          "esperando": "Sem resposta",
           "privado": "Recebeu no privado",
           "escondido": "Escondidos"
         },
@@ -202,7 +202,7 @@
         "YOU": "Você",
         "ATTACHMENT": "[anexo]",
         "STATE": {
-          "esperando": "Esperando você",
+          "esperando": "Sem resposta",
           "respondido": "Respondido",
           "privado": "Recebeu no privado",
           "escondido": "Escondido",

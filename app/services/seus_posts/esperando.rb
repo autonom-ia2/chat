@@ -3,7 +3,9 @@
 # chamada por post.
 #
 # Espera a conta o comentário de primeiro nível de outra pessoa, não escondido e sem resposta da conta. Aqui saem só os
-# ids, lidos da Meta. Quem já recebeu o privado sai depois, em SeusPosts::Leitura, que lê o banco a cada vez. Post com
+# ids, lidos da Meta. Quem já recebeu o privado e quem o painel do cuidado tira da fila (#4059, SeusPosts::ForaDaEspera) saem depois, em
+# SeusPosts::Leitura, que lê o banco a cada vez: para isso vai em `linhas`, de cada um, quem escreveu, quando e se tem texto. O texto nunca é
+# guardado. Post com
 # mais comentários do que os COMENTARIOS_POR_POST lidos vem com `mais: true`: a conta é "pelo menos".
 #
 # No Instagram, a resposta da conta vem em dobro e às vezes sem `from`: Crm::MetaAds::InstagramCommentThreads diz
@@ -26,10 +28,23 @@ class SeusPosts::Esperando < Crm::MetaAds::Organico::Lugar
   def numeros
     posts = Array(ler(chamada).to_h['data'])
     @sem_leitura = Set.new
+    @esperam = Set.new
     anuncios = instagram? ? midias_dos_anuncios(posts.pluck('id').map(&:to_s)) : []
     @respostas_do_painel = respostas_do_painel(posts + anuncios.pluck(:midia)) if instagram?
     pendentes = posts.to_h { |post| [post['id'].to_s, pendentes_do_post(post['comments'].to_h)] }
-    { status: 'ok', pendentes: incompletos(com_anuncios(pendentes, anuncios)) }
+    { status: 'ok', pendentes: incompletos(com_anuncios(pendentes, anuncios)), linhas: linhas(posts + anuncios.pluck(:midia)) }
+  end
+
+  # { comment_id => { from_id:, momento:, texto:, post_id: } }, só de quem espera.
+  def linhas(posts)
+    posts.each_with_object({}) do |post, todas|
+      Array(post.dig('comments', 'data')).each do |comentario|
+        next unless @esperam.include?(comentario['id'].to_s)
+
+        todas[comentario['id'].to_s] = { from_id: comentario.dig('from', 'id')&.to_s, momento: comentario['timestamp'] || comentario['created_time'],
+                                         texto: (comentario['text'] || comentario['message']).present?, post_id: post['id'].to_s }
+      end
+    end
   end
 
   # Post com anúncio cuja mídia não foi lida nesta leitura (sem a mídia guardada, além do teto ou fora do ar): a conta é
@@ -88,7 +103,9 @@ class SeusPosts::Esperando < Crm::MetaAds::Organico::Lugar
 
   def pendentes_do_post(edge)
     linhas = Array(edge['data'])
-    { ids: instagram? ? pendentes_instagram(linhas) : pendentes_pagina(linhas), mais: edge.dig('paging', 'next').present? }
+    ids = instagram? ? pendentes_instagram(linhas) : pendentes_pagina(linhas)
+    @esperam.merge(ids)
+    { ids: ids, mais: edge.dig('paging', 'next').present? }
   end
 
   def pendentes_instagram(linhas)

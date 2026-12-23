@@ -129,16 +129,18 @@ describe('filaDoCuidado', () => {
 
   it('o que passou de 7 dias e o que não pedia resposta ficam fora da fila', () => {
     const lista = [
-      item('1', 'older'),
-      item('2', 'older', { read: true }),
-      item('3', 'skipped'),
+      item('1', 'older', { waiting: false }),
+      item('2', 'older', { read: true, waiting: false }),
+      item('3', 'skipped', { waiting: false }),
     ];
     const fila = montarFila(painel(lista));
     expect(fila.linhas).toEqual([]);
     expect(fila.antigos.map(({ id }) => id)).toEqual(['1']);
     expect(fila.naoPediam.map(({ id }) => id)).toEqual(['2', '3']);
     // Só no privado, ninguém respondeu o comentário: ele é da dona.
-    const soPrivado = montarFila(painel(lista, { modes: ['private'] }));
+    const soPrivado = montarFila(
+      painel([item('3', 'skipped', { waiting: true })], { modes: ['private'] })
+    );
     expect(soPrivado.linhas.map(({ id }) => id)).toEqual(['3']);
   });
 

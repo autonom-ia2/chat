@@ -191,7 +191,7 @@
         "FILTER_LABEL": "Show comments",
         "FILTERS": {
           "all": "All",
-          "esperando": "Waiting for you",
+          "esperando": "No reply yet",
           "privado": "Got a private message",
           "escondido": "Hidden"
         },
@@ -202,7 +202,7 @@
         "YOU": "You",
         "ATTACHMENT": "[attachment]",
         "STATE": {
-          "esperando": "Waiting for you",
+          "esperando": "No reply yet",
           "respondido": "Replied",
           "privado": "Got a private message",
           "escondido": "Hidden",

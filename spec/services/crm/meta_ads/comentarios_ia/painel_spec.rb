@@ -854,6 +854,18 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Painel do
       expect(payload).to include(unanswered: 1, older: 1)
     end
 
+    # #4059: a régua do número no cartão de Seus posts é a da fila (QuemEspera).
+    it 'cada item diz se espera o dono agora: o antigo não, o lido sem pedir só no comentário não, o de antes não enquanto a IA lê' do
+      allow(fonte).to receive(:ler).and_return({ status: 'ready', linhas: [linha('1', dias: 3), linha('3', dias: 1), linha('4', dias: 9)],
+                                                 escondidas: [] })
+      acao('3', 'ai_seen')
+
+      expect(painel.payload[:to_see].to_h { |item| [item[:id], item[:waiting]] }).to eq('1' => true, '3' => true, '4' => false)
+      care.update!(modes: ['comment'], read_old_at: 1.minute.ago)
+      novo = described_class.new(account: account, alvo: alvo, fonte: fonte, conversation_access: ve_tudo, viewer: admin)
+      expect(novo.payload[:to_see].to_h { |item| [item[:id], item[:waiting]] }).to eq('1' => false, '3' => false, '4' => false)
+    end
+
     # #2519: nada some em silêncio. O evento pode não ter chegado (ou o job, morrido): sem nenhuma ação da IA em 10 min,
     # o comentário vem para o dono, com o selo de que a IA não o pegou.
     it 'chegou depois de ligar e a IA não fez nada em 10 min: fica com o dono (not_caught)' do

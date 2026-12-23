@@ -49,7 +49,10 @@ const route = reactive({
   query: { perfil: 'instagram-1', dias: '30' },
   params: { accountId: 1, postId: '17900000000000001' },
 });
-vi.mock('vue-router', () => ({ useRoute: () => route }));
+vi.mock('vue-router', () => ({
+  useRoute: () => route,
+  useRouter: () => ({ push: vi.fn() }),
+}));
 
 const hora = h => `2026-10-29T${String(h).padStart(2, '0')}:00:00+0000`;
 const daConta = (id, h) => ({
@@ -187,7 +190,7 @@ describe('Seus posts: o fio conta na lista do post (#2454)', () => {
       ).toBe(true);
       expect(
         resposta(wrapper, 'r1').find('[data-seus-posts-resposta-estado]').text()
-      ).toBe('Esperando você');
+      ).toBe('Sem resposta');
       expect(
         resposta(wrapper, 'p2')
           .find('[data-seus-posts-resposta-estado]')
@@ -196,7 +199,7 @@ describe('Seus posts: o fio conta na lista do post (#2454)', () => {
       expect(seloDe(wrapper, 'c2').text()).toBe('Respondido');
     });
 
-    it('na aba Esperando você, o de cima aparece pela resposta que espera, sem selo que contradiga a aba', async () => {
+    it('na aba Sem resposta, o de cima aparece pela resposta que espera, sem selo que contradiga a aba', async () => {
       const wrapper = await montar();
       await abrir(wrapper, 'esperando');
 
@@ -205,16 +208,16 @@ describe('Seus posts: o fio conta na lista do post (#2454)', () => {
           .findAll('[data-seus-posts-comentario]')
           .map(item => item.attributes('data-seus-posts-comentario'))
       ).toEqual(['c1', 'c2']);
-      expect(seloDe(wrapper, 'c1').text()).toBe('Esperando você');
+      expect(seloDe(wrapper, 'c1').text()).toBe('Sem resposta');
       expect(seloDe(wrapper, 'c2').exists()).toBe(false);
       expect(
         resposta(wrapper, 'r2').find('[data-seus-posts-resposta-estado]').text()
-      ).toBe('Esperando você');
+      ).toBe('Sem resposta');
       expect(
         wrapper
           .findAll('[data-seus-posts-resposta-estado]')
           .map(selo => selo.text())
-      ).toEqual(['Esperando você', 'Esperando você']);
+      ).toEqual(['Sem resposta', 'Sem resposta']);
     });
   });
 
