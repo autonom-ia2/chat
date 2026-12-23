@@ -325,6 +325,17 @@ const { mostraBotoes, confirmarAcao, conferirAcao } = useAcaoDoGuia({
   aoConfirmar: nome => emit('acaoConfirmada', nome),
 });
 
+// #4083 — a conversa reaberta com uma ação que começou e não tem desfecho: o
+// cartão busca o que aconteceu, sem toque de ninguém. Fica aqui, e não em
+// `useAcaoDoGuia`, que a voz também usa, e só no painel à vista (a lateral segue
+// montada atrás da conversa embutida): é ele que avisa a tela que embute o Guia,
+// e ela relê o que mudou.
+watch(
+  () => showPanel.value && messages.find(item => item.acaoEstado === 'comecou'),
+  item => item && conferirAcao(item),
+  { immediate: true }
+);
+
 const { telasValidas, layoutMultiplo, chaveDaTela, navigateTo, abrirArtigo } =
   useNavegacaoDoGuia({
     semTelas: () => props.semTelas,

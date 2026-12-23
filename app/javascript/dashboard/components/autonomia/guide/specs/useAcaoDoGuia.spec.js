@@ -195,7 +195,7 @@ describe('useAcaoDoGuia, sem saber se a ação foi feita', () => {
     expect(item).toMatchObject({ acaoEstado: 'feita', acaoTela: null });
   });
 
-  it('a conversa reaberta com a ação começada busca o desfecho sozinha', async () => {
+  it('a ação reaberta no meio do caminho só confere, não manda de novo', async () => {
     AutonomiaGuideAPI.executarAcao.mockRejectedValue(FEITA);
     store.addAssistantMessage({
       content: 'Confira.',
@@ -203,8 +203,11 @@ describe('useAcaoDoGuia, sem saber se a ação foi feita', () => {
       pedidoId: 'pedido-1',
       acaoEstado: 'comecou',
     });
-    usar();
+    const { conferirAcao } = usar();
     await flushPromises();
+    // Quem usa o composable (a voz) não busca sozinho: quem busca é o container.
+    expect(AutonomiaGuideAPI.executarAcao).not.toHaveBeenCalled();
+    await conferirAcao(store.messages[0]);
     expect(AutonomiaGuideAPI.executarAcao).toHaveBeenCalledOnce();
     expect(AutonomiaGuideAPI.executarAcao).toHaveBeenCalledWith(
       expect.objectContaining({ pedidoId: 'pedido-1', repeticao: true })

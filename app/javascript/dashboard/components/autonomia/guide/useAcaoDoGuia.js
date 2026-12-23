@@ -1,4 +1,3 @@
-import { watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useAlert } from 'dashboard/composables';
 import { useMapGetter } from 'dashboard/composables/store';
@@ -25,6 +24,8 @@ const mostraBotoes = estado => podeConfirmar(estado) || estado === 'executando';
 // servidor dizer. A soma passa dos 30 s em que a trava dele segura um pedido.
 const ESPERAS_MS = [1000, 2000, 4000, 8000, 15000, 15000];
 const SEM_CERTEZA = 'sem_certeza';
+// `comecou`: a conversa reaberta com a ação no meio do caminho.
+const SEM_DESFECHO = [SEM_CERTEZA, 'comecou'];
 const SEM_RESPOSTA = new Error('sem resposta');
 // Os 409 com resposta. O outro é "ainda está sendo feito".
 const COM_DESFECHO = ['feita', 'nao_feita', SEM_CERTEZA];
@@ -187,19 +188,11 @@ export function useAcaoDoGuia({ aoConfirmar }) {
   const confirmarAcao = item =>
     podeConfirmar(item.acaoEstado) ? levarAteOFim(item) : undefined;
 
-  // O cartão ficou sem certeza e sem tela para abrir: pergunta de novo ao servidor.
+  // Já houve um envio e o cartão não tem desfecho: pergunta ao servidor no que deu.
   const conferirAcao = item =>
-    item.acaoEstado === SEM_CERTEZA
+    SEM_DESFECHO.includes(item.acaoEstado)
       ? levarAteOFim(item, { repeticao: true })
       : undefined;
-
-  // A conversa reaberta com uma ação que começou e não tem desfecho: o cartão
-  // volta em andamento e busca o que aconteceu, sem toque de ninguém.
-  watch(
-    () => store.messages.find(item => item.acaoEstado === 'comecou'),
-    item => item && levarAteOFim(item, { repeticao: true }),
-    { immediate: true }
-  );
 
   return { mostraBotoes, confirmarAcao, conferirAcao };
 }

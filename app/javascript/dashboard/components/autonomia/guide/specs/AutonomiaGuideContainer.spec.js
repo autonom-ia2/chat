@@ -1448,6 +1448,25 @@ describe('AutonomiaGuideContainer — conversa guardada', () => {
     );
   });
 
+  // #4083 — e a tela que embute o Guia relê o que a ação mudou.
+  it('a ação que ficou sem desfecho busca o resultado sozinha e avisa a tela', async () => {
+    conversaGuardada([turno({ acao: ACAO, acao_estado: 'comecou' })]);
+    AutonomiaGuideAPI.executarAcao.mockRejectedValue({
+      response: {
+        status: 409,
+        data: { acao_estado: 'feita', mensagem: 'Pronto.' },
+      },
+    });
+    wrapper = mountGuide();
+    await flushPromises();
+
+    expect(AutonomiaGuideAPI.executarAcao).toHaveBeenCalledOnce();
+    expect(AutonomiaGuideAPI.executarAcao).toHaveBeenCalledWith(
+      expect.objectContaining({ pedidoId: 'p1', repeticao: true })
+    );
+    expect(wrapper.emitted('acaoConfirmada')).toEqual([[ACAO.nome]]);
+  });
+
   it('se a conversa não abre, diz isso e deixa começar outra', async () => {
     AutonomiaGuideAPI.conversaAtual.mockRejectedValueOnce(new Error('rede'));
     wrapper = mountGuide();
@@ -1576,6 +1595,38 @@ describe('AutonomiaGuideContainer — embutido', () => {
     expect(
       useAutonomiaGuideStore().messages.map(m => m.message.content)
     ).toEqual(['monte a automação de lead', 'Montei a automação.']);
+  });
+
+  // #4083 — o painel lateral segue montado, escondido, atrás desta tela.
+  it('a ação sem desfecho é buscada por esta tela, que relê o que mudou', async () => {
+    rotaAtual.meta = { guiaEmbutido: true };
+    AutonomiaGuideAPI.conversaDaAutomacao.mockResolvedValueOnce({
+      data: {
+        id: 5,
+        titulo: 'lead',
+        turnos: [
+          {
+            ...turnoDaAutomacao,
+            acao: { nome: 'x', dados: {}, descricao: { frase: 'Ligar?' } },
+            acao_estado: 'comecou',
+          },
+        ],
+      },
+    });
+    AutonomiaGuideAPI.executarAcao.mockRejectedValue({
+      response: {
+        status: 409,
+        data: { acao_estado: 'feita', mensagem: 'Pronto.' },
+      },
+    });
+    const lateral = mountGuide();
+    wrapper = montarEmbutido({ automacaoId: 8 });
+    await flushPromises();
+    lateral.unmount();
+
+    expect(AutonomiaGuideAPI.executarAcao).toHaveBeenCalledOnce();
+    expect(lateral.emitted('acaoConfirmada')).toBeUndefined();
+    expect(wrapper.emitted('acaoConfirmada')).toEqual([['x']]);
   });
 
   it('a conversa que já está na tela (a que criou a automação) fica como está', async () => {
