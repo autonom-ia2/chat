@@ -1,9 +1,11 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { flushPromises } from '@vue/test-utils';
 import {
   criarConversaPorVoz,
   emPedacos,
   FASES,
   MAX_POR_VEZ,
+  SILENCIO_COM_PASSO_MS,
   SILENCIO_NO_TRABALHO_MS,
 } from '../conversaPorVoz';
 
@@ -38,7 +40,7 @@ describe('conversaPorVoz', () => {
     conversa.receber(ouviu('de consórcio.'));
     const trabalho = conversa.receber(delegou('d1'));
 
-    expect(perguntar).toHaveBeenCalledWith('Cria um funil de consórcio.');
+    expect(perguntar.mock.calls[0][0]).toBe('Cria um funil de consórcio.');
     expect(conversa.estado.fase).toBe(FASES.FAZENDO);
     resolver.ok('Pronto, criei o funil.');
     await trabalho;
@@ -57,7 +59,7 @@ describe('conversaPorVoz', () => {
     conversa.receber(ouviu('Troca Pago por Contemplado.'));
     conversa.receber(delegou('d2'));
 
-    expect(perguntar).toHaveBeenLastCalledWith('Troca Pago por Contemplado.');
+    expect(perguntar.mock.calls[1][0]).toBe('Troca Pago por Contemplado.');
   });
 
   it('faz o pedido uma vez só quando a mesma delegação chega de novo', () => {
@@ -100,6 +102,69 @@ describe('conversaPorVoz', () => {
     conversa.lembrar();
     expect(enviar).toHaveBeenCalledTimes(1);
     expect(enviar.mock.calls[0][0].type).toBe('session.instructions.append');
+  });
+
+  describe('com a resposta chegando aos poucos', () => {
+    const TEXTO = 'O funil Consórcio está criado. Ele tem quatro etapas. Quer';
+    const ditos = () => enviar.mock.calls.map(([evento]) => evento.content);
+    const andar = (dados, n = 0) => perguntar.mock.calls[n][1](dados);
+
+    beforeEach(() => {
+      conversa.receber(ouviu('Cria um funil.'));
+      conversa.receber(delegou('d1'));
+    });
+
+    it('conta o passo novo antes, e sem esperar o silêncio inteiro', () => {
+      andar({ frase: 'Lendo os funis…', texto: '' });
+      relogio = SILENCIO_COM_PASSO_MS;
+      conversa.lembrar();
+      expect(ditos()).toEqual([expect.stringContaining('Lendo os funis…')]);
+
+      relogio += SILENCIO_COM_PASSO_MS;
+      conversa.lembrar();
+      expect(enviar).toHaveBeenCalledTimes(1);
+    });
+
+    it('fala cada frase quando ela fica pronta, e no fim só o que falta', async () => {
+      andar({ texto: TEXTO });
+      expect(ditos()).toEqual([
+        'O funil Consórcio está criado.',
+        'Ele tem quatro etapas.',
+      ]);
+
+      resolver.ok(`${TEXTO} abrir agora?`);
+      await flushPromises();
+      expect(ditos().slice(2)).toEqual(['Quer abrir agora?']);
+    });
+
+    it('não manda ler item por item o resto comprido', async () => {
+      andar({ texto: TEXTO });
+      resolver.ok(`${TEXTO} ver ${'cada etapa, '.repeat(30)}uma a uma?`);
+      await flushPromises();
+      expect(ditos()[2]).toContain('Não leia item por item');
+      expect(ditos()[2]).toContain('uma a uma?');
+    });
+
+    it('corrige o que ela ouviu quando o final é outro', async () => {
+      andar({ texto: TEXTO });
+      resolver.ok('Não consegui criar o funil.');
+      await flushPromises();
+      expect(ditos()[2]).toBe(
+        'Correção do que você já contou: Não consegui criar o funil.'
+      );
+    });
+
+    it('larga o resto de uma resposta quando ela já pediu outra coisa', () => {
+      andar({ texto: TEXTO.slice(0, 35) });
+      expect(enviar).toHaveBeenCalledTimes(1);
+      conversa.receber(ouviu('Agora mostra as conversas.'));
+      conversa.receber(delegou('d2'));
+      andar({ texto: TEXTO });
+      expect(enviar).toHaveBeenCalledTimes(1);
+
+      andar({ texto: 'São sete conversas abertas. Duas' }, 1);
+      expect(ditos()[1]).toBe('São sete conversas abertas.');
+    });
   });
 
   it('mostra falando enquanto o som dele toca, mesmo com trabalho em curso', () => {
