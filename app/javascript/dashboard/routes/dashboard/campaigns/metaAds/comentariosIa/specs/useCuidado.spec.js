@@ -922,9 +922,18 @@ describe('useCuidado: "Tentar de novo" para todos (#4010)', () => {
     expect(ComentariosIaAPI.getCuidado).toHaveBeenCalledTimes(3);
   });
 
-  it('o pedido foi aceito e a leitura falhou: o botão continua girando, e a tela lê de novo sozinha', async () => {
+  // Quem a rede recusou: sem ler de novo, a tela sabe só que o servidor aceitou o pedido por estas pessoas.
+  const recusadas = ['1', '2'].map(id => ({
+    id,
+    kind: 'failed',
+    can_retry: true,
+  }));
+  const comRecusadas = () =>
+    painel({ to_see: [...recusadas, { id: '3', kind: 'kept' }], ...fila() });
+
+  it('o pedido foi aceito e a leitura falhou: as pessoas já aparecem na fila, o botão não gira, e a tela lê de novo sozinha', async () => {
     ComentariosIaAPI.getCuidado
-      .mockResolvedValueOnce({ data: painel(fila()) })
+      .mockResolvedValueOnce({ data: comRecusadas() })
       .mockRejectedValueOnce(new Error('rede'))
       .mockRejectedValueOnce(new Error('rede'))
       .mockResolvedValue({ data: painel(fila({ retried: 2 })) });
@@ -933,45 +942,47 @@ describe('useCuidado: "Tentar de novo" para todos (#4010)', () => {
     await flushPromises();
 
     expect(await cuidado.mandarDeNovo()).toBe(true);
-    expect(cuidado.deNovo.value).toMatchObject({ indo: true, erro: null });
-
-    await vi.advanceTimersByTimeAsync(ESPERA_DA_FILA.cada);
-    expect(cuidado.deNovo.value.indo).toBe(true);
-    await vi.advanceTimersByTimeAsync(ESPERA_DA_FILA.cada);
     expect(cuidado.deNovo.value).toMatchObject({ indo: false, erro: null });
-    expect(cuidado.painel.value.queue.retried).toBe(2);
+    expect(cuidado.painel.value.queue.retrying).toEqual(['1', '2']);
+    expect(cuidado.painel.value.to_see.map(({ id }) => id)).toEqual(['3']);
+
+    await vi.advanceTimersByTimeAsync(ESPERA_DA_FILA.cada * 2);
+    expect(cuidado.painel.value.queue).toMatchObject({
+      retrying: [],
+      retried: 2,
+    });
 
     await vi.advanceTimersByTimeAsync(ESPERA_DA_FILA.devagar * 3);
     expect(ComentariosIaAPI.getCuidado).toHaveBeenCalledTimes(4);
   });
 
-  it('o pedido foi aceito e nenhuma leitura funciona: passada a espera, o botão volta, e nada fica lendo', async () => {
+  it('o pedido foi aceito e nenhuma leitura funciona: a tela lê devagar, e a primeira que volta diz o que houve', async () => {
     ComentariosIaAPI.getCuidado
-      .mockResolvedValueOnce({ data: painel(fila()) })
+      .mockResolvedValueOnce({ data: comRecusadas() })
       .mockRejectedValue(new Error('rede'));
     ComentariosIaAPI.mandarDeNovo.mockResolvedValue({ data: { queued: 2 } });
     const cuidado = abrir();
     await flushPromises();
     await cuidado.mandarDeNovo();
-
-    await vi.advanceTimersByTimeAsync(ESPERA_DO_PRIVADO.ate - 1000);
-    expect(cuidado.deNovo.value.indo).toBe(true);
-    await vi.advanceTimersByTimeAsync(ESPERA_DA_FILA.cada * 2);
-    expect(cuidado.deNovo.value).toEqual({
-      indo: false,
-      erro: 'sem_leitura',
-      qual: 'mandarDeNovo',
-    });
+    await vi.advanceTimersByTimeAsync(
+      ESPERA_DA_FILA.cada * ESPERA_DA_FILA.depressa
+    );
+    expect(cuidado.deNovo.value.indo).toBe(false);
 
     ComentariosIaAPI.getCuidado.mockClear();
     await vi.advanceTimersByTimeAsync(ESPERA_DA_FILA.devagar * 3);
-    expect(ComentariosIaAPI.getCuidado).not.toHaveBeenCalled();
+    expect(ComentariosIaAPI.getCuidado).toHaveBeenCalledTimes(3);
+
+    ComentariosIaAPI.getCuidado.mockResolvedValue({ data: comRecusadas() });
+    await vi.advanceTimersByTimeAsync(ESPERA_DA_FILA.devagar);
+    expect(cuidado.painel.value.queue.retrying).toEqual([]);
+    expect(cuidado.painel.value.to_see).toHaveLength(3);
   });
 
   it('a conexão fica pendurada, sem resposta nem falha: o envio e a leitura terminam no prazo, e o botão volta', async () => {
     const semVolta = new Promise(() => {});
     ComentariosIaAPI.getCuidado
-      .mockResolvedValueOnce({ data: painel(fila()) })
+      .mockResolvedValueOnce({ data: comRecusadas() })
       .mockReturnValue(semVolta);
     ComentariosIaAPI.mandarDeNovo.mockReturnValueOnce(semVolta);
     const cuidado = abrir();
@@ -983,32 +994,9 @@ describe('useCuidado: "Tentar de novo" para todos (#4010)', () => {
 
     ComentariosIaAPI.mandarDeNovo.mockResolvedValue({ data: { queued: 2 } });
     cuidado.mandarDeNovo();
-    await vi.advanceTimersByTimeAsync(
-      ESPERA_DO_PRIVADO.ate + PRAZO_DA_CHAMADA_MS * 3
-    );
-    expect(cuidado.deNovo.value).toMatchObject({
-      indo: false,
-      erro: 'sem_leitura',
-    });
-  });
-
-  it('sem_leitura: a próxima leitura que funciona solta o aviso', async () => {
-    ComentariosIaAPI.getCuidado
-      .mockResolvedValueOnce({ data: painel(fila()) })
-      .mockRejectedValue(new Error('rede'));
-    ComentariosIaAPI.mandarDeNovo.mockResolvedValue({ data: { queued: 2 } });
-    const cuidado = abrir();
-    await flushPromises();
-    await cuidado.mandarDeNovo();
-    await vi.advanceTimersByTimeAsync(
-      ESPERA_DO_PRIVADO.ate + ESPERA_DA_FILA.cada
-    );
-    expect(cuidado.deNovo.value.erro).toBe('sem_leitura');
-
-    ComentariosIaAPI.getCuidado.mockResolvedValue({ data: painel(fila()) });
-    await cuidado.relerSemErro();
-    await flushPromises();
-    expect(cuidado.deNovo.value.erro).toBeNull();
+    await vi.advanceTimersByTimeAsync(PRAZO_DA_CHAMADA_MS);
+    expect(cuidado.deNovo.value).toMatchObject({ indo: false, erro: null });
+    expect(cuidado.painel.value.queue.retrying).toEqual(['1', '2']);
   });
 
   it('o agente lê os antigos e nenhuma leitura funciona: passados os 10 minutos, a tela solta quem ele não leu e para', async () => {
@@ -1023,17 +1011,13 @@ describe('useCuidado: "Tentar de novo" para todos (#4010)', () => {
         }),
       })
       .mockRejectedValue(new Error('rede'));
-    ComentariosIaAPI.mandarDeNovo.mockResolvedValue({ data: { queued: 2 } });
     const cuidado = abrir();
     const lendo = computed(() => lendoAgora(cuidado.naTela.value));
     await flushPromises();
     expect(lendo.value).toBe(1);
-    await cuidado.mandarDeNovo();
 
     await vi.advanceTimersByTimeAsync(12 * 60 * 1000);
     expect(lendo.value).toBe(0);
-    // Não foi uma leitura: o que não se sabe do pedido para todos continua dito.
-    expect(cuidado.deNovo.value.erro).toBe('sem_leitura');
     ComentariosIaAPI.getCuidado.mockClear();
     await vi.advanceTimersByTimeAsync(ESPERA_DA_FILA.devagar * 3);
     expect(ComentariosIaAPI.getCuidado).not.toHaveBeenCalled();

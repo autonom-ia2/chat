@@ -697,31 +697,37 @@ describe('CuidarComentarios (#2212)', () => {
       );
     });
 
-    it('"Mandar de novo" aceito, e nenhuma leitura funciona: o botão para de girar, e a linha do alto diz', async () => {
-      const falhou = id =>
-        esperando({ id, author: `p_${id}`, kind: 'failed', can_retry: true });
-      ligado([falhou('1'), falhou('2')]);
-      ComentariosIaAPI.mandarDeNovo.mockResolvedValue({ data: { queued: 2 } });
-      const wrapper = await montar();
-      vi.useFakeTimers();
-      ComentariosIaAPI.getCuidado.mockRejectedValue(new Error('x'));
-      await wrapper.find('[data-ia-botao]').trigger('click');
-      await vi.advanceTimersByTimeAsync(120000);
-      vi.useRealTimers();
-      await flushPromises();
+    it.each([
+      ['"Mandar de novo"', { kind: 'failed', can_retry: true }, 'mandarDeNovo'],
+      ['"Mandar para todos"', { can_send_all: true }, 'mandarATodos'],
+    ])(
+      '%s aceito, e a leitura falha: a tela diz que está mandando, sem repetir que não receberam',
+      async (_, extra, pedido) => {
+        ligado(
+          ['1', '2'].map(id => esperando({ id, author: `p_${id}`, ...extra })),
+          { modes: ['comment', 'private'] }
+        );
+        ComentariosIaAPI[pedido].mockResolvedValue({ data: { queued: 2 } });
+        const wrapper = await montar();
+        const abre = wrapper.find('[data-ia-botao]');
+        if (pedido === 'mandarATodos') {
+          await abre.trigger('click');
+          await flushPromises();
+        }
+        ComentariosIaAPI.getCuidado.mockRejectedValue(new Error('x'));
+        await (
+          pedido === 'mandarATodos'
+            ? wrapper.find('[data-ia-mandar-confirmar]')
+            : abre
+        ).trigger('click');
+        await flushPromises();
 
-      expect(recado(wrapper)).toBe('Não consegui ler o post agora.');
-      const botao = wrapper.find('[data-ia-botao]');
-      expect(botao.text()).toBe('Mandar de novo');
-
-      // A leitura voltou: a linha diz quem recebeu, não a falha de antes.
-      ligado([], {
-        queue: { waiting: 0, retrying: [], hours: 0, retried: 2 },
-      });
-      await botao.trigger('click');
-      await flushPromises();
-      expect(recado(wrapper)).toBe('Pronto. 2 pessoas receberam.');
-    });
+        expect(topo(wrapper)).toContain('mandando para 2 pessoas');
+        expect(topo(wrapper)).toContain('Pode sair desta tela.');
+        expect(topo(wrapper)).not.toContain('não receberam');
+        expect(wrapper.find('[data-ia-botao]').exists()).toBe(false);
+      }
+    );
 
     describe('conectar de novo sem sair da tela (#3492)', () => {
       const assign = vi.fn();

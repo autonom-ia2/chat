@@ -399,18 +399,8 @@ const recadoDoEnvio = computed(() => {
     texto: t(`${FILA}.RECADO.${chave}`, { count: retried }, retried),
   };
 });
-// O pedido para todos foi aceito, e a tela não conseguiu ler o que houve: diz só isso, até a próxima leitura.
-const recadoSemLeitura = computed(() =>
-  deNovo.value.erro === 'sem_leitura'
-    ? { tom: 'neutro', texto: genericError.value }
-    : null
-);
 const linhaDoAlto = computed(
-  () =>
-    recado.value ||
-    recadoSemLeitura.value ||
-    recadoDoPrivado.value ||
-    recadoDoEnvio.value
+  () => recado.value || recadoDoPrivado.value || recadoDoEnvio.value
 );
 const TOM = {
   verde: ['bg-n-teal-3 text-n-teal-12', 'i-lucide-check'],

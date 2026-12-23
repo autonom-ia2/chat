@@ -440,9 +440,6 @@ export function useCuidado(alvo) {
   const deNovo = ref(PARADO);
   let relogioDaFila = null;
   let leiturasDaFila = 0;
-  // O servidor aceitou o pedido, e a leitura seguinte falhou: a tela ainda não sabe da fila, e o botão continua girando até ler ou até esta
-  // hora (0: nada a esperar). Passou dela sem ler, o botão volta com 'sem_leitura'.
-  let aceitoSemLerAte = 0;
   const pararDeOlharAFila = () => {
     clearTimeout(relogioDaFila);
     relogioDaFila = null;
@@ -451,9 +448,7 @@ export function useCuidado(alvo) {
     pararDeOlharAFila();
     // #4059: com o agente lendo os comentários de antes de ligar, também: a tela mostra quem sobrou para a dona.
     const mandando =
-      aceitoSemLerAte > 0 ||
-      naFilaDoLimite().length > 0 ||
-      lendoAgora(painel.value) > 0;
+      naFilaDoLimite().length > 0 || lendoAgora(painel.value) > 0;
     const esperando =
       painel.value?.care === 'on' && painel.value?.queue?.waiting > 0;
     if (!mandando) leiturasDaFila = 0;
@@ -467,25 +462,27 @@ export function useCuidado(alvo) {
     relogioDaFila = setTimeout(async () => {
       leiturasDaFila += 1;
       const antes = painel.value;
-      if (!document.hidden) {
-        await lerSemErro();
-        if (aceitoSemLerAte && Date.now() > aceitoSemLerAte) {
-          aceitoSemLerAte = 0;
-          deNovo.value = { ...deNovo.value, indo: false, erro: 'sem_leitura' };
-        }
-      }
+      if (!document.hidden) await lerSemErro();
       // O tempo do agente acabou, e nenhuma leitura chegou: a tela refaz a conta com o que já sabe, e quem ele não leu volta para a fila.
       if (agenteLendo && painel.value === antes && !lendoAgora(antes))
         triggerRef(painel);
       olharAFila();
     }, espera);
   };
-  watch(painel, () => {
-    if (aceitoSemLerAte || deNovo.value.erro === 'sem_leitura')
-      deNovo.value = PARADO;
-    aceitoSemLerAte = 0;
-    olharAFila();
-  });
+  watch(painel, olharAFila);
+  // Quem cada pedido por todos alcança.
+  const ALCANCA = { mandarDeNovo: 'can_retry', mandarATodos: 'can_send_all' };
+  // O servidor aceitou, e a leitura seguinte falhou: estas pessoas já estão na fila dele, e a tela as mostra assim até ler de novo.
+  const porNaFila = qual => {
+    const { to_see: lista = [], queue } = painel.value || {};
+    const vao = lista.filter(item => item[ALCANCA[qual]]);
+    if (!vao.length) return;
+    painel.value = {
+      ...painel.value,
+      to_see: lista.filter(item => !vao.includes(item)),
+      queue: { ...queue, retrying: vao.map(({ id }) => id) },
+    };
+  };
   const pedirPorTodos = async qual => {
     if (deNovo.value.indo) return false;
     const deQuem = chaveDo(target());
@@ -503,11 +500,7 @@ export function useCuidado(alvo) {
     const antes = painel.value;
     if (!erroDoPedido) await lerSemErro();
     if (deQuem !== chaveDo(target())) return false;
-    if (!erroDoPedido && !caiu && painel.value === antes) {
-      aceitoSemLerAte = Date.now() + ESPERA_DO_PRIVADO.ate;
-      olharAFila();
-      return true;
-    }
+    if (!erroDoPedido && !caiu && painel.value === antes) porNaFila(qual);
     // A conexão falhou no toque e voltou na leitura: nada saiu, e a tela diz.
     if (caiu && painel.value?.status === 'ready')
       erroDoPedido = 'meta_unavailable';
@@ -545,7 +538,6 @@ export function useCuidado(alvo) {
     () => {
       parar();
       pararDeOlharAFila();
-      aceitoSemLerAte = 0;
       privados.value = {};
       resolvidos.value = [];
       mostrados.value = [];
