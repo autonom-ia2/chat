@@ -166,8 +166,37 @@ RSpec.describe Autonomia::Guide::Acoes do
       expect(regra.reload.conditions.first['values']).to eq(['resolved'])
     end
 
-    it 'retomar a tarefa longa e responder a aprovação: a pessoa já está respondendo', :aggregate_failures do
+    it 'ligar a automação gravada que manda mensagem: o Guia ouve que precisa contar o que ela manda', :aggregate_failures do
+      regra = create(:automation_rule, account: conta, active: false, actions: [{ 'action_name' => 'send_message', 'action_params' => ['Oi!'] }])
+      guia = Autonomia::Guide::Contexto.new(account: conta, user: admin)
+      ligar = -> { guia.executar('PATCH automation_rules/:id', { descricao: 'Ligada.', caminho: { id: regra.id }, corpo: { active: true } }) }
+
+      expect(ligar.call).to have_attributes(ok: true, aviso: Autonomia::Guide::LigaComEnvio::AVISO)
+      expect(regra.reload.active).to be(true)
+      expect(ligar.call.aviso).to be_nil # já estava ligada
+
+      desfazer!(guia.execucao)
+      expect(regra.reload.active).to be(false)
+    end
+
+    it 'ligar a automação da etapa que manda mensagem', :aggregate_failures do
+      funil, etapa = create_crm_pipeline(account: conta, user: admin)
+      automacao = conta.crm_stage_automations.create!(pipeline: funil, stage: etapa, name: 'Boas-vindas', trigger_event: :on_enter,
+                                                      enabled: false, created_by: admin)
+      automacao.steps.create!(account: conta, position: 0, delay_seconds: 0, action_type: :create_follow_up,
+                              action_config: { title: 'Oi', automation_mode: 'auto_send_message', metadata: { message_body: 'Oi!' } })
+
+      execucao = na_hora!('PATCH crm/stage_automations/:id', { enabled: true }, id: automacao.id)
+      expect(automacao.reload.enabled).to be(true)
+
+      desfazer!(execucao)
+      expect(automacao.reload.enabled).to be(false)
+    end
+
+    it 'retomar ou desfazer a tarefa longa e responder a aprovação: a pessoa já decidiu', :aggregate_failures do
       expect(pede_toque?('POST autonomia/tarefas/:id/retomar', {}, id: 1)).to be(false)
+      expect(pede_toque?('POST autonomia/tarefas/:id/desfazer', {}, id: 1)).to be(false)
+      expect(pede_toque?('POST autonomia/tarefas/:id/comecar', {}, id: 1)).to be(true) # em lote, um toque
       expect(pede_toque?('POST autonomia/aprovacoes/:id/responder', { aprovado: true }, id: 1)).to be(false)
     end
   end
