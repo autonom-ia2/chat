@@ -51,7 +51,7 @@ RSpec.describe 'Desfazer inteiro do Guia' do
       desfazer
       conta.labels.create!(title: 'nova')
 
-      Autonomia::Guide::DevolverNomeDaEtiquetaJob.perform_now(conta.id, etiqueta.id, 'nova')
+      Autonomia::Guide::DevolverNomeDaEtiquetaJob.perform_now(conta.id, [[etiqueta.id, 'nova', 'antiga']])
 
       expect(Conversation.find(conversa.id).label_list).to eq(['nova'])
     end
@@ -212,17 +212,27 @@ RSpec.describe 'Desfazer inteiro do Guia' do
   end
 
   # Com índice único, a troca só volta na ordem inversa de cada gravação.
-  it 'devolve dois registros que trocaram de nome entre si no mesmo passo', :aggregate_failures do
+  it 'devolve duas etiquetas que trocaram de nome entre si, com as conversas de cada uma', :aggregate_failures do
     um = conta.labels.create!(title: 'um')
     dois = conta.labels.create!(title: 'dois')
+    outra = create(:conversation, account: conta)
+    conversa.update_labels(['um'])
+    outra.update_labels(['dois'])
     gravando do
       um.update!(title: 'passagem')
       dois.update!(title: 'um')
       Label.find(um.id).update!(title: 'dois')
     end
 
-    expect(desfazer['conflitos']).to be_empty
+    [%w[passagem um], %w[um dois], %w[dois passagem]].each { |novo, velho| Labels::UpdateJob.perform_now(novo, velho, conta.id) }
+    expect(Conversation.find(conversa.id).label_list).to eq(['dois'])
+
+    relatorio = nil
+    perform_enqueued_jobs(only: Autonomia::Guide::DevolverNomeDaEtiquetaJob) { relatorio = desfazer }
+
+    expect(relatorio['conflitos']).to be_empty
     expect([um.reload.title, dois.reload.title]).to eq(%w[um dois])
+    expect([conversa, outra].map { |cada| Conversation.find(cada.id).label_list }).to eq([['um'], ['dois']])
   end
 
   it 'mantém o que outra pessoa gravou por cima antes de o passo terminar', :aggregate_failures do

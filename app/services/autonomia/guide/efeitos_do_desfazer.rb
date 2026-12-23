@@ -14,7 +14,7 @@ class Autonomia::Guide::EfeitosDoDesfazer
     @account = account
     @user = user
     @conversas = Set.new
-    @etiquetas = Hash.new { |nomes, id| nomes[id] = Set.new }
+    @trocas = []
     @empresas = Set.new
     @listas = Set.new
   end
@@ -23,7 +23,7 @@ class Autonomia::Guide::EfeitosDoDesfazer
     dados = mudanca.antes.merge(mudanca.depois)
     case mudanca.record_type
     when 'ActsAsTaggableOn::Tagging' then @conversas << dados['taggable_id'] if dados['taggable_type'] == 'Conversation'
-    when 'Label' then @etiquetas[mudanca.record_id] << dados['title'] if renomeou?(mudanca, 'title')
+    when 'Label' then @trocas << [mudanca.record_id, dados['title'], mudanca.antes['title']] if renomeou?(mudanca, 'title')
     when 'Company' then @empresas << mudanca.record_id if renomeou?(mudanca, 'name')
     end
     classe = mudanca.record_type.safe_constantize
@@ -33,7 +33,7 @@ class Autonomia::Guide::EfeitosDoDesfazer
 
   def aplicar
     refazer_copia_das_etiquetas
-    @etiquetas.each { |id, nomes| devolver_nome(::Label.find_by(id: id, account_id: @account.id), nomes) }
+    devolver_nomes if @trocas.any?
     @empresas.each { |id| ::Companies::SyncContactNamesJob.perform_later(company_id: id) }
     @listas.each { |lista| @account.update_cache_key(lista) }
   end
@@ -42,13 +42,9 @@ class Autonomia::Guide::EfeitosDoDesfazer
 
   def renomeou?(mudanca, coluna) = mudanca.operacao == 'update' && mudanca.antes.key?(coluna)
 
-  def devolver_nome(etiqueta, nomes)
-    return if etiqueta.nil?
-
-    (nomes - [etiqueta.title]).each do |nome|
-      ::Autonomia::Guide::DevolverNomeDaEtiquetaJob.perform_later(@account.id, etiqueta.id, nome)
-      ::Autonomia::Guide::DevolverNomeDaEtiquetaJob.set(wait: SEGUNDA_PASSADA).perform_later(@account.id, etiqueta.id, nome)
-    end
+  def devolver_nomes
+    ::Autonomia::Guide::DevolverNomeDaEtiquetaJob.perform_later(@account.id, @trocas)
+    ::Autonomia::Guide::DevolverNomeDaEtiquetaJob.set(wait: SEGUNDA_PASSADA).perform_later(@account.id, @trocas, segunda: true)
   end
 
   # Sem callback, como `Labels::DestroyService`: é a cópia, não uma mudança na conversa.
