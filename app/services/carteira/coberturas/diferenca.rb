@@ -1,12 +1,14 @@
 # O que o PDF guardado num seguro diz de diferente do cadastro (#4066), para a corretora resolver com um toque
 # (Carteira::Pdf::Conferencia). Fica em `coberturas['diferente']`: o caso, o número, as datas e o nome do segurado que estão no
-# PDF. O CPF ou o CNPJ lido serve só para comparar: dele fica guardado apenas se é outro (`outro_documento`).
+# PDF. O CPF ou o CNPJ lido serve só para comparar: dele fica guardado apenas se é outro (`outro_documento`) ou o mesmo
+# (`mesmo_documento`). Faltando um dos dois, não se sabe, e não há marca.
 #
 # O caso é o primeiro que servir:
 # - `nao_e_apolice`: o leitor disse que o arquivo não é uma apólice. Vem antes de tudo: a proposta de renovação não renova nada;
 # - `numero`: a seguradora, o número e o fim já são de outro seguro da conta;
 # - `outro`: o segurado é outro. Com CPF ou CNPJ nos dois lados, decide o documento; faltando um, o nome, sem contar acento,
-#   maiúscula nem espaço; sem nada para comparar, não é outro;
+#   maiúscula nem espaço, e só quando o número ou uma data também é diferente: o nome abreviado, sozinho, não é outra pessoa.
+#   Sem nada para comparar, não é outro;
 # - `renovacao`: começa perto do fim do cadastro (Carteira::Renovacao::Ligar::TOLERANCIA) e termina depois dele. Leva também o
 #   que a apólice nova precisa, para não ler de novo;
 # - `igual`: o PDF é deste seguro, com o número ou as datas diferentes.
@@ -75,7 +77,7 @@ class Carteira::Coberturas::Diferenca
     return if caso.nil?
 
     { 'caso' => caso, **@lidos.slice(*COMPARADOS), 'segurado' => @lidos['segurado_nome'], **da_apolice_nova,
-      'outro_documento' => (true if outro_documento?) }.compact
+      'outro_documento' => (true if outro_documento?), 'mesmo_documento' => (true if mesmo_documento?) }.compact
   end
 
   # A vigência do PDF continua a do cadastro.
@@ -97,7 +99,7 @@ class Carteira::Coberturas::Diferenca
     return OUTRO if @olhar_segurado && outro_segurado?
     return RENOVACAO if emenda?
 
-    IGUAL if self.class.diferentes(@apolice, @lidos).any?
+    IGUAL if diferentes?
   end
 
   def da_apolice_nova
@@ -117,11 +119,17 @@ class Carteira::Coberturas::Diferenca
   def outro_segurado?
     return outro_documento? if documentos.all?
 
-    self.class.nomes_diferentes?(segurado.name, @lidos['segurado_nome'])
+    diferentes? && self.class.nomes_diferentes?(segurado.name, @lidos['segurado_nome'])
   end
+
+  def diferentes? = self.class.diferentes(@apolice, @lidos).any?
 
   def outro_documento?
     documentos.all? && documentos.uniq.many?
+  end
+
+  def mesmo_documento?
+    documentos.all? && documentos.uniq.one?
   end
 
   # [o do seguro, o do PDF], na forma de comparação; nil no que falta.

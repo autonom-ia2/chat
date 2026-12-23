@@ -16,7 +16,8 @@
 #   arquivo não é copiado: o mesmo arquivo passa do item para o seguro, e a leitura sai.
 # - #4066: com o agente que conhece o seguro ligado na conta, guardar por aqui vale como conferência: o que ficou diferente do
 #   PDF foi escolha da pessoa, e as coberturas são lidas assim mesmo. O PDF da renovação, o de outro segurado e o que tem o
-#   número de outro seguro não são conferidos por aqui: o aviso já fica no seguro (Carteira::Pdf::Conferencia).
+#   número de outro seguro não são conferidos por aqui: o aviso já fica no seguro (Carteira::Pdf::Conferencia). O segurado é
+#   comparado com o dono de antes de guardar, e o documento do que é outro nunca vira o dono do seguro.
 # Tudo numa transação, com o seguro travado.
 class Carteira::Pdf::Aceitar
   DE_NOVO = Carteira::Guardar::DE_NOVO_DA.fetch('pdf')
@@ -52,10 +53,13 @@ class Carteira::Pdf::Aceitar
     antes = @apolice.numero_chave
     trocar(o_que_mudou.valores.slice(*usar))
     outra = antes && antes != @apolice.numero_chave
+    do_pdf = Carteira::Coberturas::Diferenca.do_item(@apolice, item)
+    # Antes de `dar_o_dono`: depois dele, o documento do PDF seria comparado com ele mesmo.
+    aviso = do_pdf.call if Carteira::Coberturas.liberada?(@apolice.account)
     # O PDF da renovação que manteve o número não diz de quem é o seguro que está terminando.
-    dar_o_dono(item, outra: outra) if outra || !diferenca(item).emenda?
+    dar_o_dono(item, outra: outra, aviso: aviso) if outra || !do_pdf.emenda?
     passar_o_pdf(item)
-    conferir(item)
+    conferir(aviso, do_pdf)
     item.leitura.destroy!
   end
 
@@ -71,18 +75,19 @@ class Carteira::Pdf::Aceitar
 
   # #4030: de quem é o seguro, pelo PDF que a pessoa guardou, se ele é deste seguro (depois de `trocar`, que pode ter aceitado
   # o número do PDF). Não é campo que ela escolhe. Trocado o número (`outra`), o dono de antes não fica, nem sem outro para pôr.
-  def dar_o_dono(item, outra:)
+  # O PDF de outro segurado (`aviso`; #4066) não diz de quem é este.
+  def dar_o_dono(item, outra:, aviso:)
     lido = Carteira::ItemLido.new(item)
-    documento = Carteira::DonoDoSeguro.do_pdf(@apolice, %w[numero segurado_documento].index_with { |nome| lido.certo(nome) })
+    unless aviso.to_h['caso'] == Carteira::Coberturas::Diferenca::OUTRO
+      documento = Carteira::DonoDoSeguro.do_pdf(@apolice, %w[numero segurado_documento].index_with { |nome| lido.certo(nome) })
+    end
     @apolice.update!(dono_documento: documento) if documento || outra
   end
 
-  # Depois de `trocar` e de `dar_o_dono`: vale o que continua diferente.
-  def conferir(item)
+  # aviso: o que continuou diferente depois de `trocar`.
+  def conferir(aviso, do_pdf)
     return Carteira::Coberturas.esquecer(@apolice) unless Carteira::Coberturas.liberada?(@apolice.account)
 
-    do_pdf = diferenca(item)
-    aviso = do_pdf.call
     if aviso && aviso['caso'] != Carteira::Coberturas::Diferenca::IGUAL
       Carteira::Coberturas.gravar(@apolice, **Carteira::Coberturas.a_conferir(@apolice.pdf.blob_id, aviso))
     elsif do_pdf.comparavel?
@@ -91,8 +96,6 @@ class Carteira::Pdf::Aceitar
       Carteira::Coberturas.esquecer(@apolice)
     end
   end
-
-  def diferenca(item) = Carteira::Coberturas::Diferenca.do_item(@apolice, item)
 
   def coluna(campo)
     Carteira::Campos::COLUNAS.fetch(campo)

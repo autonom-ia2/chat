@@ -361,7 +361,8 @@ RSpec.describe Carteira::Coberturas, :aggregate_failures do
         Carteira::Leitor::Resultado.lido(campos: campos, paginas_total: 2, paginas_enviadas: [1, 2])
       end
       let(:aviso) do
-        { 'caso' => 'igual', 'numero' => 'EX-2026.001234', 'inicio_vigencia' => '2026-11-12', 'fim_vigencia' => '2027-11-12' }
+        { 'caso' => 'igual', 'numero' => 'EX-2026.001234', 'inicio_vigencia' => '2026-11-12', 'fim_vigencia' => '2027-11-12',
+          'mesmo_documento' => true }
       end
 
       it 'guarda o que ele diz, sem o CPF, e não paga outra leitura' do

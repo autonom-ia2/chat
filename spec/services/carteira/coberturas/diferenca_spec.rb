@@ -42,8 +42,15 @@ RSpec.describe Carteira::Coberturas::Diferenca do
   it 'com número ou data diferente, guarda o que o PDF diz, sem o CPF nem o que só serve à apólice nova' do
     expect(aviso(numero: 'EX-000999')).to eq(
       'caso' => 'igual', 'numero' => 'EX-000999', 'inicio_vigencia' => '2025-12-16', 'fim_vigencia' => '2026-12-16',
-      'segurado' => 'MARINA SOUZA EXEMPLO'
+      'segurado' => 'MARINA SOUZA EXEMPLO', 'mesmo_documento' => true
     )
+  end
+
+  it 'só diz que o documento é o mesmo quando ele está nos dois lados' do
+    expect(aviso(numero: 'EX-000999', segurado_documento: nil)).not_to have_key('mesmo_documento')
+
+    apolice.update!(dono_documento: nil)
+    expect(aviso(numero: 'EX-000999')).not_to have_key('mesmo_documento')
   end
 
   describe 'o que não é apólice' do
@@ -64,7 +71,7 @@ RSpec.describe Carteira::Coberturas::Diferenca do
     it 'leva também o que a apólice nova precisa' do
       expect(aviso(**da_renovacao)).to eq(
         'caso' => 'renovacao', **da_renovacao, 'segurado' => 'MARINA SOUZA EXEMPLO', 'tipo' => 'auto', 'seguradora' => 'Seguradora Exemplo',
-        'valor_centavos' => 341_000, 'bem' => 'Carro Exemplo'
+        'valor_centavos' => 341_000, 'bem' => 'Carro Exemplo', 'mesmo_documento' => true
       )
     end
 
@@ -88,15 +95,18 @@ RSpec.describe Carteira::Coberturas::Diferenca do
 
       outro = aviso(segurado_documento: '100.200.300-88')
       expect(outro).to include('caso' => 'outro', 'outro_documento' => true)
+      expect(outro).not_to have_key('mesmo_documento')
       expect(outro.to_json).not_to include('100.200.300-88', '10020030088', '12345678909')
     end
 
-    it 'faltando um dos documentos, decide o nome: o abreviado no cadastro cai em outro' do
+    it 'faltando um dos documentos, decide o nome, se o número ou uma data também difere: o abreviado, sozinho, não é outro' do
       expect(caso(numero: 'EX-000999', segurado_documento: nil, segurado_nome: 'Marína  souza exemplo')).to eq('igual')
 
       marina.update!(name: 'Marina S. Exemplo')
-      expect(aviso(segurado_documento: nil)).to include('caso' => 'outro', 'segurado' => 'MARINA SOUZA EXEMPLO')
-      expect(aviso(segurado_documento: nil)).not_to have_key('outro_documento')
+      expect(aviso(segurado_documento: nil)).to be_nil
+      expect(aviso(segurado_documento: nil, numero: 'EX-000999')).to include('caso' => 'outro', 'segurado' => 'MARINA SOUZA EXEMPLO')
+      expect(caso(segurado_documento: nil, fim_vigencia: '2026-12-20')).to eq('outro')
+      expect(aviso(segurado_documento: nil, numero: 'EX-000999')).not_to have_key('outro_documento')
     end
 
     it 'sem documento nem nome para comparar, nunca: decidem as datas' do

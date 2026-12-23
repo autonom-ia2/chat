@@ -154,6 +154,23 @@ RSpec.describe Carteira::Pdf::OQueMudou do
         expect(Carteira::Pdf::Conferencia.aviso(apolice)['caso']).to eq('outro')
       end
 
+      # O documento do PDF é comparado com o dono de antes, e não com ele mesmo.
+      it 'o PDF com o CPF de outra pessoa não troca o dono, e fica com o aviso' do
+        apolice.update!(dono_documento: '12345678909')
+        guardar(do_pdf)
+
+        expect(Carteira::Pdf::Conferencia.aviso(apolice)).to include('caso' => 'outro', 'outro_documento' => true)
+        expect(apolice.dono_documento).to eq('12345678909')
+      end
+
+      it 'aceito também o número dele, o dono de antes sai, e o CPF do PDF não entra' do
+        apolice.update!(dono_documento: '12345678909')
+        guardar(do_pdf.merge('numero' => 'EX-000333'), %w[numero])
+
+        expect(Carteira::Pdf::Conferencia.aviso(apolice)['caso']).to eq('outro')
+        expect(apolice).to have_attributes(numero: 'EX-000333', dono_documento: nil)
+      end
+
       it 'o que tem o número de outro seguro também' do
         criar_apolice(pessoa, seguradora: 'Seguradora Exemplo', numero: 'EX-000333', fim_vigencia: Date.new(2027, 2, 1))
         guardar(do_pdf.merge('numero' => 'EX-000333'))
