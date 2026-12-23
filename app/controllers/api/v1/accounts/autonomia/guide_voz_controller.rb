@@ -22,11 +22,7 @@ class Api::V1::Accounts::Autonomia::GuideVozController < Api::V1::Accounts::Base
 
   # O sinal de vida. Leva a conversa escrita quando ela nasce no meio da voz (o primeiro pedido falado).
   def update
-    mudancas = { batimento_em: Time.current, updated_at: Time.current }
-    conversa_id = conversas.where(id: params[:conversa_id]).pick(:id) if params[:conversa_id].present?
-    mudancas[:conversation_id] = conversa_id if conversa_id
-    vivas = minhas.abertas.where(id: params[:id]).update_all(mudancas) # rubocop:disable Rails/SkipsModelValidations
-    head vivas == 1 ? :no_content : :not_found
+    head bater == 1 ? :no_content : :not_found
   end
 
   def destroy
@@ -39,6 +35,16 @@ class Api::V1::Accounts::Autonomia::GuideVozController < Api::V1::Accounts::Base
   end
 
   private
+
+  # A conversa é travada antes da sessão, como em quem a apaga: ao contrário, os dois se esperariam. -> quantas bateram.
+  def bater
+    mudancas = { batimento_em: Time.current, updated_at: Time.current }
+    ::Autonomia::Guide::SessaoDeVoz.transaction do
+      conversa_id = conversas.lock('FOR KEY SHARE').where(id: params[:conversa_id]).pick(:id) if params[:conversa_id].present?
+      mudancas[:conversation_id] = conversa_id if conversa_id
+      minhas.abertas.where(id: params[:id]).update_all(mudancas) # rubocop:disable Rails/SkipsModelValidations
+    end
+  end
 
   def minhas = ::Autonomia::Guide::SessaoDeVoz.de(Current.account, Current.user)
 

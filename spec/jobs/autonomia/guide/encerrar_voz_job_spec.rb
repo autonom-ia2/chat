@@ -62,15 +62,20 @@ RSpec.describe Autonomia::Guide::EncerrarVozJob do
   end
 
   it 'deixa com o processo que já está encerrando, sem estimar nem cobrar', :aggregate_failures do
-    allow(fim).to receive(:segundos).and_return(nil)
+    allow(fim).to receive(:segundos).and_return(60)
     Redis::LockManager.new.with_lock("autonomia:guide:voz:#{sessao.id}", 30.seconds) do
-      perform_enqueued_jobs { described_class.perform_later(sessao.id) }
+      expect { described_class.perform_now(sessao.id) }.not_to have_enqueued_job(described_class)
       Autonomia::Guide::Voz::Encerramento.new(sessao).desistir
     end
-
     expect(fim).not_to have_received(:segundos)
     expect(sessao.reload).to have_attributes(status: 'encerrando', segundos: 0)
     expect(cobrancas.count).to eq(0)
+
+    # O outro processo caiu: a varredura volta a ela e cobra o tempo real.
+    sessao.update!(batimento_em: 2.minutes.ago)
+    perform_enqueued_jobs { Autonomia::Guide::VozesVigiaJob.perform_now }
+    expect(sessao.reload).to have_attributes(status: 'encerrada', segundos: 60)
+    expect(cobrancas.count).to eq(1)
   end
 
   it 'não mexe na voz que está aberta', :aggregate_failures do

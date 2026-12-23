@@ -43,8 +43,9 @@ class Autonomia::Guide::Voz::Abertura
   def trocar(aberta)
     return [criar(aberta, status: ::Autonomia::Guide::SessaoDeVoz::ENCERRANDO, motivo: 'saiu_da_conta'), []] unless membro?
 
-    # A conversa escrita pode ter sido apagada nesse meio-tempo.
-    conversa_id = ::Autonomia::Guide::Conversa.lock.where(id: @conversa&.id).pick(:id)
+    # A conversa escrita pode ter sido apagada nesse meio-tempo. A trava só impede apagar: uma exclusiva esperaria o
+    # batimento da sessão antiga, que esperaria por esta.
+    conversa_id = ::Autonomia::Guide::Conversa.lock('FOR KEY SHARE').where(id: @conversa&.id).pick(:id)
     antigas = tirar_as_antigas
     [criar(aberta, conversation_id: conversa_id), antigas]
   end
