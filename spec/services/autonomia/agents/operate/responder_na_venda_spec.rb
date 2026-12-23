@@ -65,6 +65,23 @@ RSpec.describe Autonomia::Agents::Operate::Responder do
     end
   end
 
+  context 'when a IA falhou antes de responder' do
+    let(:dados) { {} }
+    let(:motor) { instance_double(venda::Resposta, answer: nil, dados: dados, sem_resposta?: false) }
+
+    it 'com um produto só, a equipe é avisada pela mensagem dela', :aggregate_failures do
+      expect { responder }.to have_enqueued_job(venda::SemRespostaJob).with(conversation.messages.incoming.last.id).once
+
+      expect(espera?).to be(false)
+    end
+
+    it 'o turno que já avisou não avisa de novo' do
+      allow(motor).to receive_messages(answer: resposta_da_lia(''), dados: { quer_comprar: true, produto: care.id })
+
+      expect { responder }.not_to have_enqueued_job(venda::SemRespostaJob)
+    end
+  end
+
   context 'with a chave desligada' do
     it 'o motor e o pedido são os de sempre', :aggregate_failures do
       account.disable_features!(venda::FLAG)
@@ -96,6 +113,16 @@ RSpec.describe Autonomia::Agents::Operate::Responder do
 
         expect(enqueued_jobs.pluck(:job)).not_to include(venda::SemRespostaJob)
         expect(conversation.messages.outgoing.last.content).to eq('Que bom!')
+        expect(espera?).to be(true)
+      end
+
+      it 'sem a chave de IA da conta, passa sem ir ao modelo com a da plataforma', :aggregate_failures do
+        create(:installation_config, name: 'CAPTAIN_OPEN_AI_API_KEY', value: 'chave-da-plataforma')
+        account.hooks.where(app_id: 'crm_kanban_ai').destroy_all
+        responder
+
+        expect(venda::Resposta).not_to have_received(:new)
+        expect(Autonomia::Agents::Answerer).not_to have_received(:new)
         expect(espera?).to be(true)
       end
 

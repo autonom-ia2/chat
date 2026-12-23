@@ -196,8 +196,19 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Venda::Contexto do
   end
 
   it 'no Testar, o agente do Direct que vende recebe o mesmo texto; outro agente, não', :aggregate_failures do
-    expect(described_class.do_teste(atendente.reload).texto).to include("[#{care.id}.preco.1]")
-    expect(described_class.do_teste(agente('Bruno'))).to be_nil
+    expect(described_class.do_teste(atendente.reload, account_user: dona).texto).to include("[#{care.id}.preco.1]")
+    expect(described_class.do_teste(agente('Bruno'), account_user: dona)).to be_nil
+  end
+
+  it 'no Testar, quem não alcança a caixa não vê o que ela vende', :aggregate_failures do
+    colega = create(:user, account: account, role: :agent)
+    dele = colega.account_users.find_by(account: account)
+
+    expect(described_class.do_teste(atendente.reload, account_user: dele)).to be_nil
+    expect(described_class.do_teste(atendente, account_user: nil)).to be_nil
+
+    create(:inbox_member, inbox: inbox, user: colega)
+    expect(described_class.do_teste(atendente, account_user: dele).texto).to include("[#{care.id}.preco.1]")
   end
 
   it 'veio de um post que parou, com outro vendendo: o produto não é escolhido por ela', :aggregate_failures do

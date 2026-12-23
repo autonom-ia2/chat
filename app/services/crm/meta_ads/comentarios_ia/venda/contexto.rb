@@ -56,11 +56,14 @@ class Crm::MetaAds::ComentariosIa::Venda::Contexto
     new(account: conversation.account, conversation: conversation, cares: []) if VENDA::Ativa.sem_nada_a_dizer?(agent, conversation.inbox)
   end
 
-  # O mesmo texto do Direct, no Testar do agente que vende.
-  def self.do_teste(agent)
-    return unless VENDA::Ativa.ligada?(agent.account)
+  # O mesmo texto do Direct, no Testar do agente que vende. Só das caixas que quem testa alcança: o produto e o preço das outras não são
+  # dela para ver.
+  def self.do_teste(agent, account_user:)
+    return unless account_user && VENDA::Ativa.ligada?(agent.account)
 
-    cares = Crm::MetaAdsCommentCare.vendendo.where(account_id: agent.account_id, inbox_id: agent.agent_inboxes.kept.select(:inbox_id))
+    dele = agent.account.inboxes.where(id: agent.agent_inboxes.kept.select(:inbox_id))
+    caixas = Autonomia::Agents::CaixaAlcancavel.new(account_user: account_user).filtrar(dele)
+    cares = Crm::MetaAdsCommentCare.vendendo.where(account_id: agent.account_id, inbox_id: caixas.select(:id))
                                    .order(selling_since: :desc, id: :desc)
     new(account: agent.account, cares: cares.to_a) if cares.any?
   end

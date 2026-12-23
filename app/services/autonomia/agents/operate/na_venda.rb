@@ -31,6 +31,11 @@ module Autonomia::Agents::Operate::NaVenda
   # O turno da passagem não devolve a conversa que acabou de receber.
   def passa_sem_nada_a_dizer? = sem_nada_a_dizer?
 
+  # A conta tirou a chave dela: a venda nunca usa a da plataforma. Sem resposta, a conversa vai para a equipe (`passar_sem_resposta`).
+  def venda_sem_chave?
+    venda.present? && Crm::MetaAds::ComentariosIa::ChaveDaConta.de(@agent.account).nil?
+  end
+
   def motor_da_resposta(**turno)
     return ::Autonomia::Agents::Answerer.new(**turno).answer if venda.nil?
 
@@ -42,19 +47,14 @@ module Autonomia::Agents::Operate::NaVenda
     dados = o_que_ela_disse
     care = venda.care_de(dados[:produto])
     message = mensagem_da_vez
-    return if message.nil?
-    return avisar_sem_produto(message) if care.nil?
+    return if message.nil? || care.nil?
 
     guardado = VENDA::Registrar.new(conversation: @conversation, care: care, message: message)
                                .call(dados, passagem: result&.handoff&.dig(:should) == true)
     guardado.avisos.each { |caso| VENDA::AvisarJob.perform_later(guardado.sale.id, caso) }
+    @equipe_sabe = [guardado.avisos.any?, @resposta_da_venda.sem_resposta?].any?
   rescue StandardError => e
     falhou_na_venda(e)
-  end
-
-  # A equipe fica sabendo de quem ficou sem resposta também quando não se sabe o produto.
-  def avisar_sem_produto(message)
-    VENDA::SemRespostaJob.perform_later(message.id) if @resposta_da_venda.sem_resposta? && !venda.parou?
   end
 
   # Ficou sem resposta: a dona é avisada como de um preço que a atendente não sabe.
@@ -87,9 +87,23 @@ module Autonomia::Agents::Operate::NaVenda
     VENDA::DepoisDaFala.call(@conversation, @agent_inbox, dados_da_fala) if outcome.message.present?
   end
 
-  # A IA falhou e a atendente não tem o que dizer: a pessoa não fica esperando, a conversa vai para a equipe.
+  # O turno acabou sem fala (a IA falhou ou nada passou na conferência), e a pessoa não fica esperando. A atendente que não tem o que
+  # dizer passa a conversa. Com a venda ativa, a equipe é avisada pela mensagem dela, se este turno ainda não avisou.
   def passar_sem_resposta
+    return if venda.nil? || turno_segue?
+
+    venda.parou? ? passar_a_que_parou : avisar_sem_fala
+  rescue StandardError => e
+    falhou_na_venda(e)
+  end
+
+  def passar_a_que_parou
     VENDA::DepoisDaFala.call(@conversation, @agent_inbox, { 'parou' => true }) if passa_sem_nada_a_dizer?
+  end
+
+  def avisar_sem_fala
+    message = mensagem_da_vez unless @equipe_sabe
+    VENDA::SemRespostaJob.perform_later(message.id) if message
   end
 
   def falhou_na_venda(erro)

@@ -564,6 +564,8 @@ module Autonomia
         # MULTIMODAL (Onda 2 / Track B): passa as imagens/figurinhas do turno como input_image; a
         # transcrição de áudio já vem embutida em `query`.
         def answer
+          return if venda_sem_chave? # #4010
+
           question = query
           turns = history
           preparar_a_entrega
