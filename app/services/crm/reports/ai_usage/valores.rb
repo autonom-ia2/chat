@@ -15,7 +15,7 @@ module Crm::Reports::AiUsage::Valores
 
   # Soma tokens de +column+ por modelo e aplica o delta de tarifa que o bloco calcula (nunca negativo).
   def cache_delta_usd(column)
-    usage_scope.group(:model).sum(column).sum do |model, tokens|
+    paid_scope.group(:model).sum(column).sum do |model, tokens|
       delta = [yield(Crm::Ai::Pricing.rate(model)), 0.to_d].max
       (tokens.to_i * delta) / 1_000_000.to_d
     end

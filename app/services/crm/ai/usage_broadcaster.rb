@@ -54,6 +54,9 @@ class Crm::Ai::UsageBroadcaster
       resource: Crm::Reports::AiUsage.resource_for_feature(event.feature),
       created_at: event.created_at.iso8601
     }.merge(token_payload)
+    # O que é por nossa conta (#4085) vai marcado e sem valor: a tela conta o uso e não soma no gasto.
+    return data.merge(por_nossa_conta: true) if event.por_nossa_conta?
+
     com_valores ? data.merge(cost_usd: event.cost_estimate.to_d.round(6).to_f) : data
   end
 

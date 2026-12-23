@@ -186,10 +186,12 @@ class Waha::Ligacoes::Ia::Ligacao
     @ferramentas.soltar_comparativo
   end
 
+  # A voz só roda na chave da conta (Voz::Sessao.chave).
   def custo(modelo, usage)
     return if usage.blank?
 
-    evento = Crm::Ai::UsageRecorder.record(account: @call.account, feature: FEATURE, model: modelo, usage: usage, agent: @agent)
+    evento = Crm::Ai::UsageRecorder.record(account: @call.account, feature: FEATURE, model: modelo, usage: usage, agent: @agent,
+                                           chave: :hook)
     @custo += evento.cost_estimate.to_f if evento
   end
 

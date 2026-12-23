@@ -30,6 +30,21 @@ RSpec.describe Crm::AiUsageEvent, type: :model do
     expect(event.errors.attribute_names).to include(:account)
   end
 
+  describe 'quem pagou' do
+    it 'separa o que roda na nossa chave; sem a marca, só o Jev é nosso', :aggregate_failures do
+      account, = create_account_and_user
+      da_conta = build_event(account: account, chave: 'conta')
+      nosso = build_event(account: account, chave: 'plataforma')
+      sem_marca = build_event(account: account)
+      jev_antigo = build_event(account: account, feature: 'jev_guia', model: 'jev-1.13.0')
+
+      eventos = described_class.for_account(account.id)
+      expect(eventos.pagos_pela_conta).to contain_exactly(da_conta, sem_marca)
+      expect(eventos.por_nossa_conta).to contain_exactly(nosso, jev_antigo)
+      expect(eventos.select(&:por_nossa_conta?)).to contain_exactly(nosso, jev_antigo)
+    end
+  end
+
   describe '.spend_by_feature' do
     it 'aggregates calls, cost and tokens per feature' do
       account, = create_account_and_user

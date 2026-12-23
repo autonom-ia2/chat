@@ -65,9 +65,13 @@ class Api::V1::Accounts::Crm::AiUsageController < Api::V1::Accounts::Crm::BaseCo
       csv << (%w[Quando Recurso Conta Tokens] + (valores ? ['Custo USD', 'Custo BRL'] : []))
       payload.dig(:history, :rows).to_a.each do |row|
         linha = [row[:created_at], csv_safe(row[:resource]), csv_safe(row.dig(:account, :name)), row[:total_tokens]]
-        csv << (valores ? linha + [row[:cost_usd], row[:cost_brl]] : linha)
+        csv << (valores ? linha + custo_no_csv(row) : linha)
       end
     end
+  end
+
+  def custo_no_csv(row)
+    row[:por_nossa_conta] ? ['Por nossa conta', 'Por nossa conta'] : [row[:cost_usd], row[:cost_brl]]
   end
 
   def csv_safe(value)
