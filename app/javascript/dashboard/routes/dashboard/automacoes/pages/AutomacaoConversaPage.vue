@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, ref, watch } from 'vue';
+import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
 import { useAlert } from 'dashboard/composables';
@@ -56,9 +56,17 @@ const motorId = computed(() => (naTelaDoMotor.value ? idDaRota.value : null));
 const soLigar = computed(
   () => Boolean(motorId.value) && route.query.ligar === '1'
 );
-const mudarAntes = () => {
+const conversaRef = ref(null);
+const mudarAntes = async () => {
   const { ligar, ...resto } = route.query;
-  router.replace({ name: route.name, params: route.params, query: resto });
+  await router.replace({
+    name: route.name,
+    params: route.params,
+    query: resto,
+  });
+  // O botão sai da tela: o foco vai para a conversa que ele abriu.
+  await nextTick();
+  conversaRef.value?.focus();
 };
 const motor = useAutomacaoDoMotor(motorId);
 const { ligada: portaLigada } = usePorta();
@@ -392,7 +400,14 @@ const mudarLigada = async ligar => {
             'lg:grid-cols-[minmax(0,1fr)_minmax(0,27rem)]': !soLigar,
           }"
         >
-          <div v-if="!soLigar" class="flex flex-col min-w-0 gap-3">
+          <div
+            v-if="!soLigar"
+            ref="conversaRef"
+            role="group"
+            tabindex="-1"
+            :aria-label="$t('AUTOMACOES.CONVERSA.GUIA_NOME')"
+            class="flex flex-col min-w-0 gap-3"
+          >
             <div
               v-if="guiaLigado"
               data-conversa
