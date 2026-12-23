@@ -1,0 +1,134 @@
+require 'rails_helper'
+
+# #4010: o preço e o link do texto da dona, letra por letra. A IA e os sites são simulados.
+RSpec.describe Crm::MetaAds::ComentariosIa::Venda::LerOTexto do
+  include_context 'with a venda na conversa'
+
+  let(:url) { 'https://api.openai.com/v1/responses' }
+  let(:texto) { 'Mentoria por R$ 497 ou 12x de R$ 49,90. Entre em casalume.example/mentoria.' }
+
+  before do
+    allow(Rails).to receive(:cache).and_return(ActiveSupport::Cache::MemoryStore.new)
+    allow(Resolv).to receive(:getaddresses).and_return([])
+    %w[casalume.example www.casalume.example].each { |site| allow(Resolv).to receive(:getaddresses).with(site).and_return(['93.184.216.34']) }
+  end
+
+  def ia_aponta(prices: [], links: [])
+    stub_request(:post, url).to_return(
+      status: 200, headers: { 'Content-Type' => 'application/json' },
+      body: { id: 'resp_1', output_text: { prices: prices, links: links }.to_json, usage: { input_tokens: 90, output_tokens: 20 } }.to_json
+    )
+  end
+
+  def pagina(endereco, status: 200)
+    stub_request(:get, endereco).to_return(status: status, body: '<html></html>', headers: { 'Content-Type' => 'text/html' })
+  end
+
+  # Com e sem www, com https e http.
+  def nenhuma_abre
+    %w[https://casalume.example https://www.casalume.example http://casalume.example].each { |site| pagina("#{site}/mentoria", status: 404) }
+  end
+
+  def ler(escrito = texto)
+    described_class.new(account: account, texto: escrito).call
+  end
+
+  def trechos(lido, kind)
+    lido.excerpts.select { |trecho| trecho['kind'] == kind }.pluck('text')
+  end
+
+  it 'guarda o preço e o link iguais ao texto', :aggregate_failures do
+    ia_aponta(prices: ['R$ 497', '12x de R$ 49,90'], links: ['casalume.example/mentoria'])
+    pagina('https://casalume.example/mentoria')
+
+    lido = ler
+
+    expect(trechos(lido, 'price')).to eq(['R$ 497', '12x de R$ 49,90'])
+    expect(trechos(lido, 'link')).to eq(['casalume.example/mentoria'])
+    expect(lido.broken_link).to be(false)
+  end
+
+  it 'o que a IA inventou, mudou ou cortou no meio não vale' do
+    ia_aponta(prices: ['R$ 49', 'R$ 500', 'R$497', 'R$ 497'], links: ['casalume.example', 'outro.example'])
+
+    lido = ler
+
+    expect(lido).to have_attributes(excerpts: [{ 'kind' => 'price', 'text' => 'R$ 497' }], broken_link: false)
+  end
+
+  it 'a barra do fim que a IA tirou volta como a dona escreveu' do
+    ia_aponta(links: ['https://casalume.example/curso'])
+    pagina('https://casalume.example/curso/')
+
+    expect(trechos(ler('Curso: https://casalume.example/curso/'), 'link')).to eq(['https://casalume.example/curso/'])
+  end
+
+  describe 'o link' do
+    before { ia_aponta(links: ['casalume.example/mentoria']) }
+
+    it 'que só abre com www, ou só com http, vale', :aggregate_failures do
+      pagina('https://casalume.example/mentoria', status: 404)
+      pagina('https://www.casalume.example/mentoria')
+      expect(ler.broken_link).to be(false)
+
+      pagina('https://www.casalume.example/mentoria', status: 404)
+      pagina('http://casalume.example/mentoria')
+      expect(ler.broken_link).to be(false)
+    end
+
+    it 'que não existe fica fora, e a tela avisa' do
+      nenhuma_abre
+
+      expect(ler).to have_attributes(excerpts: [], broken_link: true)
+    end
+
+    it 'com acento no endereço é aberto como o navegador abre' do
+      ia_aponta(links: ['casalume.example/promoção'])
+      pagina('https://casalume.example/promo%C3%A7%C3%A3o')
+
+      expect(trechos(ler('Veja casalume.example/promoção'), 'link')).to eq(['casalume.example/promoção'])
+    end
+
+    it 'de rede interna nunca é aberto' do
+      allow(Resolv).to receive(:getaddresses).and_return(['127.0.0.1'])
+
+      expect(ler).to have_attributes(excerpts: [], broken_link: true)
+    end
+
+    it 'de site que recusa robô ou demora vale', :aggregate_failures do
+      pagina('https://casalume.example/mentoria', status: 403)
+      expect(ler.broken_link).to be(false)
+      stub_request(:get, 'https://casalume.example/mentoria').to_raise(Net::ReadTimeout)
+      expect(ler.broken_link).to be(false)
+    end
+  end
+
+  it 'o mesmo texto não gasta outra ida à IA, e o link é conferido de novo', :aggregate_failures do
+    pedido = ia_aponta(links: ['casalume.example/mentoria'])
+    nenhuma_abre
+    expect(ler.broken_link).to be(true)
+
+    pagina('https://casalume.example/mentoria')
+    expect(ler.broken_link).to be(false)
+
+    expect(pedido).to have_been_requested.once
+  end
+
+  it 'a IA fora do ar ou uma resposta quebrada dão lista vazia, e não ficam guardadas', :aggregate_failures do
+    stub_request(:post, url).to_timeout
+    expect(ler).to have_attributes(excerpts: [], broken_link: false)
+    stub_request(:post, url).to_return(status: 200, headers: { 'Content-Type' => 'application/json' }, body: { output_text: '{' }.to_json)
+    expect(ler.excerpts).to eq([])
+
+    ia_aponta(prices: ['R$ 497'])
+    expect(trechos(ler, 'price')).to eq(['R$ 497'])
+  end
+
+  it 'sem a chave de IA da conta, não chama a IA' do
+    pedido = ia_aponta(prices: ['R$ 497'])
+    Integrations::Hook.where(account: account).delete_all
+
+    expect(ler.excerpts).to eq([])
+    expect(pedido).not_to have_been_requested
+  end
+end
