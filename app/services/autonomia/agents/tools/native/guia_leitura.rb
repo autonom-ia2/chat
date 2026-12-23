@@ -20,6 +20,16 @@ class Autonomia::Agents::Tools::Native::GuiaLeitura < Autonomia::Agents::Tools::
   # ele consegue usar vale mais do que uma resposta grande que ele ignora.
   TETO = 6_000
 
+  # #4082 (1.7) — ler até o fim um texto que não coube.
+  TEXTO_COMPRIDO = [
+    { 'name' => 'item', 'type' => 'string', 'required' => false,
+      'description' => 'O id de UM item da lista, para ler só ele: é assim que se lê até o fim um texto comprido, como um ' \
+                       'e-mail. Mande junto `campos` com o campo do texto.' },
+    { 'name' => 'parte', 'type' => 'string', 'required' => false,
+      'description' => 'Qual parte de um texto comprido ler, começando em 1. Use quando a leitura disser "parte 1 de 4" e ' \
+                       'a resposta puder estar no resto.' }
+  ].freeze
+
   class << self
     # #2918: LÊ (lê a conta). Nas rodadas das prontas, a que escreve roda uma vez por turno.
     def escreve? = false
@@ -30,7 +40,7 @@ class Autonomia::Agents::Tools::Native::GuiaLeitura < Autonomia::Agents::Tools::
 
     # #861 — o que pode ir para o registro de diagnóstico, com valor.
     def args_registraveis
-      %w[recurso parametros_json status pagina campos]
+      %w[recurso parametros_json status pagina campos item parte]
     end
 
     def description
@@ -61,7 +71,7 @@ class Autonomia::Agents::Tools::Native::GuiaLeitura < Autonomia::Agents::Tools::
           'description' => 'Quais campos de cada item você quer, como vieram no catálogo de campos da ' \
                            'leitura anterior (ex.: "meta.sender.name"). Pedindo poucos campos cabem muito ' \
                            'mais itens na resposta — é assim que se lê uma lista inteira.' }
-      ]
+      ] + TEXTO_COMPRIDO
     end
   end
 
@@ -69,7 +79,7 @@ class Autonomia::Agents::Tools::Native::GuiaLeitura < Autonomia::Agents::Tools::
     return recusa_sem_contexto if @operador.nil?
 
     lido = @operador.consulta.ler(@params['recurso'].to_s, parametros, filtros,
-                                  campos: campos, teto: TETO)
+                                  campos: campos, teto: TETO, trecho: { item: @params['item'], parte: @params['parte'] })
     # O botão de UM registro confere o id contra o que foi lido (#590), e o
     # portão de confiança sabe que a resposta se apoia na conta (#593). Só conta
     # leitura que devolveu dados — lista vazia inclusive, que é o que sustenta

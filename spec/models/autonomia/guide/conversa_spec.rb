@@ -4,7 +4,7 @@ require 'rails_helper'
 # histórico que o Guia lê.
 RSpec.describe Autonomia::Guide::Conversa do
   let(:conta) { create(:account) }
-  let(:pessoa) { create(:user, account: conta) }
+  let(:pessoa) { create(:user, account: conta, role: :administrator) }
   let(:outra) { create(:user, account: conta) }
 
   def conversa_com(*idas_e_voltas, user: pessoa)
@@ -41,11 +41,11 @@ RSpec.describe Autonomia::Guide::Conversa do
   end
 
   it 'fica com as últimas mensagens quando a conversa é longa' do
-    conversa = conversa_com(*(1..15).map { |n| ["pergunta #{n}", "resposta #{n}"] })
+    conversa = conversa_com(*(1..35).map { |n| ["pergunta #{n}", "resposta #{n}"] })
 
     historico = conversa.historico
     expect(historico.size).to eq(Autonomia::Guide::Chat::MAX_HISTORY)
-    expect(historico.last[:content]).to eq('resposta 15')
+    expect(historico.last[:content]).to eq('resposta 35')
   end
 
   it 'usa a primeira pergunta, cortada, como título' do

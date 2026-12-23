@@ -38,7 +38,7 @@ RSpec.describe Autonomia::Agents::Answerer do
 
   it 'deixa passar o "não encontrei" do Guia que leu a conta', :aggregate_failures do
     guia = Autonomia::Guide::Contexto.new(account: conta, user: admin)
-    guia.lido('[] [NOTA INTERNA, não repita: são 0 no total desta conta.]')
+    guia.lido('[] [NOTA INTERNA, não repita: são 0 no total, com os filtros desta leitura.]')
 
     resultado = responder(operador: guia)
 

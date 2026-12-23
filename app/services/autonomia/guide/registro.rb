@@ -24,6 +24,8 @@ class Autonomia::Guide::Registro
   MAX_TITULO = 120
 
   attr_reader :chamadas
+  # #4082 — com que acesso a pessoa perguntou (`AcessoDoTurno#marca`): decide se a resposta ainda pode voltar a ela.
+  attr_writer :acesso
 
   # `enfileirado_em` (#4082): quando o pedido entrou na fila, para o tempo de espera (`Tempos`).
   def initialize(enfileirado_em: nil)
@@ -47,6 +49,15 @@ class Autonomia::Guide::Registro
   ensure
     @ms = ((Process.clock_gettime(Process::CLOCK_MONOTONIC) - inicio) * 1000).round if inicio
     ActiveSupport::Notifications.unsubscribe(ouvinte) if ouvinte
+    Thread.current[CHAVE] = anterior
+  end
+
+  # #4082 — o mesmo, para a thread que adianta uma parte do preparo: o consumo dela é deste pedido.
+  def acompanhar
+    anterior = Thread.current[CHAVE]
+    Thread.current[CHAVE] = self
+    yield
+  ensure
     Thread.current[CHAVE] = anterior
   end
 
@@ -91,17 +102,31 @@ class Autonomia::Guide::Registro
     @tela = tela.presence
   end
 
+  # #4082 — quantos caracteres cada camada do pedido levou e o que foi cortado (`Memorias#tamanhos`). Nunca o texto.
+  def medir_contexto(tamanhos)
+    @contexto = tamanhos
+  end
+
+  # #4082 — por que o Guia não respondeu, quando ele disse o motivo à pessoa: um código de `MotivoDaIa` ou o preparo.
+  def sem_resposta(motivo)
+    @sem_resposta = motivo
+  end
+
   # O que vai para `Turno#diagnostico`. `erro` é só a classe: a mensagem pode
   # trazer o prompt ou dado da conta.
   def diagnostico(erro: nil)
     ultimo = @custos.last || {}
     { 'modelo' => ultimo[:model], 'effort' => ultimo[:effort], 'rodadas' => @custos.size, 'ms' => @ms,
       'custo_usd' => @custos.sum { |item| item[:cost].to_f }.round(6), 'tokens' => tokens,
-      'chamadas' => @chamadas, **@decisoes, **({ 'tela' => @tela } if @tela).to_h,
-      **({ 'numeros_sem_fonte' => @numeros_sem_fonte } if @numeros_sem_fonte).to_h, 'tempos' => @tempos.to_h, 'erro' => erro }
+      'chamadas' => @chamadas, **@decisoes, 'tempos' => @tempos.to_h, **so_quando_houver, 'erro' => erro }
   end
 
   private
+
+  def so_quando_houver
+    { 'tela' => @tela, 'numeros_sem_fonte' => @numeros_sem_fonte, 'contexto' => @contexto, 'sem_resposta' => @sem_resposta,
+      ::Autonomia::Guide::AcessoDoTurno::CHAVE => @acesso.presence }.select { |_chave, valor| valor }
+  end
 
   def custo(payload)
     @custos << payload.slice(:model, :effort, :cost, :tokens)

@@ -81,7 +81,7 @@ module Autonomia
                      trust_instruction: false, audience: :customer, retrieval_query: nil, delivery: nil,
                      operador: nil, max_rodadas: 1, max_segundos: nil, feature: 'agente_resposta',
                      fixos: [], contexto_do_turno: nil, memoria: nil, prova: false, formato: FormatoDoComentario::CONVERSA,
-                     care_id: nil, uma_escrita_por_turno: false)
+                     care_id: nil, uma_escrita_por_turno: false, vetores: nil)
         @agent = agent
         # #2918: nas rodadas das prontas e do contratado cujo modelo diz rodadas (`Contratados.rodadas`, #3273), a
         # ferramenta que escreve roda uma vez por turno (`RodadasDoTurno`).
@@ -98,7 +98,8 @@ module Autonomia
         # conversa (padrão), nada muda; no comentário, a regra do formato vai junto da regra do turno e nenhuma
         # ferramenta vai ao modelo.
         # #2487: e o cuidado do comentário (`care_id`), para a busca ler também o material só daquele post ou anúncio.
-        guardar_o_turno(formato, contexto_do_turno, care_id)
+        # #4082: e os vetores que quem chama já pagou neste turno (o Guia). nil: a busca paga o dela, como sempre.
+        guardar_o_turno(formato, contexto_do_turno, care_id, vetores)
         @query = query.to_s
         # Quando a query composta embute contexto ANTES da pergunta real (ex.: copiloto chat com
         # transcrição), o truncamento do Retriever (que preserva o começo) cortaria a pergunta fora
@@ -161,7 +162,7 @@ module Autonomia
         parsed = generate(snippets)
         log_retrieval(snippets, parsed)
         return trust_instruction_result(conferir_fala(parsed), snippets) if @trust_instruction
-        return safe_handoff if parsed.nil?
+        return safe_handoff(@motivo_da_falha || 'ai_unavailable') if parsed.nil?
 
         build_result(parsed, snippets)
       rescue Autonomia::Agents::Retriever::RetrievalError
@@ -193,7 +194,8 @@ module Autonomia
       private
 
       # O formato da resposta, a regra do turno e o cuidado do comentário, conferidos juntos (FormatoDoComentario).
-      def guardar_o_turno(formato, contexto_do_turno, care_id)
+      def guardar_o_turno(formato, contexto_do_turno, care_id, vetores)
+        @vetores = vetores
         @formato = FormatoDoComentario.conferido(formato)
         @contexto_do_turno = FormatoDoComentario.contexto_do_turno(contexto_do_turno, @formato)
         @care_id = FormatoDoComentario.cuidado_conferido(care_id, @formato)
@@ -330,7 +332,7 @@ module Autonomia
         return [] if @agent.knowledge_disabled? && @care_id.nil?
 
         # #2487: o turno normal chama a busca como sempre; só a resposta a um comentário passa o cuidado.
-        retriever = @care_id ? Retriever.new(agent: @agent, care_id: @care_id) : Retriever.new(agent: @agent)
+        retriever = Retriever.new(**{ agent: @agent, care_id: @care_id, vetores: @vetores }.compact)
         # #2850: sem o vetor da pergunta, aceita os trechos só pela palavra, sem distância. Quem decide se servem é o modelo:
         # a resposta que ele diz vir da base mantém a confiança declarada (decisão do Rodrigo, 09/11).
         com_fixos(retriever.retrieve(@retrieval_query, top_k: Config::ANSWER_TOP_K, por_palavra_sem_vetor: true))
@@ -369,7 +371,7 @@ module Autonomia
       # falha de IA (credencial vazia, erro do cliente, timeout, JSON inválido) -> handoff seguro.
       def generate(snippets)
         credential = Crm::Ai::CredentialResolver.new(account: @agent.account).resolve
-        return nil if credential.blank?
+        return sem_credencial if credential.blank?
 
         # O prompt e o cliente ficam na instância: a reescrita pedida pela conferência de preços os reusa.
         @prompt = montar_prompt(snippets)
@@ -428,6 +430,13 @@ module Autonomia
       # saem no log do próprio cliente (`[crm][ai][openai_error]`); aqui fica de quem foi a falha (#941).
       def ia_indisponivel(erro)
         Rails.logger.warn("[autonomia][answerer] ia indisponivel agent=#{@agent.id} feature=#{@feature} #{erro.class}")
+        # #4082 — só o Guia (`operador`) diz à pessoa por que não respondeu. No atendimento, o cliente não tem o que fazer.
+        @motivo_da_falha = ::Autonomia::Guide::MotivoDaIa.do_erro(erro) if @operador
+        nil
+      end
+
+      def sem_credencial
+        @motivo_da_falha = ::Autonomia::Guide::MotivoDaIa::SEM_CHAVE if @operador
         nil
       end
 
@@ -762,12 +771,15 @@ module Autonomia
 
       # P2.2(b): se a resposta não veio de fonte real (snippet) nem de âncora na instrução, tira a frase de
       # grounding ("com base no nosso material/catálogo/base") — ela afirma uma fonte inexistente (S08).
+      # #4082: só a frase sai. A quebra de linha que vinha depois dela fica, e o resto do texto não muda: juntar os espaços
+      # da resposta inteira grudava os parágrafos e desmontava as listas de toda resposta sem fonte.
       def sanitize_grounding_phrase(reply, used, grounded_by_instruction)
         text = reply.to_s
         return reply if text.blank? || used.any? || grounded_by_instruction
 
-        GROUNDING_PHRASE_PATTERNS.reduce(text) { |acc, re| acc.gsub(re, '') }
-                                 .gsub(/\s{2,}/, ' ').strip.presence || reply
+        GROUNDING_PHRASE_PATTERNS.reduce(text) do |acc, re|
+          acc.gsub(re) { |frase| frase[frase.rstrip.length..].then { |fim| fim.include?("\n") ? fim : '' } }
+        end.strip.presence || reply
       end
 
       # PORTÃO DE CONFIANÇA. handoff se: o agente pediu (should_handoff=true); OU confiança < threshold;
