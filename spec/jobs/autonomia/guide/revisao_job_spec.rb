@@ -46,6 +46,19 @@ RSpec.describe Autonomia::Guide::RevisaoJob do
     expect { described_class.perform_now(revisao.id) }.not_to have_enqueued_job(described_class)
   end
 
+  it 'sai limpo e devolve a vaga quando a pessoa apaga a revisão no meio de um lote', :aggregate_failures do
+    allow(Autonomia::Guide::Revisoes::Semaforo).to receive_messages(entrar: true, sair: true)
+    lote = instance_double(Autonomia::Guide::Revisoes::Lote)
+    allow(Autonomia::Guide::Revisoes::Lote).to receive(:new).and_return(lote)
+    allow(lote).to receive(:rodar) do
+      Autonomia::Guide::Revisao.where(id: revisao.id).delete_all
+      raise ActiveRecord::RecordNotFound
+    end
+
+    expect { described_class.perform_now(revisao.id) }.not_to have_enqueued_job(described_class)
+    expect(Autonomia::Guide::Revisoes::Semaforo).to have_received(:sair).with(revisao)
+  end
+
   it 'devolve a vaga da revisão parada entre um lote e outro' do
     revisao.update!(status: 'parada')
     allow(Autonomia::Guide::Revisoes::Semaforo).to receive(:sair)

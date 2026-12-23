@@ -421,6 +421,12 @@ autonomia_guide_limpar_avisos_job:
   class: 'Autonomia::Guide::LimparAvisosJob'
   queue: scheduled_jobs
 
+# executed every day at 04:55; apaga as revisões de conversas do Guia com mais de 30 dias (#4085).
+autonomia_guide_limpar_revisoes_job:
+  cron: '55 4 * * *'
+  class: 'Autonomia::Guide::LimparRevisoesJob'
+  queue: scheduled_jobs
+
 # Anúncios da Meta (#1073): gasto de hoje de cada conexão, a cada 30 minutos.
 crm_meta_ads_insights_today_job:
   cron: '*/30 * * * *'
