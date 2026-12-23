@@ -556,7 +556,7 @@ const image = computed(
     (situação, orçamento, post e comentários) continua aqui (#2335). -->
     <template v-else-if="!ad">
       <header
-        v-if="focado && gestao?.name"
+        v-if="focado"
         data-ad-detail-titulo
         data-fica
         class="rounded-2xl bg-n-heroi px-5 py-5 ring-1 ring-inset ring-white/10 dark:bg-n-heroi-escuro sm:px-7 sm:py-6"
@@ -564,7 +564,7 @@ const image = computed(
         <h3
           class="m-0 text-balance text-2xl font-bold leading-tight tracking-tight text-white sm:text-3xl"
         >
-          {{ gestao.name }}
+          {{ gestao?.name || $t('META_ADS_COMMENTS_AI.FIND.AD_TITLE') }}
         </h3>
       </header>
       <p

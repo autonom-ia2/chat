@@ -352,10 +352,10 @@
       "VIEW": {
         "TO_SEE": "Waiting for the team ({count})",
         "TO_SEE_TITLE": "Waiting for the team",
-        "TO_SEE_EMPTY": "Nothing is waiting for the team right now.",
+        "TO_SEE_EMPTY": "Nothing new for the team right now.",
         "TO_SEE_OFFLINE": "When {rede} is back, I will show who is waiting for the team here.",
-        "BEFORE": "Came in before this was turned on ({count})",
-        "BEFORE_TITLE": "Came in before this was turned on",
+        "BEFORE": "Came in before I started ({count})",
+        "BEFORE_TITLE": "Came in before I started",
         "RESOLVED_HINT": "What I handled myself doesn't need the team.",
         "REPLIED_YOURS": "Whoever replied is in the inbox, waiting for the team.",
         "PAUSED_TEXT": "New comments stay with the team, in the inbox.",
@@ -365,35 +365,35 @@
         },
         "RETRY_ALL": {
           "MISSED": "{count} did not get it: see “Waiting for the team”. | {count} did not get it: see “Waiting for the team”.",
-          "NONE": "I tried again and {rede} did not accept it. {count} person still did not get it and is waiting for someone on the team. | I tried again and {rede} did not accept it. {count} people still did not get it and are waiting for someone on the team."
+          "NONE": "I tried again and {rede} did not accept it. {count} person still did not get it and stays with the team. | I tried again and {rede} did not accept it. {count} people still did not get it and stay with the team."
         },
         "EXPIRED_ALL": {
-          "TEXT": "Many people commented, and Meta only allows private messages up to 7 days after the comment. These comments are waiting for someone on the team."
+          "TEXT": "Many people commented, and Meta only allows private messages up to 7 days after the comment. These comments stay with the team."
         },
         "KIND": {
-          "complaint": "Complaint. I didn't reply: it's waiting for someone on the team, marked urgent.",
+          "complaint": "Complaint. I didn't reply: it stays with the team, marked urgent.",
           "hidden": "Spam. I hid it from the post.",
-          "failed": "I couldn't send the private message. It's waiting for someone on the team.",
+          "failed": "I couldn't send the private message. It stays with the team.",
           "already_sent": "This person already got the private message for this post. The conversation continues in the inbox.",
-          "unread": "I didn't get to read this comment. It's waiting for someone on the team.",
-          "unsure": "I'm not sure the private message went out: Meta didn't answer. Someone on the team needs to check the inbox.",
-          "no_private": "Asked a question. I didn't reply: it's waiting for someone on the team.",
-          "no_permission": "Asked a question. Meta didn't allow the private message: it's waiting for someone on the team.",
-          "paused": "Came in while paused. It's waiting for someone on the team.",
-          "waiting": "Came in before this was turned on. It's waiting for someone on the team.",
-          "older": "Older than 7 days: I can't send a private message anymore. It's waiting for someone on the team.",
-          "skipped": "Didn't ask for what is being offered. I didn't send anything: it's waiting for someone on the team.",
-          "not_caught": "I missed this comment. It's waiting for someone on the team.",
-          "kept": "I didn't reply. It's waiting for someone on the team.",
-          "close_person": "It's a personal message. I didn't reply: it's waiting for someone on the team.",
+          "unread": "I didn't get to read this comment. It stays with the team.",
+          "unsure": "I'm not sure the private message went out: Meta didn't answer. Someone on the team needs to check the private chat.",
+          "no_private": "Asked a question. I didn't reply: it stays with the team.",
+          "no_permission": "Asked a question. Meta didn't allow the private message: it stays with the team.",
+          "paused": "Came in while paused. It stays with the team.",
+          "waiting": "Came in before I started. It stays with the team.",
+          "older": "Older than 7 days: I no longer reply. It stays with the team.",
+          "skipped": "Didn't ask for what is being offered. I didn't send anything: it stays with the team.",
+          "not_caught": "I missed this comment. It stays with the team.",
+          "kept": "I didn't reply. It stays with the team.",
+          "close_person": "It's a personal message. I didn't reply: it stays with the team.",
           "skipped_comment": "It wasn't a question. I left it as is.",
-          "older_comment": "Older than 7 days: I no longer reply. It's waiting for someone on the team.",
-          "expired": "Many people commented, and the 7 days Meta allows for private messages ended before this person's turn. It's waiting for someone on the team.",
-          "material": "Asked for the material. This care doesn't send private messages: it's waiting for someone on the team.",
-          "material_pending": "Asked for the material and has not received it yet. It's waiting for someone on the team.",
-          "material_older": "Asked for the material, but the 7 days to send a private message are over. It's waiting for someone on the team.",
+          "older_comment": "Older than 7 days: I no longer reply. It stays with the team.",
+          "expired": "Many people commented, and the 7 days Meta allows for private messages ended before this person's turn. It stays with the team.",
+          "material": "Asked for the material, but here I only reply in comments. It stays with the team.",
+          "material_pending": "Asked for the material and has not received it yet. It stays with the team.",
+          "material_older": "Asked for the material, but the 7 days to send a private message are over. It stays with the team.",
           "material_paused": "Asked for the material and has not received it yet.",
-          "queue_off": "Was in line to get the message, but private messages were turned off. It's waiting for someone on the team."
+          "queue_off": "Was in line to get the message, but private messages were turned off. It stays with the team."
         }
       }
     },
@@ -611,10 +611,6 @@
         "WHAT": "Close contacts:",
         "THEN": "personal chat stays with you."
       },
-      "CUSTOMER": {
-        "WHAT": "Existing customers:",
-        "THEN": "I reply, but not as if it were their first purchase."
-      },
       "UNKNOWN": {
         "WHAT": "What I don't know:",
         "THEN": "I don't make it up, it stays with you."
@@ -784,7 +780,8 @@
       "GONE": "I couldn’t find this comment. It may have been deleted on {rede}.",
       "BACK": "Back to who’s waiting for you",
       "ALL": "See all comments",
-      "FAILED": "I couldn’t read all the comments right now."
+      "FAILED": "I couldn’t read all the comments right now.",
+      "AD_TITLE": "Comment on the ad"
     },
     "SEM_PRIVADO": {
       "TITLE_POST": "Your post promises something to people who comment",

@@ -240,10 +240,10 @@ describe('quem pediu o material a um cuidado que só responde no comentário (#4
 
   // #4049: o servidor recusa a resposta de quem só vê: nenhum cartão manda responder nem oferece a caixa de resposta.
   it.each([
-    ['material', 'Este cuidado não manda no privado: espera uma pessoa da'],
-    ['material_pending', 'ainda não recebeu. Espera uma pessoa da equipe.'],
-    ['material_older', 'acabou. Espera uma pessoa da equipe.'],
-    ['queue_off', 'foi desligado. Espera uma pessoa da equipe.'],
+    ['material', 'aqui eu só respondo no comentário. Fica com a equipe.'],
+    ['material_pending', 'ainda não recebeu. Fica com a equipe.'],
+    ['material_older', 'acabou. Fica com a equipe.'],
+    ['queue_off', 'foi desligado. Fica com a equipe.'],
   ])('quem só vê lê que o pedido espera a equipe (%s)', (kind, texto) => {
     const wrapper = montar([pediu('1', { kind, can_turn_on_private: false })], {
       props: { canManage: false },

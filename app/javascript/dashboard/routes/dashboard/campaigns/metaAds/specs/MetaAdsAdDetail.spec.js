@@ -731,18 +731,17 @@ describe('Anúncios da Meta · o anúncio por dentro (#1088, F3b)', () => {
       expect(wrapper.find('[data-ad-detail-empty]').exists()).toBe(true);
     });
 
-    it('a leitura dos comentários falhou: diz e deixa tentar de novo, com o resto da página à vista', async () => {
+    it('a leitura dos comentários falhou: diz e deixa tentar de novo, sem largar a pessoa no topo do anúncio', async () => {
       CrmMetaAdsConnectionAPI.panelAd.mockResolvedValue(answer(null));
       comentariosInstagram.listar.mockRejectedValueOnce(new Error('rede'));
       const wrapper = await mountDetail();
 
-      const erro = wrapper.find('[data-ad-comments-error]');
-      expect(erro.exists()).toBe(true);
-      expect(wrapper.find('[data-ad-detail]').classes()).not.toContain(
-        '[&>:not([data-fica])]:hidden'
-      );
+      expect(wrapper.find('[data-fase="falhou"]').exists()).toBe(true);
+      expect(wrapper.find('[data-ia-find-back]').exists()).toBe(true);
+      expect(wrapper.find('[data-ad-detail-titulo]').exists()).toBe(true);
+      expect(wrapper.find('[data-ad-comments-error]').exists()).toBe(false);
 
-      await erro.find('button').trigger('click');
+      await wrapper.find('[data-ia-find-more]').trigger('click');
       await flushPromises();
       expect(wrapper.find('[data-comment-id="c-1"]').exists()).toBe(true);
     });

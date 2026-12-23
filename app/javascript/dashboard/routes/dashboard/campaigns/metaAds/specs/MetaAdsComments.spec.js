@@ -556,6 +556,41 @@ describe('MetaAdsComments (#2196)', () => {
       expect(shell.find('[data-fase="sumiu"]').text()).toContain('Facebook');
     });
 
+    it('when the first read fails, stays on the notice and looks again', async () => {
+      const fb = adaptador(ready(cinco));
+      fb.listar.mockRejectedValueOnce(new Error('meta'));
+      const shell = await mountShell(abas(fb), { procurado });
+
+      expect(shell.find('[data-fase="falhou"]').exists()).toBe(true);
+      expect(shell.find('[data-ad-comments-error]').exists()).toBe(false);
+      expect(shell.emitted('foco').at(-1)).toEqual([true]);
+
+      let ler;
+      fb.listar.mockReturnValueOnce(
+        new Promise(resolve => {
+          ler = resolve;
+        })
+      );
+      await shell.find('[data-ia-find-more]').trigger('click');
+      expect(shell.find('[data-fase="procurando"]').exists()).toBe(true);
+      ler(ready(cinco));
+      await flushPromises();
+      expect(shell.find('[data-destaque]').attributes('data-comment-id')).toBe(
+        'f5'
+      );
+    });
+
+    it('after a failed read, "see all" shows the error with its retry', async () => {
+      const fb = adaptador(ready(cinco));
+      fb.listar.mockRejectedValueOnce(new Error('meta'));
+      const shell = await mountShell(abas(fb), { procurado });
+
+      await shell.find('[data-ia-find-all]').trigger('click');
+      await flushPromises();
+      expect(shell.find('[data-ad-comments-error] button').exists()).toBe(true);
+      expect(shell.emitted('foco').at(-1)).toEqual([false]);
+    });
+
     it('keeps the list as it was when that tab cannot be read', async () => {
       const shell = await mountShell(
         abas(adaptador({ status: 'not_inbox_member', comments: [] })),

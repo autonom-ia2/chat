@@ -159,7 +159,7 @@ const wantedTab = computed(() =>
   visible.value.find(aba => aba.key === props.procurado?.rede?.toUpperCase())
 );
 const wantedResult = () => results.value[wantedTab.value?.key];
-const { fase, procurar } = useComentarioProcurado({
+const { fase, procurar, marcar } = useComentarioProcurado({
   lista: () => wantedResult()?.comments || [],
   temMais: () => Boolean(wantedResult()?.next_cursor),
   lerMais: () => nextPage(wantedTab.value),
@@ -212,9 +212,23 @@ const read = async (aba, { keep = false } = {}) => {
 
 const find = async () => {
   if (wantedTab.value) active.value = wantedTab.value.key;
-  const ready =
-    wantedResult()?.status === 'ready' && !failed.value[wantedTab.value.key];
+  // #4009: a leitura falhou: quem veio por uma pessoa fica no aviso, com o que fazer, e não no topo do anúncio.
+  if (props.procurado && failed.value[wantedTab.value?.key]) {
+    marcar('falhou');
+    return;
+  }
+  const ready = wantedResult()?.status === 'ready';
   await procurar(ready ? props.procurado.id : null);
+};
+const keepLooking = async () => {
+  if (!failed.value[wantedTab.value?.key]) {
+    await find();
+    return;
+  }
+  marcar('procurando');
+  await read(wantedTab.value);
+  // Nesse meio-tempo a pessoa pode ter pedido todos os comentários.
+  if (fase.value === 'procurando') await find();
 };
 // Quem comentou depois empurra a lista para baixo: o comentário procurado continua à vista.
 watch(
@@ -501,7 +515,7 @@ const tabCount = aba => {
           class="flex flex-col gap-4"
         >
           <div
-            v-if="failed[current.key]"
+            v-if="failed[current.key] && !focused"
             data-ad-comments-error
             class="flex flex-col items-start gap-2"
           >
@@ -607,7 +621,7 @@ const tabCount = aba => {
             :rede="procurado?.rede"
             no-anuncio
             :resolvido="wantedDone"
-            @continuar="find"
+            @continuar="keepLooking"
             @voltar="emit('voltar')"
             @ver-todos="seeAll"
           />

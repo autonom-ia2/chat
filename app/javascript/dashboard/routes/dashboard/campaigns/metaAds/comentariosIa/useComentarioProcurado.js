@@ -34,5 +34,11 @@ export const useComentarioProcurado = ({ lista, temMais, lerMais }) => {
     else fase.value = temMais() ? 'parou' : 'sumiu';
   };
 
-  return { fase, procurar };
+  // A primeira leitura da lista é da página: é ela quem diz que está lendo de novo ('procurando') ou que a leitura falhou ('falhou').
+  const marcar = valor => {
+    procura += 1;
+    fase.value = valor;
+  };
+
+  return { fase, procurar, marcar };
 };

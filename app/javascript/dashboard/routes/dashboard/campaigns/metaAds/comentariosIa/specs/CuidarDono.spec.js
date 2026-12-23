@@ -398,13 +398,7 @@ describe('CuidarDono (#2212)', () => {
 
     it.each([
       [false, []],
-      [
-        true,
-        [
-          'Pessoa próxima: conversa pessoal fica com você.',
-          'Quem já é cliente: respondo, mas não como se fosse a primeira compra.',
-        ],
-      ],
+      [true, ['Pessoa próxima: conversa pessoal fica com você.']],
     ])(
       'com a chave de pessoa próxima %s, o que não responde diz quem fala (#4009)',
       async (ligada, frases) => {

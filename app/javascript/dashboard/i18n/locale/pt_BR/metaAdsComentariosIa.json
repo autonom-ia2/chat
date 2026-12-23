@@ -352,48 +352,48 @@
       "VIEW": {
         "TO_SEE": "Esperando a equipe ({count})",
         "TO_SEE_TITLE": "Esperando a equipe",
-        "TO_SEE_EMPTY": "Por enquanto, nada espera a equipe.",
+        "TO_SEE_EMPTY": "Por enquanto, nada novo para a equipe.",
         "TO_SEE_OFFLINE": "Quando {rede} voltar, eu mostro aqui quem espera a equipe.",
-        "BEFORE": "Chegaram antes de o cuidado ser ligado ({count})",
-        "BEFORE_TITLE": "Chegaram antes de o cuidado ser ligado",
+        "BEFORE": "Chegaram antes de eu começar ({count})",
+        "BEFORE_TITLE": "Chegaram antes de eu começar",
         "RESOLVED_HINT": "O que eu resolvi sozinho não precisa da equipe.",
         "REPLIED_YOURS": "Quem respondeu está na caixa, esperando a equipe.",
         "PAUSED_TEXT": "Os comentários novos ficam com a equipe, na caixa.",
         "QUEUE": {
-          "PAUSED_HINT": "Continuo de onde parei quando o cuidado voltar.",
+          "PAUSED_HINT": "Continuo de onde parei quando me ligarem de novo.",
           "LEAVING_HINT": "O envio foi desligado. Ela vai aparecer em “Esperando a equipe” em alguns minutos. | O envio foi desligado. Elas vão aparecer em “Esperando a equipe” em alguns minutos."
         },
         "RETRY_ALL": {
           "MISSED": "Faltou {count}: veja em “Esperando a equipe”. | Faltaram {count}: veja em “Esperando a equipe”.",
-          "NONE": "Tentei de novo e {rede} não aceitou. {count} pessoa continua sem receber: espera uma pessoa da equipe. | Tentei de novo e {rede} não aceitou. {count} pessoas continuam sem receber: esperam uma pessoa da equipe."
+          "NONE": "Tentei de novo e {rede} não aceitou. {count} pessoa continua sem receber: fica com a equipe. | Tentei de novo e {rede} não aceitou. {count} pessoas continuam sem receber: ficam com a equipe."
         },
         "EXPIRED_ALL": {
-          "TEXT": "Muita gente comentou, e a Meta só deixa mandar no privado até 7 dias depois do comentário. Esses comentários esperam uma pessoa da equipe."
+          "TEXT": "Muita gente comentou, e a Meta só deixa mandar no privado até 7 dias depois do comentário. Esses comentários ficam com a equipe."
         },
         "KIND": {
-          "complaint": "Reclamação. Não respondi: espera uma pessoa da equipe, como urgente.",
+          "complaint": "Reclamação. Não respondi: fica com a equipe, como urgente.",
           "hidden": "Propaganda ou golpe. Escondi do post.",
-          "failed": "Não consegui mandar no privado. Espera uma pessoa da equipe.",
+          "failed": "Não consegui mandar no privado. Fica com a equipe.",
           "already_sent": "Esta pessoa já recebeu o privado deste post. A conversa continua na caixa.",
-          "unread": "Não cheguei a ler este comentário. Espera uma pessoa da equipe.",
-          "unsure": "Não sei se o privado saiu: a Meta não respondeu. Uma pessoa da equipe precisa conferir no direct.",
-          "no_private": "Fez uma pergunta. Não respondi: espera uma pessoa da equipe.",
-          "no_permission": "Fez uma pergunta. A Meta não deixou mandar no privado: espera uma pessoa da equipe.",
-          "paused": "Chegou com o cuidado pausado. Espera uma pessoa da equipe.",
-          "waiting": "Chegou antes de o cuidado ser ligado. Espera uma pessoa da equipe.",
-          "older": "Mais de 7 dias: não dá mais para mandar no privado. Espera uma pessoa da equipe.",
-          "skipped": "Não pediu o que está sendo oferecido. Não mandei nada: espera uma pessoa da equipe.",
-          "not_caught": "Não vi este comentário a tempo. Espera uma pessoa da equipe.",
-          "kept": "Não respondi. Espera uma pessoa da equipe.",
-          "close_person": "É um recado pessoal. Não respondi: espera uma pessoa da equipe.",
+          "unread": "Não cheguei a ler este comentário. Fica com a equipe.",
+          "unsure": "Não sei se o privado saiu: a Meta não respondeu. Uma pessoa da equipe precisa conferir a conversa no privado.",
+          "no_private": "Fez uma pergunta. Não respondi: fica com a equipe.",
+          "no_permission": "Fez uma pergunta. A Meta não deixou mandar no privado: fica com a equipe.",
+          "paused": "Chegou enquanto eu estava parado. Fica com a equipe.",
+          "waiting": "Chegou antes de eu começar. Fica com a equipe.",
+          "older": "Mais de 7 dias: não respondo mais. Fica com a equipe.",
+          "skipped": "Não pediu o que está sendo oferecido. Não mandei nada: fica com a equipe.",
+          "not_caught": "Não vi este comentário a tempo. Fica com a equipe.",
+          "kept": "Não respondi. Fica com a equipe.",
+          "close_person": "É um recado pessoal. Não respondi: fica com a equipe.",
           "skipped_comment": "Não era pergunta. Deixei como está.",
-          "older_comment": "Mais de 7 dias: não respondo mais. Espera uma pessoa da equipe.",
-          "expired": "Muita gente comentou, e os 7 dias que a Meta dá para mandar no privado passaram antes da vez desta pessoa. Espera uma pessoa da equipe.",
-          "material": "Pediu o material. Este cuidado não manda no privado: espera uma pessoa da equipe.",
-          "material_pending": "Pediu o material e ainda não recebeu. Espera uma pessoa da equipe.",
-          "material_older": "Pediu o material, mas o prazo de 7 dias para mandar no privado acabou. Espera uma pessoa da equipe.",
+          "older_comment": "Mais de 7 dias: não respondo mais. Fica com a equipe.",
+          "expired": "Muita gente comentou, e os 7 dias que a Meta dá para mandar no privado passaram antes da vez desta pessoa. Fica com a equipe.",
+          "material": "Pediu o material, e aqui eu só respondo no comentário. Fica com a equipe.",
+          "material_pending": "Pediu o material e ainda não recebeu. Fica com a equipe.",
+          "material_older": "Pediu o material, mas o prazo de 7 dias para mandar no privado acabou. Fica com a equipe.",
           "material_paused": "Pediu o material e ainda não recebeu.",
-          "queue_off": "Estava na fila para receber, mas o envio no privado foi desligado. Espera uma pessoa da equipe."
+          "queue_off": "Estava na fila para receber, mas o envio no privado foi desligado. Fica com a equipe."
         }
       }
     },
@@ -611,10 +611,6 @@
         "WHAT": "Pessoa próxima:",
         "THEN": "conversa pessoal fica com você."
       },
-      "CUSTOMER": {
-        "WHAT": "Quem já é cliente:",
-        "THEN": "respondo, mas não como se fosse a primeira compra."
-      },
       "UNKNOWN": {
         "WHAT": "O que eu não souber:",
         "THEN": "não invento, fica com você."
@@ -784,7 +780,8 @@
       "GONE": "Não achei este comentário. Ele pode ter sido apagado no {rede}.",
       "BACK": "Voltar para quem espera você",
       "ALL": "Ver todos os comentários",
-      "FAILED": "Não consegui ler todos os comentários agora."
+      "FAILED": "Não consegui ler todos os comentários agora.",
+      "AD_TITLE": "Comentário no anúncio"
     },
     "SEM_PRIVADO": {
       "TITLE_POST": "Seu post promete algo a quem comentar",

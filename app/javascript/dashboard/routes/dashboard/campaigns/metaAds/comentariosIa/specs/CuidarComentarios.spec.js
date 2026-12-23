@@ -2080,7 +2080,7 @@ describe('CuidarComentarios (#2212)', () => {
 
       expect(linha.find('[data-ia-reply-comment]').text()).toBe('Ver no post');
       expect(linha.find('[data-ia-reason]').text()).toBe(
-        'É um recado pessoal. Não respondi: espera uma pessoa da equipe.'
+        'É um recado pessoal. Não respondi: fica com a equipe.'
       );
       expect(wrapper.find('[data-ia-to-see="waiting"] h3').text()).toBe(
         'Esperando a equipe (1)'
