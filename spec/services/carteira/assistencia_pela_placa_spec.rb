@@ -58,6 +58,16 @@ RSpec.describe Carteira::AssistenciaPelaPlaca, :aggregate_failures do
     expect(da_placa('DEF4G56', create(:contact_inbox, contact: numero.contact, inbox: create(:inbox, account: account)))).to be_present
   end
 
+  it 'o dia conta da primeira placa: outra placa não renova o prazo' do
+    da_placa('AAA1B20')
+    chave = "carteira:placas_consultadas:#{numero.id}"
+    expect(Redis::Alfred.ttl(chave)).to be_between(1, 1.day.to_i)
+    Redis::Alfred.expire(chave, 100)
+    da_placa('AAA1B21')
+
+    expect(Redis::Alfred.ttl(chave)).to be_between(1, 100)
+  end
+
   it 'nada para o seguro que não vale hoje, o de outra conta e a placa fora da forma' do
     seguro(placa: 'ABC1D23', cancelado_em: Time.current)
     seguro(placa: 'ABC1D23', inicio_vigencia: hoje - 400, fim_vigencia: hoje - 1)

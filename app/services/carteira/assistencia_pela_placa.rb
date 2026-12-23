@@ -38,7 +38,7 @@ class Carteira::AssistenciaPelaPlaca
       next false if redis.scard(chave) >= PLACAS_POR_DIA
 
       redis.sadd(chave, [resumo])
-      redis.expire(chave, 1.day.to_i)
+      redis.expire(chave, 1.day.to_i) if redis.ttl(chave).negative? # o dia conta da primeira placa
       true
     end
   end
