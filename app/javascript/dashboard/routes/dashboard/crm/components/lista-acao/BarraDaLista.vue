@@ -109,6 +109,7 @@ const mostraTotal = aba => aba === 'aberto' && props.aba === 'aberto';
       <button
         type="button"
         data-lista-acao-filtros
+        data-guia="crm-filters"
         class="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-solid border-n-weak bg-n-solid-1 px-3 text-base font-medium text-n-slate-12 hover:bg-n-alpha-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-brand md:order-3 md:px-4"
         @click="emit('filtros')"
       >
