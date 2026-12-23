@@ -66,7 +66,24 @@ const { brandedColor } = useBrandedSidebar();
 const temMarca = computed(() => Boolean(brandedColor.value));
 const aparenciaDoBotao = computed(() => {
   if (!temMarca.value) {
-    return { variant: painelAberto.value ? 'faded' : 'solid', classe: '' };
+    if (!painelAberto.value) return { variant: 'solid', classe: '' };
+    // No tom de sempre, o texto sobre o azul claro fica com contraste 4,05 (o mínimo é 4,5).
+    return {
+      variant: 'faded',
+      classe: props.menuNovo ? '!text-n-blue-12' : '',
+    };
+  }
+  // No menu novo, branco cheio quer dizer "você está aqui". O Guia, colado em Configurações, fica só com o contorno.
+  if (props.menuNovo) {
+    return {
+      variant: 'ghost',
+      classe: [
+        '!text-white ring-1 ring-inset ring-white/40',
+        painelAberto.value
+          ? '!bg-white/15 hover:!bg-white/20'
+          : '!bg-transparent hover:!bg-white/10',
+      ],
+    };
   }
   return {
     variant: 'ghost',

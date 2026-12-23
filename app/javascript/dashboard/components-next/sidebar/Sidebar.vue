@@ -1796,11 +1796,16 @@ const menuItems = computed(() => {
         :menu-novo="forkMenuOn"
       />
       <div
-        class="px-1 py-1.5 flex-shrink-0 flex w-full z-50 gap-2 items-center border-t border-n-weak shadow-[0px_-2px_4px_0px_rgba(27,28,29,0.02)]"
-        :class="isEffectivelyCollapsed ? 'justify-center' : 'justify-between'"
+        class="flex-shrink-0 flex w-full z-50 gap-2 items-center border-t border-n-weak shadow-[0px_-2px_4px_0px_rgba(27,28,29,0.02)]"
+        :class="[
+          isEffectivelyCollapsed ? 'justify-center' : 'justify-between',
+          forkMenuOn ? 'py-1' : 'py-1.5',
+          forkMenuOn && !isEffectivelyCollapsed ? 'px-2' : 'px-1',
+        ]"
       >
         <SidebarProfileMenu
           :is-collapsed="isEffectivelyCollapsed"
+          :menu-novo="forkMenuOn"
           @open-key-shortcut-modal="abrirAtalhos"
           @abriu-fora="closeMobileSidebar"
         />

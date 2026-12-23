@@ -219,6 +219,19 @@ describe('GuideSidebarEntry', () => {
       expect(botao.classes()).toContain('!text-white');
       wrapper.unmount();
     });
+
+    // #4067: branco cheio é o item da tela atual; colado em Configurações, o Guia não pode parecer selecionado.
+    it('no menu novo o botão fechado tem só o contorno, sem o branco cheio do item ativo', () => {
+      corDaMarca.value = '#0b1e3f';
+      const wrapper = montar({ menuNovo: true });
+      const botao = wrapper.get('[data-guia-abrir]');
+
+      expect(botao.classes()).not.toContain('!bg-white');
+      expect(botao.classes()).toEqual(
+        expect.arrayContaining(['!bg-transparent', '!text-white', 'ring-1'])
+      );
+      wrapper.unmount();
+    });
   });
 
   // #4067: colado em Configurações, o botão tem as mesmas medidas do item (ForkSidebarItem / ForkSidebarIcone).
