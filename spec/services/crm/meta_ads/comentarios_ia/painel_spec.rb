@@ -54,6 +54,84 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Painel do
                                private_available: true)
   end
 
+  describe 'a conversa no Direct (#4059)' do
+    def itens
+      described_class.new(account: account, alvo: alvo, fonte: fonte, conversation_access: ve_tudo, viewer: admin).payload[:to_see]
+                     .index_by { |item| item[:id] }
+    end
+
+    def mensagem(conversation, **atributos)
+      create(:message, { account: account, inbox: inbox, conversation: conversation, content: 'oi' }.merge(atributos))
+    end
+
+    it 'só está aberto nas 24 h depois da última mensagem da pessoa, mesmo com a janela de 7 dias ligada' do
+      allow(GlobalConfigService).to receive(:load).and_call_original
+      allow(GlobalConfigService).to receive(:load).with('ENABLE_INSTAGRAM_CHANNEL_HUMAN_AGENT', nil).and_return(true)
+      aberta = conversa(private_reply: nil)
+      fechada = conversa(private_reply: nil)
+      acao('1', 'to_you', conversation: aberta)
+      acao('2', 'to_you', conversation: fechada)
+      acao('3', 'to_you', conversation: conversa(private_reply: nil))
+      mensagem(aberta, message_type: :incoming, created_at: 2.hours.ago)
+      mensagem(fechada, message_type: :incoming, created_at: 30.hours.ago)
+
+      expect(itens.slice('1', '2', '3', '4').transform_values { |item| item[:direct_open] })
+        .to eq('1' => true, '2' => false, '3' => false, '4' => false)
+    end
+
+    it 'quem não vê a conversa não é levado ao Direct, mesmo com ele aberto' do
+      aberta = conversa(private_reply: nil)
+      acao('1', 'to_you', conversation: aberta)
+      mensagem(aberta, message_type: :incoming, created_at: 2.hours.ago)
+      sem_acesso = described_class.new(account: account, alvo: alvo, fonte: fonte, conversation_access: ->(_conversation) { false }, viewer: admin)
+
+      expect(sem_acesso.payload[:to_see].find { |item| item[:id] == '1' }).to include(conversation_path: nil, direct_open: false)
+    end
+
+    it 'quem a equipe respondeu por lá sai da lista; a nota, a mensagem que falhou e a de antes não contam' do
+      { '1' => { sender: admin }, '2' => { sender: admin, private: true }, '3' => { sender: admin, status: :failed },
+        '4' => { sender: admin, created_at: 2.days.ago } }.each do |id, atributos|
+        conversation = conversa(private_reply: nil)
+        acao(id, 'to_you', conversation: conversation, quando: 1.hour.ago)
+        mensagem(conversation, message_type: :outgoing, **atributos)
+      end
+
+      expect(itens.keys).to eq(%w[2 3 4 5])
+    end
+
+    it 'a resposta dada pelo aplicativo do Instagram também conta' do
+      conversation = conversa(private_reply: nil)
+      acao('1', 'to_you', conversation: conversation, quando: 1.hour.ago)
+      mensagem(conversation, message_type: :outgoing, sender: nil, content_attributes: { external_echo: true })
+
+      expect(itens).not_to have_key('1')
+    end
+
+    it 'sem saber se o privado saiu, a pessoa sai da lista quando a equipe abre a conversa depois da tentativa' do
+      antes = conversa(private_reply: true)
+      depois = conversa(private_reply: true)
+      reclamou = conversa(private_reply: nil)
+      acao('1', 'private_reply_unsure', conversation: antes, quando: 1.hour.ago)
+      acao('2', 'private_reply_unsure', conversation: depois, quando: 1.hour.ago)
+      acao('3', 'to_you', conversation: reclamou, quando: 1.hour.ago)
+      antes.update!(agent_last_seen_at: 2.hours.ago)
+      depois.update!(agent_last_seen_at: 1.minute.ago)
+      reclamou.update!(agent_last_seen_at: 1.minute.ago)
+
+      expect(itens.keys).to eq(%w[1 3 4 5])
+    end
+  end
+
+  it 'diz se a IA leu o comentário antigo e quando o dono pediu para ler os de antes' do
+    acao('5', 'ai_seen')
+    care.update!(read_old_at: Time.zone.parse('2026-12-23T12:00:00Z'))
+
+    payload = painel.payload
+
+    expect(payload[:to_see].to_h { |item| [item[:id], item[:read]] }).to include('4' => false, '5' => true)
+    expect(payload[:read_old_at]).to eq('2026-12-23T12:00:00Z')
+  end
+
   # #3489: o botão "Mandar o privado do agente".
   describe 'o privado do agente (#3489)' do
     before { allow(Crm::MetaAds::ComentariosIa::MandarPrivadoJob).to receive(:perform_later) }
@@ -776,6 +854,18 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Painel do
       expect(payload).to include(unanswered: 1, older: 1)
     end
 
+    # #4059: a régua do número no cartão de Seus posts é a da fila (QuemEspera).
+    it 'cada item diz se espera o dono agora: o antigo não, o lido sem pedir só no comentário não, o de antes não enquanto a IA lê' do
+      allow(fonte).to receive(:ler).and_return({ status: 'ready', linhas: [linha('1', dias: 3), linha('3', dias: 1), linha('4', dias: 9)],
+                                                 escondidas: [] })
+      acao('3', 'ai_seen')
+
+      expect(painel.payload[:to_see].to_h { |item| [item[:id], item[:waiting]] }).to eq('1' => true, '3' => true, '4' => false)
+      care.update!(modes: ['comment'], read_old_at: 1.minute.ago)
+      novo = described_class.new(account: account, alvo: alvo, fonte: fonte, conversation_access: ve_tudo, viewer: admin)
+      expect(novo.payload[:to_see].to_h { |item| [item[:id], item[:waiting]] }).to eq('1' => false, '3' => false, '4' => false)
+    end
+
     # #2519: nada some em silêncio. O evento pode não ter chegado (ou o job, morrido): sem nenhuma ação da IA em 10 min,
     # o comentário vem para o dono, com o selo de que a IA não o pegou.
     it 'chegou depois de ligar e a IA não fez nada em 10 min: fica com o dono (not_caught)' do
@@ -946,5 +1036,12 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Painel do
 
     expect(payload).to include(status: 'ready', network_status: { 'instagram' => 'ready', 'facebook' => 'needs_login' })
     expect(payload[:to_see].pluck(:id)).to eq(%w[1])
+  end
+
+  it 'comentários recentes que não deu para ler (#4059): a tela sabe, e quem não veio não é dado como apagado' do
+    allow(fonte).to receive(:ler).and_return({ status: 'ready', linhas: [linha('1', dias: 3)], escondidas: [], incompleta: 'failed' })
+
+    expect(painel.payload).to include(status: 'ready', unread_recent: 'failed', read_until: nil)
+    expect { painel.mandar_privado!('2') }.to raise_error(described_class::Error, 'meta_unavailable')
   end
 end

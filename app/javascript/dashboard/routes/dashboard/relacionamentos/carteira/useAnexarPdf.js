@@ -12,6 +12,10 @@
 // O arquivo que não é apólice e o que não deu para ler voltam ao começo com a
 // frase do que fazer; o que não deu para ler pode ser guardado sem leitura.
 // Guardar o que foi lido que falha também volta ao começo, com a frase.
+// #4066 — o PDF da renovação, o de outro segurado e o que tem o número de outro
+// seguro (`ficaParaConferir`) são guardados sem comparar nada: usar um campo
+// deles aqui gravaria uma apólice por cima da outra. O aviso fica no seguro, e a
+// gaveta o mostra.
 // Cada leitura é do seguro que a pediu: a resposta de um seguro nunca preenche
 // a tela de outro (`rodada`, que `comecar` troca).
 import { computed, ref, shallowRef } from 'vue';
@@ -83,8 +87,9 @@ export const useAnexarPdf = fonte => {
     return guardado;
   };
 
-  // Lê o PDF. Devolve o seguro quando nada mudou (o PDF já foi guardado); null
-  // quando a tela mostra o que mudou ou a frase do que fazer.
+  // Lê o PDF. Devolve o seguro quando nada mudou ou o PDF fica para conferir (ele
+  // já foi guardado); null quando a tela mostra o que mudou ou a frase do que
+  // fazer.
   const ler = async arquivo => {
     if (!conferir(arquivo)) return null;
     etapa.value = ETAPAS.LENDO;
@@ -103,7 +108,7 @@ export const useAnexarPdf = fonte => {
     }
     if (minhaRodada !== rodada) return null;
     leitura.value = lida;
-    if (!leitura.value.mudancas.length) return guardarLido([]);
+    if (lida.ficaParaConferir || !lida.mudancas.length) return guardarLido([]);
     escolhidos.value = leitura.value.mudancas
       .filter(mudanca => mudanca.usar)
       .map(mudanca => mudanca.campo);

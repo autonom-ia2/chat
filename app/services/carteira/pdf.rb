@@ -18,10 +18,13 @@ class Carteira::Pdf
   LIMITE_PADRAO_MB = 40
   # O Guia não guarda nem tira PDF por ninguém, nem recebe o link do arquivo (`Guide::Acoes::SO_NA_TELA`): envio de
   # arquivo só se faz na tela, e o link assinado não entra em conversa com IA. A leitura do PDF (E6) também: ela recebe
-  # o arquivo e devolve o que está escrito na apólice. E trazer seguros por PDF é envio de arquivos.
+  # o arquivo e devolve o que está escrito na apólice. E trazer seguros por PDF é envio de arquivos. Conferir o PDF diferente
+  # do cadastro (#4066) é decisão de quem está vendo os dois.
   SO_NA_TELA_DO_GUIA = %w[POST DELETE GET].to_h { |verbo| ["#{verbo} relacionamentos/seguros/:id/pdf", 'seguro_pdf'] }.merge(
     'POST relacionamentos/seguros/:id/pdf/leitura' => 'seguro_pdf',
     'GET relacionamentos/seguros/:id/pdf/leitura/:leitura_id' => 'seguro_pdf',
+    'POST relacionamentos/seguros/:id/pdf/conferencia' => 'seguro_pdf',
+    'DELETE relacionamentos/seguros/:id/pdf/conferencia' => 'seguro_pdf',
     'POST relacionamentos/trazer/seguros/leituras' => 'seguros_por_pdf',
     'POST relacionamentos/trazer/seguros/leituras/:id/trazer' => 'seguros_por_pdf',
     'POST relacionamentos/trazer/seguros/leituras/:id/desfazer' => 'seguros_por_pdf',
@@ -60,6 +63,7 @@ class Carteira::Pdf
       # Atribuir e salvar com `save!`: o `attach` devolve nulo em silêncio quando a apólice não salva.
       @apolice.pdf = { io: arquivo.tempfile, filename: "apolice-#{@apolice.id}.pdf", content_type: TIPO, identify: false }
       @apolice.save!
+      Carteira::Coberturas.esquecer(@apolice)
       anotar(ANEXADO)
     end
     @apolice

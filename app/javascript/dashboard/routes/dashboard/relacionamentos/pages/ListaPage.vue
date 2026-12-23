@@ -86,6 +86,7 @@ import {
 } from '../lista/ordens';
 import { textosDasFaixas } from '../lista/textosDasFaixas';
 import { useOrdemGuardada } from '../lista/useOrdemGuardada';
+import { useContaMudou } from 'dashboard/components/autonomia/guide/contaMudou';
 import { usePessoaNaGaveta } from '../lista/usePessoaNaGaveta';
 import { useCamposDaConta } from '../ficha/useCamposDaConta';
 import { useDevolverEtiquetas } from '../lista/useDevolverEtiquetas';
@@ -634,6 +635,11 @@ watch(
 );
 onMounted(() => {
   if (naMeusGrupos.value) meusGrupos.entrar();
+});
+// O Guia mudou alguém: a lista se relê com a mesma busca, filtros e marcados.
+useContaMudou(['contacts', 'companies', 'relacionamentos', 'crm'], () => {
+  if (naAbaDeSeguros.value || route.name !== ROTA_DA_LISTA) return false;
+  return lista.atualizar();
 });
 watch(naAbaDeSeguros, estaNela => {
   if (!estaNela) lista.recarregar();

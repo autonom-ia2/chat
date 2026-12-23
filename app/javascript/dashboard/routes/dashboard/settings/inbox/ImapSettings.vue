@@ -8,6 +8,7 @@ import Checkbox from 'dashboard/components-next/checkbox/Checkbox.vue';
 import NextButton from 'dashboard/components-next/button/Button.vue';
 import SingleSelectDropdown from './components/SingleSelectDropdown.vue';
 import { FEATURE_FLAGS } from 'dashboard/featureFlags';
+import { criarManterDigitado } from 'dashboard/helper/manterDigitado';
 
 export default {
   components: {
@@ -23,7 +24,7 @@ export default {
     },
   },
   setup() {
-    return { v$: useVuelidate() };
+    return { v$: useVuelidate(), manterDigitado: criarManterDigitado() };
   },
   data() {
     return {
@@ -80,13 +81,16 @@ export default {
         imap_enable_ssl,
         imap_authentication,
       } = this.inbox;
-      this.isIMAPEnabled = imap_enabled;
-      this.address = imap_address;
-      this.port = imap_port;
-      this.login = imap_login;
-      this.password = imap_password;
-      this.isSSLEnabled = imap_enable_ssl;
-      this.authMechanism = imap_authentication || 'plain';
+      const doServidor = {
+        isIMAPEnabled: imap_enabled,
+        address: imap_address,
+        port: imap_port,
+        login: imap_login,
+        password: imap_password,
+        isSSLEnabled: imap_enable_ssl,
+        authMechanism: imap_authentication || 'plain',
+      };
+      Object.assign(this, this.manterDigitado(doServidor, this, this.inbox.id));
     },
     async updateInbox() {
       try {

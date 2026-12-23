@@ -1,7 +1,10 @@
 <script setup>
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { useRoute } from 'vue-router';
+import { useVersaoDaTela } from 'dashboard/components/autonomia/guide/telaGuardada';
 import SettingsHeader from './SettingsHeader.vue';
+
 const props = defineProps({
   headerTitle: { type: String, default: '' },
   icon: { type: String, default: '' },
@@ -11,6 +14,11 @@ const props = defineProps({
 });
 
 const { t } = useI18n();
+const route = useRoute();
+const versaoDaTela = useVersaoDaTela();
+const chaveDaTela = computed(
+  () => `${route.fullPath}|${versaoDaTela(route.path)}`
+);
 
 const showSettingsHeader = computed(
   () => props.headerTitle || props.icon || props.showBackButton
@@ -29,9 +37,9 @@ const showSettingsHeader = computed(
     />
 
     <router-view v-slot="{ Component }" class="px-4 overflow-hidden">
-      <component :is="Component" v-if="!keepAlive" :key="$route.fullPath" />
+      <component :is="Component" v-if="!keepAlive" :key="chaveDaTela" />
       <keep-alive v-else>
-        <component :is="Component" :key="$route.fullPath" />
+        <component :is="Component" :key="chaveDaTela" />
       </keep-alive>
     </router-view>
   </div>

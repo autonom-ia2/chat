@@ -1,6 +1,7 @@
 <script setup>
 import { computed } from 'vue';
 import { useRoute } from 'vue-router';
+import { useVersaoDaTela } from 'dashboard/components/autonomia/guide/telaGuardada';
 
 defineProps({
   keepAlive: {
@@ -10,12 +11,14 @@ defineProps({
 });
 
 const route = useRoute();
+const versaoDaTela = useVersaoDaTela();
 
 // Routes that read or clear their own query params opt out of
 // query-keyed remounts, else every query change rebuilds the page.
-const routeKey = computed(() =>
-  route.meta.reuseOnQueryChange ? route.path : route.fullPath
-);
+const routeKey = computed(() => {
+  const endereco = route.meta.reuseOnQueryChange ? route.path : route.fullPath;
+  return `${endereco}|${versaoDaTela(route.path)}`;
+});
 </script>
 
 <template>

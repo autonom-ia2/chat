@@ -6,7 +6,11 @@ import ApiClient from '../ApiClient';
 // pessoas faz para pôr o selo de seguro ao lado de cada nome.
 describe('#RelacionamentosSegurosAPI', () => {
   const originalAxios = window.axios;
-  const axiosMock = { get: vi.fn(() => Promise.resolve()) };
+  const axiosMock = {
+    get: vi.fn(() => Promise.resolve()),
+    post: vi.fn(() => Promise.resolve()),
+    delete: vi.fn(() => Promise.resolve()),
+  };
   const BASE = '/api/v1/accounts/85/relacionamentos';
 
   beforeEach(() => {
@@ -31,6 +35,21 @@ describe('#RelacionamentosSegurosAPI', () => {
       `${BASE}/seguros/resumo_por_dono`,
       { params: { pessoa_ids: [7, 8, 9] } }
     );
+  });
+
+  // #4066 — a `versao` do aviso vai nos dois, sempre no corpo.
+  it('confere o PDF e desfaz com a versão do aviso', () => {
+    seguros.conferirPdf(7, { usar: 'pdf', versao: 'v1' });
+    seguros.desfazerConferencia(7, 'v1');
+
+    const endereco = `${BASE}/seguros/7/pdf/conferencia`;
+    expect(axiosMock.post).toHaveBeenCalledWith(endereco, {
+      usar: 'pdf',
+      versao: 'v1',
+    });
+    expect(axiosMock.delete).toHaveBeenCalledWith(endereco, {
+      data: { versao: 'v1' },
+    });
   });
 
   // O servidor só aceita a lista como `pessoa_ids[]=7&pessoa_ids[]=8`: é como

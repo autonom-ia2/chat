@@ -1,6 +1,7 @@
 <script setup>
 import { computed, onMounted, ref, useId, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { criarManterDigitado } from 'dashboard/helper/manterDigitado';
 import NextButton from 'dashboard/components-next/button/Button.vue';
 import ChoiceSelect from 'dashboard/components-next/choice-select/ChoiceSelect.vue';
 import {
@@ -35,12 +36,18 @@ const {
 
 const selected = ref(SEM_PAGINA);
 
+const manterDigitado = criarManterDigitado();
 const selectedPage = computed(() => paginaDe(selected.value));
 
 watch(
   () => props.agent,
   agent => {
-    selected.value = idDaPagina(agent?.config?.booking_page_id);
+    const doServidor = { pagina: idDaPagina(agent?.config?.booking_page_id) };
+    selected.value = manterDigitado(
+      doServidor,
+      { pagina: selected.value },
+      agent?.id
+    ).pagina;
   },
   { immediate: true }
 );

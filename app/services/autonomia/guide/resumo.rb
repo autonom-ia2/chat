@@ -39,11 +39,6 @@ class Autonomia::Guide::Resumo
   # texto dela, com folga para os números.
   MARGEM_DA_NOTA = 250
 
-  # Como cada recurso chama o total dele. Eram só `count` e `all_count`, e com
-  # isso artigos, portais e mais seis telas diziam "não sei quantos" com o
-  # número na mão — a plataforma informava, e eu não entendia a palavra.
-  CHAVES_DE_TOTAL = %w[count all_count total_count articles_count portals_count].freeze
-
   # Segredo NUNCA sai daqui, em lista ou em item.
   #
   # O corte deste arquivo é por forma, e segredo é justamente o caso em que a
@@ -60,10 +55,12 @@ class Autonomia::Guide::Resumo
     pin qr
   ].freeze
 
-  def initialize(corpo:, campos: nil, teto: MAX_TEXTO)
+  # `filtros`: os parâmetros da leitura, para o total ser o do recorte pedido (`TotalDaLeitura`).
+  def initialize(corpo:, campos: nil, teto: MAX_TEXTO, filtros: {})
     @corpo = corpo
     @campos = campos
     @teto = teto
+    @filtros = filtros
   end
 
   def texto
@@ -72,10 +69,11 @@ class Autonomia::Guide::Resumo
 
   # A lista inteira e o total que a plataforma informou, sem corte e sem segredo (#936): a tarefa
   # longa precisa do id e dos campos de cada item, não de um texto para o modelo ler.
-  def self.lista_e_total(dados)
+  def self.lista_e_total(dados, filtros: {})
     resumo = new(corpo: nil)
     lista = resumo.send(:lista_de, dados)
-    [lista.is_a?(Array) ? resumo.send(:sem_segredos, lista) : nil, resumo.send(:total_de, dados)]
+    lista = nil unless lista.is_a?(Array)
+    [lista && resumo.send(:sem_segredos, lista), ::Autonomia::Guide::TotalDaLeitura.new(dados, filtros: filtros, vieram: lista&.size).valor]
   end
 
   private
@@ -106,7 +104,9 @@ class Autonomia::Guide::Resumo
     catalogo ||= campos_inexistentes(limpos, campos)
     mostrados = cabem(escolhidos(limpos, campos), teto - catalogo.to_s.length - MARGEM_DA_NOTA)
 
-    "#{JSON.generate(mostrados)}#{quantos(mostrados.size, lista.size, total_de(dados))}#{catalogo}"
+    total = ::Autonomia::Guide::TotalDaLeitura.new(dados, filtros: @filtros, vieram: lista.size)
+
+    "#{JSON.generate(mostrados)}#{quantos(mostrados.size, lista.size, total)}#{catalogo}"
   end
 
   # Com `campos`, o que foi pedido; sem, o que identifica o item.
@@ -180,22 +180,6 @@ class Autonomia::Guide::Resumo
 
   def uma_lista_embrulhada?(interno)
     interno.is_a?(Hash) && interno.size == 1 && interno.values.first.is_a?(Array)
-  end
-
-  # Quando a plataforma informa o total, ele sobrevive ao corte da amostra.
-  #
-  # Procura no mesmo nível em que a lista foi encontrada, não só no topo: em
-  # notificações e conversas o `meta` mora dentro de `data`, e eu estava jogando
-  # fora um total que a plataforma tinha dado. E a chave nem sempre é `count` —
-  # conversas chamam de `all_count`.
-  def total_de(dados)
-    return nil unless dados.is_a?(Hash)
-
-    meta = dados['meta']
-    return CHAVES_DE_TOTAL.filter_map { |chave| meta[chave] }.first if meta.is_a?(Hash)
-
-    interno = dados['payload'] || dados['data']
-    interno.is_a?(Hash) ? total_de(interno) : nil
   end
 
   # Numa LISTA o que importa é distinguir um item do outro; o detalhe de um item
@@ -358,22 +342,28 @@ class Autonomia::Guide::Resumo
   # o tamanho da página. Usar o nosso teto de itens como sinal de "veio inteira"
   # era um proxy errado: subi o teto de 25 para 100 e o aviso sumiu sozinho,
   # fazendo o Guia entregar 25 de 30 avaliações como se fossem todas.
-  def quantos(mostrados, na_pagina, total)
+  def quantos(mostrados, na_pagina, leitura)
+    total = leitura.valor
     # Total e corte NUNCA se excluem. A versão anterior devolvia o total e
     # engolia o aviso: com 25 conversas na conta e 18 cabendo, o modelo ouvia
     # "total: 25", listava 18 e ninguém sabia das outras 7. É o defeito original
     # — contar a amostra — voltando por outra porta.
     cortou = mostrados < na_pagina
     if total.present?
-      return " [NOTA INTERNA, não repita: são #{total} no total desta conta.]" unless cortou
+      return " [NOTA INTERNA, não repita: são #{total} no total, com os filtros desta leitura.]" unless cortou
 
-      return " [NOTA INTERNA, não repita: são #{total} no total, e só #{mostrados} couberam nesta " \
+      return " [NOTA INTERNA, não repita: são #{total} no total, com os filtros desta leitura, e só #{mostrados} couberam nesta " \
              'lista. Diga o total e que está mostrando uma parte.]'
     end
 
     if cortou
       return " [NOTA INTERNA, não repita: vieram #{na_pagina} e mostrei #{mostrados}; o resto ficou " \
              'de fora. NÃO afirme um total.]'
+    end
+
+    if leitura.tem_mais?
+      return " [NOTA INTERNA, não repita: vieram #{mostrados} nesta página e existem mais. NÃO afirme um total; " \
+             'para ver o resto, leia a página seguinte com `page`.]'
     end
 
     # Aqui a lista veio inteira do jeito que a plataforma entregou, e ela não

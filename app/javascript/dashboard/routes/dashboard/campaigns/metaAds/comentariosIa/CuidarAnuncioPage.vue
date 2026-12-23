@@ -5,7 +5,6 @@ import { useI18n } from 'vue-i18n';
 import { usePermissionGranted } from 'dashboard/composables/useCanManage';
 import { useAccount } from 'dashboard/composables/useAccount';
 import { FEATURE_FLAGS } from 'dashboard/featureFlags';
-import { frontendURL } from 'dashboard/helper/URLHelper';
 import { lerGestao } from '../gestaoDoAnuncio';
 import CuidarComentarios from './CuidarComentarios.vue';
 
@@ -38,8 +37,15 @@ const cabecalho = computed(() => {
   return text ? { image_url: null, text } : null;
 });
 
-const caixa = inboxId =>
-  frontendURL(`accounts/${route.params.accountId}/inbox/${inboxId}`);
+// #4059: a rede cuja flag dos comentários está ligada responde daqui; nas outras, "Responder" abre a rede.
+const redesQueRespondem = computed(() =>
+  [
+    ['instagram', FEATURE_FLAGS.META_ADS_COMENTARIOS_INSTAGRAM],
+    ['facebook', FEATURE_FLAGS.META_ADS_COMENTARIOS_FACEBOOK],
+  ]
+    .filter(([, flag]) => isCloudFeatureEnabled(flag))
+    .map(([rede]) => rede)
+);
 
 // #2479: aberto pelo "Criar agente" de Agentes (?de=agentes), volta para Agentes.
 const { t } = useI18n();
@@ -58,19 +64,6 @@ const paraAgentes = () => ({
 });
 const voltar = () =>
   router.push(deAgentes.value ? paraAgentes() : paraOAnuncio());
-// #4039: o anúncio abre na aba da rede certa, já no comentário que a pessoa tocou.
-const responder = ({ id, network, responder: escrever }) => {
-  const destino = paraOAnuncio();
-  router.push({
-    ...destino,
-    query: {
-      ...destino.query,
-      comentario: id,
-      rede: network,
-      ...(escrever && { responder: '1' }),
-    },
-  });
-};
 </script>
 
 <template>
@@ -79,7 +72,7 @@ const responder = ({ id, network, responder: escrever }) => {
     class="flex h-full w-full min-w-0 flex-col overflow-y-auto bg-n-slate-2"
   >
     <div
-      class="mx-auto flex w-full max-w-3xl flex-col gap-5 p-4 pb-24 sm:p-5 lg:p-8"
+      class="mx-auto flex w-full max-w-5xl flex-col gap-4 px-4 pb-24 pt-2 md:gap-6 md:px-8 md:pb-8 md:pt-6"
     >
       <CuidarComentarios
         :target="target"
@@ -87,9 +80,8 @@ const responder = ({ id, network, responder: escrever }) => {
         origin="anuncio"
         :back-label="voltarLabel"
         :can-manage="canManage"
-        :inbox-path-of="caixa"
+        :redes-que-respondem="redesQueRespondem"
         @back="voltar"
-        @reply="responder"
       />
     </div>
   </section>

@@ -31,6 +31,9 @@ class Autonomia::Guide::RevisaoJob < ApplicationJob
     travou = Redis::LockManager.new.with_lock("autonomia:guide:revisao:#{revisao.id}", TRAVA.to_i) { rodar(revisao.reload) }
     # Ocupada e sem batimento recente: a outra cadeia morreu segurando a trava. Tenta de novo quando ela vencer.
     self.class.set(wait: NA_FILA).perform_later(revisao.id) if !travou && sem_batimento?(revisao.reload)
+  rescue ActiveRecord::RecordNotFound
+    # A pessoa apagou a revisão no meio: nada a continuar, só devolver a vaga.
+    SEMAFORO.sair(revisao)
   end
 
   private
@@ -66,6 +69,8 @@ class Autonomia::Guide::RevisaoJob < ApplicationJob
 
   # Só a classe e onde: a mensagem do erro pode trazer texto da conversa.
   def falhar(revisao, erro)
+    return SEMAFORO.sair(revisao) unless REVISAO.exists?(revisao.id)
+
     rastro = Array(erro.backtrace).first(5).join("\n")
     Rails.logger.error("[autonomia][guide][revisao] revisao=#{revisao.id} #{erro.class}\n#{rastro}")
     revisao.mudar!(REVISAO::ANDANDO, REVISAO::FALHOU, motivo: 'erro')

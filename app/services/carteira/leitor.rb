@@ -62,8 +62,11 @@ class Carteira::Leitor
     Resultado.recusado(Resultado::DESLIGADA)
   rescue Campos::SemIa
     nao_deu(:sem_ia, paginas)
-  rescue Campos::Falhou
+  rescue Campos::FalhouPago
     nao_deu(:modelo_falhou, paginas, enviadas: paginas.escolhidas)
+  rescue Campos::Falhou
+    # Sem crédito, chave recusada ou IA fora do ar: nada foi cobrado, e dá para tentar de novo depois.
+    nao_deu(:ia_fora_do_ar, paginas, enviadas: paginas.escolhidas)
   end
 
   private

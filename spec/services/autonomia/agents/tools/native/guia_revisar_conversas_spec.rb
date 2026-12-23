@@ -73,6 +73,58 @@ RSpec.describe Autonomia::Agents::Tools::Native::GuiaRevisarConversas do
     expect(chamar({ 'acao' => 'parar' })).to include('Não há revisão')
   end
 
+  describe 'apagar (#4085)' do
+    def guardada(titulo, quem: admin, status: 'concluida')
+      Autonomia::Guide::Revisao.create!(account: account, user: quem, status: status, titulo: titulo, pedido: 'Por quê',
+                                        selecao: {}, ids: [1], limite: 300, batimento_em: Time.current)
+    end
+
+    it 'apaga a única que houver, e diz qual', :aggregate_failures do
+      guardada('Notas baixas')
+
+      expect(chamar({ 'acao' => 'apagar' })).to include('Apaguei', 'Notas baixas')
+      expect(Autonomia::Guide::Revisao.count).to eq(0)
+      expect(chamar({ 'acao' => 'apagar' })).to include('Não há revisão guardada')
+    end
+
+    it 'com mais de uma, devolve a lista sem apagar, e apaga a escolhida', :aggregate_failures do
+      primeira = guardada('Primeira')
+      segunda = guardada('Segunda')
+
+      expect(chamar({ 'acao' => 'apagar' })).to include("id #{primeira.id}", "id #{segunda.id}")
+      expect(Autonomia::Guide::Revisao.count).to eq(2)
+
+      chamar({ 'acao' => 'apagar', 'revisao' => primeira.id.to_s })
+      expect(Autonomia::Guide::Revisao.pluck(:id)).to eq([segunda.id])
+    end
+
+    it 'a lista traz todas, até a mais antiga' do
+      antiga = guardada('A mais antiga')
+      22.times { |numero| guardada("Revisão #{numero}") }
+
+      expect(chamar({ 'acao' => 'apagar' })).to include("id #{antiga.id}: \"A mais antiga\"")
+    end
+
+    it 'todas: só as da própria pessoa', :aggregate_failures do
+      de_outra = guardada('De outra pessoa', quem: create(:user, account: account, role: :administrator))
+      guardada('Uma')
+      guardada('Duas')
+
+      expect(chamar({ 'acao' => 'apagar', 'revisao' => de_outra.id.to_s })).to include('Não achei')
+      chamar({ 'acao' => 'apagar', 'revisao' => 'todas' })
+      expect(Autonomia::Guide::Revisao.pluck(:id)).to eq([de_outra.id])
+    end
+
+    it 'apaga também a que está lendo e devolve a vaga dela', :aggregate_failures do
+      andando = guardada('Lendo', status: 'rodando')
+      allow(Autonomia::Guide::Revisoes::Semaforo).to receive(:sair)
+
+      chamar({ 'acao' => 'apagar' })
+      expect(Autonomia::Guide::Revisoes::Semaforo).to have_received(:sair).with(andando)
+      expect(Autonomia::Guide::Revisao.count).to eq(0)
+    end
+  end
+
   it 'devolve a recusa do filtro ao modelo' do
     expect(chamar({ 'de' => 'semana passada', 'ate' => '2026-11-23' })).to include('AAAA-MM-DD')
   end

@@ -7,6 +7,7 @@ import CrmKanbanAPI from 'dashboard/api/crmKanban';
 import { useI18n } from 'vue-i18n';
 import { useAlert } from 'dashboard/composables';
 import { useEmitter } from 'dashboard/composables/emitter';
+import { useContaMudou } from 'dashboard/components/autonomia/guide/contaMudou';
 import { useMapGetter, useStore } from 'dashboard/composables/store';
 import { useNomeDaEtiqueta } from 'dashboard/composables/useNomeDaEtiqueta';
 import { defaultFilters } from 'dashboard/store/modules/crmKanban';
@@ -2603,6 +2604,18 @@ const carregarEtapasDoFunil = id =>
   store.dispatch('crmKanban/fetchPipelineStages', id);
 
 useEmitter(BUS_EVENTS.WEBSOCKET_RECONNECT_COMPLETED, handleRealtimeConnected);
+// O Guia mexeu no funil: relê o quadro sem perder filtro nem card aberto. As
+// gavetas de ajuste copiam o que mostram, então com uma aberta a tela é refeita.
+useContaMudou(['crm'], () => {
+  if (
+    showPipelineDrawer.value ||
+    showInboxSettingsDrawer.value ||
+    showBookingProfilesDrawer.value
+  )
+    return false;
+  refreshData();
+  return true;
+});
 useEmitter(BUS_EVENTS.CRM_BOARD_REFETCH, handleServerFilterRefetch);
 // Com o quadro já aberto, a URL com `card_id` não reabre um card que já passou
 // por ela; o alerta do agendamento pede a abertura por aqui (#1291).

@@ -3,6 +3,7 @@ import { computed, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
 import { useAlert } from 'dashboard/composables';
+import { useContaMudou } from 'dashboard/components/autonomia/guide/contaMudou';
 import { useMapGetter } from 'dashboard/composables/store';
 import { useCanManage } from 'dashboard/composables/useCanManage';
 import AutomationAPI from 'dashboard/api/automation';
@@ -90,6 +91,11 @@ const carregar = async () => {
 
 onMounted(() => {
   carregarNomes();
+  carregar();
+  if (motorId.value) motor.carregar();
+});
+// A conversa com o Guia mora nesta tela: ela se relê sem recomeçar a conversa.
+useContaMudou(['automation_rules', 'autonomia/automacoes'], () => {
   carregar();
   if (motorId.value) motor.carregar();
 });

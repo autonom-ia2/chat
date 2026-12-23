@@ -3,6 +3,7 @@ import { computed, onMounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
 import { useAlert } from 'dashboard/composables';
+import { useContaMudou } from 'dashboard/components/autonomia/guide/contaMudou';
 import { useCanManage } from 'dashboard/composables/useCanManage';
 import { useMapGetter } from 'dashboard/composables/store';
 import AutomationAPI from 'dashboard/api/automation';
@@ -99,6 +100,7 @@ const carregar = async () => {
   lerNomesDosFunis();
 };
 
+useContaMudou(['automation_rules', 'autonomia/automacoes'], carregar);
 onMounted(() => {
   carregarNomes();
   carregar();
