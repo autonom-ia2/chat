@@ -19,9 +19,7 @@ const props = defineProps({
 });
 const emit = defineEmits(['ligar', 'desligar', 'modoManual', 'mudarAntes']);
 
-// No celular, a faixa presa começa depois do botão do menu (ps-20, #2477).
-const PRESO =
-  'sticky bottom-0 z-10 py-4 border-t border-n-weak bg-n-surface-1 max-md:ps-20';
+const PRESO = 'sticky bottom-0 z-10 py-4 border-t border-n-weak bg-n-surface-1';
 
 const { t } = useI18n();
 const { catalogo, carregarCatalogo } = useCatalogo();
@@ -169,7 +167,7 @@ watch(
     </p>
 
     <Button
-      v-if="ligarAVista"
+      v-if="ligarAVista && podeMudar && !automacao.ativa"
       data-mudar-antes
       :label="$t('AUTOMACOES.CONVERSA.MUDAR_ANTES')"
       icon="i-lucide-message-circle"
@@ -179,7 +177,7 @@ watch(
       @click="emit('mudarAntes')"
     />
     <Button
-      v-else
+      v-else-if="!ligarAVista"
       data-modo-manual
       :label="$t('AUTOMACOES.CONVERSA.MODO_MANUAL')"
       icon="i-lucide-sliders-horizontal"

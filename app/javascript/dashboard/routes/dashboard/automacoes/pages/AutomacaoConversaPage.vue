@@ -356,7 +356,8 @@ const mudarLigada = async ligar => {
   <section class="flex flex-col w-full h-full overflow-hidden bg-n-surface-1">
     <main class="flex-1 overflow-y-auto">
       <div
-        class="flex flex-col w-full gap-7 px-5 py-6 mx-auto max-w-7xl md:px-8 md:py-8"
+        class="flex flex-col w-full gap-7 px-5 py-6 mx-auto md:px-8 md:py-8"
+        :class="soLigar ? 'max-w-3xl' : 'max-w-7xl'"
       >
         <header class="flex flex-col gap-4">
           <button
@@ -377,17 +378,19 @@ const mudarLigada = async ligar => {
             >
               {{ titulo }}
             </h1>
-            <AutomacaoEtapas :atual="etapa" :concluida="etapa === 3" />
+            <AutomacaoEtapas
+              v-if="!soLigar"
+              :atual="etapa"
+              :concluida="etapa === 3"
+            />
           </div>
         </header>
 
         <div
           class="grid gap-7 items-start"
-          :class="
-            soLigar
-              ? 'w-full max-w-2xl mx-auto'
-              : 'lg:grid-cols-[minmax(0,1fr)_minmax(0,27rem)]'
-          "
+          :class="{
+            'lg:grid-cols-[minmax(0,1fr)_minmax(0,27rem)]': !soLigar,
+          }"
         >
           <div v-if="!soLigar" class="flex flex-col min-w-0 gap-3">
             <div
