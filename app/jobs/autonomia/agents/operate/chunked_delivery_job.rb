@@ -180,6 +180,7 @@ module Autonomia
         # registro do aviso, agora que a fala de fato começou a sair.
         def primeiro_pedaco(agent, conversation, meta, posted)
           log_replied(agent, conversation, meta, posted)
+          ::Autonomia::Agents::Operate::MarcacaoNoStory.gravar_do_meta(conversation, meta) # #4011
           aviso = meta[::Autonomia::Agents::AgenteSoInforma::META]
           return unless aviso
 

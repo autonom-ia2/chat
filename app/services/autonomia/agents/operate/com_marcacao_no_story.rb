@@ -13,7 +13,7 @@ module Autonomia::Agents::Operate::ComMarcacaoNoStory
   def marcacao
     return @marcacao if defined?(@marcacao)
 
-    @marcacao = ::Autonomia::Agents::Operate::MarcacaoNoStory.do_turno(delivery: delivery, recentes: recent_messages)
+    @marcacao = ::Autonomia::Agents::Operate::MarcacaoNoStory.do_turno(delivery: delivery, mensagens: current_turn_incoming)
   end
 
   # Com o que o leitor de mídia abriu: só vale depois de `media`.
@@ -70,8 +70,10 @@ module Autonomia::Agents::Operate::ComMarcacaoNoStory
 
     ::Autonomia::Agents::Operate::EventLogger.replied(agent: @agent, conversation: @conversation, result: result, message: outcome.message,
                                                       metadata: metadata_do_turno)
-    return unless passou
+    registrar_a_passagem(result) if passou
+  end
 
+  def registrar_a_passagem(result)
     ::Autonomia::Agents::Operate::EventLogger.handed_off(agent: @agent, conversation: @conversation, result: result)
     ::Autonomia::Agents::NotaDoEncaminhamento.postar(@conversation)
   end
@@ -88,24 +90,39 @@ module Autonomia::Agents::Operate::ComMarcacaoNoStory
   end
 
   # Depois da fala. A que não saiu porque a equipe respondeu, ou porque a pessoa escreveu de novo, não deixa marca: o próximo turno
-  # lê a marcação outra vez.
+  # lê a marcação outra vez. Na entrega em pedaços, a marca é gravada com o 1º deles (`MarcacaoNoStory.gravar_do_meta`).
   def marcacao_respondida(result, outcome)
     return if marcacao.nil? || outcome.status != :replied
 
     nota_da_marcacao(chamou_a_equipe: result.handoff[:should])
-    guardar_a_marcacao
+    guardar_a_marcacao unless cadeia_agendada?
   end
 
-  # O turno calou. O sinal de silêncio ou a resposta vazia não escondem uma reclamação: a conversa passa para a equipe sem fala.
+  # O turno calou. O sinal de silêncio ou a resposta vazia não escondem uma reclamação: a conversa passa para a equipe sem fala. Calar
+  # não é agradecer: fora da repetida e da reclamação, a marcação fica sem valor.
   def marcacao_sem_fala(result, motivo)
     return if marcacao.nil? || outro_responde?
-    return nota_da_marcacao(falhou: true) if motivo == 'ia_falhou'
 
-    passar_a_conversa(result) if marcacao.reclamacao?
-    nota_da_marcacao
-    guardar_a_marcacao unless self.class::SILENCIOS_DE_FALHA.include?(motivo)
+    passar_sem_fala(result) if marcacao.reclamacao?
+    nota_da_marcacao(falhou: ia_falhou?(result))
+    guardar_a_marcacao if marcacao.reclamacao? || motivo == 'marcacao_repetida'
   rescue StandardError => e
     marcacao_falhou(e)
+  end
+
+  # O Answerer não levanta o erro da IA: devolve um resultado sem fala, com o erro nele.
+  def ia_falhou?(result)
+    result.nil? || result.error.present?
+  end
+
+  # Se a passagem falhar, a nota sai do mesmo jeito.
+  def passar_sem_fala(result)
+    passou = false
+    @conversation.with_lock { passou = passar_a_reclamacao! unless outro_responde? }
+    registrar_a_passagem(result) if passou
+  rescue StandardError => e
+    marcacao_falhou(e)
+    @conversation.reload
   end
 
   # Uma pessoa da equipe, outro agente ou o turno da mensagem nova: a marcação é de quem responder.

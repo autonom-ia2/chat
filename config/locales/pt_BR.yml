@@ -500,10 +500,10 @@ pt_BR:
         waiting_note: '%{name} é uma pessoa próxima de %{owner}, então não respondi. Quem puder, responda por aqui.'
         waiting_note_without_owner: '%{name} é uma pessoa próxima, então não respondi. Quem puder, responda por aqui.'
       story_mention:
-        complaint_note: 'Este story parece uma reclamação. É urgente. Abra antes que ele saia do ar e responda por aqui.'
-        unsure_note: 'Não sei se este story é elogio ou reclamação. Abra antes que ele saia do ar. Se for reclamação, responda por aqui.'
-        with_message_note: '%{name} espera uma resposta da equipe. Veja o story antes que ele saia do ar e responda por aqui.'
-        not_seen_note: 'Não consegui ver este story. Pode ser elogio ou reclamação. Abra antes que ele saia do ar. Se for reclamação, responda por aqui.'
+        complaint_note: 'Este story parece uma reclamação. É urgente. Veja o story, se ainda abrir, e responda por aqui.'
+        unsure_note: 'Não sei se este story é elogio ou reclamação. Abra logo. Se for reclamação ou não abrir mais, fale com a pessoa por aqui.'
+        with_message_note: '%{name} espera uma resposta da equipe. Veja o story, se ainda abrir, e responda por aqui.'
+        not_seen_note: 'Não consegui ver este story. Pode ser elogio ou reclamação. Abra logo. Se for reclamação ou não abrir mais, fale com a pessoa por aqui.'
       whatsapp:
         list_button_label: 'Escolha um item'
         call_permission_request_body: 'Gostaríamos de ligar para você em relação à sua conversa.'

@@ -98,6 +98,64 @@ RSpec.describe Autonomia::Agents::Operate::Responder do
     expect(valor_de(mencao)).to be_nil
   end
 
+  it 'elogio calado pela instrução não conta como agradecimento do dia', :aggregate_failures do
+    resposta[:reply] = described_class::SILENCE_TOKEN
+    calada = marca
+    responder(calada)
+    expect(valor_de(calada)).to be_nil
+
+    resposta[:reply] = 'Obrigada por marcar a gente!'
+    responder(marca)
+
+    expect(publicas).to eq(['Obrigada por marcar a gente!'])
+  end
+
+  it 'na entrega em pedaços, a marca só entra quando o primeiro sai', :aggregate_failures do
+    mencao = marca
+    with_modified_env(AI_HUMANIZE_DELIVERY: 'true') do
+      responder(mencao)
+      expect(publicas).to be_empty
+      expect(valor_de(mencao)).to be_nil
+
+      perform_enqueued_jobs(only: Autonomia::Agents::Operate::ChunkedDeliveryJob)
+    end
+
+    expect(publicas).to eq(['Obrigada por marcar a gente!'])
+    expect(valor_de(mencao)).to eq('elogio')
+  end
+
+  it 'a marcação que a pessoa apagou no Instagram não é tratada', :aggregate_failures do
+    apagada = marca
+    apagada.attachments.destroy_all
+    apagada.update!(content: 'Esta mensagem foi apagada', deleted: true)
+
+    responder(escreve('Oi'))
+
+    expect(contexto).not_to include(regras::ABERTURA)
+    expect(notas).to be_empty
+  end
+
+  it 'a repetida libera o comparativo que uma fala anterior segurou' do
+    responder(marca)
+    allow(Autonomia::Agents::Operate::ComparativoSegurado).to receive(:decidir_depois)
+
+    segunda = marca
+    responder(segunda)
+
+    expect(Autonomia::Agents::Operate::ComparativoSegurado).to have_received(:decidir_depois).with(anything, agent, segunda.id)
+  end
+
+  it 'com a espera da fala desligada, a marcação de antes da saudação não vira nota de story não visto', :aggregate_failures do
+    agent.update!(config: agent.config.to_h.merge('conversa_espera_a_fala' => false))
+    marca
+    create(:message, account: account, conversation: conversation, inbox: inbox, message_type: :template, content: 'Olá!')
+
+    responder(escreve('Oi'))
+
+    expect(contexto).not_to include(regras::ABERTURA)
+    expect(notas).to be_empty
+  end
+
   it 'sem marcação no turno, o schema é o de antes', :aggregate_failures do
     responder(escreve('Oi'))
 
@@ -235,6 +293,28 @@ RSpec.describe Autonomia::Agents::Operate::Responder do
       expect(publicas).to be_empty
       expect(conversation.reload).to be_bot_handoff_waiting
       expect(notas).to eq([notas_do_produto[:complaint_note]])
+    end
+
+    it 'sem fala e sem robô no nome da conversa, passa do mesmo jeito', :aggregate_failures do
+      conversation.update!(ai_assignee: nil)
+      resposta[:reply] = ''
+
+      responder(marca)
+
+      expect(conversation.reload).to be_bot_handoff_waiting
+      expect(notas).to eq([notas_do_produto[:complaint_note]])
+    end
+
+    it 'sem fala e a passagem falhou: a nota sai, e o erro vai para o rastreador', :aggregate_failures do
+      rastreador = instance_double(ChatwootExceptionTracker, capture_exception: nil)
+      allow(ChatwootExceptionTracker).to receive(:new).and_return(rastreador)
+      allow_any_instance_of(Conversation).to receive(:bot_handoff!).and_raise(ActiveRecord::StatementInvalid) # rubocop:disable RSpec/AnyInstance
+      resposta[:reply] = described_class::SILENCE_TOKEN
+
+      responder(marca)
+
+      expect(notas).to eq([notas_do_produto[:complaint_note]])
+      expect(rastreador).to have_received(:capture_exception)
     end
 
     it 'depois de um agradecimento no mesmo dia, a reclamação não some' do

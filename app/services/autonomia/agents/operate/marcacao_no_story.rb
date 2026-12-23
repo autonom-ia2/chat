@@ -33,17 +33,43 @@ class Autonomia::Agents::Operate::MarcacaoNoStory
 
   attr_writer :leitor
 
-  # As marcações deste turno que ainda não foram tratadas, ou nil sem nenhuma. recentes: a janela da conversa, em ordem.
-  def self.do_turno(delivery:, recentes:)
+  # As marcações deste turno que ainda não foram tratadas, ou nil sem nenhuma. mensagens: as do turno, as mesmas que o leitor de mídia
+  # recebe.
+  def self.do_turno(delivery:, mensagens:)
     return unless ::Autonomia::Agents::Operate::StoryNoTurno.aplica?(delivery)
 
-    turno = ::Autonomia::Agents::Operate::RajadaDoCliente.mensagens(recentes)
+    turno = mensagens.reject { |message| apagada?(message) }
     mencoes = turno.select { |message| mencao?(message) && message.content_attributes[CAMPO].blank? }
     new(conversation: delivery.conversation, mencoes: mencoes, escreveu: !turno.all? { |message| mencao?(message) }) if mencoes.any?
   end
 
   def self.mencao?(message)
-    message.content_attributes['image_type'] == TIPO && !message.content_attributes['deleted_by_contact_at']
+    message.content_attributes['image_type'] == TIPO
+  end
+
+  # A pessoa apagou: `deleted` no Instagram, `deleted_by_contact_at` nos outros canais.
+  def self.apagada?(message)
+    message.content_attributes.values_at('deleted', 'deleted_by_contact_at').any?
+  end
+
+  # Sem o evento de mensagem atualizada: a marca é nossa, não uma mudança da mensagem para o painel e os webhooks.
+  def self.gravar(mencoes, marca)
+    mencoes.each do |mencao|
+      mencao.with_lock do
+        mencao.update_columns(content_attributes: mencao.content_attributes.to_h.merge(marca)) # rubocop:disable Rails/SkipsModelValidations
+      end
+    end
+  end
+
+  # Na entrega em pedaços, quem grava o valor é o ChunkedDeliveryJob, quando o 1º pedaço sai (`no_meta`). Nunca derruba a entrega.
+  def self.gravar_do_meta(conversation, meta)
+    marca = meta[CAMPO].to_h
+    return if marca.empty?
+
+    gravar(conversation.messages.where(id: marca['ids']), CAMPO => marca['valor'])
+  rescue StandardError => e
+    Rails.logger.warn("[autonomia][operate] marcacao_no_story_falhou conv=#{conversation.id} #{e.class}")
+    ChatwootExceptionTracker.new(e, account: conversation.account).capture_exception
   end
 
   # escreveu: a pessoa mandou mais alguma coisa no turno. O texto da própria menção é do canal.
@@ -106,23 +132,19 @@ class Autonomia::Agents::Operate::MarcacaoNoStory
   end
 
   def gravar_valor
-    gravar(CAMPO => valor)
+    self.class.gravar(@mencoes, CAMPO => valor)
   end
 
   def gravar_nota
-    gravar(COM_NOTA => true)
+    self.class.gravar(@mencoes, COM_NOTA => true)
+  end
+
+  # Só ids e o rótulo: os argumentos do job vão ao log.
+  def no_meta
+    { CAMPO => { 'ids' => @mencoes.map(&:id), 'valor' => valor } }
   end
 
   private
-
-  # Sem o evento de mensagem atualizada: a marca é nossa, não uma mudança da mensagem para o painel e os webhooks.
-  def gravar(marca)
-    @mencoes.each do |mencao|
-      mencao.with_lock do
-        mencao.update_columns(content_attributes: mencao.content_attributes.to_h.merge(marca)) # rubocop:disable Rails/SkipsModelValidations
-      end
-    end
-  end
 
   # O que o agente já fez hoje, no fuso da conta, com as marcações desta pessoa nesta caixa.
   def hoje

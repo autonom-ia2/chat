@@ -538,7 +538,7 @@ module Autonomia
           {
             'confidence' => result.confidence, 'answered_from_knowledge' => result.answered_from_knowledge,
             'used_entry_ids' => ::Autonomia::Agents::Operate::EventLogger.used_entry_ids(result),
-            'posse' => @posse, **metadata_do_turno, **marca_do_aviso(result),
+            'posse' => @posse, **metadata_do_turno, **marca_do_aviso(result), **marcacao&.no_meta.to_h,
             **::Autonomia::Agents::Operate::CartoesAntesDaFala.no_meta(cartoes_antes)
           }
         end
@@ -659,7 +659,7 @@ module Autonomia
             refazer_pelo_dono_novo
           end
           dispatch_async(replied: false)
-          fim_do_turno_com_segurado if motivo == 'sinal' # #3258: calar é a resposta deste turno
+          fim_do_turno_com_segurado if %w[sinal marcacao_repetida].include?(motivo) # #3258: calar é a resposta deste turno
           Result.silenced
         end
 
