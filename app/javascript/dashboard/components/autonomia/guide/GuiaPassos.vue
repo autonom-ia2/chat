@@ -112,10 +112,10 @@ watch(painelAberto, aberto => {
         class="flex flex-1 items-center gap-2 px-4 min-w-0 text-base font-semibold text-n-blue-11 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-n-blue-11"
         @click="abrir"
       >
-        <span class="relative grid shrink-0" aria-hidden="true">
-          <span class="i-lucide-list-ordered size-5" />
-          <GuideDot v-if="avisosNovos > 0" :numero="avisosNovos" />
-        </span>
+        <span
+          class="i-lucide-list-ordered size-5 shrink-0"
+          aria-hidden="true"
+        />
         <span class="truncate">
           {{
             emPassos
@@ -123,6 +123,11 @@ watch(painelAberto, aberto => {
               : $t('AUTONOMIA_GUIDE.PASSOS.VER_RESPOSTA')
           }}
         </span>
+        <GuideDot
+          v-if="avisosNovos > 0"
+          :numero="avisosNovos"
+          class="!relative !inset-auto shrink-0"
+        />
         <span v-if="avisosNovos > 0" class="sr-only">
           {{
             $t(
