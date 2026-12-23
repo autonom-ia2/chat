@@ -188,11 +188,11 @@ class Autonomia::Agents::Tools::Native::SegurosDoCliente < Autonomia::Agents::To
   end
 
   def resposta(situacao, **dados)
-    registrar(situacao, dados) if conversa
+    anotar(situacao, dados) if conversa
     { situacao: situacao, orientacao: ORIENTACOES.fetch(situacao), **dados }.to_json
   end
 
-  def registrar(situacao, dados)
+  def anotar(situacao, dados)
     ::Autonomia::Agents::Operate::TelemetriaDoTurno.registrar(:consulta_de_seguro, conversation_id: conversa.id, agent: agent.id,
                                                                                    situacao: situacao, assistencia: dados.key?(:assistencia))
   end

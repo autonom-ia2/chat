@@ -26,6 +26,7 @@ class Carteira::ClienteDoNumero
   ERROS_MAXIMOS = 5
   ESPERA_DOS_ERROS = 1.hour
   MENSAGENS_LIDAS = 200
+  CPFS_NA_CONVERSA = 3
   # As fotos mais novas em que o CPF é procurado quando ele não está escrito. Cada uma é lida uma vez só, e o cliente espera.
   FOTOS_LIDAS = 3
   PRAZO_DAS_FOTOS = 10.seconds
@@ -83,17 +84,18 @@ class Carteira::ClienteDoNumero
   end
 
   # O segundo dado chegou sem o CPF: serve o CPF que este número já mandou, se é o do seguro com esse dado. -> :confirmado,
-  # :falta_cpf ou :muitas_tentativas. Com um CPF na conversa, não bater conta como erro: senão daria para tentar datas sem fim.
+  # :falta_cpf, :nao_bateu ou :muitas_tentativas. Com um CPF na conversa, não bater conta como erro, como em `confirmar`.
   def confirmar_com_o_que_ja_disse(nascimento: nil, placa: nil)
     dados = segundo_dado(nascimento.to_s.strip, self.class.placa(placa))
     return :falta_cpf if dados.empty?
     return :muitas_tentativas if bloqueado?
 
-    documento = o_que_ja_disse(dados)
-    return conferir(documento, dados) if documento
+    batem = os_que_batem(dados)
+    return conferir(batem.first, dados) if batem.one?
 
-    na_confirmacao { |guardada| errou(guardada) } if cpfs_escritos.any? || @cpfs_das_fotos.present?
-    :falta_cpf
+    return :falta_cpf if batem.any? || (cpfs_escritos.empty? && @cpfs_das_fotos.blank?)
+
+    na_confirmacao { |guardada| errou(guardada) }
   end
 
   def self.placa(texto) = texto.to_s.upcase.delete(FORA_DA_PLACA)
@@ -144,13 +146,13 @@ class Carteira::ClienteDoNumero
     :confirmado
   end
 
-  # O CPF que este número já mandou e que bate com o segundo dado. As fotos só são lidas quando podem resolver: quem pediu
-  # guincho manda a foto da batida e a placa, e não pode esperar por elas à toa. Quando dois CPFs batem, nenhum vale: ele tem de
-  # dizer qual é o dele.
-  def o_que_ja_disse(dados)
+  # Os CPFs que este número já mandou e que batem com o segundo dado. As fotos só são lidas quando podem resolver: quem pediu
+  # guincho manda a foto da batida e a placa, e não pode esperar por elas à toa. Quando dois batem, ele tem de dizer qual é o dele.
+  def os_que_batem(dados)
     batem = da_conta.where(dono_documento: cpfs_escritos).distinct.pluck(:dono_documento).select { |numero| bate?(numero, dados) }
-    batem = cpfs_das_fotos.uniq.select { |numero| cpf?(numero) && bate?(numero, dados) } if batem.empty? && vale_ler_foto?(dados)
-    batem.first if batem.one?
+    return batem if batem.any? || !vale_ler_foto?(dados)
+
+    cpfs_das_fotos.uniq.select { |numero| cpf?(numero) && bate?(numero, dados) }
   end
 
   def vale_ler_foto?(dados)
@@ -158,11 +160,18 @@ class Carteira::ClienteDoNumero
   end
 
   # Todo CPF que confere nos dígitos do que o cliente mandou. O número por acaso cai no dígito verificador ou não é de seguro.
+  # Com mais de CPFS_NA_CONVERSA não dá para saber qual é o dele: vazio, e ele diz qual é.
   def cpfs_escritos
-    digitos = mensagens_lidas.flat_map { |mensagem| textos_da(mensagem) }.map { |texto| texto.to_s.delete(FORA_DE_DIGITO) }
-    tamanho = Relacionamentos::NumeroDeDocumento::TAMANHO_DO_CPF
-    @cpfs_escritos ||= digitos.flat_map { |texto| texto.chars.each_cons(tamanho).map(&:join) }.uniq
-                              .select { |numero| Relacionamentos::NumeroDeDocumento.guardado(numero).valido? }
+    @cpfs_escritos ||= begin
+      todos = mensagens_lidas.flat_map { |mensagem| textos_da(mensagem) }.flat_map { |texto| cpfs_em(texto.to_s) }.uniq
+      todos.size > CPFS_NA_CONVERSA ? [] : todos
+    end
+  end
+
+  def cpfs_em(texto)
+    digitos = texto.delete(FORA_DE_DIGITO).chars
+    digitos.each_cons(Relacionamentos::NumeroDeDocumento::TAMANHO_DO_CPF).map(&:join)
+           .select { |numero| Relacionamentos::NumeroDeDocumento.guardado(numero).valido? }
   end
 
   def cpf?(numero) = Relacionamentos::NumeroDeDocumento.guardado(numero).cpf?
@@ -197,7 +206,8 @@ class Carteira::ClienteDoNumero
       next errou(guardada) unless bate?(documento, dados)
 
       agora = Time.current
-      guardada.update!(documento: documento, confirmada_em: agora, usada_em: agora, erros: 0, errou_em: nil)
+      # Os erros ficam: vencem pela espera. Zerados aqui, quem sabe dois CPFs certos tentaria um terceiro sem fim.
+      guardada.update!(documento: documento, confirmada_em: agora, usada_em: agora)
       :confirmado
     end
   end
