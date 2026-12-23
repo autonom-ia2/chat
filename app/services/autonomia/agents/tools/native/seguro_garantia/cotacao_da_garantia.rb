@@ -4,7 +4,7 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::CotacaoDaGarantia
   SeguroGarantia = Autonomia::Agents::Tools::Native::SeguroGarantia
   Cotacao = Autonomia::Agents::CotacaoDeGarantia
   # O que fica em texto puro na cotação: nada de CPF, nome nem endereço de pessoa.
-  DA_GARANTIA = %w[modalidade numero_do_documento outra_garantia inicio fim].freeze
+  DA_GARANTIA = %w[modalidade acao numero_do_documento outra_garantia inicio fim].freeze
   TRAVA = 'AUTONOMIA::GARANTIA::COTANDO::'.freeze
   # Cobre o cadastro de quem pede, a corretora e a cotação na Akad, cada um com a repetição do login.
   PRAZO_DA_TRAVA = 240

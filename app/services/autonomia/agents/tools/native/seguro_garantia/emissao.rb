@@ -8,7 +8,8 @@
 # AS ETAPAS:
 # 1. Confere sem chamar a Akad: validade, pendência e parcelas.
 # 2. `preparando`: toma a vez. Outra chamada da mesma garantia, nesta cotação ou noutra, para aqui. Outra garantia do MESMO documento
-#    também, se houver uma ainda sem confirmação: pode ser a mesma, com outro nome.
+#    também, se houver uma ainda sem confirmação: pode ser a mesma, com outro nome. Num processo judicial, também a já emitida: duas
+#    garantias do mesmo processo não convivem (#4061).
 # 3. A proposta, que ainda não contrata nada. Preço ou parcela diferente do que o cliente aceitou, pendência, erro ou a
 #    cotação que venceu nesse meio-tempo: devolve a vez.
 # 4. Pergunta a quem chamou se o cliente ainda quer (`ainda_quer`): a proposta leva segundos, e ele pode ter escrito "espere".
@@ -31,6 +32,7 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::Emissao
 
   # O que a equipe usa para achar a emissão no portal da Akad, e nós, na consulta. Fica na linha porque a cotação pode sumir.
   DA_PROPOSTA = %w[numero identificador operacao].freeze
+  JUDICIAIS = Akad::PedidoDeCotacao::JUDICIAIS.keys.freeze
 
   # `estado`: `:emitida`, `:ja_emitida`, `:de_outra_conversa`, `:irma_em_duvida`, `:cliente_mudou`, `:em_andamento`, `:em_conferencia`, `:vencida`,
   # `:pendente`, `:parcelas_invalidas`, `:preco_mudou` ou `:recusada` (`erro`: o `Akad::Erro`). `certificado`: na emitida e na
@@ -101,7 +103,8 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::Emissao
 
   # Depois de tomar a vez, e só as de antes dela: de duas ao mesmo tempo, uma passa.
   def irma_em_duvida
-    irmas = do_documento.where.not(estado: Registro::EMITIDA).where(id: ...da_garantia.pick(:id))
+    irmas = do_documento.where(id: ...da_garantia.pick(:id))
+    irmas = irmas.where.not(estado: Registro::EMITIDA) unless JUDICIAIS.include?(@cotacao.cotacao.dig('garantia', 'modalidade'))
     irma = irmas.reject { |registro| registro.estado == Registro::PREPARANDO && !registro.em_curso?(EM_CURSO) }.first
     return if irma.nil?
 

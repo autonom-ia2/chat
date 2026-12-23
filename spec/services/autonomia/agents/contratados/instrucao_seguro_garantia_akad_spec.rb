@@ -71,6 +71,13 @@ RSpec.describe Autonomia::Agents::Contratados::Instrucao do
                            'aqui é só para empresa')
   end
 
+  # #4061
+  it 'num processo, pede o número inteiro e a vara, e deixa a segunda garantia com a equipe', :aggregate_failures do
+    expect(texto).to include('com os 20 dígitos', 'também a vara, com a cidade', '**Um processo, uma garantia.**',
+                             'o número é o do processo administrativo do débito')
+    expect(voz).to include('o nome de quem recebe a garantia e a vara vão na apólice')
+  end
+
   # #3998: o contrato começado vai com o caso montado, a empresa do documento é confirmada antes de cotar, e depois de passar o agente
   # para de pedir dados.
   it 'monta o caso do contrato começado, confirma a empresa do documento e para depois de passar', :aggregate_failures do

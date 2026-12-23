@@ -39,7 +39,7 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::PedidoDeGarantia
     'executante' => %w[valor_do_documento data_do_documento objeto tipo_de_contrato cobertura_trabalhista fim],
     'recursal' => %w[recurso tribunal anos],
     'adiantamento' => %w[valor_do_documento data_do_documento objeto fim],
-    'civel' => %w[acao acrescimo anos],
+    'civel' => %w[acao tribunal acrescimo anos],
     'trabalhista' => %w[acao tribunal acrescimo anos],
     'execucao_fiscal' => %w[acao tribunal cda tributo acrescimo anos],
     'fiscal_antecipatoria' => %w[acao tributo acrescimo anos]
@@ -103,16 +103,18 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::PedidoDeGarantia
 
   # O que faz duas cotações serem a MESMA garantia, mesmo com preço, prazo ou valor diferentes.
   def identidade
+    outra = Autonomia::Agents::Tools::Native::SeguroGarantia::OutraGarantia.comparavel(garantia['outra_garantia'])
+    return identidade_do_processo.merge('outra' => outra) if judicial?
+
     { 'modalidade' => modalidade, 'empresa' => garantia['cnpj_da_empresa'], 'quem_pede' => garantia['documento_de_quem_pede'],
-      'numero' => numero_comparavel(garantia['numero_do_documento']), 'recurso' => garantia['recurso'].to_s,
-      'outra' => Autonomia::Agents::Tools::Native::SeguroGarantia::OutraGarantia.comparavel(garantia['outra_garantia']) }
+      'numero' => numero_comparavel(garantia['numero_do_documento']), 'recurso' => garantia['recurso'].to_s, 'outra' => outra }
   end
 
   # A mesma garantia do contrato com o número de antes, quando ela já foi cotada com o da licitação ou do processo e o do contrato saiu;
-  # nil sem ele. Só no executante: na licitação, outro número é outro edital.
+  # nil sem ele. Nas judiciais, o do processo administrativo ou um provisório (#4061). Na licitação não: outro número é outro edital.
   def identidade_anterior
     anterior = texto('numero_anterior')
-    identidade.merge('numero' => numero_comparavel(anterior)) if anterior && DE_CONTRATO.include?(modalidade)
+    identidade.merge('numero' => numero_comparavel(anterior)) if anterior && (DE_CONTRATO.include?(modalidade) || judicial?)
   end
 
   def numero_anterior = (texto('numero_anterior') if identidade_anterior)
@@ -132,7 +134,7 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::PedidoDeGarantia
     @garantia_lida ||= { 'modalidade' => modalidade, 'cnpj_da_empresa' => self.class.documento_da_empresa(@params['cnpj_da_empresa']),
                          'documento_de_quem_pede' => documento_de_quem_pede, 'cep_de_quem_pede' => cep,
                          'numero_de_quem_pede' => texto('numero_de_quem_pede'), 'nome_de_quem_pede' => texto('nome_de_quem_pede'),
-                         'numero_do_documento' => texto('numero_do_documento'), 'objeto' => texto('objeto'), 'tribunal' => texto('tribunal'),
+                         'numero_do_documento' => numero_do_documento, 'objeto' => texto('objeto'), 'tribunal' => texto('tribunal'),
                          'outra_garantia' => texto('outra_garantia'), 'cda' => texto('cda'), 'tributo' => texto('tributo'),
                          'auto_de_infracao' => texto('auto_de_infracao') }
                        .merge(valores, datas, escolhas).to_h { |campo, valor| [campo, (valor if da_modalidade.include?(campo))] }
@@ -240,11 +242,5 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::PedidoDeGarantia
   # " lote 2 pintura ": os espaços das pontas deixam "lote 1" fora de "lote 10".
   def palavras(valor)
     " #{valor.to_s.downcase.tr('^a-z0-9à-ÿ', ' ').squish} "
-  end
-
-  # "Pregão 012/2026" e "12/2026" são o mesmo documento: havendo números, só eles contam.
-  def numero_comparavel(valor)
-    digitos = valor.to_s.delete('^0-9').each_char.drop_while { |digito| digito == '0' }.join
-    digitos.presence || valor.to_s.upcase.delete('^A-Z')
   end
 end

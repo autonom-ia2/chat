@@ -15,6 +15,7 @@ module Autonomia::Agents::Tools::MotivosDoSeguroGarantia
                            'formato; o modelo pede só isso',
     'cpf_no_lugar_do_cnpj' => 'veio um CPF no lugar do CNPJ da empresa: o seguro garantia é só para empresa; o modelo pergunta pela empresa',
     'cnpj_de_quem_pede' => 'o CNPJ dado como o da empresa é de um órgão público, que costuma ser quem pede; nada foi feito e o modelo confere',
+    'acrescimo_com_a_equipe' => 'o acréscimo do processo passa dos 30% que a seguradora faz; nada foi cotado e a equipe continua',
     'contrato_ja_comecou' => 'a garantia é de um contrato que começou há mais de dois meses; nada foi cotado e a equipe continua',
     'empresas_demais' => 'a conversa já consultou três empresas diferentes; o modelo passa o resto para a equipe',
     'empresa_com_a_equipe' => 'a empresa não está liberada na seguradora, ou ainda está em análise; nada foi cotado e a equipe continua',

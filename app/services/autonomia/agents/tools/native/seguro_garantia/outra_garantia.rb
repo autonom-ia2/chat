@@ -25,6 +25,14 @@ module Autonomia::Agents::Tools::Native::SeguroGarantia::OutraGarantia
     textos.map { |texto| (pedacos_de(texto) - COMUNS - NUMERAIS).map { |pedaco| sem_zeros(pedaco) } }.uniq.one?
   end
 
+  # Duas cotações com a mesma chave são mesmo a mesma garantia? A chave junta "CT-A-123" e "CT-B-123" (só os números contam) e as judiciais
+  # do mesmo processo (#4061): aqui conta o que está escrito, e quem recebe.
+  def mesma?(uma, outra)
+    duas = [uma, outra].map { |cotacao| cotacao.cotacao['garantia'].to_h.merge('segurado' => cotacao.para_emitir.dig('segurado', 'identity')) }
+    duas.map { |garantia| garantia.values_at('modalidade', 'acao', 'segurado').map(&:to_s) }.uniq.one? &&
+      %w[outra_garantia numero_do_documento].all? { |campo| mesmo_nome?(*duas.pluck(campo)) }
+  end
+
   # "Lote SP-01" -> ["LOTE", "SP", "01"]: sem acento nem pontuação, e as letras separadas dos números.
   def pedacos_de(texto)
     limpo = texto.to_s.unicode_normalize(:nfd).delete("\u0300-\u036f'’").upcase.tr('^A-Z0-9', ' ')

@@ -13,6 +13,10 @@ module Autonomia::Agents::Tools::Native::SeguroGarantia::GarantiaDoProcesso
   OPCIONAIS_DE = { 'fiscal_antecipatoria' => %w[cda auto_de_infracao] }.freeze
   # Quem recebe a garantia pode ser uma pessoa só nestas: nas fiscais é o órgão, e nas outras um órgão ou uma empresa.
   COM_PESSOA = %w[recursal civel trabalhista].freeze
+  # Já existe o processo judicial, e o número dele tem sempre 20 dígitos (a numeração única do CNJ). Cortado, ou com o número da vara
+  # junto, seria outra garantia para a trava, e a apólice sairia com o número errado (#4061).
+  COM_PROCESSO = %w[recursal civel trabalhista execucao_fiscal].freeze
+  DIGITOS_DO_PROCESSO = 20
 
   def judicial? = self.class::JUDICIAIS.include?(modalidade)
 
@@ -28,7 +32,40 @@ module Autonomia::Agents::Tools::Native::SeguroGarantia::GarantiaDoProcesso
     judicial? ? garantia['acrescimo'] : 0
   end
 
+  # Acima de 30, a seguradora não faz: é com a equipe, e não um dado a perguntar de novo (#4061).
+  def acrescimo_acima_do_teto?
+    judicial? && BigDecimal(@params['acrescimo'].to_s, exception: false).to_f > ACRESCIMO_MAXIMO
+  end
+
+  # O cliente deu um número de processo que não serve?
+  def numero_incompleto?
+    COM_PROCESSO.include?(modalidade) && texto('numero_do_documento').present? && numero_do_documento.nil?
+  end
+
   private
+
+  # O número do edital, do contrato ou do processo, como o cliente mandou. A fiscal antecipatória pode vir antes do processo judicial, e
+  # leva o número do administrativo, que não tem tamanho certo: "a distribuir" não é número.
+  def numero_do_documento
+    numero = texto('numero_do_documento')
+    digitos = numero.to_s.count('0-9')
+    return (numero if digitos == DIGITOS_DO_PROCESSO) if COM_PROCESSO.include?(modalidade)
+
+    numero unless judicial? && digitos.zero?
+  end
+
+  # "Pregão 012/2026" e "12/2026" são o mesmo documento: havendo números, só eles contam.
+  def numero_comparavel(valor)
+    digitos = valor.to_s.delete('^0-9').each_char.drop_while { |digito| digito == '0' }.join
+    digitos.presence || valor.to_s.upcase.delete('^A-Z')
+  end
+
+  # O que faz duas garantias judiciais serem a mesma: a empresa e o processo. A modalidade, quem recebe e a ação ficam de fora: escritos de
+  # outro jeito noutra conversa, dariam ao mesmo processo a segunda apólice. Com algum deles diferente depois de emitida, a equipe confere
+  # (`OutraGarantia.mesma?`).
+  def identidade_do_processo
+    { 'modalidade' => 'judicial', 'empresa' => garantia['cnpj_da_empresa'], 'numero' => numero_comparavel(garantia['numero_do_documento']) }
+  end
 
   # Sem pedido do cliente, o primeiro da lista; nas fiscais, sempre 5.
   def anos

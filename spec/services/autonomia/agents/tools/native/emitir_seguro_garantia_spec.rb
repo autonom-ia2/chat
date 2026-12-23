@@ -307,6 +307,31 @@ RSpec.describe Autonomia::Agents::Tools::Native::EmitirSeguroGarantia do
     expect(pedidos[:emissao]).to have_been_requested.once
   end
 
+  # #4061: a chave é a mesma, mas o que está escrito não: o cliente não pode ouvir que já tem a garantia que não saiu.
+  it 'já emitida, e a de agora tem outra ação, outra modalidade, outro contrato ou outro segurado: a equipe confere', :aggregate_failures do
+    pedidos = stub_akad
+    primeira = cotacao_de_garantia(conversa, agente, garantia: { modalidade: 'civel', acao: 'cobranca', numero_do_documento: 'CT-A-123/2026' })
+    minuta_na_conversa(primeira)
+    emitir
+
+    trocas = [{ acao: 'cumprimento_de_sentenca' }, { modalidade: 'trabalhista' }, { numero_do_documento: 'CT-B-123/2026' }]
+    trocas.each_with_index do |troca, indice|
+      trocada = primeira.cotacao['garantia'].merge(troca.stringify_keys)
+      minuta_na_conversa(cotacao_de_garantia(conversa, agente, numero: "n#{indice}", garantia: trocada))
+      expect(emitir(numero_da_minuta: "n#{indice}")).to eq(described_class::TEXTO_DA_EQUIPE)
+    end
+
+    outro = cotacao_de_garantia(conversa, agente, numero: 'n9', garantia: primeira.cotacao['garantia'])
+    segurado = outro.para_emitir['segurado'].merge('identity' => AkadGarantia::OUTRA_PARTE)
+    outro.update!(dados_pessoais: outro.dados_pessoais.merge('para_emitir' => outro.para_emitir.merge('segurado' => segurado)))
+    minuta_na_conversa(outro)
+    expect(emitir(numero_da_minuta: 'n9')).to eq(described_class::TEXTO_DA_EQUIPE)
+
+    minuta_na_conversa(cotacao_de_garantia(conversa, agente, numero: 'n10', garantia: primeira.cotacao['garantia']))
+    expect(emitir(numero_da_minuta: 'n10')).to include('ja_estava_emitida' => true)
+    expect(pedidos[:emissao]).to have_been_requested.once
+  end
+
   it 'a minuta não sai da Akad: passa à equipe, sem emitir', :aggregate_failures do
     stub_akad(minuta: 500)
     cotacao

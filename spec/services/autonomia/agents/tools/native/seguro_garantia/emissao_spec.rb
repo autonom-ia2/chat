@@ -163,6 +163,18 @@ RSpec.describe Autonomia::Agents::Tools::Native::SeguroGarantia::Emissao do
     end
   end
 
+  # #4061: duas garantias do mesmo processo não convivem, nem com outro nome.
+  it 'num processo judicial, a outra garantia espera a equipe mesmo com a primeira já emitida', :aggregate_failures do
+    registro('emitida', chave: 'p')
+    %w[civel trabalhista execucao_fiscal fiscal_antecipatoria].each do |modalidade|
+      judicial = criar(chave_da_garantia: "p:#{modalidade}", cotacao: cotacao.cotacao.merge('garantia' => { 'modalidade' => modalidade }))
+
+      expect(emitir(judicial).estado).to eq(:irma_em_duvida)
+    end
+    expect(cliente).not_to have_received(:propor)
+    expect(emissoes.count).to eq(1)
+  end
+
   # A segunda chamada entra no meio da primeira, com a proposta no ar: é o caso em que só a conferência não basta.
   it 'duas chamadas no mesmo instante: a segunda espera, e sai uma emissão só', :aggregate_failures do
     outra = criar
