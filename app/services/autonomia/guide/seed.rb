@@ -91,6 +91,7 @@ module Autonomia
 
         # Só banco: a instrução e as ferramentas de agora valem já. O manual, que usa a IA da conta, vai para o job.
         canonicalize!(agent)
+        ::Autonomia::Guide::ManualGravado.new(account: @account, agent: agent).tirar_desligados
         self.class.ensure_async_for(@account)
         agent
       rescue StandardError => e
@@ -198,10 +199,11 @@ module Autonomia
 
       # As ferramentas entram na conferência porque o `kb_version` não as vê: ferramenta nova em
       # FERRAMENTAS, sem mexer no KB nem na instrução, não chegava aos Guias já semeados (#900).
+      # A instrução também: no deploy, um processo da versão que está saindo pode regravar a dele sobre a nova (#4082).
       def canonical_state?(agent)
         agent.actuation_internal? && agent.manual? &&
           agent.enabled == false && agent.scaffold == GUIDE_SCAFFOLD &&
-          agent.config.to_h['native_tool_slugs'] == FERRAMENTAS
+          agent.config.to_h['native_tool_slugs'] == FERRAMENTAS && agent.instruction == self.class.instrucao_para(@account)
       end
 
       def guide_agent_scope

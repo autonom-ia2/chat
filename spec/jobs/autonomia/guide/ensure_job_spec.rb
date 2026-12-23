@@ -27,19 +27,37 @@ RSpec.describe Autonomia::Guide::EnsureJob do
     expect(rastreador).not_to have_received(:capture_exception)
   end
 
-  it 'falhou em todas: avisa a equipe uma vez, antes de 10 minutos', :aggregate_failures do
+  it 'falhou em todas: avisa a equipe uma vez', :aggregate_failures do
     allow(Autonomia::Guide::Seed).to receive(:preparar!).and_raise(erro)
 
-    inicio = Time.current
     rodar
 
     expect(Autonomia::Guide::Seed).to have_received(:preparar!).exactly(4).times
     expect(rastreador).to have_received(:capture_exception).once
-    esperas = 3 * 90.seconds * 1.15
-    expect(inicio + esperas).to be < inicio + 10.minutes
+  end
+
+  it 'o aviso sai em até 10 minutos, mesmo com a OpenAI lenta em todos os lotes' do
+    fluxos = File.read(Autonomia::Guide::Seed::KB_PATH).lines.count { |linha| linha.start_with?('### ') }
+    lotes = (fluxos / Autonomia::Agents::EmbeddingService::EMBED_BATCH_SIZE.to_f).ceil
+    preparos = described_class::TENTATIVAS * lotes * Autonomia::Guide::ManualGravado::PRAZO_DO_LOTE
+    esperas = (described_class::TENTATIVAS - 1) * described_class::ESPERA.to_i * (1 + described_class.retry_jitter)
+
+    expect(preparos + esperas).to be < 10.minutes.to_i
+  end
+
+  it 'com a chave da instalação recusada, quem precisa saber é a equipe' do
+    create(:installation_config, name: 'CAPTAIN_OPEN_AI_API_KEY', value: 'x')
+    allow(Autonomia::Guide::MotivoDaIa).to receive(:do_erro).and_return(Autonomia::Guide::MotivoDaIa::CHAVE_INVALIDA)
+    allow(Autonomia::Guide::Seed).to receive(:preparar!).and_raise(erro)
+
+    rodar
+
+    expect(rastreador).to have_received(:capture_exception).once
   end
 
   it 'sem crédito na conta não é defeito da plataforma: fica no log' do
+    allow(Crm::Ai::CredentialResolver).to receive(:new)
+      .and_return(instance_double(Crm::Ai::CredentialResolver, resolve: { api_key: 'x', source: :hook }))
     allow(Autonomia::Guide::Seed).to receive(:preparar!)
       .and_raise(Autonomia::Agents::EmbeddingService::EmbeddingError, Autonomia::Agents::EmbeddingService::SEM_CREDITO)
 

@@ -2,7 +2,7 @@
 # devolve o fluxo inteiro, não pedaços. Saiu do `Seed` (#4082), que decide quando gravar.
 class Autonomia::Guide::ManualGravado
   # Segundos por lote. Sem prazo, uma OpenAI lenta prenderia a pergunta que espera o preparo.
-  PRAZO_DO_LOTE = 30
+  PRAZO_DO_LOTE = 20
 
   def initialize(account:, agent:)
     @account = account
@@ -18,6 +18,13 @@ class Autonomia::Guide::ManualGravado
   # Mudou só a instrução: o manual gravado é o mesmo, e refazê-lo gastaria a IA da conta à toa.
   def garantir(fluxos)
     gravar(fluxos) unless gravado?(fluxos)
+  end
+
+  # Enquanto o manual novo não fica pronto, o anterior não ensina a abrir o que a instalação desligou (#3960).
+  def tirar_desligados
+    dependentes = @agent.knowledge_entries.where('content LIKE ?', "%\n#{::Autonomia::Guide::FluxosLigados::CAMPO}%")
+    desligados = dependentes.pluck(:id, :content).reject { |_id, fluxo| ::Autonomia::Guide::FluxosLigados.ligado?(fluxo) }
+    @agent.knowledge_entries.where(id: desligados.map(&:first)).delete_all if desligados.any?
   end
 
   private

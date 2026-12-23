@@ -6,8 +6,10 @@ module Autonomia
     class EnsureJob < ApplicationJob
       queue_as :medium
 
-      # Quatro tentativas em cerca de 5 minutos, com folga para o tempo de cada uma.
-      retry_on StandardError, wait: 90.seconds, attempts: 4 do |job, erro|
+      # Cabem em 10 minutos mesmo com a OpenAI lenta em todos os lotes (`ManualGravado::PRAZO_DO_LOTE`).
+      TENTATIVAS = 4
+      ESPERA = 1.minute
+      retry_on StandardError, wait: ESPERA, attempts: TENTATIVAS do |job, erro|
         job.send(:avisar, erro)
       end
 
@@ -24,7 +26,7 @@ module Autonomia
       # Sem crédito ou com a chave recusada, quem resolve é a conta, e o Guia diz isso na pergunta: só o log.
       def avisar(erro)
         conta = ::Account.find_by(id: arguments.first)
-        motivo = ::Autonomia::Guide::MotivoDaIa.do_erro(erro)
+        motivo = conta && ::Autonomia::Guide::MotivoDaIa.do_preparo(erro, conta)
         Rails.logger.error("[autonomia][guide][ensure_job] account=#{conta&.id} desistiu #{motivo || erro.class}")
         ::ChatwootExceptionTracker.new(erro, account: conta).capture_exception if motivo.nil?
       end

@@ -146,7 +146,7 @@ module Autonomia
         ::Autonomia::Guide::Seed.preparar!(@account)
       rescue StandardError => e
         Rails.logger.warn("[autonomia][guide][chat] preparo account=#{@account&.id} #{e.class}")
-        @falha_do_preparo = ::Autonomia::Guide::MotivoDaIa.do_erro(e)
+        @falha_do_preparo = ::Autonomia::Guide::MotivoDaIa.do_preparo(e, @account)
         @preparando = @falha_do_preparo.nil? && ::Autonomia::Guide::Seed.ensure_async_for(@account)
         nil
       end

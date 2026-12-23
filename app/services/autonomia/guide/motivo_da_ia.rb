@@ -23,6 +23,12 @@ module Autonomia::Guide::MotivoDaIa
     end
   end
 
+  # O preparo do manual falhou por algo que a conta resolve? Com a chave da instalação, não: quem resolve somos nós.
+  def do_preparo(erro, account)
+    motivo = do_erro(erro)
+    motivo if da_conta?(motivo, account)
+  end
+
   # A conta tem os agentes de IA, mas nenhuma chave.
   def sem_chave(account)
     SEM_CHAVE if ::Autonomia::Agents::Config.enabled?(account) && credencial(account).blank?

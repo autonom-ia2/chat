@@ -50,6 +50,15 @@ RSpec.describe Autonomia::Guide::Seed do
       expect(embedder).to have_received(:embed_batch).once
     end
 
+    # No deploy, um processo da versão que está saindo pode regravar a instrução dele.
+    it 'a instrução de outra versão sobre o manual de agora é corrigida na hora', :aggregate_failures do
+      guia = described_class.ensure_for(conta)
+      guia.update!(instruction: 'Instrução da versão que está saindo.')
+
+      expect(described_class.ready_agent_for(conta).instruction).to eq(described_class.instrucao_para(conta))
+      expect(described_class.new(conta)).to be_em_dia
+    end
+
     it 'mudou o manual: responde com o anterior até o novo ficar pronto', :aggregate_failures do
       guia = described_class.ensure_for(conta)
       allow(Autonomia::Guide::FluxosLigados).to receive(:do_arquivo).and_return("### Fluxo novo\n- intent: novo")
@@ -180,7 +189,12 @@ RSpec.describe Autonomia::Guide::Seed do
       expect(conteudo_de(guia)).to include(cotacao, agger)
 
       with_modified_env(INSURANCE_QUOTING_ENABLED: 'false') do
+        # O manual anterior segue no ar, já sem a Cotação.
+        expect(described_class.ready_agent_for(conta)).to eq(guia)
+        expect(conteudo_de(guia)).to include(agger, 'Criar caixa de entrada')
+        expect(conteudo_de(guia)).not_to include(cotacao)
         expect(described_class.new(conta)).not_to be_em_dia
+
         described_class.ensure_for(conta)
         expect(conteudo_de(guia)).to include(agger, 'Criar caixa de entrada')
         expect(conteudo_de(guia)).not_to include(cotacao)
