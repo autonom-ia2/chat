@@ -43,6 +43,22 @@ RSpec.describe Autonomia::Guide::PaginasSeguintes do
     expect(lidas).to eq([1, 2, 3])
   end
 
+  it 'sem o total, não diz quantos faltam', :aggregate_failures do
+    plataforma_com(300, informa: false)
+
+    expect(ler).to include('NÃO está completa: não conte')
+  end
+
+  it 'o id lido numa página seguinte conta como lido' do
+    plataforma_com(34)
+    operador = Autonomia::Guide::Contexto.new(account: conta, user: conta_e_admin.last)
+    Autonomia::Agents::Tools::Native::GuiaLeitura.new(
+      agent: nil, params: { 'recurso' => 'contacts', 'campos' => %w[id name] }, operador: operador
+    ).call
+
+    expect(operador.nao_lidos({ 'contactId' => '34' })).to eq({})
+  end
+
   it 'não procura outra página quando a plataforma diz que acabou' do
     resumir = ->(corpo) { Autonomia::Guide::Resumo.new(corpo: corpo, campos: %w[id], teto: 6_000) }
     corpo = { payload: [{ id: 1 }], meta: { has_more: false } }.to_json
@@ -55,7 +71,7 @@ RSpec.describe Autonomia::Guide::PaginasSeguintes do
     texto = ler
 
     expect(itens(texto).size).to eq(60)
-    expect(texto).to include('300 no total', 'páginas 1 a 6', 'NÃO está completa', 'leia a página 7')
+    expect(texto).to include('300 no total', 'páginas 1 a 6', 'NÃO está completa (faltam 240)', 'leia a página 7')
   end
 
   it 'só junta página que cabe inteira', :aggregate_failures do

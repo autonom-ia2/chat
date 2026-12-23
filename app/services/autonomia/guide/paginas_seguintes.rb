@@ -54,9 +54,11 @@ class Autonomia::Guide::PaginasSeguintes
     lista = lista_em(dados)
     return false if lista.blank? || !lista.all?(Hash)
 
-    total = ::Autonomia::Guide::TotalDaLeitura.new(dados, filtros: @filtros, vieram: lista.size)
+    total = total_de(dados, lista)
     !total.ultima_pagina? && (total.valor.nil? || total.valor > lista.size)
   end
+
+  def total_de(dados, lista) = ::Autonomia::Guide::TotalDaLeitura.new(dados, filtros: @filtros, vieram: lista.size)
 
   # -> [corpo, resumo] com a página seguinte junto, ou nil quando ela não veio, não trouxe nada novo ou não coube.
   def com_mais_uma
@@ -94,7 +96,15 @@ class Autonomia::Guide::PaginasSeguintes
   def aviso
     return if @paginas == 1 || !falta_ler?
 
-    " [NOTA INTERNA, não repita: aqui estão as páginas 1 a #{@paginas}, e a lista NÃO está completa: não conte estes itens " \
-      "como o total. Para ver o resto, leia a página #{@paginas + 1}.]"
+    " [NOTA INTERNA, não repita: aqui estão as páginas 1 a #{@paginas}, e a lista NÃO está completa#{quantos_faltam}: não conte " \
+      "estes itens como o total. Para ver o resto, leia a página #{@paginas + 1}.]"
+  end
+
+  # Só com o total da plataforma: sem ele, não se sabe quantos faltam.
+  def quantos_faltam
+    dados = dados_de(@corpo)
+    lista = lista_em(dados)
+    total = total_de(dados, lista).valor
+    " (faltam #{total - lista.size})" if total
   end
 end
