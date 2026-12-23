@@ -406,7 +406,8 @@ RSpec.describe Account do
       # e conectar_facebook_novo (21, 1 << 20 = 1048576), #3967 agente_seguro_garantia_akad (22, 1 << 21 = 2097152),
       # #4025 eco_do_whatsapp_sem_autor (23, 1 << 22 = 4194304), #4012 instagram_portas_de_entrada (24, 1 << 23 = 8388608),
       # #4030 agente_conhece_seguro (25, 1 << 24 = 16777216), #4009 agente_sabe_quem_fala (26, 1 << 25 = 33554432),
-      # #4012 agente_sabe_de_onde_veio (27, 1 << 26 = 67108864).
+      # #4012 agente_sabe_de_onde_veio (27, 1 << 26 = 67108864), #4086 guia_por_voz (28, 1 << 27 = 134217728)
+      # e #4087 primeiros_passos_conversados (29, 1 << 28 = 268435456).
       expect(described_class.flag_mapping['feature_flags_ext_3']).to eq(
         feature_ligacoes_no_painel: 1, feature_agente_de_voz: 2, feature_rag_corte_formatos: 4, feature_canais_de_atendimento: 8,
         feature_rag_site_todo: 16, feature_adicionar_canal_novo: 32, feature_conectar_whatsapp_novo: 64, feature_agente_voz_live: 128,
@@ -415,7 +416,8 @@ RSpec.describe Account do
         feature_memoria_sob_demanda: 32_768, feature_last_message_sort: 65_536, feature_conectar_site_novo: 131_072,
         feature_prospeccao_oferta: 262_144, feature_conectar_meta_novo: 524_288, feature_conectar_facebook_novo: 1_048_576,
         feature_agente_seguro_garantia_akad: 2_097_152, feature_eco_do_whatsapp_sem_autor: 4_194_304, feature_instagram_portas_de_entrada: 8_388_608,
-        feature_agente_conhece_seguro: 16_777_216, feature_agente_sabe_quem_fala: 33_554_432, feature_agente_sabe_de_onde_veio: 67_108_864
+        feature_agente_conhece_seguro: 16_777_216, feature_agente_sabe_quem_fala: 33_554_432, feature_agente_sabe_de_onde_veio: 67_108_864,
+        feature_guia_por_voz: 134_217_728, feature_primeiros_passos_conversados: 268_435_456
       )
     end
 
