@@ -89,7 +89,8 @@ RSpec.describe Autonomia::Guide::EncerrarVozJob do
 
   it 'a pessoa excluída no meio da voz deixa o custo na conta', :aggregate_failures do
     sessao.update!(status: 'aberta', motivo: nil)
-    user.reload.destroy!
+    # Nem um encerramento em andamento, que perderia a linha ao terminar, deixa a conta sem o custo.
+    Redis::LockManager.new.with_lock("autonomia:guide:voz:#{sessao.id}", 30.seconds) { user.reload.destroy! }
 
     expect(Autonomia::Guide::SessaoDeVoz.exists?(sessao.id)).to be(false)
     expect(cobrancas.count).to eq(1)

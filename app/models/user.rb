@@ -266,7 +266,7 @@ class User < ApplicationRecord
   def cobrar_a_voz_do_guia
     vozes = ::Autonomia::Guide::SessaoDeVoz.where(user_id: id)
     ::Autonomia::Guide::SessaoDeVoz.tirar_do_ar(vozes, motivo: 'pessoa_excluida')
-    vozes.encerrando.each { |voz| ::Autonomia::Guide::Voz::Encerramento.new(voz).desistir }
+    vozes.encerrando.each { |voz| ::Autonomia::Guide::Voz::Encerramento.new(voz).fechar }
   end
 end
 
