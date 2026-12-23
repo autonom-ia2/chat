@@ -78,16 +78,20 @@ useResizeObserver(lista, conferirFim);
 watch([pedacos, abertos], conferirFim, { flush: 'post' });
 
 // A lista sai da tela enquanto a pessoa digita ou esconde os passos, e volta no
-// passo em que ela estava. Resposta nova começa do primeiro.
+// passo em que ela estava, também quando ela vai a outro lugar da mesma resposta.
+// Resposta nova começa do primeiro.
 let ondeLia = 0;
 const aoRolar = () => {
   if (!lista.value) return;
   ondeLia = lista.value.scrollTop;
   conferirFim();
 };
-watch(passos, () => {
-  ondeLia = 0;
-});
+watch(
+  () => passos.value?.texto,
+  () => {
+    ondeLia = 0;
+  }
+);
 watch(
   lista,
   el => {

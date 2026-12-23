@@ -184,7 +184,13 @@ describe('GuiaNaTela', () => {
     await flushPromises();
     expect(lista().scrollTop).toBe(120);
 
+    // Outro lugar da mesma resposta continua no passo; resposta nova, não.
     guardar({ texto: LISTA, enderecos: [rota.path] });
+    await flushPromises();
+    await tocar('[data-ver-passos]');
+    expect(lista().scrollTop).toBe(120);
+
+    guardar({ texto: `${LISTA}\n3. Salve.`, enderecos: [rota.path] });
     await flushPromises();
     await tocar('[data-ver-passos]');
     expect(lista().scrollTop).toBe(0);
