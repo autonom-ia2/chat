@@ -41,6 +41,12 @@ module Autonomia
         # Os formatos, os avisos e a regra da Lia (#3991).
         Formatos = ::Autonomia::Agents::Operate::FormatosDaConversa
 
+        # Depois do `extract` (#4011): os ids dos anexos cuja imagem chegou ao modelo, na ordem das imagens (nil sem nenhuma), e os das
+        # menções em story que já saíram do ar.
+        attr_reader :vistas
+
+        def fora_do_ar = @fora_do_ar ||= []
+
         # `messages:` é o caminho do turno (os anexos das mensagens); `attachments:` é o do especialista,
         # que já escolheu os anexos (entrega 1). Um ou outro.
         def initialize(agent:, messages: [], attachments: nil)
@@ -55,7 +61,7 @@ module Autonomia
           return EMPTY if attachments.empty?
 
           # #4011: a menção num story tem só o link. Aberta, vale como a foto ou o vídeo que ela é. A Lia não lê vídeo.
-          ::Autonomia::Agents::Operate::StoryPeloLink.abrir(attachments, videos: videos && !lia?) do |abertos|
+          ::Autonomia::Agents::Operate::StoryPeloLink.abrir(attachments, videos: videos && !lia?, fora_do_ar: fora_do_ar) do |abertos|
             images, avisos_das_fotos = collect_images(abertos)
             Result.new(images: images, transcripts: collect_transcripts(abertos),
                        documents: collect_documents(abertos) + avisos_das_fotos + (videos ? collect_videos(abertos) : []))
@@ -97,7 +103,12 @@ module Autonomia
           vistas = fotos.first(Config::MAX_IMAGES_PER_MESSAGE).map { |attachment| [attachment, image_data_url(attachment)] }
           avisos = vistas.reject(&:last).map { |attachment, _| aviso_da_foto(attachment) } +
                    fotos.drop(Config::MAX_IMAGES_PER_MESSAGE).map { |attachment| aviso_da_foto(attachment, :foto_alem_do_teto) }
-          [vistas.filter_map(&:last), avisos.compact]
+          [imagens_das(vistas), avisos.compact]
+        end
+
+        def imagens_das(vistas)
+          @vistas, imagens = vistas.select(&:last).map { |attachment, imagem| [attachment.id, imagem] }.transpose
+          imagens.to_a
         end
 
         # Sem `motivo`, o da foto que não chegou ao modelo. A foto sem arquivo (só o link do canal) não tem nome para o aviso:

@@ -18,13 +18,18 @@ module Autonomia::Agents::Operate::ComPessoaProxima
   end
 
   # -> o Result de quem não responde, ou nil para o turno seguir. Fora de pessoa próxima, não custa nada. Se alguém da
-  # equipe já respondeu, o turno segue e cala por isso (Responder#perform), sem passar nada.
+  # equipe já respondeu, o turno segue e cala por isso (Responder#perform), sem passar nada. Só marcar a empresa num story
+  # (#4011) não traz pedido: nem pergunta ao modelo.
   def parado_por_pessoa_proxima
     return if !quem_fala.proxima? || pessoa_respondeu?
-    return if ::Autonomia::Agents::Operate::AssuntoComPessoaProxima.new(agent: @agent, mensagem: mensagem_da_pessoa, historico: history).da_empresa?
+    return if !marcacao&.so_ela? && assunto_da_empresa?
 
     passar_a_quem_marcou
     self.class::Result.skipped(MOTIVO)
+  end
+
+  def assunto_da_empresa?
+    ::Autonomia::Agents::Operate::AssuntoComPessoaProxima.new(agent: @agent, mensagem: mensagem_da_pessoa, historico: history).da_empresa?
   end
 
   # A foto e o arquivo sem texto também são mensagem: o modelo sabe que vieram, não o que mostram.
@@ -54,10 +59,14 @@ module Autonomia::Agents::Operate::ComPessoaProxima
 
   def nota_da_pessoa_proxima
     @conversation.reload
+    nota_para_a_equipe(texto_da_nota)
+  end
+
+  def nota_para_a_equipe(texto)
     Messages::MessageBuilder.new(
       nil, @conversation,
       ActionController::Parameters.new(
-        content: texto_da_nota, message_type: 'outgoing', private: true, sender_type: 'AgentBot',
+        content: texto, message_type: 'outgoing', private: true, sender_type: 'AgentBot',
         sender_id: @agent_inbox.agent_bot_id, content_attributes: { 'autonomia_agent_id' => @agent.id }
       )
     ).perform
