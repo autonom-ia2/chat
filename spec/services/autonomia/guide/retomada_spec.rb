@@ -249,6 +249,18 @@ RSpec.describe Autonomia::Guide::Retomada do
     expect(com_a_vez).to be(true)
   end
 
+  it 'a falha ao esquecer o pedido não segura a resposta', :aggregate_failures do
+    described_class.guardar(pedido, pergunta)
+    allow(Redis::Alfred).to receive(:delete).and_call_original
+    allow(Redis::Alfred).to receive(:delete).with(described_class.chave(pedido, :pergunta)).and_raise(Redis::CannotConnectError)
+    allow(Autonomia::Guide::AoVivo).to receive(:avisar_fim)
+
+    Autonomia::Guide::Pedido.concluir(pedido, { text: 'Criei.' })
+
+    expect(Autonomia::Guide::AoVivo).to have_received(:avisar_fim)
+    expect(Autonomia::Guide::Pedido.ler(pedido, account: conta, user: admin)).to include('status' => 'done', 'text' => 'Criei.')
+  end
+
   describe 'o vigia' do
     def aberto_ha(tempo)
       described_class.guardar(pedido, pergunta)

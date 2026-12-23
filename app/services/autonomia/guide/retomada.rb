@@ -38,9 +38,12 @@ module Autonomia::Guide::Retomada
     Redis::Alfred.zadd(ABERTOS, Time.current.to_f, id)
   end
 
+  # Se não der agora, o vigia passa por ele, vê que terminou e o esquece: o fim do pedido não para por isso.
   def esquecer(id)
     Redis::Alfred.with { |redis| redis.zrem(ABERTOS, id) }
     %i[pergunta tentativas].each { |parte| Redis::Alfred.delete(chave(id, parte)) }
+  rescue Redis::BaseError => e
+    Rails.logger.warn("[autonomia][guide][retomada] esquecer pedido=#{id} #{e.class}")
   end
 
   # O vigia conhece este pedido, e ele ainda não terminou.
