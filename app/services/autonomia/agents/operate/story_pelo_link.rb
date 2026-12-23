@@ -109,11 +109,13 @@ class Autonomia::Agents::Operate::StoryPeloLink < SimpleDelegator
   end
   private_class_method :ler
 
-  def self.baixar!(attachment, prazo:, videos:)
+  # O arquivo de um story só, ou `Falha`. Quem chama fecha. `url`: outro endereço no lugar do link do anexo (a capa do vídeo, em
+  # `StoryNoTurno`).
+  def self.baixar!(attachment, prazo:, videos:, url: attachment.external_url)
     raise Falha.new('prazo', passageira: true) unless prazo.positive?
 
-    SafeFetch.fetch(attachment.external_url, max_bytes: MAX_BYTES, total_timeout: prazo, max_retries: 0, schemes: %w[https],
-                                             allowed_content_type_prefixes: videos ? %w[image/ video/] : %w[image/]) do |baixado|
+    SafeFetch.fetch(url, max_bytes: MAX_BYTES, total_timeout: prazo, max_retries: 0, schemes: %w[https],
+                         allowed_content_type_prefixes: videos ? %w[image/ video/] : %w[image/]) do |baixado|
       new(attachment, copiar(baixado.tempfile), baixado.content_type)
     end
   rescue Falha, SafeFetch::Error => e
@@ -121,7 +123,6 @@ class Autonomia::Agents::Operate::StoryPeloLink < SimpleDelegator
     Rails.logger.warn("[autonomia][story] nao_abriu account=#{attachment.account_id} attachment=#{attachment.id} motivo=#{falha.motivo}")
     raise falha
   end
-  private_class_method :baixar!
 
   def self.falha_de(erro)
     return Falha.new(erro.class.name.demodulize, passageira: erro.is_a?(SafeFetch::FetchError)) unless erro.is_a?(SafeFetch::HttpError)

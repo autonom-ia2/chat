@@ -570,7 +570,7 @@ module Autonomia
             history: turns,
             retrieval_query: ::Autonomia::Agents::RetrievalQuery.new(agent: @agent, query: pergunta_da_busca(question),
                                                                      history: historico_da_busca(turns)).call,
-            images: media.images,
+            images: media.images + Array(story_no_turno&.imagens),
             documents: media.documents,
             trust_instruction: true,
             delivery: delivery,
@@ -1058,18 +1058,28 @@ module Autonomia
         # (`HorarioDaEquipe.contexto_do_turno`): fica no turno, e não na instrução, para ela não mudar a cada hora.
         # #3606: e as ligações e as notas da equipe (LinhaDoTempo, a mesma memória da agente de voz).
         # #4012: e o anúncio que trouxe a pessoa, nas primeiras 24 horas depois do clique (`contexto_de_onde_veio`).
+        # #4011: e o story de que ela fala, quando há um (`story_no_turno`).
         # #4009: e como tratar quem é próximo do dono ou já é cliente (QuemFala#regra, com flag própria). Por último: vale sobre
         # o anúncio.
         def contexto_do_turno_com_passagem
           [contexto_do_turno, contexto_da_passagem, contexto_do_toque, contexto_da_localizacao,
            ::Autonomia::Agents::Contratados.contexto_da_cotacao(@agent, @conversation),
            ::Autonomia::Agents::HorarioDaEquipe.contexto_do_turno(@agent), contexto_da_linha_do_tempo,
-           contexto_de_onde_veio, quem_fala.regra].compact.join("\n\n").presence
+           contexto_de_onde_veio, story_no_turno&.regra, quem_fala.regra].compact.join("\n\n").presence
         end
 
         # #4012: com quem é próximo do dono o agente não oferece nada, então nem recebe o anúncio.
         def contexto_de_onde_veio
           ::Autonomia::Agents::DeOndeVeio.contexto(@conversation, agent: @agent) unless quem_fala.proxima?
+        end
+
+        # #4011: o story a que a pessoa respondeu ou que ela compartilhou, ou nil (StoryNoTurno, com a flag de `quem_fala`).
+        def story_no_turno
+          return @story_no_turno if defined?(@story_no_turno)
+
+          @story_no_turno = ::Autonomia::Agents::Operate::StoryNoTurno.do_turno(
+            delivery: delivery, turno: current_turn_incoming, recentes: recent_messages, fotos: media.images.size
+          )
         end
 
         # As notas entram só com a Fase 2: o portão fica na LinhaDoTempo, o mesmo da voz.
