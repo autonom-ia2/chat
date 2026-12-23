@@ -981,6 +981,26 @@ describe('useCuidado: "Tentar de novo" para todos (#4010)', () => {
     expect(cuidado.painel.value.queue.retrying).toEqual(['8', '9', '1', '2']);
   });
 
+  it('uma leitura já mostrou o pedido na fila antes de ele responder: ninguém é contado duas vezes', async () => {
+    ComentariosIaAPI.getCuidado
+      .mockResolvedValueOnce({ data: comRecusadas() })
+      .mockResolvedValueOnce({ data: painel(fila({ retrying: ['1', '2'] })) })
+      .mockRejectedValue(new Error('rede'));
+    let aceitar;
+    ComentariosIaAPI.mandarDeNovo.mockReturnValue(
+      new Promise(resolve => {
+        aceitar = resolve;
+      })
+    );
+    const cuidado = abrir();
+    await flushPromises();
+    const pedido = cuidado.mandarDeNovo();
+    await cuidado.relerSemErro();
+    aceitar({ data: { queued: 2 } });
+    expect(await pedido).toBe(true);
+    expect(cuidado.painel.value.queue.retrying).toEqual(['1', '2']);
+  });
+
   it.each(['mandarDeNovo', 'mandarATodos'])(
     '%s: ninguém mais espera, e a leitura falhou: a tela diz que não saiu, sem inventar envio',
     async pedido => {

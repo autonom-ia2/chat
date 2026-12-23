@@ -477,6 +477,8 @@ export function useCuidado(alvo) {
   const porNaFila = (qual, quantas) => {
     const { to_see: lista = [], queue } = painel.value || {};
     const vao = lista.filter(item => item[ALCANCA[qual]]);
+    // Uma leitura que chegou durante o pedido já as pôs na fila.
+    if (!vao.length) return;
     painel.value = {
       ...painel.value,
       to_see: lista.filter(item => !vao.includes(item)),
