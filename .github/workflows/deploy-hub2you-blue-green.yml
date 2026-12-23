@@ -154,7 +154,7 @@ jobs:
       id-token: write
       # Só para o passo que pede um deploy novo quando o push mais novo perdeu a vez.
       actions: write
-      # Só para o cache da imagem no pacote privado chat-build-cache (#4069).
+      # Para o cache da imagem no pacote privado chat-build-cache (#4069). Vale para o job inteiro, que já faz o deploy.
       packages: write
     runs-on: ubuntu-24.04
     timeout-minutes: 120
@@ -1000,15 +1000,24 @@ jobs:
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
 
+      # Cache que não existe ou não responde em 1 min: o build vai direto pelo ECR.
+      - name: Check the private build cache
+        id: private-cache
+        continue-on-error: true
+        timeout-minutes: 1
+        run: docker buildx imagetools inspect ghcr.io/autonom-ia2/chat-build-cache:hub2you >/dev/null
+
       # Cache das camadas em mode=max: guarda também a etapa pre-builder, cujo bundle install levava ~19 dos ~24 min do
       # build (medido em 25/09). #4069: fica no pacote privado do GitHub, fora da AWS, que cobrava armazenamento e saída.
       # O ECR é reserva de leitura até a regra das 10 últimas imagens apagar o cache antigo de lá.
       # Uma camada do cache que não baixa derruba o build, e um registro lento o segura: por isso o teto e a segunda
-      # tentativa, sem o pacote. O que a primeira já montou fica no builder e não é refeito.
+      # tentativa, sem o pacote. O que a primeira já montou fica no builder e não é refeito. O teto deixa a segunda
+      # caber nos 45 min que a green espera pela imagem.
       - name: Build and push image
         id: build
+        if: steps.private-cache.outcome == 'success'
         continue-on-error: true
-        timeout-minutes: 35
+        timeout-minutes: 25
         uses: docker/build-push-action@v6
         with:
           context: .
@@ -1023,7 +1032,7 @@ jobs:
             type=registry,ref=${{ steps.ecr.outputs.registry }}/${{ env.ECR_REPOSITORY }}:buildcache
 
       - name: Build and push image without the private cache
-        if: steps.build.outcome == 'failure'
+        if: steps.build.outcome != 'success'
         uses: docker/build-push-action@v6
         with:
           context: .

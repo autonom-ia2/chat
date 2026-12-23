@@ -240,14 +240,17 @@ class DeployImageBuildTest(unittest.TestCase):
         for step in (first, save):
             self.assertIn('        continue-on-error: true\n        timeout-minutes: ', step)
             self.assertIn(both, step)
-        self.assertIn("        if: steps.build.outcome == 'failure'", retry)
+        # Sem o cache no ar a primeira nem começa; falhou, estourou o teto ou foi pulada, a segunda roda pelo ECR.
+        self.assertIn("        id: private-cache\n        continue-on-error: true\n        timeout-minutes: 1\n", source)
+        self.assertIn("        id: build\n        if: steps.private-cache.outcome == 'success'\n", first)
+        self.assertIn("        if: steps.build.outcome != 'success'", retry)
         self.assertNotIn('continue-on-error', retry)
         self.assertNotIn('ghcr.io', retry)
         self.assertNotIn('cache-to', first + retry)
         self.assertIn(f'cache-to: {GITHUB_CACHE},mode=max,', save)
         self.assertNotIn('push: true', save)
         order = [source.index(f'      - name: {name}\n') for name in (
-            HUB2YOU_BUILDS[0], HUB2YOU_BUILDS[1], 'Publish runtime image parameter', HUB2YOU_BUILDS[2],
+            'Log in to the private build cache', 'Check the private build cache', HUB2YOU_BUILDS[0], HUB2YOU_BUILDS[1], 'Publish runtime image parameter', HUB2YOU_BUILDS[2],
             'Wait for green SSM and local health')]
         self.assertEqual(order, sorted(order))
 
