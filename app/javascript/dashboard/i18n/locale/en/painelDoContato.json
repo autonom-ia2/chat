@@ -180,7 +180,6 @@
           "SAIU": "Personal chat goes to someone on the team. If it’s about the business, the AI answers without offering anything.",
           "ESPERA": "Until someone on the team takes over, the AI only answers about the business.",
           "SEM_AGENTE": {
-            "NINGUEM": "The team answers this conversation.",
             "VOCE": "Personal chat stays with you.",
             "COLEGA": "Personal chat stays with {quem}.",
             "SAIU": "Personal chat goes to someone on the team."

@@ -10,7 +10,13 @@ import { useAccount } from 'dashboard/composables/useAccount';
 import { FEATURE_FLAGS } from 'dashboard/featureFlags';
 import { INBOX_TYPES } from 'dashboard/helper/inbox';
 import { fusoDaConta } from 'dashboard/helper/fusoDaConta';
-import { BARRA_DA_RESPOSTA, FUNDO, LISTA, TOPO } from './visualInstagram';
+import {
+  AVISOS,
+  BARRA_DA_RESPOSTA,
+  ESMAECIDO,
+  LISTA,
+  TOPO,
+} from './visualInstagram';
 
 const CHAVE = Symbol('conversaDoInstagram');
 // A sequência (horários, grupos, "Visto") que a MessageList calcula para as linhas.
@@ -52,7 +58,8 @@ export const useConversaDoInstagram = () => {
   return {
     ...contexto,
     classesDaLista: computed(() => (ligado.value ? LISTA : '')),
-    classesDoFundo: computed(() => (ligado.value ? FUNDO : '')),
+    classesDosAvisos: computed(() => (ligado.value ? AVISOS : '')),
+    classesDoEsmaecido: computed(() => (ligado.value ? ESMAECIDO : '')),
     classesDaBarra: computed(() => (ligado.value ? BARRA_DA_RESPOSTA : '')),
   };
 };

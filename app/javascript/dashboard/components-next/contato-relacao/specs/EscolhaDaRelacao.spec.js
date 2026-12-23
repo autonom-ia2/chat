@@ -351,13 +351,6 @@ describe('EscolhaDaRelacao: pessoa próxima', () => {
   });
 
   it.each([
-    ['ninguém', com(null), EU, 'Quem responde esta conversa é a equipe.'],
-    [
-      'ninguém, e quem marcou saiu',
-      com(null),
-      null,
-      'Quem responde esta conversa é a equipe.',
-    ],
     [
       'com um robô de fora',
       com(IA, { tipo: 'AgentBot' }),
@@ -394,6 +387,7 @@ describe('EscolhaDaRelacao: pessoa próxima', () => {
     ['comigo', com(EU), [5]],
     ['com um colega', com(MARINA), [5]],
     ['com um colega, sem agente na caixa', com(MARINA), []],
+    ['com ninguém, sem agente na caixa', com(null), []],
   ])(
     'a conversa está %s: "Quem cuida" já diz, e não há frase',
     async (_c, conversa, caixasComAgente) => {

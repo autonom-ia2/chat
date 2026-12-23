@@ -20,14 +20,16 @@ export const comUmaPessoa = conversa =>
     quemEstaComAConversa(conversa, null)
   );
 
+// Sem agente na caixa ninguém passa a conversa adiante: quem pegar responde.
+export const comNinguem = conversa =>
+  Boolean(conversa) &&
+  quemEstaComAConversa(conversa, null) === QUEM_ESTA.NINGUEM;
+
 export const iaLivre = conversa =>
   !comUmaPessoa(conversa) && !esperandoAEquipe(conversa);
 
-// Sem agente na caixa ninguém passa a conversa adiante: a equipe responde. Sem conversa aberta, ou com um robô de fora
-// nela, a frase segue quem marcou. Devolve [chave, valores] do texto.
-export const quemRespondeSemAgente = (conversa, marcadaPor, meuId) => {
-  if (conversa && quemEstaComAConversa(conversa, meuId) === QUEM_ESTA.NINGUEM)
-    return [`${EFEITO}.SEM_AGENTE.NINGUEM`, {}];
+// Sem agente na caixa, a conversa pessoal segue quem marcou. Devolve [chave, valores] do texto.
+export const quemRespondeSemAgente = (marcadaPor, meuId) => {
   if (!marcadaPor) return [`${EFEITO}.SEM_AGENTE.SAIU`, {}];
   return marcadaPor.id === meuId
     ? [`${EFEITO}.SEM_AGENTE.VOCE`, {}]

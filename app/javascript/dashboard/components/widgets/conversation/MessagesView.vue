@@ -138,7 +138,8 @@ export default {
     // #2079: conversa do Instagram com a cara do Direct, atrás da chave própria.
     const {
       classesDaLista: classesDoInstagram,
-      classesDoFundo: fundoDoInstagram,
+      classesDosAvisos,
+      classesDoEsmaecido,
       classesDaBarra: classesDaRespostaDoInstagram,
     } = useConversaDoInstagram();
     // #1702: superadmin entrando como o usuário não marca a mensagem como lida no WhatsApp do cliente.
@@ -167,7 +168,8 @@ export default {
       classesDoEmail,
       classesDaRespostaDoEmail,
       classesDoInstagram,
-      fundoDoInstagram,
+      classesDosAvisos,
+      classesDoEsmaecido,
       classesDaRespostaDoInstagram,
       isImpersonating,
       proximaLigada,
@@ -177,6 +179,8 @@ export default {
   data() {
     return {
       isLoadingPrevious: true,
+      // #4009: a pergunta "é uma pessoa próxima?" está na tela, e o aviso do comentário abre espaço para ela.
+      perguntaNaTela: false,
       heightBeforeLoad: null,
       conversationPanel: null,
       hasUserScrolled: false,
@@ -984,25 +988,28 @@ export default {
     :class="{ relative: pele }"
     :data-conversa-da-pele="pele ? '' : undefined"
   >
-    <!-- #4009: com a pergunta, os avisos do alto ficam na coluna das mensagens, a 16 px delas e no mesmo fundo. As margens
-    de dois avisos seguidos viram uma só. -->
+    <!-- #4009: com a chave da pergunta, os avisos do alto seguem o desenho do Direct. -->
     <div
       ref="topBannerRef"
       :class="
-        proximaLigada &&
-        isAnInstagramChannel && ['[&>*]:my-4 [&>*]:ms-4', fundoDoInstagram]
+        proximaLigada && [
+          classesDosAvisos,
+          topBannerHeight > 0 && classesDoEsmaecido,
+        ]
       "
     >
       <ComentarioNaConversa
         v-if="nasceuDeComentarioDoInstagram"
         :conversation-id="currentChat.id"
         :inbox-id="currentChat.inbox_id"
+        :com-pergunta="perguntaNaTela"
       />
       <PerguntaDaPessoaProxima
         v-if="proximaLigada && isAnInstagramChannel && canOperate"
         :key="currentChat.id"
         :contact-id="currentChat.meta?.sender?.id"
         :conversa="currentChat"
+        @aparece="perguntaNaTela = $event"
       />
       <Banner
         v-if="isInstagramRestrictionBannerVisible"

@@ -38,7 +38,12 @@ import {
   marcaDoContato,
   relacoesDaConta,
 } from './relacaoDoContato';
-import { comUmaPessoa, quemRespondeSemAgente, temAgente } from './quemAtende';
+import {
+  comNinguem,
+  comUmaPessoa,
+  quemRespondeSemAgente,
+  temAgente,
+} from './quemAtende';
 import { useGravarRelacao } from './useGravarRelacao';
 import { useProximaLigada } from './useProximaLigada';
 
@@ -96,8 +101,8 @@ const editavel = computed(
   () => props.podeEditar && Boolean(dados.value?.podeEditar)
 );
 
-// Com uma pessoa na conversa, não há frase: "Quem cuida", logo acima, já diz com quem ela está. Com a IA (ou sem
-// conversa aberta), para quem vai a conversa pessoal: quem marcou.
+// Com uma pessoa na conversa, ou com ninguém numa caixa sem agente, não há frase: "Quem cuida", logo acima, já diz. Com a
+// IA (ou sem conversa aberta), para quem vai a conversa pessoal: quem marcou.
 const marcadaPor = computed(() => dados.value?.marcadaPor);
 const fuiEu = computed(
   () => Boolean(marcadaPor.value) && marcadaPor.value.id === eu.value?.id
@@ -105,9 +110,9 @@ const fuiEu = computed(
 const efeitoDaProxima = () => {
   if (comUmaPessoa(props.conversa)) return '';
   if (!temAgente(dados.value.caixasComAgente, props.conversa))
-    return t(
-      ...quemRespondeSemAgente(props.conversa, marcadaPor.value, eu.value?.id)
-    );
+    return comNinguem(props.conversa)
+      ? ''
+      : t(...quemRespondeSemAgente(marcadaPor.value, eu.value?.id));
   if (esperandoAEquipe(props.conversa))
     return t('PAINEL_DO_CONTATO.RELACAO.PROXIMA.EFEITO.ESPERA');
   if (!marcadaPor.value)

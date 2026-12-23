@@ -31,6 +31,8 @@ const props = defineProps({
   contactId: { type: [Number, String], default: null },
   conversa: { type: Object, default: null },
 });
+// A faixa entrou na tela ou saiu dela: o aviso acima abre espaço.
+const emit = defineEmits(['aparece']);
 
 const { t } = useI18n();
 const { isAdmin } = useAdmin();
@@ -41,6 +43,7 @@ const gravar = useGravarRelacao(eu);
 
 const ESTADO = { PERGUNTA: 'pergunta', SIM: 'sim', NAO: 'nao' };
 const estado = ref(null);
+watch(estado, novo => emit('aparece', Boolean(novo)), { immediate: true });
 // A resposta a caminho (ESTADO.SIM ou ESTADO.NAO) ou 'desfazer'; vazio: nada a caminho.
 const salvando = ref('');
 const falhou = ref(false);
