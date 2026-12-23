@@ -1,6 +1,6 @@
 # Vender na conversa (#4010): os números e os endereços que um texto diz, para conferir um texto contra outro (Trechos). O número vai
 # sem o que vem colado ("18h" é 18; "12x", 12 vezes), o dinheiro leva a moeda e a grandeza ("R$97 mil" não é "R$ 97" nem "€ 97 mil"), e
-# o endereço vai inteiro.
+# o endereço vai inteiro. A mesma hora e o mesmo dia contam como iguais, escritos de um jeito ou de outro ("15:00" e "15h").
 module Crm::MetaAds::ComentariosIa::Venda::Ditos
   PEDACOS = Crm::MetaAds::ComentariosIa::Pedacos
   MOEDAS = %w[$ € £].freeze
@@ -37,7 +37,21 @@ module Crm::MetaAds::ComentariosIa::Venda::Ditos
     moeda = moeda_de(pedaco) || moeda_antes(antes) || moeda_depois(depois)
     return Dito.new(:dinheiro, "#{lido}#{grandeza(pedaco, lido, depois.first)}", moeda) if moeda
 
-    Dito.new(sem_moeda(pedaco, depois.first), lido)
+    tipo = sem_moeda(pedaco, depois.first)
+    Dito.new(tipo, tipo == :numero ? de_um_jeito_so(lido) : lido)
+  end
+
+  # "15:00", "15h00" e "15h" são 15; "09/01" é "9/1".
+  def de_um_jeito_so(lido)
+    hora = lido.downcase.tr('h', ':').split(':')
+    return [hora.first.to_i, *(hora.drop(1) unless hora.drop(1).all?('00'))].join(':') if so_numeros?(hora)
+
+    dia = lido.split('/')
+    so_numeros?(dia) ? dia.map(&:to_i).join('/') : lido
+  end
+
+  def so_numeros?(partes)
+    partes.any? && partes.all? { |parte| PEDACOS.so_digitos?(parte) }
   end
 
   def sem_moeda(pedaco, depois)

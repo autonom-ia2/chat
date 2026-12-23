@@ -42,9 +42,9 @@ class Crm::MetaAds::ComentariosIa::Venda::Trechos
   end
 
   # partes: [{ produto: id do cuidado ou nil, texto: }], na ordem em que a pessoa vai ler. fontes: os textos da empresa que valem hoje,
-  # além do produto. conversa: o que a pessoa e a empresa já disseram.
-  def publicar(partes, fontes: [], conversa: [])
-    permitidos = permitidos(fontes, conversa)
+  # além do produto. lidos: o que já veio lido (Fontes). conversa: o que a pessoa e a empresa já disseram.
+  def publicar(partes, fontes: [], lidos: [], conversa: [])
+    permitidos = permitidos(fontes, conversa) + lidos - quebrados
     textos = partes.map do |parte|
       texto, motivo = conferir(parte, permitidos)
       return Resultado.new(motivo: motivo) if motivo
@@ -58,7 +58,7 @@ class Crm::MetaAds::ComentariosIa::Venda::Trechos
 
   def permitidos(fontes, conversa)
     da_conversa = Array(conversa).flat_map { |fala| DITOS.de(fala) }.reject { |dito| dito.valor? || dito.site? }
-    Array(fontes).flat_map { |fonte| fonte_de(fonte) } + da_conversa - quebrados
+    Array(fontes).flat_map { |fonte| Crm::MetaAds::ComentariosIa::Venda::Fontes.do_texto(fonte) } + da_conversa
   end
 
   def quebrados

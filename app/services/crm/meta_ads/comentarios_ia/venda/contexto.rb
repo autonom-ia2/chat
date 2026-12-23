@@ -69,10 +69,15 @@ class Crm::MetaAds::ComentariosIa::Venda::Contexto
   end
 
   def parou? = cares.empty?
+  def do_post? = @do_post
   def varios? = cares.many?
 
   def texto
     @texto ||= (parou? ? do_que_parou : do_que_vende).compact.join("\n")
+  end
+
+  def trechos
+    @trechos ||= VENDA::Trechos.new(cares)
   end
 
   # O texto da empresa que também vale como fonte (Trechos), além do produto.
@@ -173,10 +178,6 @@ class Crm::MetaAds::ComentariosIa::Venda::Contexto
     fora = unicos.size - PRODUTOS
     Rails.logger.info("[comentarios_ia] venda: produtos fora do turno conversation=#{@conversation&.id} fora=#{fora}") if fora.positive?
     unicos.first(PRODUTOS)
-  end
-
-  def trechos
-    @trechos ||= VENDA::Trechos.new(cares)
   end
 
   def quem_recebe

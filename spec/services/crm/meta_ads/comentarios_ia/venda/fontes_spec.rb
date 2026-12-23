@@ -1,0 +1,42 @@
+require 'rails_helper'
+
+# #4010: o que o turno sabe além do produto, para a fala poder dizer.
+RSpec.describe Crm::MetaAds::ComentariosIa::Venda::Fontes do
+  let(:account) { create(:account, locale: 'pt_BR') }
+  let(:care) { create(:crm_meta_ads_comment_care, account: account, sells_text: 'Corte de cabelo', selling_since: 1.day.ago) }
+
+  def sai?(fala, lidos)
+    Crm::MetaAds::ComentariosIa::Venda::Trechos.new(care).publicar([{ produto: care.id, texto: fala }], lidos: lidos).texto.present?
+  end
+
+  it 'a agenda devolveu 15:00: "tenho 15h" sai, "tenho 16h" não', :aggregate_failures do
+    lidos = described_class.da_ferramenta({ horarios: ['2026-12-24T15:00:00-03:00'] }.to_json)
+
+    expect(sai?('Tenho 15h.', lidos)).to be(true)
+    expect(sai?('Dia 24/12 às 15h00.', lidos)).to be(true)
+    expect(sai?('Tenho 16h.', lidos)).to be(false)
+  end
+
+  it 'o catálogo devolveu 189.9: vale como dinheiro, só inteiro', :aggregate_failures do
+    lidos = described_class.da_ferramenta({ preco: 189.9 }.to_json)
+
+    expect(sai?('Sai por R$ 189,90.', lidos)).to be(true)
+    expect(sai?('Sai por R$ 189.', lidos)).to be(false)
+  end
+
+  it 'saída que não é JSON vale pelo que está escrito', :aggregate_failures do
+    lidos = described_class.da_ferramenta('Temos 3 vagas, das 9h-18h')
+
+    expect(sai?('Restam 3 vagas, das 9h às 18h.', lidos)).to be(true)
+    expect(sai?('Sai por R$ 3.', lidos)).to be(false)
+  end
+
+  it 'hoje e os próximos dias valem', :aggregate_failures do
+    travel_to(Time.zone.local(2026, 12, 23, 15)) do
+      lidos = described_class.do_calendario(account)
+
+      expect(sai?('Amanhã, dia 24/12.', lidos)).to be(true)
+      expect(sai?('Dia 24/11.', lidos)).to be(false)
+    end
+  end
+end
