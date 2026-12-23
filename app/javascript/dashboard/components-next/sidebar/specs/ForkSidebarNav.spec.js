@@ -741,6 +741,47 @@ describe('ForkSidebarNav: rolagem (#1781)', () => {
     expect(document.activeElement).toBe(nav);
   });
 
+  // #4067: com o Teleport `defer`, um redesenho do menu na mesma rodada da montagem (a página ao lado mudando um dado
+  // que o menu lê) deixava o botão preso no pé, invisível, e abria um buraco entre Configurações e o Guia.
+  it('o Recolher vai para o topo mesmo quando o menu se redesenha durante a montagem', async () => {
+    const pronto = ref(false);
+    const itens = ref(ITENS);
+    const topo = ref(null);
+    const Pagina = defineComponent({
+      setup() {
+        itens.value = [...ITENS];
+        return () => h('main');
+      },
+    });
+    const wrapper = mount(
+      defineComponent({
+        setup: () => () =>
+          pronto.value
+            ? h('div', [
+                h('aside', [
+                  h('div', { ref: topo, 'data-topo': '' }),
+                  h(ForkSidebarNav, {
+                    itens: itens.value,
+                    alvoDoRecolher: topo.value,
+                  }),
+                ]),
+                h(Pagina),
+              ])
+            : null,
+      }),
+      { attachTo: document.body, global: { components: { RouterLink } } }
+    );
+    pronto.value = true;
+    await nextTick();
+    await nextTick();
+    expect(wrapper.find('[data-topo] [data-recolher-menu]').exists()).toBe(
+      true
+    );
+    expect(wrapper.find('[data-menu-novo] [data-recolher-menu]').exists()).toBe(
+      false
+    );
+  });
+
   it('recolher com o foco num item devolve o foco ao ícone equivalente no trilho', async () => {
     const { wrapper } = montar();
     wrapper.find('button[data-menu-item="Conversation"]').element.focus();

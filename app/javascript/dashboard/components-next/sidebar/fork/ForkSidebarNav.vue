@@ -1,13 +1,6 @@
 <script setup>
 import { basicoDaTrilhaConcluido, passosPendentes } from './trilhaBasica';
-import {
-  computed,
-  nextTick,
-  onBeforeUnmount,
-  onMounted,
-  ref,
-  watch,
-} from 'vue';
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
 import { useWindowSize } from '@vueuse/core';
 import { useRoute } from 'vue-router';
 import { useI18n } from 'vue-i18n';
@@ -46,6 +39,8 @@ const props = defineProps({
   itens: { type: Array, required: true },
   // Celular com a gaveta aberta: o foco fica preso dentro dela e o Esc fecha.
   gavetaAberta: { type: Boolean, default: false },
+  // O elemento do topo do Sidebar.vue que recebe o botão Recolher (#3661).
+  alvoDoRecolher: { type: Object, default: null },
 });
 
 const emit = defineEmits(['fechar']);
@@ -335,12 +330,6 @@ watch(situacaoDaCotacao, () => {
 });
 onBeforeUnmount(() => pararDeEsperar());
 
-// #3661: o Recolher vai para o topo (alvo no Sidebar.vue). Sem o alvo, fica aqui embaixo, sem quebrar.
-const temTopo = ref(false);
-onMounted(() => {
-  temTopo.value = Boolean(document.getElementById('fork-menu-topo'));
-});
-
 const navegou = () => {
   recolherSozinho.depoisDoClique();
   if (props.gavetaAberta) emit('fechar');
@@ -525,10 +514,10 @@ const navegou = () => {
         />
       </template>
     </ul>
-    <!-- #3661: o Recolher mora no topo, ao lado do nome da conta (alvo no Sidebar.vue). `defer`: o Teleport
-      só procura o alvo uma vez; sem ele, a carga direta numa tela (o menu montado antes de entrar na página)
-      achava null e o botão sumia com erro do Vue. -->
-    <Teleport to="#fork-menu-topo" :disabled="!temTopo" defer>
+    <!-- #3661: o Recolher mora no topo, ao lado do nome da conta. O alvo é o próprio elemento do Sidebar.vue, não um
+      seletor com `defer` (#4067): no Vue 3.5.12, se o menu se redesenha antes de o `defer` achar o alvo, ele fica nulo
+      para sempre, e o botão ficava preso aqui embaixo, invisível, abrindo um buraco sob Configurações. -->
+    <Teleport v-if="alvoDoRecolher" :to="alvoDoRecolher">
       <!-- Fora da raiz no DOM (Teleport), então repete aqui os eventos que pausam o "recolher sozinho". -->
       <ForkSidebarRecolher
         :recolhido="isCollapsed"
