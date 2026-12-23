@@ -5,7 +5,9 @@ import { useRouter } from 'vue-router';
 import AutonomiaGuideAPI from 'dashboard/api/autonomiaGuide';
 import { useMapGetter } from 'dashboard/composables/store';
 import { acoesFeitas, avisarContaMudou } from './contaMudou';
-import { motivoUtilizavel } from 'dashboard/store/modules/autonomiaGuide';
+import useAutonomiaGuideStore, {
+  motivoUtilizavel,
+} from 'dashboard/store/modules/autonomiaGuide';
 import Button from 'dashboard/components-next/button/Button.vue';
 
 // O que o Guia FEZ num turno (#855), com o botão de desfazer. O Guia age sem
@@ -25,6 +27,7 @@ const props = defineProps({
 
 const { t, locale } = useI18n();
 const router = useRouter();
+const guia = useAutonomiaGuideStore();
 const accountId = useMapGetter('getCurrentAccountId');
 
 // Data e hora no formato do idioma de quem está olhando. O idioma vem como o
@@ -90,6 +93,7 @@ const desfazer = async () => {
   try {
     const { data } = await AutonomiaGuideAPI.desfazer(atual.value.id);
     atual.value = data.execucao;
+    guia.atualizarExecucao(data.execucao);
     avisarContaMudou(acoesFeitas(data.execucao));
     // O botão Desfazer sai da tela: o foco vai para o resultado.
     await nextTick();
@@ -177,7 +181,11 @@ const desfazer = async () => {
           class="flex flex-col items-start gap-2"
         >
           <p class="max-w-full mb-0 text-sm break-words text-n-slate-12">
-            {{ pausada.texto }}
+            {{
+              pausada.ligada
+                ? $t('AUTONOMIA_GUIDE.DONE.ALREADY_ON', { name: pausada.nome })
+                : pausada.texto
+            }}
           </p>
           <Button
             v-if="!pausada.ligada"

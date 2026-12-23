@@ -153,7 +153,6 @@ pt_BR:
       undo:
         already_undone: 'Isto já foi desfeito.'
         expired: 'Os 5 dias para desfazer isto já passaram.'
-        ja_ligada: 'A automação "%{nome}" já está ligada.'
         conflitos:
           ficou_pausada: 'A automação "%{nome}" continua pausada. Veja como ela está e ligue de novo.'
           ficou_desligada: 'A automação ficou desligada. Para ela voltar, peça para ligar de novo.'

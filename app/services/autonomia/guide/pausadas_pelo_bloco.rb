@@ -14,11 +14,9 @@ class Autonomia::Guide::PausadasPeloBloco
     ids = Array(relatorio['conflitos']).filter_map { |conflito| conflito['id'] if conflito['motivo'] == MOTIVO }
     return relatorio if ids.empty?
 
-    ligadas = ::Autonomia::Automacao::Definicao.where(id: ids, ativa: true).pluck(:id, :nome).to_h
+    ligadas = ::Autonomia::Automacao::Definicao.where(id: ids, ativa: true).ids
     conflitos = relatorio['conflitos'].map do |conflito|
-      next conflito unless conflito['motivo'] == MOTIVO && ligadas.key?(conflito['id'])
-
-      conflito.merge('ligada' => true, 'texto' => I18n.t('autonomia.guide.undo.ja_ligada', nome: ligadas[conflito['id']]))
+      conflito['motivo'] == MOTIVO && ligadas.include?(conflito['id']) ? conflito.merge('ligada' => true) : conflito
     end
     relatorio.merge('conflitos' => conflitos)
   end

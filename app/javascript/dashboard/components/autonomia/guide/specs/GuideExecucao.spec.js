@@ -179,14 +179,18 @@ describe('GuideExecucao', () => {
               motivo: 'ficou_pausada',
               id: 42,
               ligada: true,
-              texto: 'Já ligada.',
+              nome: 'Lembrete',
+              texto: 'Ficou pausada.',
             },
           ],
         },
       }),
     });
 
-    expect(wrapper.text()).toContain('Já ligada.');
+    expect(wrapper.text()).toContain(
+      'AUTONOMIA_GUIDE.DONE.ALREADY_ON:{"name":"Lembrete"}'
+    );
+    expect(wrapper.text()).not.toContain('Ficou pausada.');
     expect(wrapper.find('[data-test="pausada"] button').exists()).toBe(false);
   });
 

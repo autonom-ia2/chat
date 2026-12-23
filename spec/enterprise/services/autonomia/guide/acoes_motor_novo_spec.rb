@@ -300,7 +300,7 @@ RSpec.describe Autonomia::Guide::Acoes do
         automacao.assumir_e_religar!(admin, versao_id: automacao.versao_ativa_id)
 
         conflito = execucao.reload.resumo['relatorio']['conflitos'].find { |item| item['motivo'] == 'ficou_pausada' }
-        expect(conflito).to include('ligada' => true, 'texto' => I18n.t('autonomia.guide.undo.ja_ligada', nome: 'Lembrete da casa'))
+        expect(conflito).to include('ligada' => true, 'nome' => 'Lembrete da casa')
       end
 
       it 'quem salvou a automação no instante do desfazer ganha' do

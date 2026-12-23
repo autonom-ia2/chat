@@ -2,6 +2,7 @@ import { ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useAlert } from 'dashboard/composables';
 import AutomacoesAPI from 'dashboard/api/autonomia/automacoes';
+import useAutonomiaGuideStore from 'dashboard/store/modules/autonomiaGuide';
 
 // #2889 — a automação do motor novo que o Guia monta na tela da conversa:
 // carregar, ligar e desligar. Ligar leva a versão que a tela mostrou; se outra
@@ -55,6 +56,7 @@ export function useAutomacaoDoMotor(id) {
           )
         : await AutomacoesAPI.desligar(automacao.value.id);
       juntar(data);
+      if (ligar) useAutonomiaGuideStore().marcarAutomacaoLigada(data.id);
       useAlert(
         ligar ? t('AUTOMACOES.LISTA.LIGOU') : t('AUTOMACOES.LISTA.DESLIGOU')
       );

@@ -4943,6 +4943,7 @@
       "INTRO": "Tell me in your own words what you want to happen. The Guide builds the automation, and it stays off until you turn it on.",
       "GUIA_FORA": "The Guide is not on for this account. You can still build the automation in manual mode.",
       "MODO_MANUAL": "Edit in manual mode",
+      "MUDAR_ANTES": "I want to change something first",
       "MONTAR_MANUAL": "I prefer to build it in manual mode",
       "CARREGANDO": "Loading the automation",
       "ERRO": "I could not find this automation. It may have been deleted.",

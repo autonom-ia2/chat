@@ -176,15 +176,21 @@ describe('AutomacaoConversaPage no motor novo', () => {
   });
 
   // #4085: quem vem do "Ver e ligar" do Guia não precisa rolar para achar a automação e o botão.
-  it('com ?ligar=1, a automação vem antes da conversa e o Ligar fica à vista', async () => {
+  it('com ?ligar=1, só a automação, com o Ligar à vista; a conversa abre a pedido', async () => {
     abrirNoMotor(7);
     rota.query = { ligar: '1' };
     const wrapper = montar();
     await flushPromises();
-    expect(wrapper.find('aside').classes()).toContain('max-lg:order-first');
+    expect(wrapper.find('[data-conversa]').exists()).toBe(false);
     expect(
       wrapper.find('[data-ligar]').element.closest('.sticky')
     ).not.toBeNull();
+    await wrapper.find('[data-mudar-antes]').trigger('click');
+    expect(routerReplace).toHaveBeenCalledWith({
+      name: 'automacoes_guia_editar',
+      params: { accountId: 1, id: '7' },
+      query: {},
+    });
   });
 
   it('outra pessoa salvou no meio: lê de novo e avisa', async () => {

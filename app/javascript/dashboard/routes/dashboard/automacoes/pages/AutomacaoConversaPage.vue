@@ -51,8 +51,15 @@ const idDaRota = computed(() => {
 });
 const regraId = computed(() => (naTelaDoMotor.value ? null : idDaRota.value));
 const motorId = computed(() => (naTelaDoMotor.value ? idDaRota.value : null));
-// #4085: quem vem do "Ver e ligar" do Guia vê a automação antes da conversa, com o botão de ligar sempre à vista.
-const veioLigar = computed(() => route.query.ligar === '1');
+// #4085: quem vem do "Ver e ligar" do Guia vê só a automação, com o botão de ligar sempre à vista. A conversa abre se a
+// pessoa quiser mudar algo antes.
+const soLigar = computed(
+  () => Boolean(motorId.value) && route.query.ligar === '1'
+);
+const mudarAntes = () => {
+  const { ligar, ...resto } = route.query;
+  router.replace({ name: route.name, params: route.params, query: resto });
+};
 const motor = useAutomacaoDoMotor(motorId);
 const { ligada: portaLigada } = usePorta();
 const motorRef = ref(null);
@@ -375,9 +382,14 @@ const mudarLigada = async ligar => {
         </header>
 
         <div
-          class="grid gap-7 lg:grid-cols-[minmax(0,1fr)_minmax(0,27rem)] items-start"
+          class="grid gap-7 items-start"
+          :class="
+            soLigar
+              ? 'w-full max-w-2xl mx-auto'
+              : 'lg:grid-cols-[minmax(0,1fr)_minmax(0,27rem)]'
+          "
         >
-          <div class="flex flex-col min-w-0 gap-3">
+          <div v-if="!soLigar" class="flex flex-col min-w-0 gap-3">
             <div
               v-if="guiaLigado"
               data-conversa
@@ -439,10 +451,7 @@ const mudarLigada = async ligar => {
             </div>
           </div>
 
-          <aside
-            class="flex flex-col min-w-0 gap-5"
-            :class="{ 'max-lg:order-first': veioLigar }"
-          >
+          <aside class="flex flex-col min-w-0 gap-5">
             <div
               v-if="estadoDaTela === 'carregando'"
               data-carregando
@@ -480,10 +489,11 @@ const mudarLigada = async ligar => {
               :automacao="automacaoDoMotor"
               :pode-mudar="podeMudar"
               :ocupado="ocupadoNoMotor"
-              :ligar-a-vista="veioLigar"
+              :ligar-a-vista="soLigar"
               @ligar="motor.ligar"
               @desligar="motor.desligar"
               @modo-manual="modoManual"
+              @mudar-antes="mudarAntes"
             />
             <template v-else>
               <AutomacaoResumo :descricao="descricao" :regra="regra" />
