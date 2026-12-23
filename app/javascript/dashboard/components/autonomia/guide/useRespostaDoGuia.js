@@ -102,7 +102,7 @@ export function useRespostaDoGuia({
 
   // As mensagens escritas no meio do trabalho, do envio até a tela saber o que
   // houve com cada uma (`resolverDoMeio`).
-  // -> [{ registroId, texto, conta, conversa, pedido, falhou }]
+  // -> [{ registroId, texto, vezes, conta, conversa, pedido, falhou }]
   const doMeio = [];
 
   // Quem desmonta o painel não quer mais a resposta.
@@ -366,9 +366,12 @@ export function useRespostaDoGuia({
       doMeio.splice(doMeio.indexOf(item), 1);
       let { registroId } = item;
       if (!naTela(item)) {
-        // A conversa reaberta já veio com ela.
-        if (store.jaTemPergunta(pedido ? { pedidoId: pedido.id } : { texto }))
-          return;
+        // A conversa reaberta já veio com ela. O envio que deu erro pode ter
+        // chegado: aí o texto está lá tantas vezes quanto a pessoa escreveu.
+        const jaVeio = pedido
+          ? store.temPedido(pedido.id)
+          : store.vezesQueEscreveu(texto) >= item.vezes;
+        if (jaVeio) return;
         registroId = store.devolverPergunta(texto, pedido?.junto_de);
       }
       if (!pedido) {
@@ -431,8 +434,7 @@ export function useRespostaDoGuia({
     } catch {
       // A pergunta nem chegou ao servidor. A falha fica escrita na conversa, mesmo
       // que esta tela já tenha saído: a conversa é a mesma do painel lateral.
-      if (store.pendenteAtivo(chave))
-        avisarFalha({ repetir: ultimaPergunta() });
+      if (store.pendenteAtivo(chave)) avisarFalha({ repetir: message });
       store.fecharPendente(chave);
       if (requestId === requestSequence) isSending.value = false;
       if (aindaInteressa(requestAccount, requestId)) seguirFila(requestAccount);
@@ -458,7 +460,8 @@ export function useRespostaDoGuia({
   // na store como pendente (#859): se esta tela sair, o painel lateral adota.
   const retomarPendente = (pedidoId, conta) => {
     const chave = store.abrirPendente(conta, cracha);
-    store.registrarPedidoPendente(chave, pedidoId);
+    // A pergunta dela é a última da conversa agora; depois podem vir outras.
+    store.registrarPedidoPendente(chave, pedidoId, ultimaPergunta());
     requestSequence += 1;
     isSending.value = true;
     acompanharResposta({
@@ -658,6 +661,7 @@ export function useRespostaDoGuia({
     const doEnvio = {
       registroId: store.addUserMessage(message).id,
       texto: message,
+      vezes: store.vezesQueEscreveu(message),
       conta,
       conversa: store.conversaAtual(),
       pedido: null,

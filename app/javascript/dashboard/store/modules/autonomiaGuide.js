@@ -244,14 +244,14 @@ const marcarJunto = (id, pedidoId) => {
   state.messages.splice(resposta, 0, registro);
 };
 
-// A conversa reaberta já tem esta pergunta? Sem o número do pedido (o envio deu
-// erro, mas pode ter chegado), vale o texto.
-const jaTemPergunta = ({ pedidoId, texto }) =>
-  state.messages.some(
-    m =>
-      m.message_type === 'user' &&
-      (pedidoId ? m.pedidoDaPergunta === pedidoId : m.message.content === texto)
-  );
+const temPedido = pedidoId =>
+  state.messages.some(m => m.pedidoDaPergunta === pedidoId);
+
+// Quantas vezes a pessoa já escreveu isto nesta conversa.
+const vezesQueEscreveu = texto =>
+  state.messages.filter(
+    m => m.message_type === 'user' && m.message.content === texto
+  ).length;
 
 // A mensagem do meio que faltou na conversa reaberta volta para a tela. Já
 // respondida junto com outra, fica antes daquela resposta. -> o id dela.
@@ -557,7 +557,8 @@ export const useAutonomiaGuideStore = () => ({
   marcarVoz,
   addAssistantMessage,
   marcarJunto,
-  jaTemPergunta,
+  temPedido,
+  vezesQueEscreveu,
   devolverPergunta,
   textoDosPedidos,
   perguntaPendente,

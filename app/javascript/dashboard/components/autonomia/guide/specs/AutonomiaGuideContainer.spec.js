@@ -2541,6 +2541,54 @@ describe('AutonomiaGuideContainer — nunca no escuro', () => {
       ]);
     });
 
+    it('não chegou, e o texto é igual ao de antes: ela volta do mesmo jeito', async () => {
+      AutonomiaGuideAPI.chat.mockReturnValueOnce(
+        new Promise((_, reject) => {
+          falhar = reject;
+        })
+      );
+      await perguntar(wrapper, 'cria três etiquetas');
+      cabecalho('reset');
+      falhar({ response: { status: 503 } });
+      await flushPromises();
+      AutonomiaGuideAPI.conversa.mockResolvedValueOnce(
+        guardada(1, [
+          turno('pedido-1', 'cria três etiquetas', 'Criei as três.'),
+        ])
+      );
+      await abrirGuardada(1);
+
+      expect(conteudos().slice(2)).toEqual([
+        ['user', 'cria três etiquetas'],
+        ['assistant', 'AUTONOMIA_GUIDE.MID_WORK_NOT_SENT'],
+      ]);
+    });
+
+    it('a pergunta em curso falha depois: o "Tentar de novo" é dela, não da que voltou', async () => {
+      AutonomiaGuideAPI.conversa.mockResolvedValueOnce(
+        guardada(1, [
+          {
+            ...turno('pedido-1', 'cria três etiquetas', null),
+            status: 'pending',
+          },
+        ])
+      );
+      await abrirGuardada(1);
+      voltar({ id: 'pedido-2', status: 'pending' });
+      await flushPromises();
+      AutonomiaGuideAPI.resposta.mockImplementation(id =>
+        Promise.resolve({
+          data: { status: id === 'pedido-1' ? 'failed' : 'pending' },
+        })
+      );
+      await esperarUmaBusca();
+      await flushPromises();
+
+      expect(useAutonomiaGuideStore().messages.at(-1).repetir).toBe(
+        'cria três etiquetas'
+      );
+    });
+
     it('a conversa reabriu já com a resposta: ela não aparece duas vezes', async () => {
       AutonomiaGuideAPI.conversa.mockResolvedValueOnce(
         guardada(1, [
@@ -2729,6 +2777,24 @@ describe('AutonomiaGuideContainer — nunca no escuro', () => {
         await flushPromises();
 
         expect(conteudos().at(-1)).toEqual(['assistant', 'Criei a quarta.']);
+      });
+
+      it('a outra pergunta não chegou: o "Tentar de novo" é dela, não da que voltou', async () => {
+        let falharEnvio;
+        AutonomiaGuideAPI.chat.mockReturnValueOnce(
+          new Promise((resolve, reject) => {
+            falharEnvio = reject;
+          })
+        );
+        await perguntar(wrapper, 'quantas tenho?');
+        voltar({ id: 'pedido-2', status: 'pending' });
+        await flushPromises();
+        falharEnvio({ response: { status: 503 } });
+        await flushPromises();
+
+        expect(useAutonomiaGuideStore().messages.at(-1).repetir).toBe(
+          'quantas tenho?'
+        );
       });
 
       it('um áudio em curso não é interrompido, e se ele falha a resposta aparece', async () => {
