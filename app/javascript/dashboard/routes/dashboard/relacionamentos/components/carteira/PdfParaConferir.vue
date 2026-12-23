@@ -22,7 +22,7 @@ const emit = defineEmits(['verPdf', 'usar']);
 // "Ver PDF", com a área de toque de 44 px (o ::before).
 const LINK =
   "relative inline-flex items-center gap-2 p-0 font-medium underline bg-transparent border-0 rounded-lg underline-offset-2 text-n-blue-11 before:absolute before:content-[''] before:inset-x-0 before:-inset-y-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-n-brand";
-const MARCA = 'rounded-sm bg-n-amber-4 text-n-slate-12';
+const MARCA = 'rounded-sm bg-n-amber-4 dark:bg-n-amber-7 text-n-slate-12';
 
 const { t } = useI18n();
 const textos = useTextosDoSeguro();

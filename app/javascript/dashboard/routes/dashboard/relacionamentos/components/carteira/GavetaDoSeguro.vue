@@ -826,8 +826,10 @@ onMounted(() => {
 
     <template v-if="temRodape" #rodape>
       <div class="flex flex-wrap items-center w-full gap-3">
+        <!-- Sem texto, a região falada continua ali, mas fora da linha: o vão
+             dela empurraria o rodapé para cima. -->
         <AvisoComDesfazer
-          class="basis-full"
+          :class="aviso.texto ? 'basis-full' : 'absolute'"
           :texto="aviso.texto"
           :pode-desfazer="Boolean(aviso.desfazer)"
           :desfazendo="Boolean(aberto.ocupado.value)"
