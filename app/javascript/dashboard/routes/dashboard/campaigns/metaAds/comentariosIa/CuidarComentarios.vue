@@ -695,8 +695,8 @@ watch(
   }
 );
 const respondendo = ref(null);
-// Por comentário, como está a resposta: 'enviando', 'nao_saiu', 'nao_sei' (pode ter saído), 'conferindo', 'caiu' (a conexão), 'nao_entrou' e 'sem_pagina' (tentou entrar e não
-// deu) ou 'sem_permissao'. Fechar a janela no meio do envio não perde o resultado, e reabrir não manda duas vezes.
+// Por comentário, como está a resposta: 'enviando', 'nao_saiu', 'nao_sei' (pode ter saído), 'nao_respondeu' (conferiu, e a rede segue fora),
+// 'conferindo', 'caiu' (a conexão), 'nao_entrou' e 'sem_pagina' (tentou entrar e não deu) ou 'sem_permissao'. Fechar a janela no meio do envio não perde o resultado, e reabrir não manda duas vezes.
 const respostas = ref({});
 const marcarResposta = (id, estado) => {
   respostas.value = { ...respostas.value, [id]: estado };
@@ -719,8 +719,9 @@ const estadoDaResposta = computed(() => {
   const estado = item && respostas.value[item.id];
   return estado === 'caiu' ? quedaDaResposta(item) : estado || '';
 });
+const DUVIDA = ['nao_sei', 'nao_respondeu'];
 const abrirResposta = item => {
-  if (!['enviando', 'nao_sei', 'conferindo'].includes(respostas.value[item.id]))
+  if (!['enviando', 'conferindo', ...DUVIDA].includes(respostas.value[item.id]))
     marcarResposta(item.id, '');
   respondendo.value = item;
 };
@@ -746,7 +747,7 @@ const ficouNaTela = (item, estado) => {
   marcarResposta(item.id, estado);
   if (respondendo.value?.id !== item.id)
     avisar(
-      estado === 'nao_sei' ? 'NAO_SEI_SE_ENVIOU' : 'NAO_ENVIOU',
+      DUVIDA.includes(estado) ? 'NAO_SEI_SE_ENVIOU' : 'NAO_ENVIOU',
       nomesDe(item),
       'neutro'
     );
@@ -754,7 +755,7 @@ const ficouNaTela = (item, estado) => {
 const ESPERA_DO_ENVIO_MS = 8000;
 // Sem a confirmação da rede, ela pode ter saído: a lista lida agora diz, antes de a pessoa mandar duas vezes. Fora da lista, o comentário
 // não espera mais: pela resposta dela ou pela de um colega, e a tela não diz qual.
-const verSeSaiu = async (item, { espera = 0 } = {}) => {
+const verSeSaiu = async (item, { espera = 0, duvida = 'nao_sei' } = {}) => {
   const deQuem = props.target.id;
   let leu = await relerSemErro();
   if (espera && leu && naLista(item.id)) {
@@ -767,13 +768,18 @@ const verSeSaiu = async (item, { espera = 0 } = {}) => {
   }
   if (deQuem !== props.target.id) return;
   if (leu && !naLista(item.id)) saiuDaTela(item, 'RESOLVIDO');
-  else ficouNaTela(item, leu ? 'nao_saiu' : 'nao_sei');
+  else ficouNaTela(item, leu ? 'nao_saiu' : duvida);
 };
 const conferirResposta = async () => {
   const item = respondendo.value;
   marcarResposta(item.id, 'conferindo');
-  await verSeSaiu(item);
+  await verSeSaiu(item, { duvida: 'nao_respondeu' });
 };
+// A internet voltou com a dúvida na tela: a tela confere sozinha.
+useEventListener(window, 'online', () => {
+  if (DUVIDA.includes(respostas.value[respondendo.value?.id]))
+    conferirResposta();
+});
 const enviarResposta = async () => {
   const item = respondendo.value;
   const texto = textoDe(item.id).trim();

@@ -9,13 +9,13 @@
 // - 'pedir': quem vê não pode entrar de novo: mandar o link desta tela a quem cuida da conta.
 // Quando o link do login não veio (`falha`), a frase de apoio diz o que fazer; na recusa do servidor, com o pedido à
 // equipe por e-mail.
-import { computed, ref } from 'vue';
+import { computed, reactive, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { useMapGetter } from 'dashboard/composables/store';
 import BotaoDoTopo from './BotaoDoTopo.vue';
 import PedirLiberacaoDoInstagram from './PedirLiberacaoDoInstagram.vue';
 import TopoDoCuidado from './TopoDoCuidado.vue';
 import { useCopiarLink } from './useCopiarLink';
+import { usePedidoDaLiberacao } from './usePedidoDaLiberacao';
 
 const props = defineProps({
   estado: { type: String, required: true },
@@ -35,16 +35,18 @@ const KEY = 'META_ADS_COMMENTS_AI.SCREEN.AVISO_IG';
 const { t } = useI18n();
 const { copiado, copiar } = useCopiarLink();
 
-// Sem o e-mail do atendimento na instalação, o texto não promete um pedido que não existe (PedirLiberacaoDoInstagram).
-const globalConfig = useMapGetter('globalConfig/get');
-const comEmail = computed(() =>
-  Boolean(globalConfig.value?.whatsappConnectionHelpEmail?.trim())
-);
 // A recusa do servidor: entrar de novo não resolve, e o pedido de ajuda vira o passo.
 const soAjuda = computed(
   () => props.falha === 'suporte' && props.estado !== 'pedir'
 );
 const emTeste = computed(() => props.estado === 'em_teste' && !soAjuda.value);
+const pedido = reactive(
+  usePedidoDaLiberacao(() => ({
+    caso: soAjuda.value ? 'login' : 'liberar',
+    perfil: props.perfil,
+    caixaId: props.caixaId,
+  }))
+);
 
 const comPerfil = chave =>
   props.perfil
@@ -67,7 +69,7 @@ const texto = computed(() => {
   if (ERRO[props.falha])
     return t(`${KEY}.${ERRO[props.falha]}`, { botao: botao.value });
   if (emTeste.value)
-    return t(`${KEY}.EM_TESTE.TEXTO${comEmail.value ? '' : '_SEM_EMAIL'}`);
+    return t(`${KEY}.EM_TESTE.TEXTO${pedido.endereco ? '' : '_SEM_EMAIL'}`);
   if (props.estado === 'nao_deu') return comPerfil('NAO_DEU.TEXTO');
   return props.faltam
     ? t(
@@ -101,9 +103,16 @@ const ENTRAR =
       <template #apoio>
         <p data-ia-aviso-ig-texto>{{ texto }}</p>
       </template>
-      <template v-if="!emTeste && !soAjuda" #default>
+      <template #default>
         <BotaoDoTopo
-          v-if="estado === 'pedir'"
+          v-if="emTeste || soAjuda"
+          data-ia-pedido-passo
+          :texto="pedido.passo.texto"
+          :icone="pedido.passo.icone"
+          @click="pedido.passo.fazer"
+        />
+        <BotaoDoTopo
+          v-else-if="estado === 'pedir'"
           data-ia-aviso-ig-copiar-link
           :texto="
             $t(`META_ADS_COMMENTS_AI.FILA.${copiado ? 'COPIADO' : 'COPIAR'}`)
@@ -122,21 +131,10 @@ const ENTRAR =
       </template>
     </TopoDoCuidado>
 
-    <div v-if="soAjuda" :class="CARTAO">
-      <PedirLiberacaoDoInstagram
-        principal
-        caso="login"
-        :perfil="perfil"
-        :caixa-id="caixaId"
-      />
-    </div>
-    <div v-else-if="emTeste" :class="CARTAO">
-      <PedirLiberacaoDoInstagram
-        principal
-        :perfil="perfil"
-        :caixa-id="caixaId"
-      />
+    <div v-if="emTeste || soAjuda" :class="CARTAO">
+      <PedirLiberacaoDoInstagram :pedido="pedido" no-alto />
       <button
+        v-if="emTeste"
         type="button"
         data-ia-aviso-ig-entrar
         :aria-busy="indo ? 'true' : undefined"
@@ -171,7 +169,7 @@ const ENTRAR =
         <p class="m-0 text-base leading-6 text-n-slate-11">
           {{ comPerfil('NAO_DEU.LIBERACAO') }}
         </p>
-        <PedirLiberacaoDoInstagram :perfil="perfil" :caixa-id="caixaId" />
+        <PedirLiberacaoDoInstagram :pedido="pedido" />
       </div>
     </div>
   </div>

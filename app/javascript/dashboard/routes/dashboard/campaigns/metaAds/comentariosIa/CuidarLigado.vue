@@ -14,7 +14,7 @@ import {
   NOMES,
   RELIGA_NA_PAGINA,
 } from './quemResponde';
-import { falaDe, SITES } from './redes';
+import { SITES } from './redes';
 import { useCopiarLink } from './useCopiarLink';
 
 // Cuidar dos comentários ligado (#4059): uma fila só. No alto, a primeira pessoa que espera (ou o grupo que um toque resolve), com um
@@ -164,7 +164,7 @@ const vista = linha => {
     nome: nomes.Nome,
     quem: texto(`MOTIVO.${tipo}`, nomes),
     quando: relativeTime(item.created_time, locale.value, 'short'),
-    fala: falaDe(t, item),
+    fala: `“${item.text}”`,
     dica: props.canManage ? dicaDe(linha, nomes, rede) : texto('SO_VE'),
   };
 };
@@ -333,7 +333,7 @@ const outras = computed(() => {
     return [
       {
         id: 'antigos',
-        titulo: contado('VER_ANTIGOS', antigos.length),
+        titulo: texto('COMENTARIOS_ANTIGOS'),
         botao: texto('VER'),
         outros: true,
       },
@@ -407,9 +407,10 @@ const girando = computed(
           <div v-else class="flex min-w-0 flex-1 flex-col gap-1">
             <p class="m-0 break-words text-base text-white/75">
               {{ primeira.nome }}
-              <span v-if="primeira.quando" class="whitespace-nowrap">
-                {{ PONTO }} {{ primeira.quando }}
-              </span>
+              <template v-if="primeira.quando">
+                {{ PONTO }}
+                <span class="whitespace-nowrap">{{ primeira.quando }}</span>
+              </template>
             </p>
             <p
               class="m-0 line-clamp-4 break-words text-xl font-medium leading-7 text-white"

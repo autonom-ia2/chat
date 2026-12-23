@@ -71,11 +71,11 @@
           "LIBERACAO_SEM_PERFIL": "A leitura de comentários pode ainda não estar liberada para o seu Instagram. Quem pede a liberação somos nós: mande o pedido pronto."
         },
         "EM_TESTE": {
-          "TITULO": "Falta um passo: liberar o {'@'}{perfil}",
-          "TITULO_SEM_PERFIL": "Falta um passo: liberar o seu Instagram",
-          "TEXTO": "Você entrou certinho. A Meta, dona do Instagram, ainda libera a leitura de comentários aos poucos, e quem pede a liberação somos nós. Mande o pedido pronto e a gente cuida do resto.",
-          "JA_LIBERADO": "Já avisamos que liberou? Toque em “Entrar no Instagram”.",
-          "TEXTO_SEM_EMAIL": "Você entrou certinho. Falta a Meta, dona do Instagram, liberar a leitura de comentários, e quem pede a liberação somos nós."
+          "TITULO": "Falta liberar o {'@'}{perfil}",
+          "TITULO_SEM_PERFIL": "Falta liberar o seu Instagram",
+          "TEXTO": "Mande o pedido pronto por e-mail. A gente resolve com a Meta.",
+          "JA_LIBERADO": "Já avisamos que liberou? Entrar no Instagram",
+          "TEXTO_SEM_EMAIL": "Copie o pedido e mande para a gente, no WhatsApp ou e-mail de sempre. A gente resolve com a Meta."
         },
         "PEDIR": {
           "TEXTO": "Mande o link desta tela para quem cuida da conta entrar de novo."
@@ -88,7 +88,7 @@
       },
       "PEDIDO": {
         "LIBERAR": {
-          "BOTAO": "Pedir a liberação por e-mail",
+          "BOTAO": "Pedir por e-mail",
           "ASSUNTO": "Liberar o Instagram nos comentários: {perfil} (conta {conta})",
           "INTRO": "Olá! Quero liberar o meu Instagram na leitura de comentários. Podem pedir a liberação?",
           "FRASE": "Liberar o Instagram {perfil} na leitura de comentários (conta {conta})."
@@ -104,14 +104,14 @@
         "COPIAR": "Copiar",
         "COPIADO": "Copiado",
         "NAO_COPIOU": "Não consegui copiar. Selecione o e-mail e copie.",
-        "SEM_EMAIL": "Copie esta frase e mande para quem atende a sua empresa na plataforma, pelo canal que vocês já usam (WhatsApp ou e-mail):",
+        "SEM_EMAIL": "Copie o pedido e mande para a gente, no WhatsApp ou e-mail de sempre:",
         "EMAIL": {
           "CONTA": "Conta: {nome} (ID {id})",
           "PERFIL": "Instagram: {perfil}",
           "QUEM": "Quem pede: {nome}",
           "CAIXA": "a caixa {id}"
         },
-        "COPIAR_FRASE": "Copiar a frase"
+        "COPIAR_FRASE": "Copiar o pedido"
       }
     },
     "ON": {
@@ -598,7 +598,7 @@
       "VER_MAIS": "Ver mais {count}",
       "VER_MAIS_PESSOAS": "Ver mais {count} pessoa | Ver mais {count} pessoas",
       "ANTIGOS": "{count} comentário antigo ficou sem resposta. | {count} comentários antigos ficaram sem resposta.",
-      "VER_ANTIGOS": "Ver o comentário | Ver os {count} comentários",
+      "COMENTARIOS_ANTIGOS": "Comentários antigos",
       "EM_DIA": {
         "TITULO": "{Quem} está cuidando dos comentários",
         "SEM_AGENTE": "Tudo em dia",
@@ -670,7 +670,7 @@
         "GUARDOU_E_VOLTOU": "Pronto. {Quem} voltou a cuidar dos comentários.",
         "MANDANDO": "Mandando para {nome}. Chega em 1 minuto.",
         "RECEBEU": "Pronto. {Nome} recebeu.",
-        "RESOLVIDO": "{Nome} não precisa mais de resposta.",
+        "RESOLVIDO": "Tudo certo. {Nome} não precisa mais de resposta.",
         "RECEBERAM": "Pronto. {count} pessoa recebeu. | Pronto. {count} pessoas receberam.",
         "CONVITE_CHEGOU": "Pronto. O convite chegou para {count} pessoa. | Pronto. O convite chegou para {count} pessoas.",
         "ENVIOU": "Enviado. {Nome} já pode ver no post.",
@@ -685,7 +685,6 @@
         "NAO_SEI_SE_ENVIOU": "A resposta para {nome} pode ter saído. Toque em Responder para conferir."
       },
       "RESULTADO": "Resultado",
-      "SEM_TEXTO": "Foto ou figurinha, sem texto",
       "NUMEROS": {
         "RECEBERAM": "recebeu | receberam",
         "RESPONDERAM": "respondeu | responderam",
@@ -715,7 +714,8 @@
       "MANDAR": "Mandar o material no privado",
       "AVISO": {
         "NAO_SAIU": "Não saiu. Toque em Enviar de novo.",
-        "NAO_SEI": "Pode ter saído. Toque em Conferir antes de enviar de novo.",
+        "NAO_SEI": "A sua resposta pode ter saído. Toque em Conferir.",
+        "NAO_RESPONDEU": "O {rede} ainda não respondeu. Tente de novo daqui a pouco.",
         "CAIU": "O {rede} desconectou. Entre de novo, e a sua resposta vai junto.",
         "CAIU_FORA": "O {rede} desconectou. Conecte de novo na tela que vai abrir e volte aqui. A sua resposta fica guardada.",
         "SEM_ACESSO": "O {rede} desconectou. Mande o link para quem cuida da conta entrar de novo. A sua resposta fica guardada.",

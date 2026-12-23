@@ -6,7 +6,6 @@ import BotaoDaJanela from './BotaoDaJanela.vue';
 import JanelaDaTela from './JanelaDaTela.vue';
 import { useCopiarLink } from './useCopiarLink';
 import { NOMES } from './quemResponde';
-import { falaDe } from './redes';
 
 // Responder ao comentário sem sair de Cuidar dos comentários (#4059): a mesma janela no post e no anúncio. O que a pessoa escreveu
 // fica aqui até sair: a falha troca o botão, nunca o texto.
@@ -15,7 +14,7 @@ const props = defineProps({
   item: { type: Object, required: true },
   // Quem comentou, como a tela o chama.
   nome: { type: String, required: true },
-  // '', 'enviando', 'nao_saiu', 'nao_sei' (pode ter saído: o botão confere antes), 'conferindo', 'nao_entrou', 'sem_pagina' (o login não valeu), 'caiu' (entra de novo, e a resposta vai junto), 'caiu_fora' (entra em outra tela), 'sem_acesso' (caiu, e quem
+  // '', 'enviando', 'nao_saiu', 'nao_sei' (pode ter saído: o botão confere antes), 'nao_respondeu' (conferiu, e a rede segue fora), 'conferindo', 'nao_entrou', 'sem_pagina' (o login não valeu), 'caiu' (entra de novo, e a resposta vai junto), 'caiu_fora' (entra em outra tela), 'sem_acesso' (caiu, e quem
   // entra é outra pessoa) ou 'sem_permissao' (não participa da caixa).
   estado: { type: String, default: '' },
   // Dá para mandar o material no privado a esta pessoa.
@@ -33,19 +32,20 @@ const KEY = 'META_ADS_COMMENTS_AI.RESPONDER';
 const { locale, t } = useI18n();
 const { copiado, copiar } = useCopiarLink();
 const rede = computed(() => NOMES[props.item.network]);
-const quando = computed(() => {
-  const ha = relativeTime(props.item.created_time, locale.value, 'short');
-  return ha && `· ${ha}`;
-});
+const PONTO = '·';
+const quando = computed(() =>
+  relativeTime(props.item.created_time, locale.value, 'short')
+);
 // Quem vê não pode resolver daqui: o botão copia o link para quem pode.
 const soCopia = computed(() =>
   ['sem_acesso', 'sem_permissao'].includes(props.estado)
 );
-const citado = computed(() => falaDe(t, props.item));
+const citado = computed(() => `“${props.item.text}”`);
 const indo = computed(() => ['enviando', 'conferindo'].includes(props.estado));
 const AVISOS = {
   nao_saiu: 'i-lucide-circle-alert',
   nao_sei: 'i-lucide-circle-help',
+  nao_respondeu: 'i-lucide-circle-help',
   caiu: 'i-lucide-unplug',
   caiu_fora: 'i-lucide-unplug',
   nao_entrou: 'i-lucide-circle-alert',
@@ -53,6 +53,7 @@ const AVISOS = {
   sem_acesso: 'i-lucide-unplug',
   sem_permissao: 'i-lucide-lock',
 };
+const CONFERE = ['nao_sei', 'nao_respondeu', 'conferindo'];
 const ENTRAM = ['caiu', 'caiu_fora', 'nao_entrou', 'sem_pagina'];
 const botao = computed(() => {
   if (soCopia.value)
@@ -72,7 +73,7 @@ const botao = computed(() => {
     };
   if (props.estado === 'nao_saiu')
     return { texto: t(`${KEY}.DE_NOVO`), icone: 'i-lucide-refresh-cw' };
-  if (['nao_sei', 'conferindo'].includes(props.estado))
+  if (CONFERE.includes(props.estado))
     return {
       texto: t(`${KEY}.${indo.value ? 'CONFERINDO' : 'CONFERIR'}`),
       icone: 'i-lucide-search-check',
@@ -94,7 +95,7 @@ const tocar = () => {
     copiar();
     return;
   }
-  if (props.estado === 'nao_sei') {
+  if (CONFERE.includes(props.estado)) {
     emit('conferir');
     return;
   }
@@ -135,7 +136,10 @@ onMounted(() => {
       <div class="flex flex-col gap-1">
         <p class="m-0 break-words text-base text-n-slate-11">
           {{ nome }}
-          <span v-if="quando" class="whitespace-nowrap">{{ quando }}</span>
+          <template v-if="quando">
+            {{ PONTO }}
+            <span class="whitespace-nowrap">{{ quando }}</span>
+          </template>
         </p>
         <p
           ref="fala"
@@ -167,7 +171,7 @@ onMounted(() => {
                 )
               : $t(`${KEY}.PLACEHOLDER`)
           "
-          class="m-0 h-auto w-full resize-none rounded-2xl border-0 bg-n-alpha-1 p-4 text-lg leading-7 text-n-slate-12 ring-1 ring-inset ring-n-strong [field-sizing:content] placeholder:text-n-slate-11 focus:outline-none focus:ring-2 focus:ring-n-brand"
+          class="m-0 h-auto w-full resize-none rounded-2xl border-0 bg-n-alpha-1 p-4 text-lg leading-7 text-n-slate-12 ring-1 ring-inset ring-n-strong [field-sizing:content] placeholder:text-n-slate-11 focus:outline-none focus:ring-2 focus:ring-n-brand dark:outline-transparent dark:placeholder:text-n-slate-11 dark:hover:outline-transparent dark:focus:outline-transparent"
           :class="
             teclado ? 'max-h-[5.5rem] min-h-[3.75rem]' : 'max-h-44 min-h-24'
           "

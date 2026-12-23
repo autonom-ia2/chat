@@ -71,11 +71,11 @@
           "LIBERACAO_SEM_PERFIL": "Reading comments may not be released for your Instagram yet. We are the ones who request the release: send the ready-made request."
         },
         "EM_TESTE": {
-          "TITULO": "One step left: release {'@'}{perfil}",
-          "TITULO_SEM_PERFIL": "One step left: release your Instagram",
-          "TEXTO": "You signed in just fine. Meta, Instagram’s owner, still releases comment reading little by little, and we are the ones who request the release. Send the ready-made request and we take care of the rest.",
-          "JA_LIBERADO": "Did we tell you it’s released? Tap “Sign in to Instagram”.",
-          "TEXTO_SEM_EMAIL": "You signed in just fine. Meta, Instagram’s owner, still has to release comment reading, and we are the ones who request it."
+          "TITULO": "{'@'}{perfil} still has to be released",
+          "TITULO_SEM_PERFIL": "Your Instagram still has to be released",
+          "TEXTO": "Send the ready-made request by email. We sort it out with Meta.",
+          "JA_LIBERADO": "Did we tell you it’s released? Sign in to Instagram",
+          "TEXTO_SEM_EMAIL": "Copy the request and send it to us, on the usual WhatsApp or email. We sort it out with Meta."
         },
         "PEDIR": {
           "TEXTO": "Send the link to this screen to whoever manages the account to sign in again."
@@ -88,7 +88,7 @@
       },
       "PEDIDO": {
         "LIBERAR": {
-          "BOTAO": "Request the release by email",
+          "BOTAO": "Request by email",
           "ASSUNTO": "Release Instagram for comments: {perfil} (account {conta})",
           "INTRO": "Hi! I want to release my Instagram for comment reading. Can you request the release?",
           "FRASE": "Release Instagram {perfil} for comment reading (account {conta})."
@@ -104,14 +104,14 @@
         "COPIAR": "Copy",
         "COPIADO": "Copied",
         "NAO_COPIOU": "I couldn’t copy it. Select the email and copy it.",
-        "SEM_EMAIL": "Copy this sentence and send it to whoever serves your business on the platform, through the channel you already use (WhatsApp or email):",
+        "SEM_EMAIL": "Copy the request and send it to us, on the usual WhatsApp or email:",
         "EMAIL": {
           "CONTA": "Account: {nome} (ID {id})",
           "PERFIL": "Instagram: {perfil}",
           "QUEM": "Requested by: {nome}",
           "CAIXA": "inbox {id}"
         },
-        "COPIAR_FRASE": "Copy the sentence"
+        "COPIAR_FRASE": "Copy the request"
       }
     },
     "ON": {
@@ -598,7 +598,7 @@
       "VER_MAIS": "See {count} more",
       "VER_MAIS_PESSOAS": "See {count} more person | See {count} more people",
       "ANTIGOS": "{count} old comment was left without a reply. | {count} old comments were left without a reply.",
-      "VER_ANTIGOS": "See the comment | See the {count} comments",
+      "COMENTARIOS_ANTIGOS": "Older comments",
       "EM_DIA": {
         "TITULO": "{Quem} is looking after the comments",
         "SEM_AGENTE": "All caught up",
@@ -670,7 +670,7 @@
         "GUARDOU_E_VOLTOU": "Done. {Quem} is looking after the comments again.",
         "MANDANDO": "Sending to {nome}. It arrives in 1 minute.",
         "RECEBEU": "Done. {Nome} got it.",
-        "RESOLVIDO": "{Nome} no longer needs a reply.",
+        "RESOLVIDO": "All good. {Nome} no longer needs a reply.",
         "RECEBERAM": "Done. {count} person got it. | Done. {count} people got it.",
         "CONVITE_CHEGOU": "Done. The invite reached {count} person. | Done. The invite reached {count} people.",
         "ENVIOU": "Sent. {Nome} can already see it on the post.",
@@ -685,7 +685,6 @@
         "NAO_SEI_SE_ENVIOU": "The reply to {nome} may have gone out. Tap Reply to check."
       },
       "RESULTADO": "Results",
-      "SEM_TEXTO": "Photo or sticker, no text",
       "NUMEROS": {
         "RECEBERAM": "got it | got it",
         "RESPONDERAM": "replied | replied",
@@ -715,7 +714,8 @@
       "MANDAR": "Send the material privately",
       "AVISO": {
         "NAO_SAIU": "It didn’t go out. Tap Send again.",
-        "NAO_SEI": "It may have gone out. Tap Check before sending again.",
+        "NAO_SEI": "Your reply may have gone out. Tap Check.",
+        "NAO_RESPONDEU": "{rede} still isn’t answering. Try again in a little while.",
         "CAIU": "{rede} disconnected. Sign in again, and your reply goes along.",
         "CAIU_FORA": "{rede} disconnected. Connect again on the next screen and come back here. Your reply is kept.",
         "SEM_ACESSO": "{rede} disconnected. Send the link to whoever manages the account to sign in again. Your reply is kept.",

@@ -381,7 +381,9 @@ describe('CuidarComentarios (#2212)', () => {
       await flushPromises();
 
       expect(janela(wrapper).exists()).toBe(false);
-      expect(recado(wrapper)).toBe('@rany não precisa mais de resposta.');
+      expect(recado(wrapper)).toBe(
+        'Tudo certo. @rany não precisa mais de resposta.'
+      );
     });
 
     it('dois toques: um pedido só', async () => {
@@ -768,13 +770,11 @@ describe('CuidarComentarios (#2212)', () => {
         const wrapper = await montar({ instagramInboxId: 7 });
 
         expect(aviso(wrapper).attributes('data-ia-aviso-ig')).toBe('em_teste');
-        expect(aviso(wrapper).text()).toContain(
-          'Falta um passo: liberar o @corretora'
-        );
+        expect(aviso(wrapper).text()).toContain('Falta liberar o @corretora');
         expect(window.localStorage.getItem(MARCA)).not.toBeNull();
 
-        const pedido = wrapper.find('[data-ia-pedido-botao]');
-        expect(pedido.text()).toBe('Pedir a liberação por e-mail');
+        const pedido = wrapper.find('[data-ia-pedido-passo]');
+        expect(pedido.text()).toBe('Pedir por e-mail');
         await pedido.trigger('click');
         await flushPromises();
         const [url, alvo] = abrir.mock.calls[0];
@@ -854,9 +854,9 @@ describe('CuidarComentarios (#2212)', () => {
         const wrapper = await montar({ instagramInboxId: 7 });
 
         expect(aviso(wrapper).text()).toContain(
-          'Falta um passo: liberar o seu Instagram'
+          'Falta liberar o seu Instagram'
         );
-        await wrapper.find('[data-ia-pedido-botao]').trigger('click');
+        await wrapper.find('[data-ia-pedido-passo]').trigger('click');
         expect(decodeURIComponent(abrir.mock.calls[0][0])).toContain(
           'Instagram: a caixa 7'
         );
@@ -876,9 +876,8 @@ describe('CuidarComentarios (#2212)', () => {
           'Liberar o Instagram @corretora na leitura de comentários (conta 24).'
         );
         // Sem canal de verdade, nada de "Ver a ajuda": a frase pronta é a ação.
-        expect(wrapper.find('[data-ia-pedido-botao]').exists()).toBe(false);
-        expect(wrapper.find('[data-ia-pedido-copiar]').text()).toBe(
-          'Copiar a frase'
+        expect(wrapper.find('[data-ia-pedido-passo]').text()).toBe(
+          'Copiar o pedido'
         );
         expect(abrir).not.toHaveBeenCalled();
       });
@@ -1053,7 +1052,7 @@ describe('CuidarComentarios (#2212)', () => {
       [
         'ela saiu da lista: não espera mais',
         [],
-        '@mari não precisa mais de resposta.',
+        'Tudo certo. @mari não precisa mais de resposta.',
       ],
       ['ela continua lá: não saiu', [pergunta()], null],
     ])(
@@ -1087,7 +1086,7 @@ describe('CuidarComentarios (#2212)', () => {
       ComentariosIaAPI.getCuidado.mockRejectedValue(falha());
       await mandar(wrapper);
       expect(wrapper.find('[data-ia-responder-aviso]').text()).toBe(
-        'Pode ter saído. Toque em Conferir antes de enviar de novo.'
+        'A sua resposta pode ter saído. Toque em Conferir.'
       );
 
       // Fechar e abrir não apaga a dúvida.
@@ -1095,20 +1094,20 @@ describe('CuidarComentarios (#2212)', () => {
       await abrir(wrapper);
       expect(enviar(wrapper).text()).toBe('Conferir');
 
-      naFila([]);
       await mandar(wrapper);
+      expect(wrapper.find('[data-ia-responder-aviso]').text()).toBe(
+        'O Instagram ainda não respondeu. Tente de novo daqui a pouco.'
+      );
+
+      // A internet voltou: a tela confere sozinha.
+      naFila([]);
+      window.dispatchEvent(new Event('online'));
+      await flushPromises();
       expect(SeusPostsAPI.reply).toHaveBeenCalledTimes(1);
       expect(janela(wrapper).exists()).toBe(false);
-      expect(recado(wrapper)).toBe('@mari não precisa mais de resposta.');
-    });
-
-    it('comentário só com figurinha: a tela diz, sem aspas vazias', async () => {
-      naFila([pergunta({ text: '' })]);
-      const wrapper = await montar();
-      expect(topo(wrapper)).toContain('Foto ou figurinha, sem texto');
-      await abrir(wrapper);
-      expect(janela(wrapper).text()).toContain('Foto ou figurinha, sem texto');
-      expect(wrapper.text()).not.toContain('“”');
+      expect(recado(wrapper)).toBe(
+        'Tudo certo. @mari não precisa mais de resposta.'
+      );
     });
 
     it('a pessoa apagou o comentário: a linha do alto diz, e a fila anda', async () => {

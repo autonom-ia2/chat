@@ -41,9 +41,10 @@ const elemento = (linha, separada) => {
         <template v-else>
           <span class="break-words text-sm leading-5 text-n-slate-11">
             {{ linha.quem }}
-            <span v-if="linha.quando" class="whitespace-nowrap">
-              {{ PONTO }} {{ linha.quando }}
-            </span>
+            <template v-if="linha.quando">
+              {{ PONTO }}
+              <span class="whitespace-nowrap">{{ linha.quando }}</span>
+            </template>
           </span>
           <span
             class="line-clamp-2 break-words text-base font-medium leading-6 text-n-slate-12"

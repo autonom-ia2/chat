@@ -190,7 +190,7 @@ describe('CuidarLigado (#4059)', () => {
       results,
       to_see: [item('1', 'older'), item('2', 'older')],
     });
-    expect(linhas(varios)[0].text()).toContain('Ver os 2 comentários');
+    expect(linhas(varios)[0].text()).toContain('Comentários antigos');
     await linhas(varios)[0].trigger('click');
     expect(varios.emitted('outros')).toHaveLength(1);
   });
