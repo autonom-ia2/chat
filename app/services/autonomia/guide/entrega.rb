@@ -12,6 +12,9 @@ class Autonomia::Guide::Entrega
   # O resumo do dia é como o que o orçamento segurou chega: ele não conta no orçamento, senão ficaria adiado também e os
   # avisos que ele resume se perderiam (#3793).
   RESUMO = 'resumo:'.freeze
+  # A vigia que mudou de dono ou foi desligada também não espera: o resumo só leva a primeira linha de cada aviso, e a
+  # pessoa seguiria contando com uma vigia desligada (#4081). Sai uma vez por troca.
+  PASSOU = 'passou:'.freeze
   EVENTO = 'guide.aviso.created'.freeze
   AVISO = Autonomia::Guide::Aviso
 
@@ -36,7 +39,7 @@ class Autonomia::Guide::Entrega
   def passou!(user, ficam, saem)
     vigias = ficam + saem
     marca = Digest::SHA256.hexdigest(vigias.map { |vigia| "#{vigia.id}@#{vigia.updated_at.to_f}" }.sort.join(','))
-    entregar(user, chave: "passou:#{user.id}:#{marca}", gravidade: 'agir', sinal: { 'vigias' => vigias.map(&:id) },
+    entregar(user, chave: "#{PASSOU}#{user.id}:#{marca}", gravidade: 'agir', sinal: { 'vigias' => vigias.map(&:id) },
                    texto: @texto.passou(ficam, saem))
   end
 
@@ -158,7 +161,7 @@ class Autonomia::Guide::Entrega
   # nil quando o aviso já existia (a chave é única).
   def entregar(user, chave:, gravidade:, sinal:, texto:)
     urgente = gravidade == AVISO::URGENTE
-    no_orcamento = !urgente && !chave.start_with?(RESUMO)
+    no_orcamento = !urgente && !chave.start_with?(RESUMO, PASSOU)
     estado = no_orcamento && entregues_hoje(user) >= ORCAMENTO_DIARIO ? AVISO::ADIADO : AVISO::NOVO
     aviso = AVISO.create!(account: @account, user: user, chave: chave, estado: estado, gravidade: gravidade, sinal: sinal,
                           texto: texto, created_at: @agora)

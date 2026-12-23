@@ -25,7 +25,6 @@ class Autonomia::Guide::TextoDoAviso
     end
   end
 
-  # Os nomes vêm na primeira linha: é só ela que vai para o resumo do dia seguinte.
   def passou(ficam, saem)
     I18n.with_locale(@locale) do
       [(t('vigias_suas', count: ficam.size, nomes: nomes(ficam)) if ficam.any?),

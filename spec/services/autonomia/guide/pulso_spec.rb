@@ -316,11 +316,12 @@ RSpec.describe 'Guia: pulso, vigias e avisos', type: :request do
       pulso!
       expect(vigia.reload.linha_de_base['amostras']).to eq(1)
       conta.account_users.find_by(user: criador).update!(role: :agent)
+      stub_const('Autonomia::Guide::Entrega::ORCAMENTO_DIARIO', 0)
 
       pulso!
 
       expect(vigia.reload.ativa).to be(false)
-      expect(avisos.sole).to have_attributes(user_id: admin.id, texto: a_string_including('Minha tarefa'))
+      expect(avisos.sole).to have_attributes(user_id: admin.id, estado: 'novo', texto: a_string_including('I turned off', 'Minha tarefa'))
     end
 
     it 'o pulso que cai no meio da troca não repete o aviso', :aggregate_failures do
