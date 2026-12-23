@@ -272,6 +272,20 @@ RSpec.describe Autonomia::Guide::Acoes do
         espera_continuar_pausada(desfazer)
       end
 
+      it 'fica pausada quando o desfazer de outra pessoa devolveu outro bloco a uma versão antiga', :aggregate_failures do
+        antiga = outro_bloco.versao_ativa_id
+        outra = Autonomia::Guide::Execucao.abrir(account: account, user: admin)
+        outra.mudancas.create!(passo: 0, ordem: 1, tabela: 'autonomia_automacoes', record_type: 'Autonomia::Automacao::Definicao',
+                               record_id: outro_bloco.id, operacao: 'update', antes: { 'versao_ativa_id' => antiga }, depois: {})
+        outra.update!(desfeita_em: Time.current)
+
+        espera_continuar_pausada(desfazer)
+      end
+
+      it 'quem salvou a automação no instante do desfazer ganha' do
+        expect(automacao.reload.religar_como_antes!(1.minute.ago) { true }).to be(false)
+      end
+
       it 'fica pausada quando quem a ligou perdeu o acesso', :aggregate_failures do
         quem_ligou.account_users.find_by(account: account).update!(role: :agent)
 

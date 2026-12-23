@@ -111,11 +111,12 @@ class Autonomia::Automacao::Definicao < ApplicationRecord
   end
 
   # O desfazer do Guia devolveu o bloco que tinha pausado esta automação (#4085, Autonomia::Guide::PausadasPeloBloco): ela
-  # volta a rodar por quem já a tinha ligado, sem assumir de novo, só se nada do que ela usa mudou desde a pausa e essa
-  # pessoa ainda pode ligá-la. `ligada_em` recomeça: o que venceu enquanto ela estava pausada não sai atrasado.
-  def religar_como_antes!(pausada_em)
+  # volta a rodar por quem já a tinha ligado, sem assumir de novo, se essa pessoa ainda pode ligá-la. `vista_em` é o
+  # `updated_at` que o desfazer conferiu: quem salvou nesse instante ganha. O bloco de código confere, já com a trava, o
+  # que ela usa. `ligada_em` recomeça: o que venceu enquanto ela estava pausada não sai atrasado.
+  def religar_como_antes!(vista_em)
     with_lock do
-      next false if ativa || blocos_mudaram_desde?(pausada_em) || recusa_para_ligar(ligada_por)
+      next false if ativa || updated_at != vista_em || !yield || recusa_para_ligar(ligada_por)
 
       update!(ativa: true)
     end
@@ -160,6 +161,12 @@ class Autonomia::Automacao::Definicao < ApplicationRecord
     desligar! if !seguiu && ativa
   end
 
+  # Os blocos em que ela chega pela versão ativa, direto ou por outro bloco.
+  def blocos_alcancados
+    diretos = self.class.where(account_id: account_id, bloco: true, id: ::Autonomia::Automacao::Bloco.usados(versao_ativa&.receita))
+    diretos.flat_map { |usado| ::Autonomia::Automacao::Bloco.conferir_cadeia(usado, account).last }.uniq
+  end
+
   private
 
   # As automações ligadas que chegam neste bloco e que `autor` não ligou: pausam como na Executor#pausar (só `ativa`), e
@@ -169,13 +176,6 @@ class Autonomia::Automacao::Definicao < ApplicationRecord
       Rails.logger.info("[automacao][motor] pausada automacao=#{automacao.id} conta=#{account_id} motivo=bloco_mudou bloco=#{id}")
       automacao.update!(ativa: false)
     end
-  end
-
-  # Os blocos em que ela chega, direto ou por outro bloco.
-  def blocos_mudaram_desde?(hora)
-    diretos = self.class.where(account_id: account_id, bloco: true, id: ::Autonomia::Automacao::Bloco.usados(versao_ativa&.receita))
-    blocos = diretos.flat_map { |usado| ::Autonomia::Automacao::Bloco.conferir_cadeia(usado, account).last }
-    blocos.any? { |usado| usado.versao_ativa.nil? || usado.versao_ativa.created_at > hora }
   end
 
   # #2933: o bloco não tem gatilho próprio e nunca liga sozinho: roda quando outra automação o usa, como quem a ligou.

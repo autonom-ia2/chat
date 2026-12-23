@@ -28,7 +28,7 @@ class Autonomia::Guide::PausadasPeloBloco
   def resolver
     @guardadas.each do |mudanca, bloco, intacta|
       automacao = ::Autonomia::Automacao::Definicao.find(mudanca.record_id)
-      religou = intacta && voltou?(bloco) && automacao.religar_como_antes!(mudanca.created_at)
+      religou = intacta && automacao.religar_como_antes!(hora_final(mudanca)) { blocos_como_antes?(automacao, bloco, mudanca.created_at) }
       yield mudanca, (automacao.nome unless religou)
     end
   end
@@ -46,8 +46,26 @@ class Autonomia::Guide::PausadasPeloBloco
     mudanca.antes['ativa'] == true && mudanca.depois['ativa'] == false && !mudanca.antes.key?('versao_ativa_id')
   end
 
-  def voltou?(bloco)
-    ::Autonomia::Automacao::Definicao.exists?(id: bloco.record_id, versao_ativa_id: bloco.antes['versao_ativa_id'])
+  # O `updated_at` que a automação tem agora se só o desfazer mexeu nela: o da pausa ou, quando o Guia já a tinha mudado
+  # antes na mesma execução, o de antes da primeira mudança.
+  def hora_final(mudanca)
+    primeira = @mudancas.select { |outra| outra.record_id == mudanca.record_id }.min_by(&:ordem)
+    hora(primeira == mudanca ? mudanca.depois['updated_at'] : primeira.antes['updated_at'])
+  end
+
+  # O bloco ajustado voltou à versão de antes, e os outros não ganharam versão nem voltaram a uma antiga desde a pausa.
+  def blocos_como_antes?(automacao, bloco, pausada_em)
+    ajustado, outros = automacao.blocos_alcancados.partition { |usado| usado.id == bloco.record_id }
+    return false if ajustado.any? { |usado| usado.versao_ativa_id != bloco.antes['versao_ativa_id'] }
+
+    outros.none? { |usado| usado.versao_ativa.nil? || usado.versao_ativa.created_at > pausada_em } &&
+      !desfeitos_depois?(outros.map(&:id), pausada_em)
+  end
+
+  # O desfazer de outra execução devolve o bloco a uma versão mais velha que a pausa: a data da versão não mostra.
+  def desfeitos_depois?(ids, pausada_em)
+    ::Autonomia::Guide::Mudanca.joins(:execucao).where(record_type: AUTOMACAO, record_id: ids)
+                               .exists?(autonomia_guide_executions: { desfeita_em: pausada_em.. })
   end
 
   # O caderno guarda a hora como o Postgres a escreve, em UTC e sem fuso.
