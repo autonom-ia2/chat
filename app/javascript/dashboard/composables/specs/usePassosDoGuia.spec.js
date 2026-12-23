@@ -16,13 +16,14 @@ describe('usePassosDoGuia (#4084)', () => {
   });
 
   it('os passos ficam nas telas da resposta e somem fora delas', () => {
-    const { passos, guardar, mudouDeTela } = usePassosDoGuia();
+    const { passos, guardar, mudouDeTela, chegou } = usePassosDoGuia();
     guardar({
       texto: 'Faça',
       enderecos: [conta('settings/labels'), conta('contacts')],
     });
 
     mudouDeTela(conta('settings/labels/list'));
+    chegou(conta('settings/labels/list'));
     mudouDeTela(conta('contacts/9'));
     expect(passos.value.texto).toBe('Faça');
 
@@ -31,11 +32,21 @@ describe('usePassosDoGuia (#4084)', () => {
   });
 
   it('vale também a tela em que o endereço parou', () => {
-    const { passos, guardar, mudouDeTela } = usePassosDoGuia();
+    const { passos, guardar, mudouDeTela, chegou } = usePassosDoGuia();
     guardar({ texto: 'Faça', enderecos: [conta('crm')] });
 
     mudouDeTela(conta('kanban/3'));
+    chegou(conta('kanban/3'));
     mudouDeTela(conta('kanban/4'));
     expect(passos.value).not.toBeNull();
+  });
+
+  it('quem já estava na tela também chegou: a próxima, alheia, tira os passos', () => {
+    const { passos, guardar, mudouDeTela, chegou } = usePassosDoGuia();
+    guardar({ texto: 'Faça', enderecos: [conta('contacts')] });
+
+    chegou(conta('contacts'));
+    mudouDeTela(conta('reports/overview'));
+    expect(passos.value).toBeNull();
   });
 });

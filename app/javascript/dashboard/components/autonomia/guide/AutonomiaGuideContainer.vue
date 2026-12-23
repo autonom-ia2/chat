@@ -387,6 +387,8 @@ watch(showPanel, async aberto => {
 useAvisosNaConversa({
   embutido: props.embutido,
   showPanel,
+  lista: chatContainer,
+  abrindoConversa,
   conversaAVista: computed(
     () =>
       showPanel.value &&
@@ -609,7 +611,12 @@ const classeDoPainel = computed(() =>
               destaque
               @tentar-de-novo="tentarVozDeNovo(item)"
             />
-            <div v-else :data-fala="item.id" class="flex flex-col gap-2 w-full">
+            <div
+              v-else
+              :data-fala="item.id"
+              :data-aviso-id="item.aviso?.id"
+              class="flex flex-col gap-2 w-full scroll-mt-4"
+            >
               <!-- #935 — o Guia falou primeiro: um aviso do que ele mediu na conta. -->
               <span
                 v-if="item.aviso"

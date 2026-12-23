@@ -1,6 +1,6 @@
-import { computed, watch } from 'vue';
+import { computed, nextTick, reactive, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import { useDocumentVisibility } from '@vueuse/core';
+import { useDocumentVisibility, useIntersectionObserver } from '@vueuse/core';
 import { usePainelDoGuia } from 'dashboard/composables/usePainelDoGuia';
 import AutonomiaGuideAPI from 'dashboard/api/autonomiaGuide';
 import { useAutonomiaGuideStore } from 'dashboard/store/modules/autonomiaGuide';
@@ -13,7 +13,10 @@ export function useAvisosNaConversa({
   showPanel,
   // A conversa está na tela: sem o histórico nem "O que eu sei" no lugar dela.
   conversaAVista,
+  // A área da conversa que rola.
+  lista,
   isSending,
+  abrindoConversa,
   falhouAoAbrir,
   abrirConversa,
   reabrirConversaAtual,
@@ -34,12 +37,37 @@ export function useAvisosNaConversa({
       .filter(id => naoVistos.value.includes(id))
   );
 
-  // Visto é o que apareceu na frente da pessoa: conversa aberta, na aba que ela
-  // está olhando.
+  // Visto é o que apareceu na frente da pessoa: dentro da parte da conversa que
+  // está à vista, na aba que ela está olhando.
+  const FOLGA_PX = 24;
+  const cartoes = ref([]);
+  const aVista = reactive(new Set());
+  const cartaoDoAviso = id =>
+    lista.value?.querySelector(`[data-aviso-id="${id}"]`);
+  useIntersectionObserver(
+    cartoes,
+    entradas =>
+      entradas.forEach(({ target, isIntersecting }) => {
+        const id = Number(target.dataset.avisoId);
+        if (isIntersecting) aVista.add(id);
+        else aVista.delete(id);
+      }),
+    { root: lista, rootMargin: `-${FOLGA_PX}px 0px`, threshold: 0 }
+  );
+  watch(
+    [novosNaConversa, conversaAVista, lista],
+    () => {
+      cartoes.value = conversaAVista.value
+        ? novosNaConversa.value.map(cartaoDoAviso).filter(Boolean)
+        : [];
+      if (!cartoes.value.length) aVista.clear();
+    },
+    { immediate: true, flush: 'post' }
+  );
   watch(
     () =>
       conversaAVista.value && paginaVisivel.value === 'visible'
-        ? novosNaConversa.value
+        ? novosNaConversa.value.filter(id => aVista.has(id))
         : [],
     ids => {
       if (!embutido) marcarVistos(ids);
@@ -60,22 +88,34 @@ export function useAvisosNaConversa({
     return id && id !== atual.data?.id ? AutonomiaGuideAPI.conversa(id) : atual;
   };
 
-  const trazerAviso = () => {
+  // A conversa abre no primeiro aviso novo; os de baixo a pessoa lê rolando.
+  const mostrarPrimeiroAviso = async () => {
+    await nextTick();
+    await nextTick();
+    cartaoDoAviso(novosNaConversa.value[0])?.scrollIntoView?.({
+      block: 'start',
+    });
+  };
+
+  const trazerAviso = async () => {
     if (isSending.value) return;
-    abrirConversa(conversaDoAviso, () => {
+    await abrirConversa(conversaDoAviso, () => {
       falhouAoAbrir.value = true;
     });
+    mostrarPrimeiroAviso();
   };
 
   // Chegou com a pessoa lendo: entra no fim da conversa que está na tela. Se ele
   // é de outra, nada muda aqui, e o número segue na entrada do Guia.
+  // Quem está abrindo outra conversa fica com a que escolheu.
+  const ocupada = () => isSending.value || abrindoConversa.value;
   const trazerParaAConversaAberta = async () => {
-    if (isSending.value || store.arquivos.length) return;
+    if (ocupada() || store.arquivos.length) return;
     const lendo = store.conversaAtual();
     try {
       const resposta = await AutonomiaGuideAPI.conversaAtual();
       const mesma = resposta.data?.id === lendo;
-      const continuaLendo = store.conversaAtual() === lendo && !isSending.value;
+      const continuaLendo = store.conversaAtual() === lendo && !ocupada();
       if (mesma && continuaLendo)
         abrirConversa(
           async () => resposta,

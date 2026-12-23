@@ -30,15 +30,21 @@ const tecladoNaTela = () => {
 export const useDigitando = () => {
   const digitando = ref(false);
   let espera = null;
+  let tecladoSubiu = false;
 
   // Só depois que o teclado acabou de descer: antes disso a tela mudaria de lugar
   // embaixo do dedo de quem saiu do campo tocando em "Criar".
   const conferir = () => {
     clearTimeout(espera);
     espera = setTimeout(() => {
-      if (abreTeclado(document.activeElement)) return;
-      if (tecladoNaTela()) conferir();
-      else digitando.value = false;
+      if (tecladoNaTela()) {
+        if (!abreTeclado(document.activeElement)) conferir();
+        return;
+      }
+      // No Android dá para descer o teclado sem sair do campo.
+      if (abreTeclado(document.activeElement) && !tecladoSubiu) return;
+      tecladoSubiu = false;
+      digitando.value = false;
     }, ESPERA_MS);
   };
 
@@ -47,6 +53,12 @@ export const useDigitando = () => {
   });
   useEventListener(document, 'focusout', () => {
     if (digitando.value) conferir();
+  });
+  useEventListener(window.visualViewport, 'resize', () => {
+    if (tecladoNaTela()) {
+      tecladoSubiu = true;
+      if (abreTeclado(document.activeElement)) digitando.value = true;
+    } else if (digitando.value) conferir();
   });
   onBeforeUnmount(() => clearTimeout(espera));
 

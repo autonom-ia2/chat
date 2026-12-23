@@ -56,6 +56,8 @@ vi.mock('dashboard/api/autonomiaGuide', () => ({
   default: {
     avisos: vi.fn(),
     marcarAviso: vi.fn(() => Promise.resolve({})),
+    conversas: vi.fn(() => Promise.resolve({ data: { conversas: [] } })),
+    conversa: vi.fn(),
     conversaAtual: vi.fn(() => Promise.resolve({ data: {} })),
     chat: vi.fn(),
     resposta: vi.fn(),
@@ -86,6 +88,41 @@ const comDoisNovos = API =>
   API.avisos.mockResolvedValue({
     data: { avisos: [{ id: 7 }, { id: 8 }], novos: 2 },
   });
+
+// O navegador diz quais cartões estão dentro da parte da conversa que aparece.
+const foraDaVista = new Set();
+const observadores = [];
+class ObservadorDeTeste {
+  constructor(avisar) {
+    this.avisar = avisar;
+    this.alvos = new Set();
+    observadores.push(this);
+  }
+
+  observe(alvo) {
+    this.alvos.add(alvo);
+    this.contar();
+  }
+
+  contar() {
+    this.avisar(
+      [...this.alvos].map(target => ({
+        target,
+        isIntersecting: !foraDaVista.has(target.dataset.avisoId),
+      }))
+    );
+  }
+
+  unobserve(alvo) {
+    this.alvos.delete(alvo);
+  }
+
+  disconnect() {
+    this.alvos.clear();
+  }
+}
+window.IntersectionObserver = ObservadorDeTeste;
+beforeEach(() => foraDaVista.clear());
 
 describe('avisos do Guia', () => {
   beforeEach(() => {
@@ -329,6 +366,60 @@ describe('avisos do Guia', () => {
       expect(wrapper.findAll('[data-aviso]')).toHaveLength(1);
       expect(API.marcarAviso).toHaveBeenCalledWith(9, 'visto');
       expect(avisos.quantidade.value).toBe(0);
+      wrapper.unmount();
+    });
+
+    it('aviso que ficou acima, fora da vista, só vira visto quando a pessoa chega nele', async () => {
+      const { API, useAvisosDoGuia } = await carregarModulos();
+      comDoisNovos(API);
+      foraDaVista.add('7');
+      const avisos = useAvisosDoGuia();
+      await avisos.carregar();
+      const wrapper = await abrirPainel(API, {
+        id: 3,
+        turnos: [turnoDeAviso(7, 'Primeiro.'), turnoDeAviso(8, 'Segundo.')],
+      });
+
+      expect(API.marcarAviso).toHaveBeenCalledWith(8, 'visto');
+      expect(API.marcarAviso).not.toHaveBeenCalledWith(7, 'visto');
+      expect(avisos.quantidade.value).toBe(1);
+
+      foraDaVista.clear();
+      observadores.forEach(observador => observador.contar());
+      await flushPromises();
+      expect(API.marcarAviso).toHaveBeenCalledWith(7, 'visto');
+      expect(avisos.quantidade.value).toBe(0);
+      wrapper.unmount();
+    });
+
+    it('quem escolheu outra conversa fica nela, mesmo com um aviso chegando na hora', async () => {
+      const { API, emitter, BUS_EVENTS, useAvisosDoGuia } =
+        await carregarModulos();
+      API.avisos.mockResolvedValue({ data: { avisos: [], novos: 0 } });
+      await useAvisosDoGuia().carregar();
+      const wrapper = await abrirPainel(API, { id: 3, turnos: [PERGUNTA] });
+      API.conversaAtual.mockResolvedValue({
+        data: { id: 3, turnos: [PERGUNTA, turnoDeAviso(9, 'Conexão caída.')] },
+      });
+      let entregar;
+      API.conversa.mockReturnValue(
+        new Promise(resolve => {
+          entregar = resolve;
+        })
+      );
+      wrapper.getComponent({ name: 'GuideHeader' }).vm.$emit('historico');
+      await flushPromises();
+      wrapper.getComponent({ name: 'GuideHistorico' }).vm.$emit('abrir', 5);
+      await nextTick();
+
+      await chegarAviso(emitter, BUS_EVENTS, 9);
+      entregar({
+        data: { id: 5, turnos: [{ ...PERGUNTA, pergunta: 'A escolhida' }] },
+      });
+      await flushPromises();
+
+      expect(wrapper.text()).toContain('A escolhida');
+      expect(wrapper.text()).not.toContain('Conexão caída.');
       wrapper.unmount();
     });
   });

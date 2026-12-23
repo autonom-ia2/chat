@@ -16,7 +16,7 @@ export function useNavegacaoDoGuia({ semTelas, cobreATela, closePanel }) {
   const router = useRouter();
   const accountId = useMapGetter('getCurrentAccountId');
   const { destino, acender } = useLevarAteLa();
-  const { guardar: guardarPassos } = usePassosDoGuia();
+  const { guardar: guardarPassos, chegou } = usePassosDoGuia();
 
   // Resolve a backend `navigation` to a real router location, or null. Defense-in-depth: the route must
   // be in the guide allow-list AND resolve cleanly (router.resolve THROWS on a missing required param,
@@ -69,7 +69,7 @@ export function useNavegacaoDoGuia({ semTelas, cobreATela, closePanel }) {
   // elemento de lá. Quem executa ação é `confirmarAcao`
   // (useAcaoDoGuia). No computador o painel fica ao lado, com o passo a passo; no
   // celular ele sai da frente e deixa os passos no pé da tela (GuiaPassos).
-  const navigateTo = (nav, item) => {
+  const navigateTo = async (nav, item) => {
     const target = navLocation(nav);
     if (!target) return;
     if (cobreATela() && item?.message?.content) {
@@ -82,8 +82,10 @@ export function useNavegacaoDoGuia({ semTelas, cobreATela, closePanel }) {
         ),
       });
     }
-    router.push(target);
+    const indo = router.push(target);
     acender(nav.highlight);
+    await indo;
+    chegou(router.currentRoute.value.path);
   };
 
   // O botão "ler o artigo completo" (#617) não passa pela guarda de rota da

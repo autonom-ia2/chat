@@ -47,11 +47,22 @@ export const usePassosDoGuia = () => {
   const mudouDeTela = endereco => {
     if (!passos.value) return;
     const tela = telaDoEndereco(endereco);
-    // O endereço pode levar a outro (a lista abre no primeiro item): vale onde parou.
-    if (chegando) telas.push(tela);
-    chegando = false;
-    if (!telas.includes(tela)) tirar();
+    if (!chegando && !telas.includes(tela)) tirar();
   };
 
-  return { passos: readonly(passos), abertos, guardar, tirar, mudouDeTela };
+  // O endereço pode levar a outro: vale também a tela em que ele parou. Conta até
+  // quando a pessoa já estava lá.
+  const chegou = endereco => {
+    telas.push(telaDoEndereco(endereco));
+    chegando = false;
+  };
+
+  return {
+    passos: readonly(passos),
+    abertos,
+    guardar,
+    tirar,
+    mudouDeTela,
+    chegou,
+  };
 };
