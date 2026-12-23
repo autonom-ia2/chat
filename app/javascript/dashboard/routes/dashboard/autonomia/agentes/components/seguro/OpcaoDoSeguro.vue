@@ -69,7 +69,7 @@ const fraseDoCartao = () => {
 const frase = computed(() => {
   if (!props.seguro.ligado) {
     return props.podeGerenciar
-      ? t(`${NS}.DESLIGADA`, valores.value)
+      ? t(`${NS}.O_QUE_FAZ`, valores.value)
       : t(`${NS}.DESLIGADO`);
   }
   if (props.cartao) return fraseDoCartao();
@@ -79,8 +79,11 @@ const frase = computed(() => {
   return mostraPasso.value ? t(`${NS}.PARADA`) : t(`${NS}.PARADA_SO_VER`);
 });
 
-// Depois de resolver, o botão do passo some: o foco vem para o título.
-const focar = () => titulo.value?.focus();
+// Depois de resolver, o botão do passo some: o foco vem para o título, com a opção inteira à vista.
+const focar = () => {
+  titulo.value?.focus({ preventScroll: true });
+  titulo.value?.scrollIntoView?.({ block: 'center' });
+};
 defineExpose({ focar });
 </script>
 

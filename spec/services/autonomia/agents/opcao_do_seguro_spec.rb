@@ -50,13 +50,15 @@ RSpec.describe Autonomia::Agents::OpcaoDoSeguro, :aggregate_failures do
     expect(described_class.para(agent.reload)).to be_nil
   end
 
-  it 'em uso só com um agente da própria conta, que não foi apagado' do
+  it 'em uso só com um agente da própria conta que está atendendo' do
     ligar_o_seguro_no!(criar_principal(create(:account)))
     expect(described_class.em_uso?(account)).to be(false)
 
     ligar_o_seguro_no!(agent)
     expect(described_class.em_uso?(account)).to be(true)
-    agent.update!(deleted_at: Time.current)
-    expect(described_class.em_uso?(account)).to be(false)
+    [{ enabled: false }, { status: :draft }, { status: :paused }, { actuation: :internal }, { deleted_at: Time.current }].each do |fora|
+      agent.update_columns(status: :active, enabled: true, actuation: :external, deleted_at: nil, **fora) # rubocop:disable Rails/SkipsModelValidations
+      expect(described_class.em_uso?(account)).to be(false)
+    end
   end
 end

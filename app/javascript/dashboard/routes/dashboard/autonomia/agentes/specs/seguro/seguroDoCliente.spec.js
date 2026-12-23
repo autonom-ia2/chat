@@ -69,10 +69,10 @@ describe('OpcaoDoSeguro', () => {
     });
   const frase = tela => tela.get('[data-frase]').text();
 
-  it('desligada: diz que ainda não faz, e o interruptor pede para ligar', async () => {
+  it('desligada: diz o que ela faz, e o interruptor pede para ligar', async () => {
     const tela = montar({ ...PRONTO, ligado: false }, { cartao: true });
     expect(frase(tela)).toBe(
-      'Clara ainda não faz isso. Ative para ter respostas com base no seguro de cada cliente.'
+      'Clara confirma quem é o cliente e responde com base no seguro dele.'
     );
     const interruptor = tela.get('[role="switch"]');
     expect(interruptor.attributes('aria-checked')).toBe('false');

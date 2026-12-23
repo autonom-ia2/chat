@@ -3,7 +3,7 @@
 # flag da conta (Tools::Native::SegurosDoCliente.ligada?) só faz a opção aparecer.
 #
 # - `ligada?`: o que a consulta (SegurosDoCliente.com_seguros) exige;
-# - `em_uso?`: algum agente da conta tem a opção. Sem nenhum, os PDFs dela não são lidos (Carteira::Coberturas.liberada?): a
+# - `em_uso?`: algum agente que está atendendo tem a opção. Sem nenhum, os PDFs da conta não são lidos (Carteira::Coberturas.liberada?): a
 #   leitura é paga e ninguém usaria;
 # - `para`: o que a página do agente e a Confira mostram, com o passo que falta para funcionar.
 module Autonomia::Agents::OpcaoDoSeguro
@@ -16,7 +16,8 @@ module Autonomia::Agents::OpcaoDoSeguro
   end
 
   def em_uso?(account)
-    ::Autonomia::Agents::Agent.kept.where(account_id: account.id).exists?(['config ->> ? = ?', CHAVE, 'true'])
+    ::Autonomia::Agents::Agent.kept.active.where(account_id: account.id, enabled: true).where('config ->> ? = ?', CHAVE, 'true')
+                              .any? { |agent| cabe?(agent) }
   end
 
   # O agente que pode ter a opção: o da própria conta, que fala com o cliente numa conversa.

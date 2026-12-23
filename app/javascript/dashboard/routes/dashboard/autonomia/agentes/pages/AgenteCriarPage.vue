@@ -359,7 +359,14 @@ const prontas = useProntasDoConstrutor({
   ficaramFora: ramo.tiradas,
 });
 const sugerido = computed(() =>
-  canalSugerido(canais.value, conversa.agenteId.value, canalPedido.value)
+  canalSugerido(
+    canais.value,
+    conversa.agenteId.value,
+    canalPedido.value,
+    respondeSobreSeguro.value
+      ? doSeguro.seguro.value.oficiais.map(oficial => oficial.id)
+      : []
+  )
 );
 
 const carregarElegiveis = async id => {
@@ -466,11 +473,13 @@ const tituloDaPagina = computed(() => {
     ? t('AGENTS.JORNADA.RAMOS.CRIAR.TITULO', { ramo: ramo.ramo.value })
     : t('AGENTS.JORNADA.CRIAR.TITULO');
 });
-// #2881: com modelo de ramo, o teste usa as perguntas prontas do ramo. #4066: com a opção do seguro ligada, uma só, a que
-// mostra o que ela faz; perguntada, sai.
+// #2881: com modelo de ramo, o teste usa as perguntas prontas do ramo. #4066: com a opção do seguro na tela, uma só, para
+// o campo de escrever caber: a dela, com ela ligada (perguntada, sai), ou a primeira das de sempre.
 const perguntaDoSeguro = computed(() =>
   t('AGENTS.JORNADA.SEGURO_DO_CLIENTE.PERGUNTA')
 );
+const umaSoComAOpcao = perguntas =>
+  doSeguro.seguro.value ? perguntas.slice(0, 1) : perguntas;
 const perguntasProntasDoTeste = computed(() => {
   if (respondeSobreSeguro.value) {
     const feita = teste.mensagens.value.some(
@@ -478,14 +487,18 @@ const perguntasProntasDoTeste = computed(() => {
     );
     return feita ? [] : [perguntaDoSeguro.value];
   }
-  return ramo.perguntasDeTeste.value.length
-    ? ramo.perguntasDeTeste.value
-    : perguntasDoAgente(agente.value, ajudante.value);
+  return umaSoComAOpcao(
+    ramo.perguntasDeTeste.value.length
+      ? ramo.perguntasDeTeste.value
+      : perguntasDoAgente(agente.value, ajudante.value)
+  );
 });
 const perguntasDoModelo = computed(() =>
   respondeSobreSeguro.value
     ? []
-    : perguntasDeTeste(modelo.value, interno.value, ajudante.value)
+    : umaSoComAOpcao(
+        perguntasDeTeste(modelo.value, interno.value, ajudante.value)
+      )
 );
 
 // Computador: ao fechar a conversa, a URL acompanha (Confira) sem trocar de tela.

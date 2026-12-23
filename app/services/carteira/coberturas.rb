@@ -27,9 +27,16 @@ module Carteira::Coberturas
 
   module_function
 
+  # Ler as coberturas: a leitura paga, só com um agente que responda sobre o seguro.
   def liberada?(account)
-    Autonomia::Agents::Tools::Native::SegurosDoCliente.ligada?(account) && Autonomia::Agents::OpcaoDoSeguro.em_uso?(account) &&
-      Carteira::Leitor::Liberado.para?(account) && Autonomia::Prospecting::AiCredential.new(account: account).configured?
+    confere?(account) && Autonomia::Agents::OpcaoDoSeguro.em_uso?(account)
+  end
+
+  # Conferir se o PDF que a corretora guarda é deste seguro, e de quem ele é. Vale antes de ela ligar o agente: o dono errado
+  # guardado hoje entregaria o seguro a outra pessoa no dia em que ela ligar.
+  def confere?(account)
+    Autonomia::Agents::Tools::Native::SegurosDoCliente.ligada?(account) && Carteira::Leitor::Liberado.para?(account) &&
+      Autonomia::Prospecting::AiCredential.new(account: account).configured?
   end
 
   # -> { 'linhas' => [...], 'incompleta' => true } do PDF que está no seguro agora; nil quando ele ainda não foi lido.

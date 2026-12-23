@@ -4,12 +4,14 @@ import { useI18n } from 'vue-i18n';
 import Dialog from 'dashboard/components-next/dialog/Dialog.vue';
 import AgenteBotao from '../AgenteBotao.vue';
 import AgenteErro from '../AgenteErro.vue';
+import { CONFIRMAR_DE_NOVO } from '../../utils/confirmarDeNovo';
 
 // #1181 PR3 — confirmação com espera e erro no lugar (protótipo confirmFlow: T13, T15, T16, tirar
 // arquivo, não atender em nenhum lugar). Usa o Dialog do produto (<dialog> nativo: prende o foco,
 // fecha no Esc e devolve o foco a quem abriu) com os botões AA do módulo no rodapé.
 // `executar` é uma função assíncrona: enquanto roda, o botão espera; se falha, o erro padrão
 // (T17) aparece dentro do diálogo com "Tentar de novo" e o botão de confirmar sai (uma ação só).
+// Se `executar` devolve CONFIRMAR_DE_NOVO, a janela fica aberta: o que ela dizia mudou, e a pessoa confirma o novo texto.
 // Sem `executar`, confirmar só fecha e avisa (`confirmado`).
 // variante 'aviso' (T14, ação sem volta): o texto vai numa caixa âmbar com ícone e o botão de
 // confirmar fica âmbar. O slot padrão entra depois do texto (ex.: o atalho do T16 para Parar).
@@ -60,8 +62,9 @@ const confirmarAgora = async () => {
   }
   rodando.value = true;
   try {
-    await props.executar();
+    const resultado = await props.executar();
     rodando.value = false;
+    if (resultado === CONFIRMAR_DE_NOVO) return;
     fechar();
     emit('confirmado');
   } catch {

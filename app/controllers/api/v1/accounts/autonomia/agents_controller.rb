@@ -89,7 +89,8 @@ class Api::V1::Accounts::Autonomia::AgentsController < Api::V1::Accounts::Autono
 
     # A troca para manual também vai sob a trava (revisão adversarial do #1492): sem ela, o Construtor podia gravar a
     # instrução gerada entre o descarte e o save, e o agente ficava manual com ela visível.
-    travar = ::Autonomia::Agents::Agent.muda_atendimento?(attrs) || troca_para_manual?
+    # O config também (#4066): ele é mesclado sobre o salvo, e dois salvamentos juntos desfariam a escolha um do outro.
+    travar = ::Autonomia::Agents::Agent.muda_atendimento?(attrs) || troca_para_manual? || attrs.key?(:config)
     nome_antes = @agent.name
     instruction_before = travar ? @agent.with_lock { salvar_update(attrs) } : salvar_update(attrs)
     # performed?: reject_internal_with_channels já respondeu 422, sem salvar.

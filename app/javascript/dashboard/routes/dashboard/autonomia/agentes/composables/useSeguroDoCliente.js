@@ -10,6 +10,7 @@ import {
 } from 'dashboard/helper/permissionsHelper';
 import { QUEM_TRAZ_LISTA } from 'dashboard/routes/dashboard/relacionamentos/trazer/quemTraz';
 import { usePermissoesDaJornada } from './usePermissoesDaJornada';
+import { guardarVolta } from '../utils/voltaAoAgente';
 import { CHAVE_DO_SEGURO, FALTA, oQueFalta } from '../utils/seguroDoCliente';
 
 // #4066 — liga e desliga a opção, e diz o passo que falta. O interruptor muda na hora e volta se não salvar.
@@ -63,6 +64,12 @@ export function useSeguroDoCliente(agente, { aoMudar = () => {} } = {}) {
   // Trazer os seguros e conectar o WhatsApp são telas de fora; colocar o agente no canal é da página dele. O endereço do
   // WhatsApp oficial é o do cartão do Adicionar canal (AdicionarCanalPage).
   const irResolver = () => {
+    guardarVolta({
+      conta: contaId.value,
+      passo: falta.value,
+      id: agente.value.id,
+      nome: agente.value.name,
+    });
     if (falta.value === FALTA.SEGUROS) {
       router.push({ name: 'relacionamentos_trazer' });
     } else if (falta.value === FALTA.CONECTAR) {

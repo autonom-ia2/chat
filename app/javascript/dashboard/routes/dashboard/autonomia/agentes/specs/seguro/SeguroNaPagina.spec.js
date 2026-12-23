@@ -1,6 +1,7 @@
 import { computed } from 'vue';
 import { flushPromises, mount } from '@vue/test-utils';
 import { withFullI18n } from 'test-i18n';
+import { guardarVolta, lerVolta } from '../../utils/voltaAoAgente';
 import SeguroNaPagina from '../../components/seguro/SeguroNaPagina.vue';
 
 withFullI18n('pt_BR');
@@ -18,7 +19,11 @@ vi.mock('dashboard/composables/store', () => ({
 const alerta = vi.hoisted(() => vi.fn());
 vi.mock('dashboard/composables', () => ({ useAlert: alerta }));
 const push = vi.hoisted(() => vi.fn());
-vi.mock('vue-router', () => ({ useRouter: () => ({ push }) }));
+const rota = vi.hoisted(() => ({ query: {}, replace: vi.fn() }));
+vi.mock('vue-router', () => ({
+  useRouter: () => ({ push, replace: rota.replace }),
+  useRoute: () => rota,
+}));
 const meta = vi.hoisted(() => ({ bloqueada: false }));
 vi.mock('dashboard/composables/useAccount', () => ({
   useAccount: () => ({
@@ -27,6 +32,8 @@ vi.mock('dashboard/composables/useAccount', () => ({
 }));
 const canaisApi = vi.hoisted(() => ({ ondeAtende: vi.fn() }));
 vi.mock('dashboard/api/autonomia/channels', () => ({ default: canaisApi }));
+const jornada = vi.hoisted(() => ({ canaisOcupados: vi.fn() }));
+vi.mock('dashboard/api/autonomia/jornada', () => ({ default: jornada }));
 vi.mock('dashboard/components-next/dialog/Dialog.vue', () => ({
   default: {
     name: 'Dialog',
@@ -73,6 +80,7 @@ const montar = ({ seguro = {}, ...props } = {}) =>
       atuais: [SITE],
       agente: {
         id: 7,
+        name: 'Clara',
         config: { response_window: 'business_hours' },
         seguro_do_cliente: {
           ligado: true,
@@ -91,6 +99,12 @@ describe('SeguroNaPagina', () => {
   beforeEach(() => {
     store.dispatch.mockReset().mockResolvedValue({});
     store.papeis = ['administrator'];
+    window.sessionStorage.clear();
+    rota.query = {};
+    rota.replace.mockReset();
+    jornada.canaisOcupados
+      .mockReset()
+      .mockResolvedValue({ data: { payload: [WHATS, SITE] } });
     canaisApi.ondeAtende.mockReset().mockResolvedValue({});
     alerta.mockReset();
     push.mockReset();
@@ -152,8 +166,52 @@ describe('SeguroNaPagina', () => {
     expect(dialogo.text()).toContain(
       'Bia para de atender no WhatsApp da corretora, e as conversas abertas lá voltam para a sua equipe. Clara sai do Chat do site.'
     );
-    expect(dialogo.get('[data-extra]').text()).toContain('Bia');
+    expect(dialogo.get('[data-extra]').text()).toBe(
+      'Bia não tem outro canal e fica sem atender até você escolher um.'
+    );
     expect(dialogo.get('[data-confirmar]').text()).toBe('Trocar para Clara');
+  });
+
+  it('quem atende no canal mudou com a janela aberta: confirma de novo, com o nome certo', async () => {
+    jornada.canaisOcupados.mockResolvedValue({
+      data: { payload: [DA_BIA, SITE] },
+    });
+    const tela = montar();
+    await tela.get('[data-resolver]').trigger('click');
+    await tela.get('[data-confirmar]').trigger('click');
+    await flushPromises();
+    expect(canaisApi.ondeAtende).not.toHaveBeenCalled();
+    expect(tela.get('[data-dialogo] h2').text()).toBe(
+      'Colocar Clara no lugar de Bia?'
+    );
+
+    await tela.get('[data-confirmar]').trigger('click');
+    await flushPromises();
+    expect(canaisApi.ondeAtende).toHaveBeenCalledTimes(1);
+    expect(tela.find('[data-dialogo]').exists()).toBe(false);
+  });
+
+  it('o canal ficou com o robô de outro sistema: fecha e abre a gaveta de sempre', async () => {
+    jornada.canaisOcupados.mockResolvedValue({
+      data: { payload: [{ ...WHATS, occupied_by: { kind: 'external' } }] },
+    });
+    const tela = montar();
+    await tela.get('[data-resolver]').trigger('click');
+    await tela.get('[data-confirmar]').trigger('click');
+    await flushPromises();
+    expect(canaisApi.ondeAtende).not.toHaveBeenCalled();
+    expect(tela.find('[data-dialogo]').exists()).toBe(false);
+    expect(tela.emitted('escolherCanal')).toHaveLength(1);
+    expect(tela.emitted('mudouOnde')).toBeUndefined();
+  });
+
+  it('de volta da jornada: abre na opção uma vez e esquece a volta', async () => {
+    guardarVolta({ conta: 1, passo: 'seguros', id: 7, nome: 'Clara' });
+    rota.query = { opcao: 'seguro', outra: 'x' };
+    montar();
+    await flushPromises();
+    expect(rota.replace).toHaveBeenCalledWith({ query: { outra: 'x' } });
+    expect(lerVolta({ conta: 1, passo: 'seguros' })).toBeNull();
   });
 
   it('não deu para trocar: fica no diálogo, com tentar de novo', async () => {
@@ -196,6 +254,10 @@ describe('SeguroNaPagina', () => {
     const semSeguros = montar({ seguro: { tem_seguros: false } });
     await semSeguros.get('[data-resolver]').trigger('click');
     expect(push).toHaveBeenLastCalledWith({ name: 'relacionamentos_trazer' });
+    expect(lerVolta({ conta: 1, passo: 'seguros' })).toEqual({
+      id: 7,
+      nome: 'Clara',
+    });
 
     const semOficial = montar({ seguro: { oficiais: [] } });
     await semOficial.get('[data-resolver]').trigger('click');

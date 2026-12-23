@@ -1,10 +1,14 @@
 <script setup>
-import { computed, nextTick, ref, toRef } from 'vue';
+import { computed, nextTick, onMounted, ref, toRef, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { useRoute, useRouter } from 'vue-router';
 import AutonomiaChannelsAPI from 'dashboard/api/autonomia/channels';
+import JornadaAPI from 'dashboard/api/autonomia/jornada';
 import { useSeguroDoCliente } from '../../composables/useSeguroDoCliente';
 import { FALTA } from '../../utils/seguroDoCliente';
 import { TIPO_CANAL, tipoDoCanal, trocaNoCanal } from '../../utils/canais';
+import { CONFIRMAR_DE_NOVO } from '../../utils/confirmarDeNovo';
+import { esquecerVolta } from '../../utils/voltaAoAgente';
 import { quandoDoAgente } from '../../utils/pagina';
 import DialogoAcao from '../pagina/DialogoAcao.vue';
 import OpcaoDoSeguro from './OpcaoDoSeguro.vue';
@@ -26,17 +30,29 @@ const props = defineProps({
 const emit = defineEmits(['testar', 'escolherCanal', 'mudouOnde']);
 
 const { t } = useI18n();
+const route = useRoute();
+const router = useRouter();
 const NS = 'AGENTS.JORNADA.SEGURO_DO_CLIENTE.COLOCAR';
 const { seguro, falta, podeResolver, alternar, irResolver } =
   useSeguroDoCliente(toRef(props, 'agente'));
 const opcao = ref(null);
 const dialogo = ref(null);
 
+// A leitura feita ao confirmar vale até a página trazer outra.
+const relidos = ref(null);
+const canaisAgora = computed(() => relidos.value ?? props.canais);
+watch(
+  () => props.canais,
+  () => {
+    relidos.value = null;
+  }
+);
+
 const oficiais = computed(() => seguro.value?.oficiais || []);
 const alvo = computed(() => {
   if (!props.trocaDireta) return null;
   const ids = oficiais.value.map(oficial => oficial.id);
-  const livres = props.canais.filter(
+  const livres = canaisAgora.value.filter(
     canal =>
       ids.includes(canal.inbox_id) &&
       canal.alcanca !== false &&
@@ -51,7 +67,7 @@ const nomeDoAlvo = computed(
 );
 const troca = computed(() =>
   alvo.value
-    ? trocaNoCanal(props.canais, alvo.value.inbox_id, props.agente.id)
+    ? trocaNoCanal(canaisAgora.value, alvo.value.inbox_id, props.agente.id)
     : null
 );
 const confirmacao = computed(() => {
@@ -67,7 +83,7 @@ const confirmacao = computed(() => {
         titulo: t(`${NS}.TITULO_TROCA`, valores),
         texto: t(`${NS}.TEXTO_TROCA${sai}`, valores),
         extra: troca.value.ultimaCaixa
-          ? t('AGENTS.JORNADA.ONDE_QUANDO.TROCA_PARA', valores)
+          ? t(`${NS}.OUTRO_SEM_CANAL`, valores)
           : '',
         confirmar: t(`${NS}.CONFIRMAR_TROCA`, valores),
       }
@@ -85,18 +101,39 @@ const resolver = () => {
   else emit('escolherCanal');
 };
 
-const colocar = () =>
-  AutonomiaChannelsAPI.ondeAtende(props.agente.id, {
+// Quem atende no canal pode ter mudado com a janela aberta: a pessoa só tira de lá o agente cujo nome ela leu.
+const colocar = async () => {
+  const sai = troca.value?.agenteId;
+  const { data } = await JornadaAPI.canaisOcupados();
+  relidos.value = data.payload;
+  if (!alvo.value) {
+    dialogo.value?.fechar();
+    emit('escolherCanal');
+    return CONFIRMAR_DE_NOVO;
+  }
+  if (troca.value && troca.value.agenteId !== sai) return CONFIRMAR_DE_NOVO;
+  return AutonomiaChannelsAPI.ondeAtende(props.agente.id, {
     primeiroInboxId: alvo.value.inbox_id,
     areaInboxIds: null,
     responseWindow: quandoDoAgente(props.agente),
   });
+};
 
 const colocou = async () => {
   emit('mudouOnde');
   await nextTick();
   opcao.value?.focar();
 };
+
+// De volta de trazer os seguros ou de conectar o WhatsApp (useVoltaAoAgente): a página abre na opção, uma vez só.
+onMounted(async () => {
+  esquecerVolta();
+  if (route.query?.opcao !== 'seguro') return;
+  await nextTick();
+  opcao.value?.focar();
+  const { opcao: _, ...resto } = route.query;
+  router.replace({ query: resto });
+});
 </script>
 
 <template>

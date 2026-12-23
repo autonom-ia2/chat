@@ -228,7 +228,9 @@ const respondeuErrado = () => {
     :class="celular ? 'pb-[22rem]' : ''"
   >
     <!-- #4066: o que o agente faz, ligado e desligado antes do teste (o teste já responde com a escolha). -->
-    <slot name="opcoes" />
+    <div v-if="$slots.opcoes" :class="celular ? 'mb-2' : 'mb-4'">
+      <slot name="opcoes" />
+    </div>
 
     <div class="relative flex flex-col gap-1">
       <!-- No celular o título da tela já diz isso: aqui fica só para o leitor de tela. -->
@@ -264,6 +266,7 @@ const respondeuErrado = () => {
       :digitando="digitando"
       :nome="interno ? nome : empresa || nome"
       :estado="estadoDoCabecalho"
+      :baixo="Boolean($slots.opcoes)"
     >
       <template v-if="mensagens.length || atualizado" #acao>
         <button

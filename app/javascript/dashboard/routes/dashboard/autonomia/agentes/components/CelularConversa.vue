@@ -27,6 +27,8 @@ const props = defineProps({
   rotuloSr: { type: String, default: '' },
   nome: { type: String, default: '' },
   estado: { type: String, default: '' },
+  // Mais baixo sem mensagens: há uma opção em cima dele, e o campo de escrever tem de caber na tela (#4066).
+  baixo: { type: Boolean, default: false },
 });
 
 const { t } = useI18n();
@@ -85,7 +87,10 @@ const classeDoBalao = de =>
       </div>
       <div
         class="flex flex-col gap-2 p-3"
-        :class="[mini ? 'min-h-0' : 'min-h-40', selo ? 'pt-10' : '']"
+        :class="[
+          mini ? 'min-h-0' : baixo ? 'min-h-24' : 'min-h-40',
+          selo ? 'pt-10' : '',
+        ]"
         :aria-live="mini ? undefined : 'polite'"
       >
         <template v-for="(mensagem, indice) in mensagens" :key="indice">

@@ -186,6 +186,7 @@ RSpec.describe Carteira::Coberturas, :aggregate_failures do
       agente = Autonomia::Agents::Agent.find_by!(account_id: account.id)
       ligar_o_seguro_no!(agente, ligado: false)
       expect { described_class.pedir(apolice) }.not_to have_enqueued_job
+      expect(described_class.confere?(account)).to be(true)
 
       ligar_o_seguro_no!(agente)
       expect(described_class.liberada?(account)).to be(true)
