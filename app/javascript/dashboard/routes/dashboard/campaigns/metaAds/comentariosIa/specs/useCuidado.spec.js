@@ -968,6 +968,19 @@ describe('useCuidado: "Tentar de novo" para todos (#4010)', () => {
     expect(cuidado.painel.value.to_see.map(({ id }) => id)).toEqual(['3']);
   });
 
+  it('um pedido ainda está indo, e o segundo é aceito sem leitura: a conta soma os dois', async () => {
+    ComentariosIaAPI.getCuidado
+      .mockResolvedValueOnce({
+        data: painel({ to_see: recusadas, ...fila({ retrying: ['8', '9'] }) }),
+      })
+      .mockRejectedValue(new Error('rede'));
+    ComentariosIaAPI.mandarDeNovo.mockResolvedValue({ data: { queued: 2 } });
+    const cuidado = abrir();
+    await flushPromises();
+    await cuidado.mandarDeNovo();
+    expect(cuidado.painel.value.queue.retrying).toEqual(['8', '9', '1', '2']);
+  });
+
   it.each(['mandarDeNovo', 'mandarATodos'])(
     '%s: ninguém mais espera, e a leitura falhou: a tela diz que não saiu, sem inventar envio',
     async pedido => {

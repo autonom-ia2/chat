@@ -482,7 +482,11 @@ export function useCuidado(alvo) {
       to_see: lista.filter(item => !vao.includes(item)),
       queue: {
         ...queue,
-        retrying: Array.from({ length: quantas }, (_, i) => vao[i]?.id),
+        // Quem ainda está indo num pedido anterior continua na conta.
+        retrying: [
+          ...naFilaDoLimite(),
+          ...Array.from({ length: quantas }, (_, i) => vao[i]?.id),
+        ],
       },
     };
   };
