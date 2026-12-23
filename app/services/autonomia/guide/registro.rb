@@ -39,7 +39,6 @@ class Autonomia::Guide::Registro
   def ativo
     anterior = Thread.current[CHAVE]
     Thread.current[CHAVE] = self
-    @tempos.comecar
     inicio = Process.clock_gettime(Process::CLOCK_MONOTONIC)
     ouvinte = ActiveSupport::Notifications.subscribe(EVENTO_DE_CUSTO) do |*, payload|
       custo(payload) if Thread.current[CHAVE].equal?(self)
@@ -107,7 +106,7 @@ class Autonomia::Guide::Registro
   def custo(payload)
     @custos << payload.slice(:model, :effort, :cost, :tokens)
     # Só as idas da resposta: a reescrita da busca e a leitura de anexo já têm a etapa delas.
-    @tempos.ida(**payload.slice(:tokens, :latency_ms)) if payload[:feature] == ::Autonomia::Guide::Chat::FEATURE
+    @tempos.ida(**payload.slice(:tokens, :latency_ms, :terminou_em)) if payload[:feature] == ::Autonomia::Guide::Chat::FEATURE
   end
 
   def tokens

@@ -7,7 +7,7 @@
 # - `agente_ms`, `diagnostico_ms`, `tela_ms`, `catalogo_ms`, `reescrita_ms`, `anexos_ms`: as partes do preparo;
 # - `busca_ms`: a busca na base e a montagem do pedido, até a primeira ida sair;
 # - `preparo_ms`: do começo do job até a primeira ida sair (relógio, não a soma das partes);
-# - `modelo_ms`: a soma das idas; `ferramentas_ms`: o relógio entre uma ida e a seguinte;
+# - `modelo_ms`: a soma das idas; `ferramentas_ms`: o relógio entre uma ida e a seguinte (inclui gravar o consumo);
 # - `resposta_ms`: a busca, as idas e as ferramentas juntas;
 # - `idas`: cada ida ao modelo que respondeu, com começo, duração e tokens. As ferramentas que ela pediu levam o
 #   número dela em `chamadas[]['ida']`. A ida que falhou não grava consumo e aparece só dentro de `resposta_ms`.
@@ -20,10 +20,6 @@ class Autonomia::Guide::Tempos
     @etapas = {}
     @comecos = {}
     @idas = []
-    comecar
-  end
-
-  def comecar
     @inicio = agora
   end
 
@@ -36,10 +32,10 @@ class Autonomia::Guide::Tempos
     @etapas["#{etapa}_ms"] = @etapas.fetch("#{etapa}_ms", 0) + ms_entre(comeco, agora)
   end
 
-  # Uma ida ao modelo, pelo aviso de consumo, que sai quando ela termina.
-  def ida(tokens:, latency_ms:)
+  # Uma ida ao modelo, pelo aviso de consumo. `terminou_em` é o relógio de antes de o consumo ser gravado.
+  def ida(tokens:, latency_ms:, terminou_em:)
     ms = latency_ms.to_i
-    @idas << { 'inicio_ms' => [ms_entre(@inicio, agora) - ms, 0].max, 'ms' => ms, **tokens.to_h.stringify_keys }
+    @idas << { 'inicio_ms' => [ms_entre(@inicio, terminou_em) - ms, 0].max, 'ms' => ms, **tokens.to_h.stringify_keys }
   end
 
   # O número da última ida, para a ferramenta dizer quem a pediu. nil antes da primeira.

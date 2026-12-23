@@ -34,11 +34,11 @@ class Autonomia::Guide::ChatJob < ApplicationJob
   # botão de confirmar e o aviso de que apagar não tem volta saem do I18n, e o
   # job não herda o idioma de ninguém.
   def perform(pedido_id, pergunta)
+    @registro = ::Autonomia::Guide::Registro.new(enfileirado_em: enqueued_at)
     account = Account.find_by(id: pergunta['account_id'])
     user = User.find_by(id: pergunta['user_id'])
     return sem_dono(pedido_id) if account.nil? || user.nil?
 
-    @registro = ::Autonomia::Guide::Registro.new(enfileirado_em: enqueued_at)
     resultado = @registro.ativo do
       I18n.with_locale(pergunta['locale']) { responder(account, user, pedido_id, pergunta) }
     end

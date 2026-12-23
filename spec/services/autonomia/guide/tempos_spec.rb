@@ -15,7 +15,9 @@ RSpec.describe Autonomia::Guide::Tempos do
 
   def ida(tempos, milissegundos)
     passar(milissegundos)
-    tempos.ida(tokens: { in: 100, cached: 60, out: 5 }, latency_ms: milissegundos)
+    terminou_em = relogio.first
+    passar(50) # a gravação do consumo, antes do aviso
+    tempos.ida(tokens: { in: 100, cached: 60, out: 5 }, latency_ms: milissegundos, terminou_em: terminou_em)
   end
 
   it 'separa o preparo, a busca, as idas e as ferramentas', :aggregate_failures do
@@ -30,9 +32,9 @@ RSpec.describe Autonomia::Guide::Tempos do
     end
 
     expect(tempos.to_h).to include('agente_ms' => 20, 'busca_ms' => 300, 'preparo_ms' => 325, 'modelo_ms' => 7_000,
-                                   'ferramentas_ms' => 700, 'resposta_ms' => 8_000)
+                                   'ferramentas_ms' => 750, 'resposta_ms' => 8_100)
     expect(tempos.to_h['idas']).to eq([{ 'inicio_ms' => 325, 'ms' => 4_000, 'in' => 100, 'cached' => 60, 'out' => 5 },
-                                       { 'inicio_ms' => 5_025, 'ms' => 3_000, 'in' => 100, 'cached' => 60, 'out' => 5 }])
+                                       { 'inicio_ms' => 5_075, 'ms' => 3_000, 'in' => 100, 'cached' => 60, 'out' => 5 }])
   end
 
   it 'devolve o que o bloco devolveu, soma a etapa repetida e deixa o erro seguir', :aggregate_failures do
