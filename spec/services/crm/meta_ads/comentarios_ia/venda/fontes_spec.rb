@@ -31,6 +31,21 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Venda::Fontes do
     expect(sai?('Tenho às 21h.', lidos)).to be(false)
   end
 
+  it 'a hora sem fuso vale como está, sem converter', :aggregate_failures do
+    lidos = described_class.da_ferramenta({ livre: '2026-12-25T10:00:00' }.to_json, fuso: 'Asia/Tokyo')
+
+    expect(sai?('Tenho às 10h.', lidos)).to be(true)
+    expect(sai?('Tenho às 19h.', lidos)).to be(false)
+    expect(described_class.no_fuso('2026-12-25T10:00:00', 'Asia/Tokyo')).to eq([])
+  end
+
+  it 'do histórico, só as datas', :aggregate_failures do
+    lidos = described_class.datas({ quando: '10/12/2026 14:30', texto: 'O curso sai por R$ 50' }.to_json)
+
+    expect(sai?('No dia 10/12 combinamos.', lidos)).to be(true)
+    expect(sai?('Continua R$ 50.', lidos)).to be(false)
+  end
+
   it 'saída que não é JSON vale pelo que está escrito', :aggregate_failures do
     lidos = described_class.da_ferramenta('Temos 3 vagas, das 9h-18h')
 

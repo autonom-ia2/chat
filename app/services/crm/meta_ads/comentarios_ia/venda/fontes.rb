@@ -31,6 +31,12 @@ module Crm::MetaAds::ComentariosIa::Venda::Fontes
     [saida.to_s]
   end
 
+  # Do histórico, só as datas, também sem o ano: "10/12/2026 14:30" é "10/12". O valor e o site de outro dia não valem (Trechos).
+  def datas(saida)
+    numeros = valores(saida).flat_map { |valor| PEDACOS.de(valor.to_s) }.map { |pedaco| DITOS.numero(pedaco).to_s }
+    numeros.select { |numero| numero.count('/') == 2 }.flat_map { |numero| por_partes(numero) }
+  end
+
   def fuso(account)
     Crm::Timezone::Resolver.new(account: account).name_or_default
   end
@@ -66,9 +72,9 @@ module Crm::MetaAds::ComentariosIa::Venda::Fontes
     []
   end
 
-  # Só a data com hora e fuso.
+  # Só a data com hora e fuso escritos: sem ele, a hora já é a da conta, e o `Time` a leria no fuso do servidor.
   def no_fuso(valor, fuso)
-    return [] unless fuso && valor.is_a?(String)
+    return [] unless fuso && valor.is_a?(String) && Date._iso8601(valor)[:offset]
 
     hora = Time.iso8601(valor).in_time_zone(fuso)
     do_dia(hora.to_date) + [igual(hora.strftime('%H:%M'))]

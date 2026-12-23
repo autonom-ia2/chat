@@ -176,7 +176,8 @@ class Crm::MetaAds::ComentariosIa::Venda::Resposta < Autonomia::Agents::Answerer
   def fontes(snippets)
     base = snippets.map { |trecho| Autonomia::Agents::PromptBuilder.conteudo_do_trecho(trecho) }
     fuso = FONTES.fuso(@agent.account)
-    lidos = @das_ferramentas.flat_map { |saida| FONTES.da_ferramenta(saida, fuso: fuso) } + FONTES.do_calendario(@agent.account)
+    lidos = @das_ferramentas.flat_map { |saida| FONTES.da_ferramenta(saida, fuso: fuso) } +
+            @do_historico.flat_map { |saida| FONTES.datas(saida) } + FONTES.do_calendario(@agent.account)
     agora = Autonomia::Agents::PromptParts::Agora.texto(@agent.account)
     { fontes: [@prompt.instructions, *base, *@venda.fontes, agora], lidos: lidos, conversa: @venda.parou? ? [] : conversa }
   end
