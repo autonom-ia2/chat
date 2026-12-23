@@ -137,7 +137,10 @@ watch(painelAberto, aberto => {
                 : 'i-lucide-message-square-text'
             "
           />
-          <GuideDot v-if="avisosNovos > 0" />
+          <GuideDot
+            v-if="avisosNovos > 0"
+            class="scale-75 -translate-y-1 ltr:translate-x-1 rtl:-translate-x-1"
+          />
         </span>
         <span class="truncate">
           {{
