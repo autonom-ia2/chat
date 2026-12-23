@@ -1,0 +1,176 @@
+# O caixa da bateria do Guia (#4081): o teto em dólar vale ANTES de cada chamada à OpenAI, não entre cenários.
+#
+# Antes, a soma vinha de Crm::AiUsageEvent, no fim de cada cenário. Ficavam de fora o juiz, a busca na web, os
+# embeddings e a chamada que estourou o prazo (a OpenAI pode ter cobrado), e um cenário longo passava do teto inteiro.
+# Aqui toda ida a api.openai.com reserva o pior custo dela; se a reserva não cabe no que resta, a chamada não sai.
+# Quando a resposta volta, a reserva vira o custo real; sem resposta, a reserva fica contada como gasta.
+# O que não tem tarifa conhecida (modelo novo, outro endereço) também não sai.
+#
+# O Jev (Typesafe) fica fora: menos de US$ 0,01 na bateria inteira (docs/guia-operante/BATERIA.md).
+class BateriaDoGuia::Caixa
+  HOST = 'api.openai.com'.freeze
+  # USD por 1M de tokens; a Crm::Ai::Pricing só tem os modelos de texto.
+  EMBEDDINGS = { 'text-embedding-3-small' => 0.02, 'text-embedding-3-large' => 0.13 }.freeze
+  # US$ 10 por mil buscas, mais o que a busca traz, cobrado como entrada (developers.openai.com/api/docs/pricing, 23/12/2026).
+  BUSCA_NA_WEB = 0.01
+  # A reserva: a entrada com folga (3 bytes por token; o português dá perto de 4), a saída e a busca que pode acontecer.
+  BYTES_POR_TOKEN = 3.0
+  SAIDA_RESERVADA = 16_000
+  BUSCA_RESERVADA = 0.05
+  # Contexto longo tem outra tarifa, que a Pricing não conhece: a chamada não sai.
+  ENTRADA_MAXIMA = 200_000
+  # Menos que isto não paga nem a primeira ida de um cenário: o próximo é pulado.
+  SALDO_MINIMO = 0.35
+  # Do que a ferramenta recebeu, só o que diz para que serviu a ida (recurso, ação), nunca o conteúdo.
+  ARGUMENTOS = %w[recurso acao pagina campo].freeze
+
+  attr_reader :teto, :idas, :recusas
+
+  def initialize(teto)
+    @teto = teto.to_f
+    @idas = []
+    @recusas = []
+    @abertas = {}.compare_by_identity
+    @trava = Mutex.new
+  end
+
+  # Só quando a avaliação paga está ligada: o callback do WebMock vale para o processo inteiro.
+  def ligar!
+    WebMock.globally_stub_request { |pedido| autorizar(pedido) }
+    WebMock.after_request(real_requests_only: true) { |pedido, resposta| lancar(pedido, resposta) }
+    self
+  end
+
+  # nil deixa a chamada sair; um Hash é a resposta de recusa. 402 porque o ResponsesClient não tenta de novo.
+  def autorizar(pedido)
+    return if pedido.uri.host != HOST
+
+    corpo = json(pedido.body)
+    reserva = reserva_de(pedido.uri.path, corpo, pedido.body.to_s.bytesize)
+    @trava.synchronize do
+      motivo = motivo_da_recusa(reserva)
+      next recusar(motivo) if motivo
+
+      @abertas[pedido] = { reserva: reserva, comeco: agora, corpo: corpo }
+      nil
+    end
+  end
+
+  def lancar(pedido, resposta)
+    @trava.synchronize do
+      aberta = @abertas.delete(pedido)
+      next if aberta.nil?
+
+      @idas << ida(aberta, resposta)
+    end
+  end
+
+  # O real das que voltaram mais a reserva das que não voltaram.
+  def gasto
+    idas.sum { |item| item[:custo] } + @abertas.values.sum { |aberta| aberta[:reserva] }
+  end
+
+  def sem_saldo?
+    teto - gasto < SALDO_MINIMO
+  end
+
+  # De quem eram as chamadas que saíram e nunca tiveram resposta (prazo, conexão).
+  def perdidas
+    @abertas.values.map { |aberta| quem(aberta[:corpo]) }
+  end
+
+  # Onde o caixa está agora, para saber depois o que UM cenário gastou.
+  def marca
+    { idas: idas.size, gasto: gasto, perdidas: perdidas.size, recusas: recusas.size }
+  end
+
+  def desde(marca)
+    { chamadas: idas.drop(marca[:idas]), custo: (gasto - marca[:gasto]).round(6), sem_resposta: perdidas.drop(marca[:perdidas]),
+      recusas: recusas.drop(marca[:recusas]) }
+  end
+
+  private
+
+  def motivo_da_recusa(reserva)
+    return 'sem_tarifa' if reserva.nil?
+
+    'teto' if gasto + reserva > teto
+  end
+
+  def recusar(motivo)
+    @recusas << motivo
+    { status: 402, headers: { 'Content-Type' => 'application/json' },
+      body: { error: { message: "bateria: #{motivo}", type: 'bateria_do_guia', code: motivo } }.to_json }
+  end
+
+  def reserva_de(caminho, corpo, bytes)
+    tokens = bytes / BYTES_POR_TOKEN
+    case caminho
+    when '/v1/embeddings' then EMBEDDINGS[corpo['model']]&.then { |tarifa| tokens * tarifa / 1_000_000 }
+    when '/v1/responses' then reserva_da_resposta(corpo, tokens)
+    end
+  end
+
+  def reserva_da_resposta(corpo, tokens)
+    tarifa = Crm::Ai::Pricing.rate(corpo['model'])
+    return if tarifa == Crm::Ai::Pricing::ZERO_RATE || tokens > ENTRADA_MAXIMA
+
+    entrada = tokens * (tarifa[:cache_write] || tarifa[:input])
+    ((entrada + (SAIDA_RESERVADA * tarifa[:output])) / 1_000_000) + (busca_na_web?(corpo) ? BUSCA_RESERVADA : 0)
+  end
+
+  def busca_na_web?(corpo)
+    Array(corpo['tools']).any? { |ferramenta| ferramenta['type'] == 'web_search' }
+  end
+
+  def ida(aberta, resposta)
+    corpo = aberta[:corpo]
+    volta = json(resposta.body)
+    status = Array(resposta.status).first.to_i
+    tokens = Crm::Ai::UsageRecorder.extract_tokens(volta['usage'])
+    ferramentas = ferramentas_de(volta)
+    { quem: quem(corpo), modelo: corpo['model'], status: status,
+      ms: ((agora - aberta[:comeco]) * 1000).round, entrada: tokens[:input], cache: tokens[:cached], saida: tokens[:output],
+      ferramentas: ferramentas, custo: custo(aberta, status, volta, tokens) }
+  end
+
+  # Erro HTTP não é cobrado. Resposta 2xx sem `usage` conta pela reserva: não se inventa um número menor.
+  def custo(aberta, status, volta, tokens)
+    return 0.0 unless (200..299).cover?(status)
+    return aberta[:reserva] if volta['usage'].blank?
+
+    modelo = aberta[:corpo]['model']
+    return tokens[:input] * EMBEDDINGS[modelo] / 1_000_000 if EMBEDDINGS.key?(modelo)
+
+    Crm::Ai::UsageRecorder.cost_for(modelo, tokens) + (saidas(volta).count { |item| item['type'] == 'web_search_call' } * BUSCA_NA_WEB)
+  end
+
+  # A `feature` de quem chamou, que vem na chave de cache.
+  def quem(corpo)
+    corpo['prompt_cache_key'].to_s.split(':').first || 'embeddings'
+  end
+
+  def ferramentas_de(volta)
+    saidas(volta).filter_map do |item|
+      next 'web_search' if item['type'] == 'web_search_call'
+      next if item['type'] != 'function_call'
+
+      [item['name'], *json(item['arguments']).values_at(*ARGUMENTOS).compact_blank].join(' ')
+    end
+  end
+
+  def saidas(volta)
+    Array(volta['output'])
+  end
+
+  def json(texto)
+    lido = JSON.parse(texto.to_s)
+    lido.is_a?(Hash) ? lido : {}
+  rescue JSON::ParserError
+    {}
+  end
+
+  def agora
+    Process.clock_gettime(Process::CLOCK_MONOTONIC)
+  end
+end

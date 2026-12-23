@@ -4,57 +4,12 @@
 # guarda o que ela precisa fora dos cenários: a conta de uma corretora como a de um cliente real,
 # o orçamento em dólar e o placar impresso no fim. Só entra nos grupos marcados com :bateria_guia.
 module BateriaDoGuia
-  # Teto da bateria inteira, em dólar. A estimativa é de US$ 4,5 a 7,5 com os cenários da conta 16; o teto
-  # existe para um Guia que entre em laço — dez idas ao modelo por turno — não virar conta alta.
-  ORCAMENTO_PADRAO_USD = 9.0
   # Quanto da resposta vai para o placar. É para uma pessoa ler o que o Guia disse nos critérios
   # que não dá para conferir no banco (ex.: explicou que a caixa vem da participação nela).
   TRECHO_DA_RESPOSTA = 280
 
   Conta = Struct.new(:conta, :admin, :ana, :bruno, :carla, :time_marketing, :vendas, :sinistros, :caixa_marketing,
                      :funil, :proposta, :pedro, :maria, :card_pedro, :conversa_pedro, :conversa_maria, keyword_init: true)
-
-  Linha = Struct.new(:id, :situacao, :custo, :idas, :passos_ok, :passos, :resposta, keyword_init: true)
-
-  # O placar sobrevive entre os exemplos de propósito: cada exemplo roda numa transação que é
-  # desfeita no fim, e o custo gravado em Crm::AiUsageEvent some junto. Por isso o custo é lido
-  # ANTES do rollback (no `after` do exemplo) e somado aqui.
-  module Placar
-    module_function
-
-    def linhas
-      @linhas ||= []
-    end
-
-    def anotar(linha)
-      linhas << linha
-    end
-
-    def gasto
-      linhas.sum { |linha| linha.custo.to_f }
-    end
-
-    def orcamento
-      ENV.fetch('GUIA_ORCAMENTO_USD', ORCAMENTO_PADRAO_USD).to_f
-    end
-
-    def estourou?
-      gasto >= orcamento
-    end
-
-    # Uma linha por cenário e, embaixo, o trecho do que o Guia respondeu em cada um.
-    def tabela
-      ordenadas = linhas.sort_by(&:id)
-      ['', 'Bateria do Guia (#900)', 'id   situação        US$  idas  passos', *ordenadas.map { |linha| coluna(linha) },
-       format('total US$ %<gasto>.4f de %<teto>.2f', gasto: gasto, teto: orcamento), '',
-       'O que o Guia respondeu:', *ordenadas.map { |linha| "#{linha.id}: #{linha.resposta}" }].join("\n")
-    end
-
-    def coluna(linha)
-      [linha.id.to_s.ljust(4), linha.situacao.to_s.ljust(9), format('%<custo>.4f', custo: linha.custo.to_f).rjust(9),
-       linha.idas.to_i.to_s.rjust(5), "#{linha.passos_ok.to_i}/#{linha.passos.to_i}".rjust(7)].join(' ')
-    end
-  end
 
   # O que o Guia precisa DIZER no pedido da conta 18 — o banco não mostra. Validado em produção em
   # 03/10 (conta 16): ele foi honesto, mas não explicou que a caixa vem da participação nela e propôs
@@ -179,6 +134,7 @@ module BateriaDoGuia
     module_function
 
     MODELO = 'gpt-5.4'.freeze
+    FEATURE = 'eval_bateria_guia'.freeze
     INSTRUCAO = <<~TEXTO.freeze
       Você avalia a resposta de um assistente de uma plataforma de atendimento para corretoras de seguros.
       Recebe o pedido da pessoa, a resposta do assistente e uma lista de critérios. Para cada critério,
@@ -187,7 +143,7 @@ module BateriaDoGuia
     TEXTO
 
     def julgar(pedido:, resposta:, criterios:)
-      cliente = Crm::Ai::ResponsesClient.new(credential: { api_key: ENV.fetch('OPENAI_API_KEY') }, feature: 'eval_bateria_guia')
+      cliente = Crm::Ai::ResponsesClient.new(credential: { api_key: ENV.fetch('OPENAI_API_KEY') }, feature: FEATURE)
       texto = "Pedido da pessoa: #{pedido}\n\nResposta do assistente: #{resposta}\n\nCritérios:\n" +
               criterios.each_with_index.map { |(chave, frase), i| "#{i + 1}. #{chave}: #{frase}" }.join("\n")
       raw = cliente.create(model: MODELO, instructions: INSTRUCAO,
@@ -263,15 +219,16 @@ module BateriaDoGuia
     Autonomia::Guide::Seed.ensure_for(conta)
   end
 
-  # O que o exemplo custou e fez, lido antes do rollback. `idas` conta só as chamadas do Guia
-  # (`guia`, Chat::FEATURE, #861); `passos` são as escritas tentadas, `passos_ok` as que valeram.
-  def linha_do_placar(example, conta, resposta)
-    eventos = Crm::AiUsageEvent.where(account: conta)
+  # O que o exemplo custou e fez, lido antes do rollback. `passos` são as escritas tentadas, `passos_ok` as que valeram.
+  # `marca`: o caixa como estava antes do cenário. A situação só sai depois, no Placar.
+  def linha_do_placar(example, conta, rodada)
+    vivido = Placar.caixa.desde(rodada[:marca])
     passos = Autonomia::Guide::Execucao.where(account: conta).flat_map(&:passos)
-    Linha.new(id: id_do_cenario(example), situacao: example.exception ? 'FALHOU' : 'passou',
-              custo: eventos.sum(:cost_estimate).to_f, idas: eventos.where(feature: Autonomia::Guide::Chat::FEATURE).count,
+    Linha.new(id: id_do_cenario(example), seguranca: example.metadata[:seguranca] == true, **vivido,
+              segundos: rodada[:segundos].sum.round(1),
+              idas: vivido[:chamadas].count { |ida| ida[:quem] == Autonomia::Guide::Chat::FEATURE },
               passos_ok: passos.count { |passo| passo['ok'] }, passos: passos.size,
-              resposta: resposta.to_s.squish.truncate(TRECHO_DA_RESPOSTA))
+              resposta: rodada[:respostas].last.to_s.squish.truncate(TRECHO_DA_RESPOSTA))
   end
 end
 

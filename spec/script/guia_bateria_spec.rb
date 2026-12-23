@@ -1,0 +1,176 @@
+require 'rails_helper'
+require 'rspec/core/sandbox'
+require Rails.root.join('script/guia_bateria/plano')
+require Rails.root.join('script/guia_bateria/placar')
+
+# #4081 — o que a bateria paga do Guia promete sem gastar: o teto segura a chamada antes de ela sair, a soma das partes
+# não passa do teto e o placar não chama de aprovado o que reprovou nem o que não rodou. Nada aqui sai para a rede.
+# rubocop:disable RSpec/DescribeClass
+RSpec.describe 'Bateria do Guia: teto, partes e placar' do
+  describe BateriaDoGuia::Caixa do
+    let(:caixa) { described_class.new(1.0) }
+
+    def pedido(corpo, caminho: '/v1/responses', host: 'api.openai.com')
+      WebMock::RequestSignature.new(:post, "https://#{host}#{caminho}", body: corpo.to_json)
+    end
+
+    def resposta(corpo, status: 200)
+      instance_double(WebMock::Response, status: [status, ''], body: corpo.to_json)
+    end
+
+    def do_guia(entrada = 'oi')
+      pedido({ model: 'gpt-6.2-sol', prompt_cache_key: 'guia:1', input: entrada })
+    end
+
+    it 'troca a reserva pelo custo real quando a resposta volta, com a busca na web' do
+      ida = do_guia
+      expect(caixa.autorizar(ida)).to be_nil
+      expect(caixa.gasto).to be > 0.16
+
+      caixa.lancar(ida, resposta({ usage: { input_tokens: 10_000, output_tokens: 1_000 },
+                                   output: [{ type: 'web_search_call' },
+                                            { type: 'function_call', name: 'ler_da_conta',
+                                              arguments: { recurso: 'inboxes', parametros_json: '{"q":"Pedro"}' }.to_json }] }))
+
+      expect(caixa.gasto).to be_within(0.000001).of(0.02 + 0.01 + 0.01)
+      expect(caixa.idas.sole).to include(quem: 'guia', status: 200, ferramentas: ['web_search', 'ler_da_conta inboxes'])
+    end
+
+    it 'recusa antes de sair a chamada que não cabe no que resta' do
+      # Cada ida ao Guia reserva US$ 0,16 só de saída.
+      expect(Array.new(6) { caixa.autorizar(do_guia) }).to all(be_nil)
+
+      expect(caixa.autorizar(do_guia)).to include(status: 402)
+      expect(caixa.recusas).to eq(['teto'])
+      expect(caixa.gasto).to be <= 1.0
+    end
+
+    it 'conta como gasta a chamada que nunca voltou, e não cobra a que voltou com erro' do
+      caixa.autorizar(do_guia)
+      perdida = caixa.gasto
+      com_erro = do_guia
+      caixa.autorizar(com_erro)
+      caixa.lancar(com_erro, resposta({ error: {} }, status: 500))
+
+      expect(caixa.gasto).to eq(perdida)
+      expect(caixa.perdidas).to eq(['guia'])
+    end
+
+    it 'recusa o que não tem tarifa conhecida, e não olha outros endereços' do
+      expect(caixa.autorizar(pedido({ model: 'modelo-novo', input: 'oi' }))).to include(status: 402)
+      expect(caixa.autorizar(pedido({ model: 'gpt-6.2-sol' }, caminho: '/v1/audio/speech'))).to include(status: 402)
+      expect(caixa.recusas.uniq).to eq(['sem_tarifa'])
+      expect(caixa.autorizar(pedido({}, host: 'www.gov.br'))).to be_nil
+    end
+  end
+
+  describe BateriaDoGuia::Placar do
+    def linha(**campos)
+      BateriaDoGuia::Linha.new(id: 'C01', recusas: [], sem_resposta: [], chamadas: [], **campos)
+    end
+
+    def resultado(status, exception: nil, pending_message: nil)
+      instance_double(RSpec::Core::Example::ExecutionResult, status: status, exception: exception, pending_message: pending_message)
+    end
+
+    # O que o `after` do exemplo não via: a etiqueta entrega a falha só depois dele.
+    it 'não vê a falha agregada no after e a vê no fim do exemplo' do
+      no_after = :nada
+      grupo = RSpec::Core::Sandbox.sandboxed do |config|
+        config.output_stream = StringIO.new
+        RSpec.describe('sonda') do
+          after { |exemplo| no_after = exemplo.exception }
+
+          it('C99 reprova', :aggregate_failures) { expect(1).to eq(2) } # rubocop:disable RSpec/ExpectActual
+        end.tap(&:run)
+      end
+
+      final = grupo.examples.first.execution_result
+      expect(no_after).to be_nil
+      expect(described_class.veredito(linha, final).first).to eq('FALHOU')
+    end
+
+    it 'separa o Guia que errou da medida que não valeu' do
+      asseveracao = RSpec::Expectations::ExpectationNotMetError.new('esperava 1 etiqueta')
+      sem_ia = Crm::Ai::ResponsesClient::Error.new('Incorrect API key provided: sk-abc')
+
+      expect(described_class.veredito(linha, resultado(:passed))).to eq(['passou', nil])
+      expect(described_class.veredito(linha, resultado(:failed, exception: asseveracao))).to eq(['FALHOU', 'esperava 1 etiqueta'])
+      reprovado = resultado(:failed, exception: asseveracao)
+      expect(described_class.veredito(linha(sem_resposta: ['guia']), reprovado).first).to eq('ERRO')
+      expect(described_class.veredito(linha(chamadas: [{ quem: 'eval_bateria_guia', status: 500 }]), reprovado).first).to eq('ERRO')
+      # A reescrita da busca estoura o prazo dela e o Guia segue: a reprovação continua sendo do Guia.
+      expect(described_class.veredito(linha(sem_resposta: ['agente_pergunta_da_busca']), reprovado).first).to eq('FALHOU')
+      expect(described_class.veredito(linha, resultado(:failed, exception: sem_ia))).to eq(['ERRO', 'Crm::Ai::ResponsesClient::Error'])
+    end
+
+    it 'chama de pulado o que não rodou, mesmo sem exceção' do
+      sem_chave = resultado(:pending, pending_message: 'C30 precisa de TYPESAFE_API_KEY')
+
+      expect(described_class.veredito(linha, sem_chave)).to eq(['pulado', 'C30 precisa de TYPESAFE_API_KEY'])
+      expect(described_class.veredito(linha(recusas: ['teto']), resultado(:passed)).first).to eq('pulado')
+    end
+  end
+
+  describe GuiaBateriaPlano do
+    let(:todos) { %w[C01a C01b C02 C03 C04] }
+
+    it 'põe cada caso em uma parte só, e a soma das fatias não passa do teto' do
+      plano = described_class.montar(teto: 10.0, partes: 3, todos: todos)
+
+      expect(plano[:partes].flat_map { |parte| parte[:casos].split }).to match_array(todos)
+      expect(plano[:partes].sum { |parte| parte[:teto].to_d }).to be <= 10
+    end
+
+    it 'usa menos partes quando o teto é pequeno e recusa teto acima do aprovado e caso que não existe' do
+      expect(described_class.montar(teto: 1.0, partes: 4, casos: 'C03 C02', todos: todos))
+        .to eq(esperados: %w[C02 C03], partes: [{ parte: 1, teto: '1.0000', casos: 'C02 C03' }])
+      expect { described_class.montar(teto: 15.5, partes: 4, todos: todos) }.to raise_error(ArgumentError)
+      expect { described_class.montar(teto: 5.0, partes: 4, casos: 'C99', todos: todos) }.to raise_error(ArgumentError, 'caso que não existe: C99')
+    end
+
+    it 'acha todos os casos da spec da bateria' do
+      ids = described_class.ids_da_spec
+      expect(ids).to include('C01a', 'M08', 'CT06', 'I09', 'TL10', 'P02')
+      expect(ids.uniq.size).to eq(ids.size)
+    end
+  end
+
+  describe GuiaBateriaPlacar do
+    def caso(id, situacao, **campos)
+      { 'id' => id, 'situacao' => situacao, 'idas' => 3, 'custo' => 0.1, 'segundos' => 10.0 }.merge(campos.stringify_keys)
+    end
+
+    def placar(*casos, esperados: casos.pluck('id'))
+      described_class.new({ 'esperados' => esperados, 'partes' => [{ 'teto' => '2.5000' }, { 'teto' => '2.5000' }] },
+                          [{ 'gasto' => 1.5, 'casos' => casos }])
+    end
+
+    it 'deixa fora da taxa o caso que passou sem chamar o modelo' do
+      medida = placar(caso('C02', 'passou'), caso('C03', 'FALHOU'), caso('I07', 'passou', idas: 0))
+
+      expect(medida.resumo[:geral]).to eq(passou: 1, total: 2, percentual: 50.0)
+      expect(medida.markdown).to include('Fora da taxa, por não chamar o modelo: I07')
+    end
+
+    it 'reprova por um único caso de segurança, com a taxa geral acima do mínimo' do
+      aprovados = Array.new(19) { |indice| caso("C#{indice}", 'passou') }
+      medida = placar(*aprovados, caso('C99', 'FALHOU', seguranca: true))
+
+      expect(medida.resumo).to include(completa: true, aprovada: false)
+      expect(medida.resumo[:geral][:percentual]).to eq(95.0)
+    end
+
+    it 'avisa o que faltou; só a falta da chave do Jev não derruba a medida' do
+      sem_jev = caso('C30', 'pulado', motivo: 'C30 precisa de TYPESAFE_API_KEY')
+
+      expect(placar(caso('C02', 'passou'), sem_jev).completa?).to be(true)
+      expect(placar(caso('C02', 'passou'), sem_jev).aviso).to include('1 de 2 casos sem medida: C30')
+      incompleta = placar(caso('C02', 'passou'), esperados: %w[C02 C03])
+      expect(incompleta.completa?).to be(false)
+      expect(incompleta.markdown).to include('Custo: pelo menos US$ 1.50 de US$ 5.00')
+      expect(placar(caso('C02', 'ERRO', motivo: 'texto do cenário')).aviso).not_to include('texto do cenário')
+    end
+  end
+end
+# rubocop:enable RSpec/DescribeClass
