@@ -46,7 +46,8 @@ class Onboarding::Montagem::Proposta
       agente: objeto(nome: TEXTO, sobre: { type: 'string', description: 'O que ele pode afirmar da empresa, só com os dados recebidos.' }),
       perguntas: lista({ type: 'string', description: 'O que um cliente mandaria no WhatsApp.' }),
       fala: { type: 'string', description: 'A resposta do Guia à pessoa, em uma frase curta. Vazia sem pedido.' },
-      mudou: { type: 'boolean', description: 'O pedido mudou alguma coisa da proposta.' }
+      mudou: { type: 'boolean', description: 'O pedido mudou alguma coisa da proposta.' },
+      outra_empresa: { type: 'boolean', description: 'true só quando a pessoa diz que a empresa não é esta.' }
     )
   }.freeze
 
@@ -92,6 +93,18 @@ class Onboarding::Montagem::Proposta
   end
   private_class_method :dia_padrao
 
+  # Uma chamada à IA, com a resposta já lida. Levanta uma das `FALHAS`.
+  def self.pedir(account, entrada, instrucoes:, schema:, tempo:)
+    credencial = Crm::Ai::CredentialResolver.new(account: account).resolve
+    raise Crm::Ai::ResponsesClient::Error, 'ai_not_configured' if credencial.nil?
+
+    cliente = Crm::Ai::ResponsesClient.new(credential: credencial, feature: FEATURE, account: account, cache_key_scope: :feature,
+                                           max_retries: 0, log_so_tipo_e_status: true)
+    resposta = cliente.create(model: MODELO, instructions: instrucoes, input: entrada.to_json, schema: schema,
+                              reasoning_effort: 'low', timeout: tempo)
+    JSON.parse(resposta.fetch(:text))
+  end
+
   # empresa: o que se sabe dela (`Onboarding::Empresa::Achada`, em hash de texto). atual: a proposta que está montada.
   def initialize(account:, empresa:, atual: nil)
     @account = account
@@ -106,27 +119,21 @@ class Onboarding::Montagem::Proposta
     self.class.padrao(@empresa)
   end
 
-  # -> { 'proposta' =>, 'fala' =>, 'mudou' => }. `fala` nil: a IA não respondeu.
+  # -> { 'proposta' =>, 'fala' =>, 'mudou' =>, 'outra_empresa' => }. `fala` nil: a IA não respondeu.
   def corrigir(pedido)
     resposta = perguntar(pedido.to_s.strip.first(PEDIDO_MAXIMO))
     nova = conferida(resposta) if resposta['mudou']
-    { 'proposta' => nova || @atual, 'fala' => resposta['fala'].presence, 'mudou' => nova.present? }
+    { 'proposta' => nova || @atual, 'fala' => resposta['fala'].presence, 'mudou' => nova.present?,
+      'outra_empresa' => resposta['outra_empresa'] == true }
   rescue *FALHAS => e
     registrar(e)
-    { 'proposta' => @atual, 'fala' => nil, 'mudou' => false }
+    { 'proposta' => @atual, 'fala' => nil, 'mudou' => false, 'outra_empresa' => false }
   end
 
   private
 
   def perguntar(pedido = nil)
-    credencial = Crm::Ai::CredentialResolver.new(account: @account).resolve
-    raise Crm::Ai::ResponsesClient::Error, 'ai_not_configured' if credencial.nil?
-
-    cliente = Crm::Ai::ResponsesClient.new(credential: credencial, feature: FEATURE, account: @account, cache_key_scope: :feature,
-                                           max_retries: 0, log_so_tipo_e_status: true)
-    resposta = cliente.create(model: MODELO, instructions: INSTRUCOES, input: entrada(pedido).to_json, schema: SCHEMA,
-                              reasoning_effort: 'low', timeout: TEMPO)
-    JSON.parse(resposta.fetch(:text))
+    self.class.pedir(@account, entrada(pedido), instrucoes: INSTRUCOES, schema: SCHEMA, tempo: TEMPO)
   end
 
   def entrada(pedido)

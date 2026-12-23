@@ -1,0 +1,169 @@
+import { defineComponent, h } from 'vue';
+import { flushPromises, mount } from '@vue/test-utils';
+import PrimeirosPassosAPI from 'dashboard/api/primeirosPassos';
+import { useMontagem } from '../useMontagem';
+
+vi.mock('dashboard/api/primeirosPassos', () => ({
+  default: { get: vi.fn(), pedir: vi.fn() },
+}));
+
+const EMPRESA = { nome: 'Pneus Sul', atividade: 'Loja de pneus' };
+const MONTADO = {
+  funil: { etapas: ['Pediu preço', 'Pago'] },
+  etiquetas: [{ id: 1, nome: 'Urgente' }],
+  horario: { do_site: true, dias: [] },
+  agente: { id: 7, nome: 'Duda' },
+};
+const FALAS = [{ pergunta: 'Tem pneu?', resposta: 'Temos!' }];
+
+describe('useMontagem', () => {
+  const aoDesistir = vi.fn();
+  let respostas;
+  let montagem;
+  let wrapper;
+
+  const abrir = async () => {
+    wrapper = mount(
+      defineComponent({
+        setup() {
+          montagem = useMontagem({ aoDesistir });
+          return () => h('div');
+        },
+      })
+    );
+    montagem.comecar();
+    await flushPromises();
+  };
+  const cenasAte = async (quantas, cenas = [montagem.cena.value]) => {
+    if (cenas.length === quantas) return cenas;
+    await montagem.seguir();
+    return cenasAte(quantas, [...cenas, montagem.cena.value]);
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    respostas = {
+      empresa: { situacao: 'clara', achadas: [EMPRESA] },
+      montar: { empresa: EMPRESA, montado: MONTADO },
+      ensaiar: { falas: FALAS },
+    };
+    PrimeirosPassosAPI.get.mockResolvedValue({
+      data: { empresa: null, montado: null },
+    });
+    PrimeirosPassosAPI.pedir.mockImplementation(async etapa => {
+      if (respostas[etapa] instanceof Error) throw respostas[etapa];
+      return respostas[etapa];
+    });
+  });
+  afterEach(() => wrapper.unmount());
+
+  it('chega sabendo a empresa e passa pelas cenas até ficar montada', async () => {
+    await abrir();
+
+    expect(await cenasAte(5)).toEqual([
+      'empresa',
+      'funil',
+      'loja',
+      'agente',
+      'montado',
+    ]);
+    expect(montagem.andaSozinha.value).toBe(false);
+  });
+
+  it('pula a cena que não tem o que mostrar', async () => {
+    respostas.montar = { montado: { ...MONTADO, funil: null } };
+    respostas.ensaiar = { falas: [] };
+    await abrir();
+
+    expect(await cenasAte(3)).toEqual(['empresa', 'loja', 'montado']);
+  });
+
+  it('fica onde está quando a pessoa tocou na tela durante a espera', async () => {
+    await abrir();
+    await montagem.seguir(() => false);
+
+    expect(montagem.cena.value).toBe('empresa');
+  });
+
+  it('com dúvida, faz uma pergunta só e segue com a que ela escolher', async () => {
+    respostas.empresa = { situacao: 'duvida', achadas: [EMPRESA, EMPRESA] };
+    await abrir();
+    expect(montagem.cena.value).toBe('duvida');
+
+    respostas.empresa = { situacao: 'clara', achadas: [EMPRESA] };
+    montagem.escolher(1);
+    await flushPromises();
+
+    expect(PrimeirosPassosAPI.pedir).toHaveBeenCalledWith('empresa', {
+      candidata: 1,
+    });
+    expect(montagem.cena.value).toBe('empresa');
+  });
+
+  it('sem achar nada, monta com o que a pessoa contar', async () => {
+    respostas.empresa = { situacao: 'nada', achadas: [] };
+    await abrir();
+    expect(montagem.cena.value).toBe('nada');
+
+    respostas.empresa = { situacao: 'clara', achadas: [EMPRESA] };
+    montagem.falar('Vendo pneu');
+    await flushPromises();
+
+    expect(PrimeirosPassosAPI.pedir).toHaveBeenCalledWith('empresa', {
+      conta: 'Vendo pneu',
+    });
+    expect(montagem.cena.value).toBe('empresa');
+  });
+
+  it('corrige na hora, sem sair da cena', async () => {
+    await abrir();
+    await montagem.seguir();
+    const funil = { etapas: ['Pediu preço', 'Serviço feito'] };
+    respostas.corrigir = {
+      montado: { ...MONTADO, funil },
+      fala: 'Feito.',
+      mudou: true,
+    };
+    await montagem.falar('No lugar de Pago, põe Serviço feito');
+
+    expect(montagem.cena.value).toBe('funil');
+    expect(montagem.montado.value.funil).toEqual(funil);
+    expect(montagem.conversa.value.guia).toBe('Feito.');
+  });
+
+  it('quando ela diz que a empresa é outra, volta a perguntar', async () => {
+    await abrir();
+    respostas.corrigir = { montado: MONTADO, outra_empresa: true };
+    await montagem.falar('Essa não é a minha empresa');
+
+    expect(montagem.cena.value).toBe('nada');
+  });
+
+  it('quem volta encontra o que já foi montado', async () => {
+    PrimeirosPassosAPI.get.mockResolvedValue({
+      data: { empresa: EMPRESA, montado: MONTADO },
+    });
+    await abrir();
+
+    expect(montagem.cena.value).toBe('montado');
+    expect(PrimeirosPassosAPI.pedir).not.toHaveBeenCalledWith('montar');
+  });
+
+  it('se a montagem cair duas vezes, leva para a lista', async () => {
+    respostas.montar = new Error('rede');
+    await abrir();
+    await montagem.seguir();
+
+    expect(aoDesistir).toHaveBeenCalledOnce();
+  });
+
+  it('rever uma cena volta para o resumo', async () => {
+    await abrir();
+    await cenasAte(5);
+    montagem.rever('funil');
+    expect(montagem.andaSozinha.value).toBe(false);
+    await montagem.seguir();
+
+    expect(montagem.cena.value).toBe('montado');
+  });
+});

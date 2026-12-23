@@ -52,7 +52,44 @@ RSpec.describe 'Primeiros passos com o Guia', type: :request do
     get base, headers: admin.create_new_auth_token, as: :json
     expect(response.parsed_body).to eq('empresa' => nil, 'montado' => nil)
 
-    expect(etapa('empresa', conta: 'Vendo pneu usado')['situacao']).to eq('clara')
+    escolha = instance_double(Onboarding::Montagem::Escolha, perform: :nenhuma)
+    allow(Onboarding::Montagem::Escolha).to receive(:new).and_return(escolha)
+    expect(etapa('empresa', conta: 'Nenhuma. Vendo pneu usado')).to eq('situacao' => 'clara', 'achadas' => [
+                                                                         { 'nome' => 'Pneus Sul', 'conta' => 'Nenhuma. Vendo pneu usado' }
+                                                                       ])
+  end
+
+  it 'escolhe a candidata que a pessoa disse, mesmo sem achar mais nada dela' do
+    descoberta(:duvida, achada.candidata, achada.candidata)
+    etapa('empresa')
+    allow(Onboarding::Montagem::Escolha).to receive(:new) do |candidatas:, **|
+      instance_double(Onboarding::Montagem::Escolha, perform: candidatas.last)
+    end
+    descoberta(:nada)
+
+    expect(etapa('empresa', conta: 'É a de Curitiba')).to include('situacao' => 'clara')
+  end
+
+  it 'escolhe a candidata tocada na lista' do
+    descoberta(:duvida, achada.candidata, Onboarding::Empresa::Achada.new(nome: 'Pneus Sul', cidade: 'Londrina', uf: 'PR'))
+    etapa('empresa')
+    descoberta(:nada)
+
+    expect(etapa('empresa', candidata: 1)['achadas'].sole).to include('cidade' => 'Londrina')
+  end
+
+  it 'não monta a empresa anterior quando a pessoa já disse que é outra' do
+    descoberta(:clara, achada)
+    etapa('empresa')
+    proposta = instance_double(Onboarding::Montagem::Proposta)
+    allow(Onboarding::Montagem::Proposta).to receive(:new).and_return(proposta)
+    allow(proposta).to receive(:perform) do
+      Onboarding::Montagem::Ficha.new(Account.find(account.id)).guardar_empresa('nome' => 'Outra')
+      Onboarding::Montagem::Proposta.padrao({})
+    end
+
+    expect(etapa('montar')['montado']).to be_nil
+    expect(account.crm_pipelines).to be_empty
   end
 
   it 'recusa etapa que não existe' do

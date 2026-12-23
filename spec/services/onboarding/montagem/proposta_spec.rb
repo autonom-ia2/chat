@@ -14,7 +14,7 @@ RSpec.describe Onboarding::Montagem::Proposta do
                    'etapas' => ['Pediu preço', 'Orçamento enviado', 'Pago'].map { |nome| { 'nome' => nome, 'quando' => "Quando #{nome}" } } },
       'etiquetas' => [{ 'nome' => 'Urgente', 'quando' => 'Parado na estrada', 'exemplo' => 'Furou!' }],
       'horario' => { 'do_site' => true, 'dias' => dias }, 'agente' => { 'nome' => 'Duda', 'sobre' => 'Vende pneus.' },
-      'perguntas' => ['Tem pneu para Onix?', 'Faz hoje?'], 'fala' => '', 'mudou' => false }
+      'perguntas' => ['Tem pneu para Onix?', 'Faz hoje?'], 'fala' => '', 'mudou' => false, 'outra_empresa' => false }
   end
 
   before do
@@ -26,7 +26,7 @@ RSpec.describe Onboarding::Montagem::Proposta do
   it 'monta com as palavras do ramo e manda o texto do site como dado' do
     proposta = described_class.new(account: account, empresa: empresa).perform
 
-    expect(proposta).to eq(resposta.except('fala', 'mudou'))
+    expect(proposta).to eq(resposta.except('fala', 'mudou', 'outra_empresa'))
     expect(client).to have_received(:create) do |pedido|
       expect(JSON.parse(pedido[:input])['empresa']).to include('nome' => 'Pneus Sul', 'do_site' => 'Seg a sex 8h às 18h')
     end
@@ -49,7 +49,7 @@ RSpec.describe Onboarding::Montagem::Proposta do
   end
 
   describe '#corrigir' do
-    let(:atual) { resposta.except('fala', 'mudou').deep_dup }
+    let(:atual) { resposta.except('fala', 'mudou', 'outra_empresa').deep_dup }
 
     it 'devolve a proposta com o que a pessoa pediu' do
       nova = resposta.deep_merge('agente' => { 'nome' => 'Lu' }, 'fala' => 'Pronto, agora é Lu.', 'mudou' => true)
@@ -64,11 +64,11 @@ RSpec.describe Onboarding::Montagem::Proposta do
     it 'pergunta não muda nada, e falha da IA também não' do
       allow(client).to receive(:create).and_return({ text: resposta.merge('fala' => 'Sim, pode.').to_json })
       expect(described_class.new(account: account, empresa: empresa, atual: atual).corrigir('Dá para mudar depois?'))
-        .to eq('proposta' => atual, 'fala' => 'Sim, pode.', 'mudou' => false)
+        .to eq('proposta' => atual, 'fala' => 'Sim, pode.', 'mudou' => false, 'outra_empresa' => false)
 
       allow(client).to receive(:create).and_raise(Crm::Ai::ResponsesClient::Error, 'fora do ar')
       expect(described_class.new(account: account, empresa: empresa, atual: atual).corrigir('Troca o nome'))
-        .to eq('proposta' => atual, 'fala' => nil, 'mudou' => false)
+        .to eq('proposta' => atual, 'fala' => nil, 'mudou' => false, 'outra_empresa' => false)
     end
   end
 end

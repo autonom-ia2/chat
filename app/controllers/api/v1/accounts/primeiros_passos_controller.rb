@@ -13,7 +13,7 @@ class Api::V1::Accounts::PrimeirosPassosController < Api::V1::Accounts::BaseCont
   def create
     return render json: { error: 'etapa' }, status: :unprocessable_entity unless Onboarding::Montagem::NaFila::ETAPAS.include?(params[:etapa])
 
-    defer_interactive_ai(Onboarding::Montagem::NaFila::OPERACAO, params.permit(:etapa, :site, :cnpj, :conta, :pedido).to_h)
+    defer_interactive_ai(Onboarding::Montagem::NaFila::OPERACAO, params.permit(:etapa, :candidata, :conta, :pedido).to_h)
   end
 
   private

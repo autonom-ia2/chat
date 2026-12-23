@@ -10,6 +10,11 @@ class Onboarding::Montagem::Ficha
     @account = account
   end
 
+  # Quem é a empresa, sem o texto do site.
+  def identidade
+    dados['empresa']
+  end
+
   def empresa
     dados['empresa']&.merge(do_site)
   end
@@ -27,7 +32,16 @@ class Onboarding::Montagem::Ficha
   def guardar_empresa(empresa)
     empresa = empresa.to_h.stringify_keys.compact_blank
     guardar { |atual| atual.except('proposta').merge('empresa' => empresa.slice(*DA_EMPRESA)) }
-    Redis::Alfred.set(chave_do_site, empresa.slice(*DO_SITE).to_json, ex: 1.day.to_i)
+    Redis::Alfred.set(chave('site'), empresa.slice(*DO_SITE).to_json, ex: 1.day.to_i)
+  end
+
+  # As que a pergunta "Qual é a sua empresa?" mostrou, para entender a resposta dela.
+  def candidatas
+    ler(chave('candidatas')) || []
+  end
+
+  def guardar_candidatas(candidatas)
+    Redis::Alfred.set(chave('candidatas'), candidatas.map { |dados| dados.to_h.stringify_keys.slice(*DA_EMPRESA) }.to_json, ex: 1.day.to_i)
   end
 
   def guardar_proposta(proposta)
@@ -52,11 +66,15 @@ class Onboarding::Montagem::Ficha
   end
 
   def do_site
-    texto = Redis::Alfred.get(chave_do_site)
-    texto.present? ? JSON.parse(texto) : {}
+    ler(chave('site')) || {}
   end
 
-  def chave_do_site
-    "onboarding:site_da_empresa:#{@account.id}"
+  def ler(chave)
+    texto = Redis::Alfred.get(chave)
+    JSON.parse(texto) if texto.present?
+  end
+
+  def chave(nome)
+    "onboarding:primeiros_passos:#{@account.id}:#{nome}"
   end
 end

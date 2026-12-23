@@ -35,6 +35,103 @@
     "STATUS": {
       "DONE": "Feito",
       "SKIPPED": "Pulado"
+    },
+    "COM_GUIA": {
+      "GUIA": "Guia",
+      "FAZER_SOZINHO": "Fazer sozinho",
+      "FAZER_COM_O_GUIA": "Fazer com o Guia",
+      "CAMPO": "Fale ou escreva",
+      "ENVIAR": "Enviar",
+      "FALAR": "Falar com o Guia",
+      "PARAR": "Terminar de falar",
+      "OUVINDO": "Estou ouvindo",
+      "ENTENDENDO": "Entendendo",
+      "CONTINUAR": "Continuar",
+      "ESTA_CERTO": "Está certo",
+      "SEM_MICROFONE": "Ainda não consigo te ouvir. Escreva aqui que eu faço igual.",
+      "NAO_ENTENDI": "Não consegui agora. Pode mandar de novo?",
+      "STATUS": {
+        "LENDO": "Procurando",
+        "MONTANDO": "Montando",
+        "ENSAIANDO": "Ensaiando",
+        "ESPERANDO": "Esperando você",
+        "PENSANDO": "Um instante"
+      },
+      "LENDO": {
+        "TITULO": "Procurando a sua empresa",
+        "TEXTO": "Leva alguns segundos."
+      },
+      "EMPRESA": {
+        "FALA": "Oi, {nome}! Eu sou o Guia. Vou montar tudo para você.",
+        "RAMO_E_LUGAR": "{ramo} em {lugar}",
+        "DO_SITE": "Vi no seu site",
+        "DO_CNPJ": "Conferi no CNPJ",
+        "NAO_E": "Não é a minha empresa"
+      },
+      "DUVIDA": {
+        "TITULO": "Qual é a sua empresa?",
+        "FALA": "Oi, {nome}! Achei mais de uma. Qual é a sua?",
+        "FALA_UMA": "Oi, {nome}! É esta a sua empresa?",
+        "NENHUMA": "Nenhuma destas",
+        "NENHUMA_TEXTO": "Me conte qual é"
+      },
+      "NADA": {
+        "TITULO": "O que a sua empresa faz?",
+        "TEXTO": "Conte do jeito que você contaria para um amigo.",
+        "FALA": "Fale ou escreva aqui. Se a sua empresa tem site, pode mandar o endereço."
+      },
+      "FUNIL": {
+        "TITULO": "O caminho do seu cliente",
+        "FALA": "Seus clientes andam por aqui. {cliente} é só um exemplo."
+      },
+      "LOJA": {
+        "TITULO": "O jeito da sua empresa",
+        "HORARIO": "Horário",
+        "ETIQUETAS": "Etiquetas",
+        "FECHADO": "Fechado",
+        "ENTRE_DIAS": "{de} a {ate}",
+        "ENTRE_HORAS": "{abre} às {fecha}",
+        "HORA": "{h}h",
+        "HORA_E_MINUTO": "{h}h{m}",
+        "FALA_DO_SITE": "O horário veio do seu site. Se mudou, é só falar.",
+        "FALA_SUGESTAO": "Este horário é uma sugestão. Se o seu é outro, é só falar."
+      },
+      "DIAS": {
+        "0": "Domingo",
+        "1": "Segunda",
+        "2": "Terça",
+        "3": "Quarta",
+        "4": "Quinta",
+        "5": "Sexta",
+        "6": "Sábado"
+      },
+      "AGENTE": {
+        "FALA": "Conheça {agente}. Eu faço o cliente, e {agente} responde.",
+        "CLIENTE": "Guia, como cliente",
+        "ESCREVENDO": "Escrevendo",
+        "ATENDE": "Atendimento de {empresa}"
+      },
+      "MONTADO": {
+        "TITULO": "Sua empresa está montada",
+        "FALA": "Pronto! Agora preciso de você. Primeiro, vamos conectar o WhatsApp da empresa.",
+        "FUNIL": "Caminho do cliente",
+        "ETAPAS": "{n} etapas",
+        "ETIQUETAS_TEXTO": "Uma por assunto",
+        "ENSAIOU": "Já ensaiou",
+        "PRONTO": "Pronto para ligar",
+        "CONECTAR": "Conectar o WhatsApp",
+        "REVER": "Quer mudar alguma coisa aqui? É só falar."
+      },
+      "DIAS_NO_MEIO": {
+        "0": "domingo",
+        "1": "segunda",
+        "2": "terça",
+        "3": "quarta",
+        "4": "quinta",
+        "5": "sexta",
+        "6": "sábado"
+      },
+      "APAGAR_GRAVACAO": "Apagar a gravação"
     }
   }
 }
