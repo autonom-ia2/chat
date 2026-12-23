@@ -2617,6 +2617,35 @@ describe('AutonomiaGuideContainer — nunca no escuro', () => {
         ]);
       });
 
+      it('um áudio em curso não é interrompido, e se ele falha a resposta aparece', async () => {
+        URL.createObjectURL = vi.fn(() => 'blob:local');
+        URL.revokeObjectURL = vi.fn();
+        let falharAudio;
+        AutonomiaGuideAPI.transcrever.mockReturnValueOnce(
+          new Promise((resolve, reject) => {
+            falharAudio = reject;
+          })
+        );
+        AutonomiaGuideAPI.resposta.mockResolvedValue({
+          data: { status: 'done', available: true, text: 'Criei a quarta.' },
+        });
+        wrapper.findComponent({ name: 'GuideComposer' }).props('onEnviarVoz')({
+          audio: new Blob(['ogg'], { type: 'audio/ogg' }),
+          duracao: 2,
+        });
+        voltar({ id: 'pedido-2', status: 'pending' });
+        await flushPromises();
+        expect(AutonomiaGuideAPI.conversa).toHaveBeenCalledTimes(1);
+
+        falharAudio(new Error('rede'));
+        await flushPromises();
+        await esperarUmaBusca();
+        await flushPromises();
+
+        expect(wrapper.text()).toContain('AUTONOMIA_GUIDE.VOICE.FAILED');
+        expect(conteudos().at(-1)).toEqual(['assistant', 'Criei a quarta.']);
+      });
+
       it('não deu para reler a conversa: a resposta aparece do mesmo jeito', async () => {
         AutonomiaGuideAPI.conversa.mockRejectedValueOnce(new Error('sem rede'));
         AutonomiaGuideAPI.resposta.mockResolvedValue({

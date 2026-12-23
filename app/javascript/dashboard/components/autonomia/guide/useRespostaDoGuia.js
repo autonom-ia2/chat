@@ -426,6 +426,12 @@ export function useRespostaDoGuia({
     });
   };
 
+  // Nada mais em curso: busca a resposta da pergunta que esperava na fila.
+  const seguirFila = conta => {
+    const proxima = filaDepois.shift();
+    if (proxima) acompanharSozinho(proxima.id, conta, proxima.pergunta);
+  };
+
   // #861 — põe uma conversa guardada na tela. `carregar` é a chamada à API (a
   // atual ou uma da lista). Falhou: `aoFalhar` decide o que a pessoa vê, e a
   // conversa que estava na tela continua lá.
@@ -458,8 +464,7 @@ export function useRespostaDoGuia({
       if (!aindaInteressa(conta, vez)) return;
       aoFalhar();
       // A conversa de antes continua na tela: a pergunta que esperava segue.
-      const proxima = filaDepois.shift();
-      if (proxima) acompanharSozinho(proxima.id, conta, proxima.pergunta);
+      seguirFila(conta);
     } finally {
       clearTimeout(esqueleto);
       if (accountId.value === conta) {
@@ -732,6 +737,7 @@ export function useRespostaDoGuia({
         erro: erro || t('AUTONOMIA_GUIDE.VOICE.FAILED'),
       });
       isSending.value = false;
+      seguirFila(conta);
       return;
     }
     if (!store.marcarVoz(registro.id, 'pronta', { texto })) return;
