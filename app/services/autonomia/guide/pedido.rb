@@ -209,6 +209,17 @@ class Autonomia::Guide::Pedido
 
       atual = JSON.parse(Redis::Alfred.get(chave_do_andamento(id)).presence || '{}')
       atual.present? ? { 'etapa' => atual['etapa'], 'andamento' => atual }.compact : {}
+    rescue Redis::BaseError => e
+      Rails.logger.warn("[autonomia][guide][pedido] andamento pedido=#{id} #{e.class}")
+      {}
+    end
+
+    # Ele traz o que o Guia leu na conta: não fica guardado depois da resposta. Se não der para apagar agora, ele vence
+    # sozinho, e o fim do pedido segue.
+    def apagar_andamento(id)
+      Redis::Alfred.delete(chave_do_andamento(id))
+    rescue Redis::BaseError => e
+      Rails.logger.warn("[autonomia][guide][pedido] andamento pedido=#{id} #{e.class}")
     end
 
     def ler_junta(bruto)
@@ -238,8 +249,7 @@ class Autonomia::Guide::Pedido
 
       gravar(id, yield(pedido))
       ::Autonomia::Guide::Retomada.esquecer(id)
-      # O andamento traz o que o Guia leu na conta: não fica guardado depois da resposta.
-      Redis::Alfred.delete(chave_do_andamento(id))
+      apagar_andamento(id)
       ::Autonomia::Guide::AoVivo.avisar_fim(id, pedido)
     end
   end
