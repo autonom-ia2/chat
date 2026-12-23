@@ -335,15 +335,18 @@ jobs:
           lb_subnet_ids=$(aws elbv2 describe-load-balancers \
             --load-balancer-arns "$lb_arn" \
             --query 'LoadBalancers[0].AvailabilityZones[].SubnetId' \
-            --output text)
+            --output text 2>/dev/null || true)
+          green_subnet_note="::warning::A sub-rede do parâmetro não está ligada no balanceador: a green nasce na da blue."
           if [ -z "$green_subnet_id" ] || [ "$green_subnet_id" = "None" ]; then
-            echo "Sub-rede da green: a mesma da blue."
-          elif [[ " ${lb_subnet_ids//[[:space:]]/ } " == *" $green_subnet_id "* ]]; then
-            subnet_id="$green_subnet_id"
-            echo "Sub-rede da green: a do parâmetro."
-          else
-            echo "::warning::A sub-rede do parâmetro não está ligada no balanceador: a green nasce na da blue."
+            green_subnet_note="Sub-rede da green: a mesma da blue."
           fi
+          for lb_subnet_id in $lb_subnet_ids; do
+            if [ "$lb_subnet_id" = "$green_subnet_id" ]; then
+              subnet_id="$green_subnet_id"
+              green_subnet_note="Sub-rede da green: a do parâmetro."
+            fi
+          done
+          echo "$green_subnet_note"
           security_group_ids=$(printf '%s' "$current_instance" | jq -r '[.SecurityGroups[].GroupId] | join(" ")')
           iam_profile_arn=$(printf '%s' "$current_instance" | jq -r '.IamInstanceProfile.Arn')
           iam_profile_name=${iam_profile_arn##*/}

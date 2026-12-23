@@ -156,7 +156,7 @@ class GreenSubnetTest(Base):
         self.assertEqual(self.choose()[0], 'subnet-d')
 
     def test_subnet_outside_the_load_balancer_is_ignored_with_a_warning(self):
-        for value in ('subnet-c', 'subnet', 'us-east-1d', 'subnet-a subnet-d x', '*'):
+        for value in ('subnet-c', 'subnet', 'us-east-1d', 'subnet-a subnet-d', '*'):
             with self.subTest(value=value):
                 self.state['parameters'][P + 'green-subnet-id'] = value
                 subnet, log = self.choose()
@@ -164,6 +164,7 @@ class GreenSubnetTest(Base):
                 self.assertIn('::warning::', log)
 
     def test_read_error_keeps_the_blue_subnet(self):
+        self.state['parameters'][P + 'green-subnet-id'] = 'subnet-d'
         self.state['fail'] = ['get-parameter']
         self.assertEqual(self.choose()[0], 'subnet-a')
 
