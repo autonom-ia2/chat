@@ -70,7 +70,8 @@ class Autonomia::Agents::RetrievalQuery
     # Agente sem base não busca (Answerer#retrieve_snippets): não paga a reescrita.
     return [@query] if conversa.empty? || @query.strip.empty? || @agent.knowledge_disabled?
 
-    [@query, self.class.reescrever(agent: @agent, conversa: conversa, mensagem: @query, credencial: @credencial)].compact.uniq
+    chave = { credencial: @credencial }.compact
+    [@query, self.class.reescrever(agent: @agent, conversa: conversa, mensagem: @query, **chave)].compact.uniq
   end
 
   # A chamada paga, à parte: a suíte de testes não a faz sem pedir (spec/support/pergunta_da_busca.rb).
