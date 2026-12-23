@@ -157,8 +157,16 @@ RSpec.describe Autonomia::Agents::Tools::Native::SegurosDoCliente, :aggregate_fa
 
       evento = Autonomia::Agents::Tools::EventoDaCobertura.do_pedido(apolice.reload)
       apolice.update!(coberturas: { 'linhas' => [{ 'nome' => 'Vidros', 'contratada' => true }] })
-      expect { consultar }.not_to(change { evento.motivo_para_calar(conversa) }.from(nil))
-      expect { consultar(cobertura: true) }.to change { evento.motivo_para_calar(conversa) }.to('ja_respondida')
+      fala = -> { create(:message, account: account, conversation: conversa, message_type: :outgoing, sender: create(:agent_bot, account: account)) }
+      consultar
+      fala.call
+      expect(evento.motivo_para_calar(conversa)).to be_nil
+
+      travel(1.minute)
+      consultar(cobertura: true)
+      expect(evento.motivo_para_calar(conversa)).to be_nil
+      fala.call
+      expect(evento.motivo_para_calar(conversa)).to eq('ja_respondida')
     end
 
     it 'deixa no log a conversa e o resultado, sem nada do cliente' do

@@ -13,16 +13,20 @@ class Carteira::LerCoberturasJob < ApplicationJob
   # A conta foi desligada, ou ficou sem a IA, entre o pedido e a leitura.
   discard_on Carteira::Leitor::Campos::Desligada, Carteira::Leitor::Campos::SemIa
 
-  # Uma leitura por vez de cada PDF: a da rotina e a do cliente que perguntou não são pagas as duas. A trava solta sozinha se o
-  # processo cair.
-  TRAVA = 10.minutes
+  # Uma leitura por vez de cada PDF: a da rotina e a do cliente que perguntou não são pagas as duas. A trava dura mais que a
+  # leitura mais longa (12 páginas de OCR e a IA) e solta sozinha se o processo cair. Quem a encontra ocupada volta depois: se o
+  # PDF já foi lido, não há o que fazer.
+  TRAVA = 30.minutes
+  Ocupada = Class.new(StandardError)
+  retry_on(Ocupada, wait: 1.minute, attempts: 35) { |job, _| Rails.logger.warn("[carteira][coberturas] apolice=#{job.arguments.first} ocupada") }
 
   def perform(apolice_id, arquivo_id)
     apolice = Carteira::Apolice.find_by(id: apolice_id)
     return if apolice.nil?
 
-    Redis::LockManager.new.with_lock("carteira:coberturas:lendo:#{apolice_id}:#{arquivo_id}", TRAVA.to_i) do
+    leu = Redis::LockManager.new.with_lock("carteira:coberturas:lendo:#{apolice_id}:#{arquivo_id}", TRAVA.to_i) do
       Carteira::Coberturas::Ler.new(apolice, arquivo_id).call
     end
+    raise Ocupada unless leu
   end
 end

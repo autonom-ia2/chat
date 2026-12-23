@@ -34,11 +34,17 @@ module Carteira::Coberturas
   def pedir(apolice, agora: false)
     return false unless liberada?(apolice.account) && apolice.pdf.attached?
 
-    pediu = apolice.with_lock { marcar(apolice, agora ? NA_HORA : PERDIDA) }
-    fila = agora ? AgentToolsQueue::LEITURAS_AGORA : AgentToolsQueue::LEITURAS
-    Carteira::LerCoberturasJob.set(queue: fila).perform_later(apolice.id, apolice.coberturas_do_pdf) if agora ? na_frente?(apolice) : pediu
+    prazo, fila = agora ? [NA_HORA, AgentToolsQueue::LEITURAS_AGORA] : [PERDIDA, AgentToolsQueue::LEITURAS]
+    pediu = apolice.with_lock { marcar(apolice, prazo) }
+    na_frente = agora && na_frente?(apolice)
+    enfileirar(apolice, fila) if pediu || na_frente
     pediu
   end
+
+  def enfileirar(apolice, fila)
+    Carteira::LerCoberturasJob.set(queue: fila).perform_later(apolice.id, apolice.coberturas_do_pdf)
+  end
+  private_class_method :enfileirar
 
   # Com o cliente perguntando, a leitura que a rotina já tinha pedido também passa na frente, uma vez por pedido. As duas não leem
   # ao mesmo tempo (Carteira::LerCoberturasJob), e a que chega depois encontra tudo lido.

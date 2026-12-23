@@ -80,15 +80,23 @@ RSpec.describe Carteira::Coberturas, :aggregate_failures do
       expect(described_class.lendo?(apolice)).to be(true)
     end
 
-    it 'a que a rotina já pediu passa na frente quando o cliente pergunta, uma vez só, e não a que já falhou paga três vezes' do
+    it 'a que a rotina já pediu passa na frente quando o cliente pergunta, uma vez só' do
       described_class.pedir(apolice)
       expect { 2.times { described_class.pedir(apolice, agora: true) } }
         .to have_enqueued_job(Carteira::LerCoberturasJob).on_queue('leituras_agora').once
 
-      travel(1.day)
+      travel(25.hours)
       described_class.pedir(apolice)
       apolice.update!(coberturas_falhas: described_class::INSISTE)
       expect { described_class.pedir(apolice, agora: true) }.not_to have_enqueued_job
+    end
+
+    it 'a que falhou paga três vezes, depois do prazo, volta para a fila quando o cliente pergunta' do
+      described_class.pedir(apolice)
+      apolice.update!(coberturas_falhas: described_class::INSISTE)
+      travel(31.days)
+
+      expect { described_class.pedir(apolice, agora: true) }.to have_enqueued_job(Carteira::LerCoberturasJob).once
     end
 
     it 'duas leituras do mesmo PDF não acontecem ao mesmo tempo' do
@@ -101,7 +109,8 @@ RSpec.describe Carteira::Coberturas, :aggregate_failures do
         end
       end
 
-      Carteira::LerCoberturasJob.perform_now(apolice.id, apolice.coberturas_do_pdf)
+      expect { Carteira::LerCoberturasJob.perform_now(apolice.id, apolice.coberturas_do_pdf) }
+        .to have_enqueued_job(Carteira::LerCoberturasJob).once
       expect(leituras).to eq(1)
     end
 

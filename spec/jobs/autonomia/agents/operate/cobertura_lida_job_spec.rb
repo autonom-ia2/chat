@@ -106,9 +106,10 @@ RSpec.describe Autonomia::Agents::Operate::CoberturaLidaJob, :aggregate_failures
     expect(conversa.reload.bot_handoff_waiting?).to be(false)
   end
 
-  it 'o turno do cliente que já trouxe as coberturas não ganha uma segunda resposta' do
+  it 'o turno do cliente que já respondeu com as coberturas não ganha uma segunda resposta' do
     lida!
     Autonomia::Agents::Tools::EventoDaCobertura.do_pedido(apolice).entregue!(conversa)
+    create(:message, account: account, conversation: conversa, inbox: inbox, message_type: :outgoing, sender: vinculo.agent_bot)
 
     expect { rodar }.not_to have_enqueued_job(described_class)
     expect(notas).to be_empty
@@ -123,7 +124,23 @@ RSpec.describe Autonomia::Agents::Operate::CoberturaLidaJob, :aggregate_failures
     expect(falas.size).to eq(1)
   end
 
-  it 'a IA que não respondeu, ou calou, tenta mais uma vez e depois passa a conversa para a equipe' do
+  it 'o turno do cliente que trouxe as coberturas e não falou não vale por resposta' do
+    lida!
+    Autonomia::Agents::Tools::EventoDaCobertura.do_pedido(apolice).entregue!(conversa)
+
+    rodar
+    expect(falas.size).to eq(1)
+  end
+
+  it 'o sinal de silêncio também é falha: o agente prometeu a resposta' do
+    lida!
+    a_ia_responde(Autonomia::Agents::Operate::Responder::SILENCE_TOKEN)
+
+    expect { rodar }.to have_enqueued_job(described_class).with(conversa.id, pedido, passo(tentativa: 1))
+    expect(falas).to be_empty
+  end
+
+  it 'a IA que não respondeu tenta mais uma vez e depois passa a conversa para a equipe' do
     lida!
     a_ia_responde('')
     expect { rodar }.to have_enqueued_job(described_class).with(conversa.id, pedido, passo(tentativa: 1))

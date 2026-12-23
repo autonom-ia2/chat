@@ -44,14 +44,14 @@ class Autonomia::Agents::Tools::EventoDaCobertura
   def motivo_para_calar(conversa)
     return 'resolvida' if conversa.resolved?
     return 'ja_publicado' if publicado?(conversa)
-    return 'ja_respondida' if Redis::Alfred.exists?(chave_da_entrega(conversa))
+    return 'ja_respondida' if respondida?(conversa)
 
     'pessoa_respondeu' if Autonomia::Agents::Operate::PessoaDaEquipe.respondeu_depois?(conversa, @mensagem_id)
   end
 
-  # O turno do cliente já teve as coberturas em mãos: a volta não repete a resposta.
+  # O turno do cliente já teve as coberturas em mãos. Só vale como resposta se ele falou depois disso (`respondida?`).
   def entregue!(conversa)
-    Redis::Alfred.set(chave_da_entrega(conversa), 1, ex: 1.hour.to_i)
+    Redis::Alfred.set(chave_da_entrega(conversa), Time.current.to_f, ex: 1.hour.to_i)
   end
 
   # O `LIKE` é a peneira; quem decide é o atributo.
@@ -67,6 +67,11 @@ class Autonomia::Agents::Tools::EventoDaCobertura
   end
 
   private
+
+  def respondida?(conversa)
+    desde = Redis::Alfred.get(chave_da_entrega(conversa))
+    desde.present? && conversa.messages.outgoing.exists?(sender_type: 'AgentBot', private: false, created_at: Time.zone.at(desde.to_f)..)
+  end
 
   def chave_da_entrega(conversa) = format(ENTREGUE, conversa: conversa.id, marca: marca)
 end
