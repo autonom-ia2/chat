@@ -150,6 +150,16 @@ RSpec.describe Autonomia::Guide::Pedido do
       expect(described_class.ler(id, account: conta, user: admin)).not_to have_key('etapa')
     end
 
+    it 'não fica guardado depois da resposta: traz o que o Guia leu na conta', :aggregate_failures do
+      id = described_class.abrir(account: conta, user: admin)
+      chave = "#{described_class::PREFIXO}#{id}:andamento"
+      described_class.anotar_andamento(id, { 'rodada' => 1, 'texto' => 'Você tem 48.' })
+      expect(Redis::Alfred.get(chave)).to be_present
+
+      described_class.concluir(id, { text: 'Você tem 48.' })
+      expect(Redis::Alfred.get(chave)).to be_nil
+    end
+
     it 'não anota sem pedido (bateria e specs)' do
       expect { described_class.anotar_andamento(nil, { 'etapa' => 'ler_da_conta' }) }.not_to raise_error
     end

@@ -238,6 +238,8 @@ class Autonomia::Guide::Pedido
 
       gravar(id, yield(pedido))
       ::Autonomia::Guide::Retomada.esquecer(id)
+      # O andamento traz o que o Guia leu na conta: não fica guardado depois da resposta.
+      Redis::Alfred.delete(chave_do_andamento(id))
       ::Autonomia::Guide::AoVivo.avisar_fim(id, pedido)
     end
   end

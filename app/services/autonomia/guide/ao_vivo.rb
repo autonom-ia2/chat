@@ -13,7 +13,7 @@
 class Autonomia::Guide::AoVivo
   EVENTO = 'guide.pedido.andamento'.freeze
   # A cada quanto tempo o texto sai pelo cabo e vai para o Redis, em segundos.
-  LOTE = 0.08
+  LOTE = 0.12
   GUARDAR = 0.5
   # Depois de usar uma ferramenta, o modelo volta a pensar com o que ela trouxe.
   JUNTANDO = 'juntando'.freeze
