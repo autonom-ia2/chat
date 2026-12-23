@@ -412,6 +412,20 @@ export function useRespostaDoGuia({
     indisponivel: t('AUTONOMIA_GUIDE.UNAVAILABLE'),
   });
 
+  // Busca a resposta de um pedido que ninguém está acompanhando agora.
+  const acompanharSozinho = (id, conta, pergunta) => {
+    const chave = store.abrirPendente(conta, cracha);
+    store.registrarPedidoPendente(chave, id, pergunta);
+    requestSequence += 1;
+    isSending.value = true;
+    acompanharResposta({
+      id,
+      chave,
+      requestAccount: conta,
+      requestId: requestSequence,
+    });
+  };
+
   // #861 — põe uma conversa guardada na tela. `carregar` é a chamada à API (a
   // atual ou uma da lista). Falhou: `aoFalhar` decide o que a pessoa vê, e a
   // conversa que estava na tela continua lá.
@@ -436,10 +450,16 @@ export function useRespostaDoGuia({
       // Nenhuma conversa guardada: fica a tela de começo, com o que já estiver
       // no campo de digitar.
       if (!data?.id) return;
+      // As perguntas na fila eram da conversa que sai.
+      esquecerFila();
       const pendente = store.hidratar(data, avisosDoTurno());
       if (pendente) retomarPendente(pendente, conta);
     } catch {
-      if (aindaInteressa(conta, vez)) aoFalhar();
+      if (!aindaInteressa(conta, vez)) return;
+      aoFalhar();
+      // A conversa de antes continua na tela: a pergunta que esperava segue.
+      const proxima = filaDepois.shift();
+      if (proxima) acompanharSozinho(proxima.id, conta, proxima.pergunta);
     } finally {
       clearTimeout(esqueleto);
       if (accountId.value === conta) {
@@ -569,20 +589,6 @@ export function useRespostaDoGuia({
     return true;
   };
 
-  // Busca a resposta de um pedido que ninguém está acompanhando agora.
-  const acompanharSozinho = (id, conta, pergunta) => {
-    const chave = store.abrirPendente(conta, cracha);
-    store.registrarPedidoPendente(chave, id, pergunta);
-    requestSequence += 1;
-    isSending.value = true;
-    acompanharResposta({
-      id,
-      chave,
-      requestAccount: conta,
-      requestId: requestSequence,
-    });
-  };
-
   // A pessoa escreveu enquanto o Guia ainda trabalhava. A mensagem entra no
   // trabalho em curso, e o Guia lê na próxima rodada e decide o que fazer com
   // ela — parar, mudar o caminho ou seguir. A resposta continua sendo a do
@@ -596,6 +602,12 @@ export function useRespostaDoGuia({
     }
     const conta = accountId.value;
     const registro = store.addUserMessage(message);
+    // A pessoa abriu outra conversa enquanto a mensagem ia: o que voltar é da
+    // anterior, guardada no servidor, e aparece quando ela for reaberta.
+    const naConversa = () =>
+      !desmontado &&
+      accountId.value === conta &&
+      messages.some(item => item.id === registro.id);
     AutonomiaGuideAPI.chat({
       message,
       routeContext: route.name,
@@ -606,10 +618,11 @@ export function useRespostaDoGuia({
       juntoDe: pendente.id,
     })
       .then(({ data }) => {
-        if (desmontado || accountId.value !== conta) return;
+        if (!naConversa()) return;
         if (data.junto_de) {
           store.marcarJunto(registro.id, data.id);
-        } else if (store.temPendente()) {
+        } else if (store.temPendente() || abrindoConversa.value) {
+          // Outra conversa abrindo: buscar agora cancelaria a abertura.
           filaDepois.push({ id: data.id, pergunta: message });
         } else {
           acompanharSozinho(data.id, conta, message);
@@ -617,7 +630,7 @@ export function useRespostaDoGuia({
       })
       .catch(() => {
         // O pedido anterior continua: a pessoa precisa saber que o "pare" não chegou.
-        if (!desmontado && accountId.value === conta)
+        if (naConversa())
           avisarFalha({
             content: t('AUTONOMIA_GUIDE.MID_WORK_NOT_SENT'),
             repetir: message,

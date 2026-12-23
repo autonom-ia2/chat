@@ -2439,4 +2439,156 @@ describe('AutonomiaGuideContainer — nunca no escuro', () => {
       repetir: 'pensei melhor, pare',
     });
   });
+
+  // A mensagem do meio ainda ia quando a pessoa abriu outra conversa: o que
+  // voltar é da anterior.
+  describe('outra conversa aberta antes de a mensagem do meio voltar', () => {
+    let voltar;
+    let falhar;
+
+    const cabecalho = evento =>
+      wrapper.findComponent({ name: 'GuideHeader' }).vm.$emit(evento);
+    const abrirGuardada = async id => {
+      cabecalho('historico');
+      await flushPromises();
+      wrapper.findComponent({ name: 'GuideHistorico' }).vm.$emit('abrir', id);
+      await flushPromises();
+    };
+    const guardada = (id, turnos) => ({ data: { id, titulo: 'x', turnos } });
+    const turno = (pedido, pergunta, resposta) => ({
+      pedido_id: pedido,
+      pergunta,
+      resposta,
+      status: 'done',
+    });
+
+    beforeEach(async () => {
+      AutonomiaGuideAPI.chat
+        .mockResolvedValueOnce({
+          data: { id: 'pedido-1', status: 'pending', conversa_id: 1 },
+        })
+        .mockImplementationOnce(
+          () =>
+            new Promise((resolve, reject) => {
+              voltar = data => resolve({ data });
+              falhar = reject;
+            })
+        );
+      AutonomiaGuideAPI.resposta.mockResolvedValue({
+        data: { status: 'pending' },
+      });
+      wrapper = mountGuide();
+      await perguntar(wrapper, 'cria três etiquetas');
+      await perguntar(wrapper, 'e mais uma');
+    });
+
+    it('voltou como pergunta própria: a resposta não cai na conversa nova', async () => {
+      cabecalho('reset');
+      AutonomiaGuideAPI.resposta.mockResolvedValue({
+        data: { status: 'done', available: true, text: 'Criei a quarta.' },
+      });
+      voltar({ id: 'pedido-2', status: 'pending' });
+      await flushPromises();
+      await esperarUmaBusca();
+      await flushPromises();
+
+      expect(AutonomiaGuideAPI.resposta).not.toHaveBeenCalledWith('pedido-2');
+      expect(conteudos()).toEqual([]);
+    });
+
+    it('voltou com erro: o "Tentar de novo" não cai na conversa nova', async () => {
+      cabecalho('reset');
+      falhar({ response: { status: 503 } });
+      await flushPromises();
+
+      expect(conteudos()).toEqual([]);
+    });
+
+    it('a resposta está lá quando a pessoa reabre a conversa anterior', async () => {
+      cabecalho('reset');
+      voltar({ id: 'pedido-2', status: 'pending' });
+      await flushPromises();
+      AutonomiaGuideAPI.conversa.mockResolvedValueOnce(
+        guardada(1, [
+          turno('pedido-1', 'cria três etiquetas', 'Criei as três.'),
+          turno('pedido-2', 'e mais uma', 'Criei a quarta.'),
+        ])
+      );
+      await abrirGuardada(1);
+
+      expect(conteudos()).toEqual([
+        ['user', 'cria três etiquetas'],
+        ['assistant', 'Criei as três.'],
+        ['user', 'e mais uma'],
+        ['assistant', 'Criei a quarta.'],
+      ]);
+    });
+
+    it('voltou enquanto outra conversa abria: ela abre, e só ela aparece', async () => {
+      let abrir;
+      AutonomiaGuideAPI.conversa.mockReturnValueOnce(
+        new Promise(resolve => {
+          abrir = resolve;
+        })
+      );
+      await abrirGuardada(7);
+      voltar({ id: 'pedido-2', status: 'pending' });
+      await flushPromises();
+      abrir(guardada(7, [turno('p7', 'quantos funis?', 'São 3.')]));
+      await flushPromises();
+      await esperarUmaBusca();
+      await flushPromises();
+
+      expect(AutonomiaGuideAPI.resposta).not.toHaveBeenCalledWith('pedido-2');
+      expect(conteudos()).toEqual([
+        ['user', 'quantos funis?'],
+        ['assistant', 'São 3.'],
+      ]);
+    });
+
+    it('a outra conversa não abriu: a pergunta é respondida na que ficou', async () => {
+      let recusar;
+      AutonomiaGuideAPI.conversa.mockReturnValueOnce(
+        new Promise((resolve, reject) => {
+          recusar = reject;
+        })
+      );
+      await abrirGuardada(7);
+      voltar({ id: 'pedido-2', status: 'pending' });
+      await flushPromises();
+      AutonomiaGuideAPI.resposta.mockResolvedValue({
+        data: { status: 'done', available: true, text: 'Criei a quarta.' },
+      });
+      recusar(new Error('sem rede'));
+      await flushPromises();
+      await esperarUmaBusca();
+      await flushPromises();
+
+      expect(AutonomiaGuideAPI.resposta).toHaveBeenLastCalledWith('pedido-2');
+      expect(conteudos().at(-1)).toEqual(['assistant', 'Criei a quarta.']);
+    });
+
+    it('a pergunta que esperava na fila não é respondida na conversa aberta depois', async () => {
+      voltar({ id: 'pedido-2', status: 'pending' });
+      await flushPromises();
+      AutonomiaGuideAPI.conversa.mockResolvedValueOnce(
+        guardada(7, [turno('p7', 'quantos funis?', 'São 3.')])
+      );
+      await abrirGuardada(7);
+      AutonomiaGuideAPI.chat.mockResolvedValueOnce({
+        data: { id: 'pedido-3', status: 'pending' },
+      });
+      AutonomiaGuideAPI.resposta.mockResolvedValue({
+        data: { status: 'done', available: true, text: 'Vendas.' },
+      });
+      await perguntar(wrapper, 'qual é o maior?');
+      await esperarUmaBusca();
+      await flushPromises();
+      await esperarUmaBusca();
+      await flushPromises();
+
+      expect(AutonomiaGuideAPI.resposta).not.toHaveBeenCalledWith('pedido-2');
+      expect(conteudos().at(-1)).toEqual(['assistant', 'Vendas.']);
+    });
+  });
 });
