@@ -312,6 +312,8 @@ RSpec.describe Carteira::ClienteDoNumero, :aggregate_failures do
       do_site.destroy!
       expect(da_pessoa.seguros).to be_nil
 
+      # O vínculo da caixa apagada sai logo depois, em segundo plano.
+      ContactInbox.where(inbox_id: do_site.id).destroy_all
       fica = create(:contact, account: account, phone_number: nil,
                               additional_attributes: { Carteira::TelefoneDeclarado::CHAVE => { '+5511900000077' => true } })
       ContactMergeAction.new(account: account, base_contact: fica, mergee_contact: pessoa.reload).perform
