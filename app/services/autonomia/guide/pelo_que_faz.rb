@@ -2,6 +2,9 @@
 # `Acoes#desfazivel?` pergunta aqui; cada regra mora na própria classe.
 # Não é regra de domínio (o guarda do #932 proíbe arquivo `*sem_volta*` por domínio): só reúne as classes de regra.
 module Autonomia::Guide::PeloQueFaz
+  # #4085: as regras com o mesmo contrato (`RegraDoPedido`): liga quem fala com o cliente, no funil, e perde o que havia.
+  REGRAS = [::Autonomia::Guide::LigaQuemFala, ::Autonomia::Guide::LigaNoFunil, ::Autonomia::Guide::PerdeOQueHavia].freeze
+
   module_function
 
   # `conferencia` é a `Formatos::Conferencia` do pedido (nil sem dados).
@@ -10,7 +13,7 @@ module Autonomia::Guide::PeloQueFaz
     # Lendo o corpo cru, `{automation_rule: {active: true}}` passava por desligado e ia ligado.
     dados = dados&.merge(corpo: conferencia.corpo)
     # O que cai num nó `x-sem-volta` do esquema (regra que manda mensagem).
-    conferencia&.sem_volta? || pelas_regras?(account, acao, dados)
+    conferencia&.sem_volta? || pelas_regras?(account, acao, dados) || REGRAS.any? { |regra| regra.vale?(account, acao, dados) }
   end
 
   # #858: regra com Decisor que fica ligada. #2889: ajuste numa automação do motor novo ligada vale na hora.

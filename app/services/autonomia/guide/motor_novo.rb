@@ -37,7 +37,8 @@ class Autonomia::Guide::MotorNovo
   def ajusta_ligada?(acao, dados)
     return false unless dados && AJUSTES.include?(acao.to_s)
 
-    automacao(dados)&.ativa == true
+    dona = automacao(dados)
+    dona.present? && (dona.ativa == true || em_uso?(dona))
   end
 
   # O que a confirmação mostra além da frase, ou nil.
@@ -51,6 +52,9 @@ class Autonomia::Guide::MotorNovo
 
   private
 
+  # #4085: o bloco nunca está ligado, mas roda dentro de cada automação ligada que o usa.
+  def em_uso?(dona) = dona.bloco? && Autonomia::Automacao::Bloco.ligadas_que_usam(dona).any?
+
   def automacao(dados)
     id = (dados[:caminho] || {}).to_h.with_indifferent_access[:id]
     Autonomia::Automacao::Definicao.find_by(account_id: @account.id, id: id)
@@ -58,7 +62,12 @@ class Autonomia::Guide::MotorNovo
 
   # Só quem ligou mantém a automação ligada ao salvar; de outra pessoa, ela pausa (Definicao#salvar_versao!).
   def aviso_do_ajuste(dados)
-    quem_ligou = @user.present? && automacao(dados)&.ligada_por_id == @user.id
+    dona = automacao(dados)
+    quem_ligou = if dona&.bloco?
+                   Autonomia::Automacao::Bloco.ligadas_por_outras(dona, @user).empty?
+                 else
+                   @user.present? && dona&.ligada_por_id == @user.id
+                 end
     I18n.t(quem_ligou ? 'autonomia.guide.automacao_ligada_vale_na_hora' : 'autonomia.guide.automacao_ligada_ajuste_pausa')
   end
 
