@@ -608,6 +608,14 @@ export function useRespostaDoGuia({
       !desmontado &&
       accountId.value === conta &&
       messages.some(item => item.id === registro.id);
+    // Ou reabriu esta mesma, antes de o servidor ter a mensagem.
+    const conversa = store.conversaAtual();
+    const reabriuEsta = () =>
+      Boolean(conversa) &&
+      !desmontado &&
+      accountId.value === conta &&
+      !abrindoConversa.value &&
+      store.conversaAtual() === conversa;
     AutonomiaGuideAPI.chat({
       message,
       routeContext: route.name,
@@ -618,7 +626,10 @@ export function useRespostaDoGuia({
       juntoDe: pendente.id,
     })
       .then(({ data }) => {
-        if (!naConversa()) return;
+        if (!naConversa()) {
+          if (reabriuEsta()) abrirDoHistorico(conversa);
+          return;
+        }
         if (data.junto_de) {
           store.marcarJunto(registro.id, data.id);
         } else if (store.temPendente() || abrindoConversa.value) {
@@ -630,7 +641,7 @@ export function useRespostaDoGuia({
       })
       .catch(() => {
         // O pedido anterior continua: a pessoa precisa saber que o "pare" não chegou.
-        if (naConversa())
+        if (naConversa() || reabriuEsta())
           avisarFalha({
             content: t('AUTONOMIA_GUIDE.MID_WORK_NOT_SENT'),
             repetir: message,

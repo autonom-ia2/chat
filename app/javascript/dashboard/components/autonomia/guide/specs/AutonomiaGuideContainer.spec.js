@@ -2546,6 +2546,59 @@ describe('AutonomiaGuideContainer — nunca no escuro', () => {
       ]);
     });
 
+    // O servidor ainda não tinha a mensagem quando a conversa reabriu.
+    describe('a pessoa reabriu a mesma conversa', () => {
+      const criadas = turno(
+        'pedido-1',
+        'cria três etiquetas',
+        'Criei as três.'
+      );
+
+      beforeEach(async () => {
+        AutonomiaGuideAPI.conversa.mockResolvedValueOnce(
+          guardada(1, [criadas])
+        );
+        await abrirGuardada(1);
+      });
+
+      it('a mensagem chegou: ela e a resposta aparecem', async () => {
+        AutonomiaGuideAPI.conversa.mockResolvedValueOnce(
+          guardada(1, [
+            criadas,
+            {
+              pedido_id: 'pedido-2',
+              pergunta: 'e mais uma',
+              status: 'pending',
+            },
+          ])
+        );
+        AutonomiaGuideAPI.resposta.mockResolvedValue({
+          data: { status: 'done', available: true, text: 'Criei a quarta.' },
+        });
+        voltar({ id: 'pedido-2', status: 'pending' });
+        await flushPromises();
+        await esperarUmaBusca();
+        await flushPromises();
+
+        expect(conteudos()).toEqual([
+          ['user', 'cria três etiquetas'],
+          ['assistant', 'Criei as três.'],
+          ['user', 'e mais uma'],
+          ['assistant', 'Criei a quarta.'],
+        ]);
+      });
+
+      it('a mensagem não chegou: dá para tentar de novo', async () => {
+        falhar({ response: { status: 503 } });
+        await flushPromises();
+
+        expect(useAutonomiaGuideStore().messages.at(-1)).toMatchObject({
+          message: { content: 'AUTONOMIA_GUIDE.MID_WORK_NOT_SENT' },
+          repetir: 'e mais uma',
+        });
+      });
+    });
+
     it('a outra conversa não abriu: a pergunta é respondida na que ficou', async () => {
       let recusar;
       AutonomiaGuideAPI.conversa.mockReturnValueOnce(
