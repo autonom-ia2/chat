@@ -28,6 +28,7 @@ import { usePedidoPendente } from 'dashboard/composables/useGuiaPedido';
 import GuideHeader from './GuideHeader.vue';
 import GuideComposer from './GuideComposer.vue';
 import GuideEtiquetaTela from './GuideEtiquetaTela.vue';
+import GuideAcaoSemCerteza from './GuideAcaoSemCerteza.vue';
 import GuidePreviaAutomacao from './GuidePreviaAutomacao.vue';
 import { ehAcaoDeAutomacao } from 'dashboard/helper/automacaoEmPortugues';
 import GuideExecucao from './GuideExecucao.vue';
@@ -320,7 +321,7 @@ const mostraRespostasRapidas = computed(() => {
   return Boolean(ultima) && ultima.message_type !== 'user';
 });
 
-const { mostraBotoes, confirmarAcao } = useAcaoDoGuia({
+const { mostraBotoes, confirmarAcao, conferirAcao } = useAcaoDoGuia({
   aoConfirmar: nome => emit('acaoConfirmada', nome),
 });
 
@@ -719,14 +720,22 @@ const classeDoPainel = computed(() =>
                 <p
                   v-else-if="item.acaoResultado"
                   class="mb-0 text-sm font-medium break-words"
-                  :class="
-                    item.acaoEstado === 'feita'
-                      ? 'text-n-teal-11'
-                      : 'text-n-ruby-11'
-                  "
+                  :class="{
+                    'text-n-teal-11': item.acaoEstado === 'feita',
+                    'text-n-ruby-11': item.acaoEstado === 'falhou',
+                    'text-n-slate-12': !['feita', 'falhou'].includes(
+                      item.acaoEstado
+                    ),
+                  }"
                 >
                   {{ item.acaoResultado }}
                 </p>
+                <GuideAcaoSemCerteza
+                  v-if="item.acaoEstado === 'sem_certeza'"
+                  :tela="item.acaoTela"
+                  @abrir="navigateTo"
+                  @conferir="conferirAcao(item)"
+                />
                 <div
                   v-if="mostraBotoes(item.acaoEstado)"
                   class="flex flex-col gap-2 mt-1"

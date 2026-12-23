@@ -1,0 +1,171 @@
+require 'rails_helper'
+
+# #4083 — a pessoa toca em "Sim, pode fazer" e o servidor ou a internet caem no meio. A tela repete o mesmo pedido
+# sozinha, e o cliente não pode receber a mensagem duas vezes. O que cai aqui é de verdade: a mensagem é gravada pela
+# plataforma, e a queda vem antes de alguém anotar o desfecho.
+RSpec.describe 'Guia da Plataforma — ação que ficou sem desfecho', type: :request do
+  # O corte do rack-timeout não é StandardError: passa por todo `rescue` comum.
+  let(:queda) { Class.new(Exception) } # rubocop:disable Lint/InheritException
+  let(:account) { create(:account) }
+  let(:admin) { create(:user, account: account, role: :administrator) }
+  let(:conversa) { create(:conversation, account: account) }
+  let(:turno) do
+    guardada = Autonomia::Guide::Conversa.create!(account: account, user: admin, titulo: 'manda para a Rita')
+    Autonomia::Guide::Turno.abrir(conversa: guardada, pedido_id: SecureRandom.uuid, pergunta: 'manda', tela: 'home')
+  end
+  let(:mensagem) do
+    { acao: 'POST conversations/:conversation_id/messages',
+      dados: { descricao: 'Mandar para a Rita', caminho: { conversation_id: conversa.display_id }, corpo: { content: 'Sua proposta chegou.' } } }
+  end
+
+  before { allow(Autonomia::Guide::Seed).to receive(:eligible?).and_return(true) }
+
+  def executar(pedido_id: turno.pedido_id, repeticao: false, **pedido)
+    post "/api/v1/accounts/#{account.id}/autonomia/guide/acoes/executar",
+         params: mensagem.merge(pedido_id: pedido_id, repeticao: repeticao).merge(pedido),
+         headers: admin.create_new_auth_token, as: :json
+    response.parsed_body
+  end
+
+  def enviadas = conversa.messages.outgoing.where(content: 'Sua proposta chegou.').count
+
+  # A primeira execução faz a ação e cai antes de anotar; as seguintes são as de verdade.
+  def cair_depois_de_executar
+    chamadas = 0
+    allow_any_instance_of(Autonomia::Guide::AcaoConfirmada).to receive(:registrar).and_wrap_original do |original, *args| # rubocop:disable RSpec/AnyInstance
+      chamadas += 1
+      raise queda, 'corte dos 15s' if chamadas == 1
+
+      original.call(*args)
+    end
+    executar
+    expect(response).to have_http_status(:internal_server_error)
+  end
+
+  it 'caiu depois de mandar e antes de anotar: a repetição não manda de novo e diz que foi feita', :aggregate_failures do
+    cair_depois_de_executar
+    expect(turno.reload.acao_estado).to eq('comecou')
+
+    corpo = executar(repeticao: true)
+
+    expect(corpo).to include('mensagem' => I18n.t('autonomia.guide.done'))
+    expect(enviadas).to eq(1)
+    expect(turno.reload.acao_estado).to eq('feita')
+  end
+
+  it 'um toque novo depois da queda também não manda de novo' do
+    cair_depois_de_executar
+
+    executar
+
+    expect(enviadas).to eq(1)
+  end
+
+  it 'caiu antes de mandar: diz que não foi feita, e só o toque novo manda', :aggregate_failures do
+    acoes = instance_double(Autonomia::Guide::Acoes)
+    allow(acoes).to receive(:executar).and_raise(queda, 'corte dos 15s')
+    allow(Autonomia::Guide::Acoes).to receive(:new).and_return(acoes)
+    executar
+    expect(response).to have_http_status(:internal_server_error)
+    allow(Autonomia::Guide::Acoes).to receive(:new).and_call_original
+
+    expect(executar(repeticao: true)).to include('acao_estado' => 'nao_feita')
+    expect(response).to have_http_status(:conflict)
+    expect(enviadas).to eq(0)
+
+    executar
+    expect(response).to have_http_status(:ok)
+    expect(enviadas).to eq(1)
+  end
+
+  # O robô ou um colega escreveu no mesmo instante, ou o texto mudou ao ser gravado: pode ser ela.
+  it 'outra mensagem saiu no mesmo intervalo: não afirma nada e aponta a conversa', :aggregate_failures do
+    turno.update!(acao_estado: 'comecou', diagnostico: { 'acao_comecou_em' => 1.minute.ago.iso8601(6) })
+    create(:message, account: account, conversation: conversa, message_type: :outgoing, content: 'Outra coisa')
+
+    corpo = executar(repeticao: true)
+
+    expect(corpo).to include('acao_estado' => 'sem_certeza')
+    expect(corpo['tela']).to include('route_name' => 'inbox_conversation', 'params' => { 'conversation_id' => conversa.display_id.to_s })
+    expect(enviadas).to eq(0)
+    expect(turno.reload.acao_estado).to eq('comecou')
+  end
+
+  it 'a ação que não se confere pelo dado não executa de novo e aponta a tela dela', :aggregate_failures do
+    turno.update!(acao_estado: 'comecou', diagnostico: { 'acao_comecou_em' => 1.minute.ago.iso8601(6) })
+    etiqueta = create(:label, account: account)
+
+    corpo = executar(repeticao: true, acao: 'DELETE labels/:id', dados: { descricao: 'Apagar', caminho: { id: etiqueta.id } })
+
+    expect(corpo).to include('acao_estado' => 'sem_certeza')
+    expect(corpo['tela']).to include('route_name' => 'labels_list')
+    expect(Label.exists?(etiqueta.id)).to be(true)
+  end
+
+  # O corte dos 15s dentro da chamada interna volta como 500, e o texto dele não pode virar "não consegui".
+  it 'o 500 da plataforma não vira falha: confere pelo dado na mesma hora', :aggregate_failures do
+    allow_any_instance_of(Autonomia::Guide::ChamadaInterna).to receive(:chamar).and_wrap_original do |original, *args, **opcoes| # rubocop:disable RSpec/AnyInstance
+      original.call(*args, **opcoes)
+      Autonomia::Guide::ChamadaInterna::Resposta.new(codigo: '500', corpo: '{}')
+    end
+
+    executar
+
+    expect(response).to have_http_status(:ok)
+    expect(turno.reload.acao_estado).to eq('feita')
+    expect(enviadas).to eq(1)
+  end
+
+  it 'a repetição de uma recusa devolve a mesma recusa, sem tentar de novo; o toque novo tenta', :aggregate_failures do
+    turno.update!(acao_estado: 'falhou', acao_resultado: 'O canal está desligado.')
+
+    expect(executar(repeticao: true)).to include('error' => 'O canal está desligado.', 'acao_estado' => 'falhou')
+    expect(response).to have_http_status(:unprocessable_entity)
+    expect(enviadas).to eq(0)
+
+    executar
+    expect(enviadas).to eq(1)
+  end
+
+  it 'a repetição de uma ação já feita devolve o resultado guardado', :aggregate_failures do
+    executar
+
+    expect(executar(repeticao: true)).to include('acao_estado' => 'feita', 'mensagem' => I18n.t('autonomia.guide.done'))
+    expect(response).to have_http_status(:conflict)
+    expect(enviadas).to eq(1)
+  end
+
+  # O primeiro envio nem chegou ao servidor: a repetição é ele.
+  it 'internet que caiu antes de o pedido chegar: a repetição faz a ação uma vez', :aggregate_failures do
+    executar(repeticao: true)
+
+    expect(response).to have_http_status(:ok)
+    expect(enviadas).to eq(1)
+  end
+
+  it 'dois toques juntos: o segundo espera, e a repetição dele recebe o que o primeiro fez', :aggregate_failures do
+    segundo = nil
+    allow_any_instance_of(Autonomia::Guide::AcaoConfirmada).to receive(:registrar).and_wrap_original do |original, *args| # rubocop:disable RSpec/AnyInstance
+      segundo ||= Autonomia::Guide::AcaoConfirmada.new(
+        account: account, user: admin, account_user: admin.account_users.first,
+        pedido: { acao: mensagem[:acao], dados: mensagem[:dados], pedido_id: turno.pedido_id }
+      ).perform
+      original.call(*args)
+    end
+
+    executar
+
+    expect(segundo.estado).to eq('executando')
+    expect(enviadas).to eq(1)
+    expect(executar(repeticao: true)).to include('acao_estado' => 'feita')
+    expect(enviadas).to eq(1)
+  end
+
+  it 'com pedido_id de um turno que não existe, a repetição não executa', :aggregate_failures do
+    corpo = executar(pedido_id: SecureRandom.uuid, repeticao: true)
+
+    expect(corpo).to include('acao_estado' => 'sem_certeza')
+    expect(corpo['tela']).to include('route_name' => 'inbox_conversation')
+    expect(enviadas).to eq(0)
+  end
+end

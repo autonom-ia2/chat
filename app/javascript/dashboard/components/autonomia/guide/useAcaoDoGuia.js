@@ -1,3 +1,4 @@
+import { watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useAlert } from 'dashboard/composables';
 import { useMapGetter } from 'dashboard/composables/store';
@@ -18,6 +19,29 @@ const ESTADOS_PARADOS = ['aguardando', 'cancelada'];
 const podeConfirmar = estado => ESTADOS_PARADOS.includes(estado);
 const mostraBotoes = estado => podeConfirmar(estado) || estado === 'executando';
 
+// #4083 — a internet caiu depois do toque, ou o servidor parou no meio: ninguém
+// sabe se a ação foi feita. Dizer "não consegui" faria a pessoa pedir de novo, e
+// o cliente receberia a mensagem duas vezes. O mesmo pedido volta sozinho até o
+// servidor dizer. A soma passa dos 30 s em que a trava dele segura um pedido.
+const ESPERAS_MS = [1000, 2000, 4000, 8000, 15000, 15000];
+const SEM_CERTEZA = 'sem_certeza';
+// Os 409 com resposta. O outro é "ainda está sendo feito".
+const COM_DESFECHO = ['feita', 'nao_feita', SEM_CERTEZA];
+
+const aindaNaoSeSabe = erro => {
+  if (!erro?.response) return true;
+  const { status, data } = erro.response;
+  if (status === 409) return !COM_DESFECHO.includes(data?.acao_estado);
+  return status >= 500;
+};
+
+// Sem rede, espera ela voltar em vez de gastar as tentativas.
+const esperar = prazo =>
+  new Promise(pronto => {
+    if (navigator.onLine) setTimeout(pronto, prazo);
+    else window.addEventListener('online', pronto, { once: true });
+  });
+
 // O cartão da ação que pede confirmação (#4084): o que ele mostra em cada estado
 // e a execução. `aoConfirmar` recebe o nome da ação feita.
 export function useAcaoDoGuia({ aoConfirmar }) {
@@ -29,29 +53,56 @@ export function useAcaoDoGuia({ aoConfirmar }) {
   // existe — a pessoa trocou de conta ou clicou em "Nova conversa" durante os
   // segundos da execução —, a ação JÁ rodou no servidor e o resultado não pode
   // simplesmente sumir: vira alerta.
-  const entregarDesfecho = ({ conta, id, estado, resultado, avisoSeSumiu }) => {
+  const entregarDesfecho = ({
+    conta,
+    id,
+    estado,
+    resultado,
+    tela = null,
+    avisoSeSumiu,
+  }) => {
     const mesmaConta = accountId.value === conta;
-    if (mesmaConta && store.marcarAcao(id, estado, resultado)) return;
+    if (mesmaConta && store.marcarAcao(id, estado, resultado, tela)) return;
     useAlert(avisoSeSumiu);
   };
 
-  // A execução acontece aqui, e só aqui: depois de a pessoa ler a descrição e
-  // clicar em confirmar. O backend recusa de novo o que estiver fora do catálogo.
-  const confirmarAcao = async item => {
-    // Porta de entrada única: `marcarAcao` muda o estado de forma síncrona, então
-    // o segundo clique de um duplo-clique já encontra 'executando' e volta sem
-    // disparar um segundo POST. Antes, dois cliques criavam dois registros.
-    if (!podeConfirmar(item.acaoEstado)) return;
+  // Manda o pedido e, enquanto ninguém souber o desfecho, volta com o mesmo
+  // `pedidoId`. Sem ele, o servidor não tem como saber que é o mesmo: não repete.
+  const executar = async (pedido, conta, tentativa = 0) => {
+    try {
+      return await AutonomiaGuideAPI.executarAcao(pedido);
+    } catch (erro) {
+      const acabou = !pedido.pedidoId || tentativa >= ESPERAS_MS.length;
+      if (acabou || !aindaNaoSeSabe(erro)) throw erro;
+      const semRede = !navigator.onLine;
+      await esperar(ESPERAS_MS[tentativa]);
+      // O endereço da chamada é o da conta aberta agora: em outra conta, para.
+      if (accountId.value !== conta) throw erro;
+      return executar(
+        { ...pedido, repeticao: true },
+        conta,
+        semRede ? tentativa : tentativa + 1
+      );
+    }
+  };
+
+  // Do envio ao desfecho no cartão. `repeticao`: já houve um envio, e a tela só
+  // quer saber no que deu.
+  const levarAteOFim = async (item, { repeticao = false } = {}) => {
     // Mesma proteção de conta que o chat tem: a resposta pode levar segundos, e
     // o desfecho não pode cair na conversa de outra conta.
     const conta = accountId.value;
     store.marcarAcao(item.id, 'executando');
     try {
-      const { data } = await AutonomiaGuideAPI.executarAcao({
-        acao: item.acao.nome,
-        dados: item.acao.dados,
-        pedidoId: item.pedidoId,
-      });
+      const { data } = await executar(
+        {
+          acao: item.acao.nome,
+          dados: item.acao.dados,
+          pedidoId: item.pedidoId,
+          ...(repeticao && { repeticao }),
+        },
+        conta
+      );
       avisarContaMudou([item.acao.nome]);
       entregarDesfecho({
         conta,
@@ -78,6 +129,31 @@ export function useAcaoDoGuia({ aoConfirmar }) {
         aoConfirmar(item.acao.nome);
         return;
       }
+      // #4083 — com certeza não foi feita: os botões voltam, com a frase.
+      if (corpo?.acao_estado === 'nao_feita') {
+        entregarDesfecho({
+          conta,
+          id: item.id,
+          estado: 'aguardando',
+          resultado: corpo.error,
+          avisoSeSumiu: corpo.error,
+        });
+        return;
+      }
+      // Nem o servidor sabe, ou ele não respondeu até o fim das tentativas: a
+      // frase simples e o botão de onde a pessoa vê.
+      if (corpo?.acao_estado === SEM_CERTEZA || aindaNaoSeSabe(error)) {
+        const frase = t('AUTONOMIA_GUIDE.ACTION.NOT_SURE');
+        entregarDesfecho({
+          conta,
+          id: item.id,
+          estado: SEM_CERTEZA,
+          resultado: frase,
+          tela: corpo?.tela,
+          avisoSeSumiu: frase,
+        });
+        return;
+      }
       const texto =
         motivoUtilizavel(corpo?.error) ||
         t('AUTONOMIA_GUIDE.ACTION.FAILED_GENERIC');
@@ -93,5 +169,28 @@ export function useAcaoDoGuia({ aoConfirmar }) {
     }
   };
 
-  return { mostraBotoes, confirmarAcao };
+  // A execução acontece aqui, e só aqui: depois de a pessoa ler a descrição e
+  // clicar em confirmar. O backend recusa de novo o que estiver fora do catálogo.
+  //
+  // Porta de entrada única: `marcarAcao` muda o estado de forma síncrona, então
+  // o segundo clique de um duplo-clique já encontra 'executando' e volta sem
+  // disparar um segundo POST. Antes, dois cliques criavam dois registros.
+  const confirmarAcao = item =>
+    podeConfirmar(item.acaoEstado) ? levarAteOFim(item) : undefined;
+
+  // O cartão ficou sem certeza e sem tela para abrir: pergunta de novo ao servidor.
+  const conferirAcao = item =>
+    item.acaoEstado === SEM_CERTEZA
+      ? levarAteOFim(item, { repeticao: true })
+      : undefined;
+
+  // A conversa reaberta com uma ação que começou e não tem desfecho: o cartão
+  // volta em andamento e busca o que aconteceu, sem toque de ninguém.
+  watch(
+    () => store.messages.find(item => item.acaoEstado === 'comecou'),
+    item => item && levarAteOFim(item, { repeticao: true }),
+    { immediate: true }
+  );
+
+  return { mostraBotoes, confirmarAcao, conferirAcao };
 }

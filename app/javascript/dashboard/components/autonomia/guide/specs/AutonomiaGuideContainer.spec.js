@@ -518,6 +518,67 @@ describe('AutonomiaGuideContainer', () => {
     expect(findByLabel(wrapper, 'AUTONOMIA_GUIDE.ACTION.CONFIRM')).toBeFalsy();
   });
 
+  // #4083: nem o servidor sabe se a mensagem saiu. Nada de "falhou": a frase e
+  // o botão que abre a conversa.
+  it('sem certeza, o cartão mostra a frase e abre a conversa', async () => {
+    comAcaoProposta();
+    AutonomiaGuideAPI.executarAcao.mockRejectedValue({
+      response: {
+        status: 409,
+        data: {
+          acao_estado: 'sem_certeza',
+          tela: {
+            route_name: 'inbox_conversation',
+            params: { conversation_id: '12' },
+          },
+        },
+      },
+    });
+    wrapper = mountGuide();
+    await flushPromises();
+
+    await findByLabel(wrapper, 'AUTONOMIA_GUIDE.ACTION.CONFIRM').trigger(
+      'click'
+    );
+    await flushPromises();
+
+    const cartao = wrapper.get('[data-cartao-acao]');
+    expect(cartao.text()).toContain('AUTONOMIA_GUIDE.ACTION.NOT_SURE');
+    expect(findByLabel(wrapper, 'AUTONOMIA_GUIDE.ACTION.CONFIRM')).toBeFalsy();
+    await findByLabel(
+      wrapper,
+      'AUTONOMIA_GUIDE.ACTION.OPEN_CONVERSATION'
+    ).trigger('click');
+    expect(routerPush).toHaveBeenCalledWith(
+      expect.objectContaining({ name: 'inbox_conversation' })
+    );
+  });
+
+  // Sem tela que abra para ela, o botão pergunta de novo ao servidor.
+  it('sem certeza e sem tela, o botão confere de novo', async () => {
+    comAcaoProposta();
+    AutonomiaGuideAPI.executarAcao
+      .mockRejectedValueOnce({
+        response: { status: 409, data: { acao_estado: 'sem_certeza' } },
+      })
+      .mockResolvedValueOnce({ data: { mensagem: 'Pronto, feito.' } });
+    wrapper = mountGuide();
+    await flushPromises();
+
+    await findByLabel(wrapper, 'AUTONOMIA_GUIDE.ACTION.CONFIRM').trigger(
+      'click'
+    );
+    await flushPromises();
+    await findByLabel(wrapper, 'AUTONOMIA_GUIDE.ACTION.CHECK_AGAIN').trigger(
+      'click'
+    );
+    await flushPromises();
+
+    expect(wrapper.get('[data-cartao-acao]').text()).toContain(
+      'Pronto, feito.'
+    );
+  });
+
   // #2889: feita em outra aba também mudou o registro; quem embute relê.
   it('tells the host screen when the action was already done in another tab', async () => {
     comAcaoProposta();

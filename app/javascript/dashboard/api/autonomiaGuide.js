@@ -93,12 +93,15 @@ class AutonomiaGuideAPI extends ApiClient {
   // estiver fora do catálogo de ações e o que a pessoa não puder fazer.
   // #861 — `pedidoId` guarda o desfecho na conversa: reabrir não mostra os
   // botões de novo.
-  executarAcao({ acao, dados, pedidoId = null } = {}) {
-    return axios.post(`${this.url}/acoes/executar`, {
-      acao,
-      dados,
-      pedido_id: pedidoId,
-    });
+  // #4083 — `repeticao`: a tela voltou sozinha, sem toque novo. O servidor não
+  // executa de novo o que já começou: responde se foi feito. O prazo passa dos
+  // 15 s em que o servidor corta: rede que morre calada não prende o cartão.
+  executarAcao({ acao, dados, pedidoId = null, repeticao = false } = {}) {
+    return axios.post(
+      `${this.url}/acoes/executar`,
+      { acao, dados, pedido_id: pedidoId, ...(repeticao && { repeticao }) },
+      { timeout: 20000 }
+    );
   }
 
   // #861 — a conversa mais recente, para reabrir ao abrir o painel; `{}` se

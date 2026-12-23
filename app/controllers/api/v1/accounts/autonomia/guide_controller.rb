@@ -63,17 +63,15 @@ class Api::V1::Accounts::Autonomia::GuideController < Api::V1::Accounts::BaseCon
   #
   # A proposta guardada volta com os botões em qualquer aba ou aparelho. Uma
   # ação que o turno já marca como feita não roda de novo (409, com o resultado
-  # guardado), e a trava impede que dois cliques ao mesmo tempo passem.
+  # guardado). #4083 — nem a que começou e ficou sem desfecho: a tela repete a
+  # chamada sozinha (`repeticao`) até saber (`AcaoConfirmada`).
   def executar_acao
-    turno = turno_da_acao
-    return executar_e_anotar if turno.nil?
-    return recusar_acao_feita(turno) if acao_feita?(turno)
-
-    travou = trava_da_acao.with_lock(chave_da_trava(turno), TEMPO_DA_TRAVA) do
-      acao_feita?(turno.reload) ? recusar_acao_feita(turno) : executar_e_anotar
-      true
-    end
-    render json: { error: I18n.t('autonomia.guide.in_progress') }, status: :conflict unless travou
+    desfecho = ::Autonomia::Guide::AcaoConfirmada.new(
+      account: Current.account, user: Current.user, account_user: Current.account_user,
+      pedido: { acao: params[:acao], dados: dados_do_pedido, pedido_id: params[:pedido_id] },
+      repeticao: ActiveModel::Type::Boolean.new.cast(params[:repeticao]) == true
+    ).perform
+    render_desfecho(desfecho)
   end
 
   # #857 — um arquivo que a pessoa anexou na conversa. Sobe aqui e volta como signed_id; quem lê é o
@@ -174,15 +172,6 @@ class Api::V1::Accounts::Autonomia::GuideController < Api::V1::Accounts::BaseCon
                                   account_user: Current.account_user)
   end
 
-  # Quem pediu, o que mudou e quando — para uma ação feita pelo Guia nunca virar
-  # mudança sem dono.
-  def registrar(resultado)
-    Rails.logger.info(
-      "[autonomia][guide][acao] account=#{Current.account.id} user=#{Current.user.id} " \
-      "acao=#{params[:acao]} ok=#{resultado.ok} registro=#{resultado.registro}"
-    )
-  end
-
   # O trabalho em curso (a mensagem do meio) ou um Guia novo (`Encaminhamento`). Não deu para saber qual: o turno
   # termina em falha — ao reabrir, a conversa mostra o "Tentar de novo" — e a tela diz que não deu.
   def encaminhar(pedido, conversa, historico)
@@ -204,42 +193,14 @@ class Api::V1::Accounts::Autonomia::GuideController < Api::V1::Accounts::BaseCon
       'arquivos' => Array(params[:arquivos]).map(&:to_s).first(::Autonomia::Guide::Arquivos::MAX_POR_TURNO) }
   end
 
-  # Cobre a requisição inteira (o servidor a mata aos 15s) com folga. Se o
-  # processo cair no meio, a trava expira sozinha.
-  TEMPO_DA_TRAVA = 30.seconds
+  def render_desfecho(desfecho)
+    feita = desfecho.estado == ::Autonomia::Guide::Turno::ACAO_FEITA
+    return render json: { mensagem: desfecho.mensagem } if feita && desfecho.na_hora
 
-  def executar_e_anotar
-    resultado = acoes.executar(params[:acao], dados_do_pedido)
-    registrar(resultado)
-    anotar_acao(resultado.ok, resultado.mensagem)
-    return render json: { error: resultado.mensagem }, status: :unprocessable_entity unless resultado.ok
-
-    render json: { mensagem: resultado.mensagem }
-  rescue ::Autonomia::Guide::Acoes::Recusada => e
-    anotar_acao(false, e.message)
-    render json: { error: e.message }, status: :unprocessable_entity
-  end
-
-  def acao_feita?(turno) = turno.acao_estado == ::Autonomia::Guide::Turno::ACAO_FEITA
-
-  def recusar_acao_feita(turno)
-    render json: { error: I18n.t('autonomia.guide.already_done'), acao_estado: turno.acao_estado,
-                   mensagem: turno.acao_resultado }, status: :conflict
-  end
-
-  def turno_da_acao
-    return if params[:pedido_id].blank?
-
-    @turno_da_acao ||= ::Autonomia::Guide::Turno.de(Current.account, Current.user).find_by(pedido_id: params[:pedido_id].to_s)
-  end
-
-  def trava_da_acao = Redis::LockManager.new
-
-  def chave_da_trava(turno) = "autonomia:guide:acao:#{turno.id}"
-
-  def anotar_acao(feita, mensagem)
-    turno_da_acao&.update!(acao_estado: feita ? ::Autonomia::Guide::Turno::ACAO_FEITA : ::Autonomia::Guide::Turno::ACAO_FALHOU,
-                           acao_resultado: mensagem.to_s)
+    recusada = desfecho.estado == ::Autonomia::Guide::Turno::ACAO_FALHOU
+    render json: { error: feita ? I18n.t('autonomia.guide.already_done') : desfecho.mensagem, acao_estado: desfecho.estado,
+                   mensagem: desfecho.mensagem, tela: desfecho.tela }.compact,
+           status: recusada ? :unprocessable_entity : :conflict
   end
 
   # A conversa só existe para quem a começou. Id de outra pessoa (ou que não

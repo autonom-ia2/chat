@@ -1,0 +1,212 @@
+import { effectScope, ref } from 'vue';
+import { flushPromises } from '@vue/test-utils';
+import AutonomiaGuideAPI from 'dashboard/api/autonomiaGuide';
+import { useAutonomiaGuideStore } from 'dashboard/store/modules/autonomiaGuide';
+import { useAlert } from 'dashboard/composables';
+import { useAcaoDoGuia } from '../useAcaoDoGuia';
+
+// #4083 — a internet cai logo depois do toque em "Mandar": a mensagem pode já ter saído, e não pode sair duas vezes.
+vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: chave => chave }) }));
+vi.mock('dashboard/composables', () => ({ useAlert: vi.fn() }));
+let mockConta;
+vi.mock('dashboard/composables/store', () => ({
+  useMapGetter: () => {
+    mockConta = mockConta || ref(1);
+    return mockConta;
+  },
+}));
+vi.mock('dashboard/api/autonomiaGuide', () => ({
+  default: { executarAcao: vi.fn() },
+}));
+vi.mock('../contaMudou', () => ({ avisarContaMudou: vi.fn() }));
+
+describe('useAcaoDoGuia, sem saber se a ação foi feita', () => {
+  const store = useAutonomiaGuideStore();
+  const ACAO = { nome: 'x', dados: {}, descricao: { frase: 'Mandar?' } };
+  const FEITA = {
+    response: {
+      status: 409,
+      data: { acao_estado: 'feita', mensagem: 'Mensagem enviada.' },
+    },
+  };
+  const CORRENDO = {
+    response: { status: 409, data: { error: 'Isto já está sendo feito.' } },
+  };
+  const desfecho = (estado, extra = {}) => ({
+    response: { status: 409, data: { acao_estado: estado, ...extra } },
+  });
+  let escopo;
+  const usar = () => escopo.run(() => useAcaoDoGuia({ aoConfirmar: vi.fn() }));
+  const internet = ligada =>
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(ligada);
+  const tocar = (dados = {}) => {
+    store.addAssistantMessage({
+      content: 'Confira.',
+      acao: ACAO,
+      pedidoId: 'pedido-1',
+      ...dados,
+    });
+    const item = store.messages[store.messages.length - 1];
+    usar().confirmarAcao(item);
+    return item;
+  };
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    escopo = effectScope();
+    useAlert.mockReset();
+    AutonomiaGuideAPI.executarAcao.mockReset();
+    internet(true);
+  });
+  afterEach(() => {
+    escopo.stop();
+    mockConta.value = 1;
+    store.reset();
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  it('sem internet, espera ela voltar e manda o mesmo pedido', async () => {
+    internet(false);
+    AutonomiaGuideAPI.executarAcao
+      .mockRejectedValueOnce(new Error('Network Error'))
+      .mockRejectedValueOnce(FEITA);
+    const item = tocar();
+    await vi.advanceTimersByTimeAsync(60000);
+    expect(AutonomiaGuideAPI.executarAcao).toHaveBeenCalledTimes(1);
+    expect(item.acaoEstado).toBe('executando');
+
+    internet(true);
+    window.dispatchEvent(new Event('online'));
+    await flushPromises();
+    const [[primeiro], [segundo]] = AutonomiaGuideAPI.executarAcao.mock.calls;
+    expect(primeiro.pedidoId).toBe('pedido-1');
+    expect(primeiro.repeticao).toBeUndefined();
+    expect(segundo).toEqual({ ...primeiro, repeticao: true });
+    expect(item).toMatchObject({
+      acaoEstado: 'feita',
+      acaoResultado: 'Mensagem enviada.',
+    });
+  });
+
+  it('o primeiro envio ainda está rodando: espera o resultado dele', async () => {
+    AutonomiaGuideAPI.executarAcao
+      .mockRejectedValueOnce(CORRENDO)
+      .mockRejectedValueOnce(FEITA);
+    const item = tocar();
+    await flushPromises();
+    expect(item.acaoEstado).toBe('executando');
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(item.acaoEstado).toBe('feita');
+  });
+
+  it('o servidor não responde até o fim: diz que não sabe, e nunca que falhou', async () => {
+    AutonomiaGuideAPI.executarAcao.mockRejectedValue({
+      response: { status: 502 },
+    });
+    const item = tocar();
+    await vi.advanceTimersByTimeAsync(60000);
+    expect(item).toMatchObject({
+      acaoEstado: 'sem_certeza',
+      acaoResultado: 'AUTONOMIA_GUIDE.ACTION.NOT_SURE',
+    });
+    expect(AutonomiaGuideAPI.executarAcao).toHaveBeenCalledTimes(7);
+  });
+
+  it('o servidor disse que falhou: não repete', async () => {
+    AutonomiaGuideAPI.executarAcao.mockRejectedValue({
+      response: { status: 422, data: { error: 'O canal está desligado.' } },
+    });
+    const item = tocar();
+    await vi.advanceTimersByTimeAsync(60000);
+    expect(AutonomiaGuideAPI.executarAcao).toHaveBeenCalledTimes(1);
+    expect(item).toMatchObject({
+      acaoEstado: 'falhou',
+      acaoResultado: 'O canal está desligado.',
+    });
+  });
+
+  // O limite de 15 s do servidor chega como 500: a ação pode ter sido feita.
+  it('o erro 500 não é falha: pergunta de novo e mostra o que o servidor achou', async () => {
+    AutonomiaGuideAPI.executarAcao
+      .mockRejectedValueOnce({ response: { status: 500 } })
+      .mockRejectedValueOnce(FEITA);
+    const item = tocar();
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(item.acaoEstado).toBe('feita');
+  });
+
+  it('o servidor conferiu e não foi feita: os botões voltam, com a frase', async () => {
+    AutonomiaGuideAPI.executarAcao
+      .mockRejectedValueOnce(new Error('caiu'))
+      .mockRejectedValueOnce(
+        desfecho('nao_feita', { error: 'Isto ainda não foi feito.' })
+      )
+      .mockResolvedValueOnce({ data: { mensagem: 'Pronto.' } });
+    const item = tocar();
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(item).toMatchObject({
+      acaoEstado: 'aguardando',
+      acaoResultado: 'Isto ainda não foi feito.',
+    });
+
+    // O toque novo é um pedido da pessoa, não a repetição da tela.
+    await usar().confirmarAcao(item);
+    const [terceiro] = AutonomiaGuideAPI.executarAcao.mock.lastCall;
+    expect(terceiro.repeticao).toBeUndefined();
+    expect(item.acaoEstado).toBe('feita');
+  });
+
+  it('nem o servidor sabe: guarda a tela onde a pessoa vê, e conferir não executa', async () => {
+    const tela = {
+      route_name: 'inbox_conversation',
+      params: { conversation_id: '12' },
+    };
+    AutonomiaGuideAPI.executarAcao
+      .mockRejectedValueOnce(desfecho('sem_certeza', { tela }))
+      .mockRejectedValueOnce(FEITA);
+    const item = tocar();
+    await flushPromises();
+    expect(item).toMatchObject({ acaoEstado: 'sem_certeza', acaoTela: tela });
+
+    await usar().conferirAcao(item);
+    expect(AutonomiaGuideAPI.executarAcao).toHaveBeenLastCalledWith(
+      expect.objectContaining({ pedidoId: 'pedido-1', repeticao: true })
+    );
+    expect(item).toMatchObject({ acaoEstado: 'feita', acaoTela: null });
+  });
+
+  it('a conversa reaberta com a ação começada busca o desfecho sozinha', async () => {
+    AutonomiaGuideAPI.executarAcao.mockRejectedValue(FEITA);
+    store.addAssistantMessage({
+      content: 'Confira.',
+      acao: ACAO,
+      pedidoId: 'pedido-1',
+      acaoEstado: 'comecou',
+    });
+    usar();
+    await flushPromises();
+    expect(AutonomiaGuideAPI.executarAcao).toHaveBeenCalledOnce();
+    expect(AutonomiaGuideAPI.executarAcao).toHaveBeenCalledWith(
+      expect.objectContaining({ pedidoId: 'pedido-1', repeticao: true })
+    );
+    expect(store.messages[0].acaoEstado).toBe('feita');
+  });
+
+  it('sem o id do pedido, não repete: diz que não sabe', async () => {
+    AutonomiaGuideAPI.executarAcao.mockRejectedValue(new Error('caiu'));
+    const item = tocar({ pedidoId: null });
+    await vi.advanceTimersByTimeAsync(60000);
+    expect(AutonomiaGuideAPI.executarAcao).toHaveBeenCalledOnce();
+    expect(item.acaoEstado).toBe('sem_certeza');
+  });
+
+  it('trocou de conta enquanto esperava: não manda pela outra', async () => {
+    AutonomiaGuideAPI.executarAcao.mockRejectedValue(new Error('caiu'));
+    tocar();
+    await flushPromises();
+    mockConta.value = 2;
+    await vi.advanceTimersByTimeAsync(60000);
+    expect(AutonomiaGuideAPI.executarAcao).toHaveBeenCalledTimes(1);
+  });
+});
