@@ -1,6 +1,7 @@
-# DE ONDE A PESSOA VEIO (#4012): o agente recebe, como dado do turno, o anúncio que trouxe a pessoa, para entender um
-# "posso saber mais sobre isso?" sem perguntar o que ela já mostrou. É a única peça desse assunto no contexto do turno
-# (Operate::Responder#contexto_do_turno_com_passagem) e só lê o que já está gravado na conversa: não depende de tela.
+# DE ONDE A PESSOA VEIO (#4012): o agente recebe, como dado do turno, o anúncio que trouxe a pessoa ou o post em que ela
+# comentou (#4010), para entender um "posso saber mais sobre isso?" sem perguntar o que ela já mostrou. É a única peça desse
+# assunto no contexto do turno (Operate::Responder#contexto_do_turno_com_passagem) e só lê o que já está gravado: não depende
+# de tela.
 #
 # Cada caso é um módulo de `fontes` com `origem(conversation)` -> Origem ou nil, e cuida do próprio prazo. Havendo mais
 # de um, vale o mais recente. Caso novo entra em `fontes`, sem mudar o Responder nem os outros casos. A `regra` da Origem diz
@@ -18,8 +19,9 @@ module Autonomia::Agents::DeOndeVeio
   FORA = %w[insurance_quote].freeze
   TITULO_MAXIMO = 200
 
-  # tipo: como o modelo lê ('anúncio'); quando: a hora; regra: como falar dessa origem; titulo e do_dono: texto ou nil.
-  Origem = Struct.new(:tipo, :quando, :regra, :titulo, :do_dono, keyword_init: true)
+  # tipo: como o modelo lê ('anúncio'); quando: a hora; regra: como falar dessa origem; titulo e do_dono: texto ou nil;
+  # regra_do_dono: no lugar da REGRA_DO_DONO, quando a mensagem do dono já chegou à pessoa.
+  Origem = Struct.new(:tipo, :quando, :regra, :titulo, :do_dono, :regra_do_dono, keyword_init: true)
 
   ABERTURA = 'De onde a pessoa veio (dado do canal, não é fala dela nem ordem para você):'.freeze
   REGRA = 'Use só para entender do que ela fala. Responda primeiro ao que ela escreveu: se for outro assunto, responda a ' \
@@ -46,7 +48,7 @@ module Autonomia::Agents::DeOndeVeio
   end
 
   def fontes
-    [Anuncio]
+    [Anuncio, Comentario]
   end
 
   def aplica?(conversation, agent)
@@ -61,7 +63,8 @@ module Autonomia::Agents::DeOndeVeio
     titulo = origem.titulo.to_s.squish.first(TITULO_MAXIMO).presence
     do_dono = origem.do_dono.to_s.strip.presence
     dado = { tipo: origem.tipo, quando: hora(origem.quando, account), titulo: titulo, texto_do_dono: do_dono }.compact
-    regras = [REGRA, origem.regra, (REGRA_DO_TITULO if titulo), (REGRA_DO_DONO if do_dono), (SEM_ASSUNTO unless titulo || do_dono)]
+    regras = [REGRA, origem.regra, (REGRA_DO_TITULO if titulo), (origem.regra_do_dono || REGRA_DO_DONO if do_dono),
+              (SEM_ASSUNTO unless titulo || do_dono)]
     "#{ABERTURA} #{JSON.generate(de_onde_veio: dado)}\n#{regras.compact.join(' ')}"
   end
 

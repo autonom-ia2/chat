@@ -120,4 +120,74 @@ RSpec.describe Autonomia::Agents::DeOndeVeio do
       expect(contexto).not_to include('texto_do_dono')
     end
   end
+
+  # #4010: quem comentou e recebeu o privado do cuidado.
+  describe 'o post em que a pessoa comentou' do
+    let(:care) { create(:crm_meta_ads_comment_care, account: account, message: 'O guia está no botão. A mentoria sai por R$ 497.') }
+
+    def com_privado(faz: 1.hour, confirmado: true, cuidado: care, cliques: [], **marca)
+      Crm::MetaAdsCommentAction.create!(account: account, network: marca.fetch(:network, 'instagram'), comment_id: '101',
+                                        action: 'private_reply', actor: 'ai', at: faz.ago, confirmed_at: (faz.ago if confirmado))
+      origem = { 'network' => 'instagram', 'comment_id' => '101', 'post_id' => '9', 'care_id' => cuidado.id, 'private_reply' => true }
+      conversation.update!(additional_attributes: { 'meta_ads_comment' => origem.merge(marca.stringify_keys), 'campaign_touches' => cliques })
+    end
+
+    it 'leva o tipo, a hora do privado e a mensagem do dono, com as regras de quem já a recebeu' do
+      com_privado
+      expect(dado.keys).to eq(%w[tipo quando texto_do_dono])
+      expect(dado).to include('tipo' => 'comentário num post', 'texto_do_dono' => 'O guia está no botão. A mentoria sai por R$ 497.')
+      expect(contexto).to include(described_class::Comentario::REGRA, described_class::Comentario::REGRA_DO_DONO)
+      expect(contexto).not_to include(described_class::REGRA_DO_DONO)
+      expect(contexto).not_to include('Projeto de decoração')
+    end
+
+    it 'diz que foi num anúncio quando o comentário veio de um' do
+      com_privado(ad_id: '238500000001')
+      expect(dado['tipo']).to eq('comentário num anúncio')
+    end
+
+    it 'vale por 7 dias desde o privado, mesmo sem a confirmação gravada' do
+      com_privado(faz: 6.days, confirmado: false)
+      expect(dado['tipo']).to eq('comentário num post')
+      travel(2.days) { expect(contexto).to be_nil }
+    end
+
+    it 'nada vai na conversa aberta para a equipe nem sem o registro do privado' do
+      com_privado(private_reply: nil)
+      expect(contexto).to be_nil
+      com_marca = conversation.additional_attributes['meta_ads_comment'].merge('private_reply' => true, 'comment_id' => 'outro')
+      conversation.update!(additional_attributes: { 'meta_ads_comment' => com_marca })
+      expect(contexto).to be_nil
+    end
+
+    it 'nada vai com o cuidado pausado, só no comentário, apagado ou de outra conta' do
+      com_privado
+      care.update!(status: 'paused')
+      expect(contexto).to be_nil
+      care.update!(status: 'on', modes: ['comment'])
+      expect(contexto).to be_nil
+      care.update!(modes: ['private'], account: create(:account))
+      expect(contexto).to be_nil
+      care.destroy!
+      expect(contexto).to be_nil
+    end
+
+    it 'só para quem segue: fica fora no Instagram; no Facebook a entrega é direta, e vai' do
+      care = create(:crm_meta_ads_comment_care, :so_quem_segue, account: account, network: 'both')
+      com_privado(cuidado: care)
+      expect(contexto).to be_nil
+      Crm::MetaAdsCommentAction.delete_all
+      com_privado(cuidado: care, network: 'facebook')
+      expect(dado['texto_do_dono']).to eq(care.texto_do_privado)
+    end
+
+    it 'entre o anúncio e o comentário, vale o mais recente' do
+      com_privado(faz: 2.hours, cliques: [clique(touched_at: 1.hour.ago.utc.iso8601)])
+      expect(dado['tipo']).to eq('anúncio')
+      conversation.update!(additional_attributes: conversation.additional_attributes.merge(
+        'campaign_touches' => [clique(touched_at: 3.hours.ago.utc.iso8601)]
+      ))
+      expect(dado['tipo']).to eq('comentário num post')
+    end
+  end
 end
