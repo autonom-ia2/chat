@@ -10,8 +10,10 @@ RSpec.describe Inboxes::EmailDaQuedaJob do
 
   before { Redis::Alfred.set(canal.send(:reauthorization_required_key), true) }
 
-  def avisado!(pessoa, inbox: canal.inbox, quando: 9.minutes.ago)
-    Autonomia::Guide::Aviso.create!(account: conta, user: pessoa, chave: SecureRandom.hex(8), gravidade: 'urgente', texto: 'caiu',
+  after { canal.reauthorized! }
+
+  def avisado!(pessoa, inbox: canal.inbox, quando: 9.minutes.ago, assunto: 'canal_caiu')
+    Autonomia::Guide::Aviso.create!(account: conta, user: pessoa, chave: "#{assunto}:#{SecureRandom.hex(8)}", gravidade: 'urgente', texto: 'caiu',
                                     sinal: { 'inbox_id' => inbox.id }, created_at: quando)
   end
 
@@ -38,6 +40,20 @@ RSpec.describe Inboxes::EmailDaQuedaJob do
     preferencia.update!(selected_email_flags: preferencia.selected_email_flags - [:email_guide_alert])
 
     expect { rodar }.to sai_para(ana)
+  end
+
+  it 'o aviso urgente da mesma caixa sobre outro assunto não conta' do
+    [ana, bruno].each { |pessoa| avisado!(pessoa, assunto: 'whatsapp_api_limite') }
+
+    expect { rodar }.to sai_para(ana, bruno)
+  end
+
+  it 'voltou e caiu de novo durante a espera: só o e-mail da queda nova', :aggregate_failures do
+    canal.reauthorized!
+    canal.prompt_reauthorization!
+
+    expect { rodar }.not_to have_enqueued_mail(AdministratorNotifications::ChannelNotificationsMailer)
+    expect { described_class.perform_now(canal, 'instagram_disconnect', canal.desconectado_desde) }.to sai_para(ana, bruno)
   end
 
   it 'o aviso de outra caixa, ou de uma queda antiga, não conta' do

@@ -38,15 +38,17 @@ class Autonomia::Guide::Entrega
     end
   end
 
-  # A caixa do Facebook, do Instagram ou do TikTok perdeu a conexão (#4130): urgente, uma vez por queda. `para_quem` é o da
-  # vigia "Conexão caída"; sem nenhum administrador nela, vão todos. A falha com uma pessoa não tira o aviso das outras.
-  def canal_caiu!(inbox, canal, para_quem)
+  # A caixa do Facebook, do Instagram ou do TikTok perdeu a conexão (#4130): urgente. `vigia` é a "Conexão caída":
+  # diz a quem vai (sem nenhum administrador nela, vão todos), e o número dela no sinal é o que o Guia desliga quando a pessoa
+  # pede. A falha com uma pessoa não tira o aviso das outras. Devolve os avisos que saíram.
+  def canal_caiu!(inbox, canal, vigia)
     texto = @texto.canal_caiu(inbox, canal)
-    (administradores.where(id: para_quem).presence || administradores).each do |user|
+    (administradores.where(id: vigia.para_quem).presence || administradores).filter_map do |user|
       entregar(user, chave: "canal_caiu:#{user.id}:#{inbox.id}:#{@agora.to_i}", gravidade: AVISO::URGENTE,
-                     sinal: { 'inbox_id' => inbox.id }, texto: texto)
+                     sinal: { 'inbox_id' => inbox.id, 'vigia_id' => vigia.id }, texto: texto)
     rescue StandardError => e
       Rails.logger.error("[autonomia][guide][entrega] canal_caiu inbox=#{inbox.id} user=#{user.id}: #{e.class}")
+      nil
     end
   end
 

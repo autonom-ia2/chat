@@ -71,8 +71,15 @@ module Reauthorizable
     email = CHANNEL_DISCONNECT_EMAILS[self.class.name]
     return if email.nil?
 
-    Inboxes::EmailDaQuedaJob.set(wait: Inboxes::EmailDaQuedaJob::ESPERA).perform_later(self, email, Time.current.to_i)
+    caiu_em = Time.current.to_i
+    ::Redis::Alfred.set(disconnected_at_key, caiu_em)
+    Inboxes::EmailDaQuedaJob.set(wait: Inboxes::EmailDaQuedaJob::ESPERA).perform_later(self, email, caiu_em)
     ::Autonomia::Guide::ConexaoCaida.avisar!(self)
+  end
+
+  # O instante da queda em curso; nil na caixa conectada, ou na que já estava caída antes do #4130.
+  def desconectado_desde
+    ::Redis::Alfred.get(disconnected_at_key)&.to_i
   end
 
   def handle_automation_rule_reauthorization
@@ -86,6 +93,8 @@ module Reauthorizable
 
     ::Redis::Alfred.delete(authorization_error_count_key)
     ::Redis::Alfred.delete(reauthorization_required_key)
+    ::Redis::Alfred.delete(disconnected_at_key)
+    ::Autonomia::Guide::ConexaoCaida.voltou!(self)
 
     invalidate_inbox_cache unless instance_of?(::AutomationRule)
     dispatch_inbox_reauthorization_event(false) if state_changed
@@ -113,6 +122,10 @@ module Reauthorizable
 
   def authorization_error_count_key
     format(::Redis::Alfred::AUTHORIZATION_ERROR_COUNT, obj_type: self.class.table_name.singularize, obj_id: id)
+  end
+
+  def disconnected_at_key
+    format(::Redis::Alfred::CHANNEL_DISCONNECTED_AT, obj_type: self.class.table_name.singularize, obj_id: id)
   end
 
   def reauthorization_required_key

@@ -9,7 +9,8 @@
 # nem chega ao Jev. Leitura que passa de 2 s é pulada neste pulso, com log: o pulso roda para muitas
 # contas e não pode ficar preso numa. Um pulso por conta por vez (trava no Redis).
 #
-# A vigia padrão da conexão caída não é medida: o canal que caiu avisa na hora, com o nome da caixa (`ConexaoCaida`).
+# A vigia padrão da conexão caída não é medida: o canal que caiu avisa na hora, com o nome da caixa (`ConexaoCaida`). O pulso só
+# leva o aviso que não saiu na hora, porque a vigia estava silenciada ou desligada, ou porque a entrega falhou.
 #
 # Vigia de quem deixou de ser administrador pausa aqui, e os outros administradores ficam sabendo.
 class Autonomia::Guide::Pulso
@@ -62,6 +63,7 @@ class Autonomia::Guide::Pulso
   def medir_e_avisar
     entrega.resumir_adiados!
     pausar_orfas
+    Autonomia::Guide::ConexaoCaida.avisar_as_que_faltam!(@account)
     sinais = medir
     return if sinais.empty?
 

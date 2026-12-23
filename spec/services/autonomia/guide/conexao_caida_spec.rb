@@ -14,18 +14,20 @@ RSpec.describe Autonomia::Guide::ConexaoCaida do
     Redis::Alfred.scan_each(match: 'autonomia:guide:pulso*') { |chave| Redis::Alfred.delete(chave) }
   end
 
+  after { canal.reauthorized! }
+
   def vigia!(**outros)
     Autonomia::Guide::Vigia.create!(padrao.merge('account' => conta, 'criado_por' => admin, 'origem' => 'padrao', **outros.stringify_keys))
   end
 
   it 'avisa na hora, uma vez, com o nome da caixa, no sino, e o pulso não repete', :aggregate_failures do
-    vigia!
+    vigia = vigia!
 
     2.times { canal.prompt_reauthorization! }
     [Time.current, 1.day.from_now, 2.days.from_now].each { |agora| Autonomia::Guide::Pulso.new(conta, agora: agora).perform }
 
-    expect(avisos.sole).to have_attributes(user_id: admin.id, gravidade: 'urgente', sinal: { 'inbox_id' => canal.inbox.id },
-                                           texto: a_string_including('Instagram', %("#{canal.inbox.name}")))
+    expect(avisos.sole).to have_attributes(user_id: admin.id, gravidade: 'urgente', texto: a_string_including('Instagram', %("#{canal.inbox.name}")),
+                                           sinal: { 'inbox_id' => canal.inbox.id, 'vigia_id' => vigia.id })
     expect(Notification.where(user: admin, notification_type: :guide_alert, primary_actor: avisos.sole)).to exist
   end
 
@@ -49,6 +51,29 @@ RSpec.describe Autonomia::Guide::ConexaoCaida do
     canal.prompt_reauthorization!
 
     expect(avisos).to be_empty
+  end
+
+  it 'a caixa que caiu com a vigia silenciada é avisada, uma vez, quando ela volta a valer', :aggregate_failures do
+    vigia!(silenciada_ate: 1.day.from_now)
+    canal.prompt_reauthorization!
+    Autonomia::Guide::Pulso.new(conta).perform
+    expect(avisos).to be_empty
+
+    travel_to(2.days.from_now) { 2.times { Autonomia::Guide::Pulso.new(conta).perform } }
+
+    expect(avisos.sole.texto).to include(canal.inbox.name)
+  end
+
+  it 'a entrega que falhou é refeita no próximo pulso', :aggregate_failures do
+    vigia!
+    allow(Autonomia::Guide::TextoDoAviso).to receive(:new).and_raise(StandardError, 'fora')
+    canal.prompt_reauthorization!
+    expect(avisos).to be_empty
+
+    allow(Autonomia::Guide::TextoDoAviso).to receive(:new).and_call_original
+    Autonomia::Guide::Pulso.new(conta).perform
+
+    expect(avisos.count).to eq(1)
   end
 
   it 'vai a quem a vigia escolheu; sem nenhum administrador na lista, vai a todos', :aggregate_failures do
