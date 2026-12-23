@@ -78,7 +78,7 @@ class Carteira::Pdf::Aceitar
   # O PDF de outro segurado (`aviso`; #4066) não diz de quem é este.
   def dar_o_dono(item, outra:, aviso:)
     lido = Carteira::ItemLido.new(item)
-    unless aviso.to_h['caso'] == Carteira::Coberturas::Diferenca::OUTRO
+    unless aviso.to_h['caso'] == Carteira::Coberturas::Diferenca::OUTRO || aviso.to_h['outro_documento']
       documento = Carteira::DonoDoSeguro.do_pdf(@apolice, %w[numero segurado_documento].index_with { |nome| lido.certo(nome) })
     end
     @apolice.update!(dono_documento: documento) if documento || outra

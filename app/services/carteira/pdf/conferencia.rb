@@ -14,8 +14,9 @@
 # `desfazer` devolve o cadastro e o aviso, sem ler de novo. Pedir de novo não muda nada. A apólice nova não se desfaz por aqui.
 #
 # O CPF lido no PDF não é guardado. Quando o número muda para o de outra apólice, o dono do seguro (Carteira::DonoDoSeguro) só fica
-# se o documento do PDF era o mesmo; se não, sai, como em Carteira::Corrigir, e o desfazer não o devolve. O seguro sem dono, e a
-# apólice nova que o PDF diz ser de outro documento, têm o dono lido no próprio PDF (Carteira::DonoPeloPdfJob).
+# se o documento do PDF era o mesmo; se não, sai, como em Carteira::Corrigir. Também sai quando o PDF conferido tem o número deste
+# seguro e outro documento. O desfazer não o devolve. O seguro sem dono, e a apólice nova que o PDF diz ser de outro documento, têm
+# o dono lido no próprio PDF (Carteira::DonoPeloPdfJob).
 #
 # Recusas (CustomExceptions::CarteiraRecusa): `pdf_ja_conferido` (outra pessoa já resolveu, ou o aviso agora é outro),
 # `apolice_repetida` (o número já é de outro seguro da conta), `nao_e_apolice`, `termina_antes`, `nada_para_desfazer`,
@@ -30,8 +31,6 @@ class Carteira::Pdf::Conferencia
   CABE = { DIFERENCA::IGUAL => [PDF, CADASTRO], DIFERENCA::RENOVACAO => [APOLICE_NOVA, CADASTRO], DIFERENCA::OUTRO => [CERTO] }.freeze
   # Nestes, só trocar o PDF resolve.
   SEM_SAIDA = { DIFERENCA::NUMERO => 'apolice_repetida', DIFERENCA::NAO_E_APOLICE => 'nao_e_apolice' }.freeze
-  # O que pode deixar sem dono um seguro que tem o número do PDF.
-  DIZEM_O_DONO = [PDF, APOLICE_NOVA].freeze
 
   # O aviso que espera a corretora, ou nil.
   def self.aviso(apolice)
@@ -60,7 +59,7 @@ class Carteira::Pdf::Conferencia
 
     @pode_fechar = pode_fechar
     seguro = @apolice.with_lock(requires_new: true) { resolver(o_que, versao) }
-    Carteira::DonoPeloPdfJob.pedir(seguro) if DIZEM_O_DONO.include?(o_que)
+    Carteira::DonoPeloPdfJob.pedir(seguro) if o_que != CADASTRO || @dono_saiu
     COBERTURAS.pedir(seguro, agora: true)
     seguro
   rescue ActiveRecord::RecordNotUnique
@@ -99,7 +98,7 @@ class Carteira::Pdf::Conferencia
 
     case o_que
     when PDF then usar_o_pdf
-    when CADASTRO then COBERTURAS.gravar(@apolice, **conferido(CADASTRO))
+    when CADASTRO then so_conferir(CADASTRO)
     when CERTO then e_deste_seguro
     end
     @apolice
@@ -109,12 +108,19 @@ class Carteira::Pdf::Conferencia
     COBERTURAS.conferido(@apolice.pdf.blob_id, { 'usar' => o_que, 'aviso' => @aviso, **@aviso.slice('outro_documento'), **mais })
   end
 
+  # Nada muda no número nem nas datas.
+  def so_conferir(o_que)
+    @dono_saiu = de_outro_dono?
+    sem_dono = @dono_saiu || (o_que == CERTO && @apolice.dono_documento.nil?)
+    COBERTURAS.gravar(@apolice, **conferido(o_que, 'sem_dono' => sem_dono), **(@dono_saiu ? { dono_documento: nil } : {}))
+  end
+
   def usar_o_pdf
     novos = @aviso.slice(*DIFERENCA.diferentes(@apolice, @aviso))
     conferir_vigencia(novos)
     campos = novos.keys.map { |nome| campo(nome) }
     antes = novos.keys.index_with { |nome| Carteira::Campos.guardado(@apolice[nome]) }
-    dono = @apolice.dono_documento unless outra_apolice?(novos)
+    dono = @apolice.dono_documento unless outra_apolice?(novos) || de_outro_dono?
     marca = conferido(PDF, 'antes' => antes, 'marcados' => campos - @apolice.corrigido_a_mao, 'sem_dono' => dono.nil?)
     trocar(novos, corrigido_a_mao: @apolice.corrigido_a_mao | campos, dono_documento: dono, **marca)
   end
@@ -124,10 +130,17 @@ class Carteira::Pdf::Conferencia
     novos.key?('numero') && @apolice.numero_chave.present? && !@aviso['mesmo_documento']
   end
 
+  # O PDF tem o número deste seguro e outro CPF ou CNPJ, e a corretora disse que ele está certo: o dono é o que está no PDF.
+  def de_outro_dono?
+    @aviso['outro_documento'].present? && @aviso['numero'].present? && DIFERENCA.diferentes(@apolice, @aviso).exclude?('numero')
+  end
+
   def e_deste_seguro
     sobrou = DIFERENCA.sem_o_segurado(@apolice, @aviso)
     recusar(SEM_SAIDA[DIFERENCA::NUMERO]) if sobrou && sobrou['caso'] == DIFERENCA::NUMERO
-    COBERTURAS.gravar(@apolice, **(sobrou ? COBERTURAS.a_conferir(@apolice.pdf.blob_id, sobrou) : conferido(CERTO)))
+    return so_conferir(CERTO) if sobrou.nil?
+
+    COBERTURAS.gravar(@apolice, **COBERTURAS.a_conferir(@apolice.pdf.blob_id, sobrou))
   end
 
   def guardar_a_nova
@@ -167,10 +180,10 @@ class Carteira::Pdf::Conferencia
 
   def voltar(marca)
     aviso = COBERTURAS.a_conferir(@apolice.pdf.blob_id, marca['aviso'])
+    # O dono que o PDF disse depois do toque só valia com o PDF conferido.
+    aviso[:dono_documento] = nil if marca['sem_dono']
     return COBERTURAS.gravar(@apolice, **aviso) unless marca['antes']
 
-    # O dono que o PDF disse depois do toque valia para o número do PDF.
-    aviso[:dono_documento] = nil if marca['sem_dono']
     trocar(marca['antes'], corrigido_a_mao: @apolice.corrigido_a_mao - marca['marcados'], **aviso)
   end
 

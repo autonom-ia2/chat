@@ -171,6 +171,15 @@ RSpec.describe Carteira::Pdf::OQueMudou do
         expect(apolice).to have_attributes(numero: 'EX-000333', dono_documento: nil)
       end
 
+      it 'nem quando o fim que está no PDF já é de outro seguro com o mesmo número' do
+        apolice.update!(dono_documento: '12345678909')
+        criar_apolice(pessoa, seguradora: 'Seguradora Exemplo', numero: 'EX-000111', fim_vigencia: Date.new(2027, 2, 1))
+        guardar(do_pdf)
+
+        expect(Carteira::Pdf::Conferencia.aviso(apolice)['caso']).to eq('numero')
+        expect(apolice.dono_documento).to eq('12345678909')
+      end
+
       it 'o que tem o número de outro seguro também' do
         criar_apolice(pessoa, seguradora: 'Seguradora Exemplo', numero: 'EX-000333', fim_vigencia: Date.new(2027, 2, 1))
         guardar(do_pdf.merge('numero' => 'EX-000333'))

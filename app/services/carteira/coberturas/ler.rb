@@ -136,6 +136,7 @@ class Carteira::Coberturas::Ler
   def diferente(motivo)
     lido = Carteira::Leitor::DoSeguro.new(@apolice, cliente: @cliente).call
     raise Carteira::Coberturas::Perguntar::FalhouPago, 'diferenca' if lido.motivo == :modelo_falhou
+    raise Carteira::Leitor::Campos::Falhou, 'ia_fora_do_ar' if lido.motivo == :ia_fora_do_ar
 
     vazia(motivo).merge({ 'diferente' => Carteira::Coberturas::Diferenca.do_resultado(@apolice, lido) }.compact)
   end

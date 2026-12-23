@@ -426,6 +426,16 @@ RSpec.describe Carteira::Coberturas, :aggregate_failures do
       expect(apolice.reload).to have_attributes(coberturas: nil, coberturas_falhas: 1)
     end
 
+    it 'a IA fora do ar ao ler a diferença também sobe, sem contar como paga' do
+      fora = Carteira::Leitor::Resultado.recusado(Carteira::Leitor::Resultado::NAO_DEU, motivo: :ia_fora_do_ar)
+      allow(Carteira::Leitor::DoSeguro).to receive(:new).and_return(instance_double(Carteira::Leitor::DoSeguro, call: fora))
+      apolice.update!(inicio_vigencia: '2024-01-10', fim_vigencia: '2025-01-10')
+      described_class.pedir(apolice)
+
+      expect { ler }.to raise_error(Carteira::Leitor::Campos::Falhou, 'ia_fora_do_ar')
+      expect(apolice.reload).to have_attributes(coberturas: nil, coberturas_falhas: 0)
+    end
+
     it 'a data ou o número que o modelo leu errado não é outra apólice: tenta de novo' do
       [{ fim: '2027-12-12' }, { numero: 'EX-2026.001243' }].each do |errado|
         responde({ 'nome' => 'Danos materiais a terceiros' }, **errado)
@@ -535,6 +545,21 @@ RSpec.describe Carteira::Coberturas, :aggregate_failures do
 
       expect(apolice.reload.dono_documento).to be_nil
       expect(Carteira::Leitor::DoSeguro).to have_received(:new).once
+    end
+
+    # #4066: a corretora desfez a conferência enquanto o PDF era lido.
+    it 'o PDF que voltou a esperar a corretora não diz de quem é o seguro, e o aviso fica' do
+      aviso = { 'caso' => 'outro', 'numero' => 'EX 2026.001234', 'outro_documento' => true }
+      leitor = instance_double(Carteira::Leitor::DoSeguro)
+      allow(Carteira::Leitor::DoSeguro).to receive(:new).and_return(leitor)
+      allow(leitor).to receive(:call) do
+        Carteira::Coberturas.gravar(Carteira::Apolice.find(apolice.id), **Carteira::Coberturas.a_conferir(apolice.pdf.blob_id, aviso))
+        resultado
+      end
+      described_class.perform_now(apolice.id, apolice.pdf.blob_id)
+
+      expect(apolice.reload.dono_documento).to be_nil
+      expect(Carteira::Pdf::Conferencia.aviso(apolice)).to eq(aviso)
     end
 
     it 'a IA fora do ar não deixa o seguro sem dono para sempre: tenta de novo, e desiste sem estourar' do
