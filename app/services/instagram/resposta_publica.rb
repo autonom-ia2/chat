@@ -34,9 +34,10 @@ class Instagram::RespostaPublica
     @do_registro = { ad_id: ad_id, user: user, actor: actor }
   end
 
-  # O Result do cliente; ok, com o id da resposta em `data` e já gravado.
-  def enviar(comment_id, texto)
-    @chave = "instagram:resposta_publica:#{@channel.id}:#{comment_id}"
+  # O Result do cliente; ok, com o id da resposta em `data` e já gravado. a_quem: o comentário escolhido, quando ele é uma resposta e o envio
+  # vai para o de cima (comment_id): a mesma frase para duas pessoas do mesmo fio são dois envios.
+  def enviar(comment_id, texto, a_quem: comment_id)
+    @chave = "instagram:resposta_publica:#{@channel.id}:#{a_quem}"
     da_vez = { digital: digital(texto), desde: Time.current }
     anterior = Rails.cache.read(@chave)
     return mandar(comment_id, texto, da_vez, nil) if anterior.nil?
@@ -63,8 +64,8 @@ class Instagram::RespostaPublica
 
   # Apagada no Instagram, a pessoa pode mandar a mesma outra vez.
   def no_ar?(id)
-    lida = procura.comment_username(id)
-    return false if lida.object_error?
+    lida = procura.comment(id)
+    return false if lida.missing_object?
 
     lido(lida).present?
   end
@@ -130,10 +131,16 @@ class Instagram::RespostaPublica
   def de_outra_pessoa?(resposta)
     return false if resposta['from'].present?
 
-    autor = lido(procura.comment_username(resposta['id']))['username']
+    autor = arroba_de(resposta)
     return false if autor.blank? || autor == @channel.provider_name
 
     autor != lido(procura.username)['username']
+  end
+
+  # nil quando a Meta não diz o @ nesta leitura (erro do pedido, não da rede).
+  def arroba_de(resposta)
+    lida = procura.comment_username(resposta['id'])
+    lido(lida)['username'] unless lida.object_error?
   end
 
   def da_tentativa?(resposta, tentativa)

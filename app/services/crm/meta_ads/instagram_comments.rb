@@ -62,7 +62,7 @@ class Crm::MetaAds::InstagramComments
     found = comment_of_ad!(ad_id, comment_id)
     channel = found[:channel]
     result = Instagram::RespostaPublica.new(channel, client: client(channel), ad_id: ad_id, user: user)
-                                       .enviar(found[:comment]['parent_id'].presence || comment_id, text)
+                                       .enviar(found[:comment]['parent_id'].presence || comment_id, text, a_quem: comment_id)
     raise Error, failure(result) unless result.ok
 
     record_action('reply', ad_id, comment_id, user, channel)

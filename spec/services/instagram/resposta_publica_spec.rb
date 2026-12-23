@@ -151,7 +151,7 @@ RSpec.describe Instagram::RespostaPublica do
 
       before do
         responder(channel)
-        na_meta(host, { id: 'r1' })
+        na_meta(host, { id: 'r1' }, { id: 'r9' })
       end
 
       it 'o mesmo pedido outra vez devolve a que já está lá, sem mandar nem gravar de novo' do
@@ -162,16 +162,27 @@ RSpec.describe Instagram::RespostaPublica do
 
       it 'outro texto sai; o mesmo, depois de apagado no Instagram, também' do
         expect(responder(channel, 'Outro texto').data['id']).to eq('r9')
-        stub_request(:get, %r{#{host}/v[\d.]+/r9\?}).to_return(status: 400, headers: json, body: { error: { code: 100 } }.to_json)
+        stub_request(:get, %r{#{host}/v[\d.]+/r9\?}).to_return(status: 400, headers: json, body: { error: { code: 100, error_subcode: 33 } }.to_json)
         expect(responder(channel, 'Outro texto').ok).to be(true)
         expect(envio).to have_been_made.times(3)
       end
 
       it 'sem conseguir conferir se ela está lá, não manda outra' do
-        stub_request(:get, %r{#{host}/v[\d.]+/r1\?}).to_return(status: 500, body: '')
-
-        expect(responder(channel)).to have_attributes(ok: false, transient?: true)
+        [{ status: 500, body: '' }, { status: 400, headers: json, body: { error: { code: 100 } }.to_json }].each do |sem_leitura|
+          stub_request(:get, %r{#{host}/v[\d.]+/r1\?}).to_return(sem_leitura)
+          expect(responder(channel).ok).to be(false)
+        end
         expect(envio).to have_been_made.once
+      end
+
+      it 'a mesma frase para outra pessoa do mesmo fio é outro envio' do
+        cliente = Instagram::CommentsClient.new(channel)
+        para = ->(quem) { described_class.new(channel, client: cliente, user: user).enviar('c1', texto, a_quem: quem) }
+
+        expect(para.call('r20').data['id']).to eq('r9')
+        expect(envio).to have_been_made.twice
+        expect(para.call('r20').ok).to be(true)
+        expect(envio).to have_been_made.twice
       end
     end
 

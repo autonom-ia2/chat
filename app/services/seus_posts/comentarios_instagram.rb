@@ -40,7 +40,8 @@ class SeusPosts::ComentariosInstagram
   def reply!(post_id, comment_id, text, user:)
     text = valid_text!(text, MAX_TEXT)
     comment = comment_of!(post_id, comment_id)
-    result = Instagram::RespostaPublica.new(@canal, client: client, user: user).enviar(comment['parent_id'].presence || comment_id, text)
+    result = Instagram::RespostaPublica.new(@canal, client: client, user: user)
+                                       .enviar(comment['parent_id'].presence || comment_id, text, a_quem: comment_id)
     raise Error, failure(result) unless result.ok
 
     record_action('reply', comment_id, user)
