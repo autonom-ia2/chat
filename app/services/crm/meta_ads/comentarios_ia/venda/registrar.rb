@@ -72,15 +72,17 @@ class Crm::MetaAds::ComentariosIa::Venda::Registrar
     avisos
   end
 
-  # De qual mensagem veio o telefone ou o horário guardado: um turno refeito ou atrasado não desfaz a correção dela. Fica no cache, só
+  # De qual mensagem veio o telefone, o horário ou o "não": um turno refeito ou atrasado não desfaz o que ela disse depois. Fica no cache, só
   # pelo tempo em que dois turnos podem se cruzar, e dentro da trava da linha. Sem ele, vale o último turno.
   def mais_nova?(sale, campo)
-    chave = "comentarios_ia/venda/#{sale.id}/#{campo}"
-    return false if Rails.cache.read(chave).to_i > @message.id
+    return false if veio_de(sale, campo) > @message.id
 
-    Rails.cache.write(chave, @message.id, expires_in: VOLTA)
+    Rails.cache.write(chave(sale, campo), @message.id, expires_in: VOLTA)
     true
   end
+
+  def veio_de(sale, campo) = Rails.cache.read(chave(sale, campo)).to_i
+  def chave(sale, campo) = "comentarios_ia/venda/#{sale.id}/#{campo}"
 
   def interesses!(sale, lido)
     quer = lido[:quer_comprar] == true
@@ -92,7 +94,7 @@ class Crm::MetaAds::ComentariosIa::Venda::Registrar
   end
 
   def desistiu!(sale)
-    return if sale.declined_at&.>=(hora)
+    return if sale.declined_at&.>=(hora) || !mais_nova?(sale, :nao)
 
     depois, antes = INTERESSES.partition { |_quando, qual| sale[qual].to_i > @message.id }
     antes.flatten.each { |campo| sale[campo] = nil }
@@ -115,7 +117,7 @@ class Crm::MetaAds::ComentariosIa::Venda::Registrar
 
   # Um turno refeito: a pessoa já disse outra coisa depois desta mensagem, ou esta já foi guardada.
   def passou?(sale, qual)
-    sale.declined_at&.after?(hora) || sale[qual].to_i >= @message.id
+    sale.declined_at&.after?(hora) || sale[qual].to_i >= @message.id || veio_de(sale, :nao) > @message.id
   end
 
   # Na precisão do banco.

@@ -122,7 +122,26 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Venda::LerOTexto do
       expect(ler).to have_attributes(quebrado)
 
       allow(Resolv).to receive(:getaddresses).and_return([])
+      allow(Addrinfo).to receive(:getaddrinfo).and_raise(sem_dns(Socket::EAI_NONAME))
       expect(ler).to have_attributes(quebrado)
+    end
+
+    it 'com o DNS fora do ar vale: não prova nada' do
+      allow(Resolv).to receive(:getaddresses).and_return([])
+      allow(Addrinfo).to receive(:getaddrinfo).and_raise(sem_dns(Socket::EAI_AGAIN))
+
+      expect(ler.broken_link).to be(false)
+    end
+
+    it 'que leva a um caminho relativo ou a um aplicativo vale', :aggregate_failures do
+      ['inicio.html', 'intent://curso'].each do |destino|
+        stub_request(:get, 'https://casalume.example/mentoria').to_return(status: 302, headers: { 'Location' => destino })
+        expect(ler.broken_link).to be(false), destino
+      end
+    end
+
+    def sem_dns(codigo)
+      Socket::ResolutionError.new('sem resposta').tap { |erro| allow(erro).to receive(:error_code).and_return(codigo) }
     end
   end
 

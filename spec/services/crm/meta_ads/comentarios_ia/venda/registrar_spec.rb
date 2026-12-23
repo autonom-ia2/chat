@@ -93,6 +93,17 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Venda::Registrar do
     expect(sale).to have_attributes(wants_at: nil, wants_message_id: nil, price_message_id: preco.id, declined_at: nil)
   end
 
+  it 'o "quero" refeito depois do "não" atrasado não volta, nem avisa', :aggregate_failures do
+    allow(Rails).to receive(:cache).and_return(ActiveSupport::Cache::MemoryStore.new)
+    quero, nao, preco = ['Quero!', 'Melhor não', 'E quanto custa o avançado?'].map { |texto| dela(texto) }
+    registrar(quero, quer_comprar: true)
+    registrar(preco, perguntou_preco_que_nao_sei: true)
+    registrar(nao, disse_nao: true)
+
+    expect(registrar(quero, quer_comprar: true).avisos).to eq([])
+    expect(sale.reload).to have_attributes(wants_at: nil, price_message_id: preco.id)
+  end
+
   it 'perguntou um preço que ela não sabe: guarda a pergunta e pede o aviso dela' do
     message = dela('Quanto custa o avançado?')
 

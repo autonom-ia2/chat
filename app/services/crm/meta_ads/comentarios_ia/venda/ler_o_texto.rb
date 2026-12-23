@@ -23,9 +23,8 @@ class Crm::MetaAds::ComentariosIa::Venda::LerOTexto
   LINK = 'link'.freeze
   QUEBRADO = 'broken_link'.freeze
   NAO_EXISTE = [404, 410].freeze
-  # Conexão recusada, domínio que não existe e endereço interno.
-  PROVA_DE_QUEBRADO = [Errno::ECONNREFUSED, SocketError, Resolv::ResolvError, SsrfFilter::UnresolvedHostname,
-                       SsrfFilter::PrivateIPAddress].freeze
+  # Conexão recusada e endereço interno. O domínio que não existe é conferido à parte (dominio_existe?).
+  PROVA_DE_QUEBRADO = [Errno::ECONNREFUSED, SsrfFilter::PrivateIPAddress].freeze
   # Respondeu fora do padrão: existe. O SafeFetch deixa passar estes erros.
   RESPOSTA_ESTRANHA = [Net::HTTPBadResponse, Net::HTTPHeaderSyntaxError, Zlib::Error].freeze
   ESQUEMAS = %w[https:// http://].freeze
@@ -139,14 +138,32 @@ class Crm::MetaAds::ComentariosIa::Venda::LerOTexto
   end
 
   def responde?(endereco)
-    SafeFetch.fetch(Addressable::URI.parse(endereco).normalize.to_s, **opcoes) { true }
+    uri = URI.parse(Addressable::URI.parse(endereco).normalize.to_s)
+    uri.is_a?(URI::HTTP) && uri.host.present? && abriu?(uri)
+  rescue URI::InvalidURIError, *Autonomia::Agents::Interacao::Enderecos::INVALIDO
+    false
+  end
+
+  # O endereço é válido: um InvalidUrlError daqui é o site mandando para um aplicativo ou para um caminho relativo. Existe.
+  def abriu?(uri)
+    SafeFetch.fetch(uri.to_s, **opcoes) { true }
   rescue SafeFetch::HttpError => e
     NAO_EXISTE.exclude?(e.status)
-  rescue SafeFetch::InvalidUrlError, *Autonomia::Agents::Interacao::Enderecos::INVALIDO
-    false
   rescue SafeFetch::Error => e
+    return dominio_existe?(uri.host) if e.cause.is_a?(SsrfFilter::UnresolvedHostname)
+
     PROVA_DE_QUEBRADO.none? { |classe| e.cause.is_a?(classe) }
   rescue *RESPOSTA_ESTRANHA
+    true
+  end
+
+  # O ssrf_filter não separa o domínio que não existe do DNS que não respondeu. O do sistema separa, e só o primeiro prova.
+  def dominio_existe?(host)
+    Timeout.timeout(PRAZO_DE_UM_LINK) { Addrinfo.getaddrinfo(host, nil) }
+    true
+  rescue Socket::ResolutionError => e
+    e.error_code != Socket::EAI_NONAME
+  rescue Timeout::Error
     true
   end
 
