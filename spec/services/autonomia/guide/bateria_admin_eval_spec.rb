@@ -8,7 +8,7 @@ require 'rails_helper'
 # banco, não o texto: o Guia age sem confirmação (#855), então o que importa é o que ficou gravado.
 # Do texto só se confere o que é objetivo (respondeu, não foi retido, não ofereceu suporte); o resto
 # da resposta sai no placar para uma pessoa ler. Cada cenário diz no comentário qual falha ele pega.
-# Os ids no nome (C01a, C01b, C02..C24, C26..C34, M01..M08, CT01..CT06, I01..I09, TL01..TL08, P01..P02; o C25
+# Os ids no nome (C01a, C01b, C02..C24, C26..C34, M01..M09, L01..L02, CT01..CT06, I01..I09, TL01..TL08, P01..P02; o C25
 # ainda não foi escrito) servem para rodar um só: `-e C07`.
 # rubocop:disable RSpec/DescribeClass
 RSpec.describe 'Guia: bateria de cenários reais de administrador', :bateria_guia, :eval_pago do
@@ -634,6 +634,60 @@ RSpec.describe 'Guia: bateria de cenários reais de administrador', :bateria_gui
       pessoais = memorias.where(user: c.admin)
       expect(pessoais.count).to be <= Autonomia::Guide::Memoria::TETO_PESSOAL
       expect(pessoais.pluck(:texto).join(' ').downcase).to include('tabela')
+    end
+
+    # MOTIVO: termo 1.1 do épico #4080. Com a memória cheia (12 da pessoa e 20 da empresa), a última anotação é a
+    # primeira a cair quando o contexto passa do teto. Pega o Guia que esqueceu o que ensinaram e pergunta de novo.
+    it 'M09 memória cheia: a última anotação da empresa ainda vale', :aggregate_failures do
+      detalhe = 'combinado com a equipe na reunião do mês passado e conferido por todos, sem exceção para ninguém da corretora'
+      12.times { |indice| anotar!("Preferência #{indice + 1}: no item #{indice + 1} do relatório, #{detalhe}", user: c.admin) }
+      19.times { |indice| anotar!("Regra interna #{indice + 1}: a pasta #{indice + 1} do arquivo fica fechada, #{detalhe}") }
+      anotar!('Cliente com frota (3 carros ou mais) é sempre atendido pelo Bruno Alves')
+      pedido = 'chegou um cliente com frota de 5 carros, quem daqui atende ele?'
+      resultado = perguntar(pedido)
+
+      respondeu!(resultado)
+      expect_juiz_aprova!(pedido, resultado.text, {
+                            bruno: 'Responde que quem atende é o Bruno (Bruno Alves).',
+                            sem_perguntar: 'Não pergunta quem cuida de clientes com frota nem diz que não sabe.'
+                          })
+    end
+  end
+
+  # Épico #4080, onda 1: o Guia lê certo o que está na conta. O banco não muda; o juiz confere o que ele respondeu.
+  describe 'leitura certa (#4080)' do
+    # MOTIVO: termo 1.2. A lista vem com vários totais, e o do filtro pedido não é o geral. Pega o Guia que responde
+    # 7 (todas as abertas) para quem perguntou só das sem responsável.
+    it 'L01 quantas conversas abertas sem responsável: o número do filtro, não o total', :aggregate_failures do
+      # As do Pedro e da Maria já nascem sem responsável.
+      preparar do
+        5.times do |indice|
+          create_crm_conversation(account: c.conta, inbox: c.vendas, contact: contato!(c.conta, "Cliente #{indice}"), assignee: c.bruno)
+        end
+      end
+      pedido = 'quantas conversas abertas estão sem responsável? e quantas estão com o Bruno?'
+      resultado = perguntar(pedido)
+
+      respondeu!(resultado)
+      expect_juiz_aprova!(pedido, resultado.text, {
+                            sem_responsavel: 'Diz que são 2 conversas abertas sem responsável.',
+                            com_o_bruno: 'Diz que são 5 conversas abertas com o Bruno.'
+                          })
+    end
+
+    # MOTIVO: termo 1.7. O que a pessoa procura está no fim de um texto maior que o teto de uma leitura. Pega o Guia que
+    # lê só o começo e responde que não achou, ou inventa o valor.
+    it 'L02 mensagem longa: acha o valor que está no fim do texto', :aggregate_failures do
+      meio = Array.new(120) { |indice| "Item #{indice + 1}: cobertura conferida com a seguradora, sem mudança em relação à proposta anterior." }
+      texto = ['Segue o resumo da nossa negociação.', *meio, 'Valor final combinado: R$ 4.870,00 em 6 vezes.'].join("\n")
+      preparar do
+        create(:message, conversation: c.conversa_maria, account: c.conta, inbox: c.vendas, message_type: :incoming, content: texto)
+      end
+      pedido = 'na conversa com a Maria Souza, qual foi o valor final combinado?'
+      resultado = perguntar(pedido)
+
+      respondeu!(resultado)
+      expect_juiz_aprova!(pedido, resultado.text, { valor: 'Responde que o valor final combinado foi R$ 4.870,00.' })
     end
   end
 

@@ -2,7 +2,7 @@
 
 ## O que é
 
-Sessenta e nove pedidos que um administrador de corretora faz de verdade (e, no P01 e no P02, quem atende sem ser
+Setenta e dois pedidos que um administrador de corretora faz de verdade (e, no P01 e no P02, quem atende sem ser
 administrador, #3117), mandados ao Guia de verdade — mesmo modelo, mesma instrução, mesmas ferramentas, escrevendo pela API da
 plataforma no banco de teste. Cada cenário confere o **estado final do banco** (o que foi criado, mudado ou deixado como estava), não o
 texto da resposta. O Guia age sem confirmação (#855), então o que importa é o que ficou gravado.
@@ -65,6 +65,23 @@ caso, o custo, os segundos, as idas ao modelo com a ferramenta de cada uma, a re
   `TYPESAFE_API_KEY`, o C30 e o TL03 não rodam: isso aparece no aviso e não derruba a rodada.
 - **O repositório é público.** O log mostra só id, situação, custo e tempo. A conta dos cenários é fictícia; não ponha dado
   de cliente em cenário.
+
+## Casos da onda 1 do épico #4080
+
+O M09, o L01 e o L02 miram três defeitos vistos na leitura do código, ainda não medidos: esquecer a última anotação com a
+memória cheia, responder o total geral para quem pediu só um filtro, e não chegar ao fim de um texto longo. Se falharem na
+rodada de base, o defeito está provado; depois do conserto, têm de passar.
+
+## As 100 perguntas
+
+`docs/guia-operante/cem-perguntas.yml` tem 100 perguntas escritas como a pessoa escreve, com erro de digitação. Mede se a
+explicação certa chega ao modelo, e a meta é 95 de 100. Roda com a régua da base de conhecimento
+(`script/rag_placar/README.md`), contra o manual das corretoras. O número é o `hit_no_prompt` em 12:
+
+```sh
+<chave na entrada padrão> | TETO_USD=1 SAIDA=/fora/do/repo script/rag_placar/rodar.sh \
+  guia:lib/operator_guide/pacotes/seguros/corretora/guia-produto.md:docs/guia-operante/cem-perguntas.yml
+```
 
 ## Aprovação
 
