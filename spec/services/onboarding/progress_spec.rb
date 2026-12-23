@@ -146,6 +146,17 @@ RSpec.describe Onboarding::Progress do
 
       expect(status('funil')).to eq('feito')
     end
+
+    it 'acende "Criar funil" enquanto não há funil ativo, e depois o lugar de ligar o canal' do
+      alvo = -> { progresso.perform.find { |passo| passo[:id] == 'funil' }[:alvo_destaque] }
+      expect(alvo.call).to eq('crm-new-pipeline')
+
+      pipeline.archived!
+      expect(alvo.call).to eq('crm-new-pipeline')
+
+      pipeline.active!
+      expect(alvo.call).to eq('crm-configure-inboxes')
+    end
   end
 
   describe 'passo 5, equipe' do

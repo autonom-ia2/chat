@@ -1,7 +1,11 @@
 <script setup>
 import { computed, ref, onMounted } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { useRouter } from 'vue-router';
+import {
+  isNavigationFailure,
+  NavigationFailureType,
+  useRouter,
+} from 'vue-router';
 import { useStore } from 'vuex';
 import { useAlert } from 'dashboard/composables';
 import { useUISettings } from 'dashboard/composables/useUISettings';
@@ -79,12 +83,20 @@ const verOQueFalta = () => {
   verResto.value = true;
 };
 
-// A tela do passo abre com o "é aqui" no lugar de tocar.
+const { aborted, cancelled } = NavigationFailureType;
+
+// A tela do passo abre com o "é aqui" no lugar de tocar. Se a pessoa foi para outra tela enquanto esta carregava, nada
+// acende; se ela já estava aqui (a trilha também aparece nas Conversas), acende.
 const irPara = async passo => {
-  await router.push({
+  const falha = await router.push({
     name: passo.rota,
     params: { accountId: accountId.value, ...(passo.rota_params || {}) },
   });
+  if (
+    isNavigationFailure(falha, aborted) ||
+    isNavigationFailure(falha, cancelled)
+  )
+    return;
   destaque.show(passo.alvo_destaque);
 };
 

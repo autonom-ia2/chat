@@ -1,4 +1,5 @@
 import { mount, flushPromises } from '@vue/test-utils';
+import { createMemoryHistory, createRouter } from 'vue-router';
 import FirstSteps from '../FirstSteps.vue';
 import OnboardingProgressAPI from 'dashboard/api/onboardingProgress';
 
@@ -7,7 +8,8 @@ vi.mock('dashboard/api/onboardingProgress', () => ({
 }));
 
 const push = vi.fn();
-vi.mock('vue-router', () => ({
+vi.mock('vue-router', async importOriginal => ({
+  ...(await importOriginal()),
   useRouter: () => ({ push }),
 }));
 
@@ -228,6 +230,57 @@ describe('FirstSteps', () => {
     await flushPromises();
     expect(acender).toHaveBeenCalledOnce();
     expect(acender).toHaveBeenCalledWith('alvo_canal');
+  });
+
+  describe('com o roteador de verdade', () => {
+    const tela = { template: '<div />' };
+    let abrirCanal;
+    let roteador;
+
+    beforeEach(async () => {
+      roteador = createRouter({
+        history: createMemoryHistory(),
+        routes: [
+          { path: '/', name: 'rota_perfil', component: tela },
+          {
+            path: '/canal',
+            name: 'rota_canal',
+            component: () =>
+              new Promise(resolve => {
+                abrirCanal = () => resolve(tela);
+              }),
+          },
+          { path: '/outra', name: 'outra', component: tela },
+        ],
+      });
+      await roteador.push('/');
+      push.mockImplementation(({ name }) => roteador.push({ name }));
+    });
+
+    afterEach(() => push.mockReset());
+
+    it('não acende nada se a pessoa foi para outra tela enquanto a do passo carregava', async () => {
+      const wrapper = await montar();
+      await linha(wrapper, 'canal').trigger('click');
+      await botoes(wrapper, 'Ação canal')[0].trigger('click');
+      await flushPromises();
+
+      await roteador.push('/outra');
+      abrirCanal();
+      await flushPromises();
+
+      expect(roteador.currentRoute.value.name).toBe('outra');
+      expect(acender).not.toHaveBeenCalled();
+    });
+
+    it('acende quando a pessoa já está na tela do passo', async () => {
+      const wrapper = await montar([passo('perfil', 0, 'pendente')]);
+
+      await botoes(wrapper, 'Ação perfil')[0].trigger('click');
+      await flushPromises();
+
+      expect(acender).toHaveBeenCalledWith('alvo_perfil');
+    });
   });
 
   it('mostra o vídeo da Central e o link do artigo no passo que tem vídeo', async () => {

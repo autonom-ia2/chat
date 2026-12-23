@@ -16,6 +16,8 @@ class Onboarding::Progress
     configuracoes_iniciadas: :configuracoes_iniciadas?
   }.freeze
 
+  CRIAR_FUNIL = 'crm-new-pipeline'.freeze
+
   def initialize(account:, user: nil, perfil: 'administrator')
     @account = account
     @user = user
@@ -57,7 +59,7 @@ class Onboarding::Progress
       por_que: passo.por_que,
       rota: passo.rota,
       rota_params: passo.rota_params || {},
-      alvo_destaque: passo.alvo_destaque,
+      alvo_destaque: alvo_destaque(passo),
       artigo: passo.artigo,
       video: Autonomia::CentralDeAjuda::VideoDoArtigo.para(passo.artigo),
       etapa: passo.etapa,
@@ -68,6 +70,13 @@ class Onboarding::Progress
       pre_requisitos: passo.pre_requisitos,
       status: status(passo)
     }
+  end
+
+  # O passo do funil aponta onde se liga o canal ao funil. Sem funil nenhum, o lugar de tocar é o "Criar funil".
+  def alvo_destaque(passo)
+    return CRIAR_FUNIL if passo.id == 'funil' && !Crm::Pipeline.active.exists?(account_id: @account.id)
+
+    passo.alvo_destaque
   end
 
   # Vai mesmo quando o passo de que depende não aparece para o perfil (o agente não vê "Conectar um canal"):
