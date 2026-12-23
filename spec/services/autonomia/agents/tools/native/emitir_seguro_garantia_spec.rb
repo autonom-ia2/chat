@@ -310,11 +310,11 @@ RSpec.describe Autonomia::Agents::Tools::Native::EmitirSeguroGarantia do
   # #4061: a chave é a mesma, mas o que está escrito não: o cliente não pode ouvir que já tem a garantia que não saiu.
   it 'já emitida, e a de agora tem outra ação, outra modalidade, outro contrato ou outro segurado: a equipe confere', :aggregate_failures do
     pedidos = stub_akad
-    primeira = cotacao_de_garantia(conversa, agente, garantia: { modalidade: 'civel', acao: 'cobranca', numero_do_documento: 'CT-A-123/2026' })
+    primeira = cotacao_de_garantia(conversa, agente, garantia: { modalidade: 'trabalhista', acao: 'cobranca', numero_do_documento: 'CT-A-123/2026' })
     minuta_na_conversa(primeira)
     emitir
 
-    trocas = [{ acao: 'cumprimento_de_sentenca' }, { modalidade: 'trabalhista' }, { numero_do_documento: 'CT-B-123/2026' }]
+    trocas = [{ acao: 'cumprimento_de_sentenca' }, { modalidade: 'execucao_fiscal' }, { numero_do_documento: 'CT-B-123/2026' }]
     trocas.each_with_index do |troca, indice|
       trocada = primeira.cotacao['garantia'].merge(troca.stringify_keys)
       minuta_na_conversa(cotacao_de_garantia(conversa, agente, numero: "n#{indice}", garantia: trocada))
@@ -346,7 +346,7 @@ RSpec.describe Autonomia::Agents::Tools::Native::EmitirSeguroGarantia do
 
   it 'num processo com apólice, a outra ação aparece no contexto ao lado da emitida, e já com a equipe', :aggregate_failures do
     stub_akad
-    primeira = cotacao_de_garantia(conversa, agente, garantia: { modalidade: 'civel', acao: 'cobranca' })
+    primeira = cotacao_de_garantia(conversa, agente, garantia: { modalidade: 'trabalhista', acao: 'cobranca' })
     minuta_na_conversa(primeira)
     emitir
     cotacao_de_garantia(conversa, agente, numero: '444', garantia: primeira.cotacao['garantia'].merge('acao' => 'execucao'))
@@ -358,7 +358,7 @@ RSpec.describe Autonomia::Agents::Tools::Native::EmitirSeguroGarantia do
 
   it 'num processo com apólice cuja cotação foi apagada, a equipe confere: não há como saber se é a mesma', :aggregate_failures do
     pedidos = stub_akad
-    primeira = cotacao_de_garantia(conversa, agente, garantia: { modalidade: 'civel', acao: 'cobranca' })
+    primeira = cotacao_de_garantia(conversa, agente, garantia: { modalidade: 'trabalhista', acao: 'cobranca' })
     minuta_na_conversa(primeira)
     emitir
     emissoes.sole.update!(cotacao: nil)
@@ -391,7 +391,7 @@ RSpec.describe Autonomia::Agents::Tools::Native::EmitirSeguroGarantia do
   it 'contragarantia a assinar, pessoa, exigência a conferir ou cotação em análise: é com a equipe, sem chamar a Akad', :aggregate_failures do
     pedidos = stub_akad
     [{ garantia: { contragarantia: true } }, { garantia: { pessoa: true } }, { garantia: { exigencia: true } },
-     { garantia: { sem_a_vara: true } }, { pendente: true }].each_with_index do |caso, indice|
+     { garantia: { modalidade: 'civel' } }, { pendente: true }].each_with_index do |caso, indice|
       cotacao_de_garantia(conversa, agente, numero: "n#{indice}", chave_da_garantia: "c#{indice}", **caso)
 
       expect(emitir(numero_da_minuta: "n#{indice}")).to eq(described_class::TEXTO_DA_EQUIPE)

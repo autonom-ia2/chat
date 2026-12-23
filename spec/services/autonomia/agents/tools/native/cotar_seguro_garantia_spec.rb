@@ -572,6 +572,9 @@ RSpec.describe Autonomia::Agents::Tools::Native::CotarSeguroGarantia do
       expect(cotar).to eq(described_class::TEXTO_EM_ANALISE)
       expect(turno.cartoes).to be_empty
       expect(notas.sole).to include(AkadGarantia::MINUTA)
+
+      cotar(judicial('civel'), entrega: novo_turno)
+      expect(notas).to include(a_string_including('1ª Vara de Execuções Fiscais de São Paulo'))
     end
 
     it 'cada dado que falta ou não confere é pedido pelo nome, sem chamar nada', :aggregate_failures do

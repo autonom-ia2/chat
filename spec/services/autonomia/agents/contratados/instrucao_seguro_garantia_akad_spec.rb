@@ -75,7 +75,7 @@ RSpec.describe Autonomia::Agents::Contratados::Instrucao do
   it 'num processo, pede o número inteiro e a vara, e deixa a segunda garantia com a equipe', :aggregate_failures do
     expect(texto).to include('com os 20 dígitos', 'também a vara, com a cidade', '**Um processo, uma garantia.**',
                              'o número é o do processo administrativo do débito', 'a equipe acerta a vara antes de emitir')
-    expect(voz).to include('o nome de quem recebe a garantia e a vara vão na apólice', 'no cível, o rascunho sai sem a vara')
+    expect(voz).to include('o nome de quem recebe a garantia e a vara vão na apólice', 'no lugar da vara: não cote de novo')
   end
 
   # #3998: o contrato começado vai com o caso montado, a empresa do documento é confirmada antes de cotar, e depois de passar o agente

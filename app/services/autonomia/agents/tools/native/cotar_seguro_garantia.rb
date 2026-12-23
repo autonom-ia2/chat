@@ -191,11 +191,11 @@ class Autonomia::Agents::Tools::Native::CotarSeguroGarantia < Autonomia::Agents:
   def responder(feita)
     return if feita.nil?
 
+    nota_da_vara(feita, garantia['tribunal'])
     if feita.cotacao['pendente']
       nota('cotacao_em_analise', feita.id, numero: feita.cotacao['numero'])
       return recusar('garantia_em_analise', TEXTO_EM_ANALISE)
     end
-    nota('civel_sem_a_vara', feita.id, numero: feita.cotacao['numero'], vara: garantia['tribunal']) if feita.cotacao.dig('garantia', 'sem_a_vara')
     tem_minuta = Minuta.garantir(cliente, feita)
     JSON.generate(SeguroGarantia::ResumoDaGarantia.da_cotacao(feita, fuso).merge(entrega(feita, tem_minuta), avisos(feita)).compact)
   end
@@ -212,7 +212,7 @@ class Autonomia::Agents::Tools::Native::CotarSeguroGarantia < Autonomia::Agents:
   # garantia, maior, para assinar o contrato: o aviso vai em toda cotação dela, não só quando o agente lembra (#3991).
   def avisos(feita)
     garantia = feita.cotacao['garantia']
-    { emissao: ('precisa_da_equipe' if garantia.values_at(*SeguroGarantia::ResumoDaGarantia::COM_A_EQUIPE).any? ||
+    { emissao: ('precisa_da_equipe' if SeguroGarantia::ResumoDaGarantia.com_a_equipe?(garantia) ||
                                        SeguroGarantia::UmaPorProcesso.com_a_equipe?(feita)),
       prazo_minimo_de_90_dias: (true if garantia['estendida']),
       se_ganhar_pede_outra_garantia: (true if garantia['modalidade'] == 'licitante') }

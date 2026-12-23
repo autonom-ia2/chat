@@ -87,7 +87,7 @@ class Autonomia::Agents::Tools::Native::EmitirSeguroGarantia < Autonomia::Agents
   end
 
   def com_a_equipe?
-    cotacao.cotacao['garantia'].to_h.values_at(*SeguroGarantia::ResumoDaGarantia::COM_A_EQUIPE).any? ||
+    SeguroGarantia::ResumoDaGarantia.com_a_equipe?(cotacao.cotacao['garantia'].to_h) ||
       SeguroGarantia::CotacaoDaGarantia.trocada?(cotacao) || SeguroGarantia::UmaPorProcesso.com_a_equipe?(cotacao)
   end
 

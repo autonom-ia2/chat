@@ -77,7 +77,7 @@ module Autonomia::Agents::Tools::Native::SeguroGarantia::ParametrosDaGarantia
     opcional('cda', 'string', 'Nas fiscais: o número da certidão de dívida ativa (CDA); várias, separadas por vírgula. Na execução fiscal ' \
                               'é exigido; na antecipatória, vai se o débito já foi inscrito.'),
     opcional('tributo', 'string', 'Só nas fiscais: o tributo discutido (ICMS, IPI, IRPJ...).'),
-    opcional('auto_de_infracao', 'string', 'Só na fiscal antecipatória, se houver: o número do auto de infração.'),
+    opcional('auto_de_infracao', 'string', 'Só na fiscal antecipatória, se houver: o número do auto de infração; vários, separados por vírgula.'),
     opcional('outra_garantia', 'string', 'Só quando há mais de uma garantia para este mesmo número: o que diferencia esta (lote 2, ' \
                                          'aditivo 1), igual em todas as cotações dela. Com uma só, null.')
   ].freeze
