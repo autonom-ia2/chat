@@ -217,6 +217,20 @@ RSpec.describe 'Guia da Plataforma — pergunta em segundo plano', type: :reques
       expect(Autonomia::Guide::Conversa.where(user: admin).sole.turnos.count).to eq(1)
     end
 
+    # As duas idas chegam juntas: a segunda já leu o turno quando a primeira o encaminhou.
+    it 'ao mesmo tempo, a mensagem entra uma vez no trabalho em curso', :aggregate_failures do
+      pedido = perguntar(admin)
+      conversa = Autonomia::Guide::Turno.find_by(pedido_id: pedido).conversa
+      Autonomia::Guide::Turno.abrir(conversa: conversa, pedido_id: id_da_tela, pergunta: 'pare', tela: 'home')
+
+      destinos = Array.new(2) do
+        Autonomia::Guide::Encaminhamento.encaminhar(id_da_tela, conversa: conversa, junto_de: '', pergunta: { 'mensagem' => 'pare' }, procurar: true)
+      end
+
+      expect(destinos).to eq([pedido, pedido])
+      expect(Autonomia::Guide::Pedido.juntas(pedido).pluck('texto')).to eq(['pare'])
+    end
+
     it 'a ida que parou antes da fila termina na segunda', :aggregate_failures do
       allow(Autonomia::Guide::ChatJob).to receive(:enfileirar).and_raise(Redis::CannotConnectError)
       mandar

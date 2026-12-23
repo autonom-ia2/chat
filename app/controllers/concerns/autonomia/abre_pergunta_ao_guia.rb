@@ -43,18 +43,13 @@ module Autonomia::AbrePerguntaAoGuia
     ::Autonomia::Guide::Turno.de(Current.account, Current.user).find_by(pedido_id: pedido_da_tela) if pedido_da_tela
   end
 
-  # O pedido já existe: a tela segue esperando por ele. Se a primeira ida parou antes da fila, ela termina aqui.
+  # O pedido já existe: a tela segue esperando por ele. Se a primeira ida parou antes da fila, ela termina aqui; quem
+  # sabe se parou é o `Encaminhamento`, com a conversa travada.
   def receber_de_novo(turno)
     pedido = turno.pedido_id
-    return aceitar(pedido, turno.conversa, turno.junto_de) unless parou_no_caminho?(turno)
+    sem_resposta = turno.pendente? || turno.status == ::Autonomia::Guide::Turno::FALHOU
+    return aceitar(pedido, turno.conversa, turno.junto_de) unless sem_resposta
 
-    ::Autonomia::Guide::Turno.reabrir(pedido)
     encaminhar(pedido, turno.conversa, turno.conversa.historico(exceto: pedido))
-  end
-
-  # Sem resposta, e ninguém vai trabalhar nele: nem o vigia o conhece, nem a tela tem um desfecho para buscar.
-  def parou_no_caminho?(turno)
-    (turno.pendente? || turno.status == ::Autonomia::Guide::Turno::FALHOU) &&
-      !::Autonomia::Guide::Retomada.aberto?(turno.pedido_id) && !::Autonomia::Guide::Pedido.encerrado?(turno.pedido_id)
   end
 end

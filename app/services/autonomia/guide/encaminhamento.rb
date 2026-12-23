@@ -19,9 +19,22 @@ module Autonomia::Guide::Encaminhamento
   # `procurar`: a tela sabe acompanhar um pedido que ela não pediu para juntar. A aba aberta antes do deploy não sabe.
   def encaminhar(pedido, conversa:, junto_de:, pergunta:, procurar: false)
     um_de_cada_vez(conversa) do
-      candidatos = [junto_de, (em_curso(conversa, pedido) if procurar && pergunta['arquivos'].blank?)].compact_blank.uniq
-      candidatos.find { |candidato| junto?(pedido, conversa, candidato, pergunta['mensagem']) } || abrir(pedido, conversa, pergunta)
+      turno = ::Autonomia::Guide::Turno.find_by(pedido_id: pedido)
+      next turno&.junto_de if ja_encaminhado?(pedido, turno)
+
+      ::Autonomia::Guide::Turno.reabrir(pedido) if turno&.status == ::Autonomia::Guide::Turno::FALHOU
+      outro = em_curso(conversa, pedido) if procurar && pergunta['arquivos'].blank?
+      juntar_a_um([junto_de, outro].compact_blank.uniq, pedido, conversa, pergunta) || abrir(pedido, conversa, pergunta)
     end
+  end
+
+  def juntar_a_um(candidatos, pedido, conversa, pergunta)
+    candidatos.find { |candidato| junto?(pedido, conversa, candidato, pergunta['mensagem']) }
+  end
+
+  # A mesma pergunta mandada duas vezes ao mesmo tempo (#4083): a segunda, já com a trava, vê que a primeira resolveu.
+  def ja_encaminhado?(pedido, turno)
+    turno&.junto_de.present? || ::Autonomia::Guide::Retomada.aberto?(pedido) || ::Autonomia::Guide::Pedido.encerrado?(pedido)
   end
 
   # -> nil: a pergunta tem pedido próprio.

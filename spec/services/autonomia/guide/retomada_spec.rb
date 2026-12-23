@@ -140,6 +140,25 @@ RSpec.describe Autonomia::Guide::Retomada do
       expect(lido).to include('status' => 'done', 'text' => 'Criei.', 'seguinte' => nova, 'tardias' => [nova])
     end
 
+    # O que a pessoa escreve entre as duas tentativas entra na pergunta que já anda, em vez de abrir outro Guia.
+    it 'a mensagem escrita durante a queda entra na pergunta seguinte que já anda', :aggregate_failures do
+      primeira, segunda = Array.new(2) { SecureRandom.uuid }
+      escrever = lambda do |nova, texto|
+        Autonomia::Guide::Turno.abrir(conversa: conversa, pedido_id: nova, pergunta: texto, tela: 'home')
+        Autonomia::Guide::Pedido.acrescentar(pedido, account: conta, user: admin, nova: nova, mensagem: texto)
+      end
+      guia { escrever.call(primeira, 'e mais uma') }
+      allow(Autonomia::Guide::Pedido).to receive(:concluir).and_raise(Interrupt)
+      expect { rodar }.to raise_error(Interrupt)
+      allow(Autonomia::Guide::Pedido).to receive(:concluir).and_call_original
+      escrever.call(segunda, 'chama de Ouro')
+
+      expect { rodar }.not_to have_enqueued_job(Autonomia::Guide::ChatJob)
+
+      expect(lido).to include('seguinte' => primeira, 'tardias' => [primeira, segunda])
+      expect(Autonomia::Guide::Pedido.juntas(primeira).pluck('texto')).to eq(['chama de Ouro'])
+    end
+
     it 'a tela não descarta o andamento da retomada como antigo' do
       Autonomia::Guide::Pedido.anotar_andamento(pedido, { 'rodada' => 4, 'texto' => 'Você' })
 
@@ -164,6 +183,15 @@ RSpec.describe Autonomia::Guide::Retomada do
       expect(conta.labels.count).to eq(0)
       expect(lido['status']).to eq('pending')
       expect(turno.reload.status).to eq('pending')
+    end
+
+    it 'sem o Redis para dizer de quem é a vez, a ação não roda' do
+      described_class.com_vez(pedido) do
+        allow(Redis::Alfred).to receive(:get).and_raise(Redis::CannotConnectError)
+        expect { described_class.conferir_vez! }.to raise_error(Redis::CannotConnectError)
+        expect { described_class.conferir_vez_do_desfecho! }.not_to raise_error
+        allow(Redis::Alfred).to receive(:get).and_call_original
+      end
     end
 
     it 'não renova nem solta a vez de quem assumiu', :aggregate_failures do
@@ -219,6 +247,13 @@ RSpec.describe Autonomia::Guide::Retomada do
     it 'conhece o pedido que chegou da versão de antes do deploy' do
       cair_no_meio
 
+      expect(described_class.aberto?(pedido)).to be(true)
+    end
+
+    it 'a fila que não aceitou o job não perde a pergunta', :aggregate_failures do
+      allow(Autonomia::Guide::ChatJob).to receive(:perform_later).and_raise(Redis::CannotConnectError)
+
+      expect { Autonomia::Guide::ChatJob.enfileirar(pedido, pergunta) }.not_to raise_error
       expect(described_class.aberto?(pedido)).to be(true)
     end
 

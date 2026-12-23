@@ -61,7 +61,8 @@ module Autonomia::Guide::Retomada
     Redis::Alfred.delete_if_equals(chave(id, :vez), dono) if dono
   end
 
-  # Chamado antes de cada ação na conta e antes de gravar o desfecho. Fora de um pedido (bateria, specs), não há vez.
+  # Chamado antes de cada ação na conta. Fora de um pedido (bateria, specs), não há vez. Com o Redis fora, o erro sobe e a
+  # ação não roda: sem saber quem tem a vez, não se mexe na conta.
   # `throw`, e não exceção: ninguém no caminho pode tratar isto como erro da ferramenta e seguir adiante.
   def conferir_vez!
     id, dono = Thread.current[NA_THREAD]
@@ -69,8 +70,12 @@ module Autonomia::Guide::Retomada
 
     Rails.logger.warn("[autonomia][guide][retomada] perdeu a vez pedido=#{id}")
     throw :perdeu_a_vez
+  end
+
+  # Antes de gravar o desfecho. Com o Redis fora, segue: a resposta que já existe não se perde por isso.
+  def conferir_vez_do_desfecho!
+    conferir_vez!
   rescue Redis::BaseError
-    # Sem o Redis não dá para saber; a resposta que já existe não se perde por isso.
     nil
   end
 
