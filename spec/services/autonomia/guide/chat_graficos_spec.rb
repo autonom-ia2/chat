@@ -70,6 +70,16 @@ RSpec.describe Autonomia::Guide::Chat do
     end
   end
 
+  # #4082 — medir não muda a resposta: com e sem registro o resultado é o mesmo.
+  it 'mede cada etapa do preparo quando há registro, sem mudar a resposta', :aggregate_failures do
+    registro = Autonomia::Guide::Registro.new
+
+    expect(responder('A Ana resolveu mais.', registro: registro)).to eq(responder('A Ana resolveu mais.'))
+    expect(registro.diagnostico['tempos'].keys).to contain_exactly(
+      'agente_ms', 'diagnostico_ms', 'tela_ms', 'catalogo_ms', 'reescrita_ms', 'anexos_ms', 'resposta_ms'
+    )
+  end
+
   describe 'conferência de números' do
     let(:registro) { Autonomia::Guide::Registro.new }
     let(:saida) { { relatorio: 'ranking', linhas: [{ nome: 'Ana Souza', id: 3, valor: 128 }, { nome: 'Bruno', id: 4, valor: 97 }] }.to_json }

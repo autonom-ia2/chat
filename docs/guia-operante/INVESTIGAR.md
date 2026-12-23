@@ -5,7 +5,11 @@
 Cada pergunta ao Guia vira um **turno** guardado na conversa da pessoa (`autonomia_guide_turns`), com
 a pergunta, a resposta e um **diagnóstico** do pedido: o que o Guia chamou, com quais argumentos
 seguros, quanto tempo cada chamada levou, os fluxos da base que ele usou, a confiança, se a resposta
-foi retida, quantas idas ao modelo, quanto custou e, se falhou, a classe do erro.
+foi retida, quantas idas ao modelo, quanto custou, o tempo de cada etapa e, se falhou, a classe do erro.
+
+O tempo fica em `diagnostico['tempos']` (fila, preparo, cada ida ao modelo e ferramentas; os campos estão
+explicados em `app/services/autonomia/guide/tempos.rb`). Cada item de `chamadas` diz em `ida` qual ida ao
+modelo pediu aquela ferramenta.
 
 O diagnóstico **não** guarda instrução, catálogo, trecho da base, o conteúdo do que foi lido nem o
 valor que a pessoa mandou gravar. Dos argumentos de cada ferramenta só ficam os que ela declara
