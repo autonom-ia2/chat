@@ -28,7 +28,7 @@ class Onboarding::Montagem::Retrato
 
   def montado
     conta = Onboarding::Montagem::Montador.montado(@account)
-    { ramo: proposta['ramo'], funil: funil(conta.funil), etiquetas: etiquetas(conta.etiquetas), horario: proposta['horario'],
+    { ramo: proposta['ramo'], funil: funil(conta.funil), etiquetas: etiquetas, horario: proposta['horario'],
       agente: conta.agente && { id: conta.agente.id, nome: conta.agente.name } }
   end
 
@@ -38,12 +38,12 @@ class Onboarding::Montagem::Retrato
     { id: funil.id, nome: funil.name, etapas: funil.stages.order(:position, :id).pluck(:name), exemplo: proposta.dig('funil', 'exemplo') }
   end
 
-  # Com a mensagem de exemplo, quando foi o Guia que criou.
-  def etiquetas(etiquetas)
-    exemplos = Array(proposta['etiquetas']).index_by { |dados| Onboarding::Montagem::Montador.titulo(dados['nome']) }
-    etiquetas.map do |etiqueta|
-      dados = exemplos[etiqueta.title].to_h
-      { id: etiqueta.id, nome: dados['nome'] || etiqueta.title, cor: etiqueta.color, exemplo: dados['exemplo'] }.compact
+  # As que o Guia propôs e existem na conta, com a mensagem de exemplo.
+  def etiquetas
+    da_conta = @account.labels.index_by(&:title)
+    Array(proposta['etiquetas']).filter_map do |dados|
+      etiqueta = da_conta[Onboarding::Montagem::Montador.titulo(dados['nome'])]
+      { id: etiqueta.id, nome: dados['nome'], cor: etiqueta.color, exemplo: dados['exemplo'] } if etiqueta
     end
   end
 end

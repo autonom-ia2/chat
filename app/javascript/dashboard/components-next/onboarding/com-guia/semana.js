@@ -28,9 +28,11 @@ export const linhasDaSemana = dias =>
 export const barra = ({ fechado, abre, fecha }) => {
   if (fechado) return { left: '0%', width: '0%' };
   const inicio = minutos(abre);
+  // Quem fecha de madrugada vai até o fim do dia.
+  const fim = minutos(fecha) > inicio ? minutos(fecha) : DIA_INTEIRO;
   return {
     left: `${(inicio / DIA_INTEIRO) * 100}%`,
-    width: `${((minutos(fecha) - inicio) / DIA_INTEIRO) * 100}%`,
+    width: `${((fim - inicio) / DIA_INTEIRO) * 100}%`,
   };
 };
 

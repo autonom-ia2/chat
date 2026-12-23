@@ -59,21 +59,25 @@
       },
       "LENDO": {
         "TITULO": "Procurando a sua empresa",
-        "TEXTO": "Leva alguns segundos."
+        "TEXTO": "Leva alguns segundos.",
+        "FALA_DEPOIS": "Entendi. Um instante."
       },
       "EMPRESA": {
         "FALA": "Oi, {nome}! Eu sou o Guia. Vou montar tudo para você.",
         "RAMO_E_LUGAR": "{ramo} em {lugar}",
         "DO_SITE": "Vi no seu site",
         "DO_CNPJ": "Conferi no CNPJ",
-        "NAO_E": "Não é a minha empresa"
+        "NAO_E": "Não é a minha empresa",
+        "FALA_DEPOIS": "Entendi. Vou montar tudo para você."
       },
       "DUVIDA": {
         "TITULO": "Qual é a sua empresa?",
         "FALA": "Oi, {nome}! Achei mais de uma. Qual é a sua?",
-        "FALA_UMA": "Oi, {nome}! É esta a sua empresa?",
+        "FALA_UMA": "Oi, {nome}! Achei esta empresa.",
         "NENHUMA": "Nenhuma destas",
-        "NENHUMA_TEXTO": "Me conte qual é"
+        "NENHUMA_TEXTO": "Me conte qual é",
+        "TITULO_UMA": "É esta a sua empresa?",
+        "NENHUMA_UMA": "Não é esta"
       },
       "NADA": {
         "TITULO": "O que a sua empresa faz?",
@@ -108,8 +112,7 @@
       "AGENTE": {
         "FALA": "Conheça {agente}. Eu faço o cliente, e {agente} responde.",
         "CLIENTE": "Guia, como cliente",
-        "ESCREVENDO": "Escrevendo",
-        "ATENDE": "Atendimento de {empresa}"
+        "ESCREVENDO": "Escrevendo"
       },
       "MONTADO": {
         "TITULO": "Sua empresa está montada",
@@ -120,7 +123,8 @@
         "ENSAIOU": "Já ensaiou",
         "PRONTO": "Pronto para ligar",
         "CONECTAR": "Conectar o WhatsApp",
-        "REVER": "Quer mudar alguma coisa aqui? É só falar."
+        "REVER": "Quer mudar alguma coisa aqui? É só falar.",
+        "FALA_DE_VOLTA": "Que bom te ver de novo, {nome}! Guardei tudo. Falta conectar o WhatsApp."
       },
       "DIAS_NO_MEIO": {
         "0": "domingo",

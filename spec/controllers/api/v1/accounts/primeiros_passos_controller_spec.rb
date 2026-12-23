@@ -92,6 +92,45 @@ RSpec.describe 'Primeiros passos com o Guia', type: :request do
     expect(account.crm_pipelines).to be_empty
   end
 
+  it 'quem volta, ou perde a rede, não monta de novo por cima' do
+    descoberta(:clara, achada)
+    etapa('empresa')
+    montada = etapa('montar')
+    descoberta(:nada)
+
+    expect(etapa('empresa')).to include('situacao' => 'clara')
+    allow(Onboarding::Montagem::Proposta).to receive(:new).and_raise('não era para propor de novo')
+    expect(etapa('montar')).to eq(montada)
+  end
+
+  it '"não é a minha empresa" vale mesmo se a pessoa sair em seguida' do
+    descoberta(:clara, achada)
+    etapa('empresa')
+    etapa('montar')
+
+    delete base, headers: admin.create_new_auth_token, as: :json
+    expect(response).to have_http_status(:ok)
+
+    get base, headers: admin.create_new_auth_token, as: :json
+    expect(response.parsed_body).to eq('empresa' => nil, 'montado' => nil)
+    expect(etapa('empresa')).to eq('situacao' => 'nada', 'achadas' => [])
+  end
+
+  it 'depois de "nenhuma destas", o que ela conta não é comparado com as recusadas' do
+    descoberta(:duvida, achada.candidata, achada.candidata)
+    etapa('empresa')
+    delete base, headers: admin.create_new_auth_token, as: :json
+    allow(Onboarding::Montagem::Escolha).to receive(:new).and_raise('não era para comparar')
+
+    expect(etapa('empresa', conta: 'Loja de pneus em Curitiba')).to include('situacao' => 'clara')
+  end
+
+  it 'empresa sem nome para mostrar usa o da conta' do
+    descoberta(:clara, Onboarding::Empresa::Achada.new(cidade: 'Curitiba', uf: 'PR'))
+
+    expect(etapa('empresa')['achadas'].sole).to include('nome' => 'Pneus Sul')
+  end
+
   it 'recusa etapa que não existe' do
     post base, params: { etapa: 'apagar' }, headers: admin.create_new_auth_token, as: :json
 

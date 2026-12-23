@@ -29,6 +29,9 @@ const gravador = ref(null);
 const voz = ref('parada');
 const semVoz = ref(false);
 
+// Está com o campo na mão. Mandou, soltou.
+const mexendo = ref(false);
+
 const temTexto = computed(() => Boolean(mensagem.value.trim()));
 const podeGravar =
   typeof window.MediaRecorder !== 'undefined' &&
@@ -46,13 +49,16 @@ const focar = async () => {
 
 const dizer = conteudo => {
   semVoz.value = false;
+  mexendo.value = false;
   emit('falar', conteudo);
 };
 
 const enviar = () => {
   if (!temTexto.value || props.ocupado) return;
-  dizer(mensagem.value.trim());
+  const conteudo = mensagem.value.trim();
   mensagem.value = '';
+  voz.value = 'parada';
+  dizer(conteudo);
 };
 
 // Sem microfone, com a permissão negada ou com a transcrição fora: ela escreve.
@@ -107,7 +113,14 @@ watch(
   }
 );
 
-defineExpose({ focar });
+const pegouOCampo = () => {
+  mexendo.value = true;
+  emit('mexeu');
+};
+
+const ocupada = () => mexendo.value || temTexto.value || voz.value !== 'parada';
+
+defineExpose({ focar, ocupada });
 
 const REDONDO =
   'grid size-12 shrink-0 place-items-center rounded-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-n-brand disabled:opacity-50';
@@ -116,7 +129,7 @@ const REDONDO =
 <template>
   <section
     :aria-label="texto('GUIA')"
-    class="z-[3] w-full shrink-0 rounded-t-3xl border-t border-n-weak bg-n-solid-1 p-4 shadow-[0_-8px_32px_rgba(16,24,40,0.1)] md:mx-auto md:mb-8 md:w-[calc(100%-4rem)] md:max-w-[50rem] md:rounded-3xl md:border md:p-6 md:shadow-[0_16px_48px_rgba(16,24,40,0.12)] md:baixa:mb-4 md:baixa:grid md:baixa:max-w-[57.5rem] md:baixa:grid-cols-[1fr_21.25rem] md:baixa:items-start md:baixa:gap-x-6 md:baixa:py-4"
+    class="z-[3] w-full shrink-0 rounded-t-3xl border-t border-n-weak bg-n-solid-1 p-4 dark:border-n-strong dark:bg-n-solid-2 shadow-[0_-8px_32px_rgba(16,24,40,0.1)] md:mx-auto md:mb-8 md:w-[calc(100%-4rem)] md:max-w-[50rem] md:rounded-3xl md:border md:p-6 md:shadow-[0_16px_48px_rgba(16,24,40,0.12)] md:baixa:mb-4 md:baixa:grid md:baixa:max-w-[57.5rem] md:baixa:grid-cols-[1fr_21.25rem] md:baixa:items-start md:baixa:gap-x-6 md:baixa:py-4"
   >
     <header
       class="flex h-7 items-center gap-2 text-[0.9375rem] text-n-slate-11 md:baixa:col-span-2"
@@ -143,7 +156,7 @@ const REDONDO =
       <button
         v-if="podeSozinha"
         type="button"
-        class="-my-2 ms-auto min-h-11 shrink-0 font-medium hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-brand"
+        class="-my-2 ms-auto min-h-11 shrink-0 px-0 text-[0.9375rem] font-medium hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-brand"
         @click="emit('sozinha')"
       >
         {{ texto('FAZER_SOZINHO') }}
@@ -168,11 +181,12 @@ const REDONDO =
       </p>
     </div>
 
-    <div class="mt-4 grid gap-4 md:baixa:mt-2 md:baixa:gap-2">
+    <div class="relative mt-4 grid gap-4 md:baixa:mt-2">
       <slot />
       <div
         v-if="voz !== 'parada'"
         class="flex h-12 items-center gap-3"
+        :class="{ 'invisible absolute inset-x-0 bottom-0': voz === 'pedindo' }"
         data-gravacao
       >
         <button
@@ -214,7 +228,11 @@ const REDONDO =
           />
         </button>
       </div>
-      <form v-else class="flex gap-3" @submit.prevent="enviar">
+      <form
+        v-if="voz === 'parada' || voz === 'pedindo'"
+        class="flex gap-3"
+        @submit.prevent="enviar"
+      >
         <input
           ref="campo"
           v-model="mensagem"
@@ -223,7 +241,9 @@ const REDONDO =
           :aria-label="texto('CAMPO')"
           :placeholder="texto('CAMPO')"
           class="reset-base !mb-0 h-12 min-w-0 flex-1 rounded-xl border border-solid border-n-slate-7 bg-n-solid-1 px-4 text-base text-n-slate-12 placeholder:text-n-slate-11 focus:border-n-brand focus:outline-none focus:ring-1 focus:ring-n-brand"
-          @focus="emit('mexeu')"
+          @focus="pegouOCampo"
+          @input="mexendo = true"
+          @blur="mexendo = false"
         />
         <button
           v-if="temTexto"
@@ -239,12 +259,20 @@ const REDONDO =
           v-else
           type="button"
           :aria-label="texto('FALAR')"
-          :disabled="ocupado"
+          :disabled="ocupado || voz === 'pedindo'"
           :class="REDONDO"
           class="border border-solid border-n-slate-7 bg-n-solid-1 text-n-slate-12 hover:bg-n-slate-3"
           @click="gravar"
         >
-          <span class="i-lucide-mic size-5" aria-hidden="true" />
+          <span
+            class="size-5"
+            :class="
+              voz === 'pedindo'
+                ? 'i-lucide-loader-circle motion-safe:animate-spin'
+                : 'i-lucide-mic'
+            "
+            aria-hidden="true"
+          />
         </button>
       </form>
     </div>

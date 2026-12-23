@@ -7,8 +7,18 @@ RSpec.describe Onboarding::Montagem::Montador do
   let(:empresa) { { 'nome' => 'Pneus Sul', 'cidade' => 'Curitiba', 'uf' => 'PR' } }
   let(:proposta) { Onboarding::Montagem::Proposta.padrao(empresa) }
 
-  def montar(com = proposta)
-    described_class.new(account: account, user: user, empresa: empresa, proposta: com).perform
+  def montar(com = proposta, antes: nil)
+    described_class.new(account: account, user: user, empresa: empresa, proposta: com, antes: antes).perform
+    Onboarding::Montagem::Ficha.new(account).guardar_proposta(com)
+    described_class.montado(account)
+  end
+
+  # O pedido da pessoa em cima da conta como ela está.
+  def corrigir
+    antes = Onboarding::Montagem::Atual.de(account)
+    nova = antes.deep_dup
+    yield nova
+    montar(nova, antes: antes)
   end
 
   it 'cria o funil, as etiquetas e o agente em rascunho, com o horário na instrução' do
@@ -24,25 +34,48 @@ RSpec.describe Onboarding::Montagem::Montador do
   it 'a correção muda o que está montado, sem criar outro' do
     antes = montar
     primeira = antes.funil.stages.order(:position).first
-    nova = proposta.deep_dup
-    nova['funil']['etapas'] = [{ 'nome' => 'Pediu preço', 'quando' => 'x' }, *nova['funil']['etapas'].drop(2)]
-    nova['etiquetas'] = [{ 'nome' => 'Pneu novo', 'quando' => 'Quer comprar pneu', 'exemplo' => 'Tem?' }]
-    nova['agente']['nome'] = 'Lu'
 
-    depois = montar(nova)
+    depois = corrigir do |nova|
+      nova['funil']['etapas'] = [{ 'nome' => 'Pediu preço', 'quando' => 'x' }, *nova['funil']['etapas'].drop(2)]
+      nova['etiquetas'] = [{ 'nome' => 'Pneu novo', 'quando' => 'Quer comprar pneu', 'exemplo' => 'Tem?' }]
+      nova['agente']['nome'] = 'Lu'
+    end
 
     expect(depois.funil.id).to eq(antes.funil.id)
     expect(primeira.reload.name).to eq('Pediu preço')
     expect(depois.funil.stages.count).to eq(3)
     expect(account.labels.pluck(:title)).to eq(['pneu-novo'])
     expect(depois.agente).to have_attributes(id: antes.agente.id, name: 'Lu')
+    expect(depois.agente.instruction).to include('Lu')
+  end
+
+  it 'a correção não desfaz o que a pessoa ajustou nas outras telas' do
+    montado = montar
+    montado.funil.stages.order(:position).last.update!(name: 'Fechado')
+    montado.funil.stages.create!(account: account, name: 'Pós-venda', position: 9)
+    montado.agente.update!(instruction: "#{montado.agente.instruction}\nOfereça o alinhamento.")
+    account.labels.first.update!(title: 'outro-nome')
+
+    depois = corrigir { |nova| nova['horario']['dias'].last.merge!('fechado' => false, 'abre' => '08:00', 'fecha' => '13:00') }
+
+    expect(depois.funil.stages.order(:position).pluck(:name).last(2)).to eq(%w[Fechado Pós-venda])
+    expect(depois.agente.instruction).to include('Ofereça o alinhamento.', '08:00', '13:00')
+    expect(account.labels.pluck(:title)).to include('outro-nome')
+  end
+
+  it 'a etapa com automação não sai com a correção' do
+    ultima = montar.funil.stages.order(:position).last
+    ultima.stage_automations.create!(account: account, pipeline: ultima.pipeline, name: 'Avisar a equipe')
+
+    corrigir { |nova| nova['funil']['etapas'].pop }
+
+    expect(ultima.reload.stage_automations.count).to eq(1)
   end
 
   it 'não mexe no que a conta já tinha' do
-    minha = account.labels.create!(title: described_class.titulo(proposta['etiquetas'].first['nome']), color: '#000000', show_on_sidebar: true)
+    minha = account.labels.create!(title: 'minha', color: '#000000', show_on_sidebar: true)
     funil = account.crm_pipelines.create!(name: 'O meu funil')
     montar
-    montar(proposta.merge('etiquetas' => []))
 
     expect(account.crm_pipelines.sole).to have_attributes(id: funil.id, name: 'O meu funil')
     expect(account.labels.sole.id).to eq(minha.id)

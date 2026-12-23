@@ -4,8 +4,8 @@
 #   Proposta.new(account:, empresa:).perform            # => a proposta inteira
 #   Proposta.new(account:, empresa:, atual:).corrigir('Sábado vai até uma da tarde')
 #
-# A empresa nunca fica sem proposta: sem IA ou com resposta que não serve, vale a de todas (`padrao`), e a correção
-# devolve a que já estava, com `mudou: false`.
+# A empresa nunca fica sem proposta: sem IA, vale a de todas (`padrao`), e a correção devolve a que já estava, com
+# `mudou: false`. A parte que veio sem servir (um horário ilegível) é a única trocada; o resto continua sendo o da empresa.
 class Onboarding::Montagem::Proposta
   FEATURE = 'primeiros_passos'.freeze
   MODELO = Crm::Ai::Config::MODEL_CLASSIFY
@@ -13,7 +13,10 @@ class Onboarding::Montagem::Proposta
   DIAS = (0..6)
   CORES = %w[#2781F6 #E5484D #30A46C #F5A623 #8E4EC6].freeze
   ETAPAS = (3..5)
-  ETIQUETAS = (2..4)
+  ETIQUETAS = 4
+  # Quando é ela que pede, vale o que ela pedir.
+  ETAPAS_A_PEDIDO = (2..12)
+  ETIQUETAS_A_PEDIDO = 12
   NOME_MAXIMO = 40
   FALHAS = [Crm::Ai::ResponsesClient::Error, JSON::ParserError, KeyError, *Crm::Ai::ResponsesClient::NETWORK_ERRORS,
             OpenSSL::SSL::SSLError].freeze
@@ -60,15 +63,16 @@ class Onboarding::Montagem::Proposta
       até 3 palavras. A última é o resultado que o dono comemora. `venda` é false só quando não há nada a vender.
     - etiquetas: de 2 a 4 assuntos que esse negócio recebe todo dia, um deles o caso urgente do ramo. Até 2 palavras.
     - horario: os 7 dias. Com o horário escrito no site, copie e marque do_site. Sem ele, use o costume do ramo e do_site
-      false.
+      false. Quem fecha depois da meia-noite: 'fecha' é a hora da madrugada (abre 18:00, fecha 01:00).
     - agente: um primeiro nome de pessoa, curto. `sobre` só traz o que está em `empresa`; não invente preço, prazo,
       produto, endereço nem promessa.
     - perguntas: exatamente 2, curtas, na ordem de uma conversa de cliente. A segunda continua a primeira. Que dê para
       responder sem saber preço.
 
     Com `pedido`, a pessoa está falando com você: devolva a proposta `atual` inteira, só com o que ela pediu mudado, e
-    diga em `fala` o que fez. Se for uma pergunta, responda em `fala` e não mude nada. Se ela pedir algo fora do que está
-    aqui, diga em `fala` que vocês veem isso assim que terminar, e não mude nada.
+    diga em `fala` o que fez. Os limites de quantidade acima não valem para o que ela pedir: de 2 a 12 etapas. Se for uma
+    pergunta, responda em `fala` e não mude nada. Se ela pedir algo fora do que está aqui, diga em `fala` que vocês veem
+    isso assim que terminar, e não mude nada.
   TEXTO
 
   # O texto que a pessoa escreveu não tem por que ser maior que isto.
@@ -113,17 +117,19 @@ class Onboarding::Montagem::Proposta
   end
 
   def perform
-    conferida(perguntar) || self.class.padrao(@empresa)
+    conferida(perguntar)
   rescue *FALHAS => e
     registrar(e)
     self.class.padrao(@empresa)
   end
 
-  # -> { 'proposta' =>, 'fala' =>, 'mudou' =>, 'outra_empresa' => }. `fala` nil: a IA não respondeu.
+  # -> { 'proposta' =>, 'fala' =>, 'mudou' =>, 'outra_empresa' => }. `fala` nil: não deu, e a tela pede de novo. Vale também
+  # quando a IA diz que mudou e nada mudou.
   def corrigir(pedido)
     resposta = perguntar(pedido.to_s.strip.first(PEDIDO_MAXIMO))
-    nova = conferida(resposta) if resposta['mudou']
-    { 'proposta' => nova || @atual, 'fala' => resposta['fala'].presence, 'mudou' => nova.present?,
+    nova = resposta['mudou'] ? conferida(resposta) : @atual
+    mudou = nova != @atual
+    { 'proposta' => nova, 'fala' => (resposta['fala'].presence if mudou || !resposta['mudou']), 'mudou' => mudou,
       'outra_empresa' => resposta['outra_empresa'] == true }
   rescue *FALHAS => e
     registrar(e)
@@ -142,24 +148,38 @@ class Onboarding::Montagem::Proposta
     { idioma: @account.locale, empresa: empresa.compact, atual: @atual, pedido: pedido }.compact
   end
 
-  # A proposta que dá para gravar, ou nil. O schema garante a forma; aqui, as quantidades e as horas.
+  # A proposta que dá para gravar. O schema garante a forma; aqui, as quantidades, os nomes e as horas.
   def conferida(resposta)
+    base = @atual || self.class.padrao(@empresa)
     proposta = resposta.slice('ramo', 'funil', 'etiquetas', 'horario', 'agente', 'perguntas').deep_dup
-    proposta['funil']['etapas'] = nomeadas(proposta['funil']['etapas']).first(ETAPAS.max)
-    proposta['etiquetas'] = nomeadas(proposta['etiquetas']).first(ETIQUETAS.max)
-    proposta['agente']['nome'] = proposta['agente']['nome'].squish.first(NOME_MAXIMO)
+    proposta['funil'] = funil(proposta['funil']) || base['funil']
+    proposta['etiquetas'] = nomeadas(proposta['etiquetas']).first(@atual ? ETIQUETAS_A_PEDIDO : ETIQUETAS)
+    proposta['horario'] = horario(proposta['horario'], base['horario'])
+    proposta['agente'] = agente(proposta['agente'], base['agente'])
     proposta['perguntas'] = proposta['perguntas'].compact_blank.first(2)
-    proposta if serve?(proposta)
+    proposta
+  end
+
+  def horario(dados, base)
+    Onboarding::Montagem::Horario.new(dados).valido? ? dados : base
+  end
+
+  def agente(dados, base)
+    dados.merge('nome' => dados['nome'].squish.first(NOME_MAXIMO).presence || base['nome'])
+  end
+
+  # Funil que a conta já tinha maior que o limite não perde etapa por causa de um pedido.
+  def funil(dados)
+    limites = @atual ? ETAPAS_A_PEDIDO : ETAPAS
+    etapas = nomeadas(dados['etapas']).first([limites.max, @atual.to_h.dig('funil', 'etapas').to_a.size].max)
+    dados.merge('etapas' => etapas) if dados['nome'].present? && etapas.size >= limites.min
   end
 
   def nomeadas(itens)
-    itens.each { |item| item['nome'] = item['nome'].squish.first(NOME_MAXIMO) }
+    # Na correção, o nome que a conta já usa não é cortado.
+    maximo = @atual ? 255 : NOME_MAXIMO
+    itens.each { |item| item['nome'] = item['nome'].squish.first(maximo) }
          .reject { |item| item['nome'].empty? }.uniq { |item| item['nome'].downcase }
-  end
-
-  def serve?(proposta)
-    proposta['funil']['nome'].present? && proposta['funil']['etapas'].size >= ETAPAS.min && proposta['agente']['nome'].present? &&
-      Onboarding::Montagem::Horario.new(proposta['horario']).valido?
   end
 
   def registrar(erro)

@@ -48,6 +48,8 @@ const {
   revendo,
   pensando,
   conversa,
+  respondeu,
+  voltou,
   andaSozinha,
   comecar,
   seguir,
@@ -61,6 +63,7 @@ const raiz = ref(null);
 const palco = ref(null);
 const barra = ref(null);
 const alvo = ref(null);
+const maisAlta = ref(false);
 const larguraDoMenu = ref(0);
 const virando = ref(false);
 const pausada = ref(false);
@@ -68,7 +71,7 @@ const seguindo = ref(false);
 
 const FOLGA = 2000;
 const VIRADA = 900;
-const NO_AZUL = ['lendo', 'empresa', 'duvida', 'nada'];
+const NO_AZUL = ['abrindo', 'lendo', 'empresa', 'duvida', 'nada'];
 const NO_MENU = {
   funil: [['CRM'], 'CRM'],
   loja: [['CRM', 'Settings'], 'Settings'],
@@ -89,8 +92,14 @@ const falaDaCena = computed(() => {
   const quem = { nome: nome.value };
   switch (cena.value) {
     case 'lendo':
+      return respondeu.value
+        ? texto('LENDO.FALA_DEPOIS')
+        : texto('EMPRESA.FALA', quem);
     case 'empresa':
-      return texto('EMPRESA.FALA', quem);
+      return texto(
+        respondeu.value ? 'EMPRESA.FALA_DEPOIS' : 'EMPRESA.FALA',
+        quem
+      );
     case 'duvida':
       return texto(
         candidatas.value.length > 1 ? 'DUVIDA.FALA' : 'DUVIDA.FALA_UMA',
@@ -111,7 +120,10 @@ const falaDaCena = computed(() => {
     case 'agente':
       return texto('AGENTE.FALA', { agente: montado.value.agente.nome });
     case 'montado':
-      return texto('MONTADO.FALA');
+      return texto(
+        voltou.value ? 'MONTADO.FALA_DE_VOLTA' : 'MONTADO.FALA',
+        quem
+      );
     default:
       return '';
   }
@@ -163,8 +175,12 @@ const tocou = evento => {
   if (!evento.target.closest('button, a')) parar();
 };
 
-// Cena mais alta que a tela: rola até a peça antes de o ponteiro ir.
-const apontar = destino => {
+// Cena mais alta que a tela: rola até a peça antes de o ponteiro ir, com um
+// respiro embaixo para ele não parar em cima do texto.
+const apontar = async destino => {
+  const { scrollHeight, clientHeight } = palco.value || {};
+  if (scrollHeight > clientHeight) maisAlta.value = true;
+  await nextTick();
   destino.el?.scrollIntoView?.({ block: 'nearest' });
   alvo.value = destino;
 };
@@ -185,8 +201,10 @@ const medirMenu = () => {
 watch(cena, (nova, anterior) => {
   clearTimeout(relogio);
   desde = Date.now();
-  pausada.value = false;
+  // Quem está escrevendo ou falando não é apressado pela cena nova.
+  pausada.value = Boolean(barra.value?.ocupada());
   alvo.value = null;
+  maisAlta.value = false;
   palco.value?.scrollTo?.({ top: 0 });
   mostrarNoMenu(...(NO_MENU[nova] || [[]]));
   // Ela vai responder: no computador, o campo já recebe o que for digitado.
@@ -210,6 +228,7 @@ watch(montado, (agora, antes) => {
 });
 
 useOcuparCantoDaBolinha(computed(() => true));
+mostrarNoMenu([]);
 onMounted(comecar);
 onBeforeUnmount(() => {
   clearTimeout(relogio);
@@ -257,6 +276,7 @@ onBeforeUnmount(() => {
       >
         <LogoDaEmpresa
           :nome="nomeDaEmpresa"
+          :site="empresa?.site"
           class="size-8 rounded-lg text-[0.8125rem]"
         />
         <span class="truncate">{{ nomeDaEmpresa }}</span>
@@ -270,7 +290,10 @@ onBeforeUnmount(() => {
         :class="{ 'opacity-0': virando }"
         @click="tocou"
       >
-        <div class="m-auto w-full max-w-[50rem] md:baixa:max-w-[57.5rem]">
+        <div
+          class="m-auto w-full max-w-[50rem] md:baixa:max-w-[57.5rem]"
+          :class="{ 'pb-10': maisAlta }"
+        >
           <CenaDeTexto
             v-if="cena === 'lendo'"
             key="lendo"

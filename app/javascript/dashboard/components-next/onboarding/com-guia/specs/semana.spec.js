@@ -27,6 +27,7 @@ describe('semana', () => {
       left: '25%',
       width: '50%',
     });
+    expect(barra(aberto(1, '18:00', '01:00')).width).toBe('25%');
     expect(barra({ fechado: true }).width).toBe('0%');
   });
 

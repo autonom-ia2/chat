@@ -59,21 +59,25 @@
       },
       "LENDO": {
         "TITULO": "Looking for your company",
-        "TEXTO": "It takes a few seconds."
+        "TEXTO": "It takes a few seconds.",
+        "FALA_DEPOIS": "Got it. One moment."
       },
       "EMPRESA": {
         "FALA": "Hi, {nome}! I am the Guide. I will set everything up for you.",
         "RAMO_E_LUGAR": "{ramo} in {lugar}",
         "DO_SITE": "Seen on your website",
         "DO_CNPJ": "Checked in the company registry",
-        "NAO_E": "This is not my company"
+        "NAO_E": "This is not my company",
+        "FALA_DEPOIS": "Got it. I'll set everything up for you."
       },
       "DUVIDA": {
         "TITULO": "Which one is your company?",
         "FALA": "Hi, {nome}! I found more than one. Which one is yours?",
-        "FALA_UMA": "Hi, {nome}! Is this your company?",
+        "FALA_UMA": "Hi, {nome}! I found this company.",
         "NENHUMA": "None of these",
-        "NENHUMA_TEXTO": "Tell me which one it is"
+        "NENHUMA_TEXTO": "Tell me which one it is",
+        "TITULO_UMA": "Is this your company?",
+        "NENHUMA_UMA": "Not this one"
       },
       "NADA": {
         "TITULO": "What does your company do?",
@@ -108,8 +112,7 @@
       "AGENTE": {
         "FALA": "Meet {agente}. I play the customer, and {agente} answers.",
         "CLIENTE": "Guide, as a customer",
-        "ESCREVENDO": "Typing",
-        "ATENDE": "Support for {empresa}"
+        "ESCREVENDO": "Typing"
       },
       "MONTADO": {
         "TITULO": "Your company is set up",
@@ -120,7 +123,8 @@
         "ENSAIOU": "Already rehearsed",
         "PRONTO": "Ready to turn on",
         "CONECTAR": "Connect WhatsApp",
-        "REVER": "Want to change anything here? Just tell me."
+        "REVER": "Want to change anything here? Just tell me.",
+        "FALA_DE_VOLTA": "Good to see you again, {nome}! I saved everything. WhatsApp is all that is left to connect."
       },
       "DIAS_NO_MEIO": {
         "0": "Sunday",

@@ -16,6 +16,12 @@ class Api::V1::Accounts::PrimeirosPassosController < Api::V1::Accounts::BaseCont
     defer_interactive_ai(Onboarding::Montagem::NaFila::OPERACAO, params.permit(:etapa, :candidata, :conta, :pedido).to_h)
   end
 
+  # "Não é a minha empresa": o que estava sendo montado para ela não vale mais, nem se a pessoa sair agora.
+  def destroy
+    Onboarding::Montagem::Ficha.new(Current.account).recusar_empresa
+    head :ok
+  end
+
   private
 
   def ensure_liberado

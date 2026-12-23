@@ -49,6 +49,7 @@ const TRANSICAO =
   <div class="text-center text-white">
     <LogoDaEmpresa
       :nome="empresa.nome"
+      :site="empresa.site"
       class="mx-auto size-[4.5rem] rounded-[1.25rem] text-2xl md:size-[5.5rem] md:rounded-3xl md:text-3xl"
       :class="[TRANSICAO, entrada(1)]"
     />
@@ -83,7 +84,7 @@ const TRANSICAO =
     </ul>
     <button
       type="button"
-      class="mt-4 min-h-11 rounded-lg px-3 font-medium text-white/85 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-white md:baixa:mt-2"
+      class="mt-4 min-h-11 rounded-lg px-3 text-base font-medium text-white/85 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-white md:baixa:mt-2"
       :class="[TRANSICAO, entrada(5)]"
       @click="emit('naoEhMinha')"
     >

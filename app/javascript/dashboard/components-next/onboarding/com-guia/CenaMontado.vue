@@ -49,7 +49,7 @@ const linhas = computed(() => {
   <div>
     <TituloDaCena>{{ texto('TITULO') }}</TituloDaCena>
     <ul
-      class="m-0 mt-6 list-none divide-y divide-n-weak rounded-2xl border border-n-weak bg-n-solid-1 p-1 shadow-sm md:mt-8 md:p-2 md:baixa:mt-4 max-md:baixa:mt-4"
+      class="m-0 mt-6 list-none divide-y divide-n-weak rounded-2xl border border-n-weak bg-n-solid-1 p-1 dark:border-n-strong dark:bg-n-solid-2 shadow-sm md:mt-8 md:p-2 md:baixa:mt-4 max-md:baixa:mt-4"
     >
       <li v-for="linha in linhas" :key="linha.nome">
         <button

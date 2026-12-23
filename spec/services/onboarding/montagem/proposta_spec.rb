@@ -42,10 +42,13 @@ RSpec.describe Onboarding::Montagem::Proposta do
     expect(Onboarding::Montagem::Horario.new(proposta['horario'])).to be_valido
   end
 
-  it 'com horário que não dá para gravar, vale a proposta de todas' do
-    dias.last['fecha'] = '07:00'
+  it 'com horário que não dá para ler, troca só o horário' do
+    dias.last['fecha'] = 'tarde'
 
-    expect(described_class.new(account: account, empresa: empresa).perform.dig('funil', 'etapas').size).to eq(4)
+    proposta = described_class.new(account: account, empresa: empresa).perform
+
+    expect(proposta['funil']).to eq(resposta['funil'])
+    expect(proposta['horario']).to eq(described_class.padrao(empresa)['horario'])
   end
 
   describe '#corrigir' do
@@ -59,6 +62,15 @@ RSpec.describe Onboarding::Montagem::Proposta do
 
       expect(resultado).to include('mudou' => true, 'fala' => 'Pronto, agora é Lu.')
       expect(resultado.dig('proposta', 'agente', 'nome')).to eq('Lu')
+    end
+
+    it 'não diz que fez o que não dá para fazer' do
+      nova = resposta.deep_merge('fala' => 'Pronto, ficou uma só.', 'mudou' => true)
+      nova['funil']['etapas'] = nova['funil']['etapas'].first(1)
+      allow(client).to receive(:create).and_return({ text: nova.to_json })
+
+      expect(described_class.new(account: account, empresa: empresa, atual: atual).corrigir('Deixa uma etapa só'))
+        .to eq('proposta' => atual, 'fala' => nil, 'mudou' => false, 'outra_empresa' => false)
     end
 
     it 'pergunta não muda nada, e falha da IA também não' do

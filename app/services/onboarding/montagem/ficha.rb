@@ -28,10 +28,20 @@ class Onboarding::Montagem::Ficha
     Array(dados['etiquetas']).dup
   end
 
+  # A pessoa disse que a empresa achada não é a dela, e ainda não disse qual é.
+  def recusou?
+    dados['recusou'] == true
+  end
+
+  def recusar_empresa
+    guardar { |atual| atual.except('empresa', 'proposta').merge('recusou' => true) }
+    guardar_candidatas([])
+  end
+
   # Empresa nova: a proposta que havia era de outra.
   def guardar_empresa(empresa)
     empresa = empresa.to_h.stringify_keys.compact_blank
-    guardar { |atual| atual.except('proposta').merge('empresa' => empresa.slice(*DA_EMPRESA)) }
+    guardar { |atual| atual.except('proposta', 'recusou').merge('empresa' => empresa.slice(*DA_EMPRESA)) }
     Redis::Alfred.set(chave('site'), empresa.slice(*DO_SITE).to_json, ex: 1.day.to_i)
   end
 

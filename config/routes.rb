@@ -132,7 +132,7 @@ Rails.application.routes.draw do
           # Tela inicial da caixa (#1801): o resumo do dia, só leitura.
           get 'tela_inicial/resumo', to: 'tela_inicial#resumo'
           # Primeiros passos junto com o Guia (#4087): a empresa, a montagem, a correção e o ensaio.
-          resource :primeiros_passos, only: [:show, :create], controller: 'primeiros_passos'
+          resource :primeiros_passos, only: [:show, :create, :destroy], controller: 'primeiros_passos'
           # Trilha de onboarding (épico #485): progresso pelo estado real da conta.
           resources :onboarding_progress, only: [:index], path: 'onboarding/progress' do
             member do

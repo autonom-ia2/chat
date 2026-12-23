@@ -66,7 +66,7 @@ const BALAO =
 
 <template>
   <div
-    class="md:rounded-2xl md:border md:border-n-weak md:bg-n-solid-1 md:p-6 md:shadow-sm md:baixa:grid md:baixa:grid-cols-[12.5rem_1fr] md:baixa:gap-6 md:baixa:py-4"
+    class="md:rounded-2xl md:border md:border-n-weak md:bg-n-solid-1 md:p-6 dark:md:border-n-strong dark:md:bg-n-solid-2 md:shadow-sm md:baixa:grid md:baixa:grid-cols-[12.5rem_1fr] md:baixa:gap-6 md:baixa:py-4"
   >
     <div
       class="flex items-center gap-3 md:gap-4 md:baixa:flex-col md:baixa:items-start md:baixa:gap-3"
@@ -84,7 +84,7 @@ const BALAO =
           <span aria-hidden="true">{{ agente.nome.slice(0, mostradas) }}</span>
         </h1>
         <p v-if="empresa" class="mb-0 text-base text-n-slate-11">
-          {{ t('ONBOARDING_TRAIL.COM_GUIA.AGENTE.ATENDE', { empresa }) }}
+          {{ empresa }}
         </p>
       </div>
     </div>

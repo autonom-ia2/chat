@@ -4,7 +4,7 @@ import PrimeirosPassosAPI from 'dashboard/api/primeirosPassos';
 import { useMontagem } from '../useMontagem';
 
 vi.mock('dashboard/api/primeirosPassos', () => ({
-  default: { get: vi.fn(), pedir: vi.fn() },
+  default: { get: vi.fn(), pedir: vi.fn(), recusar: vi.fn() },
 }));
 
 const EMPRESA = { nome: 'Pneus Sul', atividade: 'Loja de pneus' };
@@ -50,6 +50,7 @@ describe('useMontagem', () => {
     PrimeirosPassosAPI.get.mockResolvedValue({
       data: { empresa: null, montado: null },
     });
+    PrimeirosPassosAPI.recusar.mockResolvedValue({});
     PrimeirosPassosAPI.pedir.mockImplementation(async etapa => {
       if (respostas[etapa] instanceof Error) throw respostas[etapa];
       return respostas[etapa];
@@ -86,18 +87,24 @@ describe('useMontagem', () => {
   });
 
   it('com dúvida, faz uma pergunta só e segue com a que ela escolher', async () => {
-    respostas.empresa = { situacao: 'duvida', achadas: [EMPRESA, EMPRESA] };
+    const outra = { nome: 'Pneus Sul', cidade: 'Londrina' };
+    respostas.empresa = { situacao: 'duvida', achadas: [EMPRESA, outra] };
     await abrir();
     expect(montagem.cena.value).toBe('duvida');
 
     respostas.empresa = { situacao: 'clara', achadas: [EMPRESA] };
     montagem.escolher(1);
+    expect(montagem.cena.value).toBe('empresa');
+    expect(montagem.empresa.value).toEqual(outra);
     await flushPromises();
 
-    expect(PrimeirosPassosAPI.pedir).toHaveBeenCalledWith('empresa', {
-      candidata: 1,
-    });
-    expect(montagem.cena.value).toBe('empresa');
+    expect(PrimeirosPassosAPI.pedir).toHaveBeenCalledWith(
+      'empresa',
+      { candidata: 1 },
+      expect.anything()
+    );
+    await montagem.seguir();
+    expect(montagem.cena.value).toBe('funil');
   });
 
   it('sem achar nada, monta com o que a pessoa contar', async () => {
@@ -109,10 +116,63 @@ describe('useMontagem', () => {
     montagem.falar('Vendo pneu');
     await flushPromises();
 
-    expect(PrimeirosPassosAPI.pedir).toHaveBeenCalledWith('empresa', {
-      conta: 'Vendo pneu',
-    });
+    expect(PrimeirosPassosAPI.pedir).toHaveBeenCalledWith(
+      'empresa',
+      { conta: 'Vendo pneu' },
+      expect.anything()
+    );
     expect(montagem.cena.value).toBe('empresa');
+  });
+
+  it('se ela já contou e o servidor caiu, leva para a lista', async () => {
+    respostas.empresa = new Error('rede');
+    await abrir();
+    expect(montagem.cena.value).toBe('nada');
+
+    montagem.falar('Vendo pneu');
+    await flushPromises();
+    expect(aoDesistir).toHaveBeenCalledOnce();
+  });
+
+  it('"não é a minha empresa" avisa o servidor antes do que ela contar', async () => {
+    await abrir();
+    let avisado;
+    PrimeirosPassosAPI.recusar.mockReturnValue(
+      new Promise(resolve => {
+        avisado = resolve;
+      })
+    );
+    montagem.naoEhMinha();
+    PrimeirosPassosAPI.pedir.mockClear();
+    montagem.falar('Vendo bolo');
+    await flushPromises();
+    expect(PrimeirosPassosAPI.pedir).not.toHaveBeenCalled();
+
+    avisado();
+    await flushPromises();
+    expect(PrimeirosPassosAPI.pedir).toHaveBeenCalledWith(
+      'empresa',
+      { conta: 'Vendo bolo' },
+      expect.anything()
+    );
+  });
+
+  it('não repete a correção que falhou', async () => {
+    await abrir();
+    respostas.corrigir = new Error('rede');
+    PrimeirosPassosAPI.pedir.mockClear();
+    await montagem.falar('Tira a última etapa');
+
+    expect(PrimeirosPassosAPI.pedir).toHaveBeenCalledOnce();
+    expect(montagem.conversa.value.guia).toBeNull();
+  });
+
+  it('montagem que volta vazia leva para a lista', async () => {
+    respostas.montar = { empresa: null, montado: null };
+    await abrir();
+    await montagem.seguir();
+
+    expect(aoDesistir).toHaveBeenCalledOnce();
   });
 
   it('corrige na hora, sem sair da cena', async () => {
@@ -146,7 +206,10 @@ describe('useMontagem', () => {
     await abrir();
 
     expect(montagem.cena.value).toBe('montado');
-    expect(PrimeirosPassosAPI.pedir).not.toHaveBeenCalledWith('montar');
+    expect(montagem.voltou.value).toBe(true);
+    expect(PrimeirosPassosAPI.pedir.mock.calls.map(([nome]) => nome)).toEqual([
+      'ensaiar',
+    ]);
   });
 
   it('se a montagem cair duas vezes, leva para a lista', async () => {

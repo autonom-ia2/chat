@@ -2,13 +2,17 @@
 import { useI18n } from 'vue-i18n';
 
 // Mais de uma empresa parecida: uma pergunta só, com o que foi achado.
-defineProps({
+const props = defineProps({
   candidatas: { type: Array, required: true },
 });
 
 const emit = defineEmits(['escolher', 'nenhuma']);
 
 const { t } = useI18n();
+const texto = chave =>
+  t(
+    `ONBOARDING_TRAIL.COM_GUIA.DUVIDA.${chave}${props.candidatas.length > 1 ? '' : '_UMA'}`
+  );
 
 const oQueE = candidata =>
   [candidata.atividade, candidata.cidade, candidata.uf]
@@ -23,7 +27,7 @@ const OPCAO =
     <h1
       class="mb-0 text-balance font-interDisplay text-[1.75rem] font-bold leading-tight tracking-tight text-white md:text-4xl max-md:baixa:text-2xl"
     >
-      {{ t('ONBOARDING_TRAIL.COM_GUIA.DUVIDA.TITULO') }}
+      {{ texto('TITULO') }}
     </h1>
     <div class="mt-6 grid gap-3 md:mt-8 md:baixa:mt-4 max-md:baixa:mt-4">
       <button
@@ -55,7 +59,7 @@ const OPCAO =
         />
         <span class="min-w-0 flex-1 text-base text-n-slate-11">
           <b class="block text-lg font-semibold leading-6 text-n-slate-12">
-            {{ t('ONBOARDING_TRAIL.COM_GUIA.DUVIDA.NENHUMA') }}
+            {{ texto('NENHUMA') }}
           </b>
           {{ t('ONBOARDING_TRAIL.COM_GUIA.DUVIDA.NENHUMA_TEXTO') }}
         </span>

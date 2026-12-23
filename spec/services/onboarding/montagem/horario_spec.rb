@@ -16,6 +16,13 @@ RSpec.describe Onboarding::Montagem::Horario do
     expect(inbox.working_hours.find_by(day_of_week: 6)).to have_attributes(close_hour: 23, close_minutes: 59)
   end
 
+  it 'quem fecha de madrugada vale, e na caixa fica aberto até o fim do dia' do
+    pizzaria = described_class.new('dias' => dias.map { |dia| dia.merge('fecha' => '01:00') })
+
+    expect(pizzaria).to be_valido
+    expect(pizzaria.para_a_caixa.last).to include('open_hour' => 8, 'close_hour' => 23, 'close_minutes' => 59)
+  end
+
   it 'só vale com os sete dias e com hora que existe' do
     expect(described_class.new('dias' => dias)).to be_valido
     expect(described_class.new('dias' => dias.first(6))).not_to be_valido

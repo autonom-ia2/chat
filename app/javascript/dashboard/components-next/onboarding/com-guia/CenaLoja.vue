@@ -38,7 +38,7 @@ watch(mostradas, async valor => {
 });
 
 const CARTAO =
-  'rounded-2xl border border-n-weak bg-n-solid-1 p-4 shadow-sm md:p-6 md:baixa:px-6 md:baixa:py-4 max-md:baixa:py-2';
+  'rounded-2xl border border-n-weak bg-n-solid-1 p-4 shadow-sm dark:border-n-strong dark:bg-n-solid-2 md:p-6 md:baixa:px-6 md:baixa:py-4 max-md:baixa:py-2';
 const ROTULO =
   'mb-0 flex items-center gap-2 text-base font-semibold text-n-slate-12';
 </script>
@@ -49,7 +49,7 @@ const ROTULO =
       {{ t('ONBOARDING_TRAIL.COM_GUIA.LOJA.TITULO') }}
     </TituloDaCena>
     <div
-      class="mt-6 grid items-start gap-4 md:mt-8 md:gap-6 md:baixa:mt-4 max-md:baixa:mt-4 max-md:baixa:gap-3"
+      class="mt-6 grid gap-4 md:mt-8 md:gap-6 md:baixa:mt-4 max-md:baixa:mt-4"
       :class="{ 'md:grid-cols-2': linhas.length && etiquetas.length }"
     >
       <section v-if="linhas.length" :class="CARTAO">
@@ -96,7 +96,7 @@ const ROTULO =
           {{ t('ONBOARDING_TRAIL.COM_GUIA.LOJA.ETIQUETAS') }}
         </h2>
         <ul
-          class="m-0 mt-2 grid list-none gap-2 p-0 md:mt-4 md:gap-3 max-md:baixa:mt-1 max-md:baixa:gap-1"
+          class="m-0 mt-2 grid list-none gap-2 p-0 md:mt-4 md:gap-3 max-md:baixa:mt-1"
         >
           <li
             v-for="(etiqueta, indice) in etiquetas"

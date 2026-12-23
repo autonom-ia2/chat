@@ -29,6 +29,8 @@ module Onboarding::Montagem::NaFila
   end
 
   class Etapas
+    NAO_DEU = { fala: nil, mudou: false, outra_empresa: false }.freeze
+
     def initialize(contexto, inputs)
       @account, @user = contexto.values_at(:account, :user)
       @inputs = inputs
@@ -39,20 +41,30 @@ module Onboarding::Montagem::NaFila
       return contada if @inputs[:conta].present?
 
       tocada = @ficha.candidatas[@inputs[:candidata].to_i] if @inputs[:candidata]
-      tocada ? escolher(tocada) : descobrir({})
+      return escolher(tocada) if tocada
+
+      ja_sei || descobrir({})
     end
 
+    # Já montada, é a mesma que volta: montar de novo apagaria o que a pessoa corrigiu.
     def montar
       @empresa = @ficha.empresa
+      return retrato if @empresa.nil? || @ficha.proposta.present?
+
       gravar(Onboarding::Montagem::Proposta.new(account: @account, empresa: @empresa).perform)
       retrato
     end
 
     def corrigir
       @empresa = @ficha.empresa
-      resultado = Onboarding::Montagem::Proposta.new(account: @account, empresa: @empresa, atual: @ficha.proposta).corrigir(@inputs[:pedido])
-      gravar(resultado['proposta']) if resultado['mudou']
-      retrato.merge(resultado.slice('fala', 'mudou', 'outra_empresa').symbolize_keys)
+      antes = Onboarding::Montagem::Atual.de(@account)
+      return retrato.merge(NAO_DEU) if antes.nil?
+
+      resultado = Onboarding::Montagem::Proposta.new(account: @account, empresa: @empresa, atual: antes).corrigir(@inputs[:pedido])
+      @ficha.recusar_empresa if resultado['outra_empresa']
+      resposta = resultado.slice('fala', 'mudou', 'outra_empresa').symbolize_keys
+      resposta = NAO_DEU if resposta[:mudou] && !resposta[:outra_empresa] && !gravar(resultado['proposta'], antes: antes)
+      retrato.merge(resposta)
     end
 
     def ensaiar
@@ -63,11 +75,24 @@ module Onboarding::Montagem::NaFila
 
     private
 
+    # O que ela já respondeu não se pergunta nem se procura de novo.
+    def ja_sei
+      return resposta_da_tela(:clara, [@ficha.identidade]) if @ficha.identidade
+
+      resposta_da_tela(:nada, []) if @ficha.recusou?
+    end
+
     def descobrir(resposta)
       resultado = Onboarding::Empresa::Descoberta.new(nome: @account.name, email: @user.email, pessoa: @user.name, resposta: resposta).perform
-      @ficha.guardar_empresa(resultado.achadas.first.to_h) if resultado.situacao == :clara
-      @ficha.guardar_candidatas(resultado.situacao == :duvida ? resultado.achadas : [])
-      resposta_da_tela(resultado.situacao, resultado.achadas)
+      achadas = resultado.achadas.map { |achada| com_nome(achada.to_h.stringify_keys) }
+      @ficha.guardar_empresa(achadas.first) if resultado.situacao == :clara
+      @ficha.guardar_candidatas(resultado.situacao == :duvida ? achadas : [])
+      resposta_da_tela(resultado.situacao, achadas)
+    end
+
+    # Empresário individual sem nome fantasia não tem nome para mostrar: vale o da conta.
+    def com_nome(empresa)
+      empresa.merge('nome' => empresa['nome'].presence || @account.name)
     end
 
     # A pessoa respondeu com as palavras dela: escolheu uma das candidatas, mandou o site ou contou o que a empresa faz.
@@ -113,12 +138,17 @@ module Onboarding::Montagem::NaFila
       { situacao: situacao, achadas: achadas.map { |achada| Onboarding::Montagem::Retrato.empresa(achada) } }
     end
 
-    # Enquanto a IA pensava, a pessoa pode ter dito que a empresa é outra: a proposta da anterior não entra.
-    def gravar(proposta)
-      return if Onboarding::Montagem::Ficha.new(@account.reload).identidade != @empresa&.slice(*Onboarding::Montagem::Ficha::DA_EMPRESA)
+    # Enquanto a IA pensava, a pessoa pode ter dito que a empresa é outra, ou outra aba pode ter montado ou corrigido: o que
+    # chega atrasado não entra. -> gravou?
+    def gravar(proposta, antes: nil)
+      @account.with_lock do
+        next false if @ficha.identidade != @empresa.slice(*Onboarding::Montagem::Ficha::DA_EMPRESA)
+        next false if antes ? Onboarding::Montagem::Atual.de(@account) != antes : @ficha.proposta.present?
 
-      Onboarding::Montagem::Montador.new(account: @account, user: @user, empresa: @empresa, proposta: proposta).perform
-      @ficha.guardar_proposta(proposta)
+        Onboarding::Montagem::Montador.new(account: @account, user: @user, empresa: @empresa, proposta: proposta, antes: antes).perform
+        @ficha.guardar_proposta(proposta)
+        true
+      end
     end
 
     def retrato

@@ -20,6 +20,9 @@ export const useMontagem = ({ aoDesistir }) => {
   const falas = ref([]);
   const revendo = ref(false);
   const pensando = ref(false);
+  // Ela já respondeu alguma coisa, ou voltou outro dia: o Guia não se apresenta.
+  const respondeu = ref(false);
+  const voltou = ref(false);
   // O que foi dito por último, no lugar da fala da cena: { pessoa, guia }.
   const conversa = ref(null);
 
@@ -31,19 +34,24 @@ export const useMontagem = ({ aoDesistir }) => {
   let ensaio = null;
   // Cada empresa nova começa uma rodada: o que chegar da anterior não vale mais.
   let rodada = 0;
+  let vezDoEnsaio = 0;
   let relogio = null;
+  // Saiu da tela: ninguém mais espera o que ela pediu.
+  const saida = new AbortController();
 
   const ir = (proxima, { rever = false } = {}) => {
     conversa.value = null;
+    voltou.value = false;
     revendo.value = rever;
     cena.value = proxima;
   };
 
   // Uma nova tentativa para o que caiu no caminho (rede, reinício do servidor).
   const pedir = (etapa, dados) =>
-    PrimeirosPassosAPI.pedir(etapa, dados).catch(() =>
-      PrimeirosPassosAPI.pedir(etapa, dados)
-    );
+    PrimeirosPassosAPI.pedir(etapa, dados, saida.signal).catch(erro => {
+      if (saida.signal.aborted) throw erro;
+      return PrimeirosPassosAPI.pedir(etapa, dados, saida.signal);
+    });
 
   // Só entra a cena que tem o que mostrar: conta sem CRM não tem funil.
   const temOQueMostrar = {
@@ -56,60 +64,105 @@ export const useMontagem = ({ aoDesistir }) => {
   const depoisDe = atual =>
     ORDEM.slice(ORDEM.indexOf(atual) + 1).find(nome => temOQueMostrar[nome]());
 
-  const ensaiar = minha => {
-    ensaio = PrimeirosPassosAPI.pedir('ensaiar')
+  const ensaiar = () => {
+    vezDoEnsaio += 1;
+    const minha = rodada;
+    const esta = vezDoEnsaio;
+    ensaio = PrimeirosPassosAPI.pedir('ensaiar', {}, saida.signal)
       .then(resultado => {
-        if (minha === rodada) falas.value = resultado.falas;
+        // Vale o ensaio do agente como ele está agora.
+        if (minha === rodada && esta === vezDoEnsaio)
+          falas.value = resultado.falas;
       })
       .catch(() => {});
     return ensaio;
   };
 
-  const montar = () => {
+  // `antes`: o que ainda falta confirmar no servidor para poder montar.
+  const montar = (antes = () => true) => {
     rodada += 1;
     const minha = rodada;
     montado.value = null;
     falas.value = [];
-    montagem = pedir('montar').then(resultado => {
+    const fazer = async () => {
+      if (!(await antes()) || minha !== rodada) return;
+      const resultado = await pedir('montar');
       if (minha !== rodada) return;
+      if (!resultado.montado) throw new Error('sem_montagem');
       montado.value = resultado.montado;
-      ensaiar(minha);
-    });
+      ensaiar();
+    };
+    montagem = fazer();
     // Quem trata a falha é quem espera a montagem (seguir, falar).
     montagem.catch(() => {});
   };
 
-  const receber = ({ situacao, achadas }) => {
-    if (situacao === 'clara') {
-      [empresa.value] = achadas;
-      montar();
-      ir('empresa');
-      return;
-    }
+  const perguntar = ({ situacao, achadas }) => {
+    rodada += 1;
     candidatas.value = achadas;
     ir(situacao === 'duvida' ? 'duvida' : 'nada');
   };
 
+  const receber = resposta => {
+    if (resposta.situacao !== 'clara') {
+      perguntar(resposta);
+      return;
+    }
+    [empresa.value] = resposta.achadas;
+    montar();
+    ir('empresa');
+  };
+
+  // Sem `dados`, é a primeira procura: não deu, ela conta. Se ela já contou e
+  // o servidor não respondeu, perguntar de novo não leva a lugar nenhum.
   const descobrir = async dados => {
+    if (saida.signal.aborted) return;
+    rodada += 1;
+    const minha = rodada;
     ir('lendo');
     try {
-      receber(await pedir('empresa', dados));
+      const resposta = await pedir('empresa', dados);
+      if (minha === rodada) receber(resposta);
     } catch {
-      ir('nada');
+      if (minha !== rodada) return;
+      if (dados) aoDesistir();
+      else ir('nada');
     }
   };
 
+  // Ela tocou na empresa dela: a cena já é a dela, e a confirmação anda por trás.
+  const escolher = posicao => {
+    respondeu.value = true;
+    empresa.value = candidatas.value[posicao];
+    montar(async () => {
+      const minha = rodada;
+      const resposta = await pedir('empresa', { candidata: posicao });
+      if (minha !== rodada) return false;
+      if (resposta.situacao === 'clara') {
+        [empresa.value] = resposta.achadas;
+        return true;
+      }
+      perguntar(resposta);
+      return false;
+    });
+    ir('empresa');
+  };
+
   const comecar = async () => {
+    const minha = rodada;
     try {
       const { data } = await PrimeirosPassosAPI.get();
+      if (minha !== rodada) return;
       empresa.value = data.empresa;
       montado.value = data.montado;
     } catch {
-      // Sem saber onde parou, começa do começo.
+      // Sem saber onde parou, o servidor devolve o que já existe.
+      if (minha !== rodada) return;
     }
     if (montado.value) {
       ir('montado');
-      ensaiar(rodada);
+      voltou.value = true;
+      ensaiar();
     } else if (empresa.value) {
       montar();
       ir('empresa');
@@ -118,9 +171,14 @@ export const useMontagem = ({ aoDesistir }) => {
     }
   };
 
+  let recusa = null;
   const naoEhMinha = () => {
     rodada += 1;
+    respondeu.value = true;
     candidatas.value = [];
+    recusa = PrimeirosPassosAPI.recusar()
+      .catch(() => PrimeirosPassosAPI.recusar())
+      .catch(() => {});
     ir('nada');
   };
 
@@ -158,6 +216,9 @@ export const useMontagem = ({ aoDesistir }) => {
   // O que ela escreveu ou falou. Responde onde ela está.
   const falar = async texto => {
     if (['nada', 'duvida'].includes(cena.value)) {
+      respondeu.value = true;
+      ir('lendo');
+      await recusa;
       descobrir({ conta: texto });
       return;
     }
@@ -167,14 +228,19 @@ export const useMontagem = ({ aoDesistir }) => {
     pensando.value = true;
     try {
       await montagem;
-      const resposta = await pedir('corrigir', { pedido: texto });
+      // Sem segunda tentativa: o pedido repetido valeria em dobro.
+      const resposta = await PrimeirosPassosAPI.pedir(
+        'corrigir',
+        { pedido: texto },
+        saida.signal
+      );
       if (!mesmaEmpresa()) return;
       if (resposta.outra_empresa) {
         naoEhMinha();
         return;
       }
       if (resposta.montado) montado.value = resposta.montado;
-      if (resposta.mudou) ensaiar(minha);
+      if (resposta.mudou) ensaiar();
       conversa.value = { pessoa: texto, guia: resposta.fala };
     } catch {
       if (mesmaEmpresa()) conversa.value = { pessoa: texto, guia: null };
@@ -185,6 +251,7 @@ export const useMontagem = ({ aoDesistir }) => {
 
   onBeforeUnmount(() => {
     rodada += 1;
+    saida.abort();
     clearTimeout(relogio);
   });
 
@@ -197,12 +264,14 @@ export const useMontagem = ({ aoDesistir }) => {
     revendo,
     pensando,
     conversa,
+    respondeu,
+    voltou,
     andaSozinha,
     comecar,
     seguir,
     falar,
     naoEhMinha,
-    escolher: posicao => descobrir({ candidata: posicao }),
+    escolher,
     rever: qual => ir(qual, { rever: true }),
   };
 };
