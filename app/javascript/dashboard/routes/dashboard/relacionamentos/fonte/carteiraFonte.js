@@ -158,8 +158,8 @@ const ARQUIVO_DA_DEMO = { name: 'apolice-de-exemplo.pdf' };
 // palavras simples: tudo inventado, só na memória, e nada é lido nem enviado de
 // verdade. Os arquivos da conversa e o que a leitura achou são sempre os mesmos.
 const ARQUIVOS_DE_FORA_DA_DEMO = [
-  { id: 1, nome: 'apolice-de-exemplo.pdf' },
-  { id: 2, nome: 'seguro-do-carro-exemplo.pdf' },
+  { id: 1, nome: 'apolice-de-exemplo.pdf', doCliente: true },
+  { id: 2, nome: 'seguro-do-carro-exemplo.pdf', doCliente: true },
 ];
 const TERMINA_DE_FORA_EM_DIAS = 101;
 const SEGURADORA_DE_FORA_DA_DEMO = 'Seguradora Exemplo';

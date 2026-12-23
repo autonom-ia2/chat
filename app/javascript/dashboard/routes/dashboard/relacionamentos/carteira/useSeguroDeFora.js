@@ -26,8 +26,10 @@ const NAO_LEU = 'RELACIONAMENTOS_CARTEIRA.DE_FORA.NAO_LEU';
 const NAO_GUARDOU = 'RELACIONAMENTOS_CARTEIRA.DE_FORA.NAO_GUARDOU';
 const NAO_E_APOLICE = 'nao_e_apolice';
 // Recusas cuja frase de sempre não serve aqui: ela fala de "guardar sem ler"
-// (que não existe para o seguro de fora) ou do motivo da renovação.
+// (que não existe para o seguro de fora), do motivo da renovação ou de pedir o
+// PDF à seguradora, que não atende esta corretora: quem tem a apólice é o cliente.
 const FRASES_DE_FORA = {
+  [ARQUIVO_GRANDE]: 'RELACIONAMENTOS_CARTEIRA.DE_FORA.ARQUIVO_GRANDE',
   nao_deu_para_ler: 'RELACIONAMENTOS_CARTEIRA.DE_FORA.NAO_DEU_PARA_LER',
   leitura_desligada: 'RELACIONAMENTOS_CARTEIRA.DE_FORA.DESLIGADA',
   texto_longo: 'RELACIONAMENTOS_CARTEIRA.DE_FORA.TEXTO_LONGO',
@@ -66,6 +68,8 @@ export const useSeguroDeFora = ({ fonte, pessoaId }) => {
   // A última leitura pedida, para "Tentar de novo" quando ela falha.
   const ultimaOrigem = ref(null);
   let rodada = 0;
+  let abertura = 0;
+  let listaCaiu = false;
 
   const zerar = () => {
     rodada += 1;
@@ -77,7 +81,10 @@ export const useSeguroDeFora = ({ fonte, pessoaId }) => {
 
   const abrir = async () => {
     zerar();
+    abertura += 1;
+    listaCaiu = false;
     ultimaOrigem.value = null;
+    arquivos.value = [];
     const minha = rodada;
     passo.value = PASSOS_DE_FORA.ABRINDO;
     try {
@@ -86,7 +93,23 @@ export const useSeguroDeFora = ({ fonte, pessoaId }) => {
       arquivos.value = lista;
       passo.value = PASSOS_DE_FORA.ARQUIVO;
     } catch {
-      if (minha === rodada) passo.value = PASSOS_DE_FORA.ERRO;
+      if (minha !== rodada) return;
+      listaCaiu = true;
+      passo.value = PASSOS_DE_FORA.ERRO;
+    }
+  };
+
+  // De volta à escolha. Se a lista da conversa não tinha aberto, busca de novo por dentro: ela aparece quando chegar.
+  const voltarAEscolher = async () => {
+    passo.value = PASSOS_DE_FORA.ARQUIVO;
+    if (!listaCaiu) return;
+    listaCaiu = false;
+    const minha = abertura;
+    try {
+      const lista = await fonte.arquivosDeFora(pessoaId());
+      if (minha === abertura) arquivos.value = lista;
+    } catch {
+      if (minha === abertura) listaCaiu = true;
     }
   };
 
@@ -108,7 +131,10 @@ export const useSeguroDeFora = ({ fonte, pessoaId }) => {
   // `origem`: `{ arquivo }` (o File do computador) ou `{ anexoId }`.
   const ler = async origem => {
     if (origem.arquivo && !cabe(origem.arquivo)) {
-      erro.value = chaveDaRecusa(ARQUIVO_GRANDE, NAO_LEU);
+      erro.value = fraseDaRecusa(ARQUIVO_GRANDE, NAO_LEU);
+      // "Tentar de novo" releria o PDF anterior, não este.
+      ultimaOrigem.value = null;
+      voltarAEscolher();
       return;
     }
     zerar();
@@ -122,9 +148,10 @@ export const useSeguroDeFora = ({ fonte, pessoaId }) => {
       if (minha !== rodada) return;
       const codigo = codigoDaRecusa(falha);
       erro.value = fraseDaRecusa(codigo, NAO_LEU);
-      // O PDF que não é apólice não muda lendo de novo: só outro arquivo.
-      if (codigo === NAO_E_APOLICE) ultimaOrigem.value = null;
-      passo.value = PASSOS_DE_FORA.ARQUIVO;
+      // O que não é apólice, ou é grande demais, não muda lendo de novo: só outro arquivo.
+      if ([NAO_E_APOLICE, ARQUIVO_GRANDE].includes(codigo))
+        ultimaOrigem.value = null;
+      voltarAEscolher();
     }
   };
 
@@ -135,7 +162,7 @@ export const useSeguroDeFora = ({ fonte, pessoaId }) => {
   const outroArquivo = () => {
     zerar();
     ultimaOrigem.value = null;
-    passo.value = PASSOS_DE_FORA.ARQUIVO;
+    voltarAEscolher();
   };
 
   const mudar = (campo, valor) => {

@@ -2,13 +2,13 @@
 # cujo telefone é o número de quem escreve.
 #
 # Duas fichas não bastam, e o agente pede o CPF: a que tem um canal em que a própria pessoa informa quem é
-# (`de_quem_se_declara?`) e a que tem seguros de mais de um CPF (`de_uma_pessoa_so?`). O seguro que chegou à ficha só pelo e-mail
-# não aparece por aqui (Carteira::SoPeloEmail), a não ser que o CPF dele seja o da ficha; os outros dela, sim.
+# (`de_quem_se_declara?`; Carteira::TelefoneDeclarado) e a que tem seguros de mais de um CPF (`de_uma_pessoa_so?`). O seguro que
+# chegou à ficha só pelo e-mail não aparece por aqui (Carteira::SoPeloEmail), a não ser que o CPF dele seja o da ficha; os outros
+# dela, sim.
 class Carteira::FichaDoNumero
   # O que o agente lê junto dos seguros quando há outro que o cliente não vê.
   OUTRO_A_CONFERIR = 'há outro seguro que a equipe precisa conferir. Não diga que ele está sem seguro nem que não renovou: se a ' \
                      'pergunta depende disso, diga que a equipe já vai responder e passe para ela.'.freeze
-  CANAIS_DE_QUEM_SE_DECLARA = %w[Channel::WebWidget Channel::Email].freeze
 
   def initialize(account, contact_inbox)
     @account = account
@@ -56,11 +56,10 @@ class Carteira::FichaDoNumero
             .count { |numero| Relacionamentos::NumeroDeDocumento.guardado(numero).cpf? } <= 1
   end
 
-  # O site, o e-mail e a API pública. O WhatsApp por QR Code também é um canal de API, e lá o número é de quem escreve.
+  # O canal que a ficha tem agora, ou o que ela já teve com este telefone.
   def de_quem_se_declara?
-    @contact_inbox.contact.inboxes.includes(:channel).any? do |inbox|
-      CANAIS_DE_QUEM_SE_DECLARA.include?(inbox.channel_type) || (inbox.channel.is_a?(Channel::Api) && !inbox.channel.waha_provider?)
-    end
+    pessoa = @contact_inbox.contact
+    pessoa.inboxes.includes(:channel).any? { |inbox| Carteira::TelefoneDeclarado.canal?(inbox) } || Carteira::TelefoneDeclarado.vale?(pessoa)
   end
 
   # Com e sem o nono dígito, como o WhatsApp manda o número brasileiro.
