@@ -50,6 +50,16 @@ RSpec.describe Autonomia::Agents::Operate::Responder do
     stub_request(:get, link).to_return(status: 200, body: Rails.root.join('spec/assets/avatar.png').binread, headers: { 'Content-Type' => tipo })
   end
 
+  # O "digitando" da entrega em pedaços, e só ele: qualquer outro envio ao Instagram segue barrado.
+  def aceita_o_digitando
+    %w[typing_on typing_off].each do |acao|
+      stub_request(:post, "https://graph.instagram.com/v22.0/#{inbox.channel.instagram_id}/messages")
+        .with(query: { access_token: inbox.channel.access_token },
+              body: { recipient: { id: conversation.contact_inbox.source_id }, sender_action: acao })
+        .to_return(status: 200, body: '{}')
+    end
+  end
+
   def escreve(texto, **extras)
     create(:message, account: account, conversation: conversation, inbox: inbox, message_type: :incoming, content: texto, **extras)
   end
@@ -112,6 +122,7 @@ RSpec.describe Autonomia::Agents::Operate::Responder do
   end
 
   it 'na entrega em pedaços, a marca só entra quando o primeiro sai', :aggregate_failures do
+    aceita_o_digitando
     mencao = marca
     with_modified_env(AI_HUMANIZE_DELIVERY: 'true') do
       responder(mencao)
