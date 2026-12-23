@@ -245,6 +245,27 @@ RSpec.describe Carteira::Conector::Gravar, :aggregate_failures do
     expect(Carteira::SoPeloEmail.dos(Carteira::Apolice.where(account_id: account.id))).to contain_exactly(novo)
   end
 
+  it 'a renovação do confirmado, com outra referência e outro número, segue a marca dele' do
+    pessoa = create(:contact, account: account, phone_number: '+5511900000066')
+    lote = create(:carteira_leitura, account: account)
+    comecou = agora.to_date - 300
+    velho = criar_apolice(pessoa, seguradora: 'Seguradora Azul (exemplo)', numero: '2001', origem: 'planilha', origem_ref: 'ref-email',
+                                  inicio_vigencia: comecou, fim_vigencia: comecou + 1.year)
+    velho.eventos.create!(tipo: 'chegou_planilha', quando: Time.current, valores: { Carteira::SoPeloEmail::CHAVE => true })
+    gravar_a_busca(busca_com(registro(ref: 'ref-email', inicio: comecou)))
+    igual = Carteira::Guardar::Resultado.new(apolice: velho, situacao: Carteira::Guardar::IGUAL)
+    Carteira::SoPeloEmail.conferir(igual, fonte: lote, telefone: pessoa.phone_number)
+
+    gravar_a_busca(busca_com(registro(ref: 'ref-nova', inicio: comecou + 1.year, numero: '3003')))
+
+    nova = Carteira::Apolice.find_by!(account_id: account.id, origem_ref: 'ref-nova')
+    expect(nova).to have_attributes(contact_id: pessoa.id, apolice_anterior_id: velho.id)
+    da_conta = Carteira::Apolice.where(account_id: account.id)
+    expect(Carteira::SoPeloEmail.dos(da_conta)).to be_empty
+    Carteira::SoPeloEmail.desfazer(lote)
+    expect(Carteira::SoPeloEmail.dos(da_conta)).to contain_exactly(velho, nova)
+  end
+
   it 'confirmado por uma lista, o CPF continua fora da ficha, e desfeita a lista a dúvida volta também para a renovação' do
     pessoa = create(:contact, account: account, phone_number: '+5511900000066')
     lote = create(:carteira_leitura, account: account)

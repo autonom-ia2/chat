@@ -330,6 +330,21 @@ RSpec.describe Carteira::ClienteDoNumero, :aggregate_failures do
       expect(da_pessoa.seguros).to be_nil
     end
 
+    it 'o que vier no lugar da marca não fica na ficha nem atrapalha a marca' do
+      create(:carteira_apolice, account: account, contact: pessoa)
+      do_site = create(:contact_inbox, contact: pessoa, inbox: create(:inbox, account: account))
+      ['texto', ['texto'], nil].each do |valor|
+        pessoa.update!(additional_attributes: { 'city' => 'Exemplo', Carteira::TelefoneDeclarado::CHAVE => valor })
+        expect(pessoa.reload.additional_attributes).to eq('city' => 'Exemplo')
+      end
+
+      pessoa.update_columns(additional_attributes: { Carteira::TelefoneDeclarado::CHAVE => 'texto' }) # rubocop:disable Rails/SkipsModelValidations
+      do_site.destroy!
+
+      expect(pessoa.reload.additional_attributes).to eq(Carteira::TelefoneDeclarado::CHAVE => { '+5511987654321' => true })
+      expect(da_pessoa.seguros).to be_nil
+    end
+
     it 'apagada a caixa do WhatsApp, nada muda, e a ficha que não tinha telefone não fica marcada' do
       apolice = create(:carteira_apolice, account: account, contact: pessoa)
       outra_caixa = create(:channel_whatsapp, account: account, provider: 'whatsapp_cloud', sync_templates: false,

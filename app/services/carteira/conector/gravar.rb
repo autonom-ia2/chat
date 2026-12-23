@@ -92,7 +92,9 @@ class Carteira::Conector::Gravar
   def nasceu(apolice, dono)
     Carteira::SoPeloEmail.herdar(apolice, dono.apolice) if dono.apolice
     Carteira::SoPeloEmail.duvidar(apolice) if dono.duvida
-    Carteira::Renovacao::Ligar.new(apolice, user: @leitura.user).sozinha
+    anterior = Carteira::Renovacao::Ligar.new(apolice, user: @leitura.user).sozinha
+    # A renovação com referência e número novos: do mesmo CPF, ela segue a marca da anterior (#4066).
+    Carteira::SoPeloEmail.herdar(apolice, anterior) if dono.duvida && anterior && anterior.dono_documento == apolice.dono_documento
   end
 
   # `igual` com um passo desta busca no seguro é a origem que subiu (da planilha ou do PDF para o conector): mudou, e liga.
