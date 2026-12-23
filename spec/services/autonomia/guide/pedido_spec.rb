@@ -160,6 +160,18 @@ RSpec.describe Autonomia::Guide::Pedido do
       expect(Redis::Alfred.get(chave)).to be_nil
     end
 
+    it 'a falha ao ler ou apagar o andamento não atrapalha o pedido', :aggregate_failures do
+      id = described_class.abrir(account: conta, user: admin)
+      chave = "#{described_class::PREFIXO}#{id}:andamento"
+      %i[get delete].each { |metodo| allow(Redis::Alfred).to receive(metodo).and_call_original }
+      allow(Redis::Alfred).to receive(:get).with(chave).and_raise(Redis::CannotConnectError)
+      allow(Redis::Alfred).to receive(:delete).with(chave).and_raise(Redis::CannotConnectError)
+
+      expect(described_class.ler(id, account: conta, user: admin)).to eq('status' => 'pending')
+      described_class.concluir(id, { text: 'Você tem 48.' })
+      expect(described_class.ler(id, account: conta, user: admin)).to include('status' => 'done', 'text' => 'Você tem 48.')
+    end
+
     it 'não anota sem pedido (bateria e specs)' do
       expect { described_class.anotar_andamento(nil, { 'etapa' => 'ler_da_conta' }) }.not_to raise_error
     end
