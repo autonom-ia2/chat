@@ -21,8 +21,8 @@ RSpec.describe 'Guia da Plataforma — ação que ficou sem desfecho', type: :re
   before { allow(Autonomia::Guide::Seed).to receive(:eligible?).and_return(true) }
 
   def executar(pedido_id: turno.pedido_id, repeticao: false, **pedido)
-    post "/api/v1/accounts/#{account.id}/autonomia/guide/acoes/executar",
-         params: mensagem.merge(pedido_id: pedido_id, repeticao: repeticao).merge(pedido),
+    post "/api/v1/accounts/#{account.id}/autonomia/guide/acoes/#{repeticao ? 'repetir' : 'executar'}",
+         params: mensagem.merge(pedido_id: pedido_id).merge(pedido),
          headers: admin.create_new_auth_token, as: :json
     response.parsed_body
   end
@@ -91,6 +91,15 @@ RSpec.describe 'Guia da Plataforma — ação que ficou sem desfecho', type: :re
     expect(turno.reload.acao_estado).to eq('comecou')
   end
 
+  it 'a nota interna com o mesmo texto não conta como mensagem enviada', :aggregate_failures do
+    turno.update!(acao_estado: 'comecou', diagnostico: { 'acao_comecou_em' => 1.minute.ago.iso8601(6) })
+    create(:message, account: account, conversation: conversa, message_type: :outgoing, sender: admin, private: true,
+                     content: 'Sua proposta chegou.')
+
+    expect(executar(repeticao: true)).to include('acao_estado' => 'sem_certeza')
+    expect(turno.reload.acao_estado).to eq('comecou')
+  end
+
   it 'a ação que não se confere pelo dado não executa de novo e aponta a tela dela', :aggregate_failures do
     turno.update!(acao_estado: 'comecou', diagnostico: { 'acao_comecou_em' => 1.minute.ago.iso8601(6) })
     etiqueta = create(:label, account: account)
@@ -102,11 +111,11 @@ RSpec.describe 'Guia da Plataforma — ação que ficou sem desfecho', type: :re
     expect(Label.exists?(etiqueta.id)).to be(true)
   end
 
-  # O corte dos 15s dentro da chamada interna volta como 500, e o texto dele não pode virar "não consegui".
-  it 'o 500 da plataforma não vira falha: confere pelo dado na mesma hora', :aggregate_failures do
-    allow_any_instance_of(Autonomia::Guide::ChamadaInterna).to receive(:chamar).and_wrap_original do |original, *args, **opcoes| # rubocop:disable RSpec/AnyInstance
-      original.call(*args, **opcoes)
-      Autonomia::Guide::ChamadaInterna::Resposta.new(codigo: '500', corpo: '{}')
+  # O corte dos 15s cai dentro da chamada interna, que o devolve como 500: não pode virar "não consegui".
+  it 'cortada depois de gravar a mensagem, a ação não vira falha: confere pelo dado na mesma hora', :aggregate_failures do
+    allow_any_instance_of(Messages::MessageBuilder).to receive(:perform).and_wrap_original do |original| # rubocop:disable RSpec/AnyInstance
+      original.call
+      raise queda, 'corte dos 15s'
     end
 
     executar

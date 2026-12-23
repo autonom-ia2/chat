@@ -94,12 +94,13 @@ class AutonomiaGuideAPI extends ApiClient {
   // #861 — `pedidoId` guarda o desfecho na conversa: reabrir não mostra os
   // botões de novo.
   // #4083 — `repeticao`: a tela voltou sozinha, sem toque novo. O servidor não
-  // executa de novo o que já começou: responde se foi feito. O prazo passa dos
+  // executa de novo o que já começou: responde se foi feito. Tem endereço próprio
+  // para um servidor antigo, no deploy, não a tomar por um toque. O prazo passa dos
   // 15 s em que o servidor corta: rede que morre calada não prende o cartão.
   executarAcao({ acao, dados, pedidoId = null, repeticao = false } = {}) {
     return axios.post(
-      `${this.url}/acoes/executar`,
-      { acao, dados, pedido_id: pedidoId, ...(repeticao && { repeticao }) },
+      `${this.url}/acoes/${repeticao ? 'repetir' : 'executar'}`,
+      { acao, dados, pedido_id: pedidoId },
       { timeout: 20000 }
     );
   }

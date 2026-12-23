@@ -25,12 +25,16 @@ const mostraBotoes = estado => podeConfirmar(estado) || estado === 'executando';
 // servidor dizer. A soma passa dos 30 s em que a trava dele segura um pedido.
 const ESPERAS_MS = [1000, 2000, 4000, 8000, 15000, 15000];
 const SEM_CERTEZA = 'sem_certeza';
+const SEM_RESPOSTA = new Error('sem resposta');
 // Os 409 com resposta. O outro é "ainda está sendo feito".
 const COM_DESFECHO = ['feita', 'nao_feita', SEM_CERTEZA];
 
-const aindaNaoSeSabe = erro => {
+// Na repetição já houve um envio: um 429 ou uma sessão vencida no caminho não
+// diz no que ele deu. Só o Guia diz, com o `acao_estado`.
+const aindaNaoSeSabe = (erro, repeticao) => {
   if (!erro?.response) return true;
   const { status, data } = erro.response;
+  if (repeticao && !data?.acao_estado) return true;
   if (status === 409) return !COM_DESFECHO.includes(data?.acao_estado);
   return status >= 500;
 };
@@ -73,11 +77,12 @@ export function useAcaoDoGuia({ aoConfirmar }) {
       return await AutonomiaGuideAPI.executarAcao(pedido);
     } catch (erro) {
       const acabou = !pedido.pedidoId || tentativa >= ESPERAS_MS.length;
-      if (acabou || !aindaNaoSeSabe(erro)) throw erro;
+      if (!aindaNaoSeSabe(erro, pedido.repeticao)) throw erro;
+      if (acabou) throw SEM_RESPOSTA;
       const semRede = !navigator.onLine;
       await esperar(ESPERAS_MS[tentativa]);
       // O endereço da chamada é o da conta aberta agora: em outra conta, para.
-      if (accountId.value !== conta) throw erro;
+      if (accountId.value !== conta) throw SEM_RESPOSTA;
       return executar(
         { ...pedido, repeticao: true },
         conta,
@@ -142,7 +147,7 @@ export function useAcaoDoGuia({ aoConfirmar }) {
       }
       // Nem o servidor sabe, ou ele não respondeu até o fim das tentativas: a
       // frase simples e o botão de onde a pessoa vê.
-      if (corpo?.acao_estado === SEM_CERTEZA || aindaNaoSeSabe(error)) {
+      if (corpo?.acao_estado === SEM_CERTEZA || error === SEM_RESPOSTA) {
         const frase = t('AUTONOMIA_GUIDE.ACTION.NOT_SURE');
         entregarDesfecho({
           conta,

@@ -136,6 +136,20 @@ describe('useAcaoDoGuia, sem saber se a ação foi feita', () => {
     expect(item.acaoEstado).toBe('feita');
   });
 
+  // O envio pode ter dado certo: o limite de chamadas ou a sessão vencida na
+  // repetição não dizem nada dele.
+  it('recusa do caminho na repetição não vira falha', async () => {
+    AutonomiaGuideAPI.executarAcao
+      .mockRejectedValueOnce(new Error('caiu'))
+      .mockRejectedValueOnce({ response: { status: 429, data: 'Retry later' } })
+      .mockRejectedValueOnce(FEITA);
+    const item = tocar();
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(item.acaoEstado).toBe('executando');
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(item.acaoEstado).toBe('feita');
+  });
+
   it('o servidor conferiu e não foi feita: os botões voltam, com a frase', async () => {
     AutonomiaGuideAPI.executarAcao
       .mockRejectedValueOnce(new Error('caiu'))

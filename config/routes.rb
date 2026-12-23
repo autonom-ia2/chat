@@ -820,6 +820,7 @@ Rails.application.routes.draw do
             get 'guide/chat/:id', to: 'guide#resposta'
             post 'guide/acoes/preparar', to: 'guide#preparar_acao'
             post 'guide/acoes/executar', to: 'guide#executar_acao'
+            post 'guide/acoes/repetir', to: 'guide#repetir_acao'
             # #855 — o que o Guia fez nos últimos 5 dias, e o desfazer.
             get 'guide/execucoes', to: 'guide#execucoes'
             # #857 — arquivo anexado na conversa com o Guia.

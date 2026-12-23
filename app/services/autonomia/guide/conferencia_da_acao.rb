@@ -30,7 +30,9 @@ class Autonomia::Guide::ConferenciaDaAcao
     return ::Autonomia::Guide::AcaoConfirmada::SEM_CERTEZA if @desde.nil? || conversas.nil? || texto.blank? || !saida?
     return ::Autonomia::Guide::AcaoConfirmada::NAO_FEITA if saidas.none?
 
-    saidas.exists?(sender: @user, content: texto) ? ::Autonomia::Guide::Turno::ACAO_FEITA : ::Autonomia::Guide::AcaoConfirmada::SEM_CERTEZA
+    return ::Autonomia::Guide::Turno::ACAO_FEITA if saidas.exists?(sender: @user, content: texto, private: privada?)
+
+    ::Autonomia::Guide::AcaoConfirmada::SEM_CERTEZA
   end
 
   # No formato dos botões de tela do Guia; nil quando não há uma tela certa.
@@ -56,6 +58,9 @@ class Autonomia::Guide::ConferenciaDaAcao
   def mensagem = @acao == MENSAGEM ? @corpo : (@corpo[:message] || {}).to_h.with_indifferent_access
 
   def texto = mensagem[:content].to_s
+
+  # A nota interna com o mesmo texto não é a mensagem que o cliente recebe.
+  def privada? = ActiveModel::Type::Boolean.new.cast(mensagem[:private]) == true
 
   # A caixa de API também registra o que o cliente escreveu.
   def saida? = [nil, '', 'outgoing'].include?(mensagem[:message_type])

@@ -63,16 +63,13 @@ class Api::V1::Accounts::Autonomia::GuideController < Api::V1::Accounts::BaseCon
   #
   # A proposta guardada volta com os botões em qualquer aba ou aparelho. Uma
   # ação que o turno já marca como feita não roda de novo (409, com o resultado
-  # guardado). #4083 — nem a que começou e ficou sem desfecho: a tela repete a
-  # chamada sozinha (`repeticao`) até saber (`AcaoConfirmada`).
-  def executar_acao
-    desfecho = ::Autonomia::Guide::AcaoConfirmada.new(
-      account: Current.account, user: Current.user, account_user: Current.account_user,
-      pedido: { acao: params[:acao], dados: dados_do_pedido, pedido_id: params[:pedido_id] },
-      repeticao: ActiveModel::Type::Boolean.new.cast(params[:repeticao]) == true
-    ).perform
-    render_desfecho(desfecho)
-  end
+  # guardado). #4083 — nem a que começou e ficou sem desfecho (`AcaoConfirmada`).
+  def executar_acao = levar_ao_desfecho(repeticao: false)
+
+  # #4083 — a tela volta aqui sozinha, com o mesmo pedido, até saber no que deu.
+  # Endereço próprio: no deploy, o servidor antigo não o conhece e responde 404,
+  # em vez de executar de novo uma ação que o novo já começou.
+  def repetir_acao = levar_ao_desfecho(repeticao: true)
 
   # #857 — um arquivo que a pessoa anexou na conversa. Sobe aqui e volta como signed_id; quem lê é o
   # job da pergunta, pelos extratores da base de conhecimento. O tipo sai do CONTEÚDO (Marcel), não
@@ -191,6 +188,12 @@ class Api::V1::Accounts::Autonomia::GuideController < Api::V1::Accounts::BaseCon
       'tela' => params[:route_context].to_s, 'parametros' => parametros_da_tela, 'contexto_tela' => contexto_da_tela,
       'locale' => I18n.locale.to_s,
       'arquivos' => Array(params[:arquivos]).map(&:to_s).first(::Autonomia::Guide::Arquivos::MAX_POR_TURNO) }
+  end
+
+  def levar_ao_desfecho(repeticao:)
+    pedido = { acao: params[:acao], dados: dados_do_pedido, pedido_id: params[:pedido_id] }
+    render_desfecho(::Autonomia::Guide::AcaoConfirmada.new(account: Current.account, user: Current.user, account_user: Current.account_user,
+                                                           pedido: pedido, repeticao: repeticao).perform)
   end
 
   def render_desfecho(desfecho)
