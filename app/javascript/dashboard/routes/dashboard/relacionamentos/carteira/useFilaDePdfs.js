@@ -40,6 +40,7 @@ export const useFilaDePdfs = ({ lista, abrir, fechar }) => {
     return leitura;
   };
   const atualizar = () => emOrdem(() => lista.atualizar());
+  const mostrarMais = () => emOrdem(() => lista.mostrarMais());
   // Quem espera pode não estar na página à vista: a seguinte chega antes de a
   // fila acabar.
   const precisaDeMais = () =>
@@ -78,6 +79,7 @@ export const useFilaDePdfs = ({ lista, abrir, fechar }) => {
     naFila,
     temProximo: computed(() => Boolean(proximo.value)),
     atualizar,
+    mostrarMais,
     conferir,
     conferirProximo: () => abrirNaFila(proximo.value.id),
     abrirDaLinha: id => {

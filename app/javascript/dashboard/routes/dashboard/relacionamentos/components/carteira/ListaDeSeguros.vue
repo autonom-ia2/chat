@@ -277,7 +277,7 @@ onMounted(lista.iniciar);
                 :total="lista.total.value"
                 :tem-mais="lista.temMais.value"
                 :carregando="lista.carregandoMais.value"
-                @mais="lista.mostrarMais"
+                @mais="fila.mostrarMais"
               />
             </template>
           </template>

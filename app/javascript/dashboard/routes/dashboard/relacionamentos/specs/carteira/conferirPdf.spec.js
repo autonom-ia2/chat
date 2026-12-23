@@ -903,6 +903,26 @@ describe('a fila de "Conferir"', () => {
     expect(fila.apolice.value).toBe(4);
   });
 
+  it('"Mostrar mais" também espera a lista que está sendo relida', async () => {
+    const fila = comLista([PENDE(1), PENDE(2)]);
+    let relida;
+    fila.lista.atualizar.mockImplementation(
+      () =>
+        new Promise(pronto => {
+          relida = pronto;
+        })
+    );
+
+    fila.atualizar();
+    fila.mostrarMais();
+    await flushPromises();
+    expect(fila.lista.mostrarMais).not.toHaveBeenCalled();
+
+    relida();
+    await flushPromises();
+    expect(fila.lista.mostrarMais).toHaveBeenCalledTimes(1);
+  });
+
   it('resolver enquanto a página seguinte chega relê a lista depois dela', async () => {
     const fila = comLista([PENDE(1), PENDE(2)]);
     fila.lista.temMais.value = true;
