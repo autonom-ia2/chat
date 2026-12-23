@@ -57,21 +57,43 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Venda::Trechos do
     end
 
     it 'o preço de um na parte do outro é barrado, mesmo já dito na conversa' do
-      expect(publicar([mentoria, 'A mentoria sai por R$ 97'], fontes: ['O curso é R$ 97'])).to have_attributes(texto: nil, motivo: 'outro_produto')
+      expect(publicar([mentoria, 'A mentoria sai por R$ 97'], conversa: ['O curso é R$ 97'])).to have_attributes(texto: nil, motivo: 'outro_produto')
     end
 
     it 'o preço do outro é barrado mesmo quando a IA não leu os trechos dele' do
       sem_trechos = cuidado('Curso por R$ 97', {})
 
-      expect(publicar([mentoria, 'Sai por R$ 97'], cares: [sem_trechos, mentoria], fontes: ['O curso é R$ 97']).motivo).to eq('outro_produto')
+      expect(publicar([mentoria, 'Sai por R$ 97'], cares: [sem_trechos, mentoria], conversa: ['O curso é R$ 97']).motivo).to eq('outro_produto')
     end
 
     it 'quantidade não autoriza valor, e o valor que a pessoa propôs também não', :aggregate_failures do
       expect(publicar([curso, 'O curso custa R$ 3']).motivo).to eq('sem_fonte')
       ['Fechado, R$ 50', 'Fechado, 50 reais', 'Dou 50% de desconto', 'Faço em 50x'].each do |fala|
-        expect(publicar([curso, fala], da_pessoa: ['faz por R$ 50? ou 50 reais, 50% ou 50x']).motivo).to eq('sem_fonte')
+        expect(publicar([curso, fala], conversa: ['faz por R$ 50? ou 50 reais, 50% ou 50x']).motivo).to eq('sem_fonte')
       end
-      expect(publicar([curso, 'Para 4 pessoas, certo?'], da_pessoa: ['somos 4']).texto).to eq('Para 4 pessoas, certo?')
+      expect(publicar([curso, 'Para 4 pessoas, certo?'], conversa: ['somos 4']).texto).to eq('Para 4 pessoas, certo?')
+    end
+
+    it 'o preço e o link de antes, já ditos na conversa, não saem mais; o link quebrado, nem das fontes', :aggregate_failures do
+      antes = ['O curso sai por R$ 80 em casalume.example/antigo']
+      expect(publicar([curso, 'Sai por R$ 80'], conversa: antes).motivo).to eq('sem_fonte')
+      expect(publicar([curso, 'Veja casalume.example/antigo'], conversa: antes).motivo).to eq('sem_fonte')
+      expect(publicar([curso, 'Anotei: ana@casalume.example'], conversa: ['ana@casalume.example']).texto).to be_present
+
+      quebrado = cuidado('Aula em casalume.example/velho', 'broken_link' => 'casalume.example/velho')
+      resultado = publicar([quebrado, 'Veja casalume.example/velho'], cares: [quebrado], fontes: ['Site: casalume.example/velho'])
+      expect(resultado.motivo).to eq('sem_fonte')
+    end
+
+    it 'outra moeda ou outra grandeza não é o mesmo preço', :aggregate_failures do
+      ['Custa € 97', 'Custa US$ 97', 'Custa $97', 'Custa R$ 97 mil', 'Custa R$ 97k'].each do |fala|
+        expect(publicar([curso, fala]).motivo).to eq('sem_fonte')
+      end
+      expect(publicar([curso, 'Custa 97 reais']).texto).to eq('Custa 97 reais')
+
+      casa = cuidado('Casa por 97 mil reais', 'price' => '97 mil reais')
+      expect(publicar([casa, 'Sai por R$ 97'], cares: [casa]).motivo).to eq('sem_fonte')
+      expect(publicar([casa, 'Sai por R$ 97 mil'], cares: [casa]).texto).to eq('Sai por R$ 97 mil')
     end
 
     it 'o preço que a dona escreveu sem a moeda sai com ela' do

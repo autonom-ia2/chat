@@ -39,7 +39,7 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Venda::Registrar do
     end
 
     expect(Crm::MetaAdsCommentSale.where(care: care).count).to eq(1)
-    expect(sale.reload).to have_attributes(wants_at: primeira, wants_message_id: message.id)
+    expect(sale.reload).to have_attributes(wants_at: primeira, wants_message_id: conversation.messages.incoming.maximum(:id))
   end
 
   it 'voltou a querer um dia depois: é outro interesse, e espera a dona de novo' do
@@ -73,6 +73,15 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Venda::Registrar do
     registrar(dela('Pensei melhor, quero'), quer_comprar: true)
     registrar(nao, disse_nao: true)
     expect(sale.reload).to have_attributes(wants_at: be_present, declined_at: nil)
+  end
+
+  it 'o "não" que termina depois do "quero" seguinte não apaga a compra', :aggregate_failures do
+    primeiro, nao, segundo = ['Quero!', 'Melhor não', 'Quero sim'].map { |texto| dela(texto) }
+
+    expect([primeiro, segundo].map { |message| registrar(message, quer_comprar: true).avisos }).to eq([['wants'], []])
+    registrar(nao, disse_nao: true)
+
+    expect(sale).to have_attributes(wants_message_id: segundo.id, wants_at: be_present, declined_at: nil)
   end
 
   it 'perguntou um preço que ela não sabe: guarda a pergunta e pede o aviso dela' do
@@ -137,6 +146,8 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Venda::Registrar do
     it 'sem o DDD, ou no meio de outro número, não entra', :aggregate_failures do
       expect(registrar(dela('99999-1234'), whatsapp: '55999991234').numero_recusado).to be(true)
       expect(registrar(dela('pedido 4411987654321'), whatsapp: '11987654321').numero_recusado).to be(true)
+      dela('quero 11 unidades')
+      expect(registrar(dela('meu WhatsApp é 98765-4321'), whatsapp: '11987654321').numero_recusado).to be(true)
       expect(registrar(dela('55 99999-1234'), whatsapp: '55999991234').sale.phone).to eq('+5555999991234')
     end
 

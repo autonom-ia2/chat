@@ -1,15 +1,21 @@
 # Vender na conversa (#4010): os números e os endereços que um texto diz, para conferir um texto contra outro (Trechos). O número vai
-# sem o que vem colado ("R$97" é o dinheiro 97; "12x", 12 vezes), e o endereço, inteiro.
+# sem o que vem colado ("18h" é 18; "12x", 12 vezes), o dinheiro leva a moeda e a grandeza ("R$97 mil" não é "R$ 97" nem "€ 97 mil"), e
+# o endereço vai inteiro.
 module Crm::MetaAds::ComentariosIa::Venda::Ditos
   PEDACOS = Crm::MetaAds::ComentariosIa::Pedacos
   MOEDAS = %w[$ € £].freeze
+  REAL = 'R$'.freeze
   MOEDA_DEPOIS = %w[reais real].freeze
+  # As que o número sem moeda pode ganhar na fala.
+  TODAS = [REAL, '$', 'US$', '€', '£'].freeze
+  GRANDEZAS = %w[mil milhão milhões].freeze
   VALORES = %i[dinheiro porcento vezes].freeze
 
   # tipo: :dinheiro, :porcento, :vezes, :numero ou :endereco.
-  Dito = Struct.new(:tipo, :texto) do
+  Dito = Struct.new(:tipo, :texto, :moeda) do
     def valor? = VALORES.include?(tipo)
-    def com(outro) = self.class.new(outro, texto)
+    def site? = tipo == :endereco && texto.exclude?('@')
+    def sem_moeda = self.class.new(:numero, texto)
   end
 
   module_function
@@ -19,24 +25,56 @@ module Crm::MetaAds::ComentariosIa::Venda::Ditos
     pedacos.each_with_index.filter_map do |pedaco, vez|
       next Dito.new(:endereco, so_o_endereco(pedaco)) if endereco?(pedaco)
 
-      lido = numero(pedaco)
-      Dito.new(tipo_do(pedaco, vez.zero? ? '' : pedacos[vez - 1], pedacos[vez + 1].to_s), lido) if lido
+      ler(pedaco, vez.zero? ? '' : pedacos[vez - 1], pedacos[vez + 1, 2].to_a)
     end
   end
 
-  def tipo_do(pedaco, antes, depois)
+  def ler(pedaco, antes, depois)
+    lido = numero(pedaco)
+    return if lido.nil?
+
+    moeda = moeda_de(pedaco) || moeda_antes(antes) || moeda_depois(depois)
+    return Dito.new(:dinheiro, "#{lido}#{grandeza(pedaco, lido, depois.first)}", moeda) if moeda
+
+    Dito.new(sem_moeda(pedaco, depois.first), lido)
+  end
+
+  def sem_moeda(pedaco, depois)
     return :porcento if pedaco.include?('%') || depois == '%'
-    return :dinheiro if moeda?(pedaco) || moeda_antes?(antes) || MOEDA_DEPOIS.include?(depois.downcase)
 
     vezes?(pedaco) ? :vezes : :numero
   end
 
-  def moeda?(pedaco)
-    MOEDAS.any? { |moeda| pedaco.include?(moeda) }
+  # Em "R$ 97 10 aulas", a moeda é só do 97.
+  def moeda_antes(antes)
+    moeda_de(antes) if numero(antes).nil?
   end
 
-  def moeda_antes?(pedaco)
-    moeda?(pedaco) && numero(pedaco).nil?
+  # O símbolo com as letras coladas antes dele: "R$", "US$", "€".
+  def moeda_de(pedaco)
+    letras = pedaco.chars
+    onde = letras.index { |letra| MOEDAS.include?(letra) }
+    onde && (letras[0...onde].reverse.take_while { |letra| PEDACOS.letra?(letra) }.reverse.join.upcase + letras[onde])
+  end
+
+  # "97 reais", "97 mil reais".
+  def moeda_depois(depois)
+    palavra = GRANDEZAS.include?(depois.first&.downcase) ? depois.second : depois.first
+    REAL if MOEDA_DEPOIS.include?(palavra&.downcase)
+  end
+
+  # "97k" e "97 mil" não são 97.
+  def grandeza(pedaco, lido, depois)
+    colada = pedaco.split(lido, 2).last.to_s.chars.take_while { |letra| PEDACOS.letra?(letra) }.join.downcase
+    colada.presence || (depois.downcase if GRANDEZAS.include?(depois&.downcase))
+  end
+
+  # O número sem moeda, sozinho: a dona escreveu "Mentoria 497".
+  def dinheiro_sem_moeda(texto)
+    pedacos = PEDACOS.de(texto)
+    return [] unless pedacos.one? && numero(pedacos.first) == pedacos.first
+
+    TODAS.map { |moeda| Dito.new(:dinheiro, pedacos.first, moeda) }
   end
 
   def vezes?(pedaco)

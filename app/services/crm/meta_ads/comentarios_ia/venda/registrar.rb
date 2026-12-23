@@ -91,11 +91,12 @@ class Crm::MetaAds::ComentariosIa::Venda::Registrar
     return false if passou?(sale, qual)
 
     sale.declined_at = nil if sale.declined_at&.before?(hora)
+    # A mensagem é sempre a última: é por ela que se sabe o que veio depois do quê.
+    sale[qual] = @message.id
     return false if sale[quando]&.after?(VOLTA.ago)
 
     sale.assign_attributes(alerted_at: nil, contacted_at: nil)
     sale[quando] = Time.current
-    sale[qual] = @message.id
     true
   end
 
@@ -129,17 +130,17 @@ class Crm::MetaAds::ComentariosIa::Venda::Registrar
     lido.e164_number if lido.valid?
   end
 
-  # Dígito a dígito, contra os números inteiros que ela mandou, na ordem: o telefone pode vir partido ("11 98765 4321"), até em duas
-  # mensagens, mas nunca do meio de outro número. O DDD tem de ser dela; o código do Brasil, não.
+  # Dígito a dígito, contra os números que ela mandou: o telefone pode vir partido ("11 98765 4321"), até em duas mensagens seguidas, mas
+  # nunca do meio de outro número nem de números com palavras entre eles ("quero 11 unidades"). O DDD tem de ser dela; o código do
+  # Brasil, não.
   def escrito_por_ela?(numero)
     formas = formas_de(numero)
-    dela = numeros_dela
-    dela.each_index.any? { |inicio| comeca_em?(dela, inicio, formas) }
+    numeros_dela.any? { |seguidos| seguidos.each_index.any? { |inicio| comeca_em?(seguidos, inicio, formas) } }
   end
 
-  def comeca_em?(dela, inicio, formas)
+  def comeca_em?(seguidos, inicio, formas)
     junto = +''
-    dela[inicio..].each do |digitos|
+    seguidos[inicio..].each do |digitos|
       junto << digitos
       return true if formas.include?(junto)
       return false if junto.length > formas.map(&:length).max
@@ -155,9 +156,15 @@ class Crm::MetaAds::ComentariosIa::Venda::Registrar
     formas + [digitos.delete_prefix(BRASIL), "0#{digitos.delete_prefix(BRASIL)}"]
   end
 
+  # Os grupos de números sem palavra no meio.
   def numeros_dela
-    @conversation.messages.incoming.reorder(id: :desc).limit(ONDE_ESTA_O_NUMERO).to_a.reverse
-                 .flat_map { |mensagem| mensagem.content_for_llm.to_s.split }
-                 .map { |pedaco| pedaco.delete('^0-9') }.reject(&:empty?)
+    falas = @conversation.messages.incoming.reorder(id: :desc).limit(ONDE_ESTA_O_NUMERO).to_a.reverse
+    pedacos = falas.flat_map { |mensagem| mensagem.content_for_llm.to_s.split }
+    pedacos.chunk_while { |um, outro| [um, outro].none? { |pedaco| palavra?(pedaco) } }
+           .map { |seguidos| seguidos.map { |pedaco| pedaco.delete('^0-9') }.reject(&:empty?) }
+  end
+
+  def palavra?(pedaco)
+    pedaco.each_char.any? { |letra| Crm::MetaAds::ComentariosIa::Pedacos.letra?(letra) }
   end
 end

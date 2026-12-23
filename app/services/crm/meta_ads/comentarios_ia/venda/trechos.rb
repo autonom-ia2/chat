@@ -2,10 +2,10 @@
 #
 # - O modelo não copia o preço: recebe o texto dela com uma marca no lugar de cada trecho (`[12.preco.1]`) e escreve a marca. Aqui
 #   a marca vira o trecho original. O link que não abre sai do texto antes de ir ao modelo.
-# - Todo número e todo endereço da fala tem de existir no texto do produto de que ela fala ou numa das fontes (instrução, base usada, o
-#   que a empresa já disse na conversa). O que é de outro produto não entra, mesmo que já tenha aparecido na conversa.
-# - Valor (dinheiro, porcentagem, parcela) só vale contra outro valor igual: "3 aulas" não autoriza "R$ 3". E o valor que a pessoa
-#   propôs ("faz por R$ 50?") não é fonte.
+# - Todo número e todo endereço da fala tem de existir no texto do produto de que ela fala, numa das fontes (instrução, base usada) ou
+#   na conversa. O que é de outro produto não entra, mesmo que já tenha aparecido na conversa.
+# - Valor (dinheiro, porcentagem, parcela) só vale contra outro valor igual: "3 aulas" não autoriza "R$ 3".
+# - A conversa não autoriza valor nem site: o preço e o link de ontem podem ter mudado, e "faz por R$ 50?" é proposta da pessoa.
 # - Não bateu: `texto` nil e o motivo, e quem chama pede outra versão ao modelo. Nada fora do lugar vai ao cliente.
 #
 # O que isto não pega: preço por extenso ("noventa e sete reais"), valor sem moeda e um produto chamado pelo nome do outro. A regra do
@@ -41,10 +41,10 @@ class Crm::MetaAds::ComentariosIa::Venda::Trechos
     saida
   end
 
-  # partes: [{ produto: id do cuidado ou nil, texto: }], na ordem em que a pessoa vai ler. fontes: os textos da empresa de onde a
-  # atendente pode tirar um número ou um endereço, além do produto. da_pessoa: o que a pessoa escreveu, que não autoriza valor.
-  def publicar(partes, fontes: [], da_pessoa: [])
-    permitidos = permitidos(fontes, da_pessoa)
+  # partes: [{ produto: id do cuidado ou nil, texto: }], na ordem em que a pessoa vai ler. fontes: os textos da empresa que valem hoje,
+  # além do produto. conversa: o que a pessoa e a empresa já disseram.
+  def publicar(partes, fontes: [], conversa: [])
+    permitidos = permitidos(fontes, conversa)
     textos = partes.map do |parte|
       texto, motivo = conferir(parte, permitidos)
       return Resultado.new(motivo: motivo) if motivo
@@ -56,8 +56,14 @@ class Crm::MetaAds::ComentariosIa::Venda::Trechos
 
   private
 
-  def permitidos(fontes, da_pessoa)
-    Array(fontes).flat_map { |fonte| fonte_de(fonte) } + Array(da_pessoa).flat_map { |fala| DITOS.de(fala) }.reject(&:valor?)
+  def permitidos(fontes, conversa)
+    da_conversa = Array(conversa).flat_map { |fala| DITOS.de(fala) }.reject { |dito| dito.valor? || dito.site? }
+    Array(fontes).flat_map { |fonte| fonte_de(fonte) } + da_conversa - quebrados
+  end
+
+  def quebrados
+    @cares.flat_map { |care| care.sells_excerpts.select { |trecho| trecho['kind'] == QUEBRADO } }
+          .flat_map { |trecho| DITOS.de(trecho['text']) }
   end
 
   # [texto, nil] ou [nil, motivo].
@@ -117,9 +123,8 @@ class Crm::MetaAds::ComentariosIa::Venda::Trechos
   # A dona pode ter escrito o preço sem a moeda: "Mentoria 497" autoriza "R$ 497".
   def dos_trechos(care)
     care.sells_excerpts.reject { |trecho| trecho['kind'] == QUEBRADO }.flat_map do |trecho|
-      lidos = DITOS.de(trecho['text'])
-      sem_moeda = trecho['kind'] == PRECO && lidos.none?(&:valor?)
-      com_numero(sem_moeda ? lidos.map { |dito| dito.com(:dinheiro) } : lidos)
+      lidos = fonte_de(trecho['text'])
+      trecho['kind'] == PRECO && lidos.none?(&:valor?) ? lidos + DITOS.dinheiro_sem_moeda(trecho['text']) : lidos
     end
   end
 
@@ -129,6 +134,6 @@ class Crm::MetaAds::ComentariosIa::Venda::Trechos
 
   # Quem pode dizer "R$ 97" pode dizer "97".
   def com_numero(lidos)
-    lidos + lidos.select(&:valor?).map { |dito| dito.com(:numero) }
+    lidos + lidos.select(&:valor?).map(&:sem_moeda)
   end
 end
