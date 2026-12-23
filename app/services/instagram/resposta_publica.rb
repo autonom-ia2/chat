@@ -7,7 +7,8 @@
 # - sem a confirmação, procura no comentário uma resposta igual, feita depois da tentativa e que não é de outra pessoa. Achou: é ela, e o
 #   envio valeu;
 # - não achou: no envio seguinte, procura de novo antes de mandar. Se a primeira tinha saído com outro texto, a de agora não vai: volta como
-#   sem confirmação, e quem chama relê e vê o comentário já respondido. Sem conseguir procurar, também não manda: volta a falha da procura.
+#   sem confirmação, e quem chama relê e vê o comentário já respondido. Sem conseguir procurar, também não manda: volta a falha da procura;
+# - confirmada, guarda o id por LEMBRAR: o mesmo pedido de novo (a nossa resposta é que se perdeu até o navegador) devolve a que já está lá.
 class Instagram::RespostaPublica
   LEMBRAR = 1.hour
   # Entre o nosso relógio e o da Meta.
@@ -41,8 +42,10 @@ class Instagram::RespostaPublica
     return mandar(comment_id, texto, da_vez, nil) if anterior.nil?
 
     mesmo_texto = anterior[:digital] == da_vez[:digital]
+    return depois_da_confirmada(comment_id, texto, da_vez, (anterior[:id] if mesmo_texto)) if anterior[:id]
+
     id = publicada(comment_id, anterior)
-    return ja_saiu(id, mesmo_texto) if id
+    return ja_saiu(id, anterior, mesmo_texto) if id
 
     mandar(comment_id, texto, mesmo_texto ? anterior : da_vez, anterior)
   rescue SemLeitura => e
@@ -51,14 +54,29 @@ class Instagram::RespostaPublica
 
   private
 
+  # A última já foi confirmada: nada em dúvida. confirmada: o id da resposta com este mesmo texto, que a Meta já confirmou.
+  def depois_da_confirmada(comment_id, texto, da_vez, confirmada)
+    return com_o_id(confirmada) if confirmada && no_ar?(confirmada)
+
+    mandar(comment_id, texto, da_vez, nil)
+  end
+
+  # Apagada no Instagram, a pessoa pode mandar a mesma outra vez.
+  def no_ar?(id)
+    lida = procura.comment_username(id)
+    return false if lida.object_error?
+
+    lido(lida).present?
+  end
+
   def mandar(comment_id, texto, da_vez, anterior)
     lembrar(da_vez)
     resultado = @client.reply(comment_id, texto)
-    return confirmar(resultado) if resultado.ok
+    return confirmar(resultado, da_vez) if resultado.ok
     return resultado.tap { lembrar(anterior) } unless pode_ter_saido?(resultado)
 
     id = publicada_agora(comment_id, da_vez)
-    id ? ja_saiu(id, true) : resultado
+    id ? ja_saiu(id, da_vez, true) : resultado
   end
 
   # Sem conseguir procurar, vale o que o envio disse: não se sabe.
@@ -73,14 +91,19 @@ class Instagram::RespostaPublica
     tentativa ? Rails.cache.write(@chave, tentativa, expires_in: LEMBRAR) : Rails.cache.delete(@chave)
   end
 
-  def ja_saiu(id, mesmo_texto)
-    confirmado = confirmar(Result.new(ok: true, http_code: 200, data: { 'id' => id }))
+  def com_o_id(id)
+    Result.new(ok: true, http_code: 200, data: { 'id' => id })
+  end
+
+  def ja_saiu(id, tentativa, mesmo_texto)
+    confirmado = confirmar(com_o_id(id), tentativa)
     mesmo_texto ? confirmado : Result.new(ok: false, http_code: nil, error_message: 'a resposta anterior já estava publicada')
   end
 
-  def confirmar(resultado)
-    Rails.cache.delete(@chave)
-    Crm::MetaAdsCommentAction.record_reply(account: @channel.account, reply_id: resultado.data.to_h['id'], **@do_registro)
+  def confirmar(resultado, tentativa)
+    id = resultado.data.to_h['id']
+    lembrar(id.present? ? tentativa.slice(:digital).merge(id: id) : nil)
+    Crm::MetaAdsCommentAction.record_reply(account: @channel.account, reply_id: id, **@do_registro)
     resultado
   end
 

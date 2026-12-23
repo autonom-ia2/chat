@@ -143,6 +143,38 @@ RSpec.describe Instagram::RespostaPublica do
       expect(gravadas).to be_empty
     end
 
+    describe 'a Meta confirmou, e a nossa resposta não chegou ao navegador' do
+      let!(:envio) do
+        stub_request(:post, %r{#{host}/v[\d.]+/c1/replies}).to_return({ status: 200, headers: json, body: { id: 'r1' }.to_json },
+                                                                      { status: 200, headers: json, body: { id: 'r9' }.to_json })
+      end
+
+      before do
+        responder(channel)
+        na_meta(host, { id: 'r1' })
+      end
+
+      it 'o mesmo pedido outra vez devolve a que já está lá, sem mandar nem gravar de novo' do
+        expect(responder(channel)).to have_attributes(ok: true, data: { 'id' => 'r1' })
+        expect(envio).to have_been_made.once
+        expect(gravadas).to eq(%w[r1])
+      end
+
+      it 'outro texto sai; o mesmo, depois de apagado no Instagram, também' do
+        expect(responder(channel, 'Outro texto').data['id']).to eq('r9')
+        stub_request(:get, %r{#{host}/v[\d.]+/r9\?}).to_return(status: 400, headers: json, body: { error: { code: 100 } }.to_json)
+        expect(responder(channel, 'Outro texto').ok).to be(true)
+        expect(envio).to have_been_made.times(3)
+      end
+
+      it 'sem conseguir conferir se ela está lá, não manda outra' do
+        stub_request(:get, %r{#{host}/v[\d.]+/r1\?}).to_return(status: 500, body: '')
+
+        expect(responder(channel)).to have_attributes(ok: false, transient?: true)
+        expect(envio).to have_been_made.once
+      end
+    end
+
     it 'a recusa da Meta (4xx) é certeza: não procura nem lembra' do
       stub_request(:post, %r{#{host}/v[\d.]+/c1/replies}).to_return(status: 400, headers: json, body: { error: { code: 100 } }.to_json)
       procura = na_meta(host)

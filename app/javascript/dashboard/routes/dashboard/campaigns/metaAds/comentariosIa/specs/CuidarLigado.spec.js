@@ -273,8 +273,18 @@ describe('CuidarLigado (#4059)', () => {
         unread_recent: 'failed',
       })
     );
-    expect(parado).toContain('Cuidar dos comentários');
+    expect(parado).toContain('Cuidando dos comentários');
     expect(parado).not.toContain('Tudo em dia');
+    // Só para quem segue: a frase não fala de quem espera, e continua valendo.
+    const seguidor = topo(
+      montar({
+        results,
+        modes: ['private'],
+        delivery: 'followers',
+        unread_recent: 'failed',
+      })
+    );
+    expect(seguidor).toContain('Quem pediu recebe depois de seguir você.');
   });
 
   it('comentário antigo: com tudo em dia, um aparece com a linha dele; vários abrem a lista', async () => {

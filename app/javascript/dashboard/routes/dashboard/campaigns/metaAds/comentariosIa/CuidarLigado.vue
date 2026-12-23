@@ -286,12 +286,9 @@ const apoioEmDia = () => {
   if (devolvendo.value) return contado('DEVOLVENDO', devolvendo.value);
   const antigos = props.canManage ? fila.value.antigos.length : 0;
   if (antigos) return contado('ANTIGOS', antigos);
-  if (faltaLer.value) return '';
-  return texto(
-    noPrivado.value && props.data.delivery === SO_SEGUIDOR
-      ? 'EM_DIA.SEGUIDOR'
-      : 'EM_DIA.TEXTO'
-  );
+  if (noPrivado.value && props.data.delivery === SO_SEGUIDOR)
+    return texto('EM_DIA.SEGUIDOR');
+  return faltaLer.value ? '' : texto('EM_DIA.TEXTO');
 };
 const comecando = computed(
   () =>
@@ -317,7 +314,7 @@ const topo = computed(() => {
     return { frase: texto('COMECO.TITULO'), apoio: texto('COMECO.TEXTO') };
   if (faltaLer.value && !agenteDePe.value)
     return {
-      frase: t('META_ADS_COMMENTS_AI.SCREEN.TITLE'),
+      frase: t('META_ADS_COMMENTS_AI.BADGE_ON'),
       apoio: apoioEmDia(),
     };
   return {
