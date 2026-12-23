@@ -152,9 +152,9 @@ const formatBucket = value => {
       minute: '2-digit',
     }).format(date);
   }
+  // Só o dia: com o mês, a data não cabe embaixo da barra no celular.
   return new Intl.DateTimeFormat(resolvedLocale.value, {
-    day: '2-digit',
-    month: '2-digit',
+    day: 'numeric',
   }).format(date);
 };
 
@@ -481,7 +481,7 @@ onMounted(fetchUsage);
       class="flex flex-col gap-4 px-4 py-5 border-b sm:px-8 sm:flex-row sm:items-center sm:justify-between border-n-weak"
     >
       <div class="min-w-0">
-        <div class="flex items-center gap-2 mb-1">
+        <div class="flex items-center gap-2 mb-2">
           <h1 class="m-0 text-xl font-semibold text-n-slate-12">
             {{ t('CRM_AI_USAGE.HEADER.TITLE') }}
           </h1>
@@ -561,7 +561,7 @@ onMounted(fetchUsage);
       <p
         v-if="!comValores"
         data-sem-valores
-        class="flex items-start gap-2 px-3 py-2 m-0 text-sm rounded-lg bg-n-slate-2 text-n-slate-11"
+        class="flex items-start gap-2 p-4 m-0 text-sm border rounded-xl sm:p-6 border-n-weak bg-n-solid-1 text-n-slate-11"
       >
         <span class="i-lucide-lock size-4 mt-0.5 shrink-0" aria-hidden="true" />
         {{ t('CRM_AI_USAGE.SEM_VALORES.AVISO') }}
@@ -675,7 +675,7 @@ onMounted(fetchUsage);
       <section
         class="overflow-hidden border rounded-xl border-n-weak bg-n-solid-1"
       >
-        <div class="flex flex-col gap-1 p-4 border-b sm:p-6 border-n-weak">
+        <div class="flex flex-col gap-2 p-4 border-b sm:p-6 border-n-weak">
           <h2 class="m-0 text-sm font-medium text-n-slate-12">
             {{ t('CRM_AI_USAGE.SECTIONS.HISTORY') }}
           </h2>
@@ -687,15 +687,17 @@ onMounted(fetchUsage);
           <table class="min-w-full text-sm">
             <thead class="bg-n-alpha-black2 text-n-slate-11">
               <tr>
-                <th class="px-4 sm:px-6 py-3 font-medium text-left">
+                <th class="ps-4 pe-2 sm:px-6 py-3 font-medium text-left">
                   {{ t('CRM_AI_USAGE.TABLE.WHEN') }}
                 </th>
-                <th class="px-4 sm:px-6 py-3 font-medium text-left">
+                <th
+                  class="px-2 last:pe-4 sm:px-6 sm:last:pe-6 py-3 font-medium text-left"
+                >
                   {{ t('CRM_AI_USAGE.TABLE.RESOURCE') }}
                 </th>
                 <th
                   v-if="comValores"
-                  class="px-4 sm:px-6 py-3 font-medium text-right"
+                  class="ps-2 pe-4 sm:px-6 py-3 font-medium text-right"
                 >
                   {{ t('CRM_AI_USAGE.TABLE.COST') }}
                 </th>
@@ -715,7 +717,9 @@ onMounted(fetchUsage);
                 :key="row.id"
                 class="border-t border-n-weak"
               >
-                <td class="px-4 sm:px-6 py-3 whitespace-nowrap text-n-slate-11">
+                <td
+                  class="ps-4 pe-2 sm:px-6 py-3 whitespace-nowrap text-n-slate-11"
+                >
                   <span class="sm:hidden">
                     {{ formatDateTime(row.created_at, DATA_CURTA) }}
                   </span>
@@ -723,16 +727,18 @@ onMounted(fetchUsage);
                     {{ formatDateTime(row.created_at) }}
                   </span>
                 </td>
-                <td class="px-4 sm:px-6 py-3 font-medium text-n-slate-12">
+                <td
+                  class="px-2 last:pe-4 sm:px-6 sm:last:pe-6 py-3 font-medium text-n-slate-12"
+                >
                   {{ row.resource }}
                 </td>
                 <td
                   v-if="comValores"
-                  class="px-4 sm:px-6 py-3 text-right whitespace-nowrap"
+                  class="ps-2 pe-4 sm:px-6 py-3 text-right sm:whitespace-nowrap"
                   :class="
                     row.por_nossa_conta
                       ? 'font-normal text-n-slate-11'
-                      : 'font-medium text-n-slate-12'
+                      : 'font-medium text-n-slate-12 whitespace-nowrap'
                   "
                 >
                   {{

@@ -65,7 +65,7 @@ const frase = computed(() => {
   <section
     v-if="frase"
     data-ia-vs-humano
-    class="flex flex-col gap-1 p-4 border sm:p-6 rounded-xl border-n-weak bg-n-solid-1"
+    class="flex flex-col gap-2 p-4 border sm:p-6 rounded-xl border-n-weak bg-n-solid-1"
   >
     <h2 class="m-0 text-sm font-medium text-n-slate-12">
       {{ t(`${NS}.TITULO`) }}
