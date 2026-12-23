@@ -29,8 +29,8 @@ module Autonomia::Agents::Operate::ComPessoaProxima
 
   # A foto e o arquivo sem texto também são mensagem: o modelo sabe que vieram, não o que mostram.
   def mensagem_da_pessoa
-    [query.presence, ('[a pessoa mandou uma foto]' if media.images.any?),
-     ('[a pessoa mandou um arquivo]' if media.documents.any?)].compact.join("\n")
+    [query.presence, ('[a pessoa respondeu a um story da empresa]' if story_no_turno&.resposta?),
+     ('[a pessoa mandou uma foto]' if media.images.any?), ('[a pessoa mandou um arquivo]' if media.documents.any?)].compact.join("\n")
   end
 
   def passar_a_quem_marcou

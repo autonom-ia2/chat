@@ -24,6 +24,10 @@
 # Os dados do segurado da cotação (E8.1, #3043): `nascimento` (AAAA-MM-DD, data sem hora), `sexo` (F ou M), `cep` (só os
 # dígitos), `placa` e `bonus` (a classe, inteiro). Nulos quando o seguro não tem: a tela não mostra o que falta.
 #
+# O PDF diferente do cadastro (#4066): `pdfParaConferir` traz o caso, o segurado que está no PDF e o que muda, campo a campo
+# (Carteira::Coberturas::Diferenca), e a `versao`, que a tela devolve no toque (Carteira::Pdf::Conferencia). Nulo
+# quando não há o que conferir e para quem não pode editar.
+#
 # O documento do segurado fica nulo até a decisão de onde o CPF e o CNPJ moram. O que é das próximas entregas (parcela,
 # endosso) vem vazio, com a chave presente: as peças da tela leem essas chaves e somem por dado ausente.
 class Carteira::Apresentacao
@@ -49,7 +53,7 @@ class Carteira::Apresentacao
     visiveis = cards_visiveis(apolices)
     cotacoes = Carteira::Cotacao::Liberada.para?(@account) ? Carteira::Cotacao::Situacao.new(apolices).call : nil
     apolices.map do |apolice|
-      linha = do_seguro(apolice).merge(do_segurado(apolice), da_situacao(apolice), da_renovacao(apolice, visiveis), de_fora(apolice),
+      linha = do_seguro(apolice).merge(do_segurado(apolice), da_situacao(apolice), da_renovacao(apolice, visiveis), de_fora(apolice), do_pdf(apolice),
                                        DAS_PROXIMAS_ENTREGAS)
       cotacoes ? linha.merge(cotacao: cotacoes[apolice.id]) : linha
     end
@@ -77,6 +81,19 @@ class Carteira::Apresentacao
   def da_situacao(apolice)
     { selo: Carteira::Selo.de(apolice, hoje: @hoje), dias: Carteira::Selo.dias(apolice, hoje: @hoje), origem: origem(apolice),
       temPdf: apolice.pdf.attached?, canceladoEm: apolice.cancelado_em&.to_i, corrigidoAMao: apolice.corrigido_a_mao }
+  end
+
+  def do_pdf(apolice)
+    aviso = Carteira::Pdf::Conferencia.aviso(apolice) if pode_conferir?
+    return { pdfParaConferir: nil } if aviso.nil?
+
+    { pdfParaConferir: { versao: Carteira::Pdf::Conferencia.versao(apolice, aviso), **Carteira::Coberturas::Diferenca.na_tela(apolice, aviso) } }
+  end
+
+  def pode_conferir?
+    return @pode_conferir if defined?(@pode_conferir)
+
+    @pode_conferir = Carteira::Pdf::Conferencia.pode?(@quem)
   end
 
   def de_fora(apolice)

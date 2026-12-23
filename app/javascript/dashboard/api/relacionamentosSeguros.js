@@ -97,6 +97,22 @@ class RelacionamentosSegurosAPI extends ApiClient {
     return axios.post(`${this.url}/seguros/${id}/pdf`, { leituraId, usar });
   }
 
+  // #4066 — o PDF guardado está diferente do cadastro: resolver com um toque
+  // (`usar`: 'pdf', 'cadastro', 'certo' ou 'apolice_nova', que devolve o seguro
+  // novo) e desfazer. `versao` é a do aviso que a pessoa viu.
+  conferirPdf(id, { usar, versao }) {
+    return axios.post(`${this.url}/seguros/${id}/pdf/conferencia`, {
+      usar,
+      versao,
+    });
+  }
+
+  desfazerConferencia(id, versao) {
+    return axios.delete(`${this.url}/seguros/${id}/pdf/conferencia`, {
+      data: { versao },
+    });
+  }
+
   // #2899 (E6.5) — o seguro que a pessoa tem em outra corretora: os PDFs que
   // já chegaram nas conversas dela, ler um PDF (o arquivo, ou `anexoId` de um
   // PDF da conversa), perguntar pela leitura e guardar com o que foi conferido.

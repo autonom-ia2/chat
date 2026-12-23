@@ -328,7 +328,7 @@ RSpec.describe Carteira::Leitor do
     end
     let(:quebras) do
       [Crm::Ai::ResponsesClient::Error.new('network_timeout: read_timeout', rede: true, tempo_esgotado: true),
-       Crm::Ai::ResponsesClient::Error.new('empty_response'), OpenSSL::SSL::SSLError.new('conexão caiu')]
+       Crm::Ai::ResponsesClient::Error.new('empty_response')]
     end
 
     it 'vira nao_deu_para_ler e não levanta: erro de rede, resposta vazia, cortada ou fora do esquema' do
@@ -340,6 +340,15 @@ RSpec.describe Carteira::Leitor do
 
         expect(ler('apolice_auto.pdf')).to have_attributes(recusa: 'nao_deu_para_ler', motivo: :modelo_falhou, campos: {},
                                                            paginas_total: 2, paginas_enviadas: [1, 2])
+      end
+    end
+
+    it 'a IA fora do ar, sem crédito ou sem conexão sai com outro motivo: nada foi cobrado' do
+      [Crm::Ai::ResponsesClient::Error.new('fora do ar', status: 503), Crm::Ai::ResponsesClient::Error.new('sem crédito', status: 429),
+       Crm::Ai::ResponsesClient::Error.new('conexão', rede: true), OpenSSL::SSL::SSLError.new('conexão caiu')].each do |erro|
+        allow(cliente).to receive(:create).and_raise(erro)
+
+        expect(ler('apolice_auto.pdf')).to have_attributes(recusa: 'nao_deu_para_ler', motivo: :ia_fora_do_ar, campos: {})
       end
     end
 

@@ -143,6 +143,7 @@ class Api::V1::Accounts::Crm::MetaAdsCuidadoController < Api::V1::Accounts::Crm:
 
   # O id entra no caminho da Graph: só dígitos (o AdManagement recusa o resto, que vira `ad_not_found`).
   def load_anuncio
+    @desde = Crm::MetaAds::ComentariosIa::LeituraEmPaginas.agora
     @anuncio = Crm::MetaAds::ComentariosIa::Anuncio.ler(@connection, params[:ad_id].to_s)
     return render_error_code('ad_not_found') if @anuncio.nil?
     return render_error_code(@anuncio.post? ? 'no_inbox' : 'no_post') if @anuncio.redes.empty?
@@ -167,7 +168,7 @@ class Api::V1::Accounts::Crm::MetaAdsCuidadoController < Api::V1::Accounts::Crm:
   end
 
   def fonte
-    @fonte ||= Crm::MetaAds::ComentariosIa::Fonte.anuncio(@anuncio, alvo['networks'])
+    @fonte ||= Crm::MetaAds::ComentariosIa::Fonte.anuncio(@anuncio, alvo['networks'], desde: @desde)
   end
 
   def alvo

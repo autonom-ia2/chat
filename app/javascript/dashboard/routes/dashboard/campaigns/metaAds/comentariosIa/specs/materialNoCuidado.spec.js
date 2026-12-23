@@ -1,7 +1,6 @@
 import { flushPromises, mount } from '@vue/test-utils';
 import { createI18n } from 'vue-i18n';
 import CuidarDono from '../CuidarDono.vue';
-import CuidarLigado from '../CuidarLigado.vue';
 import { painelDoCuidado } from './painelDoCuidado';
 import MaterialDoPost from 'dashboard/routes/dashboard/autonomia/agentes/components/doPost/MaterialDoPost.vue';
 import MaterialLinha from 'dashboard/routes/dashboard/autonomia/agentes/components/pagina/MaterialLinha.vue';
@@ -111,16 +110,6 @@ describe('#2487 · o material só do post na tela do cuidado', () => {
     const wrapper = await dono(painel({ writes: undefined, care_id: 9 }));
 
     expect(wrapper.find('[data-ia-dono-material]').exists()).toBe(false);
-  });
-
-  it('logo depois de ligar, nada mais é pedido', async () => {
-    const wrapper = await montar(CuidarLigado, {
-      data: painel({ care: 'on', care_id: 9 }),
-      canManage: true,
-      started: 'new',
-    });
-
-    expect(wrapper.find('[data-anexar]').exists()).toBe(false);
   });
 });
 

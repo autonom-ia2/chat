@@ -91,6 +91,11 @@ class Autonomia::Guide::Registro
     @tela = tela.presence
   end
 
+  # #4082 — quantos caracteres cada camada do pedido levou e o que foi cortado (`Memorias#tamanhos`). Nunca o texto.
+  def medir_contexto(tamanhos)
+    @contexto = tamanhos
+  end
+
   # O que vai para `Turno#diagnostico`. `erro` é só a classe: a mensagem pode
   # trazer o prompt ou dado da conta.
   def diagnostico(erro: nil)
@@ -98,7 +103,8 @@ class Autonomia::Guide::Registro
     { 'modelo' => ultimo[:model], 'effort' => ultimo[:effort], 'rodadas' => @custos.size, 'ms' => @ms,
       'custo_usd' => @custos.sum { |item| item[:cost].to_f }.round(6), 'tokens' => tokens,
       'chamadas' => @chamadas, **@decisoes, **({ 'tela' => @tela } if @tela).to_h,
-      **({ 'numeros_sem_fonte' => @numeros_sem_fonte } if @numeros_sem_fonte).to_h, 'tempos' => @tempos.to_h, 'erro' => erro }
+      **({ 'numeros_sem_fonte' => @numeros_sem_fonte } if @numeros_sem_fonte).to_h, 'tempos' => @tempos.to_h,
+      **({ 'contexto' => @contexto } if @contexto).to_h, 'erro' => erro }
   end
 
   private

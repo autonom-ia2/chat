@@ -160,7 +160,8 @@ RSpec.describe 'Carteira de seguros: leituras', type: :request do
         'renovadoEm' => nil, 'motivo' => nil, 'motivoEscrito' => nil, 'parcelaAbertaEm' => nil, 'renovacao' => nil, 'endosso' => nil,
         'apoliceNova' => false,
         'deFora' => false, 'corretora' => '', 'lembreteAceitoEm' => nil,
-        'nascimento' => nil, 'sexo' => nil, 'cep' => nil, 'placa' => nil, 'bonus' => nil
+        'nascimento' => nil, 'sexo' => nil, 'cep' => nil, 'placa' => nil, 'bonus' => nil,
+        'pdfParaConferir' => nil
       }
     end
 
@@ -280,7 +281,7 @@ RSpec.describe 'Carteira de seguros: leituras', type: :request do
       ler('seguros/contagens')
 
       expect(response.parsed_body).to eq('todos' => 8, 'vence_7_dias' => 2, 'vence_30_dias' => 3, 'vence_90_dias' => 4, 'em_renovacao' => 0,
-                                         'vencido' => 1, 'sem_telefone' => 1)
+                                         'vencido' => 1, 'sem_telefone' => 1, 'pdf_para_conferir' => 0)
     end
 
     it 'mostra em cada grupo os seguros dele, e o selo de cada um bate com o grupo' do
@@ -369,7 +370,7 @@ RSpec.describe 'Carteira de seguros: leituras', type: :request do
 
       expect(response.parsed_body).to eq('total' => 8, 'vence7' => 2, 'vence7EmRenovacao' => 0, 'emRenovacao' => 0,
                                          'funilEscolhido' => false, 'aggerLigado' => false, 'aggerDisponivel' => true,
-                                         'aggerPedeLogin' => false, 'leituraDePdf' => false)
+                                         'aggerPedeLogin' => false, 'leituraDePdf' => false, 'pdfParaConferir' => 0)
     end
 
     # E6 (#2899, decisão D4): a tela só mostra a leitura de PDF na conta que o Super Admin liberou.
