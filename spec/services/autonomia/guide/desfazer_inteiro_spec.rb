@@ -110,6 +110,41 @@ RSpec.describe 'Desfazer inteiro do Guia' do
     end
   end
 
+  describe 'a lista que o painel de cada pessoa guarda' do
+    let(:caixa) { create(:inbox, account: conta) }
+    let(:time) { create(:team, account: conta) }
+
+    # O relógio anda: a chave é o segundo em que a lista mudou.
+    def chaves_depois_de_desfazer
+      antes = conta.cache_keys
+      travel(1.minute) { desfazer }
+      conta.cache_keys.reject { |lista, chave| antes[lista] == chave }.keys
+    end
+
+    it 'é relida quando a etiqueta alterada volta e a resposta pronta apagada reaparece' do
+      etiqueta = conta.labels.create!(title: 'vip', color: '#111111')
+      pronta = conta.canned_responses.create!(short_code: 'oi', content: 'Olá!')
+      gravando do
+        etiqueta.update!(color: '#222222')
+        pronta.destroy!
+      end
+
+      expect(chaves_depois_de_desfazer).to contain_exactly(:label, :canned_response)
+    end
+
+    it 'é relida quando volta quem o Guia tirou da caixa e sai quem ele pôs no time', :aggregate_failures do
+      caixa.add_members([admin.id])
+      gravando do
+        caixa.remove_members([admin.id])
+        time.add_members([admin.id])
+      end
+
+      expect(chaves_depois_de_desfazer).to contain_exactly(:inbox, :team)
+      expect(caixa.reload.members).to include(admin)
+      expect(time.reload.members).to be_empty
+    end
+  end
+
   it 'devolve o ritmo de envio de antes', :aggregate_failures do
     ritmo = { 'intervalo' => { 'horas' => 4 } }
     conta.update_columns(settings: conta.settings.to_h.merge('ritmo_de_envio' => ritmo)) # rubocop:disable Rails/SkipsModelValidations

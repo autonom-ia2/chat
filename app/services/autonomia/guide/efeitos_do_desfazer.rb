@@ -4,11 +4,13 @@
 # - etiqueta que volta ao nome antigo: as conversas e os contatos dela voltam junto, por job;
 # - empresa que volta ao nome antigo: o nome copiado nos contatos dela;
 # - etiqueta posta ou tirada de uma conversa: a cópia que a conversa guarda para a lista;
-# - etiqueta, caixa, time ou resposta pronta: o painel aberto relê a lista que ele guarda.
+# - etiqueta, caixa, time ou resposta pronta: o painel aberto relê a lista que ele guarda. Quem entra ou sai de uma caixa
+#   ou de um time também muda a lista que vê, e a contagem de não lidas dele.
 class Autonomia::Guide::EfeitosDoDesfazer
   # A troca do nome que o Guia fez pode ainda estar andando, em job, quando a pessoa desfaz: a segunda passada pega o
   # que ela renomeou depois da primeira.
   SEGUNDA_PASSADA = 10.minutes
+  LISTA_DO_MEMBRO = { 'InboxMember' => 'inbox', 'TeamMember' => 'team' }.freeze
 
   def initialize(account, user)
     @account = account
@@ -17,17 +19,14 @@ class Autonomia::Guide::EfeitosDoDesfazer
     @trocas = []
     @empresas = Set.new
     @listas = Set.new
+    @membros = Set.new
   end
 
   def anotar(mudanca)
     dados = mudanca.antes.merge(mudanca.depois)
-    case mudanca.record_type
-    when 'ActsAsTaggableOn::Tagging' then @conversas << dados['taggable_id'] if dados['taggable_type'] == 'Conversation'
-    when 'Label' then @trocas << [mudanca.record_id, dados['title'], mudanca.antes['title']] if renomeou?(mudanca, 'title')
-    when 'Company' then @empresas << mudanca.record_id if renomeou?(mudanca, 'name')
-    end
-    classe = mudanca.record_type.safe_constantize
-    @listas << classe.name.underscore if classe && classe <= ::AccountCacheRevalidator
+    anotar_copias(mudanca, dados)
+    @listas << lista_do_painel(mudanca.record_type)
+    @membros << dados['user_id'] if LISTA_DO_MEMBRO.key?(mudanca.record_type)
     ::Autonomia::Guide::AcessoNaAuditoria.registrar(mudanca, account: @account, user: @user) if ChatwootApp.enterprise?
   end
 
@@ -35,10 +34,27 @@ class Autonomia::Guide::EfeitosDoDesfazer
     refazer_copia_das_etiquetas
     devolver_nomes if @trocas.any?
     @empresas.each { |id| ::Companies::SyncContactNamesJob.perform_later(company_id: id) }
-    @listas.each { |lista| @account.update_cache_key(lista) }
+    ::Conversations::UnreadCounts::FilteredCountInvalidator.new(@account).users_visibility_changed!(user_ids: @membros.to_a)
+    @listas.compact.each { |lista| @account.update_cache_key(lista) }
   end
 
   private
+
+  def anotar_copias(mudanca, dados)
+    case mudanca.record_type
+    when 'ActsAsTaggableOn::Tagging' then @conversas << dados['taggable_id'] if dados['taggable_type'] == 'Conversation'
+    when 'Label' then @trocas << [mudanca.record_id, dados['title'], mudanca.antes['title']] if renomeou?(mudanca, 'title')
+    when 'Company' then @empresas << mudanca.record_id if renomeou?(mudanca, 'name')
+    end
+  end
+
+  # A lista que o painel guarda e que esta mudança altera, ou nil.
+  def lista_do_painel(record_type)
+    classe = record_type.safe_constantize
+    return classe.name.underscore if classe && classe <= ::AccountCacheRevalidator
+
+    LISTA_DO_MEMBRO[record_type]
+  end
 
   def renomeou?(mudanca, coluna) = mudanca.operacao == 'update' && mudanca.antes.key?(coluna)
 
