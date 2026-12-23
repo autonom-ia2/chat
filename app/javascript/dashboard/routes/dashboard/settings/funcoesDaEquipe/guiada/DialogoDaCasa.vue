@@ -126,7 +126,7 @@ defineExpose({ abrir, fechar, focarTitulo });
       ref="dialogo"
       :aria-labelledby="`${id}-titulo`"
       :aria-describedby="`${id}-texto`"
-      class="w-full p-0 bg-transparent max-w-md rounded-2xl shadow-xl backdrop:bg-n-alpha-black1 max-sm:m-0 max-sm:mt-auto max-sm:max-w-none max-sm:rounded-b-none"
+      class="end-[var(--guia-ao-lado,0px)] bottom-[var(--guia-embaixo,0px)] w-[calc(100%-var(--guia-ao-lado,0px))] max-h-[calc(100%-var(--guia-embaixo,0px)-2rem)] p-0 bg-transparent max-w-md rounded-2xl shadow-xl backdrop:bg-n-alpha-black1 max-sm:m-0 max-sm:mt-auto max-sm:max-w-none max-sm:rounded-b-none"
       @cancel="aoCancelar"
       @keydown.esc="aoEsc"
     >

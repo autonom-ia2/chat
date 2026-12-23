@@ -5,9 +5,9 @@ import { onBeforeUnmount, readonly, ref, shallowRef, watch } from 'vue';
 // A janela nativa (`<dialog>` modal) vive numa camada acima de tudo e trava o que
 // está fora dela: para continuar legível e tocável, o Guia entra nela. `temJanela`
 // vale também para as outras janelas e gavetas.
-// As janelas que o próprio Guia abre (apagar uma conversa) ficam de fora: ele não
-// entra nelas, elas é que ficam na frente dele.
-const DA_PAGINA = 'dialog[open]:not([data-do-guia])';
+// Ficam na frente dele, sem ele dentro, as janelas que o próprio Guia abre (apagar
+// uma conversa) e a de novidades, que não tem nada para preencher.
+const DA_PAGINA = 'dialog[open]:not([data-do-guia], [data-novidade])';
 const OUTRAS = '.modal-mask, [aria-modal="true"], [data-janela-de-filtro]';
 export const JANELA_DO_GUIA = Symbol('janela-do-guia');
 

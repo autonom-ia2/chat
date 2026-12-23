@@ -106,6 +106,19 @@ export function useAvisosNaConversa({
     });
   };
 
+  // O aviso que chega sozinho não tira a pessoa do ponto que ela lê. Quem já estava
+  // no fim acompanha a conversa e vê o aviso chegar.
+  const semPerderOPonto = async acrescentar => {
+    const el = lista.value;
+    const topo = el?.scrollTop;
+    const noFim = !el || el.scrollHeight - topo - el.clientHeight <= FOLGA_PX;
+    acrescentar();
+    if (noFim) return;
+    await nextTick();
+    await nextTick();
+    el.scrollTop = topo;
+  };
+
   // Busca sem mexer no que está na tela. A conversa que veio é a que a pessoa lê?
   // O aviso entra no fim dela, e o que ela escreveu e ainda não chegou ao servidor
   // continua lá. `outra`: a que veio é diferente, e a pessoa ficou parada na dela.
@@ -117,9 +130,11 @@ export function useAvisosNaConversa({
       const resposta = await buscar();
       if (ocupada() || store.conversaAtual() !== lendo) return null;
       if (lendo && resposta.data?.id === lendo) {
-        store.acrescentarAvisos(
-          resposta.data.turnos.filter(turno =>
-            naoVistos.value.includes(turno.aviso_id)
+        await semPerderOPonto(() =>
+          store.acrescentarAvisos(
+            resposta.data.turnos.filter(turno =>
+              naoVistos.value.includes(turno.aviso_id)
+            )
           )
         );
         return null;

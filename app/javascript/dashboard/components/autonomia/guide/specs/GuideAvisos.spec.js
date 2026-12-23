@@ -588,6 +588,30 @@ describe('avisos do Guia', () => {
       wrapper.unmount();
     });
 
+    it.each([
+      ['relendo mais acima, fica onde estava', 150, 150],
+      ['no fim da conversa, acompanha o aviso', 580, 1000],
+    ])('aviso que chega sozinho: %s', async (_, antes, depois) => {
+      const { API, emitter, BUS_EVENTS, useAvisosDoGuia } =
+        await carregarModulos();
+      API.avisos.mockResolvedValue({ data: { avisos: [], novos: 0 } });
+      await useAvisosDoGuia().carregar();
+      const wrapper = await abrirPainel(API, { id: 3, turnos: [PERGUNTA] });
+      API.conversaAtual.mockResolvedValue({
+        data: { id: 3, turnos: [PERGUNTA, turnoDeAviso(9, 'Conexão caída.')] },
+      });
+      const lista = wrapper.get('[role="log"]').element;
+      Object.defineProperty(lista, 'scrollHeight', { value: 1000 });
+      Object.defineProperty(lista, 'clientHeight', { value: 400 });
+      lista.scrollTop = antes;
+
+      await chegarAviso(emitter, BUS_EVENTS, 9);
+
+      expect(wrapper.findAll('[data-aviso]')).toHaveLength(1);
+      expect(lista.scrollTop).toBe(depois);
+      wrapper.unmount();
+    });
+
     it('a pergunta que não chegou ao servidor continua na tela, com "Tentar de novo"', async () => {
       const { API, emitter, BUS_EVENTS, useAvisosDoGuia } =
         await carregarModulos();

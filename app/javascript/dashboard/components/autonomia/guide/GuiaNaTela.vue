@@ -1,5 +1,6 @@
 <script setup>
 import { computed, nextTick, provide, ref, watch } from 'vue';
+import { useEventListener } from '@vueuse/core';
 import { useMapGetter } from 'dashboard/composables/store';
 import { espacoDoGuia } from 'dashboard/composables/useEspacoDoGuia';
 import {
@@ -23,12 +24,23 @@ const { janela } = useJanelaAberta();
 provide(JANELA_DO_GUIA, true);
 useObservarJanelas(computed(() => aberto.value || Boolean(passos.value)));
 
-// Mudar de lugar no documento zera a rolagem: a conversa volta para onde estava.
+// Mudar de lugar no documento zera a rolagem: a conversa volta para onde estava. A
+// posição é anotada enquanto a pessoa rola, porque dentro de uma janela que acabou
+// de fechar toda rolagem já lê zero.
 const raiz = ref(null);
+const rolagens = new WeakMap();
+useEventListener(
+  raiz,
+  'scroll',
+  ({ target }) => {
+    if (target.getClientRects().length) rolagens.set(target, target.scrollTop);
+  },
+  { capture: true, passive: true }
+);
 watch(janela, async () => {
   const roladas = [...(raiz.value?.querySelectorAll('*') || [])]
-    .filter(el => el.scrollTop > 0)
-    .map(el => [el, el.scrollTop]);
+    .map(el => [el, el.scrollTop || rolagens.get(el)])
+    .filter(([, topo]) => topo > 0);
   await nextTick();
   roladas.forEach(([el, topo]) => {
     el.scrollTop = topo;

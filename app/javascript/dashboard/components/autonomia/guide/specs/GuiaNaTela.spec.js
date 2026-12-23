@@ -229,4 +229,29 @@ describe('GuiaNaTela', () => {
     expect(naTela('dialog [data-guia-passos]')).toBeNull();
     expect(naTela('[data-guia-passos]')).not.toBeNull();
   });
+
+  it('fechar o formulário deixa os passos no ponto em que a pessoa lia', async () => {
+    await JANELAS['janela nativa'](vi.fn());
+    await quadro();
+    await tocar('[data-ver-passos]');
+    const lista = naTela('ol').parentElement.parentElement;
+    lista.scrollTop = 120;
+    lista.dispatchEvent(new Event('scroll'));
+
+    // No navegador, o que está dentro de uma janela fechada lê rolagem zero.
+    tela.vm.close();
+    lista.scrollTop = 0;
+    await quadro();
+    expect(naTela('dialog ol')).toBeNull();
+    expect(lista.scrollTop).toBe(120);
+  });
+
+  it('não entra na janela de novidades', async () => {
+    const novidade = document.createElement('dialog');
+    novidade.setAttribute('data-novidade', '');
+    document.body.appendChild(novidade);
+    novidade.showModal();
+    await quadro();
+    expect(naTela('dialog [data-guia-passos]')).toBeNull();
+  });
 });
