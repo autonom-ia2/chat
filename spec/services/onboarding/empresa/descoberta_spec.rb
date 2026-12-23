@@ -146,6 +146,23 @@ RSpec.describe Onboarding::Empresa::Descoberta do
 
       expect(descobrir.situacao).to eq(:nada)
     end
+
+    it 'o site .com que não abre: o dono do mesmo endereço em .com.br vira a pergunta, com o nome dele' do
+      dono('pneussul.com.br', '81.403.412/0001-74')
+      cadastro(pneus, 'PNEUS SUL COMERCIO LTDA')
+
+      resultado = descobrir(email: 'carla@pneussul.com')
+
+      expect(resultado).to have_attributes(situacao: :duvida, fontes: ['cnpj'])
+      expect(resultado.achadas.sole).to have_attributes(cnpj: pneus, nome: 'Pneus Sul Comercio')
+    end
+
+    it 'o dono do endereço .com.br com outro nome não aparece' do
+      dono('pneussul.com.br', '81.403.412/0001-74')
+      cadastro(pneus, 'AGENCIA CRIATIVA LTDA')
+
+      expect(descobrir(email: 'carla@pneussul.com').situacao).to eq(:nada)
+    end
   end
 
   it 'subdomínio de provedor também é de todo mundo' do

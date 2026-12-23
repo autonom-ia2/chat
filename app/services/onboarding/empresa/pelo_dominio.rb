@@ -74,9 +74,24 @@ class Onboarding::Empresa::PeloDominio
     meu? ? [:clara, [achada(nil, @nome)]] : [:duvida, [achada(nil, @site.titulo || @site.rotulo)]]
   end
 
+  # Fora do .br ninguém diz quem registrou. O mesmo endereço em .com.br diz, e só serve se o cadastro tiver o nome da
+  # empresa. Os dois podem ser de donos diferentes: por isso vira pergunta, nunca certeza.
+  def do_endereco_br
+    return if @dominio.end_with?(DonoDoDominio::FIM)
+
+    rotulo = Site.rotulo_de(@dominio)
+    cnpj = @prazo.com(Cadastro::TEMPO) { |segundos| DonoDoDominio.cnpj("#{rotulo}.com.br", segundos) }
+    cadastro = Cadastro.ativos([cnpj].compact, @prazo).first
+    return unless cadastro&.bate?(@nome || rotulo)
+
+    @fontes << 'cnpj'
+    cadastro
+  end
+
   # O site não abriu e o dono do domínio tem outro nome: vira a pergunta, com o nome que está no cadastro. Sem nome
   # para mostrar, os dados seriam de alguém que a pessoa não teria como reconhecer.
   def so_com_o_dono(cadastro)
+    cadastro ||= do_endereco_br
     [:duvida, [achada(cadastro, cadastro.nome)]] if cadastro&.nome
   end
 

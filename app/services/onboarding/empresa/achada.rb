@@ -2,7 +2,7 @@
 # terceiro, para o modelo ler marcado como tal. Só vai na empresa clara: a candidata pode ser de outra pessoa.
 Onboarding::Empresa::Achada = Struct.new(:nome, :atividade, :cidade, :uf, :cnpj, :site, :descricao, :trecho, keyword_init: true) do
   def self.de(nome:, cadastro: nil, site: nil)
-    new(nome: nome || cadastro&.nome || Onboarding::Empresa::Nome.para_mostrar(site&.titulo), site: site&.dominio,
+    new(nome: nome || cadastro&.nome || Onboarding::Empresa::Nome.para_mostrar(site&.titulo).presence, site: site&.dominio,
         descricao: site&.descricao, trecho: site&.trecho, **do_cadastro(cadastro))
   end
 
