@@ -166,6 +166,30 @@ describe('GuiaNaTela', () => {
     vi.useRealTimers();
   });
 
+  it('depois de digitar, os passos voltam no ponto em que a pessoa lia', async () => {
+    await tocar('[data-ver-passos]');
+    const lista = () => naTela('ol').parentElement.parentElement;
+    lista().scrollTop = 120;
+    lista().dispatchEvent(new Event('scroll'));
+
+    vi.useFakeTimers();
+    const campo = document.createElement('input');
+    document.body.appendChild(campo);
+    campo.focus();
+    await nextTick();
+    expect(naTela('ol')).toBeNull();
+    campo.blur();
+    vi.advanceTimersByTime(300);
+    vi.useRealTimers();
+    await flushPromises();
+    expect(lista().scrollTop).toBe(120);
+
+    guardar({ texto: LISTA, enderecos: [rota.path] });
+    await flushPromises();
+    await tocar('[data-ver-passos]');
+    expect(lista().scrollTop).toBe(0);
+  });
+
   const JANELAS = {
     'janela nativa': async fechou => {
       tela = mount(Dialog, {

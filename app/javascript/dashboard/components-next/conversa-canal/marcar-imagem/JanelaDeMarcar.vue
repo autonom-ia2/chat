@@ -396,6 +396,8 @@ const aoTeclar = evento => {
     pedirParaFechar();
     return;
   }
+  // Na pergunta ao Guia, que fica dentro da janela, o Ctrl+Z desfaz o texto.
+  if (evento.target.closest('[data-guia-na-tela]')) return;
   desfazerPeloTeclado(evento);
 };
 // Os atalhos do painel escutam o documento. As teclas da pergunta e as de quando o foco

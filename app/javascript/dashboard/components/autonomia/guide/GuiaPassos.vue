@@ -77,6 +77,25 @@ const verMais = () => {
 useResizeObserver(lista, conferirFim);
 watch([pedacos, abertos], conferirFim, { flush: 'post' });
 
+// A lista sai da tela enquanto a pessoa digita ou esconde os passos, e volta no
+// passo em que ela estava. Resposta nova começa do primeiro.
+let ondeLia = 0;
+const aoRolar = () => {
+  if (!lista.value) return;
+  ondeLia = lista.value.scrollTop;
+  conferirFim();
+};
+watch(passos, () => {
+  ondeLia = 0;
+});
+watch(
+  lista,
+  el => {
+    if (el) el.scrollTop = ondeLia;
+  },
+  { flush: 'post' }
+);
+
 watch(() => route.path, mudouDeTela);
 watch(accountId, tirar);
 
@@ -203,7 +222,7 @@ watch(painelAberto, aberto => {
         <div
           ref="lista"
           class="flex flex-col gap-3 p-4 overflow-y-auto min-h-0"
-          @scroll.passive="conferirFim"
+          @scroll.passive="aoRolar"
         >
           <template v-for="(pedaco, indice) in pedacos" :key="indice">
             <GuideGrafico
