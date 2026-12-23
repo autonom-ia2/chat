@@ -16,6 +16,12 @@ RSpec.describe Carteira::ClienteDoNumero, :aggregate_failures do
     create(:message, account: account, inbox: conversation.inbox, conversation: conversation, message_type: :incoming, content: texto)
   end
 
+  def foto_com(lido, conversation)
+    foto = escreve(nil, conversation).attachments.new(account_id: account.id, file_type: :image, meta: { 'documento_lido' => lido })
+    foto.file.attach(io: StringIO.new('foto'), filename: 'cnh.jpg', content_type: 'image/jpeg')
+    foto.save!
+  end
+
   def guardada
     Carteira::Confirmacao.find_by(contact_inbox_id: conversa.contact_inbox_id)
   end
@@ -54,13 +60,13 @@ RSpec.describe Carteira::ClienteDoNumero, :aggregate_failures do
     expect(cliente.documento).to be_nil
   end
 
-  it 'para de conferir depois de três erros, e volta no dia seguinte' do
+  it 'para de conferir depois de cinco erros, e volta uma hora depois' do
     expect(cliente.bloqueado?).to be(false)
-    3.times { expect(cliente.confirmar(cpf: cpf, placa: 'XYZ9A87')).to eq(:nao_bateu) }
+    5.times { expect(cliente.confirmar(cpf: cpf, placa: 'XYZ9A87')).to eq(:nao_bateu) }
     expect(cliente.bloqueado?).to be(true)
     expect(cliente.confirmar(cpf: cpf, placa: 'ABC1D23')).to eq(:muitas_tentativas)
 
-    travel(25.hours)
+    travel(61.minutes)
     expect(cliente.confirmar(cpf: cpf, placa: 'ABC1D23')).to eq(:confirmado)
     expect(guardada).to have_attributes(erros: 0, errou_em: nil)
   end
@@ -77,20 +83,89 @@ RSpec.describe Carteira::ClienteDoNumero, :aggregate_failures do
     expect(described_class.new(account, outra.contact_inbox).confirmar(cpf: cpf, placa: 'ABC1D23')).to eq(:confirmado)
   end
 
+  it 'aceita o CPF da foto do documento, com o outro dado numa mensagem depois' do
+    account.enable_features!(Crm::Ai::LeitorDeMidia::FLAG)
+    allow(Crm::Ai::Config).to receive(:media_enabled?).and_return(true)
+    outra = create(:conversation, account: account, inbox: conversa.inbox)
+    foto_com({ 'tipo' => 'cnh', 'campos' => [{ 'nome' => 'cpf', 'valor' => cpf, 'certeza' => 'alta' }] }, outra)
+
+    expect(described_class.new(account, outra.contact_inbox).confirmar(cpf: cpf)).to eq(:falta_dado)
+    expect(described_class.new(account, outra.contact_inbox).confirmar_com_o_que_ja_disse(nascimento: '1985-03-10')).to eq(:confirmado)
+  end
+
+  it 'só o outro dado: vale o CPF que este número já escreveu, e nunca o de quem ele não disse' do
+    create(:carteira_apolice, account: account, dono_documento: '11144477735', placa: 'XYZ9A87')
+
+    expect(cliente.confirmar_com_o_que_ja_disse(placa: 'XYZ9A87')).to eq(:falta_cpf)
+    expect(cliente.confirmar_com_o_que_ja_disse(placa: '12')).to eq(:falta_cpf)
+    expect(guardada).to be_nil
+    expect(cliente.confirmar_com_o_que_ja_disse(placa: 'abc-1d23')).to eq(:confirmado)
+    expect(cliente.documento).to eq(cpf)
+  end
+
+  describe 'pela ficha' do
+    let(:pessoa) { create(:contact, account: account, phone_number: '+5511987654321') }
+    let(:da_pessoa) { do_numero('551187654321') }
+
+    def do_numero(numero)
+      described_class.new(account, create(:contact_inbox, contact: pessoa, inbox: create(:inbox, account: account), source_id: numero))
+    end
+
+    it 'o telefone da ficha, com ou sem o nono dígito, é reconhecido sem CPF, com os seguros da pessoa e os da empresa' do
+      dela = create(:carteira_apolice, account: account, contact: pessoa, dono_documento: nil)
+      da_empresa = create(:carteira_apolice, account: account, contact: pessoa, dono_documento: '11222333000181')
+
+      expect(da_pessoa.seguros).to contain_exactly(dela, da_empresa)
+      expect(da_pessoa.confirmar(cpf: '11.222.333/0001-81')).to eq(:confirmado)
+      expect(Carteira::Confirmacao.count).to eq(0)
+    end
+
+    it 'outro número da mesma ficha, a ficha sem seguro e a que só tem os antigos não são reconhecidos' do
+      expect(da_pessoa.seguros).to be_nil
+      apolice = create(:carteira_apolice, account: account, contact: pessoa, fim_vigencia: 2.years.ago.to_date)
+      expect(do_numero('5511912345678').seguros).to be_nil
+
+      apolice.update!(fim_vigencia: 1.month.from_now.to_date)
+      expect(do_numero('5511912345679').seguros).to be_nil
+      expect(described_class.new(account, ContactInbox.find_by!(source_id: '551187654321')).seguros).to contain_exactly(apolice)
+    end
+
+    it 'trabalhar na empresa não mostra o seguro dela' do
+      empresa = create(:company, account: account)
+      pessoa.update!(company: empresa)
+      create(:carteira_apolice, account: account, company: empresa, dono_documento: '11222333000181')
+
+      expect(da_pessoa.seguros).to be_nil
+      expect(da_pessoa.confirmar(cpf: '11.222.333/0001-81')).to eq(:empresa)
+    end
+
+    it 'quem também confirmou um CPF vê os dois, e o CPF de outra pessoa continua pedindo o segundo dado' do
+      dela = create(:carteira_apolice, account: account, contact: pessoa)
+      vinculo = create(:conversation, account: account, contact: pessoa,
+                                      contact_inbox: create(:contact_inbox, contact: pessoa, inbox: conversa.inbox, source_id: '5511987654321'))
+      escreve(cpf, vinculo)
+      quem = described_class.new(account, vinculo.contact_inbox)
+
+      expect(quem.confirmar(cpf: cpf)).to eq(:falta_dado)
+      expect(quem.confirmar(cpf: cpf, placa: 'ABC1D23')).to eq(:confirmado)
+      expect(quem.seguros).to contain_exactly(dela, Carteira::Apolice.find_by!(dono_documento: cpf))
+    end
+  end
+
   describe 'por quanto tempo vale' do
     before { cliente.confirmar(cpf: cpf, placa: 'ABC1D23') }
 
     it 'segue valendo para quem continua conversando, mesmo sem falar de seguro' do
       3.times do
-        travel(60.days)
+        travel(300.days)
         escreve('Oi')
       end
 
       expect(described_class.new(account, conversa.contact_inbox).documento).to eq(cpf)
     end
 
-    it 'deixa de valer depois de 90 dias sem mensagem do cliente, e o CPF antigo da conversa não serve' do
-      travel(91.days)
+    it 'deixa de valer depois de 12 meses sem mensagem do cliente, e o CPF antigo da conversa não serve' do
+      travel(367.days)
       escreve('Oi, troquei de número faz pouco')
       depois = described_class.new(account, conversa.contact_inbox)
       expect(depois.documento).to be_nil

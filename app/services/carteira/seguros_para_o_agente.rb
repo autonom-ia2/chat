@@ -1,4 +1,4 @@
-# Os seguros de um CPF já confirmado (Carteira::ClienteDoNumero), na forma que o agente lê para responder ao cliente (#4030).
+# Os seguros de quem já se sabe quem é (Carteira::ClienteDoNumero#seguros), na forma que o agente lê para responder ao cliente (#4030).
 # Só o que a corretora tem guardado. Sai o que o cliente pode ouvir sobre o próprio seguro; não saem o CPF, o nascimento,
 # a placa, o CEP, a renovação por dentro (card, etapa, quem cuida) nem o nome da ficha, que pode ser outra pessoa.
 #
@@ -29,11 +29,15 @@ class Carteira::SegurosParaOAgente
   VENCEU = 2
   CANCELADO = 3
 
-  def initialize(account, documento, seguro: nil, placa: nil)
+  # O primeiro fim de vigência que ainda aparece.
+  def self.desde(account) = Carteira::Selo.hoje(account) - ANTIGO
+
+  # apolices: os seguros dele (relation).
+  def initialize(account, apolices, seguro: nil, placa: nil)
     @account = account
-    @documento = documento
+    @apolices = apolices
     @seguro = seguro.to_i
-    @placa = placa.to_s.upcase.delete(Carteira::ClienteDoNumero::FORA_DA_PLACA)
+    @placa = Carteira::ClienteDoNumero.placa(placa)
     @hoje = Carteira::Selo.hoje(account)
   end
 
@@ -50,7 +54,7 @@ class Carteira::SegurosParaOAgente
   private
 
   def sem_as_trocadas
-    apolices = Carteira::Apolice.where(account_id: @account.id, dono_documento: @documento, fim_vigencia: (@hoje - ANTIGO)..).to_a
+    apolices = @apolices.where(fim_vigencia: self.class.desde(@account)..).to_a
     trocadas = apolices.filter_map(&:apolice_anterior_id)
     apolices.reject { |apolice| fase(apolice) == VENCEU && trocadas.include?(apolice.id) }
   end

@@ -110,10 +110,39 @@ RSpec.describe Autonomia::Agents::Tools::Native::SegurosDoCliente, :aggregate_fa
     end
 
     it 'a placa numa mensagem e o CPF noutra: não pede tudo de novo' do
-      expect(consultar(placa: 'ABC1D23')['situacao']).to eq('falta_cpf')
+      sem_cpf = conversa_na(canal.inbox, source_id: '5511900000032')
+      expect(consultar(sem_cpf, placa: 'ABC1D23')['situacao']).to eq('falta_cpf')
 
-      consultar(cpf: cpf, placa: 'ABC1D23')
       expect(consultar(placa: 'ABC1D23')['situacao']).to eq('seguros')
+    end
+
+    it 'o número da ficha recebe os seguros sem mandar nada' do
+      conversa.contact.update!(phone_number: '+5511900000031')
+      Carteira::Apolice.find_by!(dono_documento: cpf).update!(contact: conversa.contact)
+
+      expect(consultar['seguros'].pluck('numero_da_apolice')).to eq(['EX-000111'])
+    end
+
+    it 'só com a placa, quem não se sabe quem é recebe o telefone da assistência, e nada mais do seguro' do
+      apolice = Carteira::Apolice.find_by!(dono_documento: cpf)
+      guardar_pdf_na(apolice)
+      apolice.update!(coberturas: { 'linhas' => [{ 'nome' => 'Guincho', 'contratada' => true, 'telefone' => '0800 000 0004' }] },
+                      coberturas_do_pdf: apolice.pdf.blob_id)
+      resposta = consultar(conversa_na(canal.inbox, source_id: '5511900000032'), placa: 'abc-1d23')
+
+      assistencia = { 'seguradora' => apolice.seguradora, 'telefones' => ['Guincho: 0800 000 0004'] }
+      expect(resposta.except('orientacao')).to eq('situacao' => 'falta_cpf', 'assistencia' => assistencia)
+    end
+
+    it 'deixa no log a conversa e o resultado, sem nada do cliente' do
+      linhas = []
+      allow(Rails.logger).to receive(:info) { |linha| linhas << linha.to_s }
+      consultar(cpf: cpf, placa: 'ABC1D23')
+
+      linha = linhas.find { |uma| uma.include?('consulta_de_seguro') }
+      expect(linha).to include("conv=#{conversa.id}", 'situacao=seguros')
+      expect(linha).not_to include(cpf)
+      expect(linha).not_to include('ABC1D23')
     end
 
     # O teste de 22/12/2026: o cliente errou a placa, confirmou com o nascimento, e o modelo comparou a placa errada com a da
@@ -144,7 +173,7 @@ RSpec.describe Autonomia::Agents::Tools::Native::SegurosDoCliente, :aggregate_fa
       errado = consultar(cpf: cpf, placa: 'XYZ9A87')
       expect(errado['situacao']).to eq('nao_bateu')
       expect(consultar(cpf: '40050060007', placa: 'XYZ9A87')).to eq(errado)
-      consultar(cpf: cpf, placa: 'XYZ9A87')
+      3.times { consultar(cpf: cpf, placa: 'XYZ9A87') }
       expect(consultar(cpf: cpf, placa: 'ABC1D23')['situacao']).to eq('muitas_tentativas')
       expect(consultar['situacao']).to eq('muitas_tentativas')
       expect(consultar(cpf: '11.222.333/0001-81')['situacao']).to eq('empresa')
@@ -158,7 +187,7 @@ RSpec.describe Autonomia::Agents::Tools::Native::SegurosDoCliente, :aggregate_fa
     end
 
     it 'toda orientação em que o cliente fica sem os seguros começa pela emergência' do
-      expect(described_class::ORIENTACOES.except(:teste, :seguros).values).to all(start_with(described_class::EMERGENCIA))
+      expect(described_class::ORIENTACOES.except(:teste, :outro_canal, :seguros).values).to all(start_with(described_class::EMERGENCIA))
     end
 
     it 'no Testar e fora do WhatsApp oficial não consulta nada' do
