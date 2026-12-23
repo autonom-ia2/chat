@@ -4,7 +4,7 @@ require 'rails_helper'
 # histórico que o Guia lê.
 RSpec.describe Autonomia::Guide::Conversa do
   let(:conta) { create(:account) }
-  let(:pessoa) { create(:user, account: conta) }
+  let(:pessoa) { create(:user, account: conta, role: :administrator) }
   let(:outra) { create(:user, account: conta) }
 
   def conversa_com(*idas_e_voltas, user: pessoa)
