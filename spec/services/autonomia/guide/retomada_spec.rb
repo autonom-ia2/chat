@@ -171,6 +171,23 @@ RSpec.describe Autonomia::Guide::Retomada do
       expect { rodar }.to have_enqueued_job(Autonomia::Guide::ChatJob).with(segunda, hash_including('mensagem' => segunda)).once
     end
 
+    it 'a mensagem que entrou na pergunta que já anda, com o Redis caindo na resposta, não abre outra', :aggregate_failures do
+      primeira, segunda = Array.new(2) { SecureRandom.uuid }
+      guia
+      [primeira, segunda].each do |nova|
+        Autonomia::Guide::Pedido.acrescentar(pedido, account: conta, user: admin, nova: nova, mensagem: nova)
+      end
+      described_class.guardar(primeira, pergunta)
+      Autonomia::Guide::Pedido.abrir(account: conta, user: admin, id: primeira)
+      allow(Autonomia::Guide::Pedido).to receive(:acrescentar).and_wrap_original do |original, *args, **dados|
+        original.call(*args, **dados)
+        raise Redis::TimeoutError
+      end
+
+      expect { rodar }.not_to have_enqueued_job(Autonomia::Guide::ChatJob)
+      expect(Autonomia::Guide::Pedido.juntas(primeira).pluck('id')).to eq([segunda])
+    end
+
     it 'a tela não descarta o andamento da retomada como antigo' do
       Autonomia::Guide::Pedido.anotar_andamento(pedido, { 'rodada' => 4, 'texto' => 'Você' })
 

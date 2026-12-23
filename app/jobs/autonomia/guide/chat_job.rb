@@ -217,8 +217,11 @@ class Autonomia::Guide::ChatJob < ApplicationJob
       ::Autonomia::Guide::Turno.juntar(junta['id'], seguinte)
     end
   rescue ::Autonomia::Guide::Pedido::TravaOcupada, Redis::BaseError
-    # Não deu para saber se entrou: ela vira pergunta própria, em vez de se perder.
-    false
+    # O Redis pode ter gravado antes de falhar. Se a mensagem não entrou, ela vira pergunta própria, em vez de se perder.
+    return false unless ::Autonomia::Guide::Pedido.na_fila?(seguinte, junta['id'])
+
+    ::Autonomia::Guide::Turno.juntar(junta['id'], seguinte)
+    true
   end
 
   # A mesma pessoa, tela e idioma; o texto é o que ela escreveu, e o histórico já traz a resposta que acabou de sair.

@@ -62,16 +62,15 @@ class Autonomia::Guide::Pedido
         next false unless pedido && pedido['status'] == PENDENTE
         next false unless pedido['account_id'] == account.id && pedido['user_id'] == user.id
 
-        abrir(account: account, user: user, id: nova)
-        # Juntos: a mensagem não pode entrar na fila e a validade falhar depois, com a tela achando que deu erro.
-        Redis::Alfred.pipelined do |redis|
-          redis.lpush(chave_das_juntas(id), { 'id' => nova, 'texto' => mensagem.to_s }.to_json)
-          redis.expire(chave_das_juntas(id), VALIDADE.to_i)
-        end
+        por_na_fila(id, nova, mensagem, account, user) unless na_fila?(id, nova)
         yield if block_given?
         true
       end
     end
+
+    # A mensagem já entrou neste pedido? A conexão pode cair depois de o Redis gravar e antes de ele responder: quem
+    # tenta outra vez não a põe de novo.
+    def na_fila?(id, nova) = (juntas(id) + lidas(id)).any? { |junta| junta['id'] == nova }
 
     # O Guia lê as mensagens que esperam, na ordem em que chegaram. Elas passam para a fila das lidas, de onde o fim
     # do turno decide: se o Guia respondeu, foram respondidas junto; se não (falha, resposta retida), seguem adiante
@@ -173,6 +172,15 @@ class Autonomia::Guide::Pedido
 
     def chave(id)
       "#{PREFIXO}#{id}"
+    end
+
+    # Juntos: a mensagem não pode entrar na fila e a validade falhar depois, com a tela achando que deu erro.
+    def por_na_fila(id, nova, mensagem, account, user)
+      abrir(account: account, user: user, id: nova)
+      Redis::Alfred.pipelined do |redis|
+        redis.lpush(chave_das_juntas(id), { 'id' => nova, 'texto' => mensagem.to_s }.to_json)
+        redis.expire(chave_das_juntas(id), VALIDADE.to_i)
+      end
     end
 
     def chave_das_juntas(id) = "#{chave(id)}:juntas"
