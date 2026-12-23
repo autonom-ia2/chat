@@ -5,6 +5,7 @@ import QuemAtendeAPI from 'dashboard/api/autonomia/quemAtende';
 import AgentBotsAPI from 'dashboard/api/agentBots';
 import InboxesAPI from 'dashboard/api/inboxes';
 import assignmentPoliciesAPI from 'dashboard/api/assignmentPolicies';
+import { relerNasTelas } from 'dashboard/components/autonomia/guide/contaMudou';
 import { PAUSA_MS } from '../useSalvarNaHora';
 import { NOVA_TENTATIVA_MS } from '../useCarga';
 import { CANAL, EU, BRUNO, CARLA, criarLoja, global } from './apoio';
@@ -639,6 +640,22 @@ describe('Quem atende (canal conectado)', () => {
       await caixa(wrapper, CARLA.id).setValue(true);
       await linha.find('[data-abrir-linha]').trigger('click');
       expect(detalhe.style.display).toBe('');
+    });
+
+    it('o Guia tirou alguém no meio da escolha: salvar não devolve o acesso (#4084)', async () => {
+      const wrapper = await montar();
+      await caixa(wrapper, CARLA.id).setValue(true);
+      InboxMembersAPI.show.mockResolvedValue({
+        data: { payload: [{ id: EU.id }] },
+      });
+      relerNasTelas(['inbox_members']);
+      await flushPromises();
+      await wrapper.find('[data-salvar-pessoas]').trigger('click');
+      await flushPromises();
+      expect(InboxMembersAPI.update).toHaveBeenCalledWith({
+        inboxId: CANAL.id,
+        agentList: [EU.id, CARLA.id],
+      });
     });
 
     it('salva no botão do cartão e diz Salvo', async () => {

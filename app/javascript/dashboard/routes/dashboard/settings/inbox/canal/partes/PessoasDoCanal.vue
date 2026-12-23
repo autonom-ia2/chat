@@ -18,6 +18,8 @@ import { onBeforeRouteLeave, onBeforeRouteUpdate } from 'vue-router';
 import Dialog from 'dashboard/components-next/dialog/Dialog.vue';
 import { useStore, useMapGetter } from 'dashboard/composables/store';
 import InboxMembersAPI from 'dashboard/api/inboxMembers';
+import { useContaMudou } from 'dashboard/components/autonomia/guide/contaMudou';
+import { juntarEscolhidos } from 'dashboard/helper/manterDigitado';
 import Avatar from 'dashboard/components-next/avatar/Avatar.vue';
 import Checkbox from 'dashboard/components-next/checkbox/Checkbox.vue';
 import { usePodeAbrir } from 'dashboard/components-next/sidebar/fork/usePodeAbrir';
@@ -63,6 +65,18 @@ const buscar = async () => {
   marcados.value = [...salvos.value];
 };
 const { estado: carga, parada, carregar } = useCarga(buscar);
+// O Guia mudou quem atende: a lista nova entra sem desfazer o que a pessoa marcou.
+useContaMudou(['inbox_members'], async () => {
+  if (carga.value !== 'pronta') return;
+  try {
+    const { data } = await InboxMembersAPI.show(props.inbox.id);
+    const agora = (data.payload || []).map(pessoa => pessoa.id);
+    marcados.value = juntarEscolhidos(salvos.value, marcados.value, agora);
+    salvos.value = agora;
+  } catch {
+    // Sem resposta, a lista fica como estava.
+  }
+});
 // Falha que não muda sozinha vai como 'parada': o aviso único do topo não promete tentar de novo.
 watch(
   [carga, parada],
@@ -273,9 +287,7 @@ const apoioDoAviso = computed(() => {
 // Não salvou: o aviso diz o que continua valendo de verdade, além de que as marcações seguem na tela.
 const textoDoNaoSalvou = computed(() => {
   const quem = descrever(salvos.value);
-  return quem
-    ? tp('NAO_SALVOU.TEXTO', { quem })
-    : tp('NAO_SALVOU.TEXTO_VAZIO');
+  return quem ? tp('NAO_SALVOU.TEXTO', { quem }) : tp('NAO_SALVOU.TEXTO_VAZIO');
 });
 // Fechar a aba ou recarregar: só o aviso do próprio navegador é possível, e só com algo por salvar.
 const avisarAoFechar = evento => {

@@ -192,12 +192,18 @@ describe('HorarioDoCanal', () => {
 
   it('o dia que a pessoa mexeu fica, e o que mudou por fora entra nos outros (#4084)', async () => {
     const { wrapper, dispatch } = montar();
-    const segunda = { ...diasDaCaixa(CAIXA)[1], abre: '10:00' };
-    wrapper
-      .findAllComponents({ name: 'DiaDoHorario' })
-      .find(item => item.props('modelValue').dia === 1)
-      .vm.$emit('update:modelValue', segunda);
-    await flushPromises();
+    const mudarAbertura = async numero => {
+      wrapper
+        .findAllComponents({ name: 'DiaDoHorario' })
+        .find(item => item.props('modelValue').dia === numero)
+        .vm.$emit('update:modelValue', {
+          ...diasDaCaixa(CAIXA)[numero],
+          abre: '10:00',
+        });
+      await flushPromises();
+    };
+    await mudarAbertura(1);
+    await mudarAbertura(5);
     await wrapper.setProps({
       inbox: {
         ...CAIXA,
@@ -211,7 +217,8 @@ describe('HorarioDoCanal', () => {
     const enviado = dispatch.mock.calls.at(-1)[1].working_hours;
     const doDia = dia => enviado.find(item => item.day_of_week === dia);
     expect(doDia(1)).toMatchObject({ open_hour: 10, close_hour: 18 });
-    expect(doDia(5)).toMatchObject({ open_hour: 9, close_hour: 16 });
+    // No mesmo dia: a abertura dela e o fechamento novo.
+    expect(doDia(5)).toMatchObject({ open_hour: 10, close_hour: 16 });
   });
 
   it('fechar antes de abrir mostra o erro e trava o salvar', async () => {

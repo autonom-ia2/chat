@@ -22,33 +22,39 @@ const caixa = fechaSexta => ({
 });
 
 describe('WeeklyAvailability', () => {
-  it('o dia que a pessoa mexeu fica, e o que mudou por fora entra nos outros (#4084)', async () => {
-    const updateInbox = vi.fn();
-    const wrapper = shallowMount(WeeklyAvailability, {
-      props: { inbox: caixa(18) },
-      global: {
-        plugins: [
-          createStore({
-            getters: {
-              getCurrentRole: () => 'administrator',
-              getCurrentUser: () => ({ id: 1, accounts: [] }),
-              getCurrentAccountId: () => 1,
-              'inboxes/getUIFlags': () => ({}),
-            },
-            actions: { 'inboxes/updateInbox': updateInbox },
-          }),
-        ],
-        mocks: { $t: chave => chave },
-      },
-    });
-    const segunda = wrapper.vm.timeSlots.find(item => item.day === 1);
-    wrapper.vm.onSlotUpdate(1, { ...segunda, from: '10:00 AM' });
-    await wrapper.setProps({ inbox: caixa(16) });
-    await wrapper.vm.updateInbox();
+  it.each([
+    [5, { from: '10:00 AM' }, { open_hour: 10, close_hour: 16 }],
+    [1, { from: '10:00 AM' }, { open_hour: 9, close_hour: 16 }],
+  ])(
+    'a hora mexida no dia %i fica, e a sexta nova entra (#4084)',
+    async (numero, mudanca, sexta) => {
+      const updateInbox = vi.fn();
+      const wrapper = shallowMount(WeeklyAvailability, {
+        props: { inbox: caixa(18) },
+        global: {
+          plugins: [
+            createStore({
+              getters: {
+                getCurrentRole: () => 'administrator',
+                getCurrentUser: () => ({ id: 1, accounts: [] }),
+                getCurrentAccountId: () => 1,
+                'inboxes/getUIFlags': () => ({}),
+              },
+              actions: { 'inboxes/updateInbox': updateInbox },
+            }),
+          ],
+          mocks: { $t: chave => chave },
+        },
+      });
+      const slot = wrapper.vm.timeSlots.find(item => item.day === numero);
+      wrapper.vm.onSlotUpdate(numero, { ...slot, ...mudanca });
+      await wrapper.setProps({ inbox: caixa(16) });
+      await wrapper.vm.updateInbox();
 
-    const semana = updateInbox.mock.calls[0][1].working_hours;
-    const doDia = numero => semana.find(item => item.day_of_week === numero);
-    expect(doDia(1)).toMatchObject({ open_hour: 10, close_hour: 18 });
-    expect(doDia(5)).toMatchObject({ open_hour: 9, close_hour: 16 });
-  });
+      const semana = updateInbox.mock.calls[0][1].working_hours;
+      const doDia = n => semana.find(item => item.day_of_week === n);
+      expect(doDia(numero).open_hour).toBe(10);
+      expect(doDia(5)).toMatchObject(sexta);
+    }
+  );
 });

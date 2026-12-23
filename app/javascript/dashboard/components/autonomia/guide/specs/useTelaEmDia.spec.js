@@ -7,6 +7,7 @@ import { flushPromises, mount } from '@vue/test-utils';
 import { avisarContaMudou, useContaMudou } from '../contaMudou';
 import { useRascunhoNaTela } from '../telaEmUso';
 import { useTelaEmDia } from '../useTelaEmDia';
+import Moldura from 'dashboard/routes/dashboard/settings/SettingsWrapper.vue';
 
 const montagens = vi.hoisted(() => ({ total: {} }));
 const relidas = vi.fn();
@@ -21,6 +22,7 @@ const tela = (nome, extra = () => {}) => ({
   },
   template: `<div>
     <input class="campo" />
+    <input class="busca" type="search" />
     <button role="switch" type="button" />
     <div data-guia-painel><textarea class="guia" /></div>
   </div>`,
@@ -39,7 +41,18 @@ const ROTAS = [
     tela('editor', () => useRascunhoNaTela(() => rascunho.value)),
   ],
   ['aba', 'fidelidade/:aba', tela('fidelidade')],
+  ['agente', 'agents/:agentId', tela('agente')],
+  ['agentes', 'agents', tela('agentes')],
 ].map(([name, path, component]) => ({ name, path: C + path, component }));
+// Configurações de verdade: a moldura guarda as telas abertas.
+ROTAS.push({
+  path: `${C}guardadas`,
+  component: Moldura,
+  children: [
+    { path: `${C}settings/general`, component: tela('conta') },
+    { path: `${C}settings/macros`, component: tela('macros') },
+  ],
+});
 
 let wrapper;
 let router;
@@ -177,6 +190,59 @@ describe('useTelaEmDia', () => {
     await ir('fidelidade/cupons');
     expect(campo.isConnected).toBe(true);
     expect(campo.value).toBe('10 pontos');
+  });
+
+  it('uma busca digitada não segura a lista', async () => {
+    await abrir('settings/labels/list');
+    await digitar('vip', '.busca');
+    await mudar('POST labels');
+    expect(montagens.total.etiquetas).toBe(2);
+  });
+
+  it('na ficha do agente relê só ele; na lista, a lista', async () => {
+    await abrir('agents/3');
+    await digitar('Oi');
+    await mudar('PATCH autonomia/agents/:id');
+    expect(despachos).toEqual([['autonomiaAgents/show', 3]]);
+    await ir('agents');
+    despachos = [];
+    await digitar('Oi');
+    await mudar('PATCH autonomia/agents/:id');
+    expect(despachos).toEqual([['autonomiaAgents/get']]);
+  });
+
+  describe('com as telas guardadas das Configurações', () => {
+    it('refazer uma tela não apaga o formulário pela metade de outra', async () => {
+      await abrir('settings/general');
+      const campo = await digitar('Loja da');
+      await ir('settings/macros');
+      await mudar('POST macros');
+      expect(montagens.total.macros).toBe(2);
+      await ir('settings/general');
+      expect(campo.isConnected).toBe(true);
+      expect(campo.value).toBe('Loja da');
+      expect(montagens.total.conta).toBe(1);
+    });
+
+    it('de volta ao formulário, o que ficou pela metade ainda segura a tela', async () => {
+      await abrir('settings/general');
+      const campo = await digitar('Loja da');
+      await ir('settings/macros');
+      await mudar('PATCH conta');
+      await ir('settings/general');
+      await mudar('PATCH conta');
+      expect(campo.isConnected).toBe(true);
+      expect(montagens.total.conta).toBe(1);
+    });
+
+    it('a tela guardada sem nada pela metade volta em dia', async () => {
+      await abrir('settings/general');
+      await ir('settings/macros');
+      await mudar('PATCH conta');
+      expect(montagens.total.macros).toBe(1);
+      await ir('settings/general');
+      expect(montagens.total.conta).toBe(2);
+    });
   });
 
   it('sem saber o que mudou, atualiza a tela aberta', async () => {

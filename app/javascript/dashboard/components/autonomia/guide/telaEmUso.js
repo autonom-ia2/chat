@@ -3,14 +3,16 @@
 // uma escolha feita, ou o rascunho que a própria tela declara.
 import { onBeforeUnmount, onMounted } from 'vue';
 
-const CAMPOS = 'input, textarea, [contenteditable="true"]';
+// Busca não é rascunho: segurar a tela por ela deixaria a lista desatualizada.
+const CAMPOS = 'input:not([type="search"]), textarea, [contenteditable="true"]';
 const ESCOLHAS =
   '[role="switch"], [role="checkbox"], [role="radio"], [role="combobox"]';
 const TECLAS_QUE_NAO_ESCOLHEM = ['Tab', 'Shift', 'Escape'];
 
+// Sem soltar quem saiu do documento: a tela guardada (keep-alive) volta com o
+// que a pessoa deixou nela.
 const valorInicial = new WeakMap();
-const camposTocados = new Set();
-const escolhasTocadas = new Set();
+const tocados = new WeakSet();
 const rascunhos = new Set();
 
 const valorDe = campo => {
@@ -24,14 +26,6 @@ const daTela = (alvo, seletor) => {
   return elemento?.closest('[data-guia-painel]') ? null : elemento;
 };
 
-const soltarOsQueSairam = () => {
-  [camposTocados, escolhasTocadas].forEach(tocados =>
-    tocados.forEach(elemento => {
-      if (!elemento.isConnected) tocados.delete(elemento);
-    })
-  );
-};
-
 const antesDeDigitar = ({ target }) => {
   const campo = daTela(target, CAMPOS);
   if (campo && !valorInicial.has(campo))
@@ -39,15 +33,14 @@ const antesDeDigitar = ({ target }) => {
 };
 
 const aoDigitar = ({ target }) => {
-  soltarOsQueSairam();
   const campo = daTela(target, CAMPOS);
-  if (campo) camposTocados.add(campo);
+  if (campo) tocados.add(campo);
 };
 
 const aoEscolher = evento => {
   if (TECLAS_QUE_NAO_ESCOLHEM.includes(evento.key)) return;
   const escolha = daTela(evento.target, ESCOLHAS);
-  if (escolha) escolhasTocadas.add(escolha);
+  if (escolha) tocados.add(escolha);
 };
 
 const EVENTOS = {
@@ -73,16 +66,11 @@ export const useRascunhoNaTela = temRascunho => {
   onBeforeUnmount(() => rascunhos.delete(temRascunho));
 };
 
-// `telaQueSai`: a raiz da tela que a pessoa está deixando. O que está nela, e o
-// rascunho dela, já não seguram ninguém.
-export const telaEmUso = telaQueSai => {
-  soltarOsQueSairam();
-  const fica = elemento => !telaQueSai?.contains(elemento);
-  return (
-    [...escolhasTocadas].some(fica) ||
-    [...camposTocados].some(
-      campo => fica(campo) && valorDe(campo) !== valorInicial.get(campo)
-    ) ||
-    (!telaQueSai && [...rascunhos].some(temRascunho => temRascunho()))
-  );
-};
+const emUso = elemento =>
+  tocados.has(elemento) &&
+  (elemento.matches(ESCOLHAS) ||
+    valorDe(elemento) !== valorInicial.get(elemento));
+
+export const telaEmUso = () =>
+  [...document.querySelectorAll(`${CAMPOS}, ${ESCOLHAS}`)].some(emUso) ||
+  [...rascunhos].some(temRascunho => temRascunho());

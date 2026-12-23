@@ -12,29 +12,34 @@ import {
   relerListasDoPainel,
   telaMostra,
 } from './recursosDaConta';
+import { refazerTelaGuardada } from './telaGuardada';
 import { acompanharTelaEmUso, telaEmUso } from './telaEmUso';
-
-// A raiz da tela que esta navegação tira da frente. Na mesma tela (só mudou a
-// aba ou o id), nada sai.
-const raizDaTelaQueSai = (para, de) => {
-  const tela = de.matched.at(-1);
-  if (tela === para.matched.at(-1)) return null;
-  return tela?.instances.default?.$el;
-};
 
 export function useTelaEmDia() {
   const { dispatch } = useStore();
   const route = useRoute();
   const router = useRouter();
   const versaoDaTela = ref(0);
-  let pendentes = [];
+  // Quando cada recurso mudou e desde quando cada tela está em dia, contado em
+  // mudanças do Guia. Tela nova já nasce em dia.
+  let agora = 0;
+  const mudouEm = new Map();
+  const emDiaDesde = new WeakMap();
 
-  const mostraPendente = rota =>
-    pendentes.some(recurso => telaMostra(rota, recurso));
+  // O que a tela aberta mostra e ainda está como era antes.
+  const atrasados = () => {
+    const tela = route.matched.at(-1)?.instances.default;
+    if (!tela) return [];
+    if (!emDiaDesde.has(tela)) emDiaDesde.set(tela, agora);
+    return [...mudouEm.keys()].filter(
+      recurso =>
+        mudouEm.get(recurso) > emDiaDesde.get(tela) &&
+        telaMostra(route, recurso)
+    );
+  };
 
   const refazerTela = () => {
-    pendentes = [];
-    versaoDaTela.value += 1;
+    if (!refazerTelaGuardada(route.path)) versaoDaTela.value += 1;
   };
 
   const atualizar = async acoes => {
@@ -43,28 +48,21 @@ export function useTelaEmDia() {
     ];
     await relerListasDoPainel(recursos, dispatch);
     const semDona = relerNasTelas(recursos);
-    pendentes = [...new Set([...pendentes, ...semDona])];
-    if (!mostraPendente(route)) return;
-    if (telaEmUso()) {
-      relerListasDaTela(
-        semDona.filter(recurso => telaMostra(route, recurso)),
-        dispatch
-      );
-      return;
-    }
-    refazerTela();
+    // Marca a tela aberta antes da mudança: ela é de antes.
+    atrasados();
+    agora += 1;
+    semDona.forEach(recurso => mudouEm.set(recurso, agora));
+    if (!atrasados().length) return;
+    if (telaEmUso()) relerListasDaTela(semDona, dispatch, route);
+    else refazerTela();
   };
 
-  // Chegando numa tela que ficou para depois, ela já nasce em dia. Se o que a
-  // pessoa digitava veio junto (a troca de aba de um mesmo formulário), espera.
+  // Voltando a uma tela que ficou para depois, ela é refeita. A que acabou de
+  // nascer já está em dia, e a que guarda algo pela metade espera.
   const aoNavegar = (para, de, falha) => {
-    if (falha || para.path === de.path || !mostraPendente(para)) return;
-    if (!telaEmUso(raizDaTelaQueSai(para, de))) {
-      refazerTela();
-      return;
-    }
+    if (falha || para.path === de.path) return;
     nextTick(() => {
-      if (mostraPendente(route) && !telaEmUso()) refazerTela();
+      if (atrasados().length && !telaEmUso()) refazerTela();
     });
   };
 
@@ -73,6 +71,10 @@ export function useTelaEmDia() {
     parar.push(
       acompanharTelaEmUso(),
       aoMudarConta(atualizar),
+      // Marca a tela que sai: se ela ficar guardada, sabe-se até onde está em dia.
+      router.beforeResolve(() => {
+        atrasados();
+      }),
       router.afterEach(aoNavegar)
     );
   });

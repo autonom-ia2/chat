@@ -100,7 +100,12 @@ const RECURSOS = {
   },
   'autonomia/agents': {
     telas: ['agents', 'autonomia', 'settings/inboxes'],
-    naTela: dispatch => dispatch('autonomiaAgents/get'),
+    // A lista traz menos campos que a ficha: na ficha, relê só o agente dela.
+    naTela: (dispatch, { params, path }) => {
+      if (params.agentId)
+        return dispatch('autonomiaAgents/show', Number(params.agentId));
+      return path.endsWith('/agents') && dispatch('autonomiaAgents/get');
+    },
   },
   'autonomia/automacoes': { telas: ['automacoes'] },
   'autonomia/aprovacoes': { telas: ['automacoes'] },
@@ -110,10 +115,7 @@ const RECURSOS = {
   'autonomia/prospecting': {
     telas: ['autonomia/prospecting', 'settings/prospecting'],
   },
-  campaigns: {
-    telas: ['campaigns'],
-    naTela: dispatch => dispatch('campaigns/get'),
-  },
+  campaigns: { telas: ['campaigns'] },
   whatsapp_api_campaigns: { telas: ['campaigns'] },
   email_campaigns: { telas: ['campaigns'] },
   campaign_imports: { telas: ['campaigns', 'contacts'] },
@@ -147,15 +149,22 @@ export const telaMostra = (rota, recurso) => {
   return cadastro.telas.some(comeca);
 };
 
-const reler = (recursos, tipo, dispatch) => {
+const reler = (recursos, tipo, dispatch, rota) => {
   const leituras = new Set(
     recursos.map(recurso => cadastroDe(recurso)?.[tipo]).filter(Boolean)
   );
-  return Promise.allSettled([...leituras].map(leitura => leitura(dispatch)));
+  return Promise.allSettled(
+    [...leituras].map(leitura => leitura(dispatch, rota))
+  );
 };
 
 export const relerListasDoPainel = (recursos, dispatch) =>
   reler(recursos, 'sempre', dispatch);
 
-export const relerListasDaTela = (recursos, dispatch) =>
-  reler(recursos, 'naTela', dispatch);
+export const relerListasDaTela = (recursos, dispatch, rota) =>
+  reler(
+    recursos.filter(recurso => telaMostra(rota, recurso)),
+    'naTela',
+    dispatch,
+    rota
+  );

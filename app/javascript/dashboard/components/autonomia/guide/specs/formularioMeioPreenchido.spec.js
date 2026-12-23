@@ -83,7 +83,7 @@ const criarStore = () => {
     'inboxes/revalidate': () => {
       tela.caixa = { ...banco.caixa };
     },
-    'autonomiaAgents/get': () => {
+    'autonomiaAgents/show': () => {
       tela.agente = { ...banco.agente };
     },
     'labels/revalidate': () => {
@@ -135,7 +135,7 @@ const CampoSimples = {
     '<textarea :value="modelValue" @input="$emit(\'update:modelValue\', $event.target.value)" />',
 };
 
-const abrir = async (caminho, Tela, propsDe = () => ({})) => {
+const abrir = async (caminho, Tela, propsDe = () => ({}), padrao = caminho) => {
   const store = criarStore();
   const Pagina = {
     setup: () => {
@@ -146,7 +146,7 @@ const abrir = async (caminho, Tela, propsDe = () => ({})) => {
   const router = createRouter({
     history: createMemoryHistory(),
     routes: [
-      { path: `/app/accounts/:accountId/${caminho}`, component: Pagina },
+      { path: `/app/accounts/:accountId/${padrao}`, component: Pagina },
       { path: '/:resto(.*)*', name: 'custom_roles_list', component: Pagina },
       {
         path: '/app/accounts/:accountId/settings/geral',
@@ -274,10 +274,12 @@ describe('formulário meio preenchido quando o Guia muda a conta', () => {
   });
 
   it('5. ajustes do agente: a saudação digitada fica e o outro texto se atualiza', async () => {
-    await abrir('agents/3', PanelTune, ({ agente }) => ({
-      agent: agente,
-      agentId: 3,
-    }));
+    await abrir(
+      'agents/3',
+      PanelTune,
+      ({ agente }) => ({ agent: agente, agentId: 3 }),
+      'agents/:agentId'
+    );
     const campo = await digitar('Oi!', 'Oi, aqui é a');
     await guiaMudou('PATCH autonomia/agents/:id', {
       agente: { ...AGENTE, greeting: 'Olá', fallback_message: 'Já volto.' },

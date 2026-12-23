@@ -9,6 +9,7 @@ import BusinessDay from './BusinessDay.vue';
 import {
   timeSlotParse,
   timeSlotTransform,
+  isTimeSlotValid,
   defaultTimeSlot,
   timeZoneOptionsWith,
   browserTimeZone,
@@ -129,7 +130,10 @@ export default {
       const doServidor = {
         isBusinessHoursEnabled: isEnabled,
         unavailableMessage: unavailableMessage || '',
-        ...separarItens('timeSlots', slots),
+        ...separarItens(
+          'timeSlots',
+          slots.map(slot => ({ openAllDay: false, ...slot }))
+        ),
         timeZone:
           this.timeZones.find(item => timeZone === item.value) ||
           defaultTimeZone(this.timeZones),
@@ -144,7 +148,10 @@ export default {
       this.isBusinessHoursEnabled = campos.isBusinessHoursEnabled;
       this.unavailableMessage = campos.unavailableMessage;
       this.timeZone = campos.timeZone;
-      this.timeSlots = juntarItens('timeSlots', campos);
+      this.timeSlots = juntarItens('timeSlots', campos).map(slot => ({
+        ...slot,
+        valid: isTimeSlotValid(slot),
+      }));
     },
     onSlotUpdate(slotIndex, slotData) {
       this.timeSlots = this.timeSlots.map(item =>

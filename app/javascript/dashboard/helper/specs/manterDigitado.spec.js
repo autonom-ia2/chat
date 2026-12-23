@@ -1,5 +1,6 @@
 import {
   criarManterDigitado,
+  juntarEscolhidos,
   juntarItens,
   separarItens,
 } from '../manterDigitado';
@@ -48,9 +49,23 @@ describe('manterDigitado', () => {
   });
 
   it('separa e junta os itens na ordem', () => {
-    expect(juntarItens('dias', separarItens('dias', ['seg', 'ter']))).toEqual([
-      'seg',
-      'ter',
+    const dias = [{ abre: 9, fecha: 18 }, { abre: null }];
+    expect(juntarItens('dias', separarItens('dias', dias))).toEqual(dias);
+  });
+
+  it('no mesmo item, só o campo mexido fica', () => {
+    const manter = criarManterDigitado();
+    const dia = (abre, fecha) => separarItens('dias', [{ abre, fecha }]);
+    manter(dia(9, 18), {}, 1);
+    expect(juntarItens('dias', manter(dia(9, 16), dia(10, 18), 1))).toEqual([
+      { abre: 10, fecha: 16 },
+    ]);
+  });
+
+  it('junta o que a pessoa marcou e desmarcou com a lista de agora', () => {
+    // Ela marcou 4 e tirou 2; por fora saiu o 3 e entrou o 5.
+    expect(juntarEscolhidos([1, 2, 3], [1, 3, 4], [1, 2, 5])).toEqual([
+      1, 5, 4,
     ]);
   });
 

@@ -19,6 +19,7 @@ import ContactsList from 'dashboard/components-next/Contacts/Pages/ContactsList.
 import ContactsBulkActionBar from '../components/ContactsBulkActionBar.vue';
 import Dialog from 'dashboard/components-next/dialog/Dialog.vue';
 import BulkActionsAPI from 'dashboard/api/bulkActions';
+import { useContaMudou } from 'dashboard/components/autonomia/guide/contaMudou';
 import { declararContexto } from 'dashboard/composables/useContextoDaTela';
 import { avisoDeApagarContatos } from '../helpers/avisoDeApagarContatos';
 
@@ -365,6 +366,11 @@ const fetchContactsBasedOnContext = async (page, options = {}) => {
 
 const onPageChange = page =>
   fetchContactsBasedOnContext(page, { clearSelection: false });
+
+// O Guia mudou um contato: a lista se relê com a mesma busca, página e marcados.
+useContaMudou(['contacts', 'actions/contact_merge', 'bulk_actions'], () =>
+  onPageChange(pageNumber.value)
+);
 
 const assignLabels = async labels => {
   if (!labels.length || !selectedContactIds.value.length) {

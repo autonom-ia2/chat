@@ -7,6 +7,8 @@ import { useVuelidate } from '@vuelidate/core';
 import { minValue } from '@vuelidate/validators';
 import { useAlert } from 'dashboard/composables';
 import { useConfig } from 'dashboard/composables/useConfig';
+import { useContaMudou } from 'dashboard/components/autonomia/guide/contaMudou';
+import { juntarEscolhidos } from 'dashboard/helper/manterDigitado';
 import SettingsFieldSection from 'dashboard/components-next/Settings/SettingsFieldSection.vue';
 import SettingsAccordion from 'dashboard/components-next/Settings/SettingsAccordion.vue';
 import NextButton from 'dashboard/components-next/button/Button.vue';
@@ -33,6 +35,8 @@ const { t } = useI18n();
 const { isEnterprise } = useConfig();
 
 const selectedAgentIds = ref([]);
+// Quem atende hoje, como o servidor disse por último.
+const savedAgentIds = ref([]);
 const isAgentListUpdating = ref(false);
 const enableAutoAssignment = ref(false);
 const maxAssignmentLimit = ref(null);
@@ -146,7 +150,7 @@ const maxAssignmentLimitErrors = computed(() => {
   return '';
 });
 
-const fetchAttachedAgents = async () => {
+const fetchAttachedAgents = async ({ keepSelection = false } = {}) => {
   try {
     const response = await store.dispatch('inboxMembers/get', {
       inboxId: props.inbox.id,
@@ -154,7 +158,11 @@ const fetchAttachedAgents = async () => {
     const {
       data: { payload: inboxMembers },
     } = response;
-    selectedAgentIds.value = inboxMembers.map(m => m.id);
+    const memberIds = inboxMembers.map(m => m.id);
+    selectedAgentIds.value = keepSelection
+      ? juntarEscolhidos(savedAgentIds.value, selectedAgentIds.value, memberIds)
+      : [...memberIds];
+    savedAgentIds.value = memberIds;
   } catch (error) {
     //  Handle error
   }
@@ -265,11 +273,13 @@ const handleToggleAutoAssignment = async val => {
 
 const updateAgents = async () => {
   isAgentListUpdating.value = true;
+  const chosenIds = [...selectedAgentIds.value];
   try {
     await store.dispatch('inboxMembers/create', {
       inboxId: props.inbox.id,
-      agentList: selectedAgentIds.value,
+      agentList: chosenIds,
     });
+    savedAgentIds.value = chosenIds;
     useAlert(t('AGENT_MGMT.EDIT.API.SUCCESS_MESSAGE'));
   } catch (error) {
     useAlert(t('AGENT_MGMT.EDIT.API.ERROR_MESSAGE'));
@@ -356,6 +366,11 @@ const setDefaults = () => {
 
 // Watch only inbox.id to avoid unnecessary refetches when other properties change
 watch(() => props.inbox.id, setDefaults);
+
+// O Guia mudou quem atende: a lista nova entra sem desfazer o que a pessoa escolheu.
+useContaMudou(['inbox_members'], () =>
+  fetchAttachedAgents({ keepSelection: true })
+);
 
 onMounted(() => {
   setDefaults();
