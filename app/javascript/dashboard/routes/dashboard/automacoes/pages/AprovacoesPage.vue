@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n';
 import { useRoute } from 'vue-router';
 import AprovacoesAPI from 'dashboard/api/autonomia/aprovacoes';
 import Button from 'dashboard/components-next/button/Button.vue';
+import { useContaMudou } from 'dashboard/components/autonomia/guide/contaMudou';
 import { conversationUrl, frontendURL } from 'dashboard/helper/URLHelper';
 import CartaoDoPedido from '../livre/passosNovos/CartaoDoPedido.vue';
 import { P } from '../livre/passosNovos/passosNovos';
@@ -109,6 +110,7 @@ const responder = async (pedido, aprovado, motivo = '') => {
   }
 };
 
+useContaMudou(['autonomia/aprovacoes'], carregar);
 onMounted(carregar);
 watch(idDoSino, carregarAvulso);
 </script>
