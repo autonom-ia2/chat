@@ -17,15 +17,19 @@ const isVisible = el => {
   return visibility !== 'hidden' && opacity !== '0';
 };
 
-const acharMarcado = (atributo, nome) =>
-  Array.from(document.querySelectorAll(`[${atributo}]`)).find(
+const marcados = (atributo, nome) =>
+  Array.from(document.querySelectorAll(`[${atributo}]`)).filter(
     el => el.getAttribute(atributo).split(' ').includes(nome) && isVisible(el)
   );
 
+// Os botões à vista que levam ao elemento escondido.
+export const botoesQueAbrem = nome => marcados('data-guia-abre', nome);
+
 // { elemento, abre }: `abre` quando é o botão que mostra o elemento de verdade.
-export const acharDestaque = (nome, { soOElemento = false } = {}) => {
-  const elemento = acharMarcado('data-guia', nome);
+// `jaVistos`: os botões que já estavam na tela quando a pessoa tocou num deles.
+export const acharDestaque = (nome, jaVistos = []) => {
+  const [elemento] = marcados('data-guia', nome);
   if (elemento) return { elemento, abre: false };
-  const botao = !soOElemento && acharMarcado('data-guia-abre', nome);
+  const botao = botoesQueAbrem(nome).find(el => !jaVistos.includes(el));
   return botao ? { elemento: botao, abre: true } : null;
 };

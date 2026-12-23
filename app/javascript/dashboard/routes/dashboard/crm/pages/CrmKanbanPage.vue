@@ -3198,6 +3198,9 @@ onUnmounted(() => {
         :pode-baixar="canExportCrm"
         :pode-marcar="canBulkAct"
         :pode-configurar="podeConfigurar"
+        :guia-abre-configurar="
+          canOpenInboxSettings ? 'crm-configure-inboxes' : undefined
+        "
         :selecionados="listSelection"
         :pode-ver-valor="canSeeSalesValues"
         :listas="savedViews"

@@ -83,6 +83,7 @@ const props = defineProps({
   podeBaixar: { type: Boolean, default: false },
   podeMarcar: { type: Boolean, default: false },
   podeConfigurar: { type: Boolean, default: false },
+  guiaAbreConfigurar: { type: String, default: undefined },
   selecionados: { type: Array, default: () => [] },
   // #2379: "Maior valor" e a soma dos grupos só para quem vê o valor de venda.
   podeVerValor: { type: Boolean, default: false },
@@ -603,6 +604,7 @@ defineExpose({ recarregar: atualizar });
       :pode-baixar="podeBaixar"
       :pode-marcar="podeMarcar"
       :pode-configurar="podeConfigurar"
+      :guia-abre-configurar="guiaAbreConfigurar"
       @quem="trocarQuem"
       @aba="trocarAba"
       @filtros="emit('filtros')"

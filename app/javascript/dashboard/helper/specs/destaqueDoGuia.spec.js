@@ -80,7 +80,8 @@ describe('acharDestaque', () => {
       elemento: document.getElementById('menu'),
       abre: true,
     });
-    expect(acharDestaque('novo', { soOElemento: true })).toBeNull();
+    const menu = document.getElementById('menu');
+    expect(acharDestaque('novo', [menu])).toBeNull();
 
     document.getElementById('item').removeAttribute('data-escondido');
     expect(acharDestaque('novo').elemento.id).toBe('item');
