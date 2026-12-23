@@ -12,7 +12,7 @@ class Autonomia::Guide::CartaoDaCampanha::DaConta < Autonomia::Guide::CartaoDaCa
     return visitante if no_site?
 
     publico = ligacao&.campaign_import
-    publico ? pelo_publico(publico, CANAIS[tipo]) : pelas_etiquetas(campanha.audience)
+    publico ? pelo_publico(publico, CANAIS[tipo]) : pelas_etiquetas(campanha.audience, caixa: (caixa if tipo == 'Whatsapp'))
   end
 
   def quando

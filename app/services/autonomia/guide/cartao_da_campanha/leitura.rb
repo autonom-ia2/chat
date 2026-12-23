@@ -35,16 +35,23 @@ class Autonomia::Guide::CartaoDaCampanha::Leitura
 
   def fuso = ::Crm::Timezone::Resolver.new(account: @account).zone_or_default
 
-  # As etiquetas do público desta conta e quantas pessoas podem receber (sem quem recusou, está bloqueado ou não tem
-  # telefone). O número é o de agora: o público é lido no envio.
-  def pelas_etiquetas(publico)
+  # As etiquetas do público desta conta e quantas pessoas podem receber. O número é o de agora: o público é lido no envio.
+  def pelas_etiquetas(publico, caixa: nil)
     itens = em_lista(publico).grep(Hash).map(&:with_indifferent_access)
     ids = itens.filter_map { |item| item[:id] if item[:type] == 'Label' }
     titulos = @account.labels.where(id: ids).order(:title).pluck(:title)
     return texto('sem_etiqueta') if titulos.empty?
 
-    pessoas = @account.contacts.tagged_with(titulos, any: true).campaign_reachable.where.not(phone_number: [nil, ''])
-    texto('etiquetas', count: titulos.size, nomes: titulos.join(', '), pessoas: ate(pessoas.distinct.count(:id)))
+    texto('etiquetas', count: titulos.size, nomes: titulos.join(', '), pessoas: ate(quantas_recebem(titulos, caixa)))
+  end
+
+  # Sem quem recusou, está bloqueado ou não tem telefone. `caixa` é a do WhatsApp Oficial, que também alcança quem não tem
+  # telefone e já falou por ela.
+  def quantas_recebem(titulos, caixa)
+    marcadas = @account.contacts.tagged_with(titulos, any: true).campaign_reachable
+    pessoas = marcadas.where.not(phone_number: [nil, ''])
+    pessoas = pessoas.or(marcadas.where(id: caixa.contact_inboxes.select(:contact_id))) if caixa
+    pessoas.distinct.count(:id)
   end
 
   # O WhatsApp API aceita o público como texto JSON; o que não se lê é público vazio, como no envio.

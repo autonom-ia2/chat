@@ -69,12 +69,16 @@ RSpec.describe Autonomia::Guide::CartaoDaCampanha do
   it 'no WhatsApp Oficial mostra o modelo que sai, e não o campo mensagem', :aggregate_failures do
     canal = create(:channel_whatsapp, account: conta, provider: 'whatsapp_cloud', sync_templates: false, validate_provider_config: false)
     canal.inbox.update!(name: 'Loja')
+    pessoa('Com telefone', '+5511911110001')
+    pessoa('Sem telefone', nil, email: 'nada@example.org')
+    create(:contact_inbox, inbox: canal.inbox, contact: pessoa('Só no WhatsApp', nil), source_id: '5511911110009')
     detalhe = descrever('POST campaigns', corpo: {
                           title: 'Entrega', inbox_id: canal.inbox.id, message: 'texto que não sai', audience: [{ type: 'Label', id: etiqueta.id }],
                           template_params: { name: 'sample_shipping_confirmation', language: 'id', processed_params: { body: { '1' => '3' } } }
                         })[:detalhe]
 
-    expect(detalhe).to include('Canal: Loja (WhatsApp Oficial)', 'Mensagem: Paket Anda sudah dikirim. Paket akan sampai dalam 3 hari kerja.')
+    expect(detalhe).to include('Canal: Loja (WhatsApp Oficial)', 'Para quem: etiqueta vip, até 2 pessoas',
+                               'Mensagem: Paket Anda sudah dikirim. Paket akan sampai dalam 3 hari kerja.')
     expect(detalhe).not_to include('texto que não sai')
   end
 
