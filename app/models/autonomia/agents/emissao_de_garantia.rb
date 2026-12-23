@@ -38,8 +38,8 @@
 #
 # A emissão de um seguro garantia na Akad (#3967), no máximo uma por garantia na conta. Existir a linha é o que impede a
 # segunda emissão; por isso ela fica quando a conversa, a cotação ou o agente são apagados. Não guarda dado pessoal. `proposta`:
-# o número, o identificador e o código da modalidade na Akad, para a equipe achar a emissão mesmo sem a cotação. `aceite`: o
-# "sim" do cliente (a mensagem, quando, o preço e a parcela).
+# o número, o identificador e o código da modalidade na Akad, para a equipe achar a emissão mesmo sem a cotação, e, nas
+# fiscais, as `dividas` (CDA e auto de infração, #4061). `aceite`: o "sim" do cliente (a mensagem, quando, o preço e a parcela).
 #
 # `estado`:
 # - `preparando`: a proposta está indo; ainda não emitiu nada;
