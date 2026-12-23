@@ -16,7 +16,7 @@ RSpec.describe Autonomia::Agents::Operate::Responder do
   let(:regras) { Autonomia::Agents::Operate::MarcacaoNoStory::Regras }
   let(:pedidos) { [] }
   let(:resposta) { { reply: 'Obrigada por marcar a gente!', marcacao_no_story: 'elogio' } }
-  let(:notas_do_produto) { I18n.t('conversations.messages.story_mention', locale: :pt_BR, name: 'Ana') }
+  let(:notas_do_produto) { I18n.t('conversations.messages.story_mention', locale: :pt_BR, name: 'Ana', deep_interpolation: true) }
 
   around do |example|
     with_modified_env(AUTONOMIA_AGENTS_ENABLED: 'true', AI_HUMANIZE_DELIVERY: 'false', AI_AGENT_MEDIA: 'true') { example.run }
@@ -61,8 +61,9 @@ RSpec.describe Autonomia::Agents::Operate::Responder do
     end
   end
 
-  def responder(mensagem)
-    described_class.new(conversation: Conversation.find(conversation.id), agent_inbox: agent_inbox, reply_to_message_id: mensagem.id).perform
+  def responder(mensagem, posse: nil)
+    described_class.new(conversation: Conversation.find(conversation.id), agent_inbox: agent_inbox, reply_to_message_id: mensagem.id,
+                        posse: posse).perform
   end
 
   def publicas = conversation.messages.reload.where(private: false, message_type: :outgoing).pluck(:content)
@@ -305,13 +306,15 @@ RSpec.describe Autonomia::Agents::Operate::Responder do
       mencao = marca
       stub_request(:get, link).to_return do
         create(:message, account: account, conversation: conversation, inbox: inbox, message_type: :outgoing, sender: marina, content: 'Oi, Ana!')
-        { status: 404 }
+        { status: 200, body: Rails.root.join('spec/assets/avatar.png').binread, headers: { 'Content-Type' => 'image/png' } }
       end
 
       responder(mencao)
 
+      expect(contexto).to include(regras::VIU)
       expect(publicas).to eq(['Oi, Ana!'])
       expect(notas).to be_empty
+      expect(valor_de(mencao)).to be_nil
       expect(agent.events.handed_off).to be_empty
     end
 
@@ -341,6 +344,18 @@ RSpec.describe Autonomia::Agents::Operate::Responder do
       expect(valor_de(mencao)).to be_nil
     end
 
+    it 'sem fala, e alguém respondeu na hora de passar: nem passagem, nem nota, nem marca', :aggregate_failures do
+      resposta[:reply] = described_class::SILENCE_TOKEN
+      allow_any_instance_of(described_class).to receive(:outro_responde?).and_return(false, true) # rubocop:disable RSpec/AnyInstance
+      mencao = marca
+
+      responder(mencao)
+
+      expect(conversation.reload).not_to be_bot_handoff_waiting
+      expect(notas).to be_empty
+      expect(valor_de(mencao)).to be_nil
+    end
+
     it 'sem fala e sem robô no nome da conversa, passa do mesmo jeito', :aggregate_failures do
       conversation.update!(ai_assignee: nil)
       resposta[:reply] = ''
@@ -351,17 +366,20 @@ RSpec.describe Autonomia::Agents::Operate::Responder do
       expect(notas).to eq([notas_do_produto[:complaint_note]])
     end
 
-    it 'sem fala e a passagem falhou: a nota sai, e o erro vai para o rastreador', :aggregate_failures do
+    it 'sem fala e a passagem falhou: a nota sai, o turno é solto, e o erro vai para o rastreador', :aggregate_failures do
+      Autonomia::Agents::Fase2.ligar!(account)
+      allow(Autonomia::Agents::Operate::PosseDoTurno).to receive(:soltar)
       rastreador = instance_double(ChatwootExceptionTracker, capture_exception: nil)
       allow(ChatwootExceptionTracker).to receive(:new).and_return(rastreador)
       allow_any_instance_of(Conversation).to receive(:bot_handoff!).and_raise(ActiveRecord::StatementInvalid) # rubocop:disable RSpec/AnyInstance
       resposta[:reply] = described_class::SILENCE_TOKEN
       mencao = marca
 
-      responder(mencao)
+      responder(mencao, posse: 'job-1')
 
       expect(valor_de(mencao)).to be_nil
       expect(notas).to eq([notas_do_produto[:complaint_note]])
+      expect(Autonomia::Agents::Operate::PosseDoTurno).to have_received(:soltar).with(conversation.id, mencao.id, agent_inbox.id, 'job-1')
       expect(rastreador).to have_received(:capture_exception)
     end
 
@@ -486,14 +504,15 @@ RSpec.describe Autonomia::Agents::Operate::Responder do
       expect(notas).to eq([notas_do_produto[:complaint_note]])
     end
 
-    it 'a IA falhou e veio outra marcação, uma reclamação: a nota urgente sai', :aggregate_failures do
-      primeira = marca
-      primeira.update!(content_attributes: primeira.content_attributes.merge('marcacao_no_story_nota' => 'not_seen_note'))
+    it 'a equipe já tinha a nota de story não visto, e era uma reclamação: a nota urgente sai', :aggregate_failures do
+      mencao = marca
+      mencao.update!(content_attributes: mencao.content_attributes.merge('marcacao_no_story_nota' => 'not_seen_note'))
       resposta.merge!(reply: 'Sinto muito. Passei para a nossa equipe.', marcacao_no_story: 'reclamacao')
 
-      responder(marca)
+      responder(mencao)
 
       expect(notas).to eq([notas_do_produto[:complaint_note]])
+      expect(mencao.reload.content_attributes['marcacao_no_story_nota']).to eq('complaint_note')
     end
 
     it 'a IA falhou: nada é postado, a nota sai uma vez, e a marcação segue sem valor', :aggregate_failures do

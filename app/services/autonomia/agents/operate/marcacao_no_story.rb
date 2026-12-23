@@ -197,7 +197,7 @@ class Autonomia::Agents::Operate::MarcacaoNoStory
   end
 
   def ouviu?(mencao)
-    @leitor.present? && mencao.attachments.any? { |anexo| anexo.meta.to_h['transcribed_text'].present? }
+    mencao.attachments.any? { |anexo| @leitor&.ouvidos.to_a.include?(anexo.id) }
   end
 
   def fora_do_ar?(mencao)

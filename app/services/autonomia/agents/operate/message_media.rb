@@ -41,9 +41,9 @@ module Autonomia
         # Os formatos, os avisos e a regra da Lia (#3991).
         Formatos = ::Autonomia::Agents::Operate::FormatosDaConversa
 
-        # Depois do `extract` (#4011): os ids dos anexos cuja imagem chegou ao modelo, na ordem das imagens (nil sem nenhuma), e os das
-        # menções em story que já saíram do ar.
-        attr_reader :vistas
+        # Depois do `extract` (#4011): os ids dos anexos cuja imagem chegou ao modelo, na ordem das imagens (nil sem nenhuma), os dos
+        # vídeos cuja fala chegou a ele (nil sem nenhum), e os das menções em story que já saíram do ar.
+        attr_reader :vistas, :ouvidos
 
         def fora_do_ar = @fora_do_ar ||= []
 
@@ -224,6 +224,7 @@ module Autonomia
           fala = transcript_for(attachment, credencial, ate_em)
           return aviso(attachment, :video_sem_fala) if fala.blank?
 
+          (@ouvidos ||= []) << attachment.id
           blob = attachment.file.blob
           { name: blob.filename.to_s, checksum: blob.checksum,
             text: format(Formatos::FALA_DO_VIDEO, texto: Config.truncate_text(fala, Config::MAX_DOCUMENT_CHARS)) }
@@ -249,9 +250,7 @@ module Autonomia
           # Capa ANTES de transcrever: limita a custo/latência da API a no máximo MAX_AUDIO_PER_MESSAGE.
           audios = attachments.select { |attachment| attachment.file_type.to_s == 'audio' }
                               .first(Config::MAX_AUDIO_PER_MESSAGE)
-          return [] if audios.empty?
-
-          return [] if credencial.blank?
+          return [] if audios.empty? || credencial.blank?
 
           audios.filter_map { |attachment| transcript_for(attachment, credencial, ate_em) }
         end

@@ -110,11 +110,19 @@ module Autonomia::Agents::Operate::ComMarcacaoNoStory
   def marcacao_sem_fala(result, motivo)
     return if marcacao.nil? || outro_responde?
 
-    tratada = marcacao.reclamacao? ? passar_sem_fala(result) : motivo == 'marcacao_repetida'
+    desfecho = desfecho_sem_fala(result, motivo)
+    return if desfecho == :outro_responde
+
     nota_da_marcacao(falhou: ia_falhou?(result))
-    guardar_a_marcacao if tratada
+    guardar_a_marcacao if desfecho == :tratada
   rescue StandardError => e
     marcacao_falhou(e)
+  end
+
+  def desfecho_sem_fala(result, motivo)
+    return passar_sem_fala(result) if marcacao.reclamacao?
+
+    :tratada if motivo == 'marcacao_repetida'
   end
 
   # O Answerer não levanta o erro da IA: devolve um resultado sem fala, com o erro nele.
@@ -122,18 +130,18 @@ module Autonomia::Agents::Operate::ComMarcacaoNoStory
     result.nil? || result.error.present?
   end
 
-  # -> true quando a equipe ficou com a conversa (ou já estava). Se a passagem falhar, a nota sai do mesmo jeito, e a marcação segue
-  # sem valor para o próximo turno tratar.
+  # -> :tratada (a equipe ficou com a conversa, ou já estava), :outro_responde (alguém respondeu enquanto a trava não vinha: nem nota,
+  # nem marca) ou nil. Se a passagem falhar, a nota sai do mesmo jeito, e a marcação segue sem valor para o próximo turno tratar.
   def passar_sem_fala(result)
     passou = nil
     @conversation.with_lock { passou = passar_a_equipe! unless outro_responde? }
     registrar_a_passagem(result) if passou
-    !passou.nil?
+    passou.nil? ? :outro_responde : :tratada
   rescue StandardError => e
     marcacao_falhou(e)
     @conversation.reload
     soltar_posse
-    false
+    nil
   end
 
   # As guardas da hora de postar, sem o silêncio delas: uma pessoa da equipe, outro agente, o turno da mensagem nova ou o que já
