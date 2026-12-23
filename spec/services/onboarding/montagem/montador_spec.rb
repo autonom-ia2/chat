@@ -156,6 +156,15 @@ RSpec.describe Onboarding::Montagem::Montador do
       expect(instrucao.scan(ordem).size).to eq(2)
     end
 
+    it 'tirar um fato não mexe no outro que começa igual' do
+      proposta['agente']['sobre'] = 'Loja'
+      montar
+      instrucao = corrigir { |nova| nova['agente']['sobre'] = '' }.agente.instruction
+
+      expect(instrucao.lines(chomp: true)).to include('- Loja de pneus')
+      expect(instrucao.lines(chomp: true)).not_to include('- Loja')
+    end
+
     it 'o que ela pediu para tirar sai, mesmo fora dos colchetes' do
       montar.agente.update!(instruction: "Você atende a loja.\n- Faz alinhamento.\nSeja breve.")
       instrucao = corrigir { |nova| nova['agente']['sobre'] = '' }.agente.instruction

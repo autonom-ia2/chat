@@ -147,19 +147,33 @@ class Onboarding::Montagem::Montador
     atual.update!(name: @proposta['agente']['nome'], instruction: texto)
   end
 
-  # O ramo e o que ele sabe podem ter saído de um site: só entram entre colchetes, onde nada é ordem.
   def trocar(instrucao, qual, antes, depois)
-    return instrucao.sub(antes.to_s, '') if depois.blank?
+    return trocar_fato(instrucao, antes, depois) if FATOS.include?(qual)
+    return instrucao.sub(antes.to_s) { depois.to_s } if depois.blank? || (antes.present? && instrucao.include?(antes))
 
-    dado = FATOS.include?(qual)
-    no_lugar = antes.present? && instrucao.include?(antes) && (!dado || entre_colchetes?(instrucao, antes))
-    return instrucao.sub(antes) { depois } if no_lugar
-
-    "#{instrucao.chomp}\n#{I18n.t(dado ? 'onboarding.montagem.ajuste_dado' : 'onboarding.montagem.ajuste', trecho: depois.chomp)}\n"
+    acrescentar(instrucao, 'ajuste', depois)
   end
 
-  def entre_colchetes?(instrucao, trecho)
-    ate, _, resto = instrucao.partition(trecho)
+  # O ramo e o que ele sabe podem ter saído de um site: só entram entre colchetes, onde nada é ordem. Cada um é uma linha
+  # inteira: "- Loja" não é o começo de "- Loja de pneus".
+  def trocar_fato(instrucao, antes, depois)
+    linhas = instrucao.lines
+    onde = antes && linhas.index { |linha| linha.strip == antes }
+    if onde && (depois.blank? || entre_colchetes?(linhas, onde))
+      linhas[onde] = depois && "#{depois}\n"
+      return linhas.join
+    end
+
+    depois.blank? ? instrucao : acrescentar(instrucao, 'ajuste_dado', depois)
+  end
+
+  def acrescentar(instrucao, como, trecho)
+    "#{instrucao.chomp}\n#{I18n.t("onboarding.montagem.#{como}", trecho: trecho.chomp)}\n"
+  end
+
+  def entre_colchetes?(linhas, onde)
+    ate = linhas[0...onde].join
+    resto = linhas[(onde + 1)..].join
     abre = ate.rindex('[')
     fecha = resto.index(']')
     return false if abre.nil? || fecha.nil?
