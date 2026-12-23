@@ -73,8 +73,14 @@ class Crm::MetaAds::ComentariosIa::NoDirect
   def respostas
     Message.unscope(:order).select(SO_A_AUTORIA)
            .where(conversation_id: conversas, message_type: :outgoing, private: false, sender_type: ['User', nil])
-           .where("EXISTS (SELECT 1 FROM #{Crm::MetaAdsCommentAction.table_name} acao WHERE acao.id IN (:ids) " \
-                  'AND acao.conversation_id = messages.conversation_id AND acao.at < messages.created_at)',
-                  ids: @acoes.values.map(&:id))
+           .where(ficou_antes_da_mensagem.arel.exists)
+  end
+
+  # O comentário da mesma conversa que ficou com o dono antes da mensagem.
+  def ficou_antes_da_mensagem
+    acao = Crm::MetaAdsCommentAction.arel_table
+    mensagem = Message.arel_table
+    Crm::MetaAdsCommentAction.unscoped.where(id: @acoes.values.map(&:id))
+                             .where(acao[:conversation_id].eq(mensagem[:conversation_id])).where(acao[:at].lt(mensagem[:created_at]))
   end
 end

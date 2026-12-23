@@ -269,7 +269,7 @@
         "FOLLOWERS": "If you want, only people who follow you get the DM."
       },
       "CARE_ON": {
-        "PAUSE": "Pause",
+        "PAUSE": "Pause the replies",
         "RESUME": "Resume",
         "CHANGE": "Change what I reply",
         "ERROR": "I couldn't change it right now. Try again.",

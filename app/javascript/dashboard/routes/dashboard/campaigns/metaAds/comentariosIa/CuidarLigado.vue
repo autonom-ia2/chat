@@ -84,7 +84,7 @@ const fila = computed(() =>
 
 // Uma linha da fila vira o que a tela mostra. Quem só vê não tem botão; a primeira ganha o link para mandar a quem resolve.
 const semMaterial = computed(() => vaiSemMaterial(props.data));
-const DO_MATERIAL = ['NAO_RECEBEU', 'NAO_DEIXOU', 'PRAZO'];
+const DO_MATERIAL = ['NAO_RECEBEU', 'NAO_DEIXOU', 'PRAZO', 'MANDAR_TODOS'];
 const comMaterial = tipo =>
   DO_MATERIAL.includes(tipo) && semMaterial.value ? `${tipo}_MENSAGEM` : tipo;
 const naRede = ({ item, acao }) =>
@@ -148,8 +148,8 @@ const vista = linha => {
   if (itens)
     return {
       ...pronta,
-      titulo: contado(`TITULO.${tipo}`, itens.length),
-      frase: contado(`TITULO.${tipo}`, itens.length),
+      titulo: contado(`TITULO.${comMaterial(tipo)}`, itens.length),
+      frase: contado(`TITULO.${comMaterial(tipo)}`, itens.length),
       texto: textoDoGrupo(linha),
     };
   const nomes = props.nomesDe(item);

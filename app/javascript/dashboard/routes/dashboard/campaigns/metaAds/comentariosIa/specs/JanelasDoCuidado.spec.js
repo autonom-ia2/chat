@@ -105,28 +105,45 @@ describe('MandarNoPrivado', () => {
   it('falta o material: pede ele; "Continuar sem ele" não manda a mensagem que o promete, quem escreve é a dona', async () => {
     const wrapper = abrir({}, { faltaOMaterial: true });
     expect(wrapper.text()).toContain(
-      'Sem o arquivo ou o link, @lu recebe só a mensagem.'
+      'Sem o arquivo ou o link, você escreve o que @lu vai receber.'
     );
     await wrapper.find('[data-ia-mandar-colocar]').trigger('click');
     expect(wrapper.emitted('colocar')).toHaveLength(1);
 
     await wrapper.find('[data-ia-mandar-sem-ele]').trigger('click');
     expect(wrapper.text()).not.toContain('Oi! Aqui está o e-book.');
+    // A mensagem passa a ser a do cuidado: dito na frase de cima, não em letra pequena.
+    expect(wrapper.text()).toContain('@lu e quem pedir depois vão receber.');
+    expect(wrapper.text()).toContain('Te mandei no privado!');
     const campo = wrapper.find('[data-ia-mandar-campo]');
+    const problema = () => wrapper.find('[data-ia-mandar-problema]');
     expect(campo.element.value).toBe('');
+    expect(problema().exists()).toBe(false);
 
     await wrapper.find('[data-ia-mandar-confirmar]').trigger('click');
     expect(wrapper.emitted('mandar')).toBeUndefined();
-    expect(wrapper.find('[data-ia-mandar-dica]').text()).toBe(
-      'Escreva a mensagem primeiro.'
-    );
+    expect(problema().text()).toBe('Escreva a mensagem primeiro.');
+
+    // A rede conta bytes: 600 letras com acento já passam de 1.000.
+    await campo.setValue('é'.repeat(600));
+    expect(problema().text()).toContain('longa demais');
+    await wrapper.find('[data-ia-mandar-confirmar]').trigger('click');
+    expect(wrapper.emitted('mandar')).toBeUndefined();
 
     await campo.setValue(' Oi! O curso abre em março. ');
-    expect(wrapper.find('[data-ia-mandar-dica]').text()).toBe(
-      'Quem pedir depois também recebe esta mensagem.'
-    );
+    expect(problema().exists()).toBe(false);
     await wrapper.find('[data-ia-mandar-confirmar]').trigger('click');
     expect(wrapper.emitted('mandar')).toEqual([['Oi! O curso abre em março.']]);
+
+    // Guardada a mensagem, o cuidado já não pede o material: a janela não troca o campo pela prévia no meio do envio.
+    await wrapper.setProps({ faltaOMaterial: false, indo: true });
+    expect(wrapper.find('[data-ia-mandar-campo]').exists()).toBe(true);
+  });
+
+  it('sem o material, no "só para quem me segue": diz que chega a quem seguir', async () => {
+    const wrapper = abrir({ delivery: SO_SEGUIDOR }, { faltaOMaterial: true });
+    await wrapper.find('[data-ia-mandar-sem-ele]').trigger('click');
+    expect(wrapper.text()).toContain('vão receber quando seguirem você.');
   });
 });
 

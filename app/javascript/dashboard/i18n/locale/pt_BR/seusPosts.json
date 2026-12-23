@@ -269,7 +269,7 @@
         "FOLLOWERS": "Se você quiser, só recebe quem te segue."
       },
       "CARE_ON": {
-        "PAUSE": "Pausar",
+        "PAUSE": "Pausar as respostas",
         "RESUME": "Voltar a cuidar",
         "CHANGE": "Mudar o que eu respondo",
         "ERROR": "Não consegui mudar agora. Tente de novo.",

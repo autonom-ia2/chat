@@ -419,7 +419,7 @@ describe('CuidarComentarios (#2212)', () => {
       ComentariosIaAPI.mandarATodos.mockResolvedValue({ data: { queued: 2 } });
       const wrapper = await montar();
       expect(topo(wrapper)).toContain(
-        '3 pessoas ainda não receberam o material'
+        '3 pessoas ainda não receberam a mensagem'
       );
       expect(topo(wrapper)).toContain('@p_1, @p_2 e mais 1 pessoa');
 
@@ -427,7 +427,7 @@ describe('CuidarComentarios (#2212)', () => {
       await flushPromises();
       expect(janela(wrapper).attributes('data-ia-mandar')).toBe('falta');
       expect(janela(wrapper).text()).toContain(
-        'Sem o arquivo ou o link, as 2 pessoas recebem só a mensagem.'
+        'Sem o arquivo ou o link, você escreve o que as 2 pessoas vão receber.'
       );
 
       await wrapper.find('[data-ia-mandar-sem-ele]').trigger('click');
@@ -471,6 +471,14 @@ describe('CuidarComentarios (#2212)', () => {
 
       expect(ComentariosIaAPI.mandarPrivado).not.toHaveBeenCalled();
       expect(wrapper.find('[data-ia-mandar-erro]').exists()).toBe(true);
+      expect(wrapper.find('[data-ia-mandar-campo]').element.value).toBe(
+        'Oi! Me chama?'
+      );
+
+      // Fechou e voltou: o que ela escreveu continua lá.
+      await wrapper.find('[data-ia-janela-fechar]').trigger('click');
+      await wrapper.find('[data-ia-botao]').trigger('click');
+      await wrapper.find('[data-ia-mandar-sem-ele]').trigger('click');
       expect(wrapper.find('[data-ia-mandar-campo]').element.value).toBe(
         'Oi! Me chama?'
       );

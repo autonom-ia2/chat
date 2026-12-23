@@ -231,6 +231,7 @@ const falhouAoMandar = ref(false);
 const esperaOMaterial = item => ESPERAM_O_MATERIAL.includes(item?.kind);
 // Por cuidado, a mensagem que a dona escreveu para ir sem o material: enquanto for ela, a janela não pede o material de novo.
 const semMaterial = useLocalStorage('cuidado-mensagem-sem-material', {});
+const escritaSemMaterial = ref('');
 const faltaMaterial = computed(
   () =>
     Boolean(painel.value) &&
@@ -349,6 +350,7 @@ watch(
     changing.value = false;
     recado.value = null;
     aMandar.value = null;
+    escritaSemMaterial.value = '';
     depoisDeGuardar.value = null;
     // eslint-disable-next-line no-use-before-define
     respondendo.value = null;
@@ -677,6 +679,7 @@ const confirmarMandar = async texto => {
     falhouAoMandar.value = true;
     return;
   }
+  escritaSemMaterial.value = '';
   // Fechou a janela e abriu outra enquanto esta ia: a nova fica.
   if (aMandar.value && aMandar.value !== destino) return;
   fecharMandar();
@@ -1277,6 +1280,7 @@ const voltarPara = computed(() => {
     <MandarNoPrivado
       v-if="paraQuemMandar"
       :key="aMandar.id || 'todos'"
+      v-model="escritaSemMaterial"
       :data="painel"
       :item="paraQuemMandar"
       :nome="nomesDe(paraQuemMandar).Nome"
