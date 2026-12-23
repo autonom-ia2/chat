@@ -49,10 +49,7 @@ const route = reactive({
   query: { perfil: 'instagram-1', dias: '30' },
   params: { accountId: 1, postId: '17900000000000001' },
 });
-vi.mock('vue-router', () => ({
-  useRoute: () => route,
-  useRouter: () => ({ push: vi.fn() }),
-}));
+vi.mock('vue-router', () => ({ useRoute: () => route }));
 
 const hora = h => `2026-10-29T${String(h).padStart(2, '0')}:00:00+0000`;
 const daConta = (id, h) => ({

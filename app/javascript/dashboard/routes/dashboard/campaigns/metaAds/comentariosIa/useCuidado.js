@@ -1,5 +1,13 @@
-import { getCurrentScope, onScopeDispose, ref, toValue, watch } from 'vue';
+import {
+  computed,
+  getCurrentScope,
+  onScopeDispose,
+  ref,
+  toValue,
+  watch,
+} from 'vue';
 import ComentariosIaAPI from 'dashboard/api/comentariosIa';
+import { lendoAgora } from './filaDoCuidado';
 
 // Comentários que viram cliente (#2212): o cuidado de um post (Seus posts, B1) ou de um anúncio (B2). Recebe o alvo
 // { kind: 'post' | 'ad', id, perfil } (valor, ref ou getter; null não lê nada) e guarda o Painel do servidor. As escritas devolvem true
@@ -372,7 +380,7 @@ export function useCuidado(alvo) {
     if (!DO_COMENTARIO.includes(codigo)) return;
     const completa = await lerSemErro();
     const item = itemDe(id);
-    if (!item && completa) guardarPrivado(id, { fase: 'sumiu' });
+    if (!item && completa) guardarPrivado(id, { ...estado, fase: 'sumiu' });
     else if (item?.can_send_private) guardarPrivado(id, null);
   };
   const mandarPrivado = async id => {
@@ -422,7 +430,11 @@ export function useCuidado(alvo) {
   };
   const olharAFila = () => {
     pararDeOlharAFila();
-    const mandando = aceitoSemLer || naFilaDoLimite().length > 0;
+    // #4059: com o agente lendo os comentários de antes de ligar, também: a tela mostra quem sobrou para a dona.
+    const mandando =
+      aceitoSemLer ||
+      naFilaDoLimite().length > 0 ||
+      lendoAgora(painel.value) > 0;
     const esperando =
       painel.value?.care === 'on' && painel.value?.queue?.waiting > 0;
     if (!mandando) leiturasDaFila = 0;
@@ -474,6 +486,22 @@ export function useCuidado(alvo) {
   const mandarDeNovo = () => pedirPorTodos('mandarDeNovo');
   const mandarATodos = () => pedirPorTodos('mandarATodos');
 
+  // #4059: o comentário que a pessoa acabou de responder (ou de mostrar de novo) sai da tela na hora, e não volta numa leitura atrasada.
+  const resolvidos = ref([]);
+  const resolver = id => {
+    resolvidos.value = [...resolvidos.value, id];
+  };
+  const semOsResolvidos = lista =>
+    (lista || []).filter(({ id }) => !resolvidos.value.includes(id));
+  const naTela = computed(
+    () =>
+      painel.value && {
+        ...painel.value,
+        to_see: semOsResolvidos(painel.value.to_see),
+        hidden: semOsResolvidos(painel.value.hidden),
+      }
+  );
+
   watch(target, carregar, { immediate: true, deep: true });
   // Outro alvo: o que valia para o anterior sai, e nenhuma releitura pendente cai no novo.
   watch(
@@ -483,6 +511,7 @@ export function useCuidado(alvo) {
       pararDeOlharAFila();
       aceitoSemLer = false;
       privados.value = {};
+      resolvidos.value = [];
       deNovo.value = PARADO;
     }
   );
@@ -495,6 +524,8 @@ export function useCuidado(alvo) {
 
   return {
     painel,
+    naTela,
+    resolver,
     carregando,
     erro,
     motivo,

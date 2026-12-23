@@ -1,0 +1,179 @@
+<script setup>
+import { computed, ref } from 'vue';
+import { useI18n } from 'vue-i18n';
+import BotaoDaJanela from './BotaoDaJanela.vue';
+import JanelaDaTela from './JanelaDaTela.vue';
+import { SO_SEGUIDOR } from './caminhoDoPrivado';
+
+// "Mandar no privado" (#3489, #4059): a dona vê a mensagem como a pessoa a recebe antes de mandar, para uma ou para várias (#4039). Quem
+// pediu o material e o cuidado está sem ele: a janela pede o arquivo ou o link antes; "Continuar sem ele" só mostra a mensagem.
+// No "só para quem me segue", a primeira mensagem é o convite com o botão.
+const props = defineProps({
+  // O Painel do servidor.
+  data: { type: Object, required: true },
+  // O comentário que vai receber; com `pessoas`, o de uma delas (a rede e a caixa são as mesmas).
+  item: { type: Object, required: true },
+  nome: { type: String, required: true },
+  pessoas: { type: Number, default: 0 },
+  // Pediu o material, e o cuidado não tem arquivo nem link.
+  faltaOMaterial: { type: Boolean, default: false },
+  // Quem responde, para dizer quem troca as palavras.
+  agente: { type: Object, required: true },
+  indo: { type: Boolean, default: false },
+  erro: { type: Boolean, default: false },
+});
+const emit = defineEmits(['fechar', 'colocar', 'mandar']);
+
+const KEY = 'META_ADS_COMMENTS_AI.MANDAR';
+const { t } = useI18n();
+const semEle = ref(false);
+const falta = computed(() => props.faltaOMaterial && !semEle.value);
+const seguidor = computed(() => props.data.delivery === SO_SEGUIDOR);
+const mensagem = computed(() =>
+  seguidor.value ? props.data.path_texts?.opening : props.data.message
+);
+// Na primeira mensagem do comentário, o arquivo chega sempre num botão.
+const botoes = computed(() => {
+  if (seguidor.value)
+    return [{ texto: props.data.path_texts?.opening_button }].filter(
+      ({ texto }) => texto
+    );
+  return [
+    props.data.file && {
+      texto: t('META_ADS_COMMENTS_AI.ARQUIVO.OPEN'),
+      icone: 'i-lucide-paperclip',
+    },
+    props.data.button && { texto: props.data.button.title },
+  ].filter(Boolean);
+});
+const nota = computed(() => {
+  if (seguidor.value) return t(`${KEY}.SEGUE`);
+  return props.data.writes ? t(`${KEY}.TROCA`, props.agente) : '';
+});
+const frase = computed(() => props.data.phrases?.[0]);
+const variaAFrase = computed(
+  () => props.data.writes || props.data.phrases?.length > 1
+);
+const caixa = computed(
+  () =>
+    (props.data.responders || []).find(
+      rede => rede.network === props.item.network
+    )?.caixa
+);
+const contado = chave =>
+  props.pessoas
+    ? t(`${KEY}.${chave}_TODOS`, { count: props.pessoas }, props.pessoas)
+    : t(`${KEY}.${chave}`, { nome: props.nome });
+const rotulo = computed(() =>
+  props.erro ? t(`${KEY}.DE_NOVO`) : contado('BOTAO')
+);
+</script>
+
+<template>
+  <JanelaDaTela
+    v-if="falta"
+    key="falta"
+    :titulo="$t(`${KEY}.FALTA.TITULO`)"
+    data-ia-mandar="falta"
+    @fechar="emit('fechar')"
+  >
+    <p class="m-0 text-lg leading-7 text-n-slate-12">
+      {{ contado('FALTA.TEXTO') }}
+    </p>
+    <template #pe>
+      <BotaoDaJanela
+        :texto="$t(`${KEY}.FALTA.COLOCAR`)"
+        icone="i-lucide-paperclip"
+        data-ia-mandar-colocar
+        @click="emit('colocar')"
+      />
+      <button
+        type="button"
+        data-ia-mandar-sem-ele
+        class="-mb-2 min-h-11 self-center rounded-lg border-0 bg-transparent px-2 text-base font-medium text-n-blue-11 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
+        @click="semEle = true"
+      >
+        {{ $t(`${KEY}.FALTA.SEM_ELE`) }}
+      </button>
+    </template>
+  </JanelaDaTela>
+  <JanelaDaTela
+    v-else
+    key="mensagem"
+    :titulo="$t(`${KEY}.TITULO`)"
+    data-ia-mandar="mensagem"
+    @fechar="emit('fechar')"
+  >
+    <p class="m-0 break-words text-base leading-6 text-n-slate-12">
+      {{ contado('RECEBE') }}
+    </p>
+    <div
+      class="flex flex-col gap-3 rounded-2xl bg-n-alpha-1 p-4 ring-1 ring-inset ring-n-weak"
+    >
+      <p
+        v-if="caixa"
+        class="m-0 text-base font-semibold leading-6 text-n-slate-12"
+      >
+        {{ caixa }}
+      </p>
+      <div
+        data-ia-mandar-mensagem
+        class="flex flex-col gap-2 rounded-2xl bg-n-alpha-2 p-2"
+      >
+        <p
+          class="m-0 whitespace-pre-line break-words px-2 pt-1 text-base leading-6 text-n-slate-12"
+          :class="!botoes.length && 'pb-1'"
+        >
+          {{ mensagem }}
+        </p>
+        <span
+          v-for="botao in botoes"
+          :key="botao.texto"
+          class="flex min-h-11 items-center justify-center gap-2 rounded-xl bg-n-solid-1 px-4 text-center text-base font-medium text-n-slate-12"
+        >
+          <span
+            v-if="botao.icone"
+            class="size-4 shrink-0"
+            :class="botao.icone"
+            aria-hidden="true"
+          />
+          {{ botao.texto }}
+        </span>
+      </div>
+      <p v-if="nota" class="m-0 text-sm leading-5 text-n-slate-11">
+        {{ nota }}
+      </p>
+    </div>
+    <p v-if="frase" class="m-0 text-base leading-6 text-n-slate-12">
+      {{
+        $t(`${KEY}.${variaAFrase ? 'NO_COMENTARIO_VARIA' : 'NO_COMENTARIO'}`, {
+          frase,
+        })
+      }}
+    </p>
+    <p
+      v-if="erro"
+      role="alert"
+      data-ia-mandar-erro
+      class="m-0 flex items-start gap-2 text-base font-medium leading-6 text-n-amber-12"
+    >
+      <span
+        class="i-lucide-circle-alert mt-1 size-4 shrink-0"
+        aria-hidden="true"
+      />
+      {{ $t(`${KEY}.ERRO`) }}
+    </p>
+    <p v-else class="m-0 text-sm leading-5 text-n-slate-11">
+      {{ $t(`${KEY}.SEM_VOLTA`) }}
+    </p>
+    <template #pe>
+      <BotaoDaJanela
+        :texto="rotulo"
+        :icone="erro ? 'i-lucide-refresh-cw' : 'i-lucide-send'"
+        :indo="indo"
+        data-ia-mandar-confirmar
+        @click="!indo && emit('mandar')"
+      />
+    </template>
+  </JanelaDaTela>
+</template>

@@ -738,7 +738,10 @@ describe('useCuidado: o privado do agente (#3489)', () => {
         await cuidado.mandarPrivado('c-1');
         await flushPromises();
 
-        expect(cuidado.privados.value['c-1']).toEqual({ fase: 'sumiu' });
+        expect(cuidado.privados.value['c-1']).toMatchObject({
+          fase: 'sumiu',
+          autor: 'rany',
+        });
       }
     );
 

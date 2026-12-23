@@ -223,7 +223,7 @@
         "PREFER_PRIVATE": "I’d rather send it privately",
         "PRIVATE_LABEL": "Your private message to {name}",
         "PRIVATE_NOTE": "Only {name} will see this. You can send one message per comment, up to 7 days after it.",
-        "SEND": "Reply in the comment",
+        "SEND": "Send",
         "PRIVATE_SEND": "Send privately",
         "CANCEL": "Cancel",
         "DELETE_CONFIRM": "Delete the comment from {name}? It disappears from the post for everyone and can’t be undone.",

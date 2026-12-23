@@ -54,6 +54,75 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Painel do
                                private_available: true)
   end
 
+  describe 'a conversa no Direct (#4059)' do
+    def itens
+      described_class.new(account: account, alvo: alvo, fonte: fonte, conversation_access: ve_tudo, viewer: admin).payload[:to_see]
+                     .index_by { |item| item[:id] }
+    end
+
+    def mensagem(conversation, **atributos)
+      create(:message, { account: account, inbox: inbox, conversation: conversation, content: 'oi' }.merge(atributos))
+    end
+
+    it 'só está aberto nas 24 h depois da última mensagem da pessoa, mesmo com a janela de 7 dias ligada' do
+      allow(GlobalConfigService).to receive(:load).and_call_original
+      allow(GlobalConfigService).to receive(:load).with('ENABLE_INSTAGRAM_CHANNEL_HUMAN_AGENT', nil).and_return(true)
+      aberta = conversa(private_reply: nil)
+      fechada = conversa(private_reply: nil)
+      acao('1', 'to_you', conversation: aberta)
+      acao('2', 'to_you', conversation: fechada)
+      acao('3', 'to_you', conversation: conversa(private_reply: nil))
+      mensagem(aberta, message_type: :incoming, created_at: 2.hours.ago)
+      mensagem(fechada, message_type: :incoming, created_at: 30.hours.ago)
+
+      expect(itens.slice('1', '2', '3', '4').transform_values { |item| item[:direct_open] })
+        .to eq('1' => true, '2' => false, '3' => false, '4' => false)
+    end
+
+    it 'quem a equipe respondeu por lá sai da lista; a nota, a mensagem que falhou e a de antes não contam' do
+      { '1' => { sender: admin }, '2' => { sender: admin, private: true }, '3' => { sender: admin, status: :failed },
+        '4' => { sender: admin, created_at: 2.days.ago } }.each do |id, atributos|
+        conversation = conversa(private_reply: nil)
+        acao(id, 'to_you', conversation: conversation, quando: 1.hour.ago)
+        mensagem(conversation, message_type: :outgoing, **atributos)
+      end
+
+      expect(itens.keys).to eq(%w[2 3 4 5])
+    end
+
+    it 'a resposta dada pelo aplicativo do Instagram também conta' do
+      conversation = conversa(private_reply: nil)
+      acao('1', 'to_you', conversation: conversation, quando: 1.hour.ago)
+      mensagem(conversation, message_type: :outgoing, sender: nil, content_attributes: { external_echo: true })
+
+      expect(itens).not_to have_key('1')
+    end
+
+    it 'sem saber se o privado saiu, a pessoa sai da lista quando a equipe abre a conversa depois da tentativa' do
+      antes = conversa(private_reply: true)
+      depois = conversa(private_reply: true)
+      reclamou = conversa(private_reply: nil)
+      acao('1', 'private_reply_unsure', conversation: antes, quando: 1.hour.ago)
+      acao('2', 'private_reply_unsure', conversation: depois, quando: 1.hour.ago)
+      acao('3', 'to_you', conversation: reclamou, quando: 1.hour.ago)
+      antes.update!(agent_last_seen_at: 2.hours.ago)
+      depois.update!(agent_last_seen_at: 1.minute.ago)
+      reclamou.update!(agent_last_seen_at: 1.minute.ago)
+
+      expect(itens.keys).to eq(%w[1 3 4 5])
+    end
+  end
+
+  it 'diz se a IA leu o comentário antigo e quando o dono pediu para ler os de antes' do
+    acao('5', 'ai_seen')
+    care.update!(read_old_at: Time.zone.parse('2026-12-23T12:00:00Z'))
+
+    payload = painel.payload
+
+    expect(payload[:to_see].to_h { |item| [item[:id], item[:read]] }).to include('4' => false, '5' => true)
+    expect(payload[:read_old_at]).to eq('2026-12-23T12:00:00Z')
+  end
+
   # #3489: o botão "Mandar o privado do agente".
   describe 'o privado do agente (#3489)' do
     before { allow(Crm::MetaAds::ComentariosIa::MandarPrivadoJob).to receive(:perform_later) }

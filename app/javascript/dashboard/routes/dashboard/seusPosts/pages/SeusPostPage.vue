@@ -1,7 +1,7 @@
 <script setup>
-import { computed, nextTick, ref, watch } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { useRoute, useRouter } from 'vue-router';
+import { useRoute } from 'vue-router';
 import { isCrmKanbanEnabled } from 'dashboard/helper/routeHelpers';
 import { useAlert } from 'dashboard/composables';
 import { useAccount } from 'dashboard/composables/useAccount';
@@ -15,7 +15,6 @@ import {
   comentarioParaTela,
   comentariosDaAba,
   contarComentarios,
-  faltaConfirmar,
   flagsDoCuidado,
   postParaTela,
   redeDoPerfil,
@@ -26,8 +25,6 @@ import {
   useCuidado,
   useResumo,
 } from '../../campaigns/metaAds/comentariosIa/useCuidado';
-import { useComentarioProcurado } from '../../campaigns/metaAds/comentariosIa/useComentarioProcurado';
-import AvisoDoComentario from '../../campaigns/metaAds/comentariosIa/AvisoDoComentario.vue';
 import AvisoRedeQueFaltou from '../../campaigns/metaAds/comentariosIa/AvisoRedeQueFaltou.vue';
 
 // Seus posts F2 (#2305): um post do perfil e os comentários dele, montado como o detalhe de um anúncio: o voltar, o
@@ -36,7 +33,6 @@ import AvisoRedeQueFaltou from '../../campaigns/metaAds/comentariosIa/AvisoRedeQ
 // o post sai da mesma lista da página de Seus posts. Cada ação vai à Meta e a lista de comentários é lida de novo.
 const { t, locale } = useI18n();
 const route = useRoute();
-const router = useRouter();
 const { isCloudFeatureEnabled } = useAccount();
 
 const dados = ref(null);
@@ -104,43 +100,10 @@ const guardarComentarios = (dadosDosComentarios, juntar = false) => {
 let leitura = 0;
 // Quantas páginas de comentários estão à vista: depois de uma ação, a lista volta com as mesmas (#4039).
 let paginas = 1;
-const lerMaisComentarios = async ({ avisar = true } = {}) => {
-  const minha = leitura;
-  try {
-    const { data } = await SeusPostsAPI.getComments({
-      perfil: perfilId.value,
-      postId: postId.value,
-      after: comentarios.value.proximo,
-    });
-    if (minha !== leitura) return false;
-    guardarComentarios(data, true);
-    paginas += 1;
-    return true;
-  } catch {
-    if (avisar) useAlert(t('SEUS_POSTS.POST.COMMENTS.ERROR'));
-    return false;
-  }
-};
-// #4039: quem veio do "Responder no post" (?comentario=) cai no comentário da pessoa.
-const comentarioProcurado = computed(() =>
-  route.query.comentario ? String(route.query.comentario) : null
-);
-const { fase: faseDaProcura, procurar } = useComentarioProcurado({
-  lista: () => comentarios.value.lista,
-  temMais: () => Boolean(comentarios.value.proximo),
-  lerMais: () => lerMaisComentarios({ avisar: false }),
-});
-// Quem comentou depois pode empurrar o comentário procurado para a página seguinte: a releitura vai até ela.
-const perdeuOProcurado = lidos =>
-  faseDaProcura.value === 'achou' &&
-  !lidos.comments.some(({ id }) => String(id) === comentarioProcurado.value);
 const comAsOutrasPaginas = async primeira => {
   let lidos = primeira;
   let lidas = 1;
-  while (
-    lidos?.next_cursor &&
-    lidas < paginas + (perdeuOProcurado(lidos) ? 1 : 0)
-  ) {
+  while (lidos?.next_cursor && lidas < paginas) {
     // Uma página depende do cursor da anterior.
     // eslint-disable-next-line no-await-in-loop
     const { data } = await SeusPostsAPI.getComments({
@@ -155,7 +118,7 @@ const comAsOutrasPaginas = async primeira => {
     };
     lidas += 1;
   }
-  return { lidos, lidas };
+  return lidos;
 };
 const lerPost = async () => {
   leitura += 1;
@@ -164,74 +127,17 @@ const lerPost = async () => {
     perfil: perfilId.value,
     postId: postId.value,
   });
-  const { lidos, lidas } = await comAsOutrasPaginas(data.comments);
+  const lidos = await comAsOutrasPaginas(data.comments);
   if (minha !== leitura) return;
-  paginas = Math.max(paginas, lidas);
   dados.value = data;
   guardarComentarios(lidos);
 };
-// Quem veio por uma pessoa: a leitura que falhou uma vez é repetida antes de qualquer aviso. Sem acesso e post apagado não mudam na segunda.
-// Trocou de post no meio: a leitura do novo segue sozinha.
-const lerParaAPessoa = async () => {
-  const primeira = lerPost();
-  const minha = leitura;
-  try {
-    await primeira;
-  } catch (error) {
-    if (minha !== leitura) return;
-    if ([403, 404].includes(error?.response?.status)) throw error;
-    await lerPost();
-    return;
-  }
-  if (
-    minha === leitura &&
-    [dados.value?.status, comentarios.value.status].includes('unavailable')
-  )
-    // Se a segunda falhar, fica na tela o que a primeira trouxe, com o "Tentar de novo" dela.
-    await lerPost().catch(() => {});
-};
-const procurarComentario = () =>
-  procurar(
-    comentarios.value.status === 'ready' ? comentarioProcurado.value : null
-  );
-const focado = computed(() => faseDaProcura.value !== '');
-// O comentário procurado já teve resposta, foi apagado ou escondido. O privado que a Meta não confirmou ainda pede para conferir.
-const procuradoResolvido = computed(() => {
-  const comentario = comentarios.value.lista.find(
-    ({ id }) => id === comentarioProcurado.value
-  );
-  return comentario?.estado !== 'esperando' && !faltaConfirmar(comentario);
-});
-const listaDeComentarios = ref(null);
-const verTodos = async () => {
-  procurar(null);
-  await nextTick();
-  const linha = [
-    ...listaDeComentarios.value.querySelectorAll(
-      '[data-seus-posts-comentario]'
-    ),
-  ].find(
-    ({ dataset }) => dataset.seusPostsComentario === comentarioProcurado.value
-  );
-  (linha || listaDeComentarios.value).scrollIntoView({
-    block: linha ? 'center' : 'start',
-  });
-  (linha?.querySelector('textarea') || linha?.querySelector('button'))?.focus({
-    preventScroll: true,
-  });
-};
-const voltarParaQuemEspera = () =>
-  router.push({
-    name: 'seus_posts_cuidar',
-    params: { accountId: route.params.accountId, postId: postId.value },
-    query: { perfil: perfilId.value, dias: route.query.dias },
-  });
 const carregar = async () => {
   carregando.value = true;
   erro.value = null;
   paginas = 1;
   try {
-    await (comentarioProcurado.value ? lerParaAPessoa() : lerPost());
+    await lerPost();
   } catch (error) {
     const status = error?.response?.status;
     if (status === 403) erro.value = 'acesso';
@@ -240,15 +146,26 @@ const carregar = async () => {
   } finally {
     carregando.value = false;
   }
-  if (!erro.value) procurarComentario();
 };
 watch(() => [perfilId.value, postId.value], carregar, { immediate: true });
-watch(comentarioProcurado, procurarComentario);
 
 const verMais = async () => {
+  const minha = leitura;
   carregandoMais.value = true;
-  await lerMaisComentarios();
-  carregandoMais.value = false;
+  try {
+    const { data } = await SeusPostsAPI.getComments({
+      perfil: perfilId.value,
+      postId: postId.value,
+      after: comentarios.value.proximo,
+    });
+    if (minha !== leitura) return;
+    guardarComentarios(data, true);
+    paginas += 1;
+  } catch {
+    useAlert(t('SEUS_POSTS.POST.COMMENTS.ERROR'));
+  } finally {
+    carregandoMais.value = false;
+  }
 };
 
 const rede = computed(() => dados.value?.perfil?.network);
@@ -432,6 +349,7 @@ const esperandoNoHeroi = computed(() => {
     ? t('SEUS_POSTS.CARD.OR_MORE', { count: numero })
     : numero;
 });
+const listaDeComentarios = ref(null);
 const verEsperando = () => {
   filtro.value = 'esperando';
   listaDeComentarios.value?.scrollIntoView({ behavior: 'smooth' });
@@ -669,7 +587,7 @@ const BOTAO_DE_BORDA =
             {{ resumo }}
           </p>
           <div
-            v-if="post.esperando && !focado"
+            v-if="post.esperando"
             data-seus-posts-esperando-heroi
             class="relative flex flex-wrap items-center gap-3 pt-2"
           >
@@ -700,7 +618,7 @@ const BOTAO_DE_BORDA =
           </div>
           <!-- Cuidando ou pausado (#2212): o selo diz o estado; pausar e voltar a cuidar com um toque, sem confirmação. -->
           <div
-            v-if="cuidando && !focado"
+            v-if="cuidando"
             data-seus-posts-cuidado-heroi
             :data-situacao="situacaoDoCuidado"
             class="relative flex flex-wrap items-center gap-3 pt-2"
@@ -761,7 +679,6 @@ const BOTAO_DE_BORDA =
         </header>
 
         <div
-          v-show="!focado"
           class="grid items-start gap-5 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]"
         >
           <!-- No desktop a foto acompanha a rolagem: a coluna da direita é mais longa. -->
@@ -1007,7 +924,7 @@ const BOTAO_DE_BORDA =
           data-seus-posts-comentarios
         >
           <div
-            v-if="anunciosDoPost.length === 1 && !focado"
+            v-if="anunciosDoPost.length === 1"
             data-seus-posts-comentarios-do-anuncio
             class="flex flex-col items-start gap-3 rounded-xl bg-n-alpha-1 p-4 sm:flex-row sm:items-center sm:justify-between"
           >
@@ -1039,7 +956,7 @@ const BOTAO_DE_BORDA =
             </router-link>
           </div>
           <div
-            v-else-if="anunciosDoPost.length > 1 && !focado"
+            v-else-if="anunciosDoPost.length > 1"
             data-seus-posts-comentarios-do-anuncio
             class="flex flex-col gap-2 rounded-xl bg-n-alpha-1 p-4"
           >
@@ -1085,7 +1002,6 @@ const BOTAO_DE_BORDA =
             </ul>
           </div>
           <div
-            v-show="!focado"
             class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
           >
             <h2 class="m-0 text-sm font-semibold text-n-slate-11">
@@ -1151,29 +1067,20 @@ const BOTAO_DE_BORDA =
             @acao="carregar"
           />
           <p
-            v-else-if="!visiveis.length && !focado"
+            v-else-if="!visiveis.length"
             class="m-0 py-4 text-sm text-n-slate-11"
           >
             {{ $t('SEUS_POSTS.POST.COMMENTS.EMPTY') }}
           </p>
           <template v-else>
-            <ul
-              v-show="!focado || faseDaProcura === 'achou'"
-              class="m-0 flex list-none flex-col divide-y divide-n-weak p-0"
-            >
+            <ul class="m-0 flex list-none flex-col divide-y divide-n-weak p-0">
               <ComentarioLinha
                 v-for="comentario in visiveis"
-                v-show="!focado || comentario.id === comentarioProcurado"
                 :key="comentario.id"
                 :comentario="comentario"
                 :rede="rede"
                 :fio="comFio"
                 :ocupado="ocupado === comentario.id"
-                :destaque="
-                  faseDaProcura === 'achou' &&
-                  comentario.id === comentarioProcurado
-                "
-                :escrever="route.query.responder === '1'"
                 @responder="
                   (texto, pronto) => responder(comentario, texto, pronto)
                 "
@@ -1186,7 +1093,7 @@ const BOTAO_DE_BORDA =
               />
             </ul>
             <Button
-              v-if="comentarios.proximo && !focado"
+              v-if="comentarios.proximo"
               data-seus-posts-ver-mais
               variant="faded"
               color="slate"
@@ -1196,15 +1103,6 @@ const BOTAO_DE_BORDA =
               @click="verMais"
             />
           </template>
-
-          <AvisoDoComentario
-            :fase="faseDaProcura"
-            :rede="rede"
-            :resolvido="procuradoResolvido"
-            @continuar="procurarComentario"
-            @voltar="voltarParaQuemEspera"
-            @ver-todos="verTodos"
-          />
         </section>
       </template>
     </div>
