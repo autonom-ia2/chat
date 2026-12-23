@@ -386,18 +386,21 @@ describe('AutonomiaGuideContainer', () => {
     expect(cartao.find('[data-sem-desfazer]').exists()).toBe(true);
   });
 
-  // #4085 — a campanha marcada dá para cancelar até a hora: o cartão diz isso.
-  it('says until when the action can be cancelled when the server knows', async () => {
+  // #4085 — junto do botão: quantas pessoas recebem e até quando dá para cancelar.
+  it('says how many people get it and until when it can be cancelled', async () => {
     const store = useAutonomiaGuideStore();
+    const alcance = 'Vai para até 1.284 pessoas.';
     const volta = 'Dá para cancelar até a hora do envio.';
     store.addAssistantMessage({
       content: 'Confira.',
-      acao: { ...ACAO, descricao: { ...ACAO.descricao, volta } },
+      acao: { ...ACAO, descricao: { ...ACAO.descricao, alcance, volta } },
     });
     wrapper = mountGuide();
     await flushPromises();
 
-    expect(wrapper.get('[data-sem-desfazer]').text()).toBe(volta);
+    expect(wrapper.get('[data-sem-desfazer]').text()).toBe(
+      `${alcance} ${volta}`
+    );
   });
 
   // #4085 — faltando o público, o botão principal resolve e o "Sim" não aparece.

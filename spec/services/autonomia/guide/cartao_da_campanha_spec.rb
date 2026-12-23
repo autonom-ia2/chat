@@ -52,6 +52,7 @@ RSpec.describe Autonomia::Guide::CartaoDaCampanha do
       pessoa('Ana', '+5511911110001')
       travel_to(Time.zone.parse('2030-12-01T12:00:00Z')) do
         expect(descrever('POST campaigns', corpo: corpo)).to include(frase: 'Mandar a campanha "Natal" no dia 24/12 (terça-feira), às 10h.',
+                                                                     alcance: 'Vai para até 1 pessoa.',
                                                                      volta: 'Dá para cancelar até a hora do envio.')
         expect(descrever('POST campaigns', corpo: corpo.merge(scheduled_at: '2030-12-24T13:30:00Z'))[:frase]).to end_with('às 10h30.')
         expect(descrever('POST campaigns', corpo: corpo.merge(scheduled_at: '2031-12-24T13:00:00Z'))[:frase]).to include('24/12/2031')
@@ -63,6 +64,7 @@ RSpec.describe Autonomia::Guide::CartaoDaCampanha do
       texto = descrever('POST campaigns', corpo: corpo.except(:scheduled_at))
 
       expect(texto[:frase]).to eq('Mandar a campanha "Natal" agora.')
+      expect(texto[:alcance]).to eq('Vai para até 1 pessoa.')
       expect(texto.keys).not_to include(:volta, :conserto)
     end
 
@@ -87,6 +89,7 @@ RSpec.describe Autonomia::Guide::CartaoDaCampanha do
       expect(texto[:detalhe]).to include('Para quem: ninguém com a etiqueta "vip" por enquanto', 'Tem presente.')
       expect(texto[:conserto]).to include(falta: 'Hoje ninguém receberia esta campanha.', rotulo: 'Dizer quem recebe',
                                           mesmo_assim: 'Deixar marcada assim mesmo')
+      expect(texto.keys).not_to include(:alcance)
     end
 
     it 'não monta campanha na conta nem revela caixa ou etiqueta de outra conta', :aggregate_failures do
@@ -391,10 +394,11 @@ RSpec.describe Autonomia::Guide::CartaoDaCampanha do
         .to include(rotulo: 'Completar a mensagem')
     end
 
-    it 'apagar não diz quando sai' do
-      detalhe = descrever('DELETE email_campaigns/campaigns/:id', caminho: { id: email.id })[:detalhe]
+    it 'apagar não diz quando sai nem para quantas pessoas vai', :aggregate_failures do
+      texto = descrever('DELETE email_campaigns/campaigns/:id', caminho: { id: email.id })
 
-      expect(detalhe).to include('Campanha: Boletim').and(satisfy { |texto| texto.exclude?('Quando:') })
+      expect(texto[:detalhe]).to include('Campanha: Boletim').and(satisfy { |detalhe| detalhe.exclude?('Quando:') })
+      expect(texto.keys).not_to include(:alcance)
     end
 
     it 'de outra conta, não revela nada' do

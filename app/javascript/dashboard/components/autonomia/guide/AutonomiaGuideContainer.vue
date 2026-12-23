@@ -706,6 +706,7 @@ const classeDoPainel = computed(() =>
                   data-sem-desfazer
                   class="mb-0 mt-4 text-sm font-medium text-n-amber-12"
                 >
+                  {{ item.acao.descricao.alcance }}
                   {{
                     item.acao.descricao.conserto?.falta ||
                     item.acao.descricao.volta ||

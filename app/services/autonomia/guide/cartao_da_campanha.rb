@@ -37,8 +37,9 @@ class Autonomia::Guide::CartaoDaCampanha
   end
 
   # O que muda no resto do cartão: a frase com o dia e a hora, se dá para cancelar e, faltando algo, o que falta e o botão
-  # que leva ao conserto no lugar do "Sim".
-  def decisao = { frase: @lida.frase, volta: @lida.volta, conserto: conserto }.compact
+  # que leva ao conserto no lugar do "Sim". O número de pessoas se repete junto do botão: no celular, a linha "Para quem"
+  # pode ter ficado para cima.
+  def decisao = { frase: @lida.frase, alcance: alcance, volta: @lida.volta, conserto: conserto }.compact
 
   # As linhas, já com o rótulo. O que não deu para saber não vira linha, e o que a frase já diz não se repete.
   def linhas
@@ -71,6 +72,8 @@ class Autonomia::Guide::CartaoDaCampanha
 
   # Público escolhido, mas ninguém nele receberia.
   def ninguem_hoje? = @lida.manda? && para_quem.present? && @lida.vazio?
+
+  def alcance = (@lida.alcance if para_quem && conserto.nil?)
 
   def conserto
     return falta(:publico, :falta_o_publico) if falta_o_publico?

@@ -6,6 +6,9 @@ module Autonomia::Guide::CartaoDaCampanha::Publico
   # Há público escolhido, mas hoje ninguém nele receberia.
   def vazio? = @vazio.present?
 
+  # Quantas pessoas vão receber, depois de lido o público. nil quando não dá para saber.
+  def alcance = (texto('alcance', pessoas: @pessoas) if @pessoas && envia? && sai?)
+
   private
 
   # O público escolhido por etiqueta. O número é o de agora: o público é lido no envio. `caixa` é a do WhatsApp Oficial,
@@ -90,13 +93,14 @@ module Autonomia::Guide::CartaoDaCampanha::Publico
     total ? texto('publico', nome: nome, pessoas: ate(total)) : nome
   end
 
-  def ate(total) = texto('ate_pessoas', count: total, total: numero(total))
+  def ate(total) = (@pessoas = texto('ate_pessoas', count: total, total: numero(total)))
 
   # "que ainda não receberam" só quando uma parte já recebeu: antes disso, parece que alguém vai receber de novo.
   def faltam(total, ja_saiu:)
     return ninguem if total.zero?
 
-    ja_saiu ? texto('faltam_pessoas', count: total, total: numero(total)) : ate(total)
+    pessoas = ate(total)
+    ja_saiu ? texto('faltam_pessoas', count: total, total: numero(total)) : pessoas
   end
 
   def numero(total) = ActiveSupport::NumberHelper.number_to_delimited(total, delimiter: texto('milhar'))

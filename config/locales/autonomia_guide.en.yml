@@ -235,6 +235,7 @@ en:
         dia_com_ano: '%b %-d, %Y (%{semana})'
         hora_quebrada: '%H:%M'
         hora_cheia: '%H:%M'
+        alcance: 'It goes to %{pessoas}.'
         volta:
           agendada: 'You can cancel it until it goes out.'
           site: 'You can change it or turn it off anytime.'

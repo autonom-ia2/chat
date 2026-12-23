@@ -235,6 +235,7 @@ pt_BR:
         dia_com_ano: '%d/%m/%Y (%{semana})'
         hora_quebrada: '%-Hh%M'
         hora_cheia: '%-Hh'
+        alcance: 'Vai para %{pessoas}.'
         volta:
           agendada: 'Dá para cancelar até a hora do envio.'
           site: 'Dá para mudar ou desligar quando quiser.'
