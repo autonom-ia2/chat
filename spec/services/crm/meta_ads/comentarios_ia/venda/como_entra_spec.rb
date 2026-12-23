@@ -6,11 +6,11 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Venda::ComoEntra do
 
   let(:como) { described_class.new(inbox) }
 
-  it 'ninguém na conta: nasce a Ana; com uma Ana que não serve, a Bia', :aggregate_failures do
+  it 'ninguém na conta: nasce a Ana; com uma Ana que não serve, a Clara', :aggregate_failures do
     expect(como.entrada.na_tela).to eq(acao: 'cria', nome: 'Ana')
 
     agente('ana', status: :paused, enabled: false)
-    expect(described_class.new(inbox).entrada.na_tela).to eq(acao: 'cria', nome: 'Bia')
+    expect(described_class.new(inbox).entrada.na_tela).to eq(acao: 'cria', nome: 'Clara')
   end
 
   it 'a que já responde o Direct é usada' do

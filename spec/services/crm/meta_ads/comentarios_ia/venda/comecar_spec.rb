@@ -173,7 +173,7 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Venda::Comecar do
     no_painel = painel
     ligar = -> { no_painel.cuidado.update!(status: 'on') }
 
-    expect { comecar(no_painel: no_painel, mostrado: { acao: 'cria', nome: 'Bia' }, &ligar) }.to raise_error(erro, 'attendant_changed')
+    expect { comecar(no_painel: no_painel, mostrado: { acao: 'cria', nome: 'Clara' }, &ligar) }.to raise_error(erro, 'attendant_changed')
     expect(care.reload.status).to eq('paused')
 
     no_painel = painel

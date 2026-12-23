@@ -9,7 +9,7 @@
 # da equipe deste mesmo Direct. `entrada` é nil quando a venda não cabe, e `recusa` diz por quê.
 class Crm::MetaAds::ComentariosIa::Venda::ComoEntra
   PORTA = Crm::MetaAds::ComentariosIa::Porta
-  NOMES = %w[Ana Bia Clara Duda Laura].freeze
+  NOMES = %w[Ana Clara Duda Laura Nina].freeze
 
   # agente: nil quando vai nascer.
   Entrada = Struct.new(:acao, :nome, :agente, keyword_init: true) do

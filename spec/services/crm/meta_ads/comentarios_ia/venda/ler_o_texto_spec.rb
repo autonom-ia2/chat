@@ -111,10 +111,18 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Venda::LerOTexto do
     it 'de site que recusa robô, demora ou responde fora do padrão vale', :aggregate_failures do
       pagina('https://casalume.example/mentoria', status: 403)
       expect(ler.broken_link).to be(false)
-      stub_request(:get, 'https://casalume.example/mentoria').to_raise(Net::ReadTimeout)
-      expect(ler.broken_link).to be(false)
-      stub_request(:get, 'https://casalume.example/mentoria').to_raise(Net::HTTPBadResponse)
-      expect(ler.broken_link).to be(false)
+      [Net::OpenTimeout, Net::ReadTimeout, Errno::ECONNRESET, OpenSSL::SSL::SSLError, Net::HTTPBadResponse].each do |erro|
+        stub_request(:get, 'https://casalume.example/mentoria').to_raise(erro)
+        expect(ler.broken_link).to be(false), erro.name
+      end
+    end
+
+    it 'de domínio que não existe, ou que recusa a conexão, é quebrado', :aggregate_failures do
+      %w[https http].each { |esquema| stub_request(:get, "#{esquema}://casalume.example/mentoria").to_raise(Errno::ECONNREFUSED) }
+      expect(ler).to have_attributes(quebrado)
+
+      allow(Resolv).to receive(:getaddresses).and_return([])
+      expect(ler).to have_attributes(quebrado)
     end
   end
 

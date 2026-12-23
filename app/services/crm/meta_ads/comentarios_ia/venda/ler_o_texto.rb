@@ -4,8 +4,8 @@
 # é esse trecho que a atendente vai copiar (Trechos). A IA fora do ar não trava a dona: sem trechos, o texto vai ao modelo como ela o
 # escreveu, e o que a atendente disser é conferido contra ele.
 #
-# O link é aberto na hora, com o cliente que recusa rede interna. O que não existe (site que não responde, página que diz 404 ou
-# 410) fica anotado como quebrado: a tela avisa, e ele não vai a ninguém. Site que recusa robô (403) ou demora existe: fica.
+# O link é aberto na hora, com o cliente que recusa rede interna. Só fica anotado como quebrado o que se provou (PROVA_DE_QUEBRADO): a
+# tela avisa, e ele não vai a ninguém. Site que demora, recusa robô (403) ou falha de outro jeito vale: a dúvida não tira o link dela.
 #
 # A resposta da IA fica no Rails.cache, pela conta e pelo texto: salvar o mesmo texto de novo não gasta outra ida, e o link é
 # conferido outra vez, porque ela pode ter arrumado o site. A chave é a da própria conta. Nada do texto vai ao log.
@@ -23,9 +23,10 @@ class Crm::MetaAds::ComentariosIa::Venda::LerOTexto
   LINK = 'link'.freeze
   QUEBRADO = 'broken_link'.freeze
   NAO_EXISTE = [404, 410].freeze
-  # Conectou, mas demorou a responder ou levou de um endereço a outro: existe.
-  EXISTE = [Net::ReadTimeout, SsrfFilter::TooManyRedirects].freeze
-  # Respondeu fora do padrão: existe também. O SafeFetch deixa passar estes erros.
+  # Conexão recusada, domínio que não existe e endereço interno.
+  PROVA_DE_QUEBRADO = [Errno::ECONNREFUSED, SocketError, Resolv::ResolvError, SsrfFilter::UnresolvedHostname,
+                       SsrfFilter::PrivateIPAddress].freeze
+  # Respondeu fora do padrão: existe. O SafeFetch deixa passar estes erros.
   RESPOSTA_ESTRANHA = [Net::HTTPBadResponse, Net::HTTPHeaderSyntaxError, Zlib::Error].freeze
   ESQUEMAS = %w[https:// http://].freeze
   SCHEMA = {
@@ -141,12 +142,12 @@ class Crm::MetaAds::ComentariosIa::Venda::LerOTexto
     SafeFetch.fetch(Addressable::URI.parse(endereco).normalize.to_s, **opcoes) { true }
   rescue SafeFetch::HttpError => e
     NAO_EXISTE.exclude?(e.status)
+  rescue SafeFetch::InvalidUrlError, *Autonomia::Agents::Interacao::Enderecos::INVALIDO
+    false
   rescue SafeFetch::Error => e
-    e.is_a?(SafeFetch::TotalTimeoutError) || EXISTE.any? { |classe| e.cause.is_a?(classe) }
+    PROVA_DE_QUEBRADO.none? { |classe| e.cause.is_a?(classe) }
   rescue *RESPOSTA_ESTRANHA
     true
-  rescue *Autonomia::Agents::Interacao::Enderecos::INVALIDO
-    false
   end
 
   # Só interessa saber se abre: qualquer tipo de página, e só o começo dela.
