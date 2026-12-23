@@ -394,6 +394,17 @@ RSpec.describe Autonomia::Agents::Operate::Responder do
       expect(notas).to eq([notas_do_produto[:complaint_note]])
     end
 
+    it 'resposta vazia: passou para a equipe, então o turno não é solto para outro responder', :aggregate_failures do
+      Autonomia::Agents::Fase2.ligar!(account)
+      allow(Autonomia::Agents::Operate::PosseDoTurno).to receive(:soltar)
+      resposta[:reply] = ''
+
+      responder(marca, posse: 'job-1')
+
+      expect(conversation.reload).to be_bot_handoff_waiting
+      expect(Autonomia::Agents::Operate::PosseDoTurno).not_to have_received(:soltar)
+    end
+
     it 'sem fala e a passagem falhou: a nota sai, o turno é solto, e o erro vai para o rastreador', :aggregate_failures do
       Autonomia::Agents::Fase2.ligar!(account)
       allow(Autonomia::Agents::Operate::PosseDoTurno).to receive(:soltar)

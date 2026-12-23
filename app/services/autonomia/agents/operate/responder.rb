@@ -83,7 +83,7 @@ module Autonomia
           ::Autonomia::Agents::Operate::RecoveredHeaderNote.registrar_silencio(
             motivo, agent: @agent, conversation: @conversation, message_id: @reply_to_message_id
           )
-          return silence_with_async(result, motivo).tap { marcacao_sem_fala(result, motivo) } if motivo.present?
+          return silence_with_async(result, motivo, tratada: marcacao_sem_fala(result, motivo)) if motivo.present?
 
           outcome = entregar(result)
           depois_da_entrega(result, outcome)
@@ -651,10 +651,11 @@ module Autonomia
 
         # Silêncio, mas SEM abandonar o que a ferramenta assíncrona já aceitou dentro do turno: o
         # cliente pediu a consulta e vai receber o aviso e o resultado pelo job.
-        def silence_with_async(_result, motivo)
+        # `tratada`: a marcação num story já teve o desfecho dela (#4011). O turno não volta, nem com a resposta vazia.
+        def silence_with_async(_result, motivo, tratada: false)
           registrar_silencio(motivo)
           descartar_cartoes(motivo)
-          if SILENCIOS_DE_FALHA.include?(motivo)
+          if SILENCIOS_DE_FALHA.include?(motivo) && !tratada
             soltar_posse
             refazer_pelo_dono_novo
           end

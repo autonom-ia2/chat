@@ -106,7 +106,7 @@ module Autonomia::Agents::Operate::ComMarcacaoNoStory
   end
 
   # O turno calou. O sinal de silêncio ou a resposta vazia não escondem uma reclamação: a conversa passa para a equipe sem fala. Calar
-  # não é agradecer: fora da repetida e da reclamação, a marcação fica sem valor.
+  # não é agradecer: fora da repetida e da reclamação, a marcação fica sem valor. -> true quando a marcação teve desfecho.
   def marcacao_sem_fala(result, motivo)
     return if marcacao.nil? || outro_responde?
 
@@ -115,6 +115,7 @@ module Autonomia::Agents::Operate::ComMarcacaoNoStory
 
     nota_da_marcacao(falhou: ia_falhou?(result))
     guardar_a_marcacao if desfecho == :tratada
+    desfecho == :tratada
   rescue StandardError => e
     marcacao_falhou(e)
   end
@@ -150,8 +151,14 @@ module Autonomia::Agents::Operate::ComMarcacaoNoStory
     !still_eligible? || turno_superado? || respondida_junto? || already_replied? || pessoa_respondeu?
   end
 
+  # Com a conversa travada: dois turnos da mesma marcação não deixam a mesma nota.
   def nota_da_marcacao(**)
-    chave = marcacao.nota(**)
+    @conversation.with_lock { deixar_a_nota(marcacao.nota(**)) }
+  rescue StandardError => e
+    marcacao_falhou(e)
+  end
+
+  def deixar_a_nota(chave)
     return if chave.nil?
 
     nota_para_a_equipe(I18n.with_locale(@conversation.account.locale) do
@@ -159,8 +166,6 @@ module Autonomia::Agents::Operate::ComMarcacaoNoStory
       I18n.t("#{NOTAS_DA_MARCACAO}.#{chave}", name: nome)
     end)
     marcacao.gravar_nota(chave)
-  rescue StandardError => e
-    marcacao_falhou(e)
   end
 
   def guardar_a_marcacao
