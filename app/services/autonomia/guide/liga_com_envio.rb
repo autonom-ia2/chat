@@ -5,7 +5,7 @@
 #
 # Só a passagem de desligada para ligada conta: renomear uma automação que já estava ligada segue com desfazer. #4085:
 # na regra ligada, mudar quando ou para quem ela age (evento, condições, espera) também confirma: ela passa a mandar a
-# outras pessoas.
+# outras pessoas. Desligá-la no mesmo pedido não confirma: parada, ela não manda a ninguém.
 module Autonomia::Guide::LigaComEnvio
   REGRAS = ['PATCH automation_rules/:id', 'PUT automation_rules/:id'].freeze
   QUANDO_E_PARA_QUEM = %w[event_name conditions execution_delay].freeze
@@ -22,7 +22,7 @@ module Autonomia::Guide::LigaComEnvio
     corpo = ::Autonomia::Guide::Formatos::Conferencia.new(acao, dados[:corpo], conta: account).valores
     id = (dados[:caminho] || {}).to_h.with_indifferent_access[:id]
     gravada = gravada(account, regra, id) if liga_sem_a_lista?(corpo, ligar, lista)
-    gravada ||= da_regra_ligada(account, id) if regra && muda_o_alcance?(corpo, lista)
+    gravada ||= da_regra_ligada(account, id) if regra && muda_o_alcance?(corpo, ligar, lista)
     gravada.present? && ::Autonomia::Guide::Formatos::Conferencia.new(acao, { lista => gravada }, conta: account).sem_volta?
   end
 
@@ -31,7 +31,9 @@ module Autonomia::Guide::LigaComEnvio
     ActiveModel::Type::Boolean.new.cast(corpo[ligar]) == true && corpo[lista].blank?
   end
 
-  def muda_o_alcance?(corpo, lista)
+  def muda_o_alcance?(corpo, ligar, lista)
+    return false if ActiveModel::Type::Boolean.new.cast(corpo[ligar]) == false
+
     corpo.keys.intersect?(QUANDO_E_PARA_QUEM) && corpo[lista].blank?
   end
 

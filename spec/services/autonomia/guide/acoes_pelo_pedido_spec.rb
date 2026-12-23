@@ -108,7 +108,8 @@ RSpec.describe Autonomia::Guide::Acoes do
     end
 
     it 'confirma quando a caixa em que ele era só área passa a ser atendida por ele primeiro' do
-      Autonomia::Agents::AgentInbox.create!(agent: agente, inbox: caixa, account: conta, papel: 'area')
+      Autonomia::Agents::AgentInbox.create!(agent: agente, inbox: caixa, account: conta, papel: 'area',
+                                            agent_bot: create(:agent_bot, account: conta))
 
       expect(pede_toque?('PUT autonomia/agents/:agent_id/onde_atende', { primeiro_inbox_id: caixa.id }, agent_id: agente.id)).to be(true)
     end
@@ -279,5 +280,6 @@ RSpec.describe Autonomia::Guide::Acoes do
 
     expect(pede_toque?('PATCH automation_rules/:id', { conditions: condicoes }, id: regra.id)).to be(true)
     expect(pede_toque?('PATCH automation_rules/:id', { name: 'Outro nome' }, id: regra.id)).to be(false)
+    expect(pede_toque?('PATCH automation_rules/:id', { active: false, conditions: condicoes }, id: regra.id)).to be(false)
   end
 end
