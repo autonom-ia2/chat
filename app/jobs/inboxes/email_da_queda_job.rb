@@ -25,11 +25,12 @@ class Inboxes::EmailDaQuedaJob < ApplicationJob
 
   private
 
-  # Quem recebeu o aviso urgente desta queda e recebe o e-mail dele (`Notification::EmailNotificationService`).
+  # Quem recebeu o aviso urgente desta queda e recebe o e-mail dele (`Notification::EmailNotificationService`). O e-mail nasce da
+  # notificação: o aviso cuja entrega parou antes dela não conta.
   def avisados(canal, caiu_em)
     ids = Autonomia::Guide::Aviso.where(account: canal.account, gravidade: Autonomia::Guide::Aviso::URGENTE, created_at: Time.zone.at(caiu_em)..)
                                  .where('sinal @> ?', { inbox_id: canal.inbox.id }.to_json)
-                                 .where("split_part(chave, ':', 1) IN (?)", DA_QUEDA).pluck(:user_id)
+                                 .where("split_part(chave, ':', 1) IN (?)", DA_QUEDA).joins(:notifications).distinct.pluck(:user_id)
     NotificationSetting.where(account: canal.account, user_id: ids).includes(:user)
                        .select { |preferencia| preferencia.email_guide_alert? && preferencia.user.confirmed_at }.map(&:user_id)
   end

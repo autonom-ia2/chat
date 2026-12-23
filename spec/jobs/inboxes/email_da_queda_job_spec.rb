@@ -12,9 +12,10 @@ RSpec.describe Inboxes::EmailDaQuedaJob do
 
   after { canal.reauthorized! }
 
-  def avisado!(pessoa, inbox: canal.inbox, quando: 9.minutes.ago, assunto: 'canal_caiu')
-    Autonomia::Guide::Aviso.create!(account: conta, user: pessoa, chave: "#{assunto}:#{SecureRandom.hex(8)}", gravidade: 'urgente', texto: 'caiu',
-                                    sinal: { 'inbox_id' => inbox.id }, created_at: quando)
+  def avisado!(pessoa, inbox: canal.inbox, quando: 9.minutes.ago, assunto: 'canal_caiu', notificado: true)
+    aviso = Autonomia::Guide::Aviso.create!(account: conta, user: pessoa, chave: "#{assunto}:#{SecureRandom.hex(8)}", gravidade: 'urgente',
+                                            texto: 'caiu', sinal: { 'inbox_id' => inbox.id }, created_at: quando)
+    Notification.create!(notification_type: :guide_alert, user: pessoa, account: conta, primary_actor: aviso) if notificado
   end
 
   def rodar = described_class.perform_now(canal, 'instagram_disconnect', caiu_em)
@@ -48,6 +49,13 @@ RSpec.describe Inboxes::EmailDaQuedaJob do
     expect { rodar }.to sai_para(ana, bruno)
   end
 
+  it 'o aviso cuja entrega parou antes da notificação não conta' do
+    avisado!(ana)
+    avisado!(bruno, notificado: false)
+
+    expect { rodar }.to sai_para(bruno)
+  end
+
   it 'voltou e caiu de novo durante a espera: só o e-mail da queda nova', :aggregate_failures do
     canal.reauthorized!
     canal.prompt_reauthorization!
@@ -67,7 +75,7 @@ RSpec.describe Inboxes::EmailDaQuedaJob do
     [ana, bruno].each { |pessoa| avisado!(pessoa) }
     expect { rodar }.not_to have_enqueued_mail(AdministratorNotifications::ChannelNotificationsMailer)
 
-    Autonomia::Guide::Aviso.where(account: conta).delete_all
+    Autonomia::Guide::Aviso.where(account: conta).destroy_all
     canal.reauthorized!
     expect { rodar }.not_to have_enqueued_mail(AdministratorNotifications::ChannelNotificationsMailer)
   end
