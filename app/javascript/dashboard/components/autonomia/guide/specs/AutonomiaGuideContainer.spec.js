@@ -2617,6 +2617,27 @@ describe('AutonomiaGuideContainer — nunca no escuro', () => {
         ]);
       });
 
+      it('a outra pergunta não chegou ao servidor: a resposta em espera aparece', async () => {
+        let falharEnvio;
+        AutonomiaGuideAPI.chat.mockReturnValueOnce(
+          new Promise((resolve, reject) => {
+            falharEnvio = reject;
+          })
+        );
+        AutonomiaGuideAPI.resposta.mockResolvedValue({
+          data: { status: 'done', available: true, text: 'Criei a quarta.' },
+        });
+        await perguntar(wrapper, 'quantas tenho?');
+        voltar({ id: 'pedido-2', status: 'pending' });
+        await flushPromises();
+        falharEnvio({ response: { status: 503 } });
+        await flushPromises();
+        await esperarUmaBusca();
+        await flushPromises();
+
+        expect(conteudos().at(-1)).toEqual(['assistant', 'Criei a quarta.']);
+      });
+
       it('um áudio em curso não é interrompido, e se ele falha a resposta aparece', async () => {
         URL.createObjectURL = vi.fn(() => 'blob:local');
         URL.revokeObjectURL = vi.fn();

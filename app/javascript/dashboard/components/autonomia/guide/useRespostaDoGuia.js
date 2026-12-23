@@ -300,11 +300,10 @@ export function useRespostaDoGuia({
         repetir: null,
         retomar: data.venceu ? null : { id, pergunta },
       });
-      return;
+    } else if (!data.junto_de) {
+      // A que tem `junto_de` já foi respondida com outra.
+      entregarResposta(data, id, pergunta);
     }
-    // A mensagem que chegou no meio do trabalho já foi respondida junto.
-    if (data.junto_de) return;
-    entregarResposta(data, id, pergunta);
     // A pessoa escreveu durante o turno e o Guia não respondeu por ela: o Guia
     // já começou a pergunta seguinte, e a tela continua esperando por ela.
     const proxima = data.seguinte
@@ -321,6 +320,26 @@ export function useRespostaDoGuia({
       requestAccount,
       requestId: requestSequence,
     });
+  };
+
+  // Busca a resposta de um pedido que ninguém está acompanhando agora.
+  const acompanharSozinho = (id, conta, pergunta) => {
+    const chave = store.abrirPendente(conta, cracha);
+    store.registrarPedidoPendente(chave, id, pergunta);
+    requestSequence += 1;
+    isSending.value = true;
+    acompanharResposta({
+      id,
+      chave,
+      requestAccount: conta,
+      requestId: requestSequence,
+    });
+  };
+
+  // Nada mais em curso: busca a resposta da pergunta que esperava na fila.
+  const seguirFila = conta => {
+    const proxima = filaDepois.shift();
+    if (proxima) acompanharSozinho(proxima.id, conta, proxima.pergunta);
   };
 
   // #861 — a conversa da tela pode não existir mais no servidor: apagada em
@@ -372,6 +391,7 @@ export function useRespostaDoGuia({
         avisarFalha({ repetir: ultimaPergunta() });
       store.fecharPendente(chave);
       if (requestId === requestSequence) isSending.value = false;
+      if (aindaInteressa(requestAccount, requestId)) seguirFila(requestAccount);
       return;
     }
     // A primeira pergunta abre a conversa no servidor; as seguintes a continuam.
@@ -411,26 +431,6 @@ export function useRespostaDoGuia({
     falhou: t('AUTONOMIA_GUIDE.ERROR'),
     indisponivel: t('AUTONOMIA_GUIDE.UNAVAILABLE'),
   });
-
-  // Busca a resposta de um pedido que ninguém está acompanhando agora.
-  const acompanharSozinho = (id, conta, pergunta) => {
-    const chave = store.abrirPendente(conta, cracha);
-    store.registrarPedidoPendente(chave, id, pergunta);
-    requestSequence += 1;
-    isSending.value = true;
-    acompanharResposta({
-      id,
-      chave,
-      requestAccount: conta,
-      requestId: requestSequence,
-    });
-  };
-
-  // Nada mais em curso: busca a resposta da pergunta que esperava na fila.
-  const seguirFila = conta => {
-    const proxima = filaDepois.shift();
-    if (proxima) acompanharSozinho(proxima.id, conta, proxima.pergunta);
-  };
 
   // #861 — põe uma conversa guardada na tela. `carregar` é a chamada à API (a
   // atual ou uma da lista). Falhou: `aoFalhar` decide o que a pessoa vê, e a
