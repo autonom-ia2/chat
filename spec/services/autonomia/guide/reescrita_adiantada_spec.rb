@@ -49,6 +49,12 @@ RSpec.describe Autonomia::Guide::ReescritaAdiantada, :reescrita_da_busca do
     expect(Autonomia::Agents::RetrievalQuery).to have_received(:reescrever).with(hash_including(credencial: chave))
   end
 
+  it 'falha ao ler a chave não para o preparo' do
+    allow(Crm::Ai::CredentialResolver).to receive(:new).and_raise(ActiveRecord::ConnectionTimeoutError)
+
+    expect(adiantada.perguntas).to eq(['a de vendas'])
+  end
+
   it 'sem conversa antes, não chama o modelo', :aggregate_failures do
     allow(Autonomia::Agents::RetrievalQuery).to receive(:reescrever)
 

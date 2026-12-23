@@ -32,13 +32,21 @@ class Autonomia::Guide::ReescritaAdiantada
 
   def comecar(agent, historico, registro)
     # Lidas aqui, e não na thread: a conta (que o agente carrega uma vez) e a chave.
-    credencial = ::Crm::Ai::CredentialResolver.new(account: agent.account).resolve
+    credencial = chave_de(agent)
     Concurrent::Promises.future do
       Rails.application.executor.wrap do
         busca = ::Autonomia::Agents::RetrievalQuery.new(agent: agent, query: @mensagem, history: historico, credencial: credencial)
         registro ? registro.acompanhar { busca.call } : busca.call
       end
     end
+  end
+
+  # Falhou a leitura da chave: a thread tenta de novo, e se falhar também a busca segue com a mensagem.
+  def chave_de(agent)
+    ::Crm::Ai::CredentialResolver.new(account: agent.account).resolve
+  rescue ActiveRecord::ActiveRecordError => e
+    Rails.logger.warn("[autonomia][guide][reescrita] chave #{e.class}")
+    nil
   end
 
   def agora = Process.clock_gettime(Process::CLOCK_MONOTONIC)
