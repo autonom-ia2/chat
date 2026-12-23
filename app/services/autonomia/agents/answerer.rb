@@ -164,6 +164,7 @@ module Autonomia
         return trust_instruction_result(conferir_fala(parsed), snippets) if @trust_instruction
         return safe_handoff(@motivo_da_falha || 'ai_unavailable') if parsed.nil?
 
+        ::Autonomia::Guide::BotoesDaResposta.new(parsed, agente: @agent, operador: @operador).montar if @operador
         build_result(parsed, snippets)
       rescue Autonomia::Agents::Retriever::RetrievalError
         # #14 — falha de INFRA no retrieval (banco/pgvector). Só chega aqui no fluxo GATEADO
@@ -444,6 +445,8 @@ module Autonomia
       def schema_da_resposta
         return ConferenciaDaFala::SCHEMA_DA_RESPOSTA if @conferencia_da_fala
 
+        # #4082: o Guia (`operador`) diz os botões na própria resposta, sem gastar uma ida ao modelo com cada um.
+        return ::Autonomia::Guide::BotoesDaResposta.schema if @operador
         return PromptBuilder::ANSWER_SCHEMA_COM_LOCALIZACAO if @localizacao
 
         @interacao ? PromptBuilder::ANSWER_SCHEMA_COM_INTERACAO : PromptBuilder::ANSWER_SCHEMA
