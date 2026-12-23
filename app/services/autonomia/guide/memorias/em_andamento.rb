@@ -1,5 +1,6 @@
 # O que ficou aberto entre o Guia e esta pessoa (#4082): a tarefa longa que ainda não terminou e a ação que espera o toque
-# dela no cartão. A revisão de conversas que está lendo tem o aviso próprio (`Revisoes::Aviso`).
+# dela no cartão. O que nasceu com um acesso que a pessoa perdeu fica fora (`AcessoDoTurno`). A revisão de conversas
+# que está lendo tem o aviso próprio (`Revisoes::Aviso`).
 class Autonomia::Guide::Memorias::EmAndamento
   MAX_ITENS = 5
   MAX_ITEM = 160
@@ -34,21 +35,28 @@ class Autonomia::Guide::Memorias::EmAndamento
   # Só as colunas da linha: a receita, a amostra e o relatório de uma tarefa são grandes.
   def tarefas
     abertas = ::Autonomia::Guide::Tarefa.de(@account, @user).where(status: TAREFA.keys)
-    linhas = abertas.select(:id, :status, :descricao, :feitos, :total, :created_at).order(id: :desc).limit(MAX_ITENS).map do |tarefa|
+                                        .select(:id, :status, :descricao, :feitos, :total, :created_at, :turno_id)
+                                        .preload(:turno).order(id: :desc).reject { |tarefa| escondido?(tarefa.turno) }
+    linhas = abertas.first(MAX_ITENS).map do |tarefa|
       "#{@linha.montar(tarefa.created_at, tarefa.descricao, MAX_ITEM)} " \
         "(tarefa id=#{tarefa.id}, #{TAREFA[tarefa.status]}: #{tarefa.feitos} de #{tarefa.total} feitos)"
     end
-    return linhas if linhas.size < MAX_ITENS
-
-    faltam = abertas.count - linhas.size
+    faltam = abertas.size - linhas.size
     faltam.positive? ? linhas + ["- e mais #{faltam}"] : linhas
+  end
+
+  def escondido?(turno)
+    return false if turno.nil?
+
+    @acesso ||= ::Autonomia::Guide::AcessoDoTurno.de(@account, @user)
+    @acesso.esconde?(turno)
   end
 
   # Só o último cartão: a proposta nova é a que vale.
   def cartoes
     turno = ::Autonomia::Guide::Turno.de(@account, @user).where(created_at: CARTAO_VALE.ago..).where.not(acao: nil)
                                      .order(created_at: :desc).first
-    return [] if turno.nil? || turno.acao_estado.present?
+    return [] if turno.nil? || turno.acao_estado.present? || escondido?(turno)
 
     ["#{@linha.montar(turno.created_at, @linha.frase_da_acao(turno), MAX_ITEM)} (você propôs no cartão, e ela ainda não confirmou: não foi feito)"]
   end

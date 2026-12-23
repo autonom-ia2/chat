@@ -127,6 +127,46 @@ RSpec.describe 'Guia: o que já fez e o que está em andamento' do
     end
   end
 
+  # `Conversa` esconde a resposta de um acesso perdido; estes blocos vão ao modelo em qualquer conversa, e seguem a mesma regra.
+  describe 'quando a pessoa perde o acesso a uma caixa' do
+    let(:caixa) { create(:inbox, account: conta) }
+    let(:membro) { create(:inbox_member, inbox: caixa, user: pessoa) }
+    let(:marca) { { 'acesso' => Autonomia::Guide::AcessoDoTurno.de(conta, pessoa).marca } }
+
+    before { membro }
+
+    def perder_a_caixa
+      membro.destroy!
+      pessoa.reload
+    end
+
+    it 'não conta mais o que fez nela, e segue contando o resto', :aggregate_failures do
+      execucao = fez('Responder à Maria')
+      Autonomia::Guide::Turno.find_by(execution_id: execucao.id).update!(diagnostico: marca)
+      propos('Apagar a conversa do João', acao_estado: 'feita', diagnostico: marca)
+      tarefa('concluida', turno: turno(diagnostico: marca))
+      expect(feitos).to include('Responder à Maria', 'Apagar a conversa do João', 'Arrumar os telefones')
+
+      perder_a_caixa
+      fez('Criar a etiqueta vip')
+
+      expect(feitos).to include('Criar a etiqueta vip')
+      expect(feitos).not_to include('Maria')
+      expect(feitos).not_to include('João')
+      expect(feitos).not_to include('Arrumar os telefones')
+    end
+
+    it 'não lembra o que ficou aberto nela', :aggregate_failures do
+      propos('Apagar a conversa do João', diagnostico: marca)
+      tarefa('pausada', turno: turno(diagnostico: marca))
+      expect(em_andamento).to include('Apagar a conversa do João', 'Arrumar os telefones')
+
+      perder_a_caixa
+
+      expect(em_andamento).to be_nil
+    end
+  end
+
   it 'sabe o nome da pessoa e o da empresa, sem deixar o nome fechar o bloco' do
     account_user = conta.account_users.find_by(user_id: pessoa.id)
     texto = Autonomia::Guide::Cabecalho.call(account: conta, role: 'agent', route_context: 'home', route_params: {}, account_user: account_user)

@@ -79,7 +79,7 @@ class Autonomia::Guide::Conversa < ApplicationRecord
 
   def turnos_na_tela
     todos = turnos.includes(:execucao).to_a
-    fora = todos.reject { |turno| acesso.sem_marca?(turno) || acesso.cabe?(turno) }.map(&:pedido_id)
+    fora = todos.select { |turno| acesso.esconde?(turno) }.map(&:pedido_id)
     todos.reject { |turno| fora.include?(turno.pedido_id) || fora.include?(turno.junto_de) }
   end
 

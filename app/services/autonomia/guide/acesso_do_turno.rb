@@ -25,6 +25,8 @@ class Autonomia::Guide::AcessoDoTurno
     @hoje = account_user
   end
 
+  def self.de(account, user) = new(account.account_users.find_by(user_id: user.id))
+
   # O que gravar no turno que está sendo respondido.
   def marca
     return {} if @hoje.nil?
@@ -45,6 +47,9 @@ class Autonomia::Guide::AcessoDoTurno
 
   # Turno de antes desta marca existir, ou aviso do Guia: não dá para saber com que acesso saiu.
   def sem_marca?(turno) = marca_de(turno).blank?
+
+  # Saiu com um acesso que a pessoa perdeu. O turno sem marca continua à vista dela.
+  def esconde?(turno) = !sem_marca?(turno) && !cabe?(turno)
 
   # O aviso do Guia (#935) não tem marca: vale se a pessoa ainda o receberia hoje.
   def recebe_aviso?(aviso_id)
