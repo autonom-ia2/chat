@@ -4,12 +4,12 @@ import { useI18n } from 'vue-i18n';
 import { useTextosDoSeguro } from '../../carteira/useTextosDoSeguro';
 
 // #2899 (E6.2) — "O que mudou": só o que o PDF diz de diferente do seguro
-// guardado, em duas colunas (Guardado e No PDF). Cada linha tem "Usar o do
-// PDF", que liga e desliga. A linha achada sem certeza avisa "Confira" e a
+// guardado, em duas colunas (No cadastro e No PDF). Cada linha tem "Usar o
+// que está no PDF", que liga e desliga. A linha achada sem certeza avisa "Confira" e a
 // corrigida à mão avisa que continua protegida; nenhuma das duas vem
 // escolhida. Quando o PDF pode ser de outra apólice, o aviso vem antes e nada
 // vem escolhido. Cada interruptor tem nome próprio para leitor de tela: o nome
-// do campo e o "Usar o do PDF" (aria-labelledby).
+// do campo e o "Usar o que está no PDF" (aria-labelledby).
 //   mudancas: [{ campo, antes, noPdf, corrigidoAMao, confira }]
 defineProps({
   mudancas: { type: Array, required: true },

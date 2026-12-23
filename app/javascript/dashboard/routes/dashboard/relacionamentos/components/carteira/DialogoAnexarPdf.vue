@@ -21,8 +21,8 @@ import SoltarPdf from './SoltarPdf.vue';
 //
 // #2899 (E6.2) — na conta com a leitura de PDF liberada (o resumo da carteira
 // diz `leituraDePdf`), o PDF é lido antes de guardar e a pessoa vê o que mudou
-// (OQueMudou.vue): "Guardar" leva os campos escolhidos, "Manter como está"
-// guarda só o PDF. Sem a leitura, nada aqui fala de leitura (decisão D4).
+// (OQueMudou.vue): "Guardar" leva os campos escolhidos, "Manter o cadastro
+// como está" guarda só o PDF. Sem a leitura, nada aqui fala de leitura (decisão D4).
 // A cada etapa nova (lendo, o que mudou), o foco vai ao título dela.
 const props = defineProps({
   fonte: { type: Object, required: true },

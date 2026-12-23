@@ -20,7 +20,12 @@ import {
   podeEnviarProposta,
 } from '../../carteira/cotacaoDaRenovacao';
 import { leituraDePdf } from '../../carteira/leituraDePdf';
-import { chaveDaRecusa, seguroJaMudou } from '../../carteira/recusas';
+import { CASOS, USAR } from '../../carteira/pdfParaConferir';
+import {
+  chaveDaRecusa,
+  seguroJaMudou,
+  telaAtrasada,
+} from '../../carteira/recusas';
 import {
   DESTRUTIVOS,
   DO_RODAPE,
@@ -42,6 +47,7 @@ import DialogoAnexarPdf from './DialogoAnexarPdf.vue';
 import DialogoDeConfirmacao from './DialogoDeConfirmacao.vue';
 import FraseDoSeguro from './FraseDoSeguro.vue';
 import HistoriaDoSeguro from './HistoriaDoSeguro.vue';
+import PdfParaConferir from './PdfParaConferir.vue';
 import RenovacaoDoSeguro from './RenovacaoDoSeguro.vue';
 import DialogoMotivo from './renovacao/DialogoMotivo.vue';
 import PalavrasSimples from './renovacao/PalavrasSimples.vue';
@@ -83,15 +89,31 @@ import PalavrasSimples from './renovacao/PalavrasSimples.vue';
 // proposta pronta, "Enviar proposta" é o azul do rodapé (saiu de dentro da
 // Cotação); a pergunta só abre depois de ler o nome do WhatsApp, e o azul gira
 // enquanto isso.
+// #4066 — o PDF guardado que está diferente do cadastro abre a gaveta com o
+// aviso (PdfParaConferir.vue), e o rodapé resolve com um toque. Usar o PDF ou
+// manter o cadastro não perguntam: o aviso traz "Desfazer". Dizer que o PDF está
+// certo e guardar a apólice nova perguntam antes. A apólice nova é outro seguro:
+// quem abriu a gaveta troca para ele (`abrirSeguro`). Na fila de conferir
+// (`naFila`: veio de "Conferir" ou do grupo), com outro seguro esperando
+// (`temProximo`), o azul vira "Conferir o próximo" (`conferirProximo`).
 const props = defineProps({
   apoliceId: { type: Number, default: null },
   fonte: { type: Object, required: true },
   podeEditar: { type: Boolean, default: false },
   podeExportar: { type: Boolean, default: false },
   podeConversar: { type: Boolean, default: false },
+  naFila: { type: Boolean, default: false },
+  temProximo: { type: Boolean, default: false },
   agora: { type: Number, default: () => Date.now() },
 });
-const emit = defineEmits(['fechar', 'mudou', 'abrirSegurado', 'abrirCard']);
+const emit = defineEmits([
+  'fechar',
+  'mudou',
+  'abrirSegurado',
+  'abrirCard',
+  'abrirSeguro',
+  'conferirProximo',
+]);
 
 const NAO_DEU = 'RELACIONAMENTOS_CARTEIRA.GAVETA.AVISOS.NAO_DEU';
 // Fechar ou reabrir a renovação pede poder mexer no card dela no quadro.
@@ -140,6 +162,12 @@ const dialogoDeSair = useTemplateRef('dialogoDeSair');
 const dialogoDoMotivo = useTemplateRef('dialogoDoMotivo');
 const dialogoDeApagarDeFora = useTemplateRef('dialogoDeApagarDeFora');
 const dialogoDaProposta = useTemplateRef('dialogoDaProposta');
+const dialogoDoAviso = useTemplateRef('dialogoDoAviso');
+const avisoNaTela = useTemplateRef('avisoNaTela');
+// A pergunta aberta sobre o PDF para conferir: os textos e o que ela confirma.
+const perguntaDoPdf = ref({ titulo: '', aviso: '', confirmar: '' });
+// O que dizer quando a gaveta chegar à apólice nova: { id, texto }.
+let chegada = null;
 // A conta lê PDF? Perguntado uma vez, na primeira abertura; na dúvida, não.
 const lePdf = ref(false);
 let perguntouSeLe = false;
@@ -147,6 +175,9 @@ const apagandoDeFora = ref(false);
 const alertaDeApagarDeFora = ref('');
 
 const pronto = computed(() => aberto.estado.value === ESTADOS.PRONTO);
+const paraConferir = computed(() =>
+  props.podeEditar ? (seguro.value?.pdfParaConferir ?? null) : null
+);
 const comPalavras = computed(
   () =>
     lePdf.value &&
@@ -173,6 +204,9 @@ const titulo = computed(() => {
     seguradora: seguro.value.seguradora,
   });
 });
+const segurado = computed(() =>
+  pronto.value && !corrigindo.value ? seguro.value.segurado.nome : ''
+);
 const comEnviar = computed(() =>
   podeEnviarProposta(seguro.value, props.podeEditar)
 );
@@ -183,6 +217,9 @@ const rodape = computed(() =>
     // linha da aba Seguros).
     podeConversar: props.podeConversar && Boolean(seguro.value?.pessoa?.id),
     podeEnviar: comEnviar.value,
+    caso: paraConferir.value?.caso,
+    naFila: props.naFila,
+    temProximo: props.temProximo,
     agora: props.agora,
   })
 );
@@ -232,10 +269,20 @@ const noMesmoSeguro = async acao => {
 // frase de quando o servidor diz que quem pediu não pode fazer aquilo.
 const dizerRecusa = async (padrao, semAcesso = padrao) => {
   const codigo = aberto.recusa.value;
-  alertar(
-    t(aberto.semAcesso.value ? semAcesso : chaveDaRecusa(codigo, padrao))
+  const texto = t(
+    aberto.semAcesso.value ? semAcesso : chaveDaRecusa(codigo, padrao)
   );
-  if (seguroJaMudou(codigo) && (await aberto.reler())) emit('mudou');
+  // #4066 — o PDF já estava resolvido: a gaveta mostra como ficou, sem dizer em
+  // vermelho que algo deu errado.
+  const atrasada = telaAtrasada(codigo);
+  if (!atrasada) alertar(texto);
+  if (!seguroJaMudou(codigo)) return;
+  const { vale, certo } = await noMesmoSeguro(aberto.reler);
+  if (!vale) return;
+  if (certo) emit('mudou');
+  if (!atrasada) return;
+  if (certo) dizer(texto);
+  else alertar(t(padrao));
 };
 
 // Um pedido por vez. Com uma escrita ainda a caminho, o segundo clique (no
@@ -316,6 +363,72 @@ const perguntarMotivo = () => {
   dialogoDoMotivo.value?.abrir();
 };
 
+// O aviso do PDF para conferir mudou ou voltou: o foco vai ao título dele.
+const focarAviso = async () => {
+  await nextTick();
+  if (avisoNaTela.value) avisoNaTela.value.focar();
+  else focarTitulo();
+};
+const desfazerConferencia = versao => async () => {
+  if (await agir(() => aberto.desfazerConferencia(versao), '')) focarAviso();
+};
+const CONFERIDO = {
+  [USAR.PDF]: 'CADASTRO_CORRIGIDO',
+  [USAR.CADASTRO]: 'CADASTRO_MANTIDO',
+  [USAR.CERTO]: 'PDF_CONFERIDO',
+};
+// Pode sobrar diferença depois de "Sim, é deste seguro": aí o aviso continua,
+// com o que sobrou, e nada é dito no rodapé.
+const conferirPdf = async usar => {
+  const { versao } = paraConferir.value;
+  // O botão que a pessoa tocou some, e levaria o foco junto.
+  const botaoVaiSumir = rodape.value.usarNoAviso || usar === USAR.CERTO;
+  const certo = await agir(() => aberto.conferirPdf({ usar, versao }), '');
+  dialogoDoAviso.value?.fechar();
+  if (!certo) return;
+  if (paraConferir.value) {
+    focarAviso();
+    return;
+  }
+  dizer(tg(`AVISOS.${CONFERIDO[usar]}`), desfazerConferencia(versao));
+  if (botaoVaiSumir) focarTitulo();
+};
+const guardarNovaDoPdf = async () => {
+  const { versao } = paraConferir.value;
+  let nova = null;
+  const certo = await agir(
+    async () => {
+      nova = await aberto.guardarNovaDoPdf(versao);
+      return Boolean(nova);
+    },
+    '',
+    null,
+    NAO_PODE_FECHAR
+  );
+  dialogoDoAviso.value?.fechar();
+  if (!certo) return;
+  chegada = { id: nova.id, texto: tg('AVISOS.APOLICE_NOVA_DO_PDF') };
+  emit('abrirSeguro', nova.id);
+};
+const perguntarDoPdf = () => {
+  if (emAndamento()) return;
+  const { caso, segurado: nome } = paraConferir.value;
+  const outro = caso === CASOS.OUTRO;
+  const tp = chave =>
+    tCarteira(
+      `PDF.CONFERIR.${outro ? 'PERGUNTA_OUTRO' : 'PERGUNTA_RENOVACAO'}.${chave}`,
+      { nome }
+    );
+  perguntaDoPdf.value = {
+    titulo: tp('TITULO'),
+    // O PDF não diz o segurado: a pergunta vai sem a segunda frase.
+    aviso: outro && !nome ? '' : tp('AVISO'),
+    confirmar: tp('CONFIRMAR'),
+    fazer: outro ? () => conferirPdf(USAR.CERTO) : guardarNovaDoPdf,
+  };
+  dialogoDoAviso.value?.abrir();
+};
+
 const verPdf = async () => {
   const alvo = props.apoliceId;
   abrindoPdf.value = true;
@@ -333,6 +446,13 @@ const guardarPdf = () => dialogoDoPdf.value?.abrir(seguro.value);
 const aoGuardarPdf = ({ seguro: novo, tinhaPdf }) => {
   emit('mudou');
   if (!aberto.receber(novo)) return;
+  // #4066 — o PDF é da renovação, ou não é deste seguro: o aviso dele ocupa o
+  // lugar de "PDF guardado."
+  if (paraConferir.value) {
+    dizer('');
+    focarAviso();
+    return;
+  }
   if (tinhaPdf) {
     dizer(tg('AVISOS.PDF_TROCADO'));
     return;
@@ -508,6 +628,23 @@ const DO_SEGURO = {
     icone: 'i-lucide-trash-2',
     fazer: perguntarSeApagaDeFora,
   },
+  [DO_RODAPE.USAR_O_PDF]: {
+    icone: 'i-lucide-check',
+    fazer: () => conferirPdf(USAR.PDF),
+  },
+  [DO_RODAPE.MANTER_O_CADASTRO]: {
+    icone: 'i-lucide-shield-check',
+    fazer: () => conferirPdf(USAR.CADASTRO),
+  },
+  [DO_RODAPE.PDF_CERTO]: { fazer: perguntarDoPdf },
+  [DO_RODAPE.GUARDAR_NOVA_DO_PDF]: {
+    icone: 'i-lucide-file-plus',
+    fazer: perguntarDoPdf,
+  },
+  [DO_RODAPE.CONFERIR_PROXIMO]: {
+    icone: 'i-lucide-arrow-right',
+    fazer: () => emit('conferirProximo'),
+  },
 };
 // O `data-carteira` do botão ao lado do azul, e o que deixa o azul girando.
 const MARCA_DO_SECUNDARIO = {
@@ -516,9 +653,16 @@ const MARCA_DO_SECUNDARIO = {
   [DO_RODAPE.RENOVOU]: 'renovou',
   [DO_RODAPE.VER_PDF]: 'ver-pdf',
   [DO_RODAPE.GUARDAR_PDF]: 'guardar-pdf',
+  [DO_RODAPE.CONVERSAR]: 'conversar-com',
+  [DO_RODAPE.ENVIAR_PROPOSTA]: 'enviar-proposta',
+  [DO_RODAPE.GUARDAR_APOLICE_NOVA]: 'guardar-apolice-nova',
+  [DO_RODAPE.GUARDAR_OUTRO_PDF]: 'trocar-o-pdf',
+  [DO_RODAPE.PDF_CERTO]: 'pdf-certo',
 };
+const conferindoPdf = computed(() => aberto.ocupado.value === 'conferirPdf');
 const azulOcupado = computed(
   () =>
+    (rodape.value.azul === DO_RODAPE.USAR_O_PDF && conferindoPdf.value) ||
     (rodape.value.azul === DO_RODAPE.VER_PDF && abrindoPdf.value) ||
     (rodape.value.azul === DO_RODAPE.RENOVOU &&
       aberto.ocupado.value === 'renovou') ||
@@ -530,6 +674,11 @@ const secundarioOcupado = computed(
     (rodape.value.secundario === DO_RODAPE.VER_PDF && abrindoPdf.value) ||
     (rodape.value.secundario === DO_RODAPE.RENOVOU &&
       aberto.ocupado.value === 'renovou')
+);
+// "Ver PDF" já está no rodapé: o aviso não repete.
+const verPdfNoAviso = computed(
+  () =>
+    ![rodape.value.azul, rodape.value.secundario].includes(DO_RODAPE.VER_PDF)
 );
 const SALVANDO = ['corrigir', 'apoliceNova'];
 const fazer = nome => DO_SEGURO[nome].fazer();
@@ -552,13 +701,16 @@ const itensDoMenu = computed(() =>
 
 watch(
   () => props.apoliceId,
-  id => {
+  (id, anterior) => {
     corrigindo.value = false;
     paraApoliceNova.value = false;
     saidaPendente.value = null;
-    dizer('');
+    dizer(id && chegada?.id === id ? chegada.texto : '');
+    chegada = null;
     if (!id) return;
     aberto.carregar();
+    // De um seguro para o outro sem fechar: o foco volta ao título.
+    if (anterior) focarTitulo();
     if (perguntouSeLe) return;
     perguntouSeLe = true;
     perguntarSeLe();
@@ -578,12 +730,13 @@ onMounted(() => {
     largura="sm:w-[32rem]"
     :aberta="Boolean(apoliceId)"
     :titulo="titulo"
+    :subtitulo="segurado"
     @fechar="sairOuPerguntar(fecharGaveta)"
   >
     <div
       ref="corpo"
       :data-carteira="corrigindo ? 'corrigir-gaveta' : 'gaveta-seguro'"
-      class="flex flex-col gap-8"
+      class="flex flex-col gap-6 sm:gap-8"
     >
       <EsqueletoDeLista
         v-if="aberto.estado.value === ESTADOS.CARREGANDO"
@@ -625,6 +778,16 @@ onMounted(() => {
         @salvar="salvarCorrecao"
       />
       <template v-else>
+        <PdfParaConferir
+          v-if="paraConferir"
+          ref="avisoNaTela"
+          :aviso="paraConferir"
+          :ver-pdf="verPdfNoAviso"
+          :usar-aqui="Boolean(rodape.usarNoAviso)"
+          :ocupado="conferindoPdf"
+          @ver-pdf="verPdf"
+          @usar="conferirPdf(USAR.PDF)"
+        />
         <FraseDoSeguro
           :seguro="seguro"
           :agora="agora"
@@ -701,7 +864,11 @@ onMounted(() => {
           <Button
             v-if="rodape.azul"
             size="lg"
-            class="basis-full sm:basis-auto"
+            :class="
+              rodape.secundario || !itensDoMenu.length
+                ? 'basis-full sm:basis-auto'
+                : 'flex-1 sm:flex-none'
+            "
             data-carteira="gaveta-acao"
             :data-acao="rodape.azul"
             :icon="DO_SEGURO[rodape.azul].icone"
@@ -711,13 +878,15 @@ onMounted(() => {
           />
           <!-- "Corrigir" e o "⋯" andam juntos: se não couberem ao lado do
                azul, descem os dois para a linha de baixo. Sem botão azul, são
-               só eles. -->
+               só eles. Sem o do lado, o "⋯" fica na linha do azul. -->
           <div
-            v-if="rodape.secundario"
+            v-if="rodape.secundario || itensDoMenu.length"
             data-carteira="rodape-secundarios"
-            class="flex flex-1 min-w-0 gap-3 sm:flex-none"
+            class="flex min-w-0 gap-3 sm:flex-none"
+            :class="{ 'flex-1': rodape.secundario }"
           >
             <Button
+              v-if="rodape.secundario"
               slate
               faded
               size="lg"
@@ -726,7 +895,21 @@ onMounted(() => {
               :is-loading="secundarioOcupado"
               :label="rotuloDe(rodape.secundario)"
               @click="fazer(rodape.secundario)"
-            />
+            >
+              <!-- Ao lado de "Conferir o próximo", no computador, o nome da
+                   pessoa não cabe. -->
+              <template
+                v-if="rodape.secundario === DO_RODAPE.CONVERSAR"
+                #default
+              >
+                <span class="min-w-0 truncate sm:hidden">
+                  {{ rotuloDe(rodape.secundario) }}
+                </span>
+                <span class="max-sm:hidden">
+                  {{ tg('RODAPE.CONVERSAR_CURTO') }}
+                </span>
+              </template>
+            </Button>
             <div v-if="itensDoMenu.length" data-carteira="mais-do-seguro">
               <MenuMaisAcoes
                 tamanho="lg"
@@ -771,6 +954,20 @@ onMounted(() => {
       "
       @confirmar="sairSemSalvar"
       @fechou="saidaPendente = null"
+    />
+    <DialogoDeConfirmacao
+      ref="dialogoDoAviso"
+      marca="pergunta-do-pdf"
+      tipo="edit"
+      aviso-forte
+      :titulo="perguntaDoPdf.titulo"
+      :aviso="perguntaDoPdf.aviso"
+      :confirmar="perguntaDoPdf.confirmar"
+      :voltar="tCarteira('PDF.CONFERIR.VOLTAR')"
+      :ocupado="conferindoPdf"
+      empilhado
+      confirmar-em-cima
+      @confirmar="perguntaDoPdf.fazer()"
     />
     <DialogoMotivo ref="dialogoDoMotivo" @escolher="guardarMotivo" />
     <ConfirmarProposta
