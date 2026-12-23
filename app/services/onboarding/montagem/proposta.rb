@@ -38,7 +38,8 @@ class Onboarding::Montagem::Proposta
       ramo: { type: 'string', description: 'O que a empresa é, como o dono diria. Ex.: "Loja de pneus".' },
       funil: objeto(
         nome: TEXTO, venda: SIM_OU_NAO,
-        etapas: lista(objeto(nome: TEXTO, quando: { type: 'string', description: 'Quando um cliente está nesta etapa.' })),
+        etapas: lista(objeto(id: { type: 'integer', description: 'O id dela em `atual`, mesmo se o nome mudar. 0 na etapa nova.' }, nome: TEXTO,
+                             quando: { type: 'string', description: 'Quando um cliente está nesta etapa.' })),
         exemplo: objeto(cliente: { type: 'string', description: 'Um primeiro nome comum.' }, pedido: TEXTO)
       ),
       etiquetas: lista(objeto(nome: TEXTO, quando: TEXTO, exemplo: { type: 'string', description: 'Uma mensagem de cliente que a recebe.' })),

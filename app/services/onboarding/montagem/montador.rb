@@ -65,15 +65,19 @@ class Onboarding::Montagem::Montador
     etapas(atual, dados['etapas'])
   end
 
-  # A etapa que continua é achada pelo nome; a que mudou de nome segue sendo a mesma, com os clientes dela.
+  # A etapa que muda de nome continua sendo a mesma, com os clientes dela.
   def etapas(funil, novas)
     antigas = funil.stages.order(:position, :id).to_a
-    mesmas = novas.map { |nova| antigas.find { |etapa| etapa.name == nova['nome'] } }
-    livres = antigas - mesmas
-    mesmas.each_with_index do |mesma, ordem|
-      gravar_etapa(mesma || livres.shift || funil.stages.new(account: @account), novas[ordem], ordem, novas.size - 1)
+    novas.each_with_index do |nova, ordem|
+      mesma = antigas.delete(mesma_etapa(antigas, nova)) || funil.stages.new(account: @account)
+      gravar_etapa(mesma, nova, ordem, novas.size - 1)
     end
-    livres.each { |etapa| sair(etapa, novas.size) }
+    antigas.each { |etapa| sair(etapa, novas.size) }
+  end
+
+  # Na correção, pelo id que veio de `Atual`. Montando para outra empresa, aproveita as que o Guia já tinha feito.
+  def mesma_etapa(antigas, nova)
+    @antes ? antigas.find { |etapa| etapa.id == nova['id'] } : antigas.first
   end
 
   def gravar_etapa(etapa, nova, ordem, ultima)
@@ -131,10 +135,14 @@ class Onboarding::Montagem::Montador
     atual.update!(name: @proposta['agente']['nome'], instruction: instrucao(@proposta))
   end
 
-  # A instrução pode ter sido ajustada pela pessoa: troca só os trechos que o pedido mudou.
+  # A instrução pode ter sido ajustada pela pessoa: troca só os trechos que o pedido mudou. O trecho que ela reescreveu fica,
+  # e o novo entra no fim, valendo no lugar dele.
   def corrigir_agente(atual)
     texto = trechos(@antes).zip(trechos(@proposta)).reduce(atual.instruction.to_s) do |instrucao, (antes, depois)|
-      antes.blank? || antes == depois ? instrucao : instrucao.sub(antes) { depois.to_s }
+      next instrucao if antes == depois
+      next instrucao.sub(antes) { depois.to_s } if antes.present? && instrucao.include?(antes)
+
+      depois.present? ? "#{instrucao.chomp}\n#{I18n.t('onboarding.montagem.ajuste', trecho: depois.delete_prefix('- ').chomp)}\n" : instrucao
     end
     atual.update!(name: @proposta['agente']['nome'], instruction: texto)
   end

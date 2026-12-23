@@ -28,6 +28,7 @@ pt_BR:
             quando: "O cliente precisa de ajuda agora."
             exemplo: "Preciso para hoje!"
         perguntas: ["Oi! Vocês estão atendendo?", "Queria fazer um orçamento. Como funciona?"]
+      ajuste: "Vale isto, no lugar do que estiver diferente acima: %{trecho}"
       instrucao: |
         Você é %{agente}, que atende os clientes de %{empresa} pelo WhatsApp.
 

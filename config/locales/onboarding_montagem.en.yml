@@ -28,6 +28,7 @@ en:
             quando: "The customer needs help right now."
             exemplo: "I need it today!"
         perguntas: ["Hi! Are you open?", "I would like a quote. How does it work?"]
+      ajuste: "This is what counts now, instead of anything different above: %{trecho}"
       instrucao: |
         You are %{agente}, and you help the customers of %{empresa} on WhatsApp.
 

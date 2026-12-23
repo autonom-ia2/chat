@@ -16,8 +16,13 @@ module Onboarding::Montagem::Atual
   def funil(proposto, funil)
     return proposto if funil.nil?
 
-    etapas = funil.stages.order(:position, :id).map { |etapa| { 'nome' => etapa.name, 'quando' => etapa.metadata.to_h['ai_criteria'].to_s } }
+    etapas = funil.stages.order(:position, :id).map { |etapa| etapa_de(etapa) }
     proposto.merge('nome' => funil.name, 'venda' => funil.counts_as_sale, 'etapas' => etapas)
+  end
+
+  # Com o id: no pedido que tira uma etapa e muda o nome de outra, os clientes seguem na etapa deles.
+  def etapa_de(etapa)
+    { 'id' => etapa.id, 'nome' => etapa.name, 'quando' => etapa.metadata.to_h['ai_criteria'].to_s }
   end
 
   # As propostas que existem na conta.

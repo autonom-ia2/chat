@@ -8,6 +8,7 @@ class Onboarding::Montagem::Ficha
 
   def initialize(account)
     @account = account
+    @recusas = dados['recusas'].to_i
   end
 
   # Quem é a empresa, sem o texto do site.
@@ -34,14 +35,14 @@ class Onboarding::Montagem::Ficha
   end
 
   def recusar_empresa
-    guardar { |atual| atual.except('empresa', 'proposta').merge('recusou' => true) }
+    guardar { |atual| atual.except('empresa', 'proposta').merge('recusou' => true, 'recusas' => atual['recusas'].to_i + 1) }
     guardar_candidatas([])
   end
 
-  # Empresa nova: a proposta que havia era de outra.
+  # Empresa nova: a proposta que havia era de outra. A busca que começou antes de um "não é a minha" chega tarde e não vale.
   def guardar_empresa(empresa)
     empresa = empresa.to_h.stringify_keys.compact_blank
-    guardar { |atual| atual.except('proposta', 'recusou').merge('empresa' => empresa.slice(*DA_EMPRESA)) }
+    guardar { |atual| atrasada?(atual) ? atual : atual.except('proposta', 'recusou').merge('empresa' => empresa.slice(*DA_EMPRESA)) }
     Redis::Alfred.set(chave('site'), empresa.slice(*DO_SITE).to_json, ex: 1.day.to_i)
   end
 
@@ -51,6 +52,8 @@ class Onboarding::Montagem::Ficha
   end
 
   def guardar_candidatas(candidatas)
+    @account.reload if candidatas.any?
+    candidatas = [] if atrasada?(dados)
     Redis::Alfred.set(chave('candidatas'), candidatas.map { |dados| dados.to_h.stringify_keys.slice(*DA_EMPRESA) }.to_json, ex: 1.day.to_i)
   end
 
@@ -63,6 +66,10 @@ class Onboarding::Montagem::Ficha
   end
 
   private
+
+  def atrasada?(atual)
+    atual['recusas'].to_i != @recusas
+  end
 
   def dados
     @account.custom_attributes.to_h[CHAVE].to_h

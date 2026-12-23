@@ -49,7 +49,9 @@ export const useMontagem = ({ aoDesistir }) => {
   // Uma nova tentativa para o que caiu no caminho (rede, reinício do servidor).
   const pedir = (etapa, dados) =>
     PrimeirosPassosAPI.pedir(etapa, dados, saida.signal).catch(erro => {
-      if (saida.signal.aborted) throw erro;
+      // O que ela contou pode já ter valido quando a rede caiu: não vai em dobro.
+      if (saida.signal.aborted || (erro.isAxiosError && dados?.conta))
+        throw erro;
       return PrimeirosPassosAPI.pedir(etapa, dados, saida.signal);
     });
 
@@ -176,9 +178,7 @@ export const useMontagem = ({ aoDesistir }) => {
     rodada += 1;
     respondeu.value = true;
     candidatas.value = [];
-    recusa = PrimeirosPassosAPI.recusar()
-      .catch(() => PrimeirosPassosAPI.recusar())
-      .catch(() => {});
+    recusa = PrimeirosPassosAPI.recusar().catch(() => {});
     ir('nada');
   };
 

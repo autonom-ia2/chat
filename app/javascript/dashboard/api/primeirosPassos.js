@@ -38,7 +38,9 @@ class PrimeirosPassosAPI extends ApiClient {
 
   // "Não é a minha empresa."
   recusar() {
-    return axios.delete(this.url);
+    // A conta é a de agora, mesmo que a pessoa troque de conta no meio.
+    const { url } = this;
+    return axios.delete(url).catch(() => axios.delete(url));
   }
 }
 

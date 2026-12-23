@@ -116,6 +116,20 @@ RSpec.describe 'Primeiros passos com o Guia', type: :request do
     expect(etapa('empresa')).to eq('situacao' => 'nada', 'achadas' => [])
   end
 
+  it 'a busca que termina depois do "não é a minha empresa" não traz a empresa de volta' do
+    resultado = Onboarding::Empresa::Descoberta::Resultado.new(situacao: :clara, achadas: [achada], fontes: [], tempo_ms: 1)
+    busca = instance_double(Onboarding::Empresa::Descoberta)
+    allow(Onboarding::Empresa::Descoberta).to receive(:new).and_return(busca)
+    allow(busca).to receive(:perform) do
+      Onboarding::Montagem::Ficha.new(Account.find(account.id)).recusar_empresa
+      resultado
+    end
+    etapa('empresa')
+
+    get base, headers: admin.create_new_auth_token, as: :json
+    expect(response.parsed_body).to eq('empresa' => nil, 'montado' => nil)
+  end
+
   it 'depois de "nenhuma destas", o que ela conta não é comparado com as recusadas' do
     descoberta(:duvida, achada.candidata, achada.candidata)
     etapa('empresa')
