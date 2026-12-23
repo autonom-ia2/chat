@@ -368,9 +368,18 @@ const onPageChange = page =>
   fetchContactsBasedOnContext(page, { clearSelection: false });
 
 // O Guia mudou um contato: a lista se relê com a mesma busca, página e marcados.
-useContaMudou(['contacts', 'actions/contact_merge', 'bulk_actions'], () =>
-  onPageChange(pageNumber.value)
-);
+useContaMudou(['contacts', 'actions/contact_merge', 'bulk_actions'], () => {
+  const search = searchQuery.value;
+  if (!search) return onPageChange(pageNumber.value);
+  const pages = searchPageNumber.value;
+  return store.dispatch('contacts/refreshSearch', {
+    ...getCommonFetchParams(),
+    search,
+    pages,
+    vale: () =>
+      searchQuery.value === search && searchPageNumber.value === pages,
+  });
+});
 
 const assignLabels = async labels => {
   if (!labels.length || !selectedContactIds.value.length) {

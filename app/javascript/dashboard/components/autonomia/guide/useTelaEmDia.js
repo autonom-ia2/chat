@@ -28,7 +28,11 @@ export function useTelaEmDia() {
 
   // O que a tela aberta mostra e ainda está como era antes.
   const atrasados = () => {
-    const tela = route.matched.at(-1)?.instances.default;
+    // A mais funda que está montada: há rota filha que só serve de endereço.
+    const tela = route.matched
+      .map(({ instances }) => instances.default)
+      .filter(Boolean)
+      .at(-1);
     if (!tela) return [];
     if (!emDiaDesde.has(tela)) emDiaDesde.set(tela, agora);
     return [...mudouEm.keys()].filter(

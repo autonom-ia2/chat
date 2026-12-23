@@ -21,40 +21,63 @@ const caixa = fechaSexta => ({
   ),
 });
 
-describe('WeeklyAvailability', () => {
-  it.each([
-    [5, { from: '10:00 AM' }, { open_hour: 10, close_hour: 16 }],
-    [1, { from: '10:00 AM' }, { open_hour: 9, close_hour: 16 }],
-  ])(
-    'a hora mexida no dia %i fica, e a sexta nova entra (#4084)',
-    async (numero, mudanca, sexta) => {
-      const updateInbox = vi.fn();
-      const wrapper = shallowMount(WeeklyAvailability, {
-        props: { inbox: caixa(18) },
-        global: {
-          plugins: [
-            createStore({
-              getters: {
-                getCurrentRole: () => 'administrator',
-                getCurrentUser: () => ({ id: 1, accounts: [] }),
-                getCurrentAccountId: () => 1,
-                'inboxes/getUIFlags': () => ({}),
-              },
-              actions: { 'inboxes/updateInbox': updateInbox },
-            }),
-          ],
-          mocks: { $t: chave => chave },
-        },
-      });
-      const slot = wrapper.vm.timeSlots.find(item => item.day === numero);
-      wrapper.vm.onSlotUpdate(numero, { ...slot, ...mudanca });
-      await wrapper.setProps({ inbox: caixa(16) });
-      await wrapper.vm.updateInbox();
+const montar = updateInbox =>
+  shallowMount(WeeklyAvailability, {
+    props: { inbox: caixa(18) },
+    global: {
+      plugins: [
+        createStore({
+          getters: {
+            getCurrentRole: () => 'administrator',
+            getCurrentUser: () => ({ id: 1, accounts: [] }),
+            getCurrentAccountId: () => 1,
+            'inboxes/getUIFlags': () => ({}),
+          },
+          actions: { 'inboxes/updateInbox': updateInbox },
+        }),
+      ],
+      mocks: { $t: chave => chave },
+    },
+  });
 
-      const semana = updateInbox.mock.calls[0][1].working_hours;
-      const doDia = n => semana.find(item => item.day_of_week === n);
-      expect(doDia(numero).open_hour).toBe(10);
-      expect(doDia(5)).toMatchObject(sexta);
-    }
-  );
+// A pessoa mexe num dia, a caixa muda por fora, e ela salva: o que vai ao servidor.
+const semanaSalva = async (numero, mudanca, novaCaixa) => {
+  const updateInbox = vi.fn();
+  const wrapper = montar(updateInbox);
+  const slot = wrapper.vm.timeSlots.find(item => item.day === numero);
+  wrapper.vm.onSlotUpdate(numero, { ...slot, ...mudanca });
+  await wrapper.setProps({ inbox: novaCaixa });
+  await wrapper.vm.updateInbox();
+  const semana = updateInbox.mock.calls[0][1].working_hours;
+  return n => semana.find(item => item.day_of_week === n);
+};
+
+describe('WeeklyAvailability', () => {
+  it('a hora mexida fica, e o que mudou por fora entra em outro dia e no mesmo (#4084)', async () => {
+    const outroDia = await semanaSalva(1, { from: '10:00 AM' }, caixa(16));
+    expect(outroDia(1)).toMatchObject({ open_hour: 10, close_hour: 18 });
+    expect(outroDia(5)).toMatchObject({ open_hour: 9, close_hour: 16 });
+
+    const mesmoDia = await semanaSalva(5, { from: '10:00 AM' }, caixa(16));
+    expect(mesmoDia(5)).toMatchObject({ open_hour: 10, close_hour: 16 });
+  });
+
+  it('o dia que a pessoa fechou continua fechado se por fora virou 24 h', async () => {
+    const nova = caixa(18);
+    Object.assign(nova.working_hours[5], {
+      open_all_day: true,
+      open_hour: 0,
+      close_hour: 23,
+      close_minutes: 59,
+    });
+    const doDia = await semanaSalva(
+      5,
+      { from: '', to: '', valid: false, openAllDay: false },
+      nova
+    );
+    expect(doDia(5)).toMatchObject({
+      closed_all_day: true,
+      open_all_day: false,
+    });
+  });
 });

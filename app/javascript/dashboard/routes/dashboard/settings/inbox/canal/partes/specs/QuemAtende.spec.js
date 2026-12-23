@@ -658,6 +658,20 @@ describe('Quem atende (canal conectado)', () => {
       });
     });
 
+    it('salvar antes de a releitura chegar também respeita quem o Guia incluiu (#4084)', async () => {
+      const wrapper = await montar();
+      await caixa(wrapper, BRUNO.id).setValue(false);
+      InboxMembersAPI.show.mockResolvedValue({
+        data: { payload: [EU, BRUNO, CARLA].map(({ id }) => ({ id })) },
+      });
+      await wrapper.find('[data-salvar-pessoas]').trigger('click');
+      await flushPromises();
+      expect(InboxMembersAPI.update).toHaveBeenCalledWith({
+        inboxId: CANAL.id,
+        agentList: [EU.id, CARLA.id],
+      });
+    });
+
     it('salva no botão do cartão e diz Salvo', async () => {
       const wrapper = await montar();
       // Sem mudança, não há o que salvar: o botão não aparece.
@@ -849,6 +863,10 @@ describe('Quem atende (canal conectado)', () => {
         await caixa(wrapper, BRUNO.id).setValue(false);
         const saida = guardas.sair(OUTRA, PARTE);
         await tocar('[data-salvar-e-sair]');
+        // O servidor guardou o primeiro salvamento: a lista de agora já tem a Carla.
+        InboxMembersAPI.show.mockResolvedValue({
+          data: { payload: [EU, BRUNO, CARLA].map(({ id }) => ({ id })) },
+        });
         responder({});
         await expect(saida).resolves.toBe(true);
         expect(InboxMembersAPI.update).toHaveBeenLastCalledWith({

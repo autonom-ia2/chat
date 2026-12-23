@@ -44,6 +44,12 @@ const ROTAS = [
   ['agente', 'agents/:agentId', tela('agente')],
   ['agentes', 'agents', tela('agentes')],
 ].map(([name, path, component]) => ({ name, path: C + path, component }));
+// A ficha do contato: a rota filha só dá o endereço, quem aparece é a de cima.
+ROTAS.push({
+  path: `${C}contacts/:contactId`,
+  component: tela('contato'),
+  children: [{ path: '', component: tela('nunca') }],
+});
 // Configurações de verdade: a moldura guarda as telas abertas.
 ROTAS.push({
   path: `${C}guardadas`,
@@ -190,6 +196,12 @@ describe('useTelaEmDia', () => {
     await ir('fidelidade/cupons');
     expect(campo.isConnected).toBe(true);
     expect(campo.value).toBe('10 pontos');
+  });
+
+  it('a ficha do contato, com rota filha que não aparece, se atualiza', async () => {
+    await abrir('contacts/12');
+    await mudar('PATCH contacts/:id');
+    expect(montagens.total.contato).toBe(2);
   });
 
   it('uma busca digitada não segura a lista', async () => {

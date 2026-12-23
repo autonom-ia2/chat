@@ -150,7 +150,11 @@ const maxAssignmentLimitErrors = computed(() => {
   return '';
 });
 
+// Só vale a última leitura pedida.
+let lastRead = 0;
 const fetchAttachedAgents = async ({ keepSelection = false } = {}) => {
+  lastRead += 1;
+  const thisRead = lastRead;
   try {
     const response = await store.dispatch('inboxMembers/get', {
       inboxId: props.inbox.id,
@@ -158,6 +162,7 @@ const fetchAttachedAgents = async ({ keepSelection = false } = {}) => {
     const {
       data: { payload: inboxMembers },
     } = response;
+    if (thisRead !== lastRead) return;
     const memberIds = inboxMembers.map(m => m.id);
     selectedAgentIds.value = keepSelection
       ? juntarEscolhidos(savedAgentIds.value, selectedAgentIds.value, memberIds)
@@ -273,12 +278,16 @@ const handleToggleAutoAssignment = async val => {
 
 const updateAgents = async () => {
   isAgentListUpdating.value = true;
+  // A lista vai inteira ao servidor: sai da de agora, para não devolver nem
+  // tirar o acesso de quem mudou enquanto a tela estava aberta.
+  await fetchAttachedAgents({ keepSelection: true });
   const chosenIds = [...selectedAgentIds.value];
   try {
     await store.dispatch('inboxMembers/create', {
       inboxId: props.inbox.id,
       agentList: chosenIds,
     });
+    lastRead += 1;
     savedAgentIds.value = chosenIds;
     useAlert(t('AGENT_MGMT.EDIT.API.SUCCESS_MESSAGE'));
   } catch (error) {

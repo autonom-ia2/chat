@@ -148,10 +148,12 @@ export default {
       this.isBusinessHoursEnabled = campos.isBusinessHoursEnabled;
       this.unavailableMessage = campos.unavailableMessage;
       this.timeZone = campos.timeZone;
-      this.timeSlots = juntarItens('timeSlots', campos).map(slot => ({
-        ...slot,
-        valid: isTimeSlotValid(slot),
-      }));
+      this.timeSlots = juntarItens('timeSlots', campos).map(slot => {
+        // Dia sem horas está fechado, mesmo que por fora tenha virado 24 h.
+        const openAllDay = Boolean(slot.openAllDay && slot.from && slot.to);
+        const dia = { ...slot, openAllDay };
+        return { ...dia, valid: isTimeSlotValid(dia) };
+      });
     },
     onSlotUpdate(slotIndex, slotData) {
       this.timeSlots = this.timeSlots.map(item =>

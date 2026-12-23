@@ -65,18 +65,24 @@ const buscar = async () => {
   marcados.value = [...salvos.value];
 };
 const { estado: carga, parada, carregar } = useCarga(buscar);
-// O Guia mudou quem atende: a lista nova entra sem desfazer o que a pessoa marcou.
-useContaMudou(['inbox_members'], async () => {
+// Quem atende mudou por fora (o Guia, um colega): a lista de agora entra sem
+// desfazer o que a pessoa marcou. Só vale a última leitura pedida.
+let leitura = 0;
+const reler = async () => {
   if (carga.value !== 'pronta') return;
+  leitura += 1;
+  const minha = leitura;
   try {
     const { data } = await InboxMembersAPI.show(props.inbox.id);
+    if (minha !== leitura) return;
     const agora = (data.payload || []).map(pessoa => pessoa.id);
     marcados.value = juntarEscolhidos(salvos.value, marcados.value, agora);
     salvos.value = agora;
   } catch {
     // Sem resposta, a lista fica como estava.
   }
-});
+};
+useContaMudou(['inbox_members'], reler);
 // Falha que não muda sozinha vai como 'parada': o aviso único do topo não promete tentar de novo.
 watch(
   [carga, parada],
@@ -159,8 +165,13 @@ const enviar = async () => {
   salvando.value = true;
   naoSalvou.value = false;
   try {
+    // A lista vai inteira ao servidor: sai da de agora, para não devolver nem
+    // tirar o acesso de quem mudou enquanto a tela estava aberta.
+    await reler();
+    if (ninguem.value) return false;
     const lista = [...marcados.value];
     await InboxMembersAPI.update({ inboxId: props.inbox.id, agentList: lista });
+    leitura += 1;
     salvos.value = lista;
     salvou.value = true;
     return true;
