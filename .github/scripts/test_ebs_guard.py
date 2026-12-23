@@ -27,7 +27,7 @@ if a[1] == 'get-parameter':
     value = later if later is not None and reads[name] > 1 else state['parameters'].get(name)
     if value is None: fail('ParameterNotFound')
     if '--query' in a: json.dump(state, open(path, 'w')); print(value); sys.exit(0)
-    out({{'Parameter': {{'Value': value}}}})
+    out({{'Parameter': {{'Value': value, 'LastModifiedDate': state['changed'].get(name, '2026-12-01T09:36:18.257000-03:00')}}}})
 if '--query' in a:
     query = a[a.index('--query') + 1]
     if query == 'Reservations[0].Instances[0]':
@@ -57,7 +57,7 @@ class Base(unittest.TestCase):
         fake = self.dir / 'aws'
         fake.write_text(FAKE.format(python=sys.executable))
         fake.chmod(0o755)
-        self.state = {'calls': [], 'terminated': [], 'instances': [], 'parameters': {
+        self.state = {'calls': [], 'terminated': [], 'instances': [], 'changed': {}, 'parameters': {
             P + 'current-instance-id': 'i-atual', P + 'previous-instance-id': 'i-rollback'}}
 
     def execute(self, command, **env):
@@ -77,7 +77,7 @@ class GuardTest(Base):
                              '--deploy-freeze-parameter', P + 'deploy-freeze',
                              '--deploy-freeze-released-parameter', P + 'deploy-freeze-released', *extra])
         # Log público (#2032): nenhum ID nem texto cru da AWS, em nenhum cenário.
-        for leak in ('i-atual', 'i-rollback', 'i-velha', 'i-recente', 'i-sem-data', 'i-guardada', 'i-segredo', 'arn:', 'Traceback'):
+        for leak in ('i-atual', 'i-rollback', 'i-velha', 'i-recente', 'i-sem-data', 'i-guardada', 'i-n2', 'i-segredo', 'arn:', 'Traceback'):
             self.assertNotIn(leak, done.stdout)
         return done
 
@@ -96,7 +96,9 @@ class GuardTest(Base):
 
     def test_missing_pointer_or_read_error_terminates_nothing(self):
         for change in ({'parameters': {P + 'current-instance-id': 'i-atual'}}, {'fail': ['get-parameter']},
-                       {'fail': ['describe-instances']}):
+                       {'parameters': {P + 'previous-instance-id': 'i-rollback'}}, {'fail': ['describe-instances']},
+                       {'parameters': {P + 'current-instance-id': 'None', P + 'previous-instance-id': 'i-rollback'}},
+                       {'changed': {P + 'previous-instance-id': 'ontem'}}):
             with self.subTest(change=change):
                 self.setUp()
                 self.state['instances'] = [machine('i-velha', 25)]
@@ -123,6 +125,23 @@ class GuardTest(Base):
         self.state['instances'] = [machine('i-velha', 25)]
         self.state['later'] = {P + 'previous-instance-id': 'i-velha'}
         self.assertEqual(self.guard().returncode, 0)
+        self.assertEqual(self.state['terminated'], [])
+
+    def test_deploy_in_progress_terminates_nothing(self):
+        # A de rollback (i-n2) está parada há dias e o deploy acabou de trocar o ponteiro para a blue, que ainda roda.
+        recent = (datetime.now(timezone.utc) - timedelta(minutes=5)).isoformat()
+        for name in ('current-instance-id', 'previous-instance-id'):
+            with self.subTest(changed=name):
+                self.setUp()
+                self.state['instances'] = [machine('i-n2', 90)]
+                self.state['changed'] = {P + name: recent}
+                self.assertEqual(self.guard().returncode, 0)
+                self.assertEqual(self.state['terminated'], [])
+
+    def test_failed_deploy_with_both_pointers_on_the_blue_terminates_nothing(self):
+        self.state['instances'] = [machine('i-n2', 90)]
+        self.state['parameters'][P + 'previous-instance-id'] = 'i-atual'
+        self.assertEqual(self.guard().returncode, 1)
         self.assertEqual(self.state['terminated'], [])
 
     def test_never_accepts_less_than_a_day(self):

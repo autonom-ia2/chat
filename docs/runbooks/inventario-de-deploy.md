@@ -59,8 +59,9 @@ arquivo, preencha a coluna do projeto e mande o PR. Campo sem resposta conhecida
 ## Máquinas esquecidas e zona da green (#4064)
 
 - **Máquinas esquecidas.** O workflow `Chatwoot EC2 EBS Cost Guard` roda a cada 12 h no Hub2You e termina a máquina do
-  stack parada há mais de 24 h que não é a atual nem a de rollback. Congelamento, parâmetro vazio ou erro de leitura: não
-  termina nada. Para guardar uma máquina parada de propósito, ponha nela a etiqueta `Guardar`.
+  stack parada há mais de 24 h que não é a atual nem a de rollback. Não termina nada quando houve deploy ou rollback nas
+  últimas 2 h, com a produção congelada, com os dois ponteiros iguais ou vazios, ou com erro de leitura. Para guardar uma
+  máquina parada de propósito, ponha nela a etiqueta `Guardar`.
 - **Ligar o limpador.** O workflow está desativado no GitHub desde 21/10/2026 e o merge não o liga. Com OK do Rodrigo:
   `gh workflow enable chatwoot-ebs-cost-guard.yml`. Antes, confira a lista:
   `gh workflow run chatwoot-ebs-cost-guard.yml -f mode=inventory` (também só roda com ele ligado).

@@ -16,6 +16,8 @@ from datetime import datetime, timezone
 
 # Etiqueta que guarda uma máquina parada de propósito (investigação, por exemplo), com qualquer valor.
 KEEP_TAG = "Guardar"
+# Tempo sem mudança nos ponteiros antes de limpar. É o teto do job de deploy, que os troca no meio.
+QUIET_HOURS = 2
 
 
 class GuardError(Exception):
@@ -37,11 +39,25 @@ def parameter(name):
     return found["Parameter"]["Value"].strip() if found else ""
 
 
-def protected_instances(args):
-    pair = [parameter(args.current_instance_parameter), parameter(args.previous_instance_parameter)]
-    if not all(value.startswith("i-") for value in pair):
-        raise GuardError("a máquina atual ou a de rollback não está nos parâmetros")
-    return set(pair)
+def pointer(name, now):
+    """Máquina apontada pelo parâmetro e há quantas horas ele não muda."""
+    found = aws("ssm", "get-parameter", "--name", name)
+    try:
+        changed_at = datetime.fromisoformat(found["Parameter"]["LastModifiedDate"].replace("Z", "+00:00"))
+        return found["Parameter"]["Value"].strip(), (now - changed_at).total_seconds() / 3600
+    except (TypeError, KeyError, AttributeError, ValueError):
+        raise GuardError("não deu para ler a máquina atual ou a de rollback") from None
+
+
+def protected_instances(args, now):
+    pair = [pointer(args.current_instance_parameter, now), pointer(args.previous_instance_parameter, now)]
+    ids = {instance_id for instance_id, _hours in pair}
+    # Iguais: um deploy falhou depois do tráfego e a volta de verdade pode ser uma máquina fora dos ponteiros.
+    if len(ids) != 2 or not all(instance_id.startswith("i-") for instance_id in ids):
+        raise GuardError("a máquina atual e a de rollback não estão claras nos parâmetros")
+    if min(hours for _instance_id, hours in pair) < QUIET_HOURS:
+        return None
+    return ids
 
 
 # Mesma regra do scripts/deploy/blue-green-recovery.sh (#1979): congelada = há pedido e ele não é o liberado.
@@ -73,7 +89,10 @@ def stopped_hours(instance, now):
 
 
 def candidates(args, now, instance_id=None):
-    protected = protected_instances(args)
+    protected = protected_instances(args, now)
+    if protected is None:
+        print(f"Houve deploy ou rollback há menos de {QUIET_HOURS} h: nada a limpar agora.")
+        return []
     found = []
     for instance in stopped_instances(args.name_prefix, instance_id):
         if instance["InstanceId"] in protected or any(tag["Key"] == KEEP_TAG for tag in instance.get("Tags", [])):
@@ -99,7 +118,7 @@ def run(args, now):
             print("::warning::Produção congelada por um rollback: a limpeza parou aqui.")
             return
         if not candidates(args, now, instance_id):
-            print("Uma delas voltou a ser usada: fica.")
+            print("Uma delas não é mais candidata: fica.")
             continue
         aws("ec2", "terminate-instances", "--instance-ids", instance_id)
         print(f"Terminada a que foi criada em {instance['LaunchTime'][:16]}.")
