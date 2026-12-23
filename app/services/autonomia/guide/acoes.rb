@@ -188,14 +188,27 @@ class Autonomia::Guide::Acoes
   def concluida(acao, dados, resposta, conferencia)
     registro = identificador(resposta)
     auditar(acao, dados, registro)
-    Resultado.new(ok: true, mensagem: traduzir('done'), registro: registro, corpo: resposta.corpo,
-                  aviso: ::Autonomia::Guide::Formatos::Retorno.new(acao, resposta).descartadas(conferencia))
+    avisos = [::Autonomia::Guide::Formatos::Retorno.new(acao, resposta).descartadas(conferencia), relido(acao, dados, registro, conferencia)]
+    Resultado.new(ok: true, mensagem: traduzir('done'), registro: registro, corpo: resposta.corpo, aviso: avisos.compact.join(' ').presence)
+  end
+
+  def relido(acao, dados, registro, conferencia)
+    return unless pela_ficha?
+
+    ::Autonomia::Guide::ReleituraDaFicha.new(acao, @account, caminho: dados[:caminho], registro: registro).texto(conferencia.valores)
   end
 
   # Confere o corpo contra o formato da ação ANTES de chamar a plataforma, e
   # devolve a conferência com o corpo no envelope certo (#900).
   def conferir_corpo!(acao, dados) = conferencia(acao, dados).conferida!
-  def conferencia(acao, dados) = ::Autonomia::Guide::Formatos::Conferencia.new(acao, corpo_de(dados), conta: @account)
+
+  def conferencia(acao, dados)
+    ficha = ::Autonomia::Guide::Formatos::ChavesDaFicha.new(acao, @account) if pela_ficha?
+    ::Autonomia::Guide::Formatos::Conferencia.new(acao, corpo_de(dados), conta: @account, ficha: ficha)
+  end
+
+  # A chave certa da ficha e a releitura do que ficou (#4082). O passo da automação grava o que a pessoa montou, como está.
+  def pela_ficha? = true
 
   def garantir_permitida!(acao, dados = nil)
     raise Recusada, so_na_tela(acao) if SO_NA_TELA.key?(acao.to_s)
@@ -297,7 +310,8 @@ class Autonomia::Guide::Acoes
   def identificador(resposta)
     dados = JSON.parse(resposta.corpo.to_s)
     dados = dados['payload'] if dados.is_a?(Hash) && dados['payload'].is_a?(Hash)
-    dados.is_a?(Hash) ? dados['id'] : nil
+    # Criar contato devolve { contact: {...}, contact_inbox: {...} }: o registro é o de dentro.
+    dados.is_a?(Hash) ? dados['id'] || dados.dig(*%w[contact id]) : nil
   rescue JSON::ParserError
     nil
   end
