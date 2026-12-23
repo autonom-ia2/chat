@@ -47,23 +47,31 @@ class Carteira::Coberturas::Diferenca
     end
   end
 
-  # O aviso como a tela lê: `mudancas` tem a forma das do anexar (Carteira::Pdf::OQueMudou).
+  # O aviso como a tela lê: `mudancas` tem a forma das do anexar (Carteira::Pdf::OQueMudou). `soODocumento`: o segurado é outro só
+  # pelo CPF ou CNPJ, e os nomes não mostram a diferença. O número dele não está no aviso, nem vai para a tela.
   def self.na_tela(apolice, aviso)
+    outro = aviso['caso'] == OUTRO
+    mudancas = outro ? os_nomes(apolice, aviso) : os_campos(apolice, aviso)
+    { caso: aviso['caso'], segurado: aviso['segurado'], soODocumento: outro && mudancas.empty? && aviso.key?('outro_documento'),
+      mudancas: mudancas }
+  end
+
+  def self.os_nomes(apolice, aviso)
     nomes = { campo: 'segurado', antes: (apolice.company || apolice.contact).name, noPdf: aviso['segurado'] }
-    mudancas = if aviso['caso'] == OUTRO
-                 [nomes].select { |linha| nomes_diferentes?(linha[:antes], linha[:noPdf]) }
-               else
-                 diferentes(apolice, aviso).map do |nome|
-                   { campo: Carteira::ItemLido::DA_TELA.key(nome), antes: Carteira::Campos.guardado(apolice[nome]), noPdf: aviso[nome] }
-                 end
-               end
-    { caso: aviso['caso'], segurado: aviso['segurado'], mudancas: mudancas }
+    nomes_diferentes?(nomes[:antes], nomes[:noPdf]) ? [nomes] : []
+  end
+
+  def self.os_campos(apolice, aviso)
+    diferentes(apolice, aviso).map do |nome|
+      { campo: Carteira::ItemLido::DA_TELA.key(nome), antes: Carteira::Campos.guardado(apolice[nome]), noPdf: aviso[nome] }
+    end
   end
 
   def self.nomes_diferentes?(*nomes)
     chaves = nomes.map { |nome| Carteira::Chave.seguradora(nome) }
     chaves.none?(&:empty?) && chaves.uniq.many?
   end
+  private_class_method :os_nomes, :os_campos
 
   # lidos: { nome do leitor => valor na forma do banco }.
   def initialize(apolice, lidos, olhar_segurado: true)

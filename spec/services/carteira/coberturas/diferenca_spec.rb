@@ -146,7 +146,7 @@ RSpec.describe Carteira::Coberturas::Diferenca do
   describe 'como a tela lê' do
     it 'só o que mudou, com o cadastro e o PDF' do
       expect(described_class.na_tela(apolice, aviso(numero: 'EX-000999', fim_vigencia: '2026-12-20'))).to eq(
-        caso: 'igual', segurado: 'MARINA SOUZA EXEMPLO',
+        caso: 'igual', segurado: 'MARINA SOUZA EXEMPLO', soODocumento: false,
         mudancas: [{ campo: 'numero', antes: 'EX-000111', noPdf: 'EX-000999' }, { campo: 'termina', antes: '2026-12-16', noPdf: '2026-12-20' }]
       )
     end
@@ -154,10 +154,22 @@ RSpec.describe Carteira::Coberturas::Diferenca do
     it 'no segurado que é outro, os dois nomes; no que não é apólice, nada' do
       outro = aviso(segurado_documento: '100.200.300-88', segurado_nome: 'Caio Exemplo')
 
-      expect(described_class.na_tela(apolice, outro)[:mudancas]).to eq(
-        [{ campo: 'segurado', antes: 'Marina Souza Exemplo', noPdf: 'Caio Exemplo' }]
+      expect(described_class.na_tela(apolice, outro)).to eq(
+        caso: 'outro', segurado: 'Caio Exemplo', soODocumento: false,
+        mudancas: [{ campo: 'segurado', antes: 'Marina Souza Exemplo', noPdf: 'Caio Exemplo' }]
       )
-      expect(described_class.na_tela(apolice, { 'caso' => 'nao_e_apolice' })).to eq(caso: 'nao_e_apolice', segurado: nil, mudancas: [])
+      expect(described_class.na_tela(apolice, { 'caso' => 'nao_e_apolice' })).to eq(
+        caso: 'nao_e_apolice', segurado: nil, soODocumento: false, mudancas: []
+      )
+    end
+
+    it 'com o mesmo nome, ou sem nome no PDF, diz que só o documento é outro, sem o número dele' do
+      ['MARINA SOUZA EXEMPLO', nil].each do |nome|
+        na_tela = described_class.na_tela(apolice, aviso(segurado_documento: '100.200.300-88', segurado_nome: nome))
+
+        expect(na_tela).to eq(caso: 'outro', segurado: nome, soODocumento: true, mudancas: [])
+        expect(na_tela.to_json).not_to include('100.200.300-88', '10020030088', '12345678909')
+      end
     end
   end
 end

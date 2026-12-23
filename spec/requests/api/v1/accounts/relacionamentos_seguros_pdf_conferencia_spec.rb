@@ -44,7 +44,7 @@ RSpec.describe 'Carteira de seguros: PDF para conferir', type: :request do
 
   it 'a gaveta e a lista trazem o caso e o que muda, com o cadastro e o PDF' do
     versao = Carteira::Pdf::Conferencia.versao(seguro, Carteira::Pdf::Conferencia.aviso(seguro))
-    esperado = { 'versao' => versao, 'caso' => 'igual', 'segurado' => 'Marina Exemplo',
+    esperado = { 'versao' => versao, 'caso' => 'igual', 'segurado' => 'Marina Exemplo', 'soODocumento' => false,
                  'mudancas' => [{ 'campo' => 'numero', 'antes' => 'EX-000111', 'noPdf' => 'EX-000999' }] }
 
     expect(ler("/#{seguro.id}")['pdfParaConferir']).to eq(esperado)
