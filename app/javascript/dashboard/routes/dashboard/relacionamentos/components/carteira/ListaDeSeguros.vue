@@ -99,7 +99,7 @@ const {
   temporario: grupoTemporario(grupoInicial)?.id ?? '',
 });
 const { apolice, abrir, fechar } = useApoliceNaUrl();
-const fila = useFilaDePdfs({ lista, apolice, abrir, fechar });
+const fila = useFilaDePdfs({ lista, abrir, fechar });
 const verGrupo = grupo =>
   grupo === GRUPO_PDF_PARA_CONFERIR
     ? fila.conferir()

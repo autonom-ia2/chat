@@ -1,37 +1,46 @@
 // #4066 — a fila dos PDFs para conferir, na aba Seguros: "Conferir" abre o
-// primeiro, na ordem da lista, e "Conferir o próximo" anda até acabar. Quem abre
+// primeiro, na ordem da lista, e "Conferir o próximo" anda até acabar: cada
+// seguro é oferecido uma vez, resolvido ou não. "Conferir" e abrir pela linha
+// começam outra passada. Quem abre
 // um seguro pelo grupo "PDF para conferir" também está na fila; por outro grupo,
 // não (o rodapé da gaveta muda, carteira/rodapeDoSeguro.js).
 //   lista: o estado da lista (lista/useLista.js)
-//   apolice, abrir, fechar: o seguro aberto (carteira/useApoliceNaUrl.js)
+//   abrir, fechar: o seguro aberto (carteira/useApoliceNaUrl.js)
 import { computed, ref } from 'vue';
 import { FILTROS_DE_SEGUROS_VAZIOS } from '../fonte/carteiraFonte';
 import { GRUPO_PDF_PARA_CONFERIR } from '../fonte/gruposDeSeguros';
 
-export const useFilaDePdfs = ({ lista, apolice, abrir, fechar }) => {
+export const useFilaDePdfs = ({ lista, abrir, fechar }) => {
   const naFila = ref(false);
-  // Onde o seguro aberto estava entre os que esperam: resolvido, ele sai da
-  // lista, e o próximo é quem ficou no lugar dele.
-  const posicao = ref(0);
-  // O seguro que virou apólice nova: pode ainda estar na lista por um instante.
-  const renovado = ref(null);
+  // Os que já abriram nesta passada, e os que estavam acima do aberto na lista:
+  // resolvido, ele sai dela, e a conta por posição se perderia.
+  const vistos = ref([]);
+  const acima = ref([]);
 
   const noGrupo = () => lista.grupo.value === GRUPO_PDF_PARA_CONFERIR;
   const esperando = computed(() =>
     lista.itens.value.filter(seguro => seguro.pdfParaConferir)
   );
+  // Primeiro os de baixo, depois os de cima.
   const proximo = computed(() => {
-    const outros = esperando.value.filter(
-      ({ id }) => id !== apolice.value && id !== renovado.value
+    const faltam = esperando.value.filter(
+      ({ id }) => !vistos.value.includes(id)
     );
-    return outros[posicao.value] ?? outros[0] ?? null;
+    return (
+      faltam.find(({ id }) => !acima.value.includes(id)) ?? faltam[0] ?? null
+    );
   });
 
   const abrirNaFila = id => {
+    const ids = esperando.value.map(seguro => seguro.id);
+    acima.value = ids.slice(0, Math.max(ids.indexOf(id), 0));
+    vistos.value = [...vistos.value, id];
     naFila.value = true;
-    renovado.value = null;
-    posicao.value = esperando.value.findIndex(seguro => seguro.id === id);
     abrir(id);
+  };
+  const comecar = id => {
+    vistos.value = [];
+    abrirNaFila(id);
   };
 
   // "Conferir", do topo: fala da carteira inteira, então limpa a busca e os
@@ -44,7 +53,7 @@ export const useFilaDePdfs = ({ lista, apolice, abrir, fechar }) => {
     });
     if (lista.erro.value || !noGrupo()) return;
     const [primeiro] = esperando.value;
-    if (primeiro) abrirNaFila(primeiro.id);
+    if (primeiro) comecar(primeiro.id);
     else lista.atualizar();
   };
 
@@ -55,17 +64,14 @@ export const useFilaDePdfs = ({ lista, apolice, abrir, fechar }) => {
     conferirProximo: () => abrirNaFila(proximo.value.id),
     abrirDaLinha: id => {
       if (noGrupo()) {
-        abrirNaFila(id);
+        comecar(id);
         return;
       }
       naFila.value = false;
       abrir(id);
     },
     // A apólice nova entra no lugar da que renovou, sem sair da fila.
-    abrirApoliceNova: id => {
-      renovado.value = apolice.value;
-      abrir(id);
-    },
+    abrirApoliceNova: abrir,
     fechar: () => {
       naFila.value = false;
       fechar();

@@ -38,7 +38,9 @@
 // que está no PDF" vai para dentro do aviso (`usarNoAviso`). Conferido, quem
 // está na fila e ainda tem outro (`temProximo`) ganha "Conferir o próximo". Quem
 // não pode guardar a apólice nova (`semPermissao`) também: não há o que tentar
-// de novo ali.
+// de novo ali. E ninguém fica preso num PDF que não resolve agora: "Conferir o
+// próximo" fica ao lado do azul quando só trocar o PDF resolve, e no começo do
+// "⋯" nos outros casos.
 import {
   diasParaTerminar,
   estaValendo,
@@ -184,6 +186,7 @@ const DO_DIA = [
 ];
 // A ordem do "⋯" enquanto a pessoa confere os PDFs.
 const ORDEM_DO_MENU = [
+  DO_RODAPE.CONFERIR_PROXIMO,
   ...DO_DIA,
   DO_RODAPE.VER_PDF,
   DO_RODAPE.GUARDAR_PDF,
@@ -215,7 +218,10 @@ const BOTOES_DE_CONFERIR = {
 // Só nestes o cadastro pode ficar como está.
 const DEIXA_MANTER = [CASOS.IGUAL, CASOS.RENOVACAO];
 
-const rodapeDeConferir = (deSempre, caso, naFila) => {
+const rodapeDeConferir = (
+  deSempre,
+  { caso, naFila, vaiAoProximo, semPermissao }
+) => {
   const manter = DEIXA_MANTER.includes(caso)
     ? [DO_RODAPE.MANTER_O_CADASTRO]
     : [];
@@ -226,14 +232,17 @@ const rodapeDeConferir = (deSempre, caso, naFila) => {
       usarNoAviso: true,
     };
   }
-  const [azul, secundario] = BOTOES_DE_CONFERIR[caso];
+  const proximo = vaiAoProximo ? DO_RODAPE.CONFERIR_PROXIMO : null;
+  const [doCaso, aoLado] = BOTOES_DE_CONFERIR[caso];
+  const azul = (semPermissao && proximo) || doCaso;
+  const secundario = aoLado ?? proximo;
   // "Ver PDF" fica no aviso. No PDF da renovação, o azul já guarda a nova.
-  const fora = [azul, secundario, DO_RODAPE.VER_PDF];
+  const fora = [doCaso, azul, secundario, DO_RODAPE.VER_PDF];
   if (caso === CASOS.RENOVACAO) fora.push(DO_RODAPE.GUARDAR_APOLICE_NOVA);
   return {
     azul,
     secundario,
-    menu: noMenu([...tudoDe(deSempre), ...manter], fora),
+    menu: noMenu([proximo, ...tudoDe(deSempre), ...manter], fora),
   };
 };
 
@@ -262,10 +271,12 @@ export const rodapeDoSeguro = (
   if (opcoes.podeEditar === false) return deSempre;
   const vaiAoProximo = naFila && temProximo;
   if (caso) {
-    const deConferir = rodapeDeConferir(deSempre, caso, naFila);
-    return semPermissao && vaiAoProximo
-      ? { ...deConferir, azul: DO_RODAPE.CONFERIR_PROXIMO }
-      : deConferir;
+    return rodapeDeConferir(deSempre, {
+      caso,
+      naFila,
+      vaiAoProximo,
+      semPermissao,
+    });
   }
   return vaiAoProximo ? rodapeDoProximo(deSempre) : deSempre;
 };
