@@ -37,6 +37,8 @@ class Autonomia::Guide::Conversa < ApplicationRecord
   # respondeu, na ordem em que ela escreveu e antes da resposta: é assim que o modelo entende que a resposta já
   # cuidou dela. Junta cujo turno ficou fora da janela entra sozinha, como fala da pessoa.
   #
+  # A resposta dada com um acesso que a pessoa não tem mais fica fora; a pergunta dela, não (`AcessoDoTurno`).
+  #
   # `exceto`: o pedido que vai ser respondido agora fica fora, com as mensagens juntas a ele — elas são a pergunta.
   def historico(limite: ::Autonomia::Guide::Chat::MAX_HISTORY, exceto: nil)
     recentes = turnos.reorder(created_at: :desc, id: :desc).limit(limite)
@@ -50,9 +52,11 @@ class Autonomia::Guide::Conversa < ApplicationRecord
     { 'id' => id, 'titulo' => titulo, 'atualizada_em' => updated_at.iso8601 }
   end
 
+  # O painel segue o acesso de hoje: o turno respondido com um acesso perdido não aparece. O turno sem marca, de antes
+  # dela existir, continua na tela.
   def para_tela
     { 'id' => id, 'titulo' => titulo, 'atualizada_em' => updated_at.iso8601,
-      'turnos' => turnos.includes(:execucao).map(&:para_tela) }
+      'turnos' => turnos_na_tela.map(&:para_tela) }
   end
 
   private
@@ -73,10 +77,25 @@ class Autonomia::Guide::Conversa < ApplicationRecord
     falas + mensagens_de(turno).drop(1)
   end
 
+  def turnos_na_tela
+    todos = turnos.includes(:execucao).to_a
+    fora = todos.reject { |turno| acesso.sem_marca?(turno) || acesso.cabe?(turno) }.map(&:pedido_id)
+    todos.reject { |turno| fora.include?(turno.pedido_id) || fora.include?(turno.junto_de) }
+  end
+
+  # O acesso de hoje de quem é dono da conversa.
+  def acesso
+    @acesso ||= ::Autonomia::Guide::AcessoDoTurno.new(account.account_users.find_by(user_id: user_id))
+  end
+
   # O Guia que só disse por que não respondeu (`Registro#sem_resposta`) fica sem fala: resolvido o motivo, a frase faria o
   # modelo achar que a IA da conta continua sem crédito.
   def mensagens_de(turno)
     sem_resposta = turno.diagnostico.is_a?(Hash) && turno.diagnostico['sem_resposta'].present?
-    sem_resposta ? turno.mensagens.first(1) : turno.mensagens
+    return turno.mensagens.first(1) if sem_resposta
+    return turno.mensagens if acesso.cabe?(turno)
+    return acesso.recebe_avisos? ? turno.mensagens : [] if turno.aviso_id
+
+    turno.mensagens.first(1)
   end
 end

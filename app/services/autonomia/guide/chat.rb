@@ -65,6 +65,8 @@ module Autonomia
       def perform
         return unavailable if @message.strip.blank?
 
+        @registro&.acesso = ::Autonomia::Guide::AcessoDoTurno.new(@account_user).marca
+
         # O Guia nasce sozinho em conta elegível. Na primeira pergunta o manual é preparado aqui mesmo, em segundos: esta
         # classe roda num job, e a pessoa recebe a resposta em vez de um "tente de novo".
         agent = medir(:agente) { ::Autonomia::Guide::Seed.ready_agent_for(@account) || preparar_agora }

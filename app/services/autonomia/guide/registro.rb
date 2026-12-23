@@ -24,6 +24,8 @@ class Autonomia::Guide::Registro
   MAX_TITULO = 120
 
   attr_reader :chamadas
+  # #4082 — com que acesso a pessoa perguntou (`AcessoDoTurno#marca`): decide se a resposta ainda pode voltar a ela.
+  attr_writer :acesso
 
   # `enfileirado_em` (#4082): quando o pedido entrou na fila, para o tempo de espera (`Tempos`).
   def initialize(enfileirado_em: nil)
@@ -107,13 +109,15 @@ class Autonomia::Guide::Registro
     ultimo = @custos.last || {}
     { 'modelo' => ultimo[:model], 'effort' => ultimo[:effort], 'rodadas' => @custos.size, 'ms' => @ms,
       'custo_usd' => @custos.sum { |item| item[:cost].to_f }.round(6), 'tokens' => tokens,
-      'chamadas' => @chamadas, **@decisoes, **({ 'tela' => @tela } if @tela).to_h,
-      **({ 'numeros_sem_fonte' => @numeros_sem_fonte } if @numeros_sem_fonte).to_h, 'tempos' => @tempos.to_h,
-      **({ 'contexto' => @contexto } if @contexto).to_h, **({ 'sem_resposta' => @sem_resposta } if @sem_resposta).to_h,
-      'erro' => erro }
+      'chamadas' => @chamadas, **@decisoes, 'tempos' => @tempos.to_h, **so_quando_houver, 'erro' => erro }
   end
 
   private
+
+  def so_quando_houver
+    { 'tela' => @tela, 'numeros_sem_fonte' => @numeros_sem_fonte, 'contexto' => @contexto, 'sem_resposta' => @sem_resposta,
+      ::Autonomia::Guide::AcessoDoTurno::CHAVE => @acesso.presence }.select { |_chave, valor| valor }
+  end
 
   def custo(payload)
     @custos << payload.slice(:model, :effort, :cost, :tokens)
