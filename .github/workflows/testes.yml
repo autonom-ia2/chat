@@ -195,6 +195,9 @@ jobs:
       - name: Testar o instalador do apt
         run: python3 .github/scripts/test_apt_install.py
 
+      - name: Testar o limpador de máquinas e a zona da green
+        run: python3 .github/scripts/test_ebs_guard.py
+
       - name: Testar o planejador
         run: |
           python3 .github/scripts/test_rspec_plan.py
