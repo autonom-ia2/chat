@@ -120,6 +120,21 @@ class Autonomia::Guide::Turno < ApplicationRecord
     end
   end
 
+  def pendente? = status == PENDENTE
+
+  # O Guia já tinha respondido (ou desistido) quando o processo caiu: a resposta guardada é a que a tela recebe, sem
+  # perguntar ao modelo de novo (`ChatJob`).
+  def respondido? = [PRONTO, RETIDO, FALHOU].include?(status)
+
+  def resultado
+    feita = execucao_para_tela
+    ::Autonomia::Guide::Chat::Result.new(
+      text: resposta, navigation: navegacoes.first, navigations: navegacoes, artigo: artigos.first, artigos: artigos,
+      acao: acao, execucao: feita, tarefa: tarefa_para_tela, graficos: graficos, revisao: revisao_para_tela,
+      available: status != FALHOU, retido: (true if status == RETIDO), escalate: false
+    )
+  end
+
   # A ida e a volta deste turno, no formato do histórico do Guia. O aviso (#935) não tem pergunta, e o
   # Guia lê o número dele para achar o sinal em `autonomia/avisos`.
   def mensagens

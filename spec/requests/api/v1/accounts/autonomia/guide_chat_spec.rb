@@ -161,6 +161,14 @@ RSpec.describe 'Guia da Plataforma — pergunta em segundo plano', type: :reques
       expect { junto(admin, pedido, nil) }.to have_enqueued_job(Autonomia::Guide::ChatJob)
     end
 
+    # #4083 — a segunda aba não sabe que o Guia está trabalhando nesta conversa, e não manda `junto_de`.
+    it 'de outra aba, sem dizer o pedido, entra no trabalho em curso', :aggregate_failures do
+      pedido, conversa_id = primeira_pergunta
+
+      expect { junto(admin, nil, conversa_id) }.not_to have_enqueued_job(Autonomia::Guide::ChatJob)
+      expect(response.parsed_body['junto_de']).to eq(pedido)
+    end
+
     # Revisão do #3144: trava ocupada não pode pôr um segundo Guia na conversa. A tela diz que não deu.
     it 'trava ocupada: não abre outro Guia e o turno termina em falha', :aggregate_failures do
       pedido, conversa_id = primeira_pergunta
@@ -169,6 +177,40 @@ RSpec.describe 'Guia da Plataforma — pergunta em segundo plano', type: :reques
       expect { junto(admin, pedido, conversa_id) }.not_to have_enqueued_job(Autonomia::Guide::ChatJob)
       expect(response).to have_http_status(:service_unavailable)
       expect(Autonomia::Guide::Turno.where(status: 'failed').pluck(:pergunta)).to eq(['pensei melhor, pare'])
+    end
+  end
+
+  # #4083 — a internet caiu e a tela não soube se a pergunta chegou: manda outra vez, com o mesmo id.
+  describe 'a mesma pergunta mandada de novo' do
+    let(:id_da_tela) { SecureRandom.uuid }
+
+    def mandar(user = admin, id = id_da_tela)
+      post rota, params: { message: 'quantos funis?', route_context: 'home', pedido_id: id }, headers: user.create_new_auth_token, as: :json
+      response.parsed_body
+    end
+
+    it 'é um pedido, um turno e uma conversa só', :aggregate_failures do
+      primeira = segunda = nil
+      expect do
+        primeira = mandar
+        segunda = mandar
+      end.to have_enqueued_job(Autonomia::Guide::ChatJob).once
+
+      expect(primeira['id']).to eq(id_da_tela)
+      expect(segunda).to eq(primeira)
+      expect(Autonomia::Guide::Conversa.where(user: admin).sole.turnos.count).to eq(1)
+    end
+
+    it 'a ida que parou antes da fila termina na segunda' do
+      mandar
+      Redis::Alfred.delete("#{Autonomia::Guide::Pedido::PREFIXO}#{id_da_tela}")
+
+      expect { mandar }.to have_enqueued_job(Autonomia::Guide::ChatJob).with(id_da_tela, anything)
+    end
+
+    it 'id que não é id: o servidor sorteia', :aggregate_failures do
+      expect(mandar(admin, 'qualquer coisa')['id']).to be_present
+      expect(response).to have_http_status(:accepted)
     end
   end
 end

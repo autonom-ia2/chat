@@ -32,6 +32,7 @@ class Autonomia::Guide::Pedido
 
   # O nome de uma ferramenta ou de um recurso cabe com folga; o teto só impede gravar lixo grande no Redis.
   MAX_ETAPA = 60
+  FOLGA_DA_RODADA = 100
   # A trava entre a mensagem que chega e o fim do turno dura o tempo de mexer em duas chaves do Redis.
   TEMPO_DA_TRAVA = 10
   TENTATIVAS_DA_TRAVA = 20
@@ -91,6 +92,15 @@ class Autonomia::Guide::Pedido
       esvaziar { Redis::Alfred.rpop(chave_das_lidas(id)) }
     end
 
+    # O pedido foi retomado (`Retomada`): o que o Guia tinha lido na tentativa que caiu volta para a frente da fila, na
+    # ordem, para ele ler de novo.
+    def devolver_lidas(id)
+      while (bruta = Redis::Alfred.with { |redis| redis.lpop(chave_das_lidas(id)) })
+        Redis::Alfred.with { |redis| redis.rpush(chave_das_juntas(id), bruta) }
+      end
+      Redis::Alfred.expire(chave_das_juntas(id), VALIDADE.to_i)
+    end
+
     # O fim do turno e a mensagem que chega disputam a mesma fila: sem a trava, uma mensagem gravada entre a última
     # leitura do Guia e o "pronto" do pedido ficaria esquecida. Quem chega com a trava ocupada espera um instante.
     def com_trava(id)
@@ -114,6 +124,22 @@ class Autonomia::Guide::Pedido
       Redis::Alfred.set(chave_do_andamento(id), andamento.to_json, ex: VALIDADE.to_i)
     rescue Redis::BaseError => e
       Rails.logger.warn("[autonomia][guide][pedido] andamento pedido=#{id} #{e.class}")
+    end
+
+    # A rodada em que o andamento parou. A tela ignora rodada menor que a que já viu, então o pedido retomado continua
+    # dela, com folga para as que saíram pelo cabo sem ficar guardadas. Pedido novo começa do zero.
+    def rodada_de_partida(id)
+      guardada = JSON.parse(Redis::Alfred.get(chave_do_andamento(id)).presence || '{}')['rodada']
+      guardada ? guardada + FOLGA_DA_RODADA : 0
+    rescue Redis::BaseError
+      0
+    end
+
+    def existe?(id) = Redis::Alfred.exists?(chave(id))
+
+    def encerrado?(id)
+      pedido = carregar(id)
+      pedido.present? && pedido['status'] != PENDENTE
     end
 
     def concluir(id, resultado)
@@ -194,6 +220,7 @@ class Autonomia::Guide::Pedido
       return if pedido.nil?
 
       gravar(id, yield(pedido))
+      ::Autonomia::Guide::Retomada.esquecer(id)
       ::Autonomia::Guide::AoVivo.avisar_fim(id, pedido)
     end
   end

@@ -6,6 +6,8 @@
 # turno, anotado em `Autonomia::Guide::Execucao`; o que não tem volta ele propõe, e só `executar_acao`
 # grava, depois do clique em confirmar na tela.
 class Api::V1::Accounts::Autonomia::GuideController < Api::V1::Accounts::BaseController
+  include ::Autonomia::AbrePerguntaAoGuia
+
   before_action :ensure_guide_enabled
 
   # #572 — a pergunta NÃO é respondida aqui. Esta ação abre o pedido, põe o
@@ -18,19 +20,25 @@ class Api::V1::Accounts::Autonomia::GuideController < Api::V1::Accounts::BaseCon
   #
   # #861 — a pergunta entra numa conversa guardada. Sem `conversa_id`, abre uma
   # nova; com o id de uma conversa de outra pessoa, responde 404.
+  #
+  # #4083 — a tela pode mandar o `pedido_id` que ela mesma sorteou. Se a internet cair sem ela saber se a pergunta
+  # chegou, ela manda outra vez com o mesmo id, e o Guia responde uma vez só.
   def chat
     # #935 — a primeira pergunta de um administrador planta as vigias padrão da conta (escrita só em POST).
     ::Autonomia::Guide::VigiasPadrao.plantar(Current.account, Current.account_user)
-    conversa = conversa_do_pedido
-    return head :not_found if conversa.nil?
+    repetida = pergunta_repetida
+    return receber_de_novo(repetida) if repetida
 
-    historico = historico_de(conversa)
-    pedido = SecureRandom.uuid
-    # O turno nasce antes do encaminhamento: se a mensagem entrar no trabalho em curso, ele fica junto daquele pedido
-    # (`Turno.juntar`).
-    ::Autonomia::Guide::Turno.abrir(conversa: conversa, pedido_id: pedido, pergunta: params[:message],
-                                    tela: params[:route_context], anexos: params[:anexos])
-    encaminhar(pedido, conversa, historico)
+    turno, historico = abrir_turno
+    return head :not_found if turno.nil?
+
+    encaminhar(turno.pedido_id, turno.conversa, historico)
+  rescue ActiveRecord::RecordInvalid, ActiveRecord::RecordNotUnique
+    # As duas idas chegaram juntas, e a outra abriu o turno primeiro.
+    repetida = pergunta_repetida
+    raise if repetida.nil?
+
+    aceitar(repetida.pedido_id, repetida.conversa, repetida.junto_de)
   end
 
   # O estado do pedido e, quando pronto, a resposta — com os mesmos campos que a
@@ -181,18 +189,6 @@ class Api::V1::Accounts::Autonomia::GuideController < Api::V1::Accounts::BaseCon
       "[autonomia][guide][acao] account=#{Current.account.id} user=#{Current.user.id} " \
       "acao=#{params[:acao]} ok=#{resultado.ok} registro=#{resultado.registro}"
     )
-  end
-
-  # O trabalho em curso (a mensagem do meio) ou um Guia novo (`Encaminhamento`). Não deu para saber qual: o turno
-  # termina em falha — ao reabrir, a conversa mostra o "Tentar de novo" — e a tela diz que não deu.
-  def encaminhar(pedido, conversa, historico)
-    junto_de = ::Autonomia::Guide::Encaminhamento.encaminhar(pedido, conversa: conversa, junto_de: params[:junto_de].to_s,
-                                                                     pergunta: pergunta(historico))
-    render json: { id: pedido, status: ::Autonomia::Guide::Pedido::PENDENTE, conversa_id: conversa.id,
-                   junto_de: junto_de }.compact, status: :accepted
-  rescue ::Autonomia::Guide::Encaminhamento::Ocupado, Redis::BaseError => e
-    ::Autonomia::Guide::Turno.falhar(pedido, ::Autonomia::Guide::Registro.new.diagnostico(erro: e.class.name))
-    head :service_unavailable
   end
 
   # Quem perguntou, o quê, o histórico, a tela e o idioma: tudo o que o job precisa, serializável.

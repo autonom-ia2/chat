@@ -148,7 +148,7 @@ module Autonomia
         ctx = ::Autonomia::Guide::Cabecalho.call(account: @account, role: @account_user&.role.presence || 'agent',
                                                  route_context: @route_context, route_params: @route_params,
                                                  account_user: @account_user)
-        ::Autonomia::Guide::PerguntaMontada.call("#{ctx}#{bloco_tela}#{catalogos}#{bloco_memoria}#{bloco_revisao}#{diagnostic_block(diagnostics)}", @message)
+        ::Autonomia::Guide::PerguntaMontada.call("#{ctx}#{contexto.bloco_da_retomada}#{bloco_tela}#{catalogos}#{bloco_memoria}#{bloco_revisao}#{diagnostic_block(diagnostics)}", @message)
       end
 
       # #3158 (B8b) — a revisão de conversas desta pessoa que ainda está lendo (#3143).

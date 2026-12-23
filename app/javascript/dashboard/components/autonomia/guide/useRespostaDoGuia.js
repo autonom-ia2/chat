@@ -378,10 +378,14 @@ export function useRespostaDoGuia({
     if (pedido.conversa_id && store.pendenteAtivo(chave)) {
       store.definirConversa(pedido.conversa_id);
     }
-    store.registrarPedidoPendente(chave, pedido.id, message);
+    // O Guia já trabalhava nesta conversa, em outra aba (#4083): ele responde às
+    // duas mensagens de uma vez, no pedido que estava em curso.
+    if (pedido.junto_de) store.marcarJunto(registro?.id, pedido.id);
+    const id = pedido.junto_de || pedido.id;
+    store.registrarPedidoPendente(chave, id, message);
     if (!aindaInteressa(requestAccount, requestId)) return;
     await acompanharResposta({
-      id: pedido.id,
+      id,
       chave,
       requestAccount,
       requestId,

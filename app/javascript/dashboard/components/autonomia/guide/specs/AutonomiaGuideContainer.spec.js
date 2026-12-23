@@ -2093,6 +2093,28 @@ describe('AutonomiaGuideContainer — nunca no escuro', () => {
     ]);
   });
 
+  // #4083 — esta aba não sabia que o Guia trabalhava em outra: a pergunta entrou
+  // no pedido de lá, e a resposta dele aparece aqui também.
+  it('a pergunta que entrou no trabalho de outra aba recebe a resposta dele', async () => {
+    AutonomiaGuideAPI.chat.mockResolvedValueOnce({
+      data: { id: 'pedido-2', status: 'pending', junto_de: 'pedido-1' },
+    });
+    AutonomiaGuideAPI.resposta.mockResolvedValue({
+      data: { status: 'done', available: true, text: 'Você tem 3 funis.' },
+    });
+    wrapper = mountGuide();
+
+    await perguntar(wrapper, 'quantos funis?');
+    await esperarUmaBusca();
+    await flushPromises();
+
+    expect(AutonomiaGuideAPI.resposta).toHaveBeenCalledWith('pedido-1');
+    expect(conteudos()).toEqual([
+      ['user', 'quantos funis?'],
+      ['assistant', 'Você tem 3 funis.'],
+    ]);
+  });
+
   // A mensagem chegou depois da última rodada: a resposta do pedido fica antes
   // dela, e a tela segue esperando a pergunta seguinte.
   it('mensagem que chegou depois da última rodada vira a pergunta seguinte', async () => {

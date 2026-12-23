@@ -16,16 +16,28 @@ module Autonomia::Guide::Encaminhamento
   # A conversa é de quem perguntou, na conta dele (`Conversa.de`): é dela que sai o dono do pedido.
   # -> o pedido em curso que vai ler a mensagem, ou nil quando ela abriu um pedido próprio.
   def encaminhar(pedido, conversa:, junto_de:, pergunta:)
-    return junto_de if junto?(pedido, conversa, junto_de, pergunta['mensagem'])
+    candidatos(conversa, junto_de, pedido, pergunta).each do |em_curso|
+      return em_curso if junto?(pedido, conversa, em_curso, pergunta['mensagem'])
+    end
 
     ::Autonomia::Guide::Pedido.abrir(account: conversa.account, user: conversa.user, id: pedido)
-    ::Autonomia::Guide::ChatJob.perform_later(pedido, pergunta)
+    ::Autonomia::Guide::ChatJob.enfileirar(pedido, pergunta)
     nil
+  end
+
+  # #4083 — a outra aba não sabe que o Guia está trabalhando nesta conversa, então o pedido em curso também sai do
+  # banco: dois Guias ao mesmo tempo fariam a mesma coisa duas vezes. Com anexo, a pergunta segue sozinha: o Guia só lê
+  # arquivo no começo do turno.
+  def candidatos(conversa, junto_de, pedido, pergunta)
+    return [junto_de].compact_blank if pergunta['arquivos'].present?
+
+    em_curso = conversa.turnos.where(status: ::Autonomia::Guide::Turno::PENDENTE).where.not(pedido_id: pedido)
+                       .where(created_at: ::Autonomia::Guide::Pedido::VALIDADE.ago..).last
+    [junto_de, em_curso&.pedido_id].compact_blank.uniq
   end
 
   # Só o pedido da MESMA conversa: a mensagem de uma conversa não pode ser respondida dentro de outra.
   def junto?(pedido, conversa, junto_de, mensagem)
-    return false if junto_de.blank?
     return false unless ::Autonomia::Guide::Turno.exists?(pedido_id: junto_de, conversation_id: conversa.id)
 
     ::Autonomia::Guide::Pedido.acrescentar(junto_de, account: conversa.account, user: conversa.user, nova: pedido,

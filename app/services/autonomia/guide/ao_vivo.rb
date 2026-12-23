@@ -42,7 +42,7 @@ class Autonomia::Guide::AoVivo
     @token = user&.pubsub_token
     @fixos = { 'account_id' => account.id, 'pedido_id' => pedido_id }
     @registro = registro
-    @rodada = 0
+    @rodada = ::Autonomia::Guide::Pedido.rodada_de_partida(pedido_id)
     recomecar
   end
 

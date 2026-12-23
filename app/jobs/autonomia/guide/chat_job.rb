@@ -13,6 +13,9 @@
 # `Diario.gravando` toda escrita vira mudança do Guia, e o desfazer levaria junto
 # o próprio registro.
 class Autonomia::Guide::ChatJob < ApplicationJob
+  # As tentativas ou o tempo de recomeçar acabaram: a pessoa recebe o aviso, com o que o Guia já tinha feito.
+  class Esgotado < StandardError; end
+
   queue_as :medium
 
   attr_reader :registro
@@ -33,7 +36,28 @@ class Autonomia::Guide::ChatJob < ApplicationJob
   # que a pessoa estava e o idioma dela. O idioma vem da requisição: a frase do
   # botão de confirmar e o aviso de que apagar não tem volta saem do I18n, e o
   # job não herda o idioma de ninguém.
+  #
+  # #4083 — um pedido anda uma vez de cada vez (`Retomada.com_vez`). O job que volta depois de um deploy continua dele: o
+  # que já foi feito não se repete, e a resposta que já tinha saído é a que vale.
   def perform(pedido_id, pergunta)
+    ::Autonomia::Guide::Retomada.com_vez(pedido_id) do |tentativa|
+      next ::Autonomia::Guide::Retomada.esquecer(pedido_id) if ::Autonomia::Guide::Pedido.encerrado?(pedido_id)
+      next if entregar_a_guardada(pedido_id, pergunta)
+
+      retomar(pedido_id, tentativa) if tentativa > 1
+      atender(pedido_id, pergunta)
+    end
+  end
+
+  # A pergunta fica guardada antes de ir para a fila: é dela que o vigia recomeça se o job se perder.
+  def self.enfileirar(pedido_id, pergunta)
+    ::Autonomia::Guide::Retomada.guardar(pedido_id, pergunta)
+    perform_later(pedido_id, pergunta)
+  end
+
+  private
+
+  def atender(pedido_id, pergunta)
     @registro = ::Autonomia::Guide::Registro.new(enfileirado_em: enqueued_at)
     account = Account.find_by(id: pergunta['account_id'])
     user = User.find_by(id: pergunta['user_id'])
@@ -45,10 +69,29 @@ class Autonomia::Guide::ChatJob < ApplicationJob
     # Daqui em diante a resposta existe: um erro no fim do turno não pode reescrevê-la como falha.
     @resultado = resultado
     ::Autonomia::Guide::Turno.concluir(pedido_id, resultado.to_h, diagnostico_de(resultado))
-    encerrar(pedido_id, pergunta, respondeu: respondeu?(resultado)) { |seguinte| fechar(pedido_id, seguinte) }
+    entregar(pedido_id, pergunta)
   end
 
-  private
+  def entregar(pedido_id, pergunta)
+    encerrar(pedido_id, pergunta, respondeu: respondeu?(@resultado)) { |seguinte| fechar(pedido_id, seguinte) }
+  end
+
+  # O processo caiu depois de gravar a resposta e antes de avisar a tela. -> se havia resposta guardada.
+  def entregar_a_guardada(pedido_id, pergunta)
+    turno = ::Autonomia::Guide::Turno.find_by(pedido_id: pedido_id)
+    return false unless turno&.respondido?
+
+    @resultado = turno.resultado
+    entregar(pedido_id, pergunta)
+    true
+  end
+
+  def retomar(pedido_id, tentativa)
+    raise Esgotado unless ::Autonomia::Guide::Retomada.da_tempo?(pedido_id, tentativa)
+
+    Rails.logger.info("[autonomia][guide][chat_job] retomado pedido=#{pedido_id} tentativa=#{tentativa}")
+    ::Autonomia::Guide::Pedido.devolver_lidas(pedido_id)
+  end
 
   def falhou(error)
     pedido_id, pergunta = arguments
@@ -75,18 +118,19 @@ class Autonomia::Guide::ChatJob < ApplicationJob
   # O pedido sai com a resposta do Guia quando ela existe — mesmo que o fim do turno tenha dado erro. Sair como
   # falha faria a tela oferecer "Tentar de novo" para um turno que pode já ter mexido na conta.
   def fechar(pedido_id, seguinte = {})
-    return ::Autonomia::Guide::Pedido.falhar(pedido_id, seguinte.merge('revisao' => revisao_do_turno(pedido_id)).compact) unless @resultado
+    return ::Autonomia::Guide::Pedido.falhar(pedido_id, seguinte.merge(feito_no_turno(pedido_id))) unless @resultado
 
     ::Autonomia::Guide::Pedido.concluir(pedido_id, @resultado.to_h.merge(seguinte))
   end
 
-  # A revisão de conversas que o turno começou antes de cair (#3158, B8b): a tela mostra o cartão e não oferece
-  # "Tentar de novo", que começaria outra, paga.
-  def revisao_do_turno(pedido_id)
-    ::Autonomia::Guide::Turno.find_by(pedido_id: pedido_id)&.revisao_para_tela
+  # O que o turno fez antes de cair: o que mudou na conta (#4083) e a revisão de conversas que começou (#3158, B8b). A tela
+  # mostra os cartões e não oferece "Tentar de novo", que faria tudo outra vez.
+  def feito_no_turno(pedido_id)
+    turno = ::Autonomia::Guide::Turno.find_by(pedido_id: pedido_id)
+    { 'execucao' => turno&.execucao_para_tela, 'revisao' => turno&.revisao_para_tela }.compact
   rescue StandardError => e
-    Rails.logger.warn("[autonomia][guide][chat_job] revisao do turno pedido=#{pedido_id} #{e.class}")
-    nil
+    Rails.logger.warn("[autonomia][guide][chat_job] feito no turno pedido=#{pedido_id} #{e.class}")
+    {}
   end
 
   # O Guia respondeu de fato: as mensagens que ele leu no meio do trabalho foram respondidas junto.
@@ -128,7 +172,7 @@ class Autonomia::Guide::ChatJob < ApplicationJob
       ::Autonomia::Guide::Turno.juntar(junta['id'], seguinte)
     end
     ::Autonomia::Guide::Turno.reabrir(seguinte)
-    self.class.perform_later(seguinte, pergunta_seguinte(seguinte, adiante, pergunta))
+    self.class.enfileirar(seguinte, pergunta_seguinte(seguinte, adiante, pergunta))
     { 'seguinte' => seguinte, 'tardias' => adiante.pluck('id') }
   rescue StandardError => e
     # A resposta deste pedido sai mesmo assim. A pergunta seguinte termina em falha: ao reabrir a conversa, a tela

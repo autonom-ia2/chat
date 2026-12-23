@@ -1,0 +1,184 @@
+require 'rails_helper'
+
+# O pedido ao Guia que sobrevive a um deploy no meio da resposta (#4083, 1.5).
+RSpec.describe Autonomia::Guide::Retomada do
+  let(:conta_e_admin) { create_account_and_user }
+  let(:conta) { conta_e_admin.first }
+  let(:admin) { conta_e_admin.last }
+  let(:conversa) { Autonomia::Guide::Conversa.create!(account: conta, user: admin, titulo: 'etiquetas') }
+  let(:pedido) { Autonomia::Guide::Pedido.abrir(account: conta, user: admin) }
+  let!(:turno) { Autonomia::Guide::Turno.abrir(conversa: conversa, pedido_id: pedido, pergunta: 'cria a etiqueta vip', tela: 'home') }
+  let(:pergunta) do
+    { 'account_id' => conta.id, 'user_id' => admin.id, 'mensagem' => 'cria a etiqueta vip', 'historico' => [], 'tela' => 'home',
+      'locale' => 'pt_BR' }
+  end
+
+  # O Redis de teste não volta entre os exemplos: um pedido aberto por outro exemplo não pode entrar na conta deste.
+  before do
+    Redis::Alfred.delete(described_class::ABERTOS)
+    allow(described_class).to receive(:sleep)
+  end
+
+  def guia(texto: 'Criei.', &agir)
+    allow(Autonomia::Guide::Chat).to receive(:new) do |**kwargs|
+      instance_double(Autonomia::Guide::Chat).tap do |chat|
+        allow(chat).to receive(:perform) do
+          agir&.call(kwargs)
+          Autonomia::Guide::Chat::Result.new(text: texto, available: true)
+        end
+      end
+    end
+  end
+
+  def rodar = Autonomia::Guide::ChatJob.perform_now(pedido, pergunta)
+
+  # O Sidekiq interrompe a thread com uma exceção que não é StandardError.
+  def cair_no_meio(&antes)
+    guia do |kwargs|
+      antes&.call(kwargs)
+      raise Interrupt
+    end
+    expect { rodar }.to raise_error(Interrupt)
+  end
+
+  def lido = Autonomia::Guide::Pedido.ler(pedido, account: conta, user: admin)
+
+  def contexto = Autonomia::Guide::Contexto.new(account: conta, user: admin, turno_id: turno.id, pedido_id: pedido)
+
+  def criar_etiqueta(titulo, guia: contexto)
+    guia.executar('POST labels', { caminho: {}, corpo: { title: titulo }, descricao: "Criei a etiqueta #{titulo}." })
+  end
+
+  describe 'o deploy no meio da resposta' do
+    before { described_class.guardar(pedido, pergunta) }
+
+    it 'o job que volta para a fila responde, e a tela segue esperando até lá', :aggregate_failures do
+      cair_no_meio
+      expect(lido['status']).to eq('pending')
+
+      guia(texto: 'Agora sim.')
+      rodar
+
+      expect(lido).to include('status' => 'done', 'text' => 'Agora sim.')
+      expect(turno.reload).to have_attributes(status: 'done', resposta: 'Agora sim.')
+    end
+
+    it 'o que já foi feito não se repete, e o desfazer continua um só', :aggregate_failures do
+      cair_no_meio { criar_etiqueta('vip') }
+
+      retomado = contexto
+      expect(retomado.bloco_da_retomada).to include('JÁ FEITO: Criei a etiqueta vip.')
+      expect(criar_etiqueta('vip', guia: retomado).ok).to be(true)
+      expect(criar_etiqueta('ouro', guia: retomado).ok).to be(true)
+
+      expect(conta.labels.pluck(:title)).to contain_exactly('vip', 'ouro')
+      expect(retomado.execucao).to eq(turno.reload.execucao)
+      expect(retomado.execucao.resumo['passos'].pluck('frase')).to eq(['Criei a etiqueta vip.', 'Criei a etiqueta ouro.'])
+      expect(retomado.leu?(conta.labels.find_by(title: 'vip').id)).to be(true)
+    end
+
+    it 'o passo interrompido no meio não aparece como feito, e o modelo sabe que precisa conferir', :aggregate_failures do
+      execucao = Autonomia::Guide::Execucao.abrir(account: conta, user: admin)
+      execucao.comecar_passo(acao: 'POST labels', frase: 'Criei a etiqueta vip.', marca: 'x')
+      turno.update!(execution_id: execucao.id)
+
+      expect(contexto.bloco_da_retomada).to include('NÃO SE SABE SE TERMINOU: Criei a etiqueta vip.')
+      expect(execucao.resumo['passos']).to eq([])
+    end
+
+    it 'a resposta que já estava gravada sai como está, sem perguntar ao modelo de novo', :aggregate_failures do
+      Autonomia::Guide::Turno.concluir(pedido, { text: 'Você tem 48.', available: true }, {})
+      expect(Autonomia::Guide::Chat).not_to receive(:new)
+
+      rodar
+
+      expect(lido).to include('status' => 'done', 'text' => 'Você tem 48.')
+    end
+
+    it 'a mensagem que o Guia tinha lido na tentativa que caiu volta para ele ler, na ordem' do
+      cair_no_meio do
+        %w[primeira segunda].each do |texto|
+          Autonomia::Guide::Pedido.acrescentar(pedido, account: conta, user: admin, nova: SecureRandom.uuid, mensagem: texto)
+        end
+        Autonomia::Guide::Pedido.ler_juntas(pedido)
+      end
+      lidas = nil
+      guia { lidas = contexto.mensagens_novas }
+
+      rodar
+
+      expect(lidas).to eq(%w[primeira segunda])
+    end
+
+    it 'a tela não descarta o andamento da retomada como antigo' do
+      Autonomia::Guide::Pedido.anotar_andamento(pedido, { 'rodada' => 4, 'texto' => 'Você' })
+
+      expect(Autonomia::Guide::Pedido.rodada_de_partida(pedido)).to be > 4
+    end
+  end
+
+  describe 'o vigia' do
+    def aberto_ha(tempo)
+      described_class.guardar(pedido, pergunta)
+      Redis::Alfred.zadd(described_class::ABERTOS, tempo.ago.to_f, pedido)
+    end
+
+    def vigiar = Autonomia::Guide::PedidosVigiaJob.perform_now
+
+    it 'põe de volta na fila, uma vez, o pedido cujo processo morreu', :aggregate_failures do
+      aberto_ha(2.minutes)
+      described_class.contar_tentativa(pedido)
+
+      expect { 2.times { vigiar } }.to have_enqueued_job(Autonomia::Guide::ChatJob).with(pedido, pergunta).once
+    end
+
+    it 'não mexe no pedido que alguém está respondendo, nem no que acabou de entrar na fila', :aggregate_failures do
+      aberto_ha(2.minutes)
+      expect { vigiar }.not_to have_enqueued_job(Autonomia::Guide::ChatJob)
+
+      guia { expect { vigiar }.not_to have_enqueued_job(Autonomia::Guide::ChatJob) }
+      rodar
+      expect { vigiar }.not_to have_enqueued_job(Autonomia::Guide::ChatJob)
+    end
+
+    it 'o job que se perdeu na fila também volta' do
+      aberto_ha(5.5.minutes)
+
+      expect { vigiar }.to have_enqueued_job(Autonomia::Guide::ChatJob).with(pedido, pergunta)
+    end
+
+    it 'sem tempo para recomeçar, a pessoa recebe o aviso com o que já foi feito', :aggregate_failures do
+      aberto_ha(7.minutes)
+      cair_no_meio { criar_etiqueta('vip') }
+      expect(Autonomia::Guide::Chat).to have_received(:new).once
+
+      perform_enqueued_jobs(only: Autonomia::Guide::ChatJob) { vigiar }
+
+      expect(Autonomia::Guide::Chat).to have_received(:new).once
+      expect(lido['status']).to eq('failed')
+      expect(lido['execucao']['passos'].pluck('frase')).to eq(['Criei a etiqueta vip.'])
+      expect(turno.reload.status).to eq('failed')
+    end
+
+    it 'o pedido que venceu sem resposta deixa de ser espera ao reabrir a conversa' do
+      aberto_ha(31.minutes)
+      Redis::Alfred.delete(described_class.chave(pedido, :pergunta))
+
+      vigiar
+
+      expect(turno.reload.status).to eq('failed')
+    end
+  end
+
+  it 'dois jobs do mesmo pedido: só um responde' do
+    vezes = 0
+    guia do
+      vezes += 1
+      Autonomia::Guide::ChatJob.perform_now(pedido, pergunta) if vezes == 1
+    end
+    rodar
+    rodar
+
+    expect(vezes).to eq(1)
+  end
+end

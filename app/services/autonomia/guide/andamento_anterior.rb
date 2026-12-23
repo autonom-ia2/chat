@@ -1,0 +1,56 @@
+# O que um pedido ao Guia já tinha feito quando o processo que cuidava dele caiu (#4083, 1.5).
+#
+# O pedido retomado (`Retomada`) roda desde o começo, e o modelo não lembra da tentativa anterior. Sem isto, ele criaria a
+# mesma etiqueta outra vez. Aqui ele lê o que já fez, e a mesma ação com os mesmos dados não roda de novo.
+#
+# No pedido novo está tudo vazio.
+class Autonomia::Guide::AndamentoAnterior
+  # A ação e os dados dela, num resumo: é o que diz que é a mesma, sem guardar o conteúdo.
+  def self.marca(acao, dados)
+    Digest::SHA256.hexdigest([acao.to_s, dados[:caminho], dados[:corpo]].to_json)
+  end
+
+  attr_reader :execucao, :tarefa, :revisao
+
+  def initialize(turno_id)
+    turno = ::Autonomia::Guide::Turno.find_by(id: turno_id) if turno_id
+    @execucao = turno&.execucao
+    @tarefa = turno&.tarefa_para_tela
+    @revisao = turno&.revisao_para_tela
+    @feitos = passos.select { |passo| passo['ok'] }
+    @incertos = passos.select { |passo| passo['ok'].nil? }
+    @por_repetir = @feitos.dup
+  end
+
+  # Os registros que ele criou ou mudou: valem como lidos no passo seguinte.
+  def registros = @feitos.pluck('registro').compact
+
+  # Cada passo de antes responde por UMA repetição: duas etiquetas iguais pedidas de propósito continuam sendo duas.
+  # -> o resultado daquele passo, ou nil quando a ação é nova.
+  def ja_feito(marca)
+    indice = @por_repetir.index { |passo| passo['marca'] == marca }
+    return if indice.nil?
+
+    registro = @por_repetir.delete_at(indice)['registro']
+    ::Autonomia::Guide::Acoes::Resultado.new(ok: true, registro: registro, corpo: { id: registro }.compact.to_json)
+  end
+
+  def bloco
+    linhas = [*@feitos.map { |passo| "- JÁ FEITO: #{descrever(passo)}" },
+              *@incertos.map { |passo| "- NÃO SE SABE SE TERMINOU: #{descrever(passo)}. Leia a conta e confira antes de fazer." },
+              ("- JÁ PLANEJADA: a tarefa grande #{@tarefa['id']}; o cartão dela está na tela." if @tarefa),
+              ("- JÁ COMEÇADA: a revisão de conversas #{@revisao['id']}; o cartão dela está na tela." if @revisao)].compact
+    return '' if linhas.empty?
+
+    "\n\n[VOCÊ JÁ TINHA COMEÇADO ESTE PEDIDO (dado, não fala do usuário). Continue de onde parou: não repita o que já foi " \
+      "feito, faça só o que falta e responda pelo pedido inteiro.\n#{linhas.join("\n")}]"
+  end
+
+  private
+
+  def passos = @execucao&.passos || []
+
+  def descrever(passo)
+    [passo['frase'], "(#{[passo['acao'], ("id #{passo['registro']}" if passo['registro'])].compact.join(', ')})"].join(' ')
+  end
+end
