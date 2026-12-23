@@ -115,7 +115,7 @@ const inserir = indice => emit('inserir', { listaId: props.listaId, indice });
             <span class="size-4" :class="icone(passo)" aria-hidden="true" />
           </span>
           <div class="flex flex-col flex-1 min-w-0 gap-2">
-            <p class="mb-0 text-base break-words text-n-slate-12">
+            <p class="pt-1.5 mb-0 text-base break-words text-n-slate-12">
               {{ frase(passo) }}
             </p>
             <span

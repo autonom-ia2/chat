@@ -4953,6 +4953,8 @@
       "LIGADA_AVISO": "Já está valendo para as próximas conversas.",
       "DESLIGADA_AVISO": "Ela só começa a valer quando você ligar. Dá para desligar quando quiser.",
       "SO_LEITURA": "Você pode ver e testar esta automação. Ligar e mudar fica com quem administra.",
+      "SO_LEITURA_LIGADA": "Esta automação está ligada. Para desligar ou mudar, fale com quem administra a conta.",
+      "SO_LEITURA_DESLIGADA": "Esta automação está desligada. Para ligar ou mudar, fale com quem administra a conta.",
       "INTRO_GUIA": "Me conte o que você quer automatizar, ou comece por um modelo.",
       "INTRO_GUIA_EDITAR": "Esta automação já está montada. Me conte o que você quer mudar nela.",
       "EDITAR": {

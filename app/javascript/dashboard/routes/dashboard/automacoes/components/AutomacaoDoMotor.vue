@@ -19,9 +19,9 @@ const props = defineProps({
 });
 const emit = defineEmits(['ligar', 'desligar', 'modoManual', 'mudarAntes']);
 
-// A margem de fora cobre a sombra do cartão que passa por trás.
+// A margem de fora cobre a sombra do cartão que passa por trás; a linha de cima fica da largura do cartão.
 const PRESO =
-  'sticky bottom-0 z-10 -mx-1 px-1 py-4 border-t border-n-weak bg-n-surface-1';
+  'sticky bottom-0 z-10 -mx-1 px-1 py-4 bg-n-surface-1 before:absolute before:inset-x-1 before:top-0 before:border-t before:border-n-weak';
 
 const { t } = useI18n();
 const { catalogo, carregarCatalogo } = useCatalogo();
@@ -138,7 +138,7 @@ watch(
           data-ligada
           role="status"
           tabindex="-1"
-          class="flex items-center gap-4 p-5 rounded-2xl bg-n-teal-3"
+          class="flex items-center gap-4 p-4 rounded-2xl md:p-6 bg-n-teal-3"
         >
           <span
             class="grid text-white rounded-full place-items-center size-10 shrink-0 bg-n-teal-10"
@@ -168,9 +168,14 @@ watch(
     </template>
     <div v-else :class="{ [PRESO]: ligarAVista }">
       <p
+        data-so-leitura
         class="mb-0 p-4 text-[0.9375rem] rounded-2xl bg-n-alpha-1 text-n-slate-11"
       >
-        {{ $t('AUTOMACOES.CONVERSA.SO_LEITURA') }}
+        {{
+          automacao.ativa
+            ? $t('AUTOMACOES.CONVERSA.SO_LEITURA_LIGADA')
+            : $t('AUTOMACOES.CONVERSA.SO_LEITURA_DESLIGADA')
+        }}
       </p>
     </div>
 

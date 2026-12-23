@@ -112,7 +112,8 @@ RSpec.describe 'Desfazer inteiro do Guia' do
 
   describe 'a lista que o painel de cada pessoa guarda' do
     let(:caixa) { create(:inbox, account: conta) }
-    let(:time) { create(:team, account: conta) }
+    # Já existia antes do Guia: senão o desfazer apagaria o próprio time.
+    let!(:time) { create(:team, account: conta) }
 
     # O relógio anda: a chave é o segundo em que a lista mudou.
     def chaves_depois_de_desfazer

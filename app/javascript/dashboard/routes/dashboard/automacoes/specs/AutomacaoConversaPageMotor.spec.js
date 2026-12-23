@@ -2,6 +2,7 @@ import { ref } from 'vue';
 import { mount, flushPromises } from '@vue/test-utils';
 import { useAlert } from 'dashboard/composables';
 import AutomacoesAPI from 'dashboard/api/autonomia/automacoes';
+import { useCanManage } from 'dashboard/composables/useCanManage';
 import AutomacaoConversaPage from '../pages/AutomacaoConversaPage.vue';
 import catalogoReal from '../../../../../../../lib/operator_guide/automacao-passos.json';
 
@@ -205,6 +206,21 @@ describe('AutomacaoConversaPage no motor novo', () => {
     await flushPromises();
     expect(document.activeElement).toBe(wrapper.find('[data-ligada]').element);
     expect(useAlert).not.toHaveBeenCalled();
+  });
+
+  it('quem só pode ver fica sabendo se ela está ligada', async () => {
+    abrirNoMotor(7);
+    const podeMudar = useCanManage();
+    podeMudar.value = false;
+    const lida = async ativa => {
+      AutomacoesAPI.show.mockResolvedValue({ data: automacao({ ativa }) });
+      const wrapper = montar();
+      await flushPromises();
+      return wrapper.find('[data-so-leitura]').text();
+    };
+    expect(await lida(true)).toBe('AUTOMACOES.CONVERSA.SO_LEITURA_LIGADA');
+    expect(await lida(false)).toBe('AUTOMACOES.CONVERSA.SO_LEITURA_DESLIGADA');
+    podeMudar.value = true;
   });
 
   it('outra pessoa salvou no meio: lê de novo e avisa', async () => {

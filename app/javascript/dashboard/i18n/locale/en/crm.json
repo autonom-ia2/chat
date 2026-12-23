@@ -4952,6 +4952,8 @@
       "LIGADA_AVISO": "It already applies to the next conversations.",
       "DESLIGADA_AVISO": "It only starts working once you turn it on. You can turn it off anytime.",
       "SO_LEITURA": "You can view and test this automation. Turning it on and changing it is up to the admins.",
+      "SO_LEITURA_LIGADA": "This automation is on. To turn it off or change it, talk to an account admin.",
+      "SO_LEITURA_DESLIGADA": "This automation is off. To turn it on or change it, talk to an account admin.",
       "INTRO_GUIA": "Tell me what you want to automate, or start from a template.",
       "INTRO_GUIA_EDITAR": "This automation is already set up. Tell me what you want to change.",
       "EDITAR": {
