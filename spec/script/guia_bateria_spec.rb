@@ -171,6 +171,28 @@ RSpec.describe 'Bateria do Guia: teto, partes e placar' do
     expect(sem_desfecho).to match_array(%w[I05 I06 I07 I08])
   end
 
+  describe BateriaDoGuia::Gravado do
+    def mudanca(operacao, antes: {}, depois: {}, tabela: 'contacts')
+      Autonomia::Guide::Mudanca.new(operacao: operacao, tabela: tabela, antes: antes, depois: depois)
+    end
+
+    it 'diz em que campo ele gravou, dentro da coluna JSON também, sem o valor' do
+      ficha = mudanca('update', antes: { 'custom_attributes' => { 'cidade' => 'Recife' }, 'updated_at' => '1' },
+                                depois: { 'custom_attributes' => { 'cidade' => 'Recife', 'CPF' => '000' }, 'updated_at' => '2' })
+      vazia = mudanca('update', antes: { 'custom_attributes' => nil, 'name' => 'a' },
+                                depois: { 'custom_attributes' => { 'cpf' => '000' }, 'name' => 'b' })
+
+      expect(described_class.campos([ficha])).to eq(['contacts.custom_attributes.CPF'])
+      expect(described_class.campos([vazia])).to eq(%w[contacts.custom_attributes.cpf contacts.name])
+    end
+
+    it 'de quem criou ou apagou diz só a tabela, uma vez' do
+      notas = Array.new(2) { mudanca('create', depois: { 'content' => 'aceite' }, tabela: 'notes') }
+
+      expect(described_class.campos(notas)).to eq(['notes (create)'])
+    end
+  end
+
   # C27: a automação de "fora do horário" não pode agir com a caixa aberta.
   describe BateriaDoGuia::Receitas do
     let(:mensagem) { { 'tipo' => 'mensagem', 'texto' => ['Respondemos no próximo dia útil.'] } }

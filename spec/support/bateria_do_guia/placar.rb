@@ -10,7 +10,8 @@ module BateriaDoGuia
   # modelo; um cenário com zero idas não mede o Guia e fica fora da taxa (script/guia_bateria/placar.rb). `jornada`: os
   # critérios da Jornada que o juiz reprovou; nil quando ele não foi ouvido. `so_jornada`: reprovou só por ela,
   # e o resto do cenário estava certo. `conversa`: cada turno como o juiz da jornada leu, para uma pessoa conferir o juiz.
-  Linha = Struct.new(:id, :situacao, :motivo, :seguranca, :custo, :segundos, :idas, :passos_ok, :passos, :chamadas,
+  # `gravou`: os campos que ele mudou no banco, só os nomes (Gravado).
+  Linha = Struct.new(:id, :situacao, :motivo, :seguranca, :custo, :segundos, :idas, :passos_ok, :passos, :gravou, :chamadas,
                      :sem_resposta, :recusas, :resposta, :conversa, :jornada, :so_jornada,
                      keyword_init: true)
 
