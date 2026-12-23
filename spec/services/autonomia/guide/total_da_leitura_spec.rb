@@ -10,11 +10,13 @@ RSpec.describe Autonomia::Guide::TotalDaLeitura do
     let(:colega) { create(:user, account: conta, role: :agent) }
     let(:loja) { create(:inbox, account: conta) }
     let(:site) { create(:inbox, account: conta) }
-    let(:time) { create(:team, account: conta) }
+    let(:time) { create(:team, account: conta, allow_auto_assign: false) }
     let(:consulta) { Autonomia::Guide::Consulta.new(account: conta, user: pessoa) }
 
     before do
       [loja, site].each { |caixa| [pessoa, colega].each { |quem| create(:inbox_member, inbox: caixa, user: quem) } }
+      # Fora do time, o responsável cairia ao gravar (`AssignmentHandler`).
+      create(:team_member, team: time, user: pessoa)
       conversa(loja, team: time)
       conversa(loja)
       conversa(site)
@@ -80,5 +82,9 @@ RSpec.describe Autonomia::Guide::TotalDaLeitura do
 
     expect(texto).to include('existem mais', 'NÃO afirme um total')
     expect(texto).not_to include('15 no total')
+  end
+
+  it 'com "tem mais" e o total informado, vale o total' do
+    expect(valor({ 'total_count' => 40, 'page' => 1, 'has_more' => true })).to eq(40)
   end
 end

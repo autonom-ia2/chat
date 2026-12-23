@@ -26,8 +26,8 @@ class Autonomia::Guide::TotalDaLeitura
   # -> Integer, ou nil quando a plataforma não informou o total deste recorte.
   def valor
     return if @meta.nil?
-    # Quem responde "tem mais" (a busca de contatos) põe em `count` só o tamanho da página.
-    return if @meta.key?('has_more')
+    # Quem responde "tem mais" pode pôr em `count` só o tamanho da página (a busca de contatos). O `total_count` é total.
+    return @meta['total_count'] if @meta.key?('has_more')
     return das_conversas if @meta.key?('all_count')
     return dos_artigos if @meta.key?('articles_count')
 
