@@ -205,6 +205,14 @@ RSpec.describe Autonomia::Guide::Seed do
       expect(conteudo_de(guia)).to include(cotacao)
     end
 
+    it 'rebuilds the manual when quoting comes back before the new one was ready' do
+      guia = with_modified_env(INSURANCE_QUOTING_ENABLED: 'true') { described_class.ensure_for(conta) }
+      with_modified_env(INSURANCE_QUOTING_ENABLED: 'false') { described_class.ready_agent_for(conta) }
+
+      with_modified_env(INSURANCE_QUOTING_ENABLED: 'true') { described_class.ensure_for(conta) }
+      expect(conteudo_de(guia)).to include(cotacao)
+    end
+
     it 'drops the Agger flow when the connector is off' do
       allow(Carteira::Conector).to receive(:conector_de_verdade?).and_return(false)
 

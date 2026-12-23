@@ -20,11 +20,11 @@ class Autonomia::Guide::ManualGravado
     gravar(fluxos) unless gravado?(fluxos)
   end
 
-  # Enquanto o manual novo não fica pronto, o anterior não ensina a abrir o que a instalação desligou (#3960).
+  # Enquanto o manual novo não fica pronto, o anterior não ensina a abrir o que a instalação desligou (#3960). -> quantos saíram.
   def tirar_desligados
     dependentes = @agent.knowledge_entries.where('content LIKE ?', "%\n#{::Autonomia::Guide::FluxosLigados::CAMPO}%")
     desligados = dependentes.pluck(:id, :content).reject { |_id, fluxo| ::Autonomia::Guide::FluxosLigados.ligado?(fluxo) }
-    @agent.knowledge_entries.where(id: desligados.map(&:first)).delete_all if desligados.any?
+    @agent.knowledge_entries.where(id: desligados.map(&:first)).delete_all
   end
 
   private

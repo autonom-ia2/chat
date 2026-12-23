@@ -19,6 +19,7 @@ module Autonomia
       LOCK_NS = 4_242 # namespace do advisory lock (1 guia por conta, anti-corrida no lazy seed)
       # Um preparo na fila por conta e versão. Cobre as novas tentativas do `EnsureJob`.
       ESPERA_DO_PREPARO = 10.minutes
+      MANUAL_INCOMPLETO = 'incompleto'.freeze
 
       # As ferramentas que o Guia usa para ler a conta, mudar a conta com
       # desfazer (#855), propor o que não tem volta (#568), levar a pessoa até a
@@ -91,7 +92,7 @@ module Autonomia
 
         # Só banco: a instrução e as ferramentas de agora valem já. O manual, que usa a IA da conta, vai para o job.
         canonicalize!(agent)
-        ::Autonomia::Guide::ManualGravado.new(account: @account, agent: agent).tirar_desligados
+        tirar_desligados(agent)
         self.class.ensure_async_for(@account)
         agent
       rescue StandardError => e
@@ -187,6 +188,13 @@ module Autonomia
       # Um manual que nós gravamos (a versão é chave reservada: ninguém a põe pela API) e que a busca de agora consegue ler.
       def manual_anterior?(agent)
         agent.config.to_h['guide_kb_version'].present? && active_column_populated?(agent)
+      end
+
+      # O manual que perdeu fluxos deixa de ser o da versão dele: religado o recurso, ele é refeito.
+      def tirar_desligados(agent)
+        return if ::Autonomia::Guide::ManualGravado.new(account: @account, agent: agent).tirar_desligados.zero?
+
+        agent.update!(config: agent.config.to_h.merge('guide_kb_version' => MANUAL_INCOMPLETO))
       end
 
       # B1 — a base do Guia precisa estar na COLUNA do modelo ativo. Se o cutover virou 3-large mas o
