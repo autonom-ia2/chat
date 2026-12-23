@@ -173,17 +173,18 @@ export function useAvisosNaConversa({
   watch(pedidos, async pedido => {
     if (embutido || !showPanel.value) return;
     const conta = accountId.value;
-    // Abrir outra conversa ou começar uma nova esvazia a que está na tela.
+    // Depois do toque, a pessoa abriu outra conversa ou começou uma nova. A que já
+    // estava abrindo esvazia e enche a tela no mesmo passo, e não conta.
     let escolheuOutra = false;
     const parar = watch(
       [abrindoConversa, () => messages.length],
       ([abrindo, tem], [abria, tinha]) => {
         if ((abrindo && !abria) || (tinha && !tem)) escolheuOutra = true;
-      },
-      { flush: 'sync' }
+      }
     );
     voltarParaAConversa();
     await until(ocupada).toBe(false);
+    await nextTick();
     parar();
     // Vale a última escolha: outra conversa, conversa nova ou o painel fechado.
     const mudou =

@@ -1,5 +1,5 @@
 import { defineComponent, h, nextTick, ref } from 'vue';
-import { mount } from '@vue/test-utils';
+import { flushPromises, mount } from '@vue/test-utils';
 import { useReservarEspaco } from 'dashboard/composables/useEspacoDoGuia';
 import { useJanelaDoFiltro } from '../janelaDoFiltro';
 
@@ -36,5 +36,42 @@ describe('useJanelaDoFiltro', () => {
     const wrapper = await abrir(tela, aoLado);
     expect(wrapper.classes('fixed')).toBe(ocupaAPagina);
     wrapper.unmount();
+  });
+
+  it('a condição nova aparece mesmo quando nasce fora da parte visível', async () => {
+    window.innerWidth = 375;
+    guia.value = 0;
+    const condicoes = ref(2);
+    const rolar = vi.fn();
+    const Lista = defineComponent({
+      setup() {
+        const { listaDeCondicoes } = useJanelaDoFiltro();
+        return () =>
+          h(
+            'ul',
+            { ref: listaDeCondicoes },
+            Array.from({ length: condicoes.value }, (_, i) =>
+              h('li', { key: i, 'data-condicao': i })
+            )
+          );
+      },
+    });
+    const antes = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = function rolarAte() {
+      rolar(this.dataset.condicao);
+    };
+    const wrapper = mount(Lista);
+    await nextTick();
+
+    condicoes.value = 1;
+    await flushPromises();
+    expect(rolar).not.toHaveBeenCalled();
+
+    condicoes.value = 3;
+    await flushPromises();
+    expect(rolar).toHaveBeenCalledWith('2');
+
+    wrapper.unmount();
+    Element.prototype.scrollIntoView = antes;
   });
 });

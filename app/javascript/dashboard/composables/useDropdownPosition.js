@@ -16,12 +16,19 @@ const GAP = 8;
  * @param {Ref}    [options.container] - Constraining container ref
  * @param {number} [options.margin=16] - Min distance from viewport/container edges
  * @param {string} [options.align='end'] - 'start' or 'end' (flips automatically for RTL)
+ * @param {Ref}    [options.fullHeight] - Height without the space limit, when the content
+ *   shrinks to fit. Without it a shrunk dropdown always "fits" and never flips.
  */
 export function useDropdownPosition(
   triggerRef,
   dropdownRef,
   enabled,
-  { container = null, margin = SAFE_MARGIN, align = 'end' } = {}
+  {
+    container = null,
+    margin = SAFE_MARGIN,
+    align = 'end',
+    fullHeight = null,
+  } = {}
 ) {
   const trigger = useElementBounding(triggerRef);
   const dropdown = useElementBounding(dropdownRef);
@@ -72,7 +79,7 @@ export function useDropdownPosition(
   const fixedPosition = computed(() => {
     if (!unref(enabled)) return { class: 'fixed z-[9999]', style: {} };
 
-    const dh = dropdown.height.value || FALLBACK_SIZE;
+    const dh = unref(fullHeight) || dropdown.height.value || FALLBACK_SIZE;
     const dw = dropdown.width.value || FALLBACK_SIZE;
     // #4084: no celular a página termina onde o Guia começa, e a lista também.
     const spaceBelow =

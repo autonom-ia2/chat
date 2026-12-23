@@ -57,6 +57,7 @@ const removeFilter = index => {
 };
 
 const {
+  listaDeCondicoes,
   comFundo,
   classeDaJanela,
   classeDaLista,
@@ -145,7 +146,11 @@ const outsideClickHandler = [
           />
         </div>
       </div>
-      <ul class="grid gap-4 list-none min-w-0" :class="classeDaLista">
+      <ul
+        ref="listaDeCondicoes"
+        class="grid gap-4 list-none min-w-0"
+        :class="classeDaLista"
+      >
         <template v-for="(filter, index) in filters" :key="filter.id">
           <ConditionRow
             v-if="index === 0"

@@ -436,6 +436,40 @@ describe('avisos do Guia', () => {
       wrapper.unmount();
     });
 
+    it('tocou no aviso enquanto outra conversa abria: o aviso aparece quando ela chega', async () => {
+      const { API, emitter, BUS_EVENTS, useAvisosDoGuia } =
+        await carregarModulos();
+      API.avisos.mockResolvedValue({ data: { avisos: [], novos: 0 } });
+      const avisos = useAvisosDoGuia();
+      await avisos.carregar();
+      const wrapper = await abrirPainel(API, { id: 3, turnos: [PERGUNTA] });
+      API.conversaAtual.mockResolvedValue({
+        data: { id: 3, turnos: [PERGUNTA, turnoDeAviso(9, 'Conexão caída.')] },
+      });
+      let chegar;
+      API.conversa.mockReturnValue(
+        new Promise(resolve => {
+          chegar = resolve;
+        })
+      );
+      wrapper.getComponent({ name: 'GuideHeader' }).vm.$emit('historico');
+      await flushPromises();
+      wrapper.getComponent({ name: 'GuideHistorico' }).vm.$emit('abrir', 5);
+      await flushPromises();
+      await chegarAviso(emitter, BUS_EVENTS, 9);
+
+      avisos.abrirNoAviso();
+      await flushPromises();
+      chegar({
+        data: { id: 5, turnos: [{ ...PERGUNTA, pergunta: 'A escolhida' }] },
+      });
+      await flushPromises();
+      await flushPromises();
+
+      expect(wrapper.findAll('[data-aviso]')).toHaveLength(1);
+      wrapper.unmount();
+    });
+
     it('tocou no aviso na primeira pergunta e depois em conversa nova: a tela fica limpa', async () => {
       const { API, emitter, BUS_EVENTS, useAvisosDoGuia } =
         await carregarModulos();

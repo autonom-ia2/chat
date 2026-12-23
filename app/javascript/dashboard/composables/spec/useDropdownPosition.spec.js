@@ -140,6 +140,28 @@ describe('useDropdownPosition', () => {
       expect(fixedPosition.value.style.maxHeight).toBe('626px');
     });
 
+    it('flips by the full height when the list already shrank to fit below', () => {
+      // 250px below, 500px above; the list shrank to 215px but wants 347px
+      setTrigger({ top: 500, bottom: 518 });
+      setDropdown({ height: 215 });
+      const opcoes = { align: 'start' };
+
+      const shrunk = useDropdownPosition(ref(null), ref(null), true, opcoes);
+      expect(shrunk.fixedPosition.value.style.top).toBeDefined();
+
+      const { fixedPosition } = useDropdownPosition(
+        ref(null),
+        ref(null),
+        true,
+        {
+          ...opcoes,
+          fullHeight: ref(347),
+        }
+      );
+      expect(fixedPosition.value.style.top).toBeUndefined();
+      expect(fixedPosition.value.style.bottom).toBe('276px');
+    });
+
     it('constrains maxHeight to available space on short viewports', () => {
       // Short viewport (400px), trigger in the middle, dropdown 500px tall
       // Neither side fits → above (200) > below (160) → places above
