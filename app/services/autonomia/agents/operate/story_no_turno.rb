@@ -32,15 +32,17 @@ class Autonomia::Agents::Operate::StoryNoTurno
   end
 
   # O story deste turno, ou nil: sem a flag, com a Lia, na passagem e no evento, que não têm mensagem nova da pessoa.
-  # fotos: quantas fotos dela já vão ao modelo.
-  def self.do_turno(delivery:, turno:, recentes:, fotos:)
+  # recentes: a janela da conversa, em ordem. fotos: quantas fotos dela já vão ao modelo.
+  def self.do_turno(delivery:, recentes:, fotos:)
     return if delivery.turno_da_passagem? || delivery.turno_de_evento? || FORA.include?(delivery.agent_inbox.agent.agent_type)
     return unless ::Crm::Relacao.proxima_ligada?(delivery.conversation.account)
 
-    new(delivery: delivery, turno: turno, recentes: recentes, fotos: fotos)
+    new(delivery: delivery, recentes: recentes, fotos: fotos)
   end
 
-  def initialize(delivery:, turno:, recentes:, fotos:)
+  # O turno é a rajada da pessoa: a saudação automática da caixa, que sai logo depois do primeiro story, não o torna antigo.
+  def initialize(delivery:, recentes:, fotos:)
+    turno = ::Autonomia::Agents::Operate::RajadaDoCliente.mensagens(recentes)
     @conversation = delivery.conversation
     @agent = delivery.agent_inbox.agent
     @turno = turno.map(&:id)

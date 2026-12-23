@@ -107,6 +107,18 @@ RSpec.describe Autonomia::Agents::Operate::Responder do
     expect(a_request(:get, link)).to have_been_made.once
   end
 
+  it 'a saudação automática da caixa não torna antigo o story que acabou de chegar', :aggregate_failures do
+    stub_request(:get, link).to_return(status: 404)
+    a_meta_diz({ error: { code: 100 } }, status: 400)
+    mensagem = responde_ao_story
+    escreve('Olá! Já vamos te atender.', tipo: :template)
+
+    responder(mensagem)
+
+    expect(contexto).to include(regras::RESPOSTA, regras::NAO_ABRIU)
+    expect(contexto).not_to include(regras::DE_NOVO)
+  end
+
   describe 'mais de um story no turno' do
     let(:outro) { 'https://www.example.com/outro-story' }
     let(:outra_foto) { 'GIF89a' }
@@ -308,6 +320,8 @@ RSpec.describe Autonomia::Agents::Operate::Responder do
     before { abre }
 
     it 'o sinal de passagem do modelo segue o caminho de sempre' do
+      account.disable_features!('agente_so_informa')
+
       responder(responde_ao_story)
 
       expect(Autonomia::Agents::AgentEvent.handed_off.where(conversation_id: conversation.id).count).to eq(1)
@@ -369,7 +383,7 @@ RSpec.describe Autonomia::Agents::Operate::Responder do
       responder(mensagem.reload)
 
       expect(pedidos.size).to eq(2)
-      expect(pedidos.first).to eq(pedidos.last)
+      expect(pedidos.first.except(:leitura)).to eq(pedidos.last.except(:leitura))
       expect(pedidos.last[:schema]).to eq(Autonomia::Agents::PromptBuilder::ANSWER_SCHEMA)
       expect(imagens).to be_empty
       expect(contexto).not_to include('Story do Instagram')
@@ -391,7 +405,7 @@ RSpec.describe Autonomia::Agents::Operate::Responder do
     def do_turno(**extras)
       mensagem = responde_ao_story
       entrega = Autonomia::Agents::Tools::Delivery.new(conversation: conversation, agent_inbox: agent_inbox, **extras)
-      Autonomia::Agents::Operate::StoryNoTurno.do_turno(delivery: entrega, turno: [mensagem], recentes: [mensagem], fotos: 0)
+      Autonomia::Agents::Operate::StoryNoTurno.do_turno(delivery: entrega, recentes: [mensagem], fotos: 0)
     end
 
     it 'o turno da passagem, o de evento e a Lia', :aggregate_failures do

@@ -1078,7 +1078,7 @@ module Autonomia
           return @story_no_turno if defined?(@story_no_turno)
 
           @story_no_turno = ::Autonomia::Agents::Operate::StoryNoTurno.do_turno(
-            delivery: delivery, turno: current_turn_incoming, recentes: recent_messages, fotos: media.images.size
+            delivery: delivery, recentes: recent_messages, fotos: media.images.size
           )
         end
 
