@@ -4,7 +4,7 @@
 # 2. o seguro que já está na carteira com a mesma seguradora e o mesmo número, do mesmo termo, pela MESMA regra do
 #    gravador (Carteira::Termo.achar, a de Carteira::Guardar#achar). É o seguro que veio antes pela planilha ou à mão, cuja
 #    pessoa pode não ter o documento guardado: ela é a dona, e o CPF/CNPJ do registro fica guardado nela (`de`), se ela
-#    ainda não tem um desse tipo e o seguro não chegou a ela só pelo e-mail (Carteira::SoPeloEmail). Sem isso,
+#    ainda não tem um desse tipo e o seguro não chegou a ela só pelo e-mail (Carteira::SoPeloEmail; a empresa guarda). Sem isso,
 #    o mesmo seguro nasceria de novo numa pessoa nova (ou seria recusado);
 # 3. o CPF/CNPJ do segurado (só dígitos, conferido) é procurado na tabela de documentos da conta (decisão R1, como nos
 #    PDFs: Carteira::Trazer::Pdfs::PessoaDoItem). O CNPJ de uma empresa da conta (Enterprise) é a empresa segurada;
@@ -28,7 +28,7 @@ class Carteira::Conector::PessoaDoRegistro
     dono = achar(lido)
     return nova(lido) unless dono
 
-    guardar_o_documento(dono, lido) if dono.ja_na_carteira && !Carteira::SoPeloEmail.marcado?(dono.apolice)
+    guardar_o_documento(dono, lido) if dono.ja_na_carteira
     dono
   end
 
@@ -108,9 +108,15 @@ class Carteira::Conector::PessoaDoRegistro
     return unless documento?(lido)
 
     numero = Relacionamentos::NumeroDeDocumento.new(lido.certo('segurado_documento'))
-    alvo = !numero.cpf? && dono.empresa ? dono.empresa : dono.pessoa
-    @documentos.guardar(alvo, lido.certo('segurado_documento')) unless @documentos.ler(alvo, tipo: numero.tipo)
+    alvo = de_quem_e(numero, dono)
+    @documentos.guardar(alvo, lido.certo('segurado_documento')) if alvo && !@documentos.ler(alvo, tipo: numero.tipo)
   rescue CustomExceptions::DocumentoRecusa
     nil
+  end
+
+  def de_quem_e(numero, dono)
+    return dono.empresa if !numero.cpf? && dono.empresa
+
+    dono.pessoa unless Carteira::SoPeloEmail.marcado?(dono.apolice)
   end
 end

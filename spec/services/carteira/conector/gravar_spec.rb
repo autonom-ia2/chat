@@ -221,7 +221,24 @@ RSpec.describe Carteira::Conector::Gravar, :aggregate_failures do
     expect(Relacionamentos::Documentos.new(account).ler(pessoa)).to be_nil
     novo = Carteira::Apolice.find_by!(account_id: account.id, inicio_vigencia: velho_comeca + 1.year)
     expect(novo.contact).to eq(pessoa)
-    expect(Carteira::SoPeloEmail.dos(Carteira::Apolice.where(account_id: account.id))).to contain_exactly(velho, novo)
+    a_mao = Carteira::Renovacao::ApoliceNova.new(novo, { tipo: 'auto', seguradora: 'Seguradora Exemplo', numero: 'EX-000099',
+                                                         termina: (novo.fim_vigencia + 1.year).iso8601 }, user: admin).call
+    expect(Carteira::SoPeloEmail.dos(Carteira::Apolice.where(account_id: account.id))).to contain_exactly(velho, novo, a_mao)
+  end
+
+  it 'o CNPJ do seguro que chegou só pelo e-mail fica na empresa, e não na pessoa' do
+    pessoa = create(:contact, account: account, phone_number: '+5511900000066')
+    empresa = create(:company, account: account, name: 'Oficina Exemplo')
+    comecou = agora.to_date - 300
+    seguro = criar_apolice(pessoa, seguradora: 'Seguradora Azul (exemplo)', numero: '2001', origem: 'planilha', origem_ref: 'ref-empresa',
+                                   company: empresa, inicio_vigencia: comecou, fim_vigencia: comecou + 1.year)
+    seguro.eventos.create!(tipo: 'chegou_planilha', quando: Time.current, valores: { Carteira::SoPeloEmail::CHAVE => true })
+    da_empresa = { 'nome' => 'Oficina Exemplo', 'documento' => '11222333000181', 'email' => nil }
+    gravar_a_busca(busca_com(registro(ref: 'ref-empresa', inicio: comecou).merge('segurado' => da_empresa)))
+
+    documentos = Relacionamentos::Documentos.new(account)
+    expect(documentos.ler(empresa)&.valor).to eq('11222333000181')
+    expect(documentos.ler(pessoa, tipo: Relacionamentos::NumeroDeDocumento::CNPJ)).to be_nil
   end
 
   # G3 do #3030: dois termos da mesma apólice, na mesma busca, em ordem inversa.
