@@ -43,7 +43,7 @@ export const useJanelaDoFiltro = () => {
     classeDaLista: computed(() => [
       naPagina.value && 'min-h-0 -m-1 p-1 overflow-y-auto',
       estreita.value &&
-        '[&_button]:min-h-11 [&_input]:min-h-11 [&_button:has(.i-lucide-trash)]:min-w-11',
+        '[&_button]:min-h-11 [&_button]:min-w-11 [&_input]:min-h-11',
     ]),
     classeDoPe: computed(() =>
       estreita.value ? 'flex-col items-start' : 'justify-between'

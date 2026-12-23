@@ -29,11 +29,11 @@ const { fixedPosition } = useDropdownPosition(trigger, menuRef, true, {
       ]"
     >
       <!-- #4084: a moldura fica inteira e só as opções rolam. A altura para no meio
-        de uma opção (2.75rem cada, depois do título), sinal de que tem mais. A
-        busca e as bordas ocupam 4rem. -->
+        de uma opção (2.75rem cada), sinal de que tem mais. A busca e as bordas
+        ocupam 4rem; a segunda conta é da lista que começa com um título. -->
       <div
         ref="menuRef"
-        class="[&>*]:!static [&_.n-dropdown-section>ul]:max-h-[clamp(8rem,calc(3.4375rem_+_round(down,var(--altura-da-lista)_-_7.4375rem,2.75rem)),17.1875rem)]"
+        class="[&>*]:!static [&_.n-dropdown-section>ul]:max-h-[clamp(8rem,calc(1.1875rem_+_round(down,var(--altura-da-lista)_-_5.1875rem,2.75rem)),17.6875rem)] [&_.n-dropdown-section>ul:has(>li:first-child:not(.n-dropdown-item))]:max-h-[clamp(8rem,calc(3.4375rem_+_round(down,var(--altura-da-lista)_-_7.4375rem,2.75rem)),17.1875rem)]"
       >
         <slot />
       </div>
