@@ -19,15 +19,10 @@ class Autonomia::Guide::LigaNoFunil < Autonomia::Guide::RegraDoPedido
   ETAPA = 'PATCH crm/stage_automations/:id'.freeze
 
   def funil_fala?
-    guardado = hash(valores['metadata'])
-    ia = hash(guardado['ai'])
-    liga_retorno?(ia['auto_followup']) || liga_lembretes?(ia['service_reminders']) ||
-      AVISOS_DE_VENDA.any? { |aviso| liga_aviso?(aviso, hash(valores[aviso] || guardado[aviso])) }
+    passa_a_falar?(funil, funil_pedido) || AVISOS_DE_VENDA.any? { |aviso| avisa?(funil_pedido, aviso) && !avisa?(funil, aviso) }
   end
 
-  def ajuste_faz_falar?
-    liga_retorno?(valores['auto_followup']) || liga_lembretes?(valores['service_reminders']) || liga_combinado?
-  end
+  def ajuste_faz_falar? = passa_a_falar?(funil, funil_com_ajuste)
 
   def envio_agora? = agora?(valores['automation_mode'], valores['due_at'])
 
@@ -48,7 +43,9 @@ class Autonomia::Guide::LigaNoFunil < Autonomia::Guide::RegraDoPedido
   def lote_manda_mensagem?
     return false unless (valores['action_name'].presence || valores['bulk_action']) == 'move'
 
-    destino = valores['stage_id'].to_i
+    destino = numero(valores['stage_id'])
+    return false if destino.nil?
+
     saindo = account.crm_cards.where(id: Array(valores['ids'])).where.not(stage_id: destino).distinct.pluck(:stage_id)
     ligadas = account.crm_stage_automations.enabled.includes(:steps)
     ligadas.on_enter.where(stage_id: destino).or(ligadas.on_exit.where(stage_id: saindo)).any? { |automacao| manda?(automacao) }
@@ -56,37 +53,61 @@ class Autonomia::Guide::LigaNoFunil < Autonomia::Guide::RegraDoPedido
 
   private
 
-  def hash(valor) = valor.is_a?(Hash) ? valor.stringify_keys : {}
+  def mapa(valor) = valor.is_a?(Hash) ? valor.stringify_keys : {}
   def follow_up = account.crm_follow_ups.find_by(id: caminho[:id])
   def agora?(modo, quando) = ENVIO.include?(modo.to_s) && em_breve?(quando)
 
+  # O funil novo nasce sem card: o que o modelo dele já traz ligado não fala com ninguém ainda, e não conta.
   def funil
-    @funil ||= account.crm_pipelines.find_by(id: caminho[:id] || caminho[:pipeline_id]) || ::Crm::Pipeline.new(metadata: {})
+    @funil ||= account.crm_pipelines.find_by(id: caminho[:id] || caminho[:pipeline_id]) ||
+               ::Crm::Pipeline.new(counts_as_sale: ligado?(valores.fetch('counts_as_sale', true)), metadata: modelo_pedido)
   end
 
-  def liga_retorno?(pedido)
-    atual = CONFIG.auto_followup_settings(funil)
-    pedido.is_a?(Hash) && escreve_sozinho?(atual.merge(pedido)) && !escreve_sozinho?(atual)
+  # Como o funil fica depois do pedido (`PipelinesController`): o metadata que vem troca o gravado, e o modelo e os
+  # avisos de venda entram por cima.
+  def funil_pedido
+    @funil_pedido ||= funil.dup.tap do |novo|
+      novo.counts_as_sale = ligado?(valores['counts_as_sale']) if valores.key?('counts_as_sale')
+      novo.metadata = (valores.key?('metadata') ? mapa(valores['metadata']) : funil.metadata.to_h)
+                      .merge(modelo_pedido, valores.slice(*AVISOS_DE_VENDA).compact)
+    end
   end
 
-  def escreve_sozinho?(retorno) = ligado?(retorno['enabled']) && retorno['mode'] != SO_LEMBRA
+  def modelo_pedido = ::Crm::Pipeline::TEMPLATES.include?(valores['template']) ? { 'template' => valores['template'] } : {}
 
-  def liga_lembretes?(pedido)
-    pedidos = hash(pedido)
-    atuais = CONFIG.service_reminders_settings(funil)
-    CONFIG::SERVICE_REMINDER_KINDS.any? { |lembrete| ligado?(pedidos[lembrete]) && !atuais[lembrete] }
+  # Os ajustes chegam em parte (`Crm::Ai::SettingsUpdater`): o que não vem fica como está.
+  def funil_com_ajuste
+    atual = CONFIG.pipeline_ai_settings(funil).to_h
+    novos = valores.slice('enabled', 'callback_enabled').transform_values { |valor| ligado?(valor) }.merge(valores.slice('callback_mode'))
+    partes = %w[auto_followup service_reminders].index_with { |parte| mapa(atual[parte]).merge(mapa(valores[parte])) }
+    funil.dup.tap { |novo| novo.metadata = funil.metadata.to_h.merge('ai' => atual.merge(novos, partes)) }
+  end
+
+  def passa_a_falar?(antes, depois)
+    (retorno_escreve?(depois) && !retorno_escreve?(antes)) || (combinado_fala?(depois) && !combinado_fala?(antes)) ||
+      (lembretes(depois) - lembretes(antes)).any?
+  end
+
+  def retorno_escreve?(do_funil)
+    retorno = CONFIG.auto_followup_settings(do_funil)
+    retorno['enabled'] == true && retorno['mode'] != SO_LEMBRA
+  end
+
+  # Só o funil que não é de venda manda lembrete (`Crm::ServiceRemindersJob`).
+  def lembretes(do_funil)
+    return [] if do_funil.counts_as_sale?
+
+    ajustes = CONFIG.service_reminders_settings(do_funil)
+    CONFIG::SERVICE_REMINDER_KINDS.select { |lembrete| ajustes[lembrete] }
   end
 
   # "Me chama amanhã": o retorno combinado que a própria plataforma manda.
-  def liga_combinado?
-    ligado = CONFIG.pipeline_callback_enabled?(funil)
-    modo = CONFIG.pipeline_callback_mode(funil)
-    pedido = [valores.key?('callback_enabled') ? ligado?(valores['callback_enabled']) : ligado, valores.fetch('callback_mode', modo)]
-    combinado_fala?(*pedido) && !combinado_fala?(ligado, modo)
+  def combinado_fala?(do_funil)
+    CONFIG.pipeline_ai_enabled?(do_funil) && CONFIG.pipeline_callback_enabled?(do_funil) &&
+      FALA_NO_RETORNO.include?(CONFIG.pipeline_callback_mode(do_funil))
   end
 
-  def combinado_fala?(ligado, modo) = ligado && FALA_NO_RETORNO.include?(modo)
-  def liga_aviso?(aviso, pedido) = ligado?(pedido['enabled']) && !ligado?(funil.metadata.to_h.dig(aviso, 'enabled'))
+  def avisa?(do_funil, aviso) = ligado?(mapa(do_funil.metadata.to_h[aviso])['enabled'])
 
   # Pelo mesmo esquema que marca o envio no corpo (`x-sem-volta`), com os passos gravados.
   def manda?(automacao)

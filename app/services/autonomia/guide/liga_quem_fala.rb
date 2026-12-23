@@ -25,46 +25,51 @@ class Autonomia::Guide::LigaQuemFala < Autonomia::Guide::RegraDoPedido
   LIGADO = ::Crm::MetaAdsCommentCare::STATUSES.first
   AGENTE_ATIVO = ['active', ::Autonomia::Agents::Agent.statuses['active'].to_s].freeze
   AGENTE_INTERNO = ['internal', ::Autonomia::Agents::Agent.actuations['internal'].to_s].freeze
+  # A caixa só manda com a chave ligada E o texto escrito (`MessageTemplates::HookExecutionService`).
+  MANDA_COM_TEXTO = { 'greeting_enabled' => 'greeting_message', 'working_hours_enabled' => 'out_of_office_message' }.freeze
+  NAS_LIGACOES = %w[inbound outbound escreve_depois].freeze
 
   # Mudar o prazo com a resolução ligada também conta: as conversas que passam do prazo novo se resolvem na hora, com a
   # mensagem de encerramento.
   def conta_resolve_ou_traduz?
-    prazo = valores['auto_resolve_after']
-    (prazo.present? && prazo.to_i != account.auto_resolve_after.to_i) || liga?('auto_translate', account)
+    prazo = numero(valores['auto_resolve_after'])
+    (prazo.present? && prazo != account.auto_resolve_after.to_i) || liga?('auto_translate', account)
   end
 
   def caixa_manda_sozinha?
     caixa = account.inboxes.find_by(id: caminho[:id])
     return false if caixa.nil?
 
-    liga?('greeting_enabled', caixa) || liga?('csat_survey_enabled', caixa) ||
-      (liga?('working_hours_enabled', caixa) && valores.fetch('out_of_office_message', caixa.out_of_office_message).present?)
+    liga?('csat_survey_enabled', caixa) || (caixa.web_widget? && liga?('enable_email_collect', caixa)) ||
+      MANDA_COM_TEXTO.any? { |chave, texto| passa_a_mandar?(caixa, chave, texto) }
   end
 
   def campanha_sai?
     campanha = account.campaigns.find_by(display_id: caminho[:id])
     return false if campanha.nil?
 
-    liga?('enabled', campanha) || (campanha.one_off? && campanha.active? && em_breve?(valores['scheduled_at']))
+    liga?('enabled', campanha) || (campanha.active? && valores.keys.intersect?(%w[scheduled_at inbox_id]) && envio_unico_agora?(campanha))
   end
 
   def agente_passa_a_atender?
     agente = agentes.find_by(id: caminho[:id])
-    return false if agente.nil? || agente.atende_cliente? || agente.agent_inboxes.kept.none?
+    return false if agente.nil? || agente.agent_inboxes.kept.none?
+    return liga_ligacoes?(agente) if agente.atende_cliente?
 
     ligado?(valores.fetch('enabled', agente.enabled)) && AGENTE_ATIVO.include?(valores.fetch('status', agente.status).to_s) &&
       AGENTE_INTERNO.exclude?(valores.fetch('actuation', agente.actuation).to_s)
   end
 
   def agente_em_caixa_nova?
-    agente = agentes.find_by(id: caminho[:agent_id])
-    pedidas = Array(valores['area_inbox_ids'])
-    pedidas += [valores['primeiro_inbox_id']] unless ligado?(valores['manter_primeiro'])
-    agente.present? && (pedidas.compact_blank.map(&:to_i) - agente.agent_inboxes.kept.pluck(:inbox_id)).any?
+    vinculos = ::Autonomia::Agents::AgentInbox.kept.where(account_id: account.id, autonomia_agent_id: caminho[:agent_id])
+    # A caixa em que ele era só área e passa a atender primeiro também é nova: ali ele começa a responder a todos.
+    primeiro = numero(valores['primeiro_inbox_id']) unless ligado?(valores['manter_primeiro'])
+    areas = Array(valores['area_inbox_ids']).filter_map { |id| numero(id) }
+    (primeiro.present? && !vinculos.porta.exists?(inbox_id: primeiro)) || (areas - vinculos.pluck(:inbox_id)).any?
   end
 
   def agente_novo_na_caixa?
-    pedidos = Array.wrap(valores['ai_agents']).filter_map { |item| item['id'].presence&.to_i if item.is_a?(Hash) }
+    pedidos = Array.wrap(valores['ai_agents']).filter_map { |item| numero(item['id']) if item.is_a?(Hash) }
     na_caixa = ::Autonomia::Agents::AgentInbox.kept.where(account_id: account.id, inbox_id: caminho[:inbox_id]).pluck(:autonomia_agent_id)
     (pedidos - na_caixa).any?
   end
@@ -106,6 +111,27 @@ class Autonomia::Guide::LigaQuemFala < Autonomia::Guide::RegraDoPedido
   end
 
   private
+
+  def passa_a_mandar?(caixa, chave, texto)
+    manda = ligado?(valores.fetch(chave, caixa.public_send(chave))) && valores.fetch(texto, caixa.public_send(texto)).present?
+    manda && !(caixa.public_send(chave) && caixa.public_send(texto).present?)
+  end
+
+  # Fora do site, a campanha sai uma vez, na hora marcada; sem hora, `Campaign` grava a de agora.
+  def envio_unico_agora?(campanha)
+    caixa = valores.key?('inbox_id') ? account.inboxes.find_by(id: numero(valores['inbox_id'])) : campanha.inbox
+    quando = valores.fetch('scheduled_at', campanha.scheduled_at)
+    caixa.present? && !caixa.web_widget? && (horario(quando).nil? || em_breve?(quando))
+  end
+
+  # As ligações chegam em `config.calls` e trocam as gravadas inteiras; o que falta vale o padrão do agente.
+  def liga_ligacoes?(agente)
+    pedido = valores['config'].is_a?(Hash) ? valores['config'][::Autonomia::Agents::LigacoesDoAgente::CHAVE] : nil
+    return false unless pedido.is_a?(Hash)
+
+    novas = ::Autonomia::Agents::LigacoesDoAgente::PADRAO.merge(pedido)
+    NAS_LIGACOES.any? { |chave| ligado?(novas[chave]) && !ligado?(agente.ligacoes.to_h[chave]) }
+  end
 
   def agentes = ::Autonomia::Agents::Agent.where(account_id: account.id)
   def paga?(fonte) = ::Autonomia::FerramentasProntas::Catalogo.buscar(fonte)&.premium? == true

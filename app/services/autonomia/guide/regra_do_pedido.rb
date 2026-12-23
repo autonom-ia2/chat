@@ -31,10 +31,14 @@ class Autonomia::Guide::RegraDoPedido
 
   def liga?(campo, registro) = ligado?(valores[campo]) && !registro.public_send(campo)
 
-  def em_breve?(quando)
-    horario = Time.zone.parse(quando.to_s)
-    horario.present? && horario <= EM_BREVE.from_now
+  # A regra roda antes da conferência do corpo: valor de outro tipo vira nil, e a conferência explica ao Guia o certo.
+  def numero(valor) = Integer(valor.to_s, 10, exception: false)
+
+  def horario(quando)
+    Time.zone.parse(quando.to_s)
   rescue ArgumentError
-    false
+    nil
   end
+
+  def em_breve?(quando) = horario(quando).present? && horario(quando) <= EM_BREVE.from_now
 end

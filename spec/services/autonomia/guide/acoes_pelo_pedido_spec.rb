@@ -24,13 +24,13 @@ RSpec.describe Autonomia::Guide::Acoes do
     end
 
     it 'confirma ligar o que a caixa manda sozinha; desligar e renomear seguem direto', :aggregate_failures do
-      caixa.update!(greeting_enabled: false, csat_survey_enabled: false)
+      caixa.update!(greeting_enabled: false, greeting_message: 'Oi!', csat_survey_enabled: false)
 
       expect(pede_toque?('PATCH inboxes/:id', { greeting_enabled: true }, id: caixa.id)).to be(true)
       expect(pede_toque?('PATCH inboxes/:id', { csat_survey_enabled: true }, id: caixa.id)).to be(true)
       expect(pede_toque?('PATCH inboxes/:id', { name: 'Sinistros' }, id: caixa.id)).to be(false)
 
-      caixa.update!(greeting_enabled: true, greeting_message: 'Oi!')
+      caixa.update!(greeting_enabled: true)
       expect(pede_toque?('PATCH inboxes/:id', { greeting_enabled: true, name: 'Sinistros' }, id: caixa.id)).to be(false)
       expect(pede_toque?('PATCH inboxes/:id', { greeting_enabled: false }, id: caixa.id)).to be(false)
     end
@@ -42,6 +42,38 @@ RSpec.describe Autonomia::Guide::Acoes do
       expect(pede_toque?('PATCH inboxes/:id', { working_hours_enabled: true, out_of_office_message: 'Voltamos às 9h' }, id: caixa.id))
         .to be(true)
     end
+
+    # A chave já ligada não manda sem texto: escrever o texto é o que põe a caixa para falar.
+    it 'confirma escrever o texto que faltava; trocar o que já saía segue direto', :aggregate_failures do
+      caixa.update!(greeting_enabled: true, greeting_message: nil, working_hours_enabled: true, out_of_office_message: 'Voltamos às 9h')
+
+      expect(pede_toque?('PATCH inboxes/:id', { greeting_message: 'Oi!' }, id: caixa.id)).to be(true)
+      expect(pede_toque?('PATCH inboxes/:id', { out_of_office_message: 'Voltamos às 10h' }, id: caixa.id)).to be(false)
+    end
+
+    it 'confirma ligar a coleta de e-mail no chat do site; nas outras caixas ela não manda nada', :aggregate_failures do
+      site = create(:inbox, account: conta, enable_email_collect: false)
+      caixa.update!(enable_email_collect: false)
+
+      expect(pede_toque?('PATCH inboxes/:id', { enable_email_collect: true }, id: site.id)).to be(true)
+      expect(pede_toque?('PATCH inboxes/:id', { enable_email_collect: true }, id: caixa.id)).to be(false)
+    end
+
+    # A regra roda antes da conferência do corpo: não pode estourar com um valor de outro tipo.
+    it 'não estoura com valor de outro tipo', :aggregate_failures do
+      expect(pede_toque?('PATCH conta', { auto_resolve_after: true })).to be(false)
+      expect(pede_toque?('POST crm/cards/bulk', { ids: [1], action_name: 'move', payload: { stage_id: { id: 1 } } })).to be(false)
+    end
+  end
+
+  it 'confirma a campanha que sairia agora: hora vazia ou próxima; adiar segue direto', :aggregate_failures do
+    campanha = create(:campaign, account: conta, inbox: create(:channel_sms, account: conta).inbox, scheduled_at: 1.day.from_now)
+    pede = ->(corpo) { pede_toque?('PATCH campaigns/:id', { campaign: corpo }, id: campanha.display_id) }
+
+    expect(pede.call({ scheduled_at: nil })).to be(true)
+    expect(pede.call({ scheduled_at: 1.minute.from_now.iso8601 })).to be(true)
+    expect(pede.call({ scheduled_at: 2.days.from_now.iso8601 })).to be(false)
+    expect(pede.call({ title: 'Parcela' })).to be(false)
   end
 
   describe 'o agente de IA' do
@@ -73,6 +105,25 @@ RSpec.describe Autonomia::Guide::Acoes do
 
       expect(pede_toque?('PUT autonomia/agents/:agent_id/onde_atende', { primeiro_inbox_id: outra.id }, agent_id: agente.id)).to be(true)
       expect(pede_toque?('PUT autonomia/agents/:agent_id/onde_atende', { primeiro_inbox_id: caixa.id }, agent_id: agente.id)).to be(false)
+    end
+
+    it 'confirma quando a caixa em que ele era só área passa a ser atendida por ele primeiro' do
+      Autonomia::Agents::AgentInbox.create!(agent: agente, inbox: caixa, account: conta, papel: 'area')
+
+      expect(pede_toque?('PUT autonomia/agents/:agent_id/onde_atende', { primeiro_inbox_id: caixa.id }, agent_id: agente.id)).to be(true)
+    end
+
+    it 'confirma ligar as ligações do agente que já atende; mudar só a saudação segue direto', :aggregate_failures do
+      na_caixa!
+      agente.update!(enabled: true)
+      pede = ->(calls) { pede_toque?('PATCH autonomia/agents/:id', { agent: { config: { calls: calls } } }, id: agente.id) }
+
+      expect(pede.call({ inbound: true })).to be(true)
+      expect(pede.call({ inbound: false })).to be(false)
+
+      agente.update!(config: agente.config.merge('calls' => { 'inbound' => true }))
+      expect(pede.call({ inbound: true, greeting: 'Oi!' })).to be(false)
+      expect(pede.call({ inbound: true, escreve_depois: true })).to be(true)
     end
 
     it 'confirma passar a conversa para a IA, e não para uma pessoa', :aggregate_failures do
@@ -135,6 +186,23 @@ RSpec.describe Autonomia::Guide::Acoes do
       expect(pede_toque?(acao, { ai_settings: { auto_followup: { enabled: true, mode: 'ai_reminder' } } }, pipeline_id: funil.id)).to be(false)
       expect(pede_toque?(acao, { ai_settings: { callback_mode: 'message' } }, pipeline_id: funil.id)).to be(true)
       expect(pede_toque?(acao, { ai_settings: { stale_hours: 48 } }, pipeline_id: funil.id)).to be(false)
+    end
+
+    # O modelo de cobrança liga os lembretes ao cliente. No funil que acabou de nascer não há ninguém para lembrar.
+    it 'confirma o modelo que liga lembretes num funil que já existe; criar o funil com ele segue direto', :aggregate_failures do
+      funil.update!(counts_as_sale: false)
+
+      expect(pede_toque?('PATCH crm/pipelines/:id', { pipeline: { template: 'COBRANCA' } }, id: funil.id)).to be(true)
+      expect(pede_toque?('PATCH crm/pipelines/:id', { pipeline: { name: 'Cobrança' } }, id: funil.id)).to be(false)
+      expect(pede_toque?('POST crm/pipelines', { pipeline: { name: 'Cobrança', template: 'COBRANCA', counts_as_sale: false } })).to be(false)
+    end
+
+    it 'confirma o retorno combinado que escreve, também quando vem no metadata; e o aviso de venda à Meta', :aggregate_failures do
+      acao = 'PATCH crm/pipelines/:id'
+
+      expect(pede_toque?(acao, { pipeline: { metadata: { ai: { callback_mode: 'message' } } } }, id: funil.id)).to be(true)
+      expect(pede_toque?(acao, { pipeline: { meta_sync: { enabled: true, events: { won: true } } } }, id: funil.id)).to be(true)
+      expect(pede_toque?(acao, { pipeline: { meta_sync: { enabled: false } } }, id: funil.id)).to be(false)
     end
 
     it 'confirma o envio marcado para agora; o de amanhã o desfazer cancela antes', :aggregate_failures do
