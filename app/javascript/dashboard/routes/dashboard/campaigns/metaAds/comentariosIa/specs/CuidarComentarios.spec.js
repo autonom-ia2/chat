@@ -1064,8 +1064,15 @@ describe('CuidarComentarios (#2212)', () => {
         const wrapper = await montar();
         await abrir(wrapper, 'Tem sim!');
         naFila(depois);
-        await mandar(wrapper);
+        vi.useFakeTimers();
+        await enviar(wrapper).trigger('click');
+        await vi.advanceTimersByTimeAsync(1000);
+        // Continua na lista: o envio pode estar terminando, e a tela lê mais uma vez antes de oferecer outro.
+        if (!texto) expect(enviar(wrapper).text()).toBe('Enviando…');
+        await vi.advanceTimersByTimeAsync(9000);
+        vi.useRealTimers();
 
+        if (!texto) expect(enviar(wrapper).text()).toBe('Enviar de novo');
         expect(janela(wrapper).exists()).toBe(!texto);
         expect(wrapper.find('[data-ia-recado]').exists()).toBe(Boolean(texto));
         if (texto) expect(recado(wrapper)).toBe(texto);

@@ -686,7 +686,14 @@ const {
 } = useRespostas(() => props.target);
 // Só a volta do login que deu certo manda a resposta que esperava por ele. Quem desistiu no caminho a acha no rascunho.
 if (conexaoDaVolta.value !== 'ok') tirarPendente();
-watch(() => props.target.id, tirarPendente);
+watch(
+  () => props.target.id,
+  () => {
+    tirarPendente();
+    // eslint-disable-next-line no-use-before-define
+    respostas.value = {};
+  }
+);
 const respondendo = ref(null);
 // Por comentário, como está a resposta: 'enviando', 'nao_saiu', 'nao_sei' (pode ter saído), 'conferindo', 'caiu' (a conexão), 'nao_entrou' e 'sem_pagina' (tentou entrar e não
 // deu) ou 'sem_permissao'. Fechar a janela no meio do envio não perde o resultado, e reabrir não manda duas vezes.
@@ -744,11 +751,20 @@ const ficouNaTela = (item, estado) => {
       'neutro'
     );
 };
+const ESPERA_DO_ENVIO_MS = 8000;
 // Sem a confirmação da rede, ela pode ter saído: a lista lida agora diz, antes de a pessoa mandar duas vezes. Fora da lista, o comentário
 // não espera mais: pela resposta dela ou pela de um colega, e a tela não diz qual.
-const verSeSaiu = async item => {
+const verSeSaiu = async (item, { espera = 0 } = {}) => {
   const deQuem = props.target.id;
-  const leu = await relerSemErro();
+  let leu = await relerSemErro();
+  if (espera && leu && naLista(item.id)) {
+    // O envio pode ainda estar terminando: só a segunda leitura diz que não saiu.
+    await new Promise(pronto => {
+      setTimeout(pronto, espera);
+    });
+    if (deQuem !== props.target.id) return;
+    leu = await relerSemErro();
+  }
   if (deQuem !== props.target.id) return;
   if (leu && !naLista(item.id)) saiuDaTela(item, 'RESOLVIDO');
   else ficouNaTela(item, leu ? 'nao_saiu' : 'nao_sei');
@@ -775,7 +791,7 @@ const enviarResposta = async () => {
     return;
   }
   if (falha === 'nao_sei') {
-    await verSeSaiu(item);
+    await verSeSaiu(item, { espera: ESPERA_DO_ENVIO_MS });
     return;
   }
   if (falha === 'caiu' && item.network === 'facebook')

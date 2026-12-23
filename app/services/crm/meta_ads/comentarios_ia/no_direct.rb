@@ -49,11 +49,14 @@ class Crm::MetaAds::ComentariosIa::NoDirect
     @acoes.values.map(&:conversation_id).uniq
   end
 
-  # Uma consulta para todas as conversas da lista. O eco do aplicativo vem sem remetente; robô e modelo ficam de fora já no banco.
+  # Uma consulta para todas as conversas da lista, só com o que veio depois de o comentário de cada uma ficar com o dono. O eco do
+  # aplicativo vem sem remetente; robô e modelo ficam de fora já no banco.
   def da_equipe
     @da_equipe ||= Message.unscope(:order)
                           .where(conversation_id: conversas, message_type: :outgoing, private: false, sender_type: ['User', nil])
-                          .where(created_at: (@acoes.values.map(&:at).min || Time.current)..)
+                          .where("EXISTS (SELECT 1 FROM #{Crm::MetaAdsCommentAction.table_name} acao WHERE acao.id IN (:ids) " \
+                                 'AND acao.conversation_id = messages.conversation_id AND acao.at < messages.created_at)',
+                                 ids: @acoes.values.map(&:id))
                           .select { |mensagem| !mensagem.failed? && (EQUIPE.da_pessoa?(mensagem) || EQUIPE.eco_do_celular?(mensagem)) }
                           .group_by(&:conversation_id)
   end
