@@ -74,12 +74,16 @@ const opcoes = computed(() => [
 
 const mudanca = computed(() => diff(funcao.value?.permissions));
 
-// Com os botões presos no pé da caixa, o que muda no acesso das pessoas pode nascer atrás deles: a caixa rola até o
-// quadro, e quem apaga lê antes de decidir (#4084).
+// Em tela baixa, a escolha pode deixar escondido o que vem depois dela. "Sem função" leva ao quadro do que muda no
+// acesso das pessoas, e quem apaga lê antes de decidir; outra função leva aos botões (#4084).
 const quadro = ref(null);
 watch(destino, async valor => {
-  if (valor !== SEM_FUNCAO) return;
+  if (!valor) return;
   await nextTick();
+  if (valor !== SEM_FUNCAO) {
+    dialogo.value?.verOFim?.();
+    return;
+  }
   quadro.value?.$el?.scrollIntoView?.({ block: 'start', behavior: 'smooth' });
 });
 

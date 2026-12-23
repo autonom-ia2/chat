@@ -200,7 +200,12 @@ watch(painelAberto, aberto => {
       </button>
     </div>
 
-    <div v-else class="flex flex-col max-h-[40dvh]">
+    <!-- No celular deitado, "Perguntar ao Guia" sobe para a linha do título: embaixo, não sobrava lugar para nenhum
+         passo (#4084). -->
+    <div
+      v-else
+      class="flex flex-col max-h-[40dvh] [@media(max-height:26rem)_and_(min-width:30rem)]:grid [@media(max-height:26rem)_and_(min-width:30rem)]:grid-cols-[1fr_auto] [@media(max-height:26rem)_and_(min-width:30rem)]:grid-rows-[auto_minmax(0,1fr)]"
+    >
       <header
         class="flex items-center justify-between shrink-0 h-[3.25rem] ps-4 border-b border-n-weak"
       >
@@ -222,7 +227,9 @@ watch(painelAberto, aberto => {
           {{ $t('AUTONOMIA_GUIDE.PASSOS.ESCONDER') }}
         </button>
       </header>
-      <div class="relative flex flex-col min-h-0">
+      <div
+        class="relative flex flex-col min-h-0 [@media(max-height:26rem)_and_(min-width:30rem)]:row-start-2 [@media(max-height:26rem)_and_(min-width:30rem)]:col-span-2"
+      >
         <div
           ref="lista"
           class="flex flex-col gap-3 p-4 overflow-y-auto min-h-0"
@@ -259,7 +266,9 @@ watch(painelAberto, aberto => {
           <span class="i-lucide-chevrons-down size-6 opacity-70" />
         </button>
       </div>
-      <div class="shrink-0 border-t border-n-weak">
+      <div
+        class="shrink-0 border-t border-n-weak [@media(max-height:26rem)_and_(min-width:30rem)]:row-start-1 [@media(max-height:26rem)_and_(min-width:30rem)]:col-start-2 [@media(max-height:26rem)_and_(min-width:30rem)]:border-t-0 [@media(max-height:26rem)_and_(min-width:30rem)]:border-b"
+      >
         <button
           type="button"
           data-perguntar-ao-guia
@@ -272,7 +281,7 @@ watch(painelAberto, aberto => {
                 )
               : undefined
           "
-          class="flex items-center justify-center gap-2 w-full h-12 text-base font-semibold text-n-blue-11 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-n-blue-11"
+          class="flex items-center justify-center gap-2 w-full h-12 [@media(max-height:26rem)_and_(min-width:30rem)]:h-[calc(3.25rem-1px)] [@media(max-height:26rem)_and_(min-width:30rem)]:px-4 text-base font-semibold text-n-blue-11 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-n-blue-11"
           @click="abrirGuia()"
         >
           {{ $t('AUTONOMIA_GUIDE.PASSOS.PERGUNTAR') }}
