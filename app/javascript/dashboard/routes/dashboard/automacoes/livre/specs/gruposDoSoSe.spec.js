@@ -292,6 +292,7 @@ describe('LivreSoSe', () => {
   it('quem só olha não vê botão nem escolha', () => {
     const wrapper = montar([FORA, { alguma: [AUTO, CAMINHAO] }], {
       podeMudar: false,
+      soLeitura: true,
     });
 
     // Uma frase só, sem repetir cada condição embaixo.
@@ -305,6 +306,13 @@ describe('LivreSoSe', () => {
     expect(wrapper.findComponent({ name: 'ChoiceSelect' }).exists()).toBe(
       false
     );
+  });
+
+  it('no editor, enquanto salva, as linhas ficam no lugar', async () => {
+    const wrapper = montar([FORA, AUTO]);
+    await wrapper.setProps({ podeMudar: false });
+
+    expect(wrapper.findAll('[data-filtro]')).toHaveLength(2);
   });
 
   it('grupo que o Guia monta fundo demais fica como uma frase, editável só por inteiro', () => {

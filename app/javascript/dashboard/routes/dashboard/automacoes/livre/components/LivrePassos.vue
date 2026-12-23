@@ -17,6 +17,7 @@ const props = defineProps({
   catalogo: { type: Object, required: true },
   nivel: { type: Number, default: 0 },
   podeMudar: { type: Boolean, default: false },
+  soLeitura: { type: Boolean, default: false },
   tudo: { type: Boolean, default: false },
 });
 
@@ -65,7 +66,7 @@ const galhos = passo =>
     .filter(galho => props.podeMudar || galho.passos.length);
 
 const frase = passo =>
-  fraseDoPasso(passo, props.catalogo, t, { inteiro: !props.podeMudar });
+  fraseDoPasso(passo, props.catalogo, t, { inteiro: props.soLeitura });
 // O galho do caminho do "decidir" leva o nome que a pessoa deu; sem nome,
 // "Caminho N".
 const rotuloDoGalho = galho => {
@@ -187,6 +188,7 @@ const inserir = indice => emit('inserir', { listaId: props.listaId, indice });
                 :catalogo="catalogo"
                 :nivel="nivel + 1"
                 :pode-mudar="podeMudar"
+                :so-leitura="soLeitura"
                 :tudo="tudo"
                 @alterar="id => emit('alterar', id)"
                 @inserir="posicao => emit('inserir', posicao)"

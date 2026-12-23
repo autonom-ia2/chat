@@ -80,7 +80,12 @@ watch(
         aria-busy="true"
         class="h-48 rounded-2xl bg-n-alpha-2 animate-pulse"
       />
-      <LivreConfira v-else :receita="receita" :catalogo="catalogoComTextos" />
+      <LivreConfira
+        v-else
+        :receita="receita"
+        :catalogo="catalogoComTextos"
+        so-leitura
+      />
     </div>
 
     <template v-if="catalogo && receita">

@@ -19,9 +19,15 @@ const CATALOGO = {
   passos: [{ nome: 'mensagem', tipo: 'mensagem', campos: [] }],
 };
 
-const montar = (passos, podeMudar = true) =>
+const montar = (passos, soLeitura = false) =>
   mount(LivrePassos, {
-    props: { passos, listaId: 'raiz', catalogo: CATALOGO, podeMudar },
+    props: {
+      passos,
+      listaId: 'raiz',
+      catalogo: CATALOGO,
+      podeMudar: !soLeitura,
+      soLeitura,
+    },
     global: { mocks: { $t: chave => chave }, stubs: { Button: true } },
   });
 
@@ -58,7 +64,7 @@ describe('LivrePassos com a mensagem comprida', () => {
   const passos = [{ id: 'm1', tipo: 'mensagem', texto: [texto] }];
 
   it('quem só lê vê a mensagem inteira; quem muda vê o começo', () => {
-    expect(montar(passos, false).text()).toContain('Até logo!');
+    expect(montar(passos, true).text()).toContain('Até logo!');
     expect(montar(passos).text()).not.toContain('Até logo!');
   });
 });

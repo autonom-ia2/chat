@@ -23,6 +23,7 @@ const props = defineProps({
   filtros: { type: Array, default: () => [] },
   catalogo: { type: Object, required: true },
   podeMudar: { type: Boolean, default: false },
+  soLeitura: { type: Boolean, default: false },
 });
 const emit = defineEmits(['alterar', 'modo', 'tirarGrupo']);
 
@@ -57,7 +58,7 @@ const escolheOTopo = computed(() => topo.value.itens.length > 1);
 // Um grupo de uma linha só vale como essa linha: a tela diz como seguir.
 const grupos = computed(() => topo.value.itens.some(grupoEditavel));
 // Quem só lê vê as condições numa frase só; as linhas existem para mudar cada uma.
-const soFrase = computed(() => !props.podeMudar && total.value > 1);
+const soFrase = computed(() => props.soLeitura && total.value > 1);
 const umaLinha = grupo => filhasDe(grupo).length === 1;
 const modoDoGrupo = grupo => modoDe(grupo);
 </script>
@@ -96,7 +97,7 @@ const modoDoGrupo = grupo => modoDe(grupo);
       v-if="total > 1"
       :filtros="filtros"
       :catalogo="catalogo"
-      :rotulo="podeMudar"
+      :rotulo="!soLeitura"
     />
 
     <template v-for="(item, indice) in soFrase ? [] : topo.itens" :key="indice">
