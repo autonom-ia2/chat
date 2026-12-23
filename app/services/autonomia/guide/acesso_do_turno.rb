@@ -32,11 +32,12 @@ class Autonomia::Guide::AcessoDoTurno
     { 'permissoes' => leituras.sort, 'caixas' => caixas.sort, 'times' => times.sort }
   end
 
-  def cabe?(turno)
+  def cabe?(turno) = cabe_a_marca?(marca_de(turno))
+
+  # `antes`: a marca gravada, do turno ou do resumo da conversa.
+  def cabe_a_marca?(antes)
     return false if @hoje.nil?
     return true if @hoje.administrator?
-
-    antes = marca_de(turno)
     return false if antes.blank?
 
     Array(antes['permissoes']).all? { |chave| ainda_le?(chave) } &&

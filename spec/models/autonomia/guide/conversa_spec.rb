@@ -41,11 +41,11 @@ RSpec.describe Autonomia::Guide::Conversa do
   end
 
   it 'fica com as últimas mensagens quando a conversa é longa' do
-    conversa = conversa_com(*(1..15).map { |n| ["pergunta #{n}", "resposta #{n}"] })
+    conversa = conversa_com(*(1..35).map { |n| ["pergunta #{n}", "resposta #{n}"] })
 
     historico = conversa.historico
     expect(historico.size).to eq(Autonomia::Guide::Chat::MAX_HISTORY)
-    expect(historico.last[:content]).to eq('resposta 15')
+    expect(historico.last[:content]).to eq('resposta 35')
   end
 
   it 'usa a primeira pergunta, cortada, como título' do

@@ -15,13 +15,9 @@ module Autonomia
       Result = Struct.new(:text, :navigation, :navigations, :grounded, :confidence, :available, :escalate,
                           :acao, :retido, :artigo, :artigos, :execucao, :lembrancas, :tarefa, :graficos, :revisao, keyword_init: true)
 
-      # Quantas mensagens da conversa seguem junto. Eram 12 — seis idas e voltas,
-      # curto demais para quem está configurando a conta e vai perguntando uma
-      # coisa atrás da outra: o Guia perdia o fio no meio do assunto. A pedido do
-      # Rodrigo, 20. É teto de mensagens, não de caracteres; cada uma ainda entra
-      # inteira no contexto, então subir muito acima disto custa token em toda
-      # pergunta.
-      MAX_HISTORY = 20
+      # Quantas mensagens da conversa podem seguir junto. Quem segura o tamanho é o resumo (`ResumoDaConversa`): entre 10 e
+      # 20 idas e voltas vão palavra por palavra, e o que veio antes, resumido. Este teto só pega quando o resumo atrasa.
+      MAX_HISTORY = 60
       NAV_MIN_CONFIDENCE = 0.45
 
       # Quantas idas ao modelo podem sair COM ferramenta (#568). Dez, por decisão
@@ -103,6 +99,7 @@ module Autonomia
           feature: FEATURE
         )
         result = medir(:resposta) { motor.answer }
+        conversa&.resumo_do_comeco&.agendar
 
         # A proposta nasce DENTRO da ferramenta, durante a redação — por isso é
         # lida depois. É o que acabou com o texto discordando do botão: quem
@@ -175,6 +172,9 @@ module Autonomia
                    graficos: @contexto&.graficos.presence, revisao: @contexto&.revisao)
       end
 
+      # A conversa guardada deste turno; nil quando a pergunta veio sem ela (bateria, specs).
+      def conversa = @conversa ||= ::Autonomia::Guide::Conversa.do_turno(@turno_id, account: @account, user: @user)
+
       # O vetor da mensagem, pago uma vez: serve ao diagnóstico e à resposta.
       def vetores = @vetores ||= ::Autonomia::Agents::VetoresDoTurno.new
 
@@ -184,7 +184,7 @@ module Autonomia
       # O que vai ao modelo além da conversa. O tamanho de cada camada fica no diagnóstico do turno.
       def montar_memorias(diagnostics)
         ::Autonomia::Guide::Memorias.new(contexto: contexto, fala: @message, rota: @route_context, parametros: @route_params,
-                                         tela: @tela, diagnostico: diagnostics)
+                                         tela: @tela, diagnostico: diagnostics, conversa: conversa)
                                     .tap { |memorias| @registro&.medir_contexto(memorias.tamanhos) }
       end
 
@@ -275,10 +275,7 @@ module Autonomia
         return nil if result.handoff.to_h[:should] == true
         return nil if result.confidence.to_f < NAV_MIN_CONFIDENCE
 
-        top = Array(result.used_knowledge).first
-        return nil if top.nil?
-
-        content = top[:content].to_s
+        content = Array(result.used_knowledge).first.to_h[:content].to_s
         route = campo(content, 'nav_target')
         return nil if route.blank? || route == '—'
 

@@ -5,7 +5,7 @@
 # o diagnóstico da conta. Agora as camadas vão nos blocos que o `PromptBuilder` já aceita, fora desse teto, e cada uma
 # tem o próprio limite: as anotações, na gravação (`Memoria`); a tela, em `Tela`; o diagnóstico, aqui.
 #
-# - `antes`: o que muda pouco (catálogo, empresa, pessoa). Vai antes do histórico e entra no prefixo em cache;
+# - `antes`: o que muda pouco (catálogo, empresa, pessoa, começo da conversa resumido). Vai antes do histórico e entra no prefixo em cache;
 # - `fatos`: o que muda a cada pergunta (quem fala, tela, o que está em andamento, o que ele já fez, revisão,
 #   diagnóstico). Vai logo antes da data e da fala;
 # - `fala`: sempre por último, sozinha na mensagem.
@@ -23,14 +23,16 @@ class Autonomia::Guide::Memorias
   AVISO_DA_FALA = "\n\n[O meio desta mensagem não coube aqui. Ela está no documento \"#{NOME_DA_FALA}\" desta pergunta: " \
                   "leia antes de responder.]\n\n".freeze
 
-  # `contexto`: quem pergunta (`Contexto`). `diagnostico`: o achado de `Chat#diagnostic_context`, ou nil.
-  def initialize(contexto:, fala:, rota: nil, parametros: {}, tela: {}, diagnostico: nil) # rubocop:disable Metrics/ParameterLists
+  # `contexto`: quem pergunta (`Contexto`). `diagnostico`: o achado de `Chat#diagnostic_context`, ou nil. `conversa`: a do
+  # turno, ou nil (a bateria e a tela antiga perguntam sem conversa guardada).
+  def initialize(contexto:, fala:, rota: nil, parametros: {}, tela: {}, diagnostico: nil, conversa: nil) # rubocop:disable Metrics/ParameterLists
     @contexto = contexto
     @mensagem = fala.to_s
     @rota = rota
     @parametros = parametros
     @tela = tela
     @diagnostico = diagnostico
+    @conversa = conversa
     @cortes = []
   end
 
@@ -67,7 +69,8 @@ class Autonomia::Guide::Memorias
   def juntar(camadas) = camadas.values.compact_blank.join("\n\n").presence
 
   def estaveis
-    @estaveis ||= { 'catalogo' => catalogo, 'memoria' => ::Autonomia::Guide::Memoria.bloco(@contexto.account, @contexto.user) }
+    @estaveis ||= { 'catalogo' => catalogo, 'memoria' => ::Autonomia::Guide::Memoria.bloco(@contexto.account, @contexto.user),
+                    'resumo' => @conversa&.resumo_do_comeco&.bloco.to_s }
   end
 
   def do_momento

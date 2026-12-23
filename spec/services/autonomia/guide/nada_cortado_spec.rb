@@ -140,6 +140,17 @@ RSpec.describe 'Guia: nada cortado no caminho até o modelo' do
     expect(pedidos.pluck(:instructions).uniq.size).to eq(1)
   end
 
+  it 'o começo da conversa comprida vai resumido, antes das mensagens recentes', :aggregate_failures do
+    conversa = Autonomia::Guide::Conversa.create!(account: conta, user: admin, titulo: 'teste', resumo_texto: '- quer três funis',
+                                                  resumo_ate_turno_id: 1, resumo_acesso: { 'permissoes' => ['administrator'] })
+    turno = Autonomia::Guide::Turno.abrir(conversa: conversa, pedido_id: SecureRandom.uuid, pergunta: 'e agora?', tela: 'home')
+
+    mensagens = perguntar('e agora?', turno_id: turno.id, history: [{ role: 'user', content: 'mensagem recente' }])
+
+    expect(mensagens.map(&:last).first(2)).to match([a_string_including('- quer três funis'), 'mensagem recente'])
+    expect(registro.diagnostico['contexto']['resumo']).to be_positive
+  end
+
   it 'a mensagem maior do que cabe vai inteira num documento, e a fala leva o começo e o fim', :aggregate_failures do
     anotacoes = encher_a_memoria
 
