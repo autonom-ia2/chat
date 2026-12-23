@@ -10,6 +10,11 @@ module Autonomia::Guide::FluxosLigados
     blocos.select { |bloco| ::Autonomia::ChavesDaInstalacao.ligada?(dependencia(bloco)) }.flatten.join
   end
 
+  # Um fluxo só, como ele fica gravado na base do Guia.
+  def self.ligado?(fluxo)
+    ::Autonomia::ChavesDaInstalacao.ligada?(dependencia(fluxo.lines))
+  end
+
   def self.dependencia(bloco)
     bloco.find { |linha| linha.start_with?(CAMPO) }&.delete_prefix(CAMPO)&.strip
   end

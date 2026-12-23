@@ -35,6 +35,8 @@ De onde vem o estado de uma conta nova (`before_create`):
   23/12/2026 (a lista está na migration). As contas que já existiam foram ligadas pela Orquestração. Continuam
   desligadas, por ainda não estarem prontas: `agente_seguro_garantia_akad`, `last_message_sort`, `captain_classifier` e
   `conversation_monitors`.
+- Desde a migration `20261223180646` a conta nova nasce com `agente_sabe_quem_fala` (#4009, "Pessoa próxima"), liberada
+  para todas as contas em 23/12/2026. As que já existiam são ligadas pela Orquestração.
 - Desde a migration `20261223183651` a conta nova nasce com `agente_conhece_seguro` (#4066), decisão do Rodrigo em 23/12/2026
   para todas as contas do nicho seguros. Ela só mostra, em cada agente, a opção "Responder sobre o seguro do cliente", que nasce
   desligada: nenhum atendimento muda até a corretora ligar. Fora do nicho não faz nada. As contas que já existiam são ligadas pela
