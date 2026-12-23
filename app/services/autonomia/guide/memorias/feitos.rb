@@ -48,16 +48,17 @@ class Autonomia::Guide::Memorias::Feitos
 
     return 'feito' unless execucao.desfeita?
 
-    "feito, e depois #{volta(execucao.relatorio_desfazer, faltou: execucao.pendencias.any?)}"
+    "feito; depois, #{volta(execucao.relatorio_desfazer, faltou: execucao.pendencias.any?)}"
   end
 
-  # O desfazer preserva o que outra pessoa mudou depois: pode voltar só em parte, ou não voltar.
+  # O desfazer é do pedido inteiro e preserva o que outra pessoa mudou depois: pode voltar só em parte, ou não voltar. O
+  # relatório não diz qual passo voltou, então a frase também não diz.
   def volta(relatorio, faltou: false)
     relatorio = relatorio.to_h
     faltou ||= relatorio['conflitos'].present? || relatorio['recusados'].present?
     return 'desfeito' unless faltou
 
-    relatorio['desfeitas'].to_i.positive? ? 'desfeito só em parte' : 'a pessoa pediu para desfazer, mas não voltou'
+    relatorio['desfeitas'].to_i.positive? ? 'o desfazer desse pedido voltou só uma parte' : 'a pessoa pediu para desfazer, mas não voltou'
   end
 
   # As ações sem desfazer, que só rodam quando a pessoa confirma no cartão.
@@ -86,6 +87,6 @@ class Autonomia::Guide::Memorias::Feitos
     andamento = "#{TAREFA[tarefa.status]}: #{tarefa.feitos} de #{tarefa.total} feitos"
     return andamento unless tarefa.status == ::Autonomia::Guide::Tarefa::DESFEITA
 
-    "#{andamento}, e depois #{volta(tarefa.relatorio['desfazer'])}"
+    "#{andamento}; depois, #{volta(tarefa.relatorio['desfazer'], faltou: tarefa.execucoes.com_pendencia.exists?)}"
   end
 end

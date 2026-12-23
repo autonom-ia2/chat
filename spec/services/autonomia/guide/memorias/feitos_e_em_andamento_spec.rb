@@ -40,7 +40,7 @@ RSpec.describe 'Guia: o que já fez e o que está em andamento' do
       fez('Criar a etiqueta teste', desfeita_em: Time.current)
       fez('Criar a caixa do site', feito: false)
 
-      expect(feitos).to include('Criar a etiqueta vip (feito)', 'Criar a etiqueta teste (feito, e depois desfeito)',
+      expect(feitos).to include('Criar a etiqueta vip (feito)', 'Criar a etiqueta teste (feito; depois, desfeito)',
                                 'Criar a caixa do site (não deu certo)')
     end
 
@@ -56,9 +56,9 @@ RSpec.describe 'Guia: o que já fez e o que está em andamento' do
       fez('Criar duas etiquetas', desfeita_em: Time.current, relatorio_desfazer: { 'desfeitas' => 1, 'conflitos' => conflito })
       tarefa('desfeita', relatorio: { 'desfazer' => { 'desfeitas' => 9, 'conflitos' => conflito } })
 
-      expect(feitos).to include('Renomear a etiqueta (feito, e depois a pessoa pediu para desfazer, mas não voltou)',
-                                'Criar duas etiquetas (feito, e depois desfeito só em parte)',
-                                'Arrumar os telefones (tarefa: 25 de 50 feitos, e depois desfeito só em parte)')
+      expect(feitos).to include('Renomear a etiqueta (feito; depois, a pessoa pediu para desfazer, mas não voltou)',
+                                'Criar duas etiquetas (feito; depois, o desfazer desse pedido voltou só uma parte)',
+                                'Arrumar os telefones (tarefa: 25 de 50 feitos; depois, o desfazer desse pedido voltou só uma parte)')
     end
 
     it 'não conta como dele o que uma automação da pessoa fez sozinha' do
