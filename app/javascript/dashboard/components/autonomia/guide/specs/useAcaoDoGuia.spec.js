@@ -94,10 +94,15 @@ describe('useAcaoDoGuia, sem saber se a ação foi feita', () => {
       .mockRejectedValueOnce(CORRENDO)
       .mockRejectedValueOnce(FEITA);
     const item = tocar();
+    expect(item.acaoConferindo).toBe(false);
     await flushPromises();
-    expect(item.acaoEstado).toBe('executando');
+    // É por este par que a voz diz que está conferindo, e não que falhou.
+    expect(item).toMatchObject({
+      acaoEstado: 'executando',
+      acaoConferindo: true,
+    });
     await vi.advanceTimersByTimeAsync(1000);
-    expect(item.acaoEstado).toBe('feita');
+    expect(item).toMatchObject({ acaoEstado: 'feita', acaoConferindo: false });
   });
 
   it('o servidor não responde até o fim: diz que não sabe, e nunca que falhou', async () => {

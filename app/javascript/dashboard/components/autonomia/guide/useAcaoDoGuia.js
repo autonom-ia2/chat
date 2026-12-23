@@ -72,18 +72,20 @@ export function useAcaoDoGuia({ aoConfirmar }) {
 
   // Manda o pedido e, enquanto ninguém souber o desfecho, volta com o mesmo
   // `pedidoId`. Sem ele, o servidor não tem como saber que é o mesmo: não repete.
-  const executar = async (pedido, conta, tentativa = 0) => {
+  const executar = async (id, pedido, conta, tentativa = 0) => {
     try {
       return await AutonomiaGuideAPI.executarAcao(pedido);
     } catch (erro) {
       const acabou = !pedido.pedidoId || tentativa >= ESPERAS_MS.length;
       if (!aindaNaoSeSabe(erro, pedido.repeticao)) throw erro;
       if (acabou) throw SEM_RESPOSTA;
+      store.conferindoAcao(id);
       const semRede = !navigator.onLine;
       await esperar(ESPERAS_MS[tentativa]);
       // O endereço da chamada é o da conta aberta agora: em outra conta, para.
       if (accountId.value !== conta) throw SEM_RESPOSTA;
       return executar(
+        id,
         { ...pedido, repeticao: true },
         conta,
         semRede ? tentativa : tentativa + 1
@@ -98,8 +100,10 @@ export function useAcaoDoGuia({ aoConfirmar }) {
     // o desfecho não pode cair na conversa de outra conta.
     const conta = accountId.value;
     store.marcarAcao(item.id, 'executando');
+    if (repeticao) store.conferindoAcao(item.id);
     try {
       const { data } = await executar(
+        item.id,
         {
           acao: item.acao.nome,
           dados: item.acao.dados,
