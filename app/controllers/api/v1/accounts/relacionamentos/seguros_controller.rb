@@ -30,7 +30,7 @@ class Api::V1::Accounts::Relacionamentos::SegurosController < Api::V1::Accounts:
   end
 
   def resumo
-    render json: ::Carteira::Resumo.new(Current.account).call
+    render json: ::Carteira::Resumo.new(Current.account, quem: pundit_user).call
   end
 
   def opcoes_de_filtro
