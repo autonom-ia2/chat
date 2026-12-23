@@ -135,8 +135,10 @@ RSpec.describe Carteira::SegurosParaOAgente, :aggregate_failures do
                        content_attributes: { evento::CHAVE => evento.do_pedido(apolice.reload).marca })
       expect(texto.call(cobertura: true, conversa: conversa)).to eq(described_class::SEM_COBERTURAS)
 
-      apolice.update!(coberturas: { 'linhas' => [{ 'nome' => 'Vidros', 'contratada' => true }] })
-      expect(ver.call(cobertura: true, conversa: conversa)).to have_attributes(lendo: nil, lida: apolice)
+      [[], [{ 'nome' => 'Vidros', 'contratada' => true }]].each do |linhas|
+        apolice.update!(coberturas: { 'linhas' => linhas })
+        expect(ver.call(cobertura: true, conversa: conversa)).to have_attributes(lendo: nil, lida: apolice)
+      end
     end
 
     it 'na lista que não cabe, o telefone da assistência vem primeiro, mesmo sendo a última linha da apólice' do

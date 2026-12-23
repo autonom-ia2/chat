@@ -36,8 +36,7 @@ class Carteira::SegurosParaOAgente
   # O primeiro fim de vigência que ainda aparece.
   def self.desde(account) = Carteira::Selo.hoje(account) - ANTIGO
 
-  # O seguro cuja leitura foi pedida agora, depois do `call`. nil quando não há o que esperar.
-  # lendo: o seguro cuja apólice está sendo lida. lida: o que veio com as coberturas.
+  # Depois do `call`, e nil quando não há. lendo: o seguro cuja apólice está sendo lida. lida: aquele cuja leitura já terminou, com ou sem coberturas.
   attr_reader :lendo, :lida
 
   # apolices: os seguros dele (relation). cobertura: ele perguntou de cobertura. conversa: onde o agente consegue voltar a falar
@@ -105,10 +104,8 @@ class Carteira::SegurosParaOAgente
     lidas = Carteira::Coberturas.de(apolice)
     return pedir_a_leitura(apolice) if lidas.nil?
 
-    return SEM_COBERTURAS if lidas['linhas'].empty?
-
     @lida = apolice
-    que_cabem(lidas)
+    lidas['linhas'].any? ? que_cabem(lidas) : SEM_COBERTURAS
   end
 
   def pedir_a_leitura(apolice)
