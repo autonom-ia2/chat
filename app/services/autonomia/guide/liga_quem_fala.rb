@@ -27,7 +27,7 @@ class Autonomia::Guide::LigaQuemFala < Autonomia::Guide::RegraDoPedido
   AGENTE_INTERNO = ['internal', ::Autonomia::Agents::Agent.actuations['internal'].to_s].freeze
   # A caixa só manda com a chave ligada E o texto escrito (`MessageTemplates::HookExecutionService`).
   MANDA_COM_TEXTO = { 'greeting_enabled' => 'greeting_message', 'working_hours_enabled' => 'out_of_office_message' }.freeze
-  NAS_LIGACOES = %w[inbound outbound escreve_depois].freeze
+  PERIODOS_DA_LIGACAO = %w[business_hours outside].freeze
 
   # Mudar o prazo com a resolução ligada também conta: as conversas que passam do prazo novo se resolvem na hora, com a
   # mensagem de encerramento.
@@ -129,8 +129,15 @@ class Autonomia::Guide::LigaQuemFala < Autonomia::Guide::RegraDoPedido
     pedido = valores['config'].is_a?(Hash) ? valores['config'][::Autonomia::Agents::LigacoesDoAgente::CHAVE] : nil
     return false unless pedido.is_a?(Hash)
 
-    novas = ::Autonomia::Agents::LigacoesDoAgente::PADRAO.merge(pedido)
-    NAS_LIGACOES.any? { |chave| ligado?(novas[chave]) && !ligado?(agente.ligacoes.to_h[chave]) }
+    novo = agente.dup.tap { |copia| copia.config = agente.config.to_h.merge(::Autonomia::Agents::LigacoesDoAgente::CHAVE => pedido) }
+    (falas(novo.ligacoes) - falas(agente.ligacoes)).any?
+  end
+
+  # Em que hora a voz atende, e o que mais ela faz sozinha. "Atender" ligado com "nunca" nos dois períodos não atende.
+  def falas(ligacoes)
+    regra = ligacoes.to_h
+    atende = ligado?(regra['inbound']) ? PERIODOS_DA_LIGACAO.reject { |periodo| regra.dig('answer', periodo) == 'never' } : []
+    atende + %w[outbound escreve_depois].select { |chave| ligado?(regra[chave]) }
   end
 
   def agentes = ::Autonomia::Agents::Agent.where(account_id: account.id)

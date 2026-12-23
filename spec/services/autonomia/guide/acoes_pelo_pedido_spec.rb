@@ -124,6 +124,11 @@ RSpec.describe Autonomia::Guide::Acoes do
       agente.update!(config: agente.config.merge('calls' => { 'inbound' => true }))
       expect(pede.call({ inbound: true, greeting: 'Oi!' })).to be(false)
       expect(pede.call({ inbound: true, escreve_depois: true })).to be(true)
+
+      nunca = { 'business_hours' => 'never', 'outside' => 'never' }
+      agente.update!(config: agente.config.merge('calls' => { 'inbound' => true, 'answer' => nunca }))
+      expect(pede.call({ inbound: true, answer: { business_hours: 'now', outside: 'never' } })).to be(true)
+      expect(pede.call({ inbound: true, answer: nunca, greeting: 'Oi!' })).to be(false)
     end
 
     it 'confirma passar a conversa para a IA, e não para uma pessoa', :aggregate_failures do
