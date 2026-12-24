@@ -10,17 +10,25 @@ module Carteira::SegurosParaOAgente::Procura
   FALTOU = 'a apólice traz mais uma condição sobre isso, que não veio aqui: conte o que está escrito acima, sem garantir que está coberto, e ' \
            'passe a pergunta para a equipe confirmar o resto'.freeze
 
+  # Vai com os trechos, quando a apólice inteira foi lida e tudo conferiu: ela inclui a peça e não conta como quebrou, e o agente tratava
+  # isso como dúvida.
+  COMO_RESPONDER = 'é o que a apólice diz sobre isso. Se um trecho do seguro dele inclui a peça ou a situação, responda que o seguro cobre, ' \
+                   'com a franquia e a exclusão que estiver escrita. Ela não descreve cada jeito de quebrar ou perder, e isso não é dúvida: ' \
+                   'responda com o que está aqui, sem procurar mais e sem dizer que não confirmou'.freeze
+
   module_function
 
-  # espaco: quantos caracteres os trechos podem ocupar (o maior trecho cabe). -> [{ pagina:, de:, diz: }] com FALTOU no fim quando algum ficou
-  # de fora, ou uma das outras frases.
+  # espaco: quantos caracteres os trechos podem ocupar (o maior trecho cabe). -> { procura: [{ pagina:, de:, diz: }], como_responder: }, com
+  # FALTOU no fim quando algum ficou de fora, ou { procura: } com uma das outras frases.
   def do_seguro(apolice, pergunta, espaco)
     achado = Carteira::Coberturas::Procura.new(apolice).call(pergunta)
-    return NAO_DEU if achado.nil?
-    return achado.nada? ? NAO_APARECE : NAO_DEU if achado.trechos.empty?
+    return { procura: NAO_APARECE } if achado&.nada?
 
-    cabem = que_cabem(achado.trechos, espaco)
-    cabem.empty? ? NAO_DEU : escritos(cabem, faltou: achado.faltou || cabem.size < achado.trechos.size)
+    cabem = que_cabem(achado&.trechos.to_a, espaco)
+    return { procura: NAO_DEU } if cabem.empty?
+
+    faltou = achado.faltou || cabem.size < achado.trechos.size
+    { procura: escritos(cabem, faltou: faltou), como_responder: (COMO_RESPONDER if achado.inteiro && !faltou) }.compact
   end
 
   def escritos(trechos, faltou:) = [*trechos.map { |um| em_texto(um) }, *(FALTOU if faltou)]
