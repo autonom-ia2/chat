@@ -1,8 +1,8 @@
 # Vender na conversa (#4010): o que o turno sabe além do produto, para os Trechos aceitarem na fala. Um agente que já era da conta
 # segue fazendo o que fazia: o horário que a agenda devolveu, o preço do catálogo e "amanhã, dia 24" saem.
 #
-# - `do_texto`: instrução, base, data de hoje. O que está escrito vale; a data e o intervalo valem também por partes ("24/12/2026" é
-#   "24/12" e "dia 24"; "9h-18h" é "9h" e "18h").
+# - `do_texto`: instrução e base. O que está escrito vale; a data e o intervalo valem também por partes ("24/12/2026" é "24/12" e
+#   "dia 24"; "9h-18h" é "9h" e "18h"). O dia tirado de uma data nunca vale como hora.
 # - `da_ferramenta`: a saída de um sistema. Em JSON, cada valor é lido sozinho, e o número pode ser dinheiro: o catálogo devolve 189.9, e
 #   a fala diz "R$ 189,90". A hora com fuso vale também no fuso da conta: "18:00Z" é "15h" em São Paulo.
 module Crm::MetaAds::ComentariosIa::Venda::Fontes
@@ -59,7 +59,7 @@ module Crm::MetaAds::ComentariosIa::Venda::Fontes
     return do_iso(numero) if numero.first(10).count('-') == 2 && numero.first(4).exclude?('-')
 
     datas = numero.split('/')
-    return [igual(datas.first(2).join('/')), igual(datas.first)] if datas.size > 1 && DITOS.so_numeros?(datas)
+    return [igual(datas.first(2).join('/')), igual(datas.first, :dia)] if datas.size > 1 && DITOS.so_numeros?(datas)
 
     partes = numero.tr(TRACOS, ' ').split
     partes.many? ? partes.filter_map { |parte| igual(parte) } : []
@@ -83,12 +83,12 @@ module Crm::MetaAds::ComentariosIa::Venda::Fontes
   end
 
   def do_dia(dia)
-    ["#{dia.day}/#{dia.month}/#{dia.year}", "#{dia.day}/#{dia.month}", dia.day.to_s].map { |escrito| igual(escrito) }
+    [igual("#{dia.day}/#{dia.month}/#{dia.year}"), igual("#{dia.day}/#{dia.month}"), igual(dia.day, :dia)]
   end
 
-  def igual(numero)
+  def igual(numero, tipo = :numero)
     lido = DITOS.numero(numero.to_s)
-    DITOS::Dito.new(:numero, DITOS.de_um_jeito_so(lido)) if lido
+    DITOS::Dito.new(tipo, DITOS.de_um_jeito_so(lido)) if lido
   end
 
   # 189.9 -> "189,90", "189.90", "R$ 189,90"…

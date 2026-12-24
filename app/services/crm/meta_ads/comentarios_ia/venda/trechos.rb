@@ -44,7 +44,7 @@ class Crm::MetaAds::ComentariosIa::Venda::Trechos
   # partes: [{ produto: id do cuidado ou nil, texto: }], na ordem em que a pessoa vai ler. fontes: os textos da empresa que valem hoje,
   # além do produto. lidos: o que já veio lido (Fontes). conversa: o que a pessoa e a empresa já disseram.
   def publicar(partes, fontes: [], lidos: [], conversa: [])
-    permitidos = permitidos(fontes, conversa) + lidos - quebrados
+    permitidos = DITOS.autorizam(permitidos(fontes, conversa) + lidos - quebrados)
     textos = partes.map do |parte|
       texto, motivo = conferir(parte, permitidos)
       return Resultado.new(motivo: motivo) if motivo
@@ -109,7 +109,7 @@ class Crm::MetaAds::ComentariosIa::Venda::Trechos
 
   def problema(texto, care, permitidos)
     do_produto = care ? fonte_de(care.sells_text) + dos_trechos(care) - quebrados : []
-    restam = DITOS.de(texto) - do_produto
+    restam = DITOS.de(texto) - DITOS.autorizam(do_produto)
     return OUTRO_PRODUTO if restam.intersect?((@cares - [care]).flat_map { |outro| so_dele(outro) })
 
     SEM_FONTE if (restam - permitidos).any?

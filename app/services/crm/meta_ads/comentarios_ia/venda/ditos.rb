@@ -1,6 +1,7 @@
 # Vender na conversa (#4010): os números e os endereços que um texto diz, para conferir um texto contra outro (Trechos). O número vai
 # sem o que vem colado ("18h" é 18; "12x", 12 vezes), o dinheiro leva a moeda e a grandeza ("R$97 mil" não é "R$ 97" nem "€ 97 mil"), e
-# o endereço vai inteiro. A mesma hora e o mesmo dia contam como iguais, escritos de um jeito ou de outro ("15:00" e "15h").
+# o endereço vai inteiro. A mesma hora e o mesmo dia contam como iguais, escritos de um jeito ou de outro ("15:00" e "15h"). A hora tem tipo
+# próprio: o dia 16 do calendário não autoriza "16h".
 module Crm::MetaAds::ComentariosIa::Venda::Ditos
   PEDACOS = Crm::MetaAds::ComentariosIa::Pedacos
   MOEDAS = %w[$ € £].freeze
@@ -10,8 +11,11 @@ module Crm::MetaAds::ComentariosIa::Venda::Ditos
   TODAS = [REAL, '$', 'US$', '€', '£'].freeze
   GRANDEZAS = %w[mil milhão milhões].freeze
   VALORES = %i[dinheiro porcento vezes].freeze
+  HORAS = %w[h hs hrs hora horas am pm].freeze
+  # O número escrito vale como hora, e a hora como número. O dia do mês (Fontes) só vale como número.
+  TAMBEM = { numero: :hora, hora: :numero, dia: :numero }.freeze
 
-  # tipo: :dinheiro, :porcento, :vezes, :numero ou :endereco.
+  # tipo: :dinheiro, :porcento, :vezes, :hora, :numero ou :endereco; só nas fontes, :dia.
   Dito = Struct.new(:tipo, :texto, :moeda) do
     def valor? = VALORES.include?(tipo)
     # E-mail e perfil não são site; "youtube.com/@curso" é.
@@ -30,6 +34,11 @@ module Crm::MetaAds::ComentariosIa::Venda::Ditos
     end
   end
 
+  # O que estes ditos deixam a fala dizer.
+  def autorizam(ditos)
+    ditos + ditos.select { |dito| TAMBEM.key?(dito.tipo) }.map { |dito| Dito.new(TAMBEM[dito.tipo], dito.texto) }
+  end
+
   def ler(pedaco, antes, depois)
     lido = numero(pedaco)
     return if lido.nil?
@@ -38,7 +47,7 @@ module Crm::MetaAds::ComentariosIa::Venda::Ditos
     return Dito.new(:dinheiro, "#{lido}#{grandeza(pedaco, lido, depois.first)}", moeda) if moeda
 
     tipo = sem_moeda(pedaco, depois.first)
-    Dito.new(tipo, tipo == :numero ? de_um_jeito_so(lido) : lido)
+    Dito.new(tipo, tipo.in?(%i[numero hora]) ? de_um_jeito_so(lido) : lido)
   end
 
   # "15:00", "15h00" e "15h" são 15; "09/01" é "9/1".
@@ -57,7 +66,16 @@ module Crm::MetaAds::ComentariosIa::Venda::Ditos
   def sem_moeda(pedaco, depois)
     return :porcento if pedaco.include?('%') || depois == '%'
 
-    vezes?(pedaco) ? :vezes : :numero
+    return :vezes if vezes?(pedaco)
+
+    hora?(pedaco, depois) ? :hora : :numero
+  end
+
+  # "16h", "16h30", "16:00", "16 horas" e "4pm".
+  def hora?(pedaco, depois)
+    lido = numero(pedaco)
+    partes = lido.downcase.tr('h', ':').split(':')
+    so_numeros?(partes) && (partes.many? || [pedaco.split(lido, 2).last, depois.to_s].any? { |unidade| HORAS.include?(unidade.downcase) })
   end
 
   # Em "R$ 97 10 aulas", a moeda é só do 97.

@@ -17,6 +17,24 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Venda::Fontes do
     expect(sai?('Tenho 16h.', lidos)).to be(false)
   end
 
+  it 'o dia de uma data não vale como hora', :aggregate_failures do
+    da_agenda = described_class.da_ferramenta({ livre: '2026-12-16T15:00' }.to_json)
+    expect(['Tenho dia 16.', 'Tenho 15h.', 'Dia 16/12 às 15:00.'].map { |fala| sai?(fala, da_agenda) }).to all(be(true))
+    erradas = ['Tenho 16h.', 'Tenho 16:00.', 'Tenho às 16 horas.', 'Tenho 16h30.', 'Tenho às 16hrs.']
+    expect(erradas.map { |fala| sai?(fala, da_agenda) }).to all(be(false))
+
+    [described_class.do_texto('Turma em 16/12/2026'), described_class.datas({ quando: '16/12/2026 14:30' }.to_json)].each do |lidos|
+      expect(sai?('No dia 16.', lidos)).to be(true)
+      expect(sai?('Tenho 16h.', lidos)).to be(false)
+    end
+  end
+
+  it 'o número escrito e o que a ferramenta devolveu seguem valendo como hora', :aggregate_failures do
+    expect(sai?('Das 9h às 18h.', described_class.do_texto('Atendemos das 9 às 18'))).to be(true)
+    expect(sai?('Das 9 às 18.', described_class.do_texto('Atendemos 9h-18h'))).to be(true)
+    expect(sai?('Tenho 15h.', described_class.da_ferramenta({ hora: 15 }.to_json))).to be(true)
+  end
+
   it 'o catálogo devolveu 189.9: vale como dinheiro, só inteiro', :aggregate_failures do
     lidos = described_class.da_ferramenta({ preco: 189.9 }.to_json)
 
