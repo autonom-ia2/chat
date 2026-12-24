@@ -80,7 +80,11 @@ module VendeNaConversa
 
   def com_a_venda(payload, pode_mudar:)
     sale = VENDA::NaTela.new(painel: painel, account_user: Current.account_user, pode_mudar: pode_mudar).payload
-    sale ? payload.merge(sale: sale.merge(request: (o_pedido if pode_mudar))) : payload
+    return payload unless sale
+
+    # Só quem pode começar vê o motivo na tela.
+    pedido_na_fila.visto! if sale[:available]
+    payload.merge(sale: sale.merge(request: (o_pedido if pode_mudar)))
   end
 
   # { status: 'trying' | 'failed' | 'later', error:, sells_text: }, só para quem pode mudar.

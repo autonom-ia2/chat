@@ -3,10 +3,11 @@
 # enquanto o pedido for o dele, então dois toques nunca valem os dois, e vale sempre o último texto.
 #
 # Tem fim. `trying`: o servidor está tentando. `failed`: não deu, com o código do motivo (os do "Começar a vender", ou `try_again`), e a tela
-# oferece o próximo passo com o texto dela. Tentando há mais de LIMITE (o job se perdeu) também é `failed`. `later`: ela deixou para depois,
-# e só o texto espera por ela.
+# oferece o próximo passo com o texto dela. Tentando há mais de LIMITE (o job se perdeu) também é `failed`. `later`: ela cancelou, e só
+# o texto espera por ela.
 #
-# Fica no Redis, por conta, e some depois de GUARDA. Leva o texto que ela escreveu, para não ter de escrever de novo; nada dele vai ao log.
+# Fica no Redis, por conta: em Seus posts, por GUARDA ou até alguém abrir a tela e ver (`visto!`); na tela, por TEXTO_FICA depois do último
+# pedido da conta. Leva o texto que ela escreveu, para não ter de escrever de novo; nada dele vai ao log.
 class Crm::MetaAds::ComentariosIa::Venda::Pedido
   CHAVE = 'crm:venda_na_conversa:pedidos'.freeze
   TENTANDO = 'trying'.freeze
@@ -16,12 +17,13 @@ class Crm::MetaAds::ComentariosIa::Venda::Pedido
   # As tentativas do ComecarJob cabem em uma hora e meia.
   LIMITE = 2.hours
   GUARDA = 7.days
+  TEXTO_FICA = 90.days
 
-  # Os que não deram, da conta toda: [{ 'kind', 'target_id', 'perfil', 'inbox_id', 'error', 'at', … }], o mais novo primeiro.
+  # Os que não deram e ninguém viu, da conta toda: [{ 'kind', 'target_id', 'perfil', 'inbox_id', 'error', 'at', … }], o mais novo primeiro.
   def self.que_nao_deram(account)
     guardados = ::Redis::Alfred.with { |conn| conn.hgetall(chave(account.id)) }.values.map { |json| como_esta(JSON.parse(json)) }
     # O prazo do Redis é o da conta toda e recomeça a cada pedido: o de cada um é conferido aqui.
-    guardados.select { |dados| dados['status'] == NAO_DEU && dados['at'] >= GUARDA.ago.to_i }.sort_by { |dados| -dados['at'] }
+    guardados.select { |dados| dados['status'] == NAO_DEU && !dados['visto'] && dados['at'] >= GUARDA.ago.to_i }.sort_by { |dados| -dados['at'] }
   end
 
   def self.como_esta(dados)
@@ -64,12 +66,17 @@ class Crm::MetaAds::ComentariosIa::Venda::Pedido
     trocar { |dados| dados && dados['id'] == id ? dados.merge('status' => NAO_DEU, 'error' => motivo, 'at' => Time.current.to_i) : dados }
   end
 
+  # A tela já disse que não deu, com o texto e o "Tentar de novo": Seus posts não repete.
+  def visto!
+    trocar { |dados| dados && self.class.como_esta(dados)['status'] == NAO_DEU ? dados.merge('visto' => true) : dados }
+  end
+
   # Sem o id, o job do pedido não acha mais o dele. -> se havia um.
   def deixar_para_depois!
     havia = false
     trocar do |dados|
       havia = dados.present?
-      dados&.except('id', 'error')&.merge('status' => PARA_DEPOIS)
+      dados&.except('id', 'error', 'visto')&.merge('status' => PARA_DEPOIS)
     end
     havia
   end
@@ -102,7 +109,7 @@ class Crm::MetaAds::ComentariosIa::Venda::Pedido
 
     conn.multi do |transacao|
       depois ? transacao.hset(@chave, @campo, depois.to_json) : transacao.hdel(@chave, @campo)
-      transacao.expire(@chave, GUARDA.to_i)
+      transacao.expire(@chave, TEXTO_FICA.to_i)
     end
   end
 end
