@@ -67,6 +67,93 @@ RSpec.describe Autonomia::Agents::Operate::CoberturaLidaJob, :aggregate_failures
     expect(conversa.reload.bot_handoff_waiting?).to be(false)
   end
 
+  # #4146
+  describe 'a parcela e o PDF que o cliente pediu' do
+    def com_pagamento!(pagamento)
+      apolice.update!(coberturas: { 'linhas' => [{ 'nome' => 'Vidros', 'contratada' => true }], 'pagamento' => pagamento, 'so_dele' => true })
+    end
+
+    def reconhecido!
+      dele = instance_double(Carteira::ClienteDoNumero, seguros: Carteira::Apolice.where(id: apolice.id))
+      allow(Carteira::ClienteDoNumero).to receive(:new).and_return(dele)
+      allow(Autonomia::Agents::Tools::Native::SegurosDoCliente).to receive(:na_conversa?).and_return(true)
+    end
+
+    it 'a parcela espera a leitura do pagamento, e não só a das coberturas' do
+      lida!
+      expect { rodar(assunto: 'parcela') }.to have_enqueued_job(described_class).with(conversa.id, pedido(assunto: 'parcela'), passo(passada: 1))
+
+      com_pagamento!({ 'quantidade' => 10 })
+      2.times { rodar(assunto: 'parcela') }
+      expect(notas.sole).to include('parcelas', 'foram lidas')
+      expect(falas.size).to eq(1)
+    end
+
+    it 'a apólice que não diz as parcelas vai para a equipe' do
+      account.disable_features!('agente_so_informa')
+      com_pagamento!({})
+      rodar(assunto: 'parcela')
+
+      expect(notas.sole).to include('não diz as parcelas')
+      expect(conversa.reload.bot_handoff_waiting?).to be(true)
+    end
+
+    it 'o PDF sai antes da fala, uma vez, para quem é reconhecido' do
+      reconhecido!
+      allow(Autonomia::Agents::Operate::CartoesAntesDaFala).to receive(:pausar)
+      a_ia_responde('Aqui está.')
+      com_pagamento!({})
+      2.times { rodar(assunto: 'pdf') }
+
+      expect(notas.sole).to include('vai junto com esta resposta')
+      arquivo, fala = conversa.messages.reload.where(sender_type: 'AgentBot').order(:id).to_a
+      expect(arquivo.attachments.sole.file.blob).to eq(apolice.pdf.blob)
+      expect(fala.content).to eq('Aqui está.')
+      expect(falas.size).to eq(2)
+    end
+
+    it 'o PDF que ele diz que não chegou sai de novo, mesmo com o outro recém-enviado' do
+      reconhecido!
+      allow(Autonomia::Agents::Operate::CartoesAntesDaFala).to receive(:pausar)
+      com_pagamento!({})
+      rodar(assunto: 'pdf')
+      rodar(assunto: 'pdf', pedida_em: 30.seconds.ago.to_i, de_novo: true)
+
+      expect(conversa.messages.reload.where(sender_type: 'AgentBot').count { |mensagem| mensagem.attachments.any? }).to eq(2)
+    end
+
+    it 'o PDF que não deu para postar não leva a fala que diz que ele foi: tenta de novo e, sem conseguir, a equipe manda' do
+      reconhecido!
+      entrega = Autonomia::Agents::Tools::Native::SegurosDoCliente::EntregaDaApolice
+      allow(entrega).to receive(:new).and_return(instance_double(entrega).tap { |uma| allow(uma).to receive(:postar!).and_raise(entrega::PdfMudou) })
+      com_pagamento!({})
+
+      expect { rodar(assunto: 'pdf') }.to have_enqueued_job(described_class).with(conversa.id, pedido(assunto: 'pdf'), passo(tentativa: 1)).once
+      rodar({ tentativa: 1 }, assunto: 'pdf')
+      expect(falas).to be_empty
+      expect(conversa.reload.bot_handoff_waiting?).to be(true)
+    end
+
+    it 'o PDF que não pode mais sair para esta conversa não é prometido: a equipe manda' do
+      account.disable_features!('agente_so_informa')
+      com_pagamento!({})
+      rodar(assunto: 'pdf')
+
+      expect(notas.sole).to include('precisa da equipe')
+      expect(falas.size).to eq(1)
+      expect(conversa.reload.bot_handoff_waiting?).to be(true)
+    end
+
+    it 'com um atendente na conversa, a nota diz o que o cliente espera' do
+      com_pagamento!({ 'quantidade' => 10 })
+      conversa.update!(assignee: create(:user, account: account, role: :agent))
+      %w[parcela pdf].each { |assunto| rodar(assunto: assunto) }
+
+      esperadas = %w[parcela pdf].map { |assunto| I18n.t("carteira.agente.#{assunto}_sem_resposta", locale: account.locale) }
+      expect(notas_da_equipe).to match_array(esperadas)
+    end
+  end
+
   it 'a leitura que não deu certo: o agente avisa, e a equipe é chamada mesmo que ele esqueça o sinal' do
     account.disable_features!('agente_so_informa')
     apolice.update!(coberturas: { 'linhas' => [] })
@@ -207,6 +294,79 @@ RSpec.describe Autonomia::Agents::Operate::CoberturaLidaJob, :aggregate_failures
     expect { rodar }.to have_enqueued_job(described_class).with(conversa.id, pedido, passo(ligacao: 1))
     rodar({ ligacao: described_class::PASSADAS_NA_LIGACAO })
     expect(falas.size).to eq(1)
+  end
+
+  describe 'a cobertura que a agente já tinha em mãos numa ligação' do
+    let(:call) do
+      create(:call, account: account, inbox: inbox, conversation: conversa, contact: conversa.contact, status: 'completed',
+                    meta: { Waha::Ligacoes::Ia::Ligacao::PONTE_FIM => true })
+    end
+
+    def falou_na_ligacao(texto)
+      call.merge_meta!(Waha::Ligacoes::Ia::Ligacao::FALAS => [{ 'lado' => 'agente', 'texto' => texto, 'comecou' => Time.current.to_f }])
+    end
+
+    before do
+      lida!
+      Autonomia::Agents::Tools::EventoDaCobertura.do_pedido(apolice).entregue!(conversa, "voz:#{call.id}:#{1.minute.ago.to_f}")
+    end
+
+    it 'a despedida não vale por resposta: ela vai por escrito, e o modelo lê o que foi dito' do
+      falou_na_ligacao('Até logo!')
+      rodar
+
+      expect(notas.sole).to include('foi lida', 'Até logo!')
+      expect(falas).to eq(['Cobre, sim: a franquia do para-brisa é R$ 350,00.'])
+    end
+
+    it 'a pessoa já ouviu a resposta: o agente cala, sem nova tentativa, sem a equipe e sem outra volta' do
+      falou_na_ligacao('Cobre, sim.')
+      a_ia_responde(Autonomia::Agents::Operate::Responder::SILENCE_TOKEN)
+
+      expect { 2.times { rodar } }.not_to have_enqueued_job(described_class)
+      expect(notas.size).to eq(1)
+      expect(falas).to be_empty
+      expect(conversa.reload.bot_handoff_waiting?).to be(false)
+    end
+
+    it 'o áudio que caiu enquanto ela respondia: a fala vai ao modelo como a que a pessoa não ouviu' do
+      falou_na_ligacao('Cobre, sim.')
+      evento = Autonomia::Agents::Tools::EventoDaCobertura.do_pedido(apolice)
+      ouvida = { 'lado' => 'agente', 'texto' => 'Cobre, sim.' }
+      expect(evento.falas_na_ligacao(conversa)).to eq([ouvida])
+
+      call.merge_meta!(Waha::Ligacoes::Ia::Ligacao::SEM_OUVIR_ATE => 1.minute.from_now.to_f)
+      expect(evento.falas_na_ligacao(conversa)).to eq([ouvida.merge('cortada' => true)])
+    end
+
+    it 'quem acabou de desligar: espera a ponte gravar o que ele não ouviu, por pouco tempo' do
+      falou_na_ligacao('Cobre, sim.')
+      call.merge_meta!(Waha::Ligacoes::Ia::Ligacao::PONTE_FIM => nil)
+
+      expect { rodar }.to have_enqueued_job(described_class).with(conversa.id, pedido, passo(ponte: 1))
+      expect(notas).to be_empty
+      rodar({ ponte: described_class::PASSADAS_DA_PONTE })
+      expect(falas.size).to eq(1)
+    end
+
+    it 'a apólice sem coberturas que a pessoa já soube na ligação: o agente não repete, e a equipe recebe a conversa' do
+      account.disable_features!('agente_so_informa')
+      apolice.update!(coberturas: { 'linhas' => [] })
+      falou_na_ligacao('A equipe te responde isso.')
+      a_ia_responde(Autonomia::Agents::Operate::Responder::SILENCE_TOKEN)
+
+      expect { rodar }.not_to have_enqueued_job(described_class)
+      expect(notas.sole).to include('Não deu para ler', 'A equipe te responde isso.')
+      expect(falas).to be_empty
+      expect(conversa.reload.bot_handoff_waiting?).to be(true)
+    end
+
+    it 'desligou antes de ouvir: calar continua sendo falha' do
+      a_ia_responde(Autonomia::Agents::Operate::Responder::SILENCE_TOKEN)
+
+      expect { rodar }.to have_enqueued_job(described_class).with(conversa.id, pedido, passo(tentativa: 1))
+      expect(notas.sole).not_to include('durante a ligação')
+    end
   end
 
   it 'o turno do cliente que trouxe as coberturas e não falou não vale por resposta, nem com a fala de outro turno depois' do

@@ -134,6 +134,7 @@ class Autonomia::Agents::Voz::Instrucao < Autonomia::Agents::PromptBuilder
   # A instrução da ligação em partes, para o GPT-Live montar por orçamento (Voz::Orcamento): os blocos da base, as
   # mensagens escritas (da mais antiga à mais recente), a memória do cliente (`memoria`, peça por peça), quem cuida do
   # cliente e, na Lia e no contratado sem instrução de voz, o que vale na ligação sobre a instrução do modelo (MANTIDA).
+  # `seguro` (#4147): na agente que consulta os seguros do cliente, como fazer isso por voz (Voz::SeguroNaLigacao).
   # Com a instrução de voz (`da_voz`, #3642), ela entra na base no lugar da do WhatsApp, e `voz` fica marcado: o backend
   # (`do_apoio`) volta a montar a base com a do WhatsApp.
   def self.partes(agent:, conversation:)
@@ -144,7 +145,8 @@ class Autonomia::Agents::Voz::Instrucao < Autonomia::Agents::PromptBuilder
       mensagens: Autonomia::Agents::LinhaDoTempo::Escritas.linhas(conversation, agent), memoria: memoria(agent, conversation),
       retomada: retomada[:bloco], cotacao: retomada[:dados],
       dona: Autonomia::Agents::Voz::ConversaComDona.bloco(conversation),
-      mantida: (MANTIDA if agent.instrucao_mantida? && voz.nil?), voz: voz.present? }
+      mantida: (MANTIDA if agent.instrucao_mantida? && voz.nil?), voz: voz.present?,
+      seguro: (Autonomia::Agents::Voz::SeguroNaLigacao::BLOCO if Autonomia::Agents::Voz::SeguroNaLigacao.vai?(agent, conversation)) }
   end
 
   # A memória do cliente em peças, na ordem de sempre, que é também a ordem em que o orçamento as tira: o que ele contou
@@ -163,7 +165,7 @@ class Autonomia::Agents::Voz::Instrucao < Autonomia::Agents::PromptBuilder
   def self.juntar(partes)
     escritas = Autonomia::Agents::LinhaDoTempo.escritas(partes[:conversa], partes[:agente], partes[:mensagens])
     memoria = [partes[:agora], escritas, *partes[:memoria], partes[:retomada]].compact_blank.join("\n\n").presence
-    [*partes[:base], partes[:aviso], memoria, partes[:dona], BLOCO, partes[:mantida]].compact_blank.join("\n\n")
+    [*partes[:base], partes[:aviso], memoria, partes[:dona], BLOCO, partes[:mantida], partes[:seguro]].compact_blank.join("\n\n")
   end
 
   # No GPT-Live a instrução da ligação (`instrucoes`, a de `para`) vira duas. A do modelo de voz ganha quem faz as
