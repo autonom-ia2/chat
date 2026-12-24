@@ -31,9 +31,23 @@ RSpec.describe Autonomia::Agents::AvisosDaEquipe do
       create(:message, account: account, conversation: conversas.first, message_type: :incoming, content: 'quero sim!')
       regra = I18n.with_locale(:en) { avisos.regra }
 
-      expect(regra).to include('{"id":"aviso_1","aviso":"Alguém quer comprar no seu Instagram","quando":"às 14:20"}',
-                               '{"id":"aviso_2","aviso":"Alguém quer comprar no seu Instagram","quando":"às 14:10"}')
+      expect(regra).to include('{"id":"aviso_1","aviso":"Alguém quer comprar no seu Instagram","quando":"às 14:20","o_link_abre":',
+                               '{"id":"aviso_2","aviso":"Alguém quer comprar no seu Instagram","quando":"às 14:10","o_link_abre":')
       ['http', 'Mari', '911112222', 'quero sim'].each { |dado| expect(regra).not_to include(dado) }
+    end
+
+    it 'diz o que o link de cada aviso abre: só o de compra e o de preço levam a uma conversa', :aggregate_failures do
+      conversas.last.destroy!
+      guardados = [guardado('wants', 0, 'conversation_id' => conversas.first.id), guardado('price', 1, 'conversation_id' => conversas.second.id),
+                   guardado('direct_stopped', 2, 'inbox_id' => 9), guardado('summary', 3), guardado('alert', 4),
+                   guardado('wants', 5, 'conversation_id' => conversas.last.id)]
+      regra = described_class.new(account, guardados).regra
+      abre = JSON.parse(regra[regra.index('[{')..]).pluck('o_link_abre')
+
+      expect(abre).to eq(['a conversa de quem escreveu, para responder ali', 'a conversa de quem escreveu, para responder ali',
+                          'a tela de escolher quem responde o Direct, e não uma conversa',
+                          'os números dos anúncios', 'os números dos anúncios', 'o painel'])
+      expect(regra).to include('siga `o_link_abre`')
     end
 
     it 'só fala de alguém esperando, ou dos anúncios, quando há um aviso desses', :aggregate_failures do

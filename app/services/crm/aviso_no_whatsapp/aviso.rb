@@ -17,6 +17,8 @@ class Crm::AvisoNoWhatsapp::Aviso
   TEXTOS = 'meta_ads_sale.whatsapp'.freeze
   PAINEL = '/app/accounts/'.freeze
 
+  attr_reader :caso
+
   # Como começa todo endereço do painel desta conta.
   def self.painel(account) = "#{ENV.fetch('FRONTEND_URL', '').chomp('/')}#{PAINEL}#{account.id}/"
 

@@ -14,19 +14,9 @@ class Crm::MetaAds::ComentariosIa::Venda::DirectParadoJob < ApplicationJob
 
   def perform(inbox_id, quem_fez = nil)
     inbox = Inbox.find_by(id: inbox_id)
-    return unless inbox&.instagram_direct? && parado?(inbox)
+    return unless inbox && Crm::MetaAds::ComentariosIa::Venda::Ativa.direct_parado?(inbox)
     return unless Rails.cache.write("comentarios_ia/venda/direct_parado/#{inbox.id}", true, unless_exist: true, expires_in: UMA_VEZ)
 
     Crm::MetaAds::ComentariosIa::Venda::Avisar.direct_parado(inbox, quem_fez: quem_fez)
-  end
-
-  private
-
-  def parado?(inbox)
-    ativa = Crm::MetaAds::ComentariosIa::Venda::Ativa
-    return false unless ativa.ligada?(inbox.account) && ativa.vendendo(inbox).exists?
-
-    agente = Autonomia::Agents::QuemResponde.porta_da_caixa(inbox)&.agent
-    agente.nil? || Crm::MetaAds::ComentariosIa::Porta.motivo_do(agente).present?
   end
 end
