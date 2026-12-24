@@ -269,6 +269,21 @@ RSpec.describe Carteira::Conector::Gravar, :aggregate_failures do
     expect(seguro.reload.dono_documento).to eq('40050060007')
     volta = Carteira::Trazer::Pdfs::SegurosDoLote.new(outra_busca.reload).volta(seguro)
     expect(volta).to eq(colunas: { dono_documento: '10020030088' }, tirar_pdf: false)
+    expect(outra_busca.totais).to include('seguros' => 1, 'iguais' => 1)
+  end
+
+  it 'a busca que mudou o dono depois segura o Desfazer da que só tinha completado o seguro' do
+    um = registro(ref: 'ref-um', inicio: agora.to_date - 10)
+    gravar_a_busca(busca_com(um))
+    seguro = Carteira::Apolice.find_by!(account_id: account.id, origem_ref: 'ref-um')
+    seguro.update!(dono_documento: nil)
+    travel(1.day)
+    a_que_completou = busca_com(um)
+    gravar_a_busca(a_que_completou)
+    travel(1.day)
+    gravar_a_busca(busca_com(um.merge('segurado' => um['segurado'].merge('documento' => '40050060007'))))
+
+    expect(Carteira::Trazer::Pdfs::SegurosDoLote.new(a_que_completou.reload).volta(seguro.reload)).to be_nil
   end
 
   it 'a busca que diz pela primeira vez de quem é o seguro também se desfaz, e não segura o Desfazer de quem o criou' do

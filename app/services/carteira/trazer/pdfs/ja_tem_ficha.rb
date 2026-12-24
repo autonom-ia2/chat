@@ -71,7 +71,8 @@ class Carteira::Trazer::Pdfs::JaTemFicha
   end
 
   def do_seguro(seguro)
-    Achada.new(pessoa: seguro.contact, duvida: Carteira::SoPeloEmail.chegou_assim?(seguro) || !nome_combina?(seguro.contact))
+    ficha_de_outro = !Carteira::NomeDoSegurado.combina?(seguro.contact.name, nome)
+    Achada.new(pessoa: seguro.contact, duvida: ficha_de_outro || Carteira::SoPeloEmail.chegou_assim?(seguro))
   end
 
   def pelo_nome_e_contato
@@ -90,13 +91,7 @@ class Carteira::Trazer::Pdfs::JaTemFicha
   # Palavra por palavra: "Ana Bela" e "Anabela" podem ser duas pessoas.
   def mesmo_nome?(pessoa) = palavras(pessoa.name) == palavras(nome)
 
-  # A ficha costuma ter só o primeiro nome: "Ana" serve para "Ana Bela Souza". "José Souza" e "José Souza Filho" podem ser pai e filho.
-  def nome_combina?(pessoa)
-    da_ficha = palavras(pessoa.name)
-    da_ficha.any? && [palavras(nome), palavras(nome).first(1)].include?(da_ficha)
-  end
-
-  def palavras(texto) = ActiveSupport::Inflector.transliterate(texto.to_s, locale: :en).downcase.split
+  def palavras(texto) = Carteira::NomeDoSegurado.palavras(texto)
 
   def pelo_telefone
     numero = Crm::BookingV2::PhoneLookup.normalize(@lido.valor('segurado_telefone'))

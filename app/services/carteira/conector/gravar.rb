@@ -151,7 +151,9 @@ class Carteira::Conector::Gravar
   def contagens
     trazidos = @leitura.itens.where(estado: 'trazido')
     novas = trazidos.where('carteira_leitura_itens.campos ->> ? IS NOT NULL', Carteira::ItemLido::PESSOA_NOVA)
-    { 'seguros' => trazidos.distinct.count(:apolice_id), 'pessoas' => trazidos.distinct.count(:contact_id),
+    # O registro igual só aponta para o seguro quando disse de quem ele é.
+    mudados = @leitura.itens.where(estado: ['trazido', IGUAL])
+    { 'seguros' => mudados.distinct.count(:apolice_id), 'pessoas' => trazidos.distinct.count(:contact_id),
       'pessoas_novas' => novas.distinct.count(:contact_id), 'registros_trazidos' => trazidos.count,
       'nao_entraram' => @leitura.itens.where(estado: 'nao_entrou').count, 'iguais' => @leitura.itens.where(estado: IGUAL).count,
       'substituidos' => @leitura.itens.where(estado: REPETIDO).count }

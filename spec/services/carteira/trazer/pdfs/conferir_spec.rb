@@ -208,6 +208,14 @@ RSpec.describe Carteira::Trazer::Pdfs::Conferir do
         expect(pessoa_do_item.da_conta(lido)).to have_attributes(pessoa: pessoa, duvida: true)
       end
 
+      it 'a ficha com o primeiro e o último nome do segurado também é dele' do
+        criar_apolice(pessoa, numero: 'EX-ANTIGO', dono_documento: '52998224725')
+        pessoa.update!(name: 'Maria Silva')
+        item(completo.merge('segurado_nome' => 'MARIA APARECIDA SILVA', 'segurado_telefone' => nil))
+        achada = Carteira::Trazer::Pdfs::PessoaDoItem.new(account).da_conta(Carteira::ItemLido.new(leitura.itens.last))
+        expect(achada).to have_attributes(pessoa: pessoa, duvida: false)
+      end
+
       it 'o seguro que a corretora já tinha posto na ficha de outro nome continua como estava, mesmo quando o PDF diz de quem ele é' do
         pessoa.update!(name: 'Quem Paga o Seguro')
         da_planilha = criar_apolice(pessoa, seguradora: 'Seguradora Exemplo', numero: 'EX-000777', fim_vigencia: Date.new(2027, 5, 1))
@@ -406,6 +414,14 @@ RSpec.describe Carteira::Trazer::Pdfs::Conferir do
 
         volta = Carteira::Trazer::Pdfs::SegurosDoLote.new(leitura).volta(seguro)
         expect(volta).to eq(colunas: { dono_documento: nil }, tirar_pdf: true)
+      end
+
+      it 'no seguro que outra busca criou, o dono que ela trouxe fica' do
+        leitura.update!(confirmada_em: Time.current)
+        seguro.update!(leitura: create(:carteira_leitura, account: account, confirmada_em: 1.day.ago))
+        seguro.eventos.create!(tipo: Carteira::Pdf::ANEXADO, quando: Time.current, valores: { 'leitura' => leitura.id })
+
+        expect(Carteira::Trazer::Pdfs::SegurosDoLote.new(leitura).volta(seguro)).to eq(colunas: {}, tirar_pdf: true)
       end
 
       it 'e o dono que já estava no seguro antes do PDF fica' do
