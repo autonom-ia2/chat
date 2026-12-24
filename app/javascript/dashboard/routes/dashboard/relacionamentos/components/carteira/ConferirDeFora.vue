@@ -1,22 +1,24 @@
 <script setup>
-import { computed, nextTick, useId } from 'vue';
+import { computed, nextTick, ref, useId } from 'vue';
 import { useI18n } from 'vue-i18n';
 import Button from 'dashboard/components-next/button/Button.vue';
 import ChoiceSelect from 'dashboard/components-next/choice-select/ChoiceSelect.vue';
 import { SEPARADOR } from '../comum/ponto';
-import { doCampoDeData } from '../../carteira/formatosDoSeguro';
+import { doCampoDeData, valorDigitado } from '../../carteira/formatosDoSeguro';
 import {
   TIPOS_DE_SEGURO,
   chaveDoTipo,
   iconeDoTipo,
 } from '../../carteira/tiposDeSeguro';
+import { TEXTO_MAXIMO } from '../../carteira/useSeguroDeFora';
 import { useTextosDoSeguro } from '../../carteira/useTextosDoSeguro';
 import CampoDoSeguro from './CampoDoSeguro.vue';
 
 // #4126 — conferir o PDF do seguro de outra corretora em segundos: o que foi
-// lido aparece num resumo, com "Corrigir", e só o que ficou em branco abre como
-// campo, antes dele. Tudo o que vai ser guardado está escrito aqui. O valor
-// achado sem certeza só entra se a pessoa ligar "Está certo".
+// lido aparece num resumo, com "Corrigir", e só o obrigatório que ficou em
+// branco abre como campo, antes dele. O que está escrito aqui é o que vai ser
+// guardado. O valor achado sem certeza só entra se a pessoa marcar. "Corrigir"
+// troca o resumo pelos campos; o "Pronto" do rodapé volta ao resumo.
 //   seguro: o estado de carteira/useSeguroDeFora.js
 const props = defineProps({
   seguro: { type: Object, required: true },
@@ -25,29 +27,43 @@ const props = defineProps({
 const { t } = useI18n();
 const td = (chave, valores) =>
   t(`RELACIONAMENTOS_CARTEIRA.DE_FORA.${chave}`, valores);
-const campo = chave => t(`RELACIONAMENTOS_CARTEIRA.CAMPOS.${chave}`);
+const rotulo = chave => t(`RELACIONAMENTOS_CARTEIRA.CAMPOS.${chave}`);
 const textos = useTextosDoSeguro();
 const id = useId();
-const ids = {
-  tipo: `${id}-tipo`,
-  seguradora: `${id}-seguradora`,
-  termina: `${id}-termina`,
-  corretora: `${id}-corretora`,
-  valor: `${id}-valor`,
-};
-const ORDEM = ['tipo', 'seguradora', 'termina', 'corretora'];
+// Na ordem da tela: o foco vai ao primeiro que falta.
+const CAMPOS = [
+  'tipo',
+  'seguradora',
+  'termina',
+  'corretora',
+  'numero',
+  'comeca',
+  'valor',
+  'bem',
+];
+const ids = Object.fromEntries(CAMPOS.map(nome => [nome, `${id}-${nome}`]));
 
-const { formulario, falta, naoAchou, confirmados, corrigindo } = props.seguro;
+const {
+  formulario,
+  falta,
+  naoAchou,
+  valorIncerto,
+  valorCerto,
+  comecaCabe,
+  corrigindo,
+} = props.seguro;
+
+// A corretora que o PDF não trouxe só abre se a pessoa quiser escrever.
+const escrevendoCorretora = ref(false);
+const pediuOResto = ref(false);
+const vendoOResto = computed(
+  () => pediuOResto.value || falta.value.comeca || falta.value.valor
+);
 
 const aberto = nome => corrigindo.value || naoAchou.value.includes(nome);
-const temCampo = computed(() => ORDEM.some(aberto));
+const temCampo = computed(() => corrigindo.value || naoAchou.value.length > 0);
 const lido = nome => (aberto(nome) ? '' : formulario.value[nome]);
-const achado = nome =>
-  props.seguro.tambem.value.find(item => item.campo === nome);
-const escrito = nome => {
-  const item = achado(nome);
-  return item ? textos.doCampo(nome, item.valor) : '';
-};
+const dia = texto => textos.dataInteira(doCampoDeData(texto));
 
 const tipoLido = computed(() =>
   lido('tipo') ? textos.tipo({ tipo: lido('tipo') }) : ''
@@ -55,60 +71,69 @@ const tipoLido = computed(() =>
 // "Seguradora Exemplo" em destaque e "Auto · Carro Exemplo" embaixo; sem a
 // seguradora, o que houver sobe.
 const nomes = computed(() => {
-  const doBem = [tipoLido.value, escrito('bem')]
-    .filter(Boolean)
-    .join(SEPARADOR);
+  const doBem = [tipoLido.value, lido('bem')].filter(Boolean).join(SEPARADOR);
   return [lido('seguradora'), doBem].filter(Boolean);
 });
+const lidas = computed(() => ({
+  TERMINA: lido('termina') && dia(lido('termina')),
+  COMECA: comecaCabe.value && lido('comeca') && dia(lido('comeca')),
+  CORRETORA: lido('corretora'),
+  NUMERO: lido('numero'),
+  VALOR: lido('valor') && textos.valor(valorDigitado(lido('valor'))),
+}));
+const temResumo = computed(
+  () =>
+    !corrigindo.value &&
+    Boolean(nomes.value.length || Object.values(lidas.value).some(Boolean))
+);
 const linhas = computed(() =>
-  [
-    [
-      'TERMINA',
-      lido('termina') && textos.dataInteira(doCampoDeData(lido('termina'))),
-    ],
-    ['COMECA', escrito('comeca')],
-    ['CORRETORA', lido('corretora')],
-    ['NUMERO', escrito('numero')],
-    ['VALOR', achado('valor')?.confira ? '' : escrito('valor')],
-  ].filter(([, valor]) => valor)
+  Object.entries(lidas.value).filter(
+    ([nome, valor]) => valor || nome === 'CORRETORA'
+  )
 );
-const valorIncerto = computed(() =>
-  achado('valor')?.confira ? escrito('valor') : ''
-);
-const valorCerto = computed(() => confirmados.value.includes('valor'));
-const temResumo = computed(() =>
-  Boolean(nomes.value.length || linhas.value.length || valorIncerto.value)
-);
-const podeCorrigir = computed(() => ORDEM.some(nome => !aberto(nome)));
-const tituloDosCampos = computed(() =>
-  td(corrigindo.value ? 'CORRIJA' : 'NAO_ACHEI_ISTO')
-);
+const tituloDosCampos = computed(() => {
+  if (corrigindo.value) return td('CORRIJA');
+  return td(temResumo.value ? 'SO_FALTA_ISTO' : 'PREENCHA');
+});
 
 const opcoesDeTipo = computed(() =>
   TIPOS_DE_SEGURO.map(tipo => ({ value: tipo, label: t(chaveDoTipo(tipo)) }))
 );
+const mudar = (nome, valor) => props.seguro.mudar(nome, valor);
 
-const corrigir = async () => {
-  corrigindo.value = true;
+const focar = async nome => {
   await nextTick();
-  document.getElementById(ids.tipo)?.focus();
+  document.getElementById(ids[nome])?.focus();
+};
+const corrigir = () => {
+  corrigindo.value = true;
+  escrevendoCorretora.value = false;
+  pediuOResto.value = false;
+  focar('tipo');
+};
+const escreverCorretora = () => {
+  escrevendoCorretora.value = true;
+  focar('corretora');
+};
+const verOResto = () => {
+  pediuOResto.value = true;
+  focar('numero');
 };
 
 defineExpose({
-  focarOQueFalta: async () => {
-    await nextTick();
-    const primeiro = ORDEM.find(nome => falta.value[nome]);
-    if (primeiro) document.getElementById(ids[primeiro])?.focus();
+  focarOQueFalta: () => {
+    const primeiro = CAMPOS.find(nome => falta.value[nome]);
+    if (primeiro) focar(primeiro);
   },
 });
 </script>
 
 <template>
-  <div data-carteira="de-fora-lido" class="flex flex-col gap-5">
+  <div data-carteira="de-fora-lido" class="flex flex-col gap-6">
     <section
       v-if="temCampo"
       data-carteira="de-fora-campos"
-      class="flex flex-col gap-3"
+      class="flex flex-col gap-4"
     >
       <h3
         data-titulo-da-etapa
@@ -117,27 +142,27 @@ defineExpose({
       >
         {{ tituloDosCampos }}
       </h3>
-      <div v-if="aberto('tipo')" class="flex flex-col gap-1.5">
+      <div v-if="aberto('tipo')" class="flex flex-col gap-2">
         <label :for="ids.tipo" class="text-sm font-medium text-n-slate-12">
-          {{ campo('TIPO') }}
+          {{ rotulo('TIPO') }}
         </label>
         <ChoiceSelect
           variante="campo"
           :model-value="formulario.tipo"
           :trigger-id="ids.tipo"
           :options="opcoesDeTipo"
-          :aria-label="campo('TIPO')"
+          :aria-label="rotulo('TIPO')"
           :placeholder="td('ESCOLHA')"
           :invalid="falta.tipo"
           :described-by="falta.tipo ? `${ids.tipo}-falta` : undefined"
-          @update:model-value="seguro.mudar('tipo', $event)"
+          @update:model-value="mudar('tipo', $event)"
         />
         <p
           v-if="falta.tipo"
           :id="`${ids.tipo}-falta`"
           role="alert"
           data-carteira="falta"
-          class="m-0 text-sm text-n-ruby-11"
+          class="m-0 -mt-1 text-sm text-n-ruby-11"
         >
           {{ td('FALTA_TIPO') }}
         </p>
@@ -145,32 +170,100 @@ defineExpose({
       <CampoDoSeguro
         v-if="aberto('seguradora')"
         :id="ids.seguradora"
+        grande
         type="text"
         autocomplete="off"
+        :maxlength="TEXTO_MAXIMO"
         :model-value="formulario.seguradora"
-        :rotulo="campo('SEGURADORA')"
+        :rotulo="rotulo('SEGURADORA')"
         :placeholder="td('ESCREVA')"
         :falta="falta.seguradora ? td('FALTA_SEGURADORA') : ''"
-        @update:model-value="seguro.mudar('seguradora', $event)"
+        @update:model-value="mudar('seguradora', $event)"
       />
       <CampoDoSeguro
         v-if="aberto('termina')"
         :id="ids.termina"
+        grande
         type="date"
         :model-value="formulario.termina"
         :rotulo="td('RESUMO.TERMINA')"
         :falta="falta.termina ? td('FALTA_TERMINA') : ''"
-        @update:model-value="seguro.mudar('termina', $event)"
+        @update:model-value="mudar('termina', $event)"
       />
       <CampoDoSeguro
-        v-if="aberto('corretora')"
+        v-if="corrigindo || (!temResumo && escrevendoCorretora)"
         :id="ids.corretora"
+        grande
         type="text"
         autocomplete="off"
+        :maxlength="TEXTO_MAXIMO"
         :model-value="formulario.corretora"
-        :rotulo="td('CORRETORA')"
+        :rotulo="td('RESUMO.CORRETORA')"
         :placeholder="td('SE_SOUBER')"
-        @update:model-value="seguro.mudar('corretora', $event)"
+        @update:model-value="mudar('corretora', $event)"
+      />
+      <Button
+        v-else-if="!temResumo"
+        link
+        size="lg"
+        class="self-start -my-2 min-h-11"
+        data-carteira="escrever-corretora"
+        :label="td('ESCREVER_CORRETORA')"
+        @click="escreverCorretora"
+      />
+      <template v-if="corrigindo && vendoOResto">
+        <CampoDoSeguro
+          :id="ids.numero"
+          grande
+          type="text"
+          autocomplete="off"
+          :maxlength="TEXTO_MAXIMO"
+          :model-value="formulario.numero"
+          :rotulo="rotulo('NUMERO')"
+          :placeholder="td('SE_SOUBER')"
+          @update:model-value="mudar('numero', $event)"
+        />
+        <CampoDoSeguro
+          :id="ids.comeca"
+          grande
+          type="date"
+          :model-value="formulario.comeca"
+          :rotulo="td('RESUMO.COMECA')"
+          :falta="falta.comeca ? td('COMECA_DEPOIS') : ''"
+          @update:model-value="mudar('comeca', $event)"
+        />
+        <CampoDoSeguro
+          :id="ids.valor"
+          grande
+          type="text"
+          inputmode="decimal"
+          autocomplete="off"
+          :model-value="formulario.valor"
+          :rotulo="rotulo('VALOR')"
+          :placeholder="td('SE_SOUBER')"
+          :falta="falta.valor ? td('VALOR_ESTRANHO') : ''"
+          @update:model-value="mudar('valor', $event)"
+        />
+        <CampoDoSeguro
+          :id="ids.bem"
+          grande
+          type="text"
+          autocomplete="off"
+          :maxlength="TEXTO_MAXIMO"
+          :model-value="formulario.bem"
+          :rotulo="rotulo('BEM')"
+          :placeholder="td('SE_SOUBER')"
+          @update:model-value="mudar('bem', $event)"
+        />
+      </template>
+      <Button
+        v-else-if="corrigindo"
+        link
+        size="lg"
+        class="self-start -my-2 min-h-11"
+        data-carteira="corrigir-o-resto"
+        :label="td('CORRIGIR_O_RESTO')"
+        @click="verOResto"
       />
     </section>
 
@@ -183,23 +276,22 @@ defineExpose({
           class="m-0 font-semibold text-n-slate-12 focus:outline-none"
           :class="temCampo ? 'text-base' : 'text-xl'"
         >
-          {{ td(corrigindo ? 'TAMBEM' : 'O_QUE_LI') }}
+          {{ td('O_QUE_LI') }}
         </component>
         <Button
-          v-if="podeCorrigir"
           link
           size="lg"
           class="-my-2 min-h-11"
           data-carteira="de-fora-corrigir"
-          :label="td('CORRIGIR')"
+          :label="td('CORRIGIR_O_LIDO')"
           @click="corrigir"
         />
       </div>
       <div
         data-carteira="de-fora-resumo"
-        class="flex flex-col gap-3 p-4 border rounded-xl border-n-weak"
+        class="flex flex-col gap-4 p-4 border sm:p-6 rounded-xl border-n-weak"
       >
-        <div v-if="nomes.length" class="flex items-start gap-3">
+        <div v-if="nomes.length" class="flex items-start gap-2">
           <span
             aria-hidden="true"
             class="mt-0.5 size-5 shrink-0 text-n-blue-11"
@@ -219,60 +311,79 @@ defineExpose({
             </span>
           </p>
         </div>
-        <dl v-if="linhas.length" class="flex flex-col gap-1.5 m-0">
-          <div
+        <ul class="flex flex-col gap-2 p-0 m-0 list-none">
+          <li
             v-for="[nome, valor] in linhas"
             :key="nome"
             :data-resumo="nome.toLowerCase()"
-            class="flex items-baseline justify-between gap-4 text-base leading-6"
+            class="flex flex-col gap-2"
           >
-            <dt class="shrink-0 text-n-slate-11">
-              {{ td(`RESUMO.${nome}`) }}
-            </dt>
-            <dd class="min-w-0 m-0 break-words text-end text-n-slate-12">
-              {{ valor }}
-            </dd>
-          </div>
-        </dl>
-        <div
-          v-if="valorIncerto"
-          data-carteira="confira"
-          class="flex items-center justify-between gap-3 pt-3 border-t border-n-weak"
-        >
-          <p :id="ids.valor" class="flex flex-col min-w-0 m-0">
-            <span class="text-base leading-6 text-n-slate-12">
-              {{ td('VALOR_E_ESTE', { valor: valorIncerto }) }}
-            </span>
-            <span class="text-sm text-n-slate-11">
-              {{ td('CONFIRA') }}
-            </span>
-          </p>
-          <button
-            type="button"
-            role="switch"
-            data-carteira="esta-certo"
-            :aria-checked="valorCerto"
-            :aria-labelledby="`${ids.valor} ${ids.valor}-certo`"
-            class="inline-flex items-center gap-2 px-3 text-sm font-medium border rounded-xl shrink-0 min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-brand"
-            :class="
-              valorCerto
-                ? 'border-n-blue-9 bg-n-blue-3 text-n-blue-12'
-                : 'border-n-weak bg-n-solid-1 text-n-slate-12'
-            "
-            @click="seguro.trocarConfirmado('valor')"
-          >
-            <span
-              aria-hidden="true"
-              class="size-4"
-              :class="valorCerto ? 'i-lucide-check-square' : 'i-lucide-square'"
+            <CampoDoSeguro
+              v-if="nome === 'CORRETORA' && escrevendoCorretora"
+              :id="ids.corretora"
+              grande
+              type="text"
+              autocomplete="off"
+              :maxlength="TEXTO_MAXIMO"
+              :model-value="formulario.corretora"
+              :rotulo="td('RESUMO.CORRETORA')"
+              :placeholder="td('SE_SOUBER')"
+              @update:model-value="mudar('corretora', $event)"
             />
-            <span :id="`${ids.valor}-certo`">{{ td('ESTA_CERTO') }}</span>
-          </button>
-        </div>
+            <div
+              v-else
+              class="flex items-baseline justify-between gap-4 text-base leading-6"
+            >
+              <span class="shrink-0 text-n-slate-11">
+                {{ td(`RESUMO.${nome}`) }}
+              </span>
+              <span
+                v-if="valor"
+                class="min-w-0 break-words text-end text-n-slate-12"
+              >
+                {{ valor }}
+              </span>
+              <Button
+                v-else
+                link
+                size="lg"
+                class="-my-2.5 min-h-11"
+                data-carteira="escrever-corretora"
+                :aria-label="td('ESCREVER_CORRETORA')"
+                :label="td('ESCREVER')"
+                @click="escreverCorretora"
+              />
+            </div>
+            <button
+              v-if="nome === 'VALOR' && valorIncerto"
+              type="button"
+              role="checkbox"
+              data-carteira="esta-certo"
+              :aria-checked="valorCerto"
+              class="flex items-center w-full gap-2 px-3 py-2 text-base font-medium outline outline-1 -outline-offset-1 rounded-xl text-start min-h-11 focus-visible:outline-2 focus-visible:outline-n-brand"
+              :class="
+                valorCerto
+                  ? 'outline-n-blue-9 bg-n-blue-3 text-n-blue-12'
+                  : 'outline-n-slate-7 bg-n-solid-1 text-n-slate-12'
+              "
+              @click="seguro.trocarValorCerto"
+            >
+              <span
+                aria-hidden="true"
+                class="size-5 shrink-0"
+                :class="
+                  valorCerto ? 'i-lucide-check-square' : 'i-lucide-square'
+                "
+              />
+              {{ td('VALOR_CERTO') }}
+            </button>
+          </li>
+        </ul>
       </div>
     </section>
 
     <Button
+      v-if="!corrigindo"
       link
       size="lg"
       class="self-start -my-2 min-h-11"

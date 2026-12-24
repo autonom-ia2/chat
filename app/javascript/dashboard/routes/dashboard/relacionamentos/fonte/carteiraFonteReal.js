@@ -218,11 +218,16 @@ const lerDeFora = async (pessoaId, origem) => {
 };
 
 // O que a tela conferiu, como o servidor lê: a data volta a ser "AAAA-MM-DD".
+// `jaEstava` na resposta: o mesmo seguro já estava na ficha.
 const guardarDeFora = (pessoaId, { campos, ...resto }) =>
   umSeguro(() =>
     SegurosAPI.guardarDeFora(pessoaId, {
       ...resto,
-      campos: { ...campos, termina: paraCampoDeData(campos.termina) },
+      campos: {
+        ...campos,
+        termina: paraCampoDeData(campos.termina),
+        comeca: paraCampoDeData(campos.comeca),
+      },
     })
   );
 

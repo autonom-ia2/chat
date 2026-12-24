@@ -3,7 +3,9 @@ import { useI18n } from 'vue-i18n';
 import Button from 'dashboard/components-next/button/Button.vue';
 
 // #4126 — o rodapé da conferência: a pergunta do lembrete e as duas respostas,
-// uma embaixo da outra, sempre à vista. A resposta já guarda o seguro.
+// uma embaixo da outra, sempre à vista. A resposta já guarda o seguro. O erro
+// entra no lugar da frase de apoio. A leitura que se perdeu e não deu para
+// refazer por dentro troca as respostas por "Ler de novo".
 const props = defineProps({
   // O primeiro nome de quem é o seguro.
   nome: { type: String, default: '' },
@@ -11,8 +13,10 @@ const props = defineProps({
   erro: { type: String, default: '' },
   // A resposta que está sendo guardada: true, false ou null (nenhuma).
   guardando: { type: Boolean, default: null },
+  relendo: { type: Boolean, default: false },
+  precisaLer: { type: Boolean, default: false },
 });
-const emit = defineEmits(['responder']);
+const emit = defineEmits(['responder', 'lerDeNovo']);
 
 const { t } = useI18n();
 const td = (chave, valores) =>
@@ -28,21 +32,36 @@ const responder = quer => {
     class="flex flex-col w-full gap-3"
     :aria-label="nome ? td('QUER', { nome }) : td('QUER_SEM_NOME')"
   >
-    <p
-      v-if="erro"
-      role="alert"
-      data-carteira="de-fora-erro"
-      class="m-0 text-base font-medium text-n-ruby-11"
-    >
-      {{ t(erro) }}
-    </p>
-    <div class="flex flex-col gap-0.5">
+    <div class="flex flex-col gap-2">
       <h3 class="m-0 text-lg font-semibold leading-6 text-n-slate-12">
         {{ nome ? td('QUER', { nome }) : td('QUER_SEM_NOME') }}
       </h3>
-      <p class="m-0 text-sm text-n-slate-11">{{ td('QUER_APOIO') }}</p>
+      <p
+        v-if="erro"
+        role="alert"
+        data-carteira="de-fora-erro"
+        class="m-0 text-base font-medium text-n-ruby-11"
+      >
+        {{ t(erro) }}
+      </p>
+      <p
+        v-else
+        :role="relendo ? 'status' : undefined"
+        class="m-0 text-sm text-n-slate-11"
+      >
+        {{ td(relendo ? 'LENDO' : 'QUER_APOIO') }}
+      </p>
     </div>
-    <div class="flex flex-col gap-2">
+    <Button
+      v-if="precisaLer && !relendo"
+      size="lg"
+      class="w-full"
+      data-carteira="de-fora-reler"
+      :label="td('LER_DE_NOVO')"
+      :is-loading="guardando !== null"
+      @click="emit('lerDeNovo')"
+    />
+    <div v-else class="flex flex-col gap-3">
       <Button
         size="lg"
         class="w-full"
@@ -54,7 +73,7 @@ const responder = quer => {
       <Button
         outline
         size="lg"
-        class="w-full"
+        class="w-full -outline-offset-1"
         data-carteira="guardar-sem-lembrete"
         :label="td('NAO')"
         :is-loading="guardando === false"

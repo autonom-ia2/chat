@@ -224,7 +224,7 @@ const barra = computed(() => {
             </span>
             <span
               v-if="barra.rotuloDoMeio && !barra.rotuloAntes"
-              class="ms-1.5 whitespace-nowrap"
+              class="ms-2 whitespace-nowrap"
             >
               {{ rc('DIA_DE_VOLTAR') }}
             </span>

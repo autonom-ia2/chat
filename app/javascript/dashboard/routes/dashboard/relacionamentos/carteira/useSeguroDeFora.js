@@ -4,15 +4,23 @@
 // fonte e guarda o estado; a gaveta só desenha. Molde: carteira/useAnexarPdf.js.
 //
 // O que o PDF não trouxe fica vazio ("não achei" nunca vira dado) e a tela pede
-// para a pessoa escrever. O valor achado sem certeza (`confira`) só é guardado
-// se a pessoa disser que está certo. Arquivo grande demais nem é enviado. A
-// resposta de uma leitura antiga nunca preenche a tela de outra (`rodada`).
+// para a pessoa escrever. O valor achado sem certeza (`valorIncerto`) só é
+// guardado se a pessoa disser que está certo. Arquivo grande demais nem é
+// enviado. A resposta de uma leitura antiga nunca preenche a tela de outra
+// (`rodada`).
 //
 // #4126 — a leitura demora: fechar a gaveta no meio não a perde (`dona`: só para
 // a mesma pessoa). Guardar que cai na rede tenta de novo sozinho, uma vez; o
 // servidor não cria dois. Se ainda assim não der, o que a pessoa conferiu fica.
+// A leitura que saiu do servidor é refeita por dentro, com a mesma resposta. O
+// que está na tela é o que vai: todos os campos seguem, inclusive os vazios.
 import { computed, ref } from 'vue';
-import { doCampoDeData, paraCampoDeData } from './formatosDoSeguro';
+import {
+  doCampoDeData,
+  paraCampoDeData,
+  valorDigitado,
+  valorParaCampo,
+} from './formatosDoSeguro';
 import { NAO_ACHEI, SEM_ACESSO } from '../ficha/falhas';
 import {
   ARQUIVO_GRANDE,
@@ -32,9 +40,9 @@ export const PASSOS_DE_FORA = {
 
 const NAO_LEU = 'RELACIONAMENTOS_CARTEIRA.DE_FORA.NAO_LEU';
 const NAO_GUARDOU = 'RELACIONAMENTOS_CARTEIRA.DE_FORA.NAO_GUARDOU';
+const LER_DE_NOVO = 'RELACIONAMENTOS_CARTEIRA.DE_FORA.PRECISO_LER_DE_NOVO';
 const NAO_E_APOLICE = 'nao_e_apolice';
 const LEITURA_EXPIROU = 'leitura_expirou';
-const REPETIDO = 'seguro_de_fora_repetido';
 const TEXTO_LONGO = 'texto_longo';
 // O servidor respondeu que não: pedir igual de novo não muda a resposta.
 const RESPONDEU = [RECUSADO, NAO_ACHEI, SEM_ACESSO];
@@ -51,7 +59,6 @@ const FRASES_DE_FORA = {
   nao_deu_para_ler: 'RELACIONAMENTOS_CARTEIRA.DE_FORA.NAO_DEU_PARA_LER',
   leitura_desligada: 'RELACIONAMENTOS_CARTEIRA.DE_FORA.DESLIGADA',
   [TEXTO_LONGO]: 'RELACIONAMENTOS_CARTEIRA.DE_FORA.TEXTO_LONGO',
-  [REPETIDO]: 'RELACIONAMENTOS_CARTEIRA.DE_FORA.REPETIDO',
 };
 const fraseDaRecusa = (codigo, padrao) =>
   FRASES_DE_FORA[codigo] || chaveDaRecusa(codigo, padrao);
@@ -60,13 +67,30 @@ const FORMULARIO_VAZIO = {
   seguradora: '',
   termina: '',
   corretora: '',
+  numero: '',
+  comeca: '',
+  valor: '',
+  bem: '',
 };
 const OBRIGATORIOS = ['tipo', 'seguradora', 'termina'];
 const SEM_FALTA = {
   tipo: false,
   seguradora: false,
   termina: false,
+  comeca: false,
+  valor: false,
 };
+// O tamanho que o servidor guarda.
+export const TEXTO_MAXIMO = 255;
+const PARA_CAMPO = {
+  termina: paraCampoDeData,
+  comeca: paraCampoDeData,
+  valor: valorParaCampo,
+};
+const doLido = (campo, valor) =>
+  campo in PARA_CAMPO
+    ? PARA_CAMPO[campo](valor)
+    : String(valor ?? '').slice(0, TEXTO_MAXIMO);
 
 export const useSeguroDeFora = ({ fonte, pessoaId }) => {
   const cabe = useLimiteDoPdf();
@@ -76,10 +100,11 @@ export const useSeguroDeFora = ({ fonte, pessoaId }) => {
   const erro = ref('');
   const leituraId = ref(null);
   const formulario = ref({ ...FORMULARIO_VAZIO });
-  // Os campos que a leitura não achou: a tela diz "Não achei" embaixo deles.
+  // Os campos obrigatórios que a leitura não achou: abrem para a pessoa escrever.
   const naoAchou = ref([]);
-  const tambem = ref([]);
-  const confirmados = ref([]);
+  // O valor achado sem "R$", e se a pessoa disse que está certo.
+  const valorIncerto = ref(false);
+  const valorCerto = ref(false);
   const falta = ref({ ...SEM_FALTA });
   // Os campos lidos abertos para a pessoa corrigir.
   const corrigindo = ref(false);
@@ -87,6 +112,11 @@ export const useSeguroDeFora = ({ fonte, pessoaId }) => {
   const guardando = ref(null);
   // A última leitura pedida, para "Tentar de novo" quando ela falha.
   const ultimaOrigem = ref(null);
+  // A leitura saiu do servidor e está sendo refeita, para guardar.
+  const relendo = ref(false);
+  // A leitura saiu e não deu para refazer: só resta pedir para ler de novo.
+  const precisaLer = ref(false);
+  let ultimaResposta = null;
   // De quem é a leitura que está na tela.
   let dona = null;
   let rodada = 0;
@@ -98,13 +128,16 @@ export const useSeguroDeFora = ({ fonte, pessoaId }) => {
     erro.value = '';
     corrigindo.value = false;
     falta.value = { ...SEM_FALTA };
-    confirmados.value = [];
+    valorCerto.value = false;
+    relendo.value = false;
+    precisaLer.value = false;
   };
 
   const abrir = async () => {
     const emAndamento = [PASSOS_DE_FORA.LENDO, PASSOS_DE_FORA.LIDO];
     if (dona === pessoaId() && emAndamento.includes(passo.value)) {
       erro.value = '';
+      precisaLer.value = false;
       return;
     }
     zerar();
@@ -141,18 +174,22 @@ export const useSeguroDeFora = ({ fonte, pessoaId }) => {
     }
   };
 
-  const receber = ({ leituraId: id, lido, tambem: resto }) => {
+  const receber = ({ leituraId: id, lido, tambem }) => {
     leituraId.value = id;
-    formulario.value = {
-      tipo: lido.tipo ?? '',
-      seguradora: lido.seguradora ?? '',
-      termina: lido.termina ? paraCampoDeData(lido.termina) : '',
-      corretora: lido.corretora ?? '',
+    const tudo = {
+      ...lido,
+      ...Object.fromEntries(tambem.map(({ campo, valor }) => [campo, valor])),
     };
-    naoAchou.value = Object.keys(FORMULARIO_VAZIO).filter(
-      campo => !formulario.value[campo]
+    formulario.value = Object.fromEntries(
+      Object.keys(FORMULARIO_VAZIO).map(campo => [
+        campo,
+        doLido(campo, tudo[campo]),
+      ])
     );
-    tambem.value = resto;
+    naoAchou.value = OBRIGATORIOS.filter(campo => !formulario.value[campo]);
+    valorIncerto.value = tambem.some(
+      ({ campo, confira }) => campo === 'valor' && confira
+    );
     passo.value = PASSOS_DE_FORA.LIDO;
   };
 
@@ -184,6 +221,19 @@ export const useSeguroDeFora = ({ fonte, pessoaId }) => {
     }
   };
 
+  // A leitura saiu do servidor: lê o mesmo PDF de novo e fica com o que está na tela.
+  const reler = async () => {
+    const minha = rodada;
+    erro.value = '';
+    relendo.value = true;
+    try {
+      const lida = await fonte.lerDeFora(dona, ultimaOrigem.value);
+      if (minha === rodada) leituraId.value = lida.leituraId;
+    } finally {
+      if (minha === rodada) relendo.value = false;
+    }
+  };
+
   const tentarDeNovo = () => {
     if (ultimaOrigem.value) ler(ultimaOrigem.value);
   };
@@ -196,16 +246,60 @@ export const useSeguroDeFora = ({ fonte, pessoaId }) => {
 
   const mudar = (campo, valor) => {
     formulario.value = { ...formulario.value, [campo]: valor };
+    // O valor que a pessoa escreveu não tem dúvida.
+    if (campo === 'valor') valorIncerto.value = false;
     if (campo in falta.value) falta.value = { ...falta.value, [campo]: false };
   };
 
-  const trocarConfirmado = campo => {
-    confirmados.value = confirmados.value.includes(campo)
-      ? confirmados.value.filter(nome => nome !== campo)
-      : [...confirmados.value, campo];
+  const trocarValorCerto = () => {
+    valorCerto.value = !valorCerto.value;
   };
 
-  const mandar = async dados => {
+  // O começo que cai depois do fim não é guardado, e a tela não o mostra.
+  const comecaCabe = computed(() => {
+    const { comeca, termina } = formulario.value;
+    return !comeca || !termina || comeca <= termina;
+  });
+
+  // Marca o que falta ou não serve, e diz se está tudo certo.
+  const conferir = () => {
+    const { valor, termina } = formulario.value;
+    falta.value = {
+      ...Object.fromEntries(
+        OBRIGATORIOS.map(campo => [campo, !formulario.value[campo].trim()])
+      ),
+      termina: doCampoDeData(termina) === null,
+      comeca: corrigindo.value && !comecaCabe.value,
+      valor: Boolean(valor.trim()) && valorDigitado(valor) === null,
+    };
+    return !Object.values(falta.value).some(Boolean);
+  };
+
+  // O fim da correção: com tudo certo, volta ao resumo. Devolve se voltou.
+  const terminarCorrecao = () => {
+    if (!conferir()) return false;
+    corrigindo.value = false;
+    naoAchou.value = [];
+    return true;
+  };
+
+  const camposParaGuardar = () => {
+    const { termina, comeca, valor, ...textos } = formulario.value;
+    const valorVale = !valorIncerto.value || valorCerto.value;
+    return {
+      ...textos,
+      termina: doCampoDeData(termina),
+      comeca: comecaCabe.value ? doCampoDeData(comeca) : null,
+      valor: valorVale ? valorDigitado(valor) : null,
+    };
+  };
+
+  const mandar = async querLembrete => {
+    const dados = {
+      leituraId: leituraId.value,
+      querLembrete,
+      campos: camposParaGuardar(),
+    };
     try {
       return await fonte.guardarDeFora(dona, dados);
     } catch (falha) {
@@ -215,13 +309,16 @@ export const useSeguroDeFora = ({ fonte, pessoaId }) => {
     }
   };
 
-  const naoGuardou = falha => {
-    const codigo = codigoDaRecusa(falha);
-    erro.value = fraseDaRecusa(codigo, NAO_GUARDOU);
-    if (codigo === TEXTO_LONGO) corrigindo.value = true;
-    // Já está na ficha: reabrir a gaveta começa outro.
-    if (codigo === REPETIDO) dona = null;
-    if (codigo === LEITURA_EXPIROU) voltarAEscolher();
+  const mandarOuReler = async querLembrete => {
+    try {
+      return await mandar(querLembrete);
+    } catch (falha) {
+      if (codigoDaRecusa(falha) !== LEITURA_EXPIROU) throw falha;
+      precisaLer.value = true;
+      await reler();
+      precisaLer.value = false;
+      return mandar(querLembrete);
+    }
   };
 
   // `querLembrete`: a resposta, true ou false. Devolve o seguro guardado; `null`
@@ -229,34 +326,29 @@ export const useSeguroDeFora = ({ fonte, pessoaId }) => {
   // fica em `erro`).
   const guardar = async querLembrete => {
     if (guardando.value !== null) return null;
-    const termina = doCampoDeData(formulario.value.termina);
-    falta.value = {
-      ...Object.fromEntries(
-        OBRIGATORIOS.map(campo => [campo, !formulario.value[campo].trim()])
-      ),
-      termina: termina === null,
-    };
     erro.value = '';
-    if (Object.values(falta.value).some(Boolean)) return null;
+    if (!conferir()) return null;
     guardando.value = querLembrete;
+    ultimaResposta = querLembrete;
     const minha = rodada;
     try {
-      const guardado = await mandar({
-        leituraId: leituraId.value,
-        querLembrete,
-        campos: { ...formulario.value, termina },
-        confirmados: confirmados.value,
-      });
+      const guardado = await mandarOuReler(querLembrete);
       if (minha !== rodada) return null;
       dona = null;
       return guardado;
     } catch (falha) {
-      if (minha === rodada) naoGuardou(falha);
+      if (minha === rodada)
+        erro.value = precisaLer.value
+          ? LER_DE_NOVO
+          : fraseDaRecusa(codigoDaRecusa(falha), NAO_GUARDOU);
       return null;
     } finally {
       guardando.value = null;
     }
   };
+
+  // "Ler de novo": lê o mesmo PDF e guarda com a resposta que já foi dada.
+  const lerEGuardar = () => guardar(ultimaResposta);
 
   return {
     passo,
@@ -264,18 +356,23 @@ export const useSeguroDeFora = ({ fonte, pessoaId }) => {
     erro,
     formulario,
     naoAchou,
-    tambem,
-    confirmados,
+    valorIncerto,
+    valorCerto,
+    comecaCabe,
     corrigindo,
     falta,
     guardando,
+    relendo,
+    precisaLer,
     podeTentarDeNovo: computed(() => Boolean(erro.value && ultimaOrigem.value)),
     abrir,
     ler,
     tentarDeNovo,
     outroArquivo,
     mudar,
-    trocarConfirmado,
+    trocarValorCerto,
+    terminarCorrecao,
     guardar,
+    lerEGuardar,
   };
 };

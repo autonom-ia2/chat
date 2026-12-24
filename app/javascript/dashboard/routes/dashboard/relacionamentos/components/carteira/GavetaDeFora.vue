@@ -18,8 +18,9 @@ import SoltarPdf from './SoltarPdf.vue';
 // #2899 (E6.5) — "Seguro de outra corretora": guardar quando termina o seguro
 // que a pessoa tem em outro lugar, para chamar na hora certa. Uma coisa de cada
 // vez: qual PDF, o que eu li (ConferirDeFora.vue) e, no rodapé, se a pessoa quer
-// o lembrete (LembreteDeFora.vue): a resposta já guarda. A cada etapa nova o foco
-// vai ao título dela. Fechar no meio não perde a leitura: reabrir continua dela.
+// o lembrete (LembreteDeFora.vue): a resposta já guarda. Corrigindo, o rodapé só
+// tem "Pronto". A cada etapa nova o foco vai ao título dela. Fechar no meio não
+// perde a leitura: reabrir continua dela.
 //
 // #4066 — com muitos PDFs na conversa, a lista mostra os primeiros, e o botão de escolher do aparelho fica no rodapé,
 // sempre à vista. Um PDF solto em qualquer ponto também vale. O erro novo leva o foco à frase dele.
@@ -39,6 +40,7 @@ const textos = useTextosDoSeguro();
 const id = useId();
 const raiz = ref(null);
 const conferir = ref(null);
+const CINZA = 'bg-n-slate-3 dark:bg-n-slate-5';
 const PRIMEIROS = 3;
 // O máximo que o servidor manda (Carteira::DeFora::Arquivos::TETO): aí não dá para dizer quantos há.
 const LISTA_CHEIA = 20;
@@ -47,7 +49,7 @@ const seguro = useSeguroDeFora({
   fonte: props.fonte,
   pessoaId: () => props.pessoaId,
 });
-const { passo, arquivos } = seguro;
+const { passo, arquivos, corrigindo } = seguro;
 const todos = ref(false);
 
 const naoAbriu = computed(() => passo.value === PASSOS.ERRO);
@@ -109,8 +111,12 @@ const { arrastando } = useSoltarNaGaveta({
   aoSoltar: arquivo => escolher({ arquivo }),
 });
 
-const guardar = async querLembrete => {
-  const guardado = await seguro.guardar(querLembrete);
+const terminarCorrecao = () => {
+  if (seguro.terminarCorrecao()) focarNaEtapa();
+  else conferir.value?.focarOQueFalta();
+};
+const guardar = async pedido => {
+  const guardado = await pedido;
   if (guardado) emit('guardado', guardado);
   else conferir.value?.focarOQueFalta();
 };
@@ -241,7 +247,26 @@ const guardar = async querLembrete => {
         >
           {{ td('LENDO') }}
         </p>
-        <EsqueletoDeLista :linhas="3" />
+        <div
+          aria-hidden="true"
+          class="flex flex-col gap-4 p-4 border sm:p-6 rounded-xl border-n-weak"
+        >
+          <div class="flex gap-2 animate-pulse motion-reduce:animate-none">
+            <span class="rounded-md size-5 shrink-0" :class="CINZA" />
+            <span class="flex flex-col flex-1 gap-2">
+              <span class="w-1/2 h-5 rounded-md" :class="CINZA" />
+              <span class="w-1/3 h-5 rounded-md" :class="CINZA" />
+            </span>
+          </div>
+          <div
+            v-for="linha in 4"
+            :key="linha"
+            class="flex justify-between animate-pulse motion-reduce:animate-none"
+          >
+            <span class="w-1/4 h-5 rounded-md" :class="CINZA" />
+            <span class="w-1/3 h-5 rounded-md" :class="CINZA" />
+          </div>
+        </div>
       </div>
 
       <ConferirDeFora v-else ref="conferir" :seguro="seguro" />
@@ -254,13 +279,24 @@ const guardar = async querLembrete => {
       #rodape
     >
       <EscolherPdf v-if="escolhendo" @arquivo="escolher({ arquivo: $event })" />
+      <Button
+        v-else-if="corrigindo"
+        size="lg"
+        class="w-full"
+        data-carteira="de-fora-pronto"
+        :label="td('PRONTO')"
+        @click="terminarCorrecao"
+      />
       <LembreteDeFora
         v-else
         class="!flex-1"
         :nome="nome"
         :erro="seguro.erro.value"
         :guardando="seguro.guardando.value"
-        @responder="guardar"
+        :relendo="seguro.relendo.value"
+        :precisa-ler="seguro.precisaLer.value"
+        @responder="guardar(seguro.guardar($event))"
+        @ler-de-novo="guardar(seguro.lerEGuardar())"
       />
     </template>
   </GavetaLateral>
