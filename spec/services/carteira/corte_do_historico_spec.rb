@@ -75,6 +75,51 @@ RSpec.describe Carteira::CorteDoHistorico, :aggregate_failures do
       expect(lidas).to eq(['do terceiro'])
     end
 
+    it 'a volta ao número de antes também é troca, com o código dele ainda guardado na ficha' do
+      contato.update!(custom_attributes: { 'waha_whatsapp_chat_id' => '5511987654321@c.us', 'waha_whatsapp_lid' => '123@lid' })
+      consultar
+      travel 1.minute
+      Waha::ContactChatId.store!(contato.reload, '5511900000099@c.us')
+      travel 1.minute
+      disse('do segundo')
+      travel 1.minute
+      Waha::ContactChatId.store!(contato.reload, '123@lid')
+      disse('do primeiro')
+
+      expect(contato.reload.custom_attributes).to include('waha_whatsapp_jid' => '5511900000099@c.us')
+      expect(lidas).to eq(['do primeiro'])
+
+      travel 1.minute
+      Waha::ContactChatId.store!(contato, '5511900000099@c.us')
+      expect(lidas).to be_empty
+    end
+
+    it 'a volta ao WhatsApp da ficha que foi juntada também' do
+      consultar
+      fica = create(:contact, account: account, custom_attributes: { 'waha_whatsapp_chat_id' => '700@lid' })
+      travel 1.minute
+      ContactMergeAction.new(account: account, base_contact: fica, mergee_contact: contato.reload).perform
+      Waha::ContactChatId.store!(fica.reload, '700@lid')
+      travel 1.minute
+      disse('de quem ficou')
+      expect(lidas).to eq(['de quem ficou'])
+
+      travel 1.minute
+      Waha::ContactChatId.store!(fica.reload, '5511987654321@c.us')
+      expect(lidas).to be_empty
+    end
+
+    it 'o mesmo WhatsApp que vai do número para o código dele, e volta, não corta' do
+      contato.update!(custom_attributes: { 'waha_whatsapp_chat_id' => '5511987654321@c.us', 'waha_whatsapp_jid' => '5511987654321@c.us',
+                                           'waha_whatsapp_lid' => '123@lid' })
+      disse('de sempre')
+      consultar
+      travel 1.minute
+      ['123@lid', '5511987654321@c.us'].each { |endereco| Waha::ContactChatId.store!(contato.reload, endereco) }
+
+      expect(lidas).to eq(['de sempre'])
+    end
+
     it 'no WhatsApp oficial, em que o número é o do vínculo, a conversa não é cortada' do
       oficial = create(:channel_whatsapp, account: account, provider: 'whatsapp_cloud', sync_templates: false, validate_provider_config: false).inbox
       no_oficial = conversa_na(oficial, source_id: '5511987654321')
@@ -93,7 +138,7 @@ RSpec.describe Carteira::CorteDoHistorico, :aggregate_failures do
       consultar
 
       expect(confirmacao.reload).to have_attributes(consultada_em: primeira, documento: nil, confirmada_em: nil, usada_em: nil, erros: 0)
-      cliente = Carteira::ClienteDoNumero.da_conversa(conversa.reload, Autonomia::Agents::Tools::Delivery.new(conversation: conversa))
+      cliente = Carteira::ClienteDoNumero.da_conversa(conversa.reload)
       expect(cliente.documento).to be_nil
       expect(cliente).not_to be_bloqueado
     end
