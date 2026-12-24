@@ -93,6 +93,15 @@ conta_ligacoes = if local_assigns.key?(:ligacoes_da_conta)
                  end
 ligacoes = Autonomia::Agents::LigacoesNaTela.para(agent, conta: conta_ligacoes) if conta_ligacoes
 json.ligacoes ligacoes if ligacoes
+# #4066 — a opção "Responder sobre o seguro do cliente": se está ligada e o que falta para funcionar (OpcaoDoSeguro.para).
+# Não vem para quem não pode tê-la nem na conta sem a flag. A lista passa o que é da conta, lido uma vez.
+seguros_da_conta = if local_assigns.key?(:seguros_da_conta)
+                     local_assigns[:seguros_da_conta]
+                   else
+                     Autonomia::Agents::OpcaoDoSeguro.da_conta(agent.account)
+                   end
+seguro_do_cliente = Autonomia::Agents::OpcaoDoSeguro.para(agent, conta: seguros_da_conta) if seguros_da_conta
+json.seguro_do_cliente seguro_do_cliente if seguro_do_cliente
 # #3622 — a voz do agente: o gênero gravado, de onde veio ('nome' ou 'pessoa') e o aviso da troca de nome ({ tipo:
 # 'trocou' | 'perguntar', voz }), que a página mostra no bloco "Nome e jeito de falar".
 json.voz Autonomia::Agents::VozDoNome.para_tela(agent)

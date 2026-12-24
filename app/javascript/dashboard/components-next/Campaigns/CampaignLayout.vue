@@ -17,6 +17,11 @@ const props = defineProps({
     type: String,
     default: 'campaign_manage',
   },
+  // O nome do botão de criar para o "é aqui" do Guia.
+  guia: {
+    type: String,
+    default: undefined,
+  },
 });
 
 const emit = defineEmits(['click', 'close']);
@@ -39,12 +44,18 @@ const handleButtonClick = () => {
             v-on-click-outside="[
               () => emit('close'),
               // This will prevent closing the modal when the editor Create link popup is open
-              { ignore: ['dialog.ProseMirror-prompt-backdrop'] },
+              {
+                ignore: [
+                  'dialog.ProseMirror-prompt-backdrop',
+                  '[data-guia-na-tela]',
+                ],
+              },
             ]"
             class="relative group/campaign-button"
           >
             <Button
               v-if="canManage"
+              :data-guia="guia"
               :label="buttonLabel"
               icon="i-lucide-plus"
               size="sm"

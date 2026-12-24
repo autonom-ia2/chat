@@ -12,6 +12,7 @@ import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import LogoDoCanal from '../LogoDoCanal.vue';
 import AvisoDoEndereco from './AvisoDoEndereco.vue';
+import { DESTAQUE_DO_CANAL } from './destaqueDoCanal';
 
 const props = defineProps({
   canal: { type: Object, required: true },
@@ -43,6 +44,7 @@ const botao = computed(() => props.rotuloDoBotao || t(`${base.value}.BOTAO`));
         : 'ring-n-weak dark:ring-n-slate-6',
     ]"
     :data-canal-novo="canal.id"
+    :data-guia="DESTAQUE_DO_CANAL[canal.chave]"
     :data-nao-liberado="canal.liberado ? undefined : ''"
   >
     <router-link

@@ -579,4 +579,16 @@ describe('GuideComposer — texto de quem responde (#3191, #3198)', () => {
       'AUTONOMIA_GUIDE.PLACEHOLDER'
     );
   });
+
+  // #4084 — uma frase que aparece e some perto do campo o tira do lugar na hora em
+  // que a pessoa vai tocar. O andamento só o leitor de tela ouve; o campo diz o resto.
+  it('o andamento do trabalho não tira o campo do lugar', () => {
+    const wrapper = montar({ isBusy: true, escreveNoMeio: true });
+    const andamento = wrapper
+      .findAll('[role="status"]')
+      .find(p => p.text().includes('WRITE_WHILE_WORKING'));
+
+    expect(andamento.classes()).toContain('sr-only');
+    wrapper.unmount();
+  });
 });

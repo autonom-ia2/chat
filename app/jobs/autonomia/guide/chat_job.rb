@@ -89,9 +89,10 @@ class Autonomia::Guide::ChatJob < ApplicationJob
     nil
   end
 
-  # O Guia respondeu de fato: as mensagens que ele leu no meio do trabalho foram respondidas junto.
+  # O Guia respondeu de fato: as mensagens que ele leu no meio do trabalho foram respondidas junto. O texto que o servidor
+  # montou só conta o que foi feito (`Chat#pelo_feito`): elas seguem adiante e viram a pergunta seguinte.
   def respondeu?(resultado)
-    resultado.available == true && resultado.text.present?
+    resultado.available == true && resultado.text.present? && !resultado.do_servidor
   end
 
   # O "pronto" do pedido sai com a fila de mensagens travada (`Pedido.com_trava`): o que a pessoa escreveu durante o

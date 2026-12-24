@@ -48,6 +48,8 @@
       "COTACAO_PLANO": "Agente de Cotação",
       "PROSPECCAO_PLANO": "Prospecção",
       "SITE_NO_AR": "Chat do site",
+      "VENDA_NO_DIRECT": "Venda no Direct",
+      "DIRECT_PARADO": "Direct parado",
       "SNOOZED_UNTIL": "Adiado para {time}",
       "SNOOZED_ENDS": "Adiamento encerrado",
       "VOICE_CALL_MISSED": "Chamada perdida"

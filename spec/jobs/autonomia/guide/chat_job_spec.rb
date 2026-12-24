@@ -156,6 +156,13 @@ RSpec.describe Autonomia::Guide::ChatJob do
       expect { rodar(arquivos: %w[contrato]) }.to have_enqueued_job(described_class).with(nova, hash_including('arquivos' => %w[logo]))
     end
 
+    # #4082 — o texto que o servidor monta só conta o que foi feito; não responde à mensagem do meio do trabalho.
+    it 'lida num turno em que o modelo não escreveu a resposta: segue adiante' do
+      nova = ler_durante('e avisa a Ana', resposta_do_guia('Já fiz isto:').tap { |resposta| resposta.do_servidor = true })
+
+      expect { rodar }.to have_enqueued_job(described_class).with(nova, hash_including('mensagem' => 'e avisa a Ana'))
+    end
+
     it 'a resposta pronta não vira falha quando o fim do turno quebra', :aggregate_failures do
       conversa = Autonomia::Guide::Conversa.create!(account: conta, user: admin, titulo: 'teste')
       Autonomia::Guide::Turno.abrir(conversa: conversa, pedido_id: pedido, pergunta: 'oi', tela: 'home')

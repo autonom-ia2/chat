@@ -94,26 +94,83 @@
           "BOTAO": "Request by email",
           "ASSUNTO": "Release Instagram for comments: {perfil} (account {conta})",
           "INTRO": "Hi! I want to release my Instagram for comment reading. Can you request the release?",
-          "FRASE": "Release Instagram {perfil} for comment reading (account {conta})."
+          "FRASE": "Release the comments of Instagram {perfil}. Account: {conta} ({id}). Requested by: {quem}."
         },
         "LOGIN": {
           "BOTAO": "Ask for help by email",
           "ASSUNTO": "The Sign in to Instagram button didn’t open (account {conta})",
-          "INTRO": "Hi! In Take care of comments, the “Sign in to Instagram” button didn’t open the Instagram sign-in.",
-          "FRASE": "The Sign in to Instagram button didn’t open the sign-in (account {conta}, {perfil})."
+          "INTRO": "Hi! The “Sign in to Instagram” button didn’t open the Instagram sign-in.",
+          "FRASE": "The Sign in to Instagram button didn’t open the sign-in of Instagram {perfil}. Account: {conta} ({id}). Requested by: {quem}."
         },
-        "SE_NAO_ABRIR": "If your email doesn’t open, write to:",
-        "DEPOIS_DO_TOQUE": "We opened your email with the request ready. Just tap Send. Didn’t open? Copy the address:",
-        "COPIAR": "Copy",
-        "COPIADO": "Copied",
-        "NAO_COPIOU": "I couldn’t copy it. Select the email and copy it.",
+        "SE_NAO_ABRIR": "If your email doesn’t open, copy the request and send it to:",
+        "DEPOIS_DO_TOQUE": "We opened your email with the request ready. Just tap Send. Didn’t open? Copy the request and send it to:",
+        "COPIADO": "Request copied",
+        "NAO_COPIOU": "I couldn’t copy it. Select the text on the screen and copy it.",
         "EMAIL": {
           "CONTA": "Account: {nome} (ID {id})",
           "PERFIL": "Instagram: {perfil}",
           "QUEM": "Requested by: {nome}",
-          "CAIXA": "inbox {id}"
+          "CAIXA": "(inbox {id})",
+          "LINK": "After releasing, send this link back: {link}"
         },
         "COPIAR_FRASE": "Copy the request"
+      },
+      "FALTA_LIBERAR": {
+        "PEDIR": {
+          "TITULO": "Comments still have to be released",
+          "TEXTO": "Our team releases them and lets you know. The request is ready.",
+          "BOTAO": "Request by email"
+        },
+        "PEDIU": {
+          "TITULO": "Now just send it",
+          "TEXTO": "Tap Send in the email that opened. We release it and let you know.",
+          "BOTAO": "Copy the request",
+          "NAO_ABRIU": "Didn’t open? Copy it and send it to:"
+        },
+        "COPIAR": {
+          "TITULO": "Comments still have to be released",
+          "TEXTO": "Send this request to our team. We release it and let you know.",
+          "BOTAO": "Copy the request"
+        },
+        "COPIOU": {
+          "TITULO": "Request copied",
+          "TEXTO": "Now paste it in the conversation where you talk to us.",
+          "BOTAO": "Copy again"
+        },
+        "ENTRAR": {
+          "TITULO": "Just sign in to Instagram",
+          "TEXTO": "Sign in with {'@'}{perfil}, and the comments show up here.",
+          "TEXTO_SEM_PERFIL": "Sign in with your business Instagram, and the comments show up here.",
+          "BOTAO": "Sign in to Instagram"
+        },
+        "CAIU": {
+          "TITULO": "Instagram disconnected",
+          "TEXTO": "Sign in again with {'@'}{perfil}. It takes a minute.",
+          "TEXTO_SEM_PERFIL": "Sign in again with your business Instagram. It takes a minute.",
+          "BOTAO": "Sign in to Instagram"
+        },
+        "NAO_DEU": {
+          "TITULO": "The sign-in didn’t work",
+          "TEXTO": "Sign in again with {'@'}{perfil}. If another profile opens, switch before going on.",
+          "TEXTO_SEM_PERFIL": "Sign in again with your business Instagram. If another profile opens, switch before going on.",
+          "BOTAO": "Sign in again"
+        },
+        "SEM_ACESSO": {
+          "TITULO": "Comments still have to be released",
+          "TEXTO": "Send the link to whoever manages the account to release them.",
+          "BOTAO": "Copy the link"
+        },
+        "SEM_ACESSO_CAIU": {
+          "TITULO": "Instagram disconnected",
+          "TEXTO": "Send the link to whoever manages the account to sign in again.",
+          "BOTAO": "Copy the link"
+        },
+        "JA_LIBEROU": "Already released? Sign in to Instagram",
+        "PEDIR_AJUDA": "Still didn’t work? Ask for help",
+        "ABRINDO": "Opening Instagram…",
+        "LINK_COPIADO": "Link copied",
+        "LIBEROU": "Done. The comments of {'@'}{perfil} arrive here.",
+        "LIBEROU_SEM_PERFIL": "Done. The Instagram comments arrive here."
       }
     },
     "ON": {

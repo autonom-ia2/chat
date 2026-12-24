@@ -8,8 +8,8 @@
 # o job chegar a ele (Carteira::LerItem::PRAZO): a tela nunca espera para sempre.
 #
 # `ficaParaConferir` (#4066): o PDF é da renovação, de outro segurado ou tem o número de outro seguro. Nada dele se compara com
-# este: `mudancas` vai vazia, a tela guarda só o PDF (`usar: []`), e o aviso já fica no seguro (Carteira::Pdf::Aceitar). Sem o
-# agente que conhece o seguro na conta não há aviso, e é sempre `false`.
+# este: `mudancas` vai vazia, a tela guarda só o PDF (`usar: []`), e o aviso já fica no seguro (Carteira::Pdf::Aceitar). Na
+# conta que não confere o PDF (Carteira::Coberturas.confere?) não há aviso, e é sempre `false`.
 class Carteira::Pdf::Andamento
   NAO_E_APOLICE = Carteira::Leitor::Resultado::NAO_E_APOLICE
   NAO_DEU = Carteira::Leitor::Resultado::NAO_DEU
@@ -47,7 +47,7 @@ class Carteira::Pdf::Andamento
   end
 
   def fica_para_conferir?(item)
-    Carteira::Coberturas.liberada?(@apolice.account) &&
+    Carteira::Coberturas.confere?(@apolice.account) &&
       FICAM_PARA_CONFERIR.include?(DIFERENCA.do_item(@apolice, item).call.to_h['caso'])
   end
 

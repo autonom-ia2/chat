@@ -25,12 +25,19 @@ class Autonomia::Guide::TextoDoAviso
     end
   end
 
-  def pausada(vigia)
-    I18n.with_locale(@locale) { t('pausada', nome: vigia.nome) }
+  def passou(ficam, saem)
+    I18n.with_locale(@locale) do
+      [(t('vigias_suas', count: ficam.size, nomes: nomes(ficam)) if ficam.any?),
+       (t('vigias_desligadas', count: saem.size, nomes: nomes(saem)) if saem.any?)].compact.join("\n\n")
+    end
   end
 
-  def whatsapp_api_caiu(inbox)
-    I18n.with_locale(@locale) { t('whatsapp_api_caiu', caixa: inbox.name) }
+  def canal_caiu(inbox, canal)
+    I18n.with_locale(@locale) { t('canal_caiu', caixa: inbox.name, canal: canal) }
+  end
+
+  def whatsapp_api_caiu(inbox, parou)
+    I18n.with_locale(@locale) { t("whatsapp_api_caiu.#{parou}", caixa: inbox.name) }
   end
 
   def whatsapp_oficial_sem_acesso(inbox)
@@ -71,6 +78,9 @@ class Autonomia::Guide::TextoDoAviso
   end
 
   private
+
+  # Só vírgula: o `to_sentence` puro cai no inglês em pt_BR.
+  def nomes(vigias) = vigias.map { |vigia| "\"#{vigia.nome}\"" }.join(', ')
 
   # A conta com que se entra de novo, a mesma do botão da tela do canal: no Google com IMAP, o login da caixa (que pode
   # não ser o endereço dela); nos outros, o endereço.

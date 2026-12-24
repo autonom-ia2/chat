@@ -4,10 +4,9 @@ import { useI18n } from 'vue-i18n';
 import { useWindowSize } from '@vueuse/core';
 import wootConstants from 'dashboard/constants/globals';
 import Button from 'dashboard/components-next/button/Button.vue';
-import { useAccount } from 'dashboard/composables/useAccount';
-import { FEATURE_FLAGS } from 'dashboard/featureFlags';
 import { haQuanto } from 'dashboard/routes/dashboard/seusPosts/seusPostsHelpers';
-import { useLiberarAcesso } from 'dashboard/routes/dashboard/seusPosts/useLiberarAcesso';
+import FaltaLiberarInstagram from 'dashboard/routes/dashboard/campaigns/metaAds/comentariosIa/FaltaLiberarInstagram.vue';
+import { useVoltaDoInstagram } from 'dashboard/routes/dashboard/campaigns/metaAds/comentariosIa/useVoltaDoInstagram';
 import { useComentarioDaConversa } from './useComentarioDaConversa';
 
 // Quem monta (MessagesView) só monta com a flag da IA dos comentários, a mesma que cria estas conversas.
@@ -15,8 +14,8 @@ import { useComentarioDaConversa } from './useComentarioDaConversa';
 // topo, junto dos outros avisos da conversa (topBannerRef), com o que dá para fazer nele sem sair dali: responder em
 // público (a resposta sai no post, não no Direct), esconder e mostrar de novo, e apagar (confirma citando o comentário;
 // não volta). Os botões vêm do servidor (`pode`): quem só lê não recebe nenhum. Sem a permissão de comentários do
-// Instagram, nenhum botão, e a explicação de como liberar: o "Liberar acesso" de Seus posts (a mesma reautorização da
-// caixa, com os comentários), para quem pode; para os outros, pedir a um administrador.
+// Instagram, o cartão dá lugar ao aviso de liberar (#4093, FaltaLiberarInstagram), que começa numa linha: a tarefa aqui é
+// responder a pessoa. Quem entra no Instagram por ele volta para esta mesma conversa.
 const props = defineProps({
   conversationId: { type: [Number, String], required: true },
   inboxId: { type: Number, required: true },
@@ -25,9 +24,9 @@ const props = defineProps({
 });
 
 const { locale, t } = useI18n();
-const { isCloudFeatureEnabled } = useAccount();
 const {
   estado,
+  motivo,
   comentario,
   pode,
   ocupado,
@@ -44,17 +43,11 @@ const abrindo = ref(null);
 const texto = ref('');
 const cartao = ref(null);
 
-const { podeLiberar: podeReautorizar, liberar } = useLiberarAcesso({
-  perfil: computed(() => ({ rede: 'instagram', inboxId: props.inboxId })),
-  precisa: computed(() => estado.value === 'needs_permission'),
-  reler: carregar,
-});
-// Sem a flag dos comentários em Seus posts, a reautorização pediria só os números: não serviria aqui.
-const podeLiberar = computed(
-  () =>
-    podeReautorizar.value &&
-    isCloudFeatureEnabled(FEATURE_FLAGS.SEUS_POSTS_COMENTARIOS)
-);
+const { conexao } = useVoltaDoInstagram(() => props.conversationId);
+const voltaDoLogin = computed(() => ({
+  purpose: 'conversa_comentario',
+  conversation_id: String(props.conversationId),
+}));
 
 const escondido = computed(() => Boolean(comentario.value?.escondido));
 const autor = computed(
@@ -118,7 +111,19 @@ const ACAO =
 </script>
 
 <template>
+  <FaltaLiberarInstagram
+    v-if="estado === 'needs_permission'"
+    :key="conversationId"
+    data-comentario-sem-permissao
+    recolhe
+    :caixa-id="inboxId"
+    :motivo="motivo || undefined"
+    :volta="voltaDoLogin"
+    :conexao="conexao"
+    class="ms-2 me-16 mt-2 !w-auto"
+  />
   <section
+    v-else
     ref="cartao"
     data-comentario-na-conversa
     :data-estado="estado"
@@ -198,24 +203,6 @@ const ACAO =
         {{ $t('CONVERSA_CANAL.COMENTARIO.CARREGANDO') }}
       </p>
 
-      <template v-else-if="estado === 'needs_permission'">
-        <p class="m-0" data-comentario-sem-permissao>
-          {{ $t('CONVERSA_CANAL.COMENTARIO.SEM_PERMISSAO') }}
-        </p>
-        <p v-if="!podeLiberar" class="m-0 text-n-slate-11">
-          {{ $t('CONVERSA_CANAL.COMENTARIO.PECA_AO_ADMIN') }}
-        </p>
-        <div v-else>
-          <Button
-            data-comentario-liberar
-            icon="i-lucide-key-round"
-            :label="$t('CONVERSA_CANAL.COMENTARIO.LIBERAR')"
-            class="!min-h-11 !rounded-xl"
-            @click="liberar"
-          />
-        </div>
-      </template>
-
       <p
         v-else-if="estado === 'apagado'"
         data-comentario-apagado
@@ -242,6 +229,9 @@ const ACAO =
       </template>
 
       <template v-else-if="estado === 'ok'">
+        <p v-if="conexao === 'ok'" class="sr-only" role="status">
+          {{ $t('CONVERSA_CANAL.COMENTARIO.LIBERADO') }}
+        </p>
         <p
           data-comentario-texto
           class="m-0 line-clamp-3 whitespace-pre-line break-words text-base"

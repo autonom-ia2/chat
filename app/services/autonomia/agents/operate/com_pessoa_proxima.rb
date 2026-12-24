@@ -18,13 +18,18 @@ module Autonomia::Agents::Operate::ComPessoaProxima
   end
 
   # -> o Result de quem não responde, ou nil para o turno seguir. Fora de pessoa próxima, não custa nada. Se alguém da
-  # equipe já respondeu, o turno segue e cala por isso (Responder#perform), sem passar nada.
+  # equipe já respondeu, o turno segue e cala por isso (Responder#perform), sem passar nada. Só marcar a empresa num story
+  # (#4011) não traz pedido: nem pergunta ao modelo.
   def parado_por_pessoa_proxima
     return if !quem_fala.proxima? || pessoa_respondeu?
-    return if ::Autonomia::Agents::Operate::AssuntoComPessoaProxima.new(agent: @agent, mensagem: mensagem_da_pessoa, historico: history).da_empresa?
+    return if !marcacao&.so_ela? && assunto_da_empresa?
 
     passar_a_quem_marcou
     self.class::Result.skipped(MOTIVO)
+  end
+
+  def assunto_da_empresa?
+    ::Autonomia::Agents::Operate::AssuntoComPessoaProxima.new(agent: @agent, mensagem: mensagem_da_pessoa, historico: history).da_empresa?
   end
 
   # A foto e o arquivo sem texto também são mensagem: o modelo sabe que vieram, não o que mostram.
@@ -38,7 +43,8 @@ module Autonomia::Agents::Operate::ComPessoaProxima
     @conversation.with_lock do
       # Enquanto o modelo lia, a equipe pode ter respondido, ou a pessoa ter escrito de novo: aí quem decide é o turno da mensagem
       # nova, que pode ser um pedido da empresa.
-      if bot_still_in_command? && !pessoa_respondeu? && !turno_superado?
+      if com_o_agente? && !pessoa_respondeu? && !turno_superado?
+        robo_no_nome!
         @conversation.bot_handoff!(motivo: MOTIVO, dono: quem_fala.marcou)
         passou = true
       end
@@ -52,12 +58,27 @@ module Autonomia::Agents::Operate::ComPessoaProxima
     ChatwootExceptionTracker.new(e, account: @conversation.account).capture_exception
   end
 
+  # A conversa aberta sem robô nem pessoa no nome também é do agente que a responderia. À espera de uma pessoa, já foi passada.
+  def com_o_agente?
+    bot_still_in_command? ||
+      (@conversation.assignee_agent_bot_id.nil? && !@conversation.bot_handoff_waiting? && still_eligible?)
+  end
+
+  # Sem robô no nome, a passagem não deixa a marca de espera.
+  def robo_no_nome!
+    @conversation.update!(ai_assignee: @agent_inbox.agent_bot) if @conversation.assignee_agent_bot_id.nil?
+  end
+
   def nota_da_pessoa_proxima
     @conversation.reload
+    nota_para_a_equipe(texto_da_nota)
+  end
+
+  def nota_para_a_equipe(texto)
     Messages::MessageBuilder.new(
       nil, @conversation,
       ActionController::Parameters.new(
-        content: texto_da_nota, message_type: 'outgoing', private: true, sender_type: 'AgentBot',
+        content: texto, message_type: 'outgoing', private: true, sender_type: 'AgentBot',
         sender_id: @agent_inbox.agent_bot_id, content_attributes: { 'autonomia_agent_id' => @agent.id }
       )
     ).perform

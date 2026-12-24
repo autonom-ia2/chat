@@ -114,9 +114,7 @@ const soFoto = computed(
           v-for="documento in documentos"
           :key="documento.id"
           class="flex items-center gap-2 min-w-0 rounded-lg px-2 py-2 text-sm"
-          :class="
-            destaque ? 'bg-white/15 dark:bg-n-slate-1/10' : 'bg-n-alpha-1'
-          "
+          :class="destaque ? 'bg-n-alpha-black1' : 'bg-n-alpha-1'"
         >
           <span
             class="size-5 shrink-0"

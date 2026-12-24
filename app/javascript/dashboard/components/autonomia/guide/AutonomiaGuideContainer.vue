@@ -11,8 +11,10 @@ import { useI18n } from 'vue-i18n';
 import { useRoute } from 'vue-router';
 import { useAlert } from 'dashboard/composables';
 import { useMapGetter } from 'dashboard/composables/store';
-import { useUISettings } from 'dashboard/composables/useUISettings';
+import { usePainelDoGuia } from 'dashboard/composables/usePainelDoGuia';
 import { useLarguraDoGuia } from './useLarguraDoGuia';
+import { useReservarEspaco } from 'dashboard/composables/useEspacoDoGuia';
+import { useJanelaAberta } from 'dashboard/composables/useJanelaAberta';
 import { menuEGuia } from 'dashboard/components-next/sidebar/menuEGuia';
 import { useWindowSize, useEventListener } from '@vueuse/core';
 import { vOnClickOutside } from '@vueuse/components';
@@ -28,6 +30,7 @@ import { usePedidoPendente } from 'dashboard/composables/useGuiaPedido';
 import GuideHeader from './GuideHeader.vue';
 import GuideComposer from './GuideComposer.vue';
 import GuideEtiquetaTela from './GuideEtiquetaTela.vue';
+import GuideAcaoSemCerteza from './GuideAcaoSemCerteza.vue';
 import GuidePreviaAutomacao from './GuidePreviaAutomacao.vue';
 import { ehAcaoDeAutomacao } from 'dashboard/helper/automacaoEmPortugues';
 import GuideExecucao from './GuideExecucao.vue';
@@ -95,7 +98,7 @@ const emit = defineEmits([
 
 const { t } = useI18n();
 const route = useRoute();
-const { uiSettings, updateUISettings } = useUISettings();
+const { aberto: isPanelOpen, fechar: closePanel } = usePainelDoGuia();
 const currentAccount = useMapGetter('accounts/getAccount');
 const accountId = useMapGetter('getCurrentAccountId');
 
@@ -161,10 +164,6 @@ const isEnabled = computed(
     currentAccount.value(accountId.value)?.autonomia_guide_available === true
 );
 
-const isPanelOpen = computed(
-  () => uiSettings.value.is_autonomia_guide_panel_open === true
-);
-
 // Na tela que já traz a conversa embutida, o painel lateral não abre por cima.
 const telaTemGuiaEmbutido = computed(() => route?.meta?.guiaEmbutido === true);
 
@@ -175,10 +174,23 @@ const showPanel = computed(() => {
 
 // #3184 — abrir recolhe o menu e o Guia fica com o espaço devolvido. O Guia
 // avisa o menu (menuEGuia.js); o embutido mora dentro de outra tela e não avisa.
-const { estilo: estiloDoPainel } = useLarguraDoGuia({
+const {
+  coluna: guiaAoLado,
+  largura: larguraDoPainel,
+  estilo: estiloDoPainel,
+} = useLarguraDoGuia({
   embutido: props.embutido,
   larguraDaTela: windowWidth,
 });
+if (!props.embutido) {
+  useReservarEspaco(
+    'aoLado',
+    computed(() =>
+      showPanel.value && guiaAoLado.value ? larguraDoPainel.value : 0
+    )
+  );
+}
+
 if (!props.embutido) {
   watch(
     showPanel,
@@ -193,6 +205,9 @@ if (!props.embutido) {
 }
 
 const hasMessages = computed(() => messages.length > 0);
+const ultimaDaPergunta = computed(
+  () => messages.filter(item => !item.aviso && !item.naoEnviada).at(-1)?.id
+);
 
 // #697 — ao abrir, o painel sugere os artigos da Central sobre a tela aberta (a API já
 // filtra pelo papel e pelos recursos da conta). Sem artigo da tela, ou sem resposta da
@@ -254,18 +269,12 @@ const {
   aoFim,
   acompanharResposta,
   manterResposta,
+  ficarAqui,
   mostrarFalha,
   pessoaRolou,
   pegouABarra,
   rolouPeloTeclado,
 } = useRolagemDoGuia(chatContainer);
-
-const closePanel = () => {
-  updateUISettings({
-    is_autonomia_guide_panel_open: false,
-    is_contact_sidebar_open: false,
-  });
-};
 
 // A confirmação de apagar uma conversa (#861) abre fora do painel; clicar
 // nela não é clicar fora do Guia.
@@ -341,16 +350,49 @@ const mostraRespostasRapidas = computed(() => {
   return Boolean(ultima) && ultima.message_type !== 'user';
 });
 
-const { mostraBotoes, confirmarAcao } = useAcaoDoGuia({
+const { mostraBotoes, confirmarAcao, conferirAcao } = useAcaoDoGuia({
   aoConfirmar: nome => emit('acaoConfirmada', nome),
 });
+
+// #4083 — a conversa reaberta com uma ação que começou e não tem desfecho: o
+// cartão busca o que aconteceu, sem toque de ninguém. Fica aqui, e não em
+// `useAcaoDoGuia`, que a voz também usa, e só no painel à vista (a lateral segue
+// montada atrás da conversa embutida): é ele que avisa a tela que embute o Guia,
+// e ela relê o que mudou.
+watch(
+  () => showPanel.value && messages.find(item => item.acaoEstado === 'comecou'),
+  item => item && conferirAcao(item),
+  { immediate: true }
+);
+
+// Enquanto a tela confere no que deu, não há o que decidir: saem o título do
+// que vai mudar e os botões.
+const decidindo = item => mostraBotoes(item.acaoEstado) && !item.acaoConferindo;
 
 const { telasValidas, layoutMultiplo, chaveDaTela, navigateTo, abrirArtigo } =
   useNavegacaoDoGuia({
     semTelas: () => props.semTelas,
-    isSmallScreen,
+    cobreATela: () => !props.embutido && isSmallScreen.value && showPanel.value,
     closePanel,
   });
+
+// #4084 — no computador o Guia fica ao lado e a resposta sobe para o começo: o
+// primeiro passo é o que a pessoa vai fazer agora.
+const FOLGA_NO_TOPO = 16;
+const irParaATela = (nav, item) => {
+  navigateTo(nav, item);
+  const lista = chatContainer.value;
+  const fala = lista?.querySelector(`[data-fala="${item.id}"]`);
+  if (!fala || !guiaAoLado.value) return;
+  const distancia =
+    fala.getBoundingClientRect().top - lista.getBoundingClientRect().top;
+  lista.scrollTop += distancia - FOLGA_NO_TOPO;
+  ficarAqui();
+};
+
+// Com um formulário aberto ao lado, a pessoa já está na tela: "Ir para a tela" sai.
+const { temJanela } = useJanelaAberta();
+const jaEstaFazendo = computed(() => guiaAoLado.value && temJanela.value);
 
 // Só o número de mensagens não basta: o desfecho da ação ("Pronto, feito.")
 // entra num cartão que já existe, sem criar mensagem nenhuma, e ficava abaixo
@@ -393,6 +435,8 @@ watch(ocupado, trabalhando => {
 // lateral, não um modal, então o foco pode estar fora dele).
 useEventListener(document, 'keydown', event => {
   if (props.embutido || event.key !== 'Escape' || !showPanel.value) return;
+  // Com uma janela aberta, o Esc é dela.
+  if (document.querySelector('dialog[open]')) return;
   closePanel();
 });
 
@@ -408,11 +452,25 @@ watch(showPanel, async aberto => {
 useAvisosNaConversa({
   embutido: props.embutido,
   showPanel,
+  lista: chatContainer,
+  abrindoConversa,
+  conversaAVista: computed(
+    () =>
+      showPanel.value &&
+      !vendoHistorico.value &&
+      !vendoMemoria.value &&
+      !mostrarEsqueleto.value &&
+      !falhouAoAbrir.value
+  ),
   isSending,
   temMensagemPorSair: () => messages.some(m => m.esperando || m.naoEnviada),
   falhouAoAbrir,
   abrirConversa,
   reabrirConversaAtual,
+  voltarParaAConversa: () => {
+    vendoHistorico.value = false;
+    vendoMemoria.value = false;
+  },
 });
 
 // The guide thread is a global module-level singleton; clear it when switching accounts so the
@@ -520,12 +578,14 @@ watch(
   { immediate: true }
 );
 
+// Aberto por cima de uma gaveta da página, o Guia fica na frente dela.
+const camada = computed(() => (temJanela.value ? 'z-[110]' : 'z-40'));
 const classeDoPainel = computed(() =>
   props.embutido
     ? 'bg-n-surface-2 h-full w-full overflow-hidden flex rounded-xl border border-n-weak'
     : // #3184 — celular (abaixo de 768 px): tela cheia, por cima. Do tablet
       // para cima: coluna ao lado, com a largura de useLarguraDoGuia.
-      'bg-n-surface-2 h-full overflow-hidden flex-col fixed top-0 ltr:right-0 rtl:left-0 z-40 w-full transition-transform duration-300 ease-in-out md:static md:shrink-0 ltr:border-l rtl:border-r border-n-weak shadow-lg md:shadow-none flex focus:outline-none'
+      'bg-n-surface-2 h-full overflow-hidden flex-col fixed top-0 ltr:right-0 rtl:left-0 w-full transition-transform duration-300 ease-in-out md:static md:shrink-0 ltr:border-l rtl:border-r border-n-weak shadow-lg md:shadow-none flex focus:outline-none'
 );
 </script>
 
@@ -538,7 +598,7 @@ const classeDoPainel = computed(() =>
     :role="embutido ? 'region' : 'complementary'"
     :tabindex="embutido ? undefined : -1"
     :aria-label="$t('AUTONOMIA_GUIDE.A11Y.PANEL')"
-    :class="classeDoPainel"
+    :class="[classeDoPainel, { [camada]: !embutido }]"
     :style="estiloDoPainel"
   >
     <div class="flex flex-col h-full text-sm leading-6 tracking-tight w-full">
@@ -621,14 +681,20 @@ const classeDoPainel = computed(() =>
           v-else-if="hasMessages"
           class="space-y-4 md:space-y-6 flex-1 flex flex-col w-full"
         >
-          <template v-for="(item, index) in naConversa" :key="item.id">
+          <template v-for="item in naConversa" :key="item.id">
             <GuideUserMessage
               v-if="item.message_type === 'user'"
               :item="item"
               destaque
               @tentar-de-novo="tentarVozDeNovo(item)"
             />
-            <div v-else data-fala-do-guia class="flex flex-col gap-2 w-full">
+            <div
+              v-else
+              data-fala-do-guia
+              :data-fala="item.id"
+              :data-aviso-id="item.aviso?.id"
+              class="flex flex-col gap-2 w-full scroll-mt-4"
+            >
               <!-- #935 — o Guia falou primeiro: um aviso do que ele mediu na conta. -->
               <span
                 v-if="item.aviso"
@@ -648,11 +714,11 @@ const classeDoPainel = computed(() =>
                 <!-- A resposta não veio: um toque manda a mesma pergunta de
                      novo, sem precisar redigitar — ou, quando ela só se
                      perdeu no caminho, busca de novo a do mesmo pedido. Só na
-                     última mensagem. -->
+                     última mensagem; o aviso que chega depois não conta. -->
                 <Button
                   v-if="
                     (item.repetir || item.retomar) &&
-                    index === naConversa.length - 1 &&
+                    item.id === ultimaDaPergunta &&
                     !ocupado
                   "
                   data-tentar-de-novo
@@ -699,7 +765,10 @@ const classeDoPainel = computed(() =>
                 data-cartao-acao
                 class="ms-9 rounded-xl border-2 border-n-amber-7 bg-n-amber-2 p-4 flex flex-col gap-2"
               >
-                <p class="mb-0 text-sm font-semibold text-n-amber-12">
+                <p
+                  v-if="decidindo(item)"
+                  class="mb-0 text-sm font-semibold text-n-amber-12"
+                >
                   {{ $t('AUTONOMIA_GUIDE.ACTION_CARD.TITLE') }}
                 </p>
                 <p class="mb-0 text-base break-words text-n-slate-12">
@@ -737,22 +806,22 @@ const classeDoPainel = computed(() =>
                 >
                   {{ item.acao.descricao.aviso }}
                 </p>
-                <!-- #3184 — só chega aqui o que o desfazer não alcança (o resto o
-                     Guia faz direto, com desfazer por 5 dias). Dizer isso antes
-                     do "Sim" é o que torna a decisão informada. -->
-                <p
-                  v-if="mostraBotoes(item.acaoEstado)"
-                  data-sem-desfazer
-                  class="mb-0 text-sm font-medium text-n-amber-12"
-                >
-                  {{ $t('AUTONOMIA_GUIDE.ACTION_CARD.NO_UNDO') }}
-                </p>
                 <!-- Cada estado tem o seu próprio ramo, nomeado. A primeira
                      versão usava `v-else` para "cancelada", então o estado
                      "executando" caía nele: quem clicava em Confirmar lia
                      "Você cancelou esta ação" enquanto a ação rodava. -->
                 <p
-                  v-if="item.acaoEstado === 'executando'"
+                  v-if="item.acaoConferindo"
+                  data-conferindo
+                  class="flex items-start gap-2 mb-0 text-sm text-n-slate-12"
+                >
+                  <span
+                    class="i-lucide-loader-circle animate-spin size-4 shrink-0 mt-0.5"
+                  />
+                  {{ $t('AUTONOMIA_GUIDE.ACTION.CHECKING') }}
+                </p>
+                <p
+                  v-else-if="item.acaoEstado === 'executando'"
                   class="flex items-center gap-2 mb-0 text-sm text-n-slate-11"
                 >
                   <span
@@ -766,21 +835,36 @@ const classeDoPainel = computed(() =>
                 >
                   {{ $t('AUTONOMIA_GUIDE.ACTION.CANCELLED') }}
                 </p>
+                <GuideAcaoSemCerteza
+                  v-else-if="item.acaoEstado === 'sem_certeza'"
+                  :tela="item.acaoTela"
+                  @abrir="navigateTo"
+                  @conferir="conferirAcao(item)"
+                />
                 <p
                   v-else-if="item.acaoResultado"
                   class="mb-0 text-sm font-medium break-words"
-                  :class="
-                    item.acaoEstado === 'feita'
-                      ? 'text-n-teal-11'
-                      : 'text-n-ruby-11'
-                  "
+                  :class="{
+                    'text-n-teal-12': item.acaoEstado === 'feita',
+                    'text-n-ruby-11': item.acaoEstado === 'falhou',
+                    'text-n-slate-12': !['feita', 'falhou'].includes(
+                      item.acaoEstado
+                    ),
+                  }"
                 >
                   {{ item.acaoResultado }}
                 </p>
-                <div
-                  v-if="mostraBotoes(item.acaoEstado)"
-                  class="flex flex-col gap-2 mt-1"
+                <!-- #3184 — só chega aqui o que o desfazer não alcança (o resto o
+                     Guia faz direto, com desfazer por 5 dias). Dizer isso antes
+                     do "Sim" é o que torna a decisão informada. -->
+                <p
+                  v-if="decidindo(item) && item.acaoEstado !== 'executando'"
+                  data-sem-desfazer
+                  class="mb-0 text-sm font-medium text-n-amber-12"
                 >
+                  {{ $t('AUTONOMIA_GUIDE.ACTION_CARD.NO_UNDO') }}
+                </p>
+                <div v-if="decidindo(item)" class="flex flex-col gap-3 mt-1">
                   <Button
                     :label="$t('AUTONOMIA_GUIDE.ACTION.CONFIRM')"
                     :disabled="item.acaoEstado === 'executando'"
@@ -792,7 +876,7 @@ const classeDoPainel = computed(() =>
                     v-if="item.acaoEstado !== 'cancelada'"
                     :label="$t('AUTONOMIA_GUIDE.ACTION.CANCEL')"
                     :disabled="item.acaoEstado === 'executando'"
-                    class="w-full min-h-12 bg-n-solid-1"
+                    class="w-full min-h-12 bg-n-solid-1 -outline-offset-1"
                     slate
                     outline
                     @click="store.marcarAcao(item.id, 'cancelada')"
@@ -810,6 +894,7 @@ const classeDoPainel = computed(() =>
               <div v-if="layoutMultiplo(item)" class="flex flex-col gap-3 ms-9">
                 <div
                   v-if="telasValidas(item).length"
+                  v-show="!jaEstaFazendo"
                   class="flex flex-wrap gap-2"
                 >
                   <Button
@@ -829,7 +914,7 @@ const classeDoPainel = computed(() =>
                     blue
                     faded
                     class="max-w-full min-h-11 [&>span]:truncate"
-                    @click="navigateTo(entrada.nav)"
+                    @click="irParaATela(entrada.nav, item)"
                   />
                 </div>
                 <div
@@ -868,13 +953,14 @@ const classeDoPainel = computed(() =>
                      sobrar é cortado. -->
                 <Button
                   v-if="telasValidas(item).length"
+                  v-show="!jaEstaFazendo"
                   :label="$t('AUTONOMIA_GUIDE.GO_TO_SCREEN')"
                   icon="i-lucide-arrow-right"
                   trailing-icon
                   blue
                   faded
                   class="max-w-full min-h-11 [&>span]:truncate"
-                  @click="navigateTo(telasValidas(item)[0].nav)"
+                  @click="irParaATela(telasValidas(item)[0].nav, item)"
                 />
                 <!-- Botão secundário, separado do de navegação: ele não leva
                      a lugar nenhum da conta, abre o artigo que a ferramenta

@@ -72,6 +72,8 @@ class Autonomia::ExclusaoDaConta # rubocop:disable Metrics/ClassLength
     ['Crm::Meeting', :por_conta],
     ['Crm::FollowUp', :por_conta],
     ['Crm::FollowUpSeries', :por_conta],
+    # A voz do Guia (#4086) sai antes do uso de IA: a que se encerra durante a exclusão ainda grava o custo.
+    ['Autonomia::Guide::SessaoDeVoz', :por_conta],
     ['Crm::AiUsageEvent', :por_conta],
     ['Crm::MetaConversionEvent', :por_conta],
     ['Crm::GoogleConversionEvent', :por_conta],
@@ -191,7 +193,6 @@ class Autonomia::ExclusaoDaConta # rubocop:disable Metrics/ClassLength
     ['Autonomia::Guide::Execucao', :por_conta],
     ['Autonomia::Guide::Revisao', :por_conta],
     ['Autonomia::Guide::Tarefa', :por_conta],
-    ['Autonomia::Guide::SessaoDeVoz', :por_conta],
     ['Autonomia::Guide::Conversa', :por_conta],
     ['Autonomia::Guide::Vigia', :por_conta],
     # Campanhas do WhatsApp e de anúncio.

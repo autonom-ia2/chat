@@ -143,7 +143,10 @@ defineExpose({
     <div
       data-carteira="guardar-pdf"
       class="flex flex-col"
-      :class="{ 'max-h-[max(26rem,calc(100dvh-5.5rem))]': comparando }"
+      :class="{
+        'max-h-[max(26rem,calc(100dvh-5.5rem-var(--guia-embaixo,0px)))]':
+          comparando,
+      }"
     >
       <div class="flex items-start justify-between gap-3">
         <h3
@@ -185,8 +188,16 @@ defineExpose({
         />
         <div
           data-carteira="rodape-do-dialogo"
-          class="flex flex-col gap-3 px-6 pt-3 pb-6 -mx-6 -mt-px -mb-6 border-t shrink-0 rounded-b-xl border-n-weak dark:border-n-strong bg-n-solid-2 sm:flex-row"
+          class="flex flex-col gap-3 px-6 pt-3 pb-6 -mx-6 -mt-px -mb-6 border-t shrink-0 rounded-b-xl border-n-weak dark:border-n-strong bg-n-solid-2 sm:flex-row sm:flex-wrap"
         >
+          <p
+            v-if="pdf.erro.value"
+            role="alert"
+            data-carteira="erro-pdf"
+            class="m-0 text-base sm:w-full text-n-ruby-11"
+          >
+            {{ t(pdf.erro.value) }}
+          </p>
           <Button
             v-if="temEscolha"
             size="lg"
@@ -208,6 +219,7 @@ defineExpose({
       </template>
       <div v-else class="flex flex-col gap-5 mt-5">
         <SoltarPdf
+          v-if="!pdf.podeTentarDeNovo.value"
           :apoio="tp(tinhaPdf ? 'APOIO_OUTRO' : lePdf ? 'APOIO_LER' : 'APOIO')"
           @arquivo="aoEscolher"
         />
@@ -219,6 +231,25 @@ defineExpose({
         >
           {{ t(pdf.erro.value) }}
         </p>
+        <Button
+          v-if="pdf.podeTentarDeNovo.value"
+          size="lg"
+          type="button"
+          class="self-start"
+          data-carteira="tentar-guardar-pdf"
+          :label="t('RELACIONAMENTOS.COMUM.TENTAR_DE_NOVO')"
+          @click="guardarLido([])"
+        />
+        <Button
+          v-if="pdf.podeTentarDeNovo.value"
+          link
+          size="lg"
+          type="button"
+          class="self-start -my-2 min-h-11"
+          data-carteira="escolher-outro-pdf"
+          :label="t('RELACIONAMENTOS_CARTEIRA.DE_FORA.OUTRO_ARQUIVO')"
+          @click="pdf.comecar(pdf.seguro.value)"
+        />
         <button
           v-if="pdf.naoLido.value"
           type="button"

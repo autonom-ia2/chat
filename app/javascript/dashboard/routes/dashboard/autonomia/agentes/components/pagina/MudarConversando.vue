@@ -692,6 +692,7 @@ onBeforeUnmount(() => {
           :tipo="agente.agent_type"
           :modelo="agente.contratado?.modelo || ''"
           :perguntas-do-agente="perguntasProprias"
+          :seguro-de-exemplo="agente.seguro_do_cliente?.ligado === true"
           pode-mudar
           @errado="respondeuErrado"
         />
@@ -709,6 +710,7 @@ onBeforeUnmount(() => {
         :tipo="agente.agent_type"
         :modelo="agente.contratado?.modelo || ''"
         :perguntas-do-agente="perguntasProprias"
+        :seguro-de-exemplo="agente.seguro_do_cliente?.ligado === true"
         pode-mudar
         @errado="respondeuErrado"
       />

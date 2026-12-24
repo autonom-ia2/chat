@@ -26,6 +26,8 @@ class Autonomia::Guide::Registro
   attr_reader :chamadas
   # #4082 — com que acesso a pessoa perguntou (`AcessoDoTurno#marca`): decide se a resposta ainda pode voltar a ela.
   attr_writer :acesso
+  # #4082 — por que o modelo não devolveu o texto da resposta: um código ou a classe do erro.
+  attr_writer :falha
 
   # `enfileirado_em` (#4082): quando o pedido entrou na fila, para o tempo de espera (`Tempos`).
   def initialize(enfileirado_em: nil)
@@ -128,6 +130,7 @@ class Autonomia::Guide::Registro
 
   def so_quando_houver
     { 'tela' => @tela, 'numeros_sem_fonte' => @numeros_sem_fonte, 'contexto' => @contexto, 'sem_resposta' => @sem_resposta,
+      'falha' => @falha,
       ::Autonomia::Guide::AcessoDoTurno::CHAVE => @acesso.presence }.select { |_chave, valor| valor }
   end
 

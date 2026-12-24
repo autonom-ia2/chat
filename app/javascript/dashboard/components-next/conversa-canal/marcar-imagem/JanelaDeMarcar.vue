@@ -396,6 +396,8 @@ const aoTeclar = evento => {
     pedirParaFechar();
     return;
   }
+  // Na pergunta ao Guia, que fica dentro da janela, o Ctrl+Z desfaz o texto.
+  if (evento.target.closest('[data-guia-na-tela]')) return;
   desfazerPeloTeclado(evento);
 };
 // Os atalhos do painel escutam o documento. As teclas da pergunta e as de quando o foco
@@ -457,7 +459,7 @@ onUnmounted(() => {
       ref="janela"
       tabindex="-1"
       aria-labelledby="titulo-marcar-imagem"
-      class="fixed inset-x-0 top-0 m-0 w-screen max-w-none h-dvh max-h-none p-0 overflow-hidden outline-none bg-n-solid-1 text-n-slate-12 sm:m-auto sm:inset-0 sm:w-[min(72rem,calc(100vw-3rem))] sm:h-[min(52rem,calc(100dvh-3rem))] sm:rounded-2xl sm:border sm:border-n-weak sm:shadow-xl [@media(max-height:30rem)]:!w-screen [@media(max-height:30rem)]:!h-dvh [@media(max-height:30rem)]:!rounded-none [@media(max-height:30rem)]:!border-0 backdrop:bg-modal-backdrop-light dark:backdrop:bg-modal-backdrop-dark"
+      class="fixed inset-x-0 top-0 m-0 w-screen max-w-none h-[calc(100dvh-var(--guia-embaixo,0px))] max-h-none p-0 overflow-hidden outline-none bg-n-solid-1 text-n-slate-12 sm:m-auto sm:inset-0 sm:end-[var(--guia-ao-lado,0px)] sm:bottom-[var(--guia-embaixo,0px)] sm:w-[min(72rem,calc(100vw-var(--guia-ao-lado,0px)-1.5rem))] lg:w-[min(72rem,calc(100vw-var(--guia-ao-lado,0px)-3rem))] sm:h-[min(52rem,calc(100dvh-var(--guia-embaixo,0px)-3rem))] sm:rounded-2xl sm:border sm:border-n-weak sm:shadow-xl [@media(max-height:30rem)]:!w-[calc(100vw-var(--guia-ao-lado,0px))] [@media(max-height:30rem)]:!h-[calc(100dvh-var(--guia-embaixo,0px))] [@media(max-height:30rem)]:!rounded-none [@media(max-height:30rem)]:!border-0 backdrop:bg-modal-backdrop-light dark:backdrop:bg-modal-backdrop-dark"
       :style="alturaVisivel"
       data-janela-de-marcar
       @cancel.prevent="pedirParaFechar"
@@ -472,11 +474,11 @@ onUnmounted(() => {
         class="flex flex-col h-full pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]"
       >
         <header
-          class="flex items-center gap-2 px-4 py-2 border-b sm:px-5 sm:py-3 [@media(max-height:30rem)]:!py-1 border-n-weak"
+          class="flex items-center gap-2 px-4 py-2 border-b lg:px-5 sm:py-3 [@media(max-height:30rem)]:!py-1 border-n-weak"
         >
           <h2
             id="titulo-marcar-imagem"
-            class="flex-1 min-w-0 m-0 text-base font-semibold truncate sm:text-lg"
+            class="flex-1 min-w-0 m-0 text-base font-semibold truncate lg:text-lg"
           >
             {{ t('CONVERSA_CANAL.MARCAR.TITULO') }}
           </h2>
@@ -563,7 +565,7 @@ onUnmounted(() => {
 
         <footer
           v-if="!impedimento"
-          class="flex flex-col gap-2 px-2 pt-3 pb-2 border-t sm:px-5 sm:pb-4 [@media(max-height:30rem)]:!pt-1 [@media(max-height:30rem)]:!pb-1 [@media(max-height:30rem)]:!gap-0 border-n-weak"
+          class="flex flex-col gap-2 px-2 pt-3 pb-2 border-t lg:px-5 sm:pb-4 [@media(max-height:30rem)]:!pt-1 [@media(max-height:30rem)]:!pb-1 [@media(max-height:30rem)]:!gap-0 border-n-weak"
           :class="escrevendo ? '[@media(max-height:30rem)]:flex-row' : ''"
         >
           <p
@@ -611,11 +613,11 @@ onUnmounted(() => {
           </form>
 
           <div
-            class="flex flex-col items-center gap-1 sm:flex-row sm:justify-center sm:gap-6"
+            class="flex flex-col items-center gap-1 sm:flex-row sm:flex-wrap sm:justify-center sm:gap-x-6"
           >
             <div
               v-if="!escrevendo"
-              class="flex items-center justify-center w-full gap-1 sm:w-auto"
+              class="flex items-center justify-center w-full gap-1 sm:contents"
             >
               <GrupoDeEscolha
                 v-model="ferramenta"
@@ -626,7 +628,7 @@ onUnmounted(() => {
               >
                 <template #default="{ opcao, escolhida }">
                   <span
-                    class="flex flex-col items-center justify-center gap-1 w-16 h-14 rounded-lg text-xs font-medium sm:w-20"
+                    class="flex flex-col items-center justify-center gap-1 w-16 h-14 rounded-lg text-xs font-medium lg:w-20"
                     :class="
                       escolhida
                         ? 'bg-n-brand/10 text-n-blue-11'
@@ -638,11 +640,11 @@ onUnmounted(() => {
                   </span>
                 </template>
               </GrupoDeEscolha>
-              <span class="w-px h-8 mx-1 bg-n-strong" />
+              <span class="w-px h-8 mx-1 bg-n-strong sm:hidden" />
               <button
                 type="button"
                 :aria-disabled="!marcas.length || salvando"
-                class="flex flex-col items-center justify-center gap-1 w-16 h-14 p-0 rounded-lg text-xs font-medium sm:w-20 text-n-slate-12 outline-none focus-visible:ring-2 focus-visible:ring-n-brand"
+                class="flex flex-col items-center justify-center gap-1 w-16 h-14 p-0 rounded-lg text-xs font-medium lg:w-20 text-n-slate-12 outline-none focus-visible:ring-2 focus-visible:ring-n-brand"
                 :class="
                   marcas.length && !salvando
                     ? '[@media(hover:hover)]:hover:bg-n-alpha-2'

@@ -357,7 +357,7 @@ useFixedPanelPresence(aberta);
         v-if="aberta"
         data-nova-conversa-fundo
         aria-hidden="true"
-        class="fixed inset-0 z-40 bg-n-alpha-black1"
+        class="fixed inset-0 end-[var(--guia-ao-lado,0px)] bottom-[var(--guia-embaixo,0px)] z-40 bg-n-alpha-black1"
         @click="fechar"
       />
     </transition>
@@ -374,7 +374,7 @@ useFixedPanelPresence(aberta);
         role="dialog"
         aria-modal="true"
         :aria-labelledby="tituloId"
-        class="fixed inset-y-0 z-50 flex h-full w-[72rem] max-w-full flex-col overflow-hidden bg-n-solid-1 shadow-2xl ltr:right-0 rtl:left-0"
+        class="fixed top-0 end-[var(--guia-ao-lado,0px)] bottom-[var(--guia-embaixo,0px)] z-50 flex w-[72rem] max-w-[calc(100%-var(--guia-ao-lado,0px))] flex-col overflow-hidden bg-n-solid-1 shadow-2xl max-md:shadow-none"
         @keydown="aoTeclar"
       >
         <NovaConversaHeroi

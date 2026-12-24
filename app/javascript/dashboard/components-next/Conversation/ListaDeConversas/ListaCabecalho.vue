@@ -190,6 +190,7 @@ defineExpose({ voltarParaAbertas, abrirFiltrar });
         fit-selected
         class="flex-shrink-0"
         data-botao-ordem
+        data-guia="conversations-sort-status"
         @update:model-value="mudarOrdem"
       />
       <div class="relative flex-shrink-0">
@@ -213,11 +214,12 @@ defineExpose({ voltarParaAbertas, abrirFiltrar });
           compact
           fit-selected
           data-botao-filtrar
+          data-guia="conversations-advanced-filter"
           @update:model-value="mudarStatus"
         />
         <div
           id="conversationFilterTeleportTarget"
-          class="absolute z-50 mt-2"
+          class="absolute z-50 mt-2 has-[[data-fundo-do-filtro]]:z-[60]"
           :class="{ 'ltr:right-0 rtl:left-0': isOnExpandedLayout }"
         />
       </div>

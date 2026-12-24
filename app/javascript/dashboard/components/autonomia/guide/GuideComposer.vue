@@ -431,6 +431,15 @@ onMounted(() => {
       </li>
     </ul>
 
+    <!-- Os recados ficam acima do campo: quando somem, o campo não sai do lugar
+         na hora em que a pessoa vai tocar (#4084). -->
+    <p
+      v-if="voz === 'esperando'"
+      class="mt-0 mb-2 text-sm text-n-slate-11"
+      role="status"
+    >
+      {{ textoDeEspera || $t('AUTONOMIA_GUIDE.VOICE.WAITING') }}
+    </p>
     <!-- A região já está na página: o leitor de tela só anuncia o que entra nela. -->
     <div role="status">
       <p v-if="recado" data-recado class="mt-0 mb-2 text-sm text-n-slate-12">
@@ -557,13 +566,6 @@ onMounted(() => {
       <template v-else-if="anuncio === 'enviada'">
         {{ $t('AUTONOMIA_GUIDE.VOICE.SENT') }}
       </template>
-    </p>
-    <p
-      v-if="voz === 'esperando'"
-      class="mt-1 mb-0 text-sm text-n-slate-11"
-      role="status"
-    >
-      {{ textoDeEspera || $t('AUTONOMIA_GUIDE.VOICE.WAITING') }}
     </p>
     <!-- Para o leitor de tela, que não lê a mudança do convite do campo. -->
     <div class="sr-only" role="status">

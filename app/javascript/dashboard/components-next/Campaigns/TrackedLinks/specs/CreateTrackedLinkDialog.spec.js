@@ -65,7 +65,7 @@ describe('CreateTrackedLinkDialog', () => {
     wrapper.unmount();
   });
 
-  it('keeps the Create button in reach on phones: the site preview hides below md', async () => {
+  it('keeps the Create button in reach on phones: the site preview hides in a narrow dialog', async () => {
     const wrapper = mountDialog();
     await wrapper.vm.open();
 
@@ -74,7 +74,7 @@ describe('CreateTrackedLinkDialog', () => {
     await wrapper.get('input[value="website"]').setValue(true);
 
     expect(wrapper.get('aside').classes()).toEqual(
-      expect.arrayContaining(['hidden', 'md:block'])
+      expect.arrayContaining(['hidden', '[@container(min-width:44rem)]:block'])
     );
     wrapper.unmount();
   });

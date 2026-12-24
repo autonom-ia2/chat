@@ -2,6 +2,8 @@
 # (Carteira::Acesso):
 #   - o grupo "Só tem um seguro": a pessoa com exatamente um seguro valendo. Cancelado e vencido não contam, como nos
 #     grupos de vencimento da aba Seguros, e o dia de hoje é o da conta;
+#   - a oportunidade pedida (#4144, Carteira::Oportunidades): "Tem auto, não tem residencial com você" e as outras. Só a que
+#     está na tela, que a aba Seguros abriu: as outras não entram nos números, e a lista de sempre não paga por elas;
 #   - a busca da lista também acha a pessoa pelo número da apólice e pelo texto do bem segurado. É no bem que a placa
 #     aparece hoje; coluna própria de placa só quando houver quem grave.
 # Tudo no banco, dentro da consulta que a lista já faz: a carteira não cabe inteira no navegador.
@@ -21,18 +23,20 @@ class Carteira::NaListaDePessoas
   TEXTOS = %w[carteira_apolices.numero carteira_apolices.numero_chave carteira_apolices.bem].freeze
   NUMEROS = %w[carteira_apolices.numero].freeze
 
-  def initialize(account)
+  # grupo: o grupo pedido, para saber se é uma oportunidade.
+  def initialize(account, grupo: nil)
     @account = account
+    @grupo = grupo.to_s
   end
 
   # { id do grupo => condição em SQL }, para somar aos grupos da lista.
   def grupos
-    ligada? ? { GRUPO => SO_UM_VALENDO } : {}
+    ligada? ? { GRUPO => SO_UM_VALENDO }.merge(Carteira::Oportunidades::GRUPOS.slice(@grupo)) : {}
   end
 
-  # O dia de hoje da conta e a própria conta, que a condição do grupo usa pelo nome (`:hoje`, `:conta_da_carteira`).
+  # O dia de hoje da conta e a própria conta, que as condições dos grupos usam pelo nome (`:hoje`, `:conta_da_carteira`).
   def cortes
-    ligada? ? { hoje: Carteira::Selo.hoje(@account), conta_da_carteira: @account.id } : {}
+    ligada? ? Carteira::Oportunidades.cortes(@account) : {}
   end
 
   # `achados` é quem a busca da lista já achou dentro de `base`; aqui entra também quem tem um seguro que combina.

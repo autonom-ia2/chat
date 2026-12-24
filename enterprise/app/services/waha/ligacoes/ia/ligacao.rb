@@ -89,10 +89,13 @@ class Waha::Ligacoes::Ia::Ligacao
     @vista = @call.conversation.messages.maximum(:id).to_i
     @call.merge_meta!(DESDE => @vista)
     partes = Autonomia::Agents::Voz::Instrucao.partes(agent: @agent, conversation: @call.conversation)
-    return { agent: @agent, instrucoes: Autonomia::Agents::Voz::Instrucao.juntar(partes), ferramentas: @ferramentas.schemas } unless live?
+    vai = live? ? sessao_do_live(partes) : { instrucoes: Autonomia::Agents::Voz::Instrucao.juntar(partes), ferramentas: @ferramentas.schemas }
+    @ferramentas.leu(JSON.generate(vai))
+    { agent: @agent, **vai }
+  end
 
-    { agent: @agent, instrucoes: instrucao_do_live(partes), ferramentas: @ferramentas.schemas_do_apoio,
-      apoio: Autonomia::Agents::Voz::Instrucao.do_apoio(partes) }
+  def sessao_do_live(partes)
+    { instrucoes: instrucao_do_live(partes), ferramentas: @ferramentas.schemas_do_apoio, apoio: Autonomia::Agents::Voz::Instrucao.do_apoio(partes) }
   end
 
   # A da voz tem teto (#3673), e é montada por orçamento (#3727): o que não cabe sai dela e fica só com o backend, que

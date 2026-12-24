@@ -1,6 +1,9 @@
 class Instagram::Testers::OauthBinding
   TTL = 15.minutes
   STATE_VERSION = 2
+  # Os ids da volta e a marca do purpose que os aceita (Instagram::IntegrationHelper::REAUTH_PURPOSES): o anúncio (#2196),
+  # o post (#3492) e a conversa (#4093).
+  RETURN_IDS = { ad_id: :ad, post_id: :post, conversation_id: :conversa }.freeze
 
   # FRONTEND_URL is the configured OAuth callback base, never a request Host.
   # Require it explicitly: localhost fallback would collapse distinct installs.
@@ -96,45 +99,33 @@ class Instagram::Testers::OauthBinding
 
   def self.valid_reauthorization?(payload)
     # Sem caixa é conexão nova; a volta para Anúncios da Meta só existe reautorizando uma caixa (#2199/#2196).
-    return payload['return_to'] != 'meta_ads' && !payload.key?('ad_id') && !payload.key?('post_id') unless payload.key?('inbox_id')
+    return payload['return_to'] != 'meta_ads' && RETURN_IDS.keys.none? { |id| payload.key?(id.to_s) } unless payload.key?('inbox_id')
 
     valid_inbox_target?(payload) && reauthorization_return_to?(payload['return_to']) &&
       !payload.key?('tester_selection') && valid_return_ids?(payload)
   end
 
-  # Os ids da volta (#2196 e #3492): o anúncio e o post.
+  # Cada id só existe na volta a Anúncios da Meta, num purpose que volta àquela tela, e só de dígitos (entra no endereço de
+  # volta). O purpose cujo caminho leva o id não vale sem ele (#3492): o endereço sairia quebrado.
   def self.valid_return_ids?(payload)
-    valid_ad_id?(payload) && valid_post_id?(payload)
+    purpose = Instagram::IntegrationHelper::REAUTH_PURPOSES[payload['purpose']].to_h
+    RETURN_IDS.all? do |id, tela|
+      next !volta_com?(purpose, id) unless payload.key?(id.to_s)
+
+      payload['return_to'] == 'meta_ads' && purpose[tela] == true && return_id?(payload[id.to_s])
+    end
   end
 
   def self.valid_inbox_target?(payload)
     payload['inbox_id'].is_a?(Integer) && payload['inbox_id'].positive? && Instagram::Testers::Validation.id?(payload['instagram_id'])
   end
 
-  # O anúncio de volta (#2196) só existe na volta a Anúncios da Meta, num purpose que volta a um anúncio (`ad: true`), e
-  # só de dígitos (entra no endereço de volta).
-  def self.valid_ad_id?(payload)
-    return !volta_com?(payload, :ad_id) unless payload.key?('ad_id')
-
-    payload['return_to'] == 'meta_ads' && Instagram::IntegrationHelper::REAUTH_PURPOSES.dig(payload['purpose'], :ad) == true &&
-      ad_id?(payload['ad_id'])
+  def self.volta_com?(purpose, id)
+    purpose[:return_path].to_s.include?("%<#{id}>")
   end
 
-  # O post de volta (#3492): o mesmo, num purpose que volta a um post (`post: true`).
-  def self.valid_post_id?(payload)
-    return !volta_com?(payload, :post_id) unless payload.key?('post_id')
-
-    payload['return_to'] == 'meta_ads' && Instagram::IntegrationHelper::REAUTH_PURPOSES.dig(payload['purpose'], :post) == true &&
-      ad_id?(payload['post_id'])
-  end
-
-  # O caminho de volta do purpose leva este id (#3492): sem ele, o endereço sairia quebrado.
-  def self.volta_com?(payload, id)
-    Instagram::IntegrationHelper::REAUTH_PURPOSES.dig(payload['purpose'], :return_path).to_s.include?("%<#{id}>")
-  end
-
-  # Id de anúncio (e de post, #3492): 1 a 32 dígitos.
-  def self.ad_id?(value)
+  # Id da volta: 1 a 32 dígitos.
+  def self.return_id?(value)
     value.is_a?(String) && value.length.between?(1, 32) && value.each_char.all? { |char| char.between?('0', '9') }
   end
 
@@ -150,6 +141,5 @@ class Instagram::Testers::OauthBinding
   end
 
   private_class_method :authorize_connection!, :valid_context?, :validate_selection!, :valid_reauthorization?,
-                       :valid_inbox_target?, :reauthorization_return_to?, :valid_return_ids?, :valid_ad_id?, :valid_post_id?,
-                       :volta_com?, :valid_timing?
+                       :valid_inbox_target?, :reauthorization_return_to?, :valid_return_ids?, :valid_timing?
 end

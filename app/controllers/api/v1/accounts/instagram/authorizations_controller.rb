@@ -54,31 +54,31 @@ class Api::V1::Accounts::Instagram::AuthorizationsController < Api::V1::Accounts
     selection = tester_selection if inbox.nil? && Current.account.feature_enabled?('instagram_assisted_onboarding')
     generate_instagram_token(Current.account.id, params.permit(:return_to)[:return_to],
                              actor_id: current_user.id, tester_selection: selection, inbox: inbox,
-                             purpose: (params[:purpose] if reauth_purpose), ad_id: reauth_ad_id, post_id: reauth_post_id)
+                             purpose: (params[:purpose] if reauth_purpose), **return_ids(inbox))
   end
 
-  # O anúncio para onde a pessoa volta (#2196): só num purpose que volta a um anúncio (`ad: true`) e só de dígitos,
-  # porque vira parte do endereço de volta.
-  def reauth_ad_id
-    ad_id = params[:ad_id]
-    return volta_sem(:ad_id) if ad_id.nil?
-    raise Instagram::Testers::Error, 'invalid_selection' unless reauth_purpose&.dig(:ad) && Instagram::Testers::OauthBinding.ad_id?(ad_id)
+  # O anúncio (#2196), o post (#3492) ou a conversa (#4093) para onde a pessoa volta: só num purpose que volta àquela tela e
+  # só de dígitos, porque vira parte do endereço de volta. Purpose cujo caminho leva o id não sai sem ele.
+  # Cada id é lido pelo nome: é assim que o formato das ações do Guia (#900) o encontra.
+  def return_ids(inbox)
+    ids = { ad_id: params[:ad_id], post_id: params[:post_id], conversation_id: params[:conversation_id] }
+    valid = Instagram::Testers::OauthBinding::RETURN_IDS.all? { |id, tela| valid_return_id?(id, tela, ids[id]) }
+    valid &&= ve_a_conversa?(ids[:conversation_id], inbox) if ids[:conversation_id]
+    raise Instagram::Testers::Error, 'invalid_selection' unless valid
 
-    ad_id
+    ids
   end
 
-  # O post para onde a pessoa volta (#3492): só num purpose que volta a um post (`post: true`) e só de dígitos.
-  def reauth_post_id
-    post_id = params[:post_id]
-    return volta_sem(:post_id) if post_id.nil?
-    raise Instagram::Testers::Error, 'invalid_selection' unless reauth_purpose&.dig(:post) && Instagram::Testers::OauthBinding.ad_id?(post_id)
+  def valid_return_id?(id, tela, value)
+    return !Instagram::Testers::OauthBinding.volta_com?(reauth_purpose.to_h, id) if value.nil?
 
-    post_id
+    reauth_purpose&.dig(tela) && Instagram::Testers::OauthBinding.return_id?(value)
   end
 
-  # Purpose cujo caminho de volta leva o id (#3492) não sai sem ele.
-  def volta_sem(id)
-    raise Instagram::Testers::Error, 'invalid_selection' if reauth_purpose&.dig(:return_path).to_s.include?("%<#{id}>")
+  # A conversa de volta é desta caixa, que já é desta conta, e a pessoa que sai para o login a vê.
+  def ve_a_conversa?(display_id, inbox)
+    conversation = inbox.conversations.find_by(display_id: display_id)
+    conversation.present? && policy(conversation).view?
   end
 
   def reauthorization_inbox

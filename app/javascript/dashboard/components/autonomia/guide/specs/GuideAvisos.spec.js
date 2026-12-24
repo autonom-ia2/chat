@@ -17,9 +17,16 @@ vi.mock('dashboard/composables/store', () => ({
     return ref(() => true);
   },
 }));
-const uiSettings = ref({ is_autonomia_guide_panel_open: false });
+const painelAberto = ref(false);
 vi.mock('dashboard/composables/useUISettings', () => ({
-  useUISettings: () => ({ uiSettings, updateUISettings: vi.fn() }),
+  useUISettings: () => ({ uiSettings: ref({}), updateUISettings: vi.fn() }),
+}));
+vi.mock('dashboard/composables/usePainelDoGuia', () => ({
+  usePainelDoGuia: () => ({
+    aberto: painelAberto,
+    abrir: vi.fn(),
+    fechar: vi.fn(),
+  }),
 }));
 vi.mock('vue-i18n', () => ({
   useI18n: () => ({
@@ -27,8 +34,15 @@ vi.mock('vue-i18n', () => ({
   }),
 }));
 vi.mock('vue-router', () => ({
+  NavigationFailureType: {},
+  isNavigationFailure: () => false,
   useRoute: () => ({ name: 'home', meta: {} }),
-  useRouter: () => ({ resolve: () => ({ matched: [{}] }), push: vi.fn() }),
+  useRouter: () => ({
+    resolve: () => ({ matched: [{}] }),
+    currentRoute: { value: { path: '/app/accounts/1/dashboard' } },
+    push: vi.fn(),
+    afterEach: () => () => {},
+  }),
 }));
 vi.mock('dashboard/composables', () => ({ useAlert: vi.fn() }));
 vi.mock('dashboard/composables/useAccount', () => ({
@@ -43,6 +57,8 @@ vi.mock('dashboard/api/autonomiaGuide', () => ({
   default: {
     avisos: vi.fn(),
     marcarAviso: vi.fn(() => Promise.resolve({})),
+    conversas: vi.fn(() => Promise.resolve({ data: { conversas: [] } })),
+    conversa: vi.fn(),
     conversaAtual: vi.fn(() => Promise.resolve({ data: {} })),
     chat: vi.fn(),
     resposta: vi.fn(),
@@ -74,10 +90,45 @@ const comDoisNovos = API =>
     data: { avisos: [{ id: 7 }, { id: 8 }], novos: 2 },
   });
 
+// O navegador diz quais cartões estão dentro da parte da conversa que aparece.
+const foraDaVista = new Set();
+const observadores = [];
+class ObservadorDeTeste {
+  constructor(avisar) {
+    this.avisar = avisar;
+    this.alvos = new Set();
+    observadores.push(this);
+  }
+
+  observe(alvo) {
+    this.alvos.add(alvo);
+    this.contar();
+  }
+
+  contar() {
+    this.avisar(
+      [...this.alvos].map(target => ({
+        target,
+        isIntersecting: !foraDaVista.has(target.dataset.avisoId),
+      }))
+    );
+  }
+
+  unobserve(alvo) {
+    this.alvos.delete(alvo);
+  }
+
+  disconnect() {
+    this.alvos.clear();
+  }
+}
+window.IntersectionObserver = ObservadorDeTeste;
+beforeEach(() => foraDaVista.clear());
+
 describe('avisos do Guia', () => {
   beforeEach(() => {
     papel.value = 'administrator';
-    uiSettings.value = { is_autonomia_guide_panel_open: false };
+    painelAberto.value = false;
     vi.clearAllMocks();
   });
 
@@ -129,19 +180,16 @@ describe('avisos do Guia', () => {
       expect(avisos.quantidade.value).toBe(3);
     });
 
-    it('marcar como vistos zera e avisa o servidor de cada um', async () => {
+    it('marca como visto só o que apareceu e avisa o servidor', async () => {
       const { API, useAvisosDoGuia } = await carregarModulos();
       comDoisNovos(API);
       const avisos = useAvisosDoGuia();
       await avisos.carregar();
 
-      await avisos.marcarVistos();
+      await avisos.marcarVistos([7]);
 
-      expect(avisos.quantidade.value).toBe(0);
-      expect(API.marcarAviso.mock.calls).toEqual([
-        [7, 'visto'],
-        [8, 'visto'],
-      ]);
+      expect(avisos.quantidade.value).toBe(1);
+      expect(API.marcarAviso.mock.calls).toEqual([[7, 'visto']]);
     });
   });
 
@@ -198,7 +246,7 @@ describe('avisos do Guia', () => {
       });
       const avisos = useAvisosDoGuia();
       await avisos.carregar();
-      uiSettings.value = { is_autonomia_guide_panel_open: true };
+      painelAberto.value = true;
       const Container = (await import('../AutonomiaGuideContainer.vue'))
         .default;
 
@@ -230,9 +278,457 @@ describe('avisos do Guia', () => {
       wrapper.unmount();
     });
 
-    // #4083 — a mensagem que ainda espera a foto não some da tela.
+    const abrirPainel = async (API, conversa) => {
+      API.conversaAtual.mockResolvedValue({ data: conversa });
+      painelAberto.value = true;
+      const Container = (await import('../AutonomiaGuideContainer.vue'))
+        .default;
+      const wrapper = mount(Container, {
+        attachTo: document.body,
+        global: {
+          mocks: { $t: k => k },
+          directives: { onClickOutside: {}, dompurifyHtml: {} },
+        },
+      });
+      await flushPromises();
+      await nextTick();
+      return wrapper;
+    };
+    const chegarAviso = async (emitter, BUS_EVENTS, id) => {
+      emitter.emit(BUS_EVENTS.GUIDE_AVISO_CREATED, { id, account_id: 1 });
+      await flushPromises();
+      await nextTick();
+    };
+    const PERGUNTA = {
+      ...turnoDeAviso(null, 'Vá em Etiquetas.'),
+      pedido_id: 'p1',
+      pergunta: 'Como crio uma etiqueta?',
+      aviso_id: null,
+    };
+
+    // #4084 (3.5) — aviso só conta como visto quando apareceu, e não troca a
+    // conversa que a pessoa lia.
+    it('se a conversa não abre, os avisos continuam contando', async () => {
+      const { API, useAvisosDoGuia } = await carregarModulos();
+      comDoisNovos(API);
+      const avisos = useAvisosDoGuia();
+      await avisos.carregar();
+      API.conversaAtual.mockRejectedValue(new Error('sem rede'));
+      painelAberto.value = true;
+      const Container = (await import('../AutonomiaGuideContainer.vue'))
+        .default;
+      const wrapper = mount(Container, {
+        global: {
+          mocks: { $t: k => k },
+          directives: { onClickOutside: {}, dompurifyHtml: {} },
+        },
+      });
+      await flushPromises();
+
+      expect(API.marcarAviso).not.toHaveBeenCalled();
+      expect(avisos.quantidade.value).toBe(2);
+      wrapper.unmount();
+    });
+
+    it('aviso de outra conversa não troca a que a pessoa lê, e segue contando', async () => {
+      const { API, emitter, BUS_EVENTS, useAvisosDoGuia } =
+        await carregarModulos();
+      API.avisos.mockResolvedValue({ data: { avisos: [], novos: 0 } });
+      const avisos = useAvisosDoGuia();
+      await avisos.carregar();
+      const wrapper = await abrirPainel(API, { id: 3, turnos: [PERGUNTA] });
+      API.conversaAtual.mockResolvedValue({
+        data: { id: 4, turnos: [turnoDeAviso(9, 'Conexão caída.')] },
+      });
+
+      await chegarAviso(emitter, BUS_EVENTS, 9);
+
+      expect(wrapper.findAll('[data-aviso]')).toHaveLength(0);
+      expect(wrapper.text()).toContain('Como crio uma etiqueta?');
+      expect(API.marcarAviso).not.toHaveBeenCalled();
+      expect(avisos.quantidade.value).toBe(1);
+      wrapper.unmount();
+    });
+
+    it('tocar no aviso com o Guia aberto em outra conversa mostra o aviso', async () => {
+      const { API, emitter, BUS_EVENTS, useAvisosDoGuia } =
+        await carregarModulos();
+      API.avisos.mockResolvedValue({ data: { avisos: [], novos: 0 } });
+      const avisos = useAvisosDoGuia();
+      await avisos.carregar();
+      const wrapper = await abrirPainel(API, { id: 3, turnos: [PERGUNTA] });
+      API.conversaAtual.mockResolvedValue({
+        data: { id: 4, turnos: [turnoDeAviso(9, 'Conexão caída.')] },
+      });
+      await chegarAviso(emitter, BUS_EVENTS, 9);
+      expect(wrapper.findAll('[data-aviso]')).toHaveLength(0);
+
+      avisos.abrirNoAviso();
+      await flushPromises();
+      await nextTick();
+
+      expect(wrapper.findAll('[data-aviso]')).toHaveLength(1);
+      expect(API.marcarAviso).toHaveBeenCalledWith(9, 'visto');
+      wrapper.unmount();
+    });
+
+    it('tocar no aviso no meio de uma resposta mostra o aviso quando ela chega', async () => {
+      const { API, emitter, BUS_EVENTS, useAvisosDoGuia } =
+        await carregarModulos();
+      API.avisos.mockResolvedValue({ data: { avisos: [], novos: 0 } });
+      const avisos = useAvisosDoGuia();
+      await avisos.carregar();
+      const wrapper = await abrirPainel(API, { id: 3, turnos: [PERGUNTA] });
+      let falhar;
+      API.chat.mockReturnValue(
+        new Promise((_, rejeitar) => {
+          falhar = rejeitar;
+        })
+      );
+      wrapper.getComponent({ name: 'GuideComposer' }).props('onSend')('Oi');
+      await flushPromises();
+      expect(API.chat).toHaveBeenCalledTimes(1);
+      API.conversaAtual.mockResolvedValue({
+        data: { id: 3, turnos: [PERGUNTA, turnoDeAviso(9, 'Conexão caída.')] },
+      });
+      await chegarAviso(emitter, BUS_EVENTS, 9);
+
+      avisos.abrirNoAviso();
+      await flushPromises();
+      expect(wrapper.findAll('[data-aviso]')).toHaveLength(0);
+
+      falhar(new Error('sem rede'));
+      await flushPromises();
+      await flushPromises();
+      expect(wrapper.findAll('[data-aviso]')).toHaveLength(1);
+      expect(wrapper.text()).toContain('Oi');
+      wrapper.unmount();
+    });
+
+    it('tocou no aviso e depois escolheu outra conversa: fica na que escolheu', async () => {
+      const { API, emitter, BUS_EVENTS, useAvisosDoGuia } =
+        await carregarModulos();
+      API.avisos.mockResolvedValue({ data: { avisos: [], novos: 0 } });
+      const avisos = useAvisosDoGuia();
+      await avisos.carregar();
+      const wrapper = await abrirPainel(API, { id: 3, turnos: [PERGUNTA] });
+      API.chat.mockReturnValue(new Promise(() => {}));
+      wrapper.getComponent({ name: 'GuideComposer' }).props('onSend')('Oi');
+      await flushPromises();
+      API.conversaAtual.mockResolvedValue({
+        data: { id: 3, turnos: [PERGUNTA, turnoDeAviso(9, 'Conexão caída.')] },
+      });
+      await chegarAviso(emitter, BUS_EVENTS, 9);
+      avisos.abrirNoAviso();
+      await flushPromises();
+
+      API.conversa.mockResolvedValue({
+        data: { id: 5, turnos: [{ ...PERGUNTA, pergunta: 'A escolhida' }] },
+      });
+      wrapper.getComponent({ name: 'GuideHeader' }).vm.$emit('historico');
+      await flushPromises();
+      wrapper.getComponent({ name: 'GuideHistorico' }).vm.$emit('abrir', 5);
+      await flushPromises();
+      await flushPromises();
+
+      expect(wrapper.text()).toContain('A escolhida');
+      expect(wrapper.text()).not.toContain('Conexão caída.');
+      wrapper.unmount();
+    });
+
+    it('tocou no aviso enquanto outra conversa abria: o aviso aparece quando ela chega', async () => {
+      const { API, emitter, BUS_EVENTS, useAvisosDoGuia } =
+        await carregarModulos();
+      API.avisos.mockResolvedValue({ data: { avisos: [], novos: 0 } });
+      const avisos = useAvisosDoGuia();
+      await avisos.carregar();
+      const wrapper = await abrirPainel(API, { id: 3, turnos: [PERGUNTA] });
+      API.conversaAtual.mockResolvedValue({
+        data: { id: 3, turnos: [PERGUNTA, turnoDeAviso(9, 'Conexão caída.')] },
+      });
+      let chegar;
+      API.conversa.mockReturnValue(
+        new Promise(resolve => {
+          chegar = resolve;
+        })
+      );
+      wrapper.getComponent({ name: 'GuideHeader' }).vm.$emit('historico');
+      await flushPromises();
+      wrapper.getComponent({ name: 'GuideHistorico' }).vm.$emit('abrir', 5);
+      await flushPromises();
+      await chegarAviso(emitter, BUS_EVENTS, 9);
+
+      avisos.abrirNoAviso();
+      await flushPromises();
+      chegar({
+        data: { id: 5, turnos: [{ ...PERGUNTA, pergunta: 'A escolhida' }] },
+      });
+      await flushPromises();
+      await flushPromises();
+
+      expect(wrapper.findAll('[data-aviso]')).toHaveLength(1);
+      wrapper.unmount();
+    });
+
+    it('tocou no aviso na primeira pergunta e depois em conversa nova: a tela fica limpa', async () => {
+      const { API, emitter, BUS_EVENTS, useAvisosDoGuia } =
+        await carregarModulos();
+      API.avisos.mockResolvedValue({ data: { avisos: [], novos: 0 } });
+      const avisos = useAvisosDoGuia();
+      await avisos.carregar();
+      const wrapper = await abrirPainel(API, {});
+      API.chat.mockReturnValue(new Promise(() => {}));
+      wrapper.getComponent({ name: 'GuideComposer' }).props('onSend')('Oi');
+      await flushPromises();
+      API.conversaAtual.mockResolvedValue({
+        data: { id: 3, turnos: [PERGUNTA, turnoDeAviso(9, 'Conexão caída.')] },
+      });
+      await chegarAviso(emitter, BUS_EVENTS, 9);
+      avisos.abrirNoAviso();
+      await flushPromises();
+
+      expect(wrapper.text()).toContain('Oi');
+
+      wrapper.getComponent({ name: 'GuideHeader' }).vm.$emit('reset');
+      await flushPromises();
+      await flushPromises();
+
+      expect(wrapper.text()).not.toContain('Oi');
+      expect(wrapper.text()).not.toContain('Conexão caída.');
+      wrapper.unmount();
+    });
+
+    it('reabrir com a busca falhando não apaga a pergunta que não saiu', async () => {
+      const { API, emitter, BUS_EVENTS, useAvisosDoGuia } =
+        await carregarModulos();
+      API.avisos.mockResolvedValue({ data: { avisos: [], novos: 0 } });
+      await useAvisosDoGuia().carregar();
+      const wrapper = await abrirPainel(API, { id: 3, turnos: [PERGUNTA] });
+      const { useAutonomiaGuideStore } = await import(
+        'dashboard/store/modules/autonomiaGuide'
+      );
+      useAutonomiaGuideStore().addUserMessage('A que não saiu');
+      painelAberto.value = false;
+      await nextTick();
+      await chegarAviso(emitter, BUS_EVENTS, 9);
+      API.conversaAtual
+        .mockRejectedValueOnce(new Error('sem rede'))
+        .mockResolvedValue({
+          data: {
+            id: 3,
+            turnos: [PERGUNTA, turnoDeAviso(9, 'Conexão caída.')],
+          },
+        });
+
+      painelAberto.value = true;
+      await flushPromises();
+      expect(wrapper.text()).toContain('A que não saiu');
+
+      // Tocou de novo: agora a rede voltou.
+      useAvisosDoGuia().abrirNoAviso();
+      await flushPromises();
+      await flushPromises();
+      expect(wrapper.text()).toContain('A que não saiu');
+      expect(wrapper.findAll('[data-aviso]')).toHaveLength(1);
+      wrapper.unmount();
+    });
+
+    it('a busca lenta do aviso não troca a conversa aberta nesse meio tempo', async () => {
+      const { API, emitter, BUS_EVENTS, useAvisosDoGuia } =
+        await carregarModulos();
+      API.avisos.mockResolvedValue({ data: { avisos: [], novos: 0 } });
+      await useAvisosDoGuia().carregar();
+      const wrapper = await abrirPainel(API, { id: 3, turnos: [PERGUNTA] });
+      painelAberto.value = false;
+      await nextTick();
+      await chegarAviso(emitter, BUS_EVENTS, 9);
+      let entregar;
+      API.conversaAtual.mockReturnValue(
+        new Promise(resolve => {
+          entregar = resolve;
+        })
+      );
+      API.conversa.mockResolvedValue({
+        data: { id: 5, turnos: [{ ...PERGUNTA, pergunta: 'A escolhida' }] },
+      });
+      painelAberto.value = true;
+      await nextTick();
+
+      wrapper.getComponent({ name: 'GuideHeader' }).vm.$emit('historico');
+      await flushPromises();
+      wrapper.getComponent({ name: 'GuideHistorico' }).vm.$emit('abrir', 5);
+      await flushPromises();
+      entregar({
+        data: { id: 3, turnos: [PERGUNTA, turnoDeAviso(9, 'Conexão caída.')] },
+      });
+      await flushPromises();
+
+      expect(wrapper.text()).toContain('A escolhida');
+      expect(wrapper.text()).not.toContain('Conexão caída.');
+      wrapper.unmount();
+    });
+
+    it('aviso da mesma conversa entra no fim dela e vira visto', async () => {
+      const { API, emitter, BUS_EVENTS, useAvisosDoGuia } =
+        await carregarModulos();
+      API.avisos.mockResolvedValue({ data: { avisos: [], novos: 0 } });
+      const avisos = useAvisosDoGuia();
+      await avisos.carregar();
+      const wrapper = await abrirPainel(API, { id: 3, turnos: [PERGUNTA] });
+      API.conversaAtual.mockResolvedValue({
+        data: { id: 3, turnos: [PERGUNTA, turnoDeAviso(9, 'Conexão caída.')] },
+      });
+
+      await chegarAviso(emitter, BUS_EVENTS, 9);
+
+      expect(wrapper.text()).toContain('Como crio uma etiqueta?');
+      expect(wrapper.findAll('[data-aviso]')).toHaveLength(1);
+      expect(API.marcarAviso).toHaveBeenCalledWith(9, 'visto');
+      expect(avisos.quantidade.value).toBe(0);
+      wrapper.unmount();
+    });
+
+    it.each([
+      ['relendo mais acima, fica onde estava', 150, 150],
+      ['no fim da conversa, acompanha o aviso', 580, 564],
+    ])('aviso que chega sozinho: %s', async (_, antes, depois) => {
+      const { API, emitter, BUS_EVENTS, useAvisosDoGuia } =
+        await carregarModulos();
+      API.avisos.mockResolvedValue({ data: { avisos: [], novos: 0 } });
+      await useAvisosDoGuia().carregar();
+      const wrapper = await abrirPainel(API, { id: 3, turnos: [PERGUNTA] });
+      API.conversaAtual.mockResolvedValue({
+        data: { id: 3, turnos: [PERGUNTA, turnoDeAviso(9, 'Conexão caída.')] },
+      });
+      const lista = wrapper.get('[role="log"]').element;
+      Object.defineProperty(lista, 'scrollHeight', { value: 1000 });
+      Object.defineProperty(lista, 'clientHeight', { value: 400 });
+      lista.scrollTop = antes;
+
+      await chegarAviso(emitter, BUS_EVENTS, 9);
+
+      expect(wrapper.findAll('[data-aviso]')).toHaveLength(1);
+      expect(lista.scrollTop).toBe(depois);
+      wrapper.unmount();
+    });
+
+    it('a pergunta que não chegou ao servidor continua na tela, com "Tentar de novo"', async () => {
+      const { API, emitter, BUS_EVENTS, useAvisosDoGuia } =
+        await carregarModulos();
+      API.avisos.mockResolvedValue({ data: { avisos: [], novos: 0 } });
+      await useAvisosDoGuia().carregar();
+      const wrapper = await abrirPainel(API, { id: 3, turnos: [PERGUNTA] });
+      const { useAutonomiaGuideStore } = await import(
+        'dashboard/store/modules/autonomiaGuide'
+      );
+      const store = useAutonomiaGuideStore();
+      store.addUserMessage('A que não saiu');
+      store.addAssistantMessage({
+        content: 'falhou',
+        repetir: 'A que não saiu',
+      });
+      API.conversaAtual.mockResolvedValue({
+        data: { id: 3, turnos: [PERGUNTA, turnoDeAviso(9, 'Conexão caída.')] },
+      });
+
+      await chegarAviso(emitter, BUS_EVENTS, 9);
+
+      expect(wrapper.text()).toContain('A que não saiu');
+      expect(store.messages.some(m => m.repetir === 'A que não saiu')).toBe(
+        true
+      );
+      expect(wrapper.findAll('[data-aviso]')).toHaveLength(1);
+      wrapper.unmount();
+    });
+
+    it('aviso que ficou acima, fora da vista, só vira visto quando a pessoa chega nele', async () => {
+      const { API, useAvisosDoGuia } = await carregarModulos();
+      comDoisNovos(API);
+      foraDaVista.add('7');
+      const avisos = useAvisosDoGuia();
+      await avisos.carregar();
+      const wrapper = await abrirPainel(API, {
+        id: 3,
+        turnos: [turnoDeAviso(7, 'Primeiro.'), turnoDeAviso(8, 'Segundo.')],
+      });
+
+      expect(API.marcarAviso).toHaveBeenCalledWith(8, 'visto');
+      expect(API.marcarAviso).not.toHaveBeenCalledWith(7, 'visto');
+      expect(avisos.quantidade.value).toBe(1);
+
+      foraDaVista.clear();
+      observadores.forEach(observador => observador.contar());
+      await flushPromises();
+      expect(API.marcarAviso).toHaveBeenCalledWith(7, 'visto');
+      expect(avisos.quantidade.value).toBe(0);
+      wrapper.unmount();
+    });
+
+    it('quem escolheu outra conversa fica nela, mesmo com um aviso chegando na hora', async () => {
+      const { API, emitter, BUS_EVENTS, useAvisosDoGuia } =
+        await carregarModulos();
+      API.avisos.mockResolvedValue({ data: { avisos: [], novos: 0 } });
+      await useAvisosDoGuia().carregar();
+      const wrapper = await abrirPainel(API, { id: 3, turnos: [PERGUNTA] });
+      API.conversaAtual.mockResolvedValue({
+        data: { id: 3, turnos: [PERGUNTA, turnoDeAviso(9, 'Conexão caída.')] },
+      });
+      let entregar;
+      API.conversa.mockReturnValue(
+        new Promise(resolve => {
+          entregar = resolve;
+        })
+      );
+      wrapper.getComponent({ name: 'GuideHeader' }).vm.$emit('historico');
+      await flushPromises();
+      wrapper.getComponent({ name: 'GuideHistorico' }).vm.$emit('abrir', 5);
+      await nextTick();
+
+      await chegarAviso(emitter, BUS_EVENTS, 9);
+      entregar({
+        data: { id: 5, turnos: [{ ...PERGUNTA, pergunta: 'A escolhida' }] },
+      });
+      await flushPromises();
+
+      expect(wrapper.text()).toContain('A escolhida');
+      expect(wrapper.text()).not.toContain('Conexão caída.');
+      wrapper.unmount();
+    });
+
+    it('vale também para quem escolheu a partir de uma conversa nova', async () => {
+      const { API, emitter, BUS_EVENTS, useAvisosDoGuia } =
+        await carregarModulos();
+      API.avisos.mockResolvedValue({ data: { avisos: [], novos: 0 } });
+      await useAvisosDoGuia().carregar();
+      const wrapper = await abrirPainel(API, {});
+      API.conversaAtual.mockResolvedValue({
+        data: { id: 3, turnos: [PERGUNTA, turnoDeAviso(9, 'Conexão caída.')] },
+      });
+      let entregar;
+      API.conversa.mockReturnValue(
+        new Promise(resolve => {
+          entregar = resolve;
+        })
+      );
+      wrapper.getComponent({ name: 'GuideHeader' }).vm.$emit('historico');
+      await flushPromises();
+      wrapper.getComponent({ name: 'GuideHistorico' }).vm.$emit('abrir', 5);
+      await nextTick();
+
+      await chegarAviso(emitter, BUS_EVENTS, 9);
+      entregar({
+        data: { id: 5, turnos: [{ ...PERGUNTA, pergunta: 'A escolhida' }] },
+      });
+      await flushPromises();
+
+      expect(wrapper.text()).toContain('A escolhida');
+      expect(wrapper.text()).not.toContain('Conexão caída.');
+      wrapper.unmount();
+    });
+
+    // #4083 — a mensagem que ainda espera a foto só existe na tela.
     it.each(['marcarEsperando', 'marcarNaoEnviada'])(
-      'com mensagem por sair (%s), o aviso espera',
+      'com mensagem por sair (%s), o aviso entra sem apagar a mensagem',
       async marcar => {
         const { API, useAvisosDoGuia } = await carregarModulos();
         comDoisNovos(API);
@@ -242,21 +738,15 @@ describe('avisos do Guia', () => {
         const store = useAutonomiaGuideStore();
         store[marcar](store.addUserMessage('usa este logo').id, true);
         await useAvisosDoGuia().carregar();
-        uiSettings.value = { is_autonomia_guide_panel_open: true };
-        const Container = (await import('../AutonomiaGuideContainer.vue'))
-          .default;
 
-        const wrapper = mount(Container, {
-          attachTo: document.body,
-          global: {
-            mocks: { $t: k => k },
-            directives: { onClickOutside: {}, dompurifyHtml: {} },
-          },
+        const wrapper = await abrirPainel(API, {
+          id: 3,
+          turnos: [turnoDeAviso(7, 'Primeiro.'), turnoDeAviso(8, 'Segundo.')],
         });
         await flushPromises();
 
-        expect(API.conversaAtual).not.toHaveBeenCalled();
-        expect(store.messages).toHaveLength(1);
+        expect(wrapper.text()).toContain('usa este logo');
+        expect(wrapper.findAll('[data-aviso]')).toHaveLength(2);
         wrapper.unmount();
       }
     );
