@@ -195,6 +195,10 @@ RSpec.describe 'Carteira de seguros: seguro de outra corretora', type: :request 
       expect(seguro.reload).to have_attributes(seguradora: 'Seguradora Corrigida', seguradora_chave: 'seguradoracorrigida', valor_centavos: 98_000,
                                                lembrete_aceito_em: nil)
 
+      Carteira::Corrigir.new(seguro, { 'comeca' => '2027-01-01' }, user: admin).call
+      guardar(leitura_id, termina: '2026-12-31', bem: 'Outro Carro')
+      expect(seguro.reload).to have_attributes(inicio_vigencia: Date.new(2027, 1, 1), fim_vigencia: Date.new(2027, 3, 10), bem: 'Outro Carro')
+
       Carteira::DeFora::Apagar.new(seguro).call
       guardar(leitura_id)
       expect(response.parsed_body).to eq('error' => 'leitura_expirou')

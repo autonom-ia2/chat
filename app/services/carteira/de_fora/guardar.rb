@@ -28,6 +28,7 @@ class Carteira::DeFora::Guardar
   VALOR = 'valor'.freeze
   # Os que podem ficar vazios e são lidos como no "Corrigir" do seguro.
   OPCIONAIS = %w[comeca valor bem].freeze
+  VIGENCIA = %i[inicio_vigencia fim_vigencia].freeze
 
   # O seguro devolvido já estava na ficha, de outra leitura?
   attr_reader :ja_estava
@@ -70,9 +71,11 @@ class Carteira::DeFora::Guardar
     lembrar(apolice, quer_lembrete)
   end
 
-  # As colunas dos campos corrigidos à mão, com a forma de comparação da seguradora e do número.
+  # As colunas dos campos corrigidos à mão, com a forma de comparação da seguradora e do número. O começo e o fim andam
+  # juntos: o fim da tela com o começo corrigido poderia não caber, e a correção sairia.
   def corrigidas_a_mao(apolice)
     colunas = Carteira::Campos::COLUNAS.values_at(*apolice.corrigido_a_mao).compact
+    colunas |= VIGENCIA if colunas.intersect?(VIGENCIA)
     colunas + colunas.map { |coluna| :"#{coluna}_chave" }
   end
 
