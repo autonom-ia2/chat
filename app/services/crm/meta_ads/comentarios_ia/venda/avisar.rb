@@ -23,7 +23,7 @@ class Crm::MetaAds::ComentariosIa::Venda::Avisar
     return 0 if conversation.contact.blocked?
 
     pessoas = VENDA::QuemRecebe.new(account: conversation.account, conversation: conversation).pessoas(caso)
-    new(conversation.account, pessoas, 'caso' => caso, 'conversation_id' => conversation.id, 'message_id' => message.id)
+    new(conversation.account, pessoas, 'caso' => caso, 'conversation_id' => conversation.id)
       .call(notification_type: 'venda_no_direct', primary_actor: conversation, secondary_actor: message, meta: { 'caso' => caso })
   end
 
@@ -34,7 +34,7 @@ class Crm::MetaAds::ComentariosIa::Venda::Avisar
       .call(notification_type: 'direct_parado', primary_actor: inbox.channel)
   end
 
-  # no_whatsapp: o mesmo aviso, para o WhatsApp (Crm::AvisoNoWhatsapp::Aviso).
+  # no_whatsapp: o mesmo aviso, para o WhatsApp, sem nada do cliente (Crm::AvisoNoWhatsapp::Aviso).
   def initialize(account, pessoas, no_whatsapp)
     @account = account
     @pessoas = pessoas

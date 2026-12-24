@@ -207,7 +207,9 @@ class Api::V1::Accounts::Crm::MetaAdsCuidadoController < Api::V1::Accounts::Crm:
   end
 
   def alvo
-    @alvo ||= @anuncio&.alvo || { 'kind' => 'ad', 'ad_id' => params[:ad_id].to_s, 'networks' => [], 'post_ids' => [] }
+    # Antes de o anúncio ser lido (VendeNaConversa#esquecer_o_pedido), só o id: não fica guardado, para não valer no lugar dele depois.
+    @alvo ||= @anuncio&.alvo
+    @alvo || { 'kind' => 'ad', 'ad_id' => params[:ad_id].to_s, 'networks' => [], 'post_ids' => [] }
   end
 
   # "Ver conversa" só para quem enxerga a conversa (em caixa com restrição, só as dela).

@@ -26,6 +26,7 @@ files:
       - /app/javascript/dashboard/i18n/locale/en/automacaoLivreReceitas.json
       - /app/javascript/dashboard/i18n/locale/en/automacaoModelos.json
       - /app/javascript/dashboard/i18n/locale/en/automacaoNoCrm.json
+      - /app/javascript/dashboard/i18n/locale/en/avisoDeRenovacao.json
       - /app/javascript/dashboard/i18n/locale/en/automacaoLivreEnsaio.json
       - /app/javascript/dashboard/i18n/locale/en/automacaoLivreCampanha.json
       - /app/javascript/dashboard/i18n/locale/en/automacaoLivreRetorno.json
@@ -57,7 +58,9 @@ files:
       - /app/javascript/dashboard/i18n/locale/en/relacionamentosOportunidades.json
       - /app/javascript/dashboard/i18n/locale/en/relacionamentosTrazer.json
       - /app/javascript/dashboard/i18n/locale/en/relacionamentosCarteira.json
+      - /app/javascript/dashboard/i18n/locale/en/seguroComAEquipe.json
       - /app/javascript/dashboard/i18n/locale/en/relacionamentosCompras.json
+      - /app/javascript/dashboard/i18n/locale/en/pagamentoDoSeguro.json
       - /app/javascript/dashboard/i18n/locale/en/campanhaVendas.json
       - /app/javascript/dashboard/i18n/locale/en/duasVersoes.json
       - /app/javascript/dashboard/i18n/locale/en/fidelidade.json

@@ -58,7 +58,7 @@ class Autonomia::Agents::Operate::ResponderAoEventoDaCobertura < Autonomia::Agen
 
   def faltou_o_pdf?
     cartoes_antes.any? { |cartao| ::Autonomia::Agents::Operate::CartoesAntesDaFala.faltou?(@conversation, cartao['token']) } &&
-      (@evento.de_novo || !ENTREGA_DO_PDF.enviada_ha_pouco?(@conversation, @evento.apolice))
+      !ENTREGA_DO_PDF.enviada_ha_pouco?(@conversation, @evento.apolice, de_novo: @evento.de_novo)
   end
 
   def chave_do_evento = ::Autonomia::Agents::Tools::EventoDaCobertura::CHAVE

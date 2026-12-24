@@ -1,14 +1,16 @@
 # O que um aviso diz e para onde ele leva (#4010), montado dos ids na hora de mandar e na hora de o agente reconhecer quem recebeu.
 #
+# Nunca leva dado do cliente: nem nome, nem fala, nem telefone. Quem recebe digitou o número sem conferir por código, e um dígito errado
+# mandaria a conversa de um cliente a um desconhecido. O link pede login, e o nome e a fala estão lá.
+#
 # dados: { 'caso' => ... } e o que o caso pede.
-# - `wants` e `price`, com 'conversation_id' e 'message_id': alguém quer comprar, ou perguntou um preço.
+# - `wants` e `price`, com 'conversation_id': alguém quer comprar, ou perguntou um preço.
 # - `direct_stopped`, com 'inbox_id': o Direct ficou sem ninguém respondendo.
 # - `summary` e `alert`: o resumo e o alerta dos Anúncios.
 #
 # O texto sai no idioma de quem chama. A conversa é achada dentro da conta: apagada, o aviso fica sem frase, e o link abre o painel.
 class Crm::AvisoNoWhatsapp::Aviso
   DA_PESSOA = %w[wants price].freeze
-  FALA = 200
   TITULOS = 'notifications.notification_title'.freeze
   TEXTOS = 'meta_ads_sale.whatsapp'.freeze
   PAINEL = '/app/accounts/'.freeze
@@ -19,9 +21,9 @@ class Crm::AvisoNoWhatsapp::Aviso
     @caso = dados['caso']
   end
 
-  # "Mari quer comprar: “quero sim! como faço pra entrar?”", numa linha só: a variável do modelo não aceita quebra.
+  # "Alguém quer comprar no seu Instagram", sem ponto no fim: no modelo, o ponto é do corpo.
   def frase
-    return da_pessoa if DA_PESSOA.include?(@caso)
+    return if DA_PESSOA.include?(@caso) && conversation.nil?
     return I18n.t("#{TITULOS}.direct_parado") if @caso == 'direct_stopped'
 
     I18n.t("#{TEXTOS}.#{@caso}")
@@ -50,19 +52,7 @@ class Crm::AvisoNoWhatsapp::Aviso
     'campaigns/meta-ads?aba=resultado'
   end
 
-  def da_pessoa
-    return if conversation.nil?
-
-    nome = conversation.contact.name.presence || I18n.t('notifications.venda_no_direct.alguem')
-    titulo = I18n.t("#{TITULOS}.venda_no_direct_#{@caso}", nome: nome.squish)
-    fala.present? ? I18n.t("#{TEXTOS}.com_a_fala", titulo: titulo, fala: fala) : titulo
-  end
-
   def conversation
     @conversation ||= @account.conversations.find_by(id: @dados['conversation_id'])
-  end
-
-  def fala
-    @fala ||= conversation.messages.find_by(id: @dados['message_id'])&.content.to_s.squish.truncate(FALA)
   end
 end

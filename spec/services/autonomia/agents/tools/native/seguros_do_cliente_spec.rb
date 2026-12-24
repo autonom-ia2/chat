@@ -233,8 +233,17 @@ RSpec.describe Autonomia::Agents::Tools::Native::SegurosDoCliente, :aggregate_fa
         [entrega.cartoes, resposta]
       end
 
-      def nova_entrega
-        Autonomia::Agents::Tools::Delivery.new(conversation: conversa, agent_inbox: nil, origin_message_id: 1)
+      def nova_entrega(mensagem = 1)
+        Autonomia::Agents::Tools::Delivery.new(conversation: conversa, agent_inbox: nil, origin_message_id: mensagem)
+      end
+
+      def do_cliente(texto, quando)
+        create(:message, account: account, conversation: conversa, message_type: :incoming, content: texto, created_at: quando).id
+      end
+
+      def saiu_o_pdf(quando)
+        create(:message, account: account, conversation: conversa, message_type: :outgoing, sender: create(:agent_bot, account: account),
+                         created_at: quando, content_attributes: { described_class::EntregaDaApolice::CHAVE_DO_BLOB => apolice.pdf.blob_id })
       end
 
       it 'responde as parcelas, e diz ao agente que não vê se foi paga' do
@@ -242,7 +251,7 @@ RSpec.describe Autonomia::Agents::Tools::Native::SegurosDoCliente, :aggregate_fa
         resposta = consultar(cpf: cpf, placa: 'ABC1D23', parcela: true)
 
         expect(resposta['seguros'].sole['pagamento']).to eq('quantas' => 10)
-        expect(resposta['orientacao']).to include('não vê se ela já foi paga')
+        expect(resposta['orientacao']).to include('não vê se ela já foi paga', 'Se só falta a data, diga quantas são', 'não achou a data na')
       end
 
       it 'marca o PDF do seguro dele uma vez no turno, e só depois de saber quem ele é' do
@@ -262,11 +271,38 @@ RSpec.describe Autonomia::Agents::Tools::Native::SegurosDoCliente, :aggregate_fa
       it 'o que acabou de sair não vai de novo, a não ser que ele diga que não chegou' do
         com_pdf(apolice)
         consultar(cpf: cpf, placa: 'ABC1D23')
-        create(:message, account: account, conversation: conversa, message_type: :outgoing, sender: create(:agent_bot, account: account),
-                         content_attributes: { described_class::EntregaDaApolice::CHAVE_DO_BLOB => apolice.pdf.blob_id })
+        saiu_o_pdf(1.minute.ago)
+        depois = do_cliente('não chegou', Time.current)
 
         expect(turno(pdf: 'mandar')).to match([[], include('pdf' => described_class::PDF_JA_FOI)])
-        expect(turno(pdf: 'mandar_de_novo').first.sole['chave']).to end_with(':de_novo')
+        expect(turno(entrega: nova_entrega(depois), pdf: 'mandar_de_novo').first.sole['chave']).to end_with(":de_novo:#{depois}")
+      end
+
+      it 'o "manda em pdf" escrito antes de ele ver o arquivo não vira reenvio; o que o turno leu depois, sim' do
+        com_pdf(apolice)
+        consultar(cpf: cpf, placa: 'ABC1D23')
+        antes = do_cliente('manda em pdf', 40.seconds.ago)
+        saiu_o_pdf(30.seconds.ago)
+        saindo = do_cliente('em pdf, por favor', 27.seconds.ago)
+
+        [antes, saindo].each do |mensagem|
+          expect(turno(entrega: nova_entrega(mensagem), pdf: 'mandar_de_novo')).to match([[], include('pdf' => described_class::PDF_ACABOU_DE_IR)])
+        end
+
+        entrega = nova_entrega(antes).tap { |uma| uma.ler_no_turno([do_cliente('não chegou', Time.current)]) }
+        expect(turno(entrega: entrega, pdf: 'mandar_de_novo').first.size).to eq(1)
+      end
+
+      it 'no turno sem mensagem de origem, vale a última que ele leu, e não a que chegou depois' do
+        com_pdf(apolice)
+        consultar(cpf: cpf, placa: 'ABC1D23')
+        antes = do_cliente('manda em pdf', 40.seconds.ago)
+        saiu_o_pdf(30.seconds.ago)
+        depois = do_cliente('ok', Time.current)
+        com_a_janela = ->(*ids) { nova_entrega(nil).tap { |uma| uma.janela = ids } }
+
+        expect(turno(entrega: com_a_janela.call(antes), pdf: 'mandar_de_novo').first).to be_empty
+        expect(turno(entrega: com_a_janela.call(antes, depois), pdf: 'mandar_de_novo').first.size).to eq(1)
       end
 
       it 'com dois seguros, pergunta de qual é e não manda nenhum' do

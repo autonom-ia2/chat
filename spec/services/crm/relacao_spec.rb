@@ -106,13 +106,26 @@ RSpec.describe Crm::Relacao do
 
   # #4010: a dona que responde ao aviso não vira cliente no funil.
   context 'with um aviso nosso nas últimas 24 horas' do
-    let(:dona) { create(:contact, account: account, phone_number: '+5511987654321') }
+    let(:conversa_da_dona) { conversa_pelo_celular(account, '5511987654321') }
+    let(:dona) { conversa_da_dona.contact }
 
-    before { Crm::AvisoNoWhatsapp::Marca.gravar(account.id, '+551187654321', 'caso' => 'direct_stopped', 'inbox_id' => 1) }
+    before { conversa_da_dona && Crm::AvisoNoWhatsapp::Marca.gravar(account.id, '+551187654321', 'caso' => 'direct_stopped', 'inbox_id' => 1) }
 
     it 'não vira card sozinha, também com as flags desligadas; os outros seguem no funil', :aggregate_failures do
-      expect(described_class.fora_do_funil?(dona)).to be(true)
-      expect(described_class.fora_do_funil?(interessado)).to be(false)
+      expect(described_class.fora_do_funil?(dona, conversation: conversa_da_dona)).to be(true)
+      do_interessado = conversa_no_oficial(account, '5511911112222', contact: interessado)
+      expect(described_class.fora_do_funil?(interessado, conversation: do_interessado)).to be(false)
+    end
+
+    it 'a IA também não a acompanha como cliente', :aggregate_failures do
+      expect(Crm::Ai::Config.contact_followup_disabled?(dona, conversation: conversa_da_dona)).to be(true)
+      expect(Crm::Ai::Config.contact_followup_disabled?(dona)).to be(false)
+    end
+
+    it 'o cliente de número oculto que disse o telefone dela segue no funil' do
+      interessado.update!(phone_number: '+5511987654321')
+
+      expect(described_class.fora_do_funil?(interessado, conversation: conversa_pelo_celular(account, nil, contact: interessado))).to be(false)
     end
 
     it 'o card que ela já tinha continua nos Números' do
@@ -124,7 +137,7 @@ RSpec.describe Crm::Relacao do
     it 'com o Redis fora do ar, ela segue no funil' do
       allow(Redis::Alfred).to receive(:get).and_raise(Redis::CannotConnectError)
 
-      expect(described_class.fora_do_funil?(dona)).to be(false)
+      expect(described_class.fora_do_funil?(dona, conversation: conversa_da_dona)).to be(false)
     end
   end
 end

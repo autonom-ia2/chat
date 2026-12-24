@@ -622,12 +622,7 @@ describe('onde ficam as renovações', () => {
     },
     { id: 2, nome: 'Vendas', etapas: [{ id: 21, nome: 'Novo contato' }] },
   ];
-  const SEM_ESCOLHA = {
-    funilId: null,
-    etapaId: null,
-    dias: 60,
-    mensagens: 'mandar',
-  };
+  const SEM_ESCOLHA = { funilId: null, etapaId: null, dias: 60 };
   const abrir = (modelValue = SEM_ESCOLHA, resto = {}) =>
     montar(OndeFicamAsRenovacoes, { modelValue, funis: FUNIS, ...resto });
   const escolhas = w => w.findAllComponents(ChoiceSelect);
@@ -806,6 +801,17 @@ describe('o histórico com a renovação e o "Exportar"', () => {
     expect(comecou).toContain('A renovação começou.');
   });
 
+  it('diz o que a equipe confirmou na conversa (#4148)', () => {
+    const [cliente, pdf] = frases(
+      abrir({
+        itens: [passo('cliente_confirmado'), passo('pdf_confirmado')],
+      })
+    );
+
+    expect(cliente).toContain('A equipe confirmou de quem é o seguro.');
+    expect(pdf).toContain('A equipe confirmou que o PDF é só deste seguro.');
+  });
+
   it('escreve o motivo escrito e o número da apólice anterior', () => {
     const w = abrir({
       itens: [
@@ -916,6 +922,24 @@ describe('o histórico com a renovação e o "Exportar"', () => {
     expect(chegou).toContain('Bruna Teixeirão');
     expect(w.text()).not.toContain('Algo mudou neste seguro.');
     expect(w.text()).not.toContain('Chegou de novo por planilha.');
+  });
+
+  // #4143 — o lembrete da renovação ao cliente.
+  it('o lembrete ao cliente diz quantos dias antes saiu, e quando não chegou', () => {
+    const w = abrir({
+      itens: [
+        passo('aviso_nao_saiu', { valores: { marco: 15 } }),
+        passo('aviso_renovacao_enviado', { valores: { marco: 30 } }),
+      ],
+    });
+    const [naoChegou, saiu] = frases(w);
+
+    expect(naoChegou).toContain(
+      'O lembrete da renovação não chegou ao cliente.'
+    );
+    expect(saiu).toContain(
+      'Lembrete da renovação enviado ao cliente, 30 dias antes do fim.'
+    );
   });
 
   it.each([

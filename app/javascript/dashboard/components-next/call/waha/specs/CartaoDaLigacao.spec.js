@@ -299,3 +299,45 @@ describe('CartaoDaLigacao: quem está ouvindo (#3890)', () => {
     );
   });
 });
+
+describe('CartaoDaLigacao com uma gaveta ou janela aberta (#4168)', () => {
+  it('tocando: só o que não tira a pessoa da tela', () => {
+    const wrapper = montar({ estado: ESTADOS.TOCANDO, algoAberto: true });
+
+    expect(botao(wrapper, 'Go to the conversation')).toBeUndefined();
+    expect(botao(wrapper, 'Answer')).toBeDefined();
+    expect(botao(wrapper, 'Decline')).toBeDefined();
+  });
+
+  it('perdida: fechar fica, e escrever para o cliente volta depois', async () => {
+    const wrapper = montar({ estado: ESTADOS.PERDIDA, algoAberto: true });
+    const quantos = wrapper.findAll('button').length;
+
+    await wrapper.setProps({ algoAberto: false });
+    expect(wrapper.findAll('button')).toHaveLength(quantos + 1);
+  });
+
+  it('não tira do campo quem está escrevendo; quem não está vai para Atender', async () => {
+    const campo = document.createElement('textarea');
+    document.body.append(campo);
+    const tocar = async () => {
+      const wrapper = mount(CartaoDaLigacao, {
+        attachTo: document.body,
+        props: { contato: { nome: 'Cliente' }, estado: ESTADOS.TOCANDO },
+        global: {
+          stubs: { Avatar: true, Icon: true, Spinner: true, NextButton: false },
+        },
+      });
+      await wrapper.vm.$nextTick();
+      const focado = document.activeElement;
+      wrapper.unmount();
+      return focado;
+    };
+
+    campo.focus();
+    expect(await tocar()).toBe(campo);
+    campo.blur();
+    expect((await tocar()).textContent).toContain('Answer');
+    campo.remove();
+  });
+});

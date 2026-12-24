@@ -32,6 +32,7 @@ class Api::V1::Accounts::Relacionamentos::Seguros::PdfController < Api::V1::Acco
   private
 
   def responder_guardado(seguro)
+    ::Carteira::ComAEquipe::PdfResolvido.avisar(seguro, user: Current.user)
     render json: apresentacao.de(seguro).merge(pdfGuardado: ::Carteira::Pdf::Desfazer.ultimo_passo(seguro).id)
   end
 

@@ -1,8 +1,9 @@
-# Vender na conversa (#4010): o "Começar a vender" que não deu na hora. O servidor tenta sozinho, por cerca de uma hora, e a dona vê em Seus
-# posts quando começar. O post e quem pode mudar são conferidos a cada tentativa, como nas rotas (SeusPostsCuidadoController e
+# Vender na conversa (#4010): o "Começar a vender" que não deu na hora. O servidor tenta sozinho, por cerca de uma hora e meia, e o que
+# aconteceu fica no Pedido: começou, ou não deu e por quê. O post e quem pode mudar são conferidos a cada tentativa, como nas rotas (SeusPostsCuidadoController e
 # Crm::MetaAdsCuidadoController).
 #
-# Para quando já vende o que ela pediu, quando alguém mexeu no cuidado depois do pedido e quando o motivo não passa sozinho (Painel::Error).
+# Para quando ela pára de vender, muda o texto ou toca de novo (o Pedido deixa de ser este), quando já vende o que ela pediu, quando alguém
+# mexeu no cuidado depois do pedido e quando o motivo não passa sozinho (Painel::Error).
 class Crm::MetaAds::ComentariosIa::Venda::ComecarJob < ApplicationJob
   # A Meta não respondeu: ainda não se sabe se o post é deste perfil.
   class MetaFora < StandardError; end
@@ -14,12 +15,15 @@ class Crm::MetaAds::ComentariosIa::Venda::ComecarJob < ApplicationJob
   self.log_arguments = false
   retry_on StandardError, wait: :polynomially_longer, attempts: 8 do |job, erro|
     Rails.logger.warn("[comentarios_ia] venda: nao comecou account_user=#{job.arguments.first} erro=#{erro.class.name}")
+    job.nao_deu!(COMENTARIOS::Venda::Pedido::DE_NOVO)
   end
-  discard_on COMENTARIOS::Painel::Error, Pundit::NotAuthorizedError, ActiveRecord::RecordNotFound
+  discard_on(COMENTARIOS::Painel::Error) { |job, erro| job.nao_deu!(erro.code) }
+  discard_on(Pundit::NotAuthorizedError) { |job| job.nao_deu!('not_allowed') }
+  discard_on(ActiveRecord::RecordNotFound) { |job| job.nao_deu!('post_not_found') }
 
   # alvo: { 'kind' => 'post', 'perfil', 'post_id' } ou { 'kind' => 'ad', 'ad_id' }.
-  # pedido: { sells_text:, entry:, antes: (a impressão do cuidado quando ela tocou, Comecar.impressao), auditoria: (o nome da ação na
-  # Auditoria) }.
+  # pedido: { id: (o do Pedido), sells_text:, entry:, antes: (a impressão do cuidado quando ela tocou, Comecar.impressao), auditoria: (o nome
+  # da ação na Auditoria) }.
   # cuidado: os campos de Painel#salvar!, quando o mesmo toque começa a responder os comentários.
   def perform(account_user_id, alvo, pedido, cuidado = nil)
     @account_user = AccountUser.find(account_user_id)
@@ -33,19 +37,30 @@ class Crm::MetaAds::ComentariosIa::Venda::ComecarJob < ApplicationJob
     Current.reset
   end
 
+  # O que as saídas acima anotam. Com a pessoa fora da conta, não há mais quem leia.
+  def nao_deu!(motivo)
+    account_user_id, alvo, pedido = arguments
+    account = AccountUser.find_by(id: account_user_id)&.account
+    COMENTARIOS::Venda::Pedido.new(account, alvo).nao_deu!(pedido[:id], motivo) if account
+  end
+
   private
 
   def comecar(alvo, pedido, cuidado)
+    meu = COMENTARIOS::Venda::Pedido.new(@account, alvo)
+    return unless meu.vale?(pedido[:id])
+
     painel = alvo['kind'] == 'post' ? do_post(alvo) : do_anuncio(alvo)
     antes = painel.cuidado
-    return if COMENTARIOS::Venda::Comecar.impressao(antes) != pedido[:antes] || ja_vende?(antes, pedido[:sells_text])
-
-    acao = antes&.selling_since ? 'sale_change' : 'sale_start'
-
-    ligar = proc { painel.salvar!(**cuidado, user: @account_user.user) } if cuidado
-    COMENTARIOS::Venda::Comecar.new(painel: painel, account_user: @account_user)
-                               .call(sells_text: pedido[:sells_text], mostrado: pedido[:entry], se_ainda: pedido[:antes], &ligar)
-    auditar(alvo, pedido[:auditoria], acao)
+    unless ja_vende?(antes, pedido[:sells_text])
+      acao = antes&.selling_since ? 'sale_change' : 'sale_start'
+      ligar = proc { painel.salvar!(**cuidado, user: @account_user.user) } if cuidado
+      ainda = ->(agora) { meu.vale?(pedido[:id]) && COMENTARIOS::Venda::Comecar.impressao(agora) == pedido[:antes] }
+      COMENTARIOS::Venda::Comecar.new(painel: painel, account_user: @account_user)
+                                 .call(sells_text: pedido[:sells_text], mostrado: pedido[:entry], ainda: ainda, &ligar)
+      auditar(alvo, pedido[:auditoria], acao)
+    end
+    meu.encerrar!(pedido[:id])
   end
 
   def ja_vende?(cuidado, texto)

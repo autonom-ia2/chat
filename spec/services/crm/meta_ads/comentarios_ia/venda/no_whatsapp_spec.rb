@@ -6,8 +6,8 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Venda::NoWhatsapp do
 
   let(:conversation) { create(:conversation, account: account, inbox: inbox, contact: create(:contact, account: account, name: 'Mari')) }
   let(:message) { create(:message, account: account, inbox: inbox, conversation: conversation, message_type: :incoming, content: 'quero sim!') }
-  let(:dados) { { 'caso' => 'wants', 'conversation_id' => conversation.id, 'message_id' => message.id } }
-  let(:dono) { create(:contact, account: account, phone_number: '+5511987654321') }
+  let(:dados) { { 'caso' => 'wants', 'conversation_id' => conversation.id } }
+  let(:da_dona) { conversa_pelo_celular(account, '5511987654321') }
   let(:motor) { instance_double(Waha::Client) }
 
   around { |example| I18n.with_locale(:pt_BR) { with_modified_env(FRONTEND_URL: 'https://painel.example') { example.run } } }
@@ -46,10 +46,25 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Venda::NoWhatsapp do
 
     expect { expect(avisar).to eq(1) }.not_to(change { [Contact.count, Conversation.count, Message.count] })
 
-    texto = "Mari quer comprar: “quero sim!”\nToque para responder: https://painel.example/app/accounts/#{account.id}/conversations/#{conversation.display_id}"
+    texto = "Alguém quer comprar no seu Instagram.\nToque para responder: https://painel.example/app/accounts/#{account.id}/conversations/#{conversation.display_id}"
     expect(motor).to have_received(:send_text).with(session: '5511999990000', chat_id: '551187654321@c.us', text: texto, id: 'id-1')
     expect(da_meta).not_to have_been_made
-    expect(Crm::AvisoNoWhatsapp::Marca.de(dono)).to eq(dados)
+    expect(Crm::AvisoNoWhatsapp::Marca.de(da_dona)).to eq(dados)
+  end
+
+  # Quem recebe digitou o número sem conferir: um dígito errado leva o aviso a um desconhecido.
+  %w[wants price direct_stopped].each do |caso|
+    it "#{caso}: nada do que sai, no celular e no oficial, diz quem é o cliente", :aggregate_failures do
+      conversation.contact.update!(phone_number: '+5511911112222')
+      dados.merge!('caso' => caso, 'inbox_id' => inbox.id)
+      aviso = Crm::AvisoNoWhatsapp::Aviso.new(account, dados)
+      modelo = Whatsapp::Templates::Finalidades.pronto(:aviso_do_direct).corpo.to_json
+      saem = [aviso.mensagem, Crm::AvisoNoWhatsapp::Modelo.preenchido(oficial, aviso).to_json, modelo]
+
+      do_cliente = ['Mari', 'quero sim', '911112222', '91111-2222']
+      expect(do_cliente.select { |dado| saem.join(' ').include?(dado) }).to be_empty
+      expect(saem.first).to include('Instagram').or include('Direct')
+    end
   end
 
   it 'falhou com certeza: tenta o outro número da conta', :aggregate_failures do
@@ -68,7 +83,7 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Venda::NoWhatsapp do
 
     expect(avisar).to eq(0)
     expect(motor).to have_received(:send_text).once
-    expect(Crm::AvisoNoWhatsapp::Marca.de(dono)).to eq(dados)
+    expect(Crm::AvisoNoWhatsapp::Marca.de(da_dona)).to eq(dados)
   end
 
   it 'telefone sem WhatsApp ou de uma caixa da própria empresa: nada sai e ninguém é marcado', :aggregate_failures do
@@ -80,7 +95,7 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Venda::NoWhatsapp do
     pelo_celular('551187654321')
     expect(avisar).to eq(0)
     expect(motor).not_to have_received(:send_text)
-    expect(Crm::AvisoNoWhatsapp::Marca.de(dono)).to be_nil
+    expect(Crm::AvisoNoWhatsapp::Marca.de(da_dona)).to be_nil
   end
 
   it 'pelo oficial, manda o modelo aprovado, com a frase e o botão da conversa', :aggregate_failures do
@@ -91,7 +106,7 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Venda::NoWhatsapp do
     expect(pedido.with do |req|
       template = JSON.parse(req.body)['template']
       corpo, botao = template['components']
-      template['name'] == 'aviso_do_direct_v1' && corpo['parameters'].pluck('text') == ['Mari quer comprar: “quero sim!”'] &&
+      template['name'] == 'aviso_do_direct_v1' && corpo['parameters'].pluck('text') == ['Alguém quer comprar no seu Instagram'] &&
         botao.slice('type', 'sub_type', 'index') == { 'type' => 'button', 'sub_type' => 'url', 'index' => '0' } &&
         botao['parameters'].pluck('text') == ["#{account.id}/conversations/#{conversation.display_id}"]
     end).to have_been_made.once

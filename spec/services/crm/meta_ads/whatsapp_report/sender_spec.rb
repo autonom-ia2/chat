@@ -81,15 +81,15 @@ RSpec.describe Crm::MetaAds::WhatsappReport::Sender do
     # #4010: quem recebe o resumo é reconhecido quando responde. O teste não marca: ela pode testar o agente em seguida.
     it 'o resumo e o alerta deixam a marca; o teste, não', :aggregate_failures do
       allow(waha).to receive(:send_text).and_return({ 'id' => 'msg-1' })
-      dono = create(:contact, account: account, phone_number: '+5511987654321')
+      do_dono = conversa_pelo_celular(account, '5511987654321', inbox: waha_inbox)
 
       sender.send_summary(digest, test: true)
-      expect(Crm::AvisoNoWhatsapp::Marca.de(dono)).to be_nil
+      expect(Crm::AvisoNoWhatsapp::Marca.de(do_dono)).to be_nil
 
       sender.send_summary(digest)
-      expect(Crm::AvisoNoWhatsapp::Marca.de(dono)).to eq('caso' => 'summary')
+      expect(Crm::AvisoNoWhatsapp::Marca.de(do_dono)).to eq('caso' => 'summary')
       sender.send_alert(alert)
-      expect(Crm::AvisoNoWhatsapp::Marca.de(dono)).to eq('caso' => 'alert')
+      expect(Crm::AvisoNoWhatsapp::Marca.de(do_dono)).to eq('caso' => 'alert')
     end
 
     it 'sem resposta do envio vira send_uncertain e não tenta de novo' do

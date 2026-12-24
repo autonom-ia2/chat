@@ -1,8 +1,10 @@
 # Vender na conversa (#4010): a faixa no alto de Seus posts. Quem espera uma pessoa da equipe no Direct, de qualquer post e período, e a caixa
 # que vende e ficou sem ninguém respondendo. Cada pessoa vê só as conversas e as caixas que já veria. Só com a chave da conta.
 #
-# GET  vendas_no_direct               → { waiting: [...], stopped: [{ inbox_id, entry: { action, name }, can_bring_back }] }. `waiting`: quem
-#      quer comprar, quem perguntou um preço e quem ficou sem resposta (Venda::Esperando). `entry`: quem volta (Venda::ComoEntra).
+# GET  vendas_no_direct               → { waiting: [...], stopped: [{ inbox_id, entry: { action, name }, can_bring_back }],
+#      not_started: [{ kind, target_id, perfil, error }] }. `waiting`: quem quer comprar, quem perguntou um preço e quem ficou sem resposta
+#      (Venda::Esperando). `entry`: quem volta (Venda::ComoEntra). `not_started`: o servidor tentou começar a vender e não deu
+#      (Venda::Pedido), só para quem pode mudar o cuidado.
 # PUT  vendas_no_direct/:id/chamada   called → o mesmo. `id` é o `sale_id` da pessoa. `true`: alguém a chamou no WhatsApp, e ela sai daqui.
 #      `false`: "Ainda não falei", e ela volta. Pede poder escrever na conversa.
 # POST vendas_no_direct/volta         inbox_id, entry: { action, name } → { attendant: { id, name } }. Coloca de volta quem respondia, e quem
@@ -47,7 +49,19 @@ class Api::V1::Accounts::VendasNoDirectController < Api::V1::Accounts::BaseContr
   end
 
   def faixa
-    { waiting: VENDA::Esperando.new(account_user: Current.account_user).call, stopped: paradas }
+    { waiting: VENDA::Esperando.new(account_user: Current.account_user).call, stopped: paradas, not_started: nao_comecaram }
+  end
+
+  # O anúncio não guarda a caixa no pedido: vale a chave de mudar os anúncios, e a tela dele confere o resto.
+  def nao_comecaram
+    pedidos = VENDA::Pedido.que_nao_deram(Current.account)
+    return [] if pedidos.empty?
+
+    muda = { 'post' => Pundit.policy!(pundit_user, :seus_posts).manage?, 'ad' => Pundit.policy!(pundit_user, ::Crm::MetaAdsConnection).update? }
+    alcanca = Autonomia::Agents::CaixaAlcancavel.new(account_user: Current.account_user)
+    caixas = alcanca.filtrar(Current.account.inboxes.where(id: pedidos.pluck('inbox_id').compact)).ids
+    ve = ->(pedido) { muda[pedido['kind']] && (pedido['kind'] == 'ad' || caixas.include?(pedido['inbox_id'])) }
+    pedidos.select(&ve).map { |pedido| pedido.slice('kind', 'target_id', 'perfil', 'error') }
   end
 
   def paradas

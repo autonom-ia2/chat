@@ -1,9 +1,13 @@
 <script setup>
-import { ref, computed } from 'vue';
+import { ref, computed, nextTick, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { useRouter } from 'vue-router';
 import AutonomiaGuideAPI from 'dashboard/api/autonomiaGuide';
+import { useMapGetter } from 'dashboard/composables/store';
 import { acoesFeitas, avisarContaMudou } from './contaMudou';
-import { motivoUtilizavel } from 'dashboard/store/modules/autonomiaGuide';
+import useAutonomiaGuideStore, {
+  motivoUtilizavel,
+} from 'dashboard/store/modules/autonomiaGuide';
 import Button from 'dashboard/components-next/button/Button.vue';
 
 // O que o Guia FEZ num turno (#855), com o botão de desfazer. O Guia age sem
@@ -22,6 +26,9 @@ const props = defineProps({
 });
 
 const { t, locale } = useI18n();
+const router = useRouter();
+const guia = useAutonomiaGuideStore();
+const accountId = useMapGetter('getCurrentAccountId');
 
 // Data e hora no formato do idioma de quem está olhando. O idioma vem como o
 // Chatwoot guarda (`pt_BR`), e o Intl só aceita a tag BCP 47 (`pt-BR`): com o
@@ -33,19 +40,49 @@ const quando = iso =>
     timeStyle: 'short',
   }).format(new Date(iso));
 
+const PAUSADA = 'ficou_pausada';
+
 // Cópia local: o desfazer devolve a execução atualizada e o cartão passa a
 // mostrar o desfecho sem depender de quem o desenhou.
 const atual = ref({ ...props.execucao });
+// Desfeita em outro lugar (a lista "Feito pelo Guia"): este cartão acompanha.
+watch(
+  () => props.execucao,
+  nova => {
+    atual.value = { ...nova };
+  }
+);
 const desfazendo = ref(false);
 const erro = ref('');
+const desfechoRef = ref(null);
 
 const passos = computed(() => atual.value.passos || []);
 const conflitos = computed(() => atual.value.relatorio?.conflitos || []);
 // O servidor explica alguns conflitos em frase (#2889); os sem frase ficam na
 // contagem genérica de "alguém mexeu depois".
 const textosDosConflitos = computed(() => [
-  ...new Set(conflitos.value.map(c => c.texto).filter(Boolean)),
+  ...new Set(
+    conflitos.value
+      .filter(c => c.motivo !== PAUSADA)
+      .map(c => c.texto)
+      .filter(Boolean)
+  ),
 ]);
+// #4085: a automação que o ajuste de um bloco pausou e que não pôde voltar
+// sozinha. O botão abre a automação, onde a pessoa vê o que mudou e liga.
+const pausadas = computed(() =>
+  conflitos.value.filter(c => c.motivo === PAUSADA)
+);
+const temPendencias = computed(() => (atual.value.pendencias || []).length > 0);
+// Só faltou religar: o ajuste voltou inteiro, e o título diz o que falta.
+const aLigar = computed(() => pausadas.value.filter(c => !c.ligada).length);
+const soPausadas = computed(
+  () =>
+    pausadas.value.length > 0 &&
+    pausadas.value.length === conflitos.value.length &&
+    !temPendencias.value &&
+    atual.value.relatorio.desfeitas > 0
+);
 const conflitosSemTexto = computed(
   () => conflitos.value.filter(c => !c.texto).length
 );
@@ -53,11 +90,20 @@ const conflitosSemTexto = computed(
 // se voltou uma parte ou nada; antes ela dizia "tudo voltou" em verde logo
 // acima do aviso de que algo ficou.
 const tudoVoltou = computed(() => !conflitos.value.length);
+const tudoCerto = computed(
+  () => tudoVoltou.value || (soPausadas.value && !aLigar.value)
+);
 const voltouParte = computed(() => atual.value.relatorio?.desfeitas > 0);
-const temPendencias = computed(() => (atual.value.pendencias || []).length > 0);
 const podeDesfazer = computed(
   () => atual.value.desfazivel && !desfazendo.value
 );
+
+const verELigar = id =>
+  router.push({
+    name: 'automacoes_guia_editar',
+    params: { accountId: accountId.value, id },
+    query: { ligar: '1' },
+  });
 
 const desfazer = async () => {
   if (!podeDesfazer.value) return;
@@ -66,7 +112,11 @@ const desfazer = async () => {
   try {
     const { data } = await AutonomiaGuideAPI.desfazer(atual.value.id);
     atual.value = data.execucao;
+    guia.atualizarExecucao(data.execucao);
     avisarContaMudou(acoesFeitas(data.execucao));
+    // O botão Desfazer sai da tela: o foco vai para o resultado.
+    await nextTick();
+    desfechoRef.value?.focus();
   } catch (error) {
     erro.value =
       motivoUtilizavel(error?.response?.data?.error) ||
@@ -79,7 +129,7 @@ const desfazer = async () => {
 
 <template>
   <div
-    class="rounded-xl border border-n-weak bg-n-solid-1 px-4 py-3 flex flex-col gap-2"
+    class="rounded-xl border border-n-weak bg-n-solid-1 p-4 flex flex-col gap-2"
   >
     <p class="mb-0 text-sm font-medium text-n-teal-11">
       {{
@@ -122,12 +172,21 @@ const desfazer = async () => {
     </p>
     <template v-if="atual.desfeita_em">
       <p
+        ref="desfechoRef"
+        tabindex="-1"
         data-test="desfecho"
-        class="mb-0 text-sm font-medium"
-        :class="tudoVoltou ? 'text-n-teal-11' : 'text-n-slate-12'"
+        class="mt-2 mb-0 text-sm font-medium"
+        :class="tudoCerto ? 'text-n-teal-11' : 'text-n-slate-12'"
       >
         <template v-if="tudoVoltou">
           {{ $t('AUTONOMIA_GUIDE.DONE.UNDONE') }}
+        </template>
+        <template v-else-if="soPausadas">
+          {{
+            aLigar
+              ? $t('AUTONOMIA_GUIDE.DONE.UNDONE_TURN_ON', aLigar)
+              : $t('AUTONOMIA_GUIDE.DONE.UNDONE_ALL_ON')
+          }}
         </template>
         <template v-else-if="voltouParte">
           {{ $t('AUTONOMIA_GUIDE.DONE.UNDONE_PARTIAL') }}
@@ -140,11 +199,43 @@ const desfazer = async () => {
       >
         <li v-for="texto in textosDosConflitos" :key="texto">{{ texto }}</li>
       </ul>
+      <div v-if="pausadas.length" class="flex flex-col gap-4">
+        <div
+          v-for="pausada in pausadas"
+          :key="pausada.id"
+          data-test="pausada"
+          class="flex flex-col items-start gap-3"
+        >
+          <p class="max-w-full mb-0 text-sm break-words text-n-slate-12">
+            {{
+              pausada.ligada
+                ? $t('AUTONOMIA_GUIDE.DONE.IS_ON', { name: pausada.nome })
+                : pausada.texto
+            }}
+          </p>
+          <Button
+            v-if="!pausada.ligada"
+            :label="$t('AUTONOMIA_GUIDE.DONE.SEE_AND_TURN_ON')"
+            :aria-label="
+              $t('AUTONOMIA_GUIDE.DONE.SEE_AND_TURN_ON_NAMED', {
+                name: pausada.nome,
+              })
+            "
+            :faded="pausadas.length > 1"
+            icon="i-lucide-arrow-right"
+            trailing-icon
+            class="min-h-11"
+            @click="verELigar(pausada.id)"
+          />
+        </div>
+      </div>
       <p v-if="conflitosSemTexto" class="mb-0 text-sm text-n-amber-11">
         {{ $t('AUTONOMIA_GUIDE.DONE.CONFLICTS', { count: conflitosSemTexto }) }}
       </p>
     </template>
-    <p v-if="erro" class="mb-0 text-sm text-n-ruby-11">{{ erro }}</p>
+    <p v-if="erro" role="alert" class="mb-0 text-sm text-n-ruby-11">
+      {{ erro }}
+    </p>
     <div v-if="atual.desfazivel" class="flex flex-wrap items-center gap-2">
       <Button
         :label="

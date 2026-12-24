@@ -57,6 +57,7 @@ const closeContactPanel = event => {
           '[data-popover-content]',
           '[data-popover-backdrop]',
           '[data-guia-na-tela]',
+          '[data-ligacao-na-frente]',
         ],
       },
     ]"

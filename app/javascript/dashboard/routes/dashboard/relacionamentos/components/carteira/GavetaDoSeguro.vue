@@ -33,6 +33,7 @@ import {
 } from '../../carteira/rodapeDoSeguro';
 import { naoRenovou } from '../../carteira/situacaoDaRenovacao';
 import { useConversarComPessoa } from '../../carteira/useConversarComPessoa';
+import { usePagamentoEmLeitura } from '../../carteira/usePagamentoEmLeitura';
 import { useSeguroAberto } from '../../carteira/useSeguroAberto';
 import { useTextosDoSeguro } from '../../carteira/useTextosDoSeguro';
 import { useVerPdf } from '../../carteira/useVerPdf';
@@ -47,6 +48,8 @@ import DialogoAnexarPdf from './DialogoAnexarPdf.vue';
 import DialogoDeConfirmacao from './DialogoDeConfirmacao.vue';
 import FraseDoSeguro from './FraseDoSeguro.vue';
 import HistoriaDoSeguro from './HistoriaDoSeguro.vue';
+import LendoPagamento from './LendoPagamento.vue';
+import PagamentoDoSeguro from './PagamentoDoSeguro.vue';
 import PdfParaConferir from './PdfParaConferir.vue';
 import RenovacaoDoSeguro from './RenovacaoDoSeguro.vue';
 import DialogoMotivo from './renovacao/DialogoMotivo.vue';
@@ -98,6 +101,10 @@ import PalavrasSimples from './renovacao/PalavrasSimples.vue';
 // (`temProximo`), o azul vira "Conferir o próximo" (`conferirProximo`), também
 // quando quem abriu não pode guardar a apólice nova. Quando a conexão cai, o
 // "Desfazer" que estava na tela continua: só ele sabe a `versao` a devolver.
+// #4146 — quando a apólice guardada diz o pagamento, a próxima parcela e o que
+// ainda vai vencer ficam antes dos dados (PagamentoDoSeguro.vue). Se ela ainda
+// não foi lida, abrir o seguro pede a leitura, e o lugar diz que está
+// procurando as parcelas.
 const props = defineProps({
   apoliceId: { type: Number, default: null },
   fonte: { type: Object, required: true },
@@ -106,6 +113,9 @@ const props = defineProps({
   podeConversar: { type: Boolean, default: false },
   naFila: { type: Boolean, default: false },
   temProximo: { type: Boolean, default: false },
+  // #4148 — aberta só para conferir de quem é o seguro: o texto do botão que
+  // volta a quem perguntou. Com ele, "Abrir a ficha" sai: daria a resposta.
+  voltar: { type: String, default: '' },
   agora: { type: Number, default: () => Date.now() },
 });
 const emit = defineEmits([
@@ -134,6 +144,11 @@ const tg = (chave, valores) =>
 const textos = useTextosDoSeguro();
 const aberto = useSeguroAberto(props.fonte, toRef(props, 'apoliceId'));
 const { seguro } = aberto;
+const { chegou: pagamentoChegou } = usePagamentoEmLeitura(
+  props.fonte,
+  toRef(props, 'apoliceId'),
+  seguro
+);
 const verPdfDe = useVerPdf(props.fonte);
 const conversaNova = useTemplateRef('conversaNova');
 const conversarCom = useConversarComPessoa({
@@ -235,7 +250,8 @@ const temRodape = computed(
   () =>
     pronto.value &&
     Boolean(
-      rodape.value.azul ||
+      props.voltar ||
+        rodape.value.azul ||
         rodape.value.secundario ||
         alerta.value ||
         aviso.value.texto
@@ -828,6 +844,7 @@ onMounted(() => {
         <FraseDoSeguro
           :seguro="seguro"
           :agora="agora"
+          :sem-ficha="Boolean(voltar)"
           @abrir-segurado="emit('abrirSegurado', $event)"
         />
         <RenovacaoDoSeguro
@@ -842,6 +859,17 @@ onMounted(() => {
           :seguro="seguro"
           :pode-enviar="comEnviar"
         />
+        <PagamentoDoSeguro
+          v-if="seguro.pagamento"
+          :key="seguro.id"
+          :seguro="seguro"
+          :abrindo-pdf="abrindoPdf"
+          @ver-pdf="verPdf"
+        />
+        <LendoPagamento v-else-if="seguro.lendoPagamento" />
+        <p role="status" data-carteira="pagamento-chegou" class="sr-only">
+          {{ pagamentoChegou ? t('PAGAMENTO_DO_SEGURO.CHEGOU') : '' }}
+        </p>
         <DadosDoSeguro :seguro="seguro" :agora="agora" />
         <PalavrasSimples
           v-if="comPalavras"
@@ -917,6 +945,16 @@ onMounted(() => {
             :is-loading="azulOcupado"
             :label="rotuloDe(rodape.azul)"
             @click="fazer(rodape.azul)"
+          />
+          <Button
+            v-if="voltar"
+            :color="rodape.azul ? 'slate' : 'blue'"
+            :variant="rodape.azul ? 'faded' : 'solid'"
+            size="lg"
+            class="basis-full sm:basis-auto"
+            data-carteira="voltar-a-quem-perguntou"
+            :label="voltar"
+            @click="emit('fechar')"
           />
           <!-- "Corrigir" e o "⋯" andam juntos: se não couberem ao lado do
                azul, descem os dois para a linha de baixo. Sem botão azul, são

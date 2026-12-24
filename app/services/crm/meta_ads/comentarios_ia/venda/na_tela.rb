@@ -5,6 +5,7 @@
 # - `last_text`: o que ela vendeu por último nesta caixa, para o campo de um post novo já vir escrito.
 # - `waiting`: quem espera uma pessoa, das pessoas deste post (Esperando). `wanted`: quantas quiseram comprar. `direct_stopped`: há post vendendo
 #   nesta caixa, e ninguém responde o Direct.
+# - `request`: o "Começar a vender" que o servidor ficou de tentar (Pedido). Quem o põe é o controller (VendeNaConversa).
 # - `attendant`: quem responde o Direct agora. `only_welcomes`: parou de vender, e ela só recebe quem escreve e passa para a equipe.
 class Crm::MetaAds::ComentariosIa::Venda::NaTela
   VENDA = Crm::MetaAds::ComentariosIa::Venda

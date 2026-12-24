@@ -90,11 +90,15 @@ RSpec.describe Autonomia::Agents::QuemFala do
 
   # #4010: quem recebeu um aviso nosso é da equipe.
   describe 'quem recebeu um aviso no WhatsApp nas últimas 24 horas' do
-    let(:inbox) { create(:channel_api, account: account, additional_attributes: { 'provider' => 'waha', 'session' => '5511999990000' }).inbox }
+    let(:conversation) { conversa_pelo_celular(account, '5511987654321', contact: contact) }
+    let(:inbox) { conversation.inbox }
 
     before do
-      contact.update!(phone_number: '+5511987654321')
       Crm::AvisoNoWhatsapp::Marca.gravar(account.id, '+551187654321', 'caso' => 'direct_stopped', 'inbox_id' => inbox.id)
+    end
+
+    def quem(agent: nil)
+      described_class.new(contact.reload, inbox: inbox, agent: agent, conversation: conversation.reload)
     end
 
     it 'o agente recebe a regra, com o aviso e o link, também com as duas flags desligadas e na Lia', :aggregate_failures do
@@ -102,13 +106,27 @@ RSpec.describe Autonomia::Agents::QuemFala do
       expect(quem(agent: lia).regra).to start_with(described_class::DA_EQUIPE).and include("/settings/inboxes/#{inbox.id}")
 
       account.disable_features!('contato_relacao', 'agente_sabe_quem_fala')
-      expect(described_class.new(Contact.find(contact.id), inbox: inbox).regra).to start_with(described_class::DA_EQUIPE)
+      expect(quem.regra).to start_with(described_class::DA_EQUIPE)
     end
 
-    it 'no site e no Direct, onde a pessoa escreve o telefone que quiser, ninguém é reconhecido' do
-      do_site = described_class.new(contact, inbox: create(:inbox, account: account))
+    it 'o aviso que o agente lê não diz quem é o cliente' do
+      do_cliente = create(:conversation, account: account, contact: create(:contact, account: account, name: 'Mari', phone_number: '+5511911112222'))
+      create(:message, account: account, conversation: do_cliente, message_type: :incoming, content: 'quero sim!')
+      Crm::AvisoNoWhatsapp::Marca.gravar(account.id, '+551187654321', 'caso' => 'wants', 'conversation_id' => do_cliente.id)
 
-      expect(do_site.regra).to be_nil
+      expect(quem.regra).to include("/conversations/#{do_cliente.display_id}")
+      expect(quem.regra).not_to include('Mari')
+      expect(quem.regra).not_to include('quero sim')
+      expect(quem.regra).not_to include('911112222')
+    end
+
+    it 'com o telefone dela só na ficha, no site ou com o número oculto, ninguém é reconhecido', :aggregate_failures do
+      contact.update!(phone_number: '+5511987654321')
+      do_site = create(:conversation, account: account, contact: contact)
+      expect(described_class.new(contact, inbox: do_site.inbox, conversation: do_site).regra).to be_nil
+
+      contact.update!(custom_attributes: { 'waha_whatsapp_chat_id' => '99887766554433@lid', 'waha_whatsapp_lid' => '99887766554433@lid' })
+      expect(quem.regra).to be_nil
     end
 
     it 'vence pessoa próxima, que calaria o agente', :aggregate_failures do

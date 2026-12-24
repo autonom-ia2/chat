@@ -5,7 +5,7 @@
 #        que responderia o Direct: mudou no meio, 422 `attendant_changed`, e nada é feito. Com `status: 'on'`, o mesmo pedido também
 #        liga o cuidado, com os campos do PUT …/cuidado: tudo ou nada.
 #        Com `later: true`, quando o pedido normal falhou por aqui: 202 { trying: true }, e o servidor tenta sozinho (Venda::ComecarJob), sem
-#        ler a Meta agora.
+#        ler a Meta agora. Como está fica em `sale.request` (Venda::Pedido), até começar, ela tocar de novo ou parar.
 # POST   …/cuidado/venda/exemplo  sells_text → 202 com poll_url (Venda::ExemploNaFila): "A conversa fica assim", escrita pela IA.
 # DELETE …/cuidado/venda  → o Painel. Para de vender; o texto fica guardado e a atendente continua no Direct. Vale também para o post
 #        apagado ou antigo e para o anúncio que a Meta não mostra mais: o cuidado é achado aqui, sem depender dela.
@@ -19,6 +19,7 @@ module VendeNaConversa
 
   included do
     before_action :ensure_venda, only: [:vender, :parar_de_vender, :exemplo_da_venda]
+    before_action :esquecer_o_pedido, only: [:vender, :parar_de_vender]
     before_action :load_para_parar, only: [:parar_de_vender]
   end
 
@@ -38,7 +39,8 @@ module VendeNaConversa
   end
 
   def parar_de_vender
-    VENDA::Comecar.parar!(painel)
+    # Um post novo, em que o servidor ainda tentava, não tem cuidado: desistir já parou.
+    VENDA::Comecar.parar!(painel) unless @havia_pedido && painel.cuidado.nil?
     audit_care!('sale_stop')
     render_o_painel
   end
@@ -47,6 +49,13 @@ module VendeNaConversa
 
   def parando_de_vender? = action_name == 'parar_de_vender'
   def deixar_para_depois? = action_name == 'vender' && ActiveModel::Type::Boolean.new.cast(params[:later])
+
+  def pedido_na_fila = VENDA::Pedido.new(Current.account, alvo)
+
+  # Ela tocou de novo ou parou: o que o servidor tentava não vale mais, dê certo este ou não.
+  def esquecer_o_pedido
+    @havia_pedido = pedido_na_fila.encerrar!
+  end
 
   # O pedido também começa a responder os comentários.
   def ligando?
@@ -57,9 +66,10 @@ module VendeNaConversa
 
   def tentar_depois
     antes = VENDA::Comecar.impressao(Crm::MetaAds::ComentariosIa::Painel.cuidado_do(Current.account.id, alvo))
-    pedido = { sells_text: o_que_vende, entry: mostrado, antes: antes, auditoria: self.class::AUDIT_ACTION }
-    VENDA::ComecarJob.perform_later(Current.account_user.id, alvo.slice('kind', 'perfil', 'post_id', 'ad_id'), pedido,
-                                    ligando? ? campos_do_cuidado : nil)
+    cuidado = ligando? ? campos_do_cuidado : nil
+    pedido = { id: pedido_na_fila.abrir!(texto: o_que_vende, inbox_id: alvo['inbox_id']), sells_text: o_que_vende, entry: mostrado, antes: antes,
+               auditoria: self.class::AUDIT_ACTION }
+    VENDA::ComecarJob.perform_later(Current.account_user.id, alvo.slice('kind', 'perfil', 'post_id', 'ad_id'), pedido, cuidado)
     render json: { trying: true }, status: :accepted
   end
 
@@ -70,7 +80,12 @@ module VendeNaConversa
 
   def com_a_venda(payload, pode_mudar:)
     sale = VENDA::NaTela.new(painel: painel, account_user: Current.account_user, pode_mudar: pode_mudar).payload
-    sale ? payload.merge(sale: sale) : payload
+    sale ? payload.merge(sale: sale.merge(request: (o_pedido if pode_mudar))) : payload
+  end
+
+  # { status: 'trying' | 'failed', error:, sells_text: }, só para quem pode mudar.
+  def o_pedido
+    pedido_na_fila.atual&.slice('status', 'error', 'sells_text')
   end
 
   def venda_params

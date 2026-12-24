@@ -453,13 +453,14 @@ onUnmounted(() => {
 });
 </script>
 
+<!-- Cancelar e Pronto ficam no alto: a ligação que chega aparece abaixo deles (`--topo-da-ligacao`, #4168). -->
 <template>
   <TeleportWithDirection>
     <dialog
       ref="janela"
       tabindex="-1"
       aria-labelledby="titulo-marcar-imagem"
-      class="fixed inset-x-0 top-0 m-0 w-screen max-w-none h-[calc(100dvh-var(--guia-embaixo,0px))] max-h-none p-0 overflow-hidden outline-none bg-n-solid-1 text-n-slate-12 sm:m-auto sm:inset-0 sm:end-[var(--guia-ao-lado,0px)] sm:bottom-[var(--guia-embaixo,0px)] sm:w-[min(72rem,calc(100vw-var(--guia-ao-lado,0px)-1.5rem))] lg:w-[min(72rem,calc(100vw-var(--guia-ao-lado,0px)-3rem))] sm:h-[min(52rem,calc(100dvh-var(--guia-embaixo,0px)-3rem))] sm:rounded-2xl sm:border sm:border-n-weak sm:shadow-xl [@media(max-height:30rem)]:!w-[calc(100vw-var(--guia-ao-lado,0px))] [@media(max-height:30rem)]:!h-[calc(100dvh-var(--guia-embaixo,0px))] [@media(max-height:30rem)]:!rounded-none [@media(max-height:30rem)]:!border-0 backdrop:bg-modal-backdrop-light dark:backdrop:bg-modal-backdrop-dark"
+      class="[--topo-da-ligacao:calc(4.5rem+env(safe-area-inset-top))] sm:[--topo-da-ligacao:calc(max(1.5rem,(100dvh-var(--guia-embaixo,0px)-52rem)/2)+5rem)] [@media(max-height:30rem)]:![--topo-da-ligacao:3.75rem] fixed inset-x-0 top-0 m-0 w-screen max-w-none h-[calc(100dvh-var(--guia-embaixo,0px))] max-h-none p-0 overflow-hidden outline-none bg-n-solid-1 text-n-slate-12 sm:m-auto sm:inset-0 sm:end-[var(--guia-ao-lado,0px)] sm:bottom-[var(--guia-embaixo,0px)] sm:w-[min(72rem,calc(100vw-var(--guia-ao-lado,0px)-1.5rem))] lg:w-[min(72rem,calc(100vw-var(--guia-ao-lado,0px)-3rem))] sm:h-[min(52rem,calc(100dvh-var(--guia-embaixo,0px)-3rem))] sm:rounded-2xl sm:border sm:border-n-weak sm:shadow-xl [@media(max-height:30rem)]:!w-[calc(100vw-var(--guia-ao-lado,0px))] [@media(max-height:30rem)]:!h-[calc(100dvh-var(--guia-embaixo,0px))] [@media(max-height:30rem)]:!rounded-none [@media(max-height:30rem)]:!border-0 backdrop:bg-modal-backdrop-light dark:backdrop:bg-modal-backdrop-dark"
       :style="alturaVisivel"
       data-janela-de-marcar
       @cancel.prevent="pedirParaFechar"

@@ -165,6 +165,11 @@ describe('Campanha page (PRD §6.1, M1–M2)', () => {
       '<div data-guia-na-tela><b id="alvo" /></div>',
       true,
     ],
+    [
+      'atender a ligação mantém (#4168)',
+      '<div data-ligacao-na-frente><b id="alvo" /></div>',
+      true,
+    ],
     ['tocar fora fecha', '<b id="alvo" />', false],
   ])('campanha sendo criada: %s', async (_, html, continua) => {
     const fora = document.createElement('div');

@@ -96,6 +96,10 @@ const RENOVACAO_NA_FILA = {
     motivo: 'outra_corretora',
   },
 };
+// #4146 — o que a apólice de alguns seguros com nome diz do pagamento: as
+// parcelas passam e vencem em torno de hoje.
+const PARCELAS_NO_PDF = { quantas: 10, jaPassaram: 4, valor: 276 };
+const DIAS_DO_MES = 30;
 const PRIMEIRO_CARD = 5000;
 const PRIMEIRA_APOLICE_NOVA = 9000;
 const RENOVACAO_NASCEU_HA_DIAS = 12;
@@ -116,6 +120,7 @@ const NOMEADOS = [
     dias: 18,
     bem: 'Carro hatch prata',
     temPdf: true,
+    parcelas: PARCELAS_NO_PDF,
   },
   {
     id: 2,
@@ -240,6 +245,33 @@ const daRenovacao = (item, agora) => {
   };
 };
 
+// O pagamento como o servidor manda: a próxima e o que ainda vai vencer já vêm
+// contados. Seguro sem parcelas na apólice não ganha nada.
+const doPagamento = (item, agora) => {
+  if (!item.parcelas) return {};
+  const { quantas, jaPassaram, valor } = item.parcelas;
+  const parcelas = Array.from({ length: quantas }, (_, ordem) => ({
+    vence: aoMeioDia(
+      agora,
+      (ordem - jaPassaram) * DIAS_DO_MES + DIAS_DO_MES / 2
+    ),
+    valor,
+  }));
+  const quantasFaltam = quantas - jaPassaram;
+  return {
+    pagamento: {
+      quantidade: quantas,
+      valorDeCada: null,
+      forma: 'Cartão de crédito',
+      incompleta: false,
+      parcelas,
+      proxima: { ...parcelas[jaPassaram], hoje: false },
+      aVencer: { quantas: quantasFaltam, valor: quantasFaltam * valor },
+    },
+    corretorNaApolice: { nome: 'Corretora Exemplo', susep: null },
+  };
+};
+
 const montar = (item, { gente, firmas }, agora) => {
   const pessoa = gente.get(item.pessoaId);
   const termina = aoMeioDia(agora, item.dias);
@@ -265,6 +297,7 @@ const montar = (item, { gente, firmas }, agora) => {
     canceladoEm: item.canceladoHaDias ? ha(agora, item.canceladoHaDias) : null,
     corrigidoAMao: [],
     ...daRenovacao(item, agora),
+    ...doPagamento(item, agora),
   };
 };
 

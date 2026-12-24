@@ -79,6 +79,8 @@ RSpec.describe Crm::Conversations::CardSyncer do
       account, conversation, message, pipeline, stage = cenario(:interessado)
       account.disable_features!('contato_relacao')
       Crm::AvisoNoWhatsapp::Marca.gravar(account.id, '+551187654321', 'caso' => 'summary')
+      conversation.inbox.channel.update!(additional_attributes: { 'provider' => 'waha', 'session' => '5511999990000' })
+      conversation.contact.update!(custom_attributes: { 'waha_whatsapp_jid' => '5511987654321@c.us' })
       described_class.new(conversation: conversation, message: message).perform
       expect(account.crm_cards).to be_blank
 
