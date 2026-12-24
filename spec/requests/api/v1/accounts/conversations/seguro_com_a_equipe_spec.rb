@@ -1,0 +1,344 @@
+require 'rails_helper'
+
+# #4148 — a equipe resolve o que faltou para o agente falar do seguro, e ele volta com a resposta. O motivo é anotado pela consulta de
+# verdade do agente; só a IA é dublada. Os dados são fictícios.
+RSpec.describe 'O seguro com a equipe', :aggregate_failures, type: :request do
+  include ActiveJob::TestHelper
+
+  let(:account) do
+    com_a_carteira!(conta_da_fase2).tap do |conta|
+      conta.enable_features!(Autonomia::Agents::Tools::Native::SegurosDoCliente::FLAG)
+      Carteira::Leitor::Liberado.ligar!(conta)
+    end
+  end
+  let(:ana) { create(:user, account: account, role: :agent, name: 'Ana Exemplo') }
+  let(:agent) { ligar_o_seguro_no!(criar_principal(account)) }
+  let(:canal) { create(:channel_whatsapp, account: account, provider: 'whatsapp_cloud', sync_templates: false, validate_provider_config: false) }
+  let(:vinculo) do
+    Autonomia::Agents::AgentInbox.create!(agent: agent, inbox: canal.inbox, account: account, agent_bot: create(:agent_bot, account: account))
+  end
+  let(:marcela) { create(:contact, account: account, name: 'Marcela Exemplo', phone_number: '+5511900000031') }
+  let(:conversa) do
+    create(:conversation, account: account, inbox: canal.inbox, contact: marcela, assignee: nil,
+                          contact_inbox: create(:contact_inbox, contact: marcela, inbox: canal.inbox, source_id: '5511900000031'))
+  end
+  let!(:pergunta) do
+    create(:message, account: account, conversation: conversa, inbox: canal.inbox, message_type: :incoming, content: 'Meu seguro vence quando?')
+  end
+  let(:cpf) { '10020030088' }
+  let(:base) { "/api/v1/accounts/#{account.id}/conversations/#{conversa.display_id}/seguro_com_a_equipe" }
+  let(:notas) { [] }
+
+  around do |example|
+    with_modified_env(AUTONOMIA_AGENTS_ENABLED: 'true', AI_AGENT_MEDIA: 'false', AI_HUMANIZE_DELIVERY: 'false') { example.run }
+  end
+
+  before do
+    create(:inbox_member, inbox: canal.inbox, user: ana)
+    conversa.update!(ai_assignee: vinculo.agent_bot)
+    a_ia_responde('Vale até março.')
+  end
+
+  def a_ia_responde(texto)
+    resposta = Autonomia::Agents::AnswerResult.new(reply: texto, confidence: 0.9, handoff: { should: false, reason: nil }, used_knowledge: [],
+                                                   answered_from_knowledge: false)
+    allow(Autonomia::Agents::Answerer).to receive(:new) do |**opcoes|
+      notas << opcoes[:query]
+      instance_double(Autonomia::Agents::Answerer, answer: resposta)
+    end
+  end
+
+  # O agente consulta, não consegue, e a conversa vai para a Ana.
+  def o_agente_passou!(**params)
+    situacao = consultar(**params)
+    conversa.reload.update!(assignee: ana, ai_assignee: nil)
+    situacao
+  end
+
+  def consultar(**params)
+    delivery = Autonomia::Agents::Tools::Delivery.new(conversation: conversa, agent_inbox: vinculo, origin_message_id: pergunta.id)
+    ferramenta = Autonomia::Agents::Tools::Native::SegurosDoCliente.new(agent: agent, params: params.stringify_keys, delivery: delivery)
+    JSON.parse(ferramenta.call)['situacao']
+  end
+
+  def faixa(quem: ana)
+    get base, headers: quem.create_new_auth_token
+    response.parsed_body['seguroComAEquipe']
+  end
+
+  def tocar(acao, evento: faixa['evento'], **corpo)
+    com_arquivo = corpo.key?(:arquivo)
+    post base, params: { acao: acao, evento: evento, **corpo }, headers: ana.create_new_auth_token, as: (:json unless com_arquivo)
+    response.parsed_body['seguroComAEquipe']
+  end
+
+  # O prazo do "Desfazer" passou.
+  def o_agente_volta! = Carteira::ComAEquipeJob.new.perform(Carteira::ComAEquipe.ultimo(conversa).id)
+
+  def falas = conversa.messages.reload.where(sender_type: 'AgentBot', private: false).pluck(:content)
+
+  def registros = Carteira::ComAEquipe.registros(conversa)
+
+  def na_duvida(apolice)
+    apolice.eventos.create!(tipo: 'chegou_planilha', quando: Time.current, valores: { Carteira::SoPeloEmail::CHAVE => true })
+    apolice
+  end
+
+  def do_marido
+    joao = create(:contact, account: account, name: 'João Exemplo')
+    criar_apolice(joao, dono_documento: cpf, bem: 'Carro Exemplo 2022')
+  end
+
+  describe 'quem é este cliente?' do
+    it 'escolhido, o número passa a ver o seguro e o agente responde a pergunta parada, uma vez' do
+      apolice = do_marido
+      expect(o_agente_passou!).to eq('precisa_confirmar')
+      expect(faixa).to include('motivo' => 'QUEM', 'estado' => 'pedindo', 'seguro' => nil, 'podeGuardar' => true)
+
+      post "#{base}/clientes", params: { termo: 'João' }, headers: ana.create_new_auth_token, as: :json
+      cliente = response.parsed_body['clientes'].sole
+      expect(cliente).to include('id' => "pessoa:#{apolice.contact_id}", 'nome' => 'João Exemplo', 'faltaDocumento' => false)
+      expect(response.body).not_to include(cpf)
+
+      expect(tocar('cliente', cliente: cliente['id'])).to include('estado' => 'pronto', 'podeDesfazer' => true)
+      expect(Carteira::Confirmacao.count).to eq(0)
+
+      2.times { o_agente_volta! }
+      expect(falas).to eq(['Vale até março.'])
+      expect(notas.sole).to include('foi resolvido')
+      expect(Carteira::ClienteDoNumero.new(account, conversa.contact_inbox).seguros).to contain_exactly(apolice)
+      expect(conversa.reload).to have_attributes(assignee: nil, ai_assignee: vinculo.agent_bot)
+      expect(faixa).to be_nil
+    end
+
+    it 'os parecidos são os do nome dele, e a placa que ele mandou vem primeiro' do
+      do_nome = criar_apolice(create(:contact, account: account, name: 'Marcela Exemplo'), dono_documento: '40050060007')
+      da_placa = do_marido.tap { |apolice| apolice.update!(placa: 'ABC1D23') }
+      o_agente_passou!(placa: 'ABC-1D23')
+
+      post "#{base}/clientes", params: { termo: '' }, headers: ana.create_new_auth_token, as: :json
+      expect(response.parsed_body['clientes'].pluck('id')).to eq(["pessoa:#{da_placa.contact_id}", "pessoa:#{do_nome.contact_id}"])
+    end
+
+    it 'sem o CPF em lugar nenhum, a equipe o escreve: o errado é recusado, e o certo não fica no registro' do
+      apolice = do_marido.tap { |uma| uma.update!(dono_documento: nil) }
+      o_agente_passou!
+      ref = "pessoa:#{apolice.contact_id}"
+
+      tocar('cliente', cliente: ref, documento: '100.200.300-00')
+      expect(response).to have_http_status(:unprocessable_entity)
+      expect(response.parsed_body).to eq('error' => 'documento_invalido')
+
+      tocar('cliente', cliente: ref, documento: '100.200.300-88')
+      o_agente_volta!
+      expect(apolice.reload.dono_documento).to eq(cpf)
+      expect(Relacionamentos::Documentos.new(account).ler(apolice.contact).valor).to eq(cpf)
+      expect(falas.size).to eq(1)
+      expect(registros.pluck(:metadata).to_json).not_to include(cpf)
+    end
+
+    it 'o CPF que ele já tinha mandado ao agente não é pedido de novo' do
+      apolice = do_marido.tap { |uma| uma.update!(dono_documento: nil) }
+      create(:message, account: account, conversation: conversa, inbox: canal.inbox, message_type: :incoming, content: 'CPF 100.200.300-88')
+      o_agente_passou!(cpf: '100.200.300-88')
+
+      post "#{base}/clientes", params: { termo: 'João' }, headers: ana.create_new_auth_token, as: :json
+      expect(response.parsed_body['clientes'].sole['faltaDocumento']).to be(false)
+      tocar('cliente', cliente: "pessoa:#{apolice.contact_id}")
+      o_agente_volta!
+      expect(apolice.reload.dono_documento).to eq(cpf)
+    end
+
+    it '"Desfazer" dentro do prazo: nada muda, e o agente não fala' do
+      apolice = do_marido
+      o_agente_passou!
+      tocar('cliente', cliente: "pessoa:#{apolice.contact_id}")
+      no_prazo = Carteira::ComAEquipe.ultimo(conversa).id
+
+      expect(tocar('desfazer')).to include('motivo' => 'QUEM', 'estado' => 'pedindo', 'podeDesfazer' => false)
+      Carteira::ComAEquipeJob.new.perform(no_prazo)
+      expect(falas).to be_empty
+      expect(Carteira::Confirmacao.count).to eq(0)
+      expect(conversa.reload.assignee).to eq(ana)
+    end
+  end
+
+  describe 'este seguro é dele?' do
+    let!(:apolice) { na_duvida(criar_apolice(marcela, dono_documento: nil, bem: 'Carro Exemplo 2022')) }
+
+    it 'confirmado, ele deixa de ser dúvida e o agente responde' do
+      expect(o_agente_passou!).to eq('a_conferir')
+      expect(faixa).to include('motivo' => 'CONFERIR', 'apoliceId' => apolice.id, 'segurado' => nil)
+
+      tocar('confirmar')
+      o_agente_volta!
+      expect(Carteira::SoPeloEmail.dos(Carteira::Apolice.where(id: apolice.id))).to be_empty
+      expect(falas.size).to eq(1)
+    end
+
+    it '"Não é" pergunta quem é o cliente, e tem volta' do
+      o_agente_passou!
+      expect(tocar('nao_e')).to include('motivo' => 'QUEM', 'podeDesfazer' => true)
+      expect(tocar('desfazer')).to include('motivo' => 'CONFERIR', 'apoliceId' => apolice.id, 'podeDesfazer' => false)
+    end
+  end
+
+  describe 'guardar o seguro que falta' do
+    let(:pdf) { Rack::Test::UploadedFile.new(Rails.root.join('spec/assets/sample.pdf'), 'application/pdf') }
+    let(:lido) do
+      { 'tipo' => 'auto', 'seguradora' => 'Seguradora Exemplo', 'numero' => 'EX-000222', 'fim_vigencia' => 1.year.from_now.to_date.iso8601,
+        'segurado_nome' => 'Marcela Exemplo', 'segurado_documento' => cpf }
+    end
+
+    # O número já é dele, e a carteira não tem o seguro.
+    before do
+      criar_apolice(create(:contact, account: account, name: 'João Exemplo'), dono_documento: '40050060007')
+      Carteira::ComAEquipe::Reconhecido.new(conversa).reconhecer!(cpf)
+      o_agente_passou!
+    end
+
+    def leram!(campos = lido, estado: 'lido')
+      Carteira::LeituraItem.last.update!(estado: estado, campos: campos, duvidas: [])
+      o_agente_volta!
+    end
+
+    it 'lê o PDF, guarda na ficha dele com o arquivo e responde' do
+      expect(faixa).to include('motivo' => 'SEM_SEGURO', 'estado' => 'pedindo')
+      expect(tocar('ler', arquivo: pdf)).to include('estado' => 'lendo', 'podeDesfazer' => true)
+      expect { o_agente_volta! }.to have_enqueued_job(Carteira::ComAEquipeJob)
+
+      leram!
+      guardada = marcela.reload && Carteira::Apolice.find_by!(contact_id: marcela.id)
+      expect(guardada).to have_attributes(numero: 'EX-000222', seguradora: 'Seguradora Exemplo', dono_documento: cpf)
+      expect(guardada.pdf).to be_attached
+      expect(Carteira::Leitura.count).to eq(0)
+      expect(falas.size).to eq(1)
+    end
+
+    it 'só pergunta o que o PDF não trouxe' do
+      tocar('ler', arquivo: pdf)
+      leram!(lido.except('seguradora'))
+      expect(faixa).to include('motivo' => 'FALTA_DADO', 'estado' => 'pedindo', 'faltam' => ['seguradora'])
+      expect(falas).to be_empty
+
+      tocar('completar', campos: { seguradora: ' ' })
+      expect(response.parsed_body).to eq('error' => 'falta_seguradora')
+      tocar('completar', campos: { seguradora: 'Outra Exemplo' })
+      o_agente_volta!
+      expect(Carteira::Apolice.find_by!(contact_id: marcela.id).seguradora).to eq('Outra Exemplo')
+      expect(falas.size).to eq(1)
+    end
+
+    it 'o PDF no nome de outra pessoa pergunta antes de guardar; "Não é" pede o certo' do
+      tocar('ler', arquivo: pdf)
+      leram!(lido.merge('segurado_nome' => 'Paulo Exemplo', 'segurado_documento' => '40050060007'))
+      expect(faixa).to include('motivo' => 'CONFERIR', 'segurado' => 'Paulo Exemplo', 'outroNome' => true, 'apoliceId' => nil)
+      expect(response.body).not_to include('40050060007')
+      expect(Carteira::Apolice.exists?(contact_id: marcela.id)).to be(false)
+
+      expect(tocar('nao_e')).to include('motivo' => 'SEM_SEGURO', 'podeDesfazer' => true)
+    end
+
+    it 'o PDF que não deu para ler volta à escolha, dizendo isso' do
+      tocar('ler', arquivo: pdf)
+      leram!({}, estado: 'falhou')
+      expect(faixa).to include('motivo' => 'SEM_SEGURO', 'estado' => 'pedindo', 'naoLeu' => true)
+    end
+  end
+
+  describe 'o PDF do seguro que ele já tem' do
+    let!(:apolice) { criar_apolice(marcela, dono_documento: cpf, bem: 'Carro Exemplo 2022') }
+
+    it 'a pergunta de cobertura pede o PDF; guardado, o agente responde' do
+      expect(o_agente_passou!(cobertura: true)).to eq('seguros')
+      expect(faixa).to include('motivo' => 'SEM_PDF', 'apoliceId' => apolice.id)
+      evento = faixa['evento']
+      tocar('pronto')
+      expect(response.parsed_body).to eq('error' => 'mudou')
+
+      guardar_pdf_na(apolice)
+      expect(faixa).to be_nil
+      expect(tocar('pronto', evento: evento)).to include('estado' => 'pronto', 'podeDesfazer' => false)
+      o_agente_volta!
+      expect(notas.sole).to include('`cobertura` true')
+      expect(falas.size).to eq(1)
+    end
+
+    it 'a pergunta que o agente soube responder não deixa faixa' do
+      expect(o_agente_passou!).to eq('seguros')
+      expect(faixa).to be_nil
+      expect(registros).to be_empty
+    end
+  end
+
+  describe 'quando algo muda no caminho' do
+    let!(:apolice) { do_marido }
+
+    def escolher! = tocar('cliente', cliente: "pessoa:#{apolice.contact_id}")
+
+    it 'com o agente ainda na conversa não há faixa, e a consulta seguinte que dá certo a apaga' do
+      consultar
+      expect(faixa).to be_nil
+
+      Carteira::ComAEquipe::Reconhecido.new(conversa).reconhecer!(cpf)
+      o_agente_passou!
+      expect(faixa).to be_nil
+      expect(registros.last.metadata['passo']).to eq('passou')
+    end
+
+    it 'a pessoa que respondeu o cliente cala o agente, e o que ela resolveu vale' do
+      o_agente_passou!
+      escolher!
+      create(:message, account: account, conversation: conversa, inbox: canal.inbox, message_type: :outgoing, sender: ana, content: 'Em março.')
+
+      o_agente_volta!
+      expect(falas).to be_empty
+      expect(Carteira::Confirmacao.sole.documento).to eq(cpf)
+      expect(conversa.reload.assignee).to eq(ana)
+      expect(faixa).to be_nil
+    end
+
+    it 'o agente que não consegue devolve a conversa à mesma pessoa, e "Tentar de novo" resolve' do
+      o_agente_passou!
+      escolher!
+      a_ia_responde('')
+      o_agente_volta!
+      expect(conversa.reload.assignee).to eq(ana)
+      expect(faixa).to include('estado' => 'falhou')
+
+      a_ia_responde('Vale até março.')
+      tocar('tentar')
+      o_agente_volta!
+      expect(falas).to eq(['Vale até março.'])
+    end
+
+    it 'o toque num passo que outra pessoa já andou é recusado' do
+      o_agente_passou!
+      velho = faixa['evento']
+      escolher!
+      tocar('cliente', evento: velho, cliente: "pessoa:#{apolice.contact_id}")
+      expect(response).to have_http_status(:unprocessable_entity)
+      expect(response.parsed_body).to eq('error' => 'mudou')
+    end
+
+    it 'só quem vê a conversa, numa conta com a carteira' do
+      o_agente_passou!
+      faixa(quem: create(:user, account: account, role: :agent))
+      expect(response).to have_http_status(:unauthorized)
+
+      sem_a_carteira!(account)
+      faixa
+      expect(response).to have_http_status(:not_found)
+    end
+  end
+
+  it 'o Guia não resolve: só na tela, com a frase nos dois idiomas' do
+    trava = Carteira::ComAEquipe::SO_NA_TELA_DO_GUIA
+    rotas = Rails.application.routes.routes.map do |rota|
+      "#{rota.verb} #{Autonomia::Guide::Rotas.recurso(rota.path.spec.to_s.sub('(.:format)', ''))}"
+    end
+    expect(rotas).to include(*trava.keys)
+    expect(Autonomia::Guide::Acoes::SO_NA_TELA).to include(trava)
+    expect(%i[en pt_BR].map { |idioma| I18n.exists?('autonomia.guide.only_on_screen.seguro_com_a_equipe', idioma) }).to eq([true, true])
+  end
+end

@@ -46,10 +46,7 @@ class Carteira::ComAEquipe::Andar
   # Só segue de onde este job está: se a pessoa desfez enquanto isso, vale o que ela fez. -> o novo passo, ou nil.
   def seguir(passo, **novos)
     @conversa.with_lock do
-      next unless ultimo?
-
-      yield if block_given?
-      @registro = EQUIPE.seguir(@registro, passo, **novos)
+      @registro = EQUIPE.seguir(@registro, passo, **novos) if ultimo?
     end
   end
 
@@ -131,9 +128,10 @@ class Carteira::ComAEquipe::Andar
     nil
   end
 
-  # A conversa que o agente recebeu de volta e não respondeu é de quem estava com ela. -> nil
+  # A conversa que o agente recebeu de volta e não respondeu é de quem estava com ela, mesmo que ele tenha anotado outro motivo. -> nil
   def falhou
-    seguir(EQUIPE::FALHOU, volta: nil) { EQUIPE::Devolver.new(@conversa, @registro).voltar_para_a_equipe }
+    @conversa&.with_lock { EQUIPE::Devolver.new(@conversa, @registro).voltar_para_a_equipe }
+    seguir(EQUIPE::FALHOU, volta: nil) if @conversa
     nil
   end
 end
