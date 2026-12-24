@@ -57,6 +57,7 @@ class Autonomia::Agents::Voz::Ferramentas
     @conversation = conversation
     @call = call
     @escritos = {}
+    @ouvido = Autonomia::Agents::Voz::OuvidoNaLigacao.new(call)
     @trava = Mutex.new # na ligação, as ferramentas rodam em threads da Ponte, às vezes duas ao mesmo tempo (#3642 A1)
     # #3759: o que a ferramenta do dono marcou para sair por escrito (o PDF da cotação, o mapa) sai logo depois dela.
     @cartoes = Autonomia::Agents::Voz::CartoesNaLigacao.new(call: call, agent: agent)
@@ -79,6 +80,9 @@ class Autonomia::Agents::Voz::Ferramentas
   # #3848: a fila do backend do GPT-Live (EsperaDoApoio) e o comparativo segurado enquanto havia outro pedido nela.
   delegate :pedidos_na_fila=, :soltar_comparativo, to: :@cartoes
 
+  # A instrução com que a ligação começou: o que ela traz não prova o que o cliente falou (Voz::OuvidoNaLigacao).
+  delegate :leu, to: :@ouvido
+
   def executar(nome, argumentos, call_id:)
     case nome
     when ENCERRAR then [encerrar(argumentos), :encerrar]
@@ -92,7 +96,7 @@ class Autonomia::Agents::Voz::Ferramentas
   private
 
   def do_dono
-    @do_dono ||= DoModelo.na_ligacao(@agent, Autonomia::Agents::Tools::Bound.for_agent(@agent))
+    @do_dono ||= DoModelo.na_ligacao(@agent, Autonomia::Agents::Tools::Bound.for_agent(@agent), @conversation)
                          .index_by { |tool| tool.openai_schema.to_h.symbolize_keys[:name].to_s }
   end
 
@@ -100,7 +104,7 @@ class Autonomia::Agents::Voz::Ferramentas
     tool = do_dono[nome]
     return Autonomia::Agents::Tools::Recusa.saida('unknown_tool') if tool.nil?
 
-    tool.execute({ 'call_id' => call_id, 'arguments' => argumentos.to_s }, delivery: delivery)
+    leu(tool.execute({ 'call_id' => call_id, 'arguments' => argumentos.to_s }, delivery: delivery))
   end
 
   # Um turno por ligação: a chave de repetição das ferramentas HTTP (Idempotency-Key) é a mesma durante a ligação.
@@ -109,7 +113,7 @@ class Autonomia::Agents::Voz::Ferramentas
   # A chave do turno (`turno`) já sai fixada, antes de outra thread usar o turno.
   def novo_turno
     Autonomia::Agents::Tools::Delivery.new(conversation: @conversation, agent_inbox: agent_inbox).tap do |turno|
-      turno.na_ligacao!(@call) if @call
+      turno.na_ligacao!(@call, ouvido: @ouvido) if @call
     end.tap(&:turno)
   end
 
@@ -191,7 +195,7 @@ class Autonomia::Agents::Voz::Ferramentas
     trechos = Autonomia::Agents::Retriever.new(agent: @agent).retrieve(pergunta, top_k: TRECHOS)
     com_as_fontes(trechos)
     deixar_rastro(pergunta, trechos)
-    { trechos: trechos.map { |trecho| Autonomia::Agents::PromptBuilder.conteudo_do_trecho(trecho) } }.to_json
+    leu({ trechos: trechos.map { |trecho| Autonomia::Agents::PromptBuilder.conteudo_do_trecho(trecho) } }.to_json)
   rescue Autonomia::Agents::Retriever::RetrievalError
     deixar_rastro(pergunta, [], indisponivel: true)
     { erro: 'base_indisponivel' }.to_json

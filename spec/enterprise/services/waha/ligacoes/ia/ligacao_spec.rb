@@ -206,6 +206,20 @@ describe Waha::Ligacoes::Ia::Ligacao do
     expect(sessao[:ferramentas].pluck(:name)).to include(Autonomia::Agents::Voz::Ferramentas::ENCERRAR)
   end
 
+  # #4147 — o CPF que já estava na instrução não prova que o cliente o falou (Voz::OuvidoNaLigacao).
+  it 'guarda o que a agente leu ao começar, no GPT-Live e na Realtime', :aggregate_failures do
+    allow(Autonomia::Agents::Voz::Instrucao).to receive(:juntar).and_return('Pedido de antes: CPF 100.200.300-88')
+    [false, true].each do |live|
+      account.enable_features!(described_class::FLAG_DO_LIVE) if live
+      ouvido = Autonomia::Agents::Voz::OuvidoNaLigacao.new(call)
+      allow(Autonomia::Agents::Voz::OuvidoNaLigacao).to receive(:new).and_return(ouvido)
+      described_class.new(call, criar_principal(account, nome: 'Bia'), 'chave-de-teste').sessao
+
+      expect(ouvido.falou?('10020030088')).to be(false)
+      expect(ouvido.falou?('40050060007')).to be(true)
+    end
+  end
+
   # #3673 — acima de 16.384 tokens o Live recusaria a sessão e a ligação tocaria para a equipe.
   it 'com a flag do GPT-Live, a instrução grande demais é cortada para a voz e vai inteira para o backend', :aggregate_failures do
     account.enable_features!('agente_voz_live')

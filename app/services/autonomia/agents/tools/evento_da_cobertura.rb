@@ -26,6 +26,9 @@ class Autonomia::Agents::Tools::EventoDaCobertura
   # Por onde se acha a fala de um turno (`Delivery#turno`): a da mensagem do cliente ou a da passagem entre agentes.
   FALA_DO_TURNO = { 'mensagem' => 'autonomia_reply_to_message_id', 'passagem' => Autonomia::Agents::Operate::ResponderAPassagem::CHAVE }.freeze
 
+  # O `Delivery#quem_respondeu` de quem respondeu falando, na ligação (#4147): não há mensagem para conferir.
+  NA_LIGACAO = 'voz'.freeze
+
   attr_reader :pedida_em, :lida
 
   # O evento do pedido de leitura que está no seguro agora.
@@ -56,7 +59,7 @@ class Autonomia::Agents::Tools::EventoDaCobertura
     'pessoa_respondeu' if Autonomia::Agents::Operate::PessoaDaEquipe.respondeu_depois?(conversa, @mensagem_id)
   end
 
-  # `turno` (`Delivery#turno`) teve as coberturas em mãos. Só vale como resposta se ESSE turno falou (`respondida?`).
+  # `turno` (`Delivery#quem_respondeu`) teve as coberturas em mãos. Só vale como resposta se ESSE turno falou (`respondida?`).
   def entregue!(conversa, turno)
     return if respondida?(conversa)
 
@@ -64,8 +67,10 @@ class Autonomia::Agents::Tools::EventoDaCobertura
   end
 
   # O agente disse ao cliente que volta com esta leitura: a volta de uma leitura anterior da mesma apólice não é mais devida.
-  def prometida!(conversa)
+  # Dita numa ligação, ela fica no registro dela, e o resumo não a conta como coisa por fazer (#4147).
+  def prometida!(conversa, ligacao: nil)
     Redis::Alfred.set(chave_da_promessa(conversa), marca, ex: GUARDA.to_i)
+    ligacao&.merge_meta!(Autonomia::Agents::Voz::SeguroNaLigacao::A_CAMINHO => true)
   end
 
   # O `LIKE` é a peneira; quem decide é o atributo.
@@ -84,6 +89,8 @@ class Autonomia::Agents::Tools::EventoDaCobertura
 
   def respondida?(conversa)
     tipo, id = Redis::Alfred.get(chave_da_entrega(conversa)).to_s.split(':', 2)
+    return true if tipo == NA_LIGACAO
+
     chave = FALA_DO_TURNO[tipo]
     return false if chave.nil?
 
