@@ -114,6 +114,7 @@ const outsideClickHandler = [
     ignore: [
       '#toggleContactsFilterButton',
       '[data-guia-na-tela]',
+      '[data-ligacao-na-frente]',
       '[data-dropdown-menu]',
     ],
   },

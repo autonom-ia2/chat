@@ -24,7 +24,7 @@ class Autonomia::Agents::Operate::CoberturaLidaJob < ApplicationJob
   COMECO = { 'passada' => 0, 'tentativa' => 0, 'ligacao' => 0, 'ponte' => 0 }.freeze
 
   # pedido: 'agente', 'apolice', 'pedida_em' (o instante do pedido de leitura, em segundos), 'mensagem' (a pergunta do cliente) e
-  # 'assunto' (Carteira::Coberturas::ASSUNTOS; sem ele, a cobertura). 'de_novo': o PDF que ele diz que não chegou.
+  # 'assunto' (Carteira::Coberturas::ASSUNTOS; sem ele, a cobertura). 'de_novo': o PDF que ele diz que não chegou (EntregaDaApolice.cartao).
   def perform(conversa_id, pedido, passo = COMECO)
     @conversa = Conversation.find_by(id: conversa_id)
     return if @conversa.nil?
@@ -45,7 +45,7 @@ class Autonomia::Agents::Operate::CoberturaLidaJob < ApplicationJob
   def evento
     Autonomia::Agents::Tools::EventoDaCobertura.new(apolice_id: @pedido['apolice'], apolice: @apolice, pedida_em: @pedido['pedida_em'],
                                                     lida: lida?, assunto: assunto, mensagem_id: @pedido['mensagem'],
-                                                    de_novo: @pedido['de_novo'] == true)
+                                                    de_novo: @pedido['de_novo'])
   end
 
   def assunto = @pedido['assunto'] || Carteira::Coberturas::COBERTURA
@@ -81,12 +81,19 @@ class Autonomia::Agents::Operate::CoberturaLidaJob < ApplicationJob
   end
 
   def falar
+    para_a_equipe_resolver unless @evento.lida
     vinculo = Operate.eligible_agent_inbox(@conversa.reload, iniciado_em: @evento.pedida_em)
     return deixar_nota if vinculo.nil?
     return sem_a_ferramenta(vinculo) unless consulta_os_seguros?(vinculo)
 
     resultado = Operate::ResponderAoEventoDaCobertura.new(conversation: @conversa, agent_inbox: vinculo, evento: @evento).perform
     resultado.status == :replied ? anotar('falou') : nao_falou(vinculo, resultado.error)
+  end
+
+  # Quem receber a conversa lê por que o agente não conseguiu, com o botão que resolve (#4148).
+  def para_a_equipe_resolver
+    agente = Autonomia::Agents::Agent.find_by(id: @pedido['agente'], account_id: @conversa.account_id)
+    Carteira::ComAEquipe::Motivo.da_leitura(@conversa, agente, @apolice, assunto: assunto, mensagem: @pedido['mensagem']) if agente
   end
 
   def nao_falou(vinculo, motivo)

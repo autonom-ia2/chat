@@ -622,6 +622,24 @@ const conferindoAcao = id => {
   if (registro) registro.acaoConferindo = true;
 };
 
+// #4085 — o cartão desfeito continua desfeito quando a conversa é montada de novo em outra tela.
+const atualizarExecucao = execucao =>
+  state.messages
+    .filter(m => m.execucao?.id === execucao.id)
+    .forEach(m => {
+      m.execucao = execucao;
+    });
+
+// Ligou ou desligou a automação que tinha ficado pausada: o cartão acompanha.
+const marcarAutomacao = (id, ligada) =>
+  state.messages.forEach(m => {
+    (m.execucao?.relatorio?.conflitos || [])
+      .filter(c => c.motivo === 'ficou_pausada' && c.id === id)
+      .forEach(c => {
+        c.ligada = ligada;
+      });
+  });
+
 // #933 — a pessoa tocou em "Esquecer" no chip: a anotação já saiu do servidor.
 const esquecerLembranca = (mensagemId, memoriaId) => {
   const registro = state.messages.find(m => m.id === mensagemId);
@@ -650,6 +668,8 @@ export const useAutonomiaGuideStore = () => ({
   perguntaPendente,
   marcarAcao,
   conferindoAcao,
+  atualizarExecucao,
+  marcarAutomacao,
   esquecerLembranca,
   reset,
   toHistory,

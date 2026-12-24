@@ -61,10 +61,10 @@ class Autonomia::Guide::Entrega
 
   # O WhatsApp API (sessão auxiliar do WhatsApp Híbrido, chat#1067) caiu, para todos os administradores.
   # `chave` leva o instante da queda: uma queda é um aviso só, mesmo com vários eventos do motor.
-  # `parou` (#4130): `respostas`, `ligacoes`, `respostas_e_ligacoes` ou `sem_oficial`. Só as respostas depois de 24 horas não
-  # chamam ninguém: a caixa segue atendendo pelo oficial.
+  # `parou` (#4130): `respostas`, `ligacoes` e `leitura`, juntos por `_e_`, ou `sem_oficial`. Sem ligação perdida, não chama
+  # ninguém: a caixa segue atendendo pelo oficial.
   def whatsapp_api_caiu!(inbox, caiu_em, parou)
-    gravidade = parou == 'respostas' ? 'agir' : AVISO::URGENTE
+    gravidade = parou == 'sem_oficial' || parou.include?('ligacoes') ? AVISO::URGENTE : 'agir'
     administradores.find_each do |user|
       entregar(user, chave: "whatsapp_api:#{user.id}:#{inbox.id}:#{caiu_em.to_i}", gravidade: gravidade,
                      sinal: { 'inbox_id' => inbox.id }, texto: @texto.whatsapp_api_caiu(inbox, parou))
