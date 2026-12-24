@@ -35,7 +35,8 @@ module Autonomia::PerguntaRepetida
   end
 
   # A primeira ida abriu uma conversa sem a tela saber, e a pessoa seguiu em outra: a pergunta vem para onde ela está,
-  # e a conversa que ficou vazia sai da lista. -> a conversa em que a tela continua.
+  # com as ações da fila dela (`FilaDeAcoes`), e a conversa que ficou vazia sai da lista. -> a conversa em que a tela
+  # continua.
   def levar_para_a_conversa_aberta(turno)
     dela = turno.conversa
     aberta = ::Autonomia::Guide::Conversa.de(Current.account, Current.user).find_by(id: params[:conversa_id]) || dela
@@ -43,13 +44,19 @@ module Autonomia::PerguntaRepetida
 
     # Travadas, na ordem em que o fim do turno as grava: o que outra aba escrever nela agora espera, e não some junto.
     turno.with_lock do
+      da_pergunta = [turno, *da_fila(turno).lock]
       dela.lock!
-      unless dela.turnos.where.not(id: turno.id).exists?
-        turno.update!(conversa: aberta)
+      unless dela.turnos.where.not(id: da_pergunta.map(&:id)).exists?
+        da_pergunta.each { |outro| outro.update!(conversa: aberta) }
         dela.reload.destroy!
       end
     end
     aberta
+  end
+
+  # Os turnos das outras ações que o Guia propôs nesta resposta, na ordem.
+  def da_fila(turno)
+    turno.conversa.turnos.da_mesma_pergunta(turno).where.not(id: turno.id)
   end
 
   # Só vai para a fila outra vez a pergunta em que ninguém trabalhou: a que o envio não conseguiu pôr lá, e a que parou
@@ -66,11 +73,21 @@ module Autonomia::PerguntaRepetida
   #
   # O `ChatJob` pode estar nesse fim agora: com mensagem na fila, é ele quem sabe da pergunta seguinte, e fecha o pedido.
   def repor_o_desfecho(turno)
-    return unless falta_desfecho?(turno)
+    return por_as_acoes_em_dia(turno) unless falta_desfecho?(turno)
 
     ::Autonomia::Guide::Pedido.com_trava(turno.pedido_id) { fechar_com_o_guardado(turno) if falta_desfecho?(turno) }
   rescue ::Autonomia::Guide::Pedido::TravaOcupada
     Rails.logger.info("[autonomia][guide][pergunta_repetida] o job ainda encerra pedido=#{turno.pedido_id}")
+  end
+
+  # O pedido que ainda não venceu guarda a proposta como ela saiu. Se a pessoa já a respondeu em outra aba, a tela recebe o
+  # que falta responder.
+  def por_as_acoes_em_dia(turno)
+    guardado = pedido_guardado(turno)
+    return if turno.acao.blank? || guardado['status'] != ::Autonomia::Guide::Pedido::PRONTO
+
+    em_dia = resposta_guardada(turno).slice('acao', 'da_fila')
+    ::Autonomia::Guide::Pedido.concluir(turno.pedido_id, guardado.except('status', 'acao', 'da_fila').merge(em_dia))
   end
 
   def falta_desfecho?(turno)
@@ -99,12 +116,25 @@ module Autonomia::PerguntaRepetida
 
   # Como a conversa reaberta a mostra: com o acesso que a pessoa tem hoje. A ação já decidida não volta a pedir o sim.
   def resposta_guardada(turno)
-    guardado = turno.conversa.para_tela['turnos'].find { |outro| outro['pedido_id'] == turno.pedido_id }.to_h
+    na_tela = turno.conversa.para_tela['turnos'].index_by { |outro| outro['pedido_id'] }
+    guardado = na_tela[turno.pedido_id].to_h
     campos = %w[artigos execucao tarefa graficos revisao junto_de]
     campos << 'acao' if guardado['acao_estado'].blank?
     guardado.slice(*campos).merge('text' => guardado['resposta'], 'navigations' => guardado['navegacoes'],
                                   'available' => guardado['status'] == ::Autonomia::Guide::Turno::PRONTO,
-                                  'retido' => guardado['status'] == ::Autonomia::Guide::Turno::RETIDO).compact
+                                  'retido' => guardado['status'] == ::Autonomia::Guide::Turno::RETIDO,
+                                  'da_fila' => cartoes_da_fila(turno, na_tela)).compact
+  end
+
+  # Com várias ações, os cartões que não vão em `acao`: a primeira, se já foi decidida, e as outras que estão à vista. A que
+  # espera a vez vai junto da que está na frente dela.
+  def cartoes_da_fila(turno, na_tela)
+    outras = da_fila(turno).pluck(:pedido_id)
+    primeira = na_tela[turno.pedido_id].to_h.slice('pedido_id', 'acao', 'acao_estado', 'acao_resultado')
+    return if outras.empty? || primeira.empty?
+
+    decidida = primeira.merge('status' => ::Autonomia::Guide::Turno::PRONTO, 'resposta' => '') if primeira['acao_estado'].present?
+    [decidida, *na_tela.values_at(*outras)].compact.presence
   end
 
   def pedido_guardado(turno)

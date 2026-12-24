@@ -111,6 +111,41 @@ RSpec.describe Autonomia::Agents::Operate::Responder do
     expect(conversation.messages.where('content LIKE ?', "%#{da_conversa(clientes.first)}%").count).to eq(3)
   end
 
+  # #4188: o áudio de antes entra no histórico, e o link que saiu na resposta dele continua fora.
+  context 'when o áudio dela já foi respondido, e agora ela escreve' do
+    around { |example| with_modified_env(AI_AGENT_MEDIA: 'true') { example.run } }
+
+    def turno_em_audio(falado)
+      audio = build(:message, account: account, inbox: conversation.inbox, conversation: conversation, message_type: :incoming, content: nil)
+      audio.attachments.new(account: account, file_type: :audio, meta: { 'transcribed_text' => falado })
+           .file.attach(io: StringIO.new('OggS'), filename: 'a.ogg', content_type: 'audio/ogg')
+      audio.save!
+      described_class.new(conversation: conversation, agent_inbox: agent_inbox, reply_to_message_id: audio.id).perform
+    end
+
+    # O histórico e a pergunta que o modelo leu no último turno.
+    def lido = pedidos.last[:input].to_s
+
+    it 'na equipe, a IA lê o que ela falou e não lê o link', :aggregate_failures do
+      avisar('wants', cliente: clientes.first)
+      a_ia_responde(marcou: 'aviso_1')
+      turno_em_audio('fala para ela que entrego no sábado')
+      expect(conversation.messages.outgoing.last.content).to end_with(da_conversa(clientes.first))
+      turno('e agora?')
+
+      expect(lido).to include('fala para ela que entrego no sábado', 'Por aqui não chega a ela.', 'e agora?')
+      expect(lido).not_to include('painel.example')
+    end
+
+    it 'no cliente comum, a IA lê o que ele falou, e nada sai da conversa', :aggregate_failures do
+      a_ia_responde(reply: "Veja aqui: #{da_conversa(clientes.first)}")
+      turno_em_audio('tem bolo de cenoura?')
+      turno('e de limão?')
+
+      expect(lido).to include('tem bolo de cenoura?', "Veja aqui: #{da_conversa(clientes.first)}", 'e de limão?')
+    end
+  end
+
   it 'com o aviso marcado e nenhum texto, ela ainda recebe o link' do
     avisar('wants', cliente: clientes.first)
     a_ia_responde(marcou: 'aviso_1', reply: '')

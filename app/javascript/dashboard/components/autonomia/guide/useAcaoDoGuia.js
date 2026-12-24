@@ -15,6 +15,12 @@ import { avisarContaMudou } from './contaMudou';
 // o clique não aconteceu.
 const ESTADOS_PARADOS = ['aguardando', 'cancelada'];
 
+// #4085 — a próxima ação aparece com os botões no lugar dos da anterior. O segundo
+// toque de um toque duplo cairia nela, e ela não tem desfazer.
+const TOQUE_DUPLO_MS = 600;
+const acabouDeChegar = ({ chegouEm }) =>
+  Boolean(chegouEm) && Date.now() - chegouEm < TOQUE_DUPLO_MS;
+
 const podeConfirmar = estado => ESTADOS_PARADOS.includes(estado);
 const mostraBotoes = estado => podeConfirmar(estado) || estado === 'executando';
 
@@ -28,7 +34,7 @@ const SEM_CERTEZA = 'sem_certeza';
 const SEM_DESFECHO = [SEM_CERTEZA, 'comecou'];
 const SEM_RESPOSTA = new Error('sem resposta');
 // Os 409 com resposta. O outro é "ainda está sendo feito".
-const COM_DESFECHO = ['feita', 'nao_feita', SEM_CERTEZA];
+const COM_DESFECHO = ['feita', 'nao_feita', 'cancelada', SEM_CERTEZA];
 
 // Na repetição já houve um envio: um 429 ou uma sessão vencida no caminho não
 // diz no que ele deu. Só o Guia diz, com o `acao_estado`.
@@ -78,7 +84,12 @@ export function useAcaoDoGuia({ aoConfirmar }) {
       return await AutonomiaGuideAPI.executarAcao(pedido);
     } catch (erro) {
       const acabou = !pedido.pedidoId || tentativa >= ESPERAS_MS.length;
-      if (!aindaNaoSeSabe(erro, pedido.repeticao)) throw erro;
+      // O servidor só tem o "Não" de antes: o "Sim" que veio depois se perdeu no
+      // caminho, e vai de novo.
+      const faltaOSim =
+        pedido.mudouDeIdeia &&
+        erro?.response?.data?.acao_estado === 'cancelada';
+      if (!faltaOSim && !aindaNaoSeSabe(erro, pedido.repeticao)) throw erro;
       if (acabou) throw SEM_RESPOSTA;
       store.conferindoAcao(id);
       const semRede = !navigator.onLine;
@@ -87,7 +98,7 @@ export function useAcaoDoGuia({ aoConfirmar }) {
       if (accountId.value !== conta) throw SEM_RESPOSTA;
       return executar(
         id,
-        { ...pedido, repeticao: true },
+        { ...pedido, repeticao: !faltaOSim },
         conta,
         semRede ? tentativa : tentativa + 1
       );
@@ -100,6 +111,7 @@ export function useAcaoDoGuia({ aoConfirmar }) {
     // Mesma proteção de conta que o chat tem: a resposta pode levar segundos, e
     // o desfecho não pode cair na conversa de outra conta.
     const conta = accountId.value;
+    const mudouDeIdeia = item.acaoEstado === 'cancelada';
     store.marcarAcao(item.id, 'executando');
     if (repeticao) store.conferindoAcao(item.id);
     try {
@@ -110,6 +122,7 @@ export function useAcaoDoGuia({ aoConfirmar }) {
           dados: item.acao.dados,
           pedidoId: item.pedidoId,
           ...(repeticao && { repeticao }),
+          ...(mudouDeIdeia && { mudouDeIdeia }),
         },
         conta
       );
@@ -150,6 +163,16 @@ export function useAcaoDoGuia({ aoConfirmar }) {
         });
         return;
       }
+      // Em outra aba a pessoa disse "Não" antes de este "Sim" chegar: fica o "Não".
+      if (corpo?.acao_estado === 'cancelada') {
+        entregarDesfecho({
+          conta,
+          id: item.id,
+          estado: 'cancelada',
+          avisoSeSumiu: t('AUTONOMIA_GUIDE.ACTION.CANCELLED'),
+        });
+        return;
+      }
       // Nem o servidor sabe, ou ele não respondeu até o fim das tentativas: a
       // frase simples e o botão de onde a pessoa vê.
       if (corpo?.acao_estado === SEM_CERTEZA || error === SEM_RESPOSTA) {
@@ -186,7 +209,57 @@ export function useAcaoDoGuia({ aoConfirmar }) {
   // o segundo clique de um duplo-clique já encontra 'executando' e volta sem
   // disparar um segundo POST. Antes, dois cliques criavam dois registros.
   const confirmarAcao = item =>
-    podeConfirmar(item.acaoEstado) ? levarAteOFim(item) : undefined;
+    podeConfirmar(item.acaoEstado) && !acabouDeChegar(item)
+      ? levarAteOFim(item)
+      : undefined;
+
+  // O "Não" volta sozinho enquanto a rede não deixar chegar, ou enquanto a mesma
+  // ação, confirmada em outra aba, ainda estiver sendo feita. Este caminho nunca
+  // executa: o servidor só confere e guarda a recusa do que não foi feito.
+  const guardarONao = async (item, conta, tentativa = 0) => {
+    // A pessoa mudou de ideia ou de conta.
+    const parou = () =>
+      item.acaoEstado !== 'cancelada' || accountId.value !== conta;
+    let desfecho = {};
+    try {
+      const resposta = await AutonomiaGuideAPI.recusarAcao(item.pedidoId);
+      desfecho = resposta?.data || {};
+    } catch (erro) {
+      desfecho.semResposta = aindaNaoSeSabe(erro, item.acaoConferindo);
+    }
+    if (parou()) return;
+    const { acao_estado: estado, mensagem, tela, semResposta } = desfecho;
+    if (estado === 'feita') {
+      store.marcarAcao(item.id, estado, mensagem);
+      avisarContaMudou([item.acao.nome]);
+      aoConfirmar(item.acao.nome);
+      return;
+    }
+    if (estado === SEM_CERTEZA) {
+      const frase = t('AUTONOMIA_GUIDE.ACTION.NOT_SURE');
+      store.marcarAcao(item.id, estado, frase, tela);
+      return;
+    }
+    if (estado === 'executando') store.conferindoAcao(item.id);
+    else if (!semResposta) {
+      store.marcarAcao(item.id, 'cancelada');
+      return;
+    }
+    // Só para com a resposta: até ela, ninguém sabe se outra aba já fez a ação.
+    const semRede = !navigator.onLine;
+    await esperar(ESPERAS_MS[tentativa] ?? ESPERAS_MS.at(-1));
+    if (parou()) return;
+    await guardarONao(item, conta, semRede ? tentativa : tentativa + 1);
+  };
+
+  // O "Não". O servidor guarda, para a conversa reaberta não perguntar de novo; se
+  // ele não souber, a pessoa só revê o cartão. Se ela já tinha dito "Sim" em outra
+  // aba, o cartão mostra no que deu, em vez de dizer que não foi feito.
+  const recusarAcao = item => {
+    if (acabouDeChegar(item)) return;
+    store.marcarAcao(item.id, 'cancelada');
+    if (item.pedidoId) guardarONao(item, accountId.value);
+  };
 
   // Já houve um envio e o cartão não tem desfecho: pergunta ao servidor no que deu.
   const conferirAcao = item =>
@@ -194,5 +267,5 @@ export function useAcaoDoGuia({ aoConfirmar }) {
       ? levarAteOFim(item, { repeticao: true })
       : undefined;
 
-  return { mostraBotoes, confirmarAcao, conferirAcao };
+  return { mostraBotoes, confirmarAcao, recusarAcao, conferirAcao };
 }

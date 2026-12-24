@@ -581,7 +581,7 @@ module Autonomia
         def answer
           return if venda_sem_chave? # #4010
 
-          question, turns = sem_os_links_do_aviso(query, history)
+          question, turns = sem_os_links_do_aviso(query, conversa_com_as_falas)
           preparar_a_entrega
           motor_da_resposta(
             agent: @agent,
@@ -600,7 +600,8 @@ module Autonomia
 
         # #4010: para quem é da equipe, o modelo não lê os endereços do painel que já saíram na conversa, senão os copia. A mensagem gravada
         # não muda. A que é só o link vai como veio: sem ela não haveria pergunta.
-        def sem_os_links_do_aviso(question, turns)
+        def sem_os_links_do_aviso(question, conversa)
+          turns = conversa.itens
           avisos = quem_fala.avisos
           return [question, turns] if avisos.nil?
 
@@ -1070,6 +1071,24 @@ module Autonomia
           itens = ::Autonomia::Agents::Interacao.no_historico(itens, recent_messages, agent: @agent)
           # chat#1489: mensagem recuperada com arquivo que não foi lido ganha uma linha de contexto, nos dois caminhos.
           ::Autonomia::Agents::Operate::RecoveredHeaderNote.com_contexto(itens, recent_messages)
+        end
+
+        # #4188: o histórico com o que o cliente falou em áudio nas mensagens anteriores (FalaNoHistorico). O áudio que este turno já
+        # traz na pergunta não se repete.
+        def conversa_com_as_falas
+          @conversa_com_as_falas ||= ::Autonomia::Agents::Operate::FalaNoHistorico.new(history, recent_messages, falas_anteriores)
+        end
+
+        def falas_anteriores
+          da_rajada = current_turn_incoming.to_set(&:id)
+          ::Autonomia::Agents::Operate::FalaNoHistorico.guardadas(recent_messages).to_h do |id, falas|
+            falas = falas.reject { |anexo, fala| ja_na_pergunta?(anexo, fala) } if da_rajada.include?(id)
+            [id, falas.map { |_, fala| equipe.aplica? ? equipe.pergunta(fala) : fala }]
+          end
+        end
+
+        def ja_na_pergunta?(anexo, fala)
+          media.transcripts.include?(fala) || @leitor_de_midia&.ouvidos.to_a.include?(anexo)
         end
 
         # #1807: e-mail recebido com o aviso de quem escreveu e sem o histórico citado (flag `email_autoria`).

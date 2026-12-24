@@ -9,6 +9,8 @@ import Button from 'dashboard/components-next/button/Button.vue';
 // A frase mora aqui para dizer sempre o que o botão faz.
 const props = defineProps({
   tela: { type: Object, default: null },
+  // #4085 — há outra ação esperando resposta: o botão principal é o dela.
+  discreto: { type: Boolean, default: false },
 });
 
 const emit = defineEmits(['abrir', 'conferir']);
@@ -43,14 +45,16 @@ const tocar = () => (abre.value ? emit('abrir', props.tela) : emit('conferir'));
 </script>
 
 <template>
-  <p class="mb-0 text-sm font-medium break-words text-n-slate-12">
+  <p class="mb-0 mt-4 text-sm font-medium break-words text-n-slate-12">
     {{ frase }}
   </p>
   <Button
     data-acao-sem-certeza
     :label="rotulo"
     class="w-full min-h-12 mt-1"
-    blue
+    :class="{ '-outline-offset-1': discreto }"
+    :color="discreto ? 'slate' : 'blue'"
+    :variant="discreto ? 'outline' : 'solid'"
     @click="tocar"
   />
 </template>
