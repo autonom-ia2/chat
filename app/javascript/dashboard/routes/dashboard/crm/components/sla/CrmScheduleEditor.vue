@@ -151,7 +151,7 @@ const onSave = async () => {
 <template>
   <Teleport to="body">
     <div
-      class="fixed inset-0 z-[100] flex items-center justify-center bg-n-alpha-black2 p-6"
+      class="fixed inset-0 ltr:right-[var(--guia-ao-lado,0px)] rtl:left-[var(--guia-ao-lado,0px)] bottom-[var(--guia-embaixo,0px)] z-[100] flex items-center justify-center bg-n-alpha-black2 p-6"
       @click.self="emit('close')"
     >
       <div

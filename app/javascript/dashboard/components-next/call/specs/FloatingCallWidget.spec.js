@@ -243,6 +243,19 @@ describe('FloatingCallWidget keypad', () => {
   );
 });
 
+describe('FloatingCallWidget ao lado do Guia (#4084)', () => {
+  it('termina onde o Guia começa', () => {
+    mocks.activeCall = activeCall(VOICE_CALL_PROVIDERS.WHATSAPP);
+
+    expect(mountWidget().find('.fixed').classes()).toEqual(
+      expect.arrayContaining([
+        'end-[calc(1rem+var(--guia-ao-lado,0px))]',
+        'bottom-[calc(1rem+var(--guia-embaixo,0px))]',
+      ])
+    );
+  });
+});
+
 describe('FloatingCallWidget mute', () => {
   const PROVIDERS = [
     VOICE_CALL_PROVIDERS.TWILIO,

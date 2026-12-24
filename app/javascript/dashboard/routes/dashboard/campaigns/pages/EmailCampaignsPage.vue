@@ -289,7 +289,13 @@ const confirmDestructive = async () => {
               class="!min-h-11 !rounded-xl"
             />
           </router-link>
-          <div v-on-click-outside="() => toggleDialog(false)" class="relative">
+          <div
+            v-on-click-outside="[
+              () => toggleDialog(false),
+              { ignore: ['[data-guia-na-tela]'] },
+            ]"
+            class="relative"
+          >
             <Button
               v-if="canManage"
               data-guia="campaigns-new-email"

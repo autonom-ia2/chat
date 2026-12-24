@@ -60,8 +60,10 @@ const compute = () => {
 
 const onScrollResize = () => compute();
 const noBotaoQueAbre = target => escondido && targetEl?.contains(target);
+// Mexer no Guia (ler os passos) não apaga o "é aqui".
+const noGuia = target => Boolean(target?.closest?.('[data-guia-na-tela]'));
 const onPointerDown = ({ target }) => {
-  if (!noBotaoQueAbre(target)) stop();
+  if (!noBotaoQueAbre(target) && !noGuia(target)) stop();
 };
 // Acionou o botão que abre o menu (mouse, toque ou teclado): o "é aqui" segue
 // para o que aparecer, o item ou o próximo botão do caminho.
