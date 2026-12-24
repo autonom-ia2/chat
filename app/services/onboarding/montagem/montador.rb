@@ -86,13 +86,16 @@ class Onboarding::Montagem::Montador
     antes_do_fim(funil, ficam) if ficam.any?
   end
 
-  # Etapa só sai vazia. Na correção, a que tem cliente ou automação continua no lugar dela, mesmo que o pedido a tire.
+  # Etapa só sai vazia. Na correção, a que tem cliente ou automação continua no lugar dela, mesmo que o pedido a tire:
+  # depois das que vinham antes, ainda que entre outra no começo.
   def com_as_em_uso(novas, antigas)
     ids = novas.pluck('id')
     antigas.each_with_index.with_object(novas.dup) do |(etapa, ordem), lista|
       next if ids.include?(etapa.id) || !em_uso?(etapa)
 
-      lista.insert([ordem, lista.size].min, Onboarding::Montagem::Atual.etapa_de(etapa))
+      vinham_antes = antigas.first(ordem).map(&:id)
+      anterior = lista.rindex { |nova| vinham_antes.include?(nova['id']) }
+      lista.insert(anterior ? anterior + 1 : 0, Onboarding::Montagem::Atual.etapa_de(etapa))
     end
   end
 
