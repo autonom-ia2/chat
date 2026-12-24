@@ -150,6 +150,7 @@ const aoVoltar = evento => {
           <AgenteInterruptor
             v-else
             data-interruptor
+            class="-ms-2"
             :ligado="TRABALHANDO.includes(estado)"
             :texto-ligado="
               TEXTO_LIGADO[estado]

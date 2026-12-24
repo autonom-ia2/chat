@@ -41,6 +41,8 @@ export const useVendaNoPost = ({
   const estado = ref('');
   // Por que não começou: o código do servidor, com 'nao_deu'.
   const motivo = computed(() => sale.value?.request?.error || '');
+  // Já vendia quando este pedido saiu: o que valeu foi a mudança do texto, e não o começo.
+  const jaVendia = ref(false);
   let ultimo = null;
   let relogio = null;
   let fechada = false;
@@ -77,6 +79,7 @@ export const useVendaNoPost = ({
   const retomar = () => {
     parar();
     const pedido = sale.value?.request;
+    jaVendia.value = vende.value;
     estado.value = pedido ? comoEsta(pedido) : '';
     ultimo = estado.value ? { texto: pedido.sells_text, deAntes: true } : null;
     acompanhar();
@@ -115,6 +118,7 @@ export const useVendaNoPost = ({
     if (estado.value === 'indo') return false;
     parar();
     ultimo = { texto, cuidado };
+    jaVendia.value = vende.value;
     const deQuem = alvo().id;
     const pedido = { texto, cuidado, entry: quemEntra.value || undefined };
     estado.value = 'indo';
@@ -227,6 +231,7 @@ export const useVendaNoPost = ({
   return {
     sale,
     vende,
+    jaVendia,
     disponivel,
     atendente,
     quemEntra,

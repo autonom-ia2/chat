@@ -1107,7 +1107,6 @@ const ligando = ref(false);
 const pedindoAviso = ref(false);
 const avisoPronto = ref(false);
 function comecouAVender() {
-  const mudava = Boolean(caminho.value.length);
   passos.value = null;
   guardado.value = null;
   if (doAgente) {
@@ -1116,8 +1115,7 @@ function comecouAVender() {
   }
   irPara('painel');
   avisoPronto.value = false;
-  if (mudava && !avisos.falta) avisarVenda('GUARDOU');
-  else if (!avisos.falta) avisarVenda('COMECOU');
+  if (!avisos.falta) avisarVenda(venda.jaVendia ? 'GUARDOU' : 'COMECOU');
   pedindoAviso.value = avisos.falta;
 }
 const avisarFalhaDaVenda = () => {

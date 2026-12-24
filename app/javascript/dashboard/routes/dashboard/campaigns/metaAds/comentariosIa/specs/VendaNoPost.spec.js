@@ -1023,6 +1023,29 @@ describe('vender na conversa (#4010)', () => {
     );
   });
 
+  it('o post que já respondia começa a vender pelo convite: é começo, e não mudança guardada', async () => {
+    const wrapper = await montar(ligado(venda({ last_text: TEXTO })));
+    await tocar(wrapper, '[data-venda-convite] button');
+    ComentariosIaAPI.vender.mockResolvedValue({ data: ligado(vendendo()) });
+    await tocar(wrapper, '[data-venda-comecar]');
+
+    expect(recado(wrapper).text()).toBe(
+      'Pronto. Ana já está vendendo por aqui.'
+    );
+  });
+
+  it('quem já vende e chega direto no campo também lê que a mudança foi guardada', async () => {
+    rota.query = { venda: '1' };
+    const wrapper = await montar(ligado(vendendo()));
+    await escrever(wrapper, 'Mentoria, R$ 397');
+    ComentariosIaAPI.vender.mockResolvedValue({ data: ligado(vendendo()) });
+    await tocar(wrapper, '[data-venda-comecar]');
+
+    expect(recado(wrapper).text()).toBe(
+      'Guardado. Já vale na próxima conversa.'
+    );
+  });
+
   it('pausado: diz que ela continua no Direct, e dá para tirar e desfazer', async () => {
     const wrapper = await montar(ligado(vendendo(), { care: 'paused' }));
     expect(topo(wrapper)).toContain('Você pausou este post');
