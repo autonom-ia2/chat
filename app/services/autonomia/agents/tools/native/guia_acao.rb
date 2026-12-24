@@ -56,13 +56,22 @@ class Autonomia::Agents::Tools::Native::GuiaAcao < Autonomia::Agents::Tools::Nat
 
     dados = { caminho: objeto('caminho_json'), corpo: objeto('corpo_json'),
               descricao: @params['descricao'].to_s }
-    return tem_volta if conhecida_com_volta?(@params['acao'].to_s, dados)
-
     nao_lidos = ids_nao_lidos(dados)
+    @operador.tentativas.tentar(self.class.slug, @params['acao'].to_s, dados[:caminho], dados[:corpo], nao_lidos) do
+      preparar(dados, nao_lidos)
+    end
+  end
+
+  private
+
+  def preparar(dados, nao_lidos)
+    return tem_volta if conhecida_com_volta?(@params['acao'].to_s, dados)
     return sem_leitura(nao_lidos) if nao_lidos.any?
 
     descricao = @operador.acoes.descrever(@params['acao'].to_s, dados)
-    confirmada(descricao, @operador.propor(nome: @params['acao'].to_s, dados: dados, descricao: descricao))
+    lugar = @operador.propor(nome: @params['acao'].to_s, dados: dados, descricao: descricao)
+    @operador.tentativas.avancou unless lugar[:depois_de]
+    confirmada(descricao, lugar)
   rescue ::Autonomia::Guide::Acoes::CorpoForaDoFormato => e
     # A ação existe; o que falta corrigir é o corpo. A recusa já traz o formato.
     e.message
@@ -71,8 +80,6 @@ class Autonomia::Agents::Tools::Native::GuiaAcao < Autonomia::Agents::Tools::Nat
     # pergunta o que falta em vez de prometer o que não vai acontecer.
     "#{e.message}#{vizinhas}"
   end
-
-  private
 
   # Do caminho e do corpo (#934): `ids` e `*_ids` também apontam registro.
   def ids_nao_lidos(dados) = @operador.nao_lidos(dados[:caminho], dados[:corpo], rota: @params['acao'])

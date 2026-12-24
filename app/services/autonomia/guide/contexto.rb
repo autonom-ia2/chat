@@ -105,11 +105,16 @@ class Autonomia::Guide::Contexto
     return { textos: [], telas: [], documentos: [] } if @pedido_id.blank?
 
     juntas = ::Autonomia::Guide::Pedido.ler_juntas(@pedido_id)
+    # Ela pode ter trazido o que faltava: a mesma tentativa merece ser feita de novo.
+    tentativas.mudou if juntas.any?
     novos = juntas.flat_map { |junta| Array(junta['arquivos']) }.uniq - @arquivos
     @arquivos += novos
     { textos: juntas.map { |junta| junta['texto'].to_s }, telas: juntas.map { |junta| tela_nova(junta['onde']) },
       documentos: ::Autonomia::Guide::Arquivos.new(account: @account).ler(novos) }
   end
+
+  # #4085 — o que já foi tentado neste turno sem avançar.
+  def tentativas = @tentativas ||= ::Autonomia::Guide::Tentativas.new
 
   def administrador?
     @account_user&.role.to_s == 'administrator'

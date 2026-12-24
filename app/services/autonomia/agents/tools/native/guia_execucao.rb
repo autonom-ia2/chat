@@ -58,9 +58,14 @@ class Autonomia::Agents::Tools::Native::GuiaExecucao < Autonomia::Agents::Tools:
 
     acao = @params['acao'].to_s
     dados = { caminho: objeto('caminho_json'), corpo: objeto('corpo_json'), descricao: @params['descricao'].to_s }
-    return sem_volta(acao) unless @operador.acoes.desfazivel?(acao, dados)
-
     nao_lidos = @operador.nao_lidos(dados[:caminho], dados[:corpo], rota: acao)
+    @operador.tentativas.tentar(self.class.slug, acao, dados[:caminho], dados[:corpo], nao_lidos) { fazer(acao, dados, nao_lidos) }
+  end
+
+  private
+
+  def fazer(acao, dados, nao_lidos)
+    return sem_volta(acao) unless @operador.acoes.desfazivel?(acao, dados)
     return sem_leitura(nao_lidos) if nao_lidos.any?
 
     feito(@operador.executar(acao, dados))
@@ -70,8 +75,6 @@ class Autonomia::Agents::Tools::Native::GuiaExecucao < Autonomia::Agents::Tools:
     "#{e.message}#{vizinhas}"
   end
 
-  private
-
   # O retorno da plataforma conta como leitura: o id do que acabou de ser
   # criado pode ser usado no passo seguinte sem ler a conta de novo. A recusa
   # leva o que o formato sabe do campo recusado, e o sucesso avisa do campo que
@@ -79,6 +82,7 @@ class Autonomia::Agents::Tools::Native::GuiaExecucao < Autonomia::Agents::Tools:
   def feito(resultado)
     return ["Não foi feito: #{resultado.mensagem}", resultado.dica].compact.join(' ') unless resultado.ok
 
+    @operador.tentativas.mudou
     corpo = ::Autonomia::Guide::Resumo.new(corpo: resultado.corpo.to_s, teto: TETO).texto
     @operador.lido(corpo) if corpo.start_with?('[', '{')
     ["Feito. A plataforma respondeu: #{corpo}", (" Atenção: #{resultado.aviso}" if resultado.aviso)].join
