@@ -11,7 +11,7 @@ module Crm::MetaAds::ComentariosIa::Venda::Ditos
   TODAS = [REAL, '$', 'US$', '€', '£'].freeze
   GRANDEZAS = %w[mil milhão milhões].freeze
   VALORES = %i[dinheiro porcento vezes].freeze
-  HORAS = %w[h hs hrs hora horas am pm].freeze
+  HORAS = %w[h hs hr hrs hora horas am pm].freeze
   # O número escrito vale como hora, e a hora como número. O dia do mês (Fontes) só vale como número.
   TAMBEM = { numero: :hora, hora: :numero, dia: :numero }.freeze
 
@@ -75,7 +75,7 @@ module Crm::MetaAds::ComentariosIa::Venda::Ditos
   def hora?(pedaco, depois)
     lido = numero(pedaco)
     partes = lido.downcase.tr('h', ':').split(':')
-    so_numeros?(partes) && (partes.many? || [pedaco.split(lido, 2).last, depois.to_s].any? { |unidade| HORAS.include?(unidade.downcase) })
+    so_numeros?(partes) && (partes.many? || [colado(pedaco, lido), palavra(depois)].any? { |unidade| HORAS.include?(unidade) })
   end
 
   # Em "R$ 97 10 aulas", a moeda é só do 97.
@@ -98,8 +98,14 @@ module Crm::MetaAds::ComentariosIa::Venda::Ditos
 
   # "97k" e "97 mil" não são 97.
   def grandeza(pedaco, lido, depois)
-    colada = pedaco.split(lido, 2).last.to_s.chars.take_while { |letra| PEDACOS.letra?(letra) }.join.downcase
-    colada.presence || (depois.downcase if GRANDEZAS.include?(depois&.downcase))
+    colado(pedaco, lido).presence || (depois.downcase if GRANDEZAS.include?(depois&.downcase))
+  end
+
+  # As letras coladas depois do número: "16h😊" é "h".
+  def colado(pedaco, lido) = palavra(pedaco.split(lido, 2).last)
+
+  def palavra(texto)
+    texto.to_s.chars.take_while { |letra| PEDACOS.letra?(letra) }.join.downcase
   end
 
   # O número sem moeda, sozinho: a dona escreveu "Mentoria 497".

@@ -67,7 +67,7 @@ class Crm::MetaAds::ComentariosIa::Venda::LerOTexto
   # Inteiro também no valor: "R$ 97" não vale num texto que só diz "R$ 97 mil". O que não vale fica no texto sem marca.
   def preco_inteiro?(trecho)
     ditos = Crm::MetaAds::ComentariosIa::Venda::Ditos
-    PEDACOS.inteiro?(@texto, trecho) && (ditos.de(trecho) - ditos.de(@texto)).empty?
+    PEDACOS.inteiro?(@texto, trecho) && (ditos.de(trecho) - ditos.autorizam(ditos.de(@texto))).empty?
   end
 
   # O endereço como está no texto: a IA às vezes tira a barra do fim.

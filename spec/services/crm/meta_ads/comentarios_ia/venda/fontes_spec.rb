@@ -20,7 +20,7 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Venda::Fontes do
   it 'o dia de uma data não vale como hora', :aggregate_failures do
     da_agenda = described_class.da_ferramenta({ livre: '2026-12-16T15:00' }.to_json)
     expect(['Tenho dia 16.', 'Tenho 15h.', 'Dia 16/12 às 15:00.'].map { |fala| sai?(fala, da_agenda) }).to all(be(true))
-    erradas = ['Tenho 16h.', 'Tenho 16:00.', 'Tenho às 16 horas.', 'Tenho 16h30.', 'Tenho às 16hrs.']
+    erradas = ['Tenho 16h.', 'Tenho 16:00.', 'Tenho às 16 horas.', 'Tenho 16h30.', 'Tenho 16hr.', 'Tenho 16h😊 amanhã.', 'Às 16 h😊']
     expect(erradas.map { |fala| sai?(fala, da_agenda) }).to all(be(false))
 
     [described_class.do_texto('Turma em 16/12/2026'), described_class.datas({ quando: '16/12/2026 14:30' }.to_json)].each do |lidos|
