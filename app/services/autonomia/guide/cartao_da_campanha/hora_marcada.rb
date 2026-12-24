@@ -42,14 +42,14 @@ class Autonomia::Guide::CartaoDaCampanha::HoraMarcada
   end
 
   # O disparo das campanhas roda a cada 5 minutos, em todos os canais (`config/schedule.yml`). O que vale é o horário
-  # de envio da conta na hora desse disparo, e só nas campanhas que o esperam.
+  # de envio da conta na hora desse disparo, e só nas campanhas que o esperam. Conta da hora do toque: depois de uma queda, a
+  # pessoa pode voltar quando a campanha já saiu, e aí é nil.
   def feita(account)
-    return texto(:feita) unless @marcada['espera_o_horario']
+    disparo = Time.zone.at((Time.zone.parse(@marcada['mandada_as']).to_f / ENTRE_DISPAROS).ceil * ENTRE_DISPAROS)
+    sai = @marcada['espera_o_horario'] ? no_horario(account, disparo) : disparo
+    return if (sai + ENTRE_DISPAROS).past?
 
-    disparo = Time.zone.at((Time.current.to_f / ENTRE_DISPAROS).ceil * ENTRE_DISPAROS)
-    fuso = ::Crm::Timezone::Resolver.new(account: account).zone_or_default
-    abre = ::Autonomia::RitmoDeEnvio::Config.da(account).proximo_horario(disparo, fuso)
-    texto(abre > disparo ? :feita_no_horario : :feita)
+    texto(sai > disparo ? :feita_no_horario : :feita)
   end
 
   # Os dados do pedido com a hora de agora no lugar da que passou, onde quer que ela esteja no corpo.
@@ -58,6 +58,11 @@ class Autonomia::Guide::CartaoDaCampanha::HoraMarcada
   private
 
   def com(descricao) = @acao.merge('descricao' => descricao)
+
+  def no_horario(account, disparo)
+    fuso = ::Crm::Timezone::Resolver.new(account: account).zone_or_default
+    ::Autonomia::RitmoDeEnvio::Config.da(account).proximo_horario(disparo, fuso)
+  end
 
   # Onde a campanha deste pedido está: a que ele muda ou agenda, ou a nova com o mesmo nome, na mesma caixa. A que alguém já
   # cancelou ou que falhou não conta: ela não vai sair.

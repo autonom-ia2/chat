@@ -125,6 +125,15 @@ RSpec.describe 'Guia da Plataforma — campanha confirmada depois da hora marcad
       expect(turno.reload).to have_attributes(acao_estado: 'feita', acao_resultado: em_5_minutos)
     end
 
+    it 'quem volta horas depois lê que foi feito, e não que ainda vai sair', :aggregate_failures do
+      turno = propor('POST campaigns', corpo: da_caixa)
+      mandar_e_cair(turno)
+      travel 5.hours
+
+      expect(tocar(turno, repeticao: true)).to include('mensagem' => I18n.t('autonomia.guide.done', locale: :pt_BR))
+      expect(conta.campaigns.count).to eq(1)
+    end
+
     it 'vale ao mudar a hora de uma campanha que já existe', :aggregate_failures do
       campanha = create(:campaign, account: conta, inbox: sms, title: 'Natal', audience: [{ type: 'Label', id: etiqueta.id }],
                                    scheduled_at: dez_horas + 2.days)

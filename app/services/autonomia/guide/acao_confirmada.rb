@@ -130,11 +130,11 @@ class Autonomia::Guide::AcaoConfirmada
     anotar(::Autonomia::Guide::Turno::ACAO_FALHOU, e.message)
   end
 
-  # Depois de "Mandar agora", quando a campanha começa a sair. Lido do turno: quem conclui pode ser outro processo.
+  # Depois de "Mandar agora", quando a campanha começa a sair; nil se já saiu. Lido do turno: quem conclui pode ser outro processo.
   def a_caminho = (hora.feita(@account) if turno && hora.mandou_agora?)
 
   def conferir
-    return anotar(::Autonomia::Guide::Turno::ACAO_FEITA, a_caminho) if turno && hora.gravada?(@account)
+    return anotar(::Autonomia::Guide::Turno::ACAO_FEITA, a_caminho || traduzir('done')) if turno && hora.gravada?(@account)
 
     case conferencia.estado
     when ::Autonomia::Guide::Turno::ACAO_FEITA then anotar(::Autonomia::Guide::Turno::ACAO_FEITA, traduzir('done'))
