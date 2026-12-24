@@ -171,7 +171,9 @@ RSpec.describe Carteira::CorteDoHistorico, :aggregate_failures do
       travel 1.minute
       Waha::ContactChatId.store!(contato.reload, '123@lid')
       allow(Waha::Ligacoes::LinhaDoHibrido).to receive(:telefone).with(inbox, '123@lid').and_return('5511987654321')
+      leu_antes = Contact.find(contato.id)
       expect(consultar).to eq('seguros')
+      leu_antes.update!(additional_attributes: leu_antes.additional_attributes.merge('city' => 'Recife'))
       disse('pelo código')
       travel 1.minute
       ['5511987654321@c.us', '123@lid'].each { |endereco| Waha::ContactChatId.store!(contato.reload, endereco) }

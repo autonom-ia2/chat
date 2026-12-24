@@ -78,8 +78,8 @@ class Carteira::NumeroDaConversa
       contact.additional_attributes = atributos.merge(novas) if novas.any?
     end
 
-    # O vínculo que passa para uma ficha com outro WhatsApp ou outro e-mail; a que não tem um deles fica com o que veio. Numa instrução só,
-    # no banco: não é mudança da ficha, e a junção (ContactMergeAction) a relê, travada, antes de gravar.
+    # O vínculo que passa para uma ficha com outro WhatsApp ou outro e-mail; a que não tem um deles fica com o que veio. Direto no banco:
+    # não é mudança da ficha, e a junção (ContactMergeAction) a relê antes de gravar.
     def marcar_mudanca_de_ficha(contact_inbox)
       ficha = Contact.where(id: contact_inbox.contact_id)
       atributos, email = Contact.where(id: contact_inbox.contact_id_in_database).pick(:custom_attributes, :email)
@@ -92,10 +92,11 @@ class Carteira::NumeroDaConversa
       )
     end
 
-    # Os atributos a gravar, com a troca mais nova: quem leu a ficha antes dela gravaria sem a marca (TelefoneDeclarado.preservar).
+    # Os atributos a gravar, com a troca mais nova: quem leu a ficha antes dela gravaria sem a marca (TelefoneDeclarado.preservar). Na
+    # mesma troca vale o que está no banco, que `mesma_pessoa!` pode ter mudado.
     def manter_troca(atributos, guardados)
       [[TROCOU_EM, DE_ANTES], [EMAIL_TROCOU_EM], [EMAIL_ENTROU_EM]].reduce(atributos) do |mantidos, marcas|
-        ultima = [atributos, guardados].select { |dados| dados[marcas.first] }.max_by { |dados| dados[marcas.first].to_f }
+        ultima = [guardados, atributos].select { |dados| dados[marcas.first] }.max_by { |dados| dados[marcas.first].to_f }
         ultima ? mantidos.merge(ultima.slice(*marcas)) : mantidos
       end
     end
@@ -127,12 +128,13 @@ class Carteira::NumeroDaConversa
       da_troca(atributos, guardados, agora)
     end
 
+    # Com a linha travada, a troca que entra ao mesmo tempo não se perde.
     def whatsapp_da_outra_ficha(atributos, contact, ficha)
       antes = Waha::ContactChatId.todos(atributos)
       agora = Waha::ContactChatId.todos(contact&.custom_attributes).first
       return {} if antes.empty? || agora.nil? || antes.include?(agora)
 
-      da_troca(ficha.pick(:additional_attributes).to_h, antes, agora)
+      da_troca(ficha.lock.pick(:additional_attributes).to_h, antes, agora)
     end
 
     # Só mudar de maiúsculas não é troca.
