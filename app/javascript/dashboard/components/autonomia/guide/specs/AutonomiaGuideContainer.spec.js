@@ -2209,6 +2209,46 @@ describe('AutonomiaGuideContainer — nunca no escuro', () => {
     expect(conversa.scrollTop).toBe(784);
   });
 
+  it('com outra pergunta na fila, a resposta pronta não sai de vista', async () => {
+    AutonomiaGuideAPI.chat
+      .mockResolvedValueOnce({ data: { id: 'pedido-1', status: 'pending' } })
+      .mockResolvedValueOnce({ data: { id: 'pedido-2', status: 'pending' } });
+    AutonomiaGuideAPI.resposta.mockImplementation(id =>
+      Promise.resolve({
+        data:
+          id === 'pedido-1'
+            ? { status: 'done', available: true, text: 'Resposta longa.' }
+            : { status: 'pending' },
+      })
+    );
+    wrapper = mountGuide();
+    await perguntar(wrapper, 'quantos contatos tenho?');
+    await perguntar(wrapper, 'e quantos funis?');
+
+    const conversa = wrapper.find('[role="log"]').element;
+    Object.defineProperties(conversa, {
+      scrollHeight: { value: 3000 },
+      clientHeight: { value: 500 },
+    });
+    conversa.scrollTop = 400;
+    // A resposta entra no lugar do cartão de espera (800); o próximo cartão de
+    // espera vai para depois dela.
+    const medida = vi
+      .spyOn(Element.prototype, 'getBoundingClientRect')
+      .mockImplementation(function medir() {
+        if (this === conversa) return { top: 0 };
+        const depoisDaResposta =
+          this.matches('[data-ao-vivo]') &&
+          conversa.querySelector('[data-fala-do-guia]');
+        return { top: (depoisDaResposta ? 2800 : 800) - conversa.scrollTop };
+      });
+    await esperarUmaBusca();
+    await flushPromises();
+    medida.mockRestore();
+
+    expect(conversa.scrollTop).toBe(400);
+  });
+
   it('Guia fora do ar fica escrito na conversa, com o Tentar de novo', async () => {
     pedidoAberto();
     AutonomiaGuideAPI.resposta.mockResolvedValue({

@@ -353,9 +353,11 @@ watch([scrollSignal, () => messages.length], (_, [, antes]) => {
   const nova = messages.reduce((a, b) => (b.id > a.id ? b : a), { id: 0 });
   const falouAgora =
     messages.length === antes + 1 && nova.message_type === 'assistant';
-  if (!falouAgora) aoFim();
   // Pelo id: o `reduce` da store entrega outro embrulho do mesmo item.
-  else if (nova.id === messages[messages.length - 1].id) acompanharResposta();
+  const ehAUltima = nova.id === messages[messages.length - 1]?.id;
+  if (!falouAgora) aoFim();
+  // Com outra pergunta já em curso, a pessoa ainda vai ler esta.
+  else if (ehAUltima && !ocupado.value) acompanharResposta();
   else manterResposta();
 });
 watch(ocupado, trabalhando => {
