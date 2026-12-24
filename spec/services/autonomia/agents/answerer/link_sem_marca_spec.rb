@@ -53,6 +53,45 @@ RSpec.describe Autonomia::Agents::Answerer::LinkSemMarca do
     expect(described_class.limpar('Nota [b](https://b.com/y?utm_source=openai) fim', sem_citacao: true)).to eq('Nota https://b.com/y fim')
   end
 
+  # #4184: na resposta sobre o seguro sai só o que a busca na internet trouxe.
+  it 'com `:da_busca`, some a citação da busca e fica o link da apólice, da base ou da instrução', :aggregate_failures do
+    socorro = "Ligue agora para o SAMU no 192. ([gov.br](https://www.gov.br/samu-192/?utm_source=openai))\n\nO seguro cobre terceiros."
+    vistoria = 'Agende a vistoria ([seguradora](https://seguradora.exemplo/vistoria)). Leve o documento.'
+
+    expect(described_class.limpar(socorro, sem_citacao: :da_busca)).to eq("Ligue agora para o SAMU no 192.\n\nO seguro cobre terceiros.")
+    expect(described_class.limpar('Ligue 192 ([gov.br](https://www.gov.br/samu?a=1&utm_source=openai)).', sem_citacao: :da_busca)).to eq('Ligue 192.')
+    expect(described_class.limpar(vistoria, sem_citacao: :da_busca)).to eq('Agende a vistoria https://seguradora.exemplo/vistoria. Leve o documento.')
+    expect(described_class.limpar('Acesse https://seguradora.exemplo/sinistro.', sem_citacao: :da_busca))
+      .to eq('Acesse https://seguradora.exemplo/sinistro.')
+  end
+
+  it 'com `:da_busca`, a citação sozinha na linha some com a linha, e fica quando é ela a resposta', :aggregate_failures do
+    citacao = '([gov.br](https://www.gov.br/samu?utm_source=openai))'
+    limpo = ->(texto) { described_class.limpar(texto, sem_citacao: :da_busca) }
+
+    expect(limpo.call("Ligue 192.\n#{citacao}")).to eq('Ligue 192.')
+    expect(limpo.call("Ligue 192.\n\n#{citacao}\n\nO seguro cobre terceiros.")).to eq("Ligue 192.\n\nO seguro cobre terceiros.")
+    expect(limpo.call("#{citacao}\n\nLigue 192.")).to eq('Ligue 192.')
+    expect(limpo.call("O site é este:\n#{citacao}")).to eq("O site é este:\nhttps://www.gov.br/samu")
+    expect(limpo.call(citacao)).to eq('https://www.gov.br/samu')
+    expect(limpo.call("O site é este:\r\n#{citacao}\r\n")).to eq("O site é este:\r\nhttps://www.gov.br/samu\r\n")
+    expect(limpo.call("Ligue 192.\n- #{citacao}")).to eq('Ligue 192.')
+    expect(limpo.call("*Site para acionar:*\n#{citacao}")).to eq("*Site para acionar:*\nhttps://www.gov.br/samu")
+    expect(limpo.call("*Site para acionar:* #{citacao}")).to eq("*Site para acionar:*\nhttps://www.gov.br/samu")
+    expect(limpo.call("O site:\n- #{citacao}\n\nQuer ajuda?")).to eq("O site:\n- https://www.gov.br/samu\n\nQuer ajuda?")
+  end
+
+  it 'com `:da_busca`, a lista de endereços que a frase anuncia fica inteira, e a que ninguém anunciou sai inteira', :aggregate_failures do
+    um = '([a.com](https://a.com/x?utm_source=openai))'
+    dois = '([b.com](https://b.com/y?utm_source=openai))'
+    limpo = ->(texto) { described_class.limpar(texto, sem_citacao: :da_busca) }
+
+    expect(limpo.call("Os sites:\n- #{um}\n- #{dois}\n\nQuer ajuda?")).to eq("Os sites:\n- https://a.com/x\n- https://b.com/y\n\nQuer ajuda?")
+    expect(limpo.call("Os sites:\n1. #{um}.\n2. #{dois}.")).to eq("Os sites:\n1. https://a.com/x.\n2. https://b.com/y.")
+    expect(limpo.call("Os sites:\n1. #{um}\n2) #{dois}")).to eq("Os sites:\n1. https://a.com/x\n2) https://b.com/y")
+    expect(limpo.call("Ligue 192.\n1. #{um}\n2. #{dois}\n\nQuer ajuda?")).to eq("Ligue 192.\n\nQuer ajuda?")
+  end
+
   it 'com sem_citacao, a citação que a frase anuncia com dois-pontos vira o link na linha de baixo', :aggregate_failures do
     anunciada = 'Está na central de ajuda da Justos: ([justos.com.br](https://www.justos.com.br/x?utm_source=openai))'
 

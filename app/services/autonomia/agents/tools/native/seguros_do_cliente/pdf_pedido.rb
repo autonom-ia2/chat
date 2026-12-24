@@ -52,7 +52,7 @@ module Autonomia::Agents::Tools::Native::SegurosDoCliente::PdfPedido
   end
 
   def deste_seguro(texto, apolice)
-    bem = Carteira::BemSemPlaca.new(apolice).texto
+    bem = Carteira::BemSemPlaca.new(apolice).texto&.truncate(Carteira::SegurosParaOAgente::BEM_MAXIMO)
     format(texto, bem: (" (#{bem})" if bem))
   end
 end
