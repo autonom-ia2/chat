@@ -23,8 +23,11 @@ const janela = shallowRef(null);
 const naFrente = shallowRef(null);
 const temJanela = ref(false);
 const algoNaFrente = computed(() => temJanela.value || Boolean(naFrente.value));
-// Gaveta (ou janela antiga), que tem os botões no rodapé; a janela nativa fica no meio da tela.
 const gavetaAberta = computed(() => temJanela.value && !naFrente.value);
+// A janela nativa e a antiga ficam no meio da tela; a gaveta vai até o pé, com os botões no rodapé.
+const JANELA_ANTIGA = '.modal-mask:not(.right-aligned)';
+const temJanelaAntiga = ref(false);
+const noMeio = computed(() => Boolean(naFrente.value) || temJanelaAntiga.value);
 let abertas = [];
 
 const aVista = el => el.getClientRects().length > 0;
@@ -34,13 +37,22 @@ const ler = () => {
   const dialogos = document.querySelectorAll(DA_PAGINA);
   janela.value = dialogos[dialogos.length - 1] || null;
   const agora = [...document.querySelectorAll('dialog[open]')];
+  const novas = agora.filter(el => !abertas.includes(el));
+  // Já estavam abertas antes de alguém olhar: a de cima é a única que o toque alcança.
+  const deCima =
+    novas.length > 1 &&
+    document.elementFromPoint?.(0, 0)?.closest('dialog[open]');
   abertas = [
     ...abertas.filter(el => agora.includes(el)),
-    ...agora.filter(el => !abertas.includes(el)),
+    ...novas.filter(el => el !== deCima),
+    ...novas.filter(el => el === deCima),
   ];
   naFrente.value = abertas.at(-1) || null;
   temJanela.value =
     dialogos.length > 0 || [...document.querySelectorAll(OUTRAS)].some(aVista);
+  temJanelaAntiga.value = [...document.querySelectorAll(JANELA_ANTIGA)].some(
+    aVista
+  );
 };
 
 // Uma leitura por quadro, só enquanto alguém precisa: o Guia na tela ou uma ligação.
@@ -73,6 +85,7 @@ const parar = () => {
   janela.value = null;
   naFrente.value = null;
   temJanela.value = false;
+  temJanelaAntiga.value = false;
 };
 
 export const useObservarJanelas = ativo => {
@@ -99,5 +112,6 @@ export const useJanelaAberta = () => ({
   naFrente,
   algoNaFrente,
   gavetaAberta,
+  noMeio,
   temJanela: readonly(temJanela),
 });

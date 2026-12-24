@@ -126,15 +126,24 @@ const statusColorClass = computed(() =>
 const channelIcon = computed(() =>
   isWhatsapp.value ? 'i-ri-whatsapp-fill' : 'i-ph-phone-bold'
 );
+
+const mostraIrParaConversa = computed(
+  () => Boolean(props.call?.conversationId) && !props.hideConversationLink
+);
 </script>
 
 <template>
   <div
     class="flex flex-col gap-1 pt-4 bg-n-call-widget rounded-2xl shadow-xl outline outline-1 outline-n-call-widget-border backdrop-blur-md"
-    :class="call?.conversationId ? 'pb-2' : 'pb-4'"
+    :class="mostraIrParaConversa ? 'pb-2' : 'pb-4'"
   >
     <!-- Top section: status badge + location/inbox + duration -->
-    <div class="flex flex-col gap-3 pb-3 border-b border-n-call-widget-border">
+    <div
+      class="flex flex-col gap-3"
+      :class="
+        !hideConversationLink && 'pb-3 border-b border-n-call-widget-border'
+      "
+    >
       <div class="flex items-center gap-2 px-4">
         <!-- Ongoing: status badge on left -->
         <div v-if="isOngoing" class="flex items-center gap-1.5 shrink-0">
@@ -306,7 +315,7 @@ const channelIcon = computed(() =>
 
     <!-- Footer: go to conversation thread -->
     <NextButton
-      v-if="call?.conversationId && !hideConversationLink"
+      v-if="mostraIrParaConversa"
       slate
       ghost
       trailing-icon

@@ -25,7 +25,7 @@ import countriesList from 'shared/constants/countries.js';
 
 const RINGTONE_URL = '/audio/dashboard/ringtone.mp3';
 
-const { algoNaFrente, gavetaAberta, naFrente } = useJanelaAberta();
+const { algoNaFrente, gavetaAberta, noMeio } = useJanelaAberta();
 const route = useRoute();
 const router = useRouter();
 const store = useStore();
@@ -219,7 +219,8 @@ const handleJoinCall = async call => {
     callSid: call.callSid,
   });
 
-  if (result && conversation && !escrevendo) {
+  // Vale também o que a pessoa abriu enquanto a ligação conectava.
+  if (result && conversation && !escrevendo && !algoNaFrente.value) {
     router.push({
       name: 'inbox_conversation',
       params: { conversation_id: call.conversationId },
@@ -282,12 +283,12 @@ watch(
 onBeforeUnmount(stopRingtone);
 
 // #4168: o cartão não tapa os botões do que está aberto. Na gaveta eles ficam no rodapé (mais alto no celular); a
-// janela nativa fica no meio da tela, ou no pé dela no celular.
+// janela, no meio da tela, também os tem embaixo: o cartão vai para o alto.
 const lugar = computed(() => {
+  if (noMeio.value)
+    return 'top-24 md:top-4 [@media(max-height:31rem)]:has-[#voice-call-keypad]:!top-auto';
   if (gavetaAberta.value)
     return 'bottom-[calc(6rem+var(--guia-embaixo,0px))] max-sm:bottom-[calc(7.5rem+var(--guia-embaixo,0px))]';
-  if (naFrente.value)
-    return 'max-md:top-24 md:bottom-[calc(1rem+var(--guia-embaixo,0px))] [@media(max-height:31rem)]:has-[#voice-call-keypad]:!top-auto';
   return 'bottom-[calc(1rem+var(--guia-embaixo,0px))]';
 });
 </script>

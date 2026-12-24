@@ -84,14 +84,27 @@ const LIMITE_DO_TOQUE_MS = 3 * 60 * 1000;
 
 const ligacoes = useLigacoesWahaStore();
 const escuta = useEscutaStore();
-const { algoNaFrente, gavetaAberta, naFrente } = useJanelaAberta();
+const { algoNaFrente, gavetaAberta, noMeio } = useJanelaAberta();
 const { t } = useI18n();
 const route = useRoute();
 const router = useRouter();
 const store = useStore();
-const { width } = useWindowSize();
+const { width, height } = useWindowSize();
 
 const celular = computed(() => width.value < 768);
+const TELA_BAIXA = 496;
+
+// No celular, em ligação, o cartão grande esconderia o que a pessoa escreve na gaveta ou janela (#4168): ele vira a
+// barra fina sozinho e volta ao tamanho dele quando ela fechar. Quem toca em "Abrir" fica com ele aberto.
+const abertaPelaPessoa = ref(null);
+const encolhe = computed(
+  () => algoNaFrente.value && (celular.value || height.value <= TELA_BAIXA)
+);
+watch(encolhe, () => {
+  abertaPelaPessoa.value = null;
+});
+const pequena = ligacao =>
+  ligacao.pequeno || (encolhe.value && abertaPelaPessoa.value !== ligacao.id);
 const contaId = computed(() => store.getters.getCurrentAccountId);
 
 // O relógio dos cartões em ligação.
@@ -269,6 +282,10 @@ watch(
 );
 
 const mudar = (ligacao, mudancas) => ligacoes.mudar(ligacao.id, mudancas);
+const tamanho = (ligacao, pequeno) => {
+  abertaPelaPessoa.value = pequeno ? null : ligacao.id;
+  mudar(ligacao, { pequeno });
+};
 const aindaEm = (ligacao, estado) =>
   ligacoes.ligacoes.find(l => l.id === ligacao.id)?.estado === estado;
 // A resposta HTTP ainda vale: o aviso do motor não chegou antes e pôs o cartão onde ele deve estar (#3512).
@@ -949,18 +966,18 @@ const lugar = computed(() => {
   if (!celular.value)
     return [
       'ltr:right-[calc(1rem+var(--guia-ao-lado,0px))] rtl:right-4 w-[400px] max-w-[calc(100vw-2rem-var(--guia-ao-lado,0px))]',
-      // A janela nativa fica no meio da tela: no pé, o cartão não tapa os botões dela (#4168).
-      naFrente.value ? 'bottom-4' : 'bottom-36',
-      !emCurso && NO_PE_DA_TELA_BAIXA,
+      // A janela fica no meio da tela, com os botões embaixo: no alto, o cartão não os tapa (#4168).
+      noMeio.value ? 'top-4' : 'bottom-36',
+      !emCurso && !noMeio.value && NO_PE_DA_TELA_BAIXA,
     ];
   // Com uma gaveta aberta, o que ela pergunta fica no alto e os botões no rodapé: o cartão fica entre os dois (#4168).
-  if (gavetaAberta.value)
+  if (gavetaAberta.value && !noMeio.value)
     return [
       'inset-x-3 bottom-[calc(7.5rem+var(--guia-embaixo,0px))]',
       !emCurso && NO_PE_DA_TELA_BAIXA,
     ];
   if (emCurso) return 'inset-x-3 top-24';
-  return naFrente.value
+  return noMeio.value
     ? 'inset-x-3 top-3'
     : 'inset-x-3 bottom-[calc(0.75rem+var(--guia-embaixo,0px))]';
 });
@@ -992,7 +1009,7 @@ const lugar = computed(() => {
           :colega="ligacao.colega"
           :conversa-id="ligacao.conversationDisplayId"
           :progresso-reconexao="ligacao.progresso"
-          :pequeno="ligacao.pequeno"
+          :pequeno="pequena(ligacao)"
           :em-outra-ligacao-com="emOutraLigacaoCom(ligacao)"
           :fone-trocado="ligacao.foneTrocado"
           :na-conversa="naConversa(ligacao)"
@@ -1033,8 +1050,8 @@ const lugar = computed(() => {
           @fechar="ligacoes.remover(ligacao.id)"
           @escrever="escrever(ligacao)"
           @ir-para-conversa="irParaConversa(ligacao)"
-          @diminuir="mudar(ligacao, { pequeno: true })"
-          @aumentar="mudar(ligacao, { pequeno: false })"
+          @diminuir="tamanho(ligacao, true)"
+          @aumentar="tamanho(ligacao, false)"
           @espera="esperar(ligacao)"
           @retomar="voltarParaOCliente(ligacao)"
           @lista="aberta => lista(ligacao, aberta)"

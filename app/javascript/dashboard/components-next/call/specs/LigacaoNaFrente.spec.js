@@ -115,6 +115,57 @@ describe('LigacaoNaFrente', () => {
     expect(naTela('[data-atender]').closest('dialog')).toBe(daPrimeira);
   });
 
+  it('com duas já abertas quando a ligação chega, entra na de cima', async () => {
+    mocks.chamadas.hasIncomingCall = false;
+    const primeira = janela();
+    const segunda = janela();
+    segunda.vm.open();
+    primeira.vm.open();
+    await quadro();
+    const [daPrimeira] = document.querySelectorAll('dialog');
+    document.elementFromPoint = () => daPrimeira;
+
+    mocks.chamadas.hasIncomingCall = true;
+    await quadro();
+    expect(naTela('[data-atender]').closest('dialog')).toBe(daPrimeira);
+    delete document.elementFromPoint;
+  });
+
+  it.each([
+    ['no celular, o teclado desce quando toca, e o texto fica', true],
+    ['no computador, quem escreve continua no campo', false],
+  ])('%s', async (_, deToque) => {
+    const matchMedia = window.matchMedia;
+    window.matchMedia = () => ({ matches: deToque });
+    mocks.chamadas.hasIncomingCall = false;
+    const campo = document.createElement('textarea');
+    campo.value = 'meio escrito';
+    document.body.append(campo);
+    await quadro();
+    campo.focus();
+
+    mocks.chamadas.hasIncomingCall = true;
+    await quadro();
+    expect(document.activeElement === campo).toBe(!deToque);
+    expect(campo.value).toBe('meio escrito');
+    window.matchMedia = matchMedia;
+  });
+
+  it('a janela antiga fica no meio da tela; a gaveta, não', async () => {
+    const { noMeio } = useJanelaAberta();
+    const antiga = document.createElement('div');
+    antiga.className = 'modal-mask right-aligned';
+    document.body.append(antiga);
+    await quadro();
+    expect(noMeio.value).toBe(false);
+
+    antiga.remove();
+    antiga.className = 'modal-mask';
+    document.body.append(antiga);
+    await quadro();
+    expect(noMeio.value).toBe(true);
+  });
+
   it('tocar no cartão não fecha a janela; tocar fora fecha', async () => {
     const dialogo = janela();
     dialogo.vm.open();
@@ -148,6 +199,24 @@ describe('LigacaoNaFrente', () => {
     expect(teclar(naTela('[data-atender]'))).toBe(fechar);
     expect(teclar(fechar, true)).toBe(naTela('[data-atender]'));
     expect(teclar(naTela('[data-atender]'), true)).toBe(naTela('#campo'));
+  });
+
+  it('com o filtro aberto, que não prende o Tab, o foco sai do cartão sozinho', async () => {
+    const filtro = document.createElement('div');
+    filtro.setAttribute('data-janela-de-filtro', '');
+    document.body.append(filtro);
+    await quadro();
+    expect(useJanelaAberta().gavetaAberta.value).toBe(true);
+
+    const tab = new KeyboardEvent('keydown', {
+      key: 'Tab',
+      bubbles: true,
+      cancelable: true,
+    });
+    naTela('[data-atender]').focus();
+    naTela('[data-atender]').dispatchEvent(tab);
+    expect(tab.defaultPrevented).toBe(false);
+    filtro.remove();
   });
 
   it('avisa os cartões que há uma gaveta aberta, e só enquanto houver ligação', async () => {

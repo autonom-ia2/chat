@@ -21,6 +21,8 @@ export const useTecladoDaLigacao = (raiz, gavetaAberta) => {
     if (!cartao.length) return;
     const gaveta = gavetaDaFrente();
     const daGaveta = focaveisDe(gaveta);
+    // O filtro aberto não prende o Tab: ali ele segue sozinho.
+    if (!daGaveta.length) return;
     const atual = document.activeElement;
     const irPara = el => {
       evento.preventDefault();

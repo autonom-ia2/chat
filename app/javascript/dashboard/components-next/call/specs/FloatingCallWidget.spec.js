@@ -7,7 +7,7 @@ import CallCard from '../CallCard.vue';
 const mocks = vi.hoisted(() => ({
   gavetaAberta: null,
   algoNaFrente: null,
-  naFrente: null,
+  noMeio: null,
   incomingCalls: [],
   joinCall: vi.fn(),
   push: vi.fn(),
@@ -50,7 +50,7 @@ vi.mock('dashboard/composables/useJanelaAberta', async () => {
   const { ref: createRef } = await import('vue');
   mocks.gavetaAberta = createRef(false);
   mocks.algoNaFrente = createRef(false);
-  mocks.naFrente = createRef(null);
+  mocks.noMeio = createRef(false);
   return { useJanelaAberta: () => mocks };
 });
 
@@ -294,6 +294,25 @@ describe('FloatingCallWidget com uma gaveta aberta (#4168)', () => {
       mocks.algoNaFrente.value = false;
     }
   );
+
+  it('o que a pessoa abre enquanto a ligação conecta também fica', async () => {
+    vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue();
+    mocks.activeCall = null;
+    mocks.incomingCalls = [
+      { ...activeCall(VOICE_CALL_PROVIDERS.WHATSAPP), isActive: false },
+    ];
+    mocks.joinCall.mockImplementation(async () => {
+      mocks.algoNaFrente.value = true;
+      return { callId: 1 };
+    });
+
+    mountWidget().findComponent(CallCard).vm.$emit('accept');
+    await flushPromises();
+    expect(mocks.push).not.toHaveBeenCalled();
+
+    mocks.incomingCalls = [];
+    mocks.algoNaFrente.value = false;
+  });
 
   it('sem "Ir para a conversa", que apagaria o que a pessoa escreve', async () => {
     mocks.activeCall = activeCall(VOICE_CALL_PROVIDERS.WHATSAPP);

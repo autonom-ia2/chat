@@ -1,5 +1,5 @@
 <script setup>
-import { computed, defineAsyncComponent, useTemplateRef } from 'vue';
+import { computed, defineAsyncComponent, useTemplateRef, watch } from 'vue';
 import { useMapGetter } from 'dashboard/composables/store';
 import {
   useJanelaAberta,
@@ -8,6 +8,8 @@ import {
 import { useCallsStore } from 'dashboard/stores/calls';
 import { useLigacoesWahaStore } from 'dashboard/stores/ligacoesWaha';
 import { useTecladoDaLigacao } from './useTecladoDaLigacao';
+import { estaEscrevendo } from './estaEscrevendo';
+import { ESTADOS } from './waha/estados';
 import JanelaDaLigacaoWaha from './waha/JanelaDaLigacaoWaha.vue';
 
 const FloatingCallWidget = defineAsyncComponent(
@@ -29,6 +31,22 @@ const raiz = useTemplateRef('raiz');
 useTecladoDaLigacao(raiz, gavetaAberta);
 useObservarJanelas(
   computed(() => naFlutuante.value || ligacoesWaha.ligacoes.length > 0)
+);
+
+// No celular, o teclado cobre a página e esconderia "Atender": quando começa a tocar, ele desce e o texto fica no campo
+// (#4168). Depois dos cartões, que olham quem está escrevendo para não levar o foco.
+const tocando = computed(
+  () =>
+    chamadas.hasIncomingCall ||
+    ligacoesWaha.ligacoes.some(({ estado }) => estado === ESTADOS.TOCANDO)
+);
+watch(
+  tocando,
+  sim => {
+    const deToque = window.matchMedia?.('(pointer: coarse)').matches;
+    if (sim && deToque && estaEscrevendo()) document.activeElement.blur();
+  },
+  { flush: 'post' }
 );
 </script>
 

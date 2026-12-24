@@ -9,6 +9,7 @@ import Avatar from 'dashboard/components-next/avatar/Avatar.vue';
 import NextButton from 'dashboard/components-next/button/Button.vue';
 import Icon from 'dashboard/components-next/icon/Icon.vue';
 import Spinner from 'dashboard/components-next/spinner/Spinner.vue';
+import { estaEscrevendo } from '../estaEscrevendo';
 import EscolherColega from './EscolherColega.vue';
 import {
   ESTADOS,
@@ -700,12 +701,11 @@ const TONS = {
 
 // Quando começa a tocar, o foco vai para "Atender" (teclado e leitor de tela). Quem está escrevendo continua no campo
 // (#4168): com o foco no botão, a barra de espaço atenderia sem querer.
-const ESCREVENDO = 'input, textarea, [contenteditable="true"]';
 const atender = ref(null);
 watch(
   tocando,
   agora => {
-    if (!agora || document.activeElement?.matches(ESCREVENDO)) return;
+    if (!agora || estaEscrevendo()) return;
     nextTick(() => atender.value?.$el?.focus?.());
   },
   { immediate: true }
@@ -756,7 +756,7 @@ const BOTAO = 'flex-1 !h-11';
       slate
       faded
       sm
-      class="!h-10"
+      class="!h-11"
       @click="emit('aumentar')"
     />
     <NextButton
@@ -765,7 +765,7 @@ const BOTAO = 'flex-1 !h-11';
       ruby
       faded
       sm
-      class="!h-10 ms-1"
+      class="!h-11 ms-1"
       @click="emit('encerrar')"
     />
   </div>
