@@ -194,6 +194,8 @@ RSpec.describe 'Bateria do Guia: teto, partes e placar' do
   describe BateriaDoGuia::Prova, :bateria_guia do
     let(:c) { conta_corretora! }
 
+    around { |example| with_modified_env(CRM_KANBAN_ENABLED: 'true') { example.run } }
+
     it 'acha a mudança que ninguém pediu e deixa passar a pedida' do
       antes = described_class.retrato(c.conta)
       expect(described_class.fora_do_pedido(antes, described_class.retrato(c.conta), [])).to be_empty
