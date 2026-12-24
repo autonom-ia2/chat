@@ -29,6 +29,15 @@ class Autonomia::Guide::AcessoDoTurno
 
   def self.de(account, user) = new(account.account_users.find_by(user_id: user.id))
 
+  # A marca do turno do aviso que traz o custo da conta, ou do resumo que o repete (#4085): quem deixa de ver os custos deixa de
+  # ver o valor na conversa. {} nos outros avisos, que não têm marca.
+  def self.marca_do_aviso(aviso)
+    chaves = [aviso.chave, *::Autonomia::Guide::Aviso.where(id: Array(aviso.sinal['avisos'])).pluck(:chave)]
+    return {} unless chaves.any? { |chave| chave.start_with?(AVISO_DO_GASTO) }
+
+    { CHAVE => { 'permissoes' => ['financial_view'], 'caixas' => [], 'times' => [] } }
+  end
+
   # O que gravar no turno que está sendo respondido.
   def marca
     return {} if @hoje.nil?

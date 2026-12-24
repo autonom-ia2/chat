@@ -227,10 +227,15 @@ class Autonomia::Guide::Entrega
   def na_conversa!(aviso)
     conversa = Autonomia::Guide::Conversa.de(@account, aviso.user).recentes.first ||
                Autonomia::Guide::Conversa.create!(account: @account, user: aviso.user,
-                                                  titulo: Autonomia::Guide::Conversa.titulo_para(aviso.texto))
+                                                  titulo: Autonomia::Guide::Conversa.titulo_para(titulo_de(aviso)))
     aviso.transaction { aviso.update!(turno: Autonomia::Guide::Turno.do_aviso(conversa, aviso)) }
     ActionCableBroadcastJob.perform_later([aviso.user.pubsub_token], EVENTO,
                                           { account_id: @account.id, id: aviso.id, gravidade: aviso.gravidade })
+  end
+
+  # O título fica na lista de conversas: o do aviso com o custo da conta é a pergunta dele, sem o valor (#4085).
+  def titulo_de(aviso)
+    Autonomia::Guide::AcessoDoTurno.marca_do_aviso(aviso).empty? ? aviso.texto : aviso.texto.lines.last
   end
 
   def notificar!(aviso)

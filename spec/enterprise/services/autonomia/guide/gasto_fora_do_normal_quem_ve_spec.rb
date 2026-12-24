@@ -12,6 +12,8 @@ RSpec.describe Autonomia::Guide::GastoForaDoNormal do
     end
   end
 
+  def na_tela(user) = Autonomia::Guide::Conversa.de(account, user).sole.para_tela
+
   it 'chega à função com financial_view, e não à de integrações nem ao agente comum', :aggregate_failures do
     allow(Crm::Ai::ExchangeRate).to receive(:current).and_return({ rate: 5.0 })
     create(:integrations_hook, account: account, app_id: 'crm_kanban_ai', hook_type: :account, settings: { 'api_key' => 'chave-de-teste' },
@@ -27,8 +29,11 @@ RSpec.describe Autonomia::Guide::GastoForaDoNormal do
     aviso = Autonomia::Guide::Aviso.where(account: account).sole
     expect(aviso.user_id).to eq(quem_ve.id)
     expect(Autonomia::Guide::AcessoDoTurno.de(account, quem_ve).recebe_aviso?(aviso.id)).to be(true)
+    expect(na_tela(quem_ve)['turnos'].pluck('resposta').join).to include('45,00')
+    expect(na_tela(quem_ve)['titulo']).not_to include('45,00')
 
     account.account_users.find_by!(user: quem_ve).update!(custom_role: integracoes)
     expect(Autonomia::Guide::AcessoDoTurno.de(account, quem_ve).recebe_aviso?(aviso.id)).to be(false)
+    expect(na_tela(quem_ve)['turnos']).to be_empty
   end
 end
