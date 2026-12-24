@@ -17,6 +17,11 @@ const props = defineProps({
     type: String,
     default: 'campaign_manage',
   },
+  // O nome do botão de criar para o "é aqui" do Guia.
+  guia: {
+    type: String,
+    default: undefined,
+  },
 });
 
 const emit = defineEmits(['click', 'close']);
@@ -45,6 +50,7 @@ const handleButtonClick = () => {
           >
             <Button
               v-if="canManage"
+              :data-guia="guia"
               :label="buttonLabel"
               icon="i-lucide-plus"
               size="sm"

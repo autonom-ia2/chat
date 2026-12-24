@@ -2712,6 +2712,11 @@ onUnmounted(() => {
               listaAcao ? ABA_DA_LISTA_ACAO : '',
             ]"
             :aria-pressed="viewMode === mode.id"
+            :data-guia-abre="
+              mode.id === 'kanban' && canManagePipelines
+                ? 'crm-new-pipeline'
+                : undefined
+            "
             @click="setViewMode(mode.id)"
           >
             <span :class="mode.icon" class="size-3.5" aria-hidden="true" />
@@ -2749,6 +2754,7 @@ onUnmounted(() => {
           "
           icon="i-lucide-plus"
           data-crm-new-card
+          data-guia="crm-new-card"
           :disabled="!hasPipelines || isLoading"
           class="order-2 !rounded-lg min-h-11 !font-bold"
           :class="
@@ -2762,6 +2768,7 @@ onUnmounted(() => {
           v-if="
             canOpenBooking && isMeetingFeatureEnabled && viewMode === 'calendar'
           "
+          data-guia="crm-booking-page"
           :label="t('CRM_KANBAN.BOOKING.ADMIN.ACTION_SHORT')"
           icon="i-lucide-calendar-clock"
           slate
@@ -2782,6 +2789,9 @@ onUnmounted(() => {
               slate
               outline
               data-crm-configurar
+              :data-guia-abre="
+                canOpenInboxSettings ? 'crm-configure-inboxes' : undefined
+              "
               class="!rounded-lg min-h-11 !font-bold !outline-n-weak bg-n-surface-1"
               :class="
                 listaAcao
@@ -2830,6 +2840,7 @@ onUnmounted(() => {
               />
               <Button
                 v-if="canOpenInboxSettings"
+                data-guia="crm-configure-inboxes"
                 :label="t('CRM_KANBAN.ACTIONS.INBOX_SETTINGS')"
                 icon="i-lucide-inbox"
                 slate
@@ -2878,6 +2889,7 @@ onUnmounted(() => {
           />
           <Button
             v-if="canManagePipelines"
+            data-guia="crm-new-pipeline"
             :label="t('CRM_KANBAN.ACTIONS.CREATE_PIPELINE')"
             icon="i-lucide-plus"
             blue
@@ -2902,6 +2914,7 @@ onUnmounted(() => {
         </div>
 
         <Button
+          data-guia="crm-filters"
           :label="t('CRM_KANBAN.ACTIONS.MORE_FILTERS')"
           icon="i-lucide-list-filter"
           slate
@@ -3048,6 +3061,7 @@ onUnmounted(() => {
         </p>
         <Button
           v-if="canManagePipelines"
+          data-guia="crm-new-pipeline"
           :label="t('CRM_KANBAN.ACTIONS.CREATE_INITIAL_PIPELINE')"
           icon="i-lucide-kanban"
           @click="openCreatePipelineDrawer"
@@ -3184,6 +3198,9 @@ onUnmounted(() => {
         :pode-baixar="canExportCrm"
         :pode-marcar="canBulkAct"
         :pode-configurar="podeConfigurar"
+        :guia-abre-configurar="
+          canOpenInboxSettings ? 'crm-configure-inboxes' : undefined
+        "
         :selecionados="listSelection"
         :pode-ver-valor="canSeeSalesValues"
         :listas="savedViews"

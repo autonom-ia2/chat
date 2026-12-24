@@ -116,6 +116,7 @@ onMounted(() => loadAgents());
         solid
         blue
         icon="i-lucide-sparkles"
+        data-guia="agents-create"
         :label="t('AGENTS.HUB.CREATE')"
         @click="goToCreate"
       />
@@ -156,6 +157,7 @@ onMounted(() => loadAgents());
             solid
             blue
             icon="i-lucide-sparkles"
+            data-guia="agents-create"
             :label="t('AGENTS.HUB.CREATE')"
             @click="goToCreate"
           />
