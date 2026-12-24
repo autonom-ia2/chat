@@ -32,8 +32,8 @@ class Carteira::ComAEquipe::Evento
   # A pergunta veio antes da pausa ou do bloqueio do agente: a resposta dela ainda sai.
   def pedida_em = parada&.created_at || @registro.created_at
 
-  # O texto da mensagem que ficou sem resposta.
-  def pergunta = parada&.content
+  # A mensagem que ficou sem resposta.
+  def mensagem_id = @registro.message_id
 
   # -> o rótulo do motivo, ou nil quando a volta ainda é devida.
   def motivo_para_calar(conversa)
@@ -69,7 +69,7 @@ class Carteira::ComAEquipe::Evento
             .any? { |mensagem| mensagem.content_attributes.to_h[CHAVE].to_s == marca && !mensagem.failed? }
   end
 
-  # A orientação do turno: só o modelo lê, fora da fala do cliente (`Responder`).
+  # A orientação do turno: só o modelo lê, fora da fala do cliente (`Operate::VoltaDoSeguro`).
   def nota_do_sistema
     [AVISO, RESPONDER, *DO_ASSUNTO.values_at(*@registro.metadata['assuntos']), (RETOMADA if retomada?)].compact.join("\n")
   end

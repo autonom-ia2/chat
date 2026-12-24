@@ -56,7 +56,7 @@ class Autonomia::Agents::Tools::EventoDaCobertura
   NA_LIGACAO = 'voz'.freeze
   OUVIDA = 'ouvida'.freeze
 
-  attr_reader :apolice, :assunto, :pedida_em, :lida, :de_novo
+  attr_reader :apolice, :assunto, :pedida_em, :lida, :de_novo, :mensagem_id
 
   # O evento do pedido de leitura que está no seguro agora.
   def self.do_pedido(apolice, assunto = Carteira::Coberturas::COBERTURA)
@@ -134,7 +134,7 @@ class Autonomia::Agents::Tools::EventoDaCobertura
             .any? { |mensagem| mensagem.content_attributes.to_h[CHAVE].to_s == marca }
   end
 
-  # O que o modelo recebe no lugar da mensagem do cliente. falas: as de `falas_na_ligacao`.
+  # A orientação do turno: só o modelo lê, fora da fala do cliente (`Operate::VoltaDoSeguro`). falas: as de `falas_na_ligacao`.
   def nota_do_sistema(falas = [])
     bem = @apolice && Carteira::BemSemPlaca.new(@apolice).texto
     nota = NOTAS.fetch(@assunto)[@lida ? 0 : 1]

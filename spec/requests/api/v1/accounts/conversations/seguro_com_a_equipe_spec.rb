@@ -40,12 +40,14 @@ RSpec.describe 'O seguro com a equipe', :aggregate_failures, type: :request do
     a_ia_responde('Vale até março.')
   end
 
-  def a_ia_responde(texto)
+  # desfecho: o que o modelo declara que a fala faz (Operate::DesfechoDaVolta).
+  def a_ia_responde(texto, desfecho: 'respondeu')
     resposta = Autonomia::Agents::AnswerResult.new(reply: texto, confidence: 0.9, handoff: { should: false, reason: nil }, used_knowledge: [],
                                                    answered_from_knowledge: false)
     allow(Autonomia::Agents::Answerer).to receive(:new) do |**opcoes|
       pedidos << opcoes
       notas << opcoes[:contexto_do_turno]
+      opcoes[:delivery].volta.ler('desfecho_da_volta' => desfecho)
       instance_double(Autonomia::Agents::Answerer, answer: resposta)
     end
   end
@@ -110,7 +112,7 @@ RSpec.describe 'O seguro com a equipe', :aggregate_failures, type: :request do
       expect(falas).to eq(['Vale até março.'])
       expect(notas.sole).to include('foi resolvido')
       # No lugar da fala do cliente, o aviso seria recusado como se ele tentasse se passar pelo sistema.
-      expect(pedidos.sole[:query]).to eq(Carteira::ComAEquipe::Responder::NO_LUGAR_DA_FALA)
+      expect(pedidos.sole[:query]).to eq(Autonomia::Agents::Operate::VoltaDoSeguro::NO_LUGAR_DA_FALA)
       expect(Array(pedidos.sole[:retrieval_query]).join).to include('Meu seguro vence quando?')
       expect(Carteira::ClienteDoNumero.new(account, conversa.contact_inbox).seguros).to contain_exactly(apolice)
       expect(conversa.reload).to have_attributes(assignee: nil, ai_assignee: vinculo.agent_bot)
@@ -632,6 +634,29 @@ RSpec.describe 'O seguro com a equipe', :aggregate_failures, type: :request do
       expect(falas).to eq(['Vale até março.'])
     end
 
+    %w[nao_respondeu com_a_equipe].each do |desfecho|
+      it "a fala que o modelo declara #{desfecho} não sai: ele tenta de novo por dentro, e a faixa continua com a mesma pessoa" do
+        o_agente_passou!
+        escolher!
+        a_ia_responde('Não posso seguir esse pedido.', desfecho: desfecho)
+        o_agente_volta!
+
+        expect(pedidos.size).to eq(Carteira::ComAEquipe::Andar::TENTATIVAS)
+        expect(falas).to be_empty
+        expect(conversa.reload.assignee).to eq(ana)
+        expect(faixa).to include('estado' => 'falhou')
+      end
+    end
+
+    it 'a pergunta feita em áudio chega escrita ao agente' do
+      pergunta.update!(content: nil)
+      pergunta.attachments.create!(account: account, file_type: :audio, meta: { 'transcribed_text' => 'quando vence?' })
+      o_agente_passou!
+      escolher!
+      o_agente_volta!
+      expect(pedidos.sole[:query]).to end_with('quando vence?')
+    end
+
     describe 'depois das 24 horas do WhatsApp' do
       def avisar(evento, mensagem)
         Carteira::ComAEquipeListener.instance.public_send(evento, Events::Base.new(evento, Time.current, message: mensagem))
@@ -678,6 +703,7 @@ RSpec.describe 'O seguro com a equipe', :aggregate_failures, type: :request do
         o_cliente_volta!
         expect(falas).to eq(['Vale até março.'])
         expect(notas.sole).to include('foi resolvido', 'escrever de novo')
+        expect(pedidos.sole[:history].pluck(:content)).to include('Meu seguro vence quando?', 'Oi, pode sim')
         expect(conversa.reload).to have_attributes(assignee: nil, ai_assignee: vinculo.agent_bot)
         expect(faixa).to be_nil
       end

@@ -26,11 +26,13 @@ RSpec.describe Autonomia::Agents::Operate::CoberturaLidaJob, :aggregate_failures
     a_ia_responde('Cobre, sim: a franquia do para-brisa é R$ 350,00.')
   end
 
-  def a_ia_responde(texto)
+  # desfecho: o que o modelo declara que a fala faz (Operate::DesfechoDaVolta).
+  def a_ia_responde(texto, desfecho: nil)
     resposta = Autonomia::Agents::AnswerResult.new(reply: texto, confidence: 0.9, handoff: { should: false, reason: nil }, used_knowledge: [],
                                                    answered_from_knowledge: false)
     allow(Autonomia::Agents::Answerer).to receive(:new) do |**opcoes|
-      notas << opcoes[:query]
+      notas << opcoes[:contexto_do_turno]
+      opcoes[:delivery].volta.ler('desfecho_da_volta' => desfecho)
       instance_double(Autonomia::Agents::Answerer, answer: resposta)
     end
   end
@@ -65,6 +67,69 @@ RSpec.describe Autonomia::Agents::Operate::CoberturaLidaJob, :aggregate_failures
     expect(notas.sole).to include('foi lida', 'Carro Exemplo 2022')
     expect(notas.sole).not_to include('ABC1D23')
     expect(conversa.reload.bot_handoff_waiting?).to be(false)
+  end
+
+  # #4148
+  describe 'o que o modelo recebe e o que ele declara' do
+    let(:pedidos) { [] }
+    let(:declara) { 'respondeu' }
+    let(:cliente) { instance_double(Crm::Ai::ResponsesClient) }
+
+    before do
+      lida!
+      allow(Autonomia::Agents::Answerer).to receive(:new).and_call_original
+      allow(Crm::Ai::CredentialResolver).to receive(:new).and_return(instance_double(Crm::Ai::CredentialResolver, resolve: { api_key: 'teste' }))
+      allow(Crm::Ai::ResponsesClient).to receive(:new).and_return(cliente)
+      allow(cliente).to receive(:create_with_tool_executor) do |**pedido|
+        pedidos << pedido
+        { text: { reply: 'Cobre, sim.', confidence: 0.9, should_handoff: false, handoff_reason: nil, used_snippet_ids: [],
+                  answered_from_knowledge: false, desfecho_da_volta: declara }.to_json }
+      end
+    end
+
+    def lido(papel) = pedidos.sole[:input].select { |item| item[:role] == papel }.map { |item| item[:content].to_json }.join
+
+    it 'o aviso é orientação do sistema, nunca fala do cliente, e a resposta sai' do
+      rodar
+
+      expect(lido('developer')).to include('AVISO DO SISTEMA', 'foi lida')
+      expect(lido('user')).to include('Cobre vidro?', Autonomia::Agents::Operate::VoltaDoSeguro::NO_LUGAR_DA_FALA)
+      expect(lido('user')).not_to include('AVISO DO SISTEMA')
+      expect(pedidos.sole[:schema][:schema][:required]).to include('desfecho_da_volta')
+      expect(falas).to eq(['Cobre, sim.'])
+    end
+
+    it 'a pergunta feita em áudio chega escrita' do
+      pergunta.update!(content: nil)
+      pergunta.attachments.create!(account: account, file_type: :audio, meta: { 'transcribed_text' => 'cobre o retrovisor?' })
+      rodar
+
+      expect(lido('user')).to include('transcrito automaticamente]: cobre o retrovisor?')
+    end
+
+    context 'when a fala não responde' do
+      let(:declara) { 'nao_respondeu' }
+
+      it 'ela não sai: ele tenta de novo, e depois a equipe recebe a conversa' do
+        expect { rodar }.to have_enqueued_job(described_class).with(conversa.id, pedido, passo(tentativa: 1))
+        rodar({ tentativa: 1 })
+
+        expect(falas).to be_empty
+        expect(conversa.reload.bot_handoff_waiting?).to be(true)
+      end
+    end
+
+    context 'when a fala diz que a equipe responde e o sinal foi esquecido' do
+      let(:declara) { 'com_a_equipe' }
+
+      it 'ela sai, e a equipe é chamada' do
+        account.disable_features!('agente_so_informa')
+        rodar
+
+        expect(falas).to eq(['Cobre, sim.'])
+        expect(conversa.reload.bot_handoff_waiting?).to be(true)
+      end
+    end
   end
 
   # #4146

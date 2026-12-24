@@ -10,6 +10,8 @@ class Carteira::ComAEquipe::Andar
   EQUIPE = Carteira::ComAEquipe
   OPERATE = Autonomia::Agents::Operate
   ESPERA = 5.seconds
+  # Quantas vezes o agente escreve antes de a conversa voltar para a equipe. O que não responde ao cliente não saiu.
+  TENTATIVAS = 2
   # A recusa que tentar de novo não resolve volta à pergunta que a resolve.
   PERGUNTA_DA_RECUSA = {
     'documento_obrigatorio' => EQUIPE::QUEM, 'cliente_sumiu' => EQUIPE::QUEM, 'seguro_sumiu' => EQUIPE::QUEM, 'termo_ambiguo' => EQUIPE::QUEM,
@@ -164,7 +166,9 @@ class Carteira::ComAEquipe::Andar
     vinculo = EQUIPE::Devolver.new(@conversa, @registro).call(desde: evento.pedida_em)
     return false if vinculo.nil?
 
-    EQUIPE::Responder.new(conversation: @conversa, agent_inbox: vinculo, evento: evento).perform.status == :replied
+    TENTATIVAS.times.any? do
+      EQUIPE::Responder.new(conversation: @conversa, agent_inbox: vinculo, evento: evento).perform.status == :replied
+    end
   end
 
   def esperar? = lendo_o_pdf? || ocupada?
