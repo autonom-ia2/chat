@@ -157,7 +157,7 @@ class Autonomia::Guide::Tarefa < ApplicationRecord
   end
 
   def dinheiro(valor)
-    ActiveSupport::NumberHelper.number_to_currency([valor.to_f, 0.01].max, unit: 'US$', format: '%u %n')
+    ActiveSupport::NumberHelper.number_to_currency([valor.to_f, 0.01].max, unit: 'US$', format: "%u\u00A0%n")
   end
 
   # Os que não foram feitos, agrupados pelo motivo: o relatório final mostra

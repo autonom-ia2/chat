@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, onMounted, onBeforeUnmount } from 'vue';
+import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue';
 import { useI18n } from 'vue-i18n';
 import AutonomiaGuideAPI from 'dashboard/api/autonomiaGuide';
 import { avisarContaMudou } from './contaMudou';
@@ -23,6 +23,8 @@ const props = defineProps({
     default: null,
   },
 });
+
+const emit = defineEmits(['esperaResposta']);
 
 const { t, te, locale } = useI18n();
 
@@ -150,6 +152,14 @@ const comandar = async comando => {
     enviando.value = '';
   }
 };
+
+// A tarefa parou e só anda com um toque: avisa antes de o cartão crescer, para a
+// conversa mostrar os botões a quem estava no fim dela.
+watch(status, novo => {
+  if (['pausada', 'aguardando_ok_canario'].includes(novo)) {
+    emit('esperaResposta');
+  }
+});
 
 onMounted(() => {
   if (!props.inicial || andando.value) buscar();
@@ -390,7 +400,7 @@ onBeforeUnmount(() => {
         }}
         {{ tarefa.motivo }}
       </p>
-      <div class="flex flex-wrap items-center gap-2">
+      <div class="flex flex-wrap items-center gap-3 mt-1">
         <Button
           :label="$t('AUTONOMIA_GUIDE.TASK.RESUME')"
           :is-loading="enviando === 'retomar'"

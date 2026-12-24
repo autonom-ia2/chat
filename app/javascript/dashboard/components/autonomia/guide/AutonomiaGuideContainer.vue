@@ -741,6 +741,7 @@ const classeDoPainel = computed(() =>
                 v-if="item.tarefa"
                 class="ms-9"
                 :tarefa-id="item.tarefa.id"
+                @espera-resposta="mostrarFalha"
               />
               <!-- #3158 (B8b) — a revisão de conversas: andamento e, no fim, os motivos. -->
               <GuideRevisao

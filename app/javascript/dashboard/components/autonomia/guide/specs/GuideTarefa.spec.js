@@ -192,6 +192,19 @@ describe('GuideTarefa', () => {
     vi.useRealTimers();
   });
 
+  it.each([
+    ['pausada', 1],
+    ['aguardando_ok_canario', 1],
+    ['rodando', undefined],
+    ['concluida', undefined],
+  ])('em %s, avisa a conversa só se espera um toque', async (status, vezes) => {
+    AutonomiaGuideAPI.tarefa.mockResolvedValue({ data: tarefa({ status }) });
+    const wrapper = montar();
+    await flushPromises();
+    expect(wrapper.emitted('esperaResposta')?.length).toBe(vezes);
+    wrapper.unmount();
+  });
+
   it('no relatório agrupa o que não foi feito e oferece Desfazer tudo com prazo', async () => {
     AutonomiaGuideAPI.comandarTarefa.mockResolvedValue({
       data: tarefa({ status: 'desfazendo', lotes: 3 }),
