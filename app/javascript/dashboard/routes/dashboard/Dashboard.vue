@@ -245,18 +245,7 @@ export default {
             <AutonomiaCopilotContainer />
           </template>
         </div>
-        <template v-if="!showUpgradePage">
-          <FloatingCallWidget v-if="hasActiveCall || hasIncomingCall" />
-          <JanelaDaLigacaoWaha />
-          <PlayerDaEscuta />
-          <CrmFollowUpReminderModal />
-          <EmailCampaignAiToast />
-        </template>
-        <CommandBarV2
-          v-if="hasCommandBarV2"
-          :is-paywalled="isAccountPaywalled"
-        />
-        <CommandBar v-else :is-paywalled="isAccountPaywalled" />
+        <EmailCampaignAiToast v-if="!showUpgradePage" />
         <AddAccountModal
           :show="showCreateAccountModal"
           @close-account-create-modal="closeCreateAccountModal"
@@ -268,6 +257,16 @@ export default {
         />
       </main>
     </div>
-    <GuiaNaTela v-if="!showUpgradePage" />
+    <!-- #4084: a busca (⌘K), a ligação, a escuta e o lembrete ficam fora da página: dentro dela, com o Guia na tela, uma
+      gaveta os cobriria. Os três cartões se afastam do Guia por `--guia-ao-lado` e `--guia-embaixo`. -->
+    <CommandBarV2 v-if="hasCommandBarV2" :is-paywalled="isAccountPaywalled" />
+    <CommandBar v-else :is-paywalled="isAccountPaywalled" />
+    <template v-if="!showUpgradePage">
+      <FloatingCallWidget v-if="hasActiveCall || hasIncomingCall" />
+      <JanelaDaLigacaoWaha />
+      <PlayerDaEscuta />
+      <CrmFollowUpReminderModal />
+      <GuiaNaTela />
+    </template>
   </div>
 </template>

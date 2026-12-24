@@ -940,8 +940,11 @@ onBeforeUnmount(() => {
 });
 
 const lugar = computed(() => {
-  if (!celular.value) return 'right-4 bottom-36 w-[400px]';
-  return ligacoes.emCurso ? 'inset-x-3 top-24' : 'inset-x-3 bottom-3';
+  if (!celular.value)
+    return 'ltr:right-[calc(1rem+var(--guia-ao-lado,0px))] rtl:right-4 bottom-36 w-[400px] max-w-[calc(100vw-2rem-var(--guia-ao-lado,0px))]';
+  return ligacoes.emCurso
+    ? 'inset-x-3 top-24'
+    : 'inset-x-3 bottom-[calc(0.75rem+var(--guia-embaixo,0px))]';
 });
 </script>
 
