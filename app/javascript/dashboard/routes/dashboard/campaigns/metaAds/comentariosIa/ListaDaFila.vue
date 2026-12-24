@@ -2,7 +2,7 @@
 // As linhas de Cuidar dos comentários embaixo do alto (#4059): quem comentou, o que houve e o comentário, ou um grupo com o que ele
 // diz. A linha inteira é o botão. Com `acaoSeparada`, a ação não é "Responder": fica num botão próprio.
 defineProps({
-  // [{ id, titulo } ou { id, quem, quando, fala }], com `botao`, o que a linha faz (vazio, a linha não abre nada) e `href`, quando ela
+  // [{ id, titulo } ou { id, quem, quando, fala, telefone }], com `botao`, o que a linha faz (vazio, a linha não abre nada) e `href`, quando ela
   // abre a rede.
   linhas: { type: Array, required: true },
   acaoSeparada: { type: Boolean, default: false },
@@ -50,6 +50,9 @@ const elemento = (linha, separada) => {
             class="line-clamp-2 break-words text-base font-medium leading-6 text-n-slate-12"
           >
             {{ linha.fala }}
+            <span v-if="linha.telefone" class="whitespace-nowrap">
+              {{ PONTO }} {{ linha.telefone }}
+            </span>
           </span>
           <button
             v-if="acaoSeparada && linha.botao"

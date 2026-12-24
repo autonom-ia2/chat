@@ -10,6 +10,9 @@ class Autonomia::Guide::ConferenciaDaAcao
   # O resultado aparece na conversa, e o número dela vem no corpo. Em `crm/`, o mesmo campo é outro id: não entra aqui.
   VISTAS_NA_CONVERSA = ['integrations/linear', 'integrations/dyte', 'conversa_canal/reacoes', 'conversa_canal/convites_do_email'].freeze
 
+  # Quanto a mensagem gravada pode levar para sair. Cabe nas voltas que a tela dá sozinha (`useAcaoDoGuia`).
+  SAINDO = 20.seconds
+
   # Quando a ação começou, no diagnóstico do turno.
   COMECOU_EM = 'acao_comecou_em'.freeze
 
@@ -27,9 +30,8 @@ class Autonomia::Guide::ConferenciaDaAcao
     return ::Autonomia::Guide::AcaoConfirmada::SEM_CERTEZA if @desde.nil? || conversas.nil? || texto.blank? || !saida?
     return ::Autonomia::Guide::AcaoConfirmada::NAO_FEITA if saidas.none?
 
-    return ::Autonomia::Guide::Turno::ACAO_FEITA if saidas.exists?(sender: @user, content: texto, private: privada?)
-
-    ::Autonomia::Guide::AcaoConfirmada::SEM_CERTEZA
+    saiu = saidas.where(sender: @user, content: texto, private: privada?).order(:id).last
+    saiu ? entrega_de(saiu) : ::Autonomia::Guide::AcaoConfirmada::SEM_CERTEZA
   end
 
   # No formato dos botões de tela do Guia; nil quando não há uma tela certa.
@@ -41,6 +43,20 @@ class Autonomia::Guide::ConferenciaDaAcao
   end
 
   private
+
+  # A mensagem gravada só chegou ao WhatsApp quando ele devolve o número dela ou diz que entregou. O servidor pode ter caído
+  # entre uma coisa e outra: nos primeiros instantes ela ainda está saindo, e a tela pergunta de novo; depois, a pessoa olha
+  # na conversa. Nada é mandado outra vez. A nota interna não sai, e os outros canais não dizem quando receberam.
+  def entrega_de(mensagem)
+    return ::Autonomia::Guide::Turno::ACAO_FEITA if privada? || chegou?(mensagem) || !pelo_whatsapp?(mensagem.inbox)
+    return ::Autonomia::Guide::AcaoConfirmada::SEM_CERTEZA if mensagem.failed? || mensagem.created_at < SAINDO.ago
+
+    ::Autonomia::Guide::AcaoConfirmada::EXECUTANDO
+  end
+
+  def chegou?(mensagem) = mensagem.source_id.present? || mensagem.delivered? || mensagem.read?
+
+  def pelo_whatsapp?(caixa) = caixa.whatsapp? || (caixa.api? && caixa.channel.waha_provider?)
 
   def conversas
     return @account.conversations.where(display_id: @caminho[:conversation_id]) if @acao == MENSAGEM

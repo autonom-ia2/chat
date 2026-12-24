@@ -6,6 +6,7 @@ import { useStore, useMapGetter } from 'dashboard/composables/store';
 import { useAlert } from 'dashboard/composables';
 import { useCanManage } from 'dashboard/composables/useCanManage';
 import { useProximaLigada } from 'dashboard/components-next/contato-relacao/useProximaLigada';
+import { FEATURE_FLAGS } from 'dashboard/featureFlags';
 import FaqSuggestionsAPI from 'dashboard/api/autonomia/faqSuggestions';
 import AgenteErro from '../components/AgenteErro.vue';
 import PaginaHeroi from '../components/pagina/PaginaHeroi.vue';
@@ -27,6 +28,7 @@ import GavetaInstrucoes from '../components/pagina/GavetaInstrucoes.vue';
 import GavetaAtendimento from '../components/pagina/GavetaAtendimento.vue';
 import LinhaLigacoes from '../components/pagina/LinhaLigacoes.vue';
 import LinhaStories from '../components/pagina/LinhaStories.vue';
+import LinhaVende from '../components/pagina/LinhaVende.vue';
 import SeguroNaPagina from '../components/seguro/SeguroNaPagina.vue';
 import FaixaDaParada from '../components/pagina/FaixaDaParada.vue';
 import GavetaLigacoes from '../components/pagina/GavetaLigacoes.vue';
@@ -201,6 +203,15 @@ const mostraStories = computed(
     ) &&
     proximaLigada.value
 );
+// #4010: "O que Ana vende", com a chave da venda na conversa.
+const contaId = useMapGetter('getCurrentAccountId');
+const chaveLigada = useMapGetter('accounts/isFeatureEnabledonAccount');
+const comVenda = computed(() =>
+  Boolean(
+    contaId.value &&
+      chaveLigada.value(contaId.value, FEATURE_FLAGS.META_ADS_VENDA_NA_CONVERSA)
+  )
+);
 const EQUIPE = 'equipe';
 const AJUDA = 'ajuda';
 // #1479 (opção B): gaveta do bloco "Endereço e telefone" (só com a flag; o bloco só aparece com ela).
@@ -241,6 +252,8 @@ const parteDaCotacao = ref('corretora');
 // O passo 3 aberto pela gaveta do contratado: a gaveta de onde diz o passo, e, quando ela termina, a página
 // avisa onde ele começou a atender.
 const passoDoContratado = ref(false);
+// #4147 — a gaveta de onde e quando, aberta pela opção do seguro para escolher um canal.
+const querCanal = ref(false);
 const contratadoComecou = ref(false);
 // #1429 F3 — a base de seguros: a linha no resumo e a gaveta do antes e depois. Só com a Fase 2 (sem ela o servidor
 // responde 404); a Lia (cotação) não recebe nada disso.
@@ -486,6 +499,7 @@ const fechar = () => {
   nomeSugerido.value = '';
   parteDoContratado.value = 'acesso';
   passoDoContratado.value = false;
+  querCanal.value = false;
   limparAbaDaUrl();
   // #1429 F3 — outra gaveta (Versões, comportamento) pode ter mudado o agente: a linha da base é relida.
   if (temBase.value) baseDoAgente.recarregar();
@@ -851,6 +865,10 @@ const escolherCanal = () => {
   } else {
     abrirDoContratado('acesso');
   }
+};
+const escolherCanalDoSeguro = () => {
+  querCanal.value = true;
+  escolherCanal();
 };
 const relerAgente = async () => {
   try {
@@ -1219,7 +1237,7 @@ const tirarPergunta = id => {
               :atuais="atuais"
               :troca-direta="podeTrocarDireto"
               @testar="perguntar"
-              @escolher-canal="escolherCanal"
+              @escolher-canal="escolherCanalDoSeguro"
               @mudou-onde="depoisDeMudarOnde"
             />
             <LinhaLigacoes
@@ -1233,6 +1251,7 @@ const tirarPergunta = id => {
               @corretora="abrirDoContratado('falar')"
             />
             <LinhaStories v-if="mostraStories" :nome="nome" />
+            <LinhaVende v-if="comVenda" :agente-id="agente.id" :nome="nome" />
           </template>
           <template #base>
             <BaseDoAgenteLinha
@@ -1305,6 +1324,7 @@ const tirarPergunta = id => {
         :equipe-atual="tambemRecebeEm.map(canal => canal.inbox_id)"
         :caixas="caixas"
         :texto-do-passo="textoDoPasso"
+        :quer-canal="querCanal"
         @fechar="fechar"
         @pronto="depoisDeMudarOnde"
         @reler="canais.carregar()"

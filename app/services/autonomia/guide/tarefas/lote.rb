@@ -26,9 +26,10 @@ class Autonomia::Guide::Tarefas::Lote
 
   # -> CONTINUAR (há mais a fazer) ou PARAR (parou, terminou ou falhou; o motivo está na tarefa).
   def rodar
-    return falhar('receita_mudou') unless @tarefa.receita_intacta?
-
+    # Antes de fechar os interrompidos: fechá-los regrava o lote que caiu, e é pela hora dele que se olham as mensagens.
     motivo = motivo_antes
+    fechar_os_interrompidos
+    return falhar('receita_mudou') unless @tarefa.receita_intacta?
     return pausar(motivo) if motivo
 
     itens = @tarefa.itens.pendentes.limit(@tarefa.lote_tamanho).to_a
@@ -38,6 +39,20 @@ class Autonomia::Guide::Tarefas::Lote
   end
 
   private
+
+  def fechar_os_interrompidos
+    pelo_dado(@tarefa.itens.where(status: Item::FAZENDO).to_a, @tarefa.execucoes.order(:id).last)
+    @tarefa.itens.fechar_os_interrompidos
+  end
+
+  # O item sem desfecho cujo registro está gravado foi feito. Os outros, a pessoa confere.
+  def pelo_dado(itens, execucao)
+    return if itens.empty? || execucao.nil?
+
+    ::Autonomia::Guide::RegistroDoPasso.fechar!(execucao)
+    feitos = execucao.passos.select { |passo| passo['ok'] }.pluck('item')
+    itens.each { |item| item.concluir!(Item::FEITO) if feitos.include?(item.id) }
+  end
 
   def motivo_antes
     # #3117: a tarefa vale para quem não administra; cada item sai com a permissão dela. Quem saiu da conta não segue.
@@ -81,22 +96,48 @@ class Autonomia::Guide::Tarefas::Lote
   rescue StandardError => e
     # O item que já ficou `feito` junto com as mudanças continua feito; só o que não chegou lá falha.
     execucao.reload
-    return item.status unless item.reload.status == Item::PENDENTE
+    return item.status unless item.reload.aberto?
 
-    item.concluir!(Item::FALHOU, e.is_a?(::Autonomia::Guide::Acoes::Recusada) ? e.message : e.class.name)
-    Item::FALHOU
+    # Começou a rodar, e a anotação dele falhou: pode ter sido feito.
+    na_duvida(item, execucao) if item.fazendo?
+    item.concluir!(Item::FALHOU, e.is_a?(::Autonomia::Guide::Acoes::Recusada) ? e.message : e.class.name) if item.aberto?
+    item.status
   end
 
   def aplicar(preparado, item, execucao)
     acao = @receita.acao
     @contexto.acoes.conferir!(acao, preparado.dados)
-    concluir = ->(resultado) { item.concluir!(resultado.ok ? Item::FEITO : Item::FALHOU, resultado.ok ? nil : resultado.mensagem) }
-    resultado = ::Autonomia::Guide::Diario.gravando(execucao, execucao.passos.size, ao_persistir: concluir) do
+    rotulo = ::Autonomia::Guide::Tarefas::Preparo.rotulo(preparado.registro, preparado.id)
+    return item.status if acao.start_with?('POST ') && !item.comecar!(rotulo)
+
+    passo = comecar_passo(preparado, item, execucao, rotulo)
+    resultado = ::Autonomia::Guide::Diario.gravando(execucao, passo, ao_persistir: ->(feito) { anotar(item, feito) }) do
       @contexto.acoes.executar(acao, preparado.dados)
     end
-    frase = "#{@receita.descricao} (#{::Autonomia::Guide::Tarefas::Preparo.rotulo(preparado.registro, preparado.id)})"
-    execucao.registrar_passo(acao: acao, frase: frase, feito: resultado.ok, registro: resultado.registro)
+    if item.fazendo?
+      na_duvida(item, execucao)
+    else
+      execucao.terminar_passo(passo, feito: resultado.ok, registro: resultado.registro)
+    end
     item.status
+  end
+
+  # Anotado antes de rodar, como no pedido comum: se o lote cair, é por ele que se confere o que foi feito.
+  def comecar_passo(preparado, item, execucao, rotulo)
+    acao = @receita.acao
+    execucao.comecar_passo(acao: acao, frase: "#{@receita.descricao} (#{rotulo})", item: item.id,
+                           alvo: ::Autonomia::Guide::AlvoDoPasso.de(acao, preparado.dados))
+  end
+
+  def na_duvida(item, execucao)
+    pelo_dado([item], execucao)
+    item.sem_confirmar! if item.fazendo?
+  end
+
+  def anotar(item, resultado)
+    return if resultado.incerto && item.fazendo?
+
+    item.concluir!(resultado.ok ? Item::FEITO : Item::FALHOU, resultado.ok ? nil : resultado.mensagem)
   end
 
   def depois(execucao, inicio, contagem, custo)
@@ -110,10 +151,12 @@ class Autonomia::Guide::Tarefas::Lote
   def motivo_depois(execucao, inicio, contagem)
     return 'pendencia' if execucao.pendencias.any?
     return 'mensagens' if @tarefa.mensagem_saiu?(inicio, Time.current)
-    return 'falhas' if contagem[Item::FALHOU] > contagem.values.sum * MAX_FALHAS
+    # Sem nada por fazer não há o que pausar: o relatório final já mostra o que não ficou pronto.
+    return unless @tarefa.itens.pendentes.exists?
+    return 'falhas' if contagem.values_at(*Item::COM_PROBLEMA).sum > contagem.values.sum * MAX_FALHAS
     return 'custo' if @tarefa.custo > @tarefa.teto_custo
 
-    'canario' if @tarefa.lotes == 1 && @tarefa.itens.pendentes.exists?
+    'canario' if @tarefa.lotes == 1
   end
 
   def pausar_ou_seguir(motivo)

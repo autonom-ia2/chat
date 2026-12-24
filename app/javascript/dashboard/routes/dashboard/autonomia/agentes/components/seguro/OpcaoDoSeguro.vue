@@ -1,7 +1,7 @@
 <script setup>
 import { computed, ref, useId } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { FALTA } from '../../utils/seguroDoCliente';
+import { FALTA, ehWhatsapp } from '../../utils/seguroDoCliente';
 import AgenteBotao from '../AgenteBotao.vue';
 import FerramentaInterruptor from '../pagina/ferramentas/FerramentaInterruptor.vue';
 
@@ -10,14 +10,16 @@ import FerramentaInterruptor from '../pagina/ferramentas/FerramentaInterruptor.v
 // onde funciona, com "Testar"; ligada com algo faltando mostra um passo e o botão dele. Quem não pode dar o passo só lê.
 const props = defineProps({
   nome: { type: String, required: true },
-  // O de useSeguroDoCliente: { ligado, atende_no, do_celular, ... }.
+  // O de useSeguroDoCliente: { ligado, funciona_em, atende_no, desconectado, ... }.
   seguro: { type: Object, required: true },
   falta: { type: String, default: '' },
   cartao: { type: Boolean, default: false },
   podeGerenciar: { type: Boolean, default: true },
   podeResolver: { type: Boolean, default: true },
-  // O único canal oficial da conta, para o botão dizer o nome dele.
+  // O canal em que dá para colocar o agente direto, para o botão dizer o nome dele.
   canal: { type: String, default: '' },
+  // Todos os canais em que o agente atende, com a opção ou não: { inbox_id, name }.
+  atuais: { type: Array, default: () => [] },
 });
 
 const emit = defineEmits(['alternar', 'resolver', 'testar']);
@@ -37,32 +39,57 @@ const mostraPasso = computed(
 );
 const funcionando = computed(() => props.seguro.ligado && !props.falta);
 
+// Fora dos canais em que a opção funciona, o agente atende sem ela: a tela diz onde.
+const passoDoCanal = () => {
+  const { nome, atuais } = props;
+  let texto = t(`${NS}.PASSO.CANAL`, { nome });
+  if (atuais.length === 1) {
+    texto = t(`${NS}.SEM_SEGURO_NO_CANAL`, { nome, canal: atuais[0].name });
+  } else if (atuais.length) {
+    texto = t(`${NS}.PASSO.CANAL_FORA`, { nome });
+  }
+  if (props.canal) return { texto, acao: 'CANAL_ACAO' };
+  return { texto, acao: atuais.length ? 'CANAL_OUTRO' : 'CANAL_ESCOLHER' };
+};
+
 const passo = computed(() => {
   if (props.falta === FALTA.SEGUROS) {
     return { texto: t(`${NS}.PASSO.SEGUROS`), acao: 'SEGUROS_ACAO' };
   }
-  if (props.falta === FALTA.CANAL) {
+  if (props.falta === FALTA.CANAL) return passoDoCanal();
+  if (props.falta === FALTA.RECONECTAR) {
+    const canal = props.seguro.atende_no;
     return {
-      texto: t(`${NS}.PASSO.CANAL`, valores.value),
-      acao: props.canal ? 'CANAL_ACAO' : 'CANAL_ESCOLHER',
+      texto: t(`${NS}.PASSO.RECONECTAR`, { canal: canal.nome }),
+      acao: ehWhatsapp(canal) ? 'CONECTAR_ACAO' : 'RECONECTAR_ACAO',
     };
   }
-  return {
-    texto: props.seguro.do_celular
-      ? t(`${NS}.PASSO.CONECTAR_CELULAR`)
-      : t(`${NS}.PASSO.CONECTAR`),
-    acao: 'CONECTAR_ACAO',
-  };
+  return { texto: t(`${NS}.PASSO.CONECTAR`), acao: 'CONECTAR_ACAO' };
 });
+
+// Um ou dois canais, pelo nome. De três em diante, o que a pessoa quer saber é se falta algum.
+const ondeFunciona = () => {
+  const canais = props.seguro.funciona_em;
+  const [canal, outro] = canais.map(({ nome }) => nome);
+  if (canais.length === 1) return t(`${NS}.LIGADA`, { canal });
+  if (canais.length === 2) return t(`${NS}.LIGADA_EM_DOIS`, { canal, outro });
+  const fora = props.atuais.filter(
+    ({ inbox_id: id }) => !canais.some(cada => cada.id === id)
+  );
+  if (!fora.length) return t(`${NS}.LIGADA_EM_TODOS`, { nome: props.nome });
+  return fora.length === 1
+    ? t(`${NS}.LIGADA_MENOS_UM`, { canal: fora[0].name })
+    : t(`${NS}.LIGADA_EM_ALGUNS`, {
+        nome: props.nome,
+        n: canais.length,
+        total: canais.length + fora.length,
+      });
+};
 
 // Na criação o canal ainda vai ser escolhido (Comece): `canal` faltando não é assunto daqui.
 const fraseDoCartao = () => {
   if (props.falta === FALTA.SEGUROS) return t(`${NS}.DEPOIS.SEGUROS`);
-  if (props.falta === FALTA.CONECTAR) {
-    return props.seguro.do_celular
-      ? t(`${NS}.DEPOIS.CONECTAR_CELULAR`)
-      : t(`${NS}.DEPOIS.CONECTAR`);
-  }
+  if (props.falta === FALTA.CONECTAR) return t(`${NS}.DEPOIS.CONECTAR`);
   return t(`${NS}.O_QUE_FAZ`, valores.value);
 };
 
@@ -73,9 +100,7 @@ const frase = computed(() => {
       : t(`${NS}.DESLIGADO`);
   }
   if (props.cartao) return fraseDoCartao();
-  if (funcionando.value) {
-    return t(`${NS}.LIGADA`, { canal: props.seguro.atende_no.nome });
-  }
+  if (funcionando.value) return ondeFunciona();
   return mostraPasso.value ? t(`${NS}.PARADA`) : t(`${NS}.PARADA_SO_VER`);
 });
 

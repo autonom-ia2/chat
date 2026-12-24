@@ -14,6 +14,8 @@ const props = defineProps({
   caixa: { type: Object, required: true },
   quemAtende: { type: String, default: '' },
   semEquipe: { type: Boolean, default: false },
+  // #4147: quem veio do agente para conectar volta a ele pelo botão principal: { rotulo, rota }.
+  volta: { type: Object, default: null },
 });
 
 const { t } = useI18n();
@@ -112,14 +114,21 @@ const configuracoes = computed(() => ({
 
       <div class="flex flex-col gap-3 sm:flex-row">
         <BotaoDaJornada
+          v-if="volta"
+          data-voltar-ao-agente
+          seta
+          :para="volta.rota"
+          :rotulo="volta.rotulo"
+        />
+        <BotaoDaJornada
           data-ver-conversas
-          :secundario="semEquipe"
-          :seta="!semEquipe"
+          :secundario="semEquipe || Boolean(volta)"
+          :seta="!semEquipe && !volta"
           :para="verConversas"
           :rotulo="tp('VER_CONVERSAS')"
         />
         <BotaoDaJornada
-          v-if="!semEquipe"
+          v-if="!semEquipe && !volta"
           data-outro-canal
           secundario
           icone="i-lucide-plus"

@@ -165,6 +165,7 @@ const preparar = ({
   caixas = [{ id: 1, working_hours_enabled: false }],
 } = {}) => {
   store.state = reactive({
+    'accounts/isFeatureEnabledonAccount': () => false,
     records: [],
     'autonomiaSources/getKnowledgeSources': [],
     'autonomiaSources/getUIFlags': { fetchingList: false },
@@ -289,6 +290,23 @@ describe('AgentePage', () => {
       const wrapper = await abrirPagina(cenario);
       expect(no('[data-bloco="resumo"]')).not.toBeNull();
       expect(no('[data-linha="stories"]')).toBeNull();
+      wrapper.unmount();
+    });
+  });
+
+  describe('#4010 · a linha O que ele vende', () => {
+    it.each([
+      ['com a chave da venda', true],
+      ['sem a chave', false],
+    ])('%s: aparece %s', async (_caso, ligada) => {
+      preparar({ agente: bia() });
+      store.state.getCurrentAccountId = 1;
+      store.state['accounts/isFeatureEnabledonAccount'] = (_id, chave) =>
+        ligada && chave === 'meta_ads_venda_na_conversa';
+      const wrapper = await montar();
+      expect(wrapper.findComponent({ name: 'LinhaVende' }).exists()).toBe(
+        ligada
+      );
       wrapper.unmount();
     });
   });

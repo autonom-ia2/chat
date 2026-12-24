@@ -36,6 +36,9 @@ class ContactInbox < ApplicationRecord
   # #4066: o canal sai da ficha, e o telefone que a pessoa pode ter posto por ele continua marcado.
   before_destroy { Carteira::TelefoneDeclarado.guardar(ContactInbox.where(id: id)) }
 
+  # #4147: duas fichas juntadas, cada uma com um WhatsApp: a conversa passa para a que fica, e a resposta vai para o número dela.
+  before_update(if: :will_save_change_to_contact_id?) { Carteira::NumeroDaConversa.marcar_mudanca_de_ficha(self) }
+
   # contact_inboxes that are not associated with any conversation
   scope :stale_without_conversations, lambda { |time_period|
     left_joins(:conversations)

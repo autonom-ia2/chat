@@ -76,6 +76,21 @@ RSpec.describe Autonomia::Guide::ChatJob do
     expect(lido['revisao']).to eq({ 'id' => revisao.id, 'status' => 'na_fila' })
   end
 
+  # #936 — o turno caiu depois de planejar uma tarefa longa: repetir planejaria a mesma outra vez.
+  it 'a falha leva a tarefa longa que o turno planejou', :aggregate_failures do
+    conversa = Autonomia::Guide::Conversa.create!(account: conta, user: admin, titulo: 'contatos')
+    turno = Autonomia::Guide::Turno.abrir(conversa: conversa, pedido_id: pedido, pergunta: 'arrume os contatos', tela: 'home')
+    tarefa = Autonomia::Guide::Tarefa.create!(account: conta, user: admin, turno: turno, status: 'amostra_pronta',
+                                              descricao: 'Arrumar o nome dos contatos')
+    allow(Autonomia::Guide::Chat).to receive(:new).and_raise(StandardError, 'caiu')
+
+    rodar
+
+    lido = Autonomia::Guide::Pedido.ler(pedido, account: conta, user: admin)
+    expect(lido['status']).to eq('failed')
+    expect(lido['tarefa']).to eq({ 'id' => tarefa.id, 'status' => 'amostra_pronta' })
+  end
+
   it 'marca a falha quando a pessoa ou a conta já não existem' do
     rodar(user_id: 0)
 
@@ -108,6 +123,17 @@ RSpec.describe Autonomia::Guide::ChatJob do
                               'tardias' => novas)
       expect(Autonomia::Guide::Pedido.ler(novas.first, account: conta, user: admin))
         .to include('status' => 'done', 'junto_de' => novas.last)
+    end
+
+    it 'um erro ao marcar as outras mensagens não esconde a pergunta seguinte, que já está na fila', :aggregate_failures do
+      novas = escrever_durante('e mais uma', 'chama de Vendas')
+      allow(Autonomia::Guide::Pedido).to receive(:concluir).and_call_original
+      allow(Autonomia::Guide::Pedido).to receive(:concluir).with(novas.first, anything).and_raise(Redis::TimeoutError)
+      allow(Autonomia::Guide::Turno).to receive(:nao_entrou_na_fila)
+
+      expect { rodar }.to have_enqueued_job(described_class).with(novas.last, anything)
+      expect(Autonomia::Guide::Pedido.ler(pedido, account: conta, user: admin)).to include('seguinte' => novas.last, 'tardias' => novas)
+      expect(Autonomia::Guide::Turno).not_to have_received(:nao_entrou_na_fila)
     end
 
     it 'segue adiante mesmo quando o turno falha' do

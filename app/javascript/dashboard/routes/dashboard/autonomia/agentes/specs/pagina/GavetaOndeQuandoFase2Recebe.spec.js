@@ -185,6 +185,18 @@ describe('GavetaOndeQuandoFase2 · Recebe quando alguém passar', () => {
     expect(wrapper.emitted('fechar')).toBeTruthy();
   });
 
+  it('#4147: whoever asked to choose a channel only sees the channels, and the teams stay as they are', async () => {
+    montar({ atuais: [], querCanal: true });
+    expect(radio('PRIMEIRO_NAO')).toBeUndefined();
+    expect(opcao(3)).toBeNull();
+    await clicar(radio(CANAIS[0].name));
+    await clicar(no('[data-confirmar]'));
+    expect(pedido()[1]).toMatchObject({
+      primeiroInboxId: 1,
+      areaInboxIds: null,
+    });
+  });
+
   it('(a) "Não": hides the inbox list, explains the hours and saves only the checked inboxes', async () => {
     montar();
     await clicar(radio('PRIMEIRO_NAO'));

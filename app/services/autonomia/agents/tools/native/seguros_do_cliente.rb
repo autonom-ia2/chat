@@ -22,8 +22,9 @@
 # só faz a opção aparecer. Ficam de fora o interno, o Guia, o contratado e a Lia (que seguem a instrução do modelo deles) e o
 # Copiloto (`Answerer#fora_do_atendimento?`).
 #
-# ONDE (`no_turno?`): no WhatsApp oficial, em que o número de quem escreve vem da Meta. Nos outros canais ela não
-# aparece no texto nem na ligação (`Voz::Ferramentas::DoModelo`). O que muda por ser voz está em Voz::SeguroNaLigacao (#4147).
+# ONDE (`no_turno?`): no WhatsApp, oficial ou por QR Code, em que se sabe o número, e no Instagram, no Messenger, no site e no e-mail, em que
+# a pessoa confirma quem é na conversa (Carteira::NumeroDaConversa.conhecido?). Nos outros canais ela não aparece. Na ligação, só no
+# WhatsApp (`Voz::SeguroNaLigacao.aqui?`), e o que muda por ser voz está ali (#4147).
 # Enquanto a corretora não tem nenhum seguro atual guardado, ela também não aparece: o agente pediria o CPF à toa
 # (`Carteira::ClienteDoNumero.alguem_na_carteira?`).
 #
@@ -113,21 +114,19 @@ class Autonomia::Agents::Tools::Native::SegurosDoCliente < Autonomia::Agents::To
       (Array(slugs) + [SLUG]).uniq
     end
 
-    def na_conversa?(conversation)
-      ::Autonomia::Agents::Operate::RitmoDoCanal.whatsapp_oficial?(conversation)
-    end
-
     # A consulta aparece nesta conversa (`Answerer#fora_do_atendimento?`).
     def no_turno?(conversation)
-      na_conversa?(conversation) && ::Carteira::ClienteDoNumero.alguem_na_carteira?(conversation.account)
+      ::Carteira::NumeroDaConversa.conhecido?(conversation) && ::Carteira::ClienteDoNumero.alguem_na_carteira?(conversation.account)
     end
   end
 
   def call
     return exemplo if conversa.nil?
-    return resposta(:outro_canal) unless self.class.na_conversa?(conversa)
 
-    cliente = ::Carteira::ClienteDoNumero.new(conversa.account, conversa.contact_inbox, ouvido: delivery.ouvido)
+    @perguntou_em = Time.current
+    cliente = ::Carteira::ClienteDoNumero.da_conversa(conversa, delivery)
+    return resposta(:outro_canal) if cliente.nil?
+
     resultado = confirmar(cliente)
     resultado == :confirmado ? seguros_do(cliente) : sem_os_seguros(ou_com_a_equipe(resultado, cliente))
   end
@@ -210,15 +209,19 @@ class Autonomia::Agents::Tools::Native::SegurosDoCliente < Autonomia::Agents::To
   end
 
   # A apólice está sendo lida: o agente volta sozinho com a resposta.
-  #
-  # Sem mensagem de origem (o turno da passagem), conta a última que o turno leu: quem da equipe escreveu antes não cala a volta, e quem
-  # escreve enquanto a IA pensa, sim. Na ligação não há turno escrito: conta a última da conversa.
   def voltar_com(apolice, assunto)
     job = ::Autonomia::Agents::Operate::CoberturaLidaJob
-    pedido = { 'agente' => agent.id, 'apolice' => apolice.id, 'pedida_em' => apolice.coberturas_pedidas_em.to_i, 'assunto' => assunto,
-               'mensagem' => delivery.origin_message_id || delivery.janela.max || conversa.messages.maximum(:id) }
-    job.set(wait: job::ESPERA).perform_later(conversa.id, pedido)
+    pedido = { 'agente' => agent.id, 'apolice' => apolice.id, 'pedida_em' => apolice.coberturas_pedidas_em.to_i, 'assunto' => assunto }
+    job.set(wait: job::ESPERA).perform_later(conversa.id, pedido.merge(a_pergunta))
     ::Autonomia::Agents::Tools::EventoDaCobertura.do_pedido(apolice, assunto).prometida!(conversa, ligacao: delivery.ligacao)
+  end
+
+  # Sem mensagem de origem (o turno da passagem), conta a última que o turno leu: quem da equipe escreveu antes não cala a volta, e quem
+  # escreve enquanto a IA pensa, sim. Na ligação não há turno escrito: conta a última da conversa, e a hora é a
+  # do começo da consulta.
+  def a_pergunta
+    { 'mensagem' => delivery.origin_message_id || delivery.janela.max || conversa.messages.maximum(:id),
+      'falou_em' => (@perguntou_em.to_f if delivery.na_ligacao?) }.compact
   end
 
   def sem_os_seguros(situacao) = resposta(situacao, **assistencia)

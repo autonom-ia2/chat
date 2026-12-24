@@ -2005,6 +2005,7 @@ export default {
             :aviso="avisoNoTopo"
             :ajuda="saudeSemResposta && falhasDaSaude > 1"
             :enxuto="!ehVisaoGeral"
+            :conexao-responde="conexaoComProblema"
             @resolver="resolverProblema"
             @aviso="seguirAviso"
           />
@@ -2871,6 +2872,7 @@ export default {
               :estado="estadoDoCanal"
               @problema="conexaoComProblema = $event"
               @outro-numero="conexaoOutroNumero = $event"
+              @mostrar="$refs.visaoGeral?.focarConexao?.()"
             />
             <ConnectionPage v-else :key="inbox.id" :inbox="inbox" />
           </div>

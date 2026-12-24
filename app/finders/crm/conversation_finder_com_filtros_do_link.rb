@@ -6,6 +6,7 @@
 #   escopo da visão "Equipe": a conversa de um funil que o gestor não vê, em que ele só participa, não entra.
 # - `desde_dias=N` (Seus posts #2209; 7, 30 ou 90): só as conversas criadas no período do cartão "N pessoas mandaram
 #   mensagem" (Crm::MetaAds::Organico::Periodo, no fuso dos relatórios da conta), para a lista bater com o número.
+# - `quis_comprar=N` (vender na conversa, #4010): só as conversas de quem quis comprar o que o cuidado N vende (Crm::MetaAdsCommentSale).
 # Entram no `set_up`, depois do filtro de sempre e da visibilidade: as contagens das abas seguem a mesma regra, e o link
 # não mostra nada que a pessoa já não veria. No Spam e na Lixeira do e-mail, a pasta manda e estes filtros não valem.
 # Sem os parâmetros, nada muda: só quem abre o link vê a lista filtrada (por isso sem chave de recurso).
@@ -22,6 +23,7 @@ module Crm::ConversationFinderComFiltrosDoLink
     filtrar_esperando if minutos_esperando
     filtrar_no_funil if params[:no_funil] == '1'
     filtrar_desde_dias if dias_desde
+    filtrar_quis_comprar if params[:quis_comprar].present?
   end
 
   # A passagem gravada, ou a marca de espera de pessoa: o robô passou e ninguém estava online, então a Entrega não
@@ -59,6 +61,12 @@ module Crm::ConversationFinderComFiltrosDoLink
 
   def filtrar_desde_dias
     @conversations = @conversations.where(created_at: Crm::MetaAds::Organico::Periodo.new(dias_desde, zona: fuso_dos_relatorios).intervalo)
+  end
+
+  # Um id que não é de um cuidado desta conta dá a lista vazia.
+  def filtrar_quis_comprar
+    vendas = Crm::MetaAds::ComentariosIa::Venda::Esperando.que_quiseram(current_account, params[:quis_comprar].to_s)
+    @conversations = @conversations.where(id: vendas.select(:conversation_id))
   end
 
   def dias_desde

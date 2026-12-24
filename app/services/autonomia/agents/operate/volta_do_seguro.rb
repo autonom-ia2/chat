@@ -41,11 +41,11 @@ module Autonomia::Agents::Operate::VoltaDoSeguro
     @pergunta_aberta = [mensagem_aberta&.content, *falas].compact_blank.join("\n").presence
   end
 
-  # A que ele apagou não é mais pergunta.
+  # A que ele apagou não é mais pergunta, nem a que o histórico já não traz (Carteira::CorteDoHistorico).
   def mensagem_aberta
     return @mensagem_aberta if defined?(@mensagem_aberta)
 
-    achada = @conversation.messages.incoming.find_by(id: @evento.mensagem_id)
+    achada = ::Carteira::CorteDoHistorico.nesta(@conversation.messages.incoming, @conversation).find_by(id: @evento.mensagem_id)
     @mensagem_aberta = achada if achada && ::Autonomia::Agents::Operate::FalaNoHistorico.do_cliente?(achada)
   end
 

@@ -224,8 +224,9 @@ const respondeSobreSeguro = computed(
 );
 // O passo que falta, no Pronto. O canal ficou de fora por escolha da pessoa no Comece (a folha avisou).
 const passoNoPronto = computed(() =>
-  [FALTA.SEGUROS, FALTA.CONECTAR].includes(doSeguro.falta.value) &&
-  doSeguro.podeResolver.value
+  [FALTA.SEGUROS, FALTA.CONECTAR, FALTA.RECONECTAR].includes(
+    doSeguro.falta.value
+  ) && doSeguro.podeResolver.value
     ? doSeguro.falta.value
     : ''
 );
@@ -364,7 +365,7 @@ const sugerido = computed(() =>
     conversa.agenteId.value,
     canalPedido.value,
     respondeSobreSeguro.value
-      ? doSeguro.seguro.value.oficiais.map(oficial => oficial.id)
+      ? doSeguro.seguro.value.canais.map(({ id }) => id)
       : []
   )
 );
@@ -1019,6 +1020,8 @@ onMounted(() => {
       :equipe="equipe"
       :ajudante="ajudante"
       :com-passo="Boolean(passoNoPronto)"
+      :desconectado="doSeguro.falta.value === FALTA.RECONECTAR"
+      :tipo-do-canal="doSeguro.seguro.value?.atende_no?.canal"
       @ver="verAgente"
       @voltar="irParaLista"
     >
@@ -1049,7 +1052,7 @@ onMounted(() => {
         v-if="passoNoPronto"
         :nome="nome"
         :falta="passoNoPronto"
-        :do-celular="doSeguro.seguro.value.do_celular"
+        :canal="doSeguro.seguro.value.atende_no"
         @resolver="doSeguro.irResolver"
       />
     </EtapaPronto>

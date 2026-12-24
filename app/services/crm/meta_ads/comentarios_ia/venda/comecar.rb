@@ -1,20 +1,13 @@
 # Vender na conversa (#4010): o botão "Começar a vender", tudo ou nada. Guarda o que a dona vende no cuidado e deixa alguém nosso
-# respondendo o Direct, pela ordem do ComoEntra. O que falhar não deixa agente, vínculo nem venda pela metade.
+# respondendo o Direct (Atendente). O que falhar não deixa agente, vínculo nem venda pela metade.
 #
-# - Mudar o texto é a mesma entrada: a data de começo fica. `parar!` guarda o texto e deixa a atendente onde está.
-# - A dona leu na tela quem ia entrar no Direct (`mostrado`). Se isso mudou antes do toque, nada é feito (`attendant_changed`), e a
-#   tela mostra de novo. Já haver uma atendente respondendo nunca é surpresa: ninguém entra.
-# - Dois toques juntos: o segundo espera a trava da caixa, acha a atendente do primeiro e a usa.
-# - Quem muda o cuidado é conferido pelo controller do alvo. Aqui, quem alcança a caixa e, para alguém entrar no Direct, quem pode
-#   mexer em agentes.
-#
-# A atendente nasce com uma instrução curta, sem produto, preço nem link: o que ela vende é lido do cuidado a cada turno, e o preço
-# mudado no post vale no turno seguinte. `Venda::MARCA` guarda a impressão digital dessa instrução.
+# Mudar o texto é a mesma entrada: a data de começo fica. `parar!` guarda o texto e deixa a atendente onde está. Quem muda o cuidado é
+# conferido pelo controller do alvo.
 class Crm::MetaAds::ComentariosIa::Venda::Comecar
   VENDA = Crm::MetaAds::ComentariosIa::Venda
   Error = Crm::MetaAds::ComentariosIa::Painel::Error
-  # A porta foi ocupada entre a nossa leitura e a entrada, por outro caminho que não a venda.
-  PortaOcupada = Class.new(StandardError)
+  # O que o sistema grava no cuidado sem ninguém ter mexido na oferta.
+  MUDA_SOZINHO = %w[updated_at read_old_at post_ids network public_answers_count].freeze
   Resultado = Struct.new(:agente, :criou, :broken_link, keyword_init: true)
 
   # painel: o do post ou anúncio. account_user: quem tocou.
@@ -24,16 +17,24 @@ class Crm::MetaAds::ComentariosIa::Venda::Comecar
     @inbox = painel.caixa_do_direct
   end
 
-  # mostrado: { acao:, nome: } que a tela mostrou (ComoEntra::Entrada#na_tela). O bloco liga o cuidado, quando o toque também
-  # começa a responder os comentários; roda na mesma transação.
-  def call(sells_text:, mostrado: nil, &)
-    @texto = sells_text.to_s.strip
-    @mostrado = mostrado.to_h.symbolize_keys.slice(:acao, :nome)
-    raise Error, 'not_on' unless block_given? || cuidando?
+  # O cuidado como está, só em impressão digital, porque vai na fila: é como o ComecarJob sabe que ninguém mexeu nele depois do pedido.
+  # nil sem cuidado.
+  def self.impressao(cuidado)
+    cuidado && VENDA.impressao(cuidado.attributes.except(*MUDA_SOZINHO).to_json)
+  end
 
-    @lido = ler_o_texto
-    entrada = de_novo_se_ocuparem { gravar!(&) }
-    guardar_a_versao(entrada.agente) unless entrada.usa?
+  # mostrado: quem a tela disse que ia entrar no Direct (Atendente). ainda: do ComecarJob, recebe o cuidado já travado e diz se o pedido ainda
+  # vale; se não, `care_changed`, e nada é feito. O bloco liga o cuidado, quando o toque também começa a responder os comentários; roda na
+  # mesma transação.
+  def call(sells_text:, mostrado: nil, ainda: nil, &ligar)
+    @texto = sells_text.to_s.strip
+    @ainda = ainda
+    raise Error, 'not_on' unless ligar || cuidando?
+
+    atendente = VENDA::Atendente.new(inbox: @inbox, account_user: @account_user, mostrado: mostrado)
+    conferir!(atendente)
+    @lido = VENDA::LerOTexto.new(account: @inbox.account, texto: @texto).call
+    entrada = atendente.entrar!(antes: -> { travar_o_cuidado!(ligar) }) { vender! }
     Resultado.new(agente: entrada.agente, criou: entrada.acao == 'cria', broken_link: @lido.broken_link)
   rescue ActiveRecord::RecordInvalid => e
     raise Error, "invalid_#{e.record.errors.attribute_names.first}"
@@ -41,104 +42,43 @@ class Crm::MetaAds::ComentariosIa::Venda::Comecar
     raise Error, 'not_on'
   end
 
-  def self.parar!(painel)
-    raise Error, 'not_on' if painel.cuidado.nil?
+  # Espera quem está começando e lê o cuidado de novo: o que nasceu enquanto ela parava também para. No anúncio sem cuidado que a Meta não
+  # mostra, não se sabe a caixa, e quem segura é a trava do alvo. desistindo: o servidor ainda tentava num post sem cuidado, e tirar o pedido
+  # já parou.
+  def self.parar!(painel, desistindo: false)
+    inbox = painel.caixa_do_direct
+    ActiveRecord::Base.transaction do
+      VENDA::Atendente.travar_a_caixa!(inbox) if inbox
+      cuidado = painel.travar_o_cuidado!
+      raise Error, 'not_on' unless cuidado || desistindo
 
-    painel.cuidado.with_lock { painel.cuidado.update!(selling_since: nil) }
+      cuidado&.update!(selling_since: nil)
+    end
   end
 
   private
 
-  # O que já se sabe que não dá é dito antes de gastar a IA e de abrir a transação.
-  def ler_o_texto
-    conferir!
-    VENDA::LerOTexto.new(account: @inbox.account, texto: @texto).call
-  end
-
-  def conferir!
-    raise Error, 'sale_unavailable' unless @inbox&.instagram_direct? && VENDA::Ativa.ligada?(@inbox.account)
-    raise Error, 'not_inbox_member' unless Autonomia::Agents::CaixaAlcancavel.new(account_user: @account_user).alcanca?(@inbox)
+  def conferir!(atendente)
+    atendente.conferir!
     raise Error, 'invalid_sells_text' unless @texto.length.between?(1, Crm::MetaAdsCommentCare::SELLS_TEXT_LIMIT)
-
-    quem_entra!
-  end
-
-  def quem_entra!
-    como = VENDA::ComoEntra.new(@inbox)
-    entrada = como.entrada || raise(Error, como.recusa)
-    return entrada if entrada.usa?
-    raise Error, 'agent_not_allowed' unless @account_user.permission_granted?('autonomia_manage')
-    raise Error, 'attendant_changed' unless entrada.na_tela == @mostrado
-
-    entrada
   end
 
   def cuidando?
     @painel.cuidado&.status == 'on'
   end
 
-  def de_novo_se_ocuparem(&)
-    tentativas ||= 0
-    ActiveRecord::Base.transaction(requires_new: true, &)
-  rescue PortaOcupada
-    raise Error, 'attendant_changed' if (tentativas += 1) > 1
+  # O outro toque pode ter mudado o cuidado enquanto este esperava: lido de novo e já travado, porque o que valia antes de a IA ler o texto
+  # pode não valer mais.
+  def travar_o_cuidado!(ligar)
+    cuidado = @painel.travar_o_cuidado!
+    raise Error, 'care_changed' unless @ainda.nil? || @ainda.call(cuidado)
 
-    retry
-  end
-
-  def gravar!
-    uma_vez_por_caixa!
-    yield if block_given?
-    # O outro toque pode ter mudado o cuidado enquanto este esperava.
-    @painel.cuidado&.lock!
+    ligar&.call
     raise Error, 'not_on' unless cuidando?
-
-    entrada = quem_entra!
-    entrada.agente ||= nova(entrada.nome)
-    por_no_direct!(entrada.agente) unless entrada.usa?
-    vender!
-    entrada
-  end
-
-  # Vale até o fim da transação. Não é a trava da linha da caixa: a ordem de quem mexe no Direct é agente e depois caixa.
-  def uma_vez_por_caixa!
-    chave = ActiveRecord::Base.sanitize_sql_array(['SELECT pg_advisory_xact_lock(hashtext(?))', "comentarios_ia/venda/#{@inbox.id}"])
-    ActiveRecord::Base.connection.execute(chave)
   end
 
   def vender!
     @painel.cuidado.update!(sells_text: @texto, sells_excerpts: @lido.excerpts, inbox_id: @inbox.id,
                             selling_since: @painel.cuidado.selling_since || Time.current)
-  end
-
-  def nova(nome)
-    conta = @inbox.account
-    instrucao = I18n.with_locale(conta.locale) { I18n.t('meta_ads_sale.attendant_instruction') }.strip
-    Autonomia::Agents::Agent.create!(
-      account: conta, created_by: @account_user.user, name: nome, agent_type: 'custom', mode: :manual, actuation: :external,
-      status: :draft, enabled: false, instruction: instrucao, scaffold: Api::V1::Accounts::Autonomia::AgentsController::MANUAL_SCAFFOLD,
-      config: { 'base' => Autonomia::Agents::PromptParts::SegmentoDoAgente.marca(conta), VENDA::MARCA => VENDA.impressao(instrucao) }.compact
-    )
-  end
-
-  def por_no_direct!(agente)
-    return agente.with_lock { agente.update!(status: :active, enabled: true) } if ja_e_a_porta?(agente)
-
-    resultado = Autonomia::Agents::Operate::InboxConnector.new(agent: agente, inbox: @inbox, ativar: true).perform(connect: true)
-    return if resultado.success?
-    raise PortaOcupada if resultado.error == :inbox_already_connected
-
-    raise Error, resultado.error == :inbox_has_webhook_bot ? 'outside_bot' : 'attendant_not_connected'
-  end
-
-  def ja_e_a_porta?(agente)
-    Autonomia::Agents::QuemResponde.porta_da_caixa(@inbox)&.agent == agente
-  end
-
-  # Como em todo agente que nasce com instrução: o histórico é auditoria, e falhar nele não desfaz a venda.
-  def guardar_a_versao(agente)
-    agente.record_instruction_version!(reason: 'manual_edit', created_by: agente.created_by) if agente.config.to_h.key?(VENDA::MARCA)
-  rescue StandardError => e
-    Rails.logger.error("[comentarios_ia] venda: versao da instrucao nao gravada agent=#{agente.id}: #{e.class.name}")
   end
 end

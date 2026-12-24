@@ -3,8 +3,8 @@ import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { canalSemSeguro } from '../../utils/seguroDoCliente';
 
-// #4066 — logo abaixo de "Onde atende": com a opção ligada e um canal que não é o WhatsApp oficial, o agente atende ali, mas
-// não responde sobre o seguro do cliente. Só diz; a escolha continua da pessoa.
+// #4066 — logo abaixo de "Onde atende": com a opção ligada e um canal em que ela não funciona (Telegram, SMS), o
+// agente atende ali, mas não responde sobre o seguro do cliente. Só diz; a escolha continua da pessoa.
 const props = defineProps({
   nome: { type: String, required: true },
   seguro: { type: Object, default: null },

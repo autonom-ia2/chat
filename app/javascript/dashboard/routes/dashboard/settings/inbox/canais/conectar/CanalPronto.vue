@@ -186,11 +186,17 @@ const verConversas = computed(() => ({
   name: 'inbox_dashboard',
   params: { accountId: accountId.value, inbox_id: inboxId.value },
 }));
-// #4066: a pessoa veio do agente para conectar o WhatsApp oficial; o botão principal leva de volta a ele.
+// #4066: a pessoa veio do agente para conectar um canal; o botão principal leva de volta a ele, com o canal que ela acabou
+// de conectar. #4147: também no Pronto do Instagram, do Messenger, do e-mail e do site.
 const voltaAoAgente = useVoltaAoAgente(FALTA.CONECTAR);
-const volta = computed(() =>
-  oficial.value && !semEquipe.value ? voltaAoAgente : null
-);
+const volta = computed(() => {
+  if (semEquipe.value || !voltaAoAgente) return null;
+  const { rotulo, rota } = voltaAoAgente;
+  return {
+    rotulo,
+    rota: { ...rota, query: { ...rota.query, conectou: inboxId.value } },
+  };
+});
 const configuracoes = aba => ({
   name: 'settings_inbox_show',
   params: {
@@ -448,6 +454,7 @@ const pendentes = computed(() => [
     :caixa="caixa"
     :quem-atende="quemAtende"
     :sem-equipe="semEquipe"
+    :volta="volta"
   />
   <!-- #3910: o chat do site tem o Pronto dele (no site, código mandado ou ainda por mandar). -->
   <ProntoDoSite
@@ -455,6 +462,7 @@ const pendentes = computed(() => [
     :caixa="caixa"
     :quem-atende="quemAtende"
     :sem-equipe="semEquipe"
+    :volta="volta"
   />
   <!-- #3911: o Instagram e o Messenger do Facebook têm o Pronto deles (o perfil ou a Página, e o teste do "oi"). -->
   <ProntoDaMeta
@@ -462,6 +470,7 @@ const pendentes = computed(() => [
     :caixa="caixa"
     :quem-atende="quemAtende"
     :sem-equipe="semEquipe"
+    :volta="volta"
   />
   <MolduraDaJornada
     v-else

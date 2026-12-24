@@ -380,8 +380,7 @@ module Autonomia
 
         # O prompt e o cliente ficam na instância: a reescrita pedida pela conferência de preços os reusa.
         @prompt = montar_prompt(snippets)
-        tentativas = @prova ? { max_retries: 0 } : {}
-        @cliente = Crm::Ai::ResponsesClient.new(credential: credential, feature: @feature, account: @agent.account, **tentativas)
+        @cliente = Crm::Ai::ResponsesClient.new(credential: credential, feature: @feature, account: @agent.account, **opcoes_do_cliente)
         raw = @cliente.create_with_tool_executor(
           model: Config::ANSWERER_MODEL,
           instructions: @prompt.instructions,
@@ -406,6 +405,12 @@ module Autonomia
       # no contexto de entrega, só no atendimento com a flag. Sem ela, o laço e o pedido ao modelo ficam os de antes.
       def leitura_no_turno
         @delivery&.leitura
+      end
+
+      # #4082: o começo do pedido do Guia (`operador`) é o mesmo em toda conta com a mesma instrução, e não leva dado dela:
+      # com uma chave de cache só, a pergunta de uma conta deixa quente a da outra. Os demais agentes ficam com a da conta.
+      def opcoes_do_cliente
+        { max_retries: (0 if @prova), cache_key_scope: (:feature if @operador) }.compact
       end
 
       # #4083: o Guia mostra a resposta enquanto ela é escrita. Só ele tem `operador`: nos demais, a ida é a de sempre.

@@ -1,4 +1,5 @@
 import { TIPO_CANAL, tipoDoCanal } from './canais';
+import { preferidos } from './seguroDoCliente';
 
 // #1181 PR2 — leitura das caixas e do horário para a criação (T04 e T05).
 
@@ -11,8 +12,8 @@ const SEM_CANAL_PEDIDO = 'nenhum';
 // vira "Escolher canal": a pessoa escolhe no Comece. Caixa ocupada ou com outro sistema nunca é
 // sugerida. Se o dono pediu um canal (#2490), só caixas desse canal (`canal` da caixa, que conta a
 // WAHA como WhatsApp) entram: o canal pedido ocupado, ou sem caixa, vira "Escolher canal".
-// `soNestas` (#4066): as caixas do WhatsApp oficial, quando o agente responde sobre o seguro do cliente. Só entre elas, a
-// não ser que o dono tenha pedido outro canal; todas ocupadas, a pessoa escolhe.
+// `soNestas` (#4066): as caixas em que o agente responde sobre o seguro do cliente, quando ele tem essa opção. Só entre
+// elas, com o WhatsApp primeiro (#4147), a não ser que o dono tenha pedido outro canal; todas ocupadas, a pessoa escolhe.
 export const canalSugerido = (
   canais,
   agenteId,
@@ -29,7 +30,8 @@ export const canalSugerido = (
       (!restringe || soNestas.includes(canal.inbox_id)) &&
       (!pediu || canal.canal === canalPedido)
   );
-  return candidatas.length === 1 ? candidatas[0] : null;
+  const daVez = restringe ? preferidos(candidatas) : candidatas;
+  return daVez.length === 1 ? daVez[0] : null;
 };
 
 // Há alguma caixa para escolher no Comece (livre, ou ocupada por outro agente, que vira troca), que

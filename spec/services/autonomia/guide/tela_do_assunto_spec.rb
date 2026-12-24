@@ -9,6 +9,13 @@ RSpec.describe Autonomia::Guide::TelaDoAssunto do
     expect(sem_tela).to eq([])
   end
 
+  # O aviso do que ficou na dúvida manda tocar num botão (`SemConfirmar`).
+  it 'todo assunto que alcança um cliente tem uma tela' do
+    sem_tela = Autonomia::Guide::AlvoDoPasso::ASSUNTOS.reject { |assunto| described_class.de("POST #{assunto}") }
+
+    expect(sem_tela).to eq([])
+  end
+
   # A mesma lista que o painel confere antes de mostrar o botão.
   it 'toda tela é uma das que o Guia pode abrir' do
     registro = Rails.root.join('app/javascript/dashboard/helper/guideRouteRegistry.js').read

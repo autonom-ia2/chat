@@ -8,8 +8,8 @@ import { useMapGetter } from 'dashboard/composables/store';
 import { useLevarAteLa } from 'dashboard/composables/useLevarAteLa';
 import { usePassosDoGuia } from 'dashboard/composables/usePassosDoGuia';
 
-const chaveDaTela = nav =>
-  `${nav.route_name}:${JSON.stringify(nav.params || {})}`;
+export const chaveDaTela = nav =>
+  `${nav.route_name}:${JSON.stringify([nav.params || {}, nav.query || {}])}`;
 
 // Para onde os botões da resposta levam: telas da conta e artigos (#4084).
 export function useNavegacaoDoGuia({ semTelas, cobreATela, closePanel }) {
@@ -23,7 +23,7 @@ export function useNavegacaoDoGuia({ semTelas, cobreATela, closePanel }) {
   // so a screen of ONE record without its id renders NO button instead of a dead one). The ids come
   // from the model, which read the account (#590). The route guards still enforce the user's
   // permission on push.
-  const navLocation = nav => destino(nav?.route_name, nav?.params);
+  const navLocation = nav => destino(nav?.route_name, nav?.params, nav?.query);
 
   // #636 — até 5 telas por resposta, na ordem em que o Guia escolheu. O store já normaliza
   // `navigations` (lista nova ou singular antigo, embrulhado) — aqui só falta filtrar pelas que o
@@ -36,10 +36,11 @@ export function useNavegacaoDoGuia({ semTelas, cobreATela, closePanel }) {
   // vida (troca de conta reseta o thread inteiro, `watch(accountId, () => store.reset())`).
   const telasValidasCache = new WeakMap();
   const telasValidas = item => {
-    if (semTelas()) return [];
     if (telasValidasCache.has(item)) return telasValidasCache.get(item);
 
+    // #4083 — o botão que o servidor escreve (`botao`) leva a pessoa a conferir algo: aparece até onde não há telas.
     const valor = (item.navigations || [])
+      .filter(nav => nav.botao || !semTelas())
       .map(nav => ({ nav, alvo: navLocation(nav) }))
       .filter(entrada => entrada.alvo);
     telasValidasCache.set(item, valor);

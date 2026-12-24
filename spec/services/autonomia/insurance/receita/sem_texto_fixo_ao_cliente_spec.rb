@@ -93,8 +93,11 @@ module TextoAoCliente
     'Autonomia::Agents::Tools::Native::SeguroGarantia::EntregaDaMinuta#postar!' =>
       { tipo: :anexo_sem_texto, motivo: 'a minuta do seguro garantia da Akad, em PDF, sem legenda, antes da fala (#3967)' },
     'app/services/autonomia/agents/tools/native/seguros_do_cliente/entrega_da_apolice.rb::' \
-    'Autonomia::Agents::Tools::Native::SegurosDoCliente::EntregaDaApolice#postar!' =>
+    'Autonomia::Agents::Tools::Native::SegurosDoCliente::EntregaDaApolice#postar_o_pdf' =>
       { tipo: :anexo_sem_texto, motivo: 'o PDF da apólice que o cliente pediu, sem legenda, antes da fala (#4146)' },
+    'app/services/autonomia/agents/tools/native/seguros_do_cliente/entrega_da_apolice.rb::' \
+    'Autonomia::Agents::Tools::Native::SegurosDoCliente::EntregaDaApolice#anotar' =>
+      { tipo: :nota_privada, motivo: 'o PDF que o cliente pediu fora do WhatsApp saiu no WhatsApp dele, para a equipe (#4147)' },
     'app/services/autonomia/agents/tools/native/seguro_garantia/entrega_dos_documentos.rb::' \
     'Autonomia::Agents::Tools::Native::SeguroGarantia::EntregaDosDocumentos#criar' =>
       { tipo: :anexo_sem_texto, motivo: 'a apólice e os boletos do seguro garantia, em PDF, sem legenda, quando a Akad os gera (#3967)' },

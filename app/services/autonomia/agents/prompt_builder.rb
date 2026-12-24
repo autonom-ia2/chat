@@ -104,6 +104,9 @@ module Autonomia
                            'regra de quando não souber, se houver), sem palpite. Num cumprimento ou ' \
                            'agradecimento, só responda à mensagem.'.freeze
 
+      # Guia de prompt caching da OpenAI (GPT-5.6 em diante): até quatro por pedido, contando a automática.
+      MARCA_DE_CACHE = { mode: 'explicit' }.freeze
+
       OUTPUT_FORMAT = <<~FORMAT.strip
         # Formato de saída (OBRIGATÓRIO)
         Responda SEMPRE no schema estruturado fornecido. Regras:
@@ -342,7 +345,7 @@ module Autonomia
       # input (array estilo Responses API): SEGMENTO DA CONTA + memória de antes + histórico + CONTEXTO + DOCUMENTOS
       # anexados + regra do turno + estado e fatos da memória + AGORA (data e hora no fuso da conta) + pergunta.
       def input
-        messages = [segmento_message, memoria_message('user', @memoria.antes)].compact + history_messages
+        messages = [segmento_message, antes_message].compact + history_messages
         messages << context_message if @snippets.any?
         messages << documents_message if @documents.any?
         messages << message('developer', @contexto_do_turno) if @contexto_do_turno
@@ -503,6 +506,15 @@ module Autonomia
 
       def message(role, text)
         PromptParts::Mensagem.montar(role, text)
+      end
+
+      # A lista (só o Guia manda, #4082) leva uma marca de cache no fim de cada parte: a OpenAI guarda o pedido até ali, e
+      # a próxima pergunta com o mesmo começo paga a leitura. O texto solto, dos demais agentes, vai como sempre foi.
+      def antes_message
+        return memoria_message('user', @memoria.antes) unless @memoria.antes.is_a?(Array)
+        return if @memoria.antes.empty?
+
+        { role: 'user', content: @memoria.antes.map { |parte| { type: 'input_text', text: parte, prompt_cache_breakpoint: MARCA_DE_CACHE } } }
       end
 
       def memoria_message(role, text)

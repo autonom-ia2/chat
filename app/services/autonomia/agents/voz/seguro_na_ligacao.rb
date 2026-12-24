@@ -51,8 +51,12 @@ module Autonomia::Agents::Voz::SeguroNaLigacao
 
   # A agente consulta os seguros nesta conversa por voz: a opção ligada nela, e o canal em que se sabe o número de quem liga.
   def vai?(agent, conversation)
-    Array(agent.ferramentas_nativas).include?(Consulta::SLUG) && Consulta.no_turno?(conversation)
+    Array(agent.ferramentas_nativas).include?(Consulta::SLUG) && aqui?(conversation)
   end
+
+  # A ligação é só do WhatsApp. Nos canais em que a pessoa confirma quem é escrevendo, a consulta não teria de quem falar
+  # (Carteira::NumeroDaConversa.da, com `ligacao`).
+  def aqui?(conversation) = Carteira::NumeroDaConversa.whatsapp?(conversation) && Consulta.no_turno?(conversation)
 
   # Os dados antes da orientação: o resultado que chega depois do fim da ligação é guardado cortado (EsperaDaFerramenta::SAIDA_MAX), e o que
   # o cliente perguntou está neles.

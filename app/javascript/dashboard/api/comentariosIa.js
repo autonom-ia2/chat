@@ -165,6 +165,48 @@ class ComentariosIaAPI extends ApiClient {
     });
   }
 
+  // Vender na conversa (#4010): começa a vender ou muda o texto → o Painel. `entry` é quem a tela disse que responderia o Direct. Com
+  // `cuidado` (os campos do saveCuidado), o mesmo pedido também liga. `depois`: o servidor continua tentando sozinho (202).
+  vender(target, { texto, entry, cuidado, depois }) {
+    return axios.put(
+      `${this.targetUrl(target)}/cuidado/venda`,
+      {
+        sells_text: texto,
+        entry,
+        ...(depois ? { later: true } : {}),
+        ...(cuidado && {
+          message: cuidado.message,
+          para_quem: cuidado.paraQuem,
+          phrases: cuidado.phrases,
+          status: 'on',
+          ...ComentariosIaAPI.escrita(cuidado.escrita),
+          ...cuidado.quem,
+          ...cuidado.entrega,
+        }),
+      },
+      { params: ComentariosIaAPI.params(target) }
+    );
+  }
+
+  // Para de vender → o Painel. O texto fica guardado, e quem responde o Direct continua lá.
+  pararDeVender(target) {
+    return axios.delete(`${this.targetUrl(target)}/cuidado/venda`, {
+      params: ComentariosIaAPI.params(target),
+    });
+  }
+
+  // "A conversa fica assim": { status: 'ready' | 'unavailable', person, reply, broken_link }. A IA escreve num job.
+  exemploDaVenda(target, texto, signal) {
+    return pollAiRequest(
+      axios.post(
+        `${this.targetUrl(target)}/cuidado/venda/exemplo`,
+        { sells_text: texto },
+        { params: ComentariosIaAPI.params(target), signal }
+      ),
+      { timeoutMs: ESPERA_DO_ENSAIO_MS, signal }
+    );
+  }
+
   // { queued }
   lerAntigos(target) {
     return axios.post(`${this.targetUrl(target)}/cuidado/ler_antigos`, null, {
