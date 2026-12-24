@@ -67,7 +67,8 @@ const carregarAvulso = async () => {
 };
 
 const carregar = async () => {
-  estado.value = 'carregando';
+  // Relendo, os cartões ficam: a pessoa pode estar escrevendo o motivo da recusa.
+  if (estado.value !== 'pronto') estado.value = 'carregando';
   try {
     const [{ data }] = await Promise.all([
       AprovacoesAPI.get(),

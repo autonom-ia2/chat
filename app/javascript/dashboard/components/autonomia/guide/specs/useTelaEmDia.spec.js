@@ -23,6 +23,7 @@ const tela = (nome, extra = () => {}) => ({
   template: `<div>
     <input class="campo" />
     <input class="busca" type="search" />
+    <input class="caixa" type="checkbox" />
     <button role="switch" type="button" />
     <div data-guia-painel><textarea class="guia" /></div>
   </div>`,
@@ -217,6 +218,18 @@ describe('useTelaEmDia', () => {
     await abrir('contacts/12');
     await mudar('PATCH contacts/:id');
     expect(montagens.total.contato).toBe(2);
+  });
+
+  it('caixa marcada segura a tela; desmarcada, a tela se atualiza', async () => {
+    await abrir('autonomia/insurance');
+    const caixa = wrapper.find('.caixa');
+    await caixa.setValue(true);
+    await mudar('POST autonomia/insurance');
+    expect(montagens.total.seguros).toBe(1);
+    expect(caixa.element.checked).toBe(true);
+    await caixa.setValue(false);
+    await mudar('POST autonomia/insurance');
+    expect(montagens.total.seguros).toBe(2);
   });
 
   it('uma busca digitada não segura a lista', async () => {
