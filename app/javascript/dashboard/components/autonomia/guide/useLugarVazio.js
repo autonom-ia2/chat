@@ -89,11 +89,9 @@ const lugarVazio = (balao, barra) => {
       document.elementsFromPoint(x, y).forEach(e => embaixo.add(e));
     }
   }
+  // Da barra lateral só entra aqui o que sai dela, como o menu da foto aberto.
   return [...embaixo].every(
-    elemento =>
-      balao.contains(elemento) ||
-      barra.contains(elemento) ||
-      !ocupa(elemento, area)
+    elemento => balao.contains(elemento) || !ocupa(elemento, area)
   );
 };
 
@@ -118,10 +116,11 @@ export function useLugarVazio(balao, { ativo, pagina, barraLateral }) {
     jaSaiu = true;
   };
   const sairLogo = useThrottleFn(sair, SAIDA, true);
-  const mudou = () => {
+  // O que se mexe só na barra lateral não adia o balão, mas pode abrir em cima do lugar dele.
+  const mudou = (soNaBarra = false) => {
     if (!balao.value) return; // quem já viu a apresentação não paga por ela
     if (vazio.value) sairLogo();
-    else aparecer();
+    else if (!soNaBarra) aparecer();
   };
 
   watch(
@@ -154,10 +153,7 @@ export function useLugarVazio(balao, { ativo, pagina, barraLateral }) {
   });
   useMutationObserver(
     computed(() => (toValue(ativo) ? document.body : null)),
-    // O que se mexe só na barra lateral não muda a tela.
-    mudancas => {
-      if (mudancas.some(m => !barraLateral()?.contains(m.target))) mudou();
-    },
+    mudancas => mudou(mudancas.every(m => barraLateral()?.contains(m.target))),
     {
       childList: true,
       subtree: true,
@@ -166,13 +162,11 @@ export function useLugarVazio(balao, { ativo, pagina, barraLateral }) {
     }
   );
   // Rolar, deslizar (gaveta, janela) e a imagem que carrega mexem na tela sem mudar o HTML.
-  useEventListener(window, 'resize', mudou);
+  useEventListener(window, 'resize', () => mudou());
   useEventListener(
     document,
     ['scroll', 'transitionend', 'animationend', 'load'],
-    evento => {
-      if (!evento.composedPath().includes(barraLateral())) mudou();
-    },
+    evento => mudou(evento.composedPath().includes(barraLateral())),
     { capture: true, passive: true }
   );
 

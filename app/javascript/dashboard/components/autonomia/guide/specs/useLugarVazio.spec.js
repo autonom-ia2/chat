@@ -126,6 +126,23 @@ describe('useLugarVazio', () => {
     expect(aparece()).toBe(true);
   });
 
+  it('sai quando o menu da foto abre por cima do lugar dele', async () => {
+    await telaParada();
+    const barra = document.querySelector('aside');
+    const menu = elemento('<ul><li style="cursor: pointer">Sair</li></ul>');
+    naTela = [menu.firstElementChild, menu, ...naTela];
+    barra.append(menu);
+    await telaParada();
+    expect(aparece()).toBe(false);
+  });
+
+  it('fica se algo muda dentro da barra lateral sem sair dela', async () => {
+    await telaParada();
+    document.querySelector('aside').append(document.createElement('p'));
+    await telaParada();
+    expect(aparece()).toBe(true);
+  });
+
   it('fica se a tela só recarrega um pedaço longe dele', async () => {
     await telaParada();
     const roda = elemento(
