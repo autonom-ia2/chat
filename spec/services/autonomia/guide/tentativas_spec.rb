@@ -58,6 +58,21 @@ RSpec.describe Autonomia::Guide::Tentativas do
     expect(criar_etiqueta('vip')).to start_with('Feito.')
   end
 
+  it 'a pessoa escreveu durante o trabalho: a tentativa barrada vale de novo', :aggregate_failures do
+    pedido = Autonomia::Guide::Pedido.abrir(account: conta, user: conta_e_admin.last)
+    trabalho = Autonomia::Guide::Contexto.new(account: conta, user: conta_e_admin.last, pedido_id: pedido)
+    tentar = -> { trabalho.tentativas.tentar('executar_acao', 'POST labels', {}, { title: 'vip' }) { 'Não foi feito' } }
+    4.times { tentar.call }
+    expect(tentar.call).to start_with('Pare:')
+
+    trabalho.mensagens_novas
+    expect(tentar.call).to start_with('Pare:')
+    allow(Autonomia::Guide::Pedido).to receive(:ler_juntas).with(pedido).and_return([{ 'texto' => 'já apaguei a antiga' }])
+    trabalho.mensagens_novas
+
+    expect(tentar.call).to eq('Não foi feito')
+  end
+
   it 'a quinta resposta pronta de uma lista não é a primeira de novo' do
     tentativas = described_class.new
     respostas = %w[oi tchau preco prazo pix].map do |atalho|
@@ -115,6 +130,19 @@ RSpec.describe Autonomia::Guide::Tentativas do
     end
 
     expect(respostas.last).to start_with('Pare:')
+  end
+
+  it 'a campanha incompleta que espera a vez de outra não avançou', :aggregate_failures do
+    allow(operador.acoes).to receive(:descrever) do |_acao, dados|
+      { frase: dados[:corpo][:title], conserto: { falta: 'Falta escolher quem vai receber.', rotulo: 'Dizer quem recebe' } }
+    end
+    propor = ->(titulo) { chamar(:GuiaAcao, 'acao' => 'POST campaigns', 'descricao' => 'Mandar.', 'corpo_json' => { title: titulo }.to_json) }
+
+    expect(propor.call('Natal')).to include('Ainda não dá para confirmar')
+    respostas = Array.new(5) { propor.call('Páscoa') }
+
+    expect(respostas.first(4)).to all(start_with('Não preparei "Páscoa"'))
+    expect(respostas.last).to start_with('Pare:').and include('logo depois daquela')
   end
 
   it 'vale também para a leitura que volta recusada e para a proposta', :aggregate_failures do

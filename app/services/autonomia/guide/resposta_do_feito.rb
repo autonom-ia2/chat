@@ -18,7 +18,7 @@ class Autonomia::Guide::RespostaDoFeito
   def texto
     return if feitos.empty?
 
-    [lista, *[(:em_parte if recusados.any?), (:confirmar if @acao)].compact.map { |chave| frase(chave) }, frase(:continuar)].join("\n\n")
+    [lista, (frase(:em_parte) if recusados.any?), (o_que_falta if @acao), frase(:continuar)].compact.join("\n\n")
   end
 
   private
@@ -26,6 +26,9 @@ class Autonomia::Guide::RespostaDoFeito
   def feitos
     @feitos ||= @passos.select { |passo| passo['ok'] }.map { |passo| passo['frase'].to_s.squish.truncate(MAX_FRASE) }.compact_blank
   end
+
+  # A campanha a que falta algo não tem o que confirmar ainda (#4085): o cartão leva a completar.
+  def o_que_falta = @acao.dig(:descricao, :conserto, :falta) || frase(:confirmar)
 
   def recusados = @passos.reject { |passo| passo['ok'] }
 

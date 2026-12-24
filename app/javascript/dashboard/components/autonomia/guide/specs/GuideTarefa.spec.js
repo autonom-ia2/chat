@@ -200,6 +200,19 @@ describe('GuideTarefa', () => {
     vi.useRealTimers();
   });
 
+  it.each([
+    ['pausada', 1],
+    ['aguardando_ok_canario', 1],
+    ['rodando', undefined],
+    ['concluida', undefined],
+  ])('em %s, avisa a conversa só se espera um toque', async (status, vezes) => {
+    AutonomiaGuideAPI.tarefa.mockResolvedValue({ data: tarefa({ status }) });
+    const wrapper = montar();
+    await flushPromises();
+    expect(wrapper.emitted('esperaResposta')?.length).toBe(vezes);
+    wrapper.unmount();
+  });
+
   // #4084 — a tela relê só o que a tarefa mudou, e só quando ela para.
   it.each([
     ['termina', 'rodando', 'concluida', null],
