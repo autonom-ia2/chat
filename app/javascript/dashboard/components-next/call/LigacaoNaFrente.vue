@@ -34,21 +34,22 @@ const cartaoAlto = computed(() =>
   ligacoesWaha.ligacoes.some(({ estado }) => AINDA_TOCANDO.includes(estado))
 );
 // As alturas de verdade: com elas, cada cartão sobe ou desce só o que falta para os dois caberem (#4086).
-const { height: alturaDaWaha } = useElementSize(useTemplateRef('waha'));
+const waha = useTemplateRef('waha');
+const { height: alturaDaWaha } = useElementSize(waha);
 // Na conversa aberta, o cartão sai depois que a agente de IA atende: sem ele aqui, o outro fica como se estivesse só.
 const duasSoltas = computed(() => naFlutuante.value && alturaDaWaha.value > 0);
 const VAO = 12;
 const alturas = computed(() => {
   const outra = naFlutuante.value ? Math.ceil(alturaDaOutra.value) : 0;
-  const waha = Math.ceil(alturaDaWaha.value);
+  const doQrCode = Math.ceil(alturaDaWaha.value);
   return {
     '--outra-ligacao': outra ? `${outra + VAO}px` : '0px',
-    '--cartao-waha': `${waha}px`,
+    '--cartao-waha': `${doQrCode}px`,
     // Com três ligações nem assim cabe: a pilha cobre no máximo a linha de estado do outro, nunca os botões dele.
     '--piso': outra
       ? `calc(${outra + VAO}px - 2rem + var(--guia-embaixo, 0px))`
       : '0.5rem',
-    '--as-duas': outra && waha ? `${outra + waha + 2 * VAO}px` : '0px',
+    '--as-duas': outra && doQrCode ? `${outra + doQrCode + 2 * VAO}px` : '0px',
   };
 });
 // Com o teclado numérico aberto num notebook ou num celular em pé, só cabe o outro: em ligação, este vira a barra fina.

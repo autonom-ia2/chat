@@ -59,6 +59,13 @@ import {
 import { rascunhoDaSaida, useLigarParaOCliente } from './useLigarParaOCliente';
 import { rotaParaReconectar } from './saidaDaLigacao';
 
+const props = defineProps({
+  // O outro cartão de ligação está com o teclado aberto, e os dois não cabem.
+  apertada: { type: Boolean, default: false },
+  // Há outro cartão de ligação na tela.
+  comOutra: { type: Boolean, default: false },
+});
+
 const TOQUE = '/audio/dashboard/ringtone.mp3';
 // Por quanto tempo tenta voltar para a ligação (o motor encerra com 30 s sem o atendente).
 const VOLTAR_EM_MS = 30000;
@@ -89,13 +96,6 @@ const SOMEM_SOZINHOS = [
 ];
 // O motor desiste do toque em 3 min. Se o aviso do fim não chegar, o cartão vira "Ligação perdida" sozinho.
 const LIMITE_DO_TOQUE_MS = 3 * 60 * 1000;
-
-const props = defineProps({
-  // O outro cartão de ligação está com o teclado aberto, e os dois não cabem.
-  apertada: { type: Boolean, default: false },
-  // Há outro cartão de ligação na tela.
-  comOutra: { type: Boolean, default: false },
-});
 
 const ligacoes = useLigacoesWahaStore();
 const escuta = useEscutaStore();
