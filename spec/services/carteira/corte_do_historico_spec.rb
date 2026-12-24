@@ -249,6 +249,17 @@ RSpec.describe Carteira::CorteDoHistorico, :aggregate_failures do
       expect(ultima.call).to be_nil
     end
 
+    it 'o primeiro e-mail da ficha, posto depois de o seguro ser mostrado no WhatsApp: quem responde por ele não lê a ligação de lá' do
+      contato.reload.update_columns(email: nil) # rubocop:disable Rails/SkipsModelValidations
+      ligou('mandar a apólice de março')
+      Carteira::Confirmacao.mostrou?(conversa.contact_inbox, account)
+      travel 1.minute
+      contato.reload.update!(email: 'outra@exemplo.com')
+
+      expect(Autonomia::Agents::Operate::MemoriaDoTurno.ultima_ligacao_de_outra_conversa(por_email.reload)).to be_nil
+      expect(described_class.desde(conversa.reload)).to be_nil
+    end
+
     it 'quem tinha lido a ficha antes da troca não apaga a marca ao gravar' do
       antiga = Contact.find(contato.id)
       contato.reload.update!(email: 'outra@exemplo.com')

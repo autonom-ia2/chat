@@ -19,8 +19,8 @@ class Carteira::NumeroDaConversa
   DE_ANTES = 'carteira_whatsapp_de_antes'.freeze
   # A mesma época, para o e-mail da ficha (Carteira::CorteDoHistorico).
   EMAIL_TROCOU_EM = 'carteira_email_trocou_em'.freeze
-  # Quando a ficha sem e-mail ganhou o primeiro, com o seguro já mostrado: ninguém deixou de ser quem era, e só a cópia da conversa muda
-  # (Carteira::CopiaPorEmail).
+  # Quando a ficha sem e-mail ganhou o primeiro, com o seguro já mostrado. Ninguém deixou de ser quem era: muda só o que chega a esse
+  # e-mail, a cópia da conversa (Carteira::CopiaPorEmail) e o que quem responde por ele lê das outras (Carteira::CorteDoHistorico).
   EMAIL_ENTROU_EM = 'carteira_email_entrou_em'.freeze
 
   # telefone: só os dígitos, ou nil quando o WhatsApp esconde o número. chave: o que prende a confirmação ao número onde o vínculo não

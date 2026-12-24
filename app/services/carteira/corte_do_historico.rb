@@ -10,6 +10,7 @@
 module Carteira::CorteDoHistorico
   WHATSAPP = Carteira::NumeroDaConversa::TROCOU_EM
   EMAIL = Carteira::NumeroDaConversa::EMAIL_TROCOU_EM
+  PRIMEIRO_EMAIL = Carteira::NumeroDaConversa::EMAIL_ENTROU_EM
 
   module_function
 
@@ -47,7 +48,7 @@ module Carteira::CorteDoHistorico
   # { vínculo da ficha em que o agente já tinha mostrado seguro => o corte dele }. Lido do banco: a ficha carregada pode ser de antes da
   # troca.
   def cortes(conversation)
-    trocas = Contact.where(id: conversation.contact_id).pick(:additional_attributes).to_h.slice(WHATSAPP, EMAIL).compact_blank
+    trocas = Contact.where(id: conversation.contact_id).pick(:additional_attributes).to_h.slice(WHATSAPP, EMAIL, PRIMEIRO_EMAIL).compact_blank
     return {} if trocas.empty?
 
     consultas = Carteira::Confirmacao.where(contact_inbox_id: ContactInbox.where(contact_id: conversation.contact_id).select(:id))
@@ -62,10 +63,12 @@ module Carteira::CorteDoHistorico
   end
 
   # As trocas que valem para um vínculo. Na conversa em que se responde, só a do endereço para onde a resposta vai; nas outras da ficha, o
-  # WhatsApp dela mudou de dono. A do e-mail vale também para quem responde por e-mail: quem lê é outra pessoa.
+  # WhatsApp dela mudou de dono. A do e-mail vale também para quem responde por e-mail: quem lê pode ser outra pessoa, mesmo no primeiro
+  # e-mail da ficha.
   def que_valem(vinculo, conversation)
-    email = (EMAIL if vinculo.inbox.email? || conversation.inbox.email?)
-    return [WHATSAPP, email].compact if vinculo.id != conversation.contact_inbox_id
+    por_email = conversation.inbox.email?
+    email = (EMAIL if vinculo.inbox.email? || por_email)
+    return [WHATSAPP, email, (PRIMEIRO_EMAIL if por_email)].compact if vinculo.id != conversation.contact_inbox_id
 
     whatsapp = (WHATSAPP if vinculo.inbox.channel.try(:waha_provider?) && !oficial?(conversation))
     [whatsapp, email].compact
