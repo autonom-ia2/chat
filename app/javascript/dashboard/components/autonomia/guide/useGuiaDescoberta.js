@@ -1,6 +1,7 @@
 import { computed, ref } from 'vue';
 import { useRoute } from 'vue-router';
 import { useUISettings } from 'dashboard/composables/useUISettings';
+import { usePainelDoGuia } from 'dashboard/composables/usePainelDoGuia';
 import { useMapGetter } from 'dashboard/composables/store';
 
 // #697 — descoberta do Guia da Plataforma, comum aos dois pontos de entrada: o botão
@@ -36,9 +37,7 @@ export function useGuiaDescoberta() {
       currentAccount.value(accountId.value)?.autonomia_guide_available ===
         true && route?.meta?.guiaEmbutido !== true
   );
-  const painelAberto = computed(
-    () => uiSettings.value.is_autonomia_guide_panel_open === true
-  );
+  const { aberto: painelAberto, abrir, fechar } = usePainelDoGuia();
 
   const adiado = ref(lerAdiado());
   const jaViuIntro = computed(
@@ -70,15 +69,11 @@ export function useGuiaDescoberta() {
   };
 
   const alternarGuia = () => {
-    const abrindo = !painelAberto.value;
-    updateUISettings({
-      is_autonomia_guide_panel_open: abrindo,
-      is_autonomia_copilot_panel_open: false,
-      is_contact_sidebar_open: false,
-      ...(abrindo
-        ? { autonomia_guide_intro_seen: true, autonomia_guide_opened: true }
-        : {}),
-    });
+    if (painelAberto.value) {
+      fechar();
+      return;
+    }
+    abrir({ autonomia_guide_intro_seen: true, autonomia_guide_opened: true });
   };
 
   return {

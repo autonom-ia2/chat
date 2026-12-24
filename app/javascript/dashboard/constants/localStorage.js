@@ -9,6 +9,8 @@ export const LOCAL_STORAGE_KEYS = {
   // #3329: quem foi marcado no rascunho de cada conversa de grupo.
   MARCACOES_DO_GRUPO: 'marcacoesDoGrupo',
   RECENT_SEARCHES: 'recentSearches',
+  // #4084: o painel do Guia ficou aberto neste computador.
+  GUIA_ABERTO: 'guiaAberto',
   MENTION_COUNTS: 'mentionCounts',
   SIDEBAR_MINIMIZED_SECTIONS: 'sidebarMinimizedSections',
   CAPTAIN_ASSISTANT_TOOLS_BANNER_DISMISSED:

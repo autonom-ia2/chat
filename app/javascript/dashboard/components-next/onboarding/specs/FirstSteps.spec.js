@@ -29,9 +29,9 @@ vi.mock('vuex', () => ({
   }),
 }));
 
-const atualizarUISettings = vi.fn();
-vi.mock('dashboard/composables/useUISettings', () => ({
-  useUISettings: () => ({ updateUISettings: atualizarUISettings }),
+const abrirGuia = vi.fn();
+vi.mock('dashboard/composables/usePainelDoGuia', () => ({
+  usePainelDoGuia: () => ({ abrir: abrirGuia }),
 }));
 
 let guiaDisponivel = true;
@@ -287,10 +287,7 @@ describe('FirstSteps', () => {
 
     await ajuda[0].trigger('click');
 
-    expect(atualizarUISettings).toHaveBeenCalledWith({
-      is_autonomia_guide_panel_open: true,
-      is_autonomia_copilot_panel_open: false,
-    });
+    expect(abrirGuia).toHaveBeenCalledTimes(1);
   });
 
   it('esconde o "Preciso de ajuda" quando o Guia não está disponível', async () => {
