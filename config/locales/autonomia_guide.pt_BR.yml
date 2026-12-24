@@ -99,8 +99,8 @@ pt_BR:
       in_progress: 'Isto já está sendo feito. Espere um instante.'
       file:
         required: 'Escolha um arquivo para anexar.'
-        invalid_type: 'Eu leio PDF, Word, Excel, CSV, texto, JSON, áudio e imagem.'
-        too_large: 'Este arquivo passa de 25 MB.'
+        invalid_type: 'Não consigo abrir esse arquivo. Mande uma foto, um PDF, Word ou Excel.'
+        too_large: 'Esse arquivo é grande demais. Mande um de até 25 MB.'
         not_audio: 'Não consegui ouvir esta gravação. Tente gravar de novo.'
       avisos:
         pergunta: 'Quer que eu veja isso com você?'

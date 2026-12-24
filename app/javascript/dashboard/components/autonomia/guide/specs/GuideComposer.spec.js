@@ -149,7 +149,8 @@ describe('GuideComposer — arquivos', () => {
     expect(onSend).toHaveBeenCalledWith('');
   });
 
-  it('não envia enquanto um anexo ainda está subindo, e avisa', async () => {
+  // #4083 — a pessoa não espera a foto subir: envia, e a mensagem sai sozinha.
+  it('com o anexo ainda subindo, envia', async () => {
     const onSend = vi.fn(() => true);
     const wrapper = montar({
       onSend,
@@ -158,11 +159,53 @@ describe('GuideComposer — arquivos', () => {
     const textarea = wrapper.find('textarea');
     await textarea.setValue('lê isso');
 
+    expect(enviar(wrapper).attributes('disabled')).toBeUndefined();
     await textarea.trigger('keydown', { key: 'Enter' });
 
-    expect(onSend).not.toHaveBeenCalled();
-    expect(enviar(wrapper).attributes('disabled')).toBeDefined();
-    expect(wrapper.text()).toContain('AUTONOMIA_GUIDE.FILE.WAIT');
+    expect(onSend).toHaveBeenCalledWith('lê isso');
+  });
+
+  it('o anexo que falhou diz e sobe de novo com um toque', async () => {
+    const wrapper = montar({
+      arquivos: [{ id: 7, nome: 'logo.png', estado: 'erro', tipo: 'imagem' }],
+    });
+    const etiqueta = wrapper.find('[data-subir-de-novo]');
+
+    expect(etiqueta.text()).toContain('AUTONOMIA_GUIDE.FILE.NOT_UPLOADED');
+    expect(etiqueta.text()).toContain('AUTONOMIA_GUIDE.RETRY');
+    await etiqueta.trigger('click');
+
+    expect(wrapper.emitted('subirDeNovo')).toEqual([[7]]);
+  });
+
+  it('o recado da recusa some ao anexar ou enviar, não ao escrever', async () => {
+    const wrapper = montar({ recado: 'Esse arquivo é grande demais.' });
+    expect(wrapper.find('[data-recado]').text()).toBe(
+      'Esse arquivo é grande demais.'
+    );
+
+    await wrapper.find('textarea').setValue('resume');
+    expect(wrapper.emitted('recadoLido')).toBeUndefined();
+
+    await wrapper.trigger('drop', {
+      dataTransfer: { files: [new File(['x'], 'a.pdf')] },
+    });
+    expect(wrapper.emitted('recadoLido')).toHaveLength(1);
+
+    await enviar(wrapper).trigger('submit');
+    expect(wrapper.emitted('recadoLido')).toHaveLength(2);
+  });
+
+  it('a mensagem devolvida entra antes do que a pessoa já escreveu', async () => {
+    const wrapper = montar();
+    await wrapper.find('textarea').setValue('e avisa a Rita');
+
+    wrapper.vm.devolver('usa este logo');
+    await wrapper.vm.$nextTick();
+
+    expect(wrapper.find('textarea').element.value).toBe(
+      'usa este logo\ne avisa a Rita'
+    );
   });
 
   // #4083 — uma foto colada no meio da resposta prendia até o "pare".
@@ -224,13 +267,13 @@ describe('GuideComposer — microfone ou enviar, como no WhatsApp', () => {
     expect(enviar(wrapper).exists()).toBe(true);
   });
 
-  it('anexo que falhou não conta: o microfone volta', () => {
+  it('anexo que falhou ainda espera o envio, que o sobe de novo', () => {
     const wrapper = montar({
       onEnviarVoz: vi.fn(),
-      arquivos: [{ id: 1, nome: 'a.exe', estado: 'erro' }],
+      arquivos: [{ id: 1, nome: 'a.png', estado: 'erro' }],
     });
 
-    expect(microfone(wrapper).exists()).toBe(true);
+    expect(enviar(wrapper).exists()).toBe(true);
   });
 
   it('não mostra o microfone onde o navegador não grava', () => {

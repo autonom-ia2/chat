@@ -5,6 +5,7 @@
 // copilot bubble shape; assistant records also carry `navigation` (the screen the guide suggests)
 // and `acao` (the action the guide proposes, which only runs after an explicit confirmation).
 import { reactive, readonly, markRaw } from 'vue';
+import { criarAnexosDaConversa } from './anexosDaConversa';
 
 const state = reactive({
   messages: [],
@@ -27,8 +28,6 @@ const state = reactive({
 
 let nextPendente = 1;
 
-let nextArquivoId = 1;
-
 // O Guia lê no máximo 5 arquivos por conversa
 // (`Autonomia::Guide::Arquivos::MAX_POR_TURNO`): a tela recusa o sexto com
 // aviso, em vez de o servidor ignorá-lo em silêncio.
@@ -38,6 +37,9 @@ export const TIPOS_DE_ANEXO =
   '.pdf,.docx,.xlsx,.pptx,.csv,.txt,.md,.json,image/png,image/jpeg,image/webp,image/gif';
 
 let nextId = 1;
+
+const anexos = criarAnexosDaConversa(state);
+const { arquivosPendentes, levarAnexos } = anexos;
 
 // Acima disso não é recado para quem usa: é dump, stack trace ou corpo de resposta.
 const MOTIVO_MAX_CARACTERES = 160;
@@ -82,37 +84,25 @@ export const motivoUtilizavel = motivo => {
   return temStatusHttp(texto) ? '' : texto;
 };
 
-// #895 — o que ainda está no campo de digitar, esperando o próximo envio.
-const arquivosPendentes = () => state.arquivos.filter(item => !item.turno);
-
 // Mensagem de quem usa. `content` é o que vai para o histórico do Guia; `texto`
 // é o que o balão mostra — numa mensagem só com anexos o histórico leva a frase
-// padrão e o balão mostra só os anexos. Os anexos já prontos que esperavam no
-// campo passam a ser desta mensagem (como no WhatsApp) e continuam na lista da
-// conversa: o Guia segue lendo todos a cada pergunta.
+// padrão e o balão mostra só os anexos. `comTodos` leva também os anexos que ainda
+// não subiram (`levarAnexos`).
 //
 // `voz` (#895): { audio, url, duracao }. O texto chega depois, pela
 // transcrição; até lá a mensagem fica fora do histórico (conteúdo vazio).
-const addUserMessage = (content, { texto = content, voz = null } = {}) => {
+const addUserMessage = (
+  content,
+  { texto = content, voz = null, comTodos = false } = {}
+) => {
   const id = nextId;
   nextId += 1;
-  const anexos = arquivosPendentes()
-    .filter(item => item.estado === 'pronto')
-    .map(item => {
-      item.turno = id;
-      return {
-        id: item.id,
-        nome: item.nome,
-        tipo: item.tipo,
-        previa: item.previa,
-      };
-    });
   const record = {
     id,
     message_type: 'user',
     message: { content: voz ? '' : content },
     texto: voz ? '' : texto,
-    anexos,
+    anexos: levarAnexos(id, { todos: comTodos }),
     voz: voz
       ? {
           audio: markRaw(voz.audio),
@@ -241,6 +231,18 @@ const marcarJunto = (id, pedidoId) => {
   );
   if (resposta <= indice) return;
   state.messages.splice(indice, 1);
+  state.messages.splice(resposta, 0, registro);
+};
+
+// A mensagem que virou pergunta própria desce para depois da resposta que chegou
+// enquanto ela esperava: é na ordem em que o Guia a lê.
+const descerParaDepoisDaResposta = id => {
+  const indice = state.messages.findIndex(m => m.id === id);
+  const resposta = state.messages.findLastIndex(
+    m => m.message_type === 'assistant'
+  );
+  if (indice < 0 || resposta <= indice) return;
+  const [registro] = state.messages.splice(indice, 1);
   state.messages.splice(resposta, 0, registro);
 };
 
@@ -478,53 +480,6 @@ const fecharPendente = chave => {
 
 const temPendente = () => Boolean(state.pendente);
 
-const addArquivo = (nome, { tipo = 'documento', previa = null } = {}) => {
-  const arquivo = {
-    id: nextArquivoId,
-    nome,
-    estado: 'subindo',
-    signedId: null,
-    tipo,
-    previa,
-    turno: null,
-  };
-  nextArquivoId += 1;
-  state.arquivos.push(arquivo);
-  return arquivo.id;
-};
-
-// Devolve `false` quando o arquivo saiu da lista no meio do envio (removido ou
-// "Nova conversa"): quem chama não deve tratar o envio como parte da conversa.
-const marcarArquivo = (id, estado, signedId = null) => {
-  const arquivo = state.arquivos.find(item => item.id === id);
-  if (!arquivo) return false;
-  arquivo.estado = estado;
-  arquivo.signedId = signedId;
-  return true;
-};
-
-const removeArquivo = id => {
-  const indice = state.arquivos.findIndex(item => item.id === id);
-  if (indice < 0) return;
-  revogar(state.arquivos[indice].previa);
-  state.arquivos.splice(indice, 1);
-};
-
-// O que vai com a pergunta: só os arquivos que já subiram.
-const arquivosProntos = () =>
-  state.arquivos
-    .filter(item => item.estado === 'pronto')
-    .map(item => item.signedId);
-
-// History for the backend chat call: [{ role: 'user' | 'assistant', content }].
-const toHistory = () =>
-  state.messages
-    .filter(m => m.message?.content)
-    .map(m => ({
-      role: m.message_type === 'assistant' ? 'assistant' : 'user',
-      content: m.message.content,
-    }));
-
 // Devolve `false` quando o registro não existe mais — troca de conta ou "Nova
 // conversa" durante os segundos da execução. Quem chama precisa saber disso:
 // a ação já rodou no servidor, e sem esse retorno o desfecho sumia em silêncio.
@@ -548,15 +503,12 @@ const esquecerLembranca = (mensagemId, memoriaId) => {
 export const useAutonomiaGuideStore = () => ({
   messages: readonly(state).messages,
   arquivos: readonly(state).arquivos,
-  addArquivo,
-  marcarArquivo,
-  removeArquivo,
-  arquivosProntos,
-  arquivosPendentes,
+  ...anexos,
   addUserMessage,
   marcarVoz,
   addAssistantMessage,
   marcarJunto,
+  descerParaDepoisDaResposta,
   temPedido,
   vezesQueEscreveu,
   devolverPergunta,
@@ -565,7 +517,6 @@ export const useAutonomiaGuideStore = () => ({
   marcarAcao,
   esquecerLembranca,
   reset,
-  toHistory,
   hidratar,
   definirConversa,
   conversaAtual,

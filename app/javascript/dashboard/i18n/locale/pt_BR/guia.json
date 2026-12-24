@@ -91,7 +91,7 @@
     "SENDING": "Ainda estou respondendo a pergunta anterior.",
     "RETRY": "Tentar de novo",
     "WRITE_WHILE_WORKING": "Pode escrever enquanto eu trabalho. Se quiser que eu pare, é só dizer.",
-    "MID_WORK_NOT_SENT": "Sua última mensagem não chegou. Se quiser que eu pare, escreva de novo.",
+    "NOT_SENT": "Não foi enviada.",
     "DONE_NO_REPLY": "Fiz o que está abaixo, mas não consegui escrever a resposta. Confira antes de pedir de novo.",
     "STEP": {
       "READ_ACCOUNT": "Procurando as informações…",
@@ -299,9 +299,10 @@
     "FILE": {
       "ATTACH": "Anexar foto ou arquivo",
       "REMOVE": "Remover {nome}",
-      "FAILED": "Não consegui anexar este arquivo. Tente de novo.",
+      "NOT_UPLOADED": "Não subiu.",
+      "REFUSED": "Não consigo abrir esse arquivo. Mande uma foto, um PDF, Word ou Excel.",
+      "TOO_LARGE": "Esse arquivo é grande demais. Mande um de até 25 MB.",
       "UPLOADING": "Enviando…",
-      "WAIT": "Espere o arquivo terminar de subir para enviar.",
       "DEFAULT_MESSAGE": "Veja o que enviei.",
       "DROP": "Solte aqui para anexar",
       "LIMIT": "O Guia lê até {max} arquivos por conversa. Comece uma nova conversa para enviar outros."

@@ -64,8 +64,18 @@ const props = defineProps({
     type: String,
     default: '',
   },
+  // O que dizer com o campo travado. Sem ele: a resposta anterior ainda não veio.
+  textoOcupado: {
+    type: String,
+    default: '',
+  },
   // Quem responde: "Pergunte ao Guia", "Pergunte à Clara".
   placeholder: {
+    type: String,
+    default: '',
+  },
+  // #4083 — por que um arquivo não entrou, e o que mandar no lugar.
+  recado: {
     type: String,
     default: '',
   },
@@ -74,6 +84,8 @@ const props = defineProps({
 const emit = defineEmits([
   'anexar',
   'remover',
+  'subirDeNovo',
+  'recadoLido',
   'semMicrofone',
   'gravacaoFalhou',
   'gravando',
@@ -91,13 +103,17 @@ const anuncio = ref('');
 
 const TIPOS_ACEITOS = TIPOS_DE_ANEXO;
 
-const anexoEsperando = computed(() =>
-  props.arquivos.some(arquivo => arquivo.estado !== 'erro')
-);
-const algumSubindo = computed(() =>
-  props.arquivos.some(arquivo => arquivo.estado === 'subindo')
-);
+const anexoEsperando = computed(() => props.arquivos.length > 0);
 const temTexto = computed(() => Boolean(message.value.trim()));
+
+const temPrevia = ({ tipo, previa }) => tipo === 'imagem' && previa;
+// Foto pronta não leva ícone por cima.
+const iconeDo = arquivo => {
+  if (arquivo.estado === 'subindo')
+    return 'i-lucide-loader-circle animate-spin';
+  if (arquivo.estado === 'erro') return 'i-lucide-rotate-ccw';
+  return temPrevia(arquivo) ? '' : 'i-lucide-file-text';
+};
 
 const focarCampo = () => nextTick(() => textareaRef.value?.focus());
 
@@ -106,6 +122,7 @@ const focarCampo = () => nextTick(() => textareaRef.value?.focus());
 const anexarTodos = files => {
   const lista = Array.from(files || []);
   const cabem = lista.slice(0, Math.max(props.vagas, 0));
+  emit('recadoLido');
   cabem.forEach(file => emit('anexar', file));
   if (lista.length > cabem.length) emit('limiteDeAnexos');
 };
@@ -131,13 +148,20 @@ const adjustHeight = () => {
 };
 
 const campoTravado = computed(() => props.isBusy && !props.escreveNoMeio);
-const envioTravado = computed(() => campoTravado.value || algumSubindo.value);
 
 const sendMessage = () => {
-  if (envioTravado.value) return;
+  if (campoTravado.value) return;
   if (!temTexto.value && !anexoEsperando.value) return;
   if (!props.onSend(message.value)) return;
   message.value = '';
+  emit('recadoLido');
+  nextTick(adjustHeight);
+};
+
+// #4083 — a mensagem voltou (um arquivo dela não pôde entrar): o texto fica antes
+// do que a pessoa já escreveu depois, em linha própria.
+const devolver = texto => {
+  message.value = [texto, message.value].filter(Boolean).join('\n');
   nextTick(adjustHeight);
 };
 
@@ -201,7 +225,7 @@ const gravar = () => {
 
 // #982 — a tela de Automações pode abrir já gravando (a pessoa tocou no
 // microfone antes de chegar aqui).
-defineExpose({ gravar });
+defineExpose({ gravar, devolver });
 
 // Entrega o áudio; se o Guia ainda está respondendo, ele espera a vez.
 const entregarAudio = () => {
@@ -329,37 +353,59 @@ onMounted(() => {
       <li
         v-for="arquivo in arquivos"
         :key="arquivo.id"
-        class="flex items-center gap-2 max-w-full rounded-lg border border-n-weak bg-n-alpha-1 ltr:pl-1 rtl:pr-1 text-sm"
-        :class="
-          arquivo.estado === 'erro' ? 'text-n-ruby-11' : 'text-n-slate-12'
-        "
+        class="flex items-center max-w-full rounded-lg border border-n-weak bg-n-alpha-1 ltr:pl-1 rtl:pr-1 text-sm text-n-slate-12"
       >
-        <span class="relative size-9 shrink-0 flex items-center justify-center">
-          <img
-            v-if="arquivo.tipo === 'imagem' && arquivo.previa"
-            :src="arquivo.previa"
-            alt=""
-            class="size-9 rounded-md object-cover"
-            :class="arquivo.estado === 'subindo' ? 'opacity-50' : ''"
-          />
+        <!-- Falhou: a etiqueta inteira tenta de novo. -->
+        <component
+          :is="arquivo.estado === 'erro' ? 'button' : 'div'"
+          :type="arquivo.estado === 'erro' ? 'button' : undefined"
+          :data-subir-de-novo="arquivo.estado === 'erro' ? '' : undefined"
+          class="flex items-center gap-2 min-w-0 min-h-11 p-0 rounded-lg text-start focus-visible:outline-2 focus-visible:outline focus-visible:outline-n-blue-11"
+          @click="arquivo.estado === 'erro' && emit('subirDeNovo', arquivo.id)"
+        >
           <span
-            v-else-if="arquivo.estado !== 'subindo'"
-            class="i-lucide-file-text size-5 text-n-slate-11"
-            aria-hidden="true"
-          />
-          <span
-            v-if="arquivo.estado === 'subindo'"
-            class="absolute i-lucide-loader-circle animate-spin size-4"
-            aria-hidden="true"
-          />
-        </span>
-        <span class="truncate min-w-0">{{ arquivo.nome }}</span>
-        <span v-if="arquivo.estado === 'subindo'" class="sr-only">
-          {{ $t('AUTONOMIA_GUIDE.FILE.UPLOADING') }}
-        </span>
-        <span v-if="arquivo.estado === 'erro'" class="sr-only">
-          {{ $t('AUTONOMIA_GUIDE.FILE.FAILED') }}
-        </span>
+            class="relative grid place-items-center size-9 shrink-0 rounded-md overflow-hidden"
+          >
+            <img
+              v-if="temPrevia(arquivo)"
+              :src="arquivo.previa"
+              alt=""
+              class="size-9 object-cover"
+            />
+            <span
+              v-if="iconeDo(arquivo)"
+              class="grid place-items-center"
+              :class="
+                temPrevia(arquivo)
+                  ? 'absolute inset-0 bg-n-black/60 text-white'
+                  : 'text-n-slate-11'
+              "
+            >
+              <span
+                class="size-[1.125rem]"
+                :class="iconeDo(arquivo)"
+                aria-hidden="true"
+              />
+            </span>
+          </span>
+          <span class="flex flex-col min-w-0 leading-[1.125rem]">
+            <span class="truncate">{{ arquivo.nome }}</span>
+            <span
+              v-if="arquivo.estado === 'erro'"
+              class="flex flex-wrap gap-x-1"
+            >
+              <span class="text-n-ruby-11">
+                {{ $t('AUTONOMIA_GUIDE.FILE.NOT_UPLOADED') }}
+              </span>
+              <span class="font-medium text-n-blue-11">
+                {{ $t('AUTONOMIA_GUIDE.RETRY') }}
+              </span>
+            </span>
+          </span>
+          <span v-if="arquivo.estado === 'subindo'" class="sr-only">
+            {{ $t('AUTONOMIA_GUIDE.FILE.UPLOADING') }}
+          </span>
+        </component>
         <button
           type="button"
           :aria-label="
@@ -372,6 +418,15 @@ onMounted(() => {
         </button>
       </li>
     </ul>
+
+    <p
+      v-if="recado"
+      data-recado
+      class="mt-0 mb-2 text-sm text-n-slate-12"
+      role="status"
+    >
+      {{ recado }}
+    </p>
 
     <!-- Gravando: a barra toma o lugar do campo, como no WhatsApp. -->
     <div
@@ -411,7 +466,7 @@ onMounted(() => {
         type="button"
         :disabled="voz !== 'gravando' && !(voz === 'esperando' && !isBusy)"
         :aria-label="$t('AUTONOMIA_GUIDE.VOICE.SEND')"
-        class="h-11 w-11 shrink-0 flex items-center justify-center rounded-full bg-n-blue-11 text-white hover:opacity-90 focus-visible:outline-2 focus-visible:outline focus-visible:outline-offset-2 focus-visible:outline-n-blue-11 disabled:cursor-not-allowed disabled:opacity-50"
+        class="h-11 w-11 shrink-0 flex items-center justify-center rounded-full bg-n-blue-11 text-white dark:text-n-slate-1 hover:opacity-90 focus-visible:outline-2 focus-visible:outline focus-visible:outline-offset-2 focus-visible:outline-n-blue-11 disabled:cursor-not-allowed disabled:opacity-50"
         @click="enviarGravacao"
       >
         <span
@@ -463,16 +518,16 @@ onMounted(() => {
         type="button"
         :disabled="isBusy"
         :aria-label="$t('AUTONOMIA_GUIDE.VOICE.START')"
-        class="absolute ltr:right-1 rtl:left-1 top-1/2 -translate-y-1/2 h-11 w-11 flex items-center justify-center rounded-full bg-n-blue-11 text-white hover:opacity-90 focus-visible:outline-2 focus-visible:outline focus-visible:outline-offset-2 focus-visible:outline-n-blue-11 disabled:cursor-not-allowed disabled:opacity-50"
+        class="absolute ltr:right-1 rtl:left-1 top-1/2 -translate-y-1/2 h-11 w-11 flex items-center justify-center rounded-full bg-n-blue-11 text-white dark:text-n-slate-1 hover:opacity-90 focus-visible:outline-2 focus-visible:outline focus-visible:outline-offset-2 focus-visible:outline-n-blue-11 disabled:cursor-not-allowed disabled:opacity-50"
         @click="gravar"
       >
         <i class="i-lucide-mic size-5" />
       </button>
       <button
         v-else
-        :disabled="envioTravado"
+        :disabled="campoTravado"
         :aria-label="$t('AUTONOMIA_GUIDE.A11Y.SEND')"
-        class="absolute ltr:right-1 rtl:left-1 top-1/2 -translate-y-1/2 h-11 w-11 flex items-center justify-center rounded-full bg-n-blue-11 text-white hover:opacity-90 focus-visible:outline-2 focus-visible:outline focus-visible:outline-offset-2 focus-visible:outline-n-blue-11 disabled:cursor-not-allowed disabled:opacity-50"
+        class="absolute ltr:right-1 rtl:left-1 top-1/2 -translate-y-1/2 h-11 w-11 flex items-center justify-center rounded-full bg-n-blue-11 text-white dark:text-n-slate-1 hover:opacity-90 focus-visible:outline-2 focus-visible:outline focus-visible:outline-offset-2 focus-visible:outline-n-blue-11 disabled:cursor-not-allowed disabled:opacity-50"
         type="submit"
       >
         <i class="i-ph-paper-plane-right-fill size-5" />
@@ -504,9 +559,6 @@ onMounted(() => {
     >
       {{ textoDeEspera || $t('AUTONOMIA_GUIDE.VOICE.WAITING') }}
     </p>
-    <p v-if="algumSubindo" class="mt-1 mb-0 text-sm text-n-slate-11">
-      {{ $t('AUTONOMIA_GUIDE.FILE.WAIT') }}
-    </p>
     <!-- Aviso, não só o campo travado: quem digita rápido não repara na
          opacidade e ficava sem nenhum sinal de que a pergunta não saiu.
          Com o campo aberto, quem diz é o próprio campo (#4083): uma frase aqui
@@ -518,7 +570,7 @@ onMounted(() => {
       {{
         escreveNoMeio
           ? $t('AUTONOMIA_GUIDE.WRITE_WHILE_WORKING')
-          : $t('AUTONOMIA_GUIDE.SENDING')
+          : textoOcupado || $t('AUTONOMIA_GUIDE.SENDING')
       }}
     </p>
   </div>

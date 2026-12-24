@@ -394,22 +394,92 @@ describe('AutonomiaCopilotContainer', () => {
       );
     });
 
-    it('arquivo recusado vira aviso com o motivo e não vai na pergunta', async () => {
+    it('arquivo recusado sai do campo, com o motivo escrito', async () => {
       AutonomiaGuideAPI.enviarArquivo.mockRejectedValue({
-        response: { data: { error: 'Esse tipo de arquivo não é aceito.' } },
+        response: { status: 422, data: { error: 'Mande uma foto ou um PDF.' } },
       });
       wrapper = await mountCopilot();
 
       await anexar('planilha.numbers');
-      await send(wrapper.find('textarea'), 'Leia');
 
-      expect(useAlert).toHaveBeenCalledWith(
-        'Esse tipo de arquivo não é aceito.'
-      );
-      expect(AutonomiaCopilotAPI.chat).toHaveBeenCalledWith(
-        42,
-        expect.objectContaining({ arquivos: [] })
-      );
+      expect(composer().props()).toMatchObject({
+        arquivos: [],
+        recado: 'Mande uma foto ou um PDF.',
+      });
+      expect(useAlert).not.toHaveBeenCalled();
+    });
+
+    // #4083 — a pessoa envia com o arquivo ainda subindo.
+    describe('mensagem enviada com o arquivo ainda subindo', () => {
+      let subidas;
+
+      beforeEach(async () => {
+        subidas = [];
+        AutonomiaGuideAPI.enviarArquivo.mockImplementation(
+          () =>
+            new Promise((resolve, reject) => {
+              subidas.push({ resolve, reject });
+            })
+        );
+        wrapper = await mountCopilot();
+        await anexar('apolice.pdf');
+        await send(wrapper.find('textarea'), 'O que diz a apólice?');
+      });
+
+      it('entra na conversa na hora e sai quando o arquivo termina', async () => {
+        expect(wrapper.text()).toContain('O que diz a apólice?');
+        expect(wrapper.text()).not.toContain('AUTONOMIA_COPILOT.THINKING');
+        expect(wrapper.text()).not.toContain('AUTONOMIA_GUIDE.SENDING');
+        expect(AutonomiaCopilotAPI.chat).not.toHaveBeenCalled();
+
+        subidas[0].resolve({ data: { signed_id: 'assinado-1' } });
+        await flushPromises();
+
+        expect(AutonomiaCopilotAPI.chat).toHaveBeenCalledWith(
+          42,
+          expect.objectContaining({
+            message: 'O que diz a apólice?',
+            arquivos: ['assinado-1'],
+          })
+        );
+      });
+
+      it('a rede caiu: "Tentar de novo" manda a mensagem inteira', async () => {
+        vi.useFakeTimers();
+        subidas[0].reject(new Error('rede'));
+        await vi.advanceTimersByTimeAsync(2000);
+        subidas[1].reject(new Error('rede'));
+        await flushPromises();
+        expect(composer().props('isBusy')).toBe(false);
+
+        await wrapper.find('[data-nao-enviada] button').trigger('click');
+        await flushPromises();
+        subidas[2].resolve({ data: { signed_id: 'assinado-1' } });
+        await flushPromises();
+
+        expect(wrapper.find('[data-nao-enviada]').exists()).toBe(false);
+        expect(AutonomiaCopilotAPI.chat).toHaveBeenCalledTimes(1);
+        vi.useRealTimers();
+      });
+
+      it('arquivo recusado: o texto volta para o campo, com o motivo', async () => {
+        subidas[0].reject({
+          response: {
+            status: 422,
+            data: { error: 'Mande uma foto ou um PDF.' },
+          },
+        });
+        await flushPromises();
+
+        expect(AutonomiaCopilotAPI.chat).not.toHaveBeenCalled();
+        expect(composer().props()).toMatchObject({
+          isBusy: false,
+          recado: 'Mande uma foto ou um PDF.',
+        });
+        expect(composer().find('textarea').element.value).toBe(
+          'O que diz a apólice?'
+        );
+      });
     });
 
     it('o áudio vira texto e só então o agente é chamado', async () => {

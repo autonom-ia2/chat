@@ -12,6 +12,7 @@ import {
   MAX_ANEXOS_POR_CONVERSA,
 } from 'dashboard/store/modules/autonomiaGuide';
 import { acoesFeitas, avisarContaMudou } from './contaMudou';
+import { quando, useSubidaDeAnexos } from './useSubidaDeAnexos';
 import {
   andamentoDaBusca,
   andamentoDoPedido,
@@ -46,11 +47,13 @@ const anexosDe = registro =>
 //
 // `aoPerguntar`: a pessoa mandou algo; o painel volta para a conversa.
 // `aoContarExecucao`: o que o Guia fez no turno, para a tela que o embute.
+// `aoDevolver`: o texto da mensagem que voltou para o campo.
 export function useRespostaDoGuia({
   embutido,
   isEnabled,
   aoPerguntar,
   aoContarExecucao,
+  aoDevolver,
 }) {
   const { t } = useI18n();
   const route = useRoute();
@@ -72,12 +75,8 @@ export function useRespostaDoGuia({
   );
   // Os anexos que esperam no campo de digitar o próximo envio.
   const pendentes = computed(() => arquivos.filter(arquivo => !arquivo.turno));
-  // Quantos anexos ainda cabem: o que falhou ao subir não conta.
-  const vagas = computed(
-    () =>
-      MAX_ANEXOS_POR_CONVERSA -
-      arquivos.filter(arquivo => arquivo.estado !== 'erro').length
-  );
+  // Quantos anexos ainda cabem. O que falhou conta: pode subir de novo.
+  const vagas = computed(() => MAX_ANEXOS_POR_CONVERSA - arquivos.length);
   // Há gravação de voz no campo: nenhuma outra mensagem sai até ela ser enviada
   // ou apagada — senão o áudio se perderia sem a pessoa pedir.
   const gravandoVoz = ref(false);
@@ -98,10 +97,20 @@ export function useRespostaDoGuia({
   // escreveu bem quando o Guia terminava): a tela as busca depois, na ordem.
   // -> [{ id, pergunta }]
   const filaDepois = [];
-  const esquecerFila = () => filaDepois.splice(0, filaDepois.length);
+  // As mensagens que esperam anexo subir, ou a vez delas (`enviarNaVez`), e a
+  // promessa de quando todas tiverem saído.
+  let esperandoSair = new Set();
+  let saidas = Promise.resolve();
+  // Outra conversa na tela: a pergunta nova não espera as da anterior.
+  const esquecerFila = () => {
+    filaDepois.splice(0, filaDepois.length);
+    esperandoSair = new Set();
+    saidas = Promise.resolve();
+  };
 
   // As mensagens escritas no meio do trabalho, do envio até a tela saber o que
   // houve com cada uma (`resolverDoMeio`).
+  // Também passa por aqui a que esperou os anexos subirem (`enviarNaVez`).
   // -> [{ registroId, texto, vezes, conta, conversa, pedido, falhou }]
   const doMeio = [];
 
@@ -172,8 +181,9 @@ export function useRespostaDoGuia({
   // conversa reaberta no meio), vale a última pergunta da pessoa. `repetir: null`
   // é "sem botão": o Guia pode já ter feito o pedido, e repetir faria duas vezes.
   const ultimaPergunta = () =>
-    [...store.messages].reverse().find(m => m.message_type === 'user')?.message
-      ?.content || null;
+    store.messages.findLast(
+      m => m.message_type === 'user' && !m.esperando && !m.naoEnviada
+    )?.message?.content || null;
 
   const avisarFalha = ({ repetir, ...extra }) =>
     store.addAssistantMessage({
@@ -347,11 +357,20 @@ export function useRespostaDoGuia({
     if (proxima) acompanharSozinho(proxima.id, conta, proxima.pergunta);
   };
 
+  // A tela embutida já saiu: o painel lateral busca a resposta (`adotarPendente`).
+  const deixarParaOPainel = (id, conta, pergunta) => {
+    if (store.temPendente()) return;
+    const chave = store.abrirPendente(conta, cracha);
+    store.registrarPedidoPendente(chave, id, pergunta);
+    store.soltarPendente(cracha);
+  };
+
   // O que voltou das mensagens do meio vai para a conversa em que cada uma foi
   // escrita. Se a pessoa está em outra, espera ela voltar. Se a conversa reabriu
   // sem a mensagem, ela volta para a tela junto.
   const resolverDoMeio = () => {
-    if (desmontado) return;
+    // O painel lateral que saiu apagou a conversa. A embutida é a mesma dele.
+    if (desmontado && !embutido) return;
     const naTela = ({ registroId }) =>
       messages.some(item => item.id === registroId);
     const prontas = doMeio.filter(
@@ -376,13 +395,20 @@ export function useRespostaDoGuia({
       }
       if (!pedido) {
         // O pedido anterior continua: a pessoa precisa saber que o "pare" não chegou.
-        avisarFalha({
-          content: t('AUTONOMIA_GUIDE.MID_WORK_NOT_SENT'),
-          repetir: texto,
-        });
-      } else if (pedido.junto_de) {
+        store.marcarNaoEnviada(registroId);
+        return;
+      }
+      store.marcarEsperando(registroId, false);
+      if (pedido.junto_de) {
         store.marcarJunto(registroId, pedido.id);
       } else {
+        // A primeira pergunta abre a conversa no servidor.
+        if (pedido.conversa_id) store.definirConversa(pedido.conversa_id);
+        store.descerParaDepoisDaResposta(registroId);
+        if (desmontado) {
+          deixarParaOPainel(pedido.id, conta, texto);
+          return;
+        }
         filaDepois.push({ id: pedido.id, pergunta: texto });
         if (!ocupado.value) seguirFila(conta);
       }
@@ -394,13 +420,13 @@ export function useRespostaDoGuia({
   // virar "não consegui" para sempre: a pergunta abre uma conversa nova, levando
   // o que está na tela como histórico. Sem conversa aberta, o 404 é o Guia fora
   // do ar para a conta, e não se repete.
-  const abrirPedidoNoServidor = async (chave, payload) => {
+  const abrirPedidoNoServidor = async (payload, aindaNaTela) => {
     try {
       return await AutonomiaGuideAPI.chat(payload);
     } catch (error) {
       const conversaSumiu =
         error?.response?.status === 404 && Boolean(payload.conversaId);
-      if (!conversaSumiu || !store.pendenteAtivo(chave)) throw error;
+      if (!conversaSumiu || !aindaNaTela()) throw error;
       store.definirConversa(null);
       return AutonomiaGuideAPI.chat({ ...payload, conversaId: null });
     }
@@ -420,17 +446,20 @@ export function useRespostaDoGuia({
     const chave = store.abrirPendente(requestAccount, cracha);
     let pedido;
     try {
-      ({ data: pedido } = await abrirPedidoNoServidor(chave, {
-        message,
-        history: store.toHistory(),
-        routeContext: route.name,
-        // #859 — o registro aberto (ex.: a automação 42); o servidor guarda só números.
-        routeParams: route.params,
-        tela: telaDaPergunta(),
-        arquivos: store.arquivosProntos(),
-        conversaId: store.conversaAtual(),
-        anexos: anexosDe(registro),
-      }));
+      ({ data: pedido } = await abrirPedidoNoServidor(
+        {
+          message,
+          history: store.toHistory(),
+          routeContext: route.name,
+          // #859 — o registro aberto (ex.: a automação 42); o servidor guarda só números.
+          routeParams: route.params,
+          tela: telaDaPergunta(),
+          arquivos: store.arquivosProntos(),
+          conversaId: store.conversaAtual(),
+          anexos: anexosDe(registro),
+        },
+        () => store.pendenteAtivo(chave)
+      ));
     } catch {
       // A pergunta nem chegou ao servidor. A falha fica escrita na conversa, mesmo
       // que esta tela já tenha saído: a conversa é a mesma do painel lateral.
@@ -551,6 +580,24 @@ export function useRespostaDoGuia({
     );
   };
 
+  const avisarLimiteDeAnexos = () =>
+    useAlert(t('AUTONOMIA_GUIDE.FILE.LIMIT', { max: MAX_ANEXOS_POR_CONVERSA }));
+
+  // #857 — o arquivo fica na conversa. #895 — foto ganha miniatura, mostrada no
+  // campo e depois no balão.
+  const {
+    recado,
+    esquecerRecado,
+    anexar: anexarArquivo,
+    tentarDeNovo: subirDeNovo,
+    prontosPara,
+    devolver,
+  } = useSubidaDeAnexos({
+    store,
+    vagas,
+    avisarLimite: avisarLimiteDeAnexos,
+  });
+
   // "Nova conversa" só esquece a conversa na tela: a anterior continua guardada
   // e aparece no histórico.
   const resetConversation = () => {
@@ -560,43 +607,13 @@ export function useRespostaDoGuia({
     falhouAoAbrir.value = false;
     contaCarregada = accountId.value;
     esquecerFila();
+    esquecerRecado();
     store.reset();
   };
 
   // Apagou a conversa que estava aberta: o painel começa outra.
   const conversaApagada = id => {
     if (id === store.conversaAtual()) resetConversation();
-  };
-
-  // #857 — sobe o arquivo e o deixa na conversa. O erro aparece no próprio
-  // arquivo e num aviso com o motivo da plataforma (tipo ou tamanho).
-  // #895 — foto ganha miniatura, mostrada no campo e depois no balão.
-  const avisarLimiteDeAnexos = () =>
-    useAlert(t('AUTONOMIA_GUIDE.FILE.LIMIT', { max: MAX_ANEXOS_POR_CONVERSA }));
-
-  const anexarArquivo = async file => {
-    if (vagas.value <= 0) {
-      avisarLimiteDeAnexos();
-      return;
-    }
-    const conta = accountId.value;
-    const ehFoto = (file.type || '').startsWith('image/');
-    const id = store.addArquivo(file.name, {
-      tipo: ehFoto ? 'imagem' : 'documento',
-      previa: ehFoto ? URL.createObjectURL(file) : null,
-    });
-    try {
-      const { data } = await AutonomiaGuideAPI.enviarArquivo(file);
-      if (accountId.value !== conta) return;
-      store.marcarArquivo(id, 'pronto', data.signed_id);
-    } catch (error) {
-      if (accountId.value !== conta) return;
-      store.marcarArquivo(id, 'erro');
-      useAlert(
-        motivoUtilizavel(error?.response?.data?.error) ||
-          t('AUTONOMIA_GUIDE.FILE.FAILED')
-      );
-    }
   };
 
   // Abre a vez de uma pergunta: prende a conta e o número do pedido. Se a pessoa
@@ -646,50 +663,92 @@ export function useRespostaDoGuia({
     return true;
   };
 
-  // A pessoa escreveu enquanto o Guia ainda trabalhava. A mensagem entra no
-  // trabalho em curso, e o Guia lê na próxima rodada e decide o que fazer com
-  // ela — parar, mudar o caminho ou seguir. A resposta continua sendo a do
-  // pedido em curso. Se ele terminou bem nessa hora, a mensagem vira pergunta
-  // comum e a tela busca a resposta dela em seguida.
-  // #4083 — a foto e o arquivo que esperavam no campo vão junto, e ele lê também.
-  const juntarAoTrabalho = (message, texto) => {
-    const pendente = store.pendente();
-    if (!pendente?.id) {
-      useAlert(t('AUTONOMIA_GUIDE.SENDING'));
-      return false;
-    }
+  // O Guia aceita mensagem agora: está parado, ou trabalhando num pedido que o
+  // servidor já conhece.
+  const livre = () => Boolean(store.pendente()?.id) || !ocupado.value;
+
+  // `anterior`: o que precisa sair antes. `trabalhava`: o pedido em curso quando a
+  // pessoa enviou.
+  const perguntarNaVez = async (registro, anterior, trabalhava) => {
     const conta = accountId.value;
-    const registro = store.addUserMessage(message, { texto });
+    const conversa = store.conversaAtual();
+    const { id: registroId, message } = registro;
+    const texto = message.content;
+    const naTela = () => messages.some(item => item.id === registroId);
     const doEnvio = {
-      registroId: registro.id,
-      texto: message,
-      vezes: store.vezesQueEscreveu(message),
+      registroId,
+      texto,
+      vezes: store.vezesQueEscreveu(texto),
       conta,
-      conversa: store.conversaAtual(),
+      conversa,
       pedido: null,
       falhou: false,
     };
-    doMeio.push(doEnvio);
-    AutonomiaGuideAPI.chat({
-      message,
+    const payload = {
+      message: texto,
       routeContext: route.name,
       routeParams: route.params,
       tela: telaDaPergunta(),
-      arquivos: store.arquivosProntos(),
-      conversaId: store.conversaAtual(),
       anexos: anexosDe(registro),
-      juntoDe: pendente.id,
-    })
-      .then(({ data }) => {
-        doEnvio.pedido = data;
-      })
-      .catch(() => {
+    };
+    const jaProntos = store.arquivosProntos();
+    const anexos = prontosPara(registroId);
+    await anterior;
+    const { signedIds, falhou, recusados } = await anexos;
+    if (accountId.value !== conta) return;
+    if (recusados.length && naTela()) {
+      aoDevolver(devolver(registroId, recusados));
+      return;
+    }
+    doEnvio.falhou = falhou || recusados.length > 0;
+    if (!doEnvio.falhou) {
+      // Fora da tela, o pedido em curso é de outra conversa.
+      if (naTela()) await quando(livre);
+      if (accountId.value !== conta) return;
+      const presente = naTela();
+      doEnvio.conversa = conversa || (presente ? store.conversaAtual() : null);
+      try {
+        ({ data: doEnvio.pedido } = await abrirPedidoNoServidor(
+          {
+            ...payload,
+            history: presente ? store.toHistory() : [],
+            arquivos: [...new Set([...jaProntos, ...signedIds])],
+            conversaId: doEnvio.conversa,
+            juntoDe: (presente && store.pendente()?.id) || trabalhava,
+          },
+          naTela
+        ));
+      } catch {
         doEnvio.falhou = true;
-      })
-      .finally(() => {
-        // Com uma conversa abrindo, quem resolve é a abertura, no fim dela.
-        if (!abrindoConversa.value) resolverDoMeio();
-      });
+      }
+    }
+    doMeio.push(doEnvio);
+    // Com uma conversa abrindo, quem resolve é a abertura, no fim dela.
+    if (!abrindoConversa.value) resolverDoMeio();
+  };
+
+  // A mensagem entra na conversa na hora, e a pergunta sai quando pode: com os
+  // anexos no servidor e, com o Guia parado, depois das que ainda esperam.
+  //
+  // Com o Guia trabalhando, entra no trabalho em curso: ele lê na próxima rodada
+  // e decide o que fazer com ela — parar, mudar o caminho ou seguir. A resposta
+  // continua sendo a do pedido em curso. Se ele terminou bem nessa hora, a
+  // mensagem vira pergunta comum e a tela busca a resposta dela em seguida.
+  const enviarNaVez = registro => {
+    const trabalhava = store.pendente()?.id || null;
+    // Como em `abrirPedido`: a conversa que ainda abria não toma o lugar desta.
+    if (!trabalhava) requestSequence += 1;
+    aoPerguntar();
+    falhouAoAbrir.value = false;
+    store.marcarEsperando(registro.id, true);
+    const esperando = esperandoSair;
+    esperando.add(registro.id);
+    const saida = perguntarNaVez(
+      registro,
+      trabalhava ? null : saidas,
+      trabalhava
+    ).finally(() => esperando.delete(registro.id));
+    saidas = Promise.allSettled([saidas, saida]);
     return true;
   };
 
@@ -703,24 +762,36 @@ export function useRespostaDoGuia({
       return false;
     }
     const temTexto = Boolean(message?.trim());
-    const prontos = pendentes.value.filter(item => item.estado === 'pronto');
-    if (!temTexto && !prontos.length) return false;
-    if (pendentes.value.some(item => item.estado === 'subindo')) {
-      useAlert(t('AUTONOMIA_GUIDE.FILE.WAIT'));
-      return false;
-    }
+    if (!temTexto && !pendentes.value.length) return false;
+    // O Guia trabalha, mas ainda não dá para entrar no trabalho dele.
+    if (ocupado.value && !podeEscreverNoMeio.value) return podeEnviar();
     const conteudo = temTexto
       ? message
       : t('AUTONOMIA_GUIDE.FILE.DEFAULT_MESSAGE');
     const texto = temTexto ? message : '';
-    if (ocupado.value && !transcrevendo.value) {
-      return juntarAoTrabalho(conteudo, texto);
+    const naVez =
+      ocupado.value ||
+      esperandoSair.size > 0 ||
+      pendentes.value.some(item => item.estado !== 'pronto');
+    if (naVez) {
+      return enviarNaVez(
+        store.addUserMessage(conteudo, { texto, comTodos: true })
+      );
     }
-    if (!podeEnviar()) return false;
     const { conta, pedido } = abrirPedido();
     const registro = store.addUserMessage(conteudo, { texto });
     requestReply(conta, conteudo, pedido, registro);
     return true;
+  };
+
+  // "Tentar de novo" da mensagem que não foi enviada: vai inteira, com os anexos.
+  const reenviar = item => {
+    if (ocupado.value && !podeEscreverNoMeio.value) {
+      podeEnviar();
+      return;
+    }
+    const registro = store.reenviar(item.id);
+    if (registro) enviarNaVez(registro);
   };
 
   // "Tentar de novo": volta a buscar a resposta do pedido que se perdeu no
@@ -798,10 +869,9 @@ export function useRespostaDoGuia({
     abrindoConversa.value = false;
     mostrarEsqueleto.value = false;
     contaCarregada = null;
+    esquecerRecado();
     store.reset();
   };
-
-  const saiuDaTela = () => desmontado;
 
   return {
     // estado
@@ -825,13 +895,16 @@ export function useRespostaDoGuia({
     resetConversation,
     conversaApagada,
     recomecar,
-    saiuDaTela,
     // envio
     sendMessage,
     tentarDeNovo,
     enviarVoz,
     tentarVozDeNovo,
+    reenviar,
     anexarArquivo,
+    subirDeNovo,
+    recado,
+    esquecerRecado,
     avisarLimiteDeAnexos,
   };
 }

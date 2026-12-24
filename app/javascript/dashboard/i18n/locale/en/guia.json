@@ -91,7 +91,7 @@
     "SENDING": "I'm still answering your previous question.",
     "RETRY": "Try again",
     "WRITE_WHILE_WORKING": "You can write while I work. If you want me to stop, just say so.",
-    "MID_WORK_NOT_SENT": "Your last message did not arrive. If you want me to stop, write again.",
+    "NOT_SENT": "Not sent.",
     "DONE_NO_REPLY": "I did what is below, but could not write the answer. Check it before asking again.",
     "STEP": {
       "READ_ACCOUNT": "Looking for the information…",
@@ -299,9 +299,10 @@
     "FILE": {
       "ATTACH": "Attach a photo or file",
       "REMOVE": "Remove {nome}",
-      "FAILED": "I could not attach this file. Try again.",
+      "NOT_UPLOADED": "Did not upload.",
+      "REFUSED": "I cannot open this file. Send a photo, a PDF, Word or Excel.",
+      "TOO_LARGE": "This file is too big. Send one of up to 25 MB.",
       "UPLOADING": "Uploading…",
-      "WAIT": "Wait for the file to finish uploading, then send.",
       "DEFAULT_MESSAGE": "Take a look at what I sent.",
       "DROP": "Drop here to attach",
       "LIMIT": "The Guide reads up to {max} files per conversation. Start a new conversation to send others."
