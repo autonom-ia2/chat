@@ -135,6 +135,20 @@ describe('JanelaDeMarcar', () => {
     expect(marcasEnviadas()[0].inicio).toEqual({ x: 20, y: 20 });
   });
 
+  it('Ctrl+Z na pergunta ao Guia não tira a marca da imagem', async () => {
+    janela = await abrir();
+    await arrastar(janela, [10, 10], [60, 60]);
+    const guia = document.createElement('div');
+    guia.setAttribute('data-guia-na-tela', '');
+    guia.innerHTML = '<textarea />';
+    janela.find('dialog').element.appendChild(guia);
+    guia.firstChild.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'z', ctrlKey: true, bubbles: true })
+    );
+    await janela.find('[data-pronto]').trigger('click');
+    expect(marcasEnviadas()).toHaveLength(1);
+  });
+
   it('cancelar sem marca fecha; com marca pergunta antes', async () => {
     janela = await abrir();
     await janela.find('[data-cancelar]').trigger('click');

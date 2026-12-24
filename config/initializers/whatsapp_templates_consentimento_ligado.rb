@@ -2,7 +2,8 @@
 # - Agendamento (#1524, épico #1585): os 4 modelos v2 dos avisos, nas caixas oficiais das páginas publicadas
 #   (Crm::BookingV2::NoticeTemplateEnsureJob);
 # - cotação da renovação do seguro (#3055): os 2 modelos, na caixa escolhida em Ajustar renovações
-#   (Carteira::Cotacao::ModelosJob).
+#   (Carteira::Cotacao::ModelosJob);
+# - lembrete da renovação ao cliente (#4143): os 3 modelos, no WhatsApp do lembrete (Carteira::Renovacao::ModelosDoAvisoJob).
 # O evento sai depois do commit da autorização (`WhatsappTemplateConsent::EVENTO_LIGADO`, escrito aqui como texto para
 # não carregar o modelo no boot); cada job reconfere o que precisa e fala com a Meta fora da requisição.
 #
@@ -12,7 +13,7 @@ ActiveSupport::Notifications.subscribe('whatsapp_templates.consentimento_ligado'
   next unless payload[:marca].to_s == 'utility'
   next if payload[:account_id].blank?
 
-  [Crm::BookingV2::NoticeTemplateEnsureJob, Carteira::Cotacao::ModelosJob].each do |job|
+  [Crm::BookingV2::NoticeTemplateEnsureJob, Carteira::Cotacao::ModelosJob, Carteira::Renovacao::ModelosDoAvisoJob].each do |job|
     job.perform_later(payload[:account_id])
   rescue StandardError => e
     Rails.logger.error("[whatsapp][templates][consentimento_ligado] nao_enfileirado job=#{job.name} " \

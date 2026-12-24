@@ -67,6 +67,9 @@
     "DESFAZER": "Desfazer",
     "FALHOU": "O agente não conseguiu responder a {nome}. Tente de novo ou responda você.",
     "FALHOU_FORA_DO_PRAZO": "O agente não conseguiu responder a {nome}.",
+    "FALTA": "Falta você responder a {nome}.",
+    "FALTA_PORQUE": "O agente não achou tudo e avisou que a equipe confirma.",
+    "A_PERGUNTA": "A pergunta: “{pergunta}”",
     "TENTAR_DE_NOVO": "Tentar de novo",
     "ESCOLHER": {
       "TITULO": "Quem é este cliente?",

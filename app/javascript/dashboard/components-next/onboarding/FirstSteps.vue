@@ -1,12 +1,17 @@
 <script setup>
-import { computed, ref, onMounted } from 'vue';
+import { computed, nextTick, ref, onMounted } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { useRouter } from 'vue-router';
+import {
+  isNavigationFailure,
+  NavigationFailureType,
+  useRouter,
+} from 'vue-router';
 import { useStore } from 'vuex';
 import { useAlert } from 'dashboard/composables';
-import { useUISettings } from 'dashboard/composables/useUISettings';
+import { usePainelDoGuia } from 'dashboard/composables/usePainelDoGuia';
 import { useMapGetter } from 'dashboard/composables/store';
 import { useOnboardingTrail } from 'dashboard/composables/useOnboardingTrail';
+import { useGuideHighlight } from 'dashboard/store/modules/guideHighlight';
 import Button from 'dashboard/components-next/button/Button.vue';
 import Spinner from 'dashboard/components-next/spinner/Spinner.vue';
 import FirstStepsFocus from './FirstStepsFocus.vue';
@@ -15,6 +20,7 @@ import FirstStepsTrail from './FirstStepsTrail.vue';
 const { t } = useI18n();
 const router = useRouter();
 const store = useStore();
+const destaque = useGuideHighlight();
 
 const {
   carregando,
@@ -37,18 +43,11 @@ const nome = computed(() => store.getters.getCurrentUser?.name);
 // "Preciso de ajuda" abre o Guia da Plataforma, que é quem sabe responder passo
 // a passo. Só aparece quando o guia está de fato disponível na conta (mesma porta
 // do lançador global): sem chave de IA o botão levaria a um painel vazio.
-const { updateUISettings } = useUISettings();
+const { abrir: abrirGuia } = usePainelDoGuia();
 const contaAtual = useMapGetter('accounts/getAccount');
 const guiaDisponivel = computed(
   () => contaAtual.value(accountId.value)?.autonomia_guide_available === true
 );
-
-const abrirGuia = () => {
-  updateUISettings({
-    is_autonomia_guide_panel_open: true,
-    is_autonomia_copilot_panel_open: false,
-  });
-};
 
 onMounted(carregar);
 
@@ -69,19 +68,36 @@ const comemorando = computed(
   () => essencialConcluido.value && !verResto.value && !escolhidoId.value
 );
 
-const escolher = passo => {
+// O painel do passo fica no alto: se a pessoa desceu até a lista, ele volta para a tela com o botão à vista.
+const painel = ref(null);
+const escolher = async passo => {
   escolhidoId.value = passo.id;
+  await nextTick();
+  const el = painel.value?.$el;
+  if (el?.getBoundingClientRect().top < 0) {
+    el.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  }
 };
 
 const verOQueFalta = () => {
   verResto.value = true;
 };
 
-const irPara = passo => {
-  router.push({
+const { aborted, cancelled } = NavigationFailureType;
+
+// A tela do passo abre com o "é aqui" no lugar de tocar. Se a pessoa foi para outra tela enquanto esta carregava, nada
+// acende; se ela já estava aqui (a trilha também aparece nas Conversas), acende.
+const irPara = async passo => {
+  const falha = await router.push({
     name: passo.rota,
     params: { accountId: accountId.value, ...(passo.rota_params || {}) },
   });
+  if (
+    isNavigationFailure(falha, aborted) ||
+    isNavigationFailure(falha, cancelled)
+  )
+    return;
+  destaque.show(passo.alvo_destaque, { fica: true });
 };
 
 const aoPular = async passo => {
@@ -116,9 +132,11 @@ const deslocamento = computed(
 
 <template>
   <section class="h-full w-full overflow-y-auto">
-    <div class="mx-auto flex max-w-4xl flex-col gap-6 px-4 py-8">
+    <div
+      class="mx-auto flex max-w-4xl flex-col gap-6 px-4 py-8 max-sm:gap-4 max-sm:py-4 [@media(max-height:760px)]:gap-4 [@media(max-height:760px)]:py-4"
+    >
       <header
-        class="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between sm:gap-6"
+        class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-6"
       >
         <div class="min-w-0 flex-1">
           <p v-if="nome" class="mb-1 text-sm text-n-slate-11">
@@ -131,7 +149,7 @@ const deslocamento = computed(
                 : t('ONBOARDING_TRAIL.TITLE')
             }}
           </h1>
-          <p class="mb-0 text-base text-n-slate-11">
+          <p class="mb-0 text-base text-n-slate-11 max-sm:hidden">
             {{
               essencialConcluido
                 ? t('ONBOARDING_TRAIL.DONE_SUBTITLE')
@@ -153,7 +171,7 @@ const deslocamento = computed(
         >
           <svg
             viewBox="0 0 68 68"
-            class="size-16 -rotate-90"
+            class="size-16 -rotate-90 max-sm:hidden"
             aria-hidden="true"
           >
             <circle
@@ -176,8 +194,10 @@ const deslocamento = computed(
               :stroke-dashoffset="deslocamento"
             />
           </svg>
-          <div>
-            <b class="block text-xl font-semibold tabular-nums text-n-slate-12">
+          <div class="max-sm:flex max-sm:items-baseline max-sm:gap-2">
+            <b
+              class="block text-xl font-semibold tabular-nums text-n-slate-12 max-sm:text-base"
+            >
               {{
                 t('ONBOARDING_TRAIL.PROGRESS', { feitos: resolvidos, total })
               }}
@@ -204,7 +224,7 @@ const deslocamento = computed(
       </p>
 
       <template v-else>
-        <ol class="m-0 grid list-none gap-3 p-0 sm:grid-cols-3">
+        <ol class="m-0 grid list-none gap-3 p-0 max-sm:hidden sm:grid-cols-3">
           <li
             v-for="(etapa, indice) in etapas"
             :key="etapa.id"
@@ -229,7 +249,7 @@ const deslocamento = computed(
                     : 'text-n-slate-12'
                 "
               >
-                {{ indice + 1 }}.
+                {{ `${indice + 1}.` }}
                 {{ t(`ONBOARDING_TRAIL.ETAPAS.${etapa.id}`) }}
               </span>
               <span class="tabular-nums">
@@ -273,6 +293,8 @@ const deslocamento = computed(
 
         <FirstStepsFocus
           v-else-if="emFoco"
+          ref="painel"
+          class="scroll-mt-4"
           :passo="emFoco"
           :total="total"
           :eh-proximo="emFoco.id === passoAtual?.id"
@@ -280,7 +302,7 @@ const deslocamento = computed(
           :account-id="accountId"
           @fazer="irPara"
           @pular="aoPular"
-          @ajuda="abrirGuia"
+          @ajuda="abrirGuia()"
         />
 
         <FirstStepsTrail

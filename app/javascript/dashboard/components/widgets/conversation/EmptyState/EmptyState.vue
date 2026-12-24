@@ -3,14 +3,14 @@ import { mapGetters } from 'vuex';
 import { useAdmin } from 'dashboard/composables/useAdmin';
 import { useAccount } from 'dashboard/composables/useAccount';
 import { useCopilotAskBar } from 'dashboard/composables/useCopilotAskBar';
-import FirstSteps from 'dashboard/components-next/onboarding/FirstSteps.vue';
+import PrimeirosPassosPorta from 'dashboard/components-next/onboarding/PrimeirosPassosPorta.vue';
 import EmptyStateMessage from './EmptyStateMessage.vue';
 import TelaInicial from 'dashboard/components-next/tela-inicial/TelaInicial.vue';
 import { FEATURE_FLAGS } from 'dashboard/featureFlags';
 
 export default {
   components: {
-    FirstSteps,
+    PrimeirosPassosPorta,
     EmptyStateMessage,
     TelaInicial,
   },
@@ -96,7 +96,7 @@ export default {
       v-if="!inboxesList.length && !uiFlags.isFetching && !loadingChatList"
       class="clearfix mx-auto"
     >
-      <FirstSteps v-if="isAdmin" />
+      <PrimeirosPassosPorta v-if="isAdmin" na-conversa />
       <EmptyStateMessage v-else :message="$t('CONVERSATION.NO_INBOX_AGENT')" />
     </div>
     <!-- Show empty state images if not loading -->

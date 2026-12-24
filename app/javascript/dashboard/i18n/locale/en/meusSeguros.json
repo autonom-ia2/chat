@@ -1,0 +1,38 @@
+{
+  "MEUS_SEGUROS_ENVIO": {
+    "MANDAR": "Send policies to {nome}",
+    "MANDAR_SEM_NOME": "Send policies to the customer",
+    "PELO_MEU": "Send from my WhatsApp",
+    "MANDANDO": "Sending...",
+    "MANDAR_DE_NOVO": "Send again",
+    "O_QUE_E": "Sends a link with the dates of each policy, the document and the assistance phone number.",
+    "FORA_DA_JANELA": "{nome} hasn't written in over 24 hours. Your WhatsApp opens with the message ready.",
+    "FORA_DA_JANELA_SEM_NOME": "The customer hasn't written in over 24 hours. Your WhatsApp opens with the message ready.",
+    "SEM_CONVERSA": "Your WhatsApp opens with the message ready.",
+    "ENVIADO": "Sent {quando}",
+    "ABERTO": "{nome} opened it {quando}",
+    "ABERTO_SEM_NOME": "The customer opened it {quando}",
+    "HOJE": "today, {hora}",
+    "ONTEM": "yesterday, {hora}",
+    "DIA": "on {data}",
+    "MAIS": "More options",
+    "CANCELAR": "Cancel link",
+    "FALTA": {
+      "TITULO": "What is {nome}'s CPF?",
+      "TITULO_SEM_NOME": "What is the customer's CPF?",
+      "PARA_QUE": "With it, only {nome} can open the page. It is saved in the profile.",
+      "PARA_QUE_SEM_NOME": "With it, only the customer can open the page. It is saved in the profile.",
+      "MANDAR": "Save and send",
+      "AGORA_NAO": "Not now",
+      "INVALIDO": "Check the CPF. One of the digits is wrong."
+    },
+    "AVISOS": {
+      "ENVIADO": "Link sent",
+      "CANCELADO": "Link cancelled. It no longer opens.",
+      "SEM_TELEFONE": "The profile has no mobile number. Add it and send again.",
+      "NAO_DEU": "It couldn't be sent now. Try again.",
+      "NAO_DEU_CANCELAR": "It couldn't be cancelled now. Try again."
+    },
+    "CRIADO": "Message ready {quando}"
+  }
+}

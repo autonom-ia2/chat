@@ -5,6 +5,19 @@ import MetaAdsComments from '../components/comentarios/MetaAdsComments.vue';
 
 vi.mock('dashboard/composables', () => ({ useAlert: vi.fn() }));
 
+const route = { query: {} };
+vi.mock('vue-router', () => ({
+  useRoute: () => route,
+  useRouter: () => ({ replace: vi.fn() }),
+}));
+vi.mock('../comentariosIa/FaltaLiberarInstagram.vue', () => ({
+  default: {
+    name: 'FaltaLiberarInstagram',
+    props: ['caixaId', 'perfil', 'motivo', 'volta', 'conexao', 'dentro'],
+    template: '<div data-aviso-de-liberar />',
+  },
+}));
+
 const i18n = withFullI18n('en');
 const KEY = 'CRM_KANBAN.META_ADS_HUB.GESTAO.COMMENTS';
 const said = key => i18n.global.t(`${KEY}.${key}`);
@@ -159,7 +172,7 @@ describe('MetaAdsComments (#2196)', () => {
   it('asks for an administrator when the login is refused with 403', async () => {
     const ig = adaptador({ ...ready([]), status: 'needs_login' });
     ig.entrar.mockRejectedValue(refused(403, 'forbidden'));
-    const shell = await mountShell([{ key: 'INSTAGRAM', adaptador: ig }]);
+    const shell = await mountShell([{ key: 'FACEBOOK', adaptador: ig }]);
 
     await shell
       .find('[data-ad-comments-action="needs_login"]')
@@ -257,18 +270,50 @@ describe('MetaAdsComments (#2196)', () => {
     expect(ig.listar).toHaveBeenCalledTimes(2);
   });
 
-  // #2358: o botão de entrar só aparece para quem chega ao fim do caminho; os outros leem a quem pedir.
-  it('hides the login button and says whom to ask when the tab says this person cannot log in', async () => {
+  // #4093: conectado mas sem ler os comentários, a aba mostra o aviso de liberar com o que o adaptador diz.
+  it('shows the release notice instead of the login card when the tab brings one', async () => {
+    const rolar = vi.fn();
+    Element.prototype.scrollIntoView = rolar;
+    route.query = { conexao: 'ok' };
     const ig = adaptador({ ...ready([]), status: 'needs_login' });
+    ig.avisoDeLiberar = vi.fn(() => ({
+      caixaId: 55,
+      perfil: 'loja',
+      motivo: 'permission',
+    }));
+    const shell = await mountShell([{ key: 'INSTAGRAM', adaptador: ig }]);
+    route.query = {};
+    delete Element.prototype.scrollIntoView;
+
+    // Quem volta do login cai nos comentários, que ficam no fim do anúncio.
+    expect(rolar).toHaveBeenCalledTimes(1);
+
+    expect(ig.avisoDeLiberar).toHaveBeenLastCalledWith(
+      expect.objectContaining({ status: 'needs_login' }),
+      '120'
+    );
+    expect(
+      shell.findComponent({ name: 'FaltaLiberarInstagram' }).props()
+    ).toMatchObject({
+      caixaId: 55,
+      perfil: 'loja',
+      motivo: 'permission',
+      conexao: 'ok',
+    });
+    expect(shell.find('[data-ad-comments-action]').exists()).toBe(false);
+  });
+
+  it('hides the connect button and says whom to ask when this person cannot create the inbox (#2358)', async () => {
+    const ig = adaptador({ ...ready([]), status: 'not_connected' });
     const podeEntrar = vi.fn().mockReturnValue(false);
     const shell = await mountShell([
       { key: 'INSTAGRAM', adaptador: ig, podeEntrar },
     ]);
 
-    expect(podeEntrar).toHaveBeenCalledWith('needs_login');
+    expect(podeEntrar).toHaveBeenCalledWith('not_connected');
     expect(shell.find('[data-ad-comments-action]').exists()).toBe(false);
     expect(shell.find('[data-ad-comments-ask]').text()).toBe(
-      said('INSTAGRAM.NEEDS_LOGIN_ASK')
+      said('INSTAGRAM.NOT_CONNECTED_ASK')
     );
   });
 

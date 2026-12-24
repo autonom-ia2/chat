@@ -1,4 +1,5 @@
 import { mount, flushPromises } from '@vue/test-utils';
+import { createMemoryHistory, createRouter } from 'vue-router';
 import FirstSteps from '../FirstSteps.vue';
 import OnboardingProgressAPI from 'dashboard/api/onboardingProgress';
 
@@ -7,7 +8,8 @@ vi.mock('dashboard/api/onboardingProgress', () => ({
 }));
 
 const push = vi.fn();
-vi.mock('vue-router', () => ({
+vi.mock('vue-router', async importOriginal => ({
+  ...(await importOriginal()),
   useRouter: () => ({ push }),
 }));
 
@@ -16,6 +18,11 @@ vi.mock('vue-i18n', () => ({
     t: (key, params) =>
       params ? `${key}|${Object.values(params).join(',')}` : key,
   }),
+}));
+
+const acender = vi.fn();
+vi.mock('dashboard/store/modules/guideHighlight', () => ({
+  useGuideHighlight: () => ({ show: acender }),
 }));
 
 const alerta = vi.fn();
@@ -29,9 +36,9 @@ vi.mock('vuex', () => ({
   }),
 }));
 
-const atualizarUISettings = vi.fn();
-vi.mock('dashboard/composables/useUISettings', () => ({
-  useUISettings: () => ({ updateUISettings: atualizarUISettings }),
+const abrirGuia = vi.fn();
+vi.mock('dashboard/composables/usePainelDoGuia', () => ({
+  usePainelDoGuia: () => ({ abrir: abrirGuia }),
 }));
 
 let guiaDisponivel = true;
@@ -59,6 +66,7 @@ const passo = (id, ordem, status, extra = {}) => ({
   acao: `Ação ${id}`,
   rota: `rota_${id}`,
   rota_params: {},
+  alvo_destaque: `alvo_${id}`,
   etapa: ETAPA[id] || 'ligar',
   minutos: 5,
   artigo: '00.03',
@@ -204,6 +212,96 @@ describe('FirstSteps', () => {
     });
   });
 
+  it('acende o lugar do passo só depois que a tela dele abre', async () => {
+    let abriu;
+    push.mockReturnValueOnce(
+      new Promise(resolve => {
+        abriu = resolve;
+      })
+    );
+    const wrapper = await montar();
+    await linha(wrapper, 'canal').trigger('click');
+
+    await botoes(wrapper, 'Ação canal')[0].trigger('click');
+    await flushPromises();
+    expect(acender).not.toHaveBeenCalled();
+
+    abriu();
+    await flushPromises();
+    expect(acender).toHaveBeenCalledOnce();
+    expect(acender).toHaveBeenCalledWith('alvo_canal', { fica: true });
+  });
+
+  describe('com o roteador de verdade', () => {
+    const tela = { template: '<div />' };
+    let abrirCanal;
+    let roteador;
+
+    beforeEach(async () => {
+      roteador = createRouter({
+        history: createMemoryHistory(),
+        routes: [
+          { path: '/', name: 'rota_perfil', component: tela },
+          {
+            path: '/canal',
+            name: 'rota_canal',
+            component: () =>
+              new Promise(resolve => {
+                abrirCanal = () => resolve(tela);
+              }),
+          },
+          { path: '/outra', name: 'outra', component: tela },
+        ],
+      });
+      await roteador.push('/');
+      push.mockImplementation(({ name }) => roteador.push({ name }));
+    });
+
+    afterEach(() => push.mockReset());
+
+    it('não acende nada se a pessoa foi para outra tela enquanto a do passo carregava', async () => {
+      const wrapper = await montar();
+      await linha(wrapper, 'canal').trigger('click');
+      await botoes(wrapper, 'Ação canal')[0].trigger('click');
+      await flushPromises();
+
+      await roteador.push('/outra');
+      abrirCanal();
+      await flushPromises();
+
+      expect(roteador.currentRoute.value.name).toBe('outra');
+      expect(acender).not.toHaveBeenCalled();
+    });
+
+    it('acende quando a pessoa já está na tela do passo', async () => {
+      const wrapper = await montar([passo('perfil', 0, 'pendente')]);
+
+      await botoes(wrapper, 'Ação perfil')[0].trigger('click');
+      await flushPromises();
+
+      expect(acender).toHaveBeenCalledWith('alvo_perfil', { fica: true });
+    });
+  });
+
+  it('traz o painel do passo de volta quando ele ficou acima da tela', async () => {
+    const rolar = vi.fn();
+    Element.prototype.scrollIntoView = rolar;
+    const topo = vi.spyOn(Element.prototype, 'getBoundingClientRect');
+    const wrapper = await montar();
+
+    topo.mockReturnValue({ top: 120 });
+    await linha(wrapper, 'canal').trigger('click');
+    await flushPromises();
+    expect(rolar).not.toHaveBeenCalled();
+
+    topo.mockReturnValue({ top: -300 });
+    await linha(wrapper, 'canal').trigger('click');
+    await flushPromises();
+    expect(rolar).toHaveBeenCalledOnce();
+    topo.mockRestore();
+    delete Element.prototype.scrollIntoView;
+  });
+
   it('mostra o vídeo da Central e o link do artigo no passo que tem vídeo', async () => {
     const wrapper = await montar();
 
@@ -287,10 +385,7 @@ describe('FirstSteps', () => {
 
     await ajuda[0].trigger('click');
 
-    expect(atualizarUISettings).toHaveBeenCalledWith({
-      is_autonomia_guide_panel_open: true,
-      is_autonomia_copilot_panel_open: false,
-    });
+    expect(abrirGuia).toHaveBeenCalledTimes(1);
   });
 
   it('esconde o "Preciso de ajuda" quando o Guia não está disponível', async () => {

@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n';
 import { useMapGetter } from 'dashboard/composables/store';
 import Button from 'dashboard/components-next/button/Button.vue';
 import { isFixedPanelOpen } from 'dashboard/composables/useFixedPanelState';
+import { usePassosDoGuia } from 'dashboard/composables/usePassosDoGuia';
 import { useGuiaDescoberta } from './useGuiaDescoberta';
 import { useTelaDeConversa } from 'dashboard/components-next/sidebar/useTelaDeConversa';
 import { cantoOcupadoPelaTela } from './cantoDaBolinha';
@@ -42,12 +43,18 @@ watch(accountId, carregarAvisos);
 // à direita é do botão de enviar: a bolinha some. Na conversa, o Guia fica no
 // cabeçalho (GuiaNoCabecalho).
 const telaDeConversa = useTelaDeConversa();
+const { passos } = usePassosDoGuia();
 const cantoOcupado = computed(
   () => telaDeConversa.value || cantoOcupadoPelaTela.value
 );
 
 const showLauncher = computed(
-  () => guiaDisponivel.value && !painelAberto.value && !cantoOcupado.value
+  () =>
+    guiaDisponivel.value &&
+    !painelAberto.value &&
+    !cantoOcupado.value &&
+    // #4084: a barra do passo a passo já é a entrada do Guia.
+    !passos.value
 );
 
 const launcherRef = ref(null);

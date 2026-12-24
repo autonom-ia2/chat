@@ -194,6 +194,8 @@ useEventListener(
               '[data-popover-backdrop]',
               '[data-nova-conversa-gaveta]',
               '[data-nova-conversa-fundo]',
+              '[data-guia-na-tela]',
+              '[data-ligacao-na-frente]',
             ],
           },
         ]"

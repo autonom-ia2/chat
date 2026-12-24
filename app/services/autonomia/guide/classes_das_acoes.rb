@@ -5,4 +5,7 @@ module Autonomia::Guide::ClassesDasAcoes
   POR_CLASSE = YAML.safe_load(ARQUIVO.read).transform_values { |grupos| grupos.flat_map { |grupo| grupo['acoes'] }.freeze }.freeze
   # Espera o toque da pessoa: o desfazer não alcança.
   CONFIRMA = POR_CLASSE.fetch('confirma')
+  # Faz na hora, mas o desfazer não devolve tudo: ação => o que fica.
+  O_QUE_FICA = YAML.safe_load(ARQUIVO.read).fetch('parcial')
+                   .flat_map { |grupo| grupo['acoes'].map { |acao| [acao, grupo['motivo']] } }.to_h.freeze
 end

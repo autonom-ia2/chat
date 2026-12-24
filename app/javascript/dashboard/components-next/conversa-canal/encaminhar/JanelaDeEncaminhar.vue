@@ -167,7 +167,7 @@ onBeforeUnmount(() => {
 <template>
   <Teleport to="body">
     <div
-      class="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-[#000]/40"
+      class="fixed inset-0 ltr:right-[var(--guia-ao-lado,0px)] rtl:left-[var(--guia-ao-lado,0px)] bottom-[var(--guia-embaixo,0px)] z-[60] flex items-center justify-center p-4 bg-[#000]/40"
       data-janela-de-encaminhar
       @click.self="fechar"
       @keydown.esc.stop="fechar"

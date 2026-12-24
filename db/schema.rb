@@ -2387,6 +2387,33 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_24_110638) do
     t.check_constraint "origem::text = ANY ('{pdf,conector}'::text[])", name: "carteira_leituras_origem"
   end
 
+  create_table "carteira_links_dos_seguros", force: :cascade do |t|
+    t.bigint "account_id", null: false
+    t.bigint "contact_id", null: false
+    t.bigint "inbox_id"
+    t.bigint "user_id"
+    t.string "publico", null: false
+    t.string "segredo_digest", null: false
+    t.datetime "expira_em", null: false
+    t.datetime "cancelado_em"
+    t.datetime "enviado_em"
+    t.datetime "aberto_em"
+    t.integer "erros", default: 0, null: false
+    t.integer "erros_no_total", default: 0, null: false
+    t.datetime "errou_em"
+    t.string "codigo_digest"
+    t.datetime "codigo_expira_em"
+    t.bigint "codigo_mensagem_id"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["account_id"], name: "index_carteira_links_dos_seguros_on_account_id"
+    t.index ["codigo_digest"], name: "index_carteira_links_dos_seguros_on_codigo_digest", unique: true
+    t.index ["contact_id"], name: "index_carteira_links_dos_seguros_on_contact_id"
+    t.index ["inbox_id"], name: "index_carteira_links_dos_seguros_on_inbox_id"
+    t.index ["publico"], name: "index_carteira_links_dos_seguros_on_publico", unique: true
+    t.index ["user_id"], name: "index_carteira_links_dos_seguros_on_user_id"
+  end
+
   create_table "carteira_renovacao_configs", force: :cascade do |t|
     t.bigint "account_id", null: false
     t.bigint "pipeline_id"
@@ -2401,7 +2428,10 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_24_110638) do
     t.string "quem_envia", default: "pessoa", null: false
     t.string "quem_responde", default: "equipe", null: false
     t.bigint "inbox_id"
+    t.datetime "aviso_ligado_em"
+    t.bigint "aviso_inbox_id"
     t.index ["account_id"], name: "index_carteira_renovacao_configs_on_account_id", unique: true
+    t.index ["aviso_inbox_id"], name: "index_carteira_renovacao_configs_on_aviso_inbox_id"
     t.index ["inbox_id"], name: "index_carteira_renovacao_configs_on_inbox_id"
     t.index ["pipeline_id"], name: "index_carteira_renovacao_configs_on_pipeline_id"
     t.index ["stage_id"], name: "index_carteira_renovacao_configs_on_stage_id"
@@ -6218,9 +6248,14 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_24_110638) do
   add_foreign_key "carteira_leitura_itens", "contacts", on_delete: :nullify
   add_foreign_key "carteira_leituras", "accounts"
   add_foreign_key "carteira_leituras", "users", on_delete: :nullify
+  add_foreign_key "carteira_links_dos_seguros", "accounts"
+  add_foreign_key "carteira_links_dos_seguros", "contacts", on_delete: :cascade
+  add_foreign_key "carteira_links_dos_seguros", "inboxes", on_delete: :nullify
+  add_foreign_key "carteira_links_dos_seguros", "users", on_delete: :nullify
   add_foreign_key "carteira_renovacao_configs", "accounts"
   add_foreign_key "carteira_renovacao_configs", "crm_pipeline_stages", column: "stage_id", on_delete: :nullify
   add_foreign_key "carteira_renovacao_configs", "crm_pipelines", column: "pipeline_id", on_delete: :nullify
+  add_foreign_key "carteira_renovacao_configs", "inboxes", column: "aviso_inbox_id", on_delete: :nullify
   add_foreign_key "carteira_renovacao_configs", "inboxes", on_delete: :nullify
   add_foreign_key "carteira_renovacao_configs", "users", on_delete: :nullify
   add_foreign_key "contacts", "users", column: "opted_out_by_id", on_delete: :nullify, validate: false

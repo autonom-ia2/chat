@@ -71,7 +71,8 @@ class Autonomia::Automacao::Definicao < ApplicationRecord
     []
   end
 
-  # O desfazer nunca deixa a automação ligada de novo (#2889): ligar é "assumir" (assumir_e_religar!), com a versão que
+  # O desfazer nunca deixa ligada de novo a automação que alguém desligou (#2889; a que o bloco pausou volta por
+  # `religar_como_antes!`): ligar é "assumir" (assumir_e_religar!), com a versão que
   # a pessoa viu e a confirmação dela. Nem troca a versão de uma automação ligada: ela rodaria uma versão que quem ligou
   # não viu.
   def self.recusa_ao_restaurar(antes, atual)
@@ -106,6 +107,18 @@ class Autonomia::Automacao::Definicao < ApplicationRecord
 
       update!(ligada_por: usuario, ativa: true)
       nil
+    end
+  end
+
+  # O desfazer do Guia devolveu o bloco que tinha pausado esta automação (#4085, Autonomia::Guide::PausadasPeloBloco): ela
+  # volta a rodar por quem já a tinha ligado, sem assumir de novo, se essa pessoa ainda pode ligá-la. `vista_em` é o
+  # `updated_at` que o desfazer conferiu: quem salvou nesse instante ganha. O bloco de código confere, já com a trava, o
+  # que ela usa. `ligada_em` recomeça: o que venceu enquanto ela estava pausada não sai atrasado.
+  def religar_como_antes!(vista_em)
+    with_lock do
+      next false if ativa || updated_at != vista_em || !yield || recusa_para_ligar(ligada_por)
+
+      update!(ativa: true)
     end
   end
 
@@ -146,6 +159,12 @@ class Autonomia::Automacao::Definicao < ApplicationRecord
       versao.save && update!(versao_ativa: versao)
     end
     desligar! if !seguiu && ativa
+  end
+
+  # Os blocos em que ela chega pela versão ativa, direto ou por outro bloco.
+  def blocos_alcancados
+    diretos = self.class.where(account_id: account_id, bloco: true, id: ::Autonomia::Automacao::Bloco.usados(versao_ativa&.receita))
+    diretos.flat_map { |usado| ::Autonomia::Automacao::Bloco.conferir_cadeia(usado, account).last }.uniq
   end
 
   private

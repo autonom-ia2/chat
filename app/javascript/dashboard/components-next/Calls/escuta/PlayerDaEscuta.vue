@@ -323,9 +323,9 @@ watch(
     :class="
       celular
         ? escuta.aberto
-          ? 'inset-x-2 bottom-2'
-          : 'inset-x-2 bottom-20'
-        : 'bottom-6 end-6 w-[22.5rem]'
+          ? 'inset-x-2 bottom-[calc(0.5rem+var(--guia-embaixo,0px))]'
+          : 'inset-x-2 bottom-[calc(5rem+var(--guia-embaixo,0px))]'
+        : 'bottom-6 end-[calc(1.5rem+var(--guia-ao-lado,0px))] w-[22.5rem] max-w-[calc(100vw-3rem-var(--guia-ao-lado,0px))]'
     "
   >
     <!-- Depois de atender: some sozinho -->
