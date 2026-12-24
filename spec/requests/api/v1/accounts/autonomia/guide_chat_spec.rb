@@ -197,10 +197,11 @@ RSpec.describe 'Guia da Plataforma — pergunta em segundo plano', type: :reques
   describe 'a mesma pergunta mandada de novo' do
     let(:id_da_tela) { SecureRandom.uuid }
 
+    # A ida que falha responde só com o status, sem corpo.
     def mandar(user = admin, id = id_da_tela, extra = {})
       post rota, params: { message: 'quantos funis?', route_context: 'home', pedido_id: id }.merge(extra),
                  headers: user.create_new_auth_token, as: :json
-      response.parsed_body
+      response.parsed_body if response.body.present?
     end
 
     it 'é um pedido, um turno e uma conversa só', :aggregate_failures do
@@ -232,8 +233,13 @@ RSpec.describe 'Guia da Plataforma — pergunta em segundo plano', type: :reques
         expect(response).to have_http_status(:service_unavailable)
         allow(onde).to receive(passo).and_call_original
 
-        expect { mandar }.to have_enqueued_job(Autonomia::Guide::ChatJob).with(id_da_tela, anything)
-        expect(Autonomia::Guide::Turno.find_by(pedido_id: id_da_tela).status).to eq('pending')
+        aceita = nil
+        expect { aceita = mandar }.to have_enqueued_job(Autonomia::Guide::ChatJob)
+          .with(id_da_tela, hash_including('mensagem' => 'quantos funis?')).once
+        expect(response).to have_http_status(:accepted)
+        expect(aceita).to include('id' => id_da_tela, 'status' => 'pending')
+        turno = Autonomia::Guide::Conversa.where(user: admin).sole.turnos.sole
+        expect(turno).to have_attributes(pedido_id: id_da_tela, status: 'pending')
       end
     end
 
