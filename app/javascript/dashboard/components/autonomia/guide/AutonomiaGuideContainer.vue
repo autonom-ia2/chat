@@ -265,6 +265,7 @@ const {
   aoFim,
   acompanharResposta,
   manterResposta,
+  ficarAqui,
   pessoaRolou,
   pegouABarra,
   rolouPeloTeclado,
@@ -366,8 +367,7 @@ const irParaATela = (nav, item) => {
   const distancia =
     fala.getBoundingClientRect().top - lista.getBoundingClientRect().top;
   lista.scrollTop += distancia - FOLGA_NO_TOPO;
-  // Ela está nos passos: a próxima resposta não puxa a conversa.
-  pessoaRolou();
+  ficarAqui();
 };
 
 // Com um formulário aberto ao lado, a pessoa já está na tela: "Ir para a tela" sai.

@@ -2445,43 +2445,68 @@ describe('AutonomiaGuideContainer — nunca no escuro', () => {
 
   // #4084 — tocou em "Ir para a tela": a conversa para nos passos, mesmo com a
   // resposta seguinte chegando.
-  it('seguindo os passos, a próxima resposta não tira a pessoa deles', async () => {
-    useAutonomiaGuideStore().addAssistantMessage({
-      content: 'Vá em Etiquetas.',
-      navigations: [
-        { route_name: 'labels_list', params: {}, highlight: null, rotulo: '' },
-      ],
-    });
-    pedidoAberto();
-    AutonomiaGuideAPI.resposta.mockResolvedValue({
-      data: { status: 'done', available: true, text: 'Outra resposta.' },
-    });
-    wrapper = mountGuide();
-    await perguntar(wrapper, 'e os funis?');
-
-    const conversa = wrapper.find('[role="log"]').element;
-    Object.defineProperties(conversa, {
-      scrollHeight: { value: 3000 },
-      clientHeight: { value: 500 },
-    });
-    conversa.scrollTop = 2500;
-    const primeira = conversa.querySelector('[data-fala]');
-    const medida = vi
-      .spyOn(Element.prototype, 'getBoundingClientRect')
-      .mockImplementation(function medir() {
-        if (this === conversa) return { top: 0 };
-        return { top: (this === primeira ? 200 : 2000) - conversa.scrollTop };
+  it.each([
+    ['já rolava', 3000, 2500, 184],
+    ['ainda cabia inteira', 500, 0, 0],
+  ])(
+    'seguindo os passos, a próxima resposta não tira a pessoa deles: a conversa %s',
+    async (_, alturaAntes, rolagem, nosPassos) => {
+      useAutonomiaGuideStore().addAssistantMessage({
+        content: 'Vá em Etiquetas.',
+        navigations: [
+          {
+            route_name: 'labels_list',
+            params: {},
+            highlight: null,
+            rotulo: '',
+          },
+        ],
       });
-    await findByLabel(wrapper, 'AUTONOMIA_GUIDE.GO_TO_SCREEN').trigger('click');
-    expect(conversa.scrollTop).toBe(184);
+      pedidoAberto();
+      AutonomiaGuideAPI.resposta.mockResolvedValue({
+        data: { status: 'done', available: true, text: 'Outra resposta.' },
+      });
+      wrapper = mountGuide();
+      await perguntar(wrapper, 'e os funis?');
 
-    await esperarUmaBusca();
-    await flushPromises();
-    medida.mockRestore();
+      const conversa = wrapper.find('[role="log"]').element;
+      let altura = alturaAntes;
+      let topo = rolagem;
+      // Como no navegador: não rola além do que existe.
+      Object.defineProperties(conversa, {
+        scrollHeight: { get: () => altura },
+        clientHeight: { value: 500 },
+        scrollTop: {
+          get: () => topo,
+          set: valor => {
+            topo = Math.max(0, Math.min(valor, altura - 500));
+          },
+        },
+      });
+      const primeira = conversa.querySelector('[data-fala]');
+      const medida = vi
+        .spyOn(Element.prototype, 'getBoundingClientRect')
+        .mockImplementation(function medir() {
+          if (this === conversa) return { top: 0 };
+          return {
+            top:
+              (this === primeira ? nosPassos + 16 : 2000) - conversa.scrollTop,
+          };
+        });
+      await findByLabel(wrapper, 'AUTONOMIA_GUIDE.GO_TO_SCREEN').trigger(
+        'click'
+      );
+      expect(conversa.scrollTop).toBe(nosPassos);
 
-    expect(conteudos()).toHaveLength(3);
-    expect(conversa.scrollTop).toBe(184);
-  });
+      altura = 3000;
+      await esperarUmaBusca();
+      await flushPromises();
+      medida.mockRestore();
+
+      expect(conteudos()).toHaveLength(3);
+      expect(conversa.scrollTop).toBe(nosPassos);
+    }
+  );
 
   it('Guia fora do ar fica escrito na conversa, com o Tentar de novo', async () => {
     pedidoAberto();
