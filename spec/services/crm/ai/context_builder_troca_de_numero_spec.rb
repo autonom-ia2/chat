@@ -213,6 +213,15 @@ RSpec.describe Crm::Ai::ContextBuilder, :aggregate_failures do
       expect(Crm::FollowUps::CallbackRunner.new(follow_up: lembrete.reload).precondition_fallback_reason).to be_nil
     end
 
+    it 'sem consulta do seguro antes da troca, o lembrete do card de antes sai como sempre: a corretora só corrigiu o telefone' do
+      lembrete = follow_up('service_reminder', kind: 'payment_due')
+      trocou_de_numero!
+      expect(Crm::FollowUps::CallbackRunner.new(follow_up: lembrete.reload).precondition_fallback_reason).to be_nil
+
+      consultou!
+      expect(Crm::FollowUps::CallbackRunner.new(follow_up: lembrete.reload).precondition_fallback_reason).to be_nil
+    end
+
     it 'o modelo com os dados do card não sai para um card de antes' do
       runner = Crm::FollowUps::CallbackRunner.new(follow_up: follow_up('ai_callback'))
       runner.instance_variable_set(:@send_mode, :choose_template)
