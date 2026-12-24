@@ -5,9 +5,7 @@
 # Só aditiva: colunas nulas, sem valor padrão, que o código anterior não lê. Rollback: o `down` as tira.
 class AddNumeroAndConsultadaEmToCarteiraConfirmacoes < ActiveRecord::Migration[8.0]
   def change
-    change_table :carteira_confirmacoes, bulk: true do |t|
-      t.string :numero
-      t.datetime :consultada_em
-    end
+    add_column :carteira_confirmacoes, :numero, :string
+    add_column :carteira_confirmacoes, :consultada_em, :datetime
   end
 end
