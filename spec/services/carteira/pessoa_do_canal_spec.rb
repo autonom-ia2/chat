@@ -125,11 +125,14 @@ RSpec.describe Carteira::PessoaDoCanal, :aggregate_failures do
     it 'a automação que manda a conversa por e-mail pula o da ficha e mantém o da equipe' do
       nela = no_site(create(:contact, account: account, email: 'outro@exemplo.com'))
       copia_de(nela)
-      mailer = instance_double(ConversationReplyMailer, conversation_transcript: nil)
-      allow(ConversationReplyMailer).to receive(:with).and_return(mailer)
+      ActionMailer::Base.deliveries.clear
 
-      ActionService.new(nela).send_email_transcript(['{{contact.email}}, equipe@exemplo.com'])
-      expect(mailer).to have_received(:conversation_transcript).once.with(nela, 'equipe@exemplo.com')
+      with_modified_env(SMTP_ADDRESS: 'smtp.exemplo.com') do
+        perform_enqueued_jobs(only: ActionMailer::MailDeliveryJob) do
+          ActionService.new(nela).send_email_transcript(['{{contact.email}}, equipe@exemplo.com'])
+        end
+      end
+      expect(ActionMailer::Base.deliveries.map(&:to)).to eq([['equipe@exemplo.com']])
     end
   end
 

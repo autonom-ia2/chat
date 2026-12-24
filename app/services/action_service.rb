@@ -88,9 +88,7 @@ class ActionService
       break unless @account.within_email_rate_limit?
 
       email = parse_email_variables(@conversation, email)
-      next unless Carteira::CopiaPorEmail.para?(email, @conversation)
-
-      ConversationReplyMailer.with(account: @conversation.account).conversation_transcript(@conversation, email)&.deliver_later
+      ConversationReplyMailer.with(account: @conversation.account, da_automacao: true).conversation_transcript(@conversation, email)&.deliver_later
       @account.increment_email_sent_count
     end
   end
