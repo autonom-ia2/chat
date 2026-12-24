@@ -156,6 +156,21 @@ describe('o que o bloco diz', () => {
     expect(botao(w)).toBeNull();
   });
 
+  it.each([
+    [{}, 'À vista'],
+    [{ valorDeCada: 2500 }, 'À vista, R$ 2.500,00'],
+  ])('à vista sem a data lida: diz o que falta e abre o PDF', (mais, forte) => {
+    const w = montar({ quantidade: 1, incompleta: true, ...mais });
+    expect(linhas(w)).toEqual([
+      forte,
+      null,
+      null,
+      `Não consegui ler a data. ${JA_PAGO}`,
+    ]);
+    expect(botao(w)).toBeNull();
+    expect(w.find(daCarteira('conferir-no-pdf')).exists()).toBe(true);
+  });
+
   it('só a forma de pagamento', () => {
     expect(linhas(montar({ forma: 'Boleto' }))).toEqual([
       'Boleto',

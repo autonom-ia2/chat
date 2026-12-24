@@ -17,6 +17,7 @@
     "LI_NO_PDF": "I read 1 installment in the PDF | I read {count} installments in the PDF",
     "FALTARAM": "I could not read 1 of them. | I could not read the other {count}.",
     "PODE_FALTAR": "An installment may be missing.",
+    "SEM_LER_A_DATA": "I could not read the date.",
     "SEM_LER_AS_DATAS": "I could not read the dates.",
     "SEM_AS_DATAS": "The policy does not say the dates.",
     "SEM_AS_PARCELAS": "The policy does not say the installments.",

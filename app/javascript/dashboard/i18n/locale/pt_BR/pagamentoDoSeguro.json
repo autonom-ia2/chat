@@ -17,6 +17,7 @@
     "LI_NO_PDF": "Li 1 parcela no PDF | Li {count} parcelas no PDF",
     "FALTARAM": "Não consegui ler 1 delas. | Não consegui ler as outras {count}.",
     "PODE_FALTAR": "Pode faltar parcela.",
+    "SEM_LER_A_DATA": "Não consegui ler a data.",
     "SEM_LER_AS_DATAS": "Não consegui ler as datas.",
     "SEM_AS_DATAS": "A apólice não diz as datas.",
     "SEM_AS_PARCELAS": "A apólice não diz as parcelas.",

@@ -71,7 +71,8 @@ const aVista = (pagamento, cancelado) => {
   return {
     forte: valor ? frase('A_VISTA_DE', { valor }) : frase('A_VISTA'),
     segunda: quandoVence(pagamento, cancelado),
-    notas: [NOTA],
+    notas: pagamento.incompleta ? [frase('SEM_LER_A_DATA'), NOTA] : [NOTA],
+    conferir: pagamento.incompleta,
   };
 };
 
@@ -112,8 +113,8 @@ export const pagamentoDoSeguro = seguro => {
   const cancelado = Boolean(seguro.canceladoEm);
   const { forma, quantidade, parcelas } = pagamento;
   let caso = { notas: [frase('SEM_AS_PARCELAS'), NOTA] };
-  if (pagamento.incompleta) caso = incompleto(pagamento);
-  else if (quantidade === A_VISTA) caso = aVista(pagamento, cancelado);
+  if (quantidade === A_VISTA) caso = aVista(pagamento, cancelado);
+  else if (pagamento.incompleta) caso = incompleto(pagamento);
   else if (parcelas.length) caso = comAsParcelas(pagamento, cancelado);
   else if (quantidade) {
     caso = {

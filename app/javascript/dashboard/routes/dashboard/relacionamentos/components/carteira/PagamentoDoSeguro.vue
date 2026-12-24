@@ -89,7 +89,7 @@ const parcelas = computed(() =>
       <div
         v-if="caso.conferir || caso.ver"
         class="flex flex-wrap items-center gap-3"
-        :class="{ 'my-2': caso.conferir, '-mb-2': !caso.conferir && !aberta }"
+        :class="{ 'mt-2': caso.conferir, '-mb-2': !caso.conferir && !aberta }"
       >
         <Button
           v-if="caso.conferir"
@@ -97,7 +97,7 @@ const parcelas = computed(() =>
           faded
           size="lg"
           icon="i-lucide-file-text"
-          class="!h-11 !px-4"
+          class="!h-11 !px-4 [&>svg]:!size-4"
           data-carteira="conferir-no-pdf"
           :is-loading="abrindoPdf"
           :label="t('PAGAMENTO_DO_SEGURO.CONFERIR')"
@@ -125,6 +125,7 @@ const parcelas = computed(() =>
         :id="idDaLista"
         data-carteira="lista-de-parcelas"
         class="p-0 m-0 list-none border divide-y rounded-xl border-n-weak divide-n-weak"
+        :class="{ '!mt-2': caso.conferir }"
       >
         <li
           v-for="parcela in parcelas"
