@@ -103,6 +103,9 @@ class Autonomia::Guide::Contexto
     { textos: juntas.map { |junta| junta['texto'].to_s }, documentos: ::Autonomia::Guide::Arquivos.new(account: @account).ler(novos) }
   end
 
+  # #4085 — o que já foi tentado neste turno sem avançar.
+  def tentativas = @tentativas ||= ::Autonomia::Guide::Tentativas.new
+
   def administrador?
     @account_user&.role.to_s == 'administrator'
   end

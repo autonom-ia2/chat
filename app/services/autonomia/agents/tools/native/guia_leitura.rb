@@ -78,17 +78,25 @@ class Autonomia::Agents::Tools::Native::GuiaLeitura < Autonomia::Agents::Tools::
   def call
     return recusa_sem_contexto if @operador.nil?
 
-    lido = @operador.consulta.ler(@params['recurso'].to_s, parametros, filtros,
-                                  campos: campos, teto: TETO, trecho: { item: @params['item'], parte: @params['parte'] })
+    @operador.tentativas.tentar(self.class.slug, @params['recurso'].to_s, parametros.merge(filtros, trecho)) { ler }
+  end
+
+  private
+
+  def ler
+    lido = @operador.consulta.ler(@params['recurso'].to_s, parametros, filtros, campos: campos, teto: TETO, trecho: trecho)
     # O botão de UM registro confere o id contra o que foi lido (#590), e o
     # portão de confiança sabe que a resposta se apoia na conta (#593). Só conta
     # leitura que devolveu dados — lista vazia inclusive, que é o que sustenta
     # "não encontrei". Recusa e falha voltam em texto, não em JSON.
-    @operador.lido(lido) if lido.start_with?('[', '{')
+    return lido unless lido.start_with?('[', '{')
+
+    @operador.tentativas.avancou
+    @operador.lido(lido)
     lido
   end
 
-  private
+  def trecho = { item: @params['item'], parte: @params['parte'] }
 
   # JSON malformado vindo do modelo não pode derrubar o turno: vira hash vazio,
   # e a `Consulta` recusa com "preciso saber qual id" — frase que o modelo lê e
