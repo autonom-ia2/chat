@@ -99,9 +99,9 @@ RSpec.describe Carteira::Renovacao::AvisoAoCliente::Avisar do
     describe 'na primeira conversa com o cliente' do
       around { |example| with_modified_env('WAHA_API_URL' => 'https://waha.test', 'WAHA_API_KEY' => 'chave-exemplo') { example.run } }
 
-      def conector_responde(corpo, status: 200)
+      def conector_responde(corpo, status: 200, numero: '5511900000023')
         stub_request(:get, 'https://waha.test/api/contacts/check-exists')
-          .with(query: { phone: '5511900000023', session: '5511900001111' })
+          .with(query: { phone: numero, session: '5511900001111' })
           .to_return(status: status, body: corpo.to_json, headers: { 'Content-Type' => 'application/json' })
       end
 
@@ -129,18 +129,17 @@ RSpec.describe Carteira::Renovacao::AvisoAoCliente::Avisar do
         expect([lembretes.count, lembretes_de(seguro).count]).to eq([0, 0])
       end
 
-      it 'o número que o conector recusa descansa, e volta a ser tentado depois' do
-        consulta = conector_responde({}, status: 422)
-        chave = "carteira:lembrete_recusado:#{do_celular.id}:#{marina.id}"
+      it 'o número que o conector recusa descansa; corrigido o telefone, o novo é tentado logo' do
+        recusado = conector_responde({}, status: 422)
         2.times { avisar(config) }
-        expect(consulta).to have_been_requested.once
-
-        Redis::Alfred.delete(chave)
-        avisar(config)
-        expect(consulta).to have_been_requested.twice
+        expect(recusado).to have_been_requested.once
         expect(lembretes_de(seguro)).to be_empty
+
+        marina.update!(phone_number: '+5511900000024')
+        conector_responde({ numberExists: true, chatId: '5511900000024@c.us' }, numero: '5511900000024')
+        expect(avisar(config)).to be_present
       ensure
-        Redis::Alfred.delete(chave)
+        Redis::Alfred.delete("carteira:lembrete_recusado:#{do_celular.id}:#{marina.id}")
       end
 
       it 'com o conector fora do ar, tenta de novo depois' do
