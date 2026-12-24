@@ -61,11 +61,12 @@ class Autonomia::Agents::Tools::Native::SegurosDoCliente::EntregaDaApolice
       'ja_saiu' if partes(cartao)[2] != DE_NOVO && enviada_ha_pouco?(conversation, apolice)
     end
 
-    # O `LIKE` é a peneira; quem decide é o atributo.
-    def enviada_ha_pouco?(conversation, apolice)
-      conversation.messages.outgoing.where(sender_type: 'AgentBot', private: false, created_at: HA_POUCO.ago..)
-                  .where('content_attributes::text LIKE ?', "%#{CHAVE_DO_BLOB}%")
-                  .any? { |mensagem| !mensagem.failed? && mensagem.content_attributes.to_h[CHAVE_DO_BLOB].to_s == apolice.pdf.blob_id.to_s }
+    def enviada_ha_pouco?(conversation, apolice) = enviadas(conversation, apolice, HA_POUCO.ago).any?
+
+    # Por escrito, no meio de uma ligação (Voz::CartoesNaLigacao).
+    def saiu_na_ligacao?(conversation, apolice, desde)
+      na_ligacao = Autonomia::Agents::Voz::Ferramentas::MARCA_DO_ENVIO
+      enviadas(conversation, apolice, desde).any? { |mensagem| mensagem.content_attributes.to_h.key?(na_ligacao) }
     end
 
     # agente e mensagem: os ids do agente e da mensagem do cliente, a do turno que ficou devendo.
@@ -80,6 +81,13 @@ class Autonomia::Agents::Tools::Native::SegurosDoCliente::EntregaDaApolice
     end
 
     private
+
+    # O `LIKE` é a peneira; quem decide é o atributo.
+    def enviadas(conversation, apolice, desde)
+      conversation.messages.outgoing.where(sender_type: 'AgentBot', private: false, created_at: desde..)
+                  .where('content_attributes::text LIKE ?', "%#{CHAVE_DO_BLOB}%")
+                  .select { |mensagem| !mensagem.failed? && mensagem.content_attributes.to_h[CHAVE_DO_BLOB].to_s == apolice.pdf.blob_id.to_s }
+    end
 
     def dele?(apolice, conversation)
       return false unless vai_nesta_conversa?(conversation)

@@ -60,14 +60,16 @@ class Carteira::Coberturas::Pagamento < Carteira::Coberturas::Pergunta
 
   # paginas: as de Carteira::Leitor::Paginas#escolhidas. -> { 'pagamento' => { 'parcelas' => [{ 'vencimento', 'valor_centavos' }],
   # 'quantidade', 'valor_de_cada_centavos', 'forma', 'corretor' => { 'nome', 'susep' }, 'incompleta' => true },
-  # 'outros_segurados', 'numero', 'fim_vigencia' }, sem as chaves vazias. O endosso fica sem as parcelas: as dele são só do que
+  # 'outros_segurados', 'numero', 'fim_vigencia', 'contadas' }, sem as chaves vazias. `contadas`: a apólice não escreve a quantidade, e ela é o
+  # tamanho da lista (só vale com o arquivo inteiro lido). O endosso fica sem as parcelas: as dele são só do que
   # mudou. Levanta o mesmo que Carteira::Coberturas::Perguntar.
   def call(paginas, documento: nil)
     resposta = resposta_do_modelo(paginas, documento)
     @ancoras = ancoras_de(paginas)
     @todas = Carteira::Leitor::Ancora.new(paginas)
     pagamento = { **(resposta['endosso'] ? {} : das_parcelas(resposta)), 'corretor' => corretor(resposta) }.compact_blank
-    { 'pagamento' => pagamento, **resposta.slice('outros_segurados', 'numero', 'fim_vigencia').compact }
+    { 'pagamento' => pagamento, 'contadas' => (true if quantidade(resposta).nil? && pagamento.key?('quantidade')),
+      **resposta.slice('outros_segurados', 'numero', 'fim_vigencia') }.compact
   end
 
   private

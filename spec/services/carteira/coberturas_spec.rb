@@ -265,7 +265,7 @@ RSpec.describe Carteira::Coberturas, :aggregate_failures do
                             { 'nome' => 'Danos corporais a terceiros', 'contratada' => true, 'franquia' => 'R$ 3.500,00',
                               'conferir' => ['limite'] },
                             { 'nome' => 'Colisão, incêndio e roubo', 'contratada' => true, 'conferir' => ['limite'] },
-                            { 'nome' => 'Guincho e socorro mecânico', 'contratada' => true, 'telefone' => '0800 000 0004' }
+                            { 'nome' => 'Guincho e socorro mecânico', 'contratada' => true, 'telefone' => '0800 000 0004', 'socorro' => false }
                           ])
       expect(described_class.de(apolice)).to eq(apolice.coberturas)
     end
@@ -317,6 +317,26 @@ RSpec.describe Carteira::Coberturas, :aggregate_failures do
       )
     end
 
+    # #4146: a página do carro na emergência liga para este número.
+    it 'o socorro é um só: a linha que o modelo marcou, com o telefone conferido; duas marcadas, nenhuma' do
+      texto = 'Vidros 0800 000 0005 Guincho 0800 000 0004 Chaveiro'
+      pagina = Carteira::Leitor::Paginas::Pagina.new(numero: 2, texto: texto)
+      vidros = { 'nome' => 'Vidros', 'telefone' => '0800 000 0005', 'trecho' => 'Vidros 0800 000 0005' }
+      guincho = { 'nome' => 'Guincho', 'telefone' => '0800 000 0004', 'trecho' => 'Guincho 0800 000 0004' }
+      marcas = lambda do |*linhas|
+        responde(*linhas)
+        lidas = described_class::Perguntar.new(account: account, cliente: cliente).call([pagina])['linhas']
+        lidas.to_h { |linha| [linha['nome'], linha['socorro']] }
+      end
+      marcada = { 'socorro' => true }
+
+      expect(marcas.call(vidros, guincho.merge(marcada), { 'nome' => 'Chaveiro' })).to eq('Vidros' => false, 'Guincho' => true, 'Chaveiro' => nil)
+      expect(marcas.call(vidros.merge(marcada), guincho.merge(marcada))).to eq('Vidros' => false, 'Guincho' => false)
+      expect(marcas.call(vidros, { 'nome' => 'Chaveiro', **marcada })).to eq('Vidros' => false, 'Chaveiro' => nil)
+      expect(marcas.call(vidros, guincho.merge(marcada, 'telefone' => '0800 999 9999'))).to eq('Vidros' => false, 'Guincho' => nil)
+      expect(marcas.call(guincho.merge(marcada, 'contratada' => false))).to eq('Guincho' => false)
+    end
+
     it 'o espaço da porcentagem e a cobertura do meio' do
       expect(junto?('Casco 10 % (mínimo R$ 500,00)', 'Casco', '10% (mínimo R$ 500,00)')).to be(true)
       # O primeiro 390,00 inteiro está depois de outra cobertura.
@@ -331,6 +351,22 @@ RSpec.describe Carteira::Coberturas, :aggregate_failures do
 
       expect(ler.coberturas['linhas'].first).to eq('nome' => 'Colisão, incêndio e roubo', 'contratada' => true, 'franquia' => 'R$ 3.500,00',
                                                    'conferir' => ['limite'])
+    end
+
+    it 'a franquia do veículo numa linha só dela vale para a colisão, mesmo com o trecho terminando antes; para duas coberturas, não' do
+      texto = 'Colisão 100% da FIPE Vidros 10 usos Franquia: R$ 3.500,00'
+      pagina = Carteira::Leitor::Paginas::Pagina.new(numero: 2, texto: texto)
+      colisao = { 'nome' => 'Colisão', 'franquia' => 'R$ 3.500,00', 'trecho' => 'Colisão 100% da FIPE' }
+      vidros = { 'nome' => 'Vidros', 'trecho' => 'Vidros 10 usos' }
+      franquia = { 'nome' => 'Franquia', 'franquia' => 'R$ 3.500,00', 'trecho' => 'Franquia: R$ 3.500,00', 'do_veiculo' => true }
+      lidas = lambda do |*linhas|
+        responde(*linhas)
+        described_class::Perguntar.new(account: account, cliente: cliente).call([pagina])['linhas']
+      end
+
+      expect(lidas.call(colisao, vidros, franquia).first).to eq('nome' => 'Colisão', 'contratada' => true, 'franquia' => 'R$ 3.500,00')
+      expect(lidas.call(colisao, vidros.merge('franquia' => 'R$ 3.500,00'), franquia).first(2)).to all(include('conferir' => ['franquia']))
+      expect(lidas.call(colisao, vidros, franquia.merge('franquia' => 'R$ 9.999,00')).first).to include('conferir' => ['franquia'])
     end
 
     it 'a franquia de outra peça não passa; a única do veículo passa, mesmo depois de outras linhas' do
@@ -580,6 +616,20 @@ RSpec.describe Carteira::Coberturas, :aggregate_failures do
         expect(described_class.pagamento_de(apolice)).to eq(parcelas)
         expect(described_class.parcelas_de(apolice)).to eq('quantidade' => 10, 'forma' => 'Pix')
         expect(described_class.completa?(apolice)).to be(true)
+      end
+
+      it 'a quantidade contada na lista só vale com o arquivo inteiro lido: a tabela pode continuar noutra página' do
+        guardado = lambda do |lido, total|
+          allow(pagamento).to receive(:call).and_return({ **do_pagamento, **lido })
+          allow_any_instance_of(Carteira::Leitor::Paginas).to receive(:total).and_return(total) # rubocop:disable RSpec/AnyInstance
+          described_class.gravar(apolice, coberturas: { 'linhas' => [] })
+          ler.coberturas['pagamento']
+        end
+        paginas = apolice.pdf.open { |arquivo| Carteira::Leitor::Paginas.new(arquivo.path, maximo: 12, seguintes: true).escolhidas.size }
+
+        expect(guardado.call({ 'contadas' => true }, paginas)).to eq(parcelas)
+        expect(guardado.call({ 'contadas' => true }, 40)).to eq(parcelas.except('quantidade'))
+        expect(guardado.call({}, 40)).to eq(parcelas)
       end
 
       it 'o PDF só fica confirmado como só dele sem outro segurado, nem no arquivo inteiro' do

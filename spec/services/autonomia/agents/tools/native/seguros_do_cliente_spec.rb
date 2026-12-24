@@ -93,10 +93,13 @@ RSpec.describe Autonomia::Agents::Tools::Native::SegurosDoCliente, :aggregate_fa
       expect(Autonomia::Agents::RodadasDoTurno.para(agent.reload)).to eq(max_rodadas: 1, max_segundos: nil)
     end
 
-    it 'não vai à ligação' do
+    it 'vai à ligação da conversa em que o texto também consulta' do
       ferramenta = Autonomia::Agents::Tools::Bound.new(native: described_class, agent: agent)
+      na_ligacao = ->(conversation) { Autonomia::Agents::Voz::Ferramentas::DoModelo.na_ligacao(agent, [ferramenta], conversation) }
 
-      expect(Autonomia::Agents::Voz::Ferramentas::DoModelo.na_ligacao(agent, [ferramenta])).to be_empty
+      expect(na_ligacao.call(conversa)).to eq([ferramenta])
+      expect(na_ligacao.call(conversa_na(create(:inbox, account: account)))).to be_empty
+      expect(na_ligacao.call(nil)).to be_empty
     end
 
     it 'no turno: o atendimento no WhatsApp oficial e o Testar; não o Copiloto nem os outros canais' do

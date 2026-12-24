@@ -83,6 +83,18 @@ RSpec.describe Carteira::Leitor::Tokens do
     expect(em_pedacos.call('12/11/2026 12/12/2026 100 20')).to eq([])
   end
 
+  it 'CPF e CNPJ com dígitos escondidos; o modelo do formulário, o telefone e o cartão não' do
+    escondidos = ->(texto) { described_class.new(texto).documentos_escondidos }
+
+    ['CPF:***.982.247-**', 'cpf XXX.982.247-XX', 'CPF ●●● 982.247-●●', 'CPF *** 982 247 **'].each do |texto|
+      expect(escondidos.call(texto)).to eq(['###982247##'])
+    end
+    expect(escondidos.call('CNPJ 11.***.***/0001-**')).to eq(['11######0001##'])
+    expect(escondidos.call('CPF XXX.XXX.XXX-XX, 0800 xxx 0004, cartão **** **** **** 1234, 529.982.247-25')).to eq([])
+    expect(described_class.pode_ser?('###982247##', '52998224725')).to be(true)
+    expect(described_class.pode_ser?('###982247##', '52998224825')).to be(false)
+  end
+
   it 'texto vazio ou só com pontuação não tem pedaço nenhum' do
     [nil, '', " \n ", '- / . ,'].each do |vazio|
       sem_nada = described_class.new(vazio)

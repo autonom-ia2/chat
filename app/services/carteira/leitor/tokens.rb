@@ -30,6 +30,13 @@ class Carteira::Leitor::Tokens
   # Os pedaços do CPF e do CNPJ: o texto do PDF pode vir com espaço em qualquer um dos cortes ("529 982 247 25", "529 98224725",
   # "11 222 333 0001 81").
   PEDACOS_DE_DOCUMENTO = [[3, 3, 3, 2], [2, 3, 3, 4, 2]].freeze
+  # O que os PDFs põem no lugar dos dígitos escondidos ("***.456.789-**", "XXX.456.789-XX"); o ponto preto vira "?" sem o acento.
+  ESCONDE = '*x?#'.freeze
+  ESCONDIDO = '#'.freeze
+  FORA_DO_ESCONDIDO = "^0-9# \t\r\n./-".freeze
+  FIM_DO_NUMERO = '|'.freeze
+  # Com menos dígitos à vista que isto é o modelo de um formulário, e não o documento de alguém.
+  MINIMO_A_VISTA = 2
   # 12/11/2026, 12/11/26 ou 2026-11-12.
   TAMANHOS_DA_DATA = [[2, 2, 4], [2, 2, 2], [4, 2, 2]].freeze
 
@@ -42,6 +49,11 @@ class Carteira::Leitor::Tokens
     return false if trecho.empty?
 
     (0..lista.size - trecho.size).any? { |inicio| lista[inicio] == trecho.first && lista[inicio, trecho.size] == trecho }
+  end
+
+  # O documento escondido pode ser este, inteiro?
+  def self.pode_ser?(escondido, documento)
+    escondido.length == documento.length && escondido.chars.zip(documento.chars).all? { |um, outro| [ESCONDIDO, outro].include?(um) }
   end
 
   # O bloco tem a forma de uma data?
@@ -84,8 +96,13 @@ class Carteira::Leitor::Tokens
 
   # Os dígitos dos blocos de número seguidos que, juntos, têm os pedaços de um CPF ou de um CNPJ.
   def documentos_em_pedacos
-    seguidos = (2..PEDACOS_DE_DOCUMENTO.map(&:size).max).flat_map { |quantos| pedacos_dos_blocos.each_cons(quantos).map(&:flatten) }
-    seguidos.select { |juntos| pedacos_de_documento?(juntos.map(&:length)) }.map(&:join)
+    documentos_nos(pedacos_dos_blocos, desde: 2)
+  end
+
+  # Os CPF e CNPJ com parte dos dígitos escondida, com "#" no lugar de cada um deles.
+  def documentos_escondidos
+    trechos = @texto.tr(ESCONDE, ESCONDIDO).tr(FORA_DO_ESCONDIDO, FIM_DO_NUMERO).split(FIM_DO_NUMERO)
+    trechos.select { |trecho| trecho.include?(ESCONDIDO) }.flat_map { |trecho| escondidos_no(trecho) }
   end
 
   # As datas (como estão escritas) e os valores em dinheiro (em centavos) da página, na ordem em que aparecem.
@@ -117,6 +134,17 @@ class Carteira::Leitor::Tokens
   end
 
   private
+
+  def escondidos_no(trecho)
+    blocos = trecho.split.map { |bloco| bloco.tr('/-', '..').split('.').reject(&:empty?) }
+    documentos_nos(blocos, desde: 1).select { |documento| (MINIMO_A_VISTA...documento.length).cover?(documento.delete(ESCONDIDO).length) }
+  end
+
+  # Os blocos seguidos, de `desde` em diante, que juntos têm os pedaços de um CPF ou de um CNPJ.
+  def documentos_nos(blocos, desde:)
+    seguidos = (desde..PEDACOS_DE_DOCUMENTO.map(&:size).max).flat_map { |quantos| blocos.each_cons(quantos).map(&:flatten) }
+    seguidos.select { |juntos| pedacos_de_documento?(juntos.map(&:length)) }.map(&:join)
+  end
 
   # Todo corte cai num corte do CPF ou do CNPJ.
   def pedacos_de_documento?(tamanhos)
