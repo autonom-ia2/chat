@@ -11,7 +11,8 @@ require 'rails_helper'
 #     a entrega da cotação de auto (#3273), o PDF da Justos sem legenda; a entrega da
 #     minuta do seguro garantia (#3967), o PDF da Akad sem legenda, e a da apólice e dos
 #     boletos, também; o lembrete de vencimento da garantia (#3991), só o modelo aprovado pela Meta, fora da janela
-#     (dentro dela quem fala é o turno de evento); a entrega da apólice que o cliente pediu (#4146), o PDF sem legenda.
+#     (dentro dela quem fala é o turno de evento); a entrega da apólice que o cliente pediu (#4146), o PDF sem legenda e, fora
+#     do WhatsApp (#4147), a nota com `private: true` que diz à equipe onde ele saiu.
 #     Um 12º ponto, ou um desses mudando o que grava,
 #     reprova aqui: é assim que a frase pronta voltaria.
 #   - DINÂMICA: os caminhos reais do motor (começo, recusa, conclusão, falha, prazo, varredor, a execução que
@@ -70,12 +71,14 @@ RSpec.describe 'Fluxo assíncrono sem texto pronto' do # rubocop:disable RSpec/D
                                        'app/services/autonomia/agents/tools/native/seguros_do_cliente/entrega_da_apolice.rb')
     end
 
-    # #4146: o PDF da apólice também sai sem legenda; quem fala depois dele é o modelo.
-    it 'a entrega da apolice so cria anexo, sem texto' do
-      chamada = chamadas_ao_builder('app/services/autonomia/agents/tools/native/seguros_do_cliente/entrega_da_apolice.rb').sole
+    # #4146: o PDF da apólice também sai sem legenda; quem fala depois dele é o modelo. #4147: a nota é só da equipe.
+    it 'a entrega da apolice so cria anexo sem texto e a nota privada' do
+      do_pdf, nota = chamadas = chamadas_ao_builder('app/services/autonomia/agents/tools/native/seguros_do_cliente/entrega_da_apolice.rb')
 
-      expect(parametro(chamada, :content)).to eq('nil')
-      expect(parametro(chamada, :attachments)).to eq('[blob.signed_id]')
+      expect(chamadas.size).to eq(2)
+      expect(parametro(do_pdf, :content)).to eq('nil')
+      expect(parametro(do_pdf, :attachments)).to eq('[blob.signed_id]')
+      expect(parametro(nota, :private)).to eq('true')
     end
 
     it 'o publicador so cria anexo, sem texto' do

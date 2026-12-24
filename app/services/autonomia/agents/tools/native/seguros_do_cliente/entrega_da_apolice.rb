@@ -160,24 +160,30 @@ class Autonomia::Agents::Tools::Native::SegurosDoCliente::EntregaDaApolice
     raise SemWhatsapp unless Carteira::Confirmacao.mostrou?(destino.contact_inbox, destino.account)
 
     enviada = postar_o_pdf(destino, @atributos.except(Autonomia::Agents::Operate::CartoesDoTurno::TOKEN), privada: false)
-    postar_em(@conversation, @atributos.merge(CHAVE_NO_WHATSAPP => enviada.id), privada: true, content: nota)
+    anotar(enviada)
   end
 
   private
 
-  def nota = I18n.with_locale(@conversation.account.locale) { I18n.t('carteira.agente.pdf_no_whatsapp') }
-
   def postar_o_pdf(conversa, atributos, privada:)
     blob = @apolice.pdf.blob
-    postar_em(conversa, atributos.merge(CHAVE => @apolice.id, CHAVE_DO_BLOB => blob.id), privada: privada, content: nil,
-                                                                                         attachments: [blob.signed_id])
-  end
-
-  def postar_em(conversa, atributos, privada:, **conteudo)
     Messages::MessageBuilder.new(
       nil, conversa,
       ActionController::Parameters.new(
-        message_type: 'outgoing', sender_type: 'AgentBot', sender_id: @sender_id, private: privada, content_attributes: atributos, **conteudo
+        content: nil, attachments: [blob.signed_id], message_type: 'outgoing', sender_type: 'AgentBot', sender_id: @sender_id,
+        private: privada, content_attributes: atributos.merge(CHAVE => @apolice.id, CHAVE_DO_BLOB => blob.id)
+      )
+    ).perform
+  end
+
+  # Só a equipe lê.
+  def anotar(enviada)
+    nota = I18n.with_locale(@conversation.account.locale) { I18n.t('carteira.agente.pdf_no_whatsapp') }
+    Messages::MessageBuilder.new(
+      nil, @conversation,
+      ActionController::Parameters.new(
+        content: nota, message_type: 'outgoing', sender_type: 'AgentBot', sender_id: @sender_id, private: true,
+        content_attributes: @atributos.merge(CHAVE_NO_WHATSAPP => enviada.id)
       )
     ).perform
   end

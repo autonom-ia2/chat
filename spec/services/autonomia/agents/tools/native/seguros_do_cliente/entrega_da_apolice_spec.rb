@@ -164,13 +164,14 @@ RSpec.describe Autonomia::Agents::Tools::Native::SegurosDoCliente::EntregaDaApol
           .to have_enqueued_job(Autonomia::Agents::Operate::CoberturaLidaJob).with(conversa.id, include('apolice' => apolice.id)).once
       end
 
+      # Com o site ou o e-mail na ficha, o número dela não basta, e o WhatsApp pede o CPF (Carteira::TelefoneDeclarado).
       it 'acha a conversa do WhatsApp mesmo com muitas outras mais novas em canais sem número' do
         escreveu_no_whatsapp!
         confirmou!
         travel 1.minute
-        site = create(:channel_widget, account: account).inbox
-        vinculo = create(:contact_inbox, contact: contato, inbox: site)
-        create_list(:conversation, 10, account: account, inbox: site, contact: contato, contact_inbox: vinculo, assignee: nil,
+        instagram = create(:channel_instagram, account: account).inbox
+        vinculo = create(:contact_inbox, contact: contato, inbox: instagram)
+        create_list(:conversation, 10, account: account, inbox: instagram, contact: contato, contact_inbox: vinculo, assignee: nil,
                                        last_activity_at: Time.current)
 
         expect(described_class.onde(apolice, conversa)).to eq(no_whatsapp)

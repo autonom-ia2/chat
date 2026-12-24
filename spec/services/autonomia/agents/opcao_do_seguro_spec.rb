@@ -51,7 +51,7 @@ RSpec.describe Autonomia::Agents::OpcaoDoSeguro, :aggregate_failures do
 
     opcao = described_class.para(agent.reload)
     expect(opcao['canais'].pluck('id')).to match_array([dele, *outros].map(&:id))
-    expect(opcao['canais'].pluck('canal')).to match_array(%w[instagram site email messenger])
+    expect(opcao['canais'].pluck('canal')).to match_array(%w[instagram site email facebook])
     expect(opcao['atende_em'].pluck('id')).to eq([dele.id])
   end
 

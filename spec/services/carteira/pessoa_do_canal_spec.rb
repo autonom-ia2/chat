@@ -130,9 +130,23 @@ RSpec.describe Carteira::PessoaDoCanal, :aggregate_failures do
   end
 
   describe 'a cópia da conversa do site por e-mail' do
-    def copia_de(conversa)
+    # Fora de spec/mailers, o e-mail do teste sairia pelo sendmail (config/initializers/mailer.rb).
+    around do |exemplo|
+      antes = ActionMailer::Base.delivery_method
+      ActionMailer::Base.delivery_method = :test
+      exemplo.run
+    ensure
+      ActionMailer::Base.delivery_method = antes
+      ActionMailer::Base.deliveries.clear
+    end
+
+    def confirmou!(conversa)
       disse(conversa, "Meu CPF é #{cpf}")
       expect(situacao(conversa, **certo)).to eq('seguros')
+    end
+
+    def copia_de(conversa)
+      confirmou!(conversa)
       resposta = create(:message, account: account, inbox: conversa.inbox, conversation: conversa, message_type: :outgoing, content: 'Até 10/12.')
       with_modified_env(SMTP_ADDRESS: 'smtp.exemplo.com') { ConversationReplyMailer.reply_with_summary(conversa, resposta.id).deliver_now }
     end
@@ -162,7 +176,7 @@ RSpec.describe Carteira::PessoaDoCanal, :aggregate_failures do
     it 'nem para o primeiro e-mail da ficha, se ele entrou depois' do
       contato.update!(email: nil)
       dele = no_site(contato)
-      copia_de(dele)
+      confirmou!(dele)
       travel(1.minute) { contato.reload.update!(email: 'novo@exemplo.com') }
 
       expect(Carteira::CopiaPorEmail.pode?(dele.reload)).to be(false)
