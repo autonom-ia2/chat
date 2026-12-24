@@ -68,6 +68,7 @@ export const daLigacao = data => ({
   esperaFalhou: false,
   colegas: [],
   ficouOcupado: '',
+  ocupadoId: null,
   modoPassagem: 'direto',
   // Quando a passagem começou a tocar para o colega (ms), para a barra de 30 s.
   passagemDesde: null,

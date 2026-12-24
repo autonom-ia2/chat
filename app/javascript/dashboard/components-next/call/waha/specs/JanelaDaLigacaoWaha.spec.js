@@ -1,5 +1,5 @@
 import { nextTick } from 'vue';
-import { mount } from '@vue/test-utils';
+import { flushPromises, mount } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import { daLigacao, useLigacoesWahaStore } from 'dashboard/stores/ligacoesWaha';
 import { ESTADOS } from '../estados';
@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => ({
   algoNaFrente: null,
   gavetaAberta: null,
   noMeio: null,
+  api: { colegas: vi.fn(), passar: vi.fn() },
 }));
 vi.mock('dashboard/composables/useJanelaAberta', async () => {
   const { ref } = await import('vue');
@@ -28,9 +29,12 @@ vi.mock('vue-router', () => ({
 vi.mock('vuex', () => ({
   useStore: () => ({ getters: { getCurrentAccountId: 1 }, dispatch: vi.fn() }),
 }));
-vi.mock('dashboard/api/ligacoesWaha', () => ({ default: {} }));
+vi.mock('dashboard/api/ligacoesWaha', () => ({ default: mocks.api }));
 vi.mock('../CartaoDaLigacao.vue', () => ({
-  default: { template: '<button data-atender>Atender</button>' },
+  default: {
+    name: 'Cartao',
+    template: '<button data-atender>Atender</button>',
+  },
 }));
 
 describe('JanelaDaLigacaoWaha', () => {
@@ -188,5 +192,67 @@ describe('JanelaDaLigacaoWaha', () => {
     expect(
       wrapper.element.querySelector('[data-atender]').getAttribute('pequeno')
     ).toBe('false');
+  });
+
+  describe('o colega escolhido ficou ocupado', () => {
+    const JOAO = { id: 1, nome: 'João Silva' };
+    const OUTRO = { id: 2, nome: 'João Silva' };
+    const resposta = (livres, ocupados = []) => ({
+      data: { livres, ocupados },
+    });
+    const recusar = async () => {
+      mocks.api.passar.mockRejectedValueOnce({
+        response: { status: 409, data: { error: 'colega_ocupado' } },
+      });
+      wrapper.findComponent({ name: 'Cartao' }).vm.$emit('passar', {
+        id: JOAO.id,
+        modo: 'direto',
+      });
+      await flushPromises();
+    };
+    const ligacao = () => useLigacoesWahaStore().ligacoes[0];
+
+    it('a lista que saiu antes da recusa e chega depois não apaga o aviso', async () => {
+      let atrasada;
+      mocks.api.colegas
+        .mockResolvedValueOnce(resposta([JOAO, OUTRO]))
+        .mockReturnValueOnce(
+          new Promise(resolve => {
+            atrasada = resolve;
+          })
+        )
+        .mockResolvedValueOnce(resposta([OUTRO], [JOAO]));
+      montar({ estado: ESTADOS.EM_LIGACAO, inicio: Date.now() });
+      const cartao = wrapper.findComponent({ name: 'Cartao' });
+      cartao.vm.$emit('lista', true);
+      await flushPromises();
+      cartao.vm.$emit('lista', true);
+      await recusar();
+      atrasada(resposta([JOAO, OUTRO]));
+      await flushPromises();
+
+      expect(ligacao().ficouOcupado).toBe('João Silva');
+      expect(ligacao().colegas.map(c => [c.id, c.situacao])).toEqual([
+        [2, 'livre'],
+        [1, 'ocupado'],
+      ]);
+    });
+
+    it('o aviso sai quando a pessoa volta, não por causa de outra com o mesmo nome', async () => {
+      mocks.api.colegas
+        .mockResolvedValueOnce(resposta([JOAO, OUTRO]))
+        .mockResolvedValueOnce(resposta([OUTRO], [JOAO]))
+        .mockResolvedValueOnce(resposta([JOAO, OUTRO]));
+      montar({ estado: ESTADOS.EM_LIGACAO, inicio: Date.now() });
+      const cartao = wrapper.findComponent({ name: 'Cartao' });
+      cartao.vm.$emit('lista', true);
+      await flushPromises();
+      await recusar();
+      expect(ligacao().ficouOcupado).toBe('João Silva');
+
+      cartao.vm.$emit('lista', true);
+      await flushPromises();
+      expect(ligacao().ficouOcupado).toBe('');
+    });
   });
 });

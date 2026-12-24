@@ -36,14 +36,6 @@ const ocupados = computed(() =>
   props.colegas.filter(c => c.situacao !== 'livre')
 );
 
-// O aviso sai sozinho quando a atualização da lista devolve a pessoa para os livres.
-const avisoDeOcupado = computed(
-  () =>
-    props.ficouOcupado &&
-    livres.value.length > 0 &&
-    !livres.value.some(c => c.nome === props.ficouOcupado)
-);
-
 const como = computed(() => {
   if (props.daEspera) return tx('COMO_DA_ESPERA');
   return props.mudo ? tx('COMO_MUDO') : tx('COMO');
@@ -79,7 +71,7 @@ onMounted(() => nextTick(() => titulo.value?.focus()));
       <!-- Numa linha só, no lugar de "Livres agora": a lista continua mostrando as mesmas pessoas. Sem ninguém livre,
            quem fala é o quadro de baixo -->
       <p
-        v-if="avisoDeOcupado"
+        v-if="ficouOcupado && livres.length"
         class="mb-0 flex items-start gap-1.5 text-sm font-medium text-n-amber-11"
         role="alert"
       >

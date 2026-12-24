@@ -751,9 +751,17 @@ const voltarParaOCliente = async ligacao => {
 };
 
 const daLista = colega => ({ ...colega, situacao: 'livre' });
+// Vale só a consulta mais recente de cada ligação: a que saiu antes de uma recusa não põe a lista velha por cima.
+const consultasDeColegas = new Map();
 const carregarColegas = async ligacao => {
+  const vez = (consultasDeColegas.get(ligacao.id) || 0) + 1;
+  consultasDeColegas.set(ligacao.id, vez);
   try {
     const { data } = await LigacoesWahaAPI.colegas(ligacao.id);
+    if (consultasDeColegas.get(ligacao.id) !== vez) return;
+    // Quem estava ocupado voltou a ficar livre: o aviso sai.
+    if ((data.livres || []).some(({ id }) => id === ligacao.ocupadoId))
+      mudar(ligacao, { ficouOcupado: '', ocupadoId: null });
     mudar(ligacao, {
       colegas: [
         ...(data.livres || []).map(daLista),
@@ -800,6 +808,7 @@ const passar = async (ligacao, { id, modo }) => {
     if (erro?.response?.data?.error === 'colega_ocupado') {
       mudar(ligacao, {
         ficouOcupado: nome,
+        ocupadoId: id,
         colegas: ligacao.colegas.map(c =>
           c.id === id ? { ...c, situacao: 'ocupado', sugerido: false } : c
         ),
