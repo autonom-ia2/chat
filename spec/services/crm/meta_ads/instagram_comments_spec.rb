@@ -200,7 +200,15 @@ RSpec.describe Crm::MetaAds::InstagramComments do
       stub_ad
       stub_comments(status: 400, body: { error: { code: 10, message: 'no permission' } })
 
-      expect(service.payload(ad_id)).to include(status: 'needs_login', account: { username: 'lojaexemplo', name: channel.inbox.name })
+      expect(service.payload(ad_id)).to include(status: 'needs_login', reason: 'permission',
+                                                account: { username: 'lojaexemplo', name: channel.inbox.name })
+    end
+
+    it 'token vencido na leitura: needs_login com o motivo login (#4093)' do
+      stub_ad
+      stub_comments(status: 401, body: { error: { code: 190, message: 'expired' } })
+
+      expect(service.payload(ad_id)).to include(status: 'needs_login', reason: 'login')
     end
 
     # #2365: o id da caixa no needs_login é o que a régua de quem chama devolver (SeusPosts::Caixa#id_para_quem_age no
@@ -223,7 +231,7 @@ RSpec.describe Crm::MetaAds::InstagramComments do
       allow(Channel::Instagram).to receive(:find_by).and_return(channel)
       allow(channel).to receive(:reauthorization_required?).and_return(true)
 
-      expect(service.payload(ad_id)[:status]).to eq('needs_login')
+      expect(service.payload(ad_id)).to include(status: 'needs_login', reason: 'login')
       expect(instagram_call).not_to have_been_made
     end
 

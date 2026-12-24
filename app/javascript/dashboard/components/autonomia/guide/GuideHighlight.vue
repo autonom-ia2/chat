@@ -1,50 +1,129 @@
 <script setup>
-import { ref, computed, watch, onBeforeUnmount } from 'vue';
+import { ref, computed, watch, onBeforeUnmount, useTemplateRef } from 'vue';
+import { useRoute } from 'vue-router';
 import { useGuideHighlight } from 'dashboard/store/modules/guideHighlight';
-import { resolveHighlightElement } from 'dashboard/helper/guideHighlightRegistry';
+import { acharDestaque, botoesQueAbrem } from 'dashboard/helper/destaqueDoGuia';
+import { BALAO, lugarDoBalao } from 'dashboard/helper/lugarDoBalao';
 
 // Guia da Plataforma V2 — draws a pulsing ring + "é aqui" balloon anchored to a DOM element after the
 // guide navigates. READ-ONLY: the overlay is pointer-events-none (never blocks/clicks for the user).
 // Auto-dismiss on any click, Escape, or timeout; follows the element on scroll/resize.
+// Nos Primeiros passos a luz fica (`fica`, #4087): só apaga quando a pessoa toca no lugar ou sai da tela.
 const PAD = 6; // gap around the element
+const BORDA = 4; // o anel nunca encosta na borda da janela
 const GLOW =
   '0 0 0 4px rgba(39,129,246,0.30), 0 0 22px 6px rgba(39,129,246,0.55)';
 const TIMEOUT_MS = 8000;
+const DEDO = { abaixo: '👆', direita: '👈', esquerda: '👉' };
+const DEDO_PARA_BAIXO = '👇';
+const VIGIA_MS = 400;
 const POLL_MS = 120;
 const POLL_MAX = 60; // ~7.2s — gives data-heavy screens (reports/campaigns/CRM) time to render the target
+const POLL_MAX_FICA = 1000; // ~2 min: a lista demorou, e a luz que fica ainda espera por ela
+const POLL_ASSENTA = 12; // ~1.5s: até aqui, trocar de endereço é a própria tela se arrumando
 
 const { state, clear } = useGuideHighlight();
+const route = useRoute();
 
 const box = ref(null); // { top, left, width, height } in viewport px
-const placeAbove = ref(true);
+const balao = ref(null); // { lado, top, left }
+const espera = ref(false); // o alvo ainda vai aparecer (`data-guia-espera`): não há onde tocar
+const larguraDoBalao = ref(BALAO.largura);
+const balaoNaTela = useTemplateRef('balaoNaTela');
 
 let targetEl = null;
+// O nome do destaque, quando o elemento apontado é só o botão que o mostra.
+let escondido = null;
 let pollTimer = null;
 let dismissTimer = null;
 let settleTimer = null;
+let vigia = null;
+let fica = false;
+let tentativas = 0;
+let estavaNaJanela = true;
+let larguraDoLugar = 0;
 let resizeObs = null;
 let listening = false;
 // Declared up-front (real impl assigned below) so compute()/handlers can reference it without a
 // use-before-define on the compute↔stop↔detach↔handlers cycle.
 let stop = () => {};
+let start = () => {};
+
+const noPonto = (x, y) => document.elementFromPoint?.(x, y);
+
+// O alvo inteiro na janela, com o anel em volta.
+const naJanela = el => {
+  const { top, bottom } = el.getBoundingClientRect();
+  const folga = PAD + BORDA;
+  return top >= folga && bottom <= window.innerHeight - folga;
+};
+// E sem nada na frente: não precisa rolar.
+const aVista = el => {
+  if (!naJanela(el)) return false;
+  const r = el.getBoundingClientRect();
+  const x = r.left + r.width / 2;
+  return [r.top + 2, r.bottom - 2].every(y => el.contains(noPonto(x, y)));
+};
+
+// Uma janela aberta por cima do alvo: a luz que fica espera ela fechar.
+const coberto = el => {
+  const r = el.getBoundingClientRect();
+  const naFrente = noPonto(r.left + r.width / 2, r.top + r.height / 2);
+  return Boolean(naFrente) && !el.contains(naFrente);
+};
 
 const compute = () => {
   if (!targetEl || targetEl.offsetParent === null) {
-    stop();
+    // Espera o alvo voltar (a lista recarregou, o menu fechou).
+    box.value = null;
+    return;
+  }
+  if (fica && coberto(targetEl)) {
+    box.value = null;
     return;
   }
   const r = targetEl.getBoundingClientRect();
+  // Alvo maior que a janela: o anel abraça só a parte à vista, e o balão fica dentro dele.
+  const cobre = r.top < BORDA && r.bottom > window.innerHeight - BORDA;
+  const passaDoFim =
+    r.top < window.innerHeight && r.bottom > window.innerHeight;
+  const topo = cobre ? BORDA : r.top - PAD;
+  const fim = cobre || passaDoFim ? window.innerHeight - BORDA : r.bottom + PAD;
+  const esquerda = Math.max(BORDA, r.left - PAD);
   box.value = {
-    top: r.top - PAD,
-    left: r.left - PAD,
-    width: r.width + PAD * 2,
-    height: r.height + PAD * 2,
+    top: topo,
+    left: esquerda,
+    width: Math.min(window.innerWidth - BORDA, r.right + PAD) - esquerda,
+    height: fim - topo,
   };
-  placeAbove.value = r.top > 84;
+  espera.value = targetEl.hasAttribute('data-guia-espera');
+  balao.value = lugarDoBalao(box.value, larguraDoBalao.value);
 };
 
-const onScrollResize = () => compute();
-const onPointerDown = () => stop();
+const larguraEmVolta = el => el.parentElement?.clientWidth;
+// Com a tela na mesma largura, quem tira o lugar da janela é a pessoa, rolando. O balão do Guia na frente dele não conta.
+const notarSeEstaNaJanela = () => {
+  if (targetEl && larguraEmVolta(targetEl) === larguraDoLugar)
+    estavaNaJanela = naJanela(targetEl);
+};
+const onScrollResize = () => {
+  notarSeEstaNaJanela();
+  compute();
+};
+const noBotaoQueAbre = target => escondido && targetEl?.contains(target);
+// Mexer no Guia (ler os passos) não apaga o "é aqui".
+const noGuia = target => Boolean(target?.closest?.('[data-guia-na-tela]'));
+const onPointerDown = ({ target }) => {
+  if (noBotaoQueAbre(target) || noGuia(target)) return;
+  if (!fica || (!espera.value && targetEl?.contains(target))) stop();
+};
+// Acionou o botão que abre o menu (mouse, toque ou teclado): o "é aqui" segue
+// para o que aparecer, o item ou o próximo botão do caminho.
+const onClick = ({ target }) => {
+  if (noBotaoQueAbre(target)) {
+    start(escondido, { fica, jaVistos: botoesQueAbrem(escondido) });
+  }
+};
 const onKeydown = e => {
   if (e.key === 'Escape') stop();
 };
@@ -55,6 +134,7 @@ const attach = () => {
   window.addEventListener('scroll', onScrollResize, true);
   window.addEventListener('resize', onScrollResize);
   window.addEventListener('pointerdown', onPointerDown, true);
+  window.addEventListener('click', onClick, true);
   window.addEventListener('keydown', onKeydown, true);
   // Reposition when the page reflows after the highlight shows (e.g. async data loads shift layout).
   if (typeof ResizeObserver !== 'undefined') {
@@ -69,6 +149,7 @@ const detach = () => {
   window.removeEventListener('scroll', onScrollResize, true);
   window.removeEventListener('resize', onScrollResize);
   window.removeEventListener('pointerdown', onPointerDown, true);
+  window.removeEventListener('click', onClick, true);
   window.removeEventListener('keydown', onKeydown, true);
   if (resizeObs) {
     resizeObs.disconnect();
@@ -76,7 +157,7 @@ const detach = () => {
   }
 };
 
-stop = () => {
+const parar = () => {
   if (pollTimer) {
     clearInterval(pollTimer);
     pollTimer = null;
@@ -89,34 +170,90 @@ stop = () => {
     clearTimeout(settleTimer);
     settleTimer = null;
   }
+  if (vigia) {
+    clearInterval(vigia);
+    vigia = null;
+  }
   detach();
   targetEl = null;
+  escondido = null;
+  fica = false;
   box.value = null;
+};
+// Enquanto a luz procura ou está acesa, o nome dela fica no estado: a tela sabe o que a pessoa veio buscar.
+stop = () => {
+  parar();
   clear();
 };
 
-const start = anchor => {
-  stop();
+const trazer = el => {
+  if (aVista(el)) return;
+  const cabe = el.getBoundingClientRect().height < window.innerHeight;
+  el.scrollIntoView?.({
+    block: cabe ? 'center' : 'start',
+    behavior: 'smooth',
+  });
+};
+
+// O painel do Guia abriu ou fechou, as linhas quebraram de outro jeito e empurraram o lugar para fora da tela: ele volta.
+// Se foi a pessoa que rolou, a tela fica onde ela deixou.
+const trazerDeVolta = () => {
+  notarSeEstaNaJanela();
+  const largura = larguraEmVolta(targetEl);
+  if (largura === larguraDoLugar) return;
+  larguraDoLugar = largura;
+  if (estavaNaJanela) trazer(targetEl);
+};
+
+// A luz acompanha o alvo: anda com ele quando o painel do Guia abre ou fecha ao lado, some se a tela recarrega e volta
+// com ele, e passa do botão que abre para o lugar, se ele apareceu. A que fica também some embaixo de uma janela, e apaga
+// quando a pessoa já está no lugar (o campo com o cursor).
+const acompanhar = anchor => {
+  // Perdeu a marca: o lugar agora é outro (a primeira conversa chegou, e o aviso de lista vazia continua na tela).
+  const perdido =
+    targetEl.offsetParent === null ||
+    (!escondido && !targetEl.matches(`[data-guia~="${anchor}"]`));
+  const achado = (perdido || escondido) && acharDestaque(anchor);
+  if (achado && (perdido || !achado.abre)) {
+    targetEl = achado.elemento;
+    if (escondido) trazer(targetEl);
+    escondido = achado.abre ? anchor : null;
+  } else if (perdido) {
+    box.value = null;
+    return;
+  }
+  if (fica && !escondido && targetEl.contains(document.activeElement)) {
+    stop();
+    return;
+  }
+  trazerDeVolta();
+  compute();
+};
+
+start = (anchor, { fica: semPrazo = false, jaVistos } = {}) => {
+  parar();
   if (!anchor) return;
-  let tries = 0;
+  fica = semPrazo;
+  tentativas = 0;
+  if (fica) attach(); // Esc vale também enquanto a tela carrega
   pollTimer = setInterval(() => {
-    tries += 1;
-    const el = resolveHighlightElement(anchor);
-    if (el) {
+    tentativas += 1;
+    const achado = acharDestaque(anchor, jaVistos);
+    if (achado) {
+      const el = achado.elemento;
       clearInterval(pollTimer);
       pollTimer = null;
       targetEl = el;
-      try {
-        el.scrollIntoView({ block: 'center', behavior: 'smooth' });
-      } catch (e) {
-        // noop — scrollIntoView unsupported/edge
-      }
+      escondido = achado.abre ? anchor : null;
+      trazer(el);
+      estavaNaJanela = true;
+      larguraDoLugar = larguraEmVolta(el);
       compute();
-      if (!box.value) return;
       attach();
       settleTimer = setTimeout(compute, 350); // recompute after smooth scroll settles
-      dismissTimer = setTimeout(stop, TIMEOUT_MS);
-    } else if (tries >= POLL_MAX) {
+      vigia = setInterval(() => acompanhar(anchor), VIGIA_MS);
+      if (!fica) dismissTimer = setTimeout(stop, TIMEOUT_MS);
+    } else if (tentativas >= (fica ? POLL_MAX_FICA : POLL_MAX)) {
       stop(); // element never appeared — clear timers + store state, no stale anchor left behind
     }
   }, POLL_MS);
@@ -133,45 +270,65 @@ const ringStyle = computed(() =>
     : {}
 );
 
-const balloonStyle = computed(() => {
-  if (!box.value) return {};
-  const cx = box.value.left + box.value.width / 2;
-  return placeAbove.value
+const balloonStyle = computed(() =>
+  balao.value
     ? {
-        left: `${cx}px`,
-        top: `${box.value.top - 8}px`,
-        transform: 'translate(-50%, -100%)',
+        top: `${(balao.value.top + balao.value.bottom) / 2}px`,
+        left: `${(balao.value.left + balao.value.right) / 2}px`,
       }
-    : {
-        left: `${cx}px`,
-        top: `${box.value.top + box.value.height + 8}px`,
-        transform: 'translateX(-50%)',
-      };
-});
+    : {}
+);
 
+// O balão mede o próprio texto e se acomoda.
+watch(
+  [balao, espera],
+  () => {
+    const largura = balaoNaTela.value?.offsetWidth;
+    if (!largura || largura === larguraDoBalao.value) return;
+    larguraDoBalao.value = largura;
+    compute();
+  },
+  { flush: 'post' }
+);
 watch(
   () => state.nonce,
-  () => start(state.anchor)
+  () => start(state.anchor, { fica: state.fica })
+);
+// Saiu da tela: a luz que fica apaga, ou desiste de esperar.
+watch(
+  () => route?.path,
+  () => {
+    if (fica && (targetEl || tentativas > POLL_ASSENTA)) stop();
+  }
 );
 
 onBeforeUnmount(stop);
 </script>
 
 <template>
-  <div v-if="box" class="fixed inset-0 z-[60] pointer-events-none">
-    <div
-      class="absolute rounded-xl border-2 border-n-blue-9/60 animate-ping"
-      :style="ringStyle"
-    />
-    <div
-      class="absolute rounded-xl border-[3px] border-n-blue-9 animate-pulse"
-      :style="{ ...ringStyle, boxShadow: GLOW }"
-    />
-    <div
-      class="absolute bg-n-blue-9 text-white text-xs font-semibold px-3 py-1.5 rounded-lg shadow-lg whitespace-nowrap"
-      :style="balloonStyle"
-    >
-      {{ placeAbove ? '👇 ' : '👆 ' }}{{ $t('AUTONOMIA_GUIDE.HIGHLIGHT_HERE') }}
-    </div>
+  <div class="fixed inset-0 z-[10000] pointer-events-none">
+    <template v-if="box">
+      <div
+        class="absolute rounded-xl border-2 border-n-blue-9/60 animate-ping motion-reduce:animate-none"
+        :style="ringStyle"
+      />
+      <div
+        class="absolute rounded-xl border-[3px] border-n-blue-9 animate-pulse motion-reduce:animate-none"
+        :style="{ ...ringStyle, boxShadow: GLOW }"
+      />
+      <div
+        ref="balaoNaTela"
+        class="absolute -translate-x-1/2 -translate-y-1/2 bg-n-blue-11 text-white dark:bg-n-blue-9 dark:text-n-slate-1 text-sm font-semibold px-3 py-1 rounded-lg shadow-lg whitespace-nowrap"
+        :style="balloonStyle"
+      >
+        <template v-if="espera">
+          {{ $t('AUTONOMIA_GUIDE.HIGHLIGHT_SOON') }}
+        </template>
+        <template v-else>
+          {{ DEDO[balao.lado] || DEDO_PARA_BAIXO }}
+          {{ $t('AUTONOMIA_GUIDE.HIGHLIGHT_HERE') }}
+        </template>
+      </div>
+    </template>
   </div>
 </template>

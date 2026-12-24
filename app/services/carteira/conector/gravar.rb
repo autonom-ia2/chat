@@ -83,16 +83,34 @@ class Carteira::Conector::Gravar
     raise CustomExceptions::CarteiraRecusa.new('sem_pessoa'), cause: nil unless dono
 
     resultado = guardar(lido, dono)
-    return item.update!(estado: IGUAL) if nada_mudou?(resultado)
+    return item.update!(estado: IGUAL, **so_o_dono(lido, resultado)) if nada_mudou?(resultado)
 
-    Carteira::Renovacao::Ligar.new(resultado.apolice, user: @leitura.user).sozinha if resultado.situacao == Carteira::Guardar::NOVA
-    item.update!(estado: 'trazido', apolice: resultado.apolice, contact: dono.pessoa, **campos_depois(lido, dono))
+    nasceu(resultado.apolice, dono) if resultado.situacao == Carteira::Guardar::NOVA
+    item.update!(estado: 'trazido', apolice: resultado.apolice, contact: dono.pessoa, **campos_depois(lido, dono, resultado))
+  end
+
+  def nasceu(apolice, dono)
+    Carteira::SoPeloEmail.herdar(apolice, dono.apolice) if dono.apolice
+    Carteira::SoPeloEmail.duvidar(apolice) if dono.duvida
+    ligar(apolice)
+  end
+
+  def ligar(apolice)
+    anterior = Carteira::Renovacao::Ligar.new(apolice, user: @leitura.user).sozinha
+    Carteira::SoPeloEmail.seguir(apolice, anterior) if anterior
   end
 
   # `igual` com um passo desta busca no seguro é a origem que subiu (da planilha ou do PDF para o conector): mudou, e liga.
   def nada_mudou?(resultado)
     resultado.situacao == Carteira::Guardar::IGUAL &&
       !resultado.apolice.eventos.exists?(["carteira_apolice_eventos.valores ->> 'leitura' = ?", @leitura.id.to_s])
+  end
+
+  # O registro igual que só disse de quem é o seguro: o Desfazer devolve o dono de antes.
+  def so_o_dono(lido, resultado)
+    return {} unless resultado.trocou_o_dono?
+
+    { apolice: resultado.apolice, **lido.com(Carteira::ItemLido.com_o_dono_de_antes(resultado)) }
   end
 
   def guardar(lido, dono)
@@ -103,11 +121,13 @@ class Carteira::Conector::Gravar
 
   # A pessoa que nasceu agora fica marcada; o e-mail que não foi para ela sai do item, para o Desfazer comparar a ficha
   # com o que a busca deixou de fato.
-  def campos_depois(lido, dono)
-    return {} unless dono.nova
-
-    valores = { Carteira::ItemLido::PESSOA_NOVA => Time.current.iso8601 }
-    valores['segurado_email'] = nil if dono.pessoa.email.blank?
+  # O dono que o seguro tinha também fica no item: é o que o Desfazer devolve.
+  def campos_depois(lido, dono, resultado)
+    valores = Carteira::ItemLido.com_o_dono_de_antes(resultado)
+    if dono.nova
+      valores[Carteira::ItemLido::PESSOA_NOVA] = Time.current.iso8601
+      valores['segurado_email'] = nil if dono.pessoa.email.blank?
+    end
     lido.com(valores)
   end
 
@@ -131,7 +151,9 @@ class Carteira::Conector::Gravar
   def contagens
     trazidos = @leitura.itens.where(estado: 'trazido')
     novas = trazidos.where('carteira_leitura_itens.campos ->> ? IS NOT NULL', Carteira::ItemLido::PESSOA_NOVA)
-    { 'seguros' => trazidos.distinct.count(:apolice_id), 'pessoas' => trazidos.distinct.count(:contact_id),
+    # O registro igual só aponta para o seguro quando disse de quem ele é.
+    mudados = @leitura.itens.where(estado: ['trazido', IGUAL])
+    { 'seguros' => mudados.distinct.count(:apolice_id), 'pessoas' => trazidos.distinct.count(:contact_id),
       'pessoas_novas' => novas.distinct.count(:contact_id), 'registros_trazidos' => trazidos.count,
       'nao_entraram' => @leitura.itens.where(estado: 'nao_entrou').count, 'iguais' => @leitura.itens.where(estado: IGUAL).count,
       'substituidos' => @leitura.itens.where(estado: REPETIDO).count }
@@ -140,7 +162,7 @@ class Carteira::Conector::Gravar
   # A renovação cuja anterior chegou depois dela na mesma busca (ou sem começo da vigência para ordenar) se liga agora.
   def ligar_as_que_ficaram_sem_anterior
     @leitura.apolices.where(apolice_anterior_id: nil).find_each do |apolice|
-      Carteira::Renovacao::Ligar.new(apolice, user: @leitura.user).sozinha
+      ligar(apolice)
     rescue StandardError => e
       Rails.logger.warn("[carteira][conector][gravar] apolice=#{apolice.id} sem_ligar: #{e.class.name}")
     end

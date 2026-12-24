@@ -9,10 +9,11 @@ RSpec.describe Carteira::RenovacaoConfig do
   let(:funil) { funil_e_etapa.first }
   let(:etapa) { funil_e_etapa.last }
 
-  it 'nasce com 60 dias, mandando as mensagens e sem funil: a conta ainda não escolheu' do
+  it 'nasce com 60 dias, sem funil e com o lembrete ao cliente desligado: a conta ainda não escolheu' do
     ajustes = described_class.create!(account: account)
 
-    expect(ajustes.reload).to have_attributes(dias_antes: 60, mensagens: 'mandar', pipeline_id: nil, stage_id: nil, user_id: nil)
+    expect(ajustes.reload).to have_attributes(dias_antes: 60, pipeline_id: nil, stage_id: nil, user_id: nil, aviso_ligado_em: nil,
+                                              aviso_inbox_id: nil)
     expect([ajustes.escolhida?, ajustes.escolha]).to eq([false, 'nunca_feita'])
   end
 

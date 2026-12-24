@@ -1854,15 +1854,16 @@
   hidden: true
   chatwoot_internal: true
   column: feature_flags_ext_3
-# #4030 O agente conhece o seguro do cliente: com a flag, na conta que tem a carteira de seguros, o agente da conta consulta
-# os seguros de quem fala com ele no WhatsApp oficial, depois que a pessoa confirma quem é (CPF e nascimento ou placa).
-# Desligada: a ferramenta não existe para agente nenhum. Só da plataforma, como a eco_do_whatsapp_sem_autor
-# (`chatwoot_internal` e `hidden`): liga e desliga por SQL, no bit. Nasce desligada; ligar é conta a conta, pela
-# Orquestração, com o OK do Rodrigo. Posição 25 da feature_flags_ext_3 (1 << 24 = 16777216), depois da
-# instagram_portas_de_entrada. Rollback: desligar a flag na conta.
+# #4030 O agente conhece o seguro do cliente: com a flag, na conta que tem a carteira de seguros, cada agente ganha a opção
+# "Responder sobre o seguro do cliente", desligada até a corretora ligar (#4066). Com a opção, ele consulta os seguros de quem fala com
+# ele no WhatsApp oficial, depois que a pessoa confirma quem é (CPF e nascimento ou placa).
+# Desligada: a opção não aparece, e a ferramenta não existe para agente nenhum. Só da plataforma, como a eco_do_whatsapp_sem_autor
+# (`chatwoot_internal` e `hidden`): liga e desliga por SQL, no bit. Conta nova nasce com ela desde a migration 20261223183651
+# (decisão do Rodrigo, 23/12/2026); fora do nicho seguros ela não faz nada. Posição 25 da
+# feature_flags_ext_3 (1 << 24 = 16777216), depois da instagram_portas_de_entrada. Rollback: desligar a flag na conta.
 - name: agente_conhece_seguro
-  display_name: Agentes de IA › consultar os seguros do cliente
-  enabled: false
+  display_name: Agentes de IA › opção de responder sobre o seguro do cliente
+  enabled: true
   hidden: true
   chatwoot_internal: true
   column: feature_flags_ext_3
@@ -1870,13 +1871,13 @@
 # agente muda de conduta: conversa pessoal de quem é próximo não é respondida e vai para quem marcou; pergunta sobre a
 # empresa é respondida sem oferta; e quem já é cliente não ouve de novo a oferta do que já comprou. Precisa também da
 # contato_relacao. Desligada: ninguém pode ser marcado como próximo, e quem já foi volta a contar como interessado, sem perder a marca.
-# Sem migration própria (as colunas relacao_marcada_em e relacao_marcada_por_id são do PR anterior). Nasce desligada; a
-# Orquestração liga conta a conta, com o OK do Rodrigo. Rollback: desligar a flag na conta.
+# As colunas relacao_marcada_em e relacao_marcada_por_id são do PR anterior. Rollback: desligar a flag na conta.
+# Conta nova nasce com ela desde a migration 20261223180646 (decisão do Rodrigo, 23/12/2026).
 # Só da plataforma, como a eco_do_whatsapp_sem_autor (`hidden` e `chatwoot_internal`): liga e desliga por SQL, no bit.
 # Posição 26 da feature_flags_ext_3 (1 << 25 = 33554432), depois da agente_conhece_seguro.
 - name: agente_sabe_quem_fala
   display_name: Agentes de IA › o agente sabe quem é próximo e quem já é cliente
-  enabled: false
+  enabled: true
   hidden: true
   chatwoot_internal: true
   column: feature_flags_ext_3
@@ -1890,6 +1891,38 @@
 # Posição 27 da feature_flags_ext_3 (1 << 26 = 67108864), depois da agente_sabe_quem_fala.
 - name: agente_sabe_de_onde_veio
   display_name: Agentes de IA › o agente sabe de qual anúncio ou post a pessoa veio
+  enabled: false
+  hidden: true
+  chatwoot_internal: true
+  column: feature_flags_ext_3
+# #4010 Vender na conversa: com a flag, a dona diz no post ou no anúncio do Instagram o que vende, e a atendente responde no Direct
+# com o preço e o link dela, conferidos, e avisa quando alguém quer comprar (Crm::MetaAds::ComentariosIa::Venda). Precisa também da
+# meta_ads_comentarios_ia e da chave de IA da conta. Desligada: nada muda na conversa, e quem vendia ainda consegue parar.
+# As tabelas são do PR #4122. Nasce desligada; a Orquestração liga conta a conta, com o OK do Rodrigo. Rollback: desligar a flag na conta.
+# Só da plataforma, como a eco_do_whatsapp_sem_autor (`hidden` e `chatwoot_internal`): liga e desliga por SQL, no bit.
+# Posição 28 da feature_flags_ext_3 (1 << 27 = 134217728), depois da agente_sabe_de_onde_veio.
+- name: meta_ads_venda_na_conversa
+  display_name: Instagram › vender na conversa
+  enabled: false
+  hidden: true
+  chatwoot_internal: true
+  column: feature_flags_ext_3
+# #4086 Conversar com o Guia por voz (GPT-Live 1.2): com a flag, o Guia ganha o botão "Conversar". Voz e texto são a mesma
+# conversa, com as mesmas ferramentas e a mesma permissão da pessoa. Desligada: o Guia fica só no texto, como antes.
+# Nasce desligada; liga conta a conta, com o OK do Rodrigo. Rollback: desligar a flag na conta.
+# Posição 29 da feature_flags_ext_3 (1 << 28 = 268435456), depois da meta_ads_venda_na_conversa.
+- name: guia_por_voz
+  display_name: Guia da Plataforma › conversar por voz
+  enabled: false
+  hidden: true
+  chatwoot_internal: true
+  column: feature_flags_ext_3
+# #4087 Primeiros passos junto com o Guia: com a flag, no primeiro acesso o Guia descobre o que a empresa faz e monta a
+# conta com a pessoa, na conversa e na tela. Desligada: a lista de Primeiros passos de antes.
+# Nasce desligada; liga conta a conta, com o OK do Rodrigo. Rollback: desligar a flag na conta.
+# Posição 30 da feature_flags_ext_3 (1 << 29 = 536870912), depois da guia_por_voz.
+- name: primeiros_passos_conversados
+  display_name: Primeiros passos › o Guia monta a empresa junto com a pessoa
   enabled: false
   hidden: true
   chatwoot_internal: true

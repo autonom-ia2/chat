@@ -121,6 +121,7 @@ class Autonomia::Guide::Execucao < ApplicationRecord
     { 'id' => id, 'passos' => passos.map { |passo| passo.slice('acao', 'frase', 'ok', 'registro') },
       'pendencias' => pendencias, 'desfazivel' => desfazivel?,
       'desfeita_em' => desfeita_em&.iso8601, 'expira_em' => expira_em.iso8601,
-      'criada_em' => created_at.iso8601, 'relatorio' => relatorio_desfazer.presence }
+      'criada_em' => created_at.iso8601,
+      'relatorio' => relatorio_desfazer.presence && ::Autonomia::Guide::PausadasPeloBloco.atualizar(relatorio_desfazer) }
   end
 end

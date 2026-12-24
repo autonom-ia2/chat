@@ -35,22 +35,12 @@ vi.mock('dashboard/api/comentariosIa', () => ({
   },
 }));
 // Comentários (#2196): o adaptador do Instagram responde sem chamar a API.
-vi.mock('../components/comentarios/comentariosInstagram', async () => {
-  const real = await vi.importActual(
-    '../components/comentarios/comentariosInstagram'
-  );
-  return {
-    default: {
-      listar: vi.fn(),
-      podeEntrar: real.podeEntrar,
-      PERMISSOES_PARA_ENTRAR: real.PERMISSOES_PARA_ENTRAR,
-    },
-  };
-});
-const rota = vi.hoisted(() => ({ params: { accountId: '18' }, query: {} }));
+vi.mock('../components/comentarios/comentariosInstagram', () => ({
+  default: { listar: vi.fn() },
+}));
 vi.mock('vue-router', () => ({
-  useRoute: () => rota,
-  useRouter: () => ({ push: vi.fn() }),
+  useRoute: () => ({ params: { accountId: '18' }, query: {} }),
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
 }));
 
 const daily = count =>
@@ -129,7 +119,6 @@ describe('Anúncios da Meta · o anúncio por dentro (#1088, F3b)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     flags.value = {};
-    rota.query = {};
     CrmMetaAdsConnectionAPI.panelAd.mockResolvedValue(answer(AD));
   });
 
@@ -539,26 +528,24 @@ describe('Anúncios da Meta · o anúncio por dentro (#1088, F3b)', () => {
 
   // #2358: entrar de novo com o Instagram pede integration_manage e inbox_manage; a aba recebe essa régua ligada às
   // permissões reais.
-  it('wires the Instagram login rule to integration_manage and inbox_manage (#2358)', async () => {
+  it('lets only who has inbox_manage connect the Instagram of the ad (#2358)', async () => {
     flags.value = {
       meta_ads_gestao: true,
       meta_ads_comentarios_instagram: true,
     };
 
-    const canLogIn = async (deniedKeys, status) => {
+    const canConnect = async deniedKeys => {
       deniedKeys.forEach(key => negadas.add(key));
       const wrapper = await mountDetail();
       const [instagram] = wrapper.findComponent(MetaAdsComments).props('abas');
-      const allowed = instagram.podeEntrar(status);
+      const allowed = instagram.podeEntrar('not_connected');
       negadas.clear();
       wrapper.unmount();
       return allowed;
     };
 
-    expect(await canLogIn([], 'needs_login')).toBe(true);
-    expect(await canLogIn(['integration_manage'], 'needs_login')).toBe(false);
-    expect(await canLogIn(['inbox_manage'], 'needs_login')).toBe(false);
-    expect(await canLogIn(['integration_manage'], 'not_connected')).toBe(true);
+    expect(await canConnect(['integration_manage'])).toBe(true);
+    expect(await canConnect(['inbox_manage'])).toBe(false);
   });
 
   it('lets only who has inbox_manage connect the Page to Messenger (#2359)', async () => {
@@ -579,37 +566,6 @@ describe('Anúncios da Meta · o anúncio por dentro (#1088, F3b)', () => {
       canCreateInbox: false,
       canManage: true,
     });
-  });
-
-  // #4039
-  it('sem números no período, quem veio responder uma pessoa ainda vê o título do anúncio', async () => {
-    flags.value = {
-      meta_ads_gestao: true,
-      meta_ads_comentarios_instagram: true,
-    };
-    CrmMetaAdsConnectionAPI.panelAd.mockResolvedValue(answer(null));
-    lerGestao.mockResolvedValue({ name: 'E-book' });
-    const wrapper = await mountDetail();
-    expect(wrapper.find('[data-ad-detail-titulo]').exists()).toBe(false);
-
-    await wrapper.findComponent(MetaAdsComments).vm.$emit('foco', true);
-    await flushPromises();
-    expect(wrapper.find('[data-ad-detail-titulo]').text()).toBe('E-book');
-    expect(
-      wrapper.find('[data-ad-detail-empty]').attributes('data-fica')
-    ).toBeUndefined();
-    expect(wrapper.find('[data-ad-detail]').classes()).toContain(
-      '[&>:not([data-fica])]:hidden'
-    );
-
-    // Trocar o período tira a lista da tela: o erro e o "tentar de novo" têm de aparecer.
-    CrmMetaAdsConnectionAPI.panelAd.mockRejectedValue(new Error('rede'));
-    await wrapper.setProps({ period: '30d' });
-    await flushPromises();
-    expect(wrapper.find('[data-ad-detail-error]').exists()).toBe(true);
-    expect(wrapper.find('[data-ad-detail]').classes()).not.toContain(
-      '[&>:not([data-fica])]:hidden'
-    );
   });
 
   // #2335 — anúncio que nunca rodou ou parou antes do período: sem números, mas a conexão lê o anúncio ao vivo.
@@ -679,104 +635,6 @@ describe('Anúncios da Meta · o anúncio por dentro (#1088, F3b)', () => {
     });
     const read = await mountDetail();
     expect(read.find('[data-ad-comments]').exists()).toBe(true);
-  });
-
-  // #4009: o cuidado leu esse comentário na Meta, e a pessoa tocou em "Responder ao comentário".
-  describe('chegada por um comentário, sem a gestão e sem gasto', () => {
-    const COMENTARIO = {
-      id: 'c-1',
-      text: 'Saudade de vocês!',
-      author: { name: 'tia.lu', is_page: false },
-      replies: [],
-      created_time: '2026-12-22T10:00:00Z',
-      hidden: false,
-      private_reply: null,
-      can_reply: true,
-    };
-    const LIDO = { ...READY, comments: [COMENTARIO], total: 1 };
-    const semGasto = answer({ ...AD, spend: null, people: [] });
-
-    beforeEach(() => {
-      Element.prototype.scrollIntoView = vi.fn();
-      rota.query = { comentario: 'c-1', rede: 'instagram', responder: '1' };
-      flags.value = COMMENT_FLAGS;
-      lerGestao.mockResolvedValue(null);
-      comentariosInstagram.listar.mockResolvedValue(LIDO);
-    });
-
-    it.each([
-      ['sem números no período', answer(null)],
-      ['com números, sem o gasto', semGasto],
-    ])('%s: abre no comentário da pessoa', async (_caso, painel) => {
-      CrmMetaAdsConnectionAPI.panelAd.mockResolvedValue(painel);
-      const wrapper = await mountDetail();
-
-      expect(wrapper.find('[data-comment-id="c-1"]').exists()).toBe(true);
-      expect(wrapper.find('[data-comment-id="c-1"] textarea').exists()).toBe(
-        true
-      );
-
-      wrapper.unmount();
-      rota.query = {};
-      const semPedido = await mountDetail();
-      expect(semPedido.find('[data-ad-comments]').exists()).toBe(false);
-    });
-
-    it('sem a chave dos comentários da rede, a chegada não os mostra', async () => {
-      flags.value = { meta_ads_gestao: true };
-      CrmMetaAdsConnectionAPI.panelAd.mockResolvedValue(answer(null));
-      const wrapper = await mountDetail();
-
-      expect(wrapper.find('[data-ad-comments]').exists()).toBe(false);
-      expect(wrapper.find('[data-ad-detail-empty]').exists()).toBe(true);
-    });
-
-    it('a leitura dos comentários falhou: diz e deixa tentar de novo, sem largar a pessoa no topo do anúncio', async () => {
-      CrmMetaAdsConnectionAPI.panelAd.mockResolvedValue(answer(null));
-      comentariosInstagram.listar
-        .mockRejectedValueOnce(new Error('rede'))
-        .mockRejectedValueOnce(new Error('rede'));
-      const wrapper = await mountDetail();
-
-      expect(wrapper.find('[data-fase="falhou"]').exists()).toBe(true);
-      expect(wrapper.find('[data-ia-find-back]').exists()).toBe(true);
-      expect(wrapper.find('[data-ad-detail-titulo]').exists()).toBe(true);
-      expect(wrapper.find('[data-ad-comments-error]').exists()).toBe(false);
-
-      await wrapper.find('[data-ia-find-more]').trigger('click');
-      await flushPromises();
-      expect(wrapper.find('[data-comment-id="c-1"]').exists()).toBe(true);
-    });
-
-    it.each([
-      ['sem números no período', answer(null)],
-      ['com números, sem o gasto', semGasto],
-    ])(
-      '%s: trocar o período não apaga a resposta que a pessoa escreve (#4051)',
-      async (_caso, painel) => {
-        CrmMetaAdsConnectionAPI.panelAd.mockResolvedValue(painel);
-        const wrapper = await mountDetail();
-        const caixa = () => wrapper.find('[data-comment-id="c-1"] textarea');
-        await caixa().setValue('Também estou com saudade!');
-
-        await wrapper.setProps({ period: '30d' });
-        expect(caixa().element.value).toBe('Também estou com saudade!');
-        await flushPromises();
-
-        expect(CrmMetaAdsConnectionAPI.panelAd).toHaveBeenLastCalledWith(
-          '1',
-          '30d'
-        );
-        expect(caixa().element.value).toBe('Também estou com saudade!');
-
-        // A releitura dos números que falha também não.
-        CrmMetaAdsConnectionAPI.panelAd.mockRejectedValue(new Error('rede'));
-        await wrapper.setProps({ period: '90d' });
-        await flushPromises();
-        expect(wrapper.find('[data-ad-detail-error]').exists()).toBe(false);
-        expect(caixa().element.value).toBe('Também estou com saudade!');
-      }
-    );
   });
 
   it('without the meta_ads_gestao flag, asks nothing about the ad and shows no status or post (#2161)', async () => {

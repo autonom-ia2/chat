@@ -5,6 +5,7 @@ import Button from 'dashboard/components-next/button/Button.vue';
 import { SELOS, seloDoSeguro } from '../../fonte/selosDoSeguro';
 import { iconeDoTipo } from '../../carteira/tiposDeSeguro';
 import { ONDE, useTextosDoSeguro } from '../../carteira/useTextosDoSeguro';
+import SeloDeEstado from '../comum/SeloDeEstado.vue';
 import SeloDoSeguro from './SeloDoSeguro.vue';
 
 // #2897 — um seguro no bloco Seguros da ficha: tipo, selo, seguradora e número
@@ -13,6 +14,8 @@ import SeloDoSeguro from './SeloDoSeguro.vue';
 // gaveta do seguro: o botão do tipo estica a área de clique; o botão do PDF
 // fica por cima. Em tela estreita o botão do PDF desce para a linha de baixo,
 // inteiro: ao lado ele espremeria o texto.
+// #4066 — o PDF diferente do cadastro ganha o selo "PDF para conferir", como na
+// aba Seguros.
 const props = defineProps({
   seguro: { type: Object, required: true },
   podeGuardar: { type: Boolean, default: false },
@@ -58,6 +61,13 @@ const corDasLinhas = computed(() =>
           {{ tipo }}
         </button>
         <SeloDoSeguro :seguro="seguro" :agora="agora" />
+        <SeloDeEstado
+          v-if="seguro.pdfParaConferir"
+          tom="conferir"
+          data-carteira="selo-pdf-para-conferir"
+        >
+          {{ t('RELACIONAMENTOS_CARTEIRA.SELOS.PDF_PARA_CONFERIR') }}
+        </SeloDeEstado>
       </div>
       <I18nT
         v-if="seguro.numero"

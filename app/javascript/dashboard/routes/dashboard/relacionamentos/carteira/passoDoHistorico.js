@@ -13,6 +13,9 @@
 // `chegou_de_novo`; o do Agger leva a busca em `valores.leitura`). A leitura do
 // PDF que o Agger mandou (`pdf_lido`) diz se completou algo, se não havia o que
 // completar ou se não deu para ler.
+// #4143 — o lembrete da renovação ao cliente: saiu (`valores.marco`: quantos
+// dias antes) ou não chegou. As frases são de AVISO_DE_RENOVACAO.HISTORIA
+// (`doLembrete`), e não de HISTORIA.
 import { DESFECHOS, motivoTemNome } from './situacaoDaRenovacao';
 
 export const DETALHES = {
@@ -65,6 +68,9 @@ export const PASSOS_COM_FRASE = [
   'pdf_lido',
 ];
 export const PASSO_SEM_NOME = 'PASSO_SEM_NOME';
+// #4148 — o que a equipe disse na conversa. A frase é de
+// SEGURO_COM_A_EQUIPE.HISTORIA.
+export const PASSOS_DA_CONVERSA = ['cliente_confirmado', 'pdf_confirmado'];
 // Alguém desfez o "Renovou" ou o "Não renovou": `valores.anterior` diz qual.
 const DESFEZ = 'desfez_desfecho';
 const DE_NOVO = 'chegou_de_novo';
@@ -94,6 +100,16 @@ const fraseDoPdfLido = ({ valores, mudancas }) => {
   // "Nada em branco" só quando a leitura terminou; o passo sem desfecho não diz isso.
   return valores?.lido ? 'PDF_LIDO.NADA' : 'PDF_LIDO.NAO_DEU';
 };
+
+const DO_LEMBRETE = {
+  aviso_renovacao_enviado: 'AVISO_RENOVACAO_ENVIADO',
+  aviso_nao_saiu: 'AVISO_NAO_SAIU',
+};
+// `null` quando o passo não é do lembrete ao cliente.
+export const doLembrete = ({ tipo, valores }) =>
+  DO_LEMBRETE[tipo]
+    ? { chave: DO_LEMBRETE[tipo], dias: valores?.marco ?? '' }
+    : null;
 
 export const fraseDoPasso = ({ tipo, valores, mudancas }) => {
   if (!PASSOS_COM_FRASE.includes(tipo)) return semDetalhe(PASSO_SEM_NOME);

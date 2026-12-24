@@ -64,6 +64,11 @@ class Autonomia::Guide::Telas
     end
   end
 
+  # Todas as telas de UM registro, com o que cada uma pede: "settings_inbox_show (inboxId)".
+  def de_registro
+    @telas.filter_map { |nome, dados| "#{nome} (#{dados[:obrigatorios].join(', ')})" if dados[:obrigatorios].any? }
+  end
+
   private
 
   def conferir_perfil(tela, permissoes)

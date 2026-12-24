@@ -119,7 +119,9 @@ class Autonomia::Agents::ModelosDeRamo::Edicao
   # Desfazer e a correção de um ajuste em andamento conferem o `updated_at` do agente, e mudar uma lista não é mudar o
   # agente para eles. O agente está travado e recém-relido; as chaves foram conferidas acima.
   def gravar_no_agente(agente, chaves)
-    agente.update_columns(config: agente.config.to_h.merge(chaves)) # rubocop:disable Rails/SkipsModelValidations
+    ::Autonomia::Guide::Diario.anotando(agente) do
+      agente.update_columns(config: agente.config.to_h.merge(chaves)) # rubocop:disable Rails/SkipsModelValidations
+    end
   end
 
   def lista_valida?(valor, campo = FERRAMENTAS)

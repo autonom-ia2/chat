@@ -20,6 +20,7 @@
       "SILENCIAR": "Silenciar",
       "LIGAR_MICROFONE": "Ligar microfone",
       "SILENCIADO": "Seu microfone está desligado. O cliente não está te ouvindo.",
+      "MICROFONE_DESLIGADO": "Microfone desligado",
       "FONE_TROCADO": "O fone foi desconectado. A ligação continua pelo microfone do computador.",
       "DIMINUIR": "Diminuir",
       "ABRIR": "Abrir",
@@ -189,6 +190,7 @@
     "PASSAR": {
       "TITULO": "Passar para quem?",
       "COMO": "O cliente ainda ouve você. Toque no nome: ele vai para a música até o colega atender.",
+      "COMO_MUDO": "Toque no nome: o cliente vai para a música até o colega atender.",
       "PASSAR_PARA": "Passar a ligação para {nome}",
       "SUGERIDO": "Sugerido",
       "FALAR_ANTES": "Falar antes",
@@ -201,7 +203,7 @@
       "CONTINUAR_COM_O_CLIENTE": "Continuar com o cliente",
       "COMO_DA_ESPERA": "Toque no nome para passar a ligação. O cliente continua na música até o colega atender.",
       "LIVRES": "Livres agora",
-      "FICOU_OCUPADO": "{nome} acabou de ficar ocupado. Escolha outra pessoa.",
+      "FICOU_OCUPADO": "{nome} não está mais livre.",
       "NINGUEM_TEXTO_DA_ESPERA": "Volte para o cliente e tente passar daqui a pouco."
     },
     "CONVERSA": {

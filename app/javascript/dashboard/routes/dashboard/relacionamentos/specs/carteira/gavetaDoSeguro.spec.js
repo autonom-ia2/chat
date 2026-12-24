@@ -402,21 +402,42 @@ describe('o que a gaveta mostra', () => {
     expect(w.find('[data-dado="numero"] [data-copiar]').exists()).toBe(false);
   });
 
-  it('o topo diz de quem é o seguro, e o nome leva à ficha', async () => {
+  it('o topo diz de quem é o seguro e leva à ficha', async () => {
     const w = await abrirDoServidor();
-    const nome = w.get(
-      `${daCarteira('de-quem')} ${daCarteira('abrir-segurado')}`
-    );
+    const ficha = w.get(daCarteira('abrir-segurado'));
 
-    expect(textoDe(w, daCarteira('de-quem'))).toContain('Seguro de');
-    expect(nome.text()).toContain('Ana Albuquerino');
-    expect(nome.text()).toContain('Abrir a ficha');
-    expect(nome.attributes('aria-label')).toBe('Ana Albuquerino Abrir a ficha');
+    expect(textoDe(w, '[data-relacionamentos="subtitulo-da-gaveta"]')).toBe(
+      'Ana Albuquerino'
+    );
+    expect(ficha.text()).toBe('Abrir a ficha');
+    expect(ficha.attributes('aria-label')).toBe(
+      'Ana Albuquerino Abrir a ficha'
+    );
     expect(w.find('[data-dado="segurado"]').exists()).toBe(false);
 
-    await nome.trigger('click');
+    await ficha.trigger('click');
 
     expect(w.emitted('abrirSegurado')).toEqual([[DO_SERVIDOR.segurado]]);
+  });
+
+  it('aberta só para conferir de quem é: sem a ficha, com o botão que volta', async () => {
+    const props = { podeEditar: false, voltar: 'Voltar e responder' };
+    const semPdf = await abrirDoServidor(
+      { ...DO_SERVIDOR, temPdf: false },
+      {},
+      props
+    );
+    expect(semPdf.find(daCarteira('abrir-segurado')).exists()).toBe(false);
+    expect(semPdf.find(daCarteira('gaveta-acao')).exists()).toBe(false);
+    await semPdf.get(daCarteira('voltar-a-quem-perguntou')).trigger('click');
+    expect(semPdf.emitted('fechar')).toHaveLength(1);
+    semPdf.unmount();
+
+    const comPdf = await abrirDoServidor(DO_SERVIDOR, {}, props);
+    expect(azul(comPdf).attributes('data-acao')).toBe(DO_RODAPE.VER_PDF);
+    expect(comPdf.get(daCarteira('voltar-a-quem-perguntou')).text()).toBe(
+      'Voltar e responder'
+    );
   });
 
   it('seguro no nome da empresa leva à ficha da empresa', async () => {
@@ -984,6 +1005,29 @@ describe('o PDF', () => {
     expect(document.body.textContent).not.toContain('contrato-da-ana');
   });
 
+  // #4148
+  it('"Desfazer" desfaz o PDF que a pessoa acabou de guardar, e nenhum outro', async () => {
+    const semPdf = { ...DO_SERVIDOR, temPdf: false };
+    const desfazerPdf = vi.fn().mockResolvedValue(semPdf);
+    const tirarPdf = vi.fn();
+    const w = await abrirDoServidor(semPdf, {
+      guardarPdf: vi
+        .fn()
+        .mockResolvedValue({ ...DO_SERVIDOR, temPdf: true, pdfGuardado: 31 }),
+      desfazerPdf,
+      tirarPdf,
+    });
+    await clicar(w, daCarteira('gaveta-acao'));
+    await escolherArquivo(w, umPdf());
+
+    await clicar(w, daCarteira('desfazer'));
+
+    expect(desfazerPdf.mock.calls).toEqual([[DO_SERVIDOR.id, 31]]);
+    expect(tirarPdf).not.toHaveBeenCalled();
+    expect(azul(w).text()).toBe('Guardar o PDF');
+    expect(avisoVivo(w)).toBe('Desfeito.');
+  });
+
   it('no seguro vencido, "Guardar o PDF" do "⋯" abre o mesmo diálogo', async () => {
     const w = await abrir(VENCIDO_SEM_PDF);
 
@@ -999,7 +1043,7 @@ describe('o PDF', () => {
 
     await escolherNoMenu(w, DO_RODAPE.GUARDAR_OUTRO_PDF);
     const dialogo = textoDe(w, daCarteira('guardar-pdf'));
-    expect(dialogo).toContain('Guardar outro PDF do seguro Auto');
+    expect(dialogo).toContain('Trocar o PDF do seguro Auto');
     expect(dialogo).toContain('Depois de escolher, você confirma a troca.');
     await clicar(w, daCarteira('usar-exemplo'));
 
@@ -1265,4 +1309,20 @@ describe('carregando, erro e seguro que não está', () => {
     expect(textoDe(w, daCarteira(marca))).toContain(frase);
     expect(w.find('footer').exists()).toBe(false);
   });
+});
+
+// #4146 — a apólice de antes, com as coberturas lidas e as parcelas não.
+it('enquanto a apólice é lida, a gaveta diz isso no lugar das parcelas', async () => {
+  const lendo = await abrirDoServidor({
+    ...DO_SERVIDOR,
+    pagamento: null,
+    lendoPagamento: true,
+  });
+  expect(textoDe(lendo, daCarteira('lendo-pagamento'))).toContain(
+    'Procurando as parcelas na apólice.'
+  );
+  lendo.unmount();
+
+  const semNada = await abrirDoServidor();
+  expect(semNada.find(daCarteira('lendo-pagamento')).exists()).toBe(false);
 });

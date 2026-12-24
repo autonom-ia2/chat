@@ -1,8 +1,9 @@
 <script setup>
-import { computed, onMounted, ref, watch } from 'vue';
+import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
 import { useAlert } from 'dashboard/composables';
+import { useContaMudou } from 'dashboard/components/autonomia/guide/contaMudou';
 import { useMapGetter } from 'dashboard/composables/store';
 import { useCanManage } from 'dashboard/composables/useCanManage';
 import AutomationAPI from 'dashboard/api/automation';
@@ -50,7 +51,24 @@ const idDaRota = computed(() => {
 });
 const regraId = computed(() => (naTelaDoMotor.value ? null : idDaRota.value));
 const motorId = computed(() => (naTelaDoMotor.value ? idDaRota.value : null));
-const motor = useAutomacaoDoMotor(motorId);
+// #4085: quem vem do "Ver e ligar" do Guia vê só a automação, com o botão de ligar sempre à vista. A conversa abre se a
+// pessoa quiser mudar algo antes.
+const soLigar = computed(
+  () => Boolean(motorId.value) && route.query.ligar === '1'
+);
+const conversaRef = ref(null);
+const mudarAntes = async () => {
+  const { ligar, ...resto } = route.query;
+  await router.replace({
+    name: route.name,
+    params: route.params,
+    query: resto,
+  });
+  // O botão sai da tela: o foco vai para a conversa que ele abriu.
+  await nextTick();
+  conversaRef.value?.focus();
+};
+const motor = useAutomacaoDoMotor(motorId, { ligadaAVista: soLigar });
 const { ligada: portaLigada } = usePorta();
 const motorRef = ref(null);
 const { automacao: automacaoDoMotor, ocupado: ocupadoNoMotor } = motor;
@@ -90,6 +108,11 @@ const carregar = async () => {
 
 onMounted(() => {
   carregarNomes();
+  carregar();
+  if (motorId.value) motor.carregar();
+});
+// A conversa com o Guia mora nesta tela: ela se relê sem recomeçar a conversa.
+useContaMudou(['automation_rules', 'autonomia/automacoes'], () => {
   carregar();
   if (motorId.value) motor.carregar();
 });
@@ -341,13 +364,14 @@ const mudarLigada = async ligar => {
   <section class="flex flex-col w-full h-full overflow-hidden bg-n-surface-1">
     <main class="flex-1 overflow-y-auto">
       <div
-        class="flex flex-col w-full gap-7 px-5 py-6 mx-auto max-w-7xl md:px-8 md:py-8"
+        class="flex flex-col w-full gap-6 px-4 py-6 mx-auto md:gap-8 md:px-8 md:py-8"
+        :class="soLigar ? 'max-w-3xl' : 'max-w-7xl'"
       >
         <header class="flex flex-col gap-4">
           <button
             type="button"
             data-voltar
-            class="inline-flex items-center self-start gap-2 text-[0.9375rem] rounded-lg min-h-11 text-n-slate-11 hover:text-n-slate-12 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-brand"
+            class="inline-flex items-center self-start gap-2 p-0 text-[0.9375rem] rounded-lg min-h-11 text-n-slate-11 hover:text-n-slate-12 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-brand"
             @click="voltar"
           >
             <span
@@ -362,14 +386,28 @@ const mudarLigada = async ligar => {
             >
               {{ titulo }}
             </h1>
-            <AutomacaoEtapas :atual="etapa" :concluida="etapa === 3" />
+            <AutomacaoEtapas
+              v-if="!soLigar"
+              :atual="etapa"
+              :concluida="etapa === 3"
+            />
           </div>
         </header>
 
         <div
-          class="grid gap-7 lg:grid-cols-[minmax(0,1fr)_minmax(0,27rem)] items-start"
+          class="grid gap-6 items-start md:gap-8"
+          :class="{
+            'lg:grid-cols-[minmax(0,1fr)_minmax(0,27rem)]': !soLigar,
+          }"
         >
-          <div class="flex flex-col min-w-0 gap-3">
+          <div
+            v-if="!soLigar"
+            ref="conversaRef"
+            role="group"
+            tabindex="-1"
+            :aria-label="$t('AUTOMACOES.CONVERSA.GUIA_NOME')"
+            class="flex flex-col min-w-0 gap-3 outline-none"
+          >
             <div
               v-if="guiaLigado"
               data-conversa
@@ -469,9 +507,11 @@ const mudarLigada = async ligar => {
               :automacao="automacaoDoMotor"
               :pode-mudar="podeMudar"
               :ocupado="ocupadoNoMotor"
+              :ligar-a-vista="soLigar"
               @ligar="motor.ligar"
               @desligar="motor.desligar"
               @modo-manual="modoManual"
+              @mudar-antes="mudarAntes"
             />
             <template v-else>
               <AutomacaoResumo :descricao="descricao" :regra="regra" />

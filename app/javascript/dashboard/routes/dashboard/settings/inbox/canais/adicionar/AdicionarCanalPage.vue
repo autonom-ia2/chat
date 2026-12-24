@@ -11,6 +11,7 @@ import { useAccount } from 'dashboard/composables/useAccount';
 import { FEATURE_FLAGS } from 'dashboard/featureFlags';
 import CanaisHeroi from '../CanaisHeroi.vue';
 import LogoDoCanal from '../LogoDoCanal.vue';
+import { DESTAQUE_DO_CANAL } from './destaqueDoCanal';
 import CartaoDeEscolha from './CartaoDeEscolha.vue';
 import AvisoDoEndereco from './AvisoDoEndereco.vue';
 import { GRUPOS, canalQueFalta, catalogoDeCanais } from './catalogoDeCanais';
@@ -202,6 +203,14 @@ const pedirAjuda = canal => {
 };
 const enderecoDaAjuda = canal =>
   pedidos.value.includes(canal.id) ? enderecoDaEquipe.value : '';
+
+// Recolhidos, os outros canais não aparecem: o Guia aponta primeiro o botão que os mostra.
+const destaquesDosOutros = computed(() =>
+  outros.value
+    .map(canal => DESTAQUE_DO_CANAL[canal.chave])
+    .filter(Boolean)
+    .join(' ')
+);
 </script>
 
 <template>
@@ -509,6 +518,7 @@ const enderecoDaAjuda = canal =>
         <button
           type="button"
           data-outros-canais
+          :data-guia-abre="destaquesDosOutros"
           :aria-expanded="outrosAbertos"
           aria-controls="novo-canal-outros"
           class="flex items-center w-full gap-4 p-4 text-start transition shadow-sm rounded-2xl bg-n-solid-1 ring-1 ring-inset ring-n-weak dark:ring-n-slate-6 hover:ring-n-slate-7 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-n-blue-11 sm:px-5"

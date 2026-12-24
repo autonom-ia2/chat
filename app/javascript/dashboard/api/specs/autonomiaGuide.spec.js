@@ -32,3 +32,65 @@ describe('#AutonomiaGuideAPI.transcrever', () => {
     expect(nomeEnviado()).toBe(nome);
   });
 });
+
+// #4083 — a repetição automática nunca vai ao endereço que executa: no deploy,
+// um servidor antigo mandaria a mensagem outra vez.
+describe('#AutonomiaGuideAPI.executarAcao', () => {
+  const originalAxios = window.axios;
+  const post = vi.fn(() => Promise.resolve());
+
+  beforeEach(() => {
+    window.axios = { post };
+  });
+
+  afterEach(() => {
+    window.axios = originalAxios;
+    post.mockClear();
+  });
+
+  it.each([
+    [false, '/acoes/executar'],
+    [true, '/acoes/repetir'],
+  ])('repetição %s chama %s com o mesmo pedido', (repeticao, endereco) => {
+    AutonomiaGuideAPI.executarAcao({
+      acao: 'x',
+      dados: { a: 1 },
+      pedidoId: 'p1',
+      repeticao,
+    });
+
+    const [url, corpo] = post.mock.calls[0];
+    expect(url.endsWith(endereco)).toBe(true);
+    expect(corpo).toEqual({ acao: 'x', dados: { a: 1 }, pedido_id: 'p1' });
+  });
+});
+
+// #4083 — a mensagem que vai outra vez leva o mesmo id: para o servidor é uma só.
+describe('#AutonomiaGuideAPI.chat', () => {
+  const originalAxios = window.axios;
+  const post = vi.fn(() => Promise.resolve());
+
+  beforeEach(() => {
+    window.axios = { post };
+  });
+
+  afterEach(() => {
+    window.axios = originalAxios;
+    post.mockClear();
+  });
+
+  it('manda o id que a tela sorteou', () => {
+    AutonomiaGuideAPI.chat({ message: 'oi', pedidoId: 'p1' });
+
+    expect(post.mock.calls[0][1]).toMatchObject({
+      message: 'oi',
+      pedido_id: 'p1',
+    });
+  });
+
+  it('sem id, o servidor sorteia', () => {
+    AutonomiaGuideAPI.chat({ message: 'oi' });
+
+    expect(post.mock.calls[0][1]).not.toHaveProperty('pedido_id');
+  });
+});

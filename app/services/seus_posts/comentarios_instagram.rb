@@ -8,7 +8,7 @@
 # (`media`); de outro post, `comment_not_found`, sem agir.
 #
 # Erros (Error#code): `comment_not_found`, `invalid_text`, `needs_permission` (sem
-# instagram_business_manage_comments, ou o token caiu: a tela mostra o "Libere o acesso" do F1), `meta_unavailable`,
+# instagram_business_manage_comments, ou o token caiu; em `payload`, `reason` diz qual dos dois, #4093), `meta_unavailable`,
 # `meta_refused`, `private_reply_not_pending` e os do privado (Crm::MetaAds::InstagramPrivateReply), entre eles
 # `text_too_long` (acima de 1000 bytes, antes da Meta, #2543).
 class SeusPosts::ComentariosInstagram
@@ -24,24 +24,26 @@ class SeusPosts::ComentariosInstagram
                                                           conversation_access: conversation_access)
   end
 
-  def payload(post_id, after: nil)
-    result = client.comments(post_id, after: after)
-    return vazio if permission_error?(result)
+  # leitura: a de Cuidar dos comentários (Crm::MetaAds::ComentariosIa::LeituraEmPaginas), que lê mais de uma página de uma vez.
+  def payload(post_id, after: nil, leitura: Crm::MetaAds::ComentariosIa::LeituraEmPaginas.da_tela)
+    result = leitura.cliente_do_instagram(@canal).comments(post_id, after: after, limit: leitura.por_pagina)
+    return vazio(result) if permission_error?(result)
     raise Error, failure(result) unless result.ok
 
-    threads = Crm::MetaAds::InstagramCommentThreads.build(Array(result.data['data']), @canal, @canal.account_id)
-    { status: 'ready', comments: @rows.present(threads), total: total(post_id, threads), next_cursor: next_cursor(result.data) }
+    threads = Crm::MetaAds::InstagramCommentThreads.build(leitura.do_instagram(@canal, post_id, result.data), @canal, @canal.account_id)
+    { status: 'ready', comments: @rows.present(threads), total: total(leitura, post_id, threads), next_cursor: next_cursor(result.data) }
   end
 
   # A resposta fica num nível só, como no app: responder a uma resposta vai para o comentário de cima. O id da resposta
-  # fica gravado (`page_reply`): a Graph a devolve sem `from`, e é ele que a mostra como da conta (#2313).
+  # fica gravado (`page_reply`): a Graph a devolve sem `from`, e é ele que a mostra como da conta (#2313). Sem a confirmação da Meta, não
+  # sai duas vezes (Instagram::RespostaPublica, #4059).
   def reply!(post_id, comment_id, text, user:)
     text = valid_text!(text, MAX_TEXT)
     comment = comment_of!(post_id, comment_id)
-    result = client.reply(comment['parent_id'].presence || comment_id, text)
+    result = Instagram::RespostaPublica.new(@canal, client: client, user: user)
+                                       .enviar(comment['parent_id'].presence || comment_id, text, a_quem: comment_id)
     raise Error, failure(result) unless result.ok
 
-    Crm::MetaAdsCommentAction.record_reply(account: @canal.account, ad_id: nil, reply_id: result.data['id'], user: user)
     record_action('reply', comment_id, user)
     @rows.row({ 'id' => result.data['id'].to_s, 'text' => text, 'timestamp' => Time.current.iso8601,
                 'from' => { 'id' => @canal.instagram_id, 'username' => @canal.provider_name } }, actions: {}, own: true)
@@ -109,13 +111,13 @@ class SeusPosts::ComentariosInstagram
     ChatwootExceptionTracker.new(e, account: @canal.account).capture_exception
   end
 
-  def vazio
-    { status: 'needs_permission', comments: [], total: nil, next_cursor: nil }
+  def vazio(result)
+    { status: 'needs_permission', reason: result.refusal_reason, comments: [], total: nil, next_cursor: nil }
   end
 
   # Total de comentários do post como a Meta conta; sem ele, o que veio nesta página, sem a cópia em dobro.
-  def total(post_id, threads)
-    result = client.comments_count(post_id)
+  def total(leitura, post_id, threads)
+    result = leitura.cliente_do_instagram(@canal).comments_count(post_id)
     return result.data['comments_count'].to_i if result.ok && result.data.key?('comments_count')
 
     threads.ids.size

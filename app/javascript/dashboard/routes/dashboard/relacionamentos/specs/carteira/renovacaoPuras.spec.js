@@ -3,7 +3,6 @@ import ptBR from 'dashboard/i18n/locale/pt_BR/relacionamentosCarteira.json';
 import {
   AJUSTES_PADRAO,
   FALTAS,
-  MENSAGENS,
   ajustesMudaram,
   comOFunil,
   diasDigitados,
@@ -181,12 +180,11 @@ describe('ajustar renovações: os dias', () => {
 });
 
 describe('ajustar renovações: o funil e a etapa', () => {
-  it('a conta nasce sem funil, com 60 dias e mandando as mensagens', () => {
+  it('a conta nasce sem funil e com 60 dias', () => {
     expect(AJUSTES_PADRAO).toEqual({
       funilId: null,
       etapaId: null,
       dias: 60,
-      mensagens: MENSAGENS.MANDAR,
     });
   });
 
@@ -269,16 +267,13 @@ describe('ajustar renovações: o funil e a etapa', () => {
     });
   });
 
-  it('só as quatro escolhas contam como mudança', () => {
-    const salvos = { funilId: 1, etapaId: 11, dias: 60, mensagens: 'mandar' };
+  it('só o funil, a etapa e os dias contam como mudança', () => {
+    const salvos = { funilId: 1, etapaId: 11, dias: 60 };
 
     expect(ajustesMudaram(salvos, { ...salvos })).toBe(false);
     expect(ajustesMudaram(salvos, { ...salvos, outra: 'coisa' })).toBe(false);
     expect(ajustesMudaram(salvos, { ...salvos, dias: 45 })).toBe(true);
     expect(ajustesMudaram(salvos, { ...salvos, etapaId: 12 })).toBe(true);
-    expect(
-      ajustesMudaram(salvos, { ...salvos, mensagens: MENSAGENS.NAO_MANDAR })
-    ).toBe(true);
   });
 
   it('as recusas dos ajustes têm frase nos dois idiomas', () => {
@@ -334,13 +329,12 @@ describe('o funil das renovações que parou de servir', () => {
   });
 
   it('o funil que parou sai da escolha, e o resto fica', () => {
-    const salvos = { funilId: 1, etapaId: 11, dias: 45, mensagens: 'mandar' };
+    const salvos = { funilId: 1, etapaId: 11, dias: 45 };
 
     expect(semOFunil(salvos)).toEqual({
       funilId: null,
       etapaId: null,
       dias: 45,
-      mensagens: 'mandar',
     });
     expect(salvos.funilId).toBe(1);
     expect(faltaNosAjustes(semOFunil(salvos))).toBe(FALTAS.FUNIL);
@@ -372,7 +366,6 @@ describe('as recusas da renovação', () => {
     'funil_desconhecido',
     'etapa_de_outro_funil',
     'dias_invalidos',
-    'mensagens_invalidas',
   ];
 
   it.each(DO_SERVIDOR)(
@@ -654,6 +647,7 @@ describe('os grupos da renovação', () => {
   it('"Em renovação" entra na barra depois dos grupos de vencimento', () => {
     expect(GRUPOS_DE_SEGUROS.map(grupo => grupo.id)).toEqual([
       'todos',
+      'pdf_para_conferir',
       'vence_7_dias',
       'vence_30_dias',
       'vence_90_dias',

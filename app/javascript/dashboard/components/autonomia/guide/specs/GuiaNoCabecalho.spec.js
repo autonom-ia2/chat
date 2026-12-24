@@ -3,12 +3,18 @@ import { mount } from '@vue/test-utils';
 import GuiaNoCabecalho from '../GuiaNoCabecalho.vue';
 
 // #3192 — no celular, na conversa aberta, o Guia mora no cabeçalho.
-const uiSettingsRef = ref({ is_autonomia_guide_panel_open: false });
-const updateUISettings = vi.fn(patch => {
-  uiSettingsRef.value = { ...uiSettingsRef.value, ...patch };
+const painelAberto = ref(false);
+const abrir = vi.fn(() => {
+  painelAberto.value = true;
 });
+const fechar = vi.fn(() => {
+  painelAberto.value = false;
+});
+vi.mock('dashboard/composables/usePainelDoGuia', () => ({
+  usePainelDoGuia: () => ({ aberto: painelAberto, abrir, fechar }),
+}));
 vi.mock('dashboard/composables/useUISettings', () => ({
-  useUISettings: () => ({ uiSettings: uiSettingsRef, updateUISettings }),
+  useUISettings: () => ({ uiSettings: ref({}), updateUISettings: vi.fn() }),
 }));
 const rota = { name: 'inbox_conversation', meta: {}, query: {} };
 vi.mock('vue-router', () => ({ useRoute: () => rota }));
@@ -26,7 +32,7 @@ const montar = (opcoes = {}) => mount(GuiaNoCabecalho, opcoes);
 
 describe('GuiaNoCabecalho (#3192)', () => {
   beforeEach(() => {
-    uiSettingsRef.value = { is_autonomia_guide_panel_open: false };
+    painelAberto.value = false;
     disponivel.value = true;
     rota.meta = {};
   });
@@ -47,9 +53,7 @@ describe('GuiaNoCabecalho (#3192)', () => {
   it('abre o Guia', async () => {
     const wrapper = montar();
     await wrapper.get('button').trigger('click');
-    expect(updateUISettings).toHaveBeenCalledWith(
-      expect.objectContaining({ is_autonomia_guide_panel_open: true })
-    );
+    expect(abrir).toHaveBeenCalledTimes(1);
     wrapper.unmount();
   });
 
@@ -66,7 +70,7 @@ describe('GuiaNoCabecalho (#3192)', () => {
     semGuia.unmount();
 
     disponivel.value = true;
-    uiSettingsRef.value = { is_autonomia_guide_panel_open: true };
+    painelAberto.value = true;
     const aberto = montar();
     expect(aberto.get('[data-guia-cabecalho]').isVisible()).toBe(false);
     aberto.unmount();
@@ -89,9 +93,9 @@ describe('GuiaNoCabecalho (#3192)', () => {
   });
 
   it('fechar o painel devolve o foco ao botão', async () => {
-    uiSettingsRef.value = { is_autonomia_guide_panel_open: true };
+    painelAberto.value = true;
     const wrapper = montar({ attachTo: document.body });
-    uiSettingsRef.value = { is_autonomia_guide_panel_open: false };
+    painelAberto.value = false;
     await nextTick();
     await nextTick();
     expect(document.activeElement).toBe(wrapper.get('button').element);

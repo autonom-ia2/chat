@@ -54,9 +54,10 @@ module Waha::Ligacoes::Ia::EventosDaVoz
     send(nome, *dados) if EVENTOS.include?(nome)
   end
 
-  # O que o motor de voz ainda tinha a contar ao fechar (a fala no meio, o resto do uso). Uma falha aqui não impede o fim
-  # da ligação.
+  # O que o motor de voz ainda tinha a contar ao fechar (a fala no meio, o resto do uso). A fala que ainda estava na fila o cliente
+  # não ouviu inteira, e vai marcada como a cortada (#4147). Uma falha aqui não impede o fim da ligação.
   def ultimos_eventos(eventos)
+    marcar_cortadas(@saida.falas_na_fila)
     Array(eventos).each { |evento| tratar(*evento) }
   rescue StandardError => e
     Rails.logger.error("[voz] últimos eventos call=#{@call_id} #{e.class}")

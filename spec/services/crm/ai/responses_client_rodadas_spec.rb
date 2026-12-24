@@ -62,6 +62,19 @@ RSpec.describe Crm::Ai::ResponsesClient do
     expect(corpos[1][:tools]).to be_present
   end
 
+  # #4148
+  it 'com `primeira_ferramenta`, só a primeira ida obriga a chamada', :aggregate_failures do
+    corpos = responder_com([pedindo_ferramenta, pedindo_ferramenta, respondendo])
+
+    cliente.create_with_tool_executor(model: 'm', instructions: 'i', input: 'oi', schema: nil, tools: ferramentas,
+                                      max_rodadas: 4, primeira_ferramenta: 'ler_da_conta') do |_calls|
+      [{ type: 'function_call_output', call_id: 'c1', output: 'ok' }]
+    end
+
+    expect(corpos.pluck(:tool_choice)).to eq([{ type: 'function', name: 'ler_da_conta' }, nil, nil])
+    expect(corpos.last).not_to have_key(:tool_choice)
+  end
+
   # O que garante que o laço termina mesmo com um modelo que insiste: a ida
   # final SEMPRE sai sem ferramenta, então ele responde com o que já leu.
   it 'termina quando o modelo insiste em chamar ferramenta', :aggregate_failures do

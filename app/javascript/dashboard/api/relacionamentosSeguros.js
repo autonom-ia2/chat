@@ -78,6 +78,14 @@ class RelacionamentosSegurosAPI extends ApiClient {
     return axios.delete(`${this.url}/seguros/${id}/pdf`);
   }
 
+  // #4148 — o "Desfazer" de quem acabou de guardar o primeiro PDF. `guardado`: o
+  // `pdfGuardado` que o guardar devolveu.
+  desfazerPdf(id, guardado) {
+    return axios.delete(`${this.url}/seguros/${id}/pdf`, {
+      data: { desfazer: guardado },
+    });
+  }
+
   // #2899 (E6.2) — anexar o PDF e ver o que mudou: enviar o arquivo para ler
   // (responde o id da leitura), perguntar pela leitura até sair de "lendo" e
   // guardar com os campos escolhidos (`usar`: nomes dos campos da gaveta).
@@ -95,6 +103,22 @@ class RelacionamentosSegurosAPI extends ApiClient {
 
   guardarPdfLido(id, leituraId, usar) {
     return axios.post(`${this.url}/seguros/${id}/pdf`, { leituraId, usar });
+  }
+
+  // #4066 — o PDF guardado está diferente do cadastro: resolver com um toque
+  // (`usar`: 'pdf', 'cadastro', 'certo' ou 'apolice_nova', que devolve o seguro
+  // novo) e desfazer. `versao` é a do aviso que a pessoa viu.
+  conferirPdf(id, { usar, versao }) {
+    return axios.post(`${this.url}/seguros/${id}/pdf/conferencia`, {
+      usar,
+      versao,
+    });
+  }
+
+  desfazerConferencia(id, versao) {
+    return axios.delete(`${this.url}/seguros/${id}/pdf/conferencia`, {
+      data: { versao },
+    });
   }
 
   // #2899 (E6.5) — o seguro que a pessoa tem em outra corretora: os PDFs que
@@ -151,14 +175,15 @@ class RelacionamentosSegurosAPI extends ApiClient {
   }
 
   // #2898 — a renovação no funil. Os ajustes da conta (em que funil e etapa a
-  // renovação aparece, quantos dias antes, as mensagens) e o que a tela
-  // precisa para mostrá-los.
+  // renovação aparece, quantos dias antes, o lembrete ao cliente) e o que
+  // a tela precisa para mostrá-los.
   renovacoes() {
     return axios.get(`${this.url}/seguros/renovacoes`);
   }
 
-  // `ajustes`: { funilId, etapaId, dias, mensagens } e, com a cotação da
-  // renovação ligada, { quemCota, quemEnvia, quemResponde, caixaId }.
+  // `ajustes`: { funilId, etapaId, dias } e, com a cotação da renovação ligada,
+  // { quemCota, quemEnvia, quemResponde, caixaId }. O lembrete ao cliente vai
+  // sozinho: { avisarCliente, avisoCaixaId } (#4143).
   salvarRenovacoes(ajustes) {
     return axios.put(`${this.url}/seguros/renovacoes`, ajustes);
   }

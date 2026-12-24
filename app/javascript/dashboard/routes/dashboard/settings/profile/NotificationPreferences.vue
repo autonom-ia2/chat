@@ -311,8 +311,9 @@ export default {
       </div>
     </div>
 
-    <div
-      class="flex items-center justify-between w-full gap-2 p-4 border border-solid border-n-weak rounded-xl"
+    <label
+      class="flex items-center justify-between w-full gap-2 p-4 border border-solid cursor-pointer border-n-weak rounded-xl"
+      data-guia="profile-notifications"
     >
       <div class="flex flex-row items-center gap-2">
         <fluent-icon
@@ -328,6 +329,6 @@ export default {
         v-model="hasEnabledPushPermissions"
         @change="onRequestPermissions"
       />
-    </div>
+    </label>
   </div>
 </template>

@@ -33,8 +33,8 @@ RSpec.describe Autonomia::Guide::ClassesDasAcoes do
   it 'toda ação que depende do pedido tem uma regra, e toda regra é de uma ação que depende' do
     guia = Autonomia::Guide
     com_regra = guia::PeloQueFaz::REGRAS.flat_map(&:acoes) + guia::CredencialDaCaixa::ACOES + guia::MotorNovo::AJUSTES +
-                guia::SaiDaPlataforma::EDITAR_AGENTE + guia::LigaComEnvio::REGRAS + guia::LigaComEnvio::ETAPAS +
-                guia::RegraComDecisor::REGRAS + guia::RegraComDecisor::ETAPAS + guia::RegraComDecisor::PASSOS_DE_ETAPA
+                guia::SaiDaPlataforma::EDITAR_AGENTE + guia::RegraComDecisor::REGRAS + guia::RegraComDecisor::ETAPAS +
+                guia::RegraComDecisor::PASSOS_DE_ETAPA
 
     expect(com_regra.uniq).to match_array(described_class::POR_CLASSE.fetch('depende'))
   end

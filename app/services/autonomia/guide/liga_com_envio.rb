@@ -1,28 +1,30 @@
-# #3106 (revisão do Codex) — ligar uma automação que já está gravada com ação que sai da plataforma (mandar mensagem,
-# e-mail, webhook; o retorno que manda mensagem sozinho) faz ela agir sozinha dali em diante, e o desfazer não recolhe
-# o que ela mandou. O nó `x-sem-volta` do esquema só via o corpo do pedido; com `{active: true}` sem as ações, as
-# gravadas passavam sem confirmação. Aqui elas são conferidas pelo mesmo esquema, como se viessem no corpo.
+# Ligar uma automação que já está gravada com ação que sai da plataforma (mandar mensagem, e-mail, webhook; o retorno que
+# manda mensagem sozinho) faz ela agir sozinha dali em diante. A pessoa pediu e dá para desligar: o Guia faz na hora, com
+# o Desfazer (#4085), e conta o que ela manda e a partir de quando. As ações gravadas são conferidas pelo mesmo esquema
+# que marca o envio no corpo (`x-sem-volta`).
 #
-# Só a passagem de desligada para ligada conta: renomear uma automação que já estava ligada segue com desfazer. #4085:
-# na regra ligada, mudar quando ou para quem ela age (evento, condições, espera) também confirma: ela passa a mandar a
-# outras pessoas. Desligá-la no mesmo pedido não confirma: parada, ela não manda a ninguém.
+# Só a passagem de desligada para ligada conta: renomear uma automação que já estava ligada não muda o que ela manda.
 module Autonomia::Guide::LigaComEnvio
   REGRAS = ['PATCH automation_rules/:id', 'PUT automation_rules/:id'].freeze
-  QUANDO_E_PARA_QUEM = %w[event_name conditions execution_delay].freeze
   ETAPAS = ['PATCH crm/stage_automations/:id', 'PUT crm/stage_automations/:id'].freeze
+  # Para o modelo, nunca para a tela: o que ela manda costuma estar na resposta da plataforma.
+  AVISO = 'a automação ficou ligada e manda sozinha a partir de agora. Diga à pessoa, numa frase simples, o que ela vai mandar, ' \
+          'para quem e quando. Se a resposta não trouxe as ações dela, leia a automação antes.'.freeze
 
   module_function
 
-  # `dados` com o corpo já como a plataforma vai recebê-lo (`PeloQueFaz.sem_volta?` normaliza antes).
+  # Perguntado ANTES de executar: depois, ela já está ligada.
+  def aviso(account, acao, dados) = (AVISO if liga?(account, acao, dados))
+
+  # `dados` com o corpo já como a plataforma vai recebê-lo (`Conferencia#corpo`).
   def liga?(account, acao, dados)
     return false unless dados && (REGRAS + ETAPAS).include?(acao)
 
     regra = REGRAS.include?(acao)
     ligar, lista = regra ? %w[active actions] : %w[enabled steps]
-    corpo = ::Autonomia::Guide::Formatos::Conferencia.new(acao, dados[:corpo], conta: account).valores
-    id = (dados[:caminho] || {}).to_h.with_indifferent_access[:id]
-    gravada = gravada(account, regra, id) if liga_sem_a_lista?(corpo, ligar, lista)
-    gravada ||= da_regra_ligada(account, id) if regra && muda_o_alcance?(corpo, ligar, lista)
+    return false unless liga_sem_a_lista?(::Autonomia::Guide::Formatos::Conferencia.new(acao, dados[:corpo], conta: account).valores, ligar, lista)
+
+    gravada = gravada(account, regra, (dados[:caminho] || {}).to_h.with_indifferent_access[:id])
     gravada.present? && ::Autonomia::Guide::Formatos::Conferencia.new(acao, { lista => gravada }, conta: account).sem_volta?
   end
 
@@ -30,14 +32,6 @@ module Autonomia::Guide::LigaComEnvio
   def liga_sem_a_lista?(corpo, ligar, lista)
     ActiveModel::Type::Boolean.new.cast(corpo[ligar]) == true && corpo[lista].blank?
   end
-
-  def muda_o_alcance?(corpo, ligar, lista)
-    return false if ActiveModel::Type::Boolean.new.cast(corpo[ligar]) == false
-
-    corpo.keys.intersect?(QUANDO_E_PARA_QUEM) && corpo[lista].blank?
-  end
-
-  def da_regra_ligada(account, id) = account.automation_rules.find_by(id: id, active: true)&.actions
 
   # As ações da automação desligada; nil quando ela não existe ou já estava ligada.
   def gravada(account, regra, id)

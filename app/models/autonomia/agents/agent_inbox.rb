@@ -85,6 +85,9 @@ module Autonomia
       # os remove). Espelho da nossa criação: outgoing_url NULL → NUNCA toca a Gabriela (webhook real).
       after_destroy :cleanup_mirror_bot
       after_destroy :parar_agente_sem_onde_trabalhar, unless: :saindo_com_o_agente?
+      # #4010: saiu de uma caixa que vende.
+      include ::Crm::AvisaDirectParado
+      after_commit -> { avisar_direct_parado([inbox_id]) }, on: %i[update destroy], if: -> { destroyed? || saved_change_to_deleted_at? }
 
       # #1035 — liga/desliga o espelho conforme o agente atende ou não. Desligando: inativa ANTES de
       # liberar, para que nenhuma conversa nova nasça com o bot enquanto as atuais voltam para a equipe.
@@ -95,6 +98,16 @@ module Autonomia
           mirror_bot_inboxes.active.find_each { |bot_inbox| bot_inbox.update!(status: :inactive) }
           release_bot_conversations!
         end
+      end
+
+      # O Guia pôs o agente na caixa e a pessoa desfez (#4085): sai como ao desconectar, com as conversas que ele pegou
+      # indo para a equipe. Só o `destroy!` as deixaria com um robô que não existe mais.
+      def apagar_ao_desfazer
+        transaction(requires_new: true) do
+          release_bot_conversations! if deleted_at.nil?
+          destroy!
+        end
+        nil
       end
 
       # O que é espelho de agente da plataforma: todo agent_bot de um vínculo, apagado ou não, de porta ou de área, em

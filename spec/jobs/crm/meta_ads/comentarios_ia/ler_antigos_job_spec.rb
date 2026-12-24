@@ -64,6 +64,18 @@ RSpec.describe Crm::MetaAds::ComentariosIa::LerAntigosJob do
     expect(Rails.logger).to have_received(:warn).with(a_string_including("care=#{care.id}").and(satisfy { |log| log.exclude?('texto') }))
   end
 
+  it 'a Meta falhou no meio da lista (#4059): os lidos vão para a fila, e o resto tenta de novo' do
+    allow(fonte).to receive(:ler).and_return({ status: 'ready', linhas: [linha('1', dias: 3)], escondidas: [], incompleta: 'failed' },
+                                             { status: 'ready', linhas: [linha('1', dias: 3), linha('4', dias: 4)], escondidas: [] })
+
+    expect { described_class.new.perform(account.id, alvo) }.to raise_error(described_class::MetaIndisponivel)
+    described_class.new.perform(account.id, alvo)
+
+    cuidar = enqueued_jobs.select { |job| job['job_class'] == 'Crm::MetaAds::ComentariosIa::CuidarJob' }
+    expect(cuidar.map { |job| job['arguments'].first['comment_id'] }).to eq(%w[1 1 4])
+    expect(care.reload.read_old_at).to be_present
+  end
+
   it 'recusa que não passa com o tempo (sem permissão): solta na hora, sem tentar de novo' do
     allow(fonte).to receive(:ler).and_return({ status: 'needs_permission', linhas: [], escondidas: [] })
 

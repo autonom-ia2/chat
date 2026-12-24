@@ -41,6 +41,9 @@ class AutonomiaGuideAPI extends ApiClient {
   // A mensagem entra no trabalho em curso, e o Guia decide o que fazer com ela;
   // a resposta traz `junto_de`. Sem `junto_de` na resposta, o anterior já tinha
   // terminado e a mensagem virou pergunta comum.
+  //
+  // #4083 — `pedidoId`: o id que a tela sorteou para esta mensagem. Mandada outra
+  // vez com ele, ela é uma só para o servidor.
   chat({
     message,
     history,
@@ -51,6 +54,7 @@ class AutonomiaGuideAPI extends ApiClient {
     conversaId = null,
     anexos = [],
     juntoDe = null,
+    pedidoId = null,
   } = {}) {
     return axios.post(`${this.url}/chat`, {
       message,
@@ -62,6 +66,7 @@ class AutonomiaGuideAPI extends ApiClient {
       conversa_id: conversaId,
       anexos,
       ...(juntoDe ? { junto_de: juntoDe } : {}),
+      ...(pedidoId ? { pedido_id: pedidoId } : {}),
     });
   }
 
@@ -93,12 +98,16 @@ class AutonomiaGuideAPI extends ApiClient {
   // estiver fora do catálogo de ações e o que a pessoa não puder fazer.
   // #861 — `pedidoId` guarda o desfecho na conversa: reabrir não mostra os
   // botões de novo.
-  executarAcao({ acao, dados, pedidoId = null } = {}) {
-    return axios.post(`${this.url}/acoes/executar`, {
-      acao,
-      dados,
-      pedido_id: pedidoId,
-    });
+  // #4083 — `repeticao`: a tela voltou sozinha, sem toque novo. O servidor não
+  // executa de novo o que já começou: responde se foi feito. Tem endereço próprio
+  // para um servidor antigo, no deploy, não a tomar por um toque. O prazo passa dos
+  // 15 s em que o servidor corta: rede que morre calada não prende o cartão.
+  executarAcao({ acao, dados, pedidoId = null, repeticao = false } = {}) {
+    return axios.post(
+      `${this.url}/acoes/${repeticao ? 'repetir' : 'executar'}`,
+      { acao, dados, pedido_id: pedidoId },
+      { timeout: 20000 }
+    );
   }
 
   // #861 — a conversa mais recente, para reabrir ao abrir o painel; `{}` se

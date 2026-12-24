@@ -8,6 +8,8 @@ module Crm
                       agent: nil)
         return if account.blank? || feature.blank? || model.blank?
 
+        # #4082: antes de gravar, para o tempo da gravação não contar como tempo do trabalho de quem assina o aviso.
+        terminou_em = Process.clock_gettime(Process::CLOCK_MONOTONIC)
         tokens = extract_tokens(usage)
         event = Crm::AiUsageEvent.create!(
           account_id: id_of(account),
@@ -24,7 +26,7 @@ module Crm
           latency_ms: latency_ms,
           created_at: Time.current
         )
-        notify(event, tokens)
+        notify(event, tokens, terminou_em)
         event
       rescue StandardError => e
         Rails.logger.warn("[crm][ai][usage] record failed feature=#{feature} model=#{model}: #{e.class}: #{e.message}")
@@ -43,12 +45,12 @@ module Crm
 
       # Quem precisa somar o custo de UM trabalho (o registro de um pedido ao Guia, #861) assina este
       # evento enquanto o trabalho roda. A tabela continua sendo a fonte da Gestão IA; isto é só aviso.
-      def self.notify(event, tokens)
+      def self.notify(event, tokens, terminou_em = Process.clock_gettime(Process::CLOCK_MONOTONIC))
         ActiveSupport::Notifications.instrument(
           EVENT_NAME,
           event_id: event.id, feature: event.feature, model: event.model, effort: event.reasoning_effort,
           tokens: { in: tokens[:input], cached: tokens[:cached], out: tokens[:output] },
-          cost: event.cost_estimate.to_f, latency_ms: event.latency_ms
+          cost: event.cost_estimate.to_f, latency_ms: event.latency_ms, terminou_em: terminou_em
         )
       end
 

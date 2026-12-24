@@ -29,5 +29,8 @@ export const NOTIFICATION_TYPES_MAPPING = {
   PROSPECCAO_PLANO: ['i-lucide-search', 'text-n-amber-11'],
   // #3931 — o chat do site apareceu no site.
   SITE_NO_AR: ['i-lucide-circle-check', 'text-n-teal-11'],
+  // #4010 — alguém quer comprar no Direct, e o Direct que vende ficou sem ninguém respondendo.
+  VENDA_NO_DIRECT: ['i-lucide-shopping-bag', 'text-n-teal-11'],
+  DIRECT_PARADO: ['i-lucide-circle-pause', 'text-n-amber-11'],
   VOICE_CALL_MISSED: ['i-lucide-phone-missed', 'text-n-ruby-11'],
 };

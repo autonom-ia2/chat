@@ -1,5 +1,6 @@
-# Avisa os administradores que o WhatsApp API de uma caixa caiu (chat#1067), pelo canal de avisos
-# urgentes do Guia: conversa do Guia, sino, push e e-mail. Uma queda = um aviso (chave pelo instante).
+# Avisa os administradores que o WhatsApp API de uma caixa caiu (chat#1067), pelos avisos do Guia. Uma queda = um aviso
+# (chave pelo instante). O aviso diz só o que parou, e chama no sino, no push e no e-mail quando a caixa deixou de tocar as
+# ligações ou de atender (#4130, WhatsappHybrid::Connection#o_que_para_sem_o_celular).
 #
 # Carência (#2112): o WhatsApp fecha o websocket de tempos em tempos e o motor reconecta em 1 a 3 s. Por isso a
 # queda não avisa na hora: `agendar!` guarda o instante da queda no Redis e agenda a conferência para depois da
@@ -52,7 +53,10 @@ class WhatsappHybrid::DownAlert
   end
 
   def deliver!
-    Autonomia::Guide::Entrega.new(@connection.account).whatsapp_api_caiu!(@connection.inbox, @connection.down_alerted_at)
+    parou = @connection.o_que_para_sem_o_celular
+    return if parou.nil?
+
+    Autonomia::Guide::Entrega.new(@connection.account).whatsapp_api_caiu!(@connection.inbox, @connection.down_alerted_at, parou)
   rescue StandardError => e
     # O aviso nunca pode impedir a atualização do estado da conexão.
     Rails.logger.error("[whatsapp_hybrid] down alert failed inbox=#{@connection.inbox_id}: #{e.class}: #{e.message.to_s[0, 200]}")

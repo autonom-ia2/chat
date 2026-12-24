@@ -20,11 +20,16 @@ import horarioDoCanal from './horarioDoCanal.json';
 import canalDepoisDe24h from './canalDepoisDe24h.json';
 import sidebarFork from './sidebarFork.json';
 import telaInicial from './telaInicial.json';
+import meusSeguros from './meusSeguros.json';
 import relacionamentos from './relacionamentos.json';
 import relacionamentosFicha from './relacionamentosFicha.json';
 import relacionamentosTrazer from './relacionamentosTrazer.json';
 import relacionamentosCarteira from './relacionamentosCarteira.json';
+import avisoDeRenovacao from './avisoDeRenovacao.json';
+import seguroComAEquipe from './seguroComAEquipe.json';
 import relacionamentosCompras from './relacionamentosCompras.json';
+import pagamentoDoSeguro from './pagamentoDoSeguro.json';
+import relacionamentosOportunidades from './relacionamentosOportunidades.json';
 import campanhaVendas from './campanhaVendas.json';
 import duasVersoes from './duasVersoes.json';
 import fidelidade from './fidelidade.json';
@@ -71,6 +76,7 @@ import contactFilters from './contactFilters.json';
 import contactImportJourney from './contactImportJourney.json';
 import conversation from './conversation.json';
 import crm from './crm.json';
+import guia from './guia.json';
 import csatMgmt from './csatMgmt.json';
 import customRole from './customRole.json';
 import datePicker from './datePicker.json';
@@ -135,7 +141,12 @@ export default {
   ...relacionamentosFicha,
   ...relacionamentosTrazer,
   ...relacionamentosCarteira,
+  ...meusSeguros,
+  ...avisoDeRenovacao,
+  ...seguroComAEquipe,
   ...relacionamentosCompras,
+  ...pagamentoDoSeguro,
+  ...relacionamentosOportunidades,
   ...campanhaVendas,
   ...duasVersoes,
   ...fidelidade,
@@ -186,6 +197,7 @@ export default {
   ...contactImportJourney,
   ...conversation,
   ...crm,
+  ...guia,
   ...csatMgmt,
   ...customRole,
   ...datePicker,

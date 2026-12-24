@@ -39,6 +39,8 @@ class AgentBotListener < BaseListener
     return unless message.webhook_sendable?
     # Fork (#3306): the comment path answers this message itself.
     return if Crm::MetaAds::ComentariosIa::Toque.assumiu?(message)
+    # Fork (#4145): the request for a new link is answered on its own.
+    return if Carteira::MeusSeguros::LinkNovo.atendida?(message)
     return if whatsapp_api_campaign_message?(message)
     # #3794 (D14): e-mail que chegou com mais de 24 h fica com a equipe.
     return if Imap::EmailAtrasado.marcado?(message)

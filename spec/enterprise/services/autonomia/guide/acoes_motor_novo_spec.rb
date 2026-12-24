@@ -207,6 +207,143 @@ RSpec.describe Autonomia::Guide::Acoes do
       expect(relatorio['conflitos'].first['texto']).to eq(I18n.t('autonomia.guide.undo.conflitos.ficou_desligada'))
       expect(automacao.reload.ativa).to be(false)
     end
+
+    # #4085: ajustar o bloco pausa a automação que outra pessoa ligou. Desfeito o ajuste, ela volta a rodar por essa
+    # pessoa, só se tudo o que ela usa está como estava.
+    describe 'a automação que o ajuste de um bloco pausou' do
+      let(:quem_ligou) { create_crm_agent(account: account, name: 'Quem ligou').first }
+      let(:outro_bloco) { novo_bloco }
+      let(:bloco) { novo_bloco }
+      let(:automacao) do
+        create(:autonomia_automacao, account: account, nome: 'Lembrete da casa').tap do |definicao|
+          passos = [bloco, outro_bloco].map { |usado| { 'id' => "usar_#{usado.id}", 'tipo' => 'usar_bloco', 'bloco_id' => usado.id } }
+          definicao.salvar_versao!(receita: receita.merge('passos' => passos), autor: quem_ligou)
+          definicao.assumir_e_religar!(quem_ligou, versao_id: definicao.versao_ativa_id)
+        end
+      end
+
+      before do
+        account.enable_features!('automacao_passos_novos')
+        quem_ligou.account_users.find_by(account: account).update!(role: :administrator)
+        automacao.reload
+        gravando(0) do
+          para(admin).executar('PATCH autonomia/automacoes/:id',
+                               { caminho: { id: bloco.id }, corpo: { 'receita' => outra_receita, 'base_versao_id' => bloco.versao_ativa_id } })
+        end
+      end
+
+      def novo_bloco
+        create(:autonomia_automacao, account: account, bloco: true).tap { |definicao| definicao.salvar_versao!(receita: receita, autor: admin) }
+      end
+
+      def expect_continuar_pausada(relatorio)
+        texto = I18n.t('autonomia.guide.undo.conflitos.ficou_pausada', nome: 'Lembrete da casa')
+        expect(relatorio['conflitos']).to include(a_hash_including('motivo' => 'ficou_pausada', 'id' => automacao.id, 'texto' => texto))
+        expect(automacao.reload.ativa).to be(false)
+      end
+
+      it 'volta a rodar por quem a ligou, e o que venceu na pausa não sai atrasado', :aggregate_failures do
+        expect(automacao.reload.ativa).to be(false)
+        ligada_antes = automacao.ligada_em
+
+        relatorio = desfazer
+
+        expect(relatorio['conflitos']).to eq([])
+        expect(automacao.reload).to have_attributes(ativa: true, ligada_por_id: quem_ligou.id)
+        expect(automacao.ligada_em).to be > ligada_antes
+        expect(bloco.reload.versoes.count).to eq(1)
+      end
+
+      it 'fica pausada quando alguém mexeu nela depois', :aggregate_failures do
+        automacao.reload.salvar_versao!(receita: automacao.versao_ativa.receita, autor: quem_ligou)
+
+        expect_continuar_pausada(desfazer)
+      end
+
+      it 'fica pausada quando o bloco não voltou, porque alguém salvou por cima', :aggregate_failures do
+        bloco.reload.salvar_versao!(receita: receita, autor: admin)
+
+        expect_continuar_pausada(desfazer)
+      end
+
+      it 'fica pausada quando outro bloco que ela usa mudou no meio', :aggregate_failures do
+        outro_bloco.reload.salvar_versao!(receita: outra_receita, autor: admin)
+
+        expect_continuar_pausada(desfazer)
+      end
+
+      # O caderno grava a pausa um instante depois dela: a versão salva nesse meio também conta como mudança.
+      it 'fica pausada quando outro bloco mudou entre a pausa e a anotação dela', :aggregate_failures do
+        execucao.mudancas.update_all(created_at: 1.minute.from_now) # rubocop:disable Rails/SkipsModelValidations
+        outro_bloco.reload.salvar_versao!(receita: outra_receita, autor: admin)
+
+        expect_continuar_pausada(desfazer)
+      end
+
+      # Outra execução ajustou o outro bloco e foi desfeita agora, com a automação já pausada.
+      def outro_bloco_desfeito!(ajustado_em)
+        outra = Autonomia::Guide::Execucao.abrir(account: account, user: admin)
+        outra.mudancas.create!(passo: 0, ordem: 1, tabela: 'autonomia_automacoes', record_type: 'Autonomia::Automacao::Definicao',
+                               record_id: outro_bloco.id, operacao: 'update', created_at: ajustado_em,
+                               antes: { 'versao_ativa_id' => outro_bloco.versao_ativa_id }, depois: { 'versao_ativa_id' => 0 })
+        outra.update!(desfeita_em: Time.current)
+      end
+
+      it 'fica pausada quando outro bloco voltou a uma versão de antes da pausa', :aggregate_failures do
+        outro_bloco_desfeito!(1.hour.ago)
+
+        expect_continuar_pausada(desfazer)
+      end
+
+      it 'volta a rodar quando outro bloco mudou e voltou durante a pausa', :aggregate_failures do
+        outro_bloco_desfeito!(Time.current)
+
+        expect(desfazer['conflitos']).to eq([])
+        expect(automacao.reload.ativa).to be(true)
+      end
+
+      it 'o cartão deixa de pedir para ligar quando alguém já ligou', :aggregate_failures do
+        outro_bloco.reload.salvar_versao!(receita: outra_receita, autor: admin)
+        expect_continuar_pausada(desfazer)
+        automacao.assumir_e_religar!(admin, versao_id: automacao.versao_ativa_id)
+
+        conflito = execucao.reload.resumo['relatorio']['conflitos'].find { |item| item['motivo'] == 'ficou_pausada' }
+        expect(conflito).to include('ligada' => true, 'nome' => 'Lembrete da casa')
+      end
+
+      it 'a memória do Guia também deixa de dizer que faltou uma parte', :aggregate_failures do
+        execucao.registrar_passo(acao: 'PATCH autonomia/automacoes/:id', frase: 'Ajustar o bloco', feito: true)
+        conversa = Autonomia::Guide::Conversa.create!(account: account, user: admin, titulo: 'blocos')
+        Autonomia::Guide::Turno.abrir(conversa: conversa, pedido_id: SecureRandom.uuid, pergunta: 'ajusta o bloco', tela: nil)
+                               .update!(execucao: execucao)
+        feitos = -> { Autonomia::Guide::Memorias::Feitos.new(account: account, user: admin).bloco }
+        outro_bloco.reload.salvar_versao!(receita: outra_receita, autor: admin)
+        desfazer
+        expect(feitos.call).to include('voltou só uma parte')
+
+        automacao.reload.assumir_e_religar!(admin, versao_id: automacao.versao_ativa_id)
+
+        expect(feitos.call).to include('Ajustar o bloco (feito; depois, desfeito)')
+      end
+
+      it 'quem salvou a automação no instante do desfazer ganha' do
+        expect(automacao.reload.religar_como_antes!(1.minute.ago) { true }).to be(false)
+      end
+
+      it 'fica pausada quando quem a ligou perdeu o acesso', :aggregate_failures do
+        quem_ligou.account_users.find_by(account: account).update!(role: :agent)
+
+        expect_continuar_pausada(desfazer)
+      end
+
+      it 'a que alguém já ligou de novo segue ligada', :aggregate_failures do
+        automacao.reload.assumir_e_religar!(admin, versao_id: automacao.versao_ativa_id)
+
+        desfazer
+
+        expect(automacao.reload).to have_attributes(ativa: true, ligada_por_id: admin.id)
+      end
+    end
   end
 
   describe 'ligar' do

@@ -57,7 +57,17 @@ describe('CuidarAnuncioPage', () => {
       origin: 'anuncio',
       canManage: true,
     });
-    expect(tela.props('inboxPathOf')(7)).toBe('/app/accounts/9/inbox/7');
+  });
+
+  // #4059: "Responder" é aqui só na rede com a tela dos comentários ligada.
+  it('as redes que respondem daqui são as das flags ligadas', async () => {
+    lerGestao.mockResolvedValue(null);
+    flags.ligadas = ['meta_ads_comentarios_facebook'];
+    const wrapper = shallowMount(CuidarAnuncioPage);
+    await flushPromises();
+    expect(
+      wrapper.findComponent(CuidarComentarios).props('redesQueRespondem')
+    ).toEqual(['facebook']);
   });
 
   it('voltar leva ao anúncio aberto no painel', async () => {
@@ -75,8 +85,8 @@ describe('CuidarAnuncioPage', () => {
     });
   });
 
-  // #2479: aberto pelo "Qual post?" de Agentes, o "Voltar" leva a Agentes; "Ver no post" segue indo ao anúncio.
-  it('aberto de Agentes: voltar leva a Agentes, com o texto dizendo isso; responder vai ao anúncio', async () => {
+  // #2479: aberto pelo "Qual post?" de Agentes, o "Voltar" leva a Agentes.
+  it('aberto de Agentes: voltar leva a Agentes, com o texto dizendo isso', async () => {
     rota.query = { de: 'agentes' };
     lerGestao.mockResolvedValue(null);
     const wrapper = shallowMount(CuidarAnuncioPage);
@@ -90,22 +100,6 @@ describe('CuidarAnuncioPage', () => {
     expect(push).toHaveBeenLastCalledWith({
       name: 'autonomia_agents_index',
       params: { accountId: '9' },
-    });
-
-    tela.vm.$emit('reply', {
-      id: 'c1',
-      network: 'facebook',
-      responder: false,
-    });
-    expect(push).toHaveBeenLastCalledWith({
-      name: 'campaigns_meta_ads_index',
-      params: { accountId: '9' },
-      query: {
-        aba: 'resultado',
-        anuncio: '120',
-        comentario: 'c1',
-        rede: 'facebook',
-      },
     });
   });
 });

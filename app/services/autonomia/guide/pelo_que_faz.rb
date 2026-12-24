@@ -2,7 +2,8 @@
 # `Acoes#desfazivel?` pergunta aqui; cada regra mora na própria classe.
 # Não é regra de domínio (o guarda do #932 proíbe arquivo `*sem_volta*` por domínio): só reúne as classes de regra.
 module Autonomia::Guide::PeloQueFaz
-  # #4085: as regras com o mesmo contrato (`RegraDoPedido`): liga quem fala com o cliente, no funil, e perde o que havia.
+  # #4085: as regras com o mesmo contrato (`RegraDoPedido`): o que sai agora ou gasta, no funil, e o que perde
+  # o que havia. Ajuste que dá para desligar fica fora: o Guia faz na hora.
   REGRAS = [::Autonomia::Guide::LigaQuemFala, ::Autonomia::Guide::LigaNoFunil, ::Autonomia::Guide::PerdeOQueHavia].freeze
 
   module_function
@@ -17,12 +18,11 @@ module Autonomia::Guide::PeloQueFaz
   end
 
   # #858: regra com Decisor que fica ligada. #2889: ajuste numa automação do motor novo ligada vale na hora.
-  # #3106: trocar a credencial do canal da caixa, promover agente a administrador e ligar automação gravada que manda.
+  # #3106: trocar a credencial do canal da caixa e promover agente a administrador.
   def pelas_regras?(account, acao, dados)
     ::Autonomia::Guide::RegraComDecisor.new(account).fica_ligada?(acao, dados) ||
       ::Autonomia::Guide::MotorNovo.new(account).ajusta_ligada?(acao, dados) ||
       ::Autonomia::Guide::CredencialDaCaixa.troca?(acao, dados) ||
-      ::Autonomia::Guide::SaiDaPlataforma.vira_administrador?(acao, dados) ||
-      ::Autonomia::Guide::LigaComEnvio.liga?(account, acao, dados)
+      ::Autonomia::Guide::SaiDaPlataforma.vira_administrador?(acao, dados)
   end
 end

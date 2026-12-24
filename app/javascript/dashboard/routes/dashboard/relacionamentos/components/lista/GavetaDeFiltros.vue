@@ -152,7 +152,7 @@ const aoTeclar = evento => {
       <div
         v-if="aberta"
         aria-hidden="true"
-        class="fixed inset-0 z-40 bg-n-alpha-black1"
+        class="fixed inset-0 end-[var(--guia-ao-lado,0px)] bottom-[var(--guia-embaixo,0px)] z-40 bg-n-alpha-black1"
         @click="emit('fechar')"
       />
     </transition>
@@ -169,7 +169,7 @@ const aoTeclar = evento => {
         role="dialog"
         aria-modal="true"
         :aria-labelledby="idDoTitulo"
-        class="fixed inset-y-0 z-50 flex flex-col w-[26rem] max-w-full shadow-2xl bg-n-solid-1 ltr:right-0 rtl:left-0"
+        class="fixed top-0 end-[var(--guia-ao-lado,0px)] bottom-[var(--guia-embaixo,0px)] z-50 flex flex-col w-[26rem] max-w-[calc(100%-var(--guia-ao-lado,0px))] shadow-2xl max-md:shadow-none bg-n-solid-1"
         @keydown="aoTeclar"
       >
         <header class="flex items-center justify-between gap-3 px-6 py-5">

@@ -26,11 +26,13 @@ class Autonomia::Guide::Contexto
   # `registro` (#861): o diagnóstico do pedido, quando quem chama quer um. Nulo na bateria e nas specs.
   # `turno_id` (#933): o turno onde uma anotação nasce, para o painel dizer de que conversa ela veio.
   # `pedido_id`: o pedido no Redis. Nulo na bateria e nas specs: aí nenhuma mensagem nova chega e nenhuma etapa é anotada.
-  def initialize(account:, user:, account_user: nil, registro: nil, turno_id: nil, pedido_id: nil) # rubocop:disable Metrics/ParameterLists
+  # `arquivos`: os que a pergunta já trouxe; numa mensagem do meio, só os outros são novos (`mensagens_novas`).
+  def initialize(account:, user:, account_user: nil, registro: nil, turno_id: nil, pedido_id: nil, arquivos: []) # rubocop:disable Metrics/ParameterLists
     @account = account
     @registro = registro
     @turno_id = turno_id
     @pedido_id = pedido_id
+    @arquivos = Array(arquivos)
     @user = user
     @account_user = account_user || account&.account_users&.find_by(user_id: user&.id)
     @telas = []
@@ -39,12 +41,20 @@ class Autonomia::Guide::Contexto
   end
 
   # O `Answerer` avisa cada ferramenta chamada no turno; vai para o registro do pedido (#861).
-  # Também anota no pedido o que ele acabou de fazer, para a tela mostrar enquanto espera.
   def registrar_chamada(call, output, milissegundos)
     @registro&.registrar_chamada(call, output, milissegundos)
     # O mesmo corte que o modelo recebe (Answerer): número que só existe depois do corte não tem fonte.
     saidas << output.to_s.truncate(::Autonomia::Agents::Tools::Bound::MAX_OUTPUT_CHARS)
-    ::Autonomia::Guide::Pedido.anotar_etapa(@pedido_id, call.to_h['name'])
+  end
+
+  # #4083 — quem mostra na tela o que o Guia faz e escreve, enquanto ele trabalha. nil sem pedido (bateria, specs).
+  def ao_vivo
+    @ao_vivo ||= ::Autonomia::Guide::AoVivo.new(pedido_id: @pedido_id, account: @account, user: @user, registro: @registro) if @pedido_id
+  end
+
+  # O `Answerer` avisa antes de executar cada ferramenta: a pessoa lê o que ele está fazendo, não o que já fez.
+  def comecar_chamada(call)
+    ao_vivo&.etapa(call['name'], sobre: recurso_lido(call))
   end
 
   # #3158 — o que as ferramentas devolveram neste turno: é contra isso que a conferência de números
@@ -79,11 +89,17 @@ class Autonomia::Guide::Contexto
 
   # O que a pessoa escreveu enquanto este turno trabalhava (`Pedido.acrescentar`). O `Answerer` pergunta a cada rodada
   # de ferramentas e entrega ao modelo como fala dela; quem decide se para, muda o caminho ou segue é o modelo. O fim
-  # do turno (`ChatJob#encerrar`) decide o destino de cada mensagem lida. -> [String], na ordem em que ela escreveu.
+  # do turno (`ChatJob#encerrar`) decide o destino de cada mensagem lida.
+  #
+  # #4083 — a foto ou o arquivo que foi junto é lido aqui: a pessoa não espera o fim da resposta para mandar.
+  # -> { textos: [String], na ordem em que ela escreveu; documentos: [{ name:, text: }] }
   def mensagens_novas
-    return [] if @pedido_id.blank?
+    return { textos: [], documentos: [] } if @pedido_id.blank?
 
-    ::Autonomia::Guide::Pedido.ler_juntas(@pedido_id).map { |junta| junta['texto'].to_s }
+    juntas = ::Autonomia::Guide::Pedido.ler_juntas(@pedido_id)
+    novos = juntas.flat_map { |junta| Array(junta['arquivos']) }.uniq - @arquivos
+    @arquivos += novos
+    { textos: juntas.map { |junta| junta['texto'].to_s }, documentos: ::Autonomia::Guide::Arquivos.new(account: @account).ler(novos) }
   end
 
   def administrador?
@@ -103,7 +119,7 @@ class Autonomia::Guide::Contexto
   # aplicá-la a três agentes e ajustar a caixa cabem no mesmo turno.
   def executar(acao, dados)
     acoes.conferir!(acao, dados)
-    @execucao ||= ::Autonomia::Guide::Execucao.abrir(account: @account, user: @user)
+    @execucao ||= abrir_execucao
     passo = @execucao.passos.size
     resultado = ::Autonomia::Guide::Diario.gravando(@execucao, passo) { acoes.executar(acao, dados) }
     @execucao.registrar_passo(acao: acao, frase: dados[:descricao], feito: resultado.ok, registro: resultado.registro)
@@ -122,6 +138,7 @@ class Autonomia::Guide::Contexto
   # {id, status}` na resposta) e busca o resto em `GET tarefas/:id`. A última vale.
   def tarefa_planejada(tarefa)
     @tarefa = { 'id' => tarefa.id, 'status' => tarefa.status }
+    marcar_no_turno
   end
 
   # #3158 (B8b) — a revisão de conversas que o Guia começou neste turno: a tela mostra o cartão dela (`revisao:
@@ -195,8 +212,11 @@ class Autonomia::Guide::Contexto
   # do número faz parte da conferência, senão o 5 casaria com o 55.
   FIM_DO_VALOR = [',', '}'].freeze
 
-  def leu?(valor)
-    marcas = FIM_DO_VALOR.flat_map { |fim| ["\"id\":#{valor}#{fim}", "\"id\":\"#{valor}\"#{fim}"] }
+  # Como a leitura de outro registro (o card, a mensagem) mostra a conversa dele. É o número da tela (`NumeroDaConversa`).
+  CONVERSA = %w[id conversation_id conversation_display_id conversation.id conversation.display_id].freeze
+
+  def leu?(valor, chaves = %w[id])
+    marcas = chaves.product(FIM_DO_VALOR).flat_map { |chave, fim| ["\"#{chave}\":#{valor}#{fim}", "\"#{chave}\":\"#{valor}\"#{fim}"] }
     Array(@leituras).any? { |texto| marcas.any? { |marca| texto.include?(marca) } }
   end
 
@@ -208,10 +228,13 @@ class Autonomia::Guide::Contexto
   #
   # #934 — o `corpo` também aponta registro: `ids` e `*_ids` de uma ação em
   # lote. Sem isso, "move esses" levaria junto um id chutado ao lado dos lidos.
-  def nao_lidos(parametros, corpo = {})
+  #
+  # `rota`: a da ação. Em `conversations/:id/...`, o `:id` é de uma conversa.
+  def nao_lidos(parametros, corpo = {}, rota: nil)
+    da_conversa = rota.to_s.split.last.to_s.start_with?('conversations/:id')
     do_caminho = parametros.to_h.select do |nome, valor|
       nome = nome.to_s
-      (nome == 'id' || nome.end_with?('Id') || nome.end_with?('_id')) && !leu?(valor)
+      (nome == 'id' || nome.end_with?('Id') || nome.end_with?('_id')) && !leu?(valor, chaves_de(nome, da_conversa))
     end
     do_caminho.merge(ids_nao_lidos_do_corpo(corpo))
   end
@@ -223,9 +246,13 @@ class Autonomia::Guide::Contexto
     corpo.each_with_object({}) do |(nome, valor), saida|
       next unless lista_de_ids?(nome.to_s) && !valor.is_a?(Hash)
 
-      faltam = Array(valor).reject { |id| leu?(id) }
+      faltam = Array(valor).reject { |id| leu?(id, chaves_de(nome.to_s, corpo.with_indifferent_access[:type] == 'Conversation')) }
       saida[nome.to_s] = faltam.join(', ') if faltam.any?
     end
+  end
+
+  def chaves_de(nome, da_conversa)
+    nome.start_with?('conversation_id') || (da_conversa && %w[id ids].include?(nome)) ? CONVERSA : %w[id]
   end
 
   def lista_de_ids?(nome)
@@ -236,5 +263,31 @@ class Autonomia::Guide::Contexto
   # contato Pedro": não é falta de conhecimento, é o que a conta tem (#593).
   def leu_a_conta?
     Array(@leituras).any?
+  end
+
+  private
+
+  # Ligada ao turno já na abertura: se o processo cair depois, a tela ainda sabe o que foi feito (#4083).
+  def abrir_execucao
+    ::Autonomia::Guide::Execucao.abrir(account: @account, user: @user).tap { |execucao| marcar_no_turno(execution_id: execucao.id) }
+  end
+
+  # Com o acesso de quem pediu: se o turno cair, quem perder o acesso não ouve de novo o que ele fez ou planejou.
+  def marcar_no_turno(**dados)
+    turno = ::Autonomia::Guide::Turno.find_by(id: @turno_id) if @turno_id
+    return if turno.nil?
+
+    acesso = ::Autonomia::Guide::AcessoDoTurno.new(@account_user).marca
+    turno.update!(**dados, diagnostico: turno.diagnostico.to_h.merge(::Autonomia::Guide::AcessoDoTurno::CHAVE => acesso))
+  end
+
+  # O nome do recurso é do catálogo ("conversations"), nunca dado da conta. JSON quebrado fica sem ele.
+  def recurso_lido(call)
+    return unless call['name'] == ::Autonomia::Agents::Tools::Native::GuiaLeitura.slug
+
+    argumentos = JSON.parse(call['arguments'].presence || '{}')
+    argumentos['recurso'].to_s.first(::Autonomia::Guide::Pedido::MAX_ETAPA).presence if argumentos.is_a?(Hash)
+  rescue JSON::ParserError
+    nil
   end
 end

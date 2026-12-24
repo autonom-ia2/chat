@@ -188,8 +188,16 @@ describe('o valor da mensagem na tela', () => {
 
   it('lê em frase de leigo', () => {
     expect(fraseDaCondicao(RECEBIDA, CATALOGO, tReal)).toBe(
-      'Tipo da mensagem é do cliente'
+      'Quem escreveu foi o cliente'
     );
+    const horario = valor =>
+      fraseDaCondicao(
+        { campo: { $valor: 'conversa.no_horario' }, op: 'igual', valor },
+        CATALOGO,
+        tReal
+      );
+    expect(horario(false)).toBe('Está fora do horário de atendimento');
+    expect(horario(true)).toBe('Está no horário de atendimento');
     expect(
       fraseDaCondicao(
         { ...TIPO, op: 'diferente', valor: 'nota' },

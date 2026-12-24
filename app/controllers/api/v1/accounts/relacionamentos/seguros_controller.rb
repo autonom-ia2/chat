@@ -30,7 +30,7 @@ class Api::V1::Accounts::Relacionamentos::SegurosController < Api::V1::Accounts:
   end
 
   def resumo
-    render json: ::Carteira::Resumo.new(Current.account).call
+    render json: ::Carteira::Resumo.new(Current.account, quem: pundit_user).call
   end
 
   def opcoes_de_filtro
@@ -38,6 +38,7 @@ class Api::V1::Accounts::Relacionamentos::SegurosController < Api::V1::Accounts:
   end
 
   def show
+    ::Carteira::Coberturas.pedir_o_pagamento(@seguro)
     responder_seguro
   end
 

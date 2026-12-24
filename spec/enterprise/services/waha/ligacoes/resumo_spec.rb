@@ -113,6 +113,18 @@ describe Waha::Ligacoes::Resumo do
       expect(Autonomia::Agents::Voz::DepoisDaLigacao).to have_received(:resumo_pronto!).with(call)
     end
 
+    # #4147: sem isto, a cobertura que vai sozinha viraria "ficou por fazer", e a equipe seria chamada à toa.
+    it 'sabe que a resposta da cobertura do seguro já vai por escrito' do
+      seguro = Autonomia::Agents::Voz::SeguroNaLigacao
+      call.merge_meta!('falas_ao_vivo' => [{ 'lado' => 'agente', 'texto' => 'Te mando por escrito.', 't' => 1 }], seguro::A_CAMINHO => true)
+      chave_da_conta
+      allow(ia).to receive(:create).and_return(text: { quis: 'Saber do vidro.', combinado: '' }.to_json)
+
+      described_class.new(call).perform
+
+      expect(ia).to have_received(:create).with(hash_including(input: "Atendente: Te mando por escrito.\n\n#{seguro::JA_VAI}"))
+    end
+
     it 'fora da ligação da agente (sem DESDE), o resumo não recebe a lista do que saiu' do
       call.merge_meta!('falas_ao_vivo' => [{ 'lado' => 'agente', 'texto' => 'Oi.', 't' => 1 }])
       chave_da_conta

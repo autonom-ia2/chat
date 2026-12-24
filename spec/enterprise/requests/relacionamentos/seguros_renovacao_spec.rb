@@ -88,7 +88,7 @@ RSpec.describe 'Carteira de seguros: renovação e funções', type: :request do
 
       guardado = guardar_ajustes(monta, { funilId: outro_funil.id, etapaId: outra_etapa.id, dias: 30 })
 
-      expect(guardado).to eq([200, { 'funilId' => outro_funil.id, 'etapaId' => outra_etapa.id, 'dias' => 30 }])
+      expect(guardado).to match([200, hash_including('funilId' => outro_funil.id, 'etapaId' => outra_etapa.id, 'dias' => 30)])
       expect(ajustes.reload).to have_attributes(pipeline_id: outro_funil.id, user_id: monta.id)
     end
 
@@ -115,6 +115,20 @@ RSpec.describe 'Carteira de seguros: renovação e funções', type: :request do
 
       expect([respostas, ajustes.reload.dias_antes]).to eq([[[401, 401], [401, 401]], 60])
     end
+  end
+
+  # #4066: a apólice nova do PDF fecha o card da renovação aberta.
+  it 'guardar a apólice nova do PDF pede também poder mexer no card da renovação aberta' do
+    guardar_pdf_na(seguro)
+    aviso = { 'caso' => 'renovacao', 'numero' => 'EX-000222', 'inicio_vigencia' => '2026-11-17', 'fim_vigencia' => '2027-11-17' }
+    Carteira::Coberturas.gravar(seguro, **Carteira::Coberturas.a_conferir(seguro.pdf.blob_id, aviso))
+    respostas = [pessoa_com(%w[contact_manage crm_view]), admin].map do |quem|
+      post "#{base}/seguros/#{seguro.id}/pdf/conferencia", headers: quem.create_new_auth_token, as: :json,
+                                                           params: { usar: 'apolice_nova', versao: Carteira::Pdf::Conferencia.versao(seguro, aviso) }
+      [response.status, card.reload.status, Carteira::Apolice.where(account_id: account.id).count]
+    end
+
+    expect(respostas).to eq([[401, 'open', 1], [200, 'won', 2]])
   end
 
   describe 'como terminou a renovação' do

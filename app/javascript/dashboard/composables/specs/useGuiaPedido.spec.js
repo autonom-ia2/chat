@@ -3,27 +3,21 @@ import {
   usePedidoPendente,
 } from 'dashboard/composables/useGuiaPedido';
 
-const { atualizarUI } = vi.hoisted(() => ({ atualizarUI: vi.fn() }));
-vi.mock('dashboard/composables/useUISettings', () => ({
-  useUISettings: () => ({ updateUISettings: atualizarUI }),
+const { abrir } = vi.hoisted(() => ({ abrir: vi.fn() }));
+vi.mock('dashboard/composables/usePainelDoGuia', () => ({
+  usePainelDoGuia: () => ({ abrir }),
 }));
-
-const PAINEL_ABERTO = {
-  is_autonomia_guide_panel_open: true,
-  is_autonomia_copilot_panel_open: false,
-  is_contact_sidebar_open: false,
-};
 
 describe('useGuiaPedido', () => {
   afterEach(() => {
     usePedidoPendente().consumir();
-    atualizarUI.mockClear();
+    abrir.mockClear();
   });
 
   it('abre o painel do Guia e deixa a pergunta esperando', () => {
     useGuiaPedido().pedirAoGuia('  Como conecto o WhatsApp?  ');
 
-    expect(atualizarUI).toHaveBeenCalledWith(PAINEL_ABERTO);
+    expect(abrir).toHaveBeenCalledTimes(1);
     expect(usePedidoPendente().pedido.value).toBe('Como conecto o WhatsApp?');
   });
 
@@ -40,8 +34,7 @@ describe('useGuiaPedido', () => {
     useGuiaPedido().pedirAoGuia('   ');
     useGuiaPedido().pedirAoGuia();
 
-    expect(atualizarUI).toHaveBeenCalledTimes(2);
-    expect(atualizarUI).toHaveBeenCalledWith(PAINEL_ABERTO);
+    expect(abrir).toHaveBeenCalledTimes(2);
     expect(usePedidoPendente().pedido.value).toBe('');
   });
 

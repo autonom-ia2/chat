@@ -43,6 +43,26 @@ RSpec.describe 'Guia: arquivos e internet' do
       expect(docs).to eq([{ name: 'apolice.pdf', text: 'Apólice 123, vigência 2026.' }])
     end
 
+    # #4082 (1.7) — o contrato comprido chegava cortado em 40 mil caracteres, sem aviso.
+    it 'um arquivo comprido sozinho vai inteiro; o que passa do espaço do turno diz até onde veio', :aggregate_failures do
+      comprido = "#{'a' * 60_000} CLAUSULA-FINAL"
+      sozinho = leitor.ler([assinado(blob(comprido, nome: 'contrato.txt', tipo: 'text/plain'))])
+      expect(sozinho.first[:text]).to end_with('CLAUSULA-FINAL')
+
+      stub_const('Autonomia::Guide::Arquivos::MAX_TEXTO_DO_TURNO', 50_000)
+      cortado = leitor.ler([assinado(blob(comprido, nome: 'contrato.txt', tipo: 'text/plain'))])
+      expect(cortado.first[:text]).to include("vieram os primeiros 50000 de #{comprido.length} caracteres")
+      expect(cortado.first[:text]).not_to include('CLAUSULA-FINAL')
+    end
+
+    it 'o espaço que o arquivo pequeno não usa fica para o grande' do
+      stub_const('Autonomia::Guide::Arquivos::MAX_TEXTO_DO_TURNO', 61_000)
+      grande = blob("#{'a' * 60_000} CLAUSULA-FINAL", nome: 'contrato.txt', tipo: 'text/plain')
+      pequeno = blob('Nota curta.', nome: 'nota.txt', tipo: 'text/plain')
+
+      expect(leitor.ler([assinado(grande), assinado(pequeno)]).map { |doc| doc[:text].last(14).strip }).to eq(['CLAUSULA-FINAL', 'Nota curta.'])
+    end
+
     # Signed_id válido de outra conta não vira documento aqui.
     it 'ignora arquivo de outra conta e signed_id inválido' do
       outra = Account.create!(name: 'Outra')
@@ -80,8 +100,22 @@ RSpec.describe 'Guia: arquivos e internet' do
   describe 'ler_pagina' do
     let(:agente) { Autonomia::Agents::Agent.new(name: 'Guia', agent_type: 'custom') }
 
-    def ler(url)
-      Autonomia::Agents::Tools::Native::GuiaPagina.new(agent: agente, params: { 'url' => url }).call
+    def ler(url, parte: nil)
+      Autonomia::Agents::Tools::Native::GuiaPagina.new(agent: agente, params: { 'url' => url, 'parte' => parte }.compact).call
+    end
+
+    # #4082 (1.7) — a página cortada em 7 mil caracteres parecia inteira.
+    it 'página comprida vem por partes, dizendo quantas são, e o resto se lê pedindo a seguinte', :aggregate_failures do
+      texto = "#{'a' * 7_000}#{'b' * 7_000}FIM-DA-PAGINA"
+      allow_any_instance_of(Autonomia::Agents::Knowledge::Processors::Link).to receive(:extract).and_return(texto) # rubocop:disable RSpec/AnyInstance
+
+      primeira = ler('https://exemplo.com.br/comprida')
+      expect(primeira).to include('parte 1 de 3')
+      expect(primeira.length).to be <= Autonomia::Agents::Tools::Bound::MAX_OUTPUT_CHARS
+      expect(ler('https://exemplo.com.br/comprida', parte: '2')).to include('parte 2 de 3', 'bbb')
+      expect(ler('https://exemplo.com.br/comprida', parte: '3')).to include('parte 3 de 3', 'FIM-DA-PAGINA')
+      expect(ler('https://exemplo.com.br/comprida', parte: '9')).to include('parte 3 de 3')
+      expect(ler("https://exemplo.com.br/?q=#{'x' * 1_100}").length).to be <= Autonomia::Agents::Tools::Bound::MAX_OUTPUT_CHARS
     end
 
     it 'devolve o texto marcado como conteúdo de terceiros, nunca ordem' do

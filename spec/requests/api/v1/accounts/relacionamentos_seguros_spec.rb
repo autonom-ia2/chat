@@ -160,14 +160,94 @@ RSpec.describe 'Carteira de seguros: leituras', type: :request do
         'renovadoEm' => nil, 'motivo' => nil, 'motivoEscrito' => nil, 'parcelaAbertaEm' => nil, 'renovacao' => nil, 'endosso' => nil,
         'apoliceNova' => false,
         'deFora' => false, 'corretora' => '', 'lembreteAceitoEm' => nil,
-        'nascimento' => nil, 'sexo' => nil, 'cep' => nil, 'placa' => nil, 'bonus' => nil
+        'nascimento' => nil, 'sexo' => nil, 'cep' => nil, 'placa' => nil, 'bonus' => nil,
+        'pdfParaConferir' => nil
       }
     end
 
     it 'vem no formato da tela: datas da vigência em AAAA-MM-DD, valor em reais, selo e dias prontos' do
       ler("seguros/#{seguro.id}")
 
-      expect(response.parsed_body).to eq(esperado)
+      expect(response.parsed_body).to eq(esperado.merge('pagamento' => nil, 'corretorNaApolice' => nil, 'lendoPagamento' => false))
+    end
+
+    # #4146. Hoje, para a conta, é 12/11/2026.
+    describe 'o pagamento que a apólice traz' do
+      let(:parcelas) { [['2026-10-12', 24_590], ['2026-11-12', 24_590], ['2026-12-12', 24_591]] }
+
+      def pagamento(**mudancas)
+        guardar_pdf_na(seguro) unless seguro.pdf.attached?
+        lido = { 'parcelas' => parcelas.map { |dia, valor| { 'vencimento' => dia, 'valor_centavos' => valor } }, 'quantidade' => 3,
+                 'forma' => 'Boleto', 'corretor' => { 'nome' => 'Corretora Exemplo' }, **mudancas.stringify_keys }.compact
+        seguro.update!(coberturas: { 'linhas' => [], 'pagamento' => lido }, coberturas_do_pdf: seguro.pdf.blob_id)
+        ler("seguros/#{seguro.id}")
+        response.parsed_body.values_at('pagamento', 'corretorNaApolice')
+      end
+
+      it 'vem com as parcelas, a próxima no hoje da conta e o que ainda vai vencer' do
+        do_seguro, corretor = pagamento
+
+        expect(do_seguro).to eq(
+          'quantidade' => 3, 'valorDeCada' => nil, 'forma' => 'Boleto', 'incompleta' => false,
+          'parcelas' => [{ 'vence' => '2026-10-12', 'valor' => 245.9 }, { 'vence' => '2026-11-12', 'valor' => 245.9 },
+                         { 'vence' => '2026-12-12', 'valor' => 245.91 }],
+          'proxima' => { 'vence' => '2026-11-12', 'valor' => 245.9, 'hoje' => true }, 'aVencer' => { 'quantas' => 2, 'valor' => 491.81 }
+        )
+        expect(corretor).to eq('nome' => 'Corretora Exemplo', 'susep' => nil)
+      end
+
+      it 'não diz a próxima quando pode faltar parcela, no seguro cancelado e quando todas já passaram' do
+        sem_a_proxima = { 'proxima' => nil, 'aVencer' => nil }
+
+        expect(pagamento(incompleta: true).first).to include(sem_a_proxima.merge('incompleta' => true))
+        expect(pagamento(parcelas: [{ 'vencimento' => '2026-10-12', 'valor_centavos' => 24_590 }]).first).to include(sem_a_proxima)
+        seguro.update!(cancelado_em: agora)
+        expect(pagamento.first).to include(sem_a_proxima)
+      end
+
+      it 'só com o corretor não há pagamento, e a lista não carrega nenhum dos dois' do
+        expect(pagamento(parcelas: nil, quantidade: nil, forma: nil)).to eq([nil, { 'nome' => 'Corretora Exemplo', 'susep' => nil }])
+        expect(itens.sole.keys).not_to include('pagamento', 'corretorNaApolice')
+      end
+
+      describe 'a leitura que falta, pedida ao abrir o seguro' do
+        before do
+          allow(Carteira::Coberturas).to receive(:liberada?).and_return(true)
+          guardar_pdf_na(seguro)
+          seguro.update!(coberturas: { 'linhas' => [] }, coberturas_do_pdf: seguro.pdf.blob_id)
+        end
+
+        def abrir
+          ler("seguros/#{seguro.id}")
+          response.parsed_body.values_at('pagamento', 'lendoPagamento')
+        end
+
+        def pedir_a_leitura = have_enqueued_job(Carteira::LerCoberturasJob)
+
+        it 'é uma por PDF, por mais que se abra, e a lista não pede nenhuma' do
+          expect { itens }.not_to pedir_a_leitura
+          expect { 3.times { expect(abrir).to eq([nil, true]) } }.to pedir_a_leitura.once
+        end
+
+        it 'com a IA fora do ar, abrir de novo não vira outro pedido; no dia seguinte, sim' do
+          abrir
+          Carteira::Coberturas.desistiu!(seguro.reload)
+          expect { expect(abrir).to eq([nil, false]) }.not_to pedir_a_leitura
+
+          travel(25.hours)
+          expect { 2.times { abrir } }.to pedir_a_leitura.once
+        end
+
+        it 'não existe para o que já foi lido, mesmo sem parcela, nem para o seguro cancelado, nem sem a leitura liberada' do
+          seguro.update!(coberturas: { 'linhas' => [], 'pagamento' => {} })
+          expect { abrir }.not_to pedir_a_leitura
+          seguro.update!(coberturas: { 'linhas' => [] }, cancelado_em: agora)
+          expect { abrir }.not_to pedir_a_leitura
+          seguro.update!(cancelado_em: nil)
+          allow(Carteira::Coberturas).to receive(:liberada?).and_return(false)
+          expect { abrir }.not_to pedir_a_leitura
+        end
+      end
     end
 
     it 'é o mesmo objeto na lista e na ficha da pessoa' do
@@ -280,7 +360,7 @@ RSpec.describe 'Carteira de seguros: leituras', type: :request do
       ler('seguros/contagens')
 
       expect(response.parsed_body).to eq('todos' => 8, 'vence_7_dias' => 2, 'vence_30_dias' => 3, 'vence_90_dias' => 4, 'em_renovacao' => 0,
-                                         'vencido' => 1, 'sem_telefone' => 1)
+                                         'vencido' => 1, 'sem_telefone' => 1, 'pdf_para_conferir' => 0)
     end
 
     it 'mostra em cada grupo os seguros dele, e o selo de cada um bate com o grupo' do
@@ -367,9 +447,11 @@ RSpec.describe 'Carteira de seguros: leituras', type: :request do
 
       ler('seguros/resumo')
 
-      expect(response.parsed_body).to eq('total' => 8, 'vence7' => 2, 'vence7EmRenovacao' => 0, 'emRenovacao' => 0,
-                                         'funilEscolhido' => false, 'aggerLigado' => false, 'aggerDisponivel' => true,
-                                         'aggerPedeLogin' => false, 'leituraDePdf' => false)
+      expect(response.parsed_body.except('oportunidades')).to eq(
+        'total' => 8, 'vence7' => 2, 'vence7EmRenovacao' => 0, 'emRenovacao' => 0,
+        'funilEscolhido' => false, 'aggerLigado' => false, 'aggerDisponivel' => true,
+        'aggerPedeLogin' => false, 'leituraDePdf' => false, 'pdfParaConferir' => 0
+      )
     end
 
     # E6 (#2899, decisão D4): a tela só mostra a leitura de PDF na conta que o Super Admin liberou.

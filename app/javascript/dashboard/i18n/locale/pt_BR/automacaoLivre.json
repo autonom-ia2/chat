@@ -364,6 +364,11 @@
       "ESPERAR_ATE_SEM_PRAZO": "Esperar até: {condicao} (sem prazo)",
       "ESPERAR_ATE_SEM_PRAZO_AS": "Esperar até: {condicao} (sem prazo, conferindo todo dia às {hora}h)",
       "SE": "Se {condicao}",
+      "PRONTAS": {
+        "NO_HORARIO": "Está no horário de atendimento",
+        "FORA_DO_HORARIO": "Está fora do horário de atendimento",
+        "DO_CLIENTE": "Quem escreveu foi o cliente"
+      },
       "CONDICAO": "{campo} {op} {valor}",
       "CONDICAO_SEM_VALOR": "{campo} {op}",
       "FALTA_CONDICAO": "falta escolher a condição",

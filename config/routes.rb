@@ -64,6 +64,11 @@ Rails.application.routes.draw do
     get '/a/:first(/:second(/:third))', to: 'public_booking/pages#short', as: :public_booking_short_page
     # Link por cliente e de gestão da reunião (#1189/#1190): sempre a página v2.
     get '/b/:code', to: 'public_booking/pages#invite', as: :public_booking_invite_page
+    # "Meus seguros" (#4145): a página que o segurado abre pelo link do WhatsApp. O segredo do link nunca vem no endereço.
+    get '/meus-seguros/:publico', to: 'meus_seguros/paginas#show', as: :meus_seguros_pagina
+    post '/meus-seguros/:publico/abrir', to: 'meus_seguros/paginas#abrir'
+    post '/meus-seguros/:publico/link_novo', to: 'meus_seguros/paginas#link_novo'
+    get '/meus-seguros/:publico/pdf/:id', to: 'meus_seguros/paginas#pdf'
     get '/l/:code', to: 'public/tracked_links#show', as: :public_tracked_link
     # Kit do desenvolvedor do link de site (CA-1.6, #1068).
     get '/l/:code/kit', to: 'public/tracked_link_kits#show', as: :public_tracked_link_kit
@@ -131,6 +136,8 @@ Rails.application.routes.draw do
           end
           # Tela inicial da caixa (#1801): o resumo do dia, só leitura.
           get 'tela_inicial/resumo', to: 'tela_inicial#resumo'
+          # Primeiros passos junto com o Guia (#4087): a empresa, a montagem, a correção e o ensaio.
+          resource :primeiros_passos, only: [:show, :create, :destroy], controller: 'primeiros_passos'
           # Trilha de onboarding (épico #485): progresso pelo estado real da conta.
           resources :onboarding_progress, only: [:index], path: 'onboarding/progress' do
             member do
@@ -263,6 +270,8 @@ Rails.application.routes.draw do
           post 'seus_posts/posts/:post_id/cuidado/comentarios/:comment_id/privado', to: 'seus_posts_cuidado#mandar_privado'
           post 'seus_posts/posts/:post_id/cuidado/mandar_de_novo', to: 'seus_posts_cuidado#mandar_de_novo'
           post 'seus_posts/posts/:post_id/cuidado/mandar_a_quem_pediu', to: 'seus_posts_cuidado#mandar_a_quem_pediu'
+          put 'seus_posts/posts/:post_id/cuidado/venda', to: 'seus_posts_cuidado#vender'
+          delete 'seus_posts/posts/:post_id/cuidado/venda', to: 'seus_posts_cuidado#parar_de_vender'
           post 'seus_posts/posts/:post_id/cuidado/agente', to: 'seus_posts_cuidado#criar_agente'
           post 'seus_posts/posts/:post_id/cuidado/agente/ensaio', to: 'seus_posts_cuidado#ensaiar_agente'
           get 'seus_posts/posts/:post_id/resumo', to: 'seus_posts_cuidado#resumo'
@@ -559,6 +568,8 @@ Rails.application.routes.draw do
               post 'ads/:ad_id/cuidado/comentarios/:comment_id/privado', to: 'meta_ads_cuidado#mandar_privado'
               post 'ads/:ad_id/cuidado/mandar_de_novo', to: 'meta_ads_cuidado#mandar_de_novo'
               post 'ads/:ad_id/cuidado/mandar_a_quem_pediu', to: 'meta_ads_cuidado#mandar_a_quem_pediu'
+              put 'ads/:ad_id/cuidado/venda', to: 'meta_ads_cuidado#vender'
+              delete 'ads/:ad_id/cuidado/venda', to: 'meta_ads_cuidado#parar_de_vender'
               post 'ads/:ad_id/cuidado/agente', to: 'meta_ads_cuidado#criar_agente'
               post 'ads/:ad_id/cuidado/agente/ensaio', to: 'meta_ads_cuidado#ensaiar_agente'
               post 'ads/:ad_id/cuidado/foto', to: 'meta_ads_cuidado#foto'
@@ -820,6 +831,7 @@ Rails.application.routes.draw do
             get 'guide/chat/:id', to: 'guide#resposta'
             post 'guide/acoes/preparar', to: 'guide#preparar_acao'
             post 'guide/acoes/executar', to: 'guide#executar_acao'
+            post 'guide/acoes/repetir', to: 'guide#repetir_acao'
             # #855 — o que o Guia fez nos últimos 5 dias, e o desfazer.
             get 'guide/execucoes', to: 'guide#execucoes'
             # #857 — arquivo anexado na conversa com o Guia.
@@ -835,6 +847,10 @@ Rails.application.routes.draw do
             # #3158 (B8b) — a revisão de conversas em lote: o andamento e "ler as que faltam".
             get 'guide/revisoes/:id', to: 'guide_revisoes#show'
             post 'guide/revisoes/:id/continuar', to: 'guide_revisoes#continuar'
+            # #4086 — a conversa por voz: abrir, dar sinal de vida e encerrar.
+            post 'guide/voz', to: 'guide_voz#create'
+            patch 'guide/voz/:id', to: 'guide_voz#update'
+            delete 'guide/voz/:id', to: 'guide_voz#destroy'
             # #933 — o que o Guia lembra: o painel "O que eu sei".
             resources :guide_memorias, only: [:index, :update, :destroy]
             # #935 — o Guia volta sozinho: as vigias ("me avisa se…") e os avisos de cada pessoa.
@@ -1086,6 +1102,11 @@ Rails.application.routes.draw do
               resources :assignments, only: [:create]
               resource :passar_para, only: [:show, :create], controller: 'passar_para'
               resource :pessoas_do_grupo, only: [:show], controller: 'pessoas_do_grupo' # #3329: marcar com @ em grupo do WhatsApp
+              # #4148: por que o agente passou a pergunta sobre o seguro, e o botão que resolve.
+              resource :seguro_com_a_equipe, only: [:show, :create], controller: 'seguro_com_a_equipe' do
+                post :clientes
+                get :arquivos
+              end
               resource :busca, only: [:show], controller: 'busca' # #3408: a lupa da conversa (buscar mensagens)
               resources :labels, only: [:create, :index]
               patch 'labels/alterar', to: 'alterar_etiquetas#update', as: :alterar_etiquetas # fork chat#2202: pôr/tirar uma a uma
@@ -1344,6 +1365,8 @@ Rails.application.routes.draw do
             # As ações em grupo da lista: os funis com as etapas, criar cards, etiquetar e apagar as pessoas marcadas.
             get :funis, to: 'funis#index'
             post :cards, to: 'cards#create'
+            # #4144 — "Criar campanha" do grupo: as pessoas viram um Público de Campanhas.
+            post :publico, to: 'publico#create'
             post :etiqueta, to: 'etiqueta#create'
             # #3062 — "Tirar etiquetas" das pessoas marcadas.
             post 'etiqueta/tirar', to: 'etiqueta#tirar'
@@ -1419,6 +1442,9 @@ Rails.application.routes.draw do
                 # campos escolhidos é o POST :pdf, com `leituraId` e `usar`.
                 post 'pdf/leitura', to: 'seguros/pdf_leituras#create'
                 get 'pdf/leitura/:leitura_id', to: 'seguros/pdf_leituras#show'
+                # #4066 — o PDF diferente do cadastro: usar o do PDF, manter, dizer que é deste seguro ou guardar a apólice nova.
+                post 'pdf/conferencia', to: 'seguros/pdf_conferencias#create'
+                delete 'pdf/conferencia', to: 'seguros/pdf_conferencias#destroy'
                 # #2899 (E6.6) — seu seguro em palavras simples: o texto e por onde ele sai, escrever, guardar e mandar.
                 get :palavras, to: 'seguros/palavras#show'
                 put :palavras, to: 'seguros/palavras#update'
@@ -1433,6 +1459,10 @@ Rails.application.routes.draw do
               end
             end
             get 'pessoas/:id/seguros', to: 'pessoas/seguros#index'
+            # #4145 — "Mandar seguros para o cliente": como está o link da página dele, mandar e cancelar.
+            get 'pessoas/:id/meus_seguros', to: 'pessoas/meus_seguros#show'
+            post 'pessoas/:id/meus_seguros', to: 'pessoas/meus_seguros#create'
+            delete 'pessoas/:id/meus_seguros', to: 'pessoas/meus_seguros#destroy'
             # #2899 (E6.5) — o seguro de outra corretora vira lembrete: os PDFs das conversas, ler, a leitura e guardar.
             get 'pessoas/:id/seguros_de_fora/arquivos', to: 'pessoas/seguros_de_fora#arquivos'
             post 'pessoas/:id/seguros_de_fora/leitura', to: 'pessoas/seguros_de_fora#ler'

@@ -105,6 +105,9 @@ class Autonomia::Automacao::AcoesDoMotor < Autonomia::Guide::Acoes
     { ::Crm::IdempotentRequests::IDEMPOTENCY_HEADER => "automacao:#{@execucao.id}:#{pedido}" }
   end
 
+  # O passo grava o que a pessoa montou na automação, do jeito que está.
+  def pela_ficha? = false
+
   def trilha
     { 'automacao_id' => @execucao.automacao_id, 'execucao_id' => @execucao.id }
   end

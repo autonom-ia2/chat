@@ -57,6 +57,9 @@ class Autonomia::ExclusaoDaConta # rubocop:disable Metrics/ClassLength
     ['Crm::MetaAdsCommentAction', :por_conta],
     ['Crm::MetaAdsCommentPerson', :por_conta],
     ['Crm::MetaAdsCommentPath', :por_conta],
+    # Vender na conversa (#4010): o WhatsApp que a pessoa deixou, e o de quem da equipe quer ser avisado.
+    ['Crm::MetaAdsCommentSale', :por_conta],
+    ['Crm::MetaAdsSaleAlert', :por_conta],
     ['Crm::MetaAdsCommentDraft', :por_conta],
     ['Crm::MetaAdsPostReading', :por_conta],
     ['Crm::MemoriaChave', :por_conta],
@@ -69,6 +72,8 @@ class Autonomia::ExclusaoDaConta # rubocop:disable Metrics/ClassLength
     ['Crm::Meeting', :por_conta],
     ['Crm::FollowUp', :por_conta],
     ['Crm::FollowUpSeries', :por_conta],
+    # A voz do Guia (#4086) sai antes do uso de IA: a que se encerra durante a exclusão ainda grava o custo.
+    ['Autonomia::Guide::SessaoDeVoz', :por_conta],
     ['Crm::AiUsageEvent', :por_conta],
     ['Crm::MetaConversionEvent', :por_conta],
     ['Crm::GoogleConversionEvent', :por_conta],
@@ -167,6 +172,8 @@ class Autonomia::ExclusaoDaConta # rubocop:disable Metrics/ClassLength
     ['Carteira::RenovacaoConfig', :por_conta],
     # #4030: o cliente que confirmou quem é pelo número. Sai em cascata com o vínculo do número (contact_inboxes).
     ['Carteira::Confirmacao', :por_conta],
+    # #4145: os links de "Meus seguros". Saem em cascata com a pessoa.
+    ['Carteira::LinkDosSeguros', :por_conta],
     # CPF e CNPJ (#1240, R1): o documento sai em cascata com a pessoa e com a empresa. O da pessoa já saiu no pré-apagar
     # dos contatos; o da empresa ainda está aqui, porque as empresas só saem depois do commit, e barraria o DELETE da conta.
     ['Relacionamentos::Documento', :por_conta],

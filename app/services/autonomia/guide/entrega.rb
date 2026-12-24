@@ -1,6 +1,6 @@
 # Leva o aviso do Guia a quem deve recebê-lo (#935).
 #
-# - Só administradores (ou os da `para_quem` da vigia que forem administradores). Agente comum: nada.
+# - Só administradores (ou os da `para_quem` da vigia que forem administradores; se nenhum for, o dono). Agente comum: nada.
 # - Um aviso por pessoa por pulso, juntando tudo o que cruzou: dez vigias juntas são um aviso só.
 # - A `chave` é única: o mesmo aviso nunca nasce duas vezes.
 # - Orçamento: 3 avisos por pessoa por dia. O excedente fica `adiado` e sai num resumo no dia seguinte.
@@ -12,6 +12,9 @@ class Autonomia::Guide::Entrega
   # O resumo do dia é como o que o orçamento segurou chega: ele não conta no orçamento, senão ficaria adiado também e os
   # avisos que ele resume se perderiam (#3793).
   RESUMO = 'resumo:'.freeze
+  # A vigia que mudou de dono ou foi desligada também não espera: o resumo só leva a primeira linha de cada aviso, e a
+  # pessoa seguiria contando com uma vigia desligada (#4081). Sai uma vez por troca.
+  PASSOU = 'passou:'.freeze
   EVENTO = 'guide.aviso.created'.freeze
   AVISO = Autonomia::Guide::Aviso
 
@@ -30,20 +33,41 @@ class Autonomia::Guide::Entrega
     end
   end
 
-  # A vigia de quem perdeu o administrador foi pausada: os outros administradores ficam sabendo.
-  def pausada!(vigia)
-    administradores.where.not(id: vigia.criado_por_id).find_each do |user|
-      entregar(user, chave: "pausada:#{user.id}:#{vigia.id}:#{vigia.updated_at.to_i}", gravidade: 'agir',
-                     sinal: { 'vigia_id' => vigia.id }, texto: @texto.pausada(vigia))
-    end
+  # As vigias de quem deixou de ser administrador passaram para `user` (`ficam`) ou foram desligadas (`saem`): um aviso só
+  # (#4081). A `chave` leva o `updated_at` de cada uma, que muda na troca de dono: a mesma troca avisa uma vez, e uma troca
+  # futura avisa de novo.
+  def passou!(user, ficam, saem)
+    vigias = ficam + saem
+    marca = Digest::SHA256.hexdigest(vigias.map { |vigia| "#{vigia.id}@#{vigia.updated_at.to_f}" }.sort.join(','))
+    entregar(user, chave: "#{PASSOU}#{user.id}:#{marca}", gravidade: 'agir', sinal: { 'vigias' => vigias.map(&:id) },
+                   texto: @texto.passou(ficam, saem))
   end
 
-  # O WhatsApp API (sessão auxiliar do WhatsApp Híbrido, chat#1067) caiu: urgente, para todos os administradores.
+  # A caixa do Facebook, do Instagram ou do TikTok perdeu a conexão (#4130): urgente. `vigia` é a "Conexão caída":
+  # diz a quem vai (sem nenhum administrador nela, vão todos), e o número dela no sinal é o que o Guia desliga quando a pessoa
+  # pede. A falha com uma pessoa não tira o aviso das outras. A `chave` leva o instante da queda: a nova tentativa só completa o
+  # que faltou a cada um. Devolve true quando todos já têm o deles.
+  def canal_caiu!(inbox, canal, vigia, caiu_em)
+    texto = @texto.canal_caiu(inbox, canal)
+    entregues = (administradores.where(id: vigia.para_quem).presence || administradores).map do |user|
+      completar(user, chave: "canal_caiu:#{user.id}:#{inbox.id}:#{caiu_em}", gravidade: AVISO::URGENTE,
+                      sinal: { 'inbox_id' => inbox.id, 'vigia_id' => vigia.id }, texto: texto)
+    rescue StandardError => e
+      Rails.logger.error("[autonomia][guide][entrega] canal_caiu inbox=#{inbox.id} user=#{user.id}: #{e.class}")
+      false
+    end
+    entregues.any? && entregues.all?
+  end
+
+  # O WhatsApp API (sessão auxiliar do WhatsApp Híbrido, chat#1067) caiu, para todos os administradores.
   # `chave` leva o instante da queda: uma queda é um aviso só, mesmo com vários eventos do motor.
-  def whatsapp_api_caiu!(inbox, caiu_em)
+  # `parou` (#4130): `respostas`, `ligacoes` e `leitura`, juntos por `_e_`, ou `sem_oficial`. Sem ligação perdida, não chama
+  # ninguém: a caixa segue atendendo pelo oficial.
+  def whatsapp_api_caiu!(inbox, caiu_em, parou)
+    gravidade = parou == 'sem_oficial' || parou.include?('ligacoes') ? AVISO::URGENTE : 'agir'
     administradores.find_each do |user|
-      entregar(user, chave: "whatsapp_api:#{user.id}:#{inbox.id}:#{caiu_em.to_i}", gravidade: AVISO::URGENTE,
-                     sinal: { 'inbox_id' => inbox.id }, texto: @texto.whatsapp_api_caiu(inbox))
+      entregar(user, chave: "whatsapp_api:#{user.id}:#{inbox.id}:#{caiu_em.to_i}", gravidade: gravidade,
+                     sinal: { 'inbox_id' => inbox.id }, texto: @texto.whatsapp_api_caiu(inbox, parou))
     end
   end
 
@@ -140,8 +164,8 @@ class Autonomia::Guide::Entrega
   def por_pessoa(sinais)
     admins = administradores.to_a
     sinais.each_with_object(Hash.new { |hash, chave| hash[chave] = [] }) do |sinal, grupos|
-      para_quem = Array(sinal[:vigia].para_quem)
-      admins.each { |user| grupos[user] << sinal if para_quem.empty? || para_quem.include?(user.id) }
+      recebem = sinal[:vigia].quem_recebe(admins.map(&:id))
+      admins.each { |user| grupos[user] << sinal if recebem.include?(user.id) }
     end
   end
 
@@ -153,10 +177,20 @@ class Autonomia::Guide::Entrega
     { 'vigia_id' => sinal[:vigia].id, 'valor' => sinal[:valor], 'media' => sinal[:media], 'item_id' => sinal[:item_id] }.compact
   end
 
+  # Entrega, ou termina a entrega que parou no meio: o aviso já gravado não se repete, só ganha o que faltou (#4130).
+  def completar(user, chave:, **dados)
+    aviso = AVISO.find_by(chave: chave)
+    return entregar(user, chave: chave, **dados).present? if aviso.nil?
+
+    na_conversa!(aviso) if aviso.turno.nil?
+    notificar!(aviso) if aviso.notifications.none?
+    true
+  end
+
   # nil quando o aviso já existia (a chave é única).
   def entregar(user, chave:, gravidade:, sinal:, texto:)
     urgente = gravidade == AVISO::URGENTE
-    no_orcamento = !urgente && !chave.start_with?(RESUMO)
+    no_orcamento = !urgente && !chave.start_with?(RESUMO, PASSOU)
     estado = no_orcamento && entregues_hoje(user) >= ORCAMENTO_DIARIO ? AVISO::ADIADO : AVISO::NOVO
     aviso = AVISO.create!(account: @account, user: user, chave: chave, estado: estado, gravidade: gravidade, sinal: sinal,
                           texto: texto, created_at: @agora)
@@ -175,12 +209,13 @@ class Autonomia::Guide::Entrega
          .where.not('chave LIKE ?', "#{RESUMO}%").count
   end
 
-  # O aviso entra na conversa mais recente da pessoa com o Guia; sem nenhuma, abre uma.
+  # O aviso entra na conversa mais recente da pessoa com o Guia; sem nenhuma, abre uma. O turno só fica gravado se o aviso
+  # souber dele: solto, a nova tentativa (`completar`) punha outro igual na conversa.
   def na_conversa!(aviso)
     conversa = Autonomia::Guide::Conversa.de(@account, aviso.user).recentes.first ||
                Autonomia::Guide::Conversa.create!(account: @account, user: aviso.user,
                                                   titulo: Autonomia::Guide::Conversa.titulo_para(aviso.texto))
-    aviso.update!(turno: Autonomia::Guide::Turno.do_aviso(conversa, aviso))
+    aviso.transaction { aviso.update!(turno: Autonomia::Guide::Turno.do_aviso(conversa, aviso)) }
     ActionCableBroadcastJob.perform_later([aviso.user.pubsub_token], EVENTO,
                                           { account_id: @account.id, id: aviso.id, gravidade: aviso.gravidade })
   end

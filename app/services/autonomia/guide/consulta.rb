@@ -59,16 +59,17 @@ class Autonomia::Guide::Consulta
   # `teto` é o orçamento DESTA chamada. Ele é do chamador porque a saída de uma
   # ferramenta tem um limite próprio (`Tools::Bound::MAX_OUTPUT_CHARS`), e
   # estourar esse limite corta JSON no meio.
-  def ler(recurso, parametros = {}, filtros = {}, campos: nil, teto: TETO_PADRAO)
-    caminho = montar_caminho(recurso, parametros)
-    recusa = parametros_recusados(recurso, parametros, filtros)
-    raise Recusada, recusa if recusa
-
-    resposta = requisitar(caminho, filtros, sobras(recurso, parametros))
-
+  #
+  # `trecho`: o item e a parte de um texto comprido (`TextosLongos`).
+  def ler(recurso, parametros = {}, filtros = {}, campos: nil, teto: TETO_PADRAO, trecho: {}) # rubocop:disable Metrics/ParameterLists
+    recurso, caminho, enviados = entender(recurso, parametros, filtros)
+    resposta = requisitar(caminho, {}, enviados)
     return indisponivel(recurso, resposta.codigo) unless resposta.codigo.to_i == 200
 
-    ::Autonomia::Guide::Resumo.new(corpo: resposta.corpo, campos: campos, teto: teto).texto
+    resumir = ->(corpo) { ::Autonomia::Guide::Resumo.new(corpo: corpo, campos: campos, teto: teto, trecho: trecho, filtros: enviados) }
+    return resumir.call(resposta.corpo).texto unless outras_paginas?(recurso, enviados, campos, trecho)
+
+    com_as_paginas_seguintes(resposta.corpo, caminho, enviados, resumir, trecho)
   rescue Recusada => e
     e.message
   rescue StandardError => e
@@ -111,6 +112,31 @@ class Autonomia::Guide::Consulta
 
   private
 
+  # -> [recurso, caminho, o que vai como filtro], ou `Recusada` com a frase que o modelo lê.
+  def entender(recurso, parametros, filtros)
+    pedida = ::Autonomia::Guide::LeituraPedida.new(recurso, parametros, catalogo: catalogo)
+    caminho = montar_caminho(pedida.recurso, pedida.parametros, parecidas: pedida.parecidas)
+    recusa = parametros_recusados(pedida.recurso, pedida.parametros, filtros)
+    raise Recusada, recusa if recusa
+
+    [pedida.recurso, caminho, sobras(pedida.recurso, pedida.parametros).merge(filtros_enviados(filtros))]
+  end
+
+  # Quem disse os campos ou o item, e não disse a página, quer a lista toda ou o item onde ele estiver. Leitura sem lista
+  # conhecida de parâmetros pode ter página: a que não tem devolve os mesmos itens, e para ali.
+  def outras_paginas?(recurso, enviados, campos, trecho)
+    return false if (campos.blank? && trecho[:item].blank?) || enviados.key?('page')
+
+    aceitos = ::Autonomia::Guide::Formatos.leituras.dig(recurso, 'parametros')
+    aceitos.nil? || aceitos.include?('page')
+  end
+
+  # As páginas seguintes vêm na mesma leitura, enquanto couberem. Com `item`, só até a página em que ele está.
+  def com_as_paginas_seguintes(corpo, caminho, enviados, resumir, trecho)
+    ::Autonomia::Guide::PaginasSeguintes.new(corpo: corpo, filtros: enviados, resumir: resumir, item: trecho[:item])
+                                        .texto { |pagina| requisitar(caminho, {}, enviados.merge('page' => pagina.to_s)) }
+  end
+
   # Isto vira texto que o modelo repassa para a pessoa, então não pode ser um
   # número de status HTTP. 404 e 403 aqui quase sempre significam a mesma coisa
   # para quem está perguntando: o recurso não está ligado nesta conta, ou o
@@ -135,9 +161,9 @@ class Autonomia::Guide::Consulta
 
   # O caminho é sempre montado com o id DESTA conta, e cada `:id` vira um
   # segmento escapado — valor vindo do modelo nunca entra como pedaço de rota.
-  def montar_caminho(recurso, parametros)
+  def montar_caminho(recurso, parametros, parecidas: [])
     limpo = recurso.to_s.strip.delete_prefix('/')
-    raise Recusada, 'Não sei consultar isso.' unless catalogo.include?(limpo)
+    raise Recusada, nao_sei(parecidas) unless catalogo.include?(limpo)
 
     valores = (parametros || {}).transform_keys(&:to_s)
     segmentos = limpo.split('/').map do |segmento|
@@ -153,12 +179,19 @@ class Autonomia::Guide::Consulta
     ::Autonomia::Guide::Rotas.caminho(@account.id, segmentos)
   end
 
+  def nao_sei(parecidas)
+    ['Não sei consultar isso.', ("O que existe parecido: #{parecidas.join(', ')}." if parecidas.any?)].compact.join(' ')
+  end
+
   # A chamada sai com o token do próprio usuário: é o mecanismo oficial da API e
   # é o que garante que a resposta seja exatamente a que ele receberia na tela.
   # O token nunca é registrado em log.
+  # A conversa entra e sai pelo número da tela (`NumeroDaConversa`, #4082).
   def requisitar(caminho, filtros, sobras)
-    ::Autonomia::Guide::ChamadaInterna.new(user: @user)
-                                      .chamar(:get, caminho, filtros: sobras.merge(filtros_enviados(filtros)))
+    numero = ::Autonomia::Guide::NumeroDaConversa.new(@account)
+    enviados = numero.no_pedido(caminho, sobras.merge(filtros_enviados(filtros)))
+    ::Autonomia::Guide::ChamadaInterna.new(user: @user).chamar(:get, caminho, filtros: enviados)
+                                      .tap { |resposta| resposta.corpo = numero.na_leitura(caminho, resposta.corpo) }
   end
 
   def filtros_enviados(filtros)
@@ -168,12 +201,17 @@ class Autonomia::Guide::Consulta
   # O parâmetro que não preenche um `:` do caminho segue como filtro da leitura,
   # do jeito que o painel manda: o kanban lê `?pipeline_id=`. Antes ele era
   # jogado fora calado (#593) — o Guia pediu o kanban do funil 10, recebeu o do
-  # funil 8, e não tinha como saber. Só valor simples; o caminho continua
-  # sendo montado com o id desta conta.
+  # funil 8, e não tinha como saber. Só valor simples ou lista deles (duas
+  # etiquetas); o caminho continua sendo montado com o id desta conta.
   def sobras(recurso, parametros)
-    (parametros || {}).transform_keys(&:to_s).except(*do_caminho(recurso))
-                      .select { |_chave, valor| valor.is_a?(String) || valor.is_a?(Integer) }
-                      .transform_values(&:to_s)
+    (parametros || {}).transform_keys(&:to_s).except(*do_caminho(recurso)).select { |_chave, valor| vai_como_filtro?(valor) }
+                      .transform_values { |valor| valor.is_a?(Array) ? valor.map(&:to_s) : valor.to_s }
+  end
+
+  # Lista vazia não é filtro: a plataforma a leria como "nenhuma etiqueta serve" e não traria nada.
+  def vai_como_filtro?(valor)
+    valores = valor.is_a?(Array) ? valor : [valor]
+    valores.any? && valores.all? { |um| um.is_a?(String) || um.is_a?(Integer) }
   end
 
   def do_caminho(recurso)

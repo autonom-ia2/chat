@@ -103,10 +103,11 @@ defineExpose({ open, close });
     <dialog
       ref="dialog"
       aria-labelledby="tracked-link-create-title"
-      class="w-[min(60rem,calc(100vw-2rem))] max-h-[92vh] p-0 overflow-y-auto rounded-2xl border border-n-weak bg-n-solid-1 text-n-slate-12 shadow-xl backdrop:bg-modal-backdrop-light backdrop:backdrop-blur-[4px] dark:backdrop:bg-modal-backdrop-dark"
+      class="end-[var(--guia-ao-lado,0px)] bottom-[var(--guia-embaixo,0px)] w-[min(60rem,calc(100vw-var(--guia-ao-lado,0px)-2rem))] max-h-[calc(92vh-var(--guia-embaixo,0px))] p-0 overflow-y-auto rounded-2xl border border-n-weak bg-n-solid-1 text-n-slate-12 shadow-xl backdrop:bg-modal-backdrop-light backdrop:backdrop-blur-[4px] dark:backdrop:bg-modal-backdrop-dark"
       @cancel="cancel"
     >
-      <form @submit.prevent="create">
+      <!-- #4084: a prévia vai para o lado pela largura da janela, não da tela: com o Guia ao lado, sobra menos. -->
+      <form class="[container-type:inline-size]" @submit.prevent="create">
         <header
           class="flex items-center justify-between gap-4 px-7 py-5 border-b border-n-weak"
         >
@@ -131,7 +132,9 @@ defineExpose({ open, close });
             @click="close"
           />
         </header>
-        <div class="grid md:grid-cols-[minmax(0,1fr)_22rem]">
+        <div
+          class="grid [@container(min-width:44rem)]:grid-cols-[minmax(0,1fr)_22rem]"
+        >
           <div class="flex flex-col gap-6 p-7 min-w-0">
             <fieldset class="m-0 min-w-0 border-0 p-0">
               <legend class="mb-3 p-0 text-base font-semibold">
@@ -257,11 +260,11 @@ defineExpose({ open, close });
               {{ error }}
             </p>
           </div>
-          <!-- The website preview is illustrative and tall: below md it would push
+          <!-- The website preview is illustrative and tall: in a narrow dialog it would push
                the Create button off screen, so phones skip it. QR stays as before. -->
           <aside
-            class="p-7 bg-n-slate-2 md:border-s border-n-weak"
-            :class="{ 'hidden md:block': isWebsite }"
+            class="p-7 bg-n-slate-2 [@container(min-width:44rem)]:border-s border-n-weak"
+            :class="{ 'hidden [@container(min-width:44rem)]:block': isWebsite }"
           >
             <p class="m-0 text-xs font-medium tracking-wide text-n-slate-11">
               {{ t(`${NS}.PREVIEW`) }}

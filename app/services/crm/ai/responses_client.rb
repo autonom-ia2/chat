@@ -5,6 +5,7 @@ module Crm
   module Ai
     class ResponsesClient
       include LacoComLeitura
+      include AoVivo
 
       # `status`: o HTTP da resposta, quando houve resposta. `passageira?`: a falha que pode passar sozinha, depois das
       # novas tentativas daqui (rede, tempo esgotado, 408, 429 e 5xx); quem chama decide se tenta de novo mais tarde
@@ -136,6 +137,11 @@ module Crm
       #
       # `leitura:` (#3225) é a leitura da mensagem que o cliente manda no meio do turno (`Operate::LeituraNoTurno`): com
       # ela, o laço é o do `LacoComLeitura`. Sem ela (o padrão), o laço é o de sempre (`laco_de_ferramentas`).
+      #
+      # `ouvinte:` (#4083) recebe a resposta enquanto o modelo escreve (`AoVivo`). Sem ele, a ida é a de sempre.
+      #
+      # `primeira_ferramenta:` (#4148) é o nome da função que o modelo chama na primeira ida; nas outras ele escolhe. Sem ela, o
+      # corpo é o de sempre.
       def create_with_tool_executor(leitura: nil, **, &)
         return laco_com_leitura(novo_laco(leitura: leitura, **), &) if leitura
 
@@ -188,7 +194,8 @@ module Crm
 
       # O laço de sempre (sem a leitura do meio do turno).
       def laco_de_ferramentas(model:, instructions:, input:, schema:, reasoning_effort: 'low', tools: nil,
-                              timeout: REQUEST_TIMEOUT, max_rodadas: 1, max_segundos: MAX_SEGUNDOS_DE_FERRAMENTA)
+                              timeout: REQUEST_TIMEOUT, max_rodadas: 1, max_segundos: MAX_SEGUNDOS_DE_FERRAMENTA, ouvinte: nil,
+                              primeira_ferramenta: nil)
         unless block_given? && tools.present?
           return create(model: model, instructions: instructions, input: input, schema: schema,
                         reasoning_effort: reasoning_effort, tools: tools, timeout: timeout)
@@ -198,13 +205,13 @@ module Crm
         usadas = []
         comeco = Process.clock_gettime(Process::CLOCK_MONOTONIC)
 
-        max_rodadas.to_i.clamp(1, MAX_RODADAS_DE_FERRAMENTA).times do
+        max_rodadas.to_i.clamp(1, MAX_RODADAS_DE_FERRAMENTA).times do |vez|
           break if tempo_esgotado?(comeco, max_segundos)
 
-          payload, started_at = rodada(model, instructions, conversa, schema, reasoning_effort, tools, timeout)
+          payload, started_at = rodada(model, instructions, conversa, schema, reasoning_effort, tools, timeout, ouvinte,
+                                       (primeira_ferramenta if vez.zero?))
           usadas |= tools_used(payload)
-          log_call(model, tools, usadas, started_at)
-          record_usage(payload['usage'], model, reasoning_effort, started_at)
+          registrar_rodada(payload, model, tools, usadas, reasoning_effort, started_at)
 
           calls = function_calls(payload)
           return respondido(payload, model, tools, started_at, reasoning_effort, usadas) if calls.empty?
@@ -215,7 +222,7 @@ module Crm
         # Acabaram as rodadas (ou o tempo) e ele ainda queria chamar. A última
         # ida vai SEM ferramenta: ou ele responde com o que já leu, ou diz que
         # não conseguiu — nunca fica girando.
-        fechamento(model, instructions, conversa, schema, reasoning_effort, tools, timeout, usadas)
+        fechamento(model, instructions, conversa, schema, reasoning_effort, tools, timeout, usadas, ouvinte)
       end
 
       # O laço já gastou o orçamento de tempo? Medido em relógio monotônico, que
@@ -225,12 +232,19 @@ module Crm
       end
 
       # UMA ida ao modelo com as ferramentas na mesa. -> [payload, started_at].
-      def rodada(model, instructions, conversa, schema, reasoning_effort, tools, timeout)
+      def rodada(model, instructions, conversa, schema, reasoning_effort, tools, timeout, ouvinte = nil, ferramenta = nil)
         started_at = Process.clock_gettime(Process::CLOCK_MONOTONIC)
-        body = base_body(model, instructions, conversa, schema, reasoning_effort, tools).merge(store: false)
-        response = post_responses(body, timeout: timeout, operation: 'responses.create', started_at: started_at)
+        body = base_body(model, instructions, conversa, schema, reasoning_effort, tools).merge(store: false, **escolha_de(ferramenta))
+        response = ida(body, ouvinte: ouvinte, timeout: timeout, operation: 'responses.create', started_at: started_at)
         [parse_raw(response, operation: 'responses.create', model: model, started_at: started_at), started_at]
       end
+
+      def registrar_rodada(payload, model, tools, usadas, reasoning_effort, started_at)
+        log_call(model, tools, usadas, started_at)
+        record_usage(payload['usage'], model, reasoning_effort, started_at)
+      end
+
+      def escolha_de(ferramenta) = ferramenta ? { tool_choice: { type: 'function', name: ferramenta } } : {}
 
       # O modelo parou de pedir ferramenta e respondeu: é esta a resposta. O consumo desta ida o laço já gravou
       # (#1656): gravar de novo aqui dobrava a rodada final no Gasto com IA.
@@ -242,11 +256,11 @@ module Crm
       end
 
       # A ida final, sem ferramenta no corpo: o modelo responde com o que já tem.
-      def fechamento(model, instructions, conversa, schema, reasoning_effort, tools, timeout, usadas)
+      def fechamento(model, instructions, conversa, schema, reasoning_effort, tools, timeout, usadas, ouvinte = nil)
         started_at = Process.clock_gettime(Process::CLOCK_MONOTONIC)
         body = base_body(model, instructions, conversa, schema, reasoning_effort, nil).merge(store: false)
-        response = post_responses(body, timeout: timeout, operation: 'responses.create.tool_result',
-                                        started_at: started_at)
+        response = ida(body, ouvinte: ouvinte, timeout: timeout, operation: 'responses.create.tool_result',
+                             started_at: started_at)
         resultado = parse_response(response, model: model, requested_tools: tools,
                                              started_at: started_at, reasoning_effort: reasoning_effort)
         resultado[:tools_used] = (Array(resultado[:tools_used]) + usadas).uniq

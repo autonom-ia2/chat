@@ -5,6 +5,7 @@ RSpec.describe Carteira::SegurosParaOAgente, :aggregate_failures do
   let(:account) { conta_com_carteira }
   let(:pessoa) { create(:contact, account: account, name: 'Nome Da Ficha') }
   let(:cpf) { '10020030088' }
+  let(:dele) { Carteira::Apolice.where(account_id: account.id, dono_documento: cpf) }
   let(:hoje) { Carteira::Selo.hoje(account) }
 
   def seguro(numero, **campos)
@@ -12,7 +13,7 @@ RSpec.describe Carteira::SegurosParaOAgente, :aggregate_failures do
   end
 
   def seguros
-    described_class.new(account, cpf).call[:seguros]
+    described_class.new(account, dele).call[:seguros]
   end
 
   it 'traz os dados do seguro, sem o CPF, os dados pessoais nem o nome da ficha' do
@@ -22,13 +23,13 @@ RSpec.describe Carteira::SegurosParaOAgente, :aggregate_failures do
     expect(seguros).to eq([{ seguro: 1, tipo: 'auto', seguradora: 'Seguradora Exemplo', numero_da_apolice: 'EX-1',
                              o_que_esta_segurado: 'Carro Exemplo',
                              comeca: (hoje - 10).iso8601, termina: (hoje + 30).iso8601, situacao: 'valendo hoje', dias_para_terminar: 30,
-                             preco_total_em_reais: 1250.5, coberturas: described_class::SEM_COBERTURAS }])
+                             preco_total_em_reais: 1250.5, pagamento: described_class::SEM_PARCELAS, coberturas: described_class::SEM_COBERTURAS }])
   end
 
   it 'a placa não vai na descrição do bem, e a que o cliente mandou aponta o seguro dela' do
     seguro('EX-1', bem: 'Carro Exemplo 2022 Placa: ABC1D23', placa: 'ABC1D23', fim_vigencia: hoje + 10)
     seguro('EX-2', bem: 'Carro Exemplo 2022 DEF4G56', fim_vigencia: hoje + 20)
-    dos_dois = ->(placa) { described_class.new(account, cpf, placa: placa).call[:seguros].pluck(:o_que_esta_segurado, :placa) }
+    dos_dois = ->(placa) { described_class.new(account, dele, placa: placa).call[:seguros].pluck(:o_que_esta_segurado, :placa) }
 
     expect(dos_dois.call('def-4g56')).to eq([['Carro Exemplo 2022', nil], ['Carro Exemplo 2022', described_class::E_A_DELE]])
     expect(dos_dois.call('AAA1B23')).to eq([['Carro Exemplo 2022', nil]] * 2)
@@ -75,7 +76,7 @@ RSpec.describe Carteira::SegurosParaOAgente, :aggregate_failures do
     end
 
     def do_agente(**opcoes)
-      described_class.new(account, cpf, **opcoes).call[:seguros].pluck(:numero_da_apolice, :coberturas).to_h
+      described_class.new(account, dele, **opcoes).call[:seguros].pluck(:numero_da_apolice, :coberturas).to_h
     end
 
     it 'vão no único seguro que vale, numa linha cada, e o vencido fica sem' do
@@ -102,6 +103,8 @@ RSpec.describe Carteira::SegurosParaOAgente, :aggregate_failures do
       apolice = com_coberturas(seguro('VALE')) && Carteira::Apolice.find_by!(numero: 'VALE')
       apolice.update!(coberturas_do_pdf: 0)
       expect(do_agente['VALE']).to eq(described_class::SEM_COBERTURAS)
+      allow(Carteira::Coberturas).to receive(:liberada?).and_return(true)
+      expect { do_agente }.to have_enqueued_job(Carteira::LerCoberturasJob)
 
       longa = Array.new(60) { |n| { 'nome' => "#{n} #{'x' * 150}", 'contratada' => true } }
       apolice.update!(coberturas_do_pdf: apolice.pdf.blob_id, coberturas: { 'linhas' => longa })
@@ -113,6 +116,31 @@ RSpec.describe Carteira::SegurosParaOAgente, :aggregate_failures do
       guardar_pdf_na(seguro('VALE'))
 
       expect { do_agente }.to have_enqueued_job(Carteira::LerCoberturasJob).on_queue('leituras_agora')
+    end
+
+    it 'enquanto lê, só diz que já responde a quem perguntou de cobertura, onde consegue voltar e uma vez por leitura' do
+      allow(Carteira::Coberturas).to receive(:liberada?).and_return(true)
+      apolice = seguro('VALE')
+      guardar_pdf_na(apolice)
+      conversa = create(:conversation, account: account)
+      ver = ->(**opcoes) { described_class.new(account, dele, **opcoes).tap(&:call) }
+      texto = ->(**opcoes) { described_class.new(account, dele, **opcoes).call[:seguros].sole[:coberturas] }
+
+      expect(texto.call(perguntou: ['cobertura'], conversa: conversa)).to eq(described_class::LENDO)
+      expect(ver.call(perguntou: ['cobertura'], conversa: conversa).lendo).to eq('cobertura' => apolice)
+      expect(texto.call(conversa: conversa)).to eq(described_class::A_LER)
+      expect(ver.call(conversa: conversa).lendo).to be_empty
+      expect(texto.call(perguntou: ['cobertura'])).to eq(described_class::SEM_COBERTURAS)
+
+      evento = Autonomia::Agents::Tools::EventoDaCobertura
+      create(:message, account: account, conversation: conversa, message_type: :outgoing,
+                       content_attributes: { evento::CHAVE => evento.do_pedido(apolice.reload).marca })
+      expect(texto.call(perguntou: ['cobertura'], conversa: conversa)).to eq(described_class::SEM_COBERTURAS)
+
+      [[], [{ 'nome' => 'Vidros', 'contratada' => true }]].each do |linhas|
+        apolice.update!(coberturas: { 'linhas' => linhas })
+        expect(ver.call(perguntou: ['cobertura'], conversa: conversa)).to have_attributes(lendo: {}, lidas: { 'cobertura' => apolice })
+      end
     end
 
     it 'na lista que não cabe, o telefone da assistência vem primeiro, mesmo sendo a última linha da apólice' do
@@ -127,9 +155,13 @@ RSpec.describe Carteira::SegurosParaOAgente, :aggregate_failures do
 
     it 'a leitura incompleta avisa, e a resposta inteira cabe no teto da ferramenta' do
       longa = Array.new(60) { |n| lidas.first.merge('nome' => "Vidro #{n}") }
-      com_coberturas(seguro('VALE', bem: 'Carro Exemplo de Nome Comprido 1.0 Flex 2024'), longa, 'incompleta' => true)
+      parcelas = Array.new(Carteira::Coberturas::Pagamento::MAXIMO) do |n|
+        { 'vencimento' => (hoje + n.months).iso8601, 'valor_centavos' => 124_000 + n }
+      end
+      pagamento = { 'quantidade' => 24, 'forma' => 'Débito em conta corrente', 'parcelas' => parcelas, 'incompleta' => true }
+      com_coberturas(seguro('VALE', bem: 'Carro Exemplo de Nome Comprido 1.0 Flex 2024'), longa, 'incompleta' => true, 'pagamento' => pagamento)
       11.times { |n| seguro("EX-2026-00000#{n}", inicio_vigencia: hoje + 5, bem: 'Carro Exemplo de Nome Comprido 1.0 Flex 2024') }
-      resposta = described_class.new(account, cpf, seguro: '1').call
+      resposta = described_class.new(account, dele, seguro: '1').call
       orientacao = Autonomia::Agents::Tools::Native::SegurosDoCliente::ORIENTACOES[:seguros]
 
       expect(resposta[:seguros].first[:coberturas].last).to eq(described_class::HA_MAIS_COBERTURAS)
@@ -137,16 +169,116 @@ RSpec.describe Carteira::SegurosParaOAgente, :aggregate_failures do
         .to be < Autonomia::Agents::Tools::Bound::MAX_OUTPUT_CHARS
 
       Carteira::Apolice.find_each { |a| a.update!(bem: "#{'Carro Exemplo de Nome Comprido ' * 5}ABC1D23", ramo_original: 'Automóvel Individual' * 2) }
-      resposta = described_class.new(account, cpf, seguro: '1', placa: 'ABC1D23').call
+      resposta = described_class.new(account, dele, seguro: '1', placa: 'ABC1D23').call
       expect(resposta[:seguros].size).to eq(described_class::MAXIMO)
-      expect({ situacao: 'seguros', orientacao: orientacao, hoje: hoje, **resposta }.to_json.length)
+      telefones = Array.new(Carteira::AssistenciaPelaPlaca::TELEFONES) { |n| "#{n}#{'x' * 49}: 0800 000 0004 / 4004-000#{n}" }
+      assistencia = { seguradora: 'Seguradora Exemplo de Nome Comprido', telefones: telefones }
+      pdf = format(Autonomia::Agents::Tools::Native::SegurosDoCliente::PDF_VAI_JUNTO, bem: " (#{'Carro Exemplo de Nome Comprido ' * 5})")
+      expect({ situacao: 'seguros', orientacao: orientacao, hoje: hoje, **resposta, atencao: Carteira::FichaDoNumero::OUTRO_A_CONFERIR,
+               assistencia: assistencia, pdf: pdf }.to_json.length)
         .to be < Autonomia::Agents::Tools::Bound::MAX_OUTPUT_CHARS
+    end
+  end
+
+  # #4146
+  describe 'o pagamento' do
+    def com_pagamento(apolice, pagamento)
+      guardar_pdf_na(apolice)
+      apolice.update!(coberturas: { 'linhas' => [], 'pagamento' => pagamento }.compact, coberturas_do_pdf: apolice.pdf.blob_id)
+      apolice
+    end
+
+    def do_agente(**opcoes) = described_class.new(account, dele, **opcoes).call[:seguros].to_h { |um| um.values_at(:numero_da_apolice, :pagamento) }
+
+    it 'diz as parcelas, a próxima e a forma, só do seguro de que ele fala, sem o corretor' do
+      parcelas = [{ 'vencimento' => (hoje - 1).iso8601, 'valor_centavos' => 126_050 }, { 'vencimento' => hoje.iso8601, 'valor_centavos' => 24_000 }]
+      com_pagamento(seguro('VALE'), { 'quantidade' => 2, 'forma' => 'Pix', 'parcelas' => parcelas, 'corretor' => { 'nome' => 'Corretora Amostra' } })
+      esperado = { quantas: 2, forma: 'Pix', proxima: "#{hoje.iso8601}: R$ 240,00",
+                   parcelas: ["#{(hoje - 1).iso8601}: R$ 1.260,50", "#{hoje.iso8601}: R$ 240,00"] }
+      expect(do_agente).to eq('VALE' => esperado)
+
+      uma = [{ 'vencimento' => hoje.iso8601, 'valor_centavos' => 24_590 }]
+      com_pagamento(seguro('OUTRO'), { 'quantidade' => 10, 'parcelas' => uma, 'incompleta' => true })
+      expect(do_agente).to eq('VALE' => nil, 'OUTRO' => nil)
+      expect(do_agente(seguro: '2')).to eq('VALE' => nil, 'OUTRO' => { quantas: 10, parcelas: ["#{hoje.iso8601}: R$ 245,90"],
+                                                                       atencao: described_class::Pagamento::INCOMPLETO })
+    end
+
+    it 'sem os vencimentos, diz quantas são e quanto é cada uma' do
+      com_pagamento(seguro('VALE'), { 'quantidade' => 6, 'valor_de_cada_centavos' => 47_910 })
+
+      expect(do_agente).to eq('VALE' => { quantas: 6, valor_de_cada: 'R$ 479,10' })
+    end
+
+    it 'a apólice que não diz as parcelas vai para a equipe, e o vencido não fala delas' do
+      com_pagamento(seguro('VALE'), { 'corretor' => { 'nome' => 'Corretora Amostra' } })
+      com_pagamento(seguro('VENCEU', fim_vigencia: hoje - 1), { 'quantidade' => 2 })
+
+      expect(do_agente).to eq('VALE' => described_class::SEM_PARCELAS, 'VENCEU' => nil)
+    end
+
+    it 'o que só tem as coberturas lidas é lido na hora, e só quando ele pergunta da parcela: a leitura é paga' do
+      allow(Carteira::Coberturas).to receive(:liberada?).and_return(true)
+      apolice = com_pagamento(seguro('VALE'), nil)
+      conversa = create(:conversation, account: account)
+
+      expect { expect(do_agente(conversa: conversa)).to eq('VALE' => described_class::PARCELAS_A_LER) }.not_to have_enqueued_job
+      consulta = described_class.new(account, dele, perguntou: ['parcela'], conversa: conversa)
+      expect { expect(consulta.call[:seguros].sole[:pagamento]).to eq(described_class::LENDO) }
+        .to have_enqueued_job(Carteira::LerCoberturasJob).on_queue('leituras_agora')
+      expect(consulta.lendo).to eq('parcela' => apolice)
+    end
+  end
+
+  # #4146: de qual seguro é o PDF que o cliente pediu, e se ele pode sair.
+  describe 'o PDF' do
+    def com_pdf(apolice, guardado = { 'linhas' => [{ 'nome' => 'Vidros', 'contratada' => true }], 'pagamento' => {}, 'so_dele' => true })
+      guardar_pdf_na(apolice)
+      apolice.update!(coberturas: guardado, coberturas_do_pdf: apolice.pdf.blob_id)
+      apolice
+    end
+
+    def pdf(**opcoes) = described_class.new(account, dele, perguntou: ['pdf'], **opcoes).tap(&:call).pdf
+
+    it 'é o do único que vale; com dois, o que ele disser, pela posição ou pela placa; sem saber, pergunta' do
+      um = com_pdf(seguro('EX-1', placa: 'ABC1D23', fim_vigencia: hoje + 10))
+      com_pdf(seguro('VENCEU', fim_vigencia: hoje - 1))
+      expect(pdf).to eq(um)
+
+      dois = com_pdf(seguro('EX-2', placa: 'DEF4G56', fim_vigencia: hoje + 20))
+      expect(pdf).to eq(described_class::PDF_DE_QUAL)
+      expect(pdf(seguro: '2')).to eq(dois)
+      expect(pdf(placa: 'abc-1d23')).to eq(um)
+    end
+
+    it 'o vencido também sai, quando é o único que ele tem' do
+      expect(com_pdf(seguro('VENCEU', fim_vigencia: hoje - 1))).to eq(pdf)
+    end
+
+    it 'sem arquivo, ou com o que ainda não se sabe de quem é, vai para a equipe' do
+      apolice = seguro('VALE')
+      expect(pdf).to eq(described_class::PDF_COM_A_EQUIPE)
+
+      [{ 'linhas' => [{ 'nome' => 'Vidros' }], 'pagamento' => {} }, { 'linhas' => [], 'diferente' => { 'caso' => 'outro' } }].each do |guardado|
+        com_pdf(apolice, guardado)
+        expect(pdf).to eq(described_class::PDF_COM_A_EQUIPE)
+      end
+    end
+
+    it 'o que ainda não foi lido é lido agora, e o agente volta com ele' do
+      allow(Carteira::Coberturas).to receive(:liberada?).and_return(true)
+      apolice = guardar_pdf_na(seguro('VALE'))
+      consulta = described_class.new(account, dele, perguntou: ['pdf'], conversa: create(:conversation, account: account))
+      consulta.call
+
+      expect(consulta.pdf).to eq(described_class::PDF_LENDO)
+      expect(consulta.lendo).to eq('pdf' => apolice)
     end
   end
 
   it 'avisa quando há mais seguros do que mostra' do
     11.times { |n| seguro("EX-#{n}") }
 
-    expect(described_class.new(account, cpf).call).to include(ha_mais: true, seguros: have_attributes(size: described_class::MAXIMO))
+    expect(described_class.new(account, dele).call).to include(ha_mais: true, seguros: have_attributes(size: described_class::MAXIMO))
   end
 end

@@ -34,11 +34,11 @@ class Autonomia::Guide::ChatJob < ApplicationJob
   # botão de confirmar e o aviso de que apagar não tem volta saem do I18n, e o
   # job não herda o idioma de ninguém.
   def perform(pedido_id, pergunta)
+    @registro = ::Autonomia::Guide::Registro.new(enfileirado_em: enqueued_at)
     account = Account.find_by(id: pergunta['account_id'])
     user = User.find_by(id: pergunta['user_id'])
     return sem_dono(pedido_id) if account.nil? || user.nil?
 
-    @registro = ::Autonomia::Guide::Registro.new
     resultado = @registro.ativo do
       I18n.with_locale(pergunta['locale']) { responder(account, user, pedido_id, pergunta) }
     end
@@ -75,23 +75,25 @@ class Autonomia::Guide::ChatJob < ApplicationJob
   # O pedido sai com a resposta do Guia quando ela existe — mesmo que o fim do turno tenha dado erro. Sair como
   # falha faria a tela oferecer "Tentar de novo" para um turno que pode já ter mexido na conta.
   def fechar(pedido_id, seguinte = {})
-    return ::Autonomia::Guide::Pedido.falhar(pedido_id, seguinte.merge('revisao' => revisao_do_turno(pedido_id)).compact) unless @resultado
+    return ::Autonomia::Guide::Pedido.falhar(pedido_id, seguinte.merge(feito_no_turno(pedido_id))) unless @resultado
 
     ::Autonomia::Guide::Pedido.concluir(pedido_id, @resultado.to_h.merge(seguinte))
   end
 
-  # A revisão de conversas que o turno começou antes de cair (#3158, B8b): a tela mostra o cartão e não oferece
-  # "Tentar de novo", que começaria outra, paga.
-  def revisao_do_turno(pedido_id)
-    ::Autonomia::Guide::Turno.find_by(pedido_id: pedido_id)&.revisao_para_tela
+  # O que o turno fez antes de cair: o que mudou na conta (#4083) e a revisão de conversas que começou (#3158, B8b). A tela
+  # mostra os cartões e não oferece "Tentar de novo", que faria tudo outra vez.
+  def feito_no_turno(pedido_id)
+    turno = ::Autonomia::Guide::Turno.find_by(pedido_id: pedido_id)
+    { 'execucao' => turno&.execucao_para_tela, 'revisao' => turno&.revisao_para_tela }.compact
   rescue StandardError => e
-    Rails.logger.warn("[autonomia][guide][chat_job] revisao do turno pedido=#{pedido_id} #{e.class}")
-    nil
+    Rails.logger.warn("[autonomia][guide][chat_job] feito no turno pedido=#{pedido_id} #{e.class}")
+    {}
   end
 
-  # O Guia respondeu de fato: as mensagens que ele leu no meio do trabalho foram respondidas junto.
+  # O Guia respondeu de fato: as mensagens que ele leu no meio do trabalho foram respondidas junto. O texto que o servidor
+  # montou só conta o que foi feito (`Chat#pelo_feito`): elas seguem adiante e viram a pergunta seguinte.
   def respondeu?(resultado)
-    resultado.available == true && resultado.text.present?
+    resultado.available == true && resultado.text.present? && !resultado.do_servidor
   end
 
   # O "pronto" do pedido sai com a fila de mensagens travada (`Pedido.com_trava`): o que a pessoa escreveu durante o
@@ -134,15 +136,16 @@ class Autonomia::Guide::ChatJob < ApplicationJob
     # A resposta deste pedido sai mesmo assim. A pergunta seguinte termina em falha: ao reabrir a conversa, a tela
     # mostra as mensagens com o "Tentar de novo", em vez de esperar um trabalho que não existe.
     Rails.logger.error("[autonomia][guide][chat_job] pergunta seguinte pedido=#{seguinte} mensagens=#{adiante.size} #{e.class}")
-    ::Autonomia::Guide::Turno.falhar(seguinte, ::Autonomia::Guide::Registro.new.diagnostico(erro: e.class.name)) if seguinte
+    ::Autonomia::Guide::Turno.nao_entrou_na_fila(seguinte, e) if seguinte
     {}
   end
 
   # A mesma pessoa, tela e idioma; o texto é o que ela escreveu, e o histórico já traz a resposta que acabou de sair.
-  # Os anexos eram da pergunta anterior: o Guia não os relê.
+  # Os anexos da pergunta anterior o Guia não relê; os que foram junto das mensagens novas, sim (#4083).
   def pergunta_seguinte(seguinte, adiante, pergunta)
     conversa = ::Autonomia::Guide::Turno.find_by(pedido_id: seguinte)&.conversa
-    pergunta.merge('mensagem' => adiante.pluck('texto').join("\n\n"), 'arquivos' => [],
+    novos = adiante.flat_map { |junta| Array(junta['arquivos']) }.uniq - Array(pergunta['arquivos'])
+    pergunta.merge('mensagem' => adiante.pluck('texto').join("\n\n"), 'arquivos' => novos,
                    'historico' => conversa ? conversa.historico(exceto: seguinte) : pergunta['historico'])
   end
 

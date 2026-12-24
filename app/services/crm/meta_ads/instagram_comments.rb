@@ -9,7 +9,7 @@
 # - `needs_login`: a caixa existe, mas sem a permissão de comentários (ou esperando nova autorização); vem com o
 #   `inbox_id`, que a tela usa para pedir o login de novo (Instagram::IntegrationHelper::REAUTH_PURPOSES). O id vai só a
 #   quem vê a caixa ou pode reautorizá-la (`inbox_id_for`, a régua de SeusPosts::Caixa#id_para_quem_age, #2365); aos
-#   outros, nil;
+#   outros, nil. `reason` (#4093): 'login' (venceu, e entrar resolve) ou 'permission' (a Meta não concedeu);
 # - `not_inbox_member`: quem chama não vê a caixa do Instagram; a tela diz isso no lugar da lista.
 # nil quando o anúncio não é da conta de anúncios da conexão (a tela trata como inexistente).
 #
@@ -44,25 +44,27 @@ class Crm::MetaAds::InstagramComments
     @management = management || Crm::MetaAds::AdManagement.new(connection)
   end
 
-  def payload(ad_id, after: nil)
+  # leitura: a de Cuidar dos comentários (Crm::MetaAds::ComentariosIa::LeituraEmPaginas), que lê mais de uma página de uma vez.
+  def payload(ad_id, after: nil, leitura: Crm::MetaAds::ComentariosIa::LeituraEmPaginas.da_tela)
     target = target(ad_id)
     return if target.nil?
     return empty(target) unless target[:status] == 'ready'
     return outsider(target) unless member?(target[:channel])
 
-    ready_payload(target, after)
+    ready_payload(target, after, leitura)
   end
 
   # No Instagram a resposta fica num nível só: responder a uma resposta vai para o comentário de cima, como no app.
-  # O id da resposta fica gravado (`page_reply`): a Graph a devolve sem `from`, e é ele que a mostra como da conta (#2313).
+  # O id da resposta fica gravado (`page_reply`): a Graph a devolve sem `from`, e é ele que a mostra como da conta (#2313). Sem a
+  # confirmação da Meta, não sai duas vezes (Instagram::RespostaPublica, #4059).
   def reply!(ad_id, comment_id, text, user:)
     text = valid_text!(text, MAX_TEXT)
     found = comment_of_ad!(ad_id, comment_id)
     channel = found[:channel]
-    result = client(channel).reply(found[:comment]['parent_id'].presence || comment_id, text)
+    result = Instagram::RespostaPublica.new(channel, client: client(channel), ad_id: ad_id, user: user)
+                                       .enviar(found[:comment]['parent_id'].presence || comment_id, text, a_quem: comment_id)
     raise Error, failure(result) unless result.ok
 
-    Crm::MetaAdsCommentAction.record_reply(account: @connection.account, ad_id: ad_id, reply_id: result.data['id'], user: user)
     record_action('reply', ad_id, comment_id, user, channel)
     rows(channel).row({ 'id' => result.data['id'].to_s, 'text' => text, 'timestamp' => Time.current.iso8601,
                         'from' => { 'id' => channel.instagram_id, 'username' => channel.provider_name } }, actions: {}, own: true)
@@ -145,7 +147,7 @@ class Crm::MetaAds::InstagramComments
     return { status: 'not_connected', account: { username: ad_account_username(instagram_user_id), name: nil } } if channel.nil?
 
     target = { status: 'ready', account: { username: channel.provider_name, name: channel.inbox&.name }, inbox: channel.inbox }
-    return target.merge(status: 'needs_login') if channel.reauthorization_required?
+    return target.merge(status: 'needs_login', reason: 'login') if channel.reauthorization_required?
 
     target.merge(channel: channel, media_id: creative['effective_instagram_media_id'].to_s,
                  permalink_url: creative['instagram_permalink_url'])
@@ -174,16 +176,17 @@ class Crm::MetaAds::InstagramComments
     { channel: target[:channel], comment: result.data }
   end
 
-  def ready_payload(target, after)
+  def ready_payload(target, after, leitura)
     channel = target[:channel]
-    result = client(channel).comments(target[:media_id], after: after)
-    return empty(target.merge(status: 'needs_login')) if login_error?(result)
+    result = leitura.cliente_do_instagram(channel).comments(target[:media_id], after: after, limit: leitura.por_pagina)
+    return empty(target.merge(status: 'needs_login', reason: result.refusal_reason)) if login_error?(result)
     raise Error, failure(result) unless result.ok
 
-    threads = threads(result, channel)
+    threads = threads(leitura.do_instagram(channel, target[:media_id], result.data), channel)
     {
       status: 'ready', account: target[:account], permalink_url: target[:permalink_url],
-      comments: rows(channel).present(threads), total: total(channel, target[:media_id], threads), next_cursor: next_cursor(result.data)
+      comments: rows(channel).present(threads), next_cursor: next_cursor(result.data),
+      total: total(leitura.cliente_do_instagram(channel), target[:media_id], threads)
     }
   end
 
@@ -192,11 +195,13 @@ class Crm::MetaAds::InstagramComments
 
   def empty(target)
     payload = { status: target[:status], account: target[:account], comments: [], total: 0, next_cursor: nil }
-    target[:status] == 'needs_login' ? payload.merge(inbox_id: target[:inbox] && @inbox_id_for.call(target[:inbox])) : payload
+    return payload unless target[:status] == 'needs_login'
+
+    payload.merge(reason: target[:reason], inbox_id: target[:inbox] && @inbox_id_for.call(target[:inbox]))
   end
 
   # A resposta da própria conta vem em dobro da Graph: Crm::MetaAds::InstagramCommentThreads deixa uma só (#2313).
-  def threads(result, channel) = Crm::MetaAds::InstagramCommentThreads.build(Array(result.data['data']), channel, @connection.account_id)
+  def threads(linhas, channel) = Crm::MetaAds::InstagramCommentThreads.build(linhas, channel, @connection.account_id)
 
   def member?(channel)
     @member ||= {}
@@ -208,8 +213,8 @@ class Crm::MetaAds::InstagramComments
   end
 
   # Total de comentários da mídia como a Meta conta; sem ele, o que veio nesta página, sem a cópia em dobro.
-  def total(channel, media_id, threads)
-    result = client(channel).comments_count(media_id)
+  def total(cliente, media_id, threads)
+    result = cliente.comments_count(media_id)
     return result.data['comments_count'].to_i if result.ok && result.data.key?('comments_count')
 
     threads.ids.size

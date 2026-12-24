@@ -364,6 +364,11 @@
       "ESPERAR_ATE_SEM_PRAZO": "Wait until: {condicao} (no deadline)",
       "ESPERAR_ATE_SEM_PRAZO_AS": "Wait until: {condicao} (no deadline, checking every day at {hora}:00)",
       "SE": "If {condicao}",
+      "PRONTAS": {
+        "NO_HORARIO": "It is within business hours",
+        "FORA_DO_HORARIO": "It is outside business hours",
+        "DO_CLIENTE": "The customer wrote the message"
+      },
       "CONDICAO": "{campo} {op} {valor}",
       "CONDICAO_SEM_VALOR": "{campo} {op}",
       "FALTA_CONDICAO": "the condition is still missing",

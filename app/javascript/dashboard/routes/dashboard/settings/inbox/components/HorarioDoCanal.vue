@@ -5,6 +5,11 @@ import { useAlert } from 'dashboard/composables';
 import { useStore, useMapGetter } from 'dashboard/composables/store';
 import { useCanManage } from 'dashboard/composables/useCanManage';
 import { rotuloDoFuso } from 'dashboard/helper/fusoDaConta';
+import {
+  criarManterDigitado,
+  juntarItens,
+  separarItens,
+} from 'dashboard/helper/manterDigitado';
 import { INBOX_TYPES } from 'dashboard/helper/inbox';
 import SettingsToggleSection from 'dashboard/components-next/Settings/SettingsToggleSection.vue';
 import WootMessageEditor from 'dashboard/components/widgets/WootWriter/Editor.vue';
@@ -37,10 +42,22 @@ const ligado = ref(false);
 const mensagem = ref('');
 const dias = ref(diasDaCaixa(null));
 
+const manterDigitado = criarManterDigitado();
 const carregar = () => {
-  ligado.value = Boolean(props.inbox?.working_hours_enabled);
-  mensagem.value = props.inbox?.out_of_office_message || '';
-  dias.value = diasDaCaixa(props.inbox);
+  const doServidor = {
+    ligado: Boolean(props.inbox?.working_hours_enabled),
+    mensagem: props.inbox?.out_of_office_message || '',
+    ...separarItens('dias', diasDaCaixa(props.inbox)),
+  };
+  const naTela = {
+    ligado: ligado.value,
+    mensagem: mensagem.value,
+    ...separarItens('dias', dias.value),
+  };
+  const campos = manterDigitado(doServidor, naTela, props.inbox?.id);
+  ligado.value = campos.ligado;
+  mensagem.value = campos.mensagem;
+  dias.value = juntarItens('dias', campos);
 };
 watch(() => props.inbox, carregar, { immediate: true });
 

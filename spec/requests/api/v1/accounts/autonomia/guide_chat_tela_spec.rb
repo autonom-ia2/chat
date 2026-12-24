@@ -92,7 +92,7 @@ RSpec.describe 'Guia da Plataforma — contexto da tela', type: :request do
     allow(Autonomia::Guide::Seed).to receive(:ready_agent_for).and_return(instance_double(Autonomia::Agents::Agent, id: 0))
     allow(Autonomia::Agents::Retriever).to receive(:new).and_return(instance_double(Autonomia::Agents::Retriever, retrieve: []))
     allow(Autonomia::Agents::Answerer).to receive(:new) do |**kwargs|
-      query = kwargs[:query]
+      query = kwargs[:memoria].fatos
       instance_double(Autonomia::Agents::Answerer,
                       answer: Autonomia::Agents::AnswerResult.new(reply: 'ok', confidence: 1.0, handoff: { should: false }))
     end

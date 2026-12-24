@@ -29,6 +29,7 @@ class Crm::Ai::InteractiveOperation # rubocop:disable Metrics/ClassLength
     when 'meta_ads_quote_message' then authorize_meta_ads_quote!
     when 'whatsapp_template_suggestion' then authorize_whatsapp_templates!
     when Crm::MetaAds::ComentariosIa::EnsaioNaFila::OPERACAO then Crm::MetaAds::ComentariosIa::EnsaioNaFila.autorizar!(@context, @inputs)
+    when Onboarding::Montagem::NaFila::OPERACAO then Onboarding::Montagem::NaFila.autorizar!(@context)
     else raise ArgumentError, 'unknown_interactive_operation'
     end
   end
@@ -53,6 +54,7 @@ class Crm::Ai::InteractiveOperation # rubocop:disable Metrics/ClassLength
     when 'meta_ads_quote_message' then meta_ads_quote_message
     when 'whatsapp_template_suggestion' then whatsapp_template_suggestion
     when Crm::MetaAds::ComentariosIa::EnsaioNaFila::OPERACAO then Crm::MetaAds::ComentariosIa::EnsaioNaFila.executar(@context, @inputs)
+    when Onboarding::Montagem::NaFila::OPERACAO then Onboarding::Montagem::NaFila.executar(@context, @inputs)
     end
   end
 
@@ -268,7 +270,7 @@ class Crm::Ai::InteractiveOperation # rubocop:disable Metrics/ClassLength
     test = @data['operation'] == 'agent_test'
     args = @inputs.except(:agent_id)
     result = if test
-               Autonomia::Agents::Playground.new(agent: agent, **args).run
+               Autonomia::Agents::Playground.new(agent: agent, account_user: @account_user, **args).run
              else
                Autonomia::Agents::Copilot.new(agent: agent, **args).suggest
              end

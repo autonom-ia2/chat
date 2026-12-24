@@ -1015,6 +1015,20 @@ RSpec.describe 'Conversations API', type: :request do
         expect(conversation.reload.agent_last_seen_at).to be_within(1.second).of(initial_last_seen)
       end
 
+      # #4059: abrir a conversa é o que tira a pessoa de "Esperando você" quando não se sabe se o privado saiu.
+      it 'updates even within an hour when the private reply to a comment may not have gone out since the last visit' do
+        conversation.update!(agent_last_seen_at: 30.minutes.ago, additional_attributes: { 'meta_ads_comment' => { 'network' => 'instagram' } })
+        conversation.messages.update_all(created_at: 1.hour.ago) # rubocop:disable Rails/SkipsModelValidations
+        Crm::MetaAdsCommentAction.create!(account: account, network: 'instagram', comment_id: 'c-1', action: 'private_reply_unsure', actor: 'ai',
+                                          conversation: conversation, at: 10.minutes.ago)
+
+        post "/api/v1/accounts/#{account.id}/conversations/#{conversation.display_id}/update_last_seen",
+             headers: agent.create_new_auth_token,
+             as: :json
+
+        expect(conversation.reload.agent_last_seen_at).to be_within(1.minute).of(Time.current)
+      end
+
       it 'updates even within an hour when there are unread messages' do
         conversation.update!(agent_last_seen_at: 30.minutes.ago)
         # Create a new message after agent_last_seen_at (unread message)

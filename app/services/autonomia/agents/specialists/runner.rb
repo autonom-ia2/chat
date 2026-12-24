@@ -63,8 +63,10 @@ class Autonomia::Agents::Specialists::Runner
   # o cliente escreveu chegar ao formulário mesmo quando o principal não o repetiu no pedido, e a
   # apólice em PDF alimentar a renovação sem ninguém digitar.
   # `prazo` (tema 14): só o ajudante recebe, com o que resta da resposta do principal (no máximo 5 min).
-  def initialize(specialist:, request:, delivery: nil, history: [], documents: [], prazo: nil) # rubocop:disable Metrics/ParameterLists
+  # `so_consulta` (#4165): numa sugestão para a equipe, ele trabalha sem as ferramentas que gravam fora ou cobram.
+  def initialize(specialist:, request:, delivery: nil, history: [], documents: [], prazo: nil, so_consulta: false) # rubocop:disable Metrics/ParameterLists
     @specialist = specialist
+    @so_consulta = so_consulta
     @request = request.to_s.strip
     # CONTEXTO DE ENTREGA (#313), repassado do principal. É por aqui que a ferramenta ASSÍNCRONA
     # funciona no caminho que importa: o `Answerer` REMOVE do principal todo slug reservado por um
@@ -102,9 +104,7 @@ class Autonomia::Agents::Specialists::Runner
   # O `Specialists::Ajudante` lê os dois para registrar `consulted` ou `consult_failed`; a Cotação não os usa.
   attr_reader :motivo
 
-  def rodadas_usadas
-    @rodadas_usadas.to_i
-  end
+  def rodadas_usadas = @rodadas_usadas.to_i
 
   # A busca na base do ajudante falhou por um erro esperado (banco ou embedding): ele trabalhou sem a base.
   def base_falhou?
@@ -143,7 +143,8 @@ class Autonomia::Agents::Specialists::Runner
                                                           documents: @documents, agent: @specialist.agent,
                                                           faixa: ::Autonomia::Insurance::QuoteAgent::Builder.ramo_do_especialista(@specialist))
     pedido = "PEDIDO DO ATENDENTE:\n#{Autonomia::Agents::Config.truncate_text(@request, MAX_REQUEST_CHARS)}"
-    materia.mensagens + Array(@laco_do_ajudante&.base(@request)) + [Autonomia::Agents::PromptParts::Mensagem.montar('user', pedido)]
+    aviso = Autonomia::Agents::Tools::SoConsulta.aviso(@specialist.tools, @so_consulta)
+    [*materia.mensagens, *@laco_do_ajudante&.base(@request), *aviso, Autonomia::Agents::PromptParts::Mensagem.montar('user', pedido)]
   end
 
   # A etiqueta de consumo e os relógios do laço: os da Cotação, ou os do ajudante (tema 14).
@@ -156,7 +157,7 @@ class Autonomia::Agents::Specialists::Runner
   end
 
   def specialist_tools
-    @specialist_tools ||= @specialist.tools
+    @specialist_tools ||= Autonomia::Agents::Tools::SoConsulta.entre(@specialist.tools, @so_consulta)
   end
 
   # Mesmo contrato do Answerer: cada chamada vira um `function_call_output`. Ferramenta

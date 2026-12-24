@@ -38,7 +38,7 @@ const icone = computed(() => ICONES[props.passo.id] || 'i-lucide-footprints');
   <article
     class="grid overflow-hidden rounded-2xl border border-n-weak bg-n-solid-1 shadow-sm md:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]"
   >
-    <div class="flex min-w-0 flex-col gap-4 p-6">
+    <div class="flex min-w-0 flex-col gap-4 p-6 max-sm:p-4">
       <span
         class="self-start rounded-full bg-n-brand/10 px-2.5 py-1 text-xs font-semibold text-n-blue-11"
       >
@@ -47,8 +47,9 @@ const icone = computed(() => ICONES[props.passo.id] || 'i-lucide-footprints');
             ? t('ONBOARDING_TRAIL.NEXT_STEP')
             : t('ONBOARDING_TRAIL.CHOSEN_STEP')
         }}
-        ·
-        {{ t('ONBOARDING_TRAIL.STEP_OF', { numero: passo.numero, total }) }}
+        {{
+          `· ${t('ONBOARDING_TRAIL.STEP_OF', { numero: passo.numero, total })}`
+        }}
       </span>
 
       <div class="flex items-start gap-4">

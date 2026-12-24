@@ -74,6 +74,29 @@ export const actions = {
     }
   },
 
+  // #4084: relê todas as páginas já abertas da busca e troca de uma vez, sem
+  // piscar nem encurtar a lista. `vale` diz se a busca ainda é a mesma.
+  refreshSearch: async (
+    { commit },
+    { search, pages, sortAttr, label, vale }
+  ) => {
+    try {
+      const respostas = await Promise.all(
+        Array.from({ length: pages }, (_, i) =>
+          ContactAPI.search(search, i + 1, sortAttr, label)
+        )
+      );
+      if (!vale()) return;
+      commit(types.CLEAR_CONTACTS);
+      respostas.forEach(({ data }) =>
+        commit(types.APPEND_CONTACTS, data.payload)
+      );
+      commit(types.SET_CONTACT_META, respostas.at(-1).data.meta);
+    } catch (error) {
+      // Sem resposta, a lista fica como estava.
+    }
+  },
+
   get: async ({ commit }, { page = 1, sortAttr, label } = {}) => {
     commit(types.SET_CONTACT_UI_FLAG, { isFetching: true });
     try {
