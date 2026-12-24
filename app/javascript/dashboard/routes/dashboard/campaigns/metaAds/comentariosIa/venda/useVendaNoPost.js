@@ -38,6 +38,8 @@ export const useVendaNoPost = ({
   // '', 'indo', 'tentando' (o servidor continua sozinho), 'nao_deu' (ele parou de tentar), 'insistindo' (a tela continua, aberta), 'sem_internet'
   // ou 'mudou' (outra atendente entrou no meio).
   const estado = ref('');
+  // Por que não começou: o código do servidor, com 'nao_deu'.
+  const motivo = computed(() => sale.value?.request?.error || '');
   let ultimo = null;
   let relogio = null;
   let fechada = false;
@@ -49,7 +51,7 @@ export const useVendaNoPost = ({
     vende.value && sale.value.sells_text.trim() === ultimo?.texto.trim();
   const comoEsta = pedido => {
     if (pedido.status === 'trying') return 'tentando';
-    // Ela deixou para depois: só o texto esperava.
+    // Ela cancelou: só o texto esperava.
     if (pedido.status === 'later') return '';
     return pedido.error === 'attendant_changed' ? 'mudou' : 'nao_deu';
   };
@@ -215,6 +217,7 @@ export const useVendaNoPost = ({
     nome,
     soRecebe,
     estado,
+    motivo,
     comecar,
     tentarAgora,
     retomar,

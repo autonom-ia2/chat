@@ -323,9 +323,9 @@ describe('vender na conversa (#4010)', () => {
 
     expect(ComentariosIaAPI.vender.mock.lastCall[1].depois).toBe(true);
     expect(wrapper.find('[data-venda-aviso]').text()).toContain(
-      'Pode sair: Ana continua tentando'
+      'Estamos começando. Pode fechar esta tela.'
     );
-    expect(wrapper.find('[data-venda-comecar]').text()).toBe('Tentar agora');
+    expect(wrapper.find('[data-venda-comecar]').exists()).toBe(false);
 
     ComentariosIaAPI.getCuidado.mockResolvedValue({ data: ligado(vendendo()) });
     await vi.advanceTimersByTimeAsync(16000);
@@ -354,29 +354,14 @@ describe('vender na conversa (#4010)', () => {
     await flushPromises();
 
     expect(wrapper.find('[data-venda-aviso]').text()).toBe(
-      'Não deu para começar. O que você escreveu está guardado.'
+      'Não começou: algo falhou aqui ou no Instagram.'
     );
+    expect(wrapper.find('[data-venda-cancelar]').exists()).toBe(false);
     expect(wrapper.find('[data-venda-texto]').element.value).toBe(TEXTO);
-    expect(wrapper.find('[data-venda-comecar]').text()).toBe('Tentar agora');
+    expect(wrapper.find('[data-venda-comecar]').text()).toBe('Tentar de novo');
   });
 
-  it('quem volta à tela vê o servidor tentando: para sair, basta voltar', async () => {
-    const wrapper = await montar(
-      painelDoCuidado({
-        sale: venda({
-          last_text: 'Outra coisa',
-          request: { status: 'trying', sells_text: TEXTO },
-        }),
-      })
-    );
-    expect(wrapper.find('[data-venda-aviso]').text()).toContain(
-      'Pode sair: Ana continua tentando'
-    );
-    expect(wrapper.find('[data-venda-texto]').element.value).toBe(TEXTO);
-    expect(wrapper.find('[data-venda-deixar]').exists()).toBe(false);
-  });
-
-  it('não deu, e ela deixa para depois: a tela diz que guardou, e o texto volta na outra visita', async () => {
+  it('quem volta vê que está começando, e "Cancelar" guarda o que ela escreveu para a outra visita', async () => {
     const guardado = painelDoCuidado({
       sale: venda({
         last_text: 'Outra coisa',
@@ -385,16 +370,19 @@ describe('vender na conversa (#4010)', () => {
     });
     const wrapper = await montar(
       painelDoCuidado({
-        sale: venda({
-          request: { status: 'failed', error: 'try_again', sells_text: TEXTO },
-        }),
+        sale: venda({ request: { status: 'trying', sells_text: TEXTO } }),
       })
     );
+    expect(wrapper.find('[data-venda-aviso]').text()).toBe(
+      'Estamos começando. Pode fechar esta tela.'
+    );
+    expect(wrapper.find('[data-venda-texto]').element.value).toBe(TEXTO);
+
     ComentariosIaAPI.pararDeVender.mockResolvedValue({ data: guardado });
-    await tocar(wrapper, '[data-venda-deixar]');
+    await tocar(wrapper, '[data-venda-cancelar]');
     expect(ComentariosIaAPI.pararDeVender).toHaveBeenCalledTimes(1);
     expect(recado(wrapper).text()).toBe(
-      'Tudo bem. O que você escreveu está guardado.'
+      'Tudo bem, cancelamos. O que você escreveu está guardado.'
     );
     expect(wrapper.find('[data-venda-texto]').element.value).toBe(TEXTO);
 
@@ -407,7 +395,36 @@ describe('vender na conversa (#4010)', () => {
     expect(ComentariosIaAPI.vender.mock.lastCall[1].texto).toBe(TEXTO);
   });
 
-  it('de outra visita, "Tentar agora" manda o texto guardado e liga o cuidado', async () => {
+  it('mudando o texto de quem já vende: guarda sozinho, e não há "Cancelar", que pararia a venda', async () => {
+    rota.query = { venda: '1' };
+    const wrapper = await montar(
+      ligado(
+        vendendo({ request: { status: 'trying', sells_text: 'Curso novo' } })
+      )
+    );
+    expect(wrapper.find('[data-venda-aviso]').text()).toBe(
+      'Estamos guardando a mudança. Pode fechar esta tela.'
+    );
+    expect(wrapper.find('[data-venda-cancelar]').exists()).toBe(false);
+    expect(wrapper.find('[data-venda-parar]').exists()).toBe(true);
+  });
+
+  it.each([
+    ['care_changed', 'alguém mudou este post'],
+    ['agent_not_allowed', 'quem pediu ficou sem acesso'],
+    ['invalid_sells_text', 'Não deu para começar.'],
+  ])('não deu por %s: diz o motivo', async (error, frase) => {
+    const wrapper = await montar(
+      painelDoCuidado({
+        sale: venda({
+          request: { status: 'failed', error, sells_text: TEXTO },
+        }),
+      })
+    );
+    expect(wrapper.find('[data-venda-aviso]').text()).toContain(frase);
+  });
+
+  it('de outra visita, "Tentar de novo" manda o texto guardado e liga o cuidado', async () => {
     const wrapper = await montar(
       painelDoCuidado({
         sale: venda({

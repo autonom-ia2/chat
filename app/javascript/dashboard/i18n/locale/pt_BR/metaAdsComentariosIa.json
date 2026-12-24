@@ -854,8 +854,14 @@
         },
         "LINK": "Este link não abre. Cole de novo ou siga sem ele: {nome} chama você quando alguém quiser comprar.",
         "LINK_SEM_AVISO": "Este link não abre. Cole de novo ou siga sem ele: {nome} pega o WhatsApp de quem quiser comprar.",
-        "TENTANDO": "Não deu agora. Pode sair: {nome} continua tentando, e você vê em Seus posts quando começar.",
-        "NAO_DEU": "Não deu para começar. O que você escreveu está guardado.",
+        "TENTANDO": "Estamos começando. Pode fechar esta tela.",
+        "TENTANDO_A_MUDANCA": "Estamos guardando a mudança. Pode fechar esta tela.",
+        "NAO_DEU": {
+          "FALHA": "Não começou: algo falhou aqui ou no Instagram.",
+          "MEXERAM": "Não começou: alguém mudou este post enquanto tentávamos.",
+          "SEM_ACESSO": "Não começou: quem pediu ficou sem acesso. Você pode tentar.",
+          "OUTRO": "Não deu para começar."
+        },
         "INSISTINDO": "Não deu agora. Deixe esta tela aberta: tentamos de novo sozinhos.",
         "SEM_INTERNET": "Sua internet caiu. Assim que ela voltar, tentamos de novo aqui.",
         "MUDOU": "Mudou quem vai responder no Direct. Confira a frase e toque de novo.",
@@ -866,10 +872,10 @@
           "GUARDAR": "Guardar",
           "GUARDANDO": "Guardando…",
           "VOLTAR_A_CUIDAR": "Guardar e voltar a cuidar",
-          "TENTAR": "Tentar agora"
+          "TENTAR": "Tentar de novo"
         },
         "PARAR": "Parar de vender",
-        "DEIXAR": "Deixar para depois",
+        "CANCELAR": "Cancelar",
         "PRIMEIRA": "Mudar a primeira mensagem"
       },
       "CONVERSA": {
@@ -949,7 +955,7 @@
         "COMECOU": "Pronto. {nome} já está vendendo por aqui.",
         "SEM_OFERTA": "{nome} não oferece mais, mas continua respondendo os comentários.",
         "PAROU_DE_VENDER": "{nome} parou de vender aqui.",
-        "PARA_DEPOIS": "Tudo bem. O que você escreveu está guardado.",
+        "CANCELOU": "Tudo bem, cancelamos. O que você escreveu está guardado.",
         "DESFAZER": "Desfazer",
         "VOLTOU_A_VENDER": "Pronto. {nome} voltou a vender aqui.",
         "ABRIMOS": "Abrimos o WhatsApp de {nome}.",

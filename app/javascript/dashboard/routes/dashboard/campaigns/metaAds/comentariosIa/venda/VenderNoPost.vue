@@ -17,6 +17,8 @@ const props = defineProps({
   pausado: { type: Boolean, default: false },
   // '', 'indo', 'tentando', 'nao_deu', 'insistindo', 'sem_internet' ou 'mudou'.
   estado: { type: String, default: '' },
+  // Com 'nao_deu', o código de por que não começou.
+  motivo: { type: String, default: '' },
   indo: { type: Boolean, default: false },
   // A venda chama a dona quando alguém quer comprar; sem o aviso, fica com o WhatsApp da pessoa.
   avisaCompra: { type: Boolean, default: true },
@@ -26,7 +28,13 @@ const props = defineProps({
   post: { type: Object, default: null },
   nomeDoPost: { type: String, default: '' },
 });
-const emit = defineEmits(['comecar', 'tentar', 'deixar', 'parar', 'primeira']);
+const emit = defineEmits([
+  'comecar',
+  'tentar',
+  'cancelar',
+  'parar',
+  'primeira',
+]);
 const texto = defineModel({ type: String, default: '' });
 
 const KEY = 'META_ADS_COMMENTS_AI.VENDA.VENDER';
@@ -77,19 +85,32 @@ const noDirect = computed(() =>
     ? `${KEY}.NO_DIRECT.${props.quemEntra.action}`
     : ''
 );
+// Sem acesso foi quem pediu: quem vê este campo pode começar (`sale.available`).
+const MOTIVO = {
+  try_again: 'FALHA',
+  care_changed: 'MEXERAM',
+  not_allowed: 'SEM_ACESSO',
+  not_inbox_member: 'SEM_ACESSO',
+  agent_not_allowed: 'SEM_ACESSO',
+};
 const AVISOS = {
   tentando: ['TENTANDO', 'i-lucide-clock'],
-  nao_deu: ['NAO_DEU', 'i-lucide-info'],
   insistindo: ['INSISTINDO', 'i-lucide-clock'],
   sem_internet: ['SEM_INTERNET', 'i-lucide-wifi-off'],
   mudou: ['MUDOU', 'i-lucide-info'],
 };
-const aviso = computed(() => AVISOS[props.estado]);
+const aviso = computed(() => {
+  if (props.estado === 'nao_deu')
+    return [`NAO_DEU.${MOTIVO[props.motivo] || 'OUTRO'}`, 'i-lucide-info'];
+  if (props.estado === 'tentando' && props.vende)
+    return ['TENTANDO_A_MUDANCA', 'i-lucide-clock'];
+  return AVISOS[props.estado];
+});
 const parado = computed(() =>
   ['tentando', 'nao_deu', 'insistindo', 'sem_internet'].includes(props.estado)
 );
-// O servidor parou de tentar: ela tenta de novo ou deixa para depois. Enquanto ele tenta, basta sair. Quem já vende tem "Parar de vender".
-const podeDeixar = computed(() => !props.vende && props.estado === 'nao_deu');
+// O servidor continua sozinho: não há o que tocar, só cancelar. Quem já vende tem "Parar de vender".
+const sozinho = computed(() => props.estado === 'tentando');
 const andando = computed(() => props.estado === 'indo' || props.indo);
 const botao = computed(() => {
   if (andando.value) return { chave: props.vende ? 'GUARDANDO' : 'INDO' };
@@ -183,6 +204,7 @@ const LINK =
           </p>
           <div class="mt-2 flex flex-col items-center gap-3 sm:flex-row">
             <BotaoDoTopo
+              v-if="!sozinho"
               data-venda-comecar
               class="sm:min-w-44"
               :texto="$t(`${KEY}.BOTAO.${botao.chave}`)"
@@ -200,13 +222,13 @@ const LINK =
               {{ $t(`${KEY}.PARAR`) }}
             </button>
             <button
-              v-else-if="podeDeixar"
+              v-else-if="sozinho"
               type="button"
-              data-venda-deixar
+              data-venda-cancelar
               :class="LINK"
-              @click="!andando && emit('deixar')"
+              @click="!andando && emit('cancelar')"
             >
-              {{ $t(`${KEY}.DEIXAR`) }}
+              {{ $t(`${KEY}.CANCELAR`) }}
             </button>
           </div>
         </div>

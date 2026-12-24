@@ -854,8 +854,14 @@
         },
         "LINK": "This link doesn't open. Paste it again or go on without it: {nome} calls you when someone wants to buy.",
         "LINK_SEM_AVISO": "This link doesn't open. Paste it again or go on without it: {nome} gets the WhatsApp number of anyone who wants to buy.",
-        "TENTANDO": "It didn't work just now. You can leave: {nome} keeps trying, and you'll see it in Your posts when it starts.",
-        "NAO_DEU": "We couldn't start. What you wrote is saved.",
+        "TENTANDO": "We’re starting. You can close this screen.",
+        "TENTANDO_A_MUDANCA": "We’re saving the change. You can close this screen.",
+        "NAO_DEU": {
+          "FALHA": "It didn’t start: something failed here or on Instagram.",
+          "MEXERAM": "It didn’t start: someone changed this post while we were trying.",
+          "SEM_ACESSO": "It didn’t start: whoever asked lost access. You can try.",
+          "OUTRO": "We couldn’t start."
+        },
         "INSISTINDO": "It didn't work just now. Keep this screen open and we'll try again on our own.",
         "SEM_INTERNET": "Your internet is down. As soon as it's back, we'll try again here.",
         "MUDOU": "Who will reply on Direct has changed. Check the sentence and tap again.",
@@ -866,10 +872,10 @@
           "GUARDAR": "Save",
           "GUARDANDO": "Saving…",
           "VOLTAR_A_CUIDAR": "Save and resume",
-          "TENTAR": "Try now"
+          "TENTAR": "Try again"
         },
         "PARAR": "Stop selling",
-        "DEIXAR": "Leave it for later",
+        "CANCELAR": "Cancel",
         "PRIMEIRA": "Change the first message"
       },
       "CONVERSA": {
@@ -949,7 +955,7 @@
         "COMECOU": "Done. {nome} is already selling here.",
         "SEM_OFERTA": "{nome} no longer offers it, but keeps replying to comments.",
         "PAROU_DE_VENDER": "{nome} stopped selling here.",
-        "PARA_DEPOIS": "All right. What you wrote is saved.",
+        "CANCELOU": "All right, canceled. What you wrote is saved.",
         "DESFAZER": "Undo",
         "VOLTOU_A_VENDER": "Done. {nome} is selling here again.",
         "ABRIMOS": "We opened {nome}'s WhatsApp.",

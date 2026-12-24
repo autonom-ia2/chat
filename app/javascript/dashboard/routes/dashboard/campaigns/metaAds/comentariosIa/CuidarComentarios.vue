@@ -1195,14 +1195,14 @@ const guardarVenda = async texto => {
   else avisarFalhaDaVenda();
 };
 
-// "Deixar para depois": nada mais espera por ela em Seus posts, e o servidor guarda o que ela escreveu para a próxima visita.
-const deixarParaDepois = async () => {
+// "Cancelar": o servidor para de tentar e guarda o que ela escreveu para a próxima visita.
+const cancelarVenda = async () => {
   if (!(await venda.pararDeVender())) {
     avisarFalha();
     return;
   }
   venda.largar();
-  avisarVenda('PARA_DEPOIS');
+  avisarVenda('CANCELOU');
 };
 
 const porDeVolta = async () => {
@@ -1628,6 +1628,7 @@ const voltarPara = computed(() => {
           ligado
           :pausado="painel.care === 'paused'"
           :estado="venda.estado"
+          :motivo="venda.motivo"
           :indo="salvando"
           :avisa-compra="avisos.avisos?.wants !== false"
           :exemplo="venda.exemplo"
@@ -1635,7 +1636,7 @@ const voltarPara = computed(() => {
           :nome-do-post="nomeDoPost"
           @comecar="guardarVenda"
           @tentar="venda.tentarAgora"
-          @deixar="deixarParaDepois"
+          @cancelar="cancelarVenda"
           @parar="pararVenda"
         />
         <QuandoTeAvisa
@@ -1755,6 +1756,7 @@ const voltarPara = computed(() => {
             :nome="venda.nome"
             :quem-entra="venda.quemEntra"
             :estado="venda.estado"
+            :motivo="venda.motivo"
             :indo="ligando || salvando"
             :avisa-compra="avisos.avisos?.wants !== false"
             :primeira="primeiraMensagem"
@@ -1763,7 +1765,7 @@ const voltarPara = computed(() => {
             :nome-do-post="nomeDoPost"
             @comecar="comecarNovo"
             @tentar="venda.tentarAgora"
-            @deixar="deixarParaDepois"
+            @cancelar="cancelarVenda"
             @primeira="mudarAPrimeira"
           />
           <CuidarDono
