@@ -26,11 +26,13 @@ class Autonomia::Guide::Contexto
   # `registro` (#861): o diagnóstico do pedido, quando quem chama quer um. Nulo na bateria e nas specs.
   # `turno_id` (#933): o turno onde uma anotação nasce, para o painel dizer de que conversa ela veio.
   # `pedido_id`: o pedido no Redis. Nulo na bateria e nas specs: aí nenhuma mensagem nova chega e nenhuma etapa é anotada.
-  def initialize(account:, user:, account_user: nil, registro: nil, turno_id: nil, pedido_id: nil) # rubocop:disable Metrics/ParameterLists
+  # `arquivos`: os que a pergunta já trouxe; numa mensagem do meio, só os outros são novos (`mensagens_novas`).
+  def initialize(account:, user:, account_user: nil, registro: nil, turno_id: nil, pedido_id: nil, arquivos: []) # rubocop:disable Metrics/ParameterLists
     @account = account
     @registro = registro
     @turno_id = turno_id
     @pedido_id = pedido_id
+    @arquivos = Array(arquivos)
     @user = user
     @account_user = account_user || account&.account_users&.find_by(user_id: user&.id)
     @telas = []
@@ -87,11 +89,17 @@ class Autonomia::Guide::Contexto
 
   # O que a pessoa escreveu enquanto este turno trabalhava (`Pedido.acrescentar`). O `Answerer` pergunta a cada rodada
   # de ferramentas e entrega ao modelo como fala dela; quem decide se para, muda o caminho ou segue é o modelo. O fim
-  # do turno (`ChatJob#encerrar`) decide o destino de cada mensagem lida. -> [String], na ordem em que ela escreveu.
+  # do turno (`ChatJob#encerrar`) decide o destino de cada mensagem lida.
+  #
+  # #4083 — a foto ou o arquivo que foi junto é lido aqui: a pessoa não espera o fim da resposta para mandar.
+  # -> { textos: [String], na ordem em que ela escreveu; documentos: [{ name:, text: }] }
   def mensagens_novas
-    return [] if @pedido_id.blank?
+    return { textos: [], documentos: [] } if @pedido_id.blank?
 
-    ::Autonomia::Guide::Pedido.ler_juntas(@pedido_id).map { |junta| junta['texto'].to_s }
+    juntas = ::Autonomia::Guide::Pedido.ler_juntas(@pedido_id)
+    novos = juntas.flat_map { |junta| Array(junta['arquivos']) }.uniq - @arquivos
+    @arquivos += novos
+    { textos: juntas.map { |junta| junta['texto'].to_s }, documentos: ::Autonomia::Guide::Arquivos.new(account: @account).ler(novos) }
   end
 
   def administrador?
@@ -111,7 +119,7 @@ class Autonomia::Guide::Contexto
   # aplicá-la a três agentes e ajustar a caixa cabem no mesmo turno.
   def executar(acao, dados)
     acoes.conferir!(acao, dados)
-    @execucao ||= ::Autonomia::Guide::Execucao.abrir(account: @account, user: @user)
+    @execucao ||= abrir_execucao
     passo = @execucao.passos.size
     resultado = ::Autonomia::Guide::Diario.gravando(@execucao, passo) { acoes.executar(acao, dados) }
     @execucao.registrar_passo(acao: acao, frase: dados[:descricao], feito: resultado.ok, registro: resultado.registro)
@@ -130,6 +138,7 @@ class Autonomia::Guide::Contexto
   # {id, status}` na resposta) e busca o resto em `GET tarefas/:id`. A última vale.
   def tarefa_planejada(tarefa)
     @tarefa = { 'id' => tarefa.id, 'status' => tarefa.status }
+    marcar_no_turno
   end
 
   # #3158 (B8b) — a revisão de conversas que o Guia começou neste turno: a tela mostra o cartão dela (`revisao:
@@ -257,6 +266,20 @@ class Autonomia::Guide::Contexto
   end
 
   private
+
+  # Ligada ao turno já na abertura: se o processo cair depois, a tela ainda sabe o que foi feito (#4083).
+  def abrir_execucao
+    ::Autonomia::Guide::Execucao.abrir(account: @account, user: @user).tap { |execucao| marcar_no_turno(execution_id: execucao.id) }
+  end
+
+  # Com o acesso de quem pediu: se o turno cair, quem perder o acesso não ouve de novo o que ele fez ou planejou.
+  def marcar_no_turno(**dados)
+    turno = ::Autonomia::Guide::Turno.find_by(id: @turno_id) if @turno_id
+    return if turno.nil?
+
+    acesso = ::Autonomia::Guide::AcessoDoTurno.new(@account_user).marca
+    turno.update!(**dados, diagnostico: turno.diagnostico.to_h.merge(::Autonomia::Guide::AcessoDoTurno::CHAVE => acesso))
+  end
 
   # O nome do recurso é do catálogo ("conversations"), nunca dado da conta. JSON quebrado fica sem ele.
   def recurso_lido(call)

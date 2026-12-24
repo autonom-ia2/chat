@@ -272,6 +272,16 @@ RSpec.describe Autonomia::Guide::Acoes do
       expect(apagar.call).to be(true)
     end
 
+    it 'apaga na hora o link com cliques; só confirma quando são mais do que o desfazer guarda', :aggregate_failures do
+      link = create(:ctwa_tracked_link, account: conta)
+      create(:ctwa_tracked_link_click, account: conta, tracked_link: link)
+      apagar = -> { pede_toque?('DELETE ctwa_tracked_links/:id', {}, id: link.id) }
+
+      expect(apagar.call).to be(false)
+      stub_const('Autonomia::Guide::Diario::Pendurados::MAXIMO', 0)
+      expect(apagar.call).to be(true)
+    end
+
     it 'confirma apagar o Decisor que já decidiu; o novo segue direto', :aggregate_failures do
       decisor = create(:autonomia_decisor, account: conta)
       apagar = -> { pede_toque?('DELETE autonomia/decisores/:id', {}, id: decisor.id) }

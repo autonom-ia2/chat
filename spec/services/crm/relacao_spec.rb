@@ -135,7 +135,7 @@ RSpec.describe Crm::Relacao do
     end
 
     it 'com o Redis fora do ar, ela segue no funil' do
-      allow(Redis::Alfred).to receive(:get).and_raise(Redis::CannotConnectError)
+      allow(Redis::Alfred).to receive(:with).and_raise(Redis::CannotConnectError)
 
       expect(described_class.fora_do_funil?(dona, conversation: conversa_da_dona)).to be(false)
     end

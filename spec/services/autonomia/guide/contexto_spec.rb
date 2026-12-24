@@ -39,6 +39,22 @@ RSpec.describe Autonomia::Guide::Contexto do
     expect(contexto.leu?(caixa.id)).to be(false)
   end
 
+  # #4083 — o turno que cai depois de planejar uma tarefa longa guarda com que acesso ela nasceu.
+  it 'a tarefa planejada deixa no turno o acesso de quem pediu, mesmo se o turno falhar', :aggregate_failures do
+    pessoa = create(:user, account: conta, role: :agent)
+    create(:inbox_member, inbox: caixa, user: pessoa)
+    conversa = Autonomia::Guide::Conversa.create!(account: conta, user: pessoa, titulo: 'Contatos')
+    turno = Autonomia::Guide::Turno.abrir(conversa: conversa, pedido_id: SecureRandom.uuid, pergunta: 'arruma os contatos', tela: nil)
+    com_turno = described_class.new(account: conta, user: pessoa, turno_id: turno.id)
+
+    com_turno.tarefa_planejada(Autonomia::Guide::Tarefa.new(status: Autonomia::Guide::Tarefa::AMOSTRA_PRONTA))
+    Autonomia::Guide::Turno.falhar(turno.pedido_id, { 'erro' => 'StandardError' })
+    expect(turno.reload.diagnostico).to include('erro' => 'StandardError', 'acesso' => hash_including('caixas' => [caixa.id]))
+
+    InboxMember.find_by(inbox: caixa, user: pessoa).destroy!
+    expect(Autonomia::Guide::AcessoDoTurno.de(conta, pessoa).esconde?(turno)).to be(true)
+  end
+
   # #934 (AC-CT5) — uma ação em lote aponta registros pelo corpo. Um id chutado
   # ao lado dos lidos não passa, em qualquer rota.
   describe '#nao_lidos com o corpo' do
@@ -108,15 +124,15 @@ RSpec.describe Autonomia::Guide::Contexto do
     let(:conversa) { Autonomia::Guide::Conversa.create!(account: conta, user: admin, titulo: 'teste') }
     let(:com_pedido) { described_class.new(account: conta, user: admin, pedido_id: pedido) }
 
-    def escrever(texto)
+    def escrever(texto, arquivos: [])
       nova = SecureRandom.uuid
       Autonomia::Guide::Turno.abrir(conversa: conversa, pedido_id: nova, pergunta: texto, tela: 'home')
-      Autonomia::Guide::Pedido.acrescentar(pedido, account: conta, user: admin, nova: nova, mensagem: texto)
+      Autonomia::Guide::Pedido.acrescentar(pedido, account: conta, user: admin, nova: nova, mensagem: texto, arquivos: arquivos)
       nova
     end
 
     it 'sem pedido (bateria e specs), nada chega' do
-      expect(contexto.mensagens_novas).to eq([])
+      expect(contexto.mensagens_novas).to eq(textos: [], documentos: [])
     end
 
     # Quem decide o destino da mensagem lida é o fim do turno (`ChatJob#encerrar`): aqui ela só passa para as lidas.
@@ -124,9 +140,24 @@ RSpec.describe Autonomia::Guide::Contexto do
       primeira = escrever('pensei melhor')
       segunda = escrever('pare')
 
-      expect(com_pedido.mensagens_novas).to eq(['pensei melhor', 'pare'])
-      expect(com_pedido.mensagens_novas).to eq([])
+      expect(com_pedido.mensagens_novas).to eq(textos: ['pensei melhor', 'pare'], documentos: [])
+      expect(com_pedido.mensagens_novas).to eq(textos: [], documentos: [])
       expect(Autonomia::Guide::Pedido.retirar_lidas(pedido).pluck('id')).to eq([primeira, segunda])
+    end
+
+    # #4083 — a tela manda todos os arquivos da conversa: o que a pergunta já trouxe não é lido de novo.
+    it 'lê só o arquivo que foi junto da mensagem, uma vez', :aggregate_failures do
+      antigo, novo = %w[contrato logo].map do |nome|
+        blob = ActiveStorage::Blob.create_and_upload!(io: StringIO.new("texto do #{nome}"), filename: "#{nome}.txt", content_type: 'text/plain',
+                                                      metadata: Autonomia::Guide::Arquivos.metadata(conta))
+        Autonomia::Guide::Arquivos.assinar(blob)
+      end
+      com_arquivo = described_class.new(account: conta, user: admin, pedido_id: pedido, arquivos: [antigo])
+      escrever('usa este logo', arquivos: [antigo, novo])
+
+      expect(com_arquivo.mensagens_novas).to eq(textos: ['usa este logo'], documentos: [{ name: 'logo.txt', text: 'texto do logo' }])
+      escrever('e agora?', arquivos: [antigo, novo])
+      expect(com_arquivo.mensagens_novas).to eq(textos: ['e agora?'], documentos: [])
     end
 
     # #4083 — o passo aparece quando começa, com o que está sendo lido.

@@ -189,7 +189,7 @@ RSpec.describe Autonomia::Agents::Operate::Responder do
 
       expect(Autonomia::Agents::Operate::AssuntoComPessoaProxima).not_to have_received(:new)
       expect(Autonomia::Agents::Answerer).to have_received(:new)
-        .with(hash_including(contexto_do_turno: include(Autonomia::Agents::QuemFala::DA_EQUIPE, "/settings/inboxes/#{inbox.id}")))
+        .with(hash_including(contexto_do_turno: include(Autonomia::Agents::AvisosDaEquipe::DA_EQUIPE)))
     end
   end
 
