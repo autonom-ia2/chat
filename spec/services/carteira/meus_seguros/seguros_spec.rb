@@ -35,48 +35,80 @@ RSpec.describe Carteira::MeusSeguros::Seguros, :aggregate_failures do
     expect(na_tela.to_h { |linha| linha.values_at(:id, :renovado) }).to eq(atual.id => true, marcada.id => true, nova.id => false)
   end
 
-  it 'o PDF que a corretora ainda não conferiu não sai: pode ser de outra pessoa' do
-    carro = guardar_pdf_na(criar_apolice(marina))
-    seguros = described_class.new(marina)
-    expect(seguros.com_pdf(seguros.da_ficha, carro.id)).to eq(carro)
+  # Um ponto só para a tela e para o endereço direto do PDF: o que não aparece também não baixa (#4146).
+  describe 'o PDF' do
+    let(:carro) { guardar_pdf_na(criar_apolice(marina, dono_documento: '10020030088'), conteudo: '%PDF-1 do carro') }
+    let(:lidas) { { 'linhas' => [], 'pagamento' => {} } }
 
-    carro.reload.update!(Carteira::Coberturas.a_conferir(carro.pdf.blob_id, { 'caso' => 'outro' }))
-    expect(na_tela.sole[:temPdf]).to be(false)
-    expect(seguros.com_pdf(seguros.da_ficha, carro.id)).to be_nil
-  end
+    def leitura(guardado) = Carteira::Coberturas.gravar(carro, coberturas: guardado, coberturas_do_pdf: carro.pdf.blob_id)
 
-  it 'o PDF que chegou agora passa na frente da leitura e só sai depois dela; o que a corretora conferiu sai já', :aggregate_failures do
-    allow(Carteira::Coberturas).to receive(:liberada?).and_return(true)
-    carro = guardar_pdf_na(criar_apolice(marina))
-    expect { expect(na_tela.sole).to include(temPdf: false, lendo: true) }.to have_enqueued_job(Carteira::LerCoberturasJob).once
-    expect { na_tela }.not_to(change { carro.reload.coberturas_pedidas_em })
+    # -> aparece na tela e baixa; levanta se um diz uma coisa e o outro, outra.
+    def sai?
+      seguros = described_class.new(marina)
+      na_pagina = na_tela.find { |linha| linha[:id] == carro.id }[:temPdf]
+      expect(seguros.com_pdf(seguros.da_ficha, carro.id)).to eq(na_pagina ? carro : nil)
+      na_pagina
+    end
 
-    carro.reload.update!(coberturas: { 'linhas' => [] })
-    expect(na_tela.sole).to include(temPdf: true, lendo: false)
-    carro.reload.update!(Carteira::Coberturas.conferido(carro.pdf.blob_id, { 'usar' => 'certo' }))
-    expect(na_tela.sole[:temPdf]).to be(true)
-  end
+    def o_mesmo_arquivo_no_seguro_de_outra_pessoa
+      guardar_pdf_na(criar_apolice(create(:contact, account: account), dono_documento: '40050060007'), conteudo: '%PDF-1 do carro')
+    end
 
-  it 'o PDF trocado com a página já aberta também espera a leitura: o toque no botão não entrega o que ninguém conferiu' do
-    allow(Carteira::Coberturas).to receive(:liberada?).and_return(true)
-    carro = guardar_pdf_na(criar_apolice(marina, fim_vigencia: hoje - 1))
-    seguros = described_class.new(marina)
-    na_tela
-    carro.reload.update!(coberturas: { 'linhas' => [] })
-    expect(seguros.com_pdf(seguros.da_ficha, carro.id)).to eq(carro)
+    it 'não sai o diferente do cadastro nem o que a leitura não confirmou que é só dele; o confirmado sai' do
+      leitura({ **lidas, 'diferente' => { 'caso' => 'outro' } })
+      expect(sai?).to be(false)
+      leitura(lidas)
+      expect(sai?).to be(false)
+      leitura({ **lidas, 'so_dele' => true })
+      expect(sai?).to be(true)
+    end
 
-    guardar_pdf_na(carro.reload)
-    expect { expect(seguros.com_pdf(seguros.da_ficha, carro.id)).to be_nil }.to have_enqueued_job(Carteira::LerCoberturasJob).once
-    carro.reload.update!(coberturas: { 'linhas' => [] })
-    expect(seguros.com_pdf(seguros.da_ficha, carro.id)).to eq(carro)
-  end
+    it 'o mesmo arquivo no seguro de outro CPF não sai: nem confirmado, nem lido antes desta conferência, nem sem leitura' do
+      guardados = [{ **lidas, 'so_dele' => true }, { 'linhas' => [] }, nil]
+      expect(guardados.map { |guardado| leitura(guardado) && sai? }).to eq([true, true, true])
 
-  it 'se a leitura desistiu, vale o PDF que a corretora guardou, e a visita não pede outra', :aggregate_failures do
-    allow(Carteira::Coberturas).to receive(:liberada?).and_return(true)
-    carro = guardar_pdf_na(criar_apolice(marina))
-    na_tela
-    Carteira::Coberturas.desistiu!(carro.reload)
-    expect { expect(na_tela.sole).to include(temPdf: true, lendo: false) }.not_to have_enqueued_job(Carteira::LerCoberturasJob)
+      o_mesmo_arquivo_no_seguro_de_outra_pessoa
+      expect(guardados.map { |guardado| leitura(guardado) && sai? }).to eq([false, false, false])
+    end
+
+    describe 'na conta com a leitura' do
+      before { allow(Carteira::Coberturas).to receive(:liberada?).and_return(true) }
+
+      it 'o que chegou agora passa na frente e só sai quando ela termina, também no meio dela e no conferido pela corretora' do
+        carro.update!(Carteira::Coberturas.conferido(carro.pdf.blob_id, { 'usar' => 'certo' }))
+        expect { expect(na_tela.sole).to include(temPdf: false, lendo: true) }.to have_enqueued_job(Carteira::LerCoberturasJob).once
+        expect { expect(sai?).to be(false) }.not_to(change { carro.reload.coberturas_pedidas_em })
+
+        # As coberturas chegam antes, e só a segunda resposta diz se o arquivo é só dele.
+        leitura({ 'linhas' => [] })
+        expect(na_tela.sole).to include(temPdf: false, lendo: true)
+        leitura({ **lidas, 'so_dele' => true })
+        expect(na_tela.sole).to include(temPdf: true, lendo: false)
+      end
+
+      it 'o lido antes desta conferência sai, e a visita não paga outra leitura' do
+        leitura({ 'linhas' => [] })
+        expect { expect(sai?).to be(true) }.not_to have_enqueued_job(Carteira::LerCoberturasJob)
+      end
+
+      it 'se a leitura desistiu, vale o que a corretora guardou, e a visita não pede outra; o repetido em outro CPF, não' do
+        na_tela
+        Carteira::Coberturas.desistiu!(carro.reload)
+        expect { expect(sai?).to be(true) }.not_to have_enqueued_job(Carteira::LerCoberturasJob)
+        o_mesmo_arquivo_no_seguro_de_outra_pessoa
+        expect(sai?).to be(false)
+      end
+
+      it 'o trocado com a página já aberta também espera: o toque no botão não entrega o que ninguém conferiu' do
+        carro.update!(inicio_vigencia: hoje - 366, fim_vigencia: hoje - 1)
+        leitura({ **lidas, 'so_dele' => true })
+        expect(sai?).to be(true)
+
+        guardar_pdf_na(carro.reload, conteudo: '%PDF-1 trocado')
+        seguros = described_class.new(marina)
+        expect { expect(seguros.com_pdf(seguros.da_ficha, carro.id)).to be_nil }.to have_enqueued_job(Carteira::LerCoberturasJob).once
+      end
+    end
   end
 
   it 'não mostra o que chegou só pelo e-mail' do

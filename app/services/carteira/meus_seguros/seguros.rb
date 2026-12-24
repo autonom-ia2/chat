@@ -6,10 +6,11 @@
 # Aparece o que vale, o que vai valer e o que venceu há menos de RECENTE sem renovar, que ganha o botão de renovar. O
 # cancelado, o já renovado que terminou e o que tem apólice nova na página não aparecem.
 #
-# O PDF que a corretora ainda não conferiu (`diferente`: Carteira::Coberturas) pode ser de outra pessoa: conta como se não
-# existisse, e a tela oferece pedir a apólice. O que ainda não foi lido passa na frente da fila (`pedir_leituras`) e aparece
-# quando a leitura diz que ele é deste seguro; `lendo` faz a página se atualizar sozinha. Na conta sem a leitura, e no PDF que ela
-# não conseguiu ler, vale o que a corretora guardou.
+# O PDF pode ser de outra pessoa, ou trazer a apólice dela junto. Quem diz se ele pode sair é Carteira::Coberturas.motivo_do_pdf, a
+# mesma regra do agente; quando não pode, conta como se não existisse, e a tela oferece pedir a apólice. O que ainda não foi lido
+# passa na frente da fila (`pedir_leituras`) e aparece quando a leitura diz que é só dele; `lendo` faz a página se atualizar sozinha.
+# Sem a leitura (a conta não tem, ela desistiu, ou leu antes de conferir isso), vale o que a corretora guardou, menos o arquivo
+# que também está no seguro de outro CPF.
 #
 # O telefone da assistência é o que está escrito na apólice (Carteira::Coberturas). Sem ele, a tela oferece pedir à
 # corretora: nenhum número é inventado. O botão forte é só do que a leitura marcou como o socorro principal (SOCORRO): sem a
@@ -84,17 +85,10 @@ class Carteira::MeusSeguros::Seguros
   end
 
   def pdf?(apolice)
-    return false unless apolice.pdf.attached?
+    motivo = Carteira::Coberturas.motivo_do_pdf(apolice)
+    return motivo.nil? unless motivo == Carteira::Coberturas::PDF_NAO_LIDO
 
-    lidas = Carteira::Coberturas.de(apolice)
-    lidas ? lidas['diferente'].blank? : conferido?(apolice) || !lendo?(apolice)
-  end
-
-  def lendo?(apolice) = Carteira::Coberturas.de(apolice).nil? && Carteira::Coberturas.lendo?(apolice)
-
-  # A corretora já disse que este PDF é deste seguro; falta só ler as coberturas.
-  def conferido?(apolice)
-    apolice.coberturas.to_h.key?('conferido') && apolice.coberturas_do_pdf == apolice.pdf.blob_id
+    !Carteira::Coberturas.lendo?(apolice) && !Carteira::Coberturas.tambem_de_outra_pessoa?(apolice)
   end
 
   def situacao(apolice)
@@ -107,7 +101,7 @@ class Carteira::MeusSeguros::Seguros
     { id: apolice.id, tipo: apolice.tipo, ramo: apolice.ramo_original, seguradora: apolice.seguradora,
       bem: Carteira::BemSemPlaca.new(apolice).texto, situacao: situacao(apolice), comeca: apolice.inicio_vigencia&.iso8601,
       termina: apolice.fim_vigencia.iso8601, dias: Carteira::Selo.dias(apolice, hoje: @hoje), temPdf: pdf?(apolice),
-      lendo: lendo?(apolice), assistencia: assistencia(apolice) }
+      lendo: Carteira::Coberturas.lendo?(apolice), assistencia: assistencia(apolice) }
   end
 
   # Um por número, com o nome de todas as coberturas que o usam, sem cortar: a que falta pode ser a que a pessoa procura. O que

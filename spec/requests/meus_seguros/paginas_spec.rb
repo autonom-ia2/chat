@@ -57,6 +57,25 @@ RSpec.describe 'MeusSeguros::Paginas', type: :request do
     expect(response.headers['Cache-Control']).to eq('no-store')
   end
 
+  it 'o PDF que pode ser de outra pessoa não aparece nem sai pelo endereço direto', :aggregate_failures do
+    abrir(certa)
+    lidas = { 'linhas' => [], 'pagamento' => {} }
+    [{ **lidas, 'diferente' => { 'caso' => 'outro' } }, lidas].each do |guardado|
+      Carteira::Coberturas.gravar(carro, coberturas: guardado, coberturas_do_pdf: carro.pdf.blob_id)
+      expect(abrir['seguros'].sole['temPdf']).to be(false)
+      get "#{base}/pdf/#{carro.id}"
+      expect(response).to redirect_to(base)
+    end
+
+    Carteira::Coberturas.gravar(carro, coberturas: { **lidas, 'so_dele' => true })
+    get "#{base}/pdf/#{carro.id}"
+    expect(response.media_type).to eq('application/pdf')
+
+    guardar_pdf_na(criar_apolice(create(:contact, account: account), dono_documento: '40050060007'), conteudo: carro.pdf.download)
+    get "#{base}/pdf/#{carro.id}"
+    expect(response).to redirect_to(base)
+  end
+
   it 'o link encaminhado não mostra nada: outro aparelho cai na pergunta, e o PDF volta para a página', :aggregate_failures do
     abrir(certa)
     cookies.to_hash.each_key { |nome| cookies.delete(nome) }
