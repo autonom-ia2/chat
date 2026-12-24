@@ -135,4 +135,32 @@ RSpec.describe 'Autonomia agent config exposure', type: :request do
       expect(agent.reload.config).to include('canal_pedido' => 'instagram', 'handoff_target_id' => 7)
     end
   end
+
+  # #4066: a opção "Responder sobre o seguro do cliente", na página e na lista.
+  describe 'o seguro do cliente' do
+    let(:cabecalho) { administrator.create_new_auth_token }
+
+    def ligar(valor)
+      patch "/api/v1/accounts/#{account.id}/autonomia/agents/#{agent.id}", params: { agent: { config: { responde_sobre_o_seguro: valor } } },
+                                                                           headers: cabecalho, as: :json
+      expect(response).to have_http_status(:success)
+      response.parsed_body['seguro_do_cliente']
+    end
+
+    it 'liga e desliga sem mexer no resto da configuração, e a lista diz o mesmo', :aggregate_failures do
+      com_a_carteira!(account).enable_features!('agente_conhece_seguro')
+
+      expect(ligar('true')).to include('ligado' => true, 'tem_seguros' => false, 'oficiais' => [])
+      expect(agent.reload.config).to include('responde_sobre_o_seguro' => true, 'handoff_target_id' => 42)
+
+      get "/api/v1/accounts/#{account.id}/autonomia/agents", headers: cabecalho, as: :json
+      expect(response.parsed_body['payload'].sole['seguro_do_cliente']).to include('ligado' => true)
+
+      expect(ligar(false)).to include('ligado' => false)
+    end
+
+    it 'não vem na conta sem a flag' do
+      expect(ligar(true)).to be_nil
+    end
+  end
 end

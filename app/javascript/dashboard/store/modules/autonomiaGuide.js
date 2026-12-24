@@ -251,6 +251,39 @@ const marcarJunto = (id, pedidoId) => {
   state.messages.splice(resposta, 0, registro);
 };
 
+const temPedido = pedidoId =>
+  state.messages.some(m => m.pedidoDaPergunta === pedidoId);
+
+// Quantas vezes a pessoa já escreveu isto nesta conversa.
+const vezesQueEscreveu = texto =>
+  state.messages.filter(
+    m => m.message_type === 'user' && m.message.content === texto
+  ).length;
+
+// A mensagem do meio que faltou na conversa reaberta volta para a tela. Já
+// respondida junto com outra, fica antes daquela resposta. -> o id dela.
+const devolverPergunta = (texto, juntoDe = null) => {
+  const id = nextId;
+  nextId += 1;
+  const registro = {
+    id,
+    message_type: 'user',
+    message: { content: texto },
+    texto,
+    anexos: [],
+    voz: null,
+  };
+  const resposta = juntoDe
+    ? state.messages.findIndex(m => m.pedidoId === juntoDe)
+    : -1;
+  state.messages.splice(
+    resposta < 0 ? state.messages.length : resposta,
+    0,
+    registro
+  );
+  return id;
+};
+
 // O texto das mensagens que viraram a pergunta seguinte, como o servidor a
 // montou: é o que o "Tentar de novo" dela manda outra vez.
 const textoDosPedidos = pedidos =>
@@ -351,6 +384,7 @@ const mensagemDaPessoa = turno => {
     message_type: 'user',
     message: { content: turno.pergunta },
     texto: turno.pergunta,
+    pedidoDaPergunta: turno.pedido_id,
     // A mensagem do meio do trabalho: a resposta que veio antes dela a acha por aqui.
     pedidoJunto: turno.junto_de ? turno.pedido_id : null,
     anexos: (turno.anexos || []).map((anexo, indice) => ({
@@ -409,6 +443,17 @@ const hidratar = (conversa, avisos = {}) => {
     pendente = turno.status === 'pending' ? turno.pedido_id : null;
   });
   return pendente;
+};
+
+// #4084 — os avisos que chegaram com a conversa na tela entram no fim dela. O resto
+// fica como está: uma pergunta que não chegou ao servidor só existe aqui.
+const acrescentarAvisos = turnos => {
+  const naTela = new Set(state.messages.map(m => m.aviso?.id).filter(Boolean));
+  turnos
+    .filter(turno => !naTela.has(turno.aviso_id))
+    .map(turno => respostaDoTurno(turno, {}))
+    .filter(Boolean)
+    .forEach(resposta => addAssistantMessage(resposta));
 };
 
 // #859 — ciclo da pergunta pendente. Toda função recebe a `chave` (ou o dono)
@@ -562,6 +607,9 @@ export const useAutonomiaGuideStore = () => ({
   marcarVoz,
   addAssistantMessage,
   marcarJunto,
+  temPedido,
+  vezesQueEscreveu,
+  devolverPergunta,
   textoDosPedidos,
   perguntaPendente,
   marcarAcao,
@@ -570,6 +618,7 @@ export const useAutonomiaGuideStore = () => ({
   reset,
   toHistory,
   hidratar,
+  acrescentarAvisos,
   definirConversa,
   conversaAtual,
   pendente: () => readonly(state).pendente,

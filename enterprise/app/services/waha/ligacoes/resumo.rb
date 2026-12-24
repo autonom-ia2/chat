@@ -230,7 +230,8 @@ class Waha::Ligacoes::Resumo
 
   def entrada(falas)
     escrito = Waha::Ligacoes::EscritoNaLigacao.new(@call).texto
-    escrito ? "#{conversa(falas)}\n\n#{escrito}" : conversa(falas)
+    a_caminho = Autonomia::Agents::Voz::SeguroNaLigacao::JA_VAI if @call.meta.to_h[Autonomia::Agents::Voz::SeguroNaLigacao::A_CAMINHO]
+    [conversa(falas), escrito, a_caminho].compact.join("\n\n")
   end
 
   def conversa(falas)

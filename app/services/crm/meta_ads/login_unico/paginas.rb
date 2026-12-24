@@ -35,16 +35,18 @@ class Crm::MetaAds::LoginUnico::Paginas
     end
   end
 
-  # `linked` (#2406): o Instagram já tem caixa nesta conta pelo login único.
+  # `linked` (#2406): o Instagram já tem caixa nesta conta pelo login único. `linked_by_instagram` (#4093): já tem pelo
+  # login do Instagram, e funcionando. Sem isto, refazer a conexão pediria para ligar de novo o que já chega.
   def instagram(account)
     return unless account.is_a?(Hash) && account['username'].present?
 
-    { username: account['username'], followers: account['followers_count'], linked: instagram_linked?(account['id']) }
+    canal = canal_do_instagram(account['id'])
+    { username: account['username'], followers: account['followers_count'], linked: canal&.facebook_login? == true,
+      linked_by_instagram: canal.present? && !canal.facebook_login? && !canal.reauthorization_required? }
   end
 
-  def instagram_linked?(instagram_id)
-    instagram_id.present? &&
-      Channel::Instagram.exists?(account_id: @connection.account_id, instagram_id: instagram_id.to_s, login: 'facebook')
+  def canal_do_instagram(instagram_id)
+    Channel::Instagram.find_by(account_id: @connection.account_id, instagram_id: instagram_id.to_s) if instagram_id.present?
   end
 
   # Sem a lista de permissões o passo segue: a Página vale do mesmo jeito, só não dá para dizer o que faltou.

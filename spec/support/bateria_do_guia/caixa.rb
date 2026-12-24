@@ -140,10 +140,22 @@ class BateriaDoGuia::Caixa
     volta = json(resposta.body)
     status = Array(resposta.status).first.to_i
     tokens = Crm::Ai::UsageRecorder.extract_tokens(volta['usage'])
-    ferramentas = ferramentas_de(volta)
     { quem: quem(corpo), modelo: corpo['model'], status: status,
       ms: ((agora - aberta[:comeco]) * 1000).round, entrada: tokens[:input], cache: tokens[:cached], saida: tokens[:output],
-      ferramentas: ferramentas, custo: custo(aberta, status, volta, tokens) }
+      raciocinio: volta.dig('usage', 'output_tokens_details', 'reasoning_tokens'),
+      ferramentas: ferramentas_de(volta), custo: custo(aberta, status, volta, tokens),
+      vazio: (vazio(volta) if quem(corpo) == Autonomia::Guide::Chat::FEATURE) }.compact
+  end
+
+  # Por que esta ida do Guia não deu resposta nem pediu ferramenta: o corte, os itens que vieram e o que o modelo escreveu.
+  # nil quando ela deu. `reply` é o campo da resposta do Guia.
+  def vazio(volta)
+    itens = saidas(volta).pluck('type')
+    escrito = saidas(volta).select { |item| item['type'] == 'message' }.flat_map { |item| Array(item['content']).pluck('text') }.compact.join("\n")
+    return if itens.include?('function_call') || json(escrito)['reply'].present?
+
+    { situacao: volta['status'], corte: volta.dig('incomplete_details', 'reason'), erro: volta.dig('error', 'code'), itens: itens,
+      escrito: escrito }.compact
   end
 
   # Erro HTTP não é cobrado. Resposta 2xx sem `usage` conta pela reserva: não se inventa um número menor.

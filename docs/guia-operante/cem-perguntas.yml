@@ -1,0 +1,436 @@
+# As 100 perguntas do Guia (#4081): escritas como a pessoa escreve, com erro de digitação. Régua: a explicação certa
+# (a âncora) chega ao modelo em pelo menos 95 das 100 (`hit_no_prompt` em 12, no medir_base_do_sistema.rb).
+# Base: lib/operator_guide/pacotes/seguros/corretora/guia-produto.md (cada bloco `### ` = 1 trecho).
+# As 35 primeiras são as respondíveis de docs/audit/2026-12-09-base-conhecimento/gabaritos/guia_da_plataforma.yml, para
+# o número novo se comparar com o de 09/12. Âncora = frase literal da base, dentro de um único bloco.
+perguntas:
+  # --- WhatsApp: conexão, queda, bloqueio ---
+  - pergunta: "como eu ligo meu whatsapp aqui pelo qr code"
+    tipo: passo_a_passo
+    esperado: "Em Configurações > Caixas de entrada > Nova caixa, escolha WhatsApp API e crie a caixa; a tela de conexão abre com o QR Code, e no celular você abre WhatsApp > Aparelhos conectados > Conectar aparelho e lê o código."
+    ancoras: ["no celular abra WhatsApp > Aparelhos conectados > Conectar aparelho e escaneie"]
+  - pergunta: "e se o codigo sumir antes d eu conseguir ler?"
+    tipo: continuacao
+    antes: "como eu ligo meu whatsapp aqui pelo qr code"
+    esperado: "O WhatsApp dá cerca de 2 minutos e meio para ler. Se expirar, a tela mostra o botão Gerar novo QR Code, sem precisar criar a caixa de novo."
+    ancoras: ["o botão Gerar novo QR Code, sem recriar a caixa"]
+  - pergunta: "meu whats desconectou e parou de chegar msg no painel"
+    tipo: problema
+    esperado: "Abra a caixa com o aviso WhatsApp desconectado, toque em Reconectar na faixa vermelha, depois em Mostrar o QR Code, e leia o código pelo WhatsApp do celular do número da caixa (Aparelhos conectados > Conectar um aparelho)."
+    ancoras: ["Na faixa vermelha, toque em Reconectar"]
+  - pergunta: "e enquanto nao volta eu respondo o cliente onde?"
+    tipo: continuacao
+    antes: "meu whats desconectou e parou de chegar msg no painel"
+    esperado: "Enquanto a caixa está fora, responda pelo próprio celular do WhatsApp dela; essas respostas não aparecem no painel."
+    ancoras: ["enquanto a caixa está fora, responda pelo celular do WhatsApp dela"]
+
+  # --- Caixas e conversas ---
+  - pergunta: "meu colega nao ve as conversas do whatsapp, so eu vejo"
+    tipo: problema
+    esperado: "Ele precisa estar ativo na conta e associado à caixa: em Configurações, abra a caixa, entre na aba Colaboradores (ou Usuários), marque a pessoa e salve. Sem estar na caixa, ele pode não ver as conversas daquele canal."
+    ancoras: ["sem estar associado a caixa, ele pode nao receber/visualizar conversas daquele canal"]
+  - pergunta: "como encerro um atendimento q ja terminou"
+    tipo: passo_a_passo
+    esperado: "Abra a conversa e marque como resolvida; ela sai da lista de abertas, e dá para reabrir se precisar continuar."
+    ancoras: ["Clique para marcar como resolvida"]
+  - pergunta: "e o historico da conversa some?"
+    tipo: continuacao
+    antes: "como encerro um atendimento q ja terminou"
+    esperado: "Não. Resolver não apaga o histórico da conversa."
+    ancoras: ["resolver nao apaga o historico"]
+  - pergunta: "a conversa sumiu da minha lista"
+    tipo: problema
+    esperado: "Se ela foi adiada, some da lista principal até o horário escolhido; para achar antes, use os filtros ou o status da lista."
+    ancoras: ["conversa adiada pode sumir da lista principal ate o horario escolhido"]
+  - pergunta: "coloquei etiqueta na conversa mas ela nao aparece la na lista"
+    tipo: detalhe
+    esperado: "Pôr a etiqueta na conversa não basta: no cadastro da etiqueta (Configurações > Etiquetas, com administrador ou função que gerencia etiquetas) é preciso ligar a opção Exibir etiqueta na lista de conversas, que vem desligada."
+    ancoras: ["por a etiqueta na conversa nao basta para ela aparecer na lista"]
+
+  # --- Contatos ---
+  - pergunta: "como subo minha planilha de clientes"
+    tipo: passo_a_passo
+    esperado: "Em Relacionamentos, clique em Trazer minha lista, envie a planilha (Excel ou CSV com nome e telefone ou e-mail), responda às perguntas, confira e clique em Trazer."
+    ancoras: ["Abra Relacionamentos e clique em Trazer minha lista; 2. Envie a planilha"]
+  - pergunta: "e quem ja ta cadastrado vai ficar duplicado?"
+    tipo: continuacao
+    antes: "como subo minha planilha de clientes"
+    esperado: "Não. Quem já estava na conta não é duplicado, só ganha os dados que faltavam."
+    ancoras: ["quem já estava aqui não é duplicado, só ganha o que faltava"]
+  - pergunta: "pq minha atendente nao consegue baixar os contatos se ela edita eles"
+    tipo: permissao
+    esperado: "Editar contatos não dá direito a exportar: exportar é um ajuste próprio da função (Exportar contatos), marcado como sensível. Agente sem função personalizada não exporta; o administrador precisa liberar na função dela."
+    ancoras: ["editar contatos não dá direito a exportar"]
+
+  # --- Equipe e acessos ---
+  - pergunta: "da pra criar um acesso pro corretor que so ve umas coisas e nao mexe no resto?"
+    tipo: permissao
+    esperado: "Sim, com uma função personalizada: em Configurações > Funções personalizadas, crie uma Nova função, escolha Sem acesso, Ver ou Editar em cada área, crie e atribua às pessoas."
+    ancoras: ["escolhendo Sem acesso, Ver ou Editar em cada area"]
+  - pergunta: "meu gerente tem financeiro na funcao dele mas nao consegue ver as faturas"
+    tipo: permissao
+    esperado: "É assim mesmo: plano e faturas são só do administrador da conta. Financeiro na função personalizada mostra só os custos do uso de IA e a autorização de cobranças da Meta."
+    ancoras: ["Financeiro na função personalizada não dá acesso às faturas"]
+  - pergunta: "como faço as conversas novas irem pros corretores sozinhas, tipo um de cada vez"
+    tipo: passo_a_passo
+    esperado: "Ligue a Atribuição automática da caixa (rodízio), com as pessoas certas como agentes da caixa. O rodízio só entrega para quem está online naquele momento."
+    ancoras: ["Ligue a Atribuição automática da caixa", "o rodízio só entrega para quem está online naquele momento"]
+
+  # --- Horário e notificações ---
+  - pergunta: "onde eu coloco o horario q a corretora atende"
+    tipo: onde_fica
+    esperado: "Em Configurações > Canais de atendimento (ou Caixas de entrada), abra a caixa, vá na aba Horário de atendimento, ligue o horário, escreva a mensagem para quem chamar fora dele, marque os dias e horas e salve."
+    ancoras: ["Ligue o horário de atendimento do canal e escreva a mensagem"]
+  - pergunta: "nao chega notificacao nenhuma no meu navegador"
+    tipo: problema
+    esperado: "O aviso no navegador só funciona se você permitir as notificações no próprio navegador; confira também as preferências em Perfil > Configurações de notificação. Os e-mails de aviso só saem depois de confirmar o seu e-mail."
+    ancoras: ["o push do navegador exige permitir as notificações no navegador"]
+
+  # --- Campanhas ---
+  - pergunta: "como mando mensagem pra muita gente de uma vez"
+    tipo: passo_a_passo
+    esperado: "Em Campanhas > Nova campanha: escolha o público, depois WhatsApp Oficial, dê um nome, escolha a caixa e o modelo aprovado, ligue cada parte da mensagem a um dado e, em Revisar, escolha agora ou data e hora e confirme."
+    ancoras: ["escolha WhatsApp Oficial, dê o nome da campanha, escolha a caixa e o modelo aprovado"]
+  - pergunta: "tem como as campanha nao sairem de madrugada?"
+    tipo: detalhe
+    esperado: "Sim. Em Campanhas > Limite de mensagens, no Horário de envio, escolha Só em certos horários, com a hora de começar, a de parar e os dias da semana, e salve."
+    ancoras: ["escolha A qualquer hora ou Só em certos horários"]
+  - pergunta: "e a msg q cair fora do horario, perde?"
+    tipo: continuacao
+    antes: "tem como as campanha nao sairem de madrugada?"
+    esperado: "Não perde: ela espera e sai sozinha quando chega a hora permitida (até uns 5 minutos depois)."
+    ancoras: ["fora do limite, do intervalo ou do horário a mensagem não é descartada"]
+  - pergunta: "da pra mandar de novo so pra quem nao respondeu a campanha?"
+    tipo: passo_a_passo
+    esperado: "Sim. No passo Revisar da nova campanha, em Mandar de novo, toque em Alterar, ligue Mandar uma segunda mensagem, escolha Quem não respondeu e quantos dias depois, monte a segunda mensagem e toque em Pronto."
+    ancoras: ["Ligue Mandar uma segunda mensagem"]
+
+  # --- Custos, plano e faturas ---
+  - pergunta: "onde vejo quanto gastei de ia"
+    tipo: onde_fica
+    esperado: "Em Resultados > Relatórios > Gasto com IA (no menu antigo, CRM > Gestão de IA): escolha hoje, semana ou mês e veja o gasto por recurso; dá para baixar o relatório."
+    ancoras: ["Resultados > Relatórios > Gasto com IA"]
+  - pergunta: "pq ta aparecendo em dolar?"
+    tipo: continuacao
+    antes: "onde vejo quanto gastei de ia"
+    esperado: "Os valores vêm em dólar e são convertidos; quando a cotação está indisponível, a tela avisa e mostra em dólar."
+    ancoras: ["os valores vêm em dólar e são convertidos"]
+
+  # --- Agentes de IA ---
+  - pergunta: "como crio um robo pra responder meus clientes no whats"
+    tipo: passo_a_passo
+    esperado: "Em Agentes de IA > Construtor de agentes, escolha atuação Externa e Com conhecimento, o tipo de agente, responda à entrevista, anexe materiais, revise, teste e conecte uma caixa."
+    ancoras: ["Escolha atuação Externa e Com conhecimento"]
+  - pergunta: "que tipo de arquivo posso por pro robo aprender"
+    tipo: detalhe
+    esperado: "PDF, DOCX, XLSX, CSV, PPTX, TXT, MD e JSON (além de links), em Conhecimento do agente."
+    ancoras: ["formatos aceitos no diálogo são `.pdf`, `.docx`, `.xlsx`, `.csv`, `.pptx`, `.txt`, `.md` e `.json`"]
+  - pergunta: "a ia parou de responder os clientes"
+    tipo: problema
+    esperado: "Confira se os Agentes de IA estão ligados na conta, se há chave de IA configurada, se existe um agente ativo que atende cliente (Externo ou Ambos) e se ele está conectado à caixa. Agente interno nunca fala com o cliente."
+    ancoras: ["se há chave de IA configurada, se existe um agente habilitado e ativo"]
+
+  # --- CRM ---
+  - pergunta: "como marco q o cliente fechou o seguro"
+    tipo: passo_a_passo
+    esperado: "Abra o card no CRM e, num funil de Vender, toque em Fechou o seguro na faixa do topo, confira quanto ficou e clique em Marcar: fechou o seguro."
+    ancoras: ["clique em **Marcar: fechou o seguro**"]
+  - pergunta: "quero q o sistema me lembre de ligar pro cliente semana q vem"
+    tipo: passo_a_passo
+    esperado: "Abra o card no CRM, no cartão Agenda clique em Alterar (ou Marcar), escolha Lembrete, escreva o que é, escolha quando e salve."
+    ancoras: ["escolha **Lembrete** ou **Mensagem no dia**"]
+
+  # --- Relatórios e automações ---
+  - pergunta: "qnts conversas cada corretor resolveu esse mes"
+    tipo: onde_fica
+    esperado: "Em Resultados > Relatórios > Usuários (menu antigo: Relatórios > Agentes), clique no nome da pessoa e ajuste o período."
+    ancoras: ["Clique no nome da pessoa na tabela"]
+  - pergunta: "como faço uma regra automatica tipo quando chegar msg acontecer tal coisa"
+    tipo: passo_a_passo
+    esperado: "Em Automações > Nova automação, conte com suas palavras o que deve acontecer (ou escolha um modelo pronto); teste com casos reais e clique em Ligar automação."
+    ancoras: ["Conte com suas palavras o que deve acontecer, ou escolha um modelo pronto"]
+
+  # --- Corretora: carteira de seguros e renovação ---
+  - pergunta: "quais seguros dos meus clientes vencem essa semana"
+    tipo: onde_fica
+    esperado: "Em Relacionamentos > aba Seguros: o botão Ver quais mostra o que vence nos próximos 7 dias, ou use o grupo Vence em até 7 dias."
+    ancoras: ["Ver quais quando há seguro que vence nos próximos 7 dias"]
+  - pergunta: "consigo jogar os pdf das apolices e ele cadastra sozinho?"
+    tipo: passo_a_passo
+    esperado: "Sim, na conta com leitura de PDF: em Relacionamentos > Seguros > Trazer seguros, escolha Os PDFs que a seguradora mandou, arraste os PDFs, espere a leitura, confira o que faltou e clique em Trazer."
+    ancoras: ["Arraste os PDFs ou clique em Escolher os PDFs"]
+  - pergunta: "e o telefone q ta no pdf ja entra no cadastro?"
+    tipo: continuacao
+    antes: "consigo jogar os pdf das apolices e ele cadastra sozinho?"
+    esperado: "Não sozinho: a apólice traz o telefone do corretor ao lado do cliente, então o telefone e o e-mail achados só entram depois que você confirma Sim, é do cliente."
+    ancoras: ["só entram depois do Sim, é do cliente"]
+  - pergunta: "pq nenhuma renovacao aparece no funil"
+    tipo: problema
+    esperado: "Enquanto ninguém escolhe o funil das renovações, nenhuma aparece. Em Relacionamentos > Seguros > Renovações > Ajustar renovações, escolha o funil, a etapa e quantos dias antes do fim, e salve."
+    ancoras: ["enquanto ninguém escolhe o funil, nenhuma renovação aparece em funil nenhum"]
+  - pergunta: "o cliente renovou, onde eu marco isso"
+    tipo: passo_a_passo
+    esperado: "Em Relacionamentos > Seguros > grupo Em renovação, abra o seguro e clique em Cliente renovou; depois em Guardar a apólice nova para salvar a nova."
+    ancoras: ["Se o cliente renovou, clique em Cliente renovou"]
+
+  # --- As 65 novas ---
+  - pergunta: "quero q essa conversa suma da fila e volte so amanha cedo"
+    tipo: passo_a_passo
+    esperado: "Abra a conversa, use a ação Adiar, escolha um dos horários prontos ou uma data e hora e confirme."
+    ancoras: ["Escolha um preset ou data/hora"]
+  - pergunta: "tem como deixar um cliente preso la em cima da lista"
+    tipo: passo_a_passo
+    esperado: "Sim: nos três pontinhos do card, em Conversas, escolha Fixar conversa. Só você vê o que fixou."
+    ancoras: ["Escolha **Fixar conversa**"]
+  - pergunta: "como axo uma msg antiga dentro da conversa com o cliente"
+    tipo: passo_a_passo
+    esperado: "Abra a conversa, toque na lupa no alto, escreva uma palavra da mensagem e toque no resultado: a conversa vai até ela."
+    ancoras: ["Escreva uma palavra que estava na mensagem"]
+  - pergunta: "o robo ta respondendo minha esposa como se fosse cliente"
+    tipo: problema
+    esperado: "Marque a pessoa como próxima: no painel do contato, em Este contato é, escolha Pessoa próxima. A IA para de tratá-la como cliente."
+    ancoras: ["em Este contato é, escolha Pessoa próxima"]
+  - pergunta: "como marco uma conversa como urgente"
+    tipo: passo_a_passo
+    esperado: "Abra a conversa, no campo de prioridade escolha a prioridade desejada."
+    ancoras: ["Selecione a prioridade desejada"]
+  - pergunta: "digito sempre o msm texto, da pra salvar pra usar dps?"
+    tipo: passo_a_passo
+    esperado: "Sim, com respostas prontas: em Configurações > Respostas prontas, adicione com um atalho e o texto; na conversa, digite / e escolha."
+    ancoras: ["digite `/` e selecione a resposta"]
+  - pergunta: "queria um botao q faz varias coisa de uma vez na conversa"
+    tipo: passo_a_passo
+    esperado: "É a macro: em Configurações > Macros, crie uma nova, dê nome e visibilidade, adicione as ações, salve e execute pela conversa."
+    ancoras: ["Clique em nova macro"]
+  - pergunta: "filtrei uns contatos e queria guardar esse filtro pra n fazer td de novo"
+    tipo: passo_a_passo
+    esperado: "Em Contatos, depois de aplicar os filtros, salve como segmento; ele fica no menu."
+    ancoras: ["Aplique e salve como segmento"]
+  - pergunta: "esse aqui ja comprou comigo por fora como aviso o sistema q ele é cliente"
+    tipo: passo_a_passo
+    esperado: "Abra o contato e, na seção Cliente, clique em Marcar como cliente e confirme em Sim, marcar."
+    ancoras: ["clique em **Marcar como cliente** e confirme"]
+  - pergunta: "contratei uma menina nova, como coloco ela no sistema"
+    tipo: passo_a_passo
+    esperado: "Em Configurações > Usuários (menu antigo: Agentes), adicione a pessoa com os dados e o papel e acompanhe o convite."
+    ancoras: ["Clique para adicionar/editar agente"]
+  - pergunta: "queria separar o pessoal de vendas e o de sinistro em grupos"
+    tipo: passo_a_passo
+    esperado: "Crie times em Configurações > Times: nome, descrição e agentes; depois use o time na atribuição e nos filtros."
+    ancoras: ["Clique em criar time"]
+  - pergunta: "onde troco minha senha"
+    tipo: passo_a_passo
+    esperado: "Em Configurações do perfil, na seção Senha: informe a atual, digite e confirme a nova e clique em Mudar Senha."
+    ancoras: ["Clique em Mudar Senha"]
+  - pergunta: "perdi o celular q tinha o codigo de entrar, e agora"
+    tipo: detalhe
+    esperado: "Entre com um código de recuperação, dos que você guardou ao ligar a verificação. Sem o celular e sem os códigos, só o suporte resolve."
+    ancoras: ["entrar com um código de recuperação é a única saída sem ajuda externa"]
+  - pergunta: "qria montar um funil novo so pra consorcio"
+    tipo: passo_a_passo
+    esperado: "No CRM Kanban, clique em Criar funil, responda para que serve (Vender ou Atender), escolha um modelo pronto, ajuste nome e etapas e salve."
+    ancoras: ["responda primeiro **Para que serve este funil?**"]
+  - pergunta: "arquivei um card sem querer como pego ele de volta"
+    tipo: problema
+    esperado: "No CRM Kanban, em Mais filtros, clique em Arquivados, ache o card e clique em Restaurar: ele volta para a mesma etapa."
+    ancoras: ["Para trazer um card de volta, clique em **Restaurar** na linha"]
+  - pergunta: "tenho um funil q nao uso mais como tiro da frente"
+    tipo: passo_a_passo
+    esperado: "Em Configurar > Arquivar funil: escolha o que fazer com os cards abertos e com as caixas dele e confirme. Dá para trazer de volta."
+    ancoras: ["Em **Configurar**, clique em **Arquivar funil**"]
+  - pergunta: "onde ponho a meta de venda de cada corretor"
+    tipo: passo_a_passo
+    esperado: "No CRM, aba Números, clique em Metas do mês, digite a meta de cada pessoa (ou use a sugestão) e salve."
+    ancoras: ["digite a meta em dinheiro ou clique em **Usar a sugestão**"]
+  - pergunta: "quero sabe qual anuncio ta trazendo cliente q compra msm"
+    tipo: onde_fica
+    esperado: "Em Números > Equipe, clique no cartão De onde vêm os clientes: mostra as vendas de cada origem e qual anúncio trouxe venda."
+    ancoras: ["qual anúncio trouxe venda; clique numa linha"]
+  - pergunta: "cliente marca reuniao e esquece, da pra mandar um lembrete no zap antes?"
+    tipo: passo_a_passo
+    esperado: "Sim: em Agendamento > Páginas e links, edite a página, vá até Avisos, escolha o número e quando avisar (ao marcar, 1 dia antes e 1 hora antes)."
+    ancoras: ["Ao marcar, 1 dia antes e 1 hora antes"]
+  - pergunta: "vou tirar ferias, como paro de receber reuniao"
+    tipo: passo_a_passo
+    esperado: "Em Meus horários, clique em Pausar a minha agenda; para voltar, Voltar a receber reuniões. As já marcadas continuam."
+    ancoras: ["clique em Pausar a minha agenda"]
+  - pergunta: "o joao saiu da empresa como passo as reunioes dele pra outra pessoa"
+    tipo: passo_a_passo
+    esperado: "Em Agendamento > Páginas e links, no cartão da página, clique em Passar reuniões, escolha de quem e para quem, confira e confirme."
+    ancoras: ["No cartão da página, clique em Passar reuniões"]
+  - pergunta: "se eu subi a lista pra campanha e sair no meio ja fica salvo os contatos?"
+    tipo: detalhe
+    esperado: "Não: nada entra nos contatos antes de Salvar público."
+    ancoras: ["nada entra nos contatos antes de Salvar público"]
+  - pergunta: "escrevi 2 textos e n sei qual é melhor, a campanha testa os 2?"
+    tipo: passo_a_passo
+    esperado: "Sim: no passo Mensagem, ligue Testar duas versões e monte a versão 2; a melhor vai para o resto do público."
+    ancoras: ["Embaixo, ligue Testar duas versões"]
+  - pergunta: "como sei se a campanha deu venda de vdd ou o povo ia comprar de qlqr jeito"
+    tipo: detalhe
+    esperado: "No passo Revisar, em Quem comprou depois, toque em Alterar e ligue Deixar uma parte sem receber (5%, 10% ou 20%) para comparar."
+    ancoras: ["ligue Deixar uma parte sem receber"]
+  - pergunta: "quero mandar email mkt com o dominio da minha corretora"
+    tipo: passo_a_passo
+    esperado: "Em Campanhas > E-mails > Identidades de remetente, clique em novo domínio, informe o domínio, copie os registros DNS e verifique."
+    ancoras: ["copie os registros DNS; clique em Verificar agora"]
+  - pergunta: "preciso de um qrcode pra por no balcao q abre meu whats"
+    tipo: passo_a_passo
+    esperado: "Em Campanhas > Links e QR codes, clique em Nova origem, escolha QR code ou link direto, informe nome, WhatsApp e mensagem, crie e baixe o QR."
+    ancoras: ["Abra Links e QR codes e clique em Nova origem"]
+  - pergunta: "como ligo meus anuncio do face aqui"
+    tipo: passo_a_passo
+    esperado: "Em Campanhas > Anúncios, clique em Conectar a Meta e siga: Entrar com o Facebook ou o compartilhamento pelo Gerenciador de Negócios."
+    ancoras: ["Em Anúncios da Meta, clique em Conectar a Meta"]
+  - pergunta: "um cara xingou no meu post do insta da pra esconder por aqui?"
+    tipo: passo_a_passo
+    esperado: "Sim: em Seus posts, Ver post, nos Comentários, abra Mais e escolha Esconder (ou Apagar, que não volta)."
+    ancoras: ["escolha Mandar no privado (Instagram), Esconder ou Apagar"]
+  - pergunta: "quero fazer aquele negocio de juntar carimbo e ganhar premio"
+    tipo: passo_a_passo
+    esperado: "Em Fidelidade, clique em Criar meu cartão fidelidade, escolha Carimbos, diga a cada quanto a pessoa recebe, quantos precisa e o prêmio."
+    ancoras: ["Escolha como o cliente junta: Carimbos ou Pontos"]
+  - pergunta: "como faço um cupon de desconto"
+    tipo: passo_a_passo
+    esperado: "Em Fidelidade > Cupons, clique em Criar cupom: nome, o que ele dá, começo do código, prazo e mensagem."
+    ancoras: ["Escreva o começo do código (por exemplo VOLTA)"]
+  - pergunta: "o cliente chegou aqui com um codigo de cupom, como vejo se vale"
+    tipo: passo_a_passo
+    esperado: "Na aba Cupons, digite o código em O cliente mostrou um cupom?, clique em Conferir e, se aparecer Vale!, em Marcar como usado."
+    ancoras: ["digite o código em O cliente mostrou um cupom?"]
+  - pergunta: "da pro robo consultar cep e valor de carro?"
+    tipo: passo_a_passo
+    esperado: "Sim, com as Ferramentas prontas: procure o assunto, veja o exemplo, escolha o agente e clique em Ensinar."
+    ancoras: ["Procure pelo que o agente precisa saber"]
+  - pergunta: "quanto eu ganho de comissao no robo da justos"
+    tipo: detalhe
+    esperado: "De 10% a 25%, começando em 10%; quem administra a conta escolhe. Comissão maior deixa o seguro mais caro para o cliente."
+    ancoras: ["a comissão vai de 10% a 25% e começa em 10%"]
+  - pergunta: "quero q a ia atenda o telefone qdo ngm atende"
+    tipo: passo_a_passo
+    esperado: "Abra o agente, na linha Ligações toque em Ativar ligações: já vem marcado para atender se ninguém da equipe atender em 4 toques."
+    ancoras: ["atende se ninguém da equipe atender em 4 toques"]
+  - pergunta: "como tiro o robo de um dos meus whatsapp"
+    tipo: passo_a_passo
+    esperado: "Abra o agente, entre em Canais e use Desconectar na lista de conectadas."
+    ancoras: ["use Desconectar na lista de conectadas"]
+  - pergunta: "da pra conversar com o robo antes de soltar pros clientes?"
+    tipo: passo_a_passo
+    esperado: "Sim: abra o agente e use Testar para conversar e ver as fontes que ele usou."
+    ancoras: ["Use Testar para conversar e ver se o agente avisaria"]
+  - pergunta: "onde colo a chave da openai"
+    tipo: passo_a_passo
+    esperado: "Em Configurações > Integrações > IA da conta: cole no campo Chave da OpenAI e toque em Salvar, que já liga a IA."
+    ancoras: ["Cole a chave no campo Chave da OpenAI"]
+  - pergunta: "quero q o cliente de uma nota pro atendimento no final"
+    tipo: passo_a_passo
+    esperado: "Abra a caixa, entre na aba CSAT, ative a pesquisa, defina a mensagem e salve."
+    ancoras: ["Entre na aba CSAT"]
+  - pergunta: "quem mexe no meu site é outra pessoa, como passo o codigo do chat pra ela"
+    tipo: passo_a_passo
+    esperado: "No chat do site, em No seu site, toque em Mandar pelo WhatsApp: a mensagem abre com o código pronto. Também dá para copiar ou mandar por e-mail."
+    ancoras: ["o seu WhatsApp abre com a mensagem e o código prontos"]
+  - pergunta: "alguem apagou uma coisa aqui, onde vejo quem foi"
+    tipo: onde_fica
+    esperado: "Em Configurações > Logs de auditoria: mostra a atividade, o horário e o IP."
+    ancoras: ["Revise atividade, horario e IP"]
+  - pergunta: "quero jogar os negocio do crm numa planilha"
+    tipo: passo_a_passo
+    esperado: "No CRM, troque para Lista, escolha funil e filtros e clique em Exportar: baixa um .xlsx."
+    ancoras: ["O navegador baixa um arquivo .xlsx"]
+  - pergunta: "tenho 2 empresas aqui como passo de uma pra outra"
+    tipo: passo_a_passo
+    esperado: "Clique no nome da conta no topo do menu (ou na sua foto > Alterar conta) e escolha a conta."
+    ancoras: ["clique no nome da conta, no topo do menu"]
+  - pergunta: "o menu do lado some sozinho toda hora"
+    tipo: problema
+    esperado: "Nas telas de trabalho, o menu aberto recolhe sozinho em 30 segundos; com o mouse dentro dele a contagem para. Clique no símbolo do topo para abrir."
+    ancoras: ["o menu aberto recolhe sozinho em 30 segundos"]
+  - pergunta: "pq nao consigo escrever livre pra um cliente novo no whats oficial"
+    tipo: problema
+    esperado: "No WhatsApp oficial, a primeira mensagem para um cliente precisa ser um modelo aprovado."
+    ancoras: ["a primeira mensagem para um cliente precisa ser uma mensagem aprovada"]
+  - pergunta: "qual a diferenca do whats oficial pro do qr code"
+    tipo: detalhe
+    esperado: "O oficial usa número aprovado pela Meta e exige modelos aprovados fora da janela de 24 horas; o do QR Code é o WhatsApp API."
+    ancoras: ["é DIFERENTE do WhatsApp API por QR Code"]
+  - pergunta: "quero receber os email da corretora aqui dentro tb"
+    tipo: passo_a_passo
+    esperado: "Crie uma caixa de E-mail: conecte Gmail ou Microsoft, ou informe IMAP/SMTP, valide e escolha os agentes."
+    ancoras: ["conecte via Gmail/Microsoft (OAuth) ou informe IMAP/SMTP"]
+  - pergunta: "n consigo ligar a pagina do face, precisa ser dono dela?"
+    tipo: detalhe
+    esperado: "É preciso ser administrador da página no Facebook e conceder as permissões de mensagens."
+    ancoras: ["É preciso ser administrador da página no Facebook"]
+  - pergunta: "qnto o robo resolve sem precisa de gente"
+    tipo: onde_fica
+    esperado: "Em Relatórios > Robôs: taxa de resolução e taxa de entrega no período."
+    ancoras: ["taxa de resolução e taxa de entrega; 4."]
+  - pergunta: "quero escolher quem da equipe recebe qdo a ia passa o cliente"
+    tipo: passo_a_passo
+    esperado: "Em Configurações > Atribuição, na passagem do funil: em Quem recebe, escolha alguém da equipe ou a mesma pessoa."
+    ancoras: ["Em Quem recebe, escolha alguém da equipe ou a mesma pessoa"]
+  - pergunta: "tem conversa parada faz semana, da pra fechar sozinho?"
+    tipo: passo_a_passo
+    esperado: "Sim: em Configurações > Fluxo de Conversa, na resolução automática, defina a inatividade, a mensagem e a etiqueta e salve."
+    ancoras: ["Na resolução automática, defina a inatividade"]
+  - pergunta: "o whatsapp bloqueou meu numero, vcs conseguem desbloquear?"
+    tipo: problema
+    esperado: "Não: só o WhatsApp tira o bloqueio. Quando ele acaba, a caixa volta sozinha; para atender agora, use Conectar outro número."
+    ancoras: ["só o WhatsApp tira o bloqueio, nem a nossa equipe consegue"]
+  - pergunta: "qntas empresas vem em cada busca da prospecçao"
+    tipo: detalhe
+    esperado: "No máximo 60 por busca, em até 3 páginas de 20."
+    ancoras: ["uma busca traz no maximo 60 leads"]
+  - pergunta: "descartei uma empresa errada na prospeccao"
+    tipo: problema
+    esperado: "Abra o lead descartado e clique em Desfazer descarte: ele volta a Novo."
+    ancoras: ["abra o lead descartado e clique em Desfazer descarte"]
+  - pergunta: "onde escuto a ligaçao q o cliente fez ontem"
+    tipo: passo_a_passo
+    esperado: "Em Ligações, ache a ligação e ouça a gravação na linha dela, quando existir; Baixar guarda o arquivo."
+    ancoras: ["Ouça a gravação na linha da ligação"]
+  - pergunta: "se eu ouvir a ligaçao do meu vendedor o cliente fica sabendo?"
+    tipo: detalhe
+    esperado: "O cliente não; quem atende vê no cartão quem está ouvindo. E a escuta fica no histórico de auditoria."
+    ancoras: ["quem atende vê no cartão da ligação quem está ouvindo, o cliente não"]
+  - pergunta: "da pra ver quem ta no meu site agora"
+    tipo: onde_fica
+    esperado: "Sim: em Contatos > Ativo aparece quem está presente agora."
+    ancoras: ["Confira quem está presente agora"]
+  - pergunta: "tem o msm cliente cadastrado 2x como junto"
+    tipo: passo_a_passo
+    esperado: "Abra o contato, vá em mesclar, escolha o principal e confirme. O outro é excluído e não dá para desfazer."
+    ancoras: ["abra mesclar, escolha o contato principal e confirme"]
+  - pergunta: "qnto tempo o whats demora pra aprovar o modelo"
+    tipo: detalhe
+    esperado: "A análise leva de minutos a algumas horas."
+    ancoras: ["a análise leva de minutos a algumas horas"]
+  - pergunta: "recusaram meu modelo oq eu faço"
+    tipo: passo_a_passo
+    esperado: "Abra o modelo, leia o motivo e o Como resolver, clique em Corrigir, ajuste e reenvie para aprovação."
+    ancoras: ["Leia o motivo e o Como resolver"]
+  - pergunta: "fica chegando propaganda na caixa de email como mando pro lixo eletronico"
+    tipo: passo_a_passo
+    esperado: "Abra a conversa e toque em Spam no topo; e-mail novo daquele remetente nessa caixa cai direto no Spam."
+    ancoras: ["Toque em Spam no topo"]
+  - pergunta: "quero ve os cliente q sumiram e nao compra faz tempo"
+    tipo: onde_fica
+    esperado: "Em Relacionamentos > Pessoas, em Ver os grupos por, escolha Compra e clique no grupo: Passou da hora de voltar ou Sem comprar há muito tempo."
+    ancoras: ["Sem comprar há algum tempo ou Sem comprar há muito tempo"]
+  - pergunta: "o cliente cancelou o seguro onde marco"
+    tipo: passo_a_passo
+    esperado: "Abra o seguro, nos três pontinhos do rodapé clique em Marcar como cancelado; dá para desfazer."
+    ancoras: ["abra os três pontinhos do rodapé e clique em Marcar como cancelado"]
+  - pergunta: "o cara tem seguro com outro corretor, da pra guardar e me avisar qdo vencer?"
+    tipo: passo_a_passo
+    esperado: "Sim: na ficha da pessoa, no bloco Seguros, clique em Guardar seguro de outra corretora, mande o PDF, confira e aceite o lembrete da renovação."
+    ancoras: ["Responda se a pessoa quer o lembrete da renovação"]
+  - pergunta: "minha planilha tem os seguros tb, quais coluna precisa ter"
+    tipo: detalhe
+    esperado: "São obrigatórios o número da apólice, a seguradora, o tipo de seguro e a data em que termina."
+    ancoras: ["número da apólice, seguradora, tipo de seguro e a data em que termina são obrigatórios"]
+  - pergunta: "qntos seguro eu renovei nos ultimos meses e pq perdi os outro"
+    tipo: onde_fica
+    esperado: "Em Relacionamentos > Seguros > Renovações > Ver como foram as renovações: quantos renovou no período e os motivos dos que não."
+    ancoras: ["Leia Por que não renovou, com os motivos mais citados"]

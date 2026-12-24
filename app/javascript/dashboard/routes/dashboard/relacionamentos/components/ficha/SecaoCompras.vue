@@ -51,6 +51,9 @@ const rc = (chave, valores, quantos) =>
 const SEGUNDOS_POR_DIA = 86400;
 // Com o trecho de atraso estreito demais, "dia de voltar" encostaria em "hoje".
 const ROTULO_DO_MEIO_A_PARTIR_DE = 20;
+// Com o costume estreito, a data da última já ocupa o lado de cá da marca: o
+// rótulo vai para o lado de lá, onde cabe numa linha.
+const ROTULO_ANTES_DA_MARCA_A_PARTIR_DE = 60;
 
 const comprou = computed(() => Boolean(props.compras?.quantas));
 const faixas = computed(() => props.compras?.faixas ?? FAIXAS_PADRAO);
@@ -111,6 +114,7 @@ const barra = computed(() => {
       (Math.min(dias.value, ritmo.value) / ritmo.value) * 100
     ),
     rotuloDoMeio: atrasado.value && 100 - costume >= ROTULO_DO_MEIO_A_PARTIR_DE,
+    rotuloAntes: costume >= ROTULO_ANTES_DA_MARCA_A_PARTIR_DE,
   };
 });
 </script>
@@ -207,16 +211,22 @@ const barra = computed(() => {
           </div>
           <div class="flex mt-1.5 text-xs tabular-nums text-n-slate-11">
             <span
-              class="flex justify-between gap-2 shrink-0"
+              class="flex justify-between gap-2 shrink-0 whitespace-nowrap"
               :class="barra.costume"
             >
               <span>{{ dataDaUltima }}</span>
               <span v-if="!atrasado" class="font-medium">
                 {{ rc('VOLTA_EM', { data: diaDeVoltar }) }}
               </span>
-              <span v-else-if="barra.rotuloDoMeio">
+              <span v-else-if="barra.rotuloDoMeio && barra.rotuloAntes">
                 {{ rc('DIA_DE_VOLTAR') }}
               </span>
+            </span>
+            <span
+              v-if="barra.rotuloDoMeio && !barra.rotuloAntes"
+              class="ms-2 whitespace-nowrap"
+            >
+              {{ rc('DIA_DE_VOLTAR') }}
             </span>
             <span v-if="atrasado" class="font-medium ms-auto shrink-0">
               {{ rc('HOJE') }}

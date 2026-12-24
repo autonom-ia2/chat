@@ -37,6 +37,7 @@ const handleDelete = campaign => {
 <template>
   <CampaignLayout
     :header-title="t('CAMPAIGN.SMS.HEADER_TITLE')"
+    guia="campaigns-new-sms"
     :button-label="t('CAMPAIGN.SMS.NEW_CAMPAIGN')"
     create-permission="campaign_send"
     @click="toggleSMSCampaignDialog()"

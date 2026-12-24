@@ -1,5 +1,6 @@
 import { computed, unref, watch } from 'vue';
 import { useElementBounding, useWindowSize } from '@vueuse/core';
+import { espacoDoGuia } from 'dashboard/composables/useEspacoDoGuia';
 
 const FALLBACK_SIZE = 200;
 const SAFE_MARGIN = 16;
@@ -15,12 +16,23 @@ const GAP = 8;
  * @param {Ref}    [options.container] - Constraining container ref
  * @param {number} [options.margin=16] - Min distance from viewport/container edges
  * @param {string} [options.align='end'] - 'start' or 'end' (flips automatically for RTL)
+ * @param {Ref}    [options.fullHeight] - Height without the space limit, when the content
+ *   shrinks to fit. Without it a shrunk dropdown always "fits" and never flips.
+ * @param {Ref}    [options.minHeight] - Below this on both sides, cover the trigger
+ * @param {Object} [options.visibleArea] - { top, bottom } refs of what the keyboard leaves
  */
 export function useDropdownPosition(
   triggerRef,
   dropdownRef,
   enabled,
-  { container = null, margin = SAFE_MARGIN, align = 'end' } = {}
+  {
+    container = null,
+    margin = SAFE_MARGIN,
+    align = 'end',
+    fullHeight = null,
+    minHeight = 0,
+    visibleArea = null,
+  } = {}
 ) {
   const trigger = useElementBounding(triggerRef);
   const dropdown = useElementBounding(dropdownRef);
@@ -71,18 +83,37 @@ export function useDropdownPosition(
   const fixedPosition = computed(() => {
     if (!unref(enabled)) return { class: 'fixed z-[9999]', style: {} };
 
-    const dh = dropdown.height.value || FALLBACK_SIZE;
+    const dh = unref(fullHeight) || dropdown.height.value || FALLBACK_SIZE;
     const dw = dropdown.width.value || FALLBACK_SIZE;
-    const spaceBelow = winHeight.value - trigger.bottom.value;
+    // #4084: no celular a página termina onde o Guia ou o teclado começa, e a lista
+    // também.
+    const topEdge = visibleArea?.top.value || 0;
+    const bottomEdge = Math.min(
+      winHeight.value - espacoDoGuia.embaixo,
+      visibleArea?.bottom.value ?? Infinity
+    );
+    const spaceBelow = bottomEdge - trigger.bottom.value;
+    const spaceAbove = trigger.top.value - topEdge;
     const style = {};
 
-    // Vertical: prefer below, flip above only if it fits, else pick the larger side
-    const spaceAbove = trigger.top.value;
-    const placeAbove =
-      spaceBelow < dh + margin &&
-      (spaceAbove >= dh + margin || spaceAbove > spaceBelow);
+    const needed = dh + margin + (unref(fullHeight) ? GAP : 0);
+    const mostSpace = Math.max(spaceBelow, spaceAbove);
+    const triggerOutOfSight =
+      trigger.top.value > bottomEdge || trigger.bottom.value < topEdge;
+    const tooTight =
+      mostSpace < needed && mostSpace - GAP - margin < unref(minHeight);
+    const coverTrigger = unref(fullHeight) && (triggerOutOfSight || tooTight);
 
-    if (placeAbove) {
+    // Vertical: prefer below, flip above only if it fits, else pick the larger side
+    const placeAbove =
+      spaceBelow < needed && (spaceAbove >= needed || spaceAbove > spaceBelow);
+
+    if (coverTrigger) {
+      // The trigger is gone or neither side shows enough: use the whole height.
+      const top = Math.max(topEdge + margin, bottomEdge - margin - dh);
+      style.top = `${top}px`;
+      style.maxHeight = `${bottomEdge - margin - top}px`;
+    } else if (placeAbove) {
       style.bottom = `${winHeight.value - trigger.top.value + GAP}px`;
       style.maxHeight = `${spaceAbove - GAP - margin}px`;
     } else {

@@ -55,13 +55,16 @@ const linhasDoCusto = () => {
 const linhas = computed(() => {
   const usaIa = faz.value.ia.length > 0;
   const mostraCusto = usaIa && Boolean(props.custos?.com_valores);
+  const [custo, tokens] = mostraCusto ? linhasDoCusto() : [];
+  // O que custa dinheiro vem logo no começo: em tela baixa, o fim do texto fica atrás dos botões (#4084).
   return [
     faz.value.manda && { chave: 'clientes', texto: t(`${C}.CLIENTES`) },
     faz.value.modeloDaMeta && { chave: 'meta', texto: t(`${C}.META`) },
+    usaIa && { chave: 'ia', texto: t(`${C}.IA`) },
+    custo,
     faz.value.avisa && { chave: 'equipe', texto: t(`${C}.EQUIPE`) },
     faz.value.agente && { chave: 'agente', texto: t(`${C}.AGENTE`) },
-    usaIa && { chave: 'ia', texto: t(`${C}.IA`) },
-    ...(mostraCusto ? linhasDoCusto() : []),
+    tokens,
   ].filter(Boolean);
 });
 

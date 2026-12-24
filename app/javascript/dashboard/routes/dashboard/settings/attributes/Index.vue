@@ -291,6 +291,7 @@ usePageCommands(() => [
             @click="relationshipEditor.open()"
           />
           <Button
+            data-guia="settings-add-attribute"
             :label="$t('ATTRIBUTES_MGMT.HEADER_BTN_TXT')"
             size="sm"
             @click="openAddPopup"

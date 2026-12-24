@@ -73,7 +73,29 @@ RSpec.describe 'CRM meta_ads_connection página do login único (#2338)', type: 
 
     get "#{path}/paginas", headers: admin.create_new_auth_token, as: :json
 
-    expect(response.parsed_body['pages'].first['instagram']).to include('linked' => true)
+    expect(response.parsed_body['pages'].first['instagram']).to include('linked' => true, 'linked_by_instagram' => false)
+  end
+
+  # #4093: refazer a conexão dos Anúncios não pede para ligar de novo o Instagram que já chega pelo login dele.
+  it 'marca o Instagram que já tem caixa pelo login do Instagram, só enquanto o login vale' do
+    stub_pages
+    canal = create(:channel_instagram, account: account, instagram_id: '1784')
+
+    get "#{path}/paginas", headers: admin.create_new_auth_token, as: :json
+    expect(response.parsed_body['pages'].first['instagram']).to include('linked' => false, 'linked_by_instagram' => true)
+
+    canal.prompt_reauthorization!
+    get "#{path}/paginas", headers: admin.create_new_auth_token, as: :json
+    expect(response.parsed_body['pages'].first['instagram']).to include('linked' => false, 'linked_by_instagram' => false)
+  end
+
+  it 'não marca o Instagram ligado em outra conta' do
+    stub_pages
+    create(:channel_instagram, account: create(:account), instagram_id: '1784')
+
+    get "#{path}/paginas", headers: admin.create_new_auth_token, as: :json
+
+    expect(response.parsed_body['pages'].first['instagram']).to include('linked' => false, 'linked_by_instagram' => false)
   end
 
   it 'lista as Páginas com o Instagram ligado, se já têm caixa e o que a pessoa recusou' do
@@ -86,7 +108,8 @@ RSpec.describe 'CRM meta_ads_connection página do login único (#2338)', type: 
     expect(response.parsed_body['pages']).to eq(
       [
         { 'id' => page_id, 'name' => 'Loja Exemplo', 'category' => 'Loja de roupas', 'followers' => 12_940,
-          'instagram' => { 'username' => 'lojaexemplo', 'followers' => 4820, 'linked' => false }, 'linked' => false },
+          'instagram' => { 'username' => 'lojaexemplo', 'followers' => 4820, 'linked' => false, 'linked_by_instagram' => false },
+          'linked' => false },
         { 'id' => '104000000000002', 'name' => 'Blog', 'category' => 'Blog pessoal', 'followers' => nil,
           'instagram' => nil, 'linked' => true }
       ]

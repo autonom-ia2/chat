@@ -373,6 +373,32 @@ onMounted(() => {
       </li>
     </ul>
 
+    <!-- Os recados ficam acima do campo: quando somem, o campo não sai do lugar
+         na hora em que a pessoa vai tocar (#4084). -->
+    <p
+      v-if="voz === 'esperando'"
+      class="mt-0 mb-1 text-sm text-n-slate-11"
+      role="status"
+    >
+      {{ textoDeEspera || $t('AUTONOMIA_GUIDE.VOICE.WAITING') }}
+    </p>
+    <p v-if="algumSubindo" class="mt-0 mb-1 text-sm text-n-slate-11">
+      {{ $t('AUTONOMIA_GUIDE.FILE.WAIT') }}
+    </p>
+    <!-- Aviso, não só o campo travado: quem digita rápido não repara na
+         opacidade e ficava sem nenhum sinal de que a pergunta não saiu.
+         Com o campo aberto, quem diz é o próprio campo (#4083). -->
+    <p
+      v-if="isBusy"
+      :class="escreveNoMeio ? 'sr-only' : 'mt-0 mb-1 text-sm text-n-slate-11'"
+    >
+      {{
+        escreveNoMeio
+          ? $t('AUTONOMIA_GUIDE.WRITE_WHILE_WORKING')
+          : $t('AUTONOMIA_GUIDE.SENDING')
+      }}
+    </p>
+
     <!-- Gravando: a barra toma o lugar do campo, como no WhatsApp. -->
     <div
       v-if="gravando"
@@ -446,7 +472,11 @@ onMounted(() => {
         v-model="message"
         :readonly="textoTravado"
         :aria-busy="isBusy ? 'true' : 'false'"
-        :placeholder="placeholder || $t('AUTONOMIA_GUIDE.PLACEHOLDER')"
+        :placeholder="
+          isBusy && escreveNoMeio
+            ? $t('AUTONOMIA_GUIDE.PLACEHOLDER_WORKING')
+            : placeholder || $t('AUTONOMIA_GUIDE.PLACEHOLDER')
+        "
         class="w-full reset-base ltr:pl-12 rtl:pr-12 bg-n-solid-1 ltr:pr-14 rtl:pl-14 py-3.5 text-[0.9375rem] leading-6 border border-n-strong rounded-[1.625rem] focus:outline-0 focus:outline-none focus:ring-2 focus:ring-n-blue-11 focus:border-n-blue-11 resize-none overflow-y-auto max-h-[200px] mb-0 text-n-slate-12 read-only:cursor-wait read-only:opacity-60"
         rows="1"
         @input="handleInput"
@@ -492,25 +522,6 @@ onMounted(() => {
       <template v-else-if="anuncio === 'enviada'">
         {{ $t('AUTONOMIA_GUIDE.VOICE.SENT') }}
       </template>
-    </p>
-    <p
-      v-if="voz === 'esperando'"
-      class="mt-1 mb-0 text-sm text-n-slate-11"
-      role="status"
-    >
-      {{ textoDeEspera || $t('AUTONOMIA_GUIDE.VOICE.WAITING') }}
-    </p>
-    <p v-if="algumSubindo" class="mt-1 mb-0 text-sm text-n-slate-11">
-      {{ $t('AUTONOMIA_GUIDE.FILE.WAIT') }}
-    </p>
-    <!-- Aviso, não só o campo travado: quem digita rápido não repara na
-         opacidade e ficava sem nenhum sinal de que a pergunta não saiu. -->
-    <p v-if="isBusy" class="mt-1 mb-0 text-sm text-n-slate-11">
-      {{
-        escreveNoMeio
-          ? $t('AUTONOMIA_GUIDE.WRITE_WHILE_WORKING')
-          : $t('AUTONOMIA_GUIDE.SENDING')
-      }}
     </p>
   </div>
 </template>

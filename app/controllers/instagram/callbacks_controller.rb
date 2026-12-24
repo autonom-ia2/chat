@@ -86,11 +86,7 @@ class Instagram::CallbacksController < ApplicationController
   # Error parameters are documented at:
   # https://developers.facebook.com/docs/instagram-platform/instagram-api-with-instagram-login/business-login#canceled-authorization
   def handle_authorization_error
-    error_info = {
-      'error_type' => 'authorization_error',
-      'code' => 400,
-      'error_message' => 'Authorization was denied'
-    }
+    error_info = { 'error_type' => 'authorization_error', 'code' => 400, 'error_message' => 'Authorization was denied' }
 
     Rails.logger.error("Instagram Authorization Error: #{error_info['error_message']}")
     redirect_to_error_page(error_info)
@@ -116,6 +112,8 @@ class Instagram::CallbacksController < ApplicationController
   def find_or_create_inbox
     resultado = Audited::Audit.as_user(actor) { connect_inbox }
     Instagram::InscricaoDepoisDoLogin.new(@inscrever, account).perform if @inscrever
+    # A recusa de antes fica guardada por minutos: sem isto, quem acabou de entrar leria "falta liberar" de novo (#4093).
+    SeusPosts::Leitura.esquecer_esperando(account, resultado.first.channel)
     resultado
   end
 

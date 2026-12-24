@@ -181,6 +181,7 @@ const confirmMoveAndDeletion = ({ role, destinationRoleId }) => {
         </template>
         <template #actions>
           <Button
+            data-guia="settings-add-role"
             :label="$t('CUSTOM_ROLE.HEADER_BTN_TXT')"
             icon="i-lucide-plus"
             size="sm"

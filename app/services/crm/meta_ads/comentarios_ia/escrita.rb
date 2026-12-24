@@ -18,8 +18,6 @@ class Crm::MetaAds::ComentariosIa::Escrita
   # Só a etiqueta de custo da IA; a flag é a do cuidado.
   FEATURE = 'meta_ads_comentarios_ia_escreve'.freeze
   FORMATO = Autonomia::Agents::Answerer::FormatoDoComentario
-  # O que pode estar colado a um link ou valor e não faz parte dele.
-  PONTUACAO = '.,;:!?()[]"\'“”*'.freeze
 
   # status: :escrito (texto), :fica_com_o_dono (motivo: o agente não sabe, ou a resposta fora do formato) ou
   # :frases_fixas (motivo do recuo). material (#2487): no escrito, o nome dos arquivos só deste post ou anúncio de que a
@@ -138,14 +136,7 @@ class Crm::MetaAds::ComentariosIa::Escrita
 
   # O link, o e-mail e o valor com centavos da mensagem do dono: o pedaço sem espaço com um ponto no meio.
   def o_que_nao_muda
-    @o_que_nao_muda ||= @care.texto_do_privado.split.map { |pedaco| sem_pontuacao(pedaco) }.select { |pedaco| pedaco.include?('.') }
-  end
-
-  def sem_pontuacao(pedaco)
-    letras = pedaco.chars
-    letras.shift while letras.any? && PONTUACAO.include?(letras.first)
-    letras.pop while letras.any? && PONTUACAO.include?(letras.last)
-    letras.join
+    @o_que_nao_muda ||= Crm::MetaAds::ComentariosIa::Pedacos.de(@care.texto_do_privado).select { |pedaco| pedaco.include?('.') }
   end
 
   # A regra de quem escreve é uma só, a da Porta (#2469): o motor e a tela de Agentes leem a mesma.

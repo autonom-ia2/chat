@@ -7,7 +7,8 @@
 # D4) diz se a conta tem a leitura de PDF liberada: sem ela a tela não mostra nada de leitura (nem o "o que mudou" do
 # PDF anexado, nem Trazer por PDFs) e nem chama as rotas, que responderiam `leitura_desligada`. `pdfParaConferir` (#4066) é
 # quantos seguros têm o PDF diferente do cadastro, zero para quem não pode editar; no topo ele vem depois dos que vencem em até
-# 7 dias e antes dos vencidos.
+# 7 dias e antes dos vencidos. `oportunidades` (#4144) é o que os clientes ainda não têm com a corretora, com o número de
+# pessoas de cada uma (Carteira::Oportunidades).
 class Carteira::Resumo
   VENCE_7_EM_RENOVACAO = "#{Carteira::Consulta::EM_RENOVACAO} AND carteira_apolices.fim_vigencia <= :em_7_dias".freeze
 
@@ -22,7 +23,8 @@ class Carteira::Resumo
     { total: seguros['todos'], vence7: seguros['vence_7_dias'], vence7EmRenovacao: vence_7_em_renovacao,
       emRenovacao: seguros['em_renovacao'], funilEscolhido: funil_escolhido?, aggerLigado: Carteira::Conector.ligado?(@account),
       aggerDisponivel: Carteira::Conector.disponivel?(@account), aggerPedeLogin: Carteira::Conector.pede_login?(@account),
-      leituraDePdf: Carteira::Leitor::Liberado.para?(@account), pdfParaConferir: seguros['pdf_para_conferir'].to_i }
+      leituraDePdf: Carteira::Leitor::Liberado.para?(@account), pdfParaConferir: seguros['pdf_para_conferir'].to_i,
+      oportunidades: Carteira::Oportunidades.new(@account).call }
   end
 
   private

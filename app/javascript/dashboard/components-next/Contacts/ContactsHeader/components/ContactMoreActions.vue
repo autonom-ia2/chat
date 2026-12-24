@@ -118,6 +118,7 @@ const handleContactAction = ({ action }) => {
     class="relative"
   >
     <Button
+      data-guia="contacts-more-actions"
       icon="i-lucide-ellipsis-vertical"
       color="slate"
       variant="ghost"

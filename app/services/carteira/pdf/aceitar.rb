@@ -14,7 +14,7 @@
 #   planilha), como no gravador único.
 # - O PDF do item vai para o seguro (troca o que estava, como guardar outro PDF) e a história ganha `pdf_anexado`. O
 #   arquivo não é copiado: o mesmo arquivo passa do item para o seguro, e a leitura sai.
-# - #4066: com o agente que conhece o seguro ligado na conta, guardar por aqui vale como conferência: o que ficou diferente do
+# - #4066: na conta que confere o PDF (Carteira::Coberturas.confere?), guardar por aqui vale como conferência: o que ficou diferente do
 #   PDF foi escolha da pessoa, e as coberturas são lidas assim mesmo. O PDF da renovação, o de outro segurado e o que tem o
 #   número de outro seguro não são conferidos por aqui: o aviso já fica no seguro (Carteira::Pdf::Conferencia). O segurado é
 #   comparado com o dono de antes de guardar, e o documento do que é outro nunca vira o dono do seguro.
@@ -51,25 +51,28 @@ class Carteira::Pdf::Aceitar
   def guardar(item, usar)
     o_que_mudou = Carteira::Pdf::OQueMudou.new(@apolice, item)
     antes = @apolice.numero_chave
-    trocar(o_que_mudou.valores.slice(*usar))
+    marca = Carteira::Pdf::Desfazer.marca(@apolice)
+    mudou = trocar(o_que_mudou.valores.slice(*usar))
+    marca[Carteira::Pdf::Desfazer::CHAVE]&.merge!(Carteira::Pdf::Desfazer::MUDANCAS => mudou.id) if mudou
     outra = antes && antes != @apolice.numero_chave
     do_pdf = Carteira::Coberturas::Diferenca.do_item(@apolice, item)
     # Antes de `dar_o_dono`: depois dele, o documento do PDF seria comparado com ele mesmo.
-    aviso = do_pdf.call if Carteira::Coberturas.liberada?(@apolice.account)
+    aviso = do_pdf.call if Carteira::Coberturas.confere?(@apolice.account)
     # O PDF da renovação que manteve o número não diz de quem é o seguro que está terminando.
     dar_o_dono(item, outra: outra, aviso: aviso) if outra || !do_pdf.emenda?
-    passar_o_pdf(item)
+    passar_o_pdf(item, marca)
     conferir(aviso, do_pdf)
     item.leitura.destroy!
   end
 
+  # -> o passo da história, ou nil.
   def trocar(valores)
     return if valores.empty?
 
     novos = valores.transform_keys { |campo| coluna(campo) }
     conferir_vigencia(novos)
     mudancas = valores.map { |campo, depois| Carteira::Campos.mudanca(campo, Carteira::Campos.guardado(@apolice[coluna(campo)]), depois) }
-    @apolice.update!(com_as_chaves(novos).merge(origem: origem))
+    @apolice.update!(Carteira::Campos.com_as_chaves(novos).merge(origem: origem))
     @apolice.eventos.create!(tipo: DE_NOVO, quando: Time.current, user: @user, valores: {}, mudancas: mudancas)
   end
 
@@ -86,7 +89,7 @@ class Carteira::Pdf::Aceitar
 
   # aviso: o que continuou diferente depois de `trocar`.
   def conferir(aviso, do_pdf)
-    return Carteira::Coberturas.esquecer(@apolice) unless Carteira::Coberturas.liberada?(@apolice.account)
+    return Carteira::Coberturas.esquecer(@apolice) unless Carteira::Coberturas.confere?(@apolice.account)
 
     if aviso && aviso['caso'] != Carteira::Coberturas::Diferenca::IGUAL
       Carteira::Coberturas.gravar(@apolice, **Carteira::Coberturas.a_conferir(@apolice.pdf.blob_id, aviso))
@@ -99,14 +102,6 @@ class Carteira::Pdf::Aceitar
 
   def coluna(campo)
     Carteira::Campos::COLUNAS.fetch(campo)
-  end
-
-  # A seguradora e o número levam a forma de comparação junto, como quem grava.
-  def com_as_chaves(novos)
-    chaves = {}
-    chaves[:seguradora_chave] = Carteira::Chave.seguradora(novos[:seguradora]) if novos.key?(:seguradora)
-    chaves[:numero_chave] = Carteira::Chave.numero(novos[:numero]).presence if novos.key?(:numero)
-    novos.merge(chaves)
   end
 
   def conferir_vigencia(novos)
@@ -122,12 +117,14 @@ class Carteira::Pdf::Aceitar
     'pdf'
   end
 
-  def passar_o_pdf(item)
+  # marca: a do Desfazer (Carteira::Pdf::Desfazer).
+  def passar_o_pdf(item, marca)
     arquivo = item.pdf.blob
     @apolice.pdf = arquivo
     @apolice.save!
     item.pdf.detach
-    @apolice.eventos.create!(tipo: Carteira::Pdf::ANEXADO, quando: Time.current, user: @user)
+    @apolice.eventos.create!(tipo: Carteira::Pdf::ANEXADO, quando: Time.current, user: @user,
+                             valores: Carteira::Pdf::Desfazer.com_o_dono_de_agora(marca, @apolice))
   end
 
   def recusar(codigo)

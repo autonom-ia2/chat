@@ -1716,6 +1716,7 @@ watch(appliedFilters, () => resetBulkActions());
       v-show="!buscaAtiva"
       :id="listaNova ? PAINEL_DA_LISTA : undefined"
       ref="conversationListComponentRef"
+      data-guia="conversations-list"
       :role="listaComAbas ? 'tabpanel' : undefined"
       :aria-labelledby="listaComAbas ? `lista-aba-${abaDaLista}` : undefined"
       :conversation-list="conversationList"

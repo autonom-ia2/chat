@@ -42,13 +42,13 @@ class ConversaCanal::ComentarioDoInstagram
 
   attr_reader :comment_id, :post_id
 
-  # { status: 'ok', comentario: {...} } ou status `apagado`, `needs_permission`, `meta_unavailable`. Apagado pela
-  # conta (linha `delete`) não chama a Meta.
+  # { status: 'ok', comentario: {...} } ou status `apagado`, `needs_permission` (com `reason`: o login venceu ou a Meta não
+  # concedeu a permissão, #4093), `meta_unavailable`. Apagado pela conta (linha `delete`) não chama a Meta.
   def ler
     return { status: 'apagado' } if apagado_pela_conta?
 
     result = cliente.comment(@comment_id)
-    return { status: falha(result) } unless result.ok
+    return falha(result) unless result.ok
     return { status: 'apagado' } if de_outro_post?(result.data)
 
     { status: 'ok', comentario: comentario(result.data) }
@@ -83,10 +83,9 @@ class ConversaCanal::ComentarioDoInstagram
 
   # O comentário que a Meta não acha mais foi apagado (no Instagram ou por outra tela).
   def falha(result)
-    return 'needs_permission' if result.scope_error? || result.token_invalid?
-    return 'apagado' if result.object_error?
+    return { status: 'needs_permission', reason: result.refusal_reason } if result.scope_error? || result.token_invalid?
 
-    'meta_unavailable'
+    { status: result.object_error? ? 'apagado' : 'meta_unavailable' }
   end
 
   def de_outro_post?(data)

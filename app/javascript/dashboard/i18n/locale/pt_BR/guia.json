@@ -76,7 +76,7 @@
     },
     "TITLE": "Guia da Plataforma",
     "LAUNCHER": "Guia da Plataforma",
-    "THINKING": "Pensando…",
+    "THINKING": "Entendendo a sua mensagem…",
     "HIGHLIGHT_HERE": "é aqui",
     "KICK_OFF": "Pergunte onde fica qualquer coisa. Eu também vejo os números da sua conta. Se você pedir, eu faço a mudança, e dá para desfazer por 5 dias.",
     "GO_TO_SCREEN": "Ir para a tela",
@@ -85,6 +85,15 @@
     "READ_ARTICLE": "Ler o artigo completo",
     "READ_ARTICLE_NAMED": "Ler: {titulo}",
     "READ_SECTION": "Para ler com calma",
+    "PASSOS": {
+      "VER": "Ver o passo a passo",
+      "VER_RESPOSTA": "Ver a resposta",
+      "TITULO": "Passo a passo",
+      "TITULO_RESPOSTA": "Resposta do Guia",
+      "ESCONDER": "Esconder",
+      "PERGUNTAR": "Perguntar ao Guia",
+      "TIRAR": "Tirar o passo a passo"
+    },
     "UNAVAILABLE": "Não consegui responder agora. Espere um minuto e toque em Tentar de novo.",
     "WITHHELD": "Não consegui montar a resposta agora. Tente de novo ou pergunte de outro jeito.",
     "ERROR": "Não consegui responder agora.",
@@ -94,7 +103,19 @@
     "MID_WORK_NOT_SENT": "Sua última mensagem não chegou. Se quiser que eu pare, escreva de novo.",
     "DONE_NO_REPLY": "Fiz o que está abaixo, mas não consegui escrever a resposta. Confira antes de pedir de novo.",
     "STEP": {
-      "READ_ACCOUNT": "Lendo os dados da conta…",
+      "READ_ACCOUNT": "Procurando as informações…",
+      "READ_CONVERSATIONS": "Lendo as conversas…",
+      "READ_CONTACTS": "Lendo os contatos…",
+      "READ_FUNNEL": "Lendo o funil…",
+      "READ_CALENDAR": "Lendo a agenda…",
+      "READ_AI_AGENTS": "Lendo os agentes de IA…",
+      "READ_AUTOMATIONS": "Lendo as automações…",
+      "READ_CHANNELS": "Lendo os canais…",
+      "READ_TEAM": "Lendo a equipe…",
+      "READ_CAMPAIGNS": "Lendo as campanhas…",
+      "READ_LABELS": "Lendo as etiquetas…",
+      "SEARCH_WEB": "Pesquisando na internet…",
+      "PUT_TOGETHER": "Juntando as informações…",
       "READ_HELP": "Lendo a Central de Ajuda…",
       "READ_ATTACHMENT": "Lendo o anexo…",
       "READ_PAGE": "Lendo a página…",
@@ -106,7 +127,7 @@
       "PLAN_TASK": "Planejando a tarefa…",
       "REMEMBER": "Anotando…",
       "FORGET": "Apagando a anotação…",
-      "READ_REPORTS": "Lendo os relatórios da conta…",
+      "READ_REPORTS": "Lendo os relatórios…",
       "REVIEW_CONVERSATIONS": "Escolhendo as conversas para ler…"
     },
     "SUGGESTIONS": {
@@ -335,6 +356,7 @@
       "CHANGES": "Mudanças que o Guia fez"
     },
     "PLACEHOLDER": "Pergunte ao Guia",
+    "PLACEHOLDER_WORKING": "Pode escrever ou pedir para parar",
     "ACTION_CARD": {
       "POSITION": "{posicao} de {total}",
       "TITLE": "O que vai mudar na sua conta:",

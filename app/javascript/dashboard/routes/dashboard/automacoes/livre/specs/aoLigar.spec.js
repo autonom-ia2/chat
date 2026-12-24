@@ -162,6 +162,31 @@ describe('LivreConfirmarLigar', () => {
     );
   });
 
+  it('o que custa dinheiro vem antes, para não ficar atrás dos botões em tela baixa', () => {
+    const wrapper = montar({
+      receita: receita([
+        { id: 'p1', tipo: 'mensagem', texto: ['Oi'], modelo: { nome: 'oi' } },
+        { id: 'p2', tipo: 'avisar' },
+        { id: 'p3', tipo: 'resumir' },
+        { id: 'p4', tipo: 'ia_assumir', agente_id: 3 },
+      ]),
+      custos: {
+        com_valores: true,
+        custos: { p3: { media: 0.0021, tokens: 900 } },
+      },
+    });
+
+    expect(linhas(wrapper)).toEqual([
+      'clientes',
+      'meta',
+      'ia',
+      'custo',
+      'equipe',
+      'agente',
+      'tokens',
+    ]);
+  });
+
   it('no primeiro ligar, mostra o valor e os tokens estimados', () => {
     const wrapper = montar({
       receita: COM_IA,

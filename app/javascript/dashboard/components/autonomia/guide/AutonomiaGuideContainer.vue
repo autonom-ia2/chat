@@ -11,8 +11,10 @@ import { useI18n } from 'vue-i18n';
 import { useRoute } from 'vue-router';
 import { useAlert } from 'dashboard/composables';
 import { useMapGetter } from 'dashboard/composables/store';
-import { useUISettings } from 'dashboard/composables/useUISettings';
+import { usePainelDoGuia } from 'dashboard/composables/usePainelDoGuia';
 import { useLarguraDoGuia } from './useLarguraDoGuia';
+import { useReservarEspaco } from 'dashboard/composables/useEspacoDoGuia';
+import { useJanelaAberta } from 'dashboard/composables/useJanelaAberta';
 import { menuEGuia } from 'dashboard/components-next/sidebar/menuEGuia';
 import { useWindowSize, useEventListener } from '@vueuse/core';
 import { vOnClickOutside } from '@vueuse/components';
@@ -43,6 +45,8 @@ import { useAcaoDoGuia } from './useAcaoDoGuia';
 import { useNavegacaoDoGuia } from './useNavegacaoDoGuia';
 import { useAvisosNaConversa } from './useAvisosNaConversa';
 import GuideResposta from './GuideResposta.vue';
+import GuideAoVivo from './GuideAoVivo.vue';
+import { useRolagemDoGuia } from './useRolagemDoGuia';
 import Button from 'dashboard/components-next/button/Button.vue';
 
 // V1 — global "Guia da Plataforma" widget. Reuses the copilot presentational pieces but is NOT
@@ -93,7 +97,7 @@ const emit = defineEmits([
 
 const { t } = useI18n();
 const route = useRoute();
-const { uiSettings, updateUISettings } = useUISettings();
+const { aberto: isPanelOpen, fechar: closePanel } = usePainelDoGuia();
 const currentAccount = useMapGetter('accounts/getAccount');
 const accountId = useMapGetter('getCurrentAccountId');
 
@@ -159,10 +163,6 @@ const isEnabled = computed(
     currentAccount.value(accountId.value)?.autonomia_guide_available === true
 );
 
-const isPanelOpen = computed(
-  () => uiSettings.value.is_autonomia_guide_panel_open === true
-);
-
 // Na tela que já traz a conversa embutida, o painel lateral não abre por cima.
 const telaTemGuiaEmbutido = computed(() => route?.meta?.guiaEmbutido === true);
 
@@ -173,10 +173,23 @@ const showPanel = computed(() => {
 
 // #3184 — abrir recolhe o menu e o Guia fica com o espaço devolvido. O Guia
 // avisa o menu (menuEGuia.js); o embutido mora dentro de outra tela e não avisa.
-const { estilo: estiloDoPainel } = useLarguraDoGuia({
+const {
+  coluna: guiaAoLado,
+  largura: larguraDoPainel,
+  estilo: estiloDoPainel,
+} = useLarguraDoGuia({
   embutido: props.embutido,
   larguraDaTela: windowWidth,
 });
+if (!props.embutido) {
+  useReservarEspaco(
+    'aoLado',
+    computed(() =>
+      showPanel.value && guiaAoLado.value ? larguraDoPainel.value : 0
+    )
+  );
+}
+
 if (!props.embutido) {
   watch(
     showPanel,
@@ -191,6 +204,9 @@ if (!props.embutido) {
 }
 
 const hasMessages = computed(() => messages.length > 0);
+const ultimaDaPergunta = computed(
+  () => messages.filter(item => !item.aviso).at(-1)?.id
+);
 
 // #697 — ao abrir, o painel sugere os artigos da Central sobre a tela aberta (a API já
 // filtra pelo papel e pelos recursos da conta). Sem artigo da tela, ou sem resposta da
@@ -248,19 +264,16 @@ watch(
   { immediate: true }
 );
 
-const scrollToBottom = async () => {
-  await nextTick();
-  if (chatContainer.value) {
-    chatContainer.value.scrollTop = chatContainer.value.scrollHeight;
-  }
-};
-
-const closePanel = () => {
-  updateUISettings({
-    is_autonomia_guide_panel_open: false,
-    is_contact_sidebar_open: false,
-  });
-};
+const {
+  aoFim,
+  acompanharResposta,
+  manterResposta,
+  ficarAqui,
+  mostrarFala,
+  pessoaRolou,
+  pegouABarra,
+  rolouPeloTeclado,
+} = useRolagemDoGuia(chatContainer);
 
 // A confirmação de apagar uma conversa (#861) abre fora do painel; clicar
 // nela não é clicar fora do Guia.
@@ -282,7 +295,7 @@ const {
   abrindoConversa,
   mostrarEsqueleto,
   falhouAoAbrir,
-  fraseDaEtapa,
+  andamento,
   telaAtual,
   semTelaNaProxima,
   abrirConversa,
@@ -354,9 +367,27 @@ const daVez = ({ acaoEstado, acaoConferindo }) =>
 const { telasValidas, layoutMultiplo, chaveDaTela, navigateTo, abrirArtigo } =
   useNavegacaoDoGuia({
     semTelas: () => props.semTelas,
-    isSmallScreen,
+    cobreATela: () => !props.embutido && isSmallScreen.value && showPanel.value,
     closePanel,
   });
+
+// #4084 — no computador o Guia fica ao lado e a resposta sobe para o começo: o
+// primeiro passo é o que a pessoa vai fazer agora.
+const FOLGA_NO_TOPO = 16;
+const irParaATela = (nav, item) => {
+  navigateTo(nav, item);
+  const lista = chatContainer.value;
+  const fala = lista?.querySelector(`[data-fala="${item.id}"]`);
+  if (!fala || !guiaAoLado.value) return;
+  const distancia =
+    fala.getBoundingClientRect().top - lista.getBoundingClientRect().top;
+  lista.scrollTop += distancia - FOLGA_NO_TOPO;
+  ficarAqui();
+};
+
+// Com um formulário aberto ao lado, a pessoa já está na tela: "Ir para a tela" sai.
+const { temJanela } = useJanelaAberta();
+const jaEstaFazendo = computed(() => guiaAoLado.value && temJanela.value);
 
 // Só o número de mensagens não basta: o desfecho da ação ("Pronto, feito.")
 // entra num cartão que já existe, sem criar mensagem nenhuma, e ficava abaixo
@@ -370,12 +401,30 @@ const scrollSignal = computed(() =>
     .join('|')
 );
 
-watch([scrollSignal, ocupado], () => scrollToBottom());
+// #4083 — a fala do Guia aparece pelo começo (`useRolagemDoGuia`); o resto (a
+// pergunta que saiu, o desfecho de um cartão) fica no fim.
+watch([scrollSignal, () => messages.length], (_, [, antes]) => {
+  const nova = messages.reduce((a, b) => (b.id > a.id ? b : a), { id: 0 });
+  const falouAgora =
+    messages.length === antes + 1 && nova.message_type === 'assistant';
+  // Pelo id: o `reduce` da store entrega outro embrulho do mesmo item.
+  const ehAUltima = nova.id === messages[messages.length - 1]?.id;
+  if (!falouAgora) aoFim();
+  else if (nova.chegouEm) mostrarFala(nova.id);
+  // Com outra pergunta já em curso, a pessoa ainda vai ler esta.
+  else if (ehAUltima && !ocupado.value) acompanharResposta();
+  else manterResposta();
+});
+watch(ocupado, trabalhando => {
+  if (trabalhando) aoFim();
+});
 
 // Esc fecha o painel de onde quer que o foco esteja (o painel é uma região
 // lateral, não um modal, então o foco pode estar fora dele).
 useEventListener(document, 'keydown', event => {
   if (props.embutido || event.key !== 'Escape' || !showPanel.value) return;
+  // Com uma janela aberta, o Esc é dela.
+  if (document.querySelector('dialog[open]')) return;
   closePanel();
 });
 
@@ -391,10 +440,24 @@ watch(showPanel, async aberto => {
 useAvisosNaConversa({
   embutido: props.embutido,
   showPanel,
+  lista: chatContainer,
+  abrindoConversa,
+  conversaAVista: computed(
+    () =>
+      showPanel.value &&
+      !vendoHistorico.value &&
+      !vendoMemoria.value &&
+      !mostrarEsqueleto.value &&
+      !falhouAoAbrir.value
+  ),
   isSending,
   falhouAoAbrir,
   abrirConversa,
   reabrirConversaAtual,
+  voltarParaAConversa: () => {
+    vendoHistorico.value = false;
+    vendoMemoria.value = false;
+  },
 });
 
 // The guide thread is a global module-level singleton; clear it when switching accounts so the
@@ -501,12 +564,14 @@ watch(
   { immediate: true }
 );
 
+// Aberto por cima de uma gaveta da página, o Guia fica na frente dela.
+const camada = computed(() => (temJanela.value ? 'z-[110]' : 'z-40'));
 const classeDoPainel = computed(() =>
   props.embutido
     ? 'bg-n-surface-2 h-full w-full overflow-hidden flex rounded-xl border border-n-weak'
     : // #3184 — celular (abaixo de 768 px): tela cheia, por cima. Do tablet
       // para cima: coluna ao lado, com a largura de useLarguraDoGuia.
-      'bg-n-surface-2 h-full overflow-hidden flex-col fixed top-0 ltr:right-0 rtl:left-0 z-40 w-full transition-transform duration-300 ease-in-out md:static md:shrink-0 ltr:border-l rtl:border-r border-n-weak shadow-lg md:shadow-none flex focus:outline-none'
+      'bg-n-surface-2 h-full overflow-hidden flex-col fixed top-0 ltr:right-0 rtl:left-0 w-full transition-transform duration-300 ease-in-out md:static md:shrink-0 ltr:border-l rtl:border-r border-n-weak shadow-lg md:shadow-none flex focus:outline-none'
 );
 </script>
 
@@ -519,7 +584,7 @@ const classeDoPainel = computed(() =>
     :role="embutido ? 'region' : 'complementary'"
     :tabindex="embutido ? undefined : -1"
     :aria-label="$t('AUTONOMIA_GUIDE.A11Y.PANEL')"
-    :class="classeDoPainel"
+    :class="[classeDoPainel, { [camada]: !embutido }]"
     :style="estiloDoPainel"
   >
     <div class="flex flex-col h-full text-sm leading-6 tracking-tight w-full">
@@ -561,6 +626,10 @@ const classeDoPainel = computed(() =>
         :aria-busy="ocupado ? 'true' : 'false'"
         :aria-label="$t('AUTONOMIA_GUIDE.A11Y.LOG')"
         class="flex-1 flex px-4 py-4 overflow-y-auto items-start bg-n-slate-2"
+        @keydown="rolouPeloTeclado"
+        @pointerdown.self="pegouABarra"
+        @wheel.passive="pessoaRolou"
+        @touchmove.passive="pessoaRolou"
       >
         <!-- #861 — reabrindo a conversa guardada: dois balões de esqueleto. -->
         <div
@@ -596,16 +665,22 @@ const classeDoPainel = computed(() =>
         </div>
         <div
           v-else-if="hasMessages"
-          class="space-y-5 flex-1 flex flex-col w-full"
+          class="space-y-4 md:space-y-6 flex-1 flex flex-col w-full"
         >
-          <template v-for="(item, index) in messages" :key="item.id">
+          <template v-for="item in messages" :key="item.id">
             <GuideUserMessage
               v-if="item.message_type === 'user'"
               :item="item"
               destaque
               @tentar-de-novo="tentarVozDeNovo(item)"
             />
-            <div v-else class="flex flex-col gap-2 w-full">
+            <div
+              v-else
+              data-fala-do-guia
+              :data-fala="item.id"
+              :data-aviso-id="item.aviso?.id"
+              class="flex flex-col gap-2 w-full scroll-mt-4"
+            >
               <!-- #935 — o Guia falou primeiro: um aviso do que ele mediu na conta. -->
               <span
                 v-if="item.aviso"
@@ -629,11 +704,11 @@ const classeDoPainel = computed(() =>
                 <!-- A resposta não veio: um toque manda a mesma pergunta de
                      novo, sem precisar redigitar — ou, quando ela só se
                      perdeu no caminho, busca de novo a do mesmo pedido. Só na
-                     última mensagem. -->
+                     última mensagem; o aviso que chega depois não conta. -->
                 <Button
                   v-if="
                     (item.repetir || item.retomar) &&
-                    index === messages.length - 1 &&
+                    item.id === ultimaDaPergunta &&
                     !ocupado
                   "
                   data-tentar-de-novo
@@ -841,6 +916,7 @@ const classeDoPainel = computed(() =>
               <div v-if="layoutMultiplo(item)" class="flex flex-col gap-3 ms-9">
                 <div
                   v-if="telasValidas(item).length"
+                  v-show="!jaEstaFazendo"
                   class="flex flex-wrap gap-2"
                 >
                   <Button
@@ -860,7 +936,7 @@ const classeDoPainel = computed(() =>
                     blue
                     faded
                     class="max-w-full min-h-11 [&>span]:truncate"
-                    @click="navigateTo(entrada.nav)"
+                    @click="irParaATela(entrada.nav, item)"
                   />
                 </div>
                 <div
@@ -899,13 +975,14 @@ const classeDoPainel = computed(() =>
                      sobrar é cortado. -->
                 <Button
                   v-if="telasValidas(item).length"
+                  v-show="!jaEstaFazendo"
                   :label="$t('AUTONOMIA_GUIDE.GO_TO_SCREEN')"
                   icon="i-lucide-arrow-right"
                   trailing-icon
                   blue
                   faded
                   class="max-w-full min-h-11 [&>span]:truncate"
-                  @click="navigateTo(telasValidas(item)[0].nav)"
+                  @click="irParaATela(telasValidas(item)[0].nav, item)"
                 />
                 <!-- Botão secundário, separado do de navegação: ele não leva
                      a lugar nenhum da conta, abre o artigo que a ferramenta
@@ -943,30 +1020,12 @@ const classeDoPainel = computed(() =>
               {{ resposta.rotulo }}
             </button>
           </div>
-          <!-- #3184 — a etapa escrita, num cartão do Guia: "Lendo os relatórios
-               da conta…". Sem as bolinhas de "digitando", que são de gente. -->
-          <div
+          <!-- #4083 — o que ele está fazendo e, no mesmo cartão, o texto surgindo. -->
+          <GuideAoVivo
             v-if="ocupado && !transcrevendo"
-            data-etapa
-            role="status"
-            class="flex items-start gap-2 w-full"
-          >
-            <span
-              class="grid place-content-center size-7 mt-1 shrink-0 rounded-lg bg-n-blue-3 text-n-blue-11"
-              aria-hidden="true"
-            >
-              <span class="i-lucide-sparkles size-4" />
-            </span>
-            <p
-              class="flex flex-1 items-center gap-3 mb-0 min-w-0 rounded-xl border border-dashed border-n-strong bg-n-solid-1 px-4 py-3 text-[0.9375rem] text-n-slate-11"
-            >
-              <span
-                class="i-lucide-loader-circle animate-spin size-4 shrink-0"
-                aria-hidden="true"
-              />
-              {{ fraseDaEtapa || $t('AUTONOMIA_GUIDE.THINKING') }}
-            </p>
-          </div>
+            :andamento="andamento"
+            @cresceu="acompanharResposta"
+          />
         </div>
         <div
           v-else-if="!abrindoConversa"
@@ -975,7 +1034,7 @@ const classeDoPainel = computed(() =>
           <!-- #3184 — a primeira fala é do Guia: o que ele faz, num cartão dele. -->
           <div class="flex items-start gap-2 w-full" data-boas-vindas>
             <span
-              class="grid place-content-center size-7 mt-1 shrink-0 rounded-lg bg-n-blue-3 text-n-blue-11"
+              class="grid place-content-center size-7 mt-3 shrink-0 rounded-lg bg-n-blue-3 text-n-blue-11"
               aria-hidden="true"
             >
               <span class="i-lucide-sparkles size-4" />

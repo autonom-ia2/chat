@@ -94,26 +94,83 @@
           "BOTAO": "Pedir por e-mail",
           "ASSUNTO": "Liberar o Instagram nos comentários: {perfil} (conta {conta})",
           "INTRO": "Olá! Quero liberar o meu Instagram na leitura de comentários. Podem pedir a liberação?",
-          "FRASE": "Liberar o Instagram {perfil} na leitura de comentários (conta {conta})."
+          "FRASE": "Liberar os comentários do Instagram {perfil}. Conta: {conta} ({id}). Quem pede: {quem}."
         },
         "LOGIN": {
           "BOTAO": "Pedir ajuda por e-mail",
           "ASSUNTO": "O botão Entrar no Instagram não abriu (conta {conta})",
-          "INTRO": "Olá! Em Cuidar dos comentários, o botão “Entrar no Instagram” não abriu o login do Instagram.",
-          "FRASE": "O botão Entrar no Instagram não abriu o login (conta {conta}, {perfil})."
+          "INTRO": "Olá! O botão “Entrar no Instagram” não abriu o login do Instagram.",
+          "FRASE": "O botão Entrar no Instagram não abriu o login do Instagram {perfil}. Conta: {conta} ({id}). Quem pede: {quem}."
         },
-        "SE_NAO_ABRIR": "Se o seu e-mail não abrir, escreva para:",
-        "DEPOIS_DO_TOQUE": "Abrimos o seu e-mail com o pedido pronto. É só tocar em Enviar. Não abriu? Copie o endereço:",
-        "COPIAR": "Copiar",
-        "COPIADO": "Copiado",
-        "NAO_COPIOU": "Não consegui copiar. Selecione o e-mail e copie.",
+        "SE_NAO_ABRIR": "Se o seu e-mail não abrir, copie o pedido e mande para:",
+        "DEPOIS_DO_TOQUE": "Abrimos o seu e-mail com o pedido pronto. É só tocar em Enviar. Não abriu? Copie o pedido e mande para:",
+        "COPIADO": "Pedido copiado",
+        "NAO_COPIOU": "Não consegui copiar. Selecione o texto na tela e copie.",
         "EMAIL": {
           "CONTA": "Conta: {nome} (ID {id})",
           "PERFIL": "Instagram: {perfil}",
           "QUEM": "Quem pede: {nome}",
-          "CAIXA": "a caixa {id}"
+          "CAIXA": "(caixa {id})",
+          "LINK": "Depois de liberar, mandem este link: {link}"
         },
         "COPIAR_FRASE": "Copiar o pedido"
+      },
+      "FALTA_LIBERAR": {
+        "PEDIR": {
+          "TITULO": "Falta liberar os comentários",
+          "TEXTO": "Nossa equipe libera e avisa você. O pedido já está pronto.",
+          "BOTAO": "Pedir por e-mail"
+        },
+        "PEDIU": {
+          "TITULO": "Agora é só enviar",
+          "TEXTO": "Toque em Enviar no e-mail que abriu. A gente libera e avisa você.",
+          "BOTAO": "Copiar o pedido",
+          "NAO_ABRIU": "Não abriu? Copie e mande para:"
+        },
+        "COPIAR": {
+          "TITULO": "Falta liberar os comentários",
+          "TEXTO": "Mande este pedido para a nossa equipe. A gente libera e avisa você.",
+          "BOTAO": "Copiar o pedido"
+        },
+        "COPIOU": {
+          "TITULO": "Pedido copiado",
+          "TEXTO": "Agora cole na conversa em que você fala com a gente.",
+          "BOTAO": "Copiar de novo"
+        },
+        "ENTRAR": {
+          "TITULO": "Falta só entrar no Instagram",
+          "TEXTO": "Entre com o {'@'}{perfil}, e os comentários aparecem aqui.",
+          "TEXTO_SEM_PERFIL": "Entre com o Instagram da sua empresa, e os comentários aparecem aqui.",
+          "BOTAO": "Entrar no Instagram"
+        },
+        "CAIU": {
+          "TITULO": "O Instagram desconectou",
+          "TEXTO": "Entre de novo com o {'@'}{perfil}. Leva um minuto.",
+          "TEXTO_SEM_PERFIL": "Entre de novo com o Instagram da sua empresa. Leva um minuto.",
+          "BOTAO": "Entrar no Instagram"
+        },
+        "NAO_DEU": {
+          "TITULO": "Não deu para entrar",
+          "TEXTO": "Entre de novo com o {'@'}{perfil}. Se abrir outro perfil, troque antes de continuar.",
+          "TEXTO_SEM_PERFIL": "Entre de novo com o Instagram da sua empresa. Se abrir outro perfil, troque antes de continuar.",
+          "BOTAO": "Entrar de novo"
+        },
+        "SEM_ACESSO": {
+          "TITULO": "Falta liberar os comentários",
+          "TEXTO": "Mande o link para quem cuida da conta liberar.",
+          "BOTAO": "Copiar o link"
+        },
+        "SEM_ACESSO_CAIU": {
+          "TITULO": "O Instagram desconectou",
+          "TEXTO": "Mande o link para quem cuida da conta entrar de novo.",
+          "BOTAO": "Copiar o link"
+        },
+        "JA_LIBEROU": "Já liberou? Entrar no Instagram",
+        "PEDIR_AJUDA": "Não deu de novo? Pedir ajuda",
+        "ABRINDO": "Abrindo o Instagram…",
+        "LINK_COPIADO": "Link copiado",
+        "LIBEROU": "Pronto. Os comentários do {'@'}{perfil} chegam aqui.",
+        "LIBEROU_SEM_PERFIL": "Pronto. Os comentários do Instagram chegam aqui."
       }
     },
     "ON": {

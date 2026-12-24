@@ -1,4 +1,5 @@
 import { flushPromises, mount } from '@vue/test-utils';
+import { reactive } from 'vue';
 import { createI18n } from 'vue-i18n';
 import ptBR from 'dashboard/i18n/locale/pt_BR/conversaCanal.json';
 import api from 'dashboard/api/comentarioDaConversa';
@@ -16,16 +17,36 @@ vi.mock('dashboard/api/comentarioDaConversa', () => ({
   },
 }));
 vi.mock('dashboard/composables', () => ({ useAlert: vi.fn() }));
-const flags = { value: ['seus_posts_comentarios'] };
-vi.mock('dashboard/composables/useAccount', () => ({
-  useAccount: () => ({
-    isCloudFeatureEnabled: flag => flags.value.includes(flag),
+// #4093: o aviso de liberar tem os testes dele (FaltaLiberarInstagram.spec.js); aqui, quando aparece e com o quê.
+vi.mock(
+  'dashboard/routes/dashboard/campaigns/metaAds/comentariosIa/FaltaLiberarInstagram.vue',
+  () => ({
+    default: {
+      name: 'FaltaLiberarInstagram',
+      props: [
+        'caixaId',
+        'perfil',
+        'motivo',
+        'volta',
+        'conexao',
+        'liberou',
+        'dentro',
+        'empilha',
+        'recolhe',
+      ],
+      emits: ['pediu'],
+      template: '<div data-aviso-de-liberar />',
+    },
+  })
+);
+const route = reactive({ query: {} });
+vi.mock('vue-router', () => ({
+  useRoute: () => route,
+  useRouter: () => ({
+    replace: ({ query }) => {
+      route.query = query;
+    },
   }),
-}));
-const liberar = vi.fn();
-const podeLiberar = { value: true };
-vi.mock('dashboard/routes/dashboard/seusPosts/useLiberarAcesso', () => ({
-  useLiberarAcesso: () => ({ podeLiberar, liberar }),
 }));
 
 const ok = (extra = {}) => ({
@@ -69,8 +90,7 @@ const acoes = wrapper =>
 describe('ComentarioNaConversa', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    flags.value = ['seus_posts_comentarios'];
-    podeLiberar.value = true;
+    route.query = {};
   });
 
   it('mostra o comentário com as três ações', async () => {
@@ -276,22 +296,64 @@ describe('ComentarioNaConversa', () => {
     expect(wrapper.find('[data-comentario-apagado]').exists()).toBe(true);
   });
 
-  it('sem permissão: explica e libera pelo fluxo de Seus posts', async () => {
-    api.get.mockResolvedValue({ data: { status: 'needs_permission' } });
+  it('sem permissão: o cartão dá lugar ao aviso de liberar, numa linha, e o login volta para esta conversa', async () => {
+    api.get.mockResolvedValue({
+      data: { status: 'needs_permission', reason: 'login' },
+    });
     const wrapper = await montar();
 
-    expect(wrapper.find('[data-comentario-sem-permissao]').exists()).toBe(true);
-    await wrapper.find('[data-comentario-liberar]').trigger('click');
-    expect(liberar).toHaveBeenCalled();
+    expect(wrapper.find('[data-comentario-na-conversa]').exists()).toBe(false);
+    expect(
+      wrapper.findComponent({ name: 'FaltaLiberarInstagram' }).props()
+    ).toMatchObject({
+      caixaId: 7,
+      motivo: 'login',
+      recolhe: '',
+      conexao: '',
+      volta: { purpose: 'conversa_comentario', conversation_id: '22' },
+    });
   });
 
-  it('sem poder reautorizar (ou sem os comentários em Seus posts): pede a um administrador', async () => {
-    flags.value = [];
+  it('o login venceu no meio: a ação recusada mostra o aviso de entrar (#4093)', async () => {
+    api.get.mockResolvedValue(ok());
+    const wrapper = await montar();
+    api.get.mockResolvedValue({
+      data: { status: 'needs_permission', reason: 'login' },
+    });
+    api.esconder.mockRejectedValue({
+      response: { status: 422, data: { error: 'needs_permission' } },
+    });
+    await wrapper.find('[data-comentario-acao="esconder"]').trigger('click');
+    await flushPromises();
+
+    expect(
+      wrapper.findComponent({ name: 'FaltaLiberarInstagram' }).props('motivo')
+    ).toBe('login');
+  });
+
+  it('voltou do login sem conectar: o aviso desta conversa sabe, e o de outra não', async () => {
+    route.query = { conexao: 'nao_deu' };
     api.get.mockResolvedValue({ data: { status: 'needs_permission' } });
     const wrapper = await montar();
+    const aviso = () =>
+      wrapper.findComponent({ name: 'FaltaLiberarInstagram' });
+    expect(aviso().props('conexao')).toBe('nao_deu');
 
-    expect(wrapper.find('[data-comentario-liberar]').exists()).toBe(false);
-    expect(wrapper.text()).toContain('Peça a um administrador');
+    await wrapper.setProps({ conversationId: 23 });
+    await flushPromises();
+    expect(aviso().props('conexao')).toBe('');
+    expect(aviso().props('volta').conversation_id).toBe('23');
+  });
+
+  it('voltou do login e liberou: o comentário aparece, e o leitor de tela diz', async () => {
+    route.query = { conexao: 'ok' };
+    api.get.mockResolvedValue(ok());
+    const wrapper = await montar();
+
+    expect(wrapper.find('[data-comentario-texto]').exists()).toBe(true);
+    expect(wrapper.find('.sr-only[role="status"]').text()).toBe(
+      'Comentários liberados'
+    );
   });
 
   it('Meta fora do ar: tentar de novo lê outra vez', async () => {

@@ -503,4 +503,19 @@ describe('GuideComposer — texto de quem responde (#3191, #3198)', () => {
       'AUTONOMIA_GUIDE.PLACEHOLDER'
     );
   });
+
+  // #4084 — a frase some quando a resposta chega; abaixo do campo, ela o fazia
+  // descer na hora em que a pessoa ia tocar.
+  it('o recado do trabalho em curso fica acima do campo', () => {
+    const wrapper = montar({ isBusy: true, escreveNoMeio: true });
+    const recado = wrapper
+      .findAll('p')
+      .find(p => p.text().includes('WRITE_WHILE_WORKING')).element;
+    const campo = wrapper.get('textarea').element;
+
+    expect(
+      recado.compareDocumentPosition(campo) & Node.DOCUMENT_POSITION_FOLLOWING // eslint-disable-line no-bitwise
+    ).toBeTruthy();
+    wrapper.unmount();
+  });
 });

@@ -138,6 +138,14 @@ RSpec.describe Autonomia::Guide::AcessoDoTurno do
       expect(falas).to eq([])
     end
 
+    it 'o que ela ainda pode ver não perde o lugar para os que ela não pode mais' do
+      avisado('email_parado:1:2:3')
+      3.times { |n| avisado("whatsapp_api:1:2:#{n}") }
+      com_funcao('integration_manage')
+
+      expect(falas.size).to eq(1)
+    end
+
     it 'o que é só de administrador não volta para quem deixou de ser' do
       avisado('whatsapp_api:1:2:3')
       com_funcao('integration_manage')
