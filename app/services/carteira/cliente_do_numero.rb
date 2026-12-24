@@ -1,4 +1,5 @@
-# Quem é o cliente que escreve deste número, para o agente responder sobre os seguros dele (#4030, #4066). Há dois jeitos:
+# Quem é o cliente que escreve deste número (Carteira::NumeroDaConversa), para o agente responder sobre os seguros dele (#4030,
+# #4066). Há dois jeitos:
 #
 # 1. PELA FICHA (Carteira::FichaDoNumero; decisão do Rodrigo em 23/12/2026, com o risco do telefone cadastrado errado): o número é o
 #    telefone da ficha em que a corretora guardou os seguros. Ele não prova nada: os seguros dessa ficha são dele, e os da
@@ -37,12 +38,19 @@ class Carteira::ClienteDoNumero
   FORA_DE_DIGITO = '^0-9'.freeze
   FORA_DA_PLACA = '^A-Z0-9'.freeze
 
-  # ouvido: na ligação, o que o cliente falou nela.
-  def initialize(account, contact_inbox, ouvido: nil)
+  # -> nil quando não dá para saber de que número é a conversa. delivery: o turno do agente.
+  def self.da_conversa(conversation, delivery)
+    numero = Carteira::NumeroDaConversa.da(conversation, ligacao: delivery.ligacao)
+    new(conversation.account, conversation.contact_inbox, numero: numero, ouvido: delivery.ouvido) if numero
+  end
+
+  # numero: sem ele, o do vínculo (WhatsApp oficial). ouvido: na ligação, o que o cliente falou nela.
+  def initialize(account, contact_inbox, numero: Carteira::NumeroDaConversa.do_vinculo(contact_inbox), ouvido: nil)
     @account = account
     @contact_inbox = contact_inbox
+    @numero = numero
     @ouvido = ouvido
-    @ficha = Carteira::FichaDoNumero.new(account, contact_inbox)
+    @ficha = Carteira::FichaDoNumero.new(account, contact_inbox, numero)
   end
 
   delegate :so_com_a_equipe?, :atencao, to: :@ficha
@@ -59,7 +67,7 @@ class Carteira::ClienteDoNumero
   # -> o CPF confirmado, na forma de comparação, ou nil.
   def documento
     guardada = confirmacao
-    return if guardada&.documento.nil?
+    return if guardada&.documento.nil? || guardada.numero != @numero.chave
 
     ultima_vez = guardada.usada_em.to_date
     return if ultima_vez < comeco_da_conversa(ultima_vez)
@@ -193,7 +201,7 @@ class Carteira::ClienteDoNumero
 
       agora = Time.current
       # Os erros ficam: vencem pela espera. Zerados aqui, quem sabe dois CPFs certos tentaria um terceiro sem fim.
-      guardada.update!(documento: documento, confirmada_em: agora, usada_em: agora)
+      guardada.update!(documento: documento, numero: @numero.chave, confirmada_em: agora, usada_em: agora)
       :confirmado
     end
   end

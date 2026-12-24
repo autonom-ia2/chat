@@ -15,7 +15,7 @@
 # só faz a opção aparecer. Ficam de fora o interno, o Guia, o contratado e a Lia (que seguem a instrução do modelo deles) e o
 # Copiloto (`Answerer#fora_do_atendimento?`).
 #
-# ONDE (`no_turno?`): no WhatsApp oficial, em que o número de quem escreve vem da Meta. Nos outros canais ela não
+# ONDE (`no_turno?`): no WhatsApp, oficial ou por QR Code, em que se sabe o número (Carteira::NumeroDaConversa). Nos outros canais ela não
 # aparece no texto nem na ligação (`Voz::Ferramentas::DoModelo`). O que muda por ser voz está em Voz::SeguroNaLigacao (#4147).
 # Enquanto a corretora não tem nenhum seguro atual guardado, ela também não aparece: o agente pediria o CPF à toa
 # (`Carteira::ClienteDoNumero.alguem_na_carteira?`).
@@ -141,21 +141,18 @@ class Autonomia::Agents::Tools::Native::SegurosDoCliente < Autonomia::Agents::To
       (Array(slugs) + [SLUG]).uniq
     end
 
-    def na_conversa?(conversation)
-      ::Autonomia::Agents::Operate::RitmoDoCanal.whatsapp_oficial?(conversation)
-    end
-
     # A consulta aparece nesta conversa (`Answerer#fora_do_atendimento?`).
     def no_turno?(conversation)
-      na_conversa?(conversation) && ::Carteira::ClienteDoNumero.alguem_na_carteira?(conversation.account)
+      ::Carteira::NumeroDaConversa.conhecido?(conversation) && ::Carteira::ClienteDoNumero.alguem_na_carteira?(conversation.account)
     end
   end
 
   def call
     return exemplo if conversa.nil?
-    return resposta(:outro_canal) unless self.class.na_conversa?(conversa)
 
-    cliente = ::Carteira::ClienteDoNumero.new(conversa.account, conversa.contact_inbox, ouvido: delivery.ouvido)
+    cliente = ::Carteira::ClienteDoNumero.da_conversa(conversa, delivery)
+    return resposta(:outro_canal) if cliente.nil?
+
     resultado = confirmar(cliente)
     resultado == :confirmado ? seguros_do(cliente) : sem_os_seguros(ou_com_a_equipe(resultado, cliente))
   end
