@@ -23,6 +23,7 @@ class Autonomia::Guide::RecusaDaPlataforma
     return sem_permissao if SEM_PERMISSAO.include?(@resposta.codigo.to_s)
 
     ::Autonomia::Guide::Acoes::Resultado.new(ok: false, mensagem: motivo || I18n.t('autonomia.guide.failed'),
+                                             incerto: @resposta.codigo.to_i >= 500,
                                              dica: ::Autonomia::Guide::Formatos::Retorno.new(@acao, @resposta).dica)
   end
 

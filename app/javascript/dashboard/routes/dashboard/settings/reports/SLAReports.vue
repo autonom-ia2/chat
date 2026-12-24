@@ -95,6 +95,7 @@ export default {
   <ReportHeader :header-title="$t('SLA_REPORTS.HEADER')">
     <V4Button
       v-if="isSlaFeatureEnabled"
+      data-guia="reports-download-sla"
       :label="$t('SLA_REPORTS.DOWNLOAD_SLA_REPORTS')"
       icon="i-ph-download-simple"
       size="sm"

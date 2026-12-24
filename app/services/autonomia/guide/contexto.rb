@@ -39,12 +39,20 @@ class Autonomia::Guide::Contexto
   end
 
   # O `Answerer` avisa cada ferramenta chamada no turno; vai para o registro do pedido (#861).
-  # Também anota no pedido o que ele acabou de fazer, para a tela mostrar enquanto espera.
   def registrar_chamada(call, output, milissegundos)
     @registro&.registrar_chamada(call, output, milissegundos)
     # O mesmo corte que o modelo recebe (Answerer): número que só existe depois do corte não tem fonte.
     saidas << output.to_s.truncate(::Autonomia::Agents::Tools::Bound::MAX_OUTPUT_CHARS)
-    ::Autonomia::Guide::Pedido.anotar_etapa(@pedido_id, call.to_h['name'])
+  end
+
+  # #4083 — quem mostra na tela o que o Guia faz e escreve, enquanto ele trabalha. nil sem pedido (bateria, specs).
+  def ao_vivo
+    @ao_vivo ||= ::Autonomia::Guide::AoVivo.new(pedido_id: @pedido_id, account: @account, user: @user, registro: @registro) if @pedido_id
+  end
+
+  # O `Answerer` avisa antes de executar cada ferramenta: a pessoa lê o que ele está fazendo, não o que já fez.
+  def comecar_chamada(call)
+    ao_vivo&.etapa(call['name'], sobre: recurso_lido(call))
   end
 
   # #3158 — o que as ferramentas devolveram neste turno: é contra isso que a conferência de números
@@ -246,5 +254,17 @@ class Autonomia::Guide::Contexto
   # contato Pedro": não é falta de conhecimento, é o que a conta tem (#593).
   def leu_a_conta?
     Array(@leituras).any?
+  end
+
+  private
+
+  # O nome do recurso é do catálogo ("conversations"), nunca dado da conta. JSON quebrado fica sem ele.
+  def recurso_lido(call)
+    return unless call['name'] == ::Autonomia::Agents::Tools::Native::GuiaLeitura.slug
+
+    argumentos = JSON.parse(call['arguments'].presence || '{}')
+    argumentos['recurso'].to_s.first(::Autonomia::Guide::Pedido::MAX_ETAPA).presence if argumentos.is_a?(Hash)
+  rescue JSON::ParserError
+    nil
   end
 end

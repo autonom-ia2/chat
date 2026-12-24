@@ -144,6 +144,7 @@ const ESCRITAS = [
   'voltarAAtivo',
   'guardarPdf',
   'tirarPdf',
+  'desfazerPdf',
   // #2898 — como a renovação terminou e a apólice nova escrita à mão.
   'renovou',
   'naoRenovou',

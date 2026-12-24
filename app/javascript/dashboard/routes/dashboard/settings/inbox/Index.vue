@@ -114,7 +114,11 @@ const openDelete = inbox => {
         </template>
         <template #actions>
           <router-link v-if="canManage" :to="{ name: 'settings_inbox_new' }">
-            <Button :label="$t('SETTINGS.INBOXES.NEW_INBOX')" size="sm" />
+            <Button
+              data-guia="channels-add"
+              :label="$t('SETTINGS.INBOXES.NEW_INBOX')"
+              size="sm"
+            />
           </router-link>
         </template>
       </BaseSettingsHeader>

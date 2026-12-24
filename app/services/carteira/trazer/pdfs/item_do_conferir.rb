@@ -16,13 +16,15 @@ class Carteira::Trazer::Pdfs::ItemDoConferir
   # Os estados em que o PDF aparece na lista do Conferir mesmo sem pedir nada: a pessoa precisa saber o que não entrou.
   A_MOSTRAR = %w[recusado falhou fora nao_entrou].freeze
 
-  attr_reader :item, :pessoa, :lido
+  attr_reader :item, :pessoa, :lido, :duvida
 
-  # pessoa: a pessoa da conta que é o segurado (Carteira::Trazer::Pdfs::PessoaDoItem#achar), ou nil.
-  def initialize(item, pessoa: nil)
+  # pessoa: a pessoa da conta que é o segurado (Carteira::Trazer::Pdfs::PessoaDoItem#da_conta), ou nil. duvida: ela foi achada só
+  # pelo e-mail.
+  def initialize(item, pessoa: nil, duvida: false)
     @item = item
     @lido = Carteira::ItemLido.new(item)
     @pessoa = pessoa
+    @duvida = duvida
   end
 
   def lido?

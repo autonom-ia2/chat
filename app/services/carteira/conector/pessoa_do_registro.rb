@@ -8,8 +8,9 @@
 #    o mesmo seguro nasceria de novo numa pessoa nova (ou seria recusado);
 # 3. o CPF/CNPJ do segurado (só dígitos, conferido) é procurado na tabela de documentos da conta (decisão R1, como nos
 #    PDFs: Carteira::Trazer::Pdfs::PessoaDoItem). O CNPJ de uma empresa da conta (Enterprise) é a empresa segurada. O CPF que
-#    só está num seguro que chegou à ficha pelo e-mail também diz em que ficha ele entra, sem criar outra: o seguro novo nasce em
-#    dúvida (`duvida`; Carteira::SoPeloEmail), mesmo que aquele já esteja confirmado, porque a confirmação foi só dele;
+#    só está num seguro também diz em que ficha ele entra, sem criar outra (Carteira::Trazer::Pdfs::JaTemFicha). Se aquele chegou à
+#    ficha pelo e-mail, o seguro novo nasce em dúvida (`duvida`; Carteira::SoPeloEmail), mesmo que ele já esteja confirmado, porque a
+#    confirmação foi só dele;
 # 4. documento que ninguém tem, com o nome do segurado: a pessoa nasce agora (sem telefone, que a plataforma não tem; o
 #    e-mail só se ainda não é de outra pessoa da conta), e o documento fica guardado nela.
 # NUNCA pelo nome: sem seguro guardado e sem documento, não há como saber quem é, e o registro não entra.
@@ -76,15 +77,24 @@ class Carteira::Conector::PessoaDoRegistro
     pessoa = @do_pdf.achar(lido)
     return Dono.new(pessoa: pessoa, empresa: @do_pdf.empresa(lido), nova: false, ja_na_carteira: false) if pessoa
 
+    pelo_cpf_de_outro_seguro(lido)
+  end
+
+  def pelo_cpf_de_outro_seguro(lido)
+    achada = Carteira::Trazer::Pdfs::JaTemFicha.new(@account).por_outro_seguro(lido) if cpf?(lido)
+    return Dono.new(pessoa: achada.pessoa, nova: false, ja_na_carteira: false, duvida: achada.duvida) if achada
+
     guardada = so_pelo_email(lido)
     Dono.new(pessoa: guardada.contact, nova: false, ja_na_carteira: false, duvida: true) if guardada
   end
 
+  def cpf?(lido) = Relacionamentos::NumeroDeDocumento.new(lido.certo('segurado_documento')).cpf?
+
   # O seguro mais novo do mesmo CPF que chegou a uma ficha só pelo e-mail: o CPF não foi para ela, e está nele.
   def so_pelo_email(lido)
-    documento = Carteira::DonoDoSeguro.canonico(lido.certo('segurado_documento'))
-    return unless Relacionamentos::NumeroDeDocumento.guardado(documento).cpf?
+    return unless cpf?(lido)
 
+    documento = Carteira::DonoDoSeguro.canonico(lido.certo('segurado_documento'))
     Carteira::Apolice.where(account_id: @account.id, dono_documento: documento).includes(:contact).order(id: :desc)
                      .find { |apolice| Carteira::SoPeloEmail.chegou_assim?(apolice) }
   end
