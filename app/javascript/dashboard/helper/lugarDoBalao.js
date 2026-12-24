@@ -44,8 +44,12 @@ const ocupado = balao => {
 };
 
 // `anel`: { top, left, width, height } na janela. Prefere em cima e no meio; se cobriria texto, tenta as pontas, embaixo
-// e os lados, e fica com o que cobre menos. Alvo do tamanho da janela: o balão vai dentro dele.
-export const lugarDoBalao = (anel, largura = BALAO.largura) => {
+// e os lados, e fica com o que cobre menos. Alvo do tamanho da janela: o balão vai dentro dele. `pe`: onde a tela acaba.
+export const lugarDoBalao = (
+  anel,
+  largura = BALAO.largura,
+  pe = window.innerHeight
+) => {
   const direita = anel.left + anel.width;
   const fim = anel.top + anel.height;
   const limite = window.innerWidth - largura - BORDA;
@@ -72,7 +76,7 @@ export const lugarDoBalao = (anel, largura = BALAO.largura) => {
     ...(aEsquerda + largura - anel.left <= ENCOSTA
       ? [{ lado: 'esquerda', ...caixa(aEsquerda, meiaAltura, largura) }]
       : []),
-  ].filter(c => c.top >= BORDA && c.bottom <= window.innerHeight - BORDA);
+  ].filter(c => c.top >= BORDA && c.bottom <= pe - BORDA);
   if (!cabe.length) {
     return {
       lado: 'dentro',
