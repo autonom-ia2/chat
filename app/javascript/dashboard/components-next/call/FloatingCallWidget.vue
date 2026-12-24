@@ -293,12 +293,13 @@ const lugar = computed(() => {
 });
 </script>
 
-<!-- Com o celular deitado e o teclado aberto, o cartão usa a altura toda, para nenhum número sair da tela (#4168). -->
+<!-- Com o celular deitado e o teclado aberto, o cartão usa a altura toda, para nenhum número sair da tela; com o cartão
+     do QR Code tocando junto, cada um fica com metade da largura (#4168). -->
 <!-- eslint-disable-next-line vue/no-root-v-if -->
 <template>
   <div
     v-if="incomingCalls.length || hasActiveCall"
-    class="fixed end-[calc(1rem+var(--guia-ao-lado,0px))] z-50 flex flex-col gap-3 [@media(max-height:31rem)]:has-[#voice-call-keypad]:!bottom-1 w-[calc(100%-2rem-var(--guia-ao-lado,0px))] max-w-[400px]"
+    class="fixed end-[calc(1rem+var(--guia-ao-lado,0px))] z-50 flex flex-col gap-3 [@media(max-height:31rem)]:has-[#voice-call-keypad]:!bottom-1 w-[calc(100%-2rem-var(--guia-ao-lado,0px))] max-w-[400px] [@media(max-height:31rem)]:group-data-[duas]/ligacao:!w-[calc(50%-1.375rem)]"
     :class="lugar"
   >
     <!-- Stacked incoming calls (shown above the primary card) -->

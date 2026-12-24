@@ -174,6 +174,16 @@ describe('LigacaoNaFrente', () => {
     expect(campo.value).toBe('meio escrito');
     // Há campo que salva ao perder o foco: o texto pela metade não pode ir.
     expect(salvar).not.toHaveBeenCalled();
+    if (deToque) {
+      // Mexer na ligação ainda não é sair do campo; tocar em outro lugar é.
+      const apertar = el =>
+        el.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
+      apertar(naTela('[data-atender]'));
+      expect(salvar).not.toHaveBeenCalled();
+      apertar(gaveta);
+      apertar(gaveta);
+      expect(salvar).toHaveBeenCalledTimes(1);
+    }
     window.matchMedia = matchMedia;
   });
 

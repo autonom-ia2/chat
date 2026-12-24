@@ -68,7 +68,10 @@ watch(
       ref="raiz"
       data-ligacao-na-frente
       :dir="isRTL ? 'rtl' : 'ltr'"
-      class="fixed z-[10002] text-base text-start text-n-slate-12"
+      :data-duas="
+        naFlutuante && ligacoesWaha.ligacoes.length > 0 ? '' : undefined
+      "
+      class="group/ligacao fixed z-[10002] text-base text-start text-n-slate-12"
       :style="{ '--outra-ligacao': espacoDaOutra }"
     >
       <FloatingCallWidget v-if="naFlutuante" ref="flutuante" />
