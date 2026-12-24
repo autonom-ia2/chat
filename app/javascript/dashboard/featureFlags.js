@@ -167,6 +167,7 @@ export const FEATURE_FLAGS = {
   CONVERSATION_UNREAD_COUNTS: 'conversation_unread_counts',
   UNREAD_COUNT_FOR_FILTERS: 'unread_count_for_filters',
   META_ADS_COMENTARIOS_FACEBOOK: 'meta_ads_comentarios_facebook',
+  PRIMEIROS_PASSOS_CONVERSADOS: 'primeiros_passos_conversados',
 };
 
 export const PREMIUM_FEATURES = [
