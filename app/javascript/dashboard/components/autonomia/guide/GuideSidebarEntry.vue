@@ -1,6 +1,7 @@
 <script setup>
 import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { useRoute } from 'vue-router';
 import { useElementBounding, useWindowSize } from '@vueuse/core';
 import Button from 'dashboard/components-next/button/Button.vue';
 import Icon from 'dashboard/components-next/icon/Icon.vue';
@@ -8,6 +9,7 @@ import TeleportWithDirection from 'dashboard/components-next/TeleportWithDirecti
 import { useBrandedSidebar } from 'dashboard/composables/useBrandedSidebar';
 import { useMapGetter } from 'dashboard/composables/store';
 import { useGuiaDescoberta } from './useGuiaDescoberta';
+import { useLugarVazio } from './useLugarVazio';
 import GuideDot from './GuideDot.vue';
 import { useAvisosDoGuia } from './useAvisosDoGuia';
 
@@ -133,6 +135,15 @@ watch(
   () => props.isCollapsed,
   () => nextTick(retangulo.update)
 );
+
+// #4178 — montado e invisível, o balão já tem tamanho; aparece quando o lugar dele está vazio.
+const route = useRoute();
+const balaoRef = ref(null);
+const lugarDoBalaoVazio = useLugarVazio(balaoRef, {
+  ativo: mostrarIntro,
+  pagina: () => route.path,
+  barraLateral: () => botaoRef.value?.$el?.closest('aside'),
+});
 </script>
 
 <template>
@@ -174,12 +185,14 @@ watch(
     <TeleportWithDirection>
       <div
         v-if="mostrarIntro"
+        ref="balaoRef"
         data-guia-intro
         role="dialog"
         aria-modal="false"
         :aria-label="$t('AUTONOMIA_GUIDE.LAUNCHER')"
         :style="posicaoDoBalao"
-        class="fixed z-50 w-72 p-3 rounded-xl bg-n-solid-2 outline outline-1 outline-n-container shadow-lg text-sm leading-6 text-n-slate-12"
+        class="fixed z-50 w-72 p-3 rounded-xl bg-n-solid-2 outline outline-1 outline-n-container shadow-lg text-sm leading-6 text-n-slate-12 max-md:hidden"
+        :class="{ invisible: !lugarDoBalaoVazio }"
       >
         <span
           aria-hidden="true"
