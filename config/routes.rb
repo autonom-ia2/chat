@@ -840,6 +840,10 @@ Rails.application.routes.draw do
             # #3158 (B8b) — a revisão de conversas em lote: o andamento e "ler as que faltam".
             get 'guide/revisoes/:id', to: 'guide_revisoes#show'
             post 'guide/revisoes/:id/continuar', to: 'guide_revisoes#continuar'
+            # #4086 — a conversa por voz: abrir, dar sinal de vida e encerrar.
+            post 'guide/voz', to: 'guide_voz#create'
+            patch 'guide/voz/:id', to: 'guide_voz#update'
+            delete 'guide/voz/:id', to: 'guide_voz#destroy'
             # #933 — o que o Guia lembra: o painel "O que eu sei".
             resources :guide_memorias, only: [:index, :update, :destroy]
             # #935 — o Guia volta sozinho: as vigias ("me avisa se…") e os avisos de cada pessoa.
@@ -1354,6 +1358,8 @@ Rails.application.routes.draw do
             # As ações em grupo da lista: os funis com as etapas, criar cards, etiquetar e apagar as pessoas marcadas.
             get :funis, to: 'funis#index'
             post :cards, to: 'cards#create'
+            # #4144 — "Criar campanha" do grupo: as pessoas viram um Público de Campanhas.
+            post :publico, to: 'publico#create'
             post :etiqueta, to: 'etiqueta#create'
             # #3062 — "Tirar etiquetas" das pessoas marcadas.
             post 'etiqueta/tirar', to: 'etiqueta#tirar'

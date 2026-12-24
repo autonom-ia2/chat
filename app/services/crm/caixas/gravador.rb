@@ -154,7 +154,7 @@ class Crm::Caixas::Gravador
   end
 
   def gravar_agentes!(funis_retirados)
-    Crm::InboxAiAgent.where(account_id: @account.id, inbox_id: @inbox.id, pipeline_id: funis_retirados).delete_all if funis_retirados.any?
+    Crm::InboxAiAgent.where(account_id: @account.id, inbox_id: @inbox.id, pipeline_id: funis_retirados).destroy_all if funis_retirados.any?
     return unless @dados.key?(:ai_agents)
 
     Crm::Caixas::GravadorDeAgentes.new(account: @account, inbox: @inbox, lista: @dados[:ai_agents], pipeline_ids: pipeline_ids).perform

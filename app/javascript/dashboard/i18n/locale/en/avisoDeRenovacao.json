@@ -1,0 +1,64 @@
+{
+  "AVISO_DE_RENOVACAO": {
+    "TITULO": "Remind the customer on WhatsApp",
+    "O_QUE": "They get a reminder 30, 15 and 7 days before the policy ends. When they reply, the reminders stop and the conversation goes on with your team.",
+    "SELO": {
+      "LIGADO": "On",
+      "AUTORIZAR": "Approval needed",
+      "ESPERANDO": "Waiting for WhatsApp",
+      "PARADO": "Stopped",
+      "LIGANDO": "Turning on…",
+      "DESLIGANDO": "Turning off…",
+      "TROCANDO": "Changing…",
+      "PEDINDO": "Asking…"
+    },
+    "CUSTO": "Each delivered message costs {preco}, charged by Meta, the owner of WhatsApp. {lembretes} reminders cost {exemplo}. By turning this on, you approve this and the other notices to your customers, such as payment and appointment ones.",
+    "CUSTO_DIVULGACAO": "Each delivered message costs {preco}, charged by Meta, the owner of WhatsApp. {lembretes} reminders cost {exemplo}. By turning this on, you approve this and the other messages that Meta charges as marketing.",
+    "LER_AUTORIZACAO": "Read the approval",
+    "FECHAR_AUTORIZACAO": "Close the approval",
+    "VER": "See the reminders",
+    "FECHAR": "Close the reminders",
+    "DIAS_ANTES": "{dias} days before",
+    "LIGADO": "No reminders this week. When the time comes, they go out on their own. | This week, {count} policy gets a reminder. | This week, {count} policies get a reminder.",
+    "EM_ANALISE": "WhatsApp still has to approve the messages. After that, the reminders go out on their own.",
+    "FALTA_AUTORIZAR": "The reminders are not going out yet. The cost still needs approval: {preco} per message.",
+    "AUTORIZAR": "Approve and start",
+    "PEDIDA": "I asked the account administrator to approve the cost. Once they do, the reminders start on their own.",
+    "FALTA_PEDIR": "The reminders are not going out yet. The account administrator still has to approve the cost.",
+    "PEDIR": "Ask for approval",
+    "CAIU": "The reminders stopped because WhatsApp got disconnected. Connect it again and they come back on their own.",
+    "CONECTAR_DE_NOVO": "Connect again",
+    "RECUSADO": "WhatsApp did not accept the messages on this number. Connect another one and choose it here.",
+    "RECUSADO_ESCOLHA": "WhatsApp did not accept the messages on this number. Choose another one below.",
+    "CONECTAR_OUTRO": "Connect another WhatsApp",
+    "POR_QUAL": "Which WhatsApp?",
+    "SEM_WHATSAPP": "First, connect your WhatsApp. Then come back here and turn the reminders on.",
+    "CONECTAR": "Connect WhatsApp",
+    "NAO_LIGOU": "The reminder was not turned on. Tap the switch again.",
+    "NAO_DESLIGOU": "The reminder is still on. Tap the switch again.",
+    "NAO_AUTORIZOU": "The approval was not saved. Tap the button again.",
+    "NAO_MUDOU": "The WhatsApp was not changed. Choose it again.",
+    "NAO_PEDIU": "The request was not sent. Tap the button again.",
+    "SO_VER": {
+      "LIGADO": "The customer is reminded on WhatsApp 30, 15 and 7 days before the policy ends.",
+      "DESLIGADO": "The customer reminder is off.",
+      "PARADO": "The customer reminder is on, but it is not going out yet.",
+      "MUDAR": "To change this, talk to the account administrator."
+    },
+    "EQUIPE": {
+      "TITULO": "Where the team follows up",
+      "ESCOLHA": "Choose the pipeline where the team will see each policy close to its end.",
+      "RESUMO": "Renewals show up in the {funil} pipeline, in the {etapa} stage, {count} day before the end. | Renewals show up in the {funil} pipeline, in the {etapa} stage, {count} days before the end.",
+      "MUDAR": "Change",
+      "SALVAR": "Save pipeline and days",
+      "CANCELAR": "Cancel",
+      "SALVO": "Saved.",
+      "VAO_APARECER": "Renewals will show up in the {etapa} stage, {count} day before the end. | Renewals will show up in the {etapa} stage, {count} days before the end.",
+      "SALVAR_FUNIL": "Save pipeline"
+    },
+    "HISTORIA": {
+      "AVISO_RENOVACAO_ENVIADO": "Renewal reminder sent to the customer, {dias} days before the end.",
+      "AVISO_NAO_SAIU": "The renewal reminder did not reach the customer."
+    }
+  }
+}

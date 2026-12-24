@@ -197,6 +197,8 @@ pt_BR:
         email: 'E-mail'
         phone_number: 'Telefone'
         color: 'Cor'
+        avisarCliente: 'Lembrete da renovação para o cliente'
+        avisoCaixaId: 'WhatsApp do lembrete'
       tarefa:
         motivo:
           pessoa: 'Você pausou.'

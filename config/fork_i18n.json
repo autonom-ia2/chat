@@ -172,6 +172,9 @@
       "file": "relacionamentosCarteira.json"
     },
     {
+      "file": "avisoDeRenovacao.json"
+    },
+    {
       "file": "seguroComAEquipe.json"
     },
     {
@@ -197,6 +200,9 @@
     },
     {
       "file": "conectarMeta.json"
+    },
+    {
+      "file": "relacionamentosOportunidades.json"
     }
   ],
   "pacotes": {

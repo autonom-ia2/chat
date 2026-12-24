@@ -30,7 +30,9 @@ export const mutations = {
       const existingNotification = Object.values($state.records).find(
         record =>
           record.primary_actor_id === notification.primary_actor_id &&
-          record.primary_actor_type === notification.primary_actor_type
+          record.primary_actor_type === notification.primary_actor_type &&
+          // #4143 — a request waiting for someone lives next to the daily warning of the same actor.
+          record.meta?.pedido === notification.meta?.pedido
       );
       // This is to handle the case where the same notification is received multiple times
       // On reconnect, if there is existing notification with same primary_actor_id,

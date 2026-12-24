@@ -11,11 +11,16 @@
 # desligadas como na E5 (`aggerLigado`, `cotaSozinha`, `cotaSemConversa`, `agente`); com a chave, vêm de verdade, mais as
 # escolhas de quem cota, quem envia, quem responde e a caixa (`ajustes`) e as caixas que a conta pode escolher.
 #
-# As mensagens antes de vencer (se saem, e o exemplo das prévias) NÃO vêm: só existem quando a conta tiver a receita da
-# Automação que as manda (E5.6). Sem a receita, a tela não mostra o cartão delas. A escolha continua guardada na conta
-# (Carteira::Renovacao::SalvarAjustes aceita `mensagens`), para a receita ler quando chegar.
+# O lembrete ao cliente (#4143) vem em `aviso` (Carteira::Renovacao::AvisoAoCliente::Tela).
 class Carteira::Renovacao::Ajustes
   DIAS_ATE_O_FIM = 'carteira_apolices.fim_vigencia - CAST(:hoje AS date)'.freeze
+  EDITAR_CONTATOS = 'contact_manage'.freeze
+
+  # Guardar muda uma escolha da conta inteira e diz em que funil o CRM recebe os cards: pede editar contatos e a chave de
+  # funis (Autonomia::Automacao::RegraDoFunil.chave?).
+  def self.pode_mudar?(account_user)
+    account_user.present? && account_user.permission_granted?(EDITAR_CONTATOS) && Autonomia::Automacao::RegraDoFunil.chave?(account_user)
+  end
 
   # As escolhas no formato que a tela lê e manda de volta (Carteira::Renovacao::SalvarAjustes).
   def self.guardados(config)
@@ -24,17 +29,23 @@ class Carteira::Renovacao::Ajustes
     Carteira::Cotacao::Liberada.para?(config.account) ? onde.merge(Carteira::Cotacao::Ajustes.guardados(config)) : onde
   end
 
-  # funis: os funis que quem pede enxerga (vazio com o CRM desligado). pode_mudar: se quem pede pode salvar.
-  def initialize(account, funis:, pode_mudar:)
+  def self.aviso(config, quem)
+    aviso = Carteira::Renovacao::AvisoAoCliente
+    aviso::Tela.new(config, pode_autorizar: aviso.pode_autorizar?(quem)).call
+  end
+
+  # funis: os funis que quem pede enxerga (vazio com o CRM desligado). quem: o AccountUser de quem pede.
+  def initialize(account, funis:, quem:)
     @account = account
     @funis = funis
-    @pode_mudar = pode_mudar
+    @quem = quem
     @hoje = Carteira::Selo.hoje(account)
   end
 
   def call
     { ajustes: self.class.guardados(config), escolha: config.escolha, funis: Relacionamentos::Funis.new(@funis).call,
-      vencimentos: vencimentos, semPermissao: !@pode_mudar }.merge(Carteira::Cotacao::Ajustes.new(@account, config).call)
+      vencimentos: vencimentos, semPermissao: !self.class.pode_mudar?(@quem), aviso: self.class.aviso(config, @quem) }
+      .merge(Carteira::Cotacao::Ajustes.new(@account, config).call)
   end
 
   private

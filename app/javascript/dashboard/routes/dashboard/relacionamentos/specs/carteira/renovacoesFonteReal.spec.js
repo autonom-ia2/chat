@@ -1,4 +1,5 @@
 import SegurosAPI from 'dashboard/api/relacionamentosSeguros';
+import WhatsappTemplatesAPI from 'dashboard/api/whatsappTemplates';
 import { FUNIL_PAROU } from '../../carteira/funilDasRenovacoes';
 import { RECUSADO } from '../../carteira/recusas';
 import { NAO_ACHEI, SEM_ACESSO } from '../../ficha/falhas';
@@ -21,12 +22,16 @@ vi.mock('dashboard/api/relacionamentosSeguros', () => ({
   },
 }));
 
+vi.mock('dashboard/api/whatsappTemplates', () => ({
+  default: { updateConsent: vi.fn() },
+}));
+
 const dasRenovacoes = () => renovacoesFonte({ demo: null });
 const daCarteira = () => carteiraFonte({ demo: null });
 const responde = (metodo, data) =>
   SegurosAPI[metodo].mockResolvedValue({ data });
 
-const ESCOLHAS = { funilId: 3, etapaId: 31, dias: 45, mensagens: 'nao_mandar' };
+const ESCOLHAS = { funilId: 3, etapaId: 31, dias: 45 };
 const FUNIS = [
   { id: 3, nome: 'Renovação', etapas: [{ id: 31, nome: 'A vencer' }] },
 ];
@@ -119,7 +124,7 @@ describe('ajustar renovações', () => {
     expect((await dasRenovacoes().ajustes()).funilParou).toBe('');
   });
 
-  it('das escolhas, a tela fica só com as quatro que ela mostra', async () => {
+  it('das escolhas, a tela fica só com as que ela mostra', async () => {
     responde('renovacoes', {
       ...DO_SERVIDOR,
       ajustes: { ...ESCOLHAS, guardadoPor: 9 },
@@ -131,48 +136,89 @@ describe('ajustar renovações', () => {
   it('a conta que ainda não escolheu vem sem funil e sem etapa', async () => {
     responde('renovacoes', {
       ...DO_SERVIDOR,
-      ajustes: { dias: 60, mensagens: 'mandar' },
+      ajustes: { dias: 60 },
     });
 
     expect((await dasRenovacoes().ajustes()).ajustes).toEqual({
       funilId: null,
       etapaId: null,
       dias: 60,
-      mensagens: 'mandar',
     });
   });
 
-  it('sem a escolha das mensagens na resposta, a tela fica sem ela', async () => {
-    responde('renovacoes', {
-      ...DO_SERVIDOR,
-      ajustes: { funilId: 3, etapaId: 31, dias: 45 },
+  // #4143 — o lembrete ao cliente.
+  describe('o lembrete ao cliente', () => {
+    const AVISO = { ligado: true, caixaId: 5 };
+    beforeEach(() => {
+      responde('salvarRenovacoes', { ...ESCOLHAS, aviso: AVISO });
+      WhatsappTemplatesAPI.updateConsent.mockResolvedValue({ data: {} });
     });
 
-    expect((await dasRenovacoes().ajustes()).ajustes).toEqual({
-      funilId: 3,
-      etapaId: 31,
-      dias: 45,
+    it('liga sem mandar os ajustes da equipe, e devolve como ficou', async () => {
+      const aviso = await dasRenovacoes().mudarAviso({
+        ligado: true,
+        caixaId: 5,
+        autorizacao: null,
+      });
+
+      expect(SegurosAPI.salvarRenovacoes).toHaveBeenCalledWith({
+        avisarCliente: true,
+        avisoCaixaId: 5,
+      });
+      expect(WhatsappTemplatesAPI.updateConsent).not.toHaveBeenCalled();
+      expect(aviso).toEqual(AVISO);
+    });
+
+    it('desliga sem depender do WhatsApp escolhido', async () => {
+      await dasRenovacoes().mudarAviso({ ligado: false, caixaId: null });
+
+      expect(SegurosAPI.salvarRenovacoes).toHaveBeenCalledWith({
+        avisarCliente: false,
+      });
+    });
+
+    it('trocar o WhatsApp não diz se está ligado', async () => {
+      await dasRenovacoes().mudarAviso({ caixaId: 6, autorizacao: null });
+
+      expect(SegurosAPI.salvarRenovacoes).toHaveBeenCalledWith({
+        avisoCaixaId: 6,
+      });
+    });
+
+    it('com a autorização, aceita antes a versão que a pessoa leu', async () => {
+      await dasRenovacoes().mudarAviso({
+        ligado: true,
+        caixaId: 5,
+        autorizacao: { marca: 'utility', versao: 'v9', preco: 'R$ 0,035' },
+      });
+
+      expect(WhatsappTemplatesAPI.updateConsent).toHaveBeenCalledWith({
+        acao: 'ligar',
+        marcas: ['utility'],
+        versaoAviso: 'v9',
+      });
+      const [aceitou] =
+        WhatsappTemplatesAPI.updateConsent.mock.invocationCallOrder;
+      const [ligou] = SegurosAPI.salvarRenovacoes.mock.invocationCallOrder;
+      expect(aceitou).toBeLessThan(ligou);
+    });
+
+    it('se a autorização não é aceita, nada liga', async () => {
+      WhatsappTemplatesAPI.updateConsent.mockRejectedValue(erroHttp(409));
+
+      await expect(
+        dasRenovacoes().mudarAviso({
+          ligado: true,
+          caixaId: 5,
+          autorizacao: { marca: 'utility', versao: 'velha' },
+        })
+      ).rejects.toThrow();
+
+      expect(SegurosAPI.salvarRenovacoes).not.toHaveBeenCalled();
     });
   });
 
-  it('quem não tem a escolha das mensagens não a manda nem a recebe de volta', async () => {
-    responde('salvarRenovacoes', { ...ESCOLHAS, dias: 30 });
-
-    const guardados = await dasRenovacoes().salvar({
-      funilId: 3,
-      etapaId: 31,
-      dias: 30,
-    });
-
-    expect(SegurosAPI.salvarRenovacoes).toHaveBeenCalledWith({
-      funilId: 3,
-      etapaId: 31,
-      dias: 30,
-    });
-    expect(guardados).toEqual({ funilId: 3, etapaId: 31, dias: 30 });
-  });
-
-  it('salvar manda só as quatro escolhas e devolve o que ficou guardado', async () => {
+  it('salvar manda só as escolhas da tela e devolve o que ficou guardado', async () => {
     responde('salvarRenovacoes', { ...ESCOLHAS, dias: 30 });
 
     const guardados = await dasRenovacoes().salvar({
