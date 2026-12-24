@@ -43,12 +43,31 @@ class Autonomia::Guide::Entrega
                    texto: @texto.passou(ficam, saem))
   end
 
-  # O WhatsApp API (sessão auxiliar do WhatsApp Híbrido, chat#1067) caiu: urgente, para todos os administradores.
+  # A caixa do Facebook, do Instagram ou do TikTok perdeu a conexão (#4130): urgente. `vigia` é a "Conexão caída":
+  # diz a quem vai (sem nenhum administrador nela, vão todos), e o número dela no sinal é o que o Guia desliga quando a pessoa
+  # pede. A falha com uma pessoa não tira o aviso das outras. A `chave` leva o instante da queda: a nova tentativa só completa o
+  # que faltou a cada um. Devolve true quando todos já têm o deles.
+  def canal_caiu!(inbox, canal, vigia, caiu_em)
+    texto = @texto.canal_caiu(inbox, canal)
+    entregues = (administradores.where(id: vigia.para_quem).presence || administradores).map do |user|
+      completar(user, chave: "canal_caiu:#{user.id}:#{inbox.id}:#{caiu_em}", gravidade: AVISO::URGENTE,
+                      sinal: { 'inbox_id' => inbox.id, 'vigia_id' => vigia.id }, texto: texto)
+    rescue StandardError => e
+      Rails.logger.error("[autonomia][guide][entrega] canal_caiu inbox=#{inbox.id} user=#{user.id}: #{e.class}")
+      false
+    end
+    entregues.any? && entregues.all?
+  end
+
+  # O WhatsApp API (sessão auxiliar do WhatsApp Híbrido, chat#1067) caiu, para todos os administradores.
   # `chave` leva o instante da queda: uma queda é um aviso só, mesmo com vários eventos do motor.
-  def whatsapp_api_caiu!(inbox, caiu_em)
+  # `parou` (#4130): `respostas`, `ligacoes`, `respostas_e_ligacoes` ou `sem_oficial`. Só as respostas depois de 24 horas não
+  # chamam ninguém: a caixa segue atendendo pelo oficial.
+  def whatsapp_api_caiu!(inbox, caiu_em, parou)
+    gravidade = parou == 'respostas' ? 'agir' : AVISO::URGENTE
     administradores.find_each do |user|
-      entregar(user, chave: "whatsapp_api:#{user.id}:#{inbox.id}:#{caiu_em.to_i}", gravidade: AVISO::URGENTE,
-                     sinal: { 'inbox_id' => inbox.id }, texto: @texto.whatsapp_api_caiu(inbox))
+      entregar(user, chave: "whatsapp_api:#{user.id}:#{inbox.id}:#{caiu_em.to_i}", gravidade: gravidade,
+                     sinal: { 'inbox_id' => inbox.id }, texto: @texto.whatsapp_api_caiu(inbox, parou))
     end
   end
 
@@ -158,6 +177,16 @@ class Autonomia::Guide::Entrega
     { 'vigia_id' => sinal[:vigia].id, 'valor' => sinal[:valor], 'media' => sinal[:media], 'item_id' => sinal[:item_id] }.compact
   end
 
+  # Entrega, ou termina a entrega que parou no meio: o aviso já gravado não se repete, só ganha o que faltou (#4130).
+  def completar(user, chave:, **dados)
+    aviso = AVISO.find_by(chave: chave)
+    return entregar(user, chave: chave, **dados).present? if aviso.nil?
+
+    na_conversa!(aviso) if aviso.turno.nil?
+    notificar!(aviso) if aviso.notifications.none?
+    true
+  end
+
   # nil quando o aviso já existia (a chave é única).
   def entregar(user, chave:, gravidade:, sinal:, texto:)
     urgente = gravidade == AVISO::URGENTE
@@ -180,12 +209,13 @@ class Autonomia::Guide::Entrega
          .where.not('chave LIKE ?', "#{RESUMO}%").count
   end
 
-  # O aviso entra na conversa mais recente da pessoa com o Guia; sem nenhuma, abre uma.
+  # O aviso entra na conversa mais recente da pessoa com o Guia; sem nenhuma, abre uma. O turno só fica gravado se o aviso
+  # souber dele: solto, a nova tentativa (`completar`) punha outro igual na conversa.
   def na_conversa!(aviso)
     conversa = Autonomia::Guide::Conversa.de(@account, aviso.user).recentes.first ||
                Autonomia::Guide::Conversa.create!(account: @account, user: aviso.user,
                                                   titulo: Autonomia::Guide::Conversa.titulo_para(aviso.texto))
-    aviso.update!(turno: Autonomia::Guide::Turno.do_aviso(conversa, aviso))
+    aviso.transaction { aviso.update!(turno: Autonomia::Guide::Turno.do_aviso(conversa, aviso)) }
     ActionCableBroadcastJob.perform_later([aviso.user.pubsub_token], EVENTO,
                                           { account_id: @account.id, id: aviso.id, gravidade: aviso.gravidade })
   end

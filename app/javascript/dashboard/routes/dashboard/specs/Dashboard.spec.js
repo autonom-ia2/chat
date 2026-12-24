@@ -148,8 +148,7 @@ describe('Dashboard', () => {
           // without one, so they are stubbed like the upstream launchers.
           AutonomiaGuideLauncher: true,
           AutonomiaCopilotContainer: true,
-          AutonomiaGuideContainer: true,
-          GuideHighlight: true,
+          GuiaNaTela: true,
           CrmFollowUpReminderModal: true,
           EmailCampaignAiToast: true,
         },
@@ -215,6 +214,26 @@ describe('Dashboard', () => {
         expect(wrapper.find(seletor).exists()).toBe(true);
         expect(fundo.find(seletor).exists()).toBe(false);
       });
+    });
+  });
+
+  // #4084: com o Guia na tela, a página é uma camada só (`contain`), e uma gaveta presa ao `body` cobriria o que flutua
+  // dentro dela: a ligação tocaria sem ninguém achar o "Atender".
+  it('ligação, escuta, lembrete e a busca ficam fora da página', async () => {
+    calls.hasIncomingCall = true;
+    await mountDashboard();
+    const pagina = wrapper.find('[data-pagina]');
+
+    expect(pagina.find('.routed-content').exists()).toBe(true);
+    [
+      'floating-call-widget-stub',
+      'janela-da-ligacao-waha-stub',
+      'player-da-escuta-stub',
+      'crm-follow-up-reminder-modal-stub',
+      '.command-bar',
+    ].forEach(seletor => {
+      expect(wrapper.find(seletor).exists()).toBe(true);
+      expect(pagina.find(seletor).exists()).toBe(false);
     });
   });
 

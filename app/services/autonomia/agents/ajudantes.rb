@@ -36,7 +36,7 @@ module Autonomia::Agents::Ajudantes
     ActiveRecord::Base.transaction do
       ajudante.lock!
       principais = principais_da_conta(ajudante, ids)
-      ajudante.vinculos_de_ajudante.where.not(autonomia_agent_id: ids).delete_all
+      ajudante.vinculos_de_ajudante.where.not(autonomia_agent_id: ids).destroy_all
       principais.map { |principal| gravar_vinculo!(principal, ajudante, quando) }
     end
   rescue ActiveRecord::RecordInvalid => e

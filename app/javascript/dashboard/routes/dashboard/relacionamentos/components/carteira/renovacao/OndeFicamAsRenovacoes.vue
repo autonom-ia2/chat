@@ -18,8 +18,9 @@ import {
 // que não tem etapa nenhuma também: no lugar de uma escolha vazia, a tela diz
 // isso e oferece o CRM (a pessoa cria a etapa lá, ou escolhe outro funil aqui).
 // #3057 — sem funil, quem pode criar funil no CRM (`podeCriar`) ganha o botão
-// azul "Criar o funil de renovações para mim" (quem cria é a página), e "Abrir
-// o CRM" vira um link ao lado. Quem não pode segue com o caminho até o CRM.
+// "Criar o funil de renovações para mim" (quem cria é a página), e "Abrir o CRM"
+// vira um link ao lado. Quem não pode segue com o caminho até o CRM.
+// #4143 — o botão é cinza: o azul da tela é o do lembrete ao cliente, em cima.
 //   v-model: { funilId, etapaId, ... } (o resto dos ajustes passa direto)
 const props = defineProps({
   modelValue: { type: Object, required: true },
@@ -30,6 +31,8 @@ const props = defineProps({
   idDoAviso: { type: String, default: undefined },
   podeCriar: { type: Boolean, default: false },
   criando: { type: Boolean, default: false },
+  // #4143 — na primeira escolha, só o funil: a etapa já vem escolhida.
+  soFunil: { type: Boolean, default: false },
 });
 const emit = defineEmits(['update:modelValue', 'abrirCrm', 'criarFunil']);
 
@@ -72,7 +75,7 @@ defineExpose({
   <div
     v-if="!funis.length"
     data-carteira="sem-funil"
-    class="flex flex-col items-start gap-4"
+    class="flex flex-col items-start gap-4 -mt-2"
   >
     <p class="m-0 text-base text-n-slate-12">
       {{ to(podeCriar ? 'SEM_FUNIL_CRIAR' : 'SEM_FUNIL') }}
@@ -82,6 +85,8 @@ defineExpose({
       class="flex flex-col items-start w-full gap-2 sm:flex-row sm:items-center sm:gap-6"
     >
       <Button
+        slate
+        faded
         size="lg"
         icon="i-lucide-plus"
         class="w-full sm:w-auto"
@@ -115,6 +120,7 @@ defineExpose({
         {{ to('FUNIL') }}
       </label>
       <ChoiceSelect
+        variante="campo"
         :trigger-id="`${id}-funil`"
         :model-value="modelValue.funilId"
         :options="opcoesDeFunil"
@@ -143,7 +149,7 @@ defineExpose({
       />
     </div>
     <div
-      v-else-if="modelValue.funilId"
+      v-else-if="modelValue.funilId && !soFunil"
       data-carteira="escolher-etapa"
       class="flex flex-col min-w-0 gap-2"
     >
@@ -151,6 +157,7 @@ defineExpose({
         {{ to('ETAPA') }}
       </label>
       <ChoiceSelect
+        variante="campo"
         :trigger-id="`${id}-etapa`"
         :model-value="modelValue.etapaId"
         :options="opcoesDeEtapa"
@@ -163,8 +170,5 @@ defineExpose({
         "
       />
     </div>
-    <p class="m-0 text-sm sm:col-span-2 text-n-slate-11">
-      {{ to('APOIO') }}
-    </p>
   </div>
 </template>

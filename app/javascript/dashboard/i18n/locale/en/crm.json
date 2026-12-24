@@ -2563,8 +2563,8 @@
             "TEXT_FACEBOOK": "We found no ad account on this Facebook. Sign in with the Facebook you use to create your ads."
           },
           "DONE": {
-            "TITLE": "Done, you are connected!",
-            "TEXT": "We are bringing the spend of {name}. In a few minutes it shows on your panel, next to conversations and sales.",
+            "TITLE": "Ads connected!",
+            "TEXT": "In a few minutes, the spend of {name} shows on your panel.",
             "CTA": "See my panel",
             "PIXEL_CANCEL": "Cancel",
             "PIXEL_FAILED": "We could not read the website code (Pixel) now. The account is already connected; choose the code later in the Connection tab.",
@@ -2583,20 +2583,13 @@
               "POSTS": "Your posts' numbers",
               "COMMENTS_INSTAGRAM": "Instagram comments",
               "MESSAGES_INSTAGRAM": "Instagram messages",
-              "READY": "Working",
+              "READY": ": working",
               "MISSING_PAGE": "Page missing",
               "MISSING_INSTAGRAM": "Instagram missing",
               "MISSING_PERMISSION": "Not allowed",
-              "FIX_TEXT": "In the Facebook window, a permission was left unchecked. Sign in again and keep everything checked: only what was missing changes.",
+              "MISSING_INSTAGRAM_TAP": "Not linked",
               "FIX": "Sign in again",
-              "MISSING_INSTAGRAM_TAP": "One more tap",
-              "INSTAGRAM_TEXT": "Instagram Direct and comments arrive here after you link Instagram, with one tap.",
-              "INSTAGRAM_CTA": "Link Instagram",
-              "INSTAGRAM_TEXT_PAGINA": "Link {'@'}{username} with this same Facebook sign-in. Direct messages and comments arrive here.",
-              "INSTAGRAM_CTA_PAGINA": "Link Instagram",
-              "INSTAGRAM_LINKED": "{'@'}{username} is linked. Direct messages and comments arrive here.",
               "INSTAGRAM_ERROR": {
-                "MISSING_PERMISSIONS": "Instagram was left unchecked in the Facebook window. Sign in again and keep Instagram checked.",
                 "NOT_OWN_TOKEN": "Your ads are shared with the partner. Sign in with your own Facebook to link Instagram here.",
                 "NO_INSTAGRAM": "This Page has no Instagram linked on Facebook. Link it on Facebook, or use the Instagram sign-in.",
                 "NOT_GRANTED": "This Page was not checked in the Facebook window. Sign in again and check it.",
@@ -2604,6 +2597,33 @@
                 "FORBIDDEN": "You cannot link inboxes. Ask an administrator.",
                 "LIMIT": "Your plan reached its inbox limit.",
                 "FAILED": "We could not link Instagram now. Try again in a few minutes."
+              },
+              "COUNT": "{working} of {total}",
+              "MISSING_RELEASE": "To be released"
+            },
+            "LATER": "Not now, see my panel",
+            "INSTAGRAM_TITLE": "Instagram linked!",
+            "INSTAGRAM_MESSAGES": "Messages of {'@'}{username} already arrive here.",
+            "INSTAGRAM_ALL": "Messages and comments of {'@'}{username} arrive here.",
+            "STEP": {
+              "LINK": {
+                "TITLE": "Link Instagram",
+                "TEXT": "Link it, and the messages of {'@'}{username} arrive here.",
+                "BUTTON": "Link Instagram"
+              },
+              "OPENING": {
+                "TITLE": "Link Instagram",
+                "TEXT": "Sign in with {'@'}{username} and tap Allow.",
+                "BUTTON": "Opening Instagram…"
+              },
+              "NOT_OPENED": {
+                "TITLE": "Instagram didn’t open",
+                "TEXT": "Tap to try again. It takes a minute.",
+                "BUTTON": "Try again"
+              },
+              "ALLOW": {
+                "TITLE": "A permission is missing",
+                "TEXT": "In the Facebook window, sign in again and keep everything checked."
               }
             }
           },
@@ -3378,17 +3398,12 @@
             "TAB": "Instagram",
             "OPEN": "View on Instagram",
             "UNKNOWN_AUTHOR": "Instagram user",
-            "NEEDS_LOGIN_TITLE": "Comment access needed",
-            "NEEDS_LOGIN": "Log in again with Instagram {'@'}{username} and allow comment management.",
-            "NEEDS_LOGIN_BUTTON": "Log in with Instagram",
             "NOT_CONNECTED_TITLE": "This ad also runs on Instagram",
             "NOT_CONNECTED": "Instagram {'@'}{username} isn't connected to Chat2You yet. Connect it to see and reply to comments here.",
             "NOT_CONNECTED_BUTTON": "Connect Instagram",
             "NOT_CONNECTED_ASK": "Whoever manages the account's inboxes can connect this Instagram.",
-            "NEEDS_LOGIN_ASK": "Ask an account administrator to log in with Instagram again.",
             "NOT_INBOX_MEMBER_TITLE": "These comments stay with the Instagram team",
-            "NOT_INBOX_MEMBER": "Only people who handle the {'@'}{username} Instagram inbox can see and answer these comments. Ask whoever manages the account's inboxes to add you.",
-            "NEEDS_LOGIN_AFTER": "After logging in, you'll come back to this ad."
+            "NOT_INBOX_MEMBER": "Only people who handle the {'@'}{username} Instagram inbox can see and answer these comments. Ask whoever manages the account's inboxes to add you."
           },
           "FACEBOOK": {
             "TAB": "Facebook",
@@ -4943,6 +4958,7 @@
       "INTRO": "Tell me in your own words what you want to happen. The Guide builds the automation, and it stays off until you turn it on.",
       "GUIA_FORA": "The Guide is not on for this account. You can still build the automation in manual mode.",
       "MODO_MANUAL": "Edit in manual mode",
+      "MUDAR_ANTES": "I want to change something first",
       "MONTAR_MANUAL": "I prefer to build it in manual mode",
       "CARREGANDO": "Loading the automation",
       "ERRO": "I could not find this automation. It may have been deleted.",
@@ -4951,6 +4967,8 @@
       "LIGADA_AVISO": "It already applies to the next conversations.",
       "DESLIGADA_AVISO": "It only starts working once you turn it on. You can turn it off anytime.",
       "SO_LEITURA": "You can view and test this automation. Turning it on and changing it is up to the admins.",
+      "SO_LEITURA_LIGADA": "This automation is on. To turn it off or change it, talk to an account admin.",
+      "SO_LEITURA_DESLIGADA": "This automation is off. To turn it on or change it, talk to an account admin.",
       "INTRO_GUIA": "Tell me what you want to automate, or start from a template.",
       "INTRO_GUIA_EDITAR": "This automation is already set up. Tell me what you want to change.",
       "EDITAR": {

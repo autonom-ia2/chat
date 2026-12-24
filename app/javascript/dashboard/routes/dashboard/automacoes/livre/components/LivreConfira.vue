@@ -15,6 +15,8 @@ defineProps({
   // #2499: o nome da etapa e do funil escolhidos, para a frase do gatilho.
   nomesDoGatilho: { type: Object, default: () => ({}) },
   podeMudar: { type: Boolean, default: false },
+  // A tela que só mostra a automação, sem "Alterar". No editor fica desligado: ali `podeMudar` cai enquanto salva.
+  soLeitura: { type: Boolean, default: false },
   tudo: { type: Boolean, default: false },
 });
 
@@ -95,6 +97,7 @@ const BLOCOS = {
           :filtros="receita.gatilho.filtros || []"
           :catalogo="catalogo"
           :pode-mudar="podeMudar"
+          :so-leitura="soLeitura"
           @alterar="chave => emit('alterar', chave)"
           @modo="dados => emit('modo', dados)"
           @tirar-grupo="indice => emit('tirarGrupo', indice)"
@@ -118,6 +121,7 @@ const BLOCOS = {
           :lista-id="RAIZ"
           :catalogo="catalogo"
           :pode-mudar="podeMudar"
+          :so-leitura="soLeitura"
           :tudo="tudo"
           @alterar="id => emit('alterar', id)"
           @inserir="posicao => emit('inserir', posicao)"

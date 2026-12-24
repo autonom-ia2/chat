@@ -59,10 +59,11 @@ class Autonomia::Guide::Memorias::Feitos
   end
 
   # O desfazer é do pedido inteiro e preserva o que outra pessoa mudou depois: pode voltar só em parte, ou não voltar. O
-  # relatório não diz qual passo voltou, então a frase também não diz.
+  # relatório não diz qual passo voltou, então a frase também não diz. A automação que ficou pausada e alguém já ligou não
+  # falta mais, como no cartão.
   def volta(relatorio, faltou: false)
-    relatorio = relatorio.to_h
-    faltou ||= relatorio['conflitos'].present? || relatorio['recusados'].present?
+    relatorio = ::Autonomia::Guide::PausadasPeloBloco.atualizar(relatorio.to_h)
+    faltou ||= Array(relatorio['conflitos']).any? { |conflito| !conflito['ligada'] } || relatorio['recusados'].present?
     return 'desfeito' unless faltou
 
     relatorio['desfeitas'].to_i.positive? ? 'o desfazer desse pedido voltou só uma parte' : 'a pessoa pediu para desfazer, mas não voltou'

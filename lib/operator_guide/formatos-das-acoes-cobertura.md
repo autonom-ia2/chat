@@ -5,10 +5,10 @@ Gerado por `bundle exec rails autonomia:guia:formatos` a partir do código (#900
 
 | | Ações |
 |---|---|
-| No catálogo | 800 |
+| No catálogo | 801 |
 | Sem corpo | 222 |
-| Com corpo | 578 |
-| Com corpo e formato completo | 483 (83,6%) |
+| Com corpo | 579 |
+| Com corpo e formato completo | 484 (83,6%) |
 | Com corpo e formato incompleto | 95 |
 
 ## Por dentro dos campos
@@ -16,7 +16,7 @@ Gerado por `bundle exec rails autonomia:guia:formatos` a partir do código (#900
 | | Total |
 |---|---|
 | Campos aninhados com vocabulário | 23 de 266 |
-| Leituras cruas tipadas | 273 de 372 |
+| Leituras cruas tipadas | 274 de 373 |
 
 ## Incompletas por motivo
 

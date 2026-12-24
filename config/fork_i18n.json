@@ -175,6 +175,12 @@
       "file": "meusSeguros.json"
     },
     {
+      "file": "avisoDeRenovacao.json"
+    },
+    {
+      "file": "seguroComAEquipe.json"
+    },
+    {
       "file": "relacionamentosCompras.json"
     },
     {
@@ -197,6 +203,9 @@
     },
     {
       "file": "conectarMeta.json"
+    },
+    {
+      "file": "relacionamentosOportunidades.json"
     }
   ],
   "pacotes": {

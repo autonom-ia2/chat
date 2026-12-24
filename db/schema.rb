@@ -2426,7 +2426,10 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_24_100523) do
     t.string "quem_envia", default: "pessoa", null: false
     t.string "quem_responde", default: "equipe", null: false
     t.bigint "inbox_id"
+    t.datetime "aviso_ligado_em"
+    t.bigint "aviso_inbox_id"
     t.index ["account_id"], name: "index_carteira_renovacao_configs_on_account_id", unique: true
+    t.index ["aviso_inbox_id"], name: "index_carteira_renovacao_configs_on_aviso_inbox_id"
     t.index ["inbox_id"], name: "index_carteira_renovacao_configs_on_inbox_id"
     t.index ["pipeline_id"], name: "index_carteira_renovacao_configs_on_pipeline_id"
     t.index ["stage_id"], name: "index_carteira_renovacao_configs_on_stage_id"
@@ -6250,6 +6253,7 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_24_100523) do
   add_foreign_key "carteira_renovacao_configs", "accounts"
   add_foreign_key "carteira_renovacao_configs", "crm_pipeline_stages", column: "stage_id", on_delete: :nullify
   add_foreign_key "carteira_renovacao_configs", "crm_pipelines", column: "pipeline_id", on_delete: :nullify
+  add_foreign_key "carteira_renovacao_configs", "inboxes", column: "aviso_inbox_id", on_delete: :nullify
   add_foreign_key "carteira_renovacao_configs", "inboxes", on_delete: :nullify
   add_foreign_key "carteira_renovacao_configs", "users", on_delete: :nullify
   add_foreign_key "contacts", "users", column: "opted_out_by_id", on_delete: :nullify, validate: false

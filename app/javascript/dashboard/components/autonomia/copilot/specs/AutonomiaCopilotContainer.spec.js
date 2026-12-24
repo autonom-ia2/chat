@@ -15,6 +15,7 @@ const currentAccountId = ref(1);
 const uiSettings = ref({ is_autonomia_copilot_panel_open: true });
 const updateUISettings = vi.fn();
 const selectedChat = ref({ id: 42 });
+const guiaAberto = ref(false);
 
 vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: key => key }) }));
 vi.mock('dashboard/composables', () => ({
@@ -26,6 +27,9 @@ vi.mock('dashboard/composables/useUISettings', () => ({
     uiSettings,
     updateUISettings,
   }),
+}));
+vi.mock('dashboard/composables/usePainelDoGuia', () => ({
+  usePainelDoGuia: () => ({ aberto: guiaAberto }),
 }));
 vi.mock('dashboard/composables/store', () => ({
   useMapGetter: getter => {
@@ -312,11 +316,9 @@ describe('AutonomiaCopilotContainer', () => {
     it('o Guia abrir fecha o copiloto sem reabrir o contato', async () => {
       wrapper = await mountCopilot();
 
-      uiSettings.value = {
-        is_autonomia_copilot_panel_open: true,
-        is_autonomia_guide_panel_open: true,
-      };
+      guiaAberto.value = true;
       await nextTick();
+      guiaAberto.value = false;
 
       expect(updateUISettings).toHaveBeenCalledWith({
         is_autonomia_copilot_panel_open: false,

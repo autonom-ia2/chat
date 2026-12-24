@@ -13,6 +13,8 @@ module Autonomia::Guide::SoNaTelaDosModulos
     # #2899 (E6.5 e E6.6): ler e guardar o seguro de outra corretora, apagá-lo, escrever o seguro em palavras simples
     # (chamada paga) e mandá-lo ao cliente.
     ::Carteira::DeFora::SO_NA_TELA_DO_GUIA,
+    # #4148: quem recebe a conversa resolve, na faixa dela, por que o agente passou a pergunta sobre o seguro.
+    ::Carteira::ComAEquipe::SO_NA_TELA_DO_GUIA,
     ::Carteira::Palavras::SO_NA_TELA_DO_GUIA,
     # #4145: mandar ao cliente o link dos seguros dele, e cancelar.
     ::Carteira::MeusSeguros::SO_NA_TELA_DO_GUIA,

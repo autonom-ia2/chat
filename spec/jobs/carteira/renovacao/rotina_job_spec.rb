@@ -18,4 +18,12 @@ RSpec.describe Carteira::Renovacao::RotinaJob do
     expect(enqueued_jobs.select { |job| job['job_class'] == 'Carteira::Renovacao::DaContaJob' }.map { |job| job['arguments'] })
       .to match_array(escolheram.map { |conta| [conta.id] })
   end
+
+  # #4143: o lembrete ao cliente não depende do funil da equipe.
+  it 'enfileira os lembretes só da conta que ligou, mesmo sem funil' do
+    ligou = create(:carteira_renovacao_config, account: conta_com_carteira, aviso_ligado_em: 1.day.ago)
+    conta_que_escolheu
+
+    expect { described_class.perform_now }.to have_enqueued_job(Carteira::Renovacao::AvisosDaContaJob).with(ligou.account_id).once
+  end
 end

@@ -437,6 +437,17 @@ const hidratar = (conversa, avisos = {}) => {
   return pendente;
 };
 
+// #4084 — os avisos que chegaram com a conversa na tela entram no fim dela. O resto
+// fica como está: uma pergunta que não chegou ao servidor só existe aqui.
+const acrescentarAvisos = turnos => {
+  const naTela = new Set(state.messages.map(m => m.aviso?.id).filter(Boolean));
+  turnos
+    .filter(turno => !naTela.has(turno.aviso_id))
+    .map(turno => respostaDoTurno(turno, {}))
+    .filter(Boolean)
+    .forEach(resposta => addAssistantMessage(resposta));
+};
+
 // #859 — ciclo da pergunta pendente. Toda função recebe a `chave` (ou o dono)
 // e não faz nada quando o pendente já é outro ou sumiu ("Nova conversa", troca
 // de conta): resposta velha nunca entra na conversa nova.
@@ -546,6 +557,24 @@ const conferindoAcao = id => {
   if (registro) registro.acaoConferindo = true;
 };
 
+// #4085 — o cartão desfeito continua desfeito quando a conversa é montada de novo em outra tela.
+const atualizarExecucao = execucao =>
+  state.messages
+    .filter(m => m.execucao?.id === execucao.id)
+    .forEach(m => {
+      m.execucao = execucao;
+    });
+
+// Ligou ou desligou a automação que tinha ficado pausada: o cartão acompanha.
+const marcarAutomacao = (id, ligada) =>
+  state.messages.forEach(m => {
+    (m.execucao?.relatorio?.conflitos || [])
+      .filter(c => c.motivo === 'ficou_pausada' && c.id === id)
+      .forEach(c => {
+        c.ligada = ligada;
+      });
+  });
+
 // #933 — a pessoa tocou em "Esquecer" no chip: a anotação já saiu do servidor.
 const esquecerLembranca = (mensagemId, memoriaId) => {
   const registro = state.messages.find(m => m.id === mensagemId);
@@ -574,10 +603,13 @@ export const useAutonomiaGuideStore = () => ({
   perguntaPendente,
   marcarAcao,
   conferindoAcao,
+  atualizarExecucao,
+  marcarAutomacao,
   esquecerLembranca,
   reset,
   toHistory,
   hidratar,
+  acrescentarAvisos,
   definirConversa,
   conversaAtual,
   pendente: () => readonly(state).pendente,

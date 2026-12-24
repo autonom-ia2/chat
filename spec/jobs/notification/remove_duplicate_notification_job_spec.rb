@@ -19,4 +19,13 @@ RSpec.describe Notification::RemoveDuplicateNotificationJob do
     described_class.perform_now(duplicate_notification)
     expect(Notification.count).to eq(1)
   end
+
+  # #4143: o aviso do dia e o pedido de autorização têm o mesmo ator, e o pedido ainda espera alguém.
+  it 'keeps a pending request when a plain notification about the same actor arrives' do
+    pedido = create(:notification, user: user, primary_actor: conversation, meta: { 'pedido' => 'autorizar_lembrete' })
+    do_dia = create(:notification, user: user, primary_actor: conversation)
+
+    described_class.perform_now(do_dia)
+    expect(Notification.all).to contain_exactly(pedido, do_dia)
+  end
 end

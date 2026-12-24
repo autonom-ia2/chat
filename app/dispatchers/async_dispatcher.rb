@@ -31,6 +31,8 @@ class AsyncDispatcher < BaseDispatcher
       Crm::BookingNoticeStopReplyListener.instance,
       # #2901: a resposta do segurado ao "Algo mudou?" da renovação; atrás da chave da cotação da conta.
       Carteira::CotacaoRespostaListener.instance,
+      # #4148: the customer writes again after the 24 hours, or the channel refuses the agent's answer about the policy.
+      Carteira::ComAEquipeListener.instance,
       # #1601: a memória das IAs (autoria das mensagens); só enfileira, atrás da flag `memoria_ia`.
       Crm::MemoriaListener.instance,
       # #1813: o e-mail recebido completa o contato; só enfileira, atrás da flag `contato_pelo_email`.

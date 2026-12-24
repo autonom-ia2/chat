@@ -17,10 +17,23 @@ import instagramClient from 'dashboard/api/channel/instagramClient';
 // do servidor, que só a nossa equipe resolve).
 //
 // target: () => { kind: 'ad' | 'post', id }; inboxId: computed com a caixa do Instagram do cuidado.
+// Fora do cuidado (#4093, FaltaLiberarInstagram): `volta`, () => ({ purpose, ad_id | post_id | conversation_id }), diz a
+// tela de onde a pessoa sai, da lista do servidor (Instagram::IntegrationHelper::REAUTH_PURPOSES); e `insiste: false`
+// dispensa a tentativa de 1 minuto depois, que tiraria da tela quem já foi pedir ajuda.
 const ESPERA_DA_SEGUNDA_TENTATIVA_MS = 3000;
 const ESPERA_DA_TENTATIVA_SOZINHA_MS = 60000;
 
-export const useReconectar = ({ target, inboxId }) => {
+const voltaDoCuidado = ({ kind, id }) =>
+  kind === 'ad'
+    ? { purpose: 'cuidado_anuncio', ad_id: String(id) }
+    : { purpose: 'cuidado_post', post_id: String(id) };
+
+export const useReconectar = ({
+  target,
+  inboxId,
+  volta = () => voltaDoCuidado(target()),
+  insiste = true,
+}) => {
   const router = useRouter();
   const { accountScopedRoute } = useAccount();
   const podeCriarCaixa = usePermissionGranted('inbox_manage');
@@ -58,15 +71,12 @@ export const useReconectar = ({ target, inboxId }) => {
     window.removeEventListener('pageshow', soltar);
   });
 
-  const pedirLink = () => {
-    const noAnuncio = target().kind === 'ad';
-    return instagramClient.generateAuthorization({
+  const pedirLink = () =>
+    instagramClient.generateAuthorization({
       inbox_id: Number(inboxId.value),
       return_to: 'meta_ads',
-      purpose: noAnuncio ? 'cuidado_anuncio' : 'cuidado_post',
-      [noAnuncio ? 'ad_id' : 'post_id']: String(target().id),
+      ...volta(),
     });
-  };
   const passaSozinho = error => {
     const { status, data } = error?.response || {};
     return !status || status >= 500 || data?.error_code === 'meta_unavailable';
@@ -111,8 +121,9 @@ export const useReconectar = ({ target, inboxId }) => {
         return;
       }
       // A Meta pode demorar a voltar: o produto espera 1 minuto e tenta de novo, sem a pessoa precisar tocar. Uma vez só.
-      falha.value = sozinha ? 'retry' : 'retry_auto';
-      if (!sozinha)
+      const tentaSozinha = insiste && !sozinha;
+      falha.value = tentaSozinha ? 'retry_auto' : 'retry';
+      if (tentaSozinha)
         tentativaSozinha = setTimeout(
           () => conectar({ sozinha: true }),
           ESPERA_DA_TENTATIVA_SOZINHA_MS

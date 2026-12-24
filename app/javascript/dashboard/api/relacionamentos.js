@@ -62,6 +62,11 @@ class RelacionamentosAPI extends ApiClient {
     return axios.post(`${this.url}/cards`, corpo);
   }
 
+  // #4144 — as pessoas viram um Público de Campanhas: { pessoa_ids, nome }.
+  criarPublico(corpo) {
+    return axios.post(`${this.url}/publico`, corpo);
+  }
+
   aplicarEtiqueta(corpo) {
     return axios.post(`${this.url}/etiqueta`, corpo);
   }

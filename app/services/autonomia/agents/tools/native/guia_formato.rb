@@ -44,10 +44,11 @@ class Autonomia::Agents::Tools::Native::GuiaFormato < Autonomia::Agents::Tools::
     return ::Autonomia::Guide::Acoes.so_na_tela(acao) if ::Autonomia::Guide::Acoes::SO_NA_TELA.key?(acao)
     return fora_do_catalogo(acao) unless @operador.acoes.catalogo.include?(acao)
 
-    formato = ::Autonomia::Guide::Formatos.resumo_para_o_modelo(acao, campo: @params['campo'].to_s.strip.presence)
+    campo = @params['campo'].to_s.strip.presence
+    formato = ::Autonomia::Guide::Formatos.resumo_para_o_modelo(acao, campo: campo, conta: @operador.account)
     return sem_formato(acao) if formato.nil?
 
-    [formato, (sem_volta unless @operador.acoes.desfazivel?(acao))].compact.join("\n")
+    [formato, @operador.acoes.desfazivel?(acao) ? volta_em_parte(acao) : sem_volta].compact.join("\n")
   end
 
   private
@@ -67,6 +68,15 @@ class Autonomia::Agents::Tools::Native::GuiaFormato < Autonomia::Agents::Tools::
 
   def sem_volta
     'Esta ação não tem desfazer: use propor_acao, para a pessoa confirmar na tela.'
+  end
+
+  # #4085: dito antes de fazer, para a pessoa não descobrir só na hora de desfazer.
+  def volta_em_parte(acao)
+    fica = ::Autonomia::Guide::ClassesDasAcoes::O_QUE_FICA[acao]
+    return if fica.nil?
+
+    "O desfazer desta ação não devolve tudo: #{fica}\nSe o que fica muda algo para a pessoa, diga a ela em uma frase " \
+      'simples, sem termo técnico. Se for só registro interno, não precisa.'
   end
 
   def recusa_sem_contexto

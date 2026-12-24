@@ -361,6 +361,16 @@ confirma:
     acoes:
       - POST email_campaigns/reputation/provider_release
 
+  - motivo: >-
+      O histórico de cliques do link sai em cascata pelo banco e não volta com o desfazer (#4085).
+    acoes:
+      - DELETE ctwa_tracked_links/:id
+  - motivo: >-
+      Os convites já criados na página de agendamento saem em cascata pelo banco e não voltam com o desfazer
+      (#4085).
+    acoes:
+      - DELETE crm/booking_pages/:id
+
 depende:
   - motivo: >-
       Agente da equipe: só promover a administrador (SaiDaPlataforma).
@@ -390,7 +400,7 @@ depende:
       - PUT inboxes/:id
   - motivo: >-
       Fecha as conversas que já passaram do prazo novo (conta), solta a campanha agora, gasta por consulta, grava
-      em outro sistema ou cota sozinho para o segurado (LigaQuemFala).
+      em outro sistema, cota sozinho para o segurado ou liga o lembrete da renovação (LigaQuemFala).
     acoes:
       - PATCH conta
       - PUT conta
@@ -425,8 +435,8 @@ depende:
 
 parcial:
   - motivo: >-
-      Liga quem fala com o cliente (agente de IA, IA dos comentários, venda no Direct, retorno do funil). É ajuste: o Guia faz na
-      hora, e o desfazer volta como estava. Só fica o que já foi dito ao cliente.
+      O ajuste volta como estava, e a conversa que o agente de IA pegou volta para a equipe. Só fica o que ele já
+      disse ao cliente.
     acoes:
       - PATCH autonomia/agents/:id
       - PUT autonomia/agents/:id
@@ -465,61 +475,18 @@ parcial:
     acoes:
       - POST autonomia/tarefas/:id/desfazer
   - motivo: >-
-      A foto não volta: purge apaga o anexo e o arquivo, e o anexo não passa pelo caderno.
-    acoes:
-      - DELETE agent_bots/:id/avatar
-  - motivo: >-
-      Os agentes que estavam na política ficam sem ela: nullify solta account_users por update_all. A política e
-      os limites por caixa voltam.
-    acoes:
-      - DELETE agent_capacity_policies/:id
-  - motivo: >-
       A leitura roda em job e grava trechos e parecer fora do caderno. Depois de lido, o desfazer recusa apagar
       o material (has_children); sai só pela tela.
     acoes:
       - POST agentes_do_post/:id/materiais
   - motivo: >-
-      O artigo volta. Não voltam: o vínculo das traduções dele (nullify por update_all) e os índices de busca
-      (destroy_async).
-    acoes:
-      - DELETE portals/:portal_id/articles/:id
-  - motivo: >-
-      Não voltam: o rascunho, quando só ele muda (update_columns), e a posição, quando troca de categoria
-      (update_column). O resto volta.
-    acoes:
-      - PATCH portals/:portal_id/articles/:id
-      - PUT portals/:portal_id/articles/:id
-  - motivo: >-
       A ordem não volta por inteiro: a categoria toda é renumerada por update_column.
     acoes:
       - POST portals/:portal_id/articles/reorder
   - motivo: >-
-      Os artigos voltam (destroy_all com callback). Não voltam o vínculo das traduções (nullify) e os índices de
-      busca (destroy_async).
-    acoes:
-      - DELETE portals/:portal_id/articles/bulk_actions/delete_articles
-  - motivo: >-
       A categoria volta; a posição não (update_column ao trocar de categoria).
     acoes:
       - PATCH portals/:portal_id/articles/bulk_actions/update_category
-  - motivo: >-
-      A regra volta. Não voltam os arquivos anexos (ActiveStorage fora do caderno) nem as execuções que
-      esperavam a hora (delete_all).
-    acoes:
-      - DELETE automation_rules/:id
-  - motivo: >-
-      A foto não volta: purge apaga o anexo e o arquivo.
-    acoes:
-      - DELETE autonomia/agents/:id/avatar
-  - motivo: >-
-      A foto anterior não volta: o anexo (ActiveStorage) fica fora do caderno.
-    acoes:
-      - PATCH autonomia/agents/:id/avatar
-  - motivo: >-
-      Os vínculos do ajudante que saem da lista não voltam (delete_all); os criados e alterados voltam.
-    acoes:
-      - PATCH autonomia/agents/:agent_id/ajuda
-      - PUT autonomia/agents/:agent_id/ajuda
   - motivo: >-
       A base nova fica no agente (update_columns no config). Há um desfazer próprio na tela.
     acoes:
@@ -544,31 +511,14 @@ parcial:
     acoes:
       - POST autonomia/build_threads/:id/desfazer
   - motivo: >-
-      O vínculo volta. Não voltam a pausa do agente que ficou sem caixa (update_columns), o token do robô
-      espelho (destroy_async) e o autor das mensagens antigas dele (nullify).
-    acoes:
-      - DELETE autonomia/agents/:agent_id/channels/:inbox_id
-  - motivo: >-
-      Nome e dados voltam; a voz trocada junto com o nome não (update_columns).
-    acoes:
-      - PATCH autonomia/agents/:agent_id/contratado
-  - motivo: >-
       A resposta aprovada sai e a sugestão volta a pendente; só a contagem de trechos do material fica
       (update_columns).
     acoes:
       - POST autonomia/agents/:agent_id/faq_suggestions/:id/approve
   - motivo: >-
-      A instrução restaurada fica (update_columns). O estado de antes está em Versões.
-    acoes:
-      - POST autonomia/agents/:agent_id/instruction_versions/:version_id/restore
-  - motivo: >-
       A escolha não volta: grava no config e no material por update_all.
     acoes:
       - POST autonomia/agents/:agent_id/material/problemas/:problema_id/resolver
-  - motivo: >-
-      As listas não voltam (update_columns no config).
-    acoes:
-      - PATCH autonomia/agents/:agent_id/modelo_pronto
   - motivo: >-
       A leitura roda em job e grava trechos, parecer e resumo do agente fora do caderno. Depois de lido, o
       desfazer recusa apagar (has_children); sai só pela tela.
@@ -580,21 +530,10 @@ parcial:
     acoes:
       - POST autonomia/agents/:agent_id/sources/:id/resync
   - motivo: >-
-      A sugestão dispensada não volta (update_columns no config).
-    acoes:
-      - POST autonomia/ferramentas_prontas/dispensar
-  - motivo: >-
       O job relê ramos e seguradoras no portal, com o acesso já salvo, e grava estado e capacidades da conexão
       depois. Não gasta nem fala com cliente.
     acoes:
       - POST autonomia/insurance/connection/scan
-  - motivo: >-
-      Grava o agente por update!. Se o nome muda, a IA pode ajustar a voz com update_columns no config: a
-      conferência do caderno vê o registro diferente (config e updated_at) e descarta a anotação, então nem nome
-      nem escolhas voltam.
-    acoes:
-      - PATCH autonomia/insurance/quote_agent
-      - PUT autonomia/insurance/quote_agent
   - motivo: >-
       Cria outro público: as linhas entram por insert_all!, fora do caderno, e o desfazer do público dá conflito
       has_children: o público criado fica.
@@ -663,11 +602,6 @@ parcial:
     acoes:
       - POST autonomia/prospecting/leads/:id/whatsapp_verification
   - motivo: >-
-      A busca volta; não volta o vínculo prospect_search_id dos leads (dependent: :nullify roda por update_all).
-      A busca recriada ainda acha os leads por metadata.lead_ids.
-    acoes:
-      - DELETE autonomia/prospecting/searches/:id
-  - motivo: >-
       Encerra a tarefa por update_all, numa tabela fora do caderno; cancelada não retoma, mas o que falta pode
       ser pedido de novo e o já feito segue desfazível.
     acoes:
@@ -676,12 +610,6 @@ parcial:
       Só para a máquina: status por update_all, fora do caderno; volta com retomar.
     acoes:
       - POST autonomia/tarefas/:id/pausar
-  - motivo: >-
-      Os campos voltam; não volta a logo trocada ou removida (arquivo apagado em job por purge_later). Com logo
-      nova no pedido, o touch do anexo pode fazer a conferência do caderno descartar também os campos.
-    acoes:
-      - PATCH brand_kits/:id
-      - PUT brand_kits/:id
   - motivo: >-
       A escolha das colunas é update!; não volta o que o job refaz depois: apaga e recria todas as linhas e
       purga os arquivos gerados.
@@ -711,6 +639,7 @@ parcial:
       has_children: o público criado fica.
     acoes:
       - POST campaign_journey/conversation_audiences/:id/save
+      - POST relacionamentos/publico
   - motivo: >-
       Lê as conversas do período num job, com a IA da própria conta, até o teto que a pessoa vê antes. As
       leituras feitas não voltam; o gasto é dela e fica visível, como na revisão de conversas do Guia.
@@ -742,10 +671,6 @@ parcial:
     acoes:
       - POST captain/copilot_threads
   - motivo: >-
-      Documento e respostas voltam; não volta o arquivo PDF ou markdown anexado, purgado em job.
-    acoes:
-      - DELETE captain/documents/:id
-  - motivo: >-
       Jobs leem o site ou PDF e criam respostas e outros documentos depois: o desfazer dá conflito has_children
       e o material fica.
     acoes:
@@ -760,25 +685,10 @@ parcial:
       - PATCH captain/faq_suggestions/:id
       - PUT captain/faq_suggestions/:id
   - motivo: >-
-      A categoria volta, mas artigos, subcategorias e traduções ficam soltos dela (nullify por SQL) e pastas e
-      ligações relacionadas saem por destroy_async.
-    acoes:
-      - DELETE portals/:portal_id/categories/:id
-  - motivo: >-
       Os campos voltam; ao trocar related_category_ids, as ligações antigas saem sem callback e não voltam.
     acoes:
       - PATCH portals/:portal_id/categories/:id
       - PUT portals/:portal_id/categories/:id
-  - motivo: >-
-      O arquivo da imagem da empresa é apagado (purge) e não volta.
-    acoes:
-      - DELETE companies/:id/avatar
-  - motivo: >-
-      A empresa volta; o nome copiado nos contatos muda depois por job com update_all e não volta, nem a imagem
-      trocada.
-    acoes:
-      - PATCH companies/:id
-      - PUT companies/:id
   - motivo: >-
       O vínculo volta, mas o contador contacts_count da empresa é mudado por SQL (counter_cache) e não é
       refeito.
@@ -805,10 +715,6 @@ parcial:
     acoes:
       - POST contact_imports
   - motivo: >-
-      O arquivo da foto do contato é apagado (purge) e não volta.
-    acoes:
-      - DELETE contacts/:id/avatar
-  - motivo: >-
       Os campos voltam; a foto por URL e a do Gravatar entram por job, e o vínculo automático com a empresa e o
       contador dela são por SQL (update_columns).
     acoes:
@@ -819,12 +725,6 @@ parcial:
       pediu.
     acoes:
       - POST contacts/export
-  - motivo: >-
-      As etiquetas do contato ficam em taggings, fora do diário do desfazer (acts-as-taggable não herda de
-      ApplicationRecord), e não voltam.
-    acoes:
-      - PATCH contacts/:contact_id/labels/alterar
-      - POST contacts/:contact_id/labels
   - motivo: >-
       A pasta e o remetente são gravados por SQL (upsert e delete_all) e não voltam sozinhos: é só mover de
       novo. A Lixeira resolve a conversa.
@@ -854,12 +754,6 @@ parcial:
       O bloqueio do contato volta; só a linha de atividade fica.
     acoes:
       - POST conversations/:id/unmute
-  - motivo: >-
-      As etiquetas (taggings) ficam fora do diário e não voltam, embora a coluna cached_label_list volte; a
-      linha de atividade também fica.
-    acoes:
-      - PATCH conversations/:conversation_id/labels/alterar
-      - POST conversations/:conversation_id/labels
   - motivo: >-
       Responsável e time voltam; a linha de atividade criada por job fica.
     acoes:
@@ -895,55 +789,21 @@ parcial:
     acoes:
       - POST crm/ai_suggestions/:id/accept
   - motivo: >-
-      A página volta, mas os convites dela somem por cascata do banco e logo, foto e prévia são apagados; com
-      reunião futura a ação é recusada.
-    acoes:
-      - DELETE crm/booking_pages/:id
-  - motivo: >-
-      O arquivo do logo escuro é apagado e não volta.
-    acoes:
-      - DELETE crm/booking_pages/:id/logo_dark
-  - motivo: >-
       Os campos voltam; coordenadas por update_column em job, logo escuro gerado e modelos de aviso criados na
       Meta (só com autorização do dono) ficam.
     acoes:
       - PATCH crm/booking_pages/:id
       - PUT crm/booking_pages/:id
   - motivo: >-
-      Cor e textos voltam; logo e foto anteriores da página são trocados e não voltam.
-    acoes:
-      - POST crm/booking_pages/:id/apply_identity
-  - motivo: >-
-      O arquivo do logo anterior é trocado e não volta.
-    acoes:
-      - POST crm/booking_pages/:id/logo
-  - motivo: >-
-      O arquivo do logo escuro anterior é trocado e não volta.
-    acoes:
-      - POST crm/booking_pages/:id/logo_dark
-  - motivo: >-
-      A foto anterior é trocada e não volta; com apply_to_profile troca também a foto do perfil da pessoa.
-    acoes:
-      - POST crm/booking_pages/:id/photo
-  - motivo: >-
       O desfazer despublica a página; ficam a imagem de prévia e os modelos de aviso criados na Meta (só com
       autorização do dono).
     acoes:
       - POST crm/booking_pages/:id/publish
   - motivo: >-
-      Cor e frase voltam; logos da conta e foto da pessoa trocados são arquivos e não voltam.
-    acoes:
-      - POST crm/booking_pages/:id/save_identity
-  - motivo: >-
       O responsável das reuniões volta; o lembrete do atendente muda por update_columns e não volta. O cliente
       não é avisado.
     acoes:
       - POST crm/booking_pages/reassign
-  - motivo: >-
-      Linhas do perfil e dos links voltam (destroy!). Não voltam os arquivos anexados (logo, foto, imagem de
-      prévia), que o Active Storage apaga em job depois.
-    acoes:
-      - DELETE crm/booking_profiles/:id
   - motivo: >-
       O card novo sai com o desfazer. Com um external_id que já existe, move o card que há, e as automações da
       etapa rodam.
@@ -1054,10 +914,6 @@ parcial:
     acoes:
       - PUT crm/meta_ads_lead_forms/forms/:form_id/destination
   - motivo: >-
-      As metas gravadas voltam. A meta de pessoa zerada ou vazia sai por delete_all e não volta.
-    acoes:
-      - PUT crm/metas
-  - motivo: >-
       Arquiva por model, não apaga; cards, caixas e lembretes mudam por update!. Não voltam as atividades de
       mudança (insert_all) nem o que os jobs de responsável gravam depois.
     acoes:
@@ -1067,15 +923,6 @@ parcial:
       valer.
     acoes:
       - POST crm/pipelines/:id/restore
-  - motivo: >-
-      Automação e passos voltam; o histórico de execuções não (dependent: :delete_all).
-    acoes:
-      - DELETE crm/stage_automations/:id
-  - motivo: >-
-      O link volta com o mesmo código e contadores; o histórico de cliques não: o banco apaga em cascata pela
-      FK, e o caderno nem registra pendência.
-    acoes:
-      - DELETE ctwa_tracked_links/:id
   - motivo: >-
       A definição volta e os valores nunca saem dos registros; o campo tirado do formulário do chat do site por
       job não volta.
@@ -1144,15 +991,6 @@ parcial:
     acoes:
       - POST email_campaigns/template_imports/:id/rebuild
   - motivo: >-
-      O modelo volta, mas as imagens anexadas só a ele são apagadas (has_many_attached): pode voltar com imagem
-      quebrada.
-    acoes:
-      - DELETE email_campaigns/templates/:id
-  - motivo: >-
-      A foto da caixa não volta: o anexo do ActiveStorage não passa pelo caderno.
-    acoes:
-      - DELETE inboxes/:id/avatar
-  - motivo: >-
       O job relê os modelos do provedor e regrava a cópia local por update_columns. Inofensivo: é espelho da
       Meta.
     acoes:
@@ -1175,34 +1013,10 @@ parcial:
     acoes:
       - POST integrations/linear/unlink_issue
   - motivo: >-
-      Mudando o título, um job troca a etiqueta em todas as conversas e contatos fora do caderno: o desfazer
-      devolve o título, mas elas ficam com o nome novo. Cor, descrição e exibição voltam.
-    acoes:
-      - PATCH labels/:id
-      - PUT labels/:id
-  - motivo: >-
-      A macro volta; os arquivos anexados (ação de enviar anexo) são apagados pelo ActiveStorage e não voltam.
-    acoes:
-      - DELETE macros/:id
-  - motivo: >-
-      O nome de exibição sai por delete_all e não volta (é só digitar de novo); a etiqueta fica.
-    acoes:
-      - DELETE nomes_de_etiquetas/:label_id
-  - motivo: >-
       Um job apaga depois todos os avisos (ou só os lidos) da própria pessoa na conta; não voltam. São só os
       avisos do sino, as conversas ficam.
     acoes:
       - POST notifications/destroy_all
-  - motivo: >-
-      A imagem é apagada (purge) e não volta: tem de subir de novo.
-    acoes:
-      - DELETE portals/:id/logo
-  - motivo: >-
-      Os dados do portal voltam; trocando o logo (blob_id ou dark_logo_blob_id), a imagem antiga é apagada pelo
-      ActiveStorage e não volta.
-    acoes:
-      - PATCH portals/:id
-      - PUT portals/:id
   - motivo: >-
       As faixas voltam; o job reagrupa as pessoas fora do caderno (sem disparar automação) e o desfazer não o
       roda de novo: os grupos só se acertam na varredura diária.
@@ -1242,12 +1056,6 @@ parcial:
       - PATCH relationships/configuration
       - PUT relationships/configuration
   - motivo: >-
-      O limite, o intervalo e o horário são gravados por update_all e não voltam (é só ajustar de novo). Não
-      envia nada, só regula campanhas e automações já ligadas.
-    acoes:
-      - PATCH ritmo_de_envio
-      - PUT ritmo_de_envio
-  - motivo: >-
       O desfazer só tira o registro local: na rede o comentário continua escondido (ou à mostra), e a volta é
       pedir o contrário com hidden. Reversível, e a pessoa não é avisada.
     acoes:
@@ -1268,6 +1076,41 @@ parcial:
     acoes:
       - POST whatsapp_calls/:id/upload_recording
 
+  - motivo: >-
+      As etiquetas voltam (#4085); só a linha de atividade da conversa, criada por job, fica.
+    acoes:
+      - PATCH conversations/:conversation_id/labels/alterar
+      - POST conversations/:conversation_id/labels
+  - motivo: >-
+      O artigo volta com as traduções ligadas (#4085). Não voltam os índices de busca (destroy_async), refeitos na
+      próxima edição.
+    acoes:
+      - DELETE portals/:portal_id/articles/:id
+  - motivo: >-
+      Os artigos voltam com as traduções ligadas (#4085). Não voltam os índices de busca (destroy_async), refeitos
+      na próxima edição de cada um.
+    acoes:
+      - DELETE portals/:portal_id/articles/bulk_actions/delete_articles
+  - motivo: >-
+      O texto e o rascunho voltam (#4085). Só a posição não, quando o artigo troca de categoria (update_column).
+    acoes:
+      - PATCH portals/:portal_id/articles/:id
+      - PUT portals/:portal_id/articles/:id
+  - motivo: >-
+      A categoria volta com os artigos, as subcategorias e as traduções ligadas (#4085). Não voltam as pastas nem
+      as categorias relacionadas, que saem em job (destroy_async).
+    acoes:
+      - DELETE portals/:portal_id/categories/:id
+  - motivo: >-
+      O vínculo volta, e o agente que parou por ficar sem caixa volta ao estado de antes (#4085). Não volta o
+      token do robô espelho (destroy_async).
+    acoes:
+      - DELETE autonomia/agents/:agent_id/channels/:inbox_id
+  - motivo: >-
+      A regra volta com os arquivos dela. As execuções que esperavam a hora não voltam, de propósito: sairiam
+      atrasadas para o cliente (#4085).
+    acoes:
+      - DELETE automation_rules/:id
 faz:
   - motivo: >-
       Para de vender no Direct (#4010): só a data de começo sai do cuidado, por update!. O texto e a atendente ficam.
@@ -1519,6 +1362,70 @@ faz:
       - POST teams/:team_id/team_members
       - POST waha_calls/:id/segurar_agente
       - DELETE webhooks/:id
+
+  - motivo: >-
+      A foto ou o logo tirado ou trocado volta: o vínculo do arquivo entra no caderno, e o arquivo só é apagado de
+      verdade depois do prazo do desfazer (#4085).
+    acoes:
+      - DELETE agent_bots/:id/avatar
+      - DELETE autonomia/agents/:id/avatar
+      - PATCH autonomia/agents/:id/avatar
+      - PATCH brand_kits/:id
+      - PUT brand_kits/:id
+      - DELETE companies/:id/avatar
+      - DELETE contacts/:id/avatar
+      - DELETE crm/booking_pages/:id/logo_dark
+      - POST crm/booking_pages/:id/apply_identity
+      - POST crm/booking_pages/:id/logo
+      - POST crm/booking_pages/:id/logo_dark
+      - POST crm/booking_pages/:id/photo
+      - POST crm/booking_pages/:id/save_identity
+      - DELETE crm/booking_profiles/:id
+      - DELETE inboxes/:id/avatar
+      - DELETE portals/:id/logo
+      - PATCH portals/:id
+      - PUT portals/:id
+      - DELETE captain/documents/:id
+      - DELETE email_campaigns/templates/:id
+      - DELETE macros/:id
+  - motivo: >-
+      O registro volta com o que estava ligado a ele: o que o Rails solta (nullify) ou apaga por SQL (delete_all)
+      junto entra no caderno antes de sair, até 500 linhas; acima disso, a tela avisa (#4085).
+    acoes:
+      - DELETE agent_capacity_policies/:id
+      - DELETE autonomia/prospecting/searches/:id
+      - DELETE crm/stage_automations/:id
+  - motivo: >-
+      A gravação direta (update_columns, update_all) avisa o caderno, e o valor de antes volta (#4085).
+    acoes:
+      - PATCH autonomia/agents/:agent_id/contratado
+      - POST autonomia/agents/:agent_id/instruction_versions/:version_id/restore
+      - PATCH autonomia/agents/:agent_id/modelo_pronto
+      - POST autonomia/ferramentas_prontas/dispensar
+      - PATCH autonomia/insurance/quote_agent
+      - PUT autonomia/insurance/quote_agent
+      - PATCH ritmo_de_envio
+      - PUT ritmo_de_envio
+  - motivo: >-
+      O que saía por delete_all agora sai pelo model, e o desfazer devolve (#4085).
+    acoes:
+      - PATCH autonomia/agents/:agent_id/ajuda
+      - PUT autonomia/agents/:agent_id/ajuda
+      - PUT crm/metas
+      - DELETE nomes_de_etiquetas/:label_id
+  - motivo: >-
+      As etiquetas postas e tiradas entram no caderno e voltam uma a uma; a que outra pessoa pôs fica (#4085).
+    acoes:
+      - PATCH contacts/:contact_id/labels/alterar
+      - POST contacts/:contact_id/labels
+  - motivo: >-
+      O nome volta no registro e, por job, em tudo o que o copia: as conversas e os contatos da etiqueta, os
+      contatos da empresa (#4085). A imagem trocada também volta.
+    acoes:
+      - PATCH labels/:id
+      - PUT labels/:id
+      - PATCH companies/:id
+      - PUT companies/:id
 
 sem_efeito:
   - motivo: >-

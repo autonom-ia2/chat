@@ -100,6 +100,16 @@ module Autonomia
         end
       end
 
+      # O Guia pôs o agente na caixa e a pessoa desfez (#4085): sai como ao desconectar, com as conversas que ele pegou
+      # indo para a equipe. Só o `destroy!` as deixaria com um robô que não existe mais.
+      def apagar_ao_desfazer
+        transaction(requires_new: true) do
+          release_bot_conversations! if deleted_at.nil?
+          destroy!
+        end
+        nil
+      end
+
       # O que é espelho de agente da plataforma: todo agent_bot de um vínculo, apagado ou não, de porta ou de área, em
       # qualquer caixa (#1648). A mesma regra para a lista de Agentes externos (RobosSemEspelho), o `externo` e o
       # `tipo_do_principal` do CRM e a leitura da aba Agente de IA (QuemAtendeACaixa): espelho nunca é agente externo.
