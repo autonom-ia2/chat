@@ -45,7 +45,7 @@ const tocar = () => (abre.value ? emit('abrir', props.tela) : emit('conferir'));
 </script>
 
 <template>
-  <p class="mb-0 text-sm font-medium break-words text-n-slate-12">
+  <p class="mb-0 mt-4 text-sm font-medium break-words text-n-slate-12">
     {{ frase }}
   </p>
   <Button

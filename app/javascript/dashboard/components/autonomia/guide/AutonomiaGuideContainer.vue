@@ -414,7 +414,7 @@ const antesDoSim = ({ acao: { descricao }, acaoEstado }) => {
   if (conserto) return conserto.falta;
   if (acaoEstado !== 'cancelada')
     return juntar(alcance, volta || aviso('NO_UNDO'));
-  return juntar(aviso(volta ? 'AFTER_NO' : 'NO_UNDO_AFTER_NO'), alcance, volta);
+  return juntar(aviso(volta ? 'AFTER_NO' : 'NO_UNDO_AFTER_NO'), alcance);
 };
 
 const { telasValidas, layoutMultiplo, chaveDaTela, navigateTo, abrirArtigo } =
@@ -876,7 +876,7 @@ const classeDoPainel = computed(() =>
                 <p
                   v-if="item.acaoConferindo"
                   data-conferindo
-                  class="flex items-start gap-2 mb-0 text-sm text-n-slate-12"
+                  class="flex items-start gap-2 mb-0 mt-4 text-sm text-n-slate-12"
                 >
                   <span
                     class="i-lucide-loader-circle animate-spin size-4 shrink-0 mt-0.5"
@@ -885,7 +885,7 @@ const classeDoPainel = computed(() =>
                 </p>
                 <p
                   v-else-if="item.acaoEstado === 'executando'"
-                  class="flex items-center gap-2 mb-0 text-sm text-n-slate-11"
+                  class="flex items-center gap-2 mb-0 mt-4 text-sm text-n-slate-11"
                 >
                   <span
                     class="i-lucide-loader-circle animate-spin size-4 shrink-0"
@@ -894,7 +894,7 @@ const classeDoPainel = computed(() =>
                 </p>
                 <p
                   v-else-if="item.acaoEstado === 'cancelada'"
-                  class="mb-0 text-sm text-n-slate-11"
+                  class="mb-0 mt-4 text-sm text-n-slate-11"
                 >
                   {{ $t('AUTONOMIA_GUIDE.ACTION.CANCELLED') }}
                 </p>
@@ -907,7 +907,7 @@ const classeDoPainel = computed(() =>
                 />
                 <p
                   v-else-if="item.acaoResultado"
-                  class="mb-0 text-sm font-medium break-words"
+                  class="mb-0 mt-4 text-sm font-medium break-words"
                   :class="{
                     'text-n-teal-12': item.acaoEstado === 'feita',
                     'text-n-ruby-11': item.acaoEstado === 'falhou',

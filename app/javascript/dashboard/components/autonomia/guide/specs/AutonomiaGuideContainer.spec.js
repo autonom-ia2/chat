@@ -414,14 +414,12 @@ describe('AutonomiaGuideContainer', () => {
     const frase = () => wrapper.get('[data-sem-desfazer]').text();
     expect(frase()).toBe(`${alcance} ${volta}`);
 
-    // Nada saiu ainda: antes de dizer que dá para cancelar, diz que dá para fazer.
+    // Nada saiu: não há o que cancelar.
     await findByLabel(wrapper, 'AUTONOMIA_GUIDE.ACTION.CANCEL').trigger(
       'click'
     );
     await flushPromises();
-    expect(frase()).toBe(
-      `AUTONOMIA_GUIDE.ACTION_CARD.AFTER_NO ${alcance} ${volta}`
-    );
+    expect(frase()).toBe(`AUTONOMIA_GUIDE.ACTION_CARD.AFTER_NO ${alcance}`);
   });
 
   // #4085 — faltando o público, o botão principal resolve e o "Sim" não aparece.
