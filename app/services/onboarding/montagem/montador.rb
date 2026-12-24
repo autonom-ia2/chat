@@ -70,28 +70,33 @@ class Onboarding::Montagem::Montador
   # A etapa que muda de nome continua sendo a mesma, com os clientes dela.
   def etapas(funil, novas)
     antigas = funil.stages.order(:position, :id).to_a
+    fim_de_antes = antigas.last
     novas.each_with_index do |nova, ordem|
       mesma = antigas.delete(mesma_etapa(antigas, nova)) || funil.stages.new(account: @account)
-      gravar_etapa(mesma, nova, ordem, novas.size - 1)
+      gravar_etapa(mesma, nova, ordem, novas.size - 1, era_o_fim: mesma == fim_de_antes)
     end
     antigas.each { |etapa| sair(etapa, novas.size) }
   end
 
-  # Na correção, pelo id que veio de `Atual`. Montando para outra empresa, aproveita as que o Guia já tinha feito.
-  def mesma_etapa(antigas, nova)
-    @antes ? antigas.find { |etapa| etapa.id == nova['id'] } : antigas.first
+  # A chance de fechar que a pessoa ajustou fica. A do fim é sempre 100, e quem deixou de ser o fim perde a dela.
+  def gravar_etapa(etapa, nova, ordem, ultima, era_o_fim:)
+    etapa.win_probability = 100 * ordem / ultima if etapa.new_record? || era_o_fim || ordem == ultima
+    etapa.update!(name: nova['nome'], position: ordem, metadata: etapa.metadata.to_h.merge('ai_criteria' => nova['quando']))
   end
 
-  def gravar_etapa(etapa, nova, ordem, ultima)
-    etapa.win_probability = 100 * ordem / ultima if etapa.new_record? || ordem == ultima
-    etapa.update!(name: nova['nome'], position: ordem, metadata: etapa.metadata.to_h.merge('ai_criteria' => nova['quando']))
+  # Na correção, pelo id que veio de `Atual`. Montando para outra empresa, aproveita as vazias que o Guia já tinha feito: o
+  # cliente que está em "Orçamento" não vira "Fechou".
+  def mesma_etapa(antigas, nova)
+    @antes ? antigas.find { |etapa| etapa.id == nova['id'] } : antigas.find { |etapa| !em_uso?(etapa) }
   end
 
   # A etapa que sobra só sai vazia: com cliente ou automação, vai para o fim.
   def sair(etapa, fim)
-    return etapa.destroy! unless etapa.cards.exists? || etapa.stage_automations.exists?
+    em_uso?(etapa) ? etapa.update!(position: fim) : etapa.destroy!
+  end
 
-    etapa.update!(position: fim)
+  def em_uso?(etapa)
+    etapa.cards.exists? || etapa.stage_automations.exists?
   end
 
   # Etiqueta que a pessoa já tinha não muda nem sai, e quem já usa as próprias não ganha outras na montagem.

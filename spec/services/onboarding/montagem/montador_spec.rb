@@ -88,6 +88,30 @@ RSpec.describe Onboarding::Montagem::Montador do
     expect(Crm::PipelineStage).not_to exist(segunda.id)
   end
 
+  it 'a etapa nova no fim tira os 100% da que era a última, e a chance que a pessoa ajustou fica' do
+    segunda, ultima = montar.funil.stages.order(:position).to_a.values_at(1, -1)
+    segunda.update!(win_probability: 40)
+
+    depois = corrigir { |nova| nova['funil']['etapas'] << { 'id' => 0, 'nome' => 'Pós-venda', 'quando' => 'Já comprou.' } }
+
+    expect(ultima.reload.win_probability).to be < 100
+    expect(depois.funil.stages.order(:position).last).to have_attributes(name: 'Pós-venda', win_probability: 100)
+    expect(segunda.reload.win_probability).to eq(40)
+  end
+
+  it 'montar para outra empresa não muda de sentido a etapa que já tem cliente' do
+    segunda = montar.funil.stages.order(:position).second
+    segunda.cards.create!(account: account, pipeline: segunda.pipeline, title: 'Marcos')
+    nome = segunda.name
+    outra = proposta.deep_dup
+    outra['funil']['etapas'].each { |etapa| etapa['nome'] = "Bolo: #{etapa['nome']}" }
+
+    etapas = montar(outra).funil.stages.order(:position)
+
+    expect(etapas.pluck(:name)).to eq([*outra['funil']['etapas'].pluck('nome'), nome])
+    expect(segunda.reload.cards.count).to eq(1)
+  end
+
   it 'o horário novo vale mesmo se a pessoa reescreveu o horário na instrução' do
     agente = montar.agente
     agente.update!(instruction: 'Você atende a loja. Horário: todo dia de manhã.')
