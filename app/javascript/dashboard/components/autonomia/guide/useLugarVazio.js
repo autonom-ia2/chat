@@ -1,17 +1,18 @@
 import { computed, ref, toValue, watch } from 'vue';
 import {
   useDebounceFn,
-  useElementHover,
   useEventListener,
   useFocusWithin,
   useMutationObserver,
   useThrottleFn,
+  useTimeoutFn,
 } from '@vueuse/core';
 
 // #4178 — o balão de apresentação do Guia só aparece sobre o fundo liso da tela: em cima
 // de um passo ou de um botão, quem está começando não acha o que tocar.
 const TELA_PARADA = 800; // ms sem a tela mudar, para aparecer
 const SAIDA = 150; // ms, no máximo, para sair da frente do que chegou
+const SOLTOU = 300; // ms depois de o dedo sair: o clique do toque chega antes disso
 const FOLGA = 16; // px livres em volta do balão
 const MALHA = 10; // px entre um ponto olhado e outro: menor que uma linha de texto
 
@@ -102,7 +103,7 @@ const lugarVazio = (balao, barra) => {
 export function useLugarVazio(balao, { ativo, pagina, barraLateral }) {
   const vazio = ref(false);
   let jaSaiu = false;
-  const comPonteiro = useElementHover(balao);
+  const comPonteiro = ref(false);
   const { focused: comFoco } = useFocusWithin(balao);
 
   const cabe = () => lugarVazio(balao.value, barraLateral());
@@ -117,7 +118,11 @@ export function useLugarVazio(balao, { ativo, pagina, barraLateral }) {
     jaSaiu = true;
   };
   const sairLogo = useThrottleFn(sair, SAIDA, true);
-  const mudou = () => (vazio.value ? sairLogo() : aparecer());
+  const mudou = () => {
+    if (!balao.value) return; // quem já viu a apresentação não paga por ela
+    if (vazio.value) sairLogo();
+    else aparecer();
+  };
 
   watch(
     [balao, () => toValue(pagina)],
@@ -129,6 +134,24 @@ export function useLugarVazio(balao, { ativo, pagina, barraLateral }) {
     { immediate: true }
   );
   watch([comPonteiro, comFoco], sair);
+  const soltar = useTimeoutFn(
+    () => {
+      comPonteiro.value = false;
+    },
+    SOLTOU,
+    { immediate: false }
+  );
+  useEventListener(balao, 'pointerenter', () => {
+    soltar.stop();
+    comPonteiro.value = true;
+  });
+  useEventListener(balao, ['pointerleave', 'pointercancel'], () =>
+    soltar.start()
+  );
+  // Quem segue pelo teclado na página não espera o mouse esquecido em cima do balão.
+  useEventListener(window, 'focusin', evento => {
+    if (!balao.value?.contains(evento.target)) comPonteiro.value = false;
+  });
   useMutationObserver(
     computed(() => (toValue(ativo) ? document.body : null)),
     // O que se mexe só na barra lateral não muda a tela.
@@ -138,13 +161,20 @@ export function useLugarVazio(balao, { ativo, pagina, barraLateral }) {
     {
       childList: true,
       subtree: true,
+      characterData: true,
       attributeFilter: ['class', 'style', 'open'],
     }
   );
-  useEventListener(window, ['resize', 'scroll'], mudou, {
-    capture: true,
-    passive: true,
-  });
+  // Rolar, deslizar (gaveta, janela) e a imagem que carrega mexem na tela sem mudar o HTML.
+  useEventListener(window, 'resize', mudou);
+  useEventListener(
+    document,
+    ['scroll', 'transitionend', 'animationend', 'load'],
+    evento => {
+      if (!evento.composedPath().includes(barraLateral())) mudou();
+    },
+    { capture: true, passive: true }
+  );
 
   return vazio;
 }

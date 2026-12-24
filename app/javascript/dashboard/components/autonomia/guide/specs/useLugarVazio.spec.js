@@ -152,14 +152,51 @@ describe('useLugarVazio', () => {
     expect(aparece()).toBe(true);
   });
 
-  it('com o ponteiro nele, espera a pessoa sair', async () => {
+  it.each(['transitionend', 'animationend', 'load'])(
+    'sai de cima do que chegou sem mudar o HTML (%s)',
+    async evento => {
+      await telaParada();
+      const painel = elemento('<div style="cursor: pointer"></div>');
+      await telaParada();
+      expect(aparece()).toBe(true);
+
+      naTela = [painel, ...naTela];
+      painel.dispatchEvent(new Event(evento));
+      await telaParada();
+      expect(aparece()).toBe(false);
+    }
+  );
+
+  it('sai de cima do texto que cresceu no lugar', async () => {
+    const texto = elemento('<p>Oi</p>');
     await telaParada();
-    await wrapper.trigger('mouseenter');
+    naTela = [texto, ...naTela];
+    texto.firstChild.data = 'Crie uma chave nova e escolha sem expiração';
+    await telaParada();
+    expect(aparece()).toBe(false);
+  });
+
+  it('com o dedo ou o ponteiro nele, espera o toque terminar', async () => {
+    await telaParada();
+    await wrapper.trigger('pointerenter');
     await chega(elemento('<div style="cursor: pointer"></div>'));
     expect(aparece()).toBe(true);
 
-    await wrapper.trigger('mouseleave');
+    // O clique do toque só chega depois que o dedo sai.
+    await wrapper.trigger('pointerleave');
+    await vi.advanceTimersByTimeAsync(100);
+    expect(aparece()).toBe(true);
+
     await telaParada();
+    expect(aparece()).toBe(false);
+  });
+
+  it('o mouse esquecido nele não segura quem segue pelo teclado na página', async () => {
+    const campo = elemento('<input>');
+    await telaParada();
+    await wrapper.trigger('pointerenter');
+    campo.focus();
+    await chega(campo);
     expect(aparece()).toBe(false);
   });
 
