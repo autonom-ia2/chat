@@ -76,7 +76,8 @@ class Autonomia::Agents::AvisosDaEquipe
   def na_interacao(interacao)
     sem_links = SemLinks.new(painel)
     limpa = Autonomia::Agents::Interacao.limpa(interacao) { |texto| sem_links.tirar(texto).presence || sem_links.so_o_link(texto) }
-    limpa unless limpa && limpa['pergunta'] == ''
+    # A pergunta que era só o link: sem ela não há o que perguntar. A que já veio vazia está na fala, e as opções ficam.
+    limpa unless limpa && limpa['pergunta'] == '' && interacao['pergunta'].present?
   end
 
   private

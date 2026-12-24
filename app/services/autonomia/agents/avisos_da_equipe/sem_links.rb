@@ -16,6 +16,17 @@ class Autonomia::Agents::AvisosDaEquipe::SemLinks
   def tirar(texto)
     return texto unless do_painel?(texto)
 
+    sem_as_frases(texto).presence || antes_do_link(texto)
+  end
+
+  # Quando a frase com o link é tudo o que há (a pergunta das opções), sai só o link.
+  def so_o_link(texto)
+    texto.split.reject { |palavra| link_do_painel?(palavra) }.join(' ')
+  end
+
+  private
+
+  def sem_as_frases(texto)
     linhas = texto.strip.split("\n")
     linhas.each_with_index.with_object([]) do |(linha, i), ficam|
       next ficam << linha unless do_painel?(linha)
@@ -25,12 +36,12 @@ class Autonomia::Agents::AvisosDaEquipe::SemLinks
     end.join("\n").strip
   end
 
-  # Quando a frase com o link é tudo o que há (a pergunta das opções), sai só o link.
-  def so_o_link(texto)
-    texto.split.reject { |palavra| link_do_painel?(palavra) }.join(' ')
+  # O texto era uma frase só: "Fica R$ 205, e você pede aqui: https://..." vira "Fica R$ 205."
+  def antes_do_link(texto)
+    antes = texto.split.take_while { |palavra| !link_do_painel?(palavra) }
+    virgula = antes.rindex { |palavra| palavra.end_with?(',') }
+    virgula ? "#{antes[0..virgula].join(' ').delete_suffix(',')}." : ''
   end
-
-  private
 
   def do_painel?(texto) = texto.downcase.include?(@painel)
 
@@ -49,7 +60,10 @@ class Autonomia::Agents::AvisosDaEquipe::SemLinks
     ficam.map { |frase| frase.join(' ') }
   end
 
-  def links(frase) = frase.select { |palavra| link_do_painel?(palavra) }.map { |palavra| sem_pontuacao(palavra) }
+  # Só o endereço, sem o parêntese da frente nem a pontuação do fim.
+  def links(frase)
+    frase.select { |palavra| link_do_painel?(palavra) }.map { |palavra| sem_pontuacao(palavra[palavra.downcase.index(@painel)..]) }
+  end
 
   def separar(palavras)
     palavras.slice_when do |uma, outra|

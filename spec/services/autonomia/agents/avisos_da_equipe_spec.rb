@@ -68,6 +68,8 @@ RSpec.describe Autonomia::Agents::AvisosDaEquipe do
     it 'não se repete quando o modelo já o escreveu, e vai para o fim quando ele o pôs antes', :aggregate_failures do
       no_fim = "Por aqui não chega a ela. Responda por aqui: #{link(1)}."
       expect(resposta('aviso_2', no_fim)).to eq(no_fim)
+      entre_parenteses = "Por aqui não chega a ela, responda na conversa (#{link(1)})."
+      expect(resposta('aviso_2', entre_parenteses)).to eq(entre_parenteses)
       expect(resposta('aviso_2', "Abra #{link(1)}. Por aqui não chega a ela.")).to eq("Por aqui não chega a ela.\n#{link(1)}")
     end
 
@@ -85,13 +87,15 @@ RSpec.describe Autonomia::Agents::AvisosDaEquipe do
       expect(um.com_o_link('Por aqui não chega a ela.')).to eq("Por aqui não chega a ela.\n#{link(0)}")
     end
 
-    it 'de outro aviso, que o modelo copiou, sai com a frase dele, também quando um endereço começa como o outro' do
+    it 'de outro aviso, que o modelo copiou, sai com a frase dele, também quando um endereço começa como o outro', :aggregate_failures do
       expect(resposta('aviso_2', "Por aqui não chega a ela. Veja #{link(1)}8 e #{link(0)}.")).to eq("Por aqui não chega a ela.\n#{link(1)}")
+      expect(resposta('aviso_2', "Por aqui não chega a ela, veja em #{link(0)}.")).to eq("Por aqui não chega a ela.\n#{link(1)}")
     end
 
     it 'com "nenhum", nenhum link do painel desta conta sai, sem deixar frase pendurada', :aggregate_failures do
       { "Fica R$ 205. Abra aqui: #{link(0)}" => 'Fica R$ 205.',
         "Confirmado! Abra aqui: #{link(0)}" => 'Confirmado!',
+        "Fica R$ 205, e você pede aqui: #{link(0)}" => 'Fica R$ 205.',
         "Fica R$ 205. Abra aqui: #{link(0)} Depois me conte!" => 'Fica R$ 205. Depois me conte!',
         "Fica R$ 205.\n\nAbra aqui:\n\n#{link(0)}\n\nAté já!" => "Fica R$ 205.\n\n\nAté já!",
         "Fica R$ 205. Os links:\n1. #{link(0)}\n2. #{link(1)}" => 'Fica R$ 205.' }.each do |escreveu, sai|
@@ -135,6 +139,24 @@ RSpec.describe Autonomia::Agents::AvisosDaEquipe do
     it 'da conversa apagada, abre o painel' do
       conversas.first.destroy!
       expect(resposta('aviso_1')).to end_with("/app/accounts/#{account.id}/dashboard")
+    end
+  end
+
+  describe 'a pergunta com opções' do
+    def opcoes(pergunta)
+      { 'tipo' => 'opcoes', 'header' => nil, 'pergunta' => pergunta, 'botao' => nil,
+        'opcoes' => [{ 'id' => 'a', 'title' => 'Hoje', 'description' => nil }] }
+    end
+
+    it 'fica como veio, com ou sem pergunta própria' do
+      ['Entrego quando?', ''].each { |pergunta| expect(avisos.na_interacao(opcoes(pergunta))).to eq(opcoes(pergunta)) }
+      expect(avisos.na_interacao(nil)).to be_nil
+    end
+
+    it 'perde o link do painel, e não sai quando era só ele', :aggregate_failures do
+      expect(avisos.na_interacao(opcoes("Entrego quando? #{link(0)}"))).to eq(opcoes('Entrego quando?'))
+      expect(avisos.na_interacao(opcoes("Escolha o horário: #{link(0)}"))).to eq(opcoes('Escolha o horário:'))
+      expect(avisos.na_interacao(opcoes(link(0)))).to be_nil
     end
   end
 end
