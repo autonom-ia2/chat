@@ -386,17 +386,21 @@ module Autonomia
           model: Config::ANSWERER_MODEL,
           instructions: @prompt.instructions,
           input: entrada_do_modelo,
-          schema: @delivery&.campo_a_mais ? @delivery.campo_a_mais.schema(schema_da_resposta) : schema_da_resposta,
+          schema: campos_do_turno.reduce(schema_da_resposta) { |base, campo| campo.schema(base) },
           reasoning_effort: Config::ANSWERER_REASONING_EFFORT,
           tools: answer_tools,
           max_rodadas: @max_rodadas,
           **{ max_segundos: @max_segundos, timeout: (PROVA_TIMEOUT_S if @prova), leitura: leitura_no_turno,
               ouvinte: ouvinte_do_operador, primeira_ferramenta: @delivery&.volta&.ferramenta(answer_tools) }.compact
         ) { |calls| execute_tool_calls(calls).tap { |saidas| guardar_para_a_volta(saidas) } }
-        insistir_na_volta(resposta_do_modelo(raw[:text]).tap { |parsed| @delivery&.campo_a_mais&.ler(parsed) }) # #4011, #4148
+        insistir_na_volta(resposta_do_modelo(raw[:text]).tap { |parsed| campos_do_turno.each { |campo| campo.ler(parsed) } }) # #4148
       rescue Crm::Ai::ResponsesClient::Error, JSON::ParserError => e
         ia_indisponivel(e)
       end
+
+      # Quem pede um campo a mais na resposta: a marcação num story (#4011), a volta do seguro (#4148) e os avisos da equipe (#4010).
+      # Vazio, o schema é o de sempre.
+      def campos_do_turno = @delivery&.campos_do_turno.to_a
 
       # #3225: a leitura da mensagem que o cliente manda no meio do turno (`Operate::LeituraNoTurno`), que o Responder deixa
       # no contexto de entrega, só no atendimento com a flag. Sem ela, o laço e o pedido ao modelo ficam os de antes.

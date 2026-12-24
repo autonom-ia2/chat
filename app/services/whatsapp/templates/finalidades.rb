@@ -70,7 +70,7 @@ module Whatsapp::Templates::Finalidades
   CATEGORIA = 'UTILITY'.freeze
   # A base de cada link que muda por ambiente (Hub2You, Autonom.ia): no catálogo, `url: { base: :booking_invite,
   # caminho: '/b/{{1}}' }`, nunca o endereço escrito. Resolvida na hora (`url_de`).
-  BASES_DE_URL = { booking_invite: -> { Crm::BookingInvite.base_url } }.freeze
+  BASES_DE_URL = { booking_invite: -> { Crm::BookingInvite.base_url }, painel: -> { ENV.fetch('FRONTEND_URL', '').chomp('/') } }.freeze
   # Um exemplo por campo, que a Meta pede para cada variável (e para o fim variável da URL). Link: base + caminho.
   EXEMPLOS = {
     'cliente.primeiro_nome' => 'Ana', 'negocio.valor' => 'R$ 150,00', 'negocio.titulo' => 'Mensalidade de outubro',

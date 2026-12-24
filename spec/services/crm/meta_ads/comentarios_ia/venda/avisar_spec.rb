@@ -95,4 +95,45 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Venda::Avisar do
 
     expect(Notification.direct_parado.sole).to have_attributes(user_id: outra.id, primary_actor: inbox.channel)
   end
+
+  describe 'no WhatsApp' do
+    let(:no_whatsapp) { instance_double(Crm::MetaAds::ComentariosIa::Venda::NoWhatsapp, avisar: 1) }
+
+    before { allow(Crm::MetaAds::ComentariosIa::Venda::NoWhatsapp).to receive(:new).and_return(no_whatsapp) }
+
+    it 'aceito só no WhatsApp também conta como avisado, e o job refeito não manda de novo', :aggregate_failures do
+      2.times { described_class.interesse(sale, 'wants') }
+
+      expect(sale.reload.alerted_at).to be_present
+      expect(no_whatsapp).to have_received(:avisar).once.with(user)
+      expect(Crm::MetaAds::ComentariosIa::Venda::NoWhatsapp).to have_received(:new)
+        .with(account, { 'caso' => 'wants', 'conversation_id' => conversation.id }).twice
+    end
+
+    it 'o navegador de todas toca antes do primeiro WhatsApp' do
+      create(:user, account: account, role: :administrator)
+      ordem = []
+      navegador = instance_double(Notification::PushNotificationService)
+      allow(navegador).to receive(:perform) { ordem.push(:navegador).size }
+      allow(Notification::PushNotificationService).to receive(:new).and_return(navegador)
+      allow(no_whatsapp).to receive(:avisar) { ordem.push(:whatsapp).size }
+      described_class.direct_parado(inbox)
+
+      expect(ordem).to eq(%i[navegador navegador whatsapp whatsapp])
+    end
+
+    it 'a falha do navegador não apaga o aviso que o WhatsApp aceitou' do
+      allow(Notification::PushNotificationService).to receive(:new).and_raise(StandardError)
+
+      expect(described_class.interesse(sale, 'wants')).to eq(1)
+    end
+
+    it 'o Direct parado também vai, com a caixa' do
+      described_class.direct_parado(inbox)
+
+      expect(no_whatsapp).to have_received(:avisar).with(user)
+      expect(Crm::MetaAds::ComentariosIa::Venda::NoWhatsapp).to have_received(:new)
+        .with(account, { 'caso' => 'direct_stopped', 'inbox_id' => inbox.id })
+    end
+  end
 end

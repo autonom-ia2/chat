@@ -12,7 +12,7 @@ module AutomationRules::CrmActions
   # #2084: a automação não cria card para contato fora do funil (parceiro, não é negócio).
   def crm_create_card(params)
     return unless Crm::Config.enabled?
-    return if Crm::Relacao.fora_do_funil?(@conversation.contact)
+    return if Crm::Relacao.fora_do_funil?(@conversation.contact, conversation: @conversation)
 
     stage = crm_stage(params)
     return if stage.blank?
