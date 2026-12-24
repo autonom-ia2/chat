@@ -26,28 +26,40 @@ module Autonomia::Agents::OpcaoDoSeguro
       agent.config.to_h['system_key'].blank?
   end
 
-  # nil sem a flag: nada mais é lido. `oficiais`: os canais em que a consulta funciona. `do_celular`: há WhatsApp conectado
-  # pelo aparelho, que não serve; a tela diz isso a quem acha que já tem.
+  # nil sem a flag: nada mais é lido. `canais`: aqueles em que a consulta funciona (Carteira::NumeroDaConversa), com o tipo de cada um
+  # (`canal`, como em CanaisOcupadosFinder; o de API aqui é sempre o WhatsApp por QR Code).
   def da_conta(account)
     return unless ::Autonomia::Agents::Tools::Native::SegurosDoCliente.ligada?(account)
 
     { 'tem_seguros' => ::Carteira::ClienteDoNumero.alguem_na_carteira?(account),
-      'oficiais' => account.inboxes.where(channel_type: 'Channel::Whatsapp', channel_id: canais_oficiais(account)).order(:name, :id)
-                           .pluck(:id, :name).map { |id, nome| { 'id' => id, 'nome' => nome } },
-      'do_celular' => ::Channel::Api.where(account_id: account.id).exists?(["additional_attributes ->> 'provider' = ?", 'waha']) }
+      'canais' => canais(account).order(:name, :id).pluck(:id, :name, :channel_type).map do |id, nome, tipo|
+        { 'id' => id, 'nome' => nome, 'canal' => ::Autonomia::CanaisOcupadosFinder::CANAL_DO_TIPO.fetch(tipo, 'whatsapp') }
+      end }
   end
 
-  # `conta`: o de `da_conta`, lido uma vez por resposta. `atende_no`: o canal oficial em que este agente atende. Sobre os
+  # `conta`: o de `da_conta`, lido uma vez por resposta. `atende_em`: os canais de `canais` em que este agente atende. Sobre os
   # vínculos já carregados: a lista não faz consulta por agente.
   def para(agent, conta: da_conta(agent.account))
     return if conta.nil? || !cabe?(agent)
 
     caixas = agent.agent_inboxes.select { |vinculo| vinculo.deleted_at.nil? }.map(&:inbox_id)
-    conta.merge('ligado' => ligada?(agent), 'atende_no' => conta['oficiais'].find { |canal| caixas.include?(canal['id']) })
+    atende_em = conta['canais'].select { |canal| caixas.include?(canal['id']) }
+    # `oficiais` e `atende_no`: a aba do painel aberta antes do #4147 ainda os lê. Saem numa próxima entrega.
+    conta.merge('ligado' => ligada?(agent), 'atende_em' => atende_em, 'oficiais' => conta['canais'], 'atende_no' => atende_em.first)
   end
 
-  def canais_oficiais(account)
-    ::Channel::Whatsapp.where(account_id: account.id, provider: ::Autonomia::Agents::Operate::RitmoDoCanal::PROVEDOR_OFICIAL).select(:id)
+  def canais(account)
+    caixas = account.inboxes
+    caixas.where(channel: oficiais(account)).or(caixas.where(channel: por_qr_code(account)))
+          .or(caixas.where(channel_type: ::Carteira::PessoaDoCanal::CANAIS))
   end
-  private_class_method :canais_oficiais
+
+  def oficiais(account)
+    ::Channel::Whatsapp.where(account_id: account.id, provider: ::Autonomia::Agents::Operate::RitmoDoCanal::PROVEDOR_OFICIAL)
+  end
+
+  def por_qr_code(account)
+    ::Channel::Api.where(account_id: account.id).where("additional_attributes ->> 'provider' = ?", 'waha')
+  end
+  private_class_method :canais, :oficiais, :por_qr_code
 end

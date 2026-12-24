@@ -1,6 +1,6 @@
 /* eslint-disable vue/one-component-per-file -- stubs de teste da gaveta, um por cenário */
 import { flushPromises, mount } from '@vue/test-utils';
-import { h, ref } from 'vue';
+import { h, reactive, ref } from 'vue';
 import CrmKanbanPage from './CrmKanbanPage.vue';
 import { useAlert } from 'dashboard/composables';
 import { useEmitter } from 'dashboard/composables/emitter';
@@ -14,7 +14,7 @@ import {
 // the Agenda keeps its admin actions, drag is gated by permission, and the
 // stage changes stay available inside the card details.
 
-const route = { meta: {}, query: {}, params: {} };
+const route = reactive({ meta: {}, query: {}, params: {} });
 const permissions = {};
 const storeGetters = {};
 const dispatch = vi.fn();
@@ -534,6 +534,28 @@ describe('CrmKanbanPage', () => {
 
       expect(dispatch).toHaveBeenCalledWith('crmKanban/loadListPrefs', 2);
       expect(replace).toHaveBeenCalledWith({ query: { card_id: '9' } });
+    });
+
+    // #4083 — o botão "Ver o card" do Guia abre o card outra vez depois de fechado.
+    it('o card aberto pelo endereço abre de novo depois de fechado', async () => {
+      route.name = 'crm_kanban_index';
+      route.query = { card_id: '9', view: 'list' };
+      wrapper = await mountPage();
+      const gaveta = wrapper.findComponent({ name: 'CardGaveta' });
+      expect(gaveta.props('show')).toBe(true);
+      replace.mockClear();
+
+      gaveta.vm.$emit('close');
+      await flushPromises();
+
+      expect(gaveta.props('show')).toBe(false);
+      expect(replace).toHaveBeenCalledWith({ query: { view: 'list' } });
+
+      route.query = { view: 'list' };
+      await flushPromises();
+      route.query = { card_id: '9' };
+      await flushPromises();
+      expect(gaveta.props('show')).toBe(true);
     });
   });
 

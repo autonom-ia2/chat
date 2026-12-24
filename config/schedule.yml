@@ -389,6 +389,12 @@ carteira_renovacao_rotina_job:
   class: 'Carteira::Renovacao::RotinaJob'
   queue: scheduled_jobs
 
+# executed every minute; retoma o pedido ao Guia que o deploy ou a queda do processo deixou no meio (#4083).
+autonomia_guide_pedidos_vigia_job:
+  cron: '* * * * *'
+  class: 'Autonomia::Guide::PedidosVigiaJob'
+  queue: scheduled_jobs
+
 # executed every 5 minutes; retoma a tarefa longa do Guia que ficou sem batimento (#936).
 autonomia_guide_tarefas_vigia_job:
   cron: '*/5 * * * *'

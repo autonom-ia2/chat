@@ -6,6 +6,8 @@ pt_BR:
       cobertura_sem_resposta: 'O cliente perguntou sobre a cobertura do seguro dele e ainda não teve resposta. Responda a ele por aqui.'
       parcela_sem_resposta: 'O cliente perguntou sobre as parcelas do seguro dele e ainda não teve resposta. Responda a ele por aqui.'
       pdf_sem_resposta: 'O cliente pediu o PDF da apólice e ainda não recebeu. Mande a ele por aqui.'
+      pdf_no_whatsapp: 'O cliente pediu o PDF da apólice por aqui. Ele foi enviado no WhatsApp do cliente.'
+      texto_sem_resposta: 'O cliente fez uma pergunta sobre o seguro dele e ainda não teve resposta. Responda a ele por aqui.'
     renovacao:
       card:
         titulo: 'Renovação · %{seguradora}'

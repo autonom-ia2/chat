@@ -29,7 +29,7 @@
 # POST seus_posts/posts/:post_id/cuidado/ler_antigos    → "Ler e mandar" (uma vez por cuidado ligado).
 # POST seus_posts/posts/:post_id/cuidado/agente(/ensaio) → criar o agente que só responde comentários (#3306,
 #      CriaAgenteDeComentarios).
-# PUT e DELETE seus_posts/posts/:post_id/cuidado/venda  → vender na conversa (#4010, VendeNaConversa).
+# PUT e DELETE seus_posts/posts/:post_id/cuidado/venda, e POST …/venda/exemplo → vender na conversa (#4010, VendeNaConversa).
 #      Mudar: administrador ou `posts_manage`.
 #
 # As mesmas guardas do post (SeusPostsComentariosController): ?perfil=, ver a caixa do perfil e o post ser do perfil
@@ -59,14 +59,14 @@ class Api::V1::Accounts::SeusPostsCuidadoController < Api::V1::Accounts::SeusPos
   before_action :ensure_inbox_member
   # rubocop:disable Rails/LexicallyScopedActionFilter -- as que faltam aqui vêm do MandaOPrivadoDoAgente e do VendeNaConversa
   before_action :ensure_manage, only: [:update, :previa, :rascunho, :foto, :corrigir_foto, :ler_antigos, :mudar_todos, :mandar_privado,
-                                       :mandar_de_novo, :mandar_a_quem_pediu, :promessa, :vender, :parar_de_vender]
+                                       :mandar_de_novo, :mandar_a_quem_pediu, :promessa, :vender, :parar_de_vender, :exemplo_da_venda]
   # rubocop:enable Rails/LexicallyScopedActionFilter
   # Aqui, e não no topo: as guardas dela (a chave de criar agente e a de mudar) entram antes de ler o post na Meta.
   include CriaAgenteDeComentarios
   include VendeNaConversa
 
   # Parar de vender não lê o post: o apagado, ou o de antes dos 90 dias da lista, seguiria vendendo no Direct.
-  before_action :load_post, except: [:cuidados, :mudar_todos, :ler_post], unless: :parando_de_vender?
+  before_action :load_post, except: [:cuidados, :mudar_todos, :ler_post], unless: -> { parando_de_vender? || deixar_para_depois? }
   skip_before_action :ensure_ids, only: [:cuidados, :mudar_todos]
 
   rescue_from Crm::MetaAds::ComentariosIa::Painel::Error, with: :render_error
@@ -158,9 +158,12 @@ class Api::V1::Accounts::SeusPostsCuidadoController < Api::V1::Accounts::SeusPos
   end
 
   def salvar_o_cuidado!
-    painel.salvar!(message: texto(:message), para_quem: texto(:para_quem),
-                   phrases: frases, status: cuidado_params[:status].to_s, user: Current.user, escrita: escrita,
-                   quem: quem_responde.merge(como_entrega))
+    painel.salvar!(**campos_do_cuidado, user: Current.user)
+  end
+
+  def campos_do_cuidado
+    { message: texto(:message), para_quem: texto(:para_quem), phrases: frases, status: cuidado_params[:status].to_s, escrita: escrita,
+      quem: quem_responde.merge(como_entrega) }
   end
 
   def render_o_painel
@@ -198,11 +201,12 @@ class Api::V1::Accounts::SeusPostsCuidadoController < Api::V1::Accounts::SeusPos
   end
 
   def load_para_parar
-    render_error_code('post_not_found') unless cuidados_do_perfil.exists?(target_id: post_id)
+    render_error_code('post_not_found') unless @havia_pedido || cuidados_do_perfil.exists?(target_id: post_id)
   end
 
   def item_da_lista(care, resultados)
-    { post_id: care.target_id, care: care.status, network: care.network, modes: care.modes, results: resultados }
+    item = { post_id: care.target_id, care: care.status, network: care.network, modes: care.modes, results: resultados }
+    care.selling_since ? item.merge(selling: true) : item
   end
 
   def cuidado_params

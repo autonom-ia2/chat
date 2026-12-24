@@ -21,6 +21,16 @@ RSpec.describe Autonomia::Agents::Tools::Native::SegurosDoCliente, :aggregate_fa
                           contact_inbox: create(:contact_inbox, contact: contato, inbox: inbox, **vinculo))
   end
 
+  # Os canais em que a pessoa confirma quem é na conversa (#4147).
+  def nos_canais_sem_numero
+    caixas = [create(:channel_widget, account: account), create(:channel_email, account: account),
+              create(:channel_instagram, account: account)].map(&:inbox)
+    caixas << create(:inbox, account: account, channel: create(:channel_instagram_fb_page, account: account))
+    caixas.map { |caixa| conversa_na(caixa).tap { |nela| nela.contact.update!(email: "ana#{nela.id}@exemplo.com") } }
+  end
+
+  def no_telegram = conversa_na(create(:channel_telegram, account: account).inbox)
+
   def catalogo(agente = agent)
     Autonomia::Agents::Tools::Registry.for_agent(agente.reload)
   end
@@ -85,24 +95,24 @@ RSpec.describe Autonomia::Agents::Tools::Native::SegurosDoCliente, :aggregate_fa
       expect(agent.reload.ferramentas_nativas.to_a).not_to include(described_class::SLUG)
     end
 
-    it 'dá três rodadas ao turno: a consulta vazia, a com os dados do cliente e a das coberturas de um seguro' do
+    it 'dá quatro rodadas ao turno: a consulta vazia, a com os dados do cliente, a das coberturas de um seguro e a da procura no texto' do
       account.disable_features!('memoria_sob_demanda')
-      expect(Autonomia::Agents::RodadasDoTurno.para(agent.reload)).to eq(max_rodadas: 3, max_segundos: nil, uma_escrita_por_turno: true)
+      expect(Autonomia::Agents::RodadasDoTurno.para(agent.reload)).to eq(max_rodadas: 4, max_segundos: nil, uma_escrita_por_turno: true)
 
       account.disable_features!(described_class::FLAG)
       expect(Autonomia::Agents::RodadasDoTurno.para(agent.reload)).to eq(max_rodadas: 1, max_segundos: nil)
     end
 
-    it 'vai à ligação da conversa em que o texto também consulta' do
+    it 'vai à ligação do WhatsApp, e não à dos outros canais, mesmo os em que o texto consulta' do
       ferramenta = Autonomia::Agents::Tools::Bound.new(native: described_class, agent: agent)
       na_ligacao = ->(conversation) { Autonomia::Agents::Voz::Ferramentas::DoModelo.na_ligacao(agent, [ferramenta], conversation) }
 
       expect(na_ligacao.call(conversa)).to eq([ferramenta])
-      expect(na_ligacao.call(conversa_na(create(:inbox, account: account)))).to be_empty
+      expect([*nos_canais_sem_numero, no_telegram].map(&na_ligacao)).to all(be_empty)
       expect(na_ligacao.call(nil)).to be_empty
     end
 
-    it 'no turno: o atendimento no WhatsApp oficial e o Testar; não o Copiloto nem os outros canais' do
+    it 'no turno: o WhatsApp oficial, o Instagram, o Messenger, o site, o e-mail e o Testar; não o Copiloto nem os outros canais' do
       no_turno = lambda do |confia, conversation = nil|
         entrega = conversation && Autonomia::Agents::Tools::Delivery.new(conversation: conversation, agent_inbox: nil, origin_message_id: 1)
         Autonomia::Agents::Answerer.new(agent: agent.reload, query: 'oi', trust_instruction: confia, delivery: entrega)
@@ -112,7 +122,8 @@ RSpec.describe Autonomia::Agents::Tools::Native::SegurosDoCliente, :aggregate_fa
       expect(no_turno.call(true)).to include(described_class::SLUG)
       expect(no_turno.call(true, conversa)).to include(described_class::SLUG)
       expect(no_turno.call(false)).not_to include(described_class::SLUG)
-      expect(no_turno.call(true, conversa_na(create(:inbox, account: account)))).not_to include(described_class::SLUG)
+      expect(nos_canais_sem_numero.map { |nela| no_turno.call(true, nela) }).to all(include(described_class::SLUG))
+      expect(no_turno.call(true, no_telegram)).not_to include(described_class::SLUG)
 
       Carteira::Apolice.where(account: account).destroy_all
       expect(no_turno.call(true)).to include(described_class::SLUG)
@@ -251,7 +262,7 @@ RSpec.describe Autonomia::Agents::Tools::Native::SegurosDoCliente, :aggregate_fa
         resposta = consultar(cpf: cpf, placa: 'ABC1D23', parcela: true)
 
         expect(resposta['seguros'].sole['pagamento']).to eq('quantas' => 10)
-        expect(resposta['orientacao']).to include('não vê se ela já foi paga', 'Se só falta a data, diga quantas são', 'não achou a data na')
+        expect(resposta['orientacao']).to include('não vê se ela já foi paga', 'não está escrito, diga quantas são', 'a data não aparece na apólice')
       end
 
       it 'marca o PDF do seguro dele uma vez no turno, e só depois de saber quem ele é' do
@@ -331,7 +342,7 @@ RSpec.describe Autonomia::Agents::Tools::Native::SegurosDoCliente, :aggregate_fa
         calou = Carteira::Coberturas::ASSUNTOS.index_with do |assunto|
           Autonomia::Agents::Tools::EventoDaCobertura.do_pedido(apolice.reload, assunto).motivo_para_calar(conversa)
         end
-        expect(calou).to eq('cobertura' => nil, 'parcela' => 'ja_respondida', 'pdf' => 'ja_respondida')
+        expect(calou).to eq('cobertura' => nil, 'parcela' => 'ja_respondida', 'pdf' => 'ja_respondida', 'texto' => nil)
       end
 
       it 'no Testar, mostra as parcelas do exemplo e diz que ali o arquivo não sai' do
@@ -426,6 +437,35 @@ RSpec.describe Autonomia::Agents::Tools::Native::SegurosDoCliente, :aggregate_fa
       expect(described_class::ORIENTACOES.except(:outro_canal, :lendo, :seguros).values).to all(start_with(described_class::EMERGENCIA))
     end
 
+    # #4184
+    it 'na emergência, o telefone vem na mesma resposta e antes de qualquer procura' do
+      resposta = consultar(cpf: cpf, placa: 'ABC1D23')
+
+      expect(resposta['orientacao']).to include('passe nesta resposta o telefone da assistência', 'sem procurar mais nada antes')
+      expect(resposta['orientacao'].index('Batida, roubo ou guincho')).to be < resposta['orientacao'].index('`procurar`')
+    end
+
+    it 'enquanto procura no texto, o cliente vê "digitando"; na consulta de sempre, e na ligação, não' do
+      digitando = instance_double(Conversations::ChannelTyping::Deliverer, perform: nil)
+      allow(Conversations::ChannelTyping::Deliverer).to receive(:new).and_return(digitando)
+      consultar(cpf: cpf, placa: 'ABC1D23')
+      expect(digitando).not_to have_received(:perform)
+
+      consultar(procurar: 'cobre retrovisor?')
+      expect(digitando).to have_received(:perform).once
+      expect(Conversations::ChannelTyping::Deliverer).to have_received(:new).with(conversation: conversa, typing_status: 'on', timeout: 3)
+
+      na_ligacao = Autonomia::Agents::Tools::Delivery.new(conversation: conversa, agent_inbox: nil, origin_message_id: 1).tap(&:na_ligacao!)
+      described_class.new(agent: agent, params: { 'procurar' => 'cobre retrovisor?' }, delivery: na_ligacao).call
+      expect(digitando).to have_received(:perform).once
+    end
+
+    it 'no Testar, a pergunta que iria ao texto diz que ali não há PDF' do
+      resposta = JSON.parse(described_class.new(agent: agent, params: { 'procurar' => 'enchente?' }).call)
+
+      expect(resposta['procura']).to eq(described_class::PROCURA_NO_TESTE)
+    end
+
     it 'no Testar, responde com um seguro de exemplo, sem ler nada da corretora' do
       resposta = JSON.parse(described_class.new(agent: agent, params: { 'cpf' => cpf }).call)
 
@@ -437,9 +477,9 @@ RSpec.describe Autonomia::Agents::Tools::Native::SegurosDoCliente, :aggregate_fa
       expect(resposta.to_json).not_to include('EX-000111')
     end
 
-    it 'fora do WhatsApp oficial não consulta nada' do
-      no_site = conversa_na(create(:inbox, account: account))
-      expect(consultar(no_site, cpf: cpf, placa: 'ABC1D23')['situacao']).to eq('outro_canal')
+    it 'no canal ligado por outro sistema não consulta nada' do
+      de_fora = conversa_na(create(:channel_api, account: account).inbox)
+      expect(consultar(de_fora, cpf: cpf, placa: 'ABC1D23')['situacao']).to eq('outro_canal')
       expect(Carteira::Confirmacao.count).to eq(0)
     end
   end

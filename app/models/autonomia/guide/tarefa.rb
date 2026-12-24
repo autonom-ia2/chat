@@ -98,7 +98,8 @@ class Autonomia::Guide::Tarefa < ApplicationRecord
 
   def contar!
     contagem = itens.group(:status).count
-    update!(feitos: contagem.fetch(::Autonomia::Guide::TarefaItem::FEITO, 0), falhas: contagem.fetch(::Autonomia::Guide::TarefaItem::FALHOU, 0),
+    update!(feitos: contagem.fetch(::Autonomia::Guide::TarefaItem::FEITO, 0),
+            falhas: contagem.values_at(*::Autonomia::Guide::TarefaItem::COM_PROBLEMA).compact.sum,
             pulados: contagem.fetch(::Autonomia::Guide::TarefaItem::PULADO, 0))
   end
 
@@ -111,8 +112,10 @@ class Autonomia::Guide::Tarefa < ApplicationRecord
     execucoes_vigentes.minimum(:expira_em)
   end
 
+  # `acao` ("PATCH contacts/:id"), como nos passos do turno: a tela relê só o que ela muda (#4085).
   def para_tela
     { 'id' => id, 'status' => status, 'descricao' => descricao, 'total' => total, 'feitos' => feitos,
+      'acao' => ::Autonomia::Guide::Tarefas::Receita.new(receita).acao,
       'falhas' => falhas, 'pulados' => pulados, 'lotes' => lotes, 'amostra' => amostra, 'canario' => canario,
       'motivo_pausa' => motivo_pausa, 'motivo' => motivo_legivel, 'nao_feitos' => nao_feitos,
       'desfazer' => relatorio['desfazer'], 'desfazivel' => desfazivel?, 'desfazer_ate' => desfazer_ate&.iso8601,
@@ -142,10 +145,11 @@ class Autonomia::Guide::Tarefa < ApplicationRecord
   end
 
   # Os que não foram feitos, agrupados pelo motivo: o relatório final mostra
-  # "12 pulados: já estava certo", e não 12 linhas iguais.
+  # "12 pulados: já estava certo", e não 12 linhas iguais. Na frente, o que a pessoa precisa conferir.
   def nao_feitos
-    itens.where(status: [::Autonomia::Guide::TarefaItem::FALHOU, ::Autonomia::Guide::TarefaItem::PULADO]).group(:status, :erro).count
-         .map { |(status, erro), quantos| { 'status' => status, 'motivo' => erro, 'total' => quantos } }
-         .sort_by { |linha| -linha['total'] }
+    agrupados = itens.where(status: [::Autonomia::Guide::TarefaItem::FALHOU, ::Autonomia::Guide::TarefaItem::PULADO]).group(:status, :erro).count
+                     .map { |(status, erro), quantos| { 'status' => status, 'motivo' => erro, 'total' => quantos } }
+                     .sort_by { |linha| -linha['total'] }
+    [::Autonomia::Guide::Tarefas::AConferir.new(self).linha, *agrupados].compact
   end
 end

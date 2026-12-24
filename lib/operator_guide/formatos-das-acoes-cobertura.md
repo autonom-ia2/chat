@@ -5,18 +5,18 @@ Gerado por `bundle exec rails autonomia:guia:formatos` a partir do código (#900
 
 | | Ações |
 |---|---|
-| No catálogo | 803 |
+| No catálogo | 809 |
 | Sem corpo | 223 |
-| Com corpo | 580 |
-| Com corpo e formato completo | 485 (83,6%) |
-| Com corpo e formato incompleto | 95 |
+| Com corpo | 586 |
+| Com corpo e formato completo | 490 (83,6%) |
+| Com corpo e formato incompleto | 96 |
 
 ## Por dentro dos campos
 
 | | Total |
 |---|---|
-| Campos aninhados com vocabulário | 23 de 266 |
-| Leituras cruas tipadas | 275 de 374 |
+| Campos aninhados com vocabulário | 23 de 269 |
+| Leituras cruas tipadas | 283 de 383 |
 
 ## Incompletas por motivo
 
@@ -24,7 +24,7 @@ Uma ação pode ter mais de um motivo.
 
 | Motivo | Ações |
 |---|---|
-| leitura crua sem tipo | 80 |
+| leitura crua sem tipo | 81 |
 | aceita qualquer campo | 5 |
 | params inteiro repassado | 10 |
 | lê o corpo cru | 2 |
@@ -128,6 +128,7 @@ Uma ação pode ter mais de um motivo.
 - `PUT ctwa_tracked_links/:id` — leitura crua sem tipo: ctwa_tracked_link
 - `PUT portals/:id` — leitura crua sem tipo: portal.config.analytics
 - `PUT relationships/configuration` — leitura crua sem tipo: configuration
+- `PUT vendas_no_direct/visto` — leitura crua sem tipo: kind
 
 ## Leituras cruas sem tipo
 
@@ -226,6 +227,7 @@ Uma ação pode ter mais de um motivo.
 - `api/v1/accounts/seus_posts_cuidado#criar_agente` arquivo — o código não converte nem compara o valor
 - `api/v1/accounts/seus_posts_cuidado#ensaiar_agente` arquivo — o código não converte nem compara o valor
 - `api/v1/accounts/tiktok/authorizations#create` return_to — o código não converte nem compara o valor
+- `api/v1/accounts/vendas_no_direct#visto` kind — o código não converte nem compara o valor
 - `api/v1/accounts/whatsapp_calls#accept` sdp_answer — repassada a Whatsapp::CallService.new
 - `api/v1/accounts/whatsapp_calls#initiate` sdp_offer — repassada a provider_service.initiate_call
 - `api/v1/accounts/whatsapp_calls#reject` sdp_answer — repassada a Whatsapp::CallService.new
@@ -237,8 +239,8 @@ O Guia recusa parâmetro que a leitura não lê. Leitura sem lista conhecida nã
 
 | | Leituras |
 |---|---|
-| No catálogo | 511 |
-| Com parâmetros conhecidos | 460 |
+| No catálogo | 514 |
+| Com parâmetros conhecidos | 463 |
 | Sem parâmetros conhecidos | 51 |
 
 ### Leituras sem parâmetros conhecidos

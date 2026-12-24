@@ -51,6 +51,8 @@ class Waha::Conexao < ApplicationRecord
   LEMBRETE = 24.hours
   # A tela de conexão aberta consulta a cada 3 segundos: não grava a mesma coisa a cada consulta.
   REGISTRO = 5.minutes
+  # Vista conectada há menos que isto: cobre uma conferência perdida da rotina de 10 minutos.
+  VISTA_HA_POUCO = 25.minutes
 
   belongs_to :account
   belongs_to :inbox
@@ -70,6 +72,17 @@ class Waha::Conexao < ApplicationRecord
   # O conector desta caixa está desligado até o número do celular ser conferido: nada entra nem sai por ela.
   def self.conector_desligado?(inbox_id)
     abertas.where(inbox_id: inbox_id).where.not(conector_desligado_em: nil).exists?
+  end
+
+  # O número da caixa está no ar, pelo que já está guardado (#4010): para o meio de uma resposta, onde não dá para esperar o motor. Olha a
+  # hora, e não só `caiu_em`: quando o motor não responde, a conferência limpa essa coluna, e tudo pareceria conectado. O número que para
+  # sem dizer o motivo ainda parece no ar por uns 10 minutos; quem envia pergunta ao motor.
+  def self.no_ar?(inbox)
+    conexao = inbox.waha_conexao_aberta
+    return false if conexao.nil? || conexao.conectada_em.nil? || conexao.conectada_em < VISTA_HA_POUCO.ago
+    return false if conexao.caiu_em || conexao.conector_desligado_em || conexao.motivo
+
+    !Waha::Conexoes::EstadoDaSessao.sem_login?(inbox.id)
   end
 
   # O motor respondeu: o que as telas guardaram desta caixa, e o "não deu para ver", não valem mais.

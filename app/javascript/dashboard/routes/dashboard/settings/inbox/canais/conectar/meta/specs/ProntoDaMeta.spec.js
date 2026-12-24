@@ -61,6 +61,16 @@ describe('ProntoDaMeta', () => {
     vi.useRealTimers();
   });
 
+  it('quem veio do agente volta a ele pelo botão principal', async () => {
+    const volta = { rotulo: 'Voltar para Clara', rota: { name: 'agente' } };
+    const wrapper = await montar({ volta });
+    const botao = wrapper.get('[data-voltar-ao-agente]');
+    expect(botao.text()).toBe('Voltar para Clara');
+    expect(destino(botao)).toEqual(volta.rota);
+    expect(wrapper.find('[data-ver-conversas]').exists()).toBe(true);
+    expect(wrapper.find('[data-outro-canal]').exists()).toBe(false);
+  });
+
   it('mostra o perfil, quem atende e leva às conversas do canal', async () => {
     const wrapper = await montar({ quemAtende: 'Ana Souza e Bruno Lima' });
     expect(wrapper.find('h1').text()).toBe(

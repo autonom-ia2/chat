@@ -91,7 +91,12 @@ module Carteira::ComAEquipe
     motivo = DO_QUE_FOI_LIDO[Carteira::Coberturas.motivo_do_pdf(apolice)]
     return if motivo.nil? || !falta_no_pdf?(motivo, apolice)
 
-    motivo unless SO_PARA_MANDAR.include?(motivo) && assuntos.exclude?(Carteira::Coberturas::PDF)
+    motivo unless so_para_mandar?(motivo, apolice) && assuntos.exclude?(Carteira::Coberturas::PDF)
+  end
+
+  # O PDF diferente do cadastro, mas do mesmo carro da mesma pessoa, já responde (#4184).
+  def so_para_mandar?(motivo, apolice)
+    SO_PARA_MANDAR.include?(motivo) || (motivo == PDF_DIFERENTE && !Carteira::Coberturas.parado?(apolice.coberturas))
   end
 
   # Um dos DO_PDF ainda é verdade.
@@ -123,6 +128,12 @@ module Carteira::ComAEquipe
 
   # O modelo que o cliente já respondeu não o chama outra vez.
   def chamado?(conversa, registro) = modelo_enviado(conversa, registro)&.id.to_i > conversa.messages.incoming.maximum(:id).to_i
+
+  # Quem perguntou não é mais quem lê esta conversa: a ficha passou para outro WhatsApp, ou já não dá para saber de quem ela é (#4147). O
+  # agente não fala, e a conversa segue com a equipe.
+  def outro_numero?(conversa, registro)
+    !Carteira::NumeroDaConversa.conhecido?(conversa) || Carteira::NumeroDaConversa.trocou_depois_de?(conversa, Evento.new(registro).pedida_em)
+  end
 
   # Passadas as 24 horas, o canal não entrega a fala do agente.
   def fora_do_prazo?(conversa) = !conversa.can_reply_automatically?

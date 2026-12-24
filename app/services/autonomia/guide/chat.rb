@@ -50,10 +50,11 @@ module Autonomia
       # rubocop:disable Metrics/ParameterLists -- cada argumento é uma parte distinta da pergunta (#857).
       # `registro` (#861): o diagnóstico do pedido, que o `ChatJob` grava no turno depois daqui.
       # `tela` (#934): o que a pessoa tem aberto, selecionado e filtrado (`Autonomia::Guide::Tela`).
+      # `escritas_antes` (#4197): as mensagens desta pergunta escritas noutra tela, cada uma com a sua (`ChatJob#pergunta_seguinte`).
       # `turno_id` (#933): o turno da conversa, para a anotação dizer de onde veio.
       # `pedido_id`: o pedido no Redis, para a tela ver o que o Guia está fazendo e para o Guia ler o que a pessoa
       # escreveu enquanto ele trabalhava (`Contexto#mensagens_novas`).
-      def initialize(account:, user:, message:, history: [], route_context: nil, route_params: {}, tela: {}, arquivos: [],
+      def initialize(account:, user:, message:, history: [], route_context: nil, route_params: {}, tela: {}, escritas_antes: [], arquivos: [],
                      registro: nil, turno_id: nil, pedido_id: nil)
         @account = account
         @user = user
@@ -63,6 +64,7 @@ module Autonomia
         @route_context = route_context.to_s
         @route_params = route_params.to_h
         @tela = tela.to_h
+        @escritas_antes = Array(escritas_antes)
         @arquivos = Array(arquivos)
         @registro = registro
         @turno_id = turno_id
@@ -129,7 +131,7 @@ module Autonomia
         # alguém conseguir diagnosticar, e para a pessoa não achar que o produto caiu.
         # O que o Guia FEZ neste turno (#855) vai para a tela mesmo quando o texto
         # foi retido: a mudança já aconteceu, e a pessoa precisa ver e poder desfazer.
-        execucao = contexto.execucao&.resumo
+        execucao = contexto.execucao&.resumo_do_feito
         registrar_decisoes(result, diagnostics, text)
         veio_sem_texto(result.error || SEM_TEXTO) if text.blank?
         navs = navegacoes(result)
@@ -152,8 +154,7 @@ module Autonomia
         Rails.logger.error("[autonomia][guide][chat] account=#{@account&.id} #{e.class}: #{e.message}")
         # O erro pode vir depois de o Guia já ter mexido na conta: o que ele fez vai junto, para a tela
         # mostrar e poder desfazer — e para não oferecer "Tentar de novo", que faria tudo outra vez.
-        feita = @contexto&.execucao
-        execucao = feita.resumo if feita&.passos.present?
+        execucao = @contexto&.execucao&.resumo_do_feito
         veio_sem_texto(e.class.name)
         pelo_feito(execucao, acao: @contexto&.proposta, navs: @contexto&.telas.to_a) || unavailable(execucao)
       end
@@ -186,7 +187,7 @@ module Autonomia
         navs = [resposta[:navigation]].compact
         Result.new(text: resposta[:text], navigation: navs.first, navigations: navs, grounded: false, confidence: nil,
                    available: true, escalate: false, execucao: execucao, acao: acao,
-                   graficos: @contexto&.graficos.presence, revisao: @contexto&.revisao)
+                   tarefa: @contexto&.tarefa, graficos: @contexto&.graficos.presence, revisao: @contexto&.revisao)
       end
 
       # O vetor da mensagem, pago uma vez: serve ao diagnóstico e à resposta.
@@ -198,7 +199,7 @@ module Autonomia
       # O que vai ao modelo além da conversa. O tamanho de cada camada fica no diagnóstico do turno.
       def montar_memorias(diagnostics)
         ::Autonomia::Guide::Memorias.new(contexto: contexto, fala: @message, rota: @route_context, parametros: @route_params,
-                                         tela: @tela, diagnostico: diagnostics)
+                                         tela: @tela, escritas_antes: @escritas_antes, diagnostico: diagnostics)
                                     .tap { |memorias| @registro&.medir_contexto(memorias.tamanhos) }
       end
 
@@ -243,7 +244,8 @@ module Autonomia
 
       def contexto
         @contexto ||= ::Autonomia::Guide::Contexto.new(account: @account, user: @user, account_user: @account_user,
-                                                       registro: @registro, turno_id: @turno_id, pedido_id: @pedido_id, arquivos: @arquivos)
+                                                       registro: @registro, turno_id: @turno_id, pedido_id: @pedido_id, arquivos: @arquivos,
+                                                       onde: { 'tela' => @route_context, 'parametros' => @route_params, 'contexto_tela' => @tela })
       end
 
       # O que o Guia decidiu, para o registro do pedido (#861). Quando o portão reteve, guarda o texto

@@ -1,7 +1,7 @@
 <script setup>
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { FALTA } from '../../utils/seguroDoCliente';
+import { FALTA, ehWhatsapp } from '../../utils/seguroDoCliente';
 import AgenteBotao from '../AgenteBotao.vue';
 
 // #4066 — no Pronto da criação, com a opção ligada: o passo que falta para o agente responder sobre o seguro.
@@ -10,9 +10,11 @@ const props = defineProps({
   falta: {
     type: String,
     required: true,
-    validator: v => [FALTA.SEGUROS, FALTA.CONECTAR].includes(v),
+    validator: v =>
+      [FALTA.SEGUROS, FALTA.CONECTAR, FALTA.RECONECTAR].includes(v),
   },
-  doCelular: { type: Boolean, default: false },
+  // O canal desconectado em que o agente começou a atender (RECONECTAR): { nome, canal }.
+  canal: { type: Object, default: null },
 });
 
 const emit = defineEmits(['resolver']);
@@ -22,15 +24,16 @@ const NS = 'AGENTS.JORNADA.SEGURO_DO_CLIENTE';
 
 const texto = computed(() => {
   if (props.falta === FALTA.SEGUROS) return t(`${NS}.PRONTO.SEGUROS`);
-  return props.doCelular
-    ? t(`${NS}.PRONTO.CONECTAR_CELULAR`, { nome: props.nome })
-    : t(`${NS}.PRONTO.CONECTAR`, { nome: props.nome });
+  return props.falta === FALTA.RECONECTAR
+    ? t(`${NS}.PASSO.RECONECTAR`, { canal: props.canal.nome })
+    : t(`${NS}.PRONTO.CONECTAR`);
 });
-const acao = computed(() =>
-  props.falta === FALTA.SEGUROS
-    ? t(`${NS}.PASSO.SEGUROS_ACAO`)
-    : t(`${NS}.PASSO.CONECTAR_ACAO`)
-);
+const acao = computed(() => {
+  if (props.falta === FALTA.SEGUROS) return t(`${NS}.PASSO.SEGUROS_ACAO`);
+  return props.falta === FALTA.RECONECTAR && !ehWhatsapp(props.canal)
+    ? t(`${NS}.PASSO.RECONECTAR_ACAO`)
+    : t(`${NS}.PASSO.CONECTAR_ACAO`);
+});
 </script>
 
 <template>

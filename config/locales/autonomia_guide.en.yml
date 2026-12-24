@@ -94,6 +94,19 @@ en:
         em_parte: 'Not everything worked: what failed is marked in the list below.'
         confirmar: 'You still need to confirm, using the button below.'
         continuar: 'If something is missing, tell me what and I will pick up from here.'
+      sem_confirmar:
+        nao_deu: 'I could not tell whether this was done:'
+        como_ver: 'Tap below to see. If it was not, just ask me again.'
+        botao:
+          card: 'See the card'
+          card_de: 'See the card of %{nome}'
+          conversa: 'See the conversation'
+          conversa_de: 'See the conversation with %{nome}'
+          contato: 'See the contact'
+          contato_de: 'See the contact %{nome}'
+          crm_kanban_index: 'See it in the CRM'
+          crm_calendar_index: 'See it in the calendar'
+          ver: 'See if it was done'
       ia_sem_credito:
         resolve: 'Your OpenAI account ran out of credit, and that is what lets me answer. [Add credit on OpenAI](%{link}) and ask me again.'
         avisar: 'Your OpenAI account ran out of credit, and that is what lets me answer. Ask an administrator to add credit, then ask me again.'
@@ -105,7 +118,7 @@ en:
         avisar: 'The account AI is disconnected, and I cannot answer without it. Ask an administrator to connect it, then ask me once more.'
       already_done: 'This was already done. I will not do it again.'
       not_done_yet: 'It was not done. Tap "Yes, go ahead" to try again.'
-      not_sure: 'I could not confirm whether this was done. Take a look before asking again.'
+      not_sure: 'I could not tell whether this was done. Take a look before asking again.'
       in_progress: 'This is already being done. Wait a moment.'
       file:
         required: 'Choose a file to attach.'
@@ -211,10 +224,15 @@ en:
         avisarCliente: 'Renewal reminder to the customer'
         avisoCaixaId: 'Reminder WhatsApp'
       tarefa:
+        sem_confirmar:
+          one: 'I could not tell whether this was done: %{nomes}.%{ver} If it was not, just ask me again.'
+          other: 'I could not tell whether these %{count} were done: %{nomes}.%{ver} If they were not, just ask me again.'
+        ver: ' Tap below to see.'
+        e: ' and '
         motivo:
           pessoa: 'You paused it.'
           canario: 'I stopped after the first ones so you can check.'
-          falhas: 'More than 1 in 5 records failed in the last round.'
+          falhas: 'Several did not get done.'
           pendencia: 'Part of the last round cannot be undone, so I stopped.'
           mensagens: 'A message went out to a customer while I worked, so I stopped.'
           custo: 'The AI cost passed the limit set for this task.'

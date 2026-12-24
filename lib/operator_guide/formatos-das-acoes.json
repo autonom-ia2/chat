@@ -12275,15 +12275,21 @@
         },
         "tipo": "objeto"
       },
-      "message": {}
+      "message": {},
+      "pedido_id": {
+        "tipo": "string",
+        "tipo_pela_leitura": "uso"
+      }
     },
     "completo": false,
     "controller": "api/v1/accounts/autonomia/conversation_copilot#chat",
+    "modelo": "Autonomia::Agents::Agent",
     "motivos": [
       "leitura crua sem tipo: message"
     ],
     "origem": [
       "app/controllers/api/v1/accounts/autonomia/conversation_copilot_controller.rb#chat",
+      "app/controllers/api/v1/accounts/autonomia/conversation_copilot_controller.rb#pedido_da_tela",
       "app/controllers/api/v1/accounts/autonomia/conversation_copilot_controller.rb#set_conversation"
     ],
     "sem_corpo": false
@@ -17246,6 +17252,32 @@
     ],
     "sem_corpo": true
   },
+  "POST crm/meta_ads_connection/ads/:ad_id/cuidado/venda/exemplo": {
+    "campos": {
+      "entry": {
+        "campos": {
+          "action": {},
+          "name": {}
+        },
+        "tipo": "objeto"
+      },
+      "sells_text": {
+        "max_caracteres": 2000,
+        "obrigatorio": "condicional",
+        "tipo": "string"
+      }
+    },
+    "completo": true,
+    "controller": "api/v1/accounts/crm/meta_ads_cuidado#exemplo_da_venda",
+    "modelo": "Crm::MetaAdsCommentCare",
+    "origem": [
+      "app/controllers/concerns/vende_na_conversa.rb#exemplo_da_venda",
+      "app/controllers/concerns/vende_na_conversa.rb#venda_params",
+      "app/controllers/api/v1/accounts/crm/meta_ads_cuidado_controller.rb#alvo",
+      "app/controllers/api/v1/accounts/crm/meta_ads_cuidado_controller.rb#load_anuncio"
+    ],
+    "sem_corpo": false
+  },
   "POST crm/meta_ads_connection/ads/:ad_id/facebook_comments/:comment_id/reply": {
     "campos": {
       "content": {}
@@ -22011,6 +22043,42 @@
     ],
     "sem_corpo": false
   },
+  "POST seus_posts/posts/:post_id/cuidado/venda/exemplo": {
+    "campos": {
+      "comment_id": {
+        "tipo": "string",
+        "tipo_pela_leitura": "uso"
+      },
+      "entry": {
+        "campos": {
+          "action": {},
+          "name": {}
+        },
+        "tipo": "objeto"
+      },
+      "perfil": {
+        "tipo": "string",
+        "tipo_pela_leitura": "uso"
+      },
+      "sells_text": {
+        "max_caracteres": 2000,
+        "obrigatorio": "condicional",
+        "tipo": "string"
+      }
+    },
+    "completo": true,
+    "controller": "api/v1/accounts/seus_posts_cuidado#exemplo_da_venda",
+    "modelo": "Crm::MetaAdsCommentCare",
+    "origem": [
+      "app/controllers/concerns/vende_na_conversa.rb#exemplo_da_venda",
+      "app/controllers/concerns/vende_na_conversa.rb#venda_params",
+      "app/controllers/api/v1/accounts/seus_posts_comentarios_controller.rb#post_id",
+      "app/controllers/api/v1/accounts/seus_posts_comentarios_controller.rb#comment_id",
+      "app/controllers/api/v1/accounts/seus_posts_comentarios_controller.rb#ensure_ids",
+      "app/controllers/api/v1/accounts/seus_posts_comentarios_controller.rb#load_canal"
+    ],
+    "sem_corpo": false
+  },
   "POST sla_policies": {
     "campos": {
       "ai_skip_natural_pause": {
@@ -22155,6 +22223,28 @@
       "app/controllers/api/v1/accounts/upload_controller.rb#create",
       "app/controllers/api/v1/accounts/upload_controller.rb#create_from_url",
       "app/controllers/api/v1/accounts/upload_controller.rb#create_from_file"
+    ],
+    "sem_corpo": false
+  },
+  "POST vendas_no_direct/volta": {
+    "campos": {
+      "entry": {
+        "campos": {
+          "action": {},
+          "name": {}
+        },
+        "tipo": "objeto"
+      },
+      "inbox_id": {
+        "tipo": "id",
+        "tipo_pela_leitura": "nome"
+      }
+    },
+    "completo": true,
+    "controller": "api/v1/accounts/vendas_no_direct#volta",
+    "modelo": "Inbox",
+    "origem": [
+      "app/controllers/api/v1/accounts/vendas_no_direct_controller.rb#volta"
     ],
     "sem_corpo": false
   },
@@ -25578,6 +25668,47 @@
     ],
     "sem_corpo": false
   },
+  "PUT avisos_da_venda": {
+    "campos": {
+      "direct_stopped": {
+        "padrao": true,
+        "tipo": "booleano",
+        "um_de": [
+          true,
+          false
+        ]
+      },
+      "no_phone": {},
+      "phone": {
+        "tipo": "string"
+      },
+      "price": {
+        "padrao": true,
+        "tipo": "booleano",
+        "um_de": [
+          true,
+          false
+        ]
+      },
+      "wants": {
+        "padrao": true,
+        "tipo": "booleano",
+        "um_de": [
+          true,
+          false
+        ]
+      }
+    },
+    "completo": true,
+    "controller": "api/v1/accounts/avisos_da_venda#update",
+    "modelo": "Crm::MetaAdsSaleAlert",
+    "origem": [
+      "app/controllers/api/v1/accounts/avisos_da_venda_controller.rb#update",
+      "app/controllers/api/v1/accounts/avisos_da_venda_controller.rb#avisos_params",
+      "app/controllers/api/v1/accounts/avisos_da_venda_controller.rb#tipos_certos?"
+    ],
+    "sem_corpo": false
+  },
   "PUT brand_kits/:id": {
     "campos": {
       "appearance": {
@@ -27276,6 +27407,10 @@
       },
       "file": {},
       "invite_text": {},
+      "later": {
+        "tipo": "booleano",
+        "tipo_pela_leitura": "uso"
+      },
       "message": {},
       "modes": {
         "tipo": "lista"
@@ -27312,6 +27447,8 @@
       "app/controllers/api/v1/accounts/crm/meta_ads_cuidado_controller.rb#alvo",
       "app/controllers/concerns/quem_responde_os_comentarios.rb#quem_responde",
       "app/controllers/api/v1/accounts/crm/meta_ads_cuidado_controller.rb#escrita",
+      "app/controllers/concerns/vende_na_conversa.rb#ligando?",
+      "app/controllers/concerns/vende_na_conversa.rb#deixar_para_depois?",
       "app/controllers/api/v1/accounts/crm/meta_ads_cuidado_controller.rb#load_anuncio"
     ],
     "sem_corpo": false
@@ -30268,6 +30405,10 @@
         "obrigatorio": "condicional",
         "tipo": "string"
       },
+      "later": {
+        "tipo": "booleano",
+        "tipo_pela_leitura": "uso"
+      },
       "message": {
         "obrigatorio": "condicional",
         "tipo": "string"
@@ -30328,6 +30469,8 @@
       "app/controllers/api/v1/accounts/seus_posts_comentarios_controller.rb#post_id",
       "app/controllers/concerns/quem_responde_os_comentarios.rb#quem_responde",
       "app/controllers/api/v1/accounts/seus_posts_cuidado_controller.rb#escrita",
+      "app/controllers/concerns/vende_na_conversa.rb#ligando?",
+      "app/controllers/concerns/vende_na_conversa.rb#deixar_para_depois?",
       "app/controllers/api/v1/accounts/seus_posts_comentarios_controller.rb#comment_id",
       "app/controllers/api/v1/accounts/seus_posts_comentarios_controller.rb#ensure_ids",
       "app/controllers/api/v1/accounts/seus_posts_comentarios_controller.rb#load_canal"
@@ -30420,6 +30563,40 @@
       "app/controllers/api/v1/accounts/teams_controller.rb#update",
       "app/controllers/api/v1/accounts/teams_controller.rb#team_params",
       "app/controllers/api/v1/accounts/teams_controller.rb#fetch_team"
+    ],
+    "sem_corpo": false
+  },
+  "PUT vendas_no_direct/:id/chamada": {
+    "campos": {
+      "called": {
+        "tipo": "booleano",
+        "tipo_pela_leitura": "uso"
+      }
+    },
+    "completo": true,
+    "controller": "api/v1/accounts/vendas_no_direct#chamada",
+    "modelo": "Crm::MetaAdsCommentCare",
+    "origem": [
+      "app/controllers/api/v1/accounts/vendas_no_direct_controller.rb#chamada"
+    ],
+    "sem_corpo": false
+  },
+  "PUT vendas_no_direct/visto": {
+    "campos": {
+      "kind": {},
+      "target_id": {
+        "tipo": "id",
+        "tipo_pela_leitura": "nome"
+      }
+    },
+    "completo": false,
+    "controller": "api/v1/accounts/vendas_no_direct#visto",
+    "modelo": "Crm::MetaAdsConnection",
+    "motivos": [
+      "leitura crua sem tipo: kind"
+    ],
+    "origem": [
+      "app/controllers/api/v1/accounts/vendas_no_direct_controller.rb#visto"
     ],
     "sem_corpo": false
   },

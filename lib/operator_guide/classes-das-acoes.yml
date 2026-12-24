@@ -165,13 +165,14 @@ confirma:
       - PATCH dashboard_apps/:id
       - PUT dashboard_apps/:id
   - motivo: >-
-      Vai ao e-mail ou ao número que o pedido diz: transcrição da conversa, teste de campanha e relatório de
-      anúncios por WhatsApp (#3106).
+      Vai ao e-mail ou ao número que o pedido diz: transcrição da conversa, teste de campanha, relatório de
+      anúncios por WhatsApp (#3106) e o aviso de quem quer comprar no Direct (#4010).
     acoes:
       - POST conversations/:id/transcript
       - POST email_campaigns/campaigns/:id/test_send
       - PATCH crm/meta_ads_connection/whatsapp_report
       - POST crm/meta_ads_connection/whatsapp_report/test
+      - PUT avisos_da_venda
   - motivo: >-
       App OAuth do e-mail da conta: quem reconectar a caixa manda o código de autorização ao app configurado
       (#3106).
@@ -442,6 +443,7 @@ parcial:
       - POST crm/meta_ads_connection/ads/:ad_id/cuidado/agente
       - PUT seus_posts/posts/:post_id/cuidado/venda
       - PUT crm/meta_ads_connection/ads/:ad_id/cuidado/venda
+      - POST vendas_no_direct/volta
       - PATCH crm/pipelines/:id
       - PUT crm/pipelines/:id
       - PATCH crm/pipelines/:pipeline_id/ai_settings
@@ -1120,6 +1122,10 @@ faz:
       - DELETE seus_posts/posts/:post_id/cuidado/venda
       - DELETE crm/meta_ads_connection/ads/:ad_id/cuidado/venda
   - motivo: >-
+      Marca que alguém da equipe já chamou a pessoa, ou desmarca (#4010): só a data em Crm::MetaAdsCommentSale, por update!. Nada sai.
+    acoes:
+      - PUT vendas_no_direct/:id/chamada
+  - motivo: >-
       Grava pelos models, dentro da requisição: o caderno anota e o desfazer devolve tudo.
     acoes:
       - PATCH captain/assistants/:id
@@ -1482,6 +1488,7 @@ sem_efeito:
       - POST crm/meta_ads_connection/ads/:ad_id/cuidado/agente/ensaio
       - POST crm/meta_ads_connection/ads/:ad_id/cuidado/previa
       - POST crm/meta_ads_connection/ads/:ad_id/cuidado/promessa
+      - POST crm/meta_ads_connection/ads/:ad_id/cuidado/venda/exemplo
       - POST crm/meta_ads_connection/insights
       - POST crm/meta_ads_connection/quote_message
       - POST crm/meta_ads_connection/suggest_stages
@@ -1516,8 +1523,10 @@ sem_efeito:
       - POST seus_posts/posts/:post_id/cuidado/previa
       - POST seus_posts/posts/:post_id/cuidado/promessa
       - POST seus_posts/posts/:post_id/cuidado/rascunho
+      - POST seus_posts/posts/:post_id/cuidado/venda/exemplo
       - POST tiktok/authorization
       - POST twitter/authorization
       - POST upload
       - POST whatsapp/manual/preview
       - POST whatsapp_template_suggestions
+      - PUT vendas_no_direct/visto

@@ -4,6 +4,7 @@ import { ref } from 'vue';
 import AdicionarCanalPage from '../adicionar/AdicionarCanalPage.vue';
 import { catalogoDeCanais } from '../adicionar/catalogoDeCanais';
 import ptBR from 'dashboard/i18n/locale/pt_BR/canaisDeAtendimento.json';
+import { guardarVolta } from 'dashboard/routes/dashboard/autonomia/agentes/utils/voltaAoAgente';
 
 // #3649 — Adicionar canal: o topo sugere o canal que falta, o WhatsApp vem em dois cartões que dizem a diferença, cada
 // cartão leva ao formulário de sempre, e o canal não liberado traz o pedido à equipe.
@@ -111,6 +112,36 @@ describe('AdicionarCanalPage', () => {
     replace.mockClear();
     abrirEmail.mockClear();
     meta.bloqueada = false;
+  });
+
+  // #4147
+  it('quem veio do agente volta a ele pelo topo e vê a sugestão do WhatsApp do celular; pelo menu, nada muda', async () => {
+    guardarVolta({ conta: 7, passo: 'conectar', id: 5, nome: 'Clara' });
+    rota.params = { accountId: '7' };
+    estado.caixas = [CELULAR];
+    let wrapper = await montar();
+    expect(destino(wrapper.find('[data-voltar]')).name).toBe(
+      'settings_inbox_list'
+    );
+    expect(
+      wrapper.find('[data-comece-por-aqui]').attributes('data-sugestao')
+    ).toBe('instagram');
+
+    rota.query = { de: 'agente' };
+    wrapper = await montar();
+    expect(destino(wrapper.find('[data-voltar]'))).toEqual({
+      name: 'autonomia_agent_panel',
+      params: { accountId: '7', agentId: 5 },
+      query: { opcao: 'seguro' },
+    });
+    const comece = wrapper.find('[data-comece-por-aqui]');
+    expect(comece.attributes('data-sugestao')).toBe('whatsapp_api');
+    expect(comece.text()).toContain(
+      'Leia um QR Code com o celular da empresa e pronto.'
+    );
+    expect(comece.text()).not.toContain('ainda não tem WhatsApp');
+    window.sessionStorage.clear();
+    rota.params = {};
   });
 
   it('pergunta por onde os clientes vão falar e sugere o WhatsApp do celular a quem ainda não tem WhatsApp', async () => {

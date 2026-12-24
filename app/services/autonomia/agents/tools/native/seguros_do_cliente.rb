@@ -4,8 +4,11 @@
 #
 # A JORNADA: o agente chama com o que o cliente já mandou, ou sem nada. Número da ficha ou já reconhecido: os seguros voltam
 # na hora. Senão, ele pede o CPF e a data de nascimento ou a placa, chama de novo e responde. Não bateu: confere com o cliente
-# e, se não der, passa para a equipe com o caso explicado. São três rodadas no turno (`RodadasDoTurno`): a chamada vazia, a
-# refeita com os dados que o cliente mandou e a das coberturas de um dos seguros.
+# e, se não der, passa para a equipe com o caso explicado. São quatro rodadas no turno (`RodadasDoTurno`): a chamada vazia, a
+# refeita com os dados que o cliente mandou, a das coberturas de um dos seguros e a da procura no texto da apólice.
+#
+# O QUE A LISTA NÃO RESPONDE (#4184): com `procurar`, a pergunta dele é procurada no texto inteiro da apólice, no mesmo turno
+# (Carteira::SegurosParaOAgente::Procura). A equipe só entra quando nem ali dá para saber.
 #
 # "ME MANDA A APÓLICE" (#4146): com `pdf`, o PDF do seguro dele sai junto com a resposta (`EntregaDaApolice`, que confere tudo de
 # novo na hora de postar). `escreve?` continua falso: a trava de uma escrita por turno tiraria a consulta seguinte, e chamar duas
@@ -19,8 +22,9 @@
 # só faz a opção aparecer. Ficam de fora o interno, o Guia, o contratado e a Lia (que seguem a instrução do modelo deles) e o
 # Copiloto (`Answerer#fora_do_atendimento?`).
 #
-# ONDE (`no_turno?`): no WhatsApp oficial, em que o número de quem escreve vem da Meta. Nos outros canais ela não
-# aparece no texto nem na ligação (`Voz::Ferramentas::DoModelo`). O que muda por ser voz está em Voz::SeguroNaLigacao (#4147).
+# ONDE (`no_turno?`): no WhatsApp, oficial ou por QR Code, em que se sabe o número, e no Instagram, no Messenger, no site e no e-mail, em que
+# a pessoa confirma quem é na conversa (Carteira::NumeroDaConversa.conhecido?). Nos outros canais ela não aparece. Na ligação, só no
+# WhatsApp (`Voz::SeguroNaLigacao.aqui?`), e o que muda por ser voz está ali (#4147).
 # Enquanto a corretora não tem nenhum seguro atual guardado, ela também não aparece: o agente pediria o CPF à toa
 # (`Carteira::ClienteDoNumero.alguem_na_carteira?`).
 #
@@ -52,6 +56,8 @@ class Autonomia::Agents::Tools::Native::SegurosDoCliente < Autonomia::Agents::To
         'equipe, com a placa se ele disse. É por aqui que você acha o telefone da assistência e ajuda na hora. ' \
         'Use também quando ele pedir a apólice, perguntar do seguro dele ou disser algo que dependa dele (vencimento, renovação, ' \
         'parcela, o que está coberto, quanto é a franquia), mesmo logo depois de um pedido de socorro. ' \
+        'O que não vier na lista, procure no texto da apólice com `procurar`, antes de dizer que não aparece nela e antes de pensar ' \
+        'na equipe. ' \
         'Se ele já mandou o CPF ou o outro dado, escrito ou em foto, mande na primeira chamada. Se não mandou, chame ' \
         'sem nenhum dado: número já conhecido traz os seguros na hora, e para o novo a resposta diz o que pedir. ' \
         'Se você já disse qual carro achou e ele respondeu que é outro, não peça a placa: passe para a equipe. ' \
@@ -59,14 +65,21 @@ class Autonomia::Agents::Tools::Native::SegurosDoCliente < Autonomia::Agents::To
         'fala de novo com ele. Diga que está olhando a apólice e já responde. Nesse caso não é "não sei": não chame a equipe.'
     end
 
-    def params
+    def params = quem_e + do_que_fala
+
+    def quem_e
       [
         { 'name' => 'cpf', 'type' => 'string', 'required' => false,
           'description' => 'O CPF (ou o CNPJ) que o próprio cliente mandou, escrito ou em foto, agora ou antes. null se ele não mandou.' },
         { 'name' => 'nascimento', 'type' => 'string', 'required' => false,
           'description' => 'A data de nascimento que ele mandou, AAAA-MM-DD. null se ele não mandou.' },
         { 'name' => 'placa', 'type' => 'string', 'required' => false,
-          'description' => 'A placa do carro que ele mandou. null se ele não mandou.' },
+          'description' => 'A placa do carro que ele mandou. null se ele não mandou.' }
+      ]
+    end
+
+    def do_que_fala
+      [
         { 'name' => 'seguro', 'type' => 'string', 'required' => false,
           'description' => 'O número em `seguro`, na resposta desta consulta, de que ele quer a cobertura, a parcela ou o PDF. null na primeira.' },
         { 'name' => 'cobertura', 'type' => 'boolean', 'required' => false,
@@ -75,6 +88,10 @@ class Autonomia::Agents::Tools::Native::SegurosDoCliente < Autonomia::Agents::To
         { 'name' => 'parcela', 'type' => 'boolean', 'required' => false,
           'description' => 'true quando ele quer saber de parcela, do vencimento dela, de como paga ou de boleto, ou está cobrando essa ' \
                            'resposta. false para o resto.' },
+        { 'name' => 'procurar', 'type' => 'string', 'required' => false,
+          'description' => 'A pergunta dele, completa e em poucas palavras, para procurar no texto inteiro da apólice: use quando ' \
+                           '`coberturas` e `pagamento` já vieram e não respondem ("a cobertura de vidros inclui o retrovisor?", ' \
+                           '"alagamento por enchente está coberto?", "data de vencimento da próxima parcela"). null no resto.' },
         { 'name' => 'pdf', 'type' => 'string', 'required' => false, 'enum' => PdfPedido::PDFS,
           'description' => '"mandar" quando ele pede a apólice, o PDF ou o documento do seguro. "mandar_de_novo" só quando ele diz que o ' \
                            'PDF não chegou ou pede outra vez depois de receber. null se ele não pediu.' }
@@ -97,21 +114,19 @@ class Autonomia::Agents::Tools::Native::SegurosDoCliente < Autonomia::Agents::To
       (Array(slugs) + [SLUG]).uniq
     end
 
-    def na_conversa?(conversation)
-      ::Autonomia::Agents::Operate::RitmoDoCanal.whatsapp_oficial?(conversation)
-    end
-
     # A consulta aparece nesta conversa (`Answerer#fora_do_atendimento?`).
     def no_turno?(conversation)
-      na_conversa?(conversation) && ::Carteira::ClienteDoNumero.alguem_na_carteira?(conversation.account)
+      ::Carteira::NumeroDaConversa.conhecido?(conversation) && ::Carteira::ClienteDoNumero.alguem_na_carteira?(conversation.account)
     end
   end
 
   def call
     return exemplo if conversa.nil?
-    return resposta(:outro_canal) unless self.class.na_conversa?(conversa)
 
-    cliente = ::Carteira::ClienteDoNumero.new(conversa.account, conversa.contact_inbox, ouvido: delivery.ouvido)
+    @perguntou_em = Time.current
+    cliente = ::Carteira::ClienteDoNumero.da_conversa(conversa, delivery)
+    return resposta(:outro_canal) if cliente.nil?
+
     resultado = confirmar(cliente)
     resultado == :confirmado ? seguros_do(cliente) : sem_os_seguros(ou_com_a_equipe(resultado, cliente))
   end
@@ -124,7 +139,7 @@ class Autonomia::Agents::Tools::Native::SegurosDoCliente < Autonomia::Agents::To
   def exemplo
     orientacao = "#{::Carteira::SeguroDeExemplo::TESTE}#{ORIENTACOES.fetch(:seguros)}"
     { situacao: :seguros, orientacao: orientacao, **::Carteira::SeguroDeExemplo.call(agent.account),
-      pdf: (PDF_NO_TESTE if pediu_o_pdf?) }.compact.to_json
+      procura: (PROCURA_NO_TESTE if params['procurar'].present?), pdf: (PDF_NO_TESTE if pediu_o_pdf?) }.compact.to_json
   end
 
   # Sem CPF no pedido, vale o que já se sabe do número (`seguros_do`). Com o outro dado sozinho (ele mandou a placa numa
@@ -162,9 +177,16 @@ class Autonomia::Agents::Tools::Native::SegurosDoCliente < Autonomia::Agents::To
 
   # No turno da volta não se promete outra.
   def para_o_agente(apolices)
+    digitando if params['procurar'].present? && !delivery.na_ligacao?
     ::Carteira::SegurosParaOAgente.new(conversa.account, apolices, seguro: params['seguro'], placa: params['placa'],
-                                                                   perguntou: perguntou,
+                                                                   perguntou: perguntou, procurar: params['procurar'],
                                                                    conversa: (conversa unless delivery.turno_de_evento?))
+  end
+
+  # Procurar no texto leva alguns segundos: ele vê que a resposta está vindo. Nunca levanta.
+  def digitando
+    prazo = ::Conversations::ChannelTyping::DeliverJob::CHANNEL_TIMEOUT_SECONDS
+    ::Conversations::ChannelTyping::Deliverer.new(conversation: conversa, typing_status: 'on', timeout: prazo).perform
   end
 
   # O PDF que ele pediu. O que ainda está sendo lido tem a volta agendada na consulta (Voz::SeguroNaLigacao.consultar).
@@ -175,7 +197,7 @@ class Autonomia::Agents::Tools::Native::SegurosDoCliente < Autonomia::Agents::To
 
   def perguntou
     [(LEITURAS::COBERTURA if params['cobertura'] == true), (LEITURAS::PARCELA if params['parcela'] == true),
-     (LEITURAS::PDF if pediu_o_pdf?)].compact
+     (LEITURAS::PDF if pediu_o_pdf?), (LEITURAS::TEXTO if params['procurar'].present?)].compact
   end
 
   # Este turno tem a resposta: a volta que estava prometida não repete.
@@ -187,15 +209,19 @@ class Autonomia::Agents::Tools::Native::SegurosDoCliente < Autonomia::Agents::To
   end
 
   # A apólice está sendo lida: o agente volta sozinho com a resposta.
-  #
-  # Sem mensagem de origem (o turno da passagem), conta a última que o turno leu: quem da equipe escreveu antes não cala a volta, e quem
-  # escreve enquanto a IA pensa, sim. Na ligação não há turno escrito: conta a última da conversa.
   def voltar_com(apolice, assunto)
     job = ::Autonomia::Agents::Operate::CoberturaLidaJob
-    pedido = { 'agente' => agent.id, 'apolice' => apolice.id, 'pedida_em' => apolice.coberturas_pedidas_em.to_i, 'assunto' => assunto,
-               'mensagem' => delivery.origin_message_id || delivery.janela.max || conversa.messages.maximum(:id) }
-    job.set(wait: job::ESPERA).perform_later(conversa.id, pedido)
+    pedido = { 'agente' => agent.id, 'apolice' => apolice.id, 'pedida_em' => apolice.coberturas_pedidas_em.to_i, 'assunto' => assunto }
+    job.set(wait: job::ESPERA).perform_later(conversa.id, pedido.merge(a_pergunta))
     ::Autonomia::Agents::Tools::EventoDaCobertura.do_pedido(apolice, assunto).prometida!(conversa, ligacao: delivery.ligacao)
+  end
+
+  # Sem mensagem de origem (o turno da passagem), conta a última que o turno leu: quem da equipe escreveu antes não cala a volta, e quem
+  # escreve enquanto a IA pensa, sim. Na ligação não há turno escrito: conta a última da conversa, e a hora é a
+  # do começo da consulta.
+  def a_pergunta
+    { 'mensagem' => delivery.origin_message_id || delivery.janela.max || conversa.messages.maximum(:id),
+      'falou_em' => (@perguntou_em.to_f if delivery.na_ligacao?) }.compact
   end
 
   def sem_os_seguros(situacao) = resposta(situacao, **assistencia)

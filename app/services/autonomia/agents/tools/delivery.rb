@@ -196,6 +196,16 @@ class Autonomia::Agents::Tools::Delivery
 
   def cobertura_em_maos? = @cobertura_em_maos == true
 
+  # PARA ONDE A RESPOSTA SOBRE O SEGURO VAI (#4147, `Operate::DestinoDoSeguro`): a consulta guarda, a hora de postar confere. Vale o da
+  # primeira consulta do turno. nil quando o turno não consultou os seguros.
+  attr_reader :destino_do_seguro
+
+  def seguro_para!
+    return if @destino_do_seguro
+
+    @destino_do_seguro = ::Autonomia::Agents::Operate::DestinoDoSeguro.marca(@conversation)
+  end
+
   # AS MENSAGENS DO CLIENTE QUE ESTE TURNO LEU NO MEIO (#3225, `Operate::LeituraNoTurno`): só os ids, em memória, pelo
   # tempo do turno. É por aqui que a hora de postar e a ferramenta que confere o turno (`cotar_seguro_viagem`) sabem que a
   # mensagem mais nova do cliente já está com este turno (`ReplyJob.turno_superado?`). Vazio sem a leitura.
@@ -223,8 +233,13 @@ class Autonomia::Agents::Tools::Delivery
   # #4148: nela, o que ainda falta para falar do seguro (`Carteira::ComAEquipe::Motivo`), pela última consulta. nil: nada.
   attr_accessor :falta_no_seguro
 
-  # O campo a mais deste turno. A marcação e a volta nunca vêm juntas: o turno de evento não tem marcação.
-  def campo_a_mais = marcacao || volta
+  # #4010: os avisos que quem é da equipe recebeu (`AvisosDaEquipe`), que também pedem um campo na resposta. nil para os demais: o schema
+  # fica o de antes.
+  attr_accessor :avisos_da_equipe
+
+  # Quem pede um campo a mais ao modelo neste turno. A segunda ida da volta (`InsistirNaVolta`) só pede o dela: o que os outros leram na
+  # primeira continua valendo.
+  def campos_do_turno = [marcacao, volta, avisos_da_equipe].compact
 
   # Os ids das mensagens que o agente recebe neste turno (`Responder#answer`, também na passagem e no evento): a memória
   # sob demanda (#3824) não os devolve de novo. Na ligação e no Testar, vazio.

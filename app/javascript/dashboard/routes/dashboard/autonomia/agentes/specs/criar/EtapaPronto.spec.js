@@ -40,6 +40,26 @@ describe('EtapaPronto', () => {
     );
   });
 
+  it('#4147: with the channel disconnected, does not say it is already answering', () => {
+    const wrapper = montar({ desconectado: true, comPasso: true });
+    expect(wrapper.get('h1').text()).toBe(
+      'Falta conectar o WhatsApp para Duda começar'
+    );
+    expect(
+      montar({ desconectado: true, tipoDoCanal: 'facebook' }).get('h1').text()
+    ).toBe('Falta conectar o Messenger para Duda começar');
+    expect(wrapper.get('[data-agora]').text()).toBe(
+      'Depois de conectar, quem mandar mensagem no WhatsApp da Loja fala com Duda.'
+    );
+    expect(
+      montar({ desconectado: true, quando: 'outside_business_hours' })
+        .get('[data-agora]')
+        .text()
+    ).toBe(
+      'Depois de conectar, Duda responde no WhatsApp da Loja só fora do horário de atendimento.'
+    );
+  });
+
   it('tells who stopped answering after a swap', () => {
     expect(montar({ saiu: 'Bia' }).get('[data-saiu]').text()).toBe(
       'Bia parou de responder no WhatsApp da Loja.'

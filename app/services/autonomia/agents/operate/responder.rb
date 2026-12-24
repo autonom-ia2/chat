@@ -27,6 +27,8 @@ module Autonomia
         include ::Autonomia::Agents::Operate::ComMarcacaoNoStory
         # #4010: a venda na conversa do Instagram (Operate::NaVenda).
         include ::Autonomia::Agents::Operate::NaVenda
+        # #4147: a resposta sobre o seguro só sai para quem a consulta conferiu (Operate::ComDestinoDoSeguro).
+        include ::Autonomia::Agents::Operate::ComDestinoDoSeguro
 
         # Sinal de silêncio padrão (a instrução emite isto em vez de uma resposta). Override por agente
         # via config['silence_tokens'] (lista). Match exato após normalizar (trim + minúsculas + markdown).
@@ -75,7 +77,7 @@ module Autonomia
           # chat#1489: a linha de contexto do histórico nunca vai ao cliente, mesmo se o modelo a repetir. As duas
           # limpezas: a marca da equipe (#1669) e a linha de contexto da mensagem recuperada.
           answered = answer
-          result = ::Autonomia::Agents::Operate::RecoveredHeaderNote.without_notes(sem_marca_da_equipe(answered))
+          result = com_o_link_do_aviso(::Autonomia::Agents::Operate::RecoveredHeaderNote.without_notes(sem_marca_da_equipe(answered)))
           # SINAL DE SILÊNCIO da instrução -> não posta nada (IF-node "parar"). Anti-loop / automações.
           # O turno ficou mudo, mas a ferramenta assíncrona JÁ FOI ACEITA dentro dele: despacha assim
           # mesmo, com `replied: false`, para que o próprio job avise o cliente de que a consulta
@@ -113,6 +115,15 @@ module Autonomia
         # #2154: o turno desta mensagem já tem resposta do robô (a consulta de idempotência, already_replied?). O
         # ReplyJob#settle pergunta quando a posse do turno já foi tomada.
         def respondida? = already_replied?
+
+        # #4010: para quem é da equipe, o link do aviso de que ela fala entra no fim da resposta. Calar continua calando.
+        def com_o_link_do_aviso(result)
+          avisos = quem_fala.avisos
+          return result if avisos.nil? || result.nil? || result.error.present? || silence_signal?(result)
+
+          interacao = ::Autonomia::Agents::Interacao.limpa(result.interacao) { |texto| avisos.sem_o_painel(texto) }
+          result.com_a_fala(avisos.com_o_link(result.reply), interacao)
+        end
 
         # A resposta do agente é o sinal de silêncio? (compara o texto inteiro, normalizado, com o(s)
         # token(s) de silêncio). A instrução é quem decide emitir o sinal; aqui o sistema só HONRA.
@@ -265,9 +276,10 @@ module Autonomia
         # Link lido em voz não serve ao cliente (não dá para tocar nem copiar do áudio). Vale para TODA resposta em voz,
         # com ou sem as opções de paridade: a resposta com link sai em texto, o caminho de fuga de sempre. A interação de
         # link (`result.interacao`) não conta: ela já sai numa mensagem própria depois do áudio. Só método de string.
-        # Fora da Lia (`insurance_quote`): regra da casa, o comportamento dela não muda (o mesmo corte do item Agora).
+        # Fora da Lia (`insurance_quote`): regra da casa, o comportamento dela não muda (o mesmo corte do item Agora). Só com quem
+        # é da equipe o link do aviso sai em texto também nela (#4010).
         def resposta_com_link?(result)
-          return false if @agent.agent_type == 'insurance_quote'
+          return false if @agent.agent_type == 'insurance_quote' && quem_fala.avisos.nil?
 
           texto = result.reply.to_s.downcase
           texto.include?('http://') || texto.include?('https://')
@@ -397,8 +409,9 @@ module Autonomia
           return silencio_por_turno_superado if turno_superado?
           return silencio_por_respondida_junto('na_entrega') if respondida_junto? # #3225: outro turno leu e respondeu esta
           return Result.replied(nil) if already_replied? # um settle anterior já entregou (retry): não é silêncio
+          return silencio_por_pessoa('na_entrega') if pessoa_respondeu?
 
-          silencio_por_pessoa('na_entrega') if pessoa_respondeu?
+          silencio_por_destino_mudado # #4147
         end
 
         # ESPELHAMENTO DE ÁUDIO: só quando o cliente mandou áudio NESTE turno (media.transcripts) e o
@@ -542,7 +555,8 @@ module Autonomia
             'confidence' => result.confidence, 'answered_from_knowledge' => result.answered_from_knowledge,
             'used_entry_ids' => ::Autonomia::Agents::Operate::EventLogger.used_entry_ids(result),
             'posse' => @posse, **metadata_do_turno, **marca_do_aviso(result), **marca_da_venda, **marcacao&.no_meta.to_h,
-            **::Autonomia::Agents::Operate::CartoesAntesDaFala.no_meta(cartoes_antes)
+            **::Autonomia::Agents::Operate::CartoesAntesDaFala.no_meta(cartoes_antes),
+            **::Autonomia::Agents::Operate::DestinoDoSeguro.no_meta(@delivery&.destino_do_seguro) # #4147
           }
         end
 
@@ -560,6 +574,7 @@ module Autonomia
         def preparar_a_entrega
           delivery.leitura = leitura
           delivery.marcacao = marcacao_lida
+          delivery.avisos_da_equipe = quem_fala.avisos
           delivery.janela = recent_messages.map(&:id)
         end
 
@@ -570,8 +585,8 @@ module Autonomia
         def answer
           return if venda_sem_chave? # #4010
 
-          question = query
-          turns = conversa_com_as_falas.itens
+          guardar_o_destino # #4147
+          question, turns = sem_os_links_do_aviso(query, conversa_com_as_falas)
           preparar_a_entrega
           motor_da_resposta(
             agent: @agent,
@@ -579,13 +594,27 @@ module Autonomia
             history: turns,
             retrieval_query: ::Autonomia::Agents::RetrievalQuery.new(agent: @agent, query: pergunta_da_busca(question),
                                                                      history: historico_da_busca(turns)).call,
-            images: media.images + Array(story_no_turno&.imagens),
-            documents: media.documents,
+            **midia_do_turno,
             trust_instruction: true,
             delivery: delivery,
             **rodadas_do_turno,
             **{ contexto_do_turno: contexto_do_turno_com_passagem, memoria: (memoria unless memoria.vazio?) }.compact
           )
+        end
+
+        def midia_do_turno
+          { images: media.images + Array(story_no_turno&.imagens), documents: media.documents }
+        end
+
+        # #4010: para quem é da equipe, o modelo não lê os endereços do painel que já saíram na conversa, senão os copia. A mensagem gravada
+        # não muda. A que é só o link vai como veio: sem ela não haveria pergunta.
+        def sem_os_links_do_aviso(question, conversa)
+          turns = conversa.itens
+          avisos = quem_fala.avisos
+          return [question, turns] if avisos.nil?
+
+          [avisos.sem_o_painel(question).presence || question,
+           turns.map { |item| item.merge(content: avisos.sem_o_painel(item[:content].to_s)) }]
         end
 
         # Only retrieval excludes the pending incoming turn; the model still receives every message unchanged.
@@ -767,6 +796,7 @@ module Autonomia
           handoff_if_signaled(result) unless @calou_pela_pessoa
           depois_da_fala_da_venda(outcome)
           evento_da_pessoa
+          seguir_com_o_destino_novo # #4147
           fim_do_turno_com_segurado if outcome.message.present? # #3258: a resposta inteira saiu agora (pedaços: a cadeia)
         end
 
@@ -1179,12 +1209,14 @@ module Autonomia
         # Mensagens públicas, não-activity, em ordem cronológica: das últimas `HISTORY_MAX_INTERACOES`
         # mensagens do cliente em diante (chat#625), com tudo o que o agente respondeu no meio, sob o teto
         # `HISTORY_MAX_MESSAGES` (as mais recentes ficam). Mensagens no mesmo instante (a automática da caixa e a do
-        # cliente) desempatam pelo id: sem isso a ordem dependia do banco.
+        # cliente) desempatam pelo id: sem isso a ordem dependia do banco. #4147: na ficha que trocou de número depois de o agente mostrar
+        # o seguro, só o que veio depois da troca.
         def recent_messages
-          @recent_messages ||= janela_do_historico.reorder(created_at: :desc, id: :desc)
-                                                  .limit(::Autonomia::Agents::Config::HISTORY_MAX_MESSAGES)
-                                                  .to_a
-                                                  .reverse
+          @recent_messages ||= ::Carteira::CorteDoHistorico.nesta(janela_do_historico, @conversation)
+                                                           .reorder(created_at: :desc, id: :desc)
+                                                           .limit(::Autonomia::Agents::Config::HISTORY_MAX_MESSAGES)
+                                                           .to_a
+                                                           .reverse
         end
 
         # #3759: sem o cartão da ligação da API oficial ("WhatsApp Call"), que não é fala do cliente; a ligação chega ao

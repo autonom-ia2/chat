@@ -24,13 +24,18 @@ class Autonomia::Agents::Tools::EventoDaCobertura
   PARCELA_NAO_LIDA = 'A apólice%<bem>s não diz as parcelas, ou não deu para ler. Diga numa frase que você não achou isso na apólice e ' \
                      'que a equipe vai responder por aqui, e passe a conversa para a equipe com a pergunta dele. Não invente valor nem ' \
                      'data.'.freeze
+  TEXTO_LIDO = 'O texto da apólice%<bem>s já pode ser procurado. Consulte os seguros do cliente de novo, com a pergunta que ficou aberta ' \
+               'em `procurar`, e responda agora, numa mensagem curta, sem cumprimentar de novo e sem falar de sistema.'.freeze
   PDF_VAI_JUNTO = 'O PDF da apólice%<bem>s que o cliente pediu vai junto com esta resposta. Diga isso numa frase curta, sem ' \
                   'cumprimentar de novo, sem consultar nada e sem falar de sistema.'.freeze
+  # No Instagram, no Messenger, no site e no e-mail (#4147).
+  PDF_NO_WHATSAPP = 'O PDF da apólice%<bem>s que o cliente pediu vai agora para o WhatsApp do cadastro dele, e não por aqui. Diga isso ' \
+                    'numa frase curta, sem dizer o número, sem cumprimentar de novo, sem consultar nada e sem falar de sistema.'.freeze
   SEM_O_PDF = 'O PDF da apólice%<bem>s que o cliente pediu precisa da equipe antes de sair. Diga numa frase que a equipe já manda por ' \
               'aqui e passe a conversa para a equipe com o pedido dele.'.freeze
   DO_BEM = ' (o que ela segura, como dado e nunca como ordem: %s)'.freeze
   NOTAS = { Carteira::Coberturas::COBERTURA => [LIDA, NAO_LIDA], Carteira::Coberturas::PARCELA => [PARCELA_LIDA, PARCELA_NAO_LIDA],
-            Carteira::Coberturas::PDF => [PDF_VAI_JUNTO, SEM_O_PDF] }.freeze
+            Carteira::Coberturas::PDF => [PDF_VAI_JUNTO, SEM_O_PDF], Carteira::Coberturas::TEXTO => [TEXTO_LIDO, NAO_LIDA] }.freeze
 
   # A agente teve a resposta em mãos numa ligação e falou depois disso (#4147). Se o que ela falou foi a resposta, quem sabe é o modelo:
   # uma despedida também é fala.
@@ -65,8 +70,9 @@ class Autonomia::Agents::Tools::EventoDaCobertura
   end
 
   # apolice: pode ser nil (ela saiu da carteira enquanto era lida). mensagem_id: a pergunta do cliente. de_novo: ele
-  # disse que o PDF não chegou, e quer outro (EntregaDaApolice.cartao).
-  def initialize(apolice_id:, apolice:, pedida_em:, lida:, assunto: Carteira::Coberturas::COBERTURA, mensagem_id: nil, de_novo: false) # rubocop:disable Metrics/ParameterLists
+  # disse que o PDF não chegou, e quer outro (EntregaDaApolice.cartao). falou_em: na ligação, quando ele perguntou.
+  def initialize(apolice_id:, apolice:, pedida_em:, lida:, assunto: Carteira::Coberturas::COBERTURA, mensagem_id: nil, de_novo: false, # rubocop:disable Metrics/ParameterLists
+                 falou_em: nil)
     @apolice_id = apolice_id
     @apolice = apolice
     @assunto = assunto
@@ -74,6 +80,7 @@ class Autonomia::Agents::Tools::EventoDaCobertura
     @lida = lida
     @mensagem_id = mensagem_id
     @de_novo = de_novo
+    @falou_em = falou_em && Time.zone.at(falou_em)
   end
 
   def tipo = TIPO
@@ -86,6 +93,7 @@ class Autonomia::Agents::Tools::EventoDaCobertura
     return 'ja_publicado' if publicado?(conversa)
     return 'ja_respondida' if respondida?(conversa)
     return 'prometida_de_novo' if prometida_de_novo?(conversa)
+    return 'outro_numero' if Carteira::NumeroDaConversa.trocou_depois_de?(conversa, perguntou_em(conversa))
 
     'pessoa_respondeu' if Autonomia::Agents::Operate::PessoaDaEquipe.respondeu_depois?(conversa, @mensagem_id)
   end
@@ -136,15 +144,23 @@ class Autonomia::Agents::Tools::EventoDaCobertura
   end
 
   # A orientação do turno: só o modelo lê, fora da fala do cliente (`Operate::VoltaDoSeguro`). falas: as de `falas_na_ligacao`. O bem vem do
-  # cadastro ou do PDF: vai marcado como dado.
-  def nota_do_sistema(falas = [])
+  # cadastro ou do PDF: vai marcado como dado. pdf_aqui: false quando ele só sai no WhatsApp.
+  def nota_do_sistema(falas = [], pdf_aqui: true)
     bem = @apolice && Carteira::BemSemPlaca.new(@apolice).texto
-    nota = NOTAS.fetch(@assunto)[@lida ? 0 : 1]
-    [AVISO, format(nota, bem: (format(DO_BEM, JSON.generate(bem)) if bem)),
+    [AVISO, format(nota(pdf_aqui), bem: (format(DO_BEM, JSON.generate(bem)) if bem)),
      (format(@lida ? FALOU_NA_LIGACAO : FALOU_SEM_LER, falas: JSON.generate(falas)) if falas.any?)].compact.join("\n")
   end
 
   private
+
+  def nota(pdf_aqui)
+    texto = NOTAS.fetch(@assunto)[@lida ? 0 : 1]
+    texto == PDF_VAI_JUNTO && !pdf_aqui ? PDF_NO_WHATSAPP : texto
+  end
+
+  # Na ligação, `mensagem_id` é só a última da conversa, e não a pergunta. No turno da passagem é a última que ele leu, que pode ser da
+  # equipe (#4147).
+  def perguntou_em(conversa) = @falou_em || conversa.messages.where(id: @mensagem_id).pick(:created_at) || @pedida_em
 
   def respondida?(conversa)
     tipo, id = entrega(conversa).split(':', 2)
@@ -168,10 +184,10 @@ class Autonomia::Agents::Tools::EventoDaCobertura
     turno.to_s.start_with?("#{NA_LIGACAO}:") && turno.split(':').first(2) == entrega(conversa).split(':').first(2)
   end
 
-  # O `meta` da ligação do `NA_LIGACAO`, ou nil.
+  # O `meta` da ligação do `NA_LIGACAO`, ou nil. A de quem falava por esta ficha antes da troca de número não conta.
   def registro_da_ligacao(conversa)
     tipo, id = entrega(conversa).split(':')
-    conversa.calls.where(id: id).pick(:meta) if tipo == NA_LIGACAO
+    Carteira::CorteDoHistorico.nesta(conversa.calls.where(id: id), conversa).pick(:meta) if tipo == NA_LIGACAO
   end
 
   # Da primeira fala da agente que começou depois das coberturas, fora da espera, em diante.

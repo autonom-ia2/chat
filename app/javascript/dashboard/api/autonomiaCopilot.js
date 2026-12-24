@@ -2,6 +2,8 @@
 import ApiClient from './ApiClient';
 import { pollAiRequest } from '../helper/aiRequestPolling';
 
+const TEMPO_DA_RESPOSTA_MS = 24 * 60 * 1000;
+
 // Agent-facing copilot for a live conversation (gated server-side by the kanban key).
 class AutonomiaCopilotAPI extends ApiClient {
   constructor() {
@@ -52,14 +54,22 @@ class AutonomiaCopilotAPI extends ApiClient {
   // history: [{ role: 'user' | 'assistant', content }]
   // #3198 — arquivos: signed_ids of the files attached in the thread (uploaded through the Guia's
   // endpoint, AutonomiaGuideAPI.enviarArquivo).
-  chat(conversationId, { agentId, message, history, arquivos = [] } = {}) {
+  // #4189 — pedidoId: o id sorteado para a mensagem. Repetida com o mesmo, volta a resposta que já saiu.
+  // A busca para depois do tempo que a resposta leva (`Copilot.tempo_maximo`): se o servidor caiu no
+  // meio, a tela manda a mensagem de novo em vez de esperar 30 minutos.
+  chat(
+    conversationId,
+    { agentId, message, history, arquivos = [], pedidoId } = {}
+  ) {
     return pollAiRequest(
       axios.post(`${this.url}/conversations/${conversationId}/copilot/chat`, {
         agent_id: agentId,
         message,
         history,
         arquivos,
-      })
+        pedido_id: pedidoId,
+      }),
+      { timeoutMs: TEMPO_DA_RESPOSTA_MS }
     );
   }
 }

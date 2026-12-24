@@ -30,6 +30,7 @@ module Crm
     class AutoFollowupRunner
       # Texto livre pelo WhatsApp API fora das 24h, depois do template (chat#1349).
       include Crm::FollowUps::HybridFreeForm
+      include Crm::FollowUps::ContextoDoCliente
       # Texto livre em mensagem de voz para quem conversa por áudio (#3298).
       include Crm::FollowUps::VoiceDelivery
 
@@ -201,10 +202,10 @@ module Crm
         composer_mode.to_s
       end
 
-      # A janela pode ter mudado durante a chamada à IA (inclusive o Híbrido ter caído): recompor depois.
+      # A janela pode ter mudado durante a chamada à IA (inclusive o Híbrido ter caído), ou a ficha ter trocado de número (#4161): recompor depois.
       def delivery_changed_during_composition?
         base_mode = hybrid_free_form? ? :choose_template : @send_mode
-        return true if delivery_mode != base_mode
+        return true if delivery_mode != base_mode || mudou_de_numero_no_meio?
 
         hybrid_free_form? && !messaging_window.hybrid_web_available?
       end
@@ -270,7 +271,7 @@ module Crm
       end
 
       def contact_followup_disabled?
-        Crm::Ai::Config.contact_followup_disabled?(followup_contact)
+        Crm::Ai::Config.contact_followup_disabled?(followup_contact, conversation: @follow_up.conversation)
       end
 
       # Lido do banco: roda de novo depois da chamada à IA, e a recusa pode ter chegado nesse meio tempo.
@@ -382,7 +383,7 @@ module Crm
           credential: credential,
           feature: 'follow_up', account: @card.account, pipeline: @card.pipeline
         )
-        context = (@context ||= Crm::Ai::ContextBuilder.new(card: @card).perform)
+        context = contexto(para: (@follow_up.conversation unless reminder_mode?))
 
         composition = Crm::Ai::FollowUpComposer.new(
           card: @card,

@@ -32,9 +32,12 @@ class Autonomia::Guide::Pedido
 
   # O nome de uma ferramenta ou de um recurso cabe com folga; o teto só impede gravar lixo grande no Redis.
   MAX_ETAPA = 60
+  FOLGA_DA_RODADA = 100
   # A trava entre a mensagem que chega e o fim do turno dura o tempo de mexer em duas chaves do Redis.
   TEMPO_DA_TRAVA = 10
   TENTATIVAS_DA_TRAVA = 20
+  # Cada uma é de cerca de um segundo: juntas, passam da validade da trava e cabem na requisição.
+  ESPERAS_ATE_ABRIR = 12
   ESPERA_DA_TRAVA = 0.05
 
   class << self
@@ -54,44 +57,62 @@ class Autonomia::Guide::Pedido
     # outra pessoa): aí a mensagem é uma pergunta comum.
     #
     # `arquivos`: os da conversa, com os que foram junto dela (#4083). Quem lê separa os novos.
+    # `onde`: a tela e a seleção de quando ela escreveu (`OndeEscreveu`): "mova esses" é sobre elas.
     #
     # O bloco roda dentro da trava, só quando a mensagem entrou: é onde o turno dela fica junto deste pedido, antes
     # que o fim do turno possa mandá-la adiante.
-    def acrescentar(id, account:, user:, nova:, mensagem:, arquivos: []) # rubocop:disable Metrics/ParameterLists
+    def acrescentar(id, account:, user:, nova:, mensagem:, arquivos: [], onde: {}) # rubocop:disable Metrics/ParameterLists
       com_trava(id) do
         pedido = carregar(id)
         next false unless pedido && pedido['status'] == PENDENTE
         next false unless pedido['account_id'] == account.id && pedido['user_id'] == user.id
 
-        abrir(account: account, user: user, id: nova)
-        # Juntos: a mensagem não pode entrar na fila e a validade falhar depois, com a tela achando que deu erro.
-        Redis::Alfred.pipelined do |redis|
-          redis.lpush(chave_das_juntas(id), { 'id' => nova, 'texto' => mensagem.to_s, 'arquivos' => arquivos.presence }.compact.to_json)
-          redis.expire(chave_das_juntas(id), VALIDADE.to_i)
-        end
+        junta = { 'id' => nova, 'texto' => mensagem.to_s, 'arquivos' => arquivos.presence, 'onde' => onde.presence }.compact
+        por_na_fila(id, junta, account, user) unless na_fila?(id, nova)
         yield if block_given?
         true
       end
     end
 
+    # A mensagem já entrou neste pedido? A conexão pode cair depois de o Redis gravar e antes de ele responder: quem
+    # tenta outra vez não a põe de novo.
+    def na_fila?(id, nova) = (juntas(id) + lidas(id)).any? { |junta| junta['id'] == nova }
+
     # O Guia lê as mensagens que esperam, na ordem em que chegaram. Elas passam para a fila das lidas, de onde o fim
     # do turno decide: se o Guia respondeu, foram respondidas junto; se não (falha, resposta retida), seguem adiante
     # como a pergunta seguinte, para não se perderem.
-    # -> [{ 'id' => pedido da mensagem, 'texto' => o que ela escreveu, 'arquivos' => os da conversa, se houver }]
+    # -> [{ 'id' => pedido da mensagem, 'texto' => o que ela escreveu, 'arquivos' => os da conversa e
+    # 'onde' => a tela dela, se houver }]
     def ler_juntas(id)
       lidas = esvaziar { Redis::Alfred.rpoplpush(chave_das_juntas(id), chave_das_lidas(id)) }
       Redis::Alfred.expire(chave_das_lidas(id), VALIDADE.to_i) if lidas.any?
       lidas
     end
 
-    # As que chegaram e o Guia não leu, na ordem em que chegaram; saem da fila.
-    def retirar_juntas(id)
-      esvaziar { Redis::Alfred.rpop(chave_das_juntas(id)) }
+    # As que chegaram e o Guia não leu, na ordem em que chegaram. Continuam na fila: quem fecha o pedido a limpa
+    # (`limpar_filas`), e o processo que cair antes disso não leva a mensagem junto.
+    def juntas(id) = na_ordem(chave_das_juntas(id))
+
+    # As que o Guia leu neste turno, na ordem em que chegaram.
+    def lidas(id) = na_ordem(chave_das_lidas(id))
+
+    def limpar_filas(id)
+      [chave_das_juntas(id), chave_das_lidas(id)].each { |fila| Redis::Alfred.delete(fila) }
     end
 
-    # As que o Guia leu neste turno, na ordem em que chegaram; saem da fila.
-    def retirar_lidas(id)
-      esvaziar { Redis::Alfred.rpop(chave_das_lidas(id)) }
+    # O pedido foi retomado (`Retomada`): o que o Guia tinha lido na tentativa que caiu volta para a frente da fila, na
+    # ordem, para ele ler de novo. Tudo de uma vez: no meio do caminho, a mensagem não estaria em fila nenhuma.
+    def devolver_lidas(id)
+      brutas = Redis::Alfred.lrange(chave_das_lidas(id))
+      return if brutas.empty?
+
+      Redis::Alfred.with do |redis|
+        redis.multi do |transacao|
+          transacao.rpush(chave_das_juntas(id), brutas)
+          transacao.expire(chave_das_juntas(id), VALIDADE.to_i)
+          transacao.del(chave_das_lidas(id))
+        end
+      end
     end
 
     # Há mensagem que o fim do turno ainda vai resolver (`ChatJob#encerrar`).
@@ -111,6 +132,17 @@ class Autonomia::Guide::Pedido
       raise TravaOcupada, chave
     end
 
+    # Insiste além da validade da trava: a de um processo que caiu ou parou vence antes de as esperas acabarem. Quem a
+    # segura de verdade leva milésimos.
+    def com_trava_ate_abrir(id, &)
+      esperas ||= 0
+      com_trava(id, &)
+    rescue TravaOcupada
+      esperas += 1
+      retry if esperas < ESPERAS_ATE_ABRIR
+      raise
+    end
+
     # O que o Guia está fazendo agora (`etapa`, e `sobre` o quê) ou o que já escreveu (`texto`), com a `rodada`
     # (`AoVivo`, #4083). É a reserva de quem está sem o cabo: a tela lê aqui enquanto espera. Chave separada: o fim do
     # turno reescreve o pedido inteiro. Best-effort: o que falhar aqui só atrasa a tela.
@@ -120,6 +152,20 @@ class Autonomia::Guide::Pedido
       Redis::Alfred.set(chave_do_andamento(id), andamento.to_json, ex: VALIDADE.to_i)
     rescue Redis::BaseError => e
       Rails.logger.warn("[autonomia][guide][pedido] andamento pedido=#{id} #{e.class}")
+    end
+
+    # A rodada em que o andamento parou. A tela ignora rodada menor que a que já viu, então o pedido retomado continua
+    # dela, com folga para as que saíram pelo cabo sem ficar guardadas. Pedido novo começa do zero.
+    def rodada_de_partida(id)
+      guardada = JSON.parse(Redis::Alfred.get(chave_do_andamento(id)).presence || '{}')['rodada']
+      guardada ? guardada + FOLGA_DA_RODADA : 0
+    rescue Redis::BaseError
+      0
+    end
+
+    def encerrado?(id)
+      pedido = carregar(id)
+      pedido.present? && pedido['status'] != PENDENTE
     end
 
     def concluir(id, resultado)
@@ -150,9 +196,21 @@ class Autonomia::Guide::Pedido
       "#{PREFIXO}#{id}"
     end
 
+    # Juntos: a mensagem não pode entrar na fila e a validade falhar depois, com a tela achando que deu erro.
+    def por_na_fila(id, junta, account, user)
+      abrir(account: account, user: user, id: junta['id'])
+      Redis::Alfred.pipelined do |redis|
+        redis.lpush(chave_das_juntas(id), junta.to_json)
+        redis.expire(chave_das_juntas(id), VALIDADE.to_i)
+      end
+    end
+
     def chave_das_juntas(id) = "#{chave(id)}:juntas"
 
     def chave_das_lidas(id) = "#{chave(id)}:lidas"
+
+    # A mais nova entra pela esquerda. -> as mensagens, da mais velha para a mais nova.
+    def na_ordem(fila) = Redis::Alfred.lrange(fila).reverse.filter_map { |bruto| ler_junta(bruto) }
 
     # Tira item a item até a fila acabar. -> as mensagens, na ordem em que saíram.
     def esvaziar
@@ -208,9 +266,11 @@ class Autonomia::Guide::Pedido
     # pedido vencer não ressuscita a chave — a tela já desistiu dela.
     def atualizar(id)
       pedido = carregar(id)
+      ::Autonomia::Guide::Retomada.esquecer(id) if pedido.nil?
       return if pedido.nil?
 
       gravar(id, yield(pedido))
+      ::Autonomia::Guide::Retomada.esquecer(id)
       apagar_andamento(id)
       ::Autonomia::Guide::AoVivo.avisar_fim(id, pedido)
     end

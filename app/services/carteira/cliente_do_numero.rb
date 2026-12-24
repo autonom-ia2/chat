@@ -1,4 +1,5 @@
-# Quem é o cliente que escreve deste número, para o agente responder sobre os seguros dele (#4030, #4066). Há dois jeitos:
+# Quem é o cliente que escreve deste número (Carteira::NumeroDaConversa), para o agente responder sobre os seguros dele (#4030,
+# #4066). Há dois jeitos:
 #
 # 1. PELA FICHA (Carteira::FichaDoNumero; decisão do Rodrigo em 23/12/2026, com o risco do telefone cadastrado errado): o número é o
 #    telefone da ficha em que a corretora guardou os seguros. Ele não prova nada: os seguros dessa ficha são dele, e os da
@@ -12,7 +13,7 @@
 #   pode ter mudado de dono.
 # - O CPF tem de ter vindo deste número (`dito?`), escrito, ditado em áudio ou em foto de documento, desde o último intervalo
 #   maior que SEM_CONVERSA, ou falado na ligação de agora (Autonomia::Agents::Voz::OuvidoNaLigacao). O modelo lê o histórico da
-#   ficha inteira, e o CPF que está lá pode ser de outra pessoa.
+#   ficha inteira, e o CPF que está lá pode ser de outra pessoa. No WhatsApp por QR Code o recorte é menor (`desde_quando`).
 # - Depois de ERROS_MAXIMOS tentativas que não batem, recusa sem conferir até passar ESPERA_DOS_ERROS desde a última. O que
 #   está fora da forma é erro de digitação: não conta.
 # - `:nao_bateu` é uma resposta só: o CPF sem seguro, o seguro sem o segundo dado e o dado errado. Quem pergunta não fica
@@ -20,16 +21,17 @@
 # - Só CPF. O CNPJ e a placa de uma empresa são públicos, e não provam que a pessoa fala por ela: fora da ficha, a equipe
 #   responde.
 #
+# No Instagram, no Messenger, no site e no e-mail não há número (Carteira::PessoaDoCanal; #4147): só o jeito 2 vale, os erros contam também
+# por CPF, em todas as conversas da conta (Carteira::ErrosDoCpf), e no site a confirmação dura um dia, só naquela conversa.
+#
 # Nenhum número vai para log.
 class Carteira::ClienteDoNumero
   SEM_CONVERSA = 365.days
+  DITO_HA_POUCO = 1.day
   ERROS_MAXIMOS = 5
   ESPERA_DOS_ERROS = 1.hour
   MENSAGENS_LIDAS = 200
   CPFS_NA_CONVERSA = 3
-  # As fotos mais novas em que o CPF é procurado quando ele não está escrito. Cada uma é lida uma vez só, e o cliente espera.
-  FOTOS_LIDAS = 3
-  PRAZO_DAS_FOTOS = 10.seconds
   # O que a plataforma já leu do que o cliente mandou. Vale para o CPF ditado em áudio; na foto a descrição esconde o CPF, e
   # quem lê o número é o leitor de documento (`cpfs_das_fotos`).
   LEITURAS_DO_ANEXO = Autonomia::Copilot::MidiaDaConversa::CHAVES
@@ -37,35 +39,44 @@ class Carteira::ClienteDoNumero
   FORA_DE_DIGITO = '^0-9'.freeze
   FORA_DA_PLACA = '^A-Z0-9'.freeze
 
+  # -> nil quando não dá para saber de que número é a conversa. delivery: o turno do agente; sem ele, só a conferência de quem é.
+  def self.da_conversa(conversation, delivery = nil)
+    numero = Carteira::NumeroDaConversa.da(conversation, ligacao: delivery&.ligacao)
+    return if numero.nil?
+
+    delivery&.seguro_para!
+    new(conversation.account, conversation.contact_inbox, numero: numero, ouvido: delivery&.ouvido)
+  end
+
+  # numero: Carteira::NumeroDaConversa ou Carteira::PessoaDoCanal; sem ele, o do vínculo (WhatsApp oficial).
   # ouvido: na ligação, o que o cliente falou nela.
-  def initialize(account, contact_inbox, ouvido: nil)
+  def initialize(account, contact_inbox, numero: Carteira::NumeroDaConversa.do_vinculo(contact_inbox), ouvido: nil)
     @account = account
     @contact_inbox = contact_inbox
+    @numero = numero
     @ouvido = ouvido
-    @ficha = Carteira::FichaDoNumero.new(account, contact_inbox)
+    @erros_do_cpf = Carteira::ErrosDoCpf.new(account, conta: numero.erros_por_cpf?)
+    @ficha = Carteira::FichaDoNumero.new(account, contact_inbox, numero)
   end
 
-  delegate :so_com_a_equipe?, :atencao, to: :@ficha
+  delegate :atencao, to: :@ficha
+
+  # Sem a data da consulta guardada o seguro não sai, e quem responde é a equipe.
+  def so_com_a_equipe? = @guardou == false || @ficha.so_com_a_equipe?
 
   # -> os seguros (relation) de quem escreve: os do CPF confirmado e os da ficha deste número. nil quando não se sabe quem é.
-  def seguros
-    confirmado = documento
-    return da_ficha if confirmado.nil?
+  def seguros = os_dele&.then { |todos| todos if !todos.exists? || (@guardou = Carteira::Confirmacao.mostrou?(@contact_inbox, @account)) }
 
-    dele = da_conta.where(dono_documento: confirmado)
-    da_ficha ? dele.or(da_ficha) : dele
-  end
+  # O seguro é de quem está neste número? Só confere: quem perguntou está noutra conversa, e isso não renova a confirmação daqui
+  # (SegurosDoCliente::EntregaDaApolice.onde).
+  def dono_de?(apolice) = os_dele(a_que_vale&.documento)&.exists?(id: apolice.id) || false
 
   # -> o CPF confirmado, na forma de comparação, ou nil.
   def documento
-    guardada = confirmacao
-    return if guardada&.documento.nil?
-
-    ultima_vez = guardada.usada_em.to_date
-    return if ultima_vez < comeco_da_conversa(ultima_vez)
-
-    guardada.update!(usada_em: Time.current)
-    guardada.documento
+    a_que_vale&.then do |guardada|
+      guardada.update!(usada_em: Time.current)
+      guardada.documento
+    end
   end
 
   # Errou demais há pouco: não adianta pedir os dados.
@@ -97,8 +108,10 @@ class Carteira::ClienteDoNumero
     batem = os_que_batem(dados)
     return conferir(batem.first, dados) if batem.one?
 
-    return :falta_cpf if batem.any? || (cpfs_escritos.empty? && @cpfs_das_fotos.blank?)
+    ditos = cpfs_escritos | Array(@cpfs_das_fotos)
+    return :falta_cpf if batem.any? || ditos.empty?
 
+    @erros_do_cpf.nao_bateram(ditos)
     na_confirmacao { |guardada| errou(guardada) }
   end
 
@@ -111,6 +124,11 @@ class Carteira::ClienteDoNumero
   def self.placa(texto) = texto.to_s.upcase.delete(FORA_DA_PLACA)
 
   private
+
+  def os_dele(confirmado = documento)
+    dele = da_conta.where(dono_documento: confirmado) if confirmado
+    dele && da_ficha ? dele.or(da_ficha) : dele || da_ficha
+  end
 
   def da_conta = Carteira::Apolice.where(account_id: @account.id)
 
@@ -135,10 +153,11 @@ class Carteira::ClienteDoNumero
   # Os CPFs que este número já mandou e que batem com o segundo dado. As fotos só são lidas quando podem resolver: quem pediu
   # guincho manda a foto da batida e a placa, e não pode esperar por elas à toa. Quando dois batem, ele tem de dizer qual é o dele.
   def os_que_batem(dados)
-    batem = da_conta.where(dono_documento: cpfs_escritos).distinct.pluck(:dono_documento).select { |numero| bate?(numero, dados) }
+    escritos = @erros_do_cpf.livres(cpfs_escritos)
+    batem = da_conta.where(dono_documento: escritos).distinct.pluck(:dono_documento).select { |numero| bate?(numero, dados) }
     return batem if batem.any? || !vale_ler_foto?(dados)
 
-    cpfs_das_fotos.uniq.select { |numero| cpf?(numero) && bate?(numero, dados) }
+    @erros_do_cpf.livres(cpfs_das_fotos.uniq).select { |numero| cpf?(numero) && bate?(numero, dados) }
   end
 
   def vale_ler_foto?(dados)
@@ -166,6 +185,15 @@ class Carteira::ClienteDoNumero
     Carteira::Confirmacao.find_by(contact_inbox_id: @contact_inbox.id)
   end
 
+  # A confirmação de um CPF, se ainda vale para este número.
+  def a_que_vale
+    guardada = confirmacao
+    return if guardada&.documento.nil? || guardada.numero != @numero.chave || @numero.venceu?(guardada.confirmada_em)
+
+    ultima_vez = guardada.usada_em.to_date
+    guardada unless ultima_vez < comeco_da_conversa(ultima_vez)
+  end
+
   def com_o_segundo_dado(documento, nascimento, placa)
     return :falta_dado if nascimento.empty? && placa.empty?
 
@@ -189,11 +217,13 @@ class Carteira::ClienteDoNumero
   def conferir(documento, dados)
     na_confirmacao do |guardada|
       next :muitas_tentativas if erros_recentes(guardada) >= ERROS_MAXIMOS
-      next errou(guardada) unless bate?(documento, dados)
+      # O CPF que já errou demais responde como o que não bate (Carteira::ErrosDoCpf).
+      next errou(guardada) unless @erros_do_cpf.tentar?(documento) && bate?(documento, dados)
 
+      @erros_do_cpf.bateu(documento)
       agora = Time.current
       # Os erros ficam: vencem pela espera. Zerados aqui, quem sabe dois CPFs certos tentaria um terceiro sem fim.
-      guardada.update!(documento: documento, confirmada_em: agora, usada_em: agora)
+      guardada.update!(documento: documento, numero: @numero.chave, confirmada_em: agora, usada_em: agora)
       :confirmado
     end
   end
@@ -218,28 +248,22 @@ class Carteira::ClienteDoNumero
   end
 
   def mensagens_lidas
-    @mensagens_lidas ||= mensagens_do_cliente.where('messages.created_at >= ?', comeco_da_conversa.in_time_zone('UTC'))
-                                             .reorder(id: :desc).limit(MENSAGENS_LIDAS).includes(:attachments).to_a
+    @mensagens_lidas ||= mensagens_do_cliente.where('messages.created_at >= ?', desde_quando)
+                                             .reorder(id: :desc).limit(MENSAGENS_LIDAS).includes(:attachments)
+                                             .select { |mensagem| @numero.disse?(mensagem) }
+  end
+
+  # Desde quando o que foi dito é deste número. No WhatsApp por QR Code a corretora troca o telefone da ficha e a conversa segue no
+  # mesmo vínculo, sem a mensagem dizer de que número veio: vale o que veio depois da troca. Sem troca marcada, ela pode ter sido
+  # antes de a marca existir (#4147): vale o de há pouco.
+  def desde_quando
+    comeco = comeco_da_conversa.in_time_zone('UTC')
+    @numero.chave ? [comeco, @numero.desde || DITO_HA_POUCO.ago].max : comeco
   end
 
   # O CPF dos documentos fotografados (CNH, RG, CPF). O que não deu para ler não traz nada, e o agente pede o CPF escrito.
   def cpfs_das_fotos
-    @cpfs_das_fotos ||= documentos_das_fotos.flat_map { |lido| Array(lido['campos']) }
-                                            .filter_map { |campo| campo['valor'] if campo['nome'] == 'cpf' }
-  end
-
-  # Não depende da flag que lê toda mídia na chegada: quem autoriza é a chave do agente. O leitor confere a credencial e o
-  # teto do dia.
-  def documentos_das_fotos
-    return [] unless Crm::Ai::Config.media_enabled?
-
-    leitor = Crm::Ai::LeitorDeDocumento.new(account: @account)
-    ate_em = PRAZO_DAS_FOTOS.from_now
-    fotos = mensagens_lidas.flat_map(&:attachments).select { |anexo| %w[image file].include?(anexo.file_type.to_s) }
-    fotos.first(FOTOS_LIDAS).filter_map do |foto|
-      resta = (ate_em - Time.current).floor
-      leitor.ler(foto, prazo: [resta, Crm::Ai::LeitorDeDocumento::PRAZO].min) if resta.positive?
-    end
+    @cpfs_das_fotos ||= Carteira::CpfNasFotos.new(@account, mensagens_lidas).call
   end
 
   def textos_da(mensagem)

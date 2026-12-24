@@ -12,7 +12,7 @@ class Crm::Ai::InteractiveOperation # rubocop:disable Metrics/ClassLength
     @context = { account: @account, account_user: @account_user, user: @user }
   end
 
-  def authorize! # rubocop:disable Metrics/CyclomaticComplexity
+  def authorize! # rubocop:disable Metrics/CyclomaticComplexity, Metrics/MethodLength
     authorize_requester!
     case @data.fetch('operation')
     when 'meeting_times', 'meeting_invite', 'meeting_summary' then authorize_meeting!
@@ -29,6 +29,8 @@ class Crm::Ai::InteractiveOperation # rubocop:disable Metrics/ClassLength
     when 'meta_ads_quote_message' then authorize_meta_ads_quote!
     when 'whatsapp_template_suggestion' then authorize_whatsapp_templates!
     when Crm::MetaAds::ComentariosIa::EnsaioNaFila::OPERACAO then Crm::MetaAds::ComentariosIa::EnsaioNaFila.autorizar!(@context, @inputs)
+    when Crm::MetaAds::ComentariosIa::Venda::ExemploNaFila::OPERACAO
+      Crm::MetaAds::ComentariosIa::Venda::ExemploNaFila.autorizar!(@context, @inputs)
     when Onboarding::Montagem::NaFila::OPERACAO then Onboarding::Montagem::NaFila.autorizar!(@context)
     else raise ArgumentError, 'unknown_interactive_operation'
     end
@@ -54,6 +56,8 @@ class Crm::Ai::InteractiveOperation # rubocop:disable Metrics/ClassLength
     when 'meta_ads_quote_message' then meta_ads_quote_message
     when 'whatsapp_template_suggestion' then whatsapp_template_suggestion
     when Crm::MetaAds::ComentariosIa::EnsaioNaFila::OPERACAO then Crm::MetaAds::ComentariosIa::EnsaioNaFila.executar(@context, @inputs)
+    when Crm::MetaAds::ComentariosIa::Venda::ExemploNaFila::OPERACAO
+      Crm::MetaAds::ComentariosIa::Venda::ExemploNaFila.executar(@context, @inputs)
     when Onboarding::Montagem::NaFila::OPERACAO then Onboarding::Montagem::NaFila.executar(@context, @inputs)
     end
   end

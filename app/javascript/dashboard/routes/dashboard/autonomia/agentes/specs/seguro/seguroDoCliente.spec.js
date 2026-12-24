@@ -3,17 +3,25 @@ import { withFullI18n } from 'test-i18n';
 import OpcaoDoSeguro from '../../components/seguro/OpcaoDoSeguro.vue';
 import FaltaUmPasso from '../../components/seguro/FaltaUmPasso.vue';
 import AvisoCanalSemSeguro from '../../components/seguro/AvisoCanalSemSeguro.vue';
-import { FALTA, canalSemSeguro, oQueFalta } from '../../utils/seguroDoCliente';
+import {
+  FALTA,
+  canalSemSeguro,
+  comOndeAtende,
+  preferidos,
+  oQueFalta,
+} from '../../utils/seguroDoCliente';
 
 withFullI18n('pt_BR');
 
-const OFICIAL = { id: 5, nome: 'WhatsApp da corretora' };
+const WHATS = { id: 5, nome: 'WhatsApp da corretora', canal: 'whatsapp' };
+const INSTA = { id: 8, nome: 'Instagram da Corretora', canal: 'instagram' };
+const SITE = { id: 9, nome: 'Chat do site', canal: 'site' };
 const PRONTO = {
   ligado: true,
   tem_seguros: true,
-  oficiais: [OFICIAL],
-  do_celular: false,
-  atende_no: OFICIAL,
+  canais: [WHATS],
+  funciona_em: [WHATS],
+  atende_no: WHATS,
 };
 
 describe('oQueFalta', () => {
@@ -25,16 +33,39 @@ describe('oQueFalta', () => {
     expect(oQueFalta(PRONTO)).toBe('');
   });
 
-  it('um passo por vez: primeiro os seguros, depois o WhatsApp oficial', () => {
+  it('para colocar o agente, o WhatsApp vem primeiro; sem ele, os outros', () => {
+    expect(preferidos([INSTA, WHATS])).toEqual([WHATS]);
+    expect(preferidos([INSTA, SITE])).toEqual([INSTA, SITE]);
+  });
+
+  it('um passo por vez: primeiro os seguros, depois o canal', () => {
     const nada = {
       ...PRONTO,
       tem_seguros: false,
-      oficiais: [],
+      canais: [],
       atende_no: null,
     };
     expect(oQueFalta(nada)).toBe(FALTA.SEGUROS);
     expect(oQueFalta({ ...nada, tem_seguros: true })).toBe(FALTA.CONECTAR);
     expect(oQueFalta({ ...PRONTO, atende_no: null })).toBe(FALTA.CANAL);
+    expect(oQueFalta({ ...PRONTO, desconectado: true })).toBe(FALTA.RECONECTAR);
+  });
+
+  it('atendendo em dois WhatsApp, vale o conectado', () => {
+    const OUTRO = { id: 8, nome: 'Filial' };
+    const lido = { atende_em: [WHATS, OUTRO] };
+    expect(comOndeAtende(lido, ({ id }) => id === 8)).toMatchObject({
+      atende_no: OUTRO,
+      desconectado: false,
+    });
+    expect(comOndeAtende(lido, () => false)).toMatchObject({
+      atende_no: WHATS,
+      desconectado: true,
+    });
+    expect(comOndeAtende({ atende_em: [] }, () => true)).toMatchObject({
+      atende_no: null,
+      desconectado: false,
+    });
   });
 });
 
@@ -44,7 +75,9 @@ describe('canalSemSeguro', () => {
     { inbox_id: 6, name: 'Chat do site' },
   ];
 
-  it('só fala do canal que não é o oficial, com a opção ligada', () => {
+  it('só fala do canal em que ela não funciona, com a opção ligada', () => {
+    const nosDois = { ...PRONTO, canais: [WHATS, { ...SITE, id: 6 }] };
+    expect(canalSemSeguro(nosDois, canais, 6)).toBe('');
     expect(canalSemSeguro(PRONTO, canais, 6)).toBe('Chat do site');
     expect(canalSemSeguro(PRONTO, canais, 5)).toBe('');
     expect(canalSemSeguro(PRONTO, canais, null)).toBe('');
@@ -94,14 +127,9 @@ describe('OpcaoDoSeguro', () => {
       'Depois de começar, falta trazer os seguros dos seus clientes.'
     );
     expect(semSeguros.find('[data-passo]').exists()).toBe(false);
-    const doCelular = {
-      ...PRONTO,
-      oficiais: [],
-      atende_no: null,
-      do_celular: true,
-    };
-    expect(frase(montar(doCelular, cartao))).toBe(
-      'Depois de começar, falta conectar o WhatsApp oficial. O que você usa hoje é o do celular.'
+    const semWhatsapp = { ...PRONTO, canais: [], atende_no: null };
+    expect(frase(montar(semWhatsapp, cartao))).toBe(
+      'Depois de começar, falta conectar o WhatsApp da corretora.'
     );
   });
 
@@ -112,14 +140,47 @@ describe('OpcaoDoSeguro', () => {
     expect(tela.emitted('testar')).toEqual([['Meu seguro cobre vidro?']]);
   });
 
-  it('na página, com algo faltando: um passo e um botão', async () => {
-    const tela = montar(
-      { ...PRONTO, atende_no: null },
-      { canal: OFICIAL.nome }
+  it('na página, em mais de um canal: os dois nomes, ou se falta algum', () => {
+    const em = (funcionam, fora = []) => {
+      const atuais = [...funcionam, ...fora].map(({ id, nome }) => ({
+        inbox_id: id,
+        name: nome,
+      }));
+      return frase(montar({ ...PRONTO, funciona_em: funcionam }, { atuais }));
+    };
+    const TELEGRAM = { id: 20, nome: 'Telegram da Corretora' };
+    expect(em([WHATS, INSTA])).toBe(
+      'Ligado no WhatsApp da corretora e no Instagram da Corretora.'
     );
+    const tres = [WHATS, INSTA, SITE];
+    expect(em(tres)).toBe('Ligado em todos os canais em que Clara atende.');
+    expect(em(tres, [TELEGRAM])).toBe(
+      'Ligado em todos os canais, menos no Telegram da Corretora.'
+    );
+    expect(em(tres, [TELEGRAM, { id: 21, nome: 'SMS' }])).toBe(
+      'Ligado em 3 dos 5 canais em que Clara atende.'
+    );
+  });
+
+  it('na página, atendendo só onde ela não funciona: diz onde', () => {
+    const TELEGRAM = { inbox_id: 20, name: 'Telegram da Corretora' };
+    const semCanal = { ...PRONTO, funciona_em: [], atende_no: null };
+    const tela = montar(semCanal, { atuais: [TELEGRAM] });
+    expect(tela.get('[data-passo] p').text()).toBe(
+      'No Telegram da Corretora, Clara não responde sobre o seguro do cliente.'
+    );
+    expect(tela.get('[data-resolver]').text()).toBe('Escolher outro canal');
+    const emDois = { atuais: [TELEGRAM, { inbox_id: 21, name: 'SMS' }] };
+    expect(montar(semCanal, emDois).get('[data-passo] p').text()).toBe(
+      'Nos canais em que atende, Clara não responde sobre o seguro do cliente.'
+    );
+  });
+
+  it('na página, com algo faltando: um passo e um botão', async () => {
+    const tela = montar({ ...PRONTO, atende_no: null }, { canal: WHATS.nome });
     expect(frase(tela)).toBe('Ainda não está funcionando.');
     expect(tela.get('[data-passo] p').text()).toBe(
-      'Falta colocar Clara no WhatsApp oficial.'
+      'Falta escolher onde Clara atende.'
     );
     expect(tela.get('[data-resolver]').text()).toBe(
       'Colocar no WhatsApp da corretora'
@@ -130,6 +191,19 @@ describe('OpcaoDoSeguro', () => {
 
     const varios = montar({ ...PRONTO, atende_no: null });
     expect(varios.get('[data-resolver]').text()).toBe('Escolher o canal');
+
+    const caiu = montar({ ...PRONTO, desconectado: true });
+    expect(frase(caiu)).toBe('Ainda não está funcionando.');
+    expect(caiu.get('[data-passo] p').text()).toBe(
+      'Falta conectar o WhatsApp da corretora.'
+    );
+    expect(caiu.get('[data-resolver]').text()).toBe('Conectar o WhatsApp');
+    const oInstagram = montar({
+      ...PRONTO,
+      atende_no: INSTA,
+      desconectado: true,
+    });
+    expect(oInstagram.get('[data-resolver]').text()).toBe('Conectar de novo');
   });
 
   it('quem não pode dar o passo não vê botão que não abre', () => {
@@ -163,16 +237,18 @@ describe('OpcaoDoSeguro', () => {
 describe('FaltaUmPasso', () => {
   it('diz o passo e leva a ele', async () => {
     const tela = mount(FaltaUmPasso, {
-      props: { nome: 'Clara', falta: FALTA.CONECTAR, doCelular: true },
+      props: { nome: 'Clara', falta: FALTA.CONECTAR },
     });
-    expect(tela.text()).toContain(
-      'O que você usa hoje é o do celular. Conecte o WhatsApp oficial: é só por ele que Clara responde sobre seguro.'
-    );
-    expect(tela.get('[data-resolver]').text()).toBe(
-      'Conectar o WhatsApp oficial'
-    );
+    expect(tela.text()).toContain('Conecte o WhatsApp da corretora.');
+    expect(tela.get('[data-resolver]').text()).toBe('Conectar o WhatsApp');
     await tela.get('[data-resolver]').trigger('click');
     expect(tela.emitted('resolver')).toHaveLength(1);
+
+    await tela.setProps({ falta: FALTA.RECONECTAR, canal: WHATS });
+    expect(tela.text()).toContain('Falta conectar o WhatsApp da corretora.');
+    expect(tela.get('[data-resolver]').text()).toBe('Conectar o WhatsApp');
+    await tela.setProps({ canal: INSTA });
+    expect(tela.get('[data-resolver]').text()).toBe('Conectar de novo');
 
     await tela.setProps({ falta: FALTA.SEGUROS });
     expect(tela.text()).toContain('Traga os seguros dos seus clientes.');

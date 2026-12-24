@@ -162,7 +162,8 @@
       "APOIO": "Pick a channel. Its messages arrive here, together with all the others.",
       "COMECE": {
         "WHATSAPP_API": {
-          "TEXTO": "You don't have WhatsApp here yet. Scan a QR code with the company phone and you're done."
+          "TEXTO": "You don't have WhatsApp here yet. Scan a QR code with the company phone and you're done.",
+          "DO_AGENTE": "Scan a QR Code with the company phone and you are done."
         },
         "INSTAGRAM": {
           "TEXTO": "Your WhatsApp is already here. Bring your Instagram direct messages too: sign in and you're done."

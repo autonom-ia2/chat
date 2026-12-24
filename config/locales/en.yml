@@ -2050,6 +2050,7 @@ en:
         template_offer_expired: 'The message template offer has expired.'
         no_conversation: 'The card no longer has a linked conversation.'
         whatsapp_group: 'The conversation is a WhatsApp group, and the AI does not send messages in groups.'
+        mudou_de_numero: "The customer's contact details changed after this card was created."
         texto_diferente: 'The approved WhatsApp template has a different text than expected.'
         sem_consentimento: 'The account owner has not allowed the system to create WhatsApp templates (Templates › Permission).'
         perfil_invalido: 'The inbox WhatsApp profile is not complete enough to use templates.'

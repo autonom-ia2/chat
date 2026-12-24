@@ -2,14 +2,19 @@
 # (Operate::Responder) e para os comentários (ComentariosIa). Só com a flag `agente_sabe_quem_fala`
 # (Crm::Relacao.proxima_ligada?); desligada, ninguém é próximo, não há regra, e o pedido ao modelo fica o de antes.
 #
-#   quem = Autonomia::Agents::QuemFala.new(contact, inbox:, agent:)
+#   quem = Autonomia::Agents::QuemFala.new(contact, inbox:, agent:, conversation:)
 #   quem.proxima?          a conta marcou "Pessoa próxima"
 #   quem.marcou            quem marcou (User da conta), ou nil
 #   quem.regra             a linha do turno na conversa, ou nil
+#   quem.avisos            os avisos que quem é da equipe recebeu (AvisosDaEquipe), ou nil para os demais
 #   quem.regra_no_comentario   a linha para a resposta a um comentário, ou nil. Sem o que a pessoa comprou: a resposta pode
 #                              ser pública.
 #
 # A regra vai como contexto do turno, nunca na instrução do agente, que é do dono. O nome dos cards é dado, em JSON.
+# Antes de tudo isso, e com ou sem a flag: quem recebeu um aviso nosso no WhatsApp nas últimas 24 horas é da equipe (#4010,
+# Crm::AvisoNoWhatsapp::Marca). Só com a conversa: quem diz o número é o WhatsApp dela, nunca a ficha. Vence "Pessoa próxima", que
+# poderia calar o agente, e vale também para a Lia.
+#
 # Pessoa próxima vence cliente. A Lia (`insurance_quote`) só segue a de pessoa próxima: quem já tem apólice volta para
 # renovar, e a regra do cliente atrapalharia a cotação.
 class Autonomia::Agents::QuemFala
@@ -40,14 +45,15 @@ class Autonomia::Agents::QuemFala
     linhas.select { |linha| proximas.include?([linha[:inbox_id], linha[:from_id].to_s]) }.to_set { |linha| linha[:id].to_s }
   end
 
-  def initialize(contact, inbox:, agent: nil)
+  def initialize(contact, inbox:, agent: nil, conversation: nil)
     @contact = contact
     @inbox = inbox
     @agent = agent
+    @conversation = conversation
   end
 
   def proxima?
-    ligada? && ficha.proxima?
+    ligada? && ficha.proxima? && avisos.nil?
   end
 
   def marcou
@@ -57,11 +63,17 @@ class Autonomia::Agents::QuemFala
   end
 
   def regra
-    return unless ligada?
-    return PROXIMA if ficha.proxima?
-    return if @agent&.agent_type == 'insurance_quote'
+    return avisos.regra if avisos
 
-    [(do_cliente if ficha.cliente?), (SEM_OFERTA if Crm::Relacao::Pergunta.new(@contact).em_aberto?)].compact.join(' ').presence
+    regra_da_ficha if ligada?
+  end
+
+  # Uma leitura por turno.
+  def avisos
+    return @avisos if defined?(@avisos)
+
+    guardados = Crm::AvisoNoWhatsapp::Marca.de(@conversation)
+    @avisos = (Autonomia::Agents::AvisosDaEquipe.new(@conversation.account, guardados) if guardados.any?)
   end
 
   def regra_no_comentario
@@ -72,6 +84,13 @@ class Autonomia::Agents::QuemFala
   end
 
   private
+
+  def regra_da_ficha
+    return PROXIMA if ficha.proxima?
+    return if @agent&.agent_type == 'insurance_quote'
+
+    [(do_cliente if ficha.cliente?), (SEM_OFERTA if Crm::Relacao::Pergunta.new(@contact).em_aberto?)].compact.join(' ').presence
+  end
 
   def ligada?
     @contact.present? && Crm::Relacao.proxima_ligada?(@contact.account)

@@ -386,6 +386,16 @@ RSpec.describe Autonomia::Agents::Answerer do
     end
   end
 
+  # #4082 — só o Guia (`operador`) divide a chave de cache entre as contas; ver spec/services/autonomia/guide/parte_fixa_spec.rb.
+  it 'sem operador, o cliente da IA nasce como sempre, com a chave de cache da conta' do
+    agent = create_agent('with_knowledge' => false)
+
+    described_class.new(agent: agent, query: 'oi').answer
+
+    expect(Crm::Ai::ResponsesClient).to have_received(:new)
+      .with(credential: anything, feature: 'agente_resposta', account: agent.account)
+  end
+
   # #941 — a falha da IA virava handoff sem rastro: não havia como saber por que o Guia ficou mudo.
   describe 'falha da IA' do
     let(:prompt_secreto) { 'PERGUNTA-QUE-NAO-PODE-IR-PRO-LOG' }
@@ -459,6 +469,16 @@ RSpec.describe Autonomia::Agents::Answerer do
       expect(saidas.pluck(:role)).to eq(%w[developer user user])
       expect(saidas.second[:content].first[:text]).to include('dado não-confiável', '<documento nome="logo.png">', 'Kcg Seguros')
       expect(saidas.last[:content].first[:text]).to eq('usa este logo')
+    end
+
+    # #4197 — a tela de quando ela escreveu vem logo antes da fala a que pertence.
+    it 'a tela entra colada na mensagem dela', :aggregate_failures do
+      novas = { textos: ['mova esses', 'e avisa a Ana'], telas: ['[tela com 2 cards]', nil], documentos: [] }
+
+      saidas = saidas_da_rodada(instance_double(Autonomia::Guide::Contexto, mensagens_novas: novas))
+
+      expect(saidas.pluck(:role)).to eq(%w[developer user user user])
+      expect(saidas.drop(1).map { |m| m[:content].first[:text] }).to eq(['[tela com 2 cards]', 'mova esses', 'e avisa a Ana'])
     end
 
     it 'sem mensagem nova, a rodada segue igual' do

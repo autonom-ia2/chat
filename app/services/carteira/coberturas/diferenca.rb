@@ -1,7 +1,7 @@
 # O que o PDF guardado num seguro diz de diferente do cadastro (#4066), para a corretora resolver com um toque
 # (Carteira::Pdf::Conferencia). Fica em `coberturas['diferente']`: o caso, o número, as datas e o nome do segurado que estão no
 # PDF. O CPF ou o CNPJ lido serve só para comparar: dele fica guardado apenas se é outro (`outro_documento`) ou o mesmo
-# (`mesmo_documento`). Faltando um dos dois, não se sabe, e não há marca.
+# (`mesmo_documento`). Faltando um dos dois, não se sabe, e não há marca. `mesmo_carro` quem põe é Carteira::Coberturas::Ler.
 #
 # O caso é o primeiro que servir:
 # - `nao_e_apolice`: o leitor disse que o arquivo não é uma apólice. Vem antes de tudo: a proposta de renovação não renova nada;
@@ -33,6 +33,11 @@ class Carteira::Coberturas::Diferenca
   def self.do_item(apolice, item)
     lido = Carteira::ItemLido.new(item)
     new(apolice, LIDOS.index_with { |nome| lido.certo(nome) })
+  end
+
+  # Só o número ou as datas são outros, e o CPF ou o CNPJ está nos dois lados e é o mesmo.
+  def self.da_mesma_pessoa?(aviso)
+    [IGUAL, RENOVACAO].include?(aviso.to_h['caso']) && aviso['mesmo_documento'] == true
   end
 
   # A corretora disse que o PDF é deste seguro. -> o que sobra do aviso, sem olhar o segurado, ou nil.

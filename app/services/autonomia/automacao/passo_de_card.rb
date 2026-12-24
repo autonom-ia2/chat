@@ -70,7 +70,7 @@ class Autonomia::Automacao::PassoDeCard
   # O card no contato (e na conversa, quando há) do alvo.
   def do_alvo(etapa)
     return pulado('sem_contato') if @contato.nil?
-    return pulado('fora_do_funil') if Crm::Relacao.fora_do_funil?(@contato)
+    return pulado('fora_do_funil') if Crm::Relacao.fora_do_funil?(@contato, conversation: @conversa)
     return pulado('nao_e_negocio') if nao_e_negocio?
 
     criar(etapa)

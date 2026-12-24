@@ -72,6 +72,8 @@ const props = defineProps({
   caixas: { type: Array, default: () => [] },
   // #3211 (nota 5 do mockup) — o texto do passo no topo da gaveta ("Passo 3 de 3" do agente contratado), ou null.
   textoDoPasso: { type: String, default: null },
+  // #4147: a pessoa tocou em "Escolher o canal": só os canais, o "quando" e o "Salvar". O resto fica como está.
+  querCanal: { type: Boolean, default: false },
 });
 
 const emit = defineEmits(['fechar', 'pronto', 'voltarAAtender', 'reler']);
@@ -143,6 +145,7 @@ const semLista = computed(() => carregandoCanais.value || erroCanais.value);
 const mostrarOutras = computed(
   () =>
     props.recebeEmOutras &&
+    !props.querCanal &&
     !voltar.value &&
     !somenteLeitura.value &&
     !props.semLeitura &&

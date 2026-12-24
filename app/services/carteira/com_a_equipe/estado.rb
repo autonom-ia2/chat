@@ -2,10 +2,11 @@
 #
 #   { evento:, motivo:, estado: 'pedindo' | 'lendo' | 'pronto' | 'esperando' | 'falhou' | 'falta',
 #     seguro: { tipo:, ramoOriginal:, seguradora:, bem: }, apoliceId:, segurado:, outroNome:, outroDocumento:, podeDesfazer:, faltam: [...], naoLeu:,
-#     podeGuardar:, pdf:, foraDoPrazo:, chamado:, pergunta: }
+#     podeGuardar:, pdf:, foraDoPrazo:, porModelo:, chamado:, pergunta: }
 #
 # pergunta: o que o cliente perguntou, quando é a pessoa que vai responder ('falhou' e 'falta').
-# foraDoPrazo: passaram as 24 horas do WhatsApp, e só um modelo de mensagem chama o cliente. chamado: a equipe já mandou um.
+# foraDoPrazo: passou o prazo do canal, e o agente só responde quando o cliente escrever. porModelo: no WhatsApp oficial, um modelo de
+# mensagem o chama de volta. chamado: a equipe já mandou um.
 #
 # A pergunta aparece só quando ela serve: a conversa está na mão da equipe, ninguém respondeu o cliente depois da pergunta e o motivo ainda
 # é verdade. Nunca leva o CPF.
@@ -25,7 +26,8 @@ class Carteira::ComAEquipe::Estado
 
     { evento: @registro.id, motivo: motivo, estado: estado, seguro: seguro, apoliceId: apolice&.id, segurado: segurado,
       outroNome: outro_nome?, outroDocumento: outro_documento?, podeDesfazer: pode_desfazer?, faltam: faltam, naoLeu: @dados['nao_leu'] == true,
-      podeGuardar: le_pdf?, pdf: pdf, foraDoPrazo: fora_do_prazo?, chamado: EQUIPE.chamado?(@conversa, @registro), pergunta: pergunta }
+      podeGuardar: le_pdf?, pdf: pdf, foraDoPrazo: fora_do_prazo?, porModelo: @conversa.inbox.whatsapp?,
+      chamado: EQUIPE.chamado?(@conversa, @registro), pergunta: pergunta }
   end
 
   def motivo = @dados['motivo']
@@ -91,7 +93,7 @@ class Carteira::ComAEquipe::Estado
 
   def acabou?
     @registro.nil? || [EQUIPE::PASSOU, EQUIPE::RESPONDIDO].include?(passo) || @conversa.resolved? ||
-      EQUIPE.pessoa_respondeu?(@conversa, @registro) || respondeu_e_parou?
+      EQUIPE.pessoa_respondeu?(@conversa, @registro) || EQUIPE.outro_numero?(@conversa, @registro) || respondeu_e_parou?
   end
 
   # A resposta que falhou e foi reenviada pela conversa também chegou.

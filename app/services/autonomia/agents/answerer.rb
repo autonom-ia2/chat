@@ -380,28 +380,37 @@ module Autonomia
 
         # O prompt e o cliente ficam na instância: a reescrita pedida pela conferência de preços os reusa.
         @prompt = montar_prompt(snippets)
-        tentativas = @prova ? { max_retries: 0 } : {}
-        @cliente = Crm::Ai::ResponsesClient.new(credential: credential, feature: @feature, account: @agent.account, **tentativas)
+        @cliente = Crm::Ai::ResponsesClient.new(credential: credential, feature: @feature, account: @agent.account, **opcoes_do_cliente)
         raw = @cliente.create_with_tool_executor(
           model: Config::ANSWERER_MODEL,
           instructions: @prompt.instructions,
           input: entrada_do_modelo,
-          schema: @delivery&.campo_a_mais ? @delivery.campo_a_mais.schema(schema_da_resposta) : schema_da_resposta,
+          schema: campos_do_turno.reduce(schema_da_resposta) { |base, campo| campo.schema(base) },
           reasoning_effort: Config::ANSWERER_REASONING_EFFORT,
           tools: answer_tools,
           max_rodadas: @max_rodadas,
           **{ max_segundos: @max_segundos, timeout: (PROVA_TIMEOUT_S if @prova), leitura: leitura_no_turno,
               ouvinte: ouvinte_do_operador, primeira_ferramenta: @delivery&.volta&.ferramenta(answer_tools) }.compact
         ) { |calls| execute_tool_calls(calls).tap { |saidas| guardar_para_a_volta(saidas) } }
-        insistir_na_volta(resposta_do_modelo(raw[:text]).tap { |parsed| @delivery&.campo_a_mais&.ler(parsed) }) # #4011, #4148
+        insistir_na_volta(resposta_do_modelo(raw[:text]).tap { |parsed| campos_do_turno.each { |campo| campo.ler(parsed) } }) # #4148
       rescue Crm::Ai::ResponsesClient::Error, JSON::ParserError => e
         ia_indisponivel(e)
       end
+
+      # Quem pede um campo a mais na resposta: a marcação num story (#4011), a volta do seguro (#4148) e os avisos da equipe (#4010).
+      # Vazio, o schema é o de sempre.
+      def campos_do_turno = @delivery&.campos_do_turno.to_a
 
       # #3225: a leitura da mensagem que o cliente manda no meio do turno (`Operate::LeituraNoTurno`), que o Responder deixa
       # no contexto de entrega, só no atendimento com a flag. Sem ela, o laço e o pedido ao modelo ficam os de antes.
       def leitura_no_turno
         @delivery&.leitura
+      end
+
+      # #4082: o começo do pedido do Guia (`operador`) é o mesmo em toda conta com a mesma instrução, e não leva dado dela:
+      # com uma chave de cache só, a pergunta de uma conta deixa quente a da outra. Os demais agentes ficam com a da conta.
+      def opcoes_do_cliente
+        { max_retries: (0 if @prova), cache_key_scope: (:feature if @operador) }.compact
       end
 
       # #4083: o Guia mostra a resposta enquanto ela é escrita. Só ele tem `operador`: nos demais, a ida é a de sempre.
@@ -411,12 +420,13 @@ module Autonomia
       # #3237: a busca na web põe `utm_source=openai` nos links; sai aqui, antes de a resposta ir a qualquer caminho.
       # #3279: o contratado com a busca limitada (`sites_da_busca`) tem na instrução onde e como o link vai; a citação
       # automática da busca, no meio da frase, sai inteira.
+      # #4184: no turno em que o agente consultou o seguro do cliente, a citação da busca também sai.
       # #4083: no Guia (`operador`) o link continua clicável, como apareceu enquanto ele escrevia.
       def resposta_do_modelo(texto)
         parsed = JSON.parse(texto)
         return nil unless parsed.is_a?(Hash)
 
-        sem_citacao = Contratados.sites_da_busca(@agent).present?
+        sem_citacao = Contratados.sites_da_busca(@agent).present? || (:da_busca if @consultou_o_seguro)
         parsed.slice('reply')
               .transform_values { |reply| LinkSemMarca.limpar(reply, sem_citacao: sem_citacao, clicavel: @operador.present?) }
               .then { |limpo| parsed.merge(limpo) }
@@ -546,9 +556,11 @@ module Autonomia
         novas = @operador.mensagens_novas
         return [] if novas[:textos].empty?
 
+        # Cada fala vem logo depois da tela em que a pessoa a escreveu, quando ela mudou de tela ou de seleção (#4197).
+        falas = novas[:textos].zip(novas[:telas].to_a).flat_map { |texto, tela| [tela, texto].compact }
         [PromptParts::Mensagem.montar('developer', AVISO_DE_MENSAGEM_NOVA),
          (PromptParts::Documentos.mensagem(novas[:documentos]) if novas[:documentos].any?)].compact +
-          novas[:textos].map { |texto| PromptParts::Mensagem.montar('user', texto) }
+          falas.map { |texto| PromptParts::Mensagem.montar('user', texto) }
       end
 
       def saidas_das_chamadas(calls, repetidas, tools_by_slug, specialists_by_function)
@@ -569,6 +581,7 @@ module Autonomia
       # do Copiloto e de quem chama sem `trust_instruction` a vê); a que rodou só trava a próxima escrita sem recusa.
       def executar_chamada(call, repetidas, tools_by_slug, specialists_by_function)
         tool = tools_by_slug[call['name'].to_s]
+        @consultou_o_seguro ||= tool&.slug == Tools::Native::SegurosDoCliente::SLUG
         return repetidas[call].tap { |saida| anotar_leitura(tool, saida, recusou: true) } if repetidas.key?(call)
 
         recusas_antes = Tools::Recusa.registradas

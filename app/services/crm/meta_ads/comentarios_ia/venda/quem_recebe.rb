@@ -1,9 +1,14 @@
 # Vender na conversa (#4010): quem da equipe recebe um aviso da venda. É quem está com a conversa; sem ninguém nela, quem administra a
 # conta. Sempre gente que vê a conversa e deixou aquele aviso ligado (Crm::MetaAdsSaleAlert).
 #
-# `alcanca?` diz se o aviso pode tocar num aparelho agora: só o navegador inscrito conta. A inscrição do aplicativo (FCM) não conta,
-# porque ninguém confirma que ela entrega. É o que deixa a atendente dizer "já chamei".
+# `alcanca?` diz se o aviso pode chegar a alguém agora: no navegador inscrito, ou no WhatsApp que a pessoa deixou, com um número da conta
+# no ar (Crm::AvisoNoWhatsapp::Numeros). A inscrição do aplicativo (FCM) não conta, porque ninguém confirma que ela entrega. É o que deixa
+# a atendente dizer "já chamei".
 class Crm::MetaAds::ComentariosIa::Venda::QuemRecebe
+  def self.aparelho?(user)
+    VapidService.public_key.present? && user.notification_subscriptions.browser_push.any?(&:supported_browser_push_endpoint?)
+  end
+
   # conversation: nil no Direct que parou e no Testar.
   def initialize(account:, conversation: nil)
     @account = account
@@ -17,7 +22,8 @@ class Crm::MetaAds::ComentariosIa::Venda::QuemRecebe
   end
 
   def alcanca?(caso)
-    VapidService.public_key.present? && pessoas(caso).any? { |user| aparelho?(user) }
+    quem = pessoas(caso)
+    quem.any? { |user| self.class.aparelho?(user) } || whatsapp?(quem)
   end
 
   # O primeiro nome, quando o aviso é de uma pessoa só.
@@ -44,7 +50,11 @@ class Crm::MetaAds::ComentariosIa::Venda::QuemRecebe
     account_user.present? && ConversationPolicy.new({ user: user, account: @account, account_user: account_user }, @conversation).show?
   end
 
-  def aparelho?(user)
-    user.notification_subscriptions.browser_push.any?(&:supported_browser_push_endpoint?)
+  def whatsapp?(quem)
+    telefones = Crm::MetaAdsSaleAlert.where(account_id: @account.id, user_id: quem.map(&:id)).where.not(phone: nil).pluck(:phone)
+    return false if telefones.empty?
+
+    numeros = Crm::AvisoNoWhatsapp::Numeros.new(@account)
+    telefones.any? { |telefone| numeros.alcanca?(telefone) }
   end
 end

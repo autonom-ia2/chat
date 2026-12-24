@@ -6,7 +6,8 @@
 # - Trechos (e Ditos): preço e link saem na conversa iguais ao texto dela.
 # - Resposta (e Fontes): a resposta do turno, conferida antes de sair. DepoisDaFala: o que só vale com a fala entregue.
 # - Contexto: o que a atendente recebe em cada turno, e QuemRecebe: quem da equipe pode ser avisado.
-# - Avisar (e DirectParadoJob): o sino e o celular da equipe. Retomada: pede o WhatsApp antes de o prazo do Direct acabar.
+# - Avisar (e DirectParadoJob): o sino e o celular da equipe. NoWhatsapp: o WhatsApp que a pessoa deixou.
+# - Retomada: pede o WhatsApp dela antes de o prazo do Direct acabar.
 # - Registrar: o que cada resposta contou da pessoa (Crm::MetaAdsCommentSale).
 module Crm::MetaAds::ComentariosIa::Venda
   # A chave da conta. O nome só é escrito aqui e no config/features.yml.
@@ -19,5 +20,12 @@ module Crm::MetaAds::ComentariosIa::Venda
 
   def impressao(instrucao)
     Digest::SHA256.hexdigest(instrucao.to_s)
+  end
+
+  # Quem começa e quem para de vender: um de cada vez, até o fim da transação de quem chama. São duas travas, sempre nesta ordem, para um não
+  # prender o outro: a da caixa (Atendente.travar_a_caixa!), quando se sabe qual é, e a do post ou anúncio (Painel#travar_o_cuidado!).
+  def travar!(nome)
+    chave = ActiveRecord::Base.sanitize_sql_array(['SELECT pg_advisory_xact_lock(hashtext(?))', "comentarios_ia/venda/#{nome}"])
+    ActiveRecord::Base.connection.execute(chave)
   end
 end

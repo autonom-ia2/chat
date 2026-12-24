@@ -69,7 +69,7 @@ class Autonomia::Agents::Tools::Native::GuiaExecucao < Autonomia::Agents::Tools:
     return sem_leitura(nao_lidos) if nao_lidos.any?
 
     feito(@operador.executar(acao, dados))
-  rescue ::Autonomia::Guide::Acoes::CorpoForaDoFormato => e
+  rescue ::Autonomia::Guide::Acoes::CorpoForaDoFormato, ::Autonomia::Guide::AndamentoAnterior::NaoRepetir => e
     e.message
   rescue ::Autonomia::Guide::Acoes::Recusada => e
     "#{e.message}#{vizinhas}"

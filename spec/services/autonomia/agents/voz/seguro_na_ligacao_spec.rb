@@ -38,7 +38,9 @@ RSpec.describe Autonomia::Agents::Voz::SeguroNaLigacao, :aggregate_failures do
   end
 
   it 'vai à ligação do WhatsApp oficial, e não à dos outros canais nem à da corretora sem seguro' do
-    outra = conversa_na(create(:inbox, account: account))
+    # No site o texto consulta, e a ligação não: ela é só do WhatsApp.
+    outra = conversa_na(create(:channel_widget, account: account).inbox)
+    expect(consulta.no_turno?(outra)).to be(true)
     partes = ->(conversation) { Autonomia::Agents::Voz::Instrucao.partes(agent: agent, conversation: conversation) }
 
     expect(nome_nas_ferramentas(conversa)).to include(consulta::SLUG)
@@ -141,12 +143,24 @@ RSpec.describe Autonomia::Agents::Voz::SeguroNaLigacao, :aggregate_failures do
       expect(evento.falas_na_ligacao(conversa).pluck('texto')).to eq(['Cobre, sim.'])
     end
 
+    it 'a volta guarda a hora do começo da consulta, por mais que ela demore' do
+      stub_const("#{described_class}::ESPERA", 0.seconds)
+      freeze_time
+      comeco = Time.current.to_f
+      allow(Carteira::ClienteDoNumero).to receive(:da_conversa).and_wrap_original do |original, *dados|
+        travel(5.seconds)
+        original.call(*dados)
+      end
+
+      expect { consultar(cobertura: true) }.to have_enqueued_job(volta).with(conversa.id, include('falou_em' => comeco))
+    end
+
     it 'não fica pronta a tempo: a resposta vai por escrito depois, e o resumo sabe que ela já vai' do
       stub_const("#{described_class}::ESPERA", 0.seconds)
 
       resposta = nil
       expect { resposta = consultar(cobertura: true) }
-        .to have_enqueued_job(volta).with(conversa.id, include('agente' => agent.id, 'apolice' => apolice.id)).once
+        .to have_enqueued_job(volta).with(conversa.id, include('agente' => agent.id, 'apolice' => apolice.id, 'falou_em' => kind_of(Float))).once
       expect(resposta).to include('situacao' => 'lendo', 'orientacao' => described_class::ORIENTACOES[:lendo])
       expect(call.reload.meta[described_class::A_CAMINHO]).to be(true)
     end

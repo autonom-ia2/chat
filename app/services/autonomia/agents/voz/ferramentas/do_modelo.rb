@@ -14,11 +14,11 @@ module Autonomia::Agents::Voz::Ferramentas::DoModelo
 
   # As ferramentas do agente que vão à ligação. A memória sob demanda (#3824 PR 3) vai, com o teto da voz
   # (HistoricoDoCliente::TETO_VOZ); na Lia, não: ela tem a ferramenta só no texto (decisão do Rodrigo em 13/12/2026).
-  # Os seguros do cliente (#4030, #4147) vão na conversa em que o texto também os consulta: a do canal em que se sabe o número
-  # de quem liga, na corretora que já guardou algum seguro.
+  # Os seguros do cliente (#4030, #4147) vão na ligação do WhatsApp, em que se sabe o número de quem liga, na corretora que já
+  # guardou algum seguro.
   def na_ligacao(agent, tools, conversa = nil)
     fora = fora_da_ligacao(agent)
-    fora += [Autonomia::Agents::Tools::Native::SegurosDoCliente::SLUG] unless Autonomia::Agents::Tools::Native::SegurosDoCliente.no_turno?(conversa)
+    fora += [Autonomia::Agents::Tools::Native::SegurosDoCliente::SLUG] unless Autonomia::Agents::Voz::SeguroNaLigacao.aqui?(conversa)
     fora += [Autonomia::Agents::Tools::Native::ConsultarHistorico::SLUG] if agent.agent_type == 'insurance_quote'
     tools.reject { |tool| tool.native? && fora.include?(tool.slug) }
   end
