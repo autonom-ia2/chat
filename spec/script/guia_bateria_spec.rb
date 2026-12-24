@@ -36,6 +36,24 @@ RSpec.describe 'Bateria do Guia: teto, partes e placar' do
       expect(caixa.idas.sole).to include(quem: 'guia', status: 200, ferramentas: ['web_search', 'ler_da_conta inboxes'])
     end
 
+    # Em 23/12/2026 o C22 terminou 17 mudanças sem texto, e o placar não dizia por quê.
+    it 'guarda por que o texto veio vazio, e quanto da saída foi raciocínio' do
+      uso = { input_tokens: 10, output_tokens: 478, output_tokens_details: { reasoning_tokens: 300 } }
+      devolver = lambda do |texto, **resto|
+        ida = do_guia
+        caixa.autorizar(ida)
+        caixa.lancar(ida, resposta({ usage: uso, output: [{ type: 'message', content: [{ type: 'output_text', text: texto }] }], **resto }))
+        caixa.idas.last
+      end
+
+      sem_texto = '{"reply":null,"handoff_reason":"sem_rodada"}'
+      expect(devolver.call(sem_texto, status: 'completed'))
+        .to include(raciocinio: 300, vazio: { situacao: 'completed', itens: ['message'], escrito: sem_texto })
+      expect(devolver.call('{"reply":"Pr', status: 'incomplete', incomplete_details: { reason: 'max_output_tokens' })[:vazio])
+        .to include(situacao: 'incomplete', corte: 'max_output_tokens')
+      expect(devolver.call('{"reply":"Pronto."}', status: 'completed')).not_to have_key(:vazio)
+    end
+
     it 'recusa antes de sair a chamada que não cabe no que resta' do
       # Cada ida ao Guia reserva US$ 0,16 só de saída.
       expect(Array.new(6) { caixa.autorizar(do_guia) }).to all(be_nil)
