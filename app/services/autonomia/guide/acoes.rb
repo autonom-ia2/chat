@@ -166,10 +166,11 @@ class Autonomia::Guide::Acoes
     garantir_permitida!(acao, dados)
     caminho = montar_caminho(acao, dados)
     conferencia = conferir_corpo!(acao, dados)
+    ao_ligar = aviso_ao_ligar(acao, dados, conferencia)
     saiu = true
     resposta = requisitar(verbo_de(acao), caminho, conferencia.corpo)
 
-    return concluida(acao, dados, resposta, conferencia) if sucesso?(resposta)
+    return concluida(acao, dados, resposta, conferencia, ao_ligar) if sucesso?(resposta)
 
     ::Autonomia::Guide::RecusaDaPlataforma.new(acao, resposta).resultado
   rescue Recusada
@@ -187,11 +188,16 @@ class Autonomia::Guide::Acoes
 
   private
 
-  def concluida(acao, dados, resposta, conferencia)
+  def aviso_ao_ligar(acao, dados, conferencia)
+    ::Autonomia::Guide::LigaComEnvio.aviso(@account, acao.to_s, dados.merge(corpo: conferencia.corpo))
+  end
+
+  def concluida(acao, dados, resposta, conferencia, ao_ligar)
     registro = identificador(resposta)
     auditar(acao, dados, registro)
+    descartadas = ::Autonomia::Guide::Formatos::Retorno.new(acao, resposta).descartadas(conferencia)
     Resultado.new(ok: true, mensagem: traduzir('done'), registro: registro, corpo: resposta.corpo,
-                  aviso: ::Autonomia::Guide::Formatos::Retorno.new(acao, resposta).descartadas(conferencia))
+                  aviso: [descartadas, ao_ligar].compact.join(' ').presence)
   end
 
   # Confere o corpo contra o formato da ação ANTES de chamar a plataforma, e

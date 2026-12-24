@@ -8,8 +8,6 @@ import {
   watch,
 } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { useRoute, useRouter } from 'vue-router';
-import { frontendURL } from 'dashboard/helper/URLHelper';
 import Button from 'dashboard/components-next/button/Button.vue';
 import Spinner from 'dashboard/components-next/spinner/Spinner.vue';
 import ChoiceSelect from 'dashboard/components-next/choice-select/ChoiceSelect.vue';
@@ -27,7 +25,9 @@ import { SEM_LOGIN } from './anunciosSemLogin';
 import MetaTelaGuia from './MetaTelaGuia.vue';
 import MetaAdsDestinationsStep from '../components/MetaAdsDestinationsStep.vue';
 import MetaAdsSiteLinkDialog from '../components/MetaAdsSiteLinkDialog.vue';
+import FaltaLiberarInstagram from '../comentariosIa/FaltaLiberarInstagram.vue';
 import { recursosDoLogin } from './loginUnicoRecursos';
+import { useLigarInstagram } from './useLigarInstagram';
 
 // Conectar a conta de anúncios a partir do painel sem login (#2054), sem ninguém da plataforma no portfólio do
 // cliente. Uma ação por tela:
@@ -78,8 +78,6 @@ const facebookSteps = computed(() =>
 );
 // Com o login único os textos não prometem "só leitura": a Página liga comentários e criar anúncio.
 const textKey = key => (loginUnico.value ? `${key}_LOGIN_UNICO` : key);
-const route = useRoute();
-const router = useRouter();
 const {
   isConnecting,
   preload,
@@ -184,73 +182,67 @@ const pageChoices = computed(() =>
     hint: row.instagram ? `@${row.instagram.username}` : row.category,
   }))
 );
-// O id da Página cujo Instagram este toque ligou: vale só para ela.
-const instagramLigadoDe = ref(null);
-const savingInstagram = ref(false);
-const instagramError = ref(null);
+// Instagram por toque à parte (#2338, decisão do Rodrigo): com a flag do #2406, o toque liga o Instagram da Página aqui
+// mesmo; sem ela, abre a tela de conectar o Instagram.
+const {
+  estado: ligandoInstagram,
+  erro: instagramError,
+  ligou: instagramJustLinked,
+  ocupado: savingInstagram,
+  ligar: connectInstagram,
+} = useLigarInstagram({ page: chosenPage, pelaPagina: instagramPelaPagina });
 const works = computed(() =>
   recursosDoLogin({
     page: chosenPage.value,
     granted: granted.value,
     declined: declined.value,
     pelaPagina: instagramPelaPagina.value,
-    instagramLigado:
-      Boolean(chosenPage.value) &&
-      instagramLigadoDe.value === chosenPage.value.id,
+    instagramLigado: instagramJustLinked.value,
   })
 );
-const worksMissingPermission = computed(() =>
-  works.value.some(item => item.falta === 'PERMISSION')
-);
-// Instagram por toque à parte (#2338, decisão do Rodrigo): sem a flag do #2406, o pronto leva ao login do Instagram
-// de hoje, o da caixa de entrada. Com ela, o toque liga o Instagram da Página aqui mesmo, com este login.
-const instagramToConnect = computed(() =>
-  works.value.some(item => item.falta === 'INSTAGRAM_TAP')
-);
-// O erro de uma Página não vale para outra.
-watch(chosenPage, () => {
-  instagramError.value = null;
+const working = computed(() => works.value.filter(item => !item.falta).length);
+const worksOpen = ref(false);
+// O que ainda falta, um passo por vez (#4093): ligar o Instagram, permitir o que ficou desmarcado, pedir a liberação dos
+// comentários. O próximo só aparece quando o de antes acabou.
+const missing = falta => works.value.some(item => item.falta === falta);
+const nextStep = computed(() => {
+  if (!loginUnico.value) return null;
+  if (missing('INSTAGRAM_TAP')) return 'link';
+  if (missing('PERMISSION')) return 'allow';
+  return missing('RELEASE') ? 'release' : null;
 });
-// Ligado agora: o bloco do toque sai e o aviso de pronto recebe o foco, para o leitor de tela anunciar.
-const instagramJustLinked = computed(
-  () =>
-    Boolean(chosenPage.value) && instagramLigadoDe.value === chosenPage.value.id
+// Pediu a liberação: o que dava para fazer aqui está feito, e o painel vira o botão principal.
+const askedRelease = ref(false);
+const username = computed(() => chosenPage.value?.instagram?.username || '');
+const doneTitle = computed(() =>
+  t(`${C}.DONE.${instagramJustLinked.value ? 'INSTAGRAM_TITLE' : 'TITLE'}`)
 );
-const instagramDone = ref(null);
-const INSTAGRAM_ERRORS = {
-  missing_permissions: 'MISSING_PERMISSIONS',
-  not_own_token: 'NOT_OWN_TOKEN',
-  no_instagram: 'NO_INSTAGRAM',
-  page_not_granted: 'NOT_GRANTED',
-  reconnect: 'RECONNECT',
-  forbidden: 'FORBIDDEN',
-  limit: 'LIMIT',
-};
-const linkInstagram = async () => {
-  savingInstagram.value = true;
-  instagramError.value = null;
-  try {
-    await CrmMetaAdsConnectionAPI.linkInstagram(chosenPage.value.id);
-    instagramLigadoDe.value = chosenPage.value.id;
-    await nextTick();
-    instagramDone.value?.focus();
-  } catch (error) {
-    const code =
-      error?.response?.status === 402 ? 'limit' : error?.response?.data?.error;
-    instagramError.value = INSTAGRAM_ERRORS[code] || 'FAILED';
-  } finally {
-    savingInstagram.value = false;
-  }
-};
-const connectInstagram = () => {
-  if (instagramPelaPagina.value) return linkInstagram();
-  return router.push(
-    frontendURL(
-      `accounts/${route.params.accountId}/settings/inboxes/new/instagram`
-    )
+const doneText = computed(() => {
+  if (!instagramJustLinked.value)
+    return t(`${C}.DONE.TEXT`, { name: chosen.value?.name });
+  const comments = works.value.find(
+    item => item.chave === 'COMMENTS_INSTAGRAM'
   );
-};
-const instagramKey = key => (instagramPelaPagina.value ? `${key}_PAGINA` : key);
+  return t(
+    `${C}.DONE.${comments && !comments.falta ? 'INSTAGRAM_ALL' : 'INSTAGRAM_MESSAGES'}`,
+    { username: username.value }
+  );
+});
+const linkStep = computed(() => {
+  const step = { abrindo: 'OPENING', nao_abriu: 'NOT_OPENED' };
+  const key = step[ligandoInstagram.value] || 'LINK';
+  return {
+    title: t(`${C}.DONE.STEP.${key}.TITLE`),
+    text: t(`${C}.DONE.STEP.${key}.TEXT`, { username: username.value }),
+    button: t(`${C}.DONE.STEP.${key}.BUTTON`),
+  };
+});
+// O bloco do toque sai: o foco vai para o título novo, para o leitor de tela anunciar que ligou.
+watch(instagramJustLinked, async linked => {
+  if (!linked) return;
+  await nextTick();
+  root.value?.querySelector('[data-conectar-titulo]')?.focus();
+});
 const count = value =>
   new Intl.NumberFormat(intlLocale(locale.value)).format(value);
 // Depois de conectar, voltar sairia do passo a passo com a conta já ligada: o "Voltar" some.
@@ -1363,136 +1355,129 @@ onBeforeUnmount(stopRecheck);
       </button>
     </div>
 
-    <!-- Pronto -->
-    <div
-      v-else-if="screen === 'done'"
-      class="flex flex-col items-center gap-4 py-6 text-center"
-    >
-      <span
-        class="grid size-16 place-items-center rounded-full bg-n-teal-3 text-n-teal-11"
-      >
-        <span class="i-lucide-check size-8" aria-hidden="true" />
-      </span>
-      <h2
-        data-conectar-titulo
-        tabindex="-1"
-        class="m-0 text-2xl font-bold tracking-tight text-balance text-n-slate-12 outline-none"
-      >
-        {{ $t(`${C}.DONE.TITLE`) }}
-      </h2>
-      <p class="m-0 max-w-md text-base text-n-slate-11">
-        {{ $t(`${C}.DONE.TEXT`, { name: chosen?.name }) }}
-      </p>
-      <section
-        v-if="loginUnico"
-        data-conectar-funciona
-        class="flex w-full max-w-md flex-col gap-3 rounded-2xl bg-n-alpha-1 p-4 text-start"
-        :aria-label="$t(`${C}.DONE.WORKS.TITLE`)"
-      >
-        <h3 class="m-0 text-sm font-semibold text-n-slate-12">
-          {{ $t(`${C}.DONE.WORKS.TITLE`) }}
-        </h3>
-        <ul class="m-0 flex list-none flex-col gap-2 p-0">
-          <li
-            v-for="item in works"
-            :key="item.chave"
-            :data-recurso="item.chave"
-            :data-falta="item.falta || undefined"
-            class="flex items-center justify-between gap-3 text-sm"
-          >
-            <span class="flex min-w-0 items-center gap-2 text-n-slate-12">
-              <span
-                class="size-4 flex-none"
-                :class="
-                  item.falta
-                    ? 'i-lucide-circle-dashed text-n-amber-11'
-                    : 'i-lucide-circle-check text-n-teal-11'
-                "
-                aria-hidden="true"
-              />
-              {{ $t(`${C}.DONE.WORKS.${item.chave}`) }}
-            </span>
-            <span
-              class="flex-none text-xs font-medium"
-              :class="item.falta ? 'text-n-amber-11' : 'text-n-teal-11'"
-            >
-              {{
-                item.falta
-                  ? $t(`${C}.DONE.WORKS.MISSING_${item.falta}`)
-                  : $t(`${C}.DONE.WORKS.READY`)
-              }}
-            </span>
-          </li>
-        </ul>
-        <p
-          v-if="instagramJustLinked"
-          ref="instagramDone"
-          data-conectar-instagram-ligado
-          role="status"
+    <!-- Pronto: o que deu certo, o que falta com o botão, e a lista por último (#4093). -->
+    <div v-else-if="screen === 'done'" class="flex flex-col gap-6">
+      <div class="flex flex-col items-center gap-2 pt-2 text-center">
+        <span
+          class="mb-2 grid size-12 place-items-center rounded-full bg-n-teal-3 text-n-teal-11"
+        >
+          <span class="i-lucide-check size-6" aria-hidden="true" />
+        </span>
+        <h2
+          data-conectar-titulo
           tabindex="-1"
-          class="m-0 border-t border-solid border-n-weak pt-3 text-sm text-n-teal-11"
+          class="m-0 text-2xl font-bold tracking-tight text-balance text-n-slate-12 outline-none"
         >
-          {{
-            $t(`${C}.DONE.WORKS.INSTAGRAM_LINKED`, {
-              username: chosenPage.instagram?.username,
-            })
-          }}
+          {{ doneTitle }}
+        </h2>
+        <p
+          data-conectar-pronto-texto
+          class="m-0 max-w-md text-balance text-base leading-6 text-n-slate-11"
+        >
+          {{ doneText }}
         </p>
+      </div>
+
+      <div class="flex flex-col gap-3">
         <div
-          v-if="instagramToConnect"
+          v-if="nextStep === 'link'"
           data-conectar-ligar-instagram
-          class="flex flex-col gap-2 border-t border-solid border-n-weak pt-3"
+          :data-estado="ligandoInstagram || undefined"
+          class="flex flex-col gap-4"
         >
-          <p class="m-0 text-sm text-n-slate-11">
-            {{
-              $t(`${C}.DONE.WORKS.${instagramKey('INSTAGRAM_TEXT')}`, {
-                username: chosenPage?.instagram?.username,
-              })
-            }}
-          </p>
-          <Button
-            data-conectar-instagram-ligar
-            variant="outline"
-            size="sm"
-            class="!min-h-11 self-start"
-            icon="i-ri-instagram-line"
-            :is-loading="savingInstagram"
-            :disabled="savingInstagram"
-            :label="$t(`${C}.DONE.WORKS.${instagramKey('INSTAGRAM_CTA')}`)"
-            @click="connectInstagram"
-          />
+          <div class="flex items-start gap-3">
+            <span
+              class="grid size-10 shrink-0 place-items-center rounded-xl bg-n-amber-4 text-n-amber-11"
+              aria-hidden="true"
+            >
+              <span class="i-ri-instagram-line size-5" />
+            </span>
+            <div role="status" class="flex min-w-0 flex-col gap-2">
+              <h3 class="m-0 text-lg font-semibold leading-6 text-n-slate-12">
+                {{ linkStep.title }}
+              </h3>
+              <p class="m-0 text-base leading-6 text-n-slate-11">
+                {{ linkStep.text }}
+              </p>
+            </div>
+          </div>
           <p
             v-if="instagramError"
             data-conectar-instagram-erro
             role="alert"
-            class="m-0 text-sm text-n-ruby-11"
+            class="m-0 text-base leading-6 text-n-ruby-11"
           >
             {{ $t(`${C}.DONE.WORKS.INSTAGRAM_ERROR.${instagramError}`) }}
           </p>
+          <Button
+            data-conectar-instagram-ligar
+            icon="i-ri-instagram-line"
+            :is-loading="savingInstagram"
+            :label="linkStep.button"
+            class="!min-h-12 w-full !rounded-xl !text-base"
+            @click="connectInstagram"
+          />
         </div>
         <div
-          v-if="worksMissingPermission"
+          v-else-if="nextStep === 'allow'"
           data-conectar-faltou-permitir
-          class="flex flex-col gap-2 border-t border-solid border-n-weak pt-3"
+          class="flex flex-col gap-4"
         >
-          <p class="m-0 text-sm text-n-slate-11">
-            {{ $t(`${C}.DONE.WORKS.FIX_TEXT`) }}
-          </p>
+          <div class="flex items-start gap-3">
+            <span
+              class="grid size-10 shrink-0 place-items-center rounded-xl bg-n-amber-4 text-n-amber-11"
+              aria-hidden="true"
+            >
+              <span class="i-lucide-list-checks size-5" />
+            </span>
+            <div class="flex min-w-0 flex-col gap-2">
+              <h3 class="m-0 text-lg font-semibold leading-6 text-n-slate-12">
+                {{ $t(`${C}.DONE.STEP.ALLOW.TITLE`) }}
+              </h3>
+              <p class="m-0 text-base leading-6 text-n-slate-11">
+                {{ $t(`${C}.DONE.STEP.ALLOW.TEXT`) }}
+              </p>
+            </div>
+          </div>
           <Button
             data-conectar-entrar-de-novo
-            variant="outline"
-            size="sm"
-            class="!min-h-11 self-start"
             icon="i-ri-facebook-circle-fill"
             :label="$t(`${C}.DONE.WORKS.FIX`)"
+            class="!min-h-12 w-full !rounded-xl !text-base"
             @click="signIn"
           />
         </div>
-      </section>
+        <FaltaLiberarInstagram
+          v-else-if="nextStep === 'release'"
+          dentro
+          empilha
+          :perfil="username"
+          @pediu="askedRelease = true"
+        />
+        <Button
+          data-conectar-ver-painel
+          v-bind="
+            nextStep && !askedRelease
+              ? {
+                  label: $t(`${C}.DONE.LATER`),
+                  variant: 'ghost',
+                  color: 'slate',
+                }
+              : {
+                  label: $t(`${C}.DONE.CTA`),
+                  icon: 'i-lucide-arrow-right',
+                  trailingIcon: true,
+                }
+          "
+          class="!min-h-12 w-full !rounded-xl !text-base"
+          @click="emit('connected')"
+        />
+      </div>
+
       <div
         v-if="pixels.length"
         data-conectar-pixel
-        class="flex w-full max-w-md flex-col gap-2 rounded-xl bg-n-alpha-1 p-4 text-start"
+        class="flex w-full flex-col gap-2 rounded-xl bg-n-alpha-1 p-4 text-start"
       >
         <div
           v-if="!pickingPixel"
@@ -1550,21 +1535,21 @@ onBeforeUnmount(stopRecheck);
       <p
         v-if="pixelFailed"
         data-conectar-pixel-falhou
-        class="m-0 max-w-md rounded-xl bg-n-amber-2 p-4 text-sm text-n-amber-12 ring-1 ring-inset ring-n-amber-6"
+        class="m-0 rounded-xl bg-n-amber-2 p-4 text-sm text-n-amber-12 ring-1 ring-inset ring-n-amber-6"
       >
         {{ $t(`${C}.DONE.PIXEL_FAILED`) }}
       </p>
       <p
         v-if="destinationLater"
         data-conectar-destino-depois
-        class="m-0 max-w-md rounded-xl bg-n-amber-2 p-4 text-sm text-n-amber-12 ring-1 ring-inset ring-n-amber-6"
+        class="m-0 rounded-xl bg-n-amber-2 p-4 text-sm text-n-amber-12 ring-1 ring-inset ring-n-amber-6"
       >
         {{ $t(`${C}.DONE.DESTINATION_LATER_HINT`) }}
       </p>
       <div
         v-if="pageMissing"
         data-conectar-falta-pagina
-        class="flex w-full max-w-md flex-wrap items-center justify-between gap-2 rounded-xl bg-n-amber-2 p-4 text-start ring-1 ring-inset ring-n-amber-6"
+        class="flex w-full flex-wrap items-center justify-between gap-2 rounded-xl bg-n-amber-2 p-4 text-start ring-1 ring-inset ring-n-amber-6"
       >
         <p class="m-0 min-w-0 flex-1 text-sm text-n-amber-12">
           {{ $t(`${C}.DONE.PAGE_MISSING`) }}
@@ -1579,13 +1564,76 @@ onBeforeUnmount(stopRecheck);
         />
       </div>
       <MetaAdsSiteLinkDialog ref="linkDialog" @created="pageLinked" />
-      <Button
-        data-conectar-ver-painel
-        class="!min-h-12 !rounded-xl"
-        icon="i-lucide-arrow-right"
-        :label="$t(`${C}.DONE.CTA`)"
-        @click="emit('connected')"
-      />
+      <section
+        v-if="loginUnico"
+        data-conectar-funciona
+        class="flex flex-col rounded-2xl bg-n-alpha-1 px-4"
+        :aria-label="$t(`${C}.DONE.WORKS.TITLE`)"
+      >
+        <button
+          type="button"
+          data-conectar-funciona-abrir
+          :aria-expanded="worksOpen"
+          class="flex min-h-14 w-full items-center gap-2 rounded-lg border-0 bg-transparent p-0 text-start text-base font-medium text-n-slate-12 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-n-brand"
+          @click="worksOpen = !worksOpen"
+        >
+          <span class="flex-1">{{ $t(`${C}.DONE.WORKS.TITLE`) }}</span>
+          <span
+            data-conectar-funciona-quantos
+            class="font-normal text-n-slate-11"
+          >
+            {{
+              $t(`${C}.DONE.WORKS.COUNT`, {
+                working,
+                total: works.length,
+              })
+            }}
+          </span>
+          <span
+            class="size-5 shrink-0 text-n-slate-11"
+            :class="worksOpen ? 'i-lucide-chevron-up' : 'i-lucide-chevron-down'"
+            aria-hidden="true"
+          />
+        </button>
+        <ul
+          v-if="worksOpen"
+          class="m-0 flex list-none flex-col gap-3 border-0 border-t border-solid border-n-weak p-0 py-4"
+        >
+          <li
+            v-for="item in works"
+            :key="item.chave"
+            :data-recurso="item.chave"
+            :data-falta="item.falta || undefined"
+            class="flex items-center gap-2 text-base leading-6 text-n-slate-12"
+          >
+            <span
+              class="size-5 shrink-0"
+              :class="
+                item.falta
+                  ? 'i-lucide-circle-dashed text-n-amber-11'
+                  : 'i-lucide-circle-check text-n-teal-11'
+              "
+              aria-hidden="true"
+            />
+            <span class="min-w-0 flex-1">
+              {{ $t(`${C}.DONE.WORKS.${item.chave}`) }}
+            </span>
+            <span
+              :class="
+                item.falta
+                  ? 'shrink-0 text-sm font-medium text-n-amber-12'
+                  : 'sr-only'
+              "
+            >
+              {{
+                item.falta
+                  ? $t(`${C}.DONE.WORKS.MISSING_${item.falta}`)
+                  : $t(`${C}.DONE.WORKS.READY`)
+              }}
+            </span>
+          </li>
+        </ul>
+      </section>
     </div>
   </section>
 </template>

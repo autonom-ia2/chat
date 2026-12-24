@@ -10,7 +10,7 @@
 # dias, vai também `resto_antigo: true`: com o cuidado no post, que só fala dos de até 7 dias, a conta é exata (SeusPosts::ForaDaEspera).
 #
 # No Instagram, a resposta da conta vem em dobro e às vezes sem `from`: Crm::MetaAds::InstagramCommentThreads diz
-# qual é da conta (#2313). Sem a permissão de ler comentários, `needs_permission`, como no F1.
+# qual é da conta (#2313). Sem a permissão de ler comentários, `needs_permission`, como no F1, com o motivo em `reason`.
 #
 # Post do Instagram impulsionado por aqui (#2804): os comentários do anúncio ficam noutra mídia, uma por anúncio, e
 # vêm à parte em `anuncios` ({ ad_id => { ids:, mais: } }), só com Anúncios da Meta e os comentários do Instagram no

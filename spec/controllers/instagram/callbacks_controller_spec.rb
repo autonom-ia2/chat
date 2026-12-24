@@ -344,7 +344,93 @@ RSpec.describe Instagram::CallbacksController do
       get :show, params: { code: 'valid_code', state: signed_state }
 
       expect(channel.reload.access_token).to eq('long_lived_test_token')
-      expect(response).to redirect_to("/app/accounts/#{account.id}/seus-posts")
+      expect(response).to redirect_to("/app/accounts/#{account.id}/seus-posts?perfil=instagram-#{channel.id}&conexao=ok")
+    end
+
+    describe 'a volta para onde a pessoa estava (#4093)' do
+      def volta_de(params = { code: 'valid_code' }, **reauth)
+        signed_state = controller.generate_instagram_token(account.id, 'meta_ads', actor_id: actor.id, inbox: channel.inbox, **reauth)
+        get :show, params: { state: signed_state }.merge(params)
+        response.location
+      end
+
+      {
+        { purpose: 'seus_posts_comentarios' } => 'seus-posts?perfil=instagram-%<canal>s&conexao=%<conexao>s',
+        { purpose: 'post_comentarios', post_id: '17912345678901234' } =>
+          'seus-posts/17912345678901234?perfil=instagram-%<canal>s&conexao=%<conexao>s',
+        { purpose: 'conversa_comentario', conversation_id: '87' } => 'conversations/87?conexao=%<conexao>s',
+        { purpose: 'meta_ads_comentarios_instagram', ad_id: '120254710382770416' } =>
+          'campaigns/meta-ads?aba=resultado&anuncio=120254710382770416&conexao=%<conexao>s'
+      }.each do |reauth, destino|
+        it "#{reauth[:purpose]}: volta para a mesma tela quando entra" do
+          expect(volta_de(**reauth)).to end_with("/app/accounts/#{account.id}/#{format(destino, canal: channel.id, conexao: 'ok')}")
+          expect(channel.reload.access_token).to eq('long_lived_test_token')
+        end
+
+        it "#{reauth[:purpose]}: volta para a mesma tela quando desiste, sem trocar o token nem abrir a de nova caixa" do
+          expect(volta_de({ error: 'access_denied' }, **reauth))
+            .to end_with("/app/accounts/#{account.id}/#{format(destino, canal: channel.id, conexao: 'nao_deu')}")
+          expect(channel.reload.access_token).to eq('old_token')
+        end
+      end
+
+      it 'perfil errado no login: volta para a mesma tela dizendo que não deu, sem trocar o token' do
+        user_details['user_id'] = '54321'
+
+        expect(volta_de(purpose: 'conversa_comentario', conversation_id: '87')).to end_with('/conversations/87?conexao=nao_deu')
+        expect(channel.reload.access_token).to eq('old_token')
+      end
+
+      it 'recusa id que não é só dígitos, faltando ou de outro purpose, sem trocar o token' do
+        [{ purpose: 'conversa_comentario' }, { purpose: 'conversa_comentario', conversation_id: '87/../../x' },
+         { purpose: 'conversa_comentario', conversation_id: '//exemplo.com' }, { purpose: 'post_comentarios' },
+         { purpose: 'post_comentarios', post_id: '17912345678901234', conversation_id: '87' },
+         { purpose: 'seus_posts', conversation_id: '87' }].each do |reauth|
+          expect(volta_de(**reauth)).to end_with('/app'), reauth.inspect
+        end
+        expect(channel.reload.access_token).to eq('old_token')
+      end
+
+      it 'endereço de volta na URL é ignorado' do
+        volta = volta_de({ code: 'valid_code', return_to: 'https://exemplo.com', conversation_id: '99', redirect_uri: 'https://exemplo.com' },
+                         purpose: 'conversa_comentario', conversation_id: '87')
+
+        expect(volta).to end_with("/app/accounts/#{account.id}/conversations/87?conexao=ok")
+      end
+
+      it 'state forjado ou vencido não troca o token nem leva à conversa' do
+        reauth = { actor_id: actor.id, inbox: channel.inbox, purpose: 'conversa_comentario', conversation_id: '87' }
+        valido = controller.generate_instagram_token(account.id, 'meta_ads', **reauth)
+        conteudo = JWT.decode(valido, 'synthetic_secret', true, algorithm: 'HS256').first
+        forjado = JWT.encode(conteudo.merge('conversation_id' => '99'), 'outro_segredo', 'HS256')
+
+        get :show, params: { code: 'valid_code', state: forjado }
+        expect(response).to redirect_to('/app')
+
+        travel(16.minutes) { get :show, params: { code: 'valid_code', state: valido } }
+        expect(response).to redirect_to('/app')
+        expect(channel.reload.access_token).to eq('old_token')
+      end
+
+      it 'state de outra conta, para uma caixa que não é dela, não troca o token' do
+        outra = create(:account)
+        create(:account_user, account: outra, user: actor, role: :administrator)
+        signed_state = controller.generate_instagram_token(outra.id, 'meta_ads', actor_id: actor.id, inbox: channel.inbox,
+                                                                                 purpose: 'conversa_comentario', conversation_id: '87')
+
+        get :show, params: { code: 'valid_code', state: signed_state }
+
+        expect(channel.reload.access_token).to eq('old_token')
+        expect(response.location).not_to include("/accounts/#{account.id}/")
+      end
+
+      it 'depois do login, a recusa guardada de "esperando você" sai: a pessoa não lê "falta liberar" de novo' do
+        allow(SeusPosts::Leitura).to receive(:esquecer_esperando)
+
+        volta_de(purpose: 'seus_posts_comentarios')
+
+        expect(SeusPosts::Leitura).to have_received(:esquecer_esperando).with(account, channel)
+      end
     end
 
     it 'volta ao anúncio quando a reautorização veio dos comentários (#2196)' do
@@ -355,7 +441,7 @@ RSpec.describe Instagram::CallbacksController do
       get :show, params: { code: 'valid_code', state: signed_state }
 
       expect(channel.reload.access_token).to eq('long_lived_test_token')
-      expect(response).to redirect_to("/app/accounts/#{account.id}/campaigns/meta-ads?aba=resultado&anuncio=120254710382770416")
+      expect(response).to redirect_to("/app/accounts/#{account.id}/campaigns/meta-ads?aba=resultado&anuncio=120254710382770416&conexao=ok")
     end
 
     it 'recusa anúncio de volta que não é só dígitos, sem trocar o token (#2196)' do

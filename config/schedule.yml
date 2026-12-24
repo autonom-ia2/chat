@@ -401,6 +401,12 @@ autonomia_guide_revisoes_vigia_job:
   class: 'Autonomia::Guide::RevisoesVigiaJob'
   queue: scheduled_jobs
 
+# executed every minute; encerra a conversa por voz com o Guia que ficou sem batimento (#4086).
+autonomia_guide_vozes_vigia_job:
+  cron: '*/1 * * * *'
+  class: 'Autonomia::Guide::VozesVigiaJob'
+  queue: scheduled_jobs
+
 # executed every day at 04:40; apaga os arquivos anexados na conversa com o Guia depois que o link
 # deles venceu (1 dia), quando nenhuma pergunta consegue mais lê-los (#857).
 autonomia_guide_limpar_arquivos_job:

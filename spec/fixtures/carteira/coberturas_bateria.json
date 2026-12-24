@@ -29,13 +29,15 @@
     "contratada": true,
     "limite": null,
     "franquia": null,
-    "telefone": "0800 000 0004"
+    "telefone": "0800 000 0004",
+    "socorro": true
    },
    "Central de atendimento": {
     "contratada": true,
     "limite": null,
     "franquia": null,
-    "telefone": "0800 000 0003"
+    "telefone": "0800 000 0003",
+    "socorro": false
    }
   },
   "nao_tem": [
@@ -215,7 +217,8 @@
     "contratada": true,
     "limite": "3 acionamentos por ano",
     "franquia": null,
-    "telefone": "0800 000 0009"
+    "telefone": "0800 000 0009",
+    "socorro": true
    }
   },
   "nao_tem": [],
@@ -352,6 +355,34 @@
     "contratada": true,
     "limite": "100% FIPE",
     "franquia": "R$ 3.500,00"
+   }
+  },
+  "nao_tem": []
+ },
+ {
+  "caso": "carro com assistência residencial, vidros e guincho, cada um com o seu telefone",
+  "documento": "10020030088",
+  "paginas": [
+   [
+    1,
+    "APÓLICE DE SEGURO AUTO Segurado: Joao Exemplo CPF 100.200.300-88\nVeículo: Carro Exemplo 2022 Placa ABC1D23\nCasco compreensiva: 100% FIPE\nSERVIÇOS\nAssistência residencial: 0800 000 0011\nVidros: 0800 000 0012\nGuincho: 0800 000 0013"
+   ]
+  ],
+  "tem": {
+   "Assistência residencial": {
+    "contratada": true,
+    "telefone": "0800 000 0011",
+    "socorro": false
+   },
+   "Vidros": {
+    "contratada": true,
+    "telefone": "0800 000 0012",
+    "socorro": false
+   },
+   "Guincho": {
+    "contratada": true,
+    "telefone": "0800 000 0013",
+    "socorro": true
    }
   },
   "nao_tem": []

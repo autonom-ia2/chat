@@ -235,4 +235,55 @@ RSpec.describe Carteira::Leitor::Paginas do
       expect(described_class::MAXIMO_DE_BYTES).to eq(Carteira::Pdf::LIMITE_PADRAO_MB.megabytes)
     end
   end
+
+  it 'a página em branco conta como lida; a que não foi escolhida, a cortada e a que o OCR não leu, não' do
+    lidas = lambda do |*paginas, maximo: 3|
+      com_pdf(paginas) do |caminho|
+        leitor = described_class.new(caminho, ocr: true, maximo: maximo, seguintes: true)
+        (1..paginas.size).map { |numero| leitor.lida?(numero) }
+      end
+    end
+    parcelas = 'As dez parcelas do seguro, com os vencimentos'
+
+    allow(processadores::Ocr).to receive(:ler).and_return('')
+    expect(lidas.call(parcelas, :sem_texto)).to eq([true, true])
+    expect(lidas.call(parcelas, parcelas, maximo: 1)).to eq([true, false])
+    allow_any_instance_of(described_class).to receive(:em_branco?).and_return(false) # rubocop:disable RSpec/AnyInstance
+    allow(processadores::Ocr).to receive(:ler).and_return('11 10/12/2026')
+    expect(lidas.call(parcelas, :sem_texto)).to eq([true, false])
+    allow(processadores::Ocr).to receive(:ler).and_raise(processadores::Ocr::Falhou)
+    expect(lidas.call(parcelas, :sem_texto)).to eq([true, false])
+    stub_const("#{described_class}::MAXIMO_POR_PAGINA", 20)
+    expect(lidas.call(parcelas)).to eq([false])
+  end
+
+  # #4146: o PDF inteiro só vai ao cliente se as páginas que ninguém leu não são de outra pessoa.
+  it 'diz se as páginas que não foram lidas trazem um CPF ou CNPJ que não está nas lidas' do
+    conferir = lambda do |*fim|
+      paginas = ['Dados do segurado de CPF 100.200.300-88 e corretora de CNPJ 11.222.333/0001-81',
+                 'Página dois das condições gerais do seguro', 'Página três das condições gerais do seguro', *fim]
+      com_pdf(paginas) do |caminho|
+        described_class.new(caminho, documento: '10020030088', ocr: true, maximo: 3, seguintes: true).sem_documento_de_fora?
+      end
+    end
+
+    expect(['CNPJ 11.222.333/0001-81, protocolo 123.456.789-01, segurado 100.200.300-88', :sem_texto].map(&conferir)).to all(be(true))
+    expect(['400.500.600-07', '400 500 600 07'].map { |cpf| conferir.call("Dados do segurado: Outra Pessoa, CPF #{cpf}") }).to all(be(false))
+    escondidos = ['Segurado: CPF ***.200.300-**, conforme a proposta', 'Segurada: Outra Pessoa, CPF ***.500.600-**',
+                  'Segurada: Outra Pessoa, CPF ***.***.***-88']
+    expect(escondidos.map(&conferir)).to eq([true, false, false])
+
+    # A folha escaneada, sem texto ou só com um cabeçalho.
+    folha = { Im1: instance_double(PDF::Reader::Stream, hash: { Subtype: :Image, Width: 1240, Height: 1754 }) }
+    allow_any_instance_of(PDF::Reader::Page).to receive(:xobjects).and_return(folha) # rubocop:disable RSpec/AnyInstance
+    [:sem_texto, 'Documento digitalizado em 12/11/2026'].each do |pagina|
+      allow(processadores::Ocr).to receive(:ler).and_return('Segurado de CPF 100.200.300-88, página escaneada')
+      expect(conferir.call(pagina)).to be(true)
+      expect(conferir.call('Segurada: Outra Pessoa, CPF 400.500.600-07')).to be(false)
+      allow(processadores::Ocr).to receive(:ler).and_return('Segurada: Outra Pessoa, CPF 400.500.600-07')
+      expect(conferir.call(pagina)).to be(false)
+      allow(processadores::Ocr).to receive(:ler).and_return('')
+      expect(conferir.call(pagina)).to be(false)
+    end
+  end
 end
