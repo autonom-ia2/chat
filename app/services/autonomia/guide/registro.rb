@@ -52,6 +52,15 @@ class Autonomia::Guide::Registro
     Thread.current[CHAVE] = anterior
   end
 
+  # #4082 — o mesmo, para a thread que adianta uma parte do preparo: o consumo dela é deste pedido.
+  def acompanhar
+    anterior = Thread.current[CHAVE]
+    Thread.current[CHAVE] = self
+    yield
+  ensure
+    Thread.current[CHAVE] = anterior
+  end
+
   # #4082 — o tempo de uma etapa do preparo. Devolve o que o bloco devolver.
   def medir(etapa, &) = @tempos.medir(etapa, &)
 

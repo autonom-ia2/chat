@@ -72,6 +72,9 @@ module Autonomia
         agent = medir(:agente) { ::Autonomia::Guide::Seed.ready_agent_for(@account) || preparar_agora }
         return sem_agente if agent.nil?
 
+        # V2 (#4082): a reescrita da busca começa já e corre enquanto o resto do preparo anda.
+        reescrita = ::Autonomia::Guide::ReescritaAdiantada.new(agent: agent, mensagem: @message, historico: sanitized_history, registro: @registro)
+
         # V3: se o melhor fluxo recuperado é de diagnóstico (campo `diagnostic:`), lê o ESTADO REAL da
         # conta (read-only) e injeta como contexto — o Answerer explica com base no estado, não inventa.
         diagnostics = medir(:diagnostico) { diagnostic_context(agent) }
@@ -80,16 +83,16 @@ module Autonomia
         memorias = montar_memorias(diagnostics)
         motor = ::Autonomia::Agents::Answerer.new(
           agent: agent, query: memorias.fala, memoria: memorias.blocos, history: sanitized_history,
-          # A busca é pela pergunta como a pessoa escreveu e por ela reescrita com o assunto da conversa
-          # (#3590, "e o retrovisor?").
-          retrieval_query: medir(:reescrita) { ::Autonomia::Agents::RetrievalQuery.new(agent: agent, query: @message, history: sanitized_history).call },
+          # A busca (`retrieval_query`) é pela pergunta como a pessoa escreveu e por ela reescrita com o assunto da
+          # conversa (#3590, "e o retrovisor?"). Vem depois dos anexos: a espera por ela é a última do preparo.
           # Os fluxos da tela em que a pessoa está entram sempre: a busca pelo texto do pedido pode
           # não trazê-los (pedido longo, cheio de palavras de outro assunto).
           fixos: ::Autonomia::Guide::FluxosDaTela.para(agent, @route_context),
           # #857 — o Guia pesquisa na internet quando precisa, por decisão dele, e lê os
           # arquivos que a pessoa anexou na conversa. O que vem de fora é dado, nunca ordem.
           allow_web_search: true,
-          documents: medir(:anexos) { ::Autonomia::Guide::Arquivos.new(account: @account).ler(@arquivos) },
+          documents: medir(:anexos) { ::Autonomia::Guide::Arquivos.new(account: @account).ler(@arquivos) } + memorias.documentos,
+          retrieval_query: medir(:reescrita) { reescrita.perguntas }, vetores: vetores,
           # #568 — QUEM está perguntando. É com a permissão dela que as ferramentas
           # leem a conta e preparam a mudança; não existe permissão "do agente".
           operador: contexto,
@@ -172,6 +175,9 @@ module Autonomia
                    graficos: @contexto&.graficos.presence, revisao: @contexto&.revisao)
       end
 
+      # O vetor da mensagem, pago uma vez: serve ao diagnóstico e à resposta.
+      def vetores = @vetores ||= ::Autonomia::Agents::VetoresDoTurno.new
+
       # #4082 — o tempo da etapa vai para o registro do pedido. Sem registro (bateria, specs), só roda o bloco.
       def medir(etapa, &) = @registro ? @registro.medir(etapa, &) : yield
 
@@ -201,7 +207,7 @@ module Autonomia
         # Best-effort: se o retrieval falhar por INFRA (#14, RetrievalError), apenas pula o diagnóstico
         # (não derruba a Guia) — o Answerer abaixo trata a mesma falha no caminho gateado (handoff seguro).
         tops = begin
-          ::Autonomia::Agents::Retriever.new(agent: agent).retrieve(@message, top_k: 3)
+          ::Autonomia::Agents::Retriever.new(agent: agent, vetores: vetores).retrieve(@message, top_k: 3)
         rescue ::Autonomia::Agents::Retriever::RetrievalError
           []
         end
