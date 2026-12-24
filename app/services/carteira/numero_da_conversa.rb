@@ -62,8 +62,7 @@ class Carteira::NumeroDaConversa
       voltou = Array(atributos[DE_ANTES]).include?(agora)
       return if !voltou && (guardados.empty? || guardados.include?(agora))
 
-      de_antes = guardados if voltou || de_outro?(guardados, agora)
-      contact.additional_attributes = atributos.merge(da_troca(atributos, de_antes, agora))
+      contact.additional_attributes = atributos.merge(da_troca(atributos, guardados, agora))
     end
 
     # O vínculo que passa para uma ficha com outro WhatsApp. Numa instrução só, no banco: não é mudança da ficha, e a junção
@@ -90,12 +89,7 @@ class Carteira::NumeroDaConversa
 
     # Sem endereço, a ficha não guarda mais nenhum: não há de antes a que voltar.
     def da_troca(atributos, de_antes, agora)
-      { TROCOU_EM => Time.current.to_f, DE_ANTES => agora ? (Array(atributos[DE_ANTES]) | Array(de_antes)) - [agora] : [] }
-    end
-
-    # Dois números, ou dois códigos: são duas pessoas. Um número e um código que ainda não estava guardado podem ser a mesma.
-    def de_outro?(guardados, agora)
-      agora.present? && guardados.any? { |endereco| endereco != agora && endereco.end_with?(LID) == agora.end_with?(LID) }
+      { TROCOU_EM => Time.current.to_f, DE_ANTES => agora ? (Array(atributos[DE_ANTES]) | de_antes) - [agora] : [] }
     end
 
     def oficial?(conversation) = Autonomia::Agents::Operate::RitmoDoCanal.whatsapp_oficial?(conversation)

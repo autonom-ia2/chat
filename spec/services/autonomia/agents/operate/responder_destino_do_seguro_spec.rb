@@ -38,6 +38,7 @@ RSpec.describe Autonomia::Agents::Operate::Responder, :aggregate_failures, :um_t
         if consulta
           delivery.seguro_para!
           Carteira::Confirmacao.mostrou?(conversation.contact_inbox, account)
+          travel 1.second # o job roda com o relógio parado
         end
         durante&.call
         Autonomia::Agents::AnswerResult.new(reply: do_seguro, confidence: 0.9, handoff: { should: false, reason: nil }, used_knowledge: [],
