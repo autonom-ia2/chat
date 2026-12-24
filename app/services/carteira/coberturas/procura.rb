@@ -175,10 +175,14 @@ class Carteira::Coberturas::Procura < Carteira::Coberturas::Pergunta
     [FRASE::MARGEM, FRASE::MARGEM_CURTA].filter_map { |margem| frase.inteira(trecho, lugares, letras.length, margem: margem) }
   end
 
-  # As partes, cada uma com a frase inteira. Faltando uma, nenhuma vale: ela pode ser a exclusão.
+  # As partes, cada uma com a frase inteira. Faltando uma, nenhuma vale: ela pode ser a exclusão. Maiores que a resposta, também não: os outros
+  # trechos ficariam de fora com elas.
   def emendado(partes, texto)
     achadas = partes.map { |parte| na_pagina(parte, texto).to_a.values_at(0, -1) }
-    achadas.transpose.map { |iguais| iguais.join(' ') } unless achadas.empty? || achadas.flatten.any?(&:nil?)
+    return if achadas.empty? || achadas.flatten.any?(&:nil?)
+
+    juntas = achadas.transpose.map { |iguais| iguais.join(' ') }
+    juntas if juntas.last.length <= FRASE::JUNTAS
   end
 
   # "Cláusula 9" seguida da 9.2, sem a 9.1: o título e o item estão na página, só não encostados, e jogar fora a exclusão mandava o cliente

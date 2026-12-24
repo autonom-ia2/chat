@@ -191,6 +191,15 @@ RSpec.describe Carteira::Coberturas::Procura, :aggregate_failures do
       expect(trechos.sole).to include('Cláusula 9. Vidros 9.1.', 'Não estão cobertos danos aos vidros por arranhões.', 'por granizo.')
     end
 
+    it 'a emenda que não cabe na resposta não vale, e o outro trecho segue' do
+      longa = ->(causa) { "Estão cobertos danos aos vidros por #{causa} #{'em via pública ou particular ' * 24}no país." }
+      frases = %w[colisão granizo vandalismo].map(&longa).join("\n#{'Outra regra da apólice. ' * 60}\n")
+      com_o_texto("Cláusula 9. Vidros #{'e faróis ' * 110}\n#{frases}\nGuincho até 400 km.")
+      responde([["Cláusula 9. Vidros\nestão cobertos danos aos vidros", 1], ['Guincho até 400 km.', 1]])
+
+      expect(trechos.sole).to include('Guincho até 400 km.')
+    end
+
     it 'não vale com o item antes do título, com item que a página não tem, nem com os dois longe demais' do
       [["9.2. Não estão cobertos arranhões\nCláusula 9. Vidros e faróis", clausula],
        ["Cláusula 9. Vidros e faróis\n9.2. Estão cobertos arranhões", clausula],
