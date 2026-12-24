@@ -17,6 +17,9 @@ class Carteira::Coberturas::Pagamento < Carteira::Coberturas::Pergunta
   LISTA = 'parcelas'.freeze
   MAXIMO = 12
   A_VISTA = 1
+  # 12/11/2026, 12/11/26 ou 2026-11-12.
+  TAMANHOS_DA_DATA = [[2, 2, 4], [2, 2, 2], [4, 2, 2]].freeze
+  SEPARADORES_DA_DATA = %w[/ - .].freeze
 
   INSTRUCTIONS = <<~TEXT.freeze
     Você lê páginas da apólice de seguro de uma pessoa e copia como ela é paga. Responda só com JSON no esquema.
@@ -78,7 +81,7 @@ class Carteira::Coberturas::Pagamento < Carteira::Coberturas::Pergunta
     quantas = quantidade(resposta)
     faltou = faltou?(listadas, lista, quantas)
     { 'parcelas' => lista.first(MAXIMO), 'quantidade' => quantas || (lista.size if lista.any? && !faltou),
-      'forma' => @todas.escrito(resposta['forma']), 'valor_de_cada_centavos' => (valor_de_cada(resposta) if quantas && lista.empty?),
+      'forma' => @todas.escrito(resposta['forma']), 'valor_de_cada_centavos' => (valor_de_cada(resposta) if lista.empty?),
       'incompleta' => faltou }
   end
 
@@ -114,13 +117,9 @@ class Carteira::Coberturas::Pagamento < Carteira::Coberturas::Pergunta
     valores = listadas.pluck('valor_centavos').uniq
     return false unless listadas.many? && valores.one?
 
-    valores == [valor_da_quantidade(listadas, resposta)] || um_para_cada?(listadas.uniq { |parcela| parcela['vencimento'] }, valores.first)
-  end
+    return true if quantidade(resposta) == listadas.size && valores == [valor_de_cada(resposta)]
 
-  # O trecho com o vencimento de uma parcela fala só dela.
-  def valor_da_quantidade(listadas, resposta)
-    lugar = so_o_trecho(resposta) if quantidade(resposta) == listadas.size
-    lugar.centavos(resposta['valor_de_cada_centavos']) if lugar && listadas.pluck('vencimento').none? { |vencimento| lugar.data(vencimento) }
+    um_para_cada?(listadas.uniq { |parcela| parcela['vencimento'] }, valores.first)
   end
 
   def um_para_cada?(listadas, valor)
@@ -140,7 +139,22 @@ class Carteira::Coberturas::Pagamento < Carteira::Coberturas::Pergunta
     TOKENS.new(trecho).palavras.any? { |palavra| palavra.delete_suffix('x').delete_prefix('0') == quantas.to_s }
   end
 
-  def valor_de_cada(resposta) = so_o_trecho(resposta)&.centavos(resposta['valor_de_cada_centavos'])
+  # O valor ao lado da quantidade. O trecho com um vencimento, ou com outro valor que não o total, pode falar de
+  # uma só.
+  def valor_de_cada(resposta)
+    quantas = quantidade(resposta)
+    valor = so_o_trecho(resposta)&.centavos(resposta['valor_de_cada_centavos']) if quantas
+    valor if valor && (quantas == A_VISTA || de_todas?(TOKENS.new(resposta['trecho']), valor, quantas))
+  end
+
+  # O total escrito difere da conta em até um centavo por parcela.
+  def de_todas?(trecho, valor, quantas)
+    trecho.centavos.all? { |outro| outro == valor || (outro - (valor * quantas)).abs <= quantas } && trecho.blocos.none? { |bloco| data?(bloco) }
+  end
+
+  def data?(bloco)
+    SEPARADORES_DA_DATA.any? { |separador| TAMANHOS_DA_DATA.include?(bloco.split(separador).map(&:length)) }
+  end
 
   # A conferência só dentro do trecho, que tem de estar inteiro na página que o modelo apontou.
   def so_o_trecho(campos)

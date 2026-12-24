@@ -11,6 +11,7 @@
 # O que a coluna `coberturas` guarda, sempre do PDF de agora:
 # - `linhas` (e `incompleta`): o PDF foi lido. `linhas` vazia: não deu para usar;
 # - `pagamento`: as parcelas, a forma e o corretor já foram lidos. Vazio: a apólice não diz, ou não deu para usar;
+# - `so_dele`: o PDF não traz a apólice de mais ninguém, e pode ir para o cliente (Carteira::Coberturas::Ler);
 # - `diferente`, com `linhas` vazia: o PDF está diferente do cadastro, e a corretora ainda não conferiu;
 # - `conferido`: ela já conferiu (Carteira::Pdf::Conferencia, Carteira::Pdf::Aceitar), e o PDF vale para este seguro mesmo
 #   diferente. Sem `linhas`, falta ler. A marca fica quando a leitura é pedida e quando ela termina.

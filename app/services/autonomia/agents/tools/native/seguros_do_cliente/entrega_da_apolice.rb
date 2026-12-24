@@ -65,7 +65,7 @@ class Autonomia::Agents::Tools::Native::SegurosDoCliente::EntregaDaApolice
     def mandar_depois(cartao, conversation, agente:, mensagem:)
       assunto = Carteira::Coberturas::PDF
       pedido = { 'agente' => agente, 'apolice' => partes(cartao).first.to_i, 'pedida_em' => Time.current.to_i, 'assunto' => assunto,
-                 'mensagem' => mensagem }
+                 'mensagem' => mensagem, 'de_novo' => (true if partes(cartao)[2] == DE_NOVO) }.compact
       job = Autonomia::Agents::Operate::CoberturaLidaJob
       job.set(wait: job::ESPERA).perform_later(conversation.id, pedido)
       Autonomia::Agents::Tools::EventoDaCobertura.new(apolice_id: pedido['apolice'], apolice: nil, pedida_em: pedido['pedida_em'],

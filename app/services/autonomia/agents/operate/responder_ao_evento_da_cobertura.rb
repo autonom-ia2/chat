@@ -31,7 +31,7 @@ class Autonomia::Agents::Operate::ResponderAoEventoDaCobertura < Autonomia::Agen
   def com_o_pdf(entrega)
     return unless @evento.lida && @evento.assunto == ::Carteira::Coberturas::PDF
 
-    entrega.marcar_cartao(ENTREGA_DO_PDF.cartao(@evento.apolice))
+    entrega.marcar_cartao(ENTREGA_DO_PDF.cartao(@evento.apolice, de_novo: @evento.de_novo))
   end
 
   def pdf_antes_no_canal
@@ -40,7 +40,7 @@ class Autonomia::Agents::Operate::ResponderAoEventoDaCobertura < Autonomia::Agen
 
   def faltou_o_pdf?
     cartoes_antes.any? { |cartao| ::Autonomia::Agents::Operate::CartoesAntesDaFala.faltou?(@conversation, cartao['token']) } &&
-      !ENTREGA_DO_PDF.enviada_ha_pouco?(@conversation, @evento.apolice)
+      (@evento.de_novo || !ENTREGA_DO_PDF.enviada_ha_pouco?(@conversation, @evento.apolice))
   end
 
   def chave_do_evento = ::Autonomia::Agents::Tools::EventoDaCobertura::CHAVE

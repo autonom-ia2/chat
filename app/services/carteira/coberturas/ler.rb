@@ -17,8 +17,8 @@
 # conferências.
 #
 # O PDF É SÓ DELE? (`so_dele?`) O arquivo pode trazer a apólice de várias pessoas, e o agente manda o arquivo inteiro. Só com a
-# confirmação guardada aqui (`so_dele`) ele sai: o modelo não viu outro segurado nas páginas que leu, e nas que ele não leu não há
-# CPF nem CNPJ que não esteja nas lidas. Sem a confirmação, nada se relê: quem manda o PDF é a equipe.
+# confirmação guardada aqui (`so_dele`) ele sai: o modelo não viu outro segurado nas páginas que leu, e no arquivo inteiro, com o que
+# está escaneado, não há CPF nem CNPJ que não esteja nas lidas. Sem a confirmação, nada se relê: quem manda o PDF é a equipe.
 #
 # Fica com a lista vazia o PDF que não abre, o que não tem texto, o que não é deste seguro e o longo demais para a resposta: o
 # agente passa a pergunta para a equipe. Só é lido de novo se o PDF, o número, as datas ou o dono do seguro mudarem
@@ -107,9 +107,9 @@ class Carteira::Coberturas::Ler
     false
   end
 
-  # Uma vez para as duas perguntas: no PDF escaneado, são até PAGINAS de OCR.
+  # Uma vez para as duas perguntas: no PDF escaneado, são até PAGINAS de OCR. O que depende do arquivo aberto é visto aqui.
   def paginas
-    @paginas ||= @apolice.pdf.open { |arquivo| paginas_do(arquivo.path).tap(&:escolhidas) }
+    @paginas ||= @apolice.pdf.open { |arquivo| paginas_do(arquivo.path).tap(&:sem_documento_de_fora?) }
   end
 
   def escolhidas = paginas.escolhidas
@@ -167,7 +167,7 @@ class Carteira::Coberturas::Ler
     escritos.any?(&:nil?) && escritos.none?
   end
 
-  def so_dele?(lido) = lido['outros_segurados'] == false && (inteiro? || paginas.sem_documento_de_fora?)
+  def so_dele?(lido) = lido['outros_segurados'] == false && paginas.sem_documento_de_fora?
 
   def inteiro?
     paginas.total == escolhidas.size && escolhidas.none? { |pagina| pagina.texto.length >= Carteira::Leitor::Paginas::MAXIMO_POR_PAGINA }

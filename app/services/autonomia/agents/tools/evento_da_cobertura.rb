@@ -38,21 +38,23 @@ class Autonomia::Agents::Tools::EventoDaCobertura
   # Por onde se acha a fala de um turno (`Delivery#turno`): a da mensagem do cliente ou a da passagem entre agentes.
   FALA_DO_TURNO = { 'mensagem' => 'autonomia_reply_to_message_id', 'passagem' => Autonomia::Agents::Operate::ResponderAPassagem::CHAVE }.freeze
 
-  attr_reader :apolice, :assunto, :pedida_em, :lida
+  attr_reader :apolice, :assunto, :pedida_em, :lida, :de_novo
 
   # O evento do pedido de leitura que está no seguro agora.
   def self.do_pedido(apolice, assunto = Carteira::Coberturas::COBERTURA)
     new(apolice_id: apolice.id, apolice: apolice, assunto: assunto, pedida_em: apolice.coberturas_pedidas_em.to_i, lida: false)
   end
 
-  # apolice: pode ser nil (ela saiu da carteira enquanto era lida). mensagem_id: a pergunta do cliente.
-  def initialize(apolice_id:, apolice:, pedida_em:, lida:, assunto: Carteira::Coberturas::COBERTURA, mensagem_id: nil) # rubocop:disable Metrics/ParameterLists
+  # apolice: pode ser nil (ela saiu da carteira enquanto era lida). mensagem_id: a pergunta do cliente. de_novo: ele
+  # disse que o PDF não chegou, e quer outro.
+  def initialize(apolice_id:, apolice:, pedida_em:, lida:, assunto: Carteira::Coberturas::COBERTURA, mensagem_id: nil, de_novo: false) # rubocop:disable Metrics/ParameterLists
     @apolice_id = apolice_id
     @apolice = apolice
     @assunto = assunto
     @pedida_em = Time.zone.at(pedida_em)
     @lida = lida
     @mensagem_id = mensagem_id
+    @de_novo = de_novo
   end
 
   def tipo = TIPO

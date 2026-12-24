@@ -358,7 +358,7 @@ RSpec.describe Carteira::Coberturas, :aggregate_failures do
 
     it 'a leitura de um arquivo com mais páginas do que vão à IA sai incompleta' do
       pagina = Carteira::Leitor::Paginas::Pagina.new(numero: 2, texto: 'Apólice EX-2026.001234 de 12/11/2026 a 12/11/2027 Vidros')
-      paginas = instance_double(Carteira::Leitor::Paginas, escolhidas: [pagina], ocr_falhou?: false, total: 20)
+      paginas = instance_double(Carteira::Leitor::Paginas, escolhidas: [pagina], ocr_falhou?: false, total: 20, sem_documento_de_fora?: true)
       allow(Carteira::Leitor::Paginas).to receive(:new).and_return(paginas)
       responde({ 'nome' => 'Vidros' })
 
@@ -556,7 +556,7 @@ RSpec.describe Carteira::Coberturas, :aggregate_failures do
     end
 
     it 'o OCR que falhou não vira "sem cobertura": sobe para a nova tentativa' do
-      vazias = instance_double(Carteira::Leitor::Paginas, escolhidas: [], ocr_falhou?: true, total: 2)
+      vazias = instance_double(Carteira::Leitor::Paginas, escolhidas: [], ocr_falhou?: true, total: 2, sem_documento_de_fora?: false)
       allow(Carteira::Leitor::Paginas).to receive(:new).and_return(vazias)
 
       expect { ler }.to raise_error(Carteira::Leitor::Campos::Falhou, 'ocr')
@@ -578,17 +578,16 @@ RSpec.describe Carteira::Coberturas, :aggregate_failures do
         expect(described_class.completa?(apolice)).to be(true)
       end
 
-      it 'o PDF só fica confirmado como só dele sem outro segurado, nem nas páginas que o modelo não leu' do
-        leitura = lambda do |outros, inteiro, sem_outros|
+      it 'o PDF só fica confirmado como só dele sem outro segurado, nem no arquivo inteiro' do
+        leitura = lambda do |outros, sem_outros|
           allow(pagamento).to receive(:call).and_return({ **do_pagamento, 'outros_segurados' => outros })
-          allow_any_instance_of(described_class::Ler).to receive(:inteiro?).and_return(inteiro) # rubocop:disable RSpec/AnyInstance
           allow_any_instance_of(Carteira::Leitor::Paginas).to receive(:sem_documento_de_fora?).and_return(sem_outros) # rubocop:disable RSpec/AnyInstance
           described_class.gravar(apolice, coberturas: { 'linhas' => [] })
           ler.coberturas['so_dele']
         end
 
-        expect([leitura.call(false, true, false), leitura.call(false, false, true)]).to all(be(true))
-        expect([leitura.call(true, true, true), leitura.call(false, false, false), leitura.call(nil, true, true)]).to all(be_nil)
+        expect(leitura.call(false, true)).to be(true)
+        expect([leitura.call(true, true), leitura.call(false, false), leitura.call(nil, true)]).to all(be_nil)
       end
 
       it 'o seguro que já tinha as coberturas paga só a pergunta do pagamento, uma vez' do

@@ -107,6 +107,17 @@ RSpec.describe Autonomia::Agents::Operate::CoberturaLidaJob, :aggregate_failures
       expect(falas.size).to eq(2)
     end
 
+    it 'o PDF que ele diz que não chegou sai de novo, mesmo com o outro recém-enviado' do
+      dele = instance_double(Carteira::ClienteDoNumero, seguros: Carteira::Apolice.where(id: apolice.id))
+      allow(Carteira::ClienteDoNumero).to receive(:new).and_return(dele)
+      allow(Autonomia::Agents::Operate::CartoesAntesDaFala).to receive(:pausar)
+      com_pagamento!({})
+      rodar(assunto: 'pdf')
+      rodar(assunto: 'pdf', pedida_em: 30.seconds.ago.to_i, de_novo: true)
+
+      expect(conversa.messages.reload.where(sender_type: 'AgentBot').count { |mensagem| mensagem.attachments.any? }).to eq(2)
+    end
+
     it 'o PDF que não deu para postar não leva a fala que diz que ele foi: tenta de novo e, sem conseguir, a equipe manda' do
       dele = instance_double(Carteira::ClienteDoNumero, seguros: Carteira::Apolice.where(id: apolice.id))
       allow(Carteira::ClienteDoNumero).to receive(:new).and_return(dele)

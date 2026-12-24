@@ -242,16 +242,25 @@ RSpec.describe Carteira::Leitor::Paginas do
       paginas = ['Dados do segurado de CPF 100.200.300-88 e corretora de CNPJ 11.222.333/0001-81',
                  'Página dois das condições gerais do seguro', 'Página três das condições gerais do seguro', *fim]
       com_pdf(paginas) do |caminho|
-        leitor = described_class.new(caminho, documento: '10020030088', maximo: 3, seguintes: true)
-        leitor.escolhidas
-        leitor.sem_documento_de_fora?
+        described_class.new(caminho, documento: '10020030088', ocr: true, maximo: 3, seguintes: true).sem_documento_de_fora?
       end
     end
 
     expect(conferir.call('CNPJ 11.222.333/0001-81, protocolo 123.456.789-01, segurado 100.200.300-88')).to be(true)
     expect(conferir.call('Dados do segurado: Outra Pessoa, CPF 400.500.600-07')).to be(false)
     expect(conferir.call(:sem_texto)).to be(true)
-    allow_any_instance_of(PDF::Reader::Page).to receive(:xobjects).and_return({ Im1: :a_folha_escaneada }) # rubocop:disable RSpec/AnyInstance
-    expect(conferir.call(:sem_texto)).to be(false)
+
+    # A folha escaneada, sem texto ou só com um cabeçalho.
+    folha = { Im1: instance_double(PDF::Reader::Stream, hash: { Subtype: :Image, Width: 1240, Height: 1754 }) }
+    allow_any_instance_of(PDF::Reader::Page).to receive(:xobjects).and_return(folha) # rubocop:disable RSpec/AnyInstance
+    [:sem_texto, 'Documento digitalizado em 12/11/2026'].each do |pagina|
+      allow(processadores::Ocr).to receive(:ler).and_return('Segurado de CPF 100.200.300-88, página escaneada')
+      expect(conferir.call(pagina)).to be(true)
+      expect(conferir.call('Segurada: Outra Pessoa, CPF 400.500.600-07')).to be(false)
+      allow(processadores::Ocr).to receive(:ler).and_return('Segurada: Outra Pessoa, CPF 400.500.600-07')
+      expect(conferir.call(pagina)).to be(false)
+      allow(processadores::Ocr).to receive(:ler).and_return('')
+      expect(conferir.call(pagina)).to be(false)
+    end
   end
 end
