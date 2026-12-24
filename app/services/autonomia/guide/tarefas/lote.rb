@@ -26,7 +26,7 @@ class Autonomia::Guide::Tarefas::Lote
 
   # -> CONTINUAR (há mais a fazer) ou PARAR (parou, terminou ou falhou; o motivo está na tarefa).
   def rodar
-    @tarefa.itens.fechar_os_interrompidos
+    fechar_os_interrompidos
     return falhar('receita_mudou') unless @tarefa.receita_intacta?
 
     motivo = motivo_antes
@@ -39,6 +39,20 @@ class Autonomia::Guide::Tarefas::Lote
   end
 
   private
+
+  def fechar_os_interrompidos
+    pelo_dado(@tarefa.itens.where(status: Item::FAZENDO).to_a, @tarefa.execucoes.order(:id).last)
+    @tarefa.itens.fechar_os_interrompidos
+  end
+
+  # O item sem desfecho cujo registro está gravado foi feito. Os outros, a pessoa confere.
+  def pelo_dado(itens, execucao)
+    return if itens.empty? || execucao.nil?
+
+    ::Autonomia::Guide::RegistroDoPasso.fechar!(execucao)
+    feitos = execucao.passos.select { |passo| passo['ok'] }.pluck('item')
+    itens.each { |item| item.concluir!(Item::FEITO) if feitos.include?(item.id) }
+  end
 
   def motivo_antes
     # #3117: a tarefa vale para quem não administra; cada item sai com a permissão dela. Quem saiu da conta não segue.
@@ -85,7 +99,7 @@ class Autonomia::Guide::Tarefas::Lote
     return item.status unless item.reload.aberto?
 
     # Começou a rodar, e a anotação dele falhou: pode ter sido feito.
-    item.sem_confirmar! if item.fazendo?
+    na_duvida(item, execucao) if item.fazendo?
     item.concluir!(Item::FALHOU, e.is_a?(::Autonomia::Guide::Acoes::Recusada) ? e.message : e.class.name) if item.aberto?
     item.status
   end
@@ -96,15 +110,33 @@ class Autonomia::Guide::Tarefas::Lote
     rotulo = ::Autonomia::Guide::Tarefas::Preparo.rotulo(preparado.registro, preparado.id)
     return item.status if acao.start_with?('POST ') && !item.comecar!(rotulo)
 
-    resultado = ::Autonomia::Guide::Diario.gravando(execucao, execucao.passos.size, ao_persistir: ->(feito) { anotar(item, feito) }) do
+    passo = comecar_passo(preparado, item, execucao, rotulo)
+    resultado = ::Autonomia::Guide::Diario.gravando(execucao, passo, ao_persistir: ->(feito) { anotar(item, feito) }) do
       @contexto.acoes.executar(acao, preparado.dados)
     end
-    execucao.registrar_passo(acao: acao, frase: "#{@receita.descricao} (#{rotulo})", feito: resultado.ok, registro: resultado.registro)
+    if item.fazendo?
+      na_duvida(item, execucao)
+    else
+      execucao.terminar_passo(passo, feito: resultado.ok, registro: resultado.registro)
+    end
     item.status
   end
 
+  # Anotado antes de rodar, como no pedido comum: se o lote cair, é por ele que se confere o que foi feito.
+  def comecar_passo(preparado, item, execucao, rotulo)
+    acao = @receita.acao
+    execucao.comecar_passo(acao: acao, frase: "#{@receita.descricao} (#{rotulo})", item: item.id,
+                           alvo: ::Autonomia::Guide::AlvoDoPasso.de(acao, preparado.dados),
+                           prova: ::Autonomia::Guide::RegistroDoPasso.prova(acao, preparado.dados))
+  end
+
+  def na_duvida(item, execucao)
+    pelo_dado([item], execucao)
+    item.sem_confirmar! if item.fazendo?
+  end
+
   def anotar(item, resultado)
-    return item.sem_confirmar! if resultado.incerto && item.fazendo?
+    return if resultado.incerto && item.fazendo?
 
     item.concluir!(resultado.ok ? Item::FEITO : Item::FALHOU, resultado.ok ? nil : resultado.mensagem)
   end

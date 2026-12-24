@@ -106,9 +106,11 @@ class Autonomia::Guide::Turno < ApplicationRecord
       turno = find_by(pedido_id: pedido_id)
       return if turno.nil?
 
+      pelo_dado = ::Autonomia::Guide::RegistroDoPasso.fechar!(turno.execucao) ? pelo_feito(turno.execucao) : {}
       feito = turno.execucao ? { passos: turno.execucao.resumo['passos'] } : {}
       acesso = turno.diagnostico.to_h.slice(::Autonomia::Guide::AcessoDoTurno::CHAVE)
-      turno.update!(status: FALHOU, diagnostico: acesso.merge(diagnostico), **feito, **::Autonomia::Guide::SemConfirmar.new(turno).no_turno)
+      turno.update!(status: FALHOU, diagnostico: acesso.merge(diagnostico), **feito, **pelo_dado,
+                    **::Autonomia::Guide::SemConfirmar.new(turno).no_turno)
     rescue StandardError => e
       Rails.logger.warn("[autonomia][guide][turno] falhar pedido=#{pedido_id} #{e.class}")
     end
@@ -120,6 +122,11 @@ class Autonomia::Guide::Turno < ApplicationRecord
     end
 
     private
+
+    # O banco mostrou que foi feito: a pessoa lê isso no lugar da falha.
+    def pelo_feito(execucao)
+      { status: PRONTO, resposta: ::Autonomia::Guide::RespostaDoFeito.new(execucao.resumo).texto }
+    end
 
     def desfecho(resultado)
       execucao = resultado[:execucao].to_h.with_indifferent_access

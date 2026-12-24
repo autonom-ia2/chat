@@ -267,8 +267,58 @@ RSpec.describe Autonomia::Guide::Retomada do
       allow(Autonomia::Guide::Diario).to receive(:persistir).and_call_original
     end
 
-    it 'feito e não anotado: não faz de novo, nem com outras palavras, e a pessoa lê que não deu para confirmar', :aggregate_failures do
+    # O passo começou, e o banco não mostra o retorno.
+    def cair_sem_registro
+      allow(Autonomia::Guide::Diario).to receive(:gravando).and_raise(Interrupt)
+      cair_no_meio { marcar_retorno }
+      allow(Autonomia::Guide::Diario).to receive(:gravando).and_call_original
+    end
+
+    it 'gravado e não anotado: o banco mostra que foi feito, sem repetir e com o desfazer', :aggregate_failures do
       cair_antes_de_anotar
+      retomado = contexto
+      retorno = conta.crm_follow_ups.sole
+
+      expect(retomado.bloco_da_retomada).to include('JÁ FEITO: Marquei o retorno da Rita.')
+      expect(marcar_retorno(guia: retomado)).to have_attributes(ok: true, registro: retorno.id)
+      expect(conta.crm_follow_ups.count).to eq(1)
+      execucao = turno.reload.execucao
+      expect(execucao.passos.pluck('ok', 'registro')).to eq([[true, retorno.id]])
+      expect(execucao.mudancas.pluck(:record_type, :record_id, :operacao)).to eq([['Crm::FollowUp', retorno.id, 'create']])
+    end
+
+    it 'gravado e sem tempo para recomeçar: a pessoa lê que foi feito', :aggregate_failures do
+      cair_antes_de_anotar
+      Redis::Alfred.zadd(described_class::ABERTOS, 7.minutes.ago.to_f, pedido)
+
+      rodar
+
+      expect(lido['status']).to eq('done')
+      expect(lido['text']).to start_with(I18n.t('autonomia.guide.resposta_do_feito.feito', locale: :pt_BR))
+      expect(lido['text']).to include('Marquei o retorno da Rita.')
+      expect(lido['text']).not_to include(nao_deu)
+    end
+
+    it 'a plataforma caiu depois de gravar: conta como feito, anotado uma vez só', :aggregate_failures do
+      allow_any_instance_of(Autonomia::Guide::Acoes).to receive(:executar).and_wrap_original do |original, *argumentos| # rubocop:disable RSpec/AnyInstance
+        original.call(*argumentos)
+        Autonomia::Guide::Acoes::Resultado.new(ok: false, incerto: true, mensagem: 'Não consegui.')
+      end
+
+      expect(marcar_retorno.ok).to be(true)
+      expect(conta.crm_follow_ups.count).to eq(1)
+      expect(turno.reload.execucao.mudancas.where(record_type: 'Crm::FollowUp', operacao: 'create').count).to eq(1)
+    end
+
+    it 'o retorno com outro texto, marcado por alguém no mesmo card, não responde pelo do Guia' do
+      cair_sem_registro
+      conta.crm_follow_ups.create!(card: card, created_by: admin, title: 'Outro assunto', due_at: 1.day.from_now)
+
+      expect(contexto.bloco_da_retomada).to include('NÃO SE SABE SE TERMINOU: Marquei o retorno da Rita.')
+    end
+
+    it 'sem registro no banco: não faz de novo, nem com outras palavras, e a pessoa lê que não deu para saber', :aggregate_failures do
+      cair_sem_registro
       recusas = []
       guia(texto: 'Vi o card da Rita.') do
         ['Ligar para a Rita', 'Retornar a ligação'].each do |titulo|
@@ -280,7 +330,7 @@ RSpec.describe Autonomia::Guide::Retomada do
       rodar
 
       expect(recusas).to match([include('Não repita'), include('Não repita')])
-      expect(conta.crm_follow_ups.count).to eq(1)
+      expect(conta.crm_follow_ups.count).to eq(0)
       expect(lido).to include('status' => 'done', 'text' => start_with("Vi o card da Rita.\n\n#{nao_deu}"))
       expect(lido['text']).to include('Marquei o retorno da Rita.')
       expect(lido['navigations'].first).to include('route_name' => 'crm_kanban_index', 'query' => { 'card_id' => card.id.to_s })
@@ -303,8 +353,8 @@ RSpec.describe Autonomia::Guide::Retomada do
       expect(feita.text).to include('Toque abaixo para ver.')
     end
 
-    it 'sem tempo para recomeçar: em vez de "Tentar de novo", a pessoa lê que não deu para confirmar', :aggregate_failures do
-      cair_antes_de_anotar
+    it 'sem tempo para recomeçar: em vez de "Tentar de novo", a pessoa lê que não deu para saber', :aggregate_failures do
+      cair_sem_registro
       Redis::Alfred.zadd(described_class::ABERTOS, 7.minutes.ago.to_f, pedido)
 
       rodar
@@ -312,11 +362,11 @@ RSpec.describe Autonomia::Guide::Retomada do
       expect(lido).to include('status' => 'done', 'text' => start_with(nao_deu))
       expect(lido['navigations'].first).to include('route_name' => 'crm_kanban_index')
       expect(turno.reload.status).to eq('done')
-      expect(conta.crm_follow_ups.count).to eq(1)
+      expect(conta.crm_follow_ups.count).to eq(0)
     end
 
     it 'o pedido que venceu também não oferece "Tentar de novo"' do
-      cair_antes_de_anotar
+      cair_sem_registro
 
       described_class.vencido(pedido)
 
@@ -336,11 +386,11 @@ RSpec.describe Autonomia::Guide::Retomada do
     end
 
     it 'o mesmo card, agora dito com o contato, é o mesmo cliente', :aggregate_failures do
-      cair_antes_de_anotar
+      cair_sem_registro
       corpo = { follow_up: { card_id: card.id, contact_id: 7, title: 'Outro texto', due_at: quando, timezone: 'UTC' } }
 
       expect { contexto.executar('POST crm/follow_ups', { caminho: {}, corpo: corpo, descricao: 'Marquei.' }) }.to raise_error(nao_repetir)
-      expect(conta.crm_follow_ups.count).to eq(1)
+      expect(conta.crm_follow_ups.count).to eq(0)
     end
 
     # O Guia leu a mensagem do meio, fez, e o pedido acabou sem resposta dele: ela segue como a pergunta seguinte.
@@ -352,15 +402,15 @@ RSpec.describe Autonomia::Guide::Retomada do
         Autonomia::Guide::Contexto.new(account: conta, user: admin, pedido_id: id, turno_id: Autonomia::Guide::Turno.find_by(pedido_id: id).id)
       end
       do_meio = abrir.call('marca também o retorno da Rita')
-      cair_antes_de_anotar
+      cair_sem_registro
 
       expect { marcar_retorno('Ligar', guia: do_pedido.call(do_meio)) }.to raise_error(nao_repetir, include('resposta anterior'))
-      expect(conta.crm_follow_ups.count).to eq(1)
+      expect(conta.crm_follow_ups.count).to eq(0)
 
       travel 1.minute do
         expect(marcar_retorno(guia: do_pedido.call(abrir.call('não foi feito, marca de novo'))).ok).to be(true)
       end
-      expect(conta.crm_follow_ups.count).to eq(2)
+      expect(conta.crm_follow_ups.count).to eq(1)
     end
 
     it 'mover o card não se repete, e a etapa fica onde o pedido deixou', :aggregate_failures do

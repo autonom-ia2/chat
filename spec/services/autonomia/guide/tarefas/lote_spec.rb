@@ -97,31 +97,52 @@ RSpec.describe Autonomia::Guide::Tarefas::Lote do
     expect(mudancas.count).to eq(60)
   end
 
-  # #4083 — criar de novo poderia chegar duas vezes ao cliente: o item que caiu no meio fica para a pessoa conferir.
-  it 'o que cria e caiu no meio não se repete: os outros seguem, e o relatório diz qual conferir', :aggregate_failures do
-    notas = receita_de_nomes('acao' => 'POST contacts/:contact_id/notes', 'caminho' => { 'contact_id' => { '$item' => 'id' } },
-                             'corpo' => { 'content' => 'Ligar' })
-    das_notas = comecar!(planejar!(conta, admin, notas))
-    vez = 0
-    allow(Autonomia::Guide::Diario).to receive(:persistir).and_wrap_original do |original, *argumentos|
-      vez += 1
-      raise Sidekiq::Shutdown if vez == 4
-
-      original.call(*argumentos)
+  # #4083 — criar de novo poderia chegar duas vezes ao cliente.
+  describe 'o que cria e caiu no meio não se repete, e os outros seguem' do
+    let(:das_notas) do
+      notas = receita_de_nomes('acao' => 'POST contacts/:contact_id/notes', 'caminho' => { 'contact_id' => { '$item' => 'id' } },
+                               'corpo' => { 'content' => 'Ligar' })
+      comecar!(planejar!(conta, admin, notas))
     end
-    expect { rodar_lote!(das_notas) }.to raise_error(Sidekiq::Shutdown)
-    interrompido = das_notas.itens.find_by(status: 'fazendo')
+    let(:notas_dos_contatos) { Note.where(contact_id: contatos.map(&:id)) }
 
-    rodar_lote!(das_notas)
+    # -> o item que estava no meio quando o quarto caiu.
+    def cair_no_quarto(onde)
+      vez = 0
+      allow(Autonomia::Guide::Diario).to receive(onde).and_wrap_original do |original, *argumentos, **opcoes, &bloco|
+        vez += 1
+        raise Sidekiq::Shutdown if vez == 4
 
-    expect(Note.where(contact_id: contatos.map(&:id)).group(:contact_id).count.values).to all(eq(1))
-    expect(Note.where(contact_id: contatos.map(&:id)).count).to eq(29)
-    nome = Contact.find(interrompido.record_id).name
-    expect(interrompido.reload).to have_attributes(status: 'conferir', erro: nome)
-    linha = das_notas.reload.para_tela['nao_feitos'].sole
-    expect(linha).to include('status' => 'conferir', 'motivo' => include(nome), 'total' => 1)
-    expect(linha['telas'].sole).to include('route_name' => 'contacts_edit', 'params' => { 'contactId' => interrompido.record_id.to_s })
-    expect(das_notas).to have_attributes(feitos: 28, falhas: 1)
+        original.call(*argumentos, **opcoes, &bloco)
+      end
+      expect { rodar_lote!(das_notas) }.to raise_error(Sidekiq::Shutdown)
+      das_notas.itens.find_by(status: 'fazendo')
+    end
+
+    it 'gravado: o banco mostra que foi feito, e ninguém precisa conferir', :aggregate_failures do
+      interrompido = cair_no_quarto(:persistir)
+      rodar_lote!(das_notas)
+
+      expect(notas_dos_contatos.group(:contact_id).count.values).to all(eq(1))
+      expect(notas_dos_contatos.count).to eq(29)
+      expect(interrompido.reload).to have_attributes(status: 'feito', erro: nil)
+      expect(das_notas.reload).to have_attributes(feitos: 29, falhas: 0)
+      nota = Note.find_by(contact_id: interrompido.record_id)
+      expect(Autonomia::Guide::Mudanca.where(record_type: 'Note', record_id: nota.id, operacao: 'create').count).to eq(1)
+    end
+
+    it 'sem registro no banco: o relatório diz qual conferir', :aggregate_failures do
+      interrompido = cair_no_quarto(:gravando)
+      rodar_lote!(das_notas)
+
+      expect(notas_dos_contatos.count).to eq(28)
+      nome = Contact.find(interrompido.record_id).name
+      expect(interrompido.reload).to have_attributes(status: 'conferir', erro: nome)
+      linha = das_notas.reload.para_tela['nao_feitos'].sole
+      expect(linha).to include('status' => 'conferir', 'motivo' => include(nome), 'total' => 1)
+      expect(linha['telas'].sole).to include('route_name' => 'contacts_edit', 'params' => { 'contactId' => interrompido.record_id.to_s })
+      expect(das_notas).to have_attributes(feitos: 28, falhas: 1)
+    end
   end
 
   it 'a plataforma que falha no meio de criar deixa o item para conferir, e não como falha comum', :aggregate_failures do

@@ -3,8 +3,9 @@
 # O pedido retomado (`Retomada`) roda desde o começo, e o modelo não lembra da tentativa anterior. Sem isto, ele criaria a
 # mesma etiqueta outra vez. Aqui ele lê o que já fez, e a mesma ação com os mesmos dados não roda de novo.
 #
-# O que não se sabe se terminou e alcança um cliente (`AlvoDoPasso`) nunca roda de novo: ele poderia receber duas vezes. A
-# pessoa lê que não deu para confirmar (`SemConfirmar`).
+# O que ficou sem desfecho e está gravado no banco conta como feito (`RegistroDoPasso`). O que nem assim se sabe se terminou
+# e alcança um cliente (`AlvoDoPasso`) nunca roda de novo: ele poderia receber duas vezes. A pessoa lê que não deu para saber
+# (`SemConfirmar`).
 #
 # No pedido novo está tudo vazio.
 class Autonomia::Guide::AndamentoAnterior
@@ -32,11 +33,17 @@ class Autonomia::Guide::AndamentoAnterior
     end
   end
 
+  # O que um passo já feito devolve a quem pede a mesma coisa de novo.
+  def self.resultado(passo)
+    ::Autonomia::Guide::Acoes::Resultado.new(ok: true, registro: passo['registro'], corpo: { id: passo['registro'] }.compact.to_json)
+  end
+
   attr_reader :execucao, :tarefa, :revisao
 
   def initialize(turno_id)
     turno = ::Autonomia::Guide::Turno.find_by(id: turno_id) if turno_id
     @execucao = turno&.execucao
+    ::Autonomia::Guide::RegistroDoPasso.fechar!(@execucao)
     @tarefa = turno&.tarefa_para_tela
     @revisao = turno&.revisao_para_tela
     @feitos = passos.select { |passo| passo['ok'] }
@@ -59,8 +66,7 @@ class Autonomia::Guide::AndamentoAnterior
     indice = @por_repetir.index { |passo| passo['marca'] == marca }
     return conferir_alvo!(acao, alvo) if indice.nil?
 
-    registro = @por_repetir.delete_at(indice)['registro']
-    ::Autonomia::Guide::Acoes::Resultado.new(ok: true, registro: registro, corpo: { id: registro }.compact.to_json)
+    self.class.resultado(@por_repetir.delete_at(indice))
   end
 
   # O passo de agora ficou sem desfecho, sem o processo cair: vale a mesma regra até o fim do pedido.
@@ -90,7 +96,8 @@ class Autonomia::Guide::AndamentoAnterior
   def da_resposta_anterior(turno)
     outros = turno.conversa.turnos.where.not(id: turno.id).where.not(execution_id: nil)
     execucoes = ::Autonomia::Guide::Execucao.where(id: outros.reorder(nil).select(:execution_id), updated_at: turno.created_at..)
-    execucoes.order(:id).flat_map(&:passos).select { |passo| passo['alvo'] && passo['ok'] != false }
+    execucoes.order(:id).each { |execucao| ::Autonomia::Guide::RegistroDoPasso.fechar!(execucao) }.flat_map(&:passos)
+             .select { |passo| passo['alvo'] && passo['ok'] != false }
   end
 
   # O modelo reescreve o texto de uma tentativa para a outra: a mesma ação no mesmo cliente, com outras palavras, pode ser a

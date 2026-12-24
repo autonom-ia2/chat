@@ -21,9 +21,10 @@ module Autonomia::Guide::Contexto::Passos
 
   def fazer(acao, dados, marca:, alvo:)
     @execucao ||= abrir_execucao
-    passo = @execucao.comecar_passo(acao: acao, frase: dados[:descricao], marca: marca, alvo: alvo)
+    prova = ::Autonomia::Guide::RegistroDoPasso.prova(acao, dados)
+    passo = @execucao.comecar_passo(acao: acao, frase: dados[:descricao], marca: marca, alvo: alvo, prova: prova)
     resultado = gravar(passo, alvo) { acoes.executar(acao, dados) }
-    na_duvida?(resultado, alvo) ? @andamento_anterior.na_duvida!(@execucao.passos[passo]) : resultado
+    na_duvida?(resultado, alvo) ? pelo_dado(passo) : resultado
   end
 
   # O desfecho do passo e o que dá para desfazer dele são gravados juntos. O que ficou na dúvida não ganha desfecho.
@@ -34,7 +35,15 @@ module Autonomia::Guide::Contexto::Passos
     # A ação rodou, e a anotação dela falhou.
     raise if alvo.nil?
 
-    @andamento_anterior.na_duvida!(@execucao.reload.passos[passo])
+    @execucao.reload
+    pelo_dado(passo)
+  end
+
+  # Ninguém anotou o fim: o registro gravado diz que foi feito. Sem ele, fica a dúvida.
+  def pelo_dado(passo)
+    ::Autonomia::Guide::RegistroDoPasso.fechar!(@execucao)
+    feito = @execucao.passos[passo]
+    feito['ok'] ? ::Autonomia::Guide::AndamentoAnterior.resultado(feito) : @andamento_anterior.na_duvida!(feito)
   end
 
   # A plataforma falhou no meio, e a ação alcança um cliente.
