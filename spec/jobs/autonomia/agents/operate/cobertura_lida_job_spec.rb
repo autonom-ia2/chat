@@ -99,11 +99,39 @@ RSpec.describe Autonomia::Agents::Operate::CoberturaLidaJob, :aggregate_failures
       expect(falas).to eq(['Cobre, sim.'])
     end
 
-    it 'ele consulta o seguro antes de falar, e não responde só pela conversa' do
-      rodar
+    describe 'a consulta antes da fala' do
+      before { allow(Autonomia::Agents::Tools::Native::SegurosDoCliente).to receive(:na_conversa?).and_return(true) }
 
-      expect(pedidos.sole[:tools].pluck(:name)).to include('seguros_do_cliente')
-      expect(pedidos.sole[:primeira_ferramenta]).to eq('seguros_do_cliente')
+      def oferecidas = pedidos.sole[:tools].pluck(:name)
+
+      it 'com a resposta no seguro, ele consulta, e não responde só pela conversa' do
+        rodar
+
+        expect(oferecidas).to include('seguros_do_cliente')
+        expect(pedidos.sole[:primeira_ferramenta]).to eq('seguros_do_cliente')
+      end
+
+      it 'o PDF que já vai junto não obriga a consulta' do
+        dele = instance_double(Carteira::ClienteDoNumero, seguros: Carteira::Apolice.where(id: apolice.id))
+        allow(Carteira::ClienteDoNumero).to receive(:new).and_return(dele)
+        allow(Autonomia::Agents::Operate::CartoesAntesDaFala).to receive(:pausar)
+        apolice.update!(coberturas: apolice.coberturas.merge('pagamento' => {}, 'so_dele' => true))
+        rodar(assunto: 'pdf')
+
+        expect(lido('developer')).to include('vai junto com esta resposta')
+        expect(oferecidas).to include('seguros_do_cliente')
+        expect(pedidos.sole).not_to have_key(:primeira_ferramenta)
+      end
+
+      it 'a apólice que não deu para ler também não, porque ela pediria outra leitura' do
+        apolice.update!(coberturas: nil)
+        Carteira::Coberturas.desistiu!(apolice)
+        rodar
+
+        expect(lido('developer')).to include('Não deu para ler')
+        expect(oferecidas).to include('seguros_do_cliente')
+        expect(pedidos.sole).not_to have_key(:primeira_ferramenta)
+      end
     end
 
     it 'sem a consulta entre as ferramentas dele, nada é obrigado' do

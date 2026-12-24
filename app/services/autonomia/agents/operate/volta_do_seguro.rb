@@ -50,10 +50,12 @@ module Autonomia::Agents::Operate::VoltaDoSeguro
 
   def preparar_a_entrega
     super
-    delivery.volta = Desfecho.new(insiste: insiste?)
+    delivery.volta = Desfecho.new(insiste: insiste?, consulta: consulta?)
   end
 
   def insiste? = true
+
+  def consulta? = true
 
   def motivo_do_silencio(result)
     motivo = super || (Desfecho::NAO_RESPONDEU if delivery.volta&.recusado?)

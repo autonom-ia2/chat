@@ -27,6 +27,9 @@ class Autonomia::Agents::Operate::ResponderAoEventoDaCobertura < Autonomia::Agen
   # O que ele já ouviu na ligação não se repete: ali, calar pode ser a resposta.
   def insiste? = ditas_na_ligacao.empty?
 
+  # O PDF já vai junto, e sem a leitura só falta avisar: a consulta não traria a resposta, e pediria outra leitura paga.
+  def consulta? = @evento.lida && @evento.assunto != ::Carteira::Coberturas::PDF
+
   def ditas_na_ligacao
     @ditas_na_ligacao ||= @evento.falas_na_ligacao(@conversation)
   end

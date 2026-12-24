@@ -3,8 +3,8 @@
 # cala (`VoltaDoSeguro`). A que responde uma parte, ou diz que não deu para confirmar, sai, e a equipe completa. "Isso não aparece na sua
 # apólice", com ela lida, é resposta inteira.
 #
-# ELE SEMPRE CONSULTA ANTES DE FALAR (`ferramenta`): a volta existe porque o seguro mudou, e a resposta tirada só da conversa repete o "não
-# consegui confirmar" de antes.
+# QUANDO A RESPOSTA ESTÁ NO SEGURO, ELE CONSULTA ANTES DE FALAR (`ferramenta`): a volta existe porque o seguro mudou, e a resposta tirada só
+# da conversa repete o "não consegui confirmar" de antes.
 class Autonomia::Agents::Operate::DesfechoDaVolta
   CAMPO = 'desfecho_da_volta'.freeze
   RESPONDEU = 'respondeu'.freeze
@@ -26,9 +26,10 @@ class Autonomia::Agents::Operate::DesfechoDaVolta
   # O que o modelo declarou, ou nil quando a IA falhou.
   attr_reader :valor
 
-  # insiste: pedir a resposta mais uma vez no mesmo turno.
-  def initialize(insiste: true)
+  # insiste: pedir a resposta mais uma vez no mesmo turno. consulta: a resposta está no seguro.
+  def initialize(insiste: true, consulta: true)
     @insiste = insiste
+    @consulta = consulta
   end
 
   def schema(base)
@@ -38,7 +39,7 @@ class Autonomia::Agents::Operate::DesfechoDaVolta
   end
 
   # A que o modelo chama na primeira ida, quando ela está entre as do agente (`ResponsesClient#create_with_tool_executor`).
-  def ferramenta(oferecidas) = (FERRAMENTA if Array(oferecidas).pluck(:name).include?(FERRAMENTA))
+  def ferramenta(oferecidas) = (FERRAMENTA if @consulta && Array(oferecidas).pluck(:name).include?(FERRAMENTA))
 
   # resposta: o hash do modelo, ou nil quando a IA falhou.
   def ler(resposta)
