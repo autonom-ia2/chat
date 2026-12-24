@@ -85,6 +85,16 @@ RSpec.describe Instagram::IntegrationHelper do
     end
   end
 
+  # #4093: a volta só sai desta lista. Caminho sempre dentro da conta, e nada além de dígitos entra nele.
+  it 'keeps every reauthorization return inside a fixed path' do
+    ids = { ad_id: '1', post_id: '2', conversation_id: '3', canal_id: 4 }
+    described_class::REAUTH_PURPOSES.each_value do |purpose|
+      path = purpose.fetch(:return_path, 'campaigns/meta-ads')
+      expect(%w[campaigns/meta-ads seus-posts conversations/].any? { |raiz| path.start_with?(raiz) }).to be(true), path
+      expect(format(path, ids)).not_to include('%', '//', '..')
+    end
+  end
+
   it 'normalizes equivalent configured callback bases without using tester namespace or request Host' do
     namespace = Instagram::Testers::OauthBinding.installation
     with_modified_env('FRONTEND_URL' => 'https://AUTONOMIA.example:443/') do

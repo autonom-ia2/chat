@@ -149,6 +149,14 @@ RSpec.describe SeusPosts::Leitura do
       expect(perfil).to include(status: 'ok', username: 'studioacme', posts_status: 'unavailable', posts: [], normal: nil)
     end
 
+    it 'login vencido só nos posts: os números ficam, e o motivo vem junto (#4093)' do
+      stub_request(:get, "#{ig}/me/media").with(query: hash_including({}))
+                                          .to_return(status: 401, headers: { 'Content-Type' => 'application/json' },
+                                                     body: { error: { code: 190, message: 'x' } }.to_json)
+
+      expect(leitura[:perfil]).to include(status: 'ok', posts_status: 'needs_permission', posts_reason: 'login', posts: [])
+    end
+
     it 'Meta fora depois de uma leitura boa: serve a última, marcada' do
       allow(Rails).to receive(:cache).and_return(ActiveSupport::Cache::MemoryStore.new)
       leitura

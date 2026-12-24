@@ -1,0 +1,46 @@
+{
+  "RELACIONAMENTOS_OPORTUNIDADES": {
+    "TITULO": "Offer one more policy",
+    "CLIENTES": "customer | customers",
+    "GRUPOS": {
+      "AUTO_SEM_RESIDENCIAL": {
+        "NOME": "Has auto, no home insurance",
+        "CARTAO": "has auto and no home insurance with you | have auto and no home insurance with you",
+        "FRASE": "{quantas} customer has auto and no home insurance with you. | {quantas} customers have auto and no home insurance with you."
+      },
+      "RESIDENCIAL_SEM_AUTO": {
+        "NOME": "Has home insurance, no auto",
+        "CARTAO": "has home insurance and no auto with you | have home insurance and no auto with you",
+        "FRASE": "{quantas} customer has home insurance and no auto with you. | {quantas} customers have home insurance and no auto with you."
+      },
+      "AUTO_E_RESIDENCIAL_SEM_VIDA": {
+        "NOME": "Has auto and home, no life insurance",
+        "CARTAO": "has auto and home and no life insurance with you | have auto and home and no life insurance with you",
+        "FRASE": "{quantas} customer has auto and home and no life insurance with you. | {quantas} customers have auto and home and no life insurance with you."
+      },
+      "EMPRESA_AUTO_SEM_EMPRESARIAL": {
+        "NOME": "Has company auto, no business insurance",
+        "CARTAO": "has company auto and no business insurance with you | have company auto and no business insurance with you",
+        "FRASE": "{quantas} customer has company auto and no business insurance with you. | {quantas} customers have company auto and no business insurance with you."
+      },
+      "EMPRESARIAL_SEM_VIDA": {
+        "NOME": "Has business insurance, no life insurance",
+        "CARTAO": "has business insurance and no life insurance with you | have business insurance and no life insurance with you",
+        "FRASE": "{quantas} customer has business insurance and no life insurance with you. | {quantas} customers have business insurance and no life insurance with you."
+      }
+    },
+    "ACOES": {
+      "CRIAR_CAMPANHA": "Create campaign",
+      "CRIAR_CARDS": "Create cards",
+      "FICARAM_DE_FORA": "{count} person was left out: no phone or email, or asked not to receive messages. | {count} people were left out: no phone or email, or asked not to receive messages.",
+      "NINGUEM_RECEBE": "No one here can receive a campaign. Tap a person to see their page.",
+      "NINGUEM_RECEBE_COM_CARDS": "No one here can receive a campaign. Create cards so your team can talk to each of them.",
+      "ERRO_CAMPANHA": "I couldn't create the campaign. Try again.",
+      "SO_VER": "Tap a person to see their page and chat."
+    },
+    "FICHA": {
+      "AINDA_NAO_TEM": "Doesn't have with you today:"
+    },
+    "VER_CLIENTES": "See customers"
+  }
+}

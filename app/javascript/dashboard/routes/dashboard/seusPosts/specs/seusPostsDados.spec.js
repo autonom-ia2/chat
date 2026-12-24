@@ -59,6 +59,25 @@ describe('Seus posts: postParaTela', () => {
 });
 
 describe('Seus posts: perfilParaTela', () => {
+  it('por que não lê: o login venceu ou a Meta não concedeu (#4093)', () => {
+    const motivo = perfil =>
+      perfilParaTela({ id: 'instagram-1', network: 'instagram', ...perfil })
+        .motivo;
+    expect(motivo({ status: 'needs_permission', reason: 'login' })).toBe(
+      'login'
+    );
+    expect(
+      motivo({
+        status: 'ok',
+        posts: [],
+        waiting_status: 'needs_permission',
+        waiting_reason: 'permission',
+      })
+    ).toBe('permission');
+    // Resposta guardada de antes: sem motivo.
+    expect(motivo({ status: 'needs_permission' })).toBeNull();
+  });
+
   it('Página: o que pode incluir anúncio e as mensagens do anterior', () => {
     const perfil = perfilParaTela(
       {

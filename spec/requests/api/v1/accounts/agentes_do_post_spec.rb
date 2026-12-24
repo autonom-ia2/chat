@@ -363,6 +363,19 @@ RSpec.describe 'Agentes: os comentários do post', type: :request do
       expect(response.parsed_body).to eq('error' => 'invalid_status')
     end
 
+    # #4085: voltar a cuidar é ajuste: o Guia faz na hora, e o Desfazer pausa de novo.
+    it 'pelo Guia, voltar a cuidar segue sem confirmação e o Desfazer pausa', :aggregate_failures do
+      care.update!(status: 'paused')
+      guia = Autonomia::Guide::Contexto.new(account: account, user: admin)
+
+      feito = guia.executar('PUT agentes_do_post/:id/estado', { descricao: 'Voltei.', caminho: { id: care.id }, corpo: { status: 'on' } })
+      expect(feito.ok).to be(true)
+      expect(care.reload.status).to eq('on')
+
+      Autonomia::Guide::Desfazer.new(execucao: guia.execucao.reload, user: admin).perform
+      expect(care.reload.status).to eq('paused')
+    end
+
     it 'pausar o que já está pausado não muda nada nem vai para a Auditoria' do
       care.update!(status: 'paused')
 

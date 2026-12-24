@@ -20056,6 +20056,10 @@
         "tipo": "id",
         "tipo_pela_leitura": "nome"
       },
+      "conversation_id": {
+        "tipo": "id",
+        "tipo_pela_leitura": "nome"
+      },
       "inbox_id": {
         "tipo": "id",
         "tipo_pela_leitura": "nome"
@@ -20080,8 +20084,7 @@
       "app/controllers/api/v1/accounts/instagram/authorizations_controller.rb#authorization_state",
       "app/controllers/api/v1/accounts/instagram/authorizations_controller.rb#tester_selection",
       "app/controllers/api/v1/accounts/instagram/authorizations_controller.rb#reauth_purpose",
-      "app/controllers/api/v1/accounts/instagram/authorizations_controller.rb#reauth_post_id",
-      "app/controllers/api/v1/accounts/instagram/authorizations_controller.rb#reauth_ad_id",
+      "app/controllers/api/v1/accounts/instagram/authorizations_controller.rb#return_ids",
       "app/controllers/api/v1/accounts/instagram/authorizations_controller.rb#reauthorization_inbox",
       "app/controllers/api/v1/accounts/instagram/authorizations_controller.rb#reauthorization_return_to?",
       "app/controllers/api/v1/accounts/instagram/authorizations_controller.rb#browser_assisted_authorization?"
@@ -21402,6 +21405,21 @@
     "origem": [
       "app/controllers/api/v1/accounts/relacionamentos/pessoas_controller.rb#exportar",
       "app/controllers/api/v1/accounts/relacionamentos/pessoas_controller.rb#pedido"
+    ],
+    "sem_corpo": false
+  },
+  "POST relacionamentos/publico": {
+    "campos": {
+      "nome": {},
+      "pessoa_ids": {
+        "tipo": "lista"
+      }
+    },
+    "completo": true,
+    "controller": "api/v1/accounts/relacionamentos/publico#create",
+    "modelo": "CampaignImport",
+    "origem": [
+      "app/controllers/api/v1/accounts/relacionamentos/publico_controller.rb#create"
     ],
     "sem_corpo": false
   },

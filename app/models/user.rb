@@ -119,6 +119,7 @@ class User < ApplicationRecord
   # rubocop:enable Rails/HasManyOrHasOneDependent
 
   before_validation :set_password_and_uid, on: :create
+  before_destroy :cobrar_a_voz_do_guia
   after_destroy :remove_macros
   after_save :sync_user_sessions, if: :saved_change_to_tokens?
 
@@ -258,6 +259,19 @@ class User < ApplicationRecord
 
   def remove_macros
     macros.personal.destroy_all
+  end
+
+  # A conversa por voz com o Guia (#4086) some junto com a pessoa: a conta fica com o custo dela antes, pelo relógio. Na
+  # OpenAI, quem a desliga é o navegador, recusado no sinal de vida seguinte.
+  def cobrar_a_voz_do_guia
+    # A pessoa primeiro, como na abertura: a voz que está abrindo agora ou já aparece aqui, ou não abre.
+    self.class.lock.where(id: id).pick(:id)
+    # As conversas escritas também somem. Travadas antes das vozes, como no sinal de vida: ao contrário, os dois se
+    # esperariam.
+    ::Autonomia::Guide::Conversa.where(user_id: id).order(:id).lock.pluck(:id)
+    vozes = ::Autonomia::Guide::SessaoDeVoz.where(user_id: id)
+    ::Autonomia::Guide::SessaoDeVoz.tirar_do_ar(vozes, motivo: 'pessoa_excluida')
+    vozes.encerrando.lock.each { |voz| ::Autonomia::Guide::Voz::Encerramento.new(voz).fechar }
   end
 end
 
