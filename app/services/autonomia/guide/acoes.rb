@@ -160,7 +160,7 @@ class Autonomia::Guide::Acoes
       **::Autonomia::Guide::ValoresLegiveis.new(
         account: @account, account_user: @account_user, acao: acao, dados: dados, conferencia: conferencia
       ).para_tela,
-      aviso: (verbo_de(acao) == DESTRUTIVO ? traduzir('irreversible') : ::Autonomia::Guide::MotorNovo.new(@account, @user).aviso(acao, dados)) }
+      aviso: verbo_de(acao) == DESTRUTIVO ? traduzir('irreversible') : aviso_do_pedido(acao, dados) }
   end
 
   # Executa pela API da conta, como o usuário: se a
@@ -190,6 +190,12 @@ class Autonomia::Guide::Acoes
   end
 
   private
+
+  # O que este pedido faz além do que a frase diz, ou nil.
+  def aviso_do_pedido(acao, dados)
+    ::Autonomia::Guide::MotorNovo.new(@account, @user).aviso(acao, dados) ||
+      ::Autonomia::Guide::RenovacaoGanha.aviso(@account, acao, dados, { user: @user, account: @account, account_user: @account_user })
+  end
 
   def aviso_ao_ligar(acao, dados, conferencia)
     ::Autonomia::Guide::LigaComEnvio.aviso(@account, acao.to_s, dados.merge(corpo: conferencia.corpo))

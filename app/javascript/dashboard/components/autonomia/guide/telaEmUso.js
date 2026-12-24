@@ -23,7 +23,9 @@ const valorDe = campo => {
 // O que se escreve para o próprio Guia não é formulário da tela.
 const daTela = (alvo, seletor) => {
   const elemento = alvo?.closest?.(seletor);
-  return elemento?.closest('[data-guia-painel]') ? null : elemento;
+  return elemento?.closest('[data-guia-painel], [data-guia-na-tela]')
+    ? null
+    : elemento;
 };
 
 const antesDeDigitar = ({ target }) => {

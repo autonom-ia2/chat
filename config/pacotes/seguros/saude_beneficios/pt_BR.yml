@@ -52,3 +52,9 @@ pt_BR:
       vocabulario: 'Ramo da conta: planos de saúde e benefícios. Diga plano, vidas, titular e dependentes, operadora e boleto. Não fale em apólice, segurado nem sinistro. Não prometa cobertura, carência, rede nem reajuste.'
   meta_ads_report:
     glossary: 'Conversa: alguém chamou no WhatsApp depois de tocar num anúncio. Proposta: o card chegou a uma etapa de oportunidade ou negociação. Venda: o card foi marcado como implantado.'
+  # Cartão do Guia que guarda o contrato novo da renovação (#4167).
+  autonomia:
+    guide:
+      renovacao_ganha:
+        de_alguem: 'Isto também marca a renovação de %{nome} como implantada.'
+        sem_nome: 'Isto também marca a renovação como implantada.'

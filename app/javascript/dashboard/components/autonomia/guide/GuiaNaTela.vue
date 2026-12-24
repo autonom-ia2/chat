@@ -13,6 +13,7 @@ import { usePassosDoGuia } from 'dashboard/composables/usePassosDoGuia';
 import AutonomiaGuideContainer from './AutonomiaGuideContainer.vue';
 import GuiaPassos from './GuiaPassos.vue';
 import GuideHighlight from './GuideHighlight.vue';
+import { SITUACOES, useVozDoGuia } from './voz/useVozDoGuia';
 
 // #4084 — o lugar do Guia na tela: ao lado da página no computador, embaixo dela
 // no celular. Quando uma janela nativa abre, ela trava tudo o que está fora; o
@@ -22,7 +23,16 @@ const { aberto } = usePainelDoGuia();
 const { passos } = usePassosDoGuia();
 const { janela } = useJanelaAberta();
 provide(JANELA_DO_GUIA, true);
-useObservarJanelas(computed(() => aberto.value || Boolean(passos.value)));
+// #4086: a barra da voz também entra na janela, com esta mesma leitura.
+const { estado: voz } = useVozDoGuia();
+useObservarJanelas(
+  computed(
+    () =>
+      aberto.value ||
+      Boolean(passos.value) ||
+      voz.situacao !== SITUACOES.DESLIGADA
+  )
+);
 
 // Mudar de lugar no documento zera a rolagem: a conversa volta para onde estava. A
 // posição é anotada enquanto a pessoa rola, porque dentro de uma janela que acabou
@@ -65,7 +75,7 @@ const lugarGuardado = computed(() => ({
       :dir="isRTL ? 'rtl' : 'ltr'"
       :class="
         janela
-          ? 'fixed z-50 end-0 bottom-0 max-md:start-0 md:top-0 text-base text-start text-n-slate-12'
+          ? 'fixed z-50 end-0 bottom-0 max-md:start-0 md:top-0 md:bottom-[var(--guia-embaixo,0px)] text-base text-start text-n-slate-12'
           : 'contents'
       "
       @cancel.stop

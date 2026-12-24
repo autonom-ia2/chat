@@ -87,7 +87,8 @@ export const motivoUtilizavel = motivo => {
 
 // Mensagem de quem usa. `content` é o que vai para o histórico do Guia; `texto`
 // é o que o balão mostra — numa mensagem só com anexos o histórico leva a frase
-// padrão e o balão mostra só os anexos. `comTodos` leva também os anexos que ainda
+// padrão e o balão mostra só os anexos. `contexto` é a tela em que ela pediu, quando o
+// pedido esperou para sair (#4086). `comTodos` leva também os anexos que ainda
 // não subiram (`levarAnexos`), e `semAnexos` deixa todos no campo.
 //
 // `voz` (#895): { audio, url, duracao }. O texto chega depois, pela
@@ -102,6 +103,7 @@ const addUserMessage = (
     comTodos = false,
     semAnexos = false,
     idDoEnvio = sortearPedido(),
+    contexto = null,
   } = {}
 ) => {
   const id = nextId;
@@ -112,6 +114,7 @@ const addUserMessage = (
     message: { content: voz ? '' : content },
     texto: voz ? '' : texto,
     idDoEnvio,
+    contexto,
     anexos: semAnexos ? [] : levarAnexos(id, { todos: comTodos }),
     voz: voz
       ? {
@@ -241,11 +244,14 @@ const addAssistantMessage = ({
 //
 // Se a resposta que devia ficar antes dela chegou primeiro, a mensagem desce
 // para depois da resposta.
-const marcarJunto = (id, pedidoId) => {
+//
+// `trabalho`: o pedido em que ela entrou, e que responde por ela (#4086).
+const marcarJunto = (id, pedidoId, trabalho = null) => {
   const indice = state.messages.findIndex(m => m.id === id);
   if (indice < 0) return;
   const registro = state.messages[indice];
   registro.pedidoJunto = pedidoId;
+  registro.trabalho = trabalho;
   const resposta = state.messages.findIndex(m =>
     m.antesDosPedidos?.includes(pedidoId)
   );
@@ -530,6 +536,7 @@ const mensagemDaPessoa = turno => {
     pedidoDaPergunta: turno.pedido_id,
     // A mensagem do meio do trabalho: a resposta que veio antes dela a acha por aqui.
     pedidoJunto: turno.junto_de ? turno.pedido_id : null,
+    trabalho: turno.junto_de || null,
     anexos: (turno.anexos || []).map((anexo, indice) => ({
       id: `${turno.pedido_id}-${indice}`,
       nome: anexo.nome,

@@ -15,6 +15,7 @@ import GuideDot from './GuideDot.vue';
 import GuideGrafico from './GuideGrafico.vue';
 import { pedacosDaResposta } from './graficosNaResposta';
 import { useAvisosDoGuia } from './useAvisosDoGuia';
+import { SITUACOES, useVozDoGuia } from './voz/useVozDoGuia';
 
 // #4084 — no celular, o passo a passo a um toque enquanto a pessoa faz: uma barra
 // no pé que abre a resposta do Guia. Ela não cobre nada: a tela, o formulário e o
@@ -28,6 +29,7 @@ const { quantidade: avisosNovos } = useAvisosDoGuia();
 const { temJanela } = useJanelaAberta();
 const destaque = useGuideHighlight();
 const digitando = useDigitando();
+const { estado: voz } = useVozDoGuia();
 
 const noCelular = computed(
   () => larguraDaTela.value < wootConstants.SMALL_SCREEN_BREAKPOINT
@@ -37,7 +39,9 @@ const visivel = computed(
     Boolean(passos.value) &&
     noCelular.value &&
     !painelAberto.value &&
-    !digitando.value
+    !digitando.value &&
+    // #4086: conversando por voz, a barra dela ocupa este lugar.
+    voz.situacao === SITUACOES.DESLIGADA
 );
 
 const formatar = texto => new MessageFormatter(texto).formattedMessage;

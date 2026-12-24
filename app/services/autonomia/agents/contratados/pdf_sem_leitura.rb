@@ -37,9 +37,10 @@ module Autonomia::Agents::Contratados::PdfSemLeitura
   end
 
   # Foto, áudio e vídeo têm leitor próprio. A mensagem que o cliente apagou guarda o anexo, e a ferramenta não o lê.
+  # Na ordem em que ele mandou (#4213): o banco não garante nenhuma, e o teto vale para os primeiros.
   def arquivos(messages)
     messages.reject { |message| message.content_attributes.to_h['deleted_by_contact_at'] }
-            .flat_map { |message| message.attachments.to_a }.select { |anexo| anexo.file_type.to_s == 'file' }
+            .flat_map { |message| message.attachments.sort_by(&:id) }.select { |anexo| anexo.file_type.to_s == 'file' }
             .filter_map { |anexo| anexo.file&.blob }
   end
 

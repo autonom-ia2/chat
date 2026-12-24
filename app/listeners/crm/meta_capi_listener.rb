@@ -35,11 +35,6 @@ class Crm::MetaCapiListener < BaseListener
   # Returns false unless the sync is on AND this specific event is subscribed.
   def meta_sync_enabled?(account_id, card_id, capi_event)
     card = Crm::Card.find_by(id: card_id, account_id: account_id)
-    return false if card.blank?
-
-    meta_sync = card.pipeline.metadata['meta_sync']
-    return false if meta_sync.blank?
-
-    meta_sync['enabled'].present? && meta_sync.dig('events', capi_event).present?
+    card.present? && card.pipeline.informa_conversao?('meta_sync', capi_event)
   end
 end

@@ -89,10 +89,11 @@ module Autonomia
 
         private
 
-        # A mensagem que o cliente apagou guarda o anexo, e ele não é lido (#3991).
+        # A mensagem que o cliente apagou guarda o anexo, e ele não é lido (#3991). Os tetos leem os primeiros: dentro da mensagem vale
+        # a ordem em que o cliente mandou, porque o banco não garante nenhuma (#4213). O anexo ainda sem id fica no fim.
         def attachments
           @attachments ||= @messages.reject { |message| message.content_attributes.to_h['deleted_by_contact_at'] }
-                                    .flat_map { |message| message.attachments.to_a }
+                                    .flat_map { |message| message.attachments.sort_by.with_index { |anexo, i| [anexo.id || Float::INFINITY, i] } }
         end
 
         # -> [data-urls, avisos]. Capa ANTES de baixar: limita blob.download a MAX_IMAGES_PER_MESSAGE. A foto que não chega ao

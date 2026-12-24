@@ -619,6 +619,7 @@ const toquesDaAgente = ligacao => {
 // só depois de segurar; antes, ele segue contando em toques.
 const SEGURA_MS = 20000;
 const segurarAgente = async ligacao => {
+  emitter.emit(BUS_EVENTS.VAI_ATENDER_NO_CELULAR);
   const antes = ligacao.agenteAte;
   mudar(ligacao, {
     segurada: true,
@@ -645,6 +646,11 @@ const deixarComAgente = ligacao => {
   LigacoesWahaAPI.deixarComAgente(ligacao.id).catch(() => {
     mudar(ligacao, { agenteAte: Date.now() - AGENTE_TOLERANCIA });
   });
+};
+
+const atenderNoCelular = ligacao => {
+  emitter.emit(BUS_EVENTS.VAI_ATENDER_NO_CELULAR);
+  ligacoes.remover(ligacao.id);
 };
 
 const recusar = ligacao => {
@@ -1135,7 +1141,7 @@ const lugar = computed(() => {
           @tentar-de-novo="atender(ligacao)"
           @recusar="recusar(ligacao)"
           @deixar-com-agente="deixarComAgente(ligacao)"
-          @atender-no-celular="ligacoes.remover(ligacao.id)"
+          @atender-no-celular="atenderNoCelular(ligacao)"
           @vou-atender-no-celular="segurarAgente(ligacao)"
           @encerrar="encerrar(ligacao)"
           @alternar-microfone="alternarMicrofone(ligacao)"

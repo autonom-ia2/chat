@@ -167,11 +167,51 @@ class Carteira::Coberturas::Procura < Carteira::Coberturas::Pergunta
     letras = Carteira::Chave.seguradora(trecho)
     return if letras.length < MINIMO_DO_TRECHO || (com_numero(trecho) - com_numero(texto)).any?
 
-    lugares = onde_esta(letras, blocos(texto).map { |bloco| Carteira::Chave.seguradora(bloco) })
-    return if lugares.empty?
-
+    pedacos = blocos(texto).map { |bloco| Carteira::Chave.seguradora(bloco) }
+    lugares = onde_esta(letras, pedacos)
     frase = FRASE.new(texto)
+    return emendado(com_o_que_pulou(trecho, pedacos, frase), texto) if lugares.empty?
+
     [FRASE::MARGEM, FRASE::MARGEM_CURTA].filter_map { |margem| frase.inteira(trecho, lugares, letras.length, margem: margem) }
+  end
+
+  # As partes, cada uma com a frase inteira. Faltando uma, nenhuma vale: ela pode ser a exclusão. Maiores que a resposta, também não: os outros
+  # trechos ficariam de fora com elas.
+  def emendado(partes, texto)
+    achadas = partes.map { |parte| na_pagina(parte, texto).to_a.values_at(0, -1) }
+    return if achadas.empty? || achadas.flatten.any?(&:nil?)
+
+    juntas = achadas.transpose.map { |iguais| iguais.join(' ') }
+    juntas if juntas.last.length <= FRASE::JUNTAS
+  end
+
+  # "Cláusula 9" seguida da 9.2, sem a 9.1: o título e o item estão na página, só não encostados, e jogar fora a exclusão mandava o cliente
+  # para a equipe (#4204). Vale o que a página tem de um ao outro, sem pular nada. O item em mais de um lugar vai até o último, porque um
+  # deles pode ser a exclusão; longe demais, vão o mais perto do título e as frases em que ele aparece.
+  def com_o_que_pulou(trecho, pedacos, frase)
+    linhas = trecho.strip.lines
+    vaos = (1...linhas.size).flat_map { |corte| de_um_ao_outro(linhas.first(corte).join(' '), linhas.drop(corte).join(' '), pedacos) }
+    return [] if vaos.empty?
+
+    tudo = frase.da_pagina(vaos.map(&:first).min, vaos.pluck(1).max)
+    return [tudo] if tudo.length <= MAXIMO_DO_TRECHO
+
+    de, ate, item = vaos.min_by { |comeca, termina, _| termina - comeca }
+    perto = frase.da_pagina(de, ate)
+    perto.length <= MAXIMO_DO_TRECHO ? [perto, item] : []
+  end
+
+  # -> [[onde começa o primeiro, onde acaba o segundo, o segundo]], em cada lugar do segundo. O primeiro é o mais perto antes dele: o título repete no
+  # índice.
+  def de_um_ao_outro(primeiro, segundo, pedacos)
+    titulo, item = [primeiro, segundo].map { |parte| Carteira::Chave.seguradora(parte) }
+    return [] if [titulo, item].any? { |parte| parte.length < MINIMO_DO_TRECHO }
+
+    comecos = onde_esta(titulo, pedacos)
+    onde_esta(item, pedacos).filter_map do |lugar|
+      de = comecos.reverse.find { |comeco| comeco + titulo.length <= lugar }
+      [de, lugar + item.length, segundo] if de
+    end
   end
 
   # O trecho, seguido, sem começar nem terminar no meio de um número: "50.000,00" não está em "150.000,00". -> onde ele começa.

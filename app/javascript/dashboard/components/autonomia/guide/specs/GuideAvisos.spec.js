@@ -612,6 +612,74 @@ describe('avisos do Guia', () => {
       wrapper.unmount();
     });
 
+    // #4086 — o painel abre sozinho para a pessoa confirmar o que pediu falando: o
+    // aviso não pode tirar da frente o botão que a voz manda tocar.
+    describe('na conversa por voz', () => {
+      const { mediaDevices } = navigator;
+      let desligar;
+      const ligarVoz = async () => {
+        Object.defineProperty(navigator, 'mediaDevices', {
+          configurable: true,
+          value: { getUserMedia: () => new Promise(() => {}) },
+        });
+        const { useVozDoGuia } = await import('../voz/useVozDoGuia');
+        const voz = useVozDoGuia();
+        desligar = voz.desligar;
+        voz.conversar();
+      };
+      const DO_AVISO = { id: 4, turnos: [turnoDeAviso(9, 'Conexão caída.')] };
+
+      afterEach(() => {
+        desligar();
+        Object.defineProperty(navigator, 'mediaDevices', {
+          configurable: true,
+          value: mediaDevices,
+        });
+      });
+
+      it('o painel abre na conversa dela, mesmo com aviso esperando', async () => {
+        const { API, useAvisosDoGuia } = await carregarModulos();
+        API.avisos.mockResolvedValue({
+          data: { avisos: [{ id: 9 }], novos: 1 },
+        });
+        const avisos = useAvisosDoGuia();
+        await avisos.carregar();
+        const { useAutonomiaGuideStore } = await import(
+          'dashboard/store/modules/autonomiaGuide'
+        );
+        useAutonomiaGuideStore().addUserMessage('Dispara a campanha');
+        await ligarVoz();
+        const wrapper = await abrirPainel(API, DO_AVISO);
+
+        expect(wrapper.text()).toContain('Dispara a campanha');
+        expect(wrapper.findAll('[data-aviso]')).toHaveLength(0);
+        expect(API.marcarAviso).not.toHaveBeenCalled();
+        expect(avisos.quantidade.value).toBe(1);
+        wrapper.unmount();
+      });
+
+      it('o aviso que chega com o painel aberto não entra na frente', async () => {
+        const { API, emitter, BUS_EVENTS, useAvisosDoGuia } =
+          await carregarModulos();
+        API.avisos.mockResolvedValue({ data: { avisos: [], novos: 0 } });
+        const avisos = useAvisosDoGuia();
+        await avisos.carregar();
+        const wrapper = await abrirPainel(API, { id: 3, turnos: [PERGUNTA] });
+        API.conversaAtual.mockResolvedValue({
+          data: { id: 3, turnos: [PERGUNTA, ...DO_AVISO.turnos] },
+        });
+        await ligarVoz();
+
+        await chegarAviso(emitter, BUS_EVENTS, 9);
+
+        expect(wrapper.text()).toContain('Como crio uma etiqueta?');
+        expect(wrapper.findAll('[data-aviso]')).toHaveLength(0);
+        expect(API.marcarAviso).not.toHaveBeenCalled();
+        expect(avisos.quantidade.value).toBe(1);
+        wrapper.unmount();
+      });
+    });
+
     it('a pergunta que não chegou ao servidor continua na tela, com "Tentar de novo"', async () => {
       const { API, emitter, BUS_EVENTS, useAvisosDoGuia } =
         await carregarModulos();

@@ -56,14 +56,13 @@ module Autonomia::Agents::Tools::Native::SegurosDoCliente::Orientacoes
              'O que a lista não responde (peça ou serviço fora dela, situação, regra ou prazo, como ' \
              'enchente ou quem pode dirigir), ou só traz com um nome geral, como "Vidros", pode estar no texto: antes de responder, ' \
              'consulte de novo com `procurar` e responda pelo que vier em `procura`. O que é "regra geral" só vale para quem tem aquela ' \
-             'cobertura: diga assim. Só diga que não aparece na apólice dele quando `procura` disser isso; aí não chame a equipe. ' \
+             'cobertura: diga assim. Só diga que não aparece na apólice dele quando `procura` disser isso. ' \
              'Para consultar de novo, mande o número do `seguro` de que ele fala; se não souber, pergunte. ' \
-             'Perguntou se cobre algo que já aconteceu: diga o que a apólice cobre, a franquia e, se vierem aqui, a exclusão e o telefone ' \
-             'para acionar. ' \
              'Não prometa pagamento. Que quem decide é a seguradora, diga só se ele perguntar se vão pagar. ' \
              'Parcela: responda por `pagamento` (`proxima` é a que vem) e diga que por aqui você não vê se ela já foi paga. Falta a data ' \
              'ou o valor: `procurar`; se `procura` disser que não está escrito, diga quantas são, quanto é cada uma e que a data não ' \
-             'aparece na apólice. Não calcule nem invente. Boleto, atraso ou mudar o pagamento: diga o que há na apólice e chame a equipe. ' \
+             'aparece na apólice, e pergunte se ele quer que a equipe veja a data: só a chame se ele disser que sim. Não calcule nem ' \
+             'invente. Boleto, atraso ou mudar o pagamento: diga o que há na apólice e chame a equipe. ' \
              'Ele pediu a apólice ou o PDF: consulte com `pdf` e faça o que vier em `pdf`.'
   }.freeze
 end

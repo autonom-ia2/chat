@@ -37,6 +37,30 @@ describe('GuideHeader (#3184)', () => {
     expect(wrapper.emitted('reset')).toHaveLength(1);
   });
 
+  // #4086 — no celular, com a campanha pedida por voz à espera do "sim".
+  it('"Novo assunto" vai para o começo do menu e emite o mesmo reset', async () => {
+    const wrapper = montar({ novoAssuntoNoMenu: true, podeAnexar: true });
+    expect(wrapper.find('[data-novo-assunto]').exists()).toBe(false);
+
+    await abrirMenu(wrapper);
+    expect(itens(wrapper)[0].text()).toBe('AUTONOMIA_GUIDE.HEADER.NEW_TOPIC');
+    expect(itens(wrapper).at(-1).text()).toBe('AUTONOMIA_GUIDE.FILE.ATTACH');
+    await itens(wrapper)[0].trigger('click');
+    expect(wrapper.emitted('reset')).toHaveLength(1);
+  });
+
+  it('"Novo assunto" volta para o topo, sem mexer no menu que está aberto', async () => {
+    const wrapper = montar({ novoAssuntoNoMenu: true });
+    await abrirMenu(wrapper);
+    await wrapper.setProps({ novoAssuntoNoMenu: false });
+    expect(itens(wrapper)).toHaveLength(4);
+
+    await wrapper.get('[data-mais]').trigger('click');
+    expect(wrapper.find('[data-novo-assunto]').exists()).toBe(true);
+    await abrirMenu(wrapper);
+    expect(itens(wrapper)).toHaveLength(3);
+  });
+
   it('o menu traz os três itens com nome e foca o primeiro', async () => {
     const wrapper = montar();
     await abrirMenu(wrapper);

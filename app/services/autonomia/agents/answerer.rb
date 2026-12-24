@@ -444,8 +444,15 @@ module Autonomia
         PromptBuilder.new(agent: @agent, query: @query, history: @history, snippets: snippets, images: @images,
                           documents: @documents, audience: @audience, contexto_do_turno: @contexto_do_turno,
                           memoria: @memoria, interacao: @interacao == true, mensagem_do_dono: @trust_instruction == true,
-                          localizacao: @localizacao == true)
+                          localizacao: @localizacao == true, seguro: consulta_o_seguro?)
       end
+
+      # #4204: só no turno em que a ferramenta vai junto.
+      def consulta_o_seguro?
+        !sem_ferramentas? && enabled_agent_tools.any? { |tool| tool.slug == Tools::Native::SegurosDoCliente::SLUG && tool.native? }
+      end
+
+      def sem_ferramentas? = @prova || FormatoDoComentario.comentario?(@formato)
 
       # Só a classe: a mensagem pode ecoar o prompt (a da OpenAI repete trecho do pedido), e o
       # `ResponsesClient::Error` não carrega código à parte. O status HTTP e o código da OpenAI já
@@ -474,7 +481,7 @@ module Autonomia
       end
 
       def answer_tools
-        return if @prova || FormatoDoComentario.comentario?(@formato)
+        return if sem_ferramentas?
 
         tools = []
         tools.concat(Array(Crm::Ai::WebSearch.tools(sites: Contratados.sites_da_busca(@agent)))) if web_search_permitida?
