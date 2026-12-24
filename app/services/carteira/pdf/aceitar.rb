@@ -14,7 +14,7 @@
 #   planilha), como no gravador único.
 # - O PDF do item vai para o seguro (troca o que estava, como guardar outro PDF) e a história ganha `pdf_anexado`. O
 #   arquivo não é copiado: o mesmo arquivo passa do item para o seguro, e a leitura sai.
-# - #4066: com o agente que conhece o seguro ligado na conta, guardar por aqui vale como conferência: o que ficou diferente do
+# - #4066: na conta que confere o PDF (Carteira::Coberturas.confere?), guardar por aqui vale como conferência: o que ficou diferente do
 #   PDF foi escolha da pessoa, e as coberturas são lidas assim mesmo. O PDF da renovação, o de outro segurado e o que tem o
 #   número de outro seguro não são conferidos por aqui: o aviso já fica no seguro (Carteira::Pdf::Conferencia). O segurado é
 #   comparado com o dono de antes de guardar, e o documento do que é outro nunca vira o dono do seguro.
@@ -55,7 +55,7 @@ class Carteira::Pdf::Aceitar
     outra = antes && antes != @apolice.numero_chave
     do_pdf = Carteira::Coberturas::Diferenca.do_item(@apolice, item)
     # Antes de `dar_o_dono`: depois dele, o documento do PDF seria comparado com ele mesmo.
-    aviso = do_pdf.call if Carteira::Coberturas.liberada?(@apolice.account)
+    aviso = do_pdf.call if Carteira::Coberturas.confere?(@apolice.account)
     # O PDF da renovação que manteve o número não diz de quem é o seguro que está terminando.
     dar_o_dono(item, outra: outra, aviso: aviso) if outra || !do_pdf.emenda?
     passar_o_pdf(item)
@@ -86,7 +86,7 @@ class Carteira::Pdf::Aceitar
 
   # aviso: o que continuou diferente depois de `trocar`.
   def conferir(aviso, do_pdf)
-    return Carteira::Coberturas.esquecer(@apolice) unless Carteira::Coberturas.liberada?(@apolice.account)
+    return Carteira::Coberturas.esquecer(@apolice) unless Carteira::Coberturas.confere?(@apolice.account)
 
     if aviso && aviso['caso'] != Carteira::Coberturas::Diferenca::IGUAL
       Carteira::Coberturas.gravar(@apolice, **Carteira::Coberturas.a_conferir(@apolice.pdf.blob_id, aviso))

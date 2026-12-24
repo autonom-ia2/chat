@@ -13,7 +13,7 @@ RSpec.describe 'Carteira de seguros: PDF para conferir', type: :request do
 
   before do
     travel_to(Time.utc(2026, 11, 12, 15))
-    allow(Carteira::Coberturas).to receive(:liberada?).and_return(true)
+    allow(Carteira::Coberturas).to receive_messages(liberada?: true, confere?: true)
     seguro
   end
 

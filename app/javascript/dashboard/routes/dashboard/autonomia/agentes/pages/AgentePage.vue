@@ -27,6 +27,7 @@ import GavetaInstrucoes from '../components/pagina/GavetaInstrucoes.vue';
 import GavetaAtendimento from '../components/pagina/GavetaAtendimento.vue';
 import LinhaLigacoes from '../components/pagina/LinhaLigacoes.vue';
 import LinhaStories from '../components/pagina/LinhaStories.vue';
+import SeguroNaPagina from '../components/seguro/SeguroNaPagina.vue';
 import FaixaDaParada from '../components/pagina/FaixaDaParada.vue';
 import GavetaLigacoes from '../components/pagina/GavetaLigacoes.vue';
 import {
@@ -859,6 +860,16 @@ const relerAgente = async () => {
   }
 };
 
+// #4066 — "Colocar no {canal}" da opção do seguro troca sem abrir a gaveta: precisa do pedido único da Fase 2, do agente
+// ligado e da leitura completa das caixas (sem ela, uma caixa ocupada parece livre).
+const podeTrocarDireto = computed(
+  () =>
+    fase2.value &&
+    trabalhando.value &&
+    canais.estado.value === 'pronto' &&
+    !canais.semLeitura.value
+);
+
 const salvarMudancaDaEquipe = async ({ entram, saem }) => {
   const feito = await salvarEquipe.salvar({
     agenteId: agente.value.id,
@@ -1200,6 +1211,17 @@ const tirarPergunta = id => {
           @alterar-contratado="abrirDoContratado"
         >
           <template #ligacoes>
+            <SeguroNaPagina
+              :agente="agente"
+              :nome="nome"
+              :pode-gerenciar="podeGerenciar"
+              :canais="canais.canais.value"
+              :atuais="atuais"
+              :troca-direta="podeTrocarDireto"
+              @testar="perguntar"
+              @escolher-canal="escolherCanal"
+              @mudou-onde="depoisDeMudarOnde"
+            />
             <LinhaLigacoes
               v-if="ligacoes"
               :ligacoes="ligacoes"

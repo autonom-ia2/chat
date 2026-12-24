@@ -2808,6 +2808,54 @@
           "PARAR_ERRO_GARANTIA": "{nome} keeps helping.",
           "PARAR_FEITO": "{nome} stopped helping. You can turn it back on anytime."
         }
+      },
+      "SEGURO_DO_CLIENTE": {
+        "TITULO": "Answer about the customer's insurance",
+        "DESLIGADO": "Off.",
+        "O_QUE_FAZ": "{nome} confirms who the customer is and answers based on their insurance.",
+        "LIGADA": "On at {canal}.",
+        "PARADA": "Not working yet.",
+        "PARADA_SO_VER": "Not working yet. Whoever manages the account can fix it.",
+        "TESTAR": "Test",
+        "VOLTAR": "Back to {nome}",
+        "PERGUNTA": "Does my insurance cover glass?",
+        "EXEMPLO": "Test with a sample insurance policy.",
+        "NAO_SALVOU": "Could not save. Try again.",
+        "SEM_SEGURO_NO_CANAL": "On {canal}, {nome} does not answer about the customer's insurance.",
+        "PASSO": {
+          "SEGUROS": "You still need to bring in your customers' policies.",
+          "SEGUROS_ACAO": "Bring in the policies",
+          "CANAL": "You still need to put {nome} on the official WhatsApp.",
+          "CANAL_ACAO": "Put on {canal}",
+          "CANAL_ESCOLHER": "Choose the channel",
+          "CONECTAR": "You still need to connect the brokerage's official WhatsApp.",
+          "CONECTAR_CELULAR": "The WhatsApp you use today is the one on your phone. You still need to connect the official one.",
+          "CONECTAR_ACAO": "Connect the official WhatsApp"
+        },
+        "DEPOIS": {
+          "SEGUROS": "After you start, you still need to bring in your customers' policies.",
+          "CONECTAR": "After you start, you still need to connect the brokerage's official WhatsApp.",
+          "CONECTAR_CELULAR": "After you start, you still need to connect the official WhatsApp. The one you use today is on your phone."
+        },
+        "PRONTO": {
+          "TITULO": "For {nome} to answer about the customer's insurance",
+          "SEGUROS": "Bring in your customers' policies.",
+          "CONECTAR": "Connect the official WhatsApp. {nome} only answers about insurance there.",
+          "CONECTAR_CELULAR": "The one you use today is on your phone. Connect the official WhatsApp: {nome} only answers about insurance there."
+        },
+        "COLOCAR": {
+          "TITULO": "Put {nome} on {canal}?",
+          "TITULO_TROCA": "Put {nome} in place of {outro}?",
+          "TEXTO": "{nome} starts answering there.",
+          "TEXTO_SAI": "{nome} starts answering there and leaves {atual}, which goes back to your team.",
+          "TEXTO_TROCA": "{outro} stops answering on {canal}, and the open conversations there go back to your team.",
+          "TEXTO_TROCA_SAI": "{outro} stops answering on {canal}, and the open conversations there go back to your team. {nome} leaves {atual}.",
+          "OUTRO_SEM_CANAL": "{outro} has no other channel and stops answering until you choose one.",
+          "CONFIRMAR": "Put on WhatsApp",
+          "CONFIRMAR_TROCA": "Switch to {nome}",
+          "COLOCANDO": "Switching…",
+          "ERRO": "Could not put {nome} on {canal}."
+        }
       }
     },
     "CAIXA_AGENTE_IA": {

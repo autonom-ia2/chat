@@ -10,12 +10,17 @@
 # EMERGÊNCIA (#4066): a ajuda vem na hora, e o telefone da assistência sai só com a placa (`assistencia`,
 # Carteira::AssistenciaPelaPlaca). Ela não muda a pergunta seguinte: a dúvida sobre o seguro segue a jornada de sempre.
 #
-# QUEM RECEBE (`com_seguros`, lido por `Agent#ferramentas_nativas`): com a flag `agente_conhece_seguro` na conta que tem a
-# carteira, o agente da própria conta que fala com o cliente. Ficam de fora o interno, o Guia, o contratado e a Lia (que
-# seguem a instrução do modelo deles) e o Copiloto (`Answerer#fora_do_atendimento?`).
+# QUEM RECEBE (`com_seguros`, lido por `Agent#ferramentas_nativas`): o agente em que a corretora ligou a opção "Responder
+# sobre o seguro do cliente" (`Autonomia::Agents::OpcaoDoSeguro`), na conta que tem a carteira. A flag `agente_conhece_seguro` da conta
+# só faz a opção aparecer. Ficam de fora o interno, o Guia, o contratado e a Lia (que seguem a instrução do modelo deles) e o
+# Copiloto (`Answerer#fora_do_atendimento?`).
 #
-# ONDE (`na_conversa?`): no WhatsApp oficial, em que o número de quem escreve vem da Meta. Nos outros canais ela não
+# ONDE (`no_turno?`): no WhatsApp oficial, em que o número de quem escreve vem da Meta. Nos outros canais ela não
 # aparece no texto. Na ligação ela não vai (`Voz::Ferramentas::DoModelo`), e chamada mesmo assim responde que ali não dá.
+# Enquanto a corretora não tem nenhum seguro atual guardado, ela também não aparece: o agente pediria o CPF à toa
+# (`Carteira::ClienteDoNumero.alguem_na_carteira?`).
+#
+# NO TESTAR não há cliente: ela responde com um seguro de exemplo (`Carteira::SeguroDeExemplo`), mesmo sem canal nem seguro guardado.
 #
 # O CPF, o nascimento e a placa que o modelo manda não vão a registro nenhum (`args_registraveis` vazio). Cada consulta deixa
 # no log a conversa e o resultado (`consulta_de_seguro`), sem nada do cliente nem do seguro.
@@ -30,8 +35,6 @@ class Autonomia::Agents::Tools::Native::SegurosDoCliente < Autonomia::Agents::To
                'seguradora dele. Só chame a equipe se não achar o telefone ou se ele pedir. Se ele já teve o socorro e agora ' \
                'pergunta outra coisa, siga o resto: '.freeze
   ORIENTACOES = {
-    teste: 'Este é um teste, sem cliente de verdade: não há seguro para consultar. No atendimento, esta consulta traz os ' \
-           'seguros do cliente. Siga sem ela e não invente.',
     outro_canal: 'Por este canal não dá para saber quem é o cliente. Não peça documento: passe para a equipe, com o que ele quer ' \
                  'saber. Se ele precisa de socorro agora, ajude antes e ache o telefone de assistência da seguradora que ele disser.',
     precisa_confirmar: "#{EMERGENCIA}ainda não sabemos quem escreve deste número. Peça, numa mensagem só e com naturalidade, " \
@@ -131,7 +134,8 @@ class Autonomia::Agents::Tools::Native::SegurosDoCliente < Autonomia::Agents::To
     # As nativas do agente com esta. Uma ferramenta da própria conta com o mesmo slug ganha: dois nomes iguais no pedido
     # derrubariam o turno.
     def com_seguros(agent, slugs)
-      return slugs unless ligada?(agent.account) && atende_com_a_carteira?(agent)
+      opcao = ::Autonomia::Agents::OpcaoDoSeguro
+      return slugs unless opcao.ligada?(agent) && opcao.cabe?(agent) && ligada?(agent.account)
       return slugs if agent.persisted? && agent.tools.exists?(slug: SLUG)
 
       (Array(slugs) + [SLUG]).uniq
@@ -141,15 +145,14 @@ class Autonomia::Agents::Tools::Native::SegurosDoCliente < Autonomia::Agents::To
       ::Autonomia::Agents::Operate::RitmoDoCanal.whatsapp_oficial?(conversation)
     end
 
-    private
-
-    def atende_com_a_carteira?(agent)
-      !agent.actuation_internal? && !agent.contratado? && agent.agent_type != 'insurance_quote' && agent.config.to_h['system_key'].blank?
+    # A consulta aparece nesta conversa (`Answerer#fora_do_atendimento?`).
+    def no_turno?(conversation)
+      na_conversa?(conversation) && ::Carteira::ClienteDoNumero.alguem_na_carteira?(conversation.account)
     end
   end
 
   def call
-    return resposta(:teste) if conversa.nil?
+    return exemplo if conversa.nil?
     return resposta(:outro_canal) if delivery.na_ligacao? || !self.class.na_conversa?(conversa)
 
     cliente = ::Carteira::ClienteDoNumero.new(conversa.account, conversa.contact_inbox)
@@ -160,6 +163,12 @@ class Autonomia::Agents::Tools::Native::SegurosDoCliente < Autonomia::Agents::To
   private
 
   def conversa = delivery&.conversation
+
+  # O Testar: responde como responderia ao cliente já reconhecido.
+  def exemplo
+    orientacao = "#{::Carteira::SeguroDeExemplo::TESTE}#{ORIENTACOES.fetch(:seguros)}"
+    { situacao: :seguros, orientacao: orientacao, **::Carteira::SeguroDeExemplo.call(agent.account) }.to_json
+  end
 
   # Sem CPF no pedido, vale o que já se sabe do número (`seguros_do`). Com o outro dado sozinho (ele mandou a placa numa
   # mensagem e o CPF noutra, e o modelo passou só o segundo), vale o CPF que o número já mandou.

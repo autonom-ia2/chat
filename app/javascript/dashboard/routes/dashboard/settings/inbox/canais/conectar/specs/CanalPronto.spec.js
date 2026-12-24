@@ -1,6 +1,7 @@
 import { mount, flushPromises } from '@vue/test-utils';
 import CanalPronto from '../CanalPronto.vue';
 import InboxMembersAPI from 'dashboard/api/inboxMembers';
+import { guardarVolta } from 'dashboard/routes/dashboard/autonomia/agentes/utils/voltaAoAgente';
 import { ehRotaDaJornada, jornadaLigadaNaRota } from '../jornada';
 import { CANAL, EU, criarLoja, destino, global } from './apoio';
 
@@ -68,6 +69,26 @@ describe('CanalPronto', () => {
       'connection'
     );
     expect(wrapper.text()).not.toContain('aixa de entrada');
+  });
+
+  // #4066
+  it('WhatsApp oficial conectado a pedido de um agente: o botão principal volta para ele', async () => {
+    guardarVolta({ conta: 7, passo: 'conectar', id: 5, nome: 'Clara' });
+    const doCelular = await montar();
+    expect(doCelular.find('[data-voltar-ao-agente]').exists()).toBe(false);
+
+    estado.caixas = [
+      { id: 42, name: 'Oficial', channel_type: 'Channel::Whatsapp' },
+    ];
+    const wrapper = await montar();
+    expect(destino(wrapper.get('[data-voltar-ao-agente]'))).toEqual({
+      name: 'autonomia_agent_panel',
+      params: { accountId: '7', agentId: 5 },
+      query: { opcao: 'seguro' },
+    });
+    expect(wrapper.find('[data-ver-conversas]').exists()).toBe(true);
+    expect(wrapper.find('[data-outro-canal]').exists()).toBe(false);
+    window.sessionStorage.clear();
   });
 
   it('Instagram: o Pronto do Instagram, com quem atende', async () => {
