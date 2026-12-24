@@ -3,7 +3,10 @@
     "ABRINDO": "Opening your policies...",
     "TITULO": "Your policies",
     "TITULO_COM_NOME": "Your policies, {nome}",
-    "SEM_SEGUROS": "You have no active policy right now",
+    "SEM_SEGUROS": {
+      "TITULO": "No policy to show here",
+      "TEXTO": "Your broker will check your policies with you."
+    },
     "FALAR": "Talk to the broker",
     "FALAR_TEXTO": "Hi! I want to talk about my policies.",
     "LOGO": "{nome} logo",

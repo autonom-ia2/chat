@@ -24,9 +24,10 @@ class Carteira::MeusSeguros::LinkNovo
     link = do_codigo(codigo, mensagem) if codigo
     return if link.nil?
 
+    # Primeiro a fila: se ela falhar, a mensagem fica sem a marca e segue o atendimento normal.
+    Carteira::MeusSeguros::LinkNovoJob.perform_later(link.id, mensagem.id)
     # Sem callbacks: a mensagem acabou de nascer, e isto não é uma mudança dela para quem ouve.
     mensagem.update_columns(additional_attributes: mensagem.additional_attributes.to_h.merge(ATENDIDA => link.id)) # rubocop:disable Rails/SkipsModelValidations
-    Carteira::MeusSeguros::LinkNovoJob.perform_later(link.id, mensagem.id)
   end
 
   def self.do_codigo(codigo, mensagem)
@@ -41,10 +42,12 @@ class Carteira::MeusSeguros::LinkNovo
     mensagem.additional_attributes.try(:key?, ATENDIDA) || false
   end
 
-  # Uma vez por mensagem, mesmo que o job rode de novo.
+  # Uma vez por mensagem, mesmo que o job rode de novo, também depois de um pedido mais novo. O link cancelado depois do pedido
+  # não vira outro: quem responde é a equipe.
   def self.mandar!(link, mensagem)
     link.with_lock do
-      next if link.cancelado? || link.codigo_mensagem_id == mensagem.id
+      next if link.codigo_mensagem_id.to_i >= mensagem.id
+      next mensagem.conversation.open! if link.cancelado?
 
       Carteira::MeusSeguros::Envio.new(link.contact, user: nil).na_conversa(mensagem.conversation)
       link.update!(codigo_mensagem_id: mensagem.id)

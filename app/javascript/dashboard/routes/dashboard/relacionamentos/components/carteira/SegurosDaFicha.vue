@@ -106,10 +106,9 @@ onMounted(async () => {
     <template v-if="podeEditar && !daEmpresa" #rodape>
       <MandarSeguros
         v-if="!fonte.usaDemo && lista.seguros.value.length"
-        class="mt-3"
+        class="mt-6"
         largo
         :pessoa-id="donoId"
-        :nome="nome"
       />
       <EntradaDeFora
         v-if="lePdf"

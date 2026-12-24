@@ -18,12 +18,19 @@ RSpec.describe 'Relacionamentos: Meus seguros', type: :request do
 
   def link = Carteira::LinkDosSeguros.last
 
+  # Uma conversa do WhatsApp em que a Marina acabou de escrever.
+  def conversa_no_whatsapp(caixa = caixa_oficial(account))
+    create(:conversation, account: account, contact: marina, inbox: caixa).tap do |conversa|
+      create(:message, account: account, inbox: caixa, conversation: conversa, message_type: :incoming, content: 'Oi')
+    end
+  end
+
   context 'with um seguro que se pode conferir' do
     before { criar_apolice(marina, dono_documento: '10020030088', segurado_nascimento: '1985-03-14') }
 
     it 'manda na conversa aberta, em nome de quem tocou, e o estado muda de enviado para aberto', :aggregate_failures do
-      conversa = create(:conversation, account: account, contact: marina)
-      expect(pedir(:get)).to eq('aparece' => true, 'faltaDado' => false, 'peloMeu' => nil, 'ultimo' => nil)
+      conversa = conversa_no_whatsapp
+      expect(pedir(:get)).to eq('aparece' => true, 'nome' => 'Marina', 'faltaDado' => false, 'peloMeu' => nil, 'ultimo' => nil)
 
       expect(pedir(:post, {})).to include('abrir' => nil, 'ultimo' => a_hash_including('como' => 'enviado'))
       mensagem = conversa.messages.outgoing.sole
@@ -36,6 +43,25 @@ RSpec.describe 'Relacionamentos: Meus seguros', type: :request do
 
       link.abriu!
       expect(pedir(:get)['ultimo']['como']).to eq('aberto')
+    end
+
+    it 'sai na conversa que está na tela, e nunca em outro canal', :aggregate_failures do
+      na_tela = conversa_no_whatsapp
+      mais_nova = conversa_no_whatsapp(caixa_oficial(account, nome: 'Outra caixa'))
+      do_site = create(:conversation, account: account, contact: marina)
+
+      pedir(:post, { conversa: na_tela.display_id })
+      expect([na_tela, mais_nova, do_site].map { |conversa| conversa.messages.outgoing.count }).to eq([1, 0, 0])
+      na_tela.update!(last_activity_at: 1.hour.ago)
+      pedir(:post, { conversa: do_site.display_id })
+      expect([na_tela, mais_nova, do_site].map { |conversa| conversa.messages.outgoing.count }).to eq([1, 1, 0])
+    end
+
+    it 'o contato sem nome não é chamado pelo telefone', :aggregate_failures do
+      marina.update!(name: '+55 11 90000-0051')
+      conversa = conversa_no_whatsapp
+      expect(pedir(:post, {})['nome']).to be_nil
+      expect(conversa.messages.outgoing.sole.content).not_to include('+55')
     end
 
     it 'cancelar derruba todos os links da pessoa', :aggregate_failures do
@@ -57,6 +83,19 @@ RSpec.describe 'Relacionamentos: Meus seguros', type: :request do
       expect(mensagem.content).to include('Oi, Marina! Aqui é da Corretora Exemplo.', "/meus-seguros/#{link.publico}#")
     end
 
+    it 'se a Meta passou o modelo para propaganda, quem recusou mensagens não o recebe', :aggregate_failures do
+      caixa = caixa_oficial(account)
+      aprovar_modelos(caixa, 'meus_seguros')
+      como_propaganda = caixa.channel.message_templates.map { |modelo| modelo.merge('category' => 'MARKETING') }
+      caixa.channel.update_columns(message_templates: como_propaganda) # rubocop:disable Rails/SkipsModelValidations
+      marina.update!(opted_out_at: Time.current, opt_out_source: 'manual')
+      create(:conversation, account: account, contact: marina, inbox: caixa)
+      fora_da_janela!
+
+      expect(pedir(:get)['peloMeu']).to eq('fora_da_janela')
+      expect(pedir(:post, {})['abrir']).to start_with('https://wa.me/')
+    end
+
     it 'sem o modelo, abre o WhatsApp de quem atende com a mensagem pronta, e não diz que enviou', :aggregate_failures do
       expect(pedir(:get)['peloMeu']).to eq('sem_conversa')
       corpo = pedir(:post, {})
@@ -74,7 +113,7 @@ RSpec.describe 'Relacionamentos: Meus seguros', type: :request do
 
   it 'sem dado para conferir, pede o CPF, guarda na ficha e manda', :aggregate_failures do
     criar_apolice(marina)
-    create(:conversation, account: account, contact: marina)
+    conversa_no_whatsapp
     expect(pedir(:get)['faltaDado']).to be(true)
     expect(pedir(:post, {})['error']).to eq('falta_dado')
     expect(pedir(:post, { cpf: '100.200.300-00' })['error']).to eq('cpf_invalido')

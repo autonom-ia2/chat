@@ -3,7 +3,10 @@
     "ABRINDO": "Abrindo seus seguros...",
     "TITULO": "Seus seguros",
     "TITULO_COM_NOME": "Seus seguros, {nome}",
-    "SEM_SEGUROS": "Você não tem seguro valendo agora",
+    "SEM_SEGUROS": {
+      "TITULO": "Nenhum seguro para mostrar aqui",
+      "TEXTO": "A corretora confere os seus seguros com você."
+    },
     "FALAR": "Falar com a corretora",
     "FALAR_TEXTO": "Olá! Quero falar sobre os meus seguros.",
     "LOGO": "Logo de {nome}",

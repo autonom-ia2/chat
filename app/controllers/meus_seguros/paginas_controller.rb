@@ -80,7 +80,7 @@ class MeusSeguros::PaginasController < ActionController::Base # rubocop:disable 
 
   def mostrar(seguros)
     @link.abriu!
-    render json: { nome: @link.contact.name.to_s.split.first, seguros: entrada.linhas(seguros) }
+    render json: { nome: Carteira::MeusSeguros.primeiro_nome(@link.contact), seguros: entrada.linhas(seguros) }
   end
 
   def perguntar

@@ -17,6 +17,8 @@ const emit = defineEmits(['responder', 'trocar']);
 const { t } = useI18n();
 const tp = chave => t(`MEUS_SEGUROS.PERGUNTA.${chave}`);
 const TAMANHO = { nascimento: 8, cpf: 4, cnpj: 4, placa: 7 };
+// A placa e o CNPJ podem ter letras.
+const COM_LETRAS = ['placa', 'cnpj'];
 
 const texto = ref('');
 const falta = ref(false);
@@ -25,7 +27,7 @@ const campo = ref(null);
 const chave = computed(() => props.tipo.toUpperCase());
 
 const limpo = computed(() =>
-  props.tipo === 'placa'
+  COM_LETRAS.includes(props.tipo)
     ? [...texto.value.toUpperCase()]
         .filter(l => (l >= 'A' && l <= 'Z') || (l >= '0' && l <= '9'))
         .join('')
@@ -101,7 +103,7 @@ onMounted(() => campo.value?.focus());
         id="resposta"
         ref="campo"
         :value="texto"
-        :inputmode="tipo === 'placa' ? 'text' : 'numeric'"
+        :inputmode="COM_LETRAS.includes(tipo) ? 'text' : 'numeric'"
         :placeholder="tp(`${chave}_EXEMPLO`)"
         :aria-invalid="Boolean(recado)"
         aria-describedby="para-que recado"

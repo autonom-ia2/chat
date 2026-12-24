@@ -176,7 +176,8 @@ onBeforeUnmount(() => {
       <Recado
         v-else-if="tela === TELAS.SEGUROS && !dados.seguros.length"
         icone="i-lucide-shield"
-        :titulo="tm('SEM_SEGUROS')"
+        :titulo="tm('SEM_SEGUROS.TITULO')"
+        :texto="tm('SEM_SEGUROS.TEXTO')"
         :botao="falar ? tm('FALAR') : ''"
         icone-do-botao="i-ri-whatsapp-line"
         :href="falar"

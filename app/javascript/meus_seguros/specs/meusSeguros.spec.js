@@ -116,6 +116,17 @@ describe('a entrada', () => {
     );
   });
 
+  it('o CNPJ aceita letras', async () => {
+    fetch.mockResolvedValue(responde(401, { pergunta: { tipo: 'cnpj' } }));
+    const w = await abrir();
+    await w.get('#resposta').setValue('12.ab');
+    await flushPromises();
+    expect(pedidos().at(-1)[1].resposta).toEqual({
+      tipo: 'cnpj',
+      valor: '12AB',
+    });
+  });
+
   it('o ano com 2 números diz o que falta', async () => {
     fetch.mockResolvedValue(responde(401, PERGUNTA));
     const w = await abrir();
@@ -154,6 +165,12 @@ describe('os seguros', () => {
     expect(w.find('[data-renovar]').exists()).toBe(true);
   });
 
+  it('perto do fim e já renovado: não pede para renovar de novo', async () => {
+    const w = await comSeguros([casa({ dias: 12, renovado: true })]);
+    expect(w.find('[data-selo]').exists()).toBe(false);
+    expect(w.find('[data-renovar]').exists()).toBe(false);
+  });
+
   it('o que venceu só oferece renovar', async () => {
     const w = await comSeguros([
       casa({ situacao: 'venceu', dias: -20, termina: '2026-12-04' }),
@@ -179,9 +196,9 @@ describe('os seguros', () => {
     expect(tres.text()).toContain('Chaveiro');
   });
 
-  it('nenhum valendo: um botão só', async () => {
+  it('nenhum para mostrar: não diz que ela está sem seguro, e há um botão só', async () => {
     const w = await comSeguros([]);
-    expect(w.text()).toContain('Você não tem seguro valendo agora');
+    expect(w.text()).toContain('Nenhum seguro para mostrar aqui');
     expect(w.findAll('a')).toHaveLength(1);
   });
 });

@@ -3,10 +3,11 @@
 # Recusas (Carteira::MeusSeguros não manda nada): `falta_dado`, a ficha não tem nada que a página possa perguntar a quem abre, e
 # a tela pede o CPF; `cpf_invalido`; `sem_telefone`, não há conversa nem celular para mandar.
 class Carteira::MeusSeguros::Mandar
-  def initialize(contato, user:)
+  # conversa: o número da que está aberta na tela, ou nil.
+  def initialize(contato, user:, conversa: nil)
     @contato = contato
     @user = user
-    @caminho = Carteira::MeusSeguros::Caminho.new(contato, user: user)
+    @caminho = Carteira::MeusSeguros::Caminho.new(contato, user: user, aberta: conversa)
   end
 
   # -> o endereço para abrir o WhatsApp de quem atende, ou nil quando o link já saiu.
@@ -31,7 +32,7 @@ class Carteira::MeusSeguros::Mandar
   def para_a_tela
     return { aparece: false } if Carteira::MeusSeguros::Seguros.new(@contato).vazio?
 
-    { aparece: true, faltaDado: falta_dado?, peloMeu: pelo_meu, ultimo: ultimo }
+    { aparece: true, nome: Carteira::MeusSeguros.primeiro_nome(@contato), faltaDado: falta_dado?, peloMeu: pelo_meu, ultimo: ultimo }
   end
 
   private

@@ -45,6 +45,7 @@ import MandarSeguros from '../meusSeguros/MandarSeguros.vue';
 // leitura liberada); sem isso, o painel fica como era.
 const props = defineProps({
   contactId: { type: [Number, String], default: null },
+  conversationId: { type: [Number, String], default: null },
 });
 
 const A_VISTA = 3;
@@ -153,7 +154,7 @@ watch(
         v-if="seguros.length"
         class="mt-4 mb-2"
         :pessoa-id="Number(contactId)"
-        :nome="nomeDaPessoa"
+        :conversa-id="conversationId"
       />
       <div class="flex flex-col items-start">
         <Button

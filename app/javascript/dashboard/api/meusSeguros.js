@@ -8,8 +8,8 @@ class MeusSegurosAPI extends ApiClient {
     super('relacionamentos/pessoas', { accountScoped: true });
   }
 
-  ver(pessoaId) {
-    return axios.get(`${this.url}/${pessoaId}/meus_seguros`);
+  ver(pessoaId, params) {
+    return axios.get(`${this.url}/${pessoaId}/meus_seguros`, { params });
   }
 
   mandar(pessoaId, dados) {

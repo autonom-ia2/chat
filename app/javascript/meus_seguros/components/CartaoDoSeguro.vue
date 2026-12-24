@@ -38,9 +38,12 @@ const nome = computed(() =>
     : tm(`TIPOS.${tipo.value.toUpperCase()}`)
 );
 const venceu = computed(() => props.seguro.situacao === 'venceu');
-// O selo só aparece quando pede atenção: o resto a data já diz.
+// O selo só aparece quando pede atenção: o resto a data já diz. O que já foi renovado não pede nada.
 const vencendo = computed(
-  () => props.seguro.situacao === 'vale' && props.seguro.dias <= PERTO_DO_FIM
+  () =>
+    props.seguro.situacao === 'vale' &&
+    props.seguro.dias <= PERTO_DO_FIM &&
+    !props.seguro.renovado
 );
 const quando = computed(() => {
   const { situacao, comeca, termina } = props.seguro;

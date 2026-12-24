@@ -46,5 +46,5 @@ class Carteira::MeusSeguros::Envio
      (Carteira::MeusSeguros.texto(conta, "pergunta.#{pergunta}") if pergunta)].compact.join("\n\n")
   end
 
-  def nome = @contato.name.to_s.split.first.presence
+  def nome = Carteira::MeusSeguros.primeiro_nome(@contato)
 end

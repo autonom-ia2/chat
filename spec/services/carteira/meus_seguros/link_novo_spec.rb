@@ -16,27 +16,53 @@ RSpec.describe Carteira::MeusSeguros::LinkNovo, :aggregate_failures do
 
   def respostas = conversa.messages.outgoing
 
+  def atendida?(mensagem) = described_class.atendida?(mensagem.reload)
+
+  def rodar(mensagem) = Carteira::MeusSeguros::LinkNovoJob.perform_now(link.id, mensagem.id)
+
   it 'manda o link novo na mesma conversa, uma vez por mensagem, e a marca cala os outros motores' do
     mensagem = chega("Quero ver meus seguros. Código: #{codigo}")
-    described_class.receber!(mensagem)
-    expect(described_class.atendida?(mensagem.reload)).to be(true)
+    expect(atendida?(mensagem)).to be(true)
     expect(Carteira::MeusSeguros::LinkNovoJob).to have_been_enqueued.with(link.id, mensagem.id)
 
-    2.times { Carteira::MeusSeguros::LinkNovoJob.perform_now(link.id, mensagem.id) }
+    2.times { rodar(mensagem) }
     expect(respostas.sole.content).to include("/meus-seguros/#{Carteira::LinkDosSeguros.last.publico}#", 'CPF')
     expect(Carteira::LinkDosSeguros.last.id).not_to eq(link.id)
   end
 
   it 'sem o código inteiro, com o de outra pessoa, vencido ou cancelado, a mensagem segue o atendimento normal' do
     de_outro = create(:conversation, account: account)
-    mensagens = [chega('Quero ver meus seguros'), chega("Código: #{codigo.chop}"), chega(codigo, onde: de_outro)]
-    link.update!(codigo_expira_em: 1.minute.ago)
-    mensagens << chega(codigo)
-    link.update!(codigo_expira_em: 1.day.from_now, cancelado_em: Time.current)
-    mensagens << chega(codigo)
+    expect(atendida?(chega('Quero ver meus seguros'))).to be(false)
+    expect(atendida?(chega("Código: #{codigo.chop}"))).to be(false)
+    expect(atendida?(chega(codigo, onde: de_outro))).to be(false)
 
-    mensagens.each { |mensagem| described_class.receber!(mensagem) }
-    expect(mensagens.map { |mensagem| described_class.atendida?(mensagem.reload) }.uniq).to eq([false])
+    link.update!(codigo_expira_em: 1.minute.ago)
+    expect(atendida?(chega(codigo))).to be(false)
+    link.update!(codigo_expira_em: 1.day.from_now)
+    expect(atendida?(chega(codigo))).to be(true)
+    link.update!(cancelado_em: Time.current)
+    expect(atendida?(chega(codigo))).to be(false)
+  end
+
+  it 'um pedido antigo que roda de novo depois de um mais novo não manda outro link' do
+    primeiro = chega(codigo)
+    segundo = chega(codigo)
+    [primeiro, segundo, primeiro].each { |mensagem| rodar(mensagem) }
+    expect(respostas.count).to eq(2)
+  end
+
+  it 'o link cancelado depois do pedido não vira outro, e a conversa abre para a equipe' do
+    mensagem = chega(codigo)
+    conversa.update!(status: :pending)
+    link.update!(cancelado_em: Time.current)
+    rodar(mensagem)
+    expect(respostas).to be_empty
+    expect(conversa.reload).to be_open
+  end
+
+  it 'se a fila falhar, a mensagem segue o atendimento normal' do
+    allow(Carteira::MeusSeguros::LinkNovoJob).to receive(:perform_later).and_raise(StandardError)
+    expect(atendida?(chega(codigo))).to be(false)
   end
 
   it 'o listener corre antes do robô da caixa, só na mensagem recebida, e um erro não derruba a mensagem' do

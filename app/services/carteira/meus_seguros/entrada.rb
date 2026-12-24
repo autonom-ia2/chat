@@ -2,8 +2,9 @@
 # pergunta que o dono responde de cabeça. A mais fácil que os seguros dele permitem: a data de nascimento, os 4 primeiros
 # números do CPF (do CNPJ, no seguro da empresa) ou a placa. Depois do primeiro erro ele pode trocar pela segunda.
 #
-# - Ficha com seguros de mais de uma pessoa: aparecem só os de quem respondeu. O seguro sem documento, numa ficha sem documento,
-#   conta como de outra pessoa: só abre com um dado dele mesmo.
+# - Ficha com seguros de mais de uma pessoa: aparecem só os de quem respondeu. O da empresa e o sem documento são da pessoa da
+#   ficha (`pessoa`), a mesma régua do agente (Carteira::FichaDoNumero). Sem saber quem ela é, cada um só abre com um dado dele.
+# - A pergunta é primeiro sobre a pessoa da ficha. O dado que duas pessoas têm igual não serve de resposta: não diz quem é.
 # - Errar dá sempre a mesma resposta: quem tenta adivinhar não descobre nada.
 # - Depois de ERROS_SEGUIDOS a conferência para por ESPERA, e a página leva à corretora (`pausa?`). No total de ERROS_DO_LINK o
 #   link vence, e o novo só vai para o WhatsApp da ficha.
@@ -25,7 +26,7 @@ class Carteira::MeusSeguros::Entrada
 
   # -> { tipo:, outra: }, ou nil quando a ficha não tem nada que se possa perguntar.
   def pergunta
-    tipos = ORDEM & dados.map(&:tipo)
+    tipos = (ORDEM & dados.select { |dado| da_pessoa?(dado.dono) }.map(&:tipo)) | (ORDEM & dados.map(&:tipo))
     { tipo: tipos.first, outra: tipos.second } if tipos.any?
   end
 
@@ -47,7 +48,7 @@ class Carteira::MeusSeguros::Entrada
     meus = donos.select { |dono| resumos.include?(resumo(dono)) }
     return if meus.empty?
 
-    @seguros.da_ficha.where(dono_documento: meus.flat_map { |dono| dono == da_ficha ? [dono, nil] : [dono] })
+    @seguros.da_ficha.where(dono_documento: meus.flat_map { |dono| da_pessoa?(dono) ? [dono, nil, *empresas] : [dono] })
   end
 
   def linhas(relation) = @seguros.na_tela(relation)
@@ -60,22 +61,32 @@ class Carteira::MeusSeguros::Entrada
     @apolices ||= @seguros.da_ficha.order(fim_vigencia: :desc, id: :desc).to_a
   end
 
-  def da_ficha
-    return @da_ficha if defined?(@da_ficha)
+  # O CPF da ficha, senão o único CPF dos seguros dela. nil quando não se sabe.
+  def pessoa
+    return @pessoa if defined?(@pessoa)
 
-    @da_ficha = Relacionamentos::Documentos.new(@link.account).ler(@link.contact)&.valor
+    @pessoa = Relacionamentos::Documentos.new(@link.account).ler(@link.contact)&.valor || (cpfs.first if cpfs.one?)
   end
 
-  # O seguro sem documento é da pessoa da ficha.
-  def dono(apolice) = apolice.dono_documento || da_ficha
+  # Sem nenhum CPF, o seguro sem documento é o da pessoa da ficha.
+  def da_pessoa?(dono) = pessoa ? dono == pessoa : dono.nil? && cpfs.empty?
 
-  # Pode ter nil: o de um seguro sem documento, numa ficha sem documento.
+  def documentos = @documentos ||= apolices.filter_map(&:dono_documento).uniq
+
+  def cpfs = documentos.select { |documento| cpf?(documento) }
+
+  def empresas = documentos - cpfs
+
+  def dono(apolice) = apolice.dono_documento || pessoa
+
+  # Pode ter nil: o de um seguro sem documento, quando não se sabe quem é a pessoa da ficha.
   def donos
-    @donos ||= [*da_ficha, *apolices.map { |apolice| dono(apolice) }].uniq
+    @donos ||= [*pessoa, *apolices.map { |apolice| dono(apolice) }].uniq
   end
 
   def dados
-    @dados ||= apolices.flat_map { |apolice| dados_da(apolice) } + donos.compact.map { |documento| numero(documento) }
+    @dados ||= [*apolices.flat_map { |apolice| dados_da(apolice) }, *donos.compact.map { |documento| numero(documento) }]
+               .uniq.group_by { |dado| [dado.tipo, dado.valor] }.values.select(&:one?).flatten
   end
 
   # O nascimento é do segurado; o da empresa é de quem dirige, e não diz quem fala por ela.
@@ -89,7 +100,8 @@ class Carteira::MeusSeguros::Entrada
 
   def cpf?(documento) = Relacionamentos::NumeroDeDocumento.guardado(documento).cpf?
 
-  def limpo(tipo, valor) = tipo == 'placa' ? Carteira::ClienteDoNumero.placa(valor) : valor.strip
+  # O CNPJ também pode ter letras.
+  def limpo(tipo, valor) = tipo == 'placa' ? Carteira::ClienteDoNumero.placa(valor) : valor.strip.upcase
 
   def resumo(dono) = Carteira::LinkDosSeguros.digest("#{@link.segredo_digest}:#{dono}")
 

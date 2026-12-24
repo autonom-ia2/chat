@@ -6,6 +6,9 @@
 # Aparece o que vale, o que vai valer e o que venceu há menos de RECENTE sem renovar, que ganha o botão de renovar. O
 # cancelado, o já renovado que terminou e o que tem apólice nova na página não aparecem.
 #
+# O PDF que a corretora ainda não conferiu (`diferente`: Carteira::Coberturas) pode ser de outra pessoa: conta como se não
+# existisse, e a tela oferece pedir a apólice.
+#
 # O telefone da assistência é o que está escrito na apólice (Carteira::Coberturas). Sem ele, a tela oferece pedir à
 # corretora: nenhum número é inventado. Não saem o CPF, o nascimento, a placa, o CEP, o preço nem o número da apólice.
 class Carteira::MeusSeguros::Seguros
@@ -35,21 +38,32 @@ class Carteira::MeusSeguros::Seguros
 
   # apolices: os que a página pode mostrar (relation), dentro de `da_ficha`.
   def na_tela(apolices)
-    apolices_na_tela(apolices).map { |apolice| linha(apolice) }
+    atuais = apolices_na_tela(apolices)
+    renovados = ids_renovados(atuais)
+    atuais.map { |apolice| linha(apolice).merge(renovado: renovados.include?(apolice.id)) }
   end
 
   # O seguro com PDF, só se ele está na página agora.
   def com_pdf(apolices, id)
-    apolices_na_tela(apolices).find { |apolice| apolice.id == id.to_i && apolice.pdf.attached? }
+    apolices_na_tela(apolices).find { |apolice| apolice.id == id.to_i && pdf?(apolice) }
   end
 
   private
 
   def apolices_na_tela(apolices)
     atuais = apolices.where(cancelado_em: nil, fim_vigencia: (@hoje - RECENTE)..).with_attached_pdf.to_a
-    trocadas = atuais.filter_map(&:apolice_anterior_id)
-    atuais.reject { |apolice| situacao(apolice) == VENCEU && (apolice.renovado_em || trocadas.include?(apolice.id)) }
+    renovados = ids_renovados(atuais)
+    atuais.reject { |apolice| situacao(apolice) == VENCEU && renovados.include?(apolice.id) }
           .sort_by { |apolice| [ORDEM.index(situacao(apolice)), apolice.fim_vigencia, apolice.id] }
+  end
+
+  # Os ids dos que já foram renovados: a tela não pede para renovar de novo.
+  def ids_renovados(apolices)
+    apolices.filter_map(&:apolice_anterior_id) + apolices.select(&:renovado_em).map(&:id)
+  end
+
+  def pdf?(apolice)
+    apolice.pdf.attached? && Carteira::Coberturas.de(apolice).to_h['diferente'].blank?
   end
 
   def situacao(apolice)
@@ -61,7 +75,7 @@ class Carteira::MeusSeguros::Seguros
   def linha(apolice)
     { id: apolice.id, tipo: apolice.tipo, ramo: apolice.ramo_original, seguradora: apolice.seguradora,
       bem: Carteira::BemSemPlaca.new(apolice).texto, situacao: situacao(apolice), comeca: apolice.inicio_vigencia&.iso8601,
-      termina: apolice.fim_vigencia.iso8601, dias: Carteira::Selo.dias(apolice, hoje: @hoje), temPdf: apolice.pdf.attached?,
+      termina: apolice.fim_vigencia.iso8601, dias: Carteira::Selo.dias(apolice, hoje: @hoje), temPdf: pdf?(apolice),
       assistencia: assistencia(apolice) }
   end
 

@@ -37,6 +37,33 @@ RSpec.describe Carteira::MeusSeguros::Entrada, :aggregate_failures do
     expect(abre('cnpj', '1122')).to eq([frota.id])
   end
 
+  it 'aceita o CNPJ com letras' do
+    loja = criar_apolice(marina, dono_documento: '12ABC34501DE35')
+    expect(abre('cnpj', '12ab')).to eq([loja.id])
+  end
+
+  it 'a pessoa da ficha vê também o seguro da empresa dela; quem só sabe o CNPJ vê só o da empresa' do
+    carro = criar_apolice(marina, dono_documento: '10020030088')
+    loja = criar_apolice(marina, dono_documento: '11222333000181')
+    expect(abre('cpf', '1002')).to contain_exactly(carro.id, loja.id)
+    expect(abre('cnpj', '1122')).to eq([loja.id])
+  end
+
+  it 'pergunta primeiro o que a pessoa da ficha sabe responder' do
+    criar_apolice(marina, dono_documento: '40050060007', segurado_nascimento: '1980-01-02')
+    criar_apolice(marina, dono_documento: '10020030088')
+    Relacionamentos::Documento.where(account_id: account.id).delete_all
+    Relacionamentos::Documentos.new(account).guardar(marina, '10020030088')
+    expect(entrada.pergunta).to eq(tipo: 'cpf', outra: 'nascimento')
+  end
+
+  it 'o dado que duas pessoas da ficha têm igual não abre os seguros de nenhuma' do
+    criar_apolice(marina, dono_documento: '10020030088', segurado_nascimento: '1985-03-14')
+    criar_apolice(marina, dono_documento: '40050060007', segurado_nascimento: '1985-03-14')
+    expect(entrada.pergunta).to eq(tipo: 'cpf', outra: nil)
+    expect(abre('nascimento', '1985-03-14')).to be_nil
+  end
+
   it 'ficha de duas pessoas: cada uma vê só os seus' do
     dela = criar_apolice(marina, dono_documento: '10020030088', segurado_nascimento: '1985-03-14')
     dele = criar_apolice(marina, dono_documento: '40050060007', segurado_nascimento: '1980-01-02')
@@ -45,8 +72,9 @@ RSpec.describe Carteira::MeusSeguros::Entrada, :aggregate_failures do
     expect(abre('cpf', '4005')).to eq([dele.id])
   end
 
-  it 'o seguro sem documento é da pessoa da ficha; sem documento na ficha, só abre com um dado dele' do
+  it 'o seguro sem documento é da pessoa da ficha; sem saber quem ela é, só abre com um dado dele' do
     dela = criar_apolice(marina, dono_documento: '10020030088')
+    criar_apolice(marina, dono_documento: '40050060007')
     sem_dono = criar_apolice(marina, placa: 'ABC1D23')
     # O documento da ficha pode ter nascido do seguro: aqui interessa a ficha sem nenhum.
     Relacionamentos::Documento.where(account_id: account.id).delete_all

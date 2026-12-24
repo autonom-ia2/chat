@@ -15,6 +15,9 @@ module Carteira::MeusSeguros
     'DELETE relacionamentos/pessoas/:id/meus_seguros' => 'meus_seguros'
   }.freeze
 
+  # nil quando o nome da ficha é só o telefone.
+  def self.primeiro_nome(contato) = TemplateFields::ContactResolver.first_name(contato)
+
   def self.texto(account, chave, **valores)
     I18n.t("carteira.meus_seguros.#{chave}", locale: Carteira::Palavras.locale(account), **valores)
   end

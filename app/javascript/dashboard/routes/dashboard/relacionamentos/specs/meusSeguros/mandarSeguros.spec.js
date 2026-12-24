@@ -16,11 +16,17 @@ vi.mock('dashboard/api/meusSeguros', () => ({
 withFullI18n('pt_BR');
 
 const AGORA = Math.floor(Date.now() / 1000);
-const PRONTO = { aparece: true, faltaDado: false, peloMeu: null, ultimo: null };
-const abrir = async dados => {
+const PRONTO = {
+  aparece: true,
+  nome: 'Marina',
+  faltaDado: false,
+  peloMeu: null,
+  ultimo: null,
+};
+const abrir = async (dados, props) => {
   MeusSegurosAPI.ver.mockResolvedValue({ data: { ...PRONTO, ...dados } });
   const w = mount(MandarSeguros, {
-    props: { pessoaId: 7, nome: 'Marina Exemplo' },
+    props: { pessoaId: 7, ...props },
   });
   await flushPromises();
   return w;
@@ -47,6 +53,16 @@ it('manda em um toque e mostra que saiu', async () => {
     'Enviado hoje'
   );
   expect(w.text()).toContain('Mandar de novo');
+});
+
+it('na conversa, o pedido diz qual está aberta; sem nome na ficha, o texto não inventa um', async () => {
+  const w = await abrir({ nome: null }, { conversaId: 31 });
+  expect(MeusSegurosAPI.ver).toHaveBeenCalledWith(7, { conversa: 31 });
+  expect(botao(w).text()).toBe('Mandar seguros para o cliente');
+  MeusSegurosAPI.mandar.mockResolvedValue({ data: PRONTO });
+  await botao(w).trigger('click');
+  await flushPromises();
+  expect(MeusSegurosAPI.mandar).toHaveBeenCalledWith(7, { conversa: 31 });
 });
 
 it('sem modelo aprovado, abre o WhatsApp de quem atende e não diz que enviou', async () => {

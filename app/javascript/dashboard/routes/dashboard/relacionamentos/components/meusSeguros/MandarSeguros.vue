@@ -12,7 +12,8 @@ import BotaoMandarSeguros from './BotaoMandarSeguros.vue';
 // vê nada, e a leitura que falhou também não mostra um botão que não anda.
 const props = defineProps({
   pessoaId: { type: Number, required: true },
-  nome: { type: String, default: '' },
+  // A conversa aberta na tela: é nela que o link sai. Na ficha não há.
+  conversaId: { type: [Number, String], default: null },
   largo: { type: Boolean, default: false },
 });
 
@@ -23,7 +24,9 @@ const dados = ref(null);
 const mandando = ref(false);
 const cpfInvalido = ref(false);
 
-const primeiroNome = computed(() => props.nome.trim().split(' ')[0]);
+const daConversa = computed(() =>
+  props.conversaId ? { conversa: props.conversaId } : {}
+);
 const ultimo = computed(() => {
   if (!dados.value?.ultimo) return null;
   const { como, quando } = dados.value.ultimo;
@@ -37,7 +40,7 @@ const receber = (id, { data }) => {
 };
 const ler = async id => {
   try {
-    receber(id, await MeusSegurosAPI.ver(id));
+    receber(id, await MeusSegurosAPI.ver(id, daConversa.value));
   } catch {
     if (id === props.pessoaId) dados.value = null;
   }
@@ -61,7 +64,10 @@ const mandar = async corpo => {
   // Aberta já no toque: depois da resposta, o navegador barraria a janela.
   const janela = dados.value.peloMeu ? window.open('', '_blank') : null;
   try {
-    const resposta = await MeusSegurosAPI.mandar(id, corpo);
+    const resposta = await MeusSegurosAPI.mandar(id, {
+      ...corpo,
+      ...daConversa.value,
+    });
     const { abrir } = resposta.data;
     if (abrir && janela) janela.location.href = abrir;
     else if (abrir) window.location.href = abrir;
@@ -89,8 +95,8 @@ const cancelar = async () => {
 };
 
 watch(
-  () => props.pessoaId,
-  id => {
+  () => [props.pessoaId, props.conversaId],
+  ([id]) => {
     dados.value = null;
     cpfInvalido.value = false;
     ler(id);
@@ -103,7 +109,7 @@ watch(
   <BotaoMandarSeguros
     v-if="dados?.aparece"
     :key="pessoaId"
-    :nome="primeiroNome"
+    :nome="dados.nome || ''"
     :pelo-meu="dados.peloMeu || ''"
     :falta-dado="dados.faltaDado"
     :ultimo="ultimo"

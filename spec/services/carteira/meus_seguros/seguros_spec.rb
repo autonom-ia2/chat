@@ -28,6 +28,23 @@ RSpec.describe Carteira::MeusSeguros::Seguros, :aggregate_failures do
     expect(na_tela.pluck(:id)).to eq([nova.id])
   end
 
+  it 'o que ainda vale e já foi renovado diz isso, e a tela não pede para renovar de novo' do
+    atual = criar_apolice(marina, fim_vigencia: hoje + 12)
+    nova = criar_apolice(marina, inicio_vigencia: hoje + 12, fim_vigencia: hoje + 377, apolice_anterior_id: atual.id)
+    marcada = criar_apolice(marina, fim_vigencia: hoje + 20, renovado_em: Time.current)
+    expect(na_tela.to_h { |linha| linha.values_at(:id, :renovado) }).to eq(atual.id => true, marcada.id => true, nova.id => false)
+  end
+
+  it 'o PDF que a corretora ainda não conferiu não sai: pode ser de outra pessoa' do
+    carro = guardar_pdf_na(criar_apolice(marina))
+    seguros = described_class.new(marina)
+    expect(seguros.com_pdf(seguros.da_ficha, carro.id)).to eq(carro)
+
+    carro.reload.update!(Carteira::Coberturas.a_conferir(carro.pdf.blob_id, { 'caso' => 'outro' }))
+    expect(na_tela.sole[:temPdf]).to be(false)
+    expect(seguros.com_pdf(seguros.da_ficha, carro.id)).to be_nil
+  end
+
   it 'não mostra o que chegou só pelo e-mail' do
     allow(Carteira::SoPeloEmail).to receive(:fora_dos, &:none)
     criar_apolice(marina)
