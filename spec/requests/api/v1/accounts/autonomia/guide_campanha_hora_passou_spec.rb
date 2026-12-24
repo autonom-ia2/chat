@@ -144,7 +144,7 @@ RSpec.describe 'Guia da Plataforma — campanha confirmada depois da hora marcad
       expect(tocar(turno, repeticao: true)).to include('acao_estado' => 'sem_certeza')
     end
 
-    it 'a que alguém já cancelou não é anunciada', :aggregate_failures do
+    it 'a que alguém já cancelou, ou que falhou, não é anunciada', :aggregate_failures do
       caixa = create_whatsapp_api_inbox(account: conta)
       turno = propor('POST whatsapp_api_campaigns', corpo: { title: 'Volta', inbox_id: caixa.id, message_body: 'Oi',
                                                              scheduled_at: dez_horas.iso8601, audience: [{ type: 'Label', id: etiqueta.id }] })
@@ -155,8 +155,10 @@ RSpec.describe 'Guia da Plataforma — campanha confirmada depois da hora marcad
       acao = hora.new(turno.acao).como_agora(Time.current.iso8601)
 
       expect(hora.new(acao).gravada?(conta)).to be(true)
-      gravada.update!(status: :cancelled)
-      expect(hora.new(acao).gravada?(conta)).to be(false)
+      %i[cancelled failed].each do |fim|
+        gravada.update!(status: fim)
+        expect(hora.new(acao).gravada?(conta)).to be(false)
+      end
     end
 
     it 'vale para o e-mail agendado, e não para o que já foi cancelado', :aggregate_failures do

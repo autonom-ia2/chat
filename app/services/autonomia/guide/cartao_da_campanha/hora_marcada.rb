@@ -60,16 +60,16 @@ class Autonomia::Guide::CartaoDaCampanha::HoraMarcada
   def com(descricao) = @acao.merge('descricao' => descricao)
 
   # Onde a campanha deste pedido está: a que ele muda ou agenda, ou a nova com o mesmo nome, na mesma caixa. A que alguém já
-  # cancelou não conta: ela não vai sair.
+  # cancelou ou que falhou não conta: ela não vai sair.
   def campanhas(account)
     id = @acao.dig('dados', 'caminho', 'id')
-    return [::EmailCampaign.not_canceled.where(account_id: account.id, id: id)] if @acao['nome'].end_with?('/schedule')
+    return [::EmailCampaign.where.not(status: %i[canceled failed]).where(account_id: account.id, id: id)] if @acao['nome'].end_with?('/schedule')
     return [account.campaigns.where(display_id: id)] if id
 
     corpo = @acao.dig('dados', 'corpo').to_h
     corpo = corpo['campaign'] if corpo['campaign'].is_a?(Hash)
     nome = corpo['title'].to_s
-    [account.campaigns, account.whatsapp_api_campaigns.not_cancelled]
+    [account.campaigns, account.whatsapp_api_campaigns.where.not(status: %i[cancelled failed])]
       .map { |lista| lista.where(title: [nome, nome.strip], inbox_id: corpo['inbox_id']) }
   end
 
