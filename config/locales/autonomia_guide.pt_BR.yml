@@ -111,7 +111,12 @@ pt_BR:
         linha_abaixo: '%{nome}: %{valor} agora (o mínimo é %{limite}).'
         linha_media: '%{nome}: %{valor} agora, mais de %{vezes} vezes a média da semana (%{media}).'
         resumo: 'Ontem eu guardei %{n} avisos para não te encher de mensagem:'
-        pausada: 'Pausei a vigia "%{nome}": quem criou não é mais administrador. Se ainda quiser, ligue de novo ou me peça.'
+        vigias_suas:
+          one: "A vigia %{nomes} agora é sua.\n\nQuem criou não é mais administrador. Ela continua avisando como antes. Se não quiser mais, é só me pedir para desligar."
+          other: "As vigias %{nomes} agora são suas.\n\nQuem criou não é mais administrador. Elas continuam avisando como antes. Se não quiser alguma, é só me pedir para desligar."
+        vigias_desligadas:
+          one: 'Desliguei a vigia %{nomes}: não consegui abrir com o seu acesso o que ela acompanhava, e quem criou não é mais administrador.'
+          other: 'Desliguei as vigias %{nomes}: não consegui abrir com o seu acesso o que elas acompanhavam, e quem criou não é mais administrador.'
         canal_caiu: 'O %{canal} desconectou a caixa "%{caixa}". Até reconectar, as mensagens dela podem não chegar nem sair. Abra a caixa e entre de novo com a mesma conta. Quer que eu mostre como?'
         whatsapp_api_caiu:
           respostas: 'Na caixa "%{caixa}", responder depois de 24 horas voltou a pedir modelo aprovado, porque o celular dela desconectou. O resto funciona. Para voltar, gere um novo QR Code na tela da caixa e leia com esse celular. Quer que eu mostre como?'
