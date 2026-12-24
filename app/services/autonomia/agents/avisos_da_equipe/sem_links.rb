@@ -27,12 +27,19 @@ class Autonomia::Agents::AvisosDaEquipe::SemLinks
 
   # Quando a frase com o link é tudo o que há (a pergunta das opções), sai só o link.
   def so_o_link(texto)
-    texto.split.reject { |palavra| do_painel?(palavra) }.join(' ')
+    texto.split.reject { |palavra| link_do_painel?(palavra) }.join(' ')
   end
 
   private
 
   def do_painel?(texto) = texto.downcase.include?(@painel)
+
+  # O endereço começa pelo painel. O de outro site que só o cita ("https://loja.example/?volta=https://painel...") não é nosso.
+  def link_do_painel?(palavra)
+    palavra = palavra.downcase
+    onde = palavra.index(@painel)
+    onde.present? && [nil, onde].include?(palavra.index('http'))
+  end
 
   # As frases da linha que ficam.
   def frases(linha, ultima:)
@@ -42,15 +49,16 @@ class Autonomia::Agents::AvisosDaEquipe::SemLinks
     ficam.map { |frase| frase.join(' ') }
   end
 
-  def links(frase) = frase.select { |palavra| do_painel?(palavra) }.map { |palavra| sem_pontuacao(palavra) }
+  def links(frase) = frase.select { |palavra| link_do_painel?(palavra) }.map { |palavra| sem_pontuacao(palavra) }
 
-  # O começo da linha não fecha frase: "1." é o número da lista.
   def separar(palavras)
-    primeira = palavras.first
     palavras.slice_when do |uma, outra|
-      (!uma.equal?(primeira) && uma.end_with?(*FIM_DE_FRASE)) || (do_painel?(uma) && maiuscula?(outra))
+      (uma.end_with?(*FIM_DE_FRASE) && !(uma.equal?(palavras.first) && numero_da_lista?(uma))) || (link_do_painel?(uma) && maiuscula?(outra))
     end.to_a
   end
+
+  # "1." no começo da linha.
+  def numero_da_lista?(palavra) = palavra.delete('0-9') == '.'
 
   def maiuscula?(palavra) = palavra[0] != palavra[0].downcase
 

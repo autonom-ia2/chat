@@ -91,6 +91,7 @@ RSpec.describe Autonomia::Agents::AvisosDaEquipe do
 
     it 'com "nenhum", nenhum link do painel desta conta sai, sem deixar frase pendurada', :aggregate_failures do
       { "Fica R$ 205. Abra aqui: #{link(0)}" => 'Fica R$ 205.',
+        "Confirmado! Abra aqui: #{link(0)}" => 'Confirmado!',
         "Fica R$ 205. Abra aqui: #{link(0)} Depois me conte!" => 'Fica R$ 205. Depois me conte!',
         "Fica R$ 205.\n\nAbra aqui:\n\n#{link(0)}\n\nAté já!" => "Fica R$ 205.\n\n\nAté já!",
         "Fica R$ 205. Os links:\n1. #{link(0)}\n2. #{link(1)}" => 'Fica R$ 205.' }.each do |escreveu, sai|
@@ -99,7 +100,8 @@ RSpec.describe Autonomia::Agents::AvisosDaEquipe do
     end
 
     it 'com "nenhum", o endereço do site e o do painel de outra conta ficam' do
-      texto = "Peça em https://loja.example/pedido.\n\nOu:  https://painel.example/app/accounts/#{account.id}9/dashboard"
+      texto = "Peça em https://loja.example/pedido.\n\nOu:  https://painel.example/app/accounts/#{account.id}9/dashboard\n" \
+              "Ou https://loja.example/?volta=#{link(0)}"
       expect(resposta('nenhum', texto)).to eq(texto)
     end
 
