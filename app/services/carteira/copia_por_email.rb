@@ -10,10 +10,10 @@ module Carteira::CopiaPorEmail
   # O canal de e-mail fica de fora: ali o e-mail é a própria conversa, e quem confere o endereço é Carteira::PessoaDoCanal.
   def self.pode?(conversation)
     return true if conversation.inbox.email?
-    return false if conversation.additional_attributes.to_h[MAIS_DE_UMA_PESSOA]
 
     confirmacao = Carteira::Confirmacao.find_by(contact_inbox_id: conversation.contact_inbox_id)
     return true if confirmacao&.documento.nil?
+    return false if mais_de_uma_pessoa?(conversation)
     return conversation.created_at > confirmacao.confirmada_em if de_outra_conversa?(conversation, confirmacao)
 
     return false if trocou_de_email?(conversation, confirmacao)
@@ -27,27 +27,33 @@ module Carteira::CopiaPorEmail
   def self.outra_pessoa!(contact_inbox, antes)
     conversas = Conversation.where(contact_inbox_id: contact_inbox.id)
     conversas = conversas.where(created_at: ..antes) if contact_inbox.inbox.web_widget?
-    conversas.update_all( # rubocop:disable Rails/SkipsModelValidations
-      ["additional_attributes = COALESCE(additional_attributes, '{}'::jsonb) || ?::jsonb", { MAIS_DE_UMA_PESSOA => true }.to_json]
-    )
+    # Uma por vez, para não segurar uma conversa à espera de outra.
+    conversas.ids.each do |id|
+      Conversation.where(id: id).update_all( # rubocop:disable Rails/SkipsModelValidations
+        ["additional_attributes = COALESCE(additional_attributes, '{}'::jsonb) || ?::jsonb", { MAIS_DE_UMA_PESSOA => true }.to_json]
+      )
+    end
   end
 
-  # pedido: de onde a conversa inteira foi pedida (`do_site`, `da_automacao`). A que a equipe manda à mão sai sempre.
-  def self.transcricao?(conversation, email, pedido)
-    return pode?(conversation) if pedido[:do_site]
+  # A conversa inteira, pedida para o e-mail que era o da ficha: com seguro nela, só vai se ele ainda for. A que vai a outro endereço, ou
+  # que a equipe manda à mão, sai sempre.
+  def self.ainda_para?(email, conversation)
+    return true if conversation.inbox.email? || !Carteira::Confirmacao.exists?(contact_inbox_id: conversation.contact_inbox_id)
 
-    !pedido[:da_automacao] || para?(email, conversation)
+    email.to_s.casecmp?(Contact.where(id: conversation.contact_id).pick(:email).to_s) && pode?(conversation)
   end
 
-  # A conversa mandada a um endereço qualquer: o da equipe sai sempre.
-  def self.para?(email, conversation)
-    !email.to_s.casecmp?(conversation.contact&.email.to_s) || pode?(conversation)
-  end
+  def self.da_ficha?(email, contact) = email.to_s.casecmp?(contact&.email.to_s)
 
   # No site cada conversa confirma a sua, e o navegador guarda só a última: a conversa aberta depois dela não tem seguro nenhum, e a cópia
   # sai como sempre. A de antes pode ter o de outra pessoa que usou o mesmo navegador.
   def self.de_outra_conversa?(conversation, confirmacao)
     conversation.inbox.web_widget? && confirmacao.numero != Carteira::PessoaDoCanal.new(conversation).chave
+  end
+
+  # Lido do banco, depois da confirmação: a conversa carregada pode ser de antes da marca.
+  def self.mais_de_uma_pessoa?(conversation)
+    Conversation.where(id: conversation.id).pick(:additional_attributes).to_h.key?(MAIS_DE_UMA_PESSOA)
   end
 
   # Lido do banco: a ficha carregada pode ser de antes da troca.
@@ -56,5 +62,5 @@ module Carteira::CopiaPorEmail
     marca = Contact.where(id: conversation.contact_id).pick(:additional_attributes).to_h.values_at(*marcas).map(&:to_f).max
     marca > conversation.created_at.to_f && marca > confirmacao.consultada_em.to_f
   end
-  private_class_method :de_outra_conversa?, :trocou_de_email?
+  private_class_method :de_outra_conversa?, :mais_de_uma_pessoa?, :trocou_de_email?
 end

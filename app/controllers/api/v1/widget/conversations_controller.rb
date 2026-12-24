@@ -84,7 +84,7 @@ class Api::V1::Widget::ConversationsController < Api::V1::Widget::BaseController
   def send_transcript_email
     return if conversation.contact&.email.blank?
 
-    ConversationReplyMailer.with(account: conversation.account, do_site: true).conversation_transcript(
+    ConversationReplyMailer.with(account: conversation.account, para_a_ficha: true).conversation_transcript(
       conversation,
       conversation.contact.email
     )&.deliver_later

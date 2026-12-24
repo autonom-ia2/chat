@@ -20,9 +20,17 @@ class Carteira::Confirmacao < ApplicationRecord
 
   validate :numero_da_conta, if: :will_save_change_to_contact_inbox_id?
 
-  # Depois do commit: quem posta trava a conversa antes desta linha.
+  # Depois do commit: quem posta trava a conversa antes desta linha. É a garantia de `outra_pessoa!`, para dois CPFs ao mesmo tempo.
   after_update_commit(if: -> { saved_change_to_documento? && documento_before_last_save.present? }) do
     Carteira::CopiaPorEmail.outra_pessoa!(contact_inbox, confirmada_em_before_last_save)
+  end
+
+  # Antes de o CPF novo valer, e sem a trava desta linha: quem lê o novo já encontra a conversa marcada.
+  def self.outra_pessoa!(contact_inbox, documento)
+    guardada = find_by(contact_inbox_id: contact_inbox.id)
+    return if guardada&.documento.nil? || guardada.documento == documento
+
+    Carteira::CopiaPorEmail.outra_pessoa!(contact_inbox, guardada.confirmada_em)
   end
 
   # Antes de o seguro sair (Carteira::ClienteDoNumero#seguros): é dela que Carteira::CorteDoHistorico parte. -> a data está guardada?

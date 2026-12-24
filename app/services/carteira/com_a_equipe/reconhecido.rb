@@ -36,6 +36,7 @@ class Carteira::ComAEquipe::Reconhecido
   def reconhecer!(documento)
     return if numero.nil?
 
+    Carteira::Confirmacao.outra_pessoa!(@vinculo, documento)
     guardada = Carteira::Confirmacao.create_or_find_by!(contact_inbox_id: @vinculo.id) { |nova| nova.account_id = @account.id }
     agora = Time.current
     guardada.with_lock do

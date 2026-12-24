@@ -220,18 +220,29 @@ RSpec.describe Carteira::PessoaDoCanal, :aggregate_failures do
       expect(situacao(nela, cpf: '10020030169', placa: 'ABC1D24')).to eq('seguros')
 
       travel(1.minute) { confirmou!(nela) }
-      expect(Carteira::CopiaPorEmail.pode?(nela.reload)).to be(false)
+      expect(Carteira::CopiaPorEmail.pode?(nela)).to be(false)
     end
 
     it 'a conversa pedida pelo site não sai se o seguro entrou nela antes do envio' do
       [create(:contact, account: account, email: 'outro@exemplo.com'), contato].each do |ficha|
         nela = no_site(ficha)
-        pedida = ConversationReplyMailer.with(account: account, do_site: true).conversation_transcript(nela, ficha.email)
+        pedida = ConversationReplyMailer.with(account: account, para_a_ficha: true).conversation_transcript(nela, ficha.email)
         confirmou!(nela)
         with_modified_env(SMTP_ADDRESS: 'smtp.exemplo.com') { pedida.deliver_now }
       end
 
       expect(ActionMailer::Base.deliveries.map(&:to)).to eq([['ana@exemplo.com']])
+    end
+
+    it 'a conversa pedida pelo site não vai para o e-mail que saiu da ficha antes do envio' do
+      contato.update!(email: 'antigo@exemplo.com')
+      nela = no_site(contato)
+      pedida = ConversationReplyMailer.with(account: account, para_a_ficha: true).conversation_transcript(nela, 'antigo@exemplo.com')
+      contato.update!(email: 'ana@exemplo.com')
+      travel(1.minute) { confirmou!(nela) }
+      with_modified_env(SMTP_ADDRESS: 'smtp.exemplo.com') { pedida.deliver_now }
+
+      expect(ActionMailer::Base.deliveries).to be_empty
     end
 
     it 'a automação que manda a conversa por e-mail pula o da ficha e mantém o da equipe' do

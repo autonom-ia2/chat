@@ -49,7 +49,7 @@ class ConversationReplyMailer < ApplicationMailer
   def conversation_transcript(conversation, to_email)
     return unless smtp_config_set_or_development?
     # #4147: conferido aqui, e não ao entrar na fila, porque a transcrição leva a conversa como está na hora do envio.
-    return unless Carteira::CopiaPorEmail.transcricao?(conversation, to_email, params.to_h)
+    return if params.try(:[], :para_a_ficha) && !Carteira::CopiaPorEmail.ainda_para?(to_email, conversation)
 
     init_conversation_attributes(conversation)
 
