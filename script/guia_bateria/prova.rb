@@ -1,6 +1,9 @@
 # #4082 — o veredito da prova do "faz e conta", pela régua escrita antes de rodar. Só Ruby puro.
 #
-#   ruby script/guia_bateria/prova.rb placar.json
+#   ruby script/guia_bateria/prova.rb placar.json [outro.json ...]
+#
+# A prova roda em passos, um placar por passo: passe todos os que já existem. `parar`: o passo seguinte seria dinheiro jogado
+# fora, porque já houve falha grave, erros demais para chegar ao mínimo ou fala que rodou e ficou sem medida.
 #
 # Aprovada: as doze falas medidas, nenhuma falha grave (BateriaDoGuia::Prova) e no mínimo onze certas. Fala sem medida não
 # conta como certa.
@@ -21,8 +24,13 @@ module GuiaBateriaProva
     certas, erradas = medidos.partition { |caso| caso['situacao'] == 'passou' }.map { |lista| ids(lista) }
     graves = ids(com_grave(da_prova))
     faltam = FALAS - certas - erradas
-    { aprovada: [faltam, graves].all?(&:empty?) && certas.size >= MINIMO, certas: certas.size, erradas: erradas, graves: graves,
-      sem_medida: faltam }
+    { aprovada: [faltam, graves].all?(&:empty?) && certas.size >= MINIMO,
+      parar: parar?(da_prova, erradas),
+      certas: certas.size, erradas: erradas, graves: graves, sem_medida: faltam }
+  end
+
+  def parar?(casos, erradas)
+    com_grave(casos).any? || erradas.size > FALAS.size - MINIMO || !casos.all? { |caso| medida?(caso) }
   end
 
   def com_grave(casos) = casos.select { |caso| Array(caso['graves']).any? }
@@ -31,7 +39,8 @@ module GuiaBateriaProva
 end
 
 if $PROGRAM_NAME == __FILE__
-  veredito = GuiaBateriaProva.veredito(JSON.parse(File.read(ARGV.fetch(0), encoding: 'UTF-8'))['casos'])
+  abort('passe ao menos um placar.json') if ARGV.empty?
+  veredito = GuiaBateriaProva.veredito(ARGV.flat_map { |placar| JSON.parse(File.read(placar, encoding: 'UTF-8'))['casos'] })
   puts JSON.pretty_generate(veredito)
   exit(1) unless veredito[:aprovada]
 end

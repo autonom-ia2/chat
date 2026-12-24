@@ -16,12 +16,15 @@ class BateriaDoGuia::Caixa
   # A reserva. Saída: o limite que vai no próprio pedido (`LimiteDeSaida`), então a resposta não passa dela. Entrada: 2
   # bytes por token, e o português dá perto de 4. Busca na web: até dez buscas e o que elas trazem, com folga.
   BYTES_POR_TOKEN = 2.0
-  SAIDA_MAXIMA = 16_000
+  #
+  # O limite de saída era 16 mil, e a reserva dele prendia US$ 0,16 por ida. A maior saída das rodadas de dezembro/2026 teve
+  # 1.046 tokens, com o raciocínio (#4082). Se um dia cortar, o placar diz: `vazio.corte`.
+  SAIDA_MAXIMA = 4_000
   BUSCA_RESERVADA = 0.25
   # Contexto longo tem outra tarifa, que a Pricing não conhece: a chamada não sai.
   ENTRADA_MAXIMA = 200_000
-  # Menos que isto não paga nem a primeira ida de um cenário: o próximo é pulado.
-  SALDO_MINIMO = 0.7
+  # Menos que isto não paga um cenário comum (até US$ 0,14, e a última ida ainda reserva perto de 0,45): o próximo é pulado.
+  SALDO_MINIMO = 0.6
   # Do que a ferramenta recebeu, só o que diz para que serviu a ida (recurso, ação), nunca o conteúdo.
   ARGUMENTOS = %w[recurso acao pagina campo].freeze
 

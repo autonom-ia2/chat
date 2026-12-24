@@ -59,7 +59,7 @@ caso, o custo, os segundos, as idas ao modelo com a ferramenta de cada uma, a re
 
 - **O teto vale antes de cada chamada.** O teto é dividido entre as partes, e cada parte recusa a chamada à OpenAI cujo pior
   custo não cabe no que resta dela. O juiz, a busca na web, os embeddings e a chamada que estourou o prazo contam. Modelo
-  sem tarifa conhecida não sai. Toda chamada leva o limite de 16 mil tokens de saída.
+  sem tarifa conhecida não sai. Toda chamada leva o limite de 4 mil tokens de saída, quase quatro vezes a maior saída já medida.
 - **"Re-run" não roda de novo**, porque gastaria outra vez: rodada nova é disparo novo. O máximo por disparo é US$ 15.
 - **Rodada pela metade fica vermelha.** O resumo diz qual caso ficou sem medida e por quê. Sem o segredo
   `TYPESAFE_API_KEY`, o C30 e o TL03 não rodam: isso aparece no aviso e não derruba a rodada.
