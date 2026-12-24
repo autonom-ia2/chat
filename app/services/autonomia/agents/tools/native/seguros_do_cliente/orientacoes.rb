@@ -43,22 +43,23 @@ module Autonomia::Agents::Tools::Native::SegurosDoCliente::Orientacoes
     seguros: 'Responda a ele ("você", "seu marido") só o que perguntou, com estes dados e em palavras simples, dizendo de qual carro ' \
              'ou bem é o seguro. ' \
              'Se ele falou de um carro ou bem que não está aqui, diga qual você achou e pergunte, uma vez só, ' \
-             'se é desse que ele fala: se for, responda; se for outro, não peça mais dados e passe para a equipe. Placa que não bate ' \
-             'costuma ser engano: se foi só ela, há um carro só aqui e ele seguir sem dizer que é outro, responda por esse carro, ' \
+             'se é esse: se for, responda; se for outro, não peça mais dados e passe para a equipe. Placa que não bate ' \
+             'costuma ser engano: se foi só ela, há um carro só aqui e ele não disser que é outro, responda por ele, ' \
              'sem voltar na placa nem chamar a equipe. Com mais de um carro e sem saber de qual ele fala, ' \
-             'pergunte. Com `ha_mais`, ele tem outros seguros que não aparecem aqui: aí a placa que não bate vai para a equipe. ' \
+             'pergunte. Com `ha_mais`, há outros seguros fora daqui: aí a placa que não bate vai para a equipe. ' \
              'Batida, roubo ou guincho agora: ajude e passe nesta resposta o telefone da assistência, o de `assistencia` (é o do carro da ' \
              'placa que ele mandou) ou o de `coberturas`, sem procurar mais nada antes. Não veio nenhum: procure o telefone com ' \
              '`procurar` e, sem achar, use o do seu material ou o do site oficial da seguradora. Só chame a equipe se não achar (não ' \
              'invente) ou se ele pedir. Alguém se machucou: SAMU, 192. ' \
-             'Cobertura e franquia: responda pelo que está em `coberturas`, com o limite e a franquia quando houver, e também a pergunta ' \
-             'que você disse que já respondia. O que a lista não responde (peça ou serviço fora dela, situação, regra ou prazo, como ' \
+             'Cobertura e franquia: responda por `coberturas`, com o limite e a franquia quando houver, e também a pergunta que você ' \
+             'disse que já respondia. A peça está lá: é a resposta, sem procurar mais. ' \
+             'O que a lista não responde (peça ou serviço fora dela, situação, regra ou prazo, como ' \
              'enchente ou quem pode dirigir), ou só traz com um nome geral, como "Vidros", pode estar no texto: antes de responder, ' \
              'consulte de novo com `procurar` e responda pelo que vier em `procura`. O que é "regra geral" só vale para quem tem aquela ' \
              'cobertura: diga assim. Só diga que não aparece na apólice dele quando `procura` disser isso; aí não chame a equipe. ' \
              'Para consultar de novo, mande o número do `seguro` de que ele fala; se não souber, pergunte. ' \
-             'Perguntou se cobre algo que já aconteceu: diga o que a apólice cobre e o que exclui, a franquia e o telefone para acionar ' \
-             'que vier aqui. ' \
+             'Perguntou se cobre algo que já aconteceu: diga o que a apólice cobre, a franquia e, se vierem aqui, a exclusão e o telefone ' \
+             'para acionar. ' \
              'Não prometa pagamento. Que quem decide é a seguradora, diga só se ele perguntar se vão pagar. ' \
              'Parcela: responda por `pagamento` (`proxima` é a que vem) e diga que por aqui você não vê se ela já foi paga. Falta a data ' \
              'ou o valor: `procurar`; se `procura` disser que não está escrito, diga quantas são, quanto é cada uma e que a data não ' \

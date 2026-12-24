@@ -33,9 +33,9 @@ class Carteira::SegurosParaOAgente
   # outro carro (Carteira::AssistenciaPelaPlaca) e o aviso de outro seguro a conferir (Carteira::FichaDoNumero#atencao).
   ESPACO = 3_600
   # O mesmo, na consulta de um seguro só com o que se achou no texto dele.
-  ESPACO_DO_TEXTO = 3_950
-  # A página de cada trecho, de onde ele é e o aviso de que faltou um (Procura::FALTOU).
-  EM_VOLTA_DOS_TRECHOS = 500
+  ESPACO_DO_TEXTO = 4_250
+  # A página de cada trecho, de onde ele é e o que fazer com eles (Procura::COMO_RESPONDER) ou o aviso de que faltou um (Procura::FALTOU).
+  EM_VOLTA_DOS_TRECHOS = 800
   # A descrição comprida do bem, em cada um dos seguros, tomaria o lugar das coberturas.
   BEM_MAXIMO = 70
   PARA_VER = 'consulte de novo com este `seguro`'.freeze
@@ -125,8 +125,8 @@ class Carteira::SegurosParaOAgente
              when :lendo then LENDO
              else Procura::NAO_DEU
              end
-    pdf if @perguntou.include?(PDF)
-    { seguros: [{ seguro: @mostrados.index(@detalhado) + 1, **dados(@detalhado), procura: achado }], outros: (OUTROS if @mostrados.many?) }.compact
+    dele = { seguro: @mostrados.index(@detalhado) + 1, **dados(@detalhado), **Procura.com_o_que_fazer(achado) }
+    { seguros: [dele], outros: (OUTROS if @mostrados.many?) }.compact.tap { pdf if @perguntou.include?(PDF) }
   end
 
   # Aqui vai um seguro só: o espaço dos outros é dos trechos.

@@ -10,7 +10,16 @@ module Carteira::SegurosParaOAgente::Procura
   FALTOU = 'a apólice traz mais uma condição sobre isso, que não veio aqui: conte o que está escrito acima, sem garantir que está coberto, e ' \
            'passe a pergunta para a equipe confirmar o resto'.freeze
 
+  # Vai com os trechos, quando não faltou nenhum: a apólice inclui a peça e não conta como ela quebrou, e o agente tratava isso como dúvida.
+  COMO_RESPONDER = 'é o que a apólice diz sobre isso. Se um trecho do seguro dele inclui a peça ou a situação, responda que o seguro cobre, ' \
+                   'com a franquia e a exclusão que estiver escrita. Ela não descreve cada jeito de quebrar ou perder, e isso não é dúvida: ' \
+                   'responda com o que está aqui, sem procurar mais e sem dizer que não confirmou'.freeze
+
   module_function
+
+  def com_o_que_fazer(achado)
+    { procura: achado, como_responder: (COMO_RESPONDER if achado.is_a?(Array) && achado.exclude?(FALTOU)) }.compact
+  end
 
   # espaco: quantos caracteres os trechos podem ocupar (o maior trecho cabe). -> [{ pagina:, de:, diz: }] com FALTOU no fim quando algum ficou
   # de fora, ou uma das outras frases.
