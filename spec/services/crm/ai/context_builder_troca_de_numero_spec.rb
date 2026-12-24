@@ -5,7 +5,12 @@ require 'rails_helper'
 RSpec.describe Crm::Ai::ContextBuilder, :aggregate_failures do
   let(:account) { create(:account) }
   let(:admin) { create(:user, account: account, role: :administrator) }
-  let(:inbox) { create_crm_whatsapp_api_inbox(account: account, members: [admin]) }
+  # Por QR Code, em que a conversa segue a mesma quando a ficha troca de número.
+  let(:inbox) do
+    create_crm_whatsapp_api_inbox(account: account, members: [admin]).tap do |caixa|
+      caixa.channel.update!(additional_attributes: caixa.channel.additional_attributes.merge('provider' => 'waha', 'session' => 'corretora'))
+    end
+  end
   let(:contact) { account.contacts.create!(name: 'Ana', phone_number: '+5511987654321') }
   let(:conversation) { create_crm_conversation(account: account, inbox: inbox, contact: contact) }
   let(:pipeline) { create_crm_pipeline(account: account, user: admin).first }
