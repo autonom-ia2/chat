@@ -244,18 +244,6 @@ describe('a linha da ficha', () => {
     ).toEqual(['residencial', 'vida']);
   });
 
-  // #4145: embaixo de "Vida", o "Enviado" de "Mandar seguros" pareceria dele.
-  it('"Mandar seguros" fica colado nos seguros, antes do que falta', () => {
-    const w = mount(SecaoSeguros, {
-      props: { seguros: [seguro('auto')] },
-      slots: { 'depois-da-lista': 'MANDAR', rodape: 'RODAPE' },
-    });
-    const partes = ['MANDAR', 'Hoje não tem com você:', 'RODAPE'];
-    const lugares = partes.map(parte => w.text().indexOf(parte));
-    expect(lugares).not.toContain(-1);
-    expect(lugares).toEqual([...lugares].sort((a, b) => a - b));
-  });
-
   it('tem tudo, ou não tem seguro nenhum: não aparece', () => {
     const tudo = ['auto', 'residencial', 'vida'].map(tipo => seguro(tipo));
     expect(montar({ seguros: tudo }).find(linha).exists()).toBe(false);

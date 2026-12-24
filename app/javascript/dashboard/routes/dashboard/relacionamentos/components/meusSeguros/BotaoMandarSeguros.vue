@@ -93,10 +93,11 @@ watch(
     v-if="pedindoCpf"
     data-meus-seguros="falta-cpf"
     class="flex flex-col gap-6 p-3 border rounded-xl border-n-weak bg-n-alpha-1"
+    :class="{ 'sm:p-4': largo }"
     novalidate
     @submit.prevent="emit('mandar', { cpf })"
   >
-    <div class="flex flex-col gap-1">
+    <div class="flex flex-col gap-1" :class="{ 'sm:max-w-md': largo }">
       <Input
         autofocus
         custom-input-class="!h-12 !text-base"
@@ -116,11 +117,12 @@ watch(
         {{ cpfInvalido ? tm('FALTA.INVALIDO') : comNome('FALTA.PARA_QUE') }}
       </p>
     </div>
-    <div class="flex flex-col gap-3">
+    <div class="flex flex-col gap-3" :class="{ 'sm:flex-row': largo }">
       <Button
         type="submit"
         size="lg"
         class="w-full"
+        :class="{ 'sm:w-auto': largo }"
         :icon="icone"
         :label="mandando ? tm('MANDANDO') : tm('FALTA.MANDAR')"
         :disabled="mandando || !cpf"
@@ -131,6 +133,7 @@ watch(
         size="lg"
         type="button"
         class="w-full"
+        :class="{ 'sm:w-auto': largo }"
         :label="tm('FALTA.AGORA_NAO')"
         @click="pedindoCpf = false"
       />
