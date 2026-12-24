@@ -159,6 +159,40 @@ describe('GuideHighlight', () => {
       expect(topoDoAnel()).toBe('300px');
     });
 
+    it('segue para o lugar novo quando o antigo perde a marca e continua na tela', async () => {
+      document.getElementById('novo').removeAttribute('data-guia');
+      await passar(500);
+      expect(acesa()).toBe(false);
+
+      por('<button data-guia-abre="novo" data-topo="206">Para pegar</button>');
+      await passar(500);
+      expect(topoDoAnel()).toBe('200px');
+    });
+
+    it('espera a tela que demora a carregar, e desiste se a pessoa sai ou aperta Esc', async () => {
+      const demorar = async () => {
+        document.getElementById('novo')?.remove();
+        await acender('novo', { fica: true });
+        await passar(30000);
+      };
+      const chegar = async () => {
+        por('<button id="novo" data-guia="novo">Novo</button>');
+        await passar(500);
+        return acesa();
+      };
+      await demorar();
+      expect(await chegar()).toBe(true);
+
+      await demorar();
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+      expect(await chegar()).toBe(false);
+
+      await demorar();
+      rota.path = '/outra';
+      await nextTick();
+      expect(await chegar()).toBe(false);
+    });
+
     it('não vale para o próximo destaque comum do Guia', async () => {
       await acender('novo');
       await passar(8000);

@@ -19,6 +19,8 @@ const DEDO_PARA_BAIXO = '👇';
 const VIGIA_MS = 400;
 const POLL_MS = 120;
 const POLL_MAX = 60; // ~7.2s — gives data-heavy screens (reports/campaigns/CRM) time to render the target
+const POLL_MAX_FICA = 1000; // ~2 min: a lista demorou, e a luz que fica ainda espera por ela
+const POLL_ASSENTA = 12; // ~1.5s: até aqui, trocar de endereço é a própria tela se arrumando
 
 const { state, clear } = useGuideHighlight();
 const route = useRoute();
@@ -34,6 +36,7 @@ let dismissTimer = null;
 let settleTimer = null;
 let vigia = null;
 let fica = false;
+let tentativas = 0;
 let resizeObs = null;
 let listening = false;
 // Declared up-front (real impl assigned below) so compute()/handlers can reference it without a
@@ -162,11 +165,17 @@ stop = () => {
 // A luz que fica acompanha o alvo: some embaixo de uma janela e volta quando ela fecha ou o alvo reaparece. Apaga
 // quando a pessoa já está nele (o campo com o cursor) e passa do botão que abre para o lugar, se ele apareceu.
 const acompanhar = anchor => {
-  const sumiu = targetEl.offsetParent === null;
-  const achado = (sumiu || escondido) && acharDestaque(anchor);
-  if (achado && (sumiu || !achado.abre)) {
+  // Perdeu a marca: o lugar agora é outro (a primeira conversa chegou, e o aviso de lista vazia continua na tela).
+  const perdido =
+    targetEl.offsetParent === null ||
+    (!escondido && !targetEl.matches(`[data-guia~="${anchor}"]`));
+  const achado = (perdido || escondido) && acharDestaque(anchor);
+  if (achado && (perdido || !achado.abre)) {
     targetEl = achado.elemento;
     escondido = achado.abre ? anchor : null;
+  } else if (perdido) {
+    box.value = null;
+    return;
   }
   if (!escondido && targetEl.contains(document.activeElement)) stop();
   else compute();
@@ -176,9 +185,10 @@ start = (anchor, { fica: semPrazo = false, jaVistos } = {}) => {
   stop();
   if (!anchor) return;
   fica = semPrazo;
-  let tries = 0;
+  tentativas = 0;
+  if (fica) attach(); // Esc vale também enquanto a tela carrega
   pollTimer = setInterval(() => {
-    tries += 1;
+    tentativas += 1;
     const achado = acharDestaque(anchor, jaVistos);
     if (achado) {
       const el = achado.elemento;
@@ -203,7 +213,7 @@ start = (anchor, { fica: semPrazo = false, jaVistos } = {}) => {
       settleTimer = setTimeout(compute, 350); // recompute after smooth scroll settles
       if (fica) vigia = setInterval(() => acompanhar(anchor), VIGIA_MS);
       else dismissTimer = setTimeout(stop, TIMEOUT_MS);
-    } else if (tries >= POLL_MAX) {
+    } else if (tentativas >= (fica ? POLL_MAX_FICA : POLL_MAX)) {
       stop(); // element never appeared — clear timers + store state, no stale anchor left behind
     }
   }, POLL_MS);
@@ -233,11 +243,11 @@ watch(
   () => state.nonce,
   () => start(state.anchor, { fica: state.fica })
 );
-// Saiu da tela com a luz acesa: ela apaga. Antes de achar o alvo, a troca é a própria tela se arrumando.
+// Saiu da tela: a luz que fica apaga, ou desiste de esperar.
 watch(
   () => route?.path,
   () => {
-    if (fica && targetEl) stop();
+    if (fica && (targetEl || tentativas > POLL_ASSENTA)) stop();
   }
 );
 
