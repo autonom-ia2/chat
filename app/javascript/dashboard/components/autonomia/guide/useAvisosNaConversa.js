@@ -27,6 +27,8 @@ export function useAvisosNaConversa({
   reabrirConversaAtual,
   // Tira o histórico e "O que eu sei" da frente da conversa.
   voltarParaAConversa,
+  // Na conversa por voz, o painel abre para o que ela está fazendo (#4086): o aviso espera, com o número no Guia.
+  ficarNaConversa = () => false,
 }) {
   const route = useRoute();
   const router = useRouter();
@@ -178,7 +180,8 @@ export function useAvisosNaConversa({
     showPanel,
     aberto => {
       if (!aberto) return;
-      if (naoVistos.value.length > 0 && !embutido) trazerAviso();
+      if (naoVistos.value.length > 0 && !embutido && !ficarNaConversa())
+        trazerAviso();
       else reabrirConversaAtual();
     },
     { immediate: true }
@@ -186,7 +189,8 @@ export function useAvisosNaConversa({
 
   watch(naoVistos, (novos, antes) => {
     if (embutido || !showPanel.value || novos.length <= antes.length) return;
-    if (novosNaConversa.value.length === novos.length) return;
+    if (novosNaConversa.value.length === novos.length || ficarNaConversa())
+      return;
     // Com a pessoa lendo outra conversa nada muda, e o número segue no Guia.
     if (messages.length)
       juntarNaConversaAberta(() => AutonomiaGuideAPI.conversaAtual());

@@ -1463,7 +1463,7 @@ const ESPERA_SEM_AVISO = `${DEITADO_SEM} [@media(max-height:45rem)]:group-data-[
         icon="i-ph-chat-circle-text-bold"
         slate
         ghost
-        class="!h-11 whitespace-nowrap"
+        class="!h-11 whitespace-nowrap max-[359px]:!px-3"
         @click="emit('irParaConversa')"
       />
       <NextButton
@@ -1481,7 +1481,7 @@ const ESPERA_SEM_AVISO = `${DEITADO_SEM} [@media(max-height:45rem)]:group-data-[
         :label="tx('RECUSAR')"
         ruby
         ghost
-        class="!h-11 ms-auto whitespace-nowrap"
+        class="!h-11 ms-auto whitespace-nowrap max-[359px]:!px-3"
         @click="confirmandoRecusa = true"
       />
       <NextButton

@@ -65,6 +65,11 @@ const props = defineProps({
     type: String,
     default: '',
   },
+  // #4086 — com a conversa por voz ligada, o campo vazio fica sem botão redondo.
+  enviarSoComConteudo: {
+    type: Boolean,
+    default: false,
+  },
   // O que o campo diz enquanto está travado. Sem ele: "Respondendo…".
   textoOcupado: {
     type: String,
@@ -216,6 +221,11 @@ const gravando = computed(() => voz.value !== 'parada');
 const mostraMicrofone = computed(
   () => podeGravar.value && !temTexto.value && !anexoEsperando.value
 );
+// Vazio e sem botão à direita, o convite usa a largura toda: em celular estreito ele não corta.
+const semBotaoNoVazio = computed(
+  () =>
+    props.enviarSoComConteudo && !mostraMicrofone.value && !anexoEsperando.value
+);
 
 // O gravador avisa o tempo como "mm:ss".
 const paraSegundos = tempo => {
@@ -239,7 +249,13 @@ const gravar = () => {
 
 // #982 — a tela de Automações pode abrir já gravando (a pessoa tocou no
 // microfone antes de chegar aqui).
-defineExpose({ gravar, devolver });
+defineExpose({
+  gravar,
+  devolver,
+  escolherArquivo,
+  temTexto,
+  adjustHeight,
+});
 
 // Entrega o áudio; se o Guia ainda está respondendo, ele espera a vez.
 const entregarAudio = () => {
@@ -524,6 +540,11 @@ onMounted(() => {
         :readonly="campoTravado"
         :aria-busy="isBusy ? 'true' : 'false'"
         :placeholder="convite"
+        :class="
+          semBotaoNoVazio
+            ? 'ltr:placeholder-shown:pr-4 rtl:placeholder-shown:pl-4'
+            : ''
+        "
         class="w-full reset-base ltr:pl-12 rtl:pr-12 bg-n-solid-1 ltr:pr-14 rtl:pl-14 py-3.5 text-[0.9375rem] leading-6 border border-n-strong rounded-[1.625rem] focus:outline-0 focus:outline-none focus:ring-2 focus:ring-n-blue-11 focus:border-n-blue-11 resize-none overflow-y-auto max-h-[200px] mb-0 text-n-slate-12 placeholder:text-n-slate-11 dark:placeholder:text-n-slate-11 read-only:cursor-wait"
         rows="1"
         @input="handleInput"
@@ -542,7 +563,7 @@ onMounted(() => {
         <i class="i-lucide-mic size-5" />
       </button>
       <button
-        v-else
+        v-else-if="!enviarSoComConteudo || temTexto || anexoEsperando"
         :disabled="campoTravado"
         :aria-label="$t('AUTONOMIA_GUIDE.A11Y.SEND')"
         class="absolute ltr:right-1 rtl:left-1 top-1/2 -translate-y-1/2 h-11 w-11 flex items-center justify-center rounded-full bg-n-blue-11 text-white dark:text-n-slate-1 hover:opacity-90 focus-visible:outline-2 focus-visible:outline focus-visible:outline-offset-2 focus-visible:outline-n-blue-11 disabled:cursor-not-allowed disabled:opacity-50"

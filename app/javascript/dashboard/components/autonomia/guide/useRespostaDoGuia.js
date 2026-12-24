@@ -475,7 +475,7 @@ export function useRespostaDoGuia({
       );
       const repetida = respondida ? registroId : null;
       if (pedido.junto_de) {
-        store.marcarJunto(registroId, pedido.id);
+        store.marcarJunto(registroId, pedido.id, pedido.junto_de);
         // Entrou noutro pedido: o que estava em curso quando ela escreveu acabou. Se
         // a resposta dele já está na tela, ela fica antes dessa resposta.
         if (pedido.junto_de !== item.trabalhava && !respondida) {
@@ -537,6 +537,13 @@ export function useRespostaDoGuia({
   const prenderTelaDaVoz = () => {
     contextoDaVoz = contextoDeAgora();
   };
+  // Onde a pessoa está ao pedir. O pedido que espera para sair guarda o de quando foi
+  // feito (`lugar`), e é esse que vai.
+  const lugarDaPergunta = () => {
+    const lugar = contextoDeAgora();
+    semTelaNaProxima.value = false;
+    return lugar;
+  };
   watch(
     gravandoVoz,
     gravando => {
@@ -589,7 +596,8 @@ export function useRespostaDoGuia({
     }
     // O Guia já trabalhava nesta conversa, em outra aba (#4083): ele responde às
     // duas mensagens de uma vez, no pedido que estava em curso.
-    if (pedido.junto_de) store.marcarJunto(registro?.id, pedido.id);
+    if (pedido.junto_de)
+      store.marcarJunto(registro?.id, pedido.id, pedido.junto_de);
     const id = pedido.junto_de || pedido.id;
     store.registrarPedidoPendente(chave, id, message);
     if (!aindaInteressa(requestAccount, requestId)) return;
@@ -905,8 +913,9 @@ export function useRespostaDoGuia({
   // #895 — só anexos, sem texto, também vale: o balão mostra os anexos e o Guia
   // recebe uma frase padrão (o servidor não responde a pergunta vazia).
   // `repetida`: a falha cuja pergunta vai outra vez, na mesma mensagem da tela. O que está
-  // no campo espera a próxima.
-  const sendMessage = (message, { repetida, sozinha } = {}) => {
+  // no campo espera a próxima. `lugar`: `lugarDaPergunta` de quando ela pediu, se o pedido
+  // esperou para sair.
+  const sendMessage = (message, { repetida, sozinha, lugar } = {}) => {
     if (gravandoVoz.value) {
       useAlert(t('AUTONOMIA_GUIDE.VOICE.FINISH_FIRST'));
       return false;
@@ -927,6 +936,7 @@ export function useRespostaDoGuia({
         semAnexos: Boolean(repetida),
         idDoEnvio: repetida?.idDoEnvio || undefined,
         comTodos,
+        contexto: lugar,
       });
     const naVez =
       ocupado.value ||
@@ -953,16 +963,11 @@ export function useRespostaDoGuia({
   // "Tentar de novo": volta a buscar a resposta do pedido que se perdeu no
   // caminho, ou manda a pergunta outra vez quando o Guia não fez nada.
   const tentarDeNovo = (item, { sozinha = false } = {}) => {
-    if (item.retomar) {
-      store.tirarFalha(item.id);
-      acompanharSozinho(
-        item.retomar.id,
-        accountId.value,
-        item.retomar.pergunta
-      );
-      return;
-    }
-    sendMessage(item.repetir, { repetida: item, sozinha });
+    if (!item.retomar)
+      return sendMessage(item.repetir, { repetida: item, sozinha });
+    store.tirarFalha(item.id);
+    acompanharSozinho(item.retomar.id, accountId.value, item.retomar.pergunta);
+    return true;
   };
 
   // A internet voltou e a resposta tinha se perdido no caminho: ela vem sem o toque. A
@@ -1083,6 +1088,7 @@ export function useRespostaDoGuia({
     conversaApagada,
     recomecar,
     // envio
+    lugarDaPergunta,
     sendMessage,
     tentarDeNovo,
     enviarVoz,

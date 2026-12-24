@@ -325,7 +325,7 @@ watch(
         ? escuta.aberto
           ? 'inset-x-2 bottom-[calc(0.5rem+var(--guia-embaixo,0px))]'
           : 'inset-x-2 bottom-[calc(5rem+var(--guia-embaixo,0px))]'
-        : 'bottom-6 end-[calc(1.5rem+var(--guia-ao-lado,0px))] w-[22.5rem] max-w-[calc(100vw-3rem-var(--guia-ao-lado,0px))]'
+        : 'bottom-[calc(1.5rem+var(--guia-embaixo,0px))] end-[calc(1.5rem+var(--guia-ao-lado,0px))] w-[22.5rem] max-w-[calc(100vw-3rem-var(--guia-ao-lado,0px))]'
     "
   >
     <!-- Depois de atender: some sozinho -->

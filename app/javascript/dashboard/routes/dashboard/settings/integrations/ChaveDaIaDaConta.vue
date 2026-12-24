@@ -10,6 +10,8 @@
 import { computed, ref, useTemplateRef } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
+import { emitter } from 'shared/helpers/mitt';
+import { BUS_EVENTS } from 'shared/constants/busEvents';
 import { useAlert } from 'dashboard/composables';
 import { useMapGetter, useStore } from 'dashboard/composables/store';
 import { useIntegrationHook } from 'dashboard/composables/useIntegrationHook';
@@ -112,12 +114,16 @@ const salvar = async () => {
     }
     chave.value = '';
     useAlert(t('LIGACAO_NO_PAINEL.CHAVE_DA_IA.SALVA'));
+    // #4086: quem está conversando por voz com o Guia ouve dele o resultado.
+    emitter.emit(BUS_EVENTS.GUIDE_SEGREDO_CONFERIDO, { certo: true });
     if (voltar.value) router.push(voltar.value.rota);
   } catch (erro) {
-    aviso.value =
-      erro?.response?.status === 422
-        ? t('LIGACAO_NO_PAINEL.CHAVE_DA_IA.RECUSADA')
-        : t('LIGACAO_NO_PAINEL.CHAVE_DA_IA.NAO_SALVOU');
+    const recusou = erro?.response?.status === 422;
+    aviso.value = recusou
+      ? t('LIGACAO_NO_PAINEL.CHAVE_DA_IA.RECUSADA')
+      : t('LIGACAO_NO_PAINEL.CHAVE_DA_IA.NAO_SALVOU');
+    if (recusou)
+      emitter.emit(BUS_EVENTS.GUIDE_SEGREDO_CONFERIDO, { certo: false });
   } finally {
     salvando.value = false;
   }

@@ -4,6 +4,7 @@ import { flushPromises, mount } from '@vue/test-utils';
 import { useTelaDeConversa } from 'dashboard/components-next/sidebar/useTelaDeConversa';
 import { useCallsStore } from 'dashboard/stores/calls';
 import { useLigacoesWahaStore } from 'dashboard/stores/ligacoesWaha';
+import { useTemVoz } from 'dashboard/components/autonomia/guide/voz/useTemVoz';
 import Dashboard from '../Dashboard.vue';
 
 const uiSettingsState = vi.hoisted(() => ({ current: {} }));
@@ -39,6 +40,14 @@ const telaDeConversa = useTelaDeConversa();
 vi.mock('dashboard/components/autonomia/guide/useTelaEmDia', () => ({
   useTelaEmDia: () => ({ versaoDaTela: 0 }),
 }));
+
+// #4086: a conversa por voz com o Guia, desligada na conta até alguém ligar.
+vi.mock('dashboard/components/autonomia/guide/voz/useTemVoz', async () => {
+  const { ref: createRef } = await import('vue');
+  const temVoz = createRef(false);
+  return { useTemVoz: () => temVoz };
+});
+const temVoz = useTemVoz();
 
 vi.mock('dashboard/composables/useRingingCallsOnLoad', () => ({
   useRingingCallsOnLoad: vi.fn(),
@@ -148,6 +157,7 @@ describe('Dashboard', () => {
           AutonomiaGuideLauncher: true,
           AutonomiaCopilotContainer: true,
           GuiaNaTela: true,
+          VozNaTela: true,
           CrmFollowUpReminderModal: true,
           EmailCampaignAiToast: true,
         },
@@ -164,9 +174,22 @@ describe('Dashboard', () => {
   afterEach(() => {
     wrapper?.unmount();
     telaDeConversa.value = false;
+    temVoz.value = false;
     calls.hasIncomingCall = false;
     ligacoesWaha.ligacoes = [];
     window.innerWidth = 1024;
+  });
+
+  // #4086: a barra fica embaixo da página inteira, fora do que se prende a ela.
+  it('a barra da voz só existe com o recurso ligado, embaixo da página', async () => {
+    await mountDashboard();
+    expect(wrapper.find('voz-na-tela-stub').exists()).toBe(false);
+
+    temVoz.value = true;
+    await nextTick();
+    const barra = wrapper.find('voz-na-tela-stub');
+    expect(barra.element.parentElement).toBe(wrapper.element);
+    expect(barra.element.closest('[data-pagina]')).toBeNull();
   });
 
   // #2477: abaixo de md, o layout reserva embaixo a faixa do botão flutuante

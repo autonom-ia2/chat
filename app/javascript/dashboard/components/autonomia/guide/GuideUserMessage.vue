@@ -170,7 +170,11 @@ const soFoto = computed(
           />
         </div>
       </div>
-      <p v-if="item.texto" class="mb-0 break-words whitespace-pre-wrap">
+      <p
+        v-if="item.texto"
+        class="mb-0 break-words whitespace-pre-wrap"
+        :class="destaque ? 'text-base leading-relaxed' : ''"
+      >
         {{ item.texto }}
       </p>
     </div>

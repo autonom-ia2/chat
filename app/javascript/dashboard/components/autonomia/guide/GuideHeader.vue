@@ -1,5 +1,5 @@
 <script setup>
-import { computed, nextTick, ref } from 'vue';
+import { computed, nextTick, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import Button from 'dashboard/components-next/button/Button.vue';
 
@@ -37,9 +37,26 @@ const props = defineProps({
     type: Boolean,
     default: false,
   },
+  // #4086 — no celular, durante a conversa por voz, "Novo assunto" fica no menu.
+  novoAssuntoNoMenu: {
+    type: Boolean,
+    default: false,
+  },
+  // #4086 — na conversa por voz o campo do painel sai, e o anexo vem para o menu.
+  podeAnexar: {
+    type: Boolean,
+    default: false,
+  },
 });
 
-const emit = defineEmits(['reset', 'historico', 'feitos', 'memoria', 'close']);
+const emit = defineEmits([
+  'reset',
+  'historico',
+  'feitos',
+  'memoria',
+  'anexar',
+  'close',
+]);
 
 const { t } = useI18n();
 
@@ -57,7 +74,22 @@ const abrirMemoria = () => emit('memoria');
 const voltarAConversa = () =>
   props.vendoMemoria ? abrirMemoria() : abrirHistorico();
 
+// Com o menu aberto ele não entra nem sai: os itens mudariam de lugar embaixo do dedo.
+const assuntoNoMenu = ref(props.novoAssuntoNoMenu);
+watch([() => props.novoAssuntoNoMenu, menuAberto], () => {
+  if (!menuAberto.value) assuntoNoMenu.value = props.novoAssuntoNoMenu;
+});
+
 const itensDoMenu = computed(() => [
+  ...(props.canReset && assuntoNoMenu.value
+    ? [
+        {
+          id: 'reset',
+          rotulo: t('AUTONOMIA_GUIDE.HEADER.NEW_TOPIC'),
+          icone: 'i-lucide-square-pen',
+        },
+      ]
+    : []),
   {
     id: 'historico',
     rotulo: t('AUTONOMIA_GUIDE.HISTORY.TITLE'),
@@ -73,6 +105,16 @@ const itensDoMenu = computed(() => [
     rotulo: t('AUTONOMIA_GUIDE.MEMORY.TITLE'),
     icone: 'i-lucide-notebook-pen',
   },
+  // No fim: ele entra e sai com o menu aberto, e os outros não mudam de lugar.
+  ...(props.podeAnexar
+    ? [
+        {
+          id: 'anexar',
+          rotulo: t('AUTONOMIA_GUIDE.FILE.ATTACH'),
+          icone: 'i-lucide-paperclip',
+        },
+      ]
+    : []),
 ]);
 
 const fecharMenu = () => {
@@ -113,6 +155,8 @@ const alternarMenu = async () => {
 
 const abrirFeitos = () => emit('feitos');
 const acoes = {
+  reset: () => emit('reset'),
+  anexar: () => emit('anexar'),
   historico: abrirHistorico,
   feitos: abrirFeitos,
   memoria: abrirMemoria,
@@ -195,7 +239,7 @@ const mover = (evento, indice) => {
         </p>
       </div>
       <Button
-        v-if="canReset"
+        v-if="canReset && !assuntoNoMenu"
         data-novo-assunto
         :label="$t('AUTONOMIA_GUIDE.HEADER.NEW_TOPIC')"
         icon="i-lucide-square-pen"

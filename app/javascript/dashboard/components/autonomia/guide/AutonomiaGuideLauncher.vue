@@ -10,6 +10,7 @@ import { useTelaDeConversa } from 'dashboard/components-next/sidebar/useTelaDeCo
 import { cantoOcupadoPelaTela } from './cantoDaBolinha';
 import GuideDot from './GuideDot.vue';
 import { useAvisosDoGuia } from './useAvisosDoGuia';
+import { SITUACOES, useVozDoGuia } from './voz/useVozDoGuia';
 
 // Botão flutuante do "Guia da Plataforma", SÓ NO CELULAR (md:hidden). No computador a
 // entrada fica no pé da barra lateral (GuideSidebarEntry, #697): um botão flutuante no
@@ -44,6 +45,7 @@ watch(accountId, carregarAvisos);
 // cabeçalho (GuiaNoCabecalho).
 const telaDeConversa = useTelaDeConversa();
 const { passos } = usePassosDoGuia();
+const { estado: voz } = useVozDoGuia();
 const cantoOcupado = computed(
   () => telaDeConversa.value || cantoOcupadoPelaTela.value
 );
@@ -53,8 +55,9 @@ const showLauncher = computed(
     guiaDisponivel.value &&
     !painelAberto.value &&
     !cantoOcupado.value &&
-    // #4084: a barra do passo a passo já é a entrada do Guia.
-    !passos.value
+    // #4084: a barra do passo a passo já é a entrada do Guia; #4086: a da voz também.
+    !passos.value &&
+    voz.situacao === SITUACOES.DESLIGADA
 );
 
 const launcherRef = ref(null);

@@ -27,6 +27,9 @@
       "file": "guia.json"
     },
     {
+      "file": "guiaVoz.json"
+    },
+    {
       "file": "emailCampaignImportRecovery.json"
     },
     {
