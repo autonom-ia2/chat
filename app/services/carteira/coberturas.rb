@@ -60,13 +60,11 @@ module Carteira::Coberturas
     lidas && (lidas['pagamento'] || ({} if lidas['diferente']))
   end
 
-  # O pagamento sem o corretor, que não é resposta para o cliente. Vazio: a apólice não diz as parcelas.
-  def parcelas_de(apolice) = pagamento_de(apolice)&.except('corretor')
+  # O pagamento sem o que não é resposta para o cliente. Vazio: a apólice não diz as parcelas.
+  def parcelas_de(apolice) = pagamento_de(apolice)&.except('corretor', 'outros_segurados')
 
   # Já dá para responder deste assunto pelo PDF de agora, nem que seja para dizer que a apólice não diz?
   def pronta?(apolice, assunto)
-    return true if assunto == PDF && pdf_reconhecido?(apolice)
-
     de(apolice).present? && (assunto == COBERTURA || completa?(apolice))
   end
 
@@ -85,13 +83,25 @@ module Carteira::Coberturas
   # Não falta perguntar nada deste PDF.
   def completa?(apolice) = lidas?(apolice) && !falta_o_pagamento?(apolice)
 
-  # Já se sabe que o PDF guardado é deste seguro: a corretora conferiu, ou a leitura o reconheceu. Sem isso ele não sai para o
-  # cliente: o que foi guardado por engano pode ser de outra pessoa.
+  # O PDF guardado pode ir para o cliente: já foi lido por inteiro, é deste seguro (a corretora conferiu, ou a leitura o reconheceu) e
+  # é só dele. O arquivo único com a apólice de várias pessoas levaria os dados de uma para a outra: quem manda é a equipe.
   def pdf_reconhecido?(apolice)
-    guardado = apolice.coberturas.to_h
-    apolice.pdf.attached? && apolice.coberturas_do_pdf == apolice.pdf.blob_id && !guardado.key?('diferente') &&
-      (guardado.key?('conferido') || guardado['linhas'].present? || guardado['pagamento'].present?)
+    lidas = de(apolice).to_h
+    return false if lidas.key?('diferente') || !lidas.key?('pagamento')
+
+    lidas.values_at('conferido', 'linhas', 'pagamento').any?(&:present?) && !com_outras_pessoas?(apolice)
   end
+
+  def com_outras_pessoas?(apolice) = apolice.coberturas['pagamento']['outros_segurados'] == true || tambem_de_outra_pessoa?(apolice)
+  private_class_method :com_outras_pessoas?
+
+  # O mesmo arquivo está guardado no seguro de outro CPF ou CNPJ desta conta.
+  def tambem_de_outra_pessoa?(apolice)
+    dos_outros = Carteira::Apolice.where(account_id: apolice.account_id).where.not(dono_documento: apolice.dono_documento)
+    ActiveStorage::Attachment.joins(:blob).exists?(record_type: Carteira::Apolice.name, name: 'pdf', record_id: dos_outros.select(:id),
+                                                   active_storage_blobs: { checksum: apolice.pdf.blob.checksum })
+  end
+  private_class_method :tambem_de_outra_pessoa?
 
   # As colunas do PDF que espera a corretora conferir. aviso: o de Carteira::Coberturas::Diferenca.
   def a_conferir(arquivo, aviso)

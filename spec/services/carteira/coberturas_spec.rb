@@ -206,18 +206,32 @@ RSpec.describe Carteira::Coberturas, :aggregate_failures do
   end
 
   # Sem isso o PDF de outra pessoa, guardado por engano, iria para o cliente (#4146).
-  it 'o PDF é reconhecido quando a leitura achou algo dele ou a corretora conferiu; nunca o que espera por ela nem o trocado' do
+  it 'o PDF pode ir ao cliente quando a leitura achou algo dele ou a corretora conferiu; nunca o que espera por ela nem o trocado' do
     guardar_pdf
     reconhecido = lambda do |guardado|
       described_class.gravar(apolice, coberturas: guardado, coberturas_do_pdf: apolice.pdf.blob_id)
       described_class.pdf_reconhecido?(apolice)
     end
 
-    expect([nil, { 'linhas' => [], 'pagamento' => {} }, { 'linhas' => [], 'diferente' => { 'caso' => 'outro' } }].map(&reconhecido)).to all(be(false))
-    expect([{ 'conferido' => { 'usar' => 'cadastro' } }, { 'linhas' => [], 'pagamento' => { 'forma' => 'Pix' } },
-            { 'linhas' => [{ 'nome' => 'Vidros' }] }].map(&reconhecido)).to all(be(true))
+    vidros = { 'linhas' => [{ 'nome' => 'Vidros' }] }
+
+    expect([nil, { 'linhas' => [], 'pagamento' => {} }, { 'linhas' => [], 'diferente' => { 'caso' => 'outro' } }, vidros,
+            { 'conferido' => { 'usar' => 'cadastro' } }, { **vidros, 'pagamento' => { 'outros_segurados' => true } }].map(&reconhecido))
+      .to all(be(false))
+    expect([{ 'linhas' => [], 'pagamento' => {}, 'conferido' => { 'usar' => 'cadastro' } }, { 'linhas' => [], 'pagamento' => { 'forma' => 'Pix' } },
+            { **vidros, 'pagamento' => {} }].map(&reconhecido)).to all(be(true))
     guardar_pdf('apolice_empresarial.pdf')
     expect(described_class.pdf_reconhecido?(apolice.reload)).to be(false)
+  end
+
+  it 'o mesmo arquivo guardado no seguro de outra pessoa não vai ao cliente; no outro seguro dele, vai' do
+    outro_dele = create(:carteira_apolice, account: account, dono_documento: apolice.dono_documento)
+    [apolice, outro_dele].each { |seguro| guardar_pdf_na(seguro, conteudo: '%PDF-1') }
+    described_class.gravar(apolice, coberturas: { 'linhas' => [{ 'nome' => 'Vidros' }], 'pagamento' => {} }, coberturas_do_pdf: apolice.pdf.blob_id)
+    expect(described_class.pdf_reconhecido?(apolice)).to be(true)
+
+    guardar_pdf_na(create(:carteira_apolice, account: account, dono_documento: '40050060007'), conteudo: '%PDF-1')
+    expect(described_class.pdf_reconhecido?(apolice)).to be(false)
   end
 
   describe 'a leitura' do

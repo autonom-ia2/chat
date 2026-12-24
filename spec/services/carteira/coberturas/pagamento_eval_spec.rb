@@ -26,6 +26,7 @@ RSpec.describe Carteira::Coberturas::Pagamento, :aggregate_failures do
 
       expect(lido.except('corretor')).to be_empty if caso['pagamento'].empty?
       caso['pagamento'].each { |campo, valor| expect(lido[campo]).to eq(valor), "#{campo}: #{lido[campo].inspect}" }
+      expect(lido['outros_segurados']).to eq(caso['outros_segurados'])
       expect(lido['incompleta']).to be_nil unless Array(caso['livre']).include?('parcelas')
     end
   end

@@ -34,7 +34,8 @@ class Carteira::SegurosParaOAgente
   LENDO = 'a caminho: você responde daqui a pouco, numa outra mensagem'.freeze
   SEM_PARCELAS = 'a apólice não diz aqui: passe a pergunta para a equipe'.freeze
   PARCELAS_A_LER = 'ainda não lido: se ele perguntou disso, consulte de novo com `parcela` true'.freeze
-  PDF_DE_QUAL = 'ele tem mais de um seguro: pergunte de qual é a apólice e, com a resposta, consulte de novo com o número do `seguro`'.freeze
+  PDF_DE_QUAL = 'ele tem mais de um seguro. Se ele já disse qual, ou pediu todas, consulte de novo com o número do `seguro`, uma vez para ' \
+                'cada um; se não disse, pergunte de qual é a apólice'.freeze
   PDF_LENDO = 'a caminho: o PDF chega daqui a pouco, noutra mensagem sua. Diga que já manda'.freeze
   PDF_COM_A_EQUIPE = 'o PDF não sai por aqui: diga que a equipe já manda e passe para ela, com o pedido dele'.freeze
   HA_MAIS_COBERTURAS = 'esta lista pode estar incompleta: o que não está aqui, diga que não conseguiu confirmar e passe para a equipe'.freeze

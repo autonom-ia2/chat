@@ -47,7 +47,12 @@ class Autonomia::Agents::Operate::CoberturaLidaJob < ApplicationJob
 
   def assunto = @pedido['assunto'] || Carteira::Coberturas::COBERTURA
 
-  def lida? = @apolice.present? && Carteira::Coberturas.serve?(@apolice, assunto)
+  # A apólice responde. O PDF, só se ele ainda pode sair para quem está nesta conversa: senão, o agente diria que ele foi.
+  def lida?
+    return false unless @apolice.present? && Carteira::Coberturas.serve?(@apolice, assunto)
+
+    assunto != Carteira::Coberturas::PDF || Autonomia::Agents::Tools::Native::SegurosDoCliente::EntregaDaApolice.pode_sair?(@apolice, @conversa)
+  end
 
   def lendo?
     @apolice.present? && @apolice.pdf.attached? && !Carteira::Coberturas.pronta?(@apolice, assunto) && !Carteira::Coberturas.desistiu?(@apolice)

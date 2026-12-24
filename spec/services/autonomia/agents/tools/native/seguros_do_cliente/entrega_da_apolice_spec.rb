@@ -15,7 +15,8 @@ RSpec.describe Autonomia::Agents::Tools::Native::SegurosDoCliente::EntregaDaApol
 
   def com_pdf(uma)
     guardar_pdf_na(uma)
-    uma.update!(coberturas: { 'linhas' => [{ 'nome' => 'Vidros', 'contratada' => true }] }, coberturas_do_pdf: uma.pdf.blob_id)
+    uma.update!(coberturas: { 'linhas' => [{ 'nome' => 'Vidros', 'contratada' => true }], 'pagamento' => {} },
+                coberturas_do_pdf: uma.pdf.blob_id)
     uma
   end
 

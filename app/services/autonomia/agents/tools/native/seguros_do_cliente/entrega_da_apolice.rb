@@ -26,6 +26,14 @@ class Autonomia::Agents::Tools::Native::SegurosDoCliente::EntregaDaApolice
 
     def cartao?(cartao) = cartao.to_h['tipo'] == TIPO_DO_CARTAO
 
+    # O PDF deste seguro já vai nesta resposta.
+    def marcada?(delivery, apolice)
+      delivery.cartoes.any? { |cartao| cartao?(cartao) && partes(cartao).first(2) == partes(cartao(apolice)).first(2) }
+    end
+
+    # Neste momento, o PDF pode ir para quem está nesta conversa.
+    def pode_sair?(apolice, conversation) = motivo_para_nao_postar(cartao(apolice, de_novo: true), conversation).nil?
+
     # O seguro do cartão, só da conta da conversa. O nome é o do contrato das entregas `antes`.
     def cotacao_do(cartao, conversation)
       Carteira::Apolice.find_by(id: partes(cartao).first.to_i, account_id: conversation.account_id)

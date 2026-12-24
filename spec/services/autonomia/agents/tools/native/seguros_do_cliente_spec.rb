@@ -251,7 +251,7 @@ RSpec.describe Autonomia::Agents::Tools::Native::SegurosDoCliente, :aggregate_fa
                                         'posicao' => 'antes')
         expect(resposta['pdf']).to include('vai agora')
 
-        expect(turno(entrega: entrega, pdf: 'mandar').first.size).to eq(1)
+        %w[mandar mandar_de_novo].each { |pedido| expect(turno(entrega: entrega, pdf: pedido).first.size).to eq(1) }
         expect(turno.first).to be_empty
       end
 

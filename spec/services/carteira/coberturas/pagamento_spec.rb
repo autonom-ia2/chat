@@ -14,7 +14,7 @@ RSpec.describe Carteira::Coberturas::Pagamento, :aggregate_failures do
 
   def ler(texto, *parcelas, **resto)
     vazia = { numero: nil, fim_vigencia: nil, endosso: false, quantidade: nil, valor_de_cada_centavos: nil, trecho: nil, pagina: nil, forma: nil,
-              corretor_nome: nil, corretor_susep: nil }
+              corretor_nome: nil, corretor_susep: nil, outros_segurados: false }
     allow(cliente).to receive(:create).and_return({ text: { **vazia, parcelas: parcelas, **resto }.to_json, usage: {} })
     pagina = Carteira::Leitor::Paginas::Pagina.new(numero: 1, texto: texto)
     described_class.new(account: account, cliente: cliente).call([pagina])['pagamento']
@@ -82,6 +82,10 @@ RSpec.describe Carteira::Coberturas::Pagamento, :aggregate_failures do
                                                                                                              corretor_nome: 'Corretora Amostra')
 
     expect(lido).to eq('corretor' => { 'nome' => 'Corretora Amostra' })
+  end
+
+  it 'o arquivo com a apólice de mais de um segurado fica marcado' do
+    expect(ler('Apólice de Marina. Apólice de João.', outros_segurados: true)).to eq('outros_segurados' => true)
   end
 
   it 'a apólice sem nada disso volta vazia, e a leitura aparece na Gestão IA como Carteira de seguros' do

@@ -92,19 +92,29 @@ RSpec.describe Autonomia::Agents::Operate::CoberturaLidaJob, :aggregate_failures
       expect(conversa.reload.bot_handoff_waiting?).to be(true)
     end
 
-    it 'o PDF sai marcado antes da fala assim que se sabe que é dele, e a cobertura e a parcela têm a volta delas' do
-      cartoes = []
-      resposta = Autonomia::Agents::AnswerResult.new(reply: 'Aqui está.', confidence: 0.9, handoff: { should: false })
-      allow(Autonomia::Agents::Answerer).to receive(:new) do |**opcoes|
-        cartoes << opcoes[:delivery].cartoes
-        instance_double(Autonomia::Agents::Answerer, answer: resposta)
-      end
-      lida!
-      rodar(assunto: 'pdf')
-      rodar
+    it 'o PDF sai antes da fala, uma vez, para quem é reconhecido' do
+      dele = instance_double(Carteira::ClienteDoNumero, seguros: Carteira::Apolice.where(id: apolice.id))
+      allow(Carteira::ClienteDoNumero).to receive(:new).and_return(dele)
+      allow(Autonomia::Agents::Operate::CartoesAntesDaFala).to receive(:pausar)
+      a_ia_responde('Aqui está.')
+      com_pagamento!({})
+      2.times { rodar(assunto: 'pdf') }
 
-      expect(cartoes).to match([[include('tipo' => 'apolice_do_cliente', 'chave' => "#{apolice.id}:#{apolice.pdf.blob_id}")], []])
+      expect(notas.sole).to include('vai junto com esta resposta')
+      arquivo, fala = conversa.messages.reload.where(sender_type: 'AgentBot').order(:id).to_a
+      expect(arquivo.attachments.sole.file.blob).to eq(apolice.pdf.blob)
+      expect(fala.content).to eq('Aqui está.')
       expect(falas.size).to eq(2)
+    end
+
+    it 'o PDF que não pode mais sair para esta conversa não é prometido: a equipe manda' do
+      account.disable_features!('agente_so_informa')
+      com_pagamento!({})
+      rodar(assunto: 'pdf')
+
+      expect(notas.sole).to include('precisa da equipe')
+      expect(falas.size).to eq(1)
+      expect(conversa.reload.bot_handoff_waiting?).to be(true)
     end
 
     it 'com um atendente na conversa, a nota diz o que o cliente espera' do

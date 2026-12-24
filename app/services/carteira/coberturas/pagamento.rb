@@ -39,6 +39,7 @@ class Carteira::Coberturas::Pagamento < Carteira::Coberturas::Pergunta
     pagina: o "numero" da página desse trecho. Sem trecho: null.
     forma: a forma de pagamento como está escrita, só o meio ("Cartão de crédito", "Débito em conta", "Boleto", "Pix"). Nunca copie número de cartão, agência ou conta. Sem ela escrita: null.
     corretor_nome: o nome do corretor ou da corretora de seguros desta apólice, como está escrito. Sem ele: null.
+    outros_segurados: true quando as páginas trazem a apólice de mais de um segurado, cada um com o seu contrato. Condutor, cônjuge, dependente, beneficiário, funcionário coberto e corretor não contam: é false.
     corretor_susep: o código ou registro SUSEP desse corretor, como está escrito. Não é o da seguradora nem o número do processo do produto. Sem ele: null.
 
     Regras:
@@ -54,19 +55,20 @@ class Carteira::Coberturas::Pagamento < Carteira::Coberturas::Pergunta
   CAMPOS = { 'numero' => TEXTO, 'fim_vigencia' => TEXTO, 'endosso' => { type: 'boolean' },
              'parcelas' => { type: 'array', items: { type: 'object', additionalProperties: false, required: PARCELA.keys, properties: PARCELA } },
              'quantidade' => INTEIRO, 'valor_de_cada_centavos' => INTEIRO, 'trecho' => TEXTO, 'pagina' => INTEIRO, 'forma' => TEXTO,
-             'corretor_nome' => TEXTO, 'corretor_susep' => TEXTO }.freeze
+             'corretor_nome' => TEXTO, 'corretor_susep' => TEXTO, 'outros_segurados' => { type: 'boolean' } }.freeze
   SCHEMA = { name: FEATURE, schema: { type: 'object', additionalProperties: false, required: CAMPOS.keys, properties: CAMPOS } }.freeze
 
   # paginas: as de Carteira::Leitor::Paginas#escolhidas. -> { 'pagamento' => { 'parcelas' => [{ 'vencimento', 'valor_centavos' }],
-  # 'quantidade', 'valor_de_cada_centavos', 'forma', 'corretor' => { 'nome', 'susep' }, 'incompleta' => true }, 'numero',
-  # 'fim_vigencia' }, sem as chaves vazias. O endosso fica sem as parcelas: as dele são só do que mudou. Levanta o mesmo que
-  # Carteira::Coberturas::Perguntar.
+  # 'quantidade', 'valor_de_cada_centavos', 'forma', 'corretor' => { 'nome', 'susep' }, 'incompleta' => true,
+  # 'outros_segurados' => true }, 'numero', 'fim_vigencia' }, sem as chaves vazias. O endosso fica sem as parcelas: as dele são só
+  # do que mudou. Levanta o mesmo que Carteira::Coberturas::Perguntar.
   def call(paginas, documento: nil)
     resposta = resposta_do_modelo(paginas, documento)
     @ancoras = ancoras_de(paginas)
     @todas = Carteira::Leitor::Ancora.new(paginas)
-    pagamento = { **(resposta['endosso'] ? {} : das_parcelas(resposta)), 'corretor' => corretor(resposta) }.compact_blank
-    { 'pagamento' => pagamento, **resposta.slice('numero', 'fim_vigencia').compact }
+    parcelas = resposta['endosso'] ? {} : das_parcelas(resposta)
+    mais = { 'corretor' => corretor(resposta), 'outros_segurados' => resposta['outros_segurados'] == true }
+    { 'pagamento' => parcelas.merge(mais).compact_blank, **resposta.slice('numero', 'fim_vigencia').compact }
   end
 
   private

@@ -175,7 +175,8 @@
    ],
    "quantidade": 2,
    "forma": "Boleto"
-  }
+  },
+  "outros_segurados": true
  },
  {
   "caso": "não diz nada do pagamento",
@@ -187,5 +188,20 @@
    ]
   ],
   "pagamento": {}
+ },
+ {
+  "caso": "condutor, cônjuge e beneficiário não são outro segurado",
+  "documento": "10020030088",
+  "paginas": [
+   [
+    1,
+    "Segurado: Joao Exemplo CPF 100.200.300-88 Condutor principal: Ana Exemplo CPF 400.500.600-07 Beneficiário: Banco Exemplo CNPJ 11.222.333/0001-81 Prêmio em 2x de R$ 450,00 no Boleto"
+   ]
+  ],
+  "pagamento": {
+   "quantidade": 2,
+   "valor_de_cada_centavos": 45000,
+   "forma": "Boleto"
+  }
  }
 ]

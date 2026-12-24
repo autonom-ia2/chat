@@ -195,7 +195,7 @@ class Autonomia::Agents::Tools::Native::SegurosDoCliente < Autonomia::Agents::To
     de_novo = params['pdf'] == MANDAR_DE_NOVO
     return PDF_JA_FOI if !de_novo && EntregaDaApolice.enviada_ha_pouco?(conversa, apolice)
 
-    delivery.marcar_cartao(EntregaDaApolice.cartao(apolice, de_novo: de_novo))
+    delivery.marcar_cartao(EntregaDaApolice.cartao(apolice, de_novo: de_novo)) unless EntregaDaApolice.marcada?(delivery, apolice)
     ja_lida(apolice, LEITURAS::PDF)
     bem = ::Carteira::BemSemPlaca.new(apolice).texto
     format(PDF_VAI_JUNTO, bem: (" (#{bem})" if bem))
