@@ -113,12 +113,31 @@ RSpec.describe Carteira::CorteDoHistorico, :aggregate_failures do
       contato.update!(custom_attributes: { 'waha_whatsapp_chat_id' => '5511987654321@c.us', 'waha_whatsapp_jid' => '5511987654321@c.us' })
       Waha::ContactChatId.store!(contato, '900@lid')
       travel 1.minute
-      consultar
+      allow(Waha::Ligacoes::LinhaDoHibrido).to receive(:telefone).with(inbox, '900@lid').and_return('5511900000099')
+      create(:carteira_apolice, account: account, dono_documento: '40050060007', numero: 'EX-000222', numero_chave: 'EX000222')
+      Carteira::Confirmacao.create!(account: account, contact_inbox: conversa.contact_inbox, documento: '40050060007', numero: '5511900000099',
+                                    confirmada_em: Time.current, usada_em: Time.current)
+      expect(consultar).to eq('seguros')
       disse('do segundo')
       travel 1.minute
       Waha::ContactChatId.store!(contato.reload, '5511987654321@c.us')
 
       expect(lidas).to be_empty
+    end
+
+    it 'a ficha que passa a outra pessoa enquanto o WhatsApp diz de quem é o código continua lembrando o número da primeira' do
+      Waha::ContactChatId.store!(contato, '5511987654321@c.us')
+      conversa
+      travel 1.minute
+      Waha::ContactChatId.store!(contato, '123@lid')
+      allow(Waha::Ligacoes::LinhaDoHibrido).to receive(:telefone).with(inbox, '123@lid') do
+        travel 1.minute
+        Waha::ContactChatId.store!(Contact.find(contato.id), '900@lid')
+        '5511987654321'
+      end
+      consultar
+
+      expect(contato.reload.additional_attributes[Carteira::NumeroDaConversa::DE_ANTES]).to include('5511987654321@c.us')
     end
 
     it 'o telefone corrigido, com o mesmo WhatsApp de volta, é uma troca só' do

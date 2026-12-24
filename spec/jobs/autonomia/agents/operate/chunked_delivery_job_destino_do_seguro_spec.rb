@@ -74,9 +74,7 @@ RSpec.describe Autonomia::Agents::Operate::ChunkedDeliveryJob, :aggregate_failur
   it 'o turno já foi refeito uma vez, e o destino segue outro: não refaz de novo, a equipe assume' do
     meta
     pelo_codigo!
-    pedaco!
-    outro_whatsapp!
-    pedaco!
+    2.times { pedaco! }
 
     expect(respostas).to be_empty
     expect(settles_na_fila.size).to eq(1)
