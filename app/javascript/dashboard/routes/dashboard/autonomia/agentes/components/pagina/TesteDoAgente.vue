@@ -9,6 +9,7 @@ import RespostasRapidas from '../RespostasRapidas.vue';
 import CompositorAA from '../CompositorAA.vue';
 import AprenderComArquivo from './AprenderComArquivo.vue';
 import { AVISO_TESTE } from '../../composables/useTesteDoAgente';
+import { faixaDoExemplo } from '../../utils/seguroDoCliente';
 import {
   MODELO_GARANTIA,
   MODELO_JUSTOS,
@@ -39,6 +40,8 @@ const props = defineProps({
   // #4005 — as perguntas que o Construtor escreveu para ESTE agente (starter_questions, já filtradas por
   // `perguntasDoAgente`): vêm antes das do tipo, que são neutras e iguais para todo negócio.
   perguntasDoAgente: { type: Array, default: () => [] },
+  // #4066 — o agente responde sobre o seguro do cliente, e no teste o seguro é de exemplo.
+  seguroDeExemplo: { type: Boolean, default: false },
 });
 
 const emit = defineEmits(['errado', 'verSabe']);
@@ -106,6 +109,11 @@ const perguntasProntas = computed(() => {
 });
 
 const mensagens = computed(() => props.teste.mensagens.value);
+const mensagensNaTela = computed(() =>
+  props.seguroDeExemplo && mensagens.value.length
+    ? [faixaDoExemplo(t), ...mensagens.value]
+    : mensagens.value
+);
 const digitando = computed(() => props.teste.digitando.value);
 const aviso = computed(() => props.teste.aviso.value);
 const ultima = computed(() => props.teste.ultima.value);
@@ -185,7 +193,7 @@ defineExpose({ focar });
       {{ t('AGENTS.JORNADA.PAGINA.TESTE.ATUALIZADO') }}
     </p>
     <CelularConversa
-      :mensagens="mensagens"
+      :mensagens="mensagensNaTela"
       :digitando="digitando"
       :nome="nomeNoCelular"
       :estado="

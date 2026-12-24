@@ -6,7 +6,7 @@
 # Cenário novo é dado (uma vigia nova), nunca código.
 #
 # A leitura sai com a permissão de quem criou a vigia, sempre um administrador. Quem deixa de ser
-# administrador tem as vigias pausadas no pulso seguinte (`Pulso`).
+# administrador passa as vigias a outro administrador no pulso seguinte (`Pulso`).
 #
 # O formato de `leitura`, `gatilho` e `para_quem` mora nos esquemas abaixo: o Guia lê esses esquemas
 # no `formato_da_acao` de `POST autonomia/vigias` e confere o corpo antes de gravar.
@@ -22,6 +22,20 @@ class Autonomia::Guide::Vigia < ApplicationRecord
   # A média acompanha a última semana de medições (a cada 15 min).
   AMOSTRAS_NA_MEDIA = 7 * 24 * 4
   JANELA_PADRAO_HORAS = 24
+
+  # Quanto a vigia sem dono espera uma leitura que falha, antes de ser desligada (#4081). Conta só o tempo tentando: depois
+  # de um intervalo sem tentativa (silenciada, conta parada), começa de novo.
+  ESPERA_POR_DONO = 1.day
+  INTERVALO_SEM_TENTAR = 6.hours
+  SEM_DONO = 'sem_dono'.freeze
+
+  SEM_NUMERO = 'não traz o número pedido; confira a rota, os parâmetros e o campo'.freeze
+
+  # A leitura da vigia não trouxe o número dela. `SemAcesso`: a pessoa não abre o item que a vigia acompanha (a tarefa de
+  # outra, por exemplo). Leitura sem item não entra: recurso desligado na conta também dá 404, e pode voltar.
+  class SemMedida < StandardError; end
+  SemAcesso = Class.new(SemMedida)
+  CODIGOS_SEM_ACESSO = %w[401 403 404].freeze
 
   ESCALAR = { 'type' => %w[string integer number boolean null] }.freeze
 
@@ -86,12 +100,60 @@ class Autonomia::Guide::Vigia < ApplicationRecord
   scope :da_conta, ->(account) { where(account: account) }
   scope :medindo, -> { where(ativa: true).where('silenciada_ate IS NULL OR silenciada_ate <= ?', Time.current) }
 
+  # A vigia padrão "Conexão caída" como nós a plantamos (#4130): cada canal avisa por si, com o nome da caixa
+  # (`ConexaoCaida`). A que a pessoa pediu ou mudou continua medida pelo `Pulso`, do jeito dela.
+  def da_conexao?
+    padrao = ::Autonomia::Guide::VigiasPadrao.da_conexao
+    origem == 'padrao' && leitura == padrao['leitura'] && gatilho == padrao['gatilho']
+  end
+
   def medida = leitura.fetch('medida', {})
   def janela_horas = gatilho.fetch('janela_horas', JANELA_PADRAO_HORAS)
 
   # A janela em que um momento cai: a mesma vigia avisa no máximo uma vez por janela.
   def janela(momento = Time.current)
     (momento.to_i / janela_horas.hours.to_i).to_s
+  end
+
+  # O número da vigia agora (`Medida::Resultado`), com a permissão de quem a criou. Levanta `SemMedida` quando não sai um.
+  def medir_agora
+    ::Autonomia::Guide::Medida.new(medida).de(ler_agora) || raise(SemMedida, 'sem a medida')
+  end
+
+  # Antes de gravar (#4081): vigia de um campo que não existe ficaria ligada e calada para sempre, e a pessoa contando com
+  # ela. O número que ainda não apareceu não impede.
+  def medivel?
+    raise SemMedida, 'sem o campo' unless ::Autonomia::Guide::Medida.new(medida).cabe_em?(ler_agora)
+
+    true
+  rescue SemMedida
+    errors.add(:leitura, SEM_NUMERO)
+    false
+  end
+
+  # Este administrador abre o que a vigia acompanha? `:sim`, `:nao` ou `:falhou`, quando a leitura não respondeu e ainda não
+  # dá para saber. Só o item pode ser de uma pessoa só; o resto da conta todo administrador lê.
+  def aberta_por(user)
+    return :sim unless de_um_item?
+
+    ler_agora(user)
+    :sim
+  rescue SemAcesso
+    :nao
+  rescue SemMedida
+    :falhou
+  end
+
+  def esperou_demais_por_dono?(agora = Time.current)
+    falhando_desde(agora) <= agora - ESPERA_POR_DONO
+  end
+
+  # Os ids de quem recebe o aviso. Quando ninguém da `para_quem` é mais administrador, recebe o dono: sem isso, a vigia
+  # mediria sem avisar ninguém.
+  def quem_recebe(administradores)
+    return administradores if para_quem.empty?
+
+    (para_quem & administradores).presence || [criado_por_id]
   end
 
   def media = linha_de_base['media']&.to_f
@@ -131,8 +193,18 @@ class Autonomia::Guide::Vigia < ApplicationRecord
     update_columns(ultima_janela: janela(agora))
   end
 
-  def pausar!(agora = Time.current)
-    update_columns(ativa: false, updated_at: agora)
+  def passar_para!(user_id, agora = Time.current)
+    update_columns(criado_por_id: user_id, linha_de_base: linha_de_base.except(SEM_DONO), updated_at: agora)
+  end
+
+  def desligar!(agora = Time.current)
+    update_columns(ativa: false, linha_de_base: linha_de_base.except(SEM_DONO), updated_at: agora)
+  end
+
+  # A leitura falhou na hora da troca: fica para o próximo pulso.
+  def esperar_dono!(agora = Time.current)
+    falhas = { 'desde' => falhando_desde(agora).iso8601, 'ultima' => agora.iso8601 }
+    update_columns(linha_de_base: linha_de_base.merge(SEM_DONO => falhas))
   end
   # rubocop:enable Rails/SkipsModelValidations
 
@@ -143,6 +215,23 @@ class Autonomia::Guide::Vigia < ApplicationRecord
   end
 
   private
+
+  def de_um_item? = leitura['rota'].include?(':')
+
+  def falhando_desde(agora)
+    desde, ultima = linha_de_base.fetch(SEM_DONO, {}).values_at('desde', 'ultima').compact.map { |hora| Time.zone.parse(hora) }
+    ultima && ultima >= agora - INTERVALO_SEM_TENTAR ? desde : agora
+  end
+
+  def ler_agora(user = criado_por)
+    resposta = ::Autonomia::Guide::Consulta.new(account: account, user: user).ler_cru(leitura['rota'], leitura['parametros'] || {})
+    raise SemAcesso, "http=#{resposta.codigo}" if de_um_item? && CODIGOS_SEM_ACESSO.include?(resposta.codigo.to_s)
+    raise SemMedida, "http=#{resposta.codigo}" unless resposta.codigo.to_s == '200'
+
+    JSON.parse(resposta.corpo)
+  rescue ::Autonomia::Guide::Consulta::Recusada, JSON::ParserError => e
+    raise SemMedida, e.class.name
+  end
 
   # A leitura tem de ser uma das que o Guia faz na conta (`ler_da_conta`), com parâmetros que ela lê:
   # parâmetro inventado seria ignorado, e a vigia mediria outra coisa sem avisar (#942).

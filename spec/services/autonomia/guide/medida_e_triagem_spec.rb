@@ -34,6 +34,26 @@ RSpec.describe 'Guia: medida e triagem do aviso' do
       expect(medir({ 'tipo' => 'valor', 'campo' => 'meta.nao_tem' })).to be_nil
       expect(medir({ 'tipo' => 'contagem' }, { 'meta' => {} })).to be_nil
     end
+
+    # #4081: zero no lugar do número que ainda não apareceu faria o "abaixo de" avisar à toa.
+    it 'itens sem o número ainda não medem; lista vazia é zero', :aggregate_failures do
+      %w[soma maior].each do |tipo|
+        medida = { 'tipo' => tipo, 'campo' => 'nota' }
+        expect(medir(medida, [{ 'id' => 1, 'nota' => nil }])).to be_nil
+        expect(medir(medida, [{ 'id' => 1, 'nota' => nil }, { 'id' => 2, 'nota' => 4 }]).valor).to eq(4)
+        expect(medir(medida, []).valor).to eq(0)
+      end
+    end
+
+    it 'o campo vazio cabe na leitura; o que não existe ou não é número, não', :aggregate_failures do
+      dados = { 'media' => nil, 'ia' => nil, 'nome' => 'Bia', 'itens' => [{ 'id' => 1 }, { 'id' => 2, 'nota' => nil }] }
+      cabe = ->(tipo, campo, corpo_lido = dados) { described_class.new({ 'tipo' => tipo, 'campo' => campo }).cabe_em?(corpo_lido) }
+
+      expect([cabe['valor', 'media'], cabe['valor', 'ia.custo'], cabe['soma', 'nota'], cabe['maior', 'nota', []]]).to all(be(true))
+      expect([cabe['valor', 'medio'], cabe['valor', 'nome'], cabe['valor', 'media', nil], cabe['soma', 'notas'],
+              cabe['soma', 'nota', { 'meta' => 1 }]]).to all(be(false))
+      expect([cabe['contagem', nil], cabe['contagem', nil, { 'meta' => 1 }]]).to eq([true, false])
+    end
   end
 
   describe Autonomia::Guide::Triagem do

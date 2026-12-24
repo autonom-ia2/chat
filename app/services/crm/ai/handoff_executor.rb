@@ -115,7 +115,9 @@ module Crm
         registrar('pedido', motivo: "avaliacao_#{@avaliacao || '-'}")
       end
 
+      # Quem quer comprar no Direct segue com a atendente (#4010), com ou sem a Fase 2 e com qualquer leitura do modelo.
       def agente_nosso_segura?
+        return true if Crm::MetaAds::ComentariosIa::Venda::Ativa.segura?(@conversation)
         return false if dono_ativo.nil?
         return true unless promessa_a_cumprir? || depois_da_fala_do_agente?
 

@@ -98,12 +98,28 @@ class WhatsappHybrid::Connection < ApplicationRecord
     routable_when_connected? && status == 'connected'
   end
 
-  # Estava em uso pelo roteador (só essas quedas viram aviso ao administrador). Pausada não é queda.
+  # Em uso pelo roteador quando conectada.
   def routable_when_connected?
     !paused? && routing_enabled && risk_accepted? && same_number?
   end
 
+  # O que a caixa perde quando o celular desconecta (#4130): nil quando ela atende pelo oficial e não usa o celular para nada, e
+  # aí não há o que avisar. Pausada não é queda. Com o oficial também sem acesso, a caixa parou de verdade.
+  def o_que_para_sem_o_celular
+    return if paused?
+
+    usos = [('respostas' if responde_pelo_celular?), ('ligacoes' if atende_ligacoes?)].compact
+    return if usos.empty?
+
+    inbox.channel.reauthorization_required? ? 'sem_oficial' : usos.join('_e_')
+  end
+
   private
+
+  # Com todas as origens desmarcadas, o roteador não manda nada pelo celular (`Router#web_allowed_for?`).
+  def responde_pelo_celular?
+    routable_when_connected? && WhatsappHybrid::Config.routing_enabled? && (ORIGINS - disabled_origins).any?
+  end
 
   def assign_public_id
     self.public_id ||= SecureRandom.uuid

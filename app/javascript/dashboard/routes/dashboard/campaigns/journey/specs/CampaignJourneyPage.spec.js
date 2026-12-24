@@ -158,6 +158,40 @@ describe('Campanha page (PRD §6.1, M1–M2)', () => {
     wrapper.unmount();
   });
 
+  // #4084: ler os passos do Guia não fecha o formulário nem apaga o que foi digitado.
+  it.each([
+    [
+      'tocar no Guia mantém',
+      '<div data-guia-na-tela><b id="alvo" /></div>',
+      true,
+    ],
+    ['tocar fora fecha', '<b id="alvo" />', false],
+  ])('campanha sendo criada: %s', async (_, html, continua) => {
+    const fora = document.createElement('div');
+    fora.innerHTML = html;
+    document.body.appendChild(fora);
+    const { wrapper } = mountPage({
+      inboxes: [{ channel_type: 'Channel::Sms' }],
+    });
+    await flushPromises();
+    await wrapper.find('[data-test="new-campaign"]').trigger('click');
+    await wrapper.find('[data-channel="sms"]').trigger('click');
+    await flushPromises();
+
+    ['pointerdown', 'click'].forEach(tipo =>
+      document
+        .querySelector('#alvo')
+        .dispatchEvent(new MouseEvent(tipo, { bubbles: true, composed: true }))
+    );
+    await flushPromises();
+
+    expect(wrapper.findComponent({ name: 'SMSCampaignDialog' }).exists()).toBe(
+      continua
+    );
+    wrapper.unmount();
+    fora.remove();
+  });
+
   it('channel filter chips list connected channels without campaigns too', async () => {
     const { wrapper } = mountPage({
       inboxes: [{ channel_type: 'Channel::WebWidget' }],

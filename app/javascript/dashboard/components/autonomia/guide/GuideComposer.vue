@@ -373,6 +373,32 @@ onMounted(() => {
       </li>
     </ul>
 
+    <!-- Os recados ficam acima do campo: quando somem, o campo não sai do lugar
+         na hora em que a pessoa vai tocar (#4084). -->
+    <p
+      v-if="voz === 'esperando'"
+      class="mt-0 mb-1 text-sm text-n-slate-11"
+      role="status"
+    >
+      {{ textoDeEspera || $t('AUTONOMIA_GUIDE.VOICE.WAITING') }}
+    </p>
+    <p v-if="algumSubindo" class="mt-0 mb-1 text-sm text-n-slate-11">
+      {{ $t('AUTONOMIA_GUIDE.FILE.WAIT') }}
+    </p>
+    <!-- Aviso, não só o campo travado: quem digita rápido não repara na
+         opacidade e ficava sem nenhum sinal de que a pergunta não saiu.
+         Com o campo aberto, quem diz é o próprio campo (#4083). -->
+    <p
+      v-if="isBusy"
+      :class="escreveNoMeio ? 'sr-only' : 'mt-0 mb-1 text-sm text-n-slate-11'"
+    >
+      {{
+        escreveNoMeio
+          ? $t('AUTONOMIA_GUIDE.WRITE_WHILE_WORKING')
+          : $t('AUTONOMIA_GUIDE.SENDING')
+      }}
+    </p>
+
     <!-- Gravando: a barra toma o lugar do campo, como no WhatsApp. -->
     <div
       v-if="gravando"
@@ -496,30 +522,6 @@ onMounted(() => {
       <template v-else-if="anuncio === 'enviada'">
         {{ $t('AUTONOMIA_GUIDE.VOICE.SENT') }}
       </template>
-    </p>
-    <p
-      v-if="voz === 'esperando'"
-      class="mt-1 mb-0 text-sm text-n-slate-11"
-      role="status"
-    >
-      {{ textoDeEspera || $t('AUTONOMIA_GUIDE.VOICE.WAITING') }}
-    </p>
-    <p v-if="algumSubindo" class="mt-1 mb-0 text-sm text-n-slate-11">
-      {{ $t('AUTONOMIA_GUIDE.FILE.WAIT') }}
-    </p>
-    <!-- Aviso, não só o campo travado: quem digita rápido não repara na
-         opacidade e ficava sem nenhum sinal de que a pergunta não saiu.
-         Com o campo aberto, quem diz é o próprio campo (#4083): uma frase aqui
-         embaixo o faria descer quando a resposta chega. -->
-    <p
-      v-if="isBusy"
-      :class="escreveNoMeio ? 'sr-only' : 'mt-1 mb-0 text-sm text-n-slate-11'"
-    >
-      {{
-        escreveNoMeio
-          ? $t('AUTONOMIA_GUIDE.WRITE_WHILE_WORKING')
-          : $t('AUTONOMIA_GUIDE.SENDING')
-      }}
     </p>
   </div>
 </template>

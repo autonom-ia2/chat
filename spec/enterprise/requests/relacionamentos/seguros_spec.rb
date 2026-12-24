@@ -88,7 +88,7 @@ RSpec.describe 'Carteira de seguros: funções e empresa', type: :request do
 
     # #4066
     it 'do PDF diferente do cadastro, quem só vê não fica sabendo nem resolve; quem edita, sim' do
-      allow(Carteira::Coberturas).to receive(:liberada?).and_return(true)
+      allow(Carteira::Coberturas).to receive_messages(liberada?: true, confere?: true)
       aviso = { 'caso' => 'igual', 'numero' => 'EX-000999', 'segurado' => 'Marina Exemplo' }
       Carteira::Coberturas.gravar(seguro, **Carteira::Coberturas.a_conferir(seguro.pdf.blob_id, aviso))
       versao = Carteira::Pdf::Conferencia.versao(seguro, aviso)

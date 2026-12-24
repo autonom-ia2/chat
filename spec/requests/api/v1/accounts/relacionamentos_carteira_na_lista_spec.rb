@@ -94,6 +94,39 @@ RSpec.describe 'Carteira de seguros na lista de pessoas', type: :request do
     end
   end
 
+  # #4144 — cada oportunidade da aba Seguros é um grupo pronto da lista, com o mesmo número nos dois lugares.
+  describe 'as oportunidades' do
+    before { criar_apolice(carla, numero: 'EX-009999', tipo: 'auto', fim_vigencia: hoje + 90) }
+
+    it 'o resumo dos seguros diz quantas pessoas há em cada uma, e o grupo abre a lista delas' do
+      ler('seguros/resumo')
+      expect(response.parsed_body['oportunidades']).to eq([{ 'id' => 'auto_sem_residencial', 'pessoas' => 2 },
+                                                           { 'id' => 'residencial_sem_auto', 'pessoas' => 1 }])
+
+      expect(nomes(grupo: 'auto_sem_residencial')).to contain_exactly('Marina Exemplo', 'Carla Sem Seguro')
+      expect(response.parsed_body['total']).to eq(2)
+      expect(nomes(grupo: 'auto_sem_residencial', busca: 'marina')).to eq(['Marina Exemplo'])
+      ler('pessoas/todas', grupo: 'residencial_sem_auto')
+      expect(response.parsed_body['itens'].pluck('name')).to eq(['Bruno Exemplo'])
+    end
+
+    it 'não entram nas contagens dos grupos: a lista só as conhece quando a tela pede' do
+      ler('pessoas/contagens')
+      expect(response.parsed_body.keys & Carteira::Oportunidades::GRUPOS.keys).to be_empty
+    end
+
+    it 'na conta sem a carteira, o grupo não existe' do
+      sem_a_carteira!(account)
+      ler('pessoas', grupo: 'auto_sem_residencial')
+      expect(response).to have_http_status(:unprocessable_entity)
+    end
+
+    it 'quem não está na conta não lê' do
+      ler('pessoas', quem: create(:user, account: create(:account), role: :administrator), grupo: 'auto_sem_residencial')
+      expect(response).to have_http_status(:unauthorized)
+    end
+  end
+
   describe 'GET pessoas, na conta sem a carteira' do
     before { sem_a_carteira!(account) }
 

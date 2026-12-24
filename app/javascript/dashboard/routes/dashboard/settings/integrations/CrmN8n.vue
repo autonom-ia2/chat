@@ -117,6 +117,7 @@ onMounted(() => {
                 blue
                 faded
                 sm
+                data-guia="crm-n8n-token"
                 :label="$t('INTEGRATION_SETTINGS.CRM_N8N.SETUP.TOKENS_CTA')"
               />
             </router-link>

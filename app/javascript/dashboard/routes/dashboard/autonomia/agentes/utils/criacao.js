@@ -11,12 +11,22 @@ const SEM_CANAL_PEDIDO = 'nenhum';
 // vira "Escolher canal": a pessoa escolhe no Comece. Caixa ocupada ou com outro sistema nunca é
 // sugerida. Se o dono pediu um canal (#2490), só caixas desse canal (`canal` da caixa, que conta a
 // WAHA como WhatsApp) entram: o canal pedido ocupado, ou sem caixa, vira "Escolher canal".
-export const canalSugerido = (canais, agenteId, canalPedido = null) => {
+// `soNestas` (#4066): as caixas do WhatsApp oficial, quando o agente responde sobre o seguro do cliente. Só entre elas, a
+// não ser que o dono tenha pedido outro canal; todas ocupadas, a pessoa escolhe.
+export const canalSugerido = (
+  canais,
+  agenteId,
+  canalPedido = null,
+  soNestas = []
+) => {
   const pediu = Boolean(canalPedido) && canalPedido !== SEM_CANAL_PEDIDO;
+  const restringe =
+    soNestas.length > 0 && (!pediu || canalPedido === 'whatsapp');
   const candidatas = (canais || []).filter(
     canal =>
       tipoDoCanal(canal, agenteId) === TIPO_CANAL.LIVRE &&
       canal.alcanca !== false &&
+      (!restringe || soNestas.includes(canal.inbox_id)) &&
       (!pediu || canal.canal === canalPedido)
   );
   return candidatas.length === 1 ? candidatas[0] : null;

@@ -329,6 +329,7 @@ const tableHeaders = computed(() => {
         </template>
         <template v-if="canManage" #actions>
           <Button
+            data-guia="settings-add-automation"
             :label="$t('AUTOMATION.HEADER_BTN_TXT')"
             size="sm"
             @click="openAddPopup"

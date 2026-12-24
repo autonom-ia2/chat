@@ -9,7 +9,8 @@ class Crm::MetaAds::Organico::Lugar
   # "primeiro período com dado" em vez de "X a mais".
   VIEWS_SEM_ATIVIDADE = 0
 
-  # Permissão (código 10 e 200–299) ou token (190) recusados.
+  # Permissão (código 10 e 200–299) ou token (190) recusados. A mensagem é o motivo (Result#refusal_reason), que vai em
+  # `reason`: só o login vencido se resolve entrando de novo (#4093).
   class Recusa < StandardError; end
 
   def initialize(channel:, periodo:)
@@ -19,8 +20,8 @@ class Crm::MetaAds::Organico::Lugar
 
   def perform
     numeros
-  rescue Recusa
-    bloqueado
+  rescue Recusa => e
+    bloqueado.merge(reason: e.message)
   end
 
   private
@@ -29,7 +30,7 @@ class Crm::MetaAds::Organico::Lugar
 
   def ler(result)
     return result.data if result.ok
-    raise Recusa if result.token_invalid? || result.scope_error?
+    raise Recusa, result.refusal_reason if result.token_invalid? || result.scope_error?
 
     raise Crm::MetaAds::Organico::Indisponivel.new(result.error_message, codigo: result.error_code || result.http_code)
   end

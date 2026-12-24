@@ -47,7 +47,7 @@ class Api::V1::Accounts::SeusPostsComentariosController < Api::V1::Accounts::Bas
     return render_error_code('post_not_found') if lido.nil?
 
     base = { perfil: perfil, status: lido[:status], can_manage: manage? }
-    return render json: base unless lido[:status] == 'ok'
+    return render json: base.merge(lido.slice(:reason)) unless lido[:status] == 'ok'
 
     render json: base.merge(post: lido[:post], normal: lido[:normal], comments: primeiros_comentarios, ads: anuncios_do_post(lido[:post]))
   end
@@ -210,7 +210,7 @@ class Api::V1::Accounts::SeusPostsComentariosController < Api::V1::Accounts::Bas
   def render_error_code(code)
     status = if NOT_FOUND.include?(code)
                :not_found
-             elsif code == 'not_inbox_member'
+             elsif %w[not_inbox_member agent_not_allowed].include?(code)
                :forbidden
              else
                :unprocessable_content

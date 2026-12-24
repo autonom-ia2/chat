@@ -437,6 +437,17 @@ const hidratar = (conversa, avisos = {}) => {
   return pendente;
 };
 
+// #4084 — os avisos que chegaram com a conversa na tela entram no fim dela. O resto
+// fica como está: uma pergunta que não chegou ao servidor só existe aqui.
+const acrescentarAvisos = turnos => {
+  const naTela = new Set(state.messages.map(m => m.aviso?.id).filter(Boolean));
+  turnos
+    .filter(turno => !naTela.has(turno.aviso_id))
+    .map(turno => respostaDoTurno(turno, {}))
+    .filter(Boolean)
+    .forEach(resposta => addAssistantMessage(resposta));
+};
+
 // #859 — ciclo da pergunta pendente. Toda função recebe a `chave` (ou o dono)
 // e não faz nada quando o pendente já é outro ou sumiu ("Nova conversa", troca
 // de conta): resposta velha nunca entra na conversa nova.
@@ -528,12 +539,22 @@ const toHistory = () =>
 // Devolve `false` quando o registro não existe mais — troca de conta ou "Nova
 // conversa" durante os segundos da execução. Quem chama precisa saber disso:
 // a ação já rodou no servidor, e sem esse retorno o desfecho sumia em silêncio.
-const marcarAcao = (id, estado, resultado = null) => {
+const marcarAcao = (id, estado, resultado = null, tela = null) => {
   const registro = state.messages.find(m => m.id === id);
   if (!registro) return false;
   registro.acaoEstado = estado;
   registro.acaoResultado = resultado;
+  // #4083 — onde ver se foi feito, quando nem o servidor sabe.
+  registro.acaoTela = tela;
+  registro.acaoConferindo = false;
   return true;
+};
+
+// #4083 — o pedido saiu e ninguém sabe ainda no que deu: a ação segue em
+// `executando`, e quem a mostra (a voz) pode dizer que está conferindo.
+const conferindoAcao = id => {
+  const registro = state.messages.find(m => m.id === id);
+  if (registro) registro.acaoConferindo = true;
 };
 
 // #933 — a pessoa tocou em "Esquecer" no chip: a anotação já saiu do servidor.
@@ -563,10 +584,12 @@ export const useAutonomiaGuideStore = () => ({
   textoDosPedidos,
   perguntaPendente,
   marcarAcao,
+  conferindoAcao,
   esquecerLembranca,
   reset,
   toHistory,
   hidratar,
+  acrescentarAvisos,
   definirConversa,
   conversaAtual,
   pendente: () => readonly(state).pendente,

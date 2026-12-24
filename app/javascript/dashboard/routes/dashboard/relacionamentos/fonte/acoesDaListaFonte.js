@@ -26,6 +26,9 @@ import { ATRASO_DA_DEMO_MS, esperar, paramsDoPedido } from './listaFonte';
 //     veio (lista/recusaDoContato.js lê o 422);
 //   - #3075 — buscarEmpresas(termo): as empresas da conta, para a gaveta.
 //
+// #4144 — criarPublico({ pessoas, nome }): o Público da campanha do grupo.
+// Devolve { publicoId, deFora } (`deFora`: quantas não podem receber).
+//
 // #3078 — e o que a lista antiga de Empresas fazia:
 //   - apagarEmpresas(lote): as empresas marcadas, uma a uma
 //     (fonte/apagarEmpresas.js), no formato das outras ações em grupo;
@@ -73,6 +76,14 @@ const fonteDemo = ({ carregarDemo, atraso }) => {
           }))
           .filter(item => item.motivo)
       );
+    },
+    // Na demonstração, como nos cards, uma parte das pessoas fica de fora.
+    async criarPublico({ pessoas }) {
+      const { motivoDeFicarSemCard } = await dados();
+      return {
+        publicoId: 1,
+        deFora: pessoas.filter(motivoDeFicarSemCard).length,
+      };
     },
     aplicarEtiqueta: lote => simular(lote, 'aplicadas'),
     tirarEtiqueta: lote => simular(lote, 'tiradas'),
@@ -149,6 +160,15 @@ const fonteReal = () => ({
         etapa_id: etapaId,
       })
     ),
+  // De uma vez, sem fatias: o Público é um só. O 422 `ninguem_recebe` sobe
+  // como veio (lista/useAcoesDaOportunidade.js o lê).
+  async criarPublico({ pessoas, nome }) {
+    const { data } = await RelacionamentosAPI.criarPublico({
+      pessoa_ids: pessoas.map(({ id }) => id),
+      nome,
+    });
+    return { publicoId: data.publico_id, deFora: data.de_fora };
+  },
   aplicarEtiqueta: ({ etiquetas, ...lote }) =>
     noServidor(lote, 'aplicadas', ids =>
       RelacionamentosAPI.aplicarEtiqueta({ pessoa_ids: ids, etiquetas })
