@@ -26,7 +26,7 @@ class Autonomia::Guide::Tarefas::Lote
 
   # -> CONTINUAR (há mais a fazer) ou PARAR (parou, terminou ou falhou; o motivo está na tarefa).
   def rodar
-    I18n.with_locale(@tarefa.account.locale) { @tarefa.itens.fechar_os_interrompidos }
+    @tarefa.itens.fechar_os_interrompidos
     return falhar('receita_mudou') unless @tarefa.receita_intacta?
 
     motivo = motivo_antes
@@ -84,21 +84,29 @@ class Autonomia::Guide::Tarefas::Lote
     execucao.reload
     return item.status unless item.reload.aberto?
 
-    item.concluir!(Item::FALHOU, e.is_a?(::Autonomia::Guide::Acoes::Recusada) ? e.message : e.class.name)
-    Item::FALHOU
+    # Começou a rodar, e a anotação dele falhou: pode ter sido feito.
+    item.sem_confirmar! if item.fazendo?
+    item.concluir!(Item::FALHOU, e.is_a?(::Autonomia::Guide::Acoes::Recusada) ? e.message : e.class.name) if item.aberto?
+    item.status
   end
 
   def aplicar(preparado, item, execucao)
     acao = @receita.acao
     @contexto.acoes.conferir!(acao, preparado.dados)
     rotulo = ::Autonomia::Guide::Tarefas::Preparo.rotulo(preparado.registro, preparado.id)
-    item.comecar!(rotulo) if acao.start_with?('POST ')
-    concluir = ->(resultado) { item.concluir!(resultado.ok ? Item::FEITO : Item::FALHOU, resultado.ok ? nil : resultado.mensagem) }
-    resultado = ::Autonomia::Guide::Diario.gravando(execucao, execucao.passos.size, ao_persistir: concluir) do
+    return item.status if acao.start_with?('POST ') && !item.comecar!(rotulo)
+
+    resultado = ::Autonomia::Guide::Diario.gravando(execucao, execucao.passos.size, ao_persistir: ->(feito) { anotar(item, feito) }) do
       @contexto.acoes.executar(acao, preparado.dados)
     end
     execucao.registrar_passo(acao: acao, frase: "#{@receita.descricao} (#{rotulo})", feito: resultado.ok, registro: resultado.registro)
     item.status
+  end
+
+  def anotar(item, resultado)
+    return item.sem_confirmar! if resultado.incerto && item.fazendo?
+
+    item.concluir!(resultado.ok ? Item::FEITO : Item::FALHOU, resultado.ok ? nil : resultado.mensagem)
   end
 
   def depois(execucao, inicio, contagem, custo)

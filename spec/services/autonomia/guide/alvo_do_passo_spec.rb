@@ -7,6 +7,7 @@ RSpec.describe Autonomia::Guide::AlvoDoPasso do
     expect(alvo('POST crm/follow_ups', corpo: { follow_up: { card_id: 7, title: 'Ligar' } })).to eq('card_id' => ['7'])
     expect(alvo('POST crm/cards/:id/move', caminho: { id: '7' }, corpo: { stage_id: 3 })).to eq('id' => ['7'])
     expect(alvo('POST conversa_canal/reacoes', corpo: { 'conversation_id' => 9 })).to eq('conversation_id' => ['9'])
+    expect(alvo('POST crm/conversations/:conversation_id/repasse', caminho: { conversation_id: 9 })).to eq('conversation_id' => ['9'])
     expect(alvo('POST crm/cards/bulk', corpo: { card_ids: [2, 1] })).to eq('card_ids' => %w[1 2])
   end
 

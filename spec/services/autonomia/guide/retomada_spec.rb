@@ -285,6 +285,7 @@ RSpec.describe Autonomia::Guide::Retomada do
       expect(lido['text']).to include('Marquei o retorno da Rita.')
       expect(lido['navigations'].first).to include('route_name' => 'crm_kanban_index')
       expect(turno.reload.resposta).to eq(lido['text'])
+      expect(turno.execucao.passos.pluck('ok')).to eq([nil])
     end
 
     it 'sem tempo para recomeçar: em vez de "Tentar de novo", a pessoa lê que não deu para confirmar', :aggregate_failures do
@@ -316,6 +317,34 @@ RSpec.describe Autonomia::Guide::Retomada do
       expect(conta.crm_follow_ups.count).to eq(1)
 
       expect(marcar_retorno('Mandar a proposta', guia: retomado).ok).to be(true)
+      expect(conta.crm_follow_ups.count).to eq(2)
+    end
+
+    it 'o mesmo card, agora dito com o contato, é o mesmo cliente', :aggregate_failures do
+      cair_antes_de_anotar
+      corpo = { follow_up: { card_id: card.id, contact_id: 7, title: 'Outro texto', due_at: quando, timezone: 'UTC' } }
+
+      expect { contexto.executar('POST crm/follow_ups', { caminho: {}, corpo: corpo, descricao: 'Marquei.' }) }.to raise_error(nao_repetir)
+      expect(conta.crm_follow_ups.count).to eq(1)
+    end
+
+    # O Guia leu a mensagem do meio, fez, e o pedido acabou sem resposta dele: ela segue como a pergunta seguinte.
+    it 'a mensagem do meio que virou a pergunta seguinte também não repete; quem pede depois de ler o aviso, sim', :aggregate_failures do
+      abrir = lambda do |texto|
+        SecureRandom.uuid.tap { |id| Autonomia::Guide::Turno.abrir(conversa: conversa, pedido_id: id, pergunta: texto, tela: 'home') }
+      end
+      do_pedido = lambda do |id|
+        Autonomia::Guide::Contexto.new(account: conta, user: admin, pedido_id: id, turno_id: Autonomia::Guide::Turno.find_by(pedido_id: id).id)
+      end
+      do_meio = abrir.call('marca também o retorno da Rita')
+      cair_antes_de_anotar
+
+      expect { marcar_retorno('Ligar', guia: do_pedido.call(do_meio)) }.to raise_error(nao_repetir, include('resposta anterior'))
+      expect(conta.crm_follow_ups.count).to eq(1)
+
+      travel 1.minute do
+        expect(marcar_retorno(guia: do_pedido.call(abrir.call('não foi feito, marca de novo'))).ok).to be(true)
+      end
       expect(conta.crm_follow_ups.count).to eq(2)
     end
 

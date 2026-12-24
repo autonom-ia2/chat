@@ -25,17 +25,26 @@ class Autonomia::Guide::TarefaItem < ApplicationRecord
   scope :pendentes, -> { where(status: PENDENTE).order(:posicao) }
 
   # O lote que cuidava destes caiu: a pessoa lê, no relatório da tarefa, quais conferir.
-  def self.fechar_os_interrompidos
-    where(status: FAZENDO).find_each do |item|
-      item.concluir!(FALHOU, I18n.t('autonomia.guide.tarefa.sem_confirmar', registro: item.erro.presence || "##{item.record_id}"))
-    end
-  end
+  def self.fechar_os_interrompidos = where(status: FAZENDO).find_each(&:sem_confirmar!)
 
   def concluir!(status, erro = nil)
     update!(status: status, erro: erro.to_s.first(MAX_ERRO).presence)
   end
 
-  def comecar!(rotulo) = concluir!(FAZENDO, rotulo)
+  # Numa ida só ao banco: um lote que ficou parado e voltou não pega o item que outro já pegou. -> se é deste lote.
+  def comecar!(rotulo)
+    pegou = self.class.where(id: id, status: PENDENTE)
+                .update_all(status: FAZENDO, erro: rotulo.to_s.first(MAX_ERRO).presence, updated_at: Time.current) # rubocop:disable Rails/SkipsModelValidations
+    reload
+    pegou == 1
+  end
+
+  # Começou, e não se sabe se terminou. Enquanto ele está `fazendo`, `erro` é o nome do registro.
+  def sem_confirmar!
+    concluir!(FALHOU, I18n.t('autonomia.guide.tarefa.sem_confirmar', registro: erro.presence || "##{record_id}", locale: tarefa.account.locale))
+  end
+
+  def fazendo? = status == FAZENDO
 
   # Ainda sem desfecho anotado.
   def aberto? = [PENDENTE, FAZENDO].include?(status)

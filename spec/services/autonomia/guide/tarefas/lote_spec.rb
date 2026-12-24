@@ -121,6 +121,30 @@ RSpec.describe Autonomia::Guide::Tarefas::Lote do
     expect(das_notas.reload.para_tela['nao_feitos']).to eq([{ 'status' => 'falhou', 'motivo' => interrompido.erro, 'total' => 1 }])
   end
 
+  it 'a plataforma que falha no meio de criar deixa o item para conferir, e não como falha comum' do
+    allow_any_instance_of(Autonomia::Guide::Acoes).to receive(:executar) # rubocop:disable RSpec/AnyInstance
+      .and_return(Autonomia::Guide::Acoes::Resultado.new(ok: false, incerto: true, mensagem: 'Não consegui.'))
+    notas = receita_de_nomes('acao' => 'POST contacts/:contact_id/notes', 'caminho' => { 'contact_id' => { '$item' => 'id' } },
+                             'corpo' => { 'content' => 'Ligar' })
+    das_notas = comecar!(planejar!(conta, admin, notas))
+    rodar_lote!(das_notas)
+
+    item = das_notas.itens.order(:posicao).first
+    nome = Contact.find(item.record_id).name
+    expect(item.erro).to eq(I18n.t('autonomia.guide.tarefa.sem_confirmar', registro: nome, locale: conta.locale))
+  end
+
+  it 'o item que outro lote já pegou não é feito outra vez', :aggregate_failures do
+    item = tarefa.itens.pendentes.first
+    parado = Autonomia::Guide::TarefaItem.find(item.id)
+
+    expect(item.comecar!('Rita')).to be(true)
+    item.concluir!('feito')
+
+    expect(parado.comecar!('Rita')).to be(false)
+    expect(parado.status).to eq('feito')
+  end
+
   # AC-TL7 — cada gatilho de pausa leva a `pausada` com o motivo legível.
   describe 'as pausas automáticas' do
     def expect_pausou_por(motivo)

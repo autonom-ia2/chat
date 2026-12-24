@@ -14,7 +14,7 @@ module Autonomia::Guide::AlvoDoPasso
     verbo, rota = acao.to_s.split(' ', 2)
     return unless verbo == 'POST'
 
-    ids = no_corpo(dados[:corpo])
+    ids = no_corpo(dados[:corpo]).merge(no_corpo(dados[:caminho]))
     ids = ids.merge(dados[:caminho].to_h.stringify_keys) if do_cliente?(rota)
     ids.transform_values { |valor| Array(valor).map(&:to_s).compact_blank.sort }.compact_blank.presence
   end

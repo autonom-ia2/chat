@@ -75,7 +75,10 @@ class Autonomia::Guide::Turno < ApplicationRecord
 
       # Travado: a pergunta repetida pode estar levando o turno para outra conversa, e a fila vai com ele.
       turno.with_lock do
-        turno.update!(desfecho(dados).merge(diagnostico: com_graficos(diagnostico, dados[:graficos])))
+        # A execução em que nenhum passo terminou não vai para a tela, mas o turno continua ligado a ela: é onde está o que
+        # ficou na dúvida (`SemConfirmar`).
+        campos = desfecho(dados).reject { |campo, valor| campo == :execution_id && valor.nil? }
+        turno.update!(campos.merge(diagnostico: com_graficos(diagnostico, dados[:graficos])))
         ::Autonomia::Guide::FilaDeAcoes.guardar(turno, dados[:acao])
       end
     rescue StandardError => e
