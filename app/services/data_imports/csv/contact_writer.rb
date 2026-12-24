@@ -51,6 +51,8 @@ class DataImports::Csv::ContactWriter
     contact.assign_attributes(@fields.slice(*STANDARD_FIELDS).compact_blank)
     contact.additional_attributes = contact.additional_attributes.to_h.merge(@fields.slice('city').compact_blank)
     contact.custom_attributes = contact.custom_attributes.to_h.merge(custom_fields)
+    # #4147: a gravação daqui não passa pelos callbacks da ficha (`persist`).
+    Carteira::NumeroDaConversa.marcar_troca(contact)
     contact.updated_at = Time.current
     contact.created_at ||= Time.current
   end

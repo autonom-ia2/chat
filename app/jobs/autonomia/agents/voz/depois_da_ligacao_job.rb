@@ -5,7 +5,7 @@
 #      faltou acontece;
 #   2. nada a dizer (sem combinado, sem mensagem segurada, não caiu): não fala;
 #   3. turno do cliente em curso (uma mensagem que chegou logo depois da ligação): espera, com teto;
-#   4. elegibilidade (o mesmo agente da ligação ainda responde a conversa) e janela de resposta automática do canal:
+#   4. elegibilidade (o mesmo agente da ligação ainda responde a conversa), o mesmo número e janela de resposta do canal:
 #      sem uma delas não fala; se o cliente ficou sem resposta, a equipe é avisada com nota;
 #   5. fala: o turno de evento (Operate::ResponderDepoisDaLigacao).
 #   6. E4: o combinado que depende da equipe vai para a Atribuição, com a nota "Combinado na ligação: …", depois da fala
@@ -22,7 +22,8 @@ class Autonomia::Agents::Voz::DepoisDaLigacaoJob < ApplicationJob
   DepoisDaLigacao = Autonomia::Agents::Voz::DepoisDaLigacao
   AsyncConfig = ::Autonomia::Agents::Tools::AsyncConfig
   ESPERA_DA_NOVA_TENTATIVA = 30.seconds
-  FALHAS = %w[ia_falhou vazio falhou].freeze
+  # `destino_mudou` (#4147): a nova tentativa vê o número novo, e a equipe é chamada (`impedimento`).
+  FALHAS = %w[ia_falhou vazio falhou destino_mudou].freeze
   FALOU = %w[falou ja_falou].freeze
   TRAVA = 3.minutes.to_i
   # O pedido que a voz não conseguiu fazer (Waha::Ligacoes::Ia::EsperaDoApoio::NAO_FEITA, no overlay).
@@ -57,9 +58,19 @@ class Autonomia::Agents::Voz::DepoisDaLigacaoJob < ApplicationJob
 
     agent_inbox = vinculo(depois)
     return terminar(depois, 'inelegivel', sem_resposta: true) if agent_inbox.nil?
-    return terminar(depois, 'fora_da_janela', sem_resposta: true) unless depois.conversation.can_reply_automatically?
+
+    impedimento = impedimento(depois)
+    return terminar(depois, impedimento, sem_resposta: true) if impedimento
 
     falar(depois, agent_inbox, adiamentos, tentativa)
+  end
+
+  # #4147: o que a ligação deixou por mandar é de quem ligou. A ficha que mudou de número depois dela, e em que o agente mostrou seguro,
+  # entrega a outra pessoa.
+  def impedimento(depois)
+    return 'mudou_de_numero' if Carteira::CorteDoHistorico.depois_de?(depois.call.created_at, depois.conversation)
+
+    'fora_da_janela' unless depois.conversation.can_reply_automatically?
   end
 
   def falar(depois, agent_inbox, adiamentos, tentativa)

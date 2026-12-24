@@ -1793,6 +1793,11 @@
       "COMPLETE": "Complete",
       "DISMISS": "Dismiss",
       "OPEN_CRM": "Open CRM",
+      "MUDOU_DE_NUMERO": {
+        "HEADING": "Talk to the customer",
+        "TEXTO": "Their WhatsApp number changed, and the message was not sent.",
+        "AGORA_NAO": "Not now"
+      },
       "BOOKING_ALERT": {
         "HEADING": "Booking",
         "NOTICE_FAILED_HEADING": "Notice not sent",

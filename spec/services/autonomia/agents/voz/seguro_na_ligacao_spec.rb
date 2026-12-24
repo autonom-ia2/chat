@@ -141,12 +141,24 @@ RSpec.describe Autonomia::Agents::Voz::SeguroNaLigacao, :aggregate_failures do
       expect(evento.falas_na_ligacao(conversa).pluck('texto')).to eq(['Cobre, sim.'])
     end
 
+    it 'a volta guarda a hora do começo da consulta, por mais que ela demore' do
+      stub_const("#{described_class}::ESPERA", 0.seconds)
+      freeze_time
+      comeco = Time.current.to_f
+      allow(Carteira::ClienteDoNumero).to receive(:da_conversa).and_wrap_original do |original, *dados|
+        travel(5.seconds)
+        original.call(*dados)
+      end
+
+      expect { consultar(cobertura: true) }.to have_enqueued_job(volta).with(conversa.id, include('falou_em' => comeco))
+    end
+
     it 'não fica pronta a tempo: a resposta vai por escrito depois, e o resumo sabe que ela já vai' do
       stub_const("#{described_class}::ESPERA", 0.seconds)
 
       resposta = nil
       expect { resposta = consultar(cobertura: true) }
-        .to have_enqueued_job(volta).with(conversa.id, include('agente' => agent.id, 'apolice' => apolice.id)).once
+        .to have_enqueued_job(volta).with(conversa.id, include('agente' => agent.id, 'apolice' => apolice.id, 'falou_em' => kind_of(Float))).once
       expect(resposta).to include('situacao' => 'lendo', 'orientacao' => described_class::ORIENTACOES[:lendo])
       expect(call.reload.meta[described_class::A_CAMINHO]).to be(true)
     end

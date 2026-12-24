@@ -7,7 +7,8 @@
 # todas as caixas da conta, nos últimos 12 meses, sem a janela que o agente já recebe no turno (`janela:`, os ids que
 # o turno mostra). Em grupo, nada (`disponivel?` falso). Onde a identidade do cliente não é provada (o chat do site sem
 # `hmac_verified`, o e-mail), só a conversa atual: um estranho não lê o histórico de outra pessoa por ter o mesmo
-# e-mail ou o mesmo nome.
+# e-mail ou o mesmo nome. A ficha que mudou de número depois de o agente mostrar o seguro: só o que veio depois (Carteira::CorteDoHistorico,
+# #4147).
 #
 # FONTES. Mensagens públicas recebidas e enviadas (a que falhou vem marcada "não entregue"), com a leitura dos anexos
 # já guardada; as ligações encerradas, com o resumo, o combinado e as falas guardadas. Nunca: nota interna, atividade,
@@ -159,6 +160,7 @@ class Autonomia::Agents::HistoricoDoCliente
     desde = [desde, limite].compact.max
     ids = conversas.select(:id)
     publicas = @conversation.account.messages.where(conversation_id: ids, private: false).where(created_at: desde..ate)
+    publicas = Carteira::CorteDoHistorico.na_ficha(publicas, @conversation)
     publicas = publicas.where.not(id: @janela) if @janela.any?
     Crm::Ai::Ligacoes.com_linhas(publicas, @conversation.account_id, ids, tipos: %i[incoming outgoing])
                      .includes(:attachments, :sender, conversation: :inbox)

@@ -47,9 +47,7 @@ class Autonomia::Agents::Tools::Native::SegurosDoCliente::EntregaDaApolice
     def pode_sair?(apolice, conversation) = motivo_para_nao_postar(cartao(apolice, de_novo: true), conversation).nil?
 
     # O PDF sai aqui, ou só no WhatsApp da ficha?
-    def vai_nesta_conversa?(conversation)
-      Autonomia::Agents::Tools::Native::SegurosDoCliente.na_conversa?(conversation)
-    end
+    def vai_nesta_conversa?(conversation) = Carteira::NumeroDaConversa.whatsapp?(conversation)
 
     # O seguro do cartão, só da conta da conversa. O nome é o do contrato das entregas `antes`.
     def cotacao_do(cartao, conversation)
@@ -103,7 +101,7 @@ class Autonomia::Agents::Tools::Native::SegurosDoCliente::EntregaDaApolice
     def dele?(apolice, conversation)
       return false unless vai_nesta_conversa?(conversation)
 
-      seguros = Carteira::ClienteDoNumero.new(conversation.account, conversation.contact_inbox).seguros
+      seguros = Carteira::ClienteDoNumero.da_conversa(conversation)&.seguros
       seguros.present? && seguros.exists?(id: apolice.id)
     end
 

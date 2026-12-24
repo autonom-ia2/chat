@@ -54,6 +54,21 @@ RSpec.describe Crm::FollowUps::TemplateCandidates do
     expect(candidates.pluck(:name)).to eq(['retomada_livre'])
   end
 
+  # #4161: o card de antes da troca de número da ficha não preenche modelo, e a IA não inventa o valor no lugar dele.
+  it 'drops the template with card fields when the contact moved to another number after the card' do
+    contact = scenario[:conversation].contact
+    qr_code = create_crm_conversation(account: scenario[:account], contact: contact,
+                                      inbox: create_crm_whatsapp_api_inbox(account: scenario[:account]))
+    link(livre, '1' => 'cliente.primeiro_nome')
+    Carteira::Confirmacao.mostrou?(qr_code.contact_inbox, scenario[:account])
+    expect(candidates.pluck(:name)).to eq(%w[cobranca_valor retomada_livre])
+
+    trocou = { Carteira::NumeroDaConversa::TROCOU_EM => 1.minute.from_now.to_f }
+    contact.reload.update!(additional_attributes: contact.additional_attributes.to_h.merge(trocou))
+    expect(candidates.pluck(:name)).to eq(['retomada_livre'])
+    expect(candidates.first[:filled]).to eq('1' => 'Lead')
+  end
+
   it 'drops the template when the deadline or the owner is missing' do
     link(livre, '2' => 'negocio.responsavel')
     card.update!(expected_close_at: nil, owner: nil)

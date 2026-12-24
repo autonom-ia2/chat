@@ -67,8 +67,9 @@ class Autonomia::Agents::Tools::EventoDaCobertura
   end
 
   # apolice: pode ser nil (ela saiu da carteira enquanto era lida). mensagem_id: a pergunta do cliente. de_novo: ele
-  # disse que o PDF não chegou, e quer outro (EntregaDaApolice.cartao).
-  def initialize(apolice_id:, apolice:, pedida_em:, lida:, assunto: Carteira::Coberturas::COBERTURA, mensagem_id: nil, de_novo: false) # rubocop:disable Metrics/ParameterLists
+  # disse que o PDF não chegou, e quer outro (EntregaDaApolice.cartao). falou_em: na ligação, quando ele perguntou.
+  def initialize(apolice_id:, apolice:, pedida_em:, lida:, assunto: Carteira::Coberturas::COBERTURA, mensagem_id: nil, de_novo: false, # rubocop:disable Metrics/ParameterLists
+                 falou_em: nil)
     @apolice_id = apolice_id
     @apolice = apolice
     @assunto = assunto
@@ -76,6 +77,7 @@ class Autonomia::Agents::Tools::EventoDaCobertura
     @lida = lida
     @mensagem_id = mensagem_id
     @de_novo = de_novo
+    @falou_em = falou_em && Time.zone.at(falou_em)
   end
 
   def tipo = TIPO
@@ -88,6 +90,7 @@ class Autonomia::Agents::Tools::EventoDaCobertura
     return 'ja_publicado' if publicado?(conversa)
     return 'ja_respondida' if respondida?(conversa)
     return 'prometida_de_novo' if prometida_de_novo?(conversa)
+    return 'outro_numero' if Carteira::NumeroDaConversa.trocou_depois_de?(conversa, perguntou_em(conversa))
 
     'pessoa_respondeu' if Autonomia::Agents::Operate::PessoaDaEquipe.respondeu_depois?(conversa, @mensagem_id)
   end
@@ -148,6 +151,10 @@ class Autonomia::Agents::Tools::EventoDaCobertura
 
   private
 
+  # Na ligação, `mensagem_id` é só a última da conversa, e não a pergunta. No turno da passagem é a última que ele leu, que pode ser da
+  # equipe (#4147).
+  def perguntou_em(conversa) = @falou_em || conversa.messages.where(id: @mensagem_id).pick(:created_at) || @pedida_em
+
   def respondida?(conversa)
     tipo, id = entrega(conversa).split(':', 2)
     return true if tipo == OUVIDA || pdf_saiu_na_ligacao?(conversa)
@@ -170,10 +177,10 @@ class Autonomia::Agents::Tools::EventoDaCobertura
     turno.to_s.start_with?("#{NA_LIGACAO}:") && turno.split(':').first(2) == entrega(conversa).split(':').first(2)
   end
 
-  # O `meta` da ligação do `NA_LIGACAO`, ou nil.
+  # O `meta` da ligação do `NA_LIGACAO`, ou nil. A de quem falava por esta ficha antes da troca de número não conta.
   def registro_da_ligacao(conversa)
     tipo, id = entrega(conversa).split(':')
-    conversa.calls.where(id: id).pick(:meta) if tipo == NA_LIGACAO
+    Carteira::CorteDoHistorico.nesta(conversa.calls.where(id: id), conversa).pick(:meta) if tipo == NA_LIGACAO
   end
 
   # Da primeira fala da agente que começou depois das coberturas, fora da espera, em diante.

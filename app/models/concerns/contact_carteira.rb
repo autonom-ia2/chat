@@ -9,7 +9,12 @@ module ContactCarteira
   included do
     has_many :apolices, class_name: 'Carteira::Apolice', dependent: :destroy
 
-    # #4066: a marca do telefone que a própria pessoa pode ter informado não sai com a gravação de quem leu a ficha antes dela.
+    # #4147: a ficha passou para outro WhatsApp. O que foi dito antes não prova quem é o de agora. Vem antes do `preservar`: também
+    # muda os atributos.
+    before_update(if: :will_save_change_to_custom_attributes?) { Carteira::NumeroDaConversa.marcar_troca(self) }
+
+    # #4066: a marca do telefone que a própria pessoa pode ter informado, e a da troca de WhatsApp (#4147), não saem com a gravação de
+    # quem leu a ficha antes delas.
     # Depois de todo before_save: a empresa também muda os atributos ali (ContactCompanyAssociation).
     before_create(if: :will_save_change_to_additional_attributes?) { Carteira::TelefoneDeclarado.preservar(self) }
     before_update(if: :will_save_change_to_additional_attributes?) { Carteira::TelefoneDeclarado.preservar(self) }
