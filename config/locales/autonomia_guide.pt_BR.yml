@@ -94,6 +94,19 @@ pt_BR:
         em_parte: 'Nem tudo deu certo: o que falhou está marcado na lista abaixo.'
         confirmar: 'Falta você confirmar, no botão abaixo.'
         continuar: 'Se faltou alguma coisa, me diga o quê e eu continuo daqui.'
+      sem_confirmar:
+        nao_deu: 'Não deu para saber se isto foi feito:'
+        como_ver: 'Toque abaixo para ver. Se não foi, é só me pedir de novo.'
+        botao:
+          card: 'Ver o card'
+          card_de: 'Ver o card de %{nome}'
+          conversa: 'Ver a conversa'
+          conversa_de: 'Ver a conversa com %{nome}'
+          contato: 'Ver o contato'
+          contato_de: 'Ver o contato %{nome}'
+          crm_kanban_index: 'Ver no CRM'
+          crm_calendar_index: 'Ver na Agenda'
+          ver: 'Ver se foi feito'
       ia_sem_credito:
         resolve: 'Acabou o crédito da conta de vocês na OpenAI, e é ele que me faz responder. [Coloque crédito na OpenAI](%{link}) e me pergunte de novo.'
         avisar: 'Acabou o crédito da conta de vocês na OpenAI, e é ele que me faz responder. Peça ao administrador para colocar crédito e, depois, me pergunte de novo.'
@@ -105,7 +118,7 @@ pt_BR:
         avisar: 'A IA da conta está desconectada, e sem ela eu não consigo responder. Peça ao administrador para conectar a IA e, depois, me faça a pergunta outra vez.'
       already_done: 'Isto já foi feito. Não vou fazer de novo.'
       not_done_yet: 'Não foi feito. Toque em "Sim, pode fazer" para tentar outra vez.'
-      not_sure: 'Não deu para confirmar se isto foi feito. Dê uma olhada antes de pedir de novo.'
+      not_sure: 'Não deu para saber se isto foi feito. Dê uma olhada antes de pedir de novo.'
       in_progress: 'Isto já está sendo feito. Espere um instante.'
       file:
         required: 'Escolha um arquivo para anexar.'
@@ -351,10 +364,15 @@ pt_BR:
           one: '[1 cartão para passar para o lado]'
           other: '[%{count} cartões para passar para o lado]'
       tarefa:
+        sem_confirmar:
+          one: 'Não deu para saber se foi feito: %{nomes}.%{ver} Se não foi, é só me pedir de novo.'
+          other: 'Não deu para saber se %{count} foram feitos: %{nomes}.%{ver} Se não foram, é só me pedir de novo.'
+        ver: ' Toque abaixo para ver.'
+        e: ' e '
         motivo:
           pessoa: 'Você pausou.'
           canario: 'Parei depois dos primeiros para você conferir.'
-          falhas: 'Mais de 1 em cada 5 registros deu erro na última rodada.'
+          falhas: 'Vários não ficaram prontos.'
           pendencia: 'Parte da última rodada não tem como desfazer, então parei.'
           mensagens: 'Uma automação mandou mensagem para um cliente por causa do que eu mudei. Se você continuar, outros clientes também podem receber.'
           custo: 'Já usei %{gasto} de IA, mais do que o previsto. Se você continuar, o limite total desta tarefa passa a ser %{limite}.'

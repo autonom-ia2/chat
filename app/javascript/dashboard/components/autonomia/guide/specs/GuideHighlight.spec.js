@@ -1,6 +1,7 @@
 import { mount } from '@vue/test-utils';
-import { nextTick, reactive } from 'vue';
+import { defineComponent, nextTick, reactive, ref } from 'vue';
 import { useGuideHighlight } from 'dashboard/store/modules/guideHighlight';
+import { useReservarEspaco } from 'dashboard/composables/useEspacoDoGuia';
 import GuideHighlight from '../GuideHighlight.vue';
 
 const rota = reactive({ path: '/funil' });
@@ -299,6 +300,85 @@ describe('GuideHighlight', () => {
     expect(rolar).toHaveBeenCalledTimes(2);
     delete Element.prototype.scrollIntoView;
     delete document.elementFromPoint;
+  });
+
+  describe('com a barra "ver os passos" no pé do celular', () => {
+    const altura = ref(0);
+    const rolar = vi.fn();
+    let barra;
+    let novo;
+
+    const barraCom = async px => {
+      altura.value = px;
+      await nextTick();
+    };
+
+    beforeEach(async () => {
+      altura.value = 0;
+      rolar.mockClear();
+      Element.prototype.scrollIntoView = rolar;
+      barra = mount(
+        defineComponent({
+          setup() {
+            useReservarEspaco('embaixo', altura);
+            return () => null;
+          },
+        })
+      );
+      por(
+        `<button id="novo" data-guia="novo" data-topo="${window.innerHeight - 60}">Novo</button>`
+      );
+      novo = document.getElementById('novo');
+      document.elementFromPoint = () => novo;
+      await acender('novo', { fica: true });
+    });
+    afterEach(() => {
+      barra.unmount();
+      delete Element.prototype.scrollIntoView;
+      delete document.elementFromPoint;
+    });
+
+    it('traz de volta o lugar que ela cobriu, uma vez só', async () => {
+      expect(rolar).not.toHaveBeenCalled();
+      await barraCom(56);
+      await passar(500);
+      expect(rolar).toHaveBeenCalledOnce();
+
+      novo.dataset.topo = '106';
+      await passar(500);
+      await barraCom(0);
+      await passar(500);
+      expect(rolar).toHaveBeenCalledOnce();
+    });
+
+    it('traz de volta também o que estava rente à barra fechada', async () => {
+      await barraCom(56);
+      await passar(500);
+      novo.dataset.topo = String(window.innerHeight - 56 - 8 - 10);
+      await passar(500);
+      rolar.mockClear();
+      await barraCom(300);
+      await passar(500);
+      expect(rolar).toHaveBeenCalledOnce();
+    });
+
+    it('não puxa a tela se foi a pessoa que rolou', async () => {
+      novo.dataset.topo = String(window.innerHeight + 200);
+      window.dispatchEvent(new Event('scroll'));
+      await barraCom(56);
+      await passar(500);
+      expect(rolar).not.toHaveBeenCalled();
+    });
+
+    it('o anel e o balão terminam em cima dela', async () => {
+      await barraCom(56);
+      novo.dataset.topo = '-200';
+      novo.dataset.altura = '3000';
+      await passar(500);
+      const [, anel, balao] = wrapper.element.children;
+      expect(anel.style.height).toBe(`${window.innerHeight - 56 - 8}px`);
+      expect(parseFloat(balao.style.top)).toBeLessThan(window.innerHeight - 56);
+    });
   });
 
   it('não rola a tela quando o lugar já está inteiro à vista', async () => {

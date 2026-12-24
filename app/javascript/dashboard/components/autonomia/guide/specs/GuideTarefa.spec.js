@@ -2,6 +2,7 @@ import { ref } from 'vue';
 import { mount, flushPromises } from '@vue/test-utils';
 import AutonomiaGuideAPI from 'dashboard/api/autonomiaGuide';
 import GuideTarefa from '../GuideTarefa.vue';
+import { aoMudarConta } from '../contaMudou';
 import en from 'dashboard/i18n/locale/en/guia.json';
 import ptBR from 'dashboard/i18n/locale/pt_BR/guia.json';
 
@@ -11,6 +12,13 @@ vi.mock('vue-i18n', () => ({
     te: key =>
       key.includes('SKIP.nao_encontrado') || key.includes('TABLES.contacts'),
     locale: ref('pt_BR'),
+  }),
+}));
+const levar = vi.fn();
+vi.mock('dashboard/composables/useLevarAteLa', () => ({
+  useLevarAteLa: () => ({
+    destino: rota => (rota === 'tela_fechada' ? null : { name: rota }),
+    levar,
   }),
 }));
 vi.mock('dashboard/api/autonomiaGuide', () => ({
@@ -205,6 +213,37 @@ describe('GuideTarefa', () => {
     wrapper.unmount();
   });
 
+  // #4084 — a tela relê só o que a tarefa mudou, e só quando ela para.
+  it.each([
+    ['termina', 'rodando', 'concluida', null],
+    ['para na pausa de segurança', 'rodando', 'aguardando_ok_canario', null],
+    ['é pausada', 'rodando', 'pausada', 'PAUSE'],
+    ['é cancelada', 'na_fila', 'cancelada', 'CANCEL'],
+    ['é desfeita', 'desfazendo', 'desfeita', null],
+  ])('quando %s, avisa a ação que rodou', async (_, de, para, comando) => {
+    vi.useFakeTimers();
+    const avisos = [];
+    const parar = aoMudarConta(acoes => avisos.push(acoes));
+    const com = status => ({
+      data: tarefa({ status, acao: 'PATCH contacts/:id' }),
+    });
+    AutonomiaGuideAPI.tarefa.mockResolvedValue(com(de));
+    AutonomiaGuideAPI.comandarTarefa.mockResolvedValue(com(para));
+    const wrapper = montar();
+    await flushPromises();
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(avisos).toEqual([]);
+
+    if (comando)
+      await botao(wrapper, `AUTONOMIA_GUIDE.TASK.${comando}`).trigger('click');
+    else AutonomiaGuideAPI.tarefa.mockResolvedValue(com(para));
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(avisos).toEqual([['PATCH contacts/:id']]);
+    parar();
+    wrapper.unmount();
+    vi.useRealTimers();
+  });
+
   it('no relatório agrupa o que não foi feito e oferece Desfazer tudo com prazo', async () => {
     AutonomiaGuideAPI.comandarTarefa.mockResolvedValue({
       data: tarefa({ status: 'desfazendo', lotes: 3 }),
@@ -238,6 +277,52 @@ describe('GuideTarefa', () => {
     expect(wrapper.text()).toContain('AUTONOMIA_GUIDE.TASK.UNDOING');
     wrapper.unmount();
   });
+
+  // #4083 — o que não se sabe se foi feito não aparece como falha.
+  // Na pausa também: a pessoa confere antes de retomar.
+  it.each(['concluida', 'pausada'])(
+    'mostra o que precisa ser conferido sem dizer que falhou, com o botão até lá (%s)',
+    async status => {
+      const wrapper = montar({
+        inicial: tarefa({
+          status,
+          feitos: 9,
+          total: 40,
+          falhas: 1,
+          nao_feitos: [
+            {
+              status: 'conferir',
+              motivo: 'Não deu para saber',
+              total: 2,
+              telas: [
+                {
+                  route_name: 'crm_kanban_index',
+                  params: {},
+                  query: { card_id: '7' },
+                  botao: 'Ver o card de Rita',
+                },
+                { route_name: 'tela_fechada', params: {}, botao: 'Ver outra' },
+              ],
+            },
+          ],
+        }),
+      });
+
+      expect(wrapper.text()).toContain('Não deu para saber');
+      expect(wrapper.text()).not.toContain('AUTONOMIA_GUIDE.DONE.STEP_FAILED');
+      expect(wrapper.text()).not.toContain('Ver outra');
+      expect(
+        Boolean(botao(wrapper, 'AUTONOMIA_GUIDE.TASK.RESUME_OTHERS'))
+      ).toBe(status === 'pausada');
+      await botao(wrapper, 'Ver o card de Rita').trigger('click');
+      expect(levar).toHaveBeenCalledWith({
+        rota: 'crm_kanban_index',
+        params: {},
+        query: { card_id: '7' },
+      });
+      wrapper.unmount();
+    }
+  );
 
   it('mostra o motivo do servidor quando o comando é recusado', async () => {
     AutonomiaGuideAPI.comandarTarefa.mockRejectedValue({

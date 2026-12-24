@@ -150,7 +150,7 @@
       "NOT_SURE_CONVERSATION": "I couldn't tell whether this was done. Look in the conversation. If it wasn't, just ask me again.",
       "NOT_SURE_SCREEN": "I couldn't tell whether this was done. Tap to see. If it wasn't, just ask me again.",
       "NOT_SURE_CHECK": "I still couldn't tell whether this was done. Tap and I'll check.",
-      "OPEN_CONVERSATION": "Open the conversation",
+      "OPEN_CONVERSATION": "See the conversation",
       "CHECK_AGAIN": "Check again",
       "PREVIEW_TITLE": "How it will look",
       "PREVIEW_LOADING": "Building the preview…",
@@ -272,6 +272,7 @@
       "PAUSE": "Pause",
       "PAUSED": "Stopped at {feitos} of {total}.",
       "RESUME": "Continue",
+      "RESUME_OTHERS": "Continue with the others",
       "UNDOING": "Undoing… part {feitos} of {total}.",
       "CANCELED_BEFORE": "All right, I changed nothing.",
       "REPORT_TITLE": {

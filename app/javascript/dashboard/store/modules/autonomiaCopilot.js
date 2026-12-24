@@ -9,6 +9,7 @@
 // `arquivos` until the next send; the ready ones go with every question of the thread, like the Guia.
 import { reactive, readonly, markRaw } from 'vue';
 import { criarAnexosDaConversa } from './anexosDaConversa';
+import { sortearPedido } from './sortearPedido';
 
 const state = reactive({
   messages: [],
@@ -36,6 +37,7 @@ const addUserMessage = (
     message_type: 'user',
     message: { content: voz ? '' : content },
     texto: voz ? '' : texto,
+    idDoEnvio: sortearPedido(),
     anexos: anexos.levarAnexos(id, { todos: comTodos }),
     voz: voz
       ? {
@@ -76,6 +78,30 @@ const addAssistantMessage = ({ content, replySuggestion = false } = {}) => {
   return record;
 };
 
+// #4189 — a resposta não veio. `perdida`: não se sabe se a pergunta chegou.
+const addFalha = (content, { perguntaId, perdida }) => {
+  state.messages.push({
+    id: nextId,
+    message_type: 'assistant',
+    message: { content },
+    falha: { perguntaId, perdida },
+  });
+  nextId += 1;
+};
+
+// "Tentar de novo": o aviso sai, e a pergunta é a mesma mensagem da tela. A que se perdeu
+// leva o mesmo id, e volta a resposta que já saiu; a que o servidor não respondeu leva outro.
+// -> a mensagem, ou `null` quando ela não existe mais.
+const repetirPergunta = falhaId => {
+  const indice = state.messages.findIndex(m => m.id === falhaId);
+  const falha = state.messages[indice]?.falha;
+  const registro = state.messages.find(m => m.id === falha?.perguntaId);
+  if (!registro) return null;
+  state.messages.splice(indice, 1);
+  if (!falha.perdida) registro.idDoEnvio = sortearPedido();
+  return registro;
+};
+
 const reset = () => {
   state.arquivos.forEach(item => revogar(item.previa));
   state.messages.forEach(item => revogar(item.voz?.url));
@@ -89,6 +115,8 @@ export const useAutonomiaCopilotStore = () => ({
   addUserMessage,
   marcarVoz,
   addAssistantMessage,
+  addFalha,
+  repetirPergunta,
   ...anexos,
   reset,
 });

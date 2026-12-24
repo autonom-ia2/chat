@@ -124,15 +124,15 @@ RSpec.describe Autonomia::Guide::Contexto do
     let(:conversa) { Autonomia::Guide::Conversa.create!(account: conta, user: admin, titulo: 'teste') }
     let(:com_pedido) { described_class.new(account: conta, user: admin, pedido_id: pedido) }
 
-    def escrever(texto, arquivos: [])
+    def escrever(texto, arquivos: [], onde: {})
       nova = SecureRandom.uuid
       Autonomia::Guide::Turno.abrir(conversa: conversa, pedido_id: nova, pergunta: texto, tela: 'home')
-      Autonomia::Guide::Pedido.acrescentar(pedido, account: conta, user: admin, nova: nova, mensagem: texto, arquivos: arquivos)
+      Autonomia::Guide::Pedido.acrescentar(pedido, account: conta, user: admin, nova: nova, mensagem: texto, arquivos: arquivos, onde: onde)
       nova
     end
 
     it 'sem pedido (bateria e specs), nada chega' do
-      expect(contexto.mensagens_novas).to eq(textos: [], documentos: [])
+      expect(contexto.mensagens_novas).to eq(textos: [], telas: [], documentos: [])
     end
 
     # Quem decide o destino da mensagem lida é o fim do turno (`ChatJob#encerrar`): aqui ela só passa para as lidas.
@@ -140,9 +140,9 @@ RSpec.describe Autonomia::Guide::Contexto do
       primeira = escrever('pensei melhor')
       segunda = escrever('pare')
 
-      expect(com_pedido.mensagens_novas).to eq(textos: ['pensei melhor', 'pare'], documentos: [])
-      expect(com_pedido.mensagens_novas).to eq(textos: [], documentos: [])
-      expect(Autonomia::Guide::Pedido.retirar_lidas(pedido).pluck('id')).to eq([primeira, segunda])
+      expect(com_pedido.mensagens_novas).to eq(textos: ['pensei melhor', 'pare'], telas: [nil, nil], documentos: [])
+      expect(com_pedido.mensagens_novas).to eq(textos: [], telas: [], documentos: [])
+      expect(Autonomia::Guide::Pedido.lidas(pedido).pluck('id')).to eq([primeira, segunda])
     end
 
     # #4083 — a tela manda todos os arquivos da conversa: o que a pergunta já trouxe não é lido de novo.
@@ -155,9 +155,65 @@ RSpec.describe Autonomia::Guide::Contexto do
       com_arquivo = described_class.new(account: conta, user: admin, pedido_id: pedido, arquivos: [antigo])
       escrever('usa este logo', arquivos: [antigo, novo])
 
-      expect(com_arquivo.mensagens_novas).to eq(textos: ['usa este logo'], documentos: [{ name: 'logo.txt', text: 'texto do logo' }])
+      expect(com_arquivo.mensagens_novas)
+        .to eq(textos: ['usa este logo'], telas: [nil], documentos: [{ name: 'logo.txt', text: 'texto do logo' }])
       escrever('e agora?', arquivos: [antigo, novo])
-      expect(com_arquivo.mensagens_novas).to eq(textos: ['e agora?'], documentos: [])
+      expect(com_arquivo.mensagens_novas).to eq(textos: ['e agora?'], telas: [nil], documentos: [])
+    end
+
+    # #4197 — a pessoa seleciona e escreve "esses" enquanto o Guia trabalha: ele precisa saber quais são, com a mesma
+    # leitura prévia da pergunta comum (`Tela`). Nada é dublado.
+    describe 'a tela de quando a mensagem foi escrita' do
+      let(:agente) { create(:user, account: conta, role: :agent) }
+      let(:pedido) { Autonomia::Guide::Pedido.abrir(account: conta, user: agente) }
+      let(:do_agente) { described_class.new(account: conta, user: agente, pedido_id: pedido, onde: { 'tela' => 'home' }) }
+      let(:outra_caixa) { create_crm_inbox(account: conta, name: 'Comercial', members: [admin]) }
+      let(:visivel) { conversa_na(caixa, 'Ana') }
+      let(:oculta) { conversa_na(outra_caixa, 'Caio') }
+
+      before { caixa.add_members([agente.id]) }
+
+      def conversa_na(inbox, nome)
+        create_crm_conversation(account: conta, inbox: inbox, contact: conta.contacts.create!(name: nome))
+      end
+
+      def selecionando(*ids)
+        { 'tela' => 'inbox_dashboard',
+          'contexto_tela' => { 'rota' => 'inbox_dashboard', 'selecionados' => { 'recurso' => 'conversations', 'ids' => ids, 'total' => ids.size } } }
+      end
+
+      def mandar(texto, onde)
+        Autonomia::Guide::Pedido.acrescentar(pedido, account: conta, user: agente, nova: SecureRandom.uuid, mensagem: texto, onde: onde)
+      end
+
+      it 'traz a seleção que a pessoa enxerga, e o que ela não vê fica de fora', :aggregate_failures do
+        mandar('resolve essas', selecionando(visivel.display_id, oculta.display_id))
+
+        tela = do_agente.mensagens_novas[:telas].first
+
+        expect(tela).to include('Tela atual: inbox_dashboard.', "ids #{visivel.display_id} (2 selecionados na tela)",
+                                '1 dos selecionados não está visível')
+        expect(do_agente.leu?(visivel.display_id)).to be(true)
+        expect(do_agente.leu?(oculta.display_id)).to be(false)
+      end
+
+      it 'traz o registro aberto que só o endereço da tela diz' do
+        mandar('liga esta', { 'tela' => 'automacoes_editar', 'parametros' => { 'id' => 42 } })
+
+        expect(do_agente.mensagens_novas[:telas].first).to include('Tela atual: automacoes_editar. Registro aberto na tela: id=42.')
+      end
+
+      it 'só repete a tela quando ela muda', :aggregate_failures do
+        mandar('oi', { 'tela' => 'home' })
+        mandar('resolve essa', selecionando(visivel.display_id))
+        mandar('agora', selecionando(visivel.display_id))
+        mandar('volta', { 'tela' => 'home' })
+
+        telas = do_agente.mensagens_novas[:telas]
+
+        expect(telas.map(&:present?)).to eq([false, true, false, true])
+        expect(telas.last).to include('Tela atual: home.')
+      end
     end
 
     # #4083 — o passo aparece quando começa, com o que está sendo lido.

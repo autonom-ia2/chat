@@ -13,6 +13,8 @@
 # cada passo anotado para desfazer, e — só para o que não tem volta — a
 # PROPOSTA que a tela mostra com o botão Confirmar.
 class Autonomia::Guide::Contexto
+  include Passos
+
   attr_reader :account, :user, :account_user, :telas, :artigos, :execucao, :registro, :turno_id, :tarefa,
               :revisao, :pedido_id
 
@@ -27,18 +29,22 @@ class Autonomia::Guide::Contexto
   # `turno_id` (#933): o turno onde uma anotação nasce, para o painel dizer de que conversa ela veio.
   # `pedido_id`: o pedido no Redis. Nulo na bateria e nas specs: aí nenhuma mensagem nova chega e nenhuma etapa é anotada.
   # `arquivos`: os que a pergunta já trouxe; numa mensagem do meio, só os outros são novos (`mensagens_novas`).
-  def initialize(account:, user:, account_user: nil, registro: nil, turno_id: nil, pedido_id: nil, arquivos: []) # rubocop:disable Metrics/ParameterLists
+  # `onde`: a tela da pergunta (`OndeEscreveu`); numa mensagem do meio, o Guia só relê a tela que mudou.
+  def initialize(account:, user:, account_user: nil, registro: nil, turno_id: nil, pedido_id: nil, arquivos: [], onde: {}) # rubocop:disable Metrics/ParameterLists
     @account = account
     @registro = registro
     @turno_id = turno_id
     @pedido_id = pedido_id
     @arquivos = Array(arquivos)
+    @onde = ::Autonomia::Guide::OndeEscreveu.de(onde)
     @user = user
     @account_user = account_user || account&.account_users&.find_by(user_id: user&.id)
     @telas = []
     @artigos = []
     @lembrancas = {}
     @propostas = ::Autonomia::Guide::Propostas.new
+    @andamento_anterior = ::Autonomia::Guide::AndamentoAnterior.new(turno_id)
+    continuar
   end
 
   # O `Answerer` avisa cada ferramenta chamada no turno; vai para o registro do pedido (#861).
@@ -93,14 +99,16 @@ class Autonomia::Guide::Contexto
   # do turno (`ChatJob#encerrar`) decide o destino de cada mensagem lida.
   #
   # #4083 — a foto ou o arquivo que foi junto é lido aqui: a pessoa não espera o fim da resposta para mandar.
-  # -> { textos: [String], na ordem em que ela escreveu; documentos: [{ name:, text: }] }
+  # -> { textos: [String], na ordem em que ela escreveu; telas: a de cada texto, ou nil quando ela não mudou;
+  #      documentos: [{ name:, text: }] }
   def mensagens_novas
-    return { textos: [], documentos: [] } if @pedido_id.blank?
+    return { textos: [], telas: [], documentos: [] } if @pedido_id.blank?
 
     juntas = ::Autonomia::Guide::Pedido.ler_juntas(@pedido_id)
     novos = juntas.flat_map { |junta| Array(junta['arquivos']) }.uniq - @arquivos
     @arquivos += novos
-    { textos: juntas.map { |junta| junta['texto'].to_s }, documentos: ::Autonomia::Guide::Arquivos.new(account: @account).ler(novos) }
+    { textos: juntas.map { |junta| junta['texto'].to_s }, telas: juntas.map { |junta| tela_nova(junta['onde']) },
+      documentos: ::Autonomia::Guide::Arquivos.new(account: @account).ler(novos) }
   end
 
   def administrador?
@@ -113,18 +121,6 @@ class Autonomia::Guide::Contexto
 
   def acoes
     @acoes ||= ::Autonomia::Guide::Acoes.new(account: @account, user: @user, account_user: @account_user)
-  end
-
-  # Executa agora, anotando cada linha que mudar para desfazer (#855). Uma
-  # execução por turno, com quantos passos o pedido precisar: criar a função,
-  # aplicá-la a três agentes e ajustar a caixa cabem no mesmo turno.
-  def executar(acao, dados)
-    acoes.conferir!(acao, dados)
-    @execucao ||= abrir_execucao
-    passo = @execucao.passos.size
-    resultado = ::Autonomia::Guide::Diario.gravando(@execucao, passo) { acoes.executar(acao, dados) }
-    @execucao.registrar_passo(acao: acao, frase: dados[:descricao], feito: resultado.ok, registro: resultado.registro)
-    resultado
   end
 
   # Uma ação sem desfazer que o Guia propõe (`Propostas#propor`).
@@ -266,18 +262,12 @@ class Autonomia::Guide::Contexto
 
   private
 
-  # Ligada ao turno já na abertura: se o processo cair depois, a tela ainda sabe o que foi feito (#4083).
-  def abrir_execucao
-    ::Autonomia::Guide::Execucao.abrir(account: @account, user: @user).tap { |execucao| marcar_no_turno(execution_id: execucao.id) }
-  end
+  # A tela em que a pessoa escreveu a mensagem do meio, quando não é a que o Guia já conhece.
+  def tela_nova(onde)
+    return if onde.blank? || onde == @onde
 
-  # Com o acesso de quem pediu: se o turno cair, quem perder o acesso não ouve de novo o que ele fez ou planejou.
-  def marcar_no_turno(**dados)
-    turno = ::Autonomia::Guide::Turno.find_by(id: @turno_id) if @turno_id
-    return if turno.nil?
-
-    acesso = ::Autonomia::Guide::AcessoDoTurno.new(@account_user).marca
-    turno.update!(**dados, diagnostico: turno.diagnostico.to_h.merge(::Autonomia::Guide::AcessoDoTurno::CHAVE => acesso))
+    @onde = onde
+    ::Autonomia::Guide::OndeEscreveu.new(contexto: self, onde: onde).bloco('A MENSAGEM A SEGUIR')
   end
 
   # O nome do recurso é do catálogo ("conversations"), nunca dado da conta. JSON quebrado fica sem ele.

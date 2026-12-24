@@ -47,9 +47,11 @@ module Autonomia::Guide::Diario
   class Sessao
     # `jobs` (#936): TODO job que o passo deixou na fila, por classe — a pausa de segurança de uma
     # tarefa longa mostra quantos. Os que apagam continuam virando pendência.
-    attr_reader :entradas, :apagadas_por_sql, :jobs
+    # `ao_criar`: roda na mesma transação que grava cada registro novo (`RegistroDoPasso`).
+    attr_reader :entradas, :apagadas_por_sql, :jobs, :ao_criar
 
-    def initialize
+    def initialize(ao_criar: nil)
+      @ao_criar = ao_criar
       @entradas = []
       @antes = {}.compare_by_identity
       @apagadas_por_sql = Hash.new(0)
@@ -119,7 +121,7 @@ module Autonomia::Guide::Diario
   def gravando(execucao, passo, ao_persistir: nil)
     raise ArgumentError, 'o caderno do Guia já está aberto nesta thread' if ativo?
 
-    atual = Sessao.new
+    atual = Sessao.new(ao_criar: ->(criado) { ::Autonomia::Guide::RegistroDoPasso.nasceu(execucao, passo, criado) })
     Thread.current[CHAVE] = atual
     ouvintes = ouvir(atual)
 
@@ -222,7 +224,10 @@ module Autonomia::Guide::Diario
   end
 
   def depois_de_criar(objeto)
-    anotar(objeto, 'create', depois: linha(objeto)) if registravel?(objeto)
+    return unless registravel?(objeto)
+
+    anotar(objeto, 'create', depois: linha(objeto))
+    sessao.ao_criar&.call(objeto)
   end
 
   # Os filhos entram antes do pai: o desfazer anda de trás para frente e recria o pai primeiro.

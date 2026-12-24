@@ -73,6 +73,26 @@ RSpec.describe Autonomia::Guide::Tela do
       )
     end
 
+    # #4197 — duas mensagens viraram uma pergunta só: a primeira continua dizendo a que tela se referia.
+    it 'a mensagem escrita antes, noutra tela, leva a seleção dela com a mesma leitura', :aggregate_failures do
+      fatos = nil
+      allow(Autonomia::Guide::Seed).to receive(:ready_agent_for).and_return(instance_double(Autonomia::Agents::Agent, id: 0))
+      allow(Autonomia::Agents::Retriever).to receive(:new).and_return(instance_double(Autonomia::Agents::Retriever, retrieve: []))
+      allow(Autonomia::Agents::Answerer).to receive(:new) do |**kwargs|
+        fatos = kwargs[:memoria].fatos
+        instance_double(Autonomia::Agents::Answerer,
+                        answer: Autonomia::Agents::AnswerResult.new(reply: 'ok', confidence: 1.0, handoff: { should: false }))
+      end
+      selecao = { 'recurso' => 'conversations', 'ids' => [visiveis.first.display_id, oculta.display_id], 'total' => 2 }
+      onde = { 'tela' => 'inbox_dashboard', 'contexto_tela' => { 'rota' => 'inbox_dashboard', 'selecionados' => selecao } }
+
+      Autonomia::Guide::Chat.new(account: conta, user: agente, message: "resolve essas\n\ne me avisa", route_context: 'home',
+                                 escritas_antes: [{ 'mensagens' => [{ 'ordem' => 1, 'texto' => 'resolve essas' }], 'onde' => onde }]).perform
+
+      expect(fatos).to include('Tela atual: home.', 'A 1ª MENSAGEM DESTA PERGUNTA, "resolve essas"', 'Tela atual: inbox_dashboard.',
+                               "ids #{visiveis.first.display_id} (2 selecionados", '1 dos selecionados não está visível')
+    end
+
     it 'marca como lido só o que ela vê', :aggregate_failures do
       tela.bloco
 

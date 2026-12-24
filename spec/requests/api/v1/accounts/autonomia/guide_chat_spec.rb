@@ -151,8 +151,24 @@ RSpec.describe 'Guia da Plataforma — pergunta em segundo plano', type: :reques
       expect(response).to have_http_status(:accepted)
       expect(response.parsed_body['junto_de']).to eq(pedido)
       nova = response.parsed_body['id']
-      expect(Autonomia::Guide::Pedido.retirar_juntas(pedido)).to eq([{ 'id' => nova, 'texto' => 'pensei melhor, pare' }])
+      expect(Autonomia::Guide::Pedido.juntas(pedido))
+        .to eq([{ 'id' => nova, 'texto' => 'pensei melhor, pare', 'onde' => { 'tela' => 'home' } }])
       expect(Autonomia::Guide::Turno.find_by(pedido_id: nova)).to have_attributes(status: 'junto', junto_de: pedido)
+    end
+
+    # #4197 — "mova esses" escrito no meio do trabalho: vai com a tela e a seleção de agora, na forma já conferida.
+    it 'leva a tela e a seleção de quando foi escrita' do
+      pedido, conversa_id = primeira_pergunta
+
+      post rota, params: { message: 'mova esses', junto_de: pedido, conversa_id: conversa_id, route_context: 'crm_kanban_index',
+                           route_params: { accountId: account.id, pipelineId: '3' },
+                           tela: { rota: 'crm_kanban_index', selecionados: { recurso: 'crm/cards', ids: [881, '882', 'x'], total: 2 } } },
+                 headers: admin.create_new_auth_token, as: :json
+
+      expect(Autonomia::Guide::Pedido.juntas(pedido).first['onde']).to eq(
+        'tela' => 'crm_kanban_index', 'parametros' => { 'pipelineId' => 3 },
+        'contexto_tela' => { 'rota' => 'crm_kanban_index', 'selecionados' => { 'recurso' => 'crm/cards', 'ids' => [881, 882], 'total' => 2 } }
+      )
     end
 
     # #4083 — a foto colada no meio da resposta vai com a mensagem, e volta no balão ao reabrir a conversa.
@@ -163,7 +179,7 @@ RSpec.describe 'Guia da Plataforma — pergunta em segundo plano', type: :reques
                            anexos: [{ nome: 'logo.png', tipo: 'imagem' }] },
                  headers: admin.create_new_auth_token, as: :json
 
-      expect(Autonomia::Guide::Pedido.retirar_juntas(pedido)).to contain_exactly(hash_including('texto' => 'usa este logo', 'arquivos' => ['foto-1']))
+      expect(Autonomia::Guide::Pedido.juntas(pedido)).to contain_exactly(hash_including('texto' => 'usa este logo', 'arquivos' => ['foto-1']))
       expect(Autonomia::Guide::Turno.find_by(pedido_id: response.parsed_body['id']).anexos).to eq([{ 'nome' => 'logo.png', 'tipo' => 'imagem' }])
     end
 
@@ -180,6 +196,30 @@ RSpec.describe 'Guia da Plataforma — pergunta em segundo plano', type: :reques
       pedido, = primeira_pergunta
 
       expect { junto(admin, pedido, nil) }.to have_enqueued_job(Autonomia::Guide::ChatJob)
+    end
+
+    # #4083 — a segunda aba não sabe que o Guia está trabalhando nesta conversa, e não manda `junto_de`.
+    def de_outra_aba(conversa_id, **extra)
+      post rota, params: { message: 'e quais são?', route_context: 'home', conversa_id: conversa_id }.merge(extra),
+                 headers: admin.create_new_auth_token, as: :json
+      response.parsed_body
+    end
+
+    it 'de outra aba, sem dizer o pedido, entra no trabalho em curso', :aggregate_failures do
+      pedido, conversa_id = primeira_pergunta
+
+      expect { de_outra_aba(conversa_id, acompanha_outro: true) }.not_to have_enqueued_job(Autonomia::Guide::ChatJob)
+      expect(response.parsed_body['junto_de']).to eq(pedido)
+    end
+
+    # A aba aberta antes do deploy não acompanha o pedido de outra: a pergunta dela tem resposta própria.
+    it 'de uma aba antiga, ou com o pedido em curso perdido, vira pergunta comum', :aggregate_failures do
+      _, conversa_id = primeira_pergunta
+
+      expect(de_outra_aba(conversa_id, pedido_id: SecureRandom.uuid)).not_to have_key('junto_de')
+
+      Autonomia::Guide::Turno.pluck(:pedido_id).each { |id| Autonomia::Guide::Retomada.esquecer(id) }
+      expect(de_outra_aba(conversa_id, acompanha_outro: true)).not_to have_key('junto_de')
     end
 
     # Revisão do #3144: trava ocupada não pode pôr um segundo Guia na conversa. A tela diz que não deu.
@@ -216,6 +256,20 @@ RSpec.describe 'Guia da Plataforma — pergunta em segundo plano', type: :reques
       expect(Autonomia::Guide::Conversa.where(user: admin).sole.turnos.count).to eq(1)
     end
 
+    # As duas idas chegam juntas: a segunda já leu o turno quando a primeira o encaminhou.
+    it 'ao mesmo tempo, a mensagem entra uma vez no trabalho em curso', :aggregate_failures do
+      pedido = perguntar(admin)
+      conversa = Autonomia::Guide::Turno.find_by(pedido_id: pedido).conversa
+      Autonomia::Guide::Turno.abrir(conversa: conversa, pedido_id: id_da_tela, pergunta: 'pare', tela: 'home')
+
+      destinos = Array.new(2) do
+        Autonomia::Guide::Encaminhamento.encaminhar(id_da_tela, conversa: conversa, junto_de: '', pergunta: { 'mensagem' => 'pare' }, procurar: true)
+      end
+
+      expect(destinos).to eq([pedido, pedido])
+      expect(Autonomia::Guide::Pedido.juntas(pedido).pluck('texto')).to eq(['pare'])
+    end
+
     it 'a mensagem do meio entra uma vez no trabalho em curso', :aggregate_failures do
       em_curso = perguntar(admin)
       conversa = Autonomia::Guide::Turno.find_by(pedido_id: em_curso).conversa
@@ -225,12 +279,28 @@ RSpec.describe 'Guia da Plataforma — pergunta em segundo plano', type: :reques
       expect(Autonomia::Guide::Pedido.ler_juntas(em_curso).pluck('texto')).to eq(['quantos funis?'])
     end
 
-    # O Redis caiu antes de gravar o pedido, ou depois de gravar e antes de o trabalho entrar na fila.
-    [[Autonomia::Guide::Pedido, :abrir], [Autonomia::Guide::ChatJob, :perform_later]].each do |onde, passo|
+    # A outra ida abriu o turno entre a procura e a gravação desta.
+    it 'as duas chegando juntas: a segunda não vê erro nem deixa uma conversa vazia', :aggregate_failures do
+      primeira = mandar
+      nenhuma = Autonomia::Guide::Turno.none
+      vezes = 0
+      allow(Autonomia::Guide::Turno).to receive(:de).and_wrap_original do |original, *args|
+        (vezes += 1) == 1 ? nenhuma : original.call(*args)
+      end
+
+      expect(mandar).to eq(primeira.merge('repetida' => true))
+      expect(response).to have_http_status(:accepted)
+      expect(Autonomia::Guide::Conversa.where(user: admin).count).to eq(1)
+    end
+
+    # O Redis caiu antes de gravar o pedido (a tela vê o erro), ou depois de guardar a pergunta e antes de o trabalho
+    # entrar na fila (o Guia já a aceitou, e ela não espera o vigia).
+    [[Autonomia::Guide::Pedido, :abrir, :service_unavailable],
+     [Autonomia::Guide::ChatJob, :perform_later, :accepted]].each do |onde, passo, desfecho|
       it "a ida que parou em #{passo} termina na segunda", :aggregate_failures do
         allow(onde).to receive(passo).and_raise(Redis::CannotConnectError)
         mandar
-        expect(response).to have_http_status(:service_unavailable)
+        expect(response).to have_http_status(desfecho)
         allow(onde).to receive(passo).and_call_original
 
         aceita = nil
@@ -333,7 +403,7 @@ RSpec.describe 'Guia da Plataforma — pergunta em segundo plano', type: :reques
       end
     end
 
-    # A mensagem do meio virou a pergunta seguinte, e o trabalho dela não entrou na fila: ninguém a leu.
+    # A mensagem do meio virou a pergunta seguinte, e o servidor não conseguiu guardá-la: ninguém a leu.
     it 'a pergunta seguinte que não entrou na fila vai na segunda ida, com as mensagens que ela cobre', :aggregate_failures do
       em_curso = perguntar(admin)
       conversa = Autonomia::Guide::Turno.find_by(pedido_id: em_curso).conversa
@@ -341,9 +411,9 @@ RSpec.describe 'Guia da Plataforma — pergunta em segundo plano', type: :reques
       mandar(admin, id_da_tela, conversa_id: conversa.id, junto_de: em_curso)
       guia = instance_double(Autonomia::Guide::Chat, perform: Autonomia::Guide::Chat::Result.new(text: 'São 3.', available: true))
       allow(Autonomia::Guide::Chat).to receive(:new).and_return(guia)
-      allow(Autonomia::Guide::ChatJob).to receive(:perform_later).and_raise(Redis::CannotConnectError)
+      allow(Autonomia::Guide::Retomada).to receive(:guardar).and_raise(Redis::CannotConnectError)
       Autonomia::Guide::ChatJob.perform_now(em_curso, { 'account_id' => account.id, 'user_id' => admin.id, 'locale' => 'pt_BR' })
-      allow(Autonomia::Guide::ChatJob).to receive(:perform_later).and_call_original
+      allow(Autonomia::Guide::Retomada).to receive(:guardar).and_call_original
 
       expect(Autonomia::Guide::Turno.find_by(pedido_id: id_da_tela).status).to eq('failed')
       expect { mandar(admin, id_da_tela, conversa_id: conversa.id) }.to have_enqueued_job(Autonomia::Guide::ChatJob)

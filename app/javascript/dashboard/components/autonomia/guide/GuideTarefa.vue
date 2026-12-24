@@ -6,6 +6,7 @@ import { avisarContaMudou } from './contaMudou';
 import { motivoUtilizavel } from 'dashboard/store/modules/autonomiaGuide';
 import Button from 'dashboard/components-next/button/Button.vue';
 import Banner from 'dashboard/components-next/banner/Banner.vue';
+import GuideAConferir from './GuideAConferir.vue';
 
 // #936 — o cartão de uma tarefa longa do Guia ("arruma os 512 nomes"). Um
 // cartão por estado, cada um com UMA ação principal: a amostra (Começar), a
@@ -99,7 +100,13 @@ const tabelas = computed(() =>
 const jobs = computed(() =>
   Object.values(tarefa.value?.canario?.jobs || {}).reduce((a, b) => a + b, 0)
 );
-const naoFeitos = computed(() => tarefa.value?.nao_feitos || []);
+const naoFeitos = computed(() =>
+  (tarefa.value?.nao_feitos || []).filter(linha => linha.status !== 'conferir')
+);
+// #4083 — o que não se sabe se foi feito.
+const aConferir = computed(() =>
+  (tarefa.value?.nao_feitos || []).find(linha => linha.status === 'conferir')
+);
 const desfazer = computed(() => tarefa.value?.desfazer || null);
 
 const parar = () => {
@@ -107,14 +114,21 @@ const parar = () => {
   relogio = null;
 };
 
+// A tarefa anda no servidor: a conta só está mudada de verdade quando ela para,
+// seja no fim, na pausa, no cancelamento ou depois de desfazer.
+const receber = data => {
+  const estavaAndando = andando.value;
+  tarefa.value = data;
+  if (estavaAndando && !andando.value) {
+    avisarContaMudou(data.acao ? [data.acao] : []);
+  }
+};
+
 const buscar = async () => {
   try {
     const { data } = await AutonomiaGuideAPI.tarefa(props.tarefaId);
     if (desmontado) return;
-    const estavaAndando = andando.value;
-    tarefa.value = data;
-    // A tarefa anda no servidor: a conta só mudou de verdade quando ela para.
-    if (estavaAndando && !andando.value) avisarContaMudou();
+    receber(data);
     falhouAoCarregar.value = false;
   } catch {
     if (!tarefa.value) falhouAoCarregar.value = true;
@@ -140,8 +154,7 @@ const comandar = async comando => {
       props.tarefaId,
       comando
     );
-    tarefa.value = data;
-    if (comando === 'desfazer' && !andando.value) avisarContaMudou();
+    receber(data);
     parar();
     if (andando.value) relogio = setTimeout(buscar, INTERVALO);
   } catch (error) {
@@ -391,7 +404,7 @@ onBeforeUnmount(() => {
       <p class="mb-0 text-xs font-medium text-n-slate-11">
         {{ tarefa.descricao }}
       </p>
-      <p class="mb-0 text-sm text-n-amber-11">
+      <p class="mb-0 text-sm text-n-slate-12">
         {{
           $t('AUTONOMIA_GUIDE.TASK.PAUSED', {
             feitos: processados,
@@ -400,9 +413,14 @@ onBeforeUnmount(() => {
         }}
         {{ tarefa.motivo }}
       </p>
+      <GuideAConferir v-if="aConferir" :linha="aConferir" />
       <div class="flex flex-wrap items-center gap-3 mt-1">
         <Button
-          :label="$t('AUTONOMIA_GUIDE.TASK.RESUME')"
+          :label="
+            aConferir && processados < tarefa.total
+              ? $t('AUTONOMIA_GUIDE.TASK.RESUME_OTHERS')
+              : $t('AUTONOMIA_GUIDE.TASK.RESUME')
+          "
           :is-loading="enviando === 'retomar'"
           icon="i-lucide-play"
           class="min-h-11"
@@ -486,6 +504,7 @@ onBeforeUnmount(() => {
           </span>
         </li>
       </ul>
+      <GuideAConferir v-if="aConferir" :linha="aConferir" />
       <template v-if="status === 'desfeita' && desfazer">
         <p class="mb-0 text-sm font-medium text-n-teal-11">
           {{ $t('AUTONOMIA_GUIDE.TASK.UNDONE', { n: desfazer.desfeitas }) }}
@@ -498,7 +517,11 @@ onBeforeUnmount(() => {
           }}
         </p>
       </template>
-      <div v-if="tarefa.desfazivel" class="flex flex-wrap items-center gap-2">
+      <div
+        v-if="tarefa.desfazivel"
+        class="flex flex-wrap items-center gap-2"
+        :class="{ 'mt-1': aConferir }"
+      >
         <Button
           :label="$t('AUTONOMIA_GUIDE.TASK.UNDO_ALL')"
           :is-loading="enviando === 'desfazer'"

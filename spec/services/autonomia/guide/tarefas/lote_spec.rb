@@ -106,6 +106,105 @@ RSpec.describe Autonomia::Guide::Tarefas::Lote do
     expect(mudancas.count).to eq(60)
   end
 
+  # #4083 — criar de novo poderia chegar duas vezes ao cliente.
+  describe 'o que cria e caiu no meio não se repete, e os outros seguem' do
+    let(:das_notas) do
+      notas = receita_de_nomes('acao' => 'POST contacts/:contact_id/notes', 'caminho' => { 'contact_id' => { '$item' => 'id' } },
+                               'corpo' => { 'content' => 'Ligar' })
+      comecar!(planejar!(conta, admin, notas))
+    end
+    let(:notas_dos_contatos) { Note.where(contact_id: contatos.map(&:id)) }
+
+    # -> o item que estava no meio quando o quarto caiu.
+    def cair_no_quarto(onde)
+      vez = 0
+      allow(Autonomia::Guide::Diario).to receive(onde).and_wrap_original do |original, *argumentos, **opcoes, &bloco|
+        vez += 1
+        raise Sidekiq::Shutdown if vez == 4
+
+        original.call(*argumentos, **opcoes, &bloco)
+      end
+      expect { rodar_lote!(das_notas) }.to raise_error(Sidekiq::Shutdown)
+      das_notas.itens.find_by(status: 'fazendo')
+    end
+
+    it 'gravado: o banco mostra que foi feito, e ninguém precisa conferir', :aggregate_failures do
+      interrompido = cair_no_quarto(:persistir)
+      rodar_lote!(das_notas)
+
+      expect(notas_dos_contatos.group(:contact_id).count.values).to all(eq(1))
+      expect(notas_dos_contatos.count).to eq(29)
+      expect(interrompido.reload).to have_attributes(status: 'feito', erro: nil)
+      expect(das_notas.reload).to have_attributes(feitos: 29, falhas: 0)
+      nota = Note.find_by(contact_id: interrompido.record_id)
+      expect(Autonomia::Guide::Mudanca.where(record_type: 'Note', record_id: nota.id, operacao: 'create').count).to eq(1)
+    end
+
+    it 'a mensagem que saiu enquanto a tarefa estava caída não a pausa' do
+      cair_no_quarto(:persistir)
+      travel 4.minutes do
+        conversa = create(:conversation, account: conta)
+        create(:message, :bot_message, conversation: conversa, account: conta, message_type: :outgoing, created_at: 1.minute.ago)
+        rodar_lote!(das_notas)
+      end
+
+      expect(das_notas.reload.motivo_pausa).not_to eq('mensagens')
+    end
+
+    it 'sem registro no banco: o relatório diz qual conferir', :aggregate_failures do
+      interrompido = cair_no_quarto(:gravando)
+      rodar_lote!(das_notas)
+
+      expect(notas_dos_contatos.count).to eq(28)
+      nome = Contact.find(interrompido.record_id).name
+      expect(interrompido.reload).to have_attributes(status: 'conferir', erro: nome)
+      linha = das_notas.reload.para_tela['nao_feitos'].sole
+      expect(linha).to include('status' => 'conferir', 'motivo' => include(nome), 'total' => 1)
+      expect(linha['telas'].sole).to include('route_name' => 'contacts_edit', 'params' => { 'contactId' => interrompido.record_id.to_s })
+      expect(das_notas).to have_attributes(feitos: 28, falhas: 1)
+    end
+  end
+
+  it 'a plataforma que falha no meio de criar deixa o item para conferir, e não como falha comum', :aggregate_failures do
+    allow_any_instance_of(Autonomia::Guide::Acoes).to receive(:executar) # rubocop:disable RSpec/AnyInstance
+      .and_return(Autonomia::Guide::Acoes::Resultado.new(ok: false, incerto: true, mensagem: 'Não consegui.'))
+    notas = receita_de_nomes('acao' => 'POST contacts/:contact_id/notes', 'caminho' => { 'contact_id' => { '$item' => 'id' } },
+                             'corpo' => { 'content' => 'Ligar' })
+    das_notas = comecar!(planejar!(conta, admin, notas))
+    rodar_lote!(das_notas)
+
+    item = das_notas.itens.order(:posicao).first
+    expect(item).to have_attributes(status: 'conferir', erro: Contact.find(item.record_id).name)
+    linha = das_notas.reload.para_tela['nao_feitos'].sole
+    expect(linha['total']).to eq(das_notas.falhas)
+    expect(linha['telas'].size).to eq(5)
+    expect(das_notas.itens.where(status: 'conferir').pluck(:erro)).to all(satisfy { |nome| linha['motivo'].include?(nome) })
+    expect(das_notas.motivo_pausa).to eq('falhas')
+  end
+
+  it 'sem nada por fazer, o que ficou na dúvida vai para o relatório final, e não para uma pausa', :aggregate_failures do
+    allow_any_instance_of(Autonomia::Guide::Acoes).to receive(:executar) # rubocop:disable RSpec/AnyInstance
+      .and_return(Autonomia::Guide::Acoes::Resultado.new(ok: false, incerto: true, mensagem: 'Não consegui.'))
+    notas = receita_de_nomes('acao' => 'POST contacts/:contact_id/notes', 'caminho' => { 'contact_id' => { '$item' => 'id' } },
+                             'corpo' => { 'content' => 'Ligar' })
+    das_notas = comecar!(planejar!(conta, admin, notas))
+    das_notas.itens.where(posicao: 3..).delete_all
+    rodar_lote!(das_notas)
+
+    expect(das_notas.reload).to have_attributes(status: 'concluida', motivo_pausa: nil, falhas: 3)
+  end
+
+  it 'o item que outro lote já pegou não é feito outra vez', :aggregate_failures do
+    item = tarefa.itens.pendentes.first
+    parado = Autonomia::Guide::TarefaItem.find(item.id)
+
+    expect(item.comecar!('Rita')).to be(true)
+    item.concluir!('feito')
+
+    expect(parado.comecar!('Rita')).to be(false)
+    expect(parado.status).to eq('feito')
+  end
+
   # AC-TL7 — cada gatilho de pausa leva a `pausada` com o motivo legível.
   describe 'as pausas automáticas' do
     def expect_pausou_por(motivo)
