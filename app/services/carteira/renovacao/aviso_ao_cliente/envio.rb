@@ -42,8 +42,11 @@ class Carteira::Renovacao::AvisoAoCliente::Envio
                                          literal_content: true, literal_template_params: !livre?).perform
   end
 
+  # A ficha pode ter perdido o telefone depois que a passada escolheu quem recebe.
   def espera?
-    @caixa.nil? || Aviso.caiu?(@caixa) || conversando? || (livre? ? descansando? : modelo.nil?)
+    return true if @caixa.nil? || @contato.phone_number.blank?
+
+    Aviso.caiu?(@caixa) || conversando? || (livre? ? descansando? : modelo.nil?)
   end
 
   private
@@ -85,9 +88,9 @@ class Carteira::Renovacao::AvisoAoCliente::Envio
     "carteira:lembrete_recusado:#{@caixa.id}:#{@contato.id}"
   end
 
-  # Só o resumo: o telefone não fica no Redis. A ficha pode ter perdido o telefone depois da seleção.
+  # Só o resumo: o telefone não fica no Redis.
   def este_numero
-    Digest::SHA256.hexdigest(@contato.phone_number.to_s)
+    Digest::SHA256.hexdigest(@contato.phone_number)
   end
 
   def livre?

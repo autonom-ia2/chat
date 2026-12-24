@@ -48,6 +48,22 @@ RSpec.describe Carteira::Renovacao::AvisosDaContaJob do
     expect { described_class.perform_now(account.id) }.to have_enqueued_job(do_cliente).with(account.id, conversando.id).once
   end
 
+  it 'a ficha que perde o telefone no meio da passada não para os outros, no celular e no oficial' do
+    destinatarios = Carteira::Renovacao::AvisoAoCliente::Destinatarios
+    oficial = caixa_oficial(account)
+    autorizar_custo(account)
+    modelos_do_lembrete(oficial, { 30 => 'APPROVED' })
+    sem_telefone, outro = [10, 11].map { |numero| cliente_com_seguro(numero) }
+    vezes = destinatarios.new(config).call
+    sem_telefone.update!(phone_number: nil)
+    allow(destinatarios).to receive(:new).and_return(instance_double(destinatarios, call: vezes))
+
+    [caixa, oficial].each do |inbox|
+      config.update!(aviso_inbox: inbox)
+      expect { described_class.perform_now(account.id) }.to have_enqueued_job(do_cliente).with(account.id, outro.id).once
+    end
+  end
+
   it 'não fala com ninguém de madrugada, à noite nem no domingo, no fuso da conta' do
     cliente_com_seguro(10)
     # 08h59 e 19h de quinta, e meio-dia de domingo, em São Paulo.
