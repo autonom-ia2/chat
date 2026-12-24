@@ -12,7 +12,7 @@ module Crm::MetaAds::ComentariosIa::Venda::Ditos
   GRANDEZAS = %w[mil milhão milhões].freeze
   VALORES = %i[dinheiro porcento vezes].freeze
   HORAS = %w[h hs hr hrs hora horas am pm].freeze
-  AS = 'às'.freeze
+  ANTES_DA_HORA = %w[às das].freeze
   # O número escrito vale como hora, e a hora como número. O dia do mês (Fontes) só vale como número.
   TAMBEM = { numero: :hora, hora: :numero, dia: :numero }.freeze
 
@@ -37,11 +37,11 @@ module Crm::MetaAds::ComentariosIa::Venda::Ditos
 
   # O que estes ditos deixam a fala dizer.
   def autorizam(ditos)
-    ditos += ditos.select { |dito| dito.tipo == :hora }.filter_map { |dito| no_relogio_de_doze(dito) }
-    ditos + ditos.select { |dito| TAMBEM.key?(dito.tipo) }.map { |dito| Dito.new(TAMBEM[dito.tipo], dito.texto) }
+    tambem = ditos.select { |dito| TAMBEM.key?(dito.tipo) }.map { |dito| Dito.new(TAMBEM[dito.tipo], dito.texto) }
+    ditos + tambem + ditos.select { |dito| dito.tipo == :hora }.filter_map { |dito| no_relogio_de_doze(dito) }
   end
 
-  # "16:30" também é "4:30" da tarde.
+  # "16:30" também é "4:30" da tarde. Só como hora: 16h não autoriza "4 aulas".
   def no_relogio_de_doze(dito)
     hora, *minutos = dito.texto.split(':')
     Dito.new(:hora, [hora.to_i - 12, *minutos].join(':')) if hora.to_i.between?(13, 23)
@@ -79,13 +79,13 @@ module Crm::MetaAds::ComentariosIa::Venda::Ditos
     hora?(pedaco, antes, depois) ? :hora : :numero
   end
 
-  # "16h", "16h30", "16:00", "16 horas", "4pm" e "às 16".
+  # "16h", "16h30", "16:00", "16 horas", "4pm", "às 16" e "das 16".
   def hora?(pedaco, antes = nil, depois = nil)
     lido = numero(pedaco)
     partes = lido.downcase.tr('h', ':').split(':')
     return false unless so_numeros?(partes)
 
-    partes.many? || antes.to_s.downcase == AS || [colado(pedaco, lido), palavra(depois)].any? { |unidade| HORAS.include?(unidade) }
+    partes.many? || ANTES_DA_HORA.include?(antes.to_s.downcase) || [colado(pedaco, lido), palavra(depois)].any? { |unidade| HORAS.include?(unidade) }
   end
 
   # Em "R$ 97 10 aulas", a moeda é só do 97.

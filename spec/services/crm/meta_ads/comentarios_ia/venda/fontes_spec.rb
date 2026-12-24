@@ -39,6 +39,7 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Venda::Fontes do
 
       expect(as_quatro.map { |fala| sai?(fala, lidos) }).to all(be(true))
       expect(outra_hora.map { |fala| sai?(fala, lidos) }).to all(be(false))
+      expect(sai?('Tenho das 5 às 16.', lidos + described_class.do_calendario(account))).to be(false)
     end
   end
 
@@ -46,15 +47,20 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Venda::Fontes do
     expect(sai?('Às 4:30 da tarde.', described_class.do_texto('Turma às 16h30'))).to be(true)
     expect(sai?('Das 9 às 6 da tarde.', described_class.do_texto('Aberto 9h-18h'))).to be(true)
     expect(sai?('Em 12 horas.', described_class.do_texto('Atendemos 24 horas'))).to be(false)
-    expect(sai?('São 4 aulas.', described_class.do_texto('São 16 aulas'))).to be(false)
+    expect(sai?('Das 2 às 5 da tarde.', described_class.do_texto('Aberto das 14h às 17h'))).to be(true)
+    expect(sai?('São 4 aulas.', described_class.do_texto('Início às 16h'))).to be(false)
   end
 
-  it '"às 16" é hora: o dia 16 do calendário não autoriza', :aggregate_failures do
+  it '"às 16" e "das 16" são hora: o dia 16 do calendário não autoriza', :aggregate_failures do
     travel_to(Time.zone.local(2027, 1, 5, 12)) do
       calendario = described_class.do_calendario(account)
       expect(['Amanhã, dia 6.', 'No dia 16.', 'Em 16/01.'].map { |fala| sai?(fala, calendario) }).to all(be(true))
-      expect(['Tenho às 16.', 'Tenho às 4 da tarde.'].map { |fala| sai?(fala, calendario) }).to all(be(false))
+      expect(['Tenho às 16.', 'Tenho das 16 às 18.', 'Tenho às 4 da tarde.'].map { |fala| sai?(fala, calendario) }).to all(be(false))
     end
+  end
+
+  it 'o número escrito vale também depois de "das"' do
+    expect(sai?('Uma das 16 aulas é ao vivo.', described_class.do_texto('São 16 aulas'))).to be(true)
   end
 
   it 'o número dentro de um endereço não vale sozinho' do
