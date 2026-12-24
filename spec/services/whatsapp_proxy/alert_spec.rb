@@ -38,7 +38,7 @@ RSpec.describe WhatsappProxy::Alert do
 
     before do
       create(:user, account: client_account, role: :administrator)
-      Redis::Alfred.delete('whatsapp_proxy:alert:volta_falhou:5511987654321')
+      %w[volta_falhou quarentena_sem_destino].each { |code| Redis::Alfred.delete("whatsapp_proxy:alert:#{code}:5511987654321") }
     end
 
     def avisos(account)
@@ -48,7 +48,7 @@ RSpec.describe WhatsappProxy::Alert do
     it 'warns the platform admins, never the client account, with inbox/account numbers and a masked IP only' do
       channel
       with_modified_env(WHATSAPP_PROXY_ALERT_ACCOUNT_ID: platform.id.to_s) do
-        described_class.notify!('volta_falhou', 'detalhe técnico com 5511987654321',
+        described_class.notify!('quarentena_sem_destino', 'detalhe técnico com 5511987654321',
                                 level: :error, session: '5511987654321', ip: '10.20.30.40:6000')
       end
 
