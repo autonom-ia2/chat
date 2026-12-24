@@ -30,7 +30,8 @@ module Autonomia::Agents::Operate::ComPessoaProxima
   end
 
   def assunto_da_empresa?
-    ::Autonomia::Agents::Operate::AssuntoComPessoaProxima.new(agent: @agent, mensagem: mensagem_da_pessoa, historico: history).da_empresa?
+    ::Autonomia::Agents::Operate::AssuntoComPessoaProxima.new(agent: @agent, mensagem: mensagem_da_pessoa,
+                                                              historico: conversa_com_as_falas.itens).da_empresa?
   end
 
   # A foto e o arquivo sem texto também são mensagem: o modelo sabe que vieram, não o que mostram.

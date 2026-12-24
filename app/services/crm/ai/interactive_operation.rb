@@ -31,6 +31,7 @@ class Crm::Ai::InteractiveOperation # rubocop:disable Metrics/ClassLength
     when Crm::MetaAds::ComentariosIa::EnsaioNaFila::OPERACAO then Crm::MetaAds::ComentariosIa::EnsaioNaFila.autorizar!(@context, @inputs)
     when Crm::MetaAds::ComentariosIa::Venda::ExemploNaFila::OPERACAO
       Crm::MetaAds::ComentariosIa::Venda::ExemploNaFila.autorizar!(@context, @inputs)
+    when Onboarding::Montagem::NaFila::OPERACAO then Onboarding::Montagem::NaFila.autorizar!(@context)
     else raise ArgumentError, 'unknown_interactive_operation'
     end
   end
@@ -57,6 +58,7 @@ class Crm::Ai::InteractiveOperation # rubocop:disable Metrics/ClassLength
     when Crm::MetaAds::ComentariosIa::EnsaioNaFila::OPERACAO then Crm::MetaAds::ComentariosIa::EnsaioNaFila.executar(@context, @inputs)
     when Crm::MetaAds::ComentariosIa::Venda::ExemploNaFila::OPERACAO
       Crm::MetaAds::ComentariosIa::Venda::ExemploNaFila.executar(@context, @inputs)
+    when Onboarding::Montagem::NaFila::OPERACAO then Onboarding::Montagem::NaFila.executar(@context, @inputs)
     end
   end
 
