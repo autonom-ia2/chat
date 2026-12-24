@@ -27,7 +27,7 @@ RSpec.describe 'Guia da Plataforma — arquivos da conversa', type: :request do
     enviar(zip, 'planilha.csv', 'text/csv')
 
     expect(response).to have_http_status(:unprocessable_entity)
-    expect(response.parsed_body['error']).to eq(I18n.t('autonomia.guide.file.invalid_type'))
+    expect(response.parsed_body['error']).to eq(I18n.t('autonomia.guide.file.invalid_type', nome: 'planilha.csv'))
   end
 
   # O arquivo pode ter dado de cliente: passado o prazo do link, sai do armazenamento.

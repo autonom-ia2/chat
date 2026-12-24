@@ -26,17 +26,19 @@ class Autonomia::Guide::Contexto
   # `registro` (#861): o diagnóstico do pedido, quando quem chama quer um. Nulo na bateria e nas specs.
   # `turno_id` (#933): o turno onde uma anotação nasce, para o painel dizer de que conversa ela veio.
   # `pedido_id`: o pedido no Redis. Nulo na bateria e nas specs: aí nenhuma mensagem nova chega e nenhuma etapa é anotada.
-  def initialize(account:, user:, account_user: nil, registro: nil, turno_id: nil, pedido_id: nil) # rubocop:disable Metrics/ParameterLists
+  # `arquivos`: os que a pergunta já trouxe; numa mensagem do meio, só os outros são novos (`mensagens_novas`).
+  def initialize(account:, user:, account_user: nil, registro: nil, turno_id: nil, pedido_id: nil, arquivos: []) # rubocop:disable Metrics/ParameterLists
     @account = account
     @registro = registro
     @turno_id = turno_id
     @pedido_id = pedido_id
+    @arquivos = Array(arquivos)
     @user = user
     @account_user = account_user || account&.account_users&.find_by(user_id: user&.id)
     @telas = []
     @artigos = []
     @lembrancas = {}
-    @propostas = []
+    @propostas = ::Autonomia::Guide::Propostas.new
   end
 
   # O `Answerer` avisa cada ferramenta chamada no turno; vai para o registro do pedido (#861).
@@ -88,11 +90,17 @@ class Autonomia::Guide::Contexto
 
   # O que a pessoa escreveu enquanto este turno trabalhava (`Pedido.acrescentar`). O `Answerer` pergunta a cada rodada
   # de ferramentas e entrega ao modelo como fala dela; quem decide se para, muda o caminho ou segue é o modelo. O fim
-  # do turno (`ChatJob#encerrar`) decide o destino de cada mensagem lida. -> [String], na ordem em que ela escreveu.
+  # do turno (`ChatJob#encerrar`) decide o destino de cada mensagem lida.
+  #
+  # #4083 — a foto ou o arquivo que foi junto é lido aqui: a pessoa não espera o fim da resposta para mandar.
+  # -> { textos: [String], na ordem em que ela escreveu; documentos: [{ name:, text: }] }
   def mensagens_novas
-    return [] if @pedido_id.blank?
+    return { textos: [], documentos: [] } if @pedido_id.blank?
 
-    ::Autonomia::Guide::Pedido.ler_juntas(@pedido_id).map { |junta| junta['texto'].to_s }
+    juntas = ::Autonomia::Guide::Pedido.ler_juntas(@pedido_id)
+    novos = juntas.flat_map { |junta| Array(junta['arquivos']) }.uniq - @arquivos
+    @arquivos += novos
+    { textos: juntas.map { |junta| junta['texto'].to_s }, documentos: ::Autonomia::Guide::Arquivos.new(account: @account).ler(novos) }
   end
 
   def administrador?
@@ -112,78 +120,24 @@ class Autonomia::Guide::Contexto
   # aplicá-la a três agentes e ajustar a caixa cabem no mesmo turno.
   def executar(acao, dados)
     acoes.conferir!(acao, dados)
-    @execucao ||= ::Autonomia::Guide::Execucao.abrir(account: @account, user: @user)
+    @execucao ||= abrir_execucao
     passo = @execucao.passos.size
     resultado = ::Autonomia::Guide::Diario.gravando(@execucao, passo) { acoes.executar(acao, dados) }
     @execucao.registrar_passo(acao: acao, frase: dados[:descricao], feito: resultado.ok, registro: resultado.registro)
     resultado
   end
 
-  # As ações sem desfazer que o Guia propôs neste turno, na ordem. A tela mostra uma de cada vez (`FilaDeAcoes`).
-  #
-  # O modelo também propõe de novo para corrigir: a mesma mudança, no mesmo registro, pedida numa ida seguinte toma o lugar
-  # da anterior. Criar e mandar (POST) sempre somam: duas campanhas ou duas mensagens podem vir uma em cada ida. A que veio
-  # igual em tudo é a mesma, e fica uma só. E a campanha a que faltava algo, proposta de novo com o mesmo nome ou no
-  # mesmo registro, é a mesma completada.
-  #
-  # Só uma a que falta algo entra por vez: tocar no conserto dela volta para a conversa, e a seguinte ficaria escondida. A
-  # outra o Guia diz que vem depois, e segue com ela na conversa.
-  # -> { total:, no_lugar_de: a frase da que saiu, ou nil }, ou { depois_de: a frase da que falta completar }
-  def propor(nome:, dados:, descricao:)
-    nova = { nome: nome, dados: dados, descricao: descricao }
-    ida = @registro&.ida_atual
-    lugar = lugar_da(nova, ida)
-    incompleta = a_completar_antes_de(nova) unless lugar
-    return { depois_de: incompleta.dig(:descricao, :frase) } if incompleta
-
-    saiu = @propostas[lugar][:proposta] if lugar
-    @propostas[lugar || @propostas.size] = { proposta: nova, ida: ida }
-    { total: @propostas.size, no_lugar_de: frase_da_que_saiu(saiu, nova) }
-  end
-
-  # A repetida igual em tudo não tirou nada.
-  def frase_da_que_saiu(saiu, nova) = (saiu.dig(:descricao, :frase) if saiu && corpo_de(saiu) != corpo_de(nova))
-
-  def a_completar_antes_de(nova)
-    @propostas.pluck(:proposta).find { |proposta| falta_algo?(proposta) } if falta_algo?(nova)
-  end
+  # Uma ação sem desfazer que o Guia propõe (`Propostas#propor`).
+  def propor(nome:, dados:, descricao:) = @propostas.propor({ nome: nome, dados: dados, descricao: descricao }, @registro&.ida_atual)
 
   # O `acao` da resposta: a primeira, com as próximas na fila; nil sem nenhuma.
-  def proposta = ::Autonomia::Guide::FilaDeAcoes.montar(@propostas.pluck(:proposta))
-
-  # O lugar da proposta que esta repete ou corrige; nil quando ela é outra mudança.
-  def lugar_da(nova, ida)
-    do_alvo = @propostas.each_index.select { |lugar| alvo_de(@propostas[lugar][:proposta]) == alvo_de(nova) }
-    igual = do_alvo.find { |lugar| corpo_de(@propostas[lugar][:proposta]) == corpo_de(nova) }
-    return igual if igual
-
-    do_alvo.find { |lugar| @propostas[lugar][:ida] != ida && corrige?(@propostas[lugar][:proposta], nova) }
-  end
-
-  def corrige?(anterior, nova)
-    return true unless nova[:nome].start_with?('POST ')
-
-    falta_algo?(anterior) && (nova[:nome].include?(':') || (titulo_de(nova).present? && titulo_de(nova) == titulo_de(anterior)))
-  end
-
-  # A campanha sem público ou com a mensagem pela metade (`CartaoDaCampanha`).
-  def falta_algo?(proposta) = proposta.dig(:descricao, :conserto).present?
-
-  # A plataforma aceita os campos da campanha soltos ou dentro de `campaign`.
-  def titulo_de(proposta)
-    corpo = corpo_de(proposta).to_h.with_indifferent_access
-    (corpo[:campaign].is_a?(Hash) ? corpo[:campaign] : corpo)[:title]
-  end
-
-  # A ação e o registro.
-  def alvo_de(proposta) = [proposta[:nome], proposta.dig(:dados, :caminho).to_h.transform_values(&:to_s)]
-
-  def corpo_de(proposta) = proposta.dig(:dados, :corpo)
+  def proposta = @propostas.montar
 
   # #936 — a tarefa longa que o Guia planejou neste turno: a tela mostra o cartão dela (`tarefa:
   # {id, status}` na resposta) e busca o resto em `GET tarefas/:id`. A última vale.
   def tarefa_planejada(tarefa)
     @tarefa = { 'id' => tarefa.id, 'status' => tarefa.status }
+    marcar_no_turno
   end
 
   # #3158 (B8b) — a revisão de conversas que o Guia começou neste turno: a tela mostra o cartão dela (`revisao:
@@ -311,6 +265,20 @@ class Autonomia::Guide::Contexto
   end
 
   private
+
+  # Ligada ao turno já na abertura: se o processo cair depois, a tela ainda sabe o que foi feito (#4083).
+  def abrir_execucao
+    ::Autonomia::Guide::Execucao.abrir(account: @account, user: @user).tap { |execucao| marcar_no_turno(execution_id: execucao.id) }
+  end
+
+  # Com o acesso de quem pediu: se o turno cair, quem perder o acesso não ouve de novo o que ele fez ou planejou.
+  def marcar_no_turno(**dados)
+    turno = ::Autonomia::Guide::Turno.find_by(id: @turno_id) if @turno_id
+    return if turno.nil?
+
+    acesso = ::Autonomia::Guide::AcessoDoTurno.new(@account_user).marca
+    turno.update!(**dados, diagnostico: turno.diagnostico.to_h.merge(::Autonomia::Guide::AcessoDoTurno::CHAVE => acesso))
+  end
 
   # O nome do recurso é do catálogo ("conversations"), nunca dado da conta. JSON quebrado fica sem ele.
   def recurso_lido(call)

@@ -73,7 +73,8 @@ class Autonomia::Guide::Turno < ApplicationRecord
       dados = resultado.to_h.with_indifferent_access
       return if turno.nil?
 
-      transaction do
+      # Travado: a pergunta repetida pode estar levando o turno para outra conversa, e a fila vai com ele.
+      turno.with_lock do
         turno.update!(desfecho(dados).merge(diagnostico: com_graficos(diagnostico, dados[:graficos])))
         ::Autonomia::Guide::FilaDeAcoes.guardar(turno, dados[:acao])
       end
@@ -94,10 +95,23 @@ class Autonomia::Guide::Turno < ApplicationRecord
       Rails.logger.warn("[autonomia][guide][turno] juntar pedido=#{pedido_id} #{e.class}")
     end
 
+    # O que o Guia fez antes de cair fica no turno, como em `concluir`: a execução some em 5 dias, e a conversa não. O
+    # acesso com que ele agiu também fica (`Contexto#abrir_execucao`).
     def falhar(pedido_id, diagnostico)
-      find_by(pedido_id: pedido_id)&.update!(status: FALHOU, diagnostico: diagnostico)
+      turno = find_by(pedido_id: pedido_id)
+      return if turno.nil?
+
+      feito = turno.execucao ? { passos: turno.execucao.resumo['passos'] } : {}
+      acesso = turno.diagnostico.to_h.slice(::Autonomia::Guide::AcessoDoTurno::CHAVE)
+      turno.update!(status: FALHOU, diagnostico: acesso.merge(diagnostico), **feito)
     rescue StandardError => e
       Rails.logger.warn("[autonomia][guide][turno] falhar pedido=#{pedido_id} #{e.class}")
+    end
+
+    # A pergunta não chegou à fila: ninguém trabalhou nela, e mandá-la outra vez não repete nada
+    # (`PerguntaRepetida`). A falha do `ChatJob` não passa por aqui: ele pode já ter mexido na conta.
+    def nao_entrou_na_fila(pedido_id, error)
+      falhar(pedido_id, ::Autonomia::Guide::Registro.new.diagnostico(erro: error.class.name).merge('nao_entrou_na_fila' => true))
     end
 
     private
@@ -157,6 +171,15 @@ class Autonomia::Guide::Turno < ApplicationRecord
   # O pedido que leu esta mensagem e respondeu por ela (status `junto`).
   def junto_de
     diagnostico.is_a?(Hash) ? diagnostico['junto_de'] : nil
+  end
+
+  def pendente? = status == PENDENTE
+
+  # O trabalho do Guia terminou: com resposta, sem ela ou em falha.
+  def respondido? = [PRONTO, RETIDO, FALHOU].include?(status)
+
+  def nao_entrou_na_fila?
+    status == FALHOU && diagnostico.is_a?(Hash) && diagnostico['nao_entrou_na_fila'] == true
   end
 
   # O Guia fora do ar (`Chat#unavailable`) termina como falha; o registro diz qual foi. A tela reabre a conversa com

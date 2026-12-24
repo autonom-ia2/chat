@@ -109,8 +109,8 @@ en:
       in_progress: 'This is already being done. Wait a moment.'
       file:
         required: 'Choose a file to attach.'
-        invalid_type: 'I can read PDF, Word, Excel, CSV, text, JSON, audio and image files.'
-        too_large: 'This file is larger than 25 MB.'
+        invalid_type: 'I cannot open "%{nome}". Send a photo, a PDF, Word or Excel.'
+        too_large: '"%{nome}" is too big. Send a photo, a PDF, Word or Excel of up to 25 MB.'
         not_audio: 'I could not hear this recording. Try recording again.'
       avisos:
         pergunta: 'Want me to look into it with you?'

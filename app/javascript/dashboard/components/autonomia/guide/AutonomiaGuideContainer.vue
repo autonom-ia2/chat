@@ -41,6 +41,7 @@ import GuideTarefa from './GuideTarefa.vue';
 import GuideRevisao from './GuideRevisao.vue';
 import GuideUserMessage from './GuideUserMessage.vue';
 import { useRespostaDoGuia } from './useRespostaDoGuia';
+import { quando } from './useSubidaDeAnexos';
 import { useAcaoDoGuia } from './useAcaoDoGuia';
 import { useNavegacaoDoGuia } from './useNavegacaoDoGuia';
 import { useAvisosNaConversa } from './useAvisosNaConversa';
@@ -205,7 +206,7 @@ if (!props.embutido) {
 
 const hasMessages = computed(() => messages.length > 0);
 const ultimaDaPergunta = computed(
-  () => messages.filter(item => !item.aviso).at(-1)?.id
+  () => messages.filter(item => !item.aviso && !item.naoEnviada).at(-1)?.id
 );
 
 // #697 — ao abrir, o painel sugere os artigos da Central sobre a tela aberta (a API já
@@ -270,6 +271,7 @@ const {
   manterResposta,
   ficarAqui,
   mostrarFala,
+  mostrarFalha,
   mostrarDecisao,
   pessoaRolou,
   pegouABarra,
@@ -282,6 +284,13 @@ const handleClickOutside = () => {
   if (document.querySelector('dialog[open]')) return;
   if (props.embutido) return;
   if (isSmallScreen.value && isPanelOpen.value) closePanel();
+};
+
+// #4083 — com o painel fechado não há campo: o texto espera ele abrir.
+const devolverAoCampo = async texto => {
+  const conta = accountId.value;
+  await quando(() => composerRef.value);
+  if (accountId.value === conta) composerRef.value.devolver(texto);
 };
 
 // O envio, a busca da resposta e a conversa da tela.
@@ -305,12 +314,15 @@ const {
   resetConversation,
   conversaApagada,
   recomecar,
-  saiuDaTela,
   sendMessage,
   tentarDeNovo,
   enviarVoz,
   tentarVozDeNovo,
+  reenviar,
   anexarArquivo,
+  subirDeNovo,
+  recado,
+  esquecerRecado,
   avisarLimiteDeAnexos,
 } = useRespostaDoGuia({
   embutido: props.embutido,
@@ -320,7 +332,12 @@ const {
     vendoMemoria.value = false;
   },
   aoContarExecucao: execucao => emit('execucao', execucao),
+  aoDevolver: devolverAoCampo,
 });
+
+// #4083 — a que não foi enviada fica no fim, depois até da resposta em curso.
+const naConversa = computed(() => messages.filter(m => !m.naoEnviada));
+const naoEnviadas = computed(() => messages.filter(m => m.naoEnviada));
 
 const abrirDoHistorico = id => {
   vendoHistorico.value = false;
@@ -331,7 +348,7 @@ const abrirDoHistorico = id => {
 // pendente: são resposta àquela fala.
 const mostraRespostasRapidas = computed(() => {
   if (!props.respostasRapidas.length || ocupado.value) return false;
-  const ultima = messages[messages.length - 1];
+  const ultima = naConversa.value[naConversa.value.length - 1];
   return Boolean(ultima) && ultima.message_type !== 'user';
 });
 
@@ -374,7 +391,8 @@ const respondida = ({ id, acao, chegouEm }) => {
   const { conserto } = acao.descricao;
   if (!conserto) return false;
 
-  const depois = messages.filter(outra => outra.id > id);
+  // A que não foi enviada ainda não respondeu nada: o botão do conserto continua.
+  const depois = naConversa.value.filter(outra => outra.id > id);
   if (acao.fila?.posicao > 1 && !chegouEm)
     return depois.some(
       outra =>
@@ -465,20 +483,28 @@ const scrollSignal = computed(() =>
 
 // #4083 — a fala do Guia aparece pelo começo (`useRolagemDoGuia`); o resto (a
 // pergunta que saiu, o desfecho de um cartão) fica no fim.
-watch([scrollSignal, () => messages.length], (_, [, antes]) => {
-  const nova = messages.reduce((a, b) => (b.id > a.id ? b : a), { id: 0 });
-  const falouAgora =
-    messages.length === antes + 1 && nova.message_type === 'assistant';
-  // Pelo id: o `reduce` da store entrega outro embrulho do mesmo item.
-  const ehAUltima = nova.id === messages[messages.length - 1]?.id;
-  if (!falouAgora) aoFim();
-  else if (nova.chegouEm) mostrarFala(nova.id);
-  // A que pede uma decisão chega com os botões à vista.
-  else if (ehAUltima && !ocupado.value && nova.acao) mostrarDecisao();
-  // Com outra pergunta já em curso, a pessoa ainda vai ler esta.
-  else if (ehAUltima && !ocupado.value) acompanharResposta();
-  else manterResposta();
-});
+watch(
+  [scrollSignal, () => messages.length, () => naoEnviadas.value.length],
+  ([, , falhas], [, antes, falhasAntes]) => {
+    if (falhas > falhasAntes) {
+      mostrarFalha();
+      return;
+    }
+    const nova = messages.reduce((a, b) => (b.id > a.id ? b : a), { id: 0 });
+    const falouAgora =
+      messages.length === antes + 1 && nova.message_type === 'assistant';
+    // Pelo id: o `reduce` da store entrega outro embrulho do mesmo item.
+    const ehAUltima =
+      nova.id === naConversa.value[naConversa.value.length - 1]?.id;
+    if (!falouAgora) aoFim();
+    else if (nova.chegouEm) mostrarFala(nova.id);
+    // A que pede uma decisão chega com os botões à vista.
+    else if (ehAUltima && !ocupado.value && nova.acao) mostrarDecisao();
+    // Com outra pergunta já em curso, a pessoa ainda vai ler esta.
+    else if (ehAUltima && !ocupado.value) acompanharResposta();
+    else manterResposta();
+  }
+);
 watch(ocupado, trabalhando => {
   if (trabalhando) aoFim();
 });
@@ -515,6 +541,7 @@ useAvisosNaConversa({
       !falhouAoAbrir.value
   ),
   isSending,
+  temMensagemPorSair: () => messages.some(m => m.esperando || m.naoEnviada),
   falhouAoAbrir,
   abrirConversa,
   reabrirConversaAtual,
@@ -540,20 +567,21 @@ watch(accountId, () => {
 let pedidoInicialEnviado = false;
 watch(
   isEnabled,
-  async ligado => {
+  ligado => {
     const temAnexos = props.anexosIniciais.length > 0;
     if (!ligado || pedidoInicialEnviado) return;
     if (!props.pedidoInicial && !temAnexos) return;
     pedidoInicialEnviado = true;
-    // Os anexos sobem antes: a pergunta sai com eles prontos, como no campo.
-    if (temAnexos) {
-      await Promise.all(
-        props.anexosIniciais
-          .slice(0, MAX_ANEXOS_POR_CONVERSA)
-          .map(arquivo => anexarArquivo(arquivo))
-      );
+    // A pergunta entra na conversa já, e sai quando os anexos terminarem de subir.
+    props.anexosIniciais
+      .slice(0, MAX_ANEXOS_POR_CONVERSA)
+      .forEach(arquivo => anexarArquivo(arquivo));
+    // Um deles não pode entrar: o pedido fica no campo, com o motivo.
+    if (recado.value) {
+      devolverAoCampo(props.pedidoInicial);
+      emit('pedidoInicialEnviado');
+      return;
     }
-    if (saiuDaTela()) return;
     if (sendMessage(props.pedidoInicial)) emit('pedidoInicialEnviado');
   },
   { immediate: true }
@@ -732,7 +760,7 @@ const classeDoPainel = computed(() =>
           v-else-if="hasMessages"
           class="space-y-4 md:space-y-6 flex-1 flex flex-col w-full"
         >
-          <template v-for="item in messages" :key="item.id">
+          <template v-for="item in naConversa" :key="item.id">
             <GuideUserMessage
               v-if="item.message_type === 'user'"
               :item="item"
@@ -1143,6 +1171,13 @@ const classeDoPainel = computed(() =>
             :andamento="andamento"
             @cresceu="acompanharResposta"
           />
+          <GuideUserMessage
+            v-for="item in naoEnviadas"
+            :key="item.id"
+            :item="item"
+            destaque
+            @reenviar="reenviar(item)"
+          />
         </div>
         <div
           v-else-if="!abrindoConversa"
@@ -1188,7 +1223,7 @@ const classeDoPainel = computed(() =>
         </div>
       </div>
 
-      <div class="px-3 pt-2 pb-3 border-t border-n-weak bg-n-solid-1">
+      <div class="px-4 pt-2 pb-3 border-t border-n-weak bg-n-solid-1">
         <GuideEtiquetaTela
           :tela="telaAtual"
           :oculta="semTelaNaProxima"
@@ -1205,10 +1240,16 @@ const classeDoPainel = computed(() =>
           :arquivos="pendentes"
           :on-enviar-voz="enviarVoz"
           :vagas="vagas"
+          :recado="recado"
+          :texto-ocupado="
+            transcrevendo ? $t('AUTONOMIA_GUIDE.VOICE.TRANSCRIBING') : ''
+          "
           @send="sendMessage"
           @sem-microfone="useAlert($t('AUTONOMIA_GUIDE.VOICE.NO_MIC'))"
           @gravacao-falhou="useAlert($t('AUTONOMIA_GUIDE.VOICE.RECORD_FAILED'))"
           @anexar="anexarArquivo"
+          @subir-de-novo="subirDeNovo"
+          @recado-lido="esquecerRecado"
           @gravando="gravandoVoz = $event"
           @limite-de-anexos="avisarLimiteDeAnexos"
           @remover="store.removeArquivo"

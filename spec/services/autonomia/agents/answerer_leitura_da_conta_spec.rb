@@ -58,6 +58,18 @@ RSpec.describe Autonomia::Agents::Answerer do
     expect(resultado.reply).to include('Não encontrei')
   end
 
+  # #4083 — o link que a pessoa viu clicável enquanto o Guia escrevia não vira endereço puro no final.
+  it 'o link fica clicável na resposta do Guia; no atendimento vai o endereço puro', :aggregate_failures do
+    texto = { reply: 'Está no [site da Susep](https://exemplo.com/a?utm_source=openai).', confidence: 0.95, should_handoff: false,
+              handoff_reason: nil, used_snippet_ids: [], answered_from_knowledge: true }.to_json
+    allow(Crm::Ai::ResponsesClient).to receive(:new)
+      .and_return(instance_double(Crm::Ai::ResponsesClient, create_with_tool_executor: { text: texto }))
+    guia = Autonomia::Guide::Contexto.new(account: conta, user: admin)
+
+    expect(responder(operador: guia).reply).to eq('Está no [site da Susep](https://exemplo.com/a).')
+    expect(responder.raw_reply).to eq('Está no https://exemplo.com/a.')
+  end
+
   # #4083 — a resposta aparece enquanto é escrita só no Guia, e só com um pedido na tela.
   it 'só o Guia recebe a resposta aos poucos; o atendimento pede ao modelo como sempre', :aggregate_failures do
     recebidos = []
