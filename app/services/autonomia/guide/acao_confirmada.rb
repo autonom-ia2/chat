@@ -55,6 +55,8 @@ class Autonomia::Guide::AcaoConfirmada
     return conferir if turno.acao_estado == ::Autonomia::Guide::Turno::ACAO_COMECOU
     # A recusa já foi dada e só a resposta se perdeu. Um toque novo da pessoa tenta de novo.
     return guardado if @repeticao && turno.acao_estado == ::Autonomia::Guide::Turno::ACAO_FALHOU
+    # O "Sim" não chegou aqui e, em outra aba, a pessoa disse "Não": a repetição da tela não executa o que ela recusou.
+    return nao_feita if @repeticao && turno.acao_estado == ::Autonomia::Guide::Turno::ACAO_CANCELADA
 
     turno.update!(acao_estado: ::Autonomia::Guide::Turno::ACAO_COMECOU, acao_resultado: nil,
                   diagnostico: turno.diagnostico.to_h.merge(::Autonomia::Guide::ConferenciaDaAcao::COMECOU_EM => Time.current.iso8601(6)))
@@ -77,10 +79,12 @@ class Autonomia::Guide::AcaoConfirmada
     when NAO_FEITA
       # O turno volta a esperar o toque: os botões da proposta valem de novo.
       turno.update!(acao_estado: nil, acao_resultado: nil)
-      Desfecho.new(estado: NAO_FEITA, mensagem: traduzir('not_done_yet'))
+      nao_feita
     else sem_certeza
     end
   end
+
+  def nao_feita = Desfecho.new(estado: NAO_FEITA, mensagem: traduzir('not_done_yet'))
 
   def sem_certeza = Desfecho.new(estado: SEM_CERTEZA, mensagem: traduzir('not_sure'), tela: conferencia.tela)
 

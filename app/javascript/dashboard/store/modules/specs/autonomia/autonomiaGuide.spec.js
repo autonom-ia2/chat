@@ -610,6 +610,58 @@ describe('autonomiaGuide store — conversa guardada', () => {
       expect(naTela()).toHaveLength(2);
     });
 
+    it('a que volta a perguntar recolhe a próxima, que aparece de novo depois', () => {
+      store.addAssistantMessage({
+        content: 'Confira.',
+        acao: acao(1, proximas),
+        pedidoId: 'p1',
+      });
+      const [primeira] = store.messages;
+
+      store.marcarAcao(primeira.id, 'sem_certeza');
+      store.marcarAcao(primeira.id, 'aguardando');
+      expect(naTela()).toEqual([['p1', 'ação 1', 'aguardando']]);
+
+      store.marcarAcao(primeira.id, 'sem_certeza');
+      store.marcarAcao(store.messages[1].id, 'feita');
+      store.marcarAcao(primeira.id, 'aguardando');
+      expect(naTela()).toEqual([
+        ['p1', 'ação 1', 'aguardando'],
+        ['p2', 'ação 2', 'feita'],
+      ]);
+
+      store.marcarAcao(primeira.id, 'feita');
+      expect(naTela()).toHaveLength(3);
+      expect(naTela()).toContainEqual(['p3', 'ação 3', 'aguardando']);
+    });
+
+    it('também na conversa reaberta, sem mexer na ação de outra pergunta', () => {
+      store.hidratar(
+        {
+          id: 9,
+          turnos: [
+            turno({ acao: acao(1), acao_estado: 'sem_certeza' }),
+            turno({
+              pedido_id: 'p2',
+              pergunta: '',
+              resposta: '',
+              acao: acao(2, proximas.slice(1)),
+            }),
+            turno({ pedido_id: 'p9', acao: { ...acao(1), fila: undefined } }),
+          ],
+        },
+        avisos
+      );
+      const primeira = store.messages.find(m => m.acao);
+
+      store.marcarAcao(primeira.id, 'aguardando');
+      expect(naTela().map(([pedido]) => pedido)).not.toContain('p2');
+      expect(naTela().at(-1)[0]).toBe('p9');
+
+      store.marcarAcao(primeira.id, 'feita');
+      expect(naTela()[1]).toEqual(['p2', 'ação 2', 'aguardando']);
+    });
+
     it('a conversa reaberta volta para a que falta, sem fala da pessoa', () => {
       store.hidratar(
         {

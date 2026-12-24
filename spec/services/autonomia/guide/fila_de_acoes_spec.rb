@@ -147,16 +147,20 @@ RSpec.describe Autonomia::Guide::FilaDeAcoes do
       expect(conversa.historico).to eq([{ role: 'user', content: 'apaga' }, { role: 'assistant', content: 'Confira.' }])
     end
 
-    it 'somem com a pergunta quando a pessoa perde o acesso' do
-      caixa = create(:inbox, account: conta)
-      membro = create(:inbox_member, inbox: caixa, user: pessoa)
-      responder(diagnostico: { 'acesso' => Autonomia::Guide::AcessoDoTurno.de(conta, pessoa).marca })
-      conversa.turnos.reload.first.update!(acao_estado: 'feita')
-      expect(cartoes).to eq(%w[A B])
+    context 'when a pessoa é agente' do
+      let(:pessoa) { create(:user, account: conta, role: :agent) }
 
-      membro.destroy!
+      it 'somem com a pergunta quando ela perde o acesso' do
+        caixa = create(:inbox, account: conta)
+        membro = create(:inbox_member, inbox: caixa, user: pessoa)
+        responder(diagnostico: { 'acesso' => Autonomia::Guide::AcessoDoTurno.de(conta, pessoa).marca })
+        conversa.turnos.reload.first.update!(acao_estado: 'feita')
+        expect(cartoes).to eq(%w[A B])
 
-      expect(na_tela).to be_empty
+        membro.destroy!
+
+        expect(na_tela).to be_empty
+      end
     end
   end
 

@@ -196,6 +196,10 @@ RSpec.describe 'Guia da Plataforma — ação que ficou sem desfecho', type: :re
 
     expect(response).to have_http_status(:no_content)
     expect(turno.reload.acao_estado).to eq('cancelada')
+
+    # O "Sim" de outra aba, que não tinha chegado, volta sozinho: a pessoa já recusou.
+    expect(executar(repeticao: true)).to include('acao_estado' => 'nao_feita')
+    expect(turno.reload.acao_estado).to eq('cancelada')
     expect(enviadas).to eq(0)
 
     executar
