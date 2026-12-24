@@ -336,6 +336,7 @@ const escolherDia = chave => {
         <button
           type="button"
           data-mostrar-abrir
+          :data-guia-abre="podeAgendamento ? 'crm-booking-page' : undefined"
           :aria-label="t('CRM_CALENDARIO.MOSTRAR.BOTAO')"
           :aria-expanded="mostrarAberto"
           class="inline-flex min-h-11 items-center gap-2 rounded-xl border px-4 text-sm font-medium transition"

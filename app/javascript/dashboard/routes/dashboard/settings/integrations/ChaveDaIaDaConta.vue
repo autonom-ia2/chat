@@ -187,6 +187,7 @@ defineExpose({ focar });
         class="flex flex-col gap-4 p-6 rounded-xl bg-n-card outline outline-1 outline-n-container lg:sticky lg:top-6"
         :class="{ 'order-first lg:order-none': hook }"
         data-chave-da-ia
+        data-guia="integration-ai-key"
       >
         <div class="flex flex-col gap-1">
           <h3 class="m-0 text-heading-2 text-n-slate-12">

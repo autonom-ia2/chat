@@ -43,7 +43,8 @@ class Crm::MetaAdsCommentCare < ApplicationRecord
   FRASE_DO_DONO_LIMIT = 300
   # O que a dona vende, e os dois tipos de trecho que saem dele sem mudar uma letra.
   SELLS_TEXT_LIMIT = 2_000
-  EXCERPT_KINDS = %w[price link].freeze
+  # broken_link: o endereço que não abre. Fica anotado para não ir a ninguém.
+  EXCERPT_KINDS = %w[price link broken_link].freeze
 
   include Crm::EntregaDoPrivado
 
@@ -77,6 +78,8 @@ class Crm::MetaAdsCommentCare < ApplicationRecord
   validate :agente_pode_responder, if: :will_save_change_to_agent_id?
 
   scope :on, -> { where(status: 'on') }
+  # #4010: ligado e vendendo na conversa.
+  scope :vendendo, -> { on.where.not(selling_since: nil) }
 
   # O cuidado que vale para um comentário: o do anúncio, quando ele veio de um (pelo id do anúncio ou por um dos posts
   # do criativo), senão o do post. Só o da rede do comentário (ou das duas). Vários anúncios com o mesmo post: vale o

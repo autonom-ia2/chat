@@ -8,6 +8,7 @@ import { useAlert } from 'dashboard/composables';
 import { useAccount } from 'dashboard/composables/useAccount';
 
 import ChannelItem from 'dashboard/components/widgets/ChannelItem.vue';
+import { DESTAQUE_DO_CANAL } from './canais/adicionar/destaqueDoCanal';
 
 const { t } = useI18n();
 const route = useRoute();
@@ -156,6 +157,7 @@ onMounted(() => {
       v-for="channel in channelList"
       :key="channel.key"
       :channel="channel"
+      :data-guia="DESTAQUE_DO_CANAL[channel.key]"
       :enabled-features="enabledFeatures"
       @channel-item-click="initChannelAuth"
     />

@@ -985,6 +985,29 @@ describe('o PDF', () => {
     expect(document.body.textContent).not.toContain('contrato-da-ana');
   });
 
+  // #4148
+  it('"Desfazer" desfaz o PDF que a pessoa acabou de guardar, e nenhum outro', async () => {
+    const semPdf = { ...DO_SERVIDOR, temPdf: false };
+    const desfazerPdf = vi.fn().mockResolvedValue(semPdf);
+    const tirarPdf = vi.fn();
+    const w = await abrirDoServidor(semPdf, {
+      guardarPdf: vi
+        .fn()
+        .mockResolvedValue({ ...DO_SERVIDOR, temPdf: true, pdfGuardado: 31 }),
+      desfazerPdf,
+      tirarPdf,
+    });
+    await clicar(w, daCarteira('gaveta-acao'));
+    await escolherArquivo(w, umPdf());
+
+    await clicar(w, daCarteira('desfazer'));
+
+    expect(desfazerPdf.mock.calls).toEqual([[DO_SERVIDOR.id, 31]]);
+    expect(tirarPdf).not.toHaveBeenCalled();
+    expect(azul(w).text()).toBe('Guardar o PDF');
+    expect(avisoVivo(w)).toBe('Desfeito.');
+  });
+
   it('no seguro vencido, "Guardar o PDF" do "⋯" abre o mesmo diálogo', async () => {
     const w = await abrir(VENCIDO_SEM_PDF);
 

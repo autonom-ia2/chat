@@ -36,13 +36,17 @@ class Carteira::Pdf::Completar
       novos = vazios.filter_map { |campo| [campo, lidos[coluna(campo).to_s]] if serve?(campo, lidos[coluna(campo).to_s]) }.to_h
       colunas = novos.transform_keys { |campo| coluna(campo) }.merge(ramo(lidos))
       mudancas = novos.map { |campo, valor| Carteira::Campos.mudanca(campo, Carteira::Campos.guardado(@apolice[coluna(campo)]), valor) }
-      colunas = colunas.merge(dono(lidos))
-      @apolice.update!(colunas) if colunas.any?
+      gravar(colunas.merge(dono(lidos)))
       mudancas
     end
   end
 
   private
+
+  def gravar(colunas)
+    @apolice.update!(colunas) if colunas.any?
+    Carteira::Pdf::Desfazer.dono_lido_no_pdf(@apolice) if colunas.key?(:dono_documento)
+  end
 
   def vazios
     @campos.select { |campo| vazio?(campo) }

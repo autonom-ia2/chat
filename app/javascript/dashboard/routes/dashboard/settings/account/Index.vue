@@ -297,7 +297,12 @@ export default {
             />
           </WithLabel>
           <div>
-            <NextButton blue :is-loading="isUpdating" type="submit">
+            <NextButton
+              data-guia="settings-account-save"
+              blue
+              :is-loading="isUpdating"
+              type="submit"
+            >
               {{ $t('GENERAL_SETTINGS.SUBMIT') }}
             </NextButton>
           </div>

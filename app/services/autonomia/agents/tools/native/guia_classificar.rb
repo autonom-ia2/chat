@@ -111,11 +111,15 @@ class Autonomia::Agents::Tools::Native::GuiaClassificar < Autonomia::Agents::Too
 
   # O id de cada registro tem de ter vindo de uma leitura deste turno, como em executar_acao.
   def recusa_de_leitura
-    nao_lidos = itens.filter_map { |item| "#{item['recurso']} #{item['id']}" if item['id'] && @operador.nao_lidos('id' => item['id']).any? }
+    nao_lidos = itens.filter_map { |item| "#{item['recurso']} #{item['id']}" if item['id'] && !lido?(item) }
     return if nao_lidos.empty?
 
     "Não classifiquei: #{nao_lidos.first(5).join(', ')} não veio de nenhuma leitura da conta nesta conversa. Leia a " \
       'conta com ler_da_conta e use os ids que vieram.'
+  end
+
+  def lido?(item)
+    @operador.nao_lidos({ 'id' => item['id'] }, rota: ('conversations/:id' if item['recurso'] == 'conversa')).empty?
   end
 
   def cota_esgotada?

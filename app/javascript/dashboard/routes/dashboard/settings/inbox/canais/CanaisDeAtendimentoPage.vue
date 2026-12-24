@@ -315,6 +315,7 @@ const pedirApagar = (caixa, conserto) =>
           <button
             type="button"
             data-ligar-whatsapp
+            data-guia="channels-add"
             class="inline-flex items-center justify-center w-full gap-2 px-5 text-base font-semibold transition bg-white sm:w-auto whitespace-nowrap min-h-12 rounded-xl text-n-heroi hover:bg-white/90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
             @click="conectarWhatsapp"
           >
@@ -396,6 +397,7 @@ const pedirApagar = (caixa, conserto) =>
           <button
             type="button"
             data-adicionar
+            data-guia="channels-add"
             class="inline-flex items-center gap-2 px-5 text-base font-semibold transition min-h-12 rounded-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
             :class="
               urgente

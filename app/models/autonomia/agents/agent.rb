@@ -168,6 +168,10 @@ module Autonomia
       include ::Autonomia::Agents::OndeTrabalhar
       # O espelho (AgentBot) de cada vínculo segue o agente: liga/desliga, nome e conversas ao excluir. Autonomia::Agents::Espelhos.
       include ::Autonomia::Agents::Espelhos
+      # #4010: parou (ou foi excluído) numa caixa que vende. O excluído já sai com os vínculos arquivados, na mesma transação.
+      include ::Crm::AvisaDirectParado
+      after_update_commit -> { avisar_direct_parado(agent_inboxes.where('deleted_at IS NULL OR deleted_at > ?', 1.minute.ago).pluck(:inbox_id)) },
+                          if: -> { !atende_cliente? && saved_changes.keys.intersect?(%w[status enabled deleted_at actuation]) }
 
       store_accessor :config, :model, :temperature, :business_hours, :max_turns, :guardrails
       # V2.1 — hint de construção: o dono declarou que o agente terá (ou não) base de conhecimento.

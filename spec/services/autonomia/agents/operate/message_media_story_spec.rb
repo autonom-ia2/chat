@@ -110,6 +110,17 @@ RSpec.describe Autonomia::Agents::Operate::MessageMedia do
       expect_nada_guardado
     end
 
+    it 'só conta como ouvido o vídeo cuja fala chegou ao modelo', :aggregate_failures do
+      primeiro = mencao
+      alem_do_teto = mencao
+      alem_do_teto.update!(meta: { 'transcribed_text' => 'fala de um turno anterior' })
+      leitor = described_class.new(messages: [mensagem.reload], agent: agent)
+
+      leitor.extract
+
+      expect(leitor.ouvidos).to eq([primeiro.id])
+    end
+
     it 'na ligação (`videos: false`) o vídeo não é lido', :aggregate_failures do
       mencao
 

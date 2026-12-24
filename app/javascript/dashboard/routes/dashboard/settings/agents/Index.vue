@@ -221,6 +221,7 @@ usePageCommands(() => [
         </template>
         <template #actions>
           <Button
+            data-guia="settings-add-agent"
             :label="$t('AGENT_MGMT.HEADER_BTN_TXT')"
             size="sm"
             @click="openAddPopup"
