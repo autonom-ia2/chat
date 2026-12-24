@@ -57,10 +57,13 @@ class Carteira::ClienteDoNumero
     @ficha = Carteira::FichaDoNumero.new(account, contact_inbox, numero)
   end
 
-  delegate :so_com_a_equipe?, :atencao, to: :@ficha
+  delegate :atencao, to: :@ficha
+
+  # Sem a data da consulta guardada o seguro não sai, e quem responde é a equipe.
+  def so_com_a_equipe? = @guardou == false || @ficha.so_com_a_equipe?
 
   # -> os seguros (relation) de quem escreve: os do CPF confirmado e os da ficha deste número. nil quando não se sabe quem é.
-  def seguros = os_dele.tap { |apolices| Carteira::Confirmacao.mostrou!(@contact_inbox, @account) if apolices&.exists? }
+  def seguros = os_dele&.then { |todos| todos if !todos.exists? || (@guardou = Carteira::Confirmacao.mostrou?(@contact_inbox, @account)) }
 
   # -> o CPF confirmado, na forma de comparação, ou nil.
   def documento
@@ -120,10 +123,8 @@ class Carteira::ClienteDoNumero
 
   def os_dele
     confirmado = documento
-    return da_ficha if confirmado.nil?
-
-    dele = da_conta.where(dono_documento: confirmado)
-    da_ficha ? dele.or(da_ficha) : dele
+    dele = da_conta.where(dono_documento: confirmado) if confirmado
+    dele && da_ficha ? dele.or(da_ficha) : dele || da_ficha
   end
 
   def da_conta = Carteira::Apolice.where(account_id: @account.id)

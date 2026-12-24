@@ -61,7 +61,7 @@ RSpec.describe Carteira::CorteDoHistorico, :aggregate_failures do
       outro_whatsapp!
       expect(lidas).to include('de antes')
 
-      Carteira::Confirmacao.mostrou!(conversa.contact_inbox, account)
+      Carteira::Confirmacao.mostrou?(conversa.contact_inbox, account)
       expect(lidas).to include('de antes')
     end
 
@@ -104,9 +104,13 @@ RSpec.describe Carteira::CorteDoHistorico, :aggregate_failures do
       expect(Carteira::Confirmacao.where.not(consultada_em: nil)).to be_empty
     end
 
-    it 'se não deu para gravar, o seguro não sai' do
+    it 'se não deu para gravar, o seguro não sai, e o agente passa para a equipe, sem pedir documento' do
       allow(Carteira::Confirmacao).to receive(:create_or_find_by!).and_raise(ActiveRecord::StatementInvalid)
-      expect { consultar }.to raise_error(ActiveRecord::StatementInvalid)
+      entrega = Autonomia::Agents::Tools::Delivery.new(conversation: conversa.reload, agent_inbox: nil, origin_message_id: 1)
+      resposta = JSON.parse(consulta.new(agent: agent, params: {}, delivery: entrega).call)
+
+      expect(resposta).to include('situacao' => 'a_conferir', 'orientacao' => consulta::ORIENTACOES[:a_conferir])
+      expect(resposta).not_to have_key('seguros')
     end
   end
 

@@ -19,13 +19,15 @@ class Carteira::Confirmacao < ApplicationRecord
 
   validate :numero_da_conta, if: :will_save_change_to_contact_inbox_id?
 
-  # Antes de o seguro sair (Carteira::ClienteDoNumero#seguros): sem a data, a IA leria a resposta de hoje depois que a ficha trocasse de
-  # número. Falhou ao gravar, o seguro não sai.
-  def self.mostrou!(contact_inbox, account)
-    return if exists?(['contact_inbox_id = ? AND consultada_em IS NOT NULL', contact_inbox.id])
+  # Antes de o seguro sair (Carteira::ClienteDoNumero#seguros): é dela que Carteira::CorteDoHistorico parte. -> a data está guardada?
+  def self.mostrou?(contact_inbox, account)
+    return true if exists?(['contact_inbox_id = ? AND consultada_em IS NOT NULL', contact_inbox.id])
 
     guardada = create_or_find_by!(contact_inbox_id: contact_inbox.id) { |nova| nova.account_id = account.id }
     guardada.with_lock { guardada.update!(consultada_em: guardada.consultada_em || Time.current) }
+  rescue ActiveRecord::ActiveRecordError => e
+    Rails.logger.error("[carteira] a data da consulta não foi guardada contact_inbox=#{contact_inbox.id} #{e.class}")
+    false
   end
 
   def serializable_hash(options = nil)
