@@ -173,6 +173,25 @@ RSpec.describe Autonomia::Agents::Tools::Native::SegurosDoCliente, :aggregate_fa
       expect(no_turno.call(true)).to include(described_class::SLUG)
       expect(no_turno.call(true, conversa)).not_to include(described_class::SLUG)
     end
+
+    # #4204 com #4147: a regra manda responder sem confirmar antes, e quem confere de quem é o seguro é a consulta. Uma conversa nova para
+    # cada caso: o CPF que a pessoa escreveu e a placa que ela manda depois se somam.
+    it 'nos canais sem número, com a regra no pedido, a consulta sem os dois dados não devolve seguro nenhum' do
+      meu_cpf = "Meu CPF é #{cpf}"
+      [[meu_cpf, {}], [meu_cpf, { cpf: cpf }], ['Meu seguro cobre vidro?', { placa: 'ABC1D23' }]].each do |disse, dados|
+        nos_canais_sem_numero.each do |nela|
+          create(:message, account: account, inbox: nela.inbox, conversation: nela, message_type: :incoming, content: disse)
+          entrega = Autonomia::Agents::Tools::Delivery.new(conversation: nela, agent_inbox: nil, origin_message_id: 1)
+          pedido = Autonomia::Agents::Answerer.new(agent: agent.reload, query: 'cobre?', trust_instruction: true, delivery: entrega)
+          expect(pedido.send(:montar_prompt, []).instructions).to include(Autonomia::Agents::OpcaoDoSeguro::REGRA)
+
+          resposta = consultar(nela, **dados)
+          expect(resposta['situacao']).to be_in(%w[precisa_confirmar falta_cpf falta_dado cpf_nao_escrito])
+          expect(resposta.keys - %w[situacao orientacao assistencia]).to be_empty
+          expect(resposta.to_json).not_to include('EX-000111', cpf)
+        end
+      end
+    end
   end
 
   describe 'a jornada' do
