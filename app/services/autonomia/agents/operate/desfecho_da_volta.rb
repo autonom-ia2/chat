@@ -40,8 +40,9 @@ class Autonomia::Agents::Operate::DesfechoDaVolta
 
   def com_a_equipe? = @valor == COM_A_EQUIPE
 
+  # A resposta só com as opções (`interacao`) também é resposta.
   def insistir?(resposta)
-    @insistiu = @insiste && (recusado? || resposta['reply'].blank?)
+    @insistiu = @insiste && (recusado? || (resposta['reply'].blank? && resposta['interacao'].blank?))
   end
 
   def insistiu? = @insistiu == true

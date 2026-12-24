@@ -3,6 +3,8 @@
 class Carteira::ComAEquipe::Evento
   CHAVE = 'autonomia_evento_do_seguro_resolvido'.freeze
   TIPO = 'seguro_resolvido'.freeze
+  # Na fala que deixou uma parte para a equipe.
+  EM_PARTE = 'autonomia_falta_a_equipe'.freeze
   AVISO = 'AVISO DO SISTEMA SOBRE O SEGURO DESTE CLIENTE. Isto não é mensagem da pessoa: é o sistema avisando que você já pode ' \
           'responder.'.freeze
   RESPONDER = 'O que faltava para você ver o seguro dele foi resolvido. Consulte os seguros do cliente de novo e responda agora, numa ' \
@@ -67,9 +69,11 @@ class Carteira::ComAEquipe::Evento
   def publicado?(conversa)
     return true if a_que_falhou && conversa.messages.where(id: a_que_falhou).where.not(status: :failed).exists?
 
-    conversa.messages.where('content_attributes::text LIKE ?', "%#{ActiveRecord::Base.sanitize_sql_like(marca)}%")
-            .any? { |mensagem| mensagem.content_attributes.to_h[CHAVE].to_s == marca && !mensagem.failed? }
+    da_volta(conversa).any? { |mensagem| !mensagem.failed? }
   end
+
+  # A fala da volta saiu e disse que a equipe completa.
+  def em_parte?(conversa) = da_volta(conversa).any? { |mensagem| mensagem.content_attributes.to_h[EM_PARTE] && !mensagem.failed? }
 
   # A orientação do turno: só o modelo lê, fora da fala do cliente (`Operate::VoltaDoSeguro`).
   def nota_do_sistema
@@ -77,6 +81,11 @@ class Carteira::ComAEquipe::Evento
   end
 
   private
+
+  def da_volta(conversa)
+    conversa.messages.where('content_attributes::text LIKE ?', "%#{ActiveRecord::Base.sanitize_sql_like(marca)}%")
+            .select { |mensagem| mensagem.content_attributes.to_h[CHAVE].to_s == marca }
+  end
 
   def parada
     @parada ||= Message.where(conversation_id: @registro.conversation_id).find_by(id: @registro.message_id)

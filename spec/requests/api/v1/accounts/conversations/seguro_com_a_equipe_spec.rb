@@ -663,6 +663,37 @@ RSpec.describe 'O seguro com a equipe', :aggregate_failures, type: :request do
       expect(faixa).to be_nil
     end
 
+    it 'se o processo morre logo depois da resposta parcial, a conversa ainda volta para a equipe' do
+      o_agente_passou!
+      escolher!
+      a_ia_responde('A data eu não achei: a equipe confirma.', desfecho: 'com_a_equipe')
+      allow(Carteira::ComAEquipe::Devolver).to receive(:new).and_wrap_original do |novo, *dados|
+        novo.call(*dados).tap { |devolver| allow(devolver).to receive(:voltar_para_a_equipe).and_raise(SignalException, 'TERM') }
+      end
+      expect { o_agente_volta! }.to raise_error(SignalException)
+
+      allow(Carteira::ComAEquipe::Devolver).to receive(:new).and_call_original
+      o_agente_volta!
+      expect(falas.size).to eq(1)
+      expect(conversa.reload.assignee).to eq(ana)
+      expect(faixa).to include('estado' => 'falta')
+    end
+
+    it 'a pergunta é a última que ele fez: a mensagem do CPF não conta, e a fala do agente nunca' do
+      o_agente_passou!
+      escrever = lambda do |tipo, texto|
+        create(:message, account: account, conversation: conversa, inbox: canal.inbox, message_type: tipo, content: texto)
+      end
+      anotar = lambda do |mensagem|
+        registros.last.dup.tap { |novo| novo.update!(message_id: mensagem.id) }
+        Carteira::ComAEquipe::Pergunta.new(registros.last).texto
+      end
+
+      expect(anotar.call(escrever.call(:incoming, '100.200.300-88'))).to eq('Meu seguro vence quando?')
+      expect(anotar.call(escrever.call(:incoming, 'E cobre vidro?'))).to eq('E cobre vidro?')
+      expect(anotar.call(escrever.call(:outgoing, 'Já vou olhar a sua apólice.'))).to eq('E cobre vidro?')
+    end
+
     it 'da pergunta longa a faixa mostra o fim, e a mensagem que é só o CPF não aparece nela' do
       pergunta.update!(content: "#{'Bati o carro ontem. ' * 10}Cobre o retrovisor?")
       o_agente_passou!
@@ -691,7 +722,10 @@ RSpec.describe 'O seguro com a equipe', :aggregate_failures, type: :request do
 
     it 'a pergunta feita em áudio chega escrita ao agente' do
       pergunta.update!(content: nil)
-      pergunta.attachments.create!(account: account, file_type: :audio, meta: { 'transcribed_text' => 'quando vence?' })
+      pergunta.attachments.new(account: account, file_type: :audio, meta: { 'transcribed_text' => 'quando vence?' }).tap do |audio|
+        audio.file.attach(io: Rails.root.join('spec/assets/sample.mp3').open, filename: 'pergunta.mp3', content_type: 'audio/mpeg')
+        audio.save!
+      end
       o_agente_passou!
       escolher!
       o_agente_volta!

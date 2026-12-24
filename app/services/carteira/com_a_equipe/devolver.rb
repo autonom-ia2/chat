@@ -25,7 +25,18 @@ class Carteira::ComAEquipe::Devolver
     OPERATE.eligible_agent_inbox(@conversa.reload, iniciado_em: desde)
   end
 
-  def voltar_para_a_equipe
+  # chamar: se ninguém estava com a conversa, a equipe da caixa é avisada na hora.
+  def voltar_para_a_equipe(chamar: false)
+    devolver_a_quem_estava
+    chamar_a_equipe if chamar
+  end
+
+  # Quem estava com a conversa a recebe de volta (0: ninguém, e ela espera uma pessoa).
+  def de_alguem? = Redis::Alfred.get(chave).present?
+
+  private
+
+  def devolver_a_quem_estava
     guardada = Redis::Alfred.get(chave)
     return if guardada.nil? || @conversa.assignee_id.present? || @conversa.resolved?
 
@@ -35,17 +46,11 @@ class Carteira::ComAEquipe::Devolver
     Conversations::AssignmentService.new(conversation: @conversa, assignee_id: guardada.to_i).perform
   end
 
-  # Quem estava com a conversa a recebe de volta (0: ninguém, e ela espera uma pessoa).
-  def de_alguem? = Redis::Alfred.get(chave).present?
-
-  # O agente não conseguiu responder, e ninguém está com a conversa: a equipe da caixa é avisada na hora.
   def chamar_a_equipe
     return if @conversa.resolved? || @conversa.assignee_id.present? || @conversa.awaiting_person? || @conversa.ai_assignee_id.nil?
 
     @conversa.bot_handoff!
   end
-
-  private
 
   def consulta_os_seguros?(vinculo)
     Array(vinculo.agent.ferramentas_nativas).include?(Autonomia::Agents::Tools::Native::SegurosDoCliente::SLUG)

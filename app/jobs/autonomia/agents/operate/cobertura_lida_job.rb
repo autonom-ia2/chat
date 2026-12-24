@@ -138,6 +138,8 @@ class Autonomia::Agents::Operate::CoberturaLidaJob < ApplicationJob
     return deixar_nota unless passou
 
     Operate::EventLogger.handed_off(agent: vinculo.agent, conversation: @conversa, result: nil, reason: 'ai_unavailable')
+    # Quem recebe lê o que o cliente ainda espera. Sem a leitura, quem diz é a faixa (`para_a_equipe_resolver`).
+    postar_a_nota if @evento.lida
     anotar('com_a_equipe')
   end
 

@@ -145,6 +145,8 @@ class Carteira::ComAEquipe::Andar
 
   def responder
     evento = EQUIPE::Evento.new(@registro)
+    # O processo morreu depois da fala: quem ouviu que a equipe completa não fica sem ela.
+    return com_a_equipe(nil, chamar: true) if evento.em_parte?(@conversa)
     return fim if evento.motivo_para_calar(@conversa)
     return falhou if @registro.created_at < EQUIPE::TETO.ago
     return perguntar(EQUIPE::SEM_PDF, aplicado: nil) if pdf_desfeito?
@@ -160,7 +162,7 @@ class Carteira::ComAEquipe::Andar
     return esperar_o_cliente if EQUIPE.fora_do_prazo?(@conversa)
 
     turno = turno_do_agente(evento)
-    return com_a_equipe(turno) if turno&.falou_em_parte?
+    return com_a_equipe(turno.falta) if turno&.falou_em_parte?
     return fim if evento.motivo_para_calar(@conversa)
 
     falhou(falta: o_que_falta(turno&.falta))
@@ -173,9 +175,9 @@ class Carteira::ComAEquipe::Andar
 
   # O agente não respondeu tudo. O que ainda falta no seguro vira a pergunta seguinte, com o botão que a resolve; sem isso, falta só a pessoa
   # responder. -> nil
-  def com_a_equipe(turno)
-    entregar_a_equipe(chamar: false)
-    falta = o_que_falta(turno.falta)
+  def com_a_equipe(anotado, chamar: false)
+    entregar_a_equipe(chamar: chamar)
+    falta = o_que_falta(anotado)
     falta ? perguntar_o_que_falta(falta) : seguir(EQUIPE::FALTA, volta: nil)
     nil
   end
@@ -247,20 +249,16 @@ class Carteira::ComAEquipe::Andar
   def falhou(falta: nil, **novos)
     return if @conversa.nil?
 
-    entregar_a_equipe(chamar: true)
+    espera_o_cliente = dados['aplicado'] && EQUIPE.fora_do_prazo?(@conversa)
+    entregar_a_equipe(chamar: !espera_o_cliente)
     return perguntar_o_que_falta(falta) if falta
-    return esperar_o_cliente(**novos) if dados['aplicado'] && EQUIPE.fora_do_prazo?(@conversa)
+    return esperar_o_cliente(**novos) if espera_o_cliente
 
     seguir(EQUIPE::FALHOU, volta: nil, **novos)
     nil
   end
 
-  # chamar: se ninguém estava com a conversa, a equipe da caixa é avisada na hora.
   def entregar_a_equipe(chamar:)
-    @conversa.with_lock do
-      devolver = EQUIPE::Devolver.new(@conversa, @registro)
-      devolver.voltar_para_a_equipe
-      devolver.chamar_a_equipe if chamar
-    end
+    @conversa.with_lock { EQUIPE::Devolver.new(@conversa, @registro).voltar_para_a_equipe(chamar: chamar) }
   end
 end

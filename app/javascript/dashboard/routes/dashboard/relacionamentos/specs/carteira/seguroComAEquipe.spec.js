@@ -895,7 +895,7 @@ describe('depois do toque', () => {
     );
     expect(faixa().text()).toBe(
       'Falta você responder a Marcela.A pergunta: “Cobre vidro?”' +
-        'O agente avisou que a equipe confirma.'
+        'O agente não achou tudo e avisou que a equipe confirma.'
     );
     expect(peca.find('[data-resolver]').exists()).toBe(false);
   });

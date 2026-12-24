@@ -18,9 +18,14 @@ class Carteira::ComAEquipe::Responder < Autonomia::Agents::Operate::ResponderAoE
   # Conferido de novo na hora de postar: alguém pode ter respondido enquanto a IA escrevia.
   def still_eligible? = super && @evento.motivo_para_calar(@conversation).nil?
 
+  # A marca vai na própria fala: se o processo morrer logo depois dela, o `Andar` ainda chama a equipe.
+  def classic_deliver(result)
+    @com_a_equipe = result.handoff&.dig(:should) == true || delivery.volta.com_a_equipe?
+    super
+  end
+
   # A conversa volta para quem estava com ela (`Andar`). Se ela nunca saiu da mão do agente, a equipe é chamada como em todo turno.
   def handoff_if_signaled(result)
-    @com_a_equipe = result.handoff&.dig(:should) || delivery.volta.com_a_equipe?
     return if !@com_a_equipe || Carteira::ComAEquipe::Devolver.new(@conversation, @evento.registro).de_alguem?
 
     super(::Autonomia::Agents::AnswerResult.new(reply: result.reply, confidence: result.confidence,
@@ -37,6 +42,7 @@ class Carteira::ComAEquipe::Responder < Autonomia::Agents::Operate::ResponderAoE
   # Com a marca da mensagem que o trouxe de volta, o turno dela (Operate::ReplyJob) não fala outra vez.
   def com_interacao(...)
     content, formato = super
-    [content, @evento.retomada? ? formato.merge(DA_MENSAGEM => last_incoming_message&.id).compact : formato]
+    da_mensagem = last_incoming_message&.id if @evento.retomada?
+    [content, formato.merge({ DA_MENSAGEM => da_mensagem, Carteira::ComAEquipe::Evento::EM_PARTE => @com_a_equipe.presence }.compact)]
   end
 end

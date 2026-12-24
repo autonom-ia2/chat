@@ -11,7 +11,8 @@ module Autonomia::Agents::Operate::VoltaDoSeguro
   Desfecho = ::Autonomia::Agents::Operate::DesfechoDaVolta
   ENTREGA_DO_PDF = ::Autonomia::Agents::Tools::Native::SegurosDoCliente::EntregaDaApolice
   AUDIO_TRANSCRITO = ::Autonomia::Agents::Operate::NoMeioDoTurno::AUDIO_TRANSCRITO
-  SEM_RESPOSTA = ['vazio', Desfecho::NAO_RESPONDEU].freeze
+  # Depois da segunda ida, calar também é não responder: quem espera é o cliente.
+  SEM_RESPOSTA = ['vazio', 'sinal', Desfecho::NAO_RESPONDEU].freeze
   NO_LUGAR_DA_FALA = '(Responda agora a pergunta que ficou aberta.)'.freeze
 
   private

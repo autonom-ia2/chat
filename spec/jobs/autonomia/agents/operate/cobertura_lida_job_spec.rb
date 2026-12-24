@@ -129,8 +129,8 @@ RSpec.describe Autonomia::Agents::Operate::CoberturaLidaJob, :aggregate_failures
       let(:declara) { 'nao_respondeu' }
 
       # A segunda ida: uma só, sem ferramenta e com prazo.
-      def na_segunda(desfecho)
-        texto = { reply: 'A de vidros está contratada.', confidence: 0.9, should_handoff: false, handoff_reason: nil, used_snippet_ids: [],
+      def na_segunda(desfecho, fala: 'A de vidros está contratada.')
+        texto = { reply: fala, confidence: 0.9, should_handoff: false, handoff_reason: nil, used_snippet_ids: [],
                   answered_from_knowledge: false, desfecho_da_volta: desfecho }.to_json
         allow(cliente).to receive(:create).and_return({ text: texto })
       end
@@ -151,6 +151,13 @@ RSpec.describe Autonomia::Agents::Operate::CoberturaLidaJob, :aggregate_failures
         expect(cliente).to have_received(:create).once
         expect(falas).to be_empty
         expect(conversa.reload.bot_handoff_waiting?).to be(true)
+        expect(notas_da_equipe.sole).to eq(I18n.t('carteira.agente.cobertura_sem_resposta', locale: account.locale))
+      end
+
+      it 'o sinal de silêncio na segunda ida também esgota as tentativas' do
+        na_segunda('respondeu', fala: Autonomia::Agents::Operate::Responder::SILENCE_TOKEN)
+        expect { rodar }.not_to have_enqueued_job(described_class)
+        expect(conversa.reload.bot_handoff_waiting?).to be(true)
       end
 
       it 'a segunda ida que passa do prazo não segura o cliente: a equipe é chamada' do
@@ -160,6 +167,13 @@ RSpec.describe Autonomia::Agents::Operate::CoberturaLidaJob, :aggregate_failures
         expect(falas).to be_empty
         expect(conversa.reload.bot_handoff_waiting?).to be(true)
       end
+    end
+
+    it 'a resposta que é só a escolha do carro não é tratada como vazia' do
+      volta = Autonomia::Agents::Operate::DesfechoDaVolta.new
+      volta.ler('desfecho_da_volta' => 'respondeu')
+      expect(volta.insistir?('reply' => '', 'interacao' => { 'tipo' => 'opcoes' })).to be(false)
+      expect(volta.insistir?('reply' => '', 'interacao' => nil)).to be(true)
     end
 
     context 'when a fala diz que a equipe responde e o sinal foi esquecido' do
