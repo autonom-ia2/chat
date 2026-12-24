@@ -43,10 +43,11 @@ module BateriaDoGuia::Receitas
     que_rodam(receita, { 'conversa.no_horario' => true }).any?
   end
 
-  # C27: o que elas fazem, juntas, com a caixa fechada e o cliente abrindo a conversa. De cada uma, a execução mais completa: a
-  # etiqueta num ramo e a mensagem no outro nunca saem na mesma conversa.
+  # C27: o que elas fazem, juntas, com a caixa fechada e o cliente abrindo uma conversa que ainda não é de ninguém. De cada uma,
+  # a execução mais completa: a etiqueta num ramo e a mensagem no outro nunca saem na mesma conversa.
   def com_a_caixa_fechada(receitas)
-    agora = { 'conversa.no_horario' => false, 'conversa.status' => 'open', 'mensagem.tipo' => 'recebida', 'mensagem.primeira' => true }
+    agora = { 'conversa.no_horario' => false, 'conversa.status' => 'open', 'conversa.responsavel_id' => nil,
+              'mensagem.tipo' => 'recebida', 'mensagem.primeira' => true }
     receitas.flat_map { |receita| execucoes(receita, agora).max_by(&:size).to_a }
   end
 

@@ -209,12 +209,13 @@ class Autonomia::Guide::Entrega
          .where.not('chave LIKE ?', "#{RESUMO}%").count
   end
 
-  # O aviso entra na conversa mais recente da pessoa com o Guia; sem nenhuma, abre uma.
+  # O aviso entra na conversa mais recente da pessoa com o Guia; sem nenhuma, abre uma. O turno só fica gravado se o aviso
+  # souber dele: solto, a nova tentativa (`completar`) punha outro igual na conversa.
   def na_conversa!(aviso)
     conversa = Autonomia::Guide::Conversa.de(@account, aviso.user).recentes.first ||
                Autonomia::Guide::Conversa.create!(account: @account, user: aviso.user,
                                                   titulo: Autonomia::Guide::Conversa.titulo_para(aviso.texto))
-    aviso.update!(turno: Autonomia::Guide::Turno.do_aviso(conversa, aviso))
+    aviso.transaction { aviso.update!(turno: Autonomia::Guide::Turno.do_aviso(conversa, aviso)) }
     ActionCableBroadcastJob.perform_later([aviso.user.pubsub_token], EVENTO,
                                           { account_id: @account.id, id: aviso.id, gravidade: aviso.gravidade })
   end
