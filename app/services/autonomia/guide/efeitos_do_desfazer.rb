@@ -7,7 +7,7 @@
 # - etiqueta, caixa, time ou resposta pronta: o painel aberto relê a lista que ele guarda. Quem entra ou sai de uma caixa
 #   ou de um time também muda a lista que vê, e a contagem de não lidas dele;
 # - agente de IA que volta a ficar parado: as conversas que ele pegou nesse meio-tempo vão para a equipe, como ao pausar;
-# - "Este contato é" desfeito: as sugestões de card que a marca encerrou voltam a esperar, como no desfazer da tela.
+# - "Este contato é" desfeito: as sugestões de card acompanham a relação que voltou, como na tela.
 class Autonomia::Guide::EfeitosDoDesfazer
   # A troca do nome que o Guia fez pode ainda estar andando, em job, quando a pessoa desfaz: a segunda passada pega o
   # que ela renomeou depois da primeira.
@@ -23,7 +23,7 @@ class Autonomia::Guide::EfeitosDoDesfazer
     @listas = Set.new
     @membros = Set.new
     @agentes = Set.new
-    @marcas = []
+    @marcas = Hash.new { |marcas, contato| marcas[contato] = [] }
   end
 
   def anotar(mudanca)
@@ -39,7 +39,7 @@ class Autonomia::Guide::EfeitosDoDesfazer
     refazer_copia_das_etiquetas
     devolver_nomes if @trocas.any?
     acertar_quem_atende
-    devolver_sugestoes
+    acertar_sugestoes
     @empresas.each { |id| ::Companies::SyncContactNamesJob.perform_later(company_id: id) }
     ::Conversations::UnreadCounts::FilteredCountInvalidator.new(@account).users_visibility_changed!(user_ids: @membros.to_a)
     @listas.compact.each { |lista| @account.update_cache_key(lista) }
@@ -65,18 +65,22 @@ class Autonomia::Guide::EfeitosDoDesfazer
   end
 
   def anotar_marca(mudanca)
-    marca = mudanca.depois['relacao_marcada_em'] if mudou?(mudanca, 'relacao_marcada_em')
-    @marcas << [mudanca.record_id, ActiveSupport::TimeZone['UTC'].parse(marca)] if marca
+    return unless mudou?(mudanca, 'relacao_marcada_em')
+
+    marca = mudanca.depois['relacao_marcada_em']
+    @marcas[mudanca.record_id] << (marca && ActiveSupport::TimeZone['UTC'].parse(marca))
   end
 
-  # Só quando o contato voltou a ser interessado: fora do funil, ninguém espera sugestão dele.
-  def devolver_sugestoes
-    @marcas.each do |contato_id, marca|
-      contato = @account.contacts.find_by(id: contato_id)
-      conversas = contato&.with_lock do
-        contato.relacao_interessado? ? ::Crm::Relacao::DevolverSugestoes.new(contact: contato, marca: marca).perform : []
+  # De volta ao funil, as que as marcas do Guia encerraram voltam a esperar; de volta para fora dele, as abertas se encerram.
+  def acertar_sugestoes
+    @account.contacts.where(id: @marcas.keys).find_each do |contato|
+      sugestoes = ::Crm::Relacao::Sugestoes.new(contato)
+      conversas = contato.with_lock do
+        next sugestoes.encerrar if ::Crm::Relacao.fora_do_funil?(contato)
+
+        @marcas[contato.id].compact.flat_map { |marca| sugestoes.devolver(marca) }
       end
-      Array(conversas).each { |conversa| ::Crm::Subjects::Notifier.notify(conversa) }
+      conversas.each { |conversa| ::Crm::Subjects::Notifier.notify(conversa) }
     end
   end
 

@@ -8,7 +8,7 @@
 #
 # Guarda quando e quem marcou (#4009), também em "Interessado": é uma resposta, e a tela não pergunta de novo. `desfazer`
 # volta ao contato que ninguém marcou, e a pergunta pode aparecer outra vez. Só desfaz a marca da própria pessoa: se outra
-# marcou nesse meio-tempo, nada muda. As sugestões que aquela marca encerrou voltam (Crm::Relacao::DevolverSugestoes).
+# marcou nesse meio-tempo, nada muda. As sugestões que aquela marca encerrou voltam (Crm::Relacao::Sugestoes).
 #
 # `marca_vista`: a hora da marca que a tela mostrava, em segundos, ou nil quando ninguém tinha marcado. Se o contato já tem outra, a
 # tela está velha: nada é gravado, e o resultado traz `recusada`. Sem ela, vale a escolha de agora, como em "Este contato é".
@@ -46,7 +46,7 @@ class Crm::Relacao::Marcar
       next if tela_velha?
 
       @contact.update!(relacao: @relacao, **marcacao)
-      conversas = fora? ? expirar_sugestoes : []
+      conversas = fora? ? Crm::Relacao::Sugestoes.new(@contact).encerrar : []
     end
     return sem_mudar(recusada: true) if conversas.nil?
 
@@ -85,7 +85,7 @@ class Crm::Relacao::Marcar
   end
 
   def desmarcar
-    conversas = Crm::Relacao::DevolverSugestoes.new(contact: @contact, marca: @contact.relacao_marcada_em).perform
+    conversas = Crm::Relacao::Sugestoes.new(@contact).devolver(@contact.relacao_marcada_em)
     @contact.update!(relacao: :interessado, relacao_marcada_em: nil, relacao_marcada_por_id: nil)
     conversas
   end
@@ -106,24 +106,6 @@ class Crm::Relacao::Marcar
 
   def fora?
     !@contact.relacao_interessado?
-  end
-
-  # Trava as sugestões que expira e devolve as conversas delas, para o painel Assuntos ler de novo. A hora é a da marca, já
-  # gravada no contato: é o que liga uma à outra no `desfazer`.
-  def expirar_sugestoes
-    sugestoes = decisoes.suggested.lock.pluck(:id, :conversation_id)
-    return [] if sugestoes.empty?
-
-    Crm::SubjectDecision.where(id: sugestoes.map(&:first)).update_all(state: 'expired', updated_at: @contact.relacao_marcada_em) # rubocop:disable Rails/SkipsModelValidations
-    Conversation.where(id: sugestoes.map(&:last).uniq).to_a
-  end
-
-  def decisoes
-    Crm::SubjectDecision.where(account_id: @contact.account_id, conversation_id: conversas_do_contato)
-  end
-
-  def conversas_do_contato
-    Conversation.where(account_id: @contact.account_id, contact_id: @contact.id).select(:id)
   end
 
   # Em lotes do tamanho que o BulkAction aceita: contato com muitos cards abertos não fica pela metade.

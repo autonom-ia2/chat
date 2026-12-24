@@ -117,9 +117,9 @@ RSpec.describe 'CRM contato relação API', type: :request do
       account.crm_pipeline_inboxes.create!(pipeline: pipeline, inbox: inbox, default_stage: stage, created_by: admin)
     end
 
-    def marcar_pelo_guia(relacao)
+    def marcar_pelo_guia(relacao, **extra)
       guia.executar('PUT crm/contacts/:contact_id/relacao',
-                    { caminho: { contact_id: contact.id }, corpo: { relacao: relacao, arquivar_cards: true },
+                    { caminho: { contact_id: contact.id }, corpo: { relacao: relacao, arquivar_cards: true, **extra },
                       descricao: 'Marquei que Joana não é negócio.' })
     end
 
@@ -150,6 +150,33 @@ RSpec.describe 'CRM contato relação API', type: :request do
 
       expect(contact.reload).to be_relacao_parceiro
       expect(pendente.reload.state).to eq('expired')
+    end
+
+    it 'o Guia desfaz a marca e a pessoa desfaz o Guia: a sugestão se encerra de novo, e a tela ainda a devolve', :aggregate_failures do
+      pendente = sugestao
+      marcar('parceiro')
+      marcar_pelo_guia('interessado', desfazer: true)
+      expect(pendente.reload.state).to eq('suggested')
+
+      desfazer_pelo_guia
+
+      expect(contact.reload).to be_relacao_parceiro
+      expect(pendente.reload.state).to eq('expired')
+
+      put url, params: { relacao: 'interessado', desfazer: true }, headers: auth_headers(admin), as: :json
+      expect(pendente.reload.state).to eq('suggested')
+    end
+
+    it 'com pessoa próxima desligada, a marca antiga vale como interessado, e a sugestão volta', :aggregate_failures do
+      contact.update!(relacao: :proxima, relacao_marcada_em: 1.day.ago)
+      pendente = sugestao
+      marcar_pelo_guia('parceiro')
+      expect(pendente.reload.state).to eq('expired')
+
+      desfazer_pelo_guia
+
+      expect(contact.reload).to be_relacao_proxima
+      expect(pendente.reload.state).to eq('suggested')
     end
   end
 
