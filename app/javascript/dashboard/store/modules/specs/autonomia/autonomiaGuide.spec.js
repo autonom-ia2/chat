@@ -736,6 +736,32 @@ describe('autonomiaGuide store — conversa guardada', () => {
       expect(naTela().at(-1)).toEqual(['p3', 'ação 3', 'aguardando']);
     });
 
+    it('com a primeira sendo feita, a segunda já respondida não traz a próxima', () => {
+      store.hidratar(
+        {
+          id: 9,
+          turnos: [
+            turno({ acao: acao(1) }),
+            turno({
+              pedido_id: 'p2',
+              pergunta: '',
+              resposta: '',
+              acao: acao(2, proximas.slice(1)),
+              acao_estado: 'cancelada',
+            }),
+          ],
+        },
+        avisos
+      );
+      const primeira = store.messages.find(m => m.acao);
+
+      store.marcarAcao(primeira.id, 'executando');
+      expect(naTela()).toHaveLength(2);
+
+      store.marcarAcao(primeira.id, 'feita');
+      expect(naTela().at(-1)).toEqual(['p3', 'ação 3', 'aguardando']);
+    });
+
     it('também na conversa reaberta, sem mexer na ação de outra pergunta', () => {
       store.hidratar(
         {

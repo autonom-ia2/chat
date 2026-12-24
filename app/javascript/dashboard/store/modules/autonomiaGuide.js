@@ -569,11 +569,11 @@ const umaPorVez = registro => {
     ...cartoes.flatMap(m => m.acao.fila.proximas || []),
   ].sort((a, b) => a.fila.posicao - b.fila.posicao);
   if (!guardadas.length) return;
-  const anterior = cartoes.findLast(
+  const deCima = cartoes.filter(
     m => m.acao.fila.posicao < guardadas[0].fila.posicao
   );
-  // A de cima ainda está sendo feita ou conferida: pode voltar a perguntar.
-  if (!daVez && !RESPONDIDA.includes(anterior.acaoEstado)) return;
+  // Uma de cima ainda está sendo feita ou conferida: pode voltar a perguntar.
+  if (!daVez && !deCima.every(m => RESPONDIDA.includes(m.acaoEstado))) return;
 
   const guardarEm = (acao, proximas) => ({
     ...acao,
@@ -595,7 +595,7 @@ const umaPorVez = registro => {
     content: '',
     acao: guardarEm(acao, proximas),
     pedidoId,
-    depoisDe: anterior.id,
+    depoisDe: deCima.at(-1).id,
   });
   proxima.chegouEm = Date.now();
 };
