@@ -54,19 +54,21 @@ class Autonomia::Guide::Pedido
     # outra pessoa): aí a mensagem é uma pergunta comum.
     #
     # `arquivos`: os da conversa, com os que foram junto dela (#4083). Quem lê separa os novos.
+    # `onde`: a tela e a seleção de quando ela escreveu (`OndeEscreveu`): "mova esses" é sobre elas.
     #
     # O bloco roda dentro da trava, só quando a mensagem entrou: é onde o turno dela fica junto deste pedido, antes
     # que o fim do turno possa mandá-la adiante.
-    def acrescentar(id, account:, user:, nova:, mensagem:, arquivos: []) # rubocop:disable Metrics/ParameterLists
+    def acrescentar(id, account:, user:, nova:, mensagem:, arquivos: [], onde: {}) # rubocop:disable Metrics/ParameterLists
       com_trava(id) do
         pedido = carregar(id)
         next false unless pedido && pedido['status'] == PENDENTE
         next false unless pedido['account_id'] == account.id && pedido['user_id'] == user.id
 
         abrir(account: account, user: user, id: nova)
+        junta = { 'id' => nova, 'texto' => mensagem.to_s, 'arquivos' => arquivos.presence, 'onde' => onde.presence }.compact
         # Juntos: a mensagem não pode entrar na fila e a validade falhar depois, com a tela achando que deu erro.
         Redis::Alfred.pipelined do |redis|
-          redis.lpush(chave_das_juntas(id), { 'id' => nova, 'texto' => mensagem.to_s, 'arquivos' => arquivos.presence }.compact.to_json)
+          redis.lpush(chave_das_juntas(id), junta.to_json)
           redis.expire(chave_das_juntas(id), VALIDADE.to_i)
         end
         yield if block_given?
@@ -77,7 +79,8 @@ class Autonomia::Guide::Pedido
     # O Guia lê as mensagens que esperam, na ordem em que chegaram. Elas passam para a fila das lidas, de onde o fim
     # do turno decide: se o Guia respondeu, foram respondidas junto; se não (falha, resposta retida), seguem adiante
     # como a pergunta seguinte, para não se perderem.
-    # -> [{ 'id' => pedido da mensagem, 'texto' => o que ela escreveu, 'arquivos' => os da conversa, se houver }]
+    # -> [{ 'id' => pedido da mensagem, 'texto' => o que ela escreveu, 'arquivos' => os da conversa e
+    # 'onde' => a tela dela, se houver }]
     def ler_juntas(id)
       lidas = esvaziar { Redis::Alfred.rpoplpush(chave_das_juntas(id), chave_das_lidas(id)) }
       Redis::Alfred.expire(chave_das_lidas(id), VALIDADE.to_i) if lidas.any?

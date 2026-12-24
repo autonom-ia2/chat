@@ -23,7 +23,7 @@ RSpec.describe 'Guia da Plataforma — tarefas longas', type: :request do
     get "#{rota}/#{tarefa.id}", headers: admin.create_new_auth_token, as: :json
 
     expect(response).to have_http_status(:ok)
-    expect(response.parsed_body).to include('status' => 'amostra_pronta', 'total' => 30)
+    expect(response.parsed_body).to include('status' => 'amostra_pronta', 'total' => 30, 'acao' => 'PATCH contacts/:id')
     expect(response.parsed_body['amostra'].size).to eq(10)
   end
 

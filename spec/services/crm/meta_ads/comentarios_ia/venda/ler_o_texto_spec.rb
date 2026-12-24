@@ -148,6 +148,12 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Venda::LerOTexto do
     end
   end
 
+  it 'o preço por hora, escrito sem a moeda, é preço' do
+    ia_aponta(prices: ['150'])
+
+    expect(trechos(ler('Consultoria 150 hora'), 'price')).to eq(['150'])
+  end
+
   it 'o mesmo texto não gasta outra ida à IA, e o link é conferido de novo', :aggregate_failures do
     pedido = ia_aponta(links: ['casalume.example/mentoria'])
     nenhuma_abre
