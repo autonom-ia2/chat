@@ -6,6 +6,7 @@ import { useAlert } from 'dashboard/composables';
 import { useMapGetter } from 'dashboard/composables/store';
 import { ABRIR_MODELOS_DO_WHATSAPP } from 'dashboard/components-next/conversa-canal/pele';
 import { useCriarMensagemPronta } from 'dashboard/components-next/NovaConversa/useCriarMensagemPronta';
+import { useCompletaNaConversa } from 'dashboard/routes/dashboard/campaigns/modelos/conversa/useCompletaNaConversa';
 import { sairDaSelecao } from 'dashboard/components-next/conversa-canal/encaminhar/selecaoParaEncaminhar';
 import { emitter } from 'shared/helpers/mitt';
 import { carteiraFonteReal } from '../../../fonte/carteiraFonteReal';
@@ -77,10 +78,25 @@ watch(
   cuida => emit('cuidaDoPrazo', cuida),
   { immediate: true }
 );
-const modelosDaCaixa = useMapGetter('inboxes/getWhatsAppTemplates');
-const temModelo = computed(() =>
-  Boolean(modelosDaCaixa.value(props.conversa.inbox_id)?.length)
+// O botão só abre a escolha quando ela tem o que mostrar: a mesma lista dela
+// (TemplatesPicker). O que o WhatsApp ainda analisa não vai.
+const { opcoes: daConversa } = useCompletaNaConversa(
+  computed(() => props.conversa.inbox_id)
 );
+const modelosDaConversa = useMapGetter(
+  'inboxes/getConversationWhatsAppTemplates'
+);
+const modelosDaCaixa = useMapGetter('inboxes/getWhatsAppTemplates');
+const EM_ANALISE = ['PENDING', 'IN_APPEAL'];
+const modelo = computed(() => {
+  const caixa = props.conversa.inbox_id;
+  if (modelosDaConversa.value(caixa, daConversa.value).length) return 'pronto';
+  const todos = modelosDaCaixa.value(caixa);
+  return Array.isArray(todos) &&
+    todos.some(({ status }) => EM_ANALISE.includes(status?.toUpperCase()))
+    ? 'em_analise'
+    : 'nenhum';
+});
 const { podeCriar, irCriar } = useCriarMensagemPronta();
 // No modo seleção do encaminhar, a caixa de resposta, que abre a escolha do
 // modelo, está escondida.
@@ -294,7 +310,7 @@ watch(
       :nao-leu="dados.naoLeu"
       :pode-desfazer="dados.podeDesfazer"
       :falta-chamar="faltaChamar"
-      :tem-modelo="temModelo"
+      :modelo="modelo"
       :pode-criar-modelo="podeCriar"
       :ocupado="ocupado"
       @resolver="AO_RESOLVER[dados.motivo]()"

@@ -17,14 +17,22 @@ import { erroHttp } from './apoio';
 const irPara = vi.fn();
 vi.mock('vue-router', () => ({ useRouter: () => ({ push: irPara }) }));
 const modelos = vi.fn();
+const DA_LOJA = {
+  'inboxes/getWhatsAppTemplates': modelos,
+  // A regra de quem serve na conversa tem teste próprio (a da loja).
+  'inboxes/getConversationWhatsAppTemplates': (...pedido) =>
+    modelos(...pedido).filter(({ status }) => status === 'APPROVED'),
+};
 vi.mock('dashboard/composables/store', () => ({
   useMapGetter: chave => ({
-    value:
-      chave === 'inboxes/getWhatsAppTemplates'
-        ? modelos
-        : { maximumFileUploadSize: 40 },
+    value: DA_LOJA[chave] ?? { maximumFileUploadSize: 40 },
   }),
 }));
+const COMPLETA = { completa: { fotos: true, produtos: false } };
+vi.mock(
+  'dashboard/routes/dashboard/campaigns/modelos/conversa/useCompletaNaConversa',
+  () => ({ useCompletaNaConversa: () => ({ opcoes: { value: COMPLETA } }) })
+);
 const criar = vi.hoisted(() => ({ pode: true, ir: vi.fn() }));
 vi.mock(
   'dashboard/components-next/NovaConversa/useCriarMensagemPronta',
@@ -138,7 +146,7 @@ beforeEach(() => {
       estadoDe('QUEM', { evento: 8, estado: 'pronto', podeDesfazer: true })
     )
   );
-  modelos.mockReturnValue([{ name: 'retomar' }]);
+  modelos.mockReturnValue([{ name: 'retomar', status: 'APPROVED' }]);
   SeguroComAEquipeAPI.arquivos.mockResolvedValue({ data: { arquivos: [] } });
   SeguroComAEquipeAPI.clientes.mockResolvedValue({
     data: {
@@ -734,7 +742,7 @@ describe('depois das 24 horas do WhatsApp', () => {
   it('antes do toque, já diz que depois é chamar de novo', async () => {
     await montar(fora('QUEM'));
     expect(peca.find('[data-depois]').text()).toBe(
-      'Já passaram 24 horas: depois, você chama Marcela de volta.'
+      'Já passaram 24 horas. Depois, falta chamar Marcela.'
     );
     expect(peca.find('[data-resolver]').text()).toBe('Escolher o cliente');
     expect(cuida()).toBe(true);
@@ -747,7 +755,7 @@ describe('depois das 24 horas do WhatsApp', () => {
     expect(faixa().text()).toContain('Resolvido! Agora chame Marcela.');
     expect(faixa().text()).not.toContain('já vai');
     expect(faixa().findAll('button')).toHaveLength(1);
-    expect(modelos).toHaveBeenCalledWith(4);
+    expect(modelos).toHaveBeenCalledWith(4, COMPLETA);
     await tocar('[data-resolver]');
     expect(abrir).toHaveBeenCalledTimes(1);
     emitter.off(ABRIR_MODELOS_DO_WHATSAPP, abrir);
@@ -784,6 +792,22 @@ describe('depois das 24 horas do WhatsApp', () => {
     expect(peca.find('[data-resolver]').text()).toBe('Criar modelo');
     await tocar('[data-resolver]');
     expect(criar.ir).toHaveBeenCalledWith(4);
+  });
+
+  it('o modelo em análise ainda não chama ninguém, e não se pede outro', async () => {
+    modelos.mockReturnValue([{ status: 'REJECTED' }, { status: 'PENDING' }]);
+    await montar(fora('QUEM', { estado: 'esperando' }));
+    expect(faixa().text()).toContain('Resolvido! O modelo está em análise.');
+    expect(peca.find('[data-depois]').text()).toBe(
+      'Quando o WhatsApp aprovar, você chama Marcela por aqui.'
+    );
+    expect(faixa().findAll('button')).toHaveLength(0);
+  });
+
+  it('só com modelo recusado, leva a criar outro', async () => {
+    modelos.mockReturnValue([{ status: 'REJECTED' }]);
+    await montar(fora('QUEM', { estado: 'esperando' }));
+    expect(peca.find('[data-resolver]').text()).toBe('Criar modelo');
   });
 
   it('quem não pode criar modelo lê a quem pedir', async () => {

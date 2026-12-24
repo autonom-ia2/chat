@@ -740,8 +740,9 @@ RSpec.describe 'O seguro com a equipe', :aggregate_failures, type: :request do
         o_agente_passou!
         escolher!
         allow(Carteira::ComAEquipe).to receive(:fora_do_prazo?).and_return(true, false)
-        expect { o_agente_volta! }.to(have_enqueued_job(Carteira::ComAEquipeJob).with { |id| expect(id).to eq(registros.last.id) })
+        o_agente_volta!
         expect(registros.last.metadata['passo']).to eq('esperando')
+        expect(Carteira::ComAEquipeJob).to have_been_enqueued.with(registros.last.id)
       end
 
       it 'a pessoa que respondeu o cliente quando ele voltou cala o agente' do

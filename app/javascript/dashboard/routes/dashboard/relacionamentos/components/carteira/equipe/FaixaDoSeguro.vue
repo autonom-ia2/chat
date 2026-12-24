@@ -36,8 +36,8 @@ const props = defineProps({
   podeDesfazer: { type: Boolean, default: false },
   // Só um modelo de mensagem chama o cliente agora, e ninguém mandou ainda.
   faltaChamar: { type: Boolean, default: false },
-  // A caixa tem modelo para escolher.
-  temModelo: { type: Boolean, default: false },
+  // O modelo que a caixa tem para mandar: 'pronto' | 'em_analise' | 'nenhum'
+  modelo: { type: String, default: 'nenhum' },
   podeCriarModelo: { type: Boolean, default: false },
   ocupado: { type: Boolean, default: false },
 });
@@ -65,6 +65,11 @@ const pedindo = computed(() => props.estado === 'pedindo');
 const esperando = computed(() => props.estado === 'esperando');
 // Resolvido, e ainda falta chamar o cliente: não acabou.
 const chamando = computed(() => esperando.value && props.faltaChamar);
+const DO_MODELO = {
+  pronto: { frase: 'CHAME', depois: 'CHAME_COMO' },
+  em_analise: { frase: 'MODELO_EM_ANALISE', depois: 'QUANDO_APROVAR' },
+  nenhum: { frase: 'SEM_MODELO', depois: 'SEM_MODELO_PORQUE' },
+};
 const FRASES = {
   pronto: 'PRONTO',
   lendo: 'PRONTO_LENDO',
@@ -80,7 +85,7 @@ const textos = computed(() =>
 const frase = computed(() => {
   if (pedindo.value) return ts(`${textos.value}.FRASE`);
   if (props.estado === 'lendo' && props.faltaChamar) return ts('LENDO_O_PDF');
-  if (chamando.value) return ts(props.temModelo ? 'CHAME' : 'SEM_MODELO');
+  if (chamando.value) return ts(DO_MODELO[props.modelo].frase);
   // Confirmado o PDF que ele pediu, é o arquivo que sai.
   return props.estado === 'pronto' && props.motivo === 'PDF_NAO_CONFIRMADO'
     ? ts('PRONTO_PARA_MANDAR')
@@ -91,13 +96,15 @@ const depois = computed(() => {
   if (pedindo.value) return props.faltaChamar ? ts('DEPOIS') : '';
   if (!esperando.value) return '';
   if (!chamando.value) return ts('CHAMADO');
-  return ts(props.temModelo ? 'CHAME_COMO' : 'SEM_MODELO_PORQUE');
+  return ts(DO_MODELO[props.modelo].depois);
 });
+const semModelo = computed(() => chamando.value && props.modelo === 'nenhum');
 const comBotao = computed(
   () =>
     pedindo.value ||
     props.estado === 'falhou' ||
-    (chamando.value && (props.temModelo || props.podeCriarModelo))
+    (chamando.value && props.modelo === 'pronto') ||
+    (semModelo.value && props.podeCriarModelo)
 );
 const dono = computed(() => {
   const { segurado, outroNome, outroDocumento } = props;
@@ -122,10 +129,8 @@ const semDestaque = computed(
   () => conferindo.value && (props.outroNome || props.outroDocumento)
 );
 const principal = computed(() => {
-  if (chamando.value)
-    return props.temModelo
-      ? { evento: 'chamar', texto: 'ESCOLHER_MODELO' }
-      : { evento: 'criarModelo', texto: 'CRIAR_MODELO' };
+  if (semModelo.value) return { evento: 'criarModelo', texto: 'CRIAR_MODELO' };
+  if (chamando.value) return { evento: 'chamar', texto: 'ESCOLHER_MODELO' };
   if (!pedindo.value) return { evento: 'tentar', texto: 'TENTAR_DE_NOVO' };
   if (verAntes.value) return { evento: 'ver', texto: `${props.motivo}.VER` };
   return { evento: 'resolver', texto: `${textos.value}.BOTAO` };
@@ -218,7 +223,7 @@ const tocar = evento => {
           {{ depois }}
         </p>
         <p
-          v-if="chamando && !temModelo && !podeCriarModelo"
+          v-if="semModelo && !podeCriarModelo"
           data-a-quem-pedir
           class="m-0 text-sm font-medium leading-5 text-pretty text-n-slate-12"
         >
