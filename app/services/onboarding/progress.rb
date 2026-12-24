@@ -16,6 +16,8 @@ class Onboarding::Progress
     configuracoes_iniciadas: :configuracoes_iniciadas?
   }.freeze
 
+  CRIAR_FUNIL = 'crm-new-pipeline'.freeze
+
   def initialize(account:, user: nil, perfil: 'administrator')
     @account = account
     @user = user
@@ -27,6 +29,7 @@ class Onboarding::Progress
   #    status: 'pendente'|'feito'|'pulado' }]
   def perform
     @status = {}
+    @tem_canal = nil
     Onboarding::Trail.para_perfil(@perfil).map { |passo| linha(passo) }
   end
 
@@ -50,24 +53,40 @@ class Onboarding::Progress
   private
 
   def linha(passo)
+    tela = destino(passo)
     {
       id: passo.id,
       ordem: passo.ordem,
       titulo: passo.titulo,
       por_que: passo.por_que,
-      rota: passo.rota,
-      rota_params: passo.rota_params || {},
-      alvo_destaque: passo.alvo_destaque,
+      rota: tela.rota,
+      rota_params: tela.rota_params || {},
+      alvo_destaque: alvo_destaque(tela),
       artigo: passo.artigo,
       video: Autonomia::CentralDeAjuda::VideoDoArtigo.para(passo.artigo),
       etapa: passo.etapa,
       minutos: passo.minutos,
-      acao: passo.acao,
+      acao: tela.acao,
       depende_de: dependencia(passo),
       pulavel: passo.pulavel?,
       pre_requisitos: passo.pre_requisitos,
       status: status(passo)
     }
+  end
+
+  # Sem canal nenhum não há conversa para abrir: o botão de "Responder a primeira conversa" leva a conectar um.
+  def destino(passo)
+    return passo unless passo.id == 'primeira_resposta'
+
+    canal = Onboarding::Trail.find('canal')
+    canal.visivel_para?(@perfil) && !tem_canal? ? canal : passo
+  end
+
+  # O passo do funil aponta onde se liga o canal ao funil. Sem funil nenhum, o lugar de tocar é o "Criar funil".
+  def alvo_destaque(passo)
+    return CRIAR_FUNIL if passo.id == 'funil' && !Crm::Pipeline.active.exists?(account_id: @account.id)
+
+    passo.alvo_destaque
   end
 
   # Vai mesmo quando o passo de que depende não aparece para o perfil (o agente não vê "Conectar um canal"):
@@ -122,7 +141,12 @@ class Onboarding::Progress
 
   # Passo 2: caixa criada E mensagem de cliente chegando nela.
   def canal_recebendo?
-    @account.inboxes.exists? && @account.messages.exists?(message_type: :incoming)
+    tem_canal? && @account.messages.exists?(message_type: :incoming)
+  end
+
+  def tem_canal?
+    @tem_canal = @account.inboxes.exists? if @tem_canal.nil?
+    @tem_canal
   end
 
   # Passo 3: resposta enviada por uma pessoa pelo painel, não por robô.

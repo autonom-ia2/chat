@@ -10,12 +10,13 @@ vi.mock('virtua/vue', async () => {
   const { h } = await vi.importActual('vue');
   return {
     Virtualizer: {
-      props: ['data'],
+      props: ['data', 'itemProps'],
       render() {
         return this.data.map((item, index) => {
           const filhos = this.$slots.default({ item, index });
           const chave = filhos.length === 1 ? filhos[0].key : null;
-          return h('div', { key: chave ?? `_${index}` }, filhos);
+          const doItem = this.itemProps?.({ item, index });
+          return h('div', { ...doItem, key: chave ?? `_${index}` }, filhos);
         });
       },
     },
@@ -45,5 +46,16 @@ describe('ConversationList (#3363)', () => {
 
     expect(wrapper.find('[data-id="3"]').element).toBe(card);
     expect(wrapper.find('button').element).toBe(card);
+  });
+
+  it('o "é aqui" do Guia acende só a primeira conversa (#4087)', () => {
+    const wrapper = mount(ConversationList, {
+      props: { conversationList: [{ id: 1 }, { id: 2 }], guia: 'lista' },
+      global: { stubs: { ConversationItem, IntersectionObserver: true } },
+    });
+
+    const acesas = wrapper.findAll('[data-guia="lista"]');
+    expect(acesas).toHaveLength(1);
+    expect(acesas[0].find('[data-id="1"]').exists()).toBe(true);
   });
 });

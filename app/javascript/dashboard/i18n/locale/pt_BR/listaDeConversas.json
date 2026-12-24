@@ -108,6 +108,8 @@
       "SEM_NUMERO": "número não carregou"
     },
     "VAZIA": {
+      "PRIMEIRA_NO_WHATSAPP": "Mande um oi de outro celular para o número da loja. A conversa aparece aqui.",
+      "PRIMEIRA": "Mande uma mensagem de teste para a loja. A conversa aparece aqui.",
       "MINHAS": "Nenhuma conversa com você agora.",
       "PARA_PEGAR": "Nada para pegar. Tudo em dia.",
       "TODAS": "Nenhuma conversa aberta.",
