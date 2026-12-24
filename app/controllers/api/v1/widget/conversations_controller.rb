@@ -43,6 +43,7 @@ class Api::V1::Widget::ConversationsController < Api::V1::Widget::BaseController
     return head :too_many_requests if conversation.blank?
     return head :payment_required unless conversation.account.email_transcript_enabled?
     return head :too_many_requests unless conversation.account.within_email_rate_limit?
+    return head :unprocessable_entity unless Carteira::CopiaPorEmail.pode?(conversation)
 
     send_transcript_email
     head :ok

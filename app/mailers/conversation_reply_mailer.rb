@@ -16,7 +16,7 @@ class ConversationReplyMailer < ApplicationMailer
     return unless smtp_config_set_or_development?
 
     init_conversation_attributes(conversation)
-    return if conversation_already_viewed?
+    return if conversation_already_viewed? || !Carteira::CopiaPorEmail.pode?(@conversation)
 
     recap_messages = @conversation.messages.chat.where('id < ?', last_queued_id).last(10)
     new_messages = @conversation.messages.chat.where('id >= ?', last_queued_id)
@@ -29,7 +29,7 @@ class ConversationReplyMailer < ApplicationMailer
     return unless smtp_config_set_or_development?
 
     init_conversation_attributes(conversation)
-    return if conversation_already_viewed?
+    return if conversation_already_viewed? || !Carteira::CopiaPorEmail.pode?(@conversation)
 
     @messages = @conversation.messages.chat.where(message_type: [:outgoing, :template]).where('id >= ?', last_queued_id)
     @messages = @messages.reject { |m| m.template? && !m.input_csat? }

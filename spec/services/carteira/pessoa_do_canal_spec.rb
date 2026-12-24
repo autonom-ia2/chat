@@ -81,6 +81,31 @@ RSpec.describe Carteira::PessoaDoCanal, :aggregate_failures do
     end
   end
 
+  describe 'a cópia da conversa do site por e-mail' do
+    def copia_de(conversa)
+      disse(conversa, "Meu CPF é #{cpf}")
+      expect(situacao(conversa, **certo)).to eq('seguros')
+      resposta = create(:message, account: account, inbox: conversa.inbox, conversation: conversa, message_type: :outgoing, content: 'Até 10/12.')
+      with_modified_env(SMTP_ADDRESS: 'smtp.exemplo.com') { ConversationReplyMailer.reply_with_summary(conversa, resposta.id).deliver_now }
+    end
+
+    it 'não vai para o e-mail de uma ficha que não é a do segurado' do
+      expect(copia_de(no_site(create(:contact, account: account, email: 'outro@exemplo.com')))).to be_nil
+    end
+
+    it 'vai para o do segurado, e não quando a ficha tem também o seguro de outra pessoa' do
+      expect(copia_de(no_site(contato)).to).to eq(['ana@exemplo.com'])
+
+      create(:carteira_apolice, account: account, contact: contato, dono_documento: '10020030169', numero: 'EX-000222', numero_chave: 'EX000222')
+      expect(copia_de(no_site(contato))).to be_nil
+    end
+
+    it 'sai como sempre quando ninguém confirmou nada' do
+      conversa = no_site(create(:contact, account: account, email: 'outro@exemplo.com'))
+      expect(Carteira::CopiaPorEmail.pode?(conversa)).to be(true)
+    end
+  end
+
   describe 'no e-mail' do
     let(:thread) { conversa(create(:channel_email, account: account).inbox, contato) }
 

@@ -167,7 +167,7 @@ const ELO =
             data-eu-mesmo
             :to="euMesmo"
             :class="ELO"
-            class="self-start"
+            class="self-start sm:items-center sm:self-center sm:ml-2"
           >
             {{ tp('EU_MESMO') }}
           </router-link>
