@@ -409,11 +409,8 @@ const botaoPrincipal = ({ acaoEstado }) =>
     : { color: 'blue', variant: 'solid' };
 // Apagar já traz o próprio aviso, em vermelho, de que não tem volta.
 const apaga = ({ acao }) => acao.nome.startsWith('DELETE ');
-// O aviso é de quem ainda decide. Depois do "Não", o de apagar sai: a frase junto
-// do "Sim" já diz que não dá para desfazer.
-const avisoAVista = item =>
-  daVez(item) ||
-  (item.acaoEstado === 'cancelada' && decidindo(item) && !apaga(item));
+// Depois da resposta, o de apagar sai. O da automação fica: ele diz como parar.
+const avisoAVista = item => daVez(item) || !apaga(item);
 // O que a pessoa precisa saber antes do "Sim". A campanha diz o dela: quantas
 // pessoas recebem, o que falta ou até quando dá para cancelar.
 const antesDoSim = item => {
@@ -836,13 +833,15 @@ const classeDoPainel = computed(() =>
                   data-o-que-muda
                   class="flex flex-col gap-2"
                   :class="
-                    daVez(item) && [
-                      'relative z-10 -mx-4 -mt-4 mb-1 px-4 pt-4 pb-1 rounded-t-xl bg-n-amber-2',
-                      'after:absolute after:inset-x-0 after:top-full after:h-4 after:bg-gradient-to-b after:from-n-amber-2 after:to-transparent after:pointer-events-none',
-                      item.acao.descricao.conserto
-                        ? '[@container(min-height:360px)]:sticky [@container(min-height:360px)]:-top-4'
-                        : '[@container(min-height:280px)]:sticky [@container(min-height:280px)]:-top-4',
-                    ]
+                    daVez(item)
+                      ? [
+                          'relative z-10 -mx-4 -mt-4 mb-1 px-4 pt-4 pb-1 rounded-t-xl bg-n-amber-2',
+                          'after:absolute after:inset-x-0 after:top-full after:h-4 after:bg-gradient-to-b after:from-n-amber-2 after:to-transparent after:pointer-events-none',
+                          item.acao.descricao.conserto
+                            ? '[@container(min-height:360px)]:sticky [@container(min-height:360px)]:-top-4'
+                            : '[@container(min-height:280px)]:sticky [@container(min-height:280px)]:-top-4',
+                        ]
+                      : 'mb-2'
                   "
                 >
                   <!-- Recusada, ela já foi respondida: o "Sim" fica, sem a pergunta. -->
@@ -899,8 +898,12 @@ const classeDoPainel = computed(() =>
                 <p
                   v-if="item.acao.descricao.aviso && avisoAVista(item)"
                   data-aviso
-                  class="mb-0 text-sm font-medium break-words"
-                  :class="daVez(item) ? 'text-n-ruby-11' : 'text-n-slate-12'"
+                  class="mb-0 mt-4 text-sm font-medium break-words"
+                  :class="
+                    daVez(item)
+                      ? 'relative z-20 bg-n-amber-2 text-n-ruby-11'
+                      : 'text-n-slate-12'
+                  "
                 >
                   {{ item.acao.descricao.aviso }}
                 </p>
@@ -964,14 +967,17 @@ const classeDoPainel = computed(() =>
                   "
                   data-sem-desfazer
                   class="mb-0 text-sm font-medium"
-                  :class="
-                    daVez(item) ? 'mt-4 text-n-amber-12' : 'text-n-slate-12'
-                  "
+                  :class="[
+                    daVez(item)
+                      ? 'relative z-20 bg-n-amber-2 text-n-amber-12'
+                      : 'text-n-slate-12',
+                    { 'mt-4': daVez(item) && !item.acao.descricao.aviso },
+                  ]"
                 >
                   {{ antesDoSim(item) }}
                 </p>
-                <!-- Os botões passam por cima do topo preso: uma frase muito comprida
-                     nunca impede de responder. -->
+                <!-- Os botões e os avisos passam por cima do topo preso: uma frase muito
+                     comprida nunca impede de responder nem esconde o que não tem volta. -->
                 <div
                   v-if="decidindo(item)"
                   class="flex flex-col gap-3 mt-1"
@@ -1009,7 +1015,7 @@ const classeDoPainel = computed(() =>
                     data-mesmo-assim
                     :label="item.acao.descricao.conserto.mesmo_assim"
                     :disabled="item.acaoEstado === 'executando'"
-                    class="w-full min-h-11"
+                    class="w-full min-h-11 underline underline-offset-4"
                     slate
                     link
                     @click="confirmarAcao(item)"

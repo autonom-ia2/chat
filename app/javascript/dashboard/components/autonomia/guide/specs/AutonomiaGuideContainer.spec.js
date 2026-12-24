@@ -424,6 +424,32 @@ describe('AutonomiaGuideContainer', () => {
     );
   });
 
+  // #4085 — ligada a automação, o cartão continua dizendo como parar.
+  it('keeps telling how to stop an automation after it is on', async () => {
+    const store = useAutonomiaGuideStore();
+    const aviso = 'Para parar, peça para desligar.';
+    store.addAssistantMessage({
+      content: 'Posso ligar.',
+      acao: {
+        ...ACAO,
+        nome: 'POST autonomia/automacoes/:id/ligar',
+        descricao: { ...ACAO.descricao, aviso },
+      },
+    });
+    AutonomiaGuideAPI.executarAcao.mockResolvedValue({
+      data: { mensagem: 'Pronto, feito.' },
+    });
+    wrapper = mountGuide();
+    await flushPromises();
+
+    await findByLabel(wrapper, 'AUTONOMIA_GUIDE.ACTION.CONFIRM').trigger(
+      'click'
+    );
+    await flushPromises();
+    expect(wrapper.text()).toContain('Pronto, feito.');
+    expect(wrapper.get('[data-aviso]').text()).toBe(aviso);
+  });
+
   // #4085 — junto do botão: quantas pessoas recebem e até quando dá para cancelar.
   it('says how many people get it and until when it can be cancelled', async () => {
     const store = useAutonomiaGuideStore();
