@@ -6,6 +6,7 @@
 // and `acao` (the action the guide proposes, which only runs after an explicit confirmation).
 import { reactive, readonly, markRaw } from 'vue';
 import { criarAnexosDaConversa } from './anexosDaConversa';
+import { sortearPedido } from './sortearPedido';
 
 const state = reactive({
   messages: [],
@@ -93,8 +94,6 @@ export const motivoUtilizavel = motivo => {
 // transcrição; até lá a mensagem fica fora do histórico (conteúdo vazio).
 // #4083 — cada mensagem sorteia o id do pedido dela e o guarda no "Tentar de novo":
 // se a primeira ida chegou ao servidor sem a tela saber, a segunda é a mesma.
-const sortearPedido = () => window.crypto?.randomUUID?.() || null;
-
 const addUserMessage = (
   content,
   {
@@ -289,6 +288,92 @@ const levarFalhaAoFim = (id, pedidoId) => {
   state.messages.splice(0, state.messages.length, ...resto, mensagem, falha);
 };
 
+const revogar = url => {
+  if (url) URL.revokeObjectURL(url);
+};
+
+// As perguntas que esta falha deixou sem resposta: as que vieram depois da última
+// resposta do Guia. A que ainda não saiu, ou não foi enviada, não é dela.
+const perguntasDaFalha = falha => {
+  const antes = state.messages.slice(0, state.messages.indexOf(falha));
+  const ultima = antes.findLastIndex(
+    m => m.message_type === 'assistant' && !m.aviso
+  );
+  return antes
+    .slice(ultima + 1)
+    .filter(m => m.message_type === 'user' && !m.esperando && !m.naoEnviada);
+};
+
+// "Tentar de novo": o aviso da falha sai, e as perguntas dela vão para o fim, onde a
+// resposta entra logo depois.
+const tirarFalha = id => {
+  const falha = state.messages.find(m => m.id === id);
+  if (!falha) return;
+  const perguntas = perguntasDaFalha(falha);
+  const resto = state.messages.filter(
+    m => m !== falha && !perguntas.includes(m)
+  );
+  state.messages.splice(0, state.messages.length, ...resto, ...perguntas);
+};
+
+// As mensagens que o Guia leu como uma pergunta só viram uma só na tela também, com os
+// arquivos de todas: é assim que a conversa guardada as mostra depois.
+const juntarPerguntas = perguntas => {
+  const [primeira, ...outras] = perguntas;
+  // O balão tem um tocador: o primeiro áudio fica nele, e dos outros fica o que foi dito.
+  const comVoz = perguntas.find(m => m.voz);
+  perguntas.filter(m => m !== comVoz).forEach(m => revogar(m.voz?.url));
+  Object.assign(primeira, {
+    message: { content: perguntas.map(m => m.message.content).join('\n\n') },
+    texto: perguntas
+      .map(m => m.texto || (m === comVoz ? '' : m.voz?.texto))
+      .filter(Boolean)
+      .join('\n\n'),
+    anexos: perguntas.flatMap(m => m.anexos),
+    voz: comVoz?.voz || null,
+    contexto: perguntas.at(-1).contexto,
+  });
+  const ids = outras.map(m => m.id);
+  state.arquivos
+    .filter(item => ids.includes(item.turno))
+    .forEach(item => {
+      item.turno = primeira.id;
+    });
+  state.messages.splice(
+    0,
+    state.messages.length,
+    ...state.messages.filter(m => !ids.includes(m.id))
+  );
+  return primeira;
+};
+
+// O aviso que trouxe um gráfico, ou cuja ação já rodou, conta algo que a pessoa não
+// pode perder: ele fica.
+const trouxeAlgo = ({ acao, acaoEstado, graficos }) =>
+  Boolean(graficos?.length) ||
+  (Boolean(acao && acaoEstado) && acaoEstado !== 'aguardando');
+
+// A pergunta que falhou vai outra vez na mesma mensagem, sem repetir o balão. A ida que
+// não se sabe se chegou leva o mesmo id; a que falhou no servidor leva outro. -> `null`
+// quando a mensagem não está na tela, ou quando o aviso fica (`trouxeAlgo`).
+const repetirPergunta = id => {
+  const falha = state.messages.find(m => m.id === id);
+  if (!falha) return null;
+  if (trouxeAlgo(falha)) return null;
+  const perguntas = perguntasDaFalha(falha);
+  const texto = perguntas.map(m => m.message.content).join('\n\n');
+  let registro = perguntas.findLast(m => m.message.content === falha.repetir);
+  if (!registro && texto !== falha.repetir) return null;
+  registro ||= juntarPerguntas(perguntas);
+  tirarFalha(id);
+  Object.assign(registro, {
+    idDoEnvio: falha.idDoEnvio || sortearPedido(),
+    pedidoJunto: null,
+    pedidoDaPergunta: null,
+  });
+  return registro;
+};
+
 const temPedido = pedidoId =>
   state.messages.some(m => m.pedidoDaPergunta === pedidoId);
 
@@ -343,8 +428,13 @@ const textoDosPedidos = pedidos =>
     .map(m => m.message.content)
     .join('\n\n') || null;
 
-const revogar = url => {
-  if (url) URL.revokeObjectURL(url);
+// O que a pessoa tinha na tela ao escrever: `criar` diz da primeira vez, e a mensagem que
+// vai outra vez leva o mesmo.
+const contextoDaPergunta = (id, criar) => {
+  const registro = state.messages.find(m => m.id === id);
+  if (!registro) return criar();
+  registro.contexto ||= criar();
+  return registro.contexto;
 };
 
 // O áudio e as miniaturas vivem na memória do navegador até alguém soltar.
@@ -488,9 +578,19 @@ const hidratar = (conversa, avisos = {}) => {
     const grupo = turnos.filter(
       t => t === turno || t.junto_de === turno.pedido_id
     );
-    grupo.forEach(mensagemDaPessoa);
     const pergunta = grupo.map(t => t.pergunta).join('\n\n');
     const resposta = respostaDoTurno(turno, avisos, pergunta);
+    // A que falhou e foi repetida em seguida aparece uma vez, com o desfecho da repetição.
+    // Com arquivo, fica: duas fotos sem legenda levam a mesma frase e não são a mesma.
+    const seguinte = turnos
+      .slice(turnos.indexOf(turno) + 1)
+      .find(t => !t.junto_de && !t.aviso_id);
+    const repetida =
+      resposta?.repetir &&
+      seguinte?.pergunta === pergunta &&
+      !grupo.some(t => t.anexos?.length);
+    if (repetida && !trouxeAlgo(resposta)) return;
+    grupo.forEach(mensagemDaPessoa);
     if (resposta) addAssistantMessage(resposta);
     pendente = turno.status === 'pending' ? turno.pedido_id : null;
   });
@@ -676,6 +776,9 @@ export const useAutonomiaGuideStore = () => ({
   descerParaDepoisDaResposta,
   subirParaAntesDaResposta,
   levarFalhaAoFim,
+  tirarFalha,
+  repetirPergunta,
+  contextoDaPergunta,
   temPedido,
   vezesQueEscreveu,
   devolverPergunta,
