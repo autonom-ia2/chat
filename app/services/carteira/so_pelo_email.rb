@@ -69,10 +69,10 @@ module Carteira::SoPeloEmail
   end
   private_class_method :marcar
 
+  # fonte: a importação, a leitura ou a pessoa da equipe que disse de quem ele é.
   def confirmar(apolice, fonte)
     marcar(apolice, quem(fonte)) if marca_de(apolice) == true
   end
-  private_class_method :confirmar
 
   def quem(fonte) = "#{fonte.class.name}:#{fonte.id}"
   private_class_method :quem

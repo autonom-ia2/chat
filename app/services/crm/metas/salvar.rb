@@ -73,7 +73,7 @@ class Crm::Metas::Salvar
 
   def gravar_pessoa(funil, user_id, valor, moeda)
     chave = { account_id: @account.id, pipeline_id: funil.id, user_id: user_id, month: @escopo.mes_do_banco }
-    return Crm::PersonGoal.where(chave).delete_all unless valor.to_i.positive?
+    return Crm::PersonGoal.where(chave).destroy_all unless valor.to_i.positive?
 
     meta = Crm::PersonGoal.find_or_initialize_by(chave)
     meta.update!(target_cents: valor * 100, currency: moeda)

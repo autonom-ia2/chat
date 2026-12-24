@@ -354,7 +354,7 @@ useOnEnter(fetchAll);
             v-if="canManage"
             v-on-click-outside="[
               closeCreation,
-              { ignore: ['[data-guia-na-tela]'] },
+              { ignore: ['[data-guia-na-tela]', '[data-ligacao-na-frente]'] },
             ]"
             class="relative"
           >

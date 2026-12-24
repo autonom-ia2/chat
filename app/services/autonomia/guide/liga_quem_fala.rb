@@ -1,5 +1,6 @@
 # Pedidos que soltam muita coisa de uma vez, gastam por consulta ou mandam algo que não se recolhe (#4085): a campanha
-# que sai agora, a consulta paga, a cotação que vai sozinha ao segurado, as conversas que se fecham em massa.
+# que sai agora, a consulta paga, a cotação e o lembrete da renovação que vão sozinhos ao segurado, as conversas que se
+# fecham em massa.
 #
 # Ajuste que a pessoa pediu e que dá para desligar NÃO entra aqui: a saudação da caixa, a tradução, o agente que passa a
 # atender, a IA dos comentários. O Guia faz na hora, conta o que já está valendo, e o Desfazer desliga.
@@ -10,7 +11,7 @@ class Autonomia::Guide::LigaQuemFala < Autonomia::Guide::RegraDoPedido
     **ao_editar('autonomia/ferramentas_prontas/:id', :consulta_paga_ligada?),
     'POST autonomia/ferramentas_prontas/incluir' => :consulta_paga_incluida?,
     'POST autonomia/agents/:id/test' => :teste_com_escrita_fora?,
-    'PUT relacionamentos/seguros/renovacoes' => :cotacao_sozinha?
+    'PUT relacionamentos/seguros/renovacoes' => :fala_sozinha_com_o_segurado?
   }.freeze
   AJUSTES_DA_RESOLUCAO = %w[auto_resolve_after auto_resolve_ignore_waiting].freeze
 
@@ -45,17 +46,25 @@ class Autonomia::Guide::LigaQuemFala < Autonomia::Guide::RegraDoPedido
     pronta.present? && ligado?(valores['ligada']) && !pronta.enabled? && paga?(pronta.fonte_pronta)
   end
 
-  # Quem passa a cotar, ou a enviar a proposta, sem ninguém da equipe no meio: cada renovação nova escreve ao segurado.
-  def cotacao_sozinha?
+  # A tela "Ajustar renovações" salva os dois na mesma ação: a cotação e o lembrete.
+  def fala_sozinha_com_o_segurado?
     config = ::Carteira::RenovacaoConfig.find_by(account_id: account.id)
+    lembrete_ligado?(config) || cotacao_sozinha?(config)
+  end
+
+  private
+
+  # #4143: o lembrete que estava desligado passa a escrever aos clientes. Ligar o que já está ligado não muda nada.
+  def lembrete_ligado?(config) = ligado?(valores['avisarCliente']) && config&.aviso_ligado_em.nil?
+
+  # Quem passa a cotar, ou a enviar a proposta, sem ninguém da equipe no meio: cada renovação nova escreve ao segurado.
+  def cotacao_sozinha?(config)
     quem_cota = valores['quemCota'] || config&.quem_cota
     return false if quem_cota.blank? || quem_cota == ::Carteira::RenovacaoConfig::NINGUEM
 
     quem_cota != config&.quem_cota ||
       (valores['quemEnvia'] == ::Carteira::RenovacaoConfig::SOZINHO && config&.quem_envia != ::Carteira::RenovacaoConfig::SOZINHO)
   end
-
-  private
 
   # As mesmas de `Conversations::ResolutionJob`, com estes ajustes: o prazo, e se as que esperam a equipe ficam.
   def vencidas(ajustes)

@@ -29944,11 +29944,12 @@
   },
   "PUT relacionamentos/seguros/renovacoes": {
     "campos": {
+      "avisarCliente": {},
+      "avisoCaixaId": {},
       "caixaId": {},
       "dias": {},
       "etapaId": {},
       "funilId": {},
-      "mensagens": {},
       "quemCota": {},
       "quemEnvia": {},
       "quemResponde": {}
@@ -29958,6 +29959,7 @@
     "modelo": "Crm::Pipeline",
     "origem": [
       "app/controllers/api/v1/accounts/relacionamentos/seguros/renovacoes_controller.rb#update",
+      "app/controllers/api/v1/accounts/relacionamentos/seguros/renovacoes_controller.rb#pedido",
       "app/controllers/api/v1/accounts/relacionamentos/carteira_controller.rb#corpo"
     ],
     "sem_corpo": false

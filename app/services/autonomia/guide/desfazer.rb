@@ -7,17 +7,26 @@
 #
 # Conflito não é erro. Se alguém mexeu no mesmo campo depois do Guia, o valor
 # dessa pessoa fica — desfazer não pode apagar trabalho de outra pessoa — e o
-# relatório diz o que não voltou e por quê.
+# relatório diz o que não voltou e por quê. O nome que outro registro já está
+# usando também é conflito, não erro (#4085).
+#
+# O que volta aqui é gravado sem callback. O que a plataforma refaria em outras
+# tabelas (o nome da etiqueta nas conversas, a lista de etiquetas da conversa, o
+# menu que cada painel guarda) fica com `EfeitosDoDesfazer`, depois da transação.
 class Autonomia::Guide::Desfazer
   class Recusado < StandardError; end
 
   # Mudam sozinhas a cada toque no registro; não contam como "alguém mexeu".
   CARIMBOS = %w[updated_at last_activity_at].freeze
+  # Cópia das etiquetas (taggings) na conversa: é refeita a partir delas, nunca comparada nem devolvida.
+  COPIAS = { 'conversations' => %w[cached_label_list] }.freeze
 
   def initialize(execucao:, user:)
     @execucao = execucao
     @user = user
     @relatorio = { 'desfeitas' => 0, 'conflitos' => [] }
+    @nao_recriados = Set.new
+    @efeitos = ::Autonomia::Guide::EfeitosDoDesfazer.new(execucao.account, user)
   end
 
   def perform
@@ -25,13 +34,22 @@ class Autonomia::Guide::Desfazer
     raise Recusado, I18n.t('autonomia.guide.undo.expired') if @execucao.vencida?
 
     ActiveRecord::Base.transaction do
-      @execucao.mudancas.reorder(ordem: :desc).each { |mudanca| voltar(mudanca) }
+      voltar_tudo(@execucao.mudancas.reorder(ordem: :desc).to_a)
       @execucao.update!(desfeita_em: Time.current, desfeita_por: @user, relatorio_desfazer: @relatorio)
     end
+    @efeitos.aplicar
     @relatorio
   end
 
   private
+
+  def voltar_tudo(mudancas)
+    pausadas = ::Autonomia::Guide::PausadasPeloBloco.new(mudancas)
+    mudancas.each { |mudanca| voltar(mudanca) unless pausadas.guardar?(mudanca) }
+    pausadas.resolver do |mudanca, nome|
+      nome ? conflito(mudanca, ::Autonomia::Guide::PausadasPeloBloco::MOTIVO, nome: nome) : voltou(mudanca)
+    end
+  end
 
   def voltar(mudanca)
     case mudanca.operacao
@@ -51,7 +69,12 @@ class Autonomia::Guide::Desfazer
     motivo = apagar(registro)
     return conflito(mudanca, motivo) if motivo
 
+    voltou(mudanca)
+  end
+
+  def voltou(mudanca)
     @relatorio['desfeitas'] += 1
+    @efeitos.anotar(mudanca)
   end
 
   # O registro que sabe como sair no desfazer responde por si (#2889: a versão da automação é só-leitura e não sai por
@@ -66,7 +89,7 @@ class Autonomia::Guide::Desfazer
     # devolve a linha antes do conflito. Sem isso o DELETE parcial ia junto no commit do desfazer.
     ActiveRecord::Base.transaction(requires_new: true) { registro&.destroy! }
     nil
-  rescue ActiveRecord::RecordNotDestroyed
+  rescue ActiveRecord::RecordNotDestroyed, ActiveRecord::InvalidForeignKey, ActiveRecord::DeleteRestrictionError
     'not_destroyed'
   end
 
@@ -74,38 +97,98 @@ class Autonomia::Guide::Desfazer
     atual = linha(mudanca)
     return conflito(mudanca, 'missing') if atual.nil?
 
-    mexidos = (mudanca.depois.keys - CARIMBOS).reject { |coluna| atual[coluna] == mudanca.depois[coluna] }
+    copias = COPIAS.fetch(mudanca.tabela, [])
+    mexidos = (mudanca.depois.keys - CARIMBOS - copias).select { |coluna| mexido?(mudanca, coluna, atual) }
     return conflito(mudanca, 'changed_after', mexidos) if mexidos.any?
 
-    recusa = restauracao_recusada(mudanca, atual)
-    return conflito(mudanca, recusa) if recusa
+    recusa = restauracao_recusada(mudanca, atual) || gravar { escrever(mudanca, valores_de_antes(mudanca, atual).except(*copias)) }
+    recusa ? conflito(mudanca, recusa) : voltou(mudanca)
+  end
 
-    escrever(mudanca, mudanca.antes)
-    @relatorio['desfeitas'] += 1
+  def mexido?(mudanca, coluna, atual)
+    return atual[coluna] != mudanca.depois[coluna] unless PorChave.vale?(mudanca.tabela, coluna)
+
+    PorChave.new(mudanca.antes[coluna], mudanca.depois[coluna], atual[coluna]).mexido?
+  end
+
+  def valores_de_antes(mudanca, atual)
+    mudanca.antes.to_h do |coluna, valor|
+      next [coluna, valor] unless PorChave.vale?(mudanca.tabela, coluna)
+
+      [coluna, PorChave.new(valor, mudanca.depois[coluna], atual[coluna]).valor]
+    end
+  end
+
+  # O índice único do banco recusa quando outro registro já usa o nome (ou o telefone, o endereço); a chave
+  # estrangeira, quando aquilo de que ele dependia não existe mais. Os dois são conflito daquele registro, no savepoint
+  # dele: o resto do desfazer segue.
+  def gravar(&)
+    ActiveRecord::Base.transaction(requires_new: true, &)
+    nil
+  rescue ActiveRecord::RecordNotUnique
+    'already_taken'
+  rescue ActiveRecord::InvalidForeignKey
+    'missing_parent'
   end
 
   # O model que tem regra para voltar ao estado de antes responde por si (#2889: a automação do motor novo não volta a
   # ficar ligada pelo desfazer; ligar é "assumir e religar", só na tela). Devolve o motivo do conflito, ou nil.
   def restauracao_recusada(mudanca, atual)
+    return 'missing_parent' if dono_que_nao_voltou?(mudanca)
+
     classe = mudanca.record_type.safe_constantize
     classe.recusa_ao_restaurar(mudanca.antes, atual) if classe.respond_to?(:recusa_ao_restaurar)
   end
 
   def recriar_apagado(mudanca)
     return conflito(mudanca, 'exists') if linha(mudanca)
+    return if ja_posta_de_novo?(mudanca)
+    return conflito(mudanca, 'changed_after') if arquivo_trocado_depois?(mudanca)
 
-    inserir(mudanca.tabela, mudanca.antes)
-    @relatorio['desfeitas'] += 1
+    recusa = dono_que_nao_voltou?(mudanca) ? 'missing_parent' : gravar { inserir(mudanca.tabela, mudanca.antes) }
+    return voltou(mudanca) if recusa.nil?
+
+    @nao_recriados << [mudanca.tabela, mudanca.record_id]
+    conflito(mudanca, recusa)
   end
 
-  def conflito(mudanca, motivo, colunas = [])
+  # O filho não aponta de volta para um registro que não voltou: nem todo vínculo tem chave estrangeira no banco para
+  # recusar isso.
+  def dono_que_nao_voltou?(mudanca)
+    return false if @nao_recriados.empty?
+
+    classe = mudanca.record_type.safe_constantize
+    classe.present? && classe.reflect_on_all_associations(:belongs_to).any? do |dono|
+      tabela = dono.polymorphic? ? mudanca.antes[dono.foreign_type.to_s].to_s.safe_constantize&.table_name : dono.klass.table_name
+      @nao_recriados.include?([tabela, mudanca.antes[dono.foreign_key.to_s]])
+    end
+  end
+
+  # A etiqueta que alguém já pôs de volta: está como estava, e uma segunda linha apareceria repetida.
+  def ja_posta_de_novo?(mudanca)
+    return false unless mudanca.record_type == ActsAsTaggableOn::Tagging.name
+
+    ActsAsTaggableOn::Tagging.exists?(mudanca.antes.slice('tag_id', 'taggable_type', 'taggable_id', 'context', 'tagger_type', 'tagger_id'))
+  end
+
+  # Campo de um arquivo só (foto, logo) em que alguém já pôs outro: fica o dessa pessoa.
+  def arquivo_trocado_depois?(mudanca)
+    return false unless mudanca.record_type == ActiveStorage::Attachment.name
+
+    campo = mudanca.antes.slice('record_type', 'record_id', 'name')
+    anexo = campo['record_type'].safe_constantize&.reflect_on_attachment(campo['name'])
+    anexo&.macro == :has_one_attached && ActiveStorage::Attachment.exists?(campo)
+  end
+
+  def conflito(mudanca, motivo, colunas = [], nome: nil)
     @relatorio['conflitos'] << { 'tipo' => mudanca.record_type, 'id' => mudanca.record_id,
-                                 'motivo' => motivo, 'campos' => colunas, 'texto' => texto_do_conflito(motivo) }.compact
+                                 'motivo' => motivo, 'campos' => colunas, 'nome' => nome,
+                                 'texto' => texto_do_conflito(motivo, nome) }.compact
   end
 
   # #2889: o motivo com frase para a pessoa, quando há (autonomia.guide.undo.conflitos.*).
-  def texto_do_conflito(motivo)
-    I18n.t("autonomia.guide.undo.conflitos.#{motivo}", default: nil)
+  def texto_do_conflito(motivo, nome)
+    I18n.t("autonomia.guide.undo.conflitos.#{motivo}", nome: nome, default: nil)
   end
 
   def conexao
@@ -122,14 +205,18 @@ class Autonomia::Guide::Desfazer
     "#{conexao.quote_column_name(chave)} = #{conexao.quote(mudanca.record_id)}"
   end
 
+  # Travada até o fim do desfazer: o que outra pessoa gravar depois desta leitura não é coberto pelo valor de antes.
   def linha(mudanca)
-    texto = conexao.select_value("SELECT row_to_json(t) FROM #{tabela(mudanca.tabela)} t WHERE #{onde(mudanca)}")
+    texto = conexao.select_value("SELECT row_to_json(t) FROM #{tabela(mudanca.tabela)} t WHERE #{onde(mudanca)} " \
+                                 "#{::Autonomia::Guide::Diario::TRAVA}")
     texto && JSON.parse(texto)
   end
 
   # O valor volta pelo próprio Postgres (json_populate_record), coluna a
   # coluna: nada passa pelo tipo do Rails, então campo cifrado volta cifrado.
   def escrever(mudanca, valores)
+    return if valores.empty?
+
     nome = mudanca.tabela
     colunas = valores.keys.map { |coluna| conexao.quote_column_name(coluna) }.join(', ')
     conexao.execute(

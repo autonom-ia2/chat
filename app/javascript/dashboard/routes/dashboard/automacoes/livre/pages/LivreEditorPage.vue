@@ -749,6 +749,7 @@ onMounted(() => {
                 :catalogo="catalogoComTextos"
                 :nomes-do-gatilho="escolhasDoGatilho.nomes"
                 :pode-mudar="podeMudar && !ocupado && !conflito"
+                :so-leitura="!podeMudar"
                 :tudo="tudo"
                 @alterar="chave => mudarUrl({ alterar: chave })"
                 @inserir="inserir"

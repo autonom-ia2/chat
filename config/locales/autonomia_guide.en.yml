@@ -60,6 +60,7 @@ en:
         agent_source_file: 'Open original agent documents on screen: Agents › open the agent › What it knows.'
         seguros_por_pdf: 'Bringing policies from PDFs is only done on screen: Relationships › Bring › From policy PDFs.'
         seguros_do_agger: 'Bringing policies from Agger, searching again and turning the daily search on or off is only done on screen: Relationships › Bring › From Agger.'
+        seguro_com_a_equipe: 'The insurance question the agent handed to the team is resolved on screen: open the conversation and use the button at the top.'
         seguro_de_fora: 'A policy from another broker is only read, saved or deleted on screen: open the person (or the conversation panel) › Insurance › Save a policy from another broker.'
         seguro_palavras: 'The policy in plain words is only written and sent to the client on screen: Relationships › Insurance › open the policy › Your policy in plain words.'
         seguro_proposta: 'The renewal proposal is only sent to the client on screen, with the Send button of the policy renewal.'
@@ -130,6 +131,10 @@ en:
           respostas: 'On the inbox "%{caixa}", replying after 24 hours needs an approved template again, because its phone disconnected. Everything else works. To bring it back, generate a new QR code on the inbox page and scan it with that phone. Want me to show you how?'
           ligacoes: 'Calls to the inbox "%{caixa}" stopped ringing here, because its phone disconnected. Messages work. To bring them back, generate a new QR code on the inbox page and scan it with that phone. Want me to show you how?'
           respostas_e_ligacoes: 'Calls to the inbox "%{caixa}" stopped ringing here, because its phone disconnected, and replying after 24 hours needs an approved template again. Other messages work. To bring it back, generate a new QR code on the inbox page and scan it with that phone. Want me to show you how?'
+          leitura: 'On the inbox "%{caixa}", messages Meta does not deliver in full are arriving without their text again, because its phone disconnected. The others work. To get the text of the next ones, generate a new QR code on the inbox page and scan it with that phone. To read the ones that already arrived without text, look on the phone itself. Want me to show you how?'
+          respostas_e_leitura: 'On the inbox "%{caixa}", replying after 24 hours needs an approved template again, because its phone disconnected, and messages Meta does not deliver in full are arriving without their text again. Everything else works. To bring it back, generate a new QR code on the inbox page and scan it with that phone. Want me to show you how?'
+          ligacoes_e_leitura: 'Calls to the inbox "%{caixa}" stopped ringing here, because its phone disconnected, and messages Meta does not deliver in full are arriving without their text again. The others work. To bring it back, generate a new QR code on the inbox page and scan it with that phone. Want me to show you how?'
+          respostas_e_ligacoes_e_leitura: 'Calls to the inbox "%{caixa}" stopped ringing here, because its phone disconnected. Replying after 24 hours needs an approved template again, and messages Meta does not deliver in full are arriving without their text again. Everything else works. To bring it back, generate a new QR code on the inbox page and scan it with that phone. Want me to show you how?'
           sem_oficial: 'The inbox "%{caixa}" may be down: its phone disconnected, and the connection with Meta dropped too. Open the inbox, reconnect with Meta and then generate a new QR code for the phone. Want me to show you how?'
         whatsapp_api_perto_do_limite: 'WhatsApp is close to limiting new conversations on the inbox "%{caixa}" (cycle ends on %{fim}). I already slowed down sending through WhatsApp API. Avoid starting conversations with new contacts there for now. Want to see the numbers?'
         whatsapp_api_bloqueado: 'WhatsApp blocked new conversations through WhatsApp API on the inbox "%{caixa}" until %{fim}. Replies to people you already talk to keep going; for new contacts use an approved template. Want me to explain?'
@@ -180,6 +185,7 @@ en:
         already_undone: 'This was already undone.'
         expired: 'The 5 days to undo this have passed.'
         conflitos:
+          ficou_pausada: 'The automation "%{nome}" is off.'
           ficou_desligada: 'The automation stayed off. To bring it back, ask to turn it on again.'
           automacao_ja_ligada: 'The automation was already turned on, so it stayed as it is.'
           automacao_ja_executada: 'The automation already ran, so it stayed as it is.'
@@ -188,6 +194,8 @@ en:
           mudou_depois: 'Someone changed the automation after this, so it stayed as it is.'
           has_children: 'Other things were linked to this later (like conversations or cards), so it stayed. To remove it, delete it on the screen.'
           not_destroyed: 'The platform did not allow deleting this, so it stayed as it is.'
+          already_taken: 'Another record is already using this name or data, so this stayed as it is.'
+          missing_parent: 'What this depended on no longer exists, so it did not come back.'
       records:
         automation_rule: 'Automation'
       values:
@@ -201,6 +209,8 @@ en:
         email: 'Email'
         phone_number: 'Phone'
         color: 'Color'
+        avisarCliente: 'Renewal reminder to the customer'
+        avisoCaixaId: 'Reminder WhatsApp'
       tarefa:
         motivo:
           pessoa: 'You paused it.'

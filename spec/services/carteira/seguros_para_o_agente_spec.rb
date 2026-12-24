@@ -173,8 +173,9 @@ RSpec.describe Carteira::SegurosParaOAgente, :aggregate_failures do
       expect(resposta[:seguros].size).to eq(described_class::MAXIMO)
       telefones = Array.new(Carteira::AssistenciaPelaPlaca::TELEFONES) { |n| "#{n}#{'x' * 49}: 0800 000 0004 / 4004-000#{n}" }
       assistencia = { seguradora: 'Seguradora Exemplo de Nome Comprido', telefones: telefones }
+      pdf = format(Autonomia::Agents::Tools::Native::SegurosDoCliente::PDF_VAI_JUNTO, bem: " (#{'Carro Exemplo de Nome Comprido ' * 5})")
       expect({ situacao: 'seguros', orientacao: orientacao, hoje: hoje, **resposta, atencao: Carteira::FichaDoNumero::OUTRO_A_CONFERIR,
-               assistencia: assistencia }.to_json.length)
+               assistencia: assistencia, pdf: pdf }.to_json.length)
         .to be < Autonomia::Agents::Tools::Bound::MAX_OUTPUT_CHARS
     end
   end
@@ -201,6 +202,12 @@ RSpec.describe Carteira::SegurosParaOAgente, :aggregate_failures do
       expect(do_agente).to eq('VALE' => nil, 'OUTRO' => nil)
       expect(do_agente(seguro: '2')).to eq('VALE' => nil, 'OUTRO' => { quantas: 10, parcelas: ["#{hoje.iso8601}: R$ 245,90"],
                                                                        atencao: described_class::Pagamento::INCOMPLETO })
+    end
+
+    it 'sem os vencimentos, diz quantas são e quanto é cada uma' do
+      com_pagamento(seguro('VALE'), { 'quantidade' => 6, 'valor_de_cada_centavos' => 47_910 })
+
+      expect(do_agente).to eq('VALE' => { quantas: 6, valor_de_cada: 'R$ 479,10' })
     end
 
     it 'a apólice que não diz as parcelas vai para a equipe, e o vencido não fala delas' do

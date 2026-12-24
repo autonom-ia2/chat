@@ -20,7 +20,8 @@ class Crm::MetaAds::ComentariosIa::Venda::Resposta < Autonomia::Agents::Answerer
   CAMPOS = {
     quer_comprar: { type: 'boolean', description: 'Na última mensagem ela disse que quer comprar, fechar, contratar ou reservar. Dúvida, ' \
                                                   'interesse solto, reclamação e pedido de uma pessoa não são.' },
-    perguntou_preco_que_nao_sei: { type: 'boolean', description: 'Ela perguntou um preço, parcela ou desconto que você não tem.' },
+    perguntou_preco_que_nao_sei: { type: 'boolean', description: 'Ela perguntou um preço, parcela ou desconto que você não tem. Propor ' \
+                                                                 'outro valor quando você tem o preço não conta.' },
     disse_nao: { type: 'boolean', description: 'Ela recusou a oferta ou desistiu da compra. "Agora não" conta.' },
     ofereci: { type: 'boolean', description: 'Nesta resposta você ofereceu o que a empresa vende sem ela ter pedido.' },
     whatsapp: { type: %w[string null], description: 'O WhatsApp que ela mesma escreveu na conversa, com DDD. Sem DDD ou incompleto: ' \
