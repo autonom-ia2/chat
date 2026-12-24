@@ -81,7 +81,7 @@ module Autonomia
                      trust_instruction: false, audience: :customer, retrieval_query: nil, delivery: nil,
                      operador: nil, max_rodadas: 1, max_segundos: nil, feature: 'agente_resposta',
                      fixos: [], contexto_do_turno: nil, memoria: nil, prova: false, formato: FormatoDoComentario::CONVERSA,
-                     care_id: nil, uma_escrita_por_turno: false)
+                     care_id: nil, uma_escrita_por_turno: false, vetores: nil)
         @agent = agent
         # #2918: nas rodadas das prontas e do contratado cujo modelo diz rodadas (`Contratados.rodadas`, #3273), a
         # ferramenta que escreve roda uma vez por turno (`RodadasDoTurno`).
@@ -98,7 +98,8 @@ module Autonomia
         # conversa (padrão), nada muda; no comentário, a regra do formato vai junto da regra do turno e nenhuma
         # ferramenta vai ao modelo.
         # #2487: e o cuidado do comentário (`care_id`), para a busca ler também o material só daquele post ou anúncio.
-        guardar_o_turno(formato, contexto_do_turno, care_id)
+        # #4082: e os vetores que quem chama já pagou neste turno (o Guia). nil: a busca paga o dela, como sempre.
+        guardar_o_turno(formato, contexto_do_turno, care_id, vetores)
         @query = query.to_s
         # Quando a query composta embute contexto ANTES da pergunta real (ex.: copiloto chat com
         # transcrição), o truncamento do Retriever (que preserva o começo) cortaria a pergunta fora
@@ -163,6 +164,7 @@ module Autonomia
         return trust_instruction_result(conferir_fala(parsed), snippets) if @trust_instruction
         return safe_handoff(@motivo_da_falha || 'ai_unavailable') if parsed.nil?
 
+        ::Autonomia::Guide::BotoesDaResposta.new(parsed, agente: @agent, operador: @operador).montar if @operador
         build_result(parsed, snippets)
       rescue Autonomia::Agents::Retriever::RetrievalError
         # #14 — falha de INFRA no retrieval (banco/pgvector). Só chega aqui no fluxo GATEADO
@@ -193,7 +195,8 @@ module Autonomia
       private
 
       # O formato da resposta, a regra do turno e o cuidado do comentário, conferidos juntos (FormatoDoComentario).
-      def guardar_o_turno(formato, contexto_do_turno, care_id)
+      def guardar_o_turno(formato, contexto_do_turno, care_id, vetores)
+        @vetores = vetores
         @formato = FormatoDoComentario.conferido(formato)
         @contexto_do_turno = FormatoDoComentario.contexto_do_turno(contexto_do_turno, @formato)
         @care_id = FormatoDoComentario.cuidado_conferido(care_id, @formato)
@@ -330,7 +333,7 @@ module Autonomia
         return [] if @agent.knowledge_disabled? && @care_id.nil?
 
         # #2487: o turno normal chama a busca como sempre; só a resposta a um comentário passa o cuidado.
-        retriever = @care_id ? Retriever.new(agent: @agent, care_id: @care_id) : Retriever.new(agent: @agent)
+        retriever = Retriever.new(**{ agent: @agent, care_id: @care_id, vetores: @vetores }.compact)
         # #2850: sem o vetor da pergunta, aceita os trechos só pela palavra, sem distância. Quem decide se servem é o modelo:
         # a resposta que ele diz vir da base mantém a confiança declarada (decisão do Rodrigo, 09/11).
         com_fixos(retriever.retrieve(@retrieval_query, top_k: Config::ANSWER_TOP_K, por_palavra_sem_vetor: true))
@@ -442,6 +445,8 @@ module Autonomia
       def schema_da_resposta
         return ConferenciaDaFala::SCHEMA_DA_RESPOSTA if @conferencia_da_fala
 
+        # #4082: o Guia (`operador`) diz os botões na própria resposta, sem gastar uma ida ao modelo com cada um.
+        return ::Autonomia::Guide::BotoesDaResposta.schema if @operador
         return PromptBuilder::ANSWER_SCHEMA_COM_LOCALIZACAO if @localizacao
 
         @interacao ? PromptBuilder::ANSWER_SCHEMA_COM_INTERACAO : PromptBuilder::ANSWER_SCHEMA
@@ -486,12 +491,13 @@ module Autonomia
       # #3824: a memória sob demanda é do turno com a instrução do atendimento (o atendimento e o Testar). O Copiloto
       # roda o mesmo agente para sugerir à equipe, sem ela, e fica sem a ferramenta, como fica sem a interação. Em grupo
       # ela não existe (o que um participante pergunta não traz o que outro disse); no Testar, sem conversa, aparece.
-      # #4030: os seguros do cliente, igual, e só na conversa em que dá para saber de que número ele escreve.
+      # #4030: os seguros do cliente, igual, e só na conversa em que dá para saber de que número ele escreve, na corretora que já
+      # guardou algum seguro.
       def fora_do_atendimento?(tool)
         return false unless Tools::Registry::PELA_FLAG.map(&:slug).include?(tool.slug) && tool.native?
         return true unless @trust_instruction
         return false if @delivery.blank?
-        return !Tools::Native::SegurosDoCliente.na_conversa?(@delivery.conversation) if tool.slug == Tools::Native::SegurosDoCliente::SLUG
+        return !Tools::Native::SegurosDoCliente.no_turno?(@delivery.conversation) if tool.slug == Tools::Native::SegurosDoCliente::SLUG
 
         !HistoricoDoCliente.disponivel?(@delivery.conversation)
       end
@@ -769,12 +775,15 @@ module Autonomia
 
       # P2.2(b): se a resposta não veio de fonte real (snippet) nem de âncora na instrução, tira a frase de
       # grounding ("com base no nosso material/catálogo/base") — ela afirma uma fonte inexistente (S08).
+      # #4082: só a frase sai. A quebra de linha que vinha depois dela fica, e o resto do texto não muda: juntar os espaços
+      # da resposta inteira grudava os parágrafos e desmontava as listas de toda resposta sem fonte.
       def sanitize_grounding_phrase(reply, used, grounded_by_instruction)
         text = reply.to_s
         return reply if text.blank? || used.any? || grounded_by_instruction
 
-        GROUNDING_PHRASE_PATTERNS.reduce(text) { |acc, re| acc.gsub(re, '') }
-                                 .gsub(/\s{2,}/, ' ').strip.presence || reply
+        GROUNDING_PHRASE_PATTERNS.reduce(text) do |acc, re|
+          acc.gsub(re) { |frase| frase[frase.rstrip.length..].then { |fim| fim.include?("\n") ? fim : '' } }
+        end.strip.presence || reply
       end
 
       # PORTÃO DE CONFIANÇA. handoff se: o agente pediu (should_handoff=true); OU confiança < threshold;

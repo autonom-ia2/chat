@@ -1854,15 +1854,16 @@
   hidden: true
   chatwoot_internal: true
   column: feature_flags_ext_3
-# #4030 O agente conhece o seguro do cliente: com a flag, na conta que tem a carteira de seguros, o agente da conta consulta
-# os seguros de quem fala com ele no WhatsApp oficial, depois que a pessoa confirma quem é (CPF e nascimento ou placa).
-# Desligada: a ferramenta não existe para agente nenhum. Só da plataforma, como a eco_do_whatsapp_sem_autor
-# (`chatwoot_internal` e `hidden`): liga e desliga por SQL, no bit. Nasce desligada; ligar é conta a conta, pela
-# Orquestração, com o OK do Rodrigo. Posição 25 da feature_flags_ext_3 (1 << 24 = 16777216), depois da
-# instagram_portas_de_entrada. Rollback: desligar a flag na conta.
+# #4030 O agente conhece o seguro do cliente: com a flag, na conta que tem a carteira de seguros, cada agente ganha a opção
+# "Responder sobre o seguro do cliente", desligada até a corretora ligar (#4066). Com a opção, ele consulta os seguros de quem fala com
+# ele no WhatsApp oficial, depois que a pessoa confirma quem é (CPF e nascimento ou placa).
+# Desligada: a opção não aparece, e a ferramenta não existe para agente nenhum. Só da plataforma, como a eco_do_whatsapp_sem_autor
+# (`chatwoot_internal` e `hidden`): liga e desliga por SQL, no bit. Conta nova nasce com ela desde a migration 20261223183651
+# (decisão do Rodrigo, 23/12/2026); fora do nicho seguros ela não faz nada. Posição 25 da
+# feature_flags_ext_3 (1 << 24 = 16777216), depois da instagram_portas_de_entrada. Rollback: desligar a flag na conta.
 - name: agente_conhece_seguro
-  display_name: Agentes de IA › consultar os seguros do cliente
-  enabled: false
+  display_name: Agentes de IA › opção de responder sobre o seguro do cliente
+  enabled: true
   hidden: true
   chatwoot_internal: true
   column: feature_flags_ext_3
