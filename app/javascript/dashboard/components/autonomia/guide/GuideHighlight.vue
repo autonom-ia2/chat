@@ -76,10 +76,11 @@ const compute = () => {
     r.top < window.innerHeight && r.bottom > window.innerHeight;
   const topo = cobre ? BORDA : r.top - PAD;
   const fim = cobre || passaDoFim ? window.innerHeight - BORDA : r.bottom + PAD;
+  const esquerda = Math.max(BORDA, r.left - PAD);
   box.value = {
     top: topo,
-    left: r.left - PAD,
-    width: r.width + PAD * 2,
+    left: esquerda,
+    width: Math.min(window.innerWidth - BORDA, r.right + PAD) - esquerda,
     height: fim - topo,
   };
   balao.value = lugarDoBalao(box.value);

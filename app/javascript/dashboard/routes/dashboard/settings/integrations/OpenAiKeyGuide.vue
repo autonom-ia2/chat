@@ -24,9 +24,15 @@ const PASSOS = [
 
 const AVISOS = ['SUBSCRIPTION', 'CARD'];
 
-const LINK_CHAVES = 'https://platform.openai.com/api-keys';
-const LINK_BILLING =
-  'https://platform.openai.com/settings/organization/billing/overview';
+// Cada link mora no passo em que a pessoa precisa dele.
+const LINKS = {
+  BILLING: {
+    nome: 'BILLING',
+    href: 'https://platform.openai.com/settings/organization/billing/overview',
+  },
+  CREATE_KEY: { nome: 'KEYS', href: 'https://platform.openai.com/api-keys' },
+};
+const ehODasChaves = passo => passo === 'CREATE_KEY';
 </script>
 
 <template>
@@ -53,9 +59,25 @@ const LINK_BILLING =
         >
           {{ indice + 1 }}
         </span>
-        <p class="mb-0 text-body-main text-n-slate-12">
-          {{ t(`INTEGRATION_APPS.OPENAI_KEY_GUIDE.STEPS.${passo}`) }}
-        </p>
+        <div class="flex flex-col items-start">
+          <p class="mb-0 text-body-main text-n-slate-12">
+            {{ t(`INTEGRATION_APPS.OPENAI_KEY_GUIDE.STEPS.${passo}`) }}
+          </p>
+          <a
+            v-if="LINKS[passo]"
+            :href="LINKS[passo].href"
+            target="_blank"
+            rel="noopener noreferrer"
+            :data-guia-abre="ehODasChaves(passo) ? props.guiaAbre : undefined"
+            class="inline-flex items-center gap-1 min-h-11 text-sm font-medium text-n-blue-11 underline underline-offset-2"
+            @click="ehODasChaves(passo) && emit('abriuAsChaves')"
+          >
+            {{
+              t(`INTEGRATION_APPS.OPENAI_KEY_GUIDE.LINKS.${LINKS[passo].nome}`)
+            }}
+            <span class="i-lucide-external-link size-3.5" aria-hidden="true" />
+          </a>
+        </div>
       </li>
     </ol>
 
@@ -73,28 +95,5 @@ const LINK_BILLING =
         </p>
       </li>
     </ul>
-
-    <div class="flex flex-wrap gap-x-4 gap-y-0">
-      <a
-        :href="LINK_BILLING"
-        target="_blank"
-        rel="noopener noreferrer"
-        class="inline-flex items-center gap-1 min-h-11 text-sm font-medium text-n-blue-11 underline underline-offset-2"
-      >
-        {{ t('INTEGRATION_APPS.OPENAI_KEY_GUIDE.LINKS.BILLING') }}
-        <span class="i-lucide-external-link size-3.5" aria-hidden="true" />
-      </a>
-      <a
-        :href="LINK_CHAVES"
-        target="_blank"
-        rel="noopener noreferrer"
-        :data-guia-abre="props.guiaAbre"
-        class="inline-flex items-center gap-1 min-h-11 text-sm font-medium text-n-blue-11 underline underline-offset-2"
-        @click="emit('abriuAsChaves')"
-      >
-        {{ t('INTEGRATION_APPS.OPENAI_KEY_GUIDE.LINKS.KEYS') }}
-        <span class="i-lucide-external-link size-3.5" aria-hidden="true" />
-      </a>
-    </div>
   </section>
 </template>

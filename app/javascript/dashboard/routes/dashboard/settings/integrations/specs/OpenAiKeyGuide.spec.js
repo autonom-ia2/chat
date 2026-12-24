@@ -13,7 +13,7 @@ describe('OpenAiKeyGuide', () => {
     const passos = wrapper.findAll('ol li');
 
     expect(passos).toHaveLength(6);
-    expect(passos.map(p => p.text().replace(/^\d+\s*/, ''))).toEqual([
+    expect(passos.map(p => p.get('p').text())).toEqual([
       'INTEGRATION_APPS.OPENAI_KEY_GUIDE.STEPS.ACCOUNT',
       'INTEGRATION_APPS.OPENAI_KEY_GUIDE.STEPS.BILLING',
       'INTEGRATION_APPS.OPENAI_KEY_GUIDE.STEPS.AUTO_RECHARGE',
@@ -23,6 +23,12 @@ describe('OpenAiKeyGuide', () => {
     ]);
     expect(passos[0].text()).toMatch(/^1/);
     expect(passos[5].text()).toMatch(/^6/);
+  });
+
+  it('cada link mora no passo em que a pessoa precisa dele', () => {
+    const passos = montar().findAll('ol li');
+
+    expect(passos.map(p => p.findAll('a').length)).toEqual([0, 1, 0, 1, 0, 0]);
   });
 
   it('traz os dois avisos que mais travam o cliente', () => {
