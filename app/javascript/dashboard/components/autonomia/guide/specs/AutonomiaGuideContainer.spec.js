@@ -3947,6 +3947,145 @@ describe('AutonomiaGuideContainer — nunca no escuro', () => {
       expect(AutonomiaGuideAPI.chat).toHaveBeenCalledTimes(1);
     });
 
+    it('a internet voltou antes de a ida velha cair: a resposta vem sozinha mesmo assim', async () => {
+      let cair;
+      AutonomiaGuideAPI.chat
+        .mockReturnValueOnce(
+          new Promise((_, reject) => {
+            cair = reject;
+          })
+        )
+        .mockResolvedValue({ data: { id: 'pedido-1', status: 'pending' } });
+      responder('São 3.');
+      wrapper = mountGuide();
+      await perguntar(wrapper, 'quantos funis?');
+      window.dispatchEvent(new Event('online'));
+      await flushPromises();
+      expect(AutonomiaGuideAPI.chat).toHaveBeenCalledTimes(1);
+
+      cair(new Error('rede'));
+      await flushPromises();
+      await chegar();
+      expect(conteudos()).toEqual([
+        ['user', 'quantos funis?'],
+        ['assistant', 'São 3.'],
+      ]);
+      expect(new Set(idsMandados()).size).toBe(1);
+    });
+
+    it('a internet voltou e a ida cai de novo: uma tentativa só, e o botão continua lá', async () => {
+      AutonomiaGuideAPI.chat.mockRejectedValue(new Error('rede'));
+      wrapper = mountGuide();
+      await perguntar(wrapper, 'quantos funis?');
+      await flushPromises();
+      window.dispatchEvent(new Event('online'));
+      await flushPromises();
+      await flushPromises();
+
+      expect(AutonomiaGuideAPI.chat).toHaveBeenCalledTimes(2);
+      expect(wrapper.findAll('[data-tentar-de-novo]')).toHaveLength(1);
+    });
+
+    it('a pergunta que vai sozinha leva a tela de quando foi escrita, e não fecha o histórico', async () => {
+      AutonomiaGuideAPI.chat
+        .mockRejectedValueOnce(new Error('rede'))
+        .mockResolvedValue({ data: { id: 'pedido-1', status: 'pending' } });
+      responder('São 3.');
+      rotaAtual.name = 'labels_list';
+      wrapper = mountGuide();
+      await perguntar(wrapper, 'quantos funis?');
+      await flushPromises();
+      rotaAtual.name = 'agent_list';
+      wrapper.findComponent({ name: 'GuideHeader' }).vm.$emit('historico');
+      await flushPromises();
+      window.dispatchEvent(new Event('online'));
+      await flushPromises();
+      await chegar();
+
+      const [primeira, segunda] = AutonomiaGuideAPI.chat.mock.calls.map(
+        ([payload]) => payload
+      );
+      expect(primeira.routeContext).toBe('labels_list');
+      expect(segunda.routeContext).toBe('labels_list');
+      expect(segunda.tela).toEqual(primeira.tela);
+      expect(
+        wrapper.findComponent({ name: 'GuideHeader' }).props('vendoHistorico')
+      ).toBe(true);
+      expect(conteudos().at(-1)).toEqual(['assistant', 'São 3.']);
+    });
+
+    it('a internet voltou com outra conversa abrindo: ela abre, e nada da antiga é mandado', async () => {
+      AutonomiaGuideAPI.chat.mockRejectedValue(new Error('rede'));
+      let abrir;
+      AutonomiaGuideAPI.conversa.mockReturnValueOnce(
+        new Promise(resolve => {
+          abrir = resolve;
+        })
+      );
+      wrapper = mountGuide();
+      await perguntar(wrapper, 'quantos funis?');
+      await flushPromises();
+      wrapper.findComponent({ name: 'GuideHeader' }).vm.$emit('historico');
+      await flushPromises();
+      wrapper.findComponent({ name: 'GuideHistorico' }).vm.$emit('abrir', 9);
+      await flushPromises();
+      window.dispatchEvent(new Event('online'));
+      await flushPromises();
+      abrir({
+        data: {
+          id: 9,
+          turnos: [
+            {
+              pergunta: 'oi',
+              resposta: 'Olá!',
+              status: 'done',
+              pedido_id: 'p9',
+            },
+          ],
+        },
+      });
+      await flushPromises();
+
+      expect(AutonomiaGuideAPI.chat).toHaveBeenCalledTimes(1);
+      expect(useAutonomiaGuideStore().conversaAtual()).toBe(9);
+    });
+
+    it('na tela que traz a conversa: quem busca é ela, não o painel escondido', async () => {
+      rotaAtual.meta = { guiaEmbutido: true };
+      pedidoAberto();
+      AutonomiaGuideAPI.resposta.mockRejectedValueOnce(new Error('rede'));
+      const lateral = mountGuide();
+      wrapper = mount(AutonomiaGuideContainer, {
+        attachTo: document.body,
+        props: { embutido: true },
+        global: {
+          mocks: { $t: key => key },
+          directives: {
+            onClickOutside: {},
+            onClickaway: {},
+            dompurifyHtml: {},
+          },
+        },
+      });
+      await perguntar(wrapper, 'cria a etiqueta vip');
+      await chegar();
+      AutonomiaGuideAPI.resposta.mockResolvedValue({
+        data: {
+          status: 'done',
+          available: true,
+          text: 'Criei.',
+          execucao: { passos: [] },
+        },
+      });
+      window.dispatchEvent(new Event('online'));
+      await chegar();
+
+      expect(wrapper.emitted('execucao')).toHaveLength(1);
+      expect(lateral.emitted('execucao')).toBeUndefined();
+      lateral.unmount();
+      delete rotaAtual.meta;
+    });
+
     it('a internet voltou e o servidor tinha dito que falhou: espera o toque', async () => {
       pedidoAberto();
       AutonomiaGuideAPI.resposta.mockResolvedValueOnce({
