@@ -98,7 +98,7 @@ class Autonomia::Guide::AcaoConfirmada
   end
 
   def comecar
-    if hora.passou?
+    if (@mandou_agora = hora.passou?)
       @dados = hora.dados_de_agora(@dados)
       turno.acao = hora.como_agora
     end
@@ -120,7 +120,9 @@ class Autonomia::Guide::AcaoConfirmada
     registrar(resultado)
     return conferir if resultado.incerto
 
-    anotar(resultado.ok ? ::Autonomia::Guide::Turno::ACAO_FEITA : ::Autonomia::Guide::Turno::ACAO_FALHOU, resultado.mensagem)
+    return anotar(::Autonomia::Guide::Turno::ACAO_FALHOU, resultado.mensagem) unless resultado.ok
+
+    anotar(::Autonomia::Guide::Turno::ACAO_FEITA, @mandou_agora ? hora.feita : resultado.mensagem)
   rescue ::Autonomia::Guide::Acoes::Recusada => e
     anotar(::Autonomia::Guide::Turno::ACAO_FALHOU, e.message)
   end

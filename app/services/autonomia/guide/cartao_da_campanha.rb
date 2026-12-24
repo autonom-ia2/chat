@@ -91,7 +91,7 @@ class Autonomia::Guide::CartaoDaCampanha
     return unless @lida.envia? && @lida.muda_a_hora? && @lida.marcada
 
     { ate: @lida.marcada.iso8601, depois: rotulo("conserto.hora.#{@lida.para_no_meio? ? 'para_no_meio' : 'sem_volta'}"),
-      pedido: outra_hora,
+      pedido: outra_hora, nao: (rotulo('conserto.hora.nao') unless @lida.ja_marcada?),
       frase: @lida.frase_de_agora(pessoas), campanha: (@lida.nome if pessoas), linha: rotuladas(quando: @lida.quando).first }.compact
   end
 

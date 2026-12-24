@@ -308,7 +308,9 @@ en:
             rotulo: 'Pick another time'
             pedido: 'I want to pick another time for the campaign "%{nome}".'
             pedido_com_pessoas: 'I want to pick another time for the campaign "%{nome}", which goes to %{pessoas}.'
+            nao: "Don't send"
             mesmo_assim: 'Send now'
+            feita: 'Done. The campaign starts going out within 5 minutes.'
             sem_volta: 'If you send it now, it can no longer be canceled.'
             para_no_meio: 'If you send it now, you can only cancel for people who have not received it yet.'
         falta_o_publico: 'You still need to choose who gets it.'

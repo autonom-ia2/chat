@@ -57,6 +57,9 @@ class Autonomia::Guide::CartaoDaCampanha::Leitura
   # O pedido traz a hora do envio: criar, agendar ou mudar a hora.
   def muda_a_hora? = @valores['scheduled_at'].present?
 
+  # Já tem uma hora marcada: dizer "Não" à nova não a desmarca.
+  def ja_marcada? = false
+
   # Com o envio andando, ainda dá para cancelar o de quem não recebeu.
   def para_no_meio? = false
 

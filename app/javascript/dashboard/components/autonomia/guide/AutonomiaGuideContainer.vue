@@ -1044,22 +1044,33 @@ const classeDoPainel = computed(() =>
                   />
                   <Button
                     v-if="item.acaoEstado !== 'cancelada'"
-                    :label="$t('AUTONOMIA_GUIDE.ACTION.CANCEL')"
+                    :label="
+                      item.acao.descricao.conserto?.nao ||
+                      $t('AUTONOMIA_GUIDE.ACTION.CANCEL')
+                    "
                     :disabled="item.acaoEstado === 'executando'"
                     class="w-full min-h-12 bg-n-solid-1 -outline-offset-1"
                     slate
                     outline
                     @click="recusarAcao(item)"
                   />
-                  <!-- Raro: por último, sem pesar igual ao "Não". -->
+                  <!-- Raro: por último, sem pesar igual ao "Não". Só "Mandar agora" responde
+                       à pergunta do cartão e ganha peso. -->
                   <Button
                     v-if="item.acao.descricao.conserto?.mesmo_assim"
                     data-mesmo-assim
                     :label="item.acao.descricao.conserto.mesmo_assim"
                     :disabled="item.acaoEstado === 'executando'"
-                    class="w-full min-h-11 underline underline-offset-4"
-                    slate
-                    link
+                    :class="
+                      item.acao.descricao.conserto.agora && daVez(item)
+                        ? 'w-full min-h-12 bg-n-solid-1 -outline-offset-1'
+                        : 'w-full min-h-11 underline underline-offset-4'
+                    "
+                    v-bind="
+                      item.acao.descricao.conserto.agora && daVez(item)
+                        ? { blue: true, outline: true }
+                        : { slate: true, link: true }
+                    "
                     @click="confirmarAcao(item)"
                   />
                 </div>

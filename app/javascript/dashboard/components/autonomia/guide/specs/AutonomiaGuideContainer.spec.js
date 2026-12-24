@@ -570,6 +570,7 @@ describe('AutonomiaGuideContainer', () => {
       falta: 'A hora marcada já passou. Mando agora?',
       rotulo: 'Escolher outra hora',
       pedido: 'Quero escolher outra hora para a campanha "Natal".',
+      nao: 'Não mandar',
       mesmo_assim: 'Mandar agora',
       agora: true,
     };
@@ -617,6 +618,7 @@ describe('AutonomiaGuideContainer', () => {
       expect(wrapper.text()).not.toContain('Dá para cancelar.');
       expect(findByLabel(wrapper, conserto.rotulo)).toBeTruthy();
       expect(findByLabel(wrapper, conserto.mesmo_assim)).toBeTruthy();
+      expect(findByLabel(wrapper, conserto.nao)).toBeTruthy();
     });
 
     it('"Mandar agora" vai uma vez só, e o cartão deixa de falar na hora velha', async () => {

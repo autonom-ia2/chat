@@ -17,8 +17,9 @@ class Autonomia::Guide::CartaoDaCampanha::HoraMarcada
 
   # A mesma ação, com os dois caminhos no lugar do "Sim".
   def com_a_pergunta
-    com(@descricao.merge('conserto' => { 'falta' => "#{texto(:falta)} #{@marcada['depois']}", 'rotulo' => texto(:rotulo),
-                                         'pedido' => @marcada['pedido'], 'mesmo_assim' => texto(:mesmo_assim), 'agora' => true }))
+    conserto = { 'falta' => "#{texto(:falta)} #{@marcada['depois']}", 'rotulo' => texto(:rotulo), 'pedido' => @marcada['pedido'],
+                 'nao' => @marcada['nao'], 'mesmo_assim' => texto(:mesmo_assim), 'agora' => true }.compact
+    com(@descricao.merge('conserto' => conserto))
   end
 
   # A mesma ação, depois de "Mandar agora": o que o cartão e a memória do Guia dizem dela deixa de falar na hora velha.
@@ -26,6 +27,9 @@ class Autonomia::Guide::CartaoDaCampanha::HoraMarcada
     detalhe = @descricao['detalhe'].to_s.lines(chomp: true).reject { |linha| linha == @marcada['linha'] }.join("\n").presence
     com(@descricao.except('conserto', 'alcance', 'volta').merge(@marcada.slice('frase', 'campanha')).merge('detalhe' => detalhe))
   end
+
+  # O disparo das campanhas roda a cada 5 minutos, em todos os canais (`config/schedule.yml`).
+  def feita = texto(:feita)
 
   # Os dados do pedido com a hora de agora no lugar da que passou, onde quer que ela esteja no corpo.
   def dados_de_agora(dados) = dados.merge(corpo: trocar(dados[:corpo].to_h))

@@ -68,6 +68,7 @@ RSpec.describe 'Guia da Plataforma — campanha confirmada depois da hora marcad
     expect(response).to have_http_status(:unprocessable_entity)
     expect(corpo).to include('acao_estado' => 'hora_passou', 'error' => sem_cancelar)
     expect(corpo.dig('descricao', 'conserto')).to include('rotulo' => 'Escolher outra hora', 'mesmo_assim' => 'Mandar agora', 'agora' => true,
+                                                          'nao' => 'Não mandar',
                                                           'pedido' => 'Quero escolher outra hora para a campanha "Natal", que vai para ' \
                                                                       'até 1 pessoa.')
     expect(conta.campaigns.count).to eq(0)
@@ -82,7 +83,8 @@ RSpec.describe 'Guia da Plataforma — campanha confirmada depois da hora marcad
     travel_to(dez_horas + 20.minutes)
     tocar(turno)
 
-    expect(tocar(turno, agora: true)).to include('descricao' => include('frase' => 'Mandar para até 1 pessoa agora.'))
+    expect(tocar(turno, agora: true)).to include('mensagem' => 'Pronto. A campanha começa a sair em até 5 minutos.',
+                                                 'descricao' => include('frase' => 'Mandar para até 1 pessoa agora.'))
     expect(conta.campaigns.sole.scheduled_at).to eq(Time.current)
 
     tocar(turno, agora: true)
@@ -169,7 +171,10 @@ RSpec.describe 'Guia da Plataforma — campanha confirmada depois da hora marcad
       nome = muda.call({ title: 'Natal 2' })
       travel_to(dez_horas + 20.minutes)
 
-      expect(tocar(hora)).to include('acao_estado' => 'hora_passou')
+      # O "Não" ali deixa a campanha na hora em que já estava: o botão não diz "Não mandar".
+      conserto = tocar(hora).dig('descricao', 'conserto')
+      expect(conserto).to include('agora' => true)
+      expect(conserto).not_to have_key('nao')
       expect(campanha.reload.scheduled_at).to eq(dez_horas + 2.days)
       descricao = tocar(hora, agora: true)['descricao']
       expect(campanha.reload.scheduled_at).to eq(Time.current)
