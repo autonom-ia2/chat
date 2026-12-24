@@ -221,10 +221,11 @@ RSpec.describe 'Guia da Plataforma — pergunta em segundo plano', type: :reques
   describe 'a mesma pergunta mandada de novo' do
     let(:id_da_tela) { SecureRandom.uuid }
 
+    # A ida que falha responde só com o status, sem corpo.
     def mandar(user = admin, id = id_da_tela, extra = {})
       post rota, params: { message: 'quantos funis?', route_context: 'home', pedido_id: id }.merge(extra),
                  headers: user.create_new_auth_token, as: :json
-      response.parsed_body
+      response.parsed_body if response.body.present?
     end
 
     it 'é um pedido, um turno e uma conversa só', :aggregate_failures do
@@ -276,24 +277,24 @@ RSpec.describe 'Guia da Plataforma — pergunta em segundo plano', type: :reques
       expect(Autonomia::Guide::Conversa.where(user: admin).count).to eq(1)
     end
 
-    it 'a ida que parou antes de guardar o pedido termina na segunda', :aggregate_failures do
-      allow(Autonomia::Guide::Pedido).to receive(:abrir).and_raise(Redis::CannotConnectError)
-      mandar
-      expect(response).to have_http_status(:service_unavailable)
-      allow(Autonomia::Guide::Pedido).to receive(:abrir).and_call_original
+    # O Redis caiu antes de gravar o pedido (a tela vê o erro), ou depois de guardar a pergunta e antes de o trabalho
+    # entrar na fila (o Guia já a aceitou, e ela não espera o vigia).
+    [[Autonomia::Guide::Pedido, :abrir, :service_unavailable],
+     [Autonomia::Guide::ChatJob, :perform_later, :accepted]].each do |onde, passo, desfecho|
+      it "a ida que parou em #{passo} termina na segunda", :aggregate_failures do
+        allow(onde).to receive(passo).and_raise(Redis::CannotConnectError)
+        mandar
+        expect(response).to have_http_status(desfecho)
+        allow(onde).to receive(passo).and_call_original
 
-      expect { mandar }.to have_enqueued_job(Autonomia::Guide::ChatJob).with(id_da_tela, anything)
-      expect(Autonomia::Guide::Turno.find_by(pedido_id: id_da_tela).status).to eq('pending')
-    end
-
-    # O servidor caiu entre guardar o pedido e pôr o trabalho na fila: a pessoa não espera o vigia.
-    it 'a ida que parou antes da fila anda na hora', :aggregate_failures do
-      allow(Autonomia::Guide::ChatJob).to receive(:perform_later).and_raise(Redis::CannotConnectError)
-      mandar
-      allow(Autonomia::Guide::ChatJob).to receive(:perform_later).and_call_original
-
-      expect { mandar }.to have_enqueued_job(Autonomia::Guide::ChatJob).with(id_da_tela, hash_including('mensagem' => 'quantos funis?'))
-      expect(response).to have_http_status(:accepted)
+        aceita = nil
+        expect { aceita = mandar }.to have_enqueued_job(Autonomia::Guide::ChatJob)
+          .with(id_da_tela, hash_including('mensagem' => 'quantos funis?')).once
+        expect(response).to have_http_status(:accepted)
+        expect(aceita).to include('id' => id_da_tela, 'status' => 'pending')
+        turno = Autonomia::Guide::Conversa.where(user: admin).sole.turnos.sole
+        expect(turno).to have_attributes(pedido_id: id_da_tela, status: 'pending')
+      end
     end
 
     it 'depois de o pedido vencer, traz a resposta que ficou guardada', :aggregate_failures do
