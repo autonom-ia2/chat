@@ -41,13 +41,15 @@ RSpec.describe 'O seguro com a equipe', :aggregate_failures, type: :request do
   end
 
   # desfecho: o que o modelo declara que a fala faz (Operate::DesfechoDaVolta).
+  # O bloco: o que ele faz no turno, antes de falar.
   def a_ia_responde(texto, desfecho: 'respondeu')
     resposta = Autonomia::Agents::AnswerResult.new(reply: texto, confidence: 0.9, handoff: { should: false, reason: nil }, used_knowledge: [],
                                                    answered_from_knowledge: false)
     allow(Autonomia::Agents::Answerer).to receive(:new) do |**opcoes|
       pedidos << opcoes
       notas << opcoes[:contexto_do_turno]
-      opcoes[:delivery].volta.ler('desfecho_da_volta' => desfecho)
+      opcoes[:delivery].volta&.ler('desfecho_da_volta' => desfecho)
+      yield opcoes if block_given?
       instance_double(Autonomia::Agents::Answerer, answer: resposta)
     end
   end
@@ -648,13 +650,28 @@ RSpec.describe 'O seguro com a equipe', :aggregate_failures, type: :request do
       end
     end
 
+    it 'a tentativa que não falou e anotou outro motivo para tudo: a faixa mostra o motivo novo' do
+      o_agente_passou!
+      escolher!
+      a_ia_responde('A equipe vê isso.', desfecho: 'com_a_equipe') do |opcoes|
+        ferramenta = Autonomia::Agents::Tools::Native::SegurosDoCliente
+        ferramenta.new(agent: agent, params: { 'cobertura' => true }, delivery: opcoes[:delivery]).call
+      end
+      o_agente_volta!
+
+      expect(pedidos.size).to eq(1)
+      expect(falas).to be_empty
+      expect(conversa.reload.assignee).to eq(ana)
+      expect(faixa).to include('motivo' => 'SEM_PDF', 'estado' => 'pedindo')
+    end
+
     it 'a pergunta feita em áudio chega escrita ao agente' do
       pergunta.update!(content: nil)
       pergunta.attachments.create!(account: account, file_type: :audio, meta: { 'transcribed_text' => 'quando vence?' })
       o_agente_passou!
       escolher!
       o_agente_volta!
-      expect(pedidos.sole[:query]).to end_with('quando vence?')
+      expect(pedidos.sole[:query]).to include('quando vence?')
     end
 
     describe 'depois das 24 horas do WhatsApp' do

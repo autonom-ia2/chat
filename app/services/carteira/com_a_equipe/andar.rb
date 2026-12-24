@@ -166,9 +166,12 @@ class Carteira::ComAEquipe::Andar
     vinculo = EQUIPE::Devolver.new(@conversa, @registro).call(desde: evento.pedida_em)
     return false if vinculo.nil?
 
-    TENTATIVAS.times.any? do
-      EQUIPE::Responder.new(conversation: @conversa, agent_inbox: vinculo, evento: evento).perform.status == :replied
-    end
+    TENTATIVAS.times.any? { ultimo? && respondeu?(evento, vinculo) }
+  end
+
+  # Se a tentativa que não falou anotou outro motivo (`Motivo`), só a equipe resolve: não há outra.
+  def respondeu?(evento, vinculo)
+    EQUIPE::Responder.new(conversation: @conversa, agent_inbox: vinculo, evento: evento).perform.status == :replied
   end
 
   def esperar? = lendo_o_pdf? || ocupada?

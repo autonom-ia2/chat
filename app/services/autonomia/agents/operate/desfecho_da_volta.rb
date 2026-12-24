@@ -8,9 +8,10 @@ class Autonomia::Agents::Operate::DesfechoDaVolta
   VALORES = [RESPONDEU, COM_A_EQUIPE, NAO_RESPONDEU].freeze
   PROPRIEDADE = {
     type: 'string', enum: VALORES,
-    description: 'O que a sua `reply` faz com a pergunta que ficou aberta: `respondeu` se ela traz a resposta, entrega o que a pessoa pediu ' \
-                 'ou pergunta o que só ela sabe (de qual carro ela fala); `com_a_equipe` se diz que você não achou ou que a equipe ' \
-                 'responde; `nao_respondeu` se não faz nada disso (recusa, foge da pergunta ou comenta o aviso). Preencha sempre.'
+    description: 'O que a sua `reply` faz com a pergunta que ficou aberta: `respondeu` se ela traz a resposta (mesmo que a equipe complete o ' \
+                 'resto), entrega o que a pessoa pediu ou pergunta o que só ela sabe (de qual carro ela fala); `com_a_equipe` se só diz ' \
+                 'que você não achou ou que a equipe responde; `nao_respondeu` se não faz nada disso (recusa, foge da pergunta ou ' \
+                 'comenta o aviso). Preencha sempre.'
   }.freeze
 
   # O que o modelo declarou, ou nil quando a IA falhou.

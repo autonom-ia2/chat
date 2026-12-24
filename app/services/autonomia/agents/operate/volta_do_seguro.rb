@@ -2,7 +2,7 @@
 # o que faltava (`Carteira::ComAEquipe::Responder`), as duas sobre o `ResponderAoEvento`.
 #
 # O AVISO, que só o modelo lê, vai no contexto do turno (#4148): no lugar da mensagem do cliente, a regra contra quem tenta mandar no agente o
-# recusava, e o cliente lia a recusa. Ali fica a pergunta que ele fez em áudio, que o histórico não traz, ou só uma frase neutra.
+# recusava, e o cliente lia a recusa. Ali fica uma frase neutra, com a pergunta que ele fez em áudio, que o histórico não traz.
 #
 # A RESPOSTA QUE NÃO RESPONDE não sai (`DesfechoDaVolta`): vira silêncio, que no turno de evento é falha.
 module Autonomia::Agents::Operate::VoltaDoSeguro
@@ -12,7 +12,7 @@ module Autonomia::Agents::Operate::VoltaDoSeguro
   private
 
   def query
-    em_audio.map { |texto| "#{::Autonomia::Agents::Operate::NoMeioDoTurno::AUDIO_TRANSCRITO}#{texto}" }.join("\n").presence || NO_LUGAR_DA_FALA
+    [*em_audio.map { |texto| "#{::Autonomia::Agents::Operate::NoMeioDoTurno::AUDIO_TRANSCRITO}#{texto}" }, NO_LUGAR_DA_FALA].join("\n")
   end
 
   def nota = @evento.nota_do_sistema
