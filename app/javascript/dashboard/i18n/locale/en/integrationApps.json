@@ -82,7 +82,7 @@
         "CARD": "Card declined? OpenAI only accepts cards enabled for international purchases. Ask your bank to turn that on."
       },
       "LINKS": {
-        "BILLING": "Open the OpenAI payment page",
+        "BILLING": "Open the payment page",
         "KEYS": "Open the API keys page"
       }
     },

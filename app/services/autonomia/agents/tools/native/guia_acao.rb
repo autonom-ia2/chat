@@ -62,9 +62,7 @@ class Autonomia::Agents::Tools::Native::GuiaAcao < Autonomia::Agents::Tools::Nat
     return sem_leitura(nao_lidos) if nao_lidos.any?
 
     descricao = @operador.acoes.descrever(@params['acao'].to_s, dados)
-    @operador.propor(nome: @params['acao'].to_s, dados: dados, descricao: descricao)
-
-    confirmada(descricao)
+    confirmada(descricao, @operador.propor(nome: @params['acao'].to_s, dados: dados, descricao: descricao))
   rescue ::Autonomia::Guide::Acoes::CorpoForaDoFormato => e
     # A ação existe; o que falta corrigir é o corpo. A recusa já traz o formato.
     e.message
@@ -103,10 +101,28 @@ class Autonomia::Agents::Tools::Native::GuiaAcao < Autonomia::Agents::Tools::Nat
   # O que o modelo precisa saber depois de propor: está pronto, a tela já mostra
   # os valores, e repetir os valores na resposta empurra o botão para fora da
   # vista de quem vai clicar.
-  def confirmada(descricao)
-    "Proposta preparada. A tela já está mostrando \"#{descricao[:frase]}\" com os botões de confirmar e " \
-      'cancelar logo abaixo da sua resposta. Responda em UMA frase curta dizendo que é só confirmar ali ' \
-      'embaixo; não repita os valores e não diga que você não faz alterações.'
+  def confirmada(descricao, lugar)
+    o_que_dizer = lugar[:total] < 2 ? 'que é só confirmar ali embaixo' : 'quantas são e que ela responde uma de cada vez ali embaixo'
+    [preparada(descricao, lugar), trocada(lugar),
+     "Responda em UMA frase curta dizendo #{o_que_dizer}; não repita os valores e não diga que você não faz alterações."].compact.join(' ')
+  end
+
+  def preparada(descricao, lugar)
+    if lugar[:total] < 2
+      return "Proposta preparada. A tela já está mostrando \"#{descricao[:frase]}\" com os botões de confirmar e cancelar logo " \
+             'abaixo da sua resposta.'
+    end
+
+    "Proposta preparada: \"#{descricao[:frase]}\". São #{lugar[:total]} neste turno. A tela mostra uma de cada vez, na ordem, com os " \
+      'botões de confirmar e cancelar logo abaixo da sua resposta: respondeu uma, a próxima aparece sozinha.'
+  end
+
+  # A correção não pode apagar calada o que era outra mudança (#4085).
+  def trocada(lugar)
+    return if lugar[:no_lugar_de].blank?
+
+    "Ela tomou o lugar de \"#{lugar[:no_lugar_de]}\", que saiu. Se eram duas mudanças, chame propor_acao de novo com as duas no " \
+      'mesmo corpo.'
   end
 
   # Alterar ou apagar aponta para UM registro, e o id dele sai de uma leitura da

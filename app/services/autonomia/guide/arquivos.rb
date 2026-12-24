@@ -21,6 +21,14 @@ class Autonomia::Guide::Arquivos
     ::Autonomia::Guide::LeitorDeMidia.tipo(content_type).present?
   end
 
+  # Por que este arquivo não entra, dizendo qual é. `nil` quando entra.
+  def self.recusa(file, content_type)
+    nome = file.original_filename.truncate(30, omission: '…')
+    return I18n.t('autonomia.guide.file.invalid_type', nome: nome) unless legivel?(content_type)
+
+    I18n.t('autonomia.guide.file.too_large', nome: nome) if file.size > MAX_BYTES
+  end
+
   def self.assinar(blob)
     blob.signed_id(purpose: PROPOSITO, expires_in: VALIDADE)
   end

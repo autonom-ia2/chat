@@ -41,6 +41,9 @@ class AutonomiaGuideAPI extends ApiClient {
   // A mensagem entra no trabalho em curso, e o Guia decide o que fazer com ela;
   // a resposta traz `junto_de`. Sem `junto_de` na resposta, o anterior já tinha
   // terminado e a mensagem virou pergunta comum.
+  //
+  // #4083 — `pedidoId`: o id que a tela sorteou para esta mensagem. Mandada outra
+  // vez com ele, ela é uma só para o servidor.
   chat({
     message,
     history,
@@ -51,6 +54,7 @@ class AutonomiaGuideAPI extends ApiClient {
     conversaId = null,
     anexos = [],
     juntoDe = null,
+    pedidoId = null,
   } = {}) {
     return axios.post(`${this.url}/chat`, {
       message,
@@ -62,6 +66,7 @@ class AutonomiaGuideAPI extends ApiClient {
       conversa_id: conversaId,
       anexos,
       ...(juntoDe ? { junto_de: juntoDe } : {}),
+      ...(pedidoId ? { pedido_id: pedidoId } : {}),
     });
   }
 
@@ -103,6 +108,11 @@ class AutonomiaGuideAPI extends ApiClient {
       { acao, dados, pedido_id: pedidoId },
       { timeout: 20000 }
     );
+  }
+
+  // #4085 — o "Não" no cartão: ao reabrir a conversa, a ação recusada não volta a perguntar.
+  recusarAcao(pedidoId) {
+    return axios.post(`${this.url}/acoes/recusar`, { pedido_id: pedidoId });
   }
 
   // #861 — a conversa mais recente, para reabrir ao abrir o painel; `{}` se

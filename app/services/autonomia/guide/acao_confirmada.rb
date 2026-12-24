@@ -14,6 +14,8 @@ class Autonomia::Guide::AcaoConfirmada
   NAO_FEITA = 'nao_feita'.freeze
   SEM_CERTEZA = 'sem_certeza'.freeze
 
+  RECUSADAS = [::Autonomia::Guide::Turno::ACAO_FALHOU, ::Autonomia::Guide::Turno::ACAO_CANCELADA].freeze
+
   # Cobre a requisição inteira (o servidor a mata aos 15s) com folga. Se o
   # processo cair no meio, a trava expira sozinha.
   TEMPO_DA_TRAVA = 30.seconds
@@ -31,14 +33,39 @@ class Autonomia::Guide::AcaoConfirmada
 
   def perform
     return sem_turno if turno.nil?
-    return guardado if feita?
 
-    desfecho = nil
-    travou = Redis::LockManager.new.with_lock("autonomia:guide:acao:#{turno.id}", TEMPO_DA_TRAVA) { desfecho = na_trava }
-    travou ? desfecho : Desfecho.new(estado: EXECUTANDO, mensagem: traduzir('in_progress'))
+    feita? ? guardado : com_a_trava { na_trava }
+  end
+
+  # O "Não" no cartão. Nunca executa: o "Sim" que já começou em outra aba não vira recusa, ele é conferido, e só o que não
+  # foi feito fica recusado. -> nil quando a recusa vale; senão, no que a ação deu.
+  def recusar
+    return if turno&.acao.blank?
+
+    @acao = turno.acao['nome']
+    @dados = turno.acao['dados'].to_h.deep_symbolize_keys
+    feita? ? guardado : com_a_trava { turno.transaction { guardar_o_nao } }
   end
 
   private
+
+  def com_a_trava
+    desfecho = nil
+    travou = Redis::LockManager.new.with_lock("autonomia:guide:acao:#{turno.id}", TEMPO_DA_TRAVA) { desfecho = yield }
+    travou ? desfecho : Desfecho.new(estado: EXECUTANDO, mensagem: traduzir('in_progress'))
+  end
+
+  # Numa transação só: a conferência solta a ação antes de a recusa ser gravada, e a repetição de outra aba não pode pegá-la.
+  def guardar_o_nao
+    turno.reload
+    return guardado if feita?
+
+    desfecho = conferir if comecou?
+    return desfecho if desfecho && desfecho.estado != NAO_FEITA
+
+    turno.update!(acao_estado: ::Autonomia::Guide::Turno::ACAO_CANCELADA) if turno.acao_estado.nil?
+    nil
+  end
 
   def turno
     return if @pedido_id.nil?
@@ -52,9 +79,10 @@ class Autonomia::Guide::AcaoConfirmada
   def na_trava
     turno.reload
     return guardado if feita?
-    return conferir if turno.acao_estado == ::Autonomia::Guide::Turno::ACAO_COMECOU
-    # A recusa já foi dada e só a resposta se perdeu. Um toque novo da pessoa tenta de novo.
-    return guardado if @repeticao && turno.acao_estado == ::Autonomia::Guide::Turno::ACAO_FALHOU
+    return conferir if comecou?
+    # A recusa já foi dada e só a resposta se perdeu, ou a pessoa disse "Não" em outra aba antes de o "Sim" chegar aqui: a
+    # repetição da tela não executa. Um toque novo da pessoa tenta de novo.
+    return guardado if @repeticao && RECUSADAS.include?(turno.acao_estado)
 
     turno.update!(acao_estado: ::Autonomia::Guide::Turno::ACAO_COMECOU, acao_resultado: nil,
                   diagnostico: turno.diagnostico.to_h.merge(::Autonomia::Guide::ConferenciaDaAcao::COMECOU_EM => Time.current.iso8601(6)))
@@ -96,6 +124,8 @@ class Autonomia::Guide::AcaoConfirmada
   end
 
   def feita? = turno.acao_estado == ::Autonomia::Guide::Turno::ACAO_FEITA
+
+  def comecou? = turno.acao_estado == ::Autonomia::Guide::Turno::ACAO_COMECOU
 
   def guardado = Desfecho.new(estado: turno.acao_estado, mensagem: turno.acao_resultado)
 

@@ -7,7 +7,11 @@ import LigacaoNaFrente from '../LigacaoNaFrente.vue';
 
 // #4168 — quem está com uma gaveta ou janela aberta acha "Atender", e tocar nele
 // não fecha nem apaga o que a pessoa escrevia.
-const mocks = vi.hoisted(() => ({ chamadas: null, waha: null }));
+const mocks = vi.hoisted(() => ({
+  chamadas: null,
+  waha: null,
+  wahaNaConversa: false,
+}));
 vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: chave => chave }) }));
 vi.mock('dashboard/composables/store', () => ({
   useMapGetter: () => ref(false),
@@ -23,7 +27,10 @@ vi.mock('../FloatingCallWidget.vue', () => ({
   default: { template: '<button data-atender>Atender</button>' },
 }));
 vi.mock('../waha/JanelaDaLigacaoWaha.vue', () => ({
-  default: { template: '<div />' },
+  default: {
+    // Na conversa aberta, depois que a agente de IA atende, não há cartão nesta camada.
+    render: () => h('div', mocks.wahaNaConversa && { 'data-sem-cartao': '' }),
+  },
 }));
 
 const global = { mocks: { $t: chave => chave } };
@@ -69,11 +76,12 @@ describe('LigacaoNaFrente', () => {
         this.aoMedir = aoMedir;
       }
 
-      observe() {
+      observe(elemento) {
+        const altura = elemento.dataset?.semCartao === undefined ? 100 : 0;
         this.aoMedir([
           {
-            contentRect: { width: 400, height: 100 },
-            contentBoxSize: [{ inlineSize: 400, blockSize: 100 }],
+            contentRect: { width: 400, height: altura },
+            contentBoxSize: [{ inlineSize: 400, blockSize: altura }],
           },
         ]);
       }
@@ -178,22 +186,35 @@ describe('LigacaoNaFrente', () => {
   });
 
   it('com uma ligação de cada tipo, um cartão dá lugar ao outro', async () => {
-    const espaco = () =>
-      naTela('[data-ligacao-na-frente]').style.getPropertyValue(
-        '--outra-ligacao'
-      );
+    const espaco = (nome = '--outra-ligacao') =>
+      naTela('[data-ligacao-na-frente]').style.getPropertyValue(nome);
     mocks.chamadas.hasIncomingCall = false;
     await quadro();
     expect(espaco()).toBe('0px');
+    expect(espaco('--piso')).toBe('0.5rem');
 
     mocks.chamadas.hasIncomingCall = true;
     await quadro();
     expect(espaco()).toBe('112px');
 
-    // Tocando, o cartão do QR Code sobe só até onde "Atender" ainda cabe.
-    mocks.waha.ligacoes = [{ id: 1, estado: 'tocando' }];
+    expect(naTela('[data-ligacao-na-frente]').dataset.duas).toBe('');
+    // As alturas dos dois: cada um sobe ou desce só até onde os dois cabem.
+    expect(espaco('--cartao-waha')).toBe('100px');
+    expect(espaco('--as-duas')).toBe('224px');
+    expect(espaco('--piso')).toContain('112px - 2rem');
+  });
+
+  it('sem o cartão do QR Code nesta camada, o outro fica como se estivesse sozinho', async () => {
+    abertos.pop().unmount();
+    mocks.wahaNaConversa = true;
+    mocks.waha.ligacoes = [{ id: 1, estado: 'em_ligacao' }];
+    montar(LigacaoNaFrente);
     await quadro();
-    expect(espaco()).toContain('112px, calc(100dvh');
+    mocks.wahaNaConversa = false;
+
+    const camada = naTela('[data-ligacao-na-frente]');
+    expect(camada.dataset.duas).toBeUndefined();
+    expect(camada.style.getPropertyValue('--as-duas')).toBe('0px');
   });
 
   it('a janela antiga fica no meio da tela; a gaveta, não', async () => {

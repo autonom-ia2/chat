@@ -42,6 +42,15 @@ describe('autonomiaGuide store — anexos e voz', () => {
     expect(store.arquivosProntos()).toEqual(['assinado-apolice.pdf']);
   });
 
+  it('o que espera no campo só vai com a mensagem que o levar', () => {
+    anexoPronto('logo.png');
+    store.addUserMessage('Crie o contato da Rita', { semAnexos: true });
+    expect(store.arquivosProntos()).toEqual([]);
+
+    store.addUserMessage('Usa este logo');
+    expect(store.arquivosProntos()).toEqual(['assinado-logo.png']);
+  });
+
   it('só anexos: o balão fica sem texto, o histórico leva a frase padrão', () => {
     anexoPronto('a.pdf');
 
@@ -390,6 +399,43 @@ describe('autonomiaGuide store — conversa guardada', () => {
     expect(store.textoDosPedidos(['p2'])).toBe('e mais uma');
   });
 
+  it('a falha desce com a mensagem dela, e não com a que virou a pergunta seguinte', () => {
+    const primeira = store.addUserMessage('cria três etiquetas');
+    store.addAssistantMessage({
+      content: 'FALHOU',
+      pedidoId: 'p1',
+      repetir: 'cria três etiquetas',
+      antesDosPedidos: ['p2'],
+    });
+    const seguinte = store.addUserMessage('e mais uma');
+    store.marcarJunto(seguinte.id, 'p2');
+    const conteudos = () => store.messages.map(m => m.message.content);
+
+    store.levarFalhaAoFim(seguinte.id, 'p1');
+    expect(conteudos()).toEqual([
+      'cria três etiquetas',
+      'FALHOU',
+      'e mais uma',
+    ]);
+
+    store.levarFalhaAoFim(primeira.id, 'p1');
+    expect(conteudos()).toEqual([
+      'e mais uma',
+      'cria três etiquetas',
+      'FALHOU',
+    ]);
+  });
+
+  it('o texto da pergunta seguinte segue a ordem do servidor', () => {
+    const depois = store.addUserMessage('e as caixas?');
+    const antes = store.addUserMessage('e as etiquetas?');
+    store.marcarJunto(depois.id, 'p2');
+
+    expect(store.textoDosPedidos([antes.idDoEnvio, 'p2'])).toBe(
+      'e as etiquetas?\n\ne as caixas?'
+    );
+  });
+
   it('a ação sem desfazer volta aguardando, ou com o desfecho que teve', () => {
     const acao = {
       nome: 'DELETE inboxes/1',
@@ -544,6 +590,278 @@ describe('autonomiaGuide store — conversa guardada', () => {
 
     expect(store.pendente()).toBeNull();
     expect(store.pendenteAtivo(chave)).toBe(false);
+  });
+
+  // #4085 — várias ações no mesmo pedido: uma de cada vez.
+  describe('fila de ações', () => {
+    const acao = (posicao, proximas) => ({
+      ...ACAO_RETIDA,
+      descricao: { frase: `ação ${posicao}` },
+      fila: { posicao, total: 3, ...(proximas && { proximas }) },
+    });
+    const proximas = [
+      { pedido_id: 'p2', ...acao(2) },
+      { pedido_id: 'p3', ...acao(3) },
+    ];
+    const naTela = () =>
+      store.messages
+        .filter(m => m.acao)
+        .map(m => [m.pedidoId, m.acao.descricao.frase, m.acaoEstado]);
+
+    it.each(['feita', 'falhou', 'sem_certeza', 'cancelada'])(
+      'respondida como %s, a próxima entra logo abaixo',
+      estado => {
+        store.addAssistantMessage({
+          content: 'Confira.',
+          acao: acao(1, proximas),
+          pedidoId: 'p1',
+        });
+        store.addUserMessage('e os funis?');
+        const primeira = store.messages[0];
+
+        store.marcarAcao(primeira.id, estado);
+
+        expect(naTela()).toEqual([
+          ['p1', 'ação 1', estado],
+          ['p2', 'ação 2', 'aguardando'],
+        ]);
+        expect(store.messages.at(-1).message.content).toBe('e os funis?');
+
+        store.marcarAcao(store.messages[1].id, 'feita');
+        expect(naTela()).toHaveLength(3);
+      }
+    );
+
+    it.each(['executando', 'aguardando'])('%s não chama a próxima', estado => {
+      store.addAssistantMessage({
+        content: 'Confira.',
+        acao: acao(1, proximas),
+      });
+
+      store.marcarAcao(store.messages[0].id, estado);
+
+      expect(naTela()).toHaveLength(1);
+    });
+
+    it('mudar de resposta não traz a mesma de novo', () => {
+      store.addAssistantMessage({
+        content: 'Confira.',
+        acao: acao(1, proximas),
+      });
+      const [primeira] = store.messages;
+
+      store.marcarAcao(primeira.id, 'sem_certeza');
+      store.marcarAcao(primeira.id, 'feita');
+
+      expect(naTela()).toHaveLength(2);
+    });
+
+    it('a que volta a perguntar recolhe a próxima, que aparece de novo depois', () => {
+      store.addAssistantMessage({
+        content: 'Confira.',
+        acao: acao(1, proximas),
+        pedidoId: 'p1',
+      });
+      const [primeira] = store.messages;
+
+      store.marcarAcao(primeira.id, 'sem_certeza');
+      store.marcarAcao(primeira.id, 'aguardando');
+      expect(naTela()).toEqual([['p1', 'ação 1', 'aguardando']]);
+
+      store.marcarAcao(primeira.id, 'sem_certeza');
+      store.marcarAcao(store.messages[1].id, 'feita');
+      store.marcarAcao(primeira.id, 'aguardando');
+      expect(naTela()).toEqual([
+        ['p1', 'ação 1', 'aguardando'],
+        ['p2', 'ação 2', 'feita'],
+      ]);
+
+      store.marcarAcao(primeira.id, 'feita');
+      expect(naTela()).toHaveLength(3);
+      expect(naTela()).toContainEqual(['p3', 'ação 3', 'aguardando']);
+    });
+
+    it('com uma anterior esperando a resposta, a que termina não traz a próxima', () => {
+      store.addAssistantMessage({
+        content: 'Confira.',
+        acao: acao(1, proximas),
+        pedidoId: 'p1',
+      });
+      const [primeira] = store.messages;
+      store.marcarAcao(primeira.id, 'sem_certeza');
+      const segunda = store.messages[1];
+      store.marcarAcao(segunda.id, 'executando');
+      store.marcarAcao(primeira.id, 'aguardando');
+
+      store.marcarAcao(segunda.id, 'feita');
+      expect(naTela()).toEqual([
+        ['p1', 'ação 1', 'aguardando'],
+        ['p2', 'ação 2', 'feita'],
+      ]);
+
+      store.marcarAcao(primeira.id, 'feita');
+      expect(naTela()).toHaveLength(3);
+      expect(naTela()).toContainEqual(['p3', 'ação 3', 'aguardando']);
+    });
+
+    it('se as duas voltam a perguntar, fica só a primeira, e nenhuma se perde', () => {
+      store.addAssistantMessage({
+        content: 'Confira.',
+        acao: acao(1, proximas),
+        pedidoId: 'p1',
+      });
+      const [primeira] = store.messages;
+      store.marcarAcao(primeira.id, 'sem_certeza');
+      store.marcarAcao(store.messages[1].id, 'executando');
+      store.marcarAcao(primeira.id, 'aguardando');
+      store.marcarAcao(store.messages[1].id, 'aguardando');
+      expect(naTela()).toEqual([['p1', 'ação 1', 'aguardando']]);
+
+      store.marcarAcao(primeira.id, 'feita');
+      store.marcarAcao(store.messages[1].id, 'feita');
+      expect(naTela()).toEqual([
+        ['p1', 'ação 1', 'feita'],
+        ['p2', 'ação 2', 'feita'],
+        ['p3', 'ação 3', 'aguardando'],
+      ]);
+    });
+
+    it('a do meio que volta para a fila aparece no lugar dela, depois da primeira', () => {
+      store.addAssistantMessage({
+        content: 'Confira.',
+        acao: acao(1, [...proximas, { pedido_id: 'p4', ...acao(4) }]),
+        pedidoId: 'p1',
+      });
+      const [primeira] = store.messages;
+      store.marcarAcao(primeira.id, 'sem_certeza');
+      store.marcarAcao(store.messages[1].id, 'sem_certeza');
+      store.marcarAcao(store.messages[2].id, 'executando');
+      store.marcarAcao(store.messages[1].id, 'aguardando');
+      store.marcarAcao(primeira.id, 'aguardando');
+      store.marcarAcao(store.messages[1].id, 'feita');
+      expect(naTela()).toEqual([
+        ['p1', 'ação 1', 'aguardando'],
+        ['p3', 'ação 3', 'feita'],
+      ]);
+
+      store.marcarAcao(primeira.id, 'feita');
+      store.marcarAcao(store.messages[1].id, 'feita');
+      expect(naTela()).toEqual([
+        ['p1', 'ação 1', 'feita'],
+        ['p2', 'ação 2', 'feita'],
+        ['p3', 'ação 3', 'feita'],
+        ['p4', 'ação 4', 'aguardando'],
+      ]);
+    });
+
+    it('com as duas em conferência, a próxima espera o desfecho da segunda', () => {
+      store.hidratar(
+        {
+          id: 9,
+          turnos: [
+            turno({ acao: acao(1), acao_estado: 'sem_certeza' }),
+            turno({
+              pedido_id: 'p2',
+              pergunta: '',
+              resposta: '',
+              acao: acao(2, proximas.slice(1)),
+              acao_estado: 'comecou',
+            }),
+          ],
+        },
+        avisos
+      );
+      const [primeira, segunda] = store.messages.filter(m => m.acao);
+      store.marcarAcao(primeira.id, 'executando');
+      store.marcarAcao(segunda.id, 'executando');
+
+      store.marcarAcao(primeira.id, 'feita');
+      expect(naTela()).toHaveLength(2);
+
+      store.marcarAcao(segunda.id, 'feita');
+      expect(naTela().at(-1)).toEqual(['p3', 'ação 3', 'aguardando']);
+    });
+
+    it('com a primeira sendo feita, a segunda já respondida não traz a próxima', () => {
+      store.hidratar(
+        {
+          id: 9,
+          turnos: [
+            turno({ acao: acao(1) }),
+            turno({
+              pedido_id: 'p2',
+              pergunta: '',
+              resposta: '',
+              acao: acao(2, proximas.slice(1)),
+              acao_estado: 'cancelada',
+            }),
+          ],
+        },
+        avisos
+      );
+      const primeira = store.messages.find(m => m.acao);
+
+      store.marcarAcao(primeira.id, 'executando');
+      expect(naTela()).toHaveLength(2);
+
+      store.marcarAcao(primeira.id, 'feita');
+      expect(naTela().at(-1)).toEqual(['p3', 'ação 3', 'aguardando']);
+    });
+
+    it('também na conversa reaberta, sem mexer na ação de outra pergunta', () => {
+      store.hidratar(
+        {
+          id: 9,
+          turnos: [
+            turno({ acao: acao(1), acao_estado: 'sem_certeza' }),
+            turno({
+              pedido_id: 'p2',
+              pergunta: '',
+              resposta: '',
+              acao: acao(2, proximas.slice(1)),
+            }),
+            turno({ pedido_id: 'p9', acao: { ...acao(1), fila: undefined } }),
+          ],
+        },
+        avisos
+      );
+      const primeira = store.messages.find(m => m.acao);
+
+      store.marcarAcao(primeira.id, 'aguardando');
+      expect(naTela().map(([pedido]) => pedido)).not.toContain('p2');
+      expect(naTela().at(-1)[0]).toBe('p9');
+
+      store.marcarAcao(primeira.id, 'feita');
+      expect(naTela()[1]).toEqual(['p2', 'ação 2', 'aguardando']);
+    });
+
+    it('a conversa reaberta volta para a que falta, sem fala da pessoa', () => {
+      store.hidratar(
+        {
+          id: 9,
+          turnos: [
+            turno({ acao: acao(1), acao_estado: 'cancelada' }),
+            turno({
+              pedido_id: 'p2',
+              pergunta: '',
+              resposta: '',
+              acao: acao(2, proximas.slice(1)),
+            }),
+          ],
+        },
+        avisos
+      );
+
+      expect(store.messages.map(m => m.message_type)).toEqual([
+        'user',
+        'assistant',
+        'assistant',
+      ]);
+      expect(store.messages[2].message.content).toBe('');
+
+      store.marcarAcao(store.messages[2].id, 'cancelada');
+      expect(naTela().at(-1)).toEqual(['p3', 'ação 3', 'aguardando']);
+    });
   });
 });
 

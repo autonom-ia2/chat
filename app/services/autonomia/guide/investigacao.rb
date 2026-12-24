@@ -59,7 +59,7 @@ class Autonomia::Guide::Investigacao
   def turnos_do_cenario
     @turnos_do_cenario ||= if @pedido_id.present? && turnos.any?
                              alvo = turnos.last
-                             alvo.conversa.turnos.where(created_at: ..alvo.created_at).to_a
+                             alvo.conversa.turnos.sem_a_fila.where(created_at: ..alvo.created_at).to_a
                            else
                              turnos
                            end
