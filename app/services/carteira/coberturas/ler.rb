@@ -50,7 +50,7 @@ class Carteira::Coberturas::Ler
 
     @conferida_com = quem_e
     guardar_as_coberturas if !Carteira::Coberturas.lidas?(@apolice) || falta_ver_o_carro?
-    guardar { pagamento } if o_mesmo? && Carteira::Coberturas.falta_o_pagamento?(@apolice)
+    guardar { pagamento } if falta_o_pagamento?
   end
 
   private
@@ -62,6 +62,11 @@ class Carteira::Coberturas::Ler
   end
 
   def falta_ver_o_carro? = Carteira::Coberturas.falta_ver_o_carro?(@apolice)
+
+  # A primeira pergunta demora: o link de quem ia usar a resposta pode ter acabado no meio.
+  def falta_o_pagamento?
+    o_mesmo? && Carteira::Coberturas.falta_o_pagamento?(@apolice) && Carteira::Coberturas.pode_ler?(@apolice)
+  end
 
   def quem_e = @apolice.slice(*@apolice.quem_diz_que_e)
 

@@ -220,8 +220,8 @@ module Carteira::Coberturas
 
   # Pedida há pouco e ainda sem resposta: dá para dizer ao cliente que ela já vem.
   def lendo?(apolice)
-    liberada?(apolice.account) && apolice.pdf.attached? && falta_algo?(apolice) &&
-      apolice.coberturas_do_pdf == apolice.pdf.blob_id && apolice.coberturas_pedidas_em&.after?(NA_HORA.ago) == true && !desistiu?(apolice)
+    apolice.pdf.attached? && falta_algo?(apolice) && apolice.coberturas_do_pdf == apolice.pdf.blob_id &&
+      apolice.coberturas_pedidas_em&.after?(NA_HORA.ago) == true && !desistiu?(apolice) && pode_ler?(apolice)
   end
 
   # As tentativas deste pedido acabaram (Carteira::LerCoberturasJob): ninguém mais espera por ele, e o cliente que perguntar agora

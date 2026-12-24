@@ -13,7 +13,7 @@ RSpec.describe Carteira::Coberturas::Procura, :aggregate_failures do
   let(:frase) { '15.1. O sinistro deve ser comunicado assim que ocorrer, em até 7 dias corri- dos da data da ocorrência.' }
   let(:aviso) { "15.1. O sinistro deve ser comunicado\nassim que ocorrer, em até 7 dias corri-\ndos da data da ocorrência." }
 
-  before { allow(Carteira::Coberturas).to receive(:liberada?).and_return(true) }
+  before { allow(Carteira::Coberturas).to receive(:confere?).and_return(true) }
 
   def com_o_texto(*paginas, inteiro: true, guardado: lidas)
     guardar_pdf_na(apolice)
