@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref, onMounted } from 'vue';
+import { computed, nextTick, ref, onMounted } from 'vue';
 import { useI18n } from 'vue-i18n';
 import {
   isNavigationFailure,
@@ -68,8 +68,15 @@ const comemorando = computed(
   () => essencialConcluido.value && !verResto.value && !escolhidoId.value
 );
 
-const escolher = passo => {
+// O painel do passo fica no alto: se a pessoa desceu até a lista, ele volta para a tela com o botão à vista.
+const painel = ref(null);
+const escolher = async passo => {
   escolhidoId.value = passo.id;
+  await nextTick();
+  const el = painel.value?.$el;
+  if (el?.getBoundingClientRect().top < 0) {
+    el.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  }
 };
 
 const verOQueFalta = () => {
@@ -90,7 +97,7 @@ const irPara = async passo => {
     isNavigationFailure(falha, cancelled)
   )
     return;
-  destaque.show(passo.alvo_destaque);
+  destaque.show(passo.alvo_destaque, { fica: true });
 };
 
 const aoPular = async passo => {
@@ -125,9 +132,11 @@ const deslocamento = computed(
 
 <template>
   <section class="h-full w-full overflow-y-auto">
-    <div class="mx-auto flex max-w-4xl flex-col gap-6 px-4 py-8">
+    <div
+      class="mx-auto flex max-w-4xl flex-col gap-6 px-4 py-8 max-sm:gap-4 max-sm:py-4 [@media(max-height:760px)]:gap-4 [@media(max-height:760px)]:py-4"
+    >
       <header
-        class="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between sm:gap-6"
+        class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-6"
       >
         <div class="min-w-0 flex-1">
           <p v-if="nome" class="mb-1 text-sm text-n-slate-11">
@@ -140,7 +149,7 @@ const deslocamento = computed(
                 : t('ONBOARDING_TRAIL.TITLE')
             }}
           </h1>
-          <p class="mb-0 text-base text-n-slate-11">
+          <p class="mb-0 text-base text-n-slate-11 max-sm:hidden">
             {{
               essencialConcluido
                 ? t('ONBOARDING_TRAIL.DONE_SUBTITLE')
@@ -162,7 +171,7 @@ const deslocamento = computed(
         >
           <svg
             viewBox="0 0 68 68"
-            class="size-16 -rotate-90"
+            class="size-16 -rotate-90 max-sm:hidden"
             aria-hidden="true"
           >
             <circle
@@ -185,8 +194,10 @@ const deslocamento = computed(
               :stroke-dashoffset="deslocamento"
             />
           </svg>
-          <div>
-            <b class="block text-xl font-semibold tabular-nums text-n-slate-12">
+          <div class="max-sm:flex max-sm:items-baseline max-sm:gap-2">
+            <b
+              class="block text-xl font-semibold tabular-nums text-n-slate-12 max-sm:text-base"
+            >
               {{
                 t('ONBOARDING_TRAIL.PROGRESS', { feitos: resolvidos, total })
               }}
@@ -213,7 +224,7 @@ const deslocamento = computed(
       </p>
 
       <template v-else>
-        <ol class="m-0 grid list-none gap-3 p-0 sm:grid-cols-3">
+        <ol class="m-0 grid list-none gap-3 p-0 max-sm:hidden sm:grid-cols-3">
           <li
             v-for="(etapa, indice) in etapas"
             :key="etapa.id"
@@ -282,6 +293,8 @@ const deslocamento = computed(
 
         <FirstStepsFocus
           v-else-if="emFoco"
+          ref="painel"
+          class="scroll-mt-4"
           :passo="emFoco"
           :total="total"
           :eh-proximo="emFoco.id === passoAtual?.id"

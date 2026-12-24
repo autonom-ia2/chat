@@ -229,7 +229,7 @@ describe('FirstSteps', () => {
     abriu();
     await flushPromises();
     expect(acender).toHaveBeenCalledOnce();
-    expect(acender).toHaveBeenCalledWith('alvo_canal');
+    expect(acender).toHaveBeenCalledWith('alvo_canal', { fica: true });
   });
 
   describe('com o roteador de verdade', () => {
@@ -279,8 +279,27 @@ describe('FirstSteps', () => {
       await botoes(wrapper, 'Ação perfil')[0].trigger('click');
       await flushPromises();
 
-      expect(acender).toHaveBeenCalledWith('alvo_perfil');
+      expect(acender).toHaveBeenCalledWith('alvo_perfil', { fica: true });
     });
+  });
+
+  it('traz o painel do passo de volta quando ele ficou acima da tela', async () => {
+    const rolar = vi.fn();
+    Element.prototype.scrollIntoView = rolar;
+    const topo = vi.spyOn(Element.prototype, 'getBoundingClientRect');
+    const wrapper = await montar();
+
+    topo.mockReturnValue({ top: 120 });
+    await linha(wrapper, 'canal').trigger('click');
+    await flushPromises();
+    expect(rolar).not.toHaveBeenCalled();
+
+    topo.mockReturnValue({ top: -300 });
+    await linha(wrapper, 'canal').trigger('click');
+    await flushPromises();
+    expect(rolar).toHaveBeenCalledOnce();
+    topo.mockRestore();
+    delete Element.prototype.scrollIntoView;
   });
 
   it('mostra o vídeo da Central e o link do artigo no passo que tem vídeo', async () => {

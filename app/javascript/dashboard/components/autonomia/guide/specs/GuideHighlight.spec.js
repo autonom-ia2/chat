@@ -1,7 +1,10 @@
 import { mount } from '@vue/test-utils';
-import { nextTick } from 'vue';
+import { nextTick, reactive } from 'vue';
 import { useGuideHighlight } from 'dashboard/store/modules/guideHighlight';
 import GuideHighlight from '../GuideHighlight.vue';
+
+const rota = reactive({ path: '/funil' });
+vi.mock('vue-router', () => ({ useRoute: () => rota }));
 
 const passar = async ms => {
   vi.advanceTimersByTime(ms);
@@ -21,7 +24,14 @@ describe('GuideHighlight', () => {
       function caixa() {
         const top = Number(this.dataset.topo || 0);
         const height = Number(this.dataset.altura || 10);
-        return { top, left: 0, width: 10, height, bottom: top + height };
+        return {
+          top,
+          left: 0,
+          right: 10,
+          width: 10,
+          height,
+          bottom: top + height,
+        };
       }
     );
     wrapper = mount(GuideHighlight, { global: { mocks: { $t: c => c } } });
@@ -36,8 +46,8 @@ describe('GuideHighlight', () => {
   const topoDoAnel = () => wrapper.find('.animate-ping').element.style.top;
 
   const por = html => document.body.insertAdjacentHTML('beforeend', html);
-  const acender = async nome => {
-    useGuideHighlight().show(nome);
+  const acender = async (nome, opcoes) => {
+    useGuideHighlight().show(nome, opcoes);
     await nextTick();
     await passar(150);
   };
@@ -75,7 +85,7 @@ describe('GuideHighlight', () => {
     const [, anel, balao] = wrapper.element.children;
     expect(anel.style.top).toBe('4px');
     expect(anel.style.height).toBe(`${window.innerHeight - 8}px`);
-    expect(balao.style.top).toBe('12px');
+    expect(balao.style.top).toBe(`${window.innerHeight / 2}px`);
   });
 
   it('some quando a pessoa toca em qualquer lugar', async () => {
@@ -90,5 +100,67 @@ describe('GuideHighlight', () => {
     document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }));
     await passar(150);
     expect(wrapper.find('.animate-ping').exists()).toBe(false);
+  });
+
+  describe('a luz que fica (Primeiros passos)', () => {
+    const acesa = () => wrapper.find('.animate-ping').exists();
+    const tocar = async el => {
+      el.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+      await nextTick();
+    };
+
+    beforeEach(async () => {
+      por('<button id="novo" data-guia="novo"><b>Novo</b></button>');
+      await acender('novo', { fica: true });
+    });
+    afterEach(() => {
+      delete document.elementFromPoint;
+    });
+
+    it('espera a pessoa: nem o tempo nem um toque fora apagam', async () => {
+      await passar(60000);
+      await tocar(document.body);
+      expect(acesa()).toBe(true);
+
+      await tocar(document.querySelector('#novo b'));
+      expect(acesa()).toBe(false);
+    });
+
+    it('apaga quando a pessoa sai da tela', async () => {
+      rota.path = '/conversas';
+      await nextTick();
+      expect(acesa()).toBe(false);
+    });
+
+    it('some embaixo de uma janela e volta quando ela fecha', async () => {
+      document.elementFromPoint = () => document.body;
+      await passar(500);
+      expect(acesa()).toBe(false);
+
+      document.elementFromPoint = () => document.getElementById('novo');
+      await passar(500);
+      expect(acesa()).toBe(true);
+    });
+
+    it('não vale para o próximo destaque comum do Guia', async () => {
+      await acender('novo');
+      await passar(8000);
+      expect(acesa()).toBe(false);
+    });
+  });
+
+  it('não rola a tela quando o lugar já está inteiro à vista', async () => {
+    const rolar = vi.fn();
+    Element.prototype.scrollIntoView = rolar;
+    por('<button id="novo" data-guia="novo" data-topo="100">Novo</button>');
+    document.elementFromPoint = () => document.getElementById('novo');
+    await acender('novo');
+    expect(rolar).not.toHaveBeenCalled();
+
+    document.elementFromPoint = () => document.body;
+    await acender('novo');
+    expect(rolar).toHaveBeenCalledOnce();
+    delete Element.prototype.scrollIntoView;
+    delete document.elementFromPoint;
   });
 });
