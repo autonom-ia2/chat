@@ -77,6 +77,17 @@ const carregar = async () => {
       days: dias.value,
     });
     if (pedido !== ultimoPedido) return;
+    // #4093: o link da equipe sem o perfil é de um Instagram. Se o primeiro perfil é uma Página, abre o primeiro Instagram.
+    const doInstagram = data.perfis.find(item => item.network === 'instagram');
+    if (
+      route.query.liberou &&
+      !route.query.perfil &&
+      doInstagram &&
+      data.perfil.network !== 'instagram'
+    ) {
+      mudarQuery({ perfil: doInstagram.id });
+      return;
+    }
     dados.value = data;
     procurarSozinha();
   } catch (error) {
@@ -106,7 +117,8 @@ const perfil = computed(() => {
 const perfis = computed(() => dados.value?.perfis || []);
 const perfilId = computed({
   get: () => perfil.value?.id || '',
-  set: valor => mudarQuery({ perfil: valor }),
+  // O link da equipe (`liberou`, #4093) vale para o Instagram que ela liberou, não para o próximo que a pessoa escolher.
+  set: valor => mudarQuery({ perfil: valor, liberou: undefined }),
 });
 
 // Perfil ainda não lido vai sem nome: a escolha diz a rede.
@@ -426,7 +438,9 @@ const faltaLiberar = computed(() => {
   if (!noInstagram.value) return false;
   if (perfil.value.esperandoStatus === 'needs_permission') return true;
   return (
-    perfil.value.status === 'needs_permission' &&
+    [perfil.value.status, perfil.value.postsStatus].includes(
+      'needs_permission'
+    ) &&
     (perfil.value.motivo === 'login' || Boolean(conexao.value) || liberou.value)
   );
 });
@@ -858,6 +872,7 @@ const avisoDeLiberou = computed(() => {
 
           <!-- A grade num painel, como a lista de anúncios do painel de Anúncios. -->
           <section
+            v-if="perfil.postsStatus !== 'needs_permission' || !faltaLiberar"
             ref="grade"
             class="flex scroll-mt-4 flex-col gap-5 rounded-2xl bg-n-solid-1 p-5 ring-1 ring-inset ring-n-weak sm:p-6"
             data-seus-posts-grade

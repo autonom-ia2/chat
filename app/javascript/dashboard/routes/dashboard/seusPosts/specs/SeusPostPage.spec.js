@@ -438,6 +438,32 @@ describe('Seus posts: o post (#2305)', () => {
     expect(SeusPostsAPI.getPost).toHaveBeenCalledTimes(1);
   });
 
+  it('o login venceu no meio: a resposta recusada mostra o aviso de entrar, não o de pedir (#4093)', async () => {
+    responder();
+    SeusPostsAPI.reply.mockRejectedValue({
+      response: { status: 422, data: { error: 'needs_permission' } },
+    });
+    const wrapper = await montar();
+    responder({
+      comments: lista([], { status: 'needs_permission', reason: 'login' }),
+    });
+
+    await wrapper
+      .find('[data-seus-posts-comentario="1"] [data-seus-posts-acao]')
+      .trigger('click');
+    await wrapper
+      .find('[data-seus-posts-comentario="1"] textarea')
+      .setValue('Tem sim!');
+    await wrapper
+      .find('[data-seus-posts-comentario="1"] form')
+      .trigger('submit');
+    await flushPromises();
+
+    expect(
+      wrapper.findComponent({ name: 'FaltaLiberarInstagram' }).props('motivo')
+    ).toBe('login');
+  });
+
   it('sem a permissão de comentários no Instagram: o aviso vem logo abaixo do topo, e a lista vazia sai', async () => {
     responder({
       comments: lista([], {

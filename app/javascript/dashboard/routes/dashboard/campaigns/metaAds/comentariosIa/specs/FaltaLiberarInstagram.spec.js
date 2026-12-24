@@ -119,6 +119,10 @@ describe('FaltaLiberarInstagram (#4093)', () => {
     const [url] = abrir.mock.calls[0];
     expect(url.startsWith('mailto:ajuda@exemplo.com?subject=')).toBe(true);
     expect(decodeURIComponent(url)).toContain('@loja');
+    // A equipe devolve este link: ele abre no Instagram certo, já com o botão de entrar.
+    expect(decodeURIComponent(url)).toContain(
+      'Depois de liberar, mandem este link: https://app.exemplo.com/app/accounts/16/seus-posts?perfil=instagram-3&liberou=1'
+    );
     expect(estado(wrapper)).toBe('pediu');
     expect(wrapper.emitted('pediu')).toHaveLength(1);
     expect(link(wrapper).exists()).toBe(false);

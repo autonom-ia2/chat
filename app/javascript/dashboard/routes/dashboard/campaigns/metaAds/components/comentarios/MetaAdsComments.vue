@@ -185,6 +185,7 @@ const read = async (aba, { keep = false } = {}) => {
 
 // O carregamento que ficou para trás não encerra o mais novo: a tela diria que não há comentários antes de ler.
 let loads = 0;
+const section = ref(null);
 const load = async () => {
   loads += 1;
   const turn = loads;
@@ -196,6 +197,10 @@ const load = async () => {
   await Promise.all(props.abas.map(aba => read(aba)));
   if (turn !== loads) return;
   loading.value = false;
+  // Voltou do login do Instagram (#4093): os comentários ficam lá embaixo no anúncio, e foi deles que a pessoa saiu.
+  if (!conexao.value) return;
+  await nextTick();
+  section.value?.scrollIntoView?.({ block: 'center' });
 };
 
 // O idioma do painel pode chegar depois da primeira leitura: a lista é lida de novo nele, antes de qualquer ação.
@@ -338,6 +343,7 @@ const tabCount = aba => {
   <div class="contents">
     <section
       v-if="loading || visible.length"
+      ref="section"
       data-ad-comments
       class="flex flex-col gap-4 rounded-2xl bg-n-solid-1 p-4 ring-1 ring-inset ring-n-weak sm:p-6"
     >

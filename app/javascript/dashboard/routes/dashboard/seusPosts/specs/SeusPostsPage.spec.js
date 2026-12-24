@@ -690,6 +690,64 @@ describe('Seus posts (#2304)', () => {
       expect(aviso(await montar()).props('liberou')).toBe(true);
     });
 
+    it('o link da equipe sem o perfil: se o primeiro é uma Página, abre o Instagram', async () => {
+      flags.value = ['seus_posts_comentarios'];
+      route.query = { liberou: '1' };
+      const perfis = [
+        { id: 'facebook-2', network: 'facebook', name: 'Studio' },
+        { id: 'instagram-1', network: 'instagram', name: '@studioacme' },
+      ];
+      responder(instagram({ id: 'facebook-2', network: 'facebook' }), perfis);
+      SeusPostsAPI.get.mockImplementation(({ perfil }) =>
+        Promise.resolve({
+          data: {
+            perfis,
+            perfil:
+              perfil === 'instagram-1'
+                ? instagram({ waiting_status: 'needs_permission' })
+                : instagram({ id: 'facebook-2', network: 'facebook' }),
+          },
+        })
+      );
+      const wrapper = await montar();
+
+      expect(route.query).toEqual({ liberou: '1', perfil: 'instagram-1' });
+      expect(aviso(wrapper).props('liberou')).toBe(true);
+    });
+
+    it('trocar de perfil larga o link da equipe: o outro Instagram pode não estar liberado', async () => {
+      flags.value = ['seus_posts_comentarios'];
+      route.query = { liberou: '1' };
+      responder(instagram({ waiting_status: 'needs_permission' }), [
+        { id: 'instagram-1', network: 'instagram', name: '@studioacme' },
+        { id: 'instagram-2', network: 'instagram', name: '@outro' },
+      ]);
+      const wrapper = await montar();
+      wrapper
+        .findComponent({ name: 'ChoiceSelect' })
+        .vm.$emit('update:modelValue', 'instagram-2');
+      await flushPromises();
+
+      expect(route.query.perfil).toBe('instagram-2');
+      expect(aviso(wrapper).props('liberou')).toBe(false);
+    });
+
+    it('login vencido só nos posts: o aviso de entrar, e a grade vazia sai', async () => {
+      flags.value = ['seus_posts_comentarios'];
+      responder(
+        instagram({
+          posts_status: 'needs_permission',
+          posts_reason: 'login',
+          posts: [],
+        })
+      );
+      const wrapper = await montar();
+
+      expect(aviso(wrapper).props('motivo')).toBe('login');
+      expect(wrapper.find('[data-seus-posts-grade]').exists()).toBe(false);
+      expect(wrapper.find('[data-seus-posts-heroi]').exists()).toBe(true);
+    });
+
     it('liberou: diz no alto, com quem espera logo abaixo, uma vez só', async () => {
       flags.value = ['seus_posts_comentarios'];
       caixas.value = { 7: { provider_name: 'studioacme' } };

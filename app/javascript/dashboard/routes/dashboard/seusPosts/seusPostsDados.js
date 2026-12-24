@@ -95,7 +95,8 @@ export const perfilParaTela = (perfil, nomeGuardado, agora = Date.now()) => {
     status: perfil.status,
     inboxId: perfil.inbox_id ?? null,
     // Em `needs_permission`: 'login' (venceu, e entrar resolve) ou 'permission' (a Meta não concedeu, #4093).
-    motivo: perfil.reason || perfil.waiting_reason || null,
+    motivo:
+      perfil.reason || perfil.posts_reason || perfil.waiting_reason || null,
     // A Meta não respondeu agora: estes são os números da última leitura boa.
     antigo: perfil.stale === true,
   };

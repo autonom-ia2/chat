@@ -20,7 +20,8 @@
 # número é o mesmo que a pessoa encontra ao abrir. Como o perfil só aparece para quem vê a caixa, quem não vê
 # nunca recebe a contagem. Sem a permissão de ler comentários ou com a Meta fora nessa leitura, `waiting` nulo (nunca 0)
 # e `waiting_status` diz o motivo; os números e os posts continuam. Em `needs_permission`, `waiting_reason` separa o login
-# vencido ('login', entrar resolve) da permissão que a Meta não concedeu ('permission', quem libera somos nós, #4093).
+# vencido ('login', entrar resolve) da permissão que a Meta não concedeu ('permission', quem libera somos nós, #4093). A
+# recusa só dos posts traz o mesmo em `posts_reason`.
 class SeusPosts::Leitura
   include SeusPosts::Guardado
 
@@ -105,7 +106,7 @@ class SeusPosts::Leitura
   # Os posts do período, o normal e se a lista parou no teto de posts lidos.
   def ler_posts(canal, prazo)
     lidos = posts_lidos(canal, prazo)
-    return { posts_status: lidos[:status], posts: [], normal: nil } unless lidos[:status] == 'ok'
+    return { posts_status: lidos[:status], posts_reason: lidos[:reason], posts: [], normal: nil } unless lidos[:status] == 'ok'
 
     inicio = @periodo.atual[:since]
     posts = lidos[:posts].select { |post| Time.zone.parse(post[:created_time].to_s).to_i >= inicio }

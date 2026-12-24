@@ -110,7 +110,8 @@
           "CONTA": "Account: {nome} (ID {id})",
           "PERFIL": "Instagram: {perfil}",
           "QUEM": "Requested by: {nome}",
-          "CAIXA": "(inbox {id})"
+          "CAIXA": "(inbox {id})",
+          "LINK": "After releasing, send this link back: {link}"
         },
         "COPIAR_FRASE": "Copy the request"
       },

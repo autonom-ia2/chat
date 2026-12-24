@@ -25,7 +25,8 @@ Runbook da aba Instagram dos comentários no detalhe do anúncio (Anúncios da M
 1. O pedido chega por e-mail ou copiado, com o @, a conta e quem pede.
 2. A equipe cadastra o @ como testador do app, no painel da Meta.
 3. A equipe avisa a pessoa das duas coisas que faltam, nesta ordem: aceitar o convite no Instagram (Apps e sites, Convites
-   do testador) e abrir `/app/accounts/<conta>/seus-posts?liberou=1`. A tela pede para entrar no Instagram, uma vez só.
+   do testador) e abrir o link que veio no pedido (`/app/accounts/<conta>/seus-posts?perfil=…&liberou=1`). Sem ele, serve
+   `/app/accounts/<conta>/seus-posts?liberou=1`. A tela pede para entrar no Instagram, uma vez só.
 4. Se a pessoa entrar antes de aceitar o convite, a tela volta para o pedido. É só aceitar e abrir o link de novo.
 
 ## Quem faz o quê

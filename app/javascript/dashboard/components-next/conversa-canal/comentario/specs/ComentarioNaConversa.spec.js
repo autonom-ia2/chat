@@ -314,6 +314,23 @@ describe('ComentarioNaConversa', () => {
     });
   });
 
+  it('o login venceu no meio: a ação recusada mostra o aviso de entrar (#4093)', async () => {
+    api.get.mockResolvedValue(ok());
+    const wrapper = await montar();
+    api.get.mockResolvedValue({
+      data: { status: 'needs_permission', reason: 'login' },
+    });
+    api.esconder.mockRejectedValue({
+      response: { status: 422, data: { error: 'needs_permission' } },
+    });
+    await wrapper.find('[data-comentario-acao="esconder"]').trigger('click');
+    await flushPromises();
+
+    expect(
+      wrapper.findComponent({ name: 'FaltaLiberarInstagram' }).props('motivo')
+    ).toBe('login');
+  });
+
   it('voltou do login sem conectar: o aviso desta conversa sabe, e o de outra não', async () => {
     route.query = { conexao: 'nao_deu' };
     api.get.mockResolvedValue({ data: { status: 'needs_permission' } });

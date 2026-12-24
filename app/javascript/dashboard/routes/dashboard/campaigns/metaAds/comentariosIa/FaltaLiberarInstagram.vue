@@ -58,27 +58,32 @@ const {
   insiste: false,
 });
 const arroba = computed(() => props.perfil || perfilDaCaixa.value);
-const pedido = reactive(
-  usePedidoDaLiberacao(() => ({
-    caso: 'liberar',
-    perfil: arroba.value,
-    caixaId: props.caixaId,
-  }))
-);
 
-// Quem abre o link vê este mesmo aviso, já com o botão. Sem Seus posts na conta, o link é o desta tela.
-const linkParaQuemPode = () => {
+// Seus posts neste Instagram. Nulo quando a conta não tem a página ou a pessoa não vê a caixa.
+const linkDeSeusPosts = (query = {}) => {
   const canal = caixaPorId.value(props.caixaId)?.channel_id;
   const temSeusPosts = [
     FEATURE_FLAGS.SEUS_POSTS,
     FEATURE_FLAGS.SEUS_POSTS_COMENTARIOS,
   ].every(flag => isCloudFeatureEnabled(flag));
-  if (!temSeusPosts || !canal) return window.location.href;
+  if (!temSeusPosts || !canal) return null;
   const caminho = frontendURL(`accounts/${route.params.accountId}/seus-posts`, {
     perfil: `instagram-${canal}`,
+    ...query,
   });
   return `${window.location.origin}${caminho}`;
 };
+const pedido = reactive(
+  usePedidoDaLiberacao(() => ({
+    caso: 'liberar',
+    perfil: arroba.value,
+    caixaId: props.caixaId,
+    link: linkDeSeusPosts({ liberou: '1' }),
+  }))
+);
+
+// Quem abre o link vê este mesmo aviso, já com o botão. Sem Seus posts, o link é o desta tela.
+const linkParaQuemPode = () => linkDeSeusPosts() || window.location.href;
 const { copiado: linkCopiado, copiar: copiarLink } =
   useCopiarLink(linkParaQuemPode);
 

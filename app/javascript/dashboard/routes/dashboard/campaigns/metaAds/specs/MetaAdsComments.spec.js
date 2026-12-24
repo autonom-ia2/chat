@@ -272,6 +272,8 @@ describe('MetaAdsComments (#2196)', () => {
 
   // #4093: conectado mas sem ler os comentários, a aba mostra o aviso de liberar com o que o adaptador diz.
   it('shows the release notice instead of the login card when the tab brings one', async () => {
+    const rolar = vi.fn();
+    Element.prototype.scrollIntoView = rolar;
     route.query = { conexao: 'ok' };
     const ig = adaptador({ ...ready([]), status: 'needs_login' });
     ig.avisoDeLiberar = vi.fn(() => ({
@@ -281,6 +283,10 @@ describe('MetaAdsComments (#2196)', () => {
     }));
     const shell = await mountShell([{ key: 'INSTAGRAM', adaptador: ig }]);
     route.query = {};
+    delete Element.prototype.scrollIntoView;
+
+    // Quem volta do login cai nos comentários, que ficam no fim do anúncio.
+    expect(rolar).toHaveBeenCalledTimes(1);
 
     expect(ig.avisoDeLiberar).toHaveBeenLastCalledWith(
       expect.objectContaining({ status: 'needs_login' }),

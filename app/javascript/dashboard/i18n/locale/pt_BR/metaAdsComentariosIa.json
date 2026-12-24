@@ -110,7 +110,8 @@
           "CONTA": "Conta: {nome} (ID {id})",
           "PERFIL": "Instagram: {perfil}",
           "QUEM": "Quem pede: {nome}",
-          "CAIXA": "(caixa {id})"
+          "CAIXA": "(caixa {id})",
+          "LINK": "Depois de liberar, mandem este link: {link}"
         },
         "COPIAR_FRASE": "Copiar o pedido"
       },

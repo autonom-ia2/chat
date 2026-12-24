@@ -44,12 +44,26 @@ export const useComentarioDaConversa = ({
     }
   };
 
-  const falhou = error => {
+  // A ação só diz que a Meta recusou; o motivo vem da leitura.
+  const lerMotivo = async id => {
+    try {
+      const { data } = await api.get(id);
+      return data.reason || null;
+    } catch {
+      return null;
+    }
+  };
+
+  const falhou = async error => {
     const codigo = error?.response?.data?.error;
     if (codigo === 'comment_not_found') {
       estado.value = 'apagado';
       useAlert(t('CONVERSA_CANAL.COMENTARIO.ERRO.SUMIU'));
     } else if (codigo === 'needs_permission') {
+      const id = conversationId.value;
+      const lido = await lerMotivo(id);
+      if (id !== conversationId.value) return;
+      motivo.value = lido;
       estado.value = 'needs_permission';
       useAlert(t('CONVERSA_CANAL.COMENTARIO.ERRO.PERMISSAO'));
     } else {
@@ -67,7 +81,7 @@ export const useComentarioDaConversa = ({
       useAlert(aviso);
       return data;
     } catch (error) {
-      if (id === conversationId.value) falhou(error);
+      if (id === conversationId.value) await falhou(error);
       return null;
     } finally {
       ocupado.value = false;

@@ -12,7 +12,7 @@ import { copyTextToClipboard } from 'shared/helpers/clipboard';
 // O endereço é o do atendimento de cada instalação (WHATSAPP_CONNECTION_HELP_EMAIL, o mesmo do "Pedir ajuda" do WhatsApp,
 // PedirAjudaPorEmail). Sem ele, ninguém recebe nada: a tela dá a frase pronta para copiar e mandar a quem atende a empresa; a Central de
 // Ajuda não tem conversa com o atendimento, então nada de "Ver a ajuda".
-// dados: () => ({ caso, perfil, caixaId }). Sem o @ (quem não participa da caixa), o pedido leva o id da caixa.
+// dados: () => ({ caso, perfil, caixaId, link }). `link`: o que a nossa equipe devolve depois de liberar. Sem o @ (quem não participa da caixa), o pedido leva o id da caixa.
 const KEY = 'META_ADS_COMMENTS_AI.SCREEN.PEDIDO';
 
 export const usePedidoDaLiberacao = dados => {
@@ -54,6 +54,9 @@ export const usePedidoDaLiberacao = dados => {
       t(`${KEY}.EMAIL.CONTA`, { nome: nomeDaConta.value, id: accountId }),
       t(`${KEY}.EMAIL.PERFIL`, { perfil: perfil.value }),
       t(`${KEY}.EMAIL.QUEM`, { nome: quem.value }),
+      ...(dados().link
+        ? ['', t(`${KEY}.EMAIL.LINK`, { link: dados().link })]
+        : []),
     ];
     const assunto = t(`${KEY}.${caso.value}.ASSUNTO`, {
       perfil: perfil.value,

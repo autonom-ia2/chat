@@ -369,9 +369,11 @@ const agir = async (comentario, chamada, sucesso, pronto = () => {}) => {
     await chamada(alvo);
   } catch (error) {
     const codigo = error?.response?.data?.error;
-    if (codigo === 'needs_permission')
+    if (codigo === 'needs_permission') {
+      // O motivo (#4093) vem da leitura: com o login vencido, o aviso pede para entrar.
+      await lerPost().catch(() => {});
       comentarios.value = { ...comentarios.value, status: 'needs_permission' };
-    else
+    } else
       useAlert(
         t(
           `SEUS_POSTS.POST.COMMENTS.ERRORS.${codigo}`,
