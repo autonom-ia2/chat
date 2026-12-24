@@ -113,6 +113,19 @@ RSpec.describe Autonomia::Guide::FilaDeAcoes do
         expect(frases).to eq(['Natal'])
       end
 
+      it 'reconhece o mesmo e-mail pelo registro, mesmo com outra hora' do
+        agendar = lambda do |hora, falta|
+          contexto.propor(nome: 'POST email_campaigns/campaigns/:id/schedule', dados: { caminho: { id: 7 }, corpo: { 'scheduled_at' => hora } },
+                          descricao: { frase: hora, conserto: falta }.compact)
+        end
+        na_ida(1)
+        agendar.call('10h', conserto)
+        na_ida(2)
+        agendar.call('11h', nil)
+
+        expect(frases).to eq(['11h'])
+      end
+
       it 'a segunda incompleta não entra escondida: o Guia diz que ela vem depois', :aggregate_failures do
         campanha('Natal', conserto: conserto)
 

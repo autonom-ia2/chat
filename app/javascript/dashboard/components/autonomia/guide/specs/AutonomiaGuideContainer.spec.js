@@ -965,6 +965,16 @@ describe('AutonomiaGuideContainer', () => {
         findByLabel(wrapper, 'AUTONOMIA_GUIDE.ACTION.CONFIRM')
       ).toBeFalsy();
       expect(wrapper.get('[data-sem-desfazer]').text()).toBe(conserto.falta);
+
+      // O segundo toque de um toque duplo cai no conserto, e não vale.
+      pedidoAberto();
+      await tocar(conserto.rotulo);
+      expect(AutonomiaGuideAPI.chat).not.toHaveBeenCalled();
+
+      const relogio = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 1000);
+      await tocar(conserto.rotulo);
+      relogio.mockRestore();
+      expect(AutonomiaGuideAPI.chat).toHaveBeenCalledOnce();
     });
 
     // Ao reabrir, o cartão da fila volta para antes da pergunta feita no meio.

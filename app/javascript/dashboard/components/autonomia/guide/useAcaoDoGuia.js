@@ -205,11 +205,22 @@ export function useAcaoDoGuia({ aoConfirmar }) {
       AutonomiaGuideAPI.recusarAcao(item.pedidoId).catch(() => {});
   };
 
+  // O botão que leva ao que falta na campanha: manda a pergunta na conversa.
+  const consertarAcao = (item, perguntar) => {
+    if (!acabouDeChegar(item)) perguntar(item.acao.descricao.conserto.pedido);
+  };
+
   // Já houve um envio e o cartão não tem desfecho: pergunta ao servidor no que deu.
   const conferirAcao = item =>
     SEM_DESFECHO.includes(item.acaoEstado)
       ? levarAteOFim(item, { repeticao: true })
       : undefined;
 
-  return { mostraBotoes, confirmarAcao, recusarAcao, conferirAcao };
+  return {
+    mostraBotoes,
+    confirmarAcao,
+    recusarAcao,
+    consertarAcao,
+    conferirAcao,
+  };
 }

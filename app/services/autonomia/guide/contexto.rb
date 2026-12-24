@@ -123,8 +123,8 @@ class Autonomia::Guide::Contexto
   #
   # O modelo também propõe de novo para corrigir: a mesma mudança, no mesmo registro, pedida numa ida seguinte toma o lugar
   # da anterior. Criar e mandar (POST) sempre somam: duas campanhas ou duas mensagens podem vir uma em cada ida. A que veio
-  # igual em tudo é a mesma, e fica uma só. E a campanha a que faltava algo, proposta de novo com o mesmo nome, é a mesma
-  # completada.
+  # igual em tudo é a mesma, e fica uma só. E a campanha a que faltava algo, proposta de novo com o mesmo nome ou no
+  # mesmo registro, é a mesma completada.
   #
   # Só uma a que falta algo entra por vez: tocar no conserto dela volta para a conversa, e a seguinte ficaria escondida. A
   # outra o Guia diz que vem depois, e segue com ela na conversa.
@@ -163,7 +163,7 @@ class Autonomia::Guide::Contexto
   def corrige?(anterior, nova)
     return true unless nova[:nome].start_with?('POST ')
 
-    falta_algo?(anterior) && titulo_de(nova).present? && titulo_de(nova) == titulo_de(anterior)
+    falta_algo?(anterior) && (nova[:nome].include?(':') || (titulo_de(nova).present? && titulo_de(nova) == titulo_de(anterior)))
   end
 
   # A campanha sem público ou com a mensagem pela metade (`CartaoDaCampanha`).

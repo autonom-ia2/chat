@@ -334,10 +334,15 @@ const mostraRespostasRapidas = computed(() => {
   return Boolean(ultima) && ultima.message_type !== 'user';
 });
 
-const { mostraBotoes, confirmarAcao, recusarAcao, conferirAcao } =
-  useAcaoDoGuia({
-    aoConfirmar: nome => emit('acaoConfirmada', nome),
-  });
+const {
+  mostraBotoes,
+  confirmarAcao,
+  recusarAcao,
+  consertarAcao,
+  conferirAcao,
+} = useAcaoDoGuia({
+  aoConfirmar: nome => emit('acaoConfirmada', nome),
+});
 
 // #4083 — a conversa reaberta com uma ação que começou e não tem desfecho: o
 // cartão busca o que aconteceu, sem toque de ninguém. Fica aqui, e não em
@@ -929,7 +934,7 @@ const classeDoPainel = computed(() =>
                     :disabled="item.acaoEstado === 'executando'"
                     v-bind="botaoPrincipal(item)"
                     class="w-full min-h-12"
-                    @click="sendMessage(item.acao.descricao.conserto.pedido)"
+                    @click="consertarAcao(item, sendMessage)"
                   />
                   <Button
                     v-else

@@ -225,13 +225,17 @@ RSpec.describe 'Ferramentas do Guia' do
 
     # #4085: antes a segunda apagava a primeira, calada.
     it 'com duas, diz ao modelo que a tela mostra uma de cada vez', :aggregate_failures do
-      expect(propor(pedido)).not_to include('uma de cada vez')
-      outra = pedido.merge('descricao' => 'Disparar a campanha Natal.',
-                           'corpo_json' => JSON.parse(pedido['corpo_json']).merge('title' => 'Natal').to_json)
+      vip = conta.labels.create!(title: 'vip')
+      create_labelled_contact(account: conta, label: vip, name: 'Ana', phone_number: '+5511911110001')
+      para_vip = lambda do |titulo|
+        corpo = JSON.parse(pedido['corpo_json']).merge('title' => titulo, 'audience' => [{ 'type' => 'Label', 'id' => vip.id }])
+        propor(pedido.merge('corpo_json' => corpo.to_json))
+      end
 
-      expect(propor(outra)).to include('São 2 neste turno', 'dizendo quantas são')
-      expect(operador.proposta[:descricao][:frase]).to eq('Disparar a campanha Boas-vindas.')
-      expect(operador.proposta[:fila][:proximas].first[:descricao][:frase]).to eq('Disparar a campanha Natal.')
+      expect(para_vip.call('Boas-vindas')).not_to include('uma de cada vez')
+      expect(para_vip.call('Natal')).to include('São 2 neste turno', 'dizendo quantas são')
+      expect(operador.proposta[:descricao][:campanha]).to eq('Boas-vindas')
+      expect(operador.proposta[:fila][:proximas].first[:descricao][:campanha]).to eq('Natal')
     end
 
     # O que tem desfazer o Guia faz direto (#855); propor só atrasaria.
