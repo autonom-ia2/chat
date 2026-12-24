@@ -374,6 +374,19 @@ describe('AutonomiaCopilotContainer', () => {
       expect(ids()[1]).toBe(ids()[0]);
     });
 
+    it('o servidor caiu no meio da resposta: a tela manda a mensagem de novo, sem ninguém tocar', async () => {
+      AutonomiaCopilotAPI.chat
+        .mockRejectedValueOnce(
+          Object.assign(new Error('demorou'), { code: 'ai_request_timeout' })
+        )
+        .mockResolvedValueOnce(PRONTA);
+      await perguntar();
+      await passarOTempo();
+
+      expect(conteudos()).toEqual(['Escreva uma resposta', 'Olá, Ana!']);
+      expect(ids()[1]).toBe(ids()[0]);
+    });
+
     it('continuou fora: um toque traz a resposta do mesmo pedido, sem repetir a mensagem', async () => {
       AutonomiaCopilotAPI.chat
         .mockRejectedValueOnce(REDE)

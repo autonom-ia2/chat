@@ -95,6 +95,7 @@ RSpec.describe 'Interactive AI requests', type: :request do
   describe 'a mesma pergunta ao copiloto mandada duas vezes' do
     let(:pedido_id) { SecureRandom.uuid }
     let(:service) { instance_double(Autonomia::Copilot::ConversationChat, perform: result) }
+    let(:prefixo) { Crm::Ai::InteractiveRequest::PREFIX }
 
     before { allow(Autonomia::Copilot::ConversationChat).to receive(:new).and_return(service) }
 
@@ -104,33 +105,99 @@ RSpec.describe 'Interactive AI requests', type: :request do
       response.parsed_body['id']
     end
 
+    def buscar(id, como: headers)
+      get "/api/v1/accounts/#{account.id}/ai_requests/#{id}", headers: como
+      response.parsed_body
+    end
+
+    # O job começou há tantos segundos e não respondeu.
+    def parar_no_meio(id, segundos)
+      Crm::Ai::InteractiveRequest.claim(id)
+      Redis::Alfred.expire("#{prefixo}#{id}:claimed", Crm::Ai::InteractiveRequest::TTL.to_i - segundos)
+    end
+
     it 'devolve a resposta que já saiu, sem gerar outra' do
-      expect(perguntar).to eq(pedido_id)
-      Crm::Ai::InteractiveJob.perform_now(pedido_id)
+      primeiro = perguntar
+      Crm::Ai::InteractiveJob.perform_now(primeiro)
 
-      expect(perguntar).to eq(pedido_id)
-      Crm::Ai::InteractiveJob.perform_now(pedido_id)
-      get "/api/v1/accounts/#{account.id}/ai_requests/#{pedido_id}", headers: headers
-
-      expect(response.parsed_body).to include('status' => 'done', 'result' => result.to_h.stringify_keys)
+      expect { expect(perguntar).to eq(primeiro) }.not_to have_enqueued_job(Crm::Ai::InteractiveJob)
+      expect(buscar(primeiro)).to include('status' => 'done', 'result' => result.to_h.stringify_keys)
       expect(service).to have_received(:perform).once
     end
 
-    it 'chegou outra vez antes de responder: os dois jobs dão uma resposta só' do
-      perguntar
-      expect { perguntar }.to have_enqueued_job(Crm::Ai::InteractiveJob).with(pedido_id)
-      2.times { Crm::Ai::InteractiveJob.perform_now(pedido_id) }
+    it 'o id da tela não é a chave do pedido: não grava por cima de um que existe' do
+      de_outra_pessoa = Crm::Ai::InteractiveRequest.create(
+        account_user: create(:user, account: account).account_users.first, operation: 'copilot_text', inputs: {}, locale: 'en'
+      )
+      antes = Crm::Ai::InteractiveRequest.read(de_outra_pessoa)
 
-      expect(service).to have_received(:perform).once
+      expect(perguntar(id: de_outra_pessoa)).not_to eq(de_outra_pessoa)
+      expect(Crm::Ai::InteractiveRequest.read(de_outra_pessoa)).to eq(antes)
     end
 
-    it 'a trava do job vence junto com o pedido, e não segura o próximo com o mesmo id' do
-      perguntar
-      chave = "#{Crm::Ai::InteractiveRequest::PREFIX}#{pedido_id}"
-      Redis::Alfred.expire(chave, 60)
-      Crm::Ai::InteractiveJob.perform_now(pedido_id)
+    it 'outra pessoa, ou outra conversa, com o mesmo id não recebe a resposta' do
+      primeiro = perguntar
+      Crm::Ai::InteractiveJob.perform_now(primeiro)
+      outra_pessoa = create(:user, account: account, role: :administrator).create_new_auth_token
 
-      expect(Redis::Alfred.ttl("#{chave}:claimed")).to be_between(1, 60)
+      dela = perguntar(como: outra_pessoa)
+      expect(dela).to be_present
+      expect(dela).not_to eq(primeiro)
+      expect(buscar(dela, como: outra_pessoa)).to eq('status' => 'pending', 'result' => nil)
+      buscar(primeiro, como: outra_pessoa)
+      expect(response).to have_http_status(:not_found)
+
+      noutra_conversa = perguntar(conversa: create(:conversation, account: account))
+      expect(noutra_conversa).to be_present
+      expect(noutra_conversa).not_to eq(primeiro)
+    end
+
+    it 'dois envios no mesmo instante: só um vai para a fila, e os dois recebem o mesmo pedido' do
+      primeiro = perguntar
+      # O segundo olhou antes de o primeiro guardar o dele.
+      vezes = 0
+      allow_any_instance_of(Crm::Ai::PedidoDaTela).to receive(:atual).and_wrap_original do |original| # rubocop:disable RSpec/AnyInstance
+        vezes += 1
+        vezes == 1 ? nil : original.call
+      end
+
+      expect { expect(perguntar).to eq(primeiro) }.not_to have_enqueued_job(Crm::Ai::InteractiveJob)
+    end
+
+    it 'a fila recusou: a tela sabe, e o toque seguinte gera a resposta' do
+      allow(Crm::Ai::InteractiveJob).to receive(:perform_later).and_raise(ActiveJob::EnqueueError)
+      perguntar
+      expect(response).to have_http_status(:service_unavailable)
+      allow(Crm::Ai::InteractiveJob).to receive(:perform_later).and_call_original
+
+      expect { perguntar }.to have_enqueued_job(Crm::Ai::InteractiveJob)
+      expect(response).to have_http_status(:accepted)
+    end
+
+    it 'o pedido que parou no meio não prende a mensagem: passado o tempo da resposta, sai outro' do
+      maximo = Autonomia::Agents::Copilot.tempo_maximo(nil)
+      primeiro = perguntar
+      parar_no_meio(primeiro, maximo - 5)
+      expect(perguntar).to eq(primeiro)
+
+      Redis::Alfred.expire("#{prefixo}#{primeiro}:claimed", Crm::Ai::InteractiveRequest::TTL.to_i - maximo - 5)
+      segundo = perguntar
+      expect(segundo).to be_present
+      expect(segundo).not_to eq(primeiro)
+
+      # O job do que parou reapareceu: não gera uma resposta que ninguém espera.
+      Crm::Ai::InteractiveJob.perform_now(primeiro)
+      expect(service).not_to have_received(:perform)
+    end
+
+    it 'o que falhou, e a IA que estava fora do ar, dão lugar a outro pedido' do
+      primeiro = perguntar
+      Crm::Ai::InteractiveRequest.finish(primeiro, status: 'failed')
+      segundo = perguntar
+      expect(segundo).not_to eq(primeiro)
+
+      Crm::Ai::InteractiveRequest.finish(segundo, status: 'done', result: { available: false })
+      expect(perguntar).not_to eq(segundo)
     end
 
     it 'não conta a repetição no limite por minuto' do
@@ -143,18 +210,27 @@ RSpec.describe 'Interactive AI requests', type: :request do
       end
     end
 
-    it 'o id em uso por outra pessoa, ou noutra conversa, vira outro pedido' do
-      perguntar
-      outra_pessoa = create(:user, account: account, role: :administrator)
-      expect([nil, pedido_id]).not_to include(perguntar(como: outra_pessoa.create_new_auth_token))
-      expect([nil, pedido_id]).not_to include(perguntar(conversa: create(:conversation, account: account)))
+    it 'sem id, ou com um que não é id, cada envio é um pedido' do
+      [nil, 'qualquer coisa'].each do |id|
+        primeiro = perguntar(id: id)
+        expect(primeiro).to be_present
+        expect(perguntar(id: id)).not_to eq(primeiro)
+      end
     end
 
-    it 'sem id, ou com um que não é id, o servidor sorteia' do
-      [nil, 'qualquer coisa'].each do |id|
-        expect(perguntar(id: id)).to be_present
-        expect(response.parsed_body['id']).not_to eq(id)
+    it 'as outras telas continuam iguais: o id não é lido, e a fila que recusa segue dando erro' do
+      allow(Crm::Ai::PedidoDaTela).to receive(:new).and_call_original
+      primeiro, segundo = Array.new(2) do
+        post url, params: { task: 'summarize', pedido_id: pedido_id }, headers: headers, as: :json
+        response.parsed_body['id']
       end
+      expect(primeiro).to be_present
+      expect(segundo).not_to eq(primeiro)
+      expect(Crm::Ai::PedidoDaTela).not_to have_received(:new)
+
+      allow(Crm::Ai::InteractiveJob).to receive(:perform_later).and_raise(ActiveJob::EnqueueError)
+      post url, params: { task: 'summarize' }, headers: headers, as: :json
+      expect(response).to have_http_status(:internal_server_error)
     end
   end
 

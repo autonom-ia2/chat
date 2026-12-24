@@ -256,10 +256,11 @@ const fetchAgents = async () => {
   }
 };
 
-// #4189 — a ida ou a busca da resposta caiu no caminho. O que o servidor respondeu
-// (`ai_request_failed`, 404, 429) não se perdeu.
+// #4189 — a ida ou a busca da resposta caiu no caminho, ou demorou demais. O que o
+// servidor respondeu (`ai_request_failed`, 404, 429) não se perdeu.
 const sePerdeu = ({ code, response }) =>
-  !code?.startsWith('ai_request_') && (!response || response.status >= 500);
+  code === 'ai_request_timeout' ||
+  (!code?.startsWith('ai_request_') && (!response || response.status >= 500));
 
 // A internet piscou: a tela tenta outra vez sozinha antes de pedir um toque.
 const ESPERA_PARA_REPETIR_MS = 2000;

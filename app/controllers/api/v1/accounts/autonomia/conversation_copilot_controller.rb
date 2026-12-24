@@ -36,27 +36,31 @@ class Api::V1::Accounts::Autonomia::ConversationCopilotController < Api::V1::Acc
   # V2.3 — chat turn against the selected internal/both agent, grounded on its knowledge with the
   # live conversation transcript fed as untrusted context. Best-effort: never 500s.
   def chat
+    return aceitar_pedido(@ja_pedido) if @ja_pedido
+
     defer_interactive_ai('copilot_chat', {
                            conversation_id: @conversation.id, agent_id: params[:agent_id],
                            message: params[:message], history: params.permit(history: [:role, :content])[:history] || [],
                            arquivos: params.permit(arquivos: [])[:arquivos] || []
-                         }, id: pedido_da_tela)
+                         }, tela: pedido_da_tela)
   end
 
   private
 
-  # O id que a tela sorteou para a mensagem. Fora do formato de um id, vale o que o servidor sortear.
+  # A mensagem com o id que a tela sorteou para ela (#4189). Sem id, ou com um fora do formato: um envio comum.
   def pedido_da_tela
-    @pedido_da_tela ||= ActiveRecord::Type.lookup(:uuid, adapter: :postgresql).cast(params[:pedido_id].to_s)
+    @pedido_da_tela ||= ActiveRecord::Type.lookup(:uuid, adapter: :postgresql).cast(params[:pedido_id].to_s)&.then do |id|
+      ::Crm::Ai::PedidoDaTela.new(id, account_user: Current.account_user, operation: 'copilot_chat', conversation_id: @conversation.id,
+                                      integration_token_id: current_integration_token&.id) do
+        ::Autonomia::Agents::Copilot.tempo_maximo(::Autonomia::Agents::Agent.find_by(account: Current.account, id: params[:agent_id]))
+      end
+    end
   end
 
-  # A mensagem repetida traz a resposta que já saiu: não chama a IA, e não conta no limite.
+  # A mensagem repetida recebe o pedido que já existe: não chama a IA, e não conta no limite.
   def limitar_pergunta_nova!
-    limitar_copiloto! unless pedido_da_tela && ::Crm::Ai::InteractiveRequest.same?(
-      pedido_da_tela,
-      { 'account_id' => Current.account.id, 'account_user_id' => Current.account_user.id, 'operation' => 'copilot_chat',
-        'integration_token_id' => current_integration_token&.id, 'inputs' => { conversation_id: @conversation.id } }
-    )
+    @ja_pedido = pedido_da_tela&.atual
+    limitar_copiloto! unless @ja_pedido
   end
 
   def ensure_copilot_enabled
