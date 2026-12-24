@@ -1,22 +1,23 @@
 require 'rails_helper'
 
-# #4189: em quantos segundos a resposta do Copiloto já teria saído. Tem de caber na validade do pedido: depois dela não
-# sobra o que olhar.
+# #4189: em quantos segundos a resposta do Copiloto já teria saído. Contar de menos é dar por morto quem está respondendo.
 RSpec.describe Autonomia::Agents::Copilot do
   let(:agente) { instance_double(Autonomia::Agents::Agent) }
 
-  it 'o agente comum: o relógio das ferramentas, a rodada do fim dele e a ida final' do
-    allow(Autonomia::Agents::Playground).to receive(:rodadas).with(agente).and_return(max_rodadas: 1, max_segundos: nil)
-
-    expect(described_class.tempo_maximo(agente)).to eq(9.minutes.to_i)
-    expect(described_class.tempo_maximo(nil)).to eq(9.minutes.to_i)
+  def com_rodadas(rodadas)
+    allow(Autonomia::Agents::Playground).to receive(:rodadas).with(agente).and_return(rodadas)
+    described_class.tempo_maximo(agente)
   end
 
-  it 'o agente com ajudante leva mais, e ainda cabe na validade do pedido' do
-    allow(Autonomia::Agents::Playground).to receive(:rodadas).with(agente)
-                                                             .and_return(max_segundos: Autonomia::Agents::Ajudantes::PRAZO_DA_RESPOSTA)
+  it 'o agente comum: o relógio das ferramentas e duas idas, cada uma com as novas tentativas; cabe no pedido' do
+    # 180 + 2 × (3 × 180 + 1 + 2)
+    expect(com_rodadas(max_rodadas: 1, max_segundos: nil)).to eq(1266)
+    expect(described_class.tempo_maximo(nil)).to eq(1266)
+    expect(described_class.tempo_maximo(nil)).to be < Crm::Ai::InteractiveRequest::TTL
+  end
 
-    expect(described_class.tempo_maximo(agente)).to eq(21.minutes.to_i)
-    expect(described_class.tempo_maximo(agente)).to be < Crm::Ai::InteractiveRequest::TTL
+  it 'o agente com ajudante: o prazo da resposta dele no lugar do relógio de sempre' do
+    prazo = Autonomia::Agents::Ajudantes::PRAZO_DA_RESPOSTA
+    expect(com_rodadas(max_segundos: prazo)).to eq(1266 - 180 + prazo)
   end
 end

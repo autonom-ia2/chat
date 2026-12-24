@@ -6,14 +6,15 @@ module Autonomia
     # cai no `raw_reply` — o melhor esforço do modelo antes do portão (conteúdo gerado, não é IP).
     # NUNCA expõe instruction/scaffold/prompt; o jbuilder /suggest filtra a fronteira de segurança.
     class Copilot
-      # Quantos segundos a resposta pode levar (#4189), dos prazos do laço de ferramentas do `Crm::Ai::ResponsesClient`: o
-      # relógio das rodadas do agente, mais a rodada que começou no fim dele, mais a ida final, cada uma até
-      # REQUEST_TIMEOUT. No agente comum, 9 min; com ferramenta pronta, 15; com ajudante, 21. Passou disso, o processo
-      # que respondia caiu.
+      # Quantos segundos a resposta pode levar (#4189), dos prazos do `Crm::Ai::ResponsesClient`: o relógio das rodadas do
+      # agente, mais a rodada que começou no fim dele, mais a ida final, cada uma com as novas tentativas dela. No agente
+      # comum, 21 min; com ferramenta pronta, 27; com ajudante, mais do que o pedido vale (30). Passou disso, o processo
+      # que respondia caiu; antes, ele pode estar trabalhando, e um segundo repetiria as ferramentas do primeiro.
       def self.tempo_maximo(agent)
         cliente = Crm::Ai::ResponsesClient
         rodadas = agent ? Playground.rodadas(agent) : {}
-        (rodadas[:max_segundos] || cliente::MAX_SEGUNDOS_DE_FERRAMENTA) + (2 * cliente::REQUEST_TIMEOUT)
+        ida = ((cliente::MAX_RETRIES + 1) * cliente::REQUEST_TIMEOUT) + (1..cliente::MAX_RETRIES).sum
+        (rodadas[:max_segundos] || cliente::MAX_SEGUNDOS_DE_FERRAMENTA) + (2 * ida)
       end
 
       # documents: [{ name:, text: }] dos arquivos que a equipe anexou ao copiloto (#3198), lidos dentro da cerca de
