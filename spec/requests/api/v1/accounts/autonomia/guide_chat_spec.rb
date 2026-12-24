@@ -151,8 +151,24 @@ RSpec.describe 'Guia da Plataforma — pergunta em segundo plano', type: :reques
       expect(response).to have_http_status(:accepted)
       expect(response.parsed_body['junto_de']).to eq(pedido)
       nova = response.parsed_body['id']
-      expect(Autonomia::Guide::Pedido.retirar_juntas(pedido)).to eq([{ 'id' => nova, 'texto' => 'pensei melhor, pare' }])
+      expect(Autonomia::Guide::Pedido.retirar_juntas(pedido))
+        .to eq([{ 'id' => nova, 'texto' => 'pensei melhor, pare', 'onde' => { 'tela' => 'home' } }])
       expect(Autonomia::Guide::Turno.find_by(pedido_id: nova)).to have_attributes(status: 'junto', junto_de: pedido)
+    end
+
+    # #4197 — "mova esses" escrito no meio do trabalho: vai com a tela e a seleção de agora, na forma já conferida.
+    it 'leva a tela e a seleção de quando foi escrita' do
+      pedido, conversa_id = primeira_pergunta
+
+      post rota, params: { message: 'mova esses', junto_de: pedido, conversa_id: conversa_id, route_context: 'crm_kanban_index',
+                           route_params: { accountId: account.id, pipelineId: '3' },
+                           tela: { rota: 'crm_kanban_index', selecionados: { recurso: 'crm/cards', ids: [881, '882', 'x'], total: 2 } } },
+                 headers: admin.create_new_auth_token, as: :json
+
+      expect(Autonomia::Guide::Pedido.retirar_juntas(pedido).first['onde']).to eq(
+        'tela' => 'crm_kanban_index', 'parametros' => { 'pipelineId' => 3 },
+        'contexto_tela' => { 'rota' => 'crm_kanban_index', 'selecionados' => { 'recurso' => 'crm/cards', 'ids' => [881, 882], 'total' => 2 } }
+      )
     end
 
     # #4083 — a foto colada no meio da resposta vai com a mensagem, e volta no balão ao reabrir a conversa.

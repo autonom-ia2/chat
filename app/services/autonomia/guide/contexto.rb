@@ -27,12 +27,14 @@ class Autonomia::Guide::Contexto
   # `turno_id` (#933): o turno onde uma anotação nasce, para o painel dizer de que conversa ela veio.
   # `pedido_id`: o pedido no Redis. Nulo na bateria e nas specs: aí nenhuma mensagem nova chega e nenhuma etapa é anotada.
   # `arquivos`: os que a pergunta já trouxe; numa mensagem do meio, só os outros são novos (`mensagens_novas`).
-  def initialize(account:, user:, account_user: nil, registro: nil, turno_id: nil, pedido_id: nil, arquivos: []) # rubocop:disable Metrics/ParameterLists
+  # `onde`: a tela da pergunta (`OndeEscreveu`); numa mensagem do meio, o Guia só relê a tela que mudou.
+  def initialize(account:, user:, account_user: nil, registro: nil, turno_id: nil, pedido_id: nil, arquivos: [], onde: {}) # rubocop:disable Metrics/ParameterLists
     @account = account
     @registro = registro
     @turno_id = turno_id
     @pedido_id = pedido_id
     @arquivos = Array(arquivos)
+    @onde = ::Autonomia::Guide::OndeEscreveu.de(onde)
     @user = user
     @account_user = account_user || account&.account_users&.find_by(user_id: user&.id)
     @telas = []
@@ -93,14 +95,16 @@ class Autonomia::Guide::Contexto
   # do turno (`ChatJob#encerrar`) decide o destino de cada mensagem lida.
   #
   # #4083 — a foto ou o arquivo que foi junto é lido aqui: a pessoa não espera o fim da resposta para mandar.
-  # -> { textos: [String], na ordem em que ela escreveu; documentos: [{ name:, text: }] }
+  # -> { textos: [String], na ordem em que ela escreveu; telas: a de cada texto, ou nil quando ela não mudou;
+  #      documentos: [{ name:, text: }] }
   def mensagens_novas
-    return { textos: [], documentos: [] } if @pedido_id.blank?
+    return { textos: [], telas: [], documentos: [] } if @pedido_id.blank?
 
     juntas = ::Autonomia::Guide::Pedido.ler_juntas(@pedido_id)
     novos = juntas.flat_map { |junta| Array(junta['arquivos']) }.uniq - @arquivos
     @arquivos += novos
-    { textos: juntas.map { |junta| junta['texto'].to_s }, documentos: ::Autonomia::Guide::Arquivos.new(account: @account).ler(novos) }
+    { textos: juntas.map { |junta| junta['texto'].to_s }, telas: juntas.map { |junta| tela_nova(junta['onde']) },
+      documentos: ::Autonomia::Guide::Arquivos.new(account: @account).ler(novos) }
   end
 
   def administrador?
@@ -291,6 +295,14 @@ class Autonomia::Guide::Contexto
   end
 
   private
+
+  # A tela em que a pessoa escreveu a mensagem do meio, quando não é a que o Guia já conhece.
+  def tela_nova(onde)
+    return if onde.blank? || onde == @onde
+
+    @onde = onde
+    ::Autonomia::Guide::OndeEscreveu.new(contexto: self, onde: onde).bloco('A MENSAGEM A SEGUIR')
+  end
 
   # Ligada ao turno já na abertura: se o processo cair depois, a tela ainda sabe o que foi feito (#4083).
   def abrir_execucao

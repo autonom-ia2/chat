@@ -6,6 +6,7 @@ import LabelsAPI from 'dashboard/api/labels';
 import RelacionamentosAPI from 'dashboard/api/relacionamentos';
 import ContactAPI from 'dashboard/api/contacts';
 import { contextoAtual } from 'dashboard/composables/useContextoDaTela';
+import { relerNasTelas } from 'dashboard/components/autonomia/guide/contaMudou';
 import { FEATURE_FLAGS } from 'dashboard/featureFlags';
 import ListaPage from '../../pages/ListaPage.vue';
 
@@ -564,6 +565,19 @@ describe('ações em grupo: escrevem no servidor e a lista recarrega', () => {
     await w.get(marca('mais-acoes')).trigger('click');
     await w.get('[data-acao="apagar"]').trigger('click');
   };
+
+  it('com gente marcada, o que o Guia mudou espera a pessoa desmarcar (#4084)', async () => {
+    const w = await abrir();
+    await marcarAna(w);
+    relerNasTelas(['contacts/:id']);
+    await flushPromises();
+    expect(leituras()).toEqual([1, 1, 1]);
+    expect(w.find(marca('barra')).exists()).toBe(true);
+
+    await w.get(`${marca('marcar')} input`).setValue(false);
+    await flushPromises();
+    expect(leituras()).toEqual([2, 2, 2]);
+  });
 
   it('apagar: manda os ids, avisa, recarrega lista, contagens e resumo e desmarca quem saiu', async () => {
     RelacionamentosAPI.apagar.mockResolvedValue({
