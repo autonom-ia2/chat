@@ -48,6 +48,13 @@ describe('EtapaPronto', () => {
     expect(wrapper.get('[data-agora]').text()).toBe(
       'Depois de conectar, quem mandar mensagem no WhatsApp da Loja fala com Duda.'
     );
+    expect(
+      montar({ desconectado: true, quando: 'outside_business_hours' })
+        .get('[data-agora]')
+        .text()
+    ).toBe(
+      'Depois de conectar, Duda responde no WhatsApp da Loja só fora do horário de atendimento.'
+    );
   });
 
   it('tells who stopped answering after a swap', () => {

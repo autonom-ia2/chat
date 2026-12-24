@@ -36,6 +36,8 @@ const props = defineProps({
   ajuda: { type: Boolean, default: false },
   // #3776: a faixa de uma linha das partes, no lugar do topo grande da Visão geral.
   enxuto: { type: Boolean, default: false },
+  // #4147: a conexão, logo abaixo, está falando com a pessoa (o QR Code, ou o "Pronto" com os botões).
+  conexaoResponde: { type: Boolean, default: false },
 });
 
 const emit = defineEmits(['resolver', 'aviso']);
@@ -59,14 +61,18 @@ const comProblema = computed(() => {
   return !SO_PELO_AVISO.includes(props.estado) || Boolean(props.aviso);
 });
 
-// O cartão recebe tudo o que o topo recebe, menos o modo da faixa.
+// O cartão recebe tudo o que o topo recebe, menos o que é só do topo.
 const doCartao = computed(() => {
-  const { enxuto, ...resto } = props;
+  const { enxuto, conexaoResponde, ...resto } = props;
   return resto;
 });
 
 // #4147: quem veio do agente para o canal voltar a funcionar volta a ele por aqui; resolvido, é o botão principal.
 const voltaAoAgente = useVoltaDeQuemVeioDoAgente();
+// Os mesmos dois botões estão no "Pronto" da conexão: aqui não se repetem.
+const semAcao = computed(
+  () => Boolean(voltaAoAgente) && props.conexaoResponde && !comProblema.value
+);
 const listaDeCanais = computed(
   () =>
     voltaAoAgente?.rota ?? {
@@ -209,7 +215,7 @@ const conversas = computed(() => ({
             </span>
           </p>
         </template>
-        <template #acao>
+        <template v-if="!semAcao" #acao>
           <router-link
             v-if="voltaAoAgente && !comProblema"
             :to="voltaAoAgente.rota"

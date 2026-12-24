@@ -54,12 +54,13 @@ describe('TopoDoCanal', () => {
   // #4147
   it('takes whoever came from the agent back to it once the channel works', () => {
     guardarVolta({ conta: 1, passo: 'conectar', id: 7, nome: 'Clara' });
-    const naVisaoGeral = estado => {
+    const naVisaoGeral = (estado, conexaoResponde = false) => {
       const tela = shallowMount(TopoDoCanal, {
         props: {
           caixa: { id: 4, name: 'WhatsApp', channel_type: 'Channel::Whatsapp' },
           agora: 0,
           estado,
+          conexaoResponde,
         },
         global: {
           mocks: { $t: chave => chave },
@@ -90,6 +91,8 @@ describe('TopoDoCanal', () => {
       voltar: 'autonomia_agent_panel',
       botao: true,
     });
+    // The "Pronto" card just below already has both buttons.
+    expect(naVisaoGeral('funcionando', true).botao).toBe(false);
     rota.query = {};
     window.sessionStorage.clear();
   });

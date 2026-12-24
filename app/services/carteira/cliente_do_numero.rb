@@ -232,14 +232,11 @@ class Carteira::ClienteDoNumero
   end
 
   # Desde quando o que foi dito é deste número. No WhatsApp por QR Code a corretora troca o telefone da ficha e a conversa segue no
-  # mesmo vínculo, sem a mensagem dizer de que número veio: vale o de há pouco, e nada de antes da última resposta a outro número.
+  # mesmo vínculo, sem a mensagem dizer de que número veio: vale o que veio depois da troca. Sem troca marcada, ela pode ter sido
+  # antes de a marca existir (#4147): vale o de há pouco.
   def desde_quando
     comeco = comeco_da_conversa.in_time_zone('UTC')
-    return comeco if @numero.chave.nil?
-
-    guardada = confirmacao
-    outro_numero = guardada.usada_em if guardada&.documento && guardada.numero != @numero.chave
-    [comeco, DITO_HA_POUCO.ago, outro_numero].compact.max
+    @numero.chave ? [comeco, @numero.desde || DITO_HA_POUCO.ago].max : comeco
   end
 
   # O CPF dos documentos fotografados (CNH, RG, CPF). O que não deu para ler não traz nada, e o agente pede o CPF escrito.

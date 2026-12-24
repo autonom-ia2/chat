@@ -13,5 +13,7 @@ module ContactCarteira
     # Depois de todo before_save: a empresa também muda os atributos ali (ContactCompanyAssociation).
     before_create(if: :will_save_change_to_additional_attributes?) { Carteira::TelefoneDeclarado.preservar(self) }
     before_update(if: :will_save_change_to_additional_attributes?) { Carteira::TelefoneDeclarado.preservar(self) }
+    # #4147: a ficha passou para outro WhatsApp. O que foi dito antes não prova quem é o de agora.
+    before_update(if: :will_save_change_to_custom_attributes?) { Carteira::NumeroDaConversa.marcar_troca(self) }
   end
 end

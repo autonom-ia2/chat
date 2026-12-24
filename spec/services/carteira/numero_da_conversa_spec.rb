@@ -81,20 +81,38 @@ RSpec.describe Carteira::NumeroDaConversa, :aggregate_failures do
     expect(Carteira::Confirmacao.sole.as_json.keys).not_to include('documento', 'numero')
   end
 
-  it 'o CPF que o número de antes disse não serve para o novo, tenha ele sido reconhecido ou não' do
-    endereco!(chat_id: '5511900000031@c.us')
-    disse("Meu CPF é #{cpf}")
-    expect(consultar(cpf: cpf, placa: 'ABC1D23')['situacao']).to eq('seguros')
+  describe 'o CPF que o número de antes da troca disse' do
+    before { endereco!(chat_id: '5511900000031@c.us', jid: '5511900000031@c.us', lid: '123@lid') }
 
-    endereco!(chat_id: '5511900000099@c.us')
-    expect(consultar(placa: 'ABC1D23')).not_to have_key('seguros')
-    expect(consultar(cpf: cpf, placa: 'ABC1D23')).not_to have_key('seguros')
+    def reconhece?
+      [consultar(placa: 'ABC1D23'), consultar(cpf: cpf, placa: 'ABC1D23')].any? { |resposta| resposta.key?('seguros') }
+    end
 
-    Carteira::Confirmacao.delete_all
-    travel_to(2.days.from_now) do
-      expect(consultar(placa: 'ABC1D23')).not_to have_key('seguros')
+    it 'não serve para o novo, no mesmo dia e sem ninguém ter sido reconhecido' do
+      disse("Meu CPF é #{cpf}")
+      endereco!(chat_id: '5511900000099@c.us')
+      expect(reconhece?).to be(false)
 
       disse("Meu CPF é #{cpf}")
+      expect(consultar(placa: 'ABC1D23')['situacao']).to eq('seguros')
+    end
+
+    it 'não serve quando a corretora troca o telefone e o conector grava o endereço depois' do
+      disse("Meu CPF é #{cpf}")
+      contato.update!(phone_number: '+5511900000099', custom_attributes: Waha::TelefoneNovo.custom_attributes(contato, '+5511900000099'))
+      Waha::ContactChatId.store!(contato, '5511900000099@c.us')
+      expect(reconhece?).to be(false)
+    end
+
+    it 'não serve o de dias atrás quando a troca foi antes de ela ficar marcada' do
+      disse("Meu CPF é #{cpf}")
+      travel_to(2.days.from_now) { expect(reconhece?).to be(false) }
+    end
+
+    it 'é o mesmo WhatsApp que passou a mandar pelo código: continua valendo' do
+      disse("Meu CPF é #{cpf}")
+      allow(motor).to receive(:phone_of_lid).and_return({ 'pn' => '5511900000031@c.us' })
+      Waha::ContactChatId.store!(contato, '123@lid')
       expect(consultar(placa: 'ABC1D23')['situacao']).to eq('seguros')
     end
   end

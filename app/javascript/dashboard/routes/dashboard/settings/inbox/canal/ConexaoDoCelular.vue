@@ -3,7 +3,7 @@
 // estão no cartão do topo; aqui fica o que a pessoa faz com o celular na mão: o QR Code ou o código para digitar, com a
 // mesma lógica e os mesmos caminhos da jornada Conectar (ConexaoPorQr), e o "Pronto" com as conversas que faltaram.
 // Em conserto não se resolve com o celular: o topo diz o que acontece, e aqui fica o que fazer enquanto isso.
-import { computed, onBeforeUnmount, ref, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import { useStore } from 'dashboard/composables/store';
 import NextButton from 'dashboard/components-next/button/Button.vue';
@@ -26,7 +26,8 @@ const props = defineProps({
 });
 // `problema`: a conexão está falando (pede o QR Code, o número certo, ou diz "Pronto"). A Visão geral não diz "Está
 // funcionando" junto. `outroNumero`: o celular conectado é de outro número, e o topo diz isso no lugar de "Funcionando".
-const emit = defineEmits(['problema', 'outroNumero']);
+// `mostrar`: a tela desce até aqui, como no "Conectar de novo" do topo.
+const emit = defineEmits(['problema', 'outroNumero', 'mostrar']);
 const store = useStore();
 const router = useRouter();
 // #4147: quem veio do agente só para conectar volta a ele por aqui. As conversas que faltaram ficam embaixo, sem o convite na frente.
@@ -47,6 +48,7 @@ const {
   connectedNumber,
   inboxNumber,
   openConversations,
+  qrDataUrl,
 } = conexao;
 const tela = computed(() => telaDaConexao(conexao));
 // O número como o topo escreve, sem o DDI: (11) 90000-0000. Quem compara os números para pegar o celular certo não vê
@@ -96,6 +98,20 @@ watch(
   agora => emit('outroNumero', agora),
   { immediate: true }
 );
+
+// #4147: quem veio do agente já tocou em "Conectar o WhatsApp": a tela abre aqui, sem pedir o mesmo toque. E desce de novo quando o
+// QR Code chega: o cartão cresce, e um código cortado o celular não lê.
+if (voltaAoAgente)
+  [mostraConexao, qrDataUrl].forEach(chegou =>
+    watch(
+      chegou,
+      async () => {
+        await nextTick();
+        emit('mostrar');
+      },
+      { once: true }
+    )
+  );
 
 // O topo lê o canal da lista; a conexão é ao vivo. Quando os dois discordam (voltou, caiu, outra pessoa conectou antes
 // de a tela abrir), o canal é lido de novo, e o topo se acerta sem recarregar a página. Só este canal: recarregar a
@@ -158,7 +174,7 @@ const titulo = computed(() => TITULOS[tela.value]);
     <div
       v-if="wasOut && !adiou"
       data-conexao="pronto"
-      class="[&:not(:last-child)]:mb-4 flex items-start gap-4 p-5 shadow-sm rounded-2xl bg-n-solid-1 ring-1 ring-inset ring-n-weak dark:ring-n-slate-6"
+      class="[&:not(:last-child)]:mb-4 lg:[&:not(:last-child)]:mb-6 flex items-start gap-4 p-5 shadow-sm rounded-2xl bg-n-solid-1 ring-1 ring-inset ring-n-weak dark:ring-n-slate-6"
     >
       <span
         class="grid shrink-0 rounded-lg size-8 place-items-center bg-n-teal-3 text-n-teal-11"

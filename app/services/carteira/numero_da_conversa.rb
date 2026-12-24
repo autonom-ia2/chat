@@ -11,10 +11,13 @@ class Carteira::NumeroDaConversa
   C_US = '@c.us'.freeze
   LID = Waha::ContactChatId::LID_SUFFIX
   PRAZO = { timeout: 5, max_retries: 0 }.freeze
+  # Em `additional_attributes` da ficha: quando ela passou para outro WhatsApp (época, em segundos).
+  TROCOU_EM = 'carteira_whatsapp_trocou_em'.freeze
 
   # telefone: só os dígitos, ou nil quando o WhatsApp esconde o número. chave: o que prende a confirmação ao número onde o vínculo não
-  # o prende (Carteira::Confirmacao#numero); nil no WhatsApp oficial.
-  attr_reader :telefone, :chave
+  # o prende (Carteira::Confirmacao#numero); nil no WhatsApp oficial. desde: desde quando a ficha é deste número; nil se nunca trocou
+  # (ou se trocou antes de isto existir).
+  attr_reader :telefone, :chave, :desde
 
   class << self
     # Dá para saber de quem é a conversa? Sem perguntar nada ao WhatsApp: decide se a consulta aparece.
@@ -28,11 +31,20 @@ class Carteira::NumeroDaConversa
       return unless pelo_qr_code?(conversation)
 
       endereco = endereco(conversation.contact)
-      numero = new(telefone: telefone(conversation.inbox, endereco), endereco: endereco)
+      numero = new(telefone: telefone(conversation.inbox, endereco), endereco: endereco, desde: trocou_em(conversation.contact))
       numero if ligacao.nil? || numero.de?(quem_ligou(conversation.inbox, ligacao))
     end
 
     def do_vinculo(contact_inbox) = new(telefone: contact_inbox.source_id)
+
+    # No mesmo save da troca: a corretora mudou o telefone (Waha::TelefoneNovo tira o endereço) ou o conector gravou outro. O mesmo
+    # WhatsApp que passa do número para o código dele (`@lid`), ou volta, já estava guardado: não é troca.
+    def marcar_troca(contact)
+      antes = Waha::ContactChatId.todos(contact.custom_attributes_in_database)
+      return if antes.empty? || antes.include?(Waha::ContactChatId.todos(contact.custom_attributes).first)
+
+      contact.additional_attributes = contact.additional_attributes.to_h.merge(TROCOU_EM => Time.current.to_f)
+    end
 
     private
 
@@ -45,9 +57,11 @@ class Carteira::NumeroDaConversa
         ContactInbox.where(contact_id: conversation.contact_id, inbox_id: conversation.inbox_id).one?
     end
 
-    # Na mesma ordem do conector.
-    def endereco(contact)
-      Waha::ContactChatId.values(contact, :chat_id, :jid).first || contact.custom_attributes.to_h[Waha::ContactChatId::LID].presence
+    def endereco(contact) = Waha::ContactChatId.todos(contact.custom_attributes).first
+
+    def trocou_em(contact)
+      epoca = contact.additional_attributes.to_h[TROCOU_EM]
+      Time.zone.at(epoca.to_f) if epoca.present?
     end
 
     def telefone(inbox, endereco) = Waha::Ligacoes::LinhaDoHibrido.telefone(inbox, endereco)
@@ -61,7 +75,8 @@ class Carteira::NumeroDaConversa
     end
   end
 
-  def initialize(telefone:, endereco: nil)
+  def initialize(telefone:, endereco: nil, desde: nil)
+    @desde = desde
     @telefone = telefone.presence
     @endereco = endereco
     @chave = (@telefone || endereco if endereco)

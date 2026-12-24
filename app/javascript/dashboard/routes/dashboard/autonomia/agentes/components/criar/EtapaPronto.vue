@@ -54,9 +54,11 @@ const QUANDO = {
 };
 const agora = computed(() => {
   if (!props.canal) return '';
-  if (props.desconectado) return t(`${NS}.DESCONECTADO`, valores.value);
   const chave = QUANDO[props.quando] || 'AGORA';
-  return t(`${NS}.${chave}`, valores.value);
+  return t(
+    `${NS}.${props.desconectado ? `DESCONECTADO_${chave}` : chave}`,
+    valores.value
+  );
 });
 
 const quemPergunta = computed(() => {
