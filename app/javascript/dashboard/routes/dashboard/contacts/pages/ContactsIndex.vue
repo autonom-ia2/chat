@@ -108,6 +108,7 @@ const bulkDeleteDialogConfirmLabel = computed(() =>
     : t('CONTACTS_BULK_ACTIONS.DELETE_DIALOG.CONFIRM_SINGLE')
 );
 const hasSelection = computed(() => selectedCount.value > 0);
+const isEditingContact = ref(false);
 const activeSegment = computed(() => {
   if (!activeSegmentId.value) return undefined;
   return segments.value.find(view => view.id === Number(activeSegmentId.value));
@@ -367,8 +368,9 @@ const fetchContactsBasedOnContext = async (page, options = {}) => {
 const onPageChange = page =>
   fetchContactsBasedOnContext(page, { clearSelection: false });
 
-// O Guia mudou um contato: a lista se relê com a mesma busca, página e marcados.
-useContaMudou(['contacts', 'actions/contact_merge', 'bulk_actions'], () => {
+// O Guia mudou um contato: a lista se relê com a mesma busca e página. Com um
+// cartão aberto ou contatos marcados, só depois que a pessoa terminar.
+const rereadContacts = () => {
   const search = searchQuery.value;
   if (!search) return onPageChange(pageNumber.value);
   const pages = searchPageNumber.value;
@@ -379,7 +381,12 @@ useContaMudou(['contacts', 'actions/contact_merge', 'bulk_actions'], () => {
     vale: () =>
       searchQuery.value === search && searchPageNumber.value === pages,
   });
-});
+};
+useContaMudou(
+  ['contacts', 'actions/contact_merge', 'bulk_actions'],
+  rereadContacts,
+  () => hasSelection.value || isEditingContact.value
+);
 
 const assignLabels = async labels => {
   if (!labels.length || !selectedContactIds.value.length) {
@@ -626,6 +633,7 @@ onMounted(async () => {
             :contacts="contacts"
             :selected-contact-ids="selectedContactIds"
             @toggle-contact="toggleContactSelection"
+            @editing="isEditingContact = $event"
           />
           <Dialog
             v-if="selectedCount"

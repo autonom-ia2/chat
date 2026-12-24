@@ -464,6 +464,10 @@
     "controller": "api/v1/accounts/autonomia/vigias#show",
     "parametros": []
   },
+  "avisos_da_venda": {
+    "controller": "api/v1/accounts/avisos_da_venda#show",
+    "parametros": []
+  },
   "brand_kit_imports/:id": {
     "controller": "api/v1/accounts/brand_kit_imports#show",
     "parametros": []

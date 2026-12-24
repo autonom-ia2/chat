@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed } from 'vue';
+import { ref, computed, onBeforeUnmount, watch } from 'vue';
 import { useStore, useMapGetter } from 'dashboard/composables/store';
 import { useAlert } from 'dashboard/composables';
 import { useI18n } from 'vue-i18n';
@@ -18,7 +18,7 @@ const props = defineProps({
   },
 });
 
-const emit = defineEmits(['toggleContact']);
+const emit = defineEmits(['toggleContact', 'editing']);
 
 const { t } = useI18n();
 const store = useStore();
@@ -29,6 +29,9 @@ const uiFlags = useMapGetter('contacts/getUIFlags');
 const isUpdating = computed(() => uiFlags.value.isUpdating);
 const expandedCardId = ref(null);
 const hoveredAvatarId = ref(null);
+
+watch(expandedCardId, id => emit('editing', id !== null));
+onBeforeUnmount(() => emit('editing', false));
 
 const selectedIdsSet = computed(() => new Set(props.selectedContactIds || []));
 

@@ -165,13 +165,14 @@ confirma:
       - PATCH dashboard_apps/:id
       - PUT dashboard_apps/:id
   - motivo: >-
-      Vai ao e-mail ou ao número que o pedido diz: transcrição da conversa, teste de campanha e relatório de
-      anúncios por WhatsApp (#3106).
+      Vai ao e-mail ou ao número que o pedido diz: transcrição da conversa, teste de campanha, relatório de
+      anúncios por WhatsApp (#3106) e o aviso de quem quer comprar no Direct (#4010).
     acoes:
       - POST conversations/:id/transcript
       - POST email_campaigns/campaigns/:id/test_send
       - PATCH crm/meta_ads_connection/whatsapp_report
       - POST crm/meta_ads_connection/whatsapp_report/test
+      - PUT avisos_da_venda
   - motivo: >-
       App OAuth do e-mail da conta: quem reconectar a caixa manda o código de autorização ao app configurado
       (#3106).

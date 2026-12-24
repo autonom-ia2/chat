@@ -9,6 +9,8 @@ const props = defineProps({
   agente: { type: Object, required: true },
   empresa: { type: String, default: '' },
   falas: { type: Array, required: true },
+  // O ensaio ainda está vindo.
+  esperando: { type: Boolean, default: false },
   parado: { type: Boolean, default: false },
 });
 
@@ -47,10 +49,11 @@ const { mostradas } = useAparecer(
 const visiveis = computed(() =>
   mensagens.value.slice(0, Math.max(mostradas.value - letras.value, 0))
 );
-const escrevendo = computed(
-  () =>
-    visiveis.value.length > 0 &&
-    mensagens.value[visiveis.value.length]?.doAgente === true
+const escrevendo = computed(() =>
+  mensagens.value.length
+    ? visiveis.value.length > 0 &&
+      mensagens.value[visiveis.value.length]?.doAgente === true
+    : props.esperando
 );
 
 watch(visiveis, async lista => {

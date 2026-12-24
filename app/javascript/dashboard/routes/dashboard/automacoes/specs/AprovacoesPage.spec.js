@@ -1,5 +1,6 @@
 import { flushPromises, mount } from '@vue/test-utils';
 import AprovacoesAPI from 'dashboard/api/autonomia/aprovacoes';
+import { relerNasTelas } from 'dashboard/components/autonomia/guide/contaMudou';
 import AprovacoesPage from '../pages/AprovacoesPage.vue';
 
 // #2931 — "Pedidos de aprovação": os pedidos abertos de quem olha, o do sino
@@ -92,6 +93,27 @@ describe('AprovacoesPage', () => {
       'AUTOMACAO_LIVRE.PASSOS_NOVOS.PEDIDO.APROVADO_POR(Caio)'
     );
     expect(primeiro.find('[data-pedido-aprovar]').exists()).toBe(false);
+  });
+
+  it('o pedido novo que o Guia trouxe não apaga o motivo que a pessoa escrevia (#4084)', async () => {
+    AprovacoesAPI.get
+      .mockResolvedValueOnce({ data: { pedidos: [pedido(1)] } })
+      .mockResolvedValue({ data: { pedidos: [pedido(2), pedido(1)] } });
+    const tela = montar();
+    await flushPromises();
+    await tela.find('[data-pedido-recusar]').trigger('click');
+    await tela.find('textarea').setValue('Fora da tabela');
+
+    relerNasTelas(['autonomia/aprovacoes']);
+    await flushPromises();
+    expect(tela.findAll('[data-pedido-real]')).toHaveLength(2);
+    expect(tela.find('textarea').element.value).toBe('Fora da tabela');
+
+    AprovacoesAPI.get.mockRejectedValue(new Error('fora do ar'));
+    relerNasTelas(['autonomia/aprovacoes']);
+    await flushPromises();
+    expect(tela.find('[data-erro]').exists()).toBe(false);
+    expect(tela.find('textarea').element.value).toBe('Fora da tabela');
   });
 
   it('aprovar manda a resposta e mostra o resultado', async () => {

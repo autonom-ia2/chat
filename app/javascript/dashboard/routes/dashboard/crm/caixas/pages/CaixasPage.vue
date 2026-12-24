@@ -32,7 +32,7 @@ const carregar = async () => {
   }
 };
 
-useContaMudou(['crm/caixas', 'inboxes'], carregar);
+useContaMudou(['crm/caixas', 'inboxes', 'autonomia/inboxes'], carregar);
 onMounted(carregar);
 
 const ligadas = computed(() => caixas.value.filter(c => c.crm_enabled).length);

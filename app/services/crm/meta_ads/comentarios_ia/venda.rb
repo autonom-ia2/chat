@@ -6,7 +6,8 @@
 # - Trechos (e Ditos): preço e link saem na conversa iguais ao texto dela.
 # - Resposta (e Fontes): a resposta do turno, conferida antes de sair. DepoisDaFala: o que só vale com a fala entregue.
 # - Contexto: o que a atendente recebe em cada turno, e QuemRecebe: quem da equipe pode ser avisado.
-# - Avisar (e DirectParadoJob): o sino e o celular da equipe. Retomada: pede o WhatsApp antes de o prazo do Direct acabar.
+# - Avisar (e DirectParadoJob): o sino e o celular da equipe. NoWhatsapp: o WhatsApp que a pessoa deixou.
+# - Retomada: pede o WhatsApp dela antes de o prazo do Direct acabar.
 # - Registrar: o que cada resposta contou da pessoa (Crm::MetaAdsCommentSale).
 module Crm::MetaAds::ComentariosIa::Venda
   # A chave da conta. O nome só é escrito aqui e no config/features.yml.
