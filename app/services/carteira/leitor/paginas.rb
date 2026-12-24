@@ -88,12 +88,13 @@ class Carteira::Leitor::Paginas
     @escolhidas ||= ler
   end
 
-  # A página foi escolhida e vista inteira? A que não tem texto também conta; a que o OCR não conseguiu ler, não.
+  # A página foi escolhida e vista inteira? A que não tem nada escrito também conta; a que o OCR não conseguiu
+  # ler, ou em que achou só um pedaço de texto, não.
   def lida?(numero)
     lida = escolhidas.find { |pagina| pagina.numero == numero }
     return lida.texto.length < MAXIMO_POR_PAGINA if lida
 
-    @indices.include?(numero - 1) && (em_branco?(numero - 1) || !ocr(numero - 1).nil?)
+    @indices.include?(numero - 1) && (em_branco?(numero - 1) || ocr(numero - 1)&.strip == '')
   end
 
   private
