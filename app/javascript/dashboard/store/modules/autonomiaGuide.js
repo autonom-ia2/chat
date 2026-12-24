@@ -494,12 +494,22 @@ const toHistory = () =>
 // Devolve `false` quando o registro não existe mais — troca de conta ou "Nova
 // conversa" durante os segundos da execução. Quem chama precisa saber disso:
 // a ação já rodou no servidor, e sem esse retorno o desfecho sumia em silêncio.
-const marcarAcao = (id, estado, resultado = null) => {
+const marcarAcao = (id, estado, resultado = null, tela = null) => {
   const registro = state.messages.find(m => m.id === id);
   if (!registro) return false;
   registro.acaoEstado = estado;
   registro.acaoResultado = resultado;
+  // #4083 — onde ver se foi feito, quando nem o servidor sabe.
+  registro.acaoTela = tela;
+  registro.acaoConferindo = false;
   return true;
+};
+
+// #4083 — o pedido saiu e ninguém sabe ainda no que deu: a ação segue em
+// `executando`, e quem a mostra (a voz) pode dizer que está conferindo.
+const conferindoAcao = id => {
+  const registro = state.messages.find(m => m.id === id);
+  if (registro) registro.acaoConferindo = true;
 };
 
 // #933 — a pessoa tocou em "Esquecer" no chip: a anotação já saiu do servidor.
@@ -526,6 +536,7 @@ export const useAutonomiaGuideStore = () => ({
   textoDosPedidos,
   perguntaPendente,
   marcarAcao,
+  conferindoAcao,
   esquecerLembranca,
   reset,
   toHistory,
