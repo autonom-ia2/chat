@@ -353,6 +353,22 @@ RSpec.describe Carteira::Coberturas, :aggregate_failures do
                                                    'conferir' => ['limite'])
     end
 
+    it 'a franquia do veículo numa linha só dela vale para a colisão, mesmo com o trecho terminando antes; para duas coberturas, não' do
+      texto = 'Colisão 100% da FIPE Vidros 10 usos Franquia: R$ 3.500,00'
+      pagina = Carteira::Leitor::Paginas::Pagina.new(numero: 2, texto: texto)
+      colisao = { 'nome' => 'Colisão', 'franquia' => 'R$ 3.500,00', 'trecho' => 'Colisão 100% da FIPE' }
+      vidros = { 'nome' => 'Vidros', 'trecho' => 'Vidros 10 usos' }
+      franquia = { 'nome' => 'Franquia', 'franquia' => 'R$ 3.500,00', 'trecho' => 'Franquia: R$ 3.500,00', 'do_veiculo' => true }
+      lidas = lambda do |*linhas|
+        responde(*linhas)
+        described_class::Perguntar.new(account: account, cliente: cliente).call([pagina])['linhas']
+      end
+
+      expect(lidas.call(colisao, vidros, franquia).first).to eq('nome' => 'Colisão', 'contratada' => true, 'franquia' => 'R$ 3.500,00')
+      expect(lidas.call(colisao, vidros.merge('franquia' => 'R$ 3.500,00'), franquia).first(2)).to all(include('conferir' => ['franquia']))
+      expect(lidas.call(colisao, vidros, franquia.merge('franquia' => 'R$ 9.999,00')).first).to include('conferir' => ['franquia'])
+    end
+
     it 'a franquia de outra peça não passa; a única do veículo passa, mesmo depois de outras linhas' do
       conferir = lambda do |*linhas|
         texto = linhas.first['trecho']

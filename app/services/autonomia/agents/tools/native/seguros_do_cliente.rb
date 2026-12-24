@@ -75,7 +75,7 @@ class Autonomia::Agents::Tools::Native::SegurosDoCliente < Autonomia::Agents::To
         { 'name' => 'parcela', 'type' => 'boolean', 'required' => false,
           'description' => 'true quando ele quer saber de parcela, do vencimento dela, de como paga ou de boleto, ou está cobrando essa ' \
                            'resposta. false para o resto.' },
-        { 'name' => 'pdf', 'type' => 'string', 'required' => false, 'enum' => PDFS,
+        { 'name' => 'pdf', 'type' => 'string', 'required' => false, 'enum' => PdfPedido::PDFS,
           'description' => '"mandar" quando ele pede a apólice, o PDF ou o documento do seguro. "mandar_de_novo" só quando ele diz que o ' \
                            'PDF não chegou ou pede outra vez depois de receber. null se ele não pediu.' }
       ]
