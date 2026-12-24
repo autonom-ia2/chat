@@ -216,6 +216,7 @@ defineExpose({
       </template>
       <div v-else class="flex flex-col gap-5 mt-5">
         <SoltarPdf
+          v-if="!pdf.podeTentarDeNovo.value"
           :apoio="tp(tinhaPdf ? 'APOIO_OUTRO' : lePdf ? 'APOIO_LER' : 'APOIO')"
           @arquivo="aoEscolher"
         />
@@ -235,6 +236,16 @@ defineExpose({
           data-carteira="tentar-guardar-pdf"
           :label="t('RELACIONAMENTOS.COMUM.TENTAR_DE_NOVO')"
           @click="guardarLido([])"
+        />
+        <Button
+          v-if="pdf.podeTentarDeNovo.value"
+          link
+          size="lg"
+          type="button"
+          class="self-start -my-2 min-h-11"
+          data-carteira="escolher-outro-pdf"
+          :label="t('RELACIONAMENTOS_CARTEIRA.DE_FORA.OUTRO_ARQUIVO')"
+          @click="pdf.comecar(pdf.seguro.value)"
         />
         <button
           v-if="pdf.naoLido.value"

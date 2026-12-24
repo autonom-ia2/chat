@@ -18,7 +18,8 @@ import CampoDoSeguro from './CampoDoSeguro.vue';
 // lido aparece num resumo, com "Corrigir", e só o obrigatório que ficou em
 // branco abre como campo, antes dele. O que está escrito aqui é o que vai ser
 // guardado. O valor achado sem certeza só entra se a pessoa marcar. "Corrigir"
-// troca o resumo pelos campos; o "Pronto" do rodapé volta ao resumo.
+// troca o resumo pelos campos; o "Pronto" do rodapé volta ao resumo. Enquanto
+// guarda, nada muda aqui: o que vai é o que estava na tela no toque.
 //   seguro: o estado de carteira/useSeguroDeFora.js
 const props = defineProps({
   seguro: { type: Object, required: true },
@@ -51,14 +52,13 @@ const {
   valorCerto,
   comecaCabe,
   corrigindo,
+  guardando,
+  relendo,
 } = props.seguro;
 
 // A corretora que o PDF não trouxe só abre se a pessoa quiser escrever.
 const escrevendoCorretora = ref(false);
-const pediuOResto = ref(false);
-const vendoOResto = computed(
-  () => pediuOResto.value || falta.value.comeca || falta.value.valor
-);
+const vendoOResto = ref(false);
 
 const aberto = nome => corrigindo.value || naoAchou.value.includes(nome);
 const temCampo = computed(() => corrigindo.value || naoAchou.value.length > 0);
@@ -108,7 +108,7 @@ const focar = async nome => {
 const corrigir = () => {
   corrigindo.value = true;
   escrevendoCorretora.value = false;
-  pediuOResto.value = false;
+  vendoOResto.value = false;
   focar('tipo');
 };
 const escreverCorretora = () => {
@@ -116,12 +116,14 @@ const escreverCorretora = () => {
   focar('corretora');
 };
 const verOResto = () => {
-  pediuOResto.value = true;
+  vendoOResto.value = true;
   focar('numero');
 };
 
 defineExpose({
   focarOQueFalta: () => {
+    // Abre o resto e o deixa aberto: a falta some já na primeira tecla.
+    if (falta.value.comeca || falta.value.valor) vendoOResto.value = true;
     const primeiro = CAMPOS.find(nome => falta.value[nome]);
     if (primeiro) focar(primeiro);
   },
@@ -133,6 +135,7 @@ defineExpose({
     <section
       v-if="temCampo"
       data-carteira="de-fora-campos"
+      :inert="guardando !== null"
       class="flex flex-col gap-4"
     >
       <h3
@@ -219,7 +222,7 @@ defineExpose({
           autocomplete="off"
           :maxlength="TEXTO_MAXIMO"
           :model-value="formulario.numero"
-          :rotulo="rotulo('NUMERO')"
+          :rotulo="td('RESUMO.NUMERO')"
           :placeholder="td('SE_SOUBER')"
           @update:model-value="mudar('numero', $event)"
         />
@@ -239,7 +242,7 @@ defineExpose({
           inputmode="decimal"
           autocomplete="off"
           :model-value="formulario.valor"
-          :rotulo="rotulo('VALOR')"
+          :rotulo="td('RESUMO.VALOR')"
           :placeholder="td('SE_SOUBER')"
           :falta="falta.valor ? td('VALOR_ESTRANHO') : ''"
           @update:model-value="mudar('valor', $event)"
@@ -267,7 +270,11 @@ defineExpose({
       />
     </section>
 
-    <section v-if="temResumo" class="flex flex-col gap-2">
+    <section
+      v-if="temResumo"
+      :inert="guardando !== null"
+      class="flex flex-col gap-2"
+    >
       <div class="flex items-center justify-between gap-3">
         <component
           :is="temCampo ? 'h4' : 'h3'"
@@ -279,6 +286,7 @@ defineExpose({
           {{ td('O_QUE_LI') }}
         </component>
         <Button
+          v-if="guardando === null"
           link
           size="lg"
           class="-my-2 min-h-11"
@@ -383,7 +391,7 @@ defineExpose({
     </section>
 
     <Button
-      v-if="!corrigindo"
+      v-if="!corrigindo && (guardando === null || relendo)"
       link
       size="lg"
       class="self-start -my-2 min-h-11"

@@ -51,6 +51,7 @@ export const useAnexarPdf = fonte => {
     rodada += 1;
     seguro.value = alvo;
     erro.value = '';
+    guardando.value = false;
     etapa.value = ETAPAS.SOLTAR;
     leitura.value = null;
     escolhidos.value = [];
@@ -67,14 +68,16 @@ export const useAnexarPdf = fonte => {
   };
 
   const tentar = async pedido => {
+    const minha = rodada;
     guardando.value = true;
     try {
       return await pedido();
     } catch (falha) {
-      erro.value = chaveDaRecusa(codigoDaRecusa(falha), NAO_GUARDOU);
+      if (minha === rodada)
+        erro.value = chaveDaRecusa(codigoDaRecusa(falha), NAO_GUARDOU);
       return null;
     } finally {
-      guardando.value = false;
+      if (minha === rodada) guardando.value = false;
     }
   };
 
@@ -89,10 +92,11 @@ export const useAnexarPdf = fonte => {
   const guardarLido = async usar => {
     erro.value = '';
     podeTentarDeNovo.value = false;
+    const minha = rodada;
     const guardado = await tentar(() =>
       fonte.guardarPdfLido(seguro.value.id, leitura.value.leituraId, usar)
     );
-    if (guardado) return guardado;
+    if (guardado || minha !== rodada) return guardado;
     const expirou = erro.value === chaveDaRecusa(LEITURA_EXPIROU, NAO_GUARDOU);
     if (!expirou && etapa.value === ETAPAS.MUDOU) return null;
     podeTentarDeNovo.value = !expirou;

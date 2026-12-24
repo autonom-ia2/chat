@@ -111,6 +111,29 @@ describe('useAnexarPdf com a leitura', () => {
     expect(pdf.podeTentarDeNovo.value).toBe(false);
   });
 
+  it('a falha de um seguro não aparece na tela de outro', async () => {
+    let falhar;
+    const pdf = comFonte({
+      lerPdf: vi
+        .fn()
+        .mockResolvedValue({ leituraId: 3, outraApolice: false, mudancas: [] }),
+      guardarPdfLido: vi.fn().mockReturnValue(
+        new Promise((_, reject) => {
+          falhar = reject;
+        })
+      ),
+    });
+    const pedido = pdf.ler(ARQUIVO);
+    await Promise.resolve();
+    await Promise.resolve();
+    pdf.comecar({ ...SEGURO, id: 8 });
+    falhar(new Error('rede'));
+
+    expect(await pedido).toBeNull();
+    expect(pdf.erro.value).toBe('');
+    expect(pdf.podeTentarDeNovo.value).toBe(false);
+  });
+
   // #4126 — a leitura demora: o que caiu foi o guardar, não ela.
   it('guardar que cai não lê de novo: a comparação continua, ou Tentar de novo guarda', async () => {
     const comparando = comFonte({

@@ -28,7 +28,7 @@ const COMUM = {
 };
 const GRANDE = {
   campo:
-    'px-3 text-base rounded-xl outline-offset-[-1px] bg-n-solid-1 dark:[color-scheme:dark]',
+    'px-3 scroll-my-4 text-base rounded-xl outline-offset-[-1px] bg-n-solid-1 dark:[color-scheme:dark]',
   certo: 'outline-1 outline-n-slate-7 focus:outline-n-brand',
   falta: 'outline-2 outline-n-ruby-9 focus:outline-n-ruby-9',
 };

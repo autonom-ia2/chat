@@ -84,7 +84,7 @@ describe('useSeguroDeFora', () => {
       corretora: '',
       numero: 'EX-000222',
       comeca: '',
-      valor: '1250,00',
+      valor: '1.250,00',
       bem: '',
     });
     expect(seguro.naoAchou.value).toEqual([]);
@@ -240,9 +240,7 @@ describe('useSeguroDeFora', () => {
 
       expect(await seguro.guardar(false)).toBeNull();
       expect(seguro.precisaLer.value).toBe(true);
-      expect(seguro.erro.value).toBe(
-        'RELACIONAMENTOS_CARTEIRA.DE_FORA.PRECISO_LER_DE_NOVO'
-      );
+      expect(seguro.erro.value).toBe('');
       expect(seguro.passo.value).toBe(PASSOS_DE_FORA.LIDO);
 
       expect(await seguro.lerEGuardar()).toEqual({ id: 70 });
@@ -250,6 +248,56 @@ describe('useSeguroDeFora', () => {
         leituraId: 6,
         querLembrete: false,
       });
+    });
+  });
+
+  it('trocar de PDF enquanto relê não guarda o seguro que ainda não foi conferido', async () => {
+    let terminar;
+    const lerDeFora = vi
+      .fn()
+      .mockResolvedValueOnce(LIDA)
+      .mockReturnValueOnce(
+        new Promise(resolve => {
+          terminar = resolve;
+        })
+      )
+      .mockResolvedValueOnce({ ...LIDA, leituraId: 9 });
+    const guardarDeFora = vi.fn().mockRejectedValue(recusa('leitura_expirou'));
+    const seguro = usar(fonteDeFora({ lerDeFora, guardarDeFora }));
+    await seguro.ler({ anexoId: ANEXO });
+    const pedido = seguro.guardar(true);
+    await flushPromises();
+    expect(seguro.relendo.value).toBe(true);
+
+    seguro.outroArquivo();
+    expect(seguro.guardando.value).toBeNull();
+    await seguro.ler({ anexoId: 32 });
+    terminar({ ...LIDA, leituraId: 6 });
+
+    expect(await pedido).toBeNull();
+    expect(guardarDeFora).toHaveBeenCalledTimes(1);
+    expect(seguro.erro.value).toBe('');
+    expect(seguro.precisaLer.value).toBe(false);
+  });
+
+  it('o que mudar na tela enquanto relê não entra no que é guardado', async () => {
+    const lerDeFora = vi
+      .fn()
+      .mockResolvedValueOnce(LIDA)
+      .mockResolvedValueOnce({ ...LIDA, leituraId: 6 });
+    const guardarDeFora = vi
+      .fn()
+      .mockRejectedValueOnce(recusa('leitura_expirou'))
+      .mockResolvedValueOnce({ id: 70 });
+    const seguro = usar(fonteDeFora({ lerDeFora, guardarDeFora }));
+    await seguro.ler({ anexoId: ANEXO });
+    const pedido = seguro.guardar(true);
+    seguro.mudar('seguradora', 'Seg');
+    await pedido;
+
+    expect(guardarDeFora.mock.calls[1][1]).toMatchObject({
+      leituraId: 6,
+      campos: { seguradora: 'Seguradora Exemplo' },
     });
   });
 
@@ -463,6 +511,65 @@ describe('EntradaDeFora', () => {
         numero: 'EX-9',
         valor: 980,
       });
+    });
+
+    it('o começo que não serve abre o resto, e os campos ficam abertos ao digitar', async () => {
+      const { peca } = await lendo({
+        ...CHEIA,
+        tambem: [
+          {
+            campo: 'comeca',
+            valor: doCampoDeData('2027-04-01'),
+            confira: false,
+          },
+        ],
+      });
+      const campos = () => peca.findAll('input:not([type="file"])');
+      await peca.find(daCarteira('de-fora-corrigir')).trigger('click');
+      await peca.find(daCarteira('de-fora-pronto')).trigger('click');
+      await flushPromises();
+      expect(textoDe(peca, daCarteira('falta'))).toBe(
+        'O começo não pode ser depois do fim.'
+      );
+      expect(document.activeElement).toBe(campos()[4].element);
+
+      await campos()[4].setValue('2026-03-10');
+      expect(campos()).toHaveLength(7);
+    });
+
+    it('enquanto relê o PDF nada se corrige, e a leitura perdida vira um passo só', async () => {
+      let falhar;
+      const lerDeFora = vi
+        .fn()
+        .mockResolvedValueOnce(CHEIA)
+        .mockReturnValueOnce(
+          new Promise((_, reject) => {
+            falhar = reject;
+          })
+        );
+      const peca = montar(
+        fonteDeFora({
+          lerDeFora,
+          guardarDeFora: vi.fn().mockRejectedValue(recusa('leitura_expirou')),
+        })
+      );
+      const existe = marca => peca.find(daCarteira(marca)).exists();
+      await peca.find(daCarteira('entrada-de-fora')).trigger('click');
+      await flushPromises();
+      await peca.find(daCarteira('de-fora-arquivo')).trigger('click');
+      await flushPromises();
+      await peca.find(daCarteira('guardar-com-lembrete')).trigger('click');
+      await flushPromises();
+
+      expect(peca.text()).toContain('Lendo o PDF de novo. Já guardo.');
+      expect(existe('de-fora-corrigir')).toBe(false);
+      expect(existe('de-fora-outro-arquivo')).toBe(true);
+
+      falhar(new Error('rede'));
+      await flushPromises();
+      expect(peca.text()).toContain('Depois eu guardo com o lembrete.');
+      expect(existe('de-fora-reler')).toBe(true);
+      expect(existe('guardar-com-lembrete')).toBe(false);
     });
 
     it('sem a data não guarda: diz o que falta e leva o foco ao campo', async () => {

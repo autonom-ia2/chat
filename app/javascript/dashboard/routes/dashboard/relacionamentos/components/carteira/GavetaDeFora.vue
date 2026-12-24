@@ -295,6 +295,7 @@ const guardar = async pedido => {
         :guardando="seguro.guardando.value"
         :relendo="seguro.relendo.value"
         :precisa-ler="seguro.precisaLer.value"
+        :ultima-resposta="seguro.ultimaResposta.value"
         @responder="guardar(seguro.guardar($event))"
         @ler-de-novo="guardar(seguro.lerEGuardar())"
       />

@@ -19,7 +19,6 @@ import {
   doCampoDeData,
   paraCampoDeData,
   valorDigitado,
-  valorParaCampo,
 } from './formatosDoSeguro';
 import { NAO_ACHEI, SEM_ACESSO } from '../ficha/falhas';
 import {
@@ -40,7 +39,6 @@ export const PASSOS_DE_FORA = {
 
 const NAO_LEU = 'RELACIONAMENTOS_CARTEIRA.DE_FORA.NAO_LEU';
 const NAO_GUARDOU = 'RELACIONAMENTOS_CARTEIRA.DE_FORA.NAO_GUARDOU';
-const LER_DE_NOVO = 'RELACIONAMENTOS_CARTEIRA.DE_FORA.PRECISO_LER_DE_NOVO';
 const NAO_E_APOLICE = 'nao_e_apolice';
 const LEITURA_EXPIROU = 'leitura_expirou';
 const TEXTO_LONGO = 'texto_longo';
@@ -82,6 +80,11 @@ const SEM_FALTA = {
 };
 // O tamanho que o servidor guarda.
 export const TEXTO_MAXIMO = 255;
+// "2.250,90": como no resumo, e como `valorDigitado` lê (vírgula é o decimal).
+const valorParaCampo = valor =>
+  Number.isFinite(valor)
+    ? new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2 }).format(valor)
+    : '';
 const PARA_CAMPO = {
   termina: paraCampoDeData,
   comeca: paraCampoDeData,
@@ -116,7 +119,7 @@ export const useSeguroDeFora = ({ fonte, pessoaId }) => {
   const relendo = ref(false);
   // A leitura saiu e não deu para refazer: só resta pedir para ler de novo.
   const precisaLer = ref(false);
-  let ultimaResposta = null;
+  const ultimaResposta = ref(null);
   // De quem é a leitura que está na tela.
   let dona = null;
   let rodada = 0;
@@ -129,6 +132,7 @@ export const useSeguroDeFora = ({ fonte, pessoaId }) => {
     corrigindo.value = false;
     falta.value = { ...SEM_FALTA };
     valorCerto.value = false;
+    guardando.value = null;
     relendo.value = false;
     precisaLer.value = false;
   };
@@ -221,14 +225,20 @@ export const useSeguroDeFora = ({ fonte, pessoaId }) => {
     }
   };
 
-  // A leitura saiu do servidor: lê o mesmo PDF de novo e fica com o que está na tela.
-  const reler = async () => {
+  // A leitura saiu do servidor: lê o mesmo PDF de novo e fica com o que está na
+  // tela. Devolve a leitura nova, ou null quando a tela já é de outra.
+  const reler = async pessoa => {
     const minha = rodada;
-    erro.value = '';
     relendo.value = true;
     try {
-      const lida = await fonte.lerDeFora(dona, ultimaOrigem.value);
-      if (minha === rodada) leituraId.value = lida.leituraId;
+      const lida = await fonte.lerDeFora(pessoa, ultimaOrigem.value);
+      if (minha !== rodada) return null;
+      leituraId.value = lida.leituraId;
+      precisaLer.value = false;
+      return lida.leituraId;
+    } catch (falha) {
+      if (minha === rodada) precisaLer.value = true;
+      throw falha;
     } finally {
       if (minha === rodada) relendo.value = false;
     }
@@ -294,30 +304,32 @@ export const useSeguroDeFora = ({ fonte, pessoaId }) => {
     };
   };
 
-  const mandar = async querLembrete => {
+  const mandar = async (pessoa, dados) => {
+    try {
+      return await fonte.guardarDeFora(pessoa, dados);
+    } catch (falha) {
+      if (RESPONDEU.includes(falha?.name)) throw falha;
+      await esperar();
+      return fonte.guardarDeFora(pessoa, dados);
+    }
+  };
+
+  // A pessoa e os dados são os do toque: o que mudar na tela depois não entra.
+  const mandarOuReler = async querLembrete => {
+    const pessoa = dona;
     const dados = {
       leituraId: leituraId.value,
       querLembrete,
       campos: camposParaGuardar(),
     };
+    const minha = rodada;
     try {
-      return await fonte.guardarDeFora(dona, dados);
-    } catch (falha) {
-      if (RESPONDEU.includes(falha?.name)) throw falha;
-      await esperar();
-      return fonte.guardarDeFora(dona, dados);
-    }
-  };
-
-  const mandarOuReler = async querLembrete => {
-    try {
-      return await mandar(querLembrete);
+      return await mandar(pessoa, dados);
     } catch (falha) {
       if (codigoDaRecusa(falha) !== LEITURA_EXPIROU) throw falha;
-      precisaLer.value = true;
-      await reler();
-      precisaLer.value = false;
-      return mandar(querLembrete);
+      if (minha !== rodada) return null;
+      const nova = await reler(pessoa);
+      return nova && mandar(pessoa, { ...dados, leituraId: nova });
     }
   };
 
@@ -329,7 +341,7 @@ export const useSeguroDeFora = ({ fonte, pessoaId }) => {
     erro.value = '';
     if (!conferir()) return null;
     guardando.value = querLembrete;
-    ultimaResposta = querLembrete;
+    ultimaResposta.value = querLembrete;
     const minha = rodada;
     try {
       const guardado = await mandarOuReler(querLembrete);
@@ -339,16 +351,16 @@ export const useSeguroDeFora = ({ fonte, pessoaId }) => {
     } catch (falha) {
       if (minha === rodada)
         erro.value = precisaLer.value
-          ? LER_DE_NOVO
+          ? ''
           : fraseDaRecusa(codigoDaRecusa(falha), NAO_GUARDOU);
       return null;
     } finally {
-      guardando.value = null;
+      if (minha === rodada) guardando.value = null;
     }
   };
 
   // "Ler de novo": lê o mesmo PDF e guarda com a resposta que já foi dada.
-  const lerEGuardar = () => guardar(ultimaResposta);
+  const lerEGuardar = () => guardar(ultimaResposta.value);
 
   return {
     passo,
@@ -364,6 +376,7 @@ export const useSeguroDeFora = ({ fonte, pessoaId }) => {
     guardando,
     relendo,
     precisaLer,
+    ultimaResposta,
     podeTentarDeNovo: computed(() => Boolean(erro.value && ultimaOrigem.value)),
     abrir,
     ler,
