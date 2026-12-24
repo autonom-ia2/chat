@@ -7,8 +7,8 @@ require 'rails_helper'
 RSpec.describe 'Guia: a parte fixa do pedido' do
   let(:url) { 'https://api.openai.com/v1/responses' }
   let(:conta) { create(:account, name: 'Oficina do Zé') }
-  let(:ana) { create(:user, account: conta, role: :administrator, name: 'Ana') }
-  let(:bruno) { create(:user, account: conta, role: :agent, name: 'Bruno') }
+  let(:iracema) { create(:user, account: conta, role: :administrator, name: 'Iracema') }
+  let(:ubiratan) { create(:user, account: conta, role: :agent, name: 'Ubiratan') }
   let(:corpos) { [] }
 
   before do
@@ -34,9 +34,11 @@ RSpec.describe 'Guia: a parte fixa do pedido' do
     end
   end
 
+  # O pedido desta pergunta: se ela não saiu, nil, e não o da pergunta de antes.
   def perguntar(user, fala, hora:, account: conta, **)
+    ja_enviados = corpos.size
     travel_to(Time.zone.parse(hora)) { Autonomia::Guide::Chat.new(account: account, user: user, message: fala, **).perform }
-    corpos.last
+    corpos.drop(ja_enviados).last
   end
 
   # O corpo sem a conversa, e a instrução com a lista de leituras: tudo o que vem antes da primeira marca de cache.
@@ -45,41 +47,41 @@ RSpec.describe 'Guia: a parte fixa do pedido' do
     JSON.generate([corpo.except('input', 'prompt_cache_key'), instrucao, dados['role'], dados['content'].first])
   end
 
-  def tela_da_ana
+  def tela_da_iracema
     { 'rota' => 'inbox_dashboard', 'aberto' => [{ 'recurso' => 'contacts', 'id' => conta.contacts.create!(name: 'Carla').id }] }
   end
 
-  def anotar(texto, dono) = Autonomia::Guide::Memoria.create!(account: conta, user: dono, autor_id: ana.id, texto: texto)
+  def anotar(texto, dono) = Autonomia::Guide::Memoria.create!(account: conta, user: dono, autor_id: iracema.id, texto: texto)
 
   def duas_pessoas_perguntam
-    anotar('Fala curto comigo', ana)
+    anotar('Fala curto comigo', iracema)
     historico = [{ role: 'user', content: 'oi' }, { role: 'assistant', content: 'Olá!' }]
-    [perguntar(ana, 'cria a etiqueta vip', hora: '2026-12-24 09:00', route_context: 'inbox_dashboard', tela: tela_da_ana, history: historico),
-     perguntar(bruno, 'quantas caixas eu tenho?', hora: '2027-03-02 18:47', route_context: 'home')]
+    [perguntar(iracema, 'cria a etiqueta vip', hora: '2026-12-24 09:00', route_context: 'inbox_dashboard', tela: tela_da_iracema, history: historico),
+     perguntar(ubiratan, 'quantas caixas eu tenho?', hora: '2027-03-02 18:47', route_context: 'home')]
   end
 
   it 'é a mesma, byte a byte, com outra pessoa, hora, tela, conversa e pergunta', :aggregate_failures do
-    da_ana, do_bruno = duas_pessoas_perguntam
+    da_iracema, do_ubiratan = duas_pessoas_perguntam
 
-    expect(parte_fixa(do_bruno).b).to eq(parte_fixa(da_ana).b)
-    expect(do_bruno['prompt_cache_key']).to eq(da_ana['prompt_cache_key'])
-    expect(da_ana['tools'].size).to be >= Autonomia::Guide::Seed::FERRAMENTAS.size
-    expect(parte_fixa(da_ana)).not_to include('Ana', 'Oficina do Zé', '2026', 'Carla', 'etiqueta vip', 'Fala curto')
+    expect(parte_fixa(do_ubiratan).b).to eq(parte_fixa(da_iracema).b)
+    expect(do_ubiratan['prompt_cache_key']).to eq(da_iracema['prompt_cache_key'])
+    expect(da_iracema['tools'].size).to be >= Autonomia::Guide::Seed::FERRAMENTAS.size
+    expect(parte_fixa(da_iracema)).not_to include('Iracema', 'Oficina do Zé', '2026', 'Carla', 'etiqueta vip', 'Fala curto')
   end
 
   it 'em outra conta também é a mesma: só a chave de cache muda', :aggregate_failures do
     outra = create(:account)
-    da_ana = perguntar(ana, 'oi', hora: '2026-12-24 09:00')
+    da_iracema = perguntar(iracema, 'oi', hora: '2026-12-24 09:00')
     da_outra = perguntar(create(:user, account: outra, role: :administrator), 'oi', hora: '2026-12-24 09:00', account: outra)
 
-    expect(parte_fixa(da_outra).b).to eq(parte_fixa(da_ana).b)
-    expect(da_outra['prompt_cache_key']).not_to eq(da_ana['prompt_cache_key'])
+    expect(parte_fixa(da_outra).b).to eq(parte_fixa(da_iracema).b)
+    expect(da_outra['prompt_cache_key']).not_to eq(da_iracema['prompt_cache_key'])
   end
 
   it 'as anotações vêm depois da lista, na parte delas, e só essa parte muda com quem pergunta', :aggregate_failures do
     anotar('Cliente grande é VIP', nil)
-    da_ana, do_bruno = duas_pessoas_perguntam
-    partes = [da_ana, do_bruno].map { |corpo| corpo['input'].second['content'] }
+    da_iracema, do_ubiratan = duas_pessoas_perguntam
+    partes = [da_iracema, do_ubiratan].map { |corpo| corpo['input'].second['content'] }
 
     expect(partes.map { |parte| parte.pluck('prompt_cache_breakpoint') }).to all(eq([{ 'mode' => 'explicit' }] * 2))
     expect(partes.first.second['text']).to include('Cliente grande é VIP', 'Fala curto comigo')
