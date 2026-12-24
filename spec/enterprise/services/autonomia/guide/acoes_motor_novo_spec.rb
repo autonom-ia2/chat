@@ -303,6 +303,21 @@ RSpec.describe Autonomia::Guide::Acoes do
         expect(conflito).to include('ligada' => true, 'nome' => 'Lembrete da casa')
       end
 
+      it 'a memória do Guia também deixa de dizer que faltou uma parte', :aggregate_failures do
+        execucao.registrar_passo(acao: 'PATCH autonomia/automacoes/:id', frase: 'Ajustar o bloco', feito: true)
+        conversa = Autonomia::Guide::Conversa.create!(account: account, user: admin, titulo: 'blocos')
+        Autonomia::Guide::Turno.abrir(conversa: conversa, pedido_id: SecureRandom.uuid, pergunta: 'ajusta o bloco', tela: nil)
+                               .update!(execucao: execucao)
+        feitos = -> { Autonomia::Guide::Memorias::Feitos.new(account: account, user: admin).bloco }
+        outro_bloco.reload.salvar_versao!(receita: outra_receita, autor: admin)
+        desfazer
+        expect(feitos.call).to include('voltou só uma parte')
+
+        automacao.reload.assumir_e_religar!(admin, versao_id: automacao.versao_ativa_id)
+
+        expect(feitos.call).to include('Ajustar o bloco (feito; depois, desfeito)')
+      end
+
       it 'quem salvou a automação no instante do desfazer ganha' do
         expect(automacao.reload.religar_como_antes!(1.minute.ago) { true }).to be(false)
       end

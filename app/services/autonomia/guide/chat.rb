@@ -7,20 +7,25 @@ module Autonomia
     # Nada é EXECUTADO aqui: esta classe monta a proposta; quem executa é o controller, e só depois
     # da confirmação na tela.
     class Chat
+      include Desfechos
+
       # `navigation`/`artigo` (singular) ficam pelo blue/green do deploy (#636): um pedido aberto
       # antes do deploy e lido depois — ou o contrário — não pode cair num campo que sumiu. São
       # sempre o PRIMEIRO item de `navigations`/`artigos`. O front novo lê as listas.
       # `graficos` (#3158): os gráficos que a `relatorio_de_atendimento` montou, com os números da ferramenta.
       # `revisao` (#3158, B8b): a revisão de conversas começada no turno; vai também na retida, porque gasta.
+      # `do_servidor` (#4082): o texto conta o que foi feito, porque o modelo não escreveu a resposta (`RespostaDoFeito`).
       Result = Struct.new(:text, :navigation, :navigations, :grounded, :confidence, :available, :escalate,
-                          :acao, :retido, :artigo, :artigos, :execucao, :lembrancas, :tarefa, :graficos, :revisao, keyword_init: true)
+                          :acao, :retido, :artigo, :artigos, :execucao, :lembrancas, :tarefa, :graficos, :revisao, :do_servidor,
+                          keyword_init: true)
 
       # Quantas mensagens da conversa seguem junto. Eram 12 — seis idas e voltas,
       # curto demais para quem está configurando a conta e vai perguntando uma
       # coisa atrás da outra: o Guia perdia o fio no meio do assunto. A pedido do
       # Rodrigo, 20. É teto de mensagens, não de caracteres; cada uma ainda entra
       # inteira no contexto, então subir muito acima disto custa token em toda
-      # pergunta.
+      # pergunta. Quem corta é `Conversa#historico`, que não conta os avisos do Guia,
+      # e o controller, na lista que a tela antiga manda.
       MAX_HISTORY = 20
       NAV_MIN_CONFIDENCE = 0.45
 
@@ -35,6 +40,9 @@ module Autonomia
       # Se alguém voltar a chamar isto de dentro de uma requisição, este número
       # tem que cair para 1 — senão o Guia volta a morrer em pergunta aberta.
       MAX_RODADAS = 10
+
+      # O modelo devolveu a resposta no formato certo, com o texto em branco.
+      SEM_TEXTO = 'sem_texto'.freeze
 
       # A etiqueta do custo do Guia na Gestão IA (#861), no grupo "Guia da Plataforma".
       FEATURE = 'guia'.freeze
@@ -65,10 +73,15 @@ module Autonomia
       def perform
         return unavailable if @message.strip.blank?
 
-        # AUTO-ON async: o Guia nasce sozinho em conta elegível, mas a preparação da KB roda em job.
-        # A rota de chat nunca gera embeddings no request do usuário, evitando rack-timeout.
-        agent = medir(:agente) { ::Autonomia::Guide::Seed.ready_agent_for(@account) }
-        return (::Autonomia::Guide::Seed.ensure_async_for(@account) ? preparing : unavailable) if agent.nil?
+        @registro&.acesso = ::Autonomia::Guide::AcessoDoTurno.new(@account_user).marca
+
+        # O Guia nasce sozinho em conta elegível. Na primeira pergunta o manual é preparado aqui mesmo, em segundos: esta
+        # classe roda num job, e a pessoa recebe a resposta em vez de um "tente de novo".
+        agent = medir(:agente) { ::Autonomia::Guide::Seed.ready_agent_for(@account) || preparar_agora }
+        return sem_agente if agent.nil?
+
+        # V2 (#4082): a reescrita da busca começa já e corre enquanto o resto do preparo anda.
+        reescrita = ::Autonomia::Guide::ReescritaAdiantada.new(agent: agent, mensagem: @message, historico: sanitized_history, registro: @registro)
 
         # V3: se o melhor fluxo recuperado é de diagnóstico (campo `diagnostic:`), lê o ESTADO REAL da
         # conta (read-only) e injeta como contexto — o Answerer explica com base no estado, não inventa.
@@ -78,16 +91,16 @@ module Autonomia
         memorias = montar_memorias(diagnostics)
         motor = ::Autonomia::Agents::Answerer.new(
           agent: agent, query: memorias.fala, memoria: memorias.blocos, history: sanitized_history,
-          # A busca é pela pergunta como a pessoa escreveu e por ela reescrita com o assunto da conversa
-          # (#3590, "e o retrovisor?").
-          retrieval_query: medir(:reescrita) { ::Autonomia::Agents::RetrievalQuery.new(agent: agent, query: @message, history: sanitized_history).call },
+          # A busca (`retrieval_query`) é pela pergunta como a pessoa escreveu e por ela reescrita com o assunto da
+          # conversa (#3590, "e o retrovisor?"). Vem depois dos anexos: a espera por ela é a última do preparo.
           # Os fluxos da tela em que a pessoa está entram sempre: a busca pelo texto do pedido pode
           # não trazê-los (pedido longo, cheio de palavras de outro assunto).
           fixos: ::Autonomia::Guide::FluxosDaTela.para(agent, @route_context),
           # #857 — o Guia pesquisa na internet quando precisa, por decisão dele, e lê os
           # arquivos que a pessoa anexou na conversa. O que vem de fora é dado, nunca ordem.
           allow_web_search: true,
-          documents: medir(:anexos) { ::Autonomia::Guide::Arquivos.new(account: @account).ler(@arquivos) },
+          documents: medir(:anexos) { ::Autonomia::Guide::Arquivos.new(account: @account).ler(@arquivos) } + memorias.documentos,
+          retrieval_query: medir(:reescrita) { reescrita.perguntas }, vetores: vetores,
           # #568 — QUEM está perguntando. É com a permissão dela que as ferramentas
           # leem a conta e preparam a mudança; não existe permissão "do agente".
           operador: contexto,
@@ -118,7 +131,13 @@ module Autonomia
         # foi retido: a mudança já aconteceu, e a pessoa precisa ver e poder desfazer.
         execucao = contexto.execucao&.resumo
         registrar_decisoes(result, diagnostics, text)
+        veio_sem_texto(result.error || SEM_TEXTO) if text.blank?
         navs = navegacoes(result)
+        falha = explicar(result.error, execucao: execucao, acao: acao) if text.blank?
+        return falha if falha
+
+        feito = pelo_feito(execucao, acao: acao, navs: navs) if text.blank?
+        return feito if feito
         return retido(execucao, acao: acao, navs: navs) if text.blank?
 
         # #3158 — a conferência de números só registra; a resposta não muda.
@@ -134,10 +153,44 @@ module Autonomia
         # O erro pode vir depois de o Guia já ter mexido na conta: o que ele fez vai junto, para a tela
         # mostrar e poder desfazer — e para não oferecer "Tentar de novo", que faria tudo outra vez.
         feita = @contexto&.execucao
-        unavailable(feita&.passos.present? ? feita.resumo : nil)
+        execucao = feita.resumo if feita&.passos.present?
+        veio_sem_texto(e.class.name)
+        pelo_feito(execucao, acao: @contexto&.proposta, navs: @contexto&.telas.to_a) || unavailable(execucao)
       end
 
       private
+
+      # O manual ainda não existe nesta conta. Se não der agora, o `EnsureJob` continua tentando.
+      def preparar_agora
+        ::Autonomia::Guide::Seed.preparar!(@account)
+      rescue StandardError => e
+        Rails.logger.warn("[autonomia][guide][chat] preparo account=#{@account&.id} #{e.class}")
+        @falha_do_preparo = ::Autonomia::Guide::MotivoDaIa.do_preparo(e, @account)
+        @preparando = @falha_do_preparo.nil? && ::Autonomia::Guide::Seed.ensure_async_for(@account)
+        nil
+      end
+
+      def sem_agente
+        return preparing if @preparando
+
+        explicar(@falha_do_preparo || ::Autonomia::Guide::MotivoDaIa.sem_chave(@account)) || unavailable
+      end
+
+      # Sem crédito, chave recusada ou conta sem chave (#4082, termo 1.6): o Guia diz o motivo e leva a quem resolve. O que
+      # ele já fez no turno vai junto. Nil quando a falha não é dessas.
+      def explicar(motivo, execucao: nil, acao: nil)
+        resposta = ::Autonomia::Guide::MotivoDaIa.resposta(motivo, account: @account, account_user: @account_user)
+        return if resposta.nil?
+
+        @registro&.sem_resposta(motivo)
+        navs = [resposta[:navigation]].compact
+        Result.new(text: resposta[:text], navigation: navs.first, navigations: navs, grounded: false, confidence: nil,
+                   available: true, escalate: false, execucao: execucao, acao: acao,
+                   graficos: @contexto&.graficos.presence, revisao: @contexto&.revisao)
+      end
+
+      # O vetor da mensagem, pago uma vez: serve ao diagnóstico e à resposta.
+      def vetores = @vetores ||= ::Autonomia::Agents::VetoresDoTurno.new
 
       # #4082 — o tempo da etapa vai para o registro do pedido. Sem registro (bateria, specs), só roda o bloco.
       def medir(etapa, &) = @registro ? @registro.medir(etapa, &) : yield
@@ -168,7 +221,7 @@ module Autonomia
         # Best-effort: se o retrieval falhar por INFRA (#14, RetrievalError), apenas pula o diagnóstico
         # (não derruba a Guia) — o Answerer abaixo trata a mesma falha no caminho gateado (handoff seguro).
         tops = begin
-          ::Autonomia::Agents::Retriever.new(agent: agent).retrieve(@message, top_k: 3)
+          ::Autonomia::Agents::Retriever.new(agent: agent, vetores: vetores).retrieve(@message, top_k: 3)
         rescue ::Autonomia::Agents::Retriever::RetrievalError
           []
         end
@@ -201,13 +254,14 @@ module Autonomia
         @registro.decidir(
           fluxos: Array(result.used_knowledge), check: diagnostics&.dig(:check), confianca: result.confidence,
           grounded: result.answered_from_knowledge == true, escalate: result.handoff.to_h[:should] == true,
-          retido: text.blank?, resposta_retida: result.raw_reply, telas: contexto.telas, artigos: contexto.artigos,
+          retido: text.blank? && ::Autonomia::Guide::MotivoDaIa::TODOS.exclude?(result.error),
+          resposta_retida: result.raw_reply, telas: contexto.telas, artigos: contexto.artigos,
           execution_id: contexto.execucao&.id
         )
       end
 
       def sanitized_history
-        @history.last(MAX_HISTORY).filter_map do |h|
+        @history.filter_map do |h|
           role = h[:role].to_s
           content = h[:content].to_s.strip
           next if content.blank? || !%w[user assistant].include?(role)
@@ -268,30 +322,6 @@ module Autonomia
 
         # Fatia por posição, não por separador: valor que contenha ':' sobrevive.
         linha[prefixo.length..].to_s.delete('`').strip.presence
-      end
-
-      def unavailable(execucao = nil)
-        Result.new(text: nil, navigation: nil, grounded: false, confidence: nil,
-                   available: false, escalate: false, execucao: execucao, graficos: nil, revisao: @contexto&.revisao)
-      end
-
-      # O Guia está no ar, mas o modelo não devolveu resposta (o portão não retém mais
-      # resposta do Guia, #914). A tela pede para perguntar de novo — sem oferecer
-      # suporte e sem dizer que o produto caiu.
-      # A ação proposta e as telas escolhidas vêm junto: o cartão da ação traz a própria frase do que vai acontecer,
-      # e o botão de tela leva aonde o Guia escolheu. Sem eles a pessoa perguntava de novo, e o Guia relia tudo.
-      # Os gráficos também (#3158): os números vieram da ferramenta, não do modelo.
-      def retido(execucao = nil, acao: nil, navs: [])
-        Result.new(text: nil, navigation: navs.first, navigations: navs, grounded: false, confidence: nil,
-                   available: true, escalate: false, retido: true, execucao: execucao, acao: acao,
-                   graficos: contexto.graficos.presence, revisao: contexto.revisao)
-      end
-
-      def preparing
-        Result.new(
-          text: 'Estou preparando o Guia da Plataforma para esta conta. Tente novamente em alguns instantes.',
-          navigation: nil, grounded: false, confidence: nil, available: true, escalate: false, graficos: nil
-        )
       end
     end
   end

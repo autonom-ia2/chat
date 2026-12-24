@@ -9,6 +9,7 @@ import AgenteBotao from '../AgenteBotao.vue';
 import AgenteErro from '../AgenteErro.vue';
 import AgenteGaveta from '../AgenteGaveta.vue';
 import OndeQuandoEscolha from '../OndeQuandoEscolha.vue';
+import AvisoCanalSemSeguro from '../seguro/AvisoCanalSemSeguro.vue';
 
 // #1181 PR2 (protótipo T05) — a folha "Onde e quando {nome} atende": onde (caixas da L2, com a
 // troca de quem já está numa caixa) e quando (config.response_window; padrão Sempre). Uma ação
@@ -25,6 +26,8 @@ const props = defineProps({
   comecando: { type: Boolean, default: false },
   // { motivo, troca? } do useComecarAAtender, ou null.
   erro: { type: Object, default: null },
+  // #4066: a opção de responder sobre o seguro do cliente (useSeguroDoCliente), ou null.
+  seguro: { type: Object, default: null },
 });
 
 const emit = defineEmits(['fechar', 'comecar']);
@@ -133,7 +136,16 @@ const aoAgirNoErro = () => {
         :nome="nome"
         :horarios="horarios"
         :sem-leitura="semLeitura"
-      />
+      >
+        <template #depoisDeOnde>
+          <AvisoCanalSemSeguro
+            :nome="nome"
+            :seguro="seguro"
+            :canais="canais"
+            :onde="onde"
+          />
+        </template>
+      </OndeQuandoEscolha>
       <p v-if="todosOcupados" data-todos-ocupados class="m-0 text-sm">
         <a
           v-if="podeConectarCanal"

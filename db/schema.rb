@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2026_12_23_174003) do
+ActiveRecord::Schema[8.0].define(version: 2026_12_23_225534) do
   # These extensions should be enabled to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pg_stat_statements"
@@ -1146,6 +1146,9 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_23_174003) do
     t.string "titulo", limit: 120, default: "", null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.text "resumo_texto"
+    t.bigint "resumo_ate_turno_id"
+    t.jsonb "resumo_acesso"
     t.index ["account_id", "user_id", "updated_at"], name: "idx_autonomia_guide_conversations_dono"
     t.index ["user_id"], name: "index_autonomia_guide_conversations_on_user_id"
   end

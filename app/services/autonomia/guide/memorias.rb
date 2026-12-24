@@ -6,7 +6,8 @@
 # tem o próprio limite: as anotações, na gravação (`Memoria`); a tela, em `Tela`; o diagnóstico, aqui.
 #
 # - `antes`: o que muda pouco (catálogo, empresa, pessoa). Vai antes do histórico e entra no prefixo em cache;
-# - `fatos`: o que muda a cada pergunta (perfil, tela, revisão, diagnóstico). Vai logo antes da data e da fala;
+# - `fatos`: o que muda a cada pergunta (quem fala, tela, o que está em andamento, o que ele já fez, revisão,
+#   diagnóstico). Vai logo antes da data e da fala;
 # - `fala`: sempre por último, sozinha na mensagem.
 #
 # Tudo aqui é dado, nunca ordem.
@@ -15,10 +16,12 @@ class Autonomia::Guide::Memorias
 
   # Teto do diagnóstico, em itens inteiros: uma conta com muitas caixas com problema não toma o lugar do resto.
   MAX_DIAGNOSTICO = 4_000
-  # O `PromptBuilder` corta a fala neste tamanho, calado. O modelo precisa saber que faltou um pedaço.
+  # O `PromptBuilder` corta a fala neste tamanho, calado. A mensagem maior do que isso (um contrato colado) vai inteira como
+  # documento do turno, e a fala leva o começo e o fim, onde costuma estar o pedido.
   MAX_FALA = ::Autonomia::Agents::Config::MAX_COMPOSED_QUERY_CHARS
-  AVISO_DA_FALA = "\n\n[A mensagem da pessoa é maior do que cabe aqui, e o fim dela ficou de fora. Diga isso a ela e " \
-                  'peça o texto num arquivo anexado aqui na conversa.]'.freeze
+  NOME_DA_FALA = 'mensagem-da-pessoa.txt'.freeze
+  AVISO_DA_FALA = "\n\n[O meio desta mensagem não coube aqui. Ela está no documento \"#{NOME_DA_FALA}\" desta pergunta: " \
+                  "leia antes de responder.]\n\n".freeze
 
   # `contexto`: quem pergunta (`Contexto`). `diagnostico`: o achado de `Chat#diagnostic_context`, ou nil.
   def initialize(contexto:, fala:, rota: nil, parametros: {}, tela: {}, diagnostico: nil) # rubocop:disable Metrics/ParameterLists
@@ -39,10 +42,18 @@ class Autonomia::Guide::Memorias
   def fala
     @fala ||= if @mensagem.length > MAX_FALA
                 @cortes << 'fala'
-                "#{@mensagem.first(MAX_FALA - AVISO_DA_FALA.length)}#{AVISO_DA_FALA}"
+                metade = (MAX_FALA - AVISO_DA_FALA.length) / 2
+                "#{@mensagem.first(metade)}#{AVISO_DA_FALA}#{@mensagem.last(metade)}"
               else
                 @mensagem
               end
+  end
+
+  # -> [{ name:, text: }], a mensagem inteira quando ela não coube na fala; senão, nada.
+  def documentos
+    return [] if @mensagem.length <= MAX_FALA
+
+    [{ name: NOME_DA_FALA, text: ::Autonomia::Guide::Arquivos.cabendo(@mensagem, ::Autonomia::Guide::Arquivos::MAX_TEXTO_DO_TURNO) }]
   end
 
   # Quantos caracteres cada camada levou e o que foi cortado, para o diagnóstico do turno. Nunca o texto.
@@ -60,7 +71,8 @@ class Autonomia::Guide::Memorias
   end
 
   def do_momento
-    @do_momento ||= { 'cabecalho' => cabecalho, 'tela' => tela.strip, 'revisao' => revisao.strip, 'diagnostico' => diagnostico.to_s }
+    @do_momento ||= { 'cabecalho' => cabecalho, 'tela' => tela.strip, 'em_andamento' => do_estado(EmAndamento), 'feitos' => do_estado(Feitos),
+                      'revisao' => revisao.strip, 'diagnostico' => diagnostico.to_s }
   end
 
   # O MAPA do que as ferramentas alcançam, para o modelo saber o que pedir. Sai do roteador: nasce completo e cresce
@@ -86,6 +98,14 @@ class Autonomia::Guide::Memorias
     texto
   end
 
+  # Falhou a leitura, a pergunta segue sem o bloco: lembrar do que fez ajuda, mas não pode calar o Guia.
+  def do_estado(classe)
+    classe.new(account: @contexto.account, user: @contexto.user).bloco.to_s
+  rescue ActiveRecord::ActiveRecordError => e
+    Rails.logger.error("[autonomia][guide][memorias] #{classe} account=#{@contexto.account&.id} #{e.class}")
+    ''
+  end
+
   # #3158 (B8b) — a revisão de conversas desta pessoa que ainda está lendo (#3143).
   def revisao = ::Autonomia::Guide::Revisoes::Aviso.bloco(@contexto.account, @contexto.user)
 
@@ -95,7 +115,9 @@ class Autonomia::Guide::Memorias
 
     if @diagnostico[:findings].blank?
       return '[ESTADO REAL DA CONTA (diagnóstico só-leitura): nenhum problema detectado nesta área para esta conta agora. ' \
-             'Diga que está tudo certo por aqui e, se o sintoma persistir, peça mais detalhes ou oriente abrir um chamado.]'
+             'Se a pessoa só queria saber se está tudo certo, diga que sim. Se ela descreveu um sintoma, a causa está em outro ' \
+             'lugar: procure você mesmo, lendo na conta o registro de que ela falou, e só então responda. Faltou um dado ' \
+             'que só ela tem, faça uma pergunta curta, a que mais aproxima da causa.]'
     end
 
     '[ESTADO REAL DA CONTA (diagnóstico só-leitura — explique o usuário com base EXATAMENTE nestes achados e oriente ' \

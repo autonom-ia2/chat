@@ -1,6 +1,7 @@
 # As coberturas e as franquias de um seguro, lidas do PDF que está guardado nele (#4030). É o que deixa o agente responder
 # "cobre vidro?" pelo que está escrito na apólice. A leitura é paga: acontece uma vez por PDF, fora da conversa
-# (Carteira::LerCoberturasJob), só na conta com a flag do agente, a leitura de PDF liberada e a IA configurada.
+# (Carteira::LerCoberturasJob), só na conta em que algum agente responde sobre o seguro (Autonomia::Agents::OpcaoDoSeguro), com a
+# leitura de PDF liberada e a IA configurada.
 #
 # - Carteira::Coberturas::Ler: confere que o PDF é deste seguro, lê e guarda;
 # - Carteira::Coberturas::Perguntar: a pergunta ao modelo e a conferência do que ele devolveu;
@@ -26,7 +27,14 @@ module Carteira::Coberturas
 
   module_function
 
+  # Ler as coberturas: a leitura paga, só com um agente que responda sobre o seguro.
   def liberada?(account)
+    confere?(account) && Autonomia::Agents::OpcaoDoSeguro.em_uso?(account)
+  end
+
+  # Conferir se o PDF que a corretora guarda é deste seguro, e de quem ele é. Vale antes de ela ligar o agente: o dono errado
+  # guardado hoje entregaria o seguro a outra pessoa no dia em que ela ligar.
+  def confere?(account)
     Autonomia::Agents::Tools::Native::SegurosDoCliente.ligada?(account) && Carteira::Leitor::Liberado.para?(account) &&
       Autonomia::Prospecting::AiCredential.new(account: account).configured?
   end

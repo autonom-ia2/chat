@@ -67,6 +67,16 @@ RSpec.describe 'Guia: nada cortado no caminho até o modelo' do
                                       pedido: 'Por quê', selecao: {}, ids: [1, 2, 3], limite: 300)
   end
 
+  def encher_o_que_ele_fez
+    conversa = Autonomia::Guide::Conversa.create!(account: conta, user: admin, titulo: 'teste')
+    Array.new(12) do |n|
+      execucao = Autonomia::Guide::Execucao.abrir(account: conta, user: admin)
+      execucao.registrar_passo(acao: 'POST labels', frase: "INICIO-FEITO#{n} #{'g' * 120} FIM-FEITO#{n}", feito: true)
+      Autonomia::Guide::Turno.abrir(conversa: conversa, pedido_id: SecureRandom.uuid, pergunta: 'faz', tela: 'home')
+                             .update!(execution_id: execucao.id)
+    end
+  end
+
   def tela_cheia
     { 'rota' => 'inbox_dashboard',
       'aberto' => Array.new(3) { |n| { 'recurso' => 'contacts', 'id' => conta.contacts.create!(name: "Aberto #{n} #{'b' * 200}").id } },
@@ -82,6 +92,7 @@ RSpec.describe 'Guia: nada cortado no caminho até o modelo' do
   it 'com tudo cheio e 100 rotas novas, memória, revisão, tela, diagnóstico e fala chegam inteiros', :aggregate_failures do
     anotacoes = encher_a_memoria
     comecar_revisao
+    encher_o_que_ele_fez
     diagnostico_com(Array.new(30) { |n| "INICIO-CAIXA#{n} #{'d' * 250} FIM-CAIXA#{n}" })
     catalogo_de(catalogo_real + rotas_novas)
     historico = Array.new(20) { |n| { role: n.even? ? 'user' : 'assistant', content: 'h' * 3_900 } }
@@ -94,11 +105,13 @@ RSpec.describe 'Guia: nada cortado no caminho até o modelo' do
     expect(anotacoes.reject { |texto| tudo.include?(texto) }).to eq([])
     expect(tudo).to include(rotas_novas.last, 'Reclamações de outubro', 'acao parar.]', 'FIM-DO-FILTRO', '(50 selecionados na tela)')
     expect(mensagens.last).to eq(['user', fala])
+    expect((4..11).reject { |n| tudo.include?("FIM-FEITO#{n} (feito)") }).to eq([])
     # O diagnóstico sai em itens inteiros e diz quantos faltaram.
     inteiros = (0...30).count { |n| tudo.include?("INICIO-CAIXA#{n} #{'d' * 250} FIM-CAIXA#{n}\n") }
     expect(inteiros).to eq(14)
     expect(tudo.scan('INICIO-CAIXA').size).to eq(inteiros)
     expect(tudo).to include("- e mais #{30 - inteiros} além destes")
+    expect(registro.diagnostico['acesso']).to eq('permissoes' => ['administrator'], 'caixas' => [], 'times' => [])
     expect(registro.diagnostico['contexto']).to include('cortes' => ['diagnostico'], 'fala' => fala.length)
   end
 
@@ -127,13 +140,60 @@ RSpec.describe 'Guia: nada cortado no caminho até o modelo' do
     expect(pedidos.pluck(:instructions).uniq.size).to eq(1)
   end
 
-  it 'a fala maior do que cabe é cortada com aviso, e as outras camadas não', :aggregate_failures do
+  # O aviso do Guia é um turno da conversa, e entra na mais recente da pessoa: não pode tirar dela o que foi dito.
+  describe 'com 30 avisos depois da última pergunta' do
+    let(:conversa) { Autonomia::Guide::Conversa.create!(account: conta, user: admin, titulo: 'teste') }
+    let(:chegou) { perguntar(fala, history: conversa.historico).map(&:last) }
+
+    before do
+      Autonomia::Guide::Turno.abrir(conversa: conversa, pedido_id: SecureRandom.uuid, pergunta: 'quais são os meus funis?', tela: 'home')
+                             .update!(resposta: 'Vendas e Renovação.', status: 'done')
+      30.times do |n|
+        aviso = Autonomia::Guide::Aviso.create!(account: conta, user: admin, chave: "teste-#{n}", gravidade: 'agir', texto: "Aviso #{n}.")
+        aviso.update!(turno: Autonomia::Guide::Turno.do_aviso(conversa, aviso))
+      end
+    end
+
+    describe 'e ela continua o assunto' do
+      let(:fala) { 'e o segundo?' }
+
+      it 'o modelo recebe a pergunta e a resposta de antes' do
+        expect(chegou).to include('quais são os meus funis?', 'Vendas e Renovação.')
+        expect(chegou.last).to eq(fala)
+      end
+
+      it 'a reescrita da busca também recebe a pergunta de antes' do
+        allow(Autonomia::Guide::ReescritaAdiantada).to receive(:new).and_call_original
+        chegou
+
+        expect(Autonomia::Guide::ReescritaAdiantada).to have_received(:new) do |historico:, **|
+          expect(historico.last(Autonomia::Agents::RetrievalQuery::MENSAGENS).pluck(:content)).to include('quais são os meus funis?')
+        end
+      end
+    end
+
+    describe 'e ela pergunta sobre o aviso' do
+      let(:fala) { 'o que é esse aviso?' }
+
+      it 'o modelo recebe os três últimos avisos com o número, logo depois da conversa', :aggregate_failures do
+        ultimos = Autonomia::Guide::Aviso.order(:id).last(3).map { |aviso| "#{aviso.texto}\n(aviso #{aviso.id})" }
+
+        expect(chegou[chegou.index('Vendas e Renovação.') + 1, 3]).to eq(ultimos)
+        expect(chegou.count { |texto| texto.include?("\n(aviso ") }).to eq(3)
+        expect(chegou.last).to eq(fala)
+      end
+    end
+  end
+
+  it 'a mensagem maior do que cabe vai inteira num documento, e a fala leva o começo e o fim', :aggregate_failures do
     anotacoes = encher_a_memoria
 
-    mensagens = perguntar("COMECO #{'f' * 20_000}")
+    mensagens = perguntar("COMECO #{'f' * 10_000} MEIO #{'f' * 10_000} resuma isto")
 
-    expect(mensagens.last.last).to start_with('COMECO').and end_with(Autonomia::Guide::Memorias::AVISO_DA_FALA)
-    expect(mensagens.last.last.length).to eq(Autonomia::Agents::Config::MAX_COMPOSED_QUERY_CHARS)
+    expect(mensagens.last.last).to start_with('COMECO').and include(Autonomia::Guide::Memorias::AVISO_DA_FALA).and end_with('resuma isto')
+    expect(mensagens.last.last).not_to include('MEIO')
+    expect(mensagens.last.last.length).to be <= Autonomia::Agents::Config::MAX_COMPOSED_QUERY_CHARS
+    expect(mensagens.map(&:last).join).to include(Autonomia::Guide::Memorias::NOME_DA_FALA, ' MEIO ')
     expect(anotacoes.reject { |texto| mensagens.first.last.include?(texto) }).to eq([])
     expect(registro.diagnostico['contexto']['cortes']).to eq(['fala'])
   end

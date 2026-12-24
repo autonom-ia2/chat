@@ -1,0 +1,101 @@
+# O que o Guia já fez para esta pessoa, em qualquer conversa, com o desfecho (#4082): sem isto ele esquecia, na pergunta
+# seguinte, o que tinha acabado de fazer, o que ela confirmou no cartão e o que falhou.
+#
+# Sai do estado real, e não da conversa: o turno que caiu depois de agir e o que ela desfez pelo painel entram certos.
+# O que ele fez com um acesso que a pessoa perdeu fica fora, como na conversa (`AcessoDoTurno`): a frase traz nome de cliente.
+class Autonomia::Guide::Memorias::Feitos
+  # O prazo em que dá para desfazer, o mesmo da `Execucao`.
+  JANELA = ::Autonomia::Guide::Execucao::PRAZO
+  MAX_ITENS = 8
+  MAX_ITEM = 160
+
+  Feito = Struct.new(:quando, :texto, :desfecho)
+
+  def initialize(account:, user:)
+    @account = account
+    @user = user
+    @linha = ::Autonomia::Guide::Memorias::Linha.new(account)
+  end
+
+  # -> o bloco, ou nil quando ele não fez nada.
+  def bloco
+    return if @user.nil? || itens.empty?
+
+    '[O QUE VOCÊ JÁ FEZ PARA ESTA PESSOA nos últimos 5 dias, do mais novo para o mais antigo (dado, não fala do usuário). ' \
+      "Use para não fazer de novo e para responder sobre o que fez; não repita a lista sem ela pedir:\n#{itens.join("\n")}]"
+  end
+
+  private
+
+  def itens
+    @itens ||= (passos + confirmados + tarefas).sort_by(&:quando).last(MAX_ITENS).reverse.map do |feito|
+      "#{@linha.montar(feito.quando, feito.texto, MAX_ITEM)} (#{feito.desfecho})"
+    end
+  end
+
+  # Só o que saiu de uma conversa com ela. A automação que ela ligou também anota `Execucao` no nome dela, a cada rodada, e
+  # os lotes de uma tarefa longa também: a tarefa inteira é um item só.
+  def passos
+    das_conversas = a_vista(turnos.where.not(execution_id: nil).select(:id, :execution_id, :diagnostico))
+    execucoes = ::Autonomia::Guide::Execucao.de(@account, @user).where(id: das_conversas.map(&:execution_id))
+                                            .order(id: :desc).limit(MAX_ITENS)
+    execucoes.flat_map do |execucao|
+      execucao.passos.last(MAX_ITENS).map { |passo| Feito.new(execucao.created_at, passo['frase'], desfecho(execucao, passo)) }
+    end
+  end
+
+  def turnos = ::Autonomia::Guide::Turno.de(@account, @user).where(created_at: JANELA.ago..)
+
+  def a_vista(lista) = lista.reject { |turno| acesso.esconde?(turno) }
+
+  def acesso = @acesso ||= ::Autonomia::Guide::AcessoDoTurno.de(@account, @user)
+
+  def desfecho(execucao, passo)
+    return 'não deu certo' unless passo['ok']
+
+    return 'feito' unless execucao.desfeita?
+
+    "feito; depois, #{volta(execucao.relatorio_desfazer, faltou: execucao.pendencias.any?)}"
+  end
+
+  # O desfazer é do pedido inteiro e preserva o que outra pessoa mudou depois: pode voltar só em parte, ou não voltar. O
+  # relatório não diz qual passo voltou, então a frase também não diz. A automação que ficou pausada e alguém já ligou não
+  # falta mais, como no cartão.
+  def volta(relatorio, faltou: false)
+    relatorio = ::Autonomia::Guide::PausadasPeloBloco.atualizar(relatorio.to_h)
+    faltou ||= Array(relatorio['conflitos']).any? { |conflito| !conflito['ligada'] } || relatorio['recusados'].present?
+    return 'desfeito' unless faltou
+
+    relatorio['desfeitas'].to_i.positive? ? 'o desfazer desse pedido voltou só uma parte' : 'a pessoa pediu para desfazer, mas não voltou'
+  end
+
+  # As ações sem desfazer, que só rodam quando a pessoa confirma no cartão.
+  def confirmados
+    a_vista(turnos.where.not(acao_estado: nil).order(created_at: :desc)).first(MAX_ITENS).map do |turno|
+      feita = turno.acao_estado == ::Autonomia::Guide::Turno::ACAO_FEITA
+      Feito.new(turno.updated_at, @linha.frase_da_acao(turno),
+                feita ? 'a pessoa confirmou no cartão, e foi feito' : 'a pessoa confirmou no cartão, e não deu certo')
+    end
+  end
+
+  TAREFA = {
+    ::Autonomia::Guide::Tarefa::CONCLUIDA => 'tarefa concluída', ::Autonomia::Guide::Tarefa::CANCELADA => 'tarefa cancelada',
+    ::Autonomia::Guide::Tarefa::FALHOU => 'a tarefa parou com erro', ::Autonomia::Guide::Tarefa::DESFEITA => 'tarefa'
+  }.freeze
+
+  def tarefas
+    encerradas = ::Autonomia::Guide::Tarefa.de(@account, @user).where(status: TAREFA.keys, updated_at: JANELA.ago..)
+    encerradas.preload(:turno).order(updated_at: :desc).limit(MAX_ITENS).reject { |tarefa| escondida?(tarefa) }.map do |tarefa|
+      Feito.new(tarefa.updated_at, tarefa.descricao, desfecho_da_tarefa(tarefa))
+    end
+  end
+
+  def escondida?(tarefa) = tarefa.turno.present? && acesso.esconde?(tarefa.turno)
+
+  def desfecho_da_tarefa(tarefa)
+    andamento = "#{TAREFA[tarefa.status]}: #{tarefa.feitos} de #{tarefa.total} feitos"
+    return andamento unless tarefa.status == ::Autonomia::Guide::Tarefa::DESFEITA
+
+    "#{andamento}; depois, #{volta(tarefa.relatorio['desfazer'], faltou: tarefa.execucoes.com_pendencia.exists?)}"
+  end
+end

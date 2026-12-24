@@ -448,6 +448,8 @@ parcial:
       - PUT crm/meta_ads_connection/ads/:ad_id/cuidado
       - POST seus_posts/posts/:post_id/cuidado/agente
       - POST crm/meta_ads_connection/ads/:ad_id/cuidado/agente
+      - PUT seus_posts/posts/:post_id/cuidado/venda
+      - PUT crm/meta_ads_connection/ads/:ad_id/cuidado/venda
       - PATCH crm/pipelines/:id
       - PUT crm/pipelines/:id
       - PATCH crm/pipelines/:pipeline_id/ai_settings
@@ -1109,6 +1111,11 @@ parcial:
     acoes:
       - DELETE automation_rules/:id
 faz:
+  - motivo: >-
+      Para de vender no Direct (#4010): só a data de começo sai do cuidado, por update!. O texto e a atendente ficam.
+    acoes:
+      - DELETE seus_posts/posts/:post_id/cuidado/venda
+      - DELETE crm/meta_ads_connection/ads/:ad_id/cuidado/venda
   - motivo: >-
       Grava pelos models, dentro da requisição: o caderno anota e o desfazer devolve tudo.
     acoes:

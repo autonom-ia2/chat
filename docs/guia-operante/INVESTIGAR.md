@@ -11,6 +11,9 @@ O tempo fica em `diagnostico['tempos']` (fila, preparo, cada ida ao modelo e fer
 explicados em `app/services/autonomia/guide/tempos.rb`). Cada item de `chamadas` diz em `ida` qual ida ao
 modelo pediu aquela ferramenta.
 
+`diagnostico['sem_resposta']` diz por que o Guia não respondeu quando ele contou o motivo à pessoa: `ia_sem_credito`,
+`ia_chave_invalida`, `ia_sem_chave` ou `preparando`.
+
 `diagnostico['contexto']` traz quantos caracteres cada camada do pedido levou (catálogo, memória, tela,
 diagnóstico, fala) e, em `cortes`, o que não coube inteiro. A memória nunca aparece ali.
 

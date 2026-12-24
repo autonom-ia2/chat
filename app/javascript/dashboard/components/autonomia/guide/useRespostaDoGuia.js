@@ -12,7 +12,13 @@ import {
   MAX_ANEXOS_POR_CONVERSA,
 } from 'dashboard/store/modules/autonomiaGuide';
 import { acoesFeitas, avisarContaMudou } from './contaMudou';
-import { useFraseDaEtapa } from './useFraseDaEtapa';
+import {
+  andamentoDaBusca,
+  andamentoDoPedido,
+  esperarBusca,
+  esquecerAndamento,
+  ouvirAndamento,
+} from './andamentoDoGuia';
 
 // #572 — o Guia responde num job, e a tela busca a resposta. Antes ela vinha da
 // própria requisição, que o servidor mata aos 15 segundos: pergunta que pedia
@@ -20,15 +26,13 @@ import { useFraseDaEtapa } from './useFraseDaEtapa';
 //
 // A janela acompanha o TTL de 30 minutos do pedido no servidor, para a tela
 // nunca desistir de uma resposta que ainda vai chegar.
-const ESPERA_ENTRE_BUSCAS_MS = 1500;
-const MAX_BUSCAS = Math.floor((30 * 60 * 1000) / ESPERA_ENTRE_BUSCAS_MS);
+//
+// #4083 — com o cabo do painel vivo, o andamento e o fim chegam por ele, e a
+// busca só confirma de vez em quando.
+const ESPERA_ENTRE_BUSCAS = { semAviso: 1500, comAviso: 5000 };
+const JANELA_DE_BUSCA_MS = 30 * 60 * 1000;
 const PENDENTE = 'pending';
 const PRONTO = 'done';
-
-const esperar = ms =>
-  new Promise(resolve => {
-    setTimeout(resolve, ms);
-  });
 
 const ESPERA_DO_ESQUELETO_MS = 300;
 
@@ -86,16 +90,20 @@ export function useRespostaDoGuia({
   // de novo, trocar de conta pede.
   let contaCarregada = null;
 
-  // O que o Guia está fazendo agora (a última ferramenta que ele chamou), para a
-  // tela dizer mais do que "Pensando…" enquanto ele trabalha.
-  const etapa = ref(null);
-  const fraseDaEtapa = useFraseDaEtapa(etapa);
+  // #4083 — o que o Guia está fazendo e já escreveu no pedido em curso.
+  ouvirAndamento();
+  const andamento = computed(() => andamentoDoPedido(store.pendente()?.id));
 
   // As perguntas que viraram comuns enquanto outra esperava resposta (a pessoa
   // escreveu bem quando o Guia terminava): a tela as busca depois, na ordem.
   // -> [{ id, pergunta }]
   const filaDepois = [];
   const esquecerFila = () => filaDepois.splice(0, filaDepois.length);
+
+  // As mensagens escritas no meio do trabalho, do envio até a tela saber o que
+  // houve com cada uma (`resolverDoMeio`).
+  // -> [{ registroId, texto, vezes, conta, conversa, pedido, falhou }]
+  const doMeio = [];
 
   // Quem desmonta o painel não quer mais a resposta.
   let desmontado = false;
@@ -126,17 +134,18 @@ export function useRespostaDoGuia({
     id,
     requestAccount,
     requestId,
-    tentativa = 0
+    desde = Date.now()
   ) => {
+    const venceu = Date.now() - desde >= JANELA_DE_BUSCA_MS;
     if (
-      tentativa >= MAX_BUSCAS ||
+      venceu ||
       desmontado ||
       requestId !== requestSequence ||
       accountId.value !== requestAccount
     )
       // O prazo acabou sem resposta: o Guia pode estar trabalhando ainda.
-      return tentativa >= MAX_BUSCAS ? { perdida: true } : null;
-    await esperar(ESPERA_ENTRE_BUSCAS_MS);
+      return venceu ? { perdida: true } : null;
+    await esperarBusca(id, ESPERA_ENTRE_BUSCAS);
     if (
       desmontado ||
       requestId !== requestSequence ||
@@ -151,8 +160,8 @@ export function useRespostaDoGuia({
     )
       return null;
     if (data.status !== PENDENTE) return data;
-    etapa.value = data.etapa || null;
-    return buscarResposta(id, requestAccount, requestId, tentativa + 1);
+    andamentoDaBusca(id, data);
+    return buscarResposta(id, requestAccount, requestId, desde);
   };
 
   // A falha fica ESCRITA na conversa. Antes era um aviso que sumia sozinho em
@@ -287,8 +296,8 @@ export function useRespostaDoGuia({
     }
     if (requestId === requestSequence) isSending.value = false;
     if (!data || !aindaInteressa(requestAccount, requestId)) return;
-    etapa.value = null;
     store.fecharPendente(chave);
+    esquecerAndamento(id);
     // O Guia pode continuar trabalhando: o "Tentar de novo" volta a buscar a
     // resposta do MESMO pedido, em vez de mandar a pergunta outra vez.
     if (data.perdida) {
@@ -296,11 +305,10 @@ export function useRespostaDoGuia({
         repetir: null,
         retomar: data.venceu ? null : { id, pergunta },
       });
-      return;
+    } else if (!data.junto_de) {
+      // A que tem `junto_de` já foi respondida com outra.
+      entregarResposta(data, id, pergunta);
     }
-    // A mensagem que chegou no meio do trabalho já foi respondida junto.
-    if (data.junto_de) return;
-    entregarResposta(data, id, pergunta);
     // A pessoa escreveu durante o turno e o Guia não respondeu por ela: o Guia
     // já começou a pergunta seguinte, e a tela continua esperando por ela.
     const proxima = data.seguinte
@@ -316,6 +324,68 @@ export function useRespostaDoGuia({
       chave: seguinte,
       requestAccount,
       requestId: requestSequence,
+    });
+  };
+
+  // Busca a resposta de um pedido que ninguém está acompanhando agora.
+  const acompanharSozinho = (id, conta, pergunta) => {
+    const chave = store.abrirPendente(conta, cracha);
+    store.registrarPedidoPendente(chave, id, pergunta);
+    requestSequence += 1;
+    isSending.value = true;
+    acompanharResposta({
+      id,
+      chave,
+      requestAccount: conta,
+      requestId: requestSequence,
+    });
+  };
+
+  // Nada mais em curso: busca a resposta da pergunta que esperava na fila.
+  const seguirFila = conta => {
+    const proxima = filaDepois.shift();
+    if (proxima) acompanharSozinho(proxima.id, conta, proxima.pergunta);
+  };
+
+  // O que voltou das mensagens do meio vai para a conversa em que cada uma foi
+  // escrita. Se a pessoa está em outra, espera ela voltar. Se a conversa reabriu
+  // sem a mensagem, ela volta para a tela junto.
+  const resolverDoMeio = () => {
+    if (desmontado) return;
+    const naTela = ({ registroId }) =>
+      messages.some(item => item.id === registroId);
+    const prontas = doMeio.filter(
+      item =>
+        (item.pedido || item.falhou) &&
+        item.conta === accountId.value &&
+        (naTela(item) ||
+          (item.conversa && item.conversa === store.conversaAtual()))
+    );
+    prontas.forEach(item => {
+      const { pedido, texto, conta } = item;
+      doMeio.splice(doMeio.indexOf(item), 1);
+      let { registroId } = item;
+      if (!naTela(item)) {
+        // A conversa reaberta já veio com ela. O envio que deu erro pode ter
+        // chegado: aí o texto está lá tantas vezes quanto a pessoa escreveu.
+        const jaVeio = pedido
+          ? store.temPedido(pedido.id)
+          : store.vezesQueEscreveu(texto) >= item.vezes;
+        if (jaVeio) return;
+        registroId = store.devolverPergunta(texto, pedido?.junto_de);
+      }
+      if (!pedido) {
+        // O pedido anterior continua: a pessoa precisa saber que o "pare" não chegou.
+        avisarFalha({
+          content: t('AUTONOMIA_GUIDE.MID_WORK_NOT_SENT'),
+          repetir: texto,
+        });
+      } else if (pedido.junto_de) {
+        store.marcarJunto(registroId, pedido.id);
+      } else {
+        filaDepois.push({ id: pedido.id, pergunta: texto });
+        if (!ocupado.value) seguirFila(conta);
+      }
     });
   };
 
@@ -364,10 +434,10 @@ export function useRespostaDoGuia({
     } catch {
       // A pergunta nem chegou ao servidor. A falha fica escrita na conversa, mesmo
       // que esta tela já tenha saído: a conversa é a mesma do painel lateral.
-      if (store.pendenteAtivo(chave))
-        avisarFalha({ repetir: ultimaPergunta() });
+      if (store.pendenteAtivo(chave)) avisarFalha({ repetir: message });
       store.fecharPendente(chave);
       if (requestId === requestSequence) isSending.value = false;
+      if (aindaInteressa(requestAccount, requestId)) seguirFila(requestAccount);
       return;
     }
     // A primeira pergunta abre a conversa no servidor; as seguintes a continuam.
@@ -390,7 +460,8 @@ export function useRespostaDoGuia({
   // na store como pendente (#859): se esta tela sair, o painel lateral adota.
   const retomarPendente = (pedidoId, conta) => {
     const chave = store.abrirPendente(conta, cracha);
-    store.registrarPedidoPendente(chave, pedidoId);
+    // A pergunta dela é a última da conversa agora; depois podem vir outras.
+    store.registrarPedidoPendente(chave, pedidoId, ultimaPergunta());
     requestSequence += 1;
     isSending.value = true;
     acompanharResposta({
@@ -411,8 +482,11 @@ export function useRespostaDoGuia({
   // #861 — põe uma conversa guardada na tela. `carregar` é a chamada à API (a
   // atual ou uma da lista). Falhou: `aoFalhar` decide o que a pessoa vê, e a
   // conversa que estava na tela continua lá.
+  let aberturas = 0;
   const abrirConversa = async (carregar, aoFalhar) => {
     const conta = accountId.value;
+    aberturas += 1;
+    const abertura = aberturas;
     requestSequence += 1;
     const vez = requestSequence;
     // A pergunta que esperava resposta era da conversa que sai da tela (#859).
@@ -432,15 +506,22 @@ export function useRespostaDoGuia({
       // Nenhuma conversa guardada: fica a tela de começo, com o que já estiver
       // no campo de digitar.
       if (!data?.id) return;
+      // As perguntas na fila eram da conversa que sai, e estão guardadas nela.
+      esquecerFila();
       const pendente = store.hidratar(data, avisosDoTurno());
       if (pendente) retomarPendente(pendente, conta);
     } catch {
-      if (aindaInteressa(conta, vez)) aoFalhar();
+      if (!aindaInteressa(conta, vez)) return;
+      aoFalhar();
+      // A conversa de antes continua na tela: a pergunta que esperava segue.
+      seguirFila(conta);
     } finally {
       clearTimeout(esqueleto);
-      if (accountId.value === conta) {
+      // Só a última: com outra conversa ainda abrindo, a tela não é desta.
+      if (accountId.value === conta && abertura === aberturas) {
         abrindoConversa.value = false;
         mostrarEsqueleto.value = false;
+        resolverDoMeio();
       }
     }
   };
@@ -565,20 +646,6 @@ export function useRespostaDoGuia({
     return true;
   };
 
-  // Busca a resposta de um pedido que ninguém está acompanhando agora.
-  const acompanharSozinho = (id, conta, pergunta) => {
-    const chave = store.abrirPendente(conta, cracha);
-    store.registrarPedidoPendente(chave, id, pergunta);
-    requestSequence += 1;
-    isSending.value = true;
-    acompanharResposta({
-      id,
-      chave,
-      requestAccount: conta,
-      requestId: requestSequence,
-    });
-  };
-
   // A pessoa escreveu enquanto o Guia ainda trabalhava. A mensagem entra no
   // trabalho em curso, e o Guia lê na próxima rodada e decide o que fazer com
   // ela — parar, mudar o caminho ou seguir. A resposta continua sendo a do
@@ -591,7 +658,16 @@ export function useRespostaDoGuia({
       return false;
     }
     const conta = accountId.value;
-    const registro = store.addUserMessage(message);
+    const doEnvio = {
+      registroId: store.addUserMessage(message).id,
+      texto: message,
+      vezes: store.vezesQueEscreveu(message),
+      conta,
+      conversa: store.conversaAtual(),
+      pedido: null,
+      falhou: false,
+    };
+    doMeio.push(doEnvio);
     AutonomiaGuideAPI.chat({
       message,
       routeContext: route.name,
@@ -602,22 +678,14 @@ export function useRespostaDoGuia({
       juntoDe: pendente.id,
     })
       .then(({ data }) => {
-        if (desmontado || accountId.value !== conta) return;
-        if (data.junto_de) {
-          store.marcarJunto(registro.id, data.id);
-        } else if (store.temPendente()) {
-          filaDepois.push({ id: data.id, pergunta: message });
-        } else {
-          acompanharSozinho(data.id, conta, message);
-        }
+        doEnvio.pedido = data;
       })
       .catch(() => {
-        // O pedido anterior continua: a pessoa precisa saber que o "pare" não chegou.
-        if (!desmontado && accountId.value === conta)
-          avisarFalha({
-            content: t('AUTONOMIA_GUIDE.MID_WORK_NOT_SENT'),
-            repetir: message,
-          });
+        doEnvio.falhou = true;
+      })
+      .finally(() => {
+        // Com uma conversa abrindo, quem resolve é a abertura, no fim dela.
+        if (!abrindoConversa.value) resolverDoMeio();
       });
     return true;
   };
@@ -689,6 +757,7 @@ export function useRespostaDoGuia({
         erro: erro || t('AUTONOMIA_GUIDE.VOICE.FAILED'),
       });
       isSending.value = false;
+      seguirFila(conta);
       return;
     }
     if (!store.marcarVoz(registro.id, 'pronta', { texto })) return;
@@ -745,7 +814,7 @@ export function useRespostaDoGuia({
     abrindoConversa,
     mostrarEsqueleto,
     falhouAoAbrir,
-    fraseDaEtapa,
+    andamento,
     telaAtual,
     semTelaNaProxima,
     // conversa

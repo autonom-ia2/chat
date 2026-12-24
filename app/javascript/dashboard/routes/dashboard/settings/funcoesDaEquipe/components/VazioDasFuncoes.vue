@@ -47,6 +47,7 @@ const destaques = computed(() =>
         <button
           type="button"
           data-criar-primeira
+          data-guia="settings-add-role"
           class="inline-flex items-center self-start gap-2 px-5 text-sm font-semibold bg-white rounded-xl min-h-11 text-n-heroi focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
           @click="emit('criar')"
         >
