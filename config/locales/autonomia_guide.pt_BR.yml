@@ -168,6 +168,12 @@ pt_BR:
           quarentena_sem_destino: 'Proxy do WhatsApp: a caixa %{caixa} (conta %{conta}) continua caindo no IP %{ip}, mas não há IP livre para onde mover. Nada mudou.'
           atribuicao_invalida: 'Proxy do WhatsApp: o IP novo da caixa %{caixa} (conta %{conta}) foi recusado (conta ou limite por IP). Nada mudou.'
           teto_de_quarentena: 'Proxy do WhatsApp: o plano %{plano} já teve 3 IPs em quarentena hoje. Parei de pôr em quarentena; confira a Webshare.'
+      renovacao_ganha:
+        de_alguem: 'Isto também marca a renovação de %{nome} como ganha.'
+        sem_nome: 'Isto também marca a renovação como ganha.'
+        meta: 'A venda é informada à Meta.'
+        google: 'A venda é informada ao Google.'
+        meta_e_google: 'A venda é informada à Meta e ao Google.'
       needs_confirmation: 'Isto não tem volta, então precisa da sua confirmação na tela antes.'
       undo:
         already_undone: 'Isto já foi desfeito.'

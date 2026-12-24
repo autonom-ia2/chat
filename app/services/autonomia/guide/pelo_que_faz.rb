@@ -4,7 +4,8 @@
 module Autonomia::Guide::PeloQueFaz
   # #4085: as regras com o mesmo contrato (`RegraDoPedido`): o que sai agora ou gasta, no funil, e o que perde
   # o que havia. Ajuste que dá para desligar fica fora: o Guia faz na hora.
-  REGRAS = [::Autonomia::Guide::LigaQuemFala, ::Autonomia::Guide::LigaNoFunil, ::Autonomia::Guide::PerdeOQueHavia].freeze
+  REGRAS = [::Autonomia::Guide::LigaQuemFala, ::Autonomia::Guide::LigaNoFunil, ::Autonomia::Guide::PerdeOQueHavia,
+            ::Autonomia::Guide::RenovacaoGanha].freeze
 
   module_function
 

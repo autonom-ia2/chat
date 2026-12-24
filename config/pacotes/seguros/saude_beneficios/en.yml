@@ -52,3 +52,9 @@ en:
       vocabulario: 'Line of business: health plans and benefits. Say plan, members, main member and dependents, provider and bill. Do not talk about policy, policyholder or claim. Do not promise coverage, waiting periods, network or price adjustments.'
   meta_ads_report:
     glossary: 'Conversation: someone messaged on WhatsApp after tapping an ad. Quote: the card reached an opportunity or negotiation stage. Sale: the card was marked as implemented.'
+  # Cartão do Guia que guarda o contrato novo da renovação (#4167).
+  autonomia:
+    guide:
+      renovacao_ganha:
+        de_alguem: 'This also marks %{nome}''s renewal as implemented.'
+        sem_nome: 'This also marks the renewal as implemented.'

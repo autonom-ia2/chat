@@ -168,6 +168,12 @@ en:
           quarentena_sem_destino: 'WhatsApp proxy: inbox %{caixa} (account %{conta}) keeps dropping on IP %{ip}, but there is no free IP to move it to. Nothing changed.'
           atribuicao_invalida: 'WhatsApp proxy: the new IP for inbox %{caixa} (account %{conta}) was refused (account or per-IP limit). Nothing changed.'
           teto_de_quarentena: 'WhatsApp proxy: the %{plano} plan already had 3 IPs quarantined today. I stopped quarantining; check Webshare.'
+      renovacao_ganha:
+        de_alguem: 'This also marks %{nome}''s renewal as won.'
+        sem_nome: 'This also marks the renewal as won.'
+        meta: 'The sale is reported to Meta.'
+        google: 'The sale is reported to Google.'
+        meta_e_google: 'The sale is reported to Meta and Google.'
       needs_confirmation: 'This cannot be undone, so it needs your confirmation on screen first.'
       undo:
         already_undone: 'This was already undone.'

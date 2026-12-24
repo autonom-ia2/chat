@@ -1,0 +1,53 @@
+# Guardar a apólice nova de um seguro fecha como ganho o card da renovação do anterior, se ele estava aberto
+# (`Carteira::Renovacao::Ligar`). O seguro, o card e a história voltam no desfazer. A venda que o funil informa à Meta ou
+# ao Google e o carimbo que a compra dá, não: só aí o Guia pede o toque (#4167), e o cartão conta o que vai junto.
+class Autonomia::Guide::RenovacaoGanha < Autonomia::Guide::RegraDoPedido
+  ACAO = 'POST relacionamentos/seguros'.freeze
+  REGRAS = { ACAO => :ganha_e_nao_volta? }.freeze
+  # Com uma destas datas, a renovação do seguro já terminou ou saiu do quadro.
+  SEM_CARD_A_FECHAR = %i[cancelado_em nao_renovou_em renovado_em renovacao_card_removido_em].freeze
+  ANUNCIOS = { 'meta' => 'meta_sync', 'google' => 'google_sync' }.freeze
+
+  # A frase do cartão, ou nil. `quem` é quem vai confirmar, como as policies recebem.
+  def self.aviso(account, acao, dados, quem)
+    return unless dados && acao.to_s == ACAO
+
+    regra = new(account, acao, dados)
+    regra.aviso(quem) if regra.ganha_e_nao_volta?
+  end
+
+  def ganha_e_nao_volta? = card.present? && (informada_a.any? || da_carimbo?)
+
+  def aviso(quem)
+    nome = anterior.contact.name.presence if ContactPolicy.new(quem, anterior.contact).show?
+    [texto(nome ? 'de_alguem' : 'sem_nome', nome: nome), (texto(informada_a.join('_e_')) if informada_a.any?)].compact.join(' ')
+  end
+
+  private
+
+  # O turno do Guia roda num job, sem o pacote de palavras da conta: ela lê "fechada" ou "implantada", como no card.
+  def texto(chave, **valores)
+    ::Autonomia::Segmentos::Pacotes.with(account) { I18n.t("autonomia.guide.renovacao_ganha.#{chave}", **valores) }
+  end
+
+  def anterior
+    @anterior ||= ::Carteira::Apolice.find_by(account_id: account.id, id: numero(valores['anteriorId']))
+  end
+
+  # O card que este pedido fecha como ganho: os mesmos casos de `Ligar#renovar`. No funil que não conta como venda, o
+  # card fica resolvido, e nada disto sai.
+  def card
+    return if anterior.nil? || anterior.slice(*SEM_CARD_A_FECHAR).values.any?
+
+    aberto = anterior.crm_card
+    aberto if aberto&.open? && aberto.pipeline.counts_as_sale?
+  end
+
+  def informada_a = ANUNCIOS.select { |_nome, chave| card.pipeline.informa_conversao?(chave, 'won') }.keys
+
+  # Como `Fidelidade::DarPelaCompra`: o card sem valor, ou de outra moeda, não dá nada.
+  def da_carimbo?
+    programa = ::Fidelidade::Programa.da_conta(account)
+    programa.present? && programa.conta_a_compra?(Time.current, card.currency) && programa.da_compra(card.value_cents).positive?
+  end
+end

@@ -31,6 +31,11 @@ pt_BR:
       vocabulario: 'Ramo da conta: seguros. Fale de seguro, apólice, cobertura e renovação em linguagem simples; segurado só para quem já tem apólice; cliente só para quem já comprou.'
   # Painel de desempenho do agente (#2226): o PDF e a planilha dizem "não fechou", nunca "perda".
   autonomia:
+    # Cartão do Guia que guarda a apólice nova (#4167).
+    guide:
+      renovacao_ganha:
+        de_alguem: 'Isto também marca a renovação de %{nome} como fechada.'
+        sem_nome: 'Isto também marca a renovação como fechada.'
     desempenho2:
       c:
         kpi:

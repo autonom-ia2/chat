@@ -402,6 +402,12 @@ depende:
       - POST autonomia/ferramentas_prontas/incluir
       - PUT relacionamentos/seguros/renovacoes
   - motivo: >-
+      Guarda a apólice nova de um seguro que renovou. O seguro novo sai e o anterior volta, com o card e a história. Só
+      pede o toque quando fecha como ganha a renovação aberta e a venda é informada à Meta ou ao Google, ou vira carimbo
+      (RenovacaoGanha).
+    acoes:
+      - POST relacionamentos/seguros
+  - motivo: >-
       CRM: envio agendado para agora; mover vários cards para uma etapa que manda mensagem (LigaNoFunil).
     acoes:
       - POST crm/follow_ups
@@ -1220,11 +1226,6 @@ parcial:
       Meta/Google, se o funil sincroniza, não. Não cancela nada na seguradora.
     acoes:
       - POST relacionamentos/seguros/:id/cancelar
-  - motivo: >-
-      O seguro novo sai e o anterior volta. Fechando o card de renovação como ganho, ficam os efeitos dos jobs:
-      resumo de compras, carimbos de fidelidade e conversão à Meta/Google.
-    acoes:
-      - POST relacionamentos/seguros
   - motivo: >-
       O seguro, o card e a história voltam; não volta o que os jobs do fechamento fazem: resumo de compras e
       carimbos de fidelidade da pessoa, e o evento de conversão à Meta/Google se o funil sincroniza.

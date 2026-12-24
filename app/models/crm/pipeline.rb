@@ -82,6 +82,13 @@ class Crm::Pipeline < ApplicationRecord
     'only_default' if (is_default_in_database || is_default?) && !outros.exists?(is_default: true)
   end
 
+  # O funil informa este evento do card (won, lost, moved) ao anúncio? `onde`: 'meta_sync' ou 'google_sync'. Os ouvintes do
+  # card e o Guia (#4167) perguntam aqui.
+  def informa_conversao?(onde, evento)
+    config = metadata[onde]
+    config.present? && config['enabled'].present? && config.dig('events', evento).present?
+  end
+
   # Tipo do funil (#1498) para a IA: "sell" (Vender) ou "serve" (Atender).
   def kind
     counts_as_sale? ? 'sell' : 'serve'
