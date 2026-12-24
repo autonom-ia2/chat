@@ -26,10 +26,9 @@ class Carteira::Trazer::Pdfs::SegurosDoLote
   BLOCO = DA_LISTA::BLOCO
   SO_PASSOS_DO_LOTE = 'NOT EXISTS (SELECT 1 FROM carteira_apolice_eventos passo WHERE passo.apolice_id = carteira_apolices.id ' \
                       "AND (passo.valores ->> 'leitura') IS DISTINCT FROM ?)".freeze
-  # O registro `igual` do conector não conta: ele só disse de quem é o seguro.
-  OUTRA_LEITURA = "SELECT 1 FROM carteira_leitura_itens item WHERE item.apolice_id = carteira_apolices.id AND item.estado <> 'igual' " \
-                  'AND item.leitura_id <> ?'.freeze
-  SEM_OUTRA_LEITURA = "NOT EXISTS (#{OUTRA_LEITURA})".freeze
+  OUTRA_LEITURA = 'SELECT 1 FROM carteira_leitura_itens item WHERE item.apolice_id = carteira_apolices.id AND item.leitura_id <> ?'.freeze
+  # O registro `igual` do conector, que só disse de quem é o seguro, não segura quem o criou.
+  SEM_OUTRA_LEITURA = "NOT EXISTS (#{OUTRA_LEITURA} AND item.estado <> 'igual')".freeze
   # A que foi trazida antes deste lote não atrapalha: o seguro volta ao que ela deixou.
   ANTES_DO_LOTE = 'SELECT antes.id FROM carteira_leituras antes WHERE antes.account_id = ? AND antes.confirmada_em < ?'.freeze
   SEM_LEITURA_DEPOIS = "NOT EXISTS (#{OUTRA_LEITURA} AND item.leitura_id NOT IN (#{ANTES_DO_LOTE}))".freeze
@@ -129,11 +128,11 @@ class Carteira::Trazer::Pdfs::SegurosDoLote
     antes == apolice.dono_documento ? {} : { dono_documento: antes }
   end
 
-  # No passo de antes de se guardar o dono, não se sabe qual era: nil.
+  # No passo de antes de se guardar o dono, não se sabe qual era: fica o que outra busca trouxe com o seguro, e sai o do seguro posto à mão.
   def dono_antes_do_pdf(apolice)
     passo = passos_do_lote_em(apolice).where(tipo: Carteira::Pdf::ANEXADO).order(:id).last
     marca = passo.valores[Carteira::Pdf::Desfazer::CHAVE]
-    return if marca.nil?
+    return (apolice.dono_documento if apolice.leitura_id) if marca.nil?
 
     lido = Carteira::DonoDoSeguro.abrir(marca[Carteira::Pdf::Desfazer::DONO_DEPOIS])
     lido == apolice.dono_documento ? Carteira::DonoDoSeguro.abrir(marca['dono']) : apolice.dono_documento

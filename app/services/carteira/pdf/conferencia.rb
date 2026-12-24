@@ -119,17 +119,17 @@ class Carteira::Pdf::Conferencia
     COBERTURAS.conferido(@apolice.pdf.blob_id, { 'usar' => o_que, 'aviso' => @aviso, **@aviso.slice('outro_documento'), **mais })
   end
 
-  # dono: o que fica no seguro. Quando ele sai, a marca guarda o de antes.
-  def sem_o_dono(dono)
-    return {} if dono
+  # dono: o que fica no seguro. Quando ele sai, ou o número muda, a marca guarda o de antes.
+  def o_dono_de_antes(dono, outro_numero: false)
+    return {} if dono && !outro_numero
 
-    { 'sem_dono' => true, 'dono' => Carteira::DonoDoSeguro.lacrar(@apolice.dono_documento) }
+    { 'sem_dono' => dono.nil?, 'dono' => Carteira::DonoDoSeguro.lacrar(@apolice.dono_documento) }
   end
 
   # Nada muda no número nem nas datas.
   def so_conferir(o_que)
     dono = @apolice.dono_documento unless de_outro_dono?
-    COBERTURAS.gravar(@apolice, dono_documento: dono, **conferido(o_que, **sem_o_dono(dono)))
+    COBERTURAS.gravar(@apolice, dono_documento: dono, **conferido(o_que, **o_dono_de_antes(dono)))
   end
 
   def usar_o_pdf
@@ -138,7 +138,8 @@ class Carteira::Pdf::Conferencia
     campos = novos.keys.map { |nome| campo(nome) }
     antes = novos.keys.index_with { |nome| Carteira::Campos.guardado(@apolice[nome]) }
     dono = @apolice.dono_documento unless outra_apolice?(novos) || de_outro_dono?
-    marca = conferido(PDF, 'antes' => antes, 'marcados' => campos - @apolice.corrigido_a_mao, **sem_o_dono(dono))
+    marca = conferido(PDF, 'antes' => antes, 'marcados' => campos - @apolice.corrigido_a_mao,
+                           **o_dono_de_antes(dono, outro_numero: novos.key?('numero')))
     trocar(novos, corrigido_a_mao: @apolice.corrigido_a_mao | campos, dono_documento: dono, **marca)
   end
 
@@ -205,11 +206,17 @@ class Carteira::Pdf::Conferencia
   def voltar(marca)
     aviso = COBERTURAS.a_conferir(@apolice.pdf.blob_id, marca['aviso'])
     # O dono que chegou depois do toque só valia com o PDF conferido, ou com o número dele.
-    volta_o_dono = marca['antes'].to_h.key?('numero') || dono_da_conferencia?(marca)
-    aviso[:dono_documento] = Carteira::DonoDoSeguro.abrir(marca['dono']) if marca['sem_dono'] && volta_o_dono
+    aviso[:dono_documento] = Carteira::DonoDoSeguro.abrir(marca['dono']) if volta_o_dono?(marca)
     return COBERTURAS.gravar(@apolice, **aviso) unless marca['antes']
 
     trocar(marca['antes'], corrigido_a_mao: @apolice.corrigido_a_mao - marca['marcados'], **aviso)
+  end
+
+  # A marca de antes de se guardar o dono não diz qual era.
+  def volta_o_dono?(marca)
+    return marca.key?('dono') || marca['sem_dono'] if marca['antes'].to_h.key?('numero')
+
+    marca['sem_dono'] && dono_da_conferencia?(marca)
   end
 
   # Ninguém disse outro dono depois do toque.

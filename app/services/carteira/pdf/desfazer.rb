@@ -75,7 +75,7 @@ class Carteira::Pdf::Desfazer
 
   def devolver(marca)
     mudancas = mudancas_que_voltam(marca)
-    volta_o_dono = volta_o_dono?(marca, mudancas)
+    volta_o_dono = volta_o_dono?(marca)
     campos = mudancas.to_h { |mudanca| [Carteira::Campos::COLUNAS.fetch(mudanca['campo']), mudanca['antes']] }
     @apolice.assign_attributes(Carteira::Campos.com_as_chaves(campos))
     @apolice.dono_documento = Carteira::DonoDoSeguro.abrir(marca['dono']) if volta_o_dono && @apolice.numero_chave == marca['numero']
@@ -84,8 +84,8 @@ class Carteira::Pdf::Desfazer
     anotar('corrigido', valores: { campos: mudancas.pluck('campo') }, mudancas: ao_contrario(mudancas)) if mudancas.any?
   end
 
-  def volta_o_dono?(marca, mudancas)
-    mudancas.pluck('campo').include?('numero') || @apolice.dono_documento == Carteira::DonoDoSeguro.abrir(marca[DONO_DEPOIS])
+  def volta_o_dono?(marca)
+    @apolice.numero_chave != marca['numero'] || @apolice.dono_documento == Carteira::DonoDoSeguro.abrir(marca[DONO_DEPOIS])
   end
 
   def mudancas_que_voltam(marca)

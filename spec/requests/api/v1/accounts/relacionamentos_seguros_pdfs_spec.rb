@@ -126,6 +126,19 @@ RSpec.describe 'Carteira de seguros: leitura de PDF', type: :request do
       expect(seguro.eventos.order(:id).pluck(:tipo)).to eq(%w[chegou_de_novo_pdf pdf_anexado corrigido corrigido pdf_tirado])
     end
 
+    it 'desfazer o mesmo número escrito de outro jeito não apaga o dono que chegou depois' do
+      leitura_id = ler_e_responder('numero' => 'EX000111')
+      post "#{base}/seguros/#{seguro.id}/pdf", params: { leituraId: leitura_id, usar: ['numero'] }, headers: admin.create_new_auth_token,
+                                               as: :json
+      guardado = response.parsed_body['pdfGuardado']
+      seguro.reload.update!(dono_documento: '40050060007')
+
+      delete "#{base}/seguros/#{seguro.id}/pdf", params: { desfazer: guardado }, headers: admin.create_new_auth_token, as: :json
+
+      expect(response).to have_http_status(:ok)
+      expect(seguro.reload).to have_attributes(numero: 'EX-000111', dono_documento: '40050060007')
+    end
+
     it 'desfazer deixa as duas datas como estão quando voltar uma só poria o fim antes do começo' do
       leitura_id = ler_e_responder('numero' => 'EX-000111', 'inicio_vigencia' => '2027-01-02', 'fim_vigencia' => '2028-01-02')
       post "#{base}/seguros/#{seguro.id}/pdf", params: { leituraId: leitura_id, usar: %w[comeca termina] },
