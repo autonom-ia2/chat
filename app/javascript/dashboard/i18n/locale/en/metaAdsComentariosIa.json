@@ -841,6 +841,154 @@
         "MOSTRAR": "Show on the post",
         "MOSTRAR_ANUNCIO": "Show on the ad"
       }
+    },
+    "VENDA": {
+      "VENDER": {
+        "TITULO": "What do you sell?",
+        "RESPONDE": "{nome} replies to people who comment and offers this at the right time. Got a price and a link? Add them too.",
+        "RESPONDE_NOVA": "{nome} will work for you: replies to people who comment and offers this at the right time. Got a price and a link? Add them too.",
+        "EXEMPLO_DO_CAMPO": "E.g. sales mentoring, 4 sessions, $97, yourcompany.com/mentoring",
+        "NO_DIRECT": {
+          "poe": "{nome}, already in your account, will also reply to people who write to you on Instagram Direct.",
+          "cria": "{nome} will also reply to people who write to you on Instagram Direct."
+        },
+        "LINK": "This link doesn't open. Paste it again or go on without it: {nome} calls you when someone wants to buy.",
+        "LINK_SEM_AVISO": "This link doesn't open. Paste it again or go on without it: {nome} gets the WhatsApp number of anyone who wants to buy.",
+        "TENTANDO": "It didn't work just now. You can leave: {nome} keeps trying, and you'll see it in Your posts when it starts.",
+        "SEM_INTERNET": "Your internet is down. As soon as it's back, we'll try again here.",
+        "MUDOU": "Who will reply on Direct has changed. Check the sentence and tap again.",
+        "BOTAO": {
+          "VENDER": "Start selling",
+          "RESPONDER": "Start replying",
+          "INDO": "Starting…",
+          "GUARDAR": "Save",
+          "GUARDANDO": "Saving…",
+          "VOLTAR_A_CUIDAR": "Save and resume",
+          "TENTAR": "Try now"
+        },
+        "PARAR": "Stop selling",
+        "PRIMEIRA": "Change the first message"
+      },
+      "CONVERSA": {
+        "TITULO": "How the conversation looks",
+        "NOTA_DELA": "You choose the material and the first message. {nome} writes the rest on the spot.",
+        "NOTA_DO_AGENTE": "{nome} writes it on the spot, with what you wrote.",
+        "COMENTARIO": "I want it!",
+        "ESCREVENDO": "{nome} is writing the example"
+      },
+      "FILA": {
+        "TITULO": {
+          "QUER_COMPRAR": "{Nome} wants to buy",
+          "PERGUNTOU_PRECO": "{Nome} asked for the price",
+          "SEM_RESPOSTA_NO_DIRECT": "{Nome} is waiting for a reply"
+        },
+        "PREFERE": "Prefers {horario}",
+        "DEIXOU": "Left a WhatsApp number",
+        "CHAMAR": "Message on WhatsApp",
+        "QUISERAM": "wanted to buy | wanted to buy"
+      },
+      "ALTO": {
+        "CUIDANDO": "{nome} is on it",
+        "FALTA_UM_TOQUE": "Just one tap left for you to know right away when someone wants to buy.",
+        "FALTA_ONDE": "Just say where {nome} should let you know when someone wants to buy.",
+        "NO_COMPUTADOR": "With this computer on, {nome} lets you know here when someone wants to buy.",
+        "PERGUNTANDO_CELULAR": "Your phone will ask if it can send notifications. Tap Allow.",
+        "PERGUNTANDO_COMPUTADOR": "Your computer will ask if it can send notifications. Click Allow.",
+        "TUDO_CERTO": "All set",
+        "TUDO_PRONTO": "All ready",
+        "QUANDO_COMENTAR": "When someone comments, {nome} replies.",
+        "TE_AVISA": "When someone wants to buy, {nome} lets you know.",
+        "DE_TUDO": "{nome} is taking care of everything",
+        "NINGUEM": "Nobody needs you right now.",
+        "SO_RECEBE": "On Direct, {nome} greets people who write and passes them to your team.",
+        "CONTINUA": "On Direct, {nome} keeps replying.",
+        "NEM_NO_DIRECT": "{nome} isn't replying here or on Direct. One tap, and {nome} is back on both.",
+        "PAUSOU": "You paused this post",
+        "PAUSOU_ANUNCIO": "You paused this ad"
+      },
+      "PAROU": {
+        "TITULO": "Nobody is replying on your Direct",
+        "SAIU": "{nome} left it. One tap, and {nome} replies to everyone who is waiting.",
+        "TOQUE": "One tap, and {nome} replies to everyone who is waiting.",
+        "SEM_ACESSO": "Send this screen's link to whoever manages the account.",
+        "BOTAO": "Bring {nome} back",
+        "BOTAO_NOVA": "Put {nome} on Direct",
+        "TIRAR": "Take {nome} off Direct"
+      },
+      "AVISO": {
+        "NO_CELULAR": "Notify me on this phone",
+        "NO_COMPUTADOR": "Notify me on this computer",
+        "CAMPO": "Which WhatsApp number?",
+        "PAIS": "Country",
+        "BOTAO": "Notify me",
+        "CONFIRA": "Check the number.",
+        "DA_EMPRESA": "That's the company's own number, and the notice is sent from it. Use another one, yours or a teammate's.",
+        "NAO_GUARDOU": "It didn't work just now. Tap again.",
+        "SEM_OUTRO": "I don't have another one",
+        "PREFIRO_AQUI": "I'd rather use this computer",
+        "CONVITE": "Want to know right away when someone wants to buy?"
+      },
+      "CONVITE": {
+        "TEXTO": "Want to sell here?",
+        "BOTAO": "Start"
+      },
+      "RECADO": {
+        "GUARDOU": "Saved. It applies from the next conversation.",
+        "COMECOU": "Done. {nome} is already selling here.",
+        "SEM_OFERTA": "{nome} no longer offers it, but keeps replying to comments.",
+        "PAROU_DE_VENDER": "{nome} stopped selling here.",
+        "DESFAZER": "Undo",
+        "VOLTOU_A_VENDER": "Done. {nome} is selling here again.",
+        "ABRIMOS": "We opened {nome}'s WhatsApp.",
+        "AINDA_NAO": "I haven't talked yet",
+        "VOLTOU_PARA_O_ALTO": "Got it. {Nome} is still waiting for you.",
+        "AVISA_NO_CELULAR": "Done. {nome} will let you know on this phone.",
+        "AVISA_NO_COMPUTADOR": "Done. With this computer on, {nome} lets you know here.",
+        "AVISA_NO_WHATSAPP": "Done. {nome} will let you know on WhatsApp.",
+        "SEM_OUTRO": "No problem. {nome} gets the WhatsApp number of anyone who wants to buy, and you'll see it in Your posts.",
+        "SAIU_DO_DIRECT": "{nome} left Direct. Now you're the one replying there.",
+        "VOLTOU_AO_DIRECT": "Done. {nome} is already replying on your Direct.",
+        "NAO_DEU": "It didn't work just now. Tap again."
+      },
+      "AJUSTES": {
+        "QUEM_COMENTA": "People who comment get",
+        "VOCE": "You get",
+        "NOTA": "{nome} writes the rest of the conversation on the spot.",
+        "VENDE": "What you sell",
+        "NADA": "Nothing for now",
+        "AVISA": "When {nome} lets you know",
+        "ESCOLHER": "Choose",
+        "DESLIGADOS": "Off",
+        "TODOS": "3 notices",
+        "DE_TRES": "1 of 3 notices | {count} of 3 notices"
+      },
+      "AVISOS": {
+        "TITULO": "When {nome} lets you know",
+        "ROTULO": "Applies to all your posts",
+        "NOME": "Notices",
+        "WANTS": "Someone wants to buy",
+        "PRICE": "Someone asked for a price {nome} doesn't know",
+        "DIRECT_STOPPED": "Nobody is replying on your Direct",
+        "SEM_AVISO": "Without the notice, you'll see who needs you in Your posts.",
+        "ONDE": "On your WhatsApp",
+        "ONDE_APARELHO": "Where you get them",
+        "NO_APARELHO": "On your phone or computer",
+        "NAO_GUARDOU": "Couldn't save it. Tap again."
+      },
+      "FAIXA": {
+        "NOME": "Who needs you",
+        "VER_MAIS": "See {count} more person | See {count} more people",
+        "VER_MENOS": "See less",
+        "COMENTARIOS": "{count} comment is waiting for a reply | {count} comments are waiting for a reply",
+        "COMENTARIOS_OU_MAIS": "{count} or more comments are waiting for a reply",
+        "PERIODO": "Last {days} days"
+      },
+      "PAGINA": {
+        "TITULO": "What {nome} sells",
+        "MAIS": "and {count} more",
+        "ALTERAR": "Change",
+        "VER_POSTS": "See the posts"
+      }
     }
   }
 }

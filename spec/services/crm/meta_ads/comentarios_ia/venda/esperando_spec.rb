@@ -27,7 +27,8 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Venda::Esperando do
     sale = quer(mari, phone: '+5511988881234', best_time: 'à noite')
 
     expect(esperam.sole).to include(id: mari.display_id, sale_id: sale.id, kind: 'wants', name: 'Mari', said: 'Quero!', phone: '+5511988881234',
-                                    best_time: 'à noite', direct_open: true, comment: { 'network' => 'instagram' },
+                                    best_time: 'à noite', direct_open: true,
+                                    comment: { 'network' => 'instagram', 'perfil' => "instagram-#{inbox.channel_id}" },
                                     conversation_path: "/app/accounts/#{account.id}/conversations/#{mari.display_id}")
   end
 

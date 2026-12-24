@@ -9,7 +9,7 @@ import {
 } from 'vue';
 import ComentariosIaAPI from 'dashboard/api/comentariosIa';
 import { comPrazo } from './comPrazo';
-import { lendoAgora } from './filaDoCuidado';
+import { lendoAgora, noDirect } from './filaDoCuidado';
 
 // Comentários que viram cliente (#2212): o cuidado de um post (Seus posts, B1) ou de um anúncio (B2). Recebe o alvo
 // { kind: 'post' | 'ad', id, perfil } (valor, ref ou getter; null não lê nada) e guarda o Painel do servidor. As escritas devolvem true
@@ -63,6 +63,16 @@ export const falhaDaEscrita = error => {
   if (error?.response?.status === 403) return 'acesso';
   const codigo = error?.response?.data?.error;
   return ESCRITA_INVALIDA.includes(codigo) ? codigo : 'rede';
+};
+
+// #4010: por que o "Começar a vender" não valeu. 'caiu' é nosso ou da Meta, e o servidor pode tentar de novo sozinho; 'sem_internet', a
+// tela tenta quando ela voltar; 'mudou', outra atendente entrou no meio. O resto é o de toda escrita.
+export const falhaDaVenda = error => {
+  const { status, data } = error?.response || {};
+  if (!status) return navigator.onLine ? 'caiu' : 'sem_internet';
+  if (status >= 500 || data?.error === 'meta_unavailable') return 'caiu';
+  if (data?.error === 'attendant_changed') return 'mudou';
+  return falhaDaEscrita(error);
 };
 
 // #3489: por que o "Chamar no privado" foi recusado, para a tela dizer o certo e o que fazer. Os códigos do servidor que a tela
@@ -162,7 +172,7 @@ export function useCuidado(alvo) {
   };
 
   // A resposta de uma escrita só entra no Painel se o alvo ainda é o mesmo.
-  const escrever = async chamada => {
+  const escrever = async (chamada, porque = falhaDaEscrita) => {
     const deQuem = chaveDo(target());
     salvando.value = true;
     falhaAoSalvar.value = null;
@@ -174,7 +184,7 @@ export function useCuidado(alvo) {
       }
       return true;
     } catch (error) {
-      falhaAoSalvar.value = falhaDaEscrita(error);
+      falhaAoSalvar.value = porque(error);
       return false;
     } finally {
       salvando.value = false;
@@ -216,6 +226,12 @@ export function useCuidado(alvo) {
     );
   const pausar = () => mudarStatus('paused');
   const voltar = () => mudarStatus('on');
+
+  // #4010: começar a vender, mudar o texto e parar. O que falhou fica em `falhaAoSalvar` (falhaDaVenda).
+  const vender = pedido =>
+    escrever(() => ComentariosIaAPI.vender(target(), pedido), falhaDaVenda);
+  const pararDeVender = () =>
+    escrever(() => ComentariosIaAPI.pararDeVender(target()), falhaDaVenda);
 
   // O último passo do dono: comentários do post e o que a IA faria com cada um. Falha: null.
   // `escrita` (#2458): { assuntoProibido, tom }, só com a IA escrevendo. `quem` (#3306): { modes, agent_id } e,
@@ -536,18 +552,35 @@ export function useCuidado(alvo) {
   const resolver = id => {
     resolvidos.value = [...resolvidos.value, id];
   };
+  // Voltou a esperar: "Ainda não falei" (#4010).
+  const devolver = id => {
+    resolvidos.value = resolvidos.value.filter(outro => outro !== id);
+  };
   const mostrados = ref([]);
   const tirarDosEscondidos = id => {
     mostrados.value = [...mostrados.value, id];
   };
   const sem = (lista, ids) =>
     (lista || []).filter(({ id }) => !ids.value.includes(id));
+  // #4010: quem espera no Direct, sem quem já foi respondido no comentário ou chamado no WhatsApp agora.
+  const vendaNaTela = ({ sale }) =>
+    sale && {
+      sale: {
+        ...sale,
+        waiting: (sale.waiting || []).filter(
+          ({ id, comment }) =>
+            !resolvidos.value.includes(comment?.comment_id) &&
+            !resolvidos.value.includes(noDirect(id))
+        ),
+      },
+    };
   const naTela = computed(
     () =>
       painel.value && {
         ...painel.value,
         to_see: sem(painel.value.to_see, resolvidos),
         hidden: sem(painel.value.hidden, mostrados),
+        ...vendaNaTela(painel.value),
       }
   );
 
@@ -575,6 +608,7 @@ export function useCuidado(alvo) {
     painel,
     naTela,
     resolver,
+    devolver,
     tirarDosEscondidos,
     carregando,
     erro,
@@ -585,6 +619,8 @@ export function useCuidado(alvo) {
     salvar,
     pausar,
     voltar,
+    vender,
+    pararDeVender,
     previa,
     promessa,
     rascunho,

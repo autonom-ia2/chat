@@ -1,6 +1,7 @@
 <script setup>
 import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { telefoneNoTexto } from 'dashboard/components-next/conversa-canal/mais/telefoneDoPais';
 import { usePermissionGranted } from 'dashboard/composables/useCanManage';
 import { intlLocale, relativeTime } from '../metaAdsHelpers';
 import BotaoDoTopo from './BotaoDoTopo.vue';
@@ -16,10 +17,13 @@ import {
 } from './quemResponde';
 import { SITES } from './redes';
 import { useCopiarLink } from './useCopiarLink';
+import ConviteDaVenda from './venda/ConviteDaVenda.vue';
+import PedidoDeAviso from './venda/PedidoDeAviso.vue';
 
 // Cuidar dos comentários ligado (#4059): uma fila só. No alto, a primeira pessoa que espera (ou o grupo que um toque resolve), com um
 // botão; embaixo, as outras; por fim, os números. Ninguém esperando, o alto diz isso em uma frase. Pausado ou sem quem responda, o alto
 // traz o botão que resolve, e a fila fica embaixo. Sem `canManage`, a tela mostra quem espera e o link para mandar a quem resolve.
+// Com a venda (#4010), quem quer comprar é o primeiro da fila, e o alto também diz quem responde o Direct e onde a dona é avisada.
 const props = defineProps({
   // O Painel do servidor.
   data: { type: Object, required: true },
@@ -45,6 +49,13 @@ const props = defineProps({
   semSaida: { type: Boolean, default: false },
   // A conexão caiu, e o alto da tela é o do aviso: aqui, só os números e os ajustes.
   semTopo: { type: Boolean, default: false },
+  // #4010: o useVendaNoPost e o useAvisosDaVenda, já abertos (reactive). Sem a venda na conta, `venda.sale` é null e nada aqui muda.
+  venda: { type: Object, default: () => ({}) },
+  avisos: { type: Object, default: () => ({}) },
+  // Acabou de começar a vender, ou tocou em "Me avisar": o alto pergunta onde.
+  pedindoAviso: { type: Boolean, default: false },
+  // Acabou de dizer onde: a linha verde já conta que ela é avisada, e o alto não repete.
+  avisoPronto: { type: Boolean, default: false },
 });
 const emit = defineEmits([
   'fazer',
@@ -54,6 +65,12 @@ const emit = defineEmits([
   'abrirAgente',
   'outros',
   'ajustes',
+  'vender',
+  'quiseram',
+  'pedirAviso',
+  'avisoPronto',
+  'tirarDoDirect',
+  'porDeVolta',
 ]);
 
 const KEY = 'META_ADS_COMMENTS_AI.FILA';
@@ -69,12 +86,24 @@ const contado = (chave, count, extra = {}) =>
   );
 const texto = (chave, extra = {}) =>
   t(`${KEY}.${chave}`, { ...props.agente, ...extra });
+// As frases da venda chamam pelo nome quem responde o Direct.
+const daVenda = (chave, extra = {}) =>
+  t(`META_ADS_COMMENTS_AI.VENDA.${chave}`, {
+    nome: props.venda.nome,
+    ...extra,
+  });
 
 const noPrivado = computed(() => props.data.modes?.includes(NO_PRIVADO));
 const noComentario = computed(() => props.data.modes?.includes(NO_COMENTARIO));
 const pausado = computed(() => props.data.care === 'paused');
 const parada = computed(() => redeParada(props.data));
 const responde = computed(() => !pausado.value && !parada.value);
+// Vende aqui, e ninguém responde quem escreve no Direct.
+const direto = computed(
+  () =>
+    responde.value &&
+    Boolean(props.venda.vende && props.venda.sale?.direct_stopped)
+);
 const fila = computed(() =>
   montarFila(props.data, {
     agenteLe: responde.value && !props.semSaida,
@@ -114,6 +143,8 @@ const ICONE = {
   'de-novo': 'i-lucide-refresh-cw',
   ligar: 'i-lucide-arrow-right',
   'deixar-com-o-agente': 'i-lucide-sparkles',
+  'responder-no-direct': 'i-lucide-reply',
+  chamar: 'i-lucide-message-circle',
 };
 const dicaDe = (linha, nomes, rede) => {
   if (props.naoSairam[linha.id] && linha.acao === 'mandar')
@@ -137,7 +168,36 @@ const rotuloDe = (linha, rede) => {
     ? contado(`BOTAO.${chave}`, linha.itens.length)
     : texto(`BOTAO.${chave}`);
 };
+// Quem espera no Direct. Com o WhatsApp dela, a linha mostra o número e a melhor hora; sem ele, o que ela escreveu.
+const falaDaPessoa = ({ phone, best_time: horario, said }) => {
+  if (phone)
+    return horario
+      ? daVenda('FILA.PREFERE', { horario })
+      : daVenda('FILA.DEIXOU');
+  return said ? `“${said}”` : '';
+};
+const vistaDaPessoa = linha => {
+  const { pessoa, tipo, acao } = linha;
+  const nomes = {
+    Nome: pessoa.name || texto('ALGUEM.INICIO'),
+    nome: pessoa.name || texto('ALGUEM.MEIO'),
+  };
+  const titulo = daVenda(`FILA.TITULO.${tipo}`, nomes);
+  return {
+    ...linha,
+    frase: titulo,
+    quem: titulo,
+    nome: nomes.Nome,
+    quando: relativeTime(pessoa.at, locale.value, 'short'),
+    fala: falaDaPessoa(pessoa),
+    telefone: pessoa.phone ? telefoneNoTexto(pessoa.phone) : '',
+    botao:
+      acao === 'chamar' ? daVenda('FILA.CHAMAR') : texto('BOTAO.RESPONDER'),
+    icone: ICONE[acao],
+  };
+};
 const vista = linha => {
+  if (linha.pessoa) return vistaDaPessoa(linha);
   const { itens, tipo, item } = linha;
   const rede = NOMES[(item || itens[0]).network];
   const pronta = {
@@ -169,7 +229,12 @@ const vista = linha => {
   };
 };
 const linhas = computed(() => fila.value.linhas.map(vista));
-const primeira = computed(() => (responde.value ? linhas.value[0] : null));
+const primeira = computed(() =>
+  responde.value && !direto.value ? linhas.value[0] : null
+);
+const comPedido = computed(
+  () => props.pedindoAviso && responde.value && !direto.value && !primeira.value
+);
 
 // As mensagens a caminho: quantas faltam e em quanto tempo termina (a rede limita por hora).
 const queue = computed(() => props.data.queue || {});
@@ -208,13 +273,27 @@ const numeros = computed(() => {
     ['RESPONDERAM', replied],
   ];
   const seguidor = props.data.delivery === SO_SEGUIDOR && path;
-  const privados = seguidor ? doCaminho : doPrivado;
+  const { vende } = props.venda;
+  const privados = seguidor ? doCaminho.slice(vende ? 1 : 0) : doPrivado;
+  const comRespondidos =
+    noComentario.value &&
+    !(noPrivado.value && (seguidor || vende || !publicas));
   const lista = [
     ...(noPrivado.value ? privados : []),
-    ...(noComentario.value && !(noPrivado.value && (seguidor || !publicas))
-      ? [['RESPONDIDOS', publicas]]
-      : []),
-  ].map(([chave, valor]) => ({ chave, valor: Number(valor) || 0 }));
+    ...(comRespondidos ? [['RESPONDIDOS', publicas]] : []),
+    ...(vende ? [['QUISERAM', props.venda.sale.wanted]] : []),
+  ].map(([chave, valor]) => {
+    const quantos = Number(valor) || 0;
+    const comprar = chave === 'QUISERAM';
+    return {
+      chave,
+      valor: quantos,
+      nome: comprar
+        ? t('META_ADS_COMMENTS_AI.VENDA.FILA.QUISERAM', quantos)
+        : contado(`NUMEROS.${chave}`, quantos),
+      abre: comprar && quantos > 0,
+    };
+  });
   return lista.some(({ valor }) => valor) ? lista : [];
 });
 
@@ -234,14 +313,41 @@ const apoioPausado = () => {
     ? contado('PAUSADO.COM_FILA', aCaminho.value)
     : texto('PAUSADO.TEXTO');
 };
+// Pausar o post não tira a atendente do Direct: o alto diz as duas coisas, e dá para tirar.
+const pausadoComVenda = () => {
+  const frase = daVenda(
+    props.noAnuncio ? 'ALTO.PAUSOU_ANUNCIO' : 'ALTO.PAUSOU'
+  );
+  const { atendente, soRecebe, podeTirar, podePorDeVolta, mexendo } =
+    props.venda;
+  if (!atendente)
+    return {
+      frase,
+      apoio: podePorDeVolta ? daVenda('ALTO.NEM_NO_DIRECT') : apoioPausado(),
+    };
+  return {
+    frase,
+    apoio: [
+      apoioPausado(),
+      !aCaminho.value && daVenda(soRecebe ? 'ALTO.SO_RECEBE' : 'ALTO.CONTINUA'),
+    ]
+      .filter(Boolean)
+      .join(' '),
+    link: podeTirar && {
+      texto: daVenda('PAROU.TIRAR'),
+      tocar: () => !mexendo && emit('tirarDoDirect'),
+    },
+  };
+};
 const topoPausado = () => ({
   frase: texto(props.canManage ? 'PAUSADO.TITULO' : 'PAUSADO.TITULO_SO_VE'),
   apoio: apoioPausado(),
+  ...(props.canManage && props.venda.vende ? pausadoComVenda() : {}),
   botao: props.canManage
     ? {
         texto: texto('PAUSADO.BOTAO'),
         icone: 'i-lucide-play',
-        indo: props.busy,
+        indo: props.busy || props.venda.mexendo,
         tocar: () => emit('voltarACuidar'),
       }
     : LINK.value,
@@ -275,6 +381,23 @@ const topoParado = () => {
       : LINK.value,
   };
 };
+const topoDoDirect = () => {
+  const { podePorDeVolta, quemEntra, mexendo } = props.venda;
+  const saiu = quemEntra?.action === 'poe';
+  const apoio = saiu ? 'PAROU.SAIU' : 'PAROU.TOQUE';
+  return {
+    frase: daVenda('PAROU.TITULO'),
+    apoio: daVenda(podePorDeVolta ? apoio : 'PAROU.SEM_ACESSO'),
+    botao: podePorDeVolta
+      ? {
+          texto: daVenda(saiu ? 'PAROU.BOTAO' : 'PAROU.BOTAO_NOVA'),
+          icone: saiu ? 'i-lucide-rotate-ccw' : undefined,
+          indo: mexendo,
+          tocar: () => emit('porDeVolta'),
+        }
+      : LINK.value,
+  };
+};
 // Todos os que respondem estão de pé; senão, a frase não promete que o agente está cuidando.
 const agenteDePe = computed(() => {
   const redes = props.data.responders || [];
@@ -288,8 +411,23 @@ const apoioEmDia = () => {
   if (antigos) return contado('ANTIGOS', antigos);
   if (noPrivado.value && props.data.delivery === SO_SEGUIDOR)
     return texto('EM_DIA.SEGUIDOR');
-  return faltaLer.value ? '' : texto('EM_DIA.TEXTO');
+  if (faltaLer.value) return '';
+  if (props.venda.vende && props.avisos.avisaCompra)
+    return `${daVenda('ALTO.NINGUEM')} ${daVenda('ALTO.TE_AVISA')}`;
+  return !props.venda.vende && props.venda.soRecebe
+    ? daVenda('ALTO.SO_RECEBE')
+    : texto('EM_DIA.TEXTO');
 };
+// Ainda não chegou ninguém, e o post já vende.
+const comecoDaVenda = () => ({
+  frase: daVenda(props.avisoPronto ? 'ALTO.TUDO_CERTO' : 'ALTO.TUDO_PRONTO'),
+  apoio: [
+    daVenda('ALTO.QUANDO_COMENTAR', { nome: props.agente.quem }),
+    props.avisos.avisaCompra && !props.avisoPronto && daVenda('ALTO.TE_AVISA'),
+  ]
+    .filter(Boolean)
+    .join(' '),
+});
 const comecando = computed(
   () =>
     agenteDePe.value &&
@@ -302,6 +440,7 @@ const comecando = computed(
 const topo = computed(() => {
   if (pausado.value) return topoPausado();
   if (parada.value) return topoParado();
+  if (direto.value) return topoDoDirect();
   if (primeira.value) return { frase: primeira.value.frase, apoio: '' };
   if (andamento.value)
     return {
@@ -310,11 +449,17 @@ const topo = computed(() => {
         .filter(Boolean)
         .join(' '),
     };
+  if (comecando.value && props.venda.vende) return comecoDaVenda();
   if (comecando.value)
     return { frase: texto('COMECO.TITULO'), apoio: texto('COMECO.TEXTO') };
   if (faltaLer.value && !agenteDePe.value)
     return {
       frase: t('META_ADS_COMMENTS_AI.BADGE_ON'),
+      apoio: apoioEmDia(),
+    };
+  if (props.venda.vende && agenteDePe.value)
+    return {
+      frase: daVenda('ALTO.DE_TUDO', { nome: props.agente.Quem }),
       apoio: apoioEmDia(),
     };
   return {
@@ -323,8 +468,27 @@ const topo = computed(() => {
   };
 });
 const emDia = computed(
-  () => responde.value && !primeira.value && !andamento.value
+  () => responde.value && !direto.value && !primeira.value && !andamento.value
 );
+// Com tudo em dia, uma pergunta e um botão: ser avisada ou começar a vender.
+const convite = computed(() => {
+  if (!emDia.value || comPedido.value) return null;
+  if (props.venda.vende)
+    return props.avisos.falta
+      ? {
+          texto: daVenda('AVISO.CONVITE'),
+          botao: daVenda('AVISO.BOTAO'),
+          tocar: () => emit('pedirAviso'),
+        }
+      : null;
+  return props.canManage && props.venda.disponivel
+    ? {
+        texto: daVenda('CONVITE.TEXTO'),
+        botao: daVenda('CONVITE.BOTAO'),
+        tocar: () => emit('vender'),
+      }
+    : null;
+});
 const tocarNaPrimeira = linha => {
   if (linha.href) emit('naRede');
   else emit('fazer', linha);
@@ -332,6 +496,7 @@ const tocarNaPrimeira = linha => {
 
 // O que vem embaixo: a fila sem a primeira ou, com tudo em dia, o que ficou para trás há mais de 7 dias.
 const outras = computed(() => {
+  if (comPedido.value) return [];
   if (!emDia.value) return linhas.value.slice(primeira.value ? 1 : 0);
   const { antigos } = fila.value;
   if (!props.canManage || !antigos.length) return [];
@@ -389,8 +554,16 @@ const girando = computed(
 
 <template>
   <div class="contents">
+    <PedidoDeAviso
+      v-if="!semTopo && comPedido"
+      :nome="venda.nome"
+      :avisos="avisos"
+      :post="post"
+      :nome-do-post="nomeDoPost"
+      @pronto="chave => emit('avisoPronto', chave)"
+    />
     <TopoDoCuidado
-      v-if="!semTopo"
+      v-else-if="!semTopo"
       :frase="topo.frase"
       :apoio="topo.apoio"
       :post="post"
@@ -422,6 +595,15 @@ const girando = computed(
               class="m-0 line-clamp-4 break-words text-xl font-medium leading-7 text-white"
             >
               {{ primeira.fala }}
+              <template v-if="primeira.telefone">
+                <span class="hidden sm:inline">{{ PONTO }}</span>
+                <span
+                  data-venda-telefone
+                  class="block whitespace-nowrap sm:inline"
+                >
+                  {{ primeira.telefone }}
+                </span>
+              </template>
             </p>
             <p
               v-if="primeira.dica"
@@ -448,14 +630,24 @@ const girando = computed(
             @click="LINK.tocar"
           />
         </div>
-        <BotaoDoTopo
-          v-else
-          data-ia-botao
-          :texto="topo.botao.texto"
-          :icone="topo.botao.icone"
-          :indo="topo.botao.indo"
-          @click="!topo.botao.indo && topo.botao.tocar()"
-        />
+        <div v-else class="flex flex-col items-center gap-3 sm:flex-row">
+          <BotaoDoTopo
+            data-ia-botao
+            :texto="topo.botao.texto"
+            :icone="topo.botao.icone"
+            :indo="topo.botao.indo"
+            @click="!topo.botao.indo && topo.botao.tocar()"
+          />
+          <button
+            v-if="topo.link"
+            type="button"
+            data-venda-tirar
+            class="min-h-11 border-0 bg-transparent px-2 text-base font-medium text-white/85 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"
+            @click="topo.link.tocar()"
+          >
+            {{ topo.link.texto }}
+          </button>
+        </div>
       </template>
     </TopoDoCuidado>
 
@@ -488,31 +680,52 @@ const girando = computed(
       {{ rodape }}
     </p>
 
+    <ConviteDaVenda
+      v-if="!semTopo && convite"
+      data-venda-convite
+      :texto="convite.texto"
+      :botao="convite.botao"
+      @tocar="convite.tocar()"
+    />
+
     <section
-      v-if="numeros.length"
+      v-if="numeros.length && !comPedido"
       data-ia-numeros
       :aria-label="texto('RESULTADO')"
       class="grid gap-3 rounded-2xl bg-n-solid-1 p-4 ring-1 ring-inset ring-n-weak md:p-6"
       :class="COLUNAS[numeros.length]"
     >
-      <div
-        v-for="{ chave, valor } in numeros"
+      <component
+        :is="abre ? 'button' : 'div'"
+        v-for="{ chave, valor, nome, abre } in numeros"
         :key="chave"
-        class="flex min-w-0 flex-col"
+        :type="abre ? 'button' : undefined"
+        :data-ia-numero="chave"
+        class="flex min-w-0 flex-col items-start justify-start rounded-lg border-0 bg-transparent p-0 text-start focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
+        @click="abre && emit('quiseram')"
       >
         <span
-          class="text-2xl font-bold leading-8 tracking-tight text-n-slate-12 tabular-nums"
+          class="flex items-center gap-2 text-2xl font-bold leading-8 tracking-tight tabular-nums"
+          :class="abre ? 'text-n-blue-11' : 'text-n-slate-12'"
         >
           {{ format(valor) }}
+          <span
+            v-if="abre"
+            class="i-lucide-chevron-right size-5"
+            aria-hidden="true"
+          />
         </span>
-        <span class="text-sm leading-5 text-n-slate-11">
-          {{ contado(`NUMEROS.${chave}`, valor) }}
+        <span
+          class="text-sm leading-5"
+          :class="abre ? 'text-n-blue-11' : 'text-n-slate-11'"
+        >
+          {{ nome }}
         </span>
-      </div>
+      </component>
     </section>
 
     <button
-      v-if="canManage"
+      v-if="canManage && !comPedido"
       type="button"
       data-ia-ajustes
       class="flex min-h-14 w-full items-center gap-4 rounded-2xl border-0 bg-n-solid-1 px-4 text-start text-base font-medium text-n-slate-12 ring-1 ring-inset ring-n-weak transition hover:bg-n-alpha-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11 md:px-6"

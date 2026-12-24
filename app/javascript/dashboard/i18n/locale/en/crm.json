@@ -7175,6 +7175,7 @@
     "FILTRO_DO_LINK": {
       "DA_IA": "Handed over by AI",
       "ESPERANDO": "Waiting over {n} min",
+      "QUIS_COMPRAR": "Wanted to buy",
       "DA_IA_ESPERANDO": "From AI, waiting {n}+ min",
       "DESDE_DIAS": "Started in the last {n} days"
     }

@@ -60,6 +60,15 @@ vi.mock(
     },
   })
 );
+// #4010: a faixa tem os testes dela (FaixaDaVenda.spec.js); aqui, onde aparece e com o quê.
+vi.mock('../components/FaixaDaVenda.vue', () => ({
+  default: {
+    name: 'FaixaDaVenda',
+    props: ['noComentario', 'ouMais'],
+    emits: ['verComentarios'],
+    template: '<div data-faixa />',
+  },
+}));
 const caixas = ref({});
 vi.mock('dashboard/composables/store', async importOriginal => ({
   ...(await importOriginal()),
@@ -560,6 +569,74 @@ describe('Seus posts (#2304)', () => {
       'Números dos últimos 30 dias'
     );
   });
+  describe('com a venda na conversa (#4010)', () => {
+    const comQuemEspera = () =>
+      instagram({
+        waiting_status: 'ok',
+        posts: [post('a', { waiting: 2 }), post('b', { waiting: 0 })],
+      });
+    const faixa = wrapper => wrapper.findComponent({ name: 'FaixaDaVenda' });
+
+    beforeEach(() => {
+      flags.value = ['meta_ads_venda_na_conversa'];
+    });
+
+    it('a faixa fica no alto, com os comentários dentro; "Ver" filtra a grade', async () => {
+      responder(comQuemEspera());
+      const wrapper = await montar();
+
+      expect(faixa(wrapper).props()).toEqual({
+        noComentario: 2,
+        ouMais: false,
+      });
+      expect(wrapper.find('[data-seus-posts-atencao]').exists()).toBe(false);
+
+      await faixa(wrapper).vm.$emit('verComentarios');
+      expect(
+        wrapper
+          .findAll('[data-seus-posts-card]')
+          .map(card => card.attributes('data-seus-posts-card'))
+      ).toEqual(['a']);
+      expect(faixa(wrapper).props('noComentario')).toBe(0);
+    });
+
+    it('aparece com a Meta fora do ar e com a página sem abrir; sem acesso, não', async () => {
+      responder(instagram({ status: 'unavailable', posts: [] }));
+      expect(faixa(await montar()).exists()).toBe(true);
+
+      SeusPostsAPI.get.mockRejectedValue(new Error('rede'));
+      expect(faixa(await montar()).exists()).toBe(true);
+
+      SeusPostsAPI.get.mockRejectedValue({ response: { status: 403 } });
+      expect(faixa(await montar()).exists()).toBe(false);
+    });
+
+    it('o período vira uma escolha só', async () => {
+      responder(instagram());
+      const wrapper = await montar();
+
+      expect(wrapper.find('[data-seus-posts-dias]').exists()).toBe(false);
+      const periodo = wrapper.findComponent('[data-seus-posts-periodo]');
+      expect(periodo.props('options').map(({ label }) => label)).toEqual([
+        'Últimos 7 dias',
+        'Últimos 30 dias',
+        'Últimos 90 dias',
+      ]);
+      await periodo.vm.$emit('update:modelValue', 7);
+      expect(route.query).toEqual({ dias: '7' });
+    });
+
+    it('sem a chave, a página fica como antes', async () => {
+      flags.value = [];
+      responder(comQuemEspera());
+      const wrapper = await montar();
+
+      expect(faixa(wrapper).exists()).toBe(false);
+      expect(wrapper.find('[data-seus-posts-atencao]').exists()).toBe(true);
+      expect(wrapper.findAll('[data-seus-posts-dias]')).toHaveLength(3);
+    });
+  });
+
   describe('comentários esperando você (F2 #2305)', () => {
     const comComentarios = () =>
       instagram({

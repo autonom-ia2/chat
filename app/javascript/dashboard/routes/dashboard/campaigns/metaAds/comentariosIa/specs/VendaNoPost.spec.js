@@ -1,0 +1,594 @@
+import { flushPromises, mount } from '@vue/test-utils';
+import { createI18n } from 'vue-i18n';
+import ptBR from 'dashboard/i18n/locale/pt_BR/metaAdsComentariosIa.json';
+import ComentariosIaAPI from 'dashboard/api/comentariosIa';
+import VendasNoDirectAPI from 'dashboard/api/vendasNoDirect';
+import CuidarComentarios from '../CuidarComentarios.vue';
+import { painelDoCuidado } from './painelDoCuidado';
+
+// Vender na conversa (#4010): a jornada da dona no post, do "O que você vende?" até quem quer comprar.
+vi.mock('dashboard/composables', () => ({ useAlert: vi.fn() }));
+vi.mock('dashboard/api/seusPosts', () => ({
+  default: { reply: vi.fn(), hide: vi.fn() },
+}));
+vi.mock('dashboard/api/comentariosIa', () => ({
+  default: {
+    getCuidado: vi.fn(),
+    saveCuidado: vi.fn(),
+    previa: vi.fn(),
+    rascunho: vi.fn(),
+    promessa: vi.fn(),
+    vender: vi.fn(),
+    pararDeVender: vi.fn(),
+    exemploDaVenda: vi.fn(),
+  },
+}));
+vi.mock('dashboard/api/vendasNoDirect', () => ({
+  default: {
+    getAvisos: vi.fn(),
+    saveAvisos: vi.fn(),
+    marcarChamada: vi.fn(),
+    porDeVolta: vi.fn(),
+    tirarDoDirect: vi.fn(),
+  },
+}));
+vi.mock('dashboard/composables/useAccount', () => ({
+  useAccount: () => ({
+    accountScopedRoute: (name, params, query) => ({ name, params, query }),
+    isCloudFeatureEnabled: () => false,
+  }),
+}));
+const push = vi.fn();
+const rota = { path: '/cuidar', params: {}, query: {} };
+vi.mock('vue-router', () => ({
+  useRouter: () => ({ push, replace: vi.fn() }),
+  useRoute: () => rota,
+}));
+vi.mock('dashboard/composables/useCanManage', () => ({
+  usePermissionGranted: () => ({ __v_isRef: true, value: true }),
+}));
+vi.mock('dashboard/composables/useAdmin', () => ({
+  useAdmin: () => ({ isAdmin: { __v_isRef: true, value: true } }),
+}));
+vi.mock('dashboard/composables/store', async importOriginal => ({
+  ...(await importOriginal()),
+  useMapGetter: nome => {
+    if (nome === 'inboxes/getInbox') return { value: () => undefined };
+    if (nome === 'globalConfig/get') return { value: {} };
+    return { value: undefined };
+  },
+}));
+vi.mock(
+  'dashboard/routes/dashboard/autonomia/agentes/composables/usePermissoesDaJornada',
+  () => ({
+    usePermissoesDaJornada: () => ({
+      podeConectarCanal: { __v_isRef: true, value: true },
+    }),
+  })
+);
+vi.mock('dashboard/composables/useFacebookPageConnect', () => ({
+  useFacebookPageConnect: () => ({ preloadSdk: vi.fn(), login: vi.fn() }),
+}));
+
+const target = { kind: 'post', id: '1790', perfil: 'instagram-7' };
+const TEXTO = 'Mentoria, R$ 497, acme.com/m';
+const PRONTA = 'Oi! Aqui está: https://acme.com/e';
+const venda = (extra = {}) => ({
+  available: true,
+  sells_text: '',
+  selling_since: null,
+  broken_link: false,
+  entry: { action: 'cria', name: 'Ana' },
+  attendant: null,
+  last_text: '',
+  direct_stopped: false,
+  waiting: [],
+  wanted: 0,
+  ...extra,
+});
+const vendendo = (extra = {}) =>
+  venda({
+    sells_text: TEXTO,
+    selling_since: '2026-12-24T10:00:00Z',
+    entry: { action: 'usa', name: 'Ana' },
+    attendant: { id: 3, name: 'Ana', only_welcomes: false },
+    ...extra,
+  });
+const ligado = (sale, extra = {}) =>
+  painelDoCuidado({
+    care: 'on',
+    care_id: 55,
+    modes: ['comment', 'private'],
+    message: PRONTA,
+    para_quem: 'Quem pedir',
+    sale,
+    ...extra,
+  });
+const avisos = (extra = {}) => ({
+  wants: true,
+  price: true,
+  direct_stopped: true,
+  phone: null,
+  no_phone: false,
+  whatsapp: true,
+  device: false,
+  ...extra,
+});
+const AVISADA = avisos({ phone: '+5511987654321' });
+const MARI = {
+  id: 90,
+  sale_id: 12,
+  kind: 'wants',
+  name: 'Mari',
+  said: 'quero sim!',
+  at: new Date(Date.now() - 120000).toISOString(),
+  phone: '+5511988881234',
+  best_time: 'à noite',
+  direct_open: true,
+  conversation_path: '/app/accounts/1/conversations/90',
+  comment: null,
+};
+
+const montadas = [];
+const montar = async (data, { lidos = AVISADA, ...props } = {}) => {
+  ComentariosIaAPI.getCuidado.mockResolvedValue({ data });
+  VendasNoDirectAPI.getAvisos.mockResolvedValue({ data: lidos });
+  const wrapper = mount(CuidarComentarios, {
+    props: { target, canManage: true, instagramInboxId: 8, ...props },
+    global: {
+      plugins: [
+        createI18n({
+          legacy: false,
+          locale: 'pt_BR',
+          messages: { pt_BR: ptBR },
+        }),
+      ],
+      stubs: { teleport: true },
+    },
+  });
+  montadas.push(wrapper);
+  await flushPromises();
+  return wrapper;
+};
+const topo = wrapper => wrapper.find('[data-heroi]').text();
+const recado = wrapper => wrapper.find('[data-ia-recado]');
+const tocar = async (wrapper, seletor) => {
+  await wrapper.find(seletor).trigger('click');
+  await flushPromises();
+};
+const escrever = async (wrapper, texto) => {
+  const campo = wrapper.find('[data-venda-texto]');
+  await campo.setValue(texto);
+  await campo.trigger('blur');
+  await flushPromises();
+};
+const falhou = (status, error) =>
+  Object.assign(new Error('x'), {
+    response: status ? { status, data: { error } } : undefined,
+  });
+
+HTMLDialogElement.prototype.showModal = vi.fn();
+HTMLDialogElement.prototype.close = vi.fn();
+
+describe('vender na conversa (#4010)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    rota.query = {};
+    ComentariosIaAPI.rascunho.mockResolvedValue({
+      data: { status: 'ready', message: PRONTA },
+    });
+    ComentariosIaAPI.promessa.mockResolvedValue({ data: { promises: false } });
+    ComentariosIaAPI.exemploDaVenda.mockResolvedValue({
+      data: {
+        status: 'ready',
+        person: 'quanto é?',
+        reply: 'R$ 497, por aqui: acme.com/m',
+        broken_link: false,
+      },
+    });
+    VendasNoDirectAPI.marcarChamada.mockResolvedValue({ data: {} });
+  });
+  afterEach(() => {
+    montadas.splice(0).forEach(wrapper => wrapper.unmount());
+    vi.useRealTimers();
+  });
+
+  it('sem a venda na conta, desligado abre os passos de sempre', async () => {
+    const wrapper = await montar(painelDoCuidado());
+
+    expect(wrapper.find('[data-ia-dono]').exists()).toBe(true);
+    expect(wrapper.find('[data-venda-vender]').exists()).toBe(false);
+    expect(VendasNoDirectAPI.getAvisos).not.toHaveBeenCalled();
+  });
+
+  it('um campo e um botão: escreveu, viu o exemplo, começou, e a tela pergunta onde avisar', async () => {
+    const wrapper = await montar(painelDoCuidado({ sale: venda() }), {
+      lidos: avisos(),
+    });
+    expect(topo(wrapper)).toContain('O que você vende?');
+    expect(wrapper.find('[data-venda-comecar]').text()).toBe(
+      'Começar a responder'
+    );
+    expect(wrapper.find('[data-venda-no-direct]').exists()).toBe(false);
+
+    await escrever(wrapper, TEXTO);
+    expect(wrapper.find('[data-venda-comecar]').text()).toBe(
+      'Começar a vender'
+    );
+    expect(wrapper.find('[data-venda-no-direct]').text()).toBe(
+      'Ana também vai responder quem escrever no seu Direct.'
+    );
+    expect(wrapper.find('[data-venda-resposta]').text()).toBe(
+      'R$ 497, por aqui: acme.com/m'
+    );
+
+    ComentariosIaAPI.vender.mockResolvedValue({ data: ligado(vendendo()) });
+    await tocar(wrapper, '[data-venda-comecar]');
+
+    expect(ComentariosIaAPI.vender).toHaveBeenCalledWith(
+      target,
+      expect.objectContaining({
+        texto: TEXTO,
+        entry: { action: 'cria', name: 'Ana' },
+        cuidado: expect.objectContaining({
+          message: PRONTA,
+          quem: { modes: ['comment', 'private'], agent_id: null },
+          entrega: { delivery: 'direct', button: null },
+        }),
+      })
+    );
+    expect(topo(wrapper)).toContain('Ana já está cuidando');
+    expect(wrapper.find('[data-venda-pedido-de-aviso]').exists()).toBe(true);
+  });
+
+  it('sem nada escrito, só começa a responder', async () => {
+    const wrapper = await montar(painelDoCuidado({ sale: venda() }));
+    ComentariosIaAPI.saveCuidado.mockResolvedValue({ data: ligado(venda()) });
+    await tocar(wrapper, '[data-venda-comecar]');
+
+    expect(ComentariosIaAPI.vender).not.toHaveBeenCalled();
+    expect(ComentariosIaAPI.saveCuidado).toHaveBeenCalledWith(
+      target,
+      expect.objectContaining({ message: PRONTA, status: 'on' })
+    );
+    expect(wrapper.find('[data-venda-convite]').text()).toContain(
+      'Quer vender por aqui?'
+    );
+  });
+
+  it('o post promete um material que falta: o passo dele abre, e o fim já começa a vender', async () => {
+    ComentariosIaAPI.rascunho.mockResolvedValue({
+      data: { status: 'ready', message: 'Oi! Aqui está o e-book.' },
+    });
+    ComentariosIaAPI.promessa.mockResolvedValue({ data: { promises: true } });
+    ComentariosIaAPI.previa.mockResolvedValue({
+      data: { recebe: { sample: true }, nao: null },
+    });
+    const wrapper = await montar(
+      painelDoCuidado({ sale: venda({ last_text: TEXTO }) })
+    );
+    await tocar(wrapper, '[data-venda-comecar]');
+    expect(wrapper.find('[data-ia-dono-message]').element.value).toBe(
+      'Oi! Aqui está o e-book.'
+    );
+
+    await wrapper.find('[data-ia-dono-message]').setValue(PRONTA);
+    await tocar(wrapper, '[data-ia-dono-next]');
+    expect(wrapper.find('[data-ia-dono-start]').text()).toContain(
+      'Começar a vender'
+    );
+    ComentariosIaAPI.vender.mockResolvedValue({ data: ligado(vendendo()) });
+    await tocar(wrapper, '[data-ia-dono-start]');
+
+    expect(ComentariosIaAPI.vender.mock.lastCall[1]).toMatchObject({
+      texto: TEXTO,
+      cuidado: { message: PRONTA },
+    });
+    expect(recado(wrapper).text()).toBe(
+      'Pronto. Ana já está vendendo por aqui.'
+    );
+  });
+
+  it('"Mudar a primeira mensagem" guarda só na tela e volta ao campo', async () => {
+    ComentariosIaAPI.previa.mockResolvedValue({
+      data: { recebe: { sample: true }, nao: null },
+    });
+    const wrapper = await montar(
+      painelDoCuidado({ sale: venda({ last_text: TEXTO }) })
+    );
+    await tocar(wrapper, '[data-venda-mudar-primeira]');
+    await wrapper.find('[data-ia-dono-message]').setValue('Outra mensagem');
+    await tocar(wrapper, '[data-ia-dono-next]');
+    expect(wrapper.find('[data-ia-dono-start]').text()).toContain('Guardar');
+    await tocar(wrapper, '[data-ia-dono-start]');
+
+    expect(ComentariosIaAPI.saveCuidado).not.toHaveBeenCalled();
+    expect(wrapper.find('[data-venda-texto]').element.value).toBe(TEXTO);
+    ComentariosIaAPI.vender.mockResolvedValue({ data: ligado(vendendo()) });
+    await tocar(wrapper, '[data-venda-comecar]');
+    expect(ComentariosIaAPI.vender.mock.lastCall[1].cuidado.message).toBe(
+      'Outra mensagem'
+    );
+  });
+
+  it('a falha nossa fica com o servidor, e a tela conta quando começou', async () => {
+    vi.useFakeTimers();
+    const wrapper = await montar(
+      painelDoCuidado({ sale: venda({ last_text: TEXTO }) })
+    );
+    ComentariosIaAPI.vender
+      .mockRejectedValueOnce(falhou(503))
+      .mockResolvedValueOnce({ data: { trying: true } });
+    await tocar(wrapper, '[data-venda-comecar]');
+
+    expect(ComentariosIaAPI.vender.mock.lastCall[1].depois).toBe(true);
+    expect(wrapper.find('[data-venda-aviso]').text()).toContain(
+      'Pode sair: Ana continua tentando'
+    );
+    expect(wrapper.find('[data-venda-comecar]').text()).toBe('Tentar agora');
+
+    ComentariosIaAPI.getCuidado.mockResolvedValue({ data: ligado(vendendo()) });
+    await vi.advanceTimersByTimeAsync(16000);
+    await flushPromises();
+    expect(wrapper.find('[data-venda-vender]').exists()).toBe(false);
+    expect(recado(wrapper).text()).toContain('já está vendendo');
+  });
+
+  it('sem internet, não promete que pode sair e tenta quando ela volta', async () => {
+    const wrapper = await montar(
+      painelDoCuidado({ sale: venda({ last_text: TEXTO }) })
+    );
+    const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    ComentariosIaAPI.vender.mockRejectedValueOnce(falhou());
+    await tocar(wrapper, '[data-venda-comecar]');
+    expect(wrapper.find('[data-venda-aviso]').text()).toContain(
+      'Sua internet caiu'
+    );
+
+    online.mockRestore();
+    ComentariosIaAPI.vender.mockResolvedValue({ data: ligado(vendendo()) });
+    window.dispatchEvent(new Event('online'));
+    await flushPromises();
+    expect(recado(wrapper).text()).toContain('já está vendendo');
+  });
+
+  it('outra pessoa entrou no Direct: a frase muda, e nada foi feito', async () => {
+    const wrapper = await montar(
+      painelDoCuidado({ sale: venda({ last_text: TEXTO }) })
+    );
+    ComentariosIaAPI.vender.mockRejectedValue(falhou(422, 'attendant_changed'));
+    ComentariosIaAPI.getCuidado.mockResolvedValue({
+      data: painelDoCuidado({
+        sale: venda({ entry: { action: 'poe', name: 'Bia' } }),
+      }),
+    });
+    await tocar(wrapper, '[data-venda-comecar]');
+
+    expect(wrapper.find('[data-venda-aviso]').text()).toContain('Mudou quem');
+    expect(wrapper.find('[data-venda-no-direct]').text()).toContain('Bia');
+    expect(wrapper.find('[data-venda-texto]').element.value).toBe(TEXTO);
+  });
+
+  it('quem quer comprar vai para o alto; chamar abre o WhatsApp, e dá para voltar atrás', async () => {
+    const abrir = vi.spyOn(window, 'open').mockReturnValue(null);
+    const wrapper = await montar(
+      ligado(vendendo({ waiting: [MARI], wanted: 3 }), {
+        results: { sent: 41, replied: 19, public: 0 },
+      })
+    );
+    expect(topo(wrapper)).toContain('Mari quer comprar');
+    expect(topo(wrapper)).toContain('Prefere à noite');
+    expect(wrapper.find('[data-venda-telefone]').text()).toBe(
+      '(11) 98888-1234'
+    );
+
+    await tocar(wrapper, '[data-ia-primeira] [data-ia-botao]');
+    expect(abrir).toHaveBeenCalledWith(
+      'https://wa.me/5511988881234',
+      '_blank',
+      'noopener'
+    );
+    expect(VendasNoDirectAPI.marcarChamada).toHaveBeenCalledWith(12, true);
+    expect(topo(wrapper)).toContain('Ana está cuidando de tudo');
+    expect(recado(wrapper).text()).toContain('Abrimos o WhatsApp de Mari.');
+
+    await tocar(wrapper, '[data-venda-recado-acao]');
+    expect(VendasNoDirectAPI.marcarChamada).toHaveBeenLastCalledWith(12, false);
+    expect(topo(wrapper)).toContain('Mari quer comprar');
+
+    await tocar(wrapper, '[data-ia-numero="QUISERAM"]');
+    expect(push).toHaveBeenCalledWith({
+      name: 'home',
+      params: {},
+      query: { quis_comprar: 55 },
+    });
+  });
+
+  it('sem telefone: com o Direct aberto, a conversa; fechado, o comentário de onde veio', async () => {
+    const aberta = { ...MARI, phone: null, best_time: null };
+    const wrapper = await montar(ligado(vendendo({ waiting: [aberta] })));
+    expect(topo(wrapper)).toContain('“quero sim!”');
+    await tocar(wrapper, '[data-ia-primeira] [data-ia-botao]');
+    expect(push).toHaveBeenCalledWith(MARI.conversation_path);
+
+    const fechada = {
+      ...aberta,
+      direct_open: false,
+      comment: { network: 'instagram', comment_id: 'c9' },
+    };
+    const outra = await montar(ligado(vendendo({ waiting: [fechada] })));
+    await tocar(outra, '[data-ia-primeira] [data-ia-botao]');
+    expect(push).toHaveBeenCalledTimes(1);
+    expect(outra.text()).toContain('Mari');
+    expect(outra.find('textarea').exists()).toBe(true);
+  });
+
+  it('apagar o texto para de vender, e dá para desfazer', async () => {
+    const wrapper = await montar(ligado(vendendo()));
+    await tocar(wrapper, '[data-ia-ajustes]');
+    expect(wrapper.find('[data-ia-ajuste="vende"]').text()).toContain(TEXTO);
+    expect(wrapper.find('[data-ia-ajuste="avisos"]').text()).toContain(
+      '3 avisos · (11) 98765-4321'
+    );
+    await tocar(wrapper, '[data-ia-ajuste="vende"]');
+    await escrever(wrapper, '');
+    ComentariosIaAPI.pararDeVender.mockResolvedValue({
+      data: ligado(
+        venda({ attendant: { id: 3, name: 'Ana', only_welcomes: false } })
+      ),
+    });
+    await tocar(wrapper, '[data-venda-comecar]');
+    expect(ComentariosIaAPI.pararDeVender).toHaveBeenCalledWith(target);
+    expect(recado(wrapper).text()).toContain('Ana não oferece mais');
+
+    ComentariosIaAPI.vender.mockResolvedValue({ data: ligado(vendendo()) });
+    await tocar(wrapper, '[data-venda-recado-acao]');
+    expect(ComentariosIaAPI.vender.mock.lastCall[1].texto).toBe(TEXTO);
+    expect(recado(wrapper).text()).toBe('Pronto. Ana voltou a vender aqui.');
+  });
+
+  it('mudar o texto guarda e volta para o post', async () => {
+    const wrapper = await montar(ligado(vendendo()));
+    await tocar(wrapper, '[data-ia-ajustes]');
+    await tocar(wrapper, '[data-ia-ajuste="vende"]');
+    await escrever(wrapper, 'Mentoria, R$ 397');
+    ComentariosIaAPI.vender.mockResolvedValue({ data: ligado(vendendo()) });
+    await tocar(wrapper, '[data-venda-comecar]');
+
+    expect(ComentariosIaAPI.vender.mock.lastCall[1]).toMatchObject({
+      texto: 'Mentoria, R$ 397',
+      cuidado: undefined,
+    });
+    expect(recado(wrapper).text()).toBe(
+      'Guardado. Já vale na próxima conversa.'
+    );
+  });
+
+  it('pausado: diz que ela continua no Direct, e dá para tirar e desfazer', async () => {
+    const wrapper = await montar(ligado(vendendo(), { care: 'paused' }));
+    expect(topo(wrapper)).toContain('Você pausou este post');
+    expect(topo(wrapper)).toContain('No Direct, Ana continua.');
+
+    VendasNoDirectAPI.tirarDoDirect.mockResolvedValue({});
+    ComentariosIaAPI.getCuidado.mockResolvedValue({
+      data: ligado(
+        vendendo({
+          attendant: null,
+          direct_stopped: true,
+          entry: { action: 'poe', name: 'Ana' },
+        }),
+        { care: 'paused' }
+      ),
+    });
+    await tocar(wrapper, '[data-venda-tirar]');
+    expect(VendasNoDirectAPI.tirarDoDirect).toHaveBeenCalledWith(3, 8);
+    expect(topo(wrapper)).toContain('Um toque, e Ana volta aos dois.');
+    expect(recado(wrapper).text()).toContain('Ana saiu do Direct.');
+
+    VendasNoDirectAPI.porDeVolta.mockResolvedValue({});
+    await tocar(wrapper, '[data-venda-recado-acao]');
+    expect(VendasNoDirectAPI.porDeVolta).toHaveBeenCalledWith(8, {
+      action: 'poe',
+      name: 'Ana',
+    });
+  });
+
+  it('o Direct sem ninguém: um toque a coloca de volta', async () => {
+    const wrapper = await montar(
+      ligado(
+        vendendo({
+          attendant: null,
+          direct_stopped: true,
+          entry: { action: 'poe', name: 'Ana' },
+          waiting: [MARI],
+        })
+      )
+    );
+    expect(topo(wrapper)).toContain('Seu Direct está sem resposta');
+    expect(wrapper.findAll('[data-ia-linha]')).toHaveLength(1);
+
+    VendasNoDirectAPI.porDeVolta.mockResolvedValue({});
+    ComentariosIaAPI.getCuidado.mockResolvedValue({ data: ligado(vendendo()) });
+    await tocar(wrapper, '[data-ia-botao]');
+    expect(recado(wrapper).text()).toBe(
+      'Pronto. Ana já está respondendo no seu Direct.'
+    );
+  });
+
+  it('"Me avisar": o número da empresa é recusado, e o outro vale', async () => {
+    const wrapper = await montar(ligado(vendendo()), { lidos: avisos() });
+    await tocar(wrapper, '[data-venda-convite] button');
+    expect(topo(wrapper)).toContain('Falta só dizer onde Ana te avisa');
+
+    const campo = () => wrapper.find('input[type="tel"]');
+    await campo().setValue('11987654321');
+    VendasNoDirectAPI.saveAvisos.mockRejectedValueOnce(
+      falhou(422, 'company_number')
+    );
+    await wrapper.find('form').trigger('submit');
+    await flushPromises();
+    expect(wrapper.find('[data-venda-aviso-erro]').text()).toContain(
+      'Esse número é o da empresa'
+    );
+    expect(campo().element.value).toBe('');
+    expect(wrapper.find('[data-venda-sem-outro]').exists()).toBe(true);
+
+    await campo().setValue('11977776666');
+    VendasNoDirectAPI.saveAvisos.mockResolvedValue({
+      data: avisos({ phone: '+5511977776666' }),
+    });
+    await wrapper.find('form').trigger('submit');
+    await flushPromises();
+    expect(VendasNoDirectAPI.saveAvisos).toHaveBeenLastCalledWith({
+      phone: '+5511977776666',
+    });
+    expect(recado(wrapper).text()).toBe(
+      'Pronto. Ana te avisa no seu WhatsApp.'
+    );
+    expect(topo(wrapper)).toContain('Tudo certo');
+  });
+
+  it('"Quando Ana te avisa": cada toque já vale, e "Voltar" refaz o caminho', async () => {
+    const wrapper = await montar(ligado(vendendo()));
+    await tocar(wrapper, '[data-ia-ajustes]');
+    await tocar(wrapper, '[data-ia-ajuste="avisos"]');
+    VendasNoDirectAPI.saveAvisos.mockResolvedValue({
+      data: { ...AVISADA, price: false },
+    });
+    await tocar(wrapper, '[data-venda-aviso-chave="price"]');
+    expect(VendasNoDirectAPI.saveAvisos).toHaveBeenCalledWith({ price: false });
+    expect(wrapper.text()).toContain('Sem o aviso, você vê em Seus posts');
+
+    await tocar(wrapper, '[data-ia-back]');
+    expect(wrapper.find('[data-ia-ajuste="avisos"]').text()).toContain(
+      '2 de 3 avisos'
+    );
+    await tocar(wrapper, '[data-ia-back]');
+    expect(wrapper.find('[data-ia-ajustes]').exists()).toBe(true);
+    expect(wrapper.emitted('back')).toBeUndefined();
+  });
+
+  it('"Alterar", na página do agente, abre no campo e volta para lá', async () => {
+    rota.query = { vende: '3' };
+    const wrapper = await montar(ligado(vendendo()));
+    expect(wrapper.find('[data-venda-texto]').element.value).toBe(TEXTO);
+    ComentariosIaAPI.vender.mockResolvedValue({ data: ligado(vendendo()) });
+    await escrever(wrapper, 'Outra');
+    await tocar(wrapper, '[data-venda-comecar]');
+    expect(wrapper.emitted('back')).toHaveLength(1);
+  });
+
+  it('o link que não abre vira uma linha embaixo do campo, sem travar', async () => {
+    ComentariosIaAPI.exemploDaVenda.mockResolvedValue({
+      data: { status: 'ready', person: 'a', reply: 'b', broken_link: true },
+    });
+    const wrapper = await montar(painelDoCuidado({ sale: venda() }));
+    await escrever(wrapper, TEXTO);
+    expect(wrapper.find('[data-venda-link-ruim]').text()).toContain(
+      'Este link não abre.'
+    );
+    expect(wrapper.find('[data-venda-comecar]').text()).toBe(
+      'Começar a vender'
+    );
+  });
+});

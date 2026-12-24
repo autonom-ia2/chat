@@ -12,7 +12,10 @@ const ESPERA_DO_AGENTE_MS = 10 * 60 * 1000;
 const PERGUNTARAM = ['no_private', 'kept', 'no_permission'];
 const PASSOU_DO_PRAZO = ['expired', 'material_older', 'material'];
 const ORDEM = [
+  'QUER_COMPRAR',
+  'PERGUNTOU_PRECO',
   'RECLAMOU',
+  'SEM_RESPOSTA_NO_DIRECT',
   'MANDAR_TODOS',
   'DE_NOVO',
   'LIGAR',
@@ -79,12 +82,34 @@ const linhaDaPessoa = (item, noEnvioDeTodos) => {
   return { tipo: 'SEM_RESPOSTA' };
 };
 
+// #4010: quem espera no Direct por causa da venda (`sale.waiting`). Com o WhatsApp dela, o caminho é por lá.
+const DA_VENDA = {
+  wants: 'QUER_COMPRAR',
+  price: 'PERGUNTOU_PRECO',
+  no_answer: 'SEM_RESPOSTA_NO_DIRECT',
+};
+export const noDirect = id => `direct-${id}`;
+const linhaDaVenda = pessoa => ({
+  id: noDirect(pessoa.id),
+  tipo: DA_VENDA[pessoa.kind],
+  acao: pessoa.phone ? 'chamar' : 'responder-no-direct',
+  pessoa,
+});
+
 const grupo = (tipo, acao, itens) => ({ id: tipo, tipo, acao, itens });
 
 // `agenteLe`: o agente pode ler os comentários de antes de ligar (ligado, respondendo, e a rede deixa); senão, eles entram um por um.
 // `indo`: os comentários com a mensagem a caminho, que já saíram da fila.
 export const montarFila = (painel, { agenteLe = true, indo = [] } = {}) => {
-  const itens = (painel?.to_see || []).filter(({ id }) => !indo.includes(id));
+  const naVenda = painel?.sale?.waiting || [];
+  // A mesma pessoa não aparece duas vezes: quem já espera no Direct sai dos comentários.
+  const jaContados = [
+    ...indo,
+    ...naVenda.map(({ comment }) => comment?.comment_id),
+  ];
+  const itens = (painel?.to_see || []).filter(
+    ({ id }) => !jaContados.includes(id)
+  );
   const lendo = lendoAgora(painel) > 0;
 
   const antigos = itens.filter(({ kind, read }) => kind === 'older' && !read);
@@ -131,7 +156,7 @@ export const montarFila = (painel, { agenteLe = true, indo = [] } = {}) => {
     }));
 
   return {
-    linhas: [...grupos, ...pessoas].sort(
+    linhas: [...naVenda.map(linhaDaVenda), ...grupos, ...pessoas].sort(
       (a, b) => ORDEM.indexOf(a.tipo) - ORDEM.indexOf(b.tipo)
     ),
     antigos,

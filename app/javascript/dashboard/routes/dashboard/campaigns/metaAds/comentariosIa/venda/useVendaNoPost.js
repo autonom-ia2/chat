@@ -1,0 +1,183 @@
+import { computed, getCurrentScope, onScopeDispose, ref } from 'vue';
+import { useEventListener } from '@vueuse/core';
+import ComentariosIaAPI from 'dashboard/api/comentariosIa';
+import VendasNoDirectAPI from 'dashboard/api/vendasNoDirect';
+import { usePermissionGranted } from 'dashboard/composables/useCanManage';
+import { comPrazo } from '../comPrazo';
+
+// Vender na conversa (#4010), no post ou no anúncio que a tela de cuidar mostra. O estado vem do Painel (`sale`); aqui ficam o começo, a
+// mudança e o fim da venda, e quem responde o Direct.
+//
+// O começo que falhou por nossa causa ou da Meta continua no servidor, sozinho: a pessoa pode sair. Sem internet, o servidor nem soube, e a
+// tela tenta de novo quando ela voltar.
+const RELER_MS = 15000;
+
+export const useVendaNoPost = ({
+  alvo,
+  painel,
+  vender,
+  pararDeVender,
+  falha,
+  relerSemErro,
+  caixa,
+  aoComecar,
+}) => {
+  const sale = computed(() => painel.value?.sale || null);
+  const vende = computed(() => Boolean(sale.value?.selling_since));
+  const disponivel = computed(() => Boolean(sale.value?.available));
+  const atendente = computed(() => sale.value?.attendant || null);
+  const quemEntra = computed(() => sale.value?.entry || null);
+  const nome = computed(
+    () => atendente.value?.name || quemEntra.value?.name || ''
+  );
+  const soRecebe = computed(() => Boolean(atendente.value?.only_welcomes));
+  const mexeNosAgentes = usePermissionGranted('autonomia_manage');
+
+  // '', 'indo', 'tentando' (o servidor continua sozinho), 'sem_internet' ou 'mudou' (outra atendente entrou no meio).
+  const estado = ref('');
+  let ultimo = null;
+  let relogio = null;
+  let fechada = false;
+  const parar = () => {
+    clearTimeout(relogio);
+    relogio = null;
+  };
+  const comecou = () =>
+    vende.value && sale.value.sells_text.trim() === ultimo?.texto.trim();
+  const acompanhar = () => {
+    parar();
+    if (fechada || estado.value !== 'tentando') return;
+    relogio = setTimeout(async () => {
+      await relerSemErro();
+      if (estado.value !== 'tentando') return;
+      if (!comecou()) {
+        acompanhar();
+        return;
+      }
+      estado.value = '';
+      aoComecar();
+    }, RELER_MS);
+  };
+  const deixarComOServidor = async pedido => {
+    try {
+      await comPrazo(
+        ComentariosIaAPI.vender(alvo(), { ...pedido, depois: true })
+      );
+      return 'tentando';
+    } catch {
+      return 'sem_internet';
+    }
+  };
+
+  // true quando já vale. Falso: `estado` diz o que houve, ou `falha` traz o que o servidor recusou.
+  const comecar = async ({ texto, cuidado }) => {
+    if (estado.value === 'indo') return false;
+    parar();
+    ultimo = { texto, cuidado };
+    const deQuem = alvo().id;
+    const pedido = { texto, cuidado, entry: quemEntra.value || undefined };
+    estado.value = 'indo';
+    const valeu = await vender(pedido);
+    if (deQuem !== alvo().id) return false;
+    if (valeu) {
+      estado.value = '';
+      return true;
+    }
+    if (falha.value === 'caiu') {
+      const ficou = await deixarComOServidor(pedido);
+      if (deQuem !== alvo().id) return false;
+      estado.value = ficou;
+      acompanhar();
+      return false;
+    }
+    estado.value = ['mudou', 'sem_internet'].includes(falha.value)
+      ? falha.value
+      : '';
+    // O que a tela dizia deixou de valer: ela lê de novo antes do próximo toque.
+    if (estado.value !== 'sem_internet') await relerSemErro();
+    return false;
+  };
+  const tentarAgora = async () => {
+    if (ultimo && (await comecar(ultimo))) aoComecar();
+  };
+  useEventListener(window, 'online', () => {
+    if (estado.value === 'sem_internet') tentarAgora();
+  });
+
+  const mexendo = ref(false);
+  const mexer = async chamada => {
+    if (mexendo.value) return false;
+    mexendo.value = true;
+    try {
+      await comPrazo(chamada());
+      return true;
+    } catch {
+      return false;
+    } finally {
+      await relerSemErro();
+      mexendo.value = false;
+    }
+  };
+  const podeTirar = computed(
+    () => Boolean(atendente.value && caixa.value) && mexeNosAgentes.value
+  );
+  const tirarDoDirect = () =>
+    mexer(() =>
+      VendasNoDirectAPI.tirarDoDirect(atendente.value.id, caixa.value)
+    );
+  const podePorDeVolta = computed(
+    () => Boolean(quemEntra.value && caixa.value) && mexeNosAgentes.value
+  );
+  const porDeVolta = () =>
+    mexer(() => VendasNoDirectAPI.porDeVolta(caixa.value, quemEntra.value));
+
+  // O exemplo do texto mais novo: o pedido anterior é largado.
+  let pedindo = null;
+  const exemplo = async texto => {
+    pedindo?.abort();
+    pedindo = new AbortController();
+    const { signal } = pedindo;
+    try {
+      const { data } = await ComentariosIaAPI.exemploDaVenda(
+        alvo(),
+        texto,
+        signal
+      );
+      return signal.aborted ? null : data;
+    } catch {
+      return signal.aborted ? null : { status: 'unavailable' };
+    }
+  };
+  const largar = () => {
+    parar();
+    pedindo?.abort();
+    ultimo = null;
+    estado.value = '';
+  };
+  if (getCurrentScope())
+    onScopeDispose(() => {
+      fechada = true;
+      largar();
+    });
+
+  return {
+    sale,
+    vende,
+    disponivel,
+    atendente,
+    quemEntra,
+    nome,
+    soRecebe,
+    estado,
+    comecar,
+    tentarAgora,
+    pararDeVender,
+    mexendo,
+    podeTirar,
+    tirarDoDirect,
+    podePorDeVolta,
+    porDeVolta,
+    exemplo,
+    largar,
+  };
+};

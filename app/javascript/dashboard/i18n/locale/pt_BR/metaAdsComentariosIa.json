@@ -841,6 +841,154 @@
         "MOSTRAR": "Mostrar no post",
         "MOSTRAR_ANUNCIO": "Mostrar no anúncio"
       }
+    },
+    "VENDA": {
+      "VENDER": {
+        "TITULO": "O que você vende?",
+        "RESPONDE": "{nome} responde quem comentar e oferece isso na hora certa. Tem preço e link? Coloque junto.",
+        "RESPONDE_NOVA": "{nome} vai trabalhar para você: responde quem comentar e oferece isso na hora certa. Tem preço e link? Coloque junto.",
+        "EXEMPLO_DO_CAMPO": "Ex.: mentoria de vendas, 4 encontros, R$ 497, suaempresa.com.br/mentoria",
+        "NO_DIRECT": {
+          "poe": "{nome}, que já está na sua conta, também vai responder quem escrever no seu Direct.",
+          "cria": "{nome} também vai responder quem escrever no seu Direct."
+        },
+        "LINK": "Este link não abre. Cole de novo ou siga sem ele: {nome} chama você quando alguém quiser comprar.",
+        "LINK_SEM_AVISO": "Este link não abre. Cole de novo ou siga sem ele: {nome} pega o WhatsApp de quem quiser comprar.",
+        "TENTANDO": "Não deu agora. Pode sair: {nome} continua tentando, e você vê em Seus posts quando começar.",
+        "SEM_INTERNET": "Sua internet caiu. Assim que ela voltar, tentamos de novo aqui.",
+        "MUDOU": "Mudou quem vai responder no Direct. Confira a frase e toque de novo.",
+        "BOTAO": {
+          "VENDER": "Começar a vender",
+          "RESPONDER": "Começar a responder",
+          "INDO": "Começando…",
+          "GUARDAR": "Guardar",
+          "GUARDANDO": "Guardando…",
+          "VOLTAR_A_CUIDAR": "Guardar e voltar a cuidar",
+          "TENTAR": "Tentar agora"
+        },
+        "PARAR": "Parar de vender",
+        "PRIMEIRA": "Mudar a primeira mensagem"
+      },
+      "CONVERSA": {
+        "TITULO": "A conversa fica assim",
+        "NOTA_DELA": "Você escolhe o material e a primeira mensagem. O resto, {nome} escreve na hora.",
+        "NOTA_DO_AGENTE": "{nome} monta na hora, com o que você escreveu.",
+        "COMENTARIO": "Eu quero!",
+        "ESCREVENDO": "{nome} está escrevendo o exemplo"
+      },
+      "FILA": {
+        "TITULO": {
+          "QUER_COMPRAR": "{Nome} quer comprar",
+          "PERGUNTOU_PRECO": "{Nome} perguntou o preço",
+          "SEM_RESPOSTA_NO_DIRECT": "{Nome} está sem resposta"
+        },
+        "PREFERE": "Prefere {horario}",
+        "DEIXOU": "Deixou o WhatsApp",
+        "CHAMAR": "Chamar no WhatsApp",
+        "QUISERAM": "quis comprar | quiseram comprar"
+      },
+      "ALTO": {
+        "CUIDANDO": "{nome} já está cuidando",
+        "FALTA_UM_TOQUE": "Falta só um toque para você saber na hora quando alguém quiser comprar.",
+        "FALTA_ONDE": "Falta só dizer onde {nome} te avisa quando alguém quiser comprar.",
+        "NO_COMPUTADOR": "Com o computador ligado, {nome} te avisa aqui quando alguém quiser comprar.",
+        "PERGUNTANDO_CELULAR": "O celular vai perguntar se pode avisar. Toque em Permitir.",
+        "PERGUNTANDO_COMPUTADOR": "O computador vai perguntar se pode avisar. Toque em Permitir.",
+        "TUDO_CERTO": "Tudo certo",
+        "TUDO_PRONTO": "Tudo pronto",
+        "QUANDO_COMENTAR": "Quando alguém comentar, {nome} responde.",
+        "TE_AVISA": "Quando alguém quiser comprar, {nome} te avisa.",
+        "DE_TUDO": "{nome} está cuidando de tudo",
+        "NINGUEM": "Ninguém precisa de você agora.",
+        "SO_RECEBE": "No Direct, {nome} recebe quem escrever e passa para a sua equipe.",
+        "CONTINUA": "No Direct, {nome} continua.",
+        "NEM_NO_DIRECT": "{nome} não responde aqui nem no Direct. Um toque, e {nome} volta aos dois.",
+        "PAUSOU": "Você pausou este post",
+        "PAUSOU_ANUNCIO": "Você pausou este anúncio"
+      },
+      "PAROU": {
+        "TITULO": "Seu Direct está sem resposta",
+        "SAIU": "{nome} saiu de lá. Um toque, e {nome} responde quem ficou esperando.",
+        "TOQUE": "Um toque, e {nome} responde quem ficou esperando.",
+        "SEM_ACESSO": "Mande o link desta tela para quem cuida da conta resolver.",
+        "BOTAO": "Colocar {nome} de volta",
+        "BOTAO_NOVA": "Colocar {nome} no Direct",
+        "TIRAR": "Tirar {nome} do Direct"
+      },
+      "AVISO": {
+        "NO_CELULAR": "Me avisar neste celular",
+        "NO_COMPUTADOR": "Me avisar neste computador",
+        "CAMPO": "Em qual WhatsApp?",
+        "PAIS": "País",
+        "BOTAO": "Me avisar",
+        "CONFIRA": "Confira o número.",
+        "DA_EMPRESA": "Esse número é o da empresa, e o aviso sai dele. Coloque outro, seu ou de alguém da equipe.",
+        "NAO_GUARDOU": "Não deu agora. Toque de novo.",
+        "SEM_OUTRO": "Não tenho outro",
+        "PREFIRO_AQUI": "Prefiro neste computador",
+        "CONVITE": "Quer saber na hora quando alguém quiser comprar?"
+      },
+      "CONVITE": {
+        "TEXTO": "Quer vender por aqui?",
+        "BOTAO": "Começar"
+      },
+      "RECADO": {
+        "GUARDOU": "Guardado. Já vale na próxima conversa.",
+        "COMECOU": "Pronto. {nome} já está vendendo por aqui.",
+        "SEM_OFERTA": "{nome} não oferece mais, mas continua respondendo os comentários.",
+        "PAROU_DE_VENDER": "{nome} parou de vender aqui.",
+        "DESFAZER": "Desfazer",
+        "VOLTOU_A_VENDER": "Pronto. {nome} voltou a vender aqui.",
+        "ABRIMOS": "Abrimos o WhatsApp de {nome}.",
+        "AINDA_NAO": "Ainda não falei",
+        "VOLTOU_PARA_O_ALTO": "Certo. {Nome} continua esperando você.",
+        "AVISA_NO_CELULAR": "Pronto. {nome} te avisa neste celular.",
+        "AVISA_NO_COMPUTADOR": "Pronto. Com o computador ligado, {nome} te avisa aqui.",
+        "AVISA_NO_WHATSAPP": "Pronto. {nome} te avisa no seu WhatsApp.",
+        "SEM_OUTRO": "Tudo bem. {nome} pega o WhatsApp de quem quiser comprar, e você vê em Seus posts.",
+        "SAIU_DO_DIRECT": "{nome} saiu do Direct. Agora quem responde lá é você.",
+        "VOLTOU_AO_DIRECT": "Pronto. {nome} já está respondendo no seu Direct.",
+        "NAO_DEU": "Não deu agora. Toque de novo."
+      },
+      "AJUSTES": {
+        "QUEM_COMENTA": "Quem comenta recebe",
+        "VOCE": "Você recebe",
+        "NOTA": "O resto da conversa, {nome} escreve na hora.",
+        "VENDE": "O que você vende",
+        "NADA": "Nada por enquanto",
+        "AVISA": "Quando {nome} te avisa",
+        "ESCOLHER": "Escolher",
+        "DESLIGADOS": "Desligados",
+        "TODOS": "3 avisos",
+        "DE_TRES": "1 de 3 avisos | {count} de 3 avisos"
+      },
+      "AVISOS": {
+        "TITULO": "Quando {nome} te avisa",
+        "ROTULO": "Vale para todos os seus posts",
+        "NOME": "Avisos",
+        "WANTS": "Alguém quer comprar",
+        "PRICE": "Alguém perguntou um preço que {nome} não sabe",
+        "DIRECT_STOPPED": "Seu Direct ficou sem resposta",
+        "SEM_AVISO": "Sem o aviso, você vê em Seus posts quem precisa de você.",
+        "ONDE": "No seu WhatsApp",
+        "ONDE_APARELHO": "Onde você recebe",
+        "NO_APARELHO": "No celular ou computador",
+        "NAO_GUARDOU": "Não deu para guardar. Toque de novo."
+      },
+      "FAIXA": {
+        "NOME": "Quem precisa de você",
+        "VER_MAIS": "Ver mais {count} pessoa | Ver mais {count} pessoas",
+        "VER_MENOS": "Ver menos",
+        "COMENTARIOS": "{count} comentário espera resposta | {count} comentários esperam resposta",
+        "COMENTARIOS_OU_MAIS": "{count} ou mais comentários esperam resposta",
+        "PERIODO": "Últimos {days} dias"
+      },
+      "PAGINA": {
+        "TITULO": "O que {nome} vende",
+        "MAIS": "e mais {count}",
+        "ALTERAR": "Alterar",
+        "VER_POSTS": "Ver os posts"
+      }
     }
   }
 }

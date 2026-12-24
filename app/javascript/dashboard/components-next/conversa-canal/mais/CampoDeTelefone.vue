@@ -139,7 +139,7 @@ const aoDigitar = evento => {
 
 <template>
   <div class="flex flex-col gap-1 min-w-0">
-    <label :for="id" class="mb-0.5 text-heading-3 text-n-slate-12">
+    <label :for="id" class="mb-1 text-heading-3 text-n-slate-12">
       {{ props.label }}
     </label>
     <div class="flex items-start gap-2 min-w-0">

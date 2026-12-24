@@ -18,6 +18,7 @@ import ChoiceSelect from 'dashboard/components-next/choice-select/ChoiceSelect.v
 import AtualizarPosts from '../components/AtualizarPosts.vue';
 import EsperandoVoce from '../components/EsperandoVoce.vue';
 import EstadoVazio from '../components/EstadoVazio.vue';
+import FaixaDaVenda from '../components/FaixaDaVenda.vue';
 import NumeroQuadro from '../components/NumeroQuadro.vue';
 import PostCard from '../components/PostCard.vue';
 import { flagsDoCuidado, perfilParaTela } from '../seusPostsDados';
@@ -44,6 +45,9 @@ import {
 // Quem acabou de publicar acha o post na hora (#3317): a tela procura os novos sozinha, e tem o botão Atualizar
 // (useAtualizarPosts).
 //
+// Com a venda (#4010, flag meta_ads_venda_na_conversa), quem precisa de você sobe para o alto, de qualquer post (FaixaDaVenda), e o período
+// vira uma escolha só.
+//
 // Os dados vêm de GET seus_posts (SeusPosts::Leitura). Perfil e período ficam no endereço (?perfil=, ?dias=).
 const { t, locale } = useI18n();
 const route = useRoute();
@@ -56,6 +60,12 @@ const dias = computed(() => {
 const mudarQuery = query =>
   router.replace({ query: { ...route.query, ...query } });
 const escolherDias = valor => mudarQuery({ dias: String(valor) });
+const opcoesDePeriodo = computed(() =>
+  PERIODOS.map(valor => ({
+    value: valor,
+    label: t('META_ADS_COMMENTS_AI.VENDA.FAIXA.PERIODO', { days: valor }),
+  }))
+);
 
 const dados = ref(null);
 const carregando = ref(true);
@@ -287,17 +297,30 @@ watch(perfilId, () => {
 watch(comEsperando, lista => {
   if (!lista.length) filtro.value = 'all';
 });
+// "Ver os posts", na página do agente (?vendem=1): os que vendem vêm primeiro.
+const cuidados = ref([]);
+const vendemPrimeiro = computed(() => {
+  if (!route.query.vendem) return posts.value;
+  const vendem = new Set(
+    cuidados.value.filter(item => item.selling).map(item => item.post_id)
+  );
+  const vende = post => Number(vendem.has(String(post.id)));
+  return [...posts.value].sort((a, b) => vende(b) - vende(a));
+});
 const postsVisiveis = computed(() =>
-  filtro.value === 'waiting' ? comEsperando.value : posts.value
+  filtro.value === 'waiting' ? comEsperando.value : vendemPrimeiro.value
 );
 const grade = ref(null);
+const { isCloudFeatureEnabled } = useAccount();
+const comVenda = computed(() =>
+  isCloudFeatureEnabled(FEATURE_FLAGS.META_ADS_VENDA_NA_CONVERSA)
+);
 const verEsperando = () => {
   filtro.value = 'waiting';
   grade.value?.scrollIntoView({ behavior: 'smooth' });
 };
 // O cuidado da IA (#2212): os cuidados do perfil, lidos ao lado da página, sem travar. Falha vira lista vazia: o selo
 // e a faixa são um atalho, a tela de cada post continua dizendo o estado.
-const { isCloudFeatureEnabled } = useAccount();
 // #2520: a flag do cuidado e a dos comentários da rede do perfil, como o servidor.
 const comCuidado = computed(() =>
   Boolean(
@@ -307,7 +330,6 @@ const comCuidado = computed(() =>
   )
 );
 const podeMudarCuidado = usePermissionGranted('posts_manage');
-const cuidados = ref([]);
 const mudandoTodos = ref(false);
 const lerCuidados = async perfilLido => {
   cuidados.value = [];
@@ -435,7 +457,7 @@ const noInstagram = computed(
     isCloudFeatureEnabled(FEATURE_FLAGS.SEUS_POSTS_COMENTARIOS)
 );
 const faltaLiberar = computed(() => {
-  if (!noInstagram.value) return false;
+  if (erro.value || !noInstagram.value) return false;
   if (perfil.value.esperandoStatus === 'needs_permission') return true;
   return (
     [perfil.value.status, perfil.value.postsStatus].includes(
@@ -446,6 +468,7 @@ const faltaLiberar = computed(() => {
 });
 const acabouDeLiberar = computed(
   () =>
+    !erro.value &&
     noInstagram.value &&
     perfil.value.esperandoStatus === 'ok' &&
     (conexao.value === 'ok' || liberou.value)
@@ -476,6 +499,42 @@ const avisoDeLiberou = computed(() => {
           {{ $t('SEUS_POSTS.SUBTITLE') }}
         </p>
       </header>
+
+      <!-- #4093: os comentários do Instagram ainda não chegam, ou acabaram de chegar. Logo abaixo do título. -->
+      <FaltaLiberarInstagram
+        v-if="faltaLiberar"
+        :key="perfil.id"
+        :caixa-id="perfil.inboxId"
+        :motivo="perfil.motivo || undefined"
+        :volta="VOLTA_DO_LOGIN"
+        :conexao="conexao"
+        :liberou="liberou"
+      />
+      <p
+        v-else-if="acabouDeLiberar"
+        data-seus-posts-liberou
+        role="status"
+        class="m-0 flex items-center gap-2 rounded-2xl bg-n-teal-3 px-4 py-3 text-base font-medium text-n-slate-12 md:px-6"
+      >
+        <span
+          class="i-lucide-circle-check size-5 shrink-0 text-n-teal-11"
+          aria-hidden="true"
+        />
+        {{ avisoDeLiberou }}
+      </p>
+      <!-- #4010: quem precisa de você, mesmo com a Meta fora do ar ou outro perfil e período na tela. -->
+      <FaixaDaVenda
+        v-if="comVenda && erro !== 'acesso'"
+        :no-comentario="filtro === 'waiting' ? 0 : esperandoNoTotal"
+        :ou-mais="esperandoMais"
+        @ver-comentarios="verEsperando"
+      />
+      <EsperandoVoce
+        v-else-if="acabouDeLiberar && esperandoNoTotal"
+        v-bind="quemEspera"
+        :vendo="filtro === 'waiting'"
+        @ver="verEsperando"
+      />
 
       <div
         v-if="carregando && !dados"
@@ -541,35 +600,6 @@ const avisoDeLiberou = computed(() => {
       </EstadoVazio>
 
       <template v-else>
-        <!-- #4093: os comentários do Instagram ainda não chegam, ou acabaram de chegar. Logo abaixo do título. -->
-        <FaltaLiberarInstagram
-          v-if="faltaLiberar"
-          :key="perfil.id"
-          :caixa-id="perfil.inboxId"
-          :motivo="perfil.motivo || undefined"
-          :volta="VOLTA_DO_LOGIN"
-          :conexao="conexao"
-          :liberou="liberou"
-        />
-        <template v-else-if="acabouDeLiberar">
-          <p
-            data-seus-posts-liberou
-            role="status"
-            class="m-0 flex items-center gap-2 rounded-2xl bg-n-teal-3 px-4 py-3 text-base font-medium text-n-slate-12 md:px-6"
-          >
-            <span
-              class="i-lucide-circle-check size-5 shrink-0 text-n-teal-11"
-              aria-hidden="true"
-            />
-            {{ avisoDeLiberou }}
-          </p>
-          <EsperandoVoce
-            v-if="esperandoNoTotal"
-            v-bind="quemEspera"
-            :vendo="filtro === 'waiting'"
-            @ver="verEsperando"
-          />
-        </template>
         <!-- Altura fixa: sem o período (caixa sem permissão), o seletor não sobe. -->
         <div
           class="flex flex-col gap-3 sm:min-h-[3.25rem] sm:flex-row sm:items-start sm:justify-between"
@@ -608,8 +638,17 @@ const avisoDeLiberou = computed(() => {
               @atualizar="atualizar"
             />
           </div>
+          <ChoiceSelect
+            v-if="perfil.status === 'ok' && comVenda"
+            :model-value="dias"
+            data-seus-posts-periodo
+            :options="opcoesDePeriodo"
+            :aria-label="$t('SEUS_POSTS.PERIOD_LABEL')"
+            class="w-full sm:w-44"
+            @update:model-value="escolherDias"
+          />
           <div
-            v-if="perfil.status === 'ok'"
+            v-else-if="perfil.status === 'ok'"
             role="group"
             :aria-label="$t('SEUS_POSTS.PERIOD_LABEL')"
             class="grid w-full grid-cols-3 gap-1 rounded-2xl bg-n-alpha-1 p-1 sm:flex sm:w-fit"
@@ -824,7 +863,7 @@ const avisoDeLiberou = computed(() => {
 
           <!-- F2: o que pede gente agora, logo acima da grade. -->
           <EsperandoVoce
-            v-if="esperandoNoTotal && !acabouDeLiberar"
+            v-if="esperandoNoTotal && !acabouDeLiberar && !comVenda"
             v-bind="quemEspera"
             :vendo="filtro === 'waiting'"
             @ver="verEsperando"

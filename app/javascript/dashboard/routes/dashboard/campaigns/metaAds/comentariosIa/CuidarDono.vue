@@ -70,6 +70,8 @@ const props = defineProps({
   abrirEm: { type: String, default: null },
   canSendOld: { type: Boolean, default: false },
   saving: { type: Boolean, default: false },
+  // #4010: o que o botão do fim faz, quando não é ligar nem guardar ("Começar a vender").
+  rotulo: { type: String, default: '' },
 });
 
 const emit = defineEmits(['done', 'leave']);
@@ -428,6 +430,8 @@ const values = () => ({
     : undefined,
   quem: quem(),
   entrega: comoEntrego(),
+  // O arquivo inteiro, para reabrir os passos antes de guardar (#4010).
+  arquivo: (noPrivado.value && arquivo.value) || undefined,
 });
 
 // A Prévia classifica comentários com a IA: sem resposta em PREVIEW_TIMEOUT_MS, o último passo cai no "não deu para ler", em
@@ -553,6 +557,7 @@ const rotuloLongo = computed(
 );
 const linhaToda = computed(() => doisNoFim.value || rotuloLongo.value);
 const rotuloDoFim = computed(() => {
+  if (props.rotulo) return props.rotulo;
   if (pausado.value) return t('META_ADS_COMMENTS_AI.ON.SAVE_AND_RESUME');
   if (desligaComFila.value)
     return t('META_ADS_COMMENTS_AI.SEM_PRIVADO.QUEUE.SAVE');

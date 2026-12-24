@@ -312,13 +312,15 @@ function defaultAssigneeTab() {
 // #1809: Spam e Lixeira da caixa de e-mail (a pasta vem do endereço, ?pasta=).
 const { pasta: pastaDoEmail, versao: versaoDasPastas } = usePastaDoEmail();
 
-// #1883: filtros pelo link do Números (?da_ia=1, ?esperando_min=30) e de Seus posts (?desde_dias=30, #2209). No Spam
-// e na Lixeira a pasta manda; com filtro avançado ou pasta salva, a lista vem de outro pedido e eles não valem.
+// #1883: filtros pelo link do Números (?da_ia=1, ?esperando_min=30) e de Seus posts (?desde_dias=30, #2209, e
+// ?quis_comprar=55, #4010). No Spam e na Lixeira a pasta manda; com filtro avançado ou pasta salva, a lista vem de
+// outro pedido e eles não valem.
 const {
   daIa: daIaDoLink,
   esperandoMin: esperandoDoLink,
   noFunil: noFunilDoLink,
   desdeDias: desdeDiasDoLink,
+  quisComprar: quisComprarDoLink,
   assinatura: assinaturaDoLink,
   limparTudo: limparTudoDoLink,
   irParaALista,
@@ -330,6 +332,7 @@ const filtroDoLink = computed(() =>
     esperandoMin: esperandoDoLink.value,
     noFunil: noFunilDoLink.value,
     desdeDias: desdeDiasDoLink.value,
+    quisComprar: quisComprarDoLink.value,
     pasta: pastaDoEmail.value,
     filtroAvancado: hasAppliedFiltersOrActiveFolders.value,
   })
@@ -469,7 +472,9 @@ const textoDaListaVazia = computed(() => {
     : t('CHAT_LIST.LIST.404');
 });
 const tituloDoFiltroDoLink = computed(() => {
-  const { daIa, esperandoMin: n, desdeDias } = filtroDoLink.value;
+  const { daIa, esperandoMin: n, desdeDias, quisComprar } = filtroDoLink.value;
+  if (quisComprar)
+    return t('FORK_CONVERSATION_LIST.FILTRO_DO_LINK.QUIS_COMPRAR');
   if (!daIa && !n) {
     return t('FORK_CONVERSATION_LIST.FILTRO_DO_LINK.DESDE_DIAS', {
       n: desdeDias,
