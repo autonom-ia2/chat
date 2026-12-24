@@ -91,9 +91,11 @@ class Autonomia::Guide::Tarefa < ApplicationRecord
   end
 
   # O que muda junto quando a pessoa lê o motivo da pausa e manda seguir (#4085): o que ela aceitou não para a tarefa de
-  # novo, e o limite de custo passa a ser o que ela viu na tela.
+  # novo, e o limite de custo passa a ser o que ela viu na tela. As mensagens só ficam conferidas quando foram o motivo: a
+  # que saiu durante uma pausa por outra razão ela ainda não viu.
   def ao_retomar
-    extra = { motivo_pausa: nil, mensagens_conferidas_ate: Time.current, batimento_em: Time.current }
+    extra = { motivo_pausa: nil, batimento_em: Time.current }
+    extra[:mensagens_conferidas_ate] = Time.current if motivo_pausa == 'mensagens'
     extra[:relatorio] = relatorio.merge('aceitos' => aceitos | [motivo_pausa]) if ACEITAVEIS.include?(motivo_pausa)
     extra[:teto_custo] = novo_limite if motivo_pausa == 'custo'
     extra

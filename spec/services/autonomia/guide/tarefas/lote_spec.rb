@@ -203,7 +203,13 @@ RSpec.describe Autonomia::Guide::Tarefas::Lote do
     end
 
     # O que chega à conta com o lote andando. Fora do diário dele: a mensagem é de outro processo, não uma mudança do lote.
-    def durante_o_lote
+    def durante_o_lote(&)
+      allow(Autonomia::Guide::Execucao).to receive(:create!).and_wrap_original do |original, **dados|
+        original.call(**dados).tap(&)
+      end
+    end
+
+    def durante_o_preparo
       allow_any_instance_of(Autonomia::Guide::Tarefas::Preparo).to receive(:preparar).and_wrap_original do |original, *ids, **opcoes| # rubocop:disable RSpec/AnyInstance
         yield
         original.call(*ids, **opcoes)
@@ -239,6 +245,28 @@ RSpec.describe Autonomia::Guide::Tarefas::Lote do
       expect(tarefa.reload.motivo_pausa).to eq('mensagens')
     end
 
+    it 'não para pela regra que respondeu ao cliente antes de o lote mudar alguma coisa' do
+      tarefa
+      durante_o_preparo do
+        create(:message, conversation: conversa, account: conta, message_type: :incoming)
+        create(:message, :bot_message, conversation: conversa, account: conta, content_attributes: { automation_rule_id: 1 })
+      end
+
+      rodar_lote!(tarefa)
+      expect(tarefa.reload.status).to eq('aguardando_ok_canario')
+    end
+
+    it 'conta a mensagem que saiu durante a pausa por outro motivo', :aggregate_failures do
+      tarefa.update!(teto_custo: 0.0000001)
+      rodar_lote!(tarefa)
+      expect(tarefa.reload.motivo_pausa).to eq('custo')
+      create(:message, :bot_message, conversation: conversa, account: conta)
+
+      tarefa.mudar!('retomar', **tarefa.ao_retomar)
+      rodar_lote!(tarefa)
+      expect(tarefa.reload).to have_attributes(status: 'pausada', motivo_pausa: 'mensagens', feitos: 25)
+    end
+
     it 'vê no lote seguinte a mensagem que o anterior acordou tarde', :aggregate_failures do
       rodar_lote!(tarefa)
       tarefa.reload.mudar!('seguir')
@@ -252,6 +280,31 @@ RSpec.describe Autonomia::Guide::Tarefas::Lote do
       expect(tarefa.reload.status).to eq('rodando')
       rodar_lote!(tarefa)
       expect(tarefa.reload).to have_attributes(status: 'pausada', motivo_pausa: 'mensagens', feitos: 50)
+    end
+
+    it 'vê a mensagem que o lote anterior acordou enquanto o seguinte se preparava', :aggregate_failures do
+      inicio = Time.current.change(usec: 0)
+      tarefa
+      travel_to(inicio)
+      rodar_lote!(tarefa)
+      tarefa.reload.mudar!('seguir')
+      vez = 0
+      durante_o_preparo do
+        vez += 1
+        next unless vez == 1
+
+        travel_to(inicio + 58.seconds)
+        create(:message, :bot_message, conversation: conversa, account: conta)
+        travel_to(inicio + 65.seconds)
+      end
+
+      travel_to(inicio + 55.seconds)
+      rodar_lote!(tarefa)
+      expect(tarefa.reload.status).to eq('rodando')
+      rodar_lote!(tarefa)
+      expect(tarefa.reload).to have_attributes(status: 'pausada', motivo_pausa: 'mensagens', feitos: 50)
+    ensure
+      travel_back
     end
 
     it 'o lote em que tudo foi pulado não olha as mensagens da conta' do
