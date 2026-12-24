@@ -114,6 +114,29 @@ RSpec.describe Onboarding::Montagem::Montador do
     expect(segunda.reload.cards.count).to eq(1)
   end
 
+  it 'montar para outra empresa leva a entrada da caixa para a primeira etapa dela' do
+    funil = montar.funil
+    primeira = funil.stages.order(:position).first
+    primeira.cards.create!(account: account, pipeline: funil, title: 'Marcos')
+    caixa = create(:inbox, account: account)
+    vinculo = Crm::PipelineInbox.create!(account: account, pipeline: funil, inbox: caixa, default_stage: primeira)
+
+    nova_primeira = montar(proposta.deep_dup).funil.stages.order(:position).first
+
+    expect(nova_primeira).not_to eq(primeira)
+    expect(vinculo.reload.default_stage).to eq(nova_primeira)
+  end
+
+  it 'a etapa com cliente que o pedido tira continua no lugar dela' do
+    segunda, ultima = montar.funil.stages.order(:position).to_a.values_at(1, -1)
+    [segunda, ultima].each { |etapa| etapa.cards.create!(account: account, pipeline: etapa.pipeline, title: 'Marcos') }
+    antes = segunda.pipeline.stages.order(:position).pluck(:name, :win_probability)
+
+    corrigir { |nova| nova['funil']['etapas'].reject! { |etapa| [segunda.id, ultima.id].include?(etapa['id']) } }
+
+    expect(segunda.pipeline.stages.order(:position).pluck(:name, :win_probability)).to eq(antes)
+  end
+
   it 'o horário novo vale mesmo se a pessoa reescreveu o horário na instrução' do
     agente = montar.agente
     agente.update!(instruction: 'Você atende a loja. Horário: todo dia de manhã.')

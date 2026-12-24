@@ -71,6 +71,7 @@ class Onboarding::Montagem::Montador
   def etapas(funil, novas)
     antigas = funil.stages.order(:position, :id).to_a
     fim_de_antes = antigas.last
+    novas = com_as_em_uso(novas, antigas) if @antes
     novas.each_with_index do |nova, ordem|
       mesma = antigas.delete(mesma_etapa(antigas, nova)) || funil.stages.new(account: @account)
       gravar_etapa(mesma, nova, ordem, novas.size - 1, era_o_fim: mesma == fim_de_antes)
@@ -80,10 +81,22 @@ class Onboarding::Montagem::Montador
     antes_do_fim(funil, ficam) if ficam.any?
   end
 
-  # A etapa que sobra só sai vazia: com cliente ou automação, fica logo antes do fim. Fechar continua sendo a última.
+  # Etapa só sai vazia. Na correção, a que tem cliente ou automação continua no lugar dela, mesmo que o pedido a tire.
+  def com_as_em_uso(novas, antigas)
+    ids = novas.pluck('id')
+    antigas.each_with_index.with_object(novas.dup) do |(etapa, ordem), lista|
+      next if ids.include?(etapa.id) || !em_uso?(etapa)
+
+      lista.insert([ordem, lista.size].min, Onboarding::Montagem::Atual.etapa_de(etapa))
+    end
+  end
+
+  # Montando para outra empresa, as etapas com cliente ficam logo antes do fim, e quem chega entra na primeira da empresa nova.
   def antes_do_fim(funil, ficam)
     *comeco, fim = funil.stages.where.not(id: ficam).order(:position, :id).to_a
     [*comeco, *ficam, fim].each_with_index { |etapa, ordem| etapa.update!(position: ordem) }
+    entradas = [Crm::PipelineInbox, Crm::InboxSetting, Crm::AgentBookingProfile].map { |quem| quem.where(account: @account, default_stage: ficam) }
+    entradas.each { |quem| quem.find_each { |entrada| entrada.update!(default_stage: [*comeco, fim].first) } }
   end
 
   # A chance de fechar que a pessoa ajustou fica. A do fim é sempre 100, e quem deixou de ser o fim perde a dela.
