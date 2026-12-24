@@ -10,7 +10,7 @@ import { useCallsStore } from 'dashboard/stores/calls';
 import { useLigacoesWahaStore } from 'dashboard/stores/ligacoesWaha';
 import { useTecladoDaLigacao } from './useTecladoDaLigacao';
 import { baixarTeclado, estaEscrevendo } from './estaEscrevendo';
-import { ESTADOS } from './waha/estados';
+import { AINDA_TOCANDO, ESTADOS } from './waha/estados';
 import JanelaDaLigacaoWaha from './waha/JanelaDaLigacaoWaha.vue';
 
 const FloatingCallWidget = defineAsyncComponent(
@@ -30,14 +30,14 @@ const naFlutuante = computed(
 // Uma ligação de cada tipo ao mesmo tempo: o cartão do QR Code dá lugar ao outro, e os botões dos dois ficam à vista.
 const flutuante = useTemplateRef('flutuante');
 const { height: alturaDaOutra } = useElementSize(flutuante);
-// Tocando, o cartão do QR Code é alto: com o teclado numérico do outro aberto, ele sobe só até onde "Atender" cabe.
-const tocandoWaha = computed(() =>
-  ligacoesWaha.ligacoes.some(({ estado }) => estado === ESTADOS.TOCANDO)
+// Enquanto não atendem, o cartão do QR Code é alto: ele sobe só até onde "Atender" cabe.
+const cartaoAlto = computed(() =>
+  ligacoesWaha.ligacoes.some(({ estado }) => AINDA_TOCANDO.includes(estado))
 );
 const espacoDaOutra = computed(() => {
   if (!naFlutuante.value || !alturaDaOutra.value) return '0px';
   const altura = `${Math.ceil(alturaDaOutra.value) + 12}px`;
-  return tocandoWaha.value
+  return cartaoAlto.value
     ? `clamp(0px, ${altura}, calc(100dvh - 29.5rem))`
     : altura;
 });
@@ -51,6 +51,9 @@ useObservarJanelas(
 
 // No celular, o teclado cobre a página e esconderia "Atender": quando começa a tocar, ele desce e o texto fica no campo
 // (#4168). Depois dos cartões, que olham quem está escrevendo para não levar o foco.
+const tocandoWaha = computed(() =>
+  ligacoesWaha.ligacoes.some(({ estado }) => estado === ESTADOS.TOCANDO)
+);
 const tocando = computed(() => chamadas.hasIncomingCall || tocandoWaha.value);
 watch(
   tocando,
@@ -74,6 +77,7 @@ watch(
       :data-duas="
         naFlutuante && ligacoesWaha.ligacoes.length > 0 ? '' : undefined
       "
+      :data-tocando-junto="naFlutuante && cartaoAlto ? '' : undefined"
       class="group/ligacao fixed z-[10002] text-base text-start text-n-slate-12"
       :style="{ '--outra-ligacao': espacoDaOutra }"
     >

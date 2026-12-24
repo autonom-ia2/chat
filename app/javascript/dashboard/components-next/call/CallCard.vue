@@ -311,7 +311,13 @@ const mostraIrParaConversa = computed(
       </div>
     </div>
 
-    <CallKeypad v-if="isKeypadOpen" @digit="$emit('sendDigit', $event)" />
+    <!-- #4168: em tela baixa, o teclado sai enquanto o cartão do QR Code toca, para "Encerrar" ficar à vista, e volta
+      sozinho. Com o celular deitado, os dois ficam lado a lado e ele cabe. -->
+    <CallKeypad
+      v-if="isKeypadOpen"
+      class="[@media(min-height:31.01rem)_and_(max-height:53rem)]:group-data-[tocando-junto]/ligacao:hidden"
+      @digit="$emit('sendDigit', $event)"
+    />
 
     <!-- Footer: go to conversation thread -->
     <NextButton
