@@ -107,10 +107,22 @@ RSpec.describe Carteira::Pdf::Conferencia, :aggregate_failures do
       expect(cadastro).to include('numero' => 'EX-000999', 'dono_documento' => nil)
       expect(apolice.coberturas.to_json).not_to include('12345678909')
       apolice.update!(dono_documento: '10020030088')
+      Carteira::Pdf::Desfazer.dono_lido_no_pdf(apolice)
+      expect(apolice.reload.coberturas.to_json).not_to include('10020030088')
 
       desfazer
 
       expect(cadastro).to include('numero' => 'EX-000111', 'dono_documento' => '12345678909')
+    end
+
+    it 'o dono que chegou de outro lugar depois do toque fica' do
+      avisar(igual.except('mesmo_documento'))
+      usar('pdf')
+      apolice.reload.update!(dono_documento: '10020030088')
+
+      desfazer
+
+      expect(cadastro).to include('numero' => 'EX-000111', 'dono_documento' => '10020030088')
     end
 
     # #4148
@@ -142,6 +154,7 @@ RSpec.describe Carteira::Pdf::Conferencia, :aggregate_failures do
       apolice.update_columns(numero: nil, numero_chave: nil, dono_documento: nil) # rubocop:disable Rails/SkipsModelValidations
       expect { usar('pdf') }.to have_enqueued_job(Carteira::DonoPeloPdfJob).with(apolice.id, apolice.pdf.blob_id)
       apolice.update!(dono_documento: '12345678909')
+      Carteira::Pdf::Desfazer.dono_lido_no_pdf(apolice)
 
       desfazer
 

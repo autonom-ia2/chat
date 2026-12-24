@@ -195,6 +195,32 @@ RSpec.describe Carteira::Trazer::Pdfs::Conferir do
         expect(em_duvida?(do_lote)).to be(true)
       end
 
+      it 'a ficha que tem só parte do nome do segurado é dele, sem dúvida' do
+        pessoa.update!(name: 'Pessoa', phone_number: nil)
+        criar_apolice(pessoa, numero: 'EX-ANTIGO', dono_documento: '52998224725')
+        item(completo)
+        trazer!
+
+        expect(do_lote.contact).to eq(pessoa)
+        expect(em_duvida?(do_lote)).to be(false)
+      end
+
+      it 'o seguro sem CPF que já estava na ficha de outro nome fica em dúvida quando o PDF diz de quem ele é, até desfazer' do
+        pessoa.update!(name: 'Quem Paga o Seguro')
+        da_planilha = criar_apolice(pessoa, seguradora: 'Seguradora Exemplo', numero: 'EX-000777', fim_vigencia: Date.new(2027, 5, 1))
+        da_planilha.eventos.create!(tipo: 'chegou_planilha', quando: Time.current, valores: { 'arquivo' => 'lista.xlsx' })
+        item(completo)
+        trazer!
+        expect(da_planilha.reload.dono_documento).to eq('52998224725')
+        expect(em_duvida?(da_planilha)).to be(true)
+
+        Carteira::Trazer::Pdfs::Desfazer.new(leitura, quem: user).pedir
+        Carteira::Trazer::Pdfs::Desfazer.new(leitura.reload).call
+        expect(da_planilha.reload.dono_documento).to be_nil
+        expect(em_duvida?(da_planilha)).to be(false)
+        expect(da_planilha.eventos.sole.valores).to eq('arquivo' => 'lista.xlsx')
+      end
+
       it 'o telefone que só um dos PDFs traz serve para os outros do mesmo CPF, em qualquer ordem' do
         pessoa
         item(completo.merge('numero' => 'EX-000778', 'segurado_telefone' => nil))

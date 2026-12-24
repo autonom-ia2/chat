@@ -69,14 +69,17 @@ class Carteira::Trazer::Pdfs::Gravar
     pessoa
   end
 
-  # Na dúvida (a ficha achada só pelo e-mail), o CPF do PDF não confirma que ela é dele (Carteira::SoPeloEmail).
+  # Na dúvida (a ficha achada só pelo e-mail, ou de outro nome), o CPF do PDF não confirma que ela é dele (Carteira::SoPeloEmail). O
+  # seguro que já estava nela fica em dúvida quando foi este PDF que disse de quem ele é.
   def conferir_de_quem_e(resultado, vista)
     unless vista.duvida
       return Carteira::SoPeloEmail.conferir(resultado, fonte: @leitura, telefone: @pessoas.telefone(vista.lido),
                                                        documento: vista.lido.certo('segurado_documento'))
     end
 
-    Carteira::SoPeloEmail.duvidar(resultado.apolice) if resultado.situacao == Carteira::Guardar::NOVA
+    return Carteira::SoPeloEmail.duvidar(resultado.apolice) if resultado.situacao == Carteira::Guardar::NOVA
+
+    Carteira::SoPeloEmail.duvidar_por(resultado.apolice, @leitura) if resultado.trocou_o_dono?
   end
 
   # A empresa segurada só existe no Enterprise: no OSS os donos de um documento são sempre pessoas, e ela vem nil.

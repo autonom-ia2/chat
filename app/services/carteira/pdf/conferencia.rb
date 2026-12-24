@@ -16,7 +16,8 @@
 #
 # O CPF lido no PDF não é guardado. Quando o número muda para o de outra apólice, o dono do seguro (Carteira::DonoDoSeguro) só fica
 # se o documento do PDF era o mesmo; se não, sai, como em Carteira::Corrigir. Também sai quando o PDF conferido tem outro documento
-# e não tem outro número. O de antes fica cifrado na marca da conferência, e o desfazer o devolve. O seguro sem dono, e a apólice nova
+# e não tem outro número. O de antes fica cifrado na marca da conferência, e o desfazer o devolve, se ninguém
+# disse outro depois. O seguro sem dono, e a apólice nova
 # que o PDF diz ser de outro documento, têm o dono lido no próprio PDF (Carteira::DonoPeloPdfJob).
 #
 # Recusas (CustomExceptions::CarteiraRecusa): `pdf_ja_conferido` (outra pessoa já resolveu, ou o aviso agora é outro),
@@ -41,6 +42,15 @@ class Carteira::Pdf::Conferencia
   # Um resumo do arquivo e do aviso, que não diz nada do que está neles. Ordenado: o banco não guarda a ordem das chaves.
   def self.versao(apolice, aviso)
     Digest::SHA256.hexdigest([apolice.pdf.blob_id, aviso.sort].to_json)
+  end
+
+  # O dono que saiu na conferência foi lido no próprio PDF: o desfazer o tira. O que veio de outro lugar fica.
+  def self.dono_lido_no_pdf(apolice)
+    marca = apolice.coberturas.to_h['conferido'].to_h
+    return unless marca['sem_dono']
+
+    marca = marca.merge('dono_depois' => Carteira::DonoDoSeguro.lacrar(apolice.dono_documento))
+    COBERTURAS.gravar(apolice, coberturas: apolice.coberturas.merge('conferido' => marca))
   end
 
   # Quem só pode ver não fica sabendo do aviso. quem: como o Pundit recebe.
@@ -195,11 +205,14 @@ class Carteira::Pdf::Conferencia
   def voltar(marca)
     aviso = COBERTURAS.a_conferir(@apolice.pdf.blob_id, marca['aviso'])
     # O dono que o PDF disse depois do toque só valia com o PDF conferido.
-    aviso[:dono_documento] = Carteira::DonoDoSeguro.abrir(marca['dono']) if marca['sem_dono']
+    aviso[:dono_documento] = Carteira::DonoDoSeguro.abrir(marca['dono']) if marca['sem_dono'] && dono_da_conferencia?(marca)
     return COBERTURAS.gravar(@apolice, **aviso) unless marca['antes']
 
     trocar(marca['antes'], corrigido_a_mao: @apolice.corrigido_a_mao - marca['marcados'], **aviso)
   end
+
+  # Ninguém disse outro dono depois do toque.
+  def dono_da_conferencia?(marca) = @apolice.dono_documento == Carteira::DonoDoSeguro.abrir(marca['dono_depois'])
 
   # novos: { coluna => valor }. junto: as colunas que entram na mesma gravação.
   def trocar(novos, **junto)

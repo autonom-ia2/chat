@@ -34,6 +34,7 @@ class Carteira::Pdf::Desfazer
   def self.dono_lido_no_pdf(apolice)
     passo = ultimo_passo(apolice)
     passo.update!(valores: com_o_dono_de_agora(passo.valores, apolice)) if passo&.tipo == Carteira::Pdf::ANEXADO
+    Carteira::Pdf::Conferencia.dono_lido_no_pdf(apolice)
   end
 
   def self.ultimo_passo(apolice) = apolice.eventos.where(tipo: DO_PDF).order(:id).last

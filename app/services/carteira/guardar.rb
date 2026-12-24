@@ -60,7 +60,9 @@
 # mesmo tempo não se perde, e duas chegadas da mesma apólice não escolhem termos diferentes. Nada daqui vai para o log.
 class Carteira::Guardar
   # dono_antes: o dono que o seguro tinha antes desta chegada, para quem desfaz (nil também quando ele nasceu agora).
-  Resultado = Struct.new(:apolice, :situacao, :dono_antes, keyword_init: true)
+  Resultado = Struct.new(:apolice, :situacao, :dono_antes, keyword_init: true) do
+    def trocou_o_dono? = [NOVA, CANCELADA].exclude?(situacao) && apolice.dono_documento != dono_antes
+  end
   NOVA = 'nova'.freeze
   ATUALIZADA = 'atualizada'.freeze
   IGUAL = 'igual'.freeze

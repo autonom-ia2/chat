@@ -100,9 +100,10 @@ class Carteira::Conector::Gravar
     Carteira::SoPeloEmail.seguir(apolice, anterior) if anterior
   end
 
-  # `igual` com um passo desta busca no seguro é a origem que subiu (da planilha ou do PDF para o conector): mudou, e liga.
+  # `igual` com um passo desta busca no seguro é a origem que subiu (da planilha ou do PDF para o conector): mudou, e liga. Trocar o
+  # dono que já se sabia também é mudança, para o Desfazer devolver o de antes.
   def nada_mudou?(resultado)
-    resultado.situacao == Carteira::Guardar::IGUAL &&
+    resultado.situacao == Carteira::Guardar::IGUAL && !(resultado.dono_antes && resultado.trocou_o_dono?) &&
       !resultado.apolice.eventos.exists?(["carteira_apolice_eventos.valores ->> 'leitura' = ?", @leitura.id.to_s])
   end
 

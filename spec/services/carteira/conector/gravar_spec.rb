@@ -258,6 +258,18 @@ RSpec.describe Carteira::Conector::Gravar, :aggregate_failures do
     expect(Carteira::SoPeloEmail.dos(Carteira::Apolice.where(id: novo.id))).to be_empty
   end
 
+  it 'a busca que só troca o CPF do seguro guarda o de antes, e o Desfazer o devolve' do
+    um = registro(ref: 'ref-um', inicio: agora.to_date - 10)
+    gravar_a_busca(busca_com(um))
+    seguro = Carteira::Apolice.find_by!(account_id: account.id, origem_ref: 'ref-um')
+    outra_busca = busca_com(um.merge('segurado' => um['segurado'].merge('documento' => '40050060007')))
+    gravar_a_busca(outra_busca)
+
+    expect(seguro.reload.dono_documento).to eq('40050060007')
+    volta = Carteira::Trazer::Pdfs::SegurosDoLote.new(outra_busca.reload).volta(seguro)
+    expect(volta).to eq(colunas: { dono_documento: '10020030088' }, tirar_pdf: false)
+  end
+
   it 'a renovação do confirmado, com outra referência e outro número, segue a marca dele' do
     pessoa = create(:contact, account: account, phone_number: '+5511900000066')
     lote = create(:carteira_leitura, account: account)

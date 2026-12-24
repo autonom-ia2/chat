@@ -69,7 +69,7 @@ class Carteira::ItemLido
     return {} if [Carteira::Guardar::NOVA, Carteira::Guardar::CANCELADA].include?(resultado.situacao)
 
     { DONO_DE_ANTES => { 'antes' => Carteira::DonoDoSeguro.lacrar(resultado.dono_antes),
-                         'mudou' => resultado.apolice.dono_documento != resultado.dono_antes,
+                         'mudou' => resultado.trocou_o_dono?,
                          'numero' => resultado.apolice.numero_chave, 'em' => Time.current.to_f } }
   end
 

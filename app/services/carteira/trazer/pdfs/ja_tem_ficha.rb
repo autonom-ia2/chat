@@ -59,7 +59,7 @@ class Carteira::Trazer::Pdfs::JaTemFicha
   end
 
   def do_seguro(seguro)
-    Achada.new(pessoa: seguro.contact, duvida: Carteira::SoPeloEmail.chegou_assim?(seguro) || !mesmo_nome?(seguro.contact))
+    Achada.new(pessoa: seguro.contact, duvida: Carteira::SoPeloEmail.chegou_assim?(seguro) || !nome_combina?(seguro.contact))
   end
 
   def pelo_nome_e_contato
@@ -77,6 +77,13 @@ class Carteira::Trazer::Pdfs::JaTemFicha
 
   # Palavra por palavra: "Ana Bela" e "Anabela" podem ser duas pessoas.
   def mesmo_nome?(pessoa) = palavras(pessoa.name) == palavras(nome)
+
+  # A ficha costuma ter só parte do nome: "Ana" ou "Ana Bela" serve para "Ana Bela Souza".
+  def nome_combina?(pessoa)
+    da_ficha = palavras(pessoa.name)
+    do_pdf = palavras(nome)
+    da_ficha.first == do_pdf.first && ((da_ficha - do_pdf).empty? || (do_pdf - da_ficha).empty?)
+  end
 
   def palavras(texto) = ActiveSupport::Inflector.transliterate(texto.to_s, locale: :en).downcase.split
 
