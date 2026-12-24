@@ -9,11 +9,8 @@
 module Carteira::CorteDoHistorico
   module_function
 
-  # -> o instante do corte nesta conversa, ou nil: lê tudo. Lido do banco: a ficha carregada pode ser de antes da troca.
-  def desde(conversation)
-    trocou = trocou_em(conversation)
-    trocou if trocou && mostrados(conversation, trocou).include?(conversation.contact_inbox_id)
-  end
+  # -> o instante do corte nesta conversa, ou nil: lê tudo.
+  def desde(conversation) = cortes(conversation)[conversation.contact_inbox_id]
 
   def depois_de?(instante, conversation)
     corte = desde(conversation)
@@ -26,28 +23,26 @@ module Carteira::CorteDoHistorico
     corte ? registros.where(created_at: corte..) : registros
   end
 
-  # registros: mensagens ou ligações de várias conversas da mesma ficha, sem ordem nem limite.
+  # registros: mensagens ou ligações de várias conversas da mesma ficha.
   def na_ficha(registros, conversation)
-    trocou = trocou_em(conversation)
-    vinculos = trocou ? mostrados(conversation, trocou) : []
-    return registros if vinculos.empty?
-
-    cortadas = Conversation.where(account_id: conversation.account_id, contact_inbox_id: vinculos).select(:id)
-    registros.where.not(conversation_id: cortadas).or(registros.where(created_at: trocou..))
+    cortes(conversation).reduce(registros) do |lidos, (vinculo, corte)|
+      dele = Conversation.where(account_id: conversation.account_id, contact_inbox_id: vinculo).select(:id)
+      lidos.where.not(conversation_id: dele).or(lidos.where(created_at: corte..))
+    end
   end
 
-  def trocou_em(conversation)
+  # { vínculo da ficha em que o agente já tinha mostrado seguro => o corte dele }. Lido do banco: a ficha carregada pode ser de antes da
+  # troca.
+  def cortes(conversation)
     epoca = Contact.where(id: conversation.contact_id).pick(:additional_attributes).to_h[Carteira::NumeroDaConversa::TROCOU_EM]
-    Time.zone.at(epoca.to_f) if epoca.present?
-  end
+    return {} if epoca.blank?
 
-  # Os vínculos da ficha em que o agente já tinha mostrado seguro.
-  def mostrados(conversation, trocou)
+    trocou = Time.zone.at(epoca.to_f)
     vinculos = Carteira::Confirmacao.where(contact_inbox_id: ContactInbox.where(contact_id: conversation.contact_id).select(:id),
                                            consultada_em: ...trocou).pluck(:contact_inbox_id)
-    oficial = Autonomia::Agents::Operate::RitmoDoCanal.whatsapp_oficial?(conversation)
-    oficial ? vinculos - [conversation.contact_inbox_id] : vinculos
+    vinculos -= [conversation.contact_inbox_id] if Autonomia::Agents::Operate::RitmoDoCanal.whatsapp_oficial?(conversation)
+    vinculos.index_with(trocou)
   end
 
-  private_class_method :trocou_em, :mostrados
+  private_class_method :cortes
 end
