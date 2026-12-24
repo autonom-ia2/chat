@@ -393,16 +393,16 @@ module Autonomia
         ia_indisponivel(e)
       end
 
-      # #4082: o começo do pedido do Guia (`operador`) é o mesmo em toda conta com a mesma instrução, e não leva dado dela:
-      # com uma chave de cache só, a pergunta de uma conta deixa quente a da outra. Os demais agentes ficam com a da conta.
-      def opcoes_do_cliente
-        { max_retries: (0 if @prova), cache_key_scope: (:feature if @operador) }.compact
-      end
-
       # #3225: a leitura da mensagem que o cliente manda no meio do turno (`Operate::LeituraNoTurno`), que o Responder deixa
       # no contexto de entrega, só no atendimento com a flag. Sem ela, o laço e o pedido ao modelo ficam os de antes.
       def leitura_no_turno
         @delivery&.leitura
+      end
+
+      # #4082: o começo do pedido do Guia (`operador`) é o mesmo em toda conta com a mesma instrução, e não leva dado dela:
+      # com uma chave de cache só, a pergunta de uma conta deixa quente a da outra. Os demais agentes ficam com a da conta.
+      def opcoes_do_cliente
+        { max_retries: (0 if @prova), cache_key_scope: (:feature if @operador) }.compact
       end
 
       # #4083: o Guia mostra a resposta enquanto ela é escrita. Só ele tem `operador`: nos demais, a ida é a de sempre.
