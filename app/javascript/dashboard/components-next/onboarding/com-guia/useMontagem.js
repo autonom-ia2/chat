@@ -66,18 +66,30 @@ export const useMontagem = ({ aoDesistir }) => {
   const depoisDe = atual =>
     ORDEM.slice(ORDEM.indexOf(atual) + 1).find(nome => temOQueMostrar[nome]());
 
+  // Vazio também é falha: a IA não respondeu nem a primeira pergunta.
+  const buscarFalas = () =>
+    PrimeirosPassosAPI.pedir('ensaiar', {}, saida.signal)
+      .then(resultado => resultado.falas)
+      .catch(() => []);
+
+  // Vale o ensaio do agente como ele está agora: se este falhar, o de antes
+  // também não serve.
   const ensaiar = () => {
     vezDoEnsaio += 1;
     const minha = rodada;
     const esta = vezDoEnsaio;
-    // Vale o ensaio do agente como ele está agora: se este falhar, o de antes
-    // também não serve.
-    ensaio = PrimeirosPassosAPI.pedir('ensaiar', {}, saida.signal)
-      .catch(() => ({ falas: [] }))
-      .then(resultado => {
-        if (minha === rodada && esta === vezDoEnsaio)
-          falas.value = resultado.falas;
-      });
+    const aindaVale = () => minha === rodada && esta === vezDoEnsaio;
+    const fazer = async () => {
+      let novas = await buscarFalas();
+      if (!novas.length && aindaVale()) novas = await buscarFalas();
+      if (!aindaVale()) return;
+      falas.value = novas;
+      if (novas.length || cena.value !== 'agente') return;
+      // Sem conversa para ler, a cena dela acabou. A resposta do Guia fica.
+      revendo.value = false;
+      cena.value = 'montado';
+    };
+    ensaio = fazer();
     return ensaio;
   };
 

@@ -223,6 +223,47 @@ describe('useMontagem', () => {
     expect(montagem.falas.value).toEqual(novas);
   });
 
+  it('o ensaio que falha é tentado mais uma vez, sem ela perceber', async () => {
+    await abrir();
+    await cenasAte(4);
+    const novas = [{ pergunta: 'Tem pneu?', resposta: 'Sim, até as 17h.' }];
+    const ensaios = [{ falas: [] }, { falas: novas }];
+    PrimeirosPassosAPI.pedir.mockImplementation(async etapa =>
+      etapa === 'ensaiar'
+        ? ensaios.shift()
+        : { montado: MONTADO, fala: 'Feito.', mudou: true }
+    );
+    await montagem.falar('A gente fecha às 17h');
+    await flushPromises();
+
+    expect(montagem.cena.value).toBe('agente');
+    expect(montagem.falas.value).toEqual(novas);
+  });
+
+  it.each([
+    ['na primeira vez', () => {}],
+    ['revendo', () => montagem.rever('agente')],
+  ])(
+    'se o ensaio falhar de novo na cena do agente, segue para a próxima: %s',
+    async (_, preparar) => {
+      await abrir();
+      await cenasAte(4);
+      preparar();
+      respostas.corrigir = { montado: MONTADO, fala: 'Feito.', mudou: true };
+      respostas.ensaiar = new Error('ia');
+      PrimeirosPassosAPI.pedir.mockClear();
+      await montagem.falar('A gente fecha às 17h');
+      await flushPromises();
+
+      expect(PrimeirosPassosAPI.pedir.mock.calls.map(([nome]) => nome)).toEqual(
+        ['corrigir', 'ensaiar', 'ensaiar']
+      );
+      expect(montagem.cena.value).toBe('montado');
+      expect(montagem.revendo.value).toBe(false);
+      expect(montagem.conversa.value.guia).toBe('Feito.');
+    }
+  );
+
   it('quando ela diz que a empresa é outra, volta a perguntar', async () => {
     await abrir();
     respostas.corrigir = { montado: MONTADO, outra_empresa: true };
