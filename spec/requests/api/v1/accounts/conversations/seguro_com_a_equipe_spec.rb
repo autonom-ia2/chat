@@ -28,6 +28,7 @@ RSpec.describe 'O seguro com a equipe', :aggregate_failures, type: :request do
   let(:cpf) { '10020030088' }
   let(:base) { "/api/v1/accounts/#{account.id}/conversations/#{conversa.display_id}/seguro_com_a_equipe" }
   let(:notas) { [] }
+  let(:pedidos) { [] }
 
   around do |example|
     with_modified_env(AUTONOMIA_AGENTS_ENABLED: 'true', AI_AGENT_MEDIA: 'false', AI_HUMANIZE_DELIVERY: 'false') { example.run }
@@ -39,11 +40,16 @@ RSpec.describe 'O seguro com a equipe', :aggregate_failures, type: :request do
     a_ia_responde('Vale até março.')
   end
 
-  def a_ia_responde(texto)
+  # desfecho: o que o modelo declara que a fala faz (Operate::DesfechoDaVolta).
+  # O bloco: o que ele faz no turno, antes de falar.
+  def a_ia_responde(texto, desfecho: 'respondeu')
     resposta = Autonomia::Agents::AnswerResult.new(reply: texto, confidence: 0.9, handoff: { should: false, reason: nil }, used_knowledge: [],
                                                    answered_from_knowledge: false)
     allow(Autonomia::Agents::Answerer).to receive(:new) do |**opcoes|
-      notas << opcoes[:query]
+      pedidos << opcoes
+      notas << opcoes[:contexto_do_turno]
+      opcoes[:delivery].volta&.ler('desfecho_da_volta' => desfecho)
+      yield opcoes if block_given?
       instance_double(Autonomia::Agents::Answerer, answer: resposta)
     end
   end
@@ -107,6 +113,9 @@ RSpec.describe 'O seguro com a equipe', :aggregate_failures, type: :request do
       2.times { o_agente_volta! }
       expect(falas).to eq(['Vale até março.'])
       expect(notas.sole).to include('foi resolvido')
+      # No lugar da fala do cliente, o aviso seria recusado como se ele tentasse se passar pelo sistema.
+      expect(pedidos.sole[:query]).to eq(Autonomia::Agents::Operate::VoltaDoSeguro::NO_LUGAR_DA_FALA)
+      expect(Array(pedidos.sole[:retrieval_query]).join).to include('Meu seguro vence quando?')
       expect(Carteira::ClienteDoNumero.new(account, conversa.contact_inbox).seguros).to contain_exactly(apolice)
       expect(conversa.reload).to have_attributes(assignee: nil, ai_assignee: vinculo.agent_bot)
       expect(faixa).to be_nil
@@ -627,6 +636,141 @@ RSpec.describe 'O seguro com a equipe', :aggregate_failures, type: :request do
       expect(falas).to eq(['Vale até março.'])
     end
 
+    it 'a fala que não responde nada não sai: a mesma pessoa recebe a conversa de volta, é avisada e vê a pergunta do cliente' do
+      o_agente_passou!
+      escolher!
+      a_ia_responde('Não posso seguir esse pedido.', desfecho: 'nao_respondeu')
+      perform_enqueued_jobs(only: EventDispatcherJob) { o_agente_volta! }
+
+      expect(pedidos.size).to eq(1)
+      expect(falas).to be_empty
+      expect(conversa.reload.assignee).to eq(ana)
+      expect(ana.notifications.conversation_assignment.where(primary_actor: conversa)).to exist
+      expect(faixa).to include('estado' => 'falhou', 'pergunta' => 'Meu seguro vence quando?')
+    end
+
+    it 'dizer que aquilo não aparece na apólice lida é resposta: ela sai, a faixa some e a equipe não é chamada' do
+      o_agente_passou!
+      escolher!
+      a_ia_responde('Retrovisor não aparece na sua apólice.', desfecho: 'respondeu')
+      o_agente_volta!
+
+      expect(falas).to eq(['Retrovisor não aparece na sua apólice.'])
+      expect(faixa).to be_nil
+      expect(registros.last.metadata['passo']).to eq('respondido')
+      expect(conversa.reload.assignee).to be_nil
+    end
+
+    it 'a que responde uma parte sai, a conversa volta para a mesma pessoa, e a faixa diz que falta ela responder' do
+      o_agente_passou!
+      escolher!
+      a_ia_responde('A data eu não achei: a equipe confirma.', desfecho: 'com_a_equipe')
+      o_agente_volta!
+
+      expect(falas).to eq(['A data eu não achei: a equipe confirma.'])
+      expect(conversa.reload.assignee).to eq(ana)
+      expect(faixa).to include('estado' => 'falta', 'pergunta' => 'Meu seguro vence quando?')
+
+      create(:message, account: account, conversation: conversa, inbox: canal.inbox, message_type: :outgoing, sender: ana, content: 'Em março.')
+      expect(faixa).to be_nil
+    end
+
+    it 'se o processo morre logo depois da resposta parcial, a conversa ainda volta para a equipe' do
+      o_agente_passou!
+      escolher!
+      a_ia_responde('A data eu não achei: a equipe confirma.', desfecho: 'com_a_equipe')
+      allow(Carteira::ComAEquipe::Devolver).to receive(:new).and_wrap_original do |novo, *dados|
+        novo.call(*dados).tap { |devolver| allow(devolver).to receive(:voltar_para_a_equipe).and_raise(SignalException, 'TERM') }
+      end
+      expect { o_agente_volta! }.to raise_error(SignalException)
+
+      allow(Carteira::ComAEquipe::Devolver).to receive(:new).and_call_original
+      o_agente_volta!
+      expect(falas.size).to eq(1)
+      expect(conversa.reload.assignee).to eq(ana)
+      expect(faixa).to include('estado' => 'falta')
+    end
+
+    it 'a pergunta é a última que ele fez: a mensagem do CPF não conta, e a fala do agente nunca' do
+      o_agente_passou!
+      escrever = lambda do |tipo, texto|
+        create(:message, account: account, conversation: conversa, inbox: canal.inbox, message_type: tipo, content: texto)
+      end
+      anotar = lambda do |mensagem|
+        registros.last.dup.tap { |novo| novo.update!(message_id: mensagem.id) }
+        Carteira::ComAEquipe::Pergunta.new(registros.last).texto
+      end
+
+      expect(anotar.call(escrever.call(:incoming, '100.200.300-88'))).to eq('Meu seguro vence quando?')
+      expect(anotar.call(escrever.call(:incoming, 'E cobre vidro?'))).to eq('E cobre vidro?')
+      expect(anotar.call(escrever.call(:outgoing, 'Já vou olhar a sua apólice.'))).to eq('E cobre vidro?')
+    end
+
+    it 'da pergunta longa a faixa mostra o fim, e a mensagem que é só o CPF não aparece nela' do
+      pergunta.update!(content: "#{'Bati o carro ontem. ' * 10}Cobre o retrovisor?")
+      o_agente_passou!
+      texto = Carteira::ComAEquipe::Pergunta.new(registros.last).texto
+      expect(texto).to start_with('…').and end_with('Cobre o retrovisor?')
+
+      pergunta.update!(content: '100.200.300-88')
+      expect(Carteira::ComAEquipe::Pergunta.new(registros.last).texto).to be_nil
+    end
+
+    { 'com_a_equipe' => 1, 'nao_respondeu' => 0 }.each do |desfecho, saem|
+      it "a volta que descobre que falta o PDF e declara #{desfecho}: a faixa pede o PDF, e não o que já foi resolvido" do
+        o_agente_passou!
+        escolher!
+        a_ia_responde('A equipe vê isso.', desfecho: desfecho) do |opcoes|
+          ferramenta = Autonomia::Agents::Tools::Native::SegurosDoCliente
+          ferramenta.new(agent: agent, params: { 'cobertura' => true }, delivery: opcoes[:delivery]).call
+        end
+        o_agente_volta!
+
+        expect(falas.size).to eq(saem)
+        expect(conversa.reload.assignee).to eq(ana)
+        expect(faixa).to include('motivo' => 'SEM_PDF', 'estado' => 'pedindo')
+      end
+    end
+
+    it 'a pergunta feita em áudio chega escrita ao agente' do
+      pergunta.update!(content: nil)
+      pergunta.attachments.new(account: account, file_type: :audio, meta: { 'transcribed_text' => 'quando vence?' }).tap do |audio|
+        audio.file.attach(io: Rails.root.join('spec/assets/sample.mp3').open, filename: 'pergunta.mp3', content_type: 'audio/mpeg')
+        audio.save!
+      end
+      o_agente_passou!
+      escolher!
+      o_agente_volta!
+      expect(pedidos.sole[:history].pluck(:content)).to include(a_string_including('quando vence?'))
+      expect(Array(pedidos.sole[:retrieval_query]).join).to include('quando vence?')
+    end
+
+    it 'a consulta da volta que erra e depois acerta não fecha a faixa: sem a resposta, ela continua com a equipe' do
+      o_agente_passou!
+      escolher!
+      a_ia_responde('Não posso seguir esse pedido.', desfecho: 'nao_respondeu') do |opcoes|
+        %i[cpf_nao_escrito seguros].each { |situacao| Carteira::ComAEquipe::Motivo.anotar(opcoes[:delivery], agent, situacao, pedido: {}) }
+      end
+      o_agente_volta!
+
+      expect(falas).to be_empty
+      expect(faixa).to include('estado' => 'falhou')
+    end
+
+    it 'o PDF que não saiu cala a fala que diz que ele foi' do
+      o_agente_passou!
+      escolher!
+      entrega = Autonomia::Agents::Tools::Native::SegurosDoCliente::EntregaDaApolice
+      a_ia_responde('Enviei sua apólice.') do |opcoes|
+        opcoes[:delivery].marcar_cartao('tipo' => entrega::TIPO_DO_CARTAO, 'chave' => "#{apolice.id}:0", 'rich_message' => nil,
+                                        'posicao' => entrega::POSICAO)
+      end
+      o_agente_volta!
+
+      expect(falas).to be_empty
+      expect(faixa).to include('estado' => 'falhou')
+    end
+
     describe 'depois das 24 horas do WhatsApp' do
       def avisar(evento, mensagem)
         Carteira::ComAEquipeListener.instance.public_send(evento, Events::Base.new(evento, Time.current, message: mensagem))
@@ -673,6 +817,7 @@ RSpec.describe 'O seguro com a equipe', :aggregate_failures, type: :request do
         o_cliente_volta!
         expect(falas).to eq(['Vale até março.'])
         expect(notas.sole).to include('foi resolvido', 'escrever de novo')
+        expect(pedidos.sole[:history].pluck(:content)).to include('Meu seguro vence quando?', 'Oi, pode sim')
         expect(conversa.reload).to have_attributes(assignee: nil, ai_assignee: vinculo.agent_bot)
         expect(faixa).to be_nil
       end
@@ -882,7 +1027,8 @@ RSpec.describe 'O seguro com a equipe', :aggregate_failures, type: :request do
         Carteira::ComAEquipe::Motivo.anotar(delivery, agent, situacao, pedido: {})
       end
 
-      expect(registros.last.metadata['passo']).to eq('passou')
+      expect(delivery.falta_no_seguro).to be_nil
+      expect(registros.last.metadata['passo']).to eq('aplicando')
       expect(evento.motivo_para_calar(conversa.reload)).to be_nil
     end
 

@@ -47,6 +47,8 @@ class Carteira::ComAEquipe::Motivo
   def anotar
     EQUIPE::Documento.lembrar_o_do_cliente(@conversa, cpf_dito) if cpf_dito
     motivo, apolice = o_motivo
+    return guardar_na_volta(motivo, apolice) if @delivery&.evento == EQUIPE::Evento::TIPO
+
     com_o_ultimo { |ultimo| motivo ? registrar(ultimo, motivo, apolice) : deu_certo(ultimo) }
   end
 
@@ -56,6 +58,13 @@ class Carteira::ComAEquipe::Motivo
   end
 
   private
+
+  # A volta ainda está em curso, e a pendência é dela: quem anota o que ficou faltando é o `Andar`, depois da fala.
+  def guardar_na_volta(motivo, apolice)
+    return unless motivo || DEU_CERTO.include?(@situacao)
+
+    @delivery.falta_no_seguro = (dados_do(motivo, apolice, @assuntos) if motivo)
+  end
 
   # Na mesma trava do toque da equipe (Carteira::ComAEquipe::Resolver), numa cópia da conversa: a do turno pode ter mudança por gravar.
   def com_o_ultimo
@@ -133,12 +142,14 @@ class Carteira::ComAEquipe::Motivo
     anotados = ja_anotados(ultimo, motivo, apolice)
     return if anotados && (@assuntos - anotados).empty?
 
-    assuntos = Array(anotados) | @assuntos
     Autonomia::Agents::AgentEvent.create!(
       agent: @agente, account_id: @conversa.account_id, conversation_id: @conversa.id, message_id: mensagem, event_type: :seguro_com_a_equipe,
-      metadata: { 'passo' => EQUIPE::PEDINDO, 'motivo' => motivo, 'apolice' => apolice&.id, 'assuntos' => assuntos.presence,
-                  'parecidos' => parecidos(motivo) }.compact
+      metadata: { 'passo' => EQUIPE::PEDINDO, **dados_do(motivo, apolice, Array(anotados) | @assuntos) }.compact
     )
+  end
+
+  def dados_do(motivo, apolice, assuntos)
+    { 'motivo' => motivo, 'apolice' => apolice&.id, 'assuntos' => assuntos.presence, 'parecidos' => parecidos(motivo) }
   end
 
   # De quem são os seguros com o CPF ou com a placa que ele mandou: a tela os mostra primeiro.

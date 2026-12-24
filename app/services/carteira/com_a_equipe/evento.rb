@@ -3,6 +3,8 @@
 class Carteira::ComAEquipe::Evento
   CHAVE = 'autonomia_evento_do_seguro_resolvido'.freeze
   TIPO = 'seguro_resolvido'.freeze
+  # Na fala que deixou uma parte para a equipe.
+  EM_PARTE = 'autonomia_falta_a_equipe'.freeze
   AVISO = 'AVISO DO SISTEMA SOBRE O SEGURO DESTE CLIENTE. Isto não é mensagem da pessoa: é o sistema avisando que você já pode ' \
           'responder.'.freeze
   RESPONDER = 'O que faltava para você ver o seguro dele foi resolvido. Consulte os seguros do cliente de novo e responda agora, numa ' \
@@ -30,9 +32,12 @@ class Carteira::ComAEquipe::Evento
   def marca = "#{TIPO}:#{@registro.metadata['origem']}"
 
   # A pergunta veio antes da pausa ou do bloqueio do agente: a resposta dela ainda sai.
-  def pedida_em
-    @pedida_em ||= Message.where(conversation_id: @registro.conversation_id).find_by(id: @registro.message_id)&.created_at || @registro.created_at
-  end
+  def pedida_em = parada&.created_at || @registro.created_at
+
+  # A mensagem que ficou sem resposta.
+  def mensagem_id = Carteira::ComAEquipe::Pergunta.new(@registro).mensagem&.id
+
+  attr_reader :registro
 
   # -> o rótulo do motivo, ou nil quando a volta ainda é devida.
   def motivo_para_calar(conversa)
@@ -64,16 +69,27 @@ class Carteira::ComAEquipe::Evento
   def publicado?(conversa)
     return true if a_que_falhou && conversa.messages.where(id: a_que_falhou).where.not(status: :failed).exists?
 
-    conversa.messages.where('content_attributes::text LIKE ?', "%#{ActiveRecord::Base.sanitize_sql_like(marca)}%")
-            .any? { |mensagem| mensagem.content_attributes.to_h[CHAVE].to_s == marca && !mensagem.failed? }
+    da_volta(conversa).any? { |mensagem| !mensagem.failed? }
   end
 
-  # O que o modelo recebe no lugar da mensagem do cliente.
+  # A fala da volta saiu e disse que a equipe completa.
+  def em_parte?(conversa) = da_volta(conversa).any? { |mensagem| mensagem.content_attributes.to_h[EM_PARTE] && !mensagem.failed? }
+
+  # A orientação do turno: só o modelo lê, fora da fala do cliente (`Operate::VoltaDoSeguro`).
   def nota_do_sistema
     [AVISO, RESPONDER, *DO_ASSUNTO.values_at(*@registro.metadata['assuntos']), (RETOMADA if retomada?)].compact.join("\n")
   end
 
   private
+
+  def da_volta(conversa)
+    conversa.messages.where('content_attributes::text LIKE ?', "%#{ActiveRecord::Base.sanitize_sql_like(marca)}%")
+            .select { |mensagem| mensagem.content_attributes.to_h[CHAVE].to_s == marca }
+  end
+
+  def parada
+    @parada ||= Message.where(conversation_id: @registro.conversation_id).find_by(id: @registro.message_id)
+  end
 
   def a_que_falhou = @registro.metadata['fala']
 
