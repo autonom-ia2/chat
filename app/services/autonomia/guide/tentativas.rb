@@ -5,7 +5,7 @@ class Autonomia::Guide::Tentativas
   LIMITE = 5
   # Do último motivo, só o bastante para o modelo dizer o que faltou: a recusa por formato traz o formato inteiro.
   MAX_MOTIVO = 600
-  QUAL = %w[id ids title name nome titulo email phone_number].freeze
+  QUAL = %w[id ids title name nome titulo email phone_number identifier short_code attribute_key slug url domain code].freeze
   # `inbox_id`, `user_ids`, `labelIds`: o nome de campo que aponta outro registro, como em `Contexto#nao_lidos`.
   APONTA = %w[_id _ids Id Ids].freeze
 
@@ -22,7 +22,7 @@ class Autonomia::Guide::Tentativas
     @motivos = {}
   end
 
-  # O bloco tenta e devolve o que o modelo vai ler; quem deu certo chama `avancou` lá dentro.
+  # O bloco tenta e devolve o que o modelo vai ler; quem deu certo chama `avancou`, ou `mudou`, lá dentro.
   # O corpo conta pelos campos, não pelos valores: trocar o valor às cegas também é girar em falso. Só o valor que diz QUAL é o
   # registro conta: a quinta etiqueta de uma lista não é a primeira de novo, nem a quinta caixa.
   # `falta_ler`: os ids que nenhuma leitura trouxe. O modelo leu o que faltava? A conta recomeça.
@@ -36,6 +36,9 @@ class Autonomia::Guide::Tentativas
   end
 
   def avancou = @seguidas.delete(@atual)
+
+  # A conta da pessoa mudou: o que era recusado antes pode dar certo agora, e tudo recomeça. Ler ou preparar não muda nada.
+  def mudou = @seguidas.clear
 
   private
 

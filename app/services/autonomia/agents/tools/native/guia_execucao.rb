@@ -82,7 +82,7 @@ class Autonomia::Agents::Tools::Native::GuiaExecucao < Autonomia::Agents::Tools:
   def feito(resultado)
     return ["Não foi feito: #{resultado.mensagem}", resultado.dica].compact.join(' ') unless resultado.ok
 
-    @operador.tentativas.avancou
+    @operador.tentativas.mudou
     corpo = ::Autonomia::Guide::Resumo.new(corpo: resultado.corpo.to_s, teto: TETO).texto
     @operador.lido(corpo) if corpo.start_with?('[', '{')
     ["Feito. A plataforma respondeu: #{corpo}", (" Atenção: #{resultado.aviso}" if resultado.aviso)].join
