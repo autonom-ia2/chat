@@ -41,12 +41,14 @@ class Onboarding::Montagem::EtapasDoFunil
     end
   end
 
-  # Depois das que vinham antes dela; sem nenhuma, antes das que vinham depois. Com todas trocadas, antes do novo fim.
+  # Antes das que vinham depois dela: assim ela não vira o fim. Sem nenhuma, depois das que vinham antes. Com todas
+  # trocadas, antes do novo fim.
   def lugar_entre(ids, antes:, depois:)
-    anterior = ids.rindex { |id| antes.include?(id) }
-    return anterior + 1 if anterior
+    seguinte = ids.index { |id| depois.include?(id) }
+    return seguinte if seguinte
 
-    ids.index { |id| depois.include?(id) } || (ids.size - 1)
+    anterior = ids.rindex { |id| antes.include?(id) }
+    anterior ? anterior + 1 : ids.size - 1
   end
 
   # Quem chega pela caixa entra na primeira: na correção, só se a etapa de entrada saiu; para outra empresa, sempre.
