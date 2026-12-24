@@ -1,14 +1,16 @@
-# As coberturas e as franquias de um seguro, lidas do PDF que está guardado nele (#4030). É o que deixa o agente responder
-# "cobre vidro?" pelo que está escrito na apólice. A leitura é paga: acontece uma vez por PDF, fora da conversa
-# (Carteira::LerCoberturasJob), só na conta em que algum agente responde sobre o seguro (Autonomia::Agents::OpcaoDoSeguro), com a
-# leitura de PDF liberada e a IA configurada.
+# As coberturas, as franquias e o pagamento de um seguro, lidos do PDF que está guardado nele (#4030, #4146). É o que deixa o agente
+# responder "cobre vidro?" e "quando vence minha parcela?" pelo que está escrito na apólice. A leitura é paga: acontece uma vez por
+# PDF, fora da conversa (Carteira::LerCoberturasJob), só na conta em que algum agente responde sobre o seguro
+# (Autonomia::Agents::OpcaoDoSeguro), com a leitura de PDF liberada e a IA configurada.
 #
 # - Carteira::Coberturas::Ler: confere que o PDF é deste seguro, lê e guarda;
-# - Carteira::Coberturas::Perguntar: a pergunta ao modelo e a conferência do que ele devolveu;
+# - Carteira::Coberturas::Perguntar: a pergunta das coberturas ao modelo e a conferência do que ele devolveu;
+# - Carteira::Coberturas::Pagamento: o mesmo para as parcelas, a forma de pagamento e o corretor;
 # - Carteira::Coberturas::Diferenca: o que o PDF diz de diferente do cadastro, para a corretora conferir (#4066).
 #
 # O que a coluna `coberturas` guarda, sempre do PDF de agora:
 # - `linhas` (e `incompleta`): o PDF foi lido. `linhas` vazia: não deu para usar;
+# - `pagamento`: as parcelas, a forma e o corretor já foram lidos. Vazio: a apólice não diz, ou não deu para usar;
 # - `diferente`, com `linhas` vazia: o PDF está diferente do cadastro, e a corretora ainda não conferiu;
 # - `conferido`: ela já conferiu (Carteira::Pdf::Conferencia, Carteira::Pdf::Aceitar), e o PDF vale para este seguro mesmo
 #   diferente. Sem `linhas`, falta ler. A marca fica quando a leitura é pedida e quando ela termina.
@@ -16,6 +18,11 @@
 # Quem pede: a rotina (Carteira::CoberturasPendentesJob), antes de o cliente perguntar, e a consulta do agente
 # (Carteira::SegurosParaOAgente), para o PDF que chegou agora.
 module Carteira::Coberturas
+  # O que o cliente pode estar esperando desta leitura.
+  COBERTURA = 'cobertura'.freeze
+  PARCELA = 'parcela'.freeze
+  PDF = 'pdf'.freeze
+  ASSUNTOS = [COBERTURA, PARCELA, PDF].freeze
   # A leitura que não terminou neste prazo se perdeu (ou a IA estava fora do ar) e pode ser pedida de novo. Depois de
   # INSISTE falhas que podem ter sido cobradas, só de mês em mês. A conta sem crédito e a IA fora do ar não contam: quando
   # voltam, os PDFs que ficaram para trás são lidos no dia seguinte.
@@ -45,6 +52,46 @@ module Carteira::Coberturas
   end
 
   def lidas?(apolice) = apolice.coberturas.to_h.key?('linhas')
+
+  # -> { 'parcelas', 'quantidade', 'valor_de_cada_centavos', 'forma', 'corretor', 'incompleta' } do PDF de agora, sem o que ele não
+  # diz; nil quando o pagamento ainda não foi lido.
+  def pagamento_de(apolice)
+    lidas = de(apolice)
+    lidas && (lidas['pagamento'] || ({} if lidas['diferente']))
+  end
+
+  # O pagamento sem o corretor, que não é resposta para o cliente. Vazio: a apólice não diz as parcelas.
+  def parcelas_de(apolice) = pagamento_de(apolice)&.except('corretor')
+
+  # Já dá para responder deste assunto pelo PDF de agora, nem que seja para dizer que a apólice não diz?
+  def pronta?(apolice, assunto)
+    return true if assunto == PDF && pdf_reconhecido?(apolice)
+
+    de(apolice).present? && (assunto == COBERTURA || completa?(apolice))
+  end
+
+  # A apólice responde deste assunto.
+  def serve?(apolice, assunto)
+    case assunto
+    when COBERTURA then de(apolice).to_h['linhas'].present?
+    when PARCELA then parcelas_de(apolice).present?
+    else pdf_reconhecido?(apolice)
+    end
+  end
+
+  # O PDF que espera a corretora conferir não é perguntado: o pagamento dele pode ser de outra pessoa.
+  def falta_o_pagamento?(apolice) = !apolice.coberturas.to_h.keys.intersect?(%w[pagamento diferente])
+
+  # Não falta perguntar nada deste PDF.
+  def completa?(apolice) = lidas?(apolice) && !falta_o_pagamento?(apolice)
+
+  # Já se sabe que o PDF guardado é deste seguro: a corretora conferiu, ou a leitura o reconheceu. Sem isso ele não sai para o
+  # cliente: o que foi guardado por engano pode ser de outra pessoa.
+  def pdf_reconhecido?(apolice)
+    guardado = apolice.coberturas.to_h
+    apolice.pdf.attached? && apolice.coberturas_do_pdf == apolice.pdf.blob_id && !guardado.key?('diferente') &&
+      (guardado.key?('conferido') || guardado['linhas'].present? || guardado['pagamento'].present?)
+  end
 
   # As colunas do PDF que espera a corretora conferir. aviso: o de Carteira::Coberturas::Diferenca.
   def a_conferir(arquivo, aviso)
@@ -85,7 +132,7 @@ module Carteira::Coberturas
 
   # Pedida há pouco e ainda sem resposta: dá para dizer ao cliente que ela já vem.
   def lendo?(apolice)
-    liberada?(apolice.account) && apolice.pdf.attached? && !lidas?(apolice) &&
+    liberada?(apolice.account) && apolice.pdf.attached? && !completa?(apolice) &&
       apolice.coberturas_do_pdf == apolice.pdf.blob_id && apolice.coberturas_pedidas_em&.after?(NA_HORA.ago) == true && !desistiu?(apolice)
   end
 
@@ -115,14 +162,14 @@ module Carteira::Coberturas
     mesmo = apolice.coberturas_do_pdf == arquivo
     return false if arquivo.nil? || (mesmo && !perdida?(apolice, prazo))
 
-    # Do mesmo PDF ainda sem ler, só pode haver a marca de que a corretora o conferiu: ela fica.
+    # Do mesmo PDF fica o que já se sabe: a marca de que a corretora o conferiu, e as coberturas quando só falta o pagamento.
     gravar(apolice, coberturas: (apolice.coberturas if mesmo), coberturas_do_pdf: arquivo, coberturas_pedidas_em: Time.current,
                     coberturas_falhas: mesmo ? apolice.coberturas_falhas.to_i : 0)
   end
   private_class_method :marcar
 
   def perdida?(apolice, prazo)
-    return false if lidas?(apolice)
+    return false if completa?(apolice)
     return true if apolice.coberturas_pedidas_em.nil?
     return apolice.coberturas_pedidas_em < PERDIDA_DE_VEZ.ago if apolice.coberturas_falhas.to_i >= INSISTE
 

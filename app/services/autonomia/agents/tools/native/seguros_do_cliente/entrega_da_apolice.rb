@@ -1,0 +1,81 @@
+# O PDF DA APÓLICE PARA O CLIENTE (#4146): "me manda a apólice" sai na hora, junto com a resposta do agente. A ferramenta marca o
+# cartão (`posicao: 'antes'`), como no PDF da cotação de auto, e o `Operate::CartoesAntesDaFala` o posta sob o lock da conversa,
+# antes da fala. É o mesmo arquivo que a corretora guardou no seguro, sem cópia.
+#
+# SÓ PARA QUEM É DELE. Na hora de postar é conferido de novo, no banco: quem escreve deste número está reconhecido e o seguro é dele
+# (Carteira::ClienteDoNumero#seguros), o PDF ainda é o que o cartão marcou e já se sabe que ele é deste seguro
+# (Carteira::Coberturas.pdf_reconhecido?). O PDF guardado por engano pode ser de outra pessoa: sem isso, quem manda é a equipe.
+#
+# UMA VEZ. O cliente que pede de novo antes de ver o arquivo não recebe dois (`enviada_ha_pouco?`); quem diz que não chegou recebe
+# outro (`de_novo`). A nota privada (há uma pessoa na conversa) e o envio que falhou não contam: não chegaram a ele.
+class Autonomia::Agents::Tools::Native::SegurosDoCliente::EntregaDaApolice
+  TIPO_DO_CARTAO = 'apolice_do_cliente'.freeze
+  CHAVE = 'autonomia_apolice_do_cliente'.freeze
+  CHAVE_DO_BLOB = 'autonomia_apolice_do_cliente_blob'.freeze
+  POSICAO = 'antes'.freeze
+  HA_POUCO = 10.minutes
+  DE_NOVO = 'de_novo'.freeze
+  SEPARADOR = ':'.freeze
+
+  class << self
+    # A chave é o seguro e o arquivo: chamada duas vezes no turno, marca um cartão só.
+    def cartao(apolice, de_novo: false)
+      { 'tipo' => TIPO_DO_CARTAO, 'chave' => [apolice.id, apolice.pdf.blob_id, (DE_NOVO if de_novo)].compact.join(SEPARADOR),
+        'rich_message' => nil, 'posicao' => POSICAO }
+    end
+
+    def cartao?(cartao) = cartao.to_h['tipo'] == TIPO_DO_CARTAO
+
+    # O seguro do cartão, só da conta da conversa. O nome é o do contrato das entregas `antes`.
+    def cotacao_do(cartao, conversation)
+      Carteira::Apolice.find_by(id: partes(cartao).first.to_i, account_id: conversation.account_id)
+    end
+
+    # -> nil quando o cartão pode sair; senão o motivo do descarte.
+    def motivo_para_nao_postar(cartao, conversation)
+      apolice = cotacao_do(cartao, conversation)
+      return 'apolice_sumiu' if apolice.nil?
+      return 'pdf_mudou' unless Carteira::Coberturas.pdf_reconhecido?(apolice) && apolice.pdf.blob_id.to_s == partes(cartao)[1]
+      return 'nao_e_dele' unless dele?(apolice, conversation)
+
+      'ja_saiu' if partes(cartao)[2] != DE_NOVO && enviada_ha_pouco?(conversation, apolice)
+    end
+
+    # O `LIKE` é a peneira; quem decide é o atributo.
+    def enviada_ha_pouco?(conversation, apolice)
+      conversation.messages.outgoing.where(sender_type: 'AgentBot', private: false, created_at: HA_POUCO.ago..)
+                  .where('content_attributes::text LIKE ?', "%#{CHAVE_DO_BLOB}%")
+                  .any? { |mensagem| !mensagem.failed? && mensagem.content_attributes.to_h[CHAVE_DO_BLOB].to_s == apolice.pdf.blob_id.to_s }
+    end
+
+    private
+
+    def dele?(apolice, conversation)
+      seguros = Carteira::ClienteDoNumero.new(conversation.account, conversation.contact_inbox).seguros
+      seguros.present? && seguros.exists?(id: apolice.id)
+    end
+
+    def partes(cartao) = cartao.to_h['chave'].to_s.split(SEPARADOR)
+  end
+
+  # `cotacao`: o seguro (`cotacao_do`). `atributos`: o que o cartão grava na mensagem. Quem chama já tem o lock da conversa e já
+  # conferiu que o cartão não saiu e que pode sair (`CartoesAntesDaFala`).
+  def initialize(conversation:, cotacao:, sender_id:, atributos:)
+    @conversation = conversation
+    @apolice = cotacao
+    @sender_id = sender_id
+    @atributos = atributos
+  end
+
+  # -> a mensagem com o PDF. Erro sobe para quem chama, que registra e deixa a resposta seguir.
+  def postar!
+    blob = @apolice.pdf.blob
+    Messages::MessageBuilder.new(
+      nil, @conversation,
+      ActionController::Parameters.new(
+        content: nil, attachments: [blob.signed_id], message_type: 'outgoing', sender_type: 'AgentBot', sender_id: @sender_id,
+        private: @conversation.assignee_id.present?, content_attributes: @atributos.merge(CHAVE => @apolice.id, CHAVE_DO_BLOB => blob.id)
+      )
+    ).perform
+  end
+end

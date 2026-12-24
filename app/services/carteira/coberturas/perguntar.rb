@@ -11,19 +11,12 @@
 # outra (é igual à franquia única do veículo, que vale para mais de uma linha). Quem mede isso é a bateria com gabarito
 # (spec/services/carteira/coberturas/perguntar_eval_spec.rb), que roda antes de ligar e a cada mudança do texto daqui.
 #
-# A chamada é a da leitura dos dados (Carteira::Leitor::Campos): a IA da conta, o registro de uso, a lista de falhas e a
-# trava da conta. É outra pergunta, e não mais campos naquela, para não mexer numa leitura que tem bateria com gabarito.
-class Carteira::Coberturas::Perguntar
-  include Carteira::Leitor::Reservado
-
-  LEITURA = Carteira::Leitor::Campos
-  TOKENS = Carteira::Leitor::Tokens
+# A chamada é a de Carteira::Coberturas::Pergunta. É outra pergunta, e não mais campos na leitura dos dados, para não mexer
+# numa leitura que tem bateria com gabarito.
+class Carteira::Coberturas::Perguntar < Carteira::Coberturas::Pergunta
   FEATURE = 'carteira_coberturas'.freeze
-  # O dobro de páginas da leitura dos dados. A nova tentativa é a do job (Carteira::LerCoberturasJob), e só ela.
-  TIMEOUT = 180
-  MAX_OUTPUT_TOKENS = 24_000
+  LISTA = 'coberturas'.freeze
   MAXIMO = 60
-  MAXIMO_DO_TRECHO = 600
   VALORES = %w[limite franquia telefone].freeze
   DIGITOS = '0-9'.freeze
   DIGITOS_E_PONTO = '0-9.'.freeze
@@ -68,24 +61,11 @@ class Carteira::Coberturas::Perguntar
                                                                       properties: LINHA } } } }
   }.freeze
 
-  # A resposta não coube: tentar de novo daria o mesmo, e é paga.
-  Cortada = Class.new(StandardError)
-
-  FalhouPago = LEITURA::FalhouPago
-
-  def initialize(account:, cliente: nil)
-    @account = account
-    @cliente = cliente
-  end
-
   # paginas: as de Carteira::Leitor::Paginas#escolhidas. -> { 'linhas' => [{ 'nome', 'contratada', 'limite',
   # 'franquia', 'telefone', 'conferir' }], 'incompleta' => true, 'numero', 'fim_vigencia' }, sem as chaves nulas. Levanta Cortada, ou
   # Desligada, SemIa e Falhou (as de Carteira::Leitor::Campos).
   def call(paginas, documento: nil)
-    raise LEITURA::Desligada unless Carteira::Coberturas.liberada?(@account)
-
-    @cliente ||= cliente_da_conta
-    resposta = perguntar(paginas, documento)
+    resposta = resposta_do_modelo(paginas, documento)
     linhas = conferidas(resposta['coberturas'], paginas)
     escritas = linhas.compact.uniq
     incompleta = resposta['endosso'] || linhas.include?(nil) || escritas.size > MAXIMO
@@ -93,32 +73,6 @@ class Carteira::Coberturas::Perguntar
   end
 
   private
-
-  def cliente_da_conta
-    credencial = Autonomia::Prospecting::AiCredential.new(account: @account).resolve
-    raise LEITURA::SemIa if credencial.blank?
-
-    Crm::Ai::ResponsesClient.new(credential: credencial, feature: FEATURE, account: @account, max_retries: 0, log_so_tipo_e_status: true)
-  end
-
-  def perguntar(paginas, documento)
-    resposta = JSON.parse(chamar(paginas, documento))
-    resposta.is_a?(Hash) && resposta['coberturas'].is_a?(Array) ? resposta : raise(FalhouPago, 'fora_do_esquema')
-  rescue *LEITURA::FALHAS_DA_CHAMADA => e
-    raise Cortada if e.try(:incomplete_reason).present?
-
-    # Só a classe: a mensagem pode trazer o texto da apólice.
-    raise LEITURA.falha(e), e.class.name
-  end
-
-  def chamar(paginas, documento)
-    entrada = { segurado_documento: documento, paginas: paginas.map { |pagina| { numero: pagina.numero, texto: pagina.texto } } }.to_json
-    saida = @cliente.create(model: LEITURA::MODEL, instructions: INSTRUCTIONS, input: entrada, schema: SCHEMA, reasoning_effort: LEITURA::EFFORT,
-                            timeout: TIMEOUT, max_output_tokens: MAX_OUTPUT_TOKENS)
-    raise Cortada if saida[:incomplete_reason].present?
-
-    saida[:text].to_s
-  end
 
   # Quando passa do teto, a linha com telefone fica: é a assistência, que na apólice costuma vir por último.
   def primeiras(linhas)
@@ -129,7 +83,7 @@ class Carteira::Coberturas::Perguntar
 
   # nil no lugar da linha que não está na página que ela aponta.
   def conferidas(linhas, paginas)
-    ancoras = paginas.to_h { |pagina| [pagina.numero, Carteira::Leitor::Ancora.new([pagina])] }
+    ancoras = ancoras_de(paginas)
     com_nome = linhas.select { |linha| linha.is_a?(Hash) && linha['nome'].present? }
     linhas.map { |linha| conferida(linha, ancoras[linha['pagina']], com_nome) if linha.is_a?(Hash) }
   end

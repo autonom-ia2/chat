@@ -21,7 +21,7 @@
 #     LIMITE ACEITO (T11 correção 3, registrar no PR): o turno de evento não reconhece turno superado; o texto do evento
 #     pode sair depois do texto de um turno novo do cliente. A corrida já existia; a espera pelo PDF alarga a janela.
 #   - o PDF que virou nota privada (há responsável na conversa) não vai ao canal: conta como saído e não segura o texto.
-# Sem cartão `antes` (todo agente que não é o contratado Justos), nada disto roda: nem consulta.
+# Sem cartão `antes` (só o PDF da cotação de auto, a minuta da garantia e a apólice do cliente, #4146), nada disto roda: nem consulta.
 #
 # QUANDO: só quando a resposta vai sair. O turno superado, o silêncio ou a pessoa que respondeu param antes, e o cartão
 # não sai (`cartao_descartado`).
@@ -35,7 +35,8 @@ class Autonomia::Agents::Operate::CartoesAntesDaFala
   CartoesDoTurno = ::Autonomia::Agents::Operate::CartoesDoTurno
   # As entregas dos cartões `antes`, pelo tipo. Cartão `antes` de outro tipo é descartado (`tipo_desconhecido`).
   ENTREGAS = [::Autonomia::Agents::Tools::Native::SeguroAuto::EntregaDaCotacao,
-              ::Autonomia::Agents::Tools::Native::SeguroGarantia::EntregaDaMinuta].freeze
+              ::Autonomia::Agents::Tools::Native::SeguroGarantia::EntregaDaMinuta,
+              ::Autonomia::Agents::Tools::Native::SegurosDoCliente::EntregaDaApolice].freeze
   ANTES = 'antes'.freeze
   # A chave do meta da cadeia de pedaços com as referências dos cartões `antes`, e a marca de que já foram postados
   # (o pedaço 0 reagendado só espera o canal).

@@ -1,0 +1,88 @@
+require 'rails_helper'
+
+# #4146 — o PDF da apólice só sai para quem é dele, uma vez, e tudo é conferido de novo na hora de postar
+# (`Operate::CartoesAntesDaFala`). Os dados são fictícios.
+RSpec.describe Autonomia::Agents::Tools::Native::SegurosDoCliente::EntregaDaApolice, :aggregate_failures do
+  let(:account) { conta_com_carteira }
+  let(:canal) { create(:channel_whatsapp, account: account, provider: 'whatsapp_cloud', sync_templates: false, validate_provider_config: false) }
+  let(:contato) { create(:contact, account: account, phone_number: '+5511900000031') }
+  let(:conversa) do
+    create(:conversation, account: account, inbox: canal.inbox, contact: contato, assignee: nil,
+                          contact_inbox: create(:contact_inbox, contact: contato, inbox: canal.inbox, source_id: '5511900000031'))
+  end
+  let(:robo) { create(:agent_bot, account: account) }
+  let(:apolice) { com_pdf(create(:carteira_apolice, account: account, contact: contato, dono_documento: '10020030088')) }
+
+  def com_pdf(uma)
+    guardar_pdf_na(uma)
+    uma.update!(coberturas: { 'linhas' => [{ 'nome' => 'Vidros', 'contratada' => true }] }, coberturas_do_pdf: uma.pdf.blob_id)
+    uma
+  end
+
+  def motivo(cartao = described_class.cartao(apolice)) = described_class.motivo_para_nao_postar(cartao, conversa)
+
+  def postar(cartao, token)
+    Autonomia::Agents::Operate::CartoesAntesDaFala.postar!(conversation: conversa, cartoes: [cartao.merge('token' => token)], sender_id: robo.id,
+                                                           agent_id: 1, msg: 1)
+  end
+
+  def enviados = conversa.messages.reload.where(sender_type: 'AgentBot')
+
+  it 'manda o arquivo guardado no seguro, sem texto, e não repete no mesmo turno nem no pedido logo em seguida' do
+    cartao = described_class.cartao(apolice)
+    2.times { postar(cartao, 'turno-1') }
+    postar(cartao, 'turno-2')
+
+    expect(enviados.sole).to have_attributes(content: nil, private: false)
+    expect(enviados.sole.attachments.sole.file.blob).to eq(apolice.pdf.blob)
+    expect(motivo).to eq('ja_saiu')
+  end
+
+  it 'manda de novo quando ele diz que não chegou, quando o envio falhou e depois de um tempo' do
+    postar(described_class.cartao(apolice), 'turno-1')
+    postar(described_class.cartao(apolice, de_novo: true), 'turno-2')
+    expect(enviados.count).to eq(2)
+
+    enviados.find_each { |mensagem| mensagem.update!(status: :failed) }
+    expect(motivo).to be_nil
+    enviados.find_each { |mensagem| mensagem.update!(status: :sent) }
+    expect(motivo).to eq('ja_saiu')
+    travel(described_class::HA_POUCO + 1.minute) { expect(motivo).to be_nil }
+  end
+
+  it 'com uma pessoa na conversa, o arquivo fica numa nota para ela' do
+    conversa.update!(assignee: create(:user, account: account, role: :agent))
+    postar(described_class.cartao(apolice), 'turno-1')
+
+    expect(enviados.sole.private).to be(true)
+    expect(motivo).to be_nil
+  end
+
+  it 'o seguro de outra pessoa, de outra conta ou de um número que ninguém reconhece não sai' do
+    de_outro = com_pdf(create(:carteira_apolice, account: account, dono_documento: '40050060007'))
+    expect(motivo(described_class.cartao(de_outro))).to eq('nao_e_dele')
+
+    de_fora = com_pdf(create(:carteira_apolice, dono_documento: '10020030088'))
+    expect(motivo(described_class.cartao(de_fora))).to eq('apolice_sumiu')
+
+    apolice
+    contato.update!(phone_number: '+5511900000099')
+    apolice.update!(contact: create(:contact, account: account))
+    expect(motivo).to eq('nao_e_dele')
+    postar(described_class.cartao(apolice), 'turno-1')
+    expect(enviados).to be_empty
+  end
+
+  it 'o PDF trocado, tirado ou que a corretora ainda precisa conferir não sai' do
+    cartao = described_class.cartao(apolice)
+    apolice.update!(coberturas: { 'linhas' => [], 'diferente' => { 'caso' => 'outro' } })
+    expect(motivo(cartao)).to eq('pdf_mudou')
+
+    com_pdf(apolice)
+    expect(motivo(cartao)).to eq('pdf_mudou')
+    expect(motivo(described_class.cartao(apolice))).to be_nil
+
+    apolice.pdf.purge
+    expect(motivo(cartao)).to eq('pdf_mudou')
+  end
+end

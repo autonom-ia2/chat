@@ -1,6 +1,8 @@
 # O TURNO DO AGENTE QUANDO A APÓLICE ACABA DE SER LIDA (#4066). É o turno de evento (`ResponderAoEvento`: a nota do sistema no lugar
 # da pergunta, uma mensagem só, o silêncio como falha), com o evento da cobertura, que não tem execução. Quem decide a nova
 # tentativa e a equipe é o `CoberturaLidaJob`.
+#
+# O PDF QUE O CLIENTE PEDIU (#4146) já vai marcado: sai antes da fala, sem depender de o modelo pedir de novo.
 class Autonomia::Agents::Operate::ResponderAoEventoDaCobertura < Autonomia::Agents::Operate::ResponderAoEvento
   private
 
@@ -20,7 +22,13 @@ class Autonomia::Agents::Operate::ResponderAoEventoDaCobertura < Autonomia::Agen
 
   def delivery
     @delivery ||= ::Autonomia::Agents::Tools::Delivery.new(conversation: @conversation, agent_inbox: @agent_inbox,
-                                                           evento: @evento.tipo, marca_do_evento: @evento.marca)
+                                                           evento: @evento.tipo, marca_do_evento: @evento.marca).tap { |entrega| com_o_pdf(entrega) }
+  end
+
+  def com_o_pdf(entrega)
+    return unless @evento.lida && @evento.assunto == ::Carteira::Coberturas::PDF
+
+    entrega.marcar_cartao(::Autonomia::Agents::Tools::Native::SegurosDoCliente::EntregaDaApolice.cartao(@evento.apolice))
   end
 
   def chave_do_evento = ::Autonomia::Agents::Tools::EventoDaCobertura::CHAVE

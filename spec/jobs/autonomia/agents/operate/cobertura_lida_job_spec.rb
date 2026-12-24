@@ -67,6 +67,56 @@ RSpec.describe Autonomia::Agents::Operate::CoberturaLidaJob, :aggregate_failures
     expect(conversa.reload.bot_handoff_waiting?).to be(false)
   end
 
+  # #4146
+  describe 'a parcela e o PDF que o cliente pediu' do
+    def com_pagamento!(pagamento)
+      apolice.update!(coberturas: { 'linhas' => [{ 'nome' => 'Vidros', 'contratada' => true }], 'pagamento' => pagamento })
+    end
+
+    it 'a parcela espera a leitura do pagamento, e não só a das coberturas' do
+      lida!
+      expect { rodar(assunto: 'parcela') }.to have_enqueued_job(described_class).with(conversa.id, pedido(assunto: 'parcela'), passo(passada: 1))
+
+      com_pagamento!({ 'quantidade' => 10 })
+      2.times { rodar(assunto: 'parcela') }
+      expect(notas.sole).to include('parcelas', 'foram lidas')
+      expect(falas.size).to eq(1)
+    end
+
+    it 'a apólice que não diz as parcelas vai para a equipe' do
+      account.disable_features!('agente_so_informa')
+      com_pagamento!({})
+      rodar(assunto: 'parcela')
+
+      expect(notas.sole).to include('não diz as parcelas')
+      expect(conversa.reload.bot_handoff_waiting?).to be(true)
+    end
+
+    it 'o PDF sai marcado antes da fala assim que se sabe que é dele, e a cobertura e a parcela têm a volta delas' do
+      cartoes = []
+      resposta = Autonomia::Agents::AnswerResult.new(reply: 'Aqui está.', confidence: 0.9, handoff: { should: false })
+      allow(Autonomia::Agents::Answerer).to receive(:new) do |**opcoes|
+        cartoes << opcoes[:delivery].cartoes
+        instance_double(Autonomia::Agents::Answerer, answer: resposta)
+      end
+      lida!
+      rodar(assunto: 'pdf')
+      rodar
+
+      expect(cartoes).to match([[include('tipo' => 'apolice_do_cliente', 'chave' => "#{apolice.id}:#{apolice.pdf.blob_id}")], []])
+      expect(falas.size).to eq(2)
+    end
+
+    it 'com um atendente na conversa, a nota diz o que o cliente espera' do
+      com_pagamento!({ 'quantidade' => 10 })
+      conversa.update!(assignee: create(:user, account: account, role: :agent))
+      %w[parcela pdf].each { |assunto| rodar(assunto: assunto) }
+
+      esperadas = %w[parcela pdf].map { |assunto| I18n.t("carteira.agente.#{assunto}_sem_resposta", locale: account.locale) }
+      expect(notas_da_equipe).to match_array(esperadas)
+    end
+  end
+
   it 'a leitura que não deu certo: o agente avisa, e a equipe é chamada mesmo que ele esqueça o sinal' do
     account.disable_features!('agente_so_informa')
     apolice.update!(coberturas: { 'linhas' => [] })
