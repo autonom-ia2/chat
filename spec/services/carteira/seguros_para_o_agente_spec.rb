@@ -85,7 +85,7 @@ RSpec.describe Carteira::SegurosParaOAgente, :aggregate_failures do
 
       expect(do_agente).to eq('VENCEU' => nil,
                               'VALE' => ['Vidros | limite: 2 usos | franquia: R$ 350,00', 'Carro reserva | NÃO contratada',
-                                         'Colisão | limite: a conferir com a equipe'])
+                                         "Colisão | limite: #{described_class::A_CONFERIR}"])
     end
 
     it 'com mais de um valendo, só as do seguro pedido, tenha ele número ou não' do
@@ -227,6 +227,95 @@ RSpec.describe Carteira::SegurosParaOAgente, :aggregate_failures do
       expect { expect(consulta.call[:seguros].sole[:pagamento]).to eq(described_class::LENDO) }
         .to have_enqueued_job(Carteira::LerCoberturasJob).on_queue('leituras_agora')
       expect(consulta.lendo).to eq('parcela' => apolice)
+    end
+  end
+
+  # #4184: o que a lista não responde é procurado no texto da apólice.
+  describe 'o texto da apólice' do
+    let(:conversa) { create(:conversation, account: account) }
+    let(:trecho) { { 'trecho' => "Alagamento:\ncoberto", 'pagina' => 3, 'do_seguro' => true } }
+    let(:procura) { instance_double(Carteira::Coberturas::Procura, call: Carteira::Coberturas::Procura::Achado.new([trecho], true)) }
+
+    before do
+      allow(Carteira::Coberturas).to receive(:liberada?).and_return(true)
+      allow(Carteira::Coberturas::Procura).to receive(:new).and_return(procura)
+    end
+
+    def lida(apolice, guardado = {}, arquivo: 'apolice_auto.pdf')
+      guardar_pdf_na(apolice, conteudo: Rails.root.join('spec/fixtures/carteira', arquivo).binread)
+      Carteira::Coberturas.gravar(apolice, coberturas: { 'linhas' => [], 'pagamento' => {}, **guardado }, coberturas_do_pdf: apolice.pdf.blob_id)
+      apolice
+    end
+
+    def consulta(**opcoes)
+      described_class.new(account, dele, perguntou: ['texto'], procurar: 'enchente?', conversa: conversa, **opcoes)
+    end
+
+    it 'procura no seguro de que ele fala, no mesmo turno, e traz o trecho com a página e se é dele ou regra geral' do
+      lida(seguro('EX-1', fim_vigencia: hoje + 10))
+      seguro('EX-2', fim_vigencia: hoje + 20)
+      expect(consulta(seguro: '1').call)
+        .to match(outros: described_class::OUTROS,
+                  seguros: [include(seguro: 1, numero_da_apolice: 'EX-1',
+                                    procura: [{ pagina: 3, de: 'do seguro dele', diz: 'Alagamento: coberto' }])])
+      expect(procura).to have_received(:call).with('enchente?').once
+
+      trecho['do_seguro'] = false
+      expect(consulta(seguro: '1').call[:seguros].sole[:procura].sole[:de]).to eq('regra geral')
+    end
+
+    it 'o que não está escrito é resposta, e a equipe só entra quando não deu para saber' do
+      lida(seguro('VALE'))
+      achado = Carteira::Coberturas::Procura::Achado
+      { achado.new([], true) => described_class::Procura::NAO_APARECE, achado.new([], false) => described_class::Procura::NAO_DEU,
+        nil => described_class::Procura::NAO_DEU }.each do |achou, resposta|
+        allow(procura).to receive(:call).and_return(achou)
+        expect(consulta.call[:seguros].sole[:procura]).to eq(resposta)
+      end
+      expect(described_class::Procura::NAO_APARECE).to include('não chame a equipe')
+    end
+
+    it 'sem saber de qual seguro ele fala, mostra a lista e não procura' do
+      2.times { |n| lida(seguro("EX-#{n}")) }
+
+      expect(consulta.call[:seguros].size).to eq(2)
+      expect(procura).not_to have_received(:call)
+    end
+
+    it 'o que a leitura não trouxe manda procurar, e não chamar a equipe' do
+      lida(seguro('VALE'))
+      dados = described_class.new(account, dele).call[:seguros].sole
+
+      expect(dados).to include(coberturas: described_class::PROCURE, pagamento: described_class::PROCURE)
+      expect([described_class::HA_MAIS_COBERTURAS, described_class::A_CONFERIR, described_class::PROCURE, described_class::Pagamento::INCOMPLETO])
+        .to all(include('`procurar`'))
+    end
+
+    it 'o PDF escaneado sem texto guardado é lido enquanto o agente diz que já responde, e ele volta com a resposta' do
+      apolice = lida(seguro('VALE'), arquivo: 'apolice_escaneada.pdf')
+      um = consulta
+
+      expect { expect(um.call[:seguros].sole[:procura]).to eq(described_class::LENDO) }
+        .to have_enqueued_job(Carteira::LerCoberturasJob).on_queue('leituras_agora')
+      expect(um.lendo).to eq('texto' => apolice)
+      expect(procura).not_to have_received(:call)
+    end
+
+    it 'o que espera a corretora e pode ser de outra pessoa não é procurado; o do mesmo carro é, e o vencido avisa' do
+      apolice = lida(seguro('VALE'), 'diferente' => { 'caso' => 'outro' })
+      allow(Carteira::Coberturas::Procura).to receive(:new).and_call_original
+      expect(consulta.call[:seguros].sole[:procura]).to eq(described_class::Procura::NAO_DEU)
+      expect(Carteira::TextoDoPdf.tem?(apolice.reload)).to be(false)
+
+      allow(Carteira::Coberturas::Procura).to receive(:new).and_return(procura)
+      aviso = { 'caso' => 'igual', 'mesmo_documento' => true, 'mesmo_carro' => true }
+      { { 'fim_vigencia' => (hoje - 3).iso8601 } => "terminou em #{(hoje - 3).iso8601}",
+        { 'inicio_vigencia' => (hoje + 3).iso8601 } => "começa a valer em #{(hoje + 3).iso8601}" }.each do |datas, frase|
+        Carteira::Coberturas.gravar(apolice, coberturas: { 'linhas' => [], 'pagamento' => {}, 'diferente' => aviso.merge(datas) })
+        expect(consulta.call[:seguros].sole).to include(procura: be_an(Array), apolice_lida: include(frase))
+      end
+      Carteira::Coberturas.gravar(apolice, coberturas: { 'linhas' => [], 'pagamento' => {}, 'diferente' => aviso })
+      expect(consulta.call[:seguros].sole).not_to have_key(:apolice_lida)
     end
   end
 

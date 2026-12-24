@@ -11,6 +11,9 @@ class Carteira::Coberturas::Pergunta
   TIMEOUT = 180
   MAX_OUTPUT_TOKENS = 24_000
   MAXIMO_DO_TRECHO = 600
+  DIGITOS = '0-9'.freeze
+  DIGITOS_E_PONTO = '0-9.'.freeze
+  CASAS_DEPOIS = { '.' => 3, ',' => 2 }.freeze
 
   # A resposta não coube: tentar de novo daria o mesmo, e é paga.
   Cortada = Class.new(StandardError)
@@ -51,16 +54,42 @@ class Carteira::Coberturas::Pergunta
   end
 
   def chamar(paginas, documento)
-    entrada = { segurado_documento: documento, paginas: paginas.map { |pagina| { numero: pagina.numero, texto: pagina.texto } } }.to_json
-    saida = @cliente.create(model: LEITURA::MODEL, instructions: self.class::INSTRUCTIONS, input: entrada, schema: self.class::SCHEMA,
-                            reasoning_effort: LEITURA::EFFORT, timeout: TIMEOUT, max_output_tokens: MAX_OUTPUT_TOKENS)
+    saida = @cliente.create(model: LEITURA::MODEL, instructions: self.class::INSTRUCTIONS, input: entrada(paginas, documento).to_json,
+                            schema: self.class::SCHEMA, reasoning_effort: LEITURA::EFFORT, timeout: self.class::TIMEOUT,
+                            max_output_tokens: MAX_OUTPUT_TOKENS)
     raise Cortada if saida[:incomplete_reason].present?
 
     saida[:text].to_s
   end
 
+  def entrada(paginas, documento)
+    { segurado_documento: documento, paginas: paginas.map { |pagina| { numero: pagina.numero, texto: pagina.texto } } }
+  end
+
   # { número da página => a conferência só dela }.
   def ancoras_de(paginas)
     paginas.to_h { |pagina| [pagina.numero, Carteira::Leitor::Ancora.new([pagina])] }
+  end
+
+  # Os pedaços com a pontuação de dentro (Carteira::Leitor::Tokens#blocos), estejam como estiverem na página: "R$350,00" é
+  # "R$ 350,00", "5 %" é "5%", "1. 390,00" é "1.390,00", e a barra separa ("4004-1234/0800 000 0004" são dois telefones).
+  def blocos(texto)
+    separado = texto.downcase.gsub(TOKENS::CIFRAO, " #{TOKENS::CIFRAO} ").gsub(" #{TOKENS::PORCENTO}", TOKENS::PORCENTO).tr('/', ' ')
+    TOKENS.new(numeros_emendados(separado)).blocos
+  end
+
+  # O número que o PDF partiu depois do ponto ou da vírgula volta a ser um só.
+  def numeros_emendados(texto)
+    texto.split.each_with_object([]) do |palavra, juntas|
+      juntas.any? && continua?(juntas.last, palavra) ? juntas.push(juntas.pop + palavra) : juntas.push(palavra)
+    end.join(' ')
+  end
+
+  # "1." e "390,00", ou "390," e "00": só dígitos e pontos antes, e depois os três dígitos do milhar ou os dois dos centavos. O
+  # ponto e a vírgula da frase ("0800 000 0004. 24 horas", "R$ 350,00, 10%") não emendam nada.
+  def continua?(antes, depois)
+    casas = CASAS_DEPOIS[antes[-1]]
+    casas.present? && antes.chop.present? && antes.chop.delete(DIGITOS_E_PONTO).empty? &&
+      depois.chars.take_while { |letra| letra.delete(DIGITOS).empty? }.size == casas
   end
 end

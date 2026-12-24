@@ -6,6 +6,7 @@ module Autonomia::Agents::Tools::Native::SegurosDoCliente::Orientacoes
                'falar de CPF. Se já consultou com a placa e o telefone não veio, use o do site oficial ou do seu material para a ' \
                'seguradora dele. Só chame a equipe se não achar o telefone ou se ele pedir. Se ele já teve o socorro e agora ' \
                'pergunta outra coisa, siga o resto: '.freeze
+  PROCURA_NO_TESTE = 'neste teste não há o PDF: diga que, com o cliente, você procura isso no texto da apólice dele'.freeze
   ORIENTACOES = {
     outro_canal: 'Por este canal não dá para saber quem é o cliente. Não peça documento: passe para a equipe, com o que ele quer ' \
                  'saber. Se ele precisa de socorro agora, ajude antes e ache o telefone de assistência da seguradora que ele disser.',
@@ -39,24 +40,26 @@ module Autonomia::Agents::Tools::Native::SegurosDoCliente::Orientacoes
            'que está olhando a apólice dele e já responde por aqui. Não diga que não achou nem que não conseguiu confirmar. Se ele ' \
            'perguntou outra coisa que está aqui (até quando vale, preço, seguradora, `pdf`), responda. Se ele precisa de socorro agora, ' \
            'passe o telefone de `assistencia` ou, sem ele, o do site oficial da seguradora.',
-    seguros: 'Estes são os seguros do cliente. Responda só o que ele perguntou, com estes dados e em palavras simples, dizendo de ' \
-             'qual carro ou bem é o seguro. Se ele falou de um carro ou bem que não está aqui, diga qual você achou e pergunte, ' \
-             'uma vez só, se é desse que ele fala: se for, responda; se ele disser que é outro, não peça mais dados e passe para ' \
-             'a equipe. Placa que não bate costuma ser engano: se foi só ela, há um carro só aqui e ele seguir sem dizer que é ' \
-             'outro, responda por esse carro, dizendo qual é, sem voltar na placa nem chamar a equipe por causa dela. Com mais ' \
-             'de um carro aqui e sem dar para saber de qual ele fala, não escolha: pergunte. Com `ha_mais`, ele tem outros ' \
-             'seguros que não aparecem aqui: aí a placa que não bate vai para a equipe. ' \
-             'Batida, roubo ou guincho agora: ajude e passe na hora o telefone da assistência: o de `assistencia`, se veio (é o do ' \
-             'carro da placa que ele mandou), ou o de `coberturas`; senão, use o do seu material ou o do site oficial da ' \
-             'seguradora. Só chame a equipe se não achar o telefone (não invente) ou se ele pedir. ' \
-             'Cobertura e franquia: responda pelo que está em `coberturas`, dizendo o limite e a franquia quando houver, e também a ' \
-             'pergunta de cobertura que você disse que já respondia. A que não ' \
-             'está lá, não deduza: diga que não achou isso na apólice e passe a pergunta para a equipe. Quando `coberturas` diz ' \
-             'para consultar de novo, consulte com o número do `seguro` de que ele fala; se não souber qual é, pergunte. Ter a ' \
-             'cobertura não é promessa de pagamento: quem decide cada caso é a seguradora. ' \
-             'Parcela: responda pelo que está em `pagamento` (`proxima` é a que vem) e diga que por ' \
-             'aqui você não vê se ela já foi paga. Boleto, atraso ou mudar o pagamento: passe para a equipe. ' \
-             'Se só falta a data, diga quantas são, quanto é cada uma e que não achou a data na apólice. O que ' \
-             'não está lá, não calcule nem invente: é com a equipe. Ele pediu a apólice ou o PDF: consulte com `pdf` e faça o que vier em `pdf`.'
+    seguros: 'Estes são os seguros do cliente. Responda só o que ele perguntou, com estes dados e em palavras simples, dizendo de qual ' \
+             'carro ou bem é o seguro. Se ele falou de um carro ou bem que não está aqui, diga qual você achou e pergunte, uma vez só, ' \
+             'se é desse que ele fala: se for, responda; se for outro, não peça mais dados e passe para a equipe. Placa que não bate ' \
+             'costuma ser engano: se foi só ela, há um carro só aqui e ele seguir sem dizer que é outro, responda por esse carro, dizendo ' \
+             'qual é, sem voltar na placa nem chamar a equipe por causa dela. Com mais de um carro e sem saber de qual ele fala, ' \
+             'pergunte. Com `ha_mais`, ele tem outros seguros que não aparecem aqui: aí a placa que não bate vai para a equipe. ' \
+             'Batida, roubo ou guincho agora: ajude e passe nesta resposta o telefone da assistência, o de `assistencia` (é o do carro da ' \
+             'placa que ele mandou) ou o de `coberturas`, sem procurar mais nada antes. Não veio nenhum: procure o telefone com ' \
+             '`procurar` e, sem achar, use o do seu material ou o do site oficial da seguradora. Só chame a equipe se não achar (não ' \
+             'invente) ou se ele pedir. ' \
+             'Cobertura e franquia: responda pelo que está em `coberturas`, com o limite e a franquia quando houver, e também a pergunta ' \
+             'que você disse que já respondia. A peça ou o serviço que não está na lista não aparece na apólice dele: diga isso, que é a ' \
+             'resposta, e não chame a equipe. Se a lista não tem tudo, ou se ele pergunta de uma situação, regra ou prazo (enchente, quem ' \
+             'pode dirigir, prazo para avisar), consulte de novo com `procurar` e responda pelo que vier em `procura`: o que é "regra ' \
+             'geral" só vale para quem tem aquela cobertura, e você diz assim. Quando for para consultar de novo, mande o número do ' \
+             '`seguro` de que ele fala; se não souber qual é, pergunte. Ter a cobertura não é promessa de pagamento: quem decide cada ' \
+             'caso é a seguradora. ' \
+             'Parcela: responda por `pagamento` (`proxima` é a que vem) e diga que por aqui você não vê se ela já foi paga. Falta a data ' \
+             'ou o valor: `procurar`; sem achar, diga quantas são, quanto é cada uma e que a data não aparece na apólice. Não calcule nem ' \
+             'invente. Boleto, atraso ou mudar o pagamento: diga o que a apólice traz e passe para a equipe. ' \
+             'Ele pediu a apólice ou o PDF: consulte com `pdf` e faça o que vier em `pdf`.'
   }.freeze
 end

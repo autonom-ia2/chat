@@ -85,9 +85,9 @@ RSpec.describe Autonomia::Agents::Tools::Native::SegurosDoCliente, :aggregate_fa
       expect(agent.reload.ferramentas_nativas.to_a).not_to include(described_class::SLUG)
     end
 
-    it 'dá três rodadas ao turno: a consulta vazia, a com os dados do cliente e a das coberturas de um seguro' do
+    it 'dá quatro rodadas ao turno: a consulta vazia, a com os dados do cliente, a das coberturas de um seguro e a da procura no texto' do
       account.disable_features!('memoria_sob_demanda')
-      expect(Autonomia::Agents::RodadasDoTurno.para(agent.reload)).to eq(max_rodadas: 3, max_segundos: nil, uma_escrita_por_turno: true)
+      expect(Autonomia::Agents::RodadasDoTurno.para(agent.reload)).to eq(max_rodadas: 4, max_segundos: nil, uma_escrita_por_turno: true)
 
       account.disable_features!(described_class::FLAG)
       expect(Autonomia::Agents::RodadasDoTurno.para(agent.reload)).to eq(max_rodadas: 1, max_segundos: nil)
@@ -251,7 +251,7 @@ RSpec.describe Autonomia::Agents::Tools::Native::SegurosDoCliente, :aggregate_fa
         resposta = consultar(cpf: cpf, placa: 'ABC1D23', parcela: true)
 
         expect(resposta['seguros'].sole['pagamento']).to eq('quantas' => 10)
-        expect(resposta['orientacao']).to include('não vê se ela já foi paga', 'Se só falta a data, diga quantas são', 'não achou a data na')
+        expect(resposta['orientacao']).to include('não vê se ela já foi paga', 'sem achar, diga quantas são', 'a data não aparece na apólice')
       end
 
       it 'marca o PDF do seguro dele uma vez no turno, e só depois de saber quem ele é' do
@@ -331,7 +331,7 @@ RSpec.describe Autonomia::Agents::Tools::Native::SegurosDoCliente, :aggregate_fa
         calou = Carteira::Coberturas::ASSUNTOS.index_with do |assunto|
           Autonomia::Agents::Tools::EventoDaCobertura.do_pedido(apolice.reload, assunto).motivo_para_calar(conversa)
         end
-        expect(calou).to eq('cobertura' => nil, 'parcela' => 'ja_respondida', 'pdf' => 'ja_respondida')
+        expect(calou).to eq('cobertura' => nil, 'parcela' => 'ja_respondida', 'pdf' => 'ja_respondida', 'texto' => nil)
       end
 
       it 'no Testar, mostra as parcelas do exemplo e diz que ali o arquivo não sai' do
@@ -424,6 +424,20 @@ RSpec.describe Autonomia::Agents::Tools::Native::SegurosDoCliente, :aggregate_fa
 
     it 'toda orientação em que o cliente fica sem os seguros começa pela emergência' do
       expect(described_class::ORIENTACOES.except(:outro_canal, :lendo, :seguros).values).to all(start_with(described_class::EMERGENCIA))
+    end
+
+    # #4184
+    it 'na emergência, o telefone vem na mesma resposta e antes de qualquer procura' do
+      resposta = consultar(cpf: cpf, placa: 'ABC1D23')
+
+      expect(resposta['orientacao']).to include('passe nesta resposta o telefone da assistência', 'sem procurar mais nada antes')
+      expect(resposta['orientacao'].index('Batida, roubo ou guincho')).to be < resposta['orientacao'].index('`procurar`')
+    end
+
+    it 'no Testar, a pergunta que iria ao texto diz que ali não há PDF' do
+      resposta = JSON.parse(described_class.new(agent: agent, params: { 'procurar' => 'enchente?' }).call)
+
+      expect(resposta['procura']).to eq(described_class::PROCURA_NO_TESTE)
     end
 
     it 'no Testar, responde com um seguro de exemplo, sem ler nada da corretora' do
