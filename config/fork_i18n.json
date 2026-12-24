@@ -181,6 +181,9 @@
       "file": "relacionamentosCompras.json"
     },
     {
+      "file": "pagamentoDoSeguro.json"
+    },
+    {
       "file": "campanhaVendas.json"
     },
     {

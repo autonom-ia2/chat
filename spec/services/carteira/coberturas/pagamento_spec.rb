@@ -57,6 +57,9 @@ RSpec.describe Carteira::Coberturas::Pagamento, :aggregate_failures do
     expect(ler(texto, **dez)).to eq('quantidade' => 10, 'valor_de_cada_centavos' => 24_590)
     expect(ler(texto, **dez, valor_de_cada_centavos: 245_900)).to eq('quantidade' => 10)
     expect(ler(texto, **dez, quantidade: 12)).to eq({})
+    ao_lado_do_total = 'Prêmio total: R$ 2.874,60                  Pagamento: 6 parcelas de R$ 479,10'
+    seis = { quantidade: 6, valor_de_cada_centavos: 47_910, trecho: '6 parcelas de R$ 479,10', pagina: 1 }
+    expect(ler(ao_lado_do_total, **seis)).to eq('quantidade' => 6, 'valor_de_cada_centavos' => 47_910)
     a_vista = ler('Pagamento à vista no Pix', quantidade: 1, trecho: 'Pagamento à vista', pagina: 1, forma: 'Pix')
     expect(a_vista).to eq('quantidade' => 1, 'forma' => 'Pix')
   end

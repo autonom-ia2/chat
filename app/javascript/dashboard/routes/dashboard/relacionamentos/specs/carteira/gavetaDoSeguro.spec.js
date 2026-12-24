@@ -1310,3 +1310,19 @@ describe('carregando, erro e seguro que não está', () => {
     expect(w.find('footer').exists()).toBe(false);
   });
 });
+
+// #4146 — a apólice de antes, com as coberturas lidas e as parcelas não.
+it('enquanto a apólice é lida, a gaveta diz isso no lugar das parcelas', async () => {
+  const lendo = await abrirDoServidor({
+    ...DO_SERVIDOR,
+    pagamento: null,
+    lendoPagamento: true,
+  });
+  expect(textoDe(lendo, daCarteira('lendo-pagamento'))).toContain(
+    'Procurando as parcelas na apólice.'
+  );
+  lendo.unmount();
+
+  const semNada = await abrirDoServidor();
+  expect(semNada.find(daCarteira('lendo-pagamento')).exists()).toBe(false);
+});
