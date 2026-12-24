@@ -292,7 +292,7 @@ const confirmDestructive = async () => {
           <div
             v-on-click-outside="[
               () => toggleDialog(false),
-              { ignore: ['[data-guia-na-tela]'] },
+              { ignore: ['[data-guia-na-tela]', '[data-ligacao-na-frente]'] },
             ]"
             class="relative"
           >
