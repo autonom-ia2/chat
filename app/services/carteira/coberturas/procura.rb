@@ -147,10 +147,8 @@ class Carteira::Coberturas::Procura < Carteira::Coberturas::Pergunta
     raise NAO_CONFERE
   end
 
-  # O hífen, o espaço e o acento que o modelo copia diferente em cada tentativa não fazem outro trecho; o resto ("<", "1.500"), sim.
-  def o_mesmo(achado)
-    [achado['pagina'], ActiveSupport::Inflector.transliterate(achado['trecho'], locale: :en).downcase.split.join.delete('-')]
-  end
+  # O hífen e o espaço que o modelo copia diferente em cada tentativa não fazem outro trecho; o resto ("<", "≤", "1.500"), sim.
+  def o_mesmo(achado) = [achado['pagina'], achado['trecho'].downcase.split.join.delete('-')]
 
   def sem_os_de_outra_pessoa = @conferidos.reject! { |um| de_outra_pessoa?(da_pagina(um)) }
 
