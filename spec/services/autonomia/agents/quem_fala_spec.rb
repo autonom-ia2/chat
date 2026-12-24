@@ -129,6 +129,36 @@ RSpec.describe Autonomia::Agents::QuemFala do
       expect(quem.regra).to be_nil
     end
 
+    it 'na compra, no preço e no Direct parado há alguém esperando; no resumo e no alerta dos Anúncios, não', :aggregate_failures do
+      cliente = create(:conversation, account: account)
+      regra = lambda do |caso|
+        Crm::AvisoNoWhatsapp::Marca.gravar(account.id, '+551187654321', 'caso' => caso, 'conversation_id' => cliente.id, 'inbox_id' => inbox.id)
+        quem.regra
+      end
+      %w[wants price direct_stopped].each do |caso|
+        expect(regra.call(caso)).to include(described_class::ALGUEM_ESPERA)
+        expect(regra.call(caso)).not_to include(described_class::NOS_ANUNCIOS)
+      end
+      %w[summary alert].each do |caso|
+        expect(regra.call(caso)).to include(described_class::NOS_ANUNCIOS, '/campaigns/meta-ads')
+        expect(regra.call(caso)).not_to include(described_class::ALGUEM_ESPERA)
+      end
+    end
+
+    it 'o aviso sai no idioma da conta, e não no da tarefa que responde', :aggregate_failures do
+      account.update!(locale: 'pt_BR')
+      I18n.with_locale(:en) { expect(quem.regra).to include('"aviso":"Ninguém está respondendo o seu Direct"') }
+
+      account.update!(locale: 'en')
+      I18n.with_locale(:pt_BR) { expect(quem.regra).to include('"aviso":"Nobody is answering your Direct"') }
+    end
+
+    it 'o link do aviso só existe para quem é da equipe', :aggregate_failures do
+      expect(quem.link_do_aviso).to end_with("/app/accounts/#{account.id}/settings/inboxes/#{inbox.id}")
+      cliente = conversa_pelo_celular(account, '5521911112222', inbox: inbox)
+      expect(described_class.new(cliente.contact, inbox: inbox, conversation: cliente).link_do_aviso).to be_nil
+    end
+
     it 'vence pessoa próxima, que calaria o agente', :aggregate_failures do
       contact.update!(relacao: :proxima)
 

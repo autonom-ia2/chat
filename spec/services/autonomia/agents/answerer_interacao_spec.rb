@@ -14,13 +14,13 @@ RSpec.describe Autonomia::Agents::Answerer do
   let(:url) { 'https://loja.exemplo.com/pedido/42' }
   let(:pedidos) { [] }
 
-  def modelo_responde(interacao, chamadas: [])
+  def modelo_responde(interacao, chamadas: [], reply: 'Pronto.')
     allow(Crm::Ai::CredentialResolver).to receive(:new).and_return(instance_double(Crm::Ai::CredentialResolver, resolve: 'cred'))
     client = instance_double(Crm::Ai::ResponsesClient)
     allow(client).to receive(:create_with_tool_executor) do |**kwargs, &executor|
       pedidos << kwargs
       executor.call(chamadas) if chamadas.any?
-      { text: { reply: 'Pronto.', confidence: 0.9, should_handoff: false, handoff_reason: nil, used_snippet_ids: [],
+      { text: { reply: reply, confidence: 0.9, should_handoff: false, handoff_reason: nil, used_snippet_ids: [],
                 answered_from_knowledge: false, interacao: interacao }.to_json }
     end
     allow(Crm::Ai::ResponsesClient).to receive(:new).and_return(client)
@@ -106,6 +106,54 @@ RSpec.describe Autonomia::Agents::Answerer do
     modelo_responde(link, chamadas: [chamada('consultar_pedido')])
     expect(atender(query: "repete este link: #{url}").interacao).to be_nil
     expect(Autonomia::Agents::Specialists::Runner).to have_received(:new)
+  end
+
+  # #4010: quem recebeu um aviso no WhatsApp é da equipe, e o agente manda o link dele.
+  describe 'o link do aviso' do
+    let(:url) { "https://painel.exemplo.com/app/accounts/#{account.id}/conversations/7" }
+
+    def atender_a_equipe(aviso: url)
+      described_class.new(agent: agent, query: 'e agora?', trust_instruction: true, delivery: delivery, link_do_aviso: aviso).answer
+    end
+
+    it 'sai no botão para quem é da equipe, e o mesmo link pedido a um cliente não sai', :aggregate_failures do
+      modelo_responde(link)
+      expect(atender_a_equipe.interacao).to eq('tipo' => 'link', 'rotulo' => 'Ver pedido', 'url' => url)
+      expect(atender.interacao).to be_nil
+    end
+
+    it 'escrito no texto, sai no texto, e o botão não o repete' do
+      modelo_responde(link, reply: "Responda por aqui: #{url}")
+      expect(atender_a_equipe).to have_attributes(reply: "Responda por aqui: #{url}", interacao: nil)
+    end
+
+    it 'outro endereço do painel não sai nem para a equipe', :aggregate_failures do
+      modelo_responde(link)
+      ["#{url}8", "#{url}/8", url.delete_suffix('/7'), "https://painel.exemplo.com/app/accounts/#{account.id}/settings"].each do |aviso|
+        expect([aviso, atender_a_equipe(aviso: aviso).interacao]).to eq([aviso, nil])
+      end
+    end
+
+    it 'o endereço que a ferramenta devolve dentro do link do aviso não vale' do
+      dentro = "#{url}/mensagens"
+      ferramenta_devolve({ link: dentro }.to_json)
+      modelo_responde(link.deep_merge(link: { url: dentro }), chamadas: [chamada('pedido')])
+      expect(atender_a_equipe.interacao).to be_nil
+    end
+
+    it 'o link que está na instrução continua saindo para a equipe' do
+      agent.update!(instruction: "Atenda. Pedidos: #{url}")
+      modelo_responde(link)
+      expect(atender_a_equipe(aviso: 'https://painel.exemplo.com/outro').interacao).to include('url' => url)
+    end
+
+    it 'o pedido ao modelo é o mesmo, com ou sem ele', :aggregate_failures do
+      freeze_time
+      modelo_responde(nil)
+      atender_a_equipe
+      atender(query: 'e agora?')
+      expect(pedidos.first.except(:tools)).to eq(pedidos.last.except(:tools))
+    end
   end
 
   it 'aceita o link que está na instrução do agente' do

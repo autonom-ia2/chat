@@ -584,8 +584,14 @@ module Autonomia
             trust_instruction: true,
             delivery: delivery,
             **rodadas_do_turno,
-            **{ contexto_do_turno: contexto_do_turno_com_passagem, memoria: (memoria unless memoria.vazio?) }.compact
+            **o_que_o_sistema_sabe
           )
+        end
+
+        # O que vai ao turno além da conversa; o que não existe não entra no pedido. `link_do_aviso` (#4010): só para quem é da equipe.
+        def o_que_o_sistema_sabe
+          { contexto_do_turno: contexto_do_turno_com_passagem, memoria: (memoria unless memoria.vazio?),
+            link_do_aviso: quem_fala.link_do_aviso }.compact
         end
 
         # Only retrieval excludes the pending incoming turn; the model still receives every message unchanged.

@@ -189,7 +189,20 @@ RSpec.describe Autonomia::Agents::Operate::Responder do
 
       expect(Autonomia::Agents::Operate::AssuntoComPessoaProxima).not_to have_received(:new)
       expect(Autonomia::Agents::Answerer).to have_received(:new)
-        .with(hash_including(contexto_do_turno: include(Autonomia::Agents::QuemFala::DA_EQUIPE, "/settings/inboxes/#{inbox.id}")))
+        .with(hash_including(contexto_do_turno: include(Autonomia::Agents::QuemFala::DA_EQUIPE, "/settings/inboxes/#{inbox.id}"),
+                             link_do_aviso: end_with("/settings/inboxes/#{inbox.id}")))
+    end
+
+    it 'o pedido de um cliente do mesmo WhatsApp não leva o link nem a regra' do
+      contact.update!(relacao: :interessado, custom_attributes: { 'waha_whatsapp_chat_id' => '5521911112222@c.us' })
+      Crm::AvisoNoWhatsapp::Marca.gravar(account.id, '+5511987654321', 'caso' => 'direct_stopped', 'inbox_id' => inbox.id)
+
+      perform
+
+      expect(Autonomia::Agents::Answerer).to have_received(:new) do |**pedido|
+        expect(pedido).not_to have_key(:link_do_aviso)
+        expect(pedido[:contexto_do_turno].to_s).not_to include(Autonomia::Agents::QuemFala::DA_EQUIPE)
+      end
     end
   end
 
