@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2026_12_24_195702) do
+ActiveRecord::Schema[8.0].define(version: 2026_12_24_223000) do
   # These extensions should be enabled to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pg_stat_statements"
@@ -1182,6 +1182,10 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_24_195702) do
     t.bigint "turno_id"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.string "chave", limit: 40
+    t.string "fonte", limit: 20, default: "pessoa", null: false
+    t.datetime "conferida_em"
+    t.index ["account_id", "chave"], name: "index_autonomia_guide_memorias_on_fato", unique: true, where: "((user_id IS NULL) AND (chave IS NOT NULL))"
     t.index ["account_id", "user_id"], name: "index_autonomia_guide_memorias_on_account_id_and_user_id"
     t.index ["turno_id"], name: "index_autonomia_guide_memorias_on_turno_id"
     t.index ["user_id"], name: "index_autonomia_guide_memorias_on_user_id"
