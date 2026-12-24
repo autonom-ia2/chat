@@ -85,6 +85,54 @@ RSpec.describe Carteira::CorteDoHistorico, :aggregate_failures do
     end
   end
 
+  # A resposta vai para o e-mail da ficha.
+  describe 'no e-mail' do
+    let(:por_email) { conversa_na(create(:channel_email, account: account).inbox) }
+
+    before do
+      contato.update!(email: 'ana@exemplo.com')
+      disse('de antes', por_email)
+      Carteira::Confirmacao.mostrou!(por_email.contact_inbox, account)
+      travel 1.minute
+    end
+
+    def lidas_no_email = described_class.nesta(por_email.messages, por_email.reload).pluck(:content)
+
+    it 'a troca do endereço corta, e a de maiúsculas, a do nome e a do WhatsApp não' do
+      contato.reload.update!(email: 'Ana@Exemplo.com', name: 'Ana Souza')
+      outro_whatsapp!
+      expect(lidas_no_email).to eq(['de antes'])
+
+      contato.reload.update!(email: 'outra@exemplo.com')
+      travel 1.minute
+      disse('de agora', por_email)
+      expect(lidas_no_email).to eq(['de agora'])
+    end
+
+    it 'a do endereço não corta a conversa do WhatsApp' do
+      expect(consultar).to eq('seguros')
+      travel 1.minute
+      contato.reload.update!(email: 'outra@exemplo.com')
+
+      expect(described_class.desde(conversa.reload)).to be_nil
+    end
+
+    it 'a ficha juntada a outra, com outro e-mail, também corta' do
+      outra = create(:contact, account: account, email: 'outra@exemplo.com')
+      ContactMergeAction.new(account: account, base_contact: outra, mergee_contact: contato.reload).perform
+
+      expect(lidas_no_email).to be_empty
+    end
+
+    it 'quem tinha lido a ficha antes da troca não apaga a marca ao gravar' do
+      antiga = Contact.find(contato.id)
+      contato.reload.update!(email: 'outra@exemplo.com')
+      antiga.update!(additional_attributes: { 'city' => 'Santos' })
+
+      expect(described_class.desde(por_email.reload)).to be_present
+    end
+  end
+
   describe 'a data da consulta' do
     it 'é a da primeira, e a linha que só tem ela não é confirmação nem conta erro' do
       consultar
