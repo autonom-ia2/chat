@@ -41,8 +41,12 @@ module Autonomia::Agents::Operate::VoltaDoSeguro
     @pergunta_aberta = [mensagem_aberta&.content, *falas].compact_blank.join("\n").presence
   end
 
+  # A que ele apagou não é mais pergunta.
   def mensagem_aberta
-    @mensagem_aberta ||= @conversation.messages.incoming.find_by(id: @evento.mensagem_id)
+    return @mensagem_aberta if defined?(@mensagem_aberta)
+
+    achada = @conversation.messages.incoming.find_by(id: @evento.mensagem_id)
+    @mensagem_aberta = achada if achada && ::Autonomia::Agents::Operate::FalaNoHistorico.do_cliente?(achada)
   end
 
   def preparar_a_entrega

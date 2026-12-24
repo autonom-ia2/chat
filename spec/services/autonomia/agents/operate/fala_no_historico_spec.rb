@@ -47,6 +47,13 @@ RSpec.describe Autonomia::Agents::Operate::FalaNoHistorico, :aggregate_failures 
       expect(itens[11][:content].length).to be > itens[10][:content].to_s.length
     end
 
+    it 'o que não chega ao modelo não está inteiro' do
+      conversa = montar(['a pergunta', *(['x' * 4_000] * 10)], {})
+
+      expect(conversa).not_to be_inteira(0)
+      expect(conversa).to be_inteira(1)
+    end
+
     it 'na conversa que já passou do teto, a fala recente continua chegando' do
       enviado = Autonomia::Agents::PromptParts::Historico.capar(montar([*(['x' * 4_000] * 12), '', 'ABC1D23'], 12 => 'cobre farol?').itens)
 
@@ -123,8 +130,9 @@ RSpec.describe Autonomia::Agents::Operate::FalaNoHistorico, :aggregate_failures 
         expect(pedidos.last[:query]).to eq("#{rotulo}cobre farol?")
       end
 
-      it 'o áudio que ninguém transcreveu, o que ele apagou e o da equipe ficam de fora' do
+      it 'o áudio que ninguém transcreveu, o que ele apagou, o da equipe e a gravação da ligação ficam de fora' do
         audio(nil)
+        audio('os dois lados da ligação', texto: 'WhatsApp Call', content_type: :voice_call)
         audio('apaguei isto', content_attributes: { 'deleted_by_contact_at' => Time.current.iso8601 })
         audio('voz da equipe', tipo: :outgoing)
         mensagem('ABC1D23')
