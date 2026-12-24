@@ -43,6 +43,18 @@ describe Waha::Ligacoes::Ia::Ligacao do
     expect(call.reload.meta['falas_ao_vivo'].pluck('cortada')).to eq([nil, true])
   end
 
+  # #4147: a resposta da cobertura vai por escrito quando o cliente não a ouviu, e quem desligou depois de ouvir não a recebe de novo.
+  it 'a queda do áudio no meio marca até quando o cliente não ouviu; o áudio que fechou porque ele desligou, não', :aggregate_failures do
+    ligacao = described_class.new(call, criar_principal(account, nome: 'Bia'), 'chave-de-teste')
+    ligacao.audio_caiu
+    ligacao.audio_perdido_ate(1_000.5)
+    ligacao.audio_caiu
+    ligacao.audio_perdido_ate(2_000.5, desligou: true)
+
+    expect(call.reload.meta).to include('audio_perdido_ate' => 2_000.5, 'sem_ouvir_ate' => 1_000.5)
+    expect(call.meta).not_to have_key('audio_caido')
+  end
+
   # #3606 C4: a instrução lê a conversa até a abertura da sessão; o que o cliente manda depois vai para a voz, uma vez.
   # #3642 A1: o que as ferramentas devolveram depois que a agente deixou de esperar fica no registro, sem apagar o resto.
   it 'marca até quando a Ponte espera as ferramentas no fim, para a varredura não pedir o turno antes' do
