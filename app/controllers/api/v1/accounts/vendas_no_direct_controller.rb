@@ -4,7 +4,8 @@
 # GET  vendas_no_direct               → { waiting: [...], stopped: [{ inbox_id, entry: { action, name }, can_bring_back }],
 #      not_started: [{ kind, target_id, perfil, error, sells_text }] }. `waiting`: quem quer comprar, quem perguntou um preço e quem ficou sem
 #      resposta (Venda::Esperando). `entry`: quem volta (Venda::ComoEntra). `not_started`: o servidor tentou começar a vender e não deu
-#      (Venda::Pedido), só para quem pode mudar o cuidado. `sells_text` é o começo do que ela escreveu, para reconhecer o post.
+#      (Venda::Pedido), só para quem pode mudar o cuidado. `sells_text`, só no post: o começo do que ela escreveu, para o
+#      reconhecer.
 # PUT  vendas_no_direct/:id/chamada   called → o mesmo. `id` é o `sale_id` da pessoa. `true`: alguém a chamou no WhatsApp, e ela sai daqui.
 #      `false`: "Ainda não falei", e ela volta. Pede poder escrever na conversa.
 # POST vendas_no_direct/volta         inbox_id, entry: { action, name } → { attendant: { id, name } }. Coloca de volta quem respondia, e quem
@@ -53,14 +54,17 @@ class Api::V1::Accounts::VendasNoDirectController < Api::V1::Accounts::BaseContr
     { waiting: VENDA::Esperando.new(account_user: Current.account_user).call, stopped: paradas, not_started: nao_comecaram }
   end
 
-  # O anúncio não guarda a caixa no pedido: vale a chave de mudar os anúncios, e a tela dele confere o resto.
+  # O anúncio não guarda a caixa no pedido: vale a chave de mudar os anúncios, e a tela dele confere o resto. Por isso vai sem o texto.
   def nao_comecaram
     pedidos = VENDA::Pedido.que_nao_deram(Current.account)
     return [] if pedidos.empty?
 
     caixas = alcancaveis(pedidos.pluck('inbox_id').compact).ids
     dela = pedidos.select { |pedido| pedido['kind'] == 'ad' ? muda_anuncio? : muda_post? && caixas.include?(pedido['inbox_id']) }
-    dela.map { |pedido| pedido.slice('kind', 'target_id', 'perfil', 'error').merge('sells_text' => pedido['sells_text'].truncate(TRECHO)) }
+    dela.map do |pedido|
+      trecho = pedido['sells_text'].truncate(TRECHO) if pedido['kind'] == 'post'
+      pedido.slice('kind', 'target_id', 'perfil', 'error').merge('sells_text' => trecho)
+    end
   end
 
   def muda_post? = Pundit.policy!(pundit_user, :seus_posts).manage?

@@ -75,10 +75,10 @@ RSpec.describe 'Vendas no Direct', type: :request do
     create(:inbox_member, inbox: inbox, user: membro)
 
     pedir(:get)
-    trecho = "Curso #{'x' * 71}..."
     expect(response.parsed_body['not_started']).to contain_exactly(
-      { 'kind' => 'post', 'target_id' => '99', 'perfil' => do_post['perfil'], 'error' => 'outside_bot', 'sells_text' => trecho },
-      { 'kind' => 'ad', 'target_id' => '6100', 'perfil' => nil, 'error' => 'outside_bot', 'sells_text' => trecho }
+      { 'kind' => 'post', 'target_id' => '99', 'perfil' => do_post['perfil'], 'error' => 'outside_bot',
+        'sells_text' => "Curso #{'x' * 71}..." },
+      { 'kind' => 'ad', 'target_id' => '6100', 'perfil' => nil, 'error' => 'outside_bot', 'sells_text' => nil }
     )
     pedir(:get, quem: membro)
     expect(response.parsed_body['not_started']).to eq([])
