@@ -192,6 +192,19 @@ RSpec.describe Onboarding::Montagem::Montador do
     expect(funil.stages.where(win_probability: 100).sole).to eq(segunda)
   end
 
+  it 'a etapa com cliente não vira a primeira quando o mesmo pedido a tira e leva para o começo uma que vinha depois' do
+    funil = montar.funil
+    primeira, segunda, terceira, quarta = funil.stages.order(:position).to_a
+    segunda.cards.create!(account: account, pipeline: funil, title: 'Marcos')
+
+    corrigir do |nova|
+      a_primeira, _segunda, a_terceira, a_quarta = nova['funil']['etapas']
+      nova['funil']['etapas'] = [a_terceira, a_primeira, a_quarta]
+    end
+
+    expect(funil.stages.order(:position).to_a).to eq([terceira, primeira, segunda, quarta])
+  end
+
   it 'com todas as etapas trocadas, a que tem cliente fica antes do novo fim' do
     funil = montar.funil
     ultima = funil.stages.order(:position).last

@@ -42,14 +42,15 @@ class Onboarding::Montagem::EtapasDoFunil
     end
   end
 
-  # Antes das que vinham depois dela. A que era o fim, depois das que vinham antes. Nos outros casos, antes do novo fim: a
-  # etapa que o pedido tirou só é o fim se já era.
+  # O lugar que troca menos etapas de ordem com ela; no empate, o mais adiante. Sempre antes do novo fim: a etapa que o pedido
+  # tirou só é o fim se já era, e aí fica depois das que vinham antes dela.
   def lugar_entre(ids, antes:, depois:)
-    seguinte = ids.index { |id| depois.include?(id) }
-    return seguinte if seguinte
+    if depois.empty?
+      anterior = ids.rindex { |id| antes.include?(id) }
+      return anterior + 1 if anterior
+    end
 
-    anterior = ids.rindex { |id| antes.include?(id) } if depois.empty?
-    anterior ? anterior + 1 : ids.size - 1
+    ids.each_index.min_by { |lugar| [(ids.first(lugar) & depois).size + (ids.drop(lugar) & antes).size, -lugar] }
   end
 
   # Quem chega pela caixa entra na primeira: na correção, só se a etapa de entrada saiu; para outra empresa, sempre.
