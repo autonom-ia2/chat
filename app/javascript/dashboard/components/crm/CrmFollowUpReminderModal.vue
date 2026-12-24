@@ -205,7 +205,7 @@ onBeforeUnmount(() => {
             </p>
           </template>
           <template v-else-if="mudouDeNumero">
-            <p class="mb-2 text-sm text-n-slate-12">
+            <p class="mb-2 text-pretty text-sm text-n-slate-12">
               {{ t('CRM_KANBAN.FOLLOW_UP_REMINDER.MUDOU_DE_NUMERO.TEXTO') }}
             </p>
             <p class="mb-0 break-words text-xs text-n-slate-11">
