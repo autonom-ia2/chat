@@ -6,9 +6,9 @@ Gerado por `bundle exec rails autonomia:guia:formatos` a partir do código (#900
 | | Ações |
 |---|---|
 | No catálogo | 800 |
-| Sem corpo | 222 |
-| Com corpo | 578 |
-| Com corpo e formato completo | 483 (83,6%) |
+| Sem corpo | 226 |
+| Com corpo | 574 |
+| Com corpo e formato completo | 479 (83,4%) |
 | Com corpo e formato incompleto | 95 |
 
 ## Por dentro dos campos
@@ -238,8 +238,8 @@ O Guia recusa parâmetro que a leitura não lê. Leitura sem lista conhecida nã
 | | Leituras |
 |---|---|
 | No catálogo | 509 |
-| Com parâmetros conhecidos | 458 |
-| Sem parâmetros conhecidos | 51 |
+| Com parâmetros conhecidos | 463 |
+| Sem parâmetros conhecidos | 46 |
 
 ### Leituras sem parâmetros conhecidos
 
@@ -270,15 +270,10 @@ O Guia recusa parâmetro que a leitura não lê. Leitura sem lista conhecida nã
 - `GET csat_survey_responses/download` — lê params em código de fora do repositório (Sift#filtrate)
 - `GET csat_survey_responses/metrics` — lê params em código de fora do repositório (Sift#filtrate)
 - `GET data_imports/:id` — params inteiro repassado a DataImportSkipLogFinder.new
-- `GET email_campaigns/campaigns` — permit com valor calculado
-- `GET email_campaigns/reports` — permit com valor calculado
-- `GET email_campaigns/reports/:id` — permit com valor calculado
-- `GET email_campaigns/reports/:id/clicks` — permit com valor calculado
 - `GET email_campaigns/reports/:id/export` — permit com valor calculado
 - `GET email_campaigns/reports/:id/import_issues` — permit com valor calculado
 - `GET email_campaigns/reports/:id/import_issues/export` — permit com valor calculado
 - `GET email_campaigns/reports/:id/recipients` — permit com valor calculado
-- `GET email_campaigns/reports/:id/timeline` — permit com valor calculado
 - `GET integrations/hooks/:id` — a rota não tem a action no controller
 - `GET macros` — params inteiro repassado a Macro.with_visibility
 - `GET portals/:id/edit` — a rota não tem a action no controller

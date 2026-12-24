@@ -188,6 +188,9 @@ en:
           not_destroyed: 'The platform did not allow deleting this, so it stayed as it is.'
       records:
         automation_rule: 'Automation'
+      values:
+        'yes': 'Yes'
+        'no': 'No'
       fields:
         id: 'Record'
         name: 'Name'

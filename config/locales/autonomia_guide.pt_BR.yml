@@ -188,6 +188,9 @@ pt_BR:
           not_destroyed: 'A plataforma não deixou apagar isto, então ficou como está.'
       records:
         automation_rule: 'Automação'
+      values:
+        'yes': 'Sim'
+        'no': 'Não'
       fields:
         id: 'Registro'
         name: 'Nome'

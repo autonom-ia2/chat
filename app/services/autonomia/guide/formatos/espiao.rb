@@ -64,7 +64,11 @@ class Autonomia::Guide::Formatos::Espiao
     nil
   end
 
+  # Os `*campos` contam como argumento que falta (#4167): rodar sem eles daria um `permit` vazio, e a ação sairia como se
+  # não recebesse nada.
   def sem_argumento_faltando?(unbound, argumentos)
+    return false if argumentos.empty? && unbound.parameters.any? { |tipo, _| tipo == :rest }
+
     unbound.parameters.count { |tipo, _| %i[req keyreq].include?(tipo) } <= argumentos.size
   end
 

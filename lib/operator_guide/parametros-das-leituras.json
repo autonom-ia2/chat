@@ -1959,8 +1959,12 @@
   },
   "email_campaigns/campaigns": {
     "controller": "api/v1/accounts/email_campaigns/campaigns#index",
-    "motivos": [
-      "permit com valor calculado"
+    "parametros": [
+      "campaign_status",
+      "q",
+      "since",
+      "status",
+      "until"
     ]
   },
   "email_campaigns/campaigns/:campaign_id/recipients": {
@@ -1991,20 +1995,35 @@
   },
   "email_campaigns/reports": {
     "controller": "api/v1/accounts/email_campaigns/reports#index",
-    "motivos": [
-      "permit com valor calculado"
+    "parametros": [
+      "campaign_id",
+      "campaign_status",
+      "q",
+      "since",
+      "status",
+      "until"
     ]
   },
   "email_campaigns/reports/:id": {
     "controller": "api/v1/accounts/email_campaigns/reports#show",
-    "motivos": [
-      "permit com valor calculado"
+    "parametros": [
+      "campaign_id",
+      "campaign_status",
+      "q",
+      "since",
+      "status",
+      "until"
     ]
   },
   "email_campaigns/reports/:id/clicks": {
     "controller": "api/v1/accounts/email_campaigns/reports#clicks",
-    "motivos": [
-      "permit com valor calculado"
+    "parametros": [
+      "campaign_id",
+      "campaign_status",
+      "q",
+      "since",
+      "status",
+      "until"
     ]
   },
   "email_campaigns/reports/:id/export": {
@@ -2033,8 +2052,14 @@
   },
   "email_campaigns/reports/:id/timeline": {
     "controller": "api/v1/accounts/email_campaigns/reports#timeline",
-    "motivos": [
-      "permit com valor calculado"
+    "parametros": [
+      "campaign_id",
+      "campaign_status",
+      "interval",
+      "q",
+      "since",
+      "status",
+      "until"
     ]
   },
   "email_campaigns/reputation": {

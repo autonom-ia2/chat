@@ -165,6 +165,14 @@ RSpec.describe Autonomia::Guide::Acoes do
       expect(texto[:detalhe]).to eq("#{I18n.t(%(autonomia.guide.fields.name))}: Comercial")
     end
 
+    # #4167: o cartão mostrava "true" para quem ia confirmar.
+    it 'escreve sim e não no idioma de quem lê', :aggregate_failures do
+      pedido = { descricao: 'Mudar a etiqueta.', corpo: { title: 'vip', show_on_sidebar: false } }
+
+      I18n.with_locale(:pt_BR) { expect(para(admin).descrever('POST labels', pedido)[:detalhe]).to end_with(': Não') }
+      I18n.with_locale(:en) { expect(para(admin).descrever('POST labels', pedido)[:detalhe]).to end_with(': No') }
+    end
+
     # Em 20/09/2026 a tela mostrava "POST /api/v1/accounts/16/crm/pipelines" para
     # o usuário. Lixo técnico, e estrutura interna exposta à toa.
     it 'nunca mostra endpoint, verbo HTTP ou JSON para quem usa', :aggregate_failures do
