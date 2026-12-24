@@ -36,6 +36,9 @@ module Autonomia::Agents::Voz::SeguroNaLigacao
   # segue falando.
   ESPERA = 25.seconds
   PASSO = 1.second
+  # Na thread da ferramenta: a resposta já vai sozinha por escrito, e o fim da ligação não a guarda como resultado tardio, mesmo com a
+  # ferramenta ainda rodando (EsperaDaFerramenta::NoFim).
+  VAI_POR_ESCRITO = :autonomia_vai_por_escrito
   # No registro da ligação: a resposta da cobertura vai por escrito depois dela, e o resumo não a conta como coisa por fazer.
   A_CAMINHO = 'cobertura_a_caminho'.freeze
   # Para o resumo da ligação (Waha::Ligacoes::Resumo).
@@ -55,14 +58,19 @@ module Autonomia::Agents::Voz::SeguroNaLigacao
     { situacao: situacao, **dados, orientacao: ORIENTACOES.fetch(situacao) { Consulta::ORIENTACOES.fetch(situacao) } }.to_json
   end
 
-  # A consulta do bloco, e o que ela devolve. Na ligação, com a apólice ainda sendo lida, ele espera um pouco na linha e ela é refeita.
-  # A `volta` fica agendada do mesmo jeito: quem desliga antes de ouvir recebe a resposta por escrito, e para quem ouviu ela cala.
+  # A consulta do bloco, e o que ela devolve. Com a apólice ainda sendo lida, a `volta` fica agendada. Na ligação, ele espera um pouco na
+  # linha, e a consulta é refeita: quem desliga antes de ouvir recebe a resposta por escrito, e para quem ouviu ela cala.
   def consultar(delivery, volta:)
     seguros = yield
     dados = seguros.call
-    return [seguros, dados] unless delivery.na_ligacao? && seguros.lendo && leu?(seguros.lendo)
+    return [seguros, dados] unless seguros.lendo
 
     volta.call(seguros.lendo)
+    return [seguros, dados] unless delivery.na_ligacao?
+
+    Thread.current.thread_variable_set(VAI_POR_ESCRITO, true)
+    return [seguros, dados] unless leu?(seguros.lendo)
+
     seguros = yield
     [seguros, seguros.call]
   end

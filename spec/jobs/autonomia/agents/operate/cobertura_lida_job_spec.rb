@@ -210,7 +210,10 @@ RSpec.describe Autonomia::Agents::Operate::CoberturaLidaJob, :aggregate_failures
   end
 
   describe 'a cobertura que a agente já tinha em mãos numa ligação' do
-    let(:call) { create(:call, account: account, inbox: inbox, conversation: conversa, contact: conversa.contact, status: 'completed') }
+    let(:call) do
+      create(:call, account: account, inbox: inbox, conversation: conversa, contact: conversa.contact, status: 'completed',
+                    meta: { Waha::Ligacoes::Ia::Ligacao::PONTE_FIM => true })
+    end
 
     def falou_na_ligacao(texto)
       call.merge_meta!(Waha::Ligacoes::Ia::Ligacao::FALAS => [{ 'lado' => 'agente', 'texto' => texto, 'comecou' => Time.current.to_f }])
@@ -237,6 +240,28 @@ RSpec.describe Autonomia::Agents::Operate::CoberturaLidaJob, :aggregate_failures
       expect(notas.size).to eq(1)
       expect(falas).to be_empty
       expect(conversa.reload.bot_handoff_waiting?).to be(false)
+    end
+
+    it 'quem acabou de desligar: espera a ponte gravar o que ele não ouviu, por pouco tempo' do
+      falou_na_ligacao('Cobre, sim.')
+      call.merge_meta!(Waha::Ligacoes::Ia::Ligacao::PONTE_FIM => nil)
+
+      expect { rodar }.to have_enqueued_job(described_class).with(conversa.id, pedido, passo(ponte: 1))
+      expect(notas).to be_empty
+      rodar({ ponte: described_class::PASSADAS_DA_PONTE })
+      expect(falas.size).to eq(1)
+    end
+
+    it 'a apólice sem coberturas que a pessoa já soube na ligação: o agente não repete, e a equipe recebe a conversa' do
+      account.disable_features!('agente_so_informa')
+      apolice.update!(coberturas: { 'linhas' => [] })
+      falou_na_ligacao('A equipe te responde isso.')
+      a_ia_responde(Autonomia::Agents::Operate::Responder::SILENCE_TOKEN)
+
+      expect { rodar }.not_to have_enqueued_job(described_class)
+      expect(notas.sole).to include('Não deu para ler', 'A equipe te responde isso.')
+      expect(falas).to be_empty
+      expect(conversa.reload.bot_handoff_waiting?).to be(true)
     end
 
     it 'desligou antes de ouvir: calar continua sendo falha' do

@@ -206,9 +206,9 @@ class Autonomia::Agents::Tools::Native::SegurosDoCliente < Autonomia::Agents::To
 
   def perguntou_da_cobertura? = params['cobertura'] == true
 
-  # A apólice está sendo lida: o agente volta sozinho com a resposta. Se já foi lida, este turno responde, e a volta não repete.
+  # A apólice já foi lida: este turno responde, e a volta não repete. A que ainda está sendo lida tem a volta agendada na consulta
+  # (Voz::SeguroNaLigacao.consultar).
   def volta_da_cobertura(seguros)
-    return voltar_com(seguros.lendo) if seguros.lendo
     return if seguros.lida.nil?
 
     evento = ::Autonomia::Agents::Tools::EventoDaCobertura.do_pedido(seguros.lida)
