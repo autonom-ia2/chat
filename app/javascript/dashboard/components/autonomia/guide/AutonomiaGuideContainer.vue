@@ -316,6 +316,7 @@ const {
   sendMessage,
   tentarDeNovo,
   enviarVoz,
+  prenderTelaDaVoz,
   tentarVozDeNovo,
   reenviar,
   anexarArquivo,
@@ -1135,6 +1136,7 @@ const classeDoPainel = computed(() =>
           @subir-de-novo="subirDeNovo"
           @recado-lido="esquecerRecado"
           @gravando="gravandoVoz = $event"
+          @falou="prenderTelaDaVoz"
           @limite-de-anexos="avisarLimiteDeAnexos"
           @remover="store.removeArquivo"
         />
