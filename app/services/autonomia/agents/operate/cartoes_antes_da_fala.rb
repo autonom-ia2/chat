@@ -95,8 +95,9 @@ class Autonomia::Agents::Operate::CartoesAntesDaFala
     end
 
     # A nota privada (há responsável na conversa) não vai ao canal: conta como saída e não segura o texto. Só aqui: a
-    # `SaidaDaMensagem` segue igual para os outros usos.
+    # `SaidaDaMensagem` segue igual para os outros usos. A nota do PDF que saiu no WhatsApp do segurado (#4147) espera por ele lá.
     def estado_do_pdf(pdf)
+      pdf = DA_APOLICE.que_levou(pdf)
       pdf.private? ? :saiu : ::Autonomia::Agents::Operate::SaidaDaMensagem.estado(pdf)
     end
 
@@ -119,7 +120,7 @@ class Autonomia::Agents::Operate::CartoesAntesDaFala
     def degradada(conversation, cartoes, agent_id:, msg:, motivo:)
       ::Autonomia::Agents::Operate::TelemetriaDoTurno.registrar(:fala_degradada, conversation_id: conversation.id, agent: agent_id,
                                                                                  msg: msg, motivo: motivo)
-      recusados = motivo == :anterior_falhou ? cartoes.select { |cartao| mensagem(conversation, cartao['token'])&.failed? } : []
+      recusados = motivo == :anterior_falhou ? cartoes.select { |cartao| DA_APOLICE.que_levou(mensagem(conversation, cartao['token']))&.failed? } : []
       recusados.each { |cartao| mandar_depois(conversation, cartao, agent_id: agent_id, msg: msg) }
       nil
     end
@@ -141,7 +142,7 @@ class Autonomia::Agents::Operate::CartoesAntesDaFala
 
     # Não foi postado, ou o canal o recusou.
     def faltou?(conversation, token)
-      pdf = mensagem(conversation, token)
+      pdf = DA_APOLICE.que_levou(mensagem(conversation, token))
       pdf.nil? || pdf.failed?
     end
 

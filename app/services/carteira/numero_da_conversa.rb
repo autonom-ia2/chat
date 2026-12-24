@@ -15,7 +15,9 @@ class Carteira::NumeroDaConversa
   PRAZO = { timeout: 5, max_retries: 0 }.freeze
   # Em `additional_attributes` da ficha: quando ela passou para outro WhatsApp (época, em segundos).
   TROCOU_EM = 'carteira_whatsapp_trocou_em'.freeze
-  # O mesmo, para o e-mail da ficha (Carteira::CorteDoHistorico).
+  # Ao lado dele: os endereços de quem estava antes, que podem continuar guardados na ficha.
+  DE_ANTES = 'carteira_whatsapp_de_antes'.freeze
+  # A mesma época, para o e-mail da ficha (Carteira::CorteDoHistorico).
   EMAIL_TROCOU_EM = 'carteira_email_trocou_em'.freeze
 
   # telefone: só os dígitos, ou nil quando o WhatsApp esconde o número. chave: o que prende a confirmação ao número onde o vínculo não
@@ -66,42 +68,66 @@ class Carteira::NumeroDaConversa
     # No mesmo save da troca: a corretora mudou o telefone (Waha::TelefoneNovo tira o endereço) ou o e-mail, ou o conector gravou outro
     # endereço.
     def marcar_troca(contact)
-      novas = trocas([contact.custom_attributes_in_database, contact.email_in_database], [contact.custom_attributes, contact.email])
-      contact.additional_attributes = contact.additional_attributes.to_h.merge(novas) if novas.any?
+      atributos = contact.additional_attributes.to_h
+      novas = outro_whatsapp(atributos, contact).merge(outro_email(contact.email_in_database, contact.email))
+      contact.additional_attributes = atributos.merge(novas) if novas.any?
     end
 
     # O vínculo que passa para uma ficha com outro WhatsApp ou outro e-mail; a que não tem um deles fica com o que veio. Numa instrução só,
     # no banco: não é mudança da ficha, e a junção (ContactMergeAction) a relê, travada, antes de gravar.
     def marcar_mudanca_de_ficha(contact_inbox)
-      ficha = contact_inbox.contact
+      ficha = Contact.where(id: contact_inbox.contact_id)
       atributos, email = Contact.where(id: contact_inbox.contact_id_in_database).pick(:custom_attributes, :email)
-      agora = Waha::ContactChatId.todos(ficha&.custom_attributes).any? ? ficha.custom_attributes : atributos
-      novas = trocas([atributos, email], [agora, ficha&.email.presence || email])
+      novas = whatsapp_da_outra_ficha(atributos, contact_inbox.contact, ficha)
+              .merge(outro_email(email, contact_inbox.contact&.email.presence || email))
       return if novas.empty?
 
-      Contact.where(id: contact_inbox.contact_id).update_all( # rubocop:disable Rails/SkipsModelValidations
+      ficha.update_all( # rubocop:disable Rails/SkipsModelValidations
         ["additional_attributes = COALESCE(additional_attributes, '{}'::jsonb) || ?::jsonb", novas.to_json]
       )
     end
 
     # Os atributos a gravar, com a troca mais nova: quem leu a ficha antes dela gravaria sem a marca (TelefoneDeclarado.preservar).
     def manter_troca(atributos, guardados)
-      [TROCOU_EM, EMAIL_TROCOU_EM].reduce(atributos) do |mantidos, marca|
-        trocou = [atributos, guardados].filter_map { |dados| dados[marca] }.max_by(&:to_f)
-        trocou ? mantidos.merge(marca => trocou) : mantidos
+      [[TROCOU_EM, DE_ANTES], [EMAIL_TROCOU_EM]].reduce(atributos) do |mantidos, marcas|
+        ultima = [atributos, guardados].select { |dados| dados[marcas.first] }.max_by { |dados| dados[marcas.first].to_f }
+        ultima ? mantidos.merge(ultima.slice(*marcas)) : mantidos
       end
     end
 
     private
 
-    # { marca => agora } do que mudou entre um [custom_attributes, email] e outro. O mesmo WhatsApp que passa do número para o código dele
-    # (`@lid`), ou volta, já estava guardado: não é troca. Nem o e-mail que só mudou de maiúsculas.
-    def trocas((atributos, email), (atributos_novos, email_novo))
+    # O mesmo WhatsApp que passa do número para o código dele (`@lid`), ou volta, já estava guardado: não é troca. O endereço de quem
+    # estava antes também pode estar guardado (o conector grava só o que mudou, e a junção completa a ficha): voltar a ele é.
+    def outro_whatsapp(atributos, contact)
+      guardados = Waha::ContactChatId.todos(contact.custom_attributes_in_database)
+      agora = Waha::ContactChatId.todos(contact.custom_attributes).first
+      voltou = Array(atributos[DE_ANTES]).include?(agora)
+      return {} if !voltou && (guardados.empty? || guardados.include?(agora))
+
+      da_troca(atributos, (guardados if voltou || de_outro?(guardados, agora)), agora)
+    end
+
+    def whatsapp_da_outra_ficha(atributos, contact, ficha)
       antes = Waha::ContactChatId.todos(atributos)
-      marcas = []
-      marcas << TROCOU_EM if antes.any? && antes.exclude?(Waha::ContactChatId.todos(atributos_novos).first)
-      marcas << EMAIL_TROCOU_EM if email.present? && !email.casecmp?(email_novo.to_s)
-      marcas.index_with(Time.current.to_f)
+      agora = Waha::ContactChatId.todos(contact&.custom_attributes).first
+      return {} if antes.empty? || agora.nil? || antes.include?(agora)
+
+      da_troca(ficha.pick(:additional_attributes).to_h, antes, agora)
+    end
+
+    # Só mudar de maiúsculas não é troca.
+    def outro_email(antes, agora)
+      antes.blank? || antes.casecmp?(agora.to_s) ? {} : { EMAIL_TROCOU_EM => Time.current.to_f }
+    end
+
+    def da_troca(atributos, de_antes, agora)
+      { TROCOU_EM => Time.current.to_f, DE_ANTES => (Array(atributos[DE_ANTES]) | Array(de_antes)) - [agora] }
+    end
+
+    # Dois números, ou dois códigos: são duas pessoas. Um número e um código que ainda não estava guardado podem ser a mesma.
+    def de_outro?(guardados, agora)
+      agora.nil? || guardados.any? { |endereco| endereco != agora && endereco.end_with?(LID) == agora.end_with?(LID) }
     end
 
     def oficial?(conversation) = Autonomia::Agents::Operate::RitmoDoCanal.whatsapp_oficial?(conversation)

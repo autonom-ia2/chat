@@ -7,9 +7,15 @@ RSpec.describe Autonomia::Agents::Operate::Responder, :aggregate_failures, :um_t
 
   let(:humanizado) { 'false' }
   let(:inbox) { create(:channel_api, account: account, additional_attributes: { 'provider' => 'waha', 'session' => 'corretora' }).inbox }
-  let(:contact) { create(:contact, account: account, custom_attributes: { 'waha_whatsapp_chat_id' => '5511900000031@c.us' }) }
+  let(:do_numero) { '5511900000031@c.us' }
+  let(:codigo) { '700000000001@lid' }
+  let(:contact) do
+    create(:contact, account: account, custom_attributes: { 'waha_whatsapp_chat_id' => do_numero, 'waha_whatsapp_jid' => do_numero,
+                                                            'waha_whatsapp_lid' => codigo })
+  end
   let(:destino) { Autonomia::Agents::Operate::DestinoDoSeguro }
   let(:mudou) { have_attributes(status: :silenced, error: 'destino_mudou') }
+  let(:perguntas) { [] }
   let(:do_seguro) { 'Seu seguro vale até 10 de março.' }
 
   around do |example|
@@ -23,12 +29,16 @@ RSpec.describe Autonomia::Agents::Operate::Responder, :aggregate_failures, :um_t
 
   after { Redis::Alfred.scan_each(match: 'autonomia:destino_do_seguro:*') { |chave| Redis::Alfred.delete(chave) } }
 
-  # consulta: o turno consultou os seguros, que é quando a marca é guardada. durante: o que acontece enquanto a IA escreve.
+  # consulta: o turno mostrou os seguros, e guardou para onde e quando. durante: o que acontece enquanto a IA escreve.
   def ia_escreve!(consulta: true, durante: nil)
-    allow(Autonomia::Agents::Answerer).to receive(:new) do |delivery:, **|
+    allow(Autonomia::Agents::Answerer).to receive(:new) do |delivery:, query:, **|
+      perguntas << query
       resposta = instance_double(Autonomia::Agents::Answerer)
       allow(resposta).to receive(:answer) do
-        delivery.seguro_para! if consulta
+        if consulta
+          delivery.seguro_para!
+          Carteira::Confirmacao.mostrou?(conversation.contact_inbox, account)
+        end
         durante&.call
         Autonomia::Agents::AnswerResult.new(reply: do_seguro, confidence: 0.9, handoff: { should: false, reason: nil }, used_knowledge: [],
                                             answered_from_knowledge: false)
@@ -41,23 +51,37 @@ RSpec.describe Autonomia::Agents::Operate::Responder, :aggregate_failures, :um_t
     Contact.find(contact.id).update!(custom_attributes: { 'waha_whatsapp_chat_id' => "55119000000#{final}@c.us" })
   end
 
+  # O mesmo WhatsApp, que passa a ser chamado pelo código.
+  def pelo_codigo! = Waha::ContactChatId.store!(Contact.find(contact.id), codigo)
+
   def turno! = gatilho(cliente_escreve('Até quando vale meu seguro?'))
   def com_a_equipe = be_bot_handoff_waiting
 
-  it 'mudou uma vez: a resposta escrita para o número de antes não sai, e o turno refeito responde' do
+  it 'o mesmo WhatsApp mudou de endereço: o turno é refeito com a mesma pergunta, e responde' do
     trocas = 0
-    ia_escreve!(durante: -> { outro_whatsapp! if (trocas += 1) == 1 })
+    ia_escreve!(durante: -> { pelo_codigo! if (trocas += 1) == 1 })
     turno!
     rodar_turno!
 
     expect(trocas).to eq(2)
+    expect(perguntas).to all(include('Até quando vale meu seguro?'))
     expect(respostas.sole.content).to eq(do_seguro)
     expect(conversation.reload).not_to com_a_equipe
   end
 
+  it 'passou a outro número: quem perguntou não é quem lê, nada sai, e a equipe assume' do
+    ia_escreve!(durante: -> { outro_whatsapp! })
+    turno!
+    rodar_turno!
+
+    expect(perguntas.size).to eq(1)
+    expect(respostas).to be_empty
+    expect(conversation.reload).to com_a_equipe
+  end
+
   it 'mudou de novo no turno refeito: nada sai, e a equipe assume' do
     trocas = 0
-    ia_escreve!(durante: -> { outro_whatsapp!((90 + (trocas += 1)).to_s) })
+    ia_escreve!(durante: -> { (trocas += 1) == 1 ? pelo_codigo! : outro_whatsapp! })
     turno!
     rodar_turno!
 

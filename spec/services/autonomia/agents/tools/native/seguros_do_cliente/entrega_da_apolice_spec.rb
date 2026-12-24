@@ -143,8 +143,37 @@ RSpec.describe Autonomia::Agents::Tools::Native::SegurosDoCliente::EntregaDaApol
         expect(no_whatsapp_dele.sole.attachments.sole.file.blob).to eq(apolice.pdf.blob)
         expect(enviados.sole).to have_attributes(private: true, content: I18n.t('carteira.agente.pdf_no_whatsapp', locale: account.locale))
         expect(enviados.sole.attachments).to be_empty
-        expect(Autonomia::Agents::Operate::CartoesAntesDaFala.saida(conversa, [{ 'token' => 'turno-1' }])).to eq(:pode)
         expect(motivo).to eq('ja_saiu')
+      end
+
+      it 'a resposta espera o PDF chegar ao WhatsApp, e o que o WhatsApp recusou vira uma volta do agente' do
+        antes = Autonomia::Agents::Operate::CartoesAntesDaFala
+        cartao = described_class.cartao(apolice).merge('token' => 'turno-1')
+        escreveu_no_whatsapp!
+        confirmou!
+        postar(cartao, 'turno-1')
+        expect(antes.saida(conversa, [cartao])).to eq(:esperar)
+
+        no_whatsapp_dele.sole.update!(source_id: 'wamid.1')
+        expect(antes.saida(conversa, [cartao])).to eq(:pode)
+
+        no_whatsapp_dele.sole.update!(status: :failed)
+        expect(antes.saida(conversa, [cartao])).to eq(:anterior_falhou)
+        expect(antes).to be_faltou(conversa, 'turno-1')
+        expect { antes.esperar_no_turno(conversa, [cartao], agent_id: 1, msg: 1) }
+          .to have_enqueued_job(Autonomia::Agents::Operate::CoberturaLidaJob).with(conversa.id, include('apolice' => apolice.id)).once
+      end
+
+      it 'acha a conversa do WhatsApp mesmo com muitas outras mais novas em canais sem número' do
+        escreveu_no_whatsapp!
+        confirmou!
+        travel 1.minute
+        site = create(:channel_widget, account: account).inbox
+        vinculo = create(:contact_inbox, contact: contato, inbox: site)
+        create_list(:conversation, described_class::CONVERSAS_DELE, account: account, inbox: site, contact: contato, contact_inbox: vinculo,
+                                                                    assignee: nil)
+
+        expect(described_class.onde(apolice, conversa)).to eq(no_whatsapp)
       end
 
       it 'não sai de quem não confirmou, de quem confirmou outro CPF, nem para um WhatsApp que não é o do segurado' do

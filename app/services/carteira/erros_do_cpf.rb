@@ -6,7 +6,8 @@
 # com a chave da instalação, de que não se volta ao CPF.
 class Carteira::ErrosDoCpf
   MAXIMO = 5
-  PRAZO = 1.day
+  # O mesmo do número: conta do último erro, e tentar durante a espera não a estica.
+  PRAZO = Carteira::ClienteDoNumero::ESPERA_DOS_ERROS
 
   # conta: false no WhatsApp, em que nada aqui vale.
   def initialize(account, conta:)
@@ -28,7 +29,7 @@ class Carteira::ErrosDoCpf
     chave = chave(documento)
     Redis::Alfred.with do |redis|
       total = redis.incr(chave)
-      redis.expire(chave, PRAZO.to_i) if redis.ttl(chave).negative? # o prazo conta da primeira
+      redis.expire(chave, PRAZO.to_i) if total <= MAXIMO || redis.ttl(chave).negative?
       total <= MAXIMO
     end
   end

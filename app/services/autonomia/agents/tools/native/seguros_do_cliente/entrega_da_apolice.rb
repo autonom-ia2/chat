@@ -19,10 +19,14 @@ class Autonomia::Agents::Tools::Native::SegurosDoCliente::EntregaDaApolice
   TIPO_DO_CARTAO = 'apolice_do_cliente'.freeze
   CHAVE = 'autonomia_apolice_do_cliente'.freeze
   CHAVE_DO_BLOB = 'autonomia_apolice_do_cliente_blob'.freeze
+  # Na nota da equipe: a mensagem com o PDF, que saiu na conversa do WhatsApp.
+  CHAVE_NO_WHATSAPP = 'autonomia_apolice_no_whatsapp'.freeze
   POSICAO = 'antes'.freeze
   HA_POUCO = 10.minutes
   # Quantas conversas do segurado olhar, da mais recente para trás.
   CONVERSAS_DELE = 10
+  # O oficial, e o por QR Code, que é um canal de API.
+  DE_WHATSAPP = %w[Channel::Whatsapp Channel::Api].freeze
   DE_NOVO = 'de_novo'.freeze
   SEPARADOR = ':'.freeze
   # O PDF foi trocado entre a conferência e o envio.
@@ -56,6 +60,7 @@ class Autonomia::Agents::Tools::Native::SegurosDoCliente::EntregaDaApolice
       return if apolice.contact_id.nil?
 
       dele = Conversation.where(account_id: conversation.account_id, contact_id: apolice.contact_id, assignee_id: nil)
+                         .joins(:inbox).where(inboxes: { channel_type: DE_WHATSAPP })
       dele.order(last_activity_at: :desc).limit(CONVERSAS_DELE).find do |outra|
         vai_nesta_conversa?(outra) && outra.can_reply_automatically? && dele?(apolice, outra)
       end
@@ -82,6 +87,12 @@ class Autonomia::Agents::Tools::Native::SegurosDoCliente::EntregaDaApolice
     def enviada_ha_pouco?(conversation, apolice)
       destino = onde(apolice, conversation)
       destino.present? && enviadas(destino, apolice, HA_POUCO.ago).any?
+    end
+
+    # mensagem: a do cartão nesta conversa. -> a que levou o PDF: a própria, ou a do WhatsApp que a nota aponta.
+    def que_levou(mensagem)
+      id = mensagem&.content_attributes.to_h[CHAVE_NO_WHATSAPP]
+      id ? Message.find_by(id: id, account_id: mensagem.account_id) || mensagem : mensagem
     end
 
     # Por escrito, no meio de uma ligação (Voz::CartoesNaLigacao).
@@ -135,7 +146,7 @@ class Autonomia::Agents::Tools::Native::SegurosDoCliente::EntregaDaApolice
 
   # -> a mensagem com o PDF. Erro sobe para quem chama, que registra e deixa a resposta seguir. A conferência e o arquivo são do mesmo
   # seguro carregado: o PDF que a corretora trocou neste meio-tempo não foi lido, e não sai. O que sai no WhatsApp do segurado deixa nesta
-  # conversa uma nota com o token do cartão: é ela que diz que ele já saiu.
+  # conversa uma nota com o token do cartão, que aponta a mensagem de lá: é por ela que se sabe se ele chegou (`que_levou`).
   def postar!
     raise PdfMudou unless Carteira::Coberturas.pdf_reconhecido?(@apolice)
 
@@ -144,8 +155,8 @@ class Autonomia::Agents::Tools::Native::SegurosDoCliente::EntregaDaApolice
     raise SemWhatsapp if destino.nil?
     return postar_o_pdf(destino, @atributos, privada: com_pessoa) if destino == @conversation
 
-    postar_o_pdf(destino, @atributos.except(Autonomia::Agents::Operate::CartoesDoTurno::TOKEN), privada: false)
-    postar_em(@conversation, @atributos, privada: true, content: nota)
+    enviada = postar_o_pdf(destino, @atributos.except(Autonomia::Agents::Operate::CartoesDoTurno::TOKEN), privada: false)
+    postar_em(@conversation, @atributos.merge(CHAVE_NO_WHATSAPP => enviada.id), privada: true, content: nota)
   end
 
   private

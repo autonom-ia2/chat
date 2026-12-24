@@ -127,9 +127,15 @@ RSpec.describe Crm::Ai::ContextBuilder, :aggregate_failures do
       runner.send(:composicao_gravada)
     end
 
+    def compor!(runner)
+      runner.instance_variable_set(:@send_mode, :free_form)
+      runner.instance_variable_set(:@candidates, [])
+      runner.send(:compose)
+    end
+
     def compor_as_duas!
-      Crm::FollowUps::AutoFollowupRunner.new(follow_up: follow_up('ai_followup')).send(:compose)
-      Crm::FollowUps::CallbackRunner.new(follow_up: follow_up('ai_callback')).send(:compose)
+      compor!(Crm::FollowUps::AutoFollowupRunner.new(follow_up: follow_up('ai_followup')))
+      compor!(Crm::FollowUps::CallbackRunner.new(follow_up: follow_up('ai_callback')))
     end
 
     # Só o agente do seguro grava a consulta: nas outras contas ela nunca existe.
@@ -169,12 +175,15 @@ RSpec.describe Crm::Ai::ContextBuilder, :aggregate_failures do
       expect { resultado = Crm::FollowUps::CallbackRunner.new(follow_up: retorno).perform }.not_to change(Message, :count)
       expect(resultado).to have_attributes(status: :failed, error: 'mudou_de_numero')
       expect(retorno.reload.metadata).not_to have_key('callback_retries')
+
+      compor!(Crm::FollowUps::CallbackRunner.new(follow_up: retorno))
+      expect(contextos.map { |contexto| textos(contexto) }).to eq([['de antes', 'quero saber do meu seguro'], []])
     end
 
     it 'a retomada também percebe a troca no meio' do
       consultou!
       runner = Crm::FollowUps::AutoFollowupRunner.new(follow_up: follow_up('ai_followup'))
-      runner.send(:compose)
+      compor!(runner)
       expect(runner.send(:mudou_de_numero_no_meio?)).to be(false)
 
       trocou_de_numero!
@@ -186,7 +195,7 @@ RSpec.describe Crm::Ai::ContextBuilder, :aggregate_failures do
       trocou_de_numero!
       runner = Crm::FollowUps::AutoFollowupRunner.new(follow_up: follow_up('ai_followup'))
       allow(runner).to receive(:reminder_mode?).and_return(true)
-      runner.send(:compose)
+      compor!(runner)
 
       expect(contextos.map { |contexto| [contexto[:summary], textos(contexto)] }).to eq([['resumo da conversa inteira', ['de antes']]])
     end

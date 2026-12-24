@@ -44,13 +44,14 @@ RSpec.describe Autonomia::Agents::OpcaoDoSeguro, :aggregate_failures do
 
   it 'os canais sem número também servem: Instagram, Messenger, site e e-mail' do
     dele = create(:channel_instagram, account: account).inbox
-    outros = [create(:channel_widget, account: account), create(:channel_email, account: account)].map(&:inbox)
+    outros = [create(:channel_widget, account: account), create(:channel_email, account: account)].map(&:inbox) <<
+             create(:inbox, account: account, channel: create(:channel_instagram_fb_page, account: account))
     create(:channel_telegram, account: account)
     por_na(dele)
 
     opcao = described_class.para(agent.reload)
     expect(opcao['canais'].pluck('id')).to match_array([dele, *outros].map(&:id))
-    expect(opcao['canais'].pluck('canal')).to match_array(%w[instagram site email])
+    expect(opcao['canais'].pluck('canal')).to match_array(%w[instagram site email messenger])
     expect(opcao['atende_em'].pluck('id')).to eq([dele.id])
   end
 

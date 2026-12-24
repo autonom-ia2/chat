@@ -6,7 +6,8 @@
 # - Mesma `idempotency_key` já gravada: nada (o retry do Sidekiq é no-op).
 # - Decisão (`tipo: decisao`): acumula; a mesma decisão (mesmo valor) vigente no card não se repete.
 # - Sem vigente: nasce vigente.
-# - Mesmo valor do vigente: nada; vindo de fonte mais forte, nova versão (a pessoa confirmando o que o cliente disse).
+# - Mesmo valor do vigente: nada; vindo de fonte mais forte, nova versão (a pessoa confirmando o que o cliente disse). Se o vigente é de
+#   antes da troca de número da ficha (#4161, Leitor::DepoisDaTroca), nova versão com a prova de agora, e a fonte mais forte das duas.
 # - Vigente travado (a pessoa corrigiu) e quem grava não é pessoa: vira SUGESTÃO, que a tela mostra como "a IA acha que
 #   mudou". A IA nunca grava por cima da pessoa.
 # - `base_versao` diferente da versão vigente (alguém mudou o fato entre a leitura e a escrita): sugestão visível.
@@ -54,6 +55,7 @@ module Crm::Memoria::Gravador
 
     acao = acao(novo, vigente)
     return if acao == :nada
+    return renovar!(novo, vigente) if acao == :renovar
     return criar_aberta!(novo.merge(situacao: acao.to_s, divergente_de_id: vigente.id)) if %i[sugestao divergente].include?(acao)
 
     nova_versao!(novo, vigente)
@@ -61,10 +63,19 @@ module Crm::Memoria::Gravador
 
   def acao(novo, vigente)
     forca = Crm::MemoriaFato.forca(novo[:fonte])
-    return(forca > vigente.forca ? :versao : :nada) if mesmo_valor?(novo, vigente)
+    return :versao if forca > vigente.forca && mesmo_valor?(novo, vigente)
+    return(renovar?(novo, vigente) ? :renovar : :nada) if mesmo_valor?(novo, vigente)
     return :sugestao if bloqueado?(novo, vigente)
 
     forca < vigente.forca ? :divergente : :versao
+  end
+
+  def renovar?(novo, fato) = Crm::Memoria::Leitor::DepoisDaTroca.renovar?(fato, novo[:prova_message_ids])
+
+  def renovar!(novo, fato)
+    mais_forte = fato.forca > Crm::MemoriaFato.forca(novo[:fonte])
+    novo = novo.merge(fato.attributes.symbolize_keys.slice(:fonte, :status, :travado, :travado_por_user_id)) if mais_forte
+    nova_versao!(novo, fato)
   end
 
   # Travado pela pessoa (e quem grava não é pessoa), ou mudou desde a versão que quem grava viu.
@@ -79,7 +90,9 @@ module Crm::Memoria::Gravador
 
   def gravar_decisao!(novo)
     repetida = escopo_de(novo).vigentes.where(tipo: 'decisao', chave: novo[:chave]).find { |fato| mesmo_valor?(novo, fato) }
-    repetida ? nil : criar!(novo.merge(situacao: 'vigente'))
+    return criar!(novo.merge(situacao: 'vigente')) if repetida.nil?
+
+    renovar!(novo, repetida) if renovar?(novo, repetida)
   end
 
   # Sugestão e divergente não se repetem: a mesma (escopo, chave, item, valor) ainda aberta não ganha outra linha a cada

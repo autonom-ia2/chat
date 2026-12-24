@@ -148,6 +148,17 @@ RSpec.describe Carteira::PessoaDoCanal, :aggregate_failures do
       expect(copia_de(no_site(contato))).to be_nil
     end
 
+    it 'não vai para o e-mail que entrou na ficha depois de o seguro ser mostrado; a conversa nova que ele confirmar, sim' do
+      dele = no_site(contato)
+      copia_de(dele)
+      travel(1.minute) { contato.reload.update!(email: 'novo@exemplo.com') }
+
+      travel(2.minutes) do
+        expect(Carteira::CopiaPorEmail.pode?(dele.reload)).to be(false)
+        expect(copia_de(conversa(dele.inbox, contato, dele.contact_inbox)).to).to eq(['novo@exemplo.com'])
+      end
+    end
+
     it 'sai como sempre quando ninguém confirmou nada, e na conversa que a pessoa abre depois de confirmar em outra' do
       primeira = no_site(create(:contact, account: account, email: 'outro@exemplo.com'))
       expect(Carteira::CopiaPorEmail.pode?(primeira)).to be(true)
@@ -219,6 +230,21 @@ RSpec.describe Carteira::PessoaDoCanal, :aggregate_failures do
       disse(outra, "Meu CPF é #{cpf}")
       expect(situacao(outra, placa: 'ABC1D23')).to eq('nao_bateu')
       expect(situacao(outra, **certo)).to eq('nao_bateu')
+    end
+
+    it 'valem por uma hora desde o último, e tentar durante a espera não a estica' do
+      erros = Carteira::ErrosDoCpf.new(account, conta: true)
+      chave = erros.send(:chave, cpf)
+      5.times { expect(erros.tentar?(cpf)).to be(true) }
+      expect(Redis::Alfred.ttl(chave)).to be_between(1, 1.hour.to_i)
+
+      Redis::Alfred.with { |redis| redis.expire(chave, 60) }
+      expect(erros.tentar?(cpf)).to be(false)
+      expect(erros.livres([cpf])).to be_empty
+      expect(Redis::Alfred.ttl(chave)).to be <= 60
+
+      Redis::Alfred.delete(chave)
+      expect(erros.livres([cpf])).to eq([cpf])
     end
 
     it 'quem já foi reconhecido segue sendo atendido, e o que bate não gasta tentativa' do

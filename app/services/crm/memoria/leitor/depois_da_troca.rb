@@ -4,7 +4,7 @@
 module Crm::Memoria::Leitor::DepoisDaTroca
   module_function
 
-  # fatos: relation. -> relation.
+  # fatos: relation. -> relation, só com os que foram conferidos aqui: o que for gravado neste meio-tempo fica para a próxima leitura.
   def dos(fatos, conversation)
     corte = Carteira::CorteDoHistorico.ultimo(conversation)
     return fatos if corte.nil?
@@ -12,7 +12,16 @@ module Crm::Memoria::Leitor::DepoisDaTroca
     lidos = fatos.to_a
     com_apoio, sem_apoio = lidos.partition { |fato| fato.prova_message_ids.any? }
     fora = de_mensagem_antiga(com_apoio, conversation) + de_card_antigo(lidos, corte) + sem_apoio.select { |fato| fato.registrado_em < corte }
-    fatos.where.not(id: fora.map(&:id))
+    fatos.where(id: (lidos - fora).map(&:id))
+  end
+
+  # O dado que a IA deixou de ler, dito de novo depois da troca com o mesmo valor: o Gravador guarda uma versão com a prova de agora.
+  def renovar?(fato, prova_message_ids)
+    provas = Message.where(account_id: fato.account_id, id: prova_message_ids)
+    conversa = provas.order(:id).last&.conversation
+    return false if conversa.nil? || dos(Crm::MemoriaFato.where(id: fato.id), conversa).exists?
+
+    Carteira::CorteDoHistorico.na_ficha(provas, conversa).exists?
   end
 
   def de_mensagem_antiga(fatos, conversation)
