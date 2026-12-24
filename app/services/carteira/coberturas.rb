@@ -24,6 +24,14 @@ module Carteira::Coberturas
   PARCELA = 'parcela'.freeze
   PDF = 'pdf'.freeze
   ASSUNTOS = [COBERTURA, PARCELA, PDF].freeze
+  # Por que o PDF não vai para o cliente (`motivo_do_pdf`): não há; ainda não foi lido; está diferente do cadastro; a leitura não
+  # garante que é só dele; o mesmo arquivo está no seguro de outra pessoa.
+  SEM_PDF = 'sem_pdf'.freeze
+  PDF_NAO_LIDO = 'pdf_nao_lido'.freeze
+  PDF_DIFERENTE = 'pdf_diferente'.freeze
+  PDF_NAO_CONFIRMADO = 'pdf_nao_confirmado'.freeze
+  PDF_DE_OUTRA_PESSOA = 'pdf_de_outra_pessoa'.freeze
+  MOTIVOS_DO_PDF = [SEM_PDF, PDF_NAO_LIDO, PDF_DIFERENTE, PDF_NAO_CONFIRMADO, PDF_DE_OUTRA_PESSOA].freeze
   # A leitura que não terminou neste prazo se perdeu (ou a IA estava fora do ar) e pode ser pedida de novo. Depois de
   # INSISTE falhas que podem ter sido cobradas, só de mês em mês. A conta sem crédito e a IA fora do ar não contam: quando
   # voltam, os PDFs que ficaram para trás são lidos no dia seguinte.
@@ -87,9 +95,17 @@ module Carteira::Coberturas
   # O PDF guardado pode ir para o cliente: a leitura confirmou que é deste seguro e que não traz a apólice de mais ninguém (`so_dele`,
   # em Carteira::Coberturas::Ler). O arquivo único com a apólice de várias pessoas levaria os dados de uma para a outra, e na dúvida
   # quem manda é a equipe.
-  def pdf_reconhecido?(apolice)
+  def pdf_reconhecido?(apolice) = motivo_do_pdf(apolice).nil?
+
+  # Por que ele não vai, para a equipe resolver: um de MOTIVOS_DO_PDF. nil: pode ir.
+  def motivo_do_pdf(apolice)
+    return SEM_PDF unless apolice.pdf.attached?
+
     lidas = de(apolice).to_h
-    lidas['so_dele'] == true && !lidas.key?('diferente') && !tambem_de_outra_pessoa?(apolice)
+    return PDF_DIFERENTE if lidas.key?('diferente')
+    return (lidas.key?('pagamento') ? PDF_NAO_CONFIRMADO : PDF_NAO_LIDO) unless lidas['so_dele'] == true
+
+    PDF_DE_OUTRA_PESSOA if tambem_de_outra_pessoa?(apolice)
   end
 
   # O mesmo arquivo está guardado no seguro de outro CPF ou CNPJ desta conta.

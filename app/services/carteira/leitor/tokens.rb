@@ -27,10 +27,9 @@ class Carteira::Leitor::Tokens
   SEPARADORES = %w[. - /].freeze
   CASAS_DOS_CENTAVOS = 2
   CENTAVOS_POR_REAL = 100
-  # Os pedaços do CPF e do CNPJ antes dos dois dígitos do fim: o texto do PDF pode vir com espaço em qualquer um dos cortes
-  # ("529 982 247 25", "529 982247-25", "11 222 333 0001 81").
-  CORPOS_DE_DOCUMENTO = [[3, 3, 3], [2, 3, 3, 4]].freeze
-  DIGITOS_DO_FIM = 2
+  # Os pedaços do CPF e do CNPJ: o texto do PDF pode vir com espaço em qualquer um dos cortes ("529 982 247 25", "529 98224725",
+  # "11 222 333 0001 81").
+  PEDACOS_DE_DOCUMENTO = [[3, 3, 3, 2], [2, 3, 3, 4, 2]].freeze
   # 12/11/2026, 12/11/26 ou 2026-11-12.
   TAMANHOS_DA_DATA = [[2, 2, 4], [2, 2, 2], [4, 2, 2]].freeze
 
@@ -85,8 +84,7 @@ class Carteira::Leitor::Tokens
 
   # Os dígitos dos blocos de número seguidos que, juntos, têm os pedaços de um CPF ou de um CNPJ.
   def documentos_em_pedacos
-    maximo = CORPOS_DE_DOCUMENTO.map(&:size).max + 1
-    seguidos = (2..maximo).flat_map { |quantos| pedacos_dos_blocos.each_cons(quantos).map(&:flatten) }
+    seguidos = (2..PEDACOS_DE_DOCUMENTO.map(&:size).max).flat_map { |quantos| pedacos_dos_blocos.each_cons(quantos).map(&:flatten) }
     seguidos.select { |juntos| pedacos_de_documento?(juntos.map(&:length)) }.map(&:join)
   end
 
@@ -120,11 +118,10 @@ class Carteira::Leitor::Tokens
 
   private
 
-  # Todo corte cai num corte do CPF ou do CNPJ, e os dois dígitos do fim vêm separados.
+  # Todo corte cai num corte do CPF ou do CNPJ.
   def pedacos_de_documento?(tamanhos)
-    *corpo, fim = tamanhos
-    fim == DIGITOS_DO_FIM && corpo.none?(&:zero?) && CORPOS_DE_DOCUMENTO.any? do |inteiro|
-      corpo.sum == inteiro.sum && (cortes(corpo) - cortes(inteiro)).empty?
+    tamanhos.none?(&:zero?) && PEDACOS_DE_DOCUMENTO.any? do |inteiro|
+      tamanhos.sum == inteiro.sum && (cortes(tamanhos) - cortes(inteiro)).empty?
     end
   end
 
