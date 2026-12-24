@@ -272,6 +272,7 @@
       "PAUSE": "Pause",
       "PAUSED": "Stopped at {feitos} of {total}.",
       "RESUME": "Continue",
+      "RESUME_OTHERS": "Continue with the others",
       "UNDOING": "Undoing… part {feitos} of {total}.",
       "CANCELED_BEFORE": "All right, I changed nothing.",
       "REPORT_TITLE": {

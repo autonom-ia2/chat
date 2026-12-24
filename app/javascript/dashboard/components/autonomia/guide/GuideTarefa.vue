@@ -394,7 +394,7 @@ onBeforeUnmount(() => {
       <p class="mb-0 text-xs font-medium text-n-slate-11">
         {{ tarefa.descricao }}
       </p>
-      <p class="mb-0 text-sm text-n-amber-11">
+      <p class="mb-0 text-sm text-n-slate-12">
         {{
           $t('AUTONOMIA_GUIDE.TASK.PAUSED', {
             feitos: processados,
@@ -405,11 +405,15 @@ onBeforeUnmount(() => {
       </p>
       <GuideAConferir v-if="aConferir" :linha="aConferir" />
       <div
-        class="flex flex-wrap items-center gap-2"
+        class="flex flex-wrap items-center gap-3"
         :class="{ 'mt-1': aConferir }"
       >
         <Button
-          :label="$t('AUTONOMIA_GUIDE.TASK.RESUME')"
+          :label="
+            aConferir
+              ? $t('AUTONOMIA_GUIDE.TASK.RESUME_OTHERS')
+              : $t('AUTONOMIA_GUIDE.TASK.RESUME')
+          "
           :is-loading="enviando === 'retomar'"
           icon="i-lucide-play"
           class="min-h-11"

@@ -224,7 +224,7 @@ en:
         motivo:
           pessoa: 'You paused it.'
           canario: 'I stopped after the first ones so you can check.'
-          falhas: 'More than 1 in 5 records did not get done in the last round, so I stopped.'
+          falhas: 'Several did not get done.'
           pendencia: 'Part of the last round cannot be undone, so I stopped.'
           mensagens: 'A message went out to a customer while I worked, so I stopped.'
           custo: 'The AI cost passed the limit set for this task.'

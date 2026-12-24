@@ -224,7 +224,7 @@ pt_BR:
         motivo:
           pessoa: 'Você pausou.'
           canario: 'Parei depois dos primeiros para você conferir.'
-          falhas: 'Mais de 1 em cada 5 registros não ficou pronto na última rodada, então parei.'
+          falhas: 'Vários não ficaram prontos.'
           pendencia: 'Parte da última rodada não tem como desfazer, então parei.'
           mensagens: 'Saiu mensagem para cliente enquanto eu trabalhava, então parei.'
           custo: 'O gasto com IA passou do limite desta tarefa.'

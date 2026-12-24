@@ -298,6 +298,9 @@ describe('GuideTarefa', () => {
       expect(wrapper.text()).toContain('Não deu para saber');
       expect(wrapper.text()).not.toContain('AUTONOMIA_GUIDE.DONE.STEP_FAILED');
       expect(wrapper.text()).not.toContain('Ver outra');
+      expect(
+        Boolean(botao(wrapper, 'AUTONOMIA_GUIDE.TASK.RESUME_OTHERS'))
+      ).toBe(status === 'pausada');
       await botao(wrapper, 'Ver o card de Rita').trigger('click');
       expect(levar).toHaveBeenCalledWith({
         rota: 'crm_kanban_index',

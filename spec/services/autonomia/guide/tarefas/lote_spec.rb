@@ -141,6 +141,18 @@ RSpec.describe Autonomia::Guide::Tarefas::Lote do
     expect(das_notas.motivo_pausa).to eq('falhas')
   end
 
+  it 'sem nada por fazer, o que ficou na dúvida vai para o relatório final, e não para uma pausa', :aggregate_failures do
+    allow_any_instance_of(Autonomia::Guide::Acoes).to receive(:executar) # rubocop:disable RSpec/AnyInstance
+      .and_return(Autonomia::Guide::Acoes::Resultado.new(ok: false, incerto: true, mensagem: 'Não consegui.'))
+    notas = receita_de_nomes('acao' => 'POST contacts/:contact_id/notes', 'caminho' => { 'contact_id' => { '$item' => 'id' } },
+                             'corpo' => { 'content' => 'Ligar' })
+    das_notas = comecar!(planejar!(conta, admin, notas))
+    das_notas.itens.where(posicao: 3..).delete_all
+    rodar_lote!(das_notas)
+
+    expect(das_notas.reload).to have_attributes(status: 'concluida', motivo_pausa: nil, falhas: 3)
+  end
+
   it 'o item que outro lote já pegou não é feito outra vez', :aggregate_failures do
     item = tarefa.itens.pendentes.first
     parado = Autonomia::Guide::TarefaItem.find(item.id)

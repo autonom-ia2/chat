@@ -120,10 +120,15 @@ class Autonomia::Guide::Tarefas::Lote
   def motivo_depois(execucao, inicio, contagem)
     return 'pendencia' if execucao.pendencias.any?
     return 'mensagens' if @tarefa.mensagem_saiu?(inicio, Time.current)
-    return 'falhas' if contagem.values_at(*Item::COM_PROBLEMA).sum > contagem.values.sum * MAX_FALHAS
+    return 'falhas' if muitas_falhas?(contagem)
     return 'custo' if @tarefa.custo > @tarefa.teto_custo
 
     'canario' if @tarefa.lotes == 1 && @tarefa.itens.pendentes.exists?
+  end
+
+  # Sem nada por fazer não há o que pausar: o relatório final já mostra o que não ficou pronto.
+  def muitas_falhas?(contagem)
+    contagem.values_at(*Item::COM_PROBLEMA).sum > contagem.values.sum * MAX_FALHAS && @tarefa.itens.pendentes.exists?
   end
 
   def pausar_ou_seguir(motivo)
