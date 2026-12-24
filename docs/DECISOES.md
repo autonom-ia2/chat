@@ -14,3 +14,4 @@ Uma linha por decisão, com a data. Quem revisa lê antes: ponto que contraria u
 - **23/12/2026, vender na conversa (#4010):** a dona é avisada nos três casos: alguém quer comprar, falta um preço, o Direct parou. Os três nascem ligados, e cada pessoa escolhe os seus.
 - **23/12/2026, vender na conversa (#4010):** a IA usa sempre a chave da própria conta, nunca a da plataforma.
 - **23/12/2026, vender na conversa (#4010):** nasce desligado em todas as contas. Ligar numa conta pede OK próprio.
+- **24/12/2026, liberar os comentários do Instagram (#4093):** pedir vem antes de entrar. Sem a permissão da Meta, a tela já traz o pedido pronto para a nossa equipe, que libera e avisa. Ela só manda entrar quando o login venceu ou depois de liberado, e a pessoa volta para onde estava.

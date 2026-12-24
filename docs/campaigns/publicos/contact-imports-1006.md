@@ -399,8 +399,8 @@ instalação da tabela "Quando vale" (`404` sem elas) e `ContactPolicy#import?` 
 marca: as da Automação, os Públicos, as da tela "Importar contatos" e as de outra conta respondem `404`. A resposta já
 vem no formato da tela.
 
-No Guia da Plataforma, toda escrita destas rotas (as nove de `Relacionamentos::Trazer::Trazer::SEM_DESFAZER_DO_GUIA`,
-somadas a `Autonomia::Guide::Acoes::SEM_DESFAZER`) pede confirmação da pessoa: o caderno do desfazer do Guia só
+No Guia da Plataforma, toda escrita destas rotas (na classe `confirma` de `lib/operator_guide/classes-das-acoes.yml`,
+que é a `Autonomia::Guide::Acoes::SEM_DESFAZER`) pede confirmação da pessoa: o caderno do desfazer do Guia só
 enxerga o que passa por callback de model, e a conferência grava com `update_all`, anexo e job.
 
 | Método | Caminho | Corpo | |

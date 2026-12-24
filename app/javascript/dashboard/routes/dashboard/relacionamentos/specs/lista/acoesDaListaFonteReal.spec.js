@@ -13,6 +13,7 @@ vi.mock('dashboard/api/relacionamentos', () => ({
   default: {
     funis: vi.fn(),
     criarCards: vi.fn(),
+    criarPublico: vi.fn(),
     aplicarEtiqueta: vi.fn(),
     tirarEtiqueta: vi.fn(),
     exportarPessoas: vi.fn(),
@@ -254,6 +255,24 @@ describe('cada escrita manda o corpo que o servidor espera', () => {
       pessoa_ids: [1, 2, 3],
       funil_id: 3,
       etapa_id: 4,
+    });
+  });
+
+  // #4144 — um Público só: vai todo mundo num pedido, mesmo acima da fatia.
+  it('criarPublico: todas as pessoas de uma vez, com o nome do grupo', async () => {
+    RelacionamentosAPI.criarPublico.mockResolvedValue({
+      data: { publico_id: 9, entraram: 1190, de_fora: 10 },
+    });
+    expect(
+      await real().criarPublico({
+        pessoas: pessoas(1200),
+        nome: 'Tem auto, não tem residencial',
+      })
+    ).toEqual({ publicoId: 9, deFora: 10 });
+    expect(RelacionamentosAPI.criarPublico).toHaveBeenCalledTimes(1);
+    expect(RelacionamentosAPI.criarPublico).toHaveBeenCalledWith({
+      pessoa_ids: pessoas(1200).map(({ id }) => id),
+      nome: 'Tem auto, não tem residencial',
     });
   });
 

@@ -243,12 +243,11 @@ class Api::V1::Accounts::SeusPostsCuidadoController < Api::V1::Accounts::SeusPos
   # (Painel#religar!). Devolve os cuidados mudados (com o status novo quando religados), para a Auditoria e o feed.
   def mudar_status!(status)
     Crm::MetaAdsCommentCare.transaction do
-      mudados = cuidados_do_perfil.where.not(status: status).includes(:account).lock.to_a
-      mudados = mudados.select { |care| care.tap { |novo| novo.status = status }.valid? } if status == 'on'
-      agora = Time.current
-      religados = status == 'on' ? { started_at: agora, read_old_at: nil } : {}
-      Crm::MetaAdsCommentCare.where(id: mudados.map(&:id)).update_all(status: status, updated_at: agora, **religados) # rubocop:disable Rails/SkipsModelValidations
-      mudados
+      mudados = cuidados_do_perfil.where.not(status: status).includes(:account).lock.to_a.each { |care| care.status = status }
+      mudados = mudados.select(&:valid?) if status == 'on'
+      religados = status == 'on' ? { started_at: Time.current, read_old_at: nil } : {}
+      # Pelo model, e não por SQL: é assim que o Desfazer do Guia vê a mudança (#4085).
+      mudados.each { |care| care.tap { |novo| novo.assign_attributes(religados) }.save!(validate: false) }
     end
   end
 

@@ -4,6 +4,8 @@ import { useI18n } from 'vue-i18n';
 import { useAlert } from 'dashboard/composables';
 import Dialog from 'dashboard/components-next/dialog/Dialog.vue';
 import Spinner from 'dashboard/components-next/spinner/Spinner.vue';
+import FaltaLiberarInstagram from '../../comentariosIa/FaltaLiberarInstagram.vue';
+import { useVoltaDoInstagram } from '../../comentariosIa/useVoltaDoInstagram';
 import MetaAdsCommentRow from './MetaAdsCommentRow.vue';
 
 // Anúncios da Meta: os comentários do anúncio, uma aba por lugar onde ele aparece (Instagram #2196, Facebook #2197).
@@ -18,11 +20,12 @@ import MetaAdsCommentRow from './MetaAdsCommentRow.vue';
 // Uma aba pode trazer uma linha fixa no topo (`<ABA>.NOTE`): no Facebook, que a resposta é só pública.
 //
 // Ver é `meta_ads_view`; responder, ocultar, apagar e responder no privado só com `canManage` (`meta_ads_manage`).
-// Aba que não pode ser lida (`needs_login`, `not_connected`, `no_inbox`, `not_inbox_member`) mostra um cartão com o
-// motivo. Ler e agir pedem ver a caixa da rede (Instagram #2358, Facebook #2359): fora dela, `not_inbox_member`. O
+// Conectada mas sem ler os comentários, a aba do Instagram traz `avisoDeLiberar(leitura, adId)` e mostra o aviso de liberar
+// (#4093). Nos outros casos, a aba que não pode ser lida (`needs_login`, `not_connected`, `no_inbox`, `not_inbox_member`)
+// mostra um cartão com o motivo. Ler e agir pedem ver a caixa da rede (Instagram #2358, Facebook #2359): fora dela, `not_inbox_member`. O
 // botão do cartão é de quem pode resolver: entrar de novo, `canManage`; conectar a caixa que falta (`no_inbox`,
 // #2359), `canCreateInbox` (`inbox_manage`). A aba pode afinar quem entra com `podeEntrar(status)` (no Instagram,
-// conectar pede inbox_manage e entrar de novo pede também integration_manage, #2358). Os demais leem a quem pedir
+// conectar pede inbox_manage, #2358). Os demais leem a quem pedir
 // (`<STATUS>_ASK`). Sem `<STATUS>_BUTTON` (fora da caixa), não há botão.
 // Apagar some com o comentário de vez: pede confirmação citando o texto. Depois de cada ação a aba é lida de novo.
 const props = defineProps({
@@ -72,6 +75,11 @@ const BLOCKED = [
   'not_inbox_member',
 ];
 const blocked = computed(() => BLOCKED.includes(status.value));
+const avisoDeLiberar = computed(
+  () =>
+    current.value?.adaptador.avisoDeLiberar?.(result.value, props.adId) || null
+);
+const { conexao } = useVoltaDoInstagram(() => props.adId);
 const statusKey = computed(
   () => `${KEY}.${current.value?.key}.${status.value.toUpperCase()}`
 );
@@ -177,6 +185,7 @@ const read = async (aba, { keep = false } = {}) => {
 
 // O carregamento que ficou para trás não encerra o mais novo: a tela diria que não há comentários antes de ler.
 let loads = 0;
+const section = ref(null);
 const load = async () => {
   loads += 1;
   const turn = loads;
@@ -188,6 +197,10 @@ const load = async () => {
   await Promise.all(props.abas.map(aba => read(aba)));
   if (turn !== loads) return;
   loading.value = false;
+  // Voltou do login do Instagram (#4093): os comentários ficam lá embaixo no anúncio, e foi deles que a pessoa saiu.
+  if (!conexao.value) return;
+  await nextTick();
+  section.value?.scrollIntoView?.({ block: 'center' });
 };
 
 // O idioma do painel pode chegar depois da primeira leitura: a lista é lida de novo nele, antes de qualquer ação.
@@ -330,6 +343,7 @@ const tabCount = aba => {
   <div class="contents">
     <section
       v-if="loading || visible.length"
+      ref="section"
       data-ad-comments
       class="flex flex-col gap-4 rounded-2xl bg-n-solid-1 p-4 ring-1 ring-inset ring-n-weak sm:p-6"
     >
@@ -418,6 +432,13 @@ const tabCount = aba => {
               {{ $t(`${KEY}.RETRY`) }}
             </button>
           </div>
+
+          <FaltaLiberarInstagram
+            v-else-if="avisoDeLiberar"
+            dentro
+            v-bind="avisoDeLiberar"
+            :conexao="conexao"
+          />
 
           <div
             v-else-if="blocked"

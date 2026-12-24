@@ -151,11 +151,15 @@ RSpec.describe SeusPosts::Esperando do
       end
     end
 
-    it 'sem a permissão de ler comentários: needs_permission, sem quebrar' do
-      stub_request(:get, "#{ig}/me/media").with(query: hash_including('fields' => comentarios_ig))
-                                          .to_return(json({ 'error' => { 'code' => 10, 'message' => 'x' } }, status: 403))
+    # #4093: só o login vencido se resolve entrando de novo; a permissão que a Meta não concedeu, somos nós que liberamos.
+    { 'a Meta não concedeu a permissão' => [10, 403, 'permission'], 'o login venceu' => [190, 401, 'login'] }
+      .each do |caso, (codigo, http, motivo)|
+      it "sem ler comentários porque #{caso}: needs_permission com o motivo #{motivo}" do
+        stub_request(:get, "#{ig}/me/media").with(query: hash_including('fields' => comentarios_ig))
+                                            .to_return(json({ 'error' => { 'code' => codigo, 'message' => 'x' } }, status: http))
 
-      expect(described_class.new(channel: canal, periodo: periodo).perform).to eq(status: 'needs_permission')
+        expect(described_class.new(channel: canal, periodo: periodo).perform).to eq(status: 'needs_permission', reason: motivo)
+      end
     end
   end
 
@@ -257,14 +261,15 @@ RSpec.describe SeusPosts::Esperando do
 
       it 'sem a permissão de ler comentários: waiting nulo (nunca 0), os posts continuam, e a Meta não é chamada a cada lista' do
         allow(Rails).to receive(:cache).and_return(ActiveSupport::Cache::MemoryStore.new)
-        allow(described_class).to receive(:new).and_return(instance_double(described_class, perform: { status: 'needs_permission' }))
+        sem_permissao = instance_double(described_class, perform: { status: 'needs_permission', reason: 'permission' })
+        allow(described_class).to receive(:new).and_return(sem_permissao)
 
         lista
         perfil = lista
 
         expect(described_class).to have_received(:new).once
 
-        expect(perfil[:waiting_status]).to eq('needs_permission')
+        expect(perfil).to include(waiting_status: 'needs_permission', waiting_reason: 'permission')
         expect(perfil[:posts]).to eq([post.merge(waiting: nil)])
       end
 

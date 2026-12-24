@@ -19,6 +19,7 @@
 import { empresas, pessoas } from './base';
 import { RECUSADO } from '../carteira/recusas';
 import { DIA_EM_MS } from '../fonte/grupos';
+import { regrasDasOportunidades } from './oportunidades';
 
 const MS_POR_SEGUNDO = 1000;
 const SEGUNDOS_POR_DIA = DIA_EM_MS / MS_POR_SEGUNDO;
@@ -414,6 +415,16 @@ export const historiaDoSeguro = (id, agora = Date.now()) => {
     : deSempre;
 };
 
+// #4144 — quantas pessoas há em cada oportunidade, só as que têm alguém.
+export const oportunidadesDaCarteira = (agora = Date.now()) => {
+  const porPessoa = Object.values(
+    Object.groupBy(segurosDaCarteira(agora), ({ pessoaId }) => pessoaId)
+  );
+  return Object.entries(regrasDasOportunidades(agora))
+    .map(([id, regra]) => ({ id, pessoas: porPessoa.filter(regra).length }))
+    .filter(({ pessoas: quantas }) => quantas > 0);
+};
+
 // ---- ações ------------------------------------------------------------------
 
 export const corrigir = (id, dados, agora = Date.now()) => {
@@ -582,6 +593,7 @@ export const apoliceNova = (id, dados, agora = Date.now()) => {
 
 export const demoDaCarteira = {
   segurosDaCarteira,
+  oportunidadesDaCarteira,
   seguroPorId,
   historiaDoSeguro,
   corrigir,

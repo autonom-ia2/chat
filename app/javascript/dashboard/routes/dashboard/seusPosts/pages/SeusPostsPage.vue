@@ -6,12 +6,17 @@ import { frontendURL } from 'dashboard/helper/URLHelper';
 import { usePermissionGranted } from 'dashboard/composables/useCanManage';
 import { useAccount } from 'dashboard/composables/useAccount';
 import { useAlert } from 'dashboard/composables';
+import { useMapGetter } from 'dashboard/composables/store';
+import { FEATURE_FLAGS } from 'dashboard/featureFlags';
 import SeusPostsAPI from 'dashboard/api/seusPosts';
 import ComentariosIaAPI from 'dashboard/api/comentariosIa';
 import CuidandoFaixa from 'dashboard/routes/dashboard/campaigns/metaAds/comentariosIa/CuidandoFaixa.vue';
+import FaltaLiberarInstagram from 'dashboard/routes/dashboard/campaigns/metaAds/comentariosIa/FaltaLiberarInstagram.vue';
+import { useVoltaDoInstagram } from 'dashboard/routes/dashboard/campaigns/metaAds/comentariosIa/useVoltaDoInstagram';
 import Button from 'dashboard/components-next/button/Button.vue';
 import ChoiceSelect from 'dashboard/components-next/choice-select/ChoiceSelect.vue';
 import AtualizarPosts from '../components/AtualizarPosts.vue';
+import EsperandoVoce from '../components/EsperandoVoce.vue';
 import EstadoVazio from '../components/EstadoVazio.vue';
 import NumeroQuadro from '../components/NumeroQuadro.vue';
 import PostCard from '../components/PostCard.vue';
@@ -72,6 +77,17 @@ const carregar = async () => {
       days: dias.value,
     });
     if (pedido !== ultimoPedido) return;
+    // #4093: o link da equipe sem o perfil é de um Instagram. Se o primeiro perfil é uma Página, abre o primeiro Instagram.
+    const doInstagram = data.perfis.find(item => item.network === 'instagram');
+    if (
+      route.query.liberou &&
+      !route.query.perfil &&
+      doInstagram &&
+      data.perfil.network !== 'instagram'
+    ) {
+      mudarQuery({ perfil: doInstagram.id });
+      return;
+    }
     dados.value = data;
     procurarSozinha();
   } catch (error) {
@@ -79,7 +95,7 @@ const carregar = async () => {
     const status = error?.response?.status;
     // Perfil do endereço que não é mais da conta: volta para o primeiro perfil.
     if (status === 404 && route.query.perfil) {
-      mudarQuery({ perfil: undefined });
+      mudarQuery({ perfil: undefined, liberou: undefined });
       return;
     }
     erro.value = status === 403 ? 'acesso' : 'rede';
@@ -101,7 +117,8 @@ const perfil = computed(() => {
 const perfis = computed(() => dados.value?.perfis || []);
 const perfilId = computed({
   get: () => perfil.value?.id || '',
-  set: valor => mudarQuery({ perfil: valor }),
+  // O link da equipe (`liberou`, #4093) vale para o Instagram que ela liberou, não para o próximo que a pessoa escolher.
+  set: valor => mudarQuery({ perfil: valor, liberou: undefined }),
 });
 
 // Perfil ainda não lido vai sem nome: a escolha diz a rede.
@@ -254,10 +271,14 @@ const comEsperando = computed(() =>
 const esperandoNoTotal = computed(() =>
   comEsperando.value.reduce((soma, post) => soma + post.esperando, 0)
 );
-// Algum post com mais de 50 comentários: a soma é "pelo menos" e a faixa diz "ou mais".
 const esperandoMais = computed(() =>
   comEsperando.value.some(post => post.esperandoMais)
 );
+const quemEspera = computed(() => ({
+  pessoas: esperandoNoTotal.value,
+  posts: comEsperando.value.length,
+  ouMais: esperandoMais.value,
+}));
 const filtro = ref('all');
 watch(perfilId, () => {
   filtro.value = 'all';
@@ -384,7 +405,7 @@ const abrirNaRede = () => window.open(perfil.value.link, '_blank', 'noopener');
 // (useLiberarAcesso).
 const podeCriarCaixa = usePermissionGranted('inbox_manage');
 // Sem a permissão dos números: o perfil todo, ou só a leitura dos posts (os números do perfil ficam). Sem a dos
-// comentários (F2): os números ficam, e a faixa pede para liberar.
+// comentários (F2): os números ficam, e a faixa pede para liberar (na Página; no Instagram, FaltaLiberarInstagram).
 const semPermissao = computed(
   () =>
     perfil.value?.status === 'needs_permission' ||
@@ -401,6 +422,39 @@ const { podeLiberar, liberar } = useLiberarAcesso({
   perfil,
   precisa: semPermissao,
   reler: carregar,
+});
+
+// #4093: no Instagram, o aviso dos comentários fica no alto e diz o passo certo: pedir a liberação ou entrar. Com o login
+// vencido nada se lê, nem os números: o aviso toma o lugar da página. E quem já entrou, ou recebeu o link da equipe, não
+// volta para o "Libere os números": entrar de novo não traria o que a Meta não concedeu.
+const VOLTA_DO_LOGIN = { purpose: 'seus_posts_comentarios' };
+const { conexao, liberou } = useVoltaDoInstagram(() => route.query.perfil);
+const noInstagram = computed(
+  () =>
+    perfil.value?.rede === 'instagram' &&
+    isCloudFeatureEnabled(FEATURE_FLAGS.SEUS_POSTS_COMENTARIOS)
+);
+const faltaLiberar = computed(() => {
+  if (!noInstagram.value) return false;
+  if (perfil.value.esperandoStatus === 'needs_permission') return true;
+  return (
+    [perfil.value.status, perfil.value.postsStatus].includes(
+      'needs_permission'
+    ) &&
+    (perfil.value.motivo === 'login' || Boolean(conexao.value) || liberou.value)
+  );
+});
+const acabouDeLiberar = computed(
+  () =>
+    noInstagram.value &&
+    perfil.value.esperandoStatus === 'ok' &&
+    (conexao.value === 'ok' || liberou.value)
+);
+const caixaPorId = useMapGetter('inboxes/getInbox');
+const avisoDeLiberou = computed(() => {
+  const nome = caixaPorId.value(perfil.value.inboxId)?.provider_name;
+  const chave = 'META_ADS_COMMENTS_AI.SCREEN.FALTA_LIBERAR.LIBEROU';
+  return nome ? t(chave, { perfil: nome }) : t(`${chave}_SEM_PERFIL`);
 });
 </script>
 
@@ -487,6 +541,35 @@ const { podeLiberar, liberar } = useLiberarAcesso({
       </EstadoVazio>
 
       <template v-else>
+        <!-- #4093: os comentários do Instagram ainda não chegam, ou acabaram de chegar. Logo abaixo do título. -->
+        <FaltaLiberarInstagram
+          v-if="faltaLiberar"
+          :key="perfil.id"
+          :caixa-id="perfil.inboxId"
+          :motivo="perfil.motivo || undefined"
+          :volta="VOLTA_DO_LOGIN"
+          :conexao="conexao"
+          :liberou="liberou"
+        />
+        <template v-else-if="acabouDeLiberar">
+          <p
+            data-seus-posts-liberou
+            role="status"
+            class="m-0 flex items-center gap-2 rounded-2xl bg-n-teal-3 px-4 py-3 text-base font-medium text-n-slate-12 md:px-6"
+          >
+            <span
+              class="i-lucide-circle-check size-5 shrink-0 text-n-teal-11"
+              aria-hidden="true"
+            />
+            {{ avisoDeLiberou }}
+          </p>
+          <EsperandoVoce
+            v-if="esperandoNoTotal"
+            v-bind="quemEspera"
+            :vendo="filtro === 'waiting'"
+            @ver="verEsperando"
+          />
+        </template>
         <!-- Altura fixa: sem o período (caixa sem permissão), o seletor não sobe. -->
         <div
           class="flex flex-col gap-3 sm:min-h-[3.25rem] sm:flex-row sm:items-start sm:justify-between"
@@ -553,7 +636,7 @@ const { podeLiberar, liberar } = useLiberarAcesso({
         <!-- Caixa sem a permissão de números: um login e a pessoa volta para cá. Quem não pode trocar a credencial
              da caixa recebe o que pedir, sem botão. -->
         <EstadoVazio
-          v-if="perfil.status === 'needs_permission'"
+          v-if="perfil.status === 'needs_permission' && !faltaLiberar"
           data-seus-posts-sem-permissao
           icon="i-lucide-lock-keyhole"
           :titulo="$t(`SEUS_POSTS.NO_PERMISSION.${perfil.rede}`)"
@@ -603,7 +686,7 @@ const { podeLiberar, liberar } = useLiberarAcesso({
           @acao="dias < 90 ? escolherDias(90) : abrirNaRede()"
         />
 
-        <template v-else>
+        <template v-else-if="perfil.status === 'ok'">
           <!-- O mesmo herói do painel de Anúncios: período, a frase e a comparação. -->
           <div
             data-seus-posts-heroi
@@ -740,48 +823,17 @@ const { podeLiberar, liberar } = useLiberarAcesso({
           </section>
 
           <!-- F2: o que pede gente agora, logo acima da grade. -->
+          <EsperandoVoce
+            v-if="esperandoNoTotal && !acabouDeLiberar"
+            v-bind="quemEspera"
+            :vendo="filtro === 'waiting'"
+            @ver="verEsperando"
+          />
+          <!-- F2 na Página, sem a permissão de comentários: os números ficam; aqui, o que falta para ver quem espera. -->
           <div
-            v-if="esperandoNoTotal"
-            data-seus-posts-atencao
-            class="flex flex-col gap-3 rounded-2xl bg-n-amber-2 px-5 py-4 ring-1 ring-inset ring-n-amber-5 sm:flex-row sm:items-center sm:justify-between sm:px-6"
-          >
-            <p
-              class="m-0 flex items-center gap-3 text-base font-semibold text-n-slate-12"
-            >
-              <span
-                class="grid size-10 shrink-0 place-items-center rounded-xl bg-n-amber-4 text-n-amber-11"
-                aria-hidden="true"
-              >
-                <span class="i-lucide-message-circle-question size-5" />
-              </span>
-              {{
-                $t(
-                  esperandoMais
-                    ? 'SEUS_POSTS.ATTENTION.TEXT_OR_MORE'
-                    : 'SEUS_POSTS.ATTENTION.TEXT',
-                  {
-                    count: esperandoNoTotal,
-                    posts: $t(
-                      'SEUS_POSTS.ATTENTION.POSTS',
-                      { count: comEsperando.length },
-                      comEsperando.length
-                    ),
-                  },
-                  esperandoNoTotal
-                )
-              }}
-            </p>
-            <Button
-              v-if="filtro !== 'waiting'"
-              data-seus-posts-ver-esperando
-              :label="$t('SEUS_POSTS.ATTENTION.SEE')"
-              class="!min-h-11 shrink-0 !rounded-xl max-sm:w-full"
-              @click="verEsperando"
-            />
-          </div>
-          <!-- F2 sem a permissão de comentários: os números ficam; aqui, o que falta para ver quem espera. -->
-          <div
-            v-else-if="perfil.esperandoStatus === 'needs_permission'"
+            v-else-if="
+              perfil.esperandoStatus === 'needs_permission' && !faltaLiberar
+            "
             data-seus-posts-comentarios-sem-permissao
             class="flex flex-col gap-3 rounded-2xl bg-n-solid-1 px-5 py-4 ring-1 ring-inset ring-n-weak sm:flex-row sm:items-center sm:justify-between sm:px-6"
           >
@@ -820,6 +872,7 @@ const { podeLiberar, liberar } = useLiberarAcesso({
 
           <!-- A grade num painel, como a lista de anúncios do painel de Anúncios. -->
           <section
+            v-if="perfil.postsStatus !== 'needs_permission' || !faltaLiberar"
             ref="grade"
             class="flex scroll-mt-4 flex-col gap-5 rounded-2xl bg-n-solid-1 p-5 ring-1 ring-inset ring-n-weak sm:p-6"
             data-seus-posts-grade

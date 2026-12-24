@@ -1,5 +1,4 @@
 import CrmMetaAdsConnectionAPI from 'dashboard/api/crmMetaAdsConnection';
-import instagramClient from 'dashboard/api/channel/instagramClient';
 import comentarios from '../components/comentarios/comentariosInstagram';
 
 vi.mock('dashboard/api/crmMetaAdsConnection', () => ({
@@ -11,12 +10,9 @@ vi.mock('dashboard/api/crmMetaAdsConnection', () => ({
     privateReplyInstagramComment: vi.fn(),
   },
 }));
-vi.mock('dashboard/api/channel/instagramClient', () => ({
-  default: { generateAuthorization: vi.fn() },
-}));
 
 // Comentários do anúncio no Instagram (#2196): o adaptador real fala com o servidor sempre com o anúncio primeiro e,
-// sem a permissão, pede o login da caixa de novo com o purpose dos comentários, voltando ao anúncio.
+// sem a permissão, diz o que o aviso de liberar precisa (#4093).
 describe('comentariosInstagram (#2196)', () => {
   const assign = vi.fn();
 
@@ -83,37 +79,30 @@ describe('comentariosInstagram (#2196)', () => {
     ).toHaveBeenCalledWith('120', '1', 'Oi');
   });
 
-  it('without permission, logs the inbox in again asking for the comments and back to the ad', async () => {
-    CrmMetaAdsConnectionAPI.instagramComments.mockResolvedValue({
-      data: { status: 'needs_login', inbox_id: 55, comments: [] },
+  it('connected but without the comments, says what the release notice needs and where the login comes back', () => {
+    expect(
+      comentarios.avisoDeLiberar(
+        {
+          status: 'needs_login',
+          reason: 'permission',
+          inbox_id: 55,
+          account: { username: 'loja' },
+        },
+        '120'
+      )
+    ).toEqual({
+      caixaId: 55,
+      perfil: 'loja',
+      motivo: 'permission',
+      volta: { purpose: 'meta_ads_comentarios_instagram', ad_id: '120' },
     });
-    instagramClient.generateAuthorization.mockResolvedValue({
-      data: { url: 'https://www.instagram.com/oauth/authorize?x=1' },
-    });
-
-    await comentarios.listar('120');
-    await comentarios.entrar('needs_login', '120');
-
-    expect(instagramClient.generateAuthorization).toHaveBeenCalledWith({
-      inbox_id: 55,
-      return_to: 'meta_ads',
-      purpose: 'meta_ads_comentarios_instagram',
-      ad_id: '120',
-    });
-    expect(assign).toHaveBeenCalledWith(
-      'https://www.instagram.com/oauth/authorize?x=1'
-    );
+    expect(comentarios.avisoDeLiberar({ status: 'ready' }, '120')).toBeNull();
+    expect(comentarios.avisoDeLiberar(null, '120')).toBeNull();
   });
 
   it('without the Instagram connected, opens the screen to connect it', async () => {
-    CrmMetaAdsConnectionAPI.instagramComments.mockResolvedValue({
-      data: { status: 'not_connected', comments: [] },
-    });
+    await comentarios.entrar();
 
-    await comentarios.listar('121');
-    await comentarios.entrar('not_connected', '121');
-
-    expect(instagramClient.generateAuthorization).not.toHaveBeenCalled();
     expect(assign).toHaveBeenCalledWith(
       '/app/accounts/18/settings/inboxes/new/instagram'
     );
