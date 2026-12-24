@@ -52,32 +52,39 @@ class Crm::MetaAds::ComentariosIa::Fonte
              else
                SeusPosts::ComentariosPagina.new(canal, can_manage: false)
              end
-    new({ SeusPosts::Perfil.rede(canal) => { ler: -> { leitor.payload(post_id) }, inbox_id: canal.inbox.id, post_id: post_id } })
+    ler = ->(leitura) { leitor.payload(post_id, leitura: leitura) }
+    new({ SeusPosts::Perfil.rede(canal) => { ler: ler, inbox_id: canal.inbox.id, post_id: post_id } })
   end
 
   # O anúncio (Anuncio) diz, por rede, o post do criativo e a caixa que recebe o comentário: o "Ler e mandar" põe cada
   # um na fila do motor com eles, como o webhook faria. Só as redes pedidas em que a IA ainda pode cuidar. Os leitores
   # recebem a AdManagement que já leu o anúncio: o criativo não é lido de novo na Meta.
-  def self.anuncio(anuncio, networks)
+  # desde: quando a requisição começou a ler o anúncio (LeituraEmPaginas#desde); nil fora dela.
+  def self.anuncio(anuncio, networks, desde: nil)
     connection = anuncio.connection
     ad_id = anuncio.ad_id
     lido = { inbox_access: SEM_PESSOA, management: anuncio.management }
     leitores = {
-      'instagram' => -> { Crm::MetaAds::InstagramComments.new(connection, **lido, can_manage: false).payload(ad_id) },
-      'facebook' => -> { Crm::MetaAds::FacebookComments.new(connection, **lido).list(ad_id) }
+      'instagram' => ->(leitura) { Crm::MetaAds::InstagramComments.new(connection, **lido, can_manage: false).payload(ad_id, leitura: leitura) },
+      'facebook' => ->(leitura) { Crm::MetaAds::FacebookComments.new(connection, **lido).list(ad_id, leitura: leitura) }
     }
     redes = anuncio.redes.slice(*networks)
-    new(redes.to_h { |network, rede| [network, { ler: leitores[network], inbox_id: rede[:inbox].id, post_id: rede[:post_id] }] })
+    leituras = redes.to_h { |network, rede| [network, { ler: leitores[network], inbox_id: rede[:inbox].id, post_id: rede[:post_id] }] }
+    new(leituras).tap { |fonte| fonte.desde = desde }
   end
+
+  attr_writer :desde
 
   def initialize(leituras)
     @leituras = leituras
   end
 
-  # leituras: { rede => { ler: -> { payload da tela }, inbox_id:, post_id: } }.
+  # leituras: { rede => { ler: ->(leitura) { payload da tela }, inbox_id:, post_id: } }.
+  # paginas (#4059, LeituraEmPaginas): quantas páginas ler, dividida pelas redes. O Painel e o "Deixar com o agente" leem todas as dos
+  # últimos 7 dias, e `incompleta` diz se faltou alguma; os outros, uma.
   # Cada rede é lida por conta própria (#2522): o erro de uma vira o status dela e a outra segue.
-  def ler
-    lidas = ler_cada_rede
+  def ler(paginas = Crm::MetaAds::ComentariosIa::LeituraEmPaginas.uma_pagina)
+    lidas = ler_cada_rede(paginas)
     status_das_redes = lidas.to_h { |network, _leitura, payload| [network, payload[:status]] }
     prontas = lidas.select { |_network, _leitura, payload| payload[:status] == 'ready' }
     return { status: status_das_redes.values.first, linhas: [], escondidas: [], status_das_redes: status_das_redes } if prontas.empty? && lidas.any?
@@ -85,7 +92,7 @@ class Crm::MetaAds::ComentariosIa::Fonte
     linhas = prontas.flat_map { |network, leitura, payload| de_outra_pessoa(network, leitura, payload[:comments]) }
     respostas = prontas.flat_map { |network, leitura, payload| respostas_que_esperam(network, leitura, payload[:comments]) }
     { status: 'ready', linhas: so(linhas, :espera), escondidas: so(linhas, :escondida), respostas_que_esperam: mais_novos_antes(respostas),
-      status_das_redes: status_das_redes }
+      status_das_redes: status_das_redes, incompleta: paginas.incompleta, lida_ate: paginas.lida_ate }
   end
 
   # A legenda do primeiro post (o anúncio nas duas redes é o mesmo criativo), ou nil. Na tela, a Meta fora do ar não
@@ -141,15 +148,19 @@ class Crm::MetaAds::ComentariosIa::Fonte
     { inbox: inbox, comentario: comentario }
   end
 
-  def ler_cada_rede
-    @leituras.map { |network, leitura| [network, leitura, ler_a_rede(leitura)] }
+  def ler_cada_rede(paginas)
+    paginas.desde(@desde)
+    @leituras.each_with_index.map do |(network, leitura), indice|
+      paginas.na_rede(@leituras.size - indice)
+      [network, leitura, ler_a_rede(leitura, paginas)]
+    end
   end
 
   # Erro da Meta vira o status da rede. AdManagement::Error cobre também o FacebookComments::Error (do anúncio e da
   # Página do Seus posts), que é filho dele. O leitor do Instagram devolve nil quando o anúncio sumiu da conta:
   # `ad_not_found`.
-  def ler_a_rede(leitura)
-    leitura[:ler].call || SUMIU
+  def ler_a_rede(leitura, paginas)
+    leitura[:ler].call(paginas) || SUMIU
   rescue Crm::MetaAds::InstagramPrivateReply::Error, Crm::MetaAds::AdManagement::Error => e
     { status: e.code }
   end

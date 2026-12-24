@@ -33,6 +33,9 @@ class ContactInbox < ApplicationRecord
 
   has_many :conversations, dependent: :destroy_async
 
+  # #4066: o canal sai da ficha, e o telefone que a pessoa pode ter posto por ele continua marcado.
+  before_destroy { Carteira::TelefoneDeclarado.guardar(ContactInbox.where(id: id)) }
+
   # contact_inboxes that are not associated with any conversation
   scope :stale_without_conversations, lambda { |time_period|
     left_joins(:conversations)
@@ -77,6 +80,9 @@ class ContactInbox < ApplicationRecord
   end
 
   def valid_source_id_format?
+    # A caixa foi apagada, e o vínculo ainda não saiu: sem isto, juntar fichas nesse intervalo falhava inteiro.
+    return if inbox.nil?
+
     validate_twilio_source_id if inbox.channel_type == 'Channel::TwilioSms'
     validate_whatsapp_source_id if inbox.channel_type == 'Channel::Whatsapp'
   end

@@ -43,6 +43,26 @@ RSpec.describe 'Trazer minha lista: desfazer a lista que trouxe seguros (Relacio
       expect([apolices.count, Carteira::ApoliceEvento.count, account.contacts.count]).to eq([0, 0, 0])
     end
 
+    # #4066
+    it 'a pessoa achada só pelo e-mail, com outro telefone, fica marcada nos seguros dela, e o Desfazer continua tirando todos' do
+      create(:contact, account: account, phone_number: '+5511987650099', email: 'ana.albuquerino@exemplo.com.br')
+      importacao = trazer_tudo(planilha_de(seguros_bons))
+
+      expect(Carteira::SoPeloEmail.dos(apolices).pluck(:numero)).to contain_exactly('EX-001234', 'EX-005678', 'VD-000042')
+      desfazer(importacao)
+      expect(apolices.count).to eq(0)
+    end
+
+    it 'a lista que confirma de quem é o seguro com o telefone da ficha, desfeita, devolve a dúvida' do
+      create(:contact, account: account, phone_number: '+5511987650099', email: 'ana.albuquerino@exemplo.com.br')
+      trazer_tudo(planilha_de(seguros_bons))
+      com_o_da_ficha = trazer_tudo(planilha_de(seguros_bons.first(3).map { |linha| linha.sub('11987650001', '11987650099') }))
+      expect(Carteira::SoPeloEmail.dos(apolices)).to be_empty
+
+      desfazer(com_o_da_ficha)
+      expect(Carteira::SoPeloEmail.dos(apolices).pluck(:numero)).to contain_exactly('EX-001234', 'EX-005678', 'VD-000042')
+    end
+
     it 'a parte dos seguros rodar de novo não repete nada' do
       importacao = trazer_tudo(planilha_de(seguros_bons))
       desfazer(importacao)

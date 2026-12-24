@@ -1,4 +1,4 @@
-# Os seguros de um CPF já confirmado (Carteira::ClienteDoNumero), na forma que o agente lê para responder ao cliente (#4030).
+# Os seguros de quem já se sabe quem é (Carteira::ClienteDoNumero#seguros), na forma que o agente lê para responder ao cliente (#4030).
 # Só o que a corretora tem guardado. Sai o que o cliente pode ouvir sobre o próprio seguro; não saem o CPF, o nascimento,
 # a placa, o CEP, a renovação por dentro (card, etapa, quem cuida) nem o nome da ficha, que pode ser outra pessoa.
 #
@@ -11,15 +11,19 @@
 # deles, só do último ano: o cliente pergunta por eles, e o agente não pode dizer que não existem.
 #
 # As coberturas (Carteira::Coberturas) são longas: vão as do `seguro` pedido (a posição dele nesta lista) ou, sem pedido,
-# as do único que vale hoje. Nos outros, `coberturas` diz como pedir. A que ainda não foi lida entra na fila agora. Tudo junto cabe
+# as do único que vale hoje. Nos outros, `coberturas` diz como pedir. A que ainda não foi lida entra na fila agora: `lendo` diz
+# de qual seguro, e quem chama volta com a resposta (Autonomia::Agents::Operate::CoberturaLidaJob). Tudo junto cabe
 # no teto da saída de uma ferramenta (`Tools::Bound::MAX_OUTPUT_CHARS`): cortada no meio, ela perderia os outros seguros.
 class Carteira::SegurosParaOAgente
   MAXIMO = 8
   COBERTURAS_MAXIMO = 2_800
-  # O que os seguros e as coberturas podem ocupar: o teto da saída sem a orientação e os nomes dos campos.
-  ESPACO = 5_600
+  # O que os seguros e as coberturas podem ocupar: o teto da saída sem a orientação, os nomes dos campos, a assistência de
+  # outro carro (Carteira::AssistenciaPelaPlaca) e o aviso de outro seguro a conferir (Carteira::FichaDoNumero#atencao).
+  ESPACO = 4_650
   PARA_VER = 'consulte de novo com este `seguro`'.freeze
   SEM_COBERTURAS = 'não lidas: passe a pergunta para a equipe'.freeze
+  A_LER = 'ainda não lidas: se ele perguntou disso, consulte de novo com `cobertura` true'.freeze
+  LENDO = 'a caminho: você responde daqui a pouco, numa outra mensagem'.freeze
   HA_MAIS_COBERTURAS = 'esta lista pode estar incompleta: o que não está aqui, diga que não conseguiu confirmar e passe para a equipe'.freeze
   E_A_DELE = 'é a que o cliente mandou; se ele não falou de outro bem, é deste seguro que ele fala'.freeze
   A_CONFERIR = 'a conferir com a equipe'.freeze
@@ -29,11 +33,21 @@ class Carteira::SegurosParaOAgente
   VENCEU = 2
   CANCELADO = 3
 
-  def initialize(account, documento, seguro: nil, placa: nil)
+  # O primeiro fim de vigência que ainda aparece.
+  def self.desde(account) = Carteira::Selo.hoje(account) - ANTIGO
+
+  # Depois do `call`, e nil quando não há. lendo: o seguro cuja apólice está sendo lida. lida: aquele cuja leitura já terminou, com ou sem coberturas.
+  attr_reader :lendo, :lida
+
+  # apolices: os seguros dele (relation). cobertura: ele perguntou de cobertura. conversa: onde o agente consegue voltar a falar
+  # quando a leitura terminar.
+  def initialize(account, apolices, seguro: nil, placa: nil, cobertura: false, conversa: nil) # rubocop:disable Metrics/ParameterLists
     @account = account
-    @documento = documento
+    @apolices = apolices
     @seguro = seguro.to_i
-    @placa = placa.to_s.upcase.delete(Carteira::ClienteDoNumero::FORA_DA_PLACA)
+    @placa = Carteira::ClienteDoNumero.placa(placa)
+    @cobertura = cobertura
+    @conversa = conversa
     @hoje = Carteira::Selo.hoje(account)
   end
 
@@ -50,7 +64,7 @@ class Carteira::SegurosParaOAgente
   private
 
   def sem_as_trocadas
-    apolices = Carteira::Apolice.where(account_id: @account.id, dono_documento: @documento, fim_vigencia: (@hoje - ANTIGO)..).to_a
+    apolices = @apolices.where(fim_vigencia: self.class.desde(@account)..).to_a
     trocadas = apolices.filter_map(&:apolice_anterior_id)
     apolices.reject { |apolice| fase(apolice) == VENCEU && trocadas.include?(apolice.id) }
   end
@@ -88,8 +102,25 @@ class Carteira::SegurosParaOAgente
     return PARA_VER unless apolice == @detalhado
 
     lidas = Carteira::Coberturas.de(apolice)
-    Carteira::Coberturas.pedir(apolice, agora: true) if lidas.nil?
-    lidas && lidas['linhas'].any? ? que_cabem(lidas) : SEM_COBERTURAS
+    return pedir_a_leitura(apolice) if lidas.nil?
+
+    @lida = apolice
+    lidas['linhas'].any? ? que_cabem(lidas) : SEM_COBERTURAS
+  end
+
+  def pedir_a_leitura(apolice)
+    Carteira::Coberturas.pedir(apolice, agora: true)
+    return SEM_COBERTURAS unless volta?(apolice)
+    return A_LER unless @cobertura
+
+    @lendo = apolice
+    LENDO
+  end
+
+  # Um pedido de leitura tem uma volta só: a que já saiu não é prometida de novo.
+  def volta?(apolice)
+    @conversa.present? && Carteira::Coberturas.lendo?(apolice) &&
+      !Autonomia::Agents::Tools::EventoDaCobertura.do_pedido(apolice).publicado?(@conversa)
   end
 
   # A posição que não existe não esconde as coberturas do único que vale.

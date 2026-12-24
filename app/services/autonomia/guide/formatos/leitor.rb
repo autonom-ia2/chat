@@ -131,36 +131,36 @@ class Autonomia::Guide::Formatos::Leitor
 
     filtros = Formatos::Filtros.argumentos(node.arguments&.arguments || [], @atual[:escopo])
     @coleta.permits << Coleta::Permit.new(caminho: base, filtros: filtros, metodo: @atual[:metodo].name, dono: @atual[:metodo].owner,
-                                          origem: origem(node), envelope: @caminhos.envelope?(node.receiver))
+                                          origem: origem, envelope: @caminhos.envelope?(node.receiver))
   end
 
   def registrar_permit_total(node)
     base = @caminhos.de(node.receiver)
     return if base.nil?
-    return @coleta.totais << origem(node) if base.empty? || @caminhos.envelope?(node.receiver)
+    return @coleta.totais << origem if base.empty? || @caminhos.envelope?(node.receiver)
 
-    @coleta.livres << Coleta::Leitura.new(caminho: base, origem: origem(node))
+    @coleta.livres << Coleta::Leitura.new(caminho: base, origem: origem)
   end
 
   def registrar_require(node)
     chave = primeiro_literal(node)
     return unless chave && @caminhos.params?(node.receiver)
 
-    @coleta.leituras << Coleta::Leitura.new(caminho: [chave], origem: origem(node), exigida: true)
+    @coleta.leituras << Coleta::Leitura.new(caminho: [chave], origem: origem, exigida: true)
   end
 
   def registrar_leitura(node, chaves)
     base = @caminhos.de(node.receiver)
     return if base.nil? || chaves.blank?
 
-    @coleta.leituras << Coleta::Leitura.new(caminho: base + chaves, origem: origem(node), exigida: false)
+    @coleta.leituras << Coleta::Leitura.new(caminho: base + chaves, origem: origem, exigida: false)
   end
 
   def registrar_corpo_cru(node)
     return unless DO_CORPO_CRU.include?(node.name)
     return unless node.receiver.is_a?(Prism::CallNode) && node.receiver.name == :request && node.receiver.receiver.nil?
 
-    @coleta.corpo_cru << origem(node)
+    @coleta.corpo_cru << origem
   end
 
   # `params` inteiro entregue a outro objeto: os nomes aceitos passam a ser
@@ -235,8 +235,8 @@ class Autonomia::Guide::Formatos::Leitor
     @caminhos.literal(node.arguments&.arguments&.first)
   end
 
-  def origem(node)
-    Formatos::Fontes.origem(@atual[:arquivo], node)
+  def origem
+    Formatos::Fontes.origem(@atual[:arquivo], @atual[:metodo].name)
   end
 
   def lugar(node)
