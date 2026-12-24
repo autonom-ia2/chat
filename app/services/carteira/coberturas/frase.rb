@@ -1,8 +1,12 @@
 # A frase inteira em volta de um trecho do texto da apólice (#4184; Carteira::Coberturas::Procura). O modelo copia "estão cobertos os
 # danos ao motor", e a página diz "Não estão cobertos os danos ao motor, exceto...": o começo e o fim da frase mudam a resposta, e quem
-# os traz é o código, do próprio texto. Nada é interpretado: a frase vai de um ponto final a outro, até MARGEM caracteres para cada lado.
+# os traz é o código, do próprio texto. Nada é interpretado: a frase vai de um ponto final a outro, até LONGE caracteres para cada lado. Sem
+# ponto nesse espaço (a tabela das coberturas), vão as palavras em volta, até MARGEM.
 class Carteira::Coberturas::Frase
   MARGEM = 300
+  LONGE = 750
+  # Em mais frases que isto, o trecho é vago demais para responder.
+  FRASES = 3
   PONTOS = %w[. ! ?].freeze
   DEPOIS_DO_PONTO = '"”’)»'.freeze
   DIGITOS = '0-9'.freeze
@@ -16,14 +20,20 @@ class Carteira::Coberturas::Frase
   end
 
   # lugares: onde o trecho começa na página, contando só as letras e os números. tamanho: quantos ele tem. -> o trecho com o resto da
-  # frase. Achado em mais de um lugar, vale o que já começa a frase.
+  # frase. Achado em mais de uma frase ("Cobre danos ao motor por colisão. Não cobre danos ao motor por enchente."), vão todas: qual delas
+  # responde depende da pergunta. nil quando são muitas.
   def inteira(trecho, lugares, tamanho)
-    de_cada = lugares.map { |lugar| em_volta(lugar, lugar + tamanho) }
-    antes, dentro, depois, no_corte = de_cada.find { |achada| achada.first.empty? } || de_cada.first
-    [*antes, *(no_corte ? com_o_ponto(trecho.strip, dentro.last) : dentro), *depois].join(' ')
+    frases = lugares.map { |lugar| com_o_resto(trecho, *em_volta(lugar, lugar + tamanho)) }.uniq { |frase| letras(frase) }
+    frases.join(' ') if frases.size <= FRASES && frases.sum(&:length) <= tamanho_maximo(trecho)
   end
 
   private
+
+  def tamanho_maximo(trecho) = trecho.length + (2 * LONGE)
+
+  def com_o_resto(trecho, antes, dentro, depois, no_corte)
+    [*antes, *(no_corte ? com_o_ponto(trecho.strip, dentro.last) : dentro), *depois].join(' ')
+  end
 
   # -> [as palavras de antes, as do trecho, as de depois, o trecho começa e termina em palavra inteira?]
   def em_volta(inicio, fim)
@@ -39,7 +49,9 @@ class Carteira::Coberturas::Frase
   end
 
   def antes(primeira)
-    que_cabem(@palavras.first(primeira).reverse.take_while { |palavra| !termina?(palavra) }).reverse
+    anteriores = @palavras.first(primeira).reverse
+    fim = anteriores.index { |palavra| termina?(palavra) }
+    que_cabem(anteriores.first(fim || primeira), tem_ponto: fim).reverse
   end
 
   def depois(ultima)
@@ -47,12 +59,13 @@ class Carteira::Coberturas::Frase
 
     seguintes = @palavras.drop(ultima + 1)
     fim = seguintes.index { |palavra| termina?(palavra) }
-    que_cabem(fim ? seguintes.first(fim + 1) : seguintes)
+    que_cabem(fim ? seguintes.first(fim + 1) : seguintes, tem_ponto: fim)
   end
 
-  def que_cabem(palavras)
+  def que_cabem(palavras, tem_ponto:)
+    margem = tem_ponto && palavras.sum { |palavra| palavra.length + 1 } <= LONGE ? LONGE : MARGEM
     tamanho = 0
-    palavras.take_while { |palavra| (tamanho += palavra.length + 1) <= MARGEM }
+    palavras.take_while { |palavra| (tamanho += palavra.length + 1) <= margem }
   end
 
   def termina?(palavra)

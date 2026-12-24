@@ -95,8 +95,11 @@ RSpec.describe Carteira::Coberturas::Procura, :aggregate_failures do
         ["RISCOS EXCLUÍDOS\na) enchente;\nb) granizo;", 'granizo', 'RISCOS EXCLUÍDOS a) enchente; b) granizo;'],
       'o trecho que começa no meio da palavra volta inteiro' =>
         ['Item descoberto nesta apólice.', 'coberto nesta apólice', 'Item descoberto nesta apólice.'],
-      'escrito em dois lugares, vale o que começa a frase' =>
-        ['Isto não quer dizer que cobre vidro trincado aqui. Cobre vidro trincado sempre.', 'Cobre vidro trincado', 'Cobre vidro trincado sempre.'],
+      'escrito em duas frases, vão as duas: a que nega pode ser a que responde' =>
+        ['Cobre danos ao motor por colisão. Não cobre danos ao motor por enchente. Outra regra.', 'cobre danos ao motor',
+         'cobre danos ao motor por colisão. Não cobre danos ao motor por enchente.'],
+      'a mesma frase escrita duas vezes vai uma vez só' =>
+        ['Cobre vidro trincado. Outra regra. Cobre vidro trincado.', 'Cobre vidro trincado', 'Cobre vidro trincado.'],
       'a abreviação e o número da cláusula não terminam a frase' =>
         ['Conforme o art. 7. não cobre granizo.', 'cobre granizo', 'Conforme o art. 7. não cobre granizo.']
     }.each do |caso, (pagina, trecho, esperado)|
@@ -106,6 +109,21 @@ RSpec.describe Carteira::Coberturas::Procura, :aggregate_failures do
 
         expect(trechos).to eq([esperado])
       end
+    end
+
+    it 'a exceção no fim de uma cláusula longa também volta' do
+      clausula = "Cobre danos ao motor #{'por causas diversas ' * 25}exceto por tentativa de partida."
+      com_o_texto("Outra regra. #{clausula} Mais uma regra.")
+      responde([['Cobre danos ao motor', 1]])
+
+      expect(trechos).to eq([clausula])
+    end
+
+    it 'o que aparece em frases demais não responde' do
+      com_o_texto((1..5).map { |numero| "Cobre vidro no caso #{numero} descrito." }.join(' '))
+      responde([['Cobre vidro', 1]])
+
+      expect(procurar).to be_nil
     end
 
     it 'sem ponto por perto, vai até a margem, em palavra inteira' do
@@ -197,6 +215,15 @@ RSpec.describe Carteira::Coberturas::Procura, :aggregate_failures do
       apolice.update!(dono_documento: nil)
       com_o_texto(*duas_pessoas, guardado: lidas.except('so_dele'))
       expect(procurar).to be_nil
+    end
+
+    it 'a página em que uma apólice acaba e a outra começa não responde, nem as seguintes sem CPF' do
+      com_o_texto('Segurada CPF 123.456.789-09', 'CPF 123.456.789-09 vidros R$ 420,00 Segurado Outro CPF 529.982.247-25 vidros R$ 999,00',
+                  'Farol: franquia R$ 111,00', guardado: lidas.except('so_dele'))
+      [['vidros R$ 420,00', 2], ['Farol: franquia R$ 111,00', 3]].each do |trecho|
+        responde([trecho], outros_segurados: true)
+        expect(procurar).to be_nil
+      end
     end
 
     it 'o CPF do condutor numa página não cala as seguintes; a página só dele não responde, a não ser no PDF conferido' do
