@@ -76,6 +76,16 @@ class Api::V1::Accounts::Autonomia::GuideController < Api::V1::Accounts::BaseCon
   # em vez de executar de novo uma ação que o novo já começou.
   def repetir_acao = levar_ao_desfecho(repeticao: true)
 
+  # #4085 — o "Não" no cartão, guardado: ao reabrir a conversa, a pessoa volta para a próxima ação que falta responder,
+  # e não para a que já recusou. Confirmada antes em outra aba, a resposta diz no que deu, e o cartão mostra isso.
+  def recusar_acao
+    desfecho = ::Autonomia::Guide::AcaoConfirmada.new(account: Current.account, user: Current.user, account_user: Current.account_user,
+                                                      pedido: { pedido_id: params[:pedido_id] }).recusar
+    return head :no_content if desfecho.nil?
+
+    render json: { acao_estado: desfecho.estado, mensagem: desfecho.mensagem, tela: desfecho.tela }.compact
+  end
+
   # #857 — um arquivo que a pessoa anexou na conversa. Sobe aqui e volta como signed_id; quem lê é o
   # job da pergunta, pelos extratores da base de conhecimento. O tipo sai do CONTEÚDO (Marcel), não
   # do nome nem do header do navegador.

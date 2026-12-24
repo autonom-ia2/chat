@@ -89,6 +89,7 @@ vi.mock('dashboard/api/autonomiaGuide', () => ({
     chat: vi.fn(),
     resposta: vi.fn(),
     executarAcao: vi.fn(),
+    recusarAcao: vi.fn(() => Promise.resolve()),
     enviarArquivo: vi.fn(),
     transcrever: vi.fn(),
     // #861 — sem conversa guardada, a não ser no teste que diz o contrário.
@@ -688,6 +689,11 @@ describe('AutonomiaGuideContainer', () => {
     );
     await flushPromises();
     expect(wrapper.text()).toContain('AUTONOMIA_GUIDE.ACTION.CANCELLED');
+    // #4085 — já foi respondida: não pergunta de novo.
+    expect(wrapper.text()).not.toContain('AUTONOMIA_GUIDE.ACTION_CARD.TITLE');
+    expect(wrapper.get('[data-sem-desfazer]').text()).toBe(
+      'AUTONOMIA_GUIDE.ACTION_CARD.NO_UNDO_AFTER_NO'
+    );
 
     await findByLabel(wrapper, 'AUTONOMIA_GUIDE.ACTION.CONFIRM').trigger(
       'click'
@@ -695,6 +701,250 @@ describe('AutonomiaGuideContainer', () => {
     await flushPromises();
 
     expect(AutonomiaGuideAPI.executarAcao).toHaveBeenCalledOnce();
+  });
+
+  // #4085 — duas ações sem desfazer no mesmo pedido: antes a segunda apagava a
+  // primeira. A pessoa responde uma, e a próxima aparece.
+  describe('mais de uma ação para confirmar', () => {
+    const comDuas = () =>
+      useAutonomiaGuideStore().addAssistantMessage({
+        content: 'É só confirmar aqui embaixo.',
+        pedidoId: 'p1',
+        acao: {
+          ...ACAO,
+          fila: {
+            posicao: 1,
+            total: 2,
+            proximas: [
+              {
+                pedido_id: 'p2',
+                nome: 'apagar_etiqueta',
+                dados: { id: 3 },
+                descricao: { frase: 'Vou apagar a etiqueta antiga.' },
+                fila: { posicao: 2, total: 2 },
+              },
+            ],
+          },
+        },
+      });
+    const cartoes = () => wrapper.findAll('[data-cartao-acao]');
+    const posicoes = () => wrapper.findAll('[data-posicao]').length;
+    const ambar = () =>
+      cartoes().map(cartao => cartao.classes('border-n-amber-7'));
+    const tocar = async chave => {
+      await findByLabel(wrapper, chave).trigger('click');
+      await flushPromises();
+    };
+
+    it('mostra uma de cada vez, e o "Não" pula só aquela', async () => {
+      comDuas();
+      AutonomiaGuideAPI.executarAcao.mockResolvedValue({
+        data: { mensagem: 'Etiqueta apagada.' },
+      });
+      wrapper = mountGuide();
+      await flushPromises();
+      expect(cartoes()).toHaveLength(1);
+      expect(posicoes()).toBe(1);
+
+      await tocar('AUTONOMIA_GUIDE.ACTION.CANCEL');
+
+      expect(AutonomiaGuideAPI.recusarAcao).toHaveBeenCalledWith('p1');
+      expect(cartoes()).toHaveLength(2);
+      expect(cartoes()[0].findAll('button')).toHaveLength(0);
+      // Âmbar é só o da vez.
+      expect(ambar()).toEqual([false, true]);
+      expect(cartoes()[1].text()).toContain('Vou apagar a etiqueta antiga.');
+      expect(wrapper.find('[data-sem-texto]').exists()).toBe(false);
+
+      // O segundo toque de um toque duplo cai na próxima, e não vale.
+      await tocar('AUTONOMIA_GUIDE.ACTION.CONFIRM');
+      await tocar('AUTONOMIA_GUIDE.ACTION.CANCEL');
+      expect(AutonomiaGuideAPI.executarAcao).not.toHaveBeenCalled();
+      expect(AutonomiaGuideAPI.recusarAcao).toHaveBeenCalledOnce();
+
+      const relogio = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 1000);
+      await tocar('AUTONOMIA_GUIDE.ACTION.CONFIRM');
+      relogio.mockRestore();
+
+      expect(AutonomiaGuideAPI.executarAcao).toHaveBeenCalledOnce();
+      expect(AutonomiaGuideAPI.executarAcao).toHaveBeenCalledWith({
+        acao: 'apagar_etiqueta',
+        dados: { id: 3 },
+        pedidoId: 'p2',
+      });
+      expect(cartoes()[1].text()).toContain('Etiqueta apagada.');
+      expect(ambar()).toEqual([false, false]);
+    });
+
+    // A pergunta repetida: a primeira já foi respondida em outra aba.
+    it('as que faltam aparecem abaixo da resposta', async () => {
+      const [{ pedido_id: pedidoId, ...segunda }] =
+        comDuas().acao.fila.proximas;
+      useAutonomiaGuideStore().reset();
+      AutonomiaGuideAPI.chat.mockResolvedValue({
+        data: { id: 'p1', status: 'pending', repetida: true },
+      });
+      AutonomiaGuideAPI.resposta.mockResolvedValue({
+        data: {
+          status: 'done',
+          available: true,
+          text: 'São duas.',
+          da_fila: [
+            {
+              pedido_id: 'p1',
+              status: 'done',
+              resposta: '',
+              acao: { ...ACAO, fila: { posicao: 1, total: 2 } },
+              acao_estado: 'feita',
+              acao_resultado: 'Pronto.',
+            },
+            {
+              pedido_id: pedidoId,
+              status: 'done',
+              resposta: '',
+              acao: segunda,
+              acao_estado: null,
+            },
+          ],
+        },
+      });
+      AutonomiaGuideAPI.executarAcao.mockResolvedValue({
+        data: { mensagem: 'Etiqueta apagada.' },
+      });
+      wrapper = mountGuide();
+      await perguntar(wrapper, 'apaga as duas');
+      await esperarUmaBusca();
+      await flushPromises();
+
+      expect(
+        useAutonomiaGuideStore().messages.map(item => item.message.content)
+      ).toEqual(['apaga as duas', 'São duas.', '', '']);
+      expect(cartoes()[0].text()).toContain('Pronto.');
+      expect(ambar()).toEqual([false, true]);
+
+      await tocar('AUTONOMIA_GUIDE.ACTION.CONFIRM');
+      expect(AutonomiaGuideAPI.executarAcao).toHaveBeenCalledWith({
+        acao: 'apagar_etiqueta',
+        dados: { id: 3 },
+        pedidoId: 'p2',
+      });
+    });
+
+    // #4083 — quem rolou não é puxado pela resposta. Aqui a pessoa acabou de tocar
+    // no cartão: a próxima vem à vista.
+    it('a pessoa rolou e tocou em "Não": a próxima vem inteira à vista', async () => {
+      comDuas();
+      wrapper = mountGuide();
+      await flushPromises();
+
+      const conversa = wrapper.find('[role="log"]').element;
+      Object.defineProperties(conversa, {
+        scrollHeight: { value: 2000 },
+        clientHeight: { value: 500 },
+      });
+      conversa.scrollTop = 400;
+      await wrapper.find('[role="log"]').trigger('wheel');
+      // O cartão novo vai de 900 a 1200; a janela mostra de 400 a 900.
+      const medida = vi
+        .spyOn(Element.prototype, 'getBoundingClientRect')
+        .mockImplementation(function medir() {
+          if (this === conversa) return { top: 0, bottom: 500 };
+          return {
+            top: 900 - conversa.scrollTop,
+            bottom: 1200 - conversa.scrollTop,
+          };
+        });
+      await tocar('AUTONOMIA_GUIDE.ACTION.CANCEL');
+      medida.mockRestore();
+
+      expect(cartoes()).toHaveLength(2);
+      expect(conversa.scrollTop).toBe(716);
+    });
+
+    // #4083 — a mensagem que não foi enviada desce para o fim. Ela não pode levar a
+    // tela embora da próxima ação, nem a próxima ação esconder uma falha nova.
+    it('com uma mensagem não enviada no fim, cada coisa vem à vista na sua hora', async () => {
+      const store = useAutonomiaGuideStore();
+      comDuas();
+      wrapper = mountGuide();
+      await flushPromises();
+
+      const conversa = wrapper.find('[role="log"]').element;
+      Object.defineProperties(conversa, {
+        scrollHeight: { value: 2000 },
+        clientHeight: { value: 500 },
+      });
+      const [joao, rita] = ['e avisa o João', 'e a Rita também'].map(texto =>
+        store.addUserMessage(texto)
+      );
+      await flushPromises();
+      const falhar = async ({ id }) => {
+        store.marcarNaoEnviada(id);
+        await flushPromises();
+      };
+      conversa.scrollTop = 1500;
+      await falhar(joao);
+      expect(conversa.scrollTop).toBe(2000);
+
+      conversa.scrollTop = 400;
+      const medida = vi
+        .spyOn(Element.prototype, 'getBoundingClientRect')
+        .mockImplementation(function medir() {
+          if (this === conversa) return { top: 0, bottom: 500 };
+          return {
+            top: 900 - conversa.scrollTop,
+            bottom: 1200 - conversa.scrollTop,
+          };
+        });
+      await tocar('AUTONOMIA_GUIDE.ACTION.CANCEL');
+      medida.mockRestore();
+      expect(cartoes()).toHaveLength(2);
+      expect(conversa.scrollTop).toBe(716);
+
+      // Ela está lendo o cartão da vez: a falha nova desce sem tirá-la dele.
+      await falhar(rita);
+      expect(conversa.scrollTop).toBe(716);
+      expect(wrapper.findAll('[data-nao-enviada]')).toHaveLength(2);
+      expect(ambar()).toEqual([false, true]);
+    });
+
+    it('conferir a anterior não tira o destaque da ação da vez', async () => {
+      comDuas();
+      AutonomiaGuideAPI.executarAcao.mockRejectedValueOnce({
+        response: { status: 422, data: { acao_estado: 'sem_certeza' } },
+      });
+      wrapper = mountGuide();
+      await flushPromises();
+      await tocar('AUTONOMIA_GUIDE.ACTION.CONFIRM');
+      expect(ambar()).toEqual([false, true]);
+
+      AutonomiaGuideAPI.executarAcao.mockReturnValueOnce(new Promise(() => {}));
+      await tocar('AUTONOMIA_GUIDE.ACTION.CHECK_AGAIN');
+
+      expect(cartoes()[0].find('[data-conferindo]').exists()).toBe(true);
+      expect(ambar()).toEqual([false, true]);
+    });
+
+    it('sem saber recusar no servidor, a próxima aparece igual', async () => {
+      comDuas();
+      AutonomiaGuideAPI.recusarAcao.mockRejectedValueOnce({
+        response: { status: 404 },
+      });
+      wrapper = mountGuide();
+      await flushPromises();
+
+      await tocar('AUTONOMIA_GUIDE.ACTION.CANCEL');
+
+      expect(cartoes()).toHaveLength(2);
+    });
+
+    it('uma ação só não mostra a posição', async () => {
+      comAcaoProposta();
+      wrapper = mountGuide();
+      await flushPromises();
+
+      expect(posicoes()).toBe(0);
+    });
   });
 
   // #617 — o artigo que a Central de Ajuda leu ganha um segundo botão,

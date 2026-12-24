@@ -113,11 +113,6 @@ confirma:
       - PATCH crm/meta_ads_connection/funnel
       - PATCH crm/meta_ads_connection/destinations
   - motivo: >-
-      "Este contato é" fora do funil expira as sugestões de card do contato e, com arquivar_cards, arquiva os cards
-      abertos dele em lote (#2084).
-    acoes:
-      - PUT crm/contacts/:contact_id/relacao
-  - motivo: >-
       Trazer minha lista: a conferência grava com update_all, anexo e job, onde o caderno não chega. O Desfazer de
       uma lista apaga pessoas e esvazia campos em lote, num job, e não tem desfazer do desfazer (#2896).
     acoes:
@@ -1249,6 +1244,7 @@ faz:
       - POST crm/cards/:id/unlink_conversation
       - POST crm/cards/from_conversation
       - POST crm/cards/restore
+      - PUT crm/contacts/:contact_id/relacao
       - POST crm/conversations/:conversation_id/repasse/manter
       - POST crm/conversations/:conversation_id/subject_suggestions/:suggestion_id/dismiss
       - PATCH crm/follow_up_series/:id

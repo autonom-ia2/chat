@@ -13,7 +13,7 @@
 # cada passo anotado para desfazer, e — só para o que não tem volta — a
 # PROPOSTA que a tela mostra com o botão Confirmar.
 class Autonomia::Guide::Contexto
-  attr_reader :account, :user, :account_user, :proposta, :telas, :artigos, :execucao, :registro, :turno_id, :tarefa,
+  attr_reader :account, :user, :account_user, :telas, :artigos, :execucao, :registro, :turno_id, :tarefa,
               :revisao, :pedido_id
 
   # Até 5 telas e 5 artigos por turno (#636). Cinco porque é mais do que uma
@@ -38,6 +38,7 @@ class Autonomia::Guide::Contexto
     @telas = []
     @artigos = []
     @lembrancas = {}
+    @propostas = []
   end
 
   # O `Answerer` avisa cada ferramenta chamada no turno; vai para o registro do pedido (#861).
@@ -126,13 +127,37 @@ class Autonomia::Guide::Contexto
     resultado
   end
 
-  # UMA proposta por turno, e só para o que não tem desfazer. O modelo pode chamar a ferramenta mais de uma vez
-  # enquanto pensa; a tela tem um par de botões só, e dois pedidos empilhados
-  # fariam a pessoa confirmar um e achar que confirmou o outro. Fica a última,
-  # que é a que a resposta dele descreve.
+  # As ações sem desfazer que o Guia propôs neste turno, na ordem. A tela mostra uma de cada vez (`FilaDeAcoes`).
+  #
+  # O modelo também propõe de novo para corrigir: a mesma mudança, no mesmo registro, pedida numa ida seguinte toma o lugar
+  # da anterior. Criar e mandar (POST) sempre somam: duas campanhas ou duas mensagens podem vir uma em cada ida. A que veio
+  # igual em tudo é a mesma, e fica uma só.
+  # -> { total:, no_lugar_de: a frase da que saiu, ou nil }
   def propor(nome:, dados:, descricao:)
-    @proposta = { nome: nome, dados: dados, descricao: descricao }
+    nova = { nome: nome, dados: dados, descricao: descricao }
+    ida = @registro&.ida_atual
+    lugar = lugar_da(nova, ida)
+    saiu = @propostas[lugar][:proposta] if lugar
+    @propostas[lugar || @propostas.size] = { proposta: nova, ida: ida }
+    { total: @propostas.size, no_lugar_de: (saiu.dig(:descricao, :frase) if saiu && corpo_de(saiu) != corpo_de(nova)) }
   end
+
+  # O `acao` da resposta: a primeira, com as próximas na fila; nil sem nenhuma.
+  def proposta = ::Autonomia::Guide::FilaDeAcoes.montar(@propostas.pluck(:proposta))
+
+  # O lugar da proposta que esta repete ou corrige; nil quando ela é outra mudança.
+  def lugar_da(nova, ida)
+    do_alvo = @propostas.each_index.select { |lugar| alvo_de(@propostas[lugar][:proposta]) == alvo_de(nova) }
+    igual = do_alvo.find { |lugar| corpo_de(@propostas[lugar][:proposta]) == corpo_de(nova) }
+    return igual if igual || nova[:nome].start_with?('POST ')
+
+    do_alvo.find { |lugar| @propostas[lugar][:ida] != ida }
+  end
+
+  # A ação e o registro.
+  def alvo_de(proposta) = [proposta[:nome], proposta.dig(:dados, :caminho).to_h.transform_values(&:to_s)]
+
+  def corpo_de(proposta) = proposta.dig(:dados, :corpo)
 
   # #936 — a tarefa longa que o Guia planejou neste turno: a tela mostra o cartão dela (`tarefa:
   # {id, status}` na resposta) e busca o resto em `GET tarefas/:id`. A última vale.

@@ -173,6 +173,7 @@ const addAssistantMessage = ({
   idDoEnvio = null,
   retomar = null,
   antesDosPedidos = null,
+  depoisDe = null,
 } = {}) => {
   const record = {
     id: nextId,
@@ -216,6 +217,12 @@ const addAssistantMessage = ({
     antesDosPedidos: antesDosPedidos || [],
   };
   nextId += 1;
+  // #4085 — a próxima ação da fila entra logo abaixo da que foi respondida.
+  if (depoisDe) {
+    const lugar = state.messages.findIndex(m => m.id === depoisDe) + 1;
+    state.messages.splice(lugar, 0, record);
+    return state.messages[lugar];
+  }
   // A pessoa escreveu depois da última rodada do Guia: essas mensagens viram a
   // pergunta seguinte (`seguinte`), e esta resposta fica antes delas, no lugar
   // em que aconteceu.
@@ -471,8 +478,9 @@ const hidratar = (conversa, avisos = {}) => {
       mensagemDaPessoa(turno);
       return;
     }
-    // #935 — o aviso do Guia não tem pergunta: só a fala dele entra.
-    if (turno.aviso_id) {
+    // #935 — o aviso do Guia não tem pergunta: só a fala dele entra. #4085 — nem
+    // a ação que não foi a primeira da fila: só o cartão dela.
+    if (turno.aviso_id || turno.acao?.fila?.posicao > 1) {
       const resposta = respostaDoTurno(turno, avisos);
       if (resposta) addAssistantMessage(resposta);
       return;
@@ -499,6 +507,17 @@ const acrescentarAvisos = turnos => {
     .filter(Boolean)
     .forEach(resposta => addAssistantMessage(resposta));
 };
+
+// #4085 — a pergunta repetida depois de a pessoa já ter respondido uma ação da fila
+// em outra aba: os cartões entram logo abaixo da resposta, como na conversa reaberta.
+const acrescentarDaFila = (turnos, abaixoDe) =>
+  turnos
+    .map(turno => respostaDoTurno(turno, {}))
+    .filter(Boolean)
+    .reduce(
+      (depoisDe, resposta) => addAssistantMessage({ ...resposta, depoisDe }).id,
+      abaixoDe
+    );
 
 // #859 — ciclo da pergunta pendente. Toda função recebe a `chave` (ou o dono)
 // e não faz nada quando o pendente já é outro ou sumiu ("Nova conversa", troca
@@ -541,6 +560,62 @@ const fecharPendente = chave => {
 
 const temPendente = () => Boolean(state.pendente);
 
+// Os estados em que a pessoa já respondeu: a próxima da fila aparece.
+const RESPONDIDA = ['feita', 'falhou', 'sem_certeza', 'cancelada'];
+
+// Os cartões da mesma fila, que ficam juntos na conversa. A posição 1 abre outra.
+const cartoesDaFila = registro => {
+  const filaEm = lugar => state.messages[lugar]?.acao?.fila;
+  let inicio = state.messages.findIndex(m => m.id === registro.id);
+  let fim = inicio + 1;
+  while (filaEm(inicio).posicao > 1 && filaEm(inicio - 1)) inicio -= 1;
+  while (filaEm(fim)?.posicao > 1) fim += 1;
+  return state.messages.slice(inicio, fim);
+};
+
+// #4085 — com várias ações propostas, a pessoa responde uma de cada vez, na ordem.
+// Se uma conferida depois não foi feita, ela volta a perguntar, e a que já esperava
+// abaixo volta para a fila: nunca há duas perguntas, e nenhuma se perde.
+const umaPorVez = registro => {
+  if (!registro.acao?.fila) return;
+  const cartoes = cartoesDaFila(registro);
+  const [daVez, ...sobram] = cartoes.filter(m => m.acaoEstado === 'aguardando');
+  const guardadas = [
+    ...sobram.map(({ acao, pedidoId }) => ({ ...acao, pedido_id: pedidoId })),
+    ...cartoes.flatMap(m => m.acao.fila.proximas || []),
+  ].sort((a, b) => a.fila.posicao - b.fila.posicao);
+  if (!guardadas.length) return;
+  const deCima = cartoes.filter(
+    m => m.acao.fila.posicao < guardadas[0].fila.posicao
+  );
+  // Uma de cima ainda está sendo feita ou conferida: pode voltar a perguntar.
+  if (!daVez && !deCima.every(m => RESPONDIDA.includes(m.acaoEstado))) return;
+
+  const guardarEm = (acao, proximas) => ({
+    ...acao,
+    fila: { ...acao.fila, proximas },
+  });
+  cartoes.forEach(m => {
+    m.acao = guardarEm(m.acao, m.id === daVez?.id ? guardadas : []);
+  });
+  sobram.forEach(({ id }) =>
+    state.messages.splice(
+      state.messages.findIndex(m => m.id === id),
+      1
+    )
+  );
+  if (daVez) return;
+
+  const [{ pedido_id: pedidoId, ...acao }, ...proximas] = guardadas;
+  const proxima = addAssistantMessage({
+    content: '',
+    acao: guardarEm(acao, proximas),
+    pedidoId,
+    depoisDe: deCima.at(-1).id,
+  });
+  proxima.chegouEm = Date.now();
+};
+
 // Devolve `false` quando o registro não existe mais — troca de conta ou "Nova
 // conversa" durante os segundos da execução. Quem chama precisa saber disso:
 // a ação já rodou no servidor, e sem esse retorno o desfecho sumia em silêncio.
@@ -552,6 +627,7 @@ const marcarAcao = (id, estado, resultado = null, tela = null) => {
   // #4083 — onde ver se foi feito, quando nem o servidor sabe.
   registro.acaoTela = tela;
   registro.acaoConferindo = false;
+  umaPorVez(registro);
   return true;
 };
 
@@ -613,6 +689,7 @@ export const useAutonomiaGuideStore = () => ({
   reset,
   hidratar,
   acrescentarAvisos,
+  acrescentarDaFila,
   definirConversa,
   conversaAtual,
   pendente: () => readonly(state).pendente,
