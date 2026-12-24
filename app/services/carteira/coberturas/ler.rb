@@ -91,9 +91,14 @@ class Carteira::Coberturas::Ler
     lido = perguntar(Carteira::Coberturas::Pagamento) if deste_seguro?
     return { 'pagamento' => {} } unless lido && desta_apolice?(lido)
 
-    { **lido.slice('pagamento'), 'so_dele' => (true if so_dele?(lido)) }.compact
+    { 'pagamento' => sem_a_conta_parcial(lido), 'so_dele' => (true if so_dele?(lido)) }.compact
   rescue Carteira::Leitor::Paginas::Ilegivel, Carteira::Coberturas::Pergunta::Cortada => e
     vazia(e.class.name, { 'pagamento' => {} })
+  end
+
+  # A tabela das parcelas pode continuar na página que não foi lida: ficam os vencimentos, sem dizer quantas são.
+  def sem_a_conta_parcial(lido)
+    lido['contadas'] && !inteiro? ? lido['pagamento'].except('quantidade') : lido['pagamento']
   end
 
   def perguntar(pergunta)

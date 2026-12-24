@@ -94,8 +94,9 @@ class Carteira::Leitor::Paginas
     @escolhidas ||= ler
   end
 
-  # Nenhuma página traz um CPF ou CNPJ que não esteja nas que foram lidas (#4146). A folha escaneada passa pelo OCR: a primeira
-  # chamada é com o arquivo ainda no lugar. Falso também quando não dá para saber: a folha que o OCR não lê, ou páginas demais.
+  # Nenhuma página traz um CPF ou CNPJ, inteiro ou com dígitos escondidos, que não esteja nas que foram lidas (#4146). A folha
+  # escaneada passa pelo OCR: a primeira chamada é com o arquivo ainda no lugar. Falso também quando não dá para saber: a folha que
+  # o OCR não lê, ou páginas demais.
   def sem_documento_de_fora?
     return @sem_documento_de_fora if defined?(@sem_documento_de_fora)
 
@@ -113,7 +114,17 @@ class Carteira::Leitor::Paginas
     lidas.none? { |lida| sem_texto?(lida) } && de_fora(lidas + (0...@total).map { |indice| texto(indice) }).empty?
   end
 
-  def de_fora(textos) = documentos_em(textos) - documentos_em(escolhidas.map(&:texto))
+  def de_fora(textos) = (documentos_em(textos) - das_escolhidas) + escondidos_de_fora(textos)
+
+  def das_escolhidas = @das_escolhidas ||= documentos_em(escolhidas.map(&:texto))
+
+  # O escondido que pode ser um dos lidos é dele mesmo: a seguradora costuma esconder o CPF do próprio segurado.
+  def escondidos_de_fora(textos)
+    de_fora = escondidos_em(textos) - escondidos_em(escolhidas.map(&:texto))
+    de_fora.reject { |escondido| das_escolhidas.any? { |documento| TOKENS.pode_ser?(escondido, documento) } }
+  end
+
+  def escondidos_em(textos) = textos.flat_map { |texto| TOKENS.new(texto).documentos_escondidos }
 
   # Há algo nela que o texto do PDF não diz.
   def escaneada?(indice)

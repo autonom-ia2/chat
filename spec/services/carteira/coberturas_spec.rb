@@ -618,6 +618,20 @@ RSpec.describe Carteira::Coberturas, :aggregate_failures do
         expect(described_class.completa?(apolice)).to be(true)
       end
 
+      it 'a quantidade contada na lista só vale com o arquivo inteiro lido: a tabela pode continuar noutra página' do
+        guardado = lambda do |lido, total|
+          allow(pagamento).to receive(:call).and_return({ **do_pagamento, **lido })
+          allow_any_instance_of(Carteira::Leitor::Paginas).to receive(:total).and_return(total) # rubocop:disable RSpec/AnyInstance
+          described_class.gravar(apolice, coberturas: { 'linhas' => [] })
+          ler.coberturas['pagamento']
+        end
+        paginas = apolice.pdf.open { |arquivo| Carteira::Leitor::Paginas.new(arquivo.path, maximo: 12, seguintes: true).escolhidas.size }
+
+        expect(guardado.call({ 'contadas' => true }, paginas)).to eq(parcelas)
+        expect(guardado.call({ 'contadas' => true }, 40)).to eq(parcelas.except('quantidade'))
+        expect(guardado.call({}, 40)).to eq(parcelas)
+      end
+
       it 'o PDF só fica confirmado como só dele sem outro segurado, nem no arquivo inteiro' do
         leitura = lambda do |outros, sem_outros|
           allow(pagamento).to receive(:call).and_return({ **do_pagamento, 'outros_segurados' => outros })
