@@ -16,7 +16,7 @@ vi.mock('dashboard/composables/store', () => ({
   },
 }));
 vi.mock('dashboard/api/autonomiaGuide', () => ({
-  default: { executarAcao: vi.fn() },
+  default: { executarAcao: vi.fn(), recusarAcao: vi.fn() },
 }));
 vi.mock('../contaMudou', () => ({ avisarContaMudou: vi.fn() }));
 
@@ -36,7 +36,8 @@ describe('useAcaoDoGuia, sem saber se a ação foi feita', () => {
     response: { status: 409, data: { acao_estado: estado, ...extra } },
   });
   let escopo;
-  const usar = () => escopo.run(() => useAcaoDoGuia({ aoConfirmar: vi.fn() }));
+  const aoConfirmar = vi.fn();
+  const usar = () => escopo.run(() => useAcaoDoGuia({ aoConfirmar }));
   const internet = ligada =>
     vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(ligada);
   const tocar = (dados = {}) => {
@@ -55,6 +56,7 @@ describe('useAcaoDoGuia, sem saber se a ação foi feita', () => {
     vi.useFakeTimers();
     escopo = effectScope();
     useAlert.mockReset();
+    aoConfirmar.mockReset();
     AutonomiaGuideAPI.executarAcao.mockReset();
     internet(true);
   });
@@ -197,6 +199,62 @@ describe('useAcaoDoGuia, sem saber se a ação foi feita', () => {
     expect(
       AutonomiaGuideAPI.executarAcao.mock.calls.map(([p]) => !!p.repeticao)
     ).toEqual([false, true, false]);
+  });
+
+  describe('o "Não" quando a pessoa já disse "Sim" em outra aba', () => {
+    const recusar = () => {
+      store.addAssistantMessage({
+        content: 'Confira.',
+        acao: ACAO,
+        pedidoId: 'pedido-1',
+      });
+      const item = store.messages[store.messages.length - 1];
+      const { recusarAcao, confirmarAcao } = usar();
+      recusarAcao(item);
+      return { item, confirmarAcao };
+    };
+    const respostaDoServidor = data =>
+      AutonomiaGuideAPI.recusarAcao.mockResolvedValueOnce({ data });
+
+    it('mostra o que foi feito, e não que não foi', async () => {
+      respostaDoServidor({ acao_estado: 'feita', mensagem: 'Enviada.' });
+      const { item } = recusar();
+      expect(item.acaoEstado).toBe('cancelada');
+      await flushPromises();
+      expect(item.acaoEstado).toBe('feita');
+      expect(item.acaoResultado).toBe('Enviada.');
+      expect(aoConfirmar).toHaveBeenCalledWith('x');
+      expect(AutonomiaGuideAPI.executarAcao).not.toHaveBeenCalled();
+    });
+
+    it('ainda sendo feita: não garante que não foi', async () => {
+      respostaDoServidor({ acao_estado: 'comecou' });
+      const { item } = recusar();
+      await flushPromises();
+      expect(item.acaoEstado).toBe('sem_certeza');
+      expect(item.acaoResultado).toBe('AUTONOMIA_GUIDE.ACTION.NOT_SURE');
+    });
+
+    it('a recusa que valeu, ou que se perdeu, continua recusa', async () => {
+      respostaDoServidor('');
+      const { item } = recusar();
+      await flushPromises();
+      expect(item.acaoEstado).toBe('cancelada');
+
+      AutonomiaGuideAPI.recusarAcao.mockRejectedValueOnce(new Error('caiu'));
+      const { item: outro } = recusar();
+      await flushPromises();
+      expect(outro.acaoEstado).toBe('cancelada');
+    });
+
+    it('a pessoa mudou de ideia antes da resposta: vale o toque dela', async () => {
+      respostaDoServidor({ acao_estado: 'comecou' });
+      AutonomiaGuideAPI.executarAcao.mockReturnValueOnce(new Promise(() => {}));
+      const { item, confirmarAcao } = recusar();
+      confirmarAcao(item);
+      await flushPromises();
+      expect(item.acaoEstado).toBe('executando');
+    });
   });
 
   it('nem o servidor sabe: guarda a tela onde a pessoa vê, e conferir não executa', async () => {

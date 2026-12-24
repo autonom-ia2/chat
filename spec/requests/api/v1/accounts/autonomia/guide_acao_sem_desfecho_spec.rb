@@ -207,4 +207,15 @@ RSpec.describe 'Guia da Plataforma — ação que ficou sem desfecho', type: :re
     expect(enviadas).to eq(1)
     expect(turno.reload.acao_estado).to eq('feita')
   end
+
+  it 'o "Não" numa aba velha, de uma ação já feita, responde o que foi feito', :aggregate_failures do
+    turno.update!(acao: { nome: mensagem[:acao], dados: mensagem[:dados], descricao: { frase: 'Mandar para a Rita' } })
+    executar
+    post "/api/v1/accounts/#{account.id}/autonomia/guide/acoes/recusar",
+         params: { pedido_id: turno.pedido_id }, headers: admin.create_new_auth_token, as: :json
+
+    expect(response.parsed_body).to eq('acao_estado' => 'feita', 'mensagem' => turno.reload.acao_resultado)
+    expect(turno.acao_estado).to eq('feita')
+    expect(enviadas).to eq(1)
+  end
 end

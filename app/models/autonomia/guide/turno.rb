@@ -82,9 +82,11 @@ class Autonomia::Guide::Turno < ApplicationRecord
     end
 
     # A pessoa disse "Não" no cartão. Só vale enquanto ninguém confirmou: o "Sim" que já começou não vira recusa.
+    # -> o turno como ficou, ou nil
     def recusar(account, user, pedido_id)
-      de(account, user).where(pedido_id: pedido_id, acao_estado: nil).where.not(acao: nil)
-                       .update_all(acao_estado: ACAO_CANCELADA, updated_at: Time.current) # rubocop:disable Rails/SkipsModelValidations
+      deste = de(account, user).where(pedido_id: pedido_id).where.not(acao: nil)
+      deste.where(acao_estado: nil).update_all(acao_estado: ACAO_CANCELADA, updated_at: Time.current) # rubocop:disable Rails/SkipsModelValidations
+      deste.first
     end
 
     # A mensagem junta que vai ser respondida por conta própria: virou a pergunta seguinte (`ChatJob#encerrar`).
@@ -159,6 +161,9 @@ class Autonomia::Guide::Turno < ApplicationRecord
 
   # Sem toque da pessoa, ou sem desfecho conhecido.
   def acao_aberta? = [nil, ACAO_COMECOU].include?(acao_estado)
+
+  # A pessoa disse "Sim", e a ação foi feita ou está sendo.
+  def acao_confirmada? = [ACAO_COMECOU, ACAO_FEITA].include?(acao_estado)
 
   # O pedido que leu esta mensagem e respondeu por ela (status `junto`).
   def junto_de

@@ -214,12 +214,27 @@ export function useAcaoDoGuia({ aoConfirmar }) {
       : undefined;
 
   // O "Não". O servidor guarda, para a conversa reaberta não perguntar de novo; se
-  // ele não souber, a pessoa só revê o cartão.
-  const recusarAcao = item => {
+  // ele não souber, a pessoa só revê o cartão. Se ela já tinha dito "Sim" em outra
+  // aba, o cartão mostra no que deu, em vez de dizer que não foi feito.
+  const recusarAcao = async item => {
     if (acabouDeChegar(item)) return;
+    const conta = accountId.value;
     store.marcarAcao(item.id, 'cancelada');
-    if (item.pedidoId)
-      AutonomiaGuideAPI.recusarAcao(item.pedidoId).catch(() => {});
+    if (!item.pedidoId) return;
+    const resposta = await AutonomiaGuideAPI.recusarAcao(item.pedidoId).catch(
+      () => null
+    );
+    const { acao_estado: estado, mensagem } = resposta?.data || {};
+    // Enquanto a resposta vinha, a pessoa mudou de ideia ou de conta.
+    if (item.acaoEstado !== 'cancelada' || accountId.value !== conta) return;
+    if (estado === 'feita') {
+      store.marcarAcao(item.id, estado, mensagem);
+      avisarContaMudou([item.acao.nome]);
+      aoConfirmar(item.acao.nome);
+    } else if (estado === 'comecou') {
+      const frase = t('AUTONOMIA_GUIDE.ACTION.NOT_SURE');
+      store.marcarAcao(item.id, SEM_CERTEZA, frase);
+    }
   };
 
   // Já houve um envio e o cartão não tem desfecho: pergunta ao servidor no que deu.
