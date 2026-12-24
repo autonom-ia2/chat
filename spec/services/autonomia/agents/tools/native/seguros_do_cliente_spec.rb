@@ -434,6 +434,21 @@ RSpec.describe Autonomia::Agents::Tools::Native::SegurosDoCliente, :aggregate_fa
       expect(resposta['orientacao'].index('Batida, roubo ou guincho')).to be < resposta['orientacao'].index('`procurar`')
     end
 
+    it 'enquanto procura no texto, o cliente vê "digitando"; na consulta de sempre, e na ligação, não' do
+      digitando = instance_double(Conversations::ChannelTyping::Deliverer, perform: nil)
+      allow(Conversations::ChannelTyping::Deliverer).to receive(:new).and_return(digitando)
+      consultar(cpf: cpf, placa: 'ABC1D23')
+      expect(digitando).not_to have_received(:perform)
+
+      consultar(procurar: 'cobre retrovisor?')
+      expect(digitando).to have_received(:perform).once
+      expect(Conversations::ChannelTyping::Deliverer).to have_received(:new).with(conversation: conversa, typing_status: 'on', timeout: 3)
+
+      na_ligacao = Autonomia::Agents::Tools::Delivery.new(conversation: conversa, agent_inbox: nil, origin_message_id: 1).tap(&:na_ligacao!)
+      described_class.new(agent: agent, params: { 'procurar' => 'cobre retrovisor?' }, delivery: na_ligacao).call
+      expect(digitando).to have_received(:perform).once
+    end
+
     it 'no Testar, a pergunta que iria ao texto diz que ali não há PDF' do
       resposta = JSON.parse(described_class.new(agent: agent, params: { 'procurar' => 'enchente?' }).call)
 

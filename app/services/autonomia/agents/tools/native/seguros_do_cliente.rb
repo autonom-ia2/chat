@@ -55,7 +55,8 @@ class Autonomia::Agents::Tools::Native::SegurosDoCliente < Autonomia::Agents::To
         'equipe, com a placa se ele disse. É por aqui que você acha o telefone da assistência e ajuda na hora. ' \
         'Use também quando ele pedir a apólice, perguntar do seguro dele ou disser algo que dependa dele (vencimento, renovação, ' \
         'parcela, o que está coberto, quanto é a franquia), mesmo logo depois de um pedido de socorro. ' \
-        'O que não vier na lista, procure no texto da apólice com `procurar`, antes de pensar na equipe. ' \
+        'O que não vier na lista, procure no texto da apólice com `procurar`, antes de dizer que não aparece nela e antes de pensar ' \
+        'na equipe. ' \
         'Se ele já mandou o CPF ou o outro dado, escrito ou em foto, mande na primeira chamada. Se não mandou, chame ' \
         'sem nenhum dado: número já conhecido traz os seguros na hora, e para o novo a resposta diz o que pedir. ' \
         'Se você já disse qual carro achou e ele respondeu que é outro, não peça a placa: passe para a equipe. ' \
@@ -88,8 +89,8 @@ class Autonomia::Agents::Tools::Native::SegurosDoCliente < Autonomia::Agents::To
                            'resposta. false para o resto.' },
         { 'name' => 'procurar', 'type' => 'string', 'required' => false,
           'description' => 'A pergunta dele, completa e em poucas palavras, para procurar no texto inteiro da apólice: use quando ' \
-                           '`coberturas` e `pagamento` já vieram e não respondem ("alagamento por enchente está coberto?", "data de ' \
-                           'vencimento da próxima parcela"). null no resto.' },
+                           '`coberturas` e `pagamento` já vieram e não respondem ("a cobertura de vidros inclui o retrovisor?", ' \
+                           '"alagamento por enchente está coberto?", "data de vencimento da próxima parcela"). null no resto.' },
         { 'name' => 'pdf', 'type' => 'string', 'required' => false, 'enum' => PdfPedido::PDFS,
           'description' => '"mandar" quando ele pede a apólice, o PDF ou o documento do seguro. "mandar_de_novo" só quando ele diz que o ' \
                            'PDF não chegou ou pede outra vez depois de receber. null se ele não pediu.' }
@@ -177,9 +178,16 @@ class Autonomia::Agents::Tools::Native::SegurosDoCliente < Autonomia::Agents::To
 
   # No turno da volta não se promete outra.
   def para_o_agente(apolices)
+    digitando if params['procurar'].present? && !delivery.na_ligacao?
     ::Carteira::SegurosParaOAgente.new(conversa.account, apolices, seguro: params['seguro'], placa: params['placa'],
                                                                    perguntou: perguntou, procurar: params['procurar'],
                                                                    conversa: (conversa unless delivery.turno_de_evento?))
+  end
+
+  # Procurar no texto leva alguns segundos: ele vê que a resposta está vindo. Nunca levanta.
+  def digitando
+    prazo = ::Conversations::ChannelTyping::DeliverJob::CHANNEL_TIMEOUT_SECONDS
+    ::Conversations::ChannelTyping::Deliverer.new(conversation: conversa, typing_status: 'on', timeout: prazo).perform
   end
 
   # O PDF que ele pediu. O que ainda está sendo lido tem a volta agendada na consulta (Voz::SeguroNaLigacao.consultar).

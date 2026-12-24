@@ -46,7 +46,7 @@ RSpec.describe Carteira::Coberturas::Procura, :aggregate_failures do
       entrada = JSON.parse(pedido[:input])
       expect(entrada).to include('pergunta' => 'até quando aviso da batida?', 'segurado_documento' => '12345678909')
       expect(entrada['paginas'].pluck('numero')).to eq([1, 2])
-      expect(pedido).to include(schema: described_class::SCHEMA, timeout: described_class::TIMEOUT)
+      expect(pedido).to include(schema: described_class::SCHEMA, timeout: be_within(5).of(described_class::TIMEOUT))
     end
   end
 
@@ -175,6 +175,29 @@ RSpec.describe Carteira::Coberturas::Procura, :aggregate_failures do
 
       expect(procurar).to have_attributes(trechos: [include('trecho' => frase)], faltou: true)
       expect(cliente).to have_received(:create).twice
+    end
+
+    # O cliente está esperando: a segunda só tem o que sobrou da primeira.
+    it 'cabe no tempo que resta; quando ele acabou, valem os que conferem na primeira' do
+      com_o_texto(aviso)
+      agora = 100.0
+      gasta = 20
+      prazos = []
+      allow(Process).to receive(:clock_gettime).and_call_original
+      allow(Process).to receive(:clock_gettime).with(Process::CLOCK_MONOTONIC) { agora }
+      lista = [['em até 7 dias', 1], ['não cobre granizo', 1]].map { |trecho, pagina| { trecho: trecho, pagina: pagina, do_seguro: true } }
+      allow(cliente).to receive(:create) do |**pedido|
+        prazos << pedido[:timeout]
+        agora += gasta
+        { text: { numero: nil, fim_vigencia: nil, outros_segurados: false, trechos: lista }.to_json, usage: {} }
+      end
+
+      expect(procurar).to have_attributes(faltou: true)
+      expect(prazos).to eq([described_class::TIMEOUT, described_class::TIMEOUT - gasta])
+
+      gasta = described_class::TIMEOUT - 1
+      expect(procurar).to have_attributes(trechos: [include('trecho' => frase)], faltou: true)
+      expect(prazos.size).to eq(3)
     end
 
     it 'e quando a IA falha; não deu nas duas, não há resposta, e o log não leva nada do texto nem da pergunta' do

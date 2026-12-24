@@ -16,9 +16,11 @@
 class Carteira::Coberturas::Procura < Carteira::Coberturas::Pergunta
   FEATURE = 'carteira_procura'.freeze
   LISTA = 'trechos'.freeze
-  # O cliente está esperando.
-  TIMEOUT = 40
+  # O cliente está esperando: é o tempo das duas tentativas juntas. Na ligação, cabe no teto da Ponte (EsperaDaFerramenta::PRAZO).
+  TIMEOUT = 35
   TENTATIVAS = 2
+  # Com menos segundos que isto não dá tempo de procurar de novo.
+  MINIMO_PARA_OUTRA = 8
   # Uns 100 mil tokens: mais de cem páginas cheias de condições gerais.
   CARACTERES = 400_000
   PERGUNTA_MAXIMA = 500
@@ -78,6 +80,7 @@ class Carteira::Coberturas::Procura < Carteira::Coberturas::Pergunta
     @pergunta = pergunta.to_s.squish.first(PERGUNTA_MAXIMA)
     @todas = texto.paginas
     @paginas = que_cabem(@todas)
+    @ate = agora + TIMEOUT
     procurar(texto.inteiro && @paginas.size == texto.paginas.size)
   end
 
@@ -87,15 +90,22 @@ class Carteira::Coberturas::Procura < Carteira::Coberturas::Pergunta
     tentativas ||= 0
     tentativas += 1
     resposta = resposta_do_modelo(@paginas, documento_do_pdf)
-    trechos = conferidos(resposta, ultima: tentativas == TENTATIVAS)
+    trechos = conferidos(resposta, ultima: !outra?(tentativas))
     Achado.new(trechos.uniq, inteiro && resposta['endosso'] != true, trechos.size < resposta['trechos'].size)
   rescue NAO_CONFERE, Cortada, LEITURA::Falhou => e
-    retry if tentativas < TENTATIVAS
+    retry if outra?(tentativas)
     Rails.logger.warn("[carteira][procura] account_id=#{@account.id} apolice=#{@apolice.id} sem_resposta #{e.class.name}")
     nil
   rescue LEITURA::Desligada, LEITURA::SemIa
     nil
   end
+
+  def outra?(tentativas) = tentativas < TENTATIVAS && prazo >= MINIMO_PARA_OUTRA
+
+  # O que resta.
+  def prazo = @ate - agora
+
+  def agora = Process.clock_gettime(Process::CLOCK_MONOTONIC)
 
   def entrada(paginas, documento) = { pergunta: @pergunta, **super }
 

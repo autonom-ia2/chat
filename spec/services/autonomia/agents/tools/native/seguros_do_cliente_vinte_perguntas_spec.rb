@@ -196,7 +196,7 @@ RSpec.describe Autonomia::Agents::Tools::Native::SegurosDoCliente, :aggregate_fa
     end
   end
 
-  it 'a lista inteira não manda procurar nem chamar a equipe: a peça que não está nela é a resposta' do
+  it 'a peça que não está na lista inteira é procurada no texto antes de o agente dizer que ela não aparece' do
     guardar_a_apolice
     allow(cliente).to receive(:create) do |**pedido|
       resposta = resposta_da_ia(pedido)
@@ -209,7 +209,19 @@ RSpec.describe Autonomia::Agents::Tools::Native::SegurosDoCliente, :aggregate_fa
     expect(recebido['seguros'].sole['coberturas'].size).to eq(coberturas_da_ia.size)
     expect(recebido.to_json).not_to include('procurar')
     expect(recebido.to_json).not_to include('equipe')
-    expect(described_class::ORIENTACOES[:seguros]).to include('não aparece na apólice dele', 'não chame a equipe')
+    orientacao = described_class::ORIENTACOES[:seguros]
+    expect(orientacao.index('O que a lista não responde')).to be < orientacao.index('Só diga que não aparece')
+    expect(orientacao).to include('quando `procura` disser isso', 'não chame a equipe')
+    expect(described_class.description).to include('antes de dizer que não aparece nela')
+
+    # Escrita só na regra dos vidros.
+    allow(Carteira::TextoDoPdf).to receive(:de).and_wrap_original do |original, seguro|
+      original.call(seguro).tap { |texto| texto.paginas[2].texto << ' A cobertura de vidros inclui os retrovisores externos.' }
+    end
+    allow(cliente).to receive(:create) { |**pedido| { text: resposta_da_ia(pedido).to_json, usage: {} } }
+    achados.push(['A cobertura de vidros inclui os retrovisores externos', 3])
+    expect(consultar(procurar: 'a cobertura de vidros inclui o retrovisor?')['seguros'].sole['procura'])
+      .to match([hash_including('pagina' => 3, 'diz' => include('vidros inclui os retrovisores externos'))])
   end
 
   it '18. com o PDF de outra pessoa guardado, nada dele sai' do

@@ -51,10 +51,11 @@ module Autonomia::Agents::Tools::Native::SegurosDoCliente::Orientacoes
              '`procurar` e, sem achar, use o do seu material ou o do site oficial da seguradora. Só chame a equipe se não achar (não ' \
              'invente) ou se ele pedir. Alguém se machucou: SAMU, 192, sem link nenhum. ' \
              'Cobertura e franquia: responda pelo que está em `coberturas`, com o limite e a franquia quando houver, e também a pergunta ' \
-             'que você disse que já respondia. A peça ou o serviço que não está na lista não aparece na apólice dele: diga isso, que é a ' \
-             'resposta, e não chame a equipe. Se a lista não tem tudo, ou se ele pergunta de uma situação, regra ou prazo (enchente, quem ' \
-             'pode dirigir, prazo para avisar), consulte de novo com `procurar` e responda pelo que vier em `procura`: o que é "regra ' \
-             'geral" só vale para quem tem aquela cobertura, e você diz assim. Quando for para consultar de novo, mande o número do ' \
+             'que você disse que já respondia. O que a lista não responde (uma peça ou um serviço que não está nela, uma situação, regra ' \
+             'ou prazo, como enchente, quem pode dirigir ou prazo para avisar) pode estar no texto: consulte de novo com `procurar` antes ' \
+             'de responder, também quando só há um nome geral, como "Vidros", que não diz se a peça dele entra. Responda pelo que vier ' \
+             'em `procura`: o que é "regra geral" só vale para quem tem aquela cobertura, e você diz assim. Só diga que não aparece na ' \
+             'apólice dele quando `procura` disser isso; aí é a resposta, e não chame a equipe. Para consultar de novo, mande o número do ' \
              '`seguro` de que ele fala; se não souber qual é, pergunte. Ter a cobertura não é promessa de pagamento: quem decide cada ' \
              'caso é a seguradora. ' \
              'Parcela: responda por `pagamento` (`proxima` é a que vem) e diga que por aqui você não vê se ela já foi paga. Falta a data ' \

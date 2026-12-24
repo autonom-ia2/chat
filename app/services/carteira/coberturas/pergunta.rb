@@ -55,12 +55,14 @@ class Carteira::Coberturas::Pergunta
 
   def chamar(paginas, documento)
     saida = @cliente.create(model: LEITURA::MODEL, instructions: self.class::INSTRUCTIONS, input: entrada(paginas, documento).to_json,
-                            schema: self.class::SCHEMA, reasoning_effort: LEITURA::EFFORT, timeout: self.class::TIMEOUT,
+                            schema: self.class::SCHEMA, reasoning_effort: LEITURA::EFFORT, timeout: prazo,
                             max_output_tokens: MAX_OUTPUT_TOKENS)
     raise Cortada if saida[:incomplete_reason].present?
 
     saida[:text].to_s
   end
+
+  def prazo = self.class::TIMEOUT
 
   def entrada(paginas, documento)
     { segurado_documento: documento, paginas: paginas.map { |pagina| { numero: pagina.numero, texto: pagina.texto } } }
