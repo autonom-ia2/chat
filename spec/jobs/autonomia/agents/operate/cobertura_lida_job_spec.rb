@@ -75,8 +75,8 @@ RSpec.describe Autonomia::Agents::Operate::CoberturaLidaJob, :aggregate_failures
 
     def reconhecido!
       dele = instance_double(Carteira::ClienteDoNumero, seguros: Carteira::Apolice.where(id: apolice.id))
-      allow(Carteira::ClienteDoNumero).to receive(:new).and_return(dele)
-      allow(Autonomia::Agents::Tools::Native::SegurosDoCliente).to receive(:na_conversa?).and_return(true)
+      allow(Carteira::ClienteDoNumero).to receive(:da_conversa).and_return(dele)
+      allow(Carteira::NumeroDaConversa).to receive(:whatsapp?).and_return(true)
     end
 
     it 'a parcela espera a leitura do pagamento, e não só a das coberturas' do

@@ -21,9 +21,10 @@ class Carteira::NumeroDaConversa
 
   class << self
     # Dá para saber de quem é a conversa? Sem perguntar nada ao WhatsApp: decide se a consulta aparece.
-    def conhecido?(conversation)
-      oficial?(conversation) || pelo_qr_code?(conversation)
-    end
+    def conhecido?(conversation) = whatsapp?(conversation)
+
+    # É um WhatsApp, e se sabe o número?
+    def whatsapp?(conversation) = oficial?(conversation) || pelo_qr_code?(conversation)
 
     # -> o número, ou nil. ligacao: a ligação (Call) em que a resposta vai ser falada.
     def da(conversation, ligacao: nil)
