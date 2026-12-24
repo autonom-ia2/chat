@@ -6,6 +6,8 @@
 # turno, anotado em `Autonomia::Guide::Execucao`; o que não tem volta ele propõe, e só `executar_acao`
 # grava, depois do clique em confirmar na tela.
 class Api::V1::Accounts::Autonomia::GuideController < Api::V1::Accounts::BaseController
+  include ::Autonomia::PerguntaRepetida
+
   before_action :ensure_guide_enabled
 
   # #572 — a pergunta NÃO é respondida aqui. Esta ação abre o pedido, põe o
@@ -21,11 +23,14 @@ class Api::V1::Accounts::Autonomia::GuideController < Api::V1::Accounts::BaseCon
   def chat
     # #935 — a primeira pergunta de um administrador planta as vigias padrão da conta (escrita só em POST).
     ::Autonomia::Guide::VigiasPadrao.plantar(Current.account, Current.account_user)
+    repetida = pergunta_repetida
+    return receber_de_novo(repetida) if repetida
+
     conversa = conversa_do_pedido
     return head :not_found if conversa.nil?
 
     historico = historico_de(conversa)
-    pedido = SecureRandom.uuid
+    pedido = pedido_da_tela || SecureRandom.uuid
     # O turno nasce antes do encaminhamento: se a mensagem entrar no trabalho em curso, ele fica junto daquele pedido
     # (`Turno.juntar`).
     ::Autonomia::Guide::Turno.abrir(conversa: conversa, pedido_id: pedido, pergunta: params[:message],
@@ -79,7 +84,7 @@ class Api::V1::Accounts::Autonomia::GuideController < Api::V1::Accounts::BaseCon
     return render json: { error: I18n.t('autonomia.guide.file.required') }, status: :unprocessable_entity if file.blank?
 
     content_type = Marcel::MimeType.for(file.tempfile, name: file.original_filename).to_s
-    erro = erro_do_arquivo(file, content_type)
+    erro = ::Autonomia::Guide::Arquivos.recusa(file, content_type)
     return render json: { error: erro }, status: :unprocessable_entity if erro
 
     file.tempfile.rewind
@@ -146,12 +151,6 @@ class Api::V1::Accounts::Autonomia::GuideController < Api::V1::Accounts::BaseCon
     file.present? && ::Autonomia::Guide::LeitorDeMidia.tipo(content_type) == 'audio' && file.size <= MAX_AUDIO_DE_VOZ
   end
 
-  def erro_do_arquivo(file, content_type)
-    return I18n.t('autonomia.guide.file.invalid_type') unless ::Autonomia::Guide::Arquivos.legivel?(content_type)
-
-    I18n.t('autonomia.guide.file.too_large') if file.size > ::Autonomia::Guide::Arquivos::MAX_BYTES
-  end
-
   LIMITE_DE_EXECUCOES = 50
 
   # O corpo da ação é conteúdo livre (os campos do recurso), então não cabe strong
@@ -171,20 +170,20 @@ class Api::V1::Accounts::Autonomia::GuideController < Api::V1::Accounts::BaseCon
 
   # O trabalho em curso (a mensagem do meio) ou um Guia novo (`Encaminhamento`). Não deu para saber qual: o turno
   # termina em falha — ao reabrir, a conversa mostra o "Tentar de novo" — e a tela diz que não deu.
-  def encaminhar(pedido, conversa, historico)
+  # `na_tela`: a conversa em que a pessoa está, quando não é a da pergunta (`PerguntaRepetida`).
+  def encaminhar(pedido, conversa, historico, mensagem: params[:message].to_s, na_tela: conversa)
     junto_de = ::Autonomia::Guide::Encaminhamento.encaminhar(pedido, conversa: conversa, junto_de: params[:junto_de].to_s,
-                                                                     pergunta: pergunta(historico))
-    render json: { id: pedido, status: ::Autonomia::Guide::Pedido::PENDENTE, conversa_id: conversa.id,
-                   junto_de: junto_de }.compact, status: :accepted
+                                                                     pergunta: pergunta(historico, mensagem))
+    aceitar(pedido, na_tela, junto_de)
   rescue ::Autonomia::Guide::Encaminhamento::Ocupado, Redis::BaseError => e
-    ::Autonomia::Guide::Turno.falhar(pedido, ::Autonomia::Guide::Registro.new.diagnostico(erro: e.class.name))
+    ::Autonomia::Guide::Turno.nao_entrou_na_fila(pedido, e)
     head :service_unavailable
   end
 
   # Quem perguntou, o quê, o histórico, a tela e o idioma: tudo o que o job precisa, serializável.
-  def pergunta(historico)
+  def pergunta(historico, mensagem)
     { 'account_id' => Current.account.id, 'user_id' => Current.user.id,
-      'mensagem' => params[:message].to_s, 'historico' => historico,
+      'mensagem' => mensagem, 'historico' => historico,
       'tela' => params[:route_context].to_s, 'parametros' => parametros_da_tela, 'contexto_tela' => contexto_da_tela,
       'locale' => I18n.locale.to_s,
       'arquivos' => Array(params[:arquivos]).map(&:to_s).first(::Autonomia::Guide::Arquivos::MAX_POR_TURNO) }
