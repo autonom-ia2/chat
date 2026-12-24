@@ -338,7 +338,7 @@ RSpec.describe Carteira::SegurosParaOAgente, :aggregate_failures do
     end
 
     it 'o que espera a corretora e pode ser de outra pessoa não é procurado; o do mesmo carro é, e o vencido avisa' do
-      apolice = lida(seguro('VALE'), 'diferente' => { 'caso' => 'outro' })
+      apolice = lida(seguro('VALE'), { 'diferente' => { 'caso' => 'outro' } })
       allow(Carteira::Coberturas::Procura).to receive(:new).and_call_original
       expect(consulta.call[:seguros].sole[:procura]).to eq(described_class::Procura::NAO_DEU)
       expect(Carteira::TextoDoPdf.tem?(apolice.reload)).to be(false)
