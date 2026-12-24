@@ -19,7 +19,7 @@ RSpec.describe Crm::Memoria::Leitor::DepoisDaTroca, :aggregate_failures do
                                    valor: "valor de #{chave}", fonte: fonte, status: 'alegado', prova_message_ids: provas, gerado_por: 'teste')
   end
 
-  def disse = mensagem!(conversation, content: 'oi').id
+  def disse(texto = 'oi') = mensagem!(conversation, content: texto).id
   def consultou! = Carteira::Confirmacao.mostrou?(conversation.contact_inbox, account)
 
   def trocou_de_numero!
@@ -76,14 +76,32 @@ RSpec.describe Crm::Memoria::Leitor::DepoisDaTroca, :aggregate_failures do
     Crm::MemoriaFato.find_by!(chave: 'placa').update!(fonte: 'pessoa_corrigiu', status: 'confirmado', travado: true)
     consultou!
     trocou_de_numero!
-    %w[cep placa].each { |chave| fato!(chave, [antiga]) }
+    %w[cep placa].each { |chave| fato!(chave, [antiga, disse]) }
     expect(lidos).to be_empty
+    expect(Crm::MemoriaFato.where(contact_id: contact.id).pluck(:versao)).to eq([1, 1])
 
-    2.times { %w[cep placa].each { |chave| fato!(chave, [disse]) } }
+    # A avaliação cita a mensagem de antes junto com a de agora.
+    ditas = %w[cep placa].index_with { |chave| disse("é valor de #{chave}") }
+    2.times { ditas.each { |chave, dita| fato!(chave, [antiga, dita]) } }
     expect(lidos).to contain_exactly('cep', 'placa')
     vigentes = Crm::MemoriaFato.vigentes.where(contact_id: contact.id).index_by(&:chave)
     expect(vigentes.transform_values(&:versao)).to eq('cep' => 2, 'placa' => 2)
+    expect(vigentes.transform_values(&:prova_message_ids)).to eq(ditas.transform_values { |dita| [dita] })
     expect(vigentes['placa']).to have_attributes(fonte: 'pessoa_corrigiu', status: 'confirmado', travado: true)
+  end
+
+  it 'a correção da equipe volta a ser lida e continua valendo se o cliente apagar a mensagem' do
+    Crm::Memoria::Correcao.corrigir!(card: card, user: create(:user, account: account), grupo: 'pedido', chave: 'placa', valor: 'valor de placa')
+    consultou!
+    trocou_de_numero!
+    expect(lidos).to be_empty
+
+    dita = disse
+    fato!('placa', [dita])
+    expect(lidos).to eq(['placa'])
+    Crm::Memoria::Recalcular.mensagem_apagada!(Message.find(dita))
+    expect(lidos).to eq(['placa'])
+    expect(Crm::MemoriaFato.vigentes.find_by!(contact_id: contact.id, chave: 'placa')).to have_attributes(fonte: 'pessoa_corrigiu', travado: true)
   end
 
   it 'sem a troca, o mesmo dado dito de novo não ganha outra versão' do

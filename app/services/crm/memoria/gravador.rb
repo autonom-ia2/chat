@@ -54,7 +54,6 @@ module Crm::Memoria::Gravador
     return criar!(novo.merge(situacao: 'vigente')) if vigente.nil?
 
     acao = acao(novo, vigente)
-    return if acao == :nada
     return renovar!(novo, vigente) if acao == :renovar
     return criar_aberta!(novo.merge(situacao: acao.to_s, divergente_de_id: vigente.id)) if %i[sugestao divergente].include?(acao)
 
@@ -64,18 +63,24 @@ module Crm::Memoria::Gravador
   def acao(novo, vigente)
     forca = Crm::MemoriaFato.forca(novo[:fonte])
     return :versao if forca > vigente.forca && mesmo_valor?(novo, vigente)
-    return(renovar?(novo, vigente) ? :renovar : :nada) if mesmo_valor?(novo, vigente)
+    return :renovar if mesmo_valor?(novo, vigente)
     return :sugestao if bloqueado?(novo, vigente)
 
     forca < vigente.forca ? :divergente : :versao
   end
 
-  def renovar?(novo, fato) = Crm::Memoria::Leitor::DepoisDaTroca.renovar?(fato, novo[:prova_message_ids])
-
+  # O mesmo valor: nada, a não ser depois da troca de número da ficha.
+  # O que a pessoa confirmou não passa a depender da mensagem do cliente: sem prova, segue sem ela (Recalcular expira o fato que a perde).
   def renovar!(novo, fato)
-    mais_forte = fato.forca > Crm::MemoriaFato.forca(novo[:fonte])
-    novo = novo.merge(fato.attributes.symbolize_keys.slice(:fonte, :status, :travado, :travado_por_user_id)) if mais_forte
-    nova_versao!(novo, fato)
+    provas = Crm::Memoria::Leitor::DepoisDaTroca.provas_de_agora(fato, novo[:prova_message_ids])
+    return if provas.empty?
+
+    novo = novo.merge(prova_message_ids: provas, prova_trecho: Crm::Memoria::Recalcular.trecho_de(provas))
+    return nova_versao!(novo, fato) if fato.forca <= Crm::MemoriaFato.forca(novo[:fonte])
+
+    do_fato = %i[fonte status travado travado_por_user_id vence_em]
+    do_fato += %i[prova_message_ids prova_trecho] if fato.prova_message_ids.empty?
+    nova_versao!(novo.merge(fato.attributes.symbolize_keys.slice(*do_fato)), fato)
   end
 
   # Travado pela pessoa (e quem grava não é pessoa), ou mudou desde a versão que quem grava viu.
@@ -90,9 +95,7 @@ module Crm::Memoria::Gravador
 
   def gravar_decisao!(novo)
     repetida = escopo_de(novo).vigentes.where(tipo: 'decisao', chave: novo[:chave]).find { |fato| mesmo_valor?(novo, fato) }
-    return criar!(novo.merge(situacao: 'vigente')) if repetida.nil?
-
-    renovar!(novo, repetida) if renovar?(novo, repetida)
+    repetida ? renovar!(novo, repetida) : criar!(novo.merge(situacao: 'vigente'))
   end
 
   # Sugestão e divergente não se repetem: a mesma (escopo, chave, item, valor) ainda aberta não ganha outra linha a cada
