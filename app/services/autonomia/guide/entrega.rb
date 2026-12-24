@@ -129,6 +129,16 @@ class Autonomia::Guide::Entrega
     end
   end
 
+  # O gasto de `pessoa` com o Guia fugiu do normal dela (`GastoForaDoNormal`, #4085). A `chave` leva o dia: um aviso por pessoa
+  # por dia.
+  def gasto_fora_do_normal!(pessoa, dia, gasto:, normal:)
+    administradores.find_each do |user|
+      entregar(user, chave: "gasto:#{user.id}:#{pessoa.id}:#{dia.iso8601}", gravidade: 'agir',
+                     sinal: { 'user_id' => pessoa.id, 'valor' => gasto.round(2), 'media' => normal&.round(2) },
+                     texto: @texto.gasto_fora_do_normal((pessoa.name unless pessoa == user), gasto, normal))
+    end
+  end
+
   # O resumo dos adiados de dias anteriores: um por pessoa, no primeiro pulso do dia.
   def resumir_adiados!
     adiados = AVISO.where(account: @account, estado: AVISO::ADIADO).where(created_at: ...@agora.beginning_of_day).includes(:user)

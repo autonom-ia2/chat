@@ -127,6 +127,10 @@ en:
         vigias_desligadas:
           one: 'I turned off the watch %{nomes}: I could not open what it followed with your access, and the person who created it is no longer an admin.'
           other: 'I turned off the watches %{nomes}: I could not open what they followed with your access, and the person who created them is no longer an admin.'
+        gasto:
+          voce: 'You'
+          fora_do_normal: '%{quem} used %{gasto} with the Guide today. The usual is around %{normal} a day. Want to see the spending in AI usage?'
+          dia_alto: '%{quem} used %{gasto} with the Guide today, a high amount for one day. Want to see the spending in AI usage?'
         canal_caiu: '%{canal} disconnected the inbox "%{caixa}". Until you reconnect it, its messages may not arrive or go out. Open the inbox and sign in again with the same account. Want me to show you how?'
         whatsapp_api_caiu:
           respostas: 'On the inbox "%{caixa}", replying after 24 hours needs an approved template again, because its phone disconnected. Everything else works. To bring it back, generate a new QR code on the inbox page and scan it with that phone. Want me to show you how?'

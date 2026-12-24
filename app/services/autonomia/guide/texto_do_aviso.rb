@@ -72,6 +72,13 @@ class Autonomia::Guide::TextoDoAviso
     I18n.with_locale(@locale) { t(chave, count: dias, data: I18n.l(vence_em, format: t('formato_da_data'))) }
   end
 
+  # `nome`: nil quando o gasto é de quem lê. Em reais, como na tela da Gestão de IA; sem a cotação, em dólar.
+  def gasto_fora_do_normal(nome, gasto, normal)
+    I18n.with_locale(@locale) do
+      t("gasto.#{normal ? 'fora_do_normal' : 'dia_alto'}", quem: nome || t('gasto.voce'), gasto: dinheiro(gasto), normal: dinheiro(normal.to_f))
+    end
+  end
+
   # Alerta do proxy do WhatsApp (#1516): só nº de caixa/conta, plano e IP mascarado.
   def whatsapp_proxy(codigo, detalhes)
     I18n.with_locale(@locale) { t("whatsapp_proxy.#{codigo}", **detalhes) }
@@ -98,6 +105,11 @@ class Autonomia::Guide::TextoDoAviso
     return t('linha_acima', **valores, limite: numero(gatilho['acima_de'])) if gatilho.key?('acima_de')
 
     t('linha_abaixo', **valores, limite: numero(gatilho['abaixo_de']))
+  end
+
+  def dinheiro(usd)
+    taxa = ::Crm::Ai::ExchangeRate.current[:rate]
+    taxa ? ::TemplateFields::Format.money(usd * taxa.to_f) : ::TemplateFields::Format.money(usd, 'US$')
   end
 
   def numero(valor)

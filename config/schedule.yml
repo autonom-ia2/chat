@@ -421,6 +421,12 @@ autonomia_guide_pulso_job:
   class: 'Autonomia::Guide::PulsoJob'
   queue: scheduled_jobs
 
+# executed every hour at :25; avisa quem administra a conta quando o gasto de uma pessoa com o Guia foge do normal (#4085). Sem IA.
+autonomia_guide_gasto_fora_do_normal_job:
+  cron: '25 * * * *'
+  class: 'Autonomia::Guide::GastoForaDoNormalJob'
+  queue: scheduled_jobs
+
 # executed every day at 04:50; apaga os avisos do Guia com mais de 30 dias (#935).
 autonomia_guide_limpar_avisos_job:
   cron: '50 4 * * *'
