@@ -1,0 +1,219 @@
+<script setup>
+import { computed, nextTick, ref, watch } from 'vue';
+import { useI18n } from 'vue-i18n';
+import { useElementSize } from '@vueuse/core';
+import Button from 'dashboard/components-next/button/Button.vue';
+import Spinner from 'dashboard/components-next/spinner/Spinner.vue';
+import { semPontoSolto } from '../../../carteira/semPontoSolto';
+
+// #4148 — por que o agente passou a pergunta sobre o seguro, no alto da
+// conversa: uma frase, o seguro de que ela fala (quando há um) e o botão que
+// resolve. Resolvido, a faixa diz que o agente vai responder, com "Desfazer".
+const props = defineProps({
+  // 'QUEM' | 'CONFERIR' | 'SEM_SEGURO' | 'SEM_PDF' | 'PDF_DIFERENTE' | 'FALTA_DADO'
+  motivo: { type: String, required: true },
+  // 'pedindo' | 'pronto' | 'lendo' | 'falhou'
+  estado: { type: String, default: 'pedindo' },
+  nome: { type: String, default: '' },
+  // "Auto · Seguradora Exemplo · Onix 2022"
+  seguro: { type: String, default: '' },
+  // Em nome de quem o seguro chegou: é o que decide o "É de Marcela". Sem ele,
+  // a pessoa vê o seguro antes de responder (`visto`).
+  segurado: { type: String, default: '' },
+  visto: { type: Boolean, default: false },
+  // O seguro está no nome de outra pessoa: nenhuma das respostas chama mais.
+  outroNome: { type: Boolean, default: false },
+  // Tocou em "Não é": dá para voltar atrás.
+  podeDesfazer: { type: Boolean, default: false },
+  ocupado: { type: Boolean, default: false },
+});
+const emit = defineEmits(['resolver', 'ver', 'naoE', 'desfazer', 'tentar']);
+
+const { t } = useI18n();
+const ts = (chave, valores = { nome: props.nome }) =>
+  t(`SEGURO_COM_A_EQUIPE.${chave}`, valores);
+
+const raiz = ref(null);
+// O painel do contato aberto estreita a coluna: a largura da janela não diz isso.
+const LARGURA_DE_UMA_LINHA = 640;
+const { width } = useElementSize(raiz);
+const larga = computed(() => width.value >= LARGURA_DE_UMA_LINHA);
+
+const pedindo = computed(() => props.estado === 'pedindo');
+const FRASES = { pronto: 'PRONTO', lendo: 'PRONTO_LENDO', falhou: 'FALHOU' };
+const frase = computed(() =>
+  ts(pedindo.value ? `${props.motivo}.FRASE` : FRASES[props.estado])
+);
+const semResposta = computed(() => pedindo.value || props.estado === 'falhou');
+const mostraDono = computed(() => pedindo.value && Boolean(props.segurado));
+const mostraSeguro = computed(
+  () => props.estado !== 'falhou' && Boolean(props.seguro)
+);
+const conferindo = computed(() => pedindo.value && props.motivo === 'CONFERIR');
+const verAntes = computed(
+  () => conferindo.value && !props.segurado && !props.visto
+);
+const podeVerDeNovo = computed(
+  () => conferindo.value && !props.segurado && props.visto
+);
+const semDestaque = computed(() => conferindo.value && props.outroNome);
+const principal = computed(() => {
+  if (!pedindo.value) return { evento: 'tentar', texto: 'TENTAR_DE_NOVO' };
+  if (verAntes.value) return { evento: 'ver', texto: 'CONFERIR.VER' };
+  return { evento: 'resolver', texto: `${props.motivo}.BOTAO` };
+});
+const APARENCIAS = {
+  pedindo: ['i-lucide-shield-question', 'bg-n-blue-3 text-n-blue-11'],
+  lendo: [
+    'i-lucide-loader-circle animate-spin motion-reduce:animate-none',
+    'bg-n-blue-3 text-n-blue-11',
+  ],
+  pronto: ['i-lucide-check', 'bg-n-teal-3 text-n-teal-11'],
+  falhou: ['i-lucide-circle-alert', 'bg-n-ruby-3 text-n-ruby-11'],
+};
+const aparencia = computed(() => APARENCIAS[props.estado]);
+
+// Um botão nasce onde estava o outro: o segundo toque de quem toca duas vezes
+// não vale.
+const TOQUE_REPETIDO_MS = 1000;
+let trocouEm = 0;
+watch(
+  () => [props.estado, props.motivo, props.visto],
+  async () => {
+    trocouEm = Date.now();
+    const tinhaFoco = raiz.value?.contains(document.activeElement);
+    await nextTick();
+    if (tinhaFoco) raiz.value?.focus({ preventScroll: true });
+  },
+  { flush: 'pre' }
+);
+const TOQUES = {
+  resolver: () => emit('resolver'),
+  ver: () => emit('ver'),
+  naoE: () => emit('naoE'),
+  desfazer: () => emit('desfazer'),
+  tentar: () => emit('tentar'),
+};
+const tocar = evento => {
+  if (Date.now() - trocouEm >= TOQUE_REPETIDO_MS) TOQUES[evento]();
+};
+</script>
+
+<template>
+  <section
+    ref="raiz"
+    role="status"
+    tabindex="-1"
+    data-seguro-com-a-equipe
+    :data-motivo="motivo"
+    :data-estado="estado"
+    class="flex p-4 my-4 border me-16 ms-4 rounded-xl border-n-weak bg-n-solid-2 text-n-slate-12 focus:outline-none focus-visible:ring-2 focus-visible:ring-n-brand"
+    :class="larga ? 'items-center gap-4' : 'flex-col gap-4'"
+  >
+    <div class="flex items-start flex-1 min-w-0 gap-3">
+      <span
+        class="grid -my-1 rounded-full size-8 shrink-0 place-items-center"
+        :class="aparencia[1]"
+        aria-hidden="true"
+      >
+        <span class="size-4" :class="aparencia[0]" />
+      </span>
+      <div class="flex flex-col min-w-0 gap-1">
+        <p class="m-0 text-base font-semibold leading-6 text-pretty">
+          {{ frase }}
+        </p>
+        <p
+          v-if="mostraDono"
+          data-segurado
+          class="m-0 text-sm font-medium leading-5 text-pretty text-n-slate-12"
+        >
+          {{ ts('NO_NOME_DE', { segurado }) }}
+        </p>
+        <p
+          v-if="mostraSeguro"
+          data-seguro
+          class="m-0 text-sm leading-5 text-pretty text-n-slate-11"
+        >
+          {{ semPontoSolto(seguro) }}
+        </p>
+        <Button
+          v-if="podeVerDeNovo"
+          type="button"
+          variant="link"
+          class="self-start -my-2 min-h-11"
+          data-ver-de-novo
+          :label="ts('CONFERIR.VER')"
+          @click="emit('ver')"
+        />
+      </div>
+    </div>
+    <div
+      v-if="semResposta"
+      class="flex flex-wrap gap-3"
+      :class="larga ? 'shrink-0' : 'w-full'"
+    >
+      <Button
+        type="button"
+        :variant="semDestaque ? 'outline' : 'solid'"
+        :color="semDestaque ? 'slate' : 'blue'"
+        class="!min-h-11 !rounded-xl"
+        :class="[
+          !larga && 'grow',
+          ocupado && 'disabled:!opacity-100',
+          semDestaque && '!outline-n-slate-7 !text-n-slate-12',
+        ]"
+        data-resolver
+        :aria-busy="ocupado"
+        :disabled="ocupado"
+        @click="tocar(principal.evento)"
+      >
+        <!-- O giro entra no lugar do texto: o botão não muda de tamanho. -->
+        <span class="grid min-w-0 place-items-center [&>*]:[grid-area:1/1]">
+          <span class="max-w-full truncate" :class="ocupado && 'opacity-0'">
+            {{ ts(principal.texto) }}
+          </span>
+          <Spinner v-if="ocupado" class="!size-5" />
+        </span>
+      </Button>
+      <Button
+        v-if="conferindo && !verAntes"
+        type="button"
+        variant="outline"
+        color="slate"
+        class="!min-h-11 !rounded-xl"
+        :class="[
+          !larga && 'grow',
+          semDestaque && '!outline-n-slate-7 !text-n-slate-12',
+        ]"
+        data-nao-e
+        :label="ts('CONFERIR.NAO')"
+        :disabled="ocupado"
+        @click="tocar('naoE')"
+      />
+      <Button
+        v-if="podeDesfazer"
+        type="button"
+        variant="link"
+        icon="i-lucide-undo-2"
+        class="min-h-11"
+        data-desfazer
+        :label="ts('DESFAZER')"
+        :disabled="ocupado"
+        @click="tocar('desfazer')"
+      />
+    </div>
+    <Button
+      v-else-if="podeDesfazer"
+      type="button"
+      variant="link"
+      icon="i-lucide-undo-2"
+      class="min-h-11 shrink-0"
+      :class="!larga && '-my-3 ms-11 self-start'"
+      data-desfazer
+      :label="ts('DESFAZER')"
+      :is-loading="ocupado"
+      :disabled="ocupado"
+      @click="tocar('desfazer')"
+    />
+  </section>
+</template>

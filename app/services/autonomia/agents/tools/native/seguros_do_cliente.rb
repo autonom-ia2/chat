@@ -123,9 +123,7 @@ class Autonomia::Agents::Tools::Native::SegurosDoCliente < Autonomia::Agents::To
       ]
     end
 
-    def available_for?(agent)
-      ligada?(agent.account)
-    end
+    def available_for?(agent) = ligada?(agent.account)
 
     def ligada?(account)
       account.present? && account.feature_enabled?(FLAG) && ::Carteira::Acesso.liberada?(account)
@@ -239,6 +237,7 @@ class Autonomia::Agents::Tools::Native::SegurosDoCliente < Autonomia::Agents::To
 
   def resposta(situacao, **dados)
     anotar(situacao, dados) if conversa
+    ::Carteira::ComAEquipe::Motivo.anotar(delivery, agent, situacao, pedido: params, dados: dados) if conversa
     { situacao: situacao, orientacao: ORIENTACOES.fetch(situacao), **dados }.to_json
   end
 

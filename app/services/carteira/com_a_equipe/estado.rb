@@ -1,0 +1,134 @@
+# O que a faixa da conversa mostra agora (#4148), ou nil.
+#
+#   { evento:, motivo:, estado: 'pedindo' | 'lendo' | 'pronto' | 'falhou', seguro: { tipo:, ramoOriginal:, seguradora:, bem: },
+#     apoliceId:, segurado:, outroNome:, podeDesfazer:, faltam: [...], naoLeu:,
+#     podeGuardar: }
+#
+# A pergunta aparece só quando ela serve: a conversa está na mão da equipe, ninguém respondeu o cliente depois da pergunta e o motivo ainda
+# é verdade. Nunca leva o CPF.
+class Carteira::ComAEquipe::Estado
+  EQUIPE = Carteira::ComAEquipe
+
+  attr_reader :registro
+
+  def initialize(conversa)
+    @conversa = conversa
+    @registro = EQUIPE.ultimo(conversa)
+    @dados = @registro&.metadata.to_h
+  end
+
+  def call
+    return unless aparece?
+
+    { evento: @registro.id, motivo: motivo, estado: estado, seguro: seguro, apoliceId: apolice&.id, segurado: segurado,
+      outroNome: outro_nome?, podeDesfazer: pode_desfazer?, faltam: faltam, naoLeu: @dados['nao_leu'] == true,
+      podeGuardar: le_pdf? }
+  end
+
+  def motivo = @dados['motivo']
+
+  def passo = @dados['passo']
+
+  # O que ficou no meio do caminho (o job morreu) é oferecido de novo.
+  def estado
+    return passo unless EQUIPE::EM_ANDAMENTO.include?(passo)
+    return EQUIPE::FALHOU if parou?
+
+    passo == EQUIPE::LENDO || (apolice && Carteira::Coberturas.lendo?(apolice)) ? EQUIPE::LENDO : EQUIPE::PRONTO
+  end
+
+  # Ainda é verdade que falta alguém resolver isto.
+  def vale?
+    case motivo
+    when EQUIPE::QUEM then sem_seguro? && !reconhecido.confirmado_depois_de?(@registro.created_at)
+    when EQUIPE::SEM_SEGURO then sem_seguro? && le_pdf?
+    when EQUIPE::CONFERIR, EQUIPE::FALTA_DADO then item.present? || a_conferir?
+    else falta_no_pdf?
+    end
+  end
+
+  def apolice
+    return @apolice if defined?(@apolice)
+
+    @apolice = @dados['apolice'] && Carteira::Apolice.find_by(id: @dados['apolice'], account_id: @conversa.account_id)
+  end
+
+  # O PDF lido, enquanto não vira seguro.
+  def item
+    return @item if defined?(@item)
+
+    @item = @dados['leitura'] && Carteira::DeFora.item_da(@conversa.contact, @dados['leitura'])
+  end
+
+  private
+
+  def aparece?
+    return false if acabou?
+    return true if EQUIPE::EM_ANDAMENTO.include?(passo) && !parou?
+
+    com_a_equipe? && (passo != EQUIPE::PEDINDO || vale?)
+  end
+
+  def acabou?
+    @registro.nil? || [EQUIPE::PASSOU, EQUIPE::RESPONDIDO].include?(passo) || @conversa.resolved? ||
+      EQUIPE.pessoa_respondeu?(@conversa, @registro)
+  end
+
+  def sem_seguro? = reconhecido.atuais.none?
+
+  def falta_no_pdf?
+    return false if apolice.nil?
+
+    motivo == EQUIPE::SEM_PDF ? !apolice.pdf.attached? : Carteira::Pdf::Conferencia.aviso(apolice).present?
+  end
+
+  # Com o agente que só avisa (`agente_so_informa`), a conversa segue no nome dele: o aviso é o sinal.
+  def com_a_equipe?
+    @conversa.assignee_id.present? || @conversa.awaiting_person? ||
+      Autonomia::Agents::AgentEvent.avisou_que_chama_alguem.where(conversation_id: @conversa.id).exists?(['id > ?', origem])
+  end
+
+  # Sem a leitura de PDF na conta, não há como guardar o seguro daqui.
+  def le_pdf? = Carteira::Leitor::Liberado.para?(@conversa.account)
+
+  def origem = @dados['origem'] || @registro.id
+
+  def parou? = @registro.created_at < EQUIPE::TETO.ago
+
+  def reconhecido = @reconhecido ||= Carteira::ComAEquipe::Reconhecido.new(@conversa)
+
+  def a_conferir? = apolice.present? && reconhecido.a_conferir.exists?(id: apolice.id)
+
+  def lido = @lido ||= item && Carteira::ComAEquipe::SeguroLido.new(@conversa, item)
+
+  def seguro
+    return if [EQUIPE::QUEM, EQUIPE::SEM_SEGURO].include?(motivo) && apolice.nil? && item.nil?
+    return EQUIPE.do_seguro(apolice) if apolice
+    return if lido.nil? || lido.certo('tipo').nil?
+
+    { tipo: lido.certo('tipo'), ramoOriginal: lido.certo('ramo_original'), seguradora: lido.certo('seguradora'), bem: lido.certo('bem') }
+  end
+
+  # Em nome de quem o seguro está: o PDF, enquanto o que foi lido dele está guardado. Sem isso a pessoa vê o seguro antes de responder.
+  def segurado
+    return unless motivo == EQUIPE::CONFERIR
+    return lido&.certo('segurado_nome') unless apolice
+
+    do_lote = Carteira::LeituraItem.where(account_id: @conversa.account_id, apolice_id: apolice.id, estado: 'trazido').order(:id).last
+    do_lote && Carteira::ItemLido.new(do_lote).certo('segurado_nome')
+  end
+
+  def outro_nome?
+    nome = segurado
+    nome.present? && !Carteira::NomeDoSegurado.combina?(@conversa.contact.name, nome)
+  end
+
+  # APLICANDO já mudou o que tinha de mudar.
+  def pode_desfazer?
+    return @dados['volta'].present? if passo == EQUIPE::PEDINDO
+
+    [EQUIPE::LENDO, EQUIPE::PRONTO].include?(passo) && !parou? && @dados['aplicado'] != true
+  end
+
+  def faltam = motivo == EQUIPE::FALTA_DADO && passo == EQUIPE::PEDINDO && lido ? lido.faltam : []
+end

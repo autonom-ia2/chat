@@ -1,0 +1,70 @@
+{
+  "SEGURO_COM_A_EQUIPE": {
+    "QUEM": {
+      "FRASE": "O agente precisa saber quem é este cliente para falar do seguro dele.",
+      "BOTAO": "Escolher o cliente"
+    },
+    "CONFERIR": {
+      "FRASE": "Este seguro é de {nome}?",
+      "VER": "Ver o seguro",
+      "BOTAO": "É de {nome}",
+      "NAO": "Não é"
+    },
+    "SEM_SEGURO": {
+      "FRASE": "O agente não achou o seguro atual de {nome}.",
+      "BOTAO": "Guardar o seguro"
+    },
+    "SEM_PDF": {
+      "FRASE": "O agente precisa do PDF deste seguro para responder a {nome}.",
+      "BOTAO": "Guardar o PDF"
+    },
+    "PDF_DIFERENTE": {
+      "FRASE": "O PDF deste seguro está diferente do cadastro.",
+      "BOTAO": "Conferir o PDF"
+    },
+    "FALTA_DADO": {
+      "FRASE": "Falta pouco para guardar o seguro de {nome}.",
+      "BOTAO": "Completar"
+    },
+    "NO_NOME_DE": "No nome de {segurado}",
+    "PRONTO": "Pronto! O agente já vai responder a {nome}.",
+    "PRONTO_LENDO": "O agente está lendo o PDF. Em alguns minutos ele responde a {nome}.",
+    "DESFAZER": "Desfazer",
+    "FALHOU": "O agente não conseguiu responder a {nome}. Tente de novo ou responda você.",
+    "TENTAR_DE_NOVO": "Tentar de novo",
+    "ESCOLHER": {
+      "TITULO": "Quem é este cliente?",
+      "BUSCA": "Procurar o cliente",
+      "PLACEHOLDER": "Nome, CPF ou placa",
+      "PARECIDOS": "Pode ser um destes",
+      "ACHADOS": "Clientes da carteira",
+      "COMECE": "Não achei ninguém parecido. Procure aqui em cima.",
+      "HA_MAIS": "Não está aqui? Escreva o nome completo ou o CPF.",
+      "PROCURANDO": "Procurando...",
+      "NINGUEM": "Não achei “{termo}” na sua carteira.",
+      "NENHUM_DESTES": "Não é nenhum destes",
+      "GUARDAR": "Guardar o seguro",
+      "ERRO": "Não deu para procurar.",
+      "TROCAR": "Trocar",
+      "CPF": "CPF de {nome}",
+      "CNPJ": "CNPJ da empresa",
+      "AJUDA": "Está na apólice. Se não achar, peça na conversa.",
+      "CPF_ERRADO": "Esse CPF tem um número errado. Confira e escreva de novo.",
+      "CNPJ_ERRADO": "Esse CNPJ tem um número errado. Confira e escreva de novo.",
+      "CONFIRMAR": "É este cliente",
+      "VOLTAR": "Cancelar"
+    },
+    "GUARDAR": {
+      "TITULO": "Guardar o seguro de {nome}",
+      "TITULO_SEM_NOME": "Guardar o seguro",
+      "APOIO": "Eu leio o PDF e guardo o seguro para você.",
+      "DA_CONVERSA": "PDFs desta conversa",
+      "LENDO": "Lendo o PDF. Pode levar alguns minutos. Pode fechar, eu continuo.",
+      "FALTA": "Só falta isto, que não achei no PDF.",
+      "BOTAO": "Guardar",
+      "FECHAR": "Fechar",
+      "NAO_LEU": "Não consegui ler esse PDF. Escolha outro ou peça a apólice na conversa.",
+      "TERMINA": "Quando o seguro termina"
+    }
+  }
+}
