@@ -1,15 +1,17 @@
 # Vender na conversa (#4010): o "Começar a vender" que o servidor ficou de tentar (ComecarJob), e como ele está. Um por post ou anúncio: o
-# pedido novo substitui o anterior, e parar de vender ou tocar de novo o encerra. O job só age enquanto o pedido for o dele, então dois toques
-# nunca valem os dois, e vale sempre o último texto.
+# pedido novo substitui o anterior, e tocar de novo o encerra. Parar de vender, ou deixar para depois, encerra e guarda o texto. O job só age
+# enquanto o pedido for o dele, então dois toques nunca valem os dois, e vale sempre o último texto.
 #
 # Tem fim. `trying`: o servidor está tentando. `failed`: não deu, com o código do motivo (os do "Começar a vender", ou `try_again`), e a tela
-# oferece o próximo passo com o texto dela. Tentando há mais de LIMITE (o job se perdeu) também é `failed`.
+# oferece o próximo passo com o texto dela. Tentando há mais de LIMITE (o job se perdeu) também é `failed`. `later`: ela deixou para depois,
+# e só o texto espera por ela.
 #
 # Fica no Redis, por conta, e some depois de GUARDA. Leva o texto que ela escreveu, para não ter de escrever de novo; nada dele vai ao log.
 class Crm::MetaAds::ComentariosIa::Venda::Pedido
   CHAVE = 'crm:venda_na_conversa:pedidos'.freeze
   TENTANDO = 'trying'.freeze
   NAO_DEU = 'failed'.freeze
+  PARA_DEPOIS = 'later'.freeze
   DE_NOVO = 'try_again'.freeze
   # As tentativas do ComecarJob cabem em uma hora e meia.
   LIMITE = 2.hours
@@ -62,7 +64,17 @@ class Crm::MetaAds::ComentariosIa::Venda::Pedido
     trocar { |dados| dados && dados['id'] == id ? dados.merge('status' => NAO_DEU, 'error' => motivo, 'at' => Time.current.to_i) : dados }
   end
 
-  # id: nil encerra o que houver (ela tocou de novo ou parou). -> se havia um.
+  # Sem o id, o job do pedido não acha mais o dele. -> se havia um.
+  def deixar_para_depois!
+    havia = false
+    trocar do |dados|
+      havia = dados.present?
+      dados&.except('id', 'error')&.merge('status' => PARA_DEPOIS)
+    end
+    havia
+  end
+
+  # id: nil encerra o que houver (ela tocou de novo). -> se havia um.
   def encerrar!(id = nil)
     havia = false
     trocar do |dados|

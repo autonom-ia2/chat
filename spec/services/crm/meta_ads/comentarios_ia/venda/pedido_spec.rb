@@ -20,6 +20,21 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Venda::Pedido do
     expect(pedido.atual).to be_nil
   end
 
+  it 'deixado para depois, fica só o texto: a tentativa que ainda corria não mexe nele, e a faixa não o mostra', :aggregate_failures do
+    expect(pedido.deixar_para_depois!).to be(false)
+    id = pedido.abrir!(texto: 'Curso')
+    expect(pedido.deixar_para_depois!).to be(true)
+
+    pedido.nao_deu!(id, 'try_again')
+    expect(pedido.encerrar!(id)).to be(false)
+    expect(pedido.vale?(id)).to be(false)
+    expect(pedido.atual).to include('status' => 'later', 'sells_text' => 'Curso')
+    expect(described_class.que_nao_deram(account)).to eq([])
+
+    pedido.encerrar!
+    expect(pedido.atual).to be_nil
+  end
+
   it 'não fica tentando para sempre: passou do limite, não deu', :aggregate_failures do
     id = pedido.abrir!(texto: 'Curso')
 
