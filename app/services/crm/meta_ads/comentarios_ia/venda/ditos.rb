@@ -17,6 +17,7 @@ module Crm::MetaAds::ComentariosIa::Venda::Ditos
   PERIODOS = %w[manhã tarde noite madrugada].freeze
   JUNTAM = %w[ou e].freeze
   DIAS = %w[dia dias].freeze
+  MESES = %w[janeiro fevereiro março abril maio junho julho agosto setembro outubro novembro dezembro].freeze
   # O número escrito vale como hora, e a hora como número. O dia do mês (Fontes) só vale como número.
   TAMBEM = { numero: :hora, hora: :numero, dia: :numero }.freeze
 
@@ -51,9 +52,13 @@ module Crm::MetaAds::ComentariosIa::Venda::Ditos
     lidos
   end
 
-  # "7 às 15h" e "7 de janeiro"; "10 de manhã", não.
+  # "7 às 15h", "7 de janeiro" e "7 de jan."; "10 de hoje" e "10 de manhã" são hora.
   def dia_antes_de?(seguinte = nil, outro = nil)
-    seguinte == 'às' || (seguinte == 'de' && PERIODOS.exclude?(palavra(outro)))
+    seguinte == 'às' || (seguinte == 'de' && mes?(palavra(outro)))
+  end
+
+  def mes?(nome)
+    MESES.any? { |mes| nome == mes || nome == mes.first(3) }
   end
 
   def tambem_e_hora(dito, par)
