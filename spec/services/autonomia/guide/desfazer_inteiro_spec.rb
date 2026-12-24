@@ -69,6 +69,20 @@ RSpec.describe 'Desfazer inteiro do Guia' do
       expect(Contact.find(contato.id).label_list).to eq(['clientes'])
     end
 
+    # A 'nova' largou o nome 'azul' e alguém o deu à outra: sem esperar a vez, as conversas das duas virariam uma lista só.
+    it 'não mistura as conversas quando outra do mesmo pedido já tem o nome que ela ainda vai largar', :aggregate_failures do
+      verde = conta.labels.create!(title: 'verde')
+      outra = create(:conversation, account: conta)
+      conversa.update_labels(['azul'])
+      outra.update_labels(['roxo'])
+      verde.update!(title: 'azul')
+
+      Autonomia::Guide::DevolverNomeDaEtiquetaJob.perform_now(conta.id, [[verde.id, 'roxo', 'verde'], [etiqueta.id, 'azul', 'antiga']])
+
+      expect(Conversation.find(conversa.id).label_list).to eq(['antiga'])
+      expect(Conversation.find(outra.id).label_list).to eq(['azul'])
+    end
+
     it 'com o nome antigo já reutilizado, conta o conflito, não dá erro e devolve o resto', :aggregate_failures do
       outra = conta.labels.create!(title: 'outra', color: '#111111')
       gravando do
@@ -313,6 +327,81 @@ RSpec.describe 'Desfazer inteiro do Guia' do
     expect(relatorio['conflitos']).to be_empty
     expect([um.reload.title, dois.reload.title]).to eq(%w[um dois])
     expect([conversa, outra].map { |cada| Conversation.find(cada.id).label_list }).to eq([['um'], ['dois']])
+  end
+
+  describe 'dois desfazer ao mesmo tempo' do
+    let(:time) { create(:team, account: conta, name: 'vendas') }
+
+    def travar(vezes)
+      falhas = 0
+      allow(Autonomia::Guide::PausadasPeloBloco).to receive(:new).and_wrap_original do |original, *args|
+        original.call(*args).tap do |pausadas|
+          allow(pausadas).to receive(:resolver).and_raise(ActiveRecord::Deadlocked) if (falhas += 1) <= vezes
+        end
+      end
+    end
+
+    before { gravando { time.update!(name: 'comercial') } }
+
+    it 'o que o banco derruba recomeça sozinho, sem contar duas vezes', :aggregate_failures do
+      travar(1)
+
+      expect(desfazer).to include('desfeitas' => 1, 'conflitos' => [])
+      expect(time.reload.name).to eq('vendas')
+      expect(execucao.reload).to be_desfeita
+    end
+
+    it 'não insiste para sempre, e nada muda', :aggregate_failures do
+      travar(Autonomia::Guide::Desfazer::TENTATIVAS)
+
+      expect { desfazer }.to raise_error(ActiveRecord::Deadlocked)
+      expect(time.reload.name).to eq('comercial')
+      expect(execucao.reload).not_to be_desfeita
+    end
+  end
+
+  it 'o link rastreado apagado volta com os cliques e a ligação deles com as conversas', :aggregate_failures do
+    link = create(:ctwa_tracked_link, account: conta, clicks_count: 2)
+    da_conversa = create(:ctwa_tracked_link_click, account: conta, tracked_link: link, conversation: conversa)
+    solto = create(:ctwa_tracked_link_click, account: conta, tracked_link: link)
+    antes = [da_conversa, solto].map { |clique| clique.reload.attributes }
+
+    gravando { Ctwa::TrackedLink.find(link.id).destroy! }
+    expect(Ctwa::TrackedLinkClick.where(id: [da_conversa.id, solto.id])).to be_empty
+    expect(execucao.reload.pendencias).to be_empty
+
+    expect(desfazer['conflitos']).to be_empty
+    expect(link.reload).to have_attributes(code: link.code, clicks_count: 2)
+    expect([da_conversa, solto].map { |clique| clique.reload.attributes }).to eq(antes)
+  end
+
+  describe 'a etapa vazia que era a entrada' do
+    let(:funil) { create_crm_pipeline(account: conta, user: admin).first }
+    let(:entrada) { funil.stages.first }
+    let!(:proposta) { create_crm_stage(account: conta, pipeline: funil, name: 'Proposta') }
+    let(:caixa) { create_crm_inbox(account: conta) }
+    let!(:no_funil) { conta.crm_pipeline_inboxes.create!(pipeline: funil, inbox: caixa, default_stage: entrada, created_by: admin) }
+    let!(:na_caixa) { Crm::InboxSetting.create!(account: conta, inbox: caixa, default_pipeline: funil, default_stage: entrada) }
+
+    before { gravando { Crm::PipelineStages::Destroyer.new(stage: entrada, actor: admin).perform } }
+
+    it 'volta a ser a entrada', :aggregate_failures do
+      expect([no_funil, na_caixa].map { |registro| registro.reload.default_stage_id }).to all(eq(proposta.id))
+
+      expect(desfazer['conflitos']).to be_empty
+
+      expect([no_funil, na_caixa].map { |registro| registro.reload.default_stage_id }).to all(eq(entrada.id))
+    end
+
+    it 'fica a entrada que outra pessoa escolheu depois', :aggregate_failures do
+      fechamento = create_crm_stage(account: conta, pipeline: funil, name: 'Fechamento', position: 2)
+      no_funil.reload.update!(default_stage: fechamento)
+
+      expect(desfazer['conflitos'].sole).to include('motivo' => 'changed_after', 'id' => no_funil.id)
+
+      expect(no_funil.reload.default_stage_id).to eq(fechamento.id)
+      expect(na_caixa.reload.default_stage_id).to eq(entrada.id)
+    end
   end
 
   it 'mantém o que outra pessoa gravou por cima antes de o passo terminar', :aggregate_failures do
