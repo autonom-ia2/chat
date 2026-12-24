@@ -20,7 +20,8 @@ module Autonomia
       # coisa atrás da outra: o Guia perdia o fio no meio do assunto. A pedido do
       # Rodrigo, 20. É teto de mensagens, não de caracteres; cada uma ainda entra
       # inteira no contexto, então subir muito acima disto custa token em toda
-      # pergunta.
+      # pergunta. Quem corta é `Conversa#historico`, que não conta os avisos do Guia,
+      # e o controller, na lista que a tela antiga manda.
       MAX_HISTORY = 20
       NAV_MIN_CONFIDENCE = 0.45
 
@@ -247,7 +248,7 @@ module Autonomia
       end
 
       def sanitized_history
-        @history.last(MAX_HISTORY).filter_map do |h|
+        @history.filter_map do |h|
           role = h[:role].to_s
           content = h[:content].to_s.strip
           next if content.blank? || !%w[user assistant].include?(role)
