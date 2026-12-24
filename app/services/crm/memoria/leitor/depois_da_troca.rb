@@ -17,18 +17,20 @@ module Crm::Memoria::Leitor::DepoisDaTroca
 
   # O dado que a IA deixou de ler, dito de novo depois da troca com o mesmo valor. -> os ids das mensagens que provam a versão nova
   # (Gravador), ou [] quando ele não precisa de outra. A avaliação lê a conversa inteira e pode citar também mensagem de antes: aí só valem
-  # as de agora em que o valor está escrito.
+  # as de agora em que o valor está escrito, e o item dele, como a placa, tem de estar nelas também: o de antes é de outra pessoa.
   def provas_de_agora(fato, prova_message_ids)
     provas = Message.where(account_id: fato.account_id, id: prova_message_ids)
     conversa = provas.order(:id).last&.conversation
     return [] if conversa.nil? || dos(Crm::MemoriaFato.where(id: fato.id), conversa).exists?
 
     de_agora = Carteira::CorteDoHistorico.na_ficha(provas, conversa).includes(:attachments).order(:id).to_a
-    de_agora.select! { |prova| escrito?(fato, prova) } if de_agora.size < provas.count
-    de_agora.map(&:id)
+    return de_agora.map(&:id) if de_agora.size == provas.count
+    return [] if fato.item_ref.present? && !escrito?(fato.item_ref, de_agora)
+
+    de_agora.select { |prova| escrito?(fato.valor, [prova]) }.map(&:id)
   end
 
-  def escrito?(fato, prova) = Crm::Memoria::Normal.contido?(fato.valor, [Crm::Memoria::Normal.texto_da_mensagem(prova)])
+  def escrito?(dado, provas) = Crm::Memoria::Normal.contido?(dado, provas.map { |prova| Crm::Memoria::Normal.texto_da_mensagem(prova) })
 
   def de_mensagem_antiga(fatos, conversation)
     provas = Message.where(account_id: conversation.account_id, id: fatos.flat_map(&:prova_message_ids).uniq)
