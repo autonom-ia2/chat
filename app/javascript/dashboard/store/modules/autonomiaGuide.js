@@ -548,6 +548,20 @@ const toHistory = () =>
 // são os estados em que ela já respondeu: a próxima da fila aparece.
 const RESPONDIDA = ['feita', 'falhou', 'sem_certeza', 'cancelada'];
 
+// A anterior da mesma fila que voltou a perguntar enquanto esta era conferida. As
+// da mesma fila ficam juntas na conversa.
+const anteriorEsperando = registro => {
+  let lugar = state.messages.findIndex(m => m.id === registro.id) - 1;
+  while (
+    state.messages[lugar]?.acao?.fila?.posicao < registro.acao.fila.posicao
+  ) {
+    if (state.messages[lugar].acaoEstado === 'aguardando')
+      return state.messages[lugar];
+    lugar -= 1;
+  }
+  return null;
+};
+
 const mostrarProxima = registro => {
   const fila = registro.acao?.fila;
   if (!RESPONDIDA.includes(registro.acaoEstado) || !fila?.proximas?.length)
@@ -555,6 +569,14 @@ const mostrarProxima = registro => {
   const [{ pedido_id: pedidoId, ...acao }, ...proximas] = fila.proximas;
   // Uma vez só: o "Sim" depois do "Não" não traz a mesma de novo.
   registro.acao = { ...registro.acao, fila: { ...fila, proximas: [] } };
+  const anterior = anteriorEsperando(registro);
+  if (anterior) {
+    anterior.acao = {
+      ...anterior.acao,
+      fila: { ...anterior.acao.fila, proximas: fila.proximas },
+    };
+    return;
+  }
   const proxima = addAssistantMessage({
     content: '',
     acao: { ...acao, fila: { ...acao.fila, proximas } },

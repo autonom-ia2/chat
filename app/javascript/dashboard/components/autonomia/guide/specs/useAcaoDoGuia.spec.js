@@ -176,6 +176,16 @@ describe('useAcaoDoGuia, sem saber se a ação foi feita', () => {
     expect(item.acaoEstado).toBe('feita');
   });
 
+  it('recusada em outra aba: fica o "Não", sem perguntar de novo', async () => {
+    AutonomiaGuideAPI.executarAcao
+      .mockRejectedValueOnce(new Error('caiu'))
+      .mockRejectedValueOnce(desfecho('cancelada'));
+    const item = tocar();
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(item.acaoEstado).toBe('cancelada');
+    expect(AutonomiaGuideAPI.executarAcao).toHaveBeenCalledTimes(2);
+  });
+
   it('nem o servidor sabe: guarda a tela onde a pessoa vê, e conferir não executa', async () => {
     const tela = {
       route_name: 'inbox_conversation',
