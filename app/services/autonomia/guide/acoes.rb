@@ -86,8 +86,9 @@ class Autonomia::Guide::Acoes
 
   # `mensagem` é para a pessoa (a tela do clique mostra); `dica` e `aviso` são
   # para o modelo: o formato do que a plataforma recusou e o que ela pode ter
-  # descartado (#900).
-  Resultado = Struct.new(:ok, :mensagem, :registro, :corpo, :dica, :aviso, keyword_init: true)
+  # descartado (#900). `incerto` (#4083): o pedido saiu e a plataforma caiu no
+  # meio (o 500, inclusive o do limite de 15s), então pode ter sido feito.
+  Resultado = Struct.new(:ok, :mensagem, :registro, :corpo, :dica, :aviso, :incerto, keyword_init: true)
 
   def initialize(account:, user:, account_user: nil)
     @account = account
@@ -165,6 +166,7 @@ class Autonomia::Guide::Acoes
     garantir_permitida!(acao, dados)
     caminho = montar_caminho(acao, dados)
     conferencia = conferir_corpo!(acao, dados)
+    saiu = true
     resposta = requisitar(verbo_de(acao), caminho, conferencia.corpo)
 
     return concluida(acao, dados, resposta, conferencia) if sucesso?(resposta)
@@ -180,7 +182,7 @@ class Autonomia::Guide::Acoes
       "[autonomia][guide][acao] account=#{@account&.id} acao=#{acao} #{e.class}: #{e.message}\n" \
       "#{Array(e.backtrace).first(5).join("\n")}"
     )
-    Resultado.new(ok: false, mensagem: traduzir('failed'))
+    Resultado.new(ok: false, mensagem: traduzir('failed'), incerto: saiu == true)
   end
 
   private
@@ -252,8 +254,12 @@ class Autonomia::Guide::Acoes
   end
 
   # #2889: com o sinal PeloGuia, a automação que nasce deste pedido grava origem 'guia'.
+  # A conversa entra e sai pelo número da tela, como na leitura (`NumeroDaConversa`, #4082).
   def requisitar(verbo, caminho, corpo)
-    ::Autonomia::Guide::PeloGuia.durante { ::Autonomia::Guide::ChamadaInterna.new(user: @user).chamar(verbo, caminho, corpo: corpo) }
+    numero = ::Autonomia::Guide::NumeroDaConversa.new(@account)
+    enviado = numero.no_pedido(caminho, corpo)
+    ::Autonomia::Guide::PeloGuia.durante { ::Autonomia::Guide::ChamadaInterna.new(user: @user).chamar(verbo, caminho, corpo: enviado) }
+                                .tap { |resposta| resposta.corpo = numero.na_leitura(caminho, resposta.corpo) }
   end
 
   def sucesso?(resposta)

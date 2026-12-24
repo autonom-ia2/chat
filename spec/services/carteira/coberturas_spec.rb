@@ -648,7 +648,8 @@ RSpec.describe Carteira::Coberturas, :aggregate_failures do
       it 'o PDF só fica confirmado como só dele sem outro segurado, nem no arquivo inteiro' do
         leitura = lambda do |outros, sem_outros|
           allow(pagamento).to receive(:call).and_return({ **do_pagamento, 'outros_segurados' => outros })
-          allow_any_instance_of(Carteira::Leitor::Paginas).to receive(:sem_documento_de_fora?).and_return(sem_outros) # rubocop:disable RSpec/AnyInstance
+          # Só a conferência é trocada: `sem_documento_de_fora?` também lê as páginas, enquanto o arquivo está aberto.
+          allow_any_instance_of(Carteira::Leitor::Paginas).to receive(:so_documentos_das_escolhidas?).and_return(sem_outros) # rubocop:disable RSpec/AnyInstance
           described_class.gravar(apolice, coberturas: { 'linhas' => [] })
           ler.coberturas['so_dele']
         end

@@ -10,6 +10,7 @@ import { useWhatsappCaido } from 'dashboard/components-next/conversa-canal/faixa
 import { useStore } from 'vuex';
 import { useRoute } from 'vue-router';
 import { pilulaDaCotacao, TOM } from './fork/pilulaDaCotacao';
+import { MENU_DO_CELULAR } from 'dashboard/helper/destaqueDoGuia';
 
 const props = defineProps({
   isMobileSidebarOpen: {
@@ -81,6 +82,7 @@ const toggleSidebar = () => {
         class="!rounded-full !bg-n-solid-3 dark:!bg-n-alpha-2 !text-n-slate-12 text-xl transition-all duration-200 ease-out hover:brightness-110"
         lg
         :aria-label="nomeDoBotao"
+        :data-guia-abre="MENU_DO_CELULAR"
         @click="toggleSidebar"
       />
     </ButtonGroup>

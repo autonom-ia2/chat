@@ -163,6 +163,7 @@ const toggleConversationLayout = () => {
         <NextButton
           id="toggleConversationFilterButton"
           v-tooltip.right="$t('FILTER.TOOLTIP_LABEL')"
+          data-guia="conversations-advanced-filter"
           icon="i-lucide-list-filter"
           slate
           xs

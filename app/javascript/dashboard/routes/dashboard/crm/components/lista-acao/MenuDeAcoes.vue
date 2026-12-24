@@ -4,7 +4,8 @@ import Popover from 'dashboard/components-next/popover/Popover.vue';
 
 // #2283 — menu de botão ("Alterar" da linha, "Mais" da barra): role="menu",
 // setas entre os itens, Home/End, Esc fecha e devolve o foco ao botão.
-// itens: [{ chave, rotulo, icone?, perigo?, separar?, classe? }]
+// itens: [{ chave, rotulo, icone?, perigo?, separar?, classe?, guiaAbre? }]
+// guiaAbre: o destaque do Guia ("é aqui") a que o item, ou o menu, leva.
 defineProps({
   rotuloDoBotao: { type: String, required: true },
   ariaLabel: { type: String, required: true },
@@ -13,6 +14,7 @@ defineProps({
   alinhar: { type: String, default: 'end' },
   iconeDoBotao: { type: String, default: '' },
   classeDoBotao: { type: String, default: 'w-full px-3' },
+  guiaAbre: { type: String, default: undefined },
 });
 const emit = defineEmits(['escolher']);
 
@@ -64,6 +66,7 @@ const escolher = (item, esconder) => {
       <button
         ref="botao"
         type="button"
+        :data-guia-abre="guiaAbre"
         aria-haspopup="menu"
         :aria-expanded="aberto"
         :aria-label="ariaLabel"
@@ -99,6 +102,7 @@ const escolher = (item, esconder) => {
           <button
             type="button"
             role="menuitem"
+            :data-guia-abre="item.guiaAbre"
             class="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-start text-base hover:bg-n-alpha-2 focus-visible:bg-n-alpha-2 focus-visible:outline-none"
             :class="[
               item.perigo ? 'text-n-ruby-11' : 'text-n-slate-12',

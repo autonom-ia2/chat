@@ -1,0 +1,142 @@
+# Vender na conversa (#4010): os números e os endereços que um texto diz, para conferir um texto contra outro (Trechos). O número vai
+# sem o que vem colado ("18h" é 18; "12x", 12 vezes), o dinheiro leva a moeda e a grandeza ("R$97 mil" não é "R$ 97" nem "€ 97 mil"), e
+# o endereço vai inteiro. A mesma hora e o mesmo dia contam como iguais, escritos de um jeito ou de outro ("15:00" e "15h").
+module Crm::MetaAds::ComentariosIa::Venda::Ditos
+  PEDACOS = Crm::MetaAds::ComentariosIa::Pedacos
+  MOEDAS = %w[$ € £].freeze
+  REAL = 'R$'.freeze
+  MOEDA_DEPOIS = %w[reais real].freeze
+  # As que o número sem moeda pode ganhar na fala.
+  TODAS = [REAL, '$', 'US$', '€', '£'].freeze
+  GRANDEZAS = %w[mil milhão milhões].freeze
+  VALORES = %i[dinheiro porcento vezes].freeze
+
+  # tipo: :dinheiro, :porcento, :vezes, :numero ou :endereco.
+  Dito = Struct.new(:tipo, :texto, :moeda) do
+    def valor? = VALORES.include?(tipo)
+    # E-mail e perfil não são site; "youtube.com/@curso" é.
+    def site? = tipo == :endereco && (texto.exclude?('@') || texto.include?('/'))
+    def sem_moeda = self.class.new(:numero, texto)
+  end
+
+  module_function
+
+  def de(texto)
+    pedacos = PEDACOS.de(texto)
+    pedacos.each_with_index.filter_map do |pedaco, vez|
+      next Dito.new(:endereco, so_o_endereco(pedaco)) if endereco?(pedaco)
+
+      ler(pedaco, vez.zero? ? '' : pedacos[vez - 1], pedacos[vez + 1, 2].to_a)
+    end
+  end
+
+  def ler(pedaco, antes, depois)
+    lido = numero(pedaco)
+    return if lido.nil?
+
+    moeda = moeda_de(pedaco) || moeda_antes(antes) || moeda_depois(depois)
+    return Dito.new(:dinheiro, "#{lido}#{grandeza(pedaco, lido, depois.first)}", moeda) if moeda
+
+    tipo = sem_moeda(pedaco, depois.first)
+    Dito.new(tipo, tipo == :numero ? de_um_jeito_so(lido) : lido)
+  end
+
+  # "15:00", "15h00" e "15h" são 15; "09/01" é "9/1".
+  def de_um_jeito_so(lido)
+    hora = lido.downcase.tr('h', ':').split(':')
+    return [hora.first.to_i, *(hora.drop(1) unless hora.drop(1).all?('00'))].join(':') if so_numeros?(hora)
+
+    dia = lido.split('/')
+    so_numeros?(dia) ? dia.map(&:to_i).join('/') : lido
+  end
+
+  def so_numeros?(partes)
+    partes.any? && partes.all? { |parte| PEDACOS.so_digitos?(parte) }
+  end
+
+  def sem_moeda(pedaco, depois)
+    return :porcento if pedaco.include?('%') || depois == '%'
+
+    vezes?(pedaco) ? :vezes : :numero
+  end
+
+  # Em "R$ 97 10 aulas", a moeda é só do 97.
+  def moeda_antes(antes)
+    moeda_de(antes) if numero(antes).nil?
+  end
+
+  # O símbolo com as letras coladas antes dele: "R$", "US$", "€".
+  def moeda_de(pedaco)
+    letras = pedaco.chars
+    onde = letras.index { |letra| MOEDAS.include?(letra) }
+    onde && (letras[0...onde].reverse.take_while { |letra| PEDACOS.letra?(letra) }.reverse.join.upcase + letras[onde])
+  end
+
+  # "97 reais", "97 mil reais".
+  def moeda_depois(depois)
+    palavra = GRANDEZAS.include?(depois.first&.downcase) ? depois.second : depois.first
+    REAL if MOEDA_DEPOIS.include?(palavra&.downcase)
+  end
+
+  # "97k" e "97 mil" não são 97.
+  def grandeza(pedaco, lido, depois)
+    colada = pedaco.split(lido, 2).last.to_s.chars.take_while { |letra| PEDACOS.letra?(letra) }.join.downcase
+    colada.presence || (depois.downcase if GRANDEZAS.include?(depois&.downcase))
+  end
+
+  # O número sem moeda, sozinho: a dona escreveu "Mentoria 497".
+  def dinheiro_sem_moeda(texto)
+    pedacos = PEDACOS.de(texto)
+    return [] unless pedacos.one? && numero(pedacos.first) == pedacos.first
+
+    TODAS.map { |moeda| Dito.new(:dinheiro, pedacos.first, moeda) }
+  end
+
+  def vezes?(pedaco)
+    pedaco.downcase.end_with?('x') && PEDACOS.so_digitos?(pedaco.chop)
+  end
+
+  def numero(pedaco)
+    letras = pedaco.chars
+    primeiro = letras.index { |letra| PEDACOS.digito?(letra) }
+    primeiro && letras[primeiro..(letras.rindex { |letra| PEDACOS.digito?(letra) })].join
+  end
+
+  # Site, e-mail ou perfil: "casalume.example/mentoria", "https://…", "oi@casalume.example", "@casalume".
+  def endereco?(pedaco)
+    pedaco.include?('@') || site?(pedaco)
+  end
+
+  # Sem o emoji nem o rótulo colado: "👉casalume.example", "Link:https://casalume.example".
+  def so_o_endereco(pedaco)
+    letras = sem_rotulo(pedaco).chars
+    letras.shift until letras.empty? || do_endereco?(letras.first)
+    letras.pop until letras.empty? || do_endereco?(letras.last)
+    letras.join
+  end
+
+  def sem_rotulo(pedaco)
+    return pedaco unless pedaco.include?(':')
+
+    rotulo, _, resto = pedaco.partition(':')
+    return pedaco if resto.start_with?('//') || endereco?(rotulo) || !endereco?(resto)
+
+    resto
+  end
+
+  def do_endereco?(letra)
+    letra.ascii_only? || PEDACOS.letra?(letra)
+  end
+
+  def site?(pedaco)
+    pedaco.include?('://') || pedaco.tr('/?#:', ' ').split.any? { |parte| nome_de_site?(so_o_endereco(parte)) }
+  end
+
+  # "casalume.example": nomes separados por ponto, e o último só de letras.
+  def nome_de_site?(parte)
+    nomes = parte.split('.')
+    return false if nomes.size < 2 || nomes.any?(&:empty?)
+
+    nomes.last.length > 1 && nomes.last.each_char.all? { |letra| PEDACOS.letra?(letra) }
+  end
+end

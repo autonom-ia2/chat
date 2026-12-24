@@ -188,6 +188,14 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Conversa do
       expect(Crm::Entrega).not_to have_received(:new)
     end
 
+    it '#4010: com a venda ativa, quem continua é a atendente' do
+      allow(Crm::MetaAds::ComentariosIa::Venda::Ativa).to receive(:na_conversa).with(conversation).and_return(care)
+
+      described_class.passar_se_preciso!(conversation)
+
+      expect(Crm::Entrega).not_to have_received(:new)
+    end
+
     it 'já tem alguém no nome, ou o cuidado é do agente: não passa' do
       care.update!(handoff: 'agent')
       described_class.passar_se_preciso!(conversation)

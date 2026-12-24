@@ -41,6 +41,12 @@ module Autonomia
         # Os formatos, os avisos e a regra da Lia (#3991).
         Formatos = ::Autonomia::Agents::Operate::FormatosDaConversa
 
+        # Depois do `extract` (#4011): os ids dos anexos cuja imagem chegou ao modelo, na ordem das imagens (nil sem nenhuma), os dos
+        # vídeos cuja fala chegou a ele (nil sem nenhum), e os das menções em story que já saíram do ar.
+        attr_reader :vistas, :ouvidos
+
+        def fora_do_ar = @fora_do_ar ||= []
+
         # `messages:` é o caminho do turno (os anexos das mensagens); `attachments:` é o do especialista,
         # que já escolheu os anexos (entrega 1). Um ou outro.
         def initialize(agent:, messages: [], attachments: nil)
@@ -55,7 +61,7 @@ module Autonomia
           return EMPTY if attachments.empty?
 
           # #4011: a menção num story tem só o link. Aberta, vale como a foto ou o vídeo que ela é. A Lia não lê vídeo.
-          ::Autonomia::Agents::Operate::StoryPeloLink.abrir(attachments, videos: videos && !lia?) do |abertos|
+          ::Autonomia::Agents::Operate::StoryPeloLink.abrir(attachments, videos: videos && !lia?, fora_do_ar: fora_do_ar) do |abertos|
             images, avisos_das_fotos = collect_images(abertos)
             Result.new(images: images, transcripts: collect_transcripts(abertos),
                        documents: collect_documents(abertos) + avisos_das_fotos + (videos ? collect_videos(abertos) : []))
@@ -97,7 +103,12 @@ module Autonomia
           vistas = fotos.first(Config::MAX_IMAGES_PER_MESSAGE).map { |attachment| [attachment, image_data_url(attachment)] }
           avisos = vistas.reject(&:last).map { |attachment, _| aviso_da_foto(attachment) } +
                    fotos.drop(Config::MAX_IMAGES_PER_MESSAGE).map { |attachment| aviso_da_foto(attachment, :foto_alem_do_teto) }
-          [vistas.filter_map(&:last), avisos.compact]
+          [imagens_das(vistas), avisos.compact]
+        end
+
+        def imagens_das(vistas)
+          @vistas, imagens = vistas.select(&:last).map { |attachment, imagem| [attachment.id, imagem] }.transpose
+          imagens.to_a
         end
 
         # Sem `motivo`, o da foto que não chegou ao modelo. A foto sem arquivo (só o link do canal) não tem nome para o aviso:
@@ -213,6 +224,7 @@ module Autonomia
           fala = transcript_for(attachment, credencial, ate_em)
           return aviso(attachment, :video_sem_fala) if fala.blank?
 
+          (@ouvidos ||= []) << attachment.id
           blob = attachment.file.blob
           { name: blob.filename.to_s, checksum: blob.checksum,
             text: format(Formatos::FALA_DO_VIDEO, texto: Config.truncate_text(fala, Config::MAX_DOCUMENT_CHARS)) }
@@ -238,9 +250,7 @@ module Autonomia
           # Capa ANTES de transcrever: limita a custo/latência da API a no máximo MAX_AUDIO_PER_MESSAGE.
           audios = attachments.select { |attachment| attachment.file_type.to_s == 'audio' }
                               .first(Config::MAX_AUDIO_PER_MESSAGE)
-          return [] if audios.empty?
-
-          return [] if credencial.blank?
+          return [] if audios.empty? || credencial.blank?
 
           audios.filter_map { |attachment| transcript_for(attachment, credencial, ate_em) }
         end

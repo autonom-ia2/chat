@@ -49,9 +49,16 @@ class Channel::Instagram < ApplicationRecord
 
   after_create_commit :subscribe, unless: :unified_login?
   before_destroy :unsubscribe
+  # #4010: o aviso "o Direct parou" tem o canal como ator, e a lista do sino lê o ator de cada aviso.
+  after_destroy { Notification.where(primary_actor_type: self.class.polymorphic_name, primary_actor_id: id).delete_all }
 
   def name
     'Instagram'
+  end
+
+  # O que o aviso do sino precisa para abrir o canal (#4010).
+  def push_event_data
+    { id: id, inbox_id: inbox&.id }
   end
 
   def create_contact_inbox(instagram_id, name)
