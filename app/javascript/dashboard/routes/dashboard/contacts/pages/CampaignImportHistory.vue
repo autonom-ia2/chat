@@ -238,7 +238,10 @@ onBeforeUnmount(() => {
       class="sticky top-0 z-10 flex items-center justify-between w-full h-20 px-6 bg-n-background"
     >
       <div class="min-w-0">
-        <h1 class="mb-1 text-xl font-medium truncate text-n-slate-12">
+        <h1
+          class="mb-1 text-xl font-medium truncate text-n-slate-12"
+          data-guia="campaign-imports-history-title"
+        >
           {{ t('CAMPAIGN_IMPORT.HISTORY.TITLE') }}
         </h1>
         <p class="mb-0 text-sm text-n-slate-11">
@@ -254,6 +257,7 @@ onBeforeUnmount(() => {
           @click="fetchImports"
         />
         <Button
+          data-guia="campaign-imports-back-to-contacts"
           :label="t('CAMPAIGN_IMPORT.ACTIONS.BACK_TO_CONTACTS')"
           icon="i-lucide-arrow-left"
           color="slate"

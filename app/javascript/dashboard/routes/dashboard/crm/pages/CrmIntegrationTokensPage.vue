@@ -345,6 +345,7 @@ onMounted(fetchTokens);
             @click="resetForm"
           />
           <Button
+            data-guia="crm-new-token"
             :label="t('CRM_INTEGRATION_TOKENS.CREATE.SUBMIT')"
             icon="i-lucide-plus"
             :disabled="!canCreate || isCreating"
