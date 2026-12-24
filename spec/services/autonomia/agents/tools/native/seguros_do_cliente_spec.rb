@@ -293,6 +293,18 @@ RSpec.describe Autonomia::Agents::Tools::Native::SegurosDoCliente, :aggregate_fa
         expect(turno(entrega: entrega, pdf: 'mandar_de_novo').first.size).to eq(1)
       end
 
+      it 'no turno sem mensagem de origem, vale a última que ele leu, e não a que chegou depois' do
+        com_pdf(apolice)
+        consultar(cpf: cpf, placa: 'ABC1D23')
+        antes = do_cliente('manda em pdf', 40.seconds.ago)
+        saiu_o_pdf(30.seconds.ago)
+        depois = do_cliente('ok', Time.current)
+        com_a_janela = ->(*ids) { nova_entrega(nil).tap { |uma| uma.janela = ids } }
+
+        expect(turno(entrega: com_a_janela.call(antes), pdf: 'mandar_de_novo').first).to be_empty
+        expect(turno(entrega: com_a_janela.call(antes, depois), pdf: 'mandar_de_novo').first.size).to eq(1)
+      end
+
       it 'com dois seguros, pergunta de qual é e não manda nenhum' do
         com_pdf(apolice)
         com_pdf(create(:carteira_apolice, account: account, dono_documento: cpf, numero: 'EX-000222', numero_chave: 'EX000222'))

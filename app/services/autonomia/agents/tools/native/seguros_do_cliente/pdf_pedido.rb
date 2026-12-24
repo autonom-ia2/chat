@@ -32,7 +32,7 @@ module Autonomia::Agents::Tools::Native::SegurosDoCliente::PdfPedido
   def pedido_escrito
     return if delivery.na_ligacao?
 
-    [delivery.origin_message_id, *delivery.lidas_no_turno].compact.max || conversa.messages.incoming.maximum(:id)
+    conversa.messages.incoming.where(id: [delivery.origin_message_id, *delivery.lidas_no_turno, *delivery.janela]).maximum(:id)
   end
 
   def junto_da_resposta(apolice, cartao, entrega)
