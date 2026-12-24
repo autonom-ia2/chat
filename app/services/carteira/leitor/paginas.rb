@@ -141,7 +141,7 @@ class Carteira::Leitor::Paginas
   end
 
   def documentos_em(textos)
-    numeros = textos.flat_map { |texto| TOKENS.new(texto).numeros.compact }
+    numeros = textos.map { |texto| TOKENS.new(texto) }.flat_map { |tokens| tokens.numeros.compact + tokens.documentos_em_pedacos }
     numeros.select { |numero| Relacionamentos::NumeroDeDocumento.guardado(numero).valido? }
   end
 

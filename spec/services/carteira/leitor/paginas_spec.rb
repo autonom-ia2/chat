@@ -247,7 +247,7 @@ RSpec.describe Carteira::Leitor::Paginas do
     end
 
     expect(conferir.call('CNPJ 11.222.333/0001-81, protocolo 123.456.789-01, segurado 100.200.300-88')).to be(true)
-    expect(conferir.call('Dados do segurado: Outra Pessoa, CPF 400.500.600-07')).to be(false)
+    expect(['400.500.600-07', '400 500 600 07'].map { |cpf| conferir.call("Dados do segurado: Outra Pessoa, CPF #{cpf}") }).to all(be(false))
     expect(conferir.call(:sem_texto)).to be(true)
 
     # A folha escaneada, sem texto ou só com um cabeçalho.

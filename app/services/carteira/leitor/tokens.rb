@@ -27,6 +27,10 @@ class Carteira::Leitor::Tokens
   SEPARADORES = %w[. - /].freeze
   CASAS_DOS_CENTAVOS = 2
   CENTAVOS_POR_REAL = 100
+  # O CPF e o CNPJ escritos em pedaços: "529 982 247 25", "529.982.247 25", "11 222 333 0001 81".
+  PEDACOS_DE_DOCUMENTO = [[3, 3, 3, 2], [9, 2], [2, 3, 3, 4, 2], [8, 4, 2], [12, 2]].freeze
+  # 12/11/2026, 12/11/26 ou 2026-11-12.
+  TAMANHOS_DA_DATA = [[2, 2, 4], [2, 2, 2], [4, 2, 2]].freeze
 
   def self.digitos(texto)
     texto.to_s.delete(SO_DIGITOS)
@@ -37,6 +41,11 @@ class Carteira::Leitor::Tokens
     return false if trecho.empty?
 
     (0..lista.size - trecho.size).any? { |inicio| lista[inicio] == trecho.first && lista[inicio, trecho.size] == trecho }
+  end
+
+  # O bloco tem a forma de uma data?
+  def self.data?(bloco)
+    SEPARADORES.any? { |separador| TAMANHOS_DA_DATA.include?(bloco.split(separador).map(&:length)) }
   end
 
   def initialize(texto)
@@ -72,6 +81,17 @@ class Carteira::Leitor::Tokens
     @numeros ||= blocos.map { |bloco| bloco.delete(SO_DIGITOS) if bloco.delete(DE_NUMERO).empty? }
   end
 
+  # Os dígitos dos blocos de número seguidos que, juntos, têm os pedaços de um CPF ou de um CNPJ.
+  def documentos_em_pedacos
+    seguidos = (2..PEDACOS_DE_DOCUMENTO.map(&:size).max).flat_map { |quantos| pedacos_dos_blocos.each_cons(quantos).map(&:flatten) }
+    seguidos.select { |juntos| PEDACOS_DE_DOCUMENTO.include?(juntos.map(&:length)) }.map(&:join)
+  end
+
+  # As datas (como estão escritas) e os valores em dinheiro (em centavos) da página, na ordem em que aparecem.
+  def datas_e_valores
+    @datas_e_valores ||= blocos.each_with_index.filter_map { |bloco, indice| self.class.data?(bloco) ? bloco : dinheiro_em(indice)&.first }
+  end
+
   # Os dígitos estão escritos em blocos de número seguidos, sem nada no meio? "(11) 99999-0001" são dois blocos.
   def numeros_seguidos?(digitos)
     digitos.present? && numeros.each_index.any? { |inicio| seguidos_desde?(inicio, digitos) }
@@ -97,6 +117,11 @@ class Carteira::Leitor::Tokens
 
   private
 
+  # Os pedaços de cada bloco de número; o bloco que não é número interrompe a sequência.
+  def pedacos_dos_blocos
+    blocos.zip(numeros).map { |bloco, numero| numero ? bloco.tr('/-', '..').split('.') : [''] }
+  end
+
   # As palavras de cada linha com texto, de duas em duas linhas seguidas.
   def pares_de_linhas
     @texto.lines.map(&:split).reject(&:empty?).each_cons(2)
@@ -104,11 +129,14 @@ class Carteira::Leitor::Tokens
 
   # [centavos, com cifrão?] de cada bloco de dinheiro.
   def dinheiro
-    @dinheiro ||= blocos.each_with_index.filter_map do |bloco, indice|
-      colado = bloco.start_with?(CIFRAO)
-      valor = em_centavos(colado ? bloco.delete_prefix(CIFRAO) : bloco)
-      [valor, colado || anterior(indice) == CIFRAO] unless valor.nil? || [anterior(indice), blocos[indice + 1]].include?(PORCENTO)
-    end
+    @dinheiro ||= blocos.each_index.filter_map { |indice| dinheiro_em(indice) }
+  end
+
+  def dinheiro_em(indice)
+    bloco = blocos[indice]
+    colado = bloco.start_with?(CIFRAO)
+    valor = em_centavos(colado ? bloco.delete_prefix(CIFRAO) : bloco)
+    [valor, colado || anterior(indice) == CIFRAO] unless valor.nil? || [anterior(indice), blocos[indice + 1]].include?(PORCENTO)
   end
 
   def anterior(indice)
