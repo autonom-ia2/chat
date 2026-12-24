@@ -59,7 +59,7 @@ const WIDTH_CLASSES = [
 
 const selectedPeriodKey = ref('WEEK');
 const payload = ref(null);
-const ultimoDoRelatorio = ref(0);
+const doRelatorio = ref({ ids: new Set(), desde: 0 });
 const isLoading = ref(true);
 const loadError = ref(false);
 const isExporting = ref(false);
@@ -295,7 +295,12 @@ const fetchUsage = async () => {
   try {
     const { data } = await CrmAiUsageAPI.get(requestParams.value);
     payload.value = data.payload;
-    ultimoDoRelatorio.value = historyRows.value[0]?.id || 0;
+    const ids = historyRows.value.map(row => row.id);
+    const temMais = data.payload.history?.total_count > ids.length;
+    doRelatorio.value = {
+      ids: new Set(ids),
+      desde: temMais ? Math.min(...ids) : 0,
+    };
   } catch (error) {
     loadError.value = true;
   } finally {
@@ -462,8 +467,10 @@ const applyDeltaToHistory = delta => {
 
 const applyRealtimeUsage = delta => {
   if (!payload.value || isLoading.value) return;
-  // O aviso sai de uma fila: o uso pode já ter vindo no relatório, até fora da primeira página do histórico.
-  if (delta?.id <= ultimoDoRelatorio.value) return;
+  // O aviso sai de uma fila: o uso pode já ter vindo no relatório, até fora da primeira página do histórico. Um id no meio
+  // da página que não veio nela é novo: foi gravado depois da leitura.
+  const { ids, desde } = doRelatorio.value;
+  if (ids.has(delta?.id) || delta?.id < desde) return;
   if (historyRows.value.some(row => row.id === delta?.id)) return;
 
   const createdAt = new Date(delta?.created_at);

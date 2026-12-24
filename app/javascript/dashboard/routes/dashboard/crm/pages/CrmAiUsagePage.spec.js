@@ -257,6 +257,32 @@ describe('CrmAiUsagePage', () => {
     expect(wrapper.text()).not.toContain('R$128.95');
   });
 
+  it('counts a live use that was saved after the report but took an earlier id', async () => {
+    const base = makePayload();
+    const [linha] = base.history.rows;
+    const wrapper = await mountPage({
+      ...base,
+      history: { ...base.history, rows: [{ ...linha, id: 5 }, linha] },
+    });
+    const usoAoVivo = {
+      id: 4,
+      resource: 'Assistente de respostas',
+      created_at: '2026-06-28T11:00:00Z',
+      total_tokens: 130,
+      cost_usd: 1,
+    };
+
+    emitterHandlers[BUS_EVENTS.CRM_AI_USAGE_CREATED](usoAoVivo);
+    await wrapper.vm.$nextTick();
+    expect(wrapper.text()).toContain('R$128.95');
+
+    // O mesmo uso de novo, ou um que já estava na página, não soma outra vez.
+    emitterHandlers[BUS_EVENTS.CRM_AI_USAGE_CREATED](usoAoVivo);
+    emitterHandlers[BUS_EVENTS.CRM_AI_USAGE_CREATED]({ ...usoAoVivo, id: 5 });
+    await wrapper.vm.$nextTick();
+    expect(wrapper.text()).toContain('R$128.95');
+  });
+
   it('leaves the line out when nothing ran on us', async () => {
     const wrapper = await mountPage();
 
