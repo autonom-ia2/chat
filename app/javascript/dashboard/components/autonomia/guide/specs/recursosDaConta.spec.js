@@ -17,6 +17,9 @@ describe('recursosDaConta', () => {
     const importacao = 'contact_imports/:id/confirm';
     expect(telaMostra(rota('contacts'), importacao)).toBe(true);
     expect(telaMostra(rota('reports/overview'), importacao)).toBe(false);
+    expect(telaMostra(rota('captain/2/documents'), 'captain/documents')).toBe(
+      true
+    );
     expect(telaMostra(rota('settings/inboxes/list'), 'waha_inboxes')).toBe(
       true
     );

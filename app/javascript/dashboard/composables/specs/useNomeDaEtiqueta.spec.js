@@ -93,6 +93,21 @@ describe('useNomeDaEtiqueta', () => {
     expect(nomeDe('vip')).toBe('Cliente ouro');
   });
 
+  it('a leitura que estava no caminho não esconde o nome novo (#4084)', async () => {
+    let responder;
+    NomesDeEtiquetasAPI.listar.mockReturnValueOnce(
+      new Promise(resolve => {
+        responder = resolve;
+      })
+    );
+    const { nomeDe } = montar({ accountId: 33 });
+    NomesDeEtiquetasAPI.accountIdFromRoute = '33';
+    const releitura = relerNomesDasEtiquetas();
+    responder({ data: { payload: [{ label_id: 2, nome: 'Nome velho' }] } });
+    await releitura;
+    expect(nomeDe('vip')).toBe('Cliente VIP');
+  });
+
   it('finds a label by the technical title and by the shown name', async () => {
     const { buscar } = montar({ accountId: 13 });
     await flushPromises();

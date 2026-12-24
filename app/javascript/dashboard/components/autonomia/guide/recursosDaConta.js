@@ -156,7 +156,7 @@ const RECURSOS = {
   'autonomia/build_threads': AGENTES,
   'autonomia/contratados': AGENTES,
   'autonomia/ferramentas_prontas': AGENTES,
-  captain: AGENTES,
+  captain: { telas: ['captain', ...AGENTES.telas] },
   agentes_do_post: POSTS,
   seus_posts: POSTS,
   'autonomia/automacoes': { telas: ['automacoes'] },
