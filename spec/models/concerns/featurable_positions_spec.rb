@@ -83,7 +83,8 @@ RSpec.describe Featurable do
     # #4012: instagram_portas_de_entrada, a vigésima quarta;
     # #4030: agente_conhece_seguro, a vigésima quinta;
     # #4009: agente_sabe_quem_fala, a vigésima sexta;
-    # #4012: agente_sabe_de_onde_veio, a vigésima sétima.
+    # #4012: agente_sabe_de_onde_veio, a vigésima sétima;
+    # #4010: meta_ads_venda_na_conversa, a vigésima oitava.
     expect(described_class.feature_flag_mappings_for(described_class::FEATURE_LIST)['feature_flags_ext_3'])
       .to eq({ 1 => :feature_ligacoes_no_painel, 2 => :feature_agente_de_voz, 3 => :feature_rag_corte_formatos,
                4 => :feature_canais_de_atendimento, 5 => :feature_rag_site_todo, 6 => :feature_adicionar_canal_novo,
@@ -97,7 +98,7 @@ RSpec.describe Featurable do
                21 => :feature_conectar_facebook_novo, 22 => :feature_agente_seguro_garantia_akad,
                23 => :feature_eco_do_whatsapp_sem_autor, 24 => :feature_instagram_portas_de_entrada,
                25 => :feature_agente_conhece_seguro, 26 => :feature_agente_sabe_quem_fala,
-               27 => :feature_agente_sabe_de_onde_veio })
+               27 => :feature_agente_sabe_de_onde_veio, 28 => :feature_meta_ads_venda_na_conversa })
   end
 
   # As outras do 4.19.1 e do 4.20.1 nascem ligadas em conta nova desde a migration 20261223141900.
