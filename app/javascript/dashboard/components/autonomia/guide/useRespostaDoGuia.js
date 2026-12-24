@@ -105,8 +105,14 @@ export function useRespostaDoGuia({
     todas: Promise.resolve(),
     conversa: null,
     pedido: null,
+    // O pedido que terminou -> o que uma destas abriu no lugar dele.
+    sucessores: new Map(),
     arquivos: [],
   });
+  const atualDaFila = (fila, pedidoId) =>
+    fila.sucessores.has(pedidoId)
+      ? atualDaFila(fila, fila.sucessores.get(pedidoId))
+      : pedidoId;
   let saindo = novaSaida();
   // Outra conversa na tela: a pergunta nova não espera as da anterior.
   const esquecerFila = () => {
@@ -367,8 +373,14 @@ export function useRespostaDoGuia({
   };
 
   // A tela embutida já saiu: o painel lateral busca a resposta (`adotarPendente`).
-  const deixarParaOPainel = async (id, conta, { registroId, texto }) => {
-    await quando(() => !store.temPendente());
+  // Uma de cada vez: a que acordou primeiro ocupa o lugar, e a outra espera de novo.
+  const deixarParaOPainel = async (id, conta, pergunta) => {
+    const { registroId, texto } = pergunta;
+    if (store.temPendente()) {
+      await quando(() => !store.temPendente());
+      deixarParaOPainel(id, conta, pergunta);
+      return;
+    }
     const naTela = messages.some(item => item.id === registroId);
     if (accountId.value !== conta || !naTela) return;
     const chave = store.abrirPendente(conta, cracha);
@@ -416,8 +428,10 @@ export function useRespostaDoGuia({
       store.marcarEsperando(registroId, false);
       if (pedido.junto_de) {
         store.marcarJunto(registroId, pedido.id);
-        // Entrou noutro pedido: o que estava em curso quando ela escreveu acabou.
-        if (pedido.junto_de !== item.trabalhava) {
+        // Entrou noutro pedido: o que estava em curso quando ela escreveu acabou. Se
+        // a resposta dele já está na tela, ela fica antes dessa resposta.
+        const respondida = messages.some(m => m.pedidoId === pedido.junto_de);
+        if (pedido.junto_de !== item.trabalhava && !respondida) {
           store.descerParaDepoisDaResposta(registroId);
         }
       } else {
@@ -736,6 +750,10 @@ export function useRespostaDoGuia({
       const presente = naTela();
       doEnvio.conversa =
         conversa || fila.conversa || (presente ? store.conversaAtual() : null);
+      const juntoDe = atualDaFila(
+        fila,
+        (presente && store.pendente()?.id) || trabalhava || fila.pedido
+      );
       try {
         ({ data: doEnvio.pedido } = await abrirPedidoNoServidor(
           {
@@ -745,15 +763,17 @@ export function useRespostaDoGuia({
               ...new Set([...jaProntos, ...fila.arquivos, ...signedIds]),
             ],
             conversaId: doEnvio.conversa,
-            juntoDe:
-              (presente && store.pendente()?.id) || trabalhava || fila.pedido,
+            juntoDe,
           },
           naTela
         ));
-        const { id, junto_de: juntoDe, conversa_id: aberta } = doEnvio.pedido;
+        const { id, junto_de: entrouEm, conversa_id: aberta } = doEnvio.pedido;
         doEnvio.conversa = aberta || doEnvio.conversa;
         fila.conversa = doEnvio.conversa;
-        fila.pedido = juntoDe || id;
+        fila.pedido = entrouEm || id;
+        if (juntoDe && fila.pedido !== juntoDe) {
+          fila.sucessores.set(juntoDe, fila.pedido);
+        }
         fila.arquivos.push(...signedIds);
       } catch {
         doEnvio.falhou = true;

@@ -84,7 +84,7 @@ class Api::V1::Accounts::Autonomia::GuideController < Api::V1::Accounts::BaseCon
     return render json: { error: I18n.t('autonomia.guide.file.required') }, status: :unprocessable_entity if file.blank?
 
     content_type = Marcel::MimeType.for(file.tempfile, name: file.original_filename).to_s
-    erro = erro_do_arquivo(file, content_type)
+    erro = ::Autonomia::Guide::Arquivos.recusa(file, content_type)
     return render json: { error: erro }, status: :unprocessable_entity if erro
 
     file.tempfile.rewind
@@ -149,13 +149,6 @@ class Api::V1::Accounts::Autonomia::GuideController < Api::V1::Accounts::BaseCon
 
   def audio?(file, content_type)
     file.present? && ::Autonomia::Guide::LeitorDeMidia.tipo(content_type) == 'audio' && file.size <= MAX_AUDIO_DE_VOZ
-  end
-
-  def erro_do_arquivo(file, content_type)
-    nome = file.original_filename.truncate(30, omission: '…')
-    return I18n.t('autonomia.guide.file.invalid_type', nome: nome) unless ::Autonomia::Guide::Arquivos.legivel?(content_type)
-
-    I18n.t('autonomia.guide.file.too_large', nome: nome) if file.size > ::Autonomia::Guide::Arquivos::MAX_BYTES
   end
 
   LIMITE_DE_EXECUCOES = 50

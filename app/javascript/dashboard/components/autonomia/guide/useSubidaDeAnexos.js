@@ -145,7 +145,7 @@ export function useSubidaDeAnexos({ store, vagas, avisarLimite }) {
   const devolver = (mensagemId, recusados) => {
     const texto = store.devolverAoCampo(mensagemId);
     recusados.forEach(({ id }) => store.removeArquivo(id));
-    recusas.value = recusados.map(({ recusa }) => recusa);
+    recusas.value.push(...recusados.map(({ recusa }) => recusa));
     return texto;
   };
 

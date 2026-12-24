@@ -333,7 +333,7 @@ describe('GuideComposer — gravando', () => {
 
     expect(enviarVoz().attributes('disabled')).toBeUndefined();
     expect(wrapper.text()).toContain('0:05');
-    expect(wrapper.find('[role="status"]').text()).toBe(
+    expect(wrapper.find('[data-anuncio-de-voz]').text()).toBe(
       'AUTONOMIA_GUIDE.VOICE.RECORDING'
     );
     wrapper.unmount();
@@ -378,7 +378,7 @@ describe('GuideComposer — gravando', () => {
     expect(gravador(wrapper).exists()).toBe(false);
     expect(onEnviarVoz).not.toHaveBeenCalled();
     expect(document.activeElement).toBe(wrapper.find('textarea').element);
-    expect(wrapper.find('[role="status"]').text()).toBe(
+    expect(wrapper.find('[data-anuncio-de-voz]').text()).toBe(
       'AUTONOMIA_GUIDE.VOICE.CANCELLED'
     );
     wrapper.unmount();

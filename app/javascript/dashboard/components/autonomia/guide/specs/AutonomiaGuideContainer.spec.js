@@ -1598,6 +1598,48 @@ describe('AutonomiaGuideContainer — voz e anexos', () => {
       );
     });
 
+    it('voltou à conversa já com a resposta das duas: a segunda fica antes dela', async () => {
+      await anexar('a.png');
+      await mandar('foto A');
+      await anexar('b.png');
+      await mandar('foto B');
+      wrapper.findComponent({ name: 'GuideHeader' }).vm.$emit('reset');
+      let abrir;
+      AutonomiaGuideAPI.conversa.mockReturnValueOnce(
+        new Promise(resolve => {
+          abrir = resolve;
+        })
+      );
+      wrapper.findComponent({ name: 'GuideHeader' }).vm.$emit('historico');
+      await flushPromises();
+      wrapper.findComponent({ name: 'GuideHistorico' }).vm.$emit('abrir', 9);
+      subidas[0].pronto('foto-a');
+      subidas[1].pronto('foto-b');
+      await flushPromises();
+      abrir({
+        data: {
+          id: 9,
+          titulo: 'x',
+          turnos: [
+            {
+              id: 1,
+              pedido_id: 'pedido-1',
+              pergunta: 'foto A',
+              resposta: 'Usei as duas.',
+              status: 'done',
+            },
+          ],
+        },
+      });
+      await flushPromises();
+
+      expect(guia().messages.map(m => m.message.content)).toEqual([
+        'foto A',
+        'foto B',
+        'Usei as duas.',
+      ]);
+    });
+
     it('trocou de conta antes de tentar de novo: o arquivo não vai para a outra', async () => {
       await anexar('logo.png');
       subidas[0].reject(new Error('rede'));
@@ -1607,6 +1649,50 @@ describe('AutonomiaGuideContainer — voz e anexos', () => {
       delete AutonomiaGuideAPI.accountIdFromRoute;
 
       expect(AutonomiaGuideAPI.enviarArquivo).toHaveBeenCalledTimes(1);
+    });
+
+    it('o pedido terminou antes das duas fotos: a segunda entra na pergunta da primeira', async () => {
+      AutonomiaGuideAPI.chat.mockImplementation(({ message, juntoDe }) =>
+        Promise.resolve({
+          data: {
+            id: message,
+            status: 'pending',
+            conversa_id: 9,
+            ...(juntoDe && juntoDe !== 'quem espera?'
+              ? { junto_de: juntoDe }
+              : {}),
+          },
+        })
+      );
+      await perguntar(wrapper, 'quem espera?');
+      await anexar('a.png');
+      await mandar('foto A');
+      await anexar('b.png');
+      await mandar('foto B');
+      subidas[0].pronto('foto-a');
+      await flushPromises();
+      subidas[1].pronto('foto-b');
+      await flushPromises();
+
+      expect(
+        AutonomiaGuideAPI.chat.mock.calls.map(([{ juntoDe }]) => juntoDe)
+      ).toEqual([undefined, 'quem espera?', 'foto A']);
+    });
+
+    it('duas mensagens recusadas: o recado conta os dois arquivos', async () => {
+      await anexar('a.zip');
+      await mandar('lê este');
+      await anexar('b.zip');
+      await mandar('e este');
+      const recusa = { response: { status: 422, data: { error: 'Não.' } } };
+      subidas[0].reject(recusa);
+      await flushPromises();
+      subidas[1].reject(recusa);
+      await flushPromises();
+
+      expect(composer().props('recado')).toBe(
+        'AUTONOMIA_GUIDE.FILE.REFUSED_MANY'
+      );
     });
 
     it('dois arquivos recusados: um recado só', async () => {
@@ -1911,6 +1997,66 @@ describe('AutonomiaGuideContainer — embutido', () => {
       expect(
         useAutonomiaGuideStore().messages.map(m => m.message.content)
       ).toEqual(['usa este logo', 'Pronto.']);
+    });
+
+    it('duas perguntas próprias: o painel busca a resposta das duas, na ordem', async () => {
+      URL.createObjectURL = vi.fn(() => 'blob:local');
+      URL.revokeObjectURL = vi.fn();
+      const subidas = [];
+      AutonomiaGuideAPI.enviarArquivo.mockImplementation(
+        () =>
+          new Promise(resolve => {
+            subidas.push(resolve);
+          })
+      );
+      let pedidos = 0;
+      // Ninguém entra no pedido do outro: cada pergunta é própria.
+      AutonomiaGuideAPI.chat.mockImplementation(() => {
+        pedidos += 1;
+        return Promise.resolve({
+          data: { id: `pedido-${pedidos}`, status: 'pending', conversa_id: 9 },
+        });
+      });
+      AutonomiaGuideAPI.resposta.mockResolvedValue({
+        data: { status: 'pending' },
+      });
+      rotaAtual.meta = { guiaEmbutido: true };
+      wrapper = montarEmbutido({});
+      await flushPromises();
+      await perguntar(wrapper, 'quem espera?');
+      const enviarComFoto = async (nome, texto) => {
+        const campo = wrapper.findComponent({ name: 'GuideComposer' });
+        campo.vm.$emit('anexar', new File(['x'], nome, { type: 'image/png' }));
+        await flushPromises();
+        expect(campo.props('onSend')(texto)).toBe(true);
+        await flushPromises();
+      };
+      await enviarComFoto('a.png', 'foto A');
+      await enviarComFoto('b.png', 'foto B');
+      wrapper.unmount();
+      rotaAtual.meta = {};
+      wrapper = mountGuide();
+      await flushPromises();
+      subidas[0]({ data: { signed_id: 'a' } });
+      subidas[1]({ data: { signed_id: 'b' } });
+      await flushPromises();
+      AutonomiaGuideAPI.resposta.mockImplementation(id =>
+        Promise.resolve({
+          data: { status: 'done', available: true, text: `R de ${id}` },
+        })
+      );
+      for (let i = 0; i < 4; i += 1) {
+        // eslint-disable-next-line no-await-in-loop
+        await esperarUmaBusca();
+        // eslint-disable-next-line no-await-in-loop
+        await flushPromises();
+      }
+
+      expect(
+        useAutonomiaGuideStore()
+          .messages.filter(m => m.message_type === 'assistant')
+          .map(m => m.message.content)
+      ).toEqual(['R de pedido-1', 'R de pedido-2', 'R de pedido-3']);
     });
 
     it('recusado: a mensagem fica como não enviada, com o texto', async () => {

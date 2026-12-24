@@ -431,14 +431,12 @@ onMounted(() => {
       </li>
     </ul>
 
-    <p
-      v-if="recado"
-      data-recado
-      class="mt-0 mb-2 text-sm text-n-slate-12"
-      role="status"
-    >
-      {{ recado }}
-    </p>
+    <!-- A região já está na página: o leitor de tela só anuncia o que entra nela. -->
+    <div role="status">
+      <p v-if="recado" data-recado class="mt-0 mb-2 text-sm text-n-slate-12">
+        {{ recado }}
+      </p>
+    </div>
 
     <!-- Gravando: a barra toma o lugar do campo, como no WhatsApp. -->
     <div
@@ -514,7 +512,7 @@ onMounted(() => {
         :readonly="campoTravado"
         :aria-busy="isBusy ? 'true' : 'false'"
         :placeholder="convite"
-        class="w-full reset-base ltr:pl-12 rtl:pr-12 bg-n-solid-1 ltr:pr-14 rtl:pl-14 py-3.5 text-[0.9375rem] leading-6 border border-n-strong rounded-[1.625rem] focus:outline-0 focus:outline-none focus:ring-2 focus:ring-n-blue-11 focus:border-n-blue-11 resize-none overflow-y-auto max-h-[200px] mb-0 text-n-slate-12 read-only:cursor-wait"
+        class="w-full reset-base ltr:pl-12 rtl:pr-12 bg-n-solid-1 ltr:pr-14 rtl:pl-14 py-3.5 text-[0.9375rem] leading-6 border border-n-strong rounded-[1.625rem] focus:outline-0 focus:outline-none focus:ring-2 focus:ring-n-blue-11 focus:border-n-blue-11 resize-none overflow-y-auto max-h-[200px] mb-0 text-n-slate-12 placeholder:text-n-slate-11 dark:placeholder:text-n-slate-11 read-only:cursor-wait"
         rows="1"
         @input="handleInput"
         @paste="colar"
@@ -549,7 +547,7 @@ onMounted(() => {
       {{ $t('AUTONOMIA_GUIDE.FILE.DROP') }}
     </p>
     <!-- Região viva: quem usa leitor de tela ouve o que mudou na gravação. -->
-    <p class="sr-only" role="status" aria-live="polite">
+    <p data-anuncio-de-voz class="sr-only" role="status" aria-live="polite">
       <template v-if="anuncio === 'gravando'">
         {{ $t('AUTONOMIA_GUIDE.VOICE.RECORDING') }}
       </template>
@@ -568,12 +566,14 @@ onMounted(() => {
       {{ textoDeEspera || $t('AUTONOMIA_GUIDE.VOICE.WAITING') }}
     </p>
     <!-- Para o leitor de tela, que não lê a mudança do convite do campo. -->
-    <p v-if="isBusy" class="sr-only">
-      {{
-        escreveNoMeio
-          ? $t('AUTONOMIA_GUIDE.WRITE_WHILE_WORKING')
-          : textoOcupado || $t('AUTONOMIA_GUIDE.SENDING')
-      }}
-    </p>
+    <div class="sr-only" role="status">
+      <template v-if="isBusy">
+        {{
+          escreveNoMeio
+            ? $t('AUTONOMIA_GUIDE.WRITE_WHILE_WORKING')
+            : textoOcupado || $t('AUTONOMIA_GUIDE.SENDING')
+        }}
+      </template>
+    </div>
   </div>
 </template>
