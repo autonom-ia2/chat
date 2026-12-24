@@ -11,7 +11,7 @@ vi.mock('dashboard/api/relacionamentosSeguros', () => ({ default: {} }));
 
 const fonte = (demo = 'cheio', peca = null) =>
   renovacoesFonte({ demo, peca, atraso: 0 });
-const OUTRO_FUNIL = { funilId: 2, etapaId: 21, dias: 45, mensagens: 'mandar' };
+const OUTRO_FUNIL = { funilId: 2, etapaId: 21, dias: 45 };
 
 // Os módulos da demonstração chegam por import() dinâmico: baixados antes, a
 // fonte responde na hora.

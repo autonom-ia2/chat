@@ -16,7 +16,8 @@ import {
 } from './apoio';
 
 // "Ajustar renovações" (#2898) com o texto de verdade em pt_BR: em que funil e
-// etapa a renovação aparece, quantos dias antes do fim e se as mensagens saem.
+// etapa a renovação aparece e quantos dias antes do fim. O cartão do lembrete ao
+// cliente (#4143) tem o próprio teste: avisoAoCliente.spec.js.
 // Fora da demonstração a tela fala com o servidor (o cliente de API é de
 // mentira). Conta sem a carteira de seguros não chama rota nenhuma. Todos os
 // dados são inventados.
@@ -102,18 +103,28 @@ const FUNIS = [
   },
   { id: 2, nome: 'Vendas', etapas: [{ id: 21, nome: 'Novo contato' }] },
 ];
-const ESCOLHAS = { funilId: 1, etapaId: 11, dias: 60, mensagens: 'mandar' };
+const ESCOLHAS = { funilId: 1, etapaId: 11, dias: 60 };
 const SEM_ESCOLHA = { ...ESCOLHAS, funilId: null, etapaId: null };
-// A conta que ainda não tem as mensagens de renovação: o servidor não manda a
-// escolha delas.
-const SEM_MENSAGENS = { funilId: 1, etapaId: 11, dias: 60 };
+// O lembrete ao cliente, desligado, com o WhatsApp já escolhido.
+const AVISO = {
+  ligado: false,
+  caixaId: 1,
+  caixas: [{ id: 1, nome: 'WhatsApp da corretora' }],
+  mensagens: [{ dias: 30, texto: 'Olá, Ana!' }],
+  botoes: [],
+  nestaSemana: 0,
+  caiu: false,
+  emAnalise: false,
+  recusado: false,
+  autorizacao: null,
+};
 // O que o servidor manda em `GET seguros/renovacoes`.
 const doServidor = (mudancas = {}) => ({
   ajustes: ESCOLHAS,
   funis: FUNIS,
   vencimentos: [3, 20, 61],
   semPermissao: false,
-  exemplo: null,
+  aviso: AVISO,
   ...mudancas,
 });
 const servidorResponde = mudancas =>
@@ -150,10 +161,21 @@ const clicar = async (w, seletor) => {
   await w.get(seletor).trigger('click');
   await assentar();
 };
+// As perguntas da equipe ficam resumidas numa frase até a pessoa tocar em "Mudar".
+const mudar = w => clicar(w, daCarteira('mudar-equipe'));
+const abrirMudando = async opcoes => {
+  const w = await abrir(opcoes);
+  await mudar(w);
+  return w;
+};
 const salvar = w => clicar(w, daCarteira('salvar-ajustes'));
 const alerta = w => w.get(daCarteira('alerta-dos-ajustes')).text();
 const temAlerta = w => w.find(daCarteira('alerta-dos-ajustes')).exists();
-const salvos = w => w.get(daCarteira('ajustes-salvos')).text();
+const salvos = w =>
+  w
+    .findAll(daCarteira('ajustes-salvos'))
+    .map(recado => recado.text())
+    .join();
 const campoDeDias = w => w.get(`${daCarteira('dias-antes')} input`);
 const escreverDias = async (w, texto) => {
   await campoDeDias(w).setValue(texto);
@@ -208,7 +230,7 @@ describe('conta sem a carteira de seguros', () => {
 });
 
 describe('o que a tela mostra', () => {
-  it('três perguntas, já respondidas com o que a conta escolheu', async () => {
+  it('em cima o lembrete ao cliente; embaixo, o que a equipe acompanha, numa frase', async () => {
     servidorResponde();
 
     const w = await abrir();
@@ -216,35 +238,53 @@ describe('o que a tela mostra', () => {
     expect(SegurosAPI.renovacoes).toHaveBeenCalledTimes(1);
     expect(roteador.replace).not.toHaveBeenCalled();
     expect(w.get('[data-titulo-da-tela]').text()).toBe('Ajustar renovações');
+    expect(w.findAll('h2').map(titulo => titulo.text())).toEqual([
+      'Lembrar o cliente no WhatsApp',
+      'Onde a equipe acompanha',
+    ]);
+    expect(w.get(daCarteira('resumo-da-equipe')).text()).toContain(
+      'As renovações aparecem no funil Renovação, na etapa A vencer, 60 dias antes do fim.'
+    );
+    expect(w.find(daCarteira('salvar-ajustes')).exists()).toBe(false);
+  });
+
+  it('"Mudar" abre as duas perguntas, já respondidas com o que a conta escolheu', async () => {
+    servidorResponde();
+
+    const w = await abrirMudando();
+
     expect(w.get(`${daCarteira('ajuste-onde')} h2`).text()).toBe(
-      'Onde ficam as renovações?'
+      'Onde a equipe acompanha'
     );
     expect(w.get(`${daCarteira('ajuste-dias')} h2`).text()).toBe(
       'Quantos dias antes do fim?'
-    );
-    expect(w.get(`${daCarteira('ajuste-mensagens')} h2`).text()).toBe(
-      'Mensagens antes de vencer'
     );
     const [funil, etapa] = escolhas(w);
     expect(funil.props('modelValue')).toBe(1);
     expect(etapa.props('modelValue')).toBe(11);
     expect(campoDeDias(w).element.value).toBe('60');
-    expect(w.get('[data-resposta="mandar"]').attributes('aria-checked')).toBe(
-      'true'
-    );
-  });
-
-  it('uma ação só: Salvar ajustes, sempre ligado', async () => {
-    servidorResponde();
-
-    const w = await abrir();
-
+    expect(document.activeElement?.id).toBe(funil.props('triggerId'));
     const botao = w.get(daCarteira('salvar-ajustes'));
-    expect(botao.text()).toBe('Salvar ajustes');
-    expect(botao.attributes('disabled')).toBeUndefined();
+    expect(botao.text()).toBe('Salvar funil e dias');
     expect(w.findAll('button[disabled]')).toHaveLength(0);
     expect(temAlerta(w)).toBe(false);
     expect(salvos(w)).toBe('');
+  });
+
+  it('"Cancelar" devolve o que estava guardado e volta ao resumo, com o foco no "Mudar"', async () => {
+    servidorResponde();
+    const w = await abrirMudando();
+    await escreverDias(w, '45');
+
+    await clicar(w, daCarteira('cancelar-ajustes'));
+
+    expect(w.get(daCarteira('resumo-da-equipe')).text()).toContain('60 dias');
+    expect(w.find(daCarteira('salvar-ajustes')).exists()).toBe(false);
+    expect(document.activeElement).toBe(
+      w.get(daCarteira('mudar-equipe')).element
+    );
+    expect(saida.guarda({ name: 'relationships_home' })).toBe(true);
+    expect(SegurosAPI.salvarRenovacoes).not.toHaveBeenCalled();
   });
 
   it('o título recebe o foco ao abrir', async () => {
@@ -272,8 +312,8 @@ describe('o que a tela mostra', () => {
     await assentar();
 
     expect(SegurosAPI.renovacoes).not.toHaveBeenCalled();
-    expect(w.find(daCarteira('ajuste-onde')).exists()).toBe(true);
-    expect(escolhas(w)[0].props('modelValue')).toBe(1);
+    expect(w.find(daCarteira('aviso-ao-cliente')).exists()).toBe(true);
+    expect(w.find(daCarteira('resumo-da-equipe')).exists()).toBe(true);
   });
 });
 
@@ -281,7 +321,7 @@ describe('quantos dias antes', () => {
   it('diz quantos seguros já entram com o número de dias escrito', async () => {
     servidorResponde();
 
-    const w = await abrir();
+    const w = await abrirMudando();
 
     expect(w.get(daCarteira('efeito-dias')).text()).toBe(
       'Com 60 dias, 2 seguros já entram em renovação.'
@@ -297,7 +337,7 @@ describe('quantos dias antes', () => {
   it('aceita a partir de 1 dia', async () => {
     servidorResponde();
     servidorGuarda();
-    const w = await abrir();
+    const w = await abrirMudando();
 
     await escreverDias(w, '1');
 
@@ -311,7 +351,7 @@ describe('quantos dias antes', () => {
       ...ESCOLHAS,
       dias: 1,
     });
-    expect(salvos(w)).toBe('Ajustes salvos.');
+    expect(salvos(w)).toBe('Salvo.');
     expect(temAlerta(w)).toBe(false);
   });
 
@@ -319,7 +359,7 @@ describe('quantos dias antes', () => {
     'com %j no campo, Salvar diz o que falta e leva o foco até lá',
     async escrito => {
       servidorResponde();
-      const w = await abrir();
+      const w = await abrirMudando();
       await escreverDias(w, escrito);
 
       await salvar(w);
@@ -335,7 +375,7 @@ describe('quantos dias antes', () => {
   it('os botões de menos e mais mudam o número', async () => {
     servidorResponde();
     servidorGuarda();
-    const w = await abrir();
+    const w = await abrirMudando();
 
     await clicar(w, '[data-dias="menos"]');
     await clicar(w, '[data-dias="menos"]');
@@ -352,20 +392,16 @@ describe('quantos dias antes', () => {
 });
 
 describe('o funil e a etapa', () => {
-  it('conta que ainda não escolheu: Salvar pede o funil', async () => {
+  it('conta que ainda não escolheu: só a pergunta do funil, sem dias e sem Salvar', async () => {
     servidorResponde({ ajustes: SEM_ESCOLHA });
     const w = await abrir();
 
-    expect(w.text()).toContain(
-      'Escolha em que funil as renovações ficam. Até lá, nenhuma renovação aparece.'
+    expect(w.get(daCarteira('ajuste-onde')).text()).toContain(
+      'Escolha o funil em que a equipe vai ver cada seguro perto do fim.'
     );
     expect(escolhas(w)).toHaveLength(1);
-
-    await salvar(w);
-
-    expect(alerta(w)).toBe('Escolha o funil em que as renovações ficam.');
-    expect(escolhas(w)[0].props('invalid')).toBe(true);
-    expect(SegurosAPI.salvarRenovacoes).not.toHaveBeenCalled();
+    expect(w.find(daCarteira('ajuste-dias')).exists()).toBe(false);
+    expect(w.find(daCarteira('salvar-ajustes')).exists()).toBe(false);
   });
 
   it('escolher o funil já escolhe a primeira etapa, e Salvar guarda os dois', async () => {
@@ -375,9 +411,13 @@ describe('o funil e a etapa', () => {
 
     await escolher(escolhas(w)[0], 2);
 
-    const [, etapa] = escolhas(w);
-    expect(etapa.props('modelValue')).toBe(21);
-    expect(etapa.props('options').map(o => o.label)).toEqual(['Novo contato']);
+    // Na primeira escolha, a etapa e os dias já vêm prontos, sem perguntar.
+    expect(escolhas(w)).toHaveLength(1);
+    expect(w.find(daCarteira('ajuste-dias')).exists()).toBe(false);
+    expect(w.get(daCarteira('vao-aparecer')).text()).toBe(
+      'As renovações vão aparecer na etapa Novo contato, 60 dias antes do fim.'
+    );
+    expect(w.get(daCarteira('salvar-ajustes')).text()).toBe('Salvar funil');
 
     await salvar(w);
 
@@ -385,15 +425,14 @@ describe('o funil e a etapa', () => {
       funilId: 2,
       etapaId: 21,
       dias: 60,
-      mensagens: 'mandar',
     });
-    expect(salvos(w)).toBe('Ajustes salvos.');
+    expect(salvos(w)).toBe('Salvo.');
   });
 
   it('trocar só a etapa guarda a etapa nova', async () => {
     servidorResponde();
     servidorGuarda();
-    const w = await abrir();
+    const w = await abrirMudando();
 
     await escolher(escolhas(w)[1], 12);
     await salvar(w);
@@ -412,7 +451,6 @@ describe('o funil e a etapa', () => {
       'Sua conta ainda não tem funil.'
     );
     expect(w.find(daCarteira('ajuste-dias')).exists()).toBe(false);
-    expect(w.find(daCarteira('ajuste-mensagens')).exists()).toBe(false);
     expect(w.find(daCarteira('salvar-ajustes')).exists()).toBe(false);
     expect(w.findAll('button[disabled]')).toHaveLength(0);
     // Quem não pode criar funil no CRM não ganha o botão de criar.
@@ -448,7 +486,7 @@ describe('conta sem funil, para quem pode criar funil', () => {
     criacao.podeCriar = true;
   });
 
-  it('oferece criar o funil em azul, e "Abrir o CRM" vira um link ao lado', async () => {
+  it('oferece criar o funil, e "Abrir o CRM" vira um link ao lado', async () => {
     larguraDaTela(true);
     servidorResponde({ ajustes: SEM_ESCOLHA, funis: [] });
     const w = await abrir();
@@ -478,14 +516,13 @@ describe('conta sem funil, para quem pode criar funil', () => {
 
     expect(criacao.criar).toHaveBeenCalledTimes(1);
     expect(w.get(daCarteira('funil-criado')).text()).toBe(
-      'Criei o funil Renovação e já deixei escolhido. Falta tocar em Salvar ajustes, lá embaixo.'
+      'Criei o funil Renovação e já deixei escolhido. Falta só salvar, lá embaixo.'
     );
     expect(escolhas(w)[0].props('modelValue')).toBe(9);
-    expect(escolhas(w)[1].props('modelValue')).toBe(91);
     expect(document.activeElement.id.endsWith('-funil')).toBe(true);
     // Nada foi guardado ainda: quem guarda é o Salvar.
     expect(SegurosAPI.salvarRenovacoes).not.toHaveBeenCalled();
-    expect(w.find(daCarteira('ajuste-dias')).exists()).toBe(true);
+    expect(w.find(daCarteira('vao-aparecer')).exists()).toBe(true);
 
     await salvar(w);
 
@@ -494,17 +531,17 @@ describe('conta sem funil, para quem pode criar funil', () => {
       funilId: 9,
       etapaId: 91,
     });
-    expect(salvos(w)).toBe('Ajustes salvos.');
+    expect(salvos(w)).toBe('Salvo.');
     expect(w.find(daCarteira('funil-criado')).exists()).toBe(false);
   });
 
-  it('mexer em outra escolha tira o recado do funil criado', async () => {
+  it('mexer na escolha tira o recado do funil criado', async () => {
     semFunilEDepoisONovo();
     criacao.criar.mockResolvedValue({ id: 9, name: 'Renovação' });
     const w = await abrir();
     await clicar(w, daCarteira('criar-funil'));
 
-    await escolher(escolhas(w)[1], 92);
+    await escolher(escolhas(w)[0], 9);
 
     expect(w.find(daCarteira('funil-criado')).exists()).toBe(false);
   });
@@ -555,7 +592,6 @@ describe('conta sem funil, para quem pode criar funil', () => {
     expect(recado.attributes('role')).toBe('alert');
     expect(SegurosAPI.renovacoes).toHaveBeenCalledTimes(2);
     expect(escolhas(w)[0].props('modelValue')).toBe(9);
-    expect(escolhas(w)[1].props('modelValue')).toBe(91);
     expect(w.find(daCarteira('funil-criado')).exists()).toBe(false);
   });
 
@@ -602,7 +638,7 @@ describe('sair sem salvar', () => {
 
   it('com algo mudado, não sai e pergunta, com as duas saídas', async () => {
     servidorResponde();
-    const w = await abrir();
+    const w = await abrirMudando();
     await mudarOsDias(w);
 
     expect(saida.guarda(DESTINO)).toBe(false);
@@ -620,7 +656,7 @@ describe('sair sem salvar', () => {
 
   it('"Sair sem salvar" segue para onde ia, sem guardar nada', async () => {
     servidorResponde();
-    const w = await abrir();
+    const w = await abrirMudando();
     await mudarOsDias(w);
     saida.guarda(DESTINO);
     await assentar();
@@ -640,7 +676,7 @@ describe('sair sem salvar', () => {
 
   it('depois de sair (ou da navegação falhar), a guarda volta a perguntar', async () => {
     servidorResponde();
-    const w = await abrir();
+    const w = await abrirMudando();
     await mudarOsDias(w);
     saida.guarda(DESTINO);
     await assentar();
@@ -657,7 +693,7 @@ describe('sair sem salvar', () => {
   // (o navegador mostra a pergunta dele).
   it('fechar a aba com algo mudado pede ao navegador que pergunte; sem nada mudado, não', async () => {
     servidorResponde();
-    const w = await abrir();
+    const w = await abrirMudando();
     const fecharAAba = () => {
       const evento = new Event('beforeunload', { cancelable: true });
       window.dispatchEvent(evento);
@@ -672,7 +708,7 @@ describe('sair sem salvar', () => {
   it('"Salvar ajustes" guarda e segue para onde ia', async () => {
     servidorResponde();
     servidorGuarda();
-    const w = await abrir();
+    const w = await abrirMudando();
     await mudarOsDias(w);
     saida.guarda(DESTINO);
     await assentar();
@@ -688,7 +724,7 @@ describe('sair sem salvar', () => {
 
   it('"Salvar ajustes" com algo faltando fica na tela e diz o que falta', async () => {
     servidorResponde();
-    const w = await abrir();
+    const w = await abrirMudando();
     await escreverDias(w, '0');
     saida.guarda(DESTINO);
     await assentar();
@@ -757,9 +793,8 @@ describe('o funil escolhido que não tem etapa', () => {
       funilId: 2,
       etapaId: 21,
       dias: 60,
-      mensagens: 'mandar',
     });
-    expect(salvos(w)).toBe('Ajustes salvos.');
+    expect(salvos(w)).toBe('Salvo.');
   });
 });
 
@@ -802,9 +837,6 @@ describe.each([
       expect(avisoDoFunil(w).attributes('role')).toBe('alert');
       expect(avisoDoFunil(w).attributes('data-estado')).toBe(estado);
       expect(cartao.element.children[1]).toBe(avisoDoFunil(w).element);
-      expect(w.text()).toContain(
-        'Escolha em que funil as renovações ficam. Até lá, nenhuma renovação aparece.'
-      );
     });
 
     it('o leitor recebe a resposta do servidor inteira', async () => {
@@ -821,19 +853,7 @@ describe.each([
       expect(escolhas(w)).toHaveLength(1);
       expect(escolhas(w)[0].props('modelValue')).toBeNull();
       expect(w.findAll('button[disabled]')).toHaveLength(0);
-      expect(w.find(daCarteira('ajuste-dias')).exists()).toBe(true);
-      expect(w.find(daCarteira('salvar-ajustes')).exists()).toBe(true);
-    });
-
-    it('Salvar sem escolher outro funil pede o funil e não vai ao servidor', async () => {
-      const w = await abrirParado();
-
-      await salvar(w);
-
-      expect(alerta(w)).toBe('Escolha o funil em que as renovações ficam.');
-      expect(escolhas(w)[0].props('invalid')).toBe(true);
-      expect(SegurosAPI.salvarRenovacoes).not.toHaveBeenCalled();
-      expect(avisoDoFunil(w).exists()).toBe(true);
+      expect(w.find(daCarteira('ajuste-dias')).exists()).toBe(false);
     });
 
     it('escolher outro funil e salvar guarda a escolha e tira o aviso', async () => {
@@ -847,9 +867,8 @@ describe.each([
         funilId: 2,
         etapaId: 21,
         dias: 60,
-        mensagens: 'mandar',
       });
-      expect(salvos(w)).toBe('Ajustes salvos.');
+      expect(salvos(w)).toBe('Salvo.');
       expect(avisoDoFunil(w).exists()).toBe(false);
     });
 
@@ -867,94 +886,17 @@ describe('o funil das renovações que serve', () => {
   it('sem o sinal do servidor, o cartão do funil não tem aviso', async () => {
     servidorResponde();
 
-    const w = await abrir();
+    const w = await abrirMudando();
 
     expect(w.find(daCarteira('funil-parou')).exists()).toBe(false);
     expect(escolhas(w)[0].props('modelValue')).toBe(1);
   });
 });
 
-describe('as mensagens', () => {
-  it('"Não mandar" é guardado', async () => {
-    servidorResponde();
-    servidorGuarda();
-    const w = await abrir();
-
-    await clicar(w, '[data-resposta="nao_mandar"]');
-
-    expect(
-      w.get('[data-resposta="nao_mandar"]').attributes('aria-checked')
-    ).toBe('true');
-
-    await salvar(w);
-
-    expect(SegurosAPI.salvarRenovacoes).toHaveBeenCalledWith({
-      ...ESCOLHAS,
-      mensagens: 'nao_mandar',
-    });
-  });
-
-  it('as duas respostas têm nome', async () => {
-    servidorResponde();
-    const w = await abrir();
-
-    expect(w.get('[data-resposta="mandar"]').text()).toBe('Mandar');
-    expect(w.get('[data-resposta="nao_mandar"]').text()).toBe('Não mandar');
-  });
-
-  it('o servidor manda a escolha das mensagens: o cartão aparece', async () => {
-    servidorResponde();
-
-    const w = await abrir();
-
-    expect(w.find(daCarteira('ajuste-mensagens')).exists()).toBe(true);
-    expect(w.findAll('[data-resposta]')).toHaveLength(2);
-  });
-
-  it('o servidor não manda a escolha das mensagens: o cartão não é montado', async () => {
-    servidorResponde({ ajustes: SEM_MENSAGENS });
-
-    const w = await abrir();
-
-    expect(w.find(daCarteira('ajuste-mensagens')).exists()).toBe(false);
-    expect(w.findAll('[data-resposta]')).toHaveLength(0);
-    expect(w.text()).not.toContain('Mensagens antes de vencer');
-    expect(w.findAll('button[disabled]')).toHaveLength(0);
-    expect(w.find(daCarteira('ajuste-onde')).exists()).toBe(true);
-    expect(w.find(daCarteira('ajuste-dias')).exists()).toBe(true);
-  });
-
-  it('sem o cartão, Salvar não manda mensagens, e o cartão não nasce depois', async () => {
-    servidorResponde({ ajustes: SEM_MENSAGENS });
-    // O servidor devolve os ajustes inteiros, com o que a tela não mandou.
-    SegurosAPI.salvarRenovacoes.mockImplementation(async ajustes => ({
-      data: { ...ajustes, mensagens: 'mandar' },
-    }));
-    const w = await abrir();
-    await escreverDias(w, '45');
-
-    await salvar(w);
-
-    expect(SegurosAPI.salvarRenovacoes).toHaveBeenCalledWith({
-      ...SEM_MENSAGENS,
-      dias: 45,
-    });
-    expect(salvos(w)).toBe('Ajustes salvos.');
-    expect(w.find(daCarteira('ajuste-mensagens')).exists()).toBe(false);
-  });
-
-  it('na demonstração o cartão das mensagens aparece', async () => {
-    const w = await abrir({ demo: 'cheio' });
-    await assentar();
-
-    expect(w.find(daCarteira('ajuste-mensagens')).exists()).toBe(true);
-  });
-});
-
 describe('salvar', () => {
   it('sem mudar nada, diz que nada mudou e não vai ao servidor', async () => {
     servidorResponde();
-    const w = await abrir();
+    const w = await abrirMudando();
 
     await salvar(w);
 
@@ -966,7 +908,7 @@ describe('salvar', () => {
 
   it('mexer em qualquer coisa tira o aviso', async () => {
     servidorResponde();
-    const w = await abrir();
+    const w = await abrirMudando();
     await salvar(w);
 
     await clicar(w, '[data-dias="mais"]');
@@ -977,12 +919,15 @@ describe('salvar', () => {
   it('depois de salvar, salvar de novo sem mudar diz que nada mudou', async () => {
     servidorResponde();
     servidorGuarda();
-    const w = await abrir();
+    const w = await abrirMudando();
     await escreverDias(w, '45');
     await salvar(w);
+    const depois = salvos(w);
+    await mudar(w);
 
     await salvar(w);
 
+    expect(depois).toBe('Salvo.');
     expect(SegurosAPI.salvarRenovacoes).toHaveBeenCalledTimes(1);
     expect(alerta(w)).toBe(
       'Você ainda não mudou nada. Mude o que quiser e salve.'
@@ -999,7 +944,7 @@ describe('salvar', () => {
         responder = resolve;
       })
     );
-    const w = await abrir();
+    const w = await abrirMudando();
     await escreverDias(w, '45');
     const botao = w.get(daCarteira('salvar-ajustes'));
 
@@ -1013,7 +958,7 @@ describe('salvar', () => {
     responder({ data: { ...ESCOLHAS, dias: 45 } });
     await assentar();
 
-    expect(salvos(w)).toBe('Ajustes salvos.');
+    expect(salvos(w)).toBe('Salvo.');
     expect(temAlerta(w)).toBe(false);
   });
 
@@ -1022,7 +967,7 @@ describe('salvar', () => {
     SegurosAPI.salvarRenovacoes.mockRejectedValue(
       erroHttp(422, { error: 'funil_desconhecido' })
     );
-    const w = await abrir();
+    const w = await abrirMudando();
     await escreverDias(w, '45');
 
     await salvar(w);
@@ -1038,7 +983,7 @@ describe('salvar', () => {
     SegurosAPI.salvarRenovacoes.mockRejectedValue(
       erroHttp(422, { error: 'dias_invalidos' })
     );
-    const w = await abrir();
+    const w = await abrirMudando();
     await escreverDias(w, '99999');
 
     await salvar(w);
@@ -1053,7 +998,7 @@ describe('salvar', () => {
   it('outra falha: pede para tentar de novo e não perde o que foi escrito', async () => {
     servidorResponde();
     SegurosAPI.salvarRenovacoes.mockRejectedValue(erroHttp(500));
-    const w = await abrir();
+    const w = await abrirMudando();
     await escreverDias(w, '45');
 
     await salvar(w);
@@ -1073,12 +1018,35 @@ describe('quem não pode mudar', () => {
     const w = await abrir();
 
     expect(w.get(daCarteira('escolha-de-hoje')).text()).toBe(HOJE);
+    expect(w.get(daCarteira('lembrete-de-hoje')).text()).toBe(
+      'O lembrete ao cliente está desligado.'
+    );
     expect(w.get(daCarteira('sem-permissao')).text()).toBe(
-      'Você pode ver estes ajustes, mas não mudar. Peça a um administrador da conta.'
+      'Para mudar, fale com o administrador da conta.'
     );
     expect(w.find(daCarteira('salvar-ajustes')).exists()).toBe(false);
     expect(w.find(daCarteira('ajuste-onde')).exists()).toBe(false);
     expect(escolhas(w)).toHaveLength(0);
+  });
+
+  it.each([
+    [
+      {},
+      'O cliente é lembrado no WhatsApp 30, 15 e 7 dias antes de o seguro acabar.',
+    ],
+    [
+      { caiu: true },
+      'O lembrete ao cliente está ligado, mas ainda não está saindo.',
+    ],
+  ])('com o lembrete ligado e %j, diz como está', async (mudanca, frase) => {
+    servidorResponde({
+      aviso: { ...AVISO, ligado: true, ...mudanca },
+      semPermissao: true,
+    });
+
+    const w = await abrir();
+
+    expect(w.get(daCarteira('lembrete-de-hoje')).text()).toBe(frase);
   });
 
   it('quem não tem as duas permissões também só lê', async () => {
@@ -1145,7 +1113,7 @@ describe('carregando e erro', () => {
     await clicar(w, `${daCarteira('erro')} button`);
 
     expect(w.find(daCarteira('erro')).exists()).toBe(false);
-    expect(w.find(daCarteira('ajuste-onde')).exists()).toBe(true);
+    expect(w.find(daCarteira('resumo-da-equipe')).exists()).toBe(true);
   });
 
   it('enquanto a resposta não chega, mostra o esqueleto e nenhum botão de salvar', async () => {

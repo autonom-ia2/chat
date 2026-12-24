@@ -139,8 +139,7 @@ describe('Dashboard', () => {
           MobileSidebarLauncher: true,
           CopilotLauncher: true,
           CopilotContainer: true,
-          FloatingCallWidget: true,
-          JanelaDaLigacaoWaha: true,
+          LigacaoNaFrente: true,
           PlayerDaEscuta: true,
           AddAccountModal: true,
           WootKeyShortcutModal: true,
@@ -205,7 +204,7 @@ describe('Dashboard', () => {
       const fundo = wrapper.find('[data-fundo-da-gaveta]');
 
       [
-        'janela-da-ligacao-waha-stub',
+        'ligacao-na-frente-stub',
         'crm-follow-up-reminder-modal-stub',
         'add-account-modal-stub',
         'woot-key-shortcut-modal-stub',
@@ -226,8 +225,7 @@ describe('Dashboard', () => {
 
     expect(pagina.find('.routed-content').exists()).toBe(true);
     [
-      'floating-call-widget-stub',
-      'janela-da-ligacao-waha-stub',
+      'ligacao-na-frente-stub',
       'player-da-escuta-stub',
       'crm-follow-up-reminder-modal-stub',
       '.command-bar',

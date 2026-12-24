@@ -56,10 +56,14 @@ class WhatsappHybrid::UnsupportedRecovery
 
   # Conexão da própria caixa (buscada pelo inbox_id), pronta: conectada, mesmo número, envio automático ligado.
   def self.connection_for(inbox)
-    return unless inbox.account.feature_enabled?(FEATURE) && WhatsappHybrid::Config.available_for?(inbox)
+    return unless disponivel?(inbox)
 
     connection = WhatsappHybrid::Connection.find_by(inbox_id: inbox.id)
     connection if connection&.routable?
+  end
+
+  def self.disponivel?(inbox)
+    inbox.account.feature_enabled?(FEATURE) && WhatsappHybrid::Config.available_for?(inbox)
   end
 
   def self.pending?(message)
