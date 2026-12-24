@@ -649,9 +649,13 @@ module Autonomia
           nil
         end
 
-        # Por que o turno cala, ou nil. #4011: a segunda marcação do dia num story também cala (`motivo_da_marcacao`).
+        # Por que o turno cala, ou nil. #4011: a segunda marcação do dia num story também cala (`motivo_da_marcacao`). A IA que nela
+        # não escreveu nada fez o que foi pedido: não é a resposta vazia, que chama a equipe na venda (#4010).
         def motivo_de_calar(answered, result)
-          ::Autonomia::Agents::Operate::RecoveredHeaderNote.silence_reason(answered, result) || motivo_do_silencio(result) || motivo_da_marcacao
+          motivo = ::Autonomia::Agents::Operate::RecoveredHeaderNote.silence_reason(answered, result) || motivo_do_silencio(result)
+          return motivo unless motivo.nil? || (motivo == 'vazio' && !ia_falhou?(result))
+
+          motivo_da_marcacao || motivo
         end
 
         # Silêncio, mas SEM abandonar o que a ferramenta assíncrona já aceitou dentro do turno: o

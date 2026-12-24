@@ -101,8 +101,9 @@ module Autonomia::Agents::Operate::NaVenda
     VENDA::DepoisDaFala.call(@conversation, @agent_inbox, { 'parou' => true }) if passa_sem_nada_a_dizer?
   end
 
+  # Só marcar a empresa num story (#4011) não é perguntar um preço: ali quem avisa a equipe é a nota da marcação.
   def avisar_sem_fala
-    message = mensagem_da_vez unless @equipe_sabe
+    message = mensagem_da_vez unless @equipe_sabe || marcacao&.so_ela?
     VENDA::SemRespostaJob.perform_later(message.id) if message
   end
 
