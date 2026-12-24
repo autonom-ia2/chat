@@ -138,9 +138,14 @@ describe('LigacaoNaFrente', () => {
     const matchMedia = window.matchMedia;
     window.matchMedia = () => ({ matches: deToque });
     mocks.chamadas.hasIncomingCall = false;
+    const salvar = vi.fn();
+    const gaveta = document.createElement('div');
+    gaveta.setAttribute('aria-modal', 'true');
     const campo = document.createElement('textarea');
     campo.value = 'meio escrito';
-    document.body.append(campo);
+    campo.addEventListener('blur', salvar);
+    gaveta.append(campo);
+    document.body.append(gaveta);
     await quadro();
     campo.focus();
 
@@ -148,6 +153,8 @@ describe('LigacaoNaFrente', () => {
     await quadro();
     expect(document.activeElement === campo).toBe(!deToque);
     expect(campo.value).toBe('meio escrito');
+    // Há campo que salva ao perder o foco: o texto pela metade não pode ir.
+    expect(salvar).not.toHaveBeenCalled();
     window.matchMedia = matchMedia;
   });
 

@@ -286,7 +286,7 @@ onBeforeUnmount(stopRingtone);
 // janela, no meio da tela, também os tem embaixo: o cartão vai para o alto.
 const lugar = computed(() => {
   if (noMeio.value)
-    return 'top-24 md:top-4 [@media(max-height:31rem)]:has-[#voice-call-keypad]:!top-auto';
+    return 'top-3 [@media(max-height:31rem)]:has-[#voice-call-keypad]:!top-auto';
   if (gavetaAberta.value)
     return 'bottom-[calc(6rem+var(--guia-embaixo,0px))] max-sm:bottom-[calc(7.5rem+var(--guia-embaixo,0px))]';
   return 'bottom-[calc(1rem+var(--guia-embaixo,0px))]';

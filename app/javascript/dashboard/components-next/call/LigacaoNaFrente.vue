@@ -8,7 +8,7 @@ import {
 import { useCallsStore } from 'dashboard/stores/calls';
 import { useLigacoesWahaStore } from 'dashboard/stores/ligacoesWaha';
 import { useTecladoDaLigacao } from './useTecladoDaLigacao';
-import { estaEscrevendo } from './estaEscrevendo';
+import { baixarTeclado, estaEscrevendo } from './estaEscrevendo';
 import { ESTADOS } from './waha/estados';
 import JanelaDaLigacaoWaha from './waha/JanelaDaLigacaoWaha.vue';
 
@@ -26,7 +26,7 @@ const naFlutuante = computed(
   () => chamadas.hasActiveCall || chamadas.hasIncomingCall
 );
 
-const { naFrente, gavetaAberta } = useJanelaAberta();
+const { naFrente, algoNaFrente, gavetaAberta } = useJanelaAberta();
 const raiz = useTemplateRef('raiz');
 useTecladoDaLigacao(raiz, gavetaAberta);
 useObservarJanelas(
@@ -35,16 +35,18 @@ useObservarJanelas(
 
 // No celular, o teclado cobre a página e esconderia "Atender": quando começa a tocar, ele desce e o texto fica no campo
 // (#4168). Depois dos cartões, que olham quem está escrevendo para não levar o foco.
-const tocando = computed(
-  () =>
-    chamadas.hasIncomingCall ||
-    ligacoesWaha.ligacoes.some(({ estado }) => estado === ESTADOS.TOCANDO)
+const tocandoWaha = computed(() =>
+  ligacoesWaha.ligacoes.some(({ estado }) => estado === ESTADOS.TOCANDO)
 );
+const tocando = computed(() => chamadas.hasIncomingCall || tocandoWaha.value);
 watch(
   tocando,
   sim => {
     const deToque = window.matchMedia?.('(pointer: coarse)').matches;
-    if (sim && deToque && estaEscrevendo()) document.activeElement.blur();
+    if (!sim || !deToque || !estaEscrevendo()) return;
+    if (algoNaFrente.value) baixarTeclado();
+    // Sem nada aberto, o cartão do QR Code já tirava o foco do campo.
+    else if (tocandoWaha.value) document.activeElement.blur();
   },
   { flush: 'post' }
 );

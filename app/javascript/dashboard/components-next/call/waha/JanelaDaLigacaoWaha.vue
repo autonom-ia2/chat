@@ -93,12 +93,18 @@ const { width, height } = useWindowSize();
 
 const celular = computed(() => width.value < 768);
 const TELA_BAIXA = 496;
+const JANELA_COM_FOLGA = 1440;
 
-// No celular, em ligação, o cartão grande esconderia o que a pessoa escreve na gaveta ou janela (#4168): ele vira a
-// barra fina sozinho e volta ao tamanho dele quando ela fechar. Quem toca em "Abrir" fica com ele aberto.
+// Em ligação, o cartão grande esconderia o que a pessoa escreve na gaveta do celular, ou o X da janela no meio da tela
+// (#4168): ele vira a barra fina sozinho e volta ao tamanho dele quando ela fechar. Quem toca em "Abrir" fica com ele
+// aberto.
 const abertaPelaPessoa = ref(null);
 const encolhe = computed(
-  () => algoNaFrente.value && (celular.value || height.value <= TELA_BAIXA)
+  () =>
+    algoNaFrente.value &&
+    (celular.value ||
+      height.value <= TELA_BAIXA ||
+      (noMeio.value && width.value < JANELA_COM_FOLGA))
 );
 watch(encolhe, () => {
   abertaPelaPessoa.value = null;
@@ -967,19 +973,18 @@ const lugar = computed(() => {
     return [
       'ltr:right-[calc(1rem+var(--guia-ao-lado,0px))] rtl:right-4 w-[400px] max-w-[calc(100vw-2rem-var(--guia-ao-lado,0px))]',
       // A janela fica no meio da tela, com os botões embaixo: no alto, o cartão não os tapa (#4168).
-      noMeio.value ? 'top-4' : 'bottom-36',
+      noMeio.value ? 'top-3' : 'bottom-36',
       !emCurso && !noMeio.value && NO_PE_DA_TELA_BAIXA,
     ];
   // Com uma gaveta aberta, o que ela pergunta fica no alto e os botões no rodapé: o cartão fica entre os dois (#4168).
-  if (gavetaAberta.value && !noMeio.value)
+  if (noMeio.value) return 'inset-x-3 top-3';
+  if (gavetaAberta.value)
     return [
       'inset-x-3 bottom-[calc(7.5rem+var(--guia-embaixo,0px))]',
       !emCurso && NO_PE_DA_TELA_BAIXA,
     ];
   if (emCurso) return 'inset-x-3 top-24';
-  return noMeio.value
-    ? 'inset-x-3 top-3'
-    : 'inset-x-3 bottom-[calc(0.75rem+var(--guia-embaixo,0px))]';
+  return 'inset-x-3 bottom-[calc(0.75rem+var(--guia-embaixo,0px))]';
 });
 </script>
 

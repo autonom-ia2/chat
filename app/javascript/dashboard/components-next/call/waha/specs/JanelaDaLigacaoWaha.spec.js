@@ -119,6 +119,21 @@ describe('JanelaDaLigacaoWaha', () => {
     expect(useLigacoesWahaStore().ligacoes[0].pequeno).toBe(false);
   });
 
+  it('num notebook, vira a barra sobre a janela do meio da tela, e não sobre a gaveta', async () => {
+    window.innerWidth = 1366;
+    montar({ estado: ESTADOS.EM_LIGACAO, inicio: Date.now() });
+    const tamanho = () =>
+      wrapper.element.querySelector('[data-atender]').getAttribute('pequeno');
+
+    await abrirGaveta(true);
+    expect(tamanho()).toBe('false');
+
+    mocks.noMeio.value = true;
+    await nextTick();
+    expect(tamanho()).toBe('true');
+    mocks.noMeio.value = false;
+  });
+
   it('no computador, o cartão fica do tamanho que a pessoa deixou', async () => {
     window.innerWidth = 1440;
     montar({ estado: ESTADOS.EM_LIGACAO, inicio: Date.now() });
