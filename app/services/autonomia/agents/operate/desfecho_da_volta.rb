@@ -1,6 +1,7 @@
 # O agente voltou para dar a resposta que ficou devendo sobre o seguro (#4148): ela responde mesmo? Quem diz é o modelo, num campo fechado da
 # própria resposta. Só a que não responde nada fica sem sair: ele tenta mais uma vez no mesmo turno (`InsistirNaVolta`), e depois o turno
-# cala (`VoltaDoSeguro`). A que responde uma parte, ou diz que a apólice não traz aquilo, sai, e a equipe completa.
+# cala (`VoltaDoSeguro`). A que responde uma parte, ou diz que não deu para confirmar, sai, e a equipe completa. "Isso não aparece na sua
+# apólice", com ela lida, é resposta inteira.
 class Autonomia::Agents::Operate::DesfechoDaVolta
   CAMPO = 'desfecho_da_volta'.freeze
   RESPONDEU = 'respondeu'.freeze
@@ -11,9 +12,10 @@ class Autonomia::Agents::Operate::DesfechoDaVolta
   VALORES = [RESPONDEU, COM_A_EQUIPE, NAO_RESPONDEU].freeze
   PROPRIEDADE = {
     type: 'string', enum: VALORES,
-    description: 'O que a sua `reply` faz com a pergunta que ficou aberta: `respondeu` se ela traz a resposta inteira, entrega o que a pessoa ' \
-                 'pediu, pergunta o que só ela sabe (de qual carro ela fala) ou é só o sinal de silêncio porque ela já ouviu a ' \
-                 'resposta; `com_a_equipe` se responde só uma parte, ou diz que você não achou aquilo e que a equipe confirma; ' \
+    description: 'O que a sua `reply` faz com a pergunta que ficou aberta: `respondeu` se ela traz a resposta inteira, diz que a apólice, ' \
+                 'que foi lida, não traz aquilo, entrega o que a pessoa pediu, pergunta o que só ela sabe (de qual carro ela fala) ou é ' \
+                 'só o sinal de silêncio porque ela já ouviu a resposta; `com_a_equipe` se responde só uma parte, ou se não deu para ler ' \
+                 'ou confirmar na apólice e a equipe vai ver; ' \
                  '`nao_respondeu` se não faz nada disso (recusa, foge da pergunta ou comenta o aviso). Preencha sempre.'
   }.freeze
 

@@ -649,6 +649,18 @@ RSpec.describe 'O seguro com a equipe', :aggregate_failures, type: :request do
       expect(faixa).to include('estado' => 'falhou', 'pergunta' => 'Meu seguro vence quando?')
     end
 
+    it 'dizer que aquilo não aparece na apólice lida é resposta: ela sai, a faixa some e a equipe não é chamada' do
+      o_agente_passou!
+      escolher!
+      a_ia_responde('Retrovisor não aparece na sua apólice.', desfecho: 'respondeu')
+      o_agente_volta!
+
+      expect(falas).to eq(['Retrovisor não aparece na sua apólice.'])
+      expect(faixa).to be_nil
+      expect(registros.last.metadata['passo']).to eq('respondido')
+      expect(conversa.reload.assignee).to be_nil
+    end
+
     it 'a que responde uma parte sai, a conversa volta para a mesma pessoa, e a faixa diz que falta ela responder' do
       o_agente_passou!
       escolher!
