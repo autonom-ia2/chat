@@ -21,4 +21,11 @@ module Crm::MetaAds::ComentariosIa::Venda
   def impressao(instrucao)
     Digest::SHA256.hexdigest(instrucao.to_s)
   end
+
+  # Quem começa e quem para de vender: um de cada vez, até o fim da transação de quem chama. São duas travas, sempre nesta ordem, para um não
+  # prender o outro: a da caixa (Atendente.travar_a_caixa!), quando se sabe qual é, e a do post ou anúncio (Painel#travar_o_cuidado!).
+  def travar!(nome)
+    chave = ActiveRecord::Base.sanitize_sql_array(['SELECT pg_advisory_xact_lock(hashtext(?))', "comentarios_ia/venda/#{nome}"])
+    ActiveRecord::Base.connection.execute(chave)
+  end
 end

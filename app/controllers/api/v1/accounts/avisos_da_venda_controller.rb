@@ -1,8 +1,8 @@
 # Vender na conversa (#4010): como a pessoa quer ser avisada quando alguém quer comprar no Direct. Cada pessoa vê e muda só os avisos
 # dela, com qualquer função: quem recebe é decidido na hora do aviso (Venda::QuemRecebe). Só com a chave da conta.
 #
-# GET avisos_da_venda → { wants, price, direct_stopped, phone, no_phone, whatsapp }. `whatsapp`: há de onde mandar agora. Falso esconde o
-#     WhatsApp da tela.
+# GET avisos_da_venda → { wants, price, direct_stopped, phone, no_phone, whatsapp, device }. `whatsapp`: há de onde mandar agora. Falso esconde
+#     o WhatsApp da tela. `device`: algum celular ou navegador da pessoa já recebe aviso.
 # PUT avisos_da_venda   wants, price, direct_stopped, phone (E.164, ou vazio para tirar), no_phone → o mesmo. As chaves ausentes ficam.
 #     422 { error: 'invalid_phone' | 'company_number' | 'invalid' }. `company_number`: o número é de uma caixa da própria empresa.
 class Api::V1::Accounts::AvisosDaVendaController < Api::V1::Accounts::BaseController
@@ -37,7 +37,8 @@ class Api::V1::Accounts::AvisosDaVendaController < Api::V1::Accounts::BaseContro
 
   def payload(avisos)
     { wants: avisos.wants, price: avisos.price, direct_stopped: avisos.direct_stopped, phone: avisos.phone,
-      no_phone: avisos.no_phone_at.present?, whatsapp: numeros.algum_no_ar? }
+      no_phone: avisos.no_phone_at.present?, whatsapp: numeros.algum_no_ar?,
+      device: Crm::MetaAds::ComentariosIa::Venda::QuemRecebe.aparelho?(Current.user) }
   end
 
   def avisos_params

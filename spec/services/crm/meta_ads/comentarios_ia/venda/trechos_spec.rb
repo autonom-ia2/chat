@@ -122,6 +122,12 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Venda::Trechos do
       expect(publicar([curso, 'O curso é muito bom!']).texto).to eq('O curso é muito bom!')
     end
 
+    it 'o horário que a dona escreveu no produto, com traço, sai por partes' do
+      estudio = cuidado('Estúdio aberto 9h-18h, sessão por R$ 97', 'price' => 'R$ 97')
+
+      expect(publicar([estudio, 'Abrimos das 9h às 18h.'], cares: [estudio]).texto).to eq('Abrimos das 9h às 18h.')
+    end
+
     it 'endereço trocado por uma letra, ou que não abre, é barrado', :aggregate_failures do
       quebrado = cuidado('Aula em casalume.example/velho', 'broken_link' => 'casalume.example/velho')
 

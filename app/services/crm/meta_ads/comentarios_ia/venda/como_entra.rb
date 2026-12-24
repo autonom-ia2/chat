@@ -2,7 +2,8 @@
 # toque, e o Comecar usa a mesma leitura: o que ela leu é o que acontece.
 #
 # - `usa`: já há uma atendente nossa respondendo. Nada muda.
-# - `poe`: a atendente nossa que está parada nesse Direct volta, ou entra o único agente da conta que serve.
+# - `poe`: a atendente nossa que está parada nesse Direct volta. Sem ninguém nele, volta quem respondia por último, ou entra o único agente
+#   da conta que serve.
 # - `cria`: nenhum serve, ou dois ou mais (o sistema não escolhe por ela): nasce uma atendente nova.
 #
 # Serve quem já fala com cliente e pode vender: nem só de comentários, nem contratado do catálogo, nem a Lia, nem em piloto, nem
@@ -10,6 +11,8 @@
 class Crm::MetaAds::ComentariosIa::Venda::ComoEntra
   PORTA = Crm::MetaAds::ComentariosIa::Porta
   NOMES = %w[Ana Clara Duda Laura Nina].freeze
+  # Em quantas conversas, das mais recentes, se procura quem respondia.
+  RECENTES = 100
 
   # agente: nil quando vai nascer.
   Entrada = Struct.new(:acao, :nome, :agente, keyword_init: true) do
@@ -25,13 +28,13 @@ class Crm::MetaAds::ComentariosIa::Venda::ComoEntra
   def entrada
     return @entrada if defined?(@entrada)
 
-    @entrada = recusa ? nil : (da_porta || unico_que_serve || nova)
+    @entrada = recusa ? nil : (da_porta || quem_respondia || unico_que_serve || nova)
   end
 
   def recusa
     return @recusa if defined?(@recusa)
 
-    @recusa = porta ? ('agent_cannot_sell' unless responde? || pode_voltar?) : ('outside_bot' if robo_de_fora?)
+    @recusa = porta ? ('agent_cannot_sell' unless responde? || pode_voltar?(porta)) : ('outside_bot' if robo_de_fora?)
   end
 
   private
@@ -51,13 +54,30 @@ class Crm::MetaAds::ComentariosIa::Venda::ComoEntra
   end
 
   # Parada por alguém da conta: ligada de novo, responde. A pausa da cobrança e o agente interno não se resolvem ligando.
-  def pode_voltar?
-    !porta.operating? && !porta.actuation_internal? && porta.agent_type != PORTA::LIA && !porta.contratado? &&
-      Autonomia::Agents::Operate.test_allowlist_permits?(nil, porta)
+  def pode_voltar?(agente)
+    !agente.operating? && !agente.actuation_internal? && agente.agent_type != PORTA::LIA && !agente.contratado? &&
+      Autonomia::Agents::Operate.test_allowlist_permits?(nil, agente)
   end
 
   def robo_de_fora?
     AgentBotInbox.joins(:agent_bot).where(inbox_id: @inbox.id).where.not(agent_bots: { outgoing_url: [nil, ''] }).exists?
+  end
+
+  # Quem saiu deste Direct também parou, se não atende em outro lugar. A que alguém parou e tem outra caixa continua parada.
+  def quem_respondia
+    id = Autonomia::Agents::AgentEvent.replied.where(conversation_id: conversas_recentes).order(id: :desc).pick(:autonomia_agent_id)
+    agente = id && da_conta.where.not(id: da_equipe).find_by(id: id)
+    Entrada.new(acao: 'poe', nome: agente.name, agente: agente) if agente && volta?(agente)
+  end
+
+  def volta?(agente)
+    return serve?(agente) if agente.operating?
+
+    !agente.draft? && !agente.so_comentarios? && pode_voltar?(agente) && agente.agent_inboxes.kept.none?
+  end
+
+  def conversas_recentes
+    @inbox.conversations.order(last_activity_at: :desc).limit(RECENTES).ids
   end
 
   def unico_que_serve

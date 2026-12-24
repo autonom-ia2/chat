@@ -104,10 +104,22 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Venda::Resposta do
       expect(cliente).not_to have_received(:create)
     end
 
-    it 'horário que a agenda não devolveu não sai' do
-      com_agenda('Tenho 16h amanhã.', reescrita: { com_valores: 'Tenho 15h amanhã.', sem_valores: 'Tenho horário.' })
+    # Nem o relógio nem o calendário autorizam hora: às 16:00 em ponto, e do dia 2 ao dia 16, "16h" saía.
+    [[2026, 12, 24, 16, 0], [2026, 12, 24, 16, 2], [2027, 1, 5, 9, 30]].each do |quando|
+      it "horário que a agenda não devolveu não sai (#{quando.join('-')})" do
+        travel_to(ActiveSupport::TimeZone['America/Sao_Paulo'].local(*quando))
+        com_agenda('Tenho 16h amanhã.', reescrita: { com_valores: 'Tenho 15h amanhã.', sem_valores: 'Tenho horário.' })
 
-      expect(motor.answer.reply).to eq('Tenho 15h amanhã.')
+        expect(motor.answer.reply).to eq('Tenho 15h amanhã.')
+      end
+    end
+
+    it 'o dia de amanhã sai, sem segunda ida', :aggregate_failures do
+      travel_to(ActiveSupport::TimeZone['America/Sao_Paulo'].local(2027, 1, 5, 9, 30))
+      com_agenda('Amanhã, dia 6, tenho 15h.')
+
+      expect(motor.answer.reply).to eq('Amanhã, dia 6, tenho 15h.')
+      expect(cliente).not_to have_received(:create)
     end
   end
 

@@ -167,6 +167,7 @@ const RECURSOS = {
   agentes_do_post: POSTS,
   seus_posts: POSTS,
   avisos_da_venda: POSTS,
+  vendas_no_direct: POSTS,
   'autonomia/automacoes': { telas: ['automacoes'] },
   'autonomia/aprovacoes': { telas: ['automacoes'] },
   'autonomia/decisores': { telas: ['automacoes'] },
