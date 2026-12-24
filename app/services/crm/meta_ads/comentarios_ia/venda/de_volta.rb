@@ -5,6 +5,7 @@
 class Crm::MetaAds::ComentariosIa::Venda::DeVolta
   VENDA = Crm::MetaAds::ComentariosIa::Venda
   EVENTOS = Autonomia::Agents::AgentEvent
+  UMA_VEZ = 2.minutes
 
   def initialize(inbox:, account_user:)
     @inbox = inbox
@@ -19,10 +20,10 @@ class Crm::MetaAds::ComentariosIa::Venda::DeVolta
   end
 
   def self.responder_quem_esperou(inbox)
-    robo = Autonomia::Agents::QuemResponde.porta_da_caixa(inbox)&.agent_bot
-    return 0 if robo.nil?
+    porta = Autonomia::Agents::QuemResponde.porta_da_caixa(inbox)
+    return 0 if porta.nil?
 
-    esperando(inbox, robo).count { |conversation| devolver(conversation, robo) }
+    esperando(inbox, porta.agent_bot).count { |conversation| devolver(conversation, porta) }
   end
 
   # Sem robô (ela saiu do Direct) ou com o dela mesma (ela estava só parada).
@@ -32,16 +33,23 @@ class Crm::MetaAds::ComentariosIa::Venda::DeVolta
   end
 
   # Conferida e entregue na mesma trava: alguém da equipe pode entrar na conversa agora, e ela fica com quem entrou.
-  def self.devolver(conversation, robo)
+  def self.devolver(conversation, porta)
     pergunta = conversation.with_lock do
       sem_resposta(conversation)&.tap do
-        Conversations::AssignmentService.new(conversation: conversation, assignee_id: robo.id, assignee_type: 'AgentBot').perform
+        Conversations::AssignmentService.new(conversation: conversation, assignee_id: porta.agent_bot_id, assignee_type: 'AgentBot').perform
       end
     end
-    return false if pergunta.nil?
+    return false if pergunta.nil? || pedida?(pergunta, porta)
 
     Autonomia::Agents::Operate::ReplyJob.perform_later(conversation.id, pergunta.id)
     true
+  end
+
+  # Dois toques, ou o job repetido: a IA é chamada uma vez por mensagem. Quem sai e volta ao Direct responde de novo: ou o vínculo é outro,
+  # ou o agente parado foi religado, e a versão dele muda.
+  def self.pedida?(pergunta, porta)
+    chave = "comentarios_ia/venda/de_volta/#{pergunta.id}/#{porta.id}/#{porta.agent.cache_key_with_version}"
+    !Rails.cache.write(chave, true, unless_exist: true, expires_in: UMA_VEZ)
   end
 
   # A mensagem dela que ficou sem resposta, ou nil quando a conversa é da equipe.
@@ -57,5 +65,5 @@ class Crm::MetaAds::ComentariosIa::Venda::DeVolta
     VENDA::Ativa.da_equipe?(conversation) || conversation.bot_handoff_waiting? ||
       EVENTOS.atendimentos.where(conversation_id: conversation.id).order(:id).last&.event_type.in?(EVENTOS::HANDOFF_TYPES)
   end
-  private_class_method :esperando, :devolver, :sem_resposta, :da_equipe?
+  private_class_method :esperando, :devolver, :pedida?, :sem_resposta, :da_equipe?
 end

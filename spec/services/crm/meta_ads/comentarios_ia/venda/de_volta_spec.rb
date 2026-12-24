@@ -77,6 +77,32 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Venda::DeVolta do
       expect(conversation.reload.ai_assignee).to eq(inbox.reload.agent_bot)
     end
 
+    describe 'uma resposta por mensagem' do
+      before { allow(Rails).to receive(:cache).and_return(ActiveSupport::Cache::MemoryStore.new) }
+
+      it 'dois toques, com a Fase 2 desligada: a IA é chamada uma vez', :aggregate_failures do
+        expect(Autonomia::Agents::Fase2.ligada?(account)).to be(false)
+        pergunta = escreve
+
+        expect { 2.times { voltar && responder } }.to have_enqueued_job(resposta).with(conversation.id, pergunta.id).once
+        expect { escreve('alguém?') && responder }.to have_enqueued_job(resposta).once
+      end
+
+      it 'saiu e voltou logo em seguida: responde de novo', :aggregate_failures do
+        pergunta = escreve
+        responder
+
+        tirar!
+        voltar
+        expect { responder }.to have_enqueued_job(resposta).with(conversation.id, pergunta.id).once
+
+        # Parada sem sair da caixa: o vínculo é o mesmo.
+        ana.reload.update!(status: :paused, enabled: false)
+        expect { voltar }.not_to(change { Autonomia::Agents::QuemResponde.porta_da_caixa(inbox).id })
+        expect { responder }.to have_enqueued_job(resposta).with(conversation.id, pergunta.id).once
+      end
+    end
+
     it 'alguém da equipe entra na conversa na mesma hora: fica com quem entrou', :aggregate_failures do
       escreve
       entrega = Conversations::AssignmentService
