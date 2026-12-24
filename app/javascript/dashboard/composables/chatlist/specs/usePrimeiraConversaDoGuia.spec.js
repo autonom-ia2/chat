@@ -21,10 +21,14 @@ describe('usePrimeiraConversaDoGuia', () => {
       abas: ref(contagens(0, 0)),
       semAbas: ref(false),
       abaAtiva: ref('me'),
+      status: ref('open'),
       caixas: ref([{ channel_type: 'Channel::Whatsapp' }]),
     };
     lista.abrirAba = vi.fn(aba => {
       lista.abaAtiva.value = aba;
+    });
+    lista.verAbertas = vi.fn(() => {
+      lista.status.value = 'open';
     });
     escopo = effectScope();
     guia = escopo.run(() => usePrimeiraConversaDoGuia(lista));
@@ -62,6 +66,23 @@ describe('usePrimeiraConversaDoGuia', () => {
     lista.abas.value = contagens(0, 1);
     await nextTick();
     expect(lista.abrirAba).toHaveBeenCalledWith('unassigned');
+  });
+
+  it('com "Resolvidas" vazia, volta às abertas uma vez, e só então fala da primeira', async () => {
+    lista.status.value = 'resolved';
+    await nextTick();
+    expect(lista.verAbertas).not.toHaveBeenCalled();
+
+    await acender();
+    expect(lista.verAbertas).toHaveBeenCalledTimes(1);
+    expect(guia.comoChega.value).toBe(
+      'LISTA_DE_CONVERSAS.VAZIA.PRIMEIRA_NO_WHATSAPP'
+    );
+
+    lista.status.value = 'resolved';
+    await nextTick();
+    expect(lista.verAbertas).toHaveBeenCalledTimes(1);
+    expect(guia.comoChega.value).toBe('');
   });
 
   it('com a lista filtrada, não troca de aba nem diz que falta conversa', async () => {

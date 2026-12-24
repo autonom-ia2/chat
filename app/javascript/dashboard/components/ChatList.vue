@@ -1350,8 +1350,13 @@ const { nenhumaConversa, comoChega } = usePrimeiraConversaDoGuia({
       buscaAtiva.value
   ),
   abaAtiva: activeAssigneeTab,
+  status: activeStatus,
   caixas: inboxesList,
   abrirAba: updateAssigneeTab,
+  verAbertas: () => {
+    store.dispatch('setChatStatusFilter', wootConstants.STATUS_TYPE.OPEN);
+    onBasicFilterChange(wootConstants.STATUS_TYPE.OPEN, 'status');
+  },
 });
 // #3408: o painel de busca da conversa pediu "Buscar em todas as conversas" com o texto dele. Sem o campo no topo da
 // lista (lista antiga, filtro ou pasta ligados), a mesma palavra vai para a busca geral: nunca um toque sem resposta.

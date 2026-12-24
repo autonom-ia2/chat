@@ -1,7 +1,9 @@
-// #4087: o Guia trouxe a pessoa até a lista atrás de uma conversa ("é aqui" em `conversations-list`). Se a aba aberta
-// está vazia e outra tem conversa, a lista abre nela, uma vez só; se nenhuma tem, a lista diz como fazer a primeira chegar.
+// #4087: o Guia trouxe a pessoa até a lista atrás de uma conversa ("é aqui" em `conversations-list`). Lista vazia em
+// "Resolvidas" volta às abertas; se a aba está vazia e outra tem conversa, abre a outra. Cada troca acontece uma vez só, e
+// não muda o filtro que a pessoa guardou. Sem conversa nenhuma, a lista diz como fazer a primeira chegar.
 import { computed, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
+import wootConstants from 'dashboard/constants/globals';
 import { useGuideHighlight } from 'dashboard/store/modules/guideHighlight';
 import { INBOX_TYPES, tipoDoIconeDaCaixa } from 'dashboard/helper/inbox';
 
@@ -11,26 +13,45 @@ export const usePrimeiraConversaDoGuia = ({
   abas,
   semAbas,
   abaAtiva,
+  status,
   caixas,
   abrirAba,
+  verAbertas,
 }) => {
   const { t } = useI18n();
   const { state } = useGuideHighlight();
   let aberta = null;
+  let vistas = null;
 
   const procurando = computed(
     () => state.anchor === 'conversations-list' && listaVazia.value
   );
+  const nasAbertas = computed(
+    () => status.value === wootConstants.STATUS_TYPE.OPEN
+  );
   const nenhumaConversa = computed(
-    () => listaVazia.value && !abas.value.some(aba => aba.count > 0)
+    () =>
+      nasAbertas.value &&
+      listaVazia.value &&
+      !abas.value.some(aba => aba.count > 0)
   );
   const abaComConversa = computed(
     () =>
       procurando.value &&
+      nasAbertas.value &&
       !semAbas.value &&
       abas.value.find(aba => aba.count > 0 && aba.key !== abaAtiva.value)?.key
   );
 
+  watch(
+    [() => procurando.value && !nasAbertas.value, () => state.nonce],
+    ([outroStatus, vez]) => {
+      if (!outroStatus || semAbas.value || vistas === vez) return;
+      vistas = vez;
+      verAbertas();
+    },
+    { immediate: true }
+  );
   watch(
     [abaComConversa, () => state.nonce],
     ([aba, vez]) => {
