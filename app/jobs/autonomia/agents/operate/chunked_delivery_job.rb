@@ -151,13 +151,6 @@ module Autonomia
           )
         end
 
-        def dono_novo?(conversation, agent_inbox)
-          return false unless ::Autonomia::Agents::Fase2.ligada?(conversation.account)
-
-          fresh = ::Autonomia::Agents::Operate.eligible_agent_inbox(conversation.reload)
-          fresh.present? && fresh.id != agent_inbox.id
-        end
-
         # Agenda o próximo pedaço após sua pausa, mostrando "digitando" durante a espera.
         def schedule_next(conversation, agent_inbox, reply_to_message_id, chunks, index, meta, typing)
           nxt = index + 1
@@ -166,6 +159,7 @@ module Autonomia
             typing.off
             FalaDaCadeia.acabou(conversation, agent_inbox.agent, reply_to_message_id) # #3235: o último pedaço saiu
             pedir_avaliacao(conversation, meta)
+            ::Crm::MetaAds::ComentariosIa::Venda::DepoisDaFala.call(conversation, agent_inbox, meta[::Crm::MetaAds::ComentariosIa::Venda::MARCA])
             # #3258: o turno acabou de falar; o comparativo que uma fala anterior segurou sai ou é descartado (no job dele).
             return ::Autonomia::Agents::Operate::ComparativoSegurado.decidir_depois(conversation, agent_inbox.agent, reply_to_message_id)
           end
@@ -182,8 +176,8 @@ module Autonomia
         # registro do aviso, agora que a fala de fato começou a sair.
         def primeiro_pedaco(agent, conversation, meta, posted)
           log_replied(agent, conversation, meta, posted)
-          aviso = meta[::Autonomia::Agents::AgenteSoInforma::META]
-          return unless aviso
+          ::Autonomia::Agents::Operate::MarcacaoNoStory.gravar_do_meta(conversation, meta) # #4011
+          return unless (aviso = meta[::Autonomia::Agents::AgenteSoInforma::META])
 
           ::Autonomia::Agents::AgenteSoInforma.fala_comecou!(agent: agent, conversation: conversation, reason: aviso.to_h['motivo'],
                                                              message: posted)

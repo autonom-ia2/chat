@@ -106,6 +106,9 @@ const props = defineProps({
   podeConversar: { type: Boolean, default: false },
   naFila: { type: Boolean, default: false },
   temProximo: { type: Boolean, default: false },
+  // #4148 — aberta só para conferir de quem é o seguro: o texto do botão que
+  // volta a quem perguntou. Com ele, "Abrir a ficha" sai: daria a resposta.
+  voltar: { type: String, default: '' },
   agora: { type: Number, default: () => Date.now() },
 });
 const emit = defineEmits([
@@ -235,7 +238,8 @@ const temRodape = computed(
   () =>
     pronto.value &&
     Boolean(
-      rodape.value.azul ||
+      props.voltar ||
+        rodape.value.azul ||
         rodape.value.secundario ||
         alerta.value ||
         aviso.value.texto
@@ -466,8 +470,9 @@ const verPdf = async () => {
 const guardarPdf = () => dialogoDoPdf.value?.abrir(seguro.value);
 // O diálogo guardou o PDF do seguro para o qual foi aberto: quem abriu a
 // gaveta relê sempre, e o aviso só aparece se ela ainda mostra esse seguro. Só
-// dá para desfazer quando o seguro não tinha PDF: aí desfazer é apagar o que
-// entrou. Quando o novo trocou outro, o anterior já não existe.
+// dá para desfazer quando o seguro não tinha PDF: o servidor devolve o seguro
+// como estava, e recusa se outra pessoa já trocou o PDF (#4148). Quando o novo
+// trocou outro, o anterior já não existe.
 const aoGuardarPdf = ({ seguro: novo, tinhaPdf }) => {
   emit('mudou');
   if (!aberto.receber(novo)) return;
@@ -483,7 +488,7 @@ const aoGuardarPdf = ({ seguro: novo, tinhaPdf }) => {
     return;
   }
   dizer(tg('AVISOS.PDF_GUARDADO'), () =>
-    agir(aberto.tirarPdf, tg('AVISOS.DESFEITO'))
+    agir(() => aberto.desfazerPdf(novo.pdfGuardado), tg('AVISOS.DESFEITO'))
   );
 };
 const perguntarSeApaga = () => {
@@ -827,6 +832,7 @@ onMounted(() => {
         <FraseDoSeguro
           :seguro="seguro"
           :agora="agora"
+          :sem-ficha="Boolean(voltar)"
           @abrir-segurado="emit('abrirSegurado', $event)"
         />
         <RenovacaoDoSeguro
@@ -916,6 +922,16 @@ onMounted(() => {
             :is-loading="azulOcupado"
             :label="rotuloDe(rodape.azul)"
             @click="fazer(rodape.azul)"
+          />
+          <Button
+            v-if="voltar"
+            :color="rodape.azul ? 'slate' : 'blue'"
+            :variant="rodape.azul ? 'faded' : 'solid'"
+            size="lg"
+            class="basis-full sm:basis-auto"
+            data-carteira="voltar-a-quem-perguntou"
+            :label="voltar"
+            @click="emit('fechar')"
           />
           <!-- "Corrigir" e o "⋯" andam juntos: se não couberem ao lado do
                azul, descem os dois para a linha de baixo. Sem botão azul, são

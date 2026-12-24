@@ -23,6 +23,14 @@ module Autonomia::Guide::MotivoDaIa
     end
   end
 
+  # A IA respondeu, e o texto não serviu: fora do formato, cortado ou vazio. Só para o diagnóstico; nil nas outras falhas.
+  def do_texto(erro)
+    return 'resposta_fora_do_formato' if erro.is_a?(JSON::ParserError)
+    return unless erro.message == 'empty_response'
+
+    erro.incomplete_reason ? 'resposta_cortada' : 'resposta_vazia'
+  end
+
   # O preparo do manual falhou por algo que a conta resolve? Com a chave da instalação, não: quem resolve somos nós.
   def do_preparo(erro, account)
     motivo = do_erro(erro)

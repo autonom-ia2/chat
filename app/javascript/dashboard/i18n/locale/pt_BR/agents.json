@@ -2199,6 +2199,15 @@
           "TRAVADA": "Você não precisa mexer aqui. Para {nome} saber algo da sua corretora, mande em O que sabe.",
           "ABRIR": "Ver a cotação"
         },
+        "STORIES": {
+          "TITULO": "Stories do Instagram",
+          "RESPOSTA": "Quem responde ao seu story:",
+          "RESPOSTA_TEXTO": "{nome} vê o story e responde.",
+          "MARCACAO": "Quem marca você num story:",
+          "MARCACAO_TEXTO": "{nome} agradece elogios, uma vez por dia. Reclamação vai para a sua equipe.",
+          "PROXIMA": "Pessoa próxima:",
+          "PROXIMA_TEXTO": "se for conversa pessoal, {nome} não responde e avisa a sua equipe."
+        },
         "LIGACOES": {
           "TITULO": "Ligações",
           "ALTERAR_ARIA": "Alterar as ligações",

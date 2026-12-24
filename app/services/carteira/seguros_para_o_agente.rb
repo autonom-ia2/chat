@@ -10,20 +10,34 @@
 # nova, que ainda não começou. A de antes só sai depois de terminar. O cancelado e o vencido aparecem com a situação
 # deles, só do último ano: o cliente pergunta por eles, e o agente não pode dizer que não existem.
 #
-# As coberturas (Carteira::Coberturas) são longas: vão as do `seguro` pedido (a posição dele nesta lista) ou, sem pedido,
-# as do único que vale hoje. Nos outros, `coberturas` diz como pedir. A que ainda não foi lida entra na fila agora: `lendo` diz
-# de qual seguro, e quem chama volta com a resposta (Autonomia::Agents::Operate::CoberturaLidaJob). Tudo junto cabe
-# no teto da saída de uma ferramenta (`Tools::Bound::MAX_OUTPUT_CHARS`): cortada no meio, ela perderia os outros seguros.
+# As coberturas e o pagamento (Carteira::Coberturas) são longos: vão os do `seguro` pedido (a posição dele nesta lista) ou, sem
+# pedido, os do único que vale hoje. Nos outros, `coberturas` diz como pedir. O que ainda não foi lido entra na fila agora: `lendo`
+# diz o quê e de qual seguro, e quem chama volta com a resposta (Autonomia::Agents::Operate::CoberturaLidaJob). As parcelas de quem
+# não perguntou delas esperam a pergunta: a leitura é paga.
+#
+# O PDF pedido (#4146) é de um seguro só: o da posição, o da placa que ele mandou ou o único que vale. Sem dar para saber qual,
+# ninguém escolhe por ele. Aqui se diz de qual é (`pdf`); quem manda é a ferramenta.
+#
+# Tudo junto cabe no teto da saída de uma ferramenta (`Tools::Bound::MAX_OUTPUT_CHARS`): cortada no meio, ela perderia os outros seguros.
 class Carteira::SegurosParaOAgente
+  COBERTURA = Carteira::Coberturas::COBERTURA
+  PARCELA = Carteira::Coberturas::PARCELA
+  PDF = Carteira::Coberturas::PDF
   MAXIMO = 8
   COBERTURAS_MAXIMO = 2_800
   # O que os seguros e as coberturas podem ocupar: o teto da saída sem a orientação, os nomes dos campos, a assistência de
   # outro carro (Carteira::AssistenciaPelaPlaca) e o aviso de outro seguro a conferir (Carteira::FichaDoNumero#atencao).
-  ESPACO = 4_650
+  ESPACO = 4_150
   PARA_VER = 'consulte de novo com este `seguro`'.freeze
   SEM_COBERTURAS = 'não lidas: passe a pergunta para a equipe'.freeze
   A_LER = 'ainda não lidas: se ele perguntou disso, consulte de novo com `cobertura` true'.freeze
   LENDO = 'a caminho: você responde daqui a pouco, numa outra mensagem'.freeze
+  SEM_PARCELAS = 'a apólice não diz aqui: passe a pergunta para a equipe'.freeze
+  PARCELAS_A_LER = 'ainda não lido: se ele perguntou disso, consulte de novo com `parcela` true'.freeze
+  PDF_DE_QUAL = 'ele tem mais de um seguro. Se ele já disse qual, ou pediu todas, consulte de novo com o número do `seguro`, uma vez para ' \
+                'cada um; se não disse, pergunte de qual é a apólice'.freeze
+  PDF_LENDO = 'a caminho: o PDF chega daqui a pouco, noutra mensagem sua. Diga que já manda'.freeze
+  PDF_COM_A_EQUIPE = 'o PDF não sai por aqui: diga que a equipe já manda e passe para ela, com o pedido dele'.freeze
   HA_MAIS_COBERTURAS = 'esta lista pode estar incompleta: o que não está aqui, diga que não conseguiu confirmar e passe para a equipe'.freeze
   E_A_DELE = 'é a que o cliente mandou; se ele não falou de outro bem, é deste seguro que ele fala'.freeze
   A_CONFERIR = 'a conferir com a equipe'.freeze
@@ -36,32 +50,62 @@ class Carteira::SegurosParaOAgente
   # O primeiro fim de vigência que ainda aparece.
   def self.desde(account) = Carteira::Selo.hoje(account) - ANTIGO
 
-  # Depois do `call`, e nil quando não há. lendo: o seguro cuja apólice está sendo lida. lida: aquele cuja leitura já terminou, com ou sem coberturas.
-  attr_reader :lendo, :lida
+  # Depois do `call`, { assunto => seguro }. lendo: o que está sendo lido e o agente volta para dizer. lidas: o que já foi lido, com
+  # ou sem resposta.
+  attr_reader :lendo, :lidas
 
-  # apolices: os seguros dele (relation). cobertura: ele perguntou de cobertura. conversa: onde o agente consegue voltar a falar
-  # quando a leitura terminar.
-  def initialize(account, apolices, seguro: nil, placa: nil, cobertura: false, conversa: nil) # rubocop:disable Metrics/ParameterLists
+  # apolices: os seguros dele (relation). perguntou: o que ele quer saber (Carteira::Coberturas::ASSUNTOS). conversa: onde o agente
+  # consegue voltar a falar quando a leitura terminar.
+  def initialize(account, apolices, seguro: nil, placa: nil, perguntou: [], conversa: nil) # rubocop:disable Metrics/ParameterLists
     @account = account
     @apolices = apolices
     @seguro = seguro.to_i
     @placa = Carteira::ClienteDoNumero.placa(placa)
-    @cobertura = cobertura
+    @perguntou = perguntou
     @conversa = conversa
     @hoje = Carteira::Selo.hoje(account)
+    @lendo = {}
+    @lidas = {}
   end
 
   # -> { seguros: [{ tipo:, seguradora:, ... }] }, com `ha_mais: true` quando passa de MAXIMO.
   def call
     atuais = sem_as_trocadas.sort_by { |apolice| ordem(apolice) }
-    mostrados = atuais.first(MAXIMO)
-    @detalhado = detalhado(mostrados)
-    @espaco = (ESPACO - mostrados.sum { |apolice| dados(apolice).to_json.length }).clamp(0, COBERTURAS_MAXIMO)
-    { seguros: mostrados.each.with_index(1).map { |apolice, posicao| { seguro: posicao, **linha(apolice) } },
-      ha_mais: (true if atuais.size > MAXIMO) }.compact
+    @mostrados = atuais.first(MAXIMO)
+    @detalhado = detalhado
+    pagamento = pagamento_do_detalhado
+    @espaco = (ESPACO - [*@mostrados.map { |apolice| dados(apolice) }, pagamento].sum { |parte| parte.to_json.length }).clamp(0, COBERTURAS_MAXIMO)
+    seguros = um_a_um(pagamento)
+    pdf if @perguntou.include?(PDF)
+    { seguros: seguros, ha_mais: (true if atuais.size > MAXIMO) }.compact
+  end
+
+  # Depois do `call`. -> o seguro cujo PDF pode sair agora, ou o que o agente diz a quem o pediu.
+  def pdf = @pdf ||= que_pode_sair
+
+  # Depois do `call`. -> o seguro de que ele perguntou, ou nil: não deu para saber qual é, ou ele já não responde disto.
+  def de_qual(assunto)
+    return do_pdf if assunto == PDF
+
+    @detalhado if @detalhado && fase(@detalhado) < VENCEU
   end
 
   private
+
+  def um_a_um(pagamento)
+    @mostrados.each.with_index(1).map do |apolice, posicao|
+      { seguro: posicao, **dados(apolice), pagamento: (pagamento if apolice == @detalhado), coberturas: coberturas(apolice) }.compact
+    end
+  end
+
+  def que_pode_sair
+    apolice = do_pdf
+    return PDF_DE_QUAL if apolice.nil?
+    return PDF_COM_A_EQUIPE unless apolice.pdf.attached?
+    return apolice if Carteira::Coberturas.pdf_reconhecido?(apolice)
+
+    leitura(apolice, PDF) == :lendo ? PDF_LENDO : PDF_COM_A_EQUIPE
+  end
 
   def sem_as_trocadas
     apolices = @apolices.where(fim_vigencia: self.class.desde(@account)..).to_a
@@ -83,14 +127,10 @@ class Carteira::SegurosParaOAgente
     [fase, fase >= VENCEU ? -fim : fim, apolice.id]
   end
 
-  def linha(apolice)
-    { **dados(apolice), coberturas: coberturas(apolice) }.compact
-  end
-
   def dados(apolice)
     bem = Carteira::BemSemPlaca.new(apolice)
     { tipo: apolice.tipo, ramo: apolice.ramo_original, seguradora: apolice.seguradora, numero_da_apolice: apolice.numero,
-      o_que_esta_segurado: bem.texto, placa: (E_A_DELE if bem.placas.include?(@placa)),
+      o_que_esta_segurado: bem.texto, placa: (E_A_DELE if da_placa?(apolice)),
       comeca: apolice.inicio_vigencia&.iso8601, termina: apolice.fim_vigencia.iso8601,
       situacao: situacao(apolice), dias_para_terminar: (Carteira::Selo.dias(apolice, hoje: @hoje) if fase(apolice) == VALE),
       preco_total_em_reais: Carteira::Campos.em_reais(apolice.valor_centavos), feito_em_outra_corretora: apolice.de_fora || nil }.compact
@@ -101,35 +141,69 @@ class Carteira::SegurosParaOAgente
     return if fase(apolice) >= VENCEU
     return PARA_VER unless apolice == @detalhado
 
-    lidas = Carteira::Coberturas.de(apolice)
-    return pedir_a_leitura(apolice) if lidas.nil?
-
-    @lida = apolice
-    lidas['linhas'].any? ? que_cabem(lidas) : SEM_COBERTURAS
+    case leitura(apolice, COBERTURA)
+    when :lida then Carteira::Coberturas.serve?(apolice, COBERTURA) ? que_cabem(Carteira::Coberturas.de(apolice)) : SEM_COBERTURAS
+    when :lendo then LENDO
+    when :a_ler then A_LER
+    else SEM_COBERTURAS
+    end
   end
 
-  def pedir_a_leitura(apolice)
+  # Como nas coberturas, só do que vale ou vai valer.
+  def pagamento_do_detalhado
+    return if @detalhado.nil? || fase(@detalhado) >= VENCEU
+
+    case leitura(@detalhado, PARCELA)
+    when :lida
+      lidas = Carteira::Coberturas.parcelas_de(@detalhado)
+      lidas.present? ? Pagamento.do_seguro(lidas, @hoje) : SEM_PARCELAS
+    when :lendo then LENDO
+    when :a_ler then PARCELAS_A_LER
+    else SEM_PARCELAS
+    end
+  end
+
+  # -> :lida, :lendo (o agente volta com a resposta), :a_ler (dá para ler, se ele perguntar) ou nil (só a equipe).
+  def leitura(apolice, assunto)
+    if Carteira::Coberturas.pronta?(apolice, assunto)
+      @lidas[assunto] = apolice
+      return :lida
+    end
+
+    perguntou = @perguntou.include?(assunto)
+    return se_perguntar(apolice) unless perguntou || assunto == COBERTURA
+
     Carteira::Coberturas.pedir(apolice, agora: true)
-    return SEM_COBERTURAS unless volta?(apolice)
-    return A_LER unless @cobertura
+    return unless volta?(apolice, assunto)
+    return :a_ler unless perguntou
 
-    @lendo = apolice
-    LENDO
+    @lendo[assunto] = apolice
+    :lendo
   end
 
-  # Um pedido de leitura tem uma volta só: a que já saiu não é prometida de novo.
-  def volta?(apolice)
+  def se_perguntar(apolice)
+    :a_ler if @conversa && Carteira::Coberturas.liberada?(@account) && apolice.pdf.attached?
+  end
+
+  # Um pedido de leitura tem uma volta só por assunto: a que já saiu não é prometida de novo.
+  def volta?(apolice, assunto)
     @conversa.present? && Carteira::Coberturas.lendo?(apolice) &&
-      !Autonomia::Agents::Tools::EventoDaCobertura.do_pedido(apolice).publicado?(@conversa)
+      !Autonomia::Agents::Tools::EventoDaCobertura.do_pedido(apolice, assunto).publicado?(@conversa)
   end
 
   # A posição que não existe não esconde as coberturas do único que vale.
-  def detalhado(mostrados)
-    return mostrados[@seguro - 1] if @seguro.between?(1, mostrados.size)
+  def detalhado = da_posicao || o_unico(@mostrados.select { |apolice| fase(apolice) == VALE })
 
-    valendo = mostrados.select { |apolice| fase(apolice) == VALE }
-    valendo.first if valendo.one?
+  # O cliente também pede o PDF do que venceu, quando é o único que ele tem.
+  def do_pdf
+    da_posicao || o_unico(@mostrados.select { |apolice| da_placa?(apolice) }) || detalhado || o_unico(@mostrados)
   end
+
+  def da_posicao = (@mostrados[@seguro - 1] if @seguro.between?(1, @mostrados.size))
+
+  def o_unico(apolices) = (apolices.first if apolices.one?)
+
+  def da_placa?(apolice) = @placa.present? && Carteira::BemSemPlaca.new(apolice).placas.include?(@placa)
 
   def em_texto(linha)
     valores = linha.slice(*Carteira::Coberturas::Perguntar::VALORES).map { |nome, valor| "#{nome}: #{valor}" }

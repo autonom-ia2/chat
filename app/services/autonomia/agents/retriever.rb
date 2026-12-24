@@ -6,9 +6,12 @@ class Autonomia::Agents::Retriever
 
   # #2487 — `care_id`: a resposta a um comentário do cuidado (Crm::MetaAdsCommentCare) lê também o material só daquele
   # post ou anúncio. nil (todo turno que não é de comentário): só o material do agente, como sempre.
-  def initialize(agent:, care_id: nil)
+  # #4082 — `vetores`: os vetores já pagos no turno (`VetoresDoTurno`), para a mesma pergunta não ir duas vezes ao provedor.
+  # nil: cada busca paga o seu, como sempre.
+  def initialize(agent:, care_id: nil, vetores: nil)
     @agent = agent
     @care_id = care_id
+    @vetores = vetores
   end
 
   # query:String, top_k:Integer -> Array<Autonomia::Agents::KnowledgeEntry>
@@ -325,6 +328,9 @@ class Autonomia::Agents::Retriever
   # preso ao modelo antigo (coerência query↔coluna). `model` vem resolvido do retrieve (1x por operação).
   def embedding_service(model, prazo)
     @embedding_service ||= {}
-    @embedding_service[[model, prazo]] ||= Autonomia::Agents::EmbeddingService.new(account: @agent.account, model: model, prazo: prazo)
+    @embedding_service[[model, prazo]] ||= begin
+      servico = Autonomia::Agents::EmbeddingService.new(account: @agent.account, model: model, prazo: prazo)
+      @vetores ? @vetores.lembrando(servico, model) : servico
+    end
   end
 end

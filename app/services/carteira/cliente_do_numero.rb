@@ -39,13 +39,13 @@ class Carteira::ClienteDoNumero
   FORA_DE_DIGITO = '^0-9'.freeze
   FORA_DA_PLACA = '^A-Z0-9'.freeze
 
-  # -> nil quando não dá para saber de que número é a conversa. delivery: o turno do agente.
-  def self.da_conversa(conversation, delivery)
-    numero = Carteira::NumeroDaConversa.da(conversation, ligacao: delivery.ligacao)
+  # -> nil quando não dá para saber de que número é a conversa. delivery: o turno do agente; sem ele, só a conferência de quem é.
+  def self.da_conversa(conversation, delivery = nil)
+    numero = Carteira::NumeroDaConversa.da(conversation, ligacao: delivery&.ligacao)
     return if numero.nil?
 
-    delivery.seguro_para!
-    new(conversation.account, conversation.contact_inbox, numero: numero, ouvido: delivery.ouvido)
+    delivery&.seguro_para!
+    new(conversation.account, conversation.contact_inbox, numero: numero, ouvido: delivery&.ouvido)
   end
 
   # numero: Carteira::NumeroDaConversa ou Carteira::PessoaDoCanal; sem ele, o do vínculo (WhatsApp oficial).

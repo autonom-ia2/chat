@@ -31,6 +31,13 @@ RSpec.describe Autonomia::Guide::RecusaDaPlataforma do
     expect(recusa.mensagem).to eq('Nome já existe')
   end
 
+  # #4083: o 500 (inclusive o do limite de 15s) não diz se a ação foi feita. A recusa com motivo diz.
+  it 'só o erro do servidor é incerto', :aggregate_failures do
+    expect(resultado('500', '{}').incerto).to be(true)
+    expect(resultado('422', '{}').incerto).to be(false)
+    expect(resultado('401', '{}').incerto).to be_falsey
+  end
+
   it 'sem motivo legível, cai na frase traduzida de falha' do
     expect(resultado(500, '<html>erro</html>').mensagem).to eq(I18n.t('autonomia.guide.failed'))
   end

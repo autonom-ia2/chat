@@ -26,8 +26,11 @@ class Carteira::NumeroDaConversa
   class << self
     # Dá para saber de quem é a conversa? Sem perguntar nada ao WhatsApp: decide se a consulta aparece.
     def conhecido?(conversation)
-      oficial?(conversation) || pelo_qr_code?(conversation) || Carteira::PessoaDoCanal.da(conversation).present?
+      whatsapp?(conversation) || Carteira::PessoaDoCanal.da(conversation).present?
     end
+
+    # É um WhatsApp, e se sabe o número?
+    def whatsapp?(conversation) = oficial?(conversation) || pelo_qr_code?(conversation)
 
     # -> o número (ou a pessoa do canal sem número), ou nil. ligacao: a ligação (Call) em que a resposta vai ser falada.
     def da(conversation, ligacao: nil)
@@ -45,6 +48,17 @@ class Carteira::NumeroDaConversa
       return endereco(conversation.contact) if pelo_qr_code?(conversation)
 
       Carteira::PessoaDoCanal.da(conversation)&.chave
+    end
+
+    # A conversa passou a ser de outra pessoa depois de `quando`: outro WhatsApp, por QR Code, ou outro e-mail. No oficial, no Instagram, no
+    # Messenger e no site, ela é sempre do mesmo vínculo. Vale com a conversa relida.
+    def trocou_depois_de?(conversation, quando)
+      marca = if conversation.inbox.email?
+                EMAIL_TROCOU_EM
+              elsif conversation.inbox.channel.try(:waha_provider?)
+                TROCOU_EM
+              end
+      marca.present? && conversation.contact.additional_attributes.to_h[marca].to_f > quando.to_f
     end
 
     def do_vinculo(contact_inbox) = new(telefone: contact_inbox.source_id)

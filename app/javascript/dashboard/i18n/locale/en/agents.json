@@ -2199,6 +2199,15 @@
           "TRAVADA": "You don't need to change anything here. For {nome} to know something about your brokerage, send it in What it knows.",
           "ABRIR": "See quoting"
         },
+        "STORIES": {
+          "TITULO": "Instagram stories",
+          "RESPOSTA": "People who reply to your story:",
+          "RESPOSTA_TEXTO": "{nome} looks at the story and answers.",
+          "MARCACAO": "People who mention you in a story:",
+          "MARCACAO_TEXTO": "{nome} says thanks for praise, once a day. Complaints go to your team.",
+          "PROXIMA": "People close to you:",
+          "PROXIMA_TEXTO": "if it’s personal, {nome} doesn’t answer and tells your team."
+        },
         "LIGACOES": {
           "TITULO": "Calls",
           "ALTERAR_ARIA": "Change calls",

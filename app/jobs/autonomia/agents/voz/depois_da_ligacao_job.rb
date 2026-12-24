@@ -22,7 +22,8 @@ class Autonomia::Agents::Voz::DepoisDaLigacaoJob < ApplicationJob
   DepoisDaLigacao = Autonomia::Agents::Voz::DepoisDaLigacao
   AsyncConfig = ::Autonomia::Agents::Tools::AsyncConfig
   ESPERA_DA_NOVA_TENTATIVA = 30.seconds
-  FALHAS = %w[ia_falhou vazio falhou].freeze
+  # `destino_mudou` (#4147): a nova tentativa vê o número novo, e a equipe é chamada (`impedimento`).
+  FALHAS = %w[ia_falhou vazio falhou destino_mudou].freeze
   FALOU = %w[falou ja_falou].freeze
   TRAVA = 3.minutes.to_i
   # O pedido que a voz não conseguiu fazer (Waha::Ligacoes::Ia::EsperaDoApoio::NAO_FEITA, no overlay).

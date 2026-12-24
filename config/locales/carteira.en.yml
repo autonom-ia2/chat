@@ -4,6 +4,9 @@ en:
   carteira:
     agente:
       cobertura_sem_resposta: 'The client asked about their insurance coverage and has not had an answer yet. Reply to them here.'
+      parcela_sem_resposta: 'The client asked about their insurance installments and has not had an answer yet. Reply to them here.'
+      pdf_sem_resposta: 'The client asked for the policy PDF and has not received it yet. Send it to them here.'
+      pdf_no_whatsapp: 'The client asked for the policy PDF here. It was sent to their WhatsApp.'
     renovacao:
       card:
         titulo: 'Renewal · %{seguradora}'

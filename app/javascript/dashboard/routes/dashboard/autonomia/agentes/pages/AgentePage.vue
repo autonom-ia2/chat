@@ -5,6 +5,7 @@ import { useRoute, useRouter } from 'vue-router';
 import { useStore, useMapGetter } from 'dashboard/composables/store';
 import { useAlert } from 'dashboard/composables';
 import { useCanManage } from 'dashboard/composables/useCanManage';
+import { useProximaLigada } from 'dashboard/components-next/contato-relacao/useProximaLigada';
 import FaqSuggestionsAPI from 'dashboard/api/autonomia/faqSuggestions';
 import AgenteErro from '../components/AgenteErro.vue';
 import PaginaHeroi from '../components/pagina/PaginaHeroi.vue';
@@ -25,6 +26,7 @@ import GavetaVersoes from '../components/pagina/GavetaVersoes.vue';
 import GavetaInstrucoes from '../components/pagina/GavetaInstrucoes.vue';
 import GavetaAtendimento from '../components/pagina/GavetaAtendimento.vue';
 import LinhaLigacoes from '../components/pagina/LinhaLigacoes.vue';
+import LinhaStories from '../components/pagina/LinhaStories.vue';
 import SeguroNaPagina from '../components/seguro/SeguroNaPagina.vue';
 import FaixaDaParada from '../components/pagina/FaixaDaParada.vue';
 import GavetaLigacoes from '../components/pagina/GavetaLigacoes.vue';
@@ -69,7 +71,11 @@ import {
   quemAjuda,
 } from '../utils/ajudante';
 import { ESTADO, TRABALHANDO } from '../utils/estadoDoAgente';
-import { caixasDaEquipe, recebeEmOutrasCaixas } from '../utils/ondeTrabalha';
+import {
+  caixaPeloId,
+  caixasDaEquipe,
+  recebeEmOutrasCaixas,
+} from '../utils/ondeTrabalha';
 import { horariosDasCaixas } from '../utils/horarios';
 import { resumoOnde } from '../utils/resumoOnde';
 import {
@@ -182,6 +188,19 @@ const tambemRecebeEm = computed(() =>
     : []
 );
 const salvarEquipe = useSalvarEquipe();
+// #4011: com a chave de pessoa próxima, o que ele faz com story, quando atende (ou recebe) uma caixa do Instagram, conectada
+// pelo Instagram ou pela página do Facebook (`instagram_id`). A Lia e os que
+// não falam com o cliente ficam fora, como no servidor (Operate::StoryNoTurno.aplica?).
+const proximaLigada = useProximaLigada();
+const mostraStories = computed(
+  () =>
+    falaComCliente(agente.value) &&
+    !ehCotacao(agente.value) &&
+    [...canais.atuais.value, ...tambemRecebeEm.value].some(
+      canal => caixaPeloId(caixas.value, canal.inbox_id)?.instagram_id
+    ) &&
+    proximaLigada.value
+);
 const EQUIPE = 'equipe';
 const AJUDA = 'ajuda';
 // #1479 (opção B): gaveta do bloco "Endereço e telefone" (só com a flag; o bloco só aparece com ela).
@@ -1220,6 +1239,7 @@ const tirarPergunta = id => {
               @escolher-canal="escolherCanal"
               @corretora="abrirDoContratado('falar')"
             />
+            <LinhaStories v-if="mostraStories" :nome="nome" />
           </template>
           <template #base>
             <BaseDoAgenteLinha

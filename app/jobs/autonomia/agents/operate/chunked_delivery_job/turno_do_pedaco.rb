@@ -26,6 +26,13 @@ module Autonomia::Agents::Operate::ChunkedDeliveryJob::TurnoDoPedaco
     :destino_mudou if destino.mudou?(conversation, meta.to_h[destino::META])
   end
 
+  def dono_novo?(conversation, agent_inbox)
+    return false unless ::Autonomia::Agents::Fase2.ligada?(conversation.account)
+
+    fresh = ::Autonomia::Agents::Operate.eligible_agent_inbox(conversation.reload)
+    fresh.present? && fresh.id != agent_inbox.id
+  end
+
   # #4147: antes do 1º pedaço o turno é refeito, com a marca dele; depois, a equipe assume.
   def seguir_com_o_destino_novo(conversation, agent_inbox, reply_to_message_id, index, meta)
     Rails.logger.info("[autonomia][operate] silencio agent=#{agent_inbox.agent.id} conv=#{conversation.id} " \

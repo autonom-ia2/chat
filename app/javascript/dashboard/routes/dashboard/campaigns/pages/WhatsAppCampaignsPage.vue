@@ -48,6 +48,7 @@ const handleAnalytics = campaign => {
 <template>
   <CampaignLayout
     :header-title="t('CAMPAIGN.WHATSAPP.HEADER_TITLE')"
+    guia="campaigns-new-whatsapp-official"
     :button-label="t('CAMPAIGN.WHATSAPP.NEW_CAMPAIGN')"
     create-permission="campaign_send"
     @click="toggleWhatsAppCampaignDialog()"

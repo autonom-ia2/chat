@@ -1,0 +1,169 @@
+# O PDF DA APÓLICE PARA O CLIENTE (#4146): "me manda a apólice" sai na hora, junto com a resposta do agente. A ferramenta marca o
+# cartão (`posicao: 'antes'`), como no PDF da cotação de auto, e o `Operate::CartoesAntesDaFala` o posta sob o lock da conversa,
+# antes da fala. É o mesmo arquivo que a corretora guardou no seguro, sem cópia.
+#
+# SÓ PARA QUEM É DELE. Na hora de postar é conferido de novo, no banco: quem escreve deste número está reconhecido e o seguro é dele
+# (Carteira::ClienteDoNumero#seguros), o PDF ainda é o que o cartão marcou e já se sabe que ele é deste seguro
+# (Carteira::Coberturas.pdf_reconhecido?). O PDF guardado por engano pode ser de outra pessoa: sem isso, quem manda é a equipe.
+#
+# ONDE (`onde`): só no WhatsApp. No Instagram, no Messenger, no site e no e-mail (#4147) ele vai para a conversa que o segurado já tem com a
+# corretora no WhatsApp, se o número dela é dele e o canal ainda aceita a fala do agente; aqui fica uma nota para a equipe. Sem essa
+# conversa, ou com uma pessoa atendendo nela, a equipe manda.
+#
+# UMA VEZ. O cliente que pede de novo antes de ver o arquivo não recebe dois (`enviada_ha_pouco?`); quem diz que não chegou recebe
+# outro (`de_novo`). A nota privada (há uma pessoa na conversa) e o envio que falhou não contam: não chegaram a ele.
+#
+# O AGENTE DISSE QUE FOI, E NÃO FOI (`mandar_depois`): o PDF que mudou, ou que não deu para postar, no turno do cliente, vira uma volta
+# do agente (`Operate::CoberturaLidaJob`), que manda o arquivo ou diz que a equipe manda. O cliente não fica esperando.
+class Autonomia::Agents::Tools::Native::SegurosDoCliente::EntregaDaApolice
+  TIPO_DO_CARTAO = 'apolice_do_cliente'.freeze
+  CHAVE = 'autonomia_apolice_do_cliente'.freeze
+  CHAVE_DO_BLOB = 'autonomia_apolice_do_cliente_blob'.freeze
+  POSICAO = 'antes'.freeze
+  HA_POUCO = 10.minutes
+  # Quantas conversas do segurado olhar, da mais recente para trás.
+  CONVERSAS_DELE = 10
+  DE_NOVO = 'de_novo'.freeze
+  SEPARADOR = ':'.freeze
+  # O PDF foi trocado entre a conferência e o envio.
+  PdfMudou = Class.new(ActiveRecord::ActiveRecordError)
+  # O WhatsApp do segurado deixou de servir nesse intervalo.
+  SemWhatsapp = Class.new(ActiveRecord::ActiveRecordError)
+
+  class << self
+    # A chave é o seguro e o arquivo: chamada duas vezes no turno, marca um cartão só.
+    def cartao(apolice, de_novo: false)
+      { 'tipo' => TIPO_DO_CARTAO, 'chave' => [apolice.id, apolice.pdf.blob_id, (DE_NOVO if de_novo)].compact.join(SEPARADOR),
+        'rich_message' => nil, 'posicao' => POSICAO }
+    end
+
+    def cartao?(cartao) = cartao.to_h['tipo'] == TIPO_DO_CARTAO
+
+    # O PDF deste seguro já vai nesta resposta.
+    def marcada?(delivery, apolice)
+      delivery.cartoes.any? { |cartao| cartao?(cartao) && partes(cartao).first(2) == partes(cartao(apolice)).first(2) }
+    end
+
+    # Neste momento, o PDF pode ir para quem está nesta conversa.
+    def pode_sair?(apolice, conversation) = motivo_para_nao_postar(cartao(apolice, de_novo: true), conversation).nil?
+
+    # O PDF sai aqui, ou só no WhatsApp do segurado?
+    def vai_nesta_conversa?(conversation) = Carteira::NumeroDaConversa.whatsapp?(conversation)
+
+    # -> a conversa em que o PDF sai, ou nil. Vale para quem já é dono do seguro (`dele?`).
+    def onde(apolice, conversation)
+      return conversation if vai_nesta_conversa?(conversation)
+      return if apolice.contact_id.nil?
+
+      dele = Conversation.where(account_id: conversation.account_id, contact_id: apolice.contact_id, assignee_id: nil)
+      dele.order(last_activity_at: :desc).limit(CONVERSAS_DELE).find do |outra|
+        vai_nesta_conversa?(outra) && outra.can_reply_automatically? && dele?(apolice, outra)
+      end
+    end
+
+    # O seguro do cartão, só da conta da conversa. O nome é o do contrato das entregas `antes`.
+    def cotacao_do(cartao, conversation)
+      Carteira::Apolice.find_by(id: partes(cartao).first.to_i, account_id: conversation.account_id)
+    end
+
+    # -> nil quando o cartão pode sair; senão o motivo do descarte.
+    def motivo_para_nao_postar(cartao, conversation)
+      apolice = cotacao_do(cartao, conversation)
+      return 'apolice_sumiu' if apolice.nil?
+      return 'pdf_mudou' unless o_mesmo_pdf?(cartao, apolice)
+      return 'nao_e_dele' unless dele?(apolice, conversation)
+
+      destino = onde(apolice, conversation)
+      return 'sem_whatsapp' if destino.nil?
+
+      'ja_saiu' if repetida?(cartao, destino, apolice)
+    end
+
+    def enviada_ha_pouco?(conversation, apolice)
+      destino = onde(apolice, conversation)
+      destino.present? && enviadas(destino, apolice, HA_POUCO.ago).any?
+    end
+
+    # Por escrito, no meio de uma ligação (Voz::CartoesNaLigacao).
+    def saiu_na_ligacao?(conversation, apolice, desde)
+      na_ligacao = Autonomia::Agents::Voz::Ferramentas::MARCA_DO_ENVIO
+      enviadas(conversation, apolice, desde).any? { |mensagem| mensagem.content_attributes.to_h.key?(na_ligacao) }
+    end
+
+    # agente e mensagem: os ids do agente e da mensagem do cliente, a do turno que ficou devendo.
+    def mandar_depois(cartao, conversation, agente:, mensagem:)
+      assunto = Carteira::Coberturas::PDF
+      pedido = { 'agente' => agente, 'apolice' => partes(cartao).first.to_i, 'pedida_em' => Time.current.to_i, 'assunto' => assunto,
+                 'mensagem' => mensagem, 'de_novo' => (true if partes(cartao)[2] == DE_NOVO) }.compact
+      job = Autonomia::Agents::Operate::CoberturaLidaJob
+      job.set(wait: job::ESPERA).perform_later(conversation.id, pedido)
+      Autonomia::Agents::Tools::EventoDaCobertura.new(apolice_id: pedido['apolice'], apolice: nil, pedida_em: pedido['pedida_em'],
+                                                      lida: false, assunto: assunto).prometida!(conversation)
+    end
+
+    private
+
+    def o_mesmo_pdf?(cartao, apolice)
+      Carteira::Coberturas.pdf_reconhecido?(apolice) && apolice.pdf.blob_id.to_s == partes(cartao)[1]
+    end
+
+    def repetida?(cartao, destino, apolice) = partes(cartao)[2] != DE_NOVO && enviadas(destino, apolice, HA_POUCO.ago).any?
+
+    # O `LIKE` é a peneira; quem decide é o atributo.
+    def enviadas(conversation, apolice, desde)
+      conversation.messages.outgoing.where(sender_type: 'AgentBot', private: false, created_at: desde..)
+                  .where('content_attributes::text LIKE ?', "%#{CHAVE_DO_BLOB}%")
+                  .select { |mensagem| !mensagem.failed? && mensagem.content_attributes.to_h[CHAVE_DO_BLOB].to_s == apolice.pdf.blob_id.to_s }
+    end
+
+    def dele?(apolice, conversation)
+      seguros = Carteira::ClienteDoNumero.da_conversa(conversation)&.seguros
+      seguros.present? && seguros.exists?(id: apolice.id)
+    end
+
+    def partes(cartao) = cartao.to_h['chave'].to_s.split(SEPARADOR)
+  end
+
+  # `cotacao`: o seguro (`cotacao_do`). `atributos`: o que o cartão grava na mensagem. Quem chama já tem o lock da conversa e já
+  # conferiu que o cartão não saiu e que pode sair (`CartoesAntesDaFala`).
+  def initialize(conversation:, cotacao:, sender_id:, atributos:)
+    @conversation = conversation
+    @apolice = cotacao
+    @sender_id = sender_id
+    @atributos = atributos
+  end
+
+  # -> a mensagem com o PDF. Erro sobe para quem chama, que registra e deixa a resposta seguir. A conferência e o arquivo são do mesmo
+  # seguro carregado: o PDF que a corretora trocou neste meio-tempo não foi lido, e não sai. O que sai no WhatsApp do segurado deixa nesta
+  # conversa uma nota com o token do cartão: é ela que diz que ele já saiu.
+  def postar!
+    raise PdfMudou unless Carteira::Coberturas.pdf_reconhecido?(@apolice)
+
+    com_pessoa = @conversation.assignee_id.present?
+    destino = com_pessoa ? @conversation : self.class.onde(@apolice, @conversation)
+    raise SemWhatsapp if destino.nil?
+    return postar_o_pdf(destino, @atributos, privada: com_pessoa) if destino == @conversation
+
+    postar_o_pdf(destino, @atributos.except(Autonomia::Agents::Operate::CartoesDoTurno::TOKEN), privada: false)
+    postar_em(@conversation, @atributos, privada: true, content: nota)
+  end
+
+  private
+
+  def nota = I18n.with_locale(@conversation.account.locale) { I18n.t('carteira.agente.pdf_no_whatsapp') }
+
+  def postar_o_pdf(conversa, atributos, privada:)
+    blob = @apolice.pdf.blob
+    postar_em(conversa, atributos.merge(CHAVE => @apolice.id, CHAVE_DO_BLOB => blob.id), privada: privada, content: nil,
+                                                                                         attachments: [blob.signed_id])
+  end
+
+  def postar_em(conversa, atributos, privada:, **conteudo)
+    Messages::MessageBuilder.new(
+      nil, conversa,
+      ActionController::Parameters.new(
+        message_type: 'outgoing', sender_type: 'AgentBot', sender_id: @sender_id, private: privada, content_attributes: atributos, **conteudo
+      )
+    ).perform
+  end
+end

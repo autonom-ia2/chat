@@ -197,7 +197,11 @@ export default {
 </script>
 
 <template>
-  <div id="profile-settings-notifications" class="flex flex-col gap-6">
+  <div
+    id="profile-settings-notifications"
+    class="flex flex-col gap-6"
+    data-guia="profile-notifications"
+  >
     <!-- Layout for desktop devices -->
     <div class="hidden sm:block">
       <div

@@ -4,7 +4,8 @@
 #
 # O passo "o card de renovação nasceu" (E5, #2898) guarda o funil e quem cuida do card. Isso é do quadro: só sai para
 # quem enxerga o card de renovação do seguro (Carteira::CardsVisiveis, a mesma régua de Carteira::Apresentacao). Para
-# os outros, e quando o card não existe mais, o passo vem sem `valores`.
+# os outros, e quando o card não existe mais, o passo vem sem `valores`. O que serve só por dentro (Carteira::Pdf::Desfazer e Aceitar) não
+# sai.
 class Carteira::Historia
   DO_QUADRO = Carteira::Renovacao::CriarCard::NASCEU
 
@@ -24,7 +25,7 @@ class Carteira::Historia
   private
 
   def valores(evento)
-    evento.tipo == DO_QUADRO && !ve_o_card? ? {} : evento.valores
+    evento.tipo == DO_QUADRO && !ve_o_card? ? {} : evento.valores.to_h.except(Carteira::Pdf::Desfazer::CHAVE, Carteira::Pdf::Aceitar::LEITURA)
   end
 
   def ve_o_card?

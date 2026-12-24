@@ -139,19 +139,41 @@ RSpec.describe Autonomia::Guide::Pedido do
     end
   end
 
-  describe '.anotar_etapa' do
+  describe '.anotar_andamento' do
     it 'mostra o que o Guia está fazendo só enquanto ele trabalha', :aggregate_failures do
       id = described_class.abrir(account: conta, user: admin)
 
-      described_class.anotar_etapa(id, 'ler_da_conta')
+      described_class.anotar_andamento(id, { 'rodada' => 1, 'etapa' => 'ler_da_conta' })
       expect(described_class.ler(id, account: conta, user: admin)['etapa']).to eq('ler_da_conta')
 
       described_class.concluir(id, { text: 'pronto' })
       expect(described_class.ler(id, account: conta, user: admin)).not_to have_key('etapa')
     end
 
+    it 'não fica guardado depois da resposta: traz o que o Guia leu na conta', :aggregate_failures do
+      id = described_class.abrir(account: conta, user: admin)
+      chave = "#{described_class::PREFIXO}#{id}:andamento"
+      described_class.anotar_andamento(id, { 'rodada' => 1, 'texto' => 'Você tem 48.' })
+      expect(Redis::Alfred.get(chave)).to be_present
+
+      described_class.concluir(id, { text: 'Você tem 48.' })
+      expect(Redis::Alfred.get(chave)).to be_nil
+    end
+
+    it 'a falha ao ler ou apagar o andamento não atrapalha o pedido', :aggregate_failures do
+      id = described_class.abrir(account: conta, user: admin)
+      chave = "#{described_class::PREFIXO}#{id}:andamento"
+      %i[get delete].each { |metodo| allow(Redis::Alfred).to receive(metodo).and_call_original }
+      allow(Redis::Alfred).to receive(:get).with(chave).and_raise(Redis::CannotConnectError)
+      allow(Redis::Alfred).to receive(:delete).with(chave).and_raise(Redis::CannotConnectError)
+
+      expect(described_class.ler(id, account: conta, user: admin)).to eq('status' => 'pending')
+      described_class.concluir(id, { text: 'Você tem 48.' })
+      expect(described_class.ler(id, account: conta, user: admin)).to include('status' => 'done', 'text' => 'Você tem 48.')
+    end
+
     it 'não anota sem pedido (bateria e specs)' do
-      expect { described_class.anotar_etapa(nil, 'ler_da_conta') }.not_to raise_error
+      expect { described_class.anotar_andamento(nil, { 'etapa' => 'ler_da_conta' }) }.not_to raise_error
     end
   end
 

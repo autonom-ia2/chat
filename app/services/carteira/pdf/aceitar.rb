@@ -3,7 +3,8 @@
 # único (Carteira::Guardar), porque quem escolheu o seguro foi a pessoa.
 #
 # - A leitura é a do anexar deste seguro, já lida (Carteira::Pdf::Ler). Outra, de outro seguro, ou que já saiu
-#   (guardada, limpa pela guarda) responde `leitura_expirou`; a que ainda está lendo, `leitura_nao_pronta`.
+#   (limpa pela guarda) responde `leitura_expirou`; a que ainda está lendo, `leitura_nao_pronta`. A que já foi guardada devolve o seguro
+#   como ficou: a resposta pode ter se perdido no caminho, e a pessoa tocou de novo.
 # - `usar` só aceita nomes de campos da gaveta (Carteira::Campos); outro nome é pedido inválido. O campo que não é mais
 #   mudança (o seguro foi corrigido no meio) é ignorado. Vazio é "Manter como está": guarda só o PDF.
 # - Cada campo escolhido recebe o valor do PDF. O campo corrigido à mão continua marcado como corrigido (decisão D3: foi
@@ -22,6 +23,8 @@
 class Carteira::Pdf::Aceitar
   DE_NOVO = Carteira::Guardar::DE_NOVO_DA.fetch('pdf')
   FORCA = Carteira::Guardar::FORCA
+  # No passo `pdf_anexado`: a leitura de que o PDF veio.
+  LEITURA = 'leitura_do_anexar'.freeze
 
   def initialize(apolice, user:)
     @apolice = apolice
@@ -32,13 +35,19 @@ class Carteira::Pdf::Aceitar
     usar = Array(usar).map(&:to_s)
     recusar('pedido_invalido') unless (usar - Carteira::Campos::COLUNAS.keys).empty?
 
-    @apolice.with_lock(requires_new: true) { guardar(item_da(leitura_id), usar) }
+    @apolice.with_lock(requires_new: true) { guardar(item_da(leitura_id), usar) unless ja_guardada?(leitura_id) }
     @apolice
   rescue ActiveRecord::RecordNotUnique
     recusar('apolice_repetida')
   end
 
   private
+
+  # O PDF que está no seguro veio desta leitura.
+  def ja_guardada?(leitura_id)
+    passo = Carteira::Pdf::Desfazer.ultimo_passo(@apolice)
+    passo&.tipo == Carteira::Pdf::ANEXADO && passo.valores.to_h[LEITURA].to_s == leitura_id.to_s && @apolice.pdf.attached?
+  end
 
   def item_da(leitura_id)
     item = Carteira::LeituraItem.where(leitura_id: Carteira::Leitura.do_anexar.select(:id))
@@ -51,25 +60,28 @@ class Carteira::Pdf::Aceitar
   def guardar(item, usar)
     o_que_mudou = Carteira::Pdf::OQueMudou.new(@apolice, item)
     antes = @apolice.numero_chave
-    trocar(o_que_mudou.valores.slice(*usar))
+    marca = Carteira::Pdf::Desfazer.marca(@apolice)
+    mudou = trocar(o_que_mudou.valores.slice(*usar))
+    marca[Carteira::Pdf::Desfazer::CHAVE]&.merge!(Carteira::Pdf::Desfazer::MUDANCAS => mudou.id) if mudou
     outra = antes && antes != @apolice.numero_chave
     do_pdf = Carteira::Coberturas::Diferenca.do_item(@apolice, item)
     # Antes de `dar_o_dono`: depois dele, o documento do PDF seria comparado com ele mesmo.
     aviso = do_pdf.call if Carteira::Coberturas.confere?(@apolice.account)
     # O PDF da renovação que manteve o número não diz de quem é o seguro que está terminando.
     dar_o_dono(item, outra: outra, aviso: aviso) if outra || !do_pdf.emenda?
-    passar_o_pdf(item)
+    passar_o_pdf(item, marca)
     conferir(aviso, do_pdf)
     item.leitura.destroy!
   end
 
+  # -> o passo da história, ou nil.
   def trocar(valores)
     return if valores.empty?
 
     novos = valores.transform_keys { |campo| coluna(campo) }
     conferir_vigencia(novos)
     mudancas = valores.map { |campo, depois| Carteira::Campos.mudanca(campo, Carteira::Campos.guardado(@apolice[coluna(campo)]), depois) }
-    @apolice.update!(com_as_chaves(novos).merge(origem: origem))
+    @apolice.update!(Carteira::Campos.com_as_chaves(novos).merge(origem: origem))
     @apolice.eventos.create!(tipo: DE_NOVO, quando: Time.current, user: @user, valores: {}, mudancas: mudancas)
   end
 
@@ -101,14 +113,6 @@ class Carteira::Pdf::Aceitar
     Carteira::Campos::COLUNAS.fetch(campo)
   end
 
-  # A seguradora e o número levam a forma de comparação junto, como quem grava.
-  def com_as_chaves(novos)
-    chaves = {}
-    chaves[:seguradora_chave] = Carteira::Chave.seguradora(novos[:seguradora]) if novos.key?(:seguradora)
-    chaves[:numero_chave] = Carteira::Chave.numero(novos[:numero]).presence if novos.key?(:numero)
-    novos.merge(chaves)
-  end
-
   def conferir_vigencia(novos)
     comeca = novos.fetch(:inicio_vigencia, @apolice.inicio_vigencia)
     termina = novos.fetch(:fim_vigencia, @apolice.fim_vigencia)
@@ -122,12 +126,14 @@ class Carteira::Pdf::Aceitar
     'pdf'
   end
 
-  def passar_o_pdf(item)
+  # marca: a do Desfazer (Carteira::Pdf::Desfazer).
+  def passar_o_pdf(item, marca)
     arquivo = item.pdf.blob
     @apolice.pdf = arquivo
     @apolice.save!
     item.pdf.detach
-    @apolice.eventos.create!(tipo: Carteira::Pdf::ANEXADO, quando: Time.current, user: @user)
+    @apolice.eventos.create!(tipo: Carteira::Pdf::ANEXADO, quando: Time.current, user: @user,
+                             valores: { LEITURA => item.leitura_id.to_s, **Carteira::Pdf::Desfazer.com_o_dono_de_agora(marca, @apolice) })
   end
 
   def recusar(codigo)

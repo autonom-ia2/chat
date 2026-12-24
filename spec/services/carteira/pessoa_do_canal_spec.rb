@@ -47,6 +47,25 @@ RSpec.describe Carteira::PessoaDoCanal, :aggregate_failures do
     end
   end
 
+  it 'pedida a apólice, o agente diz que ela vai para o WhatsApp dele; sem WhatsApp, que a equipe manda' do
+    apolice = Carteira::Apolice.sole
+    guardar_pdf_na(apolice)
+    apolice.update!(coberturas: { 'linhas' => [{ 'nome' => 'Vidros', 'contratada' => true }], 'pagamento' => {}, 'so_dele' => true },
+                    coberturas_do_pdf: apolice.pdf.blob_id)
+    nela = no_site
+    disse(nela, "Meu CPF é #{cpf}, placa ABC1D23")
+    pdf = lambda do
+      delivery = Autonomia::Agents::Tools::Delivery.new(conversation: nela.reload, agent_inbox: nil, origin_message_id: 1)
+      resposta = JSON.parse(consulta.new(agent: agent, params: certo.stringify_keys.merge('pdf' => 'mandar'), delivery: delivery).call)
+      [resposta['pdf'], delivery.cartoes.size]
+    end
+    expect(pdf.call).to eq([Carteira::SegurosParaOAgente::PDF_COM_A_EQUIPE, 0])
+
+    canal = create(:channel_whatsapp, account: account, provider: 'whatsapp_cloud', sync_templates: false, validate_provider_config: false)
+    disse(conversa(canal.inbox, contato, create(:contact_inbox, contact: contato, inbox: canal.inbox, source_id: '5511900000031')), 'Oi')
+    expect(pdf.call).to match([include('WhatsApp do cadastro dele'), 1])
+  end
+
   it 'no canal de API, na ficha com duas contas na mesma caixa e na ligação, a equipe responde' do
     expect(consulta.no_turno?(conversa(create(:channel_api, account: account).inbox, contato))).to be(false)
 
