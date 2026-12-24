@@ -1728,6 +1728,39 @@ describe('AutonomiaGuideContainer — voz e anexos', () => {
       expect(composer().props('arquivos')).toHaveLength(1);
     });
 
+    it('a repetida entrou no pedido em curso, e ele falhou: a resposta dela fica com ela', async () => {
+      AutonomiaGuideAPI.chat.mockResolvedValueOnce({
+        data: { id: 'em-curso', status: 'pending' },
+      });
+      await perguntar(wrapper, 'monta a mensagem');
+      AutonomiaGuideAPI.chat.mockRejectedValueOnce(new Error('rede'));
+      await mandar('e mais uma');
+      const id = AutonomiaGuideAPI.chat.mock.calls.at(-1)[0].pedidoId;
+      AutonomiaGuideAPI.chat.mockResolvedValueOnce({
+        data: { id, status: 'pending', junto_de: 'em-curso', repetida: true },
+      });
+      await wrapper.find('[data-nao-enviada] button').trigger('click');
+      await flushPromises();
+      AutonomiaGuideAPI.resposta
+        .mockResolvedValueOnce({
+          data: { status: 'failed', seguinte: id, tardias: [id] },
+        })
+        .mockResolvedValue({
+          data: { status: 'done', available: true, text: 'Fiz mais uma.' },
+        });
+      await esperarUmaBusca();
+      await flushPromises();
+      await esperarUmaBusca();
+      await flushPromises();
+
+      expect(guia().messages.map(item => item.message.content)).toEqual([
+        'monta a mensagem',
+        'AUTONOMIA_GUIDE.ERROR',
+        'e mais uma',
+        'Fiz mais uma.',
+      ]);
+    });
+
     // A mensagem do meio chegou ao servidor, mas a tela não soube: ela aparece como
     // não enviada e vira a pergunta seguinte. -> o id com que saiu.
     describe('a mensagem que chegou sem a tela saber, e o pedido dela falhou', () => {
@@ -1825,6 +1858,30 @@ describe('AutonomiaGuideContainer — voz e anexos', () => {
           data: { id, status: 'pending', repetida: true },
         });
         await tocarEmTentarDeNovo();
+
+        expect(guia().messages.map(item => item.message.content)).toEqual([
+          'monta a mensagem',
+          'Montei.',
+          'quantos funis?',
+          'São 3.',
+          'e mais uma',
+          'AUTONOMIA_GUIDE.ERROR',
+        ]);
+        expect(wrapper.findAll('[data-tentar-de-novo]')).toHaveLength(1);
+      });
+
+      it('repetida enquanto o Guia responde outra pergunta: a falha espera a resposta', async () => {
+        const id = await chegarSemATelaSaber();
+        await falhar();
+        AutonomiaGuideAPI.resposta.mockResolvedValue({
+          data: { status: 'done', available: true, text: 'São 3.' },
+        });
+        await perguntar(wrapper, 'quantos funis?');
+        AutonomiaGuideAPI.chat.mockResolvedValueOnce({
+          data: { id, status: 'pending', repetida: true },
+        });
+        await tocarEmTentarDeNovo();
+        await falhar();
 
         expect(guia().messages.map(item => item.message.content)).toEqual([
           'monta a mensagem',

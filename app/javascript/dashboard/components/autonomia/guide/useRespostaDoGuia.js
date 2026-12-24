@@ -95,15 +95,19 @@ export function useRespostaDoGuia({
 
   // As perguntas que viraram comuns enquanto outra esperava resposta (a pessoa
   // escreveu bem quando o Guia terminava): a tela as busca depois, na ordem.
-  // -> [{ id, pergunta }]
+  // -> [{ id, pergunta, repetida }], com a mensagem que a pessoa repetiu quando o
+  // desfecho dela já estava na conversa.
   const filaDepois = [];
   // A mensagem repetida, ou a que entrou no trabalho de outra aba, pode trazer um
-  // pedido cujo desfecho já está na conversa.
+  // pedido cujo desfecho já está na conversa. Se ele falhou, a falha desce agora, com
+  // o Guia parado: a resposta em curso não cai embaixo dela.
   const proximaDaFila = () => {
     const proxima = filaDepois.shift();
     const jaVeio =
       proxima && messages.some(item => item.pedidoId === proxima.id);
-    return jaVeio ? proximaDaFila() : proxima;
+    if (!jaVeio) return proxima;
+    if (proxima.repetida) store.levarFalhaAoFim(proxima.repetida, proxima.id);
+    return proximaDaFila();
   };
   // As mensagens de uma conversa que esperam anexo subir, ou a vez delas
   // (`enviarNaVez`): quais são, a promessa de quando todas tiverem saído e o que
@@ -456,6 +460,7 @@ export function useRespostaDoGuia({
         registroId,
         pedido.junto_de || pedido.id
       );
+      const repetida = respondida ? registroId : null;
       if (pedido.junto_de) {
         store.marcarJunto(registroId, pedido.id);
         // Entrou noutro pedido: o que estava em curso quando ela escreveu acabou. Se
@@ -464,25 +469,24 @@ export function useRespostaDoGuia({
           store.descerParaDepoisDaResposta(registroId);
         }
         // Pode ser o pedido de outra aba, que ninguém aqui está esperando.
-        if (respondida) return;
         if (desmontado) {
           // O que estava em curso o painel lateral já adotou.
-          if (pedido.junto_de !== item.trabalhava)
+          if (!respondida && pedido.junto_de !== item.trabalhava)
             deixarParaOPainel(pedido.junto_de, conta, { registroId, texto });
           return;
         }
-        filaDepois.push({ id: pedido.junto_de, pergunta: texto });
+        filaDepois.push({ id: pedido.junto_de, pergunta: texto, repetida });
         if (!ocupado.value) seguirFila(conta);
       } else {
         // A primeira pergunta abre a conversa no servidor.
         if (pedido.conversa_id) store.definirConversa(pedido.conversa_id);
-        if (respondida) return;
-        store.descerParaDepoisDaResposta(registroId);
+        if (!respondida) store.descerParaDepoisDaResposta(registroId);
         if (desmontado) {
-          deixarParaOPainel(pedido.id, conta, { registroId, texto });
+          if (!respondida)
+            deixarParaOPainel(pedido.id, conta, { registroId, texto });
           return;
         }
-        filaDepois.push({ id: pedido.id, pergunta: texto });
+        filaDepois.push({ id: pedido.id, pergunta: texto, repetida });
         if (!ocupado.value) seguirFila(conta);
       }
     });

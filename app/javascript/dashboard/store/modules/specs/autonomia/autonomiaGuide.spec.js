@@ -399,6 +399,33 @@ describe('autonomiaGuide store — conversa guardada', () => {
     expect(store.textoDosPedidos(['p2'])).toBe('e mais uma');
   });
 
+  it('a falha desce com a mensagem dela, e não com a que virou a pergunta seguinte', () => {
+    const primeira = store.addUserMessage('cria três etiquetas');
+    store.addAssistantMessage({
+      content: 'FALHOU',
+      pedidoId: 'p1',
+      repetir: 'cria três etiquetas',
+      antesDosPedidos: ['p2'],
+    });
+    const seguinte = store.addUserMessage('e mais uma');
+    store.marcarJunto(seguinte.id, 'p2');
+    const conteudos = () => store.messages.map(m => m.message.content);
+
+    store.levarFalhaAoFim(seguinte.id, 'p1');
+    expect(conteudos()).toEqual([
+      'cria três etiquetas',
+      'FALHOU',
+      'e mais uma',
+    ]);
+
+    store.levarFalhaAoFim(primeira.id, 'p1');
+    expect(conteudos()).toEqual([
+      'e mais uma',
+      'cria três etiquetas',
+      'FALHOU',
+    ]);
+  });
+
   it('o texto da pergunta seguinte segue a ordem do servidor', () => {
     const depois = store.addUserMessage('e as caixas?');
     const antes = store.addUserMessage('e as etiquetas?');
