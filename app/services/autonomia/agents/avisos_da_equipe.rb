@@ -6,6 +6,7 @@
 #   avisos.schema(base)       o schema da resposta com o campo
 #   avisos.ler(resposta)      guarda o que o modelo declarou
 #   avisos.com_o_link(texto)  o texto que vai à pessoa
+#   avisos.so_o_link_dela(texto)  o texto sem os outros links do painel (a pergunta das opções)
 #
 # - Um aviso da lista: o link dele.
 # - `nao_sei_qual`: os três mais novos, cada um com o tipo e a hora. Sem o nome do cliente: o número foi digitado sem conferência, e quem
@@ -64,11 +65,20 @@ class Autonomia::Agents::AvisosDaEquipe
   end
 
   def com_o_link(texto)
-    unico = escolhidos.first.link if escolhidos.one?
-    limpo = sem_links_do_painel(texto, menos: unico)
+    limpo = so_o_link_dela(texto.to_s)
     return limpo if escolhidos.empty? || (unico && enderecos(limpo).include?(unico))
 
-    [limpo.strip, unico || no_idioma { escolhidos.map(&:linha).join("\n") }].compact_blank.join("\n\n")
+    # Uma quebra só: na entrega em pedaços, a linha em branco mandaria o link numa mensagem à parte, que a pessoa cancela ao escrever.
+    [limpo.strip, unico || no_idioma { escolhidos.map(&:linha).join("\n") }].compact_blank.join("\n")
+  end
+
+  # O endereço do painel desta conta é sempre do código. Os outros ficam como o modelo escreveu.
+  def so_o_link_dela(texto)
+    painel = Crm::AvisoNoWhatsapp::Aviso.painel(@account)
+    texto.gsub(URL) do |achado|
+      endereco = sem_pontuacao(achado)
+      endereco.start_with?(painel) && endereco != unico ? achado.delete_prefix(endereco) : achado
+    end
   end
 
   private
@@ -77,16 +87,9 @@ class Autonomia::Agents::AvisosDaEquipe
     @declarado == NAO_SEI_QUAL ? @avisos.values.first(NA_DUVIDA) : [@avisos[@declarado]].compact
   end
 
-  def no_idioma(&) = I18n.with_locale(@account.locale, &)
+  def unico = (escolhidos.first.link if escolhidos.one?)
 
-  # O endereço do painel desta conta é sempre do código. Os outros ficam como o modelo escreveu.
-  def sem_links_do_painel(texto, menos:)
-    painel = Crm::AvisoNoWhatsapp::Aviso.painel(@account)
-    texto.gsub(URL) do |achado|
-      endereco = sem_pontuacao(achado)
-      endereco.start_with?(painel) && endereco != menos ? achado.delete_prefix(endereco) : achado
-    end
-  end
+  def no_idioma(&) = I18n.with_locale(@account.locale, &)
 
   def enderecos(texto) = texto.scan(URL).map { |achado| sem_pontuacao(achado) }
 

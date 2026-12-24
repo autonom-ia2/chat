@@ -61,8 +61,8 @@ RSpec.describe Autonomia::Agents::AvisosDaEquipe do
 
   describe 'o link' do
     it 'é o do aviso escolhido, no fim', :aggregate_failures do
-      expect(resposta('aviso_1')).to eq("Por aqui não chega a ela.\n\n#{link(0)}")
-      expect(resposta('aviso_2')).to eq("Por aqui não chega a ela.\n\n#{link(1)}")
+      expect(resposta('aviso_1')).to eq("Por aqui não chega a ela.\n#{link(0)}")
+      expect(resposta('aviso_2')).to eq("Por aqui não chega a ela.\n#{link(1)}")
     end
 
     it 'não se repete quando o modelo já o escreveu' do
@@ -73,7 +73,7 @@ RSpec.describe Autonomia::Agents::AvisosDaEquipe do
     it 'sem saber qual, saem os três mais novos, cada um com o tipo e a hora, sem nome', :aggregate_failures do
       saiu = resposta('nao_sei_qual')
 
-      expect(saiu).to eq("Por aqui não chega a ela.\n\nQuis comprar, às 14:20: #{link(0)}\nQuis comprar, às 14:10: #{link(1)}\n" \
+      expect(saiu).to eq("Por aqui não chega a ela.\nQuis comprar, às 14:20: #{link(0)}\nQuis comprar, às 14:10: #{link(1)}\n" \
                          "Quis comprar, às 14:00: #{link(2)}")
       expect(saiu).not_to include('Mari')
     end
@@ -81,7 +81,7 @@ RSpec.describe Autonomia::Agents::AvisosDaEquipe do
     it 'sem saber qual, com um aviso só, é o link dele' do
       um = described_class.new(account, guardados.first(1))
       um.ler({ 'aviso_da_equipe' => 'nao_sei_qual' })
-      expect(um.com_o_link('Por aqui não chega a ela.')).to eq("Por aqui não chega a ela.\n\n#{link(0)}")
+      expect(um.com_o_link('Por aqui não chega a ela.')).to eq("Por aqui não chega a ela.\n#{link(0)}")
     end
 
     it 'de outro aviso, que o modelo copiou, sai do texto, também quando um endereço começa como o outro' do
@@ -99,6 +99,16 @@ RSpec.describe Autonomia::Agents::AvisosDaEquipe do
       expect(resposta('aviso_9', 'Oi!')).to eq('Oi!')
       avisos.ler(nil)
       expect(avisos.com_o_link('Oi!')).to eq('Oi!')
+    end
+
+    it 'sai sozinho quando o modelo marca o aviso e não escreve nada', :aggregate_failures do
+      expect(resposta('aviso_1', nil)).to eq(link(0))
+      expect(resposta('nenhum', nil)).to eq('')
+    end
+
+    it 'na entrega em pedaços, vai na mesma mensagem da frase' do
+      pedacos = Autonomia::Agents::Operate::ReplyChunker.call(resposta('aviso_1')).pluck('text')
+      expect(pedacos).to eq(["Por aqui não chega a ela.\n#{link(0)}"])
     end
 
     it 'da conversa apagada, abre o painel' do

@@ -116,9 +116,11 @@ module Autonomia
 
         # #4010: para quem é da equipe, o link do aviso de que ela fala entra no fim da resposta. Calar continua calando.
         def com_o_link_do_aviso(result)
-          return result if quem_fala.avisos.nil? || result&.reply.blank? || silence_signal?(result)
+          avisos = quem_fala.avisos
+          return result if avisos.nil? || result.nil? || result.error.present? || silence_signal?(result)
 
-          result.com_a_fala(quem_fala.avisos.com_o_link(result.reply))
+          interacao = ::Autonomia::Agents::Interacao.limpa(result.interacao) { |texto| avisos.so_o_link_dela(texto) }
+          result.com_a_fala(avisos.com_o_link(result.reply), interacao)
         end
 
         # A resposta do agente é o sinal de silêncio? (compara o texto inteiro, normalizado, com o(s)

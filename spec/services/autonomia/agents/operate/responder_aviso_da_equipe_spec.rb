@@ -55,7 +55,7 @@ RSpec.describe Autonomia::Agents::Operate::Responder do
     a_ia_responde(marcou: 'aviso_1')
     esperado.each_with_index do |(caso, link), i|
       avisar(caso, cliente: (clientes.first if %w[wants price].include?(caso)), atras: (9 - i).minutes)
-      expect([caso, turno]).to match([caso, end_with("Por aqui não chega a ela.\n\n#{link}")])
+      expect([caso, turno]).to match([caso, end_with("Por aqui não chega a ela.\n#{link}")])
     end
   end
 
@@ -74,7 +74,7 @@ RSpec.describe Autonomia::Agents::Operate::Responder do
     avisar('price', cliente: clientes.last, atras: 5.minutes)
     a_ia_responde(marcou: 'nao_sei_qual')
 
-    expect(turno).to eq("Por aqui não chega a ela.\n\nPerguntou o preço, às 14:25: #{da_conversa(clientes.last)}\n" \
+    expect(turno).to eq("Por aqui não chega a ela.\nPerguntou o preço, às 14:25: #{da_conversa(clientes.last)}\n" \
                         "Quis comprar, às 13:20: #{da_conversa(clientes.first)}")
   end
 
@@ -85,6 +85,36 @@ RSpec.describe Autonomia::Agents::Operate::Responder do
 
     expect(turno('quanto fica com entrega?')).to eq('Fica R$ 205.')
     expect(conversation.messages.outgoing.last.content_attributes).not_to have_key('rich_message')
+  end
+
+  it 'com "nenhum", o endereço copiado também não sai na pergunta das opções', :aggregate_failures do
+    avisar('wants', cliente: clientes.first)
+    opcoes = %w[Hoje Amanhã].each_with_index.map { |titulo, i| { id: "op#{i}", title: titulo, description: nil } }
+    interacao = { tipo: 'opcoes', header: nil, pergunta: "Entrego quando? #{da_conversa(clientes.first)}", opcoes: opcoes, botao: nil, link: nil }
+    a_ia_responde(marcou: 'nenhum', reply: 'Temos sim.', interacao: interacao)
+    turno('tem bolo de cenoura?')
+
+    enviado = conversation.messages.outgoing.map { |mensagem| [mensagem.content, mensagem.content_attributes].to_s }.join
+    expect(enviado).to include('Entrego quando?')
+    expect(enviado).not_to include('/conversations/')
+  end
+
+  it 'com o aviso marcado e nenhum texto, ela ainda recebe o link' do
+    avisar('wants', cliente: clientes.first)
+    a_ia_responde(marcou: 'aviso_1', reply: '')
+
+    expect(turno).to eq(da_conversa(clientes.first))
+  end
+
+  it 'no turno de um evento, o link do aviso também entra' do
+    avisar('wants', cliente: clientes.first)
+    a_ia_responde(marcou: 'aviso_1')
+    emissao = Autonomia::Agents::EmissaoDeGarantia.create!(account: account, conversation: conversation, chave_da_garantia: 'g-1', estado: 'emitida',
+                                                           tentativa: 't', tentada_em: 30.days.ago, parcelas: 1, vence_em: Date.new(2027, 6, 20))
+    evento = Autonomia::Agents::Tools::EventoDaGarantia.new(emissao: emissao, garantia: 'do contrato 45/2026', data: '20/06/2027')
+    saiu = Autonomia::Agents::Operate::ResponderAoEventoDaGarantia.new(conversation: conversation, agent_inbox: agent_inbox, evento: evento).perform
+
+    expect(saiu.message.content).to eq("Por aqui não chega a ela.\n#{da_conversa(clientes.first)}")
   end
 
   it 'o silêncio continua silêncio' do

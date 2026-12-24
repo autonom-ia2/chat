@@ -22,8 +22,7 @@ module Crm::AvisoNoWhatsapp::Marca
         junto.hset(chave, do_que(dados), dados.merge('em' => Time.current.to_f).to_json)
         junto.expire(chave, DURA.to_i)
       end
-      sobram = redis.hkeys(chave) - os_ultimos(redis.hvals(chave)).map { |aviso| do_que(aviso) }
-      redis.hdel(chave, sobram) if sobram.any?
+      podar(redis, chave)
     end
   rescue *FORA_DO_AR => e
     Rails.logger.warn("[aviso_no_whatsapp] sem_marca account=#{account_id} error=#{e.class}")
@@ -38,6 +37,15 @@ module Crm::AvisoNoWhatsapp::Marca
   rescue *FORA_DO_AR => e
     Rails.logger.warn("[aviso_no_whatsapp] sem_leitura account=#{conversation.account_id} error=#{e.class}")
     []
+  end
+
+  # Se outro aviso entra no meio, a poda fica para o próximo: apagar pelo que foi lido antes poderia levar o que acabou de sair.
+  def podar(redis, chave)
+    redis.watch(chave) do
+      guardados = redis.hgetall(chave)
+      sobram = guardados.keys - os_ultimos(guardados.values).map { |aviso| do_que(aviso) }
+      sobram.any? ? redis.multi { |junto| junto.hdel(chave, sobram) } : redis.unwatch
+    end
   end
 
   def os_ultimos(guardados)

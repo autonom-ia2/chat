@@ -24,8 +24,8 @@ module Autonomia
         @interacao = interacao
       end
 
-      # O mesmo resultado, com outro texto para a pessoa.
-      def com_a_fala(texto)
+      # O mesmo resultado, com outro texto e outra interação para a pessoa.
+      def com_a_fala(texto, interacao)
         self.class.new(reply: texto, confidence: confidence, handoff: handoff, used_knowledge: used_knowledge,
                        answered_from_knowledge: answered_from_knowledge, raw_reply: raw_reply, error: error, interacao: interacao)
       end

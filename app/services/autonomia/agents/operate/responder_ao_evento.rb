@@ -31,7 +31,7 @@ class Autonomia::Agents::Operate::ResponderAoEvento < Autonomia::Agents::Operate
   def perform
     return silencio_por_inelegibilidade unless still_eligible?
 
-    result = answer
+    result = com_o_link_do_aviso(answer)
     motivo = motivo_do_silencio(result)
     return silencio(motivo) if motivo.present?
 
