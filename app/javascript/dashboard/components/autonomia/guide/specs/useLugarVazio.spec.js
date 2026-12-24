@@ -192,11 +192,12 @@ describe('useLugarVazio', () => {
   });
 
   it('o mouse esquecido nele não segura quem segue pelo teclado na página', async () => {
-    const campo = elemento('<input>');
     await telaParada();
     await wrapper.trigger('pointerenter');
-    campo.focus();
-    await chega(campo);
+    document.body.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'PageUp', bubbles: true })
+    );
+    await chega(elemento('<input>'));
     expect(aparece()).toBe(false);
   });
 

@@ -148,8 +148,8 @@ export function useLugarVazio(balao, { ativo, pagina, barraLateral }) {
   useEventListener(balao, ['pointerleave', 'pointercancel'], () =>
     soltar.start()
   );
-  // Quem segue pelo teclado na página não espera o mouse esquecido em cima do balão.
-  useEventListener(window, 'focusin', evento => {
+  // Quem usa o teclado na página (Tab, setas, Page Up) não espera o mouse esquecido no balão.
+  useEventListener(window, 'keydown', evento => {
     if (!balao.value?.contains(evento.target)) comPonteiro.value = false;
   });
   useMutationObserver(
