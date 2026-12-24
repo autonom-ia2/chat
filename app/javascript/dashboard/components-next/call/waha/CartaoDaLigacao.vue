@@ -712,6 +712,10 @@ watch(
 );
 
 const BOTAO = 'flex-1 !h-11';
+// Em tela baixa, o aviso da espera sai: repete o selo "Em espera" e o botão, e empurrava o nome ou "Encerrar" para fora
+// (#4086). Chamando o colega ou falando com ele, fica o título e sai a explicação.
+const DEITADO_SEM = '[@media(max-height:31rem)]:hidden';
+const ESPERA_SEM_AVISO = `${DEITADO_SEM} [@media(max-height:45rem)]:group-data-[duas]/ligacao:hidden`;
 </script>
 
 <template>
@@ -956,7 +960,11 @@ const BOTAO = 'flex-1 !h-11';
     <div
       v-else-if="aviso"
       class="flex gap-3 rounded-xl outline outline-1"
-      :class="[TONS[aviso.tom], deitado ? 'px-3 py-2.5' : 'p-3']"
+      :class="[
+        TONS[aviso.tom],
+        deitado ? 'px-3 py-2.5' : 'p-3',
+        emEspera && ESPERA_SEM_AVISO,
+      ]"
       role="status"
     >
       <Spinner
@@ -969,6 +977,7 @@ const BOTAO = 'flex-1 !h-11';
         <p
           v-if="aviso.texto"
           class="mb-0 text-sm text-n-slate-12"
+          :class="(passando || comColega) && DEITADO_SEM"
           :aria-hidden="aviso.textoLeitor ? 'true' : undefined"
         >
           {{ aviso.texto }}

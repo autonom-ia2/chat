@@ -86,12 +86,18 @@ describe('JanelaDaLigacaoWaha', () => {
     montar();
     await nextTick();
 
+    const atender = conversa.querySelector('[data-atender]');
+    atender.focus();
+
     await wrapper.setProps({ comOutra: true });
-    expect(conversa.querySelector('[data-atender]')).toBeNull();
-    expect(wrapper.element.querySelector('[data-atender]')).not.toBeNull();
+    await nextTick();
+    expect(wrapper.element.contains(atender)).toBe(true);
+    expect(document.activeElement).toBe(atender);
 
     await wrapper.setProps({ comOutra: false });
-    expect(conversa.querySelector('[data-atender]')).not.toBeNull();
+    await nextTick();
+    expect(conversa.contains(atender)).toBe(true);
+    expect(document.activeElement).toBe(atender);
   });
 
   it('a gaveta não traz de volta o cartão que a agente de IA já atendeu', async () => {
@@ -104,7 +110,9 @@ describe('JanelaDaLigacaoWaha', () => {
     window.innerWidth = 390;
     montar({ estado: ESTADOS.EM_LIGACAO, inicio: Date.now() });
     await nextTick();
-    expect(wrapper.find('.fixed').classes()).toContain('top-24');
+    expect(wrapper.find('.fixed').classes().join(' ')).toContain(
+      'top-[min(6rem'
+    );
 
     await abrirGaveta(true);
     expect(wrapper.find('.fixed').classes()).toContain(
@@ -122,7 +130,9 @@ describe('JanelaDaLigacaoWaha', () => {
 
     await wrapper.setProps({ apertada: true });
     expect(pequeno()).toBe('true');
-    expect(wrapper.find('.fixed').classes()).not.toContain('top-24');
+    expect(wrapper.find('.fixed').classes().join(' ')).not.toContain(
+      'top-[min(6rem'
+    );
 
     await wrapper.setProps({ apertada: false });
     expect(pequeno()).toBe('false');

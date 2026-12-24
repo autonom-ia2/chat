@@ -3,6 +3,7 @@
 // a linha inteira é o botão que passa a ligação; "Falar antes" é a opção discreta da mesma linha.
 // Quem está livre vem antes, com quem a Atribuição escolheria no topo.
 // Abrir a lista não põe o cliente em espera: a pessoa segue falando enquanto escolhe.
+// Com outra ligação na tela, a lista fica com o espaço que sobra, para não tapar os botões dela (#4086).
 import { computed, nextTick, onMounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import Avatar from 'dashboard/components-next/avatar/Avatar.vue';
@@ -63,7 +64,7 @@ onMounted(() => nextTick(() => titulo.value?.focus()));
 
     <div
       v-if="livres.length || ocupados.length"
-      class="flex flex-col gap-1.5 max-h-80 overflow-y-auto -me-1 pe-1"
+      class="flex flex-col gap-1.5 max-h-80 group-data-[duas]/ligacao:max-h-[clamp(5.5rem,100dvh-var(--outra-ligacao,0px)-20rem,20rem)] overflow-y-auto -me-1 pe-1"
     >
       <p
         v-if="livres.length"

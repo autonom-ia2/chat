@@ -9,7 +9,15 @@
 // avisos voice_call.passagem (store) e o fechamento do áudio (4409 na troca, 4410 quando o lado extra acaba).
 // Com a chave da caixa desligada, o servidor não manda o toque: a janela fica vazia e o painel segue igual a hoje.
 // A ligação feita pelo atendente (#3509) usa o mesmo cartão; o fluxo dela fica em useLigarParaOCliente.
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import {
+  computed,
+  nextTick,
+  onBeforeUnmount,
+  onMounted,
+  ref,
+  useTemplateRef,
+  watch,
+} from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
 import { useStore } from 'vuex';
@@ -190,6 +198,22 @@ const conversaAVista = ligacao =>
   Boolean(lugarNaConversa.value) && naConversa(ligacao);
 const vaiNaConversa = ligacao =>
   conversaAVista(ligacao) && !algoNaFrente.value && !props.comOutra;
+
+// Mudar de lugar no documento tira o foco: quem ia apertar Enter em "Atender" continua nele.
+const raiz = useTemplateRef('raiz');
+watch(
+  () => props.comOutra,
+  async () => {
+    const foco = document.activeElement;
+    const noCartao = [raiz.value, lugarNaConversa.value].some(el =>
+      el?.contains(foco)
+    );
+    if (!noCartao) return;
+    await nextTick();
+    if (document.activeElement === document.body)
+      foco.focus({ preventScroll: true });
+  }
+);
 
 const pequena = ligacao =>
   ligacao.pequeno ||
@@ -1021,9 +1045,10 @@ const lugar = computed(() => {
       DEITADO_COM_OUTRA,
       !emCurso && NO_PE_DA_TELA_BAIXA,
     ];
+  // Com o cliente em espera ele é alto: sobe o que falta para não tapar os botões do outro.
   if (emCurso && !props.apertada)
     return [
-      'inset-x-4 top-24 [@media(max-height:31rem)]:top-2',
+      'inset-x-4 top-[min(6rem,max(0.75rem,100dvh-var(--as-duas,0px)-var(--guia-embaixo,0px)-4px))] [@media(max-height:31rem)]:top-2',
       DEITADO_COM_OUTRA,
     ];
   return [
@@ -1038,6 +1063,7 @@ const lugar = computed(() => {
 <template>
   <div
     v-show="ligacoes.ligacoes.length"
+    ref="raiz"
     class="fixed z-50 flex flex-col gap-3"
     :class="[lugar, AO_LADO_DO_OUTRO]"
   >
