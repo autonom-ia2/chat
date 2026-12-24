@@ -4,6 +4,8 @@ pt_BR:
   carteira:
     agente:
       cobertura_sem_resposta: 'O cliente perguntou sobre a cobertura do seguro dele e ainda não teve resposta. Responda a ele por aqui.'
+      parcela_sem_resposta: 'O cliente perguntou sobre as parcelas do seguro dele e ainda não teve resposta. Responda a ele por aqui.'
+      pdf_sem_resposta: 'O cliente pediu o PDF da apólice e ainda não recebeu. Mande a ele por aqui.'
     renovacao:
       card:
         titulo: 'Renovação · %{seguradora}'

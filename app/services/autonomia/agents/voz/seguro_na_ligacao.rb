@@ -10,9 +10,11 @@ module Autonomia::Agents::Voz::SeguroNaLigacao
 
   BLOCO = <<~BLOCO.strip
     # O seguro do cliente
-    - Você consegue ver os seguros deste cliente nesta ligação (seguros_do_cliente). Quando ele perguntar do seguro dele (até quando vale, o que cobre, a franquia, o preço), consulte antes de responder e antes de pedir qualquer dado: quase sempre já sabemos quem é pelo número de onde ele liga.
+    - Você consegue ver os seguros deste cliente nesta ligação (seguros_do_cliente). Quando ele perguntar do seguro dele (até quando vale, o que cobre, a franquia, o preço, a parcela), consulte antes de responder e antes de pedir qualquer dado: quase sempre já sabemos quem é pelo número de onde ele liga.
     - Só peça CPF, data de nascimento ou placa quando a consulta disser que falta, um dado por vez. O que ele já mandou por escrito ou já disse vale: não peça de novo. Onde a consulta falar em escrever ou mandar, ele pode falar; se preferir, manda aqui no WhatsApp, sem desligar.
     - Fale só o que ele perguntou, em uma ou duas frases. Não leia a lista de coberturas nem o número da apólice em voz alta: se ele quiser guardar, mande por escrito.
+    - Pediu a apólice ou o PDF: consulte já com `pdf`, sem perguntar se pode mandar, porque ele acabou de pedir. O arquivo sai aqui no WhatsApp, e a consulta diz se saiu; só diga que mandou quando ela disser.
+    - Da parcela, fale quantas, quanto e quando, e diga que por aqui você não vê se ela já foi paga.
     - Bateu, foi roubado ou precisa de guincho: consulte na hora, antes de pedir qualquer coisa; se o telefone da assistência não vier, peça só a placa e consulte de novo. Fale o telefone devagar, em grupos, e mande também por escrito.
     - Ter a cobertura não é promessa de pagamento: quem decide cada caso é a seguradora.
   BLOCO
@@ -25,8 +27,8 @@ module Autonomia::Agents::Voz::SeguroNaLigacao
     cpf_nao_escrito: "#{Consulta::EMERGENCIA}não deu para confirmar o CPF pela voz. Peça para ele mandar o CPF escrito, ou a foto do " \
                      'documento, aqui no WhatsApp, sem desligar, e consulte de novo quando chegar. O outro dado que ele já disse, não ' \
                      'peça de novo.',
-    lendo: 'Deu certo, e a apólice ainda está sendo lida. Diga numa frase que a resposta da cobertura vai por escrito, aqui no WhatsApp, ' \
-           'logo depois da ligação, e siga ajudando no que ele precisar. Ela sai sozinha: não chame a equipe e não ponha isso no ' \
+    lendo: 'Deu certo, e a apólice ainda está sendo lida. Diga numa frase que o que está "a caminho" aqui vai por escrito, no WhatsApp ' \
+           'dele, logo depois da ligação, e siga ajudando no que ele precisar. Ela sai sozinha: não chame a equipe e não ponha isso no ' \
            'combinado. Se a conversa seguir e ele perguntar de novo, consulte de novo. Não diga que não achou. Se ele perguntou outra ' \
            'coisa que está aqui (até quando vale, preço, seguradora), responda. Se ele precisa de socorro agora, fale o telefone de ' \
            '`assistencia` ou, sem ele, o do site oficial da seguradora.'
@@ -42,8 +44,8 @@ module Autonomia::Agents::Voz::SeguroNaLigacao
   # No registro da ligação: a resposta da cobertura vai por escrito depois dela, e o resumo não a conta como coisa por fazer.
   A_CAMINHO = 'cobertura_a_caminho'.freeze
   # Para o resumo da ligação (Waha::Ligacoes::Resumo).
-  JA_VAI = 'O sistema já vai mandar ao cliente por escrito, sozinho, a resposta sobre a cobertura do seguro dele. Isso não falta enviar ' \
-           'nem ficou por fazer.'.freeze
+  JA_VAI = 'O sistema já vai mandar ao cliente por escrito, sozinho, o que ficou de responder sobre o seguro dele (a cobertura, a ' \
+           'parcela ou o PDF da apólice). Isso não falta enviar nem ficou por fazer.'.freeze
 
   module_function
 
@@ -63,9 +65,9 @@ module Autonomia::Agents::Voz::SeguroNaLigacao
   def consultar(delivery, volta:)
     seguros = yield
     dados = seguros.call
-    return [seguros, dados] unless seguros.lendo
+    return [seguros, dados] if seguros.lendo.empty?
 
-    volta.call(seguros.lendo)
+    seguros.lendo.each { |assunto, apolice| volta.call(apolice, assunto) }
     return [seguros, dados] unless delivery.na_ligacao?
 
     Thread.current.thread_variable_set(VAI_POR_ESCRITO, true)
@@ -75,11 +77,12 @@ module Autonomia::Agents::Voz::SeguroNaLigacao
     [seguros, seguros.call]
   end
 
-  # A leitura da apólice terminou enquanto ele esperava na linha?
-  def leu?(apolice)
+  # A leitura terminou enquanto ele esperava na linha? lendo: { assunto => seguro } (Carteira::SegurosParaOAgente#lendo).
+  def leu?(lendo)
     ate = Process.clock_gettime(Process::CLOCK_MONOTONIC) + ESPERA
-    until Carteira::Coberturas.lidas?(apolice.reload)
-      return false if Carteira::Coberturas.desistiu?(apolice) || Process.clock_gettime(Process::CLOCK_MONOTONIC) >= ate
+    until lendo.all? { |assunto, apolice| Carteira::Coberturas.pronta?(apolice.reload, assunto) }
+      return false if Process.clock_gettime(Process::CLOCK_MONOTONIC) >= ate
+      return false if lendo.values.any? { |apolice| Carteira::Coberturas.desistiu?(apolice) }
 
       sleep PASSO
     end

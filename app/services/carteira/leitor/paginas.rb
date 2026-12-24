@@ -25,6 +25,7 @@
 # O texto das páginas é dado de cliente: não vai para log. O log leva só o número da página e a classe do erro.
 class Carteira::Leitor::Paginas
   include Carteira::Leitor::Reservado
+  include Carteira::Leitor::Paginas::DocumentosDeFora
 
   # `tokens`: os pedaços do texto, para a conferência de valor (Carteira::Leitor::Tokens).
   Pagina = Struct.new(:numero, :texto, keyword_init: true) do
@@ -79,6 +80,7 @@ class Carteira::Leitor::Paginas
     @maximo = maximo
     @seguintes = seguintes
     @textos = {}
+    @ocrs = {}
   end
 
   # As páginas escolhidas que têm texto (do próprio PDF ou do OCR), em ordem. Vazio: não há o que mandar ao modelo.
@@ -86,11 +88,21 @@ class Carteira::Leitor::Paginas
     @escolhidas ||= ler
   end
 
+  # A página foi escolhida e vista inteira? A que não tem nada escrito também conta; a que o OCR não conseguiu
+  # ler, ou em que achou só um pedaço de texto, não.
+  def lida?(numero)
+    lida = escolhidas.find { |pagina| pagina.numero == numero }
+    return lida.texto.length < MAXIMO_POR_PAGINA if lida
+
+    @indices.include?(numero - 1) && (em_branco?(numero - 1) || ocr(numero - 1)&.strip == '')
+  end
+
   private
 
   def ler
     abrir
-    indices.filter_map do |indice|
+    @indices = indices
+    @indices.filter_map do |indice|
       texto = texto_ou_ocr(indice)
       Pagina.new(numero: indice + 1, texto: texto.first(MAXIMO_POR_PAGINA)) unless sem_texto?(texto)
     end
@@ -191,15 +203,20 @@ class Carteira::Leitor::Paginas
     ocr(indice) || do_pdf
   end
 
+  # Uma vez por página.
+  def ocr(indice)
+    @ocrs.fetch(indice) { @ocrs[indice] = ler_no_ocr(indice) }
+  end
+
   # Falha de UMA página (o ImageMagick ou o tesseract a recusou, estourou o tempo, ou a máquina não tem o tesseract):
   # ela fica sem texto e as outras seguem.
-  def ocr(indice)
-    return unless cabe?(@paginas[indice])
+  def ler_no_ocr(indice)
+    return unless @ocr && cabe?(@paginas[indice])
 
     em_utf8(PROCESSADORES::Rasterizacao.pagina(@caminho, indice) { |png| PROCESSADORES::Ocr.ler(png) })
   rescue PROCESSADORES::Rasterizacao::Falhou, PROCESSADORES::Ocr::Falhou, PROCESSADORES::Ocr::Indisponivel => e
     Rails.logger.warn("[carteira][leitor] ocr_falhou pagina=#{indice + 1} #{e.class}")
-    @ocr_falhou = true
+    @ocr_falhou = true if @escolhidas.nil?
     nil
   end
 
