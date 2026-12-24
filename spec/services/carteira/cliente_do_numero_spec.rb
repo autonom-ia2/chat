@@ -87,6 +87,18 @@ RSpec.describe Carteira::ClienteDoNumero, :aggregate_failures do
     expect(described_class.new(account, outra.contact_inbox).confirmar(cpf: cpf, placa: 'ABC1D23')).to eq(:confirmado)
   end
 
+  # #4147
+  it 'na ligação, aceita o CPF que o cliente falou nela, com o outro dado certo' do
+    outra = create(:conversation, account: account, inbox: conversa.inbox)
+    ouvido = instance_double(Autonomia::Agents::Voz::OuvidoNaLigacao)
+    allow(ouvido).to receive(:falou?).with(cpf).and_return(false, true, true)
+    na_ligacao = described_class.new(account, outra.contact_inbox, ouvido: ouvido)
+
+    expect(na_ligacao.confirmar(cpf: cpf, placa: 'ABC1D23')).to eq(:cpf_nao_escrito)
+    expect(na_ligacao.confirmar(cpf: cpf, placa: 'XYZ9A87')).to eq(:nao_bateu)
+    expect(na_ligacao.confirmar(cpf: cpf, placa: 'ABC1D23')).to eq(:confirmado)
+  end
+
   it 'aceita o CPF da foto do documento, com o outro dado numa mensagem depois' do
     allow(Crm::Ai::Config).to receive(:media_enabled?).and_return(true)
     outra = create(:conversation, account: account, inbox: conversa.inbox)

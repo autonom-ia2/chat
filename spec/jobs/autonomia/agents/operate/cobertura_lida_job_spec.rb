@@ -296,6 +296,79 @@ RSpec.describe Autonomia::Agents::Operate::CoberturaLidaJob, :aggregate_failures
     expect(falas.size).to eq(1)
   end
 
+  describe 'a cobertura que a agente já tinha em mãos numa ligação' do
+    let(:call) do
+      create(:call, account: account, inbox: inbox, conversation: conversa, contact: conversa.contact, status: 'completed',
+                    meta: { Waha::Ligacoes::Ia::Ligacao::PONTE_FIM => true })
+    end
+
+    def falou_na_ligacao(texto)
+      call.merge_meta!(Waha::Ligacoes::Ia::Ligacao::FALAS => [{ 'lado' => 'agente', 'texto' => texto, 'comecou' => Time.current.to_f }])
+    end
+
+    before do
+      lida!
+      Autonomia::Agents::Tools::EventoDaCobertura.do_pedido(apolice).entregue!(conversa, "voz:#{call.id}:#{1.minute.ago.to_f}")
+    end
+
+    it 'a despedida não vale por resposta: ela vai por escrito, e o modelo lê o que foi dito' do
+      falou_na_ligacao('Até logo!')
+      rodar
+
+      expect(notas.sole).to include('foi lida', 'Até logo!')
+      expect(falas).to eq(['Cobre, sim: a franquia do para-brisa é R$ 350,00.'])
+    end
+
+    it 'a pessoa já ouviu a resposta: o agente cala, sem nova tentativa, sem a equipe e sem outra volta' do
+      falou_na_ligacao('Cobre, sim.')
+      a_ia_responde(Autonomia::Agents::Operate::Responder::SILENCE_TOKEN)
+
+      expect { 2.times { rodar } }.not_to have_enqueued_job(described_class)
+      expect(notas.size).to eq(1)
+      expect(falas).to be_empty
+      expect(conversa.reload.bot_handoff_waiting?).to be(false)
+    end
+
+    it 'o áudio que caiu enquanto ela respondia: a fala vai ao modelo como a que a pessoa não ouviu' do
+      falou_na_ligacao('Cobre, sim.')
+      evento = Autonomia::Agents::Tools::EventoDaCobertura.do_pedido(apolice)
+      ouvida = { 'lado' => 'agente', 'texto' => 'Cobre, sim.' }
+      expect(evento.falas_na_ligacao(conversa)).to eq([ouvida])
+
+      call.merge_meta!(Waha::Ligacoes::Ia::Ligacao::SEM_OUVIR_ATE => 1.minute.from_now.to_f)
+      expect(evento.falas_na_ligacao(conversa)).to eq([ouvida.merge('cortada' => true)])
+    end
+
+    it 'quem acabou de desligar: espera a ponte gravar o que ele não ouviu, por pouco tempo' do
+      falou_na_ligacao('Cobre, sim.')
+      call.merge_meta!(Waha::Ligacoes::Ia::Ligacao::PONTE_FIM => nil)
+
+      expect { rodar }.to have_enqueued_job(described_class).with(conversa.id, pedido, passo(ponte: 1))
+      expect(notas).to be_empty
+      rodar({ ponte: described_class::PASSADAS_DA_PONTE })
+      expect(falas.size).to eq(1)
+    end
+
+    it 'a apólice sem coberturas que a pessoa já soube na ligação: o agente não repete, e a equipe recebe a conversa' do
+      account.disable_features!('agente_so_informa')
+      apolice.update!(coberturas: { 'linhas' => [] })
+      falou_na_ligacao('A equipe te responde isso.')
+      a_ia_responde(Autonomia::Agents::Operate::Responder::SILENCE_TOKEN)
+
+      expect { rodar }.not_to have_enqueued_job(described_class)
+      expect(notas.sole).to include('Não deu para ler', 'A equipe te responde isso.')
+      expect(falas).to be_empty
+      expect(conversa.reload.bot_handoff_waiting?).to be(true)
+    end
+
+    it 'desligou antes de ouvir: calar continua sendo falha' do
+      a_ia_responde(Autonomia::Agents::Operate::Responder::SILENCE_TOKEN)
+
+      expect { rodar }.to have_enqueued_job(described_class).with(conversa.id, pedido, passo(tentativa: 1))
+      expect(notas.sole).not_to include('durante a ligação')
+    end
+  end
+
   it 'o turno do cliente que trouxe as coberturas e não falou não vale por resposta, nem com a fala de outro turno depois' do
     lida!
     Autonomia::Agents::Tools::EventoDaCobertura.do_pedido(apolice).entregue!(conversa, "mensagem:#{pergunta.id}")

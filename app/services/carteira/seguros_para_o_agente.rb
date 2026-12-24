@@ -75,14 +75,23 @@ class Carteira::SegurosParaOAgente
     @detalhado = detalhado
     pagamento = pagamento_do_detalhado
     @espaco = (ESPACO - [*@mostrados.map { |apolice| dados(apolice) }, pagamento].sum { |parte| parte.to_json.length }).clamp(0, COBERTURAS_MAXIMO)
-    seguros = @mostrados.each.with_index(1).map do |apolice, posicao|
-      { seguro: posicao, **dados(apolice), pagamento: (pagamento if apolice == @detalhado), coberturas: coberturas(apolice) }.compact
-    end
+    seguros = um_a_um(pagamento)
+    pdf if @perguntou.include?(PDF)
     { seguros: seguros, ha_mais: (true if atuais.size > MAXIMO) }.compact
   end
 
   # Depois do `call`. -> o seguro cujo PDF pode sair agora, ou o que o agente diz a quem o pediu.
-  def pdf
+  def pdf = @pdf ||= que_pode_sair
+
+  private
+
+  def um_a_um(pagamento)
+    @mostrados.each.with_index(1).map do |apolice, posicao|
+      { seguro: posicao, **dados(apolice), pagamento: (pagamento if apolice == @detalhado), coberturas: coberturas(apolice) }.compact
+    end
+  end
+
+  def que_pode_sair
     apolice = do_pdf
     return PDF_DE_QUAL if apolice.nil?
     return PDF_COM_A_EQUIPE unless apolice.pdf.attached?
@@ -90,8 +99,6 @@ class Carteira::SegurosParaOAgente
 
     leitura(apolice, PDF) == :lendo ? PDF_LENDO : PDF_COM_A_EQUIPE
   end
-
-  private
 
   def sem_as_trocadas
     apolices = @apolices.where(fim_vigencia: self.class.desde(@account)..).to_a

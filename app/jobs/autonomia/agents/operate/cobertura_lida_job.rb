@@ -18,8 +18,10 @@ class Autonomia::Agents::Operate::CoberturaLidaJob < ApplicationJob
   PASSADAS_DO_TURNO = 40
   # 15 minutos: a ligação que dura mais que isso não segura a resposta para sempre.
   PASSADAS_NA_LIGACAO = 60
+  # 1 minuto: quem desligou no meio da resposta, até a ponte gravar o que ele não ouviu (#4147).
+  PASSADAS_DA_PONTE = 4
   TENTATIVAS = 2
-  COMECO = { 'passada' => 0, 'tentativa' => 0, 'ligacao' => 0 }.freeze
+  COMECO = { 'passada' => 0, 'tentativa' => 0, 'ligacao' => 0, 'ponte' => 0 }.freeze
 
   # pedido: 'agente', 'apolice', 'pedida_em' (o instante do pedido de leitura, em segundos), 'mensagem' (a pergunta do cliente) e
   # 'assunto' (Carteira::Coberturas::ASSUNTOS; sem ele, a cobertura). 'de_novo': o PDF que ele diz que não chegou.
@@ -28,7 +30,7 @@ class Autonomia::Agents::Operate::CoberturaLidaJob < ApplicationJob
     return if @conversa.nil?
 
     @pedido = pedido
-    @passo = passo
+    @passo = COMECO.merge(passo)
     @apolice = Carteira::Apolice.find_by(id: pedido['apolice'], account_id: @conversa.account_id)
     @evento = evento
     motivo = @evento.motivo_para_calar(@conversa)
@@ -60,11 +62,18 @@ class Autonomia::Agents::Operate::CoberturaLidaJob < ApplicationJob
   end
 
   # -> o contador que anda, ou nil quando dá para falar.
-  def o_que_esperar
-    return 'ligacao' if @passo['ligacao'] < PASSADAS_NA_LIGACAO && Autonomia::Agents::Voz::NaLigacao.segura?(@conversa)
+  def o_que_esperar = pela_ligacao || pela_leitura
+
+  def pela_leitura
     return 'passada' if @passo['passada'] < PASSADAS && lendo?
 
     'passada' if @passo['passada'] < PASSADAS_DO_TURNO && turno_do_cliente_em_curso?
+  end
+
+  def pela_ligacao
+    return 'ligacao' if @passo['ligacao'] < PASSADAS_NA_LIGACAO && Autonomia::Agents::Voz::NaLigacao.segura?(@conversa)
+
+    'ponte' if @passo['ponte'] < PASSADAS_DA_PONTE && @evento.ligacao_por_fechar?(@conversa)
   end
 
   def turno_do_cliente_em_curso?
@@ -77,8 +86,12 @@ class Autonomia::Agents::Operate::CoberturaLidaJob < ApplicationJob
     return sem_a_ferramenta(vinculo) unless consulta_os_seguros?(vinculo)
 
     resultado = Operate::ResponderAoEventoDaCobertura.new(conversation: @conversa, agent_inbox: vinculo, evento: @evento).perform
-    return anotar('falou') if resultado.status == :replied
-    return deixar_nota if resultado.error == 'nao_elegivel' && !mudou_de_agente?(vinculo)
+    resultado.status == :replied ? anotar('falou') : nao_falou(vinculo, resultado.error)
+  end
+
+  def nao_falou(vinculo, motivo)
+    return deixar_nota if motivo == 'nao_elegivel' && !mudou_de_agente?(vinculo)
+    return chamar_a_equipe(vinculo) if motivo == Operate::ResponderAoEventoDaCobertura::JA_AVISADA
     # O silêncio aqui também é falha: o agente prometeu a resposta.
     return de_novo('tentativa') if @passo['tentativa'] + 1 < TENTATIVAS
 

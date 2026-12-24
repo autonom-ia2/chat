@@ -14,7 +14,7 @@
 # SEM contexto (Testar, Copiloto, playground) a ferramenta continua no catálogo e devolve erro
 # nomeado. Sumir do catálogo faria o Testar mentir sobre o agente de produção.
 class Autonomia::Agents::Tools::Delivery
-  attr_reader :conversation, :agent_inbox, :origin_message_id, :runs, :evento, :execucao_do_evento, :passagem, :ligacao
+  attr_reader :conversation, :agent_inbox, :origin_message_id, :runs, :evento, :execucao_do_evento, :passagem, :ligacao, :ouvido
 
   # `origin_message_id` é a mensagem do cliente que abriu o turno. Ela entra na execução no momento
   # da criação (e não na promoção) porque é a chave que distingue um PEDIDO NOVO de um RETRY do
@@ -58,9 +58,11 @@ class Autonomia::Agents::Tools::Delivery
   # #3642 A1: as ferramentas de uma ligação de voz (Voz::Ferramentas). A consulta HTTP roda na hora, sem ir para segundo
   # plano (`ConsultaNoTurno.aplica?`): quem espera por ela, fala enquanto espera e entrega o resultado tardio é a Ponte.
   # `ligacao`: o registro da ligação (Call), onde a memória sob demanda deixa o rastro (#3824). nil fora dela.
-  def na_ligacao!(ligacao = nil)
+  # `ouvido`: o que o cliente falou nela (Voz::OuvidoNaLigacao, #4147). nil fora dela.
+  def na_ligacao!(ligacao = nil, ouvido: nil)
     @na_ligacao = true
     @ligacao = ligacao
+    @ouvido = ouvido
   end
 
   def na_ligacao?
@@ -81,6 +83,12 @@ class Autonomia::Agents::Tools::Delivery
                else
                  "entrega:#{SecureRandom.uuid}"
                end
+  end
+
+  # Quem dá a resposta da cobertura (EventoDaCobertura#entregue!): na ligação não há mensagem para conferir, e vale o que a agente falar
+  # a partir de agora (#4147).
+  def quem_respondeu
+    na_ligacao? ? [Autonomia::Agents::Tools::EventoDaCobertura::NA_LIGACAO, ligacao&.id, Time.current.to_f.round(3)].join(':') : turno
   end
 
   # Quantas vezes ESTE turno já fez a mesma chamada COM SUCESSO (`pedido`: o resumo da ferramenta com os mesmos
