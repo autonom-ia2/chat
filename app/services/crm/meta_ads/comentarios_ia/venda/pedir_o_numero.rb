@@ -39,10 +39,9 @@ class Crm::MetaAds::ComentariosIa::Venda::PedirONumero < Autonomia::Agents::Oper
   def query = SEM_FALA
   def contexto_do_turno_com_passagem = [super, @evento.nota_do_sistema].compact.join("\n\n")
 
-  # A busca na base procura o que ela escreveu por último; sem texto (um áudio), o que se vende ali. Nunca a frase do sistema.
-  def pergunta_da_busca(_question)
-    @conversation.messages.incoming.where.not(content: [nil, '']).reorder(:id).last&.content || @retomada.sale.care.sells_text
-  end
+  # A busca na base procura o que se vende ali, sem a reescrita: não há mensagem nova para entender.
+  def pergunta_da_busca(_question) = @retomada.sale.care.sells_text
+  def historico_da_busca(_turns) = []
 
   def parada_na_hora_de_postar
     super || (silencio('fora_da_hora') unless @retomada.ainda_cabe?)

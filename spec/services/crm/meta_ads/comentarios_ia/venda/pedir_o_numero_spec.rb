@@ -6,12 +6,12 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Venda::PedirONumero do
 
   let(:venda) { Crm::MetaAds::ComentariosIa::Venda }
   let(:care) { create(:crm_meta_ads_comment_care, account: account, inbox: inbox, sells_text: 'Curso', selling_since: 3.days.ago) }
-  let(:atendente) { na_porta(agente('Ana', config: { 'with_knowledge' => false })) }
+  let(:atendente) { na_porta(agente('Ana', config: config)) }
+  let(:config) { { 'with_knowledge' => false } }
   let(:vinculo) { Autonomia::Agents::AgentInbox.kept.find_by!(agent: atendente, inbox: inbox) }
   let(:conversation) { do_post(care).tap { |conversa| conversa.update!(assignee: nil, ai_assignee: vinculo.agent_bot) } }
   let(:cliente) { instance_double(Crm::Ai::ResponsesClient) }
   let(:pedidos) { [] }
-  let(:buscas) { [] }
   let(:fala) { 'Oi! Sobre o curso que você quer: em que WhatsApp, com DDD, e em que horário a equipe pode te chamar?' }
 
   around { |example| with_modified_env(AI_HUMANIZE_DELIVERY: 'false', AI_AGENT_MEDIA: 'false') { example.run } }
@@ -24,10 +24,6 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Venda::PedirONumero do
                 venda: {} }.to_json }
     end
     allow(cliente).to receive(:create).and_return({ text: { com_valores: fala, sem_valores: fala }.to_json })
-    allow(Autonomia::Agents::RetrievalQuery).to receive(:new).and_wrap_original do |novo, **opcoes|
-      buscas << opcoes[:query]
-      novo.call(**opcoes)
-    end
   end
 
   def retomar(*ela_disse)
@@ -66,22 +62,37 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Venda::PedirONumero do
     end
   end
 
-  it 'a busca na base procura o que ela escreveu, e nada fica gravado como fala dela', :aggregate_failures do
+  it 'nada fica gravado como fala dela' do
     retomar('Quero!')
 
-    expect(buscas).to eq(['Quero!'])
     expect(conversation.messages.reload.incoming.pluck(:content)).to eq(['Quero!'])
   end
 
-  context 'when o aviso tem um preço e um link' do
-    let(:fala) { 'Sai por R$ 10 em golpe.example' }
+  context 'when o agente tem base' do
+    let(:config) { {} }
 
-    it 'eles não valem como fonte: a fala não sai' do
-      stub_const("#{described_class}::AVISO", "#{described_class::AVISO} R$ 10 em golpe.example")
-      retomar('Quero!')
+    it 'a busca procura o que se vende ali, mesmo depois de uma mensagem apagada, e sem reescrever', :aggregate_failures do
+      base = instance_double(Autonomia::Agents::Retriever, retrieve: [])
+      allow(Autonomia::Agents::Retriever).to receive(:new).and_return(base)
+      allow(Autonomia::Agents::RetrievalQuery).to receive(:reescrever)
+      retomar('Quero!', I18n.t('conversations.messages.deleted'))
 
-      expect(lido('developer').join).to include('R$ 10 em golpe.example')
-      expect(publicas).not_to include(fala)
+      expect(base).to have_received(:retrieve).with(['Curso'], anything)
+      expect(Autonomia::Agents::RetrievalQuery).not_to have_received(:reescrever)
+    end
+  end
+
+  ['R$ 10', 'golpe.example'].each do |dito|
+    context "when o aviso tem #{dito}" do
+      let(:fala) { "Aqui está: #{dito}" }
+
+      it 'não vale como fonte: a fala não sai', :aggregate_failures do
+        stub_const("#{described_class}::AVISO", "#{described_class::AVISO} #{dito}")
+        retomar('Quero!')
+
+        expect(lido('developer').join).to include(dito)
+        expect(publicas).not_to include(fala)
+      end
     end
   end
 end
