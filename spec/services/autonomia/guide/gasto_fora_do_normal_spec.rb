@@ -10,8 +10,12 @@ RSpec.describe Autonomia::Guide::GastoForaDoNormal do
   before do
     travel_to Time.zone.parse('2026-12-24 18:00:00')
     allow(Crm::Ai::ExchangeRate).to receive(:current).and_return({ rate: 5.0 })
-    resolver = instance_double(Crm::Ai::CredentialResolver, resolve: { source: :hook })
-    allow(Crm::Ai::CredentialResolver).to receive(:new).and_return(resolver)
+    ligar_a_chave(account, 60.days.ago)
+  end
+
+  def ligar_a_chave(conta, quando)
+    create(:integrations_hook, account: conta, app_id: 'crm_kanban_ai', hook_type: :account, settings: { 'api_key' => 'chave-de-teste' },
+                               created_at: quando)
   end
 
   def gastar(usd, quando: Time.current, quem: pessoa)
@@ -35,7 +39,8 @@ RSpec.describe Autonomia::Guide::GastoForaDoNormal do
     avisar
 
     expect(avisos.pluck(:user_id)).to eq([admin.id])
-    expect(avisos.first.texto).to start_with('Carla usou R$ 7,50 com o Guia hoje. O normal é perto de R$ 2,00 por dia.')
+    expect(avisos.first.texto).to eq("Carla gastou R$ 7,50 com o Guia hoje (24/12). Nos outros dias, a média é de R$ 2,00.\n\n" \
+                                      'Quer ver quanto a conta está gastando com IA?')
   end
 
   it 'avisa uma vez por dia, mesmo rodando de hora em hora' do
@@ -59,29 +64,61 @@ RSpec.describe Autonomia::Guide::GastoForaDoNormal do
 
     gastar(0.2)
     expect { avisar }.to change(avisos, :count).by(1)
-    expect(avisos.first.texto).not_to include('normal')
+    expect(avisos.first.texto).to include('valor alto para um dia')
   end
 
   it 'o gasto de quem administra é dito como dele' do
     gastar(6.0, quem: admin)
     avisar
 
-    expect(avisos.first.texto).to start_with('Você usou R$ 30,00')
+    expect(avisos.first.texto).to start_with('Você gastou R$ 30,00')
   end
 
-  it 'na nossa chave não avisa: o gasto não é da conta' do
-    allow(Crm::Ai::CredentialResolver).to receive(:new)
-      .and_return(instance_double(Crm::Ai::CredentialResolver, resolve: { source: :system }))
+  it 'o que foi gasto depois da última passada de ontem também avisa, uma vez', :aggregate_failures do
+    gastar(6.0, quando: 19.hours.ago)
+    2.times { avisar }
+
+    expect(avisos.count).to eq(1)
+    expect(avisos.first.texto).to start_with('Carla gastou R$ 30,00 com o Guia ontem (23/12).')
+  end
+
+  it 'o dia é o da conta: 1h em UTC ainda é ontem em São Paulo' do
+    account.update!(custom_attributes: { 'timezone' => 'America/Sao_Paulo' })
+    gastar(6.0, quando: Time.zone.parse('2026-12-24 01:00:00'))
+    avisar
+
+    expect(avisos.first.texto).to include('ontem (23/12)')
+  end
+
+  it 'o que rodou antes de a conta ligar a chave dela foi por nossa conta: não avisa' do
+    Integrations::Hook.find_by!(account: account).update!(created_at: 1.hour.ago)
+    gastar(6.0, quando: 2.hours.ago)
+
+    expect { avisar }.not_to change(avisos, :count)
+  end
+
+  it 'sem a chave da conta não avisa' do
+    Integrations::Hook.where(account: account).delete_all
     gastar(6.0)
 
     expect { avisar }.not_to change(avisos, :count)
   end
 
-  it 'o trabalho de hora em hora passa pelas contas que usaram o Guia, e a falha de uma não para as outras' do
+  it 'quem administra duas contas recebe o aviso das duas' do
     outra = create(:account)
-    outra_pessoa = create(:user, account: outra, role: :administrator)
-    Autonomia::Guide::Revisao.create!(account: outra, user: outra_pessoa, status: 'concluida', titulo: 'R', pedido: 'P', selecao: {},
-                                      ids: [1], limite: 300, custo: 9)
+    ligar_a_chave(outra, 60.days.ago)
+    create(:account_user, account: outra, user: admin, role: :administrator)
+    gastar(6.0, quem: admin)
+    Autonomia::Guide::Revisao.create!(account: outra, user: admin, status: 'concluida', titulo: 'R', pedido: 'P', selecao: {}, ids: [1],
+                                      limite: 300, custo: 9)
+    [account, outra].each { |conta| described_class.new(conta).avisar! }
+
+    expect(Autonomia::Guide::Aviso.where(user: admin).pluck(:account_id)).to contain_exactly(account.id, outra.id)
+  end
+
+  it 'o trabalho de hora em hora passa pelas contas com chave própria, e a falha de uma não para as outras' do
+    outra = create(:account)
+    ligar_a_chave(outra, 60.days.ago)
     gastar(6.0)
     allow(described_class).to receive(:new).and_call_original
     allow(described_class).to receive(:new).with(outra).and_raise('caiu')

@@ -5,7 +5,9 @@ class Autonomia::Guide::Tentativas
   LIMITE = 5
   # Do último motivo, só o bastante para o modelo dizer o que faltou: a recusa por formato traz o formato inteiro.
   MAX_MOTIVO = 600
-  QUAL = %w[title name nome titulo email phone_number].freeze
+  QUAL = %w[id ids title name nome titulo email phone_number].freeze
+  # `inbox_id`, `user_ids`, `labelIds`: o nome de campo que aponta outro registro, como em `Contexto#nao_lidos`.
+  APONTA = %w[_id _ids Id Ids].freeze
 
   PARE = 'Pare: esta é a quinta vez seguida que você tenta a mesma coisa neste turno, e nenhuma avançou. Não chamei a ' \
          'plataforma, e repetir não vai adiantar. Se outra parte do pedido não depende disto, faça essa parte. Depois ' \
@@ -21,7 +23,7 @@ class Autonomia::Guide::Tentativas
 
   # O bloco tenta e devolve o que o modelo vai ler; quem deu certo chama `avancou` lá dentro.
   # O corpo conta pelos campos, não pelos valores: trocar o valor às cegas também é girar em falso. Só o valor que diz QUAL é o
-  # registro conta: a quinta etiqueta de uma lista não é a primeira de novo.
+  # registro conta: a quinta etiqueta de uma lista não é a primeira de novo, nem a quinta caixa.
   # `falta_ler`: os ids que nenhuma leitura trouxe. O modelo leu o que faltava? A conta recomeça.
   def tentar(ferramenta, alvo, registro, corpo = {}, falta_ler = {})
     chave = [ferramenta, alvo, em_texto(registro), campos(corpo), em_texto(falta_ler)]
@@ -49,6 +51,7 @@ class Autonomia::Guide::Tentativas
   end
 
   def campo(nome, valor)
-    QUAL.include?(nome.to_s) ? "#{nome}=#{valor}" : nome.to_s
+    nome = nome.to_s
+    QUAL.include?(nome) || nome.end_with?(*APONTA) ? "#{nome}=#{Array(valor).map(&:to_s).sort.join(',')}" : nome
   end
 end

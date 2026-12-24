@@ -46,6 +46,16 @@ RSpec.describe Autonomia::Guide::Tentativas do
     expect([*nomes, 'nova'].map { |nome| criar_etiqueta(nome) }.last).to start_with('Feito.')
   end
 
+  it 'o registro apontado no corpo conta: a quinta caixa não é a primeira de novo', :aggregate_failures do
+    tentativas = described_class.new
+    por_na_caixa = lambda do |caixa, pessoas|
+      tentativas.tentar('executar_acao', 'POST inbox_members', {}, { inbox_id: caixa, user_ids: pessoas }) { 'Não foi feito' }
+    end
+
+    expect((1..6).map { |caixa| por_na_caixa.call(caixa, [7]) }).to all(eq('Não foi feito'))
+    expect([[8, 9], [9, 8], [8, 9], %w[9 8], [8, 9]].map { |pessoas| por_na_caixa.call(1, pessoas) }.last).to start_with('Pare:')
+  end
+
   it 'outro registro ou outros campos é outra tentativa' do
     respostas = Array.new(6) do |numero|
       chamar(:GuiaExecucao, 'acao' => 'PATCH labels/:id', 'descricao' => 'Mudar.', 'caminho_json' => { id: numero + 900 }.to_json,

@@ -129,8 +129,12 @@ pt_BR:
           other: 'Desliguei as vigias %{nomes}: não consegui abrir com o seu acesso o que elas acompanhavam, e quem criou não é mais administrador.'
         gasto:
           voce: 'Você'
-          fora_do_normal: '%{quem} usou %{gasto} com o Guia hoje. O normal é perto de %{normal} por dia. Quer ver o gasto na Gestão de IA?'
-          dia_alto: '%{quem} usou %{gasto} com o Guia hoje, um valor alto para um dia. Quer ver o gasto na Gestão de IA?'
+          formato_do_dia: '%d/%m'
+          hoje: 'hoje (%{data})'
+          ontem: 'ontem (%{data})'
+          fora_do_normal: '%{quem} gastou %{gasto} com o Guia %{quando}. Nos outros dias, a média é de %{normal}.'
+          dia_alto: '%{quem} gastou %{gasto} com o Guia %{quando}. É um valor alto para um dia.'
+          pergunta: 'Quer ver quanto a conta está gastando com IA?'
         canal_caiu: 'O %{canal} desconectou a caixa "%{caixa}". Até reconectar, as mensagens dela podem não chegar nem sair. Abra a caixa e entre de novo com a mesma conta. Quer que eu mostre como?'
         whatsapp_api_caiu:
           respostas: 'Na caixa "%{caixa}", responder depois de 24 horas voltou a pedir modelo aprovado, porque o celular dela desconectou. O resto funciona. Para voltar, gere um novo QR Code na tela da caixa e leia com esse celular. Quer que eu mostre como?'

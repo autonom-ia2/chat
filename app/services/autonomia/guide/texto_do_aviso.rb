@@ -72,10 +72,14 @@ class Autonomia::Guide::TextoDoAviso
     I18n.with_locale(@locale) { t(chave, count: dias, data: I18n.l(vence_em, format: t('formato_da_data'))) }
   end
 
-  # `nome`: nil quando o gasto é de quem lê. Em reais, como na tela da Gestão de IA; sem a cotação, em dólar.
-  def gasto_fora_do_normal(nome, gasto, normal)
+  # `nome`: nil quando o gasto é de quem lê. Em reais, como na tela da Gestão de IA; sem a cotação, em dólar. A pergunta fica em
+  # outro parágrafo: o resumo do dia seguinte copia só o primeiro.
+  def gasto_fora_do_normal(nome, quando, dia, gasto:, normal:)
     I18n.with_locale(@locale) do
-      t("gasto.#{normal ? 'fora_do_normal' : 'dia_alto'}", quem: nome || t('gasto.voce'), gasto: dinheiro(gasto), normal: dinheiro(normal.to_f))
+      quando = t("gasto.#{quando}", data: I18n.l(dia, format: t('gasto.formato_do_dia')))
+      fato = t("gasto.#{normal ? 'fora_do_normal' : 'dia_alto'}", quem: nome || t('gasto.voce'), quando: quando, gasto: dinheiro(gasto),
+                                                                  normal: dinheiro(normal.to_f))
+      [fato, t('gasto.pergunta')].join("\n\n")
     end
   end
 
