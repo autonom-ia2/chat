@@ -15,6 +15,12 @@ import { avisarContaMudou } from './contaMudou';
 // o clique não aconteceu.
 const ESTADOS_PARADOS = ['aguardando', 'cancelada'];
 
+// #4085 — a próxima ação aparece com os botões no lugar dos da anterior. O segundo
+// toque de um toque duplo cairia nela, e ela não tem desfazer.
+const TOQUE_DUPLO_MS = 600;
+const acabouDeChegar = ({ chegouEm }) =>
+  Boolean(chegouEm) && Date.now() - chegouEm < TOQUE_DUPLO_MS;
+
 const podeConfirmar = estado => ESTADOS_PARADOS.includes(estado);
 const mostraBotoes = estado => podeConfirmar(estado) || estado === 'executando';
 
@@ -186,11 +192,14 @@ export function useAcaoDoGuia({ aoConfirmar }) {
   // o segundo clique de um duplo-clique já encontra 'executando' e volta sem
   // disparar um segundo POST. Antes, dois cliques criavam dois registros.
   const confirmarAcao = item =>
-    podeConfirmar(item.acaoEstado) ? levarAteOFim(item) : undefined;
+    podeConfirmar(item.acaoEstado) && !acabouDeChegar(item)
+      ? levarAteOFim(item)
+      : undefined;
 
   // O "Não". O servidor guarda, para a conversa reaberta não perguntar de novo; se
   // ele não souber, a pessoa só revê o cartão.
   const recusarAcao = item => {
+    if (acabouDeChegar(item)) return;
     store.marcarAcao(item.id, 'cancelada');
     if (item.pedidoId)
       AutonomiaGuideAPI.recusarAcao(item.pedidoId).catch(() => {});

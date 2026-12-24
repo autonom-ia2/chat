@@ -735,7 +735,15 @@ describe('AutonomiaGuideContainer', () => {
       expect(cartoes()[1].text()).toContain('Vou apagar a etiqueta antiga.');
       expect(wrapper.find('[data-sem-texto]').exists()).toBe(false);
 
+      // O segundo toque de um toque duplo cai na próxima, e não vale.
       await tocar('AUTONOMIA_GUIDE.ACTION.CONFIRM');
+      await tocar('AUTONOMIA_GUIDE.ACTION.CANCEL');
+      expect(AutonomiaGuideAPI.executarAcao).not.toHaveBeenCalled();
+      expect(AutonomiaGuideAPI.recusarAcao).toHaveBeenCalledOnce();
+
+      const relogio = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 1000);
+      await tocar('AUTONOMIA_GUIDE.ACTION.CONFIRM');
+      relogio.mockRestore();
 
       expect(AutonomiaGuideAPI.executarAcao).toHaveBeenCalledOnce();
       expect(AutonomiaGuideAPI.executarAcao).toHaveBeenCalledWith({

@@ -510,12 +510,13 @@ const mostrarProxima = registro => {
   const [{ pedido_id: pedidoId, ...acao }, ...proximas] = fila.proximas;
   // Uma vez só: o "Sim" depois do "Não" não traz a mesma de novo.
   registro.acao = { ...registro.acao, fila: { ...fila, proximas: [] } };
-  addAssistantMessage({
+  const proxima = addAssistantMessage({
     content: '',
     acao: { ...acao, fila: { ...acao.fila, proximas } },
     pedidoId,
     depoisDe: registro.id,
   });
+  proxima.chegouEm = Date.now();
 };
 
 // Devolve `false` quando o registro não existe mais — troca de conta ou "Nova
