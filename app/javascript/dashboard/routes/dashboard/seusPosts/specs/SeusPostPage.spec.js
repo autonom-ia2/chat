@@ -464,18 +464,15 @@ describe('Seus posts: o post (#2305)', () => {
     ).toBe('login');
   });
 
-  it('trocou de post enquanto o motivo era lido: a recusa não cai no post novo (#4093)', async () => {
+  it('trocou de post antes de a Meta recusar: a recusa não cai no post novo (#4093)', async () => {
     responder();
-    SeusPostsAPI.reply.mockRejectedValue({
-      response: { status: 422, data: { error: 'needs_permission' } },
-    });
-    const wrapper = await montar();
-    let soltar;
-    SeusPostsAPI.getPost.mockReturnValueOnce(
-      new Promise((_, recusar) => {
-        soltar = recusar;
+    let recusar;
+    SeusPostsAPI.reply.mockReturnValueOnce(
+      new Promise((_, reject) => {
+        recusar = reject;
       })
     );
+    const wrapper = await montar();
     await wrapper
       .find('[data-seus-posts-comentario="1"] [data-seus-posts-acao]')
       .trigger('click');
@@ -489,7 +486,9 @@ describe('Seus posts: o post (#2305)', () => {
 
     route.params = { ...route.params, postId: '17900000000000002' };
     await flushPromises();
-    soltar(new Error('rede'));
+    recusar({
+      response: { status: 422, data: { error: 'needs_permission' } },
+    });
     await flushPromises();
     route.params = { ...route.params, postId: '17900000000000001' };
 
