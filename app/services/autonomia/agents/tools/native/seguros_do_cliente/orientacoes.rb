@@ -40,23 +40,24 @@ module Autonomia::Agents::Tools::Native::SegurosDoCliente::Orientacoes
            'que está olhando a apólice dele e já responde por aqui. Não diga que não achou nem que não conseguiu confirmar. Se ele ' \
            'perguntou outra coisa que está aqui (até quando vale, preço, seguradora, `pdf`), responda. Se ele precisa de socorro agora, ' \
            'passe o telefone de `assistencia` ou, sem ele, o do site oficial da seguradora.',
-    seguros: 'Estes são os seguros do cliente. Responda só o que ele perguntou, com estes dados e em palavras simples, dizendo de qual ' \
-             'carro ou bem é o seguro. Se ele falou de um carro ou bem que não está aqui, diga qual você achou e pergunte, uma vez só, ' \
+    seguros: 'Responda só o que ele perguntou, com estes dados e em palavras simples, dizendo de qual carro ou bem é o seguro. ' \
+             'Se ele falou de um carro ou bem que não está aqui, diga qual você achou e pergunte, uma vez só, ' \
              'se é desse que ele fala: se for, responda; se for outro, não peça mais dados e passe para a equipe. Placa que não bate ' \
-             'costuma ser engano: se foi só ela, há um carro só aqui e ele seguir sem dizer que é outro, responda por esse carro, dizendo ' \
-             'qual é, sem voltar na placa nem chamar a equipe por causa dela. Com mais de um carro e sem saber de qual ele fala, ' \
+             'costuma ser engano: se foi só ela, há um carro só aqui e ele seguir sem dizer que é outro, responda por esse carro, ' \
+             'sem voltar na placa nem chamar a equipe. Com mais de um carro e sem saber de qual ele fala, ' \
              'pergunte. Com `ha_mais`, ele tem outros seguros que não aparecem aqui: aí a placa que não bate vai para a equipe. ' \
              'Batida, roubo ou guincho agora: ajude e passe nesta resposta o telefone da assistência, o de `assistencia` (é o do carro da ' \
              'placa que ele mandou) ou o de `coberturas`, sem procurar mais nada antes. Não veio nenhum: procure o telefone com ' \
              '`procurar` e, sem achar, use o do seu material ou o do site oficial da seguradora. Só chame a equipe se não achar (não ' \
-             'invente) ou se ele pedir. Alguém se machucou: SAMU, 192, sem link nenhum. ' \
+             'invente) ou se ele pedir. Alguém se machucou: SAMU, 192. ' \
              'Cobertura e franquia: responda pelo que está em `coberturas`, com o limite e a franquia quando houver, e também a pergunta ' \
              'que você disse que já respondia. O que a lista não responde (peça ou serviço fora dela, situação, regra ou prazo, como ' \
              'enchente ou quem pode dirigir), ou só traz com um nome geral, como "Vidros", pode estar no texto: antes de responder, ' \
              'consulte de novo com `procurar` e responda pelo que vier em `procura`. O que é "regra geral" só vale para quem tem aquela ' \
-             'cobertura: diga assim. Só diga que não aparece na apólice dele quando `procura` disser isso; aí é a resposta, e não chame ' \
-             'a equipe. Para consultar de novo, mande o número do `seguro` de que ele fala; se não souber, pergunte. Ter a cobertura não ' \
-             'é promessa de pagamento: quem decide é a seguradora. ' \
+             'cobertura: diga assim. Só diga que não aparece na apólice dele quando `procura` disser isso; aí não chame a equipe. ' \
+             'Para consultar de novo, mande o número do `seguro` de que ele fala; se não souber, pergunte. ' \
+             'Já aconteceu com ele: passe também o telefone para acionar que vier aqui. Não prometa pagamento. Que a seguradora avalia, ' \
+             'diga uma vez, e só se ele perguntar se vão pagar ou se a apólice deixar dúvida no caso dele. ' \
              'Parcela: responda por `pagamento` (`proxima` é a que vem) e diga que por aqui você não vê se ela já foi paga. Falta a data ' \
              'ou o valor: `procurar`; se `procura` disser que não está escrito, diga quantas são, quanto é cada uma e que a data não ' \
              'aparece na apólice. Não calcule nem invente. Boleto, atraso ou mudar o pagamento: diga o que há na apólice e chame a equipe. ' \

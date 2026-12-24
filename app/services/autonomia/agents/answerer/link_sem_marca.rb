@@ -17,23 +17,24 @@ module Autonomia::Agents::Answerer::LinkSemMarca
   module_function
 
   # `sem_citacao`: a citação da busca `([site](url))` some inteira, com o espaço antes, em vez de virar o endereço.
+  # Com `:da_busca` (#4184), só a que tem a marca da busca: o link da apólice, da base ou da instrução fica.
   # `clicavel` (#4083): quem lê é a tela do Guia, que mostra o link com o nome dele. Sai só a marca; o markdown fica.
   def limpar(texto, sem_citacao: false, clicavel: false)
     return texto unless texto.is_a?(String) && texto.include?('http')
     return sem_marcas(texto) if clicavel
 
-    base = sem_citacao ? sem_citacoes(texto) : texto
+    base = sem_citacao ? sem_citacoes(texto, so_da_busca: sem_citacao == :da_busca) : texto
     sem_parenteses(sem_marcas(sem_markdown(base)))
   end
 
   def sem_marcas(texto) = texto.gsub(Autonomia::Agents::Operate::ReplyChunker::URL_REGEX) { |achado| limpar_url(achado) }
 
-  def sem_citacoes(texto)
+  def sem_citacoes(texto, so_da_busca: false)
     saida = texto.dup
     desde = 0
     while (meio = saida.index('](http', desde))
       abre, fecha = link_em(saida, meio)
-      if citacao?(saida, abre, fecha)
+      if citacao?(saida, abre, fecha) && (!so_da_busca || da_busca?(saida[(meio + 2)...fecha]))
         inicio = abre - 1
         inicio -= 1 while inicio.positive? && saida[inicio - 1] == ' '
         troca = troca_da_citacao(saida, inicio, fecha, saida[(meio + 2)...fecha])
@@ -140,6 +141,12 @@ module Autonomia::Agents::Answerer::LinkSemMarca
 
     uri.query = restante.empty? ? nil : restante.join('&')
     uri.to_s
+  end
+
+  def da_busca?(url)
+    sem_a_marca(url) != url
+  rescue URI::InvalidURIError
+    false
   end
 
   def marca?(par)

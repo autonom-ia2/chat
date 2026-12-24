@@ -53,6 +53,18 @@ RSpec.describe Autonomia::Agents::Answerer::LinkSemMarca do
     expect(described_class.limpar('Nota [b](https://b.com/y?utm_source=openai) fim', sem_citacao: true)).to eq('Nota https://b.com/y fim')
   end
 
+  # #4184: na resposta sobre o seguro sai só o que a busca na internet trouxe.
+  it 'com `:da_busca`, some a citação da busca e fica o link da apólice, da base ou da instrução', :aggregate_failures do
+    socorro = "Ligue agora para o SAMU no 192. ([gov.br](https://www.gov.br/samu-192/?utm_source=openai))\n\nO seguro cobre terceiros."
+    vistoria = 'Agende a vistoria ([seguradora](https://seguradora.exemplo/vistoria)). Leve o documento.'
+
+    expect(described_class.limpar(socorro, sem_citacao: :da_busca)).to eq("Ligue agora para o SAMU no 192.\n\nO seguro cobre terceiros.")
+    expect(described_class.limpar('Ligue 192 ([gov.br](https://www.gov.br/samu?a=1&utm_source=openai)).', sem_citacao: :da_busca)).to eq('Ligue 192.')
+    expect(described_class.limpar(vistoria, sem_citacao: :da_busca)).to eq('Agende a vistoria https://seguradora.exemplo/vistoria. Leve o documento.')
+    expect(described_class.limpar('Acesse https://seguradora.exemplo/sinistro.', sem_citacao: :da_busca))
+      .to eq('Acesse https://seguradora.exemplo/sinistro.')
+  end
+
   it 'com sem_citacao, a citação que a frase anuncia com dois-pontos vira o link na linha de baixo', :aggregate_failures do
     anunciada = 'Está na central de ajuda da Justos: ([justos.com.br](https://www.justos.com.br/x?utm_source=openai))'
 
