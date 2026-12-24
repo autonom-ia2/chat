@@ -114,17 +114,33 @@ RSpec.describe Onboarding::Montagem::Montador do
     expect(segunda.reload.cards.count).to eq(1)
   end
 
-  it 'montar para outra empresa leva a entrada da caixa para a primeira etapa dela' do
-    funil = montar.funil
-    primeira = funil.stages.order(:position).first
-    primeira.cards.create!(account: account, pipeline: funil, title: 'Marcos')
-    caixa = create(:inbox, account: account)
-    vinculo = Crm::PipelineInbox.create!(account: account, pipeline: funil, inbox: caixa, default_stage: primeira)
+  describe 'por onde o cliente novo entra' do
+    let(:funil) { montar.funil }
+    let(:primeira) { funil.stages.order(:position).first }
+    let(:segunda) { funil.stages.order(:position).second }
 
-    nova_primeira = montar(proposta.deep_dup).funil.stages.order(:position).first
+    def ligar(etapa)
+      Crm::PipelineInbox.create!(account: account, pipeline: funil, inbox: create(:inbox, account: account), default_stage: etapa)
+    end
 
-    expect(nova_primeira).not_to eq(primeira)
-    expect(vinculo.reload.default_stage).to eq(nova_primeira)
+    it 'montar para outra empresa leva a entrada das caixas para a primeira etapa dela' do
+      vinculos = [ligar(primeira), ligar(segunda)]
+      primeira.cards.create!(account: account, pipeline: funil, title: 'Marcos')
+
+      nova_primeira = montar(proposta.deep_dup).funil.stages.order(:position).first
+
+      expect(nova_primeira).not_to eq(primeira)
+      expect(vinculos.map { |vinculo| vinculo.reload.default_stage }).to all(eq(nova_primeira))
+    end
+
+    it 'tirar a etapa de entrada na correção passa a entrada para a primeira que ficou, e a outra caixa não muda' do
+      tirada, outra = [primeira, segunda].map { |etapa| ligar(etapa) }
+
+      corrigir { |nova| nova['funil']['etapas'].shift }
+
+      expect(Crm::PipelineStage).not_to exist(primeira.id)
+      expect([tirada, outra].map { |vinculo| vinculo.reload.default_stage }).to all(eq(segunda))
+    end
   end
 
   it 'a etapa com cliente que o pedido tira continua no lugar dela' do

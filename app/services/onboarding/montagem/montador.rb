@@ -70,13 +70,18 @@ class Onboarding::Montagem::Montador
   # A etapa que muda de nome continua sendo a mesma, com os clientes dela.
   def etapas(funil, novas)
     antigas = funil.stages.order(:position, :id).to_a
-    fim_de_antes = antigas.last
+    de_antes = antigas.dup
     novas = com_as_em_uso(novas, antigas) if @antes
     novas.each_with_index do |nova, ordem|
       mesma = antigas.delete(mesma_etapa(antigas, nova)) || funil.stages.new(account: @account)
-      gravar_etapa(mesma, nova, ordem, novas.size - 1, era_o_fim: mesma == fim_de_antes)
+      gravar_etapa(mesma, nova, ordem, novas.size - 1, era_o_fim: mesma == de_antes.last)
     end
-    ficam, saem = antigas.partition { |etapa| em_uso?(etapa) }
+    sobras_do_funil(funil, antigas, de_antes)
+  end
+
+  def sobras_do_funil(funil, sobras, de_antes)
+    ficam, saem = sobras.partition { |etapa| em_uso?(etapa) }
+    entrar_pela_primeira(funil, @antes ? saem : de_antes, fora: sobras)
     saem.each(&:destroy!)
     antes_do_fim(funil, ficam) if ficam.any?
   end
@@ -91,12 +96,19 @@ class Onboarding::Montagem::Montador
     end
   end
 
-  # Montando para outra empresa, as etapas com cliente ficam logo antes do fim, e quem chega entra na primeira da empresa nova.
+  # Quem chega pela caixa entra na primeira: na correção, só se a etapa de entrada saiu; para outra empresa, sempre.
+  def entrar_pela_primeira(funil, etapas, fora:)
+    primeira = funil.stages.where.not(id: fora).order(:position, :id).first
+    [Crm::PipelineInbox, Crm::InboxSetting, Crm::AgentBookingProfile].each do |quem|
+      # Só troca o ponteiro, como o `Crm::PipelineStages::Destroyer`.
+      quem.where(account: @account, default_stage: etapas).update_all(default_stage_id: primeira.id) # rubocop:disable Rails/SkipsModelValidations
+    end
+  end
+
+  # Montando para outra empresa, as etapas com cliente ficam logo antes do fim.
   def antes_do_fim(funil, ficam)
     *comeco, fim = funil.stages.where.not(id: ficam).order(:position, :id).to_a
     [*comeco, *ficam, fim].each_with_index { |etapa, ordem| etapa.update!(position: ordem) }
-    entradas = [Crm::PipelineInbox, Crm::InboxSetting, Crm::AgentBookingProfile].map { |quem| quem.where(account: @account, default_stage: ficam) }
-    entradas.each { |quem| quem.find_each { |entrada| entrada.update!(default_stage: [*comeco, fim].first) } }
   end
 
   # A chance de fechar que a pessoa ajustou fica. A do fim é sempre 100, e quem deixou de ser o fim perde a dela.
