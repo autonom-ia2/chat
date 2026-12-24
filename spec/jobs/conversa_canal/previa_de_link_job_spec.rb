@@ -188,6 +188,7 @@ describe ConversaCanal::PreviaDeLinkJob do
     end
 
     it 'passada a cota da conta no minuto, a mensagem fica sem prévia e a página não é lida' do
+      freeze_time # a cota é por minuto: as duas leituras ficam no mesmo
       stub_const("#{described_class}::COTA", 1)
       described_class.perform_now(mensagem.id)
       outra = 'https://exemplo.com.br/outra'
