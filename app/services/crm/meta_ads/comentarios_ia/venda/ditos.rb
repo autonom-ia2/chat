@@ -15,6 +15,8 @@ module Crm::MetaAds::ComentariosIa::Venda::Ditos
   ANTES_DA_HORA = %w[às das].freeze
   # "10 da manhã". "Dia 10 de manhã" é dia.
   PERIODOS = %w[manhã tarde noite madrugada].freeze
+  # "10 ou 11 da manhã": as duas são hora.
+  JUNTAM = %w[ou e].freeze
   # O número escrito vale como hora, e a hora como número. O dia do mês (Fontes) só vale como número.
   TAMBEM = { numero: :hora, hora: :numero, dia: :numero }.freeze
 
@@ -33,7 +35,7 @@ module Crm::MetaAds::ComentariosIa::Venda::Ditos
     pedacos.each_with_index.filter_map do |pedaco, vez|
       next Dito.new(:endereco, so_o_endereco(pedaco)) if endereco?(pedaco)
 
-      ler(pedaco, vez.zero? ? '' : pedacos[vez - 1], pedacos[vez + 1, 2].to_a)
+      ler(pedaco, vez.zero? ? '' : pedacos[vez - 1], pedacos[vez + 1, 4].to_a)
     end
   end
 
@@ -92,7 +94,9 @@ module Crm::MetaAds::ComentariosIa::Venda::Ditos
 
   def hora_depois?(depois)
     seguinte, periodo = depois.map { |pedaco| palavra(pedaco) }
-    HORAS.include?(seguinte) || (seguinte == 'da' && PERIODOS.include?(periodo))
+    return true if HORAS.include?(seguinte) || (seguinte == 'da' && PERIODOS.include?(periodo))
+
+    JUNTAM.include?(seguinte) && numero(depois.second).present? && hora?(depois.second, nil, depois.drop(2))
   end
 
   # Em "R$ 97 10 aulas", a moeda é só do 97.

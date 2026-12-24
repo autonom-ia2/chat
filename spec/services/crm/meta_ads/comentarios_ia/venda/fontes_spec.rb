@@ -72,6 +72,16 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Venda::Fontes do
     end
   end
 
+  it 'nas duas opções, o período ou o "h" do fim vale para as duas', :aggregate_failures do
+    travel_to(Time.zone.local(2027, 1, 5, 12)) do
+      agenda = ->(*horas) { described_class.do_calendario(account) + described_class.da_ferramenta({ livres: horas }.to_json) }
+      onze = agenda.call('2027-01-06T11:00')
+      expect(['Tenho 10 ou 11 da manhã.', 'Tenho 10 e 11h.'].map { |fala| sai?(fala, onze) }).to all(be(false))
+      expect(sai?('Dia 6 ou 7, às 11h.', onze)).to be(true)
+      expect(sai?('Tenho 3 ou 4 da tarde.', agenda.call('2027-01-06T15:00', '2027-01-06T16:00'))).to be(true)
+    end
+  end
+
   it 'o número escrito vale também depois de "das"' do
     expect(sai?('Uma das 16 aulas é ao vivo.', described_class.do_texto('São 16 aulas'))).to be(true)
   end
