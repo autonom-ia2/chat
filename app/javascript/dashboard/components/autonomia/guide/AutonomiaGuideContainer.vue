@@ -675,6 +675,7 @@ const classeDoPainel = computed(() =>
         <GuideMemoria @perguntar="sendMessage" />
       </div>
 
+      <!-- `isolate`: as camadas do cartão ficam aqui, e o menu do topo abre por cima. -->
       <div
         v-show="!vendoHistorico && !vendoMemoria"
         ref="chatContainer"
@@ -682,7 +683,7 @@ const classeDoPainel = computed(() =>
         aria-live="polite"
         :aria-busy="ocupado ? 'true' : 'false'"
         :aria-label="$t('AUTONOMIA_GUIDE.A11Y.LOG')"
-        class="flex-1 flex px-4 py-4 overflow-y-auto items-start bg-n-slate-2 [container-type:size]"
+        class="isolate flex-1 flex px-4 py-4 overflow-y-auto items-start bg-n-slate-2 [container-type:size]"
         @keydown="rolouPeloTeclado"
         @pointerdown.self="pegouABarra"
         @wheel.passive="pessoaRolou"
