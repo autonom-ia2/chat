@@ -81,6 +81,36 @@ RSpec.describe Carteira::TextoDoPdf, :aggregate_failures do
       expect(described_class.serve?(apolice)).to be(false)
     end
 
+    it 'a folha que o OCR não leu é tentada de novo depois de um tempo, até três vezes' do
+      com_pdf('apolice_escaneada.pdf')
+      no_ocr('Cláusula 7. Alagamento e enchente do veículo')
+      falha = Autonomia::Agents::Knowledge::Processors::Ocr::Falhou
+      allow(Autonomia::Agents::Knowledge::Processors::Ocr).to receive(:ler).and_raise(falha, 'tesseract_timeout')
+      2.times do
+        ler
+        expect(described_class.tem?(apolice.reload)).to be(true)
+        travel(described_class::OUTRA_VEZ + 1.minute)
+        expect(described_class.tem?(apolice.reload)).to be(false)
+      end
+      ler
+      travel(described_class::OUTRA_VEZ + 1.minute)
+      expect(described_class.tem?(apolice.reload)).to be(true)
+    end
+
+    it 'e o texto que veio na outra vez vale' do
+      com_pdf('apolice_escaneada.pdf')
+      no_ocr('Cláusula 7. Alagamento e enchente do veículo')
+      allow(Autonomia::Agents::Knowledge::Processors::Ocr).to receive(:ler).and_raise(Autonomia::Agents::Knowledge::Processors::Ocr::Falhou)
+      ler
+      travel(described_class::OUTRA_VEZ + 1.minute)
+      no_ocr('Cláusula 7. Alagamento e enchente do veículo')
+      ler
+
+      expect(described_class.de(apolice.reload)).to have_attributes(inteiro: true)
+      travel(1.day)
+      expect(described_class.tem?(apolice.reload)).to be(true)
+    end
+
     it 'o PDF que não abre fica marcado como sem texto, e ninguém tenta de novo' do
       guardar_pdf_na(apolice)
       Carteira::Coberturas.gravar(apolice, coberturas: lidas, coberturas_do_pdf: apolice.pdf.blob_id)

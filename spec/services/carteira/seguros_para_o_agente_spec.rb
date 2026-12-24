@@ -275,6 +275,17 @@ RSpec.describe Carteira::SegurosParaOAgente, :aggregate_failures do
       expect(described_class::Procura::NAO_APARECE).to include('não chame a equipe')
     end
 
+    it 'quando um trecho não conferiu, ou não coube, o agente conta o que veio e não garante a cobertura' do
+      lida(seguro('VALE'))
+      achado = Carteira::Coberturas::Procura::Achado
+      allow(procura).to receive(:call).and_return(achado.new([trecho], true, true))
+      expect(consulta.call[:seguros].sole[:procura]).to match([include(diz: 'Alagamento: coberto'), described_class::Procura::FALTOU])
+
+      longo = trecho.merge('trecho' => 'a' * 1_500)
+      allow(procura).to receive(:call).and_return(achado.new([longo, longo], true, false))
+      expect(consulta.call[:seguros].sole[:procura]).to match([include(pagina: 3), described_class::Procura::FALTOU])
+    end
+
     it 'sem saber de qual seguro ele fala, mostra a lista e não procura' do
       2.times { |n| lida(seguro("EX-#{n}")) }
 

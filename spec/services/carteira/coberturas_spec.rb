@@ -500,7 +500,7 @@ RSpec.describe Carteira::Coberturas, :aggregate_failures do
 
         2.times { ler }
 
-        expect(apolice.coberturas).to eq('linhas' => [], 'pagamento' => {}, 'diferente' => aviso)
+        expect(apolice.coberturas).to eq('linhas' => [], 'pagamento' => {}, 'diferente' => aviso.merge('mesmo_carro' => false))
         expect(Carteira::Leitor::DoSeguro).to have_received(:new).once
         expect(described_class.pedir(apolice, agora: true)).to be(false)
       end
@@ -510,7 +510,7 @@ RSpec.describe Carteira::Coberturas, :aggregate_failures do
         apolice.update!(inicio_vigencia: '2024-01-10', fim_vigencia: '2025-01-10')
         described_class.pedir(apolice)
 
-        expect(lidas).to eq('linhas' => [], 'diferente' => aviso)
+        expect(lidas).to eq('linhas' => [], 'diferente' => aviso.merge('mesmo_carro' => false))
         expect(cliente).not_to have_received(:create)
       end
 
@@ -553,10 +553,31 @@ RSpec.describe Carteira::Coberturas, :aggregate_failures do
           ['ABC1D23', nil].each do |placa|
             com(placa: placa)
 
-            expect(apolice.coberturas).to eq('linhas' => [], 'pagamento' => {}, 'diferente' => aviso)
+            expect(apolice.coberturas).to eq('linhas' => [], 'pagamento' => {}, 'diferente' => aviso.merge('mesmo_carro' => false))
             expect(described_class.pode_procurar?(apolice)).to be(false)
             described_class.esquecer(apolice)
           end
+        end
+
+        # O que o anexar guardou, ou o de antes da #4184: o aviso sem a marca do carro.
+        it 'o aviso guardado sem ninguém ter visto a placa é lido quando o cliente pergunta, uma vez, e a versão da tela não muda' do
+          [['EXM0A00', true], ['ABC1D23', false]].each do |placa, mesmo|
+            apolice.update!(numero: 'EX-9', numero_chave: 'EX9', placa: placa)
+            described_class.gravar(apolice, coberturas: { 'linhas' => [], 'pagamento' => {}, 'diferente' => aviso },
+                                            coberturas_do_pdf: apolice.pdf.blob_id, coberturas_pedidas_em: nil, coberturas_falhas: 0)
+            versao = Carteira::Pdf::Conferencia.versao(apolice, aviso)
+            expect(described_class::ASSUNTOS.index_with { |assunto| described_class.pronta?(apolice, assunto) })
+              .to eq('cobertura' => false, 'parcela' => false, 'pdf' => true, 'texto' => false)
+            expect(described_class.pedir(apolice, agora: true)).to be(true)
+            responde({ 'nome' => 'Danos materiais a terceiros' })
+            ler
+
+            expect(apolice.coberturas).to include('linhas' => (mesmo ? [danos] : []), 'diferente' => aviso.merge('mesmo_carro' => mesmo))
+            expect(apolice.coberturas['pagamento']).to eq(mesmo ? { 'quantidade' => 10 } : nil)
+            expect(Carteira::Pdf::Conferencia.versao(apolice, apolice.coberturas['diferente'])).to eq(versao)
+            expect(described_class.completa?(apolice)).to be(true)
+          end
+          expect(Carteira::Leitor::DoSeguro).not_to have_received(:new)
         end
 
         it 'com o CPF que não dá para comparar, com o de outra pessoa ou com o número de outro seguro, também' do

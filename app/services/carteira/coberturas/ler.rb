@@ -48,11 +48,13 @@ class Carteira::Coberturas::Ler
     return unless Carteira::Coberturas.liberada?(@account) && falta_ler?
 
     @conferida_com = quem_e
-    guardar { coberturas } unless Carteira::Coberturas.lidas?(@apolice)
+    guardar { coberturas } if !Carteira::Coberturas.lidas?(@apolice) || falta_ver_o_carro?
     guardar { pagamento } if o_mesmo? && Carteira::Coberturas.falta_o_pagamento?(@apolice)
   end
 
   private
+
+  def falta_ver_o_carro? = Carteira::Coberturas.falta_ver_o_carro?(@apolice)
 
   def quem_e = @apolice.slice(*@apolice.quem_diz_que_e)
 
@@ -67,14 +69,18 @@ class Carteira::Coberturas::Ler
   def guardar
     lidas = yield
     @apolice.with_lock do
-      Carteira::Coberturas.gravar(@apolice, coberturas: lidas.merge(@apolice.coberturas.to_h), coberturas_falhas: 0) if o_mesmo?
+      Carteira::Coberturas.gravar(@apolice, coberturas: lidas.merge(o_que_fica), coberturas_falhas: 0) if o_mesmo?
     end
   rescue Carteira::Coberturas::Pergunta::FalhouPago
     Carteira::Coberturas.gravar(@apolice, coberturas_falhas: @apolice.coberturas_falhas.to_i + 1)
     raise
   end
 
+  # Do PDF em que só agora se viu a placa, nada do que havia vale.
+  def o_que_fica = falta_ver_o_carro? ? @apolice.coberturas.except(*VAZIA.keys, 'diferente') : @apolice.coberturas.to_h
+
   def coberturas
+    return ver_o_carro if falta_ver_o_carro?
     return diferente('outro_pdf') unless deste_seguro?
 
     lidas = perguntar(Carteira::Coberturas::Perguntar)
@@ -198,20 +204,33 @@ class Carteira::Coberturas::Ler
     raise (pago ? Carteira::Coberturas::Pergunta::FalhouPago : Carteira::Leitor::Campos::Falhou), 'diferenca' if FALHAS.include?(lido.motivo)
 
     aviso = Carteira::Coberturas::Diferenca.do_resultado(@apolice, lido)
-    return vazia(motivo).merge({ 'diferente' => aviso }.compact) unless mesmo_carro?(aviso)
+    return vazia(motivo).merge({ 'diferente' => aviso }.compact) unless Carteira::Coberturas::Diferenca.da_mesma_pessoa?(aviso)
 
-    { **do_mesmo_carro(lidas), 'diferente' => aviso.merge('mesmo_carro' => true) }
+    mesmo_carro? ? do_mesmo_carro(aviso, lidas) : vazia(motivo).merge(de_outro_carro(aviso))
   end
 
-  def mesmo_carro?(aviso)
+  # O aviso já estava guardado: só falta a placa, que não custa. A folha que o OCR não leu pode ser a que a tem.
+  def ver_o_carro
+    aviso = @apolice.coberturas['diferente']
+    return do_mesmo_carro(aviso) if mesmo_carro?
+    raise Carteira::Leitor::Campos::Falhou, 'ocr' if paginas.ocr_falhou?
+
+    { **LONGA, **de_outro_carro(aviso) }
+  rescue Carteira::Leitor::Paginas::Ilegivel => e
+    vazia(e.class.name, { **LONGA, **de_outro_carro(aviso) })
+  end
+
+  def de_outro_carro(aviso) = { 'diferente' => aviso.merge('mesmo_carro' => false) }
+
+  def mesmo_carro?
     ancora = Carteira::Leitor::Ancora.new(escolhidas)
-    Carteira::Coberturas::Diferenca.da_mesma_pessoa?(aviso) && Carteira::BemSemPlaca.new(@apolice).placas.any? { |placa| ancora.com_a_placa?(placa) }
+    Carteira::BemSemPlaca.new(@apolice).placas.any? { |placa| ancora.com_a_placa?(placa) }
   end
 
-  def do_mesmo_carro(lidas)
-    da_lista(lidas || perguntar(Carteira::Coberturas::Perguntar))
+  def do_mesmo_carro(aviso, lidas = nil)
+    { **da_lista(lidas || perguntar(Carteira::Coberturas::Perguntar)), 'diferente' => aviso.merge('mesmo_carro' => true) }
   rescue Carteira::Coberturas::Pergunta::Cortada => e
-    vazia(e.class.name, LONGA)
+    vazia(e.class.name, { **LONGA, 'diferente' => aviso.merge('mesmo_carro' => true) })
   end
 
   def vazia(motivo, resposta = VAZIA)

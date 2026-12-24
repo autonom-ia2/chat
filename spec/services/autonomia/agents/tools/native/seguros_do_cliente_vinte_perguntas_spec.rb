@@ -78,7 +78,7 @@ RSpec.describe Autonomia::Agents::Tools::Native::SegurosDoCliente, :aggregate_fa
   end
 
   def resposta_da_ia(pedido)
-    dados = { numero: apolice.numero, fim_vigencia: '2027-12-10', endosso: false }
+    dados = { numero: apolice.numero, fim_vigencia: '2027-12-10', endosso: false, outros_segurados: false }
     case pedido[:schema][:name]
     when Carteira::Coberturas::Perguntar::FEATURE then { **dados, coberturas: [*coberturas_da_ia, inventada].map { |uma| linha(*uma) } }
     when Carteira::Coberturas::Pagamento::FEATURE then { **dados, **parcelas }
@@ -158,7 +158,7 @@ RSpec.describe Autonomia::Agents::Tools::Native::SegurosDoCliente, :aggregate_fa
         recebido = consultar(procurar: pergunta)
 
         expect(recebido['situacao']).to eq('seguros')
-        expect(recebido['seguros'].sole['procura']).to eq([{ 'pagina' => pagina, 'de' => 'do seguro dele', 'diz' => trecho }])
+        expect(recebido['seguros'].sole['procura']).to match([{ 'pagina' => pagina, 'de' => 'do seguro dele', 'diz' => include(trecho) }])
         expect(recebido.to_json).not_to include('equipe')
       end
     end

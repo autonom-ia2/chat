@@ -6,18 +6,27 @@ module Carteira::SegurosParaOAgente::Procura
   NAO_APARECE = 'olhei a apólice inteira e isso não está escrito nela: responda que não aparece na apólice dele. É a resposta, não chame a equipe'
                 .freeze
   NAO_DEU = 'não deu para confirmar isso no texto da apólice: diga o que você já sabe dela e passe a pergunta para a equipe'.freeze
+  # Vai depois dos trechos: a exclusão que ficou de fora pode mudar a resposta.
+  FALTOU = 'a apólice traz mais uma condição sobre isso, que não veio aqui: conte o que está escrito acima, sem garantir que está coberto, e ' \
+           'passe a pergunta para a equipe confirmar o resto'.freeze
 
   module_function
 
-  # espaco: quantos caracteres os trechos podem ocupar (o maior trecho cabe). -> [{ pagina:, de:, diz: }] ou uma das frases acima.
+  # espaco: quantos caracteres os trechos podem ocupar (o maior trecho cabe). -> [{ pagina:, de:, diz: }] com FALTOU no fim quando algum ficou
+  # de fora, ou uma das outras frases.
   def do_seguro(apolice, pergunta, espaco)
     achado = Carteira::Coberturas::Procura.new(apolice).call(pergunta)
-    return NAO_APARECE if achado&.nada?
-    return NAO_DEU if achado.nil? || achado.trechos.empty?
+    return NAO_DEU if achado.nil?
+    return achado.nada? ? NAO_APARECE : NAO_DEU if achado.trechos.empty?
 
+    cabem = que_cabem(achado.trechos, espaco)
+    faltou = achado.faltou || cabem.size < achado.trechos.size
+    [*cabem.map { |um| em_texto(um) }, *(FALTOU if faltou)]
+  end
+
+  def que_cabem(trechos, espaco)
     tamanho = 0
-    cabem = achado.trechos.take_while { |um| (tamanho += um['trecho'].length) <= espaco }
-    cabem.map { |um| em_texto(um) }
+    trechos.take_while { |um| (tamanho += um['trecho'].length) <= espaco }
   end
 
   def em_texto(trecho) = { pagina: trecho['pagina'], de: trecho['do_seguro'] ? DELE : GERAL, diz: trecho['trecho'].squish }

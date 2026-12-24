@@ -101,6 +101,18 @@ RSpec.describe Carteira::Pdf::Conferencia, :aggregate_failures do
       expect(described_class.aviso(apolice.reload)).to be_nil
     end
 
+    it 'desfeito, o PDF do mesmo carro continua respondendo ao cliente com o que já tinha sido lido' do
+      lidas = { 'linhas' => [{ 'nome' => 'Vidros', 'contratada' => true }], 'pagamento' => { 'quantidade' => 10 } }
+      do_carro = igual.merge('mesmo_carro' => true)
+      %w[pdf cadastro].each do |o_que|
+        Carteira::Coberturas.gravar(apolice, **Carteira::Coberturas.a_conferir(apolice.pdf.blob_id, do_carro, lidas))
+        usar(o_que)
+        desfazer
+
+        expect(apolice.reload.coberturas).to eq(lidas.merge('diferente' => do_carro))
+      end
+    end
+
     it 'trocado o número sem saber se o documento é o mesmo, o dono de antes sai, e o PDF é que diz o novo; desfeito, volta o de antes' do
       avisar(igual.except('mesmo_documento'))
       expect { usar('pdf') }.to have_enqueued_job(Carteira::DonoPeloPdfJob).with(apolice.id, apolice.pdf.blob_id)

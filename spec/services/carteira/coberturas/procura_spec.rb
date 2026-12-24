@@ -10,6 +10,7 @@ RSpec.describe Carteira::Coberturas::Procura, :aggregate_failures do
   end
   let(:cliente) { instance_double(Crm::Ai::ResponsesClient) }
   let(:lidas) { { 'linhas' => [{ 'nome' => 'Vidros', 'contratada' => true }], 'pagamento' => {}, 'so_dele' => true } }
+  let(:frase) { '15.1. O sinistro deve ser comunicado assim que ocorrer, em até 7 dias corri- dos da data da ocorrência.' }
   let(:aviso) { "15.1. O sinistro deve ser comunicado\nassim que ocorrer, em até 7 dias corri-\ndos da data da ocorrência." }
 
   before { allow(Carteira::Coberturas).to receive(:liberada?).and_return(true) }
@@ -25,7 +26,7 @@ RSpec.describe Carteira::Coberturas::Procura, :aggregate_failures do
   def responde(*respostas, **dados)
     textos = respostas.map do |trechos|
       lista = trechos.map { |trecho, pagina, dele| { trecho: trecho, pagina: pagina || 1, do_seguro: dele != false } }
-      { text: { numero: nil, fim_vigencia: nil, **dados, trechos: lista }.to_json, usage: {} }
+      { text: { numero: nil, fim_vigencia: nil, outros_segurados: false, **dados, trechos: lista }.to_json, usage: {} }
     end
     allow(cliente).to receive(:create).and_return(*textos)
   end
@@ -38,7 +39,8 @@ RSpec.describe Carteira::Coberturas::Procura, :aggregate_failures do
     com_o_texto('Capa da apólice', aviso)
     responde([['em até 7 dias corridos da data da ocorrência', 2], ['Capa da apólice', 1, false]])
 
-    expect(procurar.trechos).to eq([{ 'trecho' => 'em até 7 dias corridos da data da ocorrência', 'pagina' => 2, 'do_seguro' => true },
+    inteiro = '15.1. O sinistro deve ser comunicado assim que ocorrer, em até 7 dias corridos da data da ocorrência.'
+    expect(procurar.trechos).to eq([{ 'trecho' => inteiro, 'pagina' => 2, 'do_seguro' => true },
                                     { 'trecho' => 'Capa da apólice', 'pagina' => 1, 'do_seguro' => false }])
     expect(cliente).to have_received(:create).once do |**pedido|
       entrada = JSON.parse(pedido[:input])
@@ -66,7 +68,7 @@ RSpec.describe Carteira::Coberturas::Procura, :aggregate_failures do
           com_o_texto(pagina)
           responde([[trecho, 1]])
 
-          expect(trechos).to eq(confere ? [trecho] : nil)
+          expect(trechos).to(confere ? match([include(trecho)]) : be_nil)
         end
       end
     end
@@ -80,20 +82,55 @@ RSpec.describe Carteira::Coberturas::Procura, :aggregate_failures do
     end
   end
 
+  # O modelo copia do meio da frase, e a página diz o contrário.
+  describe 'a frase inteira' do
+    {
+      'o "não" que ficou para trás volta' =>
+        ['Cobre raio. Não estão cobertos os danos ao motor por tentativa de partida. Outra regra.',
+         'estão cobertos os danos ao motor', 'Não estão cobertos os danos ao motor por tentativa de partida.'],
+      'a exceção que vinha depois também' =>
+        ["Alagamento: cobre enchente do\nveículo, exceto se o motorista tentar dar partida.", 'cobre enchente do veículo',
+         'Alagamento: cobre enchente do veículo, exceto se o motorista tentar dar partida.'],
+      'o título da lista, mesmo sem ponto' =>
+        ["RISCOS EXCLUÍDOS\na) enchente;\nb) granizo;", 'granizo', 'RISCOS EXCLUÍDOS a) enchente; b) granizo;'],
+      'o trecho que começa no meio da palavra volta inteiro' =>
+        ['Item descoberto nesta apólice.', 'coberto nesta apólice', 'Item descoberto nesta apólice.'],
+      'escrito em dois lugares, vale o que começa a frase' =>
+        ['Isto não quer dizer que cobre vidro trincado aqui. Cobre vidro trincado sempre.', 'Cobre vidro trincado', 'Cobre vidro trincado sempre.'],
+      'a abreviação e o número da cláusula não terminam a frase' =>
+        ['Conforme o art. 7. não cobre granizo.', 'cobre granizo', 'Conforme o art. 7. não cobre granizo.']
+    }.each do |caso, (pagina, trecho, esperado)|
+      it caso do
+        com_o_texto(pagina)
+        responde([[trecho, 1]])
+
+        expect(trechos).to eq([esperado])
+      end
+    end
+
+    it 'sem ponto por perto, vai até a margem, em palavra inteira' do
+      com_o_texto("#{'antes ' * 200}Vidros franquia#{' depois' * 200}")
+      responde([['Vidros franquia', 1]])
+
+      expect(trechos.sole.length).to be_between(500, 'Vidros franquia'.length + (2 * Carteira::Coberturas::Frase::MARGEM))
+      expect(trechos.sole.split.uniq).to eq(%w[antes Vidros franquia depois])
+    end
+  end
+
   describe 'a segunda procura' do
     it 'vem quando o trecho não confere, por dentro, e a resposta dela vale' do
       com_o_texto(aviso)
       responde([['em até 30 dias', 1]], [['em até 7 dias', 1]])
 
-      expect(trechos).to eq(['em até 7 dias'])
+      expect(procurar).to have_attributes(trechos: [include('trecho' => frase)], faltou: false)
       expect(cliente).to have_received(:create).twice
     end
 
-    it 'também quando só um não confere, que pode ser a exclusão; na segunda, valem os que conferem' do
+    it 'também quando só um não confere, que pode ser a exclusão; na segunda, valem os que conferem, e fica dito que um faltou' do
       com_o_texto(aviso)
       responde([['em até 7 dias', 1], ['não cobre granizo', 1]])
 
-      expect(trechos).to eq(['em até 7 dias'])
+      expect(procurar).to have_attributes(trechos: [include('trecho' => frase)], faltou: true)
       expect(cliente).to have_received(:create).twice
     end
 
@@ -147,24 +184,39 @@ RSpec.describe Carteira::Coberturas::Procura, :aggregate_failures do
       ['Segurada CPF 123.456.789-09', 'Vidros: franquia R$ 420,00', 'Segurado CPF 529.982.247-25', 'Vidros: franquia R$ 999,00']
     end
 
-    it 'do arquivo que a leitura não garantiu, a parte que tem o CPF de outra pessoa não responde' do
-      com_o_texto(*duas_pessoas, guardado: lidas.except('so_dele'))
-      responde([['Vidros: franquia R$ 999,00', 4]])
-      expect(procurar).to be_nil
+    it 'do arquivo com a apólice de mais alguém, a parte que tem o CPF de outra pessoa não responde, nem com o PDF conferido' do
+      [lidas.except('so_dele'), lidas.except('so_dele').merge('conferido' => { 'usar' => 'anexar' })].each do |guardado|
+        com_o_texto(*duas_pessoas, guardado: guardado)
+        responde([['Vidros: franquia R$ 999,00', 4]], outros_segurados: true)
+        expect(procurar).to be_nil
 
-      responde([['Vidros: franquia R$ 420,00', 2]])
-      expect(trechos).to eq(['Vidros: franquia R$ 420,00'])
+        responde([['Vidros: franquia R$ 420,00', 2]], outros_segurados: true)
+        expect(trechos).to eq(['Vidros: franquia R$ 420,00'])
+      end
 
       apolice.update!(dono_documento: nil)
       com_o_texto(*duas_pessoas, guardado: lidas.except('so_dele'))
       expect(procurar).to be_nil
     end
 
+    it 'o CPF do condutor numa página não cala as seguintes; a página só dele não responde, a não ser no PDF conferido' do
+      paginas = ['Segurada CPF 123.456.789-09', 'Condutor CPF 529.982.247-25 com desconto', 'Vidros: franquia R$ 420,00']
+      com_o_texto(*paginas, guardado: lidas.except('so_dele'))
+      responde([['Vidros: franquia R$ 420,00', 3]])
+      expect(trechos).to eq(['Vidros: franquia R$ 420,00'])
+
+      responde([['com desconto', 2]])
+      expect(procurar).to be_nil
+
+      com_o_texto(*paginas, guardado: lidas.except('so_dele').merge('conferido' => { 'usar' => 'certo', 'outro_documento' => true }))
+      expect(trechos).to match([include('com desconto')])
+    end
+
     it 'com a lista vazia, só responde se o número e o fim da vigência deste seguro estão no texto' do
       com_o_texto('Apólice EX-2026.001234 vale até 12/11/2027', aviso, guardado: { 'linhas' => [], 'pagamento' => {} })
       achado = [['em até 7 dias', 2]]
       responde(achado, numero: 'EX-2026.001234', fim_vigencia: '2027-11-12')
-      expect(trechos).to eq(['em até 7 dias'])
+      expect(trechos).to eq([frase])
 
       [{ numero: 'EX-9', fim_vigencia: '2027-11-12' }, { numero: 'EX-2026.001234', fim_vigencia: '2026-11-12' }, {}].each do |de_outro|
         responde(achado, **de_outro)

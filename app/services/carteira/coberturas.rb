@@ -79,13 +79,20 @@ module Carteira::Coberturas
   # Já dá para responder deste assunto pelo PDF de agora, nem que seja para dizer que a apólice não diz?
   def pronta?(apolice, assunto)
     return false if de(apolice).blank?
+    # O arquivo que espera a corretora não sai, seja qual for o carro.
+    return parado?(de(apolice)) || completa?(apolice) if assunto == PDF
 
+    !falta_ver_o_carro?(apolice) && responde_ja?(apolice, assunto)
+  end
+
+  def responde_ja?(apolice, assunto)
     case assunto
     when COBERTURA then true
     when TEXTO then parado?(de(apolice)) || Carteira::TextoDoPdf.tem?(apolice)
     else completa?(apolice)
     end
   end
+  private_class_method :responde_ja?
 
   # A apólice responde deste assunto.
   def serve?(apolice, assunto)
@@ -100,6 +107,13 @@ module Carteira::Coberturas
   # O PDF que espera a corretora conferir e pode ser de outra pessoa ou de outro carro: nada dele responde ao cliente. lidas: o que a
   # coluna guarda.
   def parado?(lidas) = lidas.to_h.key?('diferente') && lidas['diferente'].to_h['mesmo_carro'] != true
+
+  # O aviso é da mesma pessoa, e ninguém olhou ainda se a placa está no PDF: o que o anexar guardou, ou o de antes da #4184. Vale ler, uma
+  # vez, quando o cliente pergunta (Carteira::Coberturas::Ler).
+  def falta_ver_o_carro?(apolice)
+    aviso = apolice.coberturas.to_h['diferente']
+    Carteira::Coberturas::Diferenca.da_mesma_pessoa?(aviso) && !aviso.key?('mesmo_carro')
+  end
 
   # O PDF foi lido, é deste seguro, até onde se sabe, e o texto dele pode responder.
   def pode_procurar?(apolice) = de(apolice).present? && !parado?(apolice.coberturas) && liberada?(apolice.account)
@@ -116,7 +130,7 @@ module Carteira::Coberturas
   def so_falta_o_pagamento?(apolice) = lidas?(apolice) && falta_o_pagamento?(apolice)
 
   # Não falta perguntar nada deste PDF.
-  def completa?(apolice) = lidas?(apolice) && !falta_o_pagamento?(apolice)
+  def completa?(apolice) = lidas?(apolice) && !falta_o_pagamento?(apolice) && !falta_ver_o_carro?(apolice)
 
   # O PDF foi lido, e o texto inteiro dele ainda não foi guardado (#4184).
   def falta_o_texto?(apolice)
@@ -151,9 +165,9 @@ module Carteira::Coberturas
                                                    active_storage_blobs: { checksum: apolice.pdf.blob.checksum })
   end
 
-  # As colunas do PDF que espera a corretora conferir. aviso: o de Carteira::Coberturas::Diferenca.
-  def a_conferir(arquivo, aviso)
-    { coberturas: { 'linhas' => [], 'diferente' => aviso }, coberturas_do_pdf: arquivo }
+  # As colunas do PDF que espera a corretora conferir. aviso: o de Carteira::Coberturas::Diferenca. lidas: o que já foi lido dele.
+  def a_conferir(arquivo, aviso, lidas = {})
+    { coberturas: { 'linhas' => [], **lidas, 'diferente' => aviso }, coberturas_do_pdf: arquivo }
   end
 
   # As colunas do PDF que ela conferiu: falta ler, e a leitura pode ser pedida já.

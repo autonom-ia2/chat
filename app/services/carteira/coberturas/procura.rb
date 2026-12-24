@@ -1,16 +1,18 @@
 # A pergunta do cliente que a lista das coberturas não responde, procurada no texto inteiro da apólice (#4184; Carteira::TextoDoPdf):
 # "entrou água de enchente, cobre?", "meu filho pode dirigir?", "que dia vence a parcela?". Uma chamada paga por procura, no turno.
 #
-# O modelo devolve os trechos que respondem e a página de cada um; só fica o que está escrito nela (`escrito?`). A quebra de linha, o
+# O modelo devolve os trechos que respondem e a página de cada um; só fica o que está escrito nela (`escrito`), com a frase inteira em
+# volta (Carteira::Coberturas::Frase): o "não" e o "exceto" que ele deixou para trás mudam a resposta. A quebra de linha, o
 # espaço, o hífen e o acento não contam como diferença; todo valor, telefone, prazo e data do trecho tem de estar inteiro na página.
-# Quando algum não confere, ou a chamada falha, ele procura mais uma vez, por dentro; na segunda, valem os que conferem.
+# Quando algum não confere, ou a chamada falha, ele procura mais uma vez, por dentro; na segunda, valem os que conferem, com a marca de
+# que algum ficou de fora (`faltou`).
 #
 # "NÃO APARECE" (`nada?`) só com o PDF inteiro lido e enviado (`inteiro`), e nunca pelo endosso, que só escreve o que mudou. O PDF longo
 # demais vai com as páginas do segurado primeiro.
 #
 # DE QUEM É: com a lista vazia não se sabe ainda se o PDF é deste seguro, e o modelo diz também o número e o fim da vigência
-# (`deste_seguro?`, as mesmas conferências de Carteira::Coberturas::Ler). E do arquivo que pode trazer a apólice de mais alguém não sai o
-# trecho da parte que tem o CPF de outra pessoa (`de_outra_pessoa?`).
+# (`deste_seguro?`, as mesmas conferências de Carteira::Coberturas::Ler). E do arquivo que traz a apólice de mais alguém não sai o
+# trecho da parte que tem o CPF de outra pessoa (`de_outra_pessoa?`), nem quando a corretora disse que o PDF é deste seguro.
 class Carteira::Coberturas::Procura < Carteira::Coberturas::Pergunta
   FEATURE = 'carteira_procura'.freeze
   LISTA = 'trechos'.freeze
@@ -33,6 +35,7 @@ class Carteira::Coberturas::Procura < Carteira::Coberturas::Pergunta
     numero: o número desta apólice, como está escrito, com os pontos e traços. Não é o da proposta, o do endosso nem o da apólice anterior ou renovada. Sem ele escrito: null.
     fim_vigencia: o último dia da vigência desta apólice, no formato AAAA-MM-DD. Na página a data vem como dia/mês/ano: 05/03/2027 é 2027-03-05. Sem ele escrito: null.
     endosso: true quando o documento é um endosso, que só traz o que mudou na apólice.
+    outros_segurados: olhe todas as páginas. true quando alguma traz a apólice de outro segurado, com o contrato dele, mesmo que o resto seja do segurado certo. Condutor, cônjuge, dependente, beneficiário, funcionário coberto e corretor não contam: é false.
 
     trechos: os trechos que respondem à pergunta, do mais importante para o menos, no máximo 3. Procure pelo sentido, e não só pela palavra: "enchente" pode estar como alagamento ou inundação; "meu filho pode dirigir" está nas regras de condutores. Traga também a exclusão, a condição ou o prazo que muda a resposta. O que só fala de um assunto parecido e não responde não entra. Nada responde: lista vazia. Em cada trecho:
     - trecho: a parte contínua da página que responde, copiada como está escrita, sem pular, trocar nem resumir nada, até 900 caracteres. Comece no início da frase, sem deixar para trás um "não" ou um "exceto", e termine em palavra inteira, com o valor, o telefone, o prazo ou a data inteiros e com o título da cláusula, se ele estiver logo antes.
@@ -48,11 +51,11 @@ class Carteira::Coberturas::Procura < Carteira::Coberturas::Pergunta
   TRECHO = { 'trecho' => { type: 'string' }, 'pagina' => { type: 'integer' }, 'do_seguro' => { type: 'boolean' } }.freeze
   ITEM = { type: 'object', additionalProperties: false, required: TRECHO.keys, properties: TRECHO }.freeze
   CAMPOS = { 'numero' => { type: %w[string null] }, 'fim_vigencia' => { type: %w[string null] }, 'endosso' => { type: 'boolean' },
-             'trechos' => { type: 'array', items: ITEM } }.freeze
+             'outros_segurados' => { type: 'boolean' }, 'trechos' => { type: 'array', items: ITEM } }.freeze
   SCHEMA = { name: FEATURE, schema: { type: 'object', additionalProperties: false, required: CAMPOS.keys, properties: CAMPOS } }.freeze
 
-  # trechos: [{ 'trecho', 'pagina', 'do_seguro' }], os conferidos. inteiro: o PDF todo foi olhado.
-  Achado = Struct.new(:trechos, :inteiro) do
+  # trechos: [{ 'trecho', 'pagina', 'do_seguro' }], os conferidos. inteiro: o PDF todo foi olhado. faltou: algum não conferiu.
+  Achado = Struct.new(:trechos, :inteiro, :faltou) do
     include Carteira::Leitor::Reservado
 
     def nada? = trechos.empty? && inteiro
@@ -82,7 +85,8 @@ class Carteira::Coberturas::Procura < Carteira::Coberturas::Pergunta
     tentativas ||= 0
     tentativas += 1
     resposta = resposta_do_modelo(@paginas, documento_do_pdf)
-    Achado.new(conferidos(resposta, ultima: tentativas == TENTATIVAS), inteiro && resposta['endosso'] != true)
+    trechos = conferidos(resposta, ultima: tentativas == TENTATIVAS)
+    Achado.new(trechos.uniq, inteiro && resposta['endosso'] != true, trechos.size < resposta['trechos'].size)
   rescue NAO_CONFERE, Cortada, LEITURA::Falhou => e
     retry if tentativas < TENTATIVAS
     Rails.logger.warn("[carteira][procura] account_id=#{@account.id} apolice=#{@apolice.id} sem_resposta #{e.class.name}")
@@ -105,30 +109,42 @@ class Carteira::Coberturas::Procura < Carteira::Coberturas::Pergunta
   def conferidos(resposta, ultima:)
     raise NAO_CONFERE unless deste_seguro?(resposta)
 
+    @outros_segurados = resposta['outros_segurados'] != false
     trazidos = resposta['trechos'].grep(Hash)
-    escritos = trazidos.select { |um| escrito?(um['trecho'].to_s, @paginas.find { |pagina| pagina.numero == um['pagina'] }) }
+    escritos = trazidos.filter_map { |trazido| escrito(trazido) }
     raise NAO_CONFERE if ultima ? escritos.empty? && trazidos.any? : escritos.size < trazidos.size
 
     escritos
   end
 
-  def escrito?(trecho, pagina)
-    letras = Carteira::Chave.seguradora(trecho)
-    return false if pagina.nil? || letras.length < MINIMO_DO_TRECHO || trecho.length > MAXIMO_DO_TRECHO || de_outra_pessoa?(pagina)
+  # -> o trecho como fica, com a frase inteira, ou nil.
+  def escrito(trazido)
+    trecho = trazido['trecho'].to_s
+    pagina = @paginas.find { |uma| uma.numero == trazido['pagina'] }
+    return if pagina.nil? || trecho.length > MAXIMO_DO_TRECHO || de_outra_pessoa?(pagina)
 
-    em_algum_lugar?(letras, blocos(pagina.texto).map { |bloco| Carteira::Chave.seguradora(bloco) }) &&
-      (com_numero(trecho) - com_numero(pagina.texto)).empty?
+    frase = na_pagina(trecho, pagina.texto)
+    trazido.merge('trecho' => frase) if frase
   end
 
-  # O trecho, seguido, sem começar nem terminar no meio de um número: "50.000,00" não está em "150.000,00".
-  def em_algum_lugar?(letras, pedacos)
+  def na_pagina(trecho, texto)
+    letras = Carteira::Chave.seguradora(trecho)
+    return if letras.length < MINIMO_DO_TRECHO || (com_numero(trecho) - com_numero(texto)).any?
+
+    lugares = onde_esta(letras, blocos(texto).map { |bloco| Carteira::Chave.seguradora(bloco) })
+    Carteira::Coberturas::Frase.new(texto).inteira(trecho, lugares, letras.length) if lugares.any?
+  end
+
+  # O trecho, seguido, sem começar nem terminar no meio de um número: "50.000,00" não está em "150.000,00". -> onde ele começa.
+  def onde_esta(letras, pedacos)
     inteira = pedacos.join
     fins = pedacos.each_with_object([0]) { |pedaco, soma| soma << (soma.last + pedaco.length) }.to_set
+    lugares = []
     achado = -1
     while (achado = inteira.index(letras, achado + 1))
-      return true if [achado, achado + letras.length].all? { |corte| fins.include?(corte) || !no_meio_de_um_numero?(inteira, corte) }
+      lugares << achado if [achado, achado + letras.length].all? { |corte| fins.include?(corte) || !no_meio_de_um_numero?(inteira, corte) }
     end
-    false
+    lugares
   end
 
   def no_meio_de_um_numero?(texto, corte) = texto[(corte - 1)..corte].count(DIGITOS) == 2
@@ -152,19 +168,19 @@ class Carteira::Coberturas::Procura < Carteira::Coberturas::Pergunta
     Carteira::Chave.numero(ancora.codigo(numero)) == @apolice.numero_chave
   end
 
-  # O PDF que a leitura garantiu, ou que a corretora conferiu, é todo dele. No que ela leu e não garantiu, a página é de quem tem o CPF
-  # nela ou na última antes dela que tem algum.
+  # O PDF que a leitura garantiu é todo dele, e o que a corretora conferiu também, se não traz a apólice de mais ninguém. No arquivo com a
+  # de outro segurado, a página é de quem tem o CPF nela ou na última antes dela que tem algum. Sem outro segurado, o CPF do condutor
+  # só fala da página em que está.
   def de_outra_pessoa?(pagina)
-    return false if lidas['so_dele'] || lidas.key?('conferido')
+    return false if todo_dele?
 
     de_quem = ate(pagina).reverse_each.lazy.map { |uma| documentos_na(uma) }.find(&:any?)
-    de_quem.present? && de_quem.exclude?(documento || o_unico_cpf)
+    de_quem.present? && de_quem.exclude?(documento_do_pdf || o_unico_cpf)
   end
 
-  # Enquanto a leitura não acabou, o CPF do condutor numa página não diz de quem são as seguintes.
-  def ate(pagina)
-    Carteira::Coberturas.completa?(@apolice) ? @paginas.take_while { |uma| uma.numero <= pagina.numero } : [pagina]
-  end
+  def todo_dele? = lidas['so_dele'] || (lidas.key?('conferido') && !@outros_segurados)
+
+  def ate(pagina) = @outros_segurados ? @paginas.take_while { |uma| uma.numero <= pagina.numero } : [pagina]
 
   # O CNPJ da seguradora e o da corretora estão em toda página: dos CNPJ, só conta o do segurado.
   def documentos_na(pagina)

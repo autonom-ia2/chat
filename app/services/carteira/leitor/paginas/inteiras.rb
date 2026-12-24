@@ -5,7 +5,8 @@ module Carteira::Leitor::Paginas::Inteiras
   MAXIMO_NO_OCR = Autonomia::Agents::Knowledge::Processors::PdfOcr::MAX_PAGINAS_OCR
 
   # no_turno: quantas folhas escaneadas o cliente espera ler, e quantas páginas ao todo; nil no job. -> { 'paginas' => [{ 'numero',
-  # 'texto' }], 'inteiro' => true }, ou nil quando não cabe no turno. `inteiro`: nenhuma página ficou sem ler. Levanta Ilegivel.
+  # 'texto' }], 'inteiro' => true, 'ocr_falhou' => false }, ou nil quando não cabe no turno. `inteiro`: nenhuma página ficou sem ler.
+  # Levanta Ilegivel.
   def inteiras(no_turno: nil)
     abrir if @paginas.nil?
     limite = no_turno || { paginas: Float::INFINITY, escaneadas: Float::INFINITY }
@@ -21,7 +22,8 @@ module Carteira::Leitor::Paginas::Inteiras
   def lidas_no_ocr(indices, escaneadas)
     do_ocr = escaneadas.first(MAXIMO_NO_OCR).index_with { |indice| ocr(indice) }
     { 'paginas' => indices.filter_map { |indice| inteira(indice, do_ocr[indice]) },
-      'inteiro' => @total == indices.size && do_ocr.size == escaneadas.size && do_ocr.values.all? { |lido| lida_no_ocr?(lido) } }
+      'inteiro' => @total == indices.size && do_ocr.size == escaneadas.size && do_ocr.values.all? { |lido| lida_no_ocr?(lido) },
+      'ocr_falhou' => ocr_falhou? }
   end
 
   # A folha em que o OCR não acha nada foi vista; a que ele não leu, ou de que só tirou um pedaço de texto, não.
