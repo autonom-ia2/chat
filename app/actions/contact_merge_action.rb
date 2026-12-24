@@ -28,6 +28,7 @@ class ContactMergeAction
       merge_calls
       merge_prospecting_leads
       merge_carteira_apolices
+      merge_links_dos_seguros
       merge_crm_records
       merge_and_remove_mergee_contact
     end
@@ -78,6 +79,12 @@ class ContactMergeAction
   def merge_carteira_apolices
     Carteira::Apolice.where(account_id: @account.id, contact_id: @mergee_contact.id)
                      .update_all(contact_id: @base_contact.id, updated_at: Time.current) # rubocop:disable Rails/SkipsModelValidations
+  end
+
+  # #4145: o link de "Meus seguros" que a pessoa já recebeu continua abrindo os seguros dela.
+  def merge_links_dos_seguros
+    Carteira::LinkDosSeguros.where(account_id: @account.id, contact_id: @mergee_contact.id)
+                            .update_all(contact_id: @base_contact.id, updated_at: Time.current) # rubocop:disable Rails/SkipsModelValidations
   end
 
   # O contato absorvido é apagado logo depois. Sem isto, os cards ficariam sem contato (o Rails anula o vínculo) e os
