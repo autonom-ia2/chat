@@ -57,7 +57,11 @@ const estado = reactive({
   recusas: 0,
   // O que o Guia está fazendo no pedido em curso, na mesma frase do painel.
   passo: '',
+  // Quantas vezes a internet caiu.
+  quedas: 0,
 });
+// `semRede` só muda com o aviso do navegador, que chega um instante depois da queda.
+const semInternet = () => estado.semRede || !navigator.onLine;
 
 let motor = null;
 let som = null;
@@ -70,8 +74,8 @@ let tentando = null;
 let tentativas = 0;
 let relogio = null;
 let pedidos = 0;
-// O que ela pediu e ainda não chegou ao Guia: { pedido, lugar }, com a tela em que ela pediu. Sai na ordem, e só sai da
-// fila quem chegou.
+// O que ela pediu e ainda não chegou ao Guia: { pedido, lugar, antes }, com a tela em que ela pediu e, se já tentou ir, a
+// tentativa (`usePonteDaVoz`). Sai na ordem, e só sai da fila quem chegou.
 let guardados = [];
 let mandando = null;
 
@@ -147,11 +151,13 @@ const mostrarOQueFicou = () => {
   if (porContar.length) mostrar(porContar[porContar.length - 1].escrito);
 };
 
+let mandarGuardados = () => {};
+
 // O pedido vai para o Guia. Se a voz caiu enquanto ele trabalhava, o resultado aparece na barra, ou é contado quando ela
 // já voltou. `daVoz`: a ligação que pediu; enquanto ela durar, quem conta é ela mesma.
 const perguntar = async (
   pedido,
-  { andar, daVoz, lugar = motor.lugar() } = {}
+  { andar, daVoz, lugar = motor.lugar(), antes } = {}
 ) => {
   const fila = guardados;
   const deAgora = assunto;
@@ -169,15 +175,19 @@ const perguntar = async (
   };
   pedidos += 1;
   try {
-    const texto = await motor.perguntar(pedido, andar, podeLevar, lugar);
+    const texto = await motor.perguntar(pedido, andar, podeLevar, lugar, antes);
     entregar(texto, DE_ANTES);
     return texto;
   } catch (erro) {
-    const semInternet = estado.semRede || !navigator.onLine;
-    if (erro.naoChegou && semInternet && fila === guardados) {
-      guardados.unshift({ pedido, lugar });
+    if (erro.antes && fila === guardados) {
+      guardados.unshift({ pedido, lugar, antes: erro.antes });
       estado.guardou = true;
-    } else entregar(erro.message, NAO_DEU);
+      // Vai sozinho quando a internet voltar, ou já, se ela voltou antes de a ida cair: a voz que continuou ligada não
+      // diz que falhou nem convida a pedir de novo.
+      mandarGuardados();
+      return null;
+    }
+    entregar(erro.message, NAO_DEU);
     throw erro;
   }
 };
@@ -242,8 +252,8 @@ const ligar = async saudacao => {
       fluxo,
       saudacao,
       sinal: minha.signal,
-      perguntar: (pedido, andar, lugar) =>
-        perguntar(pedido, { andar, daVoz: minha, lugar }),
+      perguntar: (pedido, andar, lugar, antes) =>
+        perguntar(pedido, { andar, daVoz: minha, lugar, antes }),
       conversaId: () => motor.conversaId(),
       aoMudar: mudanca => daLigacao() && Object.assign(estado, mudanca),
       aoAcabar: fim => daLigacao() && acabou(fim),
@@ -403,17 +413,17 @@ const voltarAFalar = () => {
 };
 
 // Um de cada vez, na ordem em que ela escreveu. Outra conta ou conversa nova troca a fila, e esta para.
-const mandarGuardados = async () => {
+mandarGuardados = async () => {
   const fila = guardados;
   if (mandando === fila) return;
   mandando = fila;
   const seguinte = async () => {
-    if (fila !== guardados || !fila.length || estado.semRede) return;
-    const { pedido, lugar } = fila.shift();
+    if (fila !== guardados || !fila.length || semInternet()) return;
+    const { pedido, lugar, antes } = fila.shift();
     estado.guardou = fila.length > 0;
     // A rede voltou antes de a voz cair: ela conta, como o que se escreve na barra.
-    if (ligada() && voz) await voz.escrever(pedido, lugar);
-    else await perguntar(pedido, { lugar }).catch(() => {});
+    if (ligada() && voz) await voz.escrever(pedido, lugar, antes);
+    else await perguntar(pedido, { lugar, antes }).catch(() => {});
     await seguinte();
   };
   await seguinte();
@@ -469,6 +479,7 @@ const encerrar = () => {
 
 window.addEventListener('offline', () => {
   estado.semRede = true;
+  estado.quedas += 1;
 });
 window.addEventListener('online', () => {
   estado.semRede = false;

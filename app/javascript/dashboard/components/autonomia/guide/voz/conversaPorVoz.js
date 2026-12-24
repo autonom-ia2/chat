@@ -187,13 +187,13 @@ export const criarConversaPorVoz = ({
       );
     },
     // O que ela escreveu na barra também é pedido, e a voz conta o resultado.
-    escrever: async (pedido, lugar) => {
+    escrever: async (pedido, lugar, antes) => {
       trabalhos += 1;
       ultimaVoz = agora();
       juntar('pessoa', pedido);
       mudar({ quem: 'pessoa', frase: pedido, fase: faseAtual() });
       try {
-        const texto = await perguntar(pedido, undefined, lugar);
+        const texto = await perguntar(pedido, undefined, lugar, antes);
         if (encerrada || !texto) return;
         instruir(
           `A pessoa escreveu um pedido e ele já foi atendido. Conte em uma ou duas frases: ${emPedacos(paraFalar(texto))[0]}`

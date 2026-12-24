@@ -388,7 +388,7 @@ describe('useVozDoGuia', () => {
     await flushPromises();
     internet(false);
     motor.perguntar.mockRejectedValueOnce(
-      Object.assign(new Error(''), { naoChegou: true })
+      Object.assign(new Error(''), { antes: {} })
     );
     await opcoes.perguntar('Mova esses').catch(() => {});
     tela = 'outros cards';
@@ -396,6 +396,24 @@ describe('useVozDoGuia', () => {
     internet(true);
     await flushPromises();
     expect(motor.perguntar.mock.calls[1][3]).toEqual({ tela: 'três cards' });
+  });
+
+  it('a internet já tinha voltado quando a ida caiu: o pedido vai de novo na hora, e a voz não diz que falhou', async () => {
+    voz.conversar();
+    await flushPromises();
+    const antes = { mensagem: 1 };
+    motor.perguntar.mockRejectedValueOnce(
+      Object.assign(new Error('Não deu.'), { antes })
+    );
+    await expect(opcoes.perguntar('Para')).resolves.toBeNull();
+    await flushPromises();
+    expect(sessao.escrever).toHaveBeenCalledWith(
+      'Para',
+      { tela: 'três cards' },
+      antes
+    );
+    expect(sessao.contar).not.toHaveBeenCalled();
+    expect(voz.estado.guardou).toBe(false);
   });
 
   it('o pedido feito antes da queda é contado quando a voz já voltou', async () => {
@@ -702,7 +720,7 @@ describe('useVozDoGuia', () => {
     await voz.escrever('Dois');
     motor.perguntar.mockImplementationOnce(async () => {
       internet(false);
-      throw Object.assign(new Error('Sem rede.'), { naoChegou: true });
+      throw Object.assign(new Error('Sem rede.'), { antes: {} });
     });
     internet(true);
     await flushPromises();

@@ -319,11 +319,15 @@ describe('a conversa por voz no painel do Guia', () => {
     it('a internet voltou antes de a voz cair: também uma vez só', async () => {
       await internet(false);
       cai(caiu);
+      // A voz segue ligada: o pedido vai sozinho, e ela não diz que falhou nem convida a pedir de novo.
+      await expect(fala).resolves.toBeNull();
+      expect(estado.guardou).toBe(true);
       await internet(true);
       await esperarResposta();
       expect(chat).toHaveBeenCalledTimes(2);
       umNumeroSo();
       expect(baloes()).toEqual(CERTO);
+      expect(estado.guardou).toBe(false);
     });
 
     it('a internet voltou antes de a primeira ida cair: a voz não diz que falhou', async () => {

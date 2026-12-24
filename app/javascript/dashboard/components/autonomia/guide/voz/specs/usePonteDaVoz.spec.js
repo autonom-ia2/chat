@@ -6,7 +6,7 @@ import { usePonteDaVoz } from '../usePonteDaVoz';
 let motor;
 const mostrarPasso = vi.fn();
 const esquecerGuardados = vi.fn();
-const mockVoz = { semRede: false };
+const mockVoz = { semRede: false, quedas: 0 };
 vi.mock('../useVozDoGuia', () => ({
   useVozDoGuia: () => ({
     estado: mockVoz,
@@ -44,8 +44,23 @@ describe('usePonteDaVoz', () => {
 
   const guiaDiz = (content, extra = {}) =>
     store.addAssistantMessage({ content, ...extra });
-  const pedir = (texto, andar, conversando = () => true, lugar = undefined) =>
-    motor.perguntar(texto, andar, conversando, lugar);
+  // O que não chegou volta com a tentativa anterior, como na fila da voz.
+  let guardado = {};
+  const pedir = async (
+    texto,
+    andar,
+    conversando = () => true,
+    lugar = undefined
+  ) => {
+    const antes = guardado[texto];
+    delete guardado[texto];
+    try {
+      return await motor.perguntar(texto, andar, conversando, lugar, antes);
+    } catch (erro) {
+      guardado[texto] = erro.antes;
+      throw erro;
+    }
+  };
   const estadoDe = promessa => {
     const visto = { fim: 'esperando' };
     promessa.then(
@@ -56,6 +71,7 @@ describe('usePonteDaVoz', () => {
   };
 
   beforeEach(() => {
+    guardado = {};
     store.reset();
     podeEnviar = ref(true);
     enviar = vi.fn(texto => store.addUserMessage(texto));
@@ -292,6 +308,92 @@ describe('usePonteDaVoz', () => {
     expect(denovo).toEqual({ fim: 'ok', texto: 'Parei.' });
   });
 
+  it('a internet caiu e voltou antes de o "Para" cair: ele ainda vai, no mesmo balão', async () => {
+    const pedido = estadoDe(pedir('Para'));
+    await flushPromises();
+    mockVoz.quedas += 1;
+    store.marcarNaoEnviada(store.messages[0].id);
+    await flushPromises();
+    expect(pedido.fim).toBe('erro');
+    pedir('Para');
+    await flushPromises();
+    expect(reenviar).toHaveBeenCalledTimes(1);
+    expect(store.messages).toHaveLength(1);
+  });
+
+  it('a mesma frase dita de novo, com outros cards marcados, é outro pedido', async () => {
+    mockVoz.semRede = true;
+    let antes;
+    motor
+      .perguntar('Mova esses', undefined, () => true, { tela: 'três cards' })
+      .catch(erro => {
+        antes = erro.antes;
+      });
+    await flushPromises();
+    const { idDoEnvio } = store.messages[0];
+    guiaDiz('Não deu.', { repetir: 'Mova esses', idDoEnvio });
+    await flushPromises();
+    mockVoz.semRede = false;
+
+    const outros = { tela: 'outros cards' };
+    motor.perguntar('Mova esses', undefined, () => true, outros);
+    await flushPromises();
+    expect(tentarDeNovo).not.toHaveBeenCalled();
+    expect(enviar).toHaveBeenLastCalledWith('Mova esses', { lugar: outros });
+    motor.perguntar('Mova esses', undefined, () => true, {}, antes);
+    await flushPromises();
+    expect(tentarDeNovo).toHaveBeenCalledTimes(1);
+    expect(enviar).toHaveBeenCalledTimes(2);
+  });
+
+  describe('reabriu a mesma conversa pelo histórico', () => {
+    const reabrir = id => store.hidratar({ id, turnos: [] }, {});
+    beforeEach(async () => {
+      store.addUserMessage('Um');
+      store.definirConversa(9);
+      await flushPromises();
+      esquecerGuardados.mockClear();
+    });
+
+    it('o que estava guardado continua dela; em outra, não', async () => {
+      reabrir(9);
+      await flushPromises();
+      expect(esquecerGuardados).not.toHaveBeenCalled();
+      store.addUserMessage('Dois');
+      await flushPromises();
+      reabrir(8);
+      await flushPromises();
+      expect(esquecerGuardados).toHaveBeenCalledTimes(1);
+    });
+
+    it('o que esperava a vez vai', async () => {
+      podeEnviar.value = false;
+      pedir('Cria um funil');
+      await flushPromises();
+      reabrir(9);
+      podeEnviar.value = true;
+      await flushPromises();
+      expect(enviar).toHaveBeenCalledWith('Cria um funil', {});
+    });
+
+    it('o que não tinha chegado vai com o mesmo número', async () => {
+      mockVoz.semRede = true;
+      estadoDe(pedir('Cria um funil'));
+      await flushPromises();
+      const { idDoEnvio } = store.messages[1];
+      guiaDiz('Não deu.', { repetir: 'Cria um funil', idDoEnvio });
+      await flushPromises();
+      mockVoz.semRede = false;
+      reabrir(9);
+      await flushPromises();
+      pedir('Cria um funil');
+      await flushPromises();
+      expect(enviar).toHaveBeenLastCalledWith('Cria um funil', {
+        repetida: { idDoEnvio },
+      });
+    });
+  });
+
   it('ela mesma mandou de novo pelo balão: a voz não manda outra vez, e conta a resposta', async () => {
     mockVoz.semRede = true;
     estadoDe(pedir('Cria um funil'));
@@ -488,6 +590,50 @@ describe('usePonteDaVoz', () => {
       guiaDiz('Pus quatro etapas.', { pedidoId: 12 });
       await flushPromises();
       expect(correcao.texto).toBe('Pus quatro etapas.');
+    });
+
+    it('a resposta do primeiro se perdeu e voltou: a voz conta as duas, cada uma na sua vez', async () => {
+      const falha = guiaDiz('Não deu.', {
+        retomar: { id: 10, pergunta: 'Cria um funil' },
+      });
+      store.tirarFalha(falha.id);
+      await flushPromises();
+      expect([primeiro.fim, correcao.fim]).toEqual(['esperando', 'esperando']);
+      guiaDiz('Criei o funil.', { pedidoId: 10 });
+      await flushPromises();
+      expect(primeiro.texto).toBe('Criei o funil.');
+      expect(correcao.fim).toBe('esperando');
+      guiaDiz('Pus quatro etapas.', { pedidoId: 12 });
+      await flushPromises();
+      expect(correcao.texto).toBe('Pus quatro etapas.');
+    });
+
+    it('a resposta do primeiro se perdeu e ficou o aviso: a falha é dele, e não da correção', async () => {
+      guiaDiz('Não deu.', { retomar: { id: 10, pergunta: 'Cria um funil' } });
+      store.fecharPendente(store.pendente().chave);
+      await flushPromises();
+      expect(primeiro.fim).toBe('erro');
+      expect(correcao.fim).toBe('esperando');
+    });
+
+    it('entrou no trabalho, e a resposta dele se perdeu e voltou: a voz conta', async () => {
+      store.marcarJunto(mensagem, 11);
+      await flushPromises();
+      mockVoz.quedas += 1;
+      store.fecharPendente(store.pendente().chave);
+      const falha = guiaDiz('Não deu.', {
+        retomar: { id: 10, pergunta: 'Cria um funil' },
+      });
+      await flushPromises();
+      expect(correcao.fim).toBe('erro');
+      store.tirarFalha(falha.id);
+      await flushPromises();
+      const denovo = estadoDe(pedir('Com quatro etapas'));
+      await flushPromises();
+      expect(denovo.fim).toBe('esperando');
+      guiaDiz('Criei com quatro etapas.', { pedidoId: 10 });
+      await flushPromises();
+      expect(denovo.texto).toBe('Criei com quatro etapas.');
     });
 
     it('entrou no mesmo trabalho: não conta de novo', async () => {
