@@ -164,6 +164,39 @@ describe('GuideComposer — arquivos', () => {
     expect(enviar(wrapper).attributes('disabled')).toBeDefined();
     expect(wrapper.text()).toContain('AUTONOMIA_GUIDE.FILE.WAIT');
   });
+
+  // #4083 — uma foto colada no meio da resposta prendia até o "pare".
+  it.each(['pare', ''])(
+    'com o Guia trabalhando, a foto pronta sai na hora (texto: "%s")',
+    async texto => {
+      const onSend = vi.fn(() => true);
+      const wrapper = montar({
+        onSend,
+        isBusy: true,
+        escreveNoMeio: true,
+        arquivos: [{ id: 1, nome: 'a.png', estado: 'pronto', tipo: 'imagem' }],
+      });
+      const textarea = wrapper.find('textarea');
+      await textarea.setValue(texto);
+
+      expect(enviar(wrapper).attributes('disabled')).toBeUndefined();
+      await textarea.trigger('keydown', { key: 'Enter' });
+
+      expect(onSend).toHaveBeenCalledWith(texto);
+    }
+  );
+
+  it('com o Guia trabalhando, o clipe e o arrastar continuam valendo', async () => {
+    const foto = new File(['png'], 'image.png', { type: 'image/png' });
+    const wrapper = montar({ isBusy: true, escreveNoMeio: true });
+
+    expect(
+      botao(wrapper, 'AUTONOMIA_GUIDE.FILE.ATTACH').attributes('disabled')
+    ).toBeUndefined();
+    await wrapper.trigger('drop', { dataTransfer: { files: [foto] } });
+
+    expect(wrapper.emitted('anexar')[0]).toEqual([foto]);
+  });
 });
 
 describe('GuideComposer — microfone ou enviar, como no WhatsApp', () => {

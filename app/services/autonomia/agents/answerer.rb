@@ -535,11 +535,12 @@ module Autonomia
       def mensagens_novas_da_pessoa
         return [] unless @operador.respond_to?(:mensagens_novas)
 
-        textos = @operador.mensagens_novas
-        return [] if textos.empty?
+        novas = @operador.mensagens_novas
+        return [] if novas[:textos].empty?
 
-        [PromptParts::Mensagem.montar('developer', AVISO_DE_MENSAGEM_NOVA)] +
-          textos.map { |texto| PromptParts::Mensagem.montar('user', texto) }
+        [PromptParts::Mensagem.montar('developer', AVISO_DE_MENSAGEM_NOVA),
+         (PromptParts::Documentos.mensagem(novas[:documentos]) if novas[:documentos].any?)].compact +
+          novas[:textos].map { |texto| PromptParts::Mensagem.montar('user', texto) }
       end
 
       def saidas_das_chamadas(calls, repetidas, tools_by_slug, specialists_by_function)

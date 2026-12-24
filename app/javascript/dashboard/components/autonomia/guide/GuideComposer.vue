@@ -29,8 +29,8 @@ const props = defineProps({
     type: Boolean,
     default: false,
   },
-  // Com o Guia trabalhando, a pessoa ainda pode escrever: o texto entra no
-  // trabalho em curso e ele decide o que fazer com ele. Anexo e voz esperam.
+  // Com o Guia trabalhando, a pessoa ainda pode escrever: o texto e os
+  // anexos entram no trabalho em curso e ele decide o que fazer. A voz espera.
   escreveNoMeio: {
     type: Boolean,
     default: false,
@@ -130,14 +130,11 @@ const adjustHeight = () => {
   textareaRef.value.style.height = `${textareaRef.value.scrollHeight}px`;
 };
 
-// Ocupado, só o texto sai (e sem anexo esperando): `escreveNoMeio`.
-const textoTravado = computed(() => props.isBusy && !props.escreveNoMeio);
-const envioTravado = computed(
-  () => textoTravado.value || (props.isBusy && anexoEsperando.value)
-);
+const campoTravado = computed(() => props.isBusy && !props.escreveNoMeio);
+const envioTravado = computed(() => campoTravado.value || algumSubindo.value);
 
 const sendMessage = () => {
-  if (envioTravado.value || algumSubindo.value) return;
+  if (envioTravado.value) return;
   if (!temTexto.value && !anexoEsperando.value) return;
   if (!props.onSend(message.value)) return;
   message.value = '';
@@ -299,14 +296,14 @@ useEventListener(
 
 // Arrastar fotos e arquivos para a caixa de digitar.
 const arrastarPorCima = event => {
-  if (gravando.value || props.isBusy) return;
+  if (gravando.value || campoTravado.value) return;
   if (!Array.from(event.dataTransfer?.types || []).includes('Files')) return;
   arrastando.value = true;
 };
 
 const soltar = event => {
   arrastando.value = false;
-  if (gravando.value || props.isBusy) return;
+  if (gravando.value || campoTravado.value) return;
   anexarTodos(event.dataTransfer?.files);
 };
 
@@ -434,7 +431,7 @@ onMounted(() => {
       />
       <button
         type="button"
-        :disabled="isBusy"
+        :disabled="campoTravado"
         :aria-label="$t('AUTONOMIA_GUIDE.FILE.ATTACH')"
         class="absolute ltr:left-1 rtl:right-1 top-1/2 -translate-y-1/2 h-11 w-11 flex items-center justify-center rounded-full text-n-slate-11 hover:text-n-blue-11 focus-visible:outline-2 focus-visible:outline focus-visible:outline-n-blue-11 disabled:cursor-not-allowed disabled:opacity-60"
         @click="escolherArquivo"
@@ -444,7 +441,7 @@ onMounted(() => {
       <textarea
         ref="textareaRef"
         v-model="message"
-        :readonly="textoTravado"
+        :readonly="campoTravado"
         :aria-busy="isBusy ? 'true' : 'false'"
         :placeholder="
           isBusy && escreveNoMeio
@@ -470,7 +467,7 @@ onMounted(() => {
       </button>
       <button
         v-else
-        :disabled="envioTravado || algumSubindo"
+        :disabled="envioTravado"
         :aria-label="$t('AUTONOMIA_GUIDE.A11Y.SEND')"
         class="absolute ltr:right-1 rtl:left-1 top-1/2 -translate-y-1/2 h-11 w-11 flex items-center justify-center rounded-full bg-n-blue-11 text-white hover:opacity-90 focus-visible:outline-2 focus-visible:outline focus-visible:outline-offset-2 focus-visible:outline-n-blue-11 disabled:cursor-not-allowed disabled:opacity-50"
         type="submit"

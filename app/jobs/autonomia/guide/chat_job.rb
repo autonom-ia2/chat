@@ -139,10 +139,11 @@ class Autonomia::Guide::ChatJob < ApplicationJob
   end
 
   # A mesma pessoa, tela e idioma; o texto é o que ela escreveu, e o histórico já traz a resposta que acabou de sair.
-  # Os anexos eram da pergunta anterior: o Guia não os relê.
+  # Os anexos da pergunta anterior o Guia não relê; os que foram junto das mensagens novas, sim (#4083).
   def pergunta_seguinte(seguinte, adiante, pergunta)
     conversa = ::Autonomia::Guide::Turno.find_by(pedido_id: seguinte)&.conversa
-    pergunta.merge('mensagem' => adiante.pluck('texto').join("\n\n"), 'arquivos' => [],
+    novos = adiante.flat_map { |junta| Array(junta['arquivos']) }.uniq - Array(pergunta['arquivos'])
+    pergunta.merge('mensagem' => adiante.pluck('texto').join("\n\n"), 'arquivos' => novos,
                    'historico' => conversa ? conversa.historico(exceto: seguinte) : pergunta['historico'])
   end
 

@@ -651,15 +651,17 @@ export function useRespostaDoGuia({
   // ela — parar, mudar o caminho ou seguir. A resposta continua sendo a do
   // pedido em curso. Se ele terminou bem nessa hora, a mensagem vira pergunta
   // comum e a tela busca a resposta dela em seguida.
-  const juntarAoTrabalho = message => {
+  // #4083 — a foto e o arquivo que esperavam no campo vão junto, e ele lê também.
+  const juntarAoTrabalho = (message, texto) => {
     const pendente = store.pendente();
     if (!pendente?.id) {
       useAlert(t('AUTONOMIA_GUIDE.SENDING'));
       return false;
     }
     const conta = accountId.value;
+    const registro = store.addUserMessage(message, { texto });
     const doEnvio = {
-      registroId: store.addUserMessage(message).id,
+      registroId: registro.id,
       texto: message,
       vezes: store.vezesQueEscreveu(message),
       conta,
@@ -675,6 +677,7 @@ export function useRespostaDoGuia({
       tela: telaDaPergunta(),
       arquivos: store.arquivosProntos(),
       conversaId: store.conversaAtual(),
+      anexos: anexosDe(registro),
       juntoDe: pendente.id,
     })
       .then(({ data }) => {
@@ -706,18 +709,16 @@ export function useRespostaDoGuia({
       useAlert(t('AUTONOMIA_GUIDE.FILE.WAIT'));
       return false;
     }
-    // Anexo novo espera o Guia terminar: ele lê os arquivos no começo do turno.
-    if (ocupado.value && temTexto && !prontos.length && !transcrevendo.value) {
-      return juntarAoTrabalho(message);
-    }
-    if (!podeEnviar()) return false;
     const conteudo = temTexto
       ? message
       : t('AUTONOMIA_GUIDE.FILE.DEFAULT_MESSAGE');
+    const texto = temTexto ? message : '';
+    if (ocupado.value && !transcrevendo.value) {
+      return juntarAoTrabalho(conteudo, texto);
+    }
+    if (!podeEnviar()) return false;
     const { conta, pedido } = abrirPedido();
-    const registro = store.addUserMessage(conteudo, {
-      texto: temTexto ? message : '',
-    });
+    const registro = store.addUserMessage(conteudo, { texto });
     requestReply(conta, conteudo, pedido, registro);
     return true;
   };

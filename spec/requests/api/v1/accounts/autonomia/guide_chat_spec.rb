@@ -146,6 +146,18 @@ RSpec.describe 'Guia da Plataforma — pergunta em segundo plano', type: :reques
       expect(Autonomia::Guide::Turno.find_by(pedido_id: nova)).to have_attributes(status: 'junto', junto_de: pedido)
     end
 
+    # #4083 — a foto colada no meio da resposta vai com a mensagem, e volta no balão ao reabrir a conversa.
+    it 'leva os arquivos que foram junto', :aggregate_failures do
+      pedido, conversa_id = primeira_pergunta
+
+      post rota, params: { message: 'usa este logo', junto_de: pedido, conversa_id: conversa_id, arquivos: ['foto-1'],
+                           anexos: [{ nome: 'logo.png', tipo: 'imagem' }] },
+                 headers: admin.create_new_auth_token, as: :json
+
+      expect(Autonomia::Guide::Pedido.retirar_juntas(pedido)).to contain_exactly(hash_including('texto' => 'usa este logo', 'arquivos' => ['foto-1']))
+      expect(Autonomia::Guide::Turno.find_by(pedido_id: response.parsed_body['id']).anexos).to eq([{ 'nome' => 'logo.png', 'tipo' => 'imagem' }])
+    end
+
     it 'com o pedido anterior já terminado, vira pergunta comum', :aggregate_failures do
       pedido, conversa_id = primeira_pergunta
       Autonomia::Guide::Pedido.concluir(pedido, { text: 'pronto' })

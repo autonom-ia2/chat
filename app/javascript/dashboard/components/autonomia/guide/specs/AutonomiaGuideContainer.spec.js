@@ -1266,6 +1266,50 @@ describe('AutonomiaGuideContainer — voz e anexos', () => {
     expect(AutonomiaGuideAPI.chat).not.toHaveBeenCalled();
     expect(useAlert).toHaveBeenCalledWith('AUTONOMIA_GUIDE.FILE.WAIT');
   });
+
+  // #4083 — a foto colada no meio da resposta entra no trabalho em curso.
+  it.each([
+    ['usa este logo', 'usa este logo'],
+    ['', 'AUTONOMIA_GUIDE.FILE.DEFAULT_MESSAGE'],
+  ])(
+    'com o Guia trabalhando, a foto sai junto com o texto "%s"',
+    async (texto, message) => {
+      AutonomiaGuideAPI.chat
+        .mockResolvedValueOnce({ data: { id: 'pedido-1', status: 'pending' } })
+        .mockResolvedValueOnce({
+          data: { id: 'pedido-2', status: 'pending', junto_de: 'pedido-1' },
+        });
+      AutonomiaGuideAPI.resposta.mockResolvedValue({
+        data: { status: 'pending' },
+      });
+      AutonomiaGuideAPI.enviarArquivo.mockResolvedValue({
+        data: { signed_id: 'foto-1' },
+      });
+      wrapper = mountGuide();
+      await perguntar(wrapper, 'monta a mensagem');
+      composer().vm.$emit(
+        'anexar',
+        new File(['x'], 'a.png', { type: 'image/png' })
+      );
+      await flushPromises();
+
+      expect(composer().props('onSend')(texto)).toBe(true);
+      await flushPromises();
+
+      expect(AutonomiaGuideAPI.chat).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          message,
+          arquivos: ['foto-1'],
+          anexos: [{ nome: 'a.png', tipo: 'imagem' }],
+          juntoDe: 'pedido-1',
+        })
+      );
+      const doMeio = useAutonomiaGuideStore().messages.at(-1);
+      expect(doMeio.texto).toBe(texto);
+      expect(doMeio.anexos).toHaveLength(1);
+      expect(composer().props('arquivos')).toHaveLength(0);
+    }
+  );
 });
 
 // #861 — a conversa fica guardada: abrir o painel reabre a atual, e a pergunta
