@@ -15,6 +15,7 @@ module Autonomia::Guide::TelaDoAssunto
                                 whatsapp_hybrid_connections autonomia/inboxes autonomia/invite_connection],
     'campaigns_journey_index' => %w[campaigns campaign_journey whatsapp_api_campaigns email_campaigns],
     'campaigns_meta_ads_index' => %w[crm/meta_ads_connection crm/meta_ads_lead_forms crm/google_conversion_feed],
+    'campaigns_tracked_links_index' => %w[ctwa_tracked_links],
     'seus_posts_index' => %w[seus_posts],
     'crm_kanban_index' => %w[crm],
     'crm_calendar_index' => %w[crm/meetings],

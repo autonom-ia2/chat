@@ -173,6 +173,7 @@ en:
         already_undone: 'This was already undone.'
         expired: 'The 5 days to undo this have passed.'
         conflitos:
+          ficou_pausada: 'The automation "%{nome}" is off.'
           ficou_desligada: 'The automation stayed off. To bring it back, ask to turn it on again.'
           automacao_ja_ligada: 'The automation was already turned on, so it stayed as it is.'
           automacao_ja_executada: 'The automation already ran, so it stayed as it is.'
@@ -181,6 +182,8 @@ en:
           mudou_depois: 'Someone changed the automation after this, so it stayed as it is.'
           has_children: 'Other things were linked to this later (like conversations or cards), so it stayed. To remove it, delete it on the screen.'
           not_destroyed: 'The platform did not allow deleting this, so it stayed as it is.'
+          already_taken: 'Another record is already using this name or data, so this stayed as it is.'
+          missing_parent: 'What this depended on no longer exists, so it did not come back.'
       records:
         automation_rule: 'Automation'
       fields:
