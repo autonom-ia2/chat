@@ -128,6 +128,9 @@ class Autonomia::Agents::Operate::ResponderAPassagem < Autonomia::Agents::Operat
     registrar_silencio('pessoa_proxima')
   end
 
+  # #4010: nem a atendente que parou de vender devolve na hora a conversa que uma pessoa acabou de lhe passar.
+  def passa_sem_nada_a_dizer? = false
+
   def handoff_if_signaled(_result)
     nil
   end

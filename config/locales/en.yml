@@ -465,6 +465,13 @@ en:
       cotacao_plano: 'Quote Agent'
       prospeccao_plano: 'Prospecting'
       site_no_ar: 'Your chat is live on %{site}'
+      venda_no_direct_wants: '%{nome} wants to buy'
+      venda_no_direct_price: '%{nome} asked for a price'
+      direct_parado: 'Nobody is answering your Direct'
+    venda_no_direct:
+      alguem: 'Someone'
+    direct_parado:
+      corpo: 'tap here and choose who will answer.'
     prospeccao_plano:
       sem_nome: 'Prospecting'
       ultimo_dia: "Today is Prospecting's last free day. Tap here to see the price and say OK to keep going tomorrow."
