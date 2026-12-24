@@ -818,12 +818,13 @@ const classeDoPainel = computed(() =>
                 "
               >
                 <!-- O que vai sair fica à vista até a pessoa responder: num cartão mais
-                     alto que a tela, ela lê a mensagem sem perder o dia e a hora. -->
+                     alto que a tela, ela lê a mensagem sem perder o dia e a hora. Com o
+                     celular deitado ou o teclado aberto, cobriria os botões: aí rola. -->
                 <div
                   data-o-que-muda
                   class="flex flex-col gap-2"
                   :class="{
-                    'sticky -top-4 z-10 -mx-4 -mt-4 -mb-2 px-4 pt-4 pb-2 rounded-t-xl bg-n-amber-2':
+                    '[@media(min-height:500px)]:sticky -top-4 z-10 -mx-4 -mt-4 -mb-2 px-4 pt-4 pb-2 rounded-t-xl bg-n-amber-2':
                       daVez(item),
                   }"
                 >

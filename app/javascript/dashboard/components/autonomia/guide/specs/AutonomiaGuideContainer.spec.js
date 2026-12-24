@@ -2780,12 +2780,13 @@ describe('AutonomiaGuideContainer — nunca no escuro', () => {
     expect(conversa.scrollTop).toBe(2000);
     const oQueMuda = wrapper.get('[data-o-que-muda]');
     expect(oQueMuda.text()).toContain(ACAO.descricao.frase);
-    expect(oQueMuda.classes()).toContain('sticky');
+    const preso = '[@media(min-height:500px)]:sticky';
+    expect(oQueMuda.classes()).toContain(preso);
 
     await findByLabel(wrapper, 'AUTONOMIA_GUIDE.ACTION.CANCEL').trigger(
       'click'
     );
-    expect(oQueMuda.classes()).not.toContain('sticky');
+    expect(oQueMuda.classes()).not.toContain(preso);
   });
 
   it('com outra pergunta na fila, a resposta pronta não sai de vista', async () => {
