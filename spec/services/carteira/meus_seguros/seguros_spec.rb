@@ -59,10 +59,14 @@ RSpec.describe Carteira::MeusSeguros::Seguros, :aggregate_failures do
 
   it 'o PDF trocado com a página já aberta também espera a leitura: o toque no botão não entrega o que ninguém conferiu' do
     allow(Carteira::Coberturas).to receive(:liberada?).and_return(true)
-    carro = guardar_pdf_na(criar_apolice(marina))
+    carro = guardar_pdf_na(criar_apolice(marina, fim_vigencia: hoje - 1))
     seguros = described_class.new(marina)
-    expect { expect(seguros.com_pdf(seguros.da_ficha, carro.id)).to be_nil }.to have_enqueued_job(Carteira::LerCoberturasJob).once
+    na_tela
+    carro.reload.update!(coberturas: { 'linhas' => [] })
+    expect(seguros.com_pdf(seguros.da_ficha, carro.id)).to eq(carro)
 
+    guardar_pdf_na(carro.reload)
+    expect { expect(seguros.com_pdf(seguros.da_ficha, carro.id)).to be_nil }.to have_enqueued_job(Carteira::LerCoberturasJob).once
     carro.reload.update!(coberturas: { 'linhas' => [] })
     expect(seguros.com_pdf(seguros.da_ficha, carro.id)).to eq(carro)
   end

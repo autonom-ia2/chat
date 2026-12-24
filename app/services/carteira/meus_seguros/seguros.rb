@@ -60,15 +60,14 @@ class Carteira::MeusSeguros::Seguros
     apolice if pdf?(apolice)
   end
 
-  # O PDF que chegou agora: uma leitura por PDF, a mesma que a rotina faria depois (Carteira::Coberturas). A que desistiu não é
-  # pedida de novo daqui: o PDF voltaria a sumir a cada visita.
+  # O PDF que chegou agora: uma leitura por PDF, a mesma da rotina (Carteira::Coberturas), também no que venceu há pouco e ainda
+  # aparece. A que desistiu não é pedida de novo daqui: o PDF voltaria a sumir a cada visita.
   def pedir_leituras(apolices) = ler_ja(apolices_na_tela(apolices))
 
   private
 
   def ler_ja(na_tela)
-    em_dia = na_tela.reject { |apolice| situacao(apolice) == VENCEU }
-    faltam = em_dia.select { |apolice| apolice.pdf.attached? && Carteira::Coberturas.de(apolice).nil? }
+    faltam = na_tela.select { |apolice| apolice.pdf.attached? && Carteira::Coberturas.de(apolice).nil? }
     faltam.each { |apolice| Carteira::Coberturas.pedir(apolice, agora: true) unless Carteira::Coberturas.desistiu?(apolice) }
   end
 
