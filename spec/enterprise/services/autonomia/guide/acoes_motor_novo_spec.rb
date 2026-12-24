@@ -225,7 +225,7 @@ RSpec.describe Autonomia::Guide::Acoes do
       before do
         account.enable_features!('automacao_passos_novos')
         quem_ligou.account_users.find_by(account: account).update!(role: :administrator)
-        expect(automacao.ativa).to be(true)
+        automacao.reload
         gravando(0) do
           para(admin).executar('PATCH autonomia/automacoes/:id',
                                { caminho: { id: bloco.id }, corpo: { 'receita' => outra_receita, 'base_versao_id' => bloco.versao_ativa_id } })
@@ -236,7 +236,7 @@ RSpec.describe Autonomia::Guide::Acoes do
         create(:autonomia_automacao, account: account, bloco: true).tap { |definicao| definicao.salvar_versao!(receita: receita, autor: admin) }
       end
 
-      def espera_continuar_pausada(relatorio)
+      def expect_continuar_pausada(relatorio)
         texto = I18n.t('autonomia.guide.undo.conflitos.ficou_pausada', nome: 'Lembrete da casa')
         expect(relatorio['conflitos']).to include(a_hash_including('motivo' => 'ficou_pausada', 'id' => automacao.id, 'texto' => texto))
         expect(automacao.reload.ativa).to be(false)
@@ -257,19 +257,19 @@ RSpec.describe Autonomia::Guide::Acoes do
       it 'fica pausada quando alguém mexeu nela depois', :aggregate_failures do
         automacao.reload.salvar_versao!(receita: automacao.versao_ativa.receita, autor: quem_ligou)
 
-        espera_continuar_pausada(desfazer)
+        expect_continuar_pausada(desfazer)
       end
 
       it 'fica pausada quando o bloco não voltou, porque alguém salvou por cima', :aggregate_failures do
         bloco.reload.salvar_versao!(receita: receita, autor: admin)
 
-        espera_continuar_pausada(desfazer)
+        expect_continuar_pausada(desfazer)
       end
 
       it 'fica pausada quando outro bloco que ela usa mudou no meio', :aggregate_failures do
         outro_bloco.reload.salvar_versao!(receita: outra_receita, autor: admin)
 
-        espera_continuar_pausada(desfazer)
+        expect_continuar_pausada(desfazer)
       end
 
       # Outra execução ajustou o outro bloco e foi desfeita agora, com a automação já pausada.
@@ -284,7 +284,7 @@ RSpec.describe Autonomia::Guide::Acoes do
       it 'fica pausada quando outro bloco voltou a uma versão de antes da pausa', :aggregate_failures do
         outro_bloco_desfeito!(1.hour.ago)
 
-        espera_continuar_pausada(desfazer)
+        expect_continuar_pausada(desfazer)
       end
 
       it 'volta a rodar quando outro bloco mudou e voltou durante a pausa', :aggregate_failures do
@@ -296,7 +296,7 @@ RSpec.describe Autonomia::Guide::Acoes do
 
       it 'o cartão deixa de pedir para ligar quando alguém já ligou', :aggregate_failures do
         outro_bloco.reload.salvar_versao!(receita: outra_receita, autor: admin)
-        espera_continuar_pausada(desfazer)
+        expect_continuar_pausada(desfazer)
         automacao.assumir_e_religar!(admin, versao_id: automacao.versao_ativa_id)
 
         conflito = execucao.reload.resumo['relatorio']['conflitos'].find { |item| item['motivo'] == 'ficou_pausada' }
@@ -325,7 +325,7 @@ RSpec.describe Autonomia::Guide::Acoes do
       it 'fica pausada quando quem a ligou perdeu o acesso', :aggregate_failures do
         quem_ligou.account_users.find_by(account: account).update!(role: :agent)
 
-        espera_continuar_pausada(desfazer)
+        expect_continuar_pausada(desfazer)
       end
 
       it 'a que alguém já ligou de novo segue ligada', :aggregate_failures do

@@ -70,8 +70,12 @@ class Autonomia::Guide::PausadasPeloBloco
     ajustado, outros = automacao.blocos_alcancados.partition { |usado| usado.id == bloco.record_id }
     return false if ajustado.any? { |usado| usado.versao_ativa_id != bloco.antes['versao_ativa_id'] }
 
-    outros.none? { |usado| usado.versao_ativa.nil? || usado.versao_ativa.created_at > pausada_em } &&
-      !desfeitos_depois?(outros.map(&:id), pausada_em)
+    outros.all? { |usado| mesma_versao_desde?(usado, pausada_em) } && !desfeitos_depois?(outros.map(&:id), pausada_em)
+  end
+
+  def mesma_versao_desde?(bloco, pausada_em)
+    versao = bloco.versao_ativa
+    versao.present? && versao.created_at <= pausada_em
   end
 
   # O ajuste de antes da pausa, desfeito depois dela, devolve o bloco a uma versão que a data não mostra. O ajuste feito

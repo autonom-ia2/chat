@@ -36,11 +36,13 @@ class Autonomia::Guide::Diario::Pendurados
 
     apaga = APAGAM.include?(associacao.options[:dependent])
     @sessao.sem_filhos(associacao.klass.table_name) if apaga && filhos.empty?
-    colunas = [*associacao.foreign_key, associacao.type].compact.map(&:to_s)
     return if FILAS.include?(associacao.klass.table_name)
 
+    colunas = colunas_do_vinculo(associacao)
     filhos.each { |filho| apaga ? apagado(filho) : solto(filho, colunas) }
   end
+
+  def colunas_do_vinculo(associacao) = [*associacao.foreign_key, associacao.type].compact.map(&:to_s)
 
   def apagado(filho)
     ::Autonomia::Guide::Diario.anotar(filho, 'destroy', antes: ::Autonomia::Guide::Diario.linha(filho))

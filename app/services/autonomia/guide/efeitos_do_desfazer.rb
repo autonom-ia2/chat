@@ -45,11 +45,19 @@ class Autonomia::Guide::EfeitosDoDesfazer
 
   def anotar_copias(mudanca, dados)
     case mudanca.record_type
-    when 'ActsAsTaggableOn::Tagging' then @conversas << dados['taggable_id'] if dados['taggable_type'] == 'Conversation'
-    when 'Label' then @trocas << [mudanca.record_id, dados['title'], mudanca.antes['title']] if mudou?(mudanca, 'title')
+    when 'ActsAsTaggableOn::Tagging' then anotar_conversa(dados)
+    when 'Label' then anotar_troca_de_nome(mudanca, dados)
     when 'Company' then @empresas << mudanca.record_id if mudou?(mudanca, 'name')
-    when 'Autonomia::Agents::Agent' then @agentes << mudanca.record_id if mudou?(mudanca, 'enabled') || mudou?(mudanca, 'status')
+    when 'Autonomia::Agents::Agent' then @agentes << mudanca.record_id if mudou?(mudanca, 'enabled', 'status')
     end
+  end
+
+  def anotar_conversa(dados)
+    @conversas << dados['taggable_id'] if dados['taggable_type'] == 'Conversation'
+  end
+
+  def anotar_troca_de_nome(mudanca, dados)
+    @trocas << [mudanca.record_id, dados['title'], mudanca.antes['title']] if mudou?(mudanca, 'title')
   end
 
   # A lista que o painel guarda e que esta mudança altera, ou nil.
@@ -60,7 +68,7 @@ class Autonomia::Guide::EfeitosDoDesfazer
     LISTA_DO_MEMBRO[record_type]
   end
 
-  def mudou?(mudanca, coluna) = mudanca.operacao == 'update' && mudanca.antes.key?(coluna)
+  def mudou?(mudanca, *colunas) = mudanca.operacao == 'update' && mudanca.antes.keys.intersect?(colunas)
 
   # O agente voltou por SQL, sem o callback que acerta o espelho dele em cada caixa (`Espelhos#sync_mirror_bots`). Sem
   # isto, a conversa ficaria com um agente parado, que não responde.
