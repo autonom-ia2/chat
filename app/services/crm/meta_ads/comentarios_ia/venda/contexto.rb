@@ -40,7 +40,7 @@ class Crm::MetaAds::ComentariosIa::Venda::Contexto
                    'motivo para `should_handoff`, mesmo que a sua resposta fale em chamar alguém: responda você, e marque em `venda` o ' \
                    'que for de compra ou de preço. No resto, vale o que você já segue para passar a conversa.'.freeze
   JA_QUER = 'Ela já disse que quer comprar: não ofereça de novo, ajude a concluir.'.freeze
-  HORARIO = 'Quando ela der o número sem dizer o horário, confirme e pergunte o melhor horário.'.freeze
+  HORARIO = 'Quando ela der o número completo, com DDD, sem dizer o horário, confirme e pergunte o melhor horário.'.freeze
   JA_DEIXOU = 'Ela já deixou o WhatsApp: não peça de novo.'.freeze
   VARIOS = 'São produtos diferentes. Escreva a resposta em `partes`: uma parte para cada produto de que falar, com o id dele em ' \
            '`produto`, e `produto` nulo no que não é de nenhum. Numa parte só entram as marcas daquele produto. Se ela quiser comprar, ' \

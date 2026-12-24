@@ -100,6 +100,14 @@ RSpec.describe Autonomia::Agents::Operate::Responder do
           expect(passou?).to be(true)
         end
 
+        it 'a dona já tinha falado com ela por um preço, e agora ela quer comprar: um aviso novo, sem passagem', :aggregate_failures do
+          Crm::MetaAdsCommentSale.create!(account: account, care: care, conversation: conversation, price_asked_at: 1.hour.ago,
+                                          contacted_at: 5.minutes.ago)
+
+          expect { responder }.to have_enqueued_job(venda::AvisarJob).with(kind_of(Integer), 'wants').once
+          expect([espera?, avisou?]).to eq([false, false])
+        end
+
         it 'a dona já tinha falado com ela: não há aviso novo, e a passagem vale', :aggregate_failures do
           Crm::MetaAdsCommentSale.create!(account: account, care: care, conversation: conversation, wants_at: 1.hour.ago, contacted_at: 5.minutes.ago)
 
