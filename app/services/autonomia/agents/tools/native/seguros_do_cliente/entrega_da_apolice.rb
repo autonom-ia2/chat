@@ -23,8 +23,6 @@ class Autonomia::Agents::Tools::Native::SegurosDoCliente::EntregaDaApolice
   CHAVE_NO_WHATSAPP = 'autonomia_apolice_no_whatsapp'.freeze
   POSICAO = 'antes'.freeze
   HA_POUCO = 10.minutes
-  # Quantas conversas do segurado olhar, da mais recente para trás: uma por WhatsApp dele.
-  CONVERSAS_DELE = 10
   # O oficial, e o por QR Code, que é um canal de API.
   DE_WHATSAPP = %w[Channel::Whatsapp Channel::Api].freeze
   DE_NOVO = 'de_novo'.freeze
@@ -59,9 +57,7 @@ class Autonomia::Agents::Tools::Native::SegurosDoCliente::EntregaDaApolice
       return conversation if vai_nesta_conversa?(conversation)
       return if apolice.contact_id.nil?
 
-      no_whatsapp(apolice).order(last_activity_at: :desc).limit(CONVERSAS_DELE).find do |outra|
-        vai_nesta_conversa?(outra) && outra.can_reply_automatically? && Carteira::ClienteDoNumero.da_conversa(outra)&.dono_de?(apolice)
-      end
+      no_whatsapp(apolice).find { |outra| Carteira::ClienteDoNumero.da_conversa(outra)&.dono_de?(apolice) }
     end
 
     # O seguro do cartão, só da conta da conversa. O nome é o do contrato das entregas `antes`.
@@ -112,12 +108,12 @@ class Autonomia::Agents::Tools::Native::SegurosDoCliente::EntregaDaApolice
 
     private
 
-    # A mais recente de cada WhatsApp: saber de quem ele é pode custar uma pergunta ao motor (Carteira::NumeroDaConversa).
+    # As conversas do segurado em que o PDF pode sair agora, da mais recente para trás, uma por WhatsApp dele: saber de quem ele é pode
+    # custar uma pergunta ao motor (Carteira::NumeroDaConversa).
     def no_whatsapp(apolice)
       dele = Conversation.where(account_id: apolice.account_id, contact_id: apolice.contact_id, assignee_id: nil)
-                         .joins(:inbox).where(inboxes: { channel_type: DE_WHATSAPP })
-      Conversation.where(id: dele.select('DISTINCT ON (conversations.contact_inbox_id) conversations.id')
-                                 .order(:contact_inbox_id, last_activity_at: :desc))
+                         .joins(:inbox).where(inboxes: { channel_type: DE_WHATSAPP }).order(last_activity_at: :desc)
+      dele.lazy.select { |outra| vai_nesta_conversa?(outra) && outra.can_reply_automatically? }.uniq(&:contact_inbox_id)
     end
 
     def o_mesmo_pdf?(cartao, apolice)

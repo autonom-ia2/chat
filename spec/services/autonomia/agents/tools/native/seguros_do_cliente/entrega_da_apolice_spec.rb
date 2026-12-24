@@ -170,26 +170,43 @@ RSpec.describe Autonomia::Agents::Tools::Native::SegurosDoCliente::EntregaDaApol
         travel 1.minute
         site = create(:channel_widget, account: account).inbox
         vinculo = create(:contact_inbox, contact: contato, inbox: site)
-        create_list(:conversation, described_class::CONVERSAS_DELE, account: account, inbox: site, contact: contato, contact_inbox: vinculo,
-                                                                    assignee: nil, last_activity_at: Time.current)
+        create_list(:conversation, 10, account: account, inbox: site, contact: contato, contact_inbox: vinculo, assignee: nil,
+                                       last_activity_at: Time.current)
 
         expect(described_class.onde(apolice, conversa)).to eq(no_whatsapp)
       end
 
-      it 'confere cada WhatsApp uma vez, e a conferência não renova a confirmação de lá; o PDF que sai conta como seguro mostrado' do
+      it 'acha a conversa em que ele escreveu há pouco mesmo com outra mais nova, que a corretora abriu e ele não respondeu' do
+        escreveu_no_whatsapp!
+        confirmou!
+        travel 1.minute
+        create(:conversation, account: account, inbox: canal.inbox, contact: contato, contact_inbox: no_whatsapp.contact_inbox, assignee: nil,
+                              last_activity_at: Time.current)
+
+        expect(described_class.onde(apolice, conversa)).to eq(no_whatsapp)
+      end
+
+      it 'confere cada WhatsApp uma vez, por mais conversas que ele tenha' do
+        contato.update!(phone_number: '+5511900000099')
+        create_list(:conversation, 3, account: account, inbox: canal.inbox, contact: contato, contact_inbox: no_whatsapp.contact_inbox,
+                                      assignee: nil).each do |outra|
+          create(:message, account: account, inbox: canal.inbox, conversation: outra, message_type: :incoming)
+        end
+        allow(Carteira::ClienteDoNumero).to receive(:da_conversa).and_call_original
+
+        expect(described_class.onde(apolice, conversa)).to be_nil
+        expect(Carteira::ClienteDoNumero).to have_received(:da_conversa).once
+      end
+
+      it 'conferir o WhatsApp dele não renova a confirmação de lá, e o PDF que sai conta como seguro mostrado' do
         escreveu_no_whatsapp!
         confirmou!
         contato.update!(phone_number: '+5511900000099')
         de_la = Carteira::Confirmacao.create!(account: account, contact_inbox: no_whatsapp.contact_inbox, documento: apolice.dono_documento,
                                               confirmada_em: Time.current, usada_em: Time.current)
         antes = de_la.reload.usada_em
-        create_list(:conversation, 3, account: account, inbox: canal.inbox, contact: contato, contact_inbox: no_whatsapp.contact_inbox,
-                                      assignee: nil, status: :resolved, last_activity_at: 2.days.ago)
-        allow(Carteira::ClienteDoNumero).to receive(:da_conversa).and_call_original
-
         travel 1.minute
         expect(described_class.onde(apolice, conversa)).to eq(no_whatsapp)
-        expect(Carteira::ClienteDoNumero).to have_received(:da_conversa).once
         expect(de_la.reload).to have_attributes(usada_em: antes, consultada_em: nil)
 
         postar(described_class.cartao(apolice), 'turno-1')
