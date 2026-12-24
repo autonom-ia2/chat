@@ -34,6 +34,9 @@ class Waha::ContactChatId
       sources.map { |source| read(source, attributes, contact_inbox) }.select(&:present?)
     end
 
+    # Todos os endereços guardados, o de mandar primeiro (a mesma ordem do conector).
+    def todos(custom_attributes) = custom_attributes.to_h.values_at(*KEYS).compact_blank
+
     # O chat id confirmado passa a ser o `waha_whatsapp_chat_id` e vai também na chave do tipo dele (jid ou lid); a outra
     # chave e os demais atributos ficam. Contato já salvo é gravado; contato novo só recebe os atributos, para quem chama
     # gravar junto.

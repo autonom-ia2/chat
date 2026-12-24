@@ -3,8 +3,9 @@ class Crm::FollowUps::Broadcaster
 
   REMINDER_MODES = %w[reminder_only snooze_conversation].freeze
   # O que o cartão do painel lê do `metadata` para reconhecer o alerta do agendamento (`Notices::AgentAlert`, #1291).
+  # `callback_fallback` é o motivo do envio que ficou com a equipe (CallbackFallback).
   # O poll (`_follow_up.json.jbuilder`) já manda o `metadata`; aqui vai só o que o cartão usa.
-  ALERT_METADATA = %w[source event meeting_id kind reason contact_name starts_at].freeze
+  ALERT_METADATA = %w[source event meeting_id kind reason contact_name starts_at callback_fallback].freeze
 
   def self.broadcast_due(follow_up)
     new(follow_up).perform

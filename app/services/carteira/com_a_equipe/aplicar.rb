@@ -45,7 +45,7 @@ class Carteira::ComAEquipe::Aplicar
     documentos = Relacionamentos::Documentos.new(@conversa.account)
     documentos.guardar(cliente.dono, documento) if documentos.ler(cliente.dono).nil?
     por_o_dono(cliente.apolices, documento, visto: @dados['visto'])
-    EQUIPE::Reconhecido.new(@conversa).reconhecer!(documento)
+    reconhecer_o_numero(documento)
     o_seguro_de(cliente, documento)
   end
 
@@ -90,9 +90,14 @@ class Carteira::ComAEquipe::Aplicar
     apolice = lido.guardar!(user: @user)
     if documento && dele
       por_o_dono([apolice], documento, visto: apolice.id) unless apolice.contact_id == @conversa.contact_id
-      EQUIPE::Reconhecido.new(@conversa).reconhecer!(documento)
+      reconhecer_o_numero(documento)
     end
     apolice
+  end
+
+  # Só o número de quem perguntou, que é o que a equipe viu (#4147).
+  def reconhecer_o_numero(documento)
+    EQUIPE::Reconhecido.new(@conversa).reconhecer!(documento) unless EQUIPE.outro_numero?(@conversa, @registro)
   end
 
   def recusar(codigo)

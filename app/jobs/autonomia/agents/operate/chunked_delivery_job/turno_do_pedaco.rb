@@ -19,6 +19,29 @@ module Autonomia::Agents::Operate::ChunkedDeliveryJob::TurnoDoPedaco
     ::Autonomia::Agents::Operate.no_comando?(conversation, agent_inbox)
   end
 
+  def pessoa_ou_destino(conversation, reply_to_message_id, meta)
+    return :pessoa_respondeu if ::Autonomia::Agents::Operate::PessoaDaEquipe.respondeu_depois?(conversation, reply_to_message_id)
+
+    destino = ::Autonomia::Agents::Operate::DestinoDoSeguro
+    :destino_mudou if destino.mudou?(conversation, meta.to_h[destino::META])
+  end
+
+  def dono_novo?(conversation, agent_inbox)
+    return false unless ::Autonomia::Agents::Fase2.ligada?(conversation.account)
+
+    fresh = ::Autonomia::Agents::Operate.eligible_agent_inbox(conversation.reload)
+    fresh.present? && fresh.id != agent_inbox.id
+  end
+
+  # #4147: antes do 1º pedaço o turno é refeito, com a marca dele; depois, a equipe assume.
+  def seguir_com_o_destino_novo(conversation, agent_inbox, reply_to_message_id, index, meta)
+    Rails.logger.info("[autonomia][operate] silencio agent=#{agent_inbox.agent.id} conv=#{conversation.id} " \
+                      "motivo=destino_mudou pedaco=#{index}")
+    @turno_segue = ::Autonomia::Agents::Operate::DestinoDoSeguro.seguir(
+      conversation, agent_inbox, mensagem_id: reply_to_message_id, posse: meta['posse'], comecou: index.positive?
+    )
+  end
+
   # #3225: no 1º pedaço, com a flag, uma resposta deste agente já leu esta mensagem no meio do turno dela e saiu.
   def respondida_junto?(conversation, agent_inbox, reply_to_message_id, index)
     index.zero? && ::Autonomia::Agents::Operate::LeituraNoTurno.respondida_junto?(conversation, reply_to_message_id, agent_inbox.agent)

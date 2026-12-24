@@ -15,8 +15,10 @@ module Autonomia::Agents::LinhaDoTempo::Notas
   # nota crua. Sem versão em dia (nota nova, antiga ou editada), a nota fica de fora deste turno e a neutralização é
   # enfileirada; "nada a usar" ou falha também ficam de fora.
   def da_equipe(conversation)
-    conversation.messages.where(private: true, sender_type: 'User').where.not(message_type: :activity).includes(:sender)
-                .reorder(created_at: :desc, id: :desc).limit(Autonomia::Agents::LinhaDoTempo::MAX_NOTAS).to_a.filter_map do |nota|
+    todas = conversation.messages.where(private: true, sender_type: 'User').where.not(message_type: :activity)
+    notas = Carteira::CorteDoHistorico.nesta(todas, conversation).includes(:sender)
+                                      .reorder(created_at: :desc, id: :desc).limit(Autonomia::Agents::LinhaDoTempo::MAX_NOTAS)
+    notas.to_a.filter_map do |nota|
       Autonomia::Agents::NotaParaOAgente.enfileirar(nota)
       fato = Autonomia::Agents::NotaParaOAgente.fato(nota)
       quem = Autonomia::Agents::LinhaDoTempo.nome(nota.sender&.name) || 'alguém da equipe'

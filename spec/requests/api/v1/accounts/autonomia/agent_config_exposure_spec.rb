@@ -150,7 +150,7 @@ RSpec.describe 'Autonomia agent config exposure', type: :request do
     it 'liga e desliga sem mexer no resto da configuração, e a lista diz o mesmo', :aggregate_failures do
       com_a_carteira!(account).enable_features!('agente_conhece_seguro')
 
-      expect(ligar('true')).to include('ligado' => true, 'tem_seguros' => false, 'oficiais' => [])
+      expect(ligar('true')).to include('ligado' => true, 'tem_seguros' => false, 'canais' => [])
       expect(agent.reload.config).to include('responde_sobre_o_seguro' => true, 'handoff_target_id' => 42)
 
       get "/api/v1/accounts/#{account.id}/autonomia/agents", headers: cabecalho, as: :json

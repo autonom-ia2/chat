@@ -20,6 +20,14 @@ RSpec.describe 'rótulos trocados pelo pacote no Guia e na Central' do
     ['saude_beneficios', 'Em conversa', '08.09'] => 'frase "em conversa resolvida", não a etapa do funil',
     ['corretora', 'quer comprar', '10.12'] => 'frase "quem já quer comprar", não a ideia do funil',
     ['saude_beneficios', 'quer comprar', '10.12'] => 'frase "quem já quer comprar", não a ideia do funil',
+    ['corretora', 'quer comprar', 'guia: Vender no Direct para quem comenta em um post ou anúncio'] =>
+      'frase das telas da venda no Direct, que o pacote não troca, não a ideia do funil',
+    ['saude_beneficios', 'quer comprar', 'guia: Vender no Direct para quem comenta em um post ou anúncio'] =>
+      'frase das telas da venda no Direct, que o pacote não troca, não a ideia do funil',
+    ['corretora', 'quer comprar', 'guia: Ver quem quer comprar e chamar no WhatsApp'] =>
+      'frase das telas da venda no Direct, que o pacote não troca, não a ideia do funil',
+    ['saude_beneficios', 'quer comprar', 'guia: Ver quem quer comprar e chamar no WhatsApp'] =>
+      'frase das telas da venda no Direct, que o pacote não troca, não a ideia do funil',
     %w[corretora Vendas 13.20] => 'etapa Vendas do caminho do dinheiro (META_ADS_HUB TITLE_SALES), que o pacote não troca',
     %w[saude_beneficios Vendas 13.20] => 'etapa Vendas do caminho do dinheiro (META_ADS_HUB TITLE_SALES), que o pacote não troca',
     %w[corretora Cards 10.13] => 'contadores de cards do dashboard do CRM, não a aba da ficha do contato',

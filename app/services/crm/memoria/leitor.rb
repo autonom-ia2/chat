@@ -109,8 +109,10 @@ class Crm::Memoria::Leitor
 
   # Vigentes e divergentes, da conta e do contato da conversa; nunca sugestão, nunca eco só nosso.
   def visiveis
-    Crm::MemoriaFato.vivos.where(account_id: @account.id, contact_id: @conversation.contact_id, situacao: %w[vigente divergente])
-                    .where.not(fonte: 'ia_nossa')
+    @visiveis ||= DepoisDaTroca.dos(
+      Crm::MemoriaFato.vivos.where(account_id: @account.id, contact_id: @conversation.contact_id, situacao: %w[vigente divergente])
+                      .where.not(fonte: 'ia_nossa'), @conversation
+    )
   end
 
   def ordenar(escopo)

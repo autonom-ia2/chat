@@ -1,16 +1,20 @@
 # O que o agente vê dos seguros de quem está na conversa (#4148), só para conferir: a mesma resposta de Carteira::ClienteDoNumero, sem
-# renovar o prazo da confirmação. E a confirmação que a equipe dá no lugar do cliente (`reconhecer!`).
+# renovar o prazo da confirmação. E a confirmação que a equipe dá no lugar do cliente (`reconhecer!`). As duas valem para o WhatsApp de agora
+# (Carteira::NumeroDaConversa, #4147): sem saber de quem ele é, não há seguro a mostrar nem confirmação a gravar.
 class Carteira::ComAEquipe::Reconhecido
   def initialize(conversa)
+    @conversa = conversa
     @account = conversa.account
-    @numero = conversa.contact_inbox
+    @vinculo = conversa.contact_inbox
     @pessoa = conversa.contact
   end
 
   # -> relation.
   def seguros
+    return da_conta.none if numero.nil?
+
     documento = confirmado&.documento
-    da_ficha = Carteira::FichaDoNumero.new(@account, @numero).seguros
+    da_ficha = Carteira::FichaDoNumero.new(@account, @vinculo, numero).seguros
     dele = documento ? da_conta.where(dono_documento: documento) : da_conta.none
     da_ficha ? dele.or(da_ficha) : dele
   end
@@ -29,9 +33,13 @@ class Carteira::ComAEquipe::Reconhecido
 
   # Este número é de quem tem este documento: quem diz é a equipe.
   def reconhecer!(documento)
-    guardada = Carteira::Confirmacao.create_or_find_by!(contact_inbox_id: @numero.id) { |nova| nova.account_id = @account.id }
+    return if numero.nil?
+
+    guardada = Carteira::Confirmacao.create_or_find_by!(contact_inbox_id: @vinculo.id) { |nova| nova.account_id = @account.id }
     agora = Time.current
-    guardada.with_lock { guardada.update!(documento: documento, confirmada_em: agora, usada_em: agora, erros: 0, errou_em: nil) }
+    guardada.with_lock do
+      guardada.update!(documento: documento, numero: numero.chave, confirmada_em: agora, usada_em: agora, erros: 0, errou_em: nil)
+    end
   end
 
   # O CPF desta pessoa, se alguém já o tem.
@@ -43,5 +51,15 @@ class Carteira::ComAEquipe::Reconhecido
 
   def da_conta = Carteira::Apolice.where(account_id: @account.id)
 
-  def confirmado = Carteira::Confirmacao.find_by(contact_inbox_id: @numero.id)
+  def numero
+    return @numero if defined?(@numero)
+
+    @numero = Carteira::NumeroDaConversa.da(@conversa)
+  end
+
+  # A confirmação do número de antes não diz nada do de agora.
+  def confirmado
+    guardada = numero && Carteira::Confirmacao.find_by(contact_inbox_id: @vinculo.id)
+    guardada if guardada&.numero == numero&.chave
+  end
 end

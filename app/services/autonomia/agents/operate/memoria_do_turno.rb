@@ -49,10 +49,11 @@ module Autonomia::Agents::Operate::MemoriaDoTurno
   def ultima_ligacao_de_outra_conversa(conversation)
     return unless conversation.respond_to?(:calls) && conversation.contact_id
 
-    ::Call.where(account_id: conversation.account_id, contact_id: conversation.contact_id, status: ::Call::TERMINAL_STATUSES)
-          .where.not(conversation_id: conversation.id).where(created_at: JANELA_DA_LIGACAO.ago..)
-          .includes(:accepted_by_agent).reorder(created_at: :desc, id: :desc).limit(LIGACOES_OLHADAS)
-          .find { |call| ::Autonomia::Agents::LinhaDoTempo.conversou?(call) }
+    encerradas = ::Call.where(account_id: conversation.account_id, contact_id: conversation.contact_id, status: ::Call::TERMINAL_STATUSES)
+                       .where.not(conversation_id: conversation.id).where(created_at: JANELA_DA_LIGACAO.ago..)
+    lidas = ::Carteira::CorteDoHistorico.na_ficha(encerradas, conversation)
+    lidas.includes(:accepted_by_agent).reorder(created_at: :desc, id: :desc).limit(LIGACOES_OLHADAS)
+         .find { |call| ::Autonomia::Agents::LinhaDoTempo.conversou?(call) }
   end
 
   def linha_da_ligacao(call, conversation, agent)

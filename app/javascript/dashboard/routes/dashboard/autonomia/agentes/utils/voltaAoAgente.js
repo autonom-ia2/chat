@@ -1,8 +1,12 @@
-// #4066 — quem sai do agente para trazer os seguros ou conectar o WhatsApp oficial encontra "Voltar para {nome}" no fim da
+// #4066 — quem sai do agente para trazer os seguros ou conectar o WhatsApp encontra "Voltar para {nome}" no fim da
 // jornada. Fica na sessão da aba: as jornadas são de outras áreas, têm várias telas e passam pelo Facebook. Vale um passo
 // por vez, por algumas horas, e acaba quando a pessoa abre o agente.
 const CHAVE = 'agentes:voltaDoSeguro';
 const VALE_POR = 3 * 60 * 60 * 1000;
+
+// #4147: a marca no endereço das telas que também se abrem pelo menu (Adicionar canal, a tela do canal). Só quem tocou no
+// botão do agente vê a volta ali.
+export const DO_AGENTE = { de: 'agente' };
 
 export const esquecerVolta = () => {
   try {
