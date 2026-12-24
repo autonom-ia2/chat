@@ -65,6 +65,8 @@ const loadError = ref(false);
 const isExporting = ref(false);
 // Os usos que chegam ao vivo durante uma leitura do relatório esperam por ela.
 const naEspera = [];
+// Trocou o período no meio da leitura: só a última vale.
+let ultimaLeitura = 0;
 
 const selectedPeriod = computed(
   () =>
@@ -304,12 +306,15 @@ const topCards = computed(() =>
 );
 
 const fetchUsage = async () => {
+  ultimaLeitura += 1;
+  const leitura = ultimaLeitura;
   isLoading.value = true;
   loadError.value = false;
   try {
     // Sem `until`, o servidor vai até agora: a recarga traz também o uso que acabou de chegar.
     const { since, group_by: groupBy } = requestParams.value;
     const { data } = await CrmAiUsageAPI.get({ since, group_by: groupBy });
+    if (leitura !== ultimaLeitura) return;
     payload.value = data.payload;
     const ids = historyRows.value.map(row => row.id);
     const temMais = data.payload.history?.total_count > ids.length;
@@ -318,9 +323,9 @@ const fetchUsage = async () => {
       desde: temMais ? Math.min(...ids) : 0,
     };
   } catch (error) {
-    loadError.value = true;
+    if (leitura === ultimaLeitura) loadError.value = true;
   } finally {
-    isLoading.value = false;
+    if (leitura === ultimaLeitura) isLoading.value = false;
   }
 };
 

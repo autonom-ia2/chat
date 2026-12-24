@@ -395,6 +395,53 @@ describe('CrmAiUsagePage', () => {
     expect(wrapper.text()).not.toContain('R$');
   });
 
+  it('keeps the chosen period, and the use that came meanwhile, whatever order the answers land in', async () => {
+    const respostas = [];
+    CrmAiUsageAPI.get.mockImplementation(
+      () =>
+        new Promise((resolve, reject) => {
+          respostas.push({ resolve, reject });
+        })
+    );
+    const wrapper = mount(CrmAiUsagePage, {
+      global: { stubs: { 'fluent-icon': true } },
+    });
+    const escolher = nome =>
+      wrapper
+        .findAll('button')
+        .find(button => button.text() === nome)
+        .trigger('click');
+    await escolher('Today');
+    emitterHandlers[BUS_EVENTS.CRM_AI_USAGE_CREATED]({
+      id: 10,
+      resource: 'Resumos',
+      created_at: '2026-06-28T12:00:00Z',
+      total_tokens: 130,
+      cost_usd: 1,
+    });
+
+    // A resposta da semana chega primeiro, e depois a de hoje.
+    const semana = makePayload();
+    semana.totals.period_spend = { cost_usd: 100, cost_brl: 550 };
+    respostas[0].resolve({ data: { payload: semana } });
+    await flushPromises();
+    expect(wrapper.text()).not.toContain('R$555.50');
+    respostas[1].resolve({ data: { payload: makePayload() } });
+    await flushPromises();
+    expect(wrapper.text()).toContain('R$128.95');
+
+    // A do mês falha depois de a pessoa já ter voltado para hoje.
+    await escolher('Month');
+    await escolher('Today');
+    respostas[3].resolve({ data: { payload: makePayload() } });
+    await flushPromises();
+    respostas[2].reject(new Error('rede'));
+    await flushPromises();
+    expect(wrapper.text()).toContain('R$123.45');
+    expect(wrapper.text()).not.toContain('Could not load AI usage');
+    CrmAiUsageAPI.get.mockReset();
+  });
+
   it('refetches on period change with the selected group_by', async () => {
     const wrapper = await mountPage();
     CrmAiUsageAPI.get.mockResolvedValueOnce({
