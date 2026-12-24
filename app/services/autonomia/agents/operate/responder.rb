@@ -23,6 +23,8 @@ module Autonomia
         include ::Autonomia::Agents::Operate::NoMeioDoTurno
         # #4009: pessoa próxima do dono e cliente (Operate::ComPessoaProxima, Agents::QuemFala).
         include ::Autonomia::Agents::Operate::ComPessoaProxima
+        # #4011: quem marcou a empresa num story (Operate::ComMarcacaoNoStory, Operate::MarcacaoNoStory).
+        include ::Autonomia::Agents::Operate::ComMarcacaoNoStory
         # #4010: a venda na conversa do Instagram (Operate::NaVenda).
         include ::Autonomia::Agents::Operate::NaVenda
 
@@ -79,14 +81,15 @@ module Autonomia
           # mesmo, com `replied: false`, para que o próprio job avise o cliente de que a consulta
           # começou. Descartar aqui deixaria o cliente sem cotação e sem explicação.
           # Sem texto utilizável (falha de IA / resposta vazia) -> SILÊNCIO, sem fallback de sistema.
-          motivo = ::Autonomia::Agents::Operate::RecoveredHeaderNote.silence_reason(answered, result) || motivo_do_silencio(result)
+          motivo = motivo_de_calar(answered, result)
           ::Autonomia::Agents::Operate::RecoveredHeaderNote.registrar_silencio(
             motivo, agent: @agent, conversation: @conversation, message_id: @reply_to_message_id
           )
-          return silence_with_async(result, motivo) if motivo.present?
+          return silence_with_async(result, motivo, tratada: marcacao_sem_fala(result, motivo)) if motivo.present?
 
-          outcome = deliver(result)
+          outcome = entregar(result)
           depois_da_entrega(result, outcome)
+          marcacao_respondida(result, outcome)
           outcome
         rescue ::Autonomia::Insurance::QuoteAgent::Builder::EscolhasIncompletas => e
           # ESCOLHAS INCOMPLETAS (#380): o Agente de Cotação não montou o prompt — a chave
@@ -538,7 +541,7 @@ module Autonomia
           {
             'confidence' => result.confidence, 'answered_from_knowledge' => result.answered_from_knowledge,
             'used_entry_ids' => ::Autonomia::Agents::Operate::EventLogger.used_entry_ids(result),
-            'posse' => @posse, **metadata_do_turno, **marca_do_aviso(result), **marca_da_venda,
+            'posse' => @posse, **metadata_do_turno, **marca_do_aviso(result), **marca_da_venda, **marcacao&.no_meta.to_h,
             **::Autonomia::Agents::Operate::CartoesAntesDaFala.no_meta(cartoes_antes)
           }
         end
@@ -556,6 +559,7 @@ module Autonomia
         # memória sob demanda não devolve de novo.
         def preparar_a_entrega
           delivery.leitura = leitura
+          delivery.marcacao = marcacao_lida
           delivery.janela = recent_messages.map(&:id)
         end
 
@@ -645,18 +649,28 @@ module Autonomia
           nil
         end
 
+        # Por que o turno cala, ou nil. #4011: a segunda marcação do dia num story também cala (`motivo_da_marcacao`). A IA que nela
+        # não escreveu nada fez o que foi pedido: não é a resposta vazia, que chama a equipe na venda (#4010).
+        def motivo_de_calar(answered, result)
+          motivo = ::Autonomia::Agents::Operate::RecoveredHeaderNote.silence_reason(answered, result) || motivo_do_silencio(result)
+          return motivo unless motivo.nil? || (motivo == 'vazio' && !ia_falhou?(result))
+
+          motivo_da_marcacao || motivo
+        end
+
         # Silêncio, mas SEM abandonar o que a ferramenta assíncrona já aceitou dentro do turno: o
         # cliente pediu a consulta e vai receber o aviso e o resultado pelo job.
-        def silence_with_async(_result, motivo)
+        # `tratada`: a marcação num story já teve o desfecho dela (#4011). O turno não volta, nem com a resposta vazia.
+        def silence_with_async(_result, motivo, tratada: false)
           registrar_silencio(motivo)
           descartar_cartoes(motivo)
-          if SILENCIOS_DE_FALHA.include?(motivo)
+          if SILENCIOS_DE_FALHA.include?(motivo) && !tratada
             soltar_posse
             refazer_pelo_dono_novo
             passar_sem_resposta
           end
           dispatch_async(replied: false)
-          fim_do_turno_com_segurado if motivo == 'sinal' # #3258: calar é a resposta deste turno
+          fim_do_turno_com_segurado if %w[sinal marcacao_repetida].include?(motivo) # #3258: calar é a resposta deste turno
           Result.silenced
         end
 
@@ -844,7 +858,8 @@ module Autonomia
         # perform (roda FORA do lock, junto da chamada lenta de IA).
         def media
           @media ||= if ::Autonomia::Agents::Config.operate_media_enabled?(@agent)
-                       com_anexos_anteriores(MessageMedia.new(messages: current_turn_incoming, agent: @agent).extract)
+                       @leitor_de_midia = MessageMedia.new(messages: mensagens_para_ler, agent: @agent)
+                       com_anexos_anteriores(@leitor_de_midia.extract)
                      else
                        MessageMedia::EMPTY
                      end
@@ -1065,7 +1080,7 @@ module Autonomia
         # (`HorarioDaEquipe.contexto_do_turno`): fica no turno, e não na instrução, para ela não mudar a cada hora.
         # #3606: e as ligações e as notas da equipe (LinhaDoTempo, a mesma memória da agente de voz).
         # #4012: e o anúncio que trouxe a pessoa, nas primeiras 24 horas depois do clique (`contexto_de_onde_veio`).
-        # #4011: e o story de que ela fala, quando há um (`story_no_turno`).
+        # #4011: e o story de que ela fala, quando há um (`story_no_turno`), e o story em que ela marcou a empresa (`marcacao`).
         # #4010: e o que a empresa vende, na conversa do Instagram em que a venda está ligada (`contexto_da_venda`).
         # #4009: e como tratar quem é próximo do dono ou já é cliente (QuemFala#regra, com flag própria). Por último: vale sobre
         # o anúncio.
@@ -1073,7 +1088,7 @@ module Autonomia
           [contexto_do_turno, contexto_da_passagem, contexto_do_toque, contexto_da_localizacao,
            ::Autonomia::Agents::Contratados.contexto_da_cotacao(@agent, @conversation),
            ::Autonomia::Agents::HorarioDaEquipe.contexto_do_turno(@agent), contexto_da_linha_do_tempo,
-           contexto_de_onde_veio, story_no_turno&.regra, contexto_da_venda, quem_fala.regra].compact.join("\n\n").presence
+           contexto_de_onde_veio, story_no_turno&.regra, marcacao&.regra, contexto_da_venda, quem_fala.regra].compact.join("\n\n").presence
         end
 
         # #4012: com quem é próximo do dono o agente não oferece nada, então nem recebe o anúncio. #4010: nem a atendente que parou de
