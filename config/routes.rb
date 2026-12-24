@@ -1088,7 +1088,7 @@ Rails.application.routes.draw do
               resource :pessoas_do_grupo, only: [:show], controller: 'pessoas_do_grupo' # #3329: marcar com @ em grupo do WhatsApp
               # #4148: por que o agente passou a pergunta sobre o seguro, e o botão que resolve.
               resource :seguro_com_a_equipe, only: [:show, :create], controller: 'seguro_com_a_equipe' do
-                get :clientes
+                post :clientes
                 get :arquivos
               end
               resource :busca, only: [:show], controller: 'busca' # #3408: a lupa da conversa (buscar mensagens)

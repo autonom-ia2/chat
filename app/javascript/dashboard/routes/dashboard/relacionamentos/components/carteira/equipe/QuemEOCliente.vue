@@ -17,6 +17,8 @@ const props = defineProps({
   buscar: { type: Function, required: true },
   ocupado: { type: Boolean, default: false },
   documentoErrado: { type: Boolean, default: false },
+  // A conta lê PDF: dá para guardar o seguro de quem não está na carteira.
+  podeGuardar: { type: Boolean, default: true },
 });
 const emit = defineEmits(['escolheu', 'guardar', 'corrigindo']);
 
@@ -217,7 +219,7 @@ defineExpose({
             }}
           </p>
           <Button
-            v-if="!naoEstaNaCarteira"
+            v-if="podeGuardar && !naoEstaNaCarteira"
             link
             type="button"
             class="self-start mt-1 min-h-11"
@@ -266,7 +268,7 @@ defineExpose({
             {{ te('HA_MAIS') }}
           </p>
           <Button
-            v-else
+            v-else-if="podeGuardar"
             link
             type="button"
             class="mt-1 min-h-11"
@@ -298,7 +300,7 @@ defineExpose({
           @click="procurar"
         />
         <Button
-          v-else-if="naoEstaNaCarteira"
+          v-else-if="podeGuardar && naoEstaNaCarteira"
           size="lg"
           type="button"
           class="w-full !rounded-xl"

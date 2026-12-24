@@ -1,5 +1,6 @@
 {
   "SEGURO_COM_A_EQUIPE": {
+    "SEM_NOME": "quem escreveu",
     "QUEM": {
       "FRASE": "O agente precisa saber quem é este cliente para falar do seguro dele.",
       "BOTAO": "Escolher o cliente"

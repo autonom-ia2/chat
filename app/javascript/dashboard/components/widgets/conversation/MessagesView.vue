@@ -52,6 +52,7 @@ import {
 import { useConversaDoInstagram } from 'dashboard/components-next/conversa-canal/instagram/useConversaDoInstagram';
 import PerguntaDaPessoaProxima from 'dashboard/components-next/contato-relacao/PerguntaDaPessoaProxima.vue';
 import { useProximaLigada } from 'dashboard/components-next/contato-relacao/useProximaLigada';
+import { useFaixaDoSeguroNaConversa } from 'dashboard/routes/dashboard/relacionamentos/carteira/faixaDoSeguroNaConversa';
 import { useImpersonation } from 'dashboard/composables/useImpersonation';
 import AvisoJanelaFechada from 'dashboard/components-next/conversa-canal/AvisoJanelaFechada.vue';
 import HistoricoQueNaoAbriu from 'dashboard/components-next/conversa-canal/HistoricoQueNaoAbriu.vue';
@@ -146,6 +147,8 @@ export default {
     const { isImpersonating } = useImpersonation();
     // #4009: "é uma pessoa próxima de você?", só com a chave da conta.
     const proximaLigada = useProximaLigada();
+    // #4148: por que o agente passou a pergunta sobre o seguro.
+    const { SeguroComAEquipe, comFaixaDoSeguro } = useFaixaDoSeguroNaConversa();
 
     return {
       aoFicar: useAoFicar(),
@@ -173,6 +176,8 @@ export default {
       classesDaRespostaDoInstagram,
       isImpersonating,
       proximaLigada,
+      SeguroComAEquipe,
+      comFaixaDoSeguro,
       selecaoParaEncaminhar,
     };
   },
@@ -1015,6 +1020,12 @@ export default {
         :contact-id="currentChat.meta?.sender?.id"
         :conversa="currentChat"
         @aparece="perguntaNaTela = $event"
+      />
+      <component
+        :is="SeguroComAEquipe"
+        v-if="comFaixaDoSeguro && canOperate && currentChat.id"
+        :key="`seguro-${currentChat.id}`"
+        :conversa="currentChat"
       />
       <Banner
         v-if="isInstagramRestrictionBannerVisible"

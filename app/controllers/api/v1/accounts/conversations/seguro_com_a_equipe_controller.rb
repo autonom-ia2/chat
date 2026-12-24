@@ -1,6 +1,6 @@
 # #4148 — por que o agente passou a pergunta sobre o seguro, e o botão que resolve (Carteira::ComAEquipe). GET: o estado da faixa, ou
-# `{ seguro_com_a_equipe: null }`. POST: um toque (`acao`), com o `evento` que a tela mostrava; responde o estado novo. GET clientes e
-# arquivos: o que as duas janelas mostram.
+# `{ seguro_com_a_equipe: null }`. POST: um toque (`acao`), com o `evento` que a tela mostrava; responde o estado novo. POST
+# clientes (o termo pode ser um CPF, que não vai no endereço) e GET arquivos: o que as duas janelas mostram.
 #
 # Como nas rotas da carteira: sem ela, 404; e só para quem pode editar a pessoa. A recusa é 422 com `error`, e nunca repete o que foi escrito.
 class Api::V1::Accounts::Conversations::SeguroComAEquipeController < Api::V1::Accounts::Conversations::BaseController

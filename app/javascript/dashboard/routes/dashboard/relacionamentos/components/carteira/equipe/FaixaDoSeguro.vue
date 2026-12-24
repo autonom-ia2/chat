@@ -21,6 +21,8 @@ const props = defineProps({
   // a pessoa vê o seguro antes de responder (`visto`).
   segurado: { type: String, default: '' },
   visto: { type: Boolean, default: false },
+  // Já está na carteira. O que só foi lido de um PDF ainda não tem o que abrir.
+  temSeguro: { type: Boolean, default: true },
   // O seguro está no nome de outra pessoa: nenhuma das respostas chama mais.
   outroNome: { type: Boolean, default: false },
   // Tocou em "Não é": dá para voltar atrás.
@@ -50,12 +52,11 @@ const mostraSeguro = computed(
   () => props.estado !== 'falhou' && Boolean(props.seguro)
 );
 const conferindo = computed(() => pedindo.value && props.motivo === 'CONFERIR');
-const verAntes = computed(
-  () => conferindo.value && !props.segurado && !props.visto
+const comVer = computed(
+  () => conferindo.value && !props.segurado && props.temSeguro
 );
-const podeVerDeNovo = computed(
-  () => conferindo.value && !props.segurado && props.visto
-);
+const verAntes = computed(() => comVer.value && !props.visto);
+const podeVerDeNovo = computed(() => comVer.value && props.visto);
 const semDestaque = computed(() => conferindo.value && props.outroNome);
 const principal = computed(() => {
   if (!pedindo.value) return { evento: 'tentar', texto: 'TENTAR_DE_NOVO' };

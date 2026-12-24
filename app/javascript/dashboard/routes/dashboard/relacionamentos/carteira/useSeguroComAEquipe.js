@@ -1,0 +1,77 @@
+// #4148 — o estado da faixa do seguro numa conversa: lê do servidor, manda o
+// toque e relê sozinho enquanto o agente está a caminho. Quando outra pessoa já
+// andou com a pergunta (`mudou`), a tela só mostra como ficou.
+import { computed, onScopeDispose, ref } from 'vue';
+import SeguroComAEquipeAPI from 'dashboard/api/seguroComAEquipe';
+
+export const RELER_EM_MS = 3000;
+const EM_ANDAMENTO = ['lendo', 'pronto'];
+
+export const useSeguroComAEquipe = conversaId => {
+  const dados = ref(null);
+  const ocupado = ref(false);
+  let relogio = null;
+  let pedido = 0;
+
+  const receber = novo => {
+    dados.value = novo ?? null;
+    clearTimeout(relogio);
+    if (EM_ANDAMENTO.includes(novo?.estado))
+      // eslint-disable-next-line no-use-before-define
+      relogio = setTimeout(carregar, RELER_EM_MS);
+  };
+
+  // A leitura que falha não vira aviso: a faixa fica como está, e a próxima
+  // tenta de novo.
+  const carregar = async () => {
+    if (ocupado.value) return;
+    pedido += 1;
+    const meu = pedido;
+    try {
+      const { data } = await SeguroComAEquipeAPI.ler(conversaId);
+      if (meu === pedido) receber(data.seguroComAEquipe);
+    } catch {
+      if (meu === pedido) receber(dados.value);
+    }
+  };
+
+  // `corpo.evento`: o passo de quando a pessoa começou, se a faixa já releu.
+  // -> o código da recusa, '' quando a conexão caiu, ou null quando deu certo.
+  const agir = async (acao, corpo = {}) => {
+    if (ocupado.value || !(dados.value || corpo.evento)) return null;
+    ocupado.value = true;
+    pedido += 1;
+    let recusa = null;
+    try {
+      const { data } = await SeguroComAEquipeAPI.agir(conversaId, {
+        acao,
+        evento: dados.value?.evento,
+        ...corpo,
+      });
+      receber(data.seguroComAEquipe);
+    } catch (erro) {
+      recusa = erro?.response?.data?.error ?? '';
+    } finally {
+      ocupado.value = false;
+    }
+    if (recusa !== 'mudou') return recusa;
+    await carregar();
+    return null;
+  };
+
+  onScopeDispose(() => {
+    pedido += 1;
+    clearTimeout(relogio);
+  });
+
+  return {
+    dados: computed(() => dados.value),
+    ocupado: computed(() => ocupado.value),
+    carregar,
+    agir,
+    clientes: async termo =>
+      (await SeguroComAEquipeAPI.clientes(conversaId, termo)).data,
+    arquivos: async () =>
+      (await SeguroComAEquipeAPI.arquivos(conversaId)).data.arquivos,
+  };
+};

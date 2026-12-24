@@ -1,0 +1,71 @@
+{
+  "SEGURO_COM_A_EQUIPE": {
+    "SEM_NOME": "the client",
+    "QUEM": {
+      "FRASE": "The agent needs to know who this client is to talk about their insurance.",
+      "BOTAO": "Choose the client"
+    },
+    "CONFERIR": {
+      "FRASE": "Is this policy {nome}'s?",
+      "VER": "See the policy",
+      "BOTAO": "It is {nome}'s",
+      "NAO": "It is not"
+    },
+    "SEM_SEGURO": {
+      "FRASE": "The agent did not find {nome}'s current insurance.",
+      "BOTAO": "Save the policy"
+    },
+    "SEM_PDF": {
+      "FRASE": "The agent needs the PDF of this policy to answer {nome}.",
+      "BOTAO": "Save the PDF"
+    },
+    "PDF_DIFERENTE": {
+      "FRASE": "The PDF of this policy is different from the record.",
+      "BOTAO": "Check the PDF"
+    },
+    "FALTA_DADO": {
+      "FRASE": "Almost there: {nome}'s policy is nearly saved.",
+      "BOTAO": "Complete"
+    },
+    "NO_NOME_DE": "In the name of {segurado}",
+    "PRONTO": "Done! The agent is about to answer {nome}.",
+    "PRONTO_LENDO": "The agent is reading the PDF. In a few minutes it will answer {nome}.",
+    "DESFAZER": "Undo",
+    "FALHOU": "The agent could not answer {nome}. Try again or answer yourself.",
+    "TENTAR_DE_NOVO": "Try again",
+    "ESCOLHER": {
+      "TITULO": "Who is this client?",
+      "BUSCA": "Search for the client",
+      "PLACEHOLDER": "Name, CPF or license plate",
+      "PARECIDOS": "It may be one of these",
+      "ACHADOS": "Clients in your portfolio",
+      "COMECE": "I found no one similar. Search above.",
+      "HA_MAIS": "Not here? Type the full name or the CPF.",
+      "PROCURANDO": "Searching...",
+      "NINGUEM": "I did not find “{termo}” in your portfolio.",
+      "NENHUM_DESTES": "None of these",
+      "GUARDAR": "Save the policy",
+      "ERRO": "The search did not work.",
+      "TROCAR": "Change",
+      "CPF": "{nome}'s CPF",
+      "CNPJ": "Company CNPJ",
+      "AJUDA": "It is on the policy. If you cannot find it, ask in the conversation.",
+      "CPF_ERRADO": "This CPF has a wrong number. Check it and type it again.",
+      "CNPJ_ERRADO": "This CNPJ has a wrong number. Check it and type it again.",
+      "CONFIRMAR": "This is the client",
+      "VOLTAR": "Cancel"
+    },
+    "GUARDAR": {
+      "TITULO": "Save {nome}'s policy",
+      "TITULO_SEM_NOME": "Save the policy",
+      "APOIO": "I read the PDF and save the policy for you.",
+      "DA_CONVERSA": "PDFs in this conversation",
+      "LENDO": "Reading the PDF. It may take a few minutes. You can close this, I will keep going.",
+      "FALTA": "Only this is missing: I did not find it in the PDF.",
+      "BOTAO": "Save",
+      "FECHAR": "Close",
+      "NAO_LEU": "I could not read this PDF. Choose another one or ask for the policy in the conversation.",
+      "TERMINA": "When the policy ends"
+    }
+  }
+}

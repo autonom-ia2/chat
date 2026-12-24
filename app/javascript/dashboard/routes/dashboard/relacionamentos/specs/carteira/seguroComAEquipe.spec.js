@@ -1,0 +1,465 @@
+import { defineComponent, h } from 'vue';
+import { flushPromises, mount } from '@vue/test-utils';
+import { withFullI18n } from 'test-i18n';
+import SeguroComAEquipeAPI from 'dashboard/api/seguroComAEquipe';
+import SegurosAPI from 'dashboard/api/relacionamentosSeguros';
+import { useAlert } from 'dashboard/composables';
+import SeguroComAEquipe from '../../components/carteira/equipe/SeguroComAEquipe.vue';
+import { RELER_EM_MS } from '../../carteira/useSeguroComAEquipe';
+import { erroHttp } from './apoio';
+
+// A faixa do seguro na conversa (#4148), com o texto de verdade em pt_BR e o
+// cliente de API de mentira: cada motivo com a frase e o botão dele, o que cada
+// botão abre e manda, o "Desfazer", a releitura sozinha e o que falha. O
+// diálogo do PDF e a gaveta têm teste próprio: aqui são pedaços de mentira.
+vi.mock('dashboard/composables', () => ({ useAlert: vi.fn() }));
+vi.mock('dashboard/components-next/dialog/Dialog.vue', async () => ({
+  default: (await import('./apoio')).DialogoFalso,
+}));
+vi.mock('dashboard/api/seguroComAEquipe', () => ({
+  default: {
+    ler: vi.fn(),
+    agir: vi.fn(),
+    clientes: vi.fn(),
+    arquivos: vi.fn(),
+  },
+}));
+vi.mock('dashboard/api/relacionamentosSeguros', () => ({
+  default: { seguro: vi.fn() },
+}));
+
+withFullI18n('pt_BR');
+
+const CONVERSA = 41;
+const SEGURO = {
+  tipo: 'auto',
+  ramoOriginal: null,
+  seguradora: 'Seguradora Exemplo',
+  bem: 'Carro Exemplo 2022',
+};
+const estadoDe = (motivo, mais = {}) => ({
+  evento: 7,
+  motivo,
+  estado: 'pedindo',
+  seguro: null,
+  apoliceId: null,
+  segurado: null,
+  outroNome: false,
+  podeDesfazer: false,
+  faltam: [],
+  naoLeu: false,
+  podeGuardar: true,
+  ...mais,
+});
+const resposta = estado => ({ data: { seguroComAEquipe: estado } });
+
+const abrirDialogo = vi.fn();
+const DialogoAnexarPdf = defineComponent({
+  name: 'DialogoAnexarPdf',
+  setup(_, { expose }) {
+    expose({ abrir: abrirDialogo });
+    return () => null;
+  },
+});
+const GavetaDoSeguro = defineComponent({
+  name: 'GavetaDoSeguro',
+  props: {
+    apoliceId: { type: Number, default: null },
+    podeEditar: { type: Boolean, default: false },
+  },
+  setup: props => () =>
+    h('div', {
+      'data-gaveta': props.apoliceId ?? '',
+      'data-pode-editar': String(props.podeEditar),
+    }),
+});
+
+const conversa = (mais = {}) => ({
+  id: CONVERSA,
+  status: 'open',
+  messages: [{ id: 1 }],
+  meta: { sender: { name: 'Marcela Exemplo' }, assignee: { id: 3 } },
+  ...mais,
+});
+
+let peca;
+const montar = async (estado, daConversa = conversa()) => {
+  SeguroComAEquipeAPI.ler.mockResolvedValue(resposta(estado));
+  peca = mount(SeguroComAEquipe, {
+    props: { conversa: daConversa },
+    global: { stubs: { DialogoAnexarPdf, GavetaDoSeguro } },
+  });
+  await flushPromises();
+  return peca;
+};
+// O toque logo depois de a faixa mudar é o segundo de quem toca duas vezes.
+const depoisDoToqueRepetido = () => vi.advanceTimersByTimeAsync(1000);
+const tocar = async seletor => {
+  await depoisDoToqueRepetido();
+  await peca.find(seletor).trigger('click');
+  await flushPromises();
+};
+const faixa = () => peca.find('[data-seguro-com-a-equipe]');
+const gaveta = () => peca.findComponent(GavetaDoSeguro);
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  vi.clearAllMocks();
+  SeguroComAEquipeAPI.agir.mockResolvedValue(
+    resposta(
+      estadoDe('QUEM', { evento: 8, estado: 'pronto', podeDesfazer: true })
+    )
+  );
+  SeguroComAEquipeAPI.arquivos.mockResolvedValue({ data: { arquivos: [] } });
+  SeguroComAEquipeAPI.clientes.mockResolvedValue({
+    data: {
+      haMais: false,
+      clientes: [
+        {
+          id: 'pessoa:5',
+          nome: 'Marcela Exemplo',
+          foto: '',
+          seguro: SEGURO,
+          empresa: false,
+          faltaDocumento: false,
+        },
+        {
+          id: 'pessoa:6',
+          nome: 'Marcela Outra',
+          foto: '',
+          seguro: SEGURO,
+          empresa: false,
+          faltaDocumento: true,
+        },
+      ],
+    },
+  });
+});
+afterEach(() => {
+  peca?.unmount();
+  vi.useRealTimers();
+});
+
+describe('o que a faixa diz', () => {
+  it('sem nada para resolver, não existe', async () => {
+    await montar(null);
+    expect(faixa().exists()).toBe(false);
+  });
+
+  it.each([
+    [
+      'QUEM',
+      'O agente precisa saber quem é este cliente para falar do seguro dele.',
+      'Escolher o cliente',
+    ],
+    [
+      'SEM_SEGURO',
+      'O agente não achou o seguro atual de Marcela.',
+      'Guardar o seguro',
+    ],
+    [
+      'SEM_PDF',
+      'O agente precisa do PDF deste seguro para responder a Marcela.',
+      'Guardar o PDF',
+    ],
+    [
+      'PDF_DIFERENTE',
+      'O PDF deste seguro está diferente do cadastro.',
+      'Conferir o PDF',
+    ],
+    [
+      'FALTA_DADO',
+      'Falta pouco para guardar o seguro de Marcela.',
+      'Completar',
+    ],
+  ])('%s: uma frase e um botão', async (motivo, frase, botao) => {
+    await montar(estadoDe(motivo, { apoliceId: 12, seguro: SEGURO }));
+    expect(faixa().text()).toContain(frase);
+    expect(
+      faixa()
+        .findAll('button')
+        .map(uma => uma.text())
+    ).toEqual([botao]);
+  });
+
+  it('o contato que só tem o número não vira nome na frase', async () => {
+    await montar(
+      estadoDe('SEM_SEGURO'),
+      conversa({ meta: { sender: { name: '+55 11 90000-0031' } } })
+    );
+    expect(faixa().text()).toContain('seguro atual de quem escreveu.');
+  });
+});
+
+describe('Quem é este cliente?', () => {
+  const escolher = async id => {
+    await tocar('[data-resolver]');
+    await peca.find(`[data-cliente="${id}"]`).trigger('change');
+    await flushPromises();
+  };
+  const confirmar = async () => {
+    await peca.find('[data-rodape-proprio]').trigger('submit');
+    await flushPromises();
+  };
+
+  it('abre com os parecidos, e quem já tem CPF não digita nada', async () => {
+    await montar(estadoDe('QUEM'));
+    await escolher('pessoa:5');
+    expect(SeguroComAEquipeAPI.clientes).toHaveBeenCalledWith(CONVERSA, '');
+    // O ponto não fica solto no começo da linha: o espaço antes dele não quebra.
+    expect(peca.text().replaceAll('\u00a0', ' ')).toContain(
+      'Auto · Seguradora Exemplo · Carro Exemplo 2022'
+    );
+    expect(peca.find('[data-documento]').exists()).toBe(false);
+
+    await confirmar();
+    expect(SeguroComAEquipeAPI.agir).toHaveBeenCalledWith(CONVERSA, {
+      acao: 'cliente',
+      evento: 7,
+      cliente: 'pessoa:5',
+      documento: '',
+    });
+    expect(peca.find('[data-quem-e-o-cliente]').exists()).toBe(false);
+    expect(faixa().text()).toContain(
+      'Pronto! O agente já vai responder a Marcela.'
+    );
+  });
+
+  it('o CPF errado fica no campo, com a frase, e corrigido resolve', async () => {
+    await montar(estadoDe('QUEM'));
+    await escolher('pessoa:6');
+    SeguroComAEquipeAPI.agir.mockRejectedValueOnce(
+      erroHttp(422, { error: 'documento_invalido' })
+    );
+    const campo = peca.find('[data-documento]');
+    await campo.setValue('10020030000');
+    await confirmar();
+    expect(peca.text()).toContain('Esse CPF tem um número errado.');
+    expect(useAlert).not.toHaveBeenCalled();
+
+    await campo.setValue('10020030088');
+    expect(peca.text()).not.toContain('Esse CPF tem um número errado.');
+    await confirmar();
+    expect(SeguroComAEquipeAPI.agir.mock.lastCall[1].documento).toBe(
+      '100.200.300-88'
+    );
+  });
+
+  it('quem não está na carteira ganha o seguro ali mesmo', async () => {
+    await montar(estadoDe('QUEM'));
+    await tocar('[data-resolver]');
+    await peca.find('[data-nenhum]').trigger('click');
+    await flushPromises();
+    expect(peca.find('[data-quem-e-o-cliente]').exists()).toBe(false);
+    expect(peca.find('[data-guardar-o-seguro]').attributes('data-etapa')).toBe(
+      'escolher'
+    );
+  });
+
+  it('a conta que não lê PDF não oferece guardar', async () => {
+    await montar(estadoDe('QUEM', { podeGuardar: false }));
+    await tocar('[data-resolver]');
+    expect(peca.find('[data-nenhum]').exists()).toBe(false);
+  });
+});
+
+describe('Este seguro é dele?', () => {
+  const DELE = { apoliceId: 12, seguro: SEGURO };
+
+  it('sem saber o nome do segurado, primeiro vê; só fechar o seguro libera a resposta', async () => {
+    await montar(estadoDe('CONFERIR', DELE));
+    expect(peca.find('[data-resolver]').text()).toBe('Ver o seguro');
+    expect(peca.find('[data-nao-e]').exists()).toBe(false);
+
+    await tocar('[data-resolver]');
+    expect(gaveta().props()).toMatchObject({
+      apoliceId: 12,
+      podeEditar: false,
+    });
+    expect(peca.find('[data-nao-e]').exists()).toBe(false);
+
+    gaveta().vm.$emit('fechar');
+    await flushPromises();
+    expect(peca.find('[data-resolver]').text()).toBe('É de Marcela');
+    // O segundo toque de quem fechou com dois não confirma nada.
+    await peca.find('[data-resolver]').trigger('click');
+    expect(SeguroComAEquipeAPI.agir).not.toHaveBeenCalled();
+
+    await tocar('[data-resolver]');
+    expect(SeguroComAEquipeAPI.agir).toHaveBeenCalledWith(CONVERSA, {
+      acao: 'confirmar',
+      evento: 7,
+    });
+  });
+
+  it('com o nome, responde direto; "Não é" também', async () => {
+    await montar(
+      estadoDe('CONFERIR', {
+        ...DELE,
+        segurado: 'João Exemplo',
+        outroNome: true,
+      })
+    );
+    expect(faixa().text()).toContain('No nome de João Exemplo');
+    await tocar('[data-nao-e]');
+    expect(SeguroComAEquipeAPI.agir.mock.lastCall[1].acao).toBe('nao_e');
+  });
+
+  it('o que só foi lido do PDF não tem seguro para abrir', async () => {
+    await montar(estadoDe('CONFERIR', { seguro: SEGURO }));
+    expect(peca.find('[data-resolver]').text()).toBe('É de Marcela');
+    expect(peca.find('[data-ver-de-novo]').exists()).toBe(false);
+  });
+});
+
+describe('Guardar o seguro', () => {
+  it('manda o PDF da conversa, espera a leitura e fecha quando acaba', async () => {
+    SeguroComAEquipeAPI.arquivos.mockResolvedValue({
+      data: {
+        arquivos: [
+          { id: 91, nome: 'apolice.pdf', quando: 1790000000, doCliente: true },
+        ],
+      },
+    });
+    await montar(estadoDe('SEM_SEGURO'));
+    await tocar('[data-resolver]');
+    SeguroComAEquipeAPI.agir.mockResolvedValueOnce(
+      resposta(
+        estadoDe('SEM_SEGURO', {
+          evento: 8,
+          estado: 'lendo',
+          podeDesfazer: true,
+        })
+      )
+    );
+    await peca.find('[data-pdf="91"]').trigger('click');
+    await flushPromises();
+    expect(SeguroComAEquipeAPI.agir).toHaveBeenCalledWith(CONVERSA, {
+      acao: 'ler',
+      evento: 7,
+      anexoId: 91,
+    });
+    expect(peca.find('[data-guardar-o-seguro]').attributes('data-etapa')).toBe(
+      'lendo'
+    );
+
+    SeguroComAEquipeAPI.ler.mockResolvedValue(
+      resposta(estadoDe('SEM_SEGURO', { evento: 9, estado: 'pronto' }))
+    );
+    await vi.advanceTimersByTimeAsync(RELER_EM_MS);
+    await flushPromises();
+    expect(peca.find('[data-guardar-o-seguro]').exists()).toBe(false);
+    expect(faixa().attributes('data-estado')).toBe('pronto');
+  });
+
+  it('só o que faltou no PDF vira pergunta', async () => {
+    await montar(estadoDe('FALTA_DADO', { faltam: ['seguradora'] }));
+    await tocar('[data-resolver]');
+    expect(peca.findAll('[data-campo]')).toHaveLength(1);
+    await peca.find('[data-campo="seguradora"]').setValue('Seguradora Exemplo');
+    peca
+      .findAllComponents({ name: 'DialogoFalso' })
+      .forEach(dialogo => dialogo.vm.$emit('confirm'));
+    await flushPromises();
+    expect(SeguroComAEquipeAPI.agir).toHaveBeenCalledWith(CONVERSA, {
+      acao: 'completar',
+      evento: 7,
+      campos: { seguradora: 'Seguradora Exemplo' },
+    });
+  });
+});
+
+describe('o PDF do seguro que já está na carteira', () => {
+  it('guardado, avisa com o passo de quando a pessoa começou', async () => {
+    SegurosAPI.seguro.mockResolvedValue({ data: { id: 12 } });
+    await montar(estadoDe('SEM_PDF', { apoliceId: 12, seguro: SEGURO }));
+    await tocar('[data-resolver]');
+    expect(abrirDialogo).toHaveBeenCalledOnce();
+
+    // Uma mensagem nova fez a faixa reler no meio, e o motivo já não valia.
+    SeguroComAEquipeAPI.ler.mockResolvedValue(resposta(null));
+    await peca.setProps({ conversa: conversa({ messages: [{ id: 2 }] }) });
+    await flushPromises();
+    peca.findComponent(DialogoAnexarPdf).vm.$emit('guardado');
+    await flushPromises();
+    expect(SeguroComAEquipeAPI.agir).toHaveBeenCalledWith(CONVERSA, {
+      acao: 'pronto',
+      evento: 7,
+    });
+  });
+
+  it('diferente do cadastro: fechar sem mexer não manda nada; conferido, manda', async () => {
+    await montar(estadoDe('PDF_DIFERENTE', { apoliceId: 12, seguro: SEGURO }));
+    await tocar('[data-resolver]');
+    expect(gaveta().props('podeEditar')).toBe(true);
+    gaveta().vm.$emit('fechar');
+    await flushPromises();
+    expect(SeguroComAEquipeAPI.agir).not.toHaveBeenCalled();
+
+    await tocar('[data-resolver]');
+    gaveta().vm.$emit('mudou');
+    gaveta().vm.$emit('fechar');
+    await flushPromises();
+    expect(SeguroComAEquipeAPI.agir.mock.lastCall[1].acao).toBe('pronto');
+  });
+});
+
+describe('depois do toque', () => {
+  it('"Desfazer" volta à pergunta, e a releitura para', async () => {
+    await montar(
+      estadoDe('QUEM', { evento: 8, estado: 'pronto', podeDesfazer: true })
+    );
+    SeguroComAEquipeAPI.agir.mockResolvedValue(
+      resposta(estadoDe('QUEM', { evento: 9 }))
+    );
+    await tocar('[data-desfazer]');
+    expect(SeguroComAEquipeAPI.agir.mock.lastCall[1]).toEqual({
+      acao: 'desfazer',
+      evento: 8,
+    });
+    expect(peca.find('[data-resolver]').text()).toBe('Escolher o cliente');
+
+    SeguroComAEquipeAPI.ler.mockClear();
+    await vi.advanceTimersByTimeAsync(RELER_EM_MS * 3);
+    expect(SeguroComAEquipeAPI.ler).not.toHaveBeenCalled();
+  });
+
+  it('relê sozinha até o agente responder, mesmo se uma leitura cair', async () => {
+    await montar(estadoDe('QUEM', { estado: 'pronto' }));
+    SeguroComAEquipeAPI.ler.mockRejectedValueOnce(new Error('caiu'));
+    await vi.advanceTimersByTimeAsync(RELER_EM_MS);
+    expect(faixa().exists()).toBe(true);
+    SeguroComAEquipeAPI.ler.mockResolvedValue(resposta(null));
+    await vi.advanceTimersByTimeAsync(RELER_EM_MS);
+    await flushPromises();
+    expect(faixa().exists()).toBe(false);
+  });
+
+  it('quando o agente não consegue, tenta de novo', async () => {
+    await montar(estadoDe('QUEM', { estado: 'falhou' }));
+    expect(faixa().text()).toContain(
+      'O agente não conseguiu responder a Marcela.'
+    );
+    await tocar('[data-resolver]');
+    expect(SeguroComAEquipeAPI.agir.mock.lastCall[1].acao).toBe('tentar');
+  });
+
+  it('outra pessoa já resolveu: mostra como ficou, sem erro', async () => {
+    await montar(estadoDe('CONFERIR', { segurado: 'Marcela', apoliceId: 12 }));
+    SeguroComAEquipeAPI.agir.mockRejectedValue(
+      erroHttp(422, { error: 'mudou' })
+    );
+    SeguroComAEquipeAPI.ler.mockResolvedValue(resposta(null));
+    await tocar('[data-resolver]');
+    expect(faixa().exists()).toBe(false);
+    expect(useAlert).not.toHaveBeenCalled();
+  });
+
+  it('a conexão que cai diz o que houve, e o botão continua ali', async () => {
+    await montar(estadoDe('CONFERIR', { segurado: 'Marcela', apoliceId: 12 }));
+    SeguroComAEquipeAPI.agir.mockRejectedValue(new Error('caiu'));
+    await tocar('[data-resolver]');
+    expect(useAlert).toHaveBeenCalledOnce();
+    expect(peca.find('[data-resolver]').attributes('disabled')).toBeUndefined();
+  });
+});

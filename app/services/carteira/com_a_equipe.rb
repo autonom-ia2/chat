@@ -41,7 +41,7 @@ module Carteira::ComAEquipe
   SO_NA_TELA_DO_GUIA = {
     'GET conversations/:conversation_id/seguro_com_a_equipe' => 'seguro_com_a_equipe',
     'POST conversations/:conversation_id/seguro_com_a_equipe' => 'seguro_com_a_equipe',
-    'GET conversations/:conversation_id/seguro_com_a_equipe/clientes' => 'seguro_com_a_equipe',
+    'POST conversations/:conversation_id/seguro_com_a_equipe/clientes' => 'seguro_com_a_equipe',
     'GET conversations/:conversation_id/seguro_com_a_equipe/arquivos' => 'seguro_com_a_equipe'
   }.freeze
 
