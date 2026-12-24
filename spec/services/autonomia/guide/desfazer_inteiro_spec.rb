@@ -83,6 +83,28 @@ RSpec.describe 'Desfazer inteiro do Guia' do
       expect(Conversation.find(outra.id).label_list).to eq(['azul'])
     end
 
+    # O caminho inteiro: o Guia renomeia as duas, a pessoa desfaz, e a outra ganha, antes do job, o nome que a primeira tinha.
+    [true, false].each do |antiga_primeiro|
+      it "cada conversa e cada contato fica só com a sua, no nome de agora (antiga #{antiga_primeiro ? 'antes' : 'depois'})", :aggregate_failures do
+        verde = conta.labels.create!(title: 'verde')
+        da_verde = [create(:conversation, account: conta), create(:contact, account: conta)]
+        da_verde.each { |registro| registro.update_labels(['verde']) }
+        trocas = [[etiqueta, 'antiga', 'azul'], [verde, 'verde', 'roxo']]
+        trocas.reverse! unless antiga_primeiro
+        gravando { trocas.each { |qual, _antes, depois| qual.update!(title: depois) } }
+        trocas.each { |_qual, antes, depois| Labels::UpdateJob.perform_now(depois, antes, conta.id) }
+
+        desfazer
+        verde.reload.update!(title: 'azul')
+        Labels::UpdateJob.perform_now('azul', 'verde', conta.id)
+        perform_enqueued_jobs(only: Autonomia::Guide::DevolverNomeDaEtiquetaJob)
+
+        etiquetas = ->(registro) { registro.class.find(registro.id).label_list }
+        expect([conversa, contato].map(&etiquetas)).to all(eq(['antiga']))
+        expect(da_verde.map(&etiquetas)).to all(eq(['azul']))
+      end
+    end
+
     it 'com o nome antigo já reutilizado, conta o conflito, não dá erro e devolve o resto', :aggregate_failures do
       outra = conta.labels.create!(title: 'outra', color: '#111111')
       gravando do
