@@ -444,7 +444,8 @@ const antesDoSim = item => {
       alcance,
       volta || (avisado && apaga(item) ? null : aviso('NO_UNDO'))
     );
-  return juntar(aviso(volta ? 'AFTER_NO' : 'NO_UNDO_AFTER_NO'), alcance);
+  // Sem o alcance: "Vai para 640 pessoas" logo depois do "Não" parece que vai sair.
+  return aviso(volta ? 'AFTER_NO' : 'NO_UNDO_AFTER_NO');
 };
 
 const { telasValidas, layoutMultiplo, chaveDaTela, navigateTo, abrirArtigo } =
@@ -929,11 +930,11 @@ const classeDoPainel = computed(() =>
                 <p
                   v-if="item.acao.descricao.aviso && avisoAVista(item)"
                   data-aviso
-                  class="mb-0 mt-4 text-sm font-medium break-words"
+                  class="mt-4 text-sm font-medium break-words"
                   :class="
                     daVez(item)
-                      ? 'relative z-20 bg-n-amber-2 text-n-ruby-11'
-                      : 'text-n-slate-12'
+                      ? 'relative z-20 pb-3 -mb-3 bg-n-amber-2 text-n-ruby-11'
+                      : 'mb-0 text-n-slate-12'
                   "
                 >
                   {{ item.acao.descricao.aviso }}
@@ -997,11 +998,11 @@ const classeDoPainel = computed(() =>
                     antesDoSim(item)
                   "
                   data-sem-desfazer
-                  class="mb-0 text-sm font-medium"
+                  class="text-sm font-medium"
                   :class="[
                     daVez(item)
-                      ? 'relative z-20 bg-n-amber-2 text-n-amber-12'
-                      : 'text-n-slate-12',
+                      ? 'relative z-20 pb-3 -mb-3 bg-n-amber-2 text-n-amber-12'
+                      : 'mb-0 text-n-slate-12',
                     { 'mt-4': daVez(item) && !item.acao.descricao.aviso },
                   ]"
                 >

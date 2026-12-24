@@ -493,7 +493,7 @@ describe('AutonomiaGuideContainer', () => {
       'click'
     );
     await flushPromises();
-    expect(frase()).toBe(`AUTONOMIA_GUIDE.ACTION_CARD.AFTER_NO ${alcance}`);
+    expect(frase()).toBe('AUTONOMIA_GUIDE.ACTION_CARD.AFTER_NO');
   });
 
   // #4085 — faltando o público, o botão principal resolve e o "Sim" não aparece.
