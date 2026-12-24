@@ -859,8 +859,9 @@ const classeDoPainel = computed(() =>
               >
                 <!-- O que vai sair fica à vista até a pessoa responder: num cartão mais
                      alto que a tela, ela lê a mensagem sem perder o dia e a hora. Com a
-                     conversa baixa (celular deitado), cobriria os botões: aí rola. Se
-                     falta algo, o topo é mais alto e cobriria o que falta: rola antes. -->
+                     conversa baixa (celular deitado), cobriria os botões: aí rola. Um pouco
+                     mais alta, fica só a frase, e o título rola. Se falta algo, o topo é
+                     mais alto e cobriria o que falta: rola antes. -->
                 <div
                   data-o-que-muda
                   class="flex flex-col gap-2"
@@ -871,7 +872,7 @@ const classeDoPainel = computed(() =>
                           'after:absolute after:inset-x-0 after:top-full after:h-4 after:bg-gradient-to-b after:from-n-amber-2 after:from-50% after:to-transparent after:pointer-events-none',
                           item.acao.descricao.conserto
                             ? '[@container(min-height:340px)]:sticky [@container(min-height:340px)]:-top-4'
-                            : '[@container(min-height:276px)]:sticky [@container(min-height:276px)]:-top-4',
+                            : '[@container(min-height:276px)]:sticky [@container(min-height:276px)_and_(max-height:339.98px)]:-top-[3.25rem] [@container(min-height:340px)]:-top-4',
                         ]
                       : 'mb-2'
                   "
