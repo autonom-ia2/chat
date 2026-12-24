@@ -1748,6 +1748,42 @@ describe('AutonomiaGuideContainer — voz e anexos', () => {
       });
     });
 
+    it('a repetida enquanto o Guia trabalha nela: a falha aparece uma vez', async () => {
+      await perguntar(wrapper, 'monta a mensagem');
+      AutonomiaGuideAPI.chat.mockRejectedValueOnce(new Error('rede'));
+      await mandar('e mais uma');
+      AutonomiaGuideAPI.resposta.mockResolvedValueOnce({
+        data: {
+          status: 'done',
+          available: true,
+          text: 'Montei.',
+          seguinte: 'a-do-meio',
+          tardias: ['a-do-meio'],
+        },
+      });
+      await esperarUmaBusca();
+      await flushPromises();
+      AutonomiaGuideAPI.chat.mockResolvedValueOnce({
+        data: { id: 'a-do-meio', status: 'pending', repetida: true },
+      });
+      await wrapper.find('[data-nao-enviada] button').trigger('click');
+      await flushPromises();
+      AutonomiaGuideAPI.resposta.mockResolvedValue({
+        data: { status: 'failed' },
+      });
+      await esperarUmaBusca();
+      await flushPromises();
+      await esperarUmaBusca();
+      await flushPromises();
+
+      const falhas = guia().messages.filter(
+        item => item.message.content === 'AUTONOMIA_GUIDE.ERROR'
+      );
+      expect(AutonomiaGuideAPI.chat).toHaveBeenCalledTimes(3);
+      expect(falhas).toHaveLength(1);
+      expect(wrapper.findAll('[data-tentar-de-novo]')).toHaveLength(1);
+    });
+
     it('a mensagem com foto que não foi enviada vai de novo só com a foto dela', async () => {
       await anexar('logo.png');
       await mandar('usa este logo');
