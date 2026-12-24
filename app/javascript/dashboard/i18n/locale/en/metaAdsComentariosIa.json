@@ -923,6 +923,8 @@
         "POST": "A post didn't start selling",
         "ANUNCIO": "An ad didn't start selling",
         "TEXTO": "What you wrote is saved.",
+        "TEXTO_DELA": "“{texto}” is saved.",
+        "NA_LINHA": "Didn't start selling: {texto}",
         "BOTAO": "Continue"
       },
       "AVISO": {
@@ -947,6 +949,7 @@
         "COMECOU": "Done. {nome} is already selling here.",
         "SEM_OFERTA": "{nome} no longer offers it, but keeps replying to comments.",
         "PAROU_DE_VENDER": "{nome} stopped selling here.",
+        "PARA_DEPOIS": "All right. What you wrote is saved.",
         "DESFAZER": "Undo",
         "VOLTOU_A_VENDER": "Done. {nome} is selling here again.",
         "ABRIMOS": "We opened {nome}'s WhatsApp.",

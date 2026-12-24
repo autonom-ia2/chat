@@ -360,7 +360,7 @@ describe('vender na conversa (#4010)', () => {
     expect(wrapper.find('[data-venda-comecar]').text()).toBe('Tentar agora');
   });
 
-  it('quem volta à tela vê o servidor tentando, e pode deixar para depois', async () => {
+  it('quem volta à tela vê o servidor tentando: para sair, basta voltar', async () => {
     const wrapper = await montar(
       painelDoCuidado({
         sale: venda({
@@ -373,17 +373,38 @@ describe('vender na conversa (#4010)', () => {
       'Pode sair: Ana continua tentando'
     );
     expect(wrapper.find('[data-venda-texto]').element.value).toBe(TEXTO);
+    expect(wrapper.find('[data-venda-deixar]').exists()).toBe(false);
+  });
 
-    ComentariosIaAPI.pararDeVender.mockResolvedValue({
-      data: painelDoCuidado({ sale: venda() }),
+  it('não deu, e ela deixa para depois: a tela diz que guardou, e o texto volta na outra visita', async () => {
+    const guardado = painelDoCuidado({
+      sale: venda({
+        last_text: 'Outra coisa',
+        request: { status: 'later', sells_text: TEXTO },
+      }),
     });
+    const wrapper = await montar(
+      painelDoCuidado({
+        sale: venda({
+          request: { status: 'failed', error: 'try_again', sells_text: TEXTO },
+        }),
+      })
+    );
+    ComentariosIaAPI.pararDeVender.mockResolvedValue({ data: guardado });
     await tocar(wrapper, '[data-venda-deixar]');
     expect(ComentariosIaAPI.pararDeVender).toHaveBeenCalledTimes(1);
-    expect(wrapper.find('[data-venda-aviso]').exists()).toBe(false);
-    expect(wrapper.find('[data-venda-texto]').element.value).toBe(TEXTO);
-    expect(wrapper.find('[data-venda-comecar]').text()).toBe(
-      'Começar a vender'
+    expect(recado(wrapper).text()).toBe(
+      'Tudo bem. O que você escreveu está guardado.'
     );
+    expect(wrapper.find('[data-venda-texto]').element.value).toBe(TEXTO);
+
+    const depois = await montar(guardado);
+    expect(depois.find('[data-venda-aviso]').exists()).toBe(false);
+    expect(depois.find('[data-venda-texto]').element.value).toBe(TEXTO);
+    expect(depois.find('[data-venda-comecar]').text()).toBe('Começar a vender');
+    ComentariosIaAPI.vender.mockResolvedValue({ data: ligado(vendendo()) });
+    await tocar(depois, '[data-venda-comecar]');
+    expect(ComentariosIaAPI.vender.mock.lastCall[1].texto).toBe(TEXTO);
   });
 
   it('de outra visita, "Tentar agora" manda o texto guardado e liga o cuidado', async () => {

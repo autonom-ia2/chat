@@ -49,6 +49,8 @@ export const useVendaNoPost = ({
     vende.value && sale.value.sells_text.trim() === ultimo?.texto.trim();
   const comoEsta = pedido => {
     if (pedido.status === 'trying') return 'tentando';
+    // Ela deixou para depois: só o texto esperava.
+    if (pedido.status === 'later') return '';
     return pedido.error === 'attendant_changed' ? 'mudou' : 'nao_deu';
   };
   const acompanhar = () => {
@@ -73,7 +75,7 @@ export const useVendaNoPost = ({
     parar();
     const pedido = sale.value?.request;
     estado.value = pedido ? comoEsta(pedido) : '';
-    ultimo = pedido ? { texto: pedido.sells_text, deAntes: true } : null;
+    ultimo = estado.value ? { texto: pedido.sells_text, deAntes: true } : null;
     acompanhar();
     return pedido ? pedido.sells_text : null;
   };

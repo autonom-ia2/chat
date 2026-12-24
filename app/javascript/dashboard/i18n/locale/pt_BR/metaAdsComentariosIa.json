@@ -923,6 +923,8 @@
         "POST": "Um post não começou a vender",
         "ANUNCIO": "Um anúncio não começou a vender",
         "TEXTO": "O que você escreveu está guardado.",
+        "TEXTO_DELA": "“{texto}” está guardado.",
+        "NA_LINHA": "Não começou a vender: {texto}",
         "BOTAO": "Continuar"
       },
       "AVISO": {
@@ -947,6 +949,7 @@
         "COMECOU": "Pronto. {nome} já está vendendo por aqui.",
         "SEM_OFERTA": "{nome} não oferece mais, mas continua respondendo os comentários.",
         "PAROU_DE_VENDER": "{nome} parou de vender aqui.",
+        "PARA_DEPOIS": "Tudo bem. O que você escreveu está guardado.",
         "DESFAZER": "Desfazer",
         "VOLTOU_A_VENDER": "Pronto. {nome} voltou a vender aqui.",
         "ABRIMOS": "Abrimos o WhatsApp de {nome}.",

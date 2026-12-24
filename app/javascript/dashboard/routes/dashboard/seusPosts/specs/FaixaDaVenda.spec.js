@@ -225,6 +225,7 @@ describe('FaixaDaVenda', () => {
       target_id: '1790',
       perfil: 'instagram-7',
       error: 'try_again',
+      sells_text: 'Mentoria de vendas...',
     };
     await montar(
       { waiting: [pessoa(1)], not_started: [POST] },
@@ -232,6 +233,9 @@ describe('FaixaDaVenda', () => {
     );
     expect(texto('h2')).toBe('Pessoa 1 quer comprar');
     expect(linhas()).toEqual(['nao-comecou-1790', 'comentarios']);
+    expect(
+      faixa.find('[data-faixa-linha="nao-comecou-1790"]').text()
+    ).toContain('Não começou a vender: Mentoria de vendas...');
     await faixa.find('[data-faixa-linha="nao-comecou-1790"]').trigger('click');
     expect(push).toHaveBeenCalledWith({
       name: 'seus_posts_cuidar',
@@ -244,6 +248,7 @@ describe('FaixaDaVenda', () => {
       not_started: [{ kind: 'ad', target_id: '7', error: 'try_again' }],
     });
     expect(texto('h2')).toBe('Um anúncio não começou a vender');
+    expect(faixa.text()).toContain('O que você escreveu está guardado.');
     expect(botao().text()).toBe('Continuar');
     await botao().trigger('click');
     expect(push).toHaveBeenLastCalledWith({

@@ -987,6 +987,13 @@ const avisarVenda = (
 };
 const textoDaVenda = ref('');
 watch(textoDaVenda, texto => venda.escreveu(texto));
+// Tocou de novo: o recado do toque anterior sai.
+watch(
+  () => venda.estado,
+  estado => {
+    if (estado === 'indo') recado.value = null;
+  }
+);
 // O campo, com o texto que o servidor ainda tenta ou não conseguiu, o que já vale ou o da última vez.
 const lerATelaDaVenda = () => {
   textoDaVenda.value =
@@ -1188,10 +1195,14 @@ const guardarVenda = async texto => {
   else avisarFalhaDaVenda();
 };
 
-// "Deixar para depois": o servidor para de tentar, e nada mais espera por ela em Seus posts. O que ela escreveu fica no campo.
+// "Deixar para depois": nada mais espera por ela em Seus posts, e o servidor guarda o que ela escreveu para a próxima visita.
 const deixarParaDepois = async () => {
-  if (await venda.pararDeVender()) venda.largar();
-  else avisarFalha();
+  if (!(await venda.pararDeVender())) {
+    avisarFalha();
+    return;
+  }
+  venda.largar();
+  avisarVenda('PARA_DEPOIS');
 };
 
 const porDeVolta = async () => {

@@ -184,15 +184,17 @@ const daPessoa = pessoa => {
     tocar: () => (pessoa.phone ? chamar(pessoa) : responder(pessoa)),
   };
 };
-// O servidor tentou sozinho e não deu: abre no campo, com o que ela escreveu.
-const naoComecou = ({ kind, target_id: id, perfil }) => {
+// O servidor tentou sozinho e não deu: abre no campo, com o que ela escreveu. O começo do texto diz qual post é.
+const naoComecou = ({ kind, target_id: id, perfil, sells_text: texto }) => {
   const anuncio = kind === 'ad';
   const { accountId } = route.params;
   return {
     id: `nao-comecou-${id}`,
     icone: 'i-lucide-shopping-bag',
     titulo: daVenda(`NAO_COMECOU.${anuncio ? 'ANUNCIO' : 'POST'}`),
-    texto: daVenda('NAO_COMECOU.TEXTO'),
+    naLinha: texto && daVenda('NAO_COMECOU.NA_LINHA', { texto }),
+    texto: daVenda(`NAO_COMECOU.${texto ? 'TEXTO_DELA' : 'TEXTO'}`, { texto }),
+    soSeta: true,
     botao: daVenda('NAO_COMECOU.BOTAO'),
     iconeDoBotao: 'i-lucide-arrow-right',
     tocar: () =>
@@ -367,8 +369,9 @@ const TOM = {
         >
           {{ linha.titulo }}
           <template v-if="linha.quando">
-            <span class="whitespace-nowrap">
-              {{ PONTO }} {{ linha.quando }}
+            <span class="hidden sm:inline">{{ ` ${PONTO} ` }}</span>
+            <span class="block text-n-slate-11 sm:inline">
+              {{ linha.quando }}
             </span>
           </template>
         </span>
@@ -411,14 +414,16 @@ const TOM = {
         @click="linha.tocar()"
       >
         <span
-          class="min-w-0 flex-1 text-base font-medium leading-6 text-n-slate-12"
+          class="line-clamp-2 min-w-0 flex-1 break-words text-base font-medium leading-6 text-n-slate-12"
         >
-          {{ linha.titulo }}
+          {{ linha.naLinha || linha.titulo }}
         </span>
         <span
-          class="inline-flex shrink-0 items-center gap-2 text-base font-medium text-n-blue-11"
+          class="relative inline-flex shrink-0 items-center gap-2 text-base font-medium text-n-blue-11"
         >
-          {{ linha.botao }}
+          <span :class="{ 'sr-only sm:not-sr-only': linha.soSeta }">
+            {{ linha.botao }}
+          </span>
           <span class="i-lucide-chevron-right size-5" aria-hidden="true" />
         </span>
       </button>

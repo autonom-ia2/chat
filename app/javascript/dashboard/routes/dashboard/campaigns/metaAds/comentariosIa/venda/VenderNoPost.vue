@@ -88,10 +88,8 @@ const aviso = computed(() => AVISOS[props.estado]);
 const parado = computed(() =>
   ['tentando', 'nao_deu', 'insistindo', 'sem_internet'].includes(props.estado)
 );
-// O servidor tenta, ou tentou: ela pode desistir. Quem já vende tem "Parar de vender".
-const podeDeixar = computed(
-  () => !props.vende && ['tentando', 'nao_deu'].includes(props.estado)
-);
+// O servidor parou de tentar: ela tenta de novo ou deixa para depois. Enquanto ele tenta, basta sair. Quem já vende tem "Parar de vender".
+const podeDeixar = computed(() => !props.vende && props.estado === 'nao_deu');
 const andando = computed(() => props.estado === 'indo' || props.indo);
 const botao = computed(() => {
   if (andando.value) return { chave: props.vende ? 'GUARDANDO' : 'INDO' };
