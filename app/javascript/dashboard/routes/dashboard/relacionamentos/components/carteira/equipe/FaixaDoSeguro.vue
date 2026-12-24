@@ -70,6 +70,8 @@ const pedindo = computed(() => props.estado === 'pedindo');
 const esperando = computed(() => props.estado === 'esperando');
 // Resolvido, e ainda falta chamar o cliente: não acabou.
 const chamando = computed(() => esperando.value && props.faltaChamar);
+// Sem modelo, ninguém chama o cliente antes de ele escrever.
+const soQuandoEscrever = computed(() => props.foraDoPrazo && !props.porModelo);
 const DO_MODELO = {
   pronto: { frase: 'CHAME', depois: 'CHAME_COMO' },
   em_analise: { frase: 'MODELO_EM_ANALISE', depois: 'QUANDO_APROVAR' },
@@ -92,6 +94,8 @@ const frase = computed(() => {
   if (props.estado === 'lendo' && props.foraDoPrazo) return ts('LENDO_O_PDF');
   if (chamando.value) return ts(DO_MODELO[props.modelo].frase);
   if (esperando.value && !props.porModelo) return ts('PARTE_FEITA');
+  if (props.estado === 'falhou' && soQuandoEscrever.value)
+    return ts('FALHOU_FORA_DO_PRAZO');
   // Confirmado o PDF que ele pediu, é o arquivo que sai.
   return props.estado === 'pronto' && props.motivo === 'PDF_NAO_CONFIRMADO'
     ? ts('PRONTO_PARA_MANDAR')
@@ -99,9 +103,10 @@ const frase = computed(() => {
 });
 // O que acontece depois das 24 horas, dito antes do toque e depois dele.
 const depois = computed(() => {
+  if (props.estado !== 'lendo' && soQuandoEscrever.value)
+    return ts('QUANDO_ESCREVER');
   if (pedindo.value) return props.faltaChamar ? ts('DEPOIS') : '';
   if (!esperando.value) return '';
-  if (!props.porModelo) return ts('QUANDO_ESCREVER');
   if (!chamando.value) return ts('CHAMADO');
   return ts(DO_MODELO[props.modelo].depois);
 });

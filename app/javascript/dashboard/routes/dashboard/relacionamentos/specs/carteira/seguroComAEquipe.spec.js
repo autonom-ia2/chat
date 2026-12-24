@@ -980,16 +980,25 @@ describe('passado o prazo, fora do WhatsApp oficial', () => {
     expect(faixa().findAll('button')).toHaveLength(0);
   });
 
-  it('antes do toque, mostra só a pergunta, e o aviso do prazo segue com a conversa', async () => {
+  it('antes do toque, a faixa já diz quando o agente responde, no lugar do aviso do prazo', async () => {
     await montar(fora('QUEM'));
-    expect(peca.find('[data-depois]').exists()).toBe(false);
+    expect(peca.find('[data-depois]').text()).toBe(
+      'O agente responde quando Marcela escrever de novo.'
+    );
     expect(peca.find('[data-resolver]').text()).toBe('Escolher o cliente');
-    expect(cuida()).toBe(false);
+    expect(cuida()).toBe(true);
   });
 
-  it('quando o agente não consegue, o aviso do prazo volta', async () => {
+  it('quando o agente não consegue, não manda responder o que o canal não aceita', async () => {
     await montar(fora('QUEM', { estado: 'falhou' }));
-    expect(cuida()).toBe(false);
+    expect(faixa().text()).toContain(
+      'O agente não conseguiu responder a Marcela.'
+    );
+    expect(faixa().text()).not.toContain('responda você');
+    expect(peca.find('[data-depois]').text()).toBe(
+      'O agente responde quando Marcela escrever de novo.'
+    );
+    expect(cuida()).toBe(true);
   });
 
   it('enquanto o PDF é lido, não promete a resposta', async () => {
