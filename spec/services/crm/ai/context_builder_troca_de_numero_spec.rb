@@ -84,8 +84,6 @@ RSpec.describe Crm::Ai::ContextBuilder, :aggregate_failures do
         contextos << context
         compositor
       end
-      consultou!
-      trocou_de_numero!
     end
 
     def follow_up(origem)
@@ -94,9 +92,26 @@ RSpec.describe Crm::Ai::ContextBuilder, :aggregate_failures do
                                      metadata: { 'source' => origem, 'touch' => 1, 'message_body' => '...' })
     end
 
-    it 'a retomada automática e o retorno combinado, e sem nada depois da troca não há frase para citar' do
+    def compor_as_duas!
       Crm::FollowUps::AutoFollowupRunner.new(follow_up: follow_up('ai_followup')).send(:compose)
       Crm::FollowUps::CallbackRunner.new(follow_up: follow_up('ai_callback')).send(:compose)
+    end
+
+    # Só o agente do seguro grava a consulta: nas outras contas ela nunca existe.
+    it 'na conta que não é de seguro, a ficha troca de número e as duas mensagens recebem o mesmo de sempre' do
+      trocou_de_numero!
+      compor_as_duas!
+
+      expect(contextos.size).to eq(2)
+      expect(contextos).to all(eq(described_class.new(card: card.reload).perform))
+      expect(contextos.map { |contexto| [contexto[:summary], textos(contexto)] }).to all(eq(['resumo da conversa inteira', ['de antes']]))
+      expect(Carteira::Confirmacao.count).to eq(0)
+    end
+
+    it 'a retomada automática e o retorno combinado, e sem nada depois da troca não há frase para citar' do
+      consultou!
+      trocou_de_numero!
+      compor_as_duas!
 
       expect(contextos.size).to eq(2)
       expect(contextos.map { |contexto| [contexto[:summary], contexto[:recent_messages]] }).to all(eq(['', []]))
@@ -104,6 +119,8 @@ RSpec.describe Crm::Ai::ContextBuilder, :aggregate_failures do
     end
 
     it 'a composição que o pré-voo gravou antes da troca não é reusada; a de depois é' do
+      consultou!
+      trocou_de_numero!
       runner = Crm::FollowUps::CallbackRunner.new(follow_up: follow_up('ai_callback'))
 
       expect(runner.send(:trocou_de_numero?, 5.minutes.ago)).to be(true)
