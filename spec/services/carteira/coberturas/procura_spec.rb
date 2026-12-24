@@ -179,6 +179,14 @@ RSpec.describe Carteira::Coberturas::Procura, :aggregate_failures do
       expect(trechos.sole).to include(clausula.squish)
     end
 
+    it 'o item escrito em dois lugares vai até o último, que pode ser a exclusão' do
+      pagina = "Cláusula 9. Vidros\n9.1. Estão cobertos danos aos vidros por colisão.\n9.2. Não estão cobertos danos aos vidros por arranhões."
+      com_o_texto(pagina)
+      responde([["Cláusula 9. Vidros\nestão cobertos danos aos vidros", 1]])
+
+      expect(trechos.sole).to include(pagina.squish)
+    end
+
     it 'não vale com o item antes do título, com item que a página não tem, nem com os dois longe demais' do
       [["9.2. Não estão cobertos arranhões\nCláusula 9. Vidros e faróis", clausula],
        ["Cláusula 9. Vidros e faróis\n9.2. Estão cobertos arranhões", clausula],

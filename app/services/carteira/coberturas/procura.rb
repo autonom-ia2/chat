@@ -179,21 +179,26 @@ class Carteira::Coberturas::Procura < Carteira::Coberturas::Pergunta
   end
 
   # "Cláusula 9" seguida da 9.2, sem a 9.1: o título e o item estão na página, só não encostados, e jogar fora a exclusão mandava o cliente
-  # para a equipe (#4204). Vale o que a página tem de um ao outro, sem pular nada; o par mais próximo, porque o título repete no índice.
+  # para a equipe (#4204). Vale o que a página tem de um ao outro, sem pular nada. O item em mais de um lugar vai até o último: um deles pode ser
+  # a exclusão.
   def com_o_que_pulou(trecho, pedacos, frase)
     linhas = trecho.strip.lines
     vaos = (1...linhas.size).flat_map { |corte| de_um_ao_outro(linhas.first(corte).join(' '), linhas.drop(corte).join(' '), pedacos) }
-    inteiro = frase.da_pagina(*vaos.min_by { |de, ate| ate - de }) if vaos.any?
+    inteiro = frase.da_pagina(vaos.map(&:first).min, vaos.map(&:last).max) if vaos.any?
     inteiro if inteiro.to_s.length.between?(1, MAXIMO_DO_TRECHO)
   end
 
-  # -> [[onde começa o primeiro, onde acaba o segundo]], cada vez que o segundo vem depois do primeiro.
+  # -> [[onde começa o primeiro, onde acaba o segundo]], em cada lugar do segundo. O primeiro é o mais perto antes dele: o título repete no
+  # índice.
   def de_um_ao_outro(primeiro, segundo, pedacos)
     primeiro, segundo = [primeiro, segundo].map { |parte| Carteira::Chave.seguradora(parte) }
     return [] if [primeiro, segundo].any? { |parte| parte.length < MINIMO_DO_TRECHO }
 
-    pares = onde_esta(primeiro, pedacos).product(onde_esta(segundo, pedacos))
-    pares.select { |de, ate| ate >= de + primeiro.length }.map { |de, ate| [de, ate + segundo.length] }
+    comecos = onde_esta(primeiro, pedacos)
+    onde_esta(segundo, pedacos).filter_map do |lugar|
+      de = comecos.reverse.find { |comeco| comeco + primeiro.length <= lugar }
+      [de, lugar + segundo.length] if de
+    end
   end
 
   # O trecho, seguido, sem começar nem terminar no meio de um número: "50.000,00" não está em "150.000,00". -> onde ele começa.

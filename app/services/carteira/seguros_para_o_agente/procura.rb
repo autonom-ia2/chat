@@ -12,8 +12,8 @@ module Carteira::SegurosParaOAgente::Procura
 
   # Vai com os trechos, quando a apólice inteira foi lida e tudo conferiu: ela inclui a peça e não conta como quebrou, e o agente tratava
   # isso como dúvida.
-  COMO_RESPONDER = 'é o que a apólice diz. Um trecho do seguro dele inclui a peça ou a situação: está coberto, sem depender de como quebrou. A ' \
-                   'exclusão só tira o que ela mesma nomeia: diga-a quando é o caso dele'.freeze
+  COMO_RESPONDER = 'é o que a apólice diz. Se um trecho do seguro dele inclui a peça ou a situação, está coberto, sem depender de como quebrou. ' \
+                   'A exclusão só tira o que ela mesma nomeia: diga-a quando é o caso dele'.freeze
 
   module_function
 

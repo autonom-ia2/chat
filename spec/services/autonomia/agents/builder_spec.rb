@@ -781,8 +781,9 @@ RSpec.describe Autonomia::Agents::Builder do
       expect(contexto).to include('RESPONDE SOBRE O SEGURO', 'remova o que já estiver escrito assim')
 
       trava = Autonomia::Agents::OpcaoDoSeguro::TRAVAS_DO_RAMO.first
-      agent.update!(config: agent.config.merge('base' => Autonomia::Agents::PromptParts::SegmentoDoAgente.marca(account)))
-      expect(contexto).to include('Vocabulário do ramo').and(not_include(trava))
+      agent.update!(config: agent.config.merge('base' => { 'texto' => Autonomia::Segmentos::Bloco::TEXTOS['seguros/corretora'] }))
+      expect(contexto).to include('Vocabulário do ramo')
+      expect(contexto).not_to include(trava)
       ligar_o_seguro_no!(agent, ligado: false)
       expect(contexto).to include(trava)
     end
