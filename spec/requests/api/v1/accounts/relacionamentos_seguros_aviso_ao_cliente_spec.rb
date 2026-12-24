@@ -3,7 +3,7 @@ require 'rails_helper'
 # #4143: o lembrete da renovação ao cliente em "Ajustar renovações": ligar em um toque, o que a tela lê e quem é avisado de
 # que falta autorizar o custo. Tudo fictício; a Meta é falsa.
 RSpec.describe 'Carteira de seguros: lembrete da renovação ao cliente', type: :request do
-  let(:account) { conta_com_carteira(name: 'Corretora Exemplo', reporting_timezone: 'America/Sao_Paulo') }
+  let(:account) { conta_com_carteira(name: 'Corretora Exemplo', reporting_timezone: 'America/Sao_Paulo', locale: 'pt_BR') }
   let(:admin) { create(:user, account: account, role: :administrator) }
   let(:caminho) { "/api/v1/accounts/#{account.id}/relacionamentos/seguros/renovacoes" }
 

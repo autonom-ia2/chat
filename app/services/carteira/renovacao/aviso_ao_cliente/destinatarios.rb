@@ -108,12 +108,13 @@ class Carteira::Renovacao::AvisoAoCliente::Destinatarios
     @todos_os_passos ||= Carteira::ApoliceEvento.where(apolice_id: abertas.map(&:id), tipo: [Aviso::ENVIADO, Aviso::NAO_SAIU]).group_by(&:apolice_id)
   end
 
-  # A última mensagem de cada cliente que já teve lembrete, em qualquer conversa dele.
+  # A última mensagem de cada cliente que já teve lembrete, em qualquer conversa dele. O `reorder` tira a ordem padrão da
+  # Message, que o banco não aceita junto do agrupamento.
   def respostas
     @respostas ||= begin
       com_lembrete = abertas.select { |apolice| todos_os_passos.key?(apolice.id) }.map(&:contact_id).uniq
       Message.incoming.where(account_id: @account.id, created_at: primeiro_passo..).joins(:conversation)
-             .where(conversations: { contact_id: com_lembrete }).group('conversations.contact_id').maximum(:created_at)
+             .where(conversations: { contact_id: com_lembrete }).reorder(nil).group('conversations.contact_id').maximum(:created_at)
     end
   end
 
