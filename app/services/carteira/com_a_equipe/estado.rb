@@ -2,7 +2,7 @@
 #
 #   { evento:, motivo:, estado: 'pedindo' | 'lendo' | 'pronto' | 'falhou', seguro: { tipo:, ramoOriginal:, seguradora:, bem: },
 #     apoliceId:, segurado:, outroNome:, outroDocumento:, podeDesfazer:, faltam: [...], naoLeu:,
-#     podeGuardar: }
+#     podeGuardar:, pdf: }
 #
 # A pergunta aparece só quando ela serve: a conversa está na mão da equipe, ninguém respondeu o cliente depois da pergunta e o motivo ainda
 # é verdade. Nunca leva o CPF.
@@ -22,7 +22,7 @@ class Carteira::ComAEquipe::Estado
 
     { evento: @registro.id, motivo: motivo, estado: estado, seguro: seguro, apoliceId: apolice&.id, segurado: segurado,
       outroNome: outro_nome?, outroDocumento: outro_documento?, podeDesfazer: pode_desfazer?, faltam: faltam, naoLeu: @dados['nao_leu'] == true,
-      podeGuardar: le_pdf? }
+      podeGuardar: le_pdf?, pdf: pdf }
   end
 
   def motivo = @dados['motivo']
@@ -34,7 +34,7 @@ class Carteira::ComAEquipe::Estado
     return passo unless EQUIPE::EM_ANDAMENTO.include?(passo)
     return EQUIPE::FALHOU if parou?
 
-    passo == EQUIPE::LENDO || (apolice && Carteira::Coberturas.lendo?(apolice)) ? EQUIPE::LENDO : EQUIPE::PRONTO
+    passo == EQUIPE::LENDO || (apolice && EQUIPE.lendo?(apolice, Array(@dados['assuntos']))) ? EQUIPE::LENDO : EQUIPE::PRONTO
   end
 
   # Ainda é verdade que falta alguém resolver isto.
@@ -43,7 +43,7 @@ class Carteira::ComAEquipe::Estado
     when EQUIPE::QUEM then sem_seguro? && !reconhecido.confirmado_depois_de?(@registro.created_at)
     when EQUIPE::SEM_SEGURO then sem_seguro? && le_pdf?
     when EQUIPE::CONFERIR, EQUIPE::FALTA_DADO then item.present? || a_conferir?
-    else falta_no_pdf?
+    else EQUIPE.falta_no_pdf?(motivo, apolice)
     end
   end
 
@@ -59,6 +59,9 @@ class Carteira::ComAEquipe::Estado
 
     @item = @dados['leitura'] && Carteira::DeFora.item_da(@conversa.contact, @dados['leitura'])
   end
+
+  # O arquivo que a pessoa vai conferir (PDF_NAO_CONFIRMADO).
+  def pdf = (apolice&.pdf&.blob_id if motivo == EQUIPE::PDF_NAO_CONFIRMADO)
 
   # APLICANDO já mudou o que tinha de mudar.
   def pode_desfazer?
@@ -90,12 +93,6 @@ class Carteira::ComAEquipe::Estado
   end
 
   def sem_seguro? = reconhecido.atuais.none?
-
-  def falta_no_pdf?
-    return false if apolice.nil?
-
-    motivo == EQUIPE::SEM_PDF ? !apolice.pdf.attached? : Carteira::Pdf::Conferencia.aviso(apolice).present?
-  end
 
   # Com o agente que só avisa (`agente_so_informa`), a conversa segue no nome dele: o aviso é o sinal.
   def com_a_equipe?

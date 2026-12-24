@@ -10,7 +10,8 @@ import { semPontoSolto } from '../../../carteira/semPontoSolto';
 // conversa: uma frase, o seguro de que ela fala (quando há um) e o botão que
 // resolve. Resolvido, a faixa diz que o agente vai responder, com "Desfazer".
 const props = defineProps({
-  // 'QUEM' | 'CONFERIR' | 'SEM_SEGURO' | 'SEM_PDF' | 'PDF_DIFERENTE' | 'FALTA_DADO'
+  // 'QUEM' | 'CONFERIR' | 'SEM_SEGURO' | 'SEM_PDF' | 'PDF_DIFERENTE' |
+  // 'PDF_NAO_CONFIRMADO' | 'PDF_DE_OUTRO' | 'FALTA_DADO'
   motivo: { type: String, required: true },
   // 'pedindo' | 'pronto' | 'lendo' | 'falhou'
   estado: { type: String, default: 'pedindo' },
@@ -18,7 +19,7 @@ const props = defineProps({
   // "Auto · Seguradora Exemplo · Onix 2022"
   seguro: { type: String, default: '' },
   // Em nome de quem o seguro chegou: é o que decide o "É de Marcela". Sem ele,
-  // a pessoa vê o seguro antes de responder (`visto`).
+  // a pessoa vê o seguro antes de responder (`visto`). O PDF, ela vê sempre.
   segurado: { type: String, default: '' },
   visto: { type: Boolean, default: false },
   // Já está na carteira. O que só foi lido de um PDF ainda não tem o que abrir.
@@ -47,7 +48,9 @@ const larga = computed(() => width.value >= LARGURA_DE_UMA_LINHA);
 
 const pedindo = computed(() => props.estado === 'pedindo');
 const FRASES = { pronto: 'PRONTO', lendo: 'PRONTO_LENDO', falhou: 'FALHOU' };
-const PEDEM_PDF = ['SEM_SEGURO', 'SEM_PDF'];
+const PEDEM_PDF = ['SEM_SEGURO', 'SEM_PDF', 'PDF_DE_OUTRO'];
+// As perguntas de "É" e "Não é".
+const PERGUNTAS = ['CONFERIR', 'PDF_NAO_CONFIRMADO'];
 const textos = computed(() =>
   props.naoLeu && PEDEM_PDF.includes(props.motivo) ? 'NAO_LEU' : props.motivo
 );
@@ -66,7 +69,9 @@ const dono = computed(() => {
 const mostraSeguro = computed(
   () => props.estado !== 'falhou' && Boolean(props.seguro)
 );
-const conferindo = computed(() => pedindo.value && props.motivo === 'CONFERIR');
+const conferindo = computed(
+  () => pedindo.value && PERGUNTAS.includes(props.motivo)
+);
 const comVer = computed(
   () => conferindo.value && !props.segurado && props.temSeguro
 );
@@ -77,7 +82,7 @@ const semDestaque = computed(
 );
 const principal = computed(() => {
   if (!pedindo.value) return { evento: 'tentar', texto: 'TENTAR_DE_NOVO' };
-  if (verAntes.value) return { evento: 'ver', texto: 'CONFERIR.VER' };
+  if (verAntes.value) return { evento: 'ver', texto: `${props.motivo}.VER` };
   return { evento: 'resolver', texto: `${textos.value}.BOTAO` };
 });
 const APARENCIAS = {
@@ -160,7 +165,7 @@ const tocar = evento => {
           variant="link"
           class="self-start -my-2 min-h-11"
           data-ver-de-novo
-          :label="ts('CONFERIR.VER')"
+          :label="ts(`${motivo}.VER`)"
           @click="emit('ver')"
         />
       </div>
@@ -204,7 +209,7 @@ const tocar = evento => {
           semDestaque && '!outline-n-slate-7 !text-n-slate-12',
         ]"
         data-nao-e
-        :label="ts('CONFERIR.NAO')"
+        :label="ts(`${motivo}.NAO`)"
         :disabled="ocupado"
         @click="tocar('naoE')"
       />

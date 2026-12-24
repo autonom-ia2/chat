@@ -11,31 +11,47 @@ class Carteira::ComAEquipe::Motivo
   # A consulta só chega aqui com o CPF que veio deste número (Carteira::ClienteDoNumero). O do histórico pode ser de outra pessoa.
   DISSE_O_CPF = %i[falta_dado dado_invalido nao_bateu].freeze
 
-  # pedido: o que o modelo mandou na consulta. dados: o que ela respondeu.
-  def self.anotar(delivery, agente, situacao, pedido:, dados:)
-    new(delivery, agente, situacao, pedido, dados).anotar
+  # da_consulta: `pedido`, o que o modelo mandou; `assuntos`, o que o cliente quer saber (Carteira::Coberturas::ASSUNTOS); e `consulta`,
+  # a Carteira::SegurosParaOAgente que respondeu, ou nil.
+  def self.anotar(delivery, agente, situacao, **da_consulta)
+    new(delivery.conversation, agente, delivery: delivery, situacao: situacao.to_sym, **da_consulta).anotar
   rescue StandardError => e
-    Rails.logger.warn("[carteira][com_a_equipe] motivo_nao_anotado conv=#{delivery&.conversation&.id} #{e.class}")
-    nil
+    nao_anotado(delivery&.conversation, e)
   end
 
-  def initialize(delivery, agente, situacao, pedido, dados)
-    @delivery = delivery
-    @conversa = delivery.conversation
+  # A apólice acabou de ser lida e o agente não pode responder por ela (Operate::CoberturaLidaJob). mensagem: a pergunta do cliente.
+  def self.da_leitura(conversa, agente, apolice, assunto:, mensagem:)
+    new(conversa, agente, assuntos: [assunto], mensagem: mensagem).da_leitura(apolice)
+  rescue StandardError => e
+    nao_anotado(conversa, e)
+  end
+
+  def self.nao_anotado(conversa, erro)
+    Rails.logger.warn("[carteira][com_a_equipe] motivo_nao_anotado conv=#{conversa&.id} #{erro.class}")
+    nil
+  end
+  private_class_method :nao_anotado
+
+  def initialize(conversa, agente, delivery: nil, situacao: nil, pedido: {}, assuntos: [], consulta: nil, mensagem: nil) # rubocop:disable Metrics/ParameterLists
+    @conversa = conversa
     @agente = agente
-    @situacao = situacao.to_sym
+    @delivery = delivery
+    @situacao = situacao
     @pedido = pedido.to_h
-    @dados = dados
+    @assuntos = assuntos
+    @consulta = consulta
+    @mensagem = mensagem
   end
 
   def anotar
     EQUIPE::Documento.lembrar_o_do_cliente(@conversa, cpf_dito) if cpf_dito
     motivo, apolice = o_motivo
-    com_o_ultimo do |ultimo|
-      next deu_certo(ultimo) if motivo.nil?
+    com_o_ultimo { |ultimo| motivo ? registrar(ultimo, motivo, apolice) : deu_certo(ultimo) }
+  end
 
-      registrar(motivo, apolice) unless a_equipe_resolve?(ultimo) || ja_anotado?(ultimo, motivo, apolice)
-    end
+  def da_leitura(apolice)
+    motivo = apolice && EQUIPE.motivo_do_pdf(apolice, @assuntos)
+    com_o_ultimo { |ultimo| registrar(ultimo, motivo, apolice) } if motivo
   end
 
   private
@@ -55,19 +71,24 @@ class Carteira::ComAEquipe::Motivo
     return unless ultimo && DEU_CERTO.include?(@situacao)
 
     dados = ultimo.metadata.to_h
-    return EQUIPE.seguir(ultimo, EQUIPE::PASSOU) if dados['passo'] == EQUIPE::PEDINDO
+    return (EQUIPE.seguir(ultimo, EQUIPE::PASSOU) unless ainda_devida?(dados)) if dados['passo'] == EQUIPE::PEDINDO
 
-    EQUIPE::Evento.new(ultimo).entregue!(@conversa, @delivery.turno) if dados['passo'] == EQUIPE::APLICANDO && mesma_pergunta?(dados)
+    EQUIPE::Evento.new(ultimo).entregue!(@conversa, @delivery.quem_respondeu) if dados['passo'] == EQUIPE::APLICANDO && mesma_pergunta?(dados)
   end
 
-  # A de cobertura não fica respondida por outro assunto. E a consulta da própria volta não a responde: quem responde é a fala.
+  # A pergunta que esperava o PDF, quando a consulta foi de outro assunto.
+  def ainda_devida?(dados) = EQUIPE::DO_PDF.include?(dados['motivo']) && !mesmo_assunto?(dados)
+
+  def mesmo_assunto?(dados) = (Array(dados['assuntos']) - @assuntos).empty?
+
+  # A de um assunto não fica respondida por outro. E a consulta da própria volta não a responde: quem responde é a fala.
   def mesma_pergunta?(dados)
-    !@delivery.turno_de_evento? && (!dados['cobertura'] || @pedido['cobertura'] == true)
+    !@delivery.turno_de_evento? && mesmo_assunto?(dados)
   end
 
   # O cliente escreveu enquanto o que a equipe tocou está a caminho: vale o toque dela.
   def a_equipe_resolve?(ultimo)
-    return false if ultimo.nil? || @delivery.turno_de_evento? || ultimo.created_at < EQUIPE::TETO.ago
+    return false if ultimo.nil? || @delivery&.turno_de_evento? || ultimo.created_at < EQUIPE::TETO.ago
 
     EQUIPE::EM_ANDAMENTO.include?(ultimo.metadata.to_h['passo'])
   end
@@ -75,23 +96,17 @@ class Carteira::ComAEquipe::Motivo
   def o_motivo
     return [DA_CONSULTA[@situacao], (a_conferir if @situacao == :a_conferir)] if DA_CONSULTA.key?(@situacao)
 
-    do_pdf if @situacao == :seguros && @pedido['cobertura'] == true
+    do_pdf if @situacao == :seguros && @consulta
   end
 
-  # A pergunta era de cobertura, e o seguro dela não tem o PDF, ou tem um que não bate com o cadastro. O PDF que ninguém consegue ler não
-  # tem botão que resolva.
+  # O cliente perguntou de um assunto que só o PDF responde, e o do seguro dele não serve.
   def do_pdf
-    linha = Array(@dados[:seguros]).find { |seguro| seguro[:coberturas] == Carteira::SegurosParaOAgente::SEM_COBERTURAS }
-    apolice = linha && da_linha(linha)
-    return if apolice.nil?
-    return [EQUIPE::SEM_PDF, apolice] unless apolice.pdf.attached?
-
-    [EQUIPE::PDF_DIFERENTE, apolice] if Carteira::Pdf::Conferencia.aviso(apolice)
-  end
-
-  def da_linha(linha)
-    dele = Carteira::ComAEquipe::Reconhecido.new(@conversa).seguros
-    dele.where(numero: linha[:numero_da_apolice], seguradora: linha[:seguradora], tipo: linha[:tipo], fim_vigencia: linha[:termina]).first
+    @assuntos.each do |assunto|
+      apolice = @consulta.de_qual(assunto)
+      motivo = apolice && EQUIPE.motivo_do_pdf(apolice, [assunto])
+      return [motivo, apolice] if motivo
+    end
+    nil
   end
 
   def a_conferir = Carteira::ComAEquipe::Reconhecido.new(@conversa).a_conferir.first
@@ -104,12 +119,14 @@ class Carteira::ComAEquipe::Motivo
     dados['passo'] == EQUIPE::PEDINDO && dados['motivo'] == motivo && dados['apolice'] == apolice&.id
   end
 
-  def mensagem = @delivery.origin_message_id || @delivery.janela.max || @conversa.messages.incoming.maximum(:id)
+  def mensagem = @mensagem || @delivery&.origin_message_id || @delivery&.janela&.max || @conversa.messages.incoming.maximum(:id)
 
-  def registrar(motivo, apolice)
+  def registrar(ultimo, motivo, apolice)
+    return if a_equipe_resolve?(ultimo) || ja_anotado?(ultimo, motivo, apolice)
+
     Autonomia::Agents::AgentEvent.create!(
       agent: @agente, account_id: @conversa.account_id, conversation_id: @conversa.id, message_id: mensagem, event_type: :seguro_com_a_equipe,
-      metadata: { 'passo' => EQUIPE::PEDINDO, 'motivo' => motivo, 'apolice' => apolice&.id, 'cobertura' => (true if @pedido['cobertura'] == true),
+      metadata: { 'passo' => EQUIPE::PEDINDO, 'motivo' => motivo, 'apolice' => apolice&.id, 'assuntos' => @assuntos.presence,
                   'parecidos' => parecidos(motivo) }.compact
     )
   end

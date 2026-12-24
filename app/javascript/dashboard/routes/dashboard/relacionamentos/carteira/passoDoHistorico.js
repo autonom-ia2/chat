@@ -65,6 +65,9 @@ export const PASSOS_COM_FRASE = [
   'pdf_lido',
 ];
 export const PASSO_SEM_NOME = 'PASSO_SEM_NOME';
+// #4148 — o que a equipe disse na conversa. A frase é de
+// SEGURO_COM_A_EQUIPE.HISTORIA.
+export const PASSOS_DA_CONVERSA = ['cliente_confirmado', 'pdf_confirmado'];
 // Alguém desfez o "Renovou" ou o "Não renovou": `valores.anterior` diz qual.
 const DESFEZ = 'desfez_desfecho';
 const DE_NOVO = 'chegou_de_novo';

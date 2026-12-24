@@ -97,7 +97,8 @@ RSpec.describe 'O seguro com a equipe', :aggregate_failures, type: :request do
 
       post "#{base}/clientes", params: { termo: 'João' }, headers: ana.create_new_auth_token, as: :json
       cliente = response.parsed_body['clientes'].sole
-      expect(cliente).to include('id' => "pessoa:#{apolice.contact_id}", 'nome' => 'João Exemplo', 'faltaDocumento' => false)
+      expect(cliente).to include('id' => "pessoa:#{apolice.contact_id}", 'nome' => 'João Exemplo', 'faltaDocumento' => false,
+                                 'finalDoDocumento' => cpf.last(4))
       expect(response.body).not_to include(cpf)
 
       expect(tocar('cliente', cliente: cliente['id'])).to include('estado' => 'pronto', 'podeDesfazer' => true)
@@ -109,6 +110,7 @@ RSpec.describe 'O seguro com a equipe', :aggregate_failures, type: :request do
       expect(Carteira::ClienteDoNumero.new(account, conversa.contact_inbox).seguros).to contain_exactly(apolice)
       expect(conversa.reload).to have_attributes(assignee: nil, ai_assignee: vinculo.agent_bot)
       expect(faixa).to be_nil
+      expect(apolice.eventos.sole).to have_attributes(tipo: 'cliente_confirmado', user_id: ana.id)
     end
 
     it 'os parecidos são os do nome dele, e a placa que ele mandou vem primeiro' do
@@ -219,6 +221,7 @@ RSpec.describe 'O seguro com a equipe', :aggregate_failures, type: :request do
       o_agente_volta!
       expect(Carteira::SoPeloEmail.dos(Carteira::Apolice.where(id: apolice.id))).to be_empty
       expect(falas.size).to eq(1)
+      expect(apolice.eventos.order(:id).last).to have_attributes(tipo: 'cliente_confirmado', user_id: ana.id)
     end
 
     it '"Não é" pergunta quem é o cliente, e tem volta' do
@@ -444,6 +447,92 @@ RSpec.describe 'O seguro com a equipe', :aggregate_failures, type: :request do
       o_agente_volta!
       expect(faixa).to include('motivo' => 'SEM_PDF', 'estado' => 'pedindo')
       expect(falas).to be_empty
+    end
+
+    it 'a parcela também espera o PDF, e a volta consulta por ela' do
+      o_agente_passou!(parcela: true)
+      expect(faixa).to include('motivo' => 'SEM_PDF', 'apoliceId' => apolice.id)
+      guardar_pdf_na(apolice)
+      expect(faixa).to be_nil
+      tocar('pronto', evento: Carteira::ComAEquipe.ultimo(conversa).id)
+      o_agente_volta!
+      expect(notas.sole).to include('`parcela` true')
+    end
+
+    describe 'o cliente pediu a apólice, e o PDF já foi lido' do
+      let(:lidas) { { 'linhas' => [{ 'nome' => 'Vidros', 'contratada' => true }], 'pagamento' => {} } }
+
+      def lido!(uma, coberturas = lidas, **arquivo)
+        guardar_pdf_na(uma, **arquivo)
+        uma.update!(coberturas: coberturas, coberturas_do_pdf: uma.pdf.blob_id)
+      end
+
+      it 'a leitura não garantiu que ele é só deste seguro: a equipe confirma, fica na história, e o agente volta' do
+        lido!(apolice)
+        o_agente_passou!(pdf: 'mandar')
+        expect(faixa).to include('motivo' => 'PDF_NAO_CONFIRMADO', 'apoliceId' => apolice.id, 'pdf' => apolice.pdf.blob_id)
+
+        expect(tocar('confirmar', visto: apolice.pdf.blob_id)).to include('estado' => 'pronto', 'podeDesfazer' => true)
+        expect(Carteira::Coberturas.pdf_reconhecido?(apolice.reload)).to be(false)
+        o_agente_volta!
+        expect(apolice.reload.coberturas).to eq(lidas.merge('so_dele' => true))
+        expect(Carteira::Coberturas.pdf_reconhecido?(apolice)).to be(true)
+        expect(apolice.eventos.sole).to have_attributes(tipo: 'pdf_confirmado', user_id: ana.id)
+        expect(notas.sole).to include('`pdf` "mandar"')
+        expect(falas.size).to eq(1)
+      end
+
+      it 'só vale para o PDF que ela abriu, no toque e na hora de aplicar' do
+        lido!(apolice)
+        o_agente_passou!(pdf: 'mandar')
+        aberto = apolice.pdf.blob_id
+        lido!(apolice, conteudo: '%PDF-1.4 outro')
+        tocar('confirmar', visto: aberto)
+        expect(response.parsed_body).to eq('error' => 'mudou')
+
+        tocar('confirmar', visto: apolice.pdf.blob_id)
+        lido!(apolice, conteudo: '%PDF-1.4 mais um')
+        o_agente_volta!
+        expect(apolice.reload.coberturas).to eq(lidas)
+        expect(faixa).to include('motivo' => 'PDF_NAO_CONFIRMADO', 'estado' => 'pedindo')
+        expect(falas).to be_empty
+      end
+
+      it '"Não é" pede o PDF certo, tem volta, e o certo entra no lugar' do
+        lido!(apolice)
+        antigo = apolice.pdf.blob_id
+        o_agente_passou!(pdf: 'mandar')
+        expect(tocar('nao_e')).to include('motivo' => 'PDF_DE_OUTRO', 'podeDesfazer' => true)
+        expect(tocar('desfazer')).to include('motivo' => 'PDF_NAO_CONFIRMADO')
+        tocar('nao_e')
+
+        mensagem = create(:message, account: account, conversation: conversa, inbox: canal.inbox, message_type: :incoming, content: nil)
+        anexo = mensagem.attachments.new(account_id: account.id, file_type: :file)
+        anexo.file.attach(io: Rails.root.join('spec/assets/sample.pdf').open, filename: 'apolice.pdf', content_type: 'application/pdf')
+        anexo.save!
+        expect(tocar('anexar', anexoId: anexo.id)).to include('estado' => 'pronto')
+        allow(Carteira::Coberturas).to receive(:lendo?).and_return(false)
+        o_agente_volta!
+        expect(apolice.reload.pdf.blob_id).not_to eq(antigo)
+        expect(apolice.coberturas).to be_nil
+        expect(falas.size).to eq(1)
+      end
+
+      it 'o mesmo arquivo no seguro de outra pessoa: o toque não libera, só outro PDF' do
+        de_outro = criar_apolice(create(:contact, account: account), dono_documento: '39053344705')
+        [apolice, de_outro].each { |uma| lido!(uma, lidas.merge('so_dele' => true), conteudo: '%PDF-1.4 dos dois') }
+        o_agente_passou!(pdf: 'mandar')
+
+        expect(faixa).to include('motivo' => 'PDF_DE_OUTRO', 'apoliceId' => apolice.id)
+        tocar('confirmar', visto: apolice.pdf.blob_id)
+        expect(response.parsed_body).to eq('error' => 'mudou')
+      end
+
+      it 'o que ele pergunta das coberturas o agente responde, sem faixa' do
+        lido!(apolice)
+        expect(o_agente_passou!(cobertura: true)).to eq('seguros')
+        expect(faixa).to be_nil
+      end
     end
 
     it 'a pergunta que o agente soube responder não deixa faixa' do

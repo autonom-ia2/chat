@@ -29,6 +29,16 @@
       "FRASE": "The agent stopped because the PDF of this policy is different from the record.",
       "BOTAO": "Check the PDF"
     },
+    "PDF_NAO_CONFIRMADO": {
+      "FRASE": "The client asked for the policy. Is this PDF only for this policy?",
+      "VER": "See the PDF",
+      "BOTAO": "It is for this policy",
+      "NAO": "It is not"
+    },
+    "PDF_DE_OUTRO": {
+      "FRASE": "The saved PDF is not only for this policy. The right one is missing to send to {nome}.",
+      "BOTAO": "Save the right PDF"
+    },
     "FALTA_DADO": {
       "FRASE": "Almost there: {nome}'s policy is nearly saved.",
       "BOTAO": "Complete"
@@ -57,6 +67,8 @@
       "TROCAR": "Change",
       "CPF": "{nome}'s CPF",
       "CNPJ": "Company CNPJ",
+      "FINAL_DO_CPF": "CPF ending in {final}",
+      "FINAL_DO_CNPJ": "CNPJ ending in {final}",
       "AJUDA": "It is on the policy. If you cannot find it, ask in the conversation.",
       "CPF_ERRADO": "This CPF has a wrong number. Check it and type it again.",
       "CNPJ_ERRADO": "This CNPJ has a wrong number. Check it and type it again.",
@@ -77,6 +89,10 @@
       "TITULO_DO_PDF": "Save the policy PDF",
       "APOIO_DO_PDF": "Choose the policy PDF. The agent reads it and answers on its own.",
       "GUARDANDO": "Saving the PDF..."
+    },
+    "HISTORIA": {
+      "CLIENTE_CONFIRMADO": "The team confirmed whose policy this is.",
+      "PDF_CONFIRMADO": "The team confirmed that the PDF is for this policy."
     }
   }
 }

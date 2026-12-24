@@ -7,9 +7,10 @@ class Carteira::ComAEquipe::Resolver
   EQUIPE = Carteira::ComAEquipe
   # acao => os motivos em que ela cabe
   CABE = {
-    'cliente' => [EQUIPE::QUEM], 'confirmar' => [EQUIPE::CONFERIR], 'nao_e' => [EQUIPE::CONFERIR],
-    'ler' => [EQUIPE::QUEM, EQUIPE::SEM_SEGURO], 'completar' => [EQUIPE::FALTA_DADO], 'anexar' => [EQUIPE::SEM_PDF],
-    'pronto' => [EQUIPE::SEM_PDF, EQUIPE::PDF_DIFERENTE]
+    'cliente' => [EQUIPE::QUEM], 'confirmar' => [EQUIPE::CONFERIR, EQUIPE::PDF_NAO_CONFIRMADO],
+    'nao_e' => [EQUIPE::CONFERIR, EQUIPE::PDF_NAO_CONFIRMADO],
+    'ler' => [EQUIPE::QUEM, EQUIPE::SEM_SEGURO], 'completar' => [EQUIPE::FALTA_DADO], 'anexar' => [EQUIPE::SEM_PDF, EQUIPE::PDF_DE_OUTRO],
+    'pronto' => EQUIPE::DO_PDF
   }.freeze
   SEM_DADOS = %w[confirmar nao_e desfazer tentar].freeze
   # O que o "Desfazer" devolve.
@@ -21,8 +22,8 @@ class Carteira::ComAEquipe::Resolver
     @evento = evento.to_i
   end
 
-  # dados: 'cliente', 'documento' e 'visto' (o id do seguro que a tela mostrou dele); 'arquivo' ou 'anexo_id'; 'campos'; 'nova' (só de
-  # Carteira::ComAEquipe::PdfResolvido).
+  # dados: 'cliente' e 'documento'; 'visto' (o que a tela mostrou: o id do seguro do cliente, ou o do PDF a confirmar); 'arquivo' ou
+  # 'anexo_id'; 'campos'; 'nova' (só de Carteira::ComAEquipe::PdfResolvido).
   def call(acao, dados = {})
     # Fora da trava: copia o arquivo.
     leitura = Carteira::DeFora::Ler.new(@conversa.contact, user: @user).call(**dados.slice('arquivo', 'anexo_id').symbolize_keys) if acao == 'ler'
@@ -37,6 +38,7 @@ class Carteira::ComAEquipe::Resolver
   def agir(acao, dados, leitura)
     @estado = EQUIPE::Estado.new(@conversa)
     @registro = @estado.registro
+    @visto = dados['visto'].to_i
     recusar('mudou') unless @registro&.id == @evento
     conferir_se_cabe(acao) if CABE.key?(acao)
     resolver(acao, dados, leitura)
@@ -48,7 +50,7 @@ class Carteira::ComAEquipe::Resolver
 
   def resolver(acao, dados, leitura)
     case acao
-    when 'cliente' then escolher(dados['cliente'], dados['documento'], dados['visto'])
+    when 'cliente' then escolher(dados['cliente'], dados['documento'])
     when 'ler' then andar(EQUIPE::LENDO, leitura: leitura.id, dono_confirmado: nil, completou: nil)
     when 'anexar' then anexar(dados['anexo_id'])
     when 'completar' then completar(dados['campos'].to_h)
@@ -58,10 +60,10 @@ class Carteira::ComAEquipe::Resolver
     end
   end
 
-  def escolher(ref, texto, visto)
+  def escolher(ref, texto)
     cliente = EQUIPE::Clientes.new(@conversa).achar(ref) || recusar('cliente_sumiu')
     EQUIPE::Documento.lembrar_o_da_equipe(origem, cliente.ref, digitado(cliente, texto)) if cliente.documento.nil?
-    andar(EQUIPE::PRONTO, cliente: cliente.ref, visto: visto.to_i)
+    andar(EQUIPE::PRONTO, cliente: cliente.ref, visto: @visto)
   end
 
   # O CPF da pessoa ou o CNPJ da empresa. Na ficha com seguros de mais de um dono, é o de um deles.
@@ -74,15 +76,23 @@ class Carteira::ComAEquipe::Resolver
 
   def confirmar
     recusar('mudou') unless @estado.vale?
+    return este_pdf if @estado.motivo == EQUIPE::PDF_NAO_CONFIRMADO
     return andar(EQUIPE::PRONTO, dono_confirmado: true) if @estado.item.nil? || lido.faltam.empty?
 
     EQUIPE.seguir(@registro, EQUIPE::PEDINDO, motivo: EQUIPE::FALTA_DADO, dono_confirmado: true, volta: nil)
   end
 
-  # O PDF era de outra pessoa: falta o certo. O seguro que já estava na ficha: falta saber quem é o cliente.
+  # Só o PDF que ela abriu: outro pode ter entrado no lugar.
+  def este_pdf
+    recusar('mudou') unless @visto == @estado.pdf
+    andar(EQUIPE::PRONTO, arquivo: @visto)
+  end
+
+  # O PDF era de outra pessoa, ou não é só deste seguro: falta o certo. O seguro que já estava na ficha: falta saber quem é o cliente.
   def nao_e
-    motivo = @estado.item ? EQUIPE::SEM_SEGURO : EQUIPE::QUEM
-    EQUIPE.seguir(@registro, EQUIPE::PEDINDO, motivo: motivo, apolice: nil, leitura: nil, volta: deste_passo)
+    novo = { motivo: @estado.item ? EQUIPE::SEM_SEGURO : EQUIPE::QUEM, apolice: nil, leitura: nil }
+    novo = { motivo: EQUIPE::PDF_DE_OUTRO } if @estado.motivo == EQUIPE::PDF_NAO_CONFIRMADO
+    EQUIPE.seguir(@registro, EQUIPE::PEDINDO, volta: deste_passo, **novo)
   end
 
   def completar(campos)
@@ -102,7 +112,7 @@ class Carteira::ComAEquipe::Resolver
   # O PDF foi guardado, ou conferido, na tela dele, que tem o próprio "Desfazer". nova: o seguro da renovação, que ficou com o PDF.
   def pronto(nova = nil)
     recusar('mudou') if @estado.vale?
-    if @estado.motivo == EQUIPE::SEM_PDF && Carteira::Pdf::Conferencia.aviso(@estado.apolice)
+    if [EQUIPE::SEM_PDF, EQUIPE::PDF_DE_OUTRO].include?(@estado.motivo) && Carteira::Pdf::Conferencia.aviso(@estado.apolice)
       return EQUIPE.seguir(@registro, EQUIPE::PEDINDO, motivo: EQUIPE::PDF_DIFERENTE, volta: nil)
     end
 
@@ -113,7 +123,7 @@ class Carteira::ComAEquipe::Resolver
     recusar('mudou') unless @estado.pode_desfazer?
     lido.descompletar!(@registro.metadata['completou']) if @estado.item && @registro.metadata['completou']
     EQUIPE.seguir(@registro, EQUIPE::PEDINDO, **DO_PASSO.index_with { nil }, **@registro.metadata['volta'].to_h,
-                  cliente: nil, anexo: nil, completou: nil, volta: nil)
+                  cliente: nil, anexo: nil, arquivo: nil, completou: nil, volta: nil)
   end
 
   # O PDF que ainda não virou seguro passa de novo pela conferência da leitura.

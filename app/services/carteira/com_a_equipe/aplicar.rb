@@ -25,7 +25,7 @@ class Carteira::ComAEquipe::Aplicar
 
     apolice = Carteira::Apolice.find_by(id: @dados['apolice'], account_id: @conversa.account_id) || recusar('seguro_sumiu')
     confirmar(apolice) if @dados['motivo'] == EQUIPE::CONFERIR
-    Carteira::Pdf.new(apolice, user: @user).guardar(@pdf) if @pdf && !apolice.pdf.attached?
+    resolver_o_pdf(apolice)
     apolice
   end
 
@@ -34,7 +34,8 @@ class Carteira::ComAEquipe::Aplicar
   # Com ele, os outros desta ficha com o mesmo CPF.
   def confirmar(apolice)
     do_mesmo = Carteira::Apolice.where(account_id: apolice.account_id, contact_id: apolice.contact_id, dono_documento: apolice.dono_documento)
-    [apolice, *(do_mesmo if apolice.dono_documento)].each { |uma| Carteira::SoPeloEmail.confirmar(uma, @user || @conversa) }
+    [apolice, *(do_mesmo if apolice.dono_documento)].uniq.each { |uma| Carteira::SoPeloEmail.confirmar(uma, @user || @conversa) }
+    anotar(apolice)
   end
 
   # O CPF fica na ficha dele, para ninguém precisar dizer de novo.
@@ -45,7 +46,22 @@ class Carteira::ComAEquipe::Aplicar
     documentos.guardar(cliente.dono, documento) if documentos.ler(cliente.dono).nil?
     por_o_dono(cliente.apolices, documento, visto: @dados['visto'])
     EQUIPE::Reconhecido.new(@conversa).reconhecer!(documento)
-    cliente.apolices.find { |apolice| apolice.dono_documento == documento }
+    o_seguro_de(cliente, documento)
+  end
+
+  def o_seguro_de(cliente, documento)
+    cliente.apolices.find { |apolice| apolice.dono_documento == documento }.tap { |apolice| anotar(apolice) if apolice }
+  end
+
+  # O que foi confirmado, ou o que entra no lugar do que falta.
+  def resolver_o_pdf(apolice)
+    Carteira::Pdf::DesteSeguro.confirmar(apolice, user: @user, arquivo: @dados['arquivo']) if @dados['arquivo']
+    Carteira::Pdf.new(apolice, user: @user).guardar(@pdf) if @pdf && EQUIPE.falta_no_pdf?(@dados['motivo'], apolice)
+  end
+
+  # Quem disse de quem é o seguro fica na história dele.
+  def anotar(apolice)
+    apolice.eventos.create!(tipo: 'cliente_confirmado', quando: Time.current, user: @user)
   end
 
   # Só na ficha em que os outros seguros são todos dele: senão, o que está sem dono pode ser de outra pessoa.

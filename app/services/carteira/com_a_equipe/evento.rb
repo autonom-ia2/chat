@@ -7,7 +7,11 @@ class Carteira::ComAEquipe::Evento
           'responder.'.freeze
   RESPONDER = 'O que faltava para você ver o seguro dele foi resolvido. Consulte os seguros do cliente de novo e responda agora, numa ' \
               'mensagem curta, a pergunta que ficou aberta, sem cumprimentar de novo, sem pedir CPF nem outro dado e sem falar de sistema.'.freeze
-  DA_COBERTURA = 'Ele perguntou de cobertura: consulte com `cobertura` true.'.freeze
+  DO_ASSUNTO = {
+    Carteira::Coberturas::COBERTURA => 'Ele perguntou de cobertura: consulte com `cobertura` true.',
+    Carteira::Coberturas::PARCELA => 'Ele perguntou de parcela: consulte com `parcela` true.',
+    Carteira::Coberturas::PDF => 'Ele pediu a apólice: consulte com `pdf` "mandar".'
+  }.freeze
   # O turno do cliente que teve a resposta em mãos, enquanto a volta não sai.
   ENTREGUE = 'carteira:com_a_equipe:entregue:%<marca>s'.freeze
   FALA_DO_TURNO = Autonomia::Agents::Tools::EventoDaCobertura::FALA_DO_TURNO
@@ -49,7 +53,7 @@ class Carteira::ComAEquipe::Evento
 
   # O que o modelo recebe no lugar da mensagem do cliente.
   def nota_do_sistema
-    [AVISO, RESPONDER, (DA_COBERTURA if @registro.metadata['cobertura'])].compact.join("\n")
+    [AVISO, RESPONDER, *DO_ASSUNTO.values_at(*@registro.metadata['assuntos'])].join("\n")
   end
 
   private

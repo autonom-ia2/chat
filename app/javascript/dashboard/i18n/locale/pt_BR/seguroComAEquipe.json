@@ -29,6 +29,16 @@
       "FRASE": "O agente parou porque o PDF deste seguro está diferente do cadastro.",
       "BOTAO": "Conferir o PDF"
     },
+    "PDF_NAO_CONFIRMADO": {
+      "FRASE": "O cliente pediu a apólice. Este PDF é só deste seguro?",
+      "VER": "Ver o PDF",
+      "BOTAO": "É deste seguro",
+      "NAO": "Não é"
+    },
+    "PDF_DE_OUTRO": {
+      "FRASE": "O PDF guardado não é só deste seguro. Falta o certo para mandar a {nome}.",
+      "BOTAO": "Guardar o PDF certo"
+    },
     "FALTA_DADO": {
       "FRASE": "Falta pouco para guardar o seguro de {nome}.",
       "BOTAO": "Completar"
@@ -57,6 +67,8 @@
       "TROCAR": "Trocar",
       "CPF": "CPF de {nome}",
       "CNPJ": "CNPJ da empresa",
+      "FINAL_DO_CPF": "CPF com final {final}",
+      "FINAL_DO_CNPJ": "CNPJ com final {final}",
       "AJUDA": "Está na apólice. Se não achar, peça na conversa.",
       "CPF_ERRADO": "Esse CPF tem um número errado. Confira e escreva de novo.",
       "CNPJ_ERRADO": "Esse CNPJ tem um número errado. Confira e escreva de novo.",
@@ -77,6 +89,10 @@
       "TITULO_DO_PDF": "Guardar o PDF do seguro",
       "APOIO_DO_PDF": "Escolha o PDF da apólice. O agente lê e responde sozinho.",
       "GUARDANDO": "Guardando o PDF..."
+    },
+    "HISTORIA": {
+      "CLIENTE_CONFIRMADO": "A equipe confirmou de quem é o seguro.",
+      "PDF_CONFIRMADO": "A equipe confirmou que o PDF é deste seguro."
     }
   }
 }

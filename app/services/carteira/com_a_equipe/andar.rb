@@ -14,7 +14,7 @@ class Carteira::ComAEquipe::Andar
     'apolice_repetida' => EQUIPE::QUEM, 'leitura_expirou' => EQUIPE::SEM_SEGURO,
     'arquivo_obrigatorio' => EQUIPE::SEM_PDF, 'arquivo_grande' => EQUIPE::SEM_PDF, 'tipo' => EQUIPE::SEM_PDF
   }.freeze
-  # Quantos seguros têm as coberturas lidas de uma vez, na pergunta que não disse de qual.
+  # Quantos seguros têm o PDF lido de uma vez, na pergunta que não disse de qual.
   SEGUROS_LIDOS = 3
 
   def initialize(registro)
@@ -78,7 +78,7 @@ class Carteira::ComAEquipe::Andar
 
   # O que foi escolhido antes não vale para a pergunta nova. -> nil
   def perguntar(motivo, **novos)
-    seguir(EQUIPE::PEDINDO, motivo: motivo, volta: nil, cliente: nil, anexo: nil, **novos)
+    seguir(EQUIPE::PEDINDO, motivo: motivo, volta: nil, cliente: nil, anexo: nil, arquivo: nil, **novos)
     nil
   end
 
@@ -105,7 +105,7 @@ class Carteira::ComAEquipe::Andar
 
   # -> nil
   def voltar_a_pergunta(motivo)
-    return perguntar(motivo, nao_leu: true) if motivo == EQUIPE::SEM_PDF
+    return perguntar(dados['motivo'], nao_leu: true) if motivo == EQUIPE::SEM_PDF
 
     perguntar(motivo, leitura: nil, apolice: nil, nao_leu: (true if motivo == EQUIPE::SEM_SEGURO))
   end
@@ -128,7 +128,8 @@ class Carteira::ComAEquipe::Andar
 
   # -> nil
   def falar(evento)
-    return perguntar(EQUIPE::PDF_DIFERENTE, aplicado: nil) if pdf_diferente?
+    motivo = o_que_falta_no_pdf
+    return perguntar(motivo, aplicado: nil) if motivo
 
     falou?(evento) || evento.motivo_para_calar(@conversa) ? fim : falhou
   end
@@ -140,29 +141,40 @@ class Carteira::ComAEquipe::Andar
     EQUIPE::Responder.new(conversation: @conversa, agent_inbox: vinculo, evento: evento).perform.status == :replied
   end
 
-  def esperar? = lendo_as_coberturas? || ocupada?
+  def esperar? = lendo_o_pdf? || ocupada?
 
   def ocupada?
     Autonomia::Agents::Voz::NaLigacao.segura?(@conversa) || OPERATE::TurnoEmCurso.em_curso?(@conversa.id) ||
       OPERATE::FalaEmCurso.ocupada_por_outro?(@conversa.id, nil)
   end
 
-  def lendo_as_coberturas?
-    return false unless dados['cobertura']
+  def assuntos = Array(dados['assuntos'])
+
+  # Só o que ainda não se sabe é lido: a leitura é paga.
+  def lendo_o_pdf?
+    return false if assuntos.empty?
 
     seguros = apolice ? [apolice] : EQUIPE::Reconhecido.new(@conversa).atuais.where(cancelado_em: nil).order(fim_vigencia: :desc).first(SEGUROS_LIDOS)
-    seguros.each do |seguro|
-      Carteira::Coberturas.pedir(seguro, agora: true) unless Carteira::Coberturas.lendo?(seguro) || Carteira::Coberturas.desistiu?(seguro)
-    end
-    seguros.any? { |seguro| Carteira::Coberturas.lendo?(seguro.reload) }
+    seguros.each { |seguro| pedir_a_leitura(seguro) }
+    seguros.any? { |seguro| EQUIPE.lendo?(seguro.reload, assuntos) }
+  end
+
+  def pedir_a_leitura(seguro)
+    return if assuntos.all? { |assunto| Carteira::Coberturas.pronta?(seguro, assunto) }
+
+    Carteira::Coberturas.pedir(seguro, agora: true) unless Carteira::Coberturas.lendo?(seguro) || Carteira::Coberturas.desistiu?(seguro)
   end
 
   # Quem guardou o PDF o tirou antes de o agente falar.
   def pdf_desfeito?
-    [EQUIPE::SEM_PDF, EQUIPE::PDF_DIFERENTE].include?(dados['motivo']) && apolice.present? && !apolice.pdf.attached?
+    EQUIPE::DO_PDF.include?(dados['motivo']) && apolice.present? && !apolice.pdf.attached?
   end
 
-  def pdf_diferente? = dados['cobertura'] && apolice.present? && Carteira::Pdf::Conferencia.aviso(apolice).present?
+  # O PDF lido agora também precisa da equipe. O seguro sem PDF fica com o agente, que sabe de qual deles o cliente fala.
+  def o_que_falta_no_pdf
+    motivo = apolice && EQUIPE.motivo_do_pdf(apolice, assuntos)
+    motivo unless motivo == EQUIPE::SEM_PDF
+  end
 
   def apolice = dados['apolice'] && Carteira::Apolice.find_by(id: dados['apolice'], account_id: @conversa.account_id)
 

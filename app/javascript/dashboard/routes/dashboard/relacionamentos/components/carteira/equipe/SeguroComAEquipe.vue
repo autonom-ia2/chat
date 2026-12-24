@@ -9,6 +9,7 @@ import { chaveDaRecusa } from '../../../carteira/recusas';
 import { useAnexarPdf } from '../../../carteira/useAnexarPdf';
 import { useSeguroComAEquipe } from '../../../carteira/useSeguroComAEquipe';
 import { useTextosDoSeguro } from '../../../carteira/useTextosDoSeguro';
+import { useVerPdf } from '../../../carteira/useVerPdf';
 import DialogoAnexarPdf from '../DialogoAnexarPdf.vue';
 import GavetaDoSeguro from '../GavetaDoSeguro.vue';
 import FaixaDoSeguro from './FaixaDoSeguro.vue';
@@ -22,6 +23,8 @@ const props = defineProps({
 });
 
 const NAO_DEU = 'RELACIONAMENTOS_CARTEIRA.GAVETA.AVISOS.NAO_DEU';
+// O seguro já está na carteira, e só o PDF dele falta.
+const SO_O_PDF = ['SEM_PDF', 'PDF_DE_OUTRO'];
 
 const { t } = useI18n();
 const router = useRouter();
@@ -48,9 +51,13 @@ const seguro = computed(() =>
   dados.value?.seguro?.tipo ? escrever(dados.value.seguro) : ''
 );
 
-// Um passo novo é outra pergunta: o que foi visto era da anterior.
-const vistoEm = ref(null);
-const visto = computed(() => vistoEm.value === dados.value?.evento);
+// Um passo novo, ou outro PDF, é outra pergunta: o que foi visto era da
+// anterior.
+const vistoEm = ref('');
+const pergunta = computed(() =>
+  [dados.value?.evento, dados.value?.pdf].join(':')
+);
+const visto = computed(() => vistoEm.value === pergunta.value);
 
 const tentar = async (acao, corpo) => {
   const recusa = await agir(acao, corpo);
@@ -92,7 +99,7 @@ const etapa = computed(() => {
   if (dados.value?.estado === 'lendo') return 'lendo';
   if (dados.value?.estado !== 'pedindo') return '';
   if (dados.value.motivo === 'FALTA_DADO') return 'falta';
-  return ['QUEM', 'SEM_SEGURO', 'SEM_PDF'].includes(dados.value.motivo)
+  return ['QUEM', 'SEM_SEGURO', ...SO_O_PDF].includes(dados.value.motivo)
     ? 'escolher'
     : '';
 });
@@ -140,19 +147,29 @@ const fonteDaGaveta = {
 };
 // O passo que o PDF resolve: a faixa pode reler enquanto a pessoa está nele.
 const evento = ref(null);
+let conferindo = '';
 const pdfPronto = () => tentar('pronto', { evento: evento.value });
 const abrirGaveta = () => {
   mudou.value = false;
   carregou.value = false;
   evento.value = dados.value.evento;
+  conferindo = pergunta.value;
   seguroAberto.value = dados.value.apoliceId;
 };
 const fecharGaveta = () => {
   if (seguroAberto.value === null) return;
   seguroAberto.value = null;
   if (soLer.value) {
-    if (carregou.value) vistoEm.value = evento.value;
+    if (carregou.value) vistoEm.value = conferindo;
   } else if (mudou.value) pdfPronto();
+};
+// "Este PDF é só deste seguro?": ele abre noutra aba, e a resposta espera aqui.
+const verPdf = useVerPdf(fonte);
+const abrirOPdf = async () => {
+  const esta = pergunta.value;
+  const falha = await verPdf(dados.value.apoliceId);
+  if (falha) useAlert(falha);
+  else vistoEm.value = esta;
 };
 // A apólice nova que nasceu do PDF: a gaveta mostra ela, com o aviso.
 const abrirNova = id => {
@@ -175,7 +192,7 @@ const abrirAnexar = async () => {
   }
 };
 
-// Falta só o PDF: um toque no que o cliente mandou, ou no do aparelho. Sem
+// Falta só o PDF certo: um toque no que o cliente mandou, ou no do aparelho. Sem
 // nenhum na conversa, é o diálogo de sempre.
 const doAparelho = useAnexarPdf(fonte);
 const abrirPdf = async () => {
@@ -197,7 +214,7 @@ const guardarDoAparelho = async arquivo => {
   enviandoPdf.value = false;
 };
 const receberPdf = escolhido => {
-  if (dados.value?.motivo !== 'SEM_PDF') tentar('ler', escolhido);
+  if (!SO_O_PDF.includes(dados.value?.motivo)) tentar('ler', escolhido);
   else if (escolhido.anexoId) tentar('anexar', escolhido);
   else guardarDoAparelho(escolhido.arquivo);
 };
@@ -211,8 +228,11 @@ const AO_RESOLVER = {
   SEM_SEGURO: abrirGuardar,
   FALTA_DADO: abrirGuardar,
   SEM_PDF: abrirPdf,
+  PDF_DE_OUTRO: abrirPdf,
   PDF_DIFERENTE: abrirGaveta,
+  PDF_NAO_CONFIRMADO: () => tentar('confirmar', { visto: dados.value.pdf }),
 };
+const AO_VER = { CONFERIR: abrirGaveta, PDF_NAO_CONFIRMADO: abrirOPdf };
 
 // O que muda a resposta do servidor sem passar por aqui: uma mensagem nova, a
 // conversa mudar de mão ou de situação.
@@ -244,7 +264,7 @@ watch(
       :pode-desfazer="dados.podeDesfazer"
       :ocupado="ocupado"
       @resolver="AO_RESOLVER[dados.motivo]()"
-      @ver="abrirGaveta"
+      @ver="AO_VER[dados.motivo]()"
       @nao-e="tentar('nao_e')"
       @desfazer="tentar('desfazer')"
       @tentar="tentar('tentar')"
@@ -262,7 +282,7 @@ watch(
     <GuardarOSeguro
       ref="guardar"
       :etapa="etapa || 'lendo'"
-      :so-o-pdf="dados?.motivo === 'SEM_PDF'"
+      :so-o-pdf="SO_O_PDF.includes(dados?.motivo)"
       :nome="nome"
       :arquivos="pdfs"
       :nao-leu="dados?.naoLeu"

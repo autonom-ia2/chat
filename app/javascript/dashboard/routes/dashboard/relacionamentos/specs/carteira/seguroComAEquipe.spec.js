@@ -30,7 +30,7 @@ vi.mock('dashboard/api/seguroComAEquipe', () => ({
   },
 }));
 vi.mock('dashboard/api/relacionamentosSeguros', () => ({
-  default: { seguro: vi.fn(), guardarPdf: vi.fn() },
+  default: { seguro: vi.fn(), guardarPdf: vi.fn(), linkDoPdf: vi.fn() },
 }));
 
 withFullI18n('pt_BR');
@@ -130,6 +130,7 @@ beforeEach(() => {
           apoliceId: 12,
           empresa: false,
           faltaDocumento: false,
+          finalDoDocumento: '0088',
         },
         {
           id: 'pessoa:6',
@@ -176,6 +177,16 @@ describe('o que a faixa diz', () => {
       'Conferir o PDF',
     ],
     [
+      'PDF_NAO_CONFIRMADO',
+      'O cliente pediu a apólice. Este PDF é só deste seguro?',
+      'Ver o PDF',
+    ],
+    [
+      'PDF_DE_OUTRO',
+      'O PDF guardado não é só deste seguro. Falta o certo para mandar a Marcela.',
+      'Guardar o PDF certo',
+    ],
+    [
       'FALTA_DADO',
       'Falta pouco para guardar o seguro de Marcela.',
       'Completar',
@@ -219,6 +230,10 @@ describe('Quem é este cliente?', () => {
       'Auto · Seguradora Exemplo · Carro Exemplo 2022'
     );
     expect(peca.find('[data-documento]').exists()).toBe(false);
+    // Para ninguém confirmar a pessoa errada, sem mostrar o número.
+    expect(
+      peca.findAll('[data-final-do-documento]').map(final => final.text())
+    ).toEqual(['CPF com final 0088']);
 
     await confirmar();
     expect(SeguroComAEquipeAPI.agir).toHaveBeenCalledWith(CONVERSA, {
@@ -532,6 +547,75 @@ describe('o PDF do seguro que já está na carteira', () => {
     gaveta().vm.$emit('fechar');
     await flushPromises();
     expect(SeguroComAEquipeAPI.agir.mock.lastCall[1].acao).toBe('pronto');
+  });
+});
+
+describe('Este PDF é só deste seguro?', () => {
+  const NAO_CONFIRMADO = { apoliceId: 12, seguro: SEGURO, pdf: 70 };
+  const aba = { opener: null, location: { replace: vi.fn() }, close: vi.fn() };
+  beforeEach(() => {
+    vi.spyOn(window, 'open').mockReturnValue(aba);
+    SegurosAPI.linkDoPdf.mockResolvedValue({ data: { url: 'https://pdf' } });
+  });
+
+  it('abre o PDF antes, e a resposta vai com o arquivo que a pessoa viu', async () => {
+    await montar(estadoDe('PDF_NAO_CONFIRMADO', NAO_CONFIRMADO));
+    expect(peca.find('[data-nao-e]').exists()).toBe(false);
+    await tocar('[data-resolver]');
+    expect(SegurosAPI.linkDoPdf).toHaveBeenCalledWith(12);
+    expect(aba.location.replace).toHaveBeenCalledOnce();
+    expect(peca.find('[data-resolver]').text()).toBe('É deste seguro');
+    expect(peca.find('[data-ver-de-novo]').text()).toBe('Ver o PDF');
+
+    await tocar('[data-resolver]');
+    expect(SeguroComAEquipeAPI.agir).toHaveBeenCalledWith(CONVERSA, {
+      acao: 'confirmar',
+      evento: 7,
+      visto: 70,
+    });
+  });
+
+  it('o PDF que não abriu, e o que entrou no lugar dele, ainda não foram vistos', async () => {
+    await montar(estadoDe('PDF_NAO_CONFIRMADO', NAO_CONFIRMADO));
+    SegurosAPI.linkDoPdf.mockRejectedValueOnce(new Error('caiu'));
+    await tocar('[data-resolver]');
+    expect(useAlert).toHaveBeenCalledOnce();
+    expect(peca.find('[data-resolver]').text()).toBe('Ver o PDF');
+
+    await tocar('[data-resolver]');
+    expect(peca.find('[data-resolver]').text()).toBe('É deste seguro');
+    SeguroComAEquipeAPI.ler.mockResolvedValue(
+      resposta(estadoDe('PDF_NAO_CONFIRMADO', { ...NAO_CONFIRMADO, pdf: 71 }))
+    );
+    await peca.setProps({ conversa: conversa({ messages: [{ id: 2 }] }) });
+    await flushPromises();
+    expect(peca.find('[data-resolver]').text()).toBe('Ver o PDF');
+  });
+
+  it('"Não é" pede o certo, e um toque no que o cliente mandou resolve', async () => {
+    await montar(estadoDe('PDF_NAO_CONFIRMADO', NAO_CONFIRMADO));
+    await tocar('[data-resolver]');
+    SeguroComAEquipeAPI.agir.mockResolvedValueOnce(
+      resposta(
+        estadoDe('PDF_DE_OUTRO', {
+          evento: 8,
+          apoliceId: 12,
+          seguro: SEGURO,
+          podeDesfazer: true,
+        })
+      )
+    );
+    await tocar('[data-nao-e]');
+    SeguroComAEquipeAPI.arquivos.mockResolvedValue({
+      data: { arquivos: [{ id: 9, nome: 'apolice.pdf', quando: 1790000000 }] },
+    });
+    await tocar('[data-resolver]');
+    await tocar('[data-pdf="9"]');
+    expect(SeguroComAEquipeAPI.agir.mock.lastCall[1]).toEqual({
+      acao: 'anexar',
+      evento: 8,
+      anexoId: 9,
+    });
   });
 });
 

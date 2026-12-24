@@ -5,6 +5,8 @@
 # `falta_documento`: ninguém tem o CPF dele, nem a ficha, nem o seguro, nem a conversa. Só aí a tela o pede.
 class Carteira::ComAEquipe::Clientes
   MAXIMO = 5
+  # Do CPF ou do CNPJ, só o final vai para a tela: dá para conferir com o cliente sem mostrar o número.
+  FINAL = 4
   PESSOA = 'pessoa'.freeze
   EMPRESA = 'empresa'.freeze
   Cliente = Struct.new(:ref, :dono, :apolices, :documento, keyword_init: true) do

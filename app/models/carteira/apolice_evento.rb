@@ -32,7 +32,9 @@ class Carteira::ApoliceEvento < ApplicationRecord
   # #3175: o PDF que a busca no conector guardou foi lido e completou o que estava vazio (Carteira::Conector::LerPdf).
   # `mudancas` é o que ele completou; `valores.recusa`, por que não deu para ler; `valores.leitura`, a busca.
   DO_CONECTOR = %w[pdf_lido].freeze
-  TIPOS = (DA_E4 + DAS_PROXIMAS + DA_E6 + DA_E8 + DO_CONECTOR).freeze
+  # #4148: na conversa, a equipe disse de quem é o seguro, e que o PDF dele é só dele. A frase é de `SEGURO_COM_A_EQUIPE.HISTORIA`.
+  DA_EQUIPE = %w[cliente_confirmado pdf_confirmado].freeze
+  TIPOS = (DA_E4 + DAS_PROXIMAS + DA_E6 + DA_E8 + DO_CONECTOR + DA_EQUIPE).freeze
 
   belongs_to :apolice, class_name: 'Carteira::Apolice', inverse_of: :eventos
   belongs_to :user, optional: true
