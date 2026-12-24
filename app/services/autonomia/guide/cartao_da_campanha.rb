@@ -70,7 +70,7 @@ class Autonomia::Guide::CartaoDaCampanha
   def falta_o_publico? = @lida.envia? && @lida.pede_publico? && para_quem.blank?
 
   def falta_a_mensagem?
-    @lida.envia? && (@lida.incompleta? || textos.any? { |texto| texto.include?(rotulo(:falta_preencher)) })
+    @lida.envia? && @lida.pede_mensagem? && (@lida.incompleta? || textos.any? { |texto| texto.include?(rotulo(:falta_preencher)) })
   end
 
   # Público escolhido, mas ninguém nele receberia.

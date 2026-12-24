@@ -21,6 +21,7 @@ class Autonomia::Guide::CartaoDaCampanha::Leitura
   def envia? = NAO_ENVIAM.exclude?(@acao)
   def existe? = true
   def pede_publico? = false
+  def pede_mensagem? = true
   # O público é lido na hora do envio, e não quando a campanha é marcada.
   def por_etiqueta? = false
   def assunto = nil

@@ -4,7 +4,9 @@ class Autonomia::Guide::CartaoDaCampanha::DaConta < Autonomia::Guide::CartaoDaCa
   CANAIS = { 'Whatsapp' => 'whatsapp', 'Sms' => 'sms', 'Twilio SMS' => 'sms', 'Website' => 'site' }.freeze
 
   def existe? = campanha.present?
-  def pede_publico? = caixa.present? && !no_site?
+  # Trocar só o nome, ou a hora, não pede para completar o que a pessoa não mexeu: ela confirma o que pediu.
+  def pede_publico? = caixa.present? && !no_site? && mexe_em?('audience')
+  def pede_mensagem? = mexe_em?('message', 'template_params')
   def por_etiqueta? = publico.nil?
   def nome = campanha.title
   def canal = CANAIS[tipo] ? caixa_e_canal(caixa, CANAIS[tipo]) : caixa&.name
@@ -69,6 +71,7 @@ class Autonomia::Guide::CartaoDaCampanha::DaConta < Autonomia::Guide::CartaoDaCa
     botoes_com_variavel(modelo).any? { |indice| campos(botoes[indice])[:parameter].blank? }
   end
 
+  def mexe_em?(*campos) = !@acao.start_with?('PATCH ', 'PUT ') || @valores.keys.intersect?(campos)
   def hora = (campanha.scheduled_at unless no_site?)
   def publico = ligacao&.campaign_import
   def variaveis = do_publico(ligacao&.variable_bindings, ligacao&.variable_defaults)

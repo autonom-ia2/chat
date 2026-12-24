@@ -390,6 +390,18 @@ RSpec.describe Autonomia::Guide::CartaoDaCampanha do
     expect(detalhe).to end_with("Quem conversou com você nas últimas 24 horas recebe:\nOi de novo!")
   end
 
+  it 'ao mudar, só pede para completar o que o pedido mexeu', :aggregate_failures do
+    caixa = create(:inbox, account: conta, channel: create(:channel_sms, account: conta))
+    campanha = create(:campaign, account: conta, inbox: caixa, audience: [], message: 'Oi {{1}}', scheduled_at: 2.days.from_now)
+    mudar = ->(corpo, acao = 'PATCH campaigns/:id') { descrever(acao, caminho: { id: campanha.display_id }, corpo: corpo) }
+
+    expect(mudar.call({ title: 'Volta' }).keys).not_to include(:conserto)
+    expect(mudar.call({ title: 'Volta' }, 'PUT campaigns/:id').keys).not_to include(:conserto)
+    expect(mudar.call({ audience: [] })[:conserto]).to include(rotulo: 'Dizer quem recebe')
+    expect(mudar.call({ message: 'Até {{1}}' })[:conserto]).to include(rotulo: 'Completar a mensagem')
+    expect(mudar.call({ message: 'Até sexta' }).keys).not_to include(:conserto)
+  end
+
   describe 'campanha que já existe' do
     # O `:id` do e-mail é o de email_campaigns: antes, o cartão procurava em campaigns e podia dizer o nome de outra.
     let(:email) { create(:email_campaign, account: conta, name: 'Boletim', subject: 'Novidades para {{ nome }}', body_html: corpo) }
