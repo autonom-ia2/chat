@@ -544,72 +544,60 @@ const toHistory = () =>
       content: m.message.content,
     }));
 
-// #4085 — com várias ações propostas, a pessoa responde uma de cada vez. Estes
-// são os estados em que ela já respondeu: a próxima da fila aparece.
+// Os estados em que a pessoa já respondeu: a próxima da fila aparece.
 const RESPONDIDA = ['feita', 'falhou', 'sem_certeza', 'cancelada'];
 
-// A anterior da mesma fila que voltou a perguntar enquanto esta era conferida. As
-// da mesma fila ficam juntas na conversa.
-const anteriorEsperando = registro => {
-  let lugar = state.messages.findIndex(m => m.id === registro.id) - 1;
-  while (
-    state.messages[lugar]?.acao?.fila?.posicao < registro.acao.fila.posicao
-  ) {
-    if (state.messages[lugar].acaoEstado === 'aguardando')
-      return state.messages[lugar];
-    lugar -= 1;
-  }
-  return null;
+// Os cartões da mesma fila, que ficam juntos na conversa. A posição 1 abre outra.
+const cartoesDaFila = registro => {
+  const filaEm = lugar => state.messages[lugar]?.acao?.fila;
+  let inicio = state.messages.findIndex(m => m.id === registro.id);
+  let fim = inicio + 1;
+  while (filaEm(inicio).posicao > 1 && filaEm(inicio - 1)) inicio -= 1;
+  while (filaEm(fim)?.posicao > 1) fim += 1;
+  return state.messages.slice(inicio, fim);
 };
 
-const mostrarProxima = registro => {
-  const fila = registro.acao?.fila;
-  if (!RESPONDIDA.includes(registro.acaoEstado) || !fila?.proximas?.length)
-    return;
-  const [{ pedido_id: pedidoId, ...acao }, ...proximas] = fila.proximas;
-  // Uma vez só: o "Sim" depois do "Não" não traz a mesma de novo.
-  registro.acao = { ...registro.acao, fila: { ...fila, proximas: [] } };
-  const anterior = anteriorEsperando(registro);
-  if (anterior) {
-    anterior.acao = {
-      ...anterior.acao,
-      fila: { ...anterior.acao.fila, proximas: fila.proximas },
-    };
-    return;
-  }
+// #4085 — com várias ações propostas, a pessoa responde uma de cada vez, na ordem.
+// Se uma conferida depois não foi feita, ela volta a perguntar, e a que já esperava
+// abaixo volta para a fila: nunca há duas perguntas, e nenhuma se perde.
+const umaPorVez = registro => {
+  if (!registro.acao?.fila) return;
+  const cartoes = cartoesDaFila(registro);
+  const [daVez, ...sobram] = cartoes.filter(m => m.acaoEstado === 'aguardando');
+  const guardadas = [
+    ...sobram.map(({ acao, pedidoId }) => ({ ...acao, pedido_id: pedidoId })),
+    ...cartoes.flatMap(m => m.acao.fila.proximas || []),
+  ].sort((a, b) => a.fila.posicao - b.fila.posicao);
+  if (!guardadas.length) return;
+  const deCima = cartoes.filter(
+    m => m.acao.fila.posicao < guardadas[0].fila.posicao
+  );
+  // Uma de cima ainda está sendo feita ou conferida: pode voltar a perguntar.
+  if (!daVez && !deCima.every(m => RESPONDIDA.includes(m.acaoEstado))) return;
+
+  const guardarEm = (acao, proximas) => ({
+    ...acao,
+    fila: { ...acao.fila, proximas },
+  });
+  cartoes.forEach(m => {
+    m.acao = guardarEm(m.acao, m.id === daVez?.id ? guardadas : []);
+  });
+  sobram.forEach(({ id }) =>
+    state.messages.splice(
+      state.messages.findIndex(m => m.id === id),
+      1
+    )
+  );
+  if (daVez) return;
+
+  const [{ pedido_id: pedidoId, ...acao }, ...proximas] = guardadas;
   const proxima = addAssistantMessage({
     content: '',
-    acao: { ...acao, fila: { ...acao.fila, proximas } },
+    acao: guardarEm(acao, proximas),
     pedidoId,
-    depoisDe: registro.id,
+    depoisDe: deCima.at(-1).id,
   });
   proxima.chegouEm = Date.now();
-};
-
-// Ninguém sabia no que deu, a próxima apareceu, e agora se sabe que esta não foi
-// feita: ela volta a perguntar, e a que esperava volta para a fila. As da mesma
-// fila ficam logo abaixo, também na conversa reaberta.
-const recolherProxima = registro => {
-  const daFila = registro.acao?.fila;
-  if (registro.acaoEstado !== 'aguardando' || !daFila) return;
-  let lugar = state.messages.findIndex(m => m.id === registro.id) + 1;
-  while (
-    state.messages[lugar]?.acao?.fila?.posicao > daFila.posicao &&
-    state.messages[lugar].acaoEstado !== 'aguardando'
-  )
-    lugar += 1;
-  const seguinte = state.messages[lugar];
-  if (!(seguinte?.acao?.fila?.posicao > daFila.posicao)) return;
-  const { acao, pedidoId } = seguinte;
-  const { proximas = [], ...fila } = acao.fila;
-  registro.acao = {
-    ...registro.acao,
-    fila: {
-      ...daFila,
-      proximas: [{ ...acao, fila, pedido_id: pedidoId }, ...proximas],
-    },
-  };
-  state.messages.splice(lugar, 1);
 };
 
 // Devolve `false` quando o registro não existe mais — troca de conta ou "Nova
@@ -623,8 +611,7 @@ const marcarAcao = (id, estado, resultado = null, tela = null) => {
   // #4083 — onde ver se foi feito, quando nem o servidor sabe.
   registro.acaoTela = tela;
   registro.acaoConferindo = false;
-  mostrarProxima(registro);
-  recolherProxima(registro);
+  umaPorVez(registro);
   return true;
 };
 

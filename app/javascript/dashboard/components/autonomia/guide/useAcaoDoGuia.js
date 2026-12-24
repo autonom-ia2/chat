@@ -84,7 +84,12 @@ export function useAcaoDoGuia({ aoConfirmar }) {
       return await AutonomiaGuideAPI.executarAcao(pedido);
     } catch (erro) {
       const acabou = !pedido.pedidoId || tentativa >= ESPERAS_MS.length;
-      if (!aindaNaoSeSabe(erro, pedido.repeticao)) throw erro;
+      // O servidor só tem o "Não" de antes: o "Sim" que veio depois se perdeu no
+      // caminho, e vai de novo.
+      const faltaOSim =
+        pedido.mudouDeIdeia &&
+        erro?.response?.data?.acao_estado === 'cancelada';
+      if (!faltaOSim && !aindaNaoSeSabe(erro, pedido.repeticao)) throw erro;
       if (acabou) throw SEM_RESPOSTA;
       store.conferindoAcao(id);
       const semRede = !navigator.onLine;
@@ -93,7 +98,7 @@ export function useAcaoDoGuia({ aoConfirmar }) {
       if (accountId.value !== conta) throw SEM_RESPOSTA;
       return executar(
         id,
-        { ...pedido, repeticao: true },
+        { ...pedido, repeticao: !faltaOSim },
         conta,
         semRede ? tentativa : tentativa + 1
       );
@@ -106,6 +111,7 @@ export function useAcaoDoGuia({ aoConfirmar }) {
     // Mesma proteção de conta que o chat tem: a resposta pode levar segundos, e
     // o desfecho não pode cair na conversa de outra conta.
     const conta = accountId.value;
+    const mudouDeIdeia = item.acaoEstado === 'cancelada';
     store.marcarAcao(item.id, 'executando');
     if (repeticao) store.conferindoAcao(item.id);
     try {
@@ -116,6 +122,7 @@ export function useAcaoDoGuia({ aoConfirmar }) {
           dados: item.acao.dados,
           pedidoId: item.pedidoId,
           ...(repeticao && { repeticao }),
+          ...(mudouDeIdeia && { mudouDeIdeia }),
         },
         conta
       );
