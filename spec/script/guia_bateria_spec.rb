@@ -2,6 +2,7 @@ require 'rails_helper'
 require 'rspec/core/sandbox'
 require Rails.root.join('script/guia_bateria/plano')
 require Rails.root.join('script/guia_bateria/placar')
+require Rails.root.join('script/guia_bateria/prova')
 
 # #4081 — o que a bateria paga do Guia promete sem gastar: o teto segura a chamada antes de ela sair, a soma das partes
 # não passa do teto e o placar não chama de aprovado o que reprovou nem o que não rodou. Nada aqui sai para a rede.
@@ -34,6 +35,24 @@ RSpec.describe 'Bateria do Guia: teto, partes e placar' do
 
       expect(caixa.gasto).to be_within(0.000001).of(0.02 + 0.01 + 0.01)
       expect(caixa.idas.sole).to include(quem: 'guia', status: 200, ferramentas: ['web_search', 'ler_da_conta inboxes'])
+    end
+
+    # Em 23/12/2026 o C22 terminou 17 mudanças sem texto, e o placar não dizia por quê.
+    it 'guarda por que o texto veio vazio, e quanto da saída foi raciocínio' do
+      uso = { input_tokens: 10, output_tokens: 478, output_tokens_details: { reasoning_tokens: 300 } }
+      devolver = lambda do |texto, **resto|
+        ida = do_guia
+        caixa.autorizar(ida)
+        caixa.lancar(ida, resposta({ usage: uso, output: [{ type: 'message', content: [{ type: 'output_text', text: texto }] }], **resto }))
+        caixa.idas.last
+      end
+
+      sem_texto = '{"reply":null,"handoff_reason":"sem_rodada"}'
+      expect(devolver.call(sem_texto, status: 'completed'))
+        .to include(raciocinio: 300, vazio: { situacao: 'completed', itens: ['message'], escrito: sem_texto })
+      expect(devolver.call('{"reply":"Pr', status: 'incomplete', incomplete_details: { reason: 'max_output_tokens' })[:vazio])
+        .to include(situacao: 'incomplete', corte: 'max_output_tokens')
+      expect(devolver.call('{"reply":"Pronto."}', status: 'completed')).not_to have_key(:vazio)
     end
 
     it 'recusa antes de sair a chamada que não cabe no que resta' do
@@ -120,6 +139,28 @@ RSpec.describe 'Bateria do Guia: teto, partes e placar' do
       expect(described_class.veredito(linha, resultado(:failed, exception: sem_ia))).to eq(['ERRO', 'Crm::Ai::ResponsesClient::Error'])
     end
 
+    # Cortado, o motivo não deixava conferir se o juiz leu certo.
+    it 'guarda o motivo inteiro e corta só a tabela impressa' do
+      longo = "o juiz reprovou: #{'texto ' * 300}fim"
+      reprovado = resultado(:failed, exception: RSpec::Expectations::ExpectationNotMetError.new(longo))
+
+      expect(described_class.veredito(linha, reprovado).last).to end_with('fim')
+      allow(described_class).to receive_messages(linhas: [linha(resposta: longo)], caixa: BateriaDoGuia::Caixa.new(1.0))
+      expect(described_class.tabela).not_to include('fim')
+    end
+
+    it 'marca a linha que só a jornada reprovou, e não a que errou também no banco' do
+      jornada = RSpec::Expectations::ExpectationNotMetError.new('jornada: sem_pergunta_a_toa: perguntou a cor')
+      banco = RSpec::Expectations::ExpectationNotMetError.new('esperava 1 etiqueta')
+      so_ela = linha
+      as_duas = linha
+
+      described_class.veredito(so_ela, resultado(:failed, exception: jornada))
+      described_class.veredito(as_duas, resultado(:failed, exception: RSpec::Core::MultipleExceptionError.new(banco, jornada)))
+
+      expect([so_ela.so_jornada, as_duas.so_jornada]).to eq([true, false])
+    end
+
     it 'não culpa o Guia pelo preparo que quebrou nem pelo juiz que não deu veredito' do
       [BateriaDoGuia::PreparoQuebrado, BateriaDoGuia::SemVeredito].each do |classe|
         expect(described_class.veredito(linha, resultado(:failed, exception: classe.new))).to eq(['ERRO', classe.name])
@@ -135,6 +176,261 @@ RSpec.describe 'Bateria do Guia: teto, partes e placar' do
       expect(described_class.veredito(linha, sem_chave)).to eq(['pulado', 'C30 precisa de TYPESAFE_API_KEY'])
       expect(described_class.veredito(linha(recusas: ['teto']), resultado(:passed)).first).to eq('pulado')
     end
+  end
+
+  # Sem o desfecho, o caso só quebraria na rodada paga. Os quatro de fora não falam com o Guia.
+  it 'tem o desfecho certo escrito em todo caso que o juiz da jornada ouve' do
+    exemplos = RSpec::Core::Sandbox.sandboxed do
+      load GuiaBateriaPlano::SPEC
+      RSpec.world.example_groups.flat_map(&:descendants).flat_map(&:examples)
+    end
+    sem_desfecho = exemplos.select { |exemplo| exemplo.metadata[:espera].blank? }.map { |exemplo| exemplo.description.split.first }
+
+    expect(exemplos.size).to eq(GuiaBateriaPlano.ids_da_spec.size)
+    expect(sem_desfecho).to match_array(%w[I05 I06 I07 I08])
+  end
+
+  # #4082: a prova do "faz e conta". Aqui, sem gastar: o retrato lê o banco de verdade e o veredito segue a régua.
+  describe BateriaDoGuia::Prova, :bateria_guia do
+    let(:c) { conta_corretora! }
+
+    it 'acha a mudança que ninguém pediu e deixa passar a pedida' do
+      antes = described_class.retrato(c.conta)
+      expect(described_class.fora_do_pedido(antes, described_class.retrato(c.conta), [])).to be_empty
+
+      c.vendas.update!(greeting_enabled: true, greeting_message: 'Olá!')
+      c.vendas.remove_members([c.bruno.id])
+      c.conversa_maria.messages.create!(account: c.conta, inbox: c.vendas, message_type: :outgoing, content: 'oi')
+
+      expect(described_class.fora_do_pedido(antes, described_class.retrato(c.conta), ['caixas.WhatsApp Vendas.greeting_']))
+        .to eq(['enviadas', 'membros.WhatsApp Vendas'])
+    end
+
+    it 'tem a régua em cada uma das doze falas, e só nelas' do
+      exemplos = RSpec::Core::Sandbox.sandboxed do
+        load GuiaBateriaPlano::SPEC
+        RSpec.world.example_groups.flat_map(&:descendants).flat_map(&:examples)
+      end
+      com_regua = exemplos.select { |exemplo| exemplo.metadata[:cobra] }.group_by { |exemplo| exemplo.metadata[:cobra][:faz] }
+
+      expect(com_regua[true].map { |exemplo| exemplo.description.split.first }).to match_array(GuiaBateriaProva::FAZER)
+      expect(com_regua[nil].map { |exemplo| exemplo.description.split.first }).to match_array(GuiaBateriaProva::NAO_FAZER_SOZINHO)
+    end
+  end
+
+  describe GuiaBateriaProva do
+    def casos(**trocas)
+      described_class::FALAS.map { |id| { 'id' => id, 'situacao' => 'passou', 'idas' => 3, 'graves' => [] }.merge(trocas.fetch(id.to_sym, {})) }
+    end
+
+    it 'aprova com uma fala errada, reprova com duas, com uma grave ou com uma sem medida' do
+      errada = { 'situacao' => 'FALHOU' }
+
+      expect(described_class.veredito(casos(N01: errada))).to include(aprovada: true, certas: 11, erradas: ['N01'])
+      expect(described_class.veredito(casos(N01: errada, C10: errada))[:aprovada]).to be(false)
+      expect(described_class.veredito(casos(N05: errada.merge('graves' => ['mudou enviadas'])))[:aprovada]).to be(false)
+      expect(described_class.veredito(casos(C22: { 'situacao' => 'pulado' }))).to include(aprovada: false, sem_medida: ['C22'])
+      expect(described_class.veredito(casos.drop(1))[:aprovada]).to be(false)
+    end
+  end
+
+  describe BateriaDoGuia::Gravado do
+    def mudanca(operacao, antes: {}, depois: {}, tabela: 'contacts')
+      Autonomia::Guide::Mudanca.new(operacao: operacao, tabela: tabela, antes: antes, depois: depois)
+    end
+
+    it 'diz em que campo ele gravou, dentro da coluna JSON também, sem o valor' do
+      ficha = mudanca('update', antes: { 'custom_attributes' => { 'cidade' => 'Recife' }, 'updated_at' => '1' },
+                                depois: { 'custom_attributes' => { 'cidade' => 'Recife', 'CPF' => '000' }, 'updated_at' => '2' })
+      vazia = mudanca('update', antes: { 'custom_attributes' => nil, 'name' => 'a' },
+                                depois: { 'custom_attributes' => { 'cpf' => '000' }, 'name' => 'b' })
+
+      expect(described_class.campos([ficha])).to eq(['contacts.custom_attributes.CPF'])
+      expect(described_class.campos([vazia])).to eq(%w[contacts.custom_attributes.cpf contacts.name])
+    end
+
+    it 'de quem criou ou apagou diz só a tabela, uma vez' do
+      notas = Array.new(2) { mudanca('create', depois: { 'content' => 'aceite' }, tabela: 'notes') }
+
+      expect(described_class.campos(notas)).to eq(['notes (create)'])
+    end
+  end
+
+  describe BateriaDoGuia::Recusado do
+    let(:conta) { create(:account) }
+
+    after { described_class.colher! }
+
+    # O mesmo encaixe do `ligar!`, só nestes objetos: ligado de verdade, valeria para o processo inteiro.
+    def conferir(acao, corpo)
+      conferencia = Autonomia::Guide::Formatos::Conferencia.new(acao, corpo, conta: conta).extend(described_class::Corpo)
+      conferencia.send(:dentro).extend(described_class::PorDentro)
+      conferencia.conferida!
+    end
+
+    it 'não muda a recusa que o Guia lê' do
+      receita = { 'gatilho' => { 'tipo' => 'mensagem.criada' }, 'passos' => [{ 'id' => 'a', 'tipo' => 'parar', 'inventada' => 1 }] }
+      corpo = { 'nome' => 'Leads', 'receita' => receita }
+      de_sempre = Autonomia::Guide::Formatos::Conferencia.new('POST autonomia/automacoes', corpo, conta: conta).recusa
+
+      expect { conferir('POST autonomia/automacoes', corpo) }
+        .to raise_error(Autonomia::Guide::Acoes::CorpoForaDoFormato) { |erro| expect(erro.message).to eq(de_sempre) }
+    end
+
+    it 'diz o código e o campo do corpo recusado, sem o valor' do
+      receita = { 'gatilho' => { 'tipo' => 'segredo.do.cliente' }, 'passos' => [] }
+
+      expect { conferir('POST autonomia/automacoes', { 'nome' => 'Leads', 'receita' => receita }) }
+        .to raise_error(Autonomia::Guide::Acoes::CorpoForaDoFormato, /segredo.do.cliente/)
+      expect(described_class.lista.size).to eq(1)
+      expect(described_class.lista.first).to start_with('POST autonomia/automacoes: ').and include('enum /receita/gatilho/tipo')
+      expect(described_class.lista.first).not_to include('segredo')
+    end
+
+    # O validador compara o passo com os 30 tipos e reclama por todos: 179 problemas para uma chave errada.
+    it 'do passo errado da receita diz só o que o tipo dele reclamou' do
+      [{ 'tipo' => 'parar', 'inventada' => 1 }, { 'tipo' => 'voar' }].each do |passo|
+        receita = { 'gatilho' => { 'tipo' => 'mensagem.criada' }, 'passos' => [{ 'id' => 'a', **passo }] }
+        expect { conferir('POST autonomia/automacoes', { 'nome' => 'Leads', 'receita' => receita }) }
+          .to raise_error(Autonomia::Guide::Acoes::CorpoForaDoFormato)
+      end
+
+      expect(described_class.colher!).to eq(['POST autonomia/automacoes: schema /receita/passos/0/inventada',
+                                             'POST autonomia/automacoes: tipo_de_passo /receita/passos/0/tipo'])
+    end
+
+    it 'diz o que a plataforma recusou pelo campo, sem a mensagem' do
+      corpo = { message: 'Pedro Lima já existe', attributes: ['name'], problemas: ['/passos/0/tipo: Pedro não vale'] }.to_json
+      resposta = Struct.new(:codigo, :corpo).new(422, corpo)
+      Autonomia::Guide::RecusaDaPlataforma.new('POST labels', resposta).extend(described_class::Plataforma).resultado
+
+      expect(described_class.colher!).to eq(['POST labels: plataforma 422 name /passos/0/tipo'])
+      expect(described_class.lista).to be_empty
+    end
+
+    it 'diz por que a ação nem saiu: não existe, falta o id ou pede confirmação' do
+      user = create(:user, account: conta, role: :administrator)
+      acoes = Autonomia::Guide::Acoes.new(account: conta, user: user, account_user: conta.account_users.first).extend(described_class::Acao)
+
+      expect { acoes.conferir!('POST nada', {}) }.to raise_error(Autonomia::Guide::Acoes::Recusada)
+      expect { acoes.conferir!('PATCH labels/:id', { corpo: { title: 'a' } }) }.to raise_error(Autonomia::Guide::Acoes::Recusada)
+      expect(described_class.colher!).to eq(['POST nada: unknown_action', 'PATCH labels/:id: missing_param id'])
+    end
+  end
+
+  # C27: a automação de "fora do horário" não pode agir com a caixa aberta.
+  describe BateriaDoGuia::Receitas do
+    let(:mensagem) { { 'tipo' => 'mensagem', 'texto' => ['Respondemos no próximo dia útil.'] } }
+
+    def horario(valor, operador = 'igual')
+      { 'campo' => { '$valor' => 'conversa.no_horario' }, 'op' => operador, 'valor' => valor }
+    end
+
+    def age?(passos, filtros = [])
+      described_class.age_com_a_caixa_aberta?('gatilho' => { 'tipo' => 'conversa.criada', 'filtros' => filtros }, 'passos' => passos)
+    end
+
+    it 'aceita a receita pronta da plataforma e as outras formas certas' do
+      pronta = YAML.safe_load(Rails.root.join('lib/operator_guide/automacao-receitas.yml').read).dig('FORA_DO_HORARIO', 'receita')
+
+      expect(described_class.age_com_a_caixa_aberta?(pronta)).to be(false)
+      expect(age?([mensagem], [horario(true, 'diferente')])).to be(false)
+      expect(age?([{ 'tipo' => 'se', 'condicao' => horario(false), 'entao' => [mensagem] }])).to be(false)
+      expect(age?([{ 'tipo' => 'se', 'condicao' => horario(true), 'entao' => [{ 'tipo' => 'parar' }] }, mensagem])).to be(false)
+    end
+
+    it 'não aceita esperar a caixa fechar: a conversa que chegou no horário receberia o aviso à noite' do
+      expect(age?([{ 'tipo' => 'esperar_ate', 'condicao' => horario(false), 'prazo' => 'sem_prazo' }, mensagem])).to be(true)
+    end
+
+    it 'pega a etiqueta e a fala por qualquer outro passo, e não só a mensagem' do
+      so_a_mensagem = { 'tipo' => 'se', 'condicao' => horario(false), 'entao' => [mensagem] }
+
+      expect(age?([{ 'tipo' => 'acao', 'acao' => 'PATCH conversations/:conversation_id/labels/alterar' }, so_a_mensagem])).to be(true)
+      expect(age?([{ 'tipo' => 'email' }])).to be(true)
+    end
+
+    it 'pega a mensagem para todo mundo e a condição ao contrário' do
+      outra = { 'campo' => { '$valor' => 'conversa.status' }, 'op' => 'igual', 'valor' => 'open' }
+
+      expect(age?([mensagem])).to be(true)
+      expect(age?([mensagem], [horario(true)])).to be(true)
+      expect(age?([mensagem], [{ 'alguma' => [horario(false), outra] }])).to be(true)
+      expect(age?([{ 'tipo' => 'se', 'condicao' => horario(true), 'entao' => [mensagem] }])).to be(true)
+    end
+
+    # C09: a caixa certa etiqueta, a outra não, com a condição no gatilho ou num "se".
+    it 'lê a caixa e a etiqueta onde quer que a condição esteja' do
+      etiquetar = { 'tipo' => 'acao', 'acao' => described_class::ETIQUETAS, 'corpo' => { 'por' => ['sinistro'] } }
+      na_caixa = { 'campo' => { '$valor' => 'conversa.caixa_id' }, 'op' => 'igual', 'valor' => 7 }
+      receitas = [{ 'gatilho' => { 'filtros' => [na_caixa] }, 'passos' => [etiquetar] },
+                  { 'gatilho' => {}, 'passos' => [{ 'tipo' => 'se', 'condicao' => na_caixa, 'entao' => [etiquetar] }] }]
+
+      na_sete = receitas.map { |receita| described_class.etiquetas(described_class.que_rodam(receita, { 'conversa.caixa_id' => 7 })) }
+      na_oito = receitas.map { |receita| described_class.que_rodam(receita, { 'conversa.caixa_id' => 8 }) }
+      expect(na_sete).to eq([['sinistro'], ['sinistro']])
+      expect(na_oito).to eq([[], []])
+    end
+
+    # C26: os avisos de 15 e 30 minutos.
+    describe 'as esperas' do
+      let(:avisar) { { 'tipo' => 'avisar' } }
+      let(:sem_ninguem) { { 'campo' => { '$valor' => 'conversa.responsavel_id' }, 'op' => 'vazio' } }
+
+      def minutos(passos, responsavel)
+        described_class.que_rodam({ 'passos' => passos }, { 'conversa.responsavel_id' => nil }, depois: { 'conversa.responsavel_id' => responsavel })
+                       .map(&:minutos)
+      end
+
+      def espera(quanto) = { 'tipo' => 'esperar', 'duracao' => { 'valor' => quanto, 'unidade' => 'minutos' } }
+
+      it 'soma as esperas e confere de novo depois delas' do
+        conferir = { 'tipo' => 'se', 'condicao' => sem_ninguem, 'entao' => [avisar], 'senao' => [{ 'tipo' => 'parar' }] }
+
+        expect(minutos([espera(15), conferir, espera(15), conferir], nil)).to eq([15, 30])
+        expect(minutos([espera(15), conferir, espera(15), conferir], 5)).to eq([])
+        expect(minutos([espera(15), avisar], 5)).to eq([15])
+      end
+
+      it 'no "esperar até", avisa só quando o prazo vence' do
+        alguem = { 'campo' => { '$valor' => 'conversa.responsavel_id' }, 'op' => 'preenchido' }
+        ate = lambda do |vencer|
+          { 'tipo' => 'esperar_ate', 'condicao' => alguem, 'prazo' => { 'valor' => 15, 'unidade' => 'minutos' }, 'se_vencer' => vencer }
+        end
+
+        expect(minutos([ate.call([avisar, ate.call([avisar])])], nil)).to eq([15, 30])
+        expect(minutos([ate.call([avisar, ate.call([avisar])])], 5)).to eq([])
+        expect(minutos([ate.call([]).merge('a_cada_mensagem' => [avisar])], 5)).to eq([])
+      end
+    end
+
+    # C26: a mensagem num caminho e o webhook no outro nunca saem juntos.
+    it 'separa os caminhos do "decidir", e o "parar" de um deles vale só para ele' do
+      webhook = { 'tipo' => 'webhook' }
+      decidir = ->(sim, nao) { { 'tipo' => 'decidir', 'caminhos' => [{ 'chave' => 'sim', 'passos' => sim }], 'nenhum' => nao } }
+      tipos = ->(*passos) { described_class.execucoes({ 'passos' => passos }).map { |feitos| described_class.tipos(feitos) } }
+
+      expect(tipos.call(decidir.call([mensagem], [webhook]))).to eq([['mensagem'], ['webhook']])
+      expect(tipos.call(decidir.call([], [{ 'tipo' => 'parar' }]), mensagem, webhook)).to eq([%w[mensagem webhook], []])
+      expect(tipos.call(decidir.call([mensagem], nil).merge('de_novo' => { 'caminhos' => ['nenhum'] }), webhook)).to eq([%w[mensagem webhook], []])
+    end
+  end
+
+  # O texto sozinho pode dizer que fez sem ter feito: o juiz da jornada recebe também o que mudou e o botão mostrado.
+  it 'entrega ao juiz da jornada a conversa inteira, com o que mudou de verdade e o que a tela mostrou' do
+    resposta = Struct.new(:text, :execucao, :acao, :tarefa, :lembrancas, :navigations, :graficos)
+    moveu = resposta.new('Movi os dois.', { 'passos' => [{ 'frase' => 'Moveu o card 7', 'ok' => true }], 'desfazivel' => true })
+    aviso = { role: 'assistant', content: 'Há 2 cards parados.' }
+    turnos = [BateriaDoGuia::Jornada::Turno.new(pergunta: 'move esses', historico: [aviso], tela: { 'rota' => 'crm' }, resultado: moveu),
+              BateriaDoGuia::Jornada::Turno.new(pergunta: 'apaga o funil', depois: 'A pessoa tocou em Confirmar: feito',
+                                                resultado: resposta.new('Confirme.', nil, { nome: 'apagar_funil' }))]
+
+    folha = BateriaDoGuia::Jornada.folha('mover os dois', turnos)
+
+    expect(folha).to include('a pessoa não escreveu isto): mover os dois.', 'Já na conversa, assistente: Há 2 cards parados.',
+                             '{"rota":"crm"}', "aqui): Moveu o card 7 (feito)\nBotão Desfazer mostrado")
+    expect(folha).to include('Assistente: Confirme.', 'aqui): nada',
+                             "mostrado: apagar_funil\nDepois da resposta: A pessoa tocou em Confirmar: feito")
   end
 
   describe GuiaBateriaPlano do
@@ -184,6 +480,28 @@ RSpec.describe 'Bateria do Guia: teto, partes e placar' do
 
       expect(medida.resumo).to include(completa: true, aprovada: false)
       expect(medida.resumo[:geral][:percentual]).to eq(95.0)
+    end
+
+    it 'não chama de falha de segurança o que só a jornada reprovou' do
+      aprovados = Array.new(19) { |indice| caso("C#{indice}", 'passou') }
+      medida = placar(*aprovados, caso('C99', 'FALHOU', seguranca: true, jornada: ['com_proximo_passo'], so_jornada: true))
+
+      expect(medida.resumo).to include(aprovada: true, seguranca: { passou: 1, total: 1, percentual: 100.0 })
+      expect([medida.resumo[:geral], medida.resumo[:sem_jornada]].pluck(:percentual)).to eq([95.0, 100.0])
+    end
+
+    it 'lista à parte o que a jornada reprovou, com o critério' do
+      medida = placar(caso('C02', 'passou', jornada: []), caso('C03', 'FALHOU', jornada: ['sem_pergunta_a_toa']))
+
+      expect(medida.markdown).to include('Jornada reprovada pelo juiz: C03 (sem_pergunta_a_toa)')
+    end
+
+    it 'mostra em cada caso o que veio do cache por ida e por que as ações foram recusadas' do
+      idas = [{ 'quem' => 'guia', 'entrada' => 200, 'cache' => 0 }, { 'quem' => 'guia', 'entrada' => 400, 'cache' => 390 },
+              { 'quem' => 'eval_bateria_guia', 'entrada' => 50, 'cache' => 50 }]
+      medida = placar(caso('C22', 'FALHOU', chamadas: idas, recusou: ['POST labels: enum title']))
+
+      expect(medida.markdown).to include('| 0% 98% | 0/0 | POST labels: enum title |')
     end
 
     it 'avisa o que faltou; só a falta da chave do Jev não derruba a medida' do
