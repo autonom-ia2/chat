@@ -537,7 +537,9 @@ export function useRespostaDoGuia({
   // tela, ou tirado a tela da pergunta (#4189).
   const contextoDa = (registro, guardado = null) =>
     store.contextoDaPergunta(registro.id, () => {
-      const contexto = guardado || contextoDeAgora();
+      const contexto = { ...(guardado || contextoDeAgora()) };
+      // Tirada enquanto o áudio esperava a vez.
+      if (semTelaNaProxima.value) contexto.tela = undefined;
       semTelaNaProxima.value = false;
       return contexto;
     });

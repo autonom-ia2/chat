@@ -1310,6 +1310,24 @@ describe('AutonomiaGuideContainer — voz e anexos', () => {
     );
   });
 
+  it('a tela tirada enquanto o áudio esperava não vai com ele', async () => {
+    pedidoAberto();
+    AutonomiaGuideAPI.transcrever.mockResolvedValue({
+      data: { texto: 'mova esses' },
+    });
+    wrapper = mountGuide();
+    composer().vm.$emit('gravando', true);
+    composer().vm.$emit('falou');
+    wrapper.findComponent({ name: 'GuideEtiquetaTela' }).vm.$emit('remover');
+    composer().props('onEnviarVoz')({ audio, duracao: 4 });
+    composer().vm.$emit('gravando', false);
+    await flushPromises();
+
+    const [enviado] = AutonomiaGuideAPI.chat.mock.lastCall;
+    expect(enviado.routeContext).toBe(rotaAtual.name);
+    expect(enviado.tela).toBeUndefined();
+  });
+
   it('o áudio apagado não deixa a tela dele para o próximo', async () => {
     pedidoAberto();
     AutonomiaGuideAPI.transcrever.mockResolvedValue({
