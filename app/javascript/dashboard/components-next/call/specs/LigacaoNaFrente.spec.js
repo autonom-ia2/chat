@@ -7,7 +7,11 @@ import LigacaoNaFrente from '../LigacaoNaFrente.vue';
 
 // #4168 — quem está com uma gaveta ou janela aberta acha "Atender", e tocar nele
 // não fecha nem apaga o que a pessoa escrevia.
-const mocks = vi.hoisted(() => ({ chamadas: null, waha: null }));
+const mocks = vi.hoisted(() => ({
+  chamadas: null,
+  waha: null,
+  wahaNaConversa: false,
+}));
 vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: chave => chave }) }));
 vi.mock('dashboard/composables/store', () => ({
   useMapGetter: () => ref(false),
@@ -23,7 +27,10 @@ vi.mock('../FloatingCallWidget.vue', () => ({
   default: { template: '<button data-atender>Atender</button>' },
 }));
 vi.mock('../waha/JanelaDaLigacaoWaha.vue', () => ({
-  default: { template: '<div />' },
+  default: {
+    // Dentro da conversa aberta, o cartão não ocupa lugar nesta camada.
+    render: () => h('div', mocks.wahaNaConversa && { 'data-sem-cartao': '' }),
+  },
 }));
 
 const global = { mocks: { $t: chave => chave } };
@@ -69,11 +76,12 @@ describe('LigacaoNaFrente', () => {
         this.aoMedir = aoMedir;
       }
 
-      observe() {
+      observe(elemento) {
+        const altura = elemento.dataset?.semCartao === undefined ? 100 : 0;
         this.aoMedir([
           {
-            contentRect: { width: 400, height: 100 },
-            contentBoxSize: [{ inlineSize: 400, blockSize: 100 }],
+            contentRect: { width: 400, height: altura },
+            contentBoxSize: [{ inlineSize: 400, blockSize: altura }],
           },
         ]);
       }
@@ -189,10 +197,24 @@ describe('LigacaoNaFrente', () => {
     await quadro();
     expect(espaco()).toBe('112px');
 
+    expect(naTela('[data-ligacao-na-frente]').dataset.duas).toBe('');
     // As alturas dos dois: cada um sobe ou desce só até onde os dois cabem.
     expect(espaco('--cartao-waha')).toBe('100px');
     expect(espaco('--as-duas')).toBe('224px');
     expect(espaco('--piso')).toContain('112px - 2rem');
+  });
+
+  it('com o cartão do QR Code dentro da conversa, o outro fica como se estivesse sozinho', async () => {
+    abertos.pop().unmount();
+    mocks.wahaNaConversa = true;
+    mocks.waha.ligacoes = [{ id: 1, estado: 'em_ligacao' }];
+    montar(LigacaoNaFrente);
+    await quadro();
+    mocks.wahaNaConversa = false;
+
+    const camada = naTela('[data-ligacao-na-frente]');
+    expect(camada.dataset.duas).toBeUndefined();
+    expect(camada.style.getPropertyValue('--as-duas')).toBe('0px');
   });
 
   it('a janela antiga fica no meio da tela; a gaveta, não', async () => {

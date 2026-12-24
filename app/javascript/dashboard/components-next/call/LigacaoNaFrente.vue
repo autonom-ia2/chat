@@ -35,6 +35,8 @@ const cartaoAlto = computed(() =>
 );
 // As alturas de verdade: com elas, cada cartão sobe ou desce só o que falta para os dois caberem (#4086).
 const { height: alturaDaWaha } = useElementSize(useTemplateRef('waha'));
+// O cartão que mora na conversa aberta não ocupa lugar aqui: com ele lá, o outro fica como se estivesse sozinho.
+const duasSoltas = computed(() => naFlutuante.value && alturaDaWaha.value > 0);
 const VAO = 12;
 const alturas = computed(() => {
   const outra = naFlutuante.value ? Math.ceil(alturaDaOutra.value) : 0;
@@ -94,9 +96,7 @@ watch(
       ref="raiz"
       data-ligacao-na-frente
       :dir="isRTL ? 'rtl' : 'ltr'"
-      :data-duas="
-        naFlutuante && ligacoesWaha.ligacoes.length > 0 ? '' : undefined
-      "
+      :data-duas="duasSoltas ? '' : undefined"
       :data-tocando-junto="naFlutuante && cartaoAlto ? '' : undefined"
       class="group/ligacao fixed z-[10002] text-base text-start text-n-slate-12 [@media(max-height:31rem)]:data-[duas]:[--guia-ao-lado:0px]"
       :style="alturas"
