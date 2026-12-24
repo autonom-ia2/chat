@@ -23,7 +23,7 @@ RSpec.describe Carteira::Pdf::Conferencia, :aggregate_failures do
 
   before do
     travel_to(agora)
-    allow(Carteira::Coberturas).to receive(:liberada?).and_return(true)
+    allow(Carteira::Coberturas).to receive_messages(liberada?: true, confere?: true)
   end
 
   def avisar(aviso)

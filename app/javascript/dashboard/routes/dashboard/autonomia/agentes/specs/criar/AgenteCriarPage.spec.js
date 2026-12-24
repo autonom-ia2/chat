@@ -132,6 +132,7 @@ const prepararStore = ({ agente = AGENTE, falhaShow = false, teste } = {}) => {
     'autonomiaAgents/getRecords': [],
     'inboxes/getInboxes': [],
     getCurrentAccountId: 1,
+    getCurrentUser: { accounts: [{ id: 1, permissions: ['administrator'] }] },
     'accounts/getAccount': () => ({ id: 1, name: 'Loja da Ana' }),
   });
   store.commit.mockReset();
@@ -593,6 +594,118 @@ describe('AgenteCriarPage', () => {
       params: { agentId: 90 },
     });
     wrapper.unmount();
+  });
+
+  // #4066 — "Responder sobre o seguro do cliente": nasce desligada; ligada, o teste usa um seguro de exemplo e o Pronto
+  // mostra o passo que falta.
+  describe('the customer insurance option', () => {
+    const NS = 'AGENTS.JORNADA.SEGURO_DO_CLIENTE';
+    const SEGURO = {
+      ligado: false,
+      tem_seguros: false,
+      oficiais: [{ id: 10, nome: 'WhatsApp da Loja' }],
+      do_celular: false,
+      atende_no: null,
+    };
+    // O servidor devolve o agente com o estado novo depois do PATCH.
+    const servidorGrava = () => {
+      const original = store.dispatch.getMockImplementation();
+      store.dispatch.mockImplementation(async (acao, dados) => {
+        const resposta = await original(acao, dados);
+        const ligado = dados?.config?.responde_sobre_o_seguro;
+        if (acao === 'autonomiaAgents/update' && ligado !== undefined) {
+          store.state['autonomiaAgents/getRecords'] = store.state[
+            'autonomiaAgents/getRecords'
+          ].map(item => ({
+            ...item,
+            seguro_do_cliente: { ...item.seguro_do_cliente, ligado },
+          }));
+        }
+        return resposta;
+      });
+    };
+    const abrir = async seguro => {
+      prepararStore({
+        agente: { ...AGENTE, seguro_do_cliente: { ...SEGURO, ...seguro } },
+      });
+      servidorGrava();
+      return montar({ query: { agente: '90', etapa: 'confira' } });
+    };
+
+    it('does not show on accounts without it', async () => {
+      const wrapper = await montar({
+        query: { agente: '90', etapa: 'confira' },
+      });
+      expect(wrapper.find('[data-opcao-seguro]').exists()).toBe(false);
+      wrapper.unmount();
+    });
+
+    it('turns on, restarts the test and offers the question that shows it, once', async () => {
+      const wrapper = await abrir();
+      const perguntas = () =>
+        wrapper.findAll('[data-perguntas] button').map(b => b.text());
+      expect(perguntas()).not.toContain(`${NS}.PERGUNTA`);
+      await wrapper.get('[data-perguntas] button').trigger('click');
+      await flushPromises();
+      expect(wrapper.get('[data-confira]').text()).not.toContain(
+        `${NS}.EXEMPLO`
+      );
+
+      await wrapper.get('[data-opcao-seguro] [role="switch"]').trigger('click');
+      await flushPromises();
+      expect(store.dispatch).toHaveBeenCalledWith('autonomiaAgents/update', {
+        id: 90,
+        config: { responde_sobre_o_seguro: true },
+      });
+      expect(wrapper.find('[data-atualizado]').exists()).toBe(true);
+      expect(perguntas()).toEqual([`${NS}.PERGUNTA`]);
+
+      await wrapper.get('[data-perguntas] button').trigger('click');
+      await flushPromises();
+      expect(wrapper.get('[data-aviso]').text()).toBe(`${NS}.EXEMPLO`);
+      expect(wrapper.find('[data-perguntas]').exists()).toBe(false);
+      wrapper.unmount();
+    });
+
+    it('shows the missing step on Pronto', async () => {
+      const wrapper = await abrir({ ligado: true });
+      await wrapper.get('[data-comecar] button').trigger('click');
+      await flushPromises();
+      corpo().querySelector('[role="dialog"] [data-comecar]').click();
+      await flushPromises();
+      expect(wrapper.get('h1').text()).toBe(
+        'AGENTS.JORNADA.CRIAR.PRONTO.TITULO'
+      );
+      await wrapper
+        .get('[data-falta-um-passo] [data-resolver]')
+        .trigger('click');
+      expect(router.push).toHaveBeenLastCalledWith({
+        name: 'relacionamentos_trazer',
+      });
+      wrapper.unmount();
+    }, 15000);
+
+    it('shows no step on Pronto when nothing is missing', async () => {
+      prepararStore({
+        agente: {
+          ...AGENTE,
+          status: 'active',
+          enabled: true,
+          seguro_do_cliente: {
+            ...SEGURO,
+            ligado: true,
+            tem_seguros: true,
+            atende_no: SEGURO.oficiais[0],
+          },
+        },
+      });
+      const wrapper = await montar({
+        query: { agente: '90', etapa: 'pronto' },
+      });
+      expect(wrapper.find('[data-ver]').exists()).toBe(true);
+      expect(wrapper.find('[data-falta-um-passo]').exists()).toBe(false);
+      wrapper.unmount();
+    });
   });
 
   it('F5 on Pronto shows where the agent answers, from the inbox reading', async () => {
