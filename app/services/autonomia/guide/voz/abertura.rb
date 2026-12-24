@@ -23,13 +23,13 @@ class Autonomia::Guide::Voz::Abertura
 
   private
 
-  # Dois toques ao mesmo tempo: o índice único recusa o segundo, que tenta de novo e fica no lugar do primeiro. O mesmo
-  # quando o banco desfaz esta gravação para outra passar: a sessão já existe na OpenAI, e sem registro ninguém a encerra.
+  # Quando o banco desfaz esta gravação para outra passar, ela tenta de novo: a sessão já existe na OpenAI, e sem registro
+  # ninguém a encerra.
   def guardar(aberta)
     tentou = false
     begin
       ::Autonomia::Guide::SessaoDeVoz.transaction(requires_new: true) { trocar(aberta) }
-    rescue ActiveRecord::RecordNotUnique, ActiveRecord::Deadlocked
+    rescue ActiveRecord::Deadlocked
       raise if tentou
 
       tentou = true
@@ -41,7 +41,11 @@ class Autonomia::Guide::Voz::Abertura
   # apaga: ou a saída encontra esta sessão aberta, ou ela já nasce para ser encerrada, e a tela não a recebe.
   #
   # As travas vêm antes das sessões, na ordem da saída (vínculo, conversa, sessão). Ao contrário, as duas se esperariam.
+  # A da pessoa é a primeira: duas aberturas, mesmo em contas diferentes, passam uma por vez, e a exclusão dela
+  # (`User#cobrar_a_voz_do_guia`) ou encontra esta sessão para cobrar, ou já aconteceu e a voz não abre.
   def trocar(aberta)
+    raise ::Autonomia::Guide::Voz::SessaoLive::Falhou, 'pessoa_excluida' unless pessoa?
+
     return [criar(aberta, status: ::Autonomia::Guide::SessaoDeVoz::ENCERRANDO, motivo: 'saiu_da_conta'), []] unless membro?
 
     # A conversa escrita pode ter sido apagada nesse meio-tempo. A trava só impede apagar: uma exclusiva esperaria o
@@ -50,6 +54,9 @@ class Autonomia::Guide::Voz::Abertura
     antigas = tirar_as_antigas
     [criar(aberta, conversation_id: conversa_id), antigas]
   end
+
+  # Não segura quem só aponta para a pessoa (uma conversa nova, por exemplo).
+  def pessoa? = User.lock('FOR NO KEY UPDATE').where(id: @user.id).pick(:id).present?
 
   def membro? = AccountUser.lock.where(account_id: @account.id, user_id: @user.id).pick(:id).present?
 

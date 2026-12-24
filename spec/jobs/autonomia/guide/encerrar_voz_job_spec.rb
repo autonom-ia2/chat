@@ -97,6 +97,13 @@ RSpec.describe Autonomia::Guide::EncerrarVozJob do
     expect(cobrancas.first.cost_estimate).to be_positive
   end
 
+  it 'cobra o mínimo, e não o relógio, quando a OpenAI diz menos de um segundo' do
+    allow(fim).to receive(:segundos).and_return(0.4)
+    described_class.perform_now(sessao.id)
+
+    expect(sessao.reload.segundos).to eq(15)
+  end
+
   it 'cobra o mínimo de 15 s' do
     allow(fim).to receive(:segundos).and_return(3)
     described_class.perform_now(sessao.id)

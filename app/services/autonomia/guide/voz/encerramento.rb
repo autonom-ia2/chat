@@ -47,10 +47,11 @@ class Autonomia::Guide::Voz::Encerramento
     end
   end
 
-  # O tempo real é gravado antes da cobrança: se ela falhar, a próxima tentativa não o perde.
+  # O tempo real é gravado antes da cobrança: se ela falhar, a próxima tentativa não o perde. Já com o mínimo: menos de um
+  # segundo viraria zero, que quer dizer "ainda não lido".
   def encerrar
     lidos = ::Autonomia::Guide::Voz::FimDaSessao.new(@sessao).segundos if @sessao.segundos.zero?
-    @sessao.update!(segundos: lidos) if lidos
+    @sessao.update!(segundos: lidos.ceil.clamp(COBRANCA)) if lidos
     fechar
   end
 
