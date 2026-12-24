@@ -27,6 +27,7 @@ import relacionamentosCarteira from './relacionamentosCarteira.json';
 import avisoDeRenovacao from './avisoDeRenovacao.json';
 import seguroComAEquipe from './seguroComAEquipe.json';
 import relacionamentosCompras from './relacionamentosCompras.json';
+import pagamentoDoSeguro from './pagamentoDoSeguro.json';
 import relacionamentosOportunidades from './relacionamentosOportunidades.json';
 import campanhaVendas from './campanhaVendas.json';
 import duasVersoes from './duasVersoes.json';
@@ -142,6 +143,7 @@ export default {
   ...avisoDeRenovacao,
   ...seguroComAEquipe,
   ...relacionamentosCompras,
+  ...pagamentoDoSeguro,
   ...relacionamentosOportunidades,
   ...campanhaVendas,
   ...duasVersoes,
