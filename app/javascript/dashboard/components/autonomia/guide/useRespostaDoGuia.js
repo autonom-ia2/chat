@@ -794,9 +794,12 @@ export function useRespostaDoGuia({
         const { id, junto_de: entrouEm, conversa_id: aberta } = doEnvio.pedido;
         doEnvio.conversa = aberta || doEnvio.conversa;
         fila.conversa = doEnvio.conversa;
-        fila.pedido = entrouEm || id;
-        if (juntoDe && fila.pedido !== juntoDe) {
-          fila.sucessores.set(juntoDe, fila.pedido);
+        // A repetida é de antes: o pedido em curso continua sendo o que era.
+        if (!juntoDe || !doEnvio.pedido.repetida) {
+          fila.pedido = entrouEm || id;
+          if (juntoDe && fila.pedido !== juntoDe) {
+            fila.sucessores.set(juntoDe, fila.pedido);
+          }
         }
         fila.arquivos.push(...signedIds);
       } catch {
@@ -836,26 +839,28 @@ export function useRespostaDoGuia({
   // thread, so return right away and let the reply load behind the loader; false keeps the text.
   // #895 — só anexos, sem texto, também vale: o balão mostra os anexos e o Guia
   // recebe uma frase padrão (o servidor não responde a pergunta vazia).
-  // `idDoEnvio`: o da mensagem que vai outra vez igual. Com anexo novo no campo, é outra.
+  // `idDoEnvio`: o da mensagem que vai outra vez igual. O que está no campo espera a próxima.
   const sendMessage = (message, { idDoEnvio } = {}) => {
     if (gravandoVoz.value) {
       useAlert(t('AUTONOMIA_GUIDE.VOICE.FINISH_FIRST'));
       return false;
     }
     const temTexto = Boolean(message?.trim());
-    if (!temTexto && !pendentes.value.length) return false;
+    const levar = idDoEnvio ? [] : pendentes.value;
+    if (!temTexto && !levar.length) return false;
     // O Guia trabalha, mas ainda não dá para entrar no trabalho dele.
     if (ocupado.value && !podeEscreverNoMeio.value) return podeEnviar();
     const conteudo = temTexto
       ? message
       : t('AUTONOMIA_GUIDE.FILE.DEFAULT_MESSAGE');
     const texto = temTexto ? message : '';
-    const doEnvio =
-      idDoEnvio && !pendentes.value.length ? { texto, idDoEnvio } : { texto };
+    const doEnvio = idDoEnvio
+      ? { texto, idDoEnvio, semAnexos: true }
+      : { texto };
     const naVez =
       ocupado.value ||
       saindo.esperando.size > 0 ||
-      pendentes.value.some(item => item.estado !== 'pronto');
+      levar.some(item => item.estado !== 'pronto');
     if (naVez) {
       return enviarNaVez(
         store.addUserMessage(conteudo, { ...doEnvio, comTodos: true })

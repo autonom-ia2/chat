@@ -87,7 +87,7 @@ export const motivoUtilizavel = motivo => {
 // Mensagem de quem usa. `content` é o que vai para o histórico do Guia; `texto`
 // é o que o balão mostra — numa mensagem só com anexos o histórico leva a frase
 // padrão e o balão mostra só os anexos. `comTodos` leva também os anexos que ainda
-// não subiram (`levarAnexos`).
+// não subiram (`levarAnexos`), e `semAnexos` deixa todos no campo.
 //
 // `voz` (#895): { audio, url, duracao }. O texto chega depois, pela
 // transcrição; até lá a mensagem fica fora do histórico (conteúdo vazio).
@@ -101,6 +101,7 @@ const addUserMessage = (
     texto = content,
     voz = null,
     comTodos = false,
+    semAnexos = false,
     idDoEnvio = sortearPedido(),
   } = {}
 ) => {
@@ -112,7 +113,7 @@ const addUserMessage = (
     message: { content: voz ? '' : content },
     texto: voz ? '' : texto,
     idDoEnvio,
-    anexos: levarAnexos(id, { todos: comTodos }),
+    anexos: semAnexos ? [] : levarAnexos(id, { todos: comTodos }),
     voz: voz
       ? {
           audio: markRaw(voz.audio),

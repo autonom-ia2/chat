@@ -211,7 +211,7 @@ RSpec.describe 'Guia da Plataforma — pergunta em segundo plano', type: :reques
       end.to have_enqueued_job(Autonomia::Guide::ChatJob).once
 
       expect(primeira['id']).to eq(id_da_tela)
-      expect(segunda).to eq(primeira)
+      expect(segunda).to eq(primeira.merge('repetida' => true))
       expect(Autonomia::Guide::Conversa.where(user: admin).sole.turnos.count).to eq(1)
     end
 
@@ -224,14 +224,36 @@ RSpec.describe 'Guia da Plataforma — pergunta em segundo plano', type: :reques
       expect(Autonomia::Guide::Pedido.ler_juntas(em_curso).pluck('texto')).to eq(['quantos funis?'])
     end
 
-    it 'a ida que parou antes da fila termina na segunda', :aggregate_failures do
-      allow(Autonomia::Guide::Pedido).to receive(:abrir).and_raise(Redis::CannotConnectError)
-      mandar
-      expect(response).to have_http_status(:service_unavailable)
-      allow(Autonomia::Guide::Pedido).to receive(:abrir).and_call_original
+    # O Redis caiu antes de gravar o pedido, ou depois de gravar e antes de o trabalho entrar na fila.
+    [[Autonomia::Guide::Pedido, :abrir], [Autonomia::Guide::ChatJob, :perform_later]].each do |onde, passo|
+      it "a ida que parou em #{passo} termina na segunda", :aggregate_failures do
+        allow(onde).to receive(passo).and_raise(Redis::CannotConnectError)
+        mandar
+        expect(response).to have_http_status(:service_unavailable)
+        allow(onde).to receive(passo).and_call_original
 
-      expect { mandar }.to have_enqueued_job(Autonomia::Guide::ChatJob).with(id_da_tela, anything)
-      expect(Autonomia::Guide::Turno.find_by(pedido_id: id_da_tela).status).to eq('pending')
+        expect { mandar }.to have_enqueued_job(Autonomia::Guide::ChatJob).with(id_da_tela, anything)
+        expect(Autonomia::Guide::Turno.find_by(pedido_id: id_da_tela).status).to eq('pending')
+      end
+    end
+
+    it 'depois de o pedido vencer, traz a resposta que ficou guardada', :aggregate_failures do
+      mandar
+      Autonomia::Guide::Turno.find_by(pedido_id: id_da_tela).update!(status: 'done', resposta: 'São 3.')
+      Redis::Alfred.delete("#{Autonomia::Guide::Pedido::PREFIXO}#{id_da_tela}")
+
+      expect { mandar }.not_to have_enqueued_job(Autonomia::Guide::ChatJob)
+      buscar(admin, id_da_tela)
+      expect(response.parsed_body).to include('status' => 'done', 'available' => true, 'text' => 'São 3.')
+    end
+
+    it 'vem para a conversa em que a pessoa está, e a que ficou vazia sai', :aggregate_failures do
+      mandar
+      perguntar(admin, 'e as etiquetas?')
+      aberta = Autonomia::Guide::Turno.find_by(pergunta: 'e as etiquetas?').conversa
+
+      expect(mandar(admin, id_da_tela, conversa_id: aberta.id)['conversa_id']).to eq(aberta.id)
+      expect(Autonomia::Guide::Conversa.where(user: admin).sole.turnos.pluck(:pergunta)).to contain_exactly('quantos funis?', 'e as etiquetas?')
     end
 
     it 'id que não é id: o servidor sorteia', :aggregate_failures do

@@ -1600,6 +1600,48 @@ describe('AutonomiaGuideContainer — voz e anexos', () => {
       expect(guia().messages.map(m => m.texto)).toEqual(['usa este logo']);
     });
 
+    it('a repetida é de antes: o "pare" vai para o pedido em curso', async () => {
+      await anexar('logo.png');
+      await mandar('usa este logo');
+      AutonomiaGuideAPI.chat.mockRejectedValueOnce(new Error('rede'));
+      subidas[0].pronto('foto-1');
+      await flushPromises();
+      await perguntar(wrapper, 'monta a mensagem');
+      AutonomiaGuideAPI.chat.mockResolvedValueOnce({
+        data: {
+          id: 'de-antes',
+          status: 'pending',
+          conversa_id: 9,
+          repetida: true,
+        },
+      });
+      await wrapper.find('[data-nao-enviada] button').trigger('click');
+      await flushPromises();
+      await mandar('pare');
+
+      expect(AutonomiaGuideAPI.chat).toHaveBeenLastCalledWith(
+        expect.objectContaining({ message: 'pare', juntoDe: 'pedido-1' })
+      );
+    });
+
+    it('a pergunta que falhou vai de novo igual; a foto nova espera no campo', async () => {
+      AutonomiaGuideAPI.chat.mockRejectedValueOnce(new Error('rede'));
+      await perguntar(wrapper, 'crie o contato da Rita');
+      await anexar('logo.png');
+      const deNovo = wrapper
+        .findAll('button')
+        .find(botao => botao.text().includes('AUTONOMIA_GUIDE.RETRY'));
+      await deNovo.trigger('click');
+      await flushPromises();
+
+      const [primeira, segunda] = AutonomiaGuideAPI.chat.mock.calls.map(
+        ([payload]) => payload
+      );
+      expect(segunda.message).toBe('crie o contato da Rita');
+      expect(segunda.pedidoId).toBe(primeira.pedidoId);
+      expect(composer().props('arquivos')).toHaveLength(1);
+    });
+
     it('dois toques em enviar: a mensagem sai uma vez', async () => {
       await anexar('logo.png');
       await wrapper.find('textarea').setValue('usa este logo');
