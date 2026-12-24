@@ -1582,6 +1582,53 @@ describe('AutonomiaGuideContainer — voz e anexos', () => {
       );
     });
 
+    it('a internet caiu na hora de enviar: vai de novo como a mesma mensagem', async () => {
+      await anexar('logo.png');
+      await mandar('usa este logo');
+      AutonomiaGuideAPI.chat.mockRejectedValueOnce(new Error('rede'));
+      subidas[0].pronto('foto-1');
+      await flushPromises();
+      await wrapper.find('[data-nao-enviada] button').trigger('click');
+      await flushPromises();
+
+      const [primeira, segunda] = AutonomiaGuideAPI.chat.mock.calls.map(
+        ([payload]) => payload
+      );
+      expect(primeira.pedidoId).toBeTruthy();
+      expect(segunda.pedidoId).toBe(primeira.pedidoId);
+      expect(segunda.arquivos).toEqual(['foto-1']);
+      expect(guia().messages.map(m => m.texto)).toEqual(['usa este logo']);
+    });
+
+    it('dois toques em enviar: a mensagem sai uma vez', async () => {
+      await anexar('logo.png');
+      await wrapper.find('textarea').setValue('usa este logo');
+      const formulario = wrapper.findComponent({ name: 'GuideComposer' });
+      formulario.find('form').trigger('submit');
+      formulario.find('form').trigger('submit');
+      await flushPromises();
+      subidas[0].pronto('foto-1');
+      await flushPromises();
+
+      expect(enviadas()).toEqual(['usa este logo']);
+      expect(guia().messages).toHaveLength(1);
+    });
+
+    it('fechou o painel com a foto subindo: a mensagem sai e fica na conversa', async () => {
+      await anexar('logo.png');
+      await mandar('usa este logo');
+      mockPainel.value = false;
+      await flushPromises();
+      expect(wrapper.find('textarea').exists()).toBe(false);
+      subidas[0].pronto('foto-1');
+      await flushPromises();
+      mockPainel.value = true;
+      await flushPromises();
+
+      expect(enviadas()).toEqual(['usa este logo']);
+      expect(guia().messages).toMatchObject([{ texto: 'usa este logo' }]);
+    });
+
     it('a que não foi enviada fica fora do histórico da pergunta seguinte', async () => {
       await anexar('logo.png');
       await mandar('usa este logo');

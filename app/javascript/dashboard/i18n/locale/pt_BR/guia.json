@@ -319,7 +319,7 @@
       "NOT_UPLOADED": "Não subiu.",
       "REFUSED": "Não consigo abrir \"{nome}\". Mande uma foto, um PDF, Word ou Excel.",
       "REFUSED_MANY": "Não consigo abrir {n} arquivos. Mande fotos, PDF, Word ou Excel de até 25 MB.",
-      "TOO_LARGE": "\"{nome}\" é grande demais. Mande um arquivo de até 25 MB.",
+      "TOO_LARGE": "\"{nome}\" é grande demais. Mande uma foto, um PDF, Word ou Excel de até 25 MB.",
       "UPLOADING": "Enviando…",
       "DEFAULT_MESSAGE": "Veja o que enviei.",
       "DROP": "Solte aqui para anexar",

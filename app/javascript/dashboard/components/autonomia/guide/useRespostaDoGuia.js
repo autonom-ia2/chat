@@ -432,6 +432,7 @@ export function useRespostaDoGuia({
           mostra: item.mostra,
           juntoDe: pedido?.junto_de,
           arquivos: item.arquivos,
+          idDoEnvio: item.idDoEnvio,
         });
       }
       if (!pedido) {
@@ -504,13 +505,16 @@ export function useRespostaDoGuia({
           arquivos: store.arquivosProntos(),
           conversaId: store.conversaAtual(),
           anexos: anexosDe(registro),
+          pedidoId: registro.idDoEnvio,
         },
         () => store.pendenteAtivo(chave)
       ));
     } catch {
-      // A pergunta nem chegou ao servidor. A falha fica escrita na conversa, mesmo
+      // Não se sabe se a pergunta chegou ao servidor. A falha fica escrita na conversa, mesmo
       // que esta tela já tenha saído: a conversa é a mesma do painel lateral.
-      if (store.pendenteAtivo(chave)) avisarFalha({ repetir: message });
+      if (store.pendenteAtivo(chave)) {
+        avisarFalha({ repetir: message, idDoEnvio: registro.idDoEnvio });
+      }
       store.fecharPendente(chave);
       if (requestId === requestSequence) isSending.value = false;
       if (aindaInteressa(requestAccount, requestId)) seguirFila(requestAccount);
@@ -726,6 +730,7 @@ export function useRespostaDoGuia({
       registroId,
       texto,
       mostra: registro.texto,
+      idDoEnvio: registro.idDoEnvio,
       arquivos: store.arquivosDaMensagem(registroId).map(item => ({ ...item })),
       trabalhava,
       vezes: store.vezesQueEscreveu(texto),
@@ -740,6 +745,7 @@ export function useRespostaDoGuia({
       routeParams: route.params,
       tela: telaDaPergunta(),
       anexos: anexosDe(registro),
+      pedidoId: registro.idDoEnvio,
     };
     const jaProntos = store.arquivosProntos();
     const anexos = prontosPara(registroId);
@@ -830,7 +836,8 @@ export function useRespostaDoGuia({
   // thread, so return right away and let the reply load behind the loader; false keeps the text.
   // #895 — só anexos, sem texto, também vale: o balão mostra os anexos e o Guia
   // recebe uma frase padrão (o servidor não responde a pergunta vazia).
-  const sendMessage = message => {
+  // `idDoEnvio`: o da mensagem que vai outra vez igual. Com anexo novo no campo, é outra.
+  const sendMessage = (message, { idDoEnvio } = {}) => {
     if (gravandoVoz.value) {
       useAlert(t('AUTONOMIA_GUIDE.VOICE.FINISH_FIRST'));
       return false;
@@ -843,17 +850,19 @@ export function useRespostaDoGuia({
       ? message
       : t('AUTONOMIA_GUIDE.FILE.DEFAULT_MESSAGE');
     const texto = temTexto ? message : '';
+    const doEnvio =
+      idDoEnvio && !pendentes.value.length ? { texto, idDoEnvio } : { texto };
     const naVez =
       ocupado.value ||
       saindo.esperando.size > 0 ||
       pendentes.value.some(item => item.estado !== 'pronto');
     if (naVez) {
       return enviarNaVez(
-        store.addUserMessage(conteudo, { texto, comTodos: true })
+        store.addUserMessage(conteudo, { ...doEnvio, comTodos: true })
       );
     }
     const { conta, pedido } = abrirPedido();
-    const registro = store.addUserMessage(conteudo, { texto });
+    const registro = store.addUserMessage(conteudo, doEnvio);
     requestReply(conta, conteudo, pedido, registro);
     return true;
   };
@@ -879,7 +888,7 @@ export function useRespostaDoGuia({
       );
       return;
     }
-    sendMessage(item.repetir);
+    sendMessage(item.repetir, { idDoEnvio: item.idDoEnvio });
   };
 
   // #895 — a mensagem de voz vira texto aqui, e só com o texto o Guia é

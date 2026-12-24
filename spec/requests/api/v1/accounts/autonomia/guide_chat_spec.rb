@@ -192,4 +192,51 @@ RSpec.describe 'Guia da Plataforma — pergunta em segundo plano', type: :reques
       expect(Autonomia::Guide::Turno.where(status: 'failed').pluck(:pergunta)).to eq(['pensei melhor, pare'])
     end
   end
+
+  # #4083 — a internet caiu, a tela não soube se a pergunta chegou e manda outra vez com o mesmo id.
+  describe 'a mesma pergunta mandada de novo' do
+    let(:id_da_tela) { SecureRandom.uuid }
+
+    def mandar(user = admin, id = id_da_tela, extra = {})
+      post rota, params: { message: 'quantos funis?', route_context: 'home', pedido_id: id }.merge(extra),
+                 headers: user.create_new_auth_token, as: :json
+      response.parsed_body
+    end
+
+    it 'é um pedido, um turno e uma conversa só', :aggregate_failures do
+      primeira = segunda = nil
+      expect do
+        primeira = mandar
+        segunda = mandar
+      end.to have_enqueued_job(Autonomia::Guide::ChatJob).once
+
+      expect(primeira['id']).to eq(id_da_tela)
+      expect(segunda).to eq(primeira)
+      expect(Autonomia::Guide::Conversa.where(user: admin).sole.turnos.count).to eq(1)
+    end
+
+    it 'a mensagem do meio entra uma vez no trabalho em curso', :aggregate_failures do
+      em_curso = perguntar(admin)
+      conversa = Autonomia::Guide::Turno.find_by(pedido_id: em_curso).conversa
+      respostas = Array.new(2) { mandar(admin, id_da_tela, conversa_id: conversa.id, junto_de: em_curso) }
+
+      expect(respostas.pluck('junto_de')).to eq([em_curso, em_curso])
+      expect(Autonomia::Guide::Pedido.ler_juntas(em_curso).pluck('texto')).to eq(['quantos funis?'])
+    end
+
+    it 'a ida que parou antes da fila termina na segunda', :aggregate_failures do
+      allow(Autonomia::Guide::Pedido).to receive(:abrir).and_raise(Redis::CannotConnectError)
+      mandar
+      expect(response).to have_http_status(:service_unavailable)
+      allow(Autonomia::Guide::Pedido).to receive(:abrir).and_call_original
+
+      expect { mandar }.to have_enqueued_job(Autonomia::Guide::ChatJob).with(id_da_tela, anything)
+      expect(Autonomia::Guide::Turno.find_by(pedido_id: id_da_tela).status).to eq('pending')
+    end
+
+    it 'id que não é id: o servidor sorteia', :aggregate_failures do
+      expect(mandar(admin, 'qualquer coisa')['id']).to be_present
+      expect(response).to have_http_status(:accepted)
+    end
+  end
 end

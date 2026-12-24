@@ -108,7 +108,7 @@ en:
       file:
         required: 'Choose a file to attach.'
         invalid_type: 'I cannot open "%{nome}". Send a photo, a PDF, Word or Excel.'
-        too_large: '"%{nome}" is too big. Send a file of up to 25 MB.'
+        too_large: '"%{nome}" is too big. Send a photo, a PDF, Word or Excel of up to 25 MB.'
         not_audio: 'I could not hear this recording. Try recording again.'
       avisos:
         pergunta: 'Want me to look into it with you?'

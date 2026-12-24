@@ -91,9 +91,18 @@ export const motivoUtilizavel = motivo => {
 //
 // `voz` (#895): { audio, url, duracao }. O texto chega depois, pela
 // transcrição; até lá a mensagem fica fora do histórico (conteúdo vazio).
+// #4083 — cada mensagem sorteia o id do pedido dela e o guarda no "Tentar de novo":
+// se a primeira ida chegou ao servidor sem a tela saber, a segunda é a mesma.
+const sortearPedido = () => window.crypto?.randomUUID?.() || null;
+
 const addUserMessage = (
   content,
-  { texto = content, voz = null, comTodos = false } = {}
+  {
+    texto = content,
+    voz = null,
+    comTodos = false,
+    idDoEnvio = sortearPedido(),
+  } = {}
 ) => {
   const id = nextId;
   nextId += 1;
@@ -102,6 +111,7 @@ const addUserMessage = (
     message_type: 'user',
     message: { content: voz ? '' : content },
     texto: voz ? '' : texto,
+    idDoEnvio,
     anexos: levarAnexos(id, { todos: comTodos }),
     voz: voz
       ? {
@@ -159,6 +169,7 @@ const addAssistantMessage = ({
   acaoEstado = null,
   acaoResultado = null,
   repetir = null,
+  idDoEnvio = null,
   retomar = null,
   antesDosPedidos = null,
 } = {}) => {
@@ -195,6 +206,8 @@ const addAssistantMessage = ({
     // A pergunta que o "Tentar de novo" manda outra vez, quando a resposta não
     // veio (falha, Guia fora do ar ou resposta retida) e o Guia não fez nada.
     repetir,
+    // O id da pergunta que não se sabe se chegou: ela vai de novo com ele.
+    idDoEnvio,
     // A resposta se perdeu no caminho: o "Tentar de novo" volta a buscar a
     // do mesmo pedido ({ id, pergunta }), em vez de pedir outra vez.
     retomar,
@@ -259,7 +272,7 @@ const vezesQueEscreveu = texto =>
 // diz, e `arquivos`, os que foram com ela. -> o id dela.
 const devolverPergunta = (
   content,
-  { mostra = content, juntoDe = null, arquivos = [] } = {}
+  { mostra = content, juntoDe = null, arquivos = [], idDoEnvio = null } = {}
 ) => {
   const id = nextId;
   nextId += 1;
@@ -268,6 +281,7 @@ const devolverPergunta = (
     message_type: 'user',
     message: { content },
     texto: mostra,
+    idDoEnvio,
     anexos: recolocarAnexos(id, arquivos),
     voz: null,
   };

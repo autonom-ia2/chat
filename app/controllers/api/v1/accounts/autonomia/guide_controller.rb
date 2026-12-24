@@ -6,6 +6,8 @@
 # turno, anotado em `Autonomia::Guide::Execucao`; o que não tem volta ele propõe, e só `executar_acao`
 # grava, depois do clique em confirmar na tela.
 class Api::V1::Accounts::Autonomia::GuideController < Api::V1::Accounts::BaseController
+  include ::Autonomia::PerguntaRepetida
+
   before_action :ensure_guide_enabled
 
   # #572 — a pergunta NÃO é respondida aqui. Esta ação abre o pedido, põe o
@@ -21,11 +23,14 @@ class Api::V1::Accounts::Autonomia::GuideController < Api::V1::Accounts::BaseCon
   def chat
     # #935 — a primeira pergunta de um administrador planta as vigias padrão da conta (escrita só em POST).
     ::Autonomia::Guide::VigiasPadrao.plantar(Current.account, Current.account_user)
+    repetida = pergunta_repetida
+    return receber_de_novo(repetida) if repetida
+
     conversa = conversa_do_pedido
     return head :not_found if conversa.nil?
 
     historico = historico_de(conversa)
-    pedido = SecureRandom.uuid
+    pedido = pedido_da_tela || SecureRandom.uuid
     # O turno nasce antes do encaminhamento: se a mensagem entrar no trabalho em curso, ele fica junto daquele pedido
     # (`Turno.juntar`).
     ::Autonomia::Guide::Turno.abrir(conversa: conversa, pedido_id: pedido, pergunta: params[:message],
@@ -168,8 +173,7 @@ class Api::V1::Accounts::Autonomia::GuideController < Api::V1::Accounts::BaseCon
   def encaminhar(pedido, conversa, historico)
     junto_de = ::Autonomia::Guide::Encaminhamento.encaminhar(pedido, conversa: conversa, junto_de: params[:junto_de].to_s,
                                                                      pergunta: pergunta(historico))
-    render json: { id: pedido, status: ::Autonomia::Guide::Pedido::PENDENTE, conversa_id: conversa.id,
-                   junto_de: junto_de }.compact, status: :accepted
+    aceitar(pedido, conversa, junto_de)
   rescue ::Autonomia::Guide::Encaminhamento::Ocupado, Redis::BaseError => e
     ::Autonomia::Guide::Turno.falhar(pedido, ::Autonomia::Guide::Registro.new.diagnostico(erro: e.class.name))
     head :service_unavailable
