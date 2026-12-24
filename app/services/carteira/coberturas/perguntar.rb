@@ -7,6 +7,9 @@
 #   assistência costumam vir uma vez só, depois de várias linhas: neles, só não pode haver no meio uma cobertura com outra
 #   franquia ou outro telefone. O que não confere sai, com o campo em `conferir`.
 #
+# `socorro` (#4146) marca o telefone do socorro principal do seguro (o guincho no carro, a assistência na casa). Quem decide é o
+# modelo; aqui só se garante que é um. Fica na linha com telefone, true ou false; a apólice lida antes não tem o campo.
+#
 # O que a conferência NÃO vê: a coluna (o prêmio e o limite estão na mesma linha) e a franquia de uma peça que o modelo repetiu em
 # outra (é igual à franquia única do veículo, que vale para mais de uma linha). Quem mede isso é a bateria com gabarito
 # (spec/services/carteira/coberturas/perguntar_eval_spec.rb), que roda antes de ligar e a cada mudança do texto daqui.
@@ -37,7 +40,8 @@ class Carteira::Coberturas::Perguntar < Carteira::Coberturas::Pergunta
     - contratada: true quando a apólice diz que este seguro tem essa cobertura; false quando ela diz que não tem ("não contratada", "sem cobertura", "excluída").
     - limite: até quanto ou até onde a cobertura vai, copiado de UM trecho contínuo (um valor em reais, uma porcentagem da tabela, quilômetros, dias, quantidade de usos). Não é o preço da cobertura (o prêmio): numa tabela, siga o título de cada coluna. Se não está escrito: null.
     - franquia: a franquia ou a participação do segurado nessa cobertura, copiada de UM trecho contínuo. A franquia que a apólice dá para o veículo inteiro vale para a cobertura de colisão (casco). Se não está escrita: null.
-    - telefone: o telefone da seguradora para pedir esse serviço, como está escrito. Nunca o telefone do corretor, da corretora ou do segurado. Se não está escrito, ou se não está claro de quem é: null.
+    - telefone: o telefone da seguradora para pedir esse serviço, como está escrito. O que vem escrito logo depois do serviço ("ligue para a seguradora: ...") é o telefone dele: fica na linha do serviço, e não em outra linha. Nunca o telefone do corretor, da corretora ou do segurado. Se não está escrito, ou se não está claro de quem é: null.
+    - socorro: true só na linha do telefone que o segurado usa na emergência principal deste seguro: no seguro do carro, o guincho ou a assistência 24 horas ao veículo; no seguro da casa, a assistência residencial. No máximo uma linha em toda a apólice. Havendo linha própria do guincho com telefone, é ela, e não a central geral. No seguro do carro, a linha da assistência residencial é false. Linha só de vidros, de chaveiro, de carro reserva, de sinistro ou de atendimento: false. Linha sem telefone: false. Na dúvida: false em todas.
     - trecho: o trecho contínuo da página que vai do nome da cobertura até o último valor que você copiou para esta linha, sem pular nem trocar nada.
     - pagina: o "numero" da página em que a linha está escrita.
 
@@ -51,8 +55,8 @@ class Carteira::Coberturas::Perguntar < Carteira::Coberturas::Pergunta
   TEXT
 
   LINHA = { 'nome' => { type: 'string' }, 'contratada' => { type: 'boolean' }, 'limite' => { type: %w[string null] },
-            'franquia' => { type: %w[string null] }, 'telefone' => { type: %w[string null] }, 'do_veiculo' => { type: 'boolean' },
-            'trecho' => { type: 'string' }, 'pagina' => { type: 'integer' } }.freeze
+            'franquia' => { type: %w[string null] }, 'telefone' => { type: %w[string null] }, 'socorro' => { type: 'boolean' },
+            'do_veiculo' => { type: 'boolean' }, 'trecho' => { type: 'string' }, 'pagina' => { type: 'integer' } }.freeze
   SCHEMA = {
     name: FEATURE,
     schema: { type: 'object', additionalProperties: false, required: %w[numero fim_vigencia endosso coberturas],
@@ -62,7 +66,7 @@ class Carteira::Coberturas::Perguntar < Carteira::Coberturas::Pergunta
   }.freeze
 
   # paginas: as de Carteira::Leitor::Paginas#escolhidas. -> { 'linhas' => [{ 'nome', 'contratada', 'limite',
-  # 'franquia', 'telefone', 'conferir' }], 'incompleta' => true, 'numero', 'fim_vigencia' }, sem as chaves nulas. Levanta Cortada, ou
+  # 'franquia', 'telefone', 'socorro', 'conferir' }], 'incompleta' => true, 'numero', 'fim_vigencia' }, sem as chaves nulas. Levanta Cortada, ou
   # Desligada, SemIa e Falhou (as de Carteira::Leitor::Campos).
   def call(paginas, documento: nil)
     resposta = resposta_do_modelo(paginas, documento)
@@ -85,7 +89,20 @@ class Carteira::Coberturas::Perguntar < Carteira::Coberturas::Pergunta
   def conferidas(linhas, paginas)
     ancoras = ancoras_de(paginas)
     com_nome = linhas.select { |linha| linha.is_a?(Hash) && linha['nome'].present? }
-    linhas.map { |linha| conferida(linha, ancoras[linha['pagina']], com_nome) if linha.is_a?(Hash) }
+    socorro = o_socorro(com_nome)
+    linhas.map { |linha| com_socorro(conferida(linha, ancoras[linha['pagina']], com_nome), linha == socorro) if linha.is_a?(Hash) }
+  end
+
+  # A linha marcada pelo modelo. Marcou mais de uma: não se sabe qual, e nenhuma vale.
+  def o_socorro(linhas)
+    marcadas = linhas.select { |linha| linha['socorro'] == true }.uniq
+    marcadas.first if marcadas.one?
+  end
+
+  def com_socorro(conferida, marcada)
+    return conferida unless conferida&.key?('telefone')
+
+    conferida.merge('socorro' => marcada && conferida['contratada'])
   end
 
   def conferida(linha, ancora, todas)

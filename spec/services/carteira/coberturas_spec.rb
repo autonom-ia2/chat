@@ -265,7 +265,7 @@ RSpec.describe Carteira::Coberturas, :aggregate_failures do
                             { 'nome' => 'Danos corporais a terceiros', 'contratada' => true, 'franquia' => 'R$ 3.500,00',
                               'conferir' => ['limite'] },
                             { 'nome' => 'Colisão, incêndio e roubo', 'contratada' => true, 'conferir' => ['limite'] },
-                            { 'nome' => 'Guincho e socorro mecânico', 'contratada' => true, 'telefone' => '0800 000 0004' }
+                            { 'nome' => 'Guincho e socorro mecânico', 'contratada' => true, 'telefone' => '0800 000 0004', 'socorro' => false }
                           ])
       expect(described_class.de(apolice)).to eq(apolice.coberturas)
     end
@@ -315,6 +315,26 @@ RSpec.describe Carteira::Coberturas, :aggregate_failures do
          { 'nome' => 'Danos elétricos', 'contratada' => true, 'limite' => 'R$ 15.000,00' },
          { 'nome' => 'Franquia', 'contratada' => true, 'franquia' => 'R$ 3.500,00' }]
       )
+    end
+
+    # #4146: a página do carro na emergência liga para este número.
+    it 'o socorro é um só: a linha que o modelo marcou, com o telefone conferido; duas marcadas, nenhuma' do
+      texto = 'Vidros 0800 000 0005 Guincho 0800 000 0004 Chaveiro'
+      pagina = Carteira::Leitor::Paginas::Pagina.new(numero: 2, texto: texto)
+      vidros = { 'nome' => 'Vidros', 'telefone' => '0800 000 0005', 'trecho' => 'Vidros 0800 000 0005' }
+      guincho = { 'nome' => 'Guincho', 'telefone' => '0800 000 0004', 'trecho' => 'Guincho 0800 000 0004' }
+      marcas = lambda do |*linhas|
+        responde(*linhas)
+        lidas = described_class::Perguntar.new(account: account, cliente: cliente).call([pagina])['linhas']
+        lidas.to_h { |linha| [linha['nome'], linha['socorro']] }
+      end
+      marcada = { 'socorro' => true }
+
+      expect(marcas.call(vidros, guincho.merge(marcada), { 'nome' => 'Chaveiro' })).to eq('Vidros' => false, 'Guincho' => true, 'Chaveiro' => nil)
+      expect(marcas.call(vidros.merge(marcada), guincho.merge(marcada))).to eq('Vidros' => false, 'Guincho' => false)
+      expect(marcas.call(vidros, { 'nome' => 'Chaveiro', **marcada })).to eq('Vidros' => false, 'Chaveiro' => nil)
+      expect(marcas.call(vidros, guincho.merge(marcada, 'telefone' => '0800 999 9999'))).to eq('Vidros' => false, 'Guincho' => nil)
+      expect(marcas.call(guincho.merge(marcada, 'contratada' => false))).to eq('Guincho' => false)
     end
 
     it 'o espaço da porcentagem e a cobertura do meio' do
