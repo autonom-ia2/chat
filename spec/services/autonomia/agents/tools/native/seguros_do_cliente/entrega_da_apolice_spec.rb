@@ -99,6 +99,13 @@ RSpec.describe Autonomia::Agents::Tools::Native::SegurosDoCliente::EntregaDaApol
     expect { antes.esperar_no_turno(conversa, [cartao], agent_id: 1, msg: nil) }.not_to have_enqueued_job
   end
 
+  it 'o reenvio que não saiu volta como reenvio' do
+    guardar_pdf_na(apolice, conteudo: '%PDF-1 trocado')
+    volta = Autonomia::Agents::Operate::CoberturaLidaJob
+    expect { postar(described_class.cartao(apolice, de_novo: true), 'turno-1') }
+      .to have_enqueued_job(volta).with(conversa.id, include('assunto' => 'pdf', 'de_novo' => true))
+  end
+
   it 'na volta do agente, o que o canal recusou sai de novo com o mesmo token, uma vez' do
     cartao = described_class.cartao(apolice)
     postar(cartao, 'evento', msg: nil)

@@ -59,6 +59,11 @@ class Carteira::Leitor::Paginas
   MAXIMO_POR_PAGINA = 6_000
   # Abaixo disto a página "não tem texto" (escaneada ou só imagem): a mesma régua da base de conhecimento.
   MINIMO_DE_TEXTO = 20
+  # A imagem deste tamanho (em pixels) numa página com menos texto que isto pode ser uma folha escaneada com carimbo ou cabeçalho.
+  PIXELS_DE_FOLHA = 1_000_000
+  POUCO_TEXTO = 500
+  # Quantas páginas a mais `sem_documento_de_fora?` lê no OCR, que é da máquina e não custa: são segundos por página.
+  MAXIMO_A_CONFERIR = 12
   # Os comandos de desenho de uma página em branco. Uma linha de texto desenhada em curvas já passa disto.
   MAXIMO_DO_VERSO_EM_BRANCO = 200
   # Nome com menos letras que isto apareceria em qualquer página: não serve para escolher.
@@ -81,6 +86,7 @@ class Carteira::Leitor::Paginas
     @maximo = maximo
     @seguintes = seguintes
     @textos = {}
+    @ocrs = {}
   end
 
   # As páginas escolhidas que têm texto (do próprio PDF ou do OCR), em ordem. Vazio: não há o que mandar ao modelo.
@@ -88,20 +94,42 @@ class Carteira::Leitor::Paginas
     @escolhidas ||= ler
   end
 
-  # Nenhuma página traz um CPF ou CNPJ que não esteja nas que foram lidas (#4146). Só depois de `escolhidas`. Falso também quando não dá
-  # para saber: página com algo desenhado e sem texto que ninguém leu, ou arquivo com mais páginas do que se procura.
+  # Nenhuma página traz um CPF ou CNPJ que não esteja nas que foram lidas (#4146). A folha escaneada passa pelo OCR: a primeira
+  # chamada é com o arquivo ainda no lugar. Falso também quando não dá para saber: a folha que o OCR não lê, ou páginas demais.
   def sem_documento_de_fora?
-    return false if @total > TETO_DE_BUSCA || alguma_desconhecida?
+    return @sem_documento_de_fora if defined?(@sem_documento_de_fora)
 
-    ((0...@total).flat_map { |indice| documentos_em(texto(indice)) } - escolhidas.flat_map { |pagina| documentos_em(pagina.texto) }).empty?
+    escolhidas
+    @sem_documento_de_fora = @total <= TETO_DE_BUSCA && so_documentos_das_escolhidas?
   end
 
   private
 
-  # Ninguém leu, e há algo nela que não é texto.
-  def alguma_desconhecida?
-    lidas = escolhidas.map { |pagina| pagina.numero - 1 }
-    ((0...@total).to_a - lidas).any? { |indice| sem_texto?(texto(indice)) && !em_branco?(indice) }
+  def so_documentos_das_escolhidas?
+    escaneadas, com_texto = (0...@total).partition { |indice| escaneada?(indice) }
+    return false if (escaneadas - @ocrs.keys).size > MAXIMO_A_CONFERIR
+
+    lidas = escaneadas.map { |indice| ocr(indice).to_s }
+    lidas.none? { |lida| sem_texto?(lida) } && de_fora(lidas + com_texto.map { |indice| texto(indice) }).empty?
+  end
+
+  def de_fora(textos) = documentos_em(textos) - documentos_em(escolhidas.map(&:texto))
+
+  # Há algo nela que o texto do PDF não diz.
+  def escaneada?(indice)
+    do_pdf = texto(indice)
+    return !em_branco?(indice) if sem_texto?(do_pdf)
+
+    do_pdf.strip.length < POUCO_TEXTO && imagem_de_folha?(indice)
+  end
+
+  def imagem_de_folha?(indice)
+    @paginas[indice].xobjects.values.any? do |desenho|
+      desenho.hash[:Subtype] == :Image && desenho.hash[:Width].to_i * desenho.hash[:Height].to_i >= PIXELS_DE_FOLHA
+    end
+  rescue StandardError => e
+    Rails.logger.warn("[carteira][leitor] pagina_ilegivel pagina=#{indice + 1} #{e.class}")
+    true
   end
 
   # Sem texto, sem imagem e quase sem comando de desenho: o verso em branco.
@@ -112,8 +140,9 @@ class Carteira::Leitor::Paginas
     false
   end
 
-  def documentos_em(texto)
-    TOKENS.new(texto).numeros.compact.select { |numero| Relacionamentos::NumeroDeDocumento.guardado(numero).valido? }
+  def documentos_em(textos)
+    numeros = textos.flat_map { |texto| TOKENS.new(texto).numeros.compact }
+    numeros.select { |numero| Relacionamentos::NumeroDeDocumento.guardado(numero).valido? }
   end
 
   def ler
@@ -219,15 +248,20 @@ class Carteira::Leitor::Paginas
     ocr(indice) || do_pdf
   end
 
+  # Uma vez por página.
+  def ocr(indice)
+    @ocrs.fetch(indice) { @ocrs[indice] = ler_no_ocr(indice) }
+  end
+
   # Falha de UMA página (o ImageMagick ou o tesseract a recusou, estourou o tempo, ou a máquina não tem o tesseract):
   # ela fica sem texto e as outras seguem.
-  def ocr(indice)
-    return unless cabe?(@paginas[indice])
+  def ler_no_ocr(indice)
+    return unless @ocr && cabe?(@paginas[indice])
 
     em_utf8(PROCESSADORES::Rasterizacao.pagina(@caminho, indice) { |png| PROCESSADORES::Ocr.ler(png) })
   rescue PROCESSADORES::Rasterizacao::Falhou, PROCESSADORES::Ocr::Falhou, PROCESSADORES::Ocr::Indisponivel => e
     Rails.logger.warn("[carteira][leitor] ocr_falhou pagina=#{indice + 1} #{e.class}")
-    @ocr_falhou = true
+    @ocr_falhou = true if @escolhidas.nil?
     nil
   end
 
