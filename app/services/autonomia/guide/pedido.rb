@@ -94,6 +94,9 @@ class Autonomia::Guide::Pedido
       esvaziar { Redis::Alfred.rpop(chave_das_lidas(id)) }
     end
 
+    # Há mensagem que o fim do turno ainda vai resolver (`ChatJob#encerrar`).
+    def tem_fila?(id) = [chave_das_juntas(id), chave_das_lidas(id)].any? { |fila| Redis::Alfred.llen(fila).positive? }
+
     # O fim do turno e a mensagem que chega disputam a mesma fila: sem a trava, uma mensagem gravada entre a última
     # leitura do Guia e o "pronto" do pedido ficaria esquecida. Quem chega com a trava ocupada espera um instante.
     def com_trava(id)

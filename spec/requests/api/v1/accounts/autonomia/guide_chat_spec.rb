@@ -280,7 +280,7 @@ RSpec.describe 'Guia da Plataforma — pergunta em segundo plano', type: :reques
     it 'o job ainda está encerrando o pedido: quem fecha é ele', :aggregate_failures do
       mandar
       Autonomia::Guide::Turno.concluir(id_da_tela, { text: 'São 3.', available: true }, {})
-      allow(Autonomia::Guide::Pedido).to receive(:com_trava).and_raise(Autonomia::Guide::Pedido::TravaOcupada)
+      Autonomia::Guide::Pedido.acrescentar(id_da_tela, account: account, user: admin, nova: SecureRandom.uuid, mensagem: 'e mais uma')
 
       expect(mandar['id']).to eq(id_da_tela)
       buscar(admin, id_da_tela)

@@ -64,7 +64,7 @@ module Autonomia::PerguntaRepetida
   # O pedido vence em 30 minutos; o desfecho fica no turno, e quem volta depois disso ainda o recebe. O trabalho que
   # terminou sem fechar o pedido também sai daqui, em vez de deixar a tela esperando.
   #
-  # Com a trava do pedido, porque o `ChatJob` pode estar nesse fim agora: é ele quem sabe da pergunta seguinte.
+  # O `ChatJob` pode estar nesse fim agora: com mensagem na fila, é ele quem sabe da pergunta seguinte, e fecha o pedido.
   def repor_o_desfecho(turno)
     return unless falta_desfecho?(turno)
 
@@ -75,7 +75,9 @@ module Autonomia::PerguntaRepetida
 
   def falta_desfecho?(turno)
     guardado = pedido_guardado(turno)
-    guardado.nil? || (turno.respondido? && guardado['status'] == ::Autonomia::Guide::Pedido::PENDENTE)
+    return true if guardado.nil?
+
+    turno.respondido? && guardado['status'] == ::Autonomia::Guide::Pedido::PENDENTE && !::Autonomia::Guide::Pedido.tem_fila?(turno.pedido_id)
   end
 
   def fechar_com_o_guardado(turno)
