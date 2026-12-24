@@ -61,8 +61,8 @@ module Autonomia::Agents::Tools::Native::SegurosDoCliente::Orientacoes
              'Não prometa pagamento. Que quem decide é a seguradora, diga só se ele perguntar se vão pagar. ' \
              'Parcela: responda por `pagamento` (`proxima` é a que vem) e diga que por aqui você não vê se ela já foi paga. Falta a data ' \
              'ou o valor: `procurar`; se `procura` disser que não está escrito, diga quantas são, quanto é cada uma e que a data não ' \
-             'aparece na apólice: é a resposta, não chame a equipe. Não calcule nem invente. Boleto, atraso ou mudar o ' \
-             'pagamento: diga o que há na apólice e chame a equipe. ' \
+             'aparece na apólice, e pergunte se ele quer que a equipe veja a data: só a chame se ele disser que sim. Não calcule nem ' \
+             'invente. Boleto, atraso ou mudar o pagamento: diga o que há na apólice e chame a equipe. ' \
              'Ele pediu a apólice ou o PDF: consulte com `pdf` e faça o que vier em `pdf`.'
   }.freeze
 end

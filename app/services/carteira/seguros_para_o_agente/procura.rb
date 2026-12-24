@@ -3,8 +3,8 @@
 module Carteira::SegurosParaOAgente::Procura
   DELE = 'do seguro dele'.freeze
   GERAL = 'regra geral'.freeze
-  NAO_APARECE = 'olhei a apólice inteira e isso não está escrito nela: responda que não aparece na apólice dele. É a resposta, não chame a equipe'
-                .freeze
+  NAO_APARECE = 'olhei a apólice inteira e isso não está escrito nela: responda que não aparece na apólice dele e pergunte se ele quer que a ' \
+                'equipe veja. Só a chame se ele disser que sim'.freeze
   NAO_DEU = 'não deu para confirmar isso no texto da apólice: diga o que você já sabe dela e passe a pergunta para a equipe'.freeze
   # Vai depois dos trechos: a exclusão que ficou de fora pode mudar a resposta.
   FALTOU = 'a apólice traz mais uma condição sobre isso, que não veio aqui: conte o que está escrito acima, sem garantir que está coberto, e ' \

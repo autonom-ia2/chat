@@ -286,7 +286,7 @@ RSpec.describe Carteira::SegurosParaOAgente, :aggregate_failures do
         allow(procura).to receive(:call).and_return(achou)
         expect(consulta.call[:seguros].sole[:procura]).to eq(resposta)
       end
-      expect(described_class::Procura::NAO_APARECE).to include('não chame a equipe')
+      expect(described_class::Procura::NAO_APARECE).to include('pergunte se ele quer que a equipe veja', 'Só a chame se ele disser que sim')
     end
 
     it 'quando um trecho não conferiu, ou não coube, o agente conta o que veio e não garante a cobertura' do
