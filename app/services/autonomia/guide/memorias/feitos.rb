@@ -70,7 +70,7 @@ class Autonomia::Guide::Memorias::Feitos
 
   # As ações sem desfazer, que só rodam quando a pessoa confirma no cartão.
   def confirmados
-    a_vista(turnos.where.not(acao_estado: nil).order(created_at: :desc)).first(MAX_ITENS).map do |turno|
+    a_vista(turnos.where.not(acao_estado: [nil, ::Autonomia::Guide::Turno::ACAO_CANCELADA]).order(created_at: :desc)).first(MAX_ITENS).map do |turno|
       feita = turno.acao_estado == ::Autonomia::Guide::Turno::ACAO_FEITA
       Feito.new(turno.updated_at, @linha.frase_da_acao(turno),
                 feita ? 'a pessoa confirmou no cartão, e foi feito' : 'a pessoa confirmou no cartão, e não deu certo')

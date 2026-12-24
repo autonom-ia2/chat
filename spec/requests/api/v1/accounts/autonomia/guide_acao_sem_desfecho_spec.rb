@@ -187,4 +187,20 @@ RSpec.describe 'Guia da Plataforma — ação que ficou sem desfecho', type: :re
     expect(corpo['tela']).to include('route_name' => 'inbox_conversation')
     expect(enviadas).to eq(0)
   end
+
+  # #4085 — o "Não" fica guardado, e mudar de ideia continua valendo.
+  it 'guarda a recusa, e o "Sim" depois dela ainda manda', :aggregate_failures do
+    turno.update!(acao: { nome: mensagem[:acao], dados: mensagem[:dados], descricao: { frase: 'Mandar para a Rita' } })
+    post "/api/v1/accounts/#{account.id}/autonomia/guide/acoes/recusar",
+         params: { pedido_id: turno.pedido_id }, headers: admin.create_new_auth_token, as: :json
+
+    expect(response).to have_http_status(:no_content)
+    expect(turno.reload.acao_estado).to eq('cancelada')
+    expect(enviadas).to eq(0)
+
+    executar
+
+    expect(enviadas).to eq(1)
+    expect(turno.reload.acao_estado).to eq('feita')
+  end
 end

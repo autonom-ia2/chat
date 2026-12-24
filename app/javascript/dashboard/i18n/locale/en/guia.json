@@ -336,6 +336,7 @@
     },
     "PLACEHOLDER": "Ask the Guide",
     "ACTION_CARD": {
+      "POSITION": "{posicao} of {total}",
       "TITLE": "What will change in your account:",
       "NO_UNDO": "This can't be undone afterwards."
     },

@@ -171,6 +171,7 @@ const addAssistantMessage = ({
   repetir = null,
   retomar = null,
   antesDosPedidos = null,
+  depoisDe = null,
 } = {}) => {
   const record = {
     id: nextId,
@@ -212,6 +213,12 @@ const addAssistantMessage = ({
     antesDosPedidos: antesDosPedidos || [],
   };
   nextId += 1;
+  // #4085 — a próxima ação da fila entra logo abaixo da que foi respondida.
+  if (depoisDe) {
+    const lugar = state.messages.findIndex(m => m.id === depoisDe) + 1;
+    state.messages.splice(lugar, 0, record);
+    return state.messages[lugar];
+  }
   // A pessoa escreveu depois da última rodada do Guia: essas mensagens viram a
   // pergunta seguinte (`seguinte`), e esta resposta fica antes delas, no lugar
   // em que aconteceu.
@@ -385,8 +392,9 @@ const hidratar = (conversa, avisos = {}) => {
       mensagemDaPessoa(turno);
       return;
     }
-    // #935 — o aviso do Guia não tem pergunta: só a fala dele entra.
-    if (turno.aviso_id) {
+    // #935 — o aviso do Guia não tem pergunta: só a fala dele entra. #4085 — nem
+    // a ação que não foi a primeira da fila: só o cartão dela.
+    if (turno.aviso_id || turno.acao?.fila?.posicao > 1) {
       const resposta = respostaDoTurno(turno, avisos);
       if (resposta) addAssistantMessage(resposta);
       return;
@@ -491,6 +499,25 @@ const toHistory = () =>
       content: m.message.content,
     }));
 
+// #4085 — com várias ações propostas, a pessoa responde uma de cada vez. Estes
+// são os estados em que ela já respondeu: a próxima da fila aparece.
+const RESPONDIDA = ['feita', 'falhou', 'sem_certeza', 'cancelada'];
+
+const mostrarProxima = registro => {
+  const fila = registro.acao?.fila;
+  if (!RESPONDIDA.includes(registro.acaoEstado) || !fila?.proximas?.length)
+    return;
+  const [{ pedido_id: pedidoId, ...acao }, ...proximas] = fila.proximas;
+  // Uma vez só: o "Sim" depois do "Não" não traz a mesma de novo.
+  registro.acao = { ...registro.acao, fila: { ...fila, proximas: [] } };
+  addAssistantMessage({
+    content: '',
+    acao: { ...acao, fila: { ...acao.fila, proximas } },
+    pedidoId,
+    depoisDe: registro.id,
+  });
+};
+
 // Devolve `false` quando o registro não existe mais — troca de conta ou "Nova
 // conversa" durante os segundos da execução. Quem chama precisa saber disso:
 // a ação já rodou no servidor, e sem esse retorno o desfecho sumia em silêncio.
@@ -502,6 +529,7 @@ const marcarAcao = (id, estado, resultado = null, tela = null) => {
   // #4083 — onde ver se foi feito, quando nem o servidor sabe.
   registro.acaoTela = tela;
   registro.acaoConferindo = false;
+  mostrarProxima(registro);
   return true;
 };
 

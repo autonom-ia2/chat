@@ -321,9 +321,10 @@ const mostraRespostasRapidas = computed(() => {
   return Boolean(ultima) && ultima.message_type !== 'user';
 });
 
-const { mostraBotoes, confirmarAcao, conferirAcao } = useAcaoDoGuia({
-  aoConfirmar: nome => emit('acaoConfirmada', nome),
-});
+const { mostraBotoes, confirmarAcao, recusarAcao, conferirAcao } =
+  useAcaoDoGuia({
+    aoConfirmar: nome => emit('acaoConfirmada', nome),
+  });
 
 // #4083 — a conversa reaberta com uma ação que começou e não tem desfecho: o
 // cartão busca o que aconteceu, sem toque de ninguém. Fica aqui, e não em
@@ -338,7 +339,13 @@ watch(
 
 // Enquanto a tela confere no que deu, não há o que decidir: saem o título do
 // que vai mudar e os botões.
-const decidindo = item => mostraBotoes(item.acaoEstado) && !item.acaoConferindo;
+//
+// #4085 — a ação recusada que já deu lugar à próxima da fila também não pergunta
+// mais: na tela há sempre uma só esperando resposta.
+const deuLugar = ({ acao, acaoEstado }) =>
+  acaoEstado === 'cancelada' && acao.fila?.posicao < acao.fila?.total;
+const decidindo = item =>
+  mostraBotoes(item.acaoEstado) && !item.acaoConferindo && !deuLugar(item);
 
 const { telasValidas, layoutMultiplo, chaveDaTela, navigateTo, abrirArtigo } =
   useNavegacaoDoGuia({
@@ -604,7 +611,11 @@ const classeDoPainel = computed(() =>
                 <span class="i-lucide-bell-ring size-3" aria-hidden="true" />
                 {{ $t('AUTONOMIA_GUIDE.AVISOS.SELO') }}
               </span>
-              <div class="flex flex-col w-full">
+              <!-- #4085 — a próxima ação da fila não tem fala: só o cartão. -->
+              <div
+                v-if="item.message.content || !item.acao"
+                class="flex flex-col w-full"
+              >
                 <!-- #3158 — com gráfico do relatório, cada um no lugar do marcador. -->
                 <GuideResposta
                   :message="item.message"
@@ -665,12 +676,26 @@ const classeDoPainel = computed(() =>
                 data-cartao-acao
                 class="ms-9 rounded-xl border-2 border-n-amber-7 bg-n-amber-2 p-4 flex flex-col gap-2"
               >
-                <p
+                <div
                   v-if="decidindo(item)"
-                  class="mb-0 text-sm font-semibold text-n-amber-12"
+                  class="flex items-baseline justify-between gap-3 text-sm font-semibold text-n-amber-12"
                 >
-                  {{ $t('AUTONOMIA_GUIDE.ACTION_CARD.TITLE') }}
-                </p>
+                  <p class="mb-0">
+                    {{ $t('AUTONOMIA_GUIDE.ACTION_CARD.TITLE') }}
+                  </p>
+                  <span
+                    v-if="item.acao.fila"
+                    data-posicao
+                    class="shrink-0 tabular-nums"
+                  >
+                    {{
+                      $t('AUTONOMIA_GUIDE.ACTION_CARD.POSITION', {
+                        posicao: item.acao.fila.posicao,
+                        total: item.acao.fila.total,
+                      })
+                    }}
+                  </span>
+                </div>
                 <p class="mb-0 text-base break-words text-n-slate-12">
                   {{ item.acao.descricao.frase }}
                 </p>
@@ -779,7 +804,7 @@ const classeDoPainel = computed(() =>
                     class="w-full min-h-12 bg-n-solid-1 -outline-offset-1"
                     slate
                     outline
-                    @click="store.marcarAcao(item.id, 'cancelada')"
+                    @click="recusarAcao(item)"
                   />
                 </div>
               </div>

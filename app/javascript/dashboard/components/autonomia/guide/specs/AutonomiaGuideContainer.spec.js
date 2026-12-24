@@ -77,6 +77,7 @@ vi.mock('dashboard/api/autonomiaGuide', () => ({
     chat: vi.fn(),
     resposta: vi.fn(),
     executarAcao: vi.fn(),
+    recusarAcao: vi.fn(() => Promise.resolve()),
     enviarArquivo: vi.fn(),
     transcrever: vi.fn(),
     // #861 — sem conversa guardada, a não ser no teste que diz o contrário.
@@ -683,6 +684,88 @@ describe('AutonomiaGuideContainer', () => {
     await flushPromises();
 
     expect(AutonomiaGuideAPI.executarAcao).toHaveBeenCalledOnce();
+  });
+
+  // #4085 — duas ações sem desfazer no mesmo pedido: antes a segunda apagava a
+  // primeira. A pessoa responde uma, e a próxima aparece.
+  describe('mais de uma ação para confirmar', () => {
+    const comDuas = () =>
+      useAutonomiaGuideStore().addAssistantMessage({
+        content: 'É só confirmar aqui embaixo.',
+        pedidoId: 'p1',
+        acao: {
+          ...ACAO,
+          fila: {
+            posicao: 1,
+            total: 2,
+            proximas: [
+              {
+                pedido_id: 'p2',
+                nome: 'apagar_etiqueta',
+                dados: { id: 3 },
+                descricao: { frase: 'Vou apagar a etiqueta antiga.' },
+                fila: { posicao: 2, total: 2 },
+              },
+            ],
+          },
+        },
+      });
+    const cartoes = () => wrapper.findAll('[data-cartao-acao]');
+    const posicoes = () => wrapper.findAll('[data-posicao]').length;
+    const tocar = async chave => {
+      await findByLabel(wrapper, chave).trigger('click');
+      await flushPromises();
+    };
+
+    it('mostra uma de cada vez, e o "Não" pula só aquela', async () => {
+      comDuas();
+      AutonomiaGuideAPI.executarAcao.mockResolvedValue({
+        data: { mensagem: 'Etiqueta apagada.' },
+      });
+      wrapper = mountGuide();
+      await flushPromises();
+      expect(cartoes()).toHaveLength(1);
+      expect(posicoes()).toBe(1);
+
+      await tocar('AUTONOMIA_GUIDE.ACTION.CANCEL');
+
+      expect(AutonomiaGuideAPI.recusarAcao).toHaveBeenCalledWith('p1');
+      expect(cartoes()).toHaveLength(2);
+      expect(cartoes()[0].findAll('button')).toHaveLength(0);
+      expect(cartoes()[1].text()).toContain('Vou apagar a etiqueta antiga.');
+      expect(wrapper.find('[data-sem-texto]').exists()).toBe(false);
+
+      await tocar('AUTONOMIA_GUIDE.ACTION.CONFIRM');
+
+      expect(AutonomiaGuideAPI.executarAcao).toHaveBeenCalledOnce();
+      expect(AutonomiaGuideAPI.executarAcao).toHaveBeenCalledWith({
+        acao: 'apagar_etiqueta',
+        dados: { id: 3 },
+        pedidoId: 'p2',
+      });
+      expect(cartoes()[1].text()).toContain('Etiqueta apagada.');
+    });
+
+    it('sem saber recusar no servidor, a próxima aparece igual', async () => {
+      comDuas();
+      AutonomiaGuideAPI.recusarAcao.mockRejectedValueOnce({
+        response: { status: 404 },
+      });
+      wrapper = mountGuide();
+      await flushPromises();
+
+      await tocar('AUTONOMIA_GUIDE.ACTION.CANCEL');
+
+      expect(cartoes()).toHaveLength(2);
+    });
+
+    it('uma ação só não mostra a posição', async () => {
+      comAcaoProposta();
+      wrapper = mountGuide();
+      await flushPromises();
+
+      expect(posicoes()).toBe(0);
+    });
   });
 
   // #617 — o artigo que a Central de Ajuda leu ganha um segundo botão,

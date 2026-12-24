@@ -52,12 +52,19 @@ class Autonomia::Guide::Memorias::EmAndamento
     @acesso.esconde?(turno)
   end
 
-  # Só o último cartão: a proposta nova é a que vale.
+  # Só os cartões da última pergunta: a proposta nova é a que vale. Com várias (`FilaDeAcoes`), as que ela ainda não
+  # respondeu, na ordem.
   def cartoes
-    turno = ::Autonomia::Guide::Turno.de(@account, @user).where(created_at: CARTAO_VALE.ago..).where.not(acao: nil)
-                                     .order(created_at: :desc).first
-    return [] if turno.nil? || turno.acao_estado.present? || escondido?(turno)
+    abertos = propostos.select { |turno| turno.acao_estado.nil? && !escondido?(turno) }
+    abertos.reverse.map do |turno|
+      "#{@linha.montar(turno.created_at, @linha.frase_da_acao(turno), MAX_ITEM)} (você propôs no cartão, e ela ainda não confirmou: não foi feito)"
+    end
+  end
 
-    ["#{@linha.montar(turno.created_at, @linha.frase_da_acao(turno), MAX_ITEM)} (você propôs no cartão, e ela ainda não confirmou: não foi feito)"]
+  def propostos
+    recentes = ::Autonomia::Guide::Turno.de(@account, @user).where(created_at: CARTAO_VALE.ago..).where.not(acao: nil)
+                                        .order(created_at: :desc, id: :desc).limit(MAX_ITENS).to_a
+    pergunta = recentes.first&.da_pergunta
+    recentes.select { |turno| turno.da_pergunta == pergunta }
   end
 end

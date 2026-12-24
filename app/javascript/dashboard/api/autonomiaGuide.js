@@ -105,6 +105,11 @@ class AutonomiaGuideAPI extends ApiClient {
     );
   }
 
+  // #4085 — o "Não" no cartão: ao reabrir a conversa, a ação recusada não volta a perguntar.
+  recusarAcao(pedidoId) {
+    return axios.post(`${this.url}/acoes/recusar`, { pedido_id: pedidoId });
+  }
+
   // #861 — a conversa mais recente, para reabrir ao abrir o painel; `{}` se
   // não houver nenhuma.
   conversaAtual() {

@@ -188,11 +188,19 @@ export function useAcaoDoGuia({ aoConfirmar }) {
   const confirmarAcao = item =>
     podeConfirmar(item.acaoEstado) ? levarAteOFim(item) : undefined;
 
+  // O "Não". O servidor guarda, para a conversa reaberta não perguntar de novo; se
+  // ele não souber, a pessoa só revê o cartão.
+  const recusarAcao = item => {
+    store.marcarAcao(item.id, 'cancelada');
+    if (item.pedidoId)
+      AutonomiaGuideAPI.recusarAcao(item.pedidoId).catch(() => {});
+  };
+
   // Já houve um envio e o cartão não tem desfecho: pergunta ao servidor no que deu.
   const conferirAcao = item =>
     SEM_DESFECHO.includes(item.acaoEstado)
       ? levarAteOFim(item, { repeticao: true })
       : undefined;
 
-  return { mostraBotoes, confirmarAcao, conferirAcao };
+  return { mostraBotoes, confirmarAcao, recusarAcao, conferirAcao };
 }

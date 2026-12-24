@@ -1,0 +1,65 @@
+# Várias ações sem desfazer propostas no mesmo turno (#4085): a pessoa responde uma de cada vez, na ordem em que o Guia
+# propôs. Antes só a última virava cartão, e o resto do pedido se perdia calado.
+#
+# Cada uma é uma ação comum, com o próprio turno e o próprio `pedido_id`: a trava, a conferência e o desfecho
+# (`AcaoConfirmada`) valem sem regra nova. A primeira fica no turno da pergunta; as outras ganham um turno sem pergunta,
+# logo depois dele, que aponta para ele em `diagnostico['fila_de']`.
+#
+# A tela recebe a da vez no `acao` de sempre, e as que faltam em `acao.fila`: { posicao, total, proximas }.
+class Autonomia::Guide::FilaDeAcoes
+  CHAVE = 'fila_de'.freeze
+
+  class << self
+    # -> o `acao` da resposta. Uma proposta só sai como sempre saiu.
+    def montar(propostas)
+      return propostas.first if propostas.size < 2
+
+      primeira, *proximas = propostas.map.with_index(1) { |proposta, posicao| proposta.merge(fila: { posicao: posicao, total: propostas.size }) }
+      proximas = proximas.map { |proposta| { pedido_id: SecureRandom.uuid, **proposta } }
+      primeira.merge(fila: primeira[:fila].merge(proximas: proximas))
+    end
+
+    # O `acao` que fica no turno: as próximas têm o turno delas.
+    def sem_proximas(acao)
+      return acao if acao.blank? || acao[:fila].blank?
+
+      acao.merge(fila: acao[:fila].except(:proximas))
+    end
+
+    # Um turno para cada próxima, com a marca de acesso do turno da pergunta. A hora é a dele, na ordem: assim ficam antes
+    # do que a pessoa escreveu enquanto o Guia trabalhava.
+    def guardar(turno, acao)
+      proximas = acao.present? ? Array(acao.dig(:fila, :proximas)) : []
+      proximas.each.with_index(1) do |proxima, lugar|
+        ::Autonomia::Guide::Turno.create!(
+          conversa: turno.conversa, account_id: turno.account_id, user_id: turno.user_id, pedido_id: proxima[:pedido_id],
+          status: ::Autonomia::Guide::Turno::PRONTO, resposta: '', acao: proxima.except(:pedido_id),
+          created_at: turno.created_at + Rational(lugar, 1_000_000),
+          diagnostico: turno.diagnostico.to_h.slice(::Autonomia::Guide::AcessoDoTurno::CHAVE).merge(CHAVE => turno.pedido_id)
+        )
+      end
+    end
+  end
+
+  # `turnos`: os de uma conversa, na ordem.
+  def initialize(turnos)
+    @filas = turnos.select(&:acao).group_by(&:da_pergunta)
+  end
+
+  # Ainda há uma antes dela sem resposta.
+  def espera_a_vez?(turno)
+    turno.fila_de.present? && turno.acao_estado.nil? && fila_de(turno).take_while { |outro| outro != turno }.any?(&:acao_aberta?)
+  end
+
+  # As que a tela mostra depois desta, sem buscar de novo.
+  def proximas(turno)
+    return [] unless turno.acao.present? && turno.acao_aberta?
+
+    fila_de(turno).drop_while { |outro| outro != turno }.drop(1).select { |outro| outro.acao_estado.nil? }
+                  .map { |outro| { 'pedido_id' => outro.pedido_id, **outro.acao } }
+  end
+
+  private
+
+  def fila_de(turno) = @filas.fetch(turno.da_pergunta, [])
+end

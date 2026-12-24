@@ -77,6 +77,9 @@ class Autonomia::Guide::Registro
     Rails.logger.warn("[autonomia][guide][registro] chamada #{e.class}")
   end
 
+  # Em qual ida ao modelo o turno está: nil antes da primeira.
+  def ida_atual = @tempos.ida_atual
+
   # O que o `Chat` decidiu no turno. Só id e título dos fluxos: o texto deles é
   # a base do Guia, não dado do pedido.
   def decidir(fluxos: [], check: nil, confianca: nil, grounded: nil, escalate: nil, retido: false, # rubocop:disable Metrics/ParameterLists

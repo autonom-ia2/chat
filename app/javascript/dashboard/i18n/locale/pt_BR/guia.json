@@ -336,6 +336,7 @@
     },
     "PLACEHOLDER": "Pergunte ao Guia",
     "ACTION_CARD": {
+      "POSITION": "{posicao} de {total}",
       "TITLE": "O que vai mudar na sua conta:",
       "NO_UNDO": "Isto não tem como desfazer depois."
     },

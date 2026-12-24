@@ -41,7 +41,7 @@ class Autonomia::Guide::Conversa < ApplicationRecord
   #
   # `exceto`: o pedido que vai ser respondido agora fica fora, com as mensagens juntas a ele — elas são a pergunta.
   def historico(limite: ::Autonomia::Guide::Chat::MAX_HISTORY, exceto: nil)
-    recentes = turnos.reorder(created_at: :desc, id: :desc).limit(limite)
+    recentes = turnos.sem_a_fila.reorder(created_at: :desc, id: :desc).limit(limite)
                      .select(:id, :pedido_id, :pergunta, :resposta, :diagnostico, :status, :created_at).reverse
     pais = recentes.reject(&:junto_de).map(&:pedido_id)
     juntas = recentes.select(&:junto_de).group_by(&:junto_de)
@@ -56,7 +56,7 @@ class Autonomia::Guide::Conversa < ApplicationRecord
   # dela existir, continua na tela.
   def para_tela
     { 'id' => id, 'titulo' => titulo, 'atualizada_em' => updated_at.iso8601,
-      'turnos' => turnos_na_tela.map(&:para_tela) }
+      'turnos' => na_vez(turnos_na_tela) }
   end
 
   private
@@ -81,6 +81,12 @@ class Autonomia::Guide::Conversa < ApplicationRecord
     todos = turnos.includes(:execucao).to_a
     fora = todos.select { |turno| acesso.esconde?(turno) }.map(&:pedido_id)
     todos.reject { |turno| fora.include?(turno.pedido_id) || fora.include?(turno.junto_de) }
+  end
+
+  # Uma ação de cada vez: a que espera a vez fica fora, e vai junto da que está à vista.
+  def na_vez(visiveis)
+    fila = ::Autonomia::Guide::FilaDeAcoes.new(visiveis)
+    visiveis.reject { |turno| fila.espera_a_vez?(turno) }.map { |turno| turno.para_tela(proximas: fila.proximas(turno)) }
   end
 
   # O acesso de hoje de quem é dono da conversa.

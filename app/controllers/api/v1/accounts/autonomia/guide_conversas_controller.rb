@@ -15,7 +15,7 @@ class Api::V1::Accounts::Autonomia::GuideConversasController < Api::V1::Accounts
   def index
     pagina = [params[:page].to_i, 1].max
     lista = conversas.recentes.offset((pagina - 1) * POR_PAGINA).limit(POR_PAGINA).to_a
-    contagem = ::Autonomia::Guide::Turno.where(conversation_id: lista.map(&:id)).group(:conversation_id).count
+    contagem = ::Autonomia::Guide::Turno.sem_a_fila.where(conversation_id: lista.map(&:id)).group(:conversation_id).count
     render json: { conversas: lista.map { |conversa| conversa.resumo.merge('turnos' => contagem.fetch(conversa.id, 0)) } }
   end
 
