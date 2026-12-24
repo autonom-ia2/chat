@@ -174,6 +174,7 @@ module Crm
           model: payload.fetch('model'),
           text: payload['output_text'].presence || extract_output_text(payload),
           usage: payload['usage'] || {},
+          buscas: buscas_na_web(payload),
           error: payload.dig('error', 'message') || payload.dig('incomplete_details', 'reason')
         }
       end
@@ -241,7 +242,7 @@ module Crm
 
       def registrar_rodada(payload, model, tools, usadas, reasoning_effort, started_at)
         log_call(model, tools, usadas, started_at)
-        record_usage(payload['usage'], model, reasoning_effort, started_at)
+        record_usage(payload, model, reasoning_effort, started_at)
       end
 
       def escolha_de(ferramenta) = ferramenta ? { tool_choice: { type: 'function', name: ferramenta } } : {}
@@ -438,7 +439,7 @@ module Crm
       def parse_response_payload(payload, model: nil, requested_tools: nil, started_at: nil, reasoning_effort: nil,
                                  registrar_uso: true)
         # Grava ANTES de checar o texto: a ida que volta vazia também foi cobrada (#1656).
-        record_usage(payload['usage'], model, reasoning_effort, started_at) if registrar_uso
+        record_usage(payload, model, reasoning_effort, started_at) if registrar_uso
         text = payload['output_text'].presence || extract_output_text(payload)
         incomplete = incomplete_reason(payload)
         if text.blank?
@@ -479,14 +480,20 @@ module Crm
       # Telemetria de consumo (Gestão IA). Só dispara quando o cliente foi construído com
       # feature+account; o próprio UsageRecorder é best-effort e nunca levanta.
       # `feature:` (#3225): a etiqueta desta ida, quando não é a do cliente (as voltas da leitura no meio do turno).
-      def record_usage(usage, model, reasoning_effort, started_at, feature: @feature)
+      def record_usage(payload, model, reasoning_effort, started_at, feature: @feature)
         return if @feature.blank? || @account.blank?
 
         latency = started_at ? ((Process.clock_gettime(Process::CLOCK_MONOTONIC) - started_at) * 1000).round : nil
         UsageRecorder.record(
-          account: @account, feature: feature, model: model, usage: usage,
-          reasoning_effort: reasoning_effort, latency_ms: latency, pipeline: @pipeline
+          account: @account, feature: feature, model: model, usage: payload['usage'],
+          reasoning_effort: reasoning_effort, latency_ms: latency, pipeline: @pipeline,
+          chave: @credential[:source], buscas: buscas_na_web(payload)
         )
+      end
+
+      # Só a ação `search` tem tarifa: abrir uma página achada e procurar dentro dela não.
+      def buscas_na_web(payload)
+        Array(payload['output']).count { |item| item['type'] == 'web_search_call' && item.dig('action', 'type') == 'search' }
       end
 
       # Tipos de item de output que representam uso de ferramenta (sufixo _call). SÓ metadados —

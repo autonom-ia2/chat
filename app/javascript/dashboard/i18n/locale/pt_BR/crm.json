@@ -191,13 +191,13 @@
         "WEEK": "Gasto na semana",
         "MONTH": "Gasto no mês"
       },
-      "SPEND_INFO": "Custo total da IA no período selecionado.",
+      "SPEND_INFO": "Quanto a IA custou para você no período.",
       "USAGE": "Usos da IA",
-      "USAGE_INFO": "Quantidade de usos da IA no período selecionado.",
+      "USAGE_INFO": "Todos os usos da IA no período, inclusive os que são por nossa conta.",
       "SAVINGS": "Economia automática",
       "SAVINGS_INFO": "Economia estimada pelo reaproveitamento de contexto da IA. Economia atual: {percentage}%.",
       "AVERAGE": "Custo médio por uso",
-      "AVERAGE_INFO": "Gasto total dividido pelos usos da IA no período selecionado."
+      "AVERAGE_INFO": "Seu gasto dividido pelos usos que você paga."
     },
     "SECTIONS": {
       "SPEND_BY_RESOURCE": "Gasto por recurso",
@@ -212,17 +212,18 @@
     "TABLE": {
       "WHEN": "Quando",
       "RESOURCE": "Recurso",
-      "ACCOUNT": "Conta",
-      "TOKENS": "Tokens",
       "COST": "Custo"
     },
     "EMPTY": {
-      "RESOURCE": "Nenhum gasto de IA registrado neste período.",
+      "RESOURCE": "Você não teve gasto com IA neste período.",
       "SERIES": "Nenhum gasto de IA registrado neste período.",
       "HISTORY": "Nenhum uso de IA registrado neste período."
     },
+    "ON_US": {
+      "LABEL": "Por nossa conta",
+      "HINT": "Você não paga por isso."
+    },
     "TABLE_NOTICE": "Mostramos só o uso. O conteúdo das conversas nunca aparece aqui.",
-    "PRIVACY_FOOTER": "Nunca mostramos o conteúdo das conversas com a IA.",
     "RATE_UNAVAILABLE": "A cotação em BRL está indisponível agora; mostrando valores em USD.",
     "RESOURCE_FALLBACK": "Outros",
     "IA_VS_HUMANO": {
@@ -236,7 +237,7 @@
     "ERROR": "Não foi possível carregar o uso de IA. Tente novamente.",
     "SEM_VALORES": {
       "DESCRICAO": "Acompanhe quanto a IA é usada por recurso, período e usos recentes.",
-      "AVISO": "Você vê quanto a IA foi usada. Os valores em reais aparecem para quem tem Financeiro na função.",
+      "AVISO": "Aqui você vê o quanto a IA foi usada. Os valores em reais ficam com quem cuida do financeiro.",
       "POR_RECURSO": "Uso por recurso",
       "USOS": "{n} uso | {n} usos",
       "SERIE": {

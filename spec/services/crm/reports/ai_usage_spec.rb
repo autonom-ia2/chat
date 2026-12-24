@@ -118,6 +118,27 @@ RSpec.describe Crm::Reports::AiUsage do
     expect(only_pipeline.dig(:totals, :period_spend, :cost_usd)).to be_within(0.000001).of(0.01)
   end
 
+  # #4085: o que roda na nossa chave não é gasto da conta. Conta como uso e fica à parte, sem valor.
+  it 'leaves what runs on our key out of the money and counts it apart', :aggregate_failures do
+    account = create(:account)
+    create(:crm_ai_usage_event, account: account, feature: 'guia_tarefa', cost_estimate: 0.02, chave: 'conta')
+    create(:crm_ai_usage_event, account: account, feature: 'guia', cost_estimate: 5, cached_tokens: 900, chave: 'plataforma')
+    create(:crm_ai_usage_event, account: account, feature: 'jev_guia', model: 'jev-1.13.0', cost_estimate: 7)
+
+    result = payload(account: account)
+
+    expect(result[:por_nossa_conta]).to eq(usage_count: 2)
+    expect(result[:totals]).to include(usage_count: 3, cache_savings: include(cost_usd: 0.0))
+    expect(result.dig(:totals, :period_spend, :cost_usd)).to eq(0.02)
+    expect(result.dig(:totals, :average_cost, :cost_usd)).to eq(0.02)
+    expect(result[:spend_by_resource].pluck(:resource, :usage_count)).to eq([['Guia da Plataforma', 1]])
+    expect(result[:time_series]).to contain_exactly(include(usage_count: 3, cost_usd: 0.02))
+    nossos, pagos = result.dig(:history, :rows).partition { |row| row[:por_nossa_conta] }
+    expect(nossos.size).to eq(2)
+    expect(nossos.flat_map(&:keys)).not_to include(:cost_usd, :cost_brl)
+    expect(pagos.first[:cost_usd]).to eq(0.02)
+  end
+
   it 'builds a time series by the selected group_by' do
     account = create(:account)
     create(:crm_ai_usage_event, account: account, cost_estimate: 0.01, created_at: Time.zone.parse('2026-06-28 10:05:00'))

@@ -4,8 +4,10 @@ module Crm
     # BEST-EFFORT: NUNCA levanta — telemetria não pode quebrar o fluxo de IA. Só metadados:
     # NUNCA prompt, instrução nem resposta.
     class UsageRecorder
+      # `chave:` (#4085) é o `source` da credencial (`:hook`, a da conta; `:system`, a nossa). `buscas:` é quantas buscas
+      # na internet a chamada fez: a OpenAI cobra cada uma, além dos tokens.
       def self.record(account:, feature:, model:, usage: {}, reasoning_effort: nil, latency_ms: nil, pipeline: nil,
-                      agent: nil)
+                      agent: nil, chave: nil, buscas: 0)
         return if account.blank? || feature.blank? || model.blank?
 
         # #4082: antes de gravar, para o tempo da gravação não contar como tempo do trabalho de quem assina o aviso.
@@ -22,7 +24,8 @@ module Crm
           cached_tokens: tokens[:cached],
           cache_write_tokens: tokens[:cache_write],
           output_tokens: tokens[:output],
-          cost_estimate: cost_for(model, tokens, usage),
+          cost_estimate: cost_for(model, tokens, usage) + Pricing.custo_das_buscas(buscas),
+          chave: chave_de(model, chave),
           latency_ms: latency_ms,
           created_at: Time.current
         )
@@ -31,6 +34,14 @@ module Crm
       rescue StandardError => e
         Rails.logger.warn("[crm][ai][usage] record failed feature=#{feature} model=#{model}: #{e.class}: #{e.message}")
         nil
+      end
+
+      CHAVES = { 'hook' => Crm::AiUsageEvent::CHAVE_DA_CONTA, 'system' => Crm::AiUsageEvent::CHAVE_DA_PLATAFORMA }.freeze
+
+      def self.chave_de(model, origem)
+        return Crm::AiUsageEvent::CHAVE_DA_PLATAFORMA if model.to_s.start_with?(Crm::AiUsageEvent::JEV)
+
+        CHAVES[origem.to_s]
       end
 
       # A voz (#3530) tem tarifa por tipo de token e por minuto: a PricingDaVoz lê o usage inteiro.

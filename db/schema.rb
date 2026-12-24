@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2026_12_24_100523) do
+ActiveRecord::Schema[8.0].define(version: 2026_12_24_191500) do
   # These extensions should be enabled to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pg_stat_statements"
@@ -3290,6 +3290,7 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_24_100523) do
     t.integer "cache_write_tokens", default: 0, null: false
     t.bigint "agent_id"
     t.bigint "card_id"
+    t.string "chave"
     t.index ["account_id", "created_at"], name: "idx_crm_ai_usage_account_created"
     t.index ["account_id", "feature", "created_at"], name: "idx_crm_ai_usage_account_feature_created"
   end

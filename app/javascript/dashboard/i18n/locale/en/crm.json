@@ -191,13 +191,13 @@
         "WEEK": "Weekly spend",
         "MONTH": "Monthly spend"
       },
-      "SPEND_INFO": "Total AI cost in the selected period.",
+      "SPEND_INFO": "How much AI cost you in this period.",
       "USAGE": "AI uses",
-      "USAGE_INFO": "Number of AI usage events in the selected period.",
+      "USAGE_INFO": "Every AI use in this period, including the ones on us.",
       "SAVINGS": "Automatic savings",
       "SAVINGS_INFO": "Estimated savings from reused AI context. Current savings: {percentage}%.",
       "AVERAGE": "Average cost per use",
-      "AVERAGE_INFO": "Total spend divided by AI uses in the selected period."
+      "AVERAGE_INFO": "Your spend divided by the uses you pay for."
     },
     "SECTIONS": {
       "SPEND_BY_RESOURCE": "Spend by resource",
@@ -212,17 +212,18 @@
     "TABLE": {
       "WHEN": "When",
       "RESOURCE": "Resource",
-      "ACCOUNT": "Account",
-      "TOKENS": "Tokens",
       "COST": "Cost"
     },
     "EMPTY": {
-      "RESOURCE": "No AI spend recorded in this period.",
+      "RESOURCE": "You had no AI spend in this period.",
       "SERIES": "No AI spend recorded in this period.",
       "HISTORY": "No AI usage recorded in this period."
     },
+    "ON_US": {
+      "LABEL": "On us",
+      "HINT": "You don't pay for this."
+    },
     "TABLE_NOTICE": "We only show usage. Conversation content never appears here.",
-    "PRIVACY_FOOTER": "We never show the content of conversations with AI.",
     "RATE_UNAVAILABLE": "BRL exchange rate is unavailable right now; showing values in USD.",
     "RESOURCE_FALLBACK": "Other",
     "IA_VS_HUMANO": {
@@ -236,7 +237,7 @@
     "ERROR": "Could not load AI usage. Try again.",
     "SEM_VALORES": {
       "DESCRICAO": "Follow how much AI is used by feature, period and recent uses.",
-      "AVISO": "You see how much AI was used. Money values show for roles with Finance.",
+      "AVISO": "Here you see how much AI was used. The amounts are with whoever handles finance.",
       "POR_RECURSO": "Usage by feature",
       "USOS": "{n} use | {n} uses",
       "SERIE": {
