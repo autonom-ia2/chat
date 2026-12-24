@@ -100,11 +100,11 @@ export function useRespostaDoGuia({
   // Os pedidos cujo desfecho esta tela já mostrou: a mensagem repetida pode trazer
   // um deles outra vez.
   const entregues = new Set();
-  // A repetida cujo pedido falhou é buscada de novo: a pessoa tocou, e precisa ver
-  // no que deu.
-  const porNaFila = (pedido, pergunta) => {
-    if (pedido.repetida) entregues.delete(pedido.id);
-    filaDepois.push({ id: pedido.id, pergunta });
+  // A repetida cujo pedido já tinha falhado quando a pessoa tocou é buscada de novo:
+  // ela precisa ver no que deu. O desfecho que chegou depois do toque já basta.
+  const porNaFila = ({ pedido, texto, jaEntregues }, id) => {
+    if (pedido.repetida && jaEntregues.has(id)) entregues.delete(id);
+    filaDepois.push({ id, pergunta: texto });
   };
   const proximaDaFila = () => {
     const proxima = filaDepois.shift();
@@ -155,7 +155,7 @@ export function useRespostaDoGuia({
   // houve com cada uma (`resolverDoMeio`).
   // Também passa por aqui a que esperou os anexos subirem (`enviarNaVez`).
   // -> [{ registroId, texto, mostra, arquivos, vezes, conta, conversa, trabalhava,
-  //       pedido, falhou }]
+  //       jaEntregues, pedido, falhou }]
   const doMeio = [];
 
   // Quem desmonta o painel não quer mais a resposta.
@@ -470,6 +470,11 @@ export function useRespostaDoGuia({
         if (pedido.junto_de !== item.trabalhava && !respondida) {
           store.descerParaDepoisDaResposta(registroId);
         }
+        // A repetida entrou noutra pergunta, que pode ter terminado em falha.
+        if (pedido.repetida && !respondida && !desmontado) {
+          porNaFila(item, pedido.junto_de);
+          if (!ocupado.value) seguirFila(conta);
+        }
       } else {
         // A primeira pergunta abre a conversa no servidor.
         if (pedido.conversa_id) store.definirConversa(pedido.conversa_id);
@@ -479,7 +484,7 @@ export function useRespostaDoGuia({
           deixarParaOPainel(pedido.id, conta, { registroId, texto });
           return;
         }
-        porNaFila(pedido, texto);
+        porNaFila(item, pedido.id);
         if (!ocupado.value) seguirFila(conta);
       }
     });
@@ -755,6 +760,7 @@ export function useRespostaDoGuia({
       idDoEnvio: registro.idDoEnvio,
       arquivos: store.arquivosDaMensagem(registroId).map(item => ({ ...item })),
       trabalhava,
+      jaEntregues: new Set(entregues),
       vezes: store.vezesQueEscreveu(texto),
       conta,
       conversa,

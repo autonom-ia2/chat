@@ -1784,6 +1784,83 @@ describe('AutonomiaGuideContainer — voz e anexos', () => {
       expect(wrapper.findAll('[data-tentar-de-novo]')).toHaveLength(1);
     });
 
+    it('a falha que chega enquanto a repetida viaja aparece uma vez', async () => {
+      await perguntar(wrapper, 'monta a mensagem');
+      AutonomiaGuideAPI.chat.mockRejectedValueOnce(new Error('rede'));
+      await mandar('e mais uma');
+      AutonomiaGuideAPI.resposta
+        .mockResolvedValueOnce({
+          data: {
+            status: 'done',
+            available: true,
+            text: 'Montei.',
+            seguinte: 'a-do-meio',
+            tardias: ['a-do-meio'],
+          },
+        })
+        .mockResolvedValue({ data: { status: 'failed' } });
+      await esperarUmaBusca();
+      await flushPromises();
+      let chegar;
+      AutonomiaGuideAPI.chat.mockReturnValueOnce(
+        new Promise(resolve => {
+          chegar = resolve;
+        })
+      );
+      await wrapper.find('[data-nao-enviada] button').trigger('click');
+      await flushPromises();
+      await esperarUmaBusca();
+      await flushPromises();
+      chegar({ data: { id: 'a-do-meio', status: 'pending', repetida: true } });
+      await flushPromises();
+      await esperarUmaBusca();
+      await flushPromises();
+
+      const falhas = guia().messages.filter(
+        item => item.message.content === 'AUTONOMIA_GUIDE.ERROR'
+      );
+      expect(falhas).toHaveLength(1);
+    });
+
+    it('a repetida que entrou noutra pergunta, e ela falhou: a tela diz no que deu', async () => {
+      await perguntar(wrapper, 'monta a mensagem');
+      AutonomiaGuideAPI.chat.mockRejectedValueOnce(new Error('rede'));
+      await mandar('e mais uma');
+      AutonomiaGuideAPI.resposta
+        .mockResolvedValueOnce({
+          data: {
+            status: 'done',
+            available: true,
+            text: 'Montei.',
+            seguinte: 'a-ultima',
+            tardias: ['a-do-meio', 'a-ultima'],
+          },
+        })
+        .mockResolvedValue({ data: { status: 'failed' } });
+      await esperarUmaBusca();
+      await flushPromises();
+      await esperarUmaBusca();
+      await flushPromises();
+      AutonomiaGuideAPI.chat.mockResolvedValueOnce({
+        data: {
+          id: 'a-do-meio',
+          status: 'pending',
+          junto_de: 'a-ultima',
+          repetida: true,
+        },
+      });
+      await wrapper.find('[data-nao-enviada] button').trigger('click');
+      await flushPromises();
+      await esperarUmaBusca();
+      await flushPromises();
+
+      expect(guia().messages.at(-2).message.content).toBe('e mais uma');
+      expect(guia().messages.at(-1)).toMatchObject({
+        message: { content: 'AUTONOMIA_GUIDE.ERROR' },
+        repetir: 'e mais uma',
+      });
+    });
+
     it('a mensagem com foto que não foi enviada vai de novo só com a foto dela', async () => {
       await anexar('logo.png');
       await mandar('usa este logo');
