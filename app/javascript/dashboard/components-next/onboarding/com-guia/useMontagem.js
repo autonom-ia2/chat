@@ -18,6 +18,7 @@ export const useMontagem = ({ aoDesistir }) => {
   const candidatas = ref([]);
   const montado = ref(null);
   const falas = ref([]);
+  const ensaiando = ref(false);
   const revendo = ref(false);
   const pensando = ref(false);
   // Ela já respondeu alguma coisa, ou voltou outro dia: o Guia não se apresenta.
@@ -35,7 +36,6 @@ export const useMontagem = ({ aoDesistir }) => {
   // Cada empresa nova começa uma rodada: o que chegar da anterior não vale mais.
   let rodada = 0;
   let vezDoEnsaio = 0;
-  let ensaiando = false;
   let relogio = null;
   // Saiu da tela: ninguém mais espera o que ela pediu.
   const saida = new AbortController();
@@ -80,12 +80,12 @@ export const useMontagem = ({ aoDesistir }) => {
     const minha = rodada;
     const esta = vezDoEnsaio;
     const aindaVale = () => minha === rodada && esta === vezDoEnsaio;
-    ensaiando = true;
+    ensaiando.value = true;
     const fazer = async () => {
       let novas = await buscarFalas();
       if (!novas.length && aindaVale()) novas = await buscarFalas();
       if (!aindaVale()) return;
-      ensaiando = false;
+      ensaiando.value = false;
       const lendo = cena.value === 'agente' && falas.value.length > 0;
       falas.value = novas;
       if (novas.length || !lendo) return;
@@ -274,7 +274,7 @@ export const useMontagem = ({ aoDesistir }) => {
   // Toca de novo numa cena já montada. Sem ensaio para mostrar, faz um agora.
   const rever = qual => {
     ir(qual, { rever: true });
-    if (qual === 'agente' && !falas.value.length && !ensaiando) ensaiar();
+    if (qual === 'agente' && !falas.value.length && !ensaiando.value) ensaiar();
   };
 
   onBeforeUnmount(() => {
@@ -289,6 +289,7 @@ export const useMontagem = ({ aoDesistir }) => {
     candidatas,
     montado,
     falas,
+    ensaiando,
     revendo,
     pensando,
     conversa,

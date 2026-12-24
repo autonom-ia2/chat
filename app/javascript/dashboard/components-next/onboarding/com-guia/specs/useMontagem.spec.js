@@ -278,9 +278,11 @@ describe('useMontagem', () => {
     montagem.rever('agente');
     montagem.rever('agente');
     expect(PrimeirosPassosAPI.pedir).toHaveBeenCalledOnce();
+    expect(montagem.ensaiando.value).toBe(true);
 
     chegou({ falas: FALAS });
     await flushPromises();
+    expect(montagem.ensaiando.value).toBe(false);
     expect(montagem.cena.value).toBe('agente');
     expect(montagem.falas.value).toEqual(FALAS);
   });
