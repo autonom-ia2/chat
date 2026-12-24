@@ -93,7 +93,7 @@ RSpec.describe Autonomia::Agents::Answerer do
     # Assert
     expect(Autonomia::Agents::Specialists::Runner).to have_received(:new)
       .with(specialist: instance_of(Autonomia::Agents::Specialist), request: 'cotar para o CPF X',
-            delivery: nil, history: [], documents: [])
+            delivery: nil, history: [], documents: [], so_consulta: false)
     expect(captured[:outputs]).to eq(
       [{ type: 'function_call_output', call_id: 'call_1', output: 'Melhor opção: Porto, R$ 1.200.' }]
     )

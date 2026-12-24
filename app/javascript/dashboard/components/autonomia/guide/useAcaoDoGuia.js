@@ -213,13 +213,52 @@ export function useAcaoDoGuia({ aoConfirmar }) {
       ? levarAteOFim(item)
       : undefined;
 
+  // O "Não" volta sozinho enquanto a rede não deixar chegar, ou enquanto a mesma
+  // ação, confirmada em outra aba, ainda estiver sendo feita. Este caminho nunca
+  // executa: o servidor só confere e guarda a recusa do que não foi feito.
+  const guardarONao = async (item, conta, tentativa = 0) => {
+    // A pessoa mudou de ideia ou de conta.
+    const parou = () =>
+      item.acaoEstado !== 'cancelada' || accountId.value !== conta;
+    let desfecho = {};
+    try {
+      const resposta = await AutonomiaGuideAPI.recusarAcao(item.pedidoId);
+      desfecho = resposta?.data || {};
+    } catch (erro) {
+      desfecho.semResposta = aindaNaoSeSabe(erro, item.acaoConferindo);
+    }
+    if (parou()) return;
+    const { acao_estado: estado, mensagem, tela, semResposta } = desfecho;
+    if (estado === 'feita') {
+      store.marcarAcao(item.id, estado, mensagem);
+      avisarContaMudou([item.acao.nome]);
+      aoConfirmar(item.acao.nome);
+      return;
+    }
+    if (estado === SEM_CERTEZA) {
+      const frase = t('AUTONOMIA_GUIDE.ACTION.NOT_SURE');
+      store.marcarAcao(item.id, estado, frase, tela);
+      return;
+    }
+    if (estado === 'executando') store.conferindoAcao(item.id);
+    else if (!semResposta) {
+      store.marcarAcao(item.id, 'cancelada');
+      return;
+    }
+    // Só para com a resposta: até ela, ninguém sabe se outra aba já fez a ação.
+    const semRede = !navigator.onLine;
+    await esperar(ESPERAS_MS[tentativa] ?? ESPERAS_MS.at(-1));
+    if (parou()) return;
+    await guardarONao(item, conta, semRede ? tentativa : tentativa + 1);
+  };
+
   // O "Não". O servidor guarda, para a conversa reaberta não perguntar de novo; se
-  // ele não souber, a pessoa só revê o cartão.
+  // ele não souber, a pessoa só revê o cartão. Se ela já tinha dito "Sim" em outra
+  // aba, o cartão mostra no que deu, em vez de dizer que não foi feito.
   const recusarAcao = item => {
     if (acabouDeChegar(item)) return;
     store.marcarAcao(item.id, 'cancelada');
-    if (item.pedidoId)
-      AutonomiaGuideAPI.recusarAcao(item.pedidoId).catch(() => {});
+    if (item.pedidoId) guardarONao(item, accountId.value);
   };
 
   // O botão que leva ao que falta na campanha: manda a pergunta na conversa.

@@ -62,6 +62,7 @@ pt_BR:
         seguros_do_agger: 'Trazer seguros do Agger, buscar de novo e ligar ou desligar a busca de todo dia só se faz na tela: Relacionamentos › Trazer › Do Agger.'
         seguro_com_a_equipe: 'A pergunta sobre o seguro que o agente passou para a equipe se resolve na tela: abra a conversa e toque no botão do alto.'
         seguro_de_fora: 'O seguro de outra corretora só se lê, guarda ou apaga na tela: abra a pessoa (ou o painel da conversa) › Seguros › Guardar seguro de outra corretora.'
+        meus_seguros: 'O link com os seguros do cliente só se manda e se cancela na tela: na conversa, no bloco Seguros ao lado, ou na ficha da pessoa.'
         seguro_palavras: 'O seguro em palavras simples só se escreve e se manda ao cliente na tela: Relacionamentos › Seguros › abra o seguro › Seu seguro em palavras simples.'
         seguro_proposta: 'A proposta de renovação só se manda ao cliente na tela, no botão Enviar da renovação do seguro.'
         plano_do_contratado: 'Continuar ou parar a cobrança de um agente pronto só se faz na tela, por quem administra a conta: Agentes › abra o agente › a faixa no topo.'

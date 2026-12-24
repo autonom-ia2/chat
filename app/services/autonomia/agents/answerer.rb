@@ -81,7 +81,7 @@ module Autonomia
                      trust_instruction: false, audience: :customer, retrieval_query: nil, delivery: nil,
                      operador: nil, max_rodadas: 1, max_segundos: nil, feature: 'agente_resposta',
                      fixos: [], contexto_do_turno: nil, memoria: nil, prova: false, formato: FormatoDoComentario::CONVERSA,
-                     care_id: nil, uma_escrita_por_turno: false, vetores: nil)
+                     care_id: nil, uma_escrita_por_turno: false, vetores: nil, so_consulta: false)
         @agent = agent
         # #2918: nas rodadas das prontas e do contratado cujo modelo diz rodadas (`Contratados.rodadas`, #3273), a
         # ferramenta que escreve roda uma vez por turno (`RodadasDoTurno`).
@@ -99,7 +99,8 @@ module Autonomia
         # ferramenta vai ao modelo.
         # #2487: e o cuidado do comentário (`care_id`), para a busca ler também o material só daquele post ou anúncio.
         # #4082: e os vetores que quem chama já pagou neste turno (o Guia). nil: a busca paga o dela, como sempre.
-        guardar_o_turno(formato, contexto_do_turno, care_id, vetores)
+        # #4165: e se é uma sugestão para a equipe, em que o agente só consulta (`Tools::SoConsulta`).
+        guardar_o_turno(formato, contexto_do_turno, care_id, vetores, so_consulta)
         @query = query.to_s
         # Quando a query composta embute contexto ANTES da pergunta real (ex.: copiloto chat com
         # transcrição), o truncamento do Retriever (que preserva o começo) cortaria a pergunta fora
@@ -195,8 +196,9 @@ module Autonomia
       private
 
       # O formato da resposta, a regra do turno e o cuidado do comentário, conferidos juntos (FormatoDoComentario).
-      def guardar_o_turno(formato, contexto_do_turno, care_id, vetores)
+      def guardar_o_turno(formato, contexto_do_turno, care_id, vetores, so_consulta)
         @vetores = vetores
+        @so_consulta = so_consulta
         @formato = FormatoDoComentario.conferido(formato)
         @contexto_do_turno = FormatoDoComentario.contexto_do_turno(contexto_do_turno, @formato)
         @care_id = FormatoDoComentario.cuidado_conferido(care_id, @formato)
@@ -416,8 +418,9 @@ module Autonomia
               .then { |limpo| parsed.merge(limpo) }
       end
 
-      # A entrada do PromptBuilder e, só na prova, o aviso de que é um teste sem ferramentas.
+      # A entrada do PromptBuilder e o aviso de que é um teste sem ferramentas (a prova) ou uma sugestão que só consulta.
       def entrada_do_modelo
+        return @prompt.input + Tools::SoConsulta.aviso(ferramentas_ligadas, true) if @so_consulta
         return @prompt.input unless @prova
 
         @prompt.input + [PromptParts::Mensagem.montar('developer', AVISO_DA_PROVA)]
@@ -486,11 +489,13 @@ module Autonomia
           reserved = enabled_specialists.flat_map(&:ferramentas_do_sistema).map(&:to_s).to_set
           # #1630: o turno da passagem não recebe as ferramentas que passam a conversa adiante.
           sem_passar = @delivery.try(:turno_da_passagem?)
-          Tools::Bound.for_agent(@agent).reject do |tool|
+          Tools::SoConsulta.entre(ferramentas_ligadas, @so_consulta).reject do |tool|
             reserved.include?(tool.slug) || (sem_passar && tool.passa_a_conversa?) || fora_do_atendimento?(tool)
           end
         end
       end
+
+      def ferramentas_ligadas = @ferramentas_ligadas ||= Tools::Bound.for_agent(@agent)
 
       # #3824: a memória sob demanda é do turno com a instrução do atendimento (o atendimento e o Testar). O Copiloto
       # roda o mesmo agente para sugerir à equipe, sem ela, e fica sem a ferramenta, como fica sem a interação. Em grupo
@@ -659,7 +664,7 @@ module Autonomia
         return consultar_ajudante(specialist, args) if specialist.delegado?
 
         Specialists::Runner.new(specialist: specialist, request: args[Specialist::REQUEST_PARAM],
-                                delivery: @delivery, history: @history, documents: @documents).call
+                                delivery: @delivery, history: @history, documents: @documents, so_consulta: @so_consulta).call
       rescue JSON::ParserError
         Tools::Recusa.para_modelo('invalid_tool_arguments', slug: call['name'], delivery: @delivery,
                                                             agente: @agent)
@@ -674,7 +679,7 @@ module Autonomia
 
         prazo = [Ajudantes::PRAZO_DA_CONSULTA, @orcamento_dos_ajudantes.restante].min
         runner = Specialists::Runner.new(specialist: vinculo, request: args[Specialist::REQUEST_PARAM], delivery: @delivery,
-                                         history: @history, documents: @documents, prazo: prazo)
+                                         history: @history, documents: @documents, prazo: prazo, so_consulta: @so_consulta)
         Specialists::Ajudante.new(vinculo: vinculo, delivery: @delivery).consultar(runner)
       end
 

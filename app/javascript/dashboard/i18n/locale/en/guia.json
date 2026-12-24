@@ -78,6 +78,7 @@
     "LAUNCHER": "Platform Guide",
     "THINKING": "Reading your message…",
     "HIGHLIGHT_HERE": "it's here",
+    "HIGHLIGHT_SOON": "it will show up here",
     "KICK_OFF": "Ask me where anything is. I can also see the numbers in your account. If you ask, I make the change, and it can be undone for 5 days.",
     "GO_TO_SCREEN": "Go to screen",
     "GO_TO_SCREEN_NAMED": "Go to: {rotulo}",

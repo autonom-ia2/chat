@@ -51,7 +51,14 @@ const montar = ({
   const wrapper = mount(ChaveDaIaDaConta, {
     global: {
       plugins: [store],
-      stubs: { OpenAiKeyGuide: { template: '<div data-passos />' } },
+      stubs: {
+        OpenAiKeyGuide: {
+          props: ['guiaAbre', 'vez'],
+          emits: ['abriu'],
+          template:
+            '<div data-passos :data-guia-abre="guiaAbre" :data-vez="vez" @click="$emit(\'abriu\', vez)" />',
+        },
+      },
     },
   });
   return { wrapper, dispatch };
@@ -84,6 +91,47 @@ describe('ChaveDaIaDaConta', () => {
     });
     expect(alerta).toHaveBeenCalledWith(TEXTO.SALVA);
     expect(push).not.toHaveBeenCalled();
+  });
+
+  describe('o "é aqui" dos Primeiros passos (#4087)', () => {
+    const NOME = 'integration-ai-key';
+    const noCampo = w => w.find(`[data-guia="${NOME}"]`).exists();
+    const nosPassos = w => w.find(`[data-guia-abre="${NOME}"]`).exists();
+
+    it('ensina a pôr crédito, depois a criar a chave, e só então mostra onde colar', async () => {
+      const { wrapper } = montar();
+      const passos = wrapper.get('[data-passos]');
+      expect(passos.attributes('data-vez')).toBe('BILLING');
+      expect([nosPassos(wrapper), noCampo(wrapper)]).toEqual([true, false]);
+
+      await passos.trigger('click');
+      expect(passos.attributes('data-vez')).toBe('CREATE_KEY');
+      expect([nosPassos(wrapper), noCampo(wrapper)]).toEqual([true, false]);
+
+      await passos.trigger('click');
+      expect([nosPassos(wrapper), noCampo(wrapper)]).toEqual([false, true]);
+    });
+
+    it('quem já tem crédito abre direto as chaves, e o campo é o próximo', async () => {
+      const { wrapper } = montar();
+      wrapper.getComponent('[data-passos]').vm.$emit('abriu', 'CREATE_KEY');
+      await flushPromises();
+      expect(noCampo(wrapper)).toBe(true);
+    });
+
+    it('"Já tenho a chave" vai direto ao campo', async () => {
+      const { wrapper } = montar();
+      await wrapper.get('[data-ja-tenho-a-chave]').trigger('click');
+      expect([nosPassos(wrapper), noCampo(wrapper)]).toEqual([false, true]);
+    });
+
+    it('com a chave salva, mostra o campo de troca', () => {
+      const { wrapper } = montar({
+        hooks: [{ id: 5, settings: { enabled: true } }],
+        enabled: true,
+      });
+      expect(noCampo(wrapper)).toBe(true);
+    });
   });
 
   it('veio da ligação: diz de onde, salva e volta para a conversa', async () => {

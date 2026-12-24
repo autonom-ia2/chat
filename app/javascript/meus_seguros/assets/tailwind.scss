@@ -1,0 +1,29 @@
+// scss-lint:disable SpaceAfterPropertyColon
+// Folha própria e pequena: só as classes que esta página usa (tailwind.meus-seguros.config.js), sem fonte baixada.
+@config '../../../../tailwind.meus-seguros.config.js';
+@import 'tailwindcss/base';
+@import 'tailwindcss/components';
+@import 'tailwindcss/utilities';
+@import '../../public_booking_v2/assets/booking-theme';
+
+:root {
+  @include booking-light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    @include booking-dark;
+  }
+}
+
+html {
+  background-color: rgb(var(--bk-page));
+}
+
+html,
+body {
+  font-family: -apple-system, system-ui, BlinkMacSystemFont, 'Segoe UI', Roboto,
+    'Helvetica Neue', Arial, sans-serif;
+  -moz-osx-font-smoothing: grayscale;
+  -webkit-font-smoothing: antialiased;
+}

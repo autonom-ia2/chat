@@ -81,12 +81,6 @@ class Autonomia::Guide::Turno < ApplicationRecord
       Rails.logger.warn("[autonomia][guide][turno] concluir pedido=#{pedido_id} #{e.class}")
     end
 
-    # A pessoa disse "Não" no cartão. Só vale enquanto ninguém confirmou: o "Sim" que já começou não vira recusa.
-    def recusar(account, user, pedido_id)
-      de(account, user).where(pedido_id: pedido_id, acao_estado: nil).where.not(acao: nil)
-                       .update_all(acao_estado: ACAO_CANCELADA, updated_at: Time.current) # rubocop:disable Rails/SkipsModelValidations
-    end
-
     # A mensagem junta que vai ser respondida por conta própria: virou a pergunta seguinte (`ChatJob#encerrar`).
     def reabrir(pedido_id)
       find_by(pedido_id: pedido_id)&.update!(status: PENDENTE, diagnostico: {})

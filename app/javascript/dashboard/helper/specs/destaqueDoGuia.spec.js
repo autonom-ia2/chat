@@ -28,6 +28,13 @@ fs.readdirSync(PAINEL, { recursive: true })
     MARCAS.flatMap(marca => texto.split(marca).slice(1)).forEach(resto =>
       marcados.add(resto.split('"')[0])
     );
+    // Marca que depende da tela: os nomes entre aspas simples da expressão.
+    texto
+      .split(' :data-guia="')
+      .slice(1)
+      .flatMap(resto => resto.split('"')[0].split("'"))
+      .filter((_, indice) => indice % 2)
+      .forEach(nome => marcados.add(nome));
   });
 
 describe('destaques do Guia ("é aqui")', () => {

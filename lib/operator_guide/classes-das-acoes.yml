@@ -357,10 +357,6 @@ confirma:
       - POST email_campaigns/reputation/provider_release
 
   - motivo: >-
-      O histórico de cliques do link sai em cascata pelo banco e não volta com o desfazer (#4085).
-    acoes:
-      - DELETE ctwa_tracked_links/:id
-  - motivo: >-
       Os convites já criados na página de agendamento saem em cascata pelo banco e não voltam com o desfazer
       (#4085).
     acoes:
@@ -418,6 +414,7 @@ depende:
       Apaga ou troca o que já tem conteúdo dentro, que o desfazer não traz (PerdeOQueHavia).
     acoes:
       - DELETE crm/stages/:id
+      - DELETE ctwa_tracked_links/:id
       - DELETE campaigns/:id
       - DELETE email_campaigns/campaigns/:id
       - POST email_campaigns/campaigns/:id/cancel
