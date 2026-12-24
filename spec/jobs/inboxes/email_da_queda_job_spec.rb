@@ -11,7 +11,11 @@ RSpec.describe Inboxes::EmailDaQuedaJob do
   let(:canal) { create(:channel_instagram, account: conta) }
   let(:caiu_em) { 10.minutes.ago.to_i }
 
-  before { Redis::Alfred.set(canal.send(:reauthorization_required_key), true) }
+  before do
+    Redis::Alfred.set(canal.send(:reauthorization_required_key), true)
+    # Sem SMTP_ADDRESS na subida, o initializer do mailer troca `:test` por sendmail.
+    allow(AdministratorNotifications::ChannelNotificationsMailer).to receive(:delivery_method).and_return(:test)
+  end
 
   after { canal.reauthorized! }
 
@@ -26,7 +30,8 @@ RSpec.describe Inboxes::EmailDaQuedaJob do
     ActionMailer::Base.deliveries.clear
     perform_enqueued_jobs(only: ActionMailer::MailDeliveryJob) { described_class.perform_now(canal, 'instagram_disconnect', quando) }
     entregues = ActionMailer::Base.deliveries
-    expect(entregues.map(&:subject)).to all(eq('Your Instagram connection has expired'))
+    expect(entregues).to all(have_attributes(subject: 'Your Instagram connection has expired',
+                                             decoded: a_string_including("/settings/inboxes/#{canal.inbox.id}")))
     entregues.flat_map(&:to)
   end
 
