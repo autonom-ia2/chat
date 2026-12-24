@@ -102,6 +102,8 @@ en:
         resolve: 'The account AI is disconnected, and I cannot answer without it. Tap the button below, connect the AI and ask me once more.'
         avisar: 'The account AI is disconnected, and I cannot answer without it. Ask an administrator to connect it, then ask me once more.'
       already_done: 'This was already done. I will not do it again.'
+      not_done_yet: 'It was not done. Tap "Yes, go ahead" to try again.'
+      not_sure: 'I could not confirm whether this was done. Take a look before asking again.'
       in_progress: 'This is already being done. Wait a moment.'
       file:
         required: 'Choose a file to attach.'

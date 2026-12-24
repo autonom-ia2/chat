@@ -102,6 +102,8 @@ pt_BR:
         resolve: 'A IA da conta está desconectada, e sem ela eu não consigo responder. Toque no botão abaixo, conecte a IA e me faça a pergunta outra vez.'
         avisar: 'A IA da conta está desconectada, e sem ela eu não consigo responder. Peça ao administrador para conectar a IA e, depois, me faça a pergunta outra vez.'
       already_done: 'Isto já foi feito. Não vou fazer de novo.'
+      not_done_yet: 'Não foi feito. Toque em "Sim, pode fazer" para tentar outra vez.'
+      not_sure: 'Não deu para confirmar se isto foi feito. Dê uma olhada antes de pedir de novo.'
       in_progress: 'Isto já está sendo feito. Espere um instante.'
       file:
         required: 'Escolha um arquivo para anexar.'
