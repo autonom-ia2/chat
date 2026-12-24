@@ -1,8 +1,10 @@
-# Um pedaço de JSON Schema numa linha só, para o modelo montar o corpo (#4082): `{valor*: inteiro, unidade*: "minutos"|"horas"}`.
+# Um pedaço de JSON Schema numa linha só, para o modelo montar o corpo (#4082): `{valor*: inteiro, unidade*: minutos|horas}`.
 # O `*` marca o obrigatório; a referência sai pelo nome, e `citadas` diz quais nomes apareceram.
 class Autonomia::Guide::Formatos::FormaCurta
   TIPOS = { 'string' => 'string', 'integer' => 'inteiro', 'number' => 'número', 'boolean' => 'bool', 'null' => 'null',
             'object' => '{...}', 'array' => '[...]' }.freeze
+
+  MAX_FAIXA = 365
 
   attr_reader :citadas
 
@@ -29,16 +31,20 @@ class Autonomia::Guide::Formatos::FormaCurta
   private
 
   def fechada(regra)
-    valores = regra.key?('const') ? [regra['const']] : regra['enum']
-    valores&.map(&:to_json)&.join('|')
+    regra.key?('const') ? regra['const'].to_json : regra['enum']&.join('|')
   end
 
   def aberta(regra)
     return "[#{de(regra['items'])}]" if regra['items']
     return objeto(regra) if regra['properties']
 
-    Array(regra['type']).map { |tipo| TIPOS.fetch(tipo) }.join('|')
+    return 'AAAA-MM-DD' if regra['format'] == 'date'
+
+    "#{Array(regra['type']).map { |tipo| TIPOS.fetch(tipo) }.join('|')}#{faixa(regra)}"
   end
+
+  # A faixa pequena diz o que o número é (a hora, o dia do mês); o teto grande só pega erro de digitação.
+  def faixa(regra) = (" #{regra['minimum']}-#{regra['maximum']}" if regra['maximum'].to_i.between?(1, MAX_FAIXA))
 
   # A definição que é um valor solto (um id, um inteiro) ou a lista de outra sai direto; as outras, pelo nome.
   def referencia(nome)

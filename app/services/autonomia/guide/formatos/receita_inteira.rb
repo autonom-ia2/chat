@@ -11,10 +11,14 @@ class Autonomia::Guide::Formatos::ReceitaInteira
   PARTES_RARAS = %w[duas_versoes de_novo leituras].freeze
   CHAVES_RARAS = %w[selecao mudanca grupo_de_compra agenda_de_reserva pagina_id].freeze
   RECURSOS_RAROS = %w[labels custom_attribute_definitions companies inbox_members].freeze
+  ACOES_RARAS = ['POST contacts', 'POST contacts/:contact_id/customer', 'POST crm/cards/:card_id/contact'].freeze
   # As receitas prontas que servem de exemplo: uma com condição, mensagem e espera; outra com o rodízio.
   EXEMPLOS = %w[FORA_DO_HORARIO DIVIDIR_LEADS].freeze
+  # O gatilho mais usado, e o que o nome não conta: ele pega também a mensagem da equipe e a nota.
+  MENSAGEM = 'mensagem.criada'.freeze
   MAX_DESCRICAO = 100
   ALVOS = { 'Conversation' => 'conversa, mensagem ou ligação', 'Crm::Card' => 'card', 'Contact' => 'contato' }.freeze
+  REGISTROS = %w[conversa contato card reuniao].freeze
 
   def initialize(esquema, catalogo)
     @esquema = esquema
@@ -25,8 +29,8 @@ class Autonomia::Guide::Formatos::ReceitaInteira
 
   def texto
     [
-      'A receita inteira ({gatilho*, passos*: [passo]}; * = obrigatório; todo passo tem id e tipo). Monte com o que está ' \
-      'aqui, sem outra consulta; só o que diz "peça" está em campo "receita.<nome>" ou "receita.passos.<tipo>".',
+      'A receita inteira: {gatilho*, passos*: [passo]}. * = obrigatório; todo passo tem id e tipo. Monte com o que está ' \
+      'aqui; só o que diz "peça" vem com campo "receita.<nome>" ou "receita.passos.<tipo>".',
       *gatilho, *passos, *partes, *valores, *acoes, *exemplos
     ].join("\n")
   end
@@ -39,8 +43,12 @@ class Autonomia::Guide::Formatos::ReceitaInteira
     tipos = juntos(regra.dig('properties', 'tipo', 'enum')) { |nome, tipo| exige[tipo] ? "#{nome} (#{exige[tipo].join('*, ')}*)" : nome }
     ["gatilho.tipo, com as chaves que ele exige: #{tipos}.", "gatilho, as outras chaves: #{@forma.objeto(regra, menos: ['tipo', *CHAVES_RARAS])}",
      "Pela frequencia: #{exigencias(regra, 'frequencia').map { |valor, chaves| "#{valor} exige #{chaves.join(', ')}" }.join('; ')}.",
+     "dia_da_semana: #{regra.dig('properties', 'dia_da_semana', 'description')}", "#{MENSAGEM}: #{o_que_pega(regra, MENSAGEM)}.",
      "Chaves raras do gatilho (peça \"receita.gatilho.<chave>\"): #{CHAVES_RARAS.join(', ')}."]
   end
+
+  # O que o gatilho pega, da descrição dos tipos ("mensagem.criada: chegou ou saiu uma mensagem…"): a primeira frase dele.
+  def o_que_pega(regra, tipo) = regra.dig('properties', 'tipo', 'description').split("#{tipo}: ").last.split(';').first
 
   # Os nomes com ponto juntos pelo começo: `conversa.{id, status}`. O bloco escreve cada um, com o fim e o nome inteiro.
   def juntos(nomes)
@@ -90,15 +98,16 @@ class Autonomia::Guide::Formatos::ReceitaInteira
     linhas = @catalogo['valores'].group_by { |valor| onde(valor) }.map do |onde, lista|
       "- #{onde}: #{juntos(lista.pluck('caminho')) { |nome, caminho| campo(nome, por_caminho[caminho]) }}"
     end
-    leem = ALVOS.map { |alvo, nome| "o de #{nome} lê #{@catalogo['alvos'][alvo].join(', ')}" }
+    leem = ALVOS.map { |alvo, nome| "o de #{nome} lê #{(@catalogo['alvos'][alvo] & REGISTROS).join(', ')}" }
     ["Valores ({\"$valor\": \"<caminho>\"}, como \"conversa.status\"). Gatilho: #{leem.join('; ')}.", *linhas]
   end
 
   def onde(valor)
-    return "só no gatilho #{valor['so_no_gatilho']}" if valor['so_no_gatilho']
-    return 'só nos gatilhos do mesmo assunto' if valor['so_nos_gatilhos']
+    return "só nos filtros do gatilho #{valor['so_no_gatilho']}, nunca nos passos" if valor['so_no_gatilho']
+    return "só na condição do esperar_ate#{" do gatilho #{valor['so_nos_gatilhos'].join(', ')}" if valor['so_nos_gatilhos']}" if valor['so_na_espera']
+    return 'em qualquer gatilho que lê o começo' unless valor['so_nos_gatilhos']
 
-    valor['so_na_espera'] ? 'só na condição do esperar_ate' : 'em qualquer gatilho que lê o começo'
+    "só nos gatilhos do mesmo assunto#{', e nos passos, não nos filtros' if valor['so_nos_passos']}"
   end
 
   def campo(nome, valor) = valor['atributos'] ? "#{nome}.<chave>" : com_opcoes(nome, valor)
@@ -116,10 +125,10 @@ class Autonomia::Guide::Formatos::ReceitaInteira
     ['Ações do passo acao, com o corpo (caminho leva cada :parâmetro, como {"id": {"$valor": "card.id"}}; no gatilho de ' \
      'conversa, nada de card.* no caminho nem card.id no corpo):',
      *acoes.reject { |passo| rara?(passo) }.map { |passo| "- #{passo['acao']} #{corpo(passo)}" },
-     "Também há ações de #{RECURSOS_RAROS.join(', ')} (peça formato_da_acao)."]
+     "Também há #{ACOES_RARAS.join(', ')} e ações de #{RECURSOS_RAROS.join(', ')} (peça formato_da_acao)."]
   end
 
-  def rara?(passo) = RECURSOS_RAROS.include?(passo['acao'].split.last.split('/').first)
+  def rara?(passo) = ACOES_RARAS.include?(passo['acao']) || RECURSOS_RAROS.include?(passo['acao'].split.last.split('/').first)
 
   def corpo(passo)
     abertos = passo['campos'].map { |campo| com_opcoes("#{campo['nome']}#{'*' if campo['obrigatorio']}", campo) }

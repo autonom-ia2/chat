@@ -13,6 +13,7 @@ RSpec.describe Autonomia::Guide::Formatos::ReceitaInteira do
     expect(described_class::PARTES_RARAS - esquema['definitions'].keys).to be_empty
     expect(described_class::CHAVES_RARAS - esquema.dig('properties', 'gatilho', 'properties').keys).to be_empty
     expect(described_class::EXEMPLOS - catalogo['receitas'].pluck('chave')).to be_empty
+    expect(described_class::ACOES_RARAS - catalogo['passos'].pluck('acao')).to be_empty
     expect(described_class::ALVOS.keys).to match_array(catalogo['alvos'].keys)
   end
 
@@ -24,9 +25,16 @@ RSpec.describe Autonomia::Guide::Formatos::ReceitaInteira do
   end
 
   it 'diz o que cada gatilho exige e a forma de cada parte citada', :aggregate_failures do
-    expect(texto).to include('parado (etapa_id*, dias*)', '- duracao: {valor*: inteiro, unidade*: "minutos"|"horas"|"dias"}')
+    expect(texto).to include('parado (etapa_id*, dias*)', '- duracao: {valor*: inteiro, unidade*: minutos|horas|dias}')
     expect(texto).to include('- acao {acao*: string, descricao*: string, caminho: {...}, corpo: {...}}')
+    expect(texto).to include('dia_da_semana: inteiro 0-6', '0 = domingo', 'mensagem.criada: chegou ou saiu uma mensagem', 'data: AAAA-MM-DD')
     expect(texto).to include('semanal exige dia_da_semana; mensal exige dia_do_mes; uma_vez exige data')
-    expect(texto).to include('status (open|resolved|pending|snoozed)', 'notes {content*}', 'o de contato lê contato, envio, gatilho')
+    expect(texto).to include('status (open|resolved|pending|snoozed)', 'notes {content*}', 'o de contato lê contato.')
+  end
+
+  it 'diz onde cada valor vale, como a Receita confere', :aggregate_failures do
+    expect(texto).to include('- só nos filtros do gatilho mensagem.criada, nunca nos passos: mensagem.{tipo')
+    expect(texto).to include('- só na condição do esperar_ate do gatilho card.entrou_na_etapa: card.{entrou_de_novo (bool)}')
+    expect(texto).to include('- só nos gatilhos do mesmo assunto, e nos passos, não nos filtros: falhou.{texto}')
   end
 end
