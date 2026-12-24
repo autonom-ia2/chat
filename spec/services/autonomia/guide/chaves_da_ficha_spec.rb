@@ -34,6 +34,14 @@ RSpec.describe 'O Guia grava onde a ficha lê' do
       end
     end
 
+    it 'vai para a linha dele mesmo quando a conta tem um campo de nome parecido', :aggregate_failures do
+      campo('c.p.f', 'C.P.F. antigo')
+      pedro.update!(custom_attributes: { 'c.p.f' => 'conferir' })
+      altera({ custom_attributes: { 'Cpf' => '123.456.789-09' } })
+
+      expect(pedro.reload.custom_attributes).to eq('c.p.f' => 'conferir', 'cpf' => '12345678909')
+    end
+
     it 'o que não é número de documento fica como a pessoa escreveu' do
       altera({ custom_attributes: { cpf: 'não informou' } })
 
@@ -87,6 +95,14 @@ RSpec.describe 'O Guia grava onde a ficha lê' do
 
       expect(resultado.ok).to be(true)
       expect(resultado.aviso).to include('Nenhuma tela mostra additional_attributes.profissao')
+    end
+
+    it 'o retorno automático desligado vale, e o modelo não ouve que nenhuma tela mostra', :aggregate_failures do
+      resultado = altera({ additional_attributes: { crm_ai_followup_disabled: true } })
+
+      expect(pedro.reload.additional_attributes['crm_ai_followup_disabled']).to be(true)
+      expect(resultado.aviso).to include('está gravado: additional_attributes.crm_ai_followup_disabled')
+      expect(resultado.aviso).not_to include('Nenhuma tela')
     end
 
     it 'não comenta nada quando a ação não mexe nesses campos' do

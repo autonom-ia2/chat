@@ -26,6 +26,8 @@ class Autonomia::Guide::Formatos::ChavesDaFicha
     },
     'Company' => { DA_PLATAFORMA => { CNPJ => ['CNPJ', 'só os 14 caracteres'], 'city' => ['Cidade', nil] } }
   }.freeze
+  # Sem linha na ficha, mas a plataforma lê: o botão do retorno automático, no cartão do CRM.
+  DA_PLATAFORMA_SEM_LINHA = [::Crm::Ai::Config::CONTACT_FOLLOWUP_DISABLED_KEY].freeze
   TIPOS = { 'number' => 'número', 'currency' => 'número', 'percent' => 'número', 'link' => 'link', 'date' => 'data AAAA-MM-DD',
             'checkbox' => 'true/false', 'pessoa' => 'id do usuário', 'contato' => 'id do contato' }.freeze
   MAX_CAMPOS = 40
@@ -65,7 +67,7 @@ class Autonomia::Guide::Formatos::ChavesDaFicha
 
   # A chave que nenhuma tela mostra. Em `custom_attributes`, a que não tem campo aparece na ficha com o próprio nome.
   def fora_da_tela?(onde, chave)
-    onde == DA_PLATAFORMA && FIXAS.key?(@modelo) && !fixas(onde).key?(chave)
+    onde == DA_PLATAFORMA && FIXAS.key?(@modelo) && !fixas(onde).key?(chave) && DA_PLATAFORMA_SEM_LINHA.exclude?(chave)
   end
 
   private
@@ -127,10 +129,11 @@ class Autonomia::Guide::Formatos::ChavesDaFicha
     [onde, certa] if certa
   end
 
-  # As chaves que a tela lê ali, procuradas pela própria chave e pelo nome que a pessoa vê.
+  # As chaves que a tela lê ali, procuradas pela própria chave e pelo nome que a pessoa vê. As fixas por último: com o
+  # mesmo nome de um campo da conta ("c.p.f"), vale a linha própria da ficha.
   def pares(onde)
-    daqui = fixas(onde).map { |certa, (nome, _como)| [certa, nome] }
-    daqui += na_tela.map { |campo| [campo.attribute_key, campo.attribute_display_name] } if onde == DA_CONTA
+    daqui = onde == DA_CONTA ? na_tela.map { |campo| [campo.attribute_key, campo.attribute_display_name] } : []
+    daqui += fixas(onde).map { |certa, (nome, _como)| [certa, nome] }
     [daqui.map { |certa, _nome| [certa] }, daqui]
   end
 
