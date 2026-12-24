@@ -209,9 +209,9 @@ class Autonomia::Agents::Tools::Native::SegurosDoCliente < Autonomia::Agents::To
 
   def perguntou_da_cobertura? = params['cobertura'] == true
 
-  # A apólice está sendo lida: o agente volta sozinho com a resposta. Se já foi lida, este turno responde, e a volta não repete.
+  # A apólice já foi lida: este turno responde, e a volta não repete. A que ainda está sendo lida tem a volta agendada na consulta
+  # (Voz::SeguroNaLigacao.consultar).
   def volta_da_cobertura(seguros)
-    return voltar_com(seguros.lendo) if seguros.lendo
     return if seguros.lida.nil?
 
     evento = ::Autonomia::Agents::Tools::EventoDaCobertura.do_pedido(seguros.lida)
@@ -227,7 +227,7 @@ class Autonomia::Agents::Tools::Native::SegurosDoCliente < Autonomia::Agents::To
     pedido = { 'agente' => agent.id, 'apolice' => apolice.id, 'pedida_em' => apolice.coberturas_pedidas_em.to_i,
                'mensagem' => delivery.origin_message_id || delivery.janela.max || conversa.messages.maximum(:id) }
     job.set(wait: job::ESPERA).perform_later(conversa.id, pedido)
-    ::Autonomia::Agents::Tools::EventoDaCobertura.do_pedido(apolice).prometida!(conversa, delivery: delivery)
+    ::Autonomia::Agents::Tools::EventoDaCobertura.do_pedido(apolice).prometida!(conversa, ligacao: delivery.ligacao)
   end
 
   def sem_os_seguros(situacao) = resposta(situacao, **assistencia)

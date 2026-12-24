@@ -46,9 +46,7 @@ module Waha::Ligacoes::Ia::EsperaDaFerramenta::NoFim
 
   # A resposta já sai sozinha por escrito, e o turno de depois a mandaria outra vez (#4147).
   def vai_por_escrito?(pendente)
-    !pendente.thread.alive? && pendente.thread.value.last == Autonomia::Agents::Voz::Ferramentas::VAI_POR_ESCRITO
-  rescue StandardError
-    false
+    pendente.thread.thread_variable_get(Autonomia::Agents::Voz::SeguroNaLigacao::VAI_POR_ESCRITO)
   end
 
   # O registro da ligação é texto aberto: a ferramenta que devolve dado de uma pessoa (`cifrar_saida`) guarda a saída cifrada, e o

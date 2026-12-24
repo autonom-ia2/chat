@@ -357,10 +357,14 @@ describe Waha::Ligacoes::Ia::EsperaDaFerramenta do
 
     # #4147: a cobertura do seguro volta sozinha (CoberturaLidaJob); como resultado tardio, a pessoa a receberia duas vezes.
     it 'a resposta que já ficou agendada por escrito não vai também como resultado tardio' do
-      pendente('c1', 'seguros_do_cliente', Thread.new { ['{}', Autonomia::Agents::Voz::Ferramentas::VAI_POR_ESCRITO] }.tap(&:join))
+      stub_const("#{described_class}::ESPERA_NO_FIM", 0.05)
+      rodando = Thread.new { sleep }
+      rodando.thread_variable_set(Autonomia::Agents::Voz::SeguroNaLigacao::VAI_POR_ESCRITO, true)
+      pendente('c1', 'seguros_do_cliente', rodando)
       pendente('c2', 'consultar_pedido', pronta('{"status":"enviado"}'))
 
       host.send(:depois_das_ferramentas) { ligacao.depois }
+      rodando.kill
 
       expect(ligacao).to have_received(:guardar_tardios)
         .with([{ 'ferramenta' => 'consultar_pedido', 'estado' => 'saiu', 'saida' => '{"status":"enviado"}' }])

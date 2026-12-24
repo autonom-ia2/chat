@@ -65,16 +65,6 @@ class Autonomia::Agents::Tools::Delivery
     @ouvido = ouvido
   end
 
-  # A ferramenta que roda nesta thread já agendou a resposta por escrito (EventoDaCobertura#prometida!, #4147). Na ligação, cada
-  # ferramenta roda na thread dela, às vezes duas ao mesmo tempo. A leitura gasta a marca.
-  def volta_agendada! = Thread.current[:autonomia_volta_agendada] = object_id
-
-  def volta_agendada?
-    marca = Thread.current[:autonomia_volta_agendada]
-    Thread.current[:autonomia_volta_agendada] = nil
-    marca == object_id
-  end
-
   def na_ligacao?
     @na_ligacao == true
   end

@@ -22,9 +22,9 @@ RSpec.describe Autonomia::Agents::Voz::SeguroNaLigacao, :aggregate_failures do
                           contact_inbox: create(:contact_inbox, contact: contato, inbox: inbox, **vinculo))
   end
 
-  def consultar(acao: nil, **params)
-    saida, veio = ferramentas.executar(consulta::SLUG, params.to_json, call_id: SecureRandom.hex(4))
-    expect(veio).to eq(acao)
+  def consultar(**params)
+    saida, acao = ferramentas.executar(consulta::SLUG, params.to_json, call_id: SecureRandom.hex(4))
+    expect(acao).to be_nil
     JSON.parse(saida)
   end
 
@@ -114,7 +114,7 @@ RSpec.describe Autonomia::Agents::Voz::SeguroNaLigacao, :aggregate_failures do
       end
 
       resposta = nil
-      expect { resposta = consultar(cobertura: true, acao: :vai_por_escrito) }.to have_enqueued_job(volta).once
+      expect { resposta = consultar(cobertura: true) }.to have_enqueued_job(volta).once
       expect { consultar(cobertura: true) }.not_to have_enqueued_job(volta)
       expect(resposta['situacao']).to eq('seguros')
       expect(resposta['seguros'].sole['coberturas']).to eq(['Vidros'])
@@ -145,10 +145,29 @@ RSpec.describe Autonomia::Agents::Voz::SeguroNaLigacao, :aggregate_failures do
       stub_const("#{described_class}::ESPERA", 0.seconds)
 
       resposta = nil
-      expect { resposta = consultar(cobertura: true, acao: :vai_por_escrito) }
-        .to have_enqueued_job(volta).with(conversa.id, include('agente' => agent.id, 'apolice' => apolice.id))
+      expect { resposta = consultar(cobertura: true) }
+        .to have_enqueued_job(volta).with(conversa.id, include('agente' => agent.id, 'apolice' => apolice.id)).once
       expect(resposta).to include('situacao' => 'lendo', 'orientacao' => described_class::ORIENTACOES[:lendo])
       expect(call.reload.meta[described_class::A_CAMINHO]).to be(true)
+    end
+
+    # O fim da ligação espera menos que ela: sem a marca antes, a pessoa ouviria da equipe e depois receberia a resposta.
+    it 'quem desliga durante a espera já tem a volta agendada, e o fim da ligação sabe disso com a ferramenta ainda rodando' do
+      marca = described_class::VAI_POR_ESCRITO
+      na_espera = nil
+      allow(volta).to receive(:set).and_call_original
+      allow(described_class).to receive(:sleep) do
+        expect(volta).to have_received(:set).once
+        na_espera = Thread.current.thread_variable_get(marca)
+        apolice.reload.update!(coberturas: { 'linhas' => [] })
+      end
+      Thread.current.thread_variable_set(marca, nil)
+
+      consultar(cobertura: true)
+      expect(na_espera).to be(true)
+      expect(volta).to have_received(:set).once
+    ensure
+      Thread.current.thread_variable_set(described_class::VAI_POR_ESCRITO, nil)
     end
 
     it 'a leitura que desistiu não deixa ninguém esperando na linha' do

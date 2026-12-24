@@ -20,9 +20,6 @@ class Autonomia::Agents::Voz::Ferramentas
   CONSULTAS = 'consultas_da_base'.freeze
   CONSULTAS_MAX = 20
   PERGUNTA_MAX = 200
-  # A ação da ferramenta que já deixou a resposta agendada por escrito (Delivery#volta_agendada!, #4147): se a ligação acabar antes de
-  # ela chegar à agente, não é resultado tardio (EsperaDaFerramenta::NoFim).
-  VAI_POR_ESCRITO = :vai_por_escrito
 
   DA_VOZ = [
     { type: 'function', name: BASE,
@@ -92,8 +89,7 @@ class Autonomia::Agents::Voz::Ferramentas
     when ESCREVER then [@trava.synchronize { mandar_por_escrito(argumentos, call_id) }, nil]
     when CHAMAR then [chamar_alguem(argumentos), nil]
     when BASE then [consultar_base(argumentos), nil]
-    else [@cartoes.depois_da_ferramenta(delivery, agent_inbox&.agent_bot_id) { do_dono_executar(nome, argumentos, call_id) },
-          (VAI_POR_ESCRITO if delivery.volta_agendada?)]
+    else [@cartoes.depois_da_ferramenta(delivery, agent_inbox&.agent_bot_id) { do_dono_executar(nome, argumentos, call_id) }, nil]
     end
   end
 
