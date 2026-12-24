@@ -14,9 +14,10 @@
 # renovação, desfecho, apólice anterior nem apólice nova; não foi corrigido à mão; e a origem continua `pdf`. O PDF dele
 # é o do lote (trocar o PDF deixaria outro passo) e sai junto.
 # VOLTA ao que era o seguro que já existia e que o lote completou, se nenhum passo de outra origem veio depois do do
-# lote, ele não está cancelado, não tem nada do que não deixa passo (card, desfecho, apólice nova, outra leitura) e cada
+# lote, ele não está cancelado, não tem nada do que não deixa passo (card, desfecho, apólice nova, outra leitura depois) e cada
 # campo mudado ainda tem o valor que o lote pôs. Voltam todos os campos e a origem, ou nada. O PDF que o lote pôs nele
-# sai.
+# sai. O dono do seguro (Carteira::DonoDoSeguro) volta a ser o de antes (guardado no item ao trazer) se ainda é o que o lote
+# pôs; trocado depois, fica. O seguro em que o lote só mudou o dono não tem passo na história, e volta também.
 # FICA todo o resto. Tudo é lido só dentro da conta da leitura. Nada daqui vai para o log.
 class Carteira::Trazer::Pdfs::SegurosDoLote
   DA_LISTA = Carteira::Trazer::SegurosDaLista
@@ -25,8 +26,14 @@ class Carteira::Trazer::Pdfs::SegurosDoLote
   BLOCO = DA_LISTA::BLOCO
   SO_PASSOS_DO_LOTE = 'NOT EXISTS (SELECT 1 FROM carteira_apolice_eventos passo WHERE passo.apolice_id = carteira_apolices.id ' \
                       "AND (passo.valores ->> 'leitura') IS DISTINCT FROM ?)".freeze
-  SEM_OUTRA_LEITURA = 'NOT EXISTS (SELECT 1 FROM carteira_leitura_itens item WHERE item.apolice_id = carteira_apolices.id ' \
-                      'AND item.leitura_id <> ?)'.freeze
+  # O registro `igual` do conector não conta: ele só disse de quem é o seguro.
+  OUTRA_LEITURA = "SELECT 1 FROM carteira_leitura_itens item WHERE item.apolice_id = carteira_apolices.id AND item.estado <> 'igual' " \
+                  'AND item.leitura_id <> ?'.freeze
+  SEM_OUTRA_LEITURA = "NOT EXISTS (#{OUTRA_LEITURA})".freeze
+  # A que foi trazida antes deste lote não atrapalha: o seguro volta ao que ela deixou.
+  ANTES_DO_LOTE = 'SELECT antes.id FROM carteira_leituras antes WHERE antes.account_id = ? AND antes.confirmada_em < ?'.freeze
+  SEM_LEITURA_DEPOIS = "NOT EXISTS (#{OUTRA_LEITURA} AND item.leitura_id NOT IN (#{ANTES_DO_LOTE}))".freeze
+  MUDOU_O_DONO = "carteira_leitura_itens.campos -> '#{Carteira::ItemLido::DONO_DE_ANTES}' ->> 'mudou' = 'true'".freeze
 
   # A busca no conector (E7, #2900) é desfeita pela mesma regra: a origem dos seguros e o passo do "chegou de novo" são
   # os da origem da leitura (`conector` e `chegou_de_novo`, com a leitura em `valores`).
@@ -63,6 +70,7 @@ class Carteira::Trazer::Pdfs::SegurosDoLote
     return unless colunas
 
     tirar_pdf = do_lote.any? { |passo| passo.tipo == Carteira::Pdf::ANEXADO }
+    colunas = colunas.merge(dono_de_antes(apolice, tirar_pdf))
     { colunas: colunas, tirar_pdf: tirar_pdf } if colunas.any? || tirar_pdf
   end
 
@@ -81,6 +89,13 @@ class Carteira::Trazer::Pdfs::SegurosDoLote
     { saem: saem, voltam: voltam, ficam: (criados.count - saem) + (completados.count - voltam) }
   end
 
+  # O seguro voltou: o lote já não tem o que devolver nele.
+  def esquecer_o_dono_de_antes(apolice)
+    trazidos.where(apolice_id: apolice.id).find_each do |item|
+      item.update!(campos: item.campos.to_h.except(Carteira::ItemLido::DONO_DE_ANTES))
+    end
+  end
+
   # Quantos seguros ainda trazem o lote: os que ele criou e continuam, e os que ele completou e não voltaram (os que
   # voltaram perdem os passos do lote). Depois do Desfazer, são os que ficaram.
   def ainda_do_lote
@@ -96,22 +111,51 @@ class Carteira::Trazer::Pdfs::SegurosDoLote
   def completados
     tocados = Carteira::ApoliceEvento.where(tipo: [@de_novo, Carteira::Pdf::ANEXADO])
                                      .where("carteira_apolice_eventos.valores ->> 'leitura' = ?", @marca).select(:apolice_id)
-    Carteira::Apolice.where(account_id: @conta_id, id: tocados).where('carteira_apolices.leitura_id IS DISTINCT FROM ?', @leitura.id)
+    da_conta = Carteira::Apolice.where(account_id: @conta_id)
+    da_conta.where(id: tocados).or(da_conta.where(id: trazidos.where(MUDOU_O_DONO).select(:apolice_id)))
+            .where('carteira_apolices.leitura_id IS DISTINCT FROM ?', @leitura.id)
+  end
+
+  def trazidos = @leitura.itens.where(estado: %w[trazido igual])
+
+  # { dono_documento: } quando ele muda. Do último item gravado para o primeiro: dois podem ser do mesmo seguro. Sem item, o lote só
+  # trouxe o PDF (o registro do conector que veio igual), e só sai o dono lido nele.
+  def dono_de_antes(apolice, tirar_pdf)
+    itens = trazidos.where(apolice_id: apolice.id).order(:posicao).map { |item| Carteira::ItemLido.new(item) }
+    antes = itens.sort_by.with_index { |lido, posicao| [lido.dono_guardado_em, posicao] }.reverse.reduce(apolice.dono_documento) do |dono, lido|
+      lido.dono_antes_de_trazer(dono, numero: apolice.numero_chave, tirou_o_pdf: tirar_pdf)
+    end
+    antes = dono_antes_do_pdf(apolice) if itens.empty? && tirar_pdf
+    antes == apolice.dono_documento ? {} : { dono_documento: antes }
+  end
+
+  # No passo de antes de se guardar o dono, não se sabe qual era: nil.
+  def dono_antes_do_pdf(apolice)
+    passo = passos_do_lote_em(apolice).where(tipo: Carteira::Pdf::ANEXADO).order(:id).last
+    marca = passo.valores[Carteira::Pdf::Desfazer::CHAVE]
+    return if marca.nil?
+
+    lido = Carteira::DonoDoSeguro.abrir(marca[Carteira::Pdf::Desfazer::DONO_DEPOIS])
+    lido == apolice.dono_documento ? Carteira::DonoDoSeguro.abrir(marca['dono']) : apolice.dono_documento
   end
 
   def sem_cuidado_depois(apolices)
-    apolices.where(**DEPOIS_DO_LOTE.index_with { nil }).where(DA_LISTA::SEM_APOLICE_NOVA).where(SEM_OUTRA_LEITURA, @leitura.id)
+    quando = [@conta_id, @leitura.confirmada_em]
+    apolices.where(**(DEPOIS_DO_LOTE - [:leitura_id]).index_with { nil }).where(DA_LISTA::SEM_APOLICE_NOVA)
+            .where("carteira_apolices.leitura_id IS NULL OR carteira_apolices.leitura_id IN (#{ANTES_DO_LOTE})", *quando)
+            .where(SEM_LEITURA_DEPOIS, @leitura.id, *quando)
   end
 
   def do_lote?(passo)
     passo.valores.to_h['leitura'].to_s == @marca
   end
 
-  # Os passos do lote na história da apólice, se nenhum passo de outra origem veio depois deles; senão, nil.
+  # Os passos do lote na história da apólice, se nenhum passo de outra origem veio depois deles; senão, nil. Vazio quando o lote só
+  # mudou o dono.
   def passos_do_lote_por_ultimo(apolice)
     do_lote, de_fora = apolice.eventos.order(:id).partition { |passo| do_lote?(passo) }
     ultimo = do_lote.map(&:id).max
-    do_lote if ultimo && de_fora.none? { |passo| passo.id > ultimo }
+    do_lote if ultimo.nil? || de_fora.none? { |passo| passo.id > ultimo }
   end
 
   # Da mudança mais nova para a mais velha: cada campo tem de estar com o valor que o lote pôs; aí volta ao de antes. A

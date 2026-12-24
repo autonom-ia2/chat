@@ -245,6 +245,49 @@ RSpec.describe Carteira::Conector::Gravar, :aggregate_failures do
     expect(Carteira::SoPeloEmail.dos(Carteira::Apolice.where(account_id: account.id))).to contain_exactly(novo)
   end
 
+  # #4148
+  it 'o seguro do mesmo CPF guardado por PDF, sem o CPF na ficha, também leva à mesma ficha, sem dúvida' do
+    pessoa = create(:contact, account: account, name: 'Pessoa Exemplo Cinco')
+    criar_apolice(pessoa, numero: 'EX-DO-PDF', origem: 'pdf', dono_documento: '10020030088')
+    outro = registro(ref: 'ref-outro', inicio: agora.to_date - 10, numero: '2002')
+
+    expect { gravar_a_busca(busca_com(outro)) }.not_to change(Contact, :count)
+
+    novo = Carteira::Apolice.find_by!(account_id: account.id, origem_ref: 'ref-outro')
+    expect(novo.contact).to eq(pessoa)
+    expect(Carteira::SoPeloEmail.dos(Carteira::Apolice.where(id: novo.id))).to be_empty
+  end
+
+  it 'a busca que só troca o CPF do seguro guarda o de antes, e o Desfazer o devolve' do
+    um = registro(ref: 'ref-um', inicio: agora.to_date - 10)
+    gravar_a_busca(busca_com(um))
+    seguro = Carteira::Apolice.find_by!(account_id: account.id, origem_ref: 'ref-um')
+    travel(1.day)
+    outra_busca = busca_com(um.merge('segurado' => um['segurado'].merge('documento' => '40050060007')))
+    gravar_a_busca(outra_busca)
+
+    expect(seguro.reload.dono_documento).to eq('40050060007')
+    volta = Carteira::Trazer::Pdfs::SegurosDoLote.new(outra_busca.reload).volta(seguro)
+    expect(volta).to eq(colunas: { dono_documento: '10020030088' }, tirar_pdf: false)
+  end
+
+  it 'a busca que diz pela primeira vez de quem é o seguro também se desfaz, e não segura o Desfazer de quem o criou' do
+    um = registro(ref: 'ref-um', inicio: agora.to_date - 10)
+    primeira = busca_com(um)
+    gravar_a_busca(primeira)
+    seguro = Carteira::Apolice.find_by!(account_id: account.id, origem_ref: 'ref-um')
+    seguro.update!(dono_documento: nil)
+    travel(1.day)
+    outra_busca = busca_com(um)
+    gravar_a_busca(outra_busca)
+
+    expect(seguro.reload.dono_documento).to eq('10020030088')
+    expect(outra_busca.reload.totais).to include('iguais' => 1)
+    lote = Carteira::Trazer::Pdfs::SegurosDoLote
+    expect(lote.new(outra_busca).volta(seguro)).to eq(colunas: { dono_documento: nil }, tirar_pdf: false)
+    expect(lote.new(primeira.reload).sai?(seguro)).to be(true)
+  end
+
   it 'a renovação do confirmado, com outra referência e outro número, segue a marca dele' do
     pessoa = create(:contact, account: account, phone_number: '+5511900000066')
     lote = create(:carteira_leitura, account: account)
@@ -264,6 +307,19 @@ RSpec.describe Carteira::Conector::Gravar, :aggregate_failures do
     expect(Carteira::SoPeloEmail.dos(da_conta)).to be_empty
     Carteira::SoPeloEmail.desfazer(lote)
     expect(Carteira::SoPeloEmail.dos(da_conta)).to contain_exactly(velho, nova)
+  end
+
+  # #4148
+  it 'a renovação do seguro que o cliente já vê, numa ficha com apelido, também aparece para ele' do
+    pessoa = create(:contact, account: account, name: 'Cinquinho', phone_number: '+5511900000066')
+    comecou = agora.to_date - 300
+    velho = criar_apolice(pessoa, seguradora: 'Seguradora Azul (exemplo)', numero: '2001', origem: 'pdf', dono_documento: '10020030088',
+                                  inicio_vigencia: comecou, fim_vigencia: comecou + 1.year)
+    gravar_a_busca(busca_com(registro(ref: 'ref-nova', inicio: comecou + 1.year, numero: '3003')))
+
+    nova = Carteira::Apolice.find_by!(account_id: account.id, origem_ref: 'ref-nova')
+    expect(nova).to have_attributes(contact_id: pessoa.id, apolice_anterior_id: velho.id)
+    expect(Carteira::SoPeloEmail.dos(Carteira::Apolice.where(account_id: account.id))).to be_empty
   end
 
   it 'e também quando só se liga ao confirmado no fim da busca' do

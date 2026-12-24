@@ -258,6 +258,8 @@ export const carteiraFonteReal = () => ({
   guardarPdf: (id, arquivo) =>
     umSeguro(() => SegurosAPI.guardarPdf(id, arquivo)),
   tirarPdf: id => umSeguro(() => SegurosAPI.tirarPdf(id)),
+  desfazerPdf: (id, guardado) =>
+    umSeguro(() => SegurosAPI.desfazerPdf(id, guardado)),
   // #2899 (E6.2) — ler o PDF antes de guardar: `{ leituraId, outraApolice,
   // ficaParaConferir, mudancas }`, e guardar com os campos escolhidos (devolve o
   // seguro).

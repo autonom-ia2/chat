@@ -399,6 +399,56 @@ RSpec.describe 'Carteira de seguros: escritas', type: :request do
       expect(seguro.eventos.order(:id).last).to have_attributes(user_id: agente.id, quando: agora)
     end
 
+    # #4148
+    describe 'desfazer o primeiro PDF' do
+      def desfazer(guardado, quem: admin)
+        delete "#{base}/seguros/#{seguro.id}/pdf", params: { desfazer: guardado }, headers: cabecalhos(quem), as: :json
+      end
+
+      def guardar_e_ler(**)
+        guardar_pdf(pdf_de_exemplo, **)
+        response.parsed_body['pdfGuardado']
+      end
+
+      before { seguro.update!(dono_documento: '12345678909') }
+
+      it 'tira o PDF e devolve o dono, e a história não conta de quem era' do
+        guardado = guardar_e_ler
+        ler("seguros/#{seguro.id}/historia")
+        expect(response.body).not_to include('volta', '12345678909')
+
+        desfazer(guardado)
+        expect(response.parsed_body).to include('temPdf' => false)
+        expect(seguro.reload.dono_documento).to eq('12345678909')
+      end
+
+      it 'não toca no PDF que outra pessoa guardou no lugar, nem no que a própria pessoa guardou depois, em outra aba' do
+        guardado = guardar_e_ler
+        guardar_pdf(pdf_de_exemplo, quem: agente)
+        desfazer(guardado)
+        expect([response.status, response.parsed_body]).to eq([422, { 'error' => 'nada_para_desfazer' }])
+
+        delete "#{base}/seguros/#{seguro.id}/pdf", headers: cabecalhos(admin), as: :json
+        guardar_pdf(pdf_de_exemplo)
+        desfazer(guardado)
+        expect([response.status, seguro.reload.pdf.attached?]).to eq([422, true])
+      end
+
+      it 'o dono que chegou de outro lugar depois do PDF fica; o que foi lido no próprio PDF sai' do
+        guardado = guardar_e_ler
+        seguro.reload.update!(dono_documento: '10020030088')
+        desfazer(guardado)
+        expect(seguro.reload.dono_documento).to eq('10020030088')
+
+        seguro.update!(dono_documento: nil)
+        guardado = guardar_e_ler
+        seguro.reload.update!(dono_documento: '10020030088')
+        Carteira::Pdf::Desfazer.dono_lido_no_pdf(seguro)
+        desfazer(guardado)
+        expect(seguro.reload.dono_documento).to be_nil
+      end
+    end
+
     it 'sem PDF guardado, pedir o link e tirar respondem sem_pdf' do
       ler("seguros/#{seguro.id}/pdf")
       expect([response.status, response.parsed_body]).to eq([422, { 'error' => 'sem_pdf' }])
