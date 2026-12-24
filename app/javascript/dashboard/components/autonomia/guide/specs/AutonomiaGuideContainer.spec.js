@@ -990,13 +990,22 @@ describe('AutonomiaGuideContainer', () => {
         pedidoId: 'p2',
         acao: {
           nome: 'POST campaigns',
-          dados: {},
+          dados: { corpo: { title: 'Natal' } },
           descricao: { frase: 'Mandar a campanha Natal.', conserto },
           fila: { posicao: 2, total: 2 },
         },
       });
-      store.addUserMessage('quantos contatos tenho?');
-      store.addAssistantMessage({ content: 'Você tem 12.' });
+      store.addUserMessage('manda também a de Páscoa');
+      // Outra campanha não responde a esta.
+      store.addAssistantMessage({
+        content: 'Confira.',
+        pedidoId: 'p3',
+        acao: {
+          nome: 'POST campaigns',
+          dados: { corpo: { title: 'Páscoa' } },
+          descricao: { frase: 'Mandar a campanha Páscoa.' },
+        },
+      });
       pedidoAberto();
       wrapper = mountGuide();
       await flushPromises();

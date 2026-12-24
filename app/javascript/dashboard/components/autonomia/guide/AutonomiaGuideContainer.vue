@@ -362,7 +362,12 @@ watch(
 //
 // Reaberta a conversa, o cartão da fila volta para junto do primeiro, e a ordem
 // não diz mais o que veio antes dele: vale o toque no conserto ou a mesma ação
-// proposta de novo.
+// proposta de novo. Outra campanha tem outro nome ou outro registro.
+const qualAcao = ({ nome, dados }) => {
+  const corpo = dados?.corpo || {};
+  const titulo = (corpo.campaign || corpo).title;
+  return [nome, dados?.caminho?.id, titulo].map(String).join('\n');
+};
 const respondida = ({ id, acao, chegouEm }) => {
   const { conserto } = acao.descricao;
   if (!conserto) return false;
@@ -372,7 +377,7 @@ const respondida = ({ id, acao, chegouEm }) => {
     return depois.some(
       outra =>
         outra.message.content === conserto.pedido ||
-        outra.acao?.nome === acao.nome
+        (outra.acao && qualAcao(outra.acao) === qualAcao(acao))
     );
   return depois.some(outra => outra.message_type === 'user');
 };
