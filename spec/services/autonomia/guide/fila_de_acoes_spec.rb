@@ -103,6 +103,23 @@ RSpec.describe Autonomia::Guide::FilaDeAcoes do
         expect(frases).to eq(['Natal'])
       end
 
+      it 'reconhece a mesma também com os campos dentro de `campaign`' do
+        na_ida(1)
+        campanha('Natal', conserto: conserto)
+        na_ida(2)
+        contexto.propor(nome: 'POST campaigns', dados: { caminho: {}, corpo: { 'campaign' => { 'title' => 'Natal' } } },
+                        descricao: { frase: 'Natal' })
+
+        expect(frases).to eq(['Natal'])
+      end
+
+      it 'a segunda incompleta não entra escondida: o Guia diz que ela vem depois', :aggregate_failures do
+        campanha('Natal', conserto: conserto)
+
+        expect(campanha('Páscoa', conserto: conserto)).to eq(depois_de: 'Natal sem público')
+        expect(frases).to eq(['Natal sem público'])
+      end
+
       it 'outra campanha não apaga a que faltava completar', :aggregate_failures do
         na_ida(1)
         campanha('Natal', conserto: conserto)

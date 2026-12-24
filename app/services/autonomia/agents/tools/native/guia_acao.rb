@@ -102,6 +102,7 @@ class Autonomia::Agents::Tools::Native::GuiaAcao < Autonomia::Agents::Tools::Nat
   # os valores, e repetir os valores na resposta empurra o botão para fora da
   # vista de quem vai clicar.
   def confirmada(descricao, lugar)
+    return uma_de_cada_vez(descricao, lugar) if lugar[:depois_de]
     return [falta_algo(descricao, lugar), trocada(lugar)].compact.join(' ') if descricao[:conserto]
 
     o_que_dizer = lugar[:total] < 2 ? 'que é só confirmar ali embaixo' : 'quantas são e que ela responde uma de cada vez ali embaixo'
@@ -134,6 +135,12 @@ class Autonomia::Agents::Tools::Native::GuiaAcao < Autonomia::Agents::Tools::Nat
     "Ainda não dá para confirmar \"#{descricao[:frase]}\". A tela mostra o que falta e o botão " \
       "\"#{descricao[:conserto][:rotulo]}\" #{onde(lugar)}. Diga em UMA frase curta o que falta e que é só " \
       'tocar no botão ou responder aqui; não diga que está pronto.'
+  end
+
+  # Duas campanhas a que falta algo: a pessoa completa uma, e o Guia segue com a outra.
+  def uma_de_cada_vez(descricao, lugar)
+    "Não preparei \"#{descricao[:frase]}\": falta algo nela e em \"#{lugar[:depois_de]}\", que já está na tela, e a pessoa completa " \
+      'uma de cada vez. Diga a ela, em uma frase, que esta vem logo depois daquela, e proponha de novo quando for a vez.'
   end
 
   # A que falta algo fica no fim da fila (`FilaDeAcoes`).

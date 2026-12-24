@@ -354,9 +354,23 @@ watch(
 // pessoa responde, ele já não tem o que decidir: quem decide é o próximo cartão.
 // Um aviso do Guia no meio não conta como resposta, nem o que ela escreveu antes
 // de o cartão aparecer (o da fila pode entrar no meio da conversa).
-const respondida = ({ id, acao }) =>
-  Boolean(acao.descricao.conserto) &&
-  messages.some(outra => outra.message_type === 'user' && outra.id > id);
+//
+// Reaberta a conversa, o cartão da fila volta para junto do primeiro, e a ordem
+// não diz mais o que veio antes dele: vale o toque no conserto ou a mesma ação
+// proposta de novo.
+const respondida = ({ id, acao, chegouEm }) => {
+  const { conserto } = acao.descricao;
+  if (!conserto) return false;
+
+  const depois = messages.filter(outra => outra.id > id);
+  if (acao.fila?.posicao > 1 && !chegouEm)
+    return depois.some(
+      outra =>
+        outra.message.content === conserto.pedido ||
+        outra.acao?.nome === acao.nome
+    );
+  return depois.some(outra => outra.message_type === 'user');
+};
 
 // Enquanto a tela confere no que deu, não há o que decidir: saem o título do
 // que vai mudar e os botões.
@@ -384,12 +398,13 @@ const botaoPrincipal = ({ acaoEstado }) =>
 // O que a pessoa precisa saber antes do "Sim". A campanha diz o dela: quantas
 // pessoas recebem, o que falta ou até quando dá para cancelar.
 const antesDoSim = ({ acao: { descricao }, acaoEstado }) => {
-  const daCampanha = descricao.conserto?.falta || descricao.volta;
-  const geral =
-    acaoEstado === 'cancelada'
-      ? t('AUTONOMIA_GUIDE.ACTION_CARD.NO_UNDO_AFTER_NO')
-      : t('AUTONOMIA_GUIDE.ACTION_CARD.NO_UNDO');
-  return [descricao.alcance, daCampanha || geral].filter(Boolean).join(' ');
+  const { alcance, volta, conserto } = descricao;
+  const aviso = chave => t(`AUTONOMIA_GUIDE.ACTION_CARD.${chave}`);
+  const juntar = (...frases) => frases.filter(Boolean).join(' ');
+  if (conserto) return conserto.falta;
+  if (acaoEstado !== 'cancelada')
+    return juntar(alcance, volta || aviso('NO_UNDO'));
+  return juntar(aviso(volta ? 'AFTER_NO' : 'NO_UNDO_AFTER_NO'), alcance, volta);
 };
 
 const { telasValidas, layoutMultiplo, chaveDaTela, navigateTo, abrirArtigo } =

@@ -411,8 +411,16 @@ describe('AutonomiaGuideContainer', () => {
     wrapper = mountGuide();
     await flushPromises();
 
-    expect(wrapper.get('[data-sem-desfazer]').text()).toBe(
-      `${alcance} ${volta}`
+    const frase = () => wrapper.get('[data-sem-desfazer]').text();
+    expect(frase()).toBe(`${alcance} ${volta}`);
+
+    // Nada saiu ainda: antes de dizer que dá para cancelar, diz que dá para fazer.
+    await findByLabel(wrapper, 'AUTONOMIA_GUIDE.ACTION.CANCEL').trigger(
+      'click'
+    );
+    await flushPromises();
+    expect(frase()).toBe(
+      `AUTONOMIA_GUIDE.ACTION_CARD.AFTER_NO ${alcance} ${volta}`
     );
   });
 
@@ -957,6 +965,36 @@ describe('AutonomiaGuideContainer', () => {
         findByLabel(wrapper, 'AUTONOMIA_GUIDE.ACTION.CONFIRM')
       ).toBeFalsy();
       expect(wrapper.get('[data-sem-desfazer]').text()).toBe(conserto.falta);
+    });
+
+    // Ao reabrir, o cartão da fila volta para antes da pergunta feita no meio.
+    it('reaberta a conversa, o conserto continua até a pessoa tocar nele', async () => {
+      const store = useAutonomiaGuideStore();
+      const conserto = {
+        falta: 'Falta escolher quem vai receber.',
+        rotulo: 'Dizer quem recebe',
+        pedido: 'Quais públicos?',
+      };
+      store.addAssistantMessage({
+        content: '',
+        pedidoId: 'p2',
+        acao: {
+          nome: 'POST campaigns',
+          dados: {},
+          descricao: { frase: 'Mandar a campanha Natal.', conserto },
+          fila: { posicao: 2, total: 2 },
+        },
+      });
+      store.addUserMessage('quantos contatos tenho?');
+      store.addAssistantMessage({ content: 'Você tem 12.' });
+      pedidoAberto();
+      wrapper = mountGuide();
+      await flushPromises();
+
+      await findByLabel(wrapper, conserto.rotulo).trigger('click');
+      await flushPromises();
+
+      expect(findByLabel(wrapper, conserto.rotulo)).toBeFalsy();
     });
 
     it('uma ação só não mostra a posição', async () => {

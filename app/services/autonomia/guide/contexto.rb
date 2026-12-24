@@ -125,14 +125,27 @@ class Autonomia::Guide::Contexto
   # da anterior. Criar e mandar (POST) sempre somam: duas campanhas ou duas mensagens podem vir uma em cada ida. A que veio
   # igual em tudo é a mesma, e fica uma só. E a campanha a que faltava algo, proposta de novo com o mesmo nome, é a mesma
   # completada.
-  # -> { total:, no_lugar_de: a frase da que saiu, ou nil }
+  #
+  # Só uma a que falta algo entra por vez: tocar no conserto dela volta para a conversa, e a seguinte ficaria escondida. A
+  # outra o Guia diz que vem depois, e segue com ela na conversa.
+  # -> { total:, no_lugar_de: a frase da que saiu, ou nil }, ou { depois_de: a frase da que falta completar }
   def propor(nome:, dados:, descricao:)
     nova = { nome: nome, dados: dados, descricao: descricao }
     ida = @registro&.ida_atual
     lugar = lugar_da(nova, ida)
+    incompleta = a_completar_antes_de(nova) unless lugar
+    return { depois_de: incompleta.dig(:descricao, :frase) } if incompleta
+
     saiu = @propostas[lugar][:proposta] if lugar
     @propostas[lugar || @propostas.size] = { proposta: nova, ida: ida }
-    { total: @propostas.size, no_lugar_de: (saiu.dig(:descricao, :frase) if saiu && corpo_de(saiu) != corpo_de(nova)) }
+    { total: @propostas.size, no_lugar_de: frase_da_que_saiu(saiu, nova) }
+  end
+
+  # A repetida igual em tudo não tirou nada.
+  def frase_da_que_saiu(saiu, nova) = (saiu.dig(:descricao, :frase) if saiu && corpo_de(saiu) != corpo_de(nova))
+
+  def a_completar_antes_de(nova)
+    @propostas.pluck(:proposta).find { |proposta| falta_algo?(proposta) } if falta_algo?(nova)
   end
 
   # O `acao` da resposta: a primeira, com as próximas na fila; nil sem nenhuma.
@@ -150,10 +163,17 @@ class Autonomia::Guide::Contexto
   def corrige?(anterior, nova)
     return true unless nova[:nome].start_with?('POST ')
 
-    anterior.dig(:descricao, :conserto).present? && titulo_de(nova).present? && titulo_de(nova) == titulo_de(anterior)
+    falta_algo?(anterior) && titulo_de(nova).present? && titulo_de(nova) == titulo_de(anterior)
   end
 
-  def titulo_de(proposta) = corpo_de(proposta).to_h.with_indifferent_access[:title]
+  # A campanha sem público ou com a mensagem pela metade (`CartaoDaCampanha`).
+  def falta_algo?(proposta) = proposta.dig(:descricao, :conserto).present?
+
+  # A plataforma aceita os campos da campanha soltos ou dentro de `campaign`.
+  def titulo_de(proposta)
+    corpo = corpo_de(proposta).to_h.with_indifferent_access
+    (corpo[:campaign].is_a?(Hash) ? corpo[:campaign] : corpo)[:title]
+  end
 
   # A ação e o registro.
   def alvo_de(proposta) = [proposta[:nome], proposta.dig(:dados, :caminho).to_h.transform_values(&:to_s)]
