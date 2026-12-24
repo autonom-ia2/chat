@@ -521,6 +521,14 @@ export function useRespostaDoGuia({
     semTelaNaProxima.value = false;
     return tela;
   };
+  // Onde a pessoa está ao pedir. O pedido que espera para sair guarda o de quando foi
+  // feito (`lugar`), e é esse que vai, também no "Tentar de novo".
+  const lugarDaPergunta = () => ({
+    routeContext: route.name,
+    // #859 — o registro aberto (ex.: a automação 42); o servidor guarda só números.
+    routeParams: route.params,
+    tela: telaDaPergunta(),
+  });
 
   const requestReply = async (requestAccount, message, requestId, registro) => {
     const chave = store.abrirPendente(requestAccount, cracha);
@@ -530,10 +538,7 @@ export function useRespostaDoGuia({
         {
           message,
           history: store.toHistory(),
-          routeContext: route.name,
-          // #859 — o registro aberto (ex.: a automação 42); o servidor guarda só números.
-          routeParams: route.params,
-          tela: telaDaPergunta(),
+          ...(registro.lugar || lugarDaPergunta()),
           arquivos: store.arquivosProntos(),
           conversaId: store.conversaAtual(),
           anexos: anexosDe(registro),
@@ -773,9 +778,7 @@ export function useRespostaDoGuia({
     };
     const payload = {
       message: texto,
-      routeContext: route.name,
-      routeParams: route.params,
-      tela: telaDaPergunta(),
+      ...(registro.lugar || lugarDaPergunta()),
       anexos: anexosDe(registro),
       pedidoId: registro.idDoEnvio,
     };
@@ -872,8 +875,9 @@ export function useRespostaDoGuia({
   // #895 — só anexos, sem texto, também vale: o balão mostra os anexos e o Guia
   // recebe uma frase padrão (o servidor não responde a pergunta vazia).
   // `repetida`: a que vai outra vez igual. O que está no campo espera a próxima. `idDoEnvio`
-  // é o dela, quando não se sabe se a primeira ida chegou.
-  const sendMessage = (message, { repetida, idDoEnvio } = {}) => {
+  // é o dela, quando não se sabe se a primeira ida chegou. `lugar`: `lugarDaPergunta` de
+  // quando ela pediu, se o pedido esperou para sair.
+  const sendMessage = (message, { repetida, idDoEnvio, lugar } = {}) => {
     if (gravandoVoz.value) {
       useAlert(t('AUTONOMIA_GUIDE.VOICE.FINISH_FIRST'));
       return false;
@@ -891,6 +895,10 @@ export function useRespostaDoGuia({
       texto,
       semAnexos: Boolean(repetida),
       idDoEnvio: idDoEnvio || undefined,
+      lugar:
+        lugar ||
+        (idDoEnvio && messages.find(m => m.idDoEnvio === idDoEnvio)?.lugar) ||
+        null,
     };
     const naVez =
       ocupado.value ||
@@ -1019,6 +1027,7 @@ export function useRespostaDoGuia({
     conversaApagada,
     recomecar,
     // envio
+    lugarDaPergunta,
     sendMessage,
     tentarDeNovo,
     enviarVoz,

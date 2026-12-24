@@ -1,6 +1,9 @@
 export const BUS_EVENTS = {
   // #935 — chegou um aviso do Guia (ActionCable `guide.aviso.created`).
   GUIDE_AVISO_CREATED: 'GUIDE_AVISO_CREATED',
+  // #4086: a chave digitada na tela foi conferida, { certo }.
+  GUIDE_SEGREDO_CONFERIDO: 'guide_segredo_conferido',
+  VAI_ATENDER_NO_CELULAR: 'vai_atender_no_celular',
   GUIDE_PEDIDO_ANDAMENTO: 'GUIDE_PEDIDO_ANDAMENTO',
   MONITOR_UPDATED: 'MONITOR_UPDATED',
   SHOW_ALERT: 'SHOW_ALERT',

@@ -14,9 +14,10 @@ import { useMapGetter } from 'dashboard/composables/store';
 import { usePainelDoGuia } from 'dashboard/composables/usePainelDoGuia';
 import { useLarguraDoGuia } from './useLarguraDoGuia';
 import { useReservarEspaco } from 'dashboard/composables/useEspacoDoGuia';
+import { useDigitando } from 'dashboard/composables/useDigitando';
 import { useJanelaAberta } from 'dashboard/composables/useJanelaAberta';
 import { menuEGuia } from 'dashboard/components-next/sidebar/menuEGuia';
-import { useWindowSize, useEventListener } from '@vueuse/core';
+import { useElementSize, useEventListener, useWindowSize } from '@vueuse/core';
 import { vOnClickOutside } from '@vueuse/components';
 import wootConstants from 'dashboard/constants/globals';
 import AutonomiaGuideAPI from 'dashboard/api/autonomiaGuide';
@@ -45,6 +46,14 @@ import { quando } from './useSubidaDeAnexos';
 import { useAcaoDoGuia } from './useAcaoDoGuia';
 import { useNavegacaoDoGuia } from './useNavegacaoDoGuia';
 import { useAvisosNaConversa } from './useAvisosNaConversa';
+import { telaEmUso } from './telaEmUso';
+import ConversarNoPainel from './voz/ConversarNoPainel.vue';
+import MicrofoneDesligado from './voz/MicrofoneDesligado.vue';
+import OiDoGuia from './voz/OiDoGuia.vue';
+import { usePonteDaVoz } from './voz/usePonteDaVoz';
+import { useTemVoz } from './voz/useTemVoz';
+import { confirmaNoPainel } from './voz/mensagemDoCartao';
+import { MICROFONE, SITUACOES, useVozDoGuia } from './voz/useVozDoGuia';
 import GuideResposta from './GuideResposta.vue';
 import GuideAoVivo from './GuideAoVivo.vue';
 import { useRolagemDoGuia } from './useRolagemDoGuia';
@@ -284,6 +293,8 @@ const handleClickOutside = () => {
   if (props.embutido) return;
   if (isSmallScreen.value && isPanelOpen.value) closePanel();
 };
+// #4086 — a barra da voz é do Guia: tocar nela não é tocar fora.
+const foraDoPainel = [handleClickOutside, { ignore: ['[data-voz-na-tela]'] }];
 
 // #4083 — com o painel fechado não há campo: o texto espera ele abrir.
 const devolverAoCampo = async texto => {
@@ -313,6 +324,7 @@ const {
   resetConversation,
   conversaApagada,
   recomecar,
+  lugarDaPergunta,
   sendMessage,
   tentarDeNovo,
   enviarVoz,
@@ -406,6 +418,148 @@ const irParaATela = (nav, item) => {
 const { temJanela } = useJanelaAberta();
 const jaEstaFazendo = computed(() => guiaAoLado.value && temJanela.value);
 
+// #4086 — a conversa por voz mora no painel lateral. Ela pede pelo mesmo `sendMessage`, e a tela da resposta abre
+// sozinha, a não ser que a pessoa esteja no meio de alguma coisa.
+const recursoDeVoz = useTemVoz();
+const temVoz = computed(() => !props.embutido && recursoDeVoz.value);
+const { estado: voz } = useVozDoGuia();
+const conversandoPorVoz = computed(
+  () =>
+    temVoz.value &&
+    [SITUACOES.LIGANDO, SITUACOES.LIGADA, SITUACOES.CAIU].includes(voz.situacao)
+);
+const campanhaPorVoz = item => temVoz.value && confirmaNoPainel(item.acao);
+const campanhaAEspera = item =>
+  item.acao &&
+  confirmaNoPainel(item.acao) &&
+  ['aguardando', 'executando'].includes(item.acaoEstado);
+const confirmandoPorVoz = computed(
+  () => conversandoPorVoz.value && messages.some(campanhaAEspera)
+);
+// Tocar no clipe tiraria o foco do texto, e o campo sumiria antes de o toque valer.
+const segurarFoco = evento => {
+  if (conversandoPorVoz.value && evento.target.closest('button'))
+    evento.preventDefault();
+};
+// No celular, o topo fica igual durante a conversa por voz inteira: nada pula quando ela toca em "Sim".
+const novoAssuntoNoMenu = computed(
+  () => isSmallScreen.value && conversandoPorVoz.value
+);
+// Com um cartão à espera, o botão forte da tela é o dele.
+const cartaoAEspera = computed(
+  () => messages[messages.length - 1]?.acaoEstado === 'aguardando'
+);
+// Com o teclado do celular aberto sobra pouco: ficam a frase do que vai sair e o botão.
+const digitando = useDigitando();
+const poucoEspaco = computed(
+  () => isSmallScreen.value && digitando.value && confirmandoPorVoz.value
+);
+const soOEssencial = item => poucoEspaco.value && campanhaAEspera(item);
+// Aí os dois botões dividem a linha, e o que ela precisa saber antes do "Sim" cabe junto.
+const larguraDoBotao = item =>
+  soOEssencial(item) ? 'flex-auto !px-2' : 'w-full';
+// Escreve-se num lugar só, a barra, quando os dois campos disputam a tela: no celular, e com uma confirmação à espera.
+// O que ela já começou no campo do painel, texto ou arquivo, continua à vista, e o campo não some debaixo do cursor.
+const campoComFoco = ref(false);
+const escreveNaBarra = computed(
+  () =>
+    conversandoPorVoz.value &&
+    !pendentes.value.length &&
+    !composerRef.value?.temTexto &&
+    !campoComFoco.value &&
+    (isSmallScreen.value || confirmandoPorVoz.value)
+);
+// Escondido, o campo mede zero: a altura dele se acerta quando volta.
+watch(escreveNaBarra, async fora => {
+  if (fora) return;
+  await nextTick();
+  composerRef.value?.adjustHeight();
+});
+if (!props.embutido) {
+  usePonteDaVoz({
+    enviar: sendMessage,
+    reenviar,
+    lugar: lugarDaPergunta,
+    podeEnviar: () =>
+      !gravandoVoz.value &&
+      !abrindoConversa.value &&
+      (!ocupado.value || podeEscreverNoMeio.value),
+    andamento,
+    aoResponder: resposta => {
+      // A confirmação abre aqui, no Guia: ir para a tela a tiraria da frente no celular.
+      if (resposta.acao && confirmaNoPainel(resposta.acao)) return;
+      const [tela] = telasValidas(resposta);
+      if (tela && !temJanela.value && !telaEmUso())
+        navigateTo(tela.nav, resposta);
+    },
+  });
+}
+// A barra cresce, o campo sai, o teclado abre: quem estava no fim da conversa continua no fim.
+const PERTO_DO_FIM_PX = 40;
+const { height: alturaDaLista } = useElementSize(chatContainer);
+let listaAberta = null;
+// O teclado sobe em etapas: a frase fica à vista até ele parar, ou até ela rolar por conta própria.
+let trazendoAFrase = false;
+watch(poucoEspaco, comecou => {
+  trazendoAFrase = comecou;
+});
+useEventListener(
+  chatContainer,
+  ['wheel', 'touchmove', 'pointerdown'],
+  () => {
+    trazendoAFrase = false;
+  },
+  { passive: true }
+);
+const trazerAFrase = lista => {
+  const frase = [...lista.querySelectorAll('[data-junto-do-botao]')].pop();
+  if (!frase) return;
+  lista.scrollTop +=
+    frase.getBoundingClientRect().top - lista.getBoundingClientRect().top;
+};
+watch(alturaDaLista, (altura, antes) => {
+  const lista = chatContainer.value;
+  // Escondida atrás do histórico, a lista mede zero e guarda o lugar de quem lia.
+  if (!lista || !altura) return;
+  const acabouDeAbrir = lista !== listaAberta;
+  listaAberta = lista;
+  if (!conversandoPorVoz.value) return;
+  const faltava = lista.scrollHeight - lista.scrollTop - antes;
+  if (trazendoAFrase) trazerAFrase(lista);
+  else if (acabouDeAbrir) aoFim();
+  // Direto, sem `aoFim`: quem rolou por conta própria não volta a ser levado pela resposta que chega.
+  else if (!poucoEspaco.value && antes && faltava <= PERTO_DO_FIM_PX)
+    lista.scrollTop = lista.scrollHeight;
+});
+// O recado do microfone fica no fim da conversa até ela escrever ou tentar de novo.
+const ultimaMensagem = () => messages[messages.length - 1]?.id || 0;
+const recusouDepoisDe = ref(null);
+const microfoneRecusado = computed(
+  () =>
+    temVoz.value &&
+    voz.microfone !== MICROFONE.LIVRE &&
+    recusouDepoisDe.value === ultimaMensagem()
+);
+watch(
+  () => voz.recusas,
+  async () => {
+    if (props.embutido) return;
+    recusouDepoisDe.value = ultimaMensagem();
+    await aoFim();
+    // A conversa segue por escrito: o campo já espera.
+    panelRef.value?.querySelector('textarea')?.focus();
+  }
+);
+const convidaAEscrever = computed(() => {
+  if (!temVoz.value) return '';
+  const temBotao =
+    [SITUACOES.DESLIGADA, SITUACOES.FIM].includes(voz.situacao) &&
+    !voz.emLigacao;
+  return temBotao && voz.microfone !== MICROFONE.DESLIGADO
+    ? t('GUIA_VOZ.PAINEL.OU_ESCREVA')
+    : t('GUIA_VOZ.PAINEL.ESCREVA');
+});
+
 // Só o número de mensagens não basta: o desfecho da ação ("Pronto, feito.")
 // entra num cartão que já existe, sem criar mensagem nenhuma, e ficava abaixo
 // da dobra. A assinatura abaixo muda também quando o estado da ação muda.
@@ -433,7 +587,12 @@ watch(
     // Pelo id: o `reduce` da store entrega outro embrulho do mesmo item.
     const ehAUltima =
       nova.id === naConversa.value[naConversa.value.length - 1]?.id;
-    if (!falouAgora) aoFim();
+    // #4086 — a voz manda tocar no botão da campanha, que fica no fim do cartão.
+    const pedeOToque =
+      conversandoPorVoz.value &&
+      campanhaAEspera(nova) &&
+      (ehAUltima || !nova.chegouEm);
+    if (!falouAgora || pedeOToque) aoFim();
     else if (nova.chegouEm) mostrarFala(nova.id);
     // Com outra pergunta já em curso, a pessoa ainda vai ler esta.
     else if (ehAUltima && !ocupado.value) acompanharResposta();
@@ -459,7 +618,10 @@ useEventListener(document, 'keydown', event => {
 watch(showPanel, async aberto => {
   if (!aberto || props.embutido) return;
   await nextTick();
-  panelRef.value?.focus();
+  // #4086 — a conversa por voz seguiu com o painel fechado: ele abre no fim dela, onde estão os botões.
+  if (temVoz.value) aoFim();
+  // Sem microfone, o foco vai para o campo.
+  if (!microfoneRecusado.value) panelRef.value?.focus();
 });
 
 useAvisosNaConversa({
@@ -484,6 +646,7 @@ useAvisosNaConversa({
     vendoHistorico.value = false;
     vendoMemoria.value = false;
   },
+  ficarNaConversa: () => temVoz.value && voz.situacao !== SITUACOES.DESLIGADA,
 });
 
 // The guide thread is a global module-level singleton; clear it when switching accounts so the
@@ -567,6 +730,7 @@ watch(
 
 // Fechar o painel desiste do pedido que ainda não saiu.
 watch(showPanel, aberto => {
+  campoComFoco.value = false;
   if (!aberto && !props.embutido) consumirPedido();
 });
 
@@ -598,7 +762,7 @@ const classeDoPainel = computed(() =>
     ? 'bg-n-surface-2 h-full w-full overflow-hidden flex rounded-xl border border-n-weak'
     : // #3184 — celular (abaixo de 768 px): tela cheia, por cima. Do tablet
       // para cima: coluna ao lado, com a largura de useLarguraDoGuia.
-      'bg-n-surface-2 h-full overflow-hidden flex-col fixed top-0 ltr:right-0 rtl:left-0 w-full transition-transform duration-300 ease-in-out md:static md:shrink-0 ltr:border-l rtl:border-r border-n-weak shadow-lg md:shadow-none flex focus:outline-none'
+      'bg-n-surface-2 h-[calc(100%-var(--guia-embaixo,0px))] md:h-full overflow-hidden flex-col fixed top-0 ltr:right-0 rtl:left-0 w-full transition-transform duration-300 ease-in-out md:static md:shrink-0 ltr:border-l rtl:border-r border-n-weak shadow-lg md:shadow-none flex focus:outline-none'
 );
 </script>
 
@@ -606,7 +770,7 @@ const classeDoPainel = computed(() =>
   <div
     v-if="showPanel"
     ref="panelRef"
-    v-on-click-outside="handleClickOutside"
+    v-on-click-outside="foraDoPainel"
     data-guia-painel
     :role="embutido ? 'region' : 'complementary'"
     :tabindex="embutido ? undefined : -1"
@@ -617,10 +781,14 @@ const classeDoPainel = computed(() =>
     <div class="flex flex-col h-full text-sm leading-6 tracking-tight w-full">
       <GuideHeader
         v-if="!embutido"
+        v-show="!poucoEspaco"
         :title="tituloDoPainel"
         :can-reset="hasMessages && !vendoHistorico && !vendoMemoria"
         :vendo-historico="vendoHistorico"
         :vendo-memoria="vendoMemoria"
+        :novo-assunto-no-menu="novoAssuntoNoMenu"
+        :pode-anexar="escreveNaBarra && !ocupado"
+        @anexar="composerRef.escolherArquivo()"
         @reset="resetConversation"
         @historico="alternarHistorico"
         @feitos="abrirFeitos"
@@ -652,7 +820,8 @@ const classeDoPainel = computed(() =>
         aria-live="polite"
         :aria-busy="ocupado ? 'true' : 'false'"
         :aria-label="$t('AUTONOMIA_GUIDE.A11Y.LOG')"
-        class="flex-1 flex px-4 py-4 overflow-y-auto items-start bg-n-slate-2"
+        class="flex-1 flex px-4 overflow-y-auto items-start bg-n-slate-2"
+        :class="poucoEspaco ? 'pt-1 pb-2' : 'py-4'"
         @keydown="rolouPeloTeclado"
         @pointerdown.self="pegouABarra"
         @wheel.passive="pessoaRolou"
@@ -662,7 +831,7 @@ const classeDoPainel = computed(() =>
         <div
           v-if="mostrarEsqueleto"
           data-esqueleto
-          class="flex-1 flex flex-col gap-6 w-full"
+          class="flex-1 flex flex-col gap-4 w-full"
           role="status"
         >
           <span class="sr-only">{{
@@ -692,7 +861,7 @@ const classeDoPainel = computed(() =>
         </div>
         <div
           v-else-if="hasMessages"
-          class="space-y-4 md:space-y-6 flex-1 flex flex-col w-full"
+          class="space-y-4 flex-1 flex flex-col w-full"
         >
           <template v-for="item in naConversa" :key="item.id">
             <GuideUserMessage
@@ -789,7 +958,11 @@ const classeDoPainel = computed(() =>
               >
                 <!-- Recusada, ela já foi respondida: o "Sim" fica, sem a pergunta. -->
                 <div
-                  v-if="decidindo(item) && item.acaoEstado !== 'cancelada'"
+                  v-if="
+                    decidindo(item) &&
+                    item.acaoEstado !== 'cancelada' &&
+                    !soOEssencial(item)
+                  "
                   class="flex items-baseline justify-between gap-3 text-sm font-semibold text-n-amber-12"
                 >
                   <p class="mb-0 text-sm">
@@ -808,7 +981,15 @@ const classeDoPainel = computed(() =>
                     }}
                   </span>
                 </div>
-                <p class="mb-0 text-base break-words text-n-slate-12">
+                <!-- #4086 — na campanha, o que vai sair e para quantos fica junto do botão. -->
+                <p
+                  class="mb-0 text-base break-words text-n-slate-12"
+                  :data-junto-do-botao="campanhaAEspera(item) || undefined"
+                  :class="{
+                    'order-1 font-medium':
+                      campanhaPorVoz(item) && decidindo(item),
+                  }"
+                >
                   {{ item.acao.descricao.frase }}
                 </p>
                 <!-- O pedido literal, sempre visível: a frase acima pode
@@ -909,14 +1090,23 @@ const classeDoPainel = computed(() =>
                       : $t('AUTONOMIA_GUIDE.ACTION_CARD.NO_UNDO')
                   }}
                 </p>
-                <div v-if="decidindo(item)" class="flex flex-col gap-3 mt-1">
+                <div
+                  v-if="decidindo(item)"
+                  class="flex order-1 gap-3 mt-1"
+                  :class="
+                    soOEssencial(item)
+                      ? 'flex-row-reverse flex-wrap'
+                      : 'flex-col'
+                  "
+                >
                   <Button
                     :label="$t('AUTONOMIA_GUIDE.ACTION.CONFIRM')"
                     :disabled="item.acaoEstado === 'executando'"
-                    class="w-full min-h-12"
-                    :class="{
-                      '-outline-offset-1': item.acaoEstado === 'cancelada',
-                    }"
+                    class="min-h-12"
+                    :class="[
+                      larguraDoBotao(item),
+                      { '-outline-offset-1': item.acaoEstado === 'cancelada' },
+                    ]"
                     :color="item.acaoEstado === 'cancelada' ? 'slate' : 'blue'"
                     :variant="
                       item.acaoEstado === 'cancelada' ? 'outline' : 'solid'
@@ -925,9 +1115,14 @@ const classeDoPainel = computed(() =>
                   />
                   <Button
                     v-if="item.acaoEstado !== 'cancelada'"
-                    :label="$t('AUTONOMIA_GUIDE.ACTION.CANCEL')"
+                    :label="
+                      soOEssencial(item)
+                        ? $t('GUIA_VOZ.CARTAO.AGORA_NAO')
+                        : $t('AUTONOMIA_GUIDE.ACTION.CANCEL')
+                    "
                     :disabled="item.acaoEstado === 'executando'"
-                    class="w-full min-h-12 bg-n-solid-1 -outline-offset-1"
+                    class="min-h-12 bg-n-solid-1 -outline-offset-1"
+                    :class="larguraDoBotao(item)"
                     slate
                     outline
                     @click="recusarAcao(item)"
@@ -1062,6 +1257,15 @@ const classeDoPainel = computed(() =>
             destaque
             @reenviar="reenviar(item)"
           />
+          <MicrofoneDesligado v-if="microfoneRecusado" />
+        </div>
+        <!-- #4086 — com a conversa por voz, o painel vazio é uma saudação e um exemplo. -->
+        <div
+          v-else-if="temVoz && !abrindoConversa"
+          class="flex flex-col self-stretch flex-1 min-w-0"
+        >
+          <MicrofoneDesligado v-if="microfoneRecusado" />
+          <OiDoGuia v-else />
         </div>
         <div
           v-else-if="!abrindoConversa"
@@ -1107,7 +1311,16 @@ const classeDoPainel = computed(() =>
         </div>
       </div>
 
-      <div class="px-4 pt-2 pb-3 border-t border-n-weak bg-n-solid-1">
+      <div
+        v-show="!escreveNaBarra"
+        data-campo-do-painel
+        class="pb-3 border-t border-n-weak bg-n-solid-1"
+        :class="temVoz ? 'px-4 pt-4' : 'px-4 pt-2'"
+        @mousedown="segurarFoco"
+        @focusin="campoComFoco = true"
+        @focusout="campoComFoco = false"
+      >
+        <ConversarNoPainel v-if="temVoz" :discreto="cartaoAEspera" />
         <GuideEtiquetaTela
           :tela="telaAtual"
           :oculta="semTelaNaProxima"
@@ -1122,7 +1335,9 @@ const classeDoPainel = computed(() =>
           :is-busy="ocupado"
           :escreve-no-meio="podeEscreverNoMeio"
           :arquivos="pendentes"
-          :on-enviar-voz="enviarVoz"
+          :on-enviar-voz="temVoz ? null : enviarVoz"
+          :enviar-so-com-conteudo="temVoz"
+          :placeholder="convidaAEscrever"
           :vagas="vagas"
           :recado="recado"
           :texto-ocupado="

@@ -76,8 +76,9 @@ vi.mock('dashboard/composables/store', () => ({
       return mockContaAtual;
     }
     // `accounts/isFeatureEnabledonAccount`: as telas usadas nestes testes exigem recurso ligado
-    // na conta (#636 usa rotas reais do registro, e a maioria tem `gate` de feature).
-    return ref(() => true);
+    // na conta (#636 usa rotas reais do registro, e a maioria tem `gate` de feature). A conversa
+    // por voz (#4086) nasce desligada: sem ela, o painel é o de sempre.
+    return ref((conta, recurso) => recurso !== 'guia_por_voz');
   },
 }));
 // #697 — sugestões da tela aberta, a partir dos artigos da Central.
