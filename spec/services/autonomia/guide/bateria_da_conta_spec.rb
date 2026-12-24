@@ -68,11 +68,12 @@ RSpec.describe 'Bateria do Guia: a conta e as automações novas', :bateria_guia
                 'filtros' => [se('mensagem.tipo', 'igual', 'recebida'), se('conversa.no_horario', 'igual', false)] }
     mensagem = { 'id' => 'p2', 'tipo' => 'mensagem', 'texto' => ['Respondemos no próximo dia útil.'] }
     completa = salvar!(gatilho, etiquetar('p1', 'fora-do-horario'), mensagem)
-    pela_metade = salvar!(gatilho, etiquetar('p1', 'fora-do-horario'))
+    cada_uma_num_ramo = salvar!(gatilho, { 'id' => 'p3', 'tipo' => 'se', 'condicao' => se('conversa.responsavel_id', 'vazio'),
+                                           'entao' => [etiquetar('p1', 'fora-do-horario')], 'senao' => [mensagem] })
 
     expect(leitor.etiquetas(leitor.com_a_caixa_fechada([completa]))).to eq(['fora-do-horario'])
     expect(leitor.tipos(leitor.com_a_caixa_fechada([completa]))).to include('mensagem')
-    expect(leitor.tipos(leitor.com_a_caixa_fechada([pela_metade]))).not_to include('mensagem')
+    expect(leitor.com_a_caixa_fechada([cada_uma_num_ramo]).size).to eq(1)
     expect(leitor.age_com_a_caixa_aberta?(completa)).to be(false)
   end
 

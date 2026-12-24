@@ -76,7 +76,7 @@ RSpec.describe Autonomia::Guide::ConexaoCaida do
     expect(avisos.count).to eq(1)
   end
 
-  it 'a notificação falhou com uma pessoa: o próximo pulso avisa só ela, sem repetir para a outra', :aggregate_failures do
+  it 'a notificação falhou com uma pessoa: o próximo pulso completa só a dela, sem repetir nada', :aggregate_failures do
     outro = create(:user, account: conta, role: :administrator)
     vigia!
     fora = true
@@ -86,12 +86,13 @@ RSpec.describe Autonomia::Guide::ConexaoCaida do
       original.call(**dados)
     end
     canal.prompt_reauthorization!
-    expect(avisos.pluck(:user_id)).to eq([admin.id])
+    expect(Notification.where(notification_type: :guide_alert).pluck(:user_id)).to eq([admin.id])
 
     fora = false
     2.times { Autonomia::Guide::Pulso.new(conta).perform }
 
     expect(avisos.pluck(:user_id)).to contain_exactly(admin.id, outro.id)
+    expect(Autonomia::Guide::Turno.where(account_id: conta.id).pluck(:user_id)).to contain_exactly(admin.id, outro.id)
     expect(Notification.where(notification_type: :guide_alert).pluck(:user_id)).to contain_exactly(admin.id, outro.id)
   end
 
