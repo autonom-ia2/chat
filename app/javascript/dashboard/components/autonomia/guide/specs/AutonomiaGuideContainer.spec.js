@@ -4050,12 +4050,8 @@ describe('AutonomiaGuideContainer — nunca no escuro', () => {
       expect(useAutonomiaGuideStore().conversaAtual()).toBe(9);
     });
 
-    it('na tela que traz a conversa: quem busca é ela, não o painel escondido', async () => {
-      rotaAtual.meta = { guiaEmbutido: true };
-      pedidoAberto();
-      AutonomiaGuideAPI.resposta.mockRejectedValueOnce(new Error('rede'));
-      const lateral = mountGuide();
-      wrapper = mount(AutonomiaGuideContainer, {
+    const embutida = () =>
+      mount(AutonomiaGuideContainer, {
         attachTo: document.body,
         props: { embutido: true },
         global: {
@@ -4067,6 +4063,13 @@ describe('AutonomiaGuideContainer — nunca no escuro', () => {
           },
         },
       });
+
+    it('na tela que traz a conversa: quem busca é ela, não o painel escondido', async () => {
+      rotaAtual.meta = { guiaEmbutido: true };
+      pedidoAberto();
+      AutonomiaGuideAPI.resposta.mockRejectedValueOnce(new Error('rede'));
+      const lateral = mountGuide();
+      wrapper = embutida();
       await perguntar(wrapper, 'cria a etiqueta vip');
       await chegar();
       AutonomiaGuideAPI.resposta.mockResolvedValue({
@@ -4084,6 +4087,34 @@ describe('AutonomiaGuideContainer — nunca no escuro', () => {
       expect(lateral.emitted('execucao')).toBeUndefined();
       lateral.unmount();
       delete rotaAtual.meta;
+    });
+
+    it('a pessoa sai dessa tela antes de a ida velha cair: o painel lateral busca', async () => {
+      rotaAtual.meta = { guiaEmbutido: true };
+      let cair;
+      AutonomiaGuideAPI.chat
+        .mockReturnValueOnce(
+          new Promise((_, reject) => {
+            cair = reject;
+          })
+        )
+        .mockResolvedValue({ data: { id: 'pedido-1', status: 'pending' } });
+      responder('São 3.');
+      wrapper = mountGuide();
+      const daTela = embutida();
+      await perguntar(daTela, 'quantos funis?');
+      window.dispatchEvent(new Event('online'));
+      delete rotaAtual.meta;
+      daTela.unmount();
+      cair(new Error('rede'));
+      await flushPromises();
+      await chegar();
+
+      expect(conteudos()).toEqual([
+        ['user', 'quantos funis?'],
+        ['assistant', 'São 3.'],
+      ]);
+      expect(new Set(idsMandados()).size).toBe(1);
     });
 
     it('a internet voltou e o servidor tinha dito que falhou: espera o toque', async () => {

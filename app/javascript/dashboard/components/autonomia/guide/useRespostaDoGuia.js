@@ -944,10 +944,16 @@ export function useRespostaDoGuia({
 
   // A internet voltou e a resposta tinha se perdido no caminho: ela vem sem o toque. A
   // que falhou no servidor espera a pessoa. Se o Guia ainda esperava uma ida que caiu,
-  // gravava ou abria outra conversa, a busca fica para quando ele parar.
+  // gravava ou abria outra conversa, a busca fica para quando ele parar. O painel lateral
+  // segue montado atrás da conversa embutida: ali quem busca é ela, que conta à página o
+  // que o Guia fez, e ele só busca o que ela deixou ao sair.
   let internetVoltou = false;
   const parado = computed(
-    () => !ocupado.value && !gravandoVoz.value && !abrindoConversa.value
+    () =>
+      !ocupado.value &&
+      !gravandoVoz.value &&
+      !abrindoConversa.value &&
+      (embutido || !route.meta?.guiaEmbutido)
   );
   const buscarPerdida = () => {
     if (!internetVoltou || !parado.value) return;
@@ -959,9 +965,6 @@ export function useRespostaDoGuia({
       tentarDeNovo(ultima, { sozinha: true });
   };
   useEventListener(window, 'online', () => {
-    // O painel lateral segue montado atrás da conversa embutida: quem busca é ela, que
-    // conta à página o que o Guia fez.
-    if (!embutido && route.meta?.guiaEmbutido) return;
     internetVoltou = true;
     buscarPerdida();
   });
