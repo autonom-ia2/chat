@@ -90,15 +90,17 @@ const soFoto = computed(
         <li
           v-for="documento in documentos"
           :key="documento.id"
-          class="flex items-center gap-2 min-w-0 rounded-lg bg-n-alpha-1 px-2 py-2 text-sm"
+          class="flex items-center gap-2 min-w-0 rounded-lg px-2 py-2 text-sm"
+          :class="destaque ? 'bg-n-alpha-black1' : 'bg-n-alpha-1'"
         >
           <span
-            class="size-5 shrink-0 text-n-slate-11"
-            :class="
+            class="size-5 shrink-0"
+            :class="[
               documento.tipo === 'imagem'
                 ? 'i-lucide-image'
-                : 'i-lucide-file-text'
-            "
+                : 'i-lucide-file-text',
+              destaque ? 'text-current' : 'text-n-slate-11',
+            ]"
             aria-hidden="true"
           />
           <span class="truncate min-w-0">{{ documento.nome }}</span>

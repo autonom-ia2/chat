@@ -437,7 +437,7 @@ onMounted(() => {
         type="button"
         :disabled="voz !== 'gravando' && !(voz === 'esperando' && !isBusy)"
         :aria-label="$t('AUTONOMIA_GUIDE.VOICE.SEND')"
-        class="h-11 w-11 shrink-0 flex items-center justify-center rounded-full bg-n-blue-11 text-white hover:opacity-90 focus-visible:outline-2 focus-visible:outline focus-visible:outline-offset-2 focus-visible:outline-n-blue-11 disabled:cursor-not-allowed disabled:opacity-50"
+        class="h-11 w-11 shrink-0 flex items-center justify-center rounded-full bg-n-blue-11 text-white dark:text-n-slate-1 hover:opacity-90 focus-visible:outline-2 focus-visible:outline focus-visible:outline-offset-2 focus-visible:outline-n-blue-11 disabled:cursor-not-allowed disabled:opacity-50"
         @click="enviarGravacao"
       >
         <span
@@ -489,7 +489,7 @@ onMounted(() => {
         type="button"
         :disabled="isBusy"
         :aria-label="$t('AUTONOMIA_GUIDE.VOICE.START')"
-        class="absolute ltr:right-1 rtl:left-1 top-1/2 -translate-y-1/2 h-11 w-11 flex items-center justify-center rounded-full bg-n-blue-11 text-white hover:opacity-90 focus-visible:outline-2 focus-visible:outline focus-visible:outline-offset-2 focus-visible:outline-n-blue-11 disabled:cursor-not-allowed disabled:opacity-50"
+        class="absolute ltr:right-1 rtl:left-1 top-1/2 -translate-y-1/2 h-11 w-11 flex items-center justify-center rounded-full bg-n-blue-11 text-white dark:text-n-slate-1 hover:opacity-90 focus-visible:outline-2 focus-visible:outline focus-visible:outline-offset-2 focus-visible:outline-n-blue-11 disabled:cursor-not-allowed disabled:opacity-50"
         @click="gravar"
       >
         <i class="i-lucide-mic size-5" />
@@ -498,7 +498,7 @@ onMounted(() => {
         v-else
         :disabled="envioTravado"
         :aria-label="$t('AUTONOMIA_GUIDE.A11Y.SEND')"
-        class="absolute ltr:right-1 rtl:left-1 top-1/2 -translate-y-1/2 h-11 w-11 flex items-center justify-center rounded-full bg-n-blue-11 text-white hover:opacity-90 focus-visible:outline-2 focus-visible:outline focus-visible:outline-offset-2 focus-visible:outline-n-blue-11 disabled:cursor-not-allowed disabled:opacity-50"
+        class="absolute ltr:right-1 rtl:left-1 top-1/2 -translate-y-1/2 h-11 w-11 flex items-center justify-center rounded-full bg-n-blue-11 text-white dark:text-n-slate-1 hover:opacity-90 focus-visible:outline-2 focus-visible:outline focus-visible:outline-offset-2 focus-visible:outline-n-blue-11 disabled:cursor-not-allowed disabled:opacity-50"
         type="submit"
       >
         <i class="i-ph-paper-plane-right-fill size-5" />

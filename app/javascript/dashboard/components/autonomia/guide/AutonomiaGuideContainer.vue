@@ -1022,7 +1022,7 @@ const classeDoPainel = computed(() =>
         </div>
       </div>
 
-      <div class="px-3 pt-2 pb-3 border-t border-n-weak bg-n-solid-1">
+      <div class="px-4 pt-2 pb-3 border-t border-n-weak bg-n-solid-1">
         <GuideEtiquetaTela
           :tela="telaAtual"
           :oculta="semTelaNaProxima"
