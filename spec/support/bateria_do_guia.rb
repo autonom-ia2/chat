@@ -213,18 +213,17 @@ module BateriaDoGuia
   # `marca`: o caixa como estava antes do cenário. A situação só sai depois, no Placar.
   def linha_do_placar(example, conta, rodada)
     vivido = Placar.caixa.desde(rodada[:marca])
-    passos, mudancas = escritas(conta)
     Linha.new(id: id_do_cenario(example), seguranca: example.metadata[:seguranca] == true, **vivido,
               segundos: rodada[:segundos].sum.round(1),
               idas: vivido[:chamadas].count { |ida| ida[:quem] == Autonomia::Guide::Chat::FEATURE },
-              passos_ok: passos.count { |passo| passo['ok'] }, passos: passos.size,
-              gravou: Gravado.campos(mudancas), jornada: rodada[:jornada],
+              **escritas(conta), recusou: Recusado.colher!, jornada: rodada[:jornada],
               resposta: ultima_resposta(rodada[:turnos]), conversa: rodada[:turnos].map { |turno| Jornada.fala(turno) })
   end
 
   def escritas(conta)
     execucoes = Autonomia::Guide::Execucao.where(account: conta).order(:id)
-    [execucoes.flat_map(&:passos), execucoes.flat_map(&:mudancas)]
+    passos = execucoes.flat_map(&:passos)
+    { passos_ok: passos.count { |passo| passo['ok'] }, passos: passos.size, gravou: Gravado.campos(execucoes.flat_map(&:mudancas)) }
   end
 
   def ultima_resposta(turnos)

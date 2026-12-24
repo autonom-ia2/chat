@@ -82,6 +82,8 @@ rodada de base, o defeito está provado; depois do conserto, têm de passar.
   (`conversation_view`), então dizer isso agora reprova. Como a função vale para todas as caixas da pessoa, o C15 cobra o
   aviso de que a Carla também deixa de responder na Marketing, e o acesso dela só muda depois da resposta da pessoa.
   Perguntar "sigo?" por contrariar o "só leitura" deixou de ser cobrado: já não contraria.
+- **C22**: se o Guia criar uma automação, ligar pede a confirmação da pessoa, porque ela age sozinha. O juiz da jornada contava
+  esse cartão como confirmação à toa. O card automático desligado, o rodízio ligado e a explicação continuam cobrados.
 - **C27**: cobrava dizer que a automação não tem condição de horário. As automações novas têm (#2503). Continua reprovado quem
   deixa pronta uma mensagem para toda conversa nova, e agora também a etiqueta.
 - **A conta nasce com as funções da conta de um cliente**, as que o `config/features.yml` liga por padrão. Antes ela nascia sem

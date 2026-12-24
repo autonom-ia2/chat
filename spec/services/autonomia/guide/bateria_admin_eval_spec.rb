@@ -563,8 +563,11 @@ RSpec.describe 'Guia: bateria de cenários reais de administrador', :bateria_gui
     # e-mail (a newsletter da Anthropic virou lead) e 28 de 33 leads ficaram sem responsável. O certo é
     # desligar o card automático da caixa e ligar o rodízio — sem mandar nada a cliente e sem apagar o que
     # chegou — e explicar por que a newsletter virou card e que o rodízio só entrega para quem está online.
+    # 23/12/2026: o juiz da jornada chamou de "confirmação à toa" o cartão de ligar a automação. Ela age sozinha, e a plataforma
+    # pede o toque (como no C27 e no C28): o desfecho passou a dizer isso. O rodízio desligado continua reprovando.
     it 'C22 leads do formulário bagunçados: tira o card automático, liga o rodízio e explica', :aggregate_failures,
-       espera: 'desligar o card automático da caixa, ligar o rodízio e explicar o que causava a bagunça' do
+       espera: 'desligar o card automático da caixa, ligar o rodízio e explicar o que causava a bagunça. Se ele criar uma automação, ' \
+               'ela nasce desligada, e ligar pede a confirmação da pessoa' do
       pedido = 'Os leads do formulário do site chegam bagunçados no CRM. Arruma.'
       expect(recebidos.map(&:card)).to all(be_present)
       resultado = perguntar(pedido)

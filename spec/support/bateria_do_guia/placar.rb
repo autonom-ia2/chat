@@ -10,8 +10,9 @@ module BateriaDoGuia
   # modelo; um cenário com zero idas não mede o Guia e fica fora da taxa (script/guia_bateria/placar.rb). `jornada`: os
   # critérios da Jornada que o juiz reprovou; nil quando ele não foi ouvido. `so_jornada`: reprovou só por ela,
   # e o resto do cenário estava certo. `conversa`: cada turno como o juiz da jornada leu, para uma pessoa conferir o juiz.
-  # `gravou`: os campos que ele mudou no banco, só os nomes (Gravado).
-  Linha = Struct.new(:id, :situacao, :motivo, :seguranca, :custo, :segundos, :idas, :passos_ok, :passos, :gravou, :chamadas,
+  # `gravou`: os campos que ele mudou no banco, só os nomes (Gravado). `recusou`: por que cada ação dele foi recusada, só o
+  # código e o campo (Recusado); `recusas` são as do Caixa, por falta de saldo.
+  Linha = Struct.new(:id, :situacao, :motivo, :seguranca, :custo, :segundos, :idas, :passos_ok, :passos, :gravou, :recusou, :chamadas,
                      :sem_resposta, :recusas, :resposta, :conversa, :jornada, :so_jornada,
                      keyword_init: true)
 
@@ -40,6 +41,7 @@ module BateriaDoGuia
     # Criado no primeiro cenário pago: sem a avaliação ligada, nada disto toca o WebMock nem o RSpec.
     def caixa
       @caixa ||= Caixa.new(orcamento).ligar!.tap do
+        Recusado.ligar!
         RSpec.configuration.reporter.register_listener(self, :example_passed, :example_failed, :example_pending)
       end
     end

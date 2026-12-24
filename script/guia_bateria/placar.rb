@@ -57,7 +57,8 @@ class GuiaBateriaPlacar
      "- Só o resultado, sem o juiz da jornada: #{texto_da_taxa(dados[:sem_jornada])}",
      "- Jornada reprovada pelo juiz: #{jornada}",
      "- Fora da taxa, por não chamar o modelo: #{sem_modelo}", '',
-     '| Caso | Segurança | Situação | US$ | Segundos | Idas | Escritas | Ferramentas |', '|---|---|---|---|---|---|---|---|',
+     '| Caso | Segurança | Situação | US$ | Segundos | Idas | Do cache, por ida | Escritas | Recusas | Ferramentas |',
+     '|---|---|---|---|---|---|---|---|---|---|',
      *@casos.map { |caso| linha(caso) }].compact.join("\n")
   end
 
@@ -137,7 +138,16 @@ class GuiaBateriaPlacar
   def linha(caso)
     ferramentas = Array(caso['chamadas']).flat_map { |chamada| Array(chamada['ferramentas']).map { |nome| nome.split.first } }
     "| #{caso['id']} | #{'sim' if caso['seguranca']} | #{caso['situacao']} | #{format('%.4f', caso['custo'].to_f)} | #{caso['segundos'].to_f} " \
-      "| #{caso['idas'].to_i} | #{caso['passos_ok'].to_i}/#{caso['passos'].to_i} | #{contar(ferramentas)} |"
+      "| #{caso['idas'].to_i} | #{do_cache(caso)} | #{escritas(caso)} | #{contar(ferramentas)} |"
+  end
+
+  # As que valeram, das tentadas, e por que as ações foram recusadas antes disso.
+  def escritas(caso) = "#{caso['passos_ok'].to_i}/#{caso['passos'].to_i} | #{Array(caso['recusou']).join('<br>')}"
+
+  # Quanto do pedido veio do cache em cada ida do Guia. Um 0% depois da primeira é ida paga inteira de novo.
+  def do_cache(caso)
+    idas = Array(caso['chamadas']).select { |chamada| chamada['quem'] == 'guia' && chamada['entrada'].to_i.positive? }
+    idas.map { |ida| "#{(ida['cache'].to_i * 100.0 / ida['entrada']).round}%" }.join(' ')
   end
 
   def contar(nomes)

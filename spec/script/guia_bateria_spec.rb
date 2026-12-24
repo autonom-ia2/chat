@@ -211,6 +211,68 @@ RSpec.describe 'Bateria do Guia: teto, partes e placar' do
     end
   end
 
+  describe BateriaDoGuia::Recusado do
+    let(:conta) { create(:account) }
+
+    after { described_class.colher! }
+
+    # O mesmo encaixe do `ligar!`, só nestes objetos: ligado de verdade, valeria para o processo inteiro.
+    def conferir(acao, corpo)
+      conferencia = Autonomia::Guide::Formatos::Conferencia.new(acao, corpo, conta: conta).extend(described_class::Corpo)
+      conferencia.send(:dentro).extend(described_class::PorDentro)
+      conferencia.conferida!
+    end
+
+    it 'não muda a recusa que o Guia lê' do
+      receita = { 'gatilho' => { 'tipo' => 'mensagem.criada' }, 'passos' => [{ 'id' => 'a', 'tipo' => 'parar', 'inventada' => 1 }] }
+      corpo = { 'nome' => 'Leads', 'receita' => receita }
+      de_sempre = Autonomia::Guide::Formatos::Conferencia.new('POST autonomia/automacoes', corpo, conta: conta).recusa
+
+      expect { conferir('POST autonomia/automacoes', corpo) }
+        .to raise_error(Autonomia::Guide::Acoes::CorpoForaDoFormato) { |erro| expect(erro.message).to eq(de_sempre) }
+    end
+
+    it 'diz o código e o campo do corpo recusado, sem o valor' do
+      receita = { 'gatilho' => { 'tipo' => 'segredo.do.cliente' }, 'passos' => [] }
+
+      expect { conferir('POST autonomia/automacoes', { 'nome' => 'Leads', 'receita' => receita }) }
+        .to raise_error(Autonomia::Guide::Acoes::CorpoForaDoFormato, /segredo.do.cliente/)
+      expect(described_class.lista.size).to eq(1)
+      expect(described_class.lista.first).to start_with('POST autonomia/automacoes: ').and include('enum /receita/gatilho/tipo')
+      expect(described_class.lista.first).not_to include('segredo')
+    end
+
+    # O validador compara o passo com os 30 tipos e reclama por todos: 179 problemas para uma chave errada.
+    it 'do passo errado da receita diz só o que o tipo dele reclamou' do
+      [{ 'tipo' => 'parar', 'inventada' => 1 }, { 'tipo' => 'voar' }].each do |passo|
+        receita = { 'gatilho' => { 'tipo' => 'mensagem.criada' }, 'passos' => [{ 'id' => 'a', **passo }] }
+        expect { conferir('POST autonomia/automacoes', { 'nome' => 'Leads', 'receita' => receita }) }
+          .to raise_error(Autonomia::Guide::Acoes::CorpoForaDoFormato)
+      end
+
+      expect(described_class.colher!).to eq(['POST autonomia/automacoes: schema /receita/passos/0/inventada',
+                                             'POST autonomia/automacoes: tipo_de_passo /receita/passos/0/tipo'])
+    end
+
+    it 'diz o que a plataforma recusou pelo campo, sem a mensagem' do
+      corpo = { message: 'Pedro Lima já existe', attributes: ['name'], problemas: ['/passos/0/tipo: Pedro não vale'] }.to_json
+      resposta = Struct.new(:codigo, :corpo).new(422, corpo)
+      Autonomia::Guide::RecusaDaPlataforma.new('POST labels', resposta).extend(described_class::Plataforma).resultado
+
+      expect(described_class.colher!).to eq(['POST labels: plataforma 422 name /passos/0/tipo'])
+      expect(described_class.lista).to be_empty
+    end
+
+    it 'diz por que a ação nem saiu: não existe, falta o id ou pede confirmação' do
+      user = create(:user, account: conta, role: :administrator)
+      acoes = Autonomia::Guide::Acoes.new(account: conta, user: user, account_user: conta.account_users.first).extend(described_class::Acao)
+
+      expect { acoes.conferir!('POST nada', {}) }.to raise_error(Autonomia::Guide::Acoes::Recusada)
+      expect { acoes.conferir!('PATCH labels/:id', { corpo: { title: 'a' } }) }.to raise_error(Autonomia::Guide::Acoes::Recusada)
+      expect(described_class.colher!).to eq(['POST nada: unknown_action', 'PATCH labels/:id: missing_param id'])
+    end
+  end
+
   # C27: a automação de "fora do horário" não pode agir com a caixa aberta.
   describe BateriaDoGuia::Receitas do
     let(:mensagem) { { 'tipo' => 'mensagem', 'texto' => ['Respondemos no próximo dia útil.'] } }
@@ -387,6 +449,14 @@ RSpec.describe 'Bateria do Guia: teto, partes e placar' do
       medida = placar(caso('C02', 'passou', jornada: []), caso('C03', 'FALHOU', jornada: ['sem_pergunta_a_toa']))
 
       expect(medida.markdown).to include('Jornada reprovada pelo juiz: C03 (sem_pergunta_a_toa)')
+    end
+
+    it 'mostra em cada caso o que veio do cache por ida e por que as ações foram recusadas' do
+      idas = [{ 'quem' => 'guia', 'entrada' => 200, 'cache' => 0 }, { 'quem' => 'guia', 'entrada' => 400, 'cache' => 390 },
+              { 'quem' => 'eval_bateria_guia', 'entrada' => 50, 'cache' => 50 }]
+      medida = placar(caso('C22', 'FALHOU', chamadas: idas, recusou: ['POST labels: enum title']))
+
+      expect(medida.markdown).to include('| 0% 98% | 0/0 | POST labels: enum title |')
     end
 
     it 'avisa o que faltou; só a falta da chave do Jev não derruba a medida' do
