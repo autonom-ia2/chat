@@ -6,13 +6,15 @@
 # - Carteira::Coberturas::Ler: confere que o PDF é deste seguro, lê e guarda;
 # - Carteira::Coberturas::Perguntar: a pergunta das coberturas ao modelo e a conferência do que ele devolveu;
 # - Carteira::Coberturas::Pagamento: o mesmo para as parcelas, a forma de pagamento e o corretor;
-# - Carteira::Coberturas::Diferenca: o que o PDF diz de diferente do cadastro, para a corretora conferir (#4066).
+# - Carteira::Coberturas::Diferenca: o que o PDF diz de diferente do cadastro, para a corretora conferir (#4066);
+# - Carteira::Coberturas::Procura: a pergunta do cliente que a lista não responde, no texto inteiro do PDF (#4184).
 #
 # O que a coluna `coberturas` guarda, sempre do PDF de agora:
 # - `linhas` (e `incompleta`): o PDF foi lido. `linhas` vazia: não deu para usar;
 # - `pagamento`: as parcelas, a forma e o corretor já foram lidos. Vazio: a apólice não diz, ou não deu para usar;
 # - `so_dele`: o PDF não traz a apólice de mais ninguém, e pode ir para o cliente (Carteira::Coberturas::Ler);
-# - `diferente`, com `linhas` vazia: o PDF está diferente do cadastro, e a corretora ainda não conferiu;
+# - `diferente`: o PDF está diferente do cadastro, e a corretora ainda não conferiu. Com `mesmo_carro` dentro dele, é da mesma pessoa e
+#   do mesmo carro, e responde ao cliente enquanto ela não confere (#4184); sem isso, `linhas` fica vazia e ele não responde nada;
 # - `conferido`: ela já conferiu (Carteira::Pdf::Conferencia, Carteira::Pdf::Aceitar), e o PDF vale para este seguro mesmo
 #   diferente. Sem `linhas`, falta ler. A marca fica quando a leitura é pedida e quando ela termina.
 #
@@ -23,7 +25,9 @@ module Carteira::Coberturas
   COBERTURA = 'cobertura'.freeze
   PARCELA = 'parcela'.freeze
   PDF = 'pdf'.freeze
-  ASSUNTOS = [COBERTURA, PARCELA, PDF].freeze
+  # O que só o texto inteiro responde (Carteira::TextoDoPdf).
+  TEXTO = 'texto'.freeze
+  ASSUNTOS = [COBERTURA, PARCELA, PDF, TEXTO].freeze
   # Por que o PDF não vai para o cliente (`motivo_do_pdf`): não há; ainda não foi lido; está diferente do cadastro; a leitura não
   # garante que é só dele; o mesmo arquivo está no seguro de outra pessoa.
   SEM_PDF = 'sem_pdf'.freeze
@@ -66,7 +70,7 @@ module Carteira::Coberturas
   # diz; nil quando o pagamento ainda não foi lido.
   def pagamento_de(apolice)
     lidas = de(apolice)
-    lidas && (lidas['pagamento'] || ({} if lidas['diferente']))
+    lidas && (lidas['pagamento'] || ({} if parado?(lidas)))
   end
 
   # O pagamento sem o corretor, que não é resposta para o cliente. Vazio: a apólice não diz as parcelas.
@@ -74,7 +78,13 @@ module Carteira::Coberturas
 
   # Já dá para responder deste assunto pelo PDF de agora, nem que seja para dizer que a apólice não diz?
   def pronta?(apolice, assunto)
-    de(apolice).present? && (assunto == COBERTURA || completa?(apolice))
+    return false if de(apolice).blank?
+
+    case assunto
+    when COBERTURA then true
+    when TEXTO then parado?(de(apolice)) || Carteira::TextoDoPdf.tem?(apolice)
+    else completa?(apolice)
+    end
   end
 
   # A apólice responde deste assunto.
@@ -82,17 +92,38 @@ module Carteira::Coberturas
     case assunto
     when COBERTURA then de(apolice).to_h['linhas'].present?
     when PARCELA then parcelas_de(apolice).present?
+    when TEXTO then de(apolice).present? && !parado?(de(apolice)) && Carteira::TextoDoPdf.serve?(apolice)
     else pdf_reconhecido?(apolice)
     end
   end
 
-  # O PDF que espera a corretora conferir não é perguntado: o pagamento dele pode ser de outra pessoa.
-  def falta_o_pagamento?(apolice) = !apolice.coberturas.to_h.keys.intersect?(%w[pagamento diferente])
+  # O PDF que espera a corretora conferir e pode ser de outra pessoa ou de outro carro: nada dele responde ao cliente. lidas: o que a
+  # coluna guarda.
+  def parado?(lidas) = lidas.to_h.key?('diferente') && lidas['diferente'].to_h['mesmo_carro'] != true
+
+  # O PDF foi lido, é deste seguro, até onde se sabe, e o texto dele pode responder.
+  def pode_procurar?(apolice) = de(apolice).present? && !parado?(apolice.coberturas) && liberada?(apolice.account)
+
+  # A leitura garantiu que o PDF é deste seguro? A lista vazia, sozinha, não diz.
+  def confirmado?(apolice)
+    lidas = de(apolice).to_h
+    lidas.key?('conferido') || lidas['so_dele'] == true || lidas.dig('diferente', 'mesmo_carro') == true ||
+      lidas.values_at('linhas', 'pagamento').any?(&:present?)
+  end
+
+  def falta_o_pagamento?(apolice) = !apolice.coberturas.to_h.key?('pagamento') && !parado?(apolice.coberturas)
 
   def so_falta_o_pagamento?(apolice) = lidas?(apolice) && falta_o_pagamento?(apolice)
 
   # Não falta perguntar nada deste PDF.
   def completa?(apolice) = lidas?(apolice) && !falta_o_pagamento?(apolice)
+
+  # O PDF foi lido, e o texto inteiro dele ainda não foi guardado (#4184).
+  def falta_o_texto?(apolice)
+    completa?(apolice) && de(apolice).present? && !parado?(apolice.coberturas) && !Carteira::TextoDoPdf.tem?(apolice)
+  end
+
+  def falta_algo?(apolice) = !completa?(apolice) || falta_o_texto?(apolice)
 
   # O PDF guardado pode ir para o cliente: a leitura confirmou que é deste seguro e que não traz a apólice de mais ninguém (`so_dele`,
   # em Carteira::Coberturas::Ler). O arquivo único com a apólice de várias pessoas levaria os dados de uma para a outra, e na dúvida
@@ -169,7 +200,7 @@ module Carteira::Coberturas
 
   # Pedida há pouco e ainda sem resposta: dá para dizer ao cliente que ela já vem.
   def lendo?(apolice)
-    liberada?(apolice.account) && apolice.pdf.attached? && !completa?(apolice) &&
+    liberada?(apolice.account) && apolice.pdf.attached? && falta_algo?(apolice) &&
       apolice.coberturas_do_pdf == apolice.pdf.blob_id && apolice.coberturas_pedidas_em&.after?(NA_HORA.ago) == true && !desistiu?(apolice)
   end
 
@@ -205,8 +236,9 @@ module Carteira::Coberturas
   end
   private_class_method :marcar
 
+  # O texto que falta só é pedido com o cliente perguntando.
   def perdida?(apolice, prazo)
-    return false if completa?(apolice)
+    return false unless prazo == NA_HORA ? falta_algo?(apolice) : !completa?(apolice)
     return true if apolice.coberturas_pedidas_em.nil?
     return apolice.coberturas_pedidas_em < PERDIDA_DE_VEZ.ago if apolice.coberturas_falhas.to_i >= INSISTE
 
