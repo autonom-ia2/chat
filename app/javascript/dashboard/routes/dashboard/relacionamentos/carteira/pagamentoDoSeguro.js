@@ -113,8 +113,9 @@ export const pagamentoDoSeguro = seguro => {
   const cancelado = Boolean(seguro.canceladoEm);
   const { forma, quantidade, parcelas } = pagamento;
   let caso = { notas: [frase('SEM_AS_PARCELAS'), NOTA] };
-  if (quantidade === A_VISTA) caso = aVista(pagamento, cancelado);
-  else if (pagamento.incompleta) caso = incompleto(pagamento);
+  if (pagamento.incompleta && (parcelas.length || quantidade !== A_VISTA)) {
+    caso = incompleto(pagamento);
+  } else if (quantidade === A_VISTA) caso = aVista(pagamento, cancelado);
   else if (parcelas.length) caso = comAsParcelas(pagamento, cancelado);
   else if (quantidade) {
     caso = {

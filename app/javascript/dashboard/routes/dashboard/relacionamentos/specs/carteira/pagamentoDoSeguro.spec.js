@@ -186,6 +186,7 @@ describe('quando não deu para ler todas', () => {
     [3, 10, 'Li 3 das 10 parcelas', 'Não consegui ler as outras 7.', 3],
     [2, 3, 'Li 2 das 3 parcelas', 'Não consegui ler 1 delas.', 2],
     [3, 3, 'Li 3 parcelas no PDF', 'Pode faltar parcela.', 3],
+    [2, 1, 'Li 2 parcelas no PDF', 'Pode faltar parcela.', 2],
     [3, null, 'Li 3 parcelas no PDF', 'Pode faltar parcela.', 3],
   ])('%i lidas de %s', (lidas, quantidade, forte, nota, quantas) => {
     const parcelas = TRES.slice(0, lidas);
