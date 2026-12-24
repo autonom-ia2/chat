@@ -1795,7 +1795,7 @@
       "OPEN_CRM": "Open CRM",
       "MUDOU_DE_NUMERO": {
         "HEADING": "Talk to the customer",
-        "TEXTO": "Their WhatsApp number changed, and the message was not sent.",
+        "TEXTO": "Their WhatsApp number or email changed, and the message was not sent.",
         "AGORA_NAO": "Not now"
       },
       "BOOKING_ALERT": {
