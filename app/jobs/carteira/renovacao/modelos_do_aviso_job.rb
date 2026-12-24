@@ -1,7 +1,7 @@
 # Pede à Meta os três modelos do lembrete da renovação (#4143), assim que a conta liga, troca de WhatsApp ou autoriza o
 # custo: a análise da Meta leva de minutos a um dia, e o primeiro lembrete não espera por ela. Só no WhatsApp oficial e com o
 # custo autorizado. Repetir é seguro: o Garantir não duplica pelo nome. Com a Meta fora do ar, tenta de novo; o que ainda
-# assim faltar é pedido no envio (AvisoAoCliente::Modelos).
+# assim faltar é pedido de novo uma vez por dia (AvisosDaContaJob). O pedido de autorização já atendido sai do sino.
 class Carteira::Renovacao::ModelosDoAvisoJob < ApplicationJob
   class MetaFora < StandardError; end
 
@@ -15,6 +15,9 @@ class Carteira::Renovacao::ModelosDoAvisoJob < ApplicationJob
 
   def perform(account_id)
     config = Carteira::RenovacaoConfig.find_by(account_id: account_id)
+    return if config.nil?
+
+    Aviso::PedirAutorizacao.recolher(config)
     caixa = Aviso.caixa(config) if Aviso.ligado?(config)
     return unless caixa && Aviso::Modelos.pode_pedir?(caixa)
 

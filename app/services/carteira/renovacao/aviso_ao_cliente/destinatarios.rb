@@ -9,7 +9,7 @@
 # - chegou a 30, 15 ou 7 dias do fim com o lembrete já ligado e o seguro já na carteira. O que passou antes disso não sai
 #   atrasado: a conta que liga hoje, ou que acaba de trazer a planilha, não dispara tudo de uma vez;
 # - ainda não teve este lembrete, e o último foi há ESPACO ou mais;
-# - não teve resposta: qualquer mensagem do cliente depois do último lembrete deste seguro para os próximos;
+# - não teve resposta: qualquer mensagem do cliente depois do último lembrete deste seguro que chegou a ele para os próximos;
 # - não tem uma apólice nova já guardada que ninguém ligou a ele (o mesmo cliente, tipo e item, com a vigência emendada).
 # Quem já recebeu um lembrete hoje fica para amanhã.
 #
@@ -92,7 +92,7 @@ class Carteira::Renovacao::AvisoAoCliente::Destinatarios
   end
 
   def respondeu?(apolice)
-    ultimo = passos(apolice).map(&:quando).max
+    ultimo = passos(apolice).select { |passo| passo.tipo == Aviso::ENVIADO }.map(&:quando).max
     resposta = respostas[apolice.contact_id]
     ultimo.present? && resposta.present? && resposta > ultimo
   end

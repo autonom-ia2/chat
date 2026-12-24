@@ -4,7 +4,10 @@
 #
 # `impedimento` é conferido antes. ESPERAR: a caixa desconectou, a equipe e o cliente estão conversando (houve mensagem há pouco),
 # nenhum modelo pode sair ainda ou o conector não respondeu; a próxima passada da rotina tenta de novo. SEM_WHATSAPP: o número
-# do cliente não tem WhatsApp, e insistir não adianta.
+# do cliente não tem WhatsApp, e insistir não adianta. `espera?` é a parte que não fala com ninguém de fora.
+#
+# No oficial, o destino é o número guardado no vínculo do cliente com a caixa: só serve o vínculo do telefone que a ficha tem
+# hoje. O antigo pode ser de outra pessoa.
 class Carteira::Renovacao::AvisoAoCliente::Envio
   Aviso = Carteira::Renovacao::AvisoAoCliente
   Numero = Crm::BookingV2::Notices::WahaChat
@@ -13,18 +16,17 @@ class Carteira::Renovacao::AvisoAoCliente::Envio
   SEM_WHATSAPP = 'no_whatsapp'.freeze
 
   # vez: Destinatarios::Vez.
-  def initialize(config, contato, vez)
+  def initialize(caixa, contato, vez)
+    @caixa = caixa
     @contato = contato
     @vez = vez
-    @caixa = Aviso.caixa(config)
   end
 
   # -> nil quando pode sair.
   def impedimento
-    return ESPERAR if @caixa.nil? || Aviso.caiu?(@caixa) || conversando?
-    return (ESPERAR if modelo.nil?) unless livre?
+    return ESPERAR if espera?
 
-    do_numero if conversa.nil?
+    do_numero if livre? && conversa.nil?
   end
 
   # passos: os ids dos passos da história que a mensagem cumpre. -> a mensagem.
@@ -36,13 +38,28 @@ class Carteira::Renovacao::AvisoAoCliente::Envio
                                          literal_content: true, literal_template_params: !livre?).perform
   end
 
+  def espera?
+    @caixa.nil? || Aviso.caiu?(@caixa) || conversando? || (!livre? && modelo.nil?)
+  end
+
   private
+
+  # O cliente nesta caixa.
+  def vinculos
+    todos = ContactInbox.where(contact_id: @contato.id, inbox_id: @caixa.id)
+    Aviso.oficial?(@caixa) ? todos.where(source_id: numeros_da_ficha) : todos
+  end
+
+  # Com e sem o nono dígito, como o WhatsApp guarda o número brasileiro.
+  def numeros_da_ficha
+    Crm::BookingV2::PhoneLookup.candidates(@contato.phone_number).map { |numero| numero.delete_prefix('+') }
+  end
 
   def conversa
     return @conversa if defined?(@conversa)
 
-    @conversa = Conversation.where(account_id: @caixa.account_id, inbox_id: @caixa.id, contact_id: @contato.id, status: %i[open pending])
-                            .order(:id).last
+    @conversa = Conversation.where(account_id: @caixa.account_id, inbox_id: @caixa.id, contact_id: @contato.id)
+                            .where(contact_inbox_id: vinculos.select(:id), status: %i[open pending]).order(:id).last
   end
 
   def conversando?
@@ -80,8 +97,7 @@ class Carteira::Renovacao::AvisoAoCliente::Envio
   end
 
   def abrir_conversa
-    contact_inbox = ContactInbox.find_by(contact_id: @contato.id, inbox_id: @caixa.id) ||
-                    ContactInboxBuilder.new(contact: @contato, inbox: @caixa, source_id: nil).perform
+    contact_inbox = vinculos.order(:id).last || ContactInboxBuilder.new(contact: @contato, inbox: @caixa, source_id: nil).perform
     ConversationBuilder.new(params: ActionController::Parameters.new(status: 'open'), contact_inbox: contact_inbox).perform
   end
 end

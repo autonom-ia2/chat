@@ -67,6 +67,21 @@ describe('#mutations', () => {
         4: { id: 4, primary_actor_id: 4 },
       });
     });
+
+    // #4143
+    it('keeps a pending request and the daily warning of the same actor', () => {
+      const actor = {
+        primary_actor_id: 1,
+        primary_actor_type: 'Carteira::RenovacaoConfig',
+      };
+      const state = { records: {} };
+      mutations[types.SET_NOTIFICATIONS](state, [
+        { id: 1, ...actor, meta: { pedido: 'autorizar_lembrete' } },
+        { id: 2, ...actor, meta: { quantos: 3 } },
+        { id: 3, ...actor, meta: { quantos: 5 } },
+      ]);
+      expect(Object.keys(state.records)).toEqual(['1', '3']);
+    });
   });
   describe('#UPDATE_NOTIFICATION', () => {
     it('update notifications ', () => {

@@ -119,6 +119,16 @@ RSpec.describe Carteira::Renovacao::AvisoAoCliente::Avisar do
         expect(Conversation.where(contact_id: marina.id)).to be_empty
       end
 
+      it 'a conta que desliga durante a conferência não manda nada' do
+        stub_request(:get, 'https://waha.test/api/contacts/check-exists').with(query: hash_including({})).to_return do
+          Carteira::RenovacaoConfig.find(config.id).update!(aviso_ligado_em: nil)
+          { status: 200, body: { numberExists: true, chatId: '5511900000023@c.us' }.to_json, headers: { 'Content-Type' => 'application/json' } }
+        end
+
+        expect(avisar(config)).to be_nil
+        expect([lembretes.count, lembretes_de(seguro).count]).to eq([0, 0])
+      end
+
       it 'com o conector fora do ar, tenta de novo depois' do
         conector_responde({}, status: 500)
 
@@ -155,6 +165,23 @@ RSpec.describe Carteira::Renovacao::AvisoAoCliente::Avisar do
 
       expect(mensagem.content).to eq(texto_dos_30)
       expect(mensagem.additional_attributes['template_params']).to be_nil
+    end
+
+    it 'com o telefone da ficha trocado, vai para o novo, nunca para o antigo' do
+      modelos_do_lembrete(oficial, { 30 => 'APPROVED' })
+      antiga = conversa_com(marina, oficial, quando: 5.hours.ago, numero: '+5511900000099')
+
+      conversa = avisar(config).conversation
+
+      expect(conversa).not_to eq(antiga)
+      expect(conversa.contact_inbox).to have_attributes(contact_id: marina.id, source_id: '5511900000023')
+    end
+
+    it 'o número guardado sem o nono dígito é o mesmo cliente' do
+      marina.update!(phone_number: '+5511987650023')
+      conversa = conversa_com(marina, oficial, quando: 5.hours.ago, numero: '+551187650023')
+
+      expect(avisar(config).conversation).to eq(conversa)
     end
 
     it 'com o modelo do dia em análise, sai o texto de outro já aprovado' do

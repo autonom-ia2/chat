@@ -39,6 +39,21 @@ RSpec.describe Carteira::Renovacao::ModelosDoAvisoJob do
     expect(client).not_to have_received(:create)
   end
 
+  it 'com o custo autorizado, tira do sino o pedido de autorização, e só ele' do
+    config = ligar_lembrete(account, caixa: oficial)
+    dono = create(:user, account: account, role: :administrator)
+    metas = [{ 'pedido' => 'autorizar_lembrete' }, { 'quantos' => 3 }]
+    metas.each do |meta|
+      create(:notification, account: account, user: dono, notification_type: 'carteira_renovacao', primary_actor: config, meta: meta)
+    end
+    described_class.perform_now(account.id)
+    antes = Notification.count
+    autorizar_custo(account)
+    described_class.perform_now(account.id)
+
+    expect([antes, Notification.pluck(:meta)]).to eq([2, [{ 'quantos' => 3 }]])
+  end
+
   it 'com a Meta fora do ar, tenta de novo depois' do
     ligar_lembrete(account, caixa: oficial)
     autorizar_custo(account)

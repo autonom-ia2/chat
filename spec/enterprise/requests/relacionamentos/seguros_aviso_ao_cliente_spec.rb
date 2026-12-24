@@ -41,6 +41,19 @@ RSpec.describe 'Carteira de seguros: pedir a autorização do lembrete', type: :
       .to eq(['Falta a sua autorização', 'Autorize o custo do WhatsApp para o lembrete da renovação chegar aos clientes'])
   end
 
+  it 'atendido, o pedido sai do sino, e dá para pedir de novo se a autorização for desligada' do
+    monta = pessoa_com(%w[contact_manage crm_view crm_manage_pipelines])
+    ligar(monta)
+    autorizar_custo(account)
+    Carteira::Renovacao::AvisosDaContaJob.perform_now(account.id)
+    no_sino = Notification.count
+    WhatsappTemplateConsent.create!(account: account, marca: 'utility', acao: WhatsappTemplateConsent::DESLIGOU, versao_aviso: 'v1',
+                                    texto_aviso: 'Aviso.')
+    get caminho, headers: monta.create_new_auth_token
+
+    expect([no_sino, response.parsed_body['aviso']['autorizacao']['pedida']]).to eq([0, false])
+  end
+
   it 'com o custo já autorizado, não pede nada' do
     autorizar_custo(account)
 

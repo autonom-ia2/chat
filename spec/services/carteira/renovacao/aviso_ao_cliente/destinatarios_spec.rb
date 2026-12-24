@@ -73,6 +73,14 @@ RSpec.describe Carteira::Renovacao::AvisoAoCliente::Destinatarios do
     expect([antes, vezes.size]).to eq([1, 0])
   end
 
+  it 'o lembrete que não chegou não conta: a mensagem do cliente sobre outro assunto não para os próximos' do
+    apolice = seguro(15)
+    avisado(apolice, marco: 30, quando: 15.days.ago, tipo: 'aviso_nao_saiu')
+    conversa_com(marina, caixa, quando: 12.days.ago)
+
+    expect(vezes.map(&:marco)).to eq([15])
+  end
+
   it 'não chama o cancelado, o que renovou, o que não renovou nem o tirado do quadro' do
     %i[cancelado_em renovado_em nao_renovou_em renovacao_card_removido_em].each_with_index do |coluna, indice|
       seguro(30, pessoa: outra_pessoa(10 + indice), **{ coluna => 1.day.ago })

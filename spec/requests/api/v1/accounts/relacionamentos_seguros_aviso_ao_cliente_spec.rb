@@ -78,6 +78,16 @@ RSpec.describe 'Carteira de seguros: lembrete da renovação ao cliente', type: 
     expect(config.aviso_inbox_id).to eq(outra.id)
   end
 
+  it 'trocar só o WhatsApp, com o lembrete ligado, também pede os modelos' do
+    caixa_do_celular(account)
+    outra = caixa_do_celular(account, sessao: '5511900002222')
+    pedido = Carteira::Renovacao::ModelosDoAvisoJob
+    expect { guardar({ avisoCaixaId: outra.id }) }.not_to have_enqueued_job(pedido)
+    guardar({ avisarCliente: true, avisoCaixaId: outra.id })
+
+    expect { guardar({ avisoCaixaId: caixa_oficial(account).id }) }.to have_enqueued_job(pedido).with(account.id)
+  end
+
   it 'sem escolher, fica com o WhatsApp em que estão os clientes da carteira' do
     caixa_do_celular(account)
     dos_clientes = caixa_do_celular(account, sessao: '5511900002222')

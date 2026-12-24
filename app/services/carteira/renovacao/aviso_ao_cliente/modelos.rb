@@ -1,6 +1,6 @@
 # Os modelos da Meta do lembrete da renovação (#4143), só para o WhatsApp oficial: fora da conversa aberta, a Meta só deixa
 # sair modelo aprovado. Os três (Whatsapp::Templates::Finalidades::RenovacaoAviso) são pedidos assim que a conta liga
-# (Carteira::Renovacao::ModelosDoAvisoJob) e, se faltar, no próprio envio.
+# (Carteira::Renovacao::ModelosDoAvisoJob) e, se faltar, uma vez por dia. O envio só lê: não fala com a Meta.
 #
 # Só com a autorização do custo (WhatsappTemplateConsent): `utility` sempre, e `marketing` se a Meta classificou todos os
 # aprovados como propaganda, que custa mais. O texto de um momento serve para o outro: enquanto o do dia não é aprovado, sai
@@ -21,12 +21,12 @@ module Carteira::Renovacao::AvisoAoCliente::Modelos
 
   module_function
 
-  # -> [momento do texto, resultado do Garantir] que pode sair agora para o contato, ou nil. `criar` só pede à Meta o do dia.
+  # -> [momento do texto, resultado do Garantir] que pode sair agora para o contato, ou nil.
   def para(caixa, marco, contato)
     return unless WhatsappTemplateConsent.ativo?(caixa.account, UTILIDADE)
 
     [marco, *(Aviso::MARCOS.keys - [marco])].each do |momento|
-      modelo = garantir(caixa, momento, criar: momento == marco)
+      modelo = garantir(caixa, momento, criar: false)
       return [momento, modelo] if modelo[:status] == PRONTO && pode?(caixa.account, contato, modelo[:categoria])
     end
     nil

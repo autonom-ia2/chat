@@ -42,11 +42,14 @@ class Carteira::Renovacao::SalvarAjustes
     config = Carteira::RenovacaoConfig.find_or_initialize_by(account_id: @account.id)
     Carteira::RenovacaoConfig.transaction(requires_new: true) { config.update!(novos) } unless novos.empty?
     Carteira::Cotacao::Modelos.pedir(config) if config.saved_change_to_inbox_id? || config.saved_change_to_quem_cota?
-    depois_do_aviso(config) if @dados['avisarCliente']
+    depois_do_aviso(config) if @dados.keys.intersect?(Aviso::Escolhas::CAMPOS)
     config
   end
 
   def depois_do_aviso(config)
+    Aviso::PedirAutorizacao.recolher(config)
+    return unless Aviso.ligado?(config) && (@dados['avisarCliente'] || config.saved_change_to_aviso_inbox_id?)
+
     Carteira::Renovacao::ModelosDoAvisoJob.perform_later(config.account_id)
     vinculo = AccountUser.find_by(account_id: @account.id, user_id: @user&.id)
     return if Aviso.pode_autorizar?(vinculo) || Aviso::Modelos.falta_autorizar(config.aviso_inbox).nil?

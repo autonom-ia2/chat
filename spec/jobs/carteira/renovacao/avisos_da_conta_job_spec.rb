@@ -36,6 +36,18 @@ RSpec.describe Carteira::Renovacao::AvisosDaContaJob do
     expect { described_class.perform_now(account.id) }.to have_enqueued_job(do_cliente).once
   end
 
+  it 'quem espera a Meta não toma a vaga de quem já pode receber' do
+    stub_const("#{described_class}::POR_PASSADA", 1)
+    config.update!(aviso_inbox: caixa_oficial(account))
+    autorizar_custo(account)
+    modelos_do_lembrete(config.aviso_inbox, { 30 => 'PENDING', 15 => 'PENDING', 7 => 'PENDING' })
+    cliente_com_seguro(10)
+    conversando = cliente_com_seguro(11)
+    conversa_com(conversando, config.aviso_inbox, quando: 5.hours.ago)
+
+    expect { described_class.perform_now(account.id) }.to have_enqueued_job(do_cliente).with(account.id, conversando.id).once
+  end
+
   it 'não fala com ninguém de madrugada, à noite nem no domingo, no fuso da conta' do
     cliente_com_seguro(10)
     # 08h59 e 19h de quinta, e meio-dia de domingo, em São Paulo.

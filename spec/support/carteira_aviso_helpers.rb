@@ -22,9 +22,11 @@ module CarteiraAvisoHelpers
     caixa.channel.update_columns(message_templates: modelos) # rubocop:disable Rails/SkipsModelValidations
   end
 
-  # Uma conversa do cliente na caixa, com a última mensagem dele em `quando`.
-  def conversa_com(contato, caixa, quando:)
-    conversa = create(:conversation, account: contato.account, inbox: caixa, contact: contato, status: :open)
+  # Uma conversa do cliente na caixa, com a última mensagem dele em `quando`. No oficial, `numero` é o do WhatsApp dele.
+  def conversa_com(contato, caixa, quando:, numero: contato.phone_number)
+    do_oficial = numero.delete_prefix('+') if caixa.channel.is_a?(Channel::Whatsapp)
+    vinculo = create(:contact_inbox, contact: contato, inbox: caixa, source_id: do_oficial)
+    conversa = create(:conversation, account: contato.account, inbox: caixa, contact: contato, contact_inbox: vinculo, status: :open)
     mensagem_do_cliente(conversa, quando: quando)
     conversa
   end
