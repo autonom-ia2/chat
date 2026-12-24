@@ -66,9 +66,8 @@ const coberto = el => {
 
 const compute = () => {
   if (!targetEl || targetEl.offsetParent === null) {
-    // A que fica espera o alvo voltar (a lista recarregou, o menu fechou).
-    if (fica) box.value = null;
-    else stop();
+    // Espera o alvo voltar (a lista recarregou, o menu fechou).
+    box.value = null;
     return;
   }
   if (fica && coberto(targetEl)) {
@@ -179,8 +178,9 @@ const trazer = el => {
   });
 };
 
-// A luz que fica acompanha o alvo: some embaixo de uma janela e volta quando ela fecha ou o alvo reaparece. Apaga
-// quando a pessoa já está nele (o campo com o cursor) e passa do botão que abre para o lugar, se ele apareceu.
+// A luz acompanha o alvo: anda com ele quando o painel do Guia abre ou fecha ao lado, some se a tela recarrega e volta
+// com ele, e passa do botão que abre para o lugar, se ele apareceu. A que fica também some embaixo de uma janela, e apaga
+// quando a pessoa já está no lugar (o campo com o cursor).
 const acompanhar = anchor => {
   // Perdeu a marca: o lugar agora é outro (a primeira conversa chegou, e o aviso de lista vazia continua na tela).
   const perdido =
@@ -195,7 +195,7 @@ const acompanhar = anchor => {
     box.value = null;
     return;
   }
-  if (!escondido && targetEl.contains(document.activeElement)) stop();
+  if (fica && !escondido && targetEl.contains(document.activeElement)) stop();
   else compute();
 };
 
@@ -216,14 +216,9 @@ start = (anchor, { fica: semPrazo = false, jaVistos } = {}) => {
       escondido = achado.abre ? anchor : null;
       trazer(el);
       compute();
-      if (!targetEl) return;
       attach();
       settleTimer = setTimeout(compute, 350); // recompute after smooth scroll settles
-      // O painel do Guia abriu ou fechou ao lado, e o lugar andou: a luz vai junto.
-      vigia = setInterval(() => {
-        if (fica) acompanhar(anchor);
-        else if (targetEl.offsetParent) compute();
-      }, VIGIA_MS);
+      vigia = setInterval(() => acompanhar(anchor), VIGIA_MS);
       if (!fica) dismissTimer = setTimeout(stop, TIMEOUT_MS);
     } else if (tentativas >= (fica ? POLL_MAX_FICA : POLL_MAX)) {
       stop(); // element never appeared — clear timers + store state, no stale anchor left behind

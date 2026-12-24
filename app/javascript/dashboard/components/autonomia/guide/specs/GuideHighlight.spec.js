@@ -16,8 +16,10 @@ describe('GuideHighlight', () => {
 
   beforeEach(() => {
     vi.useFakeTimers();
-    vi.spyOn(HTMLElement.prototype, 'offsetParent', 'get').mockReturnValue(
-      document.body
+    vi.spyOn(HTMLElement.prototype, 'offsetParent', 'get').mockImplementation(
+      function pai() {
+        return this.isConnected ? document.body : null;
+      }
     );
     vi.spyOn(Element.prototype, 'getClientRects').mockReturnValue([{}]);
     vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(
@@ -98,12 +100,20 @@ describe('GuideHighlight', () => {
     expect(wrapper.find('.animate-ping').exists()).toBe(false);
   });
 
-  it('não apaga antes da hora se a tela troca o lugar pelo carregando', async () => {
+  it('volta com o lugar se a tela recarrega, dentro do mesmo prazo', async () => {
+    const acesa = () => wrapper.find('.animate-ping').exists();
     por('<button id="novo" data-guia="novo">Novo</button>');
     await acender('novo');
     document.getElementById('novo').remove();
+    window.dispatchEvent(new Event('scroll'));
     await passar(1000);
-    expect(wrapper.find('.animate-ping').exists()).toBe(true);
+    expect(acesa()).toBe(false);
+
+    por('<button data-guia="novo" data-topo="206">Novo</button>');
+    await passar(500);
+    expect(topoDoAnel()).toBe('200px');
+    await passar(7000);
+    expect(acesa()).toBe(false);
   });
 
   it('some quando a pessoa toca em qualquer lugar', async () => {
