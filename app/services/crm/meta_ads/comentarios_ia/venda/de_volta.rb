@@ -48,7 +48,8 @@ class Crm::MetaAds::ComentariosIa::Venda::DeVolta
   # ou o agente parado foi religado, e a versão dele muda. O pedido que não entrou na fila não conta: o job repetido o faz. -> foi pedida?
   def self.uma_vez(pergunta, porta)
     chave = "comentarios_ia/venda/de_volta/#{pergunta.id}/#{porta.id}/#{porta.agent.cache_key_with_version}"
-    return false unless Rails.cache.write(chave, true, unless_exist: true, expires_in: UMA_VEZ)
+    # Falso é "já existe". Com o cache fora do ar vem nil, e ninguém fica sem resposta por isso.
+    return false if Rails.cache.write(chave, true, unless_exist: true, expires_in: UMA_VEZ) == false
 
     yield
     true

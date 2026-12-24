@@ -97,6 +97,12 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Venda::DeVolta do
         expect { responder }.to have_enqueued_job(resposta).with(conversation.id, pergunta.id).once
       end
 
+      it 'cache fora do ar: responde assim mesmo' do
+        escreve
+        allow(Rails.cache).to receive(:write).and_return(nil)
+        expect { responder }.to have_enqueued_job(resposta).once
+      end
+
       it 'saiu e voltou logo em seguida: responde de novo', :aggregate_failures do
         pergunta = escreve
         responder
