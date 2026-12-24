@@ -194,7 +194,7 @@ RSpec.describe Autonomia::Guide::Tarefas::Lote do
   describe 'as mensagens da conta durante o lote' do
     let(:conversa) { create(:conversation, account: conta, contact: contatos.first) }
 
-    def rodar_ate_o_fim!
+    def expect_ir_ate_o_fim
       rodar_lote!(tarefa)
       expect(tarefa.reload.status).to eq('aguardando_ok_canario')
       tarefa.mudar!('seguir')
@@ -216,7 +216,7 @@ RSpec.describe Autonomia::Guide::Tarefas::Lote do
         create(:message, :bot_message, conversation: conversa, account: conta)
       end
 
-      rodar_ate_o_fim!
+      expect_ir_ate_o_fim
     end
 
     it 'não para por mensagem a quem o lote não mexeu nem por nota interna', :aggregate_failures do
@@ -226,7 +226,7 @@ RSpec.describe Autonomia::Guide::Tarefas::Lote do
         create(:message, :bot_message, conversation: conversa, account: conta, private: true)
       end
 
-      rodar_ate_o_fim!
+      expect_ir_ate_o_fim
     end
 
     it 'para pela automação mesmo quando o cliente acabou de escrever', :aggregate_failures do
