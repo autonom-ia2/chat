@@ -18,7 +18,8 @@ class Crm::MetaAds::ComentariosIa::Venda::Pedido
   # Os que não deram, da conta toda: [{ 'kind', 'target_id', 'perfil', 'inbox_id', 'error', 'at', … }], o mais novo primeiro.
   def self.que_nao_deram(account)
     guardados = ::Redis::Alfred.with { |conn| conn.hgetall(chave(account.id)) }.values.map { |json| como_esta(JSON.parse(json)) }
-    guardados.select { |dados| dados['status'] == NAO_DEU }.sort_by { |dados| -dados['at'] }
+    # O prazo do Redis é o da conta toda e recomeça a cada pedido: o de cada um é conferido aqui.
+    guardados.select { |dados| dados['status'] == NAO_DEU && dados['at'] >= GUARDA.ago.to_i }.sort_by { |dados| -dados['at'] }
   end
 
   def self.como_esta(dados)

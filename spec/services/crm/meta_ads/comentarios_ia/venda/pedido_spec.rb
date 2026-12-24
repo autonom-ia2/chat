@@ -30,6 +30,14 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Venda::Pedido do
     end
   end
 
+  it 'o que não deu há mais tempo que a guarda sai da lista, mesmo com a conta fazendo outros pedidos' do
+    novo = described_class.new(account, { 'kind' => 'ad', 'ad_id' => '7' })
+    travel_to((described_class::GUARDA + 1.minute).ago) { pedido.nao_deu!(pedido.abrir!(texto: 'Curso'), 'not_on') }
+    novo.nao_deu!(novo.abrir!(texto: 'Livro'), 'not_on')
+
+    expect(described_class.que_nao_deram(account).pluck('target_id')).to eq(['7'])
+  end
+
   it 'cada conta lê só os seus' do
     pedido.nao_deu!(pedido.abrir!(texto: 'Curso'), 'not_on')
     expect(described_class.que_nao_deram(create(:account))).to eq([])
