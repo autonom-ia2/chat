@@ -177,6 +177,37 @@ RSpec.describe Carteira::Coberturas::Procura, :aggregate_failures do
       expect(cliente).to have_received(:create).twice
     end
 
+    # Negar o que a apólice cobre é o pior erro.
+    it 'o que conferiu na primeira não se perde quando a segunda vem vazia ou falha' do
+      com_o_texto(aviso)
+      responde([['em até 7 dias', 1], ['não cobre granizo', 1]], [])
+      expect(procurar).to have_attributes(trechos: [include('trecho' => frase)], faltou: true, nada?: false)
+
+      lista = [['em até 7 dias', 1], ['não cobre granizo', 1]].map { |trecho, pagina| { trecho: trecho, pagina: pagina, do_seguro: true } }
+      primeira = { text: { numero: nil, fim_vigencia: nil, outros_segurados: false, trechos: lista }.to_json, usage: {} }
+      idas = [-> { primeira }, -> { raise Crm::Ai::ResponsesClient::Error, 'fora do ar' }]
+      allow(cliente).to receive(:create) { idas.shift.call }
+      expect(procurar).to have_attributes(trechos: [include('trecho' => frase)], faltou: true, nada?: false)
+    end
+
+    it 'a primeira trouxe algo que não confere e a segunda nada: não se diz que não aparece' do
+      com_o_texto(aviso)
+      responde([['não cobre granizo', 1]], [])
+
+      expect(procurar).to have_attributes(trechos: [], nada?: false)
+    end
+
+    it 'a primeira não viu que o arquivo tem a apólice de mais alguém, e a segunda viu: a página do outro não responde' do
+      com_o_texto("CPF 123.456.789-09\nCapa", "CPF 529.982.247-25\n#{aviso}", guardado: lidas.merge('so_dele' => nil, 'conferido' => {}))
+      textos = [[false, [['em até 7 dias', 2], ['não cobre granizo', 2]]], [true, []]].map do |outros, trazidos|
+        lista = trazidos.map { |trecho, pagina| { trecho: trecho, pagina: pagina, do_seguro: true } }
+        { text: { numero: nil, fim_vigencia: nil, outros_segurados: outros, trechos: lista }.to_json, usage: {} }
+      end
+      allow(cliente).to receive(:create).and_return(*textos)
+
+      expect(procurar).to have_attributes(trechos: [], nada?: false)
+    end
+
     # O cliente está esperando: a segunda só tem o que sobrou da primeira.
     it 'cabe no tempo que resta; quando ele acabou, valem os que conferem na primeira' do
       com_o_texto(aviso)

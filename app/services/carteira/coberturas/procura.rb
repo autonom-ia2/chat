@@ -4,8 +4,8 @@
 # O modelo devolve os trechos que respondem e a página de cada um; só fica o que está escrito nela (`escrito`), com a frase inteira em
 # volta (Carteira::Coberturas::Frase): o "não" e o "exceto" que ele deixou para trás mudam a resposta. A quebra de linha, o
 # espaço, o hífen e o acento não contam como diferença; todo valor, telefone, prazo e data do trecho tem de estar inteiro na página.
-# Quando algum não confere, ou a chamada falha, ele procura mais uma vez, por dentro; na segunda, valem os que conferem, com a marca de
-# que algum ficou de fora (`faltou`).
+# Quando algum não confere, ou a chamada falha, ele procura mais uma vez, por dentro; no fim valem os que conferem, das duas, com a marca
+# de que algum ficou de fora (`faltou`).
 #
 # "NÃO APARECE" (`nada?`) só com o PDF inteiro lido e enviado (`inteiro`), e nunca pelo endosso, que só escreve o que mudou. O PDF longo
 # demais vai com as páginas do segurado primeiro.
@@ -81,6 +81,8 @@ class Carteira::Coberturas::Procura < Carteira::Coberturas::Pergunta
     @todas = texto.paginas
     @paginas = que_cabem(@todas)
     @ate = agora + TIMEOUT
+    @conferidos = []
+    @faltou = @outros_segurados = false
     procurar(texto.inteiro && @paginas.size == texto.paginas.size)
   end
 
@@ -90,13 +92,21 @@ class Carteira::Coberturas::Procura < Carteira::Coberturas::Pergunta
     tentativas ||= 0
     tentativas += 1
     resposta = resposta_do_modelo(@paginas, documento_do_pdf)
-    trechos = conferidos(resposta, ultima: !outra?(tentativas))
-    Achado.new(trechos.uniq, inteiro && resposta['endosso'] != true, trechos.size < resposta['trechos'].size)
+    conferir(resposta)
+    # O que a primeira viu e a segunda não: não dá para dizer que não aparece.
+    Achado.new(@conferidos, inteiro && !@faltou && resposta['endosso'] != true, @faltou && resposta['trechos'].empty?)
   rescue NAO_CONFERE, Cortada, LEITURA::Falhou => e
     retry if outra?(tentativas)
-    Rails.logger.warn("[carteira][procura] account_id=#{@account.id} apolice=#{@apolice.id} sem_resposta #{e.class.name}")
-    nil
+    o_que_conferiu(e)
   rescue LEITURA::Desligada, LEITURA::SemIa
+    nil
+  end
+
+  # Acabaram as tentativas sem uma resposta inteira.
+  def o_que_conferiu(erro)
+    return Achado.new(@conferidos, false, true) if @conferidos.any?
+
+    Rails.logger.warn("[carteira][procura] account_id=#{@account.id} apolice=#{@apolice.id} sem_resposta #{erro.class.name}")
     nil
   end
 
@@ -116,23 +126,28 @@ class Carteira::Coberturas::Procura < Carteira::Coberturas::Pergunta
     (dele + outras).take_while { |pagina| (tamanho += pagina.texto.length) <= CARACTERES }.sort_by(&:numero)
   end
 
-  # Nenhum trecho é resposta. Trouxe, e nenhum confere: não se sabe. O que não confere pode ser a exclusão que muda a resposta: por ele,
-  # vale procurar de novo.
-  def conferidos(resposta, ultima:)
+  # Nenhum trecho é resposta. O que não confere pode ser a exclusão que muda a resposta: por ele, vale procurar de novo. O que já conferiu
+  # numa tentativa vale até o fim, a não ser que a outra diga que o arquivo tem a apólice de mais alguém e a página seja dele.
+  def conferir(resposta)
+    @outros_segurados ||= resposta['outros_segurados'] != false
+    @conferidos.reject! { |um| de_outra_pessoa?(da_pagina(um)) }
     raise NAO_CONFERE unless deste_seguro?(resposta)
 
-    @outros_segurados = resposta['outros_segurados'] != false
     trazidos = resposta['trechos'].grep(Hash)
     escritos = trazidos.filter_map { |trazido| escrito(trazido) }
-    raise NAO_CONFERE if ultima ? escritos.empty? && trazidos.any? : escritos.size < trazidos.size
+    @conferidos = (escritos + @conferidos).uniq { |um| um.values_at('trecho', 'pagina') }
+    return if escritos.size == trazidos.size
 
-    escritos
+    @faltou = true
+    raise NAO_CONFERE
   end
+
+  def da_pagina(trazido) = @paginas.find { |uma| uma.numero == trazido['pagina'] }
 
   # -> o trecho como fica, com a frase inteira, ou nil. `curto`: o que vai quando não couberem todos.
   def escrito(trazido)
     trecho = trazido['trecho'].to_s
-    pagina = @paginas.find { |uma| uma.numero == trazido['pagina'] }
+    pagina = da_pagina(trazido)
     return if pagina.nil? || trecho.length > MAXIMO_DO_TRECHO || de_outra_pessoa?(pagina)
 
     frase, curta = na_pagina(trecho, pagina.texto)

@@ -59,8 +59,8 @@ module Autonomia::Agents::Tools::Native::SegurosDoCliente::Orientacoes
              '`seguro` de que ele fala; se não souber qual é, pergunte. Ter a cobertura não é promessa de pagamento: quem decide cada ' \
              'caso é a seguradora. ' \
              'Parcela: responda por `pagamento` (`proxima` é a que vem) e diga que por aqui você não vê se ela já foi paga. Falta a data ' \
-             'ou o valor: `procurar`; sem achar, diga quantas são, quanto é cada uma e que a data não aparece na apólice. Não calcule nem ' \
-             'invente. Boleto, atraso ou mudar o pagamento: diga o que a apólice traz e passe para a equipe. ' \
+             'ou o valor: `procurar`; se `procura` disser que não está escrito, diga quantas são, quanto é cada uma e que a data não ' \
+             'aparece na apólice. Não calcule nem invente. Boleto, atraso ou mudar o pagamento: diga o que a apólice traz e passe para a equipe. ' \
              'Ele pediu a apólice ou o PDF: consulte com `pdf` e faça o que vier em `pdf`.'
   }.freeze
 end
