@@ -71,13 +71,27 @@ module Autonomia::Agents::Answerer::LinkSemMarca
   def linha_da_citacao(saida, inicio, depois)
     linha = inicio.zero? ? 0 : (saida.rindex("\n", inicio - 1) || -1) + 1
     antes = saida[linha...inicio].strip
-    linha if (antes.empty? || MARCADORES.include?(antes)) && fim_da_linha?(saida, depois)
+    linha if (antes.empty? || marcador?(antes)) && fim_da_linha?(saida, depois)
   end
 
-  # A frase de cima anuncia a citação com dois-pontos, ou não há mais nada na resposta: o endereço fica.
+  # "-", "•", "1." ou "1)".
+  def marcador?(texto)
+    numero = texto.delete_suffix('.').delete_suffix(')')
+    MARCADORES.include?(texto) || (numero != texto && numero.present? && numero.each_char.all? { |letra| letra.between?('0', '9') })
+  end
+
+  # A frase de cima anuncia a citação com dois-pontos, ou não há mais nada na resposta: o endereço fica. Na lista, a frase vem antes
+  # dos outros endereços.
   def e_a_resposta?(saida, linha, depois)
-    antes = saida[0...linha]
-    antes.present? ? anuncia?(antes) : saida[depois..].to_s.partition("\n").last.blank?
+    antes = saida[0...linha].lines
+    antes.pop while antes.any? && (antes.last.blank? || so_a_citacao?(antes.last))
+    antes.any? ? anuncia?(antes.last) : saida[depois..].to_s.partition("\n").last.blank?
+  end
+
+  def so_a_citacao?(linha)
+    primeiro, resto = linha.strip.split(' ', 2)
+    texto = marcador?(primeiro) ? resto.to_s : linha.strip
+    texto.start_with?('([') && texto.end_with?('))')
   end
 
   # Tira a linha e a quebra que a separa do resto. -> de onde a procura segue.

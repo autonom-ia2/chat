@@ -81,6 +81,16 @@ RSpec.describe Autonomia::Agents::Answerer::LinkSemMarca do
     expect(limpo.call("O site:\n- #{citacao}\n\nQuer ajuda?")).to eq("O site:\n- https://www.gov.br/samu\n\nQuer ajuda?")
   end
 
+  it 'com `:da_busca`, a lista de endereços que a frase anuncia fica inteira, e a que ninguém anunciou sai inteira', :aggregate_failures do
+    um = '([a.com](https://a.com/x?utm_source=openai))'
+    dois = '([b.com](https://b.com/y?utm_source=openai))'
+    limpo = ->(texto) { described_class.limpar(texto, sem_citacao: :da_busca) }
+
+    expect(limpo.call("Os sites:\n- #{um}\n- #{dois}\n\nQuer ajuda?")).to eq("Os sites:\n- https://a.com/x\n- https://b.com/y\n\nQuer ajuda?")
+    expect(limpo.call("Os sites:\n1. #{um}\n2) #{dois}")).to eq("Os sites:\n1. https://a.com/x\n2) https://b.com/y")
+    expect(limpo.call("Ligue 192.\n1. #{um}\n2. #{dois}\n\nQuer ajuda?")).to eq("Ligue 192.\n\nQuer ajuda?")
+  end
+
   it 'com sem_citacao, a citação que a frase anuncia com dois-pontos vira o link na linha de baixo', :aggregate_failures do
     anunciada = 'Está na central de ajuda da Justos: ([justos.com.br](https://www.justos.com.br/x?utm_source=openai))'
 
