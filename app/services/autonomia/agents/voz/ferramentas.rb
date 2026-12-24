@@ -80,7 +80,7 @@ class Autonomia::Agents::Voz::Ferramentas
   # #3848: a fila do backend do GPT-Live (EsperaDoApoio) e o comparativo segurado enquanto havia outro pedido nela.
   delegate :pedidos_na_fila=, :soltar_comparativo, to: :@cartoes
 
-  # A instrução com que a ligação começou: o que ela traz não prova o que o cliente falou (Voz::OuvidoNaLigacao).
+  # Tudo com que a ligação começou (Ligacao#sessao): o que está lá não prova o que o cliente falou (Voz::OuvidoNaLigacao).
   delegate :leu, to: :@ouvido
 
   def executar(nome, argumentos, call_id:)

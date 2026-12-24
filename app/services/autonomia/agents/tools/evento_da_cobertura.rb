@@ -26,7 +26,7 @@ class Autonomia::Agents::Tools::EventoDaCobertura
   # Por onde se acha a fala de um turno (`Delivery#turno`): a da mensagem do cliente ou a da passagem entre agentes.
   FALA_DO_TURNO = { 'mensagem' => 'autonomia_reply_to_message_id', 'passagem' => Autonomia::Agents::Operate::ResponderAPassagem::CHAVE }.freeze
 
-  # O `Delivery#quem_respondeu` de quem respondeu falando, na ligação (#4147): não há mensagem para conferir.
+  # O `Delivery#quem_respondeu` da ligação (#4147): `voz:<ligação>:<instante>`.
   NA_LIGACAO = 'voz'.freeze
 
   attr_reader :pedida_em, :lida
@@ -89,13 +89,20 @@ class Autonomia::Agents::Tools::EventoDaCobertura
 
   def respondida?(conversa)
     tipo, id = Redis::Alfred.get(chave_da_entrega(conversa)).to_s.split(':', 2)
-    return true if tipo == NA_LIGACAO
+    return falou_na_ligacao?(conversa, *id.to_s.split(':')) if tipo == NA_LIGACAO
 
     chave = FALA_DO_TURNO[tipo]
     return false if chave.nil?
 
     conversa.messages.outgoing.where(sender_type: 'AgentBot', private: false, created_at: @pedida_em..)
             .any? { |fala| fala.content_attributes.to_h[chave].to_s == id && !fala.failed? }
+  end
+
+  # A agente falou depois de ter as coberturas em mãos, fora da espera e sem ser cortada (as marcas da fala: Ia::InicioDasFalas). Quem
+  # desligou antes de ouvir recebe a resposta por escrito.
+  def falou_na_ligacao?(conversa, ligacao_id, instante)
+    falas = Array(conversa.calls.where(id: ligacao_id).pick(:meta).to_h[Waha::Ligacoes::Ia::Ligacao::FALAS])
+    falas.any? { |fala| fala['lado'] == 'agente' && !fala['espera'] && !fala['cortada'] && fala['comecou'].to_f > instante.to_f }
   end
 
   def prometida_de_novo?(conversa)

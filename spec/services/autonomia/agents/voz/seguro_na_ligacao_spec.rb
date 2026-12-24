@@ -117,7 +117,14 @@ RSpec.describe Autonomia::Agents::Voz::SeguroNaLigacao, :aggregate_failures do
       expect { resposta = consultar(cobertura: true) }.not_to have_enqueued_job(volta)
       expect(resposta['situacao']).to eq('seguros')
       expect(resposta['seguros'].sole['coberturas']).to eq(['Vidros'])
-      expect(Autonomia::Agents::Tools::EventoDaCobertura.do_pedido(apolice.reload).motivo_para_calar(conversa)).to eq('ja_respondida')
+      evento = Autonomia::Agents::Tools::EventoDaCobertura.do_pedido(apolice.reload)
+      expect(evento.motivo_para_calar(conversa)).to be_nil
+
+      fala = { 'lado' => 'agente', 'texto' => 'Cobre, sim.', 'comecou' => 1.minute.from_now.to_f }
+      { { 'espera' => true } => nil, { 'cortada' => true } => nil, {} => 'ja_respondida' }.each do |marca, motivo|
+        call.merge_meta!(Waha::Ligacoes::Ia::Ligacao::FALAS => [fala.merge(marca)])
+        expect(evento.motivo_para_calar(conversa)).to eq(motivo)
+      end
       expect(call.reload.meta).not_to have_key(described_class::A_CAMINHO)
     end
 

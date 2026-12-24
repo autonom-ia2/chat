@@ -85,9 +85,10 @@ class Autonomia::Agents::Tools::Delivery
                end
   end
 
-  # Quem deu a resposta da cobertura (EventoDaCobertura#entregue!): na ligação ela foi falada, e não há mensagem para conferir (#4147).
+  # Quem dá a resposta da cobertura (EventoDaCobertura#entregue!): na ligação não há mensagem para conferir, e vale o que a agente falar
+  # a partir de agora (#4147).
   def quem_respondeu
-    na_ligacao? ? "#{Autonomia::Agents::Tools::EventoDaCobertura::NA_LIGACAO}:#{ligacao&.id}" : turno
+    na_ligacao? ? [Autonomia::Agents::Tools::EventoDaCobertura::NA_LIGACAO, ligacao&.id, Time.current.to_f.round(3)].join(':') : turno
   end
 
   # Quantas vezes ESTE turno já fez a mesma chamada COM SUCESSO (`pedido`: o resumo da ferramenta com os mesmos
