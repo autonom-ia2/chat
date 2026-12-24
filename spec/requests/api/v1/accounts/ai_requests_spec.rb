@@ -124,6 +124,15 @@ RSpec.describe 'Interactive AI requests', type: :request do
       expect(service).to have_received(:perform).once
     end
 
+    it 'a trava do job vence junto com o pedido, e não segura o próximo com o mesmo id' do
+      perguntar
+      chave = "#{Crm::Ai::InteractiveRequest::PREFIX}#{pedido_id}"
+      Redis::Alfred.expire(chave, 60)
+      Crm::Ai::InteractiveJob.perform_now(pedido_id)
+
+      expect(Redis::Alfred.ttl("#{chave}:claimed")).to be_between(1, 60)
+    end
+
     it 'não conta a repetição no limite por minuto' do
       with_modified_env AUTONOMIA_COPILOT_LIMIT_PER_MINUTE: '1' do
         perguntar

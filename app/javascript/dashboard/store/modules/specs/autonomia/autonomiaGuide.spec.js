@@ -636,7 +636,7 @@ describe('autonomiaGuide store — conversa guardada', () => {
       ).toHaveLength(3);
     });
 
-    it('as mensagens lidas juntas viram uma, com os arquivos e a fala de todas', () => {
+    it('as mensagens lidas juntas viram uma, com os arquivos, o áudio e a fala de todas', () => {
       const anexo = store.addArquivo('logo.png', { tipo: 'imagem' });
       store.marcarArquivo(anexo, 'pronto', 'assinado');
       store.addUserMessage('usa este logo');
@@ -653,7 +653,11 @@ describe('autonomiaGuide store — conversa guardada', () => {
       const registro = store.repetirPergunta(falha.id);
 
       expect(registro.message.content).toBe('usa este logo\n\ne muda a cor');
-      expect(registro.texto).toBe('usa este logo\n\ne muda a cor');
+      expect(registro.texto).toBe('usa este logo');
+      expect(registro.voz).toMatchObject({
+        url: 'blob:voz',
+        texto: 'e muda a cor',
+      });
       expect(registro.anexos.map(item => item.nome)).toEqual(['logo.png']);
       expect(store.arquivosDaMensagem(registro.id)).toHaveLength(1);
       expect(textos()).toEqual(['outra coisa', registro.message.content]);

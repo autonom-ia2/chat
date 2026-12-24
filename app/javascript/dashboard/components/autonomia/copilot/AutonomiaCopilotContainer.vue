@@ -251,14 +251,8 @@ const fetchAgents = async () => {
     agents.value = data.agents || [];
     resolveDefaultAgent();
   } catch {
-    if (
-      requestId === agentsRequestSequence &&
-      currentAccountId.value === requestAccountId &&
-      conversationDisplayId.value === requestConversationId
-    ) {
-      agents.value = [];
-      selectedAgentId.value = null;
-    }
+    // A lista que já estava na tela é desta conversa e continua valendo (#4189): a troca
+    // de conversa ou de conta a esvazia antes de buscar outra.
   }
 };
 
@@ -285,7 +279,7 @@ const requestReply = async (
     requestId === requestSequence &&
     conversationDisplayId.value === requestConversation;
   const pergunta = {
-    agentId: activeAgent.value.id,
+    agentId: activeAgent.value?.id,
     message: registro.message.content,
     history: store.toHistory(),
     arquivos,

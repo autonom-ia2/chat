@@ -658,6 +658,33 @@ describe('AutonomiaCopilotContainer', () => {
       expect(useAutonomiaCopilotStore().messages).toHaveLength(2);
     });
 
+    it('o painel reabriu sem internet durante a transcrição: a pergunta ainda sai', async () => {
+      let transcrever;
+      AutonomiaGuideAPI.transcrever.mockReturnValue(
+        new Promise(resolve => {
+          transcrever = resolve;
+        })
+      );
+      AutonomiaCopilotAPI.chat.mockResolvedValue({
+        data: { available: true, text: 'Resumo.' },
+      });
+      wrapper = await mountCopilot();
+      composer().props('onEnviarVoz')({ audio: new Blob(['a']), duracao: 2 });
+      AutonomiaCopilotAPI.listAgents.mockRejectedValueOnce(new Error('rede'));
+      uiSettings.value = { is_autonomia_copilot_panel_open: false };
+      await nextTick();
+      uiSettings.value = { is_autonomia_copilot_panel_open: true };
+      await flushPromises();
+      transcrever({ data: { texto: 'Resuma a conversa' } });
+      await flushPromises();
+
+      expect(AutonomiaCopilotAPI.chat).toHaveBeenCalledWith(
+        42,
+        expect.objectContaining({ agentId: 7, message: 'Resuma a conversa' })
+      );
+      expect(wrapper.text()).not.toContain('AUTONOMIA_COPILOT.THINKING');
+    });
+
     it('a transcrição falhou: o balão mostra o erro e nada é pedido', async () => {
       AutonomiaGuideAPI.transcrever.mockResolvedValue({ data: { texto: '' } });
       wrapper = await mountCopilot();

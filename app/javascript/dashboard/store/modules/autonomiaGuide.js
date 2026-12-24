@@ -313,16 +313,18 @@ const tirarFalha = id => {
 // arquivos de todas: é assim que a conversa guardada as mostra depois.
 const juntarPerguntas = perguntas => {
   const [primeira, ...outras] = perguntas;
+  // O balão tem um tocador: o primeiro áudio fica nele, e dos outros fica o que foi dito.
+  const comVoz = perguntas.find(m => m.voz);
+  perguntas.filter(m => m !== comVoz).forEach(m => revogar(m.voz?.url));
   Object.assign(primeira, {
     message: { content: perguntas.map(m => m.message.content).join('\n\n') },
     texto: perguntas
-      .map(m => m.texto || m.voz?.texto)
+      .map(m => m.texto || (m === comVoz ? '' : m.voz?.texto))
       .filter(Boolean)
       .join('\n\n'),
     anexos: perguntas.flatMap(m => m.anexos),
+    voz: comVoz?.voz || null,
   });
-  perguntas.forEach(m => revogar(m.voz?.url));
-  primeira.voz = null;
   const ids = outras.map(m => m.id);
   state.arquivos
     .filter(item => ids.includes(item.turno))
