@@ -37,6 +37,10 @@ De onde vem o estado de uma conta nova (`before_create`):
   `conversation_monitors`.
 - Desde a migration `20261223180646` a conta nova nasce com `agente_sabe_quem_fala` (#4009, "Pessoa próxima"), liberada
   para todas as contas em 23/12/2026. As que já existiam são ligadas pela Orquestração.
+- Desde a migration `20261223183651` a conta nova nasce com `agente_conhece_seguro` (#4066), decisão do Rodrigo em 23/12/2026
+  para todas as contas do nicho seguros. Ela só mostra, em cada agente, a opção "Responder sobre o seguro do cliente", que nasce
+  desligada: nenhum atendimento muda até a corretora ligar. Fora do nicho não faz nada. As contas que já existiam são ligadas pela
+  Orquestração.
 - Super Admin → liga e desliga por conta.
 - Lista de contas por variável de ambiente (`INSTAGRAM_TESTER_ALLOWED_ACCOUNT_IDS` e afins) → não aparece no SQL;
   conferir a variável.

@@ -78,6 +78,7 @@ onBeforeUnmount(() => teste.parar());
       :pode-mudar="podeMudar"
       :clipe="clipe"
       :agente-id="agente.id"
+      :seguro-de-exemplo="agente.seguro_do_cliente?.ligado === true"
       @errado="emit('errado', $event)"
       @ver-sabe="emit('verSabe')"
     />
