@@ -16,6 +16,8 @@ import OQueAindaNaoTem from './OQueAindaNaoTem.vue';
 // seguro de outra corretora", quando quem usa a põe).
 // #4144 — depois dos seguros, o que ainda falta com a corretora. Tem tudo, ou não
 // tem seguro nenhum na ficha: não aparece.
+// #4145 — o slot `depois-da-lista` fica colado nos seguros, antes do que falta: é
+// o lugar de "Mandar seguros". Embaixo do que falta, o "Enviado" pareceria dele.
 const props = defineProps({
   seguros: { type: Array, required: true },
   estado: { type: String, default: ESTADOS.PRONTO },
@@ -79,6 +81,7 @@ const faltam = computed(() =>
         @guardar="emit('guardar', $event)"
       />
     </ul>
+    <slot name="depois-da-lista" />
     <OQueAindaNaoTem v-if="faltam.length" :tipos="faltam" />
     <div v-if="$slots.rodape" class="mt-3">
       <slot name="rodape" />

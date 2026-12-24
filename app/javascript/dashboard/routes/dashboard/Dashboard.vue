@@ -22,12 +22,8 @@ const CommandBarV2 = defineAsyncComponent(
   () => import('dashboard/modules/command-bar/CommandBar.vue')
 );
 
-const FloatingCallWidget = defineAsyncComponent(
-  () => import('dashboard/components-next/call/FloatingCallWidget.vue')
-);
-
-const JanelaDaLigacaoWaha = defineAsyncComponent(
-  () => import('dashboard/components-next/call/waha/JanelaDaLigacaoWaha.vue')
+const LigacaoNaFrente = defineAsyncComponent(
+  () => import('dashboard/components-next/call/LigacaoNaFrente.vue')
 );
 
 // #3890: o player de quem ouve uma ligação ao vivo segue a pessoa pelo painel.
@@ -69,8 +65,7 @@ export default {
     AutonomiaCopilotContainer,
     AutonomiaGuideLauncher,
     GuiaNaTela,
-    FloatingCallWidget,
-    JanelaDaLigacaoWaha,
+    LigacaoNaFrente,
     PlayerDaEscuta,
     CrmFollowUpReminderModal,
     EmailCampaignAiToast,
@@ -102,7 +97,6 @@ export default {
       accountId,
       upgradePageRef,
       windowWidth,
-      hasActiveCall: computed(() => callsStore.hasActiveCall),
       hasIncomingCall: computed(() => callsStore.hasIncomingCall),
       idsDasLigacoesWaha: computed(() => ligacoesWaha.ligacoes.map(l => l.id)),
       telaDeConversa,
@@ -268,8 +262,7 @@ export default {
       <CommandBar v-else :is-paywalled="isAccountPaywalled" />
     </div>
     <template v-if="!showUpgradePage">
-      <FloatingCallWidget v-if="hasActiveCall || hasIncomingCall" />
-      <JanelaDaLigacaoWaha />
+      <LigacaoNaFrente />
       <PlayerDaEscuta />
       <CrmFollowUpReminderModal />
       <GuiaNaTela />

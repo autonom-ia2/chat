@@ -5,6 +5,7 @@ import { useStore } from 'vuex';
 import { useI18n } from 'vue-i18n';
 import { useAlert } from 'dashboard/composables';
 import { useCallSession } from 'dashboard/composables/useCallSession';
+import { useJanelaAberta } from 'dashboard/composables/useJanelaAberta';
 import {
   isWhatsappCallConnected,
   sendWhatsappDigits,
@@ -24,6 +25,7 @@ import countriesList from 'shared/constants/countries.js';
 
 const RINGTONE_URL = '/audio/dashboard/ringtone.mp3';
 
+const { algoNaFrente, gavetaAberta, noMeio } = useJanelaAberta();
 const route = useRoute();
 const router = useRouter();
 const store = useStore();
@@ -201,6 +203,9 @@ const handleEndCall = async () => {
 const handleJoinCall = async call => {
   if (!call || isJoining.value) return;
   const { conversation } = getCallInfo(call);
+  // Ir para a conversa fecharia a gaveta ou janela em que a pessoa escreve (#4168): ela fica onde está, e "Ir
+  // para a conversa" volta ao cartão quando ela fechar.
+  const escrevendo = algoNaFrente.value;
 
   if (hasActiveCall.value) {
     await handleEndCall();
@@ -214,7 +219,8 @@ const handleJoinCall = async call => {
     callSid: call.callSid,
   });
 
-  if (result && conversation) {
+  // Vale também o que a pessoa abriu enquanto a ligação conectava.
+  if (result && conversation && !escrevendo && !algoNaFrente.value) {
     router.push({
       name: 'inbox_conversation',
       params: { conversation_id: call.conversationId },
@@ -275,13 +281,32 @@ watch(
 );
 
 onBeforeUnmount(stopRingtone);
+
+// #4168: o cartão não tapa os botões do que está aberto. Na gaveta eles ficam no rodapé (mais alto no celular); a
+// janela, no meio da tela, também os tem embaixo: o cartão vai para o alto.
+const lugar = computed(() => {
+  if (noMeio.value)
+    return 'top-[var(--topo-da-ligacao,0.75rem)] [@media(max-height:31rem)]:has-[#voice-call-keypad]:!top-auto';
+  const deitado =
+    '[@media(max-height:31rem)]:group-data-[duas]/ligacao:!bottom-2';
+  // Com o cartão do QR Code em cima, ele desce o que falta para os dois caberem (`--as-duas`, #4086).
+  if (gavetaAberta.value)
+    return [
+      '[--pe:6rem] max-sm:[--pe:7.5rem] bottom-[min(var(--pe)+var(--guia-embaixo,0px),max(1rem+var(--guia-embaixo,0px),100dvh-var(--as-duas,0px)))]',
+      deitado,
+    ];
+  return ['bottom-[calc(1rem+var(--guia-embaixo,0px))]', deitado];
+});
 </script>
 
+<!-- Com o celular deitado e o teclado aberto, o cartão usa a altura toda, para nenhum número sair da tela; com o cartão
+     do QR Code tocando junto, cada um fica com metade da largura (#4168). -->
 <!-- eslint-disable-next-line vue/no-root-v-if -->
 <template>
   <div
     v-if="incomingCalls.length || hasActiveCall"
-    class="fixed end-[calc(1rem+var(--guia-ao-lado,0px))] bottom-[calc(1rem+var(--guia-embaixo,0px))] z-50 flex flex-col gap-3 w-[calc(100vw-2rem-var(--guia-ao-lado,0px))] max-w-[400px]"
+    class="fixed end-[calc(1rem+var(--guia-ao-lado,0px))] z-50 flex flex-col gap-3 [@media(max-height:31rem)]:has-[#voice-call-keypad]:!bottom-2 w-[calc(100%-2rem-var(--guia-ao-lado,0px))] max-w-[400px] [@media(max-height:31rem)]:group-data-[duas]/ligacao:!w-[calc(50%-1.375rem-var(--guia-ao-lado,0px)/2)]"
+    :class="lugar"
   >
     <!-- Stacked incoming calls (shown above the primary card) -->
     <CallCard
@@ -290,6 +315,7 @@ onBeforeUnmount(stopRingtone);
       :call="call"
       :state="stackedCardState(call)"
       :call-info="getCallInfo(call)"
+      :hide-conversation-link="algoNaFrente"
       @accept="handleJoinCall(call)"
       @reject="rejectIncomingCall(call.callSid)"
       @dismiss="dismissCall(call.callSid)"
@@ -306,6 +332,7 @@ onBeforeUnmount(stopRingtone);
       :is-muted="isMuted"
       :show-mute="hasActiveCall"
       :show-keypad="showKeypad"
+      :hide-conversation-link="algoNaFrente"
       @accept="handleJoinCall(primaryIncomingCall)"
       @reject="rejectIncomingCall(primaryIncomingCall?.callSid)"
       @dismiss="dismissCall(primaryIncomingCall?.callSid)"

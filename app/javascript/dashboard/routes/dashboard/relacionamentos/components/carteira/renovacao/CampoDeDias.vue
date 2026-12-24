@@ -42,7 +42,7 @@ const BOTAO =
 </script>
 
 <template>
-  <div class="flex items-center gap-2">
+  <div class="flex items-center gap-3">
     <button
       type="button"
       data-dias="menos"

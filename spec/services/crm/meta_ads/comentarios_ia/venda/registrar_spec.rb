@@ -12,8 +12,8 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Venda::Registrar do
     create(:message, account: account, inbox: inbox, conversation: conversation, message_type: :incoming, content: texto)
   end
 
-  def registrar(message, passagem: false, **campos)
-    described_class.new(conversation: conversation, care: care, message: message).call(campos, passagem: passagem)
+  def registrar(message, **campos)
+    described_class.new(conversation: conversation, care: care, message: message).call(campos)
   end
 
   it 'nada a guardar: nenhuma linha' do
@@ -111,8 +111,8 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Venda::Registrar do
     expect(sale).to have_attributes(price_message_id: message.id, price_asked_at: be_present, wants_at: nil)
   end
 
-  it 'no turno que passa a conversa para a equipe, nunca é compra', :aggregate_failures do
-    expect(registrar(dela('Vocês me cobraram errado!'), passagem: true, quer_comprar: true).avisos).to eq([])
+  it 'reclamação que o modelo não leu como compra não guarda nada', :aggregate_failures do
+    expect(registrar(dela('Vocês me cobraram errado!'), quer_comprar: false).avisos).to eq([])
     expect(sale).to be_nil
   end
 

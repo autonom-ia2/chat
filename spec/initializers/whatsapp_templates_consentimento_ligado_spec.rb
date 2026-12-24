@@ -24,6 +24,12 @@ RSpec.describe 'assinante de whatsapp_templates.consentimento_ligado', type: :jo
     end.to have_enqueued_job(job_da_carteira).with(account.id)
   end
 
+  it 'evento com marca utility: enfileira também os modelos do lembrete da renovação (#4143)' do
+    expect do
+      ActiveSupport::Notifications.instrument('whatsapp_templates.consentimento_ligado', account_id: account.id, marca: 'utility')
+    end.to have_enqueued_job(Carteira::Renovacao::ModelosDoAvisoJob).with(account.id)
+  end
+
   # Divulgação não autoriza modelo de utilidade: os avisos do agendamento não dependem dela.
   it 'evento com marca marketing: não enfileira' do
     expect do

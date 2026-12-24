@@ -32,10 +32,52 @@ const ESCOLHA_DA_DEMO = Object.freeze({
   etapaId: 11,
 });
 
+// #4143 — o lembrete ao cliente na demonstração: os textos são os do servidor
+// (Whatsapp::Templates::Finalidades::RenovacaoAviso), com um seguro inventado.
+const MENSAGENS_DA_DEMO = [
+  {
+    dias: 30,
+    texto:
+      'Olá, Ana! Aqui é da equipe Corretora Exemplo. O seu seguro auto da Porto vale até 20/01/2027. Quer renovar? Responda por aqui que a gente cuida.',
+  },
+  {
+    dias: 15,
+    texto:
+      'Olá, Ana! Aqui é da equipe Corretora Exemplo. O seu seguro auto da Porto vale até 20/01/2027. Quer que a gente cuide da renovação? É só responder. Se já renovou, está tudo certo.',
+  },
+  {
+    dias: 7,
+    texto:
+      'Olá, Ana! Aqui é da equipe Corretora Exemplo. Falta pouco: o seu seguro auto da Porto vale até 20/01/2027. Quer renovar? Responda por aqui. Se já renovou, está tudo certo.',
+  },
+];
+const AVISO_DA_DEMO = Object.freeze({
+  ligado: false,
+  caixaId: 1,
+  caixas: [{ id: 1, nome: 'WhatsApp da corretora' }],
+  mensagens: MENSAGENS_DA_DEMO,
+  botoes: [],
+  nestaSemana: 2,
+  caiu: false,
+  emAnalise: false,
+  recusado: false,
+  autorizacao: null,
+});
+let aviso = AVISO_DA_DEMO;
+export const avisoDaDemo = () => aviso;
+export const mudarAvisoNaDemo = ({
+  ligado = aviso.ligado,
+  caixaId = aviso.caixaId,
+}) => {
+  aviso = { ...aviso, ligado, caixaId };
+  return aviso;
+};
+
 let guardados = null;
 
 export const esquecerAjustesDaDemo = () => {
   guardados = null;
+  aviso = AVISO_DA_DEMO;
 };
 
 // `semEscolha`: a conta que ainda não escolheu o funil (a que não tem seguros).

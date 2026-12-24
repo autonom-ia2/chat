@@ -60,7 +60,9 @@ pt_BR:
         agent_source_file: 'Abra os documentos originais do agente na tela: Agentes › abra o agente › O que sabe.'
         seguros_por_pdf: 'Trazer seguros por PDFs só se faz na tela: Relacionamentos › Trazer › Por PDFs das apólices.'
         seguros_do_agger: 'Trazer seguros do Agger, buscar de novo e ligar ou desligar a busca de todo dia só se faz na tela: Relacionamentos › Trazer › Do Agger.'
+        seguro_com_a_equipe: 'A pergunta sobre o seguro que o agente passou para a equipe se resolve na tela: abra a conversa e toque no botão do alto.'
         seguro_de_fora: 'O seguro de outra corretora só se lê, guarda ou apaga na tela: abra a pessoa (ou o painel da conversa) › Seguros › Guardar seguro de outra corretora.'
+        meus_seguros: 'O link com os seguros do cliente só se manda e se cancela na tela: na conversa, no bloco Seguros ao lado, ou na ficha da pessoa.'
         seguro_palavras: 'O seguro em palavras simples só se escreve e se manda ao cliente na tela: Relacionamentos › Seguros › abra o seguro › Seu seguro em palavras simples.'
         seguro_proposta: 'A proposta de renovação só se manda ao cliente na tela, no botão Enviar da renovação do seguro.'
         plano_do_contratado: 'Continuar ou parar a cobrança de um agente pronto só se faz na tela, por quem administra a conta: Agentes › abra o agente › a faixa no topo.'
@@ -130,6 +132,10 @@ pt_BR:
           respostas: 'Na caixa "%{caixa}", responder depois de 24 horas voltou a pedir modelo aprovado, porque o celular dela desconectou. O resto funciona. Para voltar, gere um novo QR Code na tela da caixa e leia com esse celular. Quer que eu mostre como?'
           ligacoes: 'As ligações da caixa "%{caixa}" pararam de tocar aqui, porque o celular dela desconectou. As mensagens funcionam. Para voltar, gere um novo QR Code na tela da caixa e leia com esse celular. Quer que eu mostre como?'
           respostas_e_ligacoes: 'As ligações da caixa "%{caixa}" pararam de tocar aqui, porque o celular dela desconectou, e responder depois de 24 horas voltou a pedir modelo aprovado. As outras mensagens funcionam. Para voltar, gere um novo QR Code na tela da caixa e leia com esse celular. Quer que eu mostre como?'
+          leitura: 'Na caixa "%{caixa}", as mensagens que a Meta não entrega completas voltaram a chegar sem o texto, porque o celular dela desconectou. As outras funcionam. Para receber o texto das próximas, gere um novo QR Code na tela da caixa e leia com esse celular. As que já chegaram sem o texto, veja no próprio celular. Quer que eu mostre como?'
+          respostas_e_leitura: 'Na caixa "%{caixa}", responder depois de 24 horas voltou a pedir modelo aprovado, porque o celular dela desconectou, e as mensagens que a Meta não entrega completas voltaram a chegar sem o texto. O resto funciona. Para voltar, gere um novo QR Code na tela da caixa e leia com esse celular. Quer que eu mostre como?'
+          ligacoes_e_leitura: 'As ligações da caixa "%{caixa}" pararam de tocar aqui, porque o celular dela desconectou, e as mensagens que a Meta não entrega completas voltaram a chegar sem o texto. As outras funcionam. Para voltar, gere um novo QR Code na tela da caixa e leia com esse celular. Quer que eu mostre como?'
+          respostas_e_ligacoes_e_leitura: 'As ligações da caixa "%{caixa}" pararam de tocar aqui, porque o celular dela desconectou. Responder depois de 24 horas voltou a pedir modelo aprovado, e as mensagens que a Meta não entrega completas voltaram a chegar sem o texto. O resto funciona. Para voltar, gere um novo QR Code na tela da caixa e leia com esse celular. Quer que eu mostre como?'
           sem_oficial: 'A caixa "%{caixa}" pode estar parada: o celular dela desconectou, e a conexão com a Meta também caiu. Abra a caixa, reconecte com a Meta e depois gere um novo QR Code para o celular. Quer que eu mostre como?'
         whatsapp_api_perto_do_limite: 'O WhatsApp avisou que está perto de limitar conversas novas na caixa "%{caixa}" (o ciclo acaba em %{fim}). Já diminuí a velocidade de envio pelo WhatsApp API. Evite puxar conversa com contatos novos por lá por enquanto. Quer ver os números?'
         whatsapp_api_bloqueado: 'O WhatsApp bloqueou conversas novas pelo WhatsApp API na caixa "%{caixa}" até %{fim}. Respostas para quem já conversa com você continuam; para contatos novos, use um modelo aprovado. Quer que eu explique?'
@@ -173,6 +179,7 @@ pt_BR:
         already_undone: 'Isto já foi desfeito.'
         expired: 'Os 5 dias para desfazer isto já passaram.'
         conflitos:
+          ficou_pausada: 'A automação "%{nome}" está desligada.'
           ficou_desligada: 'A automação ficou desligada. Para ela voltar, peça para ligar de novo.'
           automacao_ja_ligada: 'A automação já tinha sido ligada, então ficou como está.'
           automacao_ja_executada: 'A automação já rodou, então ficou como está.'
@@ -181,6 +188,8 @@ pt_BR:
           mudou_depois: 'Alguém mexeu na automação depois, então ela ficou como está.'
           has_children: 'Isto já tem coisas ligadas que vieram depois (como conversas ou cards), então ficou. Se quiser tirar, apague pela tela.'
           not_destroyed: 'A plataforma não deixou apagar isto, então ficou como está.'
+          already_taken: 'Outro registro já está usando este nome ou dado, então este ficou como está.'
+          missing_parent: 'Aquilo de que isto dependia não existe mais, então não voltou.'
       records:
         automation_rule: 'Automação'
       fields:
@@ -191,6 +200,8 @@ pt_BR:
         email: 'E-mail'
         phone_number: 'Telefone'
         color: 'Cor'
+        avisarCliente: 'Lembrete da renovação para o cliente'
+        avisoCaixaId: 'WhatsApp do lembrete'
       tarefa:
         motivo:
           pessoa: 'Você pausou.'

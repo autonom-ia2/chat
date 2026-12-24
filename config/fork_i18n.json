@@ -172,7 +172,19 @@
       "file": "relacionamentosCarteira.json"
     },
     {
+      "file": "meusSeguros.json"
+    },
+    {
+      "file": "avisoDeRenovacao.json"
+    },
+    {
+      "file": "seguroComAEquipe.json"
+    },
+    {
       "file": "relacionamentosCompras.json"
+    },
+    {
+      "file": "pagamentoDoSeguro.json"
     },
     {
       "file": "campanhaVendas.json"

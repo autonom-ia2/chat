@@ -115,6 +115,7 @@ const outsideClickHandler = [
     ignore: [
       '#toggleConversationFilterButton',
       '[data-guia-na-tela]',
+      '[data-ligacao-na-frente]',
       '[data-dropdown-menu]',
     ],
   },

@@ -131,9 +131,11 @@ const positionClass = computed(() =>
   props.position === 'top' ? 'dialog-position-top' : ''
 );
 
-// #4084: com o Guia na tela, a janela termina onde ele começa, e tocar nele não é
-// tocar fora: o que foi digitado fica.
-const NO_GUIA = { ignore: ['[data-guia-na-tela]'] };
+// #4084: com o Guia na tela, a janela termina onde ele começa. Tocar nele, ou no
+// cartão da ligação (#4168), não é tocar fora: o que foi digitado fica.
+const NAO_E_FORA = {
+  ignore: ['[data-guia-na-tela]', '[data-ligacao-na-frente]'],
+};
 const doGuia = inject(JANELA_DO_GUIA, false);
 const lugarClass = computed(() => [
   guiaOcupaEspaco.value && !doGuia
@@ -209,7 +211,7 @@ defineExpose({ open, close });
       @close.prevent="handleDialogClose"
       @cancel="handleDialogCancel"
     >
-      <OnClickOutside :options="NO_GUIA" @trigger="handleClickOutside">
+      <OnClickOutside :options="NAO_E_FORA" @trigger="handleClickOutside">
         <form
           ref="dialogContentRef"
           class="flex flex-col w-full h-auto gap-6 p-6 overflow-visible text-start align-middle transition-all duration-300 ease-in-out transform bg-n-alpha-3 backdrop-blur-[100px] shadow-xl rounded-xl"

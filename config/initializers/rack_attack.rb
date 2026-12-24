@@ -562,6 +562,15 @@ class Rack::Attack
     req.ip if req.post? && segments.size == 2 && PUBLIC_BOOKING_INVITE_ACTIONS.include?(segments.last)
   end
 
+  # "Meus seguros" (#4145): POST /meus-seguros/:publico/abrir e .../link_novo, e o PDF. Quem limita as respostas erradas é o link
+  # (Carteira::MeusSeguros::Entrada); aqui, por IP, só o que nenhuma pessoa faz. O caminho é comparado em pedaços.
+  MEUS_SEGUROS_PREFIX = '/meus-seguros/'.freeze
+
+  throttle('meus_seguros/ip', limit: ENV.fetch('RATE_LIMIT_MEUS_SEGUROS', '60').to_i, period: 1.minute) do |req|
+    path = ActionDispatch::Journey::Router::Utils.normalize_path(req.path_without_extensions)
+    req.ip if path.start_with?(MEUS_SEGUROS_PREFIX) && path.delete_prefix(MEUS_SEGUROS_PREFIX).include?('/')
+  end
+
   # Página pública v2 (#1189): /public/api/v2/booking/:slug (GET página, POST reserva), .../slots e .../next_slot
   # (GET), .../contact_request (POST) e /public/api/v2/ics/:token (GET). Mesmo método do convite: caminho normalizado
   # e comparado em pedaços, sem expressão regular.

@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, ref } from 'vue';
+import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import Button from 'dashboard/components-next/button/Button.vue';
 import LivreConfira from '../livre/components/LivreConfira.vue';
@@ -14,8 +14,14 @@ const props = defineProps({
   automacao: { type: Object, required: true },
   podeMudar: { type: Boolean, default: false },
   ocupado: { type: Boolean, default: false },
+  // #4085: a pessoa veio só ligar. O botão, e depois o "Ligada!", ficam presos no rodapé enquanto ela lê a automação.
+  ligarAVista: { type: Boolean, default: false },
 });
-const emit = defineEmits(['ligar', 'desligar', 'modoManual']);
+const emit = defineEmits(['ligar', 'desligar', 'modoManual', 'mudarAntes']);
+
+// A margem de fora cobre a sombra do cartão que passa por trás; a linha de cima fica da largura do cartão.
+const PRESO =
+  'sticky bottom-0 z-10 -mx-1 px-1 py-4 bg-n-surface-1 before:absolute before:inset-x-1 before:top-0 before:border-t before:border-n-weak';
 
 const { t } = useI18n();
 const { catalogo, carregarCatalogo } = useCatalogo();
@@ -43,12 +49,23 @@ const focarLigar = () => {
   botao?.focus?.();
 };
 defineExpose({ focarLigar });
+
+// O botão Ligar sai da tela: o foco vai para o "Ligada!".
+const ligadaRef = ref(null);
+watch(
+  () => props.automacao.ativa,
+  async ativa => {
+    if (!ativa || !props.ligarAVista) return;
+    await nextTick();
+    ligadaRef.value?.focus();
+  }
+);
 </script>
 
 <template>
-  <div data-motor-novo class="flex flex-col gap-5">
+  <div data-motor-novo class="flex flex-col gap-4 md:gap-6">
     <div
-      class="flex flex-col gap-5 p-5 border shadow-sm rounded-3xl border-n-weak bg-n-solid-1"
+      class="flex flex-col gap-4 p-4 border shadow-sm md:gap-6 md:p-6 rounded-3xl border-n-weak bg-n-solid-1"
     >
       <p
         v-if="semResumo"
@@ -63,7 +80,12 @@ defineExpose({ focarLigar });
         aria-busy="true"
         class="h-48 rounded-2xl bg-n-alpha-2 animate-pulse"
       />
-      <LivreConfira v-else :receita="receita" :catalogo="catalogoComTextos" />
+      <LivreConfira
+        v-else
+        :receita="receita"
+        :catalogo="catalogoComTextos"
+        so-leitura
+      />
     </div>
 
     <template v-if="catalogo && receita">
@@ -88,7 +110,11 @@ defineExpose({ focarLigar });
     </template>
 
     <template v-if="podeMudar">
-      <div v-if="!automacao.ativa" class="flex flex-col gap-2.5">
+      <div
+        v-if="!automacao.ativa"
+        class="flex flex-col gap-2"
+        :class="{ [PRESO]: ligarAVista }"
+      >
         <Button
           ref="ligarRef"
           data-ligar
@@ -106,45 +132,65 @@ defineExpose({ focarLigar });
           {{ $t('AUTOMACOES.CONVERSA.DESLIGADA_AVISO') }}
         </p>
       </div>
-      <div
-        v-else
-        data-ligada
-        role="status"
-        class="flex items-center gap-4 p-5 rounded-2xl bg-n-teal-3"
-      >
-        <span
-          class="grid text-white rounded-full place-items-center size-10 shrink-0 bg-n-teal-10"
+      <div v-else :class="{ [PRESO]: ligarAVista }">
+        <div
+          ref="ligadaRef"
+          data-ligada
+          role="status"
+          tabindex="-1"
+          class="flex items-center gap-4 p-4 rounded-2xl md:p-6 bg-n-teal-3"
         >
-          <span class="i-lucide-check size-5" aria-hidden="true" />
-        </span>
-        <div class="flex-1 min-w-0">
-          <p class="mb-0 text-base font-semibold text-n-teal-12">
-            {{ $t('AUTOMACOES.CONVERSA.LIGADA_TITULO') }}
-          </p>
-          <p data-situacao class="mb-0 text-[0.9375rem] text-n-teal-11">
-            {{ $t('AUTOMACOES.CONVERSA.LIGADA_AVISO') }}
-          </p>
+          <span
+            class="grid text-white rounded-full place-items-center size-10 shrink-0 bg-n-teal-10"
+          >
+            <span class="i-lucide-check size-5" aria-hidden="true" />
+          </span>
+          <div class="flex-1 min-w-0">
+            <p class="mb-0 text-base font-semibold text-n-teal-12">
+              {{ $t('AUTOMACOES.CONVERSA.LIGADA_TITULO') }}
+            </p>
+            <p data-situacao class="mb-0 text-[0.9375rem] text-n-teal-12">
+              {{ $t('AUTOMACOES.CONVERSA.LIGADA_AVISO') }}
+            </p>
+          </div>
+          <Button
+            data-desligar
+            :label="$t('AUTOMACOES.CONVERSA.DESLIGAR')"
+            teal
+            link
+            class="min-h-11 shrink-0 !font-semibold !text-n-teal-12"
+            :is-loading="ocupado"
+            :disabled="ocupado"
+            @click="emit('desligar')"
+          />
         </div>
-        <Button
-          data-desligar
-          :label="$t('AUTOMACOES.CONVERSA.DESLIGAR')"
-          teal
-          link
-          class="min-h-11 shrink-0 !font-semibold"
-          :is-loading="ocupado"
-          :disabled="ocupado"
-          @click="emit('desligar')"
-        />
       </div>
     </template>
-    <p
-      v-else
-      class="mb-0 p-4 text-[0.9375rem] rounded-2xl bg-n-alpha-1 text-n-slate-11"
-    >
-      {{ $t('AUTOMACOES.CONVERSA.SO_LEITURA') }}
-    </p>
+    <div v-else :class="{ [PRESO]: ligarAVista }">
+      <p
+        data-so-leitura
+        class="mb-0 p-4 text-[0.9375rem] rounded-2xl bg-n-alpha-1 text-n-slate-11"
+      >
+        {{
+          automacao.ativa
+            ? $t('AUTOMACOES.CONVERSA.SO_LEITURA_LIGADA')
+            : $t('AUTOMACOES.CONVERSA.SO_LEITURA_DESLIGADA')
+        }}
+      </p>
+    </div>
 
     <Button
+      v-if="ligarAVista && podeMudar && !automacao.ativa"
+      data-mudar-antes
+      :label="$t('AUTOMACOES.CONVERSA.MUDAR_ANTES')"
+      icon="i-lucide-message-circle"
+      link
+      slate
+      class="self-center min-h-11"
+      @click="emit('mudarAntes')"
+    />
+    <Button
+      v-else-if="!ligarAVista"
       data-modo-manual
       :label="$t('AUTOMACOES.CONVERSA.MODO_MANUAL')"
       icon="i-lucide-sliders-horizontal"

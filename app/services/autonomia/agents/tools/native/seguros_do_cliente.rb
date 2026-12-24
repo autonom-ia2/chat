@@ -81,9 +81,7 @@ class Autonomia::Agents::Tools::Native::SegurosDoCliente < Autonomia::Agents::To
       ]
     end
 
-    def available_for?(agent)
-      ligada?(agent.account)
-    end
+    def available_for?(agent) = ligada?(agent.account)
 
     def ligada?(account)
       account.present? && account.feature_enabled?(FLAG) && ::Carteira::Acesso.liberada?(account)
@@ -144,6 +142,7 @@ class Autonomia::Agents::Tools::Native::SegurosDoCliente < Autonomia::Agents::To
     return sem_os_seguros(ou_com_a_equipe(cliente.bloqueado? ? :muitas_tentativas : :precisa_confirmar, cliente)) if apolices.nil?
 
     seguros, dados = ::Autonomia::Agents::Voz::SeguroNaLigacao.consultar(delivery, volta: method(:voltar_com)) { para_o_agente(apolices) }
+    @consulta = seguros
     dele = { **dados, **cliente.atencao(apolices) }
     return sem_os_seguros(dele.key?(:atencao) ? :a_conferir : :sem_seguro) if dele[:seguros].empty?
 
@@ -208,9 +207,15 @@ class Autonomia::Agents::Tools::Native::SegurosDoCliente < Autonomia::Agents::To
 
   def resposta(situacao, **dados)
     anotar(situacao, dados) if conversa
+    por_que_nao_deu(situacao) if conversa
     return ::Autonomia::Agents::Voz::SeguroNaLigacao.resposta(situacao, dados) if delivery.na_ligacao?
 
     { situacao: situacao, orientacao: ORIENTACOES.fetch(situacao), **dados }.to_json
+  end
+
+  # Para a equipe resolver (#4148).
+  def por_que_nao_deu(situacao)
+    ::Carteira::ComAEquipe::Motivo.anotar(delivery, agent, situacao, pedido: params, assuntos: perguntou, consulta: @consulta)
   end
 
   # assistencia: saiu algum telefone. reconhecido: pela ficha ou pelo CPF.

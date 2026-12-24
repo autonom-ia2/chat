@@ -181,7 +181,10 @@ onMounted(() => {
     @fechar="closeContactPanel"
   >
     <template v-if="comSeguros" #depois-do-contato>
-      <PainelDeSeguros :contact-id="contactId" />
+      <PainelDeSeguros
+        :contact-id="contactId"
+        :conversation-id="conversationId"
+      />
     </template>
   </PainelDoContato>
   <div v-else class="w-full">
@@ -199,7 +202,11 @@ onMounted(() => {
       :contact="contact"
       :conversation-id="conversationId"
     />
-    <PainelDeSeguros v-if="comSeguros" :contact-id="contactId" />
+    <PainelDeSeguros
+      v-if="comSeguros"
+      :contact-id="contactId"
+      :conversation-id="conversationId"
+    />
     <ContactOriginsPanel
       :contact-id="contactId"
       :conversation-attributes="conversationAdditionalAttributes"
