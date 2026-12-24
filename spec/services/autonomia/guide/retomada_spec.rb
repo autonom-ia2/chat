@@ -285,6 +285,11 @@ RSpec.describe Autonomia::Guide::Retomada do
       execucao = turno.reload.execucao
       expect(execucao.passos.pluck('ok', 'registro')).to eq([[true, retorno.id]])
       expect(execucao.mudancas.pluck(:record_type, :record_id, :operacao)).to eq([['Crm::FollowUp', retorno.id, 'create']])
+      expect(card.reload.next_follow_up_at).to be_present
+
+      Autonomia::Guide::Desfazer.new(execucao: execucao, user: admin).perform
+      expect(conta.crm_follow_ups.count).to eq(0)
+      expect(card.reload.next_follow_up_at).to be_nil
     end
 
     it 'gravado e sem tempo para recomeçar: a pessoa lê que foi feito', :aggregate_failures do
@@ -310,11 +315,12 @@ RSpec.describe Autonomia::Guide::Retomada do
       expect(turno.reload.execucao.mudancas.where(record_type: 'Crm::FollowUp', operacao: 'create').count).to eq(1)
     end
 
-    it 'o retorno com outro texto, marcado por alguém no mesmo card, não responde pelo do Guia' do
+    it 'o retorno igual, que a pessoa marcou à mão depois da queda, não responde pelo do Guia', :aggregate_failures do
       cair_sem_registro
-      conta.crm_follow_ups.create!(card: card, created_by: admin, title: 'Outro assunto', due_at: 1.day.from_now)
+      conta.crm_follow_ups.create!(card: card, created_by: admin, title: 'Ligar para a Rita', due_at: 3.days.from_now)
 
       expect(contexto.bloco_da_retomada).to include('NÃO SE SABE SE TERMINOU: Marquei o retorno da Rita.')
+      expect(turno.reload.execucao.mudancas.count).to eq(0)
     end
 
     it 'sem registro no banco: não faz de novo, nem com outras palavras, e a pessoa lê que não deu para saber', :aggregate_failures do

@@ -21,8 +21,7 @@ module Autonomia::Guide::Contexto::Passos
 
   def fazer(acao, dados, marca:, alvo:)
     @execucao ||= abrir_execucao
-    prova = ::Autonomia::Guide::RegistroDoPasso.prova(acao, dados)
-    passo = @execucao.comecar_passo(acao: acao, frase: dados[:descricao], marca: marca, alvo: alvo, prova: prova)
+    passo = @execucao.comecar_passo(acao: acao, frase: dados[:descricao], marca: marca, alvo: alvo)
     resultado = gravar(passo, alvo) { acoes.executar(acao, dados) }
     na_duvida?(resultado, alvo) ? pelo_dado(passo) : resultado
   end
@@ -35,6 +34,7 @@ module Autonomia::Guide::Contexto::Passos
     # A ação rodou, e a anotação dela falhou.
     raise if alvo.nil?
 
+    # O desfecho que a transação derrubada levou ainda está na memória.
     @execucao.reload
     pelo_dado(passo)
   end

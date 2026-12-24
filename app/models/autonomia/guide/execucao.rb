@@ -75,11 +75,10 @@ class Autonomia::Guide::Execucao < ApplicationRecord
 
   # #4083 — o passo entra antes de a ação rodar, com `ok` vazio, e recebe o desfecho depois. Se o processo cair no
   # meio, a retomada sabe que aquele passo pode ou não ter acontecido. `marca`: a ação e os dados dela, resumidos.
-  # `alvo`: o cliente em que ela toca (`AlvoDoPasso`), ou nil. `prova`: o que reconhece no banco o que ela cria
-  # (`RegistroDoPasso`). `item`: o da tarefa longa.
-  def comecar_passo(acao:, frase:, marca: nil, alvo: nil, **resto)
-    novo = { 'acao' => acao.to_s, 'frase' => frase.to_s, 'ok' => nil, 'registro' => nil, 'marca' => marca, 'alvo' => alvo }
-    self.passos = passos + [novo.merge(resto.stringify_keys)]
+  # `alvo`: o cliente em que ela toca (`AlvoDoPasso`), ou nil. `item`: o da tarefa longa.
+  def comecar_passo(acao:, frase:, marca: nil, alvo: nil, item: nil)
+    self.passos = passos + [{ 'acao' => acao.to_s, 'frase' => frase.to_s, 'ok' => nil, 'registro' => nil,
+                              'marca' => marca, 'alvo' => alvo, 'item' => item }]
     save!
     passos.size - 1
   end

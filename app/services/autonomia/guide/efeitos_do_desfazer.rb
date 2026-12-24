@@ -7,6 +7,7 @@
 # - etiqueta, caixa, time ou resposta pronta: o painel aberto relê a lista que ele guarda. Quem entra ou sai de uma caixa
 #   ou de um time também muda a lista que vê, e a contagem de não lidas dele;
 # - agente de IA que volta a ficar parado: as conversas que ele pegou nesse meio-tempo vão para a equipe, como ao pausar;
+# - retorno que o Guia marcou e saiu: a data do próximo retorno no card;
 # - "Este contato é" desfeito: as sugestões de card acompanham a relação que voltou, como na tela.
 class Autonomia::Guide::EfeitosDoDesfazer
   # A troca do nome que o Guia fez pode ainda estar andando, em job, quando a pessoa desfaz: a segunda passada pega o
@@ -23,6 +24,7 @@ class Autonomia::Guide::EfeitosDoDesfazer
     @listas = Set.new
     @membros = Set.new
     @agentes = Set.new
+    @cards = Set.new
     @marcas = Hash.new { |marcas, contato| marcas[contato] = [] }
   end
 
@@ -30,6 +32,7 @@ class Autonomia::Guide::EfeitosDoDesfazer
     dados = mudanca.antes.merge(mudanca.depois)
     anotar_copias(mudanca, dados)
     anotar_marca(mudanca) if mudanca.record_type == 'Contact'
+    @cards << dados['card_id'] if mudanca.record_type == 'Crm::FollowUp'
     @listas << lista_do_painel(mudanca.record_type)
     @membros << dados['user_id'] if LISTA_DO_MEMBRO.key?(mudanca.record_type)
     ::Autonomia::Guide::AcessoNaAuditoria.registrar(mudanca, account: @account, user: @user) if ChatwootApp.enterprise?
@@ -40,6 +43,7 @@ class Autonomia::Guide::EfeitosDoDesfazer
     devolver_nomes if @trocas.any?
     acertar_quem_atende
     acertar_sugestoes
+    @account.crm_cards.where(id: @cards.to_a).find_each { |card| ::Crm::FollowUps::CardNextDueUpdater.update(card, validar: false) }
     @empresas.each { |id| ::Companies::SyncContactNamesJob.perform_later(company_id: id) }
     ::Conversations::UnreadCounts::FilteredCountInvalidator.new(@account).users_visibility_changed!(user_ids: @membros.to_a)
     @listas.compact.each { |lista| @account.update_cache_key(lista) }

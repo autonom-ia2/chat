@@ -131,6 +131,17 @@ RSpec.describe Autonomia::Guide::Tarefas::Lote do
       expect(Autonomia::Guide::Mudanca.where(record_type: 'Note', record_id: nota.id, operacao: 'create').count).to eq(1)
     end
 
+    it 'a mensagem que saiu enquanto a tarefa estava caída não a pausa' do
+      cair_no_quarto(:persistir)
+      travel 4.minutes do
+        conversa = create(:conversation, account: conta)
+        create(:message, :bot_message, conversation: conversa, account: conta, message_type: :outgoing, created_at: 1.minute.ago)
+        rodar_lote!(das_notas)
+      end
+
+      expect(das_notas.reload.motivo_pausa).not_to eq('mensagens')
+    end
+
     it 'sem registro no banco: o relatório diz qual conferir', :aggregate_failures do
       interrompido = cair_no_quarto(:gravando)
       rodar_lote!(das_notas)

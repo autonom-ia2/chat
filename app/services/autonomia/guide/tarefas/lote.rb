@@ -26,10 +26,10 @@ class Autonomia::Guide::Tarefas::Lote
 
   # -> CONTINUAR (há mais a fazer) ou PARAR (parou, terminou ou falhou; o motivo está na tarefa).
   def rodar
+    # Antes de fechar os interrompidos: fechá-los regrava o lote que caiu, e é pela hora dele que se olham as mensagens.
+    motivo = motivo_antes
     fechar_os_interrompidos
     return falhar('receita_mudou') unless @tarefa.receita_intacta?
-
-    motivo = motivo_antes
     return pausar(motivo) if motivo
 
     itens = @tarefa.itens.pendentes.limit(@tarefa.lote_tamanho).to_a
@@ -126,8 +126,7 @@ class Autonomia::Guide::Tarefas::Lote
   def comecar_passo(preparado, item, execucao, rotulo)
     acao = @receita.acao
     execucao.comecar_passo(acao: acao, frase: "#{@receita.descricao} (#{rotulo})", item: item.id,
-                           alvo: ::Autonomia::Guide::AlvoDoPasso.de(acao, preparado.dados),
-                           prova: ::Autonomia::Guide::RegistroDoPasso.prova(acao, preparado.dados))
+                           alvo: ::Autonomia::Guide::AlvoDoPasso.de(acao, preparado.dados))
   end
 
   def na_duvida(item, execucao)
