@@ -330,7 +330,7 @@ RSpec.describe 'Desfazer inteiro do Guia' do
   end
 
   describe 'dois desfazer ao mesmo tempo' do
-    let(:time) { create(:team, account: conta, name: 'vendas') }
+    let!(:time) { create(:team, account: conta, name: 'vendas') }
 
     def travar(vezes)
       falhas = 0

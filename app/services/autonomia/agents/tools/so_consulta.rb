@@ -1,6 +1,7 @@
 # A SUGESTÃO DE RESPOSTA SÓ CONSULTA (#4165). Quem pede uma sugestão espera um texto: o agente usa o que é leitura e sem
 # custo, e a ferramenta que grava fora (a HTTP fora do GET, a nativa que declara `escreve?`) ou cobra (a Premium) não vai ao
-# modelo. Vale no agente e em quem ele consulta (`Specialists::Runner`). O atendimento e o Testar seguem com todas.
+# modelo. Vale no agente e em quem ele consulta (`Specialists::Runner`). O atendimento, o Testar e a conversa da
+# equipe com o copiloto seguem com todas.
 #
 # A assíncrona fica: sem conversa para entregar ela já recusa o disparo, e o modelo lê que nada foi aberto.
 module Autonomia::Agents::Tools::SoConsulta

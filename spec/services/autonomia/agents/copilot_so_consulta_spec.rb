@@ -83,6 +83,15 @@ RSpec.describe Autonomia::Agents::Copilot do
     expect(idas.sole[:input].to_s).not_to include(aviso)
   end
 
+  it 'na conversa com o copiloto, em que a pessoa pede por escrito, ele segue com todas', :aggregate_failures do
+    http!(agente, 'registrar_pedido', 'POST')
+
+    described_class.new(agent: agente, message: 'registra este pedido').suggest(so_consulta: false)
+
+    expect(nomes_das_ferramentas(idas.sole)).to include('registrar_pedido')
+    expect(idas.sole[:input].to_s).not_to include(aviso)
+  end
+
   it 'o Testar continua com a ferramenta que grava' do
     http!(agente, 'registrar_pedido', 'POST')
 
