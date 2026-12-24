@@ -36,7 +36,10 @@ const faixa = ref({ waiting: [], stopped: [], not_started: [] });
 // Sem a leitura, a faixa não aparece: o resto da página continua, e a próxima volta à tela lê de novo.
 // Vale a última pergunta: a leitura que ficou para trás não devolve quem ela acabou de chamar.
 let pergunta = 0;
+// A marca que ainda está sendo gravada: a resposta dela já traz a lista, e ler agora a mostraria esperando.
+let gravando = 0;
 const ler = async () => {
+  if (gravando) return;
   pergunta += 1;
   const minha = pergunta;
   try {
@@ -67,7 +70,9 @@ const marcar = async (pessoa, chamou) => {
   if (!pessoa.sale_id) return;
   pergunta += 1;
   const minha = pergunta;
+  gravando += 1;
   const nova = await marcarChamada(pessoa, chamou);
+  gravando -= 1;
   if (nova?.waiting && minha === pergunta) faixa.value = nova;
 };
 const tirar = pessoa => {

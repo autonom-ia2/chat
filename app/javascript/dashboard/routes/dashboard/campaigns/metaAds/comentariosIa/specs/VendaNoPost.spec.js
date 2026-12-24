@@ -139,6 +139,28 @@ const MARI = {
   comment: null,
 };
 
+// O que está à vista. O teste troca para false o que ficou abaixo da dobra.
+const dobra = { aVista: true, observadores: [] };
+vi.stubGlobal(
+  'IntersectionObserver',
+  class {
+    constructor(contar) {
+      this.contar = contar;
+    }
+
+    observe() {
+      this.avisar = () =>
+        this.contar([{ isIntersecting: dobra.aVista, time: 1 }]);
+      dobra.observadores.push(this);
+      this.avisar();
+    }
+
+    disconnect() {
+      this.avisar = () => {};
+    }
+  }
+);
+
 const montadas = [];
 const montar = async (data, { lidos = AVISADA, ...props } = {}) => {
   ComentariosIaAPI.getCuidado.mockResolvedValue({ data });
@@ -184,6 +206,7 @@ describe('vender na conversa (#4010)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     rota.query = {};
+    Object.assign(dobra, { aVista: true, observadores: [] });
     window.sessionStorage.clear();
     VendasNoDirectAPI.marcarVisto.mockResolvedValue({});
     ComentariosIaAPI.rascunho.mockResolvedValue({
@@ -459,6 +482,23 @@ describe('vender na conversa (#4010)', () => {
     aba.mockRestore();
   });
 
+  it('um texto longo empurra o motivo para baixo da dobra: só conta como lido quando ela desce', async () => {
+    dobra.aVista = false;
+    await montar(
+      painelDoCuidado({
+        sale: venda({
+          request: { status: 'failed', error: 'try_again', sells_text: TEXTO },
+        }),
+      })
+    );
+    expect(VendasNoDirectAPI.marcarVisto).not.toHaveBeenCalled();
+
+    dobra.aVista = true;
+    dobra.observadores.forEach(um => um.avisar());
+    await flushPromises();
+    expect(VendasNoDirectAPI.marcarVisto).toHaveBeenCalledTimes(1);
+  });
+
   it('a mudança de quem já vende não valeu: diz que continua o texto de antes', async () => {
     rota.query = { venda: '1' };
     const wrapper = await montar(
@@ -606,6 +646,35 @@ describe('vender na conversa (#4010)', () => {
       texto: TEXTO,
       cuidado: { message: PRONTA, quem: { agent_id: 7 } },
     });
+  });
+
+  it('saiu para criar um agente e desistiu: volta aonde estava, com a mensagem que escreveu', async () => {
+    const semNinguem = painelDoCuidado({
+      responders: [
+        {
+          network: 'instagram',
+          agente: null,
+          direct: null,
+          motivo: 'sem_porta',
+        },
+      ],
+      agents: [],
+      sale: venda(),
+    });
+    const wrapper = await montar(semNinguem);
+    await escrever(wrapper, TEXTO);
+    await tocar(wrapper, '[data-venda-mudar-primeira]');
+    await wrapper.find('[data-ia-dono-message]').setValue('Outra mensagem');
+    await tocar(wrapper, '[data-ia-dono-previous]');
+    await tocar(wrapper, '[data-acao="criar"]');
+    wrapper.unmount();
+    montadas.pop();
+
+    const depois = await montar(painelDoCuidado({ sale: venda() }));
+    await tocar(depois, '[data-ia-dono-next]');
+    expect(depois.find('[data-ia-dono-message]').element.value).toBe(
+      'Outra mensagem'
+    );
   });
 
   it('o rascunho que não responde não segura o começo para sempre', async () => {

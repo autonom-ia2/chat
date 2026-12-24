@@ -298,6 +298,25 @@ describe('FaixaDaVenda', () => {
     expect(faixa.find('[data-faixa-da-venda]').exists()).toBe(false);
   });
 
+  it('voltou do WhatsApp antes de a marca ser gravada: quem ela chamou não reaparece', async () => {
+    const mari = pessoa(1, { name: 'Mari', phone: '+5511988881234' });
+    await montar({ waiting: [mari] });
+    let gravou;
+    VendasNoDirectAPI.marcarChamada.mockReturnValue(
+      new Promise(resolve => {
+        gravou = resolve;
+      })
+    );
+    await botao().trigger('click');
+    document.dispatchEvent(new Event('visibilitychange'));
+    await flushPromises();
+    expect(faixa.find('[data-faixa-da-venda]').exists()).toBe(false);
+
+    gravou({ data: { waiting: [], stopped: [] } });
+    await flushPromises();
+    expect(faixa.find('[data-faixa-da-venda]').exists()).toBe(false);
+  });
+
   it('sem nome, a pessoa é "Alguém"', async () => {
     await montar({ waiting: [pessoa(1, { name: null, kind: 'price' })] });
     expect(texto('h2')).toBe('Alguém perguntou o preço');

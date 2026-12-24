@@ -1036,11 +1036,14 @@ const vendeAoLigar = computed(
     !deAgentes &&
     venda.disponivel
 );
-// Os passos abertos por cima: { em, comecar }. `comecar`: o botão do fim já liga, com o que ela vende.
+// Os passos abertos por cima: { em, comecar, retomando }. `comecar`: o botão do fim já liga, com o que ela vende. `retomando`: ela saiu daqui
+// para criar um agente, e volta aonde estava, tendo criado ou não.
 const passos = ref(
-  route.query.agente && daVolta.value
-    ? { em: null, comecar: daVolta.value.comecar }
-    : null
+  daVolta.value && {
+    em: null,
+    comecar: daVolta.value.comecar,
+    retomando: true,
+  }
 );
 const guardarParaAVolta = () =>
   SessionStorage.set(SAIU_PARA_CRIAR, {
@@ -1818,6 +1821,7 @@ const voltarPara = computed(() => {
             :no-anuncio="origin === 'anuncio'"
             changing
             :abrir-em="passos.em"
+            :retomando="passos.retomando"
             :rotulo="rotuloDosPassos"
             :saving="salvando || ligando"
             @done="guardarPassos"

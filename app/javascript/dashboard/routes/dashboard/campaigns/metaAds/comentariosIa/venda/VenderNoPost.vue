@@ -1,6 +1,10 @@
 <script setup>
 import { computed, onMounted, ref, useId, watch } from 'vue';
-import { refAutoReset, useDocumentVisibility } from '@vueuse/core';
+import {
+  refAutoReset,
+  useDocumentVisibility,
+  useElementVisibility,
+} from '@vueuse/core';
 import BotaoDoTopo from '../BotaoDoTopo.vue';
 import TopoDoCuidado from '../TopoDoCuidado.vue';
 import ConversaDeExemplo from './ConversaDeExemplo.vue';
@@ -117,11 +121,15 @@ const acabouDeTocar = refAutoReset(false, SEGUNDO_TOQUE_MS);
 watch(sozinho, ficou => {
   acabouDeTocar.value = ficou;
 });
-// O motivo apareceu para ela.
-const aVista = useDocumentVisibility();
+// O motivo apareceu para ela: com a aba à vista e sem estar abaixo da dobra, onde um texto longo o empurra.
+const oMotivo = ref(null);
+const aba = useDocumentVisibility();
+const naTela = useElementVisibility(oMotivo);
 watch(
   () =>
-    aVista.value === 'visible' && ['nao_deu', 'mudou'].includes(props.estado),
+    aba.value === 'visible' &&
+    naTela.value &&
+    ['nao_deu', 'mudou'].includes(props.estado),
   leu => {
     if (leu) emit('viu');
   },
@@ -200,6 +208,7 @@ const LINK =
           </div>
           <p
             v-if="aviso"
+            ref="oMotivo"
             role="alert"
             :data-venda-aviso="estado"
             class="m-0 flex items-start gap-2 text-base font-medium leading-6 text-n-amber-6 dark:text-n-amber-11"

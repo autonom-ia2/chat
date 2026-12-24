@@ -70,6 +70,8 @@ const props = defineProps({
   abrirEm: { type: String, default: null },
   canSendOld: { type: Boolean, default: false },
   saving: { type: Boolean, default: false },
+  // #4010: voltou de criar um agente, tendo criado ou não: o que ela já montou continua aqui.
+  retomando: { type: Boolean, default: false },
   // #4010: o que o botão do fim faz, quando não é ligar nem guardar ("Começar a vender").
   rotulo: { type: String, default: '' },
 });
@@ -292,7 +294,7 @@ const montado = {
 const GUARDADO = `${SESSION_STORAGE_KEYS.CUIDAR_COMENTARIOS}:${route.path}:${props.changing}`;
 const deAntes = SessionStorage.get(GUARDADO);
 SessionStorage.remove(GUARDADO);
-if (deAntes && (deAgentes || !props.changing))
+if (deAntes && (deAgentes || props.retomando || !props.changing))
   Object.entries(deAntes).forEach(([campo, valor]) => {
     montado[campo].value = valor;
   });
