@@ -123,6 +123,7 @@ class Autonomia::Agents::Tools::Native::SegurosDoCliente < Autonomia::Agents::To
   def call
     return exemplo if conversa.nil?
 
+    @perguntou_em = Time.current
     cliente = ::Carteira::ClienteDoNumero.da_conversa(conversa, delivery)
     return resposta(:outro_canal) if cliente.nil?
 
@@ -216,11 +217,11 @@ class Autonomia::Agents::Tools::Native::SegurosDoCliente < Autonomia::Agents::To
   end
 
   # Sem mensagem de origem (o turno da passagem), conta a última que o turno leu: quem da equipe escreveu antes não cala a volta, e quem
-  # escreve enquanto a IA pensa, sim. Na ligação não há turno escrito: conta a última da conversa, com a hora em
-  # que ele perguntou.
+  # escreve enquanto a IA pensa, sim. Na ligação não há turno escrito: conta a última da conversa, e a hora é a
+  # do começo da consulta.
   def a_pergunta
     { 'mensagem' => delivery.origin_message_id || delivery.janela.max || conversa.messages.maximum(:id),
-      'falou_em' => (Time.current.to_f if delivery.na_ligacao?) }.compact
+      'falou_em' => (@perguntou_em.to_f if delivery.na_ligacao?) }.compact
   end
 
   def sem_os_seguros(situacao) = resposta(situacao, **assistencia)
