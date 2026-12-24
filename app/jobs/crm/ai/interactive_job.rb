@@ -12,7 +12,7 @@ class Crm::Ai::InteractiveJob < ApplicationJob
     return unless data && data['status'] == 'pending'
 
     log_queue_wait(id, data['operation'])
-    return unless Crm::Ai::InteractiveRequest.claim(id)
+    return interrompido(id) unless Crm::Ai::InteractiveRequest.claim(id)
 
     operation = Crm::Ai::InteractiveOperation.new(data)
     operation.authorize!
@@ -26,6 +26,13 @@ class Crm::Ai::InteractiveJob < ApplicationJob
   end
 
   private
+
+  # O servidor parou no meio da resposta (um deploy), e o Sidekiq devolveu o job à fila (#4189). Rodar de novo repetiria
+  # ferramentas: a tela fica sabendo na hora e a pessoa pede outra, em vez de esperar o pedido vencer.
+  def interrompido(id)
+    Rails.logger.warn("[crm][ai][interactive] interrompido request=#{id}")
+    Crm::Ai::InteractiveRequest.interromper(id)
+  end
 
   # #1367 — quanto o pedido esperou na fila antes de começar (enqueued_at → perform). Só o nome da operação,
   # nunca as entradas. Vazio quando o job rodou sem passar pela fila (perform_now).

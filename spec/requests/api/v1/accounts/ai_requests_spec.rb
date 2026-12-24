@@ -89,6 +89,23 @@ RSpec.describe 'Interactive AI requests', type: :request do
     expect(Crm::Ai::InteractiveRequest.claim(request['id'])).to be_truthy
     Crm::Ai::InteractiveJob.perform_now(request['id'])
     expect(service).not_to have_received(:perform)
+    # #4189: a tela sabe na hora que a resposta não vem, em vez de esperar os 30 minutos do pedido.
+    get request['poll_url'], headers: headers
+    expect(response.parsed_body).to eq('status' => 'failed', 'result' => nil)
+  end
+
+  it 'keeps the finished answer when the job comes back to the queue' do
+    post url, params: { task: 'summarize' }, headers: headers, as: :json
+    id = response.parsed_body['id']
+    Crm::Ai::InteractiveJob.perform_now(id)
+    # Quem respondia terminou entre a leitura e a marca de quem voltou.
+    allow(Crm::Ai::InteractiveRequest).to receive(:read).and_call_original
+    allow(Crm::Ai::InteractiveRequest).to receive(:read).with(id).and_return('status' => 'pending', 'operation' => 'copilot_run')
+    Crm::Ai::InteractiveJob.perform_now(id)
+
+    allow(Crm::Ai::InteractiveRequest).to receive(:read).and_call_original
+    expect(Crm::Ai::InteractiveRequest.read(id)).to include('status' => 'done', 'result' => result.to_h.stringify_keys)
+    expect(service).to have_received(:perform).once
   end
 
   # #4189 — a internet caiu antes de a tela saber que a pergunta chegou: ela vai outra vez com o id que a tela sorteou.
@@ -188,6 +205,19 @@ RSpec.describe 'Interactive AI requests', type: :request do
       # O job do que parou reapareceu: não gera uma resposta que ninguém espera.
       Crm::Ai::InteractiveJob.perform_now(primeiro)
       expect(service).not_to have_received(:perform)
+    end
+
+    it 'o servidor parou no meio da resposta: o job que volta avisa a tela, e o toque gera outra' do
+      primeiro = perguntar
+      Crm::Ai::InteractiveRequest.claim(primeiro)
+      Crm::Ai::InteractiveJob.perform_now(primeiro)
+      expect(buscar(primeiro)).to include('status' => 'failed')
+      expect(service).not_to have_received(:perform)
+
+      segundo = perguntar
+      expect(segundo).not_to eq(primeiro)
+      Crm::Ai::InteractiveJob.perform_now(segundo)
+      expect(buscar(segundo)).to include('status' => 'done')
     end
 
     it 'o que falhou, e a IA que estava fora do ar, dão lugar a outro pedido' do
