@@ -12,8 +12,10 @@ class Autonomia::Guide::AcessoDoTurno
   # O que o agente comum, sem função, lê (`CrmPermissions`, `ConversationPolicy`, `ContactPolicy`): assim quem recebe uma
   # função que lê tudo isso, ou volta a ser agente comum, não perde a conversa.
   DO_AGENTE = %w[contact_view conversation_view crm_view crm_view_reports].freeze
-  # Os avisos que `Entrega` manda também a quem cuida das integrações; os outros são só de administrador.
+  # Os avisos que `Entrega` manda também a quem cuida das integrações; os outros são só de administrador,
+  # menos o do gasto, que é de quem vê os custos da conta (#4085).
   AVISOS_DAS_INTEGRACOES = %w[segredo_do_email: email_parado:].freeze
+  AVISO_DO_GASTO = 'gasto:'.freeze
   # Quem lê todas as conversas das próprias caixas lê o que estas chaves deixavam ler; a primeira inclui a segunda.
   INCLUIDA_EM = {
     'conversation_unassigned_manage' => %w[conversation_view],
@@ -55,9 +57,11 @@ class Autonomia::Guide::AcessoDoTurno
   def recebe_aviso?(aviso_id)
     return false if @hoje.nil?
     return true if @hoje.administrator?
-    return false unless @hoje.permission_granted?('integration_manage')
 
-    ::Autonomia::Guide::Aviso.where(id: aviso_id).pick(:chave).to_s.start_with?(*AVISOS_DAS_INTEGRACOES)
+    chave = ::Autonomia::Guide::Aviso.where(id: aviso_id).pick(:chave).to_s
+    return @hoje.permission_granted?('financial_view') if chave.start_with?(AVISO_DO_GASTO)
+
+    @hoje.permission_granted?('integration_manage') && chave.start_with?(*AVISOS_DAS_INTEGRACOES)
   end
 
   private

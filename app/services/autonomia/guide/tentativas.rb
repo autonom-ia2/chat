@@ -12,7 +12,8 @@ class Autonomia::Guide::Tentativas
   PARE = 'Pare: esta é a quinta vez seguida que você tenta a mesma coisa neste turno, e nenhuma avançou. Não chamei a ' \
          'plataforma, e repetir não vai adiantar. Se outra parte do pedido não depende disto, faça essa parte. Depois ' \
          'responda à pessoa, sem falar em tentativas nem em erro interno: ' \
-         'uma frase com o que não deu para fazer e, em seguida, o PRÓXIMO PASSO dela, que ela consiga dar já. Falta um ' \
+         'o que já ficou feito neste pedido, se algo ficou; uma frase com o que não deu para fazer; e, em seguida, o ' \
+         'PRÓXIMO PASSO dela, que ela consiga dar já. Falta um ' \
          'dado que só ela tem? Pergunte esse dado, e só ele. Falta permissão? Diga o que pedir a quem administra a conta. ' \
          'Dá para fazer na tela? Use mostrar_tela e diga onde tocar.'.freeze
 

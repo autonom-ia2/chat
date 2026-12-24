@@ -130,9 +130,10 @@ class Autonomia::Guide::Entrega
   end
 
   # O gasto de `pessoa` com o Guia fugiu do normal dela (`GastoForaDoNormal`, #4085). A `chave` leva a conta e o dia: um aviso
-  # por pessoa por dia, em cada conta. `quando`: `:hoje` ou `:ontem`.
+  # por pessoa por dia, em cada conta. `quando`: `:hoje` ou `:ontem`. Vai a quem vê os custos da conta: o administrador e a
+  # função com financial_view, como na Gestão de IA.
   def gasto_fora_do_normal!(pessoa, quando, dia, gasto:, normal:)
-    administradores.find_each do |user|
+    quem_tem('financial_view').each do |user|
       entregar(user, chave: "gasto:#{@account.id}:#{user.id}:#{pessoa.id}:#{dia.iso8601}", gravidade: 'agir',
                      sinal: { 'user_id' => pessoa.id, 'valor' => gasto.round(2), 'media' => normal&.round(2) },
                      texto: @texto.gasto_fora_do_normal((pessoa.name unless pessoa == user), quando, dia, gasto: gasto, normal: normal))
@@ -166,9 +167,11 @@ class Autonomia::Guide::Entrega
     end.map(&:user)
   end
 
-  def quem_cuida_das_integracoes
+  def quem_cuida_das_integracoes = quem_tem('integration_manage')
+
+  def quem_tem(permissao)
     junto = AccountUser.reflect_on_association(:custom_role) ? %i[user custom_role] : %i[user]
-    @account.account_users.includes(*junto).select { |account_user| account_user.permission_granted?('integration_manage') }.map(&:user)
+    @account.account_users.includes(*junto).select { |account_user| account_user.permission_granted?(permissao) }.map(&:user)
   end
 
   def por_pessoa(sinais)
