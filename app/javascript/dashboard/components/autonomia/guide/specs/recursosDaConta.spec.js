@@ -21,6 +21,9 @@ describe('recursosDaConta', () => {
       true
     );
     expect(telaMostra(rota('inbox-view'), 'notifications/read_all')).toBe(true);
+    expect(
+      telaMostra(rota('crm/caixas'), 'autonomia/inboxes/:inbox_id/quem_atende')
+    ).toBe(true);
     expect(telaMostra(rota('calls'), 'whatsapp_calls/initiate')).toBe(true);
     expect(telaMostra(rota('settings/inboxes/list'), 'waha_inboxes')).toBe(
       true

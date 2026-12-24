@@ -65,7 +65,7 @@ const RECURSOS = {
   waha_member_connections: CANAIS,
   whatsapp: CANAIS,
   whatsapp_hybrid_connections: CANAIS,
-  'autonomia/inboxes': { telas: ['settings/inboxes', 'agents'] },
+  'autonomia/inboxes': { telas: ['settings/inboxes', 'crm/caixas', 'agents'] },
   inbox_members: { telas: ['settings/inboxes'] },
   assignment_policies: {
     telas: ['settings/assignment-policy', 'settings/inboxes'],
