@@ -9,7 +9,6 @@
 class Autonomia::Agents::Operate::ResponderAoEventoDaCobertura < Autonomia::Agents::Operate::ResponderAoEvento
   include ::Autonomia::Agents::Operate::VoltaDoSeguro
 
-  ENTREGA_DO_PDF = ::Autonomia::Agents::Tools::Native::SegurosDoCliente::EntregaDaApolice
   JA_AVISADA = 'ja_avisada'.freeze
 
   def perform
@@ -59,15 +58,6 @@ class Autonomia::Agents::Operate::ResponderAoEventoDaCobertura < Autonomia::Agen
     return unless @evento.lida && @evento.assunto == ::Carteira::Coberturas::PDF
 
     entrega.marcar_cartao(ENTREGA_DO_PDF.cartao(@evento.apolice, de_novo: @evento.de_novo))
-  end
-
-  def pdf_antes_no_canal
-    super || (silencio('pdf_nao_saiu') if faltou_o_pdf?)
-  end
-
-  def faltou_o_pdf?
-    cartoes_antes.any? { |cartao| ::Autonomia::Agents::Operate::CartoesAntesDaFala.faltou?(@conversation, cartao['token']) } &&
-      !ENTREGA_DO_PDF.enviada_ha_pouco?(@conversation, @evento.apolice, de_novo: @evento.de_novo)
   end
 
   def chave_do_evento = ::Autonomia::Agents::Tools::EventoDaCobertura::CHAVE

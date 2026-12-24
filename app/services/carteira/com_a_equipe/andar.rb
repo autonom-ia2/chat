@@ -66,10 +66,13 @@ class Carteira::ComAEquipe::Andar
 
   def ultimo? = EQUIPE.ultimo(@conversa)&.id == @registro.id
 
+  # A consulta da própria volta, que errou e depois acertou, deixa PASSOU (`Motivo`): quem fecha a faixa é a resposta que saiu.
+  def meu? = ultimo? || (passo == EQUIPE::APLICANDO && EQUIPE.ultimo(@conversa)&.metadata.to_h['passo'] == EQUIPE::PASSOU)
+
   # Só segue de onde este job está: se a pessoa desfez enquanto isso, vale o que ela fez. -> o novo passo, ou nil.
   def seguir(passo, **novos)
     @conversa.with_lock do
-      @registro = EQUIPE.seguir(@registro, passo, **novos) if ultimo?
+      @registro = EQUIPE.seguir(@registro, passo, **novos) if meu?
     end
   end
 
@@ -166,7 +169,7 @@ class Carteira::ComAEquipe::Andar
     vinculo = EQUIPE::Devolver.new(@conversa, @registro).call(desde: evento.pedida_em)
     return false if vinculo.nil?
 
-    TENTATIVAS.times.any? { ultimo? && respondeu?(evento, vinculo) }
+    TENTATIVAS.times.any? { meu? && respondeu?(evento, vinculo) }
   end
 
   # Se a tentativa que não falou anotou outro motivo (`Motivo`), só a equipe resolve: não há outra.

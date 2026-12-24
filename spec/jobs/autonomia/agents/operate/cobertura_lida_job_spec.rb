@@ -107,6 +107,15 @@ RSpec.describe Autonomia::Agents::Operate::CoberturaLidaJob, :aggregate_failures
       expect(lido('user')).to include('transcrito automaticamente]: cobre o retrovisor?')
     end
 
+    it 'a pergunta em áudio chega escrita mesmo quando ele mandou outra mensagem depois' do
+      audio = create(:message, account: account, conversation: conversa, inbox: conversa.inbox, message_type: :incoming, content: nil,
+                               created_at: pergunta.created_at - 1.minute)
+      audio.attachments.create!(account: account, file_type: :audio, meta: { 'transcribed_text' => 'cobre o retrovisor?' })
+      rodar
+
+      expect(lido('user')).to include('transcrito automaticamente]: cobre o retrovisor?')
+    end
+
     context 'when a fala não responde' do
       let(:declara) { 'nao_respondeu' }
 

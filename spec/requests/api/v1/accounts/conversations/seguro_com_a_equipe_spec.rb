@@ -671,7 +671,35 @@ RSpec.describe 'O seguro com a equipe', :aggregate_failures, type: :request do
       o_agente_passou!
       escolher!
       o_agente_volta!
-      expect(pedidos.sole[:query]).to include('quando vence?')
+      expect(pedidos.sole[:history].pluck(:content)).to include(a_string_including('quando vence?'))
+      expect(Array(pedidos.sole[:retrieval_query]).join).to include('quando vence?')
+    end
+
+    it 'a consulta da volta que erra e depois acerta não fecha a faixa: sem a resposta, ela continua com a equipe' do
+      o_agente_passou!
+      escolher!
+      a_ia_responde('Não posso seguir esse pedido.', desfecho: 'nao_respondeu') do |opcoes|
+        %i[cpf_nao_escrito seguros].each { |situacao| Carteira::ComAEquipe::Motivo.anotar(opcoes[:delivery], agent, situacao, pedido: {}) }
+      end
+      o_agente_volta!
+
+      expect(pedidos.size).to eq(Carteira::ComAEquipe::Andar::TENTATIVAS)
+      expect(falas).to be_empty
+      expect(faixa).to include('estado' => 'falhou')
+    end
+
+    it 'o PDF que não saiu cala a fala que diz que ele foi' do
+      o_agente_passou!
+      escolher!
+      entrega = Autonomia::Agents::Tools::Native::SegurosDoCliente::EntregaDaApolice
+      a_ia_responde('Enviei sua apólice.') do |opcoes|
+        opcoes[:delivery].marcar_cartao('tipo' => entrega::TIPO_DO_CARTAO, 'chave' => "#{apolice.id}:0", 'rich_message' => nil,
+                                        'posicao' => entrega::POSICAO)
+      end
+      o_agente_volta!
+
+      expect(falas).to be_empty
+      expect(faixa).to include('estado' => 'falhou')
     end
 
     describe 'depois das 24 horas do WhatsApp' do
