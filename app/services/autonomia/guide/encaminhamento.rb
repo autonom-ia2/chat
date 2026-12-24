@@ -29,7 +29,8 @@ module Autonomia::Guide::Encaminhamento
     return false unless ::Autonomia::Guide::Turno.exists?(pedido_id: junto_de, conversation_id: conversa.id)
 
     ::Autonomia::Guide::Pedido.acrescentar(junto_de, account: conversa.account, user: conversa.user, nova: pedido,
-                                                     mensagem: pergunta['mensagem'], arquivos: pergunta['arquivos']) do
+                                                     mensagem: pergunta['mensagem'], arquivos: pergunta['arquivos'],
+                                                     onde: ::Autonomia::Guide::OndeEscreveu.de(pergunta)) do
       ::Autonomia::Guide::Turno.juntar(pedido, junto_de)
     end
   rescue ::Autonomia::Guide::Pedido::TravaOcupada, Redis::BaseError => e

@@ -546,9 +546,11 @@ module Autonomia
         novas = @operador.mensagens_novas
         return [] if novas[:textos].empty?
 
+        # Cada fala vem logo depois da tela em que a pessoa a escreveu, quando ela mudou de tela ou de seleção (#4197).
+        falas = novas[:textos].zip(novas[:telas].to_a).flat_map { |texto, tela| [tela, texto].compact }
         [PromptParts::Mensagem.montar('developer', AVISO_DE_MENSAGEM_NOVA),
          (PromptParts::Documentos.mensagem(novas[:documentos]) if novas[:documentos].any?)].compact +
-          novas[:textos].map { |texto| PromptParts::Mensagem.montar('user', texto) }
+          falas.map { |texto| PromptParts::Mensagem.montar('user', texto) }
       end
 
       def saidas_das_chamadas(calls, repetidas, tools_by_slug, specialists_by_function)
