@@ -143,19 +143,46 @@ class BateriaDoGuia::Caixa
     { quem: quem(corpo), modelo: corpo['model'], status: status,
       ms: ((agora - aberta[:comeco]) * 1000).round, entrada: tokens[:input], cache: tokens[:cached], saida: tokens[:output],
       raciocinio: volta.dig('usage', 'output_tokens_details', 'reasoning_tokens'),
-      **pedidos(volta), custo: custo(aberta, status, volta, tokens),
-      vazio: (vazio(volta) if quem(corpo) == Autonomia::Guide::Chat::FEATURE) }.compact
+      **pedidos(volta), custo: custo(aberta, status, volta, tokens), **da_resposta(corpo, volta) }.compact
+  end
+
+  def da_resposta(corpo, volta)
+    quem(corpo) == Autonomia::Guide::Chat::FEATURE ? { vazio: vazio(volta), manual: manual(corpo, volta) } : {}
   end
 
   # Por que esta ida do Guia não deu resposta nem pediu ferramenta: o corte, os itens que vieram e o que o modelo escreveu.
   # nil quando ela deu. `reply` é o campo da resposta do Guia.
   def vazio(volta)
     itens = saidas(volta).pluck('type')
-    escrito = saidas(volta).select { |item| item['type'] == 'message' }.flat_map { |item| Array(item['content']).pluck('text') }.compact.join("\n")
+    escrito = escrito(volta)
     return if itens.include?('function_call') || json(escrito)['reply'].present?
 
     { situacao: volta['status'], corte: volta.dig('incomplete_details', 'reason'), erro: volta.dig('error', 'code'), itens: itens,
       escrito: escrito }.compact
+  end
+
+  def escrito(volta)
+    saidas(volta).select { |item| item['type'] == 'message' }.flat_map { |item| Array(item['content']).pluck('text') }.compact.join("\n")
+  end
+
+  # Quais trechos do manual a resposta diz ter usado, e em que posição eles foram (#4082): mostra se os primeiros bastariam.
+  # Só na ida que responde. O modelo às vezes usa um trecho e esquece de dizer.
+  def manual(corpo, volta)
+    usados = json(escrito(volta))['used_snippet_ids']
+    return if usados.nil?
+
+    foram = trechos(corpo)
+    { foram: foram.size,
+      usados: foram.each_with_index.filter_map { |(id, titulo), indice| { posicao: indice + 1, titulo: titulo } if usados.include?(id) } }
+  end
+
+  # [[id, título do fluxo]], na ordem do pedido: cada trecho abre com "[#12] (fonte: ...)" e, embaixo, "### Título".
+  def trechos(corpo)
+    textos = Array(corpo['input']).flat_map { |item| Array(item['content']) }.grep(Hash).pluck('text').compact
+    linhas = textos.find { |texto| texto.start_with?('[CONTEXTO]') }.to_s.lines(chomp: true)
+    linhas.each_cons(2).filter_map do |marca, titulo|
+      [marca.delete_prefix('[#').to_i, titulo.delete_prefix('### ')] if marca.start_with?('[#') && titulo.start_with?('### ')
+    end
   end
 
   # Erro HTTP não é cobrado. Resposta 2xx sem `usage` conta pela reserva: não se inventa um número menor.

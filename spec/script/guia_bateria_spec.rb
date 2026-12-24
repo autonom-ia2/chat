@@ -50,6 +50,23 @@ RSpec.describe 'Bateria do Guia: teto, partes e placar' do
       expect(lancar.call('contacts', 'contacts/:id')).not_to have_key(:fora_da_lista)
     end
 
+    it 'grava os trechos do manual que a resposta usou, com a posição de cada um no pedido', :aggregate_failures do
+      contexto = "[CONTEXTO] Fonte.\n\n[#7] (fonte: trecho #7)\n### Criar etiqueta\n- rota: `x`\n\n" \
+                 "[#3] (fonte: trecho #3)\n### Criar time\n- rota: `y`"
+      ida = do_guia([{ role: 'user', content: [{ type: 'input_text', text: contexto }] }, { type: 'function_call', name: 'x' }])
+      responder = lambda do |texto|
+        caixa.autorizar(ida)
+        caixa.lancar(ida, resposta({ usage: { input_tokens: 10, output_tokens: 10 },
+                                     output: [{ type: 'message', content: [{ type: 'output_text', text: texto }] }] }))
+        caixa.idas.last
+      end
+
+      expect(responder.call('{"reply":"Pronto.","used_snippet_ids":[3]}')[:manual])
+        .to eq(foram: 2, usados: [{ posicao: 2, titulo: 'Criar time' }])
+      expect(responder.call('{"reply":"Pronto.","used_snippet_ids":[]}')[:manual]).to eq(foram: 2, usados: [])
+      expect(responder.call('')).not_to have_key(:manual)
+    end
+
     # Em 23/12/2026 o C22 terminou 17 mudanças sem texto, e o placar não dizia por quê.
     it 'guarda por que o texto veio vazio, e quanto da saída foi raciocínio' do
       uso = { input_tokens: 10, output_tokens: 478, output_tokens_details: { reasoning_tokens: 300 } }
@@ -547,6 +564,14 @@ RSpec.describe 'Bateria do Guia: teto, partes e placar' do
       expect(placar(caso('C09', 'FALHOU', chamadas: idas), caso('C02', 'passou')).markdown)
         .to include('Leituras pedidas que não existem na lista: C09 (2)')
       expect(placar(caso('C02', 'passou')).markdown).to include('Leituras pedidas que não existem na lista: nenhuma')
+    end
+
+    it 'soma por posição os trechos do manual que as respostas usaram' do
+      do_manual = ->(*posicoes) { { 'quem' => 'guia', 'manual' => { 'foram' => 12, 'usados' => posicoes.map { |n| { 'posicao' => n } } } } }
+      medida = placar(caso('C02', 'passou', chamadas: [{ 'quem' => 'guia' }, do_manual.call(6, 1)]),
+                      caso('C03', 'passou', chamadas: [do_manual.call(1)]))
+
+      expect(medida.markdown).to include('Trechos do manual usados, por posição no pedido: 1º (2), 6º (1)')
     end
 
     it 'avisa o que faltou; só a falta da chave do Jev não derruba a medida' do
