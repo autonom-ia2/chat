@@ -814,7 +814,7 @@ describe('o histórico com a renovação e o "Exportar"', () => {
     );
 
     expect(cliente).toContain('A equipe confirmou de quem é o seguro.');
-    expect(pdf).toContain('A equipe confirmou que o PDF é deste seguro.');
+    expect(pdf).toContain('A equipe confirmou que o PDF é só deste seguro.');
   });
 
   it('escreve o motivo escrito e o número da apólice anterior', () => {

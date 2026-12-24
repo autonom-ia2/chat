@@ -54,9 +54,13 @@ const PERGUNTAS = ['CONFERIR', 'PDF_NAO_CONFIRMADO'];
 const textos = computed(() =>
   props.naoLeu && PEDEM_PDF.includes(props.motivo) ? 'NAO_LEU' : props.motivo
 );
-const frase = computed(() =>
-  ts(pedindo.value ? `${textos.value}.FRASE` : FRASES[props.estado])
-);
+const frase = computed(() => {
+  if (pedindo.value) return ts(`${textos.value}.FRASE`);
+  // Confirmado o PDF que ele pediu, é o arquivo que sai.
+  return props.estado === 'pronto' && props.motivo === 'PDF_NAO_CONFIRMADO'
+    ? ts('PRONTO_PARA_MANDAR')
+    : ts(FRASES[props.estado]);
+});
 const semResposta = computed(() => pedindo.value || props.estado === 'falhou');
 const dono = computed(() => {
   const { segurado, outroNome, outroDocumento } = props;

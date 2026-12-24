@@ -29,6 +29,8 @@ const props = defineProps({
   // 'escolher' | 'lendo' | 'guardando' | 'falta'
   etapa: { type: String, default: 'escolher' },
   soOPdf: { type: Boolean, default: false },
+  // O PDF que está no seguro não serve: o que falta é outro.
+  outroPdf: { type: Boolean, default: false },
   nome: { type: String, default: '' },
   // Os PDFs da conversa: [{ id, nome, quando, doCliente }]
   arquivos: { type: Array, default: () => [] },
@@ -67,6 +69,7 @@ const apoioDaEscolha = computed(() =>
   tg(props.soOPdf ? 'APOIO_DO_PDF' : 'APOIO')
 );
 const tituloDaJanela = computed(() => {
+  if (props.outroPdf) return tg('TITULO_DO_PDF_CERTO');
   if (props.soOPdf) return tg('TITULO_DO_PDF');
   return props.nome
     ? tg('TITULO', { nome: props.nome })

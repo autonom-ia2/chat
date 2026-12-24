@@ -32,7 +32,7 @@
     "PDF_NAO_CONFIRMADO": {
       "FRASE": "The client asked for the policy. Is this PDF only for this policy?",
       "VER": "See the PDF",
-      "BOTAO": "It is for this policy",
+      "BOTAO": "It is only for this policy",
       "NAO": "It is not"
     },
     "PDF_DE_OUTRO": {
@@ -47,6 +47,7 @@
     "NO_NOME_DE_COM_OUTRO_CPF": "In the name of {segurado}, with a different CPF",
     "OUTRO_CPF": "The policy has a different CPF.",
     "PRONTO": "Done! The agent is about to answer {nome}.",
+    "PRONTO_PARA_MANDAR": "Done! The agent is about to send the policy to {nome}.",
     "PRONTO_LENDO": "The agent is reading the PDF. In a few minutes it will answer {nome}.",
     "DESFAZER": "Undo",
     "FALHOU": "The agent could not answer {nome}. Try again or answer yourself.",
@@ -58,6 +59,7 @@
       "PARECIDOS": "It may be one of these",
       "ACHADOS": "Clients in your portfolio",
       "COMECE": "I found no one similar. Search above.",
+      "VER_MAIS": "See more clients",
       "HA_MAIS": "Not here? Type the full name or the CPF.",
       "PROCURANDO": "Searching...",
       "NINGUEM": "I did not find “{termo}” in your portfolio.",
@@ -69,6 +71,7 @@
       "CNPJ": "Company CNPJ",
       "FINAL_DO_CPF": "CPF ending in {final}",
       "FINAL_DO_CNPJ": "CNPJ ending in {final}",
+      "FINAL_QUE_ELE_MANDOU": "Sent a CPF ending in {final} in this conversation",
       "AJUDA": "It is on the policy. If you cannot find it, ask in the conversation.",
       "CPF_ERRADO": "This CPF has a wrong number. Check it and type it again.",
       "CNPJ_ERRADO": "This CNPJ has a wrong number. Check it and type it again.",
@@ -87,12 +90,13 @@
       "NAO_LEU": "I could not read this PDF. Choose another one or ask for the policy in the conversation.",
       "TERMINA": "When the policy ends",
       "TITULO_DO_PDF": "Save the policy PDF",
+      "TITULO_DO_PDF_CERTO": "Save the right PDF",
       "APOIO_DO_PDF": "Choose the policy PDF. The agent reads it and answers on its own.",
       "GUARDANDO": "Saving the PDF..."
     },
     "HISTORIA": {
       "CLIENTE_CONFIRMADO": "The team confirmed whose policy this is.",
-      "PDF_CONFIRMADO": "The team confirmed that the PDF is for this policy."
+      "PDF_CONFIRMADO": "The team confirmed that the PDF is only for this policy."
     }
   }
 }

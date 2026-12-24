@@ -27,7 +27,7 @@ class Api::V1::Accounts::Conversations::SeguroComAEquipeController < Api::V1::Ac
   end
 
   def arquivos
-    render json: { arquivos: ::Carteira::DeFora::Arquivos.new(@conversation.contact, user: Current.user).call }
+    render json: { arquivos: EQUIPE::PdfDaConversa.new(@conversation, user: Current.user).para_escolher }
   end
 
   private
@@ -52,7 +52,7 @@ class Api::V1::Accounts::Conversations::SeguroComAEquipeController < Api::V1::Ac
 
   def do_cliente(cliente)
     { id: cliente.ref, nome: cliente.dono.name, foto: cliente.dono.avatar_url, empresa: cliente.empresa?, faltaDocumento: cliente.documento.nil?,
-      finalDoDocumento: cliente.documento&.last(EQUIPE::Clientes::FINAL),
+      finalDoDocumento: cliente.documento&.last(EQUIPE::Clientes::FINAL), soDaConversa: cliente.so_da_conversa?,
       seguro: EQUIPE.do_seguro(cliente.apolices.first), apoliceId: cliente.apolices.first.id }
   end
 end

@@ -1,6 +1,7 @@
 <script setup>
-import { computed, nextTick, ref, useId, useTemplateRef } from 'vue';
+import { computed, nextTick, ref, useId, useTemplateRef, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { useResizeObserver } from '@vueuse/core';
 import Button from 'dashboard/components-next/button/Button.vue';
 import Dialog from 'dashboard/components-next/dialog/Dialog.vue';
 import { formatarCnpj, formatarCpf } from '../../../ficha/formatos';
@@ -12,7 +13,7 @@ import LinhaDoCliente from './LinhaDoCliente.vue';
 // ganha o seguro ali mesmo ("Guardar o seguro"). Só quando ninguém tem o CPF da
 // pessoa escolhida, o campo aparece, com ela sozinha na tela.
 const props = defineProps({
-  // (termo) => Promise<{ clientes: [{ id, nome, foto, seguro, apoliceId, empresa, faltaDocumento, finalDoDocumento }], haMais }>.
+  // (termo) => Promise<{ clientes: [{ id, nome, foto, seguro, apoliceId, empresa, faltaDocumento, finalDoDocumento, soDaConversa }], haMais }>.
   // Termo vazio: os parecidos.
   buscar: { type: Function, required: true },
   ocupado: { type: Boolean, default: false },
@@ -66,6 +67,28 @@ const procurar = async () => {
 const aoBuscar = valor => {
   termo.value = valor;
   procurar();
+};
+
+// A lista rola por dentro: enquanto houver alguém abaixo do corte, o pé dela diz
+// isso. "Não é nenhum destes" só vem depois de todos terem aparecido.
+const SOBRA_PX = 8;
+const lista = useTemplateRef('lista');
+const temAbaixo = ref(false);
+const medir = () => {
+  const el = lista.value;
+  temAbaixo.value =
+    Boolean(el) && el.scrollHeight - el.clientHeight - el.scrollTop > SOBRA_PX;
+};
+useResizeObserver(lista, medir);
+watch([achados, lista], medir, { flush: 'post' });
+const verMais = () => {
+  const { top, bottom } = lista.value.getBoundingClientRect();
+  const cortado = [...lista.value.children].find(
+    item => item.getBoundingClientRect().bottom > bottom
+  );
+  if (!cortado) return;
+  cortado.querySelector('input').focus({ preventScroll: true });
+  lista.value.scrollBy({ top: cortado.getBoundingClientRect().top - top });
 };
 
 const pedindoDocumento = computed(() =>
@@ -236,7 +259,9 @@ defineExpose({
           </legend>
           <!-- A lista rola por dentro: o botão fica sempre à vista. -->
           <ul
-            class="flex flex-col gap-4 p-1 -m-1 overflow-y-auto list-none max-h-[max(10rem,calc(100dvh-25.5rem))] sm:gap-6 sm:max-h-[max(10rem,calc(100dvh-21rem))]"
+            ref="lista"
+            class="flex flex-col gap-4 p-1 -m-1 overflow-y-auto list-none motion-safe:scroll-smooth max-h-[max(10rem,calc(100dvh-25.5rem))] sm:gap-6 sm:max-h-[max(10rem,calc(100dvh-21rem))]"
+            @scroll.passive="medir"
           >
             <li v-for="cliente in achados" :key="cliente.id">
               <label
@@ -269,18 +294,31 @@ defineExpose({
               </label>
             </li>
           </ul>
-          <p v-if="haMais" class="m-0 mt-3 text-sm text-n-slate-11">
-            {{ te('HA_MAIS') }}
-          </p>
-          <Button
-            v-else-if="podeGuardar"
-            link
-            type="button"
-            class="mt-1 min-h-11"
-            data-nenhum
-            :label="te('NENHUM_DESTES')"
-            @click="emit('guardar')"
-          />
+          <!-- A altura é a mesma nos três: a janela não pula no fim da lista. -->
+          <div class="flex items-center mt-2 min-h-11">
+            <Button
+              v-if="temAbaixo"
+              link
+              type="button"
+              icon="i-lucide-chevron-down"
+              class="min-h-11"
+              data-ver-mais
+              :label="te('VER_MAIS')"
+              @click="verMais"
+            />
+            <p v-else-if="haMais" class="m-0 text-sm text-n-slate-11">
+              {{ te('HA_MAIS') }}
+            </p>
+            <Button
+              v-else-if="podeGuardar"
+              link
+              type="button"
+              class="min-h-11"
+              data-nenhum
+              :label="te('NENHUM_DESTES')"
+              @click="emit('guardar')"
+            />
+          </div>
         </fieldset>
       </template>
     </div>

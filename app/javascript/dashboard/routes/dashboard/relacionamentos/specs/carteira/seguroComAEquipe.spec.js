@@ -183,7 +183,7 @@ describe('o que a faixa diz', () => {
     ],
     [
       'PDF_DE_OUTRO',
-      'O PDF guardado não é só deste seguro. Falta o certo para mandar a Marcela.',
+      'O PDF guardado não é só deste seguro. Falta o certo para mandar para Marcela.',
       'Guardar o PDF certo',
     ],
     [
@@ -247,6 +247,49 @@ describe('Quem é este cliente?', () => {
     expect(faixa().text()).toContain(
       'Pronto! O agente já vai responder a Marcela.'
     );
+  });
+
+  it('o CPF que só o cliente disse não passa por cadastro', async () => {
+    const { data } = await SeguroComAEquipeAPI.clientes();
+    SeguroComAEquipeAPI.clientes.mockResolvedValue({
+      data: {
+        ...data,
+        clientes: [{ ...data.clientes[0], soDaConversa: true }],
+      },
+    });
+    await montar(estadoDe('QUEM'));
+    await tocar('[data-resolver]');
+    expect(peca.find('[data-final-do-documento]').text()).toBe(
+      'Mandou nesta conversa o CPF com final 0088'
+    );
+  });
+
+  it('com alguém abaixo do corte, o pé da lista leva até ele antes de oferecer guardar', async () => {
+    const altura = (nome, valor) =>
+      vi.spyOn(HTMLElement.prototype, nome, 'get').mockReturnValue(valor);
+    const medidas = [altura('scrollHeight', 500), altura('clientHeight', 300)];
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(
+      function medir() {
+        const linha = this.querySelector('[data-cliente="pessoa:6"]');
+        return this.tagName === 'LI' && linha
+          ? { top: 290, bottom: 500 }
+          : { top: 0, bottom: 300 };
+      }
+    );
+    await montar(estadoDe('QUEM'));
+    await tocar('[data-resolver]');
+    expect(peca.find('[data-nenhum]').exists()).toBe(false);
+    const lista = peca.find('[data-quem-e-o-cliente] ul');
+    lista.element.scrollBy = vi.fn();
+    await tocar('[data-ver-mais]');
+    expect(lista.element.scrollBy).toHaveBeenCalledWith({ top: 290 });
+
+    lista.element.scrollTop = 200;
+    await lista.trigger('scroll');
+    expect(peca.find('[data-ver-mais]').exists()).toBe(false);
+    expect(peca.find('[data-nenhum]').exists()).toBe(true);
+    medidas.forEach(medida => medida.mockRestore());
+    Element.prototype.getBoundingClientRect.mockRestore();
   });
 
   it('a busca refeita troca o seguro à vista, e a escolha vai com ele', async () => {
@@ -564,7 +607,7 @@ describe('Este PDF é só deste seguro?', () => {
     await tocar('[data-resolver]');
     expect(SegurosAPI.linkDoPdf).toHaveBeenCalledWith(12);
     expect(aba.location.replace).toHaveBeenCalledOnce();
-    expect(peca.find('[data-resolver]').text()).toBe('É deste seguro');
+    expect(peca.find('[data-resolver]').text()).toBe('É só deste seguro');
     expect(peca.find('[data-ver-de-novo]').text()).toBe('Ver o PDF');
 
     await tocar('[data-resolver]');
@@ -573,6 +616,16 @@ describe('Este PDF é só deste seguro?', () => {
       evento: 7,
       visto: 70,
     });
+    SeguroComAEquipeAPI.ler.mockResolvedValue(
+      resposta(
+        estadoDe('PDF_NAO_CONFIRMADO', { ...NAO_CONFIRMADO, estado: 'pronto' })
+      )
+    );
+    await peca.setProps({ conversa: conversa({ messages: [{ id: 2 }] }) });
+    await flushPromises();
+    expect(faixa().text()).toContain(
+      'Pronto! O agente já vai mandar a apólice para Marcela.'
+    );
   });
 
   it('o PDF que não abriu, e o que entrou no lugar dele, ainda não foram vistos', async () => {
@@ -583,7 +636,7 @@ describe('Este PDF é só deste seguro?', () => {
     expect(peca.find('[data-resolver]').text()).toBe('Ver o PDF');
 
     await tocar('[data-resolver]');
-    expect(peca.find('[data-resolver]').text()).toBe('É deste seguro');
+    expect(peca.find('[data-resolver]').text()).toBe('É só deste seguro');
     SeguroComAEquipeAPI.ler.mockResolvedValue(
       resposta(estadoDe('PDF_NAO_CONFIRMADO', { ...NAO_CONFIRMADO, pdf: 71 }))
     );

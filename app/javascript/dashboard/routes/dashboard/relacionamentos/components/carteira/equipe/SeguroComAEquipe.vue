@@ -283,6 +283,7 @@ watch(
       ref="guardar"
       :etapa="etapa || 'lendo'"
       :so-o-pdf="SO_O_PDF.includes(dados?.motivo)"
+      :outro-pdf="dados?.motivo === 'PDF_DE_OUTRO'"
       :nome="nome"
       :arquivos="pdfs"
       :nao-leu="dados?.naoLeu"

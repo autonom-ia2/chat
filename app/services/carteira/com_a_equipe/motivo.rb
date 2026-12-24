@@ -76,12 +76,17 @@ class Carteira::ComAEquipe::Motivo
     EQUIPE::Evento.new(ultimo).entregue!(@conversa, @delivery.quem_respondeu) if dados['passo'] == EQUIPE::APLICANDO && mesma_pergunta?(dados)
   end
 
-  # A pergunta que esperava o PDF, quando a consulta foi de outro assunto.
+  # A pergunta que esperava o PDF, quando a consulta foi de outro assunto ou de outro seguro dele.
   def ainda_devida?(dados) = EQUIPE::DO_PDF.include?(dados['motivo']) && !mesmo_assunto?(dados)
 
-  def mesmo_assunto?(dados) = (Array(dados['assuntos']) - @assuntos).empty?
+  def mesmo_assunto?(dados)
+    assuntos = Array(dados['assuntos'])
+    (assuntos - @assuntos).empty? && (EQUIPE::DO_PDF.exclude?(dados['motivo']) || assuntos.all? { |assunto| do_mesmo_seguro?(dados, assunto) })
+  end
 
-  # A de um assunto não fica respondida por outro. E a consulta da própria volta não a responde: quem responde é a fala.
+  def do_mesmo_seguro?(dados, assunto) = @consulta.present? && @consulta.de_qual(assunto)&.id == dados['apolice']
+
+  # A de um assunto, ou de um seguro, não fica respondida por outro. E a consulta da própria volta não a responde: quem responde é a fala.
   def mesma_pergunta?(dados)
     !@delivery.turno_de_evento? && mesmo_assunto?(dados)
   end
@@ -116,7 +121,7 @@ class Carteira::ComAEquipe::Motivo
     return false if ultimo.nil? || ultimo.message_id != mensagem
 
     dados = ultimo.metadata.to_h
-    dados['passo'] == EQUIPE::PEDINDO && dados['motivo'] == motivo && dados['apolice'] == apolice&.id
+    dados['passo'] == EQUIPE::PEDINDO && dados['motivo'] == motivo && dados['apolice'] == apolice&.id && (@assuntos - Array(dados['assuntos'])).empty?
   end
 
   def mensagem = @mensagem || @delivery&.origin_message_id || @delivery&.janela&.max || @conversa.messages.incoming.maximum(:id)

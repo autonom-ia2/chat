@@ -126,10 +126,10 @@ class Carteira::ComAEquipe::Andar
     falar(evento)
   end
 
-  # -> nil
+  # A leitura que virou o seguro já não existe: a pergunta nova é do PDF dele. -> nil
   def falar(evento)
     motivo = o_que_falta_no_pdf
-    return perguntar(motivo, aplicado: nil) if motivo
+    return perguntar(motivo, aplicado: nil, leitura: nil) if motivo
 
     falou?(evento) || evento.motivo_para_calar(@conversa) ? fim : falhou
   end

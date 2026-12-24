@@ -1,16 +1,22 @@
 <script setup>
+import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import Avatar from 'dashboard/components-next/avatar/Avatar.vue';
 import { semPontoSolto } from '../../../carteira/semPontoSolto';
 
 // #4148 — um cliente da carteira em "Quem é este cliente?": o nome, o
 // seguro e o final do CPF dele, para ninguém confirmar a pessoa errada. O que fica à direita (a marca da escolha, "Trocar") é de quem usa.
-defineProps({
-  // { nome, foto, seguro, empresa, finalDoDocumento }
+const props = defineProps({
+  // { nome, foto, seguro, empresa, finalDoDocumento, soDaConversa }
   cliente: { type: Object, required: true },
 });
 
 const { t } = useI18n();
+// O CPF que só ele disse, na conversa, não prova que esta é a ficha dele.
+const chaveDoFinal = computed(() => {
+  if (props.cliente.soDaConversa) return 'FINAL_QUE_ELE_MANDOU';
+  return props.cliente.empresa ? 'FINAL_DO_CNPJ' : 'FINAL_DO_CPF';
+});
 </script>
 
 <template>
@@ -32,13 +38,12 @@ const { t } = useI18n();
       <span
         v-if="cliente.finalDoDocumento"
         data-final-do-documento
-        class="text-sm leading-5 tabular-nums text-n-slate-11"
+        class="text-sm leading-5 text-pretty tabular-nums text-n-slate-11"
       >
         {{
-          t(
-            `SEGURO_COM_A_EQUIPE.ESCOLHER.${cliente.empresa ? 'FINAL_DO_CNPJ' : 'FINAL_DO_CPF'}`,
-            { final: cliente.finalDoDocumento }
-          )
+          t(`SEGURO_COM_A_EQUIPE.ESCOLHER.${chaveDoFinal}`, {
+            final: cliente.finalDoDocumento,
+          })
         }}
       </span>
     </span>

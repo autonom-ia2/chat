@@ -32,11 +32,11 @@
     "PDF_NAO_CONFIRMADO": {
       "FRASE": "O cliente pediu a apólice. Este PDF é só deste seguro?",
       "VER": "Ver o PDF",
-      "BOTAO": "É deste seguro",
+      "BOTAO": "É só deste seguro",
       "NAO": "Não é"
     },
     "PDF_DE_OUTRO": {
-      "FRASE": "O PDF guardado não é só deste seguro. Falta o certo para mandar a {nome}.",
+      "FRASE": "O PDF guardado não é só deste seguro. Falta o certo para mandar para {nome}.",
       "BOTAO": "Guardar o PDF certo"
     },
     "FALTA_DADO": {
@@ -47,6 +47,7 @@
     "NO_NOME_DE_COM_OUTRO_CPF": "No nome de {segurado}, com outro CPF",
     "OUTRO_CPF": "O CPF do seguro é outro.",
     "PRONTO": "Pronto! O agente já vai responder a {nome}.",
+    "PRONTO_PARA_MANDAR": "Pronto! O agente já vai mandar a apólice para {nome}.",
     "PRONTO_LENDO": "O agente está lendo o PDF. Em alguns minutos ele responde a {nome}.",
     "DESFAZER": "Desfazer",
     "FALHOU": "O agente não conseguiu responder a {nome}. Tente de novo ou responda você.",
@@ -58,6 +59,7 @@
       "PARECIDOS": "Pode ser um destes",
       "ACHADOS": "Clientes da carteira",
       "COMECE": "Não achei ninguém parecido. Procure aqui em cima.",
+      "VER_MAIS": "Ver mais clientes",
       "HA_MAIS": "Não está aqui? Escreva o nome completo ou o CPF.",
       "PROCURANDO": "Procurando...",
       "NINGUEM": "Não achei “{termo}” na sua carteira.",
@@ -69,6 +71,7 @@
       "CNPJ": "CNPJ da empresa",
       "FINAL_DO_CPF": "CPF com final {final}",
       "FINAL_DO_CNPJ": "CNPJ com final {final}",
+      "FINAL_QUE_ELE_MANDOU": "Mandou nesta conversa o CPF com final {final}",
       "AJUDA": "Está na apólice. Se não achar, peça na conversa.",
       "CPF_ERRADO": "Esse CPF tem um número errado. Confira e escreva de novo.",
       "CNPJ_ERRADO": "Esse CNPJ tem um número errado. Confira e escreva de novo.",
@@ -87,12 +90,13 @@
       "NAO_LEU": "Não consegui ler esse PDF. Escolha outro ou peça a apólice na conversa.",
       "TERMINA": "Quando o seguro termina",
       "TITULO_DO_PDF": "Guardar o PDF do seguro",
+      "TITULO_DO_PDF_CERTO": "Guardar o PDF certo",
       "APOIO_DO_PDF": "Escolha o PDF da apólice. O agente lê e responde sozinho.",
       "GUARDANDO": "Guardando o PDF..."
     },
     "HISTORIA": {
       "CLIENTE_CONFIRMADO": "A equipe confirmou de quem é o seguro.",
-      "PDF_CONFIRMADO": "A equipe confirmou que o PDF é deste seguro."
+      "PDF_CONFIRMADO": "A equipe confirmou que o PDF é só deste seguro."
     }
   }
 }

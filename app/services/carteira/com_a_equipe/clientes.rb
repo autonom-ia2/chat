@@ -9,8 +9,11 @@ class Carteira::ComAEquipe::Clientes
   FINAL = 4
   PESSOA = 'pessoa'.freeze
   EMPRESA = 'empresa'.freeze
-  Cliente = Struct.new(:ref, :dono, :apolices, :documento, keyword_init: true) do
+  Cliente = Struct.new(:ref, :dono, :apolices, :documento, :da_ficha, keyword_init: true) do
     def empresa? = ref.start_with?(EMPRESA)
+
+    # Só ele disse este CPF, na conversa: nem a ficha nem o seguro o confirmam.
+    def so_da_conversa? = documento.present? && documento != da_ficha && apolices.map(&:dono_documento).exclude?(documento)
   end
 
   # "pessoa:12" ou "empresa:5".
@@ -37,7 +40,8 @@ class Carteira::ComAEquipe::Clientes
     return if apolices.empty?
 
     dono = tipo == EMPRESA ? apolices.first.company : apolices.first.contact
-    Cliente.new(ref: ref.to_s, dono: dono, apolices: apolices, documento: documento_de(dono, apolices))
+    da_ficha = Relacionamentos::Documentos.new(@account).ler(dono)&.valor
+    Cliente.new(ref: ref.to_s, dono: dono, apolices: apolices, documento: documento_de(dono, apolices, da_ficha), da_ficha: da_ficha)
   end
 
   private
@@ -82,9 +86,8 @@ class Carteira::ComAEquipe::Clientes
   end
 
   # O do cliente da conversa só serve para pessoa: ele manda o CPF dele, e não o CNPJ de uma empresa.
-  def documento_de(dono, apolices)
+  def documento_de(dono, apolices, da_ficha)
     donos = apolices.filter_map(&:dono_documento).uniq
-    da_ficha = Relacionamentos::Documentos.new(@account).ler(dono)&.valor
     return da_ficha if da_ficha && (donos.empty? || donos.include?(da_ficha))
     return donos.first if donos.one?
 

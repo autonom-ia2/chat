@@ -145,7 +145,7 @@ RSpec.describe 'O seguro com a equipe', :aggregate_failures, type: :request do
       o_agente_passou!(cpf: '100.200.300-88')
 
       post "#{base}/clientes", params: { termo: 'João' }, headers: ana.create_new_auth_token, as: :json
-      expect(response.parsed_body['clientes'].sole['faltaDocumento']).to be(false)
+      expect(response.parsed_body['clientes'].sole).to include('faltaDocumento' => false, 'finalDoDocumento' => '0088', 'soDaConversa' => true)
       tocar('cliente', cliente: "pessoa:#{apolice.contact_id}")
       o_agente_volta!
       expect(apolice.reload.dono_documento).to eq(cpf)
@@ -325,6 +325,25 @@ RSpec.describe 'O seguro com a equipe', :aggregate_failures, type: :request do
       expect(Carteira::Apolice.exists?(contact_id: marcela.id)).to be(false)
 
       expect(tocar('nao_e')).to include('motivo' => 'SEM_SEGURO', 'podeDesfazer' => true)
+    end
+
+    it 'guardado o seguro que ele pediu em PDF, "É só deste seguro" vai até o fim, sem pedir o arquivo de novo' do
+      o_agente_passou!(pdf: 'mandar')
+      tocar('ler', arquivo: pdf)
+      Carteira::LeituraItem.last.update!(estado: 'lido', campos: lido, duvidas: [])
+      allow(Carteira::Coberturas).to receive(:lendo?).and_return(true)
+      o_agente_volta!
+      guardada = Carteira::Apolice.find_by!(contact_id: marcela.id)
+      guardada.update!(coberturas: { 'linhas' => [], 'pagamento' => {} }, coberturas_do_pdf: guardada.pdf.blob_id)
+      allow(Carteira::Coberturas).to receive(:lendo?).and_return(false)
+      o_agente_volta!
+      expect(faixa).to include('motivo' => 'PDF_NAO_CONFIRMADO', 'apoliceId' => guardada.id)
+
+      tocar('confirmar', visto: guardada.pdf.blob_id)
+      o_agente_volta!
+      expect(guardada.reload.coberturas).to include('so_dele' => true)
+      expect(registros.last.metadata['passo']).to eq('respondido')
+      expect(falas.size).to eq(1)
     end
 
     it 'a equipe diz que o PDF com outro CPF é dele: o agente o vê, e não os outros seguros daquele CPF' do
@@ -510,6 +529,12 @@ RSpec.describe 'O seguro com a equipe', :aggregate_failures, type: :request do
         anexo = mensagem.attachments.new(account_id: account.id, file_type: :file)
         anexo.file.attach(io: Rails.root.join('spec/assets/sample.pdf').open, filename: 'apolice.pdf', content_type: 'application/pdf')
         anexo.save!
+        recusado = mensagem.attachments.new(account_id: account.id, file_type: :file)
+        recusado.file.attach(io: StringIO.new(apolice.pdf.download), filename: 'recusado.pdf', content_type: 'application/pdf')
+        recusado.save!
+        get "#{base}/arquivos", headers: ana.create_new_auth_token
+        expect(response.parsed_body['arquivos'].pluck('id')).to eq([anexo.id])
+
         expect(tocar('anexar', anexoId: anexo.id)).to include('estado' => 'pronto')
         allow(Carteira::Coberturas).to receive(:lendo?).and_return(false)
         o_agente_volta!
@@ -526,6 +551,19 @@ RSpec.describe 'O seguro com a equipe', :aggregate_failures, type: :request do
         expect(faixa).to include('motivo' => 'PDF_DE_OUTRO', 'apoliceId' => apolice.id)
         tocar('confirmar', visto: apolice.pdf.blob_id)
         expect(response.parsed_body).to eq('error' => 'mudou')
+      end
+
+      it 'o PDF de outro seguro dele, que pode ir, não apaga a pergunta deste' do
+        da_casa = criar_apolice(marcela, dono_documento: cpf, bem: 'Casa Exemplo', fim_vigencia: apolice.fim_vigencia + 1.month)
+        lido!(apolice, conteudo: '%PDF-1.4 do carro')
+        lido!(da_casa, lidas.merge('so_dele' => true), conteudo: '%PDF-1.4 da casa')
+        consultar(pdf: 'mandar', seguro: '1')
+        o_agente_passou!(pdf: 'mandar', seguro: '2')
+        expect(faixa).to include('motivo' => 'PDF_NAO_CONFIRMADO', 'apoliceId' => apolice.id)
+
+        apolice.update!(coberturas: lidas.merge('so_dele' => true))
+        consultar(pdf: 'mandar', seguro: '1')
+        expect(registros.last.metadata['passo']).to eq('passou')
       end
 
       it 'o que ele pergunta das coberturas o agente responde, sem faixa' do
@@ -652,7 +690,7 @@ RSpec.describe 'O seguro com a equipe', :aggregate_failures, type: :request do
       delivery = Autonomia::Agents::Tools::Delivery.new(conversation: conversa, agent_inbox: vinculo, evento: evento.tipo,
                                                         marca_do_evento: evento.marca)
       %i[cpf_nao_escrito seguros].each do |situacao|
-        Carteira::ComAEquipe::Motivo.anotar(delivery, agent, situacao, pedido: {}, dados: {})
+        Carteira::ComAEquipe::Motivo.anotar(delivery, agent, situacao, pedido: {})
       end
 
       expect(registros.last.metadata['passo']).to eq('passou')
