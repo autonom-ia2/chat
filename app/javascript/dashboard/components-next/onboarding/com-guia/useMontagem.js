@@ -86,9 +86,11 @@ export const useMontagem = ({ aoDesistir }) => {
       if (!novas.length && aindaVale()) novas = await buscarFalas();
       if (!aindaVale()) return;
       ensaiando = false;
+      const lendo = cena.value === 'agente' && falas.value.length > 0;
       falas.value = novas;
-      if (novas.length || cena.value !== 'agente') return;
-      // Sem conversa para ler, a cena dela acabou. A resposta do Guia fica.
+      if (novas.length || !lendo) return;
+      // A conversa que ela lia não vale mais e não há outra: a cena acabou. A
+      // resposta do Guia fica.
       revendo.value = false;
       cena.value = 'montado';
     };

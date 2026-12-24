@@ -285,6 +285,17 @@ describe('useMontagem', () => {
     expect(montagem.falas.value).toEqual(FALAS);
   });
 
+  it('quem abre o agente sem ensaio nenhum fica na cena dele', async () => {
+    respostas.ensaiar = { falas: [] };
+    await abrir();
+    await cenasAte(4);
+    montagem.rever('agente');
+    await flushPromises();
+
+    expect(montagem.cena.value).toBe('agente');
+    expect(montagem.revendo.value).toBe(true);
+  });
+
   it('quando ela diz que a empresa é outra, volta a perguntar', async () => {
     await abrir();
     respostas.corrigir = { montado: MONTADO, outra_empresa: true };
