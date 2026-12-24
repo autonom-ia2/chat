@@ -223,7 +223,7 @@ pt_BR:
         agora: 'agora, assim que você confirmar'
         rascunho: 'fica em rascunho, nada sai agora'
         formato_da_hora: '%{dia}, %d/%m/%Y, às %H:%M'
-        dias: [domingo, segunda-feira, terça-feira, quarta-feira, quinta-feira, sexta-feira, sábado]
+        dias: [domingo, segunda, terça, quarta, quinta, sexta, sábado]
         no_site: 'assim que a pessoa abrir a página'
         no_site_desligada: 'fica desligada, não aparece para ninguém'
         so_no_horario: 'só no horário de atendimento'

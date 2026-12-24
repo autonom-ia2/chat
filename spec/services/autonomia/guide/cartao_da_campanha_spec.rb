@@ -52,7 +52,7 @@ RSpec.describe Autonomia::Guide::CartaoDaCampanha do
     it 'com hora marcada, a frase diz o dia e o cartão diz que dá para cancelar', :aggregate_failures do
       pessoa('Ana', '+5511911110001')
       travel_to(Time.zone.parse('2030-12-01T12:00:00Z')) do
-        expect(descrever('POST campaigns', corpo: corpo)).to include(frase: 'Mandar para até 1 pessoa no dia 24/12 (terça-feira), às 10h.',
+        expect(descrever('POST campaigns', corpo: corpo)).to include(frase: 'Mandar para até 1 pessoa no dia 24/12 (terça), às 10h.',
                                                                      campanha: 'Natal',
                                                                      volta: 'Dá para cancelar até a hora do envio.')
         expect(descrever('POST campaigns', corpo: corpo.merge(scheduled_at: '2030-12-24T13:30:00Z'))[:frase]).to end_with('às 10h30.')
@@ -143,7 +143,7 @@ RSpec.describe Autonomia::Guide::CartaoDaCampanha do
                                                               scheduled_at: '2030-12-24T10:00',
                                                               audience: [{ type: 'Label', id: etiqueta.id }] })
 
-    expect(texto[:frase]).to end_with('(terça-feira), às 10h.')
+    expect(texto[:frase]).to end_with('(terça), às 10h.')
     expect(texto[:detalhe]).to include('Canal: Balcão (WhatsApp do celular)', "Mensagem que o cliente recebe:\nOlá [#{rotulo('cliente.nome')}]")
   end
 
@@ -419,7 +419,7 @@ RSpec.describe Autonomia::Guide::CartaoDaCampanha do
     it 'e-mail agendado diz o dia e que dá para cancelar', :aggregate_failures do
       texto = descrever('POST email_campaigns/campaigns/:id/schedule', caminho: { id: email.id }, corpo: { scheduled_at: '2030-12-26T12:00:00Z' })
 
-      expect(texto[:frase]).to end_with('(quinta-feira), às 9h.')
+      expect(texto[:frase]).to end_with('(quinta), às 9h.')
       expect(texto[:volta]).to eq('Dá para cancelar até a hora do envio.')
     end
 

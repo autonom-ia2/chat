@@ -69,7 +69,7 @@ class Autonomia::Guide::CartaoDaCampanha::Leitura
   # A hora marcada, como a plataforma a lê; ArgumentError quando não é uma hora.
   def hora = nil
 
-  # "24/12 (quinta-feira)". Longe de hoje, com o ano: um ano trocado não pode passar despercebido.
+  # "24/12 (quinta)". Longe de hoje, com o ano: um ano trocado não pode passar despercebido.
   def dia
     formato = marcada > 6.months.from_now ? 'dia_com_ano' : 'dia'
     marcada.strftime(texto(formato, semana: texto('dias')[marcada.wday]))

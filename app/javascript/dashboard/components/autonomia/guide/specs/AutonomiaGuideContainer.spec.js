@@ -2764,6 +2764,30 @@ describe('AutonomiaGuideContainer — nunca no escuro', () => {
     expect(conversa.scrollTop).toBe(784);
   });
 
+  it('a resposta que pede uma decisão chega com os botões e com o que vai mudar à vista', async () => {
+    pedidoAberto();
+    AutonomiaGuideAPI.resposta.mockResolvedValue({
+      data: { status: 'done', available: true, text: 'Confira.', acao: ACAO },
+    });
+    wrapper = mountGuide();
+    await perguntar(wrapper, 'manda a promoção amanhã');
+
+    const conversa = wrapper.find('[role="log"]').element;
+    Object.defineProperty(conversa, 'scrollHeight', { value: 2000 });
+    await esperarUmaBusca();
+    await flushPromises();
+
+    expect(conversa.scrollTop).toBe(2000);
+    const oQueMuda = wrapper.get('[data-o-que-muda]');
+    expect(oQueMuda.text()).toContain(ACAO.descricao.frase);
+    expect(oQueMuda.classes()).toContain('sticky');
+
+    await findByLabel(wrapper, 'AUTONOMIA_GUIDE.ACTION.CANCEL').trigger(
+      'click'
+    );
+    expect(oQueMuda.classes()).not.toContain('sticky');
+  });
+
   it('com outra pergunta na fila, a resposta pronta não sai de vista', async () => {
     AutonomiaGuideAPI.chat
       .mockResolvedValueOnce({ data: { id: 'pedido-1', status: 'pending' } })

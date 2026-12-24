@@ -270,6 +270,7 @@ const {
   manterResposta,
   ficarAqui,
   mostrarFala,
+  mostrarDecisao,
   pessoaRolou,
   pegouABarra,
   rolouPeloTeclado,
@@ -465,6 +466,8 @@ watch([scrollSignal, () => messages.length], (_, [, antes]) => {
   const ehAUltima = nova.id === messages[messages.length - 1]?.id;
   if (!falouAgora) aoFim();
   else if (nova.chegouEm) mostrarFala(nova.id);
+  // A que pede uma decisão chega com os botões à vista.
+  else if (ehAUltima && !ocupado.value && nova.acao) mostrarDecisao();
   // Com outra pergunta já em curso, a pessoa ainda vai ler esta.
   else if (ehAUltima && !ocupado.value) acompanharResposta();
   else manterResposta();
@@ -814,30 +817,41 @@ const classeDoPainel = computed(() =>
                     : 'border-n-weak bg-n-solid-1'
                 "
               >
-                <!-- Recusada, ela já foi respondida: o "Sim" fica, sem a pergunta. -->
+                <!-- O que vai sair fica à vista até a pessoa responder: num cartão mais
+                     alto que a tela, ela lê a mensagem sem perder o dia e a hora. -->
                 <div
-                  v-if="decidindo(item) && item.acaoEstado !== 'cancelada'"
-                  class="flex items-baseline justify-between gap-3 text-sm font-semibold text-n-amber-12"
+                  data-o-que-muda
+                  class="flex flex-col gap-2"
+                  :class="{
+                    'sticky -top-4 z-10 -mx-4 -mt-4 -mb-2 px-4 pt-4 pb-2 rounded-t-xl bg-n-amber-2':
+                      daVez(item),
+                  }"
                 >
-                  <p class="mb-0 text-sm">
-                    {{ $t('AUTONOMIA_GUIDE.ACTION_CARD.TITLE') }}
-                  </p>
-                  <span
-                    v-if="item.acao.fila"
-                    data-posicao
-                    class="shrink-0 tabular-nums"
+                  <!-- Recusada, ela já foi respondida: o "Sim" fica, sem a pergunta. -->
+                  <div
+                    v-if="decidindo(item) && item.acaoEstado !== 'cancelada'"
+                    class="flex items-baseline justify-between gap-3 text-sm font-semibold text-n-amber-12"
                   >
-                    {{
-                      $t('AUTONOMIA_GUIDE.ACTION_CARD.POSITION', {
-                        posicao: item.acao.fila.posicao,
-                        total: item.acao.fila.total,
-                      })
-                    }}
-                  </span>
+                    <p class="mb-0 text-sm">
+                      {{ $t('AUTONOMIA_GUIDE.ACTION_CARD.TITLE') }}
+                    </p>
+                    <span
+                      v-if="item.acao.fila"
+                      data-posicao
+                      class="shrink-0 tabular-nums"
+                    >
+                      {{
+                        $t('AUTONOMIA_GUIDE.ACTION_CARD.POSITION', {
+                          posicao: item.acao.fila.posicao,
+                          total: item.acao.fila.total,
+                        })
+                      }}
+                    </span>
+                  </div>
+                  <p class="mb-0 text-base break-words text-n-slate-12">
+                    {{ item.acao.descricao.frase }}
+                  </p>
                 </div>
-                <p class="mb-0 text-base break-words text-n-slate-12">
-                  {{ item.acao.descricao.frase }}
-                </p>
                 <!-- O pedido literal, sempre visível: a frase acima pode
                      suavizar, isto não. É o que torna a confirmação informada —
                      por isso não fica no menor texto do cartão. -->
