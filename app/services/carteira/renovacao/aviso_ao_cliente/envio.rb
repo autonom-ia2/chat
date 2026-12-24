@@ -85,9 +85,9 @@ class Carteira::Renovacao::AvisoAoCliente::Envio
     "carteira:lembrete_recusado:#{@caixa.id}:#{@contato.id}"
   end
 
-  # Só o resumo: o telefone não fica no Redis.
+  # Só o resumo: o telefone não fica no Redis. A ficha pode ter perdido o telefone depois da seleção.
   def este_numero
-    Digest::SHA256.hexdigest(@contato.phone_number)
+    Digest::SHA256.hexdigest(@contato.phone_number.to_s)
   end
 
   def livre?
