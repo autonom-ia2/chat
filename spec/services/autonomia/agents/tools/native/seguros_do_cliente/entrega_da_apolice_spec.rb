@@ -88,14 +88,15 @@ RSpec.describe Autonomia::Agents::Tools::Native::SegurosDoCliente::EntregaDaApol
     expect(enviados.count).to eq(1)
   end
 
-  it 'o que o canal recusou depois de postado também vira uma volta' do
+  it 'o que o canal recusou depois de postado também vira uma volta; o outro PDF do mesmo turno, que chegou, não' do
     antes = Autonomia::Agents::Operate::CartoesAntesDaFala
-    cartao = described_class.cartao(apolice).merge('token' => 'turno-1')
-    postar(cartao, 'turno-1')
-    enviados.sole.update!(status: :failed)
+    outra = com_pdf(create(:carteira_apolice, account: account, contact: contato, dono_documento: apolice.dono_documento))
+    cartao, da_outra = [apolice, outra].map { |uma| described_class.cartao(uma).merge('token' => "turno-1-#{uma.id}") }
+    [cartao, da_outra].each { |um| postar(um, um['token']) }
+    enviados.order(:id).first.update!(status: :failed)
 
-    expect { antes.esperar_no_turno(conversa, [cartao], agent_id: 1, msg: 1) }
-      .to have_enqueued_job(Autonomia::Agents::Operate::CoberturaLidaJob).with(conversa.id, include('assunto' => 'pdf')).once
+    expect { antes.esperar_no_turno(conversa, [cartao, da_outra], agent_id: 1, msg: 1) }
+      .to have_enqueued_job(Autonomia::Agents::Operate::CoberturaLidaJob).with(conversa.id, include('apolice' => apolice.id)).once
     expect { antes.esperar_no_turno(conversa, [cartao], agent_id: 1, msg: nil) }.not_to have_enqueued_job
   end
 

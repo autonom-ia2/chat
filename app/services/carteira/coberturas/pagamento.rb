@@ -139,15 +139,17 @@ class Carteira::Coberturas::Pagamento < Carteira::Coberturas::Pergunta
     TOKENS.new(trecho).palavras.any? { |palavra| palavra.delete_suffix('x').delete_prefix('0') == quantas.to_s }
   end
 
-  # O valor ao lado da quantidade. O trecho com um vencimento, ou com o valor de outra parcela, fala de uma só.
+  # O valor ao lado da quantidade. O trecho com um vencimento, ou com outro valor que não o total, pode falar de
+  # uma só.
   def valor_de_cada(resposta)
     quantas = quantidade(resposta)
     valor = so_o_trecho(resposta)&.centavos(resposta['valor_de_cada_centavos']) if quantas
-    valor if valor && (quantas == A_VISTA || de_todas?(TOKENS.new(resposta['trecho']), valor))
+    valor if valor && (quantas == A_VISTA || de_todas?(TOKENS.new(resposta['trecho']), valor, quantas))
   end
 
-  def de_todas?(trecho, valor)
-    trecho.centavos.none? { |outro| outro != valor && outro < valor * 2 } && trecho.blocos.none? { |bloco| data?(bloco) }
+  # O total escrito difere da conta em até um centavo por parcela.
+  def de_todas?(trecho, valor, quantas)
+    trecho.centavos.all? { |outro| outro == valor || (outro - (valor * quantas)).abs <= quantas } && trecho.blocos.none? { |bloco| data?(bloco) }
   end
 
   def data?(bloco)

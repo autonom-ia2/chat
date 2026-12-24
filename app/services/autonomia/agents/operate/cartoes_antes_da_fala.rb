@@ -119,7 +119,8 @@ class Autonomia::Agents::Operate::CartoesAntesDaFala
     def degradada(conversation, cartoes, agent_id:, msg:, motivo:)
       ::Autonomia::Agents::Operate::TelemetriaDoTurno.registrar(:fala_degradada, conversation_id: conversation.id, agent: agent_id,
                                                                                  msg: msg, motivo: motivo)
-      cartoes.each { |cartao| mandar_depois(conversation, cartao, agent_id: agent_id, msg: msg) } if motivo == :anterior_falhou
+      recusados = motivo == :anterior_falhou ? cartoes.select { |cartao| mensagem(conversation, cartao['token'])&.failed? } : []
+      recusados.each { |cartao| mandar_depois(conversation, cartao, agent_id: agent_id, msg: msg) }
       nil
     end
 

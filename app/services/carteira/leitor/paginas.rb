@@ -106,11 +106,11 @@ class Carteira::Leitor::Paginas
   private
 
   def so_documentos_das_escolhidas?
-    escaneadas, com_texto = (0...@total).partition { |indice| escaneada?(indice) }
+    escaneadas = (0...@total).select { |indice| escaneada?(indice) }
     return false if (escaneadas - @ocrs.keys).size > MAXIMO_A_CONFERIR
 
     lidas = escaneadas.map { |indice| ocr(indice).to_s }
-    lidas.none? { |lida| sem_texto?(lida) } && de_fora(lidas + com_texto.map { |indice| texto(indice) }).empty?
+    lidas.none? { |lida| sem_texto?(lida) } && de_fora(lidas + (0...@total).map { |indice| texto(indice) }).empty?
   end
 
   def de_fora(textos) = documentos_em(textos) - documentos_em(escolhidas.map(&:texto))

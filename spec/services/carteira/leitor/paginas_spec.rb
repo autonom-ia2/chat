@@ -256,6 +256,7 @@ RSpec.describe Carteira::Leitor::Paginas do
     [:sem_texto, 'Documento digitalizado em 12/11/2026'].each do |pagina|
       allow(processadores::Ocr).to receive(:ler).and_return('Segurado de CPF 100.200.300-88, página escaneada')
       expect(conferir.call(pagina)).to be(true)
+      expect(conferir.call('Segurada: Outra Pessoa, CPF 400.500.600-07')).to be(false)
       allow(processadores::Ocr).to receive(:ler).and_return('Segurada: Outra Pessoa, CPF 400.500.600-07')
       expect(conferir.call(pagina)).to be(false)
       allow(processadores::Ocr).to receive(:ler).and_return('')
