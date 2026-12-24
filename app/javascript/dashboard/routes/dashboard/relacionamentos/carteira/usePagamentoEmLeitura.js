@@ -6,7 +6,8 @@
 import { computed, onScopeDispose, ref, watch } from 'vue';
 
 export const DE_QUANTO_EM_QUANTO = 10000;
-export const VOLTAS = 30;
+// Dez minutos: até aí o servidor diz que está lendo (Carteira::Coberturas::NA_HORA).
+export const VOLTAS = 60;
 
 export const usePagamentoEmLeitura = (fonte, id, seguro) => {
   let relogio = null;
