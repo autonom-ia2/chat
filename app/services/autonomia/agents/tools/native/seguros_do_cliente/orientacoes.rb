@@ -48,11 +48,11 @@ module Autonomia::Agents::Tools::Native::SegurosDoCliente::Orientacoes
              'sem voltar na placa nem chamar a equipe. Com mais de um carro e sem saber de qual ele fala, ' \
              'pergunte. Com `ha_mais`, há outros seguros fora daqui: aí a placa que não bate vai para a equipe. ' \
              'Batida, roubo ou guincho agora: ajude e passe nesta resposta o telefone da assistência, o de `assistencia` (é o do carro da ' \
-             'placa que ele mandou) ou o de `coberturas`, sem procurar mais nada antes. Não veio nenhum: procure o telefone com ' \
-             '`procurar` e, sem achar, use o do seu material ou o do site oficial da seguradora. Só chame a equipe se não achar (não ' \
+             'placa que ele mandou) ou o de `coberturas`, sem procurar mais nada antes. Não veio nenhum: use ' \
+             '`procurar` e, sem achar, o do seu material ou o do site oficial da seguradora. Só chame a equipe se não achar (não ' \
              'invente) ou se ele pedir. Alguém se machucou: SAMU, 192. ' \
              'Cobertura e franquia: responda por `coberturas`, com o limite e a franquia quando houver, e também a pergunta que você ' \
-             'disse que já respondia. A peça está lá: é a resposta, sem procurar mais. ' \
+             'disse que já respondia. Quebrou ou trincou peça da lista: é a resposta, não procure. ' \
              'O que a lista não responde (peça ou serviço fora dela, situação, regra ou prazo, como ' \
              'enchente ou quem pode dirigir), ou só traz com um nome geral, como "Vidros", pode estar no texto: antes de responder, ' \
              'consulte de novo com `procurar` e responda pelo que vier em `procura`. O que é "regra geral" só vale para quem tem aquela ' \
