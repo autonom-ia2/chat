@@ -4,7 +4,7 @@ class Crm::Ai::InteractiveJob < ApplicationJob
   # Repetir o job inteiro pode repetir ferramentas; só o cliente HTTP tem retries.
   discard_on StandardError do |job, error|
     Rails.logger.error("[crm][ai][interactive] request=#{job.arguments.first} error=#{error.class.name}")
-    Crm::Ai::InteractiveRequest.finish(job.arguments.first, status: 'failed')
+    Crm::Ai::InteractiveRequest.falhar(job.arguments.first)
   end
 
   def perform(id)
@@ -31,7 +31,7 @@ class Crm::Ai::InteractiveJob < ApplicationJob
   # ferramentas: a tela fica sabendo na hora e a pessoa pede outra, em vez de esperar o pedido vencer.
   def interrompido(id)
     Rails.logger.warn("[crm][ai][interactive] interrompido request=#{id}")
-    Crm::Ai::InteractiveRequest.interromper(id)
+    Crm::Ai::InteractiveRequest.falhar(id)
   end
 
   # #1367 — quanto o pedido esperou na fila antes de começar (enqueued_at → perform). Só o nome da operação,

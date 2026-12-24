@@ -106,6 +106,13 @@ RSpec.describe 'Interactive AI requests', type: :request do
     allow(Crm::Ai::InteractiveRequest).to receive(:read).and_call_original
     expect(Crm::Ai::InteractiveRequest.read(id)).to include('status' => 'done', 'result' => result.to_h.stringify_keys)
     expect(service).to have_received(:perform).once
+
+    # O Redis falha para quem voltou: a resposta pronta continua lá.
+    allow(Crm::Ai::InteractiveRequest).to receive(:claim).and_raise(Redis::TimeoutError)
+    allow(Crm::Ai::InteractiveRequest).to receive(:read).with(id).and_return('status' => 'pending', 'operation' => 'copilot_run')
+    Crm::Ai::InteractiveJob.perform_now(id)
+    allow(Crm::Ai::InteractiveRequest).to receive(:read).and_call_original
+    expect(Crm::Ai::InteractiveRequest.read(id)).to include('status' => 'done')
   end
 
   # #4189 — a internet caiu antes de a tela saber que a pergunta chegou: ela vai outra vez com o id que a tela sorteou.

@@ -33,9 +33,9 @@ class Crm::Ai::InteractiveRequest
     Redis::Alfred.delete("#{PREFIX}#{id}")
   end
 
-  # O job voltou para a fila sem ter respondido. Só muda o que ainda está sem resposta: quem respondia pode ter terminado
-  # neste instante, e a resposta dele vale.
-  def self.interromper(id)
+  # A resposta não vem. Só muda o que ainda está sem resposta: quem respondia pode ter terminado neste instante, e a
+  # resposta dele vale.
+  def self.falhar(id)
     chave = "#{PREFIX}#{id}"
     Redis::Alfred.with do |conn|
       conn.watch(chave) do
