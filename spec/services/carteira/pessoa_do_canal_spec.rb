@@ -100,9 +100,36 @@ RSpec.describe Carteira::PessoaDoCanal, :aggregate_failures do
       expect(copia_de(no_site(contato))).to be_nil
     end
 
-    it 'sai como sempre quando ninguém confirmou nada' do
-      conversa = no_site(create(:contact, account: account, email: 'outro@exemplo.com'))
-      expect(Carteira::CopiaPorEmail.pode?(conversa)).to be(true)
+    it 'sai como sempre quando ninguém confirmou nada, e na conversa que a pessoa abre depois de confirmar em outra' do
+      primeira = no_site(create(:contact, account: account, email: 'outro@exemplo.com'))
+      expect(Carteira::CopiaPorEmail.pode?(primeira)).to be(true)
+      copia_de(primeira)
+
+      travel(3.days) do
+        depois = conversa(primeira.inbox, primeira.contact, primeira.contact_inbox)
+        expect(Carteira::CopiaPorEmail.pode?(depois)).to be(true)
+        expect(Carteira::CopiaPorEmail.pode?(primeira)).to be(false)
+      end
+    end
+
+    it 'a conversa de quem usou o navegador antes não vai para o segurado que confirmou depois' do
+      create(:carteira_apolice, account: account, dono_documento: '10020030169', numero: 'EX-000222', numero_chave: 'EX000222', placa: 'ABC1D24')
+      emprestada = no_site(contato)
+      disse(emprestada, 'Meu CPF é 10020030169')
+      expect(situacao(emprestada, cpf: '10020030169', placa: 'ABC1D24')).to eq('seguros')
+
+      travel(1.minute) { expect(copia_de(conversa(emprestada.inbox, contato, emprestada.contact_inbox)).to).to eq(['ana@exemplo.com']) }
+      expect(Carteira::CopiaPorEmail.pode?(emprestada)).to be(false)
+    end
+
+    it 'a automação que manda a conversa por e-mail pula o da ficha e mantém o da equipe' do
+      nela = no_site(create(:contact, account: account, email: 'outro@exemplo.com'))
+      copia_de(nela)
+      mailer = instance_double(ConversationReplyMailer, conversation_transcript: nil)
+      allow(ConversationReplyMailer).to receive(:with).and_return(mailer)
+
+      ActionService.new(nela).send_email_transcript(['{{contact.email}}, equipe@exemplo.com'])
+      expect(mailer).to have_received(:conversation_transcript).once.with(nela, 'equipe@exemplo.com')
     end
   end
 
