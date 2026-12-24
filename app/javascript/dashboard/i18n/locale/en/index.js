@@ -20,6 +20,7 @@ import horarioDoCanal from './horarioDoCanal.json';
 import canalDepoisDe24h from './canalDepoisDe24h.json';
 import sidebarFork from './sidebarFork.json';
 import telaInicial from './telaInicial.json';
+import meusSeguros from './meusSeguros.json';
 import relacionamentos from './relacionamentos.json';
 import relacionamentosFicha from './relacionamentosFicha.json';
 import relacionamentosTrazer from './relacionamentosTrazer.json';
@@ -136,6 +137,7 @@ export default {
   ...relacionamentosFicha,
   ...relacionamentosTrazer,
   ...relacionamentosCarteira,
+  ...meusSeguros,
   ...relacionamentosCompras,
   ...campanhaVendas,
   ...duasVersoes,

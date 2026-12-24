@@ -16,6 +16,7 @@ import { useVerPdf } from '../../carteira/useVerPdf';
 import DialogoAnexarPdf from './DialogoAnexarPdf.vue';
 import EntradaDeFora from './EntradaDeFora.vue';
 import GavetaDoSeguro from './GavetaDoSeguro.vue';
+import MandarSeguros from '../meusSeguros/MandarSeguros.vue';
 import SecaoSeguros from './SecaoSeguros.vue';
 
 // #2897 — os seguros dentro de uma ficha (pessoa ou empresa): o bloco, a gaveta
@@ -102,8 +103,16 @@ onMounted(async () => {
     @guardar="dialogoDoPdf?.abrir($event)"
     @tentar="lista.carregar"
   >
-    <template v-if="lePdf && podeEditar && !daEmpresa" #rodape>
+    <template v-if="podeEditar && !daEmpresa" #rodape>
+      <MandarSeguros
+        v-if="!fonte.usaDemo && lista.seguros.value.length"
+        class="mt-3"
+        largo
+        :pessoa-id="donoId"
+        :nome="nome"
+      />
       <EntradaDeFora
+        v-if="lePdf"
         :pessoa-id="donoId"
         :fonte="fonte"
         :nome="nome"

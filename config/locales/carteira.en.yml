@@ -11,6 +11,18 @@ en:
       oi: 'Hi, %{nome}!'
       oi_sem_nome: 'Hi!'
       vale: 'What is written in your policy is what counts.'
+    meus_seguros:
+      titulo: 'My policies'
+      cliente: 'customer'
+      oi: 'Hi, %{nome}!'
+      oi_sem_nome: 'Hi!'
+      abertura: '%{oi} This is %{corretora}.'
+      o_que_tem: 'This link has your policies: how long they are valid, the document and the assistance phone number.'
+      pergunta:
+        nascimento: 'The first time, it asks for your date of birth.'
+        cpf: 'The first time, it asks for the first 4 digits of your CPF.'
+        cnpj: "The first time, it asks for the first 4 digits of the company's CNPJ."
+        placa: 'The first time, it asks for the plate of the car or motorcycle.'
     cotacao:
       o_que_mudou: 'What changed? Tell us here in a message, and our team will update your renewal.'
       nota_da_proposta: 'Renewal proposal from the quote. It goes to the client only by the template, with the proposal attached.'

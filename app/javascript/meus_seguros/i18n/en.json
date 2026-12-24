@@ -1,0 +1,90 @@
+{
+  "MEUS_SEGUROS": {
+    "ABRINDO": "Opening your policies...",
+    "TITULO": "Your policies",
+    "TITULO_COM_NOME": "Your policies, {nome}",
+    "SEM_SEGUROS": "You have no active policy right now",
+    "FALAR": "Talk to the broker",
+    "FALAR_TEXTO": "Hi! I want to talk about my policies.",
+    "LOGO": "{nome} logo",
+    "TIPOS": {
+      "AUTO": "Vehicle insurance",
+      "RESIDENCIAL": "Home insurance",
+      "VIDA": "Life insurance",
+      "EMPRESARIAL": "Business insurance",
+      "OUTRO": "Insurance"
+    },
+    "QUANDO": {
+      "VALE": "Valid until {data}",
+      "VAI_VALER": "Starts on {data}",
+      "VENCEU": "Expired on {data}"
+    },
+    "ASSISTENCIA": {
+      "LIGAR": "Call roadside assistance",
+      "OUTROS": "Other phone numbers",
+      "PEDIR": "Ask for the assistance phone number",
+      "PEDIR_TEXTO": "Hi! I need the assistance phone number for my policy: {seguro}."
+    },
+    "PDF": {
+      "VER": "View the policy",
+      "PEDIR": "Ask for the policy",
+      "PEDIR_TEXTO": "Hi! I need the PDF of my policy: {seguro}."
+    },
+    "RENOVAR": {
+      "ACAO": "I want to renew",
+      "TEXTO": "Hi! I want to renew my policy: {seguro}."
+    },
+    "PERGUNTA": {
+      "PARA_QUE": "This is just to confirm it's you.",
+      "VER": "View my policies",
+      "NASCIMENTO": "What is your date of birth?",
+      "NASCIMENTO_EXEMPLO": "day / month / year",
+      "CPF": "What are the first 4 digits of your CPF?",
+      "CPF_EXEMPLO": "0000",
+      "PLACA": "What is the plate of the car or motorcycle?",
+      "PLACA_EXEMPLO": "ABC1D23",
+      "ERRO_NASCIMENTO": "That didn't match. Check the date.",
+      "ERRO_CPF": "That didn't match. Check the digits.",
+      "ERRO_PLACA": "That didn't match. Check the plate.",
+      "FALTA": "Please complete it.",
+      "OUTRA_CPF": "Answer with the CPF",
+      "OUTRA_PLACA": "Answer with the plate",
+      "OUTRA_NASCIMENTO": "Use my date of birth",
+      "CNPJ": "What are the first 4 digits of the company's CNPJ?",
+      "CNPJ_EXEMPLO": "0000",
+      "ERRO_CNPJ": "That didn't match. Check the digits.",
+      "OUTRA_CNPJ": "Answer with the CNPJ",
+      "FALTA_NASCIMENTO": "Write the year with 4 digits."
+    },
+    "LINK_NOVO": {
+      "TITULO": "Get a new link",
+      "TEXTO": "Tap the button and send the message. The new link arrives on your WhatsApp.",
+      "BOTAO": "Get it on WhatsApp",
+      "ABRINDO": "Opening WhatsApp...",
+      "MENSAGEM": "I want to see my policies. Code: {codigo}"
+    },
+    "PEDIR": {
+      "TITULO": "Ask for a new link",
+      "TEXTO": "The broker will send you another one.",
+      "BOTAO": "Ask on WhatsApp",
+      "MENSAGEM": "Hi! Can you send me the link to my policies?",
+      "TEXTO_SEM_BOTAO": "Reply to the message where you got this link. The broker will send another one."
+    },
+    "SEM_CONEXAO": {
+      "TITULO": "No internet right now",
+      "TEXTO": "When the signal is back, your policies open on their own."
+    },
+    "AJUDA_TEXTO": "Hi! I can't open the page with my policies. Can you help me?",
+    "TENTAR": "Try again",
+    "VENCE_EM": "Expires today | Expires tomorrow | Expires in {count} days",
+    "NAO_ABRIU": {
+      "TITULO": "It didn't open",
+      "TEXTO": "Try again or talk to the broker.",
+      "TEXTO_SEM_BOTAO": "Wait a minute and try again."
+    },
+    "PAUSA": {
+      "TITULO": "The broker will help you open it",
+      "TEXTO": "The information didn't match our records."
+    }
+  }
+}
