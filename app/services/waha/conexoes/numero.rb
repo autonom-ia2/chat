@@ -20,13 +20,18 @@ module Waha::Conexoes::Numero
   # `dono`: o `me` da sessão no motor ({ 'id' => '5511999990000@c.us' }). nil quando não dá para comparar: o motor ainda não
   # disse o número, ou a sessão não tem número no nome.
   def mesmo?(dono, sessao)
-    conectado = digitos(dono.to_h['id'].to_s.split('@').first.to_s.split(':').first)
+    conectado = do_celular(dono)
     return if conectado.empty? || sessao.blank? || digitos(sessao) != sessao
 
     return true if [sessao, sem_o_nove(sessao)].include?(conectado)
     return sem_o_nove(conectado) == sessao if celular_antigo?(sessao)
 
     sem_digito_do_whatsapp(conectado) == sem_digito_do_whatsapp(sessao)
+  end
+
+  # Os dígitos do número conectado no motor; vazio quando ele ainda não disse.
+  def do_celular(dono)
+    digitos(dono.to_h['id'].to_s.split('@').first.to_s.split(':').first)
   end
 
   def celular_antigo?(numero)
@@ -38,6 +43,11 @@ module Waha::Conexoes::Numero
     return numero unless numero.length == COM_DIGITO_DO_WHATSAPP && DIGITO_DO_WHATSAPP[pais] == numero[2]
 
     pais + numero[3..]
+  end
+
+  # O mesmo WhatsApp, escrito com ou sem o nono dígito, com ou sem o +: dois telefones completos são o mesmo quando isto é igual.
+  def comparavel(telefone)
+    sem_o_nove(sem_digito_do_whatsapp(digitos(telefone)))
   end
 
   def digitos(texto)

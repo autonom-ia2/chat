@@ -68,6 +68,31 @@ describe('useRolagemDoGuia', () => {
     expect(el.scrollTop).toBe(fim);
   });
 
+  // Janela de 400 px, parada em 500 (à vista: de 500 a 900).
+  it.each([
+    ['abaixo: anda só até o fim dela', 850, 1100, 716],
+    ['mais alta que a janela: fica pelo começo', 850, 1500, 834],
+    ['já inteira à vista: não anda', 550, 800, 500],
+    ['acima: volta até o começo dela', 200, 450, 184],
+  ])('a fala pedida (%s)', async (_, comeco, fim, esperado) => {
+    const { el, rolagem } = montar({ altura: 3000 });
+    el.scrollTop = 500;
+    rolagem.pessoaRolou();
+    const seletores = [];
+    el.querySelectorAll = seletor => {
+      seletores.push(seletor);
+      const em = topo => topo - el.scrollTop;
+      return [
+        { getBoundingClientRect: () => ({ top: em(comeco), bottom: em(fim) }) },
+      ];
+    };
+
+    await rolagem.mostrarFala(7);
+
+    expect(seletores).toEqual(['[data-fala="7"]']);
+    expect(el.scrollTop).toBe(esperado);
+  });
+
   it('tocar no vazio, ou rolar sem ter o que rolar, não solta a tela', async () => {
     const { el, rolagem } = montar({ altura: 400 });
     rolagem.pessoaRolou();

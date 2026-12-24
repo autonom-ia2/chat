@@ -156,6 +156,52 @@ RSpec.describe Autonomia::Guide::ChatJob do
       expect { rodar(arquivos: %w[contrato]) }.to have_enqueued_job(described_class).with(nova, hash_including('arquivos' => %w[logo]))
     end
 
+    # #4197 — "mova esses" depois da última rodada: a pergunta seguinte é sobre a tela de quando ela escreveu.
+    describe 'a tela da pergunta seguinte' do
+      def seguinte_de(*mensagens)
+        allow(Autonomia::Guide::Chat).to receive(:new) do
+          mensagens.each do |texto, onde|
+            Autonomia::Guide::Pedido.acrescentar(pedido, account: conta, user: admin, nova: SecureRandom.uuid, mensagem: texto, onde: onde)
+          end
+          instance_double(Autonomia::Guide::Chat, perform: resposta_do_guia('Pronto.'))
+        end
+        enviada = nil
+        allow(described_class).to receive(:perform_later) { |_pedido, pergunta| enviada = pergunta }
+        described_class.perform_now(pedido, pergunta.merge('parametros' => { 'id' => 7 }, 'contexto_tela' => { 'rota' => 'home' }))
+        enviada
+      end
+
+      let(:funil) { { 'tela' => 'crm_kanban_index', 'contexto_tela' => { 'selecionados' => { 'recurso' => 'crm/cards', 'ids' => [881] } } } }
+
+      it 'é a da mensagem nova, sem sobra da anterior' do
+        expect(seguinte_de(['mova esses', funil]))
+          .to include('tela' => 'crm_kanban_index', 'parametros' => {}, 'contexto_tela' => funil['contexto_tela'], 'escritas_antes' => [])
+      end
+
+      it 'com duas mensagens em telas diferentes, cada uma leva a sua' do
+        expect(seguinte_de(['mova esses', funil], ['e avisa a Ana', { 'tela' => 'contacts' }]))
+          .to include('mensagem' => "mova esses\n\ne avisa a Ana", 'tela' => 'contacts', 'contexto_tela' => {},
+                      'escritas_antes' => [{ 'mensagens' => [{ 'ordem' => 1, 'texto' => 'mova esses' }], 'onde' => funil }])
+      end
+
+      it 'as da mesma tela vão juntas, para a seleção ser lida uma vez' do
+        expect(seguinte_de(['mova esses', funil], ['para Cotação', funil], ['e avisa a Ana', { 'tela' => 'contacts' }])['escritas_antes'])
+          .to eq([{ 'mensagens' => [{ 'ordem' => 1, 'texto' => 'mova esses' }, { 'ordem' => 2, 'texto' => 'para Cotação' }], 'onde' => funil }])
+      end
+
+      it 'o mesmo texto em duas seleções diz qual é qual pela ordem' do
+        contatos = { 'tela' => 'contacts', 'contexto_tela' => { 'selecionados' => { 'recurso' => 'contacts', 'ids' => [5] } } }
+
+        expect(seguinte_de(['mova esses', funil], ['mova esses', contatos], ['mova esses', funil])['escritas_antes'])
+          .to eq([{ 'mensagens' => [{ 'ordem' => 2, 'texto' => 'mova esses' }], 'onde' => contatos }])
+      end
+
+      # Durante o deploy, a mensagem que a versão anterior pôs na fila não traz a tela.
+      it 'sem a tela na mensagem, vale a da pergunta anterior' do
+        expect(seguinte_de(['mova esses', {}])).to include('tela' => 'home', 'parametros' => { 'id' => 7 }, 'contexto_tela' => { 'rota' => 'home' })
+      end
+    end
+
     # #4082 — o texto que o servidor monta só conta o que foi feito; não responde à mensagem do meio do trabalho.
     it 'lida num turno em que o modelo não escreveu a resposta: segue adiante' do
       nova = ler_durante('e avisa a Ana', resposta_do_guia('Já fiz isto:').tap { |resposta| resposta.do_servidor = true })

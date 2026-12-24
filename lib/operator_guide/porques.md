@@ -2158,7 +2158,7 @@
 - diagnostic: `notifications`
 - passos: O Guia verifica suas preferências de notificação (push e e-mail), se há inscrição de push registrada no navegador e se o seu e-mail está confirmado, e indica exatamente o que ativar em Perfil > Configurações de notificação.
 - gotchas: o push do navegador exige permitir as notificações no navegador; e-mails de notificação só são enviados depois de confirmar o e-mail do usuário.
-- highlight: `profile-update-basic`
+- highlight: `profile-notifications`
 
 ### diagnosticar_ia_agente_a_ia_nao_responde_nas_conversas
 - titulo: Diagnosticar IA / agente (a IA não responde nas conversas)

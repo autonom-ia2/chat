@@ -24,12 +24,13 @@ class Autonomia::Guide::Memorias
                   "leia antes de responder.]\n\n".freeze
 
   # `contexto`: quem pergunta (`Contexto`). `diagnostico`: o achado de `Chat#diagnostic_context`, ou nil.
-  def initialize(contexto:, fala:, rota: nil, parametros: {}, tela: {}, diagnostico: nil) # rubocop:disable Metrics/ParameterLists
+  def initialize(contexto:, fala:, rota: nil, parametros: {}, tela: {}, escritas_antes: [], diagnostico: nil) # rubocop:disable Metrics/ParameterLists
     @contexto = contexto
     @mensagem = fala.to_s
     @rota = rota
     @parametros = parametros
     @tela = tela
+    @escritas_antes = escritas_antes
     @diagnostico = diagnostico
     @cortes = []
   end
@@ -71,7 +72,8 @@ class Autonomia::Guide::Memorias
   end
 
   def do_momento
-    @do_momento ||= { 'cabecalho' => cabecalho, 'tela' => tela.strip, 'em_andamento' => do_estado(EmAndamento), 'feitos' => do_estado(Feitos),
+    @do_momento ||= { 'cabecalho' => cabecalho, 'tela' => tela.strip, 'telas_de_antes' => telas_de_antes,
+                      'em_andamento' => do_estado(EmAndamento), 'feitos' => do_estado(Feitos),
                       'revisao' => revisao.strip, 'diagnostico' => diagnostico.to_s }
   end
 
@@ -96,6 +98,17 @@ class Autonomia::Guide::Memorias
     texto = medir(:tela) { lida.bloco }
     @contexto.registro&.ver_tela(lida.registro)
     texto
+  end
+
+  # #4197 — a pessoa escreveu duas mensagens em telas diferentes e elas viraram uma pergunta: a primeira continua falando
+  # do que estava selecionado quando ela a escreveu.
+  MAX_CITACAO = 200
+
+  def telas_de_antes
+    @escritas_antes.map do |escrita|
+      quais = escrita['mensagens'].map { |dela| "A #{dela['ordem']}ª MENSAGEM DESTA PERGUNTA, \"#{dela['texto'].squish.truncate(MAX_CITACAO)}\"" }
+      ::Autonomia::Guide::OndeEscreveu.new(contexto: @contexto, onde: escrita['onde']).bloco(quais.join(' E '))
+    end.join("\n\n")
   end
 
   # Falhou a leitura, a pergunta segue sem o bloco: lembrar do que fez ajuda, mas não pode calar o Guia.

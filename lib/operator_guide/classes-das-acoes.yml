@@ -113,11 +113,6 @@ confirma:
       - PATCH crm/meta_ads_connection/funnel
       - PATCH crm/meta_ads_connection/destinations
   - motivo: >-
-      "Este contato é" fora do funil expira as sugestões de card do contato e, com arquivar_cards, arquiva os cards
-      abertos dele em lote (#2084).
-    acoes:
-      - PUT crm/contacts/:contact_id/relacao
-  - motivo: >-
       Trazer minha lista: a conferência grava com update_all, anexo e job, onde o caderno não chega. O Desfazer de
       uma lista apaga pessoas e esvazia campos em lote, num job, e não tem desfazer do desfazer (#2896).
     acoes:
@@ -170,13 +165,14 @@ confirma:
       - PATCH dashboard_apps/:id
       - PUT dashboard_apps/:id
   - motivo: >-
-      Vai ao e-mail ou ao número que o pedido diz: transcrição da conversa, teste de campanha e relatório de
-      anúncios por WhatsApp (#3106).
+      Vai ao e-mail ou ao número que o pedido diz: transcrição da conversa, teste de campanha, relatório de
+      anúncios por WhatsApp (#3106) e o aviso de quem quer comprar no Direct (#4010).
     acoes:
       - POST conversations/:id/transcript
       - POST email_campaigns/campaigns/:id/test_send
       - PATCH crm/meta_ads_connection/whatsapp_report
       - POST crm/meta_ads_connection/whatsapp_report/test
+      - PUT avisos_da_venda
   - motivo: >-
       App OAuth do e-mail da conta: quem reconectar a caixa manda o código de autorização ao app configurado
       (#3106).
@@ -1249,6 +1245,7 @@ faz:
       - POST crm/cards/:id/unlink_conversation
       - POST crm/cards/from_conversation
       - POST crm/cards/restore
+      - PUT crm/contacts/:contact_id/relacao
       - POST crm/conversations/:conversation_id/repasse/manter
       - POST crm/conversations/:conversation_id/subject_suggestions/:suggestion_id/dismiss
       - PATCH crm/follow_up_series/:id

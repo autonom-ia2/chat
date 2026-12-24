@@ -714,11 +714,16 @@ watch(
 onMounted(() => {
   if (naMeusGrupos.value) meusGrupos.entrar();
 });
-// O Guia mudou alguém: a lista se relê com a mesma busca, filtros e marcados.
-useContaMudou(['contacts', 'companies', 'relacionamentos', 'crm'], () => {
-  if (naAbaDeSeguros.value || route.name !== ROTA_DA_LISTA) return false;
-  return lista.atualizar();
-});
+// O Guia mudou alguém: a lista se relê com a mesma busca e filtros. Com a gaveta
+// aberta ou gente marcada, só depois que a pessoa terminar.
+useContaMudou(
+  ['contacts', 'companies', 'relacionamentos', 'crm'],
+  () => {
+    if (naAbaDeSeguros.value || route.name !== ROTA_DA_LISTA) return false;
+    return lista.atualizar();
+  },
+  () => barraVisivel.value || gaveta.aberta.value
+);
 watch(naAbaDeSeguros, estaNela => {
   if (!estaNela) lista.recarregar();
 });

@@ -275,6 +275,9 @@ Rails.application.routes.draw do
           post 'seus_posts/posts/:post_id/cuidado/agente', to: 'seus_posts_cuidado#criar_agente'
           post 'seus_posts/posts/:post_id/cuidado/agente/ensaio', to: 'seus_posts_cuidado#ensaiar_agente'
           get 'seus_posts/posts/:post_id/resumo', to: 'seus_posts_cuidado#resumo'
+          # Como a pessoa quer ser avisada quando alguém quer comprar no Direct (#4010).
+          get 'avisos_da_venda', to: 'avisos_da_venda#show'
+          put 'avisos_da_venda', to: 'avisos_da_venda#update'
           # O cuidado de cada post ou anúncio como cartão em Agentes (#2469, PR 3a do #2436).
           get 'agentes_do_post', to: 'agentes_do_post#index'
           get 'agentes_do_post/anuncios', to: 'agentes_do_post#anuncios'
@@ -832,6 +835,7 @@ Rails.application.routes.draw do
             post 'guide/acoes/preparar', to: 'guide#preparar_acao'
             post 'guide/acoes/executar', to: 'guide#executar_acao'
             post 'guide/acoes/repetir', to: 'guide#repetir_acao'
+            post 'guide/acoes/recusar', to: 'guide#recusar_acao'
             # #855 — o que o Guia fez nos últimos 5 dias, e o desfazer.
             get 'guide/execucoes', to: 'guide#execucoes'
             # #857 — arquivo anexado na conversa com o Guia.

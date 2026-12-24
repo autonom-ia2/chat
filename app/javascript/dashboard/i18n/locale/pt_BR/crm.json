@@ -4860,8 +4860,6 @@
     "TITLE": "Copiloto Autonom.ia",
     "KICK_OFF": "Pergunte sobre esta conversa: um resumo, o próximo passo ou um rascunho de resposta.",
     "NO_AGENTS": "Ainda não há copiloto da equipe. Crie um em Agentes de IA.",
-    "UNAVAILABLE": "O copiloto está indisponível no momento.",
-    "ERROR": "Não foi possível falar com o copiloto. Tente novamente.",
     "INSERTED": "Inserido na resposta.",
     "SUBTITLE": "Só você vê",
     "NEW_TOPIC": "Novo assunto",
