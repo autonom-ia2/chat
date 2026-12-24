@@ -64,6 +64,24 @@ describe('LigacaoNaFrente', () => {
     HTMLDialogElement.prototype.close = function fechar() {
       this.removeAttribute('open');
     };
+    window.ResizeObserver = class {
+      constructor(aoMedir) {
+        this.aoMedir = aoMedir;
+      }
+
+      observe() {
+        this.aoMedir([
+          {
+            contentRect: { width: 400, height: 100 },
+            contentBoxSize: [{ inlineSize: 400, blockSize: 100 }],
+          },
+        ]);
+      }
+
+      disconnect() {
+        this.aoMedir = null;
+      }
+    };
     mocks.chamadas = reactive({ hasActiveCall: false, hasIncomingCall: true });
     mocks.waha = reactive({ ligacoes: [] });
     montar(LigacaoNaFrente);
@@ -75,6 +93,7 @@ describe('LigacaoNaFrente', () => {
   });
   afterAll(() => {
     delete Element.prototype.getClientRects;
+    delete window.ResizeObserver;
   });
 
   it('fica numa camada acima das gavetas e das janelas do painel', () => {
@@ -156,6 +175,20 @@ describe('LigacaoNaFrente', () => {
     // Há campo que salva ao perder o foco: o texto pela metade não pode ir.
     expect(salvar).not.toHaveBeenCalled();
     window.matchMedia = matchMedia;
+  });
+
+  it('com uma ligação de cada tipo, um cartão dá lugar ao outro', async () => {
+    const espaco = () =>
+      naTela('[data-ligacao-na-frente]').style.getPropertyValue(
+        '--outra-ligacao'
+      );
+    mocks.chamadas.hasIncomingCall = false;
+    await quadro();
+    expect(espaco()).toBe('0px');
+
+    mocks.chamadas.hasIncomingCall = true;
+    await quadro();
+    expect(espaco()).toBe('112px');
   });
 
   it('a janela antiga fica no meio da tela; a gaveta, não', async () => {

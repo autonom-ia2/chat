@@ -96,7 +96,7 @@ describe('JanelaDaLigacaoWaha', () => {
 
     await abrirGaveta(true);
     expect(wrapper.find('.fixed').classes()).toContain(
-      'bottom-[calc(7.5rem+var(--guia-embaixo,0px))]'
+      'bottom-[calc(7.5rem+var(--guia-embaixo,0px)+var(--outra-ligacao,0px))]'
     );
   });
 

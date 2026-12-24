@@ -967,24 +967,35 @@ onBeforeUnmount(() => {
 });
 
 const NO_PE_DA_TELA_BAIXA = '[@media(max-height:31rem)]:!bottom-2';
+// Abaixo do outro cartão de ligação, se houver, e dos botões da janela que os tem no alto (`--topo-da-ligacao`).
+const NO_ALTO =
+  'top-[calc(var(--topo-da-ligacao,0.75rem)+var(--outra-ligacao,0px))]';
 const lugar = computed(() => {
   const { emCurso } = ligacoes;
+  // Tocando em tela baixa, o cartão precisa da altura toda.
+  const noAlto = [NO_ALTO, !emCurso && '[@media(max-height:31rem)]:!top-3'];
   if (!celular.value)
     return [
       'ltr:right-[calc(1rem+var(--guia-ao-lado,0px))] rtl:right-4 w-[400px] max-w-[calc(100vw-2rem-var(--guia-ao-lado,0px))]',
       // A janela fica no meio da tela, com os botões embaixo: no alto, o cartão não os tapa (#4168).
-      noMeio.value ? 'top-3' : 'bottom-36',
-      !emCurso && !noMeio.value && NO_PE_DA_TELA_BAIXA,
+      ...(noMeio.value
+        ? noAlto
+        : [
+            gavetaAberta.value
+              ? 'bottom-[max(9rem,calc(6rem+var(--outra-ligacao,0px)))]'
+              : 'bottom-36',
+            !emCurso && NO_PE_DA_TELA_BAIXA,
+          ]),
     ];
   // Com uma gaveta aberta, o que ela pergunta fica no alto e os botões no rodapé: o cartão fica entre os dois (#4168).
-  if (noMeio.value) return 'inset-x-3 top-3';
+  if (noMeio.value) return ['inset-x-3', ...noAlto];
   if (gavetaAberta.value)
     return [
-      'inset-x-3 bottom-[calc(7.5rem+var(--guia-embaixo,0px))]',
+      'inset-x-3 bottom-[calc(7.5rem+var(--guia-embaixo,0px)+var(--outra-ligacao,0px))]',
       !emCurso && NO_PE_DA_TELA_BAIXA,
     ];
   if (emCurso) return 'inset-x-3 top-24';
-  return 'inset-x-3 bottom-[calc(0.75rem+var(--guia-embaixo,0px))]';
+  return 'inset-x-3 bottom-[calc(0.75rem+var(--guia-embaixo,0px)+var(--outra-ligacao,0px))]';
 });
 </script>
 

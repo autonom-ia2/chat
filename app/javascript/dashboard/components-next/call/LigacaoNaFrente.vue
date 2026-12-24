@@ -1,5 +1,6 @@
 <script setup>
 import { computed, defineAsyncComponent, useTemplateRef, watch } from 'vue';
+import { useElementSize } from '@vueuse/core';
 import { useMapGetter } from 'dashboard/composables/store';
 import {
   useJanelaAberta,
@@ -24,6 +25,15 @@ const chamadas = useCallsStore();
 const ligacoesWaha = useLigacoesWahaStore();
 const naFlutuante = computed(
   () => chamadas.hasActiveCall || chamadas.hasIncomingCall
+);
+
+// Uma ligação de cada tipo ao mesmo tempo: o cartão do QR Code dá lugar ao outro, e os botões dos dois ficam à vista.
+const flutuante = useTemplateRef('flutuante');
+const { height: alturaDaOutra } = useElementSize(flutuante);
+const espacoDaOutra = computed(() =>
+  naFlutuante.value && alturaDaOutra.value
+    ? `${Math.ceil(alturaDaOutra.value) + 12}px`
+    : '0px'
 );
 
 const { naFrente, algoNaFrente, gavetaAberta } = useJanelaAberta();
@@ -59,8 +69,9 @@ watch(
       data-ligacao-na-frente
       :dir="isRTL ? 'rtl' : 'ltr'"
       class="fixed z-[10002] text-base text-start text-n-slate-12"
+      :style="{ '--outra-ligacao': espacoDaOutra }"
     >
-      <FloatingCallWidget v-if="naFlutuante" />
+      <FloatingCallWidget v-if="naFlutuante" ref="flutuante" />
       <JanelaDaLigacaoWaha />
     </div>
   </Teleport>
