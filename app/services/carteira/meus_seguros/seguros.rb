@@ -72,13 +72,16 @@ class Carteira::MeusSeguros::Seguros
     faltam.each { |apolice| Carteira::Coberturas.pedir(apolice, agora: true) unless Carteira::Coberturas.desistiu?(apolice) }
   end
 
-  # A leitura guarda as coberturas antes de dizer se o arquivo é só dele: a que parou no meio há pouco continua. A que leu só as
-  # coberturas faz tempo é de antes desta conferência, e não é paga de novo daqui.
+  # A leitura guarda as coberturas antes de dizer se o arquivo é só dele: a que parou no meio há pouco, ou está rodando agora,
+  # continua. A que leu só as coberturas faz tempo é de antes desta conferência, e não é paga de novo daqui.
   def falta_ler?(apolice)
     return true if Carteira::Coberturas.de(apolice).nil?
 
-    !Carteira::Coberturas.completa?(apolice) && apolice.coberturas_pedidas_em&.after?(Carteira::Coberturas::PERDIDA.ago)
+    !Carteira::Coberturas.completa?(apolice) && (apolice.coberturas_pedidas_em&.after?(Carteira::Coberturas::PERDIDA.ago) || rodando?(apolice))
   end
+
+  # A trava de Carteira::LerCoberturasJob.
+  def rodando?(apolice) = Redis::LockManager.new.locked?("carteira:coberturas:lendo:#{apolice.id}:#{apolice.pdf.blob_id}")
 
   def apolices_na_tela(apolices)
     atuais = apolices.where(cancelado_em: nil, fim_vigencia: (@hoje - RECENTE)..).with_attached_pdf.to_a

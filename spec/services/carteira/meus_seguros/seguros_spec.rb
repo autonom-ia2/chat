@@ -89,8 +89,20 @@ RSpec.describe Carteira::MeusSeguros::Seguros, :aggregate_failures do
       it 'a leitura lenta, que ainda não disse se o arquivo é só dele, não libera o PDF: a visita pede o resto' do
         leitura({ 'linhas' => [] })
         carro.update!(coberturas_pedidas_em: 11.minutes.ago)
-        expect { expect(sai?).to be(false) }.to have_enqueued_job(Carteira::LerCoberturasJob).once
-        expect(na_tela.sole[:lendo]).to be(true)
+        seguros = described_class.new(marina)
+        expect { expect(seguros.com_pdf(seguros.da_ficha, carro.id)).to be_nil }.to have_enqueued_job(Carteira::LerCoberturasJob).once
+        expect(na_tela.sole).to include(temPdf: false, lendo: true)
+      end
+
+      it 'a que ficou dias na fila e está rodando agora também não libera' do
+        leitura({ 'linhas' => [] })
+        carro.update!(coberturas_pedidas_em: 2.days.ago)
+        dentro_da_leitura = nil
+        allow(Carteira::Coberturas::Ler).to receive(:new).and_return(instance_double(Carteira::Coberturas::Ler).tap do |ler|
+          allow(ler).to receive(:call) { dentro_da_leitura = sai? }
+        end)
+        Carteira::LerCoberturasJob.perform_now(carro.id, carro.pdf.blob_id)
+        expect(dentro_da_leitura).to be(false)
       end
 
       it 'o lido antes desta conferência sai, e a visita não paga outra leitura' do
