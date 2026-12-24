@@ -45,12 +45,13 @@ class Autonomia::Guide::CartaoDaCampanha::DaJornada < Autonomia::Guide::CartaoDa
 
   # O envio pede um modelo aprovado e cada variável dele ligada a um dado do público ou com um texto padrão; o que vier
   # preenchido no modelo não conta.
-  def incompleta? = super || (oficial? && (!aprovado? || falta_variavel?))
+  def incompleta? = super || (oficial? && (!aprovado? || falta_variavel? || falta_no_modelo?(caixa, modelo, do_pedido)))
 
   private
 
   def oficial? = @valores['channel'] == 'whatsapp_cloud'
-  def modelo = modelo_da(caixa, campos(@valores['template_params']))
+  def do_pedido = campos(@valores['template_params'])
+  def modelo = modelo_da(caixa, do_pedido)
   def aprovado? = modelo.to_h['status'].to_s.casecmp?('approved')
   def falta_variavel? = (::CampaignJourney::TemplateVariableKeys.keys(modelo) - variaveis.keys).any?
 

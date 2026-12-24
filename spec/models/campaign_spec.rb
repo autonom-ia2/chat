@@ -211,6 +211,19 @@ RSpec.describe Campaign do
       expect(campaign.message).to include('dalam 3 hari kerja')
     end
 
+    it 'follows the template when its parameters change, and keeps a message someone wrote', :aggregate_failures do
+      channel = create(:channel_whatsapp, provider: 'whatsapp_cloud', sync_templates: false, validate_provider_config: false)
+      params = ->(days) { { 'name' => 'sample_shipping_confirmation', 'language' => 'id', 'processed_params' => { 'body' => { '1' => days } } } }
+      campaign = create(:campaign, account: channel.account, inbox: channel.inbox, message: nil, template_params: params.call('3'))
+
+      campaign.update!(template_params: params.call('5'))
+      expect(campaign.message).to include('dalam 5 hari kerja')
+
+      campaign.update!(message: 'Oi')
+      campaign.update!(template_params: params.call('7'))
+      expect(campaign.message).to eq('Oi')
+    end
+
     it 'still asks for the message on a WhatsApp inbox without templates' do
       channel = create(:channel_twilio_sms, medium: :whatsapp)
       inbox = create(:inbox, channel: channel, account: channel.account)

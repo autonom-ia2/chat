@@ -46,8 +46,7 @@ class Autonomia::Guide::CartaoDaCampanha::DaConta < Autonomia::Guide::CartaoDaCa
 
     parametros = campos(campanha.template_params)
     modelo = modelo_da(caixa, parametros)
-    botoes = Array(campos(parametros[:processed_params])[:buttons])
-    modelo.nil? || botoes_com_variavel(modelo).any? { |indice| campos(botoes[indice])[:parameter].blank? }
+    modelo.nil? || falta_no_modelo?(caixa, modelo, parametros) || botao_sem_endereco?(modelo, parametros)
   end
 
   def segunda = da_segunda(caixa, segunda_gravada(ligacao), parametros: campanha.template_params, variaveis: variaveis)
@@ -64,6 +63,11 @@ class Autonomia::Guide::CartaoDaCampanha::DaConta < Autonomia::Guide::CartaoDaCa
   end
 
   private
+
+  def botao_sem_endereco?(modelo, parametros)
+    botoes = Array(campos(parametros[:processed_params])[:buttons])
+    botoes_com_variavel(modelo).any? { |indice| campos(botoes[indice])[:parameter].blank? }
+  end
 
   def hora = (campanha.scheduled_at unless no_site?)
   def publico = ligacao&.campaign_import

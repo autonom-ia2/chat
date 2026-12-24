@@ -66,6 +66,15 @@ module Autonomia::Guide::CartaoDaCampanha::TextoDoCliente
     end
   end
 
+  # A foto, o cupom, a validade ou os cartões que o modelo pede e não vieram: a conferência é a da própria plataforma.
+  def falta_no_modelo?(caixa, modelo, parametros)
+    parametros = parametros.merge(processed_params: campos(parametros[:processed_params]))
+    ::CampaignJourney::WhatsappCampaignCreator.normalized_template_params(parametros, template: modelo, inbox: caixa)
+    false
+  rescue ::Whatsapp::Templates::HeaderMedia::Invalid
+    true
+  end
+
   # Na ordem em que chegam no WhatsApp do cliente.
   def partes_do_modelo(modelo, do_topo, do_corpo)
     [topo_do_modelo(parte(modelo, 'HEADER'), do_topo), parte(modelo, 'LIMITED_TIME_OFFER')&.dig('limited_time_offer', 'text'),

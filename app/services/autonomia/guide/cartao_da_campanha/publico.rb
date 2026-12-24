@@ -89,10 +89,16 @@ module Autonomia::Guide::CartaoDaCampanha::Publico
     return if publico.nil?
 
     nome = publico.name.presence || publico.campaign_name
-    total = publico.channels.to_h.dig(canal, 'count') || importados(publico, canal)
+    total = contados_no(publico, canal) || importados(publico, canal)
     return ninguem('do_publico', nome: nome) if total&.zero?
 
     total ? texto('publico', nome: nome, pessoas: ate(total)) : nome
+  end
+
+  # Com o canal desligado no público, a plataforma não manda para ninguém dele, mesmo com contatos contados.
+  def contados_no(publico, canal)
+    do_canal = publico.channels.to_h[canal].to_h
+    publico.audience? && do_canal['enabled'] != true ? 0 : do_canal['count']
   end
 
   # A lista antiga não tem a conta por canal: vale quantos contatos entraram, como a plataforma confere ao criar.

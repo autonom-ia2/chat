@@ -214,6 +214,36 @@ RSpec.describe Autonomia::Guide::CartaoDaCampanha do
     TEXTO
   end
 
+  it 'foto que o modelo pede e ninguém mandou leva a completar', :aggregate_failures do
+    partes = [{ 'type' => 'HEADER', 'format' => 'IMAGE' }, { 'type' => 'BODY', 'text' => 'Chegou!' }]
+    canal = create(:channel_whatsapp, account: conta, provider: 'whatsapp_cloud', sync_templates: false, validate_provider_config: false)
+    canal.update!(message_templates: [{ 'name' => 'chegou', 'language' => 'pt_BR', 'status' => 'APPROVED', 'components' => partes }])
+    publico = conta.campaign_imports.create!(user: admin, status: :completed, mode: 'single_label', name: 'Clientes', campaign_name: 'Clientes',
+                                             channels: { 'whatsapp' => { 'enabled' => true, 'count' => 10 } })
+    pessoa('Ana', '+5511911110001')
+    pedidos = lambda do |processados|
+      dados = { title: 'Chegou', inbox_id: canal.inbox.id, template_params: { name: 'chegou', language: 'pt_BR', processed_params: processados } }
+      [descrever('POST campaigns', corpo: dados.merge(audience: [{ type: 'Label', id: etiqueta.id }])),
+       descrever('POST campaign_journey/campaigns', corpo: { channel: 'whatsapp_cloud', campaign_import_id: publico.id, campaign: dados })]
+    end
+
+    expect(pedidos.call({ body: {} })).to all(include(conserto: include(rotulo: 'Completar a mensagem')))
+    com_foto = pedidos.call({ header: { media_url: 'https://loja.test/foto.jpg' } })
+    expect(com_foto.flat_map(&:keys)).not_to include(:conserto)
+  end
+
+  it 'público com o canal desligado leva a escolher outro', :aggregate_failures do
+    caixa = create(:inbox, account: conta, channel: create(:channel_sms, account: conta))
+    publico = conta.campaign_imports.create!(user: admin, status: :completed, mode: 'single_label', name: 'Clientes', campaign_name: 'Clientes',
+                                             options: { flow: CampaignImport::AUDIENCE_FLOW },
+                                             channels: { 'sms' => { 'enabled' => false, 'count' => 100 } })
+    corpo = { channel: 'sms', campaign_import_id: publico.id, campaign: { title: 'Natal', inbox_id: caixa.id, message: 'Oi' } }
+    texto = descrever('POST campaign_journey/campaigns', corpo: corpo)
+
+    expect(texto[:detalhe]).not_to include('100')
+    expect(texto[:conserto]).to include(falta: 'Hoje ninguém receberia esta campanha.', rotulo: 'Dizer quem recebe')
+  end
+
   # As variáveis do público valem no envio por cima das do modelo: o cartão mostra as que saem.
   it 'para um público salvo, mostra as variáveis que saem', :aggregate_failures do
     canal = create(:channel_whatsapp, account: conta, provider: 'whatsapp_cloud', sync_templates: false, validate_provider_config: false)

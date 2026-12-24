@@ -126,7 +126,7 @@ class Campaign < ApplicationRecord
     if ['Twilio SMS', 'Sms', 'Whatsapp'].include?(inbox.inbox_type)
       self.campaign_type = 'one_off'
       self.scheduled_at ||= Time.now.utc
-      self.message = template_text if message.blank? && inbox.inbox_type == 'Whatsapp'
+      keep_template_text if inbox.inbox_type == 'Whatsapp'
     else
       self.campaign_type = 'ongoing'
       self.scheduled_at = nil
@@ -134,9 +134,14 @@ class Campaign < ApplicationRecord
   end
 
   # Fork (#4085): what goes out on WhatsApp is the template, so a campaign without a message keeps the template's text,
-  # already filled in: the sending history reads the message.
-  def template_text
-    params = template_params.to_h
+  # already filled in: the sending history reads the message. When the template changes, that text follows it.
+  def keep_template_text
+    from_template = persisted? && template_params_changed? && !message_changed? && message == template_text(template_params_in_database)
+    self.message = template_text.presence || message if message.blank? || from_template
+  end
+
+  def template_text(params = template_params)
+    params = params.to_h
     template = Array(inbox.channel.try(:message_templates)).find do |candidate|
       candidate['name'] == params['name'] && candidate['language'].to_s.casecmp?(params['language'].to_s)
     end
