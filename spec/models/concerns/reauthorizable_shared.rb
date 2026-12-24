@@ -43,19 +43,6 @@ shared_examples_for 'reauthorizable' do
     allow(obj).to receive(:dialogflow?).and_return(false)
   end
 
-  def setup_channel_mailer(_obj)
-    channel_mailer = instance_double(AdministratorNotifications::ChannelNotificationsMailer)
-    facebook_mailer_response = instance_double(ActionMailer::MessageDelivery, deliver_later: true)
-    whatsapp_mailer_response = instance_double(ActionMailer::MessageDelivery, deliver_later: true)
-    email_mailer_response = instance_double(ActionMailer::MessageDelivery, deliver_later: true)
-    instagram_mailer_response = instance_double(ActionMailer::MessageDelivery, deliver_later: true)
-    allow(AdministratorNotifications::ChannelNotificationsMailer).to receive(:with).and_return(channel_mailer)
-    allow(channel_mailer).to receive(:facebook_disconnect).and_return(facebook_mailer_response)
-    allow(channel_mailer).to receive(:whatsapp_disconnect).and_return(whatsapp_mailer_response)
-    allow(channel_mailer).to receive(:email_disconnect).and_return(email_mailer_response)
-    allow(channel_mailer).to receive(:instagram_disconnect).and_return(instagram_mailer_response)
-  end
-
   describe 'prompt_reauthorization!' do
     before do
       # Setup mailer mocks based on model type
@@ -63,8 +50,6 @@ shared_examples_for 'reauthorizable' do
         setup_automation_rule_mailer(obj)
       elsif model.to_s == 'Integrations::Hook'
         setup_integrations_hook_mailer(obj)
-      else
-        setup_channel_mailer(obj)
       end
     end
 
@@ -82,7 +67,7 @@ shared_examples_for 'reauthorizable' do
       elsif model.to_s == 'Integrations::Hook'
         expect(AdministratorNotifications::IntegrationsNotificationMailer).to have_received(:with).with(account: obj.account)
       else
-        expect(AdministratorNotifications::ChannelNotificationsMailer).to have_received(:with).with(account: obj.account)
+        expect(Inboxes::EmailDaQuedaJob).to have_been_enqueued.with(obj, a_string_ending_with('_disconnect'), kind_of(Integer))
       end
     end
   end

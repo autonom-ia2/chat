@@ -24,9 +24,12 @@ class Autonomia::Guide::Turno < ApplicationRecord
   JUNTO = 'junto'.freeze
   STATUS = [PENDENTE, PRONTO, FALHOU, RETIDO, JUNTO].freeze
 
-  # Os estados de uma ação sem desfazer, os mesmos da tela.
+  # Os estados de uma ação sem desfazer, os mesmos da tela. `comecou` é a que ainda não tem desfecho (`AcaoConfirmada`).
+  ACAO_COMECOU = 'comecou'.freeze
   ACAO_FEITA = 'feita'.freeze
   ACAO_FALHOU = 'falhou'.freeze
+  # O "Não" da pessoa (#4085).
+  ACAO_CANCELADA = 'cancelada'.freeze
 
   belongs_to :conversa, class_name: 'Autonomia::Guide::Conversa', foreign_key: :conversation_id,
                         inverse_of: :turnos, touch: true
@@ -37,6 +40,13 @@ class Autonomia::Guide::Turno < ApplicationRecord
   validates :status, inclusion: { in: STATUS }
 
   scope :de, ->(account, user) { where(account_id: account.id, user_id: user.id) }
+  # Sem os turnos das ações que esperam a vez (`FilaDeAcoes`): eles não têm pergunta nem resposta.
+  scope :sem_a_fila, -> { where("autonomia_guide_turns.diagnostico ->> 'fila_de' IS NULL") }
+  # Todos os da mesma pergunta: o dela e os da fila.
+  scope :da_mesma_pergunta, lambda { |turno|
+    where(conversation_id: turno.conversation_id)
+      .where("autonomia_guide_turns.pedido_id = :pedido OR autonomia_guide_turns.diagnostico ->> 'fila_de' = :pedido", pedido: turno.da_pergunta)
+  }
 
   # Os anexos que a tela mostrou no balão: só nome e tipo. O arquivo em si é
   # apagado em 1 dia (`LimparArquivosJob`), e o áudio da voz nunca é guardado.
@@ -61,9 +71,20 @@ class Autonomia::Guide::Turno < ApplicationRecord
     def concluir(pedido_id, resultado, diagnostico)
       turno = find_by(pedido_id: pedido_id)
       dados = resultado.to_h.with_indifferent_access
-      turno&.update!(desfecho(dados).merge(diagnostico: com_graficos(diagnostico, dados[:graficos])))
+      return if turno.nil?
+
+      transaction do
+        turno.update!(desfecho(dados).merge(diagnostico: com_graficos(diagnostico, dados[:graficos])))
+        ::Autonomia::Guide::FilaDeAcoes.guardar(turno, dados[:acao])
+      end
     rescue StandardError => e
       Rails.logger.warn("[autonomia][guide][turno] concluir pedido=#{pedido_id} #{e.class}")
+    end
+
+    # A pessoa disse "Não" no cartão. Só vale enquanto ninguém confirmou: o "Sim" que já começou não vira recusa.
+    def recusar(account, user, pedido_id)
+      de(account, user).where(pedido_id: pedido_id, acao_estado: nil).where.not(acao: nil)
+                       .update_all(acao_estado: ACAO_CANCELADA, updated_at: Time.current) # rubocop:disable Rails/SkipsModelValidations
     end
 
     # A mensagem junta que vai ser respondida por conta própria: virou a pergunta seguinte (`ChatJob#encerrar`).
@@ -90,8 +111,8 @@ class Autonomia::Guide::Turno < ApplicationRecord
     def desfecho(resultado)
       execucao = resultado[:execucao].to_h.with_indifferent_access
       { status: status_de(resultado), resposta: resultado[:text], navegacoes: Array(resultado[:navigations]),
-        artigos: Array(resultado[:artigos]), acao: resultado[:acao], execution_id: execucao[:id],
-        passos: Array(execucao[:passos]) }
+        artigos: Array(resultado[:artigos]), execution_id: execucao[:id],
+        acao: ::Autonomia::Guide::FilaDeAcoes.sem_proximas(resultado[:acao]), passos: Array(execucao[:passos]) }
     end
 
     def com_graficos(diagnostico, graficos)
@@ -128,6 +149,17 @@ class Autonomia::Guide::Turno < ApplicationRecord
     [{ role: 'user', content: pergunta }, ({ role: 'assistant', content: resposta } if resposta.present?)].compact
   end
 
+  # O pedido da pergunta em que esta ação foi proposta, quando ela não foi a primeira (`FilaDeAcoes`).
+  def fila_de
+    diagnostico.is_a?(Hash) ? diagnostico[::Autonomia::Guide::FilaDeAcoes::CHAVE] : nil
+  end
+
+  # O pedido da pergunta que propôs a ação deste turno.
+  def da_pergunta = fila_de || pedido_id
+
+  # Sem toque da pessoa, ou sem desfecho conhecido.
+  def acao_aberta? = [nil, ACAO_COMECOU].include?(acao_estado)
+
   # O pedido que leu esta mensagem e respondeu por ela (status `junto`).
   def junto_de
     diagnostico.is_a?(Hash) ? diagnostico['junto_de'] : nil
@@ -143,12 +175,17 @@ class Autonomia::Guide::Turno < ApplicationRecord
     diagnostico.is_a?(Hash) ? diagnostico['aviso_id'] : nil
   end
 
-  def para_tela
+  # `proximas`: as ações que esperam a vez depois desta (`FilaDeAcoes#proximas`).
+  def para_tela(proximas: [])
     { 'pedido_id' => pedido_id, 'pergunta' => pergunta, 'anexos' => anexos, 'status' => status,
-      'resposta' => resposta, 'navegacoes' => navegacoes, 'artigos' => artigos, 'acao' => acao,
+      'resposta' => resposta, 'navegacoes' => navegacoes, 'artigos' => artigos, 'acao' => acao_para_tela(proximas),
       'acao_estado' => acao_estado, 'acao_resultado' => acao_resultado, 'execucao' => execucao_para_tela,
       'aviso_id' => aviso_id, 'tarefa' => tarefa_para_tela, 'junto_de' => junto_de, 'fora_do_ar' => fora_do_ar?,
       'graficos' => graficos, 'revisao' => revisao_para_tela, 'criado_em' => created_at.iso8601 }
+  end
+
+  def acao_para_tela(proximas)
+    proximas.empty? ? acao : acao.merge('fila' => acao['fila'].to_h.merge('proximas' => proximas))
   end
 
   # #3158 — os gráficos do turno, para o painel redesenhar ao reabrir a conversa. -> Array ou nil.

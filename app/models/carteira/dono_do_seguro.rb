@@ -10,6 +10,8 @@
 module Carteira::DonoDoSeguro
   extend ActiveSupport::Concern
 
+  COFRE = 'carteira/dono_do_seguro'.freeze
+
   included do
     # TODO: Remove guard once encryption keys become mandatory (target 3-4 releases out).
     encrypts :dono_documento, deterministic: true if Chatwoot.encryption_configured?
@@ -30,6 +32,21 @@ module Carteira::DonoDoSeguro
     chave = Carteira::Chave.numero(lidos['numero'])
     canonico(lidos['segurado_documento']) if chave.present? && chave == apolice.numero_chave
   end
+
+  # O dono guardado fora da coluna dele, para o "Desfazer" devolver (Carteira::Pdf::Conferencia, Carteira::Trazer::Pdfs::SegurosDoLote).
+  # Sai cifrado também na instalação sem as chaves do banco. `abrir` devolve nil quando não dá mais para ler.
+  def self.lacrar(documento) = documento && cofre.encrypt_and_sign(documento)
+
+  def self.abrir(lacrado)
+    lacrado && cofre.decrypt_and_verify(lacrado)
+  rescue ActiveSupport::MessageEncryptor::InvalidMessage
+    nil
+  end
+
+  def self.cofre
+    ActiveSupport::MessageEncryptor.new(Rails.application.key_generator.generate_key(COFRE, ActiveSupport::MessageEncryptor.key_len))
+  end
+  private_class_method :cofre
 
   def serializable_hash(options = nil)
     opcoes = options.to_h

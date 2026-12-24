@@ -1,0 +1,235 @@
+require 'rails_helper'
+
+# Várias ações sem desfazer no mesmo pedido (#4085): a pessoa responde uma de cada vez, e nenhuma se perde.
+RSpec.describe Autonomia::Guide::FilaDeAcoes do
+  let(:conta) { create(:account) }
+  let(:pessoa) { create(:user, account: conta, role: :administrator) }
+  let(:registro) { Autonomia::Guide::Registro.new }
+  let(:contexto) { Autonomia::Guide::Contexto.new(account: conta, user: pessoa, registro: registro) }
+  let(:conversa) { Autonomia::Guide::Conversa.create!(account: conta, user: pessoa, titulo: 'apaga as três') }
+
+  def propor(nome, id: nil, corpo: {}, frase: "#{nome} #{id}")
+    contexto.propor(nome: nome, dados: { caminho: id ? { id: id } : {}, corpo: corpo }, descricao: { frase: frase })
+  end
+
+  def na_ida(numero) = allow(registro).to receive(:ida_atual).and_return(numero)
+
+  def frases(acao = contexto.proposta)
+    [acao, *acao.dig(:fila, :proximas)].map { |proposta| proposta.dig(:descricao, :frase) }
+  end
+
+  # O turno respondido com as propostas de `contexto`, como o `ChatJob` grava.
+  def responder(diagnostico: {})
+    turno = Autonomia::Guide::Turno.abrir(conversa: conversa, pedido_id: SecureRandom.uuid, pergunta: 'apaga', tela: 'home')
+    Autonomia::Guide::Turno.concluir(turno.pedido_id, { text: 'Confira.', available: true, acao: contexto.proposta }, diagnostico)
+    turno.reload
+  end
+
+  def na_tela = Autonomia::Guide::Conversa.find(conversa.id).para_tela['turnos']
+  def cartoes = na_tela.pluck('acao').pluck('descricao').pluck('frase')
+  def turno_de(frase) = conversa.turnos.reload.find { |turno| turno.acao&.dig('descricao', 'frase') == frase }
+
+  describe 'o que entra na fila' do
+    it 'com uma só, a proposta sai como sempre saiu' do
+      propor('DELETE inboxes/:id', id: 1)
+
+      expect(contexto.proposta.keys).to eq(%i[nome dados descricao])
+    end
+
+    it 'sem proposta, não há cartão' do
+      expect(contexto.proposta).to be_nil
+    end
+
+    it 'guarda todas, na ordem, cada próxima com o próprio pedido', :aggregate_failures do
+      3.times { |n| propor('DELETE inboxes/:id', id: n + 1) }
+
+      acao = contexto.proposta
+      expect(frases(acao)).to eq(['DELETE inboxes/:id 1', 'DELETE inboxes/:id 2', 'DELETE inboxes/:id 3'])
+      expect(acao[:fila]).to include(posicao: 1, total: 3)
+      expect(acao[:fila][:proximas].pluck(:fila)).to eq([{ posicao: 2, total: 3 }, { posicao: 3, total: 3 }])
+      expect(acao[:fila][:proximas].pluck(:pedido_id).uniq.size).to eq(2)
+    end
+
+    it 'duas mensagens para o mesmo cliente na mesma ida são duas', :aggregate_failures do
+      na_ida(1)
+      propor('POST conversations/:id/messages', id: 7, corpo: { content: 'Oi' }, frase: 'Oi')
+      lugar = propor('POST conversations/:id/messages', id: 7, corpo: { content: 'Tudo bem?' }, frase: 'Tudo bem?')
+
+      expect(lugar).to eq(total: 2, no_lugar_de: nil)
+      expect(frases).to eq(['Oi', 'Tudo bem?'])
+    end
+
+    it 'a correção numa ida seguinte toma o lugar da anterior, sem mudar a ordem', :aggregate_failures do
+      na_ida(1)
+      propor('PATCH automation_rules/:id', id: 4, corpo: { active: true }, frase: 'Ligar a regra')
+      propor('DELETE inboxes/:id', id: 1, frase: 'Apagar a caixa')
+      na_ida(2)
+      lugar = propor('PATCH automation_rules/:id', id: '4', corpo: { active: true, name: 'Nova' }, frase: 'Ligar a regra Nova')
+
+      expect(lugar).to eq(total: 2, no_lugar_de: 'Ligar a regra')
+      expect(frases).to eq(['Ligar a regra Nova', 'Apagar a caixa'])
+    end
+
+    it 'duas campanhas, uma em cada ida, são duas', :aggregate_failures do
+      na_ida(1)
+      propor('POST campaigns', corpo: { title: 'Natal' }, frase: 'Natal')
+      na_ida(2)
+
+      expect(propor('POST campaigns', corpo: { title: 'Páscoa' }, frase: 'Páscoa')).to eq(total: 2, no_lugar_de: nil)
+      expect(frases).to eq(%w[Natal Páscoa])
+    end
+
+    describe 'com a campanha a que falta algo' do
+      def campanha(titulo, conserto: nil)
+        contexto.propor(nome: 'POST campaigns', dados: { caminho: {}, corpo: { 'title' => titulo, 'audience' => ([] if conserto) } },
+                        descricao: { frase: [titulo, ('sem público' if conserto)].compact.join(' '), conserto: conserto }.compact)
+      end
+
+      let(:conserto) { { falta: 'Falta escolher quem vai receber.', rotulo: 'Dizer quem recebe', pedido: 'Quais?' } }
+
+      it 'ela fica por último: o botão dela volta para a conversa' do
+        campanha('Natal', conserto: conserto)
+        propor('DELETE inboxes/:id', id: 1, frase: 'Apagar a caixa')
+
+        expect(frases).to eq(['Apagar a caixa', 'Natal sem público'])
+      end
+
+      it 'a mesma, completada numa ida seguinte, toma o lugar dela', :aggregate_failures do
+        na_ida(1)
+        campanha('Natal', conserto: conserto)
+        na_ida(2)
+
+        expect(campanha('Natal')).to eq(total: 1, no_lugar_de: 'Natal sem público')
+        expect(frases).to eq(['Natal'])
+      end
+
+      it 'outra campanha não apaga a que faltava completar', :aggregate_failures do
+        na_ida(1)
+        campanha('Natal', conserto: conserto)
+        na_ida(2)
+
+        expect(campanha('Páscoa')).to eq(total: 2, no_lugar_de: nil)
+        expect(frases).to eq(['Páscoa', 'Natal sem público'])
+      end
+    end
+
+    it 'a mesma proposta repetida é uma só' do
+      na_ida(1)
+      2.times { propor('DELETE inboxes/:id', id: 1) }
+
+      expect(contexto.proposta).not_to have_key(:fila)
+    end
+
+    it 'repetir a segunda numa ida seguinte não apaga a primeira', :aggregate_failures do
+      na_ida(1)
+      %w[Natal Páscoa].each { |titulo| propor('POST campaigns', corpo: { title: titulo }, frase: titulo) }
+      na_ida(2)
+
+      expect(propor('POST campaigns', corpo: { title: 'Páscoa' }, frase: 'Páscoa')).to eq(total: 2, no_lugar_de: nil)
+      expect(frases).to eq(%w[Natal Páscoa])
+    end
+  end
+
+  describe 'a conversa guardada' do
+    before { %w[A B C].each_with_index { |frase, n| propor('DELETE inboxes/:id', id: n + 1, frase: frase) } }
+
+    it 'mostra uma por vez, e o resto vai junto dela', :aggregate_failures do
+      turno = responder
+
+      expect(cartoes).to eq(['A'])
+      expect(na_tela.first.dig('acao', 'fila')).to include('posicao' => 1, 'total' => 3)
+      expect(na_tela.first.dig('acao', 'fila', 'proximas').map { |proxima| proxima.dig('descricao', 'frase') }).to eq(%w[B C])
+      expect(turno.acao['fila']).to eq('posicao' => 1, 'total' => 3)
+    end
+
+    it 'quem recarrega volta para a próxima que falta', :aggregate_failures do
+      turno = responder
+      turno.update!(acao_estado: 'feita', acao_resultado: 'Pronto.')
+      expect(cartoes).to eq(%w[A B])
+
+      Autonomia::Guide::Turno.recusar(conta, pessoa, turno_de('B').pedido_id)
+      expect(cartoes).to eq(%w[A B C])
+      expect(na_tela.pluck('acao_estado')).to eq(['feita', 'cancelada', nil])
+    end
+
+    it 'a que começou e não tem desfecho segura a fila, com as próximas junto', :aggregate_failures do
+      responder.update!(acao_estado: 'comecou')
+
+      expect(cartoes).to eq(['A'])
+      expect(na_tela.first.dig('acao', 'fila', 'proximas').size).to eq(2)
+    end
+
+    it 'com duas sem desfecho, a próxima vai junto de uma só', :aggregate_failures do
+      responder
+      %w[A B].each { |frase| turno_de(frase).update!(acao_estado: 'comecou') }
+
+      expect(cartoes).to eq(%w[A B])
+      expect(na_tela.map { |turno| Array(turno.dig('acao', 'fila', 'proximas')).size }).to eq([0, 1])
+    end
+
+    it 'fica antes do que a pessoa escreveu enquanto o Guia trabalhava' do
+      turno = Autonomia::Guide::Turno.abrir(conversa: conversa, pedido_id: SecureRandom.uuid, pergunta: 'apaga', tela: 'home')
+      Autonomia::Guide::Turno.abrir(conversa: conversa, pedido_id: SecureRandom.uuid, pergunta: 'e os funis?', tela: 'home')
+      Autonomia::Guide::Turno.concluir(turno.pedido_id, { text: 'Confira.', available: true, acao: contexto.proposta }, {})
+
+      expect(conversa.turnos.reload.map { |t| t.acao&.dig('descricao', 'frase') || t.pergunta }).to eq(['A', 'B', 'C', 'e os funis?'])
+    end
+
+    it 'as próximas não são pergunta nem resposta no histórico' do
+      responder
+
+      expect(conversa.historico).to eq([{ role: 'user', content: 'apaga' }, { role: 'assistant', content: 'Confira.' }])
+    end
+
+    it 'somem com a pergunta quando a pessoa perde o acesso' do
+      caixa = create(:inbox, account: conta)
+      membro = create(:inbox_member, inbox: caixa, user: pessoa)
+      responder(diagnostico: { 'acesso' => Autonomia::Guide::AcessoDoTurno.de(conta, pessoa).marca })
+      conversa.turnos.reload.first.update!(acao_estado: 'feita')
+      expect(cartoes).to eq(%w[A B])
+
+      membro.destroy!
+
+      expect(na_tela).to be_empty
+    end
+  end
+
+  describe 'o que o Guia lembra' do
+    before { %w[A B].each_with_index { |frase, n| propor('DELETE inboxes/:id', id: n + 1, frase: "Apagar a caixa #{frase}") } }
+
+    def em_andamento = Autonomia::Guide::Memorias::EmAndamento.new(account: conta, user: pessoa).bloco
+    def feitos = Autonomia::Guide::Memorias::Feitos.new(account: conta, user: pessoa).bloco
+
+    it 'lembra só das que a pessoa ainda não respondeu', :aggregate_failures do
+      turno = responder
+      expect(em_andamento).to include('Apagar a caixa A', 'Apagar a caixa B')
+
+      Autonomia::Guide::Turno.recusar(conta, pessoa, turno.pedido_id)
+
+      expect(em_andamento).to include('Apagar a caixa B')
+      expect(em_andamento).not_to include('Apagar a caixa A')
+      expect(feitos).to be_nil
+    end
+  end
+
+  it 'com mais ações do que cabem na lembrança, a que está à vista continua nela', :aggregate_failures do
+    7.times { |n| propor('DELETE inboxes/:id', id: n + 1, frase: "Apagar a caixa #{n + 1}") }
+    responder
+    bloco = Autonomia::Guide::Memorias::EmAndamento.new(account: conta, user: pessoa).bloco
+
+    expect(bloco).to include('Apagar a caixa 1', '- e mais 2')
+  end
+
+  describe Autonomia::Guide::Turno do
+    it 'o "Não" não desfaz um "Sim" que já começou, nem vale para outra pessoa', :aggregate_failures do
+      propor('DELETE inboxes/:id', id: 1)
+      turno = responder
+      described_class.recusar(conta, create(:user, account: conta), turno.pedido_id)
+      expect(turno.reload.acao_estado).to be_nil
+
+      turno.update!(acao_estado: 'comecou')
+      described_class.recusar(conta, pessoa, turno.pedido_id)
+      expect(turno.reload.acao_estado).to eq('comecou')
+    end
+  end
+end

@@ -40,6 +40,12 @@ class Meta::AdsGraphClient
       SCOPE_ERROR_CODES.include?(error_code)
     end
 
+    # Por que a Meta recusou (#4093): 'login' (o token caiu, e entrar de novo resolve) ou 'permission' (a Meta não concedeu
+    # a permissão, e entrar de novo não a traz).
+    def refusal_reason
+      token_invalid? ? 'login' : 'permission'
+    end
+
     def object_error?
       OBJECT_ERROR_CODES.include?(error_code)
     end

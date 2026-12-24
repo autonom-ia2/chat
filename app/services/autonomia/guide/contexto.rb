@@ -13,7 +13,7 @@
 # cada passo anotado para desfazer, e — só para o que não tem volta — a
 # PROPOSTA que a tela mostra com o botão Confirmar.
 class Autonomia::Guide::Contexto
-  attr_reader :account, :user, :account_user, :proposta, :telas, :artigos, :execucao, :registro, :turno_id, :tarefa,
+  attr_reader :account, :user, :account_user, :telas, :artigos, :execucao, :registro, :turno_id, :tarefa,
               :revisao, :pedido_id
 
   # Até 5 telas e 5 artigos por turno (#636). Cinco porque é mais do que uma
@@ -36,15 +36,24 @@ class Autonomia::Guide::Contexto
     @telas = []
     @artigos = []
     @lembrancas = {}
+    @propostas = []
   end
 
   # O `Answerer` avisa cada ferramenta chamada no turno; vai para o registro do pedido (#861).
-  # Também anota no pedido o que ele acabou de fazer, para a tela mostrar enquanto espera.
   def registrar_chamada(call, output, milissegundos)
     @registro&.registrar_chamada(call, output, milissegundos)
     # O mesmo corte que o modelo recebe (Answerer): número que só existe depois do corte não tem fonte.
     saidas << output.to_s.truncate(::Autonomia::Agents::Tools::Bound::MAX_OUTPUT_CHARS)
-    ::Autonomia::Guide::Pedido.anotar_etapa(@pedido_id, call.to_h['name'])
+  end
+
+  # #4083 — quem mostra na tela o que o Guia faz e escreve, enquanto ele trabalha. nil sem pedido (bateria, specs).
+  def ao_vivo
+    @ao_vivo ||= ::Autonomia::Guide::AoVivo.new(pedido_id: @pedido_id, account: @account, user: @user, registro: @registro) if @pedido_id
+  end
+
+  # O `Answerer` avisa antes de executar cada ferramenta: a pessoa lê o que ele está fazendo, não o que já fez.
+  def comecar_chamada(call)
+    ao_vivo&.etapa(call['name'], sobre: recurso_lido(call))
   end
 
   # #3158 — o que as ferramentas devolveram neste turno: é contra isso que a conferência de números
@@ -110,13 +119,46 @@ class Autonomia::Guide::Contexto
     resultado
   end
 
-  # UMA proposta por turno, e só para o que não tem desfazer. O modelo pode chamar a ferramenta mais de uma vez
-  # enquanto pensa; a tela tem um par de botões só, e dois pedidos empilhados
-  # fariam a pessoa confirmar um e achar que confirmou o outro. Fica a última,
-  # que é a que a resposta dele descreve.
+  # As ações sem desfazer que o Guia propôs neste turno, na ordem. A tela mostra uma de cada vez (`FilaDeAcoes`).
+  #
+  # O modelo também propõe de novo para corrigir: a mesma mudança, no mesmo registro, pedida numa ida seguinte toma o lugar
+  # da anterior. Criar e mandar (POST) sempre somam: duas campanhas ou duas mensagens podem vir uma em cada ida. A que veio
+  # igual em tudo é a mesma, e fica uma só. E a campanha a que faltava algo, proposta de novo com o mesmo nome, é a mesma
+  # completada.
+  # -> { total:, no_lugar_de: a frase da que saiu, ou nil }
   def propor(nome:, dados:, descricao:)
-    @proposta = { nome: nome, dados: dados, descricao: descricao }
+    nova = { nome: nome, dados: dados, descricao: descricao }
+    ida = @registro&.ida_atual
+    lugar = lugar_da(nova, ida)
+    saiu = @propostas[lugar][:proposta] if lugar
+    @propostas[lugar || @propostas.size] = { proposta: nova, ida: ida }
+    { total: @propostas.size, no_lugar_de: (saiu.dig(:descricao, :frase) if saiu && corpo_de(saiu) != corpo_de(nova)) }
   end
+
+  # O `acao` da resposta: a primeira, com as próximas na fila; nil sem nenhuma.
+  def proposta = ::Autonomia::Guide::FilaDeAcoes.montar(@propostas.pluck(:proposta))
+
+  # O lugar da proposta que esta repete ou corrige; nil quando ela é outra mudança.
+  def lugar_da(nova, ida)
+    do_alvo = @propostas.each_index.select { |lugar| alvo_de(@propostas[lugar][:proposta]) == alvo_de(nova) }
+    igual = do_alvo.find { |lugar| corpo_de(@propostas[lugar][:proposta]) == corpo_de(nova) }
+    return igual if igual
+
+    do_alvo.find { |lugar| @propostas[lugar][:ida] != ida && corrige?(@propostas[lugar][:proposta], nova) }
+  end
+
+  def corrige?(anterior, nova)
+    return true unless nova[:nome].start_with?('POST ')
+
+    anterior.dig(:descricao, :conserto).present? && titulo_de(nova).present? && titulo_de(nova) == titulo_de(anterior)
+  end
+
+  def titulo_de(proposta) = corpo_de(proposta).to_h.with_indifferent_access[:title]
+
+  # A ação e o registro.
+  def alvo_de(proposta) = [proposta[:nome], proposta.dig(:dados, :caminho).to_h.transform_values(&:to_s)]
+
+  def corpo_de(proposta) = proposta.dig(:dados, :corpo)
 
   # #936 — a tarefa longa que o Guia planejou neste turno: a tela mostra o cartão dela (`tarefa:
   # {id, status}` na resposta) e busca o resto em `GET tarefas/:id`. A última vale.
@@ -195,8 +237,11 @@ class Autonomia::Guide::Contexto
   # do número faz parte da conferência, senão o 5 casaria com o 55.
   FIM_DO_VALOR = [',', '}'].freeze
 
-  def leu?(valor)
-    marcas = FIM_DO_VALOR.flat_map { |fim| ["\"id\":#{valor}#{fim}", "\"id\":\"#{valor}\"#{fim}"] }
+  # Como a leitura de outro registro (o card, a mensagem) mostra a conversa dele. É o número da tela (`NumeroDaConversa`).
+  CONVERSA = %w[id conversation_id conversation_display_id conversation.id conversation.display_id].freeze
+
+  def leu?(valor, chaves = %w[id])
+    marcas = chaves.product(FIM_DO_VALOR).flat_map { |chave, fim| ["\"#{chave}\":#{valor}#{fim}", "\"#{chave}\":\"#{valor}\"#{fim}"] }
     Array(@leituras).any? { |texto| marcas.any? { |marca| texto.include?(marca) } }
   end
 
@@ -208,10 +253,13 @@ class Autonomia::Guide::Contexto
   #
   # #934 — o `corpo` também aponta registro: `ids` e `*_ids` de uma ação em
   # lote. Sem isso, "move esses" levaria junto um id chutado ao lado dos lidos.
-  def nao_lidos(parametros, corpo = {})
+  #
+  # `rota`: a da ação. Em `conversations/:id/...`, o `:id` é de uma conversa.
+  def nao_lidos(parametros, corpo = {}, rota: nil)
+    da_conversa = rota.to_s.split.last.to_s.start_with?('conversations/:id')
     do_caminho = parametros.to_h.select do |nome, valor|
       nome = nome.to_s
-      (nome == 'id' || nome.end_with?('Id') || nome.end_with?('_id')) && !leu?(valor)
+      (nome == 'id' || nome.end_with?('Id') || nome.end_with?('_id')) && !leu?(valor, chaves_de(nome, da_conversa))
     end
     do_caminho.merge(ids_nao_lidos_do_corpo(corpo))
   end
@@ -223,9 +271,13 @@ class Autonomia::Guide::Contexto
     corpo.each_with_object({}) do |(nome, valor), saida|
       next unless lista_de_ids?(nome.to_s) && !valor.is_a?(Hash)
 
-      faltam = Array(valor).reject { |id| leu?(id) }
+      faltam = Array(valor).reject { |id| leu?(id, chaves_de(nome.to_s, corpo.with_indifferent_access[:type] == 'Conversation')) }
       saida[nome.to_s] = faltam.join(', ') if faltam.any?
     end
+  end
+
+  def chaves_de(nome, da_conversa)
+    nome.start_with?('conversation_id') || (da_conversa && %w[id ids].include?(nome)) ? CONVERSA : %w[id]
   end
 
   def lista_de_ids?(nome)
@@ -236,5 +288,17 @@ class Autonomia::Guide::Contexto
   # contato Pedro": não é falta de conhecimento, é o que a conta tem (#593).
   def leu_a_conta?
     Array(@leituras).any?
+  end
+
+  private
+
+  # O nome do recurso é do catálogo ("conversations"), nunca dado da conta. JSON quebrado fica sem ele.
+  def recurso_lido(call)
+    return unless call['name'] == ::Autonomia::Agents::Tools::Native::GuiaLeitura.slug
+
+    argumentos = JSON.parse(call['arguments'].presence || '{}')
+    argumentos['recurso'].to_s.first(::Autonomia::Guide::Pedido::MAX_ETAPA).presence if argumentos.is_a?(Hash)
+  rescue JSON::ParserError
+    nil
   end
 end

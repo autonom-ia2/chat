@@ -163,7 +163,7 @@ const toggleSelected = option => {
         <input
           v-model="searchTerm"
           v-focus
-          class="p-1.5 pl-8 text-n-slate-11 bg-n-alpha-1 rounded-lg w-full"
+          class="p-1.5 pl-8 text-n-slate-11 bg-n-alpha-1 rounded-lg w-full focus:outline focus:outline-1 focus:outline-n-brand"
           :placeholder="searchPlaceholder || t('COMBOBOX.SEARCH_PLACEHOLDER')"
           @input="emit('search', $event.target.value)"
         />

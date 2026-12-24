@@ -86,8 +86,9 @@ class Autonomia::Guide::Acoes
 
   # `mensagem` é para a pessoa (a tela do clique mostra); `dica` e `aviso` são
   # para o modelo: o formato do que a plataforma recusou e o que ela pode ter
-  # descartado (#900).
-  Resultado = Struct.new(:ok, :mensagem, :registro, :corpo, :dica, :aviso, keyword_init: true)
+  # descartado (#900). `incerto` (#4083): o pedido saiu e a plataforma caiu no
+  # meio (o 500, inclusive o do limite de 15s), então pode ter sido feito.
+  Resultado = Struct.new(:ok, :mensagem, :registro, :corpo, :dica, :aviso, :incerto, keyword_init: true)
 
   def initialize(account:, user:, account_user: nil)
     @account = account
@@ -168,9 +169,11 @@ class Autonomia::Guide::Acoes
     garantir_permitida!(acao, dados)
     caminho = montar_caminho(acao, dados)
     conferencia = conferir_corpo!(acao, dados)
+    ao_ligar = aviso_ao_ligar(acao, dados, conferencia)
+    saiu = true
     resposta = requisitar(verbo_de(acao), caminho, conferencia.corpo)
 
-    return concluida(acao, dados, resposta, conferencia) if sucesso?(resposta)
+    return concluida(acao, dados, resposta, conferencia, ao_ligar) if sucesso?(resposta)
 
     ::Autonomia::Guide::RecusaDaPlataforma.new(acao, resposta).resultado
   rescue Recusada
@@ -183,22 +186,40 @@ class Autonomia::Guide::Acoes
       "[autonomia][guide][acao] account=#{@account&.id} acao=#{acao} #{e.class}: #{e.message}\n" \
       "#{Array(e.backtrace).first(5).join("\n")}"
     )
-    Resultado.new(ok: false, mensagem: traduzir('failed'))
+    Resultado.new(ok: false, mensagem: traduzir('failed'), incerto: saiu == true)
   end
 
   private
 
-  def concluida(acao, dados, resposta, conferencia)
+  def aviso_ao_ligar(acao, dados, conferencia)
+    ::Autonomia::Guide::LigaComEnvio.aviso(@account, acao.to_s, dados.merge(corpo: conferencia.corpo))
+  end
+
+  def concluida(acao, dados, resposta, conferencia, ao_ligar)
     registro = identificador(resposta)
     auditar(acao, dados, registro)
-    Resultado.new(ok: true, mensagem: traduzir('done'), registro: registro, corpo: resposta.corpo,
-                  aviso: ::Autonomia::Guide::Formatos::Retorno.new(acao, resposta).descartadas(conferencia))
+    descartadas = ::Autonomia::Guide::Formatos::Retorno.new(acao, resposta).descartadas(conferencia)
+    avisos = [descartadas, relido(acao, dados, resposta, conferencia), ao_ligar]
+    Resultado.new(ok: true, mensagem: traduzir('done'), registro: registro, corpo: resposta.corpo, aviso: avisos.compact.join(' ').presence)
+  end
+
+  def relido(acao, dados, resposta, conferencia)
+    return unless pela_ficha?
+
+    ::Autonomia::Guide::ReleituraDaFicha.new(acao, @account, caminho: dados[:caminho], resposta: resposta).texto(conferencia.valores)
   end
 
   # Confere o corpo contra o formato da ação ANTES de chamar a plataforma, e
   # devolve a conferência com o corpo no envelope certo (#900).
   def conferir_corpo!(acao, dados) = conferencia(acao, dados).conferida!
-  def conferencia(acao, dados) = ::Autonomia::Guide::Formatos::Conferencia.new(acao, corpo_de(dados), conta: @account)
+
+  def conferencia(acao, dados)
+    ficha = ::Autonomia::Guide::Formatos::ChavesDaFicha.new(acao, @account) if pela_ficha?
+    ::Autonomia::Guide::Formatos::Conferencia.new(acao, corpo_de(dados), conta: @account, ficha: ficha)
+  end
+
+  # A chave certa da ficha e a releitura do que ficou (#4082). O passo da automação grava o que a pessoa montou, como está.
+  def pela_ficha? = true
 
   def garantir_permitida!(acao, dados = nil)
     raise Recusada, so_na_tela(acao) if SO_NA_TELA.key?(acao.to_s)
@@ -255,8 +276,12 @@ class Autonomia::Guide::Acoes
   end
 
   # #2889: com o sinal PeloGuia, a automação que nasce deste pedido grava origem 'guia'.
+  # A conversa entra e sai pelo número da tela, como na leitura (`NumeroDaConversa`, #4082).
   def requisitar(verbo, caminho, corpo)
-    ::Autonomia::Guide::PeloGuia.durante { ::Autonomia::Guide::ChamadaInterna.new(user: @user).chamar(verbo, caminho, corpo: corpo) }
+    numero = ::Autonomia::Guide::NumeroDaConversa.new(@account)
+    enviado = numero.no_pedido(caminho, corpo)
+    ::Autonomia::Guide::PeloGuia.durante { ::Autonomia::Guide::ChamadaInterna.new(user: @user).chamar(verbo, caminho, corpo: enviado) }
+                                .tap { |resposta| resposta.corpo = numero.na_leitura(caminho, resposta.corpo) }
   end
 
   def sucesso?(resposta)

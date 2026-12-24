@@ -22,11 +22,12 @@
 class Autonomia::Guide::Formatos::Conferencia
   attr_reader :corpo
 
-  def initialize(acao, corpo, conta: nil)
+  # `ficha`: as `ChavesDaFicha` da ação, quando a chave escrita de outro jeito vai para a que a tela lê (#4082).
+  def initialize(acao, corpo, conta: nil, ficha: nil)
     @acao = acao.to_s
     @conta = conta
     @formato = ::Autonomia::Guide::Formatos.para(@acao)
-    @corpo = normalizado(corpo.to_h.deep_stringify_keys)
+    @corpo = na_ficha(normalizado(corpo.to_h.deep_stringify_keys), ficha)
   end
 
   # Os campos do corpo num nível só, como a pessoa os leria: envelope aberto.
@@ -70,7 +71,7 @@ class Autonomia::Guide::Formatos::Conferencia
     [
       "Não executei #{@acao}: o corpo não bate com o formato da ação.",
       *problemas_em_texto.map { |problema| "- #{problema}" },
-      ::Autonomia::Guide::Formatos.resumo_para_o_modelo(@acao),
+      ::Autonomia::Guide::Formatos.resumo_para_o_modelo(@acao, conta: @conta),
       'Monte o corpo de novo com este formato e tente uma vez.'
     ].compact.join("\n")
   end
@@ -130,6 +131,12 @@ class Autonomia::Guide::Formatos::Conferencia
 
     dentro = corpo[envelope] || {}
     dentro.is_a?(Hash) ? embrulhado(corpo, dentro) : corpo
+  end
+
+  def na_ficha(corpo, ficha)
+    return corpo if ficha.nil?
+
+    corpo[envelope].is_a?(Hash) ? corpo.merge(envelope => ficha.arrumado(corpo[envelope])) : ficha.arrumado(corpo)
   end
 
   def embrulhado(corpo, dentro)

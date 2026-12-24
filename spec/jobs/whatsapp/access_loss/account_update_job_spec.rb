@@ -51,12 +51,8 @@ RSpec.describe Whatsapp::AccessLoss::AccountUpdateJob do
 
   it 'Meta reenviando o mesmo aviso: a caixa já marcada não é marcada de novo (o e-mail de desconexão sai uma vez)' do
     change = { 'entry_id' => waba_id, 'value' => { 'event' => 'ACCOUNT_DELETED' } }
-    mailer = double(deliver_later: nil) # rubocop:disable RSpec/VerifiedDoubles
-    allow(AdministratorNotifications::ChannelNotificationsMailer).to receive(:with).and_return(double(whatsapp_disconnect: mailer)) # rubocop:disable RSpec/VerifiedDoubles
 
-    3.times { described_class.perform_now([change]) }
-
-    expect(mailer).to have_received(:deliver_later).once
+    expect { 3.times { described_class.perform_now([change]) } }.to have_enqueued_job(Inboxes::EmailDaQuedaJob).once
   end
 
   it 'evento de acesso sem caixa conhecida vai para o log' do

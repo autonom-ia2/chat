@@ -6,7 +6,10 @@
 # Cada uma é dado, no mesmo formato de POST autonomia/vigias: a leitura de ler_da_conta, a medida e o
 # gatilho. Cenário novo é uma vigia nova aqui (ou pedida pela pessoa: "me avisa se…"), nunca código.
 # As de negócio o Guia propõe na conversa.
+# `o_canal_avisa` (#4130): o pulso não mede esta. Quem avisa é o canal que caiu, com o nome da caixa; a vigia é a chave que
+# liga e desliga esse aviso no Facebook, no Instagram e no TikTok.
 - nome: Conexão caída
+  o_canal_avisa: true
   gravidade: urgente
   leitura:
     rota: inboxes

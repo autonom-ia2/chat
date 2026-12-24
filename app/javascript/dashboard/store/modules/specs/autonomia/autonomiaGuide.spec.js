@@ -545,4 +545,97 @@ describe('autonomiaGuide store — conversa guardada', () => {
     expect(store.pendente()).toBeNull();
     expect(store.pendenteAtivo(chave)).toBe(false);
   });
+
+  // #4085 — várias ações no mesmo pedido: uma de cada vez.
+  describe('fila de ações', () => {
+    const acao = (posicao, proximas) => ({
+      ...ACAO_RETIDA,
+      descricao: { frase: `ação ${posicao}` },
+      fila: { posicao, total: 3, ...(proximas && { proximas }) },
+    });
+    const proximas = [
+      { pedido_id: 'p2', ...acao(2) },
+      { pedido_id: 'p3', ...acao(3) },
+    ];
+    const naTela = () =>
+      store.messages
+        .filter(m => m.acao)
+        .map(m => [m.pedidoId, m.acao.descricao.frase, m.acaoEstado]);
+
+    it.each(['feita', 'falhou', 'sem_certeza', 'cancelada'])(
+      'respondida como %s, a próxima entra logo abaixo',
+      estado => {
+        store.addAssistantMessage({
+          content: 'Confira.',
+          acao: acao(1, proximas),
+          pedidoId: 'p1',
+        });
+        store.addUserMessage('e os funis?');
+        const primeira = store.messages[0];
+
+        store.marcarAcao(primeira.id, estado);
+
+        expect(naTela()).toEqual([
+          ['p1', 'ação 1', estado],
+          ['p2', 'ação 2', 'aguardando'],
+        ]);
+        expect(store.messages.at(-1).message.content).toBe('e os funis?');
+
+        store.marcarAcao(store.messages[1].id, 'feita');
+        expect(naTela()).toHaveLength(3);
+      }
+    );
+
+    it.each(['executando', 'aguardando'])('%s não chama a próxima', estado => {
+      store.addAssistantMessage({
+        content: 'Confira.',
+        acao: acao(1, proximas),
+      });
+
+      store.marcarAcao(store.messages[0].id, estado);
+
+      expect(naTela()).toHaveLength(1);
+    });
+
+    it('mudar de resposta não traz a mesma de novo', () => {
+      store.addAssistantMessage({
+        content: 'Confira.',
+        acao: acao(1, proximas),
+      });
+      const [primeira] = store.messages;
+
+      store.marcarAcao(primeira.id, 'sem_certeza');
+      store.marcarAcao(primeira.id, 'feita');
+
+      expect(naTela()).toHaveLength(2);
+    });
+
+    it('a conversa reaberta volta para a que falta, sem fala da pessoa', () => {
+      store.hidratar(
+        {
+          id: 9,
+          turnos: [
+            turno({ acao: acao(1), acao_estado: 'cancelada' }),
+            turno({
+              pedido_id: 'p2',
+              pergunta: '',
+              resposta: '',
+              acao: acao(2, proximas.slice(1)),
+            }),
+          ],
+        },
+        avisos
+      );
+
+      expect(store.messages.map(m => m.message_type)).toEqual([
+        'user',
+        'assistant',
+        'assistant',
+      ]);
+      expect(store.messages[2].message.content).toBe('');
+
+      store.marcarAcao(store.messages[2].id, 'cancelada');
+      expect(naTela().at(-1)).toEqual(['p3', 'ação 3', 'aguardando']);
+    });
+  });
 });

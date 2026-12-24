@@ -148,6 +148,7 @@ const alternar = tipo =>
           v-if="podeAgendamento"
           type="button"
           data-config="agendamento"
+          data-guia="crm-booking-page"
           class="flex min-h-11 items-center gap-2 rounded-xl px-2 text-start text-sm text-n-blue-11 hover:bg-n-alpha-2"
           @click="emit('abrirAgendamento')"
         >

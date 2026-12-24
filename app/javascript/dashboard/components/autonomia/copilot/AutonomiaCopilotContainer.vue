@@ -11,6 +11,7 @@ import { useI18n } from 'vue-i18n';
 import { useAlert, useTrack } from 'dashboard/composables';
 import { useMapGetter } from 'dashboard/composables/store';
 import { useUISettings } from 'dashboard/composables/useUISettings';
+import { usePainelDoGuia } from 'dashboard/composables/usePainelDoGuia';
 import { useWindowSize } from '@vueuse/core';
 import { vOnClickOutside } from '@vueuse/components';
 import wootConstants from 'dashboard/constants/globals';
@@ -77,9 +78,7 @@ const isPanelOpen = computed(
   () => uiSettings.value.is_autonomia_copilot_panel_open === true
 );
 
-const isGuideOpen = computed(
-  () => uiSettings.value.is_autonomia_guide_panel_open === true
-);
+const { aberto: isGuideOpen } = usePainelDoGuia();
 
 const conversationDisplayId = computed(() => currentChat.value?.id);
 

@@ -6,6 +6,7 @@ self.addEventListener('push', event => {
   event.waitUntil(
     self.registration.showNotification(notification.title, {
       tag: notification.tag,
+      body: notification.body,
       data: {
         url: notification.url,
       },

@@ -223,6 +223,17 @@ RSpec.describe 'Ferramentas do Guia' do
       expect(operador.proposta[:descricao][:detalhe]).to include('Campanhas')
     end
 
+    # #4085: antes a segunda apagava a primeira, calada.
+    it 'com duas, diz ao modelo que a tela mostra uma de cada vez', :aggregate_failures do
+      expect(propor(pedido)).not_to include('uma de cada vez')
+      outra = pedido.merge('descricao' => 'Disparar a campanha Natal.',
+                           'corpo_json' => JSON.parse(pedido['corpo_json']).merge('title' => 'Natal').to_json)
+
+      expect(propor(outra)).to include('São 2 neste turno', 'dizendo quantas são')
+      expect(operador.proposta[:descricao][:frase]).to eq('Disparar a campanha Boas-vindas.')
+      expect(operador.proposta[:fila][:proximas].first[:descricao][:frase]).to eq('Disparar a campanha Natal.')
+    end
+
     # O que tem desfazer o Guia faz direto (#855); propor só atrasaria.
     it 'manda fazer direto o que tem desfazer', :aggregate_failures do
       resposta = propor({ 'acao' => 'POST labels', 'descricao' => 'Criar a etiqueta.', 'corpo_json' => '{"title":"x"}' })

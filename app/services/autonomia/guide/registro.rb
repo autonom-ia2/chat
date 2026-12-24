@@ -26,6 +26,8 @@ class Autonomia::Guide::Registro
   attr_reader :chamadas
   # #4082 — com que acesso a pessoa perguntou (`AcessoDoTurno#marca`): decide se a resposta ainda pode voltar a ela.
   attr_writer :acesso
+  # #4082 — por que o modelo não devolveu o texto da resposta: um código ou a classe do erro.
+  attr_writer :falha
 
   # `enfileirado_em` (#4082): quando o pedido entrou na fila, para o tempo de espera (`Tempos`).
   def initialize(enfileirado_em: nil)
@@ -52,8 +54,20 @@ class Autonomia::Guide::Registro
     Thread.current[CHAVE] = anterior
   end
 
+  # #4082 — o mesmo, para a thread que adianta uma parte do preparo: o consumo dela é deste pedido.
+  def acompanhar
+    anterior = Thread.current[CHAVE]
+    Thread.current[CHAVE] = self
+    yield
+  ensure
+    Thread.current[CHAVE] = anterior
+  end
+
   # #4082 — o tempo de uma etapa do preparo. Devolve o que o bloco devolver.
   def medir(etapa, &) = @tempos.medir(etapa, &)
+
+  # #4083 — quando a primeira etapa e a primeira palavra saíram para a tela. Vale a primeira vez.
+  def marcar(momento) = @tempos.marcar(momento)
 
   # Uma chamada de ferramenta. `call` é o pedido do modelo (nome e argumentos em
   # JSON); da saída fica só o tamanho, se era dado e, se foi recusa, o código.
@@ -67,6 +81,9 @@ class Autonomia::Guide::Registro
   rescue StandardError => e
     Rails.logger.warn("[autonomia][guide][registro] chamada #{e.class}")
   end
+
+  # Em qual ida ao modelo o turno está: nil antes da primeira.
+  def ida_atual = @tempos.ida_atual
 
   # O que o `Chat` decidiu no turno. Só id e título dos fluxos: o texto deles é
   # a base do Guia, não dado do pedido.
@@ -116,6 +133,7 @@ class Autonomia::Guide::Registro
 
   def so_quando_houver
     { 'tela' => @tela, 'numeros_sem_fonte' => @numeros_sem_fonte, 'contexto' => @contexto, 'sem_resposta' => @sem_resposta,
+      'falha' => @falha,
       ::Autonomia::Guide::AcessoDoTurno::CHAVE => @acesso.presence }.select { |_chave, valor| valor }
   end
 

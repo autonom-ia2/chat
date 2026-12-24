@@ -171,6 +171,7 @@ const addAssistantMessage = ({
   repetir = null,
   retomar = null,
   antesDosPedidos = null,
+  depoisDe = null,
 } = {}) => {
   const record = {
     id: nextId,
@@ -212,6 +213,12 @@ const addAssistantMessage = ({
     antesDosPedidos: antesDosPedidos || [],
   };
   nextId += 1;
+  // #4085 — a próxima ação da fila entra logo abaixo da que foi respondida.
+  if (depoisDe) {
+    const lugar = state.messages.findIndex(m => m.id === depoisDe) + 1;
+    state.messages.splice(lugar, 0, record);
+    return state.messages[lugar];
+  }
   // A pessoa escreveu depois da última rodada do Guia: essas mensagens viram a
   // pergunta seguinte (`seguinte`), e esta resposta fica antes delas, no lugar
   // em que aconteceu.
@@ -242,6 +249,39 @@ const marcarJunto = (id, pedidoId) => {
   if (resposta <= indice) return;
   state.messages.splice(indice, 1);
   state.messages.splice(resposta, 0, registro);
+};
+
+const temPedido = pedidoId =>
+  state.messages.some(m => m.pedidoDaPergunta === pedidoId);
+
+// Quantas vezes a pessoa já escreveu isto nesta conversa.
+const vezesQueEscreveu = texto =>
+  state.messages.filter(
+    m => m.message_type === 'user' && m.message.content === texto
+  ).length;
+
+// A mensagem do meio que faltou na conversa reaberta volta para a tela. Já
+// respondida junto com outra, fica antes daquela resposta. -> o id dela.
+const devolverPergunta = (texto, juntoDe = null) => {
+  const id = nextId;
+  nextId += 1;
+  const registro = {
+    id,
+    message_type: 'user',
+    message: { content: texto },
+    texto,
+    anexos: [],
+    voz: null,
+  };
+  const resposta = juntoDe
+    ? state.messages.findIndex(m => m.pedidoId === juntoDe)
+    : -1;
+  state.messages.splice(
+    resposta < 0 ? state.messages.length : resposta,
+    0,
+    registro
+  );
+  return id;
 };
 
 // O texto das mensagens que viraram a pergunta seguinte, como o servidor a
@@ -344,6 +384,7 @@ const mensagemDaPessoa = turno => {
     message_type: 'user',
     message: { content: turno.pergunta },
     texto: turno.pergunta,
+    pedidoDaPergunta: turno.pedido_id,
     // A mensagem do meio do trabalho: a resposta que veio antes dela a acha por aqui.
     pedidoJunto: turno.junto_de ? turno.pedido_id : null,
     anexos: (turno.anexos || []).map((anexo, indice) => ({
@@ -385,8 +426,9 @@ const hidratar = (conversa, avisos = {}) => {
       mensagemDaPessoa(turno);
       return;
     }
-    // #935 — o aviso do Guia não tem pergunta: só a fala dele entra.
-    if (turno.aviso_id) {
+    // #935 — o aviso do Guia não tem pergunta: só a fala dele entra. #4085 — nem
+    // a ação que não foi a primeira da fila: só o cartão dela.
+    if (turno.aviso_id || turno.acao?.fila?.posicao > 1) {
       const resposta = respostaDoTurno(turno, avisos);
       if (resposta) addAssistantMessage(resposta);
       return;
@@ -401,6 +443,17 @@ const hidratar = (conversa, avisos = {}) => {
     pendente = turno.status === 'pending' ? turno.pedido_id : null;
   });
   return pendente;
+};
+
+// #4084 — os avisos que chegaram com a conversa na tela entram no fim dela. O resto
+// fica como está: uma pergunta que não chegou ao servidor só existe aqui.
+const acrescentarAvisos = turnos => {
+  const naTela = new Set(state.messages.map(m => m.aviso?.id).filter(Boolean));
+  turnos
+    .filter(turno => !naTela.has(turno.aviso_id))
+    .map(turno => respostaDoTurno(turno, {}))
+    .filter(Boolean)
+    .forEach(resposta => addAssistantMessage(resposta));
 };
 
 // #859 — ciclo da pergunta pendente. Toda função recebe a `chave` (ou o dono)
@@ -491,15 +544,46 @@ const toHistory = () =>
       content: m.message.content,
     }));
 
+// #4085 — com várias ações propostas, a pessoa responde uma de cada vez. Estes
+// são os estados em que ela já respondeu: a próxima da fila aparece.
+const RESPONDIDA = ['feita', 'falhou', 'sem_certeza', 'cancelada'];
+
+const mostrarProxima = registro => {
+  const fila = registro.acao?.fila;
+  if (!RESPONDIDA.includes(registro.acaoEstado) || !fila?.proximas?.length)
+    return;
+  const [{ pedido_id: pedidoId, ...acao }, ...proximas] = fila.proximas;
+  // Uma vez só: o "Sim" depois do "Não" não traz a mesma de novo.
+  registro.acao = { ...registro.acao, fila: { ...fila, proximas: [] } };
+  const proxima = addAssistantMessage({
+    content: '',
+    acao: { ...acao, fila: { ...acao.fila, proximas } },
+    pedidoId,
+    depoisDe: registro.id,
+  });
+  proxima.chegouEm = Date.now();
+};
+
 // Devolve `false` quando o registro não existe mais — troca de conta ou "Nova
 // conversa" durante os segundos da execução. Quem chama precisa saber disso:
 // a ação já rodou no servidor, e sem esse retorno o desfecho sumia em silêncio.
-const marcarAcao = (id, estado, resultado = null) => {
+const marcarAcao = (id, estado, resultado = null, tela = null) => {
   const registro = state.messages.find(m => m.id === id);
   if (!registro) return false;
   registro.acaoEstado = estado;
   registro.acaoResultado = resultado;
+  // #4083 — onde ver se foi feito, quando nem o servidor sabe.
+  registro.acaoTela = tela;
+  registro.acaoConferindo = false;
+  mostrarProxima(registro);
   return true;
+};
+
+// #4083 — o pedido saiu e ninguém sabe ainda no que deu: a ação segue em
+// `executando`, e quem a mostra (a voz) pode dizer que está conferindo.
+const conferindoAcao = id => {
+  const registro = state.messages.find(m => m.id === id);
+  if (registro) registro.acaoConferindo = true;
 };
 
 // #933 — a pessoa tocou em "Esquecer" no chip: a anotação já saiu do servidor.
@@ -523,13 +607,18 @@ export const useAutonomiaGuideStore = () => ({
   marcarVoz,
   addAssistantMessage,
   marcarJunto,
+  temPedido,
+  vezesQueEscreveu,
+  devolverPergunta,
   textoDosPedidos,
   perguntaPendente,
   marcarAcao,
+  conferindoAcao,
   esquecerLembranca,
   reset,
   toHistory,
   hidratar,
+  acrescentarAvisos,
   definirConversa,
   conversaAtual,
   pendente: () => readonly(state).pendente,

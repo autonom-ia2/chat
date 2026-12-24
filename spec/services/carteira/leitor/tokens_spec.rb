@@ -72,6 +72,35 @@ RSpec.describe Carteira::Leitor::Tokens do
     expect(fora.map { |trecho| described_class.sequencia?(lista, trecho) }).to all(be(false))
   end
 
+  it 'CPF e CNPJ escritos em pedaços: só os pedaços inteiros e seguidos, na forma de cada um' do
+    em_pedacos = ->(texto) { described_class.new(texto).documentos_em_pedacos }
+
+    ['529 982 247 25', '529 982247-25', '529982247 25', '529.982 247-25', '529 98224725', '529 982 24725'].each do |cpf|
+      expect(em_pedacos.call("CPF #{cpf}")).to eq(['52998224725'])
+    end
+    expect(em_pedacos.call('CPF 529.982.247 - 25, CNPJ 11 222 333 0001 81')).to include('52998224725', '11222333000181')
+    expect(em_pedacos.call('529 982 e 247 25, 5299 82247 25')).to eq([])
+    expect(em_pedacos.call('12/11/2026 12/12/2026 100 20')).to eq([])
+  end
+
+  it 'CPF e CNPJ com dígitos escondidos; o modelo do formulário, o telefone e o cartão não' do
+    escondidos = ->(texto) { described_class.new(texto).documentos_escondidos }
+
+    ['CPF:***.982.247-**', 'cpf XXX.982.247-XX', 'CPF ●●● 982.247-●●', 'CPF *** 982 247 **', "CPF\u00A0***.982.247-**"].each do |texto|
+      expect(escondidos.call(texto)).to eq(['###982247##'])
+    end
+    expect(escondidos.call('CNPJ 11.***.***/0001-**, CPF 080012345**')).to eq(['11######0001##', '080012345##'])
+    expect(escondidos.call('CPF XXX.XXX.XXX-XX, 0800 xxx 0004, 0800xxx0004, cartão **** **** **** 1234, 529.982.247-25')).to eq([])
+  end
+
+  it 'o documento escondido é o conhecido só quando os dígitos à vista bastam; a filial do CNPJ não conta' do
+    cpf = ['###982247##', '#########25'].map { |escondido| described_class.o_mesmo?(escondido, '52998224725') }
+    cnpj = ['11222###0001##', '11######0001##'].map { |escondido| described_class.o_mesmo?(escondido, '11222333000181') }
+
+    expect([cpf, cnpj]).to all(eq([true, false]))
+    expect(described_class.o_mesmo?('###982247##', '52998224825')).to be(false)
+  end
+
   it 'texto vazio ou só com pontuação não tem pedaço nenhum' do
     [nil, '', " \n ", '- / . ,'].each do |vazio|
       sem_nada = described_class.new(vazio)

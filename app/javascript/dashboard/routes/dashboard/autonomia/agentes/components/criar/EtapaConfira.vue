@@ -7,6 +7,7 @@ import CelularConversa from '../CelularConversa.vue';
 import CompositorAA from '../CompositorAA.vue';
 import RespostasRapidas from '../RespostasRapidas.vue';
 import { AVISO_TESTE } from '../../composables/useTesteDoAgente';
+import { faixaDoExemplo } from '../../utils/seguroDoCliente';
 
 // #1181 PR2 (protótipo T04) — o celular vira teste de verdade: perguntas prontas do modelo ou
 // escritas, resposta em partes, "usou: <arquivo>" e a faixa de quando passaria para a equipe.
@@ -46,6 +47,8 @@ const props = defineProps({
   abrindoAjustes: { type: Boolean, default: false },
   // As caixas ainda estão sendo lidas: Começar espera (sem teste, a pessoa chega aqui antes delas).
   carregandoCanais: { type: Boolean, default: false },
+  // #4066: o agente responde sobre o seguro do cliente, e no teste o seguro é de exemplo (a faixa em cima da conversa).
+  seguroDeExemplo: { type: Boolean, default: false },
 });
 
 const emit = defineEmits([
@@ -85,8 +88,8 @@ watch(
 // A última parte da resposta traz `passaria` quando o agente passaria a conversa para a equipe:
 // a faixa entra logo depois dela. O copiloto já fala com a equipe: sem faixa, e quem pergunta é
 // alguém da equipe, não um cliente.
-const celularMensagens = computed(() =>
-  props.mensagens.flatMap(mensagem => {
+const celularMensagens = computed(() => {
+  const conversa = props.mensagens.flatMap(mensagem => {
     if (props.interno) {
       const quem = props.ajudante ? 'principal' : 'equipe';
       return [mensagem.de === 'cliente' ? { ...mensagem, de: quem } : mensagem];
@@ -102,8 +105,11 @@ const celularMensagens = computed(() =>
           },
         ]
       : [mensagem];
-  })
-);
+  });
+  return props.seguroDeExemplo && conversa.length
+    ? [faixaDoExemplo(t), ...conversa]
+    : conversa;
+});
 
 // As chaves escritas por inteiro (o gate do i18n não aceita chave montada); `perguntasDeTeste` só usa estas.
 const textosDasPerguntas = computed(() => {
@@ -219,8 +225,13 @@ const respondeuErrado = () => {
     data-confira
     aria-labelledby="confira-titulo"
     class="flex flex-col min-w-0 gap-4"
-    :class="celular ? 'pb-[26rem]' : ''"
+    :class="celular ? 'pb-[22rem]' : ''"
   >
+    <!-- #4066: o que o agente faz, ligado e desligado antes do teste (o teste já responde com a escolha). -->
+    <div v-if="$slots.opcoes" :class="celular ? 'mb-2' : 'mb-4'">
+      <slot name="opcoes" />
+    </div>
+
     <div class="relative flex flex-col gap-1">
       <!-- No celular o título da tela já diz isso: aqui fica só para o leitor de tela. -->
       <h2
@@ -233,9 +244,10 @@ const respondeuErrado = () => {
       <p class="m-0 text-sm text-n-slate-11">
         {{ t('AGENTS.JORNADA.CRIAR.CONFIRA.TEXTO') }}
       </p>
-      <!-- No celular a dica fica aqui em cima: a barra fixa embaixo já leva perguntas, campo e Começar. -->
+      <!-- A dica fica aqui em cima: a barra de baixo, fixa, leva só o que se toca (Começar; no celular, também as
+        perguntas e o campo). Com uma opção em cima, ela sai: a pergunta pronta já convida, e o teste cabe na tela. -->
       <p
-        v-if="celular && !respondidas"
+        v-if="!respondidas && !$slots.opcoes"
         data-teste-opcional
         class="flex items-start gap-1.5 m-0 text-sm text-n-slate-11"
       >
@@ -254,6 +266,7 @@ const respondeuErrado = () => {
       :digitando="digitando"
       :nome="interno ? nome : empresa || nome"
       :estado="estadoDoCabecalho"
+      :baixo="Boolean($slots.opcoes)"
     >
       <template v-if="mensagens.length || atualizado" #acao>
         <button
@@ -311,6 +324,7 @@ const respondeuErrado = () => {
           class="flex flex-col gap-2 p-3 border-t border-n-weak bg-n-solid-1"
         >
           <RespostasRapidas
+            v-if="textosDasPerguntas.length"
             data-perguntas
             :rotulo="t('AGENTS.JORNADA.CRIAR.CONFIRA.PERGUNTAS_ROTULO')"
             :opcoes="textosDasPerguntas"
@@ -335,11 +349,12 @@ const respondeuErrado = () => {
       :class="
         celular
           ? 'fixed inset-x-0 bottom-0 z-20 py-4 pe-4 ps-20 border-t bg-n-solid-1 border-n-weak'
-          : ''
+          : 'sticky bottom-0 z-10 pt-3 pb-6 -mb-6 bg-n-background'
       "
     >
       <template v-if="celular">
         <RespostasRapidas
+          v-if="textosDasPerguntas.length"
           data-perguntas
           :rotulo="t('AGENTS.JORNADA.CRIAR.CONFIRA.PERGUNTAS_ROTULO')"
           :opcoes="textosDasPerguntas"
@@ -356,17 +371,6 @@ const respondeuErrado = () => {
           @enviar="enviar"
         />
       </template>
-      <p
-        v-if="!celular && !respondidas"
-        data-teste-opcional
-        class="flex items-start gap-1.5 m-0 text-sm text-n-slate-11"
-      >
-        <span
-          class="i-lucide-lightbulb size-4 mt-0.5 shrink-0"
-          aria-hidden="true"
-        />
-        {{ t('AGENTS.JORNADA.CRIAR.CONFIRA.TESTE_OPCIONAL', { nome }) }}
-      </p>
       <div v-if="rotuloComecar" data-comecar class="flex flex-col gap-1">
         <AgenteBotao
           tamanho="xl"

@@ -3,35 +3,40 @@ module Instagram::IntegrationHelper
   # Reautorização que sai de Anúncios da Meta (return_to 'meta_ads') pedindo um escopo a mais, até a Meta aprovar o
   # escopo e ele entrar em REQUIRED_SCOPES. O servidor decide o escopo pelo `purpose`, nunca o front; só com a flag
   # dele ligada. `return_query` é a aba para onde a pessoa volta e `return_path` a tela, quando não é Anúncios da Meta
-  # (lista fixa: nunca endereço livre).
+  # (lista fixa: nunca endereço livre). `resultado: true` (#4093): a volta leva `conexao=ok|nao_deu`, e a falha também
+  # volta para a tela de onde a pessoa saiu, em vez da tela de nova caixa.
   # Contrato comum com o #2196 (comentários dos anúncios no Instagram), que soma a entrada dele.
   # - meta_ads_organico (#2199): Seus posts.
-  # - seus_posts (#2304): a página própria Seus posts, em Crescer.
+  # - seus_posts (#2304): a página própria Seus posts, em Crescer, no perfil da caixa.
   # - seus_posts_comentarios (#2305): a mesma página com os comentários de cada post; pede os números e os
   #   comentários juntos, para a nova autorização não perder os números.
+  # - post_comentarios e conversa_comentario (#4093): o post aberto (`post_id`) e a conversa que nasceu de um comentário
+  #   (`conversation_id`, só em purpose com `conversa: true`).
   # - meta_ads_comentarios_instagram (#2196): comentários do anúncio, na aba Resultado; volta ao anúncio (`ad_id`, só
   #   em purpose com `ad: true`).
   # - cuidado_anuncio e cuidado_post (#3492): "Conectar o Instagram" em Cuidar dos comentários reconecta a mesma caixa
-  #   e volta para a tela do cuidado (`cuidado: true`), dando certo ou não: do anúncio (`ad_id` no caminho) ou do post
-  #   (`post_id`, só em purpose com `post: true`; o perfil é o canal da própria caixa). Os dois pedem números e
-  #   comentários juntos, como Seus posts, para a autorização nova não perder os números da mesma caixa. A caixa do
-  #   login único dos Anúncios (#2406) também entra: a volta a leva ao login do Instagram, que tem a permissão de
-  #   comentários (a volta documentada do #2406).
+  #   e volta para a tela do cuidado: do anúncio (`ad_id` no caminho) ou do post (`post_id`, só em purpose com
+  #   `post: true`; o perfil é o canal da própria caixa).
+  # Quem pede comentários pede também os números, para a autorização nova não perder os números da mesma caixa. A caixa do
+  # login único dos Anúncios (#2406) também entra: a volta a leva ao login do Instagram, que tem a permissão de
+  # comentários (a volta documentada do #2406).
+  NUMEROS_E_COMENTARIOS = %w[instagram_business_manage_insights instagram_business_manage_comments].freeze
   REAUTH_PURPOSES = {
     'meta_ads_organico' => { flag: 'meta_ads_organico', scopes: %w[instagram_business_manage_insights], return_query: 'aba=organico' },
-    'seus_posts' => { flag: 'seus_posts', scopes: %w[instagram_business_manage_insights], return_path: 'seus-posts' },
-    'seus_posts_comentarios' => { flag: 'seus_posts_comentarios',
-                                  scopes: %w[instagram_business_manage_insights instagram_business_manage_comments],
-                                  return_path: 'seus-posts' },
-    'meta_ads_comentarios_instagram' => { flag: 'meta_ads_comentarios_instagram', scopes: %w[instagram_business_manage_comments],
-                                          return_query: 'aba=resultado', ad: true },
-    'cuidado_anuncio' => { flag: 'meta_ads_comentarios_ia',
-                           scopes: %w[instagram_business_manage_insights instagram_business_manage_comments],
-                           ad: true, cuidado: true, return_path: 'campaigns/meta-ads/anuncios/%<ad_id>s/cuidar' },
-    'cuidado_post' => { flag: 'meta_ads_comentarios_ia',
-                        scopes: %w[instagram_business_manage_insights instagram_business_manage_comments],
-                        post: true, cuidado: true, return_path: 'seus-posts/%<post_id>s/cuidar',
-                        return_query: 'perfil=instagram-%<canal_id>s' }
+    'seus_posts' => { flag: 'seus_posts', scopes: %w[instagram_business_manage_insights], resultado: true,
+                      return_path: 'seus-posts', return_query: 'perfil=instagram-%<canal_id>s' },
+    'seus_posts_comentarios' => { flag: 'seus_posts_comentarios', scopes: NUMEROS_E_COMENTARIOS, resultado: true,
+                                  return_path: 'seus-posts', return_query: 'perfil=instagram-%<canal_id>s' },
+    'post_comentarios' => { flag: 'seus_posts_comentarios', scopes: NUMEROS_E_COMENTARIOS, post: true, resultado: true,
+                            return_path: 'seus-posts/%<post_id>s', return_query: 'perfil=instagram-%<canal_id>s' },
+    'conversa_comentario' => { flag: 'meta_ads_comentarios_ia', scopes: NUMEROS_E_COMENTARIOS, conversa: true, resultado: true,
+                               return_path: 'conversations/%<conversation_id>s' },
+    'meta_ads_comentarios_instagram' => { flag: 'meta_ads_comentarios_instagram', scopes: NUMEROS_E_COMENTARIOS,
+                                          return_query: 'aba=resultado', ad: true, resultado: true },
+    'cuidado_anuncio' => { flag: 'meta_ads_comentarios_ia', scopes: NUMEROS_E_COMENTARIOS, ad: true, resultado: true,
+                           return_path: 'campaigns/meta-ads/anuncios/%<ad_id>s/cuidar' },
+    'cuidado_post' => { flag: 'meta_ads_comentarios_ia', scopes: NUMEROS_E_COMENTARIOS, post: true, resultado: true,
+                        return_path: 'seus-posts/%<post_id>s/cuidar', return_query: 'perfil=instagram-%<canal_id>s' }
   }.freeze
 
   # Generates a signed JWT token for Instagram integration
@@ -40,8 +45,8 @@ module Instagram::IntegrationHelper
   # @param actor_id [Integer] The user who is authorized to manage account inboxes
   # @param return_to [String, nil] Optional onboarding return hint
   # @param reauth [Hash] inbox: a caixa que se reautoriza; purpose: a entrada de REAUTH_PURPOSES (#2199/#2196);
-  #   ad_id: o anúncio para onde a pessoa volta (#2196, só dígitos, conferido por quem chama); post_id: o post (#3492,
-  #   idem)
+  #   ad_id, post_id e conversation_id: o anúncio, o post ou a conversa para onde a pessoa volta (só dígitos, conferidos
+  #   por quem chama; Instagram::Testers::OauthBinding::RETURN_IDS)
   # @return [String, nil] The bound JWT token or nil if signing/configuration fails
   def generate_instagram_token(account_id, return_to = nil, actor_id:, tester_selection: nil, **reauth)
     return if client_secret.blank?
@@ -62,10 +67,9 @@ module Instagram::IntegrationHelper
     reauth_payload(payload, **reauth)
   end
 
-  def reauth_payload(payload, inbox: nil, purpose: nil, ad_id: nil, post_id: nil)
+  def reauth_payload(payload, inbox: nil, purpose: nil, **return_ids)
     payload[:purpose] = purpose if purpose
-    payload[:ad_id] = ad_id if ad_id
-    payload[:post_id] = post_id if post_id
+    payload.merge!(return_ids.slice(*Instagram::Testers::OauthBinding::RETURN_IDS.keys).compact)
     if inbox
       payload[:inbox_id] = inbox.id
       payload[:instagram_id] = inbox.channel.instagram_id

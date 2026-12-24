@@ -97,7 +97,7 @@ export default {
   <div
     v-on-click-outside="[
       () => $emit('close'),
-      { ignore: ['#saveFilterTeleportTarget'] },
+      { ignore: ['#saveFilterTeleportTarget', '[data-guia-na-tela]'] },
     ]"
     class="z-40 max-w-3xl lg:w-[500px] overflow-visible w-full border border-n-weak bg-n-alpha-3 backdrop-blur-[100px] shadow-lg rounded-xl p-6 grid gap-6"
   >

@@ -129,6 +129,7 @@ onBeforeUnmount(() => {
 <template>
   <CampaignLayout
     :header-title="t('CAMPAIGN.WHATSAPP_API.HEADER_TITLE')"
+    guia="campaigns-new-whatsapp"
     :button-label="t('CAMPAIGN.WHATSAPP_API.NEW_CAMPAIGN')"
     create-permission="campaign_send"
     @click="toggleCreateDialog()"

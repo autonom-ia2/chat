@@ -32,3 +32,43 @@ describe('#AutonomiaGuideAPI.transcrever', () => {
     expect(nomeEnviado()).toBe(nome);
   });
 });
+
+// #4083 — a repetição automática nunca vai ao endereço que executa: no deploy,
+// um servidor antigo mandaria a mensagem outra vez.
+describe('#AutonomiaGuideAPI — a ação do cartão', () => {
+  const originalAxios = window.axios;
+  const post = vi.fn(() => Promise.resolve());
+
+  beforeEach(() => {
+    window.axios = { post };
+  });
+
+  afterEach(() => {
+    window.axios = originalAxios;
+    post.mockClear();
+  });
+
+  it.each([
+    [false, '/acoes/executar'],
+    [true, '/acoes/repetir'],
+  ])('repetição %s chama %s com o mesmo pedido', (repeticao, endereco) => {
+    AutonomiaGuideAPI.executarAcao({
+      acao: 'x',
+      dados: { a: 1 },
+      pedidoId: 'p1',
+      repeticao,
+    });
+
+    const [url, corpo] = post.mock.calls[0];
+    expect(url.endsWith(endereco)).toBe(true);
+    expect(corpo).toEqual({ acao: 'x', dados: { a: 1 }, pedido_id: 'p1' });
+  });
+
+  it('o "Não" vai para o endereço próprio', () => {
+    AutonomiaGuideAPI.recusarAcao('p1');
+
+    const [url, corpo] = post.mock.calls[0];
+    expect(url.endsWith('/acoes/recusar')).toBe(true);
+    expect(corpo).toEqual({ pedido_id: 'p1' });
+  });
+});

@@ -62,9 +62,7 @@ class Autonomia::Agents::Tools::Native::GuiaAcao < Autonomia::Agents::Tools::Nat
     return sem_leitura(nao_lidos) if nao_lidos.any?
 
     descricao = @operador.acoes.descrever(@params['acao'].to_s, dados)
-    @operador.propor(nome: @params['acao'].to_s, dados: dados, descricao: descricao)
-
-    confirmada(descricao)
+    confirmada(descricao, @operador.propor(nome: @params['acao'].to_s, dados: dados, descricao: descricao))
   rescue ::Autonomia::Guide::Acoes::CorpoForaDoFormato => e
     # A ação existe; o que falta corrigir é o corpo. A recusa já traz o formato.
     e.message
@@ -77,7 +75,7 @@ class Autonomia::Agents::Tools::Native::GuiaAcao < Autonomia::Agents::Tools::Nat
   private
 
   # Do caminho e do corpo (#934): `ids` e `*_ids` também apontam registro.
-  def ids_nao_lidos(dados) = @operador.nao_lidos(dados[:caminho], dados[:corpo])
+  def ids_nao_lidos(dados) = @operador.nao_lidos(dados[:caminho], dados[:corpo], rota: @params['acao'])
 
   # As ações que EXISTEM para o recurso que ele tentou. O catálogo de escrita
   # tem 16.245 caracteres e não cabe no prompt de toda pergunta; aqui ele chega
@@ -103,27 +101,52 @@ class Autonomia::Agents::Tools::Native::GuiaAcao < Autonomia::Agents::Tools::Nat
   # O que o modelo precisa saber depois de propor: está pronto, a tela já mostra
   # os valores, e repetir os valores na resposta empurra o botão para fora da
   # vista de quem vai clicar.
-  def confirmada(descricao)
-    return falta_algo(descricao) if descricao[:conserto]
+  def confirmada(descricao, lugar)
+    return [falta_algo(descricao, lugar), trocada(lugar)].compact.join(' ') if descricao[:conserto]
 
-    "Proposta preparada. A tela já está mostrando \"#{descricao[:frase]}\" com os botões de confirmar e " \
-      'cancelar logo abaixo da sua resposta. Responda em UMA frase curta dizendo que é só confirmar ali ' \
-      'embaixo; não repita os valores e não diga que você não faz alterações.'
+    o_que_dizer = lugar[:total] < 2 ? 'que é só confirmar ali embaixo' : 'quantas são e que ela responde uma de cada vez ali embaixo'
+    [preparada(descricao, lugar), trocada(lugar),
+     "Responda em UMA frase curta dizendo #{o_que_dizer}; não repita os valores e não diga que você não faz alterações."].compact.join(' ')
+  end
+
+  def preparada(descricao, lugar)
+    if lugar[:total] < 2
+      return "Proposta preparada. A tela já está mostrando \"#{descricao[:frase]}\" com os botões de confirmar e cancelar logo " \
+             'abaixo da sua resposta.'
+    end
+
+    "Proposta preparada: \"#{descricao[:frase]}\". São #{lugar[:total]} neste turno. A tela mostra uma de cada vez, na ordem, com os " \
+      'botões de confirmar e cancelar logo abaixo da sua resposta: respondeu uma, a próxima aparece sozinha.'
+  end
+
+  # A correção não pode apagar calada o que era outra mudança (#4085).
+  def trocada(lugar)
+    return if lugar[:no_lugar_de].blank?
+
+    "Ela tomou o lugar de \"#{lugar[:no_lugar_de]}\", que saiu. Se eram duas mudanças, chame propor_acao de novo com as duas no " \
+      'mesmo corpo.'
   end
 
   # A campanha sem público ou com a mensagem pela metade (#4085): o cartão mostra o que falta e o botão que resolve.
-  def falta_algo(descricao)
-    return ninguem_hoje(descricao) if descricao[:conserto][:mesmo_assim]
+  def falta_algo(descricao, lugar)
+    return ninguem_hoje(descricao, lugar) if descricao[:conserto][:mesmo_assim]
 
-    "Ainda não dá para confirmar \"#{descricao[:frase]}\". A tela já está mostrando o que falta e o botão " \
-      "\"#{descricao[:conserto][:rotulo]}\" logo abaixo da sua resposta. Diga em UMA frase curta o que falta e que é só " \
+    "Ainda não dá para confirmar \"#{descricao[:frase]}\". A tela mostra o que falta e o botão " \
+      "\"#{descricao[:conserto][:rotulo]}\" #{onde(lugar)}. Diga em UMA frase curta o que falta e que é só " \
       'tocar no botão ou responder aqui; não diga que está pronto.'
   end
 
+  # A que falta algo fica no fim da fila (`FilaDeAcoes`).
+  def onde(lugar)
+    return 'logo abaixo da sua resposta' if lugar[:total] < 2
+
+    "por último, depois das outras: são #{lugar[:total]} neste turno, e a pessoa responde uma de cada vez"
+  end
+
   # Com hora marcada dá para deixar assim: a etiqueta pode ganhar gente até lá.
-  def ninguem_hoje(descricao)
-    "A tela já está mostrando \"#{descricao[:frase]}\" e o botão \"#{descricao[:conserto][:rotulo]}\" logo abaixo da sua " \
-      'resposta. Diga em UMA frase curta que hoje ninguém receberia e que dá para escolher outras pessoas no botão; ' \
+  def ninguem_hoje(descricao, lugar)
+    "A tela mostra \"#{descricao[:frase]}\" e o botão \"#{descricao[:conserto][:rotulo]}\" #{onde(lugar)}. " \
+      'Diga em UMA frase curta que hoje ninguém receberia e que dá para escolher outras pessoas no botão; ' \
       'não diga que está pronto.'
   end
 

@@ -107,8 +107,21 @@ RSpec.describe 'CRM contato relação API', type: :request do
     expect(Crm::Subjects::Notifier).to have_received(:notify).with(conversation).once
   end
 
-  it 'o Guia pede confirmação antes de gravar (arquiva em lote e expira sugestões)' do
-    expect(Autonomia::Guide::Acoes::SEM_DESFAZER).to include('PUT crm/contacts/:contact_id/relacao')
+  # #4085: antes pedia confirmação, e o cartão atrasava o resto do pedido.
+  it 'o Guia marca na hora, e o desfazer dele devolve o contato e os cards', :aggregate_failures do
+    guia = Autonomia::Guide::Contexto.new(account: account, user: admin)
+    resultado = guia.executar('PUT crm/contacts/:contact_id/relacao',
+                              { caminho: { contact_id: contact.id }, corpo: { relacao: 'nao_e_negocio', arquivar_cards: true },
+                                descricao: 'Marquei que Joana não é negócio.' })
+
+    expect(resultado.ok).to be(true)
+    expect(contact.reload).to be_relacao_nao_e_negocio
+    expect(aberto.reload).to be_archived
+
+    Autonomia::Guide::Desfazer.new(execucao: guia.execucao.reload, user: admin).perform
+
+    expect(contact.reload).to be_relacao_interessado
+    expect(aberto.reload).to be_open
   end
 
   it 'recusa relação desconhecida sem mudar nada' do
