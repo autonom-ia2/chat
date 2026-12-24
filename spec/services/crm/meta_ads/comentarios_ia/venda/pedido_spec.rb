@@ -1,0 +1,37 @@
+require 'rails_helper'
+
+# #4010: o "Começar a vender" que o servidor ficou de tentar.
+RSpec.describe Crm::MetaAds::ComentariosIa::Venda::Pedido do
+  let(:account) { create(:account) }
+  let(:pedido) { described_class.new(account, { 'kind' => 'post', 'perfil' => 'instagram-1', 'post_id' => '99' }) }
+
+  after { Redis::Alfred.delete(described_class.chave(account.id)) }
+
+  it 'o pedido novo tira a vez do anterior, que não mexe mais em nada', :aggregate_failures do
+    primeiro = pedido.abrir!(texto: 'Curso')
+    segundo = pedido.abrir!(texto: 'Livro')
+    expect([primeiro, segundo].map { |id| pedido.vale?(id) }).to eq([false, true])
+
+    pedido.nao_deu!(primeiro, 'not_on')
+    expect(pedido.encerrar!(primeiro)).to be(false)
+    expect(pedido.atual).to include('status' => 'trying', 'sells_text' => 'Livro')
+
+    expect(pedido.encerrar!(segundo)).to be(true)
+    expect(pedido.atual).to be_nil
+  end
+
+  it 'não fica tentando para sempre: passou do limite, não deu', :aggregate_failures do
+    id = pedido.abrir!(texto: 'Curso')
+
+    travel_to(described_class::LIMITE.from_now + 1.minute) do
+      expect(pedido.vale?(id)).to be(false)
+      expect(pedido.atual).to include('status' => 'failed', 'error' => 'try_again')
+      expect(described_class.que_nao_deram(account).sole).to include('kind' => 'post', 'target_id' => '99')
+    end
+  end
+
+  it 'cada conta lê só os seus' do
+    pedido.nao_deu!(pedido.abrir!(texto: 'Curso'), 'not_on')
+    expect(described_class.que_nao_deram(create(:account))).to eq([])
+  end
+end

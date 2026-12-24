@@ -1,6 +1,6 @@
 # Vender na conversa (#4010): o "Começar a vender" que não deu na hora. O servidor tenta sozinho, por cerca de uma hora e meia, e o que
-# aconteceu fica no Pedido: começou, ou não deu e por quê. O post e quem pode mudar são conferidos a cada tentativa, como nas rotas (SeusPostsCuidadoController e
-# Crm::MetaAdsCuidadoController).
+# aconteceu fica no Pedido: começou, ou não deu e por quê. O post e quem pode mudar são conferidos a cada tentativa, como nas rotas
+# (SeusPostsCuidadoController e Crm::MetaAdsCuidadoController).
 #
 # Para quando ela pára de vender, muda o texto ou toca de novo (o Pedido deixa de ser este), quando já vende o que ela pediu, quando alguém
 # mexeu no cuidado depois do pedido e quando o motivo não passa sozinho (Painel::Error).
@@ -51,16 +51,19 @@ class Crm::MetaAds::ComentariosIa::Venda::ComecarJob < ApplicationJob
     return unless meu.vale?(pedido[:id])
 
     painel = alvo['kind'] == 'post' ? do_post(alvo) : do_anuncio(alvo)
-    antes = painel.cuidado
-    unless ja_vende?(antes, pedido[:sells_text])
-      acao = antes&.selling_since ? 'sale_change' : 'sale_start'
-      ligar = proc { painel.salvar!(**cuidado, user: @account_user.user) } if cuidado
-      ainda = ->(agora) { meu.vale?(pedido[:id]) && COMENTARIOS::Venda::Comecar.impressao(agora) == pedido[:antes] }
-      COMENTARIOS::Venda::Comecar.new(painel: painel, account_user: @account_user)
-                                 .call(sells_text: pedido[:sells_text], mostrado: pedido[:entry], ainda: ainda, &ligar)
+    unless ja_vende?(painel.cuidado, pedido[:sells_text])
+      acao = painel.cuidado&.selling_since ? 'sale_change' : 'sale_start'
+      vender(painel, meu, pedido, cuidado)
       auditar(alvo, pedido[:auditoria], acao)
     end
     meu.encerrar!(pedido[:id])
+  end
+
+  def vender(painel, meu, pedido, cuidado)
+    ligar = proc { painel.salvar!(**cuidado, user: @account_user.user) } if cuidado
+    ainda = ->(agora) { meu.vale?(pedido[:id]) && COMENTARIOS::Venda::Comecar.impressao(agora) == pedido[:antes] }
+    COMENTARIOS::Venda::Comecar.new(painel: painel, account_user: @account_user)
+                               .call(sells_text: pedido[:sells_text], mostrado: pedido[:entry], ainda: ainda, &ligar)
   end
 
   def ja_vende?(cuidado, texto)

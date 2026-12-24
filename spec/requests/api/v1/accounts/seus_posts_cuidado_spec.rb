@@ -739,6 +739,21 @@ RSpec.describe 'Seus posts: IA cuida dos comentários do post', type: :request d
       before { Crm::MetaAdsCommentCare.delete_all }
 
       def depois = da_venda.merge(corpo).merge(later: true)
+      def tentar = perform_enqueued_jobs(only: venda::ComecarJob)
+
+      def pedido_na_tela(quem: admin)
+        pedir(:get, quem: quem)
+        response.parsed_body['sale']['request']
+      end
+
+      def faixa
+        get "/api/v1/accounts/#{account.id}/vendas_no_direct", headers: admin.create_new_auth_token, as: :json
+        response.parsed_body['not_started']
+      end
+
+      def meta_fora
+        allow(SeusPosts::Leitura).to receive(:new).and_return(instance_double(SeusPosts::Leitura, post: { status: 'unavailable' }))
+      end
 
       it 'o servidor tenta sozinho: liga o cuidado e começa a vender, sem ler a Meta no pedido', :aggregate_failures do
         allow(SeusPosts::Leitura).to receive(:new).and_call_original
@@ -771,7 +786,6 @@ RSpec.describe 'Seus posts: IA cuida dos comentários do post', type: :request d
 
         def care = Crm::MetaAdsCommentCare.sole
         def mais_tarde(texto) = pedir(:put, **depois, sells_text: texto)
-        def tentar = perform_enqueued_jobs(only: venda::ComecarJob)
 
         it 'o texto novo é guardado mesmo com o post já vendendo, e a data de começo fica', :aggregate_failures do
           desde = care.selling_since
@@ -801,7 +815,67 @@ RSpec.describe 'Seus posts: IA cuida dos comentários do post', type: :request d
           tentar
 
           expect(care.sells_text).to eq('Curso por R$ 150')
+          expect(pedido_na_tela).to eq('status' => 'failed', 'error' => 'care_changed', 'sells_text' => 'Curso por R$ 80')
         end
+
+        it 'parar de vender ou tocar de novo no meio encerra a tentativa', :aggregate_failures do
+          mais_tarde('Curso por R$ 80')
+          pedir(:delete)
+          tentar
+          expect(care).to have_attributes(sells_text: 'Curso por R$ 97', selling_since: nil)
+          expect(pedido_na_tela).to be_nil
+
+          mais_tarde('Curso por R$ 80')
+          pedir(:put, **da_venda, sells_text: 'Curso por R$ 60')
+          tentar
+          expect(care.sells_text).to eq('Curso por R$ 60')
+          expect(pedido_na_tela).to be_nil
+        end
+      end
+
+      it 'dois toques: vale o último texto, com uma atendente e um cuidado só', :aggregate_failures do
+        pedir(:put, **depois)
+        pedir(:put, **depois, sells_text: 'Curso e livro por R$ 97')
+        expect(pedido_na_tela).to eq('status' => 'trying', 'sells_text' => 'Curso e livro por R$ 97')
+        tentar
+
+        expect(Crm::MetaAdsCommentCare.sole.sells_text).to eq('Curso e livro por R$ 97')
+        expect(Autonomia::Agents::Agent.where(account: account).count).to eq(1)
+        expect(pedido_na_tela).to be_nil
+        expect(faixa).to eq([])
+      end
+
+      it 'tem fim: esgotou, a tela e a faixa dizem que não começou, com o texto dela guardado', :aggregate_failures do
+        pedir(:put, **depois)
+        meta_fora
+        7.times { tentar }
+        expect(venda::Pedido.que_nao_deram(account)).to eq([])
+        tentar
+        expect(venda::ComecarJob).not_to have_been_enqueued
+
+        allow(SeusPosts::Leitura).to receive(:new).and_call_original
+        expect(faixa).to eq([{ 'kind' => 'post', 'target_id' => post_id, 'perfil' => perfil, 'error' => 'try_again' }])
+        expect(pedido_na_tela).to eq('status' => 'failed', 'error' => 'try_again', 'sells_text' => 'Curso por R$ 97')
+      end
+
+      it 'desistir num post que ainda não tem cuidado também para a tentativa', :aggregate_failures do
+        pedir(:put, **depois)
+        pedir(:delete)
+        expect(response).to have_http_status(:ok)
+        tentar
+
+        expect(Crm::MetaAdsCommentCare.count).to eq(0)
+        expect(pedido_na_tela).to be_nil
+      end
+
+      it 'quem só vê o post não lê o pedido' do
+        so_ve = create(:user, account: account, role: :agent)
+        create(:inbox_member, inbox: canal.inbox, user: so_ve)
+        so_posts = CustomRole.create!(account: account, name: 'Só vê posts', permissions: %w[posts_view])
+        AccountUser.find_by(account: account, user: so_ve).update!(custom_role: so_posts)
+        pedir(:put, **depois)
+
+        expect(pedido_na_tela(quem: so_ve)).to be_nil
       end
 
       it 'quem perdeu a chave depois do pedido não muda nada' do

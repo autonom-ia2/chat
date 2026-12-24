@@ -57,17 +57,21 @@ class Api::V1::Accounts::VendasNoDirectController < Api::V1::Accounts::BaseContr
     pedidos = VENDA::Pedido.que_nao_deram(Current.account)
     return [] if pedidos.empty?
 
-    muda = { 'post' => Pundit.policy!(pundit_user, :seus_posts).manage?, 'ad' => Pundit.policy!(pundit_user, ::Crm::MetaAdsConnection).update? }
-    alcanca = Autonomia::Agents::CaixaAlcancavel.new(account_user: Current.account_user)
-    caixas = alcanca.filtrar(Current.account.inboxes.where(id: pedidos.pluck('inbox_id').compact)).ids
-    ve = ->(pedido) { muda[pedido['kind']] && (pedido['kind'] == 'ad' || caixas.include?(pedido['inbox_id'])) }
-    pedidos.select(&ve).map { |pedido| pedido.slice('kind', 'target_id', 'perfil', 'error') }
+    caixas = alcancaveis(pedidos.pluck('inbox_id').compact).ids
+    dela = pedidos.select { |pedido| pedido['kind'] == 'ad' ? muda_anuncio? : muda_post? && caixas.include?(pedido['inbox_id']) }
+    dela.map { |pedido| pedido.slice('kind', 'target_id', 'perfil', 'error') }
+  end
+
+  def muda_post? = Pundit.policy!(pundit_user, :seus_posts).manage?
+  def muda_anuncio? = Pundit.policy!(pundit_user, ::Crm::MetaAdsConnection).update?
+
+  def alcancaveis(ids)
+    Autonomia::Agents::CaixaAlcancavel.new(account_user: Current.account_user).filtrar(Current.account.inboxes.where(id: ids))
   end
 
   def paradas
     vendem = Crm::MetaAdsCommentCare.vendendo.where(account_id: Current.account.id).select(:inbox_id)
-    alcanca = Autonomia::Agents::CaixaAlcancavel.new(account_user: Current.account_user)
-    alcanca.filtrar(Current.account.inboxes.where(id: vendem)).order(:id).select { |inbox| VENDA::Ativa.direct_parado?(inbox) }.map do |inbox|
+    alcancaveis(vendem).order(:id).select { |inbox| VENDA::Ativa.direct_parado?(inbox) }.map do |inbox|
       parada(inbox)
     end
   end

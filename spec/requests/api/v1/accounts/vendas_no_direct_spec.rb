@@ -39,7 +39,7 @@ RSpec.describe 'Vendas no Direct', type: :request do
 
   it 'quem não vê a conversa não a lê nem marca, e a pessoa de outra conta não existe', :aggregate_failures do
     pedir(:get, quem: membro)
-    expect(response.parsed_body).to eq('waiting' => [], 'stopped' => [])
+    expect(response.parsed_body).to eq('waiting' => [], 'stopped' => [], 'not_started' => [])
 
     pedir(:put, "#{sale.id}/chamada", quem: membro, called: true)
     expect(response).to have_http_status(:unauthorized)
@@ -64,6 +64,28 @@ RSpec.describe 'Vendas no Direct', type: :request do
 
     pedir(:post, 'volta', inbox_id: inbox.id, entry: { action: 'cria', name: 'Clara' })
     expect(response.parsed_body['attendant']).to include('name' => 'Ana')
+  end
+
+  it 'o que não começou a vender aparece para quem pode mudar aquele cuidado', :aggregate_failures do
+    do_post = { 'kind' => 'post', 'perfil' => "instagram-#{inbox.channel_id}", 'post_id' => '99' }
+    [[do_post, inbox.id], [{ 'kind' => 'ad', 'ad_id' => '6100' }, nil]].each do |alvo, inbox_id|
+      pedido = Crm::MetaAds::ComentariosIa::Venda::Pedido.new(account, alvo)
+      pedido.nao_deu!(pedido.abrir!(texto: 'Curso', inbox_id: inbox_id), 'outside_bot')
+    end
+    create(:inbox_member, inbox: inbox, user: membro)
+
+    pedir(:get)
+    expect(response.parsed_body['not_started']).to contain_exactly(
+      { 'kind' => 'post', 'target_id' => '99', 'perfil' => do_post['perfil'], 'error' => 'outside_bot' },
+      { 'kind' => 'ad', 'target_id' => '6100', 'perfil' => nil, 'error' => 'outside_bot' }
+    )
+    pedir(:get, quem: membro)
+    expect(response.parsed_body['not_started']).to eq([])
+
+    cuida = CustomRole.create!(account: account, name: 'Cuida dos posts', permissions: %w[posts_manage])
+    AccountUser.find_by(account: account, user: membro).update!(custom_role: cuida)
+    pedir(:get, quem: membro)
+    expect(response.parsed_body['not_started'].pluck('kind')).to eq(['post'])
   end
 
   it 'com a chave desligada, nada disso existe', :aggregate_failures do
