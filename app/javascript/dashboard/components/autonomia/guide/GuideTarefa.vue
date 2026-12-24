@@ -410,7 +410,7 @@ onBeforeUnmount(() => {
       >
         <Button
           :label="
-            aConferir
+            aConferir && processados < tarefa.total
               ? $t('AUTONOMIA_GUIDE.TASK.RESUME_OTHERS')
               : $t('AUTONOMIA_GUIDE.TASK.RESUME')
           "

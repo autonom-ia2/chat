@@ -274,7 +274,7 @@ describe('GuideTarefa', () => {
         inicial: tarefa({
           status,
           feitos: 9,
-          total: 10,
+          total: 40,
           falhas: 1,
           nao_feitos: [
             {
