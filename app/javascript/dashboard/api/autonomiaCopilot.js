@@ -2,7 +2,7 @@
 import ApiClient from './ApiClient';
 import { pollAiRequest } from '../helper/aiRequestPolling';
 
-const TEMPO_DA_RESPOSTA_MS = 22 * 60 * 1000;
+const TEMPO_DA_RESPOSTA_MS = 24 * 60 * 1000;
 
 // Agent-facing copilot for a live conversation (gated server-side by the kanban key).
 class AutonomiaCopilotAPI extends ApiClient {

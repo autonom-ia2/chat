@@ -9,15 +9,15 @@ RSpec.describe Autonomia::Agents::Copilot do
     described_class.tempo_maximo(agente)
   end
 
-  it 'o agente comum: o relógio das ferramentas e duas idas, cada uma com as novas tentativas; cabe no pedido' do
-    # 180 + 2 × (3 × 180 + 1 + 2)
-    expect(com_rodadas(max_rodadas: 1, max_segundos: nil)).to eq(1266)
-    expect(described_class.tempo_maximo(nil)).to eq(1266)
+  it 'o agente comum: o relógio, duas idas com as novas tentativas e a última ferramenta; cabe no pedido' do
+    # 180 + 2 × (3 × 180 + 1 + 2) + 130
+    expect(com_rodadas(max_rodadas: 1, max_segundos: nil)).to eq(1396)
+    expect(described_class.tempo_maximo(nil)).to eq(1396)
     expect(described_class.tempo_maximo(nil)).to be < Crm::Ai::InteractiveRequest::TTL
   end
 
   it 'o agente com ajudante: o prazo da resposta dele no lugar do relógio de sempre' do
     prazo = Autonomia::Agents::Ajudantes::PRAZO_DA_RESPOSTA
-    expect(com_rodadas(max_segundos: prazo)).to eq(1266 - 180 + prazo)
+    expect(com_rodadas(max_segundos: prazo)).to eq(1396 - 180 + prazo)
   end
 end
