@@ -95,7 +95,8 @@ export function useRespostaDoGuia({
 
   // As perguntas que viraram comuns enquanto outra esperava resposta (a pessoa
   // escreveu bem quando o Guia terminava): a tela as busca depois, na ordem.
-  // -> [{ id, pergunta, registroId }]
+  // -> [{ id, pergunta, repetida }], com a mensagem que a pessoa repetiu quando o
+  // desfecho dela já estava na conversa.
   const filaDepois = [];
   // A mensagem repetida pode trazer um pedido cujo desfecho já está na conversa. Se
   // ele falhou, a falha desce agora, com o Guia parado: a resposta em curso não cai
@@ -105,7 +106,7 @@ export function useRespostaDoGuia({
     const jaVeio =
       proxima && messages.some(item => item.pedidoId === proxima.id);
     if (!jaVeio) return proxima;
-    store.levarFalhaAoFim(proxima.registroId, proxima.id);
+    if (proxima.repetida) store.levarFalhaAoFim(proxima.repetida, proxima.id);
     return proximaDaFila();
   };
   // As mensagens de uma conversa que esperam anexo subir, ou a vez delas
@@ -458,6 +459,7 @@ export function useRespostaDoGuia({
         registroId,
         pedido.junto_de || pedido.id
       );
+      const repetida = respondida ? registroId : null;
       if (pedido.junto_de) {
         store.marcarJunto(registroId, pedido.id);
         // Entrou noutro pedido: o que estava em curso quando ela escreveu acabou. Se
@@ -467,7 +469,7 @@ export function useRespostaDoGuia({
         }
         // A repetida entrou noutra pergunta, que esta tela pode não ter acompanhado.
         if (pedido.repetida && !desmontado) {
-          filaDepois.push({ id: pedido.junto_de, pergunta: texto, registroId });
+          filaDepois.push({ id: pedido.junto_de, pergunta: texto, repetida });
           if (!ocupado.value) seguirFila(conta);
         }
       } else {
@@ -479,7 +481,7 @@ export function useRespostaDoGuia({
             deixarParaOPainel(pedido.id, conta, { registroId, texto });
           return;
         }
-        filaDepois.push({ id: pedido.id, pergunta: texto, registroId });
+        filaDepois.push({ id: pedido.id, pergunta: texto, repetida });
         if (!ocupado.value) seguirFila(conta);
       }
     });

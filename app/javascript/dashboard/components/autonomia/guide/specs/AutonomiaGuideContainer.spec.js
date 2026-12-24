@@ -1714,6 +1714,39 @@ describe('AutonomiaGuideContainer — voz e anexos', () => {
       expect(composer().props('arquivos')).toHaveLength(1);
     });
 
+    it('a repetida entrou no pedido em curso, e ele falhou: a resposta dela fica com ela', async () => {
+      AutonomiaGuideAPI.chat.mockResolvedValueOnce({
+        data: { id: 'em-curso', status: 'pending' },
+      });
+      await perguntar(wrapper, 'monta a mensagem');
+      AutonomiaGuideAPI.chat.mockRejectedValueOnce(new Error('rede'));
+      await mandar('e mais uma');
+      const id = AutonomiaGuideAPI.chat.mock.calls.at(-1)[0].pedidoId;
+      AutonomiaGuideAPI.chat.mockResolvedValueOnce({
+        data: { id, status: 'pending', junto_de: 'em-curso', repetida: true },
+      });
+      await wrapper.find('[data-nao-enviada] button').trigger('click');
+      await flushPromises();
+      AutonomiaGuideAPI.resposta
+        .mockResolvedValueOnce({
+          data: { status: 'failed', seguinte: id, tardias: [id] },
+        })
+        .mockResolvedValue({
+          data: { status: 'done', available: true, text: 'Fiz mais uma.' },
+        });
+      await esperarUmaBusca();
+      await flushPromises();
+      await esperarUmaBusca();
+      await flushPromises();
+
+      expect(guia().messages.map(item => item.message.content)).toEqual([
+        'monta a mensagem',
+        'AUTONOMIA_GUIDE.ERROR',
+        'e mais uma',
+        'Fiz mais uma.',
+      ]);
+    });
+
     // A mensagem do meio chegou ao servidor, mas a tela não soube: ela aparece como
     // não enviada e vira a pergunta seguinte. -> o id com que saiu.
     describe('a mensagem que chegou sem a tela saber, e o pedido dela falhou', () => {
