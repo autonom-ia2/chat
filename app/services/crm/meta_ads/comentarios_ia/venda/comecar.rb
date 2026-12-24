@@ -42,10 +42,17 @@ class Crm::MetaAds::ComentariosIa::Venda::Comecar
     raise Error, 'not_on'
   end
 
-  def self.parar!(painel)
-    raise Error, 'not_on' if painel.cuidado.nil?
+  # Espera quem está começando nesta caixa e lê o cuidado de novo: o que nasceu enquanto ela parava também para. desistindo: o servidor ainda
+  # tentava num post sem cuidado, e tirar o pedido já parou.
+  def self.parar!(painel, desistindo: false)
+    inbox = painel.caixa_do_direct
+    ActiveRecord::Base.transaction do
+      VENDA::Atendente.travar_a_caixa!(inbox) if inbox
+      cuidado = painel.travar_o_cuidado!
+      raise Error, 'not_on' unless cuidado || desistindo
 
-    painel.cuidado.with_lock { painel.cuidado.update!(selling_since: nil) }
+      cuidado&.update!(selling_since: nil)
+    end
   end
 
   private

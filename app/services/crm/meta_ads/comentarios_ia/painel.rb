@@ -210,9 +210,9 @@ class Crm::MetaAds::ComentariosIa::Painel # rubocop:disable Metrics/ClassLength 
   end
 
   # #4010: a caixa do Instagram deste post ou anúncio, onde a venda acontece; nil sem ela. O cuidado de um anúncio só guarda a caixa
-  # quando vende.
+  # quando vende, e é ela que vale para o anúncio que a Meta não mostra mais (sem fonte).
   def caixa_do_direct
-    id = @fonte.redes.dig('instagram', :inbox_id)
+    id = @fonte ? @fonte.redes.dig('instagram', :inbox_id) : cuidado&.inbox_id
     id && Inbox.find_by(id: id, account_id: @account.id)
   end
 

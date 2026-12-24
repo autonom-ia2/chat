@@ -2,7 +2,7 @@
 # aconteceu fica no Pedido: começou, ou não deu e por quê. O post e quem pode mudar são conferidos a cada tentativa, como nas rotas
 # (SeusPostsCuidadoController e Crm::MetaAdsCuidadoController).
 #
-# Para quando ela pára de vender, muda o texto ou toca de novo (o Pedido deixa de ser este), quando já vende o que ela pediu, quando alguém
+# Para quando ela pára de vender, muda o texto ou toca de novo (o Pedido deixa de ser este), quando já vende como ela pediu, quando alguém
 # mexeu no cuidado depois do pedido e quando o motivo não passa sozinho (Painel::Error).
 class Crm::MetaAds::ComentariosIa::Venda::ComecarJob < ApplicationJob
   # A Meta não respondeu: ainda não se sabe se o post é deste perfil.
@@ -51,7 +51,7 @@ class Crm::MetaAds::ComentariosIa::Venda::ComecarJob < ApplicationJob
     return unless meu.vale?(pedido[:id])
 
     painel = alvo['kind'] == 'post' ? do_post(alvo) : do_anuncio(alvo)
-    unless ja_vende?(painel.cuidado, pedido[:sells_text])
+    unless ja_feito?(painel.cuidado, pedido, cuidado)
       acao = painel.cuidado&.selling_since ? 'sale_change' : 'sale_start'
       vender(painel, meu, pedido, cuidado)
       auditar(alvo, pedido[:auditoria], acao)
@@ -66,8 +66,11 @@ class Crm::MetaAds::ComentariosIa::Venda::ComecarJob < ApplicationJob
                                .call(sells_text: pedido[:sells_text], mostrado: pedido[:entry], ainda: ainda, &ligar)
   end
 
-  def ja_vende?(cuidado, texto)
-    cuidado.present? && cuidado.status == 'on' && cuidado.selling_since.present? && cuidado.sells_text == texto.strip
+  # Já vende este texto. Com campos do cuidado no pedido, só depois de alguém gravar: a tentativa anterior, ou uma mudança mais nova que ele.
+  def ja_feito?(atual, pedido, cuidado)
+    return false unless atual&.status == 'on' && atual.selling_since && atual.sells_text == pedido[:sells_text].strip
+
+    cuidado.nil? || COMENTARIOS::Venda::Comecar.impressao(atual) != pedido[:antes]
   end
 
   def contexto

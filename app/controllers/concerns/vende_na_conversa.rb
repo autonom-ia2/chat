@@ -39,8 +39,7 @@ module VendeNaConversa
   end
 
   def parar_de_vender
-    # Um post novo, em que o servidor ainda tentava, não tem cuidado: desistir já parou.
-    VENDA::Comecar.parar!(painel) unless @havia_pedido && painel.cuidado.nil?
+    VENDA::Comecar.parar!(painel, desistindo: @havia_pedido)
     audit_care!('sale_stop')
     render_o_painel
   end

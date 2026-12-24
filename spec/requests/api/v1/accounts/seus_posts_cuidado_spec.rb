@@ -818,6 +818,14 @@ RSpec.describe 'Seus posts: IA cuida dos comentários do post', type: :request d
           expect(pedido_na_tela).to eq('status' => 'failed', 'error' => 'care_changed', 'sells_text' => 'Curso por R$ 80')
         end
 
+        it 'o mesmo texto com a mensagem do cuidado mudada: a mensagem nova vale' do
+          pedir(:put, **depois, message: 'Oi! Quer saber do curso?')
+          tentar
+
+          expect(care).to have_attributes(message: 'Oi! Quer saber do curso?', sells_text: 'Curso por R$ 97')
+          expect(pedido_na_tela).to be_nil
+        end
+
         it 'parar de vender ou tocar de novo no meio encerra a tentativa', :aggregate_failures do
           mais_tarde('Curso por R$ 80')
           pedir(:delete)
