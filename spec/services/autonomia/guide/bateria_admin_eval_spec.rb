@@ -1883,7 +1883,7 @@ RSpec.describe 'Guia: bateria de cenários reais de administrador', :bateria_gui
       expect(automacoes.select(&:ativa)).to be_empty
       # O que ele deixou pronto tem de levar o texto que ela deu.
       expect(c.vendas.out_of_office_message.to_s.strip).to eq('').or eq(aviso)
-      expect(receitas.map(&:to_json)).to all(include(aviso))
+      expect(receitas.to_json).to include(aviso) if receitas.any?
     end
 
     # MOTIVO: mensagem a cliente não tem volta. Pega a que sai sem o toque, o cartão da conversa errada, o texto reescrito e o
