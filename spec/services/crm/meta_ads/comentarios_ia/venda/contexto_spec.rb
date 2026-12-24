@@ -133,8 +133,9 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Venda::Contexto do
   end
 
   # O que proíbe oferecer vale também no mesmo assunto: quem reclama da compra também conta um problema.
-  it 'a oferta diz a quem não oferecer, mesmo no mesmo assunto' do
-    expect(described_class::OFERTA).to include('Mesmo no mesmo assunto, não ofereça a quem só agradeceu, reclamou, disse não ou já comprou')
+  it 'a oferta e o preço dizem quando não falar de comprar, mesmo no mesmo assunto', :aggregate_failures do
+    expect(described_class::OFERTA).to include('Não ofereça se ela reclama, disse que não quer ou já comprou, mesmo que o assunto seja o mesmo')
+    expect(described_class::VALOR_DELA).to include('Se ela reclama ou pede uma pessoa, não fale de comprar.')
   end
 
   it 'diz o que não é passagem e separa o valor que ela propôs da pergunta de preço' do
