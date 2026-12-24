@@ -106,7 +106,9 @@ export function useRespostaDoGuia({
       ({ id }) => !messages.some(item => item.pedidoId === id)
     );
     if (indice >= 0) return filaDepois.splice(indice, 1)[0];
-    const ultima = messages.findLast(m => m.message_type === 'assistant');
+    const ultima = messages.findLast(
+      m => m.message_type === 'assistant' && !m.aviso
+    );
     if (ultima?.retomar) return null;
     filaDepois.splice(0).forEach(({ id, repetida }) => {
       if (repetida) store.levarFalhaAoFim(repetida, id);

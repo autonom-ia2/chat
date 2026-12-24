@@ -1924,11 +1924,13 @@ describe('AutonomiaGuideContainer — voz e anexos', () => {
           });
         await perguntar(wrapper, 'quantos funis?');
         await falhar();
+        // O aviso que chega depois não conta: o botão continua na resposta perdida.
+        guia().addAssistantMessage({ content: 'Aviso.', aviso: { id: 1 } });
         AutonomiaGuideAPI.chat.mockResolvedValueOnce({
           data: { id, status: 'pending', repetida: true },
         });
         await tocarEmTentarDeNovo();
-        expect(guia().messages.at(-1).retomar).toMatchObject({
+        expect(guia().messages.at(-2).retomar).toMatchObject({
           pergunta: 'quantos funis?',
         });
 
@@ -1940,6 +1942,7 @@ describe('AutonomiaGuideContainer — voz e anexos', () => {
           'Montei.',
           'quantos funis?',
           'AUTONOMIA_GUIDE.ERROR',
+          'Aviso.',
           'São 3.',
           'e mais uma',
           'AUTONOMIA_GUIDE.ERROR',
