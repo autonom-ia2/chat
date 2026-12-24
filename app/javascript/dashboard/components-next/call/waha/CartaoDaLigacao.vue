@@ -171,6 +171,9 @@ watch(
   { immediate: true }
 );
 watch(escolhendo, aberta => emit('lista', aberta));
+const mudoComLista = computed(
+  () => emLigacao.value && props.silenciado && escolhendo.value
+);
 // A lista fecha quando o cartão não está mais em ligação nem em espera, ou some: a atualização dos colegas para.
 watch(podeEscolher, pode => {
   if (!pode) escolhendo.value = false;
@@ -717,6 +720,11 @@ const BOTAO = 'flex-1 !h-11';
 const DEITADO_SEM = '[@media(max-height:31rem)]:sr-only';
 const CHAMANDO_SEM_EXPLICACAO =
   '[@media(max-height:38rem)]:group-data-[duas]/ligacao:sr-only';
+// Com a lista de colegas aberta, o aviso do microfone cabe na linha do telefone, sem aumentar o cartão.
+const COM_LISTA = {
+  sai: '[@media(max-height:52rem)]:group-data-[duas]/ligacao:sr-only',
+  entra: 'hidden [@media(max-height:52rem)]:group-data-[duas]/ligacao:flex',
+};
 const ESPERA_SEM_AVISO = `${DEITADO_SEM} [@media(max-height:45rem)]:group-data-[duas]/ligacao:sr-only`;
 </script>
 
@@ -822,8 +830,18 @@ const ESPERA_SEM_AVISO = `${DEITADO_SEM} [@media(max-height:45rem)]:group-data-[
         <p
           v-if="contato.telefone"
           class="mb-0 text-sm text-n-call-widget-sub-text truncate"
+          :class="mudoComLista && COM_LISTA.sai"
         >
           {{ contato.telefone }}
+        </p>
+        <p
+          v-if="mudoComLista"
+          class="mb-0 items-center gap-1.5 text-sm text-n-amber-11"
+          :class="COM_LISTA.entra"
+          aria-hidden="true"
+        >
+          <Icon icon="i-ph-microphone-slash-bold" class="size-4 shrink-0" />
+          <span class="truncate">{{ tx('MICROFONE_DESLIGADO') }}</span>
         </p>
       </div>
       <span
@@ -933,6 +951,7 @@ const ESPERA_SEM_AVISO = `${DEITADO_SEM} [@media(max-height:45rem)]:group-data-[
     <p
       v-if="emLigacao && silenciado"
       class="mb-0 flex items-center gap-2 text-sm text-n-amber-11"
+      :class="mudoComLista && COM_LISTA.sai"
       role="status"
     >
       <Icon icon="i-ph-microphone-slash-bold" class="size-4 shrink-0" />
