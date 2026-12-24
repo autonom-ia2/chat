@@ -88,13 +88,14 @@ class Carteira::NumeroDaConversa
 
     private
 
+    # Sem endereço, a ficha não guarda mais nenhum: não há de antes a que voltar.
     def da_troca(atributos, de_antes, agora)
-      { TROCOU_EM => Time.current.to_f, DE_ANTES => (Array(atributos[DE_ANTES]) | Array(de_antes)) - [agora] }
+      { TROCOU_EM => Time.current.to_f, DE_ANTES => agora ? (Array(atributos[DE_ANTES]) | Array(de_antes)) - [agora] : [] }
     end
 
     # Dois números, ou dois códigos: são duas pessoas. Um número e um código que ainda não estava guardado podem ser a mesma.
     def de_outro?(guardados, agora)
-      agora.nil? || guardados.any? { |endereco| endereco != agora && endereco.end_with?(LID) == agora.end_with?(LID) }
+      agora.present? && guardados.any? { |endereco| endereco != agora && endereco.end_with?(LID) == agora.end_with?(LID) }
     end
 
     def oficial?(conversation) = Autonomia::Agents::Operate::RitmoDoCanal.whatsapp_oficial?(conversation)

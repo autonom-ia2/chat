@@ -109,6 +109,19 @@ RSpec.describe Carteira::CorteDoHistorico, :aggregate_failures do
       expect(lidas).to be_empty
     end
 
+    it 'o telefone corrigido, com o mesmo WhatsApp de volta, é uma troca só' do
+      contato.update!(custom_attributes: { 'waha_whatsapp_chat_id' => '5511987654321@c.us', 'waha_whatsapp_lid' => '123@lid' })
+      consultar
+      travel 1.minute
+      contato.reload.update!(custom_attributes: {})
+      travel 1.minute
+      disse('depois de corrigir')
+      travel 1.minute
+      ['5511987654321@c.us', '123@lid'].each { |endereco| Waha::ContactChatId.store!(contato.reload, endereco) }
+
+      expect(lidas).to eq(['depois de corrigir'])
+    end
+
     it 'o mesmo WhatsApp que vai do número para o código dele, e volta, não corta' do
       contato.update!(custom_attributes: { 'waha_whatsapp_chat_id' => '5511987654321@c.us', 'waha_whatsapp_jid' => '5511987654321@c.us',
                                            'waha_whatsapp_lid' => '123@lid' })
