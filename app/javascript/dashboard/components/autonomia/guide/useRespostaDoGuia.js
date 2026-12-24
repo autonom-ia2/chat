@@ -97,21 +97,11 @@ export function useRespostaDoGuia({
   // escreveu bem quando o Guia terminava): a tela as busca depois, na ordem.
   // -> [{ id, pergunta }]
   const filaDepois = [];
-  // Os pedidos cujo desfecho esta tela já mostrou: a mensagem repetida pode trazer
-  // um deles outra vez.
-  const entregues = new Set();
-  // A repetida cujo pedido já tinha falhado quando a pessoa tocou é buscada de novo:
-  // ela precisa ver no que deu. O desfecho que chegou depois do toque já basta.
-  const porNaFila = ({ pedido, texto, jaEntregues }, id) => {
-    if (pedido.repetida && jaEntregues.has(id)) entregues.delete(id);
-    filaDepois.push({ id, pergunta: texto });
-  };
+  // A mensagem repetida pode trazer um pedido cujo desfecho já está na conversa.
   const proximaDaFila = () => {
     const proxima = filaDepois.shift();
     const jaVeio =
-      proxima &&
-      (entregues.has(proxima.id) ||
-        messages.some(item => item.pedidoId === proxima.id));
+      proxima && messages.some(item => item.pedidoId === proxima.id);
     return jaVeio ? proximaDaFila() : proxima;
   };
   // As mensagens de uma conversa que esperam anexo subir, ou a vez delas
@@ -155,7 +145,7 @@ export function useRespostaDoGuia({
   // houve com cada uma (`resolverDoMeio`).
   // Também passa por aqui a que esperou os anexos subirem (`enviarNaVez`).
   // -> [{ registroId, texto, mostra, arquivos, vezes, conta, conversa, trabalhava,
-  //       jaEntregues, pedido, falhou }]
+  //       pedido, falhou }]
   const doMeio = [];
 
   // Quem desmonta o painel não quer mais a resposta.
@@ -255,7 +245,6 @@ export function useRespostaDoGuia({
   // Uma resposta que já chegou: entra na conversa, e a tela que embute o Guia
   // fica sabendo o que ele fez (#859).
   const entregarResposta = (data, pedidoId, pergunta = null) => {
-    entregues.add(pedidoId);
     // A resposta fica antes das mensagens que a pessoa escreveu depois da última
     // rodada do Guia: elas viraram a pergunta seguinte.
     const antesDosPedidos = data.tardias || null;
@@ -277,6 +266,7 @@ export function useRespostaDoGuia({
         repetir,
         execucao,
         revisao,
+        pedidoId,
       });
       contarOQueFez(execucao);
     } else if (data.available && data.text) {
@@ -327,6 +317,7 @@ export function useRespostaDoGuia({
         content: aviso('AUTONOMIA_GUIDE.UNAVAILABLE'),
         execucao,
         revisao,
+        pedidoId,
         repetir,
       });
       contarOQueFez(execucao);
@@ -470,9 +461,9 @@ export function useRespostaDoGuia({
         if (pedido.junto_de !== item.trabalhava && !respondida) {
           store.descerParaDepoisDaResposta(registroId);
         }
-        // A repetida entrou noutra pergunta, que pode ter terminado em falha.
+        // A repetida entrou noutra pergunta, que esta tela pode não ter acompanhado.
         if (pedido.repetida && !respondida && !desmontado) {
-          porNaFila(item, pedido.junto_de);
+          filaDepois.push({ id: pedido.junto_de, pergunta: texto });
           if (!ocupado.value) seguirFila(conta);
         }
       } else {
@@ -484,7 +475,7 @@ export function useRespostaDoGuia({
           deixarParaOPainel(pedido.id, conta, { registroId, texto });
           return;
         }
-        porNaFila(item, pedido.id);
+        filaDepois.push({ id: pedido.id, pergunta: texto });
         if (!ocupado.value) seguirFila(conta);
       }
     });
@@ -760,7 +751,6 @@ export function useRespostaDoGuia({
       idDoEnvio: registro.idDoEnvio,
       arquivos: store.arquivosDaMensagem(registroId).map(item => ({ ...item })),
       trabalhava,
-      jaEntregues: new Set(entregues),
       vezes: store.vezesQueEscreveu(texto),
       conta,
       conversa,

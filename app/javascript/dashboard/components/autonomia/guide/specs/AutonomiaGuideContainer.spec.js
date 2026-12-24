@@ -1714,150 +1714,105 @@ describe('AutonomiaGuideContainer — voz e anexos', () => {
       expect(composer().props('arquivos')).toHaveLength(1);
     });
 
-    it('a repetida cujo pedido falhou: a tela diz no que deu', async () => {
-      await perguntar(wrapper, 'monta a mensagem');
-      AutonomiaGuideAPI.chat.mockRejectedValueOnce(new Error('rede'));
-      await mandar('e mais uma');
-      AutonomiaGuideAPI.resposta
-        .mockResolvedValueOnce({
+    // A mensagem do meio chegou ao servidor, mas a tela não soube: ela aparece como
+    // não enviada e vira a pergunta seguinte. -> o id com que saiu.
+    describe('a mensagem que chegou sem a tela saber, e o pedido dela falhou', () => {
+      const chegarSemATelaSaber = async ({ depois = [] } = {}) => {
+        await perguntar(wrapper, 'monta a mensagem');
+        AutonomiaGuideAPI.chat.mockRejectedValueOnce(new Error('rede'));
+        await mandar('e mais uma');
+        const id = AutonomiaGuideAPI.chat.mock.calls.at(-1)[0].pedidoId;
+        const tardias = [id, ...depois];
+        AutonomiaGuideAPI.resposta
+          .mockResolvedValueOnce({
+            data: {
+              status: 'done',
+              available: true,
+              text: 'Montei.',
+              seguinte: tardias.at(-1),
+              tardias,
+            },
+          })
+          .mockResolvedValue({ data: { status: 'failed' } });
+        await esperarUmaBusca();
+        await flushPromises();
+        return id;
+      };
+      const tocarEmTentarDeNovo = async () => {
+        await wrapper.find('[data-nao-enviada] button').trigger('click');
+        await flushPromises();
+      };
+      const falhar = async () => {
+        await esperarUmaBusca();
+        await flushPromises();
+      };
+      // A falha aparece uma vez, logo depois da mensagem, e o botão manda a mensagem.
+      const esperarAFalhaDela = () => {
+        const { messages } = guia();
+        expect(messages.map(item => item.message.content)).toEqual([
+          'monta a mensagem',
+          'Montei.',
+          'e mais uma',
+          'AUTONOMIA_GUIDE.ERROR',
+        ]);
+        expect(messages.at(-1).repetir).toBe('e mais uma');
+        expect(wrapper.findAll('[data-tentar-de-novo]')).toHaveLength(1);
+        expect(wrapper.find('[data-nao-enviada]').exists()).toBe(false);
+      };
+
+      it('repetida depois da falha', async () => {
+        const id = await chegarSemATelaSaber();
+        await falhar();
+        expect(guia().messages.at(-1).repetir).toBe('e mais uma');
+        AutonomiaGuideAPI.chat.mockResolvedValueOnce({
+          data: { id, status: 'pending', repetida: true },
+        });
+        await tocarEmTentarDeNovo();
+        await falhar();
+        esperarAFalhaDela();
+      });
+
+      it('repetida enquanto o Guia trabalha nela', async () => {
+        const id = await chegarSemATelaSaber();
+        AutonomiaGuideAPI.chat.mockResolvedValueOnce({
+          data: { id, status: 'pending', repetida: true },
+        });
+        await tocarEmTentarDeNovo();
+        await falhar();
+        await falhar();
+        esperarAFalhaDela();
+      });
+
+      it('a falha chega enquanto a repetida viaja', async () => {
+        const id = await chegarSemATelaSaber();
+        let chegar;
+        AutonomiaGuideAPI.chat.mockReturnValueOnce(
+          new Promise(resolve => {
+            chegar = resolve;
+          })
+        );
+        await tocarEmTentarDeNovo();
+        await falhar();
+        chegar({ data: { id, status: 'pending', repetida: true } });
+        await flushPromises();
+        await falhar();
+        esperarAFalhaDela();
+      });
+
+      it('ela entrou noutra pergunta, que falhou', async () => {
+        const id = await chegarSemATelaSaber({ depois: ['a-ultima'] });
+        await falhar();
+        AutonomiaGuideAPI.chat.mockResolvedValueOnce({
           data: {
-            status: 'done',
-            available: true,
-            text: 'Montei.',
-            seguinte: 'a-do-meio',
-            tardias: ['a-do-meio'],
+            id,
+            status: 'pending',
+            junto_de: 'a-ultima',
+            repetida: true,
           },
-        })
-        .mockResolvedValue({ data: { status: 'failed' } });
-      await esperarUmaBusca();
-      await flushPromises();
-      await esperarUmaBusca();
-      await flushPromises();
-      AutonomiaGuideAPI.chat.mockResolvedValueOnce({
-        data: { id: 'a-do-meio', status: 'pending', repetida: true },
-      });
-      await wrapper.find('[data-nao-enviada] button').trigger('click');
-      await flushPromises();
-      await esperarUmaBusca();
-      await flushPromises();
-
-      expect(guia().messages.at(-2).message.content).toBe('e mais uma');
-      expect(guia().messages.at(-1)).toMatchObject({
-        message: { content: 'AUTONOMIA_GUIDE.ERROR' },
-        repetir: 'e mais uma',
-      });
-    });
-
-    it('a repetida enquanto o Guia trabalha nela: a falha aparece uma vez', async () => {
-      await perguntar(wrapper, 'monta a mensagem');
-      AutonomiaGuideAPI.chat.mockRejectedValueOnce(new Error('rede'));
-      await mandar('e mais uma');
-      AutonomiaGuideAPI.resposta.mockResolvedValueOnce({
-        data: {
-          status: 'done',
-          available: true,
-          text: 'Montei.',
-          seguinte: 'a-do-meio',
-          tardias: ['a-do-meio'],
-        },
-      });
-      await esperarUmaBusca();
-      await flushPromises();
-      AutonomiaGuideAPI.chat.mockResolvedValueOnce({
-        data: { id: 'a-do-meio', status: 'pending', repetida: true },
-      });
-      await wrapper.find('[data-nao-enviada] button').trigger('click');
-      await flushPromises();
-      AutonomiaGuideAPI.resposta.mockResolvedValue({
-        data: { status: 'failed' },
-      });
-      await esperarUmaBusca();
-      await flushPromises();
-      await esperarUmaBusca();
-      await flushPromises();
-
-      const falhas = guia().messages.filter(
-        item => item.message.content === 'AUTONOMIA_GUIDE.ERROR'
-      );
-      expect(AutonomiaGuideAPI.chat).toHaveBeenCalledTimes(3);
-      expect(falhas).toHaveLength(1);
-      expect(wrapper.findAll('[data-tentar-de-novo]')).toHaveLength(1);
-    });
-
-    it('a falha que chega enquanto a repetida viaja aparece uma vez', async () => {
-      await perguntar(wrapper, 'monta a mensagem');
-      AutonomiaGuideAPI.chat.mockRejectedValueOnce(new Error('rede'));
-      await mandar('e mais uma');
-      AutonomiaGuideAPI.resposta
-        .mockResolvedValueOnce({
-          data: {
-            status: 'done',
-            available: true,
-            text: 'Montei.',
-            seguinte: 'a-do-meio',
-            tardias: ['a-do-meio'],
-          },
-        })
-        .mockResolvedValue({ data: { status: 'failed' } });
-      await esperarUmaBusca();
-      await flushPromises();
-      let chegar;
-      AutonomiaGuideAPI.chat.mockReturnValueOnce(
-        new Promise(resolve => {
-          chegar = resolve;
-        })
-      );
-      await wrapper.find('[data-nao-enviada] button').trigger('click');
-      await flushPromises();
-      await esperarUmaBusca();
-      await flushPromises();
-      chegar({ data: { id: 'a-do-meio', status: 'pending', repetida: true } });
-      await flushPromises();
-      await esperarUmaBusca();
-      await flushPromises();
-
-      const falhas = guia().messages.filter(
-        item => item.message.content === 'AUTONOMIA_GUIDE.ERROR'
-      );
-      expect(falhas).toHaveLength(1);
-    });
-
-    it('a repetida que entrou noutra pergunta, e ela falhou: a tela diz no que deu', async () => {
-      await perguntar(wrapper, 'monta a mensagem');
-      AutonomiaGuideAPI.chat.mockRejectedValueOnce(new Error('rede'));
-      await mandar('e mais uma');
-      AutonomiaGuideAPI.resposta
-        .mockResolvedValueOnce({
-          data: {
-            status: 'done',
-            available: true,
-            text: 'Montei.',
-            seguinte: 'a-ultima',
-            tardias: ['a-do-meio', 'a-ultima'],
-          },
-        })
-        .mockResolvedValue({ data: { status: 'failed' } });
-      await esperarUmaBusca();
-      await flushPromises();
-      await esperarUmaBusca();
-      await flushPromises();
-      AutonomiaGuideAPI.chat.mockResolvedValueOnce({
-        data: {
-          id: 'a-do-meio',
-          status: 'pending',
-          junto_de: 'a-ultima',
-          repetida: true,
-        },
-      });
-      await wrapper.find('[data-nao-enviada] button').trigger('click');
-      await flushPromises();
-      await esperarUmaBusca();
-      await flushPromises();
-
-      expect(guia().messages.at(-2).message.content).toBe('e mais uma');
-      expect(guia().messages.at(-1)).toMatchObject({
-        message: { content: 'AUTONOMIA_GUIDE.ERROR' },
-        repetir: 'e mais uma',
+        });
+        await tocarEmTentarDeNovo();
+        await falhar();
+        esperarAFalhaDela();
       });
     });
 
