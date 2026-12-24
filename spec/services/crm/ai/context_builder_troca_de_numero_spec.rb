@@ -113,6 +113,20 @@ RSpec.describe Crm::Ai::ContextBuilder, :aggregate_failures do
                                      metadata: { 'source' => origem, 'touch' => 1, 'message_body' => '...' }.merge(dados.stringify_keys))
     end
 
+    # O que o pré-voo grava, e o que o envio aproveita dele.
+    def gravar_composicao!(retorno)
+      marca = { 'estado' => 'pronto', 'at' => Time.current.iso8601(6), 'due_at' => Crm::FollowUps::Preflight.horario(retorno),
+                'composicao' => { 'message_body' => 'oi' }, 'candidatos' => [] }
+      retorno.update!(metadata: retorno.metadata.merge('preflight' => marca))
+    end
+
+    def composicao_reusada(retorno)
+      runner = Crm::FollowUps::CallbackRunner.new(follow_up: retorno)
+      runner.instance_variable_set(:@send_mode, :choose_template)
+      runner.instance_variable_set(:@candidates, [])
+      runner.send(:composicao_gravada)
+    end
+
     def compor_as_duas!
       Crm::FollowUps::AutoFollowupRunner.new(follow_up: follow_up('ai_followup')).send(:compose)
       Crm::FollowUps::CallbackRunner.new(follow_up: follow_up('ai_callback')).send(:compose)
@@ -130,13 +144,16 @@ RSpec.describe Crm::Ai::ContextBuilder, :aggregate_failures do
     end
 
     it 'a retomada automática e o retorno combinado, e sem nada depois da troca não há frase para citar' do
+      disse('quero saber do meu seguro')
       consultou!
       trocou_de_numero!
       compor_as_duas!
 
       expect(contextos.size).to eq(2)
       expect(contextos.map { |contexto| [contexto[:summary], contexto[:recent_messages]] }).to all(eq(['', []]))
-      expect(Crm::Ai::QuoteVerifier.new(quote: 'de antes', messages: [])).not_to be_verified
+      frase = { quote: 'quero saber do meu seguro' }
+      expect(Crm::Ai::QuoteVerifier.new(**frase, messages: lido[:recent_messages])).not_to be_verified
+      expect(Crm::Ai::QuoteVerifier.new(**frase, messages: lido(para: nil)[:recent_messages])).to be_verified
     end
 
     it 'a sugestão para a equipe, no modo lembrete, lê tudo' do
@@ -184,11 +201,14 @@ RSpec.describe Crm::Ai::ContextBuilder, :aggregate_failures do
 
     it 'a composição que o pré-voo gravou antes da troca não é reusada; a de depois é' do
       consultou!
-      trocou_de_numero!
-      runner = Crm::FollowUps::CallbackRunner.new(follow_up: follow_up('ai_callback'))
+      retorno = follow_up('ai_callback')
+      gravar_composicao!(retorno)
+      expect(composicao_reusada(retorno)).to eq('message_body' => 'oi')
 
-      expect(runner.send(:trocou_de_numero?, 5.minutes.ago)).to be(true)
-      expect(runner.send(:trocou_de_numero?, Time.current)).to be(false)
+      trocou_de_numero!
+      expect(composicao_reusada(retorno)).to be_nil
+      gravar_composicao!(retorno)
+      expect(composicao_reusada(retorno)).to eq('message_body' => 'oi')
     end
   end
 end

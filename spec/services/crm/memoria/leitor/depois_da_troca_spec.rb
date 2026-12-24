@@ -28,10 +28,9 @@ RSpec.describe Crm::Memoria::Leitor::DepoisDaTroca, :aggregate_failures do
     travel 1.minute
   end
 
-  def lidos
-    leitura = Crm::Memoria::Leitor.para(finalidade: :responder, account: account, conversation: conversation.reload)
-    leitura.agora_fatos.map(&:chave)
-  end
+  def ler = Crm::Memoria::Leitor.para(finalidade: :responder, account: account, conversation: conversation.reload)
+  def lidos = ler.agora_fatos.map(&:chave)
+  def falta = ler.agora_do_sistema.find { |linha| linha.chave == 'falta' }&.valor
 
   it 'sai o que se apoia em mensagem de antes, mesmo registrado depois, e fica o de agora' do
     antiga = disse
@@ -45,6 +44,30 @@ RSpec.describe Crm::Memoria::Leitor::DepoisDaTroca, :aggregate_failures do
 
     expect(lidos).to eq(['de_agora'])
     expect(Crm::MemoriaFato.vivos.where(contact_id: contact.id).pluck(:chave)).to include('de_antes', 'sem_prova', 'registrado_tarde')
+  end
+
+  it 'o pedido encerrado depois da troca não traz o item de um card de antes; o de um card de agora entra' do
+    consultou!
+    antigo = card
+    trocou_de_numero!
+    novo = create_card(pipeline: comercial)
+    [antigo, novo].each { |pedido| Crm::Memoria::Fechamento.gravar!(pedido, 'ganho', Time.current) }
+
+    encerrados = ler.antes.select { |linha| linha.chave == Crm::Memoria::Catalogo::PEDIDO_ENCERRADO }
+    expect(encerrados.map(&:id)).to eq([Crm::MemoriaFato.find_by!(item_ref: "card:#{novo.id}").id])
+  end
+
+  it 'o que só foi dito antes da troca volta a faltar no pedido' do
+    CustomAttributeDefinition.create!(account: account, attribute_key: 'cep', attribute_display_name: 'CEP',
+                                      attribute_display_type: :text, attribute_model: :card_attribute)
+    Crm::Memoria::Catalogo.sincronizar!(account)
+    Crm::MemoriaChave.find_by!(account: account, chave: 'cep').update!(obrigatoria: true)
+    fato!('cep', [disse])
+    consultou!
+    expect(falta).to be_nil
+
+    trocou_de_numero!
+    expect(falta).to eq('CEP')
   end
 
   it 'sem consulta antes, ou sem a troca, a memória é a mesma, na mesma ordem' do
