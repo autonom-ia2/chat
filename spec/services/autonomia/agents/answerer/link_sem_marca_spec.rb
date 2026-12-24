@@ -87,6 +87,7 @@ RSpec.describe Autonomia::Agents::Answerer::LinkSemMarca do
     limpo = ->(texto) { described_class.limpar(texto, sem_citacao: :da_busca) }
 
     expect(limpo.call("Os sites:\n- #{um}\n- #{dois}\n\nQuer ajuda?")).to eq("Os sites:\n- https://a.com/x\n- https://b.com/y\n\nQuer ajuda?")
+    expect(limpo.call("Os sites:\n1. #{um}.\n2. #{dois}.")).to eq("Os sites:\n1. https://a.com/x.\n2. https://b.com/y.")
     expect(limpo.call("Os sites:\n1. #{um}\n2) #{dois}")).to eq("Os sites:\n1. https://a.com/x\n2) https://b.com/y")
     expect(limpo.call("Ligue 192.\n1. #{um}\n2. #{dois}\n\nQuer ajuda?")).to eq("Ligue 192.\n\nQuer ajuda?")
   end

@@ -91,7 +91,8 @@ module Autonomia::Agents::Answerer::LinkSemMarca
   def so_a_citacao?(linha)
     primeiro, resto = linha.strip.split(' ', 2)
     texto = marcador?(primeiro) ? resto.to_s : linha.strip
-    texto.start_with?('([') && texto.end_with?('))')
+    fecha = texto.rindex('))')
+    texto.start_with?('([') && fecha.present? && fim_da_linha?(texto, fecha + 2)
   end
 
   # Tira a linha e a quebra que a separa do resto. -> de onde a procura segue.
