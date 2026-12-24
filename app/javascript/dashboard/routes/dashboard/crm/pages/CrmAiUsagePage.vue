@@ -63,6 +63,8 @@ const doRelatorio = ref({ ids: new Set(), desde: 0 });
 const isLoading = ref(true);
 const loadError = ref(false);
 const isExporting = ref(false);
+// Os usos que chegam ao vivo durante uma leitura do relatório esperam por ela.
+const naEspera = [];
 
 const selectedPeriod = computed(
   () =>
@@ -305,7 +307,9 @@ const fetchUsage = async () => {
   isLoading.value = true;
   loadError.value = false;
   try {
-    const { data } = await CrmAiUsageAPI.get(requestParams.value);
+    // Sem `until`, o servidor vai até agora: a recarga traz também o uso que acabou de chegar.
+    const { since, group_by: groupBy } = requestParams.value;
+    const { data } = await CrmAiUsageAPI.get({ since, group_by: groupBy });
     payload.value = data.payload;
     const ids = historyRows.value.map(row => row.id);
     const temMais = data.payload.history?.total_count > ids.length;
@@ -487,7 +491,11 @@ const applyDeltaToHistory = delta => {
 };
 
 const applyRealtimeUsage = delta => {
-  if (!payload.value || isLoading.value) return;
+  if (isLoading.value) {
+    naEspera.push(delta);
+    return;
+  }
+  if (!payload.value) return;
   // O aviso sai de uma fila: o uso pode já ter vindo no relatório, até fora da primeira página do histórico. Um id no meio
   // da página que não veio nela é novo: foi gravado depois da leitura.
   const { ids, desde } = doRelatorio.value;
@@ -513,6 +521,9 @@ const applyRealtimeUsage = delta => {
 };
 
 watch(selectedPeriodKey, fetchUsage);
+watch(isLoading, carregando => {
+  if (!carregando) naEspera.splice(0).forEach(applyRealtimeUsage);
+});
 
 useEmitter(BUS_EVENTS.CRM_AI_USAGE_CREATED, applyRealtimeUsage);
 
@@ -770,7 +781,7 @@ onMounted(fetchUsage);
                   v-if="comValores"
                   class="ps-2 pe-4 sm:px-6 py-3 text-right sm:whitespace-nowrap"
                   :class="
-                    row.por_nossa_conta
+                    row.por_nossa_conta || row.cost_usd == null
                       ? 'font-normal text-n-slate-11'
                       : 'font-medium text-n-slate-12 whitespace-nowrap'
                   "

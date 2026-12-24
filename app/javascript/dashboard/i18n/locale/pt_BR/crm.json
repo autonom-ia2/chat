@@ -191,7 +191,7 @@
         "WEEK": "Gasto na semana",
         "MONTH": "Gasto no mês"
       },
-      "SPEND_INFO": "Soma dos usos da IA que a conta pagou no período.",
+      "SPEND_INFO": "Quanto custaram os usos da IA que a conta pagou no período.",
       "USAGE": "Usos da IA",
       "USAGE_INFO": "Todos os usos da IA no período, inclusive os que são por nossa conta.",
       "SAVINGS": "Economia automática",

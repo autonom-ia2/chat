@@ -191,7 +191,7 @@
         "WEEK": "Weekly spend",
         "MONTH": "Monthly spend"
       },
-      "SPEND_INFO": "Total of the AI uses your account paid for in this period.",
+      "SPEND_INFO": "How much the AI uses your account paid for cost in this period.",
       "USAGE": "AI uses",
       "USAGE_INFO": "Every AI use in this period, including the ones on us.",
       "SAVINGS": "Automatic savings",

@@ -322,19 +322,24 @@ describe('CrmAiUsagePage', () => {
     expect(wrapper.text()).not.toContain('—');
     expect(wrapper.text()).not.toContain('R$');
 
-    CrmAiUsageAPI.get.mockResolvedValueOnce({
-      data: { payload: makePayload() },
-    });
-    emitterHandlers[BUS_EVENTS.CRM_AI_USAGE_CREATED]({
-      id: 9,
+    const comGasto = makePayload();
+    comGasto.history.rows[0].id = 9;
+    CrmAiUsageAPI.get.mockResolvedValueOnce({ data: { payload: comGasto } });
+    const aoVivo = id => ({
+      id,
       resource: 'Resumos',
       created_at: '2026-06-28T12:01:00Z',
       total_tokens: 130,
-      cost_usd: 2,
+      cost_usd: 1,
     });
+    emitterHandlers[BUS_EVENTS.CRM_AI_USAGE_CREATED](aoVivo(9));
+    // Chega enquanto o relatório é relido: espera, e entra depois.
+    emitterHandlers[BUS_EVENTS.CRM_AI_USAGE_CREATED](aoVivo(10));
     await flushPromises();
     expect(CrmAiUsageAPI.get).toHaveBeenCalledTimes(2);
-    expect(wrapper.text()).toContain('R$123.45');
+    // Até agora, no relógio do servidor, e não até a abertura da tela.
+    expect(CrmAiUsageAPI.get.mock.calls[1][0]).not.toHaveProperty('until');
+    expect(wrapper.text()).toContain('R$128.95');
   });
 
   it('leaves the line out when nothing ran on us', async () => {
