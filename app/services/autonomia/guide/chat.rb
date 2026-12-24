@@ -7,13 +7,17 @@ module Autonomia
     # Nada é EXECUTADO aqui: esta classe monta a proposta; quem executa é o controller, e só depois
     # da confirmação na tela.
     class Chat
+      include Desfechos
+
       # `navigation`/`artigo` (singular) ficam pelo blue/green do deploy (#636): um pedido aberto
       # antes do deploy e lido depois — ou o contrário — não pode cair num campo que sumiu. São
       # sempre o PRIMEIRO item de `navigations`/`artigos`. O front novo lê as listas.
       # `graficos` (#3158): os gráficos que a `relatorio_de_atendimento` montou, com os números da ferramenta.
       # `revisao` (#3158, B8b): a revisão de conversas começada no turno; vai também na retida, porque gasta.
+      # `do_servidor` (#4082): o texto conta o que foi feito, porque o modelo não escreveu a resposta (`RespostaDoFeito`).
       Result = Struct.new(:text, :navigation, :navigations, :grounded, :confidence, :available, :escalate,
-                          :acao, :retido, :artigo, :artigos, :execucao, :lembrancas, :tarefa, :graficos, :revisao, keyword_init: true)
+                          :acao, :retido, :artigo, :artigos, :execucao, :lembrancas, :tarefa, :graficos, :revisao, :do_servidor,
+                          keyword_init: true)
 
       # Quantas mensagens da conversa seguem junto. Eram 12 — seis idas e voltas,
       # curto demais para quem está configurando a conta e vai perguntando uma
@@ -35,6 +39,9 @@ module Autonomia
       # Se alguém voltar a chamar isto de dentro de uma requisição, este número
       # tem que cair para 1 — senão o Guia volta a morrer em pergunta aberta.
       MAX_RODADAS = 10
+
+      # O modelo devolveu a resposta no formato certo, com o texto em branco.
+      SEM_TEXTO = 'sem_texto'.freeze
 
       # A etiqueta do custo do Guia na Gestão IA (#861), no grupo "Guia da Plataforma".
       FEATURE = 'guia'.freeze
@@ -123,9 +130,13 @@ module Autonomia
         # foi retido: a mudança já aconteceu, e a pessoa precisa ver e poder desfazer.
         execucao = contexto.execucao&.resumo
         registrar_decisoes(result, diagnostics, text)
+        veio_sem_texto(result.error || SEM_TEXTO) if text.blank?
         navs = navegacoes(result)
         falha = explicar(result.error, execucao: execucao, acao: acao) if text.blank?
         return falha if falha
+
+        feito = pelo_feito(execucao, acao: acao, navs: navs) if text.blank?
+        return feito if feito
         return retido(execucao, acao: acao, navs: navs) if text.blank?
 
         # #3158 — a conferência de números só registra; a resposta não muda.
@@ -141,7 +152,9 @@ module Autonomia
         # O erro pode vir depois de o Guia já ter mexido na conta: o que ele fez vai junto, para a tela
         # mostrar e poder desfazer — e para não oferecer "Tentar de novo", que faria tudo outra vez.
         feita = @contexto&.execucao
-        unavailable(feita&.passos.present? ? feita.resumo : nil)
+        execucao = feita.resumo if feita&.passos.present?
+        veio_sem_texto(e.class.name)
+        pelo_feito(execucao, acao: @contexto&.proposta, navs: @contexto&.telas.to_a) || unavailable(execucao)
       end
 
       private
@@ -308,31 +321,6 @@ module Autonomia
 
         # Fatia por posição, não por separador: valor que contenha ':' sobrevive.
         linha[prefixo.length..].to_s.delete('`').strip.presence
-      end
-
-      def unavailable(execucao = nil)
-        Result.new(text: nil, navigation: nil, grounded: false, confidence: nil,
-                   available: false, escalate: false, execucao: execucao, graficos: nil, revisao: @contexto&.revisao)
-      end
-
-      # O Guia está no ar, mas o modelo não devolveu resposta (o portão não retém mais
-      # resposta do Guia, #914). A tela pede para perguntar de novo — sem oferecer
-      # suporte e sem dizer que o produto caiu.
-      # A ação proposta e as telas escolhidas vêm junto: o cartão da ação traz a própria frase do que vai acontecer,
-      # e o botão de tela leva aonde o Guia escolheu. Sem eles a pessoa perguntava de novo, e o Guia relia tudo.
-      # Os gráficos também (#3158): os números vieram da ferramenta, não do modelo.
-      def retido(execucao = nil, acao: nil, navs: [])
-        Result.new(text: nil, navigation: navs.first, navigations: navs, grounded: false, confidence: nil,
-                   available: true, escalate: false, retido: true, execucao: execucao, acao: acao,
-                   graficos: contexto.graficos.presence, revisao: contexto.revisao)
-      end
-
-      def preparing
-        @registro&.sem_resposta('preparando')
-        Result.new(
-          text: I18n.t('autonomia.guide.preparando'),
-          navigation: nil, grounded: false, confidence: nil, available: true, escalate: false, graficos: nil
-        )
       end
     end
   end

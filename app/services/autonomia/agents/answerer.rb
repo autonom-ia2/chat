@@ -432,7 +432,7 @@ module Autonomia
       def ia_indisponivel(erro)
         Rails.logger.warn("[autonomia][answerer] ia indisponivel agent=#{@agent.id} feature=#{@feature} #{erro.class}")
         # #4082 — só o Guia (`operador`) diz à pessoa por que não respondeu. No atendimento, o cliente não tem o que fazer.
-        @motivo_da_falha = ::Autonomia::Guide::MotivoDaIa.do_erro(erro) if @operador
+        @motivo_da_falha = ::Autonomia::Guide::MotivoDaIa.do_erro(erro) || ::Autonomia::Guide::MotivoDaIa.do_texto(erro) if @operador
         nil
       end
 
