@@ -520,14 +520,25 @@ const alturaDaFrase = item =>
     vistaBaixa.value ? 'max-h-[3.75rem]' : 'max-h-[6.75rem]',
   ];
 // Aí os dois botões dividem a linha, e o que ela precisa saber antes do "Sim" cabe junto.
-const larguraDoBotao = item =>
-  soOEssencial(item) ? 'flex-auto !px-2' : 'w-full';
-// Na hora que passou são três: o de escolher outra hora fica com a linha dele, e os curtos dividem a outra.
-const linhaDosBotoes = item => {
-  if (!soOEssencial(item)) return 'flex-col gap-3';
+//
+// Na hora que passou são três: o de escolher outra hora fica com a linha dele, e os curtos dividem a outra, também com a
+// conversa baixa, para o que vai sair e para quantos caber junto.
+const larguraDoBotao = item => {
+  if (soOEssencial(item)) return 'flex-auto !px-2';
   return item.acao.descricao.conserto?.agora
-    ? 'flex-wrap gap-2'
-    : 'flex-row-reverse flex-wrap gap-3';
+    ? 'w-full [@container(max-height:339.98px)]:w-auto [@container(max-height:339.98px)]:flex-auto [@container(max-height:339.98px)]:!px-2'
+    : 'w-full';
+};
+const linhaDosBotoes = item => {
+  const agora = item.acao.descricao.conserto?.agora;
+  if (soOEssencial(item) && agora)
+    return ['flex-wrap gap-2', { 'mt-1': !vistaBaixa.value }];
+  if (soOEssencial(item)) return 'flex-row-reverse flex-wrap gap-3 mt-1';
+  return [
+    'flex-col gap-3 mt-1',
+    agora &&
+      '[@container(max-height:339.98px)]:flex-row [@container(max-height:339.98px)]:flex-wrap',
+  ];
 };
 // Escreve-se num lugar só, a barra, quando os dois campos disputam a tela: no celular, e com uma confirmação à espera.
 // O que ela já começou no campo do painel, texto ou arquivo, continua à vista, e o campo não some debaixo do cursor.
@@ -1041,7 +1052,8 @@ const classeDoPainel = computed(() =>
                      alto que a tela, ela lê a mensagem sem perder o dia e a hora. Com a
                      conversa baixa (celular deitado), cobriria os botões: aí rola. Um pouco
                      mais alta, fica só a frase, e o título rola. Se falta algo, o topo é
-                     mais alto e cobriria o que falta: rola antes.
+                     mais alto e cobriria o que falta: rola antes. Na hora que passou, os dois
+                     botões curtos dividem a linha e abrem lugar para a frase.
                      Com o teclado aberto, o que falta toma o lugar dele. -->
                 <div
                   v-if="!(soOEssencial(item) && item.acao.descricao.conserto)"
@@ -1056,7 +1068,7 @@ const classeDoPainel = computed(() =>
                             'relative z-10 -mx-4 -mt-4 mb-1 px-4 pt-4 pb-1 rounded-t-xl bg-n-amber-2',
                             'after:absolute after:inset-x-0 after:top-full after:h-4 after:bg-gradient-to-b after:from-n-amber-2 after:from-50% after:to-transparent after:pointer-events-none',
                             item.acao.descricao.conserto?.agora
-                              ? '[@container(min-height:340px)]:sticky [@container(min-height:340px)_and_(max-height:439.98px)]:-top-[3.25rem] [@container(min-height:440px)]:-top-4'
+                              ? '[@container(min-height:276px)]:sticky [@container(min-height:276px)_and_(max-height:439.98px)]:-top-[3.25rem] [@container(min-height:440px)]:-top-4'
                               : item.acao.descricao.conserto
                                 ? '[@container(min-height:340px)]:sticky [@container(min-height:340px)]:-top-4'
                                 : '[@container(min-height:276px)]:sticky [@container(min-height:276px)_and_(max-height:339.98px)]:-top-[3.25rem] [@container(min-height:340px)]:-top-4',
@@ -1211,7 +1223,7 @@ const classeDoPainel = computed(() =>
                      comprida nunca impede de responder nem esconde o que não tem volta. -->
                 <div
                   v-if="decidindo(item)"
-                  class="flex order-1 mt-1"
+                  class="flex order-1"
                   :class="[
                     linhaDosBotoes(item),
                     { 'relative z-20 bg-n-amber-2': daVez(item) },
