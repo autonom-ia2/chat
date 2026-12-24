@@ -67,16 +67,16 @@ class Carteira::ClienteDoNumero
   # -> os seguros (relation) de quem escreve: os do CPF confirmado e os da ficha deste número. nil quando não se sabe quem é.
   def seguros = os_dele&.then { |todos| todos if !todos.exists? || (@guardou = Carteira::Confirmacao.mostrou?(@contact_inbox, @account)) }
 
+  # O seguro é de quem está neste número? Só confere: quem perguntou está noutra conversa, e isso não renova a confirmação daqui
+  # (SegurosDoCliente::EntregaDaApolice.onde).
+  def dono_de?(apolice) = os_dele(a_que_vale&.documento)&.exists?(id: apolice.id) || false
+
   # -> o CPF confirmado, na forma de comparação, ou nil.
   def documento
-    guardada = confirmacao
-    return if guardada&.documento.nil? || guardada.numero != @numero.chave || @numero.venceu?(guardada.confirmada_em)
-
-    ultima_vez = guardada.usada_em.to_date
-    return if ultima_vez < comeco_da_conversa(ultima_vez)
-
-    guardada.update!(usada_em: Time.current)
-    guardada.documento
+    a_que_vale&.then do |guardada|
+      guardada.update!(usada_em: Time.current)
+      guardada.documento
+    end
   end
 
   # Errou demais há pouco: não adianta pedir os dados.
@@ -125,8 +125,7 @@ class Carteira::ClienteDoNumero
 
   private
 
-  def os_dele
-    confirmado = documento
+  def os_dele(confirmado = documento)
     dele = da_conta.where(dono_documento: confirmado) if confirmado
     dele && da_ficha ? dele.or(da_ficha) : dele || da_ficha
   end
@@ -184,6 +183,15 @@ class Carteira::ClienteDoNumero
 
   def confirmacao
     Carteira::Confirmacao.find_by(contact_inbox_id: @contact_inbox.id)
+  end
+
+  # A confirmação de um CPF, se ainda vale para este número.
+  def a_que_vale
+    guardada = confirmacao
+    return if guardada&.documento.nil? || guardada.numero != @numero.chave || @numero.venceu?(guardada.confirmada_em)
+
+    ultima_vez = guardada.usada_em.to_date
+    guardada unless ultima_vez < comeco_da_conversa(ultima_vez)
   end
 
   def com_o_segundo_dado(documento, nascimento, placa)

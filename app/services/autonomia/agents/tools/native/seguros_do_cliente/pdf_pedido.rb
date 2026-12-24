@@ -27,10 +27,11 @@ module Autonomia::Agents::Tools::Native::SegurosDoCliente::PdfPedido
 
     entrega = Autonomia::Agents::Tools::Native::SegurosDoCliente::EntregaDaApolice
     de_novo = params['pdf'] == MANDAR_DE_NOVO
-    return Carteira::SegurosParaOAgente::PDF_COM_A_EQUIPE if entrega.onde(apolice, conversa).nil?
+    destino = entrega.onde(apolice, conversa)
+    return Carteira::SegurosParaOAgente::PDF_COM_A_EQUIPE if destino.nil?
 
     aqui = entrega.vai_nesta_conversa?(conversa)
-    return (aqui ? PDF_JA_FOI : PDF_JA_FOI_NO_WHATSAPP) if !de_novo && entrega.enviada_ha_pouco?(conversa, apolice)
+    return (aqui ? PDF_JA_FOI : PDF_JA_FOI_NO_WHATSAPP) if !de_novo && entrega.enviada_ha_pouco?(conversa, apolice, destino: destino)
 
     cartao = entrega.cartao(apolice, de_novo: de_novo)
     delivery.na_ligacao? ? na_ligacao(apolice, cartao) : junto_da_resposta(apolice, cartao, entrega)

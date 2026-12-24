@@ -31,7 +31,8 @@ module Carteira::CopiaPorEmail
 
   # Lido do banco: a ficha carregada pode ser de antes da troca.
   def self.trocou_de_email?(conversation, confirmacao)
-    marca = Contact.where(id: conversation.contact_id).pick(:additional_attributes).to_h[Carteira::NumeroDaConversa::EMAIL_TROCOU_EM].to_f
+    marcas = [Carteira::NumeroDaConversa::EMAIL_TROCOU_EM, Carteira::NumeroDaConversa::EMAIL_ENTROU_EM]
+    marca = Contact.where(id: conversation.contact_id).pick(:additional_attributes).to_h.values_at(*marcas).map(&:to_f).max
     marca > conversation.created_at.to_f && marca > confirmacao.consultada_em.to_f
   end
   private_class_method :de_outra_conversa?, :trocou_de_email?

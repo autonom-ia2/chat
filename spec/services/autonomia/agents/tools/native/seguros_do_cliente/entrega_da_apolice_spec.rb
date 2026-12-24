@@ -176,6 +176,27 @@ RSpec.describe Autonomia::Agents::Tools::Native::SegurosDoCliente::EntregaDaApol
         expect(described_class.onde(apolice, conversa)).to eq(no_whatsapp)
       end
 
+      it 'confere cada WhatsApp uma vez, e a conferência não renova a confirmação de lá; o PDF que sai conta como seguro mostrado' do
+        escreveu_no_whatsapp!
+        confirmou!
+        contato.update!(phone_number: '+5511900000099')
+        de_la = Carteira::Confirmacao.create!(account: account, contact_inbox: no_whatsapp.contact_inbox, documento: apolice.dono_documento,
+                                              confirmada_em: Time.current, usada_em: Time.current)
+        antes = de_la.reload.usada_em
+        create_list(:conversation, 3, account: account, inbox: canal.inbox, contact: contato, contact_inbox: no_whatsapp.contact_inbox,
+                                      assignee: nil, status: :resolved, last_activity_at: 2.days.ago)
+        allow(Carteira::ClienteDoNumero).to receive(:da_conversa).and_call_original
+
+        travel 1.minute
+        expect(described_class.onde(apolice, conversa)).to eq(no_whatsapp)
+        expect(Carteira::ClienteDoNumero).to have_received(:da_conversa).once
+        expect(de_la.reload).to have_attributes(usada_em: antes, consultada_em: nil)
+
+        postar(described_class.cartao(apolice), 'turno-1')
+        expect(no_whatsapp_dele.count).to eq(1)
+        expect(de_la.reload).to have_attributes(usada_em: antes, consultada_em: be_present)
+      end
+
       it 'não sai de quem não confirmou, de quem confirmou outro CPF, nem para um WhatsApp que não é o do segurado' do
         escreveu_no_whatsapp!
         expect(motivo).to eq('nao_e_dele')

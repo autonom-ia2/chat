@@ -209,6 +209,25 @@ RSpec.describe Carteira::CorteDoHistorico, :aggregate_failures do
       expect(lidas_no_email).to be_empty
     end
 
+    it 'a ficha sem e-mail que recebe a dele na junção não corta: o endereço é o mesmo' do
+      so_o_whatsapp = create(:contact, account: account, email: nil)
+      ContactMergeAction.new(account: account, base_contact: so_o_whatsapp, mergee_contact: contato.reload).perform
+
+      expect(so_o_whatsapp.reload.email).to eq('ana@exemplo.com')
+      expect(lidas_no_email).to eq(['de antes'])
+    end
+
+    it 'quem responde pelo e-mail novo não lê a ligação do WhatsApp em que o seguro foi mostrado a quem estava antes' do
+      ligou('mandar a apólice de março')
+      Carteira::Confirmacao.mostrou?(conversa.contact_inbox, account)
+      ultima = -> { Autonomia::Agents::Operate::MemoriaDoTurno.ultima_ligacao_de_outra_conversa(por_email.reload) }
+      expect(ultima.call).to be_present
+
+      travel 1.minute
+      contato.reload.update!(email: 'outra@exemplo.com')
+      expect(ultima.call).to be_nil
+    end
+
     it 'quem tinha lido a ficha antes da troca não apaga a marca ao gravar' do
       antiga = Contact.find(contato.id)
       contato.reload.update!(email: 'outra@exemplo.com')

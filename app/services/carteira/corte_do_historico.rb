@@ -62,9 +62,9 @@ module Carteira::CorteDoHistorico
   end
 
   # As trocas que valem para um vínculo. Na conversa em que se responde, só a do endereço para onde a resposta vai; nas outras da ficha, o
-  # WhatsApp dela mudou de dono.
+  # WhatsApp dela mudou de dono. A do e-mail vale também para quem responde por e-mail: quem lê é outra pessoa.
   def que_valem(vinculo, conversation)
-    email = (EMAIL if vinculo.inbox.email?)
+    email = (EMAIL if vinculo.inbox.email? || conversation.inbox.email?)
     return [WHATSAPP, email].compact if vinculo.id != conversation.contact_inbox_id
 
     whatsapp = (WHATSAPP if vinculo.inbox.channel.try(:waha_provider?) && !oficial?(conversation))

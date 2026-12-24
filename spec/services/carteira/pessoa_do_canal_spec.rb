@@ -245,9 +245,10 @@ RSpec.describe Carteira::PessoaDoCanal, :aggregate_failures do
       erros = Carteira::ErrosDoCpf.new(account, conta: true)
       chave = erros.send(:chave, cpf)
       expect(erros.tentar?(cpf)).to be(true)
+      3.times { expect(erros.tentar?(cpf)).to be(true) }
       Redis::Alfred.expire(chave, 60)
-      4.times { expect(erros.tentar?(cpf)).to be(true) }
-      expect(Redis::Alfred.ttl(chave)).to be_between(61, 1.hour.to_i)
+      expect(erros.tentar?(cpf)).to be(true)
+      expect(Redis::Alfred.ttl(chave)).to be_within(10).of(1.hour.to_i)
 
       Redis::Alfred.expire(chave, 60)
       expect(erros.tentar?(cpf)).to be(false)

@@ -19,6 +19,9 @@ class Carteira::NumeroDaConversa
   DE_ANTES = 'carteira_whatsapp_de_antes'.freeze
   # A mesma época, para o e-mail da ficha (Carteira::CorteDoHistorico).
   EMAIL_TROCOU_EM = 'carteira_email_trocou_em'.freeze
+  # Quando a ficha sem e-mail ganhou o primeiro, com o seguro já mostrado: ninguém deixou de ser quem era, e só a cópia da conversa muda
+  # (Carteira::CopiaPorEmail).
+  EMAIL_ENTROU_EM = 'carteira_email_entrou_em'.freeze
 
   # telefone: só os dígitos, ou nil quando o WhatsApp esconde o número. chave: o que prende a confirmação ao número onde o vínculo não
   # o prende (Carteira::Confirmacao#numero); nil no WhatsApp oficial. desde: desde quando a ficha é deste número; nil se nunca trocou
@@ -91,7 +94,7 @@ class Carteira::NumeroDaConversa
 
     # Os atributos a gravar, com a troca mais nova: quem leu a ficha antes dela gravaria sem a marca (TelefoneDeclarado.preservar).
     def manter_troca(atributos, guardados)
-      [[TROCOU_EM, DE_ANTES], [EMAIL_TROCOU_EM]].reduce(atributos) do |mantidos, marcas|
+      [[TROCOU_EM, DE_ANTES], [EMAIL_TROCOU_EM], [EMAIL_ENTROU_EM]].reduce(atributos) do |mantidos, marcas|
         ultima = [atributos, guardados].select { |dados| dados[marcas.first] }.max_by { |dados| dados[marcas.first].to_f }
         ultima ? mantidos.merge(ultima.slice(*marcas)) : mantidos
       end
@@ -131,11 +134,11 @@ class Carteira::NumeroDaConversa
       da_troca(ficha.pick(:additional_attributes).to_h, antes, agora)
     end
 
-    # Só mudar de maiúsculas não é troca. O primeiro e-mail da ficha só conta quando o agente já tinha mostrado o seguro num dos vínculos:
-    # a cópia da conversa iria para ele (Carteira::CopiaPorEmail).
+    # Só mudar de maiúsculas não é troca.
     def outro_email(antes, agora, vinculos)
-      mudou = antes.present? ? !antes.casecmp?(agora.to_s) : agora.present? && mostrou_seguro?(vinculos)
-      mudou ? { EMAIL_TROCOU_EM => Time.current.to_f } : {}
+      return antes.casecmp?(agora.to_s) ? {} : { EMAIL_TROCOU_EM => Time.current.to_f } if antes.present?
+
+      agora.present? && mostrou_seguro?(vinculos) ? { EMAIL_ENTROU_EM => Time.current.to_f } : {}
     end
 
     def mostrou_seguro?(vinculos)

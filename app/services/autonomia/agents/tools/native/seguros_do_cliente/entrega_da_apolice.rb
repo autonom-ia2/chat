@@ -23,7 +23,7 @@ class Autonomia::Agents::Tools::Native::SegurosDoCliente::EntregaDaApolice
   CHAVE_NO_WHATSAPP = 'autonomia_apolice_no_whatsapp'.freeze
   POSICAO = 'antes'.freeze
   HA_POUCO = 10.minutes
-  # Quantas conversas do segurado olhar, da mais recente para trás.
+  # Quantas conversas do segurado olhar, da mais recente para trás: uma por WhatsApp dele.
   CONVERSAS_DELE = 10
   # O oficial, e o por QR Code, que é um canal de API.
   DE_WHATSAPP = %w[Channel::Whatsapp Channel::Api].freeze
@@ -59,10 +59,8 @@ class Autonomia::Agents::Tools::Native::SegurosDoCliente::EntregaDaApolice
       return conversation if vai_nesta_conversa?(conversation)
       return if apolice.contact_id.nil?
 
-      dele = Conversation.where(account_id: conversation.account_id, contact_id: apolice.contact_id, assignee_id: nil)
-                         .joins(:inbox).where(inboxes: { channel_type: DE_WHATSAPP })
-      dele.order(last_activity_at: :desc).limit(CONVERSAS_DELE).find do |outra|
-        vai_nesta_conversa?(outra) && outra.can_reply_automatically? && dele?(apolice, outra)
+      no_whatsapp(apolice).order(last_activity_at: :desc).limit(CONVERSAS_DELE).find do |outra|
+        vai_nesta_conversa?(outra) && outra.can_reply_automatically? && Carteira::ClienteDoNumero.da_conversa(outra)&.dono_de?(apolice)
       end
     end
 
@@ -84,8 +82,8 @@ class Autonomia::Agents::Tools::Native::SegurosDoCliente::EntregaDaApolice
       'ja_saiu' if repetida?(cartao, destino, apolice)
     end
 
-    def enviada_ha_pouco?(conversation, apolice)
-      destino = onde(apolice, conversation)
+    # destino: o de `onde`, quando quem chama já o tem.
+    def enviada_ha_pouco?(conversation, apolice, destino: onde(apolice, conversation))
       destino.present? && enviadas(destino, apolice, HA_POUCO.ago).any?
     end
 
@@ -113,6 +111,14 @@ class Autonomia::Agents::Tools::Native::SegurosDoCliente::EntregaDaApolice
     end
 
     private
+
+    # A mais recente de cada WhatsApp: saber de quem ele é pode custar uma pergunta ao motor (Carteira::NumeroDaConversa).
+    def no_whatsapp(apolice)
+      dele = Conversation.where(account_id: apolice.account_id, contact_id: apolice.contact_id, assignee_id: nil)
+                         .joins(:inbox).where(inboxes: { channel_type: DE_WHATSAPP })
+      Conversation.where(id: dele.select('DISTINCT ON (conversations.contact_inbox_id) conversations.id')
+                                 .order(:contact_inbox_id, last_activity_at: :desc))
+    end
 
     def o_mesmo_pdf?(cartao, apolice)
       Carteira::Coberturas.pdf_reconhecido?(apolice) && apolice.pdf.blob_id.to_s == partes(cartao)[1]
@@ -154,6 +160,8 @@ class Autonomia::Agents::Tools::Native::SegurosDoCliente::EntregaDaApolice
     destino = com_pessoa ? @conversation : self.class.onde(@apolice, @conversation)
     raise SemWhatsapp if destino.nil?
     return postar_o_pdf(destino, @atributos, privada: com_pessoa) if destino == @conversation
+    # O WhatsApp dele passa a ter o seguro (Carteira::CorteDoHistorico). Sem essa data guardada, ele não sai.
+    raise SemWhatsapp unless Carteira::Confirmacao.mostrou?(destino.contact_inbox, destino.account)
 
     enviada = postar_o_pdf(destino, @atributos.except(Autonomia::Agents::Operate::CartoesDoTurno::TOKEN), privada: false)
     postar_em(@conversation, @atributos.merge(CHAVE_NO_WHATSAPP => enviada.id), privada: true, content: nota)
