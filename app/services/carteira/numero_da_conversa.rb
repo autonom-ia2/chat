@@ -66,23 +66,24 @@ class Carteira::NumeroDaConversa
       contact.additional_attributes = atributos.merge(da_troca(atributos, guardados, agora))
     end
 
-    # O vínculo que passa para uma ficha com outro WhatsApp. Numa instrução só, no banco: não é mudança da ficha, e a junção
-    # (ContactMergeAction) a relê, travada, antes de gravar.
+    # O vínculo que passa para uma ficha com outro WhatsApp. Direto no banco: não é mudança da ficha, e a junção (ContactMergeAction) a
+    # relê antes de gravar. Com a linha travada, a troca que entra ao mesmo tempo não se perde.
     def marcar_mudanca_de_ficha(contact_inbox)
       antes = Waha::ContactChatId.todos(Contact.where(id: contact_inbox.contact_id_in_database).pick(:custom_attributes))
       agora = Waha::ContactChatId.todos(contact_inbox.contact&.custom_attributes).first
       return if antes.empty? || agora.nil? || antes.include?(agora)
 
       ficha = Contact.where(id: contact_inbox.contact_id)
-      marca = da_troca(ficha.pick(:additional_attributes).to_h, antes, agora)
+      marca = da_troca(ficha.lock.pick(:additional_attributes).to_h, antes, agora)
       ficha.update_all( # rubocop:disable Rails/SkipsModelValidations
         ["additional_attributes = COALESCE(additional_attributes, '{}'::jsonb) || ?::jsonb", marca.to_json]
       )
     end
 
-    # Os atributos a gravar, com a troca mais nova: quem leu a ficha antes dela gravaria sem a marca (TelefoneDeclarado.preservar).
+    # Os atributos a gravar, com a troca mais nova: quem leu a ficha antes dela gravaria sem a marca (TelefoneDeclarado.preservar). Na
+    # mesma troca vale o que está no banco, que `mesma_pessoa!` pode ter mudado.
     def manter_troca(atributos, guardados)
-      ultima = [atributos, guardados].select { |dados| dados[TROCOU_EM] }.max_by { |dados| dados[TROCOU_EM].to_f }
+      ultima = [guardados, atributos].select { |dados| dados[TROCOU_EM] }.max_by { |dados| dados[TROCOU_EM].to_f }
       ultima ? atributos.merge(ultima.slice(TROCOU_EM, DE_ANTES)) : atributos
     end
 
