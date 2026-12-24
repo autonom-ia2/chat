@@ -87,9 +87,7 @@ RSpec.describe Autonomia::Guide::Pedido do
 
       expect(aceita).to be(true)
       expect(described_class.ler(primeira, account: conta, user: admin)).to eq('status' => 'pending')
-      expect(described_class.retirar_juntas(id)).to eq([{ 'id' => primeira, 'texto' => 'pensei melhor' },
-                                                        { 'id' => segunda, 'texto' => 'pare' }])
-      expect(described_class.retirar_juntas(id)).to eq([])
+      expect(described_class.juntas(id)).to eq([{ 'id' => primeira, 'texto' => 'pensei melhor' }, { 'id' => segunda, 'texto' => 'pare' }])
     end
 
     it 'recusa quando o pedido já terminou: a mensagem vira pergunta comum', :aggregate_failures do
@@ -100,7 +98,7 @@ RSpec.describe Autonomia::Guide::Pedido do
 
       expect(aceita).to be(false)
       expect(described_class.ler(nova, account: conta, user: admin)).to be_nil
-      expect(described_class.retirar_juntas(id)).to eq([])
+      expect(described_class.juntas(id)).to eq([])
     end
 
     # Outra pessoa não consegue enfiar mensagem no trabalho que roda com a permissão do dono.
@@ -111,21 +109,23 @@ RSpec.describe Autonomia::Guide::Pedido do
       aceita, = acrescentar(id, 'apaga tudo', user: outro)
 
       expect(aceita).to be(false)
-      expect(described_class.retirar_juntas(id)).to eq([])
+      expect(described_class.juntas(id)).to eq([])
     end
   end
 
   describe '.ler_juntas' do
-    it 'o que o Guia lê passa para as lidas, e o fim do turno as retira na ordem', :aggregate_failures do
+    it 'o que o Guia lê passa para as lidas, na ordem, até o fim do turno as limpar', :aggregate_failures do
       id = described_class.abrir(account: conta, user: admin)
       %w[pensei pare].each do |texto|
         described_class.acrescentar(id, account: conta, user: admin, nova: SecureRandom.uuid, mensagem: texto)
       end
 
       expect(described_class.ler_juntas(id).pluck('texto')).to eq(%w[pensei pare])
-      expect(described_class.retirar_juntas(id)).to eq([])
-      expect(described_class.retirar_lidas(id).pluck('texto')).to eq(%w[pensei pare])
-      expect(described_class.retirar_lidas(id)).to eq([])
+      expect(described_class.juntas(id)).to eq([])
+      expect(described_class.lidas(id).pluck('texto')).to eq(%w[pensei pare])
+
+      described_class.limpar_filas(id)
+      expect(described_class.lidas(id)).to eq([])
     end
 
     it 'roda o bloco só quando a mensagem entrou' do

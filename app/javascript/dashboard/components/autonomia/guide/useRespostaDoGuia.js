@@ -99,9 +99,10 @@ export function useRespostaDoGuia({
   // -> [{ id, pergunta, repetida }], com a mensagem que a pessoa repetiu quando o
   // desfecho dela já estava na conversa.
   const filaDepois = [];
-  // A mensagem repetida pode trazer um pedido cujo desfecho já está na conversa. Se
-  // ele falhou, a falha desce para o fim quando não sobra nada para buscar: nem na
-  // fila, nem a resposta que se perdeu no caminho, que a pessoa busca dali.
+  // A mensagem repetida, ou a que entrou no trabalho de outra aba, pode trazer um
+  // pedido cujo desfecho já está na conversa. Se ele falhou, a falha desce para o fim
+  // quando não sobra nada para buscar: nem na fila, nem a resposta que se perdeu no
+  // caminho, que a pessoa busca dali.
   const proximaDaFila = () => {
     const indice = filaDepois.findIndex(
       ({ id }) => !messages.some(item => item.pedidoId === id)
@@ -264,10 +265,11 @@ export function useRespostaDoGuia({
     // Aí não tem "Tentar de novo": o que ele fez está no cartão, com o desfazer,
     // e o aviso diz que fez — em vez de convidar a pedir outra vez.
     const execucao = data.execucao || null;
-    // #3158 (B8b) — a revisão de conversas que o turno começou também conta:
-    // repetir começaria outra, paga.
+    // A tarefa longa que o turno planejou (#936) e a revisão de conversas que ele
+    // começou (#3158, B8b) também contam: repetir faria outra, e a revisão é paga.
+    const tarefa = data.tarefa || null;
     const revisao = data.revisao || null;
-    const fez = fezAlgo(execucao) || Boolean(revisao);
+    const fez = fezAlgo(execucao) || Boolean(tarefa || revisao);
     const repetir = fez ? null : pergunta || ultimaPergunta();
     const aviso = chave =>
       fez ? t('AUTONOMIA_GUIDE.DONE_NO_REPLY') : t(chave);
@@ -277,6 +279,7 @@ export function useRespostaDoGuia({
         content: aviso('AUTONOMIA_GUIDE.ERROR'),
         repetir,
         execucao,
+        tarefa,
         revisao,
         pedidoId,
       });
@@ -292,7 +295,7 @@ export function useRespostaDoGuia({
         artigos: data.artigos || null,
         execucao,
         lembrancas: data.lembrancas || null,
-        tarefa: data.tarefa || null,
+        tarefa,
         graficos: data.graficos || null,
         revisao,
         pedidoId,
@@ -314,7 +317,7 @@ export function useRespostaDoGuia({
         acao: data.acao || null,
         artigos: data.artigos || null,
         execucao,
-        tarefa: data.tarefa || null,
+        tarefa,
         // #3158 — o número veio da ferramenta, não do modelo: o gráfico fica.
         graficos: data.graficos || null,
         revisao,
@@ -330,6 +333,7 @@ export function useRespostaDoGuia({
         antesDosPedidos,
         content: aviso('AUTONOMIA_GUIDE.UNAVAILABLE'),
         execucao,
+        tarefa,
         revisao,
         pedidoId,
         repetir,
@@ -419,7 +423,8 @@ export function useRespostaDoGuia({
       return;
     }
     const naTela = messages.some(item => item.id === registroId);
-    if (accountId.value !== conta || !naTela) return;
+    const jaVeio = messages.some(item => item.pedidoId === id);
+    if (accountId.value !== conta || !naTela || jaVeio) return;
     const chave = store.abrirPendente(conta, cracha);
     store.registrarPedidoPendente(chave, id, texto);
     store.soltarPendente(cracha);
@@ -476,11 +481,15 @@ export function useRespostaDoGuia({
         if (pedido.junto_de !== item.trabalhava && !respondida) {
           store.descerParaDepoisDaResposta(registroId);
         }
-        // A repetida entrou noutra pergunta, que esta tela pode não ter acompanhado.
-        if (pedido.repetida && !desmontado) {
-          filaDepois.push({ id: pedido.junto_de, pergunta: texto, repetida });
-          if (!ocupado.value) seguirFila(conta);
+        // Pode ser o pedido de outra aba, que ninguém aqui está esperando.
+        if (desmontado) {
+          // O que estava em curso o painel lateral já adotou.
+          if (!respondida && pedido.junto_de !== item.trabalhava)
+            deixarParaOPainel(pedido.junto_de, conta, { registroId, texto });
+          return;
         }
+        filaDepois.push({ id: pedido.junto_de, pergunta: texto, repetida });
+        if (!ocupado.value) seguirFila(conta);
       } else {
         // A primeira pergunta abre a conversa no servidor.
         if (pedido.conversa_id) store.definirConversa(pedido.conversa_id);
@@ -517,20 +526,34 @@ export function useRespostaDoGuia({
   // só da próxima; na seguinte, a etiqueta volta.
   const telaAtual = computed(() => contextoAtual(route));
   const semTelaNaProxima = ref(false);
-  const telaDaPergunta = () => {
-    const tela = semTelaNaProxima.value ? undefined : telaAtual.value;
-    semTelaNaProxima.value = false;
-    return tela;
+  const contextoDeAgora = () => ({
+    routeContext: route.name,
+    // #859 — o registro aberto (ex.: a automação 42); o servidor guarda só números.
+    routeParams: { ...route.params },
+    tela: semTelaNaProxima.value ? undefined : telaAtual.value,
+  });
+  // #4197 — a tela do toque de enviar o áudio, que ainda pode esperar o Guia terminar.
+  let contextoDaVoz = null;
+  const prenderTelaDaVoz = () => {
+    contextoDaVoz = contextoDeAgora();
   };
+  watch(
+    gravandoVoz,
+    gravando => {
+      if (!gravando) contextoDaVoz = null;
+    },
+    { flush: 'sync' }
+  );
   // A mensagem que vai outra vez leva o que ia na primeira: a pessoa pode ter mudado de
   // tela, ou tirado a tela da pergunta (#4189).
-  const contextoDa = registro =>
-    store.contextoDaPergunta(registro.id, () => ({
-      routeContext: route.name,
-      // #859 — o registro aberto (ex.: a automação 42); o servidor guarda só números.
-      routeParams: { ...route.params },
-      tela: telaDaPergunta(),
-    }));
+  const contextoDa = (registro, guardado = null) =>
+    store.contextoDaPergunta(registro.id, () => {
+      const contexto = { ...(guardado || contextoDeAgora()) };
+      // Tirada enquanto o áudio esperava a vez.
+      if (semTelaNaProxima.value) contexto.tela = undefined;
+      semTelaNaProxima.value = false;
+      return contexto;
+    });
 
   const requestReply = async (requestAccount, message, requestId, registro) => {
     const chave = store.abrirPendente(requestAccount, cracha);
@@ -564,10 +587,14 @@ export function useRespostaDoGuia({
     if (pedido.conversa_id && store.pendenteAtivo(chave)) {
       store.definirConversa(pedido.conversa_id);
     }
-    store.registrarPedidoPendente(chave, pedido.id, message);
+    // O Guia já trabalhava nesta conversa, em outra aba (#4083): ele responde às
+    // duas mensagens de uma vez, no pedido que estava em curso.
+    if (pedido.junto_de) store.marcarJunto(registro?.id, pedido.id);
+    const id = pedido.junto_de || pedido.id;
+    store.registrarPedidoPendente(chave, id, message);
     if (!aindaInteressa(requestAccount, requestId)) return;
     await acompanharResposta({
-      id: pedido.id,
+      id,
       chave,
       requestAccount,
       requestId,
@@ -1000,6 +1027,8 @@ export function useRespostaDoGuia({
     const registro = store.addUserMessage('', {
       voz: { audio, url: URL.createObjectURL(audio), duracao },
     });
+    // Antes de o áudio virar texto: a pessoa pode mudar de lugar enquanto isso (#4197).
+    contextoDa(registro, contextoDaVoz);
     transcreverMensagem(registro, conta, pedido);
     return true;
   };
@@ -1057,6 +1086,7 @@ export function useRespostaDoGuia({
     sendMessage,
     tentarDeNovo,
     enviarVoz,
+    prenderTelaDaVoz,
     tentarVozDeNovo,
     reenviar,
     anexarArquivo,

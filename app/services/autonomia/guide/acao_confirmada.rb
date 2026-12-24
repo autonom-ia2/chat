@@ -52,8 +52,10 @@ class Autonomia::Guide::AcaoConfirmada
   def com_a_trava
     desfecho = nil
     travou = Redis::LockManager.new.with_lock("autonomia:guide:acao:#{turno.id}", TEMPO_DA_TRAVA) { desfecho = yield }
-    travou ? desfecho : Desfecho.new(estado: EXECUTANDO, mensagem: traduzir('in_progress'))
+    travou ? desfecho : em_curso
   end
+
+  def em_curso = Desfecho.new(estado: EXECUTANDO, mensagem: traduzir('in_progress'))
 
   # Numa transação só: a conferência solta a ação antes de a recusa ser gravada, e a repetição de outra aba não pode pegá-la.
   def guardar_o_nao
@@ -106,6 +108,7 @@ class Autonomia::Guide::AcaoConfirmada
       # O turno volta a esperar o toque: os botões da proposta valem de novo.
       turno.update!(acao_estado: nil, acao_resultado: nil)
       Desfecho.new(estado: NAO_FEITA, mensagem: traduzir('not_done_yet'))
+    when EXECUTANDO then em_curso
     else sem_certeza
     end
   end

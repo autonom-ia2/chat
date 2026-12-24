@@ -51,6 +51,7 @@ class Autonomia::Guide::Memorias::Feitos
   def acesso = @acesso ||= ::Autonomia::Guide::AcessoDoTurno.de(@account, @user)
 
   def desfecho(execucao, passo)
+    return 'não se sabe se terminou: leia a conta e confira antes de fazer' if passo['ok'].nil?
     return 'não deu certo' unless passo['ok']
 
     return 'feito' unless execucao.desfeita?

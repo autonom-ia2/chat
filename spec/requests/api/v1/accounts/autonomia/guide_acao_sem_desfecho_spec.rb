@@ -63,6 +63,37 @@ RSpec.describe 'Guia da Plataforma — ação que ficou sem desfecho', type: :re
     expect(turno.reload.acao_estado).to eq('feita')
   end
 
+  # Gravada na conversa e sem sinal de que saiu: quem sabe é o WhatsApp, que devolve o número dela.
+  describe 'pelo WhatsApp, a mensagem gravada' do
+    let(:conversa) do
+      caixa = create(:channel_whatsapp, account: account, sync_templates: false, validate_provider_config: false).inbox
+      contato = create(:contact, account: account)
+      vinculo = create(:contact_inbox, contact: contato, inbox: caixa, source_id: '5511999990000')
+      create(:conversation, account: account, inbox: caixa, contact: contato, contact_inbox: vinculo)
+    end
+
+    before { cair_depois_de_executar }
+
+    it 'que ainda está saindo faz a tela esperar; a que não saiu aponta a conversa, sem mandar de novo', :aggregate_failures do
+      expect(executar(repeticao: true)).to include('acao_estado' => 'executando')
+      expect(response).to have_http_status(:conflict)
+
+      travel 30.seconds do
+        corpo = executar(repeticao: true)
+        expect(corpo).to include('acao_estado' => 'sem_certeza')
+        expect(corpo['tela']).to include('route_name' => 'inbox_conversation', 'params' => { 'conversation_id' => conversa.display_id.to_s })
+      end
+      expect(enviadas).to eq(1)
+    end
+
+    it 'que saiu está feita', :aggregate_failures do
+      conversa.messages.outgoing.last.update!(source_id: 'wamid.1')
+
+      expect(executar(repeticao: true)).to include('mensagem' => I18n.t('autonomia.guide.done'))
+      expect(enviadas).to eq(1)
+    end
+  end
+
   it 'um toque novo depois da queda também não manda de novo' do
     cair_depois_de_executar
 
