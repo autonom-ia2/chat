@@ -13,7 +13,7 @@ RSpec.describe Autonomia::Guide::TelaDoCliente do
   end
 
   def tela(acao, alvo, user: admin)
-    I18n.with_locale(:pt_BR) { described_class.new(account: conta, user: user).de(acao, alvo) }
+    I18n.with_locale(:pt_BR) { described_class.new(account: conta, user: user).todas(acao, alvo).sole }
   end
 
   it 'o retorno de um card abre o card; sem card, a Agenda', :aggregate_failures do
@@ -40,6 +40,16 @@ RSpec.describe Autonomia::Guide::TelaDoCliente do
 
     expect(tela('POST conversations/:conversation_id/labels', { 'conversation_id' => [conversa.display_id.to_s] }, user: agente))
       .to include('botao' => 'Ver a conversa')
+  end
+
+  it 'a macro em várias conversas dá um botão para cada' do
+    outra = create(:conversation, account: conta, contact: create(:contact, account: conta, name: 'Marcos Lima'))
+    numeros = [conversa, outra].map { |aberta| aberta.display_id.to_s }
+    telas = I18n.with_locale(:pt_BR) do
+      described_class.new(account: conta, user: admin).todas('POST macros/:id/execute', { 'conversation_ids' => numeros })
+    end
+
+    expect(telas.pluck('botao')).to eq(['Ver a conversa com Rita Souza', 'Ver a conversa com Marcos Lima'])
   end
 
   it 'sem cliente, a tela do assunto' do

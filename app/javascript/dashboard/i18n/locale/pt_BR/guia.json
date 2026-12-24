@@ -283,8 +283,7 @@
       "DONE_COUNT": "{n} de {total} feitos",
       "NOT_DONE": {
         "pulado": "{n} deixados como estavam: {motivo}",
-        "falhou": "{n} não deram certo: {motivo}",
-        "conferir": "{motivo}"
+        "falhou": "{n} não deram certo: {motivo}"
       },
       "UNDONE": "Desfeito. {n} mudanças voltaram a ser como eram.",
       "UNDO_ALL": "Desfazer tudo",

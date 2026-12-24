@@ -97,7 +97,6 @@ pt_BR:
       sem_confirmar:
         nao_deu: 'Não deu para saber se isto foi feito:'
         como_ver: 'Toque abaixo para ver. Se não foi, é só me pedir de novo.'
-        como_ver_sem_botao: 'Dê uma olhada antes. Se não foi, é só me pedir de novo.'
         botao:
           card: 'Ver o card'
           card_de: 'Ver o card de %{nome}'
@@ -218,11 +217,10 @@ pt_BR:
         avisoCaixaId: 'WhatsApp do lembrete'
       tarefa:
         sem_confirmar:
-          one: 'Não deu para saber se foi feito: %{nomes}. Toque abaixo para ver. Se não foi, é só me pedir de novo.'
-          other: 'Não deu para saber se %{count} foram feitos: %{nomes}. Toque abaixo para ver. Se não foram, é só me pedir de novo.'
-        mais:
-          one: 'e mais %{count}'
-          other: 'e mais %{count}'
+          one: 'Não deu para saber se foi feito: %{nomes}.%{ver} Se não foi, é só me pedir de novo.'
+          other: 'Não deu para saber se %{count} foram feitos: %{nomes}.%{ver} Se não foram, é só me pedir de novo.'
+        ver: ' Toque abaixo para ver.'
+        e: ' e '
         motivo:
           pessoa: 'Você pausou.'
           canario: 'Parei depois dos primeiros para você conferir.'

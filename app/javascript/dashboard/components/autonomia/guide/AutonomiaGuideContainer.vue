@@ -953,7 +953,7 @@ const classeDoPainel = computed(() =>
                 <div
                   v-if="telasValidas(item).length"
                   v-show="!jaEstaFazendo"
-                  class="flex flex-wrap gap-2"
+                  class="flex flex-wrap gap-3"
                 >
                   <Button
                     v-for="(entrada, indice) in telasValidas(item)"

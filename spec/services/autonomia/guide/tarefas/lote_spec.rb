@@ -136,7 +136,8 @@ RSpec.describe Autonomia::Guide::Tarefas::Lote do
     expect(item).to have_attributes(status: 'conferir', erro: Contact.find(item.record_id).name)
     linha = das_notas.reload.para_tela['nao_feitos'].sole
     expect(linha['total']).to eq(das_notas.falhas)
-    expect(linha['telas'].size).to eq(3)
+    expect(linha['telas'].size).to eq(5)
+    expect(das_notas.itens.where(status: 'conferir').pluck(:erro)).to all(satisfy { |nome| linha['motivo'].include?(nome) })
     expect(das_notas.motivo_pausa).to eq('falhas')
   end
 

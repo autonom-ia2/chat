@@ -35,13 +35,13 @@ class Autonomia::Guide::SemConfirmar
 
   def texto
     linhas = @passos.map { |passo| "- #{passo['frase'].to_s.squish.truncate(MAX_FRASE)}" }
-    [[traduzir('nao_deu'), '', *linhas].join("\n"), traduzir(telas.any? ? 'como_ver' : 'como_ver_sem_botao')].join("\n\n")
+    [[traduzir('nao_deu'), '', *linhas].join("\n"), traduzir('como_ver')].join("\n\n")
   end
 
   def telas
     @telas ||= begin
       tela = ::Autonomia::Guide::TelaDoCliente.new(account: @conversa_do_guia.account, user: @conversa_do_guia.user)
-      @passos.filter_map { |passo| tela.de(passo['acao'], passo['alvo']) }.uniq.first(MAX_TELAS)
+      @passos.flat_map { |passo| tela.todas(passo['acao'], passo['alvo']) }.uniq.first(MAX_TELAS)
     end
   end
 

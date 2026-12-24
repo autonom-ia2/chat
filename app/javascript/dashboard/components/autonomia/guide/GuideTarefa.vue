@@ -2,11 +2,11 @@
 import { ref, computed, onMounted, onBeforeUnmount } from 'vue';
 import { useI18n } from 'vue-i18n';
 import AutonomiaGuideAPI from 'dashboard/api/autonomiaGuide';
-import { useLevarAteLa } from 'dashboard/composables/useLevarAteLa';
 import { avisarContaMudou } from './contaMudou';
 import { motivoUtilizavel } from 'dashboard/store/modules/autonomiaGuide';
 import Button from 'dashboard/components-next/button/Button.vue';
 import Banner from 'dashboard/components-next/banner/Banner.vue';
+import GuideAConferir from './GuideAConferir.vue';
 
 // #936 — o cartão de uma tarefa longa do Guia ("arruma os 512 nomes"). Um
 // cartão por estado, cada um com UMA ação principal: a amostra (Começar), a
@@ -26,7 +26,6 @@ const props = defineProps({
 });
 
 const { t, te, locale } = useI18n();
-const { destino, levar } = useLevarAteLa();
 
 const ANDANDO = ['na_fila', 'rodando', 'desfazendo'];
 const RELATORIO = ['concluida', 'cancelada', 'falhou', 'desfeita'];
@@ -99,20 +98,13 @@ const tabelas = computed(() =>
 const jobs = computed(() =>
   Object.values(tarefa.value?.canario?.jobs || {}).reduce((a, b) => a + b, 0)
 );
-const naoFeitos = computed(() => tarefa.value?.nao_feitos || []);
-// #4083 — o que não se sabe se foi feito: um botão por cliente, até onde a pessoa vê.
-const aConferir = computed(() =>
-  naoFeitos.value
-    .flatMap(linha => linha.telas || [])
-    .filter(nav => destino(nav.route_name, nav.params, nav.query))
+const naoFeitos = computed(() =>
+  (tarefa.value?.nao_feitos || []).filter(linha => linha.status !== 'conferir')
 );
-const verTela = nav =>
-  levar({ rota: nav.route_name, params: nav.params, query: nav.query });
-const COR_DA_LINHA = {
-  falhou: 'text-n-ruby-11',
-  pulado: 'text-n-amber-11',
-  conferir: 'text-n-slate-12',
-};
+// #4083 — o que não se sabe se foi feito.
+const aConferir = computed(() =>
+  (tarefa.value?.nao_feitos || []).find(linha => linha.status === 'conferir')
+);
 const desfazer = computed(() => tarefa.value?.desfazer || null);
 
 const parar = () => {
@@ -411,7 +403,11 @@ onBeforeUnmount(() => {
         }}
         {{ tarefa.motivo }}
       </p>
-      <div class="flex flex-wrap items-center gap-2">
+      <GuideAConferir v-if="aConferir" :linha="aConferir" />
+      <div
+        class="flex flex-wrap items-center gap-2"
+        :class="{ 'mt-1': aConferir }"
+      >
         <Button
           :label="$t('AUTONOMIA_GUIDE.TASK.RESUME')"
           :is-loading="enviando === 'retomar'"
@@ -479,20 +475,13 @@ onBeforeUnmount(() => {
           v-for="linha in naoFeitos"
           :key="`${linha.status}-${linha.motivo}`"
           class="flex items-start gap-2 break-words"
-          :class="COR_DA_LINHA[linha.status]"
+          :class="
+            linha.status === 'falhou' ? 'text-n-ruby-11' : 'text-n-amber-11'
+          "
         >
-          <!-- #4083 — `conferir` não é falha: não se sabe se foi feito. -->
-          <span
-            class="size-4 shrink-0 mt-1"
-            :class="
-              linha.status === 'conferir'
-                ? 'i-lucide-circle-help text-n-amber-11'
-                : 'i-lucide-x'
-            "
-            aria-hidden="true"
-          />
+          <span class="i-lucide-x size-4 shrink-0 mt-1" aria-hidden="true" />
           <span>
-            <span v-if="linha.status !== 'conferir'" class="sr-only">
+            <span class="sr-only">
               {{ $t('AUTONOMIA_GUIDE.DONE.STEP_FAILED') }}
             </span>
             {{
@@ -504,19 +493,7 @@ onBeforeUnmount(() => {
           </span>
         </li>
       </ul>
-      <div v-if="aConferir.length" class="flex flex-col items-start gap-3">
-        <Button
-          v-for="nav in aConferir"
-          :key="nav.botao"
-          :label="nav.botao"
-          icon="i-lucide-arrow-right"
-          trailing-icon
-          blue
-          faded
-          class="max-w-full min-h-11 [&>span]:truncate"
-          @click="verTela(nav)"
-        />
-      </div>
+      <GuideAConferir v-if="aConferir" :linha="aConferir" />
       <template v-if="status === 'desfeita' && desfazer">
         <p class="mb-0 text-sm font-medium text-n-teal-11">
           {{ $t('AUTONOMIA_GUIDE.TASK.UNDONE', { n: desfazer.desfeitas }) }}
@@ -529,7 +506,11 @@ onBeforeUnmount(() => {
           }}
         </p>
       </template>
-      <div v-if="tarefa.desfazivel" class="flex flex-wrap items-center gap-2">
+      <div
+        v-if="tarefa.desfazivel"
+        class="flex flex-wrap items-center gap-2"
+        :class="{ 'mt-1': aConferir }"
+      >
         <Button
           :label="$t('AUTONOMIA_GUIDE.TASK.UNDO_ALL')"
           :is-loading="enviando === 'desfazer'"

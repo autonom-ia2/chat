@@ -97,7 +97,6 @@ en:
       sem_confirmar:
         nao_deu: 'I could not tell whether this was done:'
         como_ver: 'Tap below to see. If it was not, just ask me again.'
-        como_ver_sem_botao: 'Take a look first. If it was not, just ask me again.'
         botao:
           card: 'See the card'
           card_de: 'See the card of %{nome}'
@@ -119,7 +118,7 @@ en:
         avisar: 'The account AI is disconnected, and I cannot answer without it. Ask an administrator to connect it, then ask me once more.'
       already_done: 'This was already done. I will not do it again.'
       not_done_yet: 'It was not done. Tap "Yes, go ahead" to try again.'
-      not_sure: 'I could not confirm whether this was done. Take a look before asking again.'
+      not_sure: 'I could not tell whether this was done. Take a look before asking again.'
       in_progress: 'This is already being done. Wait a moment.'
       file:
         required: 'Choose a file to attach.'
@@ -218,11 +217,10 @@ en:
         avisoCaixaId: 'Reminder WhatsApp'
       tarefa:
         sem_confirmar:
-          one: 'I could not tell whether this was done: %{nomes}. Tap below to see. If it was not, just ask me again.'
-          other: 'I could not tell whether these %{count} were done: %{nomes}. Tap below to see. If they were not, just ask me again.'
-        mais:
-          one: 'and %{count} more'
-          other: 'and %{count} more'
+          one: 'I could not tell whether this was done: %{nomes}.%{ver} If it was not, just ask me again.'
+          other: 'I could not tell whether these %{count} were done: %{nomes}.%{ver} If they were not, just ask me again.'
+        ver: ' Tap below to see.'
+        e: ' and '
         motivo:
           pessoa: 'You paused it.'
           canario: 'I stopped after the first ones so you can check.'

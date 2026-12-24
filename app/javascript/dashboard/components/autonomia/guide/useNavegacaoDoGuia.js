@@ -8,7 +8,7 @@ import { useMapGetter } from 'dashboard/composables/store';
 import { useLevarAteLa } from 'dashboard/composables/useLevarAteLa';
 import { usePassosDoGuia } from 'dashboard/composables/usePassosDoGuia';
 
-const chaveDaTela = nav =>
+export const chaveDaTela = nav =>
   `${nav.route_name}:${JSON.stringify([nav.params || {}, nav.query || {}])}`;
 
 // Para onde os botões da resposta levam: telas da conta e artigos (#4084).
@@ -36,10 +36,11 @@ export function useNavegacaoDoGuia({ semTelas, cobreATela, closePanel }) {
   // vida (troca de conta reseta o thread inteiro, `watch(accountId, () => store.reset())`).
   const telasValidasCache = new WeakMap();
   const telasValidas = item => {
-    if (semTelas()) return [];
     if (telasValidasCache.has(item)) return telasValidasCache.get(item);
 
+    // #4083 — o botão que o servidor escreve (`botao`) leva a pessoa a conferir algo: aparece até onde não há telas.
     const valor = (item.navigations || [])
+      .filter(nav => nav.botao || !semTelas())
       .map(nav => ({ nav, alvo: navLocation(nav) }))
       .filter(entrada => entrada.alvo);
     telasValidasCache.set(item, valor);

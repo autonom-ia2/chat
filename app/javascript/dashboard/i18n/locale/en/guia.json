@@ -283,8 +283,7 @@
       "DONE_COUNT": "{n} of {total} done",
       "NOT_DONE": {
         "pulado": "{n} left as they were: {motivo}",
-        "falhou": "{n} did not work: {motivo}",
-        "conferir": "{motivo}"
+        "falhou": "{n} did not work: {motivo}"
       },
       "UNDONE": "Undone. {n} changes went back to how they were.",
       "UNDO_ALL": "Undo everything",

@@ -1,6 +1,7 @@
-# O botão que leva a pessoa até onde ela vê se uma ação do Guia foi feita (#4083): o card aberto, que já mostra os retornos
+# Os botões que levam a pessoa até onde ela vê se uma ação do Guia foi feita (#4083): o card aberto, que já mostra os retornos
 # dele; a Agenda, no retorno sem card; a conversa; o contato; senão, a tela do assunto. No formato dos botões de tela.
 class Autonomia::Guide::TelaDoCliente
+  MAX = ::Autonomia::Guide::Contexto::MAX_ITENS
   MAX_NOME = 40
   NA_AGENDA = %w[crm/follow_ups crm/meetings].freeze
 
@@ -9,53 +10,51 @@ class Autonomia::Guide::TelaDoCliente
     @user = user
   end
 
-  # `alvo`: o cliente em que a ação toca, como `AlvoDoPasso` devolve. A conversa vem pelo número da tela.
-  def de(acao, alvo)
+  # Um botão por cliente. `alvo`: em quem a ação toca, como `AlvoDoPasso` devolve. A conversa vem pelo número da tela.
+  def todas(acao, alvo)
     @acao = acao.to_s
     @alvo = alvo.to_h
-    do_card || da_agenda || da_conversa || do_contato || do_assunto
+    dos_cards.presence || da_agenda.presence || das_conversas.presence || dos_contatos.presence || do_assunto
   end
 
   private
 
-  def do_card
-    id = numero('card_id', 'crm/cards')
-    return if id.nil?
-
-    card = @account.crm_cards.find_by(id: id)
-    nome = card.contact&.name.presence || card.title if card && ::Crm::CardPolicy.new(quem_ve, card).show?
-    destino('crm_kanban_index', botao('card', nome), query: { 'card_id' => id })
+  def dos_cards
+    numeros('card_id', 'crm/cards').map do |id|
+      card = @account.crm_cards.find_by(id: id)
+      nome = card.contact&.name.presence || card.title if card && ::Crm::CardPolicy.new(quem_ve, card).show?
+      destino('crm_kanban_index', botao('card', nome), query: { 'card_id' => id })
+    end
   end
 
-  def da_agenda
-    do_assunto if NA_AGENDA.any? { |assunto| @acao.start_with?("POST #{assunto}") }
+  def da_agenda = NA_AGENDA.any? { |assunto| @acao.start_with?("POST #{assunto}") } ? do_assunto : []
+
+  def das_conversas
+    numeros('conversation_id', 'conversations').map do |id|
+      conversa = @account.conversations.find_by(display_id: id)
+      nome = conversa.contact&.name if conversa && ::ConversationPolicy.new(quem_ve, conversa).view?
+      destino('inbox_conversation', botao('conversa', nome), params: { 'conversation_id' => id })
+    end
   end
 
-  def da_conversa
-    id = numero('conversation_id', 'conversations')
-    return if id.nil?
-
-    conversa = @account.conversations.find_by(display_id: id)
-    nome = conversa.contact&.name if conversa && ::ConversationPolicy.new(quem_ve, conversa).view?
-    destino('inbox_conversation', botao('conversa', nome), params: { 'conversation_id' => id })
-  end
-
-  def do_contato
-    id = numero('contact_id', 'contacts')
-    return if id.nil?
-
-    contato = @account.contacts.find_by(id: id)
-    nome = contato.name if contato && ::ContactPolicy.new(quem_ve, contato).show?
-    destino('contacts_edit', botao('contato', nome), params: { 'contactId' => id })
+  def dos_contatos
+    numeros('contact_id', 'contacts').map do |id|
+      contato = @account.contacts.find_by(id: id)
+      nome = contato.name if contato && ::ContactPolicy.new(quem_ve, contato).show?
+      destino('contacts_edit', botao('contato', nome), params: { 'contactId' => id })
+    end
   end
 
   def do_assunto
     rota, parametros = ::Autonomia::Guide::TelaDoAssunto.de(@acao)
-    destino(rota, traduzir(rota, default: traduzir('ver')), params: parametros.to_h.stringify_keys) if rota
+    [(destino(rota, traduzir(rota, default: traduzir('ver')), params: parametros.to_h.stringify_keys) if rota)].compact
   end
 
-  # No corpo do pedido ou no caminho dele (`POST contacts/:id/call`).
-  def numero(campo, assunto) = Array(@alvo[campo] || (@alvo['id'] if @acao.start_with?("POST #{assunto}/:id"))).first
+  # No corpo do pedido (um, ou a lista de uma macro) ou no caminho dele (`POST contacts/:id/call`).
+  def numeros(campo, assunto)
+    do_caminho = @alvo['id'] if @acao.start_with?("POST #{assunto}/:id")
+    Array(@alvo[campo] || @alvo["#{campo}s"] || do_caminho).first(MAX)
+  end
 
   # `botao` é o texto inteiro do botão, escrito aqui. As telas que o modelo indica não têm.
   def destino(rota, botao, params: {}, query: {})

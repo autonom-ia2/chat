@@ -3303,7 +3303,10 @@ describe('AutonomiaGuideContainer — embutido', () => {
         status: 'done',
         available: true,
         text: 'Montei a automação.',
-        navigations: [{ route: 'automacoes_lista' }],
+        navigations: [
+          { route_name: 'automacoes_lista', params: {} },
+          { route_name: 'labels_list', params: {}, botao: 'Ver a conversa' },
+        ],
       },
     });
     wrapper = montarEmbutido({
@@ -3321,6 +3324,8 @@ describe('AutonomiaGuideContainer — embutido', () => {
 
     expect(wrapper.find('[data-respostas-rapidas]').exists()).toBe(true);
     expect(wrapper.text()).not.toContain('AUTONOMIA_GUIDE.GO_TO_SCREEN');
+    // #4083 — o que ficou na dúvida leva a pessoa a conferir até aqui.
+    expect(wrapper.text()).toContain('Ver a conversa');
     expect(
       wrapper.findComponent({ name: 'GuideUserMessage' }).props('destaque')
     ).toBe(true);

@@ -1621,6 +1621,10 @@ const openRouteCardIfNeeded = async () => {
 const closeDrawer = () => {
   showDrawer.value = false;
   selectedCard.value = null;
+  // #4083 — o card aberto pelo endereço sai dele ao fechar: o mesmo botão abre o card outra vez.
+  openedRouteCardId.value = null;
+  if (route.query.card_id !== undefined)
+    router.replace({ query: semChaves(route.query, ['card_id']) });
 };
 
 // Re-fetch the open card after a child action mutated it server-side (e.g. the

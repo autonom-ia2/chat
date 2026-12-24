@@ -266,43 +266,47 @@ describe('GuideTarefa', () => {
   });
 
   // #4083 — o que não se sabe se foi feito não aparece como falha.
-  it('mostra o que precisa ser conferido sem dizer que falhou, com o botão até lá', async () => {
-    const wrapper = montar({
-      inicial: tarefa({
-        status: 'concluida',
-        feitos: 9,
-        total: 10,
-        falhas: 1,
-        nao_feitos: [
-          {
-            status: 'conferir',
-            motivo: 'Não deu para saber',
-            total: 2,
-            telas: [
-              {
-                route_name: 'crm_kanban_index',
-                params: {},
-                query: { card_id: '7' },
-                botao: 'Ver o card de Rita',
-              },
-              { route_name: 'tela_fechada', params: {}, botao: 'Ver outra' },
-            ],
-          },
-        ],
-      }),
-    });
+  // Na pausa também: a pessoa confere antes de retomar.
+  it.each(['concluida', 'pausada'])(
+    'mostra o que precisa ser conferido sem dizer que falhou, com o botão até lá (%s)',
+    async status => {
+      const wrapper = montar({
+        inicial: tarefa({
+          status,
+          feitos: 9,
+          total: 10,
+          falhas: 1,
+          nao_feitos: [
+            {
+              status: 'conferir',
+              motivo: 'Não deu para saber',
+              total: 2,
+              telas: [
+                {
+                  route_name: 'crm_kanban_index',
+                  params: {},
+                  query: { card_id: '7' },
+                  botao: 'Ver o card de Rita',
+                },
+                { route_name: 'tela_fechada', params: {}, botao: 'Ver outra' },
+              ],
+            },
+          ],
+        }),
+      });
 
-    expect(wrapper.text()).toContain('AUTONOMIA_GUIDE.TASK.NOT_DONE.conferir');
-    expect(wrapper.text()).not.toContain('AUTONOMIA_GUIDE.DONE.STEP_FAILED');
-    expect(wrapper.text()).not.toContain('Ver outra');
-    await botao(wrapper, 'Ver o card de Rita').trigger('click');
-    expect(levar).toHaveBeenCalledWith({
-      rota: 'crm_kanban_index',
-      params: {},
-      query: { card_id: '7' },
-    });
-    wrapper.unmount();
-  });
+      expect(wrapper.text()).toContain('Não deu para saber');
+      expect(wrapper.text()).not.toContain('AUTONOMIA_GUIDE.DONE.STEP_FAILED');
+      expect(wrapper.text()).not.toContain('Ver outra');
+      await botao(wrapper, 'Ver o card de Rita').trigger('click');
+      expect(levar).toHaveBeenCalledWith({
+        rota: 'crm_kanban_index',
+        params: {},
+        query: { card_id: '7' },
+      });
+      wrapper.unmount();
+    }
+  );
 
   it('mostra o motivo do servidor quando o comando é recusado', async () => {
     AutonomiaGuideAPI.comandarTarefa.mockRejectedValue({

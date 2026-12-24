@@ -535,6 +535,22 @@ describe('CrmKanbanPage', () => {
       expect(dispatch).toHaveBeenCalledWith('crmKanban/loadListPrefs', 2);
       expect(replace).toHaveBeenCalledWith({ query: { card_id: '9' } });
     });
+
+    // #4083 — o botão "Ver o card" do Guia abre o card outra vez depois de fechado.
+    it('fechar o card aberto pelo endereço tira o card_id dele', async () => {
+      route.name = 'crm_kanban_index';
+      route.query = { card_id: '9', view: 'list' };
+      wrapper = await mountPage();
+      const gaveta = wrapper.findComponent({ name: 'CardGaveta' });
+      expect(gaveta.props('show')).toBe(true);
+      replace.mockClear();
+
+      gaveta.vm.$emit('close');
+      await flushPromises();
+
+      expect(gaveta.props('show')).toBe(false);
+      expect(replace).toHaveBeenCalledWith({ query: { view: 'list' } });
+    });
   });
 
   beforeEach(() => {
