@@ -231,9 +231,22 @@ RSpec.describe Carteira::Coberturas, :aggregate_failures do
     [apolice, outro_dele].each { |seguro| guardar_pdf_na(seguro, conteudo: '%PDF-1') }
     described_class.gravar(apolice, coberturas: { 'linhas' => [], 'pagamento' => {}, 'so_dele' => true }, coberturas_do_pdf: apolice.pdf.blob_id)
     expect(described_class.pdf_reconhecido?(apolice)).to be(true)
+    expect(described_class.tambem_de_outra_pessoa?(apolice)).to be(false)
 
     guardar_pdf_na(create(:carteira_apolice, account: account, dono_documento: '40050060007'), conteudo: '%PDF-1')
     expect(described_class.motivo_do_pdf(apolice)).to eq('pdf_de_outra_pessoa')
+
+    described_class.esquecer(apolice)
+    expect([described_class.motivo_do_pdf(apolice), described_class.tambem_de_outra_pessoa?(apolice)]).to eq(['pdf_nao_lido', true])
+  end
+
+  it 'o mesmo arquivo num seguro sem documento é de outra pessoa quando a ficha é outra; na mesma ficha, não' do
+    da_mesma_ficha = create(:carteira_apolice, account: account, contact: apolice.contact, dono_documento: nil)
+    [apolice, da_mesma_ficha].each { |seguro| guardar_pdf_na(seguro, conteudo: '%PDF-1') }
+    expect(described_class.tambem_de_outra_pessoa?(apolice)).to be(false)
+
+    guardar_pdf_na(create(:carteira_apolice, account: account, dono_documento: nil), conteudo: '%PDF-1')
+    expect(described_class.tambem_de_outra_pessoa?(apolice)).to be(true)
   end
 
   describe 'a leitura' do
