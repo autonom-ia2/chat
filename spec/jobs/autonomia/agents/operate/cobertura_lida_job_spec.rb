@@ -394,6 +394,21 @@ RSpec.describe Autonomia::Agents::Operate::CoberturaLidaJob, :aggregate_failures
       expect(falas).to be_empty
     end
 
+    # O turno da passagem guarda a última mensagem que leu, e ela costuma ser do atendente.
+    it 'na passagem, vale a hora da última mensagem lida, mesmo a da equipe' do
+      lida!
+      trocou!(30.seconds.ago)
+      da_equipe = lambda do |quando|
+        create(:message, account: account, conversation: conversa, inbox: inbox, message_type: :outgoing, sender: create(:user, account: account),
+                         created_at: quando).id
+      end
+      rodar({}, mensagem: da_equipe.call(40.seconds.ago), pedida_em: 20.seconds.ago.to_i)
+      expect(falas).to be_empty
+
+      rodar({}, mensagem: da_equipe.call(10.seconds.ago))
+      expect(falas.size).to eq(1)
+    end
+
     it 'quem perguntou na ligação tem resposta, sem a mensagem escrita antes da troca' do
       lida!
       pergunta.update!(created_at: 3.minutes.ago)
