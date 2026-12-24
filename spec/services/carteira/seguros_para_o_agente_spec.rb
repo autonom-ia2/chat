@@ -273,7 +273,7 @@ RSpec.describe Carteira::SegurosParaOAgente, :aggregate_failures do
                   seguros: [include(seguro: 1, numero_da_apolice: 'EX-1',
                                     procura: [{ pagina: 3, de: 'do seguro dele', diz: 'Alagamento: coberto' }])])
       expect(procura).to have_received(:call).with('enchente?').once
-      expect(consulta(seguro: '1').call[:seguros].sole[:como_responder]).to include('isso não é dúvida', 'sem dizer que não confirmou')
+      expect(consulta(seguro: '1').call[:seguros].sole[:como_responder]).to include('sem depender de como quebrou', 'A exclusão só tira')
 
       trecho['do_seguro'] = false
       expect(consulta(seguro: '1').call[:seguros].sole[:procura].sole[:de]).to eq('regra geral')
@@ -287,7 +287,7 @@ RSpec.describe Carteira::SegurosParaOAgente, :aggregate_failures do
         allow(procura).to receive(:call).and_return(achou)
         expect(consulta.call[:seguros].sole[:procura]).to eq(resposta)
       end
-      expect(described_class::Procura::NAO_APARECE).to include('não chame a equipe')
+      expect(described_class::Procura::NAO_APARECE).to include('pergunte se ele quer que a equipe veja', 'Só a chame se ele disser que sim')
     end
 
     it 'quando um trecho não conferiu, ou não coube, o agente conta o que veio e não garante a cobertura' do
@@ -302,20 +302,45 @@ RSpec.describe Carteira::SegurosParaOAgente, :aggregate_failures do
       end
 
       longo = trecho.merge('trecho' => 'a' * 1_900)
-      allow(procura).to receive(:call).and_return(achado.new([longo, longo], true, false))
+      allow(procura).to receive(:call).and_return(achado.new([longo, longo.merge('trecho' => 'b' * 1_900)], true, false))
       expect(consulta.call[:seguros].sole[:procura]).to match([include(pagina: 3), described_class::Procura::FALTOU])
     end
 
     it 'três cláusulas grandes cabem, e o que não couber perde a tabela em volta antes de ficar de fora' do
       lida(seguro('VALE'))
-      grande = trecho.merge('trecho' => 'a' * 1_000)
-      [[grande] * 3, [grande, grande, grande.merge('trecho' => 'b' * 1_500, 'curto' => 'c' * 900)]].each do |achados|
+      grande, segunda, terceira = %w[a b d].map { |letra| trecho.merge('trecho' => letra * 1_000) }
+      [[grande, segunda, terceira], [grande, segunda, trecho.merge('trecho' => "#{'b' * 600}#{'c' * 900}", 'curto' => 'c' * 900)]].each do |achados|
         allow(procura).to receive(:call).and_return(Carteira::Coberturas::Procura::Achado.new(achados, true, false))
         vieram = consulta.call[:seguros].sole[:procura]
 
-        expect(vieram.pluck(:diz)).to eq(['a' * 1_000, 'a' * 1_000, achados.last['curto'] || ('a' * 1_000)])
+        expect(vieram.pluck(:diz)).to eq(['a' * 1_000, 'b' * 1_000, achados.last['curto'] || ('d' * 1_000)])
         expect(consulta.call.to_json.length).to be < described_class::ESPACO_DO_TEXTO
       end
+    end
+
+    # #4204: a tabela inteira, três vezes, empurrava a exclusão para fora, e o agente mandava a pergunta para a equipe.
+    it 'a mesma tabela em volta de cada linha vai uma vez só, e a exclusão cabe' do
+      lida(seguro('VALE'))
+      tabela = "Para-brisa R$ 420,00 #{'x' * 1_300} Farol R$ 310,00"
+      achados = [trecho.merge('trecho' => tabela.last(1_200)), trecho.merge('trecho' => tabela), trecho.merge('trecho' => tabela.first(1_250)),
+                 trecho.merge('trecho' => 'Não estão cobertos arranhões.', 'pagina' => 4)]
+      allow(procura).to receive(:call).and_return(Carteira::Coberturas::Procura::Achado.new(achados, true, false))
+      dele = consulta.call[:seguros].sole
+
+      expect(dele[:procura].pluck(:diz)).to eq([tabela, 'Não estão cobertos arranhões.'])
+      expect(dele).to have_key(:como_responder)
+
+      # O curto com dois lugares da página não está dentro do inteiro, e o inteiro foi.
+      dois = trecho.merge('trecho' => "Farol R$ 310,00 #{'x' * 900} Farol R$ 310,00", 'curto' => 'Farol R$ 310,00 Farol R$ 310,00')
+      allow(procura).to receive(:call).and_return(Carteira::Coberturas::Procura::Achado.new([dois], true, false))
+      expect(consulta.call[:seguros].sole).to have_key(:como_responder)
+
+      # O maior encurta e perderia a linha que estava só nele: ela vai à parte, e nada falta.
+      um, outro = %w[e f].map { |letra| trecho.merge('trecho' => letra * 1_000) }
+      maior = trecho.merge('trecho' => "#{'g' * 900}#{'h' * 600}", 'curto' => 'g' * 900)
+      achados = [um, outro, maior, trecho.merge('trecho' => 'h' * 90)]
+      allow(procura).to receive(:call).and_return(Carteira::Coberturas::Procura::Achado.new(achados, true, false))
+      expect(consulta.call[:seguros].sole[:procura].pluck(:diz)).to eq(['e' * 1_000, 'f' * 1_000, 'g' * 900, 'h' * 90])
     end
 
     it 'sem saber de qual seguro ele fala, mostra a lista e não procura' do

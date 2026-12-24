@@ -165,6 +165,53 @@ RSpec.describe Carteira::Coberturas::Procura, :aggregate_failures do
     end
   end
 
+  # #4204: "riscou o vidro" ia para a equipe, porque o modelo copiou o título da cláusula e pulou o item do meio.
+  describe 'o título da cláusula com um item que não vem logo depois' do
+    let(:clausula) do
+      "Cláusula 9. Vidros e faróis\n9.1. A cobertura inclui os retrovisores externos.\n9.2. Não estão cobertos arranhões\ne manchas do vidro."
+    end
+
+    it 'vai a cláusula do título até o item, como está na página, sem outra procura' do
+      com_o_texto("Índice\nCláusula 9. Vidros e faróis\nCláusula 10. Guincho", "Vigência de um ano.\n#{clausula}\nCláusula 10. Guincho")
+      responde([["Cláusula 9. Vidros e faróis\n9.2. Não estão cobertos arranhões e manchas do vidro.", 2]])
+
+      expect(procurar).to have_attributes(inteiro: true, faltou: false)
+      expect(trechos.sole).to include(clausula.squish)
+    end
+
+    it 'o item escrito em dois lugares vai até o último, que pode ser a exclusão' do
+      pagina = "Cláusula 9. Vidros\n9.1. Estão cobertos danos aos vidros por colisão.\n9.2. Não estão cobertos danos aos vidros por arranhões."
+      com_o_texto(pagina)
+      responde([["Cláusula 9. Vidros\nestão cobertos danos aos vidros", 1]])
+
+      expect(trechos.sole).to include(pagina.squish)
+
+      # Longe demais para ir tudo: vão a cláusula e a outra frase.
+      com_o_texto("#{pagina}\n#{'Outra regra da apólice. ' * 70}Estão cobertos danos aos vidros por granizo.")
+      expect(trechos.sole).to include('Cláusula 9. Vidros 9.1.', 'Não estão cobertos danos aos vidros por arranhões.', 'por granizo.')
+    end
+
+    it 'a emenda que não cabe na resposta não vale, e o outro trecho segue' do
+      longa = ->(causa) { "Estão cobertos danos aos vidros por #{causa} #{'em via pública ou particular ' * 24}no país." }
+      frases = %w[colisão granizo vandalismo].map(&longa).join("\n#{'Outra regra da apólice. ' * 60}\n")
+      com_o_texto("Cláusula 9. Vidros #{'e faróis ' * 110}\n#{frases}\nGuincho até 400 km.")
+      responde([["Cláusula 9. Vidros\nestão cobertos danos aos vidros", 1], ['Guincho até 400 km.', 1]])
+
+      expect(trechos.sole).to include('Guincho até 400 km.')
+    end
+
+    it 'não vale com o item antes do título, com item que a página não tem, nem com os dois longe demais' do
+      [["9.2. Não estão cobertos arranhões\nCláusula 9. Vidros e faróis", clausula],
+       ["Cláusula 9. Vidros e faróis\n9.2. Estão cobertos arranhões", clausula],
+       ["Cláusula 9. Vidros e faróis\n9.2. Não estão cobertos arranhões",
+        "Cláusula 9. Vidros e faróis #{'texto da apólice ' * 90}9.2. Não estão cobertos arranhões"]].each do |copiado, pagina|
+        com_o_texto(pagina)
+        responde([[copiado, 1]])
+        expect(trechos).to be_nil
+      end
+    end
+  end
+
   describe 'a segunda procura' do
     it 'vem quando o trecho não confere, por dentro, e a resposta dela vale' do
       com_o_texto(aviso)

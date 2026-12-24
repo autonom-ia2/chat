@@ -211,7 +211,7 @@ RSpec.describe Autonomia::Agents::Tools::Native::SegurosDoCliente, :aggregate_fa
     expect(recebido.to_json).not_to include('equipe')
     orientacao = described_class::ORIENTACOES[:seguros]
     expect(orientacao.index('O que a lista não responde')).to be < orientacao.index('Só diga que não aparece')
-    expect(orientacao).to include('quando `procura` disser isso', 'não chame a equipe')
+    expect(orientacao).to include('quando `procura` disser isso')
     expect(described_class.description).to include('antes de dizer que não aparece nela')
 
     # Escrita só na regra dos vidros.

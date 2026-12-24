@@ -3,8 +3,8 @@
 module Carteira::SegurosParaOAgente::Procura
   DELE = 'do seguro dele'.freeze
   GERAL = 'regra geral'.freeze
-  NAO_APARECE = 'olhei a apólice inteira e isso não está escrito nela: responda que não aparece na apólice dele. É a resposta, não chame a equipe'
-                .freeze
+  NAO_APARECE = 'olhei a apólice inteira e isso não está escrito nela: responda que não aparece na apólice dele e pergunte se ele quer que a ' \
+                'equipe veja. Só a chame se ele disser que sim'.freeze
   NAO_DEU = 'não deu para confirmar isso no texto da apólice: diga o que você já sabe dela e passe a pergunta para a equipe'.freeze
   # Vai depois dos trechos: a exclusão que ficou de fora pode mudar a resposta.
   FALTOU = 'a apólice traz mais uma condição sobre isso, que não veio aqui: conte o que está escrito acima, sem garantir que está coberto, e ' \
@@ -12,9 +12,8 @@ module Carteira::SegurosParaOAgente::Procura
 
   # Vai com os trechos, quando a apólice inteira foi lida e tudo conferiu: ela inclui a peça e não conta como quebrou, e o agente tratava
   # isso como dúvida.
-  COMO_RESPONDER = 'é o que a apólice diz sobre isso. Se um trecho do seguro dele inclui a peça ou a situação, responda que o seguro cobre, ' \
-                   'com a franquia e a exclusão que estiver escrita. Ela não descreve cada jeito de quebrar ou perder, e isso não é dúvida: ' \
-                   'responda com o que está aqui, sem procurar mais e sem dizer que não confirmou'.freeze
+  COMO_RESPONDER = 'é o que a apólice diz. Se um trecho do seguro dele inclui a peça ou a situação, está coberto, sem depender de como quebrou. ' \
+                   'A exclusão só tira o que ela mesma nomeia: diga-a quando é o caso dele'.freeze
 
   module_function
 
@@ -24,14 +23,38 @@ module Carteira::SegurosParaOAgente::Procura
     achado = Carteira::Coberturas::Procura.new(apolice).call(pergunta)
     return { procura: NAO_APARECE } if achado&.nada?
 
-    cabem = que_cabem(achado&.trechos.to_a, espaco)
+    trechos = achado&.trechos.to_a
+    cabem = os_que_vao(trechos, espaco)
     return { procura: NAO_DEU } if cabem.empty?
 
-    faltou = achado.faltou || cabem.size < achado.trechos.size
+    faltou = achado.faltou || ficou_de_fora?(trechos, cabem)
     { procura: escritos(cabem, faltou: faltou), como_responder: (COMO_RESPONDER if achado.inteiro && !faltou) }.compact
   end
 
   def escritos(trechos, faltou:) = [*trechos.map { |um| em_texto(um) }, *(FALTOU if faltou)]
+
+  # Cada linha da tabela volta com a tabela em volta: a mesma, três vezes, tomava o lugar da exclusão (#4204).
+  def sem_repetir(trechos)
+    maiores = trechos.sort_by { |trecho| -trecho['trecho'].length }
+    trechos & maiores.each_with_object([]) { |trecho, ficam| ficam << trecho unless dentro_de_algum?(trecho['trecho'], trecho, ficam) }
+  end
+
+  # O maior pode encurtar e perder o que tinha dentro: aí vão todos, se couberem.
+  def os_que_vao(trechos, espaco)
+    vias = [sem_repetir(trechos), trechos].map { |lista| que_cabem(lista, espaco) }
+    vias.find { |via| !ficou_de_fora?(trechos, via) } || vias.first
+  end
+
+  # O curto pode juntar dois lugares da página, e aí não está dentro do inteiro: vale um dos dois.
+  def ficou_de_fora?(trechos, cabem)
+    trechos.any? { |trecho| trecho.values_at('trecho', 'curto').compact.none? { |texto| dentro_de_algum?(texto, trecho, cabem) } }
+  end
+
+  def dentro_de_algum?(texto, trecho, outros)
+    outros.any? do |outro|
+      trecho.values_at('pagina', 'do_seguro') == outro.values_at('pagina', 'do_seguro') && outro['trecho'].squish.include?(texto.squish)
+    end
+  end
 
   # Não cabem todos: os últimos vão com menos da tabela em volta, antes de algum ficar de fora.
   def que_cabem(trechos, espaco)

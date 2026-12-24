@@ -766,6 +766,29 @@ RSpec.describe Autonomia::Agents::Builder do
     end
   end
 
+  # #4204 — com a opção do seguro, a instrução não proíbe o que o agente faz.
+  describe 'a opção "Responder sobre o seguro do cliente"' do
+    let(:account) { com_a_carteira!(conta_da_fase2).tap { |conta| conta.enable_features!('agente_conhece_seguro') } }
+    let(:agent) { criar_principal(account) }
+    let(:thread) { Autonomia::Agents::BuildThread.create!(account: account, agent: agent) }
+
+    def contexto = described_class.new(account: account, build_thread: thread).send(:context_blocks).join("\n")
+
+    it 'ligada, manda não escrever, e remover, o que passa a pergunta do seguro para a equipe; desligada, nada muda' do
+      expect(contexto).not_to include('RESPONDE SOBRE O SEGURO')
+
+      ligar_o_seguro_no!(agent)
+      expect(contexto).to include('RESPONDE SOBRE O SEGURO', 'remova o que já estiver escrito assim')
+
+      trava = Autonomia::Agents::OpcaoDoSeguro::TRAVAS_DO_RAMO.first
+      agent.update!(config: agent.config.merge('base' => { 'texto' => Autonomia::Segmentos::Bloco::TEXTOS['seguros/corretora'] }))
+      expect(contexto).to include('Vocabulário do ramo')
+      expect(contexto).not_to include(trava)
+      ligar_o_seguro_no!(agent, ligado: false)
+      expect(contexto).to include(trava)
+    end
+  end
+
   # #1426 (t4e) — material grande: o Construtor recebe, junto do resumo, o índice por seção (páginas e o que cada parte cobre).
   describe 'knowledge context with the summary by section' do
     let(:agent) { Autonomia::Agents::Agent.create!(account: account, name: 'Clara', agent_type: 'support') }
