@@ -3,7 +3,8 @@
 # 1. a do seguro que já está na carteira: a mesma seguradora, o mesmo número e o mesmo termo (Carteira::Termo, a regra do gravador);
 # 2. a de outro seguro do mesmo documento (Carteira::DonoDoSeguro);
 # 3. a que tem o nome completo dele e o telefone ou o e-mail que está no PDF, mesmo sem ninguém ter confirmado o contato: o corretor
-#    da página não tem o nome do segurado. O telefone ou o e-mail sozinho não serve: a família usa um só.
+#    da página não tem o nome do segurado. O telefone ou o e-mail sozinho não serve: a família usa um só. Vale também no lugar da 2
+#    quando a 2 só acha uma ficha com dúvida.
 # Em todas, a ficha não pode ter outro documento do mesmo tipo; na 3, nem seguro de outro documento.
 #
 # A ficha achada não é alterada: o documento fica no seguro que entra, e a regra 2 a acha da próxima vez.
@@ -22,7 +23,7 @@ class Carteira::Trazer::Pdfs::JaTemFicha
   # lido: Carteira::ItemLido. -> Achada, com `pessoa` nil quando ninguém é ele.
   def achar(lido)
     ler(lido)
-    achada = pelo_seguro || pelo_documento || pelo_nome_e_contato if @documento
+    achada = pelo_seguro || sem_duvida(pelo_documento, pelo_nome_e_contato) if @documento
     achada || Achada.new(pessoa: nil, duvida: false)
   end
 
@@ -39,6 +40,8 @@ class Carteira::Trazer::Pdfs::JaTemFicha
   end
 
   private
+
+  def sem_duvida(*achadas) = achadas.compact.min_by { |achada| achada.duvida ? 1 : 0 }
 
   def ler(lido)
     @lido = lido
@@ -87,11 +90,10 @@ class Carteira::Trazer::Pdfs::JaTemFicha
   # Palavra por palavra: "Ana Bela" e "Anabela" podem ser duas pessoas.
   def mesmo_nome?(pessoa) = palavras(pessoa.name) == palavras(nome)
 
-  # A ficha costuma ter só parte do nome: "Ana" ou "Ana Bela" serve para "Ana Bela Souza".
+  # A ficha costuma ter só o primeiro nome: "Ana" serve para "Ana Bela Souza". "José Souza" e "José Souza Filho" podem ser pai e filho.
   def nome_combina?(pessoa)
     da_ficha = palavras(pessoa.name)
-    do_pdf = palavras(nome)
-    da_ficha.first == do_pdf.first && ((da_ficha - do_pdf).empty? || (do_pdf - da_ficha).empty?)
+    da_ficha.any? && [palavras(nome), palavras(nome).first(1)].include?(da_ficha)
   end
 
   def palavras(texto) = ActiveSupport::Inflector.transliterate(texto.to_s, locale: :en).downcase.split

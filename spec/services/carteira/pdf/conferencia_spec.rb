@@ -115,13 +115,17 @@ RSpec.describe Carteira::Pdf::Conferencia, :aggregate_failures do
       expect(cadastro).to include('numero' => 'EX-000111', 'dono_documento' => '12345678909')
     end
 
-    it 'o dono que chegou de outro lugar depois do toque fica' do
+    it 'o dono que chegou de outro lugar depois do toque sai com o número novo, e fica quando o número é o mesmo' do
       avisar(igual.except('mesmo_documento'))
       usar('pdf')
       apolice.reload.update!(dono_documento: '10020030088')
-
       desfazer
+      expect(cadastro).to include('numero' => 'EX-000111', 'dono_documento' => '12345678909')
 
+      avisar({ 'caso' => 'outro', 'numero' => 'EX-000111', 'segurado' => 'Outra Pessoa', 'outro_documento' => true })
+      usar('certo')
+      apolice.reload.update!(dono_documento: '10020030088')
+      desfazer
       expect(cadastro).to include('numero' => 'EX-000111', 'dono_documento' => '10020030088')
     end
 
@@ -204,6 +208,7 @@ RSpec.describe Carteira::Pdf::Conferencia, :aggregate_failures do
       expect(apolice.reload.dono_documento).to be_nil
 
       apolice.update!(dono_documento: '10020030088')
+      Carteira::Pdf::Desfazer.dono_lido_no_pdf(apolice)
       expect(apolice.reload.coberturas).to have_key('conferido')
       desfazer
       expect(apolice.reload.dono_documento).to eq('12345678909')
