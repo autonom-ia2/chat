@@ -35,6 +35,13 @@ class Carteira::NumeroDaConversa
       numero if ligacao.nil? || numero.de?(quem_ligou(conversation.inbox, ligacao))
     end
 
+    # Para onde a resposta vai agora, sem perguntar nada ao WhatsApp (Operate::DestinoDoSeguro). Vale com a conversa relida.
+    def destino(conversation)
+      return conversation.contact_inbox.source_id if oficial?(conversation)
+
+      endereco(conversation.contact) if pelo_qr_code?(conversation)
+    end
+
     def do_vinculo(contact_inbox) = new(telefone: contact_inbox.source_id)
 
     # No mesmo save da troca: a corretora mudou o telefone (Waha::TelefoneNovo tira o endereço) ou o conector gravou outro. O mesmo
