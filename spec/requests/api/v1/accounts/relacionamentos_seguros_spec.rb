@@ -168,7 +168,7 @@ RSpec.describe 'Carteira de seguros: leituras', type: :request do
     it 'vem no formato da tela: datas da vigência em AAAA-MM-DD, valor em reais, selo e dias prontos' do
       ler("seguros/#{seguro.id}")
 
-      expect(response.parsed_body).to eq(esperado.merge('pagamento' => nil, 'corretorNaApolice' => nil))
+      expect(response.parsed_body).to eq(esperado.merge('pagamento' => nil, 'corretorNaApolice' => nil, 'lendoPagamento' => false))
     end
 
     # #4146. Hoje, para a conta, é 12/11/2026.
@@ -208,6 +208,45 @@ RSpec.describe 'Carteira de seguros: leituras', type: :request do
       it 'só com o corretor não há pagamento, e a lista não carrega nenhum dos dois' do
         expect(pagamento(parcelas: nil, quantidade: nil, forma: nil)).to eq([nil, { 'nome' => 'Corretora Exemplo', 'susep' => nil }])
         expect(itens.sole.keys).not_to include('pagamento', 'corretorNaApolice')
+      end
+
+      describe 'a leitura que falta, pedida ao abrir o seguro' do
+        before do
+          allow(Carteira::Coberturas).to receive(:liberada?).and_return(true)
+          guardar_pdf_na(seguro)
+          seguro.update!(coberturas: { 'linhas' => [] }, coberturas_do_pdf: seguro.pdf.blob_id)
+        end
+
+        def abrir
+          ler("seguros/#{seguro.id}")
+          response.parsed_body.values_at('pagamento', 'lendoPagamento')
+        end
+
+        def pedir_a_leitura = have_enqueued_job(Carteira::LerCoberturasJob)
+
+        it 'é uma por PDF, por mais que se abra, e a lista não pede nenhuma' do
+          expect { itens }.not_to pedir_a_leitura
+          expect { 3.times { expect(abrir).to eq([nil, true]) } }.to pedir_a_leitura.once
+        end
+
+        it 'com a IA fora do ar, abrir de novo não vira outro pedido; no dia seguinte, sim' do
+          abrir
+          Carteira::Coberturas.desistiu!(seguro.reload)
+          expect { expect(abrir).to eq([nil, false]) }.not_to pedir_a_leitura
+
+          travel(25.hours)
+          expect { 2.times { abrir } }.to pedir_a_leitura.once
+        end
+
+        it 'não existe para o que já foi lido, mesmo sem parcela, nem para o seguro cancelado, nem sem a leitura liberada' do
+          seguro.update!(coberturas: { 'linhas' => [], 'pagamento' => {} })
+          expect { abrir }.not_to pedir_a_leitura
+          seguro.update!(coberturas: { 'linhas' => [] }, cancelado_em: agora)
+          expect { abrir }.not_to pedir_a_leitura
+          seguro.update!(cancelado_em: nil)
+          allow(Carteira::Coberturas).to receive(:liberada?).and_return(false)
+          expect { abrir }.not_to pedir_a_leitura
+        end
       end
     end
 

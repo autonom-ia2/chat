@@ -89,6 +89,8 @@ module Carteira::Coberturas
   # O PDF que espera a corretora conferir não é perguntado: o pagamento dele pode ser de outra pessoa.
   def falta_o_pagamento?(apolice) = !apolice.coberturas.to_h.keys.intersect?(%w[pagamento diferente])
 
+  def so_falta_o_pagamento?(apolice) = lidas?(apolice) && falta_o_pagamento?(apolice)
+
   # Não falta perguntar nada deste PDF.
   def completa?(apolice) = lidas?(apolice) && !falta_o_pagamento?(apolice)
 
@@ -136,6 +138,16 @@ module Carteira::Coberturas
     na_frente = agora && na_frente?(apolice)
     enfileirar(apolice, fila) if pediu || na_frente
     pediu
+  end
+
+  # A corretora abriu o seguro que tem as coberturas lidas e o pagamento não (#4146): é aí que ele é lido, uma vez por PDF. A leitura
+  # que falhou espera o prazo da rotina (PERDIDA): a gaveta pergunta de novo enquanto está aberta, e cada pergunta não pode ser outro
+  # pedido. Do seguro que já acabou, nada se lê: a leitura é paga.
+  def pedir_o_pagamento(apolice)
+    return unless so_falta_o_pagamento?(apolice) && apolice.pdf.attached? && liberada?(apolice.account)
+    return if apolice.cancelado_em || apolice.fim_vigencia < Carteira::Selo.hoje(apolice.account)
+
+    enfileirar(apolice, AgentToolsQueue::LEITURAS_AGORA) if apolice.with_lock { marcar(apolice, PERDIDA) }
   end
 
   def enfileirar(apolice, fila)

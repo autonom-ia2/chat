@@ -1,6 +1,8 @@
 {
   "PAGAMENTO_DO_SEGURO": {
     "TITULO": "Payment",
+    "LENDO": "Looking for the installments in the policy. It takes a minute or two.",
+    "CHEGOU": "The payment is now on the screen.",
     "PROXIMA": "Next: {data}, {valor}",
     "PROXIMA_HOJE": "Next: today, {valor}",
     "A_VENCER": "Still to come due: {quantas} of {total} installments, {valor}",

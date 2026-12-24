@@ -28,8 +28,8 @@
 # (Carteira::Coberturas::Diferenca), e a `versao`, que a tela devolve no toque (Carteira::Pdf::Conferencia). Nulo
 # quando não há o que conferir e para quem não pode editar.
 #
-# As parcelas e o corretor que a apólice traz (#4146): `pagamento` e `corretorNaApolice` (Carteira::Apresentacao::Pagamento), só no
-# seguro aberto na gaveta (`de`). A lista não os mostra, e não os carrega.
+# As parcelas e o corretor que a apólice traz (#4146): `pagamento`, `corretorNaApolice` e `lendoPagamento`
+# (Carteira::Apresentacao::Pagamento), só no seguro aberto na gaveta (`de`). A lista não os mostra, e não os carrega.
 #
 # O documento do segurado fica nulo até a decisão de onde o CPF e o CNPJ moram. O que é das próximas entregas (parcela,
 # endosso) vem vazio, com a chave presente: as peças da tela leem essas chaves e somem por dado ausente.

@@ -33,6 +33,7 @@ import {
 } from '../../carteira/rodapeDoSeguro';
 import { naoRenovou } from '../../carteira/situacaoDaRenovacao';
 import { useConversarComPessoa } from '../../carteira/useConversarComPessoa';
+import { usePagamentoEmLeitura } from '../../carteira/usePagamentoEmLeitura';
 import { useSeguroAberto } from '../../carteira/useSeguroAberto';
 import { useTextosDoSeguro } from '../../carteira/useTextosDoSeguro';
 import { useVerPdf } from '../../carteira/useVerPdf';
@@ -47,6 +48,7 @@ import DialogoAnexarPdf from './DialogoAnexarPdf.vue';
 import DialogoDeConfirmacao from './DialogoDeConfirmacao.vue';
 import FraseDoSeguro from './FraseDoSeguro.vue';
 import HistoriaDoSeguro from './HistoriaDoSeguro.vue';
+import LendoPagamento from './LendoPagamento.vue';
 import PagamentoDoSeguro from './PagamentoDoSeguro.vue';
 import PdfParaConferir from './PdfParaConferir.vue';
 import RenovacaoDoSeguro from './RenovacaoDoSeguro.vue';
@@ -100,7 +102,9 @@ import PalavrasSimples from './renovacao/PalavrasSimples.vue';
 // quando quem abriu não pode guardar a apólice nova. Quando a conexão cai, o
 // "Desfazer" que estava na tela continua: só ele sabe a `versao` a devolver.
 // #4146 — quando a apólice guardada diz o pagamento, a próxima parcela e o que
-// ainda vai vencer ficam antes dos dados (PagamentoDoSeguro.vue).
+// ainda vai vencer ficam antes dos dados (PagamentoDoSeguro.vue). Se ela ainda
+// não foi lida, abrir o seguro pede a leitura, e o lugar diz que está
+// procurando as parcelas.
 const props = defineProps({
   apoliceId: { type: Number, default: null },
   fonte: { type: Object, required: true },
@@ -137,6 +141,11 @@ const tg = (chave, valores) =>
 const textos = useTextosDoSeguro();
 const aberto = useSeguroAberto(props.fonte, toRef(props, 'apoliceId'));
 const { seguro } = aberto;
+const { chegou: pagamentoChegou } = usePagamentoEmLeitura(
+  props.fonte,
+  toRef(props, 'apoliceId'),
+  seguro
+);
 const verPdfDe = useVerPdf(props.fonte);
 const conversaNova = useTemplateRef('conversaNova');
 const conversarCom = useConversarComPessoa({
@@ -851,6 +860,10 @@ onMounted(() => {
           :abrindo-pdf="abrindoPdf"
           @ver-pdf="verPdf"
         />
+        <LendoPagamento v-else-if="seguro.lendoPagamento" />
+        <p role="status" data-carteira="pagamento-chegou" class="sr-only">
+          {{ pagamentoChegou ? t('PAGAMENTO_DO_SEGURO.CHEGOU') : '' }}
+        </p>
         <DadosDoSeguro :seguro="seguro" :agora="agora" />
         <PalavrasSimples
           v-if="comPalavras"

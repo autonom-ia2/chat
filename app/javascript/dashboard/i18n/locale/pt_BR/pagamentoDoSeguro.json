@@ -1,6 +1,8 @@
 {
   "PAGAMENTO_DO_SEGURO": {
     "TITULO": "Pagamento",
+    "LENDO": "Procurando as parcelas na apólice. Leva um ou dois minutos.",
+    "CHEGOU": "O pagamento já está na tela.",
     "PROXIMA": "Próxima: {data}, {valor}",
     "PROXIMA_HOJE": "Próxima: hoje, {valor}",
     "A_VENCER": "A vencer: {quantas} de {total} parcelas, {valor}",

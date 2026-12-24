@@ -1,5 +1,6 @@
 # O pagamento que a apólice traz (#4146), para a gaveta do seguro: `pagamento` e `corretorNaApolice`, lidos do PDF guardado
 # (Carteira::Coberturas.pagamento_de). Nulos quando o PDF ainda não foi lido, está para conferir ou não diz: a gaveta não mostra o bloco.
+# `lendoPagamento`: a leitura está em andamento, e a gaveta espera por ela.
 #
 # A apólice não diz o que já foi pago. `proxima` (a primeira que vence de hoje em diante, no hoje da conta) e `aVencer` (quantas e
 # quanto) são só conta de data: nulas no seguro cancelado e quando pode faltar parcela.
@@ -8,7 +9,8 @@ module Carteira::Apresentacao::Pagamento
 
   def de(apolice, hoje)
     lido = Carteira::Coberturas.pagamento_de(apolice).to_h
-    { pagamento: (na_tela(lido, apolice, hoje) if lido.except('corretor').present?), corretorNaApolice: corretor(lido['corretor']) }
+    { pagamento: (na_tela(lido, apolice, hoje) if lido.except('corretor').present?), corretorNaApolice: corretor(lido['corretor']),
+      lendoPagamento: Carteira::Coberturas.lendo?(apolice) }
   end
 
   def na_tela(lido, apolice, hoje)
