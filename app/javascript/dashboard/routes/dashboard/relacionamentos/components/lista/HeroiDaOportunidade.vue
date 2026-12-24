@@ -19,7 +19,7 @@ import { ACOES_DA_OPORTUNIDADE as ACOES } from '../../lista/useAcoesDaOportunida
 // criar campanha tem "Criar cards" como principal; quem não pode nenhum dos
 // dois lê o próximo passo (a ficha da pessoa). `ninguemRecebe`: o servidor disse
 // que ninguém do grupo pode receber campanha; o botão dela sai e a frase diz o
-// que fazer. Enquanto a lista chega, a frase vem sem número e os botões
+// que fazer. Enquanto a lista chega, ou se ela falhou, a frase vem sem número e os botões
 // esperam; enquanto um botão trabalha só ele fica, para a tela não pular quando
 // o ícone de espera o alarga. A frase é o título da tela e recebe o foco quando ela abre.
 const props = defineProps({

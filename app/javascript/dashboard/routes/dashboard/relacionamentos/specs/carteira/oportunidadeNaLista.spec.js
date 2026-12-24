@@ -242,6 +242,20 @@ describe('a lista na oportunidade', () => {
     expect(w.text()).not.toContain('Nova pessoa');
   });
 
+  it('a lista falhou: não anuncia o número antigo nem age por ele', async () => {
+    const w = await abrir();
+    RelacionamentosAPI.pessoas.mockRejectedValueOnce(erroHttp(500));
+    await w.get('input[type="search"]').setValue('ana');
+    await vi.waitFor(() =>
+      expect(w.find('[data-relacionamentos="erro"]').exists()).toBe(true)
+    );
+
+    expect(w.get(heroi).text()).not.toContain('2 clientes');
+    expect(
+      w.get(daCarteira('criar-campanha')).attributes('disabled')
+    ).toBeDefined();
+  });
+
   it('"Voltar para Seguros" volta à aba de onde a pessoa veio', async () => {
     const w = await abrir();
     await tocar(w, '[data-relacionamentos="voltar"]');
