@@ -675,6 +675,41 @@ describe('usePonteDaVoz', () => {
       expect(denovo).toEqual({ fim: 'ok', texto: null });
     });
 
+    it('foi de novo e virou a pergunta seguinte: a resposta do trabalho anterior não é a dela', async () => {
+      mockVoz.quedas += 1;
+      store.marcarNaoEnviada(mensagem);
+      await flushPromises();
+      reenviar.mockImplementation(({ id }) => {
+        store.reenviar(id);
+        store.marcarEsperando(id, true);
+      });
+      const denovo = estadoDe(pedir('Com quatro etapas'));
+      await flushPromises();
+      store.marcarEsperando(mensagem, false);
+      guiaDiz('Criei o funil.', { pedidoId: 10 });
+      await flushPromises();
+      expect(primeiro.texto).toBe('Criei o funil.');
+      expect(denovo.fim).toBe('esperando');
+      guiaDiz('Pus quatro etapas.', { pedidoId: 12 });
+      await flushPromises();
+      expect(denovo.texto).toBe('Pus quatro etapas.');
+    });
+
+    it('foi de novo, e a resposta dela já estava na tela: a fila segue', async () => {
+      mockVoz.quedas += 1;
+      store.marcarNaoEnviada(mensagem);
+      await flushPromises();
+      guiaDiz('Criei o funil.', { pedidoId: 10 });
+      const { idDoEnvio } = store.messages.find(({ id }) => id === mensagem);
+      guiaDiz('Pus quatro etapas.', { pedidoId: idDoEnvio });
+      await flushPromises();
+      const denovo = estadoDe(pedir('Com quatro etapas'));
+      await flushPromises();
+      store.subirParaAntesDaResposta(mensagem, idDoEnvio);
+      await flushPromises();
+      expect(denovo).toEqual({ fim: 'ok', texto: null });
+    });
+
     it('entrou no mesmo trabalho: não conta de novo', async () => {
       guiaDiz('Criei com quatro etapas.', { pedidoId: 10 });
       await flushPromises();

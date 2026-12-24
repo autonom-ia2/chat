@@ -126,15 +126,18 @@ export const usePonteDaVoz = ({
   };
 
   // A fala entrou num pedido cuja resposta já tinha chegado, e já foi contada. A que foi de novo (`refeito`) pode ter
-  // chegado da primeira vez: o painel a põe acima da resposta que já está na tela, e outra não vem.
+  // chegado da primeira vez: o painel a põe acima da resposta dela, que já está na tela, e outra não vem.
   const jaRespondida = ({ mensagem, juntoDe, refeito }) => {
     const lugar = posicaoDe(mensagem);
-    const { pedidoJunto, esperando: indo } = messages[lugar];
-    const depois = messages
+    const { pedidoJunto, idDoEnvio } = messages[lugar];
+    return messages
       .slice(lugar)
-      .filter(item => item.message_type === 'assistant' && !item.aviso);
-    if (refeito) return !indo && depois.length > 0;
-    return pedidoJunto && depois.some(item => item.pedidoId === juntoDe);
+      .filter(item => item.message_type === 'assistant' && !item.aviso)
+      .some(({ pedidoId }) =>
+        refeito
+          ? pedidoJunto || pedidoId === idDoEnvio
+          : pedidoJunto && pedidoId === juntoDe
+      );
   };
 
   const naoSaiu = ({ mensagem }) => messages[posicaoDe(mensagem)].naoEnviada;
@@ -164,8 +167,8 @@ export const usePonteDaVoz = ({
   watch(
     () => [
       store.conversaAtual(),
-      ...messages.map(({ id, pedidoJunto, naoEnviada, esperando: indo }) =>
-        [id, pedidoJunto, naoEnviada, indo].join(':')
+      ...messages.map(
+        item => `${item.id}:${item.pedidoJunto || ''}:${item.naoEnviada || ''}`
       ),
     ],
     () => {
