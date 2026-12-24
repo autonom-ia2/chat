@@ -7,7 +7,8 @@
 # cancelado, o já renovado que terminou e o que tem apólice nova na página não aparecem.
 #
 # O PDF que a corretora ainda não conferiu (`diferente`: Carteira::Coberturas) pode ser de outra pessoa: conta como se não
-# existisse, e a tela oferece pedir a apólice.
+# existisse, e a tela oferece pedir a apólice. O que ainda não foi lido passa na frente da fila (`pedir_leituras`) e aparece
+# quando a leitura diz que ele é deste seguro. Na conta sem a leitura, vale o que a corretora guardou.
 #
 # O telefone da assistência é o que está escrito na apólice (Carteira::Coberturas). Sem ele, a tela oferece pedir à
 # corretora: nenhum número é inventado. O botão forte é só do que a leitura marcou como o socorro principal (SOCORRO): sem a
@@ -24,6 +25,7 @@ class Carteira::MeusSeguros::Seguros
   # A marca que a leitura da apólice põe na linha do socorro principal daquele seguro (o guincho no carro, a assistência na casa).
   SOCORRO = 'socorro'.freeze
   DIGITOS = '^0-9'.freeze
+  FORA_DO_TELEFONE = '^0-9 .()+–-'.freeze
 
   def initialize(contato)
     @contato = contato
@@ -42,6 +44,7 @@ class Carteira::MeusSeguros::Seguros
 
   # apolices: os que a página pode mostrar (relation), dentro de `da_ficha`.
   def na_tela(apolices)
+    pedir_leituras(apolices)
     atuais = apolices_na_tela(apolices)
     renovados = ids_renovados(atuais)
     atuais.map { |apolice| linha(apolice).merge(renovado: renovados.include?(apolice.id)) }
@@ -50,6 +53,13 @@ class Carteira::MeusSeguros::Seguros
   # O seguro com PDF, só se ele está na página agora.
   def com_pdf(apolices, id)
     apolices_na_tela(apolices).find { |apolice| apolice.id == id.to_i && pdf?(apolice) }
+  end
+
+  # O PDF que chegou agora: uma leitura por PDF, a mesma que a rotina faria depois (Carteira::Coberturas).
+  def pedir_leituras(apolices)
+    em_dia = apolices_na_tela(apolices).reject { |apolice| situacao(apolice) == VENCEU }
+    faltam = em_dia.select { |apolice| apolice.pdf.attached? && Carteira::Coberturas.de(apolice).nil? }
+    faltam.each { |apolice| Carteira::Coberturas.pedir(apolice, agora: true) }
   end
 
   private
@@ -67,7 +77,15 @@ class Carteira::MeusSeguros::Seguros
   end
 
   def pdf?(apolice)
-    apolice.pdf.attached? && Carteira::Coberturas.de(apolice).to_h['diferente'].blank?
+    return false unless apolice.pdf.attached?
+
+    lidas = Carteira::Coberturas.de(apolice)
+    lidas ? lidas['diferente'].blank? : conferido?(apolice) || !Carteira::Coberturas.lendo?(apolice)
+  end
+
+  # A corretora já disse que este PDF é deste seguro; falta só ler as coberturas.
+  def conferido?(apolice)
+    apolice.coberturas.to_h.key?('conferido') && apolice.coberturas_do_pdf == apolice.pdf.blob_id
   end
 
   def situacao(apolice)
@@ -98,11 +116,35 @@ class Carteira::MeusSeguros::Seguros
     linhas.select { |linha| linha['contratada'] }.flat_map { |linha| telefones(linha) }
   end
 
-  # "4004-1234/0800 000 0004" são dois.
+  # A apólice escreve do jeito dela: "4004-1234/0800 000 0004" são dois, e em "0800 000 0004 (24 horas)" o 24 não é do número. O
+  # que não tem forma de telefone fica de fora: melhor pedir à corretora do que ligar para o lugar errado.
   def telefones(linha)
-    linha['telefone'].to_s.split('/').map(&:strip).filter_map do |telefone|
-      numero = telefone.delete(DIGITOS)
-      { nome: linha['nome'].to_s.truncate(NOME_MAXIMO), telefone: telefone, numero: numero, socorro: linha[SOCORRO] == true } if numero.present?
+    linha['telefone'].to_s.squish.tr(FORA_DO_TELEFONE, '/').split('/').filter_map do |trecho|
+      telefone = so_o_telefone(trecho)
+      next unless telefone
+
+      { nome: linha['nome'].to_s.truncate(NOME_MAXIMO), telefone: telefone, numero: telefone.delete(DIGITOS), socorro: linha[SOCORRO] == true }
     end
+  end
+
+  # O começo mais longo do trecho que é um telefone inteiro, ou nil.
+  def so_o_telefone(trecho)
+    partes = trecho.split.reject { |parte| parte.delete(DIGITOS).empty? }
+    partes.size.downto(1).map { |quantas| partes.first(quantas).join(' ') }.find { |texto| telefone?(texto.delete(DIGITOS)) }
+  end
+
+  # 4004-1234; celular sem DDD; 0800 ou com o zero na frente; com DDD, que nunca termina em zero; com o 55.
+  def telefone?(numero)
+    case numero.length
+    when 8 then true
+    when 9 then numero.start_with?('9')
+    when 10, 11 then numero.start_with?('0') || com_ddd?(numero)
+    when 12, 13 then numero.start_with?('55') && com_ddd?(numero.delete_prefix('55'))
+    else false
+    end
+  end
+
+  def com_ddd?(numero)
+    numero[0] != '0' && numero[1] != '0' && (numero.length == 11 ? numero[2] == '9' : numero[2].between?('2', '5'))
   end
 end

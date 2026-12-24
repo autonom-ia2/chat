@@ -18,13 +18,14 @@ class Carteira::MeusSeguros::Marca
   # O número para falar com a corretora, só dígitos: o da caixa por onde o link saiu, senão o de outra caixa de WhatsApp
   # da conta. nil quando não há nenhum.
   def self.whatsapp(account, inbox = nil)
-    caixas = [inbox, *account.inboxes.where(channel_type: ['Channel::Whatsapp', 'Channel::Api']).includes(:channel).order(:id)]
+    caixas = [inbox, *account.inboxes.where(channel_type: Carteira::MeusSeguros::Caminho::CANAIS).includes(:channel).order(:id)]
     caixas.compact.lazy.filter_map { |caixa| numero(caixa) }.first
   end
 
   def self.numero(inbox)
     canal = inbox.channel
-    telefone = canal.is_a?(Channel::Whatsapp) ? canal.phone_number : (Waha::NumeroDoCelular.de(canal) if canal.try(:waha_provider?))
+    do_canal = canal.is_a?(Channel::Whatsapp) || canal.try(:medium).to_s == 'whatsapp'
+    telefone = do_canal ? canal.phone_number : Waha::NumeroDoCelular.de(canal)
     telefone.to_s.delete(DIGITOS).presence
   end
   private_class_method :numero

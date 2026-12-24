@@ -4,7 +4,7 @@ require 'rails_helper'
 # cima. Os dados são fictícios.
 RSpec.describe Carteira::MeusSeguros::LinkNovo, :aggregate_failures do
   let(:account) { conta_com_carteira(locale: 'pt_BR') }
-  let(:conversa) { create(:conversation, account: account) }
+  let(:conversa) { create(:conversation, account: account, inbox: caixa_oficial(account)) }
   let(:link) { Carteira::LinkDosSeguros.criar!(conversa.contact) }
   let(:codigo) { described_class.codigo!(link) }
 
@@ -31,10 +31,12 @@ RSpec.describe Carteira::MeusSeguros::LinkNovo, :aggregate_failures do
   end
 
   it 'sem o código inteiro, com o de outra pessoa, vencido ou cancelado, a mensagem segue o atendimento normal' do
-    de_outro = create(:conversation, account: account)
+    de_outro = create(:conversation, account: account, inbox: conversa.inbox)
+    do_site = create(:conversation, account: account, contact: conversa.contact)
     expect(atendida?(chega('Quero ver meus seguros'))).to be(false)
     expect(atendida?(chega("Código: #{codigo.chop}"))).to be(false)
     expect(atendida?(chega(codigo, onde: de_outro))).to be(false)
+    expect(atendida?(chega(codigo, onde: do_site))).to be(false)
 
     link.update!(codigo_expira_em: 1.minute.ago)
     expect(atendida?(chega(codigo))).to be(false)
@@ -60,8 +62,10 @@ RSpec.describe Carteira::MeusSeguros::LinkNovo, :aggregate_failures do
     expect(conversa.reload).to be_open
   end
 
-  it 'se a fila falhar, a mensagem segue o atendimento normal' do
+  it 'se a fila falhar ou recusar, a mensagem segue o atendimento normal' do
     allow(Carteira::MeusSeguros::LinkNovoJob).to receive(:perform_later).and_raise(StandardError)
+    expect(atendida?(chega(codigo))).to be(false)
+    allow(Carteira::MeusSeguros::LinkNovoJob).to receive(:perform_later).and_return(false)
     expect(atendida?(chega(codigo))).to be(false)
   end
 

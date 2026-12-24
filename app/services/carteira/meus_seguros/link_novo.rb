@@ -1,9 +1,10 @@
 # O link que não abre mais (#4145): na página, um toque abre o WhatsApp do segurado com a mensagem pronta e um código. Quando
 # ela chega, o link novo sai sozinho, só para o número da ficha.
 #
-# O pedido é reconhecido pelo código, comparado inteiro. Nada lê o que a pessoa escreveu: sem o código, ou com o de outra
-# pessoa, a mensagem segue o atendimento normal. A reconhecida leva a marca ATENDIDA antes de os outros motores a verem
-# (Carteira::LinkDosSegurosListener): o agente e o robô da caixa não respondem por cima.
+# O pedido é reconhecido pelo código, comparado inteiro, e só no WhatsApp: nos outros canais ninguém confere quem escreve. Nada
+# lê o que a pessoa escreveu: sem o código, ou com o de outra pessoa, a mensagem segue o atendimento normal. A reconhecida leva
+# a marca ATENDIDA antes de os outros motores a verem (Carteira::LinkDosSegurosListener): o agente e o robô da caixa não
+# respondem por cima.
 class Carteira::MeusSeguros::LinkNovo
   ATENDIDA = 'carteira_link_dos_seguros_id'.freeze
   PREFIXO = 'MS-'.freeze
@@ -25,12 +26,15 @@ class Carteira::MeusSeguros::LinkNovo
     return if link.nil?
 
     # Primeiro a fila: se ela falhar, a mensagem fica sem a marca e segue o atendimento normal.
-    Carteira::MeusSeguros::LinkNovoJob.perform_later(link.id, mensagem.id)
+    return unless Carteira::MeusSeguros::LinkNovoJob.perform_later(link.id, mensagem.id)
+
     # Sem callbacks: a mensagem acabou de nascer, e isto não é uma mudança dela para quem ouve.
     mensagem.update_columns(additional_attributes: mensagem.additional_attributes.to_h.merge(ATENDIDA => link.id)) # rubocop:disable Rails/SkipsModelValidations
   end
 
   def self.do_codigo(codigo, mensagem)
+    return unless Crm::BookingV2::MeetingClient.whatsapp_inbox?(mensagem.inbox)
+
     link = Carteira::LinkDosSeguros.nao_cancelados.where(codigo_expira_em: Time.current..)
                                    .find_by(account_id: mensagem.account_id, contact_id: mensagem.conversation.contact_id,
                                             codigo_digest: Carteira::LinkDosSeguros.digest(codigo))

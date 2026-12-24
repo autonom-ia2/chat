@@ -14,6 +14,7 @@ class Carteira::MeusSeguros::Mandar
   def call(cpf: nil)
     guardar(cpf) if cpf.present?
     recusar('falta_dado') if falta_dado?
+    adiantar_leituras
 
     envio = Carteira::MeusSeguros::Envio.new(@contato, user: @user)
     case @caminho.qual
@@ -41,6 +42,12 @@ class Carteira::MeusSeguros::Mandar
     numero = Relacionamentos::NumeroDeDocumento.new(cpf)
     recusar('cpf_invalido') unless numero.valido? && numero.cpf?
     Relacionamentos::Documentos.new(@contato.account).guardar(@contato, cpf)
+  end
+
+  # O PDF que a corretora acabou de guardar já vai lido quando o cliente abrir o link.
+  def adiantar_leituras
+    seguros = Carteira::MeusSeguros::Seguros.new(@contato)
+    seguros.pedir_leituras(seguros.da_ficha)
   end
 
   def falta_dado?

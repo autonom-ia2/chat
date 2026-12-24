@@ -77,7 +77,12 @@ const socorro = computed(() =>
     ? tm(`SOCORRO.${tipo.value.toUpperCase()}`)
     : principal.value?.nome
 );
-const ligar = telefone => `tel:${soDigitos(telefone)}`;
+// Com DDD vai o +55, que completa de qualquer cidade. O 0800 e o 4004 vão como estão.
+const ligar = telefone => {
+  const numero = soDigitos(telefone);
+  if (numero.startsWith('0') || numero.length < 10) return `tel:${numero}`;
+  return numero.length < 12 ? `tel:+55${numero}` : `tel:+${numero}`;
+};
 </script>
 
 <template>

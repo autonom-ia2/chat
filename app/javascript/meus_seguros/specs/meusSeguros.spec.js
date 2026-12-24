@@ -157,6 +157,20 @@ describe('os seguros', () => {
     expect(w.find('[data-selo]').exists()).toBe(false);
   });
 
+  it('com DDD, liga com o +55, que completa de qualquer cidade', async () => {
+    const w = await comSeguros([
+      {
+        ...CARRO,
+        assistencia: ['(11) 3000-0004', '+55 11 3000-0005', '4004-0001'].map(
+          telefone => ({ nome: 'Guincho', telefone, principal: false })
+        ),
+      },
+    ]);
+    expect(
+      w.findAll('[data-telefone]').map(item => item.attributes('href'))
+    ).toEqual(['tel:+551130000004', 'tel:+551130000005', 'tel:40040001']);
+  });
+
   it('sem telefone nem apólice, pede à corretora; perto do fim, oferece renovar', async () => {
     const w = await comSeguros([
       casa({ assistencia: [], temPdf: false, dias: 12 }),
