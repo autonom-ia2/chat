@@ -8,11 +8,16 @@ import JanelaDaLigacaoWaha from '../JanelaDaLigacaoWaha.vue';
 
 // #4168 — com a conversa da ligação aberta, o cartão mora nela; uma gaveta por
 // cima da conversa o esconderia, então ele flutua até a gaveta fechar.
-const mocks = vi.hoisted(() => ({ algoNaFrente: null, gavetaAberta: null }));
+const mocks = vi.hoisted(() => ({
+  algoNaFrente: null,
+  gavetaAberta: null,
+  naFrente: null,
+}));
 vi.mock('dashboard/composables/useJanelaAberta', async () => {
   const { ref } = await import('vue');
   mocks.algoNaFrente = ref(false);
   mocks.gavetaAberta = ref(false);
+  mocks.naFrente = ref(null);
   return { useJanelaAberta: () => mocks };
 });
 vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: chave => chave }) }));
@@ -91,7 +96,7 @@ describe('JanelaDaLigacaoWaha', () => {
 
     await abrirGaveta(true);
     expect(wrapper.find('.fixed').classes()).toContain(
-      'bottom-[calc(6rem+var(--guia-embaixo,0px))]'
+      'bottom-[calc(7.5rem+var(--guia-embaixo,0px))]'
     );
   });
 });

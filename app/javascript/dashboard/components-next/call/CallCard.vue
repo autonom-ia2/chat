@@ -41,6 +41,12 @@ const props = defineProps({
     type: Boolean,
     default: false,
   },
+  // #4168: com uma gaveta ou janela aberta, ir para a conversa apagaria o que a
+  // pessoa escreve nela; o atalho volta quando ela fechar.
+  hideConversationLink: {
+    type: Boolean,
+    default: false,
+  },
 });
 
 defineEmits([
@@ -300,11 +306,12 @@ const channelIcon = computed(() =>
 
     <!-- Footer: go to conversation thread -->
     <NextButton
-      v-if="call?.conversationId"
+      v-if="call?.conversationId && !hideConversationLink"
       slate
       ghost
       trailing-icon
       class="!justify-between !px-2 !mx-2"
+      :class="isKeypadOpen && '[@media(max-height:31rem)]:hidden'"
       @click="$emit('goToConversation')"
     >
       <template #icon>

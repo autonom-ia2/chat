@@ -84,7 +84,7 @@ const LIMITE_DO_TOQUE_MS = 3 * 60 * 1000;
 
 const ligacoes = useLigacoesWahaStore();
 const escuta = useEscutaStore();
-const { algoNaFrente, gavetaAberta } = useJanelaAberta();
+const { algoNaFrente, gavetaAberta, naFrente } = useJanelaAberta();
 const { t } = useI18n();
 const route = useRoute();
 const router = useRouter();
@@ -943,14 +943,25 @@ onBeforeUnmount(() => {
   toque?.pause();
 });
 
+const NO_PE_DA_TELA_BAIXA = '[@media(max-height:31rem)]:!bottom-2';
 const lugar = computed(() => {
+  const { emCurso } = ligacoes;
   if (!celular.value)
-    return 'ltr:right-[calc(1rem+var(--guia-ao-lado,0px))] rtl:right-4 bottom-36 w-[400px] max-w-[calc(100vw-2rem-var(--guia-ao-lado,0px))]';
+    return [
+      'ltr:right-[calc(1rem+var(--guia-ao-lado,0px))] rtl:right-4 w-[400px] max-w-[calc(100vw-2rem-var(--guia-ao-lado,0px))]',
+      // A janela nativa fica no meio da tela: no pé, o cartão não tapa os botões dela (#4168).
+      naFrente.value ? 'bottom-4' : 'bottom-36',
+      !emCurso && NO_PE_DA_TELA_BAIXA,
+    ];
   // Com uma gaveta aberta, o que ela pergunta fica no alto e os botões no rodapé: o cartão fica entre os dois (#4168).
   if (gavetaAberta.value)
-    return 'inset-x-3 bottom-[calc(6rem+var(--guia-embaixo,0px))]';
-  return ligacoes.emCurso
-    ? 'inset-x-3 top-24'
+    return [
+      'inset-x-3 bottom-[calc(7.5rem+var(--guia-embaixo,0px))]',
+      !emCurso && NO_PE_DA_TELA_BAIXA,
+    ];
+  if (emCurso) return 'inset-x-3 top-24';
+  return naFrente.value
+    ? 'inset-x-3 top-3'
     : 'inset-x-3 bottom-[calc(0.75rem+var(--guia-embaixo,0px))]';
 });
 </script>
@@ -985,6 +996,7 @@ const lugar = computed(() => {
           :em-outra-ligacao-com="emOutraLigacaoCom(ligacao)"
           :fone-trocado="ligacao.foneTrocado"
           :na-conversa="naConversa(ligacao)"
+          :algo-aberto="algoNaFrente"
           :espera="ligacao.espera"
           :tempo-de-espera="tempoDeEspera(ligacao)"
           :espera-longa="esperaLonga(ligacao)"

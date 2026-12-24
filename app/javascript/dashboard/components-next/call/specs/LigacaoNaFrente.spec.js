@@ -129,6 +129,27 @@ describe('LigacaoNaFrente', () => {
     expect(dialogo.emitted('close')).toHaveLength(1);
   });
 
+  it('com o Tab, a volta da gaveta passa pelo cartão, nos dois sentidos', async () => {
+    const painel = montar(SidePanel, {
+      slots: { default: () => h('input', { id: 'campo' }) },
+    });
+    painel.vm.open();
+    await quadro();
+    const teclar = (el, shiftKey = false) => {
+      el.focus();
+      el.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Tab', shiftKey, bubbles: true })
+      );
+      return document.activeElement;
+    };
+    const fechar = naTela('[role="dialog"] button');
+
+    expect(teclar(naTela('#campo'))).toBe(naTela('[data-atender]'));
+    expect(teclar(naTela('[data-atender]'))).toBe(fechar);
+    expect(teclar(fechar, true)).toBe(naTela('[data-atender]'));
+    expect(teclar(naTela('[data-atender]'), true)).toBe(naTela('#campo'));
+  });
+
   it('avisa os cartões que há uma gaveta aberta, e só enquanto houver ligação', async () => {
     const { algoNaFrente, gavetaAberta } = useJanelaAberta();
     const painel = montar(SidePanel);

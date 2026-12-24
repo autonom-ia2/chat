@@ -25,7 +25,7 @@ import countriesList from 'shared/constants/countries.js';
 
 const RINGTONE_URL = '/audio/dashboard/ringtone.mp3';
 
-const { algoNaFrente, gavetaAberta } = useJanelaAberta();
+const { algoNaFrente, gavetaAberta, naFrente } = useJanelaAberta();
 const route = useRoute();
 const router = useRouter();
 const store = useStore();
@@ -203,8 +203,8 @@ const handleEndCall = async () => {
 const handleJoinCall = async call => {
   if (!call || isJoining.value) return;
   const { conversation } = getCallInfo(call);
-  // Ir para a conversa fecharia a gaveta ou janela em que a pessoa escreve (#4168): ela fica onde está, e o cartão
-  // continua com "Ir para a conversa".
+  // Ir para a conversa fecharia a gaveta ou janela em que a pessoa escreve (#4168): ela fica onde está, e "Ir
+  // para a conversa" volta ao cartão quando ela fechar.
   const escrevendo = algoNaFrente.value;
 
   if (hasActiveCall.value) {
@@ -280,19 +280,25 @@ watch(
 );
 
 onBeforeUnmount(stopRingtone);
+
+// #4168: o cartão não tapa os botões do que está aberto. Na gaveta eles ficam no rodapé (mais alto no celular); a
+// janela nativa fica no meio da tela, ou no pé dela no celular.
+const lugar = computed(() => {
+  if (gavetaAberta.value)
+    return 'bottom-[calc(6rem+var(--guia-embaixo,0px))] max-sm:bottom-[calc(7.5rem+var(--guia-embaixo,0px))]';
+  if (naFrente.value)
+    return 'max-md:top-24 md:bottom-[calc(1rem+var(--guia-embaixo,0px))] [@media(max-height:31rem)]:has-[#voice-call-keypad]:!top-auto';
+  return 'bottom-[calc(1rem+var(--guia-embaixo,0px))]';
+});
 </script>
 
-<!-- Com uma gaveta aberta, o cartão sobe e deixa livres os botões do rodapé dela (#4168). -->
+<!-- Com o celular deitado e o teclado aberto, o cartão usa a altura toda, para nenhum número sair da tela (#4168). -->
 <!-- eslint-disable-next-line vue/no-root-v-if -->
 <template>
   <div
     v-if="incomingCalls.length || hasActiveCall"
-    class="fixed end-[calc(1rem+var(--guia-ao-lado,0px))] z-50 flex flex-col gap-3 w-[calc(100%-2rem-var(--guia-ao-lado,0px))] max-w-[400px]"
-    :class="
-      gavetaAberta
-        ? 'bottom-[calc(6rem+var(--guia-embaixo,0px))]'
-        : 'bottom-[calc(1rem+var(--guia-embaixo,0px))]'
-    "
+    class="fixed end-[calc(1rem+var(--guia-ao-lado,0px))] z-50 flex flex-col gap-3 [@media(max-height:31rem)]:has-[#voice-call-keypad]:!bottom-1 w-[calc(100%-2rem-var(--guia-ao-lado,0px))] max-w-[400px]"
+    :class="lugar"
   >
     <!-- Stacked incoming calls (shown above the primary card) -->
     <CallCard
@@ -301,6 +307,7 @@ onBeforeUnmount(stopRingtone);
       :call="call"
       :state="stackedCardState(call)"
       :call-info="getCallInfo(call)"
+      :hide-conversation-link="algoNaFrente"
       @accept="handleJoinCall(call)"
       @reject="rejectIncomingCall(call.callSid)"
       @dismiss="dismissCall(call.callSid)"
@@ -317,6 +324,7 @@ onBeforeUnmount(stopRingtone);
       :is-muted="isMuted"
       :show-mute="hasActiveCall"
       :show-keypad="showKeypad"
+      :hide-conversation-link="algoNaFrente"
       @accept="handleJoinCall(primaryIncomingCall)"
       @reject="rejectIncomingCall(primaryIncomingCall?.callSid)"
       @dismiss="dismissCall(primaryIncomingCall?.callSid)"

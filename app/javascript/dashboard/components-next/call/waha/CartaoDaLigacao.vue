@@ -47,6 +47,9 @@ const props = defineProps({
   // A pessoa já está na conversa desta ligação: o atalho "Ir para a conversa" some (Recusar
   // e Diminuir ficam).
   naConversa: { type: Boolean, default: false },
+  // Há uma gaveta ou janela aberta (#4168): sair da tela apagaria o que a pessoa escreve nela, então os botões que
+  // levam a outro lugar voltam quando ela fechar.
+  algoAberto: { type: Boolean, default: false },
   // #3530: a agente de IA que atende se ninguém atender ('' = nenhuma) e em quantos toques (0 = já vai atender).
   agente: { type: String, default: '' },
   toquesDaAgente: { type: Number, default: null },
@@ -199,6 +202,7 @@ const mostraIrParaConversa = computed(
   () =>
     props.conversaId &&
     !props.naConversa &&
+    !props.algoAberto &&
     (tocando.value ||
       emLigacao.value ||
       reconectando.value ||
@@ -213,7 +217,11 @@ const chamando = computed(() =>
 );
 // Quem atendeu foi a agente de IA: acompanhar na conversa é o passo principal, e Fechar fica ao lado.
 const acompanharNaConversa = computed(
-  () => comAgenteIa.value && Boolean(props.conversaId) && !props.naConversa
+  () =>
+    comAgenteIa.value &&
+    Boolean(props.conversaId) &&
+    !props.naConversa &&
+    !props.algoAberto
 );
 // Na própria conversa, tocando: o cartão fica deitado na largura da coluna, baixo, para não esconder as mensagens.
 // Uma linha com quem liga e "Tocando", o aviso da agente (se houver) e os botões lado a lado. Depois que a agente de
@@ -690,12 +698,15 @@ const TONS = {
   neutro: 'bg-n-alpha-2 outline-n-alpha-3 text-n-slate-12',
 };
 
-// Quando começa a tocar, o foco vai para "Atender" (teclado e leitor de tela).
+// Quando começa a tocar, o foco vai para "Atender" (teclado e leitor de tela). Quem está escrevendo continua no campo
+// (#4168): com o foco no botão, a barra de espaço atenderia sem querer.
+const ESCREVENDO = 'input, textarea, [contenteditable="true"]';
 const atender = ref(null);
 watch(
   tocando,
   agora => {
-    if (agora) nextTick(() => atender.value?.$el?.focus?.());
+    if (!agora || document.activeElement?.matches(ESCREVENDO)) return;
+    nextTick(() => atender.value?.$el?.focus?.());
   },
   { immediate: true }
 );
@@ -1358,6 +1369,7 @@ const BOTAO = 'flex-1 !h-11';
 
       <template v-else-if="acabouSemConversa">
         <NextButton
+          v-if="!algoAberto"
           :label="tx('ESCREVER_PARA_O_CLIENTE')"
           icon="i-ph-chat-circle-text-bold"
           blue

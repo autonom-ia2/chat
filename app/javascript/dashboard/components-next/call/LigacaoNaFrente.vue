@@ -1,5 +1,5 @@
 <script setup>
-import { computed, defineAsyncComponent } from 'vue';
+import { computed, defineAsyncComponent, useTemplateRef } from 'vue';
 import { useMapGetter } from 'dashboard/composables/store';
 import {
   useJanelaAberta,
@@ -7,6 +7,7 @@ import {
 } from 'dashboard/composables/useJanelaAberta';
 import { useCallsStore } from 'dashboard/stores/calls';
 import { useLigacoesWahaStore } from 'dashboard/stores/ligacoesWaha';
+import { useTecladoDaLigacao } from './useTecladoDaLigacao';
 import JanelaDaLigacaoWaha from './waha/JanelaDaLigacaoWaha.vue';
 
 const FloatingCallWidget = defineAsyncComponent(
@@ -23,7 +24,9 @@ const naFlutuante = computed(
   () => chamadas.hasActiveCall || chamadas.hasIncomingCall
 );
 
-const { naFrente } = useJanelaAberta();
+const { naFrente, gavetaAberta } = useJanelaAberta();
+const raiz = useTemplateRef('raiz');
+useTecladoDaLigacao(raiz, gavetaAberta);
 useObservarJanelas(
   computed(() => naFlutuante.value || ligacoesWaha.ligacoes.length > 0)
 );
@@ -32,6 +35,7 @@ useObservarJanelas(
 <template>
   <Teleport :to="naFrente || 'body'" :disabled="!naFrente">
     <div
+      ref="raiz"
       data-ligacao-na-frente
       :dir="isRTL ? 'rtl' : 'ltr'"
       class="fixed z-[10002] text-base text-start text-n-slate-12"
