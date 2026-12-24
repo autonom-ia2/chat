@@ -99,14 +99,10 @@ class Carteira::Coberturas::Ler
   # A lista das parcelas pode continuar na página ao lado, que não foi lida: ficam os vencimentos, com o aviso de que pode faltar.
   def do_que_foi_lido(lido)
     primeira, ultima = lido['contadas']
-    return lido['pagamento'] if primeira.nil? || todas_lidas?([primeira - 1, 1].max..[ultima + 1, paginas.total].min)
+    return lido['pagamento'] if primeira.nil? || ([primeira - 1, 1].max..[ultima + 1, paginas.total].min).all? { |numero| paginas.lida?(numero) }
 
     { **lido['pagamento'].except('quantidade'), 'incompleta' => true }
   end
-
-  def todas_lidas?(numeros) = numeros.all? { |numero| escolhidas.any? { |pagina| pagina.numero == numero && !cortada?(pagina) } }
-
-  def cortada?(pagina) = pagina.texto.length >= Carteira::Leitor::Paginas::MAXIMO_POR_PAGINA
 
   def perguntar(pergunta)
     pergunta.new(account: @account, cliente: @cliente).call(escolhidas, documento: documento_do_pdf)
@@ -182,7 +178,7 @@ class Carteira::Coberturas::Ler
   def so_dele?(lido) = lido['outros_segurados'] == false && paginas.sem_documento_de_fora?
 
   def inteiro?
-    paginas.total == escolhidas.size && escolhidas.none? { |pagina| cortada?(pagina) }
+    paginas.total == escolhidas.size && escolhidas.none? { |pagina| pagina.texto.length >= Carteira::Leitor::Paginas::MAXIMO_POR_PAGINA }
   end
 
   # A IA que falhou aqui sobe para tentar de novo, como na leitura das coberturas. O PDF que não dá para ler fica sem aviso.

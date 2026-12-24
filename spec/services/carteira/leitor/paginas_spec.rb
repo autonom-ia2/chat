@@ -236,6 +236,25 @@ RSpec.describe Carteira::Leitor::Paginas do
     end
   end
 
+  it 'a página em branco conta como lida; a que não foi escolhida, a cortada e a que o OCR não leu, não' do
+    lidas = lambda do |*paginas, maximo: 3|
+      com_pdf(paginas) do |caminho|
+        leitor = described_class.new(caminho, ocr: true, maximo: maximo, seguintes: true)
+        (1..paginas.size).map { |numero| leitor.lida?(numero) }
+      end
+    end
+    parcelas = 'As dez parcelas do seguro, com os vencimentos'
+
+    allow(processadores::Ocr).to receive(:ler).and_return('')
+    expect(lidas.call(parcelas, :sem_texto)).to eq([true, true])
+    expect(lidas.call(parcelas, parcelas, maximo: 1)).to eq([true, false])
+    allow(processadores::Ocr).to receive(:ler).and_raise(processadores::Ocr::Falhou)
+    allow_any_instance_of(described_class).to receive(:em_branco?).and_return(false) # rubocop:disable RSpec/AnyInstance
+    expect(lidas.call(parcelas, :sem_texto)).to eq([true, false])
+    stub_const("#{described_class}::MAXIMO_POR_PAGINA", 20)
+    expect(lidas.call(parcelas)).to eq([false])
+  end
+
   # #4146: o PDF inteiro só vai ao cliente se as páginas que ninguém leu não são de outra pessoa.
   it 'diz se as páginas que não foram lidas trazem um CPF ou CNPJ que não está nas lidas' do
     conferir = lambda do |*fim|
