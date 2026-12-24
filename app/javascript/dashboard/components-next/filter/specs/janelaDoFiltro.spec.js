@@ -43,7 +43,7 @@ describe('useJanelaDoFiltro', () => {
     guia.value = 0;
     const condicoes = ref(2);
     const rolar = vi.fn();
-    const Lista = defineComponent({
+    const Lista = {
       setup() {
         const { listaDeCondicoes } = useJanelaDoFiltro();
         return () =>
@@ -55,7 +55,7 @@ describe('useJanelaDoFiltro', () => {
             )
           );
       },
-    });
+    };
     const antes = Element.prototype.scrollIntoView;
     Element.prototype.scrollIntoView = function rolarAte() {
       rolar(this.dataset.condicao);
