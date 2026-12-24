@@ -185,14 +185,15 @@ RSpec.describe 'Carteira de seguros: seguro de outra corretora', type: :request 
       expect(seguro.eventos.count).to eq(2)
     end
 
-    it 'pedir de novo não passa por cima do que já foi corrigido à mão, e o seguro desfeito não volta' do
+    it 'pedir de novo só não mexe no campo que já foi corrigido à mão, e o seguro desfeito não volta' do
       leitura_id = ler_e_responder
       guardar(leitura_id)
       seguro = pessoa.apolices.sole
       Carteira::Corrigir.new(seguro, { 'seguradora' => 'Seguradora Corrigida' }, user: admin).call
 
-      guardar(leitura_id, quer: false)
-      expect(seguro.reload).to have_attributes(seguradora: 'Seguradora Corrigida', lembrete_aceito_em: nil)
+      guardar(leitura_id, quer: false, valor: 980)
+      expect(seguro.reload).to have_attributes(seguradora: 'Seguradora Corrigida', seguradora_chave: 'seguradoracorrigida', valor_centavos: 98_000,
+                                               lembrete_aceito_em: nil)
 
       Carteira::DeFora::Apagar.new(seguro).call
       guardar(leitura_id)

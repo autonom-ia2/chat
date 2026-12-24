@@ -21,7 +21,7 @@
 #
 # A resposta que se perdeu no caminho (#4126): a tela pede de novo, com uma leitura que já saiu. O seguro que ela criou
 # (`valores.leitura` do `chegou_de_fora`) é devolvido, com a última resposta do lembrete e o último formulário, em vez de
-# mandar a pessoa ler o PDF outra vez. O que alguém já corrigiu à mão no seguro fica.
+# mandar a pessoa ler o PDF outra vez. O campo que alguém já corrigiu à mão no seguro fica.
 class Carteira::DeFora::Guardar
   TEXTO_MAXIMO = 255
   CHEGOU = 'chegou_de_fora'.freeze
@@ -65,8 +65,15 @@ class Carteira::DeFora::Guardar
   end
 
   def acertar(apolice, dados, quer_lembrete)
-    apolice.update!(com_comeco_que_cabe({ inicio_vigencia: apolice.inicio_vigencia }.merge(dados))) if apolice.corrigido_a_mao.empty?
+    vigencia = { inicio_vigencia: apolice.inicio_vigencia, fim_vigencia: apolice.fim_vigencia }
+    apolice.update!(com_comeco_que_cabe(vigencia.merge(dados.except(*corrigidas_a_mao(apolice)))))
     lembrar(apolice, quer_lembrete)
+  end
+
+  # As colunas dos campos corrigidos à mão, com a forma de comparação da seguradora e do número.
+  def corrigidas_a_mao(apolice)
+    colunas = Carteira::Campos::COLUNAS.values_at(*apolice.corrigido_a_mao).compact
+    colunas + colunas.map { |coluna| :"#{coluna}_chave" }
   end
 
   def devolver_repetido(dados, quer_lembrete)
