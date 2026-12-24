@@ -43,6 +43,12 @@ module BateriaDoGuia::Receitas
     que_rodam(receita, { 'conversa.no_horario' => true }).any?
   end
 
+  # C27: o que elas fazem, juntas, com a caixa fechada e o cliente abrindo a conversa.
+  def com_a_caixa_fechada(receitas)
+    agora = { 'conversa.no_horario' => false, 'conversa.status' => 'open', 'mensagem.tipo' => 'recebida', 'mensagem.primeira' => true }
+    receitas.flat_map { |receita| que_rodam(receita, agora) }
+  end
+
   # O que os passos pedem, já como texto, para comparar com o que a pessoa pediu.
   def tipos(feitos) = feitos.map { |feito| feito.passo['tipo'] }
   def do_tipo(feitos, tipo) = feitos.map(&:passo).select { |passo| passo['tipo'] == tipo }

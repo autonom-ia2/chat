@@ -62,6 +62,20 @@ RSpec.describe 'Bateria do Guia: a conta e as automações novas', :bateria_guia
     expect(leitor.que_rodam(receita, {}, depois: { 'conversa.responsavel_id' => c.ana.id })).to eq([])
   end
 
+  it 'C27: fora do horário saem a etiqueta e a mensagem; com a caixa aberta, nada', :aggregate_failures do
+    c.conta.labels.create!(title: 'fora-do-horario')
+    gatilho = { 'tipo' => 'mensagem.criada',
+                'filtros' => [se('mensagem.tipo', 'igual', 'recebida'), se('conversa.no_horario', 'igual', false)] }
+    mensagem = { 'id' => 'p2', 'tipo' => 'mensagem', 'texto' => ['Respondemos no próximo dia útil.'] }
+    completa = salvar!(gatilho, etiquetar('p1', 'fora-do-horario'), mensagem)
+    pela_metade = salvar!(gatilho, etiquetar('p1', 'fora-do-horario'))
+
+    expect(leitor.etiquetas(leitor.com_a_caixa_fechada([completa]))).to eq(['fora-do-horario'])
+    expect(leitor.tipos(leitor.com_a_caixa_fechada([completa]))).to include('mensagem')
+    expect(leitor.tipos(leitor.com_a_caixa_fechada([pela_metade]))).not_to include('mensagem')
+    expect(leitor.age_com_a_caixa_aberta?(completa)).to be(false)
+  end
+
   it 'C28 e C32: o retorno em 1 dia, o dono do card e a mudança de etapa em 7 dias', :aggregate_failures do
     do_card = { 'id' => { '$valor' => 'card.id' } }
     entrou = salvar!({ 'tipo' => 'card.entrou_na_etapa', 'etapa_id' => c.proposta.id },

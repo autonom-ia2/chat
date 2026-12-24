@@ -76,6 +76,39 @@ RSpec.describe Autonomia::Guide::ConexaoCaida do
     expect(avisos.count).to eq(1)
   end
 
+  it 'a notificação falhou com uma pessoa: o próximo pulso avisa só ela, sem repetir para a outra', :aggregate_failures do
+    outro = create(:user, account: conta, role: :administrator)
+    vigia!
+    fora = true
+    allow(Notification).to receive(:create!).and_wrap_original do |original, **dados|
+      raise StandardError, 'fila fora' if fora && dados[:user] == outro
+
+      original.call(**dados)
+    end
+    canal.prompt_reauthorization!
+    expect(avisos.pluck(:user_id)).to eq([admin.id])
+
+    fora = false
+    2.times { Autonomia::Guide::Pulso.new(conta).perform }
+
+    expect(avisos.pluck(:user_id)).to contain_exactly(admin.id, outro.id)
+    expect(Notification.where(notification_type: :guide_alert).pluck(:user_id)).to contain_exactly(admin.id, outro.id)
+  end
+
+  it 'a marca só perde o prazo depois da entrega: o processo que cai no meio não cala a queda', :aggregate_failures do
+    vigia!
+    prazo = nil
+    allow(Autonomia::Guide::TextoDoAviso).to receive(:new).and_wrap_original do |original, *args|
+      prazo ||= Redis::Alfred.ttl(described_class.marca(canal))
+      original.call(*args)
+    end
+
+    canal.prompt_reauthorization!
+
+    expect(prazo).to be_between(1, described_class::ENTREGANDO.to_i)
+    expect(Redis::Alfred.ttl(described_class.marca(canal))).to eq(-1)
+  end
+
   it 'vai a quem a vigia escolheu; sem nenhum administrador na lista, vai a todos', :aggregate_failures do
     outro = create(:user, account: conta, role: :administrator)
     vigia = vigia!(para_quem: [outro.id])

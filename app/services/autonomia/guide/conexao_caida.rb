@@ -4,10 +4,12 @@
 # Quem liga e desliga é a vigia padrão "Conexão caída": apagada, pausada ou silenciada, nada sai. Ela não é mais medida
 # pelo `Pulso`, que só sabia dizer "1 agora", repetia todo dia e contava a caixa que nunca terminou de conectar.
 #
-# A marca no Redis é gravada com SET NX só quando há a quem avisar, e sai na reconexão ou quando a entrega falha. A caixa
-# ainda caída e sem marca é avisada pelo próximo pulso: a vigia voltou a valer, ou a entrega da hora não deu certo.
+# A marca no Redis é gravada com SET NX só quando há a quem avisar, e sai na reconexão ou quando a entrega falha com alguém.
+# Até a entrega terminar ela tem prazo: o processo que cai no meio não cala a queda. A caixa ainda caída e sem marca é avisada
+# pelo próximo pulso: a vigia voltou a valer, ou a entrega da hora não deu certo. Quem já recebeu não recebe de novo.
 module Autonomia::Guide::ConexaoCaida
   CANAIS = { 'Channel::FacebookPage' => 'Facebook', 'Channel::Instagram' => 'Instagram', 'Channel::Tiktok' => 'TikTok' }.freeze
+  ENTREGANDO = 10.minutes
 
   module_function
 
@@ -17,9 +19,9 @@ module Autonomia::Guide::ConexaoCaida
     return if nome.nil? || canal.inbox.blank?
 
     vigia = vigia_ligada(canal.account)
-    return unless vigia && ::Redis::Alfred.set(marca(canal), 1, nx: true)
+    return unless vigia && ::Redis::Alfred.set(marca(canal), 1, nx: true, ex: ENTREGANDO.to_i)
 
-    voltou!(canal) unless entregou?(canal, nome, vigia)
+    entregou?(canal, nome, vigia) ? avisada!(canal) : voltou!(canal)
   rescue StandardError => e
     falhou(canal, e)
   end
@@ -37,8 +39,14 @@ module Autonomia::Guide::ConexaoCaida
     ::Redis::Alfred.delete(marca(canal)) if CANAIS.key?(canal.class.name)
   end
 
+  # Tira o prazo da marca. Se a caixa voltou nesse meio-tempo, a marca já saiu, e isto não a recria.
+  def avisada!(canal)
+    ::Redis::Alfred.with { |conn| conn.persist(marca(canal)) }
+  end
+
+  # O instante é 0 na caixa que já estava caída antes do #4130 (`Reauthorizable#desconectado_desde`).
   def entregou?(canal, nome, vigia)
-    ::Autonomia::Guide::Entrega.new(canal.account).canal_caiu!(canal.inbox, nome, vigia).any?
+    ::Autonomia::Guide::Entrega.new(canal.account).canal_caiu!(canal.inbox, nome, vigia, canal.desconectado_desde.to_i)
   rescue StandardError => e
     falhou(canal, e)
     false

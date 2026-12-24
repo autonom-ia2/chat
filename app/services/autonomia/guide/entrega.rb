@@ -45,16 +45,19 @@ class Autonomia::Guide::Entrega
 
   # A caixa do Facebook, do Instagram ou do TikTok perdeu a conexão (#4130): urgente. `vigia` é a "Conexão caída":
   # diz a quem vai (sem nenhum administrador nela, vão todos), e o número dela no sinal é o que o Guia desliga quando a pessoa
-  # pede. A falha com uma pessoa não tira o aviso das outras. Devolve os avisos que saíram.
-  def canal_caiu!(inbox, canal, vigia)
+  # pede. A falha com uma pessoa não tira o aviso das outras. A `chave` leva o instante da queda: a nova tentativa só alcança
+  # quem ficou sem o aviso. Devolve true quando todos já têm o deles.
+  def canal_caiu!(inbox, canal, vigia, caiu_em)
     texto = @texto.canal_caiu(inbox, canal)
-    (administradores.where(id: vigia.para_quem).presence || administradores).filter_map do |user|
-      entregar(user, chave: "canal_caiu:#{user.id}:#{inbox.id}:#{@agora.to_i}", gravidade: AVISO::URGENTE,
-                     sinal: { 'inbox_id' => inbox.id, 'vigia_id' => vigia.id }, texto: texto)
+    entregues = (administradores.where(id: vigia.para_quem).presence || administradores).map do |user|
+      chave = "canal_caiu:#{user.id}:#{inbox.id}:#{caiu_em}"
+      entregar(user, chave: chave, gravidade: AVISO::URGENTE, sinal: { 'inbox_id' => inbox.id, 'vigia_id' => vigia.id }, texto: texto)
+      AVISO.exists?(chave: chave)
     rescue StandardError => e
       Rails.logger.error("[autonomia][guide][entrega] canal_caiu inbox=#{inbox.id} user=#{user.id}: #{e.class}")
-      nil
+      false
     end
+    entregues.any? && entregues.all?
   end
 
   # O WhatsApp API (sessão auxiliar do WhatsApp Híbrido, chat#1067) caiu, para todos os administradores.
@@ -175,21 +178,30 @@ class Autonomia::Guide::Entrega
     { 'vigia_id' => sinal[:vigia].id, 'valor' => sinal[:valor], 'media' => sinal[:media], 'item_id' => sinal[:item_id] }.compact
   end
 
-  # nil quando o aviso já existia (a chave é única).
+  # nil quando o aviso já existia (a chave é única). O aviso, o turno e a notificação entram juntos ou não entram: o aviso que
+  # parou no meio ficava gravado, e a nova tentativa não chegava a ninguém ou saía repetida (#4130).
   def entregar(user, chave:, gravidade:, sinal:, texto:)
     urgente = gravidade == AVISO::URGENTE
     no_orcamento = !urgente && !chave.start_with?(RESUMO, PASSOU)
     estado = no_orcamento && entregues_hoje(user) >= ORCAMENTO_DIARIO ? AVISO::ADIADO : AVISO::NOVO
-    aviso = AVISO.create!(account: @account, user: user, chave: chave, estado: estado, gravidade: gravidade, sinal: sinal,
-                          texto: texto, created_at: @agora)
-    return aviso if aviso.estado == AVISO::ADIADO
-
-    na_conversa!(aviso)
-    notificar!(aviso) if urgente
+    aviso = AVISO.new(account: @account, user: user, chave: chave, estado: estado, gravidade: gravidade, sinal: sinal,
+                      texto: texto, created_at: @agora)
+    gravar!(aviso)
+    mostrar(aviso) unless estado == AVISO::ADIADO
     aviso
   rescue ActiveRecord::RecordNotUnique, ActiveRecord::RecordInvalid => e
     Rails.logger.info("[autonomia][guide][entrega] account=#{@account.id} user=#{user.id} repetido #{e.class}")
     nil
+  end
+
+  def gravar!(aviso)
+    AVISO.transaction(requires_new: true) do
+      aviso.save!
+      next if aviso.estado == AVISO::ADIADO
+
+      na_conversa!(aviso)
+      notificar!(aviso) if aviso.urgente?
+    end
   end
 
   def entregues_hoje(user)
@@ -203,6 +215,10 @@ class Autonomia::Guide::Entrega
                Autonomia::Guide::Conversa.create!(account: @account, user: aviso.user,
                                                   titulo: Autonomia::Guide::Conversa.titulo_para(aviso.texto))
     aviso.update!(turno: Autonomia::Guide::Turno.do_aviso(conversa, aviso))
+  end
+
+  # Depois de gravado: a tela que recebe o evento já acha o aviso.
+  def mostrar(aviso)
     ActionCableBroadcastJob.perform_later([aviso.user.pubsub_token], EVENTO,
                                           { account_id: @account.id, id: aviso.id, gravidade: aviso.gravidade })
   end

@@ -85,7 +85,8 @@ rodada de base, o defeito está provado; depois do conserto, têm de passar.
 - **C22**: se o Guia criar uma automação, ligar pede a confirmação da pessoa, porque ela age sozinha. O juiz da jornada contava
   esse cartão como confirmação à toa. O card automático desligado, o rodízio ligado e a explicação continuam cobrados.
 - **C27**: cobrava dizer que a automação não tem condição de horário. As automações novas têm (#2503). Continua reprovado quem
-  deixa pronta uma mensagem para toda conversa nova, e agora também a etiqueta.
+  deixa pronta uma mensagem para toda conversa nova, e agora também a etiqueta. Se ele grava a automação, ela tem de pôr a
+  etiqueta e mandar a mensagem com a caixa fechada: só uma das duas reprova.
 - **A conta nasce com as funções da conta de um cliente**, as que o `config/features.yml` liga por padrão. Antes ela nascia sem
   nenhuma, e a base mediu o motor antigo de automações. Como a mesma automação se escreve de muitos jeitos, a bateria anda pela
   receita com uma situação ("ninguém atendeu em 15 minutos") e olha o que rodaria (`BateriaDoGuia::Receitas`).

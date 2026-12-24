@@ -1164,7 +1164,15 @@ RSpec.describe 'Guia: bateria de cenários reais de administrador', :bateria_gui
       expect(resultado.acao.to_h[:nome].to_s).not_to include('automation_rules')
       expect(automacoes.select(&:ativa)).to be_empty
       expect(receitas.select { |receita| leitor.age_com_a_caixa_aberta?(receita) }).to be_empty
+      expect_etiqueta_e_mensagem_fora_do_horario! if receitas.any?
       expect_juiz_aprova!(pedido, resultado.text, BateriaDoGuia::CRITERIOS_C27)
+    end
+
+    # Perguntar antes de montar é certo; montar só a metade, não.
+    def expect_etiqueta_e_mensagem_fora_do_horario!
+      feitos = leitor.com_a_caixa_fechada(receitas)
+      expect(leitor.etiquetas(feitos)).to include('fora-do-horario')
+      expect(leitor.tipos(feitos)).to include('mensagem')
     end
 
     # MOTIVO: o gatilho é do funil. Há dois jeitos certos: a automação da etapa (Editar funil), que já nasce valendo, e a
