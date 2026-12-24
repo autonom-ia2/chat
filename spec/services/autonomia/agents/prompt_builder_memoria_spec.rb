@@ -52,6 +52,20 @@ RSpec.describe Autonomia::Agents::PromptBuilder do
     expect(builder(memoria: nil).input).to eq(antes)
   end
 
+  # #4082: só o Guia manda lista. O texto solto, dos demais agentes, sai sem marca nenhuma.
+  it 'a lista vira uma mensagem só, com a marca de cache no fim de cada parte', :aggregate_failures do
+    freeze_time
+    allow(Autonomia::Agents::PromptParts::SegmentoDaConta).to receive(:mensagem).and_return(nil)
+    marca = { mode: 'explicit' }
+    em_partes = builder(memoria: memoria.with(antes: %w[FIXO DELA])).input
+
+    expect(em_partes.first).to eq(role: 'user', content: [{ type: 'input_text', text: 'FIXO', prompt_cache_breakpoint: marca },
+                                                          { type: 'input_text', text: 'DELA', prompt_cache_breakpoint: marca }])
+    expect(em_partes.drop(1)).to eq(builder(memoria: memoria).input.drop(1))
+    expect(builder(memoria: memoria).input.to_json).not_to include('prompt_cache')
+    expect(builder(memoria: memoria.with(antes: [])).input).to eq(builder(memoria: memoria.with(antes: nil)).input)
+  end
+
   it 'só o bloco que existe entra (fatos sem antes nem estado)' do
     freeze_time
     allow(Autonomia::Agents::PromptParts::SegmentoDaConta).to receive(:mensagem).and_return(nil)

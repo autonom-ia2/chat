@@ -4,7 +4,7 @@
 #
 # - `antes` (o que o cliente já contou antes desta conversa: bilhete da passagem, identidade, pedidos encerrados). Item
 #   `user` com cerca, logo depois do segmento da conta e antes do histórico: muda só numa passagem nova, então entra no
-#   prefixo do cache.
+#   prefixo do cache. O Guia manda uma lista de textos: cada um vira uma parte com marca de cache (#4082).
 # - `fatos` (os dados deste pedido e, separados, os dos outros pedidos abertos do cliente). Os valores podem ter vindo do
 #   cliente: item `user` com cerca, logo antes da pergunta (muda a cada turno, fica fora do prefixo do cache).
 # - `sistema` (o estado que o CÓDIGO gera: canal, tarefa aberta, o que falta, quem retoma, mais a regra fixa de como
