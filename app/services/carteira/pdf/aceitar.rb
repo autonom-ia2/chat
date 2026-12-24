@@ -3,7 +3,8 @@
 # único (Carteira::Guardar), porque quem escolheu o seguro foi a pessoa.
 #
 # - A leitura é a do anexar deste seguro, já lida (Carteira::Pdf::Ler). Outra, de outro seguro, ou que já saiu
-#   (guardada, limpa pela guarda) responde `leitura_expirou`; a que ainda está lendo, `leitura_nao_pronta`.
+#   (limpa pela guarda) responde `leitura_expirou`; a que ainda está lendo, `leitura_nao_pronta`. A que já foi guardada devolve o seguro
+#   como ficou: a resposta pode ter se perdido no caminho, e a pessoa tocou de novo.
 # - `usar` só aceita nomes de campos da gaveta (Carteira::Campos); outro nome é pedido inválido. O campo que não é mais
 #   mudança (o seguro foi corrigido no meio) é ignorado. Vazio é "Manter como está": guarda só o PDF.
 # - Cada campo escolhido recebe o valor do PDF. O campo corrigido à mão continua marcado como corrigido (decisão D3: foi
@@ -22,6 +23,8 @@
 class Carteira::Pdf::Aceitar
   DE_NOVO = Carteira::Guardar::DE_NOVO_DA.fetch('pdf')
   FORCA = Carteira::Guardar::FORCA
+  # No passo `pdf_anexado`: a leitura de que o PDF veio.
+  LEITURA = 'leitura_do_anexar'.freeze
 
   def initialize(apolice, user:)
     @apolice = apolice
@@ -32,13 +35,19 @@ class Carteira::Pdf::Aceitar
     usar = Array(usar).map(&:to_s)
     recusar('pedido_invalido') unless (usar - Carteira::Campos::COLUNAS.keys).empty?
 
-    @apolice.with_lock(requires_new: true) { guardar(item_da(leitura_id), usar) }
+    @apolice.with_lock(requires_new: true) { guardar(item_da(leitura_id), usar) unless ja_guardada?(leitura_id) }
     @apolice
   rescue ActiveRecord::RecordNotUnique
     recusar('apolice_repetida')
   end
 
   private
+
+  # O PDF que está no seguro veio desta leitura.
+  def ja_guardada?(leitura_id)
+    passo = Carteira::Pdf::Desfazer.ultimo_passo(@apolice)
+    passo&.tipo == Carteira::Pdf::ANEXADO && passo.valores.to_h[LEITURA].to_s == leitura_id.to_s && @apolice.pdf.attached?
+  end
 
   def item_da(leitura_id)
     item = Carteira::LeituraItem.where(leitura_id: Carteira::Leitura.do_anexar.select(:id))
@@ -124,7 +133,7 @@ class Carteira::Pdf::Aceitar
     @apolice.save!
     item.pdf.detach
     @apolice.eventos.create!(tipo: Carteira::Pdf::ANEXADO, quando: Time.current, user: @user,
-                             valores: Carteira::Pdf::Desfazer.com_o_dono_de_agora(marca, @apolice))
+                             valores: { LEITURA => item.leitura_id.to_s, **Carteira::Pdf::Desfazer.com_o_dono_de_agora(marca, @apolice) })
   end
 
   def recusar(codigo)

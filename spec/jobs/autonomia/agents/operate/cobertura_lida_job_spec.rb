@@ -122,6 +122,18 @@ RSpec.describe Autonomia::Agents::Operate::CoberturaLidaJob, :aggregate_failures
       expect(conversa.messages.reload.where(sender_type: 'AgentBot').count { |mensagem| mensagem.attachments.any? }).to eq(2)
     end
 
+    # O PDF saiu na volta enquanto ele escrevia "manda em pdf": o reenvio daquela mensagem não manda outro nem chama a equipe.
+    it 'o reenvio pedido antes de o PDF sair não manda outro, e a conversa segue com o agente' do
+      reconhecido!
+      allow(Autonomia::Agents::Operate::CartoesAntesDaFala).to receive(:pausar)
+      com_pagamento!({})
+      rodar(assunto: 'pdf')
+      expect { rodar(assunto: 'pdf', pedida_em: 30.seconds.ago.to_i, de_novo: pergunta.id) }.not_to have_enqueued_job(described_class)
+
+      expect(conversa.messages.reload.where(sender_type: 'AgentBot').count { |mensagem| mensagem.attachments.any? }).to eq(1)
+      expect(conversa.reload.bot_handoff_waiting?).to be(false)
+    end
+
     it 'o PDF que não deu para postar não leva a fala que diz que ele foi: tenta de novo e, sem conseguir, a equipe manda' do
       reconhecido!
       entrega = Autonomia::Agents::Tools::Native::SegurosDoCliente::EntregaDaApolice
@@ -142,6 +154,16 @@ RSpec.describe Autonomia::Agents::Operate::CoberturaLidaJob, :aggregate_failures
       expect(notas.sole).to include('precisa da equipe')
       expect(falas.size).to eq(1)
       expect(conversa.reload.bot_handoff_waiting?).to be(true)
+    end
+
+    # #4148
+    it 'o PDF que a leitura não garantiu deixa para a equipe o motivo, com o botão que resolve' do
+      apolice.update!(coberturas: { 'linhas' => [{ 'nome' => 'Vidros', 'contratada' => true }], 'pagamento' => {} })
+      rodar(assunto: 'pdf')
+
+      expect(Carteira::ComAEquipe.registros(conversa).sole).to have_attributes(message_id: pergunta.id, metadata: include(
+        'motivo' => 'PDF_NAO_CONFIRMADO', 'apolice' => apolice.id, 'assuntos' => ['pdf']
+      ))
     end
 
     it 'com um atendente na conversa, a nota diz o que o cliente espera' do

@@ -10,13 +10,10 @@ RSpec.describe Channel::Email do
     it_behaves_like 'reauthorizable'
 
     context 'when prompt_reauthorization!' do
-      it 'calls channel notifier mail for email' do
-        admin_mailer = double
-        mailer_double = double
-        expect(AdministratorNotifications::ChannelNotificationsMailer).to receive(:with).and_return(admin_mailer)
-        expect(admin_mailer).to receive(:email_disconnect).with(channel.inbox).and_return(mailer_double)
-        expect(mailer_double).to receive(:deliver_later)
-        channel.prompt_reauthorization!
+      # #4130: uma vez por queda, mesmo com a marca repetida.
+      it 'schedules the disconnect e-mail for email once' do
+        expect { 2.times { channel.prompt_reauthorization! } }
+          .to have_enqueued_job(Inboxes::EmailDaQuedaJob).with(channel, 'email_disconnect', kind_of(Integer)).once
       end
     end
   end

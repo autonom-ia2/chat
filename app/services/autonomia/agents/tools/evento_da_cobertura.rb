@@ -64,7 +64,7 @@ class Autonomia::Agents::Tools::EventoDaCobertura
   end
 
   # apolice: pode ser nil (ela saiu da carteira enquanto era lida). mensagem_id: a pergunta do cliente. de_novo: ele
-  # disse que o PDF não chegou, e quer outro.
+  # disse que o PDF não chegou, e quer outro (EntregaDaApolice.cartao).
   def initialize(apolice_id:, apolice:, pedida_em:, lida:, assunto: Carteira::Coberturas::COBERTURA, mensagem_id: nil, de_novo: false) # rubocop:disable Metrics/ParameterLists
     @apolice_id = apolice_id
     @apolice = apolice

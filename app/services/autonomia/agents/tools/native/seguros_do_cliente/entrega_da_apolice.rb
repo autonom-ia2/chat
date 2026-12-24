@@ -9,7 +9,8 @@
 # ONDE (`vai_nesta_conversa?`): só onde a consulta sabe de quem é o número. É o ponto único dessa escolha.
 #
 # UMA VEZ. O cliente que pede de novo antes de ver o arquivo não recebe dois (`enviada_ha_pouco?`); quem diz que não chegou recebe
-# outro (`de_novo`). A nota privada (há uma pessoa na conversa) e o envio que falhou não contam: não chegaram a ele.
+# outro (`de_novo`). Vale a hora em que ele escreveu: "manda em pdf", escrito enquanto o arquivo saía, é o mesmo pedido, mesmo que o
+# modelo o leia como reenvio (`AINDA_SAINDO`). A nota privada (há uma pessoa na conversa) e o envio que falhou não contam: não chegaram a ele.
 #
 # O AGENTE DISSE QUE FOI, E NÃO FOI (`mandar_depois`): o PDF que mudou, ou que não deu para postar, no turno do cliente, vira uma volta
 # do agente (`Operate::CoberturaLidaJob`), que manda o arquivo ou diz que a equipe manda. O cliente não fica esperando.
@@ -19,6 +20,8 @@ class Autonomia::Agents::Tools::Native::SegurosDoCliente::EntregaDaApolice
   CHAVE_DO_BLOB = 'autonomia_apolice_do_cliente_blob'.freeze
   POSICAO = 'antes'.freeze
   HA_POUCO = 10.minutes
+  # Entre o PDF entrar na conversa e aparecer no celular dele: quem escreveu nesse intervalo ainda não o tinha visto.
+  AINDA_SAINDO = Autonomia::Agents::Operate::SaidaDaMensagem::ESPERA_SEM_SINAL
   DE_NOVO = 'de_novo'.freeze
   SEPARADOR = ':'.freeze
   # O PDF foi trocado entre a conferência e o envio.
@@ -26,8 +29,10 @@ class Autonomia::Agents::Tools::Native::SegurosDoCliente::EntregaDaApolice
 
   class << self
     # A chave é o seguro e o arquivo: chamada duas vezes no turno, marca um cartão só.
+    # de_novo: o id da mensagem em que ele pediu outra vez; true quando não há mensagem (na ligação).
     def cartao(apolice, de_novo: false)
-      { 'tipo' => TIPO_DO_CARTAO, 'chave' => [apolice.id, apolice.pdf.blob_id, (DE_NOVO if de_novo)].compact.join(SEPARADOR),
+      reenvio = [DE_NOVO, (de_novo if de_novo.is_a?(Integer))] if de_novo
+      { 'tipo' => TIPO_DO_CARTAO, 'chave' => [apolice.id, apolice.pdf.blob_id, *reenvio].compact.join(SEPARADOR),
         'rich_message' => nil, 'posicao' => POSICAO }
     end
 
@@ -58,10 +63,16 @@ class Autonomia::Agents::Tools::Native::SegurosDoCliente::EntregaDaApolice
       return 'pdf_mudou' unless Carteira::Coberturas.pdf_reconhecido?(apolice) && apolice.pdf.blob_id.to_s == partes(cartao)[1]
       return 'nao_e_dele' unless dele?(apolice, conversation)
 
-      'ja_saiu' if partes(cartao)[2] != DE_NOVO && enviada_ha_pouco?(conversation, apolice)
+      'ja_saiu' if enviada_ha_pouco?(conversation, apolice, de_novo: de_novo(cartao))
     end
 
-    def enviada_ha_pouco?(conversation, apolice) = enviadas(conversation, apolice, HA_POUCO.ago).any?
+    # O PDF que saiu responde a este pedido? de_novo: como em `cartao`. No reenvio, só o que ele ainda não tinha visto quando escreveu.
+    def enviada_ha_pouco?(conversation, apolice, de_novo: false)
+      return enviadas(conversation, apolice, HA_POUCO.ago).any? unless de_novo
+
+      escrita_em = Message.where(account_id: conversation.account_id, id: de_novo).pick(:created_at) if de_novo.is_a?(Integer)
+      escrita_em.present? && enviadas(conversation, apolice, escrita_em - AINDA_SAINDO).any?
+    end
 
     # Por escrito, no meio de uma ligação (Voz::CartoesNaLigacao).
     def saiu_na_ligacao?(conversation, apolice, desde)
@@ -73,7 +84,7 @@ class Autonomia::Agents::Tools::Native::SegurosDoCliente::EntregaDaApolice
     def mandar_depois(cartao, conversation, agente:, mensagem:)
       assunto = Carteira::Coberturas::PDF
       pedido = { 'agente' => agente, 'apolice' => partes(cartao).first.to_i, 'pedida_em' => Time.current.to_i, 'assunto' => assunto,
-                 'mensagem' => mensagem, 'de_novo' => (true if partes(cartao)[2] == DE_NOVO) }.compact
+                 'mensagem' => mensagem, 'de_novo' => de_novo(cartao) }.compact
       job = Autonomia::Agents::Operate::CoberturaLidaJob
       job.set(wait: job::ESPERA).perform_later(conversation.id, pedido)
       Autonomia::Agents::Tools::EventoDaCobertura.new(apolice_id: pedido['apolice'], apolice: nil, pedida_em: pedido['pedida_em'],
@@ -97,6 +108,12 @@ class Autonomia::Agents::Tools::Native::SegurosDoCliente::EntregaDaApolice
     end
 
     def partes(cartao) = cartao.to_h['chave'].to_s.split(SEPARADOR)
+
+    # O `de_novo` com que o cartão foi feito, ou nil.
+    def de_novo(cartao)
+      _apolice, _blob, marca, mensagem = partes(cartao)
+      (mensagem&.to_i || true) if marca == DE_NOVO
+    end
   end
 
   # `cotacao`: o seguro (`cotacao_do`). `atributos`: o que o cartão grava na mensagem. Quem chama já tem o lock da conversa e já

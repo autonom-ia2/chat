@@ -338,7 +338,7 @@ Autonom.ia). Regra decidida em 14/10/2026:
   `falha_geral_fim`, `falha_geral_perdida`, `sessao_fora_24h`, `motor_indisponivel`, `credencial_mascarada`,
   `proxy_manual_detectado`, `teto_de_quarentena`,
   `webshare_indisponivel`, `caixa_sem_proxy`, `atribuicao_invalida`, `sem_ip_para_trocar` (os de erro chegam como aviso
-  urgente).
+  urgente). Os que não pedem nada da equipe ficam só no log e no Sentry (`WhatsappProxy::Alert::SO_NO_LOG`, #4130).
 - A lista da Webshare vem inteira ou dá erro (nunca parcial: com lista parcial, IP em uso pareceria sumido).
 - Excluir a conexão Híbrida ou a caixa WAHA tira o número do IP; apagar a conta apaga as atribuições dela.
 
