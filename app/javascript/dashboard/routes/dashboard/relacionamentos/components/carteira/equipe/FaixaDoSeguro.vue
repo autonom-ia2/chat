@@ -37,6 +37,8 @@ const props = defineProps({
   podeDesfazer: { type: Boolean, default: false },
   // Passou o prazo do canal: a resposta espera o cliente escrever.
   foraDoPrazo: { type: Boolean, default: false },
+  // O WhatsApp oficial chama o cliente com um modelo. Os outros canais, não.
+  porModelo: { type: Boolean, default: true },
   // Só um modelo de mensagem chama o cliente agora, e ninguém mandou ainda.
   faltaChamar: { type: Boolean, default: false },
   // O modelo que a caixa tem para mandar: 'pronto' | 'em_analise' | 'nenhum'
@@ -89,6 +91,7 @@ const frase = computed(() => {
   if (pedindo.value) return ts(`${textos.value}.FRASE`);
   if (props.estado === 'lendo' && props.foraDoPrazo) return ts('LENDO_O_PDF');
   if (chamando.value) return ts(DO_MODELO[props.modelo].frase);
+  if (esperando.value && !props.porModelo) return ts('PARTE_FEITA');
   // Confirmado o PDF que ele pediu, é o arquivo que sai.
   return props.estado === 'pronto' && props.motivo === 'PDF_NAO_CONFIRMADO'
     ? ts('PRONTO_PARA_MANDAR')
@@ -98,6 +101,7 @@ const frase = computed(() => {
 const depois = computed(() => {
   if (pedindo.value) return props.faltaChamar ? ts('DEPOIS') : '';
   if (!esperando.value) return '';
+  if (!props.porModelo) return ts('QUANDO_ESCREVER');
   if (!chamando.value) return ts('CHAMADO');
   return ts(DO_MODELO[props.modelo].depois);
 });

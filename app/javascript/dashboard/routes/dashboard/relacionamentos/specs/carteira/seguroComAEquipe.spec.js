@@ -967,13 +967,14 @@ describe('passado o prazo, fora do WhatsApp oficial', () => {
     estadoDe(motivo, { foraDoPrazo: true, porModelo: false, ...mais });
   const cuida = () => peca.emitted('cuidaDoPrazo').at(-1)[0];
 
-  it('resolvido, só diz que o agente continua quando o cliente responder', async () => {
+  it('resolvido, só diz que o agente responde quando o cliente escrever', async () => {
     modelos.mockReturnValue([]);
     await montar(fora('QUEM', { estado: 'esperando' }));
-    expect(faixa().text()).toContain('Pronto, está resolvido!');
+    expect(faixa().text()).toContain('Pronto, sua parte está feita!');
     expect(peca.find('[data-depois]').text()).toBe(
-      'Quando Marcela responder, o agente continua.'
+      'O agente responde quando Marcela escrever de novo.'
     );
+    expect(cuida()).toBe(true);
     expect(faixa().text()).not.toContain('WhatsApp');
     expect(faixa().text()).not.toContain('modelo');
     expect(faixa().findAll('button')).toHaveLength(0);
@@ -983,6 +984,11 @@ describe('passado o prazo, fora do WhatsApp oficial', () => {
     await montar(fora('QUEM'));
     expect(peca.find('[data-depois]').exists()).toBe(false);
     expect(peca.find('[data-resolver]').text()).toBe('Escolher o cliente');
+    expect(cuida()).toBe(false);
+  });
+
+  it('quando o agente não consegue, o aviso do prazo volta', async () => {
+    await montar(fora('QUEM', { estado: 'falhou' }));
     expect(cuida()).toBe(false);
   });
 
