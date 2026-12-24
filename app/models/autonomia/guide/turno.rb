@@ -80,6 +80,8 @@ class Autonomia::Guide::Turno < ApplicationRecord
       Rails.logger.warn("[autonomia][guide][turno] juntar pedido=#{pedido_id} #{e.class}")
     end
 
+    def falhou?(pedido_id) = exists?(pedido_id: pedido_id, status: FALHOU)
+
     def falhar(pedido_id, diagnostico)
       find_by(pedido_id: pedido_id)&.update!(status: FALHOU, diagnostico: diagnostico)
     rescue StandardError => e

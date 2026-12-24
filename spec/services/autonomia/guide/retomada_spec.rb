@@ -109,8 +109,9 @@ RSpec.describe Autonomia::Guide::Retomada do
     end
 
     # O envio deu erro depois de o trabalho entrar na fila: o turno está em falha, e ninguém respondeu ainda.
-    it 'a falha do envio não vira a resposta do Guia' do
+    it 'a falha do envio não vira a resposta do Guia, nem se ele cair na primeira tentativa' do
       Autonomia::Guide::Turno.falhar(pedido, {})
+      cair_no_meio
       guia(texto: 'Aqui está.')
       rodar
 

@@ -61,7 +61,9 @@ class Autonomia::Guide::ChatJob < ApplicationJob
 
     # O pedido que veio da versão de antes do deploy não passou por `enfileirar`: o vigia passa a conhecê-lo aqui.
     ::Autonomia::Guide::Retomada.guardar(pedido_id, pergunta) unless ::Autonomia::Guide::Retomada.aberto?(pedido_id)
-    return if entregar_a_guardada(pedido_id, pergunta, tentativa)
+    # Falha antes da primeira tentativa é do envio, e não do Guia: ninguém respondeu ainda.
+    ::Autonomia::Guide::Turno.reabrir(pedido_id) if tentativa == 1 && ::Autonomia::Guide::Turno.falhou?(pedido_id)
+    return if entregar_a_guardada(pedido_id, pergunta)
 
     retomar(pedido_id, tentativa) if tentativa > 1
     atender(pedido_id, pergunta)
@@ -88,11 +90,9 @@ class Autonomia::Guide::ChatJob < ApplicationJob
   end
 
   # O processo caiu depois de gravar a resposta e antes de avisar a tela. -> se havia resposta guardada.
-  # A falha só vale como resposta se foi um job que a gravou: na primeira tentativa, quem falhou foi o envio.
-  def entregar_a_guardada(pedido_id, pergunta, tentativa)
+  def entregar_a_guardada(pedido_id, pergunta)
     turno = ::Autonomia::Guide::Turno.find_by(pedido_id: pedido_id)
     return false unless turno&.respondido?
-    return false if tentativa == 1 && turno.status == ::Autonomia::Guide::Turno::FALHOU
 
     @resultado = turno.resultado
     entregar(pedido_id, pergunta)

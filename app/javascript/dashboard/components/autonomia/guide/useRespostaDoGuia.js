@@ -409,7 +409,8 @@ export function useRespostaDoGuia({
       return;
     }
     const naTela = messages.some(item => item.id === registroId);
-    if (accountId.value !== conta || !naTela) return;
+    const jaVeio = messages.some(item => item.pedidoId === id);
+    if (accountId.value !== conta || !naTela || jaVeio) return;
     const chave = store.abrirPendente(conta, cracha);
     store.registrarPedidoPendente(chave, id, texto);
     store.soltarPendente(cracha);
@@ -463,14 +464,19 @@ export function useRespostaDoGuia({
           store.descerParaDepoisDaResposta(registroId);
         }
         // Pode ser o pedido de outra aba, que ninguém aqui está esperando.
-        if (!desmontado && !respondida) {
-          filaDepois.push({
-            id: pedido.junto_de,
-            pergunta: texto,
-            deOutro: true,
-          });
-          if (!ocupado.value) seguirFila(conta);
+        if (respondida) return;
+        if (desmontado) {
+          // O que estava em curso o painel lateral já adotou.
+          if (pedido.junto_de !== item.trabalhava)
+            deixarParaOPainel(pedido.junto_de, conta, { registroId, texto });
+          return;
         }
+        filaDepois.push({
+          id: pedido.junto_de,
+          pergunta: texto,
+          deOutro: true,
+        });
+        if (!ocupado.value) seguirFila(conta);
       } else {
         // A primeira pergunta abre a conversa no servidor.
         if (pedido.conversa_id) store.definirConversa(pedido.conversa_id);

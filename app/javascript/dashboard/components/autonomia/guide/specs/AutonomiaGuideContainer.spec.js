@@ -2305,6 +2305,25 @@ describe('AutonomiaGuideContainer — embutido', () => {
       ).toEqual(['usa este logo', 'Pronto.']);
     });
 
+    it('subiu e entrou no trabalho de outra aba: o painel busca a resposta dele', async () => {
+      AutonomiaGuideAPI.chat.mockResolvedValue({
+        data: { id: 'nova', status: 'pending', junto_de: 'de-outra-aba' },
+      });
+      AutonomiaGuideAPI.resposta.mockResolvedValue({
+        data: { status: 'done', available: true, text: 'Pronto.' },
+      });
+      await enviarESair();
+      subida.resolve({ data: { signed_id: 'foto-1' } });
+      await flushPromises();
+      await esperarUmaBusca();
+      await flushPromises();
+
+      expect(AutonomiaGuideAPI.resposta).toHaveBeenCalledWith('de-outra-aba');
+      expect(
+        useAutonomiaGuideStore().messages.map(m => m.message.content)
+      ).toEqual(['usa este logo', 'Pronto.']);
+    });
+
     it('duas perguntas próprias: o painel busca a resposta das duas, na ordem', async () => {
       URL.createObjectURL = vi.fn(() => 'blob:local');
       URL.revokeObjectURL = vi.fn();
