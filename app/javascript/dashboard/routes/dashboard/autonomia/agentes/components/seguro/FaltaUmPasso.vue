@@ -10,9 +10,11 @@ const props = defineProps({
   falta: {
     type: String,
     required: true,
-    validator: v => [FALTA.SEGUROS, FALTA.CONECTAR].includes(v),
+    validator: v =>
+      [FALTA.SEGUROS, FALTA.CONECTAR, FALTA.RECONECTAR].includes(v),
   },
-  doCelular: { type: Boolean, default: false },
+  // O WhatsApp desconectado em que o agente começou a atender (RECONECTAR).
+  canal: { type: String, default: '' },
 });
 
 const emit = defineEmits(['resolver']);
@@ -22,9 +24,9 @@ const NS = 'AGENTS.JORNADA.SEGURO_DO_CLIENTE';
 
 const texto = computed(() => {
   if (props.falta === FALTA.SEGUROS) return t(`${NS}.PRONTO.SEGUROS`);
-  return props.doCelular
-    ? t(`${NS}.PRONTO.CONECTAR_CELULAR`, { nome: props.nome })
-    : t(`${NS}.PRONTO.CONECTAR`, { nome: props.nome });
+  return props.falta === FALTA.RECONECTAR
+    ? t(`${NS}.PASSO.RECONECTAR`, { canal: props.canal })
+    : t(`${NS}.PRONTO.CONECTAR`);
 });
 const acao = computed(() =>
   props.falta === FALTA.SEGUROS

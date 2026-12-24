@@ -1,4 +1,5 @@
-# Quem é o cliente que escreve deste número, para o agente responder sobre os seguros dele (#4030, #4066). Há dois jeitos:
+# Quem é o cliente que escreve deste número (Carteira::NumeroDaConversa), para o agente responder sobre os seguros dele (#4030,
+# #4066). Há dois jeitos:
 #
 # 1. PELA FICHA (Carteira::FichaDoNumero; decisão do Rodrigo em 23/12/2026, com o risco do telefone cadastrado errado): o número é o
 #    telefone da ficha em que a corretora guardou os seguros. Ele não prova nada: os seguros dessa ficha são dele, e os da
@@ -12,7 +13,7 @@
 #   pode ter mudado de dono.
 # - O CPF tem de ter vindo deste número (`dito?`), escrito, ditado em áudio ou em foto de documento, desde o último intervalo
 #   maior que SEM_CONVERSA, ou falado na ligação de agora (Autonomia::Agents::Voz::OuvidoNaLigacao). O modelo lê o histórico da
-#   ficha inteira, e o CPF que está lá pode ser de outra pessoa.
+#   ficha inteira, e o CPF que está lá pode ser de outra pessoa. No WhatsApp por QR Code o recorte é menor (`desde_quando`).
 # - Depois de ERROS_MAXIMOS tentativas que não batem, recusa sem conferir até passar ESPERA_DOS_ERROS desde a última. O que
 #   está fora da forma é erro de digitação: não conta.
 # - `:nao_bateu` é uma resposta só: o CPF sem seguro, o seguro sem o segundo dado e o dado errado. Quem pergunta não fica
@@ -23,6 +24,7 @@
 # Nenhum número vai para log.
 class Carteira::ClienteDoNumero
   SEM_CONVERSA = 365.days
+  DITO_HA_POUCO = 1.day
   ERROS_MAXIMOS = 5
   ESPERA_DOS_ERROS = 1.hour
   MENSAGENS_LIDAS = 200
@@ -37,29 +39,36 @@ class Carteira::ClienteDoNumero
   FORA_DE_DIGITO = '^0-9'.freeze
   FORA_DA_PLACA = '^A-Z0-9'.freeze
 
-  # ouvido: na ligação, o que o cliente falou nela.
-  def initialize(account, contact_inbox, ouvido: nil)
+  # -> nil quando não dá para saber de que número é a conversa. delivery: o turno do agente; sem ele, só a conferência de quem é.
+  def self.da_conversa(conversation, delivery = nil)
+    numero = Carteira::NumeroDaConversa.da(conversation, ligacao: delivery&.ligacao)
+    return if numero.nil?
+
+    delivery&.seguro_para!
+    new(conversation.account, conversation.contact_inbox, numero: numero, ouvido: delivery&.ouvido)
+  end
+
+  # numero: sem ele, o do vínculo (WhatsApp oficial). ouvido: na ligação, o que o cliente falou nela.
+  def initialize(account, contact_inbox, numero: Carteira::NumeroDaConversa.do_vinculo(contact_inbox), ouvido: nil)
     @account = account
     @contact_inbox = contact_inbox
+    @numero = numero
     @ouvido = ouvido
-    @ficha = Carteira::FichaDoNumero.new(account, contact_inbox)
+    @ficha = Carteira::FichaDoNumero.new(account, contact_inbox, numero)
   end
 
-  delegate :so_com_a_equipe?, :atencao, to: :@ficha
+  delegate :atencao, to: :@ficha
+
+  # Sem a data da consulta guardada o seguro não sai, e quem responde é a equipe.
+  def so_com_a_equipe? = @guardou == false || @ficha.so_com_a_equipe?
 
   # -> os seguros (relation) de quem escreve: os do CPF confirmado e os da ficha deste número. nil quando não se sabe quem é.
-  def seguros
-    confirmado = documento
-    return da_ficha if confirmado.nil?
-
-    dele = da_conta.where(dono_documento: confirmado)
-    da_ficha ? dele.or(da_ficha) : dele
-  end
+  def seguros = os_dele&.then { |todos| todos if !todos.exists? || (@guardou = Carteira::Confirmacao.mostrou?(@contact_inbox, @account)) }
 
   # -> o CPF confirmado, na forma de comparação, ou nil.
   def documento
     guardada = confirmacao
-    return if guardada&.documento.nil?
+    return if guardada&.documento.nil? || guardada.numero != @numero.chave
 
     ultima_vez = guardada.usada_em.to_date
     return if ultima_vez < comeco_da_conversa(ultima_vez)
@@ -111,6 +120,12 @@ class Carteira::ClienteDoNumero
   def self.placa(texto) = texto.to_s.upcase.delete(FORA_DA_PLACA)
 
   private
+
+  def os_dele
+    confirmado = documento
+    dele = da_conta.where(dono_documento: confirmado) if confirmado
+    dele && da_ficha ? dele.or(da_ficha) : dele || da_ficha
+  end
 
   def da_conta = Carteira::Apolice.where(account_id: @account.id)
 
@@ -193,7 +208,7 @@ class Carteira::ClienteDoNumero
 
       agora = Time.current
       # Os erros ficam: vencem pela espera. Zerados aqui, quem sabe dois CPFs certos tentaria um terceiro sem fim.
-      guardada.update!(documento: documento, confirmada_em: agora, usada_em: agora)
+      guardada.update!(documento: documento, numero: @numero.chave, confirmada_em: agora, usada_em: agora)
       :confirmado
     end
   end
@@ -218,8 +233,16 @@ class Carteira::ClienteDoNumero
   end
 
   def mensagens_lidas
-    @mensagens_lidas ||= mensagens_do_cliente.where('messages.created_at >= ?', comeco_da_conversa.in_time_zone('UTC'))
+    @mensagens_lidas ||= mensagens_do_cliente.where('messages.created_at >= ?', desde_quando)
                                              .reorder(id: :desc).limit(MENSAGENS_LIDAS).includes(:attachments).to_a
+  end
+
+  # Desde quando o que foi dito é deste número. No WhatsApp por QR Code a corretora troca o telefone da ficha e a conversa segue no
+  # mesmo vínculo, sem a mensagem dizer de que número veio: vale o que veio depois da troca. Sem troca marcada, ela pode ter sido
+  # antes de a marca existir (#4147): vale o de há pouco.
+  def desde_quando
+    comeco = comeco_da_conversa.in_time_zone('UTC')
+    @numero.chave ? [comeco, @numero.desde || DITO_HA_POUCO.ago].max : comeco
   end
 
   # O CPF dos documentos fotografados (CNH, RG, CPF). O que não deu para ler não traz nada, e o agente pede o CPF escrito.

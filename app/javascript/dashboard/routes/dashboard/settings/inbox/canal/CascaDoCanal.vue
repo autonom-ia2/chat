@@ -10,6 +10,7 @@ import { useRoute } from 'vue-router';
 import MenuDasPartes from './MenuDasPartes.vue';
 import TrocarDeParte from './TrocarDeParte.vue';
 import { VISAO_GERAL } from './partesDoCanal';
+import { useVoltaDeQuemVeioDoAgente } from 'dashboard/routes/dashboard/autonomia/agentes/composables/useVoltaAoAgente';
 
 defineProps({
   partes: { type: Array, required: true },
@@ -21,10 +22,15 @@ defineProps({
 });
 
 const route = useRoute();
-const listaDeCanais = computed(() => ({
-  name: 'settings_inbox_list',
-  params: { accountId: route.params.accountId },
-}));
+// #4147: quem veio do agente para o canal voltar a funcionar volta a ele por aqui.
+const voltaAoAgente = useVoltaDeQuemVeioDoAgente();
+const listaDeCanais = computed(
+  () =>
+    voltaAoAgente?.rota ?? {
+      name: 'settings_inbox_list',
+      params: { accountId: route.params.accountId },
+    }
+);
 </script>
 
 <template>
@@ -53,7 +59,7 @@ const listaDeCanais = computed(() => ({
             class="i-lucide-arrow-left size-4 rtl:rotate-180"
             aria-hidden="true"
           />
-          {{ $t('CANAIS_DE_ATENDIMENTO.TITULO') }}
+          {{ voltaAoAgente?.rotulo ?? $t('CANAIS_DE_ATENDIMENTO.TITULO') }}
         </router-link>
       </div>
       <MenuDasPartes

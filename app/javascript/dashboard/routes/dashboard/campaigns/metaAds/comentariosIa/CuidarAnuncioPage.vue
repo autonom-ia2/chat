@@ -62,8 +62,15 @@ const paraAgentes = () => ({
   name: 'autonomia_agents_index',
   params: { accountId: route.params.accountId },
 });
-const voltar = () =>
-  router.push(deAgentes.value ? paraAgentes() : paraOAnuncio());
+// #4010: "Alterar" na página do agente (?vende=) abre o que ele vende e volta para ela.
+const paraOAgente = () => ({
+  name: 'autonomia_agent_panel',
+  params: { accountId: route.params.accountId, agentId: route.query.vende },
+});
+const voltar = () => {
+  if (route.query.vende) router.push(paraOAgente());
+  else router.push(deAgentes.value ? paraAgentes() : paraOAnuncio());
+};
 </script>
 
 <template>

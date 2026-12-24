@@ -8,11 +8,15 @@ module Carteira::ComAEquipe::Documento
 
   module_function
 
-  def do_cliente(conversa) = ler(format(DO_CLIENTE, conversa: conversa.id))
+  # Preso a quem o mandou: o da ficha que passou para outro WhatsApp não é do cliente de agora (#4147).
+  def do_cliente(conversa) = ler(chave_do_cliente(conversa))
 
   def lembrar_o_do_cliente(conversa, texto)
-    guardar(format(DO_CLIENTE, conversa: conversa.id), texto, PRAZO_DO_CLIENTE)
+    guardar(chave_do_cliente(conversa), texto, PRAZO_DO_CLIENTE)
   end
+
+  def chave_do_cliente(conversa) = format(DO_CLIENTE, conversa: Autonomia::Agents::Operate::DestinoDoSeguro.marca(conversa))
+  private_class_method :chave_do_cliente
 
   # origem: o id do primeiro passo desta resolução. cliente: a ref de quem foi escolhido. O CPF escrito para um nunca vale para outro.
   def da_equipe(origem, cliente) = ler(format(DA_EQUIPE, registro: origem, cliente: cliente))

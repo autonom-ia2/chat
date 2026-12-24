@@ -72,20 +72,21 @@ describe('CanalPronto', () => {
   });
 
   // #4066
-  it('WhatsApp oficial conectado a pedido de um agente: o botão principal volta para ele', async () => {
+  it('WhatsApp conectado a pedido de um agente: o botão principal volta para ele, com o canal conectado', async () => {
     guardarVolta({ conta: 7, passo: 'conectar', id: 5, nome: 'Clara' });
+    const volta = {
+      name: 'autonomia_agent_panel',
+      params: { accountId: '7', agentId: 5 },
+      query: { opcao: 'seguro', conectou: 42 },
+    };
     const doCelular = await montar();
-    expect(doCelular.find('[data-voltar-ao-agente]').exists()).toBe(false);
+    expect(destino(doCelular.get('[data-voltar-ao-agente]'))).toEqual(volta);
 
     estado.caixas = [
       { id: 42, name: 'Oficial', channel_type: 'Channel::Whatsapp' },
     ];
     const wrapper = await montar();
-    expect(destino(wrapper.get('[data-voltar-ao-agente]'))).toEqual({
-      name: 'autonomia_agent_panel',
-      params: { accountId: '7', agentId: 5 },
-      query: { opcao: 'seguro' },
-    });
+    expect(destino(wrapper.get('[data-voltar-ao-agente]'))).toEqual(volta);
     expect(wrapper.find('[data-ver-conversas]').exists()).toBe(true);
     expect(wrapper.find('[data-outro-canal]').exists()).toBe(false);
     window.sessionStorage.clear();

@@ -186,11 +186,17 @@ const verConversas = computed(() => ({
   name: 'inbox_dashboard',
   params: { accountId: accountId.value, inbox_id: inboxId.value },
 }));
-// #4066: a pessoa veio do agente para conectar o WhatsApp oficial; o botão principal leva de volta a ele.
+// #4066: a pessoa veio do agente para conectar o WhatsApp (#4147: o oficial ou o do celular); o botão principal leva de
+// volta a ele, com o canal que ela acabou de conectar.
 const voltaAoAgente = useVoltaAoAgente(FALTA.CONECTAR);
-const volta = computed(() =>
-  oficial.value && !semEquipe.value ? voltaAoAgente : null
-);
+const volta = computed(() => {
+  if (semEquipe.value || !voltaAoAgente) return null;
+  const { rotulo, rota } = voltaAoAgente;
+  return {
+    rotulo,
+    rota: { ...rota, query: { ...rota.query, conectou: inboxId.value } },
+  };
+});
 const configuracoes = aba => ({
   name: 'settings_inbox_show',
   params: {

@@ -27,6 +27,8 @@ const props = defineProps({
   acabouDeVoltar: { type: Boolean, default: false },
   // A aba Conexão das configurações. A tela do convite e a do membro têm outro caminho.
   naAba: { type: Boolean, default: false },
+  // A tela já tem outro passo principal (#4147): o botão da seção fica de contorno mesmo com a queda registrada.
+  discreta: { type: Boolean, default: false },
 });
 // escolhendo: a pessoa está no meio da escolha, que não pode se perder.
 const emit = defineEmits(['verConversas', 'escolhendo']);
@@ -256,8 +258,8 @@ onBeforeUnmount(() => {
       </div>
       <Button
         class="min-h-11 shrink-0"
-        :variant="queda ? 'solid' : 'outline'"
-        :color="queda ? 'blue' : 'slate'"
+        :variant="queda && !discreta ? 'solid' : 'outline'"
+        :color="queda && !discreta ? 'blue' : 'slate'"
         :label="t('CONVERSA_CANAL.TRAZER_CONVERSAS.SECAO.BOTAO')"
         @click="comecar"
       />

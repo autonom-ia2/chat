@@ -196,6 +196,16 @@ class Autonomia::Agents::Tools::Delivery
 
   def cobertura_em_maos? = @cobertura_em_maos == true
 
+  # PARA ONDE A RESPOSTA SOBRE O SEGURO VAI (#4147, `Operate::DestinoDoSeguro`): a consulta guarda, a hora de postar confere. Vale o da
+  # primeira consulta do turno. nil quando o turno não consultou os seguros.
+  attr_reader :destino_do_seguro
+
+  def seguro_para!
+    return if @destino_do_seguro
+
+    @destino_do_seguro = ::Autonomia::Agents::Operate::DestinoDoSeguro.marca(@conversation)
+  end
+
   # AS MENSAGENS DO CLIENTE QUE ESTE TURNO LEU NO MEIO (#3225, `Operate::LeituraNoTurno`): só os ids, em memória, pelo
   # tempo do turno. É por aqui que a hora de postar e a ferramenta que confere o turno (`cotar_seguro_viagem`) sabem que a
   # mensagem mais nova do cliente já está com este turno (`ReplyJob.turno_superado?`). Vazio sem a leitura.

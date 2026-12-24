@@ -162,7 +162,8 @@
       "APOIO": "Escolha um canal. As mensagens dele chegam aqui, junto com as outras.",
       "COMECE": {
         "WHATSAPP_API": {
-          "TEXTO": "Você ainda não tem WhatsApp aqui. Leia um QR Code com o celular da empresa e pronto."
+          "TEXTO": "Você ainda não tem WhatsApp aqui. Leia um QR Code com o celular da empresa e pronto.",
+          "DO_AGENTE": "Leia um QR Code com o celular da empresa e pronto."
         },
         "INSTAGRAM": {
           "TEXTO": "Seu WhatsApp já está aqui. Traga também o direct do Instagram: você entra na conta e pronto."

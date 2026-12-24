@@ -10,13 +10,13 @@ import FerramentaInterruptor from '../pagina/ferramentas/FerramentaInterruptor.v
 // onde funciona, com "Testar"; ligada com algo faltando mostra um passo e o botão dele. Quem não pode dar o passo só lê.
 const props = defineProps({
   nome: { type: String, required: true },
-  // O de useSeguroDoCliente: { ligado, atende_no, do_celular, ... }.
+  // O de useSeguroDoCliente: { ligado, atende_no, desconectado, ... }.
   seguro: { type: Object, required: true },
   falta: { type: String, default: '' },
   cartao: { type: Boolean, default: false },
   podeGerenciar: { type: Boolean, default: true },
   podeResolver: { type: Boolean, default: true },
-  // O único canal oficial da conta, para o botão dizer o nome dele.
+  // O único WhatsApp da conta, para o botão dizer o nome dele.
   canal: { type: String, default: '' },
 });
 
@@ -48,9 +48,10 @@ const passo = computed(() => {
     };
   }
   return {
-    texto: props.seguro.do_celular
-      ? t(`${NS}.PASSO.CONECTAR_CELULAR`)
-      : t(`${NS}.PASSO.CONECTAR`),
+    texto:
+      props.falta === FALTA.RECONECTAR
+        ? t(`${NS}.PASSO.RECONECTAR`, { canal: props.seguro.atende_no.nome })
+        : t(`${NS}.PASSO.CONECTAR`),
     acao: 'CONECTAR_ACAO',
   };
 });
@@ -58,11 +59,7 @@ const passo = computed(() => {
 // Na criação o canal ainda vai ser escolhido (Comece): `canal` faltando não é assunto daqui.
 const fraseDoCartao = () => {
   if (props.falta === FALTA.SEGUROS) return t(`${NS}.DEPOIS.SEGUROS`);
-  if (props.falta === FALTA.CONECTAR) {
-    return props.seguro.do_celular
-      ? t(`${NS}.DEPOIS.CONECTAR_CELULAR`)
-      : t(`${NS}.DEPOIS.CONECTAR`);
-  }
+  if (props.falta === FALTA.CONECTAR) return t(`${NS}.DEPOIS.CONECTAR`);
   return t(`${NS}.O_QUE_FAZ`, valores.value);
 };
 

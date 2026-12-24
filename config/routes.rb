@@ -272,12 +272,18 @@ Rails.application.routes.draw do
           post 'seus_posts/posts/:post_id/cuidado/mandar_a_quem_pediu', to: 'seus_posts_cuidado#mandar_a_quem_pediu'
           put 'seus_posts/posts/:post_id/cuidado/venda', to: 'seus_posts_cuidado#vender'
           delete 'seus_posts/posts/:post_id/cuidado/venda', to: 'seus_posts_cuidado#parar_de_vender'
+          post 'seus_posts/posts/:post_id/cuidado/venda/exemplo', to: 'seus_posts_cuidado#exemplo_da_venda'
           post 'seus_posts/posts/:post_id/cuidado/agente', to: 'seus_posts_cuidado#criar_agente'
           post 'seus_posts/posts/:post_id/cuidado/agente/ensaio', to: 'seus_posts_cuidado#ensaiar_agente'
           get 'seus_posts/posts/:post_id/resumo', to: 'seus_posts_cuidado#resumo'
           # Como a pessoa quer ser avisada quando alguém quer comprar no Direct (#4010).
           get 'avisos_da_venda', to: 'avisos_da_venda#show'
           put 'avisos_da_venda', to: 'avisos_da_venda#update'
+          # Quem espera uma pessoa da equipe no Direct, de todos os posts, e a volta de quem respondia ali (#4010).
+          get 'vendas_no_direct', to: 'vendas_no_direct#index'
+          put 'vendas_no_direct/visto', to: 'vendas_no_direct#visto'
+          put 'vendas_no_direct/:id/chamada', to: 'vendas_no_direct#chamada'
+          post 'vendas_no_direct/volta', to: 'vendas_no_direct#volta'
           # O cuidado de cada post ou anúncio como cartão em Agentes (#2469, PR 3a do #2436).
           get 'agentes_do_post', to: 'agentes_do_post#index'
           get 'agentes_do_post/anuncios', to: 'agentes_do_post#anuncios'
@@ -573,6 +579,7 @@ Rails.application.routes.draw do
               post 'ads/:ad_id/cuidado/mandar_a_quem_pediu', to: 'meta_ads_cuidado#mandar_a_quem_pediu'
               put 'ads/:ad_id/cuidado/venda', to: 'meta_ads_cuidado#vender'
               delete 'ads/:ad_id/cuidado/venda', to: 'meta_ads_cuidado#parar_de_vender'
+              post 'ads/:ad_id/cuidado/venda/exemplo', to: 'meta_ads_cuidado#exemplo_da_venda'
               post 'ads/:ad_id/cuidado/agente', to: 'meta_ads_cuidado#criar_agente'
               post 'ads/:ad_id/cuidado/agente/ensaio', to: 'meta_ads_cuidado#ensaiar_agente'
               post 'ads/:ad_id/cuidado/foto', to: 'meta_ads_cuidado#foto'
@@ -766,6 +773,8 @@ Rails.application.routes.draw do
               post 'base/desfazer', to: 'agents/base_de_seguros#desfazer'
               # #1720 — o "Salvar" da gaveta Onde e quando: porta, áreas e janela numa transação só.
               put 'onde_atende', to: 'agents/onde_atende#update'
+              # #4010 — o que o agente vende no Direct, escrito em cada post ou anúncio.
+              get 'vendas', to: 'agents/vendas#index'
               # #2881 — as listas do modelo pronto de ramo pelo agente: o rascunho reaberto sem a conversa e, depois do
               # "Começar" (#2976), a página do agente (só perguntas e documentos).
               patch 'modelo_pronto', to: 'agents/modelo_pronto#update'

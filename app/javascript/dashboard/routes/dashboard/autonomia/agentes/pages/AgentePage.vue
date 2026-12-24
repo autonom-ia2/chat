@@ -6,6 +6,7 @@ import { useStore, useMapGetter } from 'dashboard/composables/store';
 import { useAlert } from 'dashboard/composables';
 import { useCanManage } from 'dashboard/composables/useCanManage';
 import { useProximaLigada } from 'dashboard/components-next/contato-relacao/useProximaLigada';
+import { FEATURE_FLAGS } from 'dashboard/featureFlags';
 import FaqSuggestionsAPI from 'dashboard/api/autonomia/faqSuggestions';
 import AgenteErro from '../components/AgenteErro.vue';
 import PaginaHeroi from '../components/pagina/PaginaHeroi.vue';
@@ -27,6 +28,7 @@ import GavetaInstrucoes from '../components/pagina/GavetaInstrucoes.vue';
 import GavetaAtendimento from '../components/pagina/GavetaAtendimento.vue';
 import LinhaLigacoes from '../components/pagina/LinhaLigacoes.vue';
 import LinhaStories from '../components/pagina/LinhaStories.vue';
+import LinhaVende from '../components/pagina/LinhaVende.vue';
 import SeguroNaPagina from '../components/seguro/SeguroNaPagina.vue';
 import FaixaDaParada from '../components/pagina/FaixaDaParada.vue';
 import GavetaLigacoes from '../components/pagina/GavetaLigacoes.vue';
@@ -200,6 +202,15 @@ const mostraStories = computed(
       canal => caixaPeloId(caixas.value, canal.inbox_id)?.instagram_id
     ) &&
     proximaLigada.value
+);
+// #4010: "O que Ana vende", com a chave da venda na conversa.
+const contaId = useMapGetter('getCurrentAccountId');
+const chaveLigada = useMapGetter('accounts/isFeatureEnabledonAccount');
+const comVenda = computed(() =>
+  Boolean(
+    contaId.value &&
+      chaveLigada.value(contaId.value, FEATURE_FLAGS.META_ADS_VENDA_NA_CONVERSA)
+  )
 );
 const EQUIPE = 'equipe';
 const AJUDA = 'ajuda';
@@ -1233,6 +1244,7 @@ const tirarPergunta = id => {
               @corretora="abrirDoContratado('falar')"
             />
             <LinhaStories v-if="mostraStories" :nome="nome" />
+            <LinhaVende v-if="comVenda" :agente-id="agente.id" :nome="nome" />
           </template>
           <template #base>
             <BaseDoAgenteLinha

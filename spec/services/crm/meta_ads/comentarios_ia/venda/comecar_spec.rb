@@ -128,6 +128,19 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Venda::Comecar do
     expect(Autonomia::Agents::QuemResponde.porta_da_caixa(inbox).agent).to eq(ana)
   end
 
+  it 'parar lê o cuidado de novo: o que nasceu enquanto ela parava também para', :aggregate_failures do
+    care.destroy!
+    de_quem_para = painel
+    expect(de_quem_para.cuidado).to be_nil
+    expect { described_class.parar!(de_quem_para) }.to raise_error(erro, 'not_on')
+    expect { described_class.parar!(de_quem_para, desistindo: true) }.not_to raise_error
+
+    nasceu = create(:crm_meta_ads_comment_care, account: account, inbox: inbox, target_id: care.target_id, sells_text: texto,
+                                                selling_since: Time.current)
+    described_class.parar!(de_quem_para, desistindo: true)
+    expect(nasceu.reload.selling_since).to be_nil
+  end
+
   describe 'quem pode' do
     let(:pessoa) { create(:user, account: account, role: :agent).account_users.find_by(account: account) }
 
