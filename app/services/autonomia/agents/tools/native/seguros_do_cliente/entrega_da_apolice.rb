@@ -6,6 +6,8 @@
 # (Carteira::ClienteDoNumero#seguros), o PDF ainda é o que o cartão marcou e já se sabe que ele é deste seguro
 # (Carteira::Coberturas.pdf_reconhecido?). O PDF guardado por engano pode ser de outra pessoa: sem isso, quem manda é a equipe.
 #
+# ONDE (`vai_nesta_conversa?`): só onde a consulta sabe de quem é o número. É o ponto único dessa escolha.
+#
 # UMA VEZ. O cliente que pede de novo antes de ver o arquivo não recebe dois (`enviada_ha_pouco?`); quem diz que não chegou recebe
 # outro (`de_novo`). A nota privada (há uma pessoa na conversa) e o envio que falhou não contam: não chegaram a ele.
 #
@@ -38,6 +40,11 @@ class Autonomia::Agents::Tools::Native::SegurosDoCliente::EntregaDaApolice
 
     # Neste momento, o PDF pode ir para quem está nesta conversa.
     def pode_sair?(apolice, conversation) = motivo_para_nao_postar(cartao(apolice, de_novo: true), conversation).nil?
+
+    # O PDF sai aqui, ou só no WhatsApp da ficha?
+    def vai_nesta_conversa?(conversation)
+      Autonomia::Agents::Tools::Native::SegurosDoCliente.na_conversa?(conversation)
+    end
 
     # O seguro do cartão, só da conta da conversa. O nome é o do contrato das entregas `antes`.
     def cotacao_do(cartao, conversation)
@@ -75,6 +82,8 @@ class Autonomia::Agents::Tools::Native::SegurosDoCliente::EntregaDaApolice
     private
 
     def dele?(apolice, conversation)
+      return false unless vai_nesta_conversa?(conversation)
+
       seguros = Carteira::ClienteDoNumero.new(conversation.account, conversation.contact_inbox).seguros
       seguros.present? && seguros.exists?(id: apolice.id)
     end

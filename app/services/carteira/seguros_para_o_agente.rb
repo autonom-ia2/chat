@@ -13,7 +13,7 @@
 # As coberturas e o pagamento (Carteira::Coberturas) são longos: vão os do `seguro` pedido (a posição dele nesta lista) ou, sem
 # pedido, os do único que vale hoje. Nos outros, `coberturas` diz como pedir. O que ainda não foi lido entra na fila agora: `lendo`
 # diz o quê e de qual seguro, e quem chama volta com a resposta (Autonomia::Agents::Operate::CoberturaLidaJob). As parcelas de quem
-# não perguntou delas esperam a rotina: a leitura é paga.
+# não perguntou delas esperam a pergunta: a leitura é paga.
 #
 # O PDF pedido (#4146) é de um seguro só: o da posição, o da placa que ele mandou ou o único que vale. Sem dar para saber qual,
 # ninguém escolhe por ele. Aqui se diz de qual é (`pdf`); quem manda é a ferramenta.

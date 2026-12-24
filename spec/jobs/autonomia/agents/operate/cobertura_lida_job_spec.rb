@@ -73,6 +73,12 @@ RSpec.describe Autonomia::Agents::Operate::CoberturaLidaJob, :aggregate_failures
       apolice.update!(coberturas: { 'linhas' => [{ 'nome' => 'Vidros', 'contratada' => true }], 'pagamento' => pagamento, 'so_dele' => true })
     end
 
+    def reconhecido!
+      dele = instance_double(Carteira::ClienteDoNumero, seguros: Carteira::Apolice.where(id: apolice.id))
+      allow(Carteira::ClienteDoNumero).to receive(:new).and_return(dele)
+      allow(Autonomia::Agents::Tools::Native::SegurosDoCliente).to receive(:na_conversa?).and_return(true)
+    end
+
     it 'a parcela espera a leitura do pagamento, e não só a das coberturas' do
       lida!
       expect { rodar(assunto: 'parcela') }.to have_enqueued_job(described_class).with(conversa.id, pedido(assunto: 'parcela'), passo(passada: 1))
@@ -93,8 +99,7 @@ RSpec.describe Autonomia::Agents::Operate::CoberturaLidaJob, :aggregate_failures
     end
 
     it 'o PDF sai antes da fala, uma vez, para quem é reconhecido' do
-      dele = instance_double(Carteira::ClienteDoNumero, seguros: Carteira::Apolice.where(id: apolice.id))
-      allow(Carteira::ClienteDoNumero).to receive(:new).and_return(dele)
+      reconhecido!
       allow(Autonomia::Agents::Operate::CartoesAntesDaFala).to receive(:pausar)
       a_ia_responde('Aqui está.')
       com_pagamento!({})
@@ -108,8 +113,7 @@ RSpec.describe Autonomia::Agents::Operate::CoberturaLidaJob, :aggregate_failures
     end
 
     it 'o PDF que ele diz que não chegou sai de novo, mesmo com o outro recém-enviado' do
-      dele = instance_double(Carteira::ClienteDoNumero, seguros: Carteira::Apolice.where(id: apolice.id))
-      allow(Carteira::ClienteDoNumero).to receive(:new).and_return(dele)
+      reconhecido!
       allow(Autonomia::Agents::Operate::CartoesAntesDaFala).to receive(:pausar)
       com_pagamento!({})
       rodar(assunto: 'pdf')
@@ -119,8 +123,7 @@ RSpec.describe Autonomia::Agents::Operate::CoberturaLidaJob, :aggregate_failures
     end
 
     it 'o PDF que não deu para postar não leva a fala que diz que ele foi: tenta de novo e, sem conseguir, a equipe manda' do
-      dele = instance_double(Carteira::ClienteDoNumero, seguros: Carteira::Apolice.where(id: apolice.id))
-      allow(Carteira::ClienteDoNumero).to receive(:new).and_return(dele)
+      reconhecido!
       entrega = Autonomia::Agents::Tools::Native::SegurosDoCliente::EntregaDaApolice
       allow(entrega).to receive(:new).and_return(instance_double(entrega).tap { |uma| allow(uma).to receive(:postar!).and_raise(entrega::PdfMudou) })
       com_pagamento!({})

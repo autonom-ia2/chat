@@ -74,6 +74,14 @@ RSpec.describe Autonomia::Agents::Tools::Native::SegurosDoCliente::EntregaDaApol
     expect(enviados).to be_empty
   end
 
+  it 'num canal em que não se sabe de quem é o número, o PDF não sai' do
+    conversa.update!(inbox: create(:inbox, account: account))
+
+    expect(motivo).to eq('nao_e_dele')
+    postar(described_class.cartao(apolice), 'turno-1')
+    expect(enviados).to be_empty
+  end
+
   # A resposta do turno diz que o PDF foi. Sem isto o cliente ficaria esperando (#4146).
   it 'o que não saiu no turno do cliente vira uma volta do agente; o repetido e o turno de evento, não' do
     volta = Autonomia::Agents::Operate::CoberturaLidaJob

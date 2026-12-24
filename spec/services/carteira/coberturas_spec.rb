@@ -208,18 +208,22 @@ RSpec.describe Carteira::Coberturas, :aggregate_failures do
   # Sem isso o PDF de outra pessoa, guardado por engano, iria para o cliente (#4146).
   it 'o PDF só pode ir ao cliente com a leitura confirmando que é só dele; nunca o que espera a corretora nem o trocado' do
     guardar_pdf
-    reconhecido = lambda do |guardado|
+    motivo = lambda do |guardado|
       described_class.gravar(apolice, coberturas: guardado, coberturas_do_pdf: apolice.pdf.blob_id)
-      described_class.pdf_reconhecido?(apolice)
+      described_class.motivo_do_pdf(apolice)
     end
 
     lidas = { 'linhas' => [{ 'nome' => 'Vidros' }], 'pagamento' => { 'forma' => 'Pix' } }
 
     expect([nil, lidas, { **lidas, 'conferido' => { 'usar' => 'cadastro' } }, { **lidas, 'so_dele' => true, 'diferente' => { 'caso' => 'outro' } }]
-      .map(&reconhecido)).to all(be(false))
-    expect(reconhecido.call({ **lidas, 'so_dele' => true })).to be(true)
+      .map(&motivo)).to eq(%w[pdf_nao_lido pdf_nao_confirmado pdf_nao_confirmado pdf_diferente])
+    expect(motivo.call(lidas.slice('linhas'))).to eq('pdf_nao_lido')
+    expect(motivo.call({ **lidas, 'so_dele' => true })).to be_nil
+    expect(described_class.pdf_reconhecido?(apolice)).to be(true)
     guardar_pdf('apolice_empresarial.pdf')
-    expect(described_class.pdf_reconhecido?(apolice.reload)).to be(false)
+    expect(described_class.motivo_do_pdf(apolice.reload)).to eq('pdf_nao_lido')
+    apolice.pdf.purge
+    expect(described_class.motivo_do_pdf(apolice.reload)).to eq('sem_pdf')
   end
 
   it 'o mesmo arquivo guardado no seguro de outra pessoa não vai ao cliente; no outro seguro dele, vai' do
@@ -229,7 +233,7 @@ RSpec.describe Carteira::Coberturas, :aggregate_failures do
     expect(described_class.pdf_reconhecido?(apolice)).to be(true)
 
     guardar_pdf_na(create(:carteira_apolice, account: account, dono_documento: '40050060007'), conteudo: '%PDF-1')
-    expect(described_class.pdf_reconhecido?(apolice)).to be(false)
+    expect(described_class.motivo_do_pdf(apolice)).to eq('pdf_de_outra_pessoa')
   end
 
   describe 'a leitura' do
@@ -726,28 +730,14 @@ RSpec.describe Carteira::Coberturas, :aggregate_failures do
       expect { described_class.perform_now }.not_to have_enqueued_job(Carteira::LerCoberturasJob)
     end
 
-    # #4146: os seguros de antes. Primeiro quem não tem nada lido; o pagamento dos outros vem depois, poucos por vez.
-    it 'só depois dos PDFs novos, e poucos por rodada, pede o pagamento de quem já tinha as coberturas' do
-      travel(-2.months)
-      lidas = Array.new(described_class::SO_O_PAGAMENTO_POR_RODADA + 1) do
-        create(:carteira_apolice, account: account, dono_documento: '10020030088', fim_vigencia: 1.year.from_now.to_date).tap do |antiga|
-          guardar_pdf_na(antiga)
-          Carteira::Coberturas.gravar(antiga, coberturas: { 'linhas' => [{ 'nome' => 'Vidros' }] }, coberturas_do_pdf: antiga.pdf.blob_id,
-                                              coberturas_pedidas_em: Time.current, coberturas_falhas: 0)
-        end
-      end
-      Carteira::Coberturas.gravar(lidas.first, coberturas: { 'linhas' => [{ 'nome' => 'Vidros' }], 'pagamento' => {} })
-      sem_uso = create(:carteira_apolice, account: account, dono_documento: '10020030088', fim_vigencia: 1.year.from_now.to_date)
-      guardar_pdf_na(sem_uso)
-      Carteira::Coberturas.gravar(sem_uso, coberturas: { 'linhas' => [] }, coberturas_do_pdf: sem_uso.pdf.blob_id,
-                                           coberturas_pedidas_em: Time.current)
+    # #4146: ler o pagamento da carteira inteira seria uma conta que a corretora não pediu.
+    it 'não relê, só pelo pagamento, o PDF que já tem as coberturas; o cliente que pergunta, sim' do
       guardar_pdf
-      travel(2.months)
+      Carteira::Coberturas.gravar(apolice, coberturas: { 'linhas' => [{ 'nome' => 'Vidros' }] }, coberturas_do_pdf: apolice.pdf.blob_id,
+                                           coberturas_pedidas_em: 2.months.ago)
 
-      expect { described_class.perform_now }.to have_enqueued_job(Carteira::LerCoberturasJob).with(apolice.id, any_args).once
-      expect { described_class.perform_now }
-        .to have_enqueued_job(Carteira::LerCoberturasJob).exactly(described_class::SO_O_PAGAMENTO_POR_RODADA).times
       expect { described_class.perform_now }.not_to have_enqueued_job(Carteira::LerCoberturasJob)
+      expect { Carteira::Coberturas.pedir(apolice, agora: true) }.to have_enqueued_job(Carteira::LerCoberturasJob).once
     end
 
     # #4066: o anexar (Carteira::Pdf::Aceitar) deixa o PDF conferido e sem pedido.
