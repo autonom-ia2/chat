@@ -76,6 +76,8 @@ RSpec.describe Autonomia::Agents::Answerer::LinkSemMarca do
     expect(limpo.call(citacao)).to eq('https://www.gov.br/samu')
     expect(limpo.call("O site é este:\r\n#{citacao}\r\n")).to eq("O site é este:\r\nhttps://www.gov.br/samu\r\n")
     expect(limpo.call("Ligue 192.\n- #{citacao}")).to eq('Ligue 192.')
+    expect(limpo.call("*Site para acionar:*\n#{citacao}")).to eq("*Site para acionar:*\nhttps://www.gov.br/samu")
+    expect(limpo.call("*Site para acionar:* #{citacao}")).to eq("*Site para acionar:*\nhttps://www.gov.br/samu")
     expect(limpo.call("O site:\n- #{citacao}\n\nQuer ajuda?")).to eq("O site:\n- https://www.gov.br/samu\n\nQuer ajuda?")
   end
 

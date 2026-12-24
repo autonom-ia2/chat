@@ -59,10 +59,13 @@ module Autonomia::Agents::Answerer::LinkSemMarca
   def troca_da_citacao(saida, inicio, fecha, url)
     return '' unless fim_da_linha?(saida, fecha + 2)
     return url if inicio.zero? || saida[inicio - 1] == "\n"
-    return "\n#{url}" if saida[inicio - 1] == ':'
+    return "\n#{url}" if anuncia?(saida[0...inicio])
 
     ''
   end
+
+  # Termina em dois-pontos, também em negrito ou itálico: "*Site da seguradora:*".
+  def anuncia?(antes) = antes.delete('*_').rstrip.end_with?(':')
 
   # #4184: onde começa a linha em que só há a citação da busca, com ou sem marcador de lista. Senão, nil.
   def linha_da_citacao(saida, inicio, depois)
@@ -73,8 +76,8 @@ module Autonomia::Agents::Answerer::LinkSemMarca
 
   # A frase de cima anuncia a citação com dois-pontos, ou não há mais nada na resposta: o endereço fica.
   def e_a_resposta?(saida, linha, depois)
-    antes = saida[0...linha].rstrip
-    antes.present? ? antes[-1] == ':' : saida[depois..].to_s.partition("\n").last.blank?
+    antes = saida[0...linha]
+    antes.present? ? anuncia?(antes) : saida[depois..].to_s.partition("\n").last.blank?
   end
 
   # Tira a linha e a quebra que a separa do resto. -> de onde a procura segue.
