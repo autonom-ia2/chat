@@ -7,29 +7,26 @@ class Autonomia::Guide::DevolverNomeDaEtiquetaJob < ApplicationJob
   queue_as :default
 
   def perform(account_id, trocas, segunda: false)
-    @account_id = account_id
-    titulos = etiquetas.where(id: trocas.map(&:first)).pluck(:id, :title).to_h
-    trocas = trocas.select { |id,| titulos.key?(id) }
-    trocas.each { |_id, tirar, por| trocar(tirar, por, menos: segunda ? [] : titulos.keys) }
-    seguir_nome_de_agora(trocas, titulos)
+    da_conta = ::Label.where(account_id: account_id)
+    titulos = da_conta.where(id: trocas.map(&:first)).pluck(:id, :title).to_h
+    ate_o_nome_de_agora(trocas, titulos).each do |tirar, por|
+      # Com outra etiqueta usando aquele nome, as conversas podem ser dela.
+      donas = da_conta.where(title: tirar)
+      donas = donas.where.not(id: titulos.keys) unless segunda
+      next if donas.exists?
+
+      ::Labels::UpdateService.new(new_label_title: por, old_label_title: tirar, account_id: account_id).perform
+    end
   end
 
   private
 
-  def etiquetas = ::Label.where(account_id: @account_id)
-
-  # Com outra etiqueta usando aquele nome, as conversas podem ser dela.
-  def trocar(tirar, por, menos: [])
-    return if etiquetas.where(title: tirar).where.not(id: menos).exists?
-
-    ::Labels::UpdateService.new(new_label_title: por, old_label_title: tirar, account_id: @account_id).perform
-  end
-
-  # Alguém renomeou a etiqueta entre o desfazer e este job: a troca dessa pessoa já passou e não achou as conversas, que
-  # ainda estavam com o nome do Guia. Elas seguem para o nome que a etiqueta tem agora.
-  def seguir_nome_de_agora(trocas, titulos)
-    trocas.to_h { |id, _tirar, por| [id, por] }.each do |id, por|
-      trocar(por, titulos[id]) if titulos[id] != por
+  # A última troca de cada etiqueta vai direto ao nome que ela tem agora: alguém pode tê-la renomeado depois do desfazer,
+  # e até criado outra com o nome antigo. A etiqueta que não existe mais fica de fora.
+  def ate_o_nome_de_agora(trocas, titulos)
+    ultimas = trocas.each_with_index.to_h { |(id, *), indice| [id, indice] }
+    trocas.each_with_index.filter_map do |(id, tirar, por), indice|
+      [tirar, ultimas[id] == indice ? titulos[id] : por] if titulos.key?(id)
     end
   end
 end

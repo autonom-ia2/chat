@@ -164,13 +164,16 @@ module Autonomia::Guide::Diario
     execucao.anotar_jobs(atual.jobs)
   end
 
+  # A mesma trava do UPDATE: segura quem vai alterar a linha, e não quem só cria algo ligado a ela.
+  TRAVA = 'FOR NO KEY UPDATE'.freeze
+
   # A linha como o Postgres a tem, ou só as colunas pedidas. Campo cifrado volta
   # cifrado: nada passa pelo tipo do Rails.
   def linha(objeto, colunas = nil, travar: false)
     classe = objeto.class
     conexao = classe.connection
     sql = "SELECT row_to_json(t) FROM #{conexao.quote_table_name(classe.table_name)} t " \
-          "WHERE #{conexao.quote_column_name(classe.primary_key)} = #{conexao.quote(objeto.id)}#{' FOR UPDATE' if travar}"
+          "WHERE #{conexao.quote_column_name(classe.primary_key)} = #{conexao.quote(objeto.id)}#{" #{TRAVA}" if travar}"
     dados = JSON.parse(conexao.select_value(sql) || '{}')
     colunas ? dados.slice(*colunas) : dados
   end
@@ -202,7 +205,7 @@ module Autonomia::Guide::Diario
   end
 
   def antes_de_alterar(objeto)
-    sessao.guardar_antes(objeto, linha(objeto)) if registravel?(objeto)
+    sessao.guardar_antes(objeto, linha(objeto, travar: true)) if registravel?(objeto)
   end
 
   def depois_de_alterar(objeto)

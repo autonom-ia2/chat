@@ -207,7 +207,8 @@ class Autonomia::Guide::Desfazer
 
   # Travada até o fim do desfazer: o que outra pessoa gravar depois desta leitura não é coberto pelo valor de antes.
   def linha(mudanca)
-    texto = conexao.select_value("SELECT row_to_json(t) FROM #{tabela(mudanca.tabela)} t WHERE #{onde(mudanca)} FOR UPDATE")
+    texto = conexao.select_value("SELECT row_to_json(t) FROM #{tabela(mudanca.tabela)} t WHERE #{onde(mudanca)} " \
+                                 "#{::Autonomia::Guide::Diario::TRAVA}")
     texto && JSON.parse(texto)
   end
 

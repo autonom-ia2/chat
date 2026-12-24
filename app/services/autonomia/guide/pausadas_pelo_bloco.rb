@@ -69,11 +69,14 @@ class Autonomia::Guide::PausadasPeloBloco
   # Vale a hora da própria pausa: a do caderno é um instante depois, e a versão salva nesse meio passaria por antiga.
   def blocos_como_antes?(automacao, bloco, mudanca)
     pausada_em = hora(mudanca.depois['updated_at'])
-    ajustado, outros = automacao.blocos_alcancados.partition { |usado| usado.id == bloco.record_id }
+    ajustado, outros = travados(automacao.blocos_alcancados).partition { |usado| usado.id == bloco.record_id }
     return false if ajustado.any? { |usado| usado.versao_ativa_id != bloco.antes['versao_ativa_id'] }
 
     outros.all? { |usado| mesma_versao_desde?(usado, pausada_em) } && !desfeitos_depois?(outros.map(&:id), mudanca.created_at, pausada_em)
   end
+
+  # Relidos com a trava: quem salvar um deles agora espera a automação religar, e aí a pausa como sempre.
+  def travados(blocos) = ::Autonomia::Automacao::Definicao.where(id: blocos.map(&:id)).order(:id).lock.to_a
 
   def mesma_versao_desde?(bloco, pausada_em)
     versao = bloco.versao_ativa

@@ -61,6 +61,7 @@ RSpec.describe 'Desfazer inteiro do Guia' do
       desfazer
       etiqueta.reload.update!(title: 'clientes')
       Labels::UpdateJob.perform_now('clientes', 'antiga', conta.id)
+      conta.labels.create!(title: 'antiga')
 
       Autonomia::Guide::DevolverNomeDaEtiquetaJob.perform_now(conta.id, [[etiqueta.id, 'nova', 'antiga']])
 
