@@ -564,13 +564,16 @@ const umaPorVez = registro => {
   if (!registro.acao?.fila) return;
   const cartoes = cartoesDaFila(registro);
   const [daVez, ...sobram] = cartoes.filter(m => m.acaoEstado === 'aguardando');
-  if (!daVez && !RESPONDIDA.includes(registro.acaoEstado)) return;
-
   const guardadas = [
     ...sobram.map(({ acao, pedidoId }) => ({ ...acao, pedido_id: pedidoId })),
     ...cartoes.flatMap(m => m.acao.fila.proximas || []),
   ].sort((a, b) => a.fila.posicao - b.fila.posicao);
   if (!guardadas.length) return;
+  const anterior = cartoes.findLast(
+    m => m.acao.fila.posicao < guardadas[0].fila.posicao
+  );
+  // A de cima ainda está sendo feita ou conferida: pode voltar a perguntar.
+  if (!daVez && !RESPONDIDA.includes(anterior.acaoEstado)) return;
 
   const guardarEm = (acao, proximas) => ({
     ...acao,
@@ -588,9 +591,6 @@ const umaPorVez = registro => {
   if (daVez) return;
 
   const [{ pedido_id: pedidoId, ...acao }, ...proximas] = guardadas;
-  const anterior = cartoes.findLast(
-    m => m.acao.fila.posicao < acao.fila.posicao
-  );
   const proxima = addAssistantMessage({
     content: '',
     acao: guardarEm(acao, proximas),

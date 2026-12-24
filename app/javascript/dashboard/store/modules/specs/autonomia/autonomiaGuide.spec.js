@@ -708,6 +708,34 @@ describe('autonomiaGuide store — conversa guardada', () => {
       ]);
     });
 
+    it('com as duas em conferência, a próxima espera o desfecho da segunda', () => {
+      store.hidratar(
+        {
+          id: 9,
+          turnos: [
+            turno({ acao: acao(1), acao_estado: 'sem_certeza' }),
+            turno({
+              pedido_id: 'p2',
+              pergunta: '',
+              resposta: '',
+              acao: acao(2, proximas.slice(1)),
+              acao_estado: 'comecou',
+            }),
+          ],
+        },
+        avisos
+      );
+      const [primeira, segunda] = store.messages.filter(m => m.acao);
+      store.marcarAcao(primeira.id, 'executando');
+      store.marcarAcao(segunda.id, 'executando');
+
+      store.marcarAcao(primeira.id, 'feita');
+      expect(naTela()).toHaveLength(2);
+
+      store.marcarAcao(segunda.id, 'feita');
+      expect(naTela().at(-1)).toEqual(['p3', 'ação 3', 'aguardando']);
+    });
+
     it('também na conversa reaberta, sem mexer na ação de outra pergunta', () => {
       store.hidratar(
         {
