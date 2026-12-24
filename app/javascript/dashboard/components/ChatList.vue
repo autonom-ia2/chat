@@ -82,6 +82,7 @@ import { useAlert } from 'dashboard/composables';
 import { useBulkActions } from 'dashboard/composables/chatlist/useBulkActions';
 import { declararContexto } from 'dashboard/composables/useContextoDaTela';
 import { useConversationStatsRefetch } from 'dashboard/composables/chatlist/useConversationStatsRefetch';
+import { usePrimeiraConversaDoGuia } from 'dashboard/composables/chatlist/usePrimeiraConversaDoGuia';
 import { useFilter } from 'shared/composables/useFilter';
 import { useTrack } from 'dashboard/composables';
 import { useI18n } from 'vue-i18n';
@@ -692,6 +693,10 @@ const conversationList = computed(() => {
     ? localConversationList
     : fixadasNaFrente(localConversationList, fixadas.value);
 });
+
+const listaVazia = computed(
+  () => !chatListLoading.value && !conversationList.value.length
+);
 
 const showEndOfListMessage = computed(() => {
   return !!(
@@ -1335,6 +1340,25 @@ const conversationListComponentRef = ref(null);
 // lugar; o ✕ volta a lista como estava: aba, filtro e a posição da rolagem.
 const busca = useBuscaDaLista();
 const buscaAtiva = computed(() => usaCabecalhoNovo.value && busca.ativa.value);
+const { nenhumaConversa, comoChega } = usePrimeiraConversaDoGuia({
+  listaVazia,
+  abas: assigneeTabItems,
+  contagemAtual: computed(() => conversationStats.value.atual),
+  semAbas: computed(
+    () =>
+      hasAppliedFiltersOrActiveFolders.value ||
+      listaJuntaDoLink.value ||
+      buscaAtiva.value
+  ),
+  abaAtiva: activeAssigneeTab,
+  status: activeStatus,
+  caixas: inboxesList,
+  abrirAba: updateAssigneeTab,
+  verAbertas: () => {
+    store.dispatch('setChatStatusFilter', wootConstants.STATUS_TYPE.OPEN);
+    onBasicFilterChange(wootConstants.STATUS_TYPE.OPEN, 'status');
+  },
+});
 // #3408: o painel de busca da conversa pediu "Buscar em todas as conversas" com o texto dele. Sem o campo no topo da
 // lista (lista antiga, filtro ou pasta ligados), a mesma palavra vai para a busca geral: nunca um toque sem resposta.
 watch(
@@ -1670,10 +1694,7 @@ watch(appliedFilters, () => resetBulkActions());
       @ir-para="irParaAbaDaListaVazia"
       @qualquer-dia="verQualquerDia"
     />
-    <div
-      v-else-if="!buscaAtiva && !chatListLoading && !conversationList.length"
-      class="flex flex-col"
-    >
+    <div v-else-if="!buscaAtiva && listaVazia" class="flex flex-col">
       <p
         class="flex overflow-auto justify-center items-center p-4"
         :class="[
@@ -1681,8 +1702,10 @@ watch(appliedFilters, () => resetBulkActions());
           gruposEscondidosNaAba && '!pb-0 !mb-0',
         ]"
         :data-lista-vazia="usaCabecalhoNovo || undefined"
+        :data-guia="nenhumaConversa ? 'conversations-list' : undefined"
+        data-guia-espera
       >
-        {{ textoDaListaVazia }}
+        {{ comoChega || textoDaListaVazia }}
       </p>
       <!-- #3943: a aba ficou vazia porque os grupos saíram: o caminho até eles, aqui mesmo. -->
       <button
@@ -1716,7 +1739,7 @@ watch(appliedFilters, () => resetBulkActions());
       v-show="!buscaAtiva"
       :id="listaNova ? PAINEL_DA_LISTA : undefined"
       ref="conversationListComponentRef"
-      data-guia="conversations-list"
+      guia="conversations-list"
       :role="listaComAbas ? 'tabpanel' : undefined"
       :aria-labelledby="listaComAbas ? `lista-aba-${abaDaLista}` : undefined"
       :conversation-list="conversationList"

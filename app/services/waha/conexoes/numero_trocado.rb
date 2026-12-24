@@ -9,13 +9,19 @@ module Waha::Conexoes::NumeroTrocado
 
   def registrar!(inbox_id, dono, sessao)
     mesmo = Waha::Conexoes::Numero.mesmo?(dono, sessao)
-    ::Redis::Alfred.setex(chave(inbox_id), '1', VALIDADE.to_i) if mesmo == false
+    ::Redis::Alfred.setex(chave(inbox_id), Waha::Conexoes::Numero.do_celular(dono), VALIDADE.to_i) if mesmo == false
     ::Redis::Alfred.delete(chave(inbox_id)) if mesmo
     mesmo == false
   end
 
   def trocado?(inbox_id)
-    ::Redis::Alfred.get(chave(inbox_id)).present?
+    numero(inbox_id).present?
+  end
+
+  # O número que está conectado agora no lugar do antigo (#4010), ou nil. O que foi guardado antes da #4010 é só "1", e a próxima
+  # conferência o troca pelo número.
+  def numero(inbox_id)
+    ::Redis::Alfred.get(chave(inbox_id))
   end
 
   def chave(inbox_id)

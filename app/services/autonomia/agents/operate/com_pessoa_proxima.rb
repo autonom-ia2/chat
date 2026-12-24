@@ -14,7 +14,8 @@ module Autonomia::Agents::Operate::ComPessoaProxima
   private
 
   def quem_fala
-    @quem_fala ||= ::Autonomia::Agents::QuemFala.new(@conversation.contact, inbox: @conversation.inbox, agent: @agent)
+    @quem_fala ||= ::Autonomia::Agents::QuemFala.new(@conversation.contact, inbox: @conversation.inbox, agent: @agent,
+                                                                            conversation: @conversation)
   end
 
   # -> o Result de quem não responde, ou nil para o turno seguir. Fora de pessoa próxima, não custa nada. Se alguém da
@@ -29,7 +30,8 @@ module Autonomia::Agents::Operate::ComPessoaProxima
   end
 
   def assunto_da_empresa?
-    ::Autonomia::Agents::Operate::AssuntoComPessoaProxima.new(agent: @agent, mensagem: mensagem_da_pessoa, historico: history).da_empresa?
+    ::Autonomia::Agents::Operate::AssuntoComPessoaProxima.new(agent: @agent, mensagem: mensagem_da_pessoa,
+                                                              historico: conversa_com_as_falas.itens).da_empresa?
   end
 
   # A foto e o arquivo sem texto também são mensagem: o modelo sabe que vieram, não o que mostram.

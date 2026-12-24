@@ -87,4 +87,48 @@ RSpec.describe Autonomia::Agents::QuemFala do
     expect(described_class.no_comentario(comentario, inbox)).to be_proxima
     expect(described_class.no_comentario(comentario, create(:inbox, account: account))).not_to be_proxima
   end
+
+  # #4010: quem recebeu um aviso nosso é da equipe.
+  describe 'quem recebeu um aviso no WhatsApp nas últimas 24 horas' do
+    let(:conversation) { conversa_pelo_celular(account, '5511987654321', contact: contact) }
+    let(:inbox) { conversation.inbox }
+
+    before do
+      Crm::AvisoNoWhatsapp::Marca.gravar(account.id, '+551187654321', 'caso' => 'direct_stopped', 'inbox_id' => inbox.id)
+    end
+
+    def quem(agent: nil)
+      described_class.new(contact.reload, inbox: inbox, agent: agent, conversation: conversation.reload)
+    end
+
+    it 'o agente recebe a regra, também com as duas flags desligadas e na Lia', :aggregate_failures do
+      lia = Autonomia::Agents::Agent.new(account: account, agent_type: 'insurance_quote')
+      expect(quem(agent: lia).regra).to start_with(Autonomia::Agents::AvisosDaEquipe::DA_EQUIPE)
+
+      account.disable_features!('contato_relacao', 'agente_sabe_quem_fala')
+      expect(quem.regra).to start_with(Autonomia::Agents::AvisosDaEquipe::DA_EQUIPE)
+    end
+
+    it 'com o telefone dela só na ficha, no site ou com o número oculto, ninguém é reconhecido', :aggregate_failures do
+      contact.update!(phone_number: '+5511987654321')
+      do_site = create(:conversation, account: account, contact: contact)
+      expect(described_class.new(contact, inbox: do_site.inbox, conversation: do_site).regra).to be_nil
+
+      contact.update!(custom_attributes: { 'waha_whatsapp_chat_id' => '99887766554433@lid', 'waha_whatsapp_lid' => '99887766554433@lid' })
+      expect(quem.regra).to be_nil
+    end
+
+    it 'vence pessoa próxima, que calaria o agente', :aggregate_failures do
+      contact.update!(relacao: :proxima)
+
+      expect(quem.proxima?).to be(false)
+      expect(quem.regra).to start_with(Autonomia::Agents::AvisosDaEquipe::DA_EQUIPE)
+    end
+
+    it 'com o Redis fora do ar, vale a regra de antes' do
+      allow(Redis::Alfred).to receive(:with).and_raise(Redis::CannotConnectError)
+
+      expect(quem.regra).to be_nil
+    end
+  end
 end

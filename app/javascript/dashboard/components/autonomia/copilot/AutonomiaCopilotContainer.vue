@@ -12,7 +12,7 @@ import { useAlert, useTrack } from 'dashboard/composables';
 import { useMapGetter } from 'dashboard/composables/store';
 import { useUISettings } from 'dashboard/composables/useUISettings';
 import { usePainelDoGuia } from 'dashboard/composables/usePainelDoGuia';
-import { useWindowSize } from '@vueuse/core';
+import { useEventListener, useWindowSize } from '@vueuse/core';
 import { vOnClickOutside } from '@vueuse/components';
 import wootConstants from 'dashboard/constants/globals';
 import { emitter } from 'shared/helpers/mitt';
@@ -25,6 +25,10 @@ import {
   MAX_ANEXOS_POR_CONVERSA,
   motivoUtilizavel,
 } from 'dashboard/store/modules/autonomiaGuide';
+import {
+  quando,
+  useSubidaDeAnexos,
+} from 'dashboard/components/autonomia/guide/useSubidaDeAnexos';
 import { useLarguraDoGuia } from 'dashboard/components/autonomia/guide/useLarguraDoGuia';
 import { menuEGuia } from 'dashboard/components-next/sidebar/menuEGuia';
 
@@ -58,9 +62,17 @@ const selectedAgentId = ref(null);
 const isSending = ref(false);
 // A mensagem de voz está virando texto; a resposta ainda não foi pedida.
 const transcrevendo = ref(false);
+// Os anexos da mensagem enviada ainda sobem; a resposta sai em seguida.
+const subindoAnexos = ref(false);
 // Há gravação no campo: nenhuma outra mensagem sai até ela ser enviada ou apagada.
 const gravandoVoz = ref(false);
+// O que o campo diz enquanto espera. Sem nada: "Respondendo…".
+const textoOcupado = computed(() => {
+  if (subindoAnexos.value) return t('AUTONOMIA_GUIDE.FILE.UPLOADING');
+  return transcrevendo.value ? t('AUTONOMIA_GUIDE.VOICE.TRANSCRIBING') : '';
+});
 const chatContainer = ref(null);
+const composerRef = ref(null);
 let requestSequence = 0;
 let agentsRequestSequence = 0;
 
@@ -89,13 +101,26 @@ const showPanel = computed(
 );
 
 const hasAgents = computed(() => agents.value.length > 0);
-// Os anexos que esperam o próximo envio, e quantos ainda cabem no assunto (o que falhou não conta).
+// Os anexos que esperam o próximo envio, e quantos ainda cabem no assunto.
 const pendentes = computed(() => store.arquivosPendentes());
-const vagas = computed(
-  () =>
-    MAX_ANEXOS_POR_CONVERSA -
-    store.arquivos.filter(arquivo => arquivo.estado !== 'erro').length
-);
+const vagas = computed(() => MAX_ANEXOS_POR_CONVERSA - store.arquivos.length);
+
+const avisarLimiteDeAnexos = () =>
+  useAlert(t('AUTONOMIA_COPILOT.FILE_LIMIT', { max: MAX_ANEXOS_POR_CONVERSA }));
+
+// Sobe pelo endpoint do Guia (mesmos tipos e limites).
+const {
+  recado,
+  esquecerRecado,
+  anexar: anexarArquivo,
+  tentarDeNovo: subirDeNovo,
+  prontosPara,
+  devolver,
+} = useSubidaDeAnexos({ store, vagas, avisarLimite: avisarLimiteDeAnexos });
+
+// #4083 — a mensagem que não foi enviada fica no fim.
+const naConversa = computed(() => messages.filter(m => !m.naoEnviada));
+const naoEnviadas = computed(() => messages.filter(m => m.naoEnviada));
 const hasMessages = computed(() => messages.length > 0);
 
 const activeAgent = computed(() => {
@@ -153,6 +178,8 @@ const largarPedido = () => {
   requestSequence += 1;
   isSending.value = false;
   transcrevendo.value = false;
+  subindoAnexos.value = false;
+  esquecerRecado();
   store.reset();
 };
 
@@ -170,7 +197,12 @@ watch(isGuideOpen, aberto => {
 // cliente. Entra pela caixa rica para o markdown virar parágrafos.
 const podeUsar = (item, index) =>
   Boolean(item.message?.content && item.message?.reply_suggestion) &&
-  index === messages.length - 1;
+  index === naConversa.value.length - 1;
+
+const podeTentarDeNovo = (item, index) =>
+  Boolean(item.falha) &&
+  index === naConversa.value.length - 1 &&
+  !isSending.value;
 
 const usarResposta = item => {
   emitter.emit(BUS_EVENTS.INSERT_INTO_RICH_EDITOR, item.message.content);
@@ -219,55 +251,67 @@ const fetchAgents = async () => {
     agents.value = data.agents || [];
     resolveDefaultAgent();
   } catch {
-    if (
-      requestId === agentsRequestSequence &&
-      currentAccountId.value === requestAccountId &&
-      conversationDisplayId.value === requestConversationId
-    ) {
-      agents.value = [];
-      selectedAgentId.value = null;
-    }
+    // A lista que já estava na tela é desta conversa e continua valendo (#4189): a troca
+    // de conversa ou de conta a esvazia antes de buscar outra.
   }
 };
+
+// #4189 — a ida ou a busca da resposta caiu no caminho, ou demorou demais. O que o
+// servidor respondeu (`ai_request_failed`, 404, 429) não se perdeu.
+const sePerdeu = ({ code, response }) =>
+  code === 'ai_request_timeout' ||
+  (!code?.startsWith('ai_request_') && (!response || response.status >= 500));
+
+// A internet piscou: a tela tenta outra vez sozinha antes de pedir um toque.
+const ESPERA_PARA_REPETIR_MS = 2000;
+const esperar = ms =>
+  new Promise(resolve => {
+    setTimeout(resolve, ms);
+  });
 
 // `arquivos`: os do assunto na hora do envio (a voz guarda os seus antes de transcrever).
 const requestReply = async (
   requestConversation,
-  message,
+  registro,
   requestId,
   arquivos = store.arquivosProntos()
 ) => {
+  const aindaInteressa = () =>
+    requestId === requestSequence &&
+    conversationDisplayId.value === requestConversation;
+  const pergunta = {
+    agentId: activeAgent.value?.id,
+    message: registro.message.content,
+    history: store.toHistory(),
+    arquivos,
+    pedidoId: registro.idDoEnvio,
+  };
+  const pedir = () => AutonomiaCopilotAPI.chat(requestConversation, pergunta);
+  const pedirOutraVez = async error => {
+    if (!sePerdeu(error)) throw error;
+    await esperar(ESPERA_PARA_REPETIR_MS);
+    return aindaInteressa() ? pedir() : { data: null };
+  };
+
+  let data = null;
+  let perdida = false;
   try {
-    const { data } = await AutonomiaCopilotAPI.chat(requestConversation, {
-      agentId: activeAgent.value.id,
-      message,
-      history: store.toHistory(),
-      arquivos,
+    ({ data } = await pedir().catch(pedirOutraVez));
+  } catch (error) {
+    perdida = sePerdeu(error);
+  }
+  if (!aindaInteressa()) return;
+  isSending.value = false;
+  if (data?.available && data.text) {
+    store.addAssistantMessage({
+      content: data.text,
+      replySuggestion: data.reply_suggestion,
     });
-    if (
-      requestId !== requestSequence ||
-      conversationDisplayId.value !== requestConversation
-    )
-      return;
-    if (data.available && data.text) {
-      store.addAssistantMessage({
-        content: data.text,
-        replySuggestion: data.reply_suggestion,
-      });
-    } else {
-      store.addAssistantMessage({ content: '' });
-      useAlert(t('AUTONOMIA_COPILOT.UNAVAILABLE'));
-    }
-  } catch {
-    if (
-      requestId !== requestSequence ||
-      conversationDisplayId.value !== requestConversation
-    )
-      return;
-    store.addAssistantMessage({ content: '' });
-    useAlert(t('AUTONOMIA_COPILOT.ERROR'));
-  } finally {
-    if (requestId === requestSequence) isSending.value = false;
+  } else {
+    store.addFalha(t('AUTONOMIA_GUIDE.ERROR'), {
+      perguntaId: registro.id,
+      perdida,
+    });
   }
 };
 
@@ -285,17 +329,40 @@ const abrirPedido = () => {
   return { conversa: conversationDisplayId.value, pedido: requestSequence };
 };
 
+// A pergunta sai quando os anexos dela terminam de subir. Um que não subiu deixa a mensagem no
+// fim, com "Tentar de novo"; um recusado a devolve para o campo, com o motivo.
+const enviarComAnexos = async registro => {
+  const { conversa, pedido } = abrirPedido();
+  subindoAnexos.value = registro.anexos.some(
+    ({ estado }) => estado !== 'pronto'
+  );
+  if (subindoAnexos.value) {
+    const { falhou, recusados } = await prontosPara(registro.id);
+    if (pedido !== requestSequence || conversationDisplayId.value !== conversa)
+      return;
+    subindoAnexos.value = false;
+    if (falhou || recusados.length) {
+      isSending.value = false;
+      if (recusados.length) {
+        const texto = devolver(registro.id, recusados);
+        await quando(() => composerRef.value);
+        if (conversationDisplayId.value === conversa)
+          composerRef.value.devolver(texto);
+      } else {
+        store.marcarNaoEnviada(registro.id);
+      }
+      return;
+    }
+  }
+  requestReply(conversa, registro, pedido);
+};
+
 // GuideComposer clears the field only when this returns true. Accept = the question is in the
 // thread, so return right away and let the reply load behind the loader; false keeps the text.
-// A message with only files goes with the default sentence; a file still uploading holds it.
+// A message with only files goes with the default sentence.
 const sendMessage = message => {
   const temTexto = Boolean(message?.trim());
-  const prontos = pendentes.value.filter(item => item.estado === 'pronto');
-  if (!temTexto && !prontos.length) return false;
-  if (pendentes.value.some(item => item.estado === 'subindo')) {
-    useAlert(t('AUTONOMIA_GUIDE.FILE.WAIT'));
-    return false;
-  }
+  if (!temTexto && !pendentes.value.length) return false;
   // Com gravação no campo, o texto espera: senão o áudio se perderia sem a pessoa pedir. A voz
   // não passa por aqui (ela sai com a gravação ainda ligada).
   if (gravandoVoz.value) {
@@ -306,40 +373,34 @@ const sendMessage = message => {
   const conteudo = temTexto
     ? message
     : t('AUTONOMIA_GUIDE.FILE.DEFAULT_MESSAGE');
-  const { conversa, pedido } = abrirPedido();
-  store.addUserMessage(conteudo, { texto: temTexto ? message : '' });
-  requestReply(conversa, conteudo, pedido);
+  const texto = temTexto ? message : '';
+  enviarComAnexos(store.addUserMessage(conteudo, { texto, comTodos: true }));
   return true;
 };
 
-const avisarLimiteDeAnexos = () =>
-  useAlert(t('AUTONOMIA_COPILOT.FILE_LIMIT', { max: MAX_ANEXOS_POR_CONVERSA }));
-
-// Sobe pelo endpoint do Guia (mesmos tipos e limites); o motivo da recusa vira aviso.
-const anexarArquivo = async file => {
-  if (vagas.value <= 0) {
-    avisarLimiteDeAnexos();
-    return;
-  }
-  const conversa = conversationDisplayId.value;
-  const ehFoto = (file.type || '').startsWith('image/');
-  const id = store.addArquivo(file.name, {
-    tipo: ehFoto ? 'imagem' : 'documento',
-    previa: ehFoto ? URL.createObjectURL(file) : null,
-  });
-  try {
-    const { data } = await AutonomiaGuideAPI.enviarArquivo(file);
-    if (conversationDisplayId.value !== conversa) return;
-    store.marcarArquivo(id, 'pronto', data.signed_id);
-  } catch (error) {
-    if (conversationDisplayId.value !== conversa) return;
-    store.marcarArquivo(id, 'erro');
-    useAlert(
-      motivoUtilizavel(error?.response?.data?.error) ||
-        t('AUTONOMIA_GUIDE.FILE.FAILED')
-    );
-  }
+const reenviar = item => {
+  if (podeEnviar()) enviarComAnexos(store.reenviar(item.id));
 };
+
+const tentarDeNovo = item => {
+  if (!podeEnviar()) return;
+  const registro = store.repetirPergunta(item.id);
+  if (!registro) return;
+  const { conversa, pedido } = abrirPedido();
+  requestReply(conversa, registro, pedido);
+};
+
+// O botão some com o toque: o foco fica na conversa, onde a resposta entra.
+const tocarEmTentarDeNovo = item => {
+  tentarDeNovo(item);
+  chatContainer.value?.focus();
+};
+
+// A internet voltou e a última fala é o aviso: a resposta vem sem o toque.
+useEventListener(window, 'online', () => {
+  const ultima = naConversa.value.at(-1);
+  if (ultima?.falha?.perdida) tentarDeNovo(ultima);
+});
 
 // A mensagem de voz vira texto aqui, e só com o texto o agente é chamado. Falhou: o balão
 // mostra o erro e o "Tentar de novo"; nada é pedido.
@@ -365,7 +426,7 @@ const transcreverMensagem = async (registro, conversa, pedido, arquivos) => {
     return;
   }
   if (!store.marcarVoz(registro.id, 'pronta', { texto })) return;
-  requestReply(conversa, texto, pedido, arquivos);
+  requestReply(conversa, registro, pedido, arquivos);
 };
 
 const enviarVoz = ({ audio, duracao }) => {
@@ -409,7 +470,7 @@ watch(currentAccountId, () => {
 });
 
 watch(
-  () => messages.length,
+  () => [messages.length, naoEnviadas.value.length],
   () => scrollToBottom()
 );
 
@@ -446,11 +507,15 @@ onBeforeUnmount(() => {
       <div
         ref="chatContainer"
         role="log"
+        tabindex="-1"
         :aria-label="$t('AUTONOMIA_COPILOT.LOG', { nome: panelTitle })"
-        class="flex-1 flex px-4 py-5 overflow-y-auto items-start"
+        class="flex-1 flex px-4 py-4 overflow-y-auto items-start focus:outline-none"
       >
-        <div v-if="hasMessages" class="space-y-5 flex-1 flex flex-col w-full">
-          <template v-for="(item, index) in messages" :key="item.id">
+        <div
+          v-if="hasMessages"
+          class="space-y-4 md:space-y-6 flex-1 flex flex-col w-full"
+        >
+          <template v-for="(item, index) in naConversa" :key="item.id">
             <GuideUserMessage
               v-if="item.message_type === 'user'"
               :item="item"
@@ -473,35 +538,52 @@ onBeforeUnmount(() => {
                 class="self-start min-h-11"
                 @click="usarResposta(item)"
               />
+              <Button
+                v-if="podeTentarDeNovo(item, index)"
+                data-tentar-de-novo
+                :label="$t('AUTONOMIA_GUIDE.RETRY')"
+                icon="i-lucide-rotate-ccw"
+                slate
+                faded
+                class="self-start min-h-11"
+                @click="tocarEmTentarDeNovo(item)"
+              />
             </GuideResposta>
           </template>
           <div
-            v-if="isSending && !transcrevendo"
+            v-if="isSending && !transcrevendo && !subindoAnexos"
             class="flex items-start gap-2 w-full"
           >
             <img
               v-if="fotoDoAgente"
               :src="fotoDoAgente"
               alt=""
-              class="size-7 mt-1 shrink-0 rounded-lg object-cover"
+              class="size-7 mt-3 shrink-0 rounded-lg object-cover"
             />
             <span
               v-else
-              class="grid place-content-center size-7 mt-1 shrink-0 rounded-lg bg-n-blue-3 text-n-blue-11"
+              class="grid place-content-center size-7 mt-3 shrink-0 rounded-lg bg-n-blue-3 text-n-blue-11"
               aria-hidden="true"
             >
               <span class="i-lucide-sparkles size-4" />
             </span>
             <p
-              class="flex flex-1 items-center gap-3 mb-0 min-w-0 rounded-xl border border-dashed border-n-strong bg-n-solid-1 px-4 py-3 text-[0.9375rem] text-n-slate-11"
+              class="flex flex-1 items-center gap-2 mb-0 min-w-0 rounded-xl border border-n-weak bg-n-solid-1 px-4 py-3 text-base leading-relaxed text-n-slate-11"
             >
               <span
-                class="i-lucide-loader-circle animate-spin size-4 shrink-0"
+                class="i-lucide-loader-circle animate-spin motion-reduce:animate-none size-4 shrink-0 text-n-blue-11"
                 aria-hidden="true"
               />
               {{ $t('AUTONOMIA_COPILOT.THINKING') }}
             </p>
           </div>
+          <GuideUserMessage
+            v-for="item in naoEnviadas"
+            :key="item.id"
+            :item="item"
+            destaque
+            @reenviar="reenviar(item)"
+          />
         </div>
         <div v-else class="flex-1 flex flex-col gap-3 w-full">
           <!-- A primeira fala é do agente: o que ele faz, num cartão dele. -->
@@ -552,16 +634,19 @@ onBeforeUnmount(() => {
 
       <div
         v-if="hasAgents"
-        class="px-3 pt-2 pb-3 border-t border-n-weak bg-n-solid-1"
+        class="px-4 pt-2 pb-4 border-t border-n-weak bg-n-solid-1"
       >
         <!-- Uma conversa, um composer: trocar de conversa descarta a gravação que esperava a vez. -->
         <GuideComposer
+          ref="composerRef"
           :key="conversationDisplayId"
           class="w-full"
           :is-busy="isSending"
           :arquivos="pendentes"
           :on-enviar-voz="enviarVoz"
           :vagas="vagas"
+          :recado="recado"
+          :texto-ocupado="textoOcupado"
           :texto-de-espera="$t('AUTONOMIA_COPILOT.VOICE_WAITING')"
           :placeholder="
             $t('AUTONOMIA_COPILOT.PLACEHOLDER', { nome: panelTitle })
@@ -570,6 +655,8 @@ onBeforeUnmount(() => {
           @sem-microfone="useAlert($t('AUTONOMIA_GUIDE.VOICE.NO_MIC'))"
           @gravacao-falhou="useAlert($t('AUTONOMIA_GUIDE.VOICE.RECORD_FAILED'))"
           @anexar="anexarArquivo"
+          @subir-de-novo="subirDeNovo"
+          @recado-lido="esquecerRecado"
           @gravando="gravandoVoz = $event"
           @limite-de-anexos="avisarLimiteDeAnexos"
           @remover="store.removeArquivo"

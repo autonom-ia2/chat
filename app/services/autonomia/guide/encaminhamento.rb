@@ -16,7 +16,7 @@ module Autonomia::Guide::Encaminhamento
   # A conversa é de quem perguntou, na conta dele (`Conversa.de`): é dela que sai o dono do pedido.
   # -> o pedido em curso que vai ler a mensagem, ou nil quando ela abriu um pedido próprio.
   def encaminhar(pedido, conversa:, junto_de:, pergunta:)
-    return junto_de if junto?(pedido, conversa, junto_de, pergunta['mensagem'])
+    return junto_de if junto?(pedido, conversa, junto_de, pergunta)
 
     ::Autonomia::Guide::Pedido.abrir(account: conversa.account, user: conversa.user, id: pedido)
     ::Autonomia::Guide::ChatJob.perform_later(pedido, pergunta)
@@ -24,12 +24,13 @@ module Autonomia::Guide::Encaminhamento
   end
 
   # Só o pedido da MESMA conversa: a mensagem de uma conversa não pode ser respondida dentro de outra.
-  def junto?(pedido, conversa, junto_de, mensagem)
+  def junto?(pedido, conversa, junto_de, pergunta)
     return false if junto_de.blank?
     return false unless ::Autonomia::Guide::Turno.exists?(pedido_id: junto_de, conversation_id: conversa.id)
 
     ::Autonomia::Guide::Pedido.acrescentar(junto_de, account: conversa.account, user: conversa.user, nova: pedido,
-                                                     mensagem: mensagem) do
+                                                     mensagem: pergunta['mensagem'], arquivos: pergunta['arquivos'],
+                                                     onde: ::Autonomia::Guide::OndeEscreveu.de(pergunta)) do
       ::Autonomia::Guide::Turno.juntar(pedido, junto_de)
     end
   rescue ::Autonomia::Guide::Pedido::TravaOcupada, Redis::BaseError => e

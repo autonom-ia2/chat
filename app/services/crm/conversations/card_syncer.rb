@@ -191,7 +191,7 @@ class Crm::Conversations::CardSyncer
   # #2395: a conversa cujo card a IA arquivou como "não é negócio" não recria card por mensagem nenhuma (do cliente, da
   # equipe ou do robô): espera a IA de assunto decidir um pedido novo, ou uma pessoa.
   def cria_card_sozinho?
-    return false if Crm::Relacao.fora_do_funil?(@conversation.contact)
+    return false if Crm::Relacao.fora_do_funil?(@conversation.contact, conversation: @conversation)
 
     !Crm::Ai::NaoENegocio.conversa_fora_do_negocio?(@conversation)
   end

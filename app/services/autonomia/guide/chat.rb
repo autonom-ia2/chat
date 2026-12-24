@@ -50,10 +50,11 @@ module Autonomia
       # rubocop:disable Metrics/ParameterLists -- cada argumento é uma parte distinta da pergunta (#857).
       # `registro` (#861): o diagnóstico do pedido, que o `ChatJob` grava no turno depois daqui.
       # `tela` (#934): o que a pessoa tem aberto, selecionado e filtrado (`Autonomia::Guide::Tela`).
+      # `escritas_antes` (#4197): as mensagens desta pergunta escritas noutra tela, cada uma com a sua (`ChatJob#pergunta_seguinte`).
       # `turno_id` (#933): o turno da conversa, para a anotação dizer de onde veio.
       # `pedido_id`: o pedido no Redis, para a tela ver o que o Guia está fazendo e para o Guia ler o que a pessoa
       # escreveu enquanto ele trabalhava (`Contexto#mensagens_novas`).
-      def initialize(account:, user:, message:, history: [], route_context: nil, route_params: {}, tela: {}, arquivos: [],
+      def initialize(account:, user:, message:, history: [], route_context: nil, route_params: {}, tela: {}, escritas_antes: [], arquivos: [],
                      registro: nil, turno_id: nil, pedido_id: nil)
         @account = account
         @user = user
@@ -63,6 +64,7 @@ module Autonomia
         @route_context = route_context.to_s
         @route_params = route_params.to_h
         @tela = tela.to_h
+        @escritas_antes = Array(escritas_antes)
         @arquivos = Array(arquivos)
         @registro = registro
         @turno_id = turno_id
@@ -117,9 +119,9 @@ module Autonomia
         # escreve a resposta é quem propôs a ação.
         acao = contexto.proposta
 
-        # #13 — NÃO servir `raw_reply` (texto PRÉ-portão) ao usuário: quando o portão retém a resposta
-        # (baixa confiança/ungrounded), cai no fallback configurado da Guia ou em "indisponível" — nunca
-        # no texto ungrounded do modelo. raw_reply fica restrito à revisão humana (copiloto/sugestão).
+        # #13 — a resposta que FICA na conversa é a que passou pelo portão, nunca o `raw_reply`: retida (baixa
+        # confiança/ungrounded), cai no fallback configurado da Guia ou em "indisponível". O texto antes do portão pode
+        # ter aparecido enquanto era escrito (`AoVivo`, #4083); se o portão retém, ele sai da tela.
         text = result.reply.to_s.strip
         # Texto vazio aqui NÃO significa que o Guia está fora do ar: significa que o portão de
         # confiança reteve a resposta. O agente é semeado com `fallback_message: nil`, então o
@@ -198,7 +200,7 @@ module Autonomia
       # O que vai ao modelo além da conversa. O tamanho de cada camada fica no diagnóstico do turno.
       def montar_memorias(diagnostics)
         ::Autonomia::Guide::Memorias.new(contexto: contexto, fala: @message, rota: @route_context, parametros: @route_params,
-                                         tela: @tela, diagnostico: diagnostics)
+                                         tela: @tela, escritas_antes: @escritas_antes, diagnostico: diagnostics)
                                     .tap { |memorias| @registro&.medir_contexto(memorias.tamanhos) }
       end
 
@@ -243,7 +245,8 @@ module Autonomia
 
       def contexto
         @contexto ||= ::Autonomia::Guide::Contexto.new(account: @account, user: @user, account_user: @account_user,
-                                                       registro: @registro, turno_id: @turno_id, pedido_id: @pedido_id)
+                                                       registro: @registro, turno_id: @turno_id, pedido_id: @pedido_id, arquivos: @arquivos,
+                                                       onde: { 'tela' => @route_context, 'parametros' => @route_params, 'contexto_tela' => @tela })
       end
 
       # O que o Guia decidiu, para o registro do pedido (#861). Quando o portão reteve, guarda o texto

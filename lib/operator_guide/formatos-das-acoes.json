@@ -1219,6 +1219,14 @@
     ],
     "sem_corpo": true
   },
+  "DELETE primeiros_passos": {
+    "completo": true,
+    "controller": "api/v1/accounts/primeiros_passos#destroy",
+    "origem": [
+      "app/controllers/api/v1/accounts/primeiros_passos_controller.rb#destroy"
+    ],
+    "sem_corpo": true
+  },
   "DELETE saml_settings": {
     "completo": true,
     "controller": "api/v1/accounts/saml_settings#destroy",
@@ -12267,15 +12275,21 @@
         },
         "tipo": "objeto"
       },
-      "message": {}
+      "message": {},
+      "pedido_id": {
+        "tipo": "string",
+        "tipo_pela_leitura": "uso"
+      }
     },
     "completo": false,
     "controller": "api/v1/accounts/autonomia/conversation_copilot#chat",
+    "modelo": "Autonomia::Agents::Agent",
     "motivos": [
       "leitura crua sem tipo: message"
     ],
     "origem": [
       "app/controllers/api/v1/accounts/autonomia/conversation_copilot_controller.rb#chat",
+      "app/controllers/api/v1/accounts/autonomia/conversation_copilot_controller.rb#pedido_da_tela",
       "app/controllers/api/v1/accounts/autonomia/conversation_copilot_controller.rb#set_conversation"
     ],
     "sem_corpo": false
@@ -21296,6 +21310,25 @@
     ],
     "sem_corpo": false
   },
+  "POST primeiros_passos": {
+    "campos": {
+      "candidata": {},
+      "conta": {},
+      "etapa": {},
+      "pedido": {},
+      "vez": {
+        "tipo": "string",
+        "tipo_pela_leitura": "uso"
+      }
+    },
+    "completo": true,
+    "controller": "api/v1/accounts/primeiros_passos#create",
+    "origem": [
+      "app/controllers/api/v1/accounts/primeiros_passos_controller.rb#create",
+      "app/controllers/api/v1/accounts/primeiros_passos_controller.rb#chave_da_vez"
+    ],
+    "sem_corpo": false
+  },
   "POST relacionamentos/cards": {
     "campos": {
       "etapa_id": {},
@@ -25548,6 +25581,47 @@
       "app/controllers/api/v1/accounts/autonomia/vigias_controller.rb#update",
       "app/controllers/api/v1/accounts/autonomia/vigias_controller.rb#vigia_params",
       "app/controllers/api/v1/accounts/autonomia/vigias_controller.rb#carregar_vigia"
+    ],
+    "sem_corpo": false
+  },
+  "PUT avisos_da_venda": {
+    "campos": {
+      "direct_stopped": {
+        "padrao": true,
+        "tipo": "booleano",
+        "um_de": [
+          true,
+          false
+        ]
+      },
+      "no_phone": {},
+      "phone": {
+        "tipo": "string"
+      },
+      "price": {
+        "padrao": true,
+        "tipo": "booleano",
+        "um_de": [
+          true,
+          false
+        ]
+      },
+      "wants": {
+        "padrao": true,
+        "tipo": "booleano",
+        "um_de": [
+          true,
+          false
+        ]
+      }
+    },
+    "completo": true,
+    "controller": "api/v1/accounts/avisos_da_venda#update",
+    "modelo": "Crm::MetaAdsSaleAlert",
+    "origem": [
+      "app/controllers/api/v1/accounts/avisos_da_venda_controller.rb#update",
+      "app/controllers/api/v1/accounts/avisos_da_venda_controller.rb#avisos_params",
+      "app/controllers/api/v1/accounts/avisos_da_venda_controller.rb#tipos_certos?"
     ],
     "sem_corpo": false
   },

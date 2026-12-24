@@ -4,6 +4,7 @@
 # Cada peça:
 # - `Motivo`: a consulta do agente (Native::SegurosDoCliente) diz por que não deu, e fica registrado;
 # - `Estado`: o que a faixa mostra agora, ou nada;
+# - `Pergunta`: o que o cliente perguntou, para quem vai responder no lugar do agente;
 # - `Clientes`: a busca de "Quem é este cliente?";
 # - `Resolver`: o toque de quem resolve, e o "Desfazer";
 # - `PdfResolvido`: o PDF que faltava foi guardado ou conferido, por qualquer tela;
@@ -44,6 +45,8 @@ module Carteira::ComAEquipe
   APLICANDO = 'aplicando'.freeze
   FALHOU = 'falhou'.freeze
   RESPONDIDO = 'respondido'.freeze
+  # O agente disse ao cliente o que achou, e a equipe completa.
+  FALTA = 'falta'.freeze
   # Resolvido depois das 24 horas do WhatsApp: o agente responde quando o cliente escrever de novo.
   ESPERANDO = 'esperando'.freeze
   # O agente conseguiu sozinho, numa consulta seguinte.
@@ -88,7 +91,12 @@ module Carteira::ComAEquipe
     motivo = DO_QUE_FOI_LIDO[Carteira::Coberturas.motivo_do_pdf(apolice)]
     return if motivo.nil? || !falta_no_pdf?(motivo, apolice)
 
-    motivo unless SO_PARA_MANDAR.include?(motivo) && assuntos.exclude?(Carteira::Coberturas::PDF)
+    motivo unless so_para_mandar?(motivo, apolice) && assuntos.exclude?(Carteira::Coberturas::PDF)
+  end
+
+  # O PDF diferente do cadastro, mas do mesmo carro da mesma pessoa, já responde (#4184).
+  def so_para_mandar?(motivo, apolice)
+    SO_PARA_MANDAR.include?(motivo) || (motivo == PDF_DIFERENTE && !Carteira::Coberturas.parado?(apolice.coberturas))
   end
 
   # Um dos DO_PDF ainda é verdade.

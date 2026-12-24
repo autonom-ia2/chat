@@ -326,6 +326,155 @@ describe('AutonomiaCopilotContainer', () => {
     });
   });
 
+  // #4189 — a resposta que não veio: a mensagem fica uma vez só, e um toque a traz.
+  describe('"Tentar de novo"', () => {
+    const REDE = new Error('rede');
+    const FALHOU = Object.assign(new Error('falhou'), {
+      code: 'ai_request_failed',
+      response: { status: 200 },
+    });
+    const PRONTA = {
+      data: { available: true, text: 'Olá, Ana!', reply_suggestion: true },
+    };
+    const conteudos = () =>
+      useAutonomiaCopilotStore().messages.map(m => m.message.content);
+    const ids = () =>
+      AutonomiaCopilotAPI.chat.mock.calls.map(([, { pedidoId }]) => pedidoId);
+    const botao = () => wrapper.find('[data-tentar-de-novo]');
+    const perguntar = async () => {
+      wrapper = await mountCopilot();
+      await send(wrapper.find('textarea'), 'Escreva uma resposta');
+    };
+    const passarOTempo = async () => {
+      await vi.advanceTimersByTimeAsync(2000);
+      await flushPromises();
+    };
+
+    beforeEach(() => {
+      vi.useFakeTimers();
+      AutonomiaCopilotAPI.chat.mockReset();
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('a internet piscou: tenta sozinha, com o mesmo id, e a pessoa nem percebe', async () => {
+      AutonomiaCopilotAPI.chat
+        .mockRejectedValueOnce(REDE)
+        .mockResolvedValueOnce(PRONTA);
+      await perguntar();
+      expect(wrapper.text()).toContain('AUTONOMIA_COPILOT.THINKING');
+      expect(conteudos()).toEqual(['Escreva uma resposta']);
+
+      await passarOTempo();
+
+      expect(conteudos()).toEqual(['Escreva uma resposta', 'Olá, Ana!']);
+      expect(ids()[0]).toBeTruthy();
+      expect(ids()[1]).toBe(ids()[0]);
+    });
+
+    it('o servidor caiu no meio da resposta: a tela manda a mensagem de novo, sem ninguém tocar', async () => {
+      AutonomiaCopilotAPI.chat
+        .mockRejectedValueOnce(
+          Object.assign(new Error('demorou'), { code: 'ai_request_timeout' })
+        )
+        .mockResolvedValueOnce(PRONTA);
+      await perguntar();
+      await passarOTempo();
+
+      expect(conteudos()).toEqual(['Escreva uma resposta', 'Olá, Ana!']);
+      expect(ids()[1]).toBe(ids()[0]);
+    });
+
+    it('continuou fora: um toque traz a resposta do mesmo pedido, sem repetir a mensagem', async () => {
+      AutonomiaCopilotAPI.chat
+        .mockRejectedValueOnce(REDE)
+        .mockRejectedValueOnce(REDE)
+        .mockResolvedValueOnce(PRONTA);
+      await perguntar();
+      await passarOTempo();
+
+      expect(conteudos()).toEqual([
+        'Escreva uma resposta',
+        'AUTONOMIA_GUIDE.ERROR',
+      ]);
+      expect(useAlert).not.toHaveBeenCalled();
+      expect(wrapper.find('[data-sem-texto]').exists()).toBe(false);
+      expect(botao().classes()).toContain('min-h-11');
+
+      await botao().trigger('click');
+      expect(document.activeElement.getAttribute('role')).toBe('log');
+      await flushPromises();
+
+      expect(conteudos()).toEqual(['Escreva uma resposta', 'Olá, Ana!']);
+      expect(new Set(ids()).size).toBe(1);
+      expect(botao().exists()).toBe(false);
+      expect(wrapper.find('[data-usar-resposta]').exists()).toBe(true);
+    });
+
+    it('a internet voltou: a resposta vem sem o toque', async () => {
+      AutonomiaCopilotAPI.chat
+        .mockRejectedValueOnce(REDE)
+        .mockRejectedValueOnce(REDE)
+        .mockResolvedValueOnce(PRONTA);
+      await perguntar();
+      await passarOTempo();
+      window.dispatchEvent(new Event('online'));
+      await flushPromises();
+
+      expect(conteudos()).toEqual(['Escreva uma resposta', 'Olá, Ana!']);
+      expect(new Set(ids()).size).toBe(1);
+    });
+
+    it.each([
+      ['o servidor disse que falhou', () => Promise.reject(FALHOU)],
+      ['a IA está fora do ar', () => Promise.resolve({ data: { text: null } })],
+    ])(
+      '%s: só o toque pede outra resposta, com outro id',
+      async (_, primeira) => {
+        AutonomiaCopilotAPI.chat
+          .mockImplementationOnce(primeira)
+          .mockResolvedValueOnce(PRONTA);
+        await perguntar();
+        await passarOTempo();
+        window.dispatchEvent(new Event('online'));
+        await flushPromises();
+        expect(AutonomiaCopilotAPI.chat).toHaveBeenCalledTimes(1);
+
+        await botao().trigger('click');
+        await flushPromises();
+        expect(conteudos()).toEqual(['Escreva uma resposta', 'Olá, Ana!']);
+        expect(ids()[1]).toBeTruthy();
+        expect(ids()[1]).not.toBe(ids()[0]);
+      }
+    );
+
+    it('o aviso não vai ao agente como se fosse fala dele', async () => {
+      AutonomiaCopilotAPI.chat
+        .mockRejectedValueOnce(FALHOU)
+        .mockResolvedValueOnce(PRONTA);
+      await perguntar();
+      await send(wrapper.find('textarea'), 'Mais curta');
+
+      expect(botao().exists()).toBe(false);
+      expect(
+        AutonomiaCopilotAPI.chat.mock.calls[1][1].history.map(h => h.content)
+      ).toEqual(['Escreva uma resposta', 'Mais curta']);
+    });
+
+    it('trocou de conversa enquanto esperava: nada mais sai', async () => {
+      AutonomiaCopilotAPI.chat.mockRejectedValueOnce(REDE);
+      await perguntar();
+      selectedChat.value = { id: 43 };
+      await nextTick();
+      await passarOTempo();
+
+      expect(AutonomiaCopilotAPI.chat).toHaveBeenCalledTimes(1);
+      expect(conteudos()).toEqual([]);
+    });
+  });
+
   // #3198 — a equipe manda arquivo e áudio ao copiloto, como no Guia.
   describe('arquivos e voz', () => {
     const composer = () => wrapper.findComponent(GuideComposer);
@@ -396,22 +545,92 @@ describe('AutonomiaCopilotContainer', () => {
       );
     });
 
-    it('arquivo recusado vira aviso com o motivo e não vai na pergunta', async () => {
+    it('arquivo recusado sai do campo, com o motivo escrito', async () => {
       AutonomiaGuideAPI.enviarArquivo.mockRejectedValue({
-        response: { data: { error: 'Esse tipo de arquivo não é aceito.' } },
+        response: { status: 422, data: { error: 'Mande uma foto ou um PDF.' } },
       });
       wrapper = await mountCopilot();
 
       await anexar('planilha.numbers');
-      await send(wrapper.find('textarea'), 'Leia');
 
-      expect(useAlert).toHaveBeenCalledWith(
-        'Esse tipo de arquivo não é aceito.'
-      );
-      expect(AutonomiaCopilotAPI.chat).toHaveBeenCalledWith(
-        42,
-        expect.objectContaining({ arquivos: [] })
-      );
+      expect(composer().props()).toMatchObject({
+        arquivos: [],
+        recado: 'Mande uma foto ou um PDF.',
+      });
+      expect(useAlert).not.toHaveBeenCalled();
+    });
+
+    // #4083 — a pessoa envia com o arquivo ainda subindo.
+    describe('mensagem enviada com o arquivo ainda subindo', () => {
+      let subidas;
+
+      beforeEach(async () => {
+        subidas = [];
+        AutonomiaGuideAPI.enviarArquivo.mockImplementation(
+          () =>
+            new Promise((resolve, reject) => {
+              subidas.push({ resolve, reject });
+            })
+        );
+        wrapper = await mountCopilot();
+        await anexar('apolice.pdf');
+        await send(wrapper.find('textarea'), 'O que diz a apólice?');
+      });
+
+      it('entra na conversa na hora e sai quando o arquivo termina', async () => {
+        expect(wrapper.text()).toContain('O que diz a apólice?');
+        expect(wrapper.text()).not.toContain('AUTONOMIA_COPILOT.THINKING');
+        expect(wrapper.text()).not.toContain('AUTONOMIA_GUIDE.SENDING');
+        expect(AutonomiaCopilotAPI.chat).not.toHaveBeenCalled();
+
+        subidas[0].resolve({ data: { signed_id: 'assinado-1' } });
+        await flushPromises();
+
+        expect(AutonomiaCopilotAPI.chat).toHaveBeenCalledWith(
+          42,
+          expect.objectContaining({
+            message: 'O que diz a apólice?',
+            arquivos: ['assinado-1'],
+          })
+        );
+      });
+
+      it('a rede caiu: "Tentar de novo" manda a mensagem inteira', async () => {
+        vi.useFakeTimers();
+        subidas[0].reject(new Error('rede'));
+        await vi.advanceTimersByTimeAsync(2000);
+        subidas[1].reject(new Error('rede'));
+        await flushPromises();
+        expect(composer().props('isBusy')).toBe(false);
+
+        await wrapper.find('[data-nao-enviada] button').trigger('click');
+        await flushPromises();
+        subidas[2].resolve({ data: { signed_id: 'assinado-1' } });
+        await flushPromises();
+
+        expect(wrapper.find('[data-nao-enviada]').exists()).toBe(false);
+        expect(AutonomiaCopilotAPI.chat).toHaveBeenCalledTimes(1);
+        vi.useRealTimers();
+      });
+
+      it('arquivo recusado: o texto volta para o campo, com o motivo', async () => {
+        subidas[0].reject({
+          response: {
+            status: 422,
+            data: { error: 'Mande uma foto ou um PDF.' },
+          },
+        });
+        await flushPromises();
+
+        expect(AutonomiaCopilotAPI.chat).not.toHaveBeenCalled();
+        expect(composer().props()).toMatchObject({
+          isBusy: false,
+          recado: 'Mande uma foto ou um PDF.',
+        });
+        expect(composer().find('textarea').element.value).toBe(
+          'O que diz a apólice?'
+        );
+      });
     });
 
     it('o áudio vira texto e só então o agente é chamado', async () => {
@@ -429,6 +648,54 @@ describe('AutonomiaCopilotContainer', () => {
       const [voz] = useAutonomiaCopilotStore().messages;
       expect(voz.voz.estado).toBe('pronta');
       expect(voz.voz.texto).toBe('Qual o próximo passo?');
+    });
+
+    it('a resposta ao áudio não veio: o toque manda o texto falado, sem transcrever de novo', async () => {
+      AutonomiaGuideAPI.transcrever.mockResolvedValue({
+        data: { texto: 'Resuma a conversa' },
+      });
+      AutonomiaCopilotAPI.chat
+        .mockResolvedValueOnce({ data: { available: false } })
+        .mockResolvedValueOnce({ data: { available: true, text: 'Resumo.' } });
+      wrapper = await mountCopilot();
+      composer().props('onEnviarVoz')({ audio: new Blob(['a']), duracao: 2 });
+      await flushPromises();
+      await wrapper.find('[data-tentar-de-novo]').trigger('click');
+      await flushPromises();
+
+      expect(AutonomiaGuideAPI.transcrever).toHaveBeenCalledTimes(1);
+      expect(AutonomiaCopilotAPI.chat).toHaveBeenLastCalledWith(
+        42,
+        expect.objectContaining({ message: 'Resuma a conversa' })
+      );
+      expect(useAutonomiaCopilotStore().messages).toHaveLength(2);
+    });
+
+    it('o painel reabriu sem internet durante a transcrição: a pergunta ainda sai', async () => {
+      let transcrever;
+      AutonomiaGuideAPI.transcrever.mockReturnValue(
+        new Promise(resolve => {
+          transcrever = resolve;
+        })
+      );
+      AutonomiaCopilotAPI.chat.mockResolvedValue({
+        data: { available: true, text: 'Resumo.' },
+      });
+      wrapper = await mountCopilot();
+      composer().props('onEnviarVoz')({ audio: new Blob(['a']), duracao: 2 });
+      AutonomiaCopilotAPI.listAgents.mockRejectedValueOnce(new Error('rede'));
+      uiSettings.value = { is_autonomia_copilot_panel_open: false };
+      await nextTick();
+      uiSettings.value = { is_autonomia_copilot_panel_open: true };
+      await flushPromises();
+      transcrever({ data: { texto: 'Resuma a conversa' } });
+      await flushPromises();
+
+      expect(AutonomiaCopilotAPI.chat).toHaveBeenCalledWith(
+        42,
+        expect.objectContaining({ agentId: 7, message: 'Resuma a conversa' })
+      );
+      expect(wrapper.text()).not.toContain('AUTONOMIA_COPILOT.THINKING');
     });
 
     it('a transcrição falhou: o balão mostra o erro e nada é pedido', async () => {

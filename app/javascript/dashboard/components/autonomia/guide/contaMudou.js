@@ -2,7 +2,13 @@
 // feita pelo Guia (executar, confirmar ou desfazer) é avisada aqui com as ações
 // que rodaram ("POST labels", "PATCH crm/pipelines/:id"), e só o que elas mudaram
 // é lido de novo (#4084): quem cuida disso é o useTelaEmDia, no Dashboard.
-import { onActivated, onBeforeUnmount, onDeactivated, onMounted } from 'vue';
+import {
+  onActivated,
+  onBeforeUnmount,
+  onDeactivated,
+  onMounted,
+  watch,
+} from 'vue';
 
 const ouvintes = new Set();
 const telas = new Set();
@@ -29,9 +35,18 @@ export const recursoEhDe = (recurso, familia) =>
   recurso === familia || recurso.startsWith(`${familia}/`);
 
 // A tela que sabe se reler no lugar, sem perder filtro, página nem rolagem.
-// `reler` devolve `false` quando desta vez não dá conta sozinha.
-export const useContaMudou = (familias, reler) => {
-  const tela = { familias, reler, aberta: true };
+// `reler` devolve `false` quando desta vez não dá conta sozinha. `ocupada` diz
+// que a pessoa está editando ou marcou itens: a releitura espera ela terminar.
+export const useContaMudou = (familias, reler, ocupada = () => false) => {
+  let ficouParaDepois = false;
+  const relerQuandoDer = () => {
+    ficouParaDepois = ocupada();
+    return ficouParaDepois || reler();
+  };
+  const tela = { familias, reler: relerQuandoDer, aberta: true };
+  watch(ocupada, aindaOcupada => {
+    if (!aindaOcupada && ficouParaDepois) relerQuandoDer();
+  });
   onMounted(() => telas.add(tela));
   onActivated(() => {
     tela.aberta = true;

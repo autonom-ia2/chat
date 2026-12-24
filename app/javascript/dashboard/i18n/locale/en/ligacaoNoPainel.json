@@ -20,6 +20,7 @@
       "SILENCIAR": "Mute",
       "LIGAR_MICROFONE": "Unmute",
       "SILENCIADO": "Your microphone is off. The customer can't hear you.",
+      "MICROFONE_DESLIGADO": "Microphone off",
       "FONE_TROCADO": "Your headset was disconnected. The call continues on the computer's microphone.",
       "DIMINUIR": "Minimize",
       "ABRIR": "Open",
@@ -189,6 +190,7 @@
     "PASSAR": {
       "TITULO": "Pass to whom?",
       "COMO": "The customer can still hear you. Tap a name: they go to the music until your teammate answers.",
+      "COMO_MUDO": "Tap a name: the customer goes to the music until your teammate answers.",
       "PASSAR_PARA": "Pass the call to {nome}",
       "SUGERIDO": "Suggested",
       "FALAR_ANTES": "Talk first",
@@ -201,7 +203,7 @@
       "CONTINUAR_COM_O_CLIENTE": "Keep going with the customer",
       "COMO_DA_ESPERA": "Tap a name to pass the call. The customer stays on the music until your teammate answers.",
       "LIVRES": "Free now",
-      "FICOU_OCUPADO": "{nome} just got busy. Choose someone else.",
+      "FICOU_OCUPADO": "{nome} is no longer free.",
       "NINGUEM_TEXTO_DA_ESPERA": "Go back to the customer and try passing in a little while."
     },
     "CONVERSA": {

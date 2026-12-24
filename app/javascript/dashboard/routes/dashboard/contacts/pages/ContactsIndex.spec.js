@@ -4,6 +4,7 @@ import { createStore } from 'vuex';
 import { withFullI18n } from 'test-i18n';
 import ContactAPI from 'dashboard/api/contacts';
 import contacts from 'dashboard/store/modules/contacts';
+import { relerNasTelas } from 'dashboard/components/autonomia/guide/contaMudou';
 import ContactsIndex from './ContactsIndex.vue';
 
 withFullI18n();
@@ -80,6 +81,8 @@ const mountSegment = async id => {
       stubs: {
         ContactListHeaderWrapper: true,
         ContactsActiveFiltersPreview: true,
+        ContactsBulkActionBar: true,
+        Dialog: true,
         ContactsList: {
           props: ['contacts'],
           template:
@@ -150,6 +153,37 @@ describe('ContactsIndex saved segments', () => {
     expect(wrapper.get('footer').text()).toContain(
       'Showing 1 - 1 of 1 contact'
     );
+    wrapper.unmount();
+  });
+});
+
+// #4084 — o Guia mudou contatos com a pessoa no meio de algo: a lista espera.
+describe('ContactsIndex when the Guide changes contacts', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it.each([
+    ['um cartão em edição', ['editing', true], ['editing', false]],
+    [
+      'um contato marcado',
+      ['toggleContact', { id: 1, value: true }],
+      ['toggleContact', { id: 1, value: false }],
+    ],
+  ])('com %s, relê só quando a pessoa termina', async (_, comeca, termina) => {
+    const filter = vi
+      .spyOn(ContactAPI, 'filter')
+      .mockResolvedValue(matchingContacts);
+    const { wrapper } = await mountSegment(validSegment.id);
+    const list = () => wrapper.findComponent('ul');
+    filter.mockClear();
+
+    list().vm.$emit(...comeca);
+    relerNasTelas(['contacts/:id']);
+    await flushPromises();
+    expect(filter).not.toHaveBeenCalled();
+
+    list().vm.$emit(...termina);
+    await flushPromises();
+    expect(filter).toHaveBeenCalledTimes(1);
     wrapper.unmount();
   });
 });

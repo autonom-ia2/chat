@@ -8,9 +8,10 @@ module Carteira::Apresentacao::Pagamento
   module_function
 
   def de(apolice, hoje)
-    lido = Carteira::Coberturas.pagamento_de(apolice).to_h
+    para_conferir = Carteira::Coberturas.de(apolice).to_h.key?('diferente')
+    lido = para_conferir ? {} : Carteira::Coberturas.pagamento_de(apolice).to_h
     { pagamento: (na_tela(lido, apolice, hoje) if lido.except('corretor').present?), corretorNaApolice: corretor(lido['corretor']),
-      lendoPagamento: Carteira::Coberturas.lendo?(apolice) }
+      lendoPagamento: !para_conferir && !Carteira::Coberturas.completa?(apolice) && Carteira::Coberturas.lendo?(apolice) }
   end
 
   def na_tela(lido, apolice, hoje)

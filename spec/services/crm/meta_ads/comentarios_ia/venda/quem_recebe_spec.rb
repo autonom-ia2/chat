@@ -48,4 +48,17 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Venda::QuemRecebe do
 
     expect(quem.nome('wants')).to be_nil
   end
+
+  # O número que pode mandar é conferido no Crm::AvisoNoWhatsapp::Numeros.
+  it 'sem navegador, o WhatsApp que ela deixou também alcança; só o dela, e só o aviso ligado', :aggregate_failures do
+    numeros = instance_double(Crm::AvisoNoWhatsapp::Numeros, alcanca?: true)
+    allow(Crm::AvisoNoWhatsapp::Numeros).to receive(:new).and_return(numeros)
+    Crm::MetaAdsSaleAlert.create!(account: account, user: create(:user, account: account, role: :agent), phone: '+5521977776666')
+    expect(quem.alcanca?('wants')).to be(false)
+
+    Crm::MetaAdsSaleAlert.create!(account: account, user: user, phone: '+5511987654321', price: false)
+    expect(quem.alcanca?('wants')).to be(true)
+    expect(quem.alcanca?('price')).to be(false)
+    expect(numeros).to have_received(:alcanca?).with('+5511987654321')
+  end
 end

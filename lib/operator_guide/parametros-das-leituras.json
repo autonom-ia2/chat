@@ -464,6 +464,10 @@
     "controller": "api/v1/accounts/autonomia/vigias#show",
     "parametros": []
   },
+  "avisos_da_venda": {
+    "controller": "api/v1/accounts/avisos_da_venda#show",
+    "parametros": []
+  },
   "brand_kit_imports/:id": {
     "controller": "api/v1/accounts/brand_kit_imports#show",
     "parametros": []
@@ -2398,6 +2402,10 @@
       "a rota não tem a action no controller"
     ]
   },
+  "primeiros_passos": {
+    "controller": "api/v1/accounts/primeiros_passos#show",
+    "parametros": []
+  },
   "relacionamentos/empresas": {
     "controller": "api/v1/accounts/relacionamentos/empresas#index",
     "parametros": [
@@ -2480,6 +2488,12 @@
   "relacionamentos/pessoas/:id/conversas": {
     "controller": "api/v1/accounts/relacionamentos/pessoas#conversas",
     "parametros": []
+  },
+  "relacionamentos/pessoas/:id/meus_seguros": {
+    "controller": "api/v1/accounts/relacionamentos/pessoas/meus_seguros#show",
+    "parametros": [
+      "conversa"
+    ]
   },
   "relacionamentos/pessoas/:id/notas": {
     "controller": "api/v1/accounts/relacionamentos/pessoas#notas",

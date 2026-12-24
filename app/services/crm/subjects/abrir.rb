@@ -53,7 +53,7 @@ class Crm::Subjects::Abrir
 
   def recusa_previa
     return :sem_crm unless crm_ligado?
-    return :fora_do_funil if Crm::Relacao.fora_do_funil?(@conversation.contact)
+    return :fora_do_funil if Crm::Relacao.fora_do_funil?(@conversation.contact, conversation: @conversation)
     return :funil_invalido unless Crm::Ai::Config.funil_de_destino?(@pipeline, @conversation.inbox)
     return :sem_agente_responsavel if agente.nil?
 

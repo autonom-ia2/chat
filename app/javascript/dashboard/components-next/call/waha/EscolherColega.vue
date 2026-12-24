@@ -3,6 +3,8 @@
 // a linha inteira é o botão que passa a ligação; "Falar antes" é a opção discreta da mesma linha.
 // Quem está livre vem antes, com quem a Atribuição escolheria no topo.
 // Abrir a lista não põe o cliente em espera: a pessoa segue falando enquanto escolhe.
+// Com outra ligação na tela, a lista fica com o espaço que sobra, para não tapar os botões dela; em tela baixa, a
+// explicação sai da vista para caber mais gente. Sem ninguém livre, a lista de ocupados sai (#4086).
 import { computed, nextTick, onMounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import Avatar from 'dashboard/components-next/avatar/Avatar.vue';
@@ -14,6 +16,8 @@ const props = defineProps({
   colegas: { type: Array, default: () => [] },
   // A lista foi aberta com o cliente já na música (não está ouvindo quem atende).
   daEspera: { type: Boolean, default: false },
+  // Com o microfone desligado, o cliente também não ouve.
+  mudo: { type: Boolean, default: false },
   // O colega escolhido antes ficou ocupado: a lista volta com o aviso.
   ficouOcupado: { type: String, default: '' },
 });
@@ -32,6 +36,11 @@ const ocupados = computed(() =>
   props.colegas.filter(c => c.situacao !== 'livre')
 );
 
+const como = computed(() => {
+  if (props.daEspera) return tx('COMO_DA_ESPERA');
+  return props.mudo ? tx('COMO_MUDO') : tx('COMO');
+});
+
 // Ao abrir, o foco vai para o título (o botão que abriu a lista some).
 const titulo = ref(null);
 onMounted(() => nextTick(() => titulo.value?.focus()));
@@ -47,26 +56,30 @@ onMounted(() => nextTick(() => titulo.value?.focus()));
       >
         {{ tx('TITULO') }}
       </p>
-      <p class="mb-0 text-sm text-n-call-widget-sub-text">
-        {{ daEspera ? tx('COMO_DA_ESPERA') : tx('COMO') }}
+      <p
+        class="mb-0 text-sm text-n-call-widget-sub-text [@media(max-height:45rem)]:group-data-[duas]/ligacao:sr-only"
+      >
+        {{ como }}
       </p>
     </div>
 
-    <p
-      v-if="ficouOcupado"
-      class="mb-0 flex items-start gap-2 p-3 rounded-xl text-sm bg-n-amber-3 text-n-amber-11 outline outline-1 outline-n-amber-6"
-      role="alert"
-    >
-      <Icon icon="i-ph-warning-circle-bold" class="size-4 shrink-0 mt-0.5" />
-      {{ tx('FICOU_OCUPADO', { nome: ficouOcupado }) }}
-    </p>
-
     <div
       v-if="livres.length || ocupados.length"
-      class="flex flex-col gap-1.5 max-h-80 overflow-y-auto -me-1 pe-1"
+      class="flex flex-col gap-1.5 max-h-80 group-data-[duas]/ligacao:max-h-[clamp(6.75rem,100dvh-var(--outra-ligacao,0px)-20rem,20rem)] [@media(max-height:45rem)]:group-data-[duas]/ligacao:max-h-[clamp(6.75rem,100dvh-var(--outra-ligacao,0px)-17rem,20rem)] overflow-y-auto -me-1 pe-1"
+      :class="!livres.length && 'group-data-[duas]/ligacao:hidden'"
     >
+      <!-- Numa linha só, no lugar de "Livres agora": a lista continua mostrando as mesmas pessoas. Sem ninguém livre,
+           quem fala é o quadro de baixo -->
       <p
-        v-if="livres.length"
+        v-if="ficouOcupado && livres.length"
+        class="mb-0 flex items-start gap-1.5 text-sm font-medium text-n-amber-11"
+        role="alert"
+      >
+        <Icon icon="i-ph-warning-circle-bold" class="size-4 shrink-0 mt-0.5" />
+        {{ tx('FICOU_OCUPADO', { nome: ficouOcupado }) }}
+      </p>
+      <p
+        v-else-if="livres.length"
         class="mb-0 text-xs font-medium text-n-call-widget-sub-text"
       >
         {{ tx('LIVRES') }}

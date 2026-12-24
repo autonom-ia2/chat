@@ -113,11 +113,6 @@ confirma:
       - PATCH crm/meta_ads_connection/funnel
       - PATCH crm/meta_ads_connection/destinations
   - motivo: >-
-      "Este contato é" fora do funil expira as sugestões de card do contato e, com arquivar_cards, arquiva os cards
-      abertos dele em lote (#2084).
-    acoes:
-      - PUT crm/contacts/:contact_id/relacao
-  - motivo: >-
       Trazer minha lista: a conferência grava com update_all, anexo e job, onde o caderno não chega. O Desfazer de
       uma lista apaga pessoas e esvazia campos em lote, num job, e não tem desfazer do desfazer (#2896).
     acoes:
@@ -170,13 +165,14 @@ confirma:
       - PATCH dashboard_apps/:id
       - PUT dashboard_apps/:id
   - motivo: >-
-      Vai ao e-mail ou ao número que o pedido diz: transcrição da conversa, teste de campanha e relatório de
-      anúncios por WhatsApp (#3106).
+      Vai ao e-mail ou ao número que o pedido diz: transcrição da conversa, teste de campanha, relatório de
+      anúncios por WhatsApp (#3106) e o aviso de quem quer comprar no Direct (#4010).
     acoes:
       - POST conversations/:id/transcript
       - POST email_campaigns/campaigns/:id/test_send
       - PATCH crm/meta_ads_connection/whatsapp_report
       - POST crm/meta_ads_connection/whatsapp_report/test
+      - PUT avisos_da_venda
   - motivo: >-
       App OAuth do e-mail da conta: quem reconectar a caixa manda o código de autorização ao app configurado
       (#3106).
@@ -362,10 +358,6 @@ confirma:
       - POST email_campaigns/reputation/provider_release
 
   - motivo: >-
-      O histórico de cliques do link sai em cascata pelo banco e não volta com o desfazer (#4085).
-    acoes:
-      - DELETE ctwa_tracked_links/:id
-  - motivo: >-
       Os convites já criados na página de agendamento saem em cascata pelo banco e não voltam com o desfazer
       (#4085).
     acoes:
@@ -423,6 +415,7 @@ depende:
       Apaga ou troca o que já tem conteúdo dentro, que o desfazer não traz (PerdeOQueHavia).
     acoes:
       - DELETE crm/stages/:id
+      - DELETE ctwa_tracked_links/:id
       - DELETE campaigns/:id
       - DELETE email_campaigns/campaigns/:id
       - POST email_campaigns/campaigns/:id/cancel
@@ -763,6 +756,16 @@ parcial:
       repetir a ação com hidden invertido resolve.
     acoes:
       - POST conversations/:conversation_id/comentario/esconder
+  - motivo: >-
+      Primeiros passos: descobre a empresa, monta ou corrige funil, etiquetas e agente num job, fora do caderno. O agente
+      nasce em rascunho e não fala com ninguém; etapa com cliente e etiqueta em uso não saem (#4087).
+    acoes:
+      - POST primeiros_passos
+  - motivo: >-
+      A empresa e a proposta guardadas na conta voltam; a lista de empresas parecidas mora no Redis e não volta. O que já
+      foi montado não muda (#4087).
+    acoes:
+      - DELETE primeiros_passos
   - motivo: >-
       O rascunho mora no Redis; o texto apagado não volta.
     acoes:
@@ -1242,6 +1245,7 @@ faz:
       - POST crm/cards/:id/unlink_conversation
       - POST crm/cards/from_conversation
       - POST crm/cards/restore
+      - PUT crm/contacts/:contact_id/relacao
       - POST crm/conversations/:conversation_id/repasse/manter
       - POST crm/conversations/:conversation_id/subject_suggestions/:suggestion_id/dismiss
       - PATCH crm/follow_up_series/:id
