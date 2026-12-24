@@ -1,7 +1,8 @@
 # As coberturas, as franquias e o pagamento de um seguro, lidos do PDF que está guardado nele (#4030, #4146). É o que deixa o agente
 # responder "cobre vidro?" e "quando vence minha parcela?" pelo que está escrito na apólice. A leitura é paga: acontece uma vez por
-# PDF, fora da conversa (Carteira::LerCoberturasJob), só na conta em que algum agente responde sobre o seguro
-# (Autonomia::Agents::OpcaoDoSeguro), com a leitura de PDF liberada e a IA configurada.
+# PDF, fora da conversa (Carteira::LerCoberturasJob), só com quem use a resposta: um agente da conta que responda sobre o seguro
+# (Autonomia::Agents::OpcaoDoSeguro), ou o cliente com o link de "Meus seguros" (`pode_ler?`), com a leitura de PDF liberada e a IA
+# configurada.
 #
 # - Carteira::Coberturas::Ler: confere que o PDF é deste seguro, lê e guarda;
 # - Carteira::Coberturas::Perguntar: a pergunta das coberturas ao modelo e a conferência do que ele devolveu;
@@ -16,8 +17,8 @@
 # - `conferido`: ela já conferiu (Carteira::Pdf::Conferencia, Carteira::Pdf::Aceitar), e o PDF vale para este seguro mesmo
 #   diferente. Sem `linhas`, falta ler. A marca fica quando a leitura é pedida e quando ela termina.
 #
-# Quem pede: a rotina (Carteira::CoberturasPendentesJob), antes de o cliente perguntar, e a consulta do agente
-# (Carteira::SegurosParaOAgente), para o PDF que chegou agora.
+# Quem pede: a rotina (Carteira::CoberturasPendentesJob), antes de o cliente perguntar, e, para o PDF que chegou agora, a consulta do
+# agente (Carteira::SegurosParaOAgente) e a página "Meus seguros" (Carteira::MeusSeguros::Seguros).
 module Carteira::Coberturas
   # O que o cliente pode estar esperando desta leitura.
   COBERTURA = 'cobertura'.freeze
@@ -43,9 +44,14 @@ module Carteira::Coberturas
 
   module_function
 
-  # Ler as coberturas: a leitura paga, só com um agente que responda sobre o seguro.
+  # A conta inteira pode ser lida, também pela rotina: há um agente que responde sobre o seguro.
   def liberada?(account)
     confere?(account) && Autonomia::Agents::OpcaoDoSeguro.em_uso?(account)
+  end
+
+  # A leitura paga deste seguro. Sem agente, só o de quem tem um link de "Meus seguros" que abre (#4145): é o cliente que usa.
+  def pode_ler?(apolice)
+    liberada?(apolice.account) || (confere?(apolice.account) && Carteira::LinkDosSeguros.que_valem.exists?(contact_id: apolice.contact_id))
   end
 
   # Conferir se o PDF que a corretora guarda é deste seguro, e de quem ele é. Vale antes de ela ligar o agente: o dono errado
@@ -133,7 +139,7 @@ module Carteira::Coberturas
   # Põe a leitura na fila, uma vez por PDF. -> true quando pôs. `agora`: o cliente está perguntando, e a leitura passa na
   # frente das da rotina.
   def pedir(apolice, agora: false)
-    return false unless liberada?(apolice.account) && apolice.pdf.attached?
+    return false unless apolice.pdf.attached? && pode_ler?(apolice)
 
     prazo, fila = agora ? [NA_HORA, AgentToolsQueue::LEITURAS_AGORA] : [PERDIDA, AgentToolsQueue::LEITURAS]
     pediu = apolice.with_lock { marcar(apolice, prazo) }
@@ -169,8 +175,8 @@ module Carteira::Coberturas
 
   # Pedida há pouco e ainda sem resposta: dá para dizer ao cliente que ela já vem.
   def lendo?(apolice)
-    liberada?(apolice.account) && apolice.pdf.attached? && !completa?(apolice) &&
-      apolice.coberturas_do_pdf == apolice.pdf.blob_id && apolice.coberturas_pedidas_em&.after?(NA_HORA.ago) == true && !desistiu?(apolice)
+    apolice.pdf.attached? && !completa?(apolice) && apolice.coberturas_do_pdf == apolice.pdf.blob_id &&
+      apolice.coberturas_pedidas_em&.after?(NA_HORA.ago) == true && !desistiu?(apolice) && pode_ler?(apolice)
   end
 
   # As tentativas deste pedido acabaram (Carteira::LerCoberturasJob): ninguém mais espera por ele, e o cliente que perguntar agora

@@ -24,6 +24,8 @@ module Autonomia
           return if recovery_pending?(message)
           # #3306: quem responde esta mensagem é o caminho de "só para quem segue" dos comentários.
           return if ::Crm::MetaAds::ComentariosIa::Toque.assumiu?(message)
+          # #4145: o pedido de link novo de "Meus seguros" já tem resposta.
+          return if ::Carteira::MeusSeguros::LinkNovo.atendida?(message)
 
           # vínculo (AgentInbox) + agent.enabled?/active? + conversa pending +
           # unassigned são checados no Job (precisam de DB). Aqui só o mínimo barato.

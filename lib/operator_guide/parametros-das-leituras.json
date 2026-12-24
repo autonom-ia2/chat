@@ -2506,6 +2506,12 @@
     "controller": "api/v1/accounts/relacionamentos/pessoas#conversas",
     "parametros": []
   },
+  "relacionamentos/pessoas/:id/meus_seguros": {
+    "controller": "api/v1/accounts/relacionamentos/pessoas/meus_seguros#show",
+    "parametros": [
+      "conversa"
+    ]
+  },
   "relacionamentos/pessoas/:id/notas": {
     "controller": "api/v1/accounts/relacionamentos/pessoas#notas",
     "parametros": []
