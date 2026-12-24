@@ -12,11 +12,21 @@ Runbook da aba Instagram dos comentários no detalhe do anúncio (Anúncios da M
   desenvolvedor ou testador).
 - **Regra:** só ligar `meta_ads_comentarios_instagram` em conta cujo Instagram pertence a alguém com função no app. Hoje
   isso vale para as contas piloto (lista interna) e para uma caixa de testador da equipe.
-- Numa conta fora dessa regra, "Entrar de novo" no cartão leva a um erro da própria Meta. A tela não avisa isso, porque o
-  aviso ficaria errado depois da aprovação.
+- Numa conta fora dessa regra, entrar de novo não traz a permissão. A tela diz "Falta liberar os comentários" e já traz o
+  pedido à nossa equipe (#4093, `FaltaLiberarInstagram.vue`). O servidor separa os dois motivos em `reason`: `permission`
+  (a Meta não concedeu: códigos 10 e 200 a 299) e `login` (o login venceu: código 190). Só no segundo a tela manda entrar.
 - Depois da aprovação, a regra cai e a flag pode seguir o caminho normal de liberação.
-- `REQUIRED_SCOPES` não muda. O escopo de comentários só é pedido na reautorização que sai do cartão dos comentários
-  (`REAUTH_PURPOSES['meta_ads_comentarios_instagram']`).
+- `REQUIRED_SCOPES` não muda. Os escopos de comentários e de números só são pedidos na reautorização que sai do aviso
+  (`REAUTH_PURPOSES`, em `Instagram::IntegrationHelper`). A volta do login é só para uma tela dessa lista: Seus posts, o
+  post, a conversa ou o anúncio de onde a pessoa saiu, da mesma conta e da mesma caixa.
+
+## Liberar um Instagram enquanto a Meta não aprova (#4093)
+
+1. O pedido chega por e-mail ou copiado, com o @, a conta e quem pede.
+2. A equipe cadastra o @ como testador do app, no painel da Meta.
+3. A equipe avisa a pessoa das duas coisas que faltam, nesta ordem: aceitar o convite no Instagram (Apps e sites, Convites
+   do testador) e abrir `/app/accounts/<conta>/seus-posts?liberou=1`. A tela pede para entrar no Instagram, uma vez só.
+4. Se a pessoa entrar antes de aceitar o convite, a tela volta para o pedido. É só aceitar e abrir o link de novo.
 
 ## Quem faz o quê
 
@@ -26,7 +36,7 @@ Runbook da aba Instagram dos comentários no detalhe do anúncio (Anúncios da M
 | Responder, ocultar, mostrar, apagar | `meta_ads_manage` |
 | Responder no privado | `meta_ads_manage` e ser da caixa do Instagram (`InboxPolicy#show?`) |
 | "Não foi enviado" | `meta_ads_manage` |
-| Entrar de novo | `integration_manage` (fluxo de reautorização da caixa) |
+| Entrar no Instagram pelo aviso | `integration_manage` e `inbox_manage`; os outros copiam o link de Seus posts |
 
 Toda ação vai para a Auditoria da conta (`meta_ads_comment`), sem o texto.
 
