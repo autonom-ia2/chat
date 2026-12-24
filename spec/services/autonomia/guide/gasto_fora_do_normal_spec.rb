@@ -71,6 +71,19 @@ RSpec.describe Autonomia::Guide::GastoForaDoNormal do
     expect(de_quem_e_de_quando.call).to match_array(esperados)
   end
 
+  it 'o aviso que ficou para o resumo do dia seguinte diz a data, e não "hoje"', :aggregate_failures do
+    ('A'..'D').each { |nome| gastar(6.0, quem: create(:user, account: account, role: :agent, name: nome)) }
+    avisar
+    expect(avisos.where(estado: 'adiado').count).to eq(1)
+
+    travel 12.hours
+    Autonomia::Guide::Entrega.new(account).resumir_adiados!
+
+    resumo = avisos.find_by!('chave LIKE ?', 'resumo:%').texto
+    expect(resumo).to include('gastou R$ 30,00 com o Guia em 24/12. É um valor alto para um dia.')
+    expect(resumo).not_to include('hoje')
+  end
+
   it 'até 3 vezes o normal não avisa' do
     (1..7).each { |dias| gastar(1.0, quando: dias.days.ago) }
     gastar(2.9)

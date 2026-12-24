@@ -20,7 +20,7 @@ class Autonomia::Guide::TextoDoAviso
 
   def resumo(adiados)
     I18n.with_locale(@locale) do
-      itens = adiados.map { |aviso| "- #{aviso.texto.lines.first.to_s.strip.truncate(140)}" }
+      itens = adiados.map { |aviso| "- #{(gasto_adiado(aviso) || aviso.texto).lines.first.to_s.strip.truncate(140)}" }
       [t('resumo', n: adiados.size), itens.join("\n"), t('pergunta')].join("\n\n")
     end
   end
@@ -89,6 +89,17 @@ class Autonomia::Guide::TextoDoAviso
   end
 
   private
+
+  # O aviso de gasto que ficou para o resumo do dia seguinte: o "hoje" dele já passou, e fica só a data (#4085).
+  def gasto_adiado(aviso)
+    return unless aviso.chave.start_with?(::Autonomia::Guide::AcessoDoTurno::AVISO_DO_GASTO)
+
+    pessoa = User.find_by(id: aviso.sinal['user_id'])
+    return if pessoa.nil?
+
+    gasto_fora_do_normal((pessoa.name unless pessoa == aviso.user), :no_dia, Date.iso8601(aviso.chave.split(':').last),
+                         gasto: aviso.sinal['valor'], normal: aviso.sinal['media'])
+  end
 
   # Só vírgula: o `to_sentence` puro cai no inglês em pt_BR.
   def nomes(vigias) = vigias.map { |vigia| "\"#{vigia.nome}\"" }.join(', ')

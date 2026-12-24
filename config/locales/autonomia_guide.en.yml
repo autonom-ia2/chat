@@ -145,6 +145,7 @@ en:
           formato_do_dia: '%m/%d'
           hoje: 'today (%{data})'
           ontem: 'yesterday (%{data})'
+          no_dia: 'on %{data}'
           fora_do_normal: '%{quem} spent %{gasto} with the Guide %{quando}. On other days, the average is %{normal}.'
           dia_alto: '%{quem} spent %{gasto} with the Guide %{quando}. That is a high amount for one day.'
           pergunta: 'Want to see how much the account is spending on AI?'
