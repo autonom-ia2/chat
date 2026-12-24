@@ -658,6 +658,56 @@ describe('autonomiaGuide store — conversa guardada', () => {
       expect(naTela()).toContainEqual(['p3', 'ação 3', 'aguardando']);
     });
 
+    it('se as duas voltam a perguntar, fica só a primeira, e nenhuma se perde', () => {
+      store.addAssistantMessage({
+        content: 'Confira.',
+        acao: acao(1, proximas),
+        pedidoId: 'p1',
+      });
+      const [primeira] = store.messages;
+      store.marcarAcao(primeira.id, 'sem_certeza');
+      store.marcarAcao(store.messages[1].id, 'executando');
+      store.marcarAcao(primeira.id, 'aguardando');
+      store.marcarAcao(store.messages[1].id, 'aguardando');
+      expect(naTela()).toEqual([['p1', 'ação 1', 'aguardando']]);
+
+      store.marcarAcao(primeira.id, 'feita');
+      store.marcarAcao(store.messages[1].id, 'feita');
+      expect(naTela()).toEqual([
+        ['p1', 'ação 1', 'feita'],
+        ['p2', 'ação 2', 'feita'],
+        ['p3', 'ação 3', 'aguardando'],
+      ]);
+    });
+
+    it('a do meio que volta para a fila aparece no lugar dela, depois da primeira', () => {
+      store.addAssistantMessage({
+        content: 'Confira.',
+        acao: acao(1, [...proximas, { pedido_id: 'p4', ...acao(4) }]),
+        pedidoId: 'p1',
+      });
+      const [primeira] = store.messages;
+      store.marcarAcao(primeira.id, 'sem_certeza');
+      store.marcarAcao(store.messages[1].id, 'sem_certeza');
+      store.marcarAcao(store.messages[2].id, 'executando');
+      store.marcarAcao(store.messages[1].id, 'aguardando');
+      store.marcarAcao(primeira.id, 'aguardando');
+      store.marcarAcao(store.messages[1].id, 'feita');
+      expect(naTela()).toEqual([
+        ['p1', 'ação 1', 'aguardando'],
+        ['p3', 'ação 3', 'feita'],
+      ]);
+
+      store.marcarAcao(primeira.id, 'feita');
+      store.marcarAcao(store.messages[1].id, 'feita');
+      expect(naTela()).toEqual([
+        ['p1', 'ação 1', 'feita'],
+        ['p2', 'ação 2', 'feita'],
+        ['p3', 'ação 3', 'feita'],
+        ['p4', 'ação 4', 'aguardando'],
+      ]);
+    });
+
     it('também na conversa reaberta, sem mexer na ação de outra pergunta', () => {
       store.hidratar(
         {
