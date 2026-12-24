@@ -250,27 +250,31 @@ describe('FloatingCallWidget ao lado do Guia (#4084)', () => {
     vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {});
   });
 
-  it('termina onde o Guia começa', () => {
-    mocks.activeCall = activeCall(VOICE_CALL_PROVIDERS.WHATSAPP);
+  const classes = () => mountWidget().find('.fixed').classes();
 
-    expect(mountWidget().find('.fixed').classes()).toEqual(
-      expect.arrayContaining([
-        'end-[calc(1rem+var(--guia-ao-lado,0px))]',
-        'bottom-[calc(1rem+var(--guia-embaixo,0px))]',
-      ])
-    );
-  });
-
-  it('tocando, passa à frente das gavetas; em ligação, não cobre os botões delas', () => {
+  it('fica à frente das gavetas e termina onde o Guia começa, tocando e em ligação', () => {
     mocks.activeCall = null;
     mocks.incomingCalls = [
       { ...activeCall(VOICE_CALL_PROVIDERS.WHATSAPP), isActive: false },
     ];
-    expect(mountWidget().find('.fixed').classes()).toContain('z-[80]');
+    expect(classes()).toEqual(
+      expect.arrayContaining([
+        'z-[80]',
+        'end-[calc(1rem+var(--guia-ao-lado,0px))]',
+        'bottom-[calc(1rem+var(--guia-embaixo,0px))]',
+      ])
+    );
 
+    // Em ligação, sobe para não cobrir os botões do rodapé da gaveta.
     mocks.incomingCalls = [];
     mocks.activeCall = activeCall(VOICE_CALL_PROVIDERS.WHATSAPP);
-    expect(mountWidget().find('.fixed').classes()).toContain('z-50');
+    expect(classes()).toEqual(
+      expect.arrayContaining([
+        'z-[80]',
+        'end-[calc(1rem+var(--guia-ao-lado,0px))]',
+        'bottom-[calc(6rem+var(--guia-embaixo,0px))]',
+      ])
+    );
   });
 });
 

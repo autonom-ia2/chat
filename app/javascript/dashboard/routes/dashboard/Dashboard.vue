@@ -258,9 +258,15 @@ export default {
       </main>
     </div>
     <!-- #4084: a busca (⌘K), a ligação, a escuta e o lembrete ficam fora da página: dentro dela, com o Guia na tela, uma
-      gaveta os cobriria. Os três cartões se afastam do Guia por `--guia-ao-lado` e `--guia-embaixo`. -->
-    <CommandBarV2 v-if="hasCommandBarV2" :is-paywalled="isAccountPaywalled" />
-    <CommandBar v-else :is-paywalled="isAccountPaywalled" />
+      gaveta os cobriria. Todos terminam onde o Guia começa, por `--guia-ao-lado` e `--guia-embaixo`; a busca, que é
+      `fixed` por dentro, pela moldura dela. -->
+    <div
+      data-moldura-da-busca
+      class="fixed inset-0 end-[var(--guia-ao-lado,0px)] bottom-[var(--guia-embaixo,0px)] z-[9999] [contain:layout] pointer-events-none [&>*]:pointer-events-auto"
+    >
+      <CommandBarV2 v-if="hasCommandBarV2" :is-paywalled="isAccountPaywalled" />
+      <CommandBar v-else :is-paywalled="isAccountPaywalled" />
+    </div>
     <template v-if="!showUpgradePage">
       <FloatingCallWidget v-if="hasActiveCall || hasIncomingCall" />
       <JanelaDaLigacaoWaha />

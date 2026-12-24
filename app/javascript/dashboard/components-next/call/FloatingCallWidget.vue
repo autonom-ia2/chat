@@ -277,12 +277,18 @@ watch(
 onBeforeUnmount(stopRingtone);
 </script>
 
+<!-- #4084: à frente das gavetas e do lembrete (até `z-[70]`), para a pessoa achar "Atender" e "Encerrar". Em ligação, o
+  cartão sobe e deixa livres os botões do rodapé da gaveta. -->
 <!-- eslint-disable-next-line vue/no-root-v-if -->
 <template>
   <div
     v-if="incomingCalls.length || hasActiveCall"
-    class="fixed end-[calc(1rem+var(--guia-ao-lado,0px))] bottom-[calc(1rem+var(--guia-embaixo,0px))] flex flex-col gap-3 w-[calc(100vw-2rem-var(--guia-ao-lado,0px))] max-w-[400px]"
-    :class="incomingCalls.length ? 'z-[80]' : 'z-50'"
+    class="fixed z-[80] end-[calc(1rem+var(--guia-ao-lado,0px))] flex flex-col gap-3 w-[calc(100vw-2rem-var(--guia-ao-lado,0px))] max-w-[400px]"
+    :class="
+      hasActiveCall
+        ? 'bottom-[calc(6rem+var(--guia-embaixo,0px))]'
+        : 'bottom-[calc(1rem+var(--guia-embaixo,0px))]'
+    "
   >
     <!-- Stacked incoming calls (shown above the primary card) -->
     <CallCard
