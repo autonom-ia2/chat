@@ -39,17 +39,22 @@ class Crm::MetaAds::ComentariosIa::Venda::DeVolta
         Conversations::AssignmentService.new(conversation: conversation, assignee_id: porta.agent_bot_id, assignee_type: 'AgentBot').perform
       end
     end
-    return false if pergunta.nil? || pedida?(pergunta, porta)
+    return false if pergunta.nil?
 
-    Autonomia::Agents::Operate::ReplyJob.perform_later(conversation.id, pergunta.id)
-    true
+    uma_vez(pergunta, porta) { Autonomia::Agents::Operate::ReplyJob.perform_later(conversation.id, pergunta.id) }
   end
 
   # Dois toques, ou o job repetido: a IA é chamada uma vez por mensagem. Quem sai e volta ao Direct responde de novo: ou o vínculo é outro,
-  # ou o agente parado foi religado, e a versão dele muda.
-  def self.pedida?(pergunta, porta)
+  # ou o agente parado foi religado, e a versão dele muda. O pedido que não entrou na fila não conta: o job repetido o faz. -> foi pedida?
+  def self.uma_vez(pergunta, porta)
     chave = "comentarios_ia/venda/de_volta/#{pergunta.id}/#{porta.id}/#{porta.agent.cache_key_with_version}"
-    !Rails.cache.write(chave, true, unless_exist: true, expires_in: UMA_VEZ)
+    return false unless Rails.cache.write(chave, true, unless_exist: true, expires_in: UMA_VEZ)
+
+    yield
+    true
+  rescue StandardError
+    Rails.cache.delete(chave)
+    raise
   end
 
   # A mensagem dela que ficou sem resposta, ou nil quando a conversa é da equipe.
@@ -65,5 +70,5 @@ class Crm::MetaAds::ComentariosIa::Venda::DeVolta
     VENDA::Ativa.da_equipe?(conversation) || conversation.bot_handoff_waiting? ||
       EVENTOS.atendimentos.where(conversation_id: conversation.id).order(:id).last&.event_type.in?(EVENTOS::HANDOFF_TYPES)
   end
-  private_class_method :esperando, :devolver, :pedida?, :sem_resposta, :da_equipe?
+  private_class_method :esperando, :devolver, :uma_vez, :sem_resposta, :da_equipe?
 end
