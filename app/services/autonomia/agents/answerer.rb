@@ -376,8 +376,7 @@ module Autonomia
 
         # O prompt e o cliente ficam na instância: a reescrita pedida pela conferência de preços os reusa.
         @prompt = montar_prompt(snippets)
-        tentativas = @prova ? { max_retries: 0 } : {}
-        @cliente = Crm::Ai::ResponsesClient.new(credential: credential, feature: @feature, account: @agent.account, **tentativas)
+        @cliente = Crm::Ai::ResponsesClient.new(credential: credential, feature: @feature, account: @agent.account, **opcoes_do_cliente)
         raw = @cliente.create_with_tool_executor(
           model: Config::ANSWERER_MODEL,
           instructions: @prompt.instructions,
@@ -392,6 +391,12 @@ module Autonomia
         resposta_do_modelo(raw[:text]).tap { |parsed| @delivery&.marcacao&.ler(parsed) } # #4011
       rescue Crm::Ai::ResponsesClient::Error, JSON::ParserError => e
         ia_indisponivel(e)
+      end
+
+      # #4082: o começo do pedido do Guia (`operador`) é o mesmo em toda conta com a mesma instrução, e não leva dado dela:
+      # com uma chave de cache só, a pergunta de uma conta deixa quente a da outra. Os demais agentes ficam com a da conta.
+      def opcoes_do_cliente
+        { max_retries: (0 if @prova), cache_key_scope: (:feature if @operador) }.compact
       end
 
       # #3225: a leitura da mensagem que o cliente manda no meio do turno (`Operate::LeituraNoTurno`), que o Responder deixa

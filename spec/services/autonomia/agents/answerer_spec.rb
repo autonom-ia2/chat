@@ -386,6 +386,16 @@ RSpec.describe Autonomia::Agents::Answerer do
     end
   end
 
+  # #4082 — só o Guia (`operador`) divide a chave de cache entre as contas; ver spec/services/autonomia/guide/parte_fixa_spec.rb.
+  it 'sem operador, o cliente da IA nasce como sempre, com a chave de cache da conta' do
+    agent = create_agent('with_knowledge' => false)
+
+    described_class.new(agent: agent, query: 'oi').answer
+
+    expect(Crm::Ai::ResponsesClient).to have_received(:new)
+      .with(credential: anything, feature: 'agente_resposta', account: agent.account)
+  end
+
   # #941 — a falha da IA virava handoff sem rastro: não havia como saber por que o Guia ficou mudo.
   describe 'falha da IA' do
     let(:prompt_secreto) { 'PERGUNTA-QUE-NAO-PODE-IR-PRO-LOG' }

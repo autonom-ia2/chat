@@ -28,7 +28,7 @@ RSpec.describe 'Guia: a parte fixa do pedido' do
   def guia_de(da_conta)
     Autonomia::Agents::Agent.find_or_create_by!(account: da_conta, name: 'Guia da Plataforma') do |agente|
       agente.assign_attributes(agent_type: 'custom', status: :active, enabled: false, actuation: :internal,
-                               instruction: Autonomia::Guide::Seed.instrucao_para, scaffold: Autonomia::Guide::Seed::GUIDE_SCAFFOLD,
+                               instruction: Autonomia::Guide::Seed.instrucao_para(da_conta), scaffold: Autonomia::Guide::Seed::GUIDE_SCAFFOLD,
                                config: { 'system_key' => Autonomia::Guide::Seed::SYSTEM_KEY, 'with_knowledge' => false,
                                          'native_tool_slugs' => Autonomia::Guide::Seed::FERRAMENTAS })
     end
@@ -45,6 +45,17 @@ RSpec.describe 'Guia: a parte fixa do pedido' do
   def parte_fixa(corpo)
     instrucao, dados = corpo['input']
     JSON.generate([corpo.except('input', 'prompt_cache_key'), instrucao, dados['role'], dados['content'].first])
+  end
+
+  def de_outra_conta(outra)
+    perguntar(create(:user, account: outra, role: :administrator), 'oi', hora: '2026-12-24 09:00', account: outra)
+  end
+
+  def corretora(nome)
+    nicho = Autonomia::Agents::Nicho
+    create(:account, name: nome).tap do |conta_dela|
+      conta_dela.update!(internal_attributes: { nicho::NICHO_KEY => 'seguros', nicho::PERFIL_KEY => 'corretora' })
+    end
   end
 
   def tela_da_iracema
@@ -69,13 +80,23 @@ RSpec.describe 'Guia: a parte fixa do pedido' do
     expect(parte_fixa(da_iracema)).not_to include('Iracema', 'Oficina do Zé', '2026', 'Carla', 'etiqueta vip', 'Fala curto')
   end
 
-  it 'em outra conta também é a mesma: só a chave de cache muda', :aggregate_failures do
-    outra = create(:account)
+  it 'em outra conta também é a mesma, com a mesma chave: a pergunta de uma deixa quente a da outra', :aggregate_failures do
     da_iracema = perguntar(iracema, 'oi', hora: '2026-12-24 09:00')
-    da_outra = perguntar(create(:user, account: outra, role: :administrator), 'oi', hora: '2026-12-24 09:00', account: outra)
+    da_outra = de_outra_conta(create(:account, name: 'Padaria Sol'))
 
     expect(parte_fixa(da_outra).b).to eq(parte_fixa(da_iracema).b)
-    expect(da_outra['prompt_cache_key']).not_to eq(da_iracema['prompt_cache_key'])
+    expect([da_iracema, da_outra].pluck('prompt_cache_key')).to eq(%w[guia guia])
+  end
+
+  # O vocabulário do segmento entra na instrução, igual para todas as contas dele.
+  it 'entre contas do mesmo segmento é a mesma, sem dado de nenhuma', :aggregate_failures do
+    with_modified_env(AUTONOMIA_PACOTES_ENABLED: 'true') do
+      uma, outra = ['Seguros Sol', 'Seguros Lua'].map { |nome| de_outra_conta(corretora(nome)) }
+
+      expect(parte_fixa(outra).b).to eq(parte_fixa(uma).b)
+      expect(parte_fixa(uma)).not_to eq(parte_fixa(perguntar(iracema, 'oi', hora: '2026-12-24 09:00')))
+      expect(parte_fixa(uma)).not_to include('Seguros Sol')
+    end
   end
 
   it 'as anotações vêm depois da lista, na parte delas, e só essa parte muda com quem pergunta', :aggregate_failures do
