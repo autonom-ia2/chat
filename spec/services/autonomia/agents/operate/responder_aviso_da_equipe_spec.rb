@@ -143,6 +143,89 @@ RSpec.describe Autonomia::Agents::Operate::Responder do
     end
   end
 
+  # #4148: a volta do seguro pede outro campo, obriga a consulta e tenta de novo quando a fala não responde. Aqui o agente tem o seguro ligado.
+  context 'with the insurance answers on, um campo não liga o outro' do
+    let(:segundas) { [] }
+    let(:seguros) { Autonomia::Agents::Tools::Native::SegurosDoCliente }
+    let!(:apolice) { create(:carteira_apolice, account: account, contact: create(:contact, account: account)) }
+
+    before do
+      com_a_carteira!(account).enable_features!(seguros::FLAG)
+      ligar_o_seguro_no!(agent)
+      allow(seguros).to receive(:na_conversa?).and_return(true)
+      allow_any_instance_of(seguros).to receive(:call).and_return({ 'vidros' => 'contratada' }) # rubocop:disable RSpec/AnyInstance
+    end
+
+    # primeira: o que o modelo diz na ida do turno, depois de chamar a ferramenta obrigatória. segunda: na ida a mais.
+    def idas(primeira, segunda = {})
+      campos = { confidence: 0.9, should_handoff: false, handoff_reason: nil, used_snippet_ids: [], answered_from_knowledge: false }
+      client = instance_double(Crm::Ai::ResponsesClient)
+      { create_with_tool_executor: [pedidos, primeira], create: [segundas, segunda] }.each do |ida, (lista, resposta)|
+        allow(client).to receive(ida) do |**pedido, &ferramentas|
+          lista << pedido
+          ferramentas.call([{ 'name' => pedido[:primeira_ferramenta], 'arguments' => '{}', 'call_id' => 'c1' }]) if pedido[:primeira_ferramenta]
+          { text: campos.merge(resposta).to_json }
+        end
+      end
+      allow(Crm::Ai::ResponsesClient).to receive(:new).and_return(client)
+    end
+
+    def volta_do_seguro
+      pergunta = create(:message, account: account, inbox: conversation.inbox, conversation: conversation, message_type: :incoming,
+                                  content: 'E o vidro?')
+      lida = Autonomia::Agents::Tools::EventoDaCobertura.new(apolice_id: apolice.id, apolice: apolice, pedida_em: 1.minute.ago.to_i, lida: true,
+                                                             mensagem_id: pergunta.id)
+      Autonomia::Agents::Operate::ResponderAoEventoDaCobertura.new(conversation: conversation, agent_inbox: agent_inbox, evento: lida).perform
+    end
+
+    def a_mais(pedido) = pedido[:schema][:schema][:required] & %w[aviso_da_equipe desfecho_da_volta]
+
+    def oferecidas = pedidos.sole[:tools].pluck(:name)
+
+    it 'turno da equipe: só o campo do aviso, sem consulta obrigatória nem segunda ida, mesmo com a fala vazia', :aggregate_failures do
+      avisar('wants', cliente: clientes.first)
+      idas({ aviso_da_equipe: 'aviso_1', reply: '' })
+
+      expect(turno).to eq(da_conversa(clientes.first))
+      expect(a_mais(pedidos.sole)).to eq(['aviso_da_equipe'])
+      expect(oferecidas).to include('seguros_do_cliente')
+      expect(pedidos.sole).not_to have_key(:primeira_ferramenta)
+      expect(segundas).to be_empty
+    end
+
+    it 'volta do seguro: só o campo dela, a consulta continua obrigatória, e a segunda ida acontece', :aggregate_failures do
+      idas({ reply: 'Não posso.', desfecho_da_volta: 'nao_respondeu' }, { reply: 'Cobre, sim.', desfecho_da_volta: 'respondeu' })
+
+      expect(volta_do_seguro.message.content).to eq('Cobre, sim.')
+      expect(a_mais(pedidos.sole)).to eq(['desfecho_da_volta'])
+      expect(pedidos.sole[:primeira_ferramenta]).to eq('seguros_do_cliente')
+      expect(a_mais(segundas.sole)).to eq(['desfecho_da_volta'])
+      expect(segundas.sole[:input].to_s).to include('O que as ferramentas devolveram', 'contratada')
+    end
+
+    it 'cliente comum: nenhum dos dois, e o formato é o de sempre', :aggregate_failures do
+      idas({ reply: 'Oi!' })
+
+      expect(turno).to eq('Oi!')
+      expect(pedidos.sole[:schema]).to equal(Autonomia::Agents::PromptBuilder::ANSWER_SCHEMA_COM_INTERACAO)
+      expect(oferecidas).to include('seguros_do_cliente')
+      expect(pedidos.sole).not_to have_key(:primeira_ferramenta)
+      expect(segundas).to be_empty
+    end
+
+    # Quem é da equipe também pode ser cliente da corretora.
+    it 'os dois no mesmo turno: a marcação da primeira ida vale para a segunda, e o link sai uma vez', :aggregate_failures do
+      avisar('wants', cliente: clientes.first)
+      idas({ aviso_da_equipe: 'aviso_1', reply: 'Não posso.', desfecho_da_volta: 'nao_respondeu' },
+           { reply: 'Cobre, sim.', desfecho_da_volta: 'respondeu' })
+
+      expect(volta_do_seguro.message.content).to eq("Cobre, sim.\n#{da_conversa(clientes.first)}")
+      expect(a_mais(pedidos.sole)).to eq(%w[aviso_da_equipe desfecho_da_volta])
+      expect(pedidos.sole[:primeira_ferramenta]).to eq('seguros_do_cliente')
+      expect(a_mais(segundas.sole)).to eq(['desfecho_da_volta'])
+    end
+  end
+
   it 'o silêncio continua silêncio' do
     avisar('wants', cliente: clientes.first)
     a_ia_responde(marcou: 'aviso_1', reply: described_class::SILENCE_TOKEN)

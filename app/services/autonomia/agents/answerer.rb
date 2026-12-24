@@ -8,6 +8,8 @@ module Autonomia
     # SEGURANÇA: o prompt montado (scaffold + instruction) vai direto ao ResponsesClient via
     # `instructions` e é descartado. NUNCA entra no AnswerResult nem em log.
     class Answerer
+      include InsistirNaVolta
+
       # Recusa "não tenho/não encontrei informação" (pt/en). Determinístico, p/ rebaixar confiança (P2.1).
       # NÃO casa recusa de injeção/fora-de-escopo (texto próprio) nem negação factual firme ("não, a X não faz").
       NO_INFO_PATTERNS = [
@@ -389,14 +391,15 @@ module Autonomia
           tools: answer_tools,
           max_rodadas: @max_rodadas,
           **{ max_segundos: @max_segundos, timeout: (PROVA_TIMEOUT_S if @prova), leitura: leitura_no_turno,
-              ouvinte: ouvinte_do_operador }.compact
-        ) { |calls| execute_tool_calls(calls) }
-        resposta_do_modelo(raw[:text]).tap { |parsed| campos_do_turno.each { |campo| campo.ler(parsed) } }
+              ouvinte: ouvinte_do_operador, primeira_ferramenta: @delivery&.volta&.ferramenta(answer_tools) }.compact
+        ) { |calls| execute_tool_calls(calls).tap { |saidas| guardar_para_a_volta(saidas) } }
+        insistir_na_volta(resposta_do_modelo(raw[:text]).tap { |parsed| campos_do_turno.each { |campo| campo.ler(parsed) } }) # #4148
       rescue Crm::Ai::ResponsesClient::Error, JSON::ParserError => e
         ia_indisponivel(e)
       end
 
-      # Quem pede um campo a mais na resposta: a marcação num story (#4011) e os avisos da equipe (#4010). Vazio, o schema é o de sempre.
+      # Quem pede um campo a mais na resposta: a marcação num story (#4011), a volta do seguro (#4148) e os avisos da equipe (#4010).
+      # Vazio, o schema é o de sempre.
       def campos_do_turno = @delivery&.campos_do_turno.to_a
 
       # #3225: a leitura da mensagem que o cliente manda no meio do turno (`Operate::LeituraNoTurno`), que o Responder deixa

@@ -64,6 +64,9 @@
     "PRONTO_LENDO": "The agent is reading the PDF. In a few minutes it will answer {nome}.",
     "DESFAZER": "Undo",
     "FALHOU": "The agent could not answer {nome}. Try again or answer yourself.",
+    "FALTA": "Now it is up to you to answer {nome}.",
+    "FALTA_PORQUE": "The agent did not find everything and said the team will confirm.",
+    "A_PERGUNTA": "The question: “{pergunta}”",
     "TENTAR_DE_NOVO": "Try again",
     "ESCOLHER": {
       "TITULO": "Who is this client?",
