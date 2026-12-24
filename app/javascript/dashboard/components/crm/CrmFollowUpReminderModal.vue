@@ -46,7 +46,21 @@ const modeLabel = computed(() => {
 const NOTICE_REASONS =
   'CRM_KANBAN.CALENDAR.MEETING_DETAIL.NOTICES.SKIP_REASONS';
 const alert = computed(() => bookingAlert(activeReminder.value));
+// A mensagem não saiu porque o cliente mudou de número (#4161): a pessoa fala
+// com ele pelo card. O retorno só sai da lista quando alguém o conclui lá.
+const mudouDeNumero = computed(
+  () =>
+    activeReminder.value?.metadata?.callback_fallback === 'mudou_de_numero' &&
+    Boolean(activeReminder.value?.card_id)
+);
+const comoAlerta = computed(() => Boolean(alert.value) || mudouDeNumero.value);
+const naoSaiu = computed(
+  () => Boolean(alert.value?.isNoticeFailed) || mudouDeNumero.value
+);
 const heading = computed(() => {
+  if (mudouDeNumero.value) {
+    return t('CRM_KANBAN.FOLLOW_UP_REMINDER.MUDOU_DE_NUMERO.HEADING');
+  }
   if (!alert.value) return t('CRM_KANBAN.FOLLOW_UP_REMINDER.HEADING');
   return t(
     alert.value.isNoticeFailed
@@ -73,14 +87,6 @@ const alertText = computed(() => {
     }
   );
 });
-
-// O cliente mudou de número depois do card (#4161): a pessoa fala com ele pela
-// conversa, então o aviso abre o card dele, e não o quadro inteiro.
-const vaiAoCard = computed(
-  () =>
-    activeReminder.value?.metadata?.callback_fallback === 'mudou_de_numero' &&
-    Boolean(activeReminder.value?.card_id)
-);
 
 const openCrm = async () => {
   const accountId = activeReminder.value?.account_id;
@@ -161,26 +167,22 @@ onBeforeUnmount(() => {
   >
     <aside
       v-if="hasReminder"
-      class="fixed bottom-6 z-[70] w-[24rem] max-w-[calc(100vw-2rem)] rounded-xl border border-n-brand/30 bg-n-surface-2 p-4 shadow-xl ltr:right-6 rtl:left-6"
+      class="fixed bottom-6 inset-x-4 z-[70] rounded-xl border border-n-brand/30 bg-n-surface-2 p-4 shadow-xl sm:w-[24rem] sm:ltr:left-auto sm:ltr:right-6 sm:rtl:right-auto sm:rtl:left-6"
       role="alertdialog"
-      :aria-label="alert ? heading : title"
+      :aria-label="comoAlerta ? heading : title"
     >
       <div class="mb-3 flex items-start gap-3">
         <span
           class="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full"
           :class="
-            alert?.isNoticeFailed
+            naoSaiu
               ? 'bg-n-amber-9/10 text-n-amber-11'
               : 'bg-n-brand/15 text-n-brand'
           "
         >
           <span
             class="text-lg"
-            :class="
-              alert?.isNoticeFailed
-                ? 'i-lucide-triangle-alert'
-                : 'i-lucide-bell-ring'
-            "
+            :class="naoSaiu ? 'i-lucide-triangle-alert' : 'i-lucide-bell-ring'"
           />
         </span>
         <div class="min-w-0">
@@ -202,13 +204,24 @@ onBeforeUnmount(() => {
               }}
             </p>
           </template>
+          <template v-else-if="mudouDeNumero">
+            <p class="mb-2 text-sm text-n-slate-12">
+              {{ t('CRM_KANBAN.FOLLOW_UP_REMINDER.MUDOU_DE_NUMERO.TEXTO') }}
+            </p>
+            <p class="mb-0 break-words text-xs text-n-slate-11">
+              {{ [title, cardTitle].filter(Boolean).join(' · ') }}
+            </p>
+          </template>
           <p v-else class="mb-0 truncate text-sm text-n-slate-12">
             {{ title }}
           </p>
-          <p v-if="cardTitle" class="mb-0 truncate text-xs text-n-slate-11">
+          <p
+            v-if="cardTitle && !mudouDeNumero"
+            class="mb-0 truncate text-xs text-n-slate-11"
+          >
             {{ t('CRM_KANBAN.FOLLOW_UP_REMINDER.CARD', { card: cardTitle }) }}
           </p>
-          <template v-if="!alert">
+          <template v-if="!comoAlerta">
             <p v-if="dueLabel" class="mb-0 text-xs text-n-slate-10">
               {{ t('CRM_KANBAN.FOLLOW_UP_REMINDER.DUE', { due: dueLabel }) }}
             </p>
@@ -218,38 +231,40 @@ onBeforeUnmount(() => {
       </div>
 
       <p
-        v-if="activeReminder?.description"
+        v-if="activeReminder?.description && !mudouDeNumero"
         class="mb-3 max-h-48 overflow-y-auto whitespace-pre-wrap break-words text-xs leading-5 text-n-slate-11"
       >
         {{ activeReminder.description }}
       </p>
-      <div v-if="alert" class="flex flex-wrap items-center justify-end gap-2">
+      <div
+        v-if="comoAlerta"
+        class="flex flex-wrap items-center justify-end gap-3"
+      >
         <Button
-          :label="t('CRM_KANBAN.FOLLOW_UP_REMINDER.BOOKING_ALERT.ACK')"
+          :label="
+            t(
+              mudouDeNumero
+                ? 'CRM_KANBAN.FOLLOW_UP_REMINDER.MUDOU_DE_NUMERO.AGORA_NAO'
+                : 'CRM_KANBAN.FOLLOW_UP_REMINDER.BOOKING_ALERT.ACK'
+            )
+          "
           slate
           ghost
           sm
+          class="!min-h-11"
           :is-loading="isSaving"
-          @click="runAction('complete')"
+          @click="runAction(mudouDeNumero ? 'dismiss' : 'complete')"
         />
         <Button
           :label="t('CRM_KANBAN.FOLLOW_UP_REMINDER.BOOKING_ALERT.OPEN_CARD')"
           icon="i-lucide-arrow-right"
           sm
+          class="!min-h-11"
           @click="openCard"
         />
       </div>
       <div v-else class="flex flex-wrap items-center justify-end gap-2">
         <Button
-          v-if="vaiAoCard"
-          :label="t('CRM_KANBAN.FOLLOW_UP_REMINDER.BOOKING_ALERT.OPEN_CARD')"
-          slate
-          faded
-          sm
-          @click="openCard"
-        />
-        <Button
-          v-else
           :label="t('CRM_KANBAN.FOLLOW_UP_REMINDER.OPEN_CRM')"
           slate
           faded
