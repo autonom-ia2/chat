@@ -27,6 +27,17 @@ RSpec.describe Crm::AvisoNoWhatsapp::NumeroDeQuemEscreve do
     expect(described_class.de(conversa_no_oficial(account, 'BR.1234567890', contact: com_telefone))).to be_nil
   end
 
+  # A primeira mensagem veio com o número oculto, e a conversa ficou nesse vínculo.
+  it 'no oficial, vale o telefone que a Meta entregou depois, e não o vínculo que a equipe abriu pela ficha', :aggregate_failures do
+    conversation = conversa_no_oficial(account, 'BR.1234567890', contact: com_telefone)
+    da_ficha = ContactInboxBuilder.new(contact: com_telefone, inbox: conversation.inbox).perform
+    create(:conversation, account: account, inbox: conversation.inbox, contact: com_telefone, contact_inbox: da_ficha)
+    expect(described_class.de(conversation.reload)).to be_nil
+
+    Whatsapp::IdentifierSyncService.new(contact_inbox: conversation.contact_inbox, contact: com_telefone).perform(source_ids: %w[5511987654321])
+    expect(described_class.de(conversation.reload)).to eq('5511987654321')
+  end
+
   it 'no site, no SMS e sem conversa, ninguém tem número', :aggregate_failures do
     sms = create(:channel_twilio_sms, account: account).inbox
     vinculo = create(:contact_inbox, contact: com_telefone, inbox: sms, source_id: '+5511987654321')

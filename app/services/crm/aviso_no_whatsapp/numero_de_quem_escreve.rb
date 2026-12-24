@@ -2,7 +2,9 @@
 # disse, porque uma regra da conta grava o que foi dito (Autonomia::Decisores::Aplicador), e quem escrevesse o número da dona
 # passaria por ela.
 #
-# - Oficial e Twilio: a identidade do vínculo desta conversa. Sem telefone, ela é o código da Meta, que não é número.
+# - Oficial e Twilio: a identidade do vínculo desta conversa. Quem escreveu a primeira vez com o número oculto fica no vínculo do código
+#   da Meta, e o telefone que ela entrega depois vira outro vínculo do mesmo contato, sem conversa (Whatsapp::IdentifierSyncService). O
+#   vínculo com conversa pode ter nascido da ficha, quando a equipe escreveu primeiro, e não conta.
 # - Celular (WAHA): o vínculo é um código sorteado, e o endereço fica no contato (Waha::ContactChatId). Vale o que termina em `@c.us`,
 #   que é o número. O `@lid` é de quem escondeu o telefone.
 #
@@ -17,22 +19,22 @@ module Crm::AvisoNoWhatsapp::NumeroDeQuemEscreve
   def de(conversation)
     return if conversation&.inbox.nil?
 
-    numero = entregue(conversation, conversation.inbox.channel).to_s
-    numero if numero.present? && numero.delete('0-9').empty?
+    entregues(conversation, conversation.inbox.channel).find { |numero| numero.present? && numero.delete('0-9').empty? }
   end
 
-  def entregue(conversation, channel)
+  def entregues(conversation, channel)
     case channel
-    when Channel::Whatsapp, Channel::TwilioSms then do_vinculo(conversation.contact_inbox&.source_id.to_s, channel)
-    when Channel::Api then do_celular(conversation.contact) if channel.waha_provider?
+    when Channel::Whatsapp then dos_vinculos(conversation)
+    # O prefixo diz que é WhatsApp: no SMS, qualquer um escreve pelo número de outro.
+    when Channel::TwilioSms then dos_vinculos(conversation).filter_map { |id| id.delete_prefix(TWILIO) if id.start_with?(TWILIO) }
+    when Channel::Api then channel.waha_provider? ? [do_celular(conversation.contact)] : []
+    else []
     end
   end
 
-  # No Twilio, o prefixo diz que é WhatsApp; no SMS, qualquer um escreve pelo número de outro.
-  def do_vinculo(source_id, channel)
-    return source_id if channel.is_a?(Channel::Whatsapp)
-
-    source_id.delete_prefix(TWILIO) if source_id.start_with?(TWILIO)
+  def dos_vinculos(conversation)
+    sem_conversa = ContactInbox.where(contact_id: conversation.contact_id, inbox_id: conversation.inbox_id).where.missing(:conversations)
+    [conversation.contact_inbox&.source_id, *sem_conversa.order(:id).pluck(:source_id)].compact
   end
 
   def do_celular(contact)

@@ -117,6 +117,11 @@ RSpec.describe Crm::Relacao do
       expect(described_class.fora_do_funil?(interessado, conversation: do_interessado)).to be(false)
     end
 
+    it 'a IA também não a acompanha como cliente', :aggregate_failures do
+      expect(Crm::Ai::Config.contact_followup_disabled?(dona, conversation: conversa_da_dona)).to be(true)
+      expect(Crm::Ai::Config.contact_followup_disabled?(dona)).to be(false)
+    end
+
     it 'o cliente de número oculto que disse o telefone dela segue no funil' do
       interessado.update!(phone_number: '+5511987654321')
 
