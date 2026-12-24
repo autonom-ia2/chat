@@ -70,7 +70,7 @@ class Carteira::ComAEquipe::SeguroLido
   def valor(campo, texto)
     recusar("falta_#{campo}") if texto.empty?
     recusar('tipo_desconhecido') if campo == 'tipo' && Carteira::Apolice::TIPOS.exclude?(texto)
-    recusar('texto_longo') if texto.length > Carteira::DeFora::Guardar::CORRETORA_MAXIMO
+    recusar('texto_longo') if texto.length > Carteira::DeFora::Guardar::TEXTO_MAXIMO
     campo == 'termina' ? fim(Date.iso8601(texto)) : texto
   rescue Date::Error
     recusar('data_invalida')
