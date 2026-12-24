@@ -36,11 +36,24 @@ RSpec.describe Autonomia::Guide::Acoes do
 
   def desfazer!(execucao) = Autonomia::Guide::Desfazer.new(execucao: execucao.reload, user: admin).perform
 
-  # A conversa do card veio de um anúncio: sem o clique, os jobs descartam o envio.
-  def veio_de_um_anuncio
-    conversa = create_crm_conversation(account: conta, inbox: create_crm_inbox(account: conta), contact: marina)
+  # A conversa do card veio de um anúncio: sem o clique, os jobs descartam o envio. Só a caixa oficial do WhatsApp informa
+  # a Meta.
+  def veio_de_um_anuncio(caixa: caixa_oficial)
+    conversa = create(:conversation, account: conta, inbox: caixa, contact: marina)
     clique = { 'ctwa_clid' => 'clique-meta', 'gclid' => 'clique-google', 'touched_at' => 1.day.ago.iso8601 }
     conversa.update!(additional_attributes: { 'campaign_touches' => [clique] })
+    card.update!(primary_conversation: conversa)
+  end
+
+  def caixa_oficial
+    create(:channel_whatsapp, account: conta, provider: 'whatsapp_cloud', validate_provider_config: false, sync_templates: false).inbox
+  end
+
+  # O botão do site, com os sinais que a página mandou no clique.
+  def veio_do_site
+    conversa = create(:conversation, account: conta, inbox: caixa_oficial, contact: marina)
+    link = create(:ctwa_tracked_link, account: conta, inbox: conversa.inbox, usage: 'website', allowed_origins: ['https://exemplo.com.br'])
+    create(:ctwa_tracked_link_click, account: conta, tracked_link: link, conversation: conversa, meta_signals: { 'fbp' => 'fb.1.1.1' })
     card.update!(primary_conversation: conversa)
   end
 
@@ -94,6 +107,24 @@ RSpec.describe Autonomia::Guide::Acoes do
 
       expect(pede_toque?).to be(false)
       expect(aviso).to be_nil
+    end
+
+    it 'com o clique numa caixa que não informa a Meta, segue na hora', :aggregate_failures do
+      veio_de_um_anuncio(caixa: create_crm_inbox(account: conta))
+      informar('meta_sync')
+
+      expect(pede_toque?).to be(false)
+      expect(aviso).to be_nil
+    end
+
+    it 'o clique do site só conta quando o funil tem o Pixel', :aggregate_failures do
+      veio_do_site
+      informar('meta_sync')
+      expect(pede_toque?).to be(false)
+
+      informar('meta_sync', pixel_id: '2164882667623689')
+      expect(pede_toque?).to be(true)
+      I18n.with_locale(:pt_BR) { expect(aviso).to end_with(' A venda é informada à Meta.') }
     end
 
     it 'pede o toque quando a venda é informada à Meta, e o cartão diz de quem é a renovação', :aggregate_failures do
@@ -156,6 +187,14 @@ RSpec.describe Autonomia::Guide::Acoes do
 
       programa.update!(ligado: false)
       expect(pede_toque?).to be(false)
+    end
+
+    it 'o card sem pessoa não dá carimbo, e segue na hora', :aggregate_failures do
+      com_cartao_fidelidade
+      card.update!(value_cents: 12_000, contact: nil)
+
+      expect(pede_toque?).to be(false)
+      expect(aviso).to be_nil
     end
 
     it 'seguro anterior de outra conta não conta, nem mostra de quem é', :aggregate_failures do

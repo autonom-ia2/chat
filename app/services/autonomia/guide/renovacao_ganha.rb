@@ -43,21 +43,32 @@ class Autonomia::Guide::RenovacaoGanha < Autonomia::Guide::RegraDoPedido
     aberto if aberto&.open? && aberto.pipeline.counts_as_sale?
   end
 
-  # O funil informa a venda, e a conversa do card traz o clique do anúncio: sem ele, o envio é descartado (os jobs
+  # O funil informa a venda, e ela chega: sem o clique do anúncio, ou sem por onde mandar, o envio é descartado (os jobs
   # `Crm::MetaCapi::DispatchJob` e `Crm::GoogleOffline::RecordJob`), e o cartão diria o que não acontece.
   def informada_a
-    @informada_a ||= [('meta' if informa?('meta_sync') && clique_da_meta?),
+    @informada_a ||= [('meta' if informa?('meta_sync') && (pelo_whatsapp? || pelo_site?)),
                       ('google' if informa?('google_sync') && ::Crm::GoogleOffline::GclidResolver.resolve(card))].compact
   end
 
   def informa?(onde) = card.pipeline.informa_conversao?(onde, 'won')
 
-  def clique_da_meta?
-    ::Crm::MetaCapi::CtwaClidResolver.resolve(card).present? || ::Crm::MetaCapi::WebsiteSignalResolver.resolve(card).present?
+  # O clique chegou por uma caixa oficial do WhatsApp, a única que informa a Meta.
+  def pelo_whatsapp?
+    ::Crm::MetaCapi::CtwaClidResolver.sources(card).any? { |clique| ::Crm::MetaCapi::InboxCredentials.reportable?(clique.conversation.inbox) }
   end
 
-  # Como `Fidelidade::DarPelaCompra`: o card sem valor, ou de outra moeda, não dá nada.
+  # O clique do botão do site vai ao Pixel do funil, com a conexão de anúncios da conta ou o token da caixa.
+  def pelo_site?
+    return false if card.pipeline.metadata.dig('meta_sync', 'pixel_id').blank? || ::Crm::MetaCapi::WebsiteSignalResolver.resolve(card).blank?
+
+    caixa = card.primary_conversation&.inbox || card.inbox
+    ::Crm::MetaAdsConnection.active_for(account.id).present? || ::Crm::MetaCapi::InboxCredentials.for(caixa)[:access_token].present?
+  end
+
+  # Como `Fidelidade::DarPelaCompra`: o card sem pessoa, sem valor ou de outra moeda não dá nada.
   def da_carimbo?
+    return false if card.contact_id.nil?
+
     programa = ::Fidelidade::Programa.da_conta(account)
     programa.present? && programa.conta_a_compra?(Time.current, card.currency) && programa.da_compra(card.value_cents).positive?
   end
