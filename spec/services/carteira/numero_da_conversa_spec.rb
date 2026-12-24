@@ -104,6 +104,30 @@ RSpec.describe Carteira::NumeroDaConversa, :aggregate_failures do
       expect(reconhece?).to be(false)
     end
 
+    it 'não serve quando a ficha é juntada a outra, com outro WhatsApp' do
+      disse("Meu CPF é #{cpf}")
+      fica = create(:contact, account: account, custom_attributes: { 'waha_whatsapp_chat_id' => '5511900000099@c.us' })
+      ContactMergeAction.new(account: account, base_contact: fica, mergee_contact: contato).perform
+      expect(consulta.no_turno?(conversa.reload)).to be(true)
+      expect(reconhece?).to be(false)
+    end
+
+    it 'não serve quando a planilha troca o endereço' do
+      disse("Meu CPF é #{cpf}")
+      DataImports::Csv::ContactWriter.new(account).perform('phone_number' => '+5511900000031', 'waha_whatsapp_chat_id' => '5511900000099@c.us')
+      expect(reconhece?).to be(false)
+    end
+
+    it 'não volta a servir quando quem leu a ficha antes da troca grava depois dela' do
+      disse("Meu CPF é #{cpf}")
+      lida_antes = Contact.find(contato.id)
+      contato.update!(additional_attributes: { 'telefones_declarados' => { '+5511900000077' => true } })
+      endereco!(chat_id: '5511900000099@c.us')
+      lida_antes.update!(additional_attributes: { 'description' => 'Prefere falar à tarde' })
+      expect(reconhece?).to be(false)
+      expect(contato.reload.additional_attributes).to include('description', 'telefones_declarados')
+    end
+
     it 'não serve o de dias atrás quando a troca foi antes de ela ficar marcada' do
       disse("Meu CPF é #{cpf}")
       travel_to(2.days.from_now) { expect(reconhece?).to be(false) }

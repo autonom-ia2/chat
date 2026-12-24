@@ -46,6 +46,24 @@ class Carteira::NumeroDaConversa
       contact.additional_attributes = contact.additional_attributes.to_h.merge(TROCOU_EM => Time.current.to_f)
     end
 
+    # O vínculo que passa para uma ficha com outro WhatsApp. Numa instrução só, no banco: não é mudança da ficha, e a junção
+    # (ContactMergeAction) a relê, travada, antes de gravar.
+    def marcar_mudanca_de_ficha(contact_inbox)
+      antes = Waha::ContactChatId.todos(Contact.where(id: contact_inbox.contact_id_in_database).pick(:custom_attributes))
+      agora = Waha::ContactChatId.todos(contact_inbox.contact&.custom_attributes).first
+      return if antes.empty? || agora.nil? || antes.include?(agora)
+
+      Contact.where(id: contact_inbox.contact_id).update_all( # rubocop:disable Rails/SkipsModelValidations
+        ["additional_attributes = COALESCE(additional_attributes, '{}'::jsonb) || jsonb_build_object(?, ?::float8)", TROCOU_EM, Time.current.to_f]
+      )
+    end
+
+    # Os atributos a gravar, com a troca mais nova: quem leu a ficha antes dela gravaria sem a marca (TelefoneDeclarado.preservar).
+    def manter_troca(atributos, guardados)
+      trocou = [atributos, guardados].filter_map { |dados| dados[TROCOU_EM] }.max_by(&:to_f)
+      trocou ? atributos.merge(TROCOU_EM => trocou) : atributos
+    end
+
     private
 
     def oficial?(conversation) = Autonomia::Agents::Operate::RitmoDoCanal.whatsapp_oficial?(conversation)

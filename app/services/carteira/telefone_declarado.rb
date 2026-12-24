@@ -39,7 +39,7 @@ module Carteira::TelefoneDeclarado
   # ela. Com a linha travada, como o próprio UPDATE faria em seguida.
   def preservar(contato)
     guardados = Contact.where(id: contato.id).lock.pick(:additional_attributes) if contato.persisted?
-    atributos = contato.additional_attributes.to_h
+    atributos = Carteira::NumeroDaConversa.manter_troca(contato.additional_attributes.to_h, guardados.to_h)
     declarados = dos_atributos(guardados).merge(dos_atributos(atributos))
     contato.additional_attributes = declarados.empty? ? atributos.except(CHAVE) : atributos.merge(CHAVE => declarados)
   end
