@@ -1795,7 +1795,7 @@
       "OPEN_CRM": "Abrir CRM",
       "MUDOU_DE_NUMERO": {
         "HEADING": "Fale com o cliente",
-        "TEXTO": "O WhatsApp ou o e-mail dele mudou, e a mensagem não saiu.",
+        "TEXTO": "O contato dele mudou, e a mensagem não saiu.",
         "AGORA_NAO": "Agora não"
       },
       "BOOKING_ALERT": {

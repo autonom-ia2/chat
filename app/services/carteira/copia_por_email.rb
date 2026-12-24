@@ -18,6 +18,13 @@ module Carteira::CopiaPorEmail
     da_ficha.where.not(dono_documento: nil).distinct.pluck(:dono_documento) == [confirmacao.documento]
   end
 
+  # pedido: de onde a conversa inteira foi pedida (`do_site`, `da_automacao`). A que a equipe manda à mão sai sempre.
+  def self.transcricao?(conversation, email, pedido)
+    return pode?(conversation) if pedido[:do_site]
+
+    !pedido[:da_automacao] || para?(email, conversation)
+  end
+
   # A conversa mandada a um endereço qualquer: o da equipe sai sempre.
   def self.para?(email, conversation)
     !email.to_s.casecmp?(conversation.contact&.email.to_s) || pode?(conversation)

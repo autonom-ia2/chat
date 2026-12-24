@@ -213,6 +213,17 @@ RSpec.describe Carteira::PessoaDoCanal, :aggregate_failures do
       expect(Carteira::CopiaPorEmail.pode?(emprestada)).to be(false)
     end
 
+    it 'a conversa pedida pelo site não sai se o seguro entrou nela antes do envio' do
+      [create(:contact, account: account, email: 'outro@exemplo.com'), contato].each do |ficha|
+        nela = no_site(ficha)
+        pedida = ConversationReplyMailer.with(account: account, do_site: true).conversation_transcript(nela, ficha.email)
+        confirmou!(nela)
+        with_modified_env(SMTP_ADDRESS: 'smtp.exemplo.com') { pedida.deliver_now }
+      end
+
+      expect(ActionMailer::Base.deliveries.map(&:to)).to eq([['ana@exemplo.com']])
+    end
+
     it 'a automação que manda a conversa por e-mail pula o da ficha e mantém o da equipe' do
       nela = no_site(create(:contact, account: account, email: 'outro@exemplo.com'))
       copia_de(nela)
