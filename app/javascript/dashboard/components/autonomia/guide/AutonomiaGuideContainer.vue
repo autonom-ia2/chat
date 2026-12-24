@@ -947,7 +947,13 @@ const classeDoPainel = computed(() =>
                 >
                   {{ antesDoSim(item) }}
                 </p>
-                <div v-if="decidindo(item)" class="flex flex-col gap-3 mt-1">
+                <!-- Os botões passam por cima do topo preso: uma frase muito comprida
+                     nunca impede de responder. -->
+                <div
+                  v-if="decidindo(item)"
+                  class="flex flex-col gap-3 mt-1"
+                  :class="{ 'relative z-20 bg-n-amber-2': daVez(item) }"
+                >
                   <Button
                     v-if="item.acao.descricao.conserto"
                     data-conserto
