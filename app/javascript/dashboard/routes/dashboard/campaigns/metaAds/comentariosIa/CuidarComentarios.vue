@@ -1017,7 +1017,7 @@ const abrirVender = () => {
 };
 // "Alterar", na página do agente, abre direto no campo e volta para lá (?vende=).
 const doAgente = Boolean(route.query.vende);
-// "Continuar", em Seus posts, abre no mesmo campo (?venda=) e fica por aqui. Só na chegada: pausar e voltar a cuidar não abrem de novo.
+// "Continuar", em Seus posts, abre no mesmo campo (?venda=) e fica por aqui. Só na chegada: o cuidado que liga depois não abre de novo.
 let abreNaVenda = doAgente || Boolean(route.query.venda);
 const voltarDaqui = () => {
   if (tela.value === 'painel' || (doAgente && !caminho.value.length))
@@ -1288,12 +1288,12 @@ watch(
 // O Painel chegou, e a página do agente pediu o campo. O agente que ela saiu para criar também pode ter ligado o post: falta vender.
 watch(
   () => painel.value?.care,
-  () => {
+  care => {
     const abre = abreNaVenda || daVolta.value?.texto;
+    if (care) abreNaVenda = false;
     if (!abre || !on.value || !props.canManage) return;
     if (tela.value !== 'painel') return;
     if (!venda.vende && !venda.disponivel) return;
-    abreNaVenda = false;
     abrirVender();
     caminho.value = [];
   }

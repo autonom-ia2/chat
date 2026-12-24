@@ -497,6 +497,21 @@ describe('vender na conversa (#4010)', () => {
     expect(wrapper.find('[data-venda-texto]').exists()).toBe(false);
   });
 
+  it('"Continuar" num post desligado: quando o servidor começa, a tela conta, e não reabre o campo', async () => {
+    vi.useFakeTimers();
+    rota.query = { venda: '1' };
+    const wrapper = await montar(
+      painelDoCuidado({
+        sale: venda({ request: { status: 'trying', sells_text: TEXTO } }),
+      })
+    );
+    ComentariosIaAPI.getCuidado.mockResolvedValue({ data: ligado(vendendo()) });
+    await vi.advanceTimersByTimeAsync(16000);
+    await flushPromises();
+    expect(wrapper.find('[data-venda-texto]').exists()).toBe(false);
+    expect(recado(wrapper).text()).toContain('já está vendendo');
+  });
+
   it('"Cancelar" só aparece depois: o segundo toque no botão não desfaz o primeiro', async () => {
     vi.useFakeTimers();
     const wrapper = await montar(
