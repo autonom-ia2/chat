@@ -1799,6 +1799,30 @@ describe('AutonomiaGuideContainer — voz e anexos', () => {
         esperarAFalhaDela();
       });
 
+      it('repetida depois de outra pergunta: a falha vai para o fim com ela', async () => {
+        const id = await chegarSemATelaSaber();
+        await falhar();
+        AutonomiaGuideAPI.resposta.mockResolvedValue({
+          data: { status: 'done', available: true, text: 'São 3.' },
+        });
+        await perguntar(wrapper, 'quantos funis?');
+        await falhar();
+        AutonomiaGuideAPI.chat.mockResolvedValueOnce({
+          data: { id, status: 'pending', repetida: true },
+        });
+        await tocarEmTentarDeNovo();
+
+        expect(guia().messages.map(item => item.message.content)).toEqual([
+          'monta a mensagem',
+          'Montei.',
+          'quantos funis?',
+          'São 3.',
+          'e mais uma',
+          'AUTONOMIA_GUIDE.ERROR',
+        ]);
+        expect(wrapper.findAll('[data-tentar-de-novo]')).toHaveLength(1);
+      });
+
       it('ela entrou noutra pergunta, que falhou', async () => {
         const id = await chegarSemATelaSaber({ depois: ['a-ultima'] });
         await falhar();

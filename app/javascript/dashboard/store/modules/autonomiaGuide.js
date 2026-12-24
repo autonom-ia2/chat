@@ -259,12 +259,18 @@ const descerParaDepoisDaResposta = id => {
   state.messages.push(...state.messages.splice(indice, 1));
 };
 
-// A mensagem repetida cuja resposta já está na tela fica logo antes dela. -> se está.
+// A mensagem repetida cuja resposta já está na tela fica logo antes dela. A que não
+// deu certo desce com a mensagem para o fim, onde o "Tentar de novo" aparece.
+// -> se está.
 const subirParaAntesDaResposta = (id, pedidoId) => {
   const indice = state.messages.findIndex(m => m.id === id);
   const resposta = state.messages.findIndex(m => m.pedidoId === pedidoId);
   if (resposta < 0) return false;
-  if (indice > resposta) {
+  if (state.messages[resposta].repetir) {
+    const par = [state.messages[indice], state.messages[resposta]];
+    const resto = state.messages.filter(m => !par.includes(m));
+    state.messages.splice(0, state.messages.length, ...resto, ...par);
+  } else if (indice > resposta) {
     state.messages.splice(resposta, 0, ...state.messages.splice(indice, 1));
   }
   return true;
