@@ -32,6 +32,8 @@ class Carteira::SegurosParaOAgente
   # O que os seguros e as coberturas podem ocupar: o teto da saída sem a orientação, os nomes dos campos, a assistência de
   # outro carro (Carteira::AssistenciaPelaPlaca) e o aviso de outro seguro a conferir (Carteira::FichaDoNumero#atencao).
   ESPACO = 3_950
+  # A página de cada trecho, de onde ele é e o aviso de que faltou um (Procura::FALTOU).
+  EM_VOLTA_DOS_TRECHOS = 500
   # A descrição comprida do bem, em cada um dos seguros, tomaria o lugar das coberturas.
   BEM_MAXIMO = 80
   PARA_VER = 'consulte de novo com este `seguro`'.freeze
@@ -115,13 +117,16 @@ class Carteira::SegurosParaOAgente
   def do_texto
     Carteira::TextoDoPdf.na_hora(@detalhado, volta: @conversa.nil?) if Carteira::Coberturas.pode_procurar?(@detalhado)
     achado = case leitura(@detalhado, TEXTO)
-             when :lida then Procura.do_seguro(@detalhado, @procurar, COBERTURAS_MAXIMO)
+             when :lida then Procura.do_seguro(@detalhado, @procurar, espaco_dos_trechos)
              when :lendo then LENDO
              else Procura::NAO_DEU
              end
     pdf if @perguntou.include?(PDF)
     { seguros: [{ seguro: @mostrados.index(@detalhado) + 1, **dados(@detalhado), procura: achado }], outros: (OUTROS if @mostrados.many?) }.compact
   end
+
+  # Aqui vai um seguro só: o espaço dos outros é dos trechos.
+  def espaco_dos_trechos = [ESPACO - EM_VOLTA_DOS_TRECHOS - dados(@detalhado).to_json.length, COBERTURAS_MAXIMO].max
 
   def que_pode_sair
     apolice = do_pdf

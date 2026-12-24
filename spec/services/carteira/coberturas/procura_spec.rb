@@ -127,6 +127,15 @@ RSpec.describe Carteira::Coberturas::Procura, :aggregate_failures do
       expect(trechos).to eq([clausulas.join(' ')])
     end
 
+    it 'repetido na mesma tabela, vai a tabela uma vez só' do
+      tabela = %w[Para-brisa Lateral Farol Lanterna Retrovisor].map { |peca| "#{peca} Franquia R$ 350,00" }.join(' ')
+      com_o_texto(tabela)
+      responde([['Franquia R$ 350,00', 1]])
+
+      expect(trechos).to eq([tabela])
+      expect(cliente).to have_received(:create).once
+    end
+
     it 'o que aparece em frases demais não responde' do
       com_o_texto((1..5).map { |numero| "Cobre vidro no caso #{numero} descrito." }.join(' '))
       responde([['Cobre vidro', 1]])
@@ -232,6 +241,15 @@ RSpec.describe Carteira::Coberturas::Procura, :aggregate_failures do
         responde([trecho], outros_segurados: true)
         expect(procurar).to be_nil
       end
+    end
+
+    it 'a página que não coube na pergunta também diz de quem é a anterior' do
+      stub_const("#{described_class}::CARACTERES", 100)
+      com_o_texto('Vidros: franquia R$ 999,00', "Segurado CPF 529.982.247-25 #{'x' * 90}", 'Segurada CPF 123.456.789-09',
+                  guardado: lidas.except('so_dele'))
+      responde([['Vidros: franquia R$ 999,00', 1]], outros_segurados: true)
+
+      expect(procurar).to be_nil
     end
 
     it 'a primeira página, sem CPF, é de quem aparece na seguinte' do

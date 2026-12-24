@@ -24,7 +24,14 @@ module Carteira::SegurosParaOAgente::Procura
     [*cabem.map { |um| em_texto(um) }, *(FALTOU if faltou)]
   end
 
+  # Não cabem todos: os últimos vão com menos da tabela em volta, antes de algum ficar de fora.
   def que_cabem(trechos, espaco)
+    trechos = trechos.dup
+    trechos.each_index.reverse_each do |posicao|
+      break if trechos.sum { |um| um['trecho'].length } <= espaco
+
+      trechos[posicao] = trechos[posicao].merge('trecho' => trechos[posicao]['curto'] || trechos[posicao]['trecho'])
+    end
     tamanho = 0
     trechos.take_while { |um| (tamanho += um['trecho'].length) <= espaco }
   end

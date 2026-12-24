@@ -4,11 +4,13 @@
 # ponto nesse espaço (a tabela das coberturas), vão as palavras em volta, até MARGEM.
 class Carteira::Coberturas::Frase
   MARGEM = 300
+  # Quando os trechos não cabem todos na resposta: a tabela em volta encolhe, e a frase continua inteira.
+  MARGEM_CURTA = 100
   LONGE = 750
   # Em mais frases que isto, o trecho é vago demais para responder.
   FRASES = 3
-  # O que cabe na resposta ao agente (Carteira::SegurosParaOAgente::COBERTURAS_MAXIMO), com folga.
-  JUNTAS = 2_600
+  # O que cabe na resposta ao agente (Carteira::SegurosParaOAgente::COBERTURAS_MAXIMO).
+  JUNTAS = 2_750
   PONTOS = %w[. ! ?].freeze
   DEPOIS_DO_PONTO = '"”’)»'.freeze
   DIGITOS = '0-9'.freeze
@@ -23,23 +25,38 @@ class Carteira::Coberturas::Frase
 
   # lugares: onde o trecho começa na página, contando só as letras e os números. tamanho: quantos ele tem. -> o trecho com o resto da
   # frase. Achado em mais de uma frase ("Cobre danos ao motor por colisão. Não cobre danos ao motor por enchente."), vão todas: qual delas
-  # responde depende da pergunta. nil quando são muitas.
-  def inteira(trecho, lugares, tamanho)
-    frases = lugares.map { |lugar| com_o_resto(trecho, *em_volta(lugar, lugar + tamanho)) }.uniq { |frase| letras(frase) }
-    frases.join(' ') if frases.one? || (frases.size <= FRASES && frases.sum(&:length) <= JUNTAS)
+  # responde depende da pergunta. Na mesma tabela, os lugares que se encostam são um só. nil quando são muitas.
+  def inteira(trecho, lugares, tamanho, margem: MARGEM)
+    @margem = margem
+    janelas = lugares.map { |lugar| janela(lugar, lugar + tamanho) }
+    frases = juntas(janelas).map { |uma| escrita(trecho, *uma) }.uniq { |frase| letras(frase) }
+    frases.join(' ') if frases.size <= FRASES && frases.sum(&:length) <= JUNTAS
   end
 
   private
 
-  def com_o_resto(trecho, antes, dentro, depois, no_corte)
-    [*antes, *(no_corte ? com_o_ponto(trecho.strip, dentro.last) : dentro), *depois].join(' ')
-  end
-
-  # -> [as palavras de antes, as do trecho, as de depois, o trecho começa e termina em palavra inteira?]
-  def em_volta(inicio, fim)
+  # -> [da palavra, até a palavra, onde está o trecho dentro delas]. Sem o último: ele começa ou termina no meio de uma palavra.
+  def janela(inicio, fim)
     primeira = @cortes.index { |_, ate| ate > inicio }
     ultima = @cortes.index { |_, ate| ate >= fim }
-    [antes(primeira), @palavras[primeira..ultima], depois(ultima), @cortes[primeira].first == inicio && @cortes[ultima].last == fim]
+    no_corte = @cortes[primeira].first == inicio && @cortes[ultima].last == fim
+    [primeira - antes(primeira), ultima + depois(ultima), (primeira..ultima if no_corte)]
+  end
+
+  # As que se encostam viram uma, com as palavras da página.
+  def juntas(janelas)
+    janelas.each_with_object([]) do |(de, ate, trecho), feitas|
+      next feitas << [de, ate, trecho] if feitas.empty? || de > feitas.last[1]
+
+      feitas << [feitas.last[0], [feitas.pop[1], ate].max, nil]
+    end
+  end
+
+  # O trecho vai como o modelo o copiou, sem o hífen da quebra de linha.
+  def escrita(trecho, comeca, termina, dentro)
+    return @palavras[comeca..termina].join(' ') if dentro.nil?
+
+    [*@palavras[comeca...dentro.first], com_o_ponto(trecho.strip, @palavras[dentro.last]), *@palavras[(dentro.last + 1)..termina]].join(' ')
   end
 
   # A vírgula ou o ponto que a página tem depois do trecho. ultima: a última palavra dele na página.
@@ -48,24 +65,25 @@ class Carteira::Coberturas::Frase
     trecho.end_with?(pontuacao) ? trecho : trecho + pontuacao
   end
 
+  # Quantas palavras vão antes e depois do trecho.
   def antes(primeira)
     anteriores = @palavras.first(primeira).reverse
     fim = anteriores.index { |palavra| termina?(palavra) }
-    que_cabem(anteriores.first(fim || primeira), tem_ponto: fim).reverse
+    quantas_cabem(anteriores.first(fim || primeira), tem_ponto: fim)
   end
 
   def depois(ultima)
-    return [] if termina?(@palavras[ultima])
+    return 0 if termina?(@palavras[ultima])
 
     seguintes = @palavras.drop(ultima + 1)
     fim = seguintes.index { |palavra| termina?(palavra) }
-    que_cabem(fim ? seguintes.first(fim + 1) : seguintes, tem_ponto: fim)
+    quantas_cabem(fim ? seguintes.first(fim + 1) : seguintes, tem_ponto: fim)
   end
 
-  def que_cabem(palavras, tem_ponto:)
-    margem = tem_ponto && palavras.sum { |palavra| palavra.length + 1 } <= LONGE ? LONGE : MARGEM
+  def quantas_cabem(palavras, tem_ponto:)
+    margem = tem_ponto && palavras.sum { |palavra| palavra.length + 1 } <= LONGE ? LONGE : @margem
     tamanho = 0
-    palavras.take_while { |palavra| (tamanho += palavra.length + 1) <= margem }
+    palavras.take_while { |palavra| (tamanho += palavra.length + 1) <= margem }.size
   end
 
   def termina?(palavra)

@@ -559,6 +559,23 @@ RSpec.describe Carteira::Coberturas, :aggregate_failures do
           end
         end
 
+        it 'a folha da placa que o OCR não leu é tentada de novo, sem pagar outra vez, e o agente passa a responder' do
+          texto = 'Segurada CPF 100.200.300-88 Apólice EX-2026.001234 de 12/11/2026 a 12/11/2027 Danos materiais a terceiros'
+          sem_a_placa, com_a_placa = [texto, "#{texto} Placa EXM0A00"].map do |escrito|
+            instance_double(Carteira::Leitor::Paginas, escolhidas: [Carteira::Leitor::Paginas::Pagina.new(numero: 2, texto: escrito)],
+                                                       ocr_falhou?: true, total: 2, sem_documento_de_fora?: true, lida?: true)
+          end
+          allow(Carteira::Leitor::Paginas).to receive(:new).and_return(sem_a_placa)
+          expect { com }.to raise_error(Carteira::Leitor::Campos::Falhou, 'ocr')
+          expect(apolice.reload.coberturas['diferente']).to eq(aviso)
+          expect { ler }.to raise_error(Carteira::Leitor::Campos::Falhou, 'ocr')
+          expect(cliente).to have_received(:create).once
+          expect(Carteira::Leitor::DoSeguro).to have_received(:new).once
+
+          allow(Carteira::Leitor::Paginas).to receive(:new).and_return(com_a_placa)
+          expect(ler.coberturas).to include('linhas' => [danos], 'diferente' => aviso.merge('mesmo_carro' => true))
+        end
+
         # O que o anexar guardou, ou o de antes da #4184: o aviso sem a marca do carro.
         it 'o aviso guardado sem ninguém ter visto a placa é lido quando o cliente pergunta, uma vez, e a versão da tela não muda' do
           [['EXM0A00', true], ['ABC1D23', false]].each do |placa, mesmo|

@@ -281,9 +281,21 @@ RSpec.describe Carteira::SegurosParaOAgente, :aggregate_failures do
       allow(procura).to receive(:call).and_return(achado.new([trecho], true, true))
       expect(consulta.call[:seguros].sole[:procura]).to match([include(diz: 'Alagamento: coberto'), described_class::Procura::FALTOU])
 
-      longo = trecho.merge('trecho' => 'a' * 1_500)
+      longo = trecho.merge('trecho' => 'a' * 1_900)
       allow(procura).to receive(:call).and_return(achado.new([longo, longo], true, false))
       expect(consulta.call[:seguros].sole[:procura]).to match([include(pagina: 3), described_class::Procura::FALTOU])
+    end
+
+    it 'três cláusulas grandes cabem, e o que não couber perde a tabela em volta antes de ficar de fora' do
+      lida(seguro('VALE'))
+      grande = trecho.merge('trecho' => 'a' * 1_000)
+      [[grande] * 3, [grande, grande, grande.merge('trecho' => 'b' * 1_500, 'curto' => 'c' * 900)]].each do |achados|
+        allow(procura).to receive(:call).and_return(Carteira::Coberturas::Procura::Achado.new(achados, true, false))
+        vieram = consulta.call[:seguros].sole[:procura]
+
+        expect(vieram.pluck(:diz)).to eq(['a' * 1_000, 'a' * 1_000, achados.last['curto'] || ('a' * 1_000)])
+        expect(consulta.call.to_json.length).to be < described_class::ESPACO
+      end
     end
 
     it 'sem saber de qual seguro ele fala, mostra a lista e não procura' do

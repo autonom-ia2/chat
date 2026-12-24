@@ -23,6 +23,7 @@ class Carteira::Coberturas::Procura < Carteira::Coberturas::Pergunta
   CARACTERES = 400_000
   PERGUNTA_MAXIMA = 500
   LETRAS = 'a-z'.freeze
+  FRASE = Carteira::Coberturas::Frase
   MAXIMO_DO_TRECHO = 1_200
   # Com menos letras que isto o trecho estaria em qualquer página.
   MINIMO_DO_TRECHO = 4
@@ -75,7 +76,8 @@ class Carteira::Coberturas::Procura < Carteira::Coberturas::Pergunta
     return if texto.nil?
 
     @pergunta = pergunta.to_s.squish.first(PERGUNTA_MAXIMA)
-    @paginas = que_cabem(texto.paginas)
+    @todas = texto.paginas
+    @paginas = que_cabem(@todas)
     procurar(texto.inteiro && @paginas.size == texto.paginas.size)
   end
 
@@ -117,14 +119,14 @@ class Carteira::Coberturas::Procura < Carteira::Coberturas::Pergunta
     escritos
   end
 
-  # -> o trecho como fica, com a frase inteira, ou nil.
+  # -> o trecho como fica, com a frase inteira, ou nil. `curto`: o que vai quando não couberem todos.
   def escrito(trazido)
     trecho = trazido['trecho'].to_s
     pagina = @paginas.find { |uma| uma.numero == trazido['pagina'] }
     return if pagina.nil? || trecho.length > MAXIMO_DO_TRECHO || de_outra_pessoa?(pagina)
 
-    frase = na_pagina(trecho, pagina.texto)
-    trazido.merge('trecho' => frase) if frase
+    frase, curta = na_pagina(trecho, pagina.texto)
+    trazido.merge({ 'trecho' => frase, 'curto' => (curta if curta != frase) }.compact) if frase
   end
 
   def na_pagina(trecho, texto)
@@ -132,7 +134,10 @@ class Carteira::Coberturas::Procura < Carteira::Coberturas::Pergunta
     return if letras.length < MINIMO_DO_TRECHO || (com_numero(trecho) - com_numero(texto)).any?
 
     lugares = onde_esta(letras, blocos(texto).map { |bloco| Carteira::Chave.seguradora(bloco) })
-    Carteira::Coberturas::Frase.new(texto).inteira(trecho, lugares, letras.length) if lugares.any?
+    return if lugares.empty?
+
+    frase = FRASE.new(texto)
+    [FRASE::MARGEM, FRASE::MARGEM_CURTA].filter_map { |margem| frase.inteira(trecho, lugares, letras.length, margem: margem) }
   end
 
   # O trecho, seguido, sem começar nem terminar no meio de um número: "50.000,00" não está em "150.000,00". -> onde ele começa.
@@ -182,7 +187,7 @@ class Carteira::Coberturas::Procura < Carteira::Coberturas::Pergunta
   end
 
   def de_quem(pagina)
-    antes, depois = @paginas.partition { |uma| uma.numero <= pagina.numero }
+    antes, depois = @todas.partition { |uma| uma.numero <= pagina.numero }
     (antes.reverse + depois).lazy.map { |uma| documentos_na(uma).uniq }.find(&:any?)
   end
 

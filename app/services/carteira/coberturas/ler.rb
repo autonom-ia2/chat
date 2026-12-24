@@ -48,11 +48,17 @@ class Carteira::Coberturas::Ler
     return unless Carteira::Coberturas.liberada?(@account) && falta_ler?
 
     @conferida_com = quem_e
-    guardar { coberturas } if !Carteira::Coberturas.lidas?(@apolice) || falta_ver_o_carro?
+    guardar_as_coberturas if !Carteira::Coberturas.lidas?(@apolice) || falta_ver_o_carro?
     guardar { pagamento } if o_mesmo? && Carteira::Coberturas.falta_o_pagamento?(@apolice)
   end
 
   private
+
+  # Continua sem se saber do carro: a folha da placa pode ser a que o OCR não leu. A nova tentativa só olha a placa, sem pagar de novo.
+  def guardar_as_coberturas
+    guardar { coberturas }
+    raise Carteira::Leitor::Campos::Falhou, 'ocr' if falta_ver_o_carro?
+  end
 
   def falta_ver_o_carro? = Carteira::Coberturas.falta_ver_o_carro?(@apolice)
 
@@ -206,7 +212,9 @@ class Carteira::Coberturas::Ler
     aviso = Carteira::Coberturas::Diferenca.do_resultado(@apolice, lido)
     return vazia(motivo).merge({ 'diferente' => aviso }.compact) unless Carteira::Coberturas::Diferenca.da_mesma_pessoa?(aviso)
 
-    mesmo_carro? ? do_mesmo_carro(aviso, lidas) : vazia(motivo).merge(de_outro_carro(aviso))
+    return do_mesmo_carro(aviso, lidas) if mesmo_carro?
+
+    vazia(motivo).merge(paginas.ocr_falhou? ? { 'diferente' => aviso } : de_outro_carro(aviso))
   end
 
   # O aviso já estava guardado: só falta a placa, que não custa. A folha que o OCR não leu pode ser a que a tem.
