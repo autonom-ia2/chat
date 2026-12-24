@@ -240,6 +240,15 @@ RSpec.describe Carteira::Coberturas, :aggregate_failures do
     expect([described_class.motivo_do_pdf(apolice), described_class.tambem_de_outra_pessoa?(apolice)]).to eq(['pdf_nao_lido', true])
   end
 
+  it 'o mesmo arquivo num seguro sem documento é de outra pessoa quando a ficha é outra; na mesma ficha, não' do
+    da_mesma_ficha = create(:carteira_apolice, account: account, contact: apolice.contact, dono_documento: nil)
+    [apolice, da_mesma_ficha].each { |seguro| guardar_pdf_na(seguro, conteudo: '%PDF-1') }
+    expect(described_class.tambem_de_outra_pessoa?(apolice)).to be(false)
+
+    guardar_pdf_na(create(:carteira_apolice, account: account, dono_documento: nil), conteudo: '%PDF-1')
+    expect(described_class.tambem_de_outra_pessoa?(apolice)).to be(true)
+  end
+
   describe 'a leitura' do
     # As duas perguntas são pagas e separadas (#4146). Aqui a do pagamento é um dublê; a conferência dela está em pagamento_spec.
     let(:do_pagamento) { { 'pagamento' => {}, 'numero' => 'EX-2026.001234', 'fim_vigencia' => '2027-11-12' } }
