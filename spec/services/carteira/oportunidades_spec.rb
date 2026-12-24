@@ -6,7 +6,7 @@ RSpec.describe Carteira::Oportunidades do
   let(:hoje) { Carteira::Selo.hoje(account) }
 
   # Uma pessoa com estes seguros: { tipo => campos }. Sem campos, o seguro termina daqui a 90 dias.
-  def cliente(nome, seguros, conta: account)
+  def cliente(nome, conta: account, **seguros)
     create(:contact, :with_email, account: conta, name: nome, contact_type: :customer).tap do |pessoa|
       seguros.each { |tipo, campos| criar_apolice(pessoa, tipo: tipo.to_s, fim_vigencia: hoje + 90, **campos) }
     end
@@ -25,7 +25,7 @@ RSpec.describe Carteira::Oportunidades do
     cliente('Auto e residencial', auto: {}, residencial: {})
     cliente('Só residencial', residencial: {})
     cliente('Tem os três', auto: {}, residencial: {}, vida: {})
-    cliente('Sem seguro', {})
+    cliente('Sem seguro')
 
     expect(numeros).to eq('auto_sem_residencial' => 1, 'residencial_sem_auto' => 1, 'auto_e_residencial_sem_vida' => 1)
     expect(do_grupo('auto_sem_residencial')).to eq(['Só auto'])
@@ -60,7 +60,7 @@ RSpec.describe Carteira::Oportunidades do
   end
 
   it 'não mistura as contas' do
-    cliente('De outra conta', { auto: {} }, conta: conta_com_carteira)
+    cliente('De outra conta', conta: conta_com_carteira, auto: {})
 
     expect(numeros).to eq({})
     expect(do_grupo('auto_sem_residencial')).to be_empty

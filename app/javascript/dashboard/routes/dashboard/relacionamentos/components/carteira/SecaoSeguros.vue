@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n';
 import ErroComTentarDeNovo from '../comum/ErroComTentarDeNovo.vue';
 import EsqueletoDeLista from '../comum/EsqueletoDeLista.vue';
 import CartaoDaSecao from '../ficha/CartaoDaSecao.vue';
+import { oQueFalta } from '../../carteira/oportunidades';
 import { ESTADOS_DOS_SEGUROS as ESTADOS } from '../../carteira/useSegurosDe';
 import LinhaDoSeguroNaFicha from './LinhaDoSeguroNaFicha.vue';
 import OQueAindaNaoTem from './OQueAindaNaoTem.vue';
@@ -13,7 +14,8 @@ import OQueAindaNaoTem from './OQueAindaNaoTem.vue';
 // é só uma frase; o erro fica dentro do cartão e o resto da ficha continua.
 // #2899 (E6.5) — o slot `rodape` fica no fim do cartão (a entrada "Guardar
 // seguro de outra corretora", quando quem usa a põe).
-// #4144 — depois dos seguros, o que ainda falta com a corretora.
+// #4144 — depois dos seguros, o que ainda falta com a corretora. Tem tudo, ou não
+// tem seguro nenhum na ficha: não aparece.
 const props = defineProps({
   seguros: { type: Array, required: true },
   estado: { type: String, default: ESTADOS.PRONTO },
@@ -35,6 +37,14 @@ const titulo = computed(() => {
     ? tf(`TITULO_COM_QUANTOS${dono}`, { count: quantos })
     : tf(`TITULO${dono}`);
 });
+const faltam = computed(() =>
+  props.estado === ESTADOS.PRONTO
+    ? oQueFalta(props.seguros, {
+        daEmpresa: props.daEmpresa,
+        agora: props.agora,
+      })
+    : []
+);
 </script>
 
 <template>
@@ -69,12 +79,7 @@ const titulo = computed(() => {
         @guardar="emit('guardar', $event)"
       />
     </ul>
-    <OQueAindaNaoTem
-      v-if="estado === ESTADOS.PRONTO"
-      :seguros="seguros"
-      :da-empresa="daEmpresa"
-      :agora="agora"
-    />
+    <OQueAindaNaoTem v-if="faltam.length" :tipos="faltam" />
     <div v-if="$slots.rodape" class="mt-3">
       <slot name="rodape" />
     </div>

@@ -18,6 +18,7 @@ import {
   grupoConhecido,
   grupoTemporario,
 } from '../../fonte/gruposDeSeguros';
+import { oportunidadesComGente } from '../../fonte/gruposDeOportunidade';
 import { pecaPedida } from '../../fonte/modoCarteira';
 import { renovacoesFonte } from '../../fonte/renovacoesFonte';
 import { usePermissoesDaFicha } from '../../ficha/usePermissoesDaFicha';
@@ -118,6 +119,9 @@ watch(
   }
 );
 
+const oportunidades = computed(() =>
+  oportunidadesComGente(lista.resumo.value?.oportunidades)
+);
 const DESTA_ABA = ['aba', 'apolice', 'grupo', 'grupos'];
 const verOportunidade = grupo => {
   const resto = Object.fromEntries(
@@ -224,7 +228,8 @@ onMounted(lista.iniciar);
               @escolher="ajustarRenovacoes"
             />
             <OportunidadesDaCarteira
-              :oportunidades="lista.resumo.value.oportunidades"
+              v-if="oportunidades.length"
+              :oportunidades="oportunidades"
               @ver="verOportunidade"
             />
             <div data-carteira="grupos" class="flex flex-col">

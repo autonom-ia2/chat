@@ -34,6 +34,11 @@ export const apoioSemCampanha = podeCards =>
 export const oportunidadeDe = id =>
   OPORTUNIDADES.find(item => item.id === id) ?? null;
 
+// O que vira cartão na aba Seguros: [{ id, pessoas }] do servidor, só com gente e
+// só as que esta tela conhece.
+export const oportunidadesComGente = (oportunidades = []) =>
+  oportunidades.filter(({ id, pessoas }) => oportunidadeDe(id) && pessoas > 0);
+
 // "1.214 clientes têm auto e não têm residencial com você." (`t` e o idioma do
 // painel vêm de quem mostra).
 export const fraseDaOportunidade = ({ t, idioma, oportunidade, pessoas }) =>

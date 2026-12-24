@@ -7,12 +7,12 @@ import { oportunidadeDe } from '../../fonte/gruposDeOportunidade';
 
 // #4144 — "Ofereça mais um seguro", na aba Seguros: um cartão por oportunidade,
 // com quantas pessoas são. Tocar abre a lista só com elas, de onde saem a
-// campanha e os cards. Só aparece oportunidade com gente; sem nenhuma, a peça
-// não existe. No celular os cartões rolam de lado, para a lista de seguros
-// continuar perto.
+// campanha e os cards. Quem usa só a põe quando há oportunidade com gente
+// (`oportunidadesComGente`). No celular os cartões rolam de lado, para a lista de
+// seguros continuar perto.
 const props = defineProps({
   // [{ id, pessoas }], na ordem do servidor (resumo da carteira).
-  oportunidades: { type: Array, default: () => [] },
+  oportunidades: { type: Array, required: true },
 });
 const emit = defineEmits(['ver']);
 
@@ -22,7 +22,6 @@ const idioma = useIdioma();
 const cartoes = computed(() =>
   props.oportunidades
     .map(({ id, pessoas }) => ({ ...oportunidadeDe(id), id, pessoas }))
-    .filter(({ cartao, pessoas }) => cartao && pessoas > 0)
     .map(({ id, cartao, falta, pessoas }) => ({
       id,
       icone: iconeDoTipo(falta),
@@ -35,7 +34,6 @@ const cartoes = computed(() =>
 
 <template>
   <section
-    v-if="cartoes.length"
     data-carteira="oportunidades"
     aria-labelledby="oportunidades-titulo"
     class="flex flex-col min-w-0 gap-3"
@@ -64,8 +62,9 @@ const cartoes = computed(() =>
             <span class="text-base whitespace-nowrap text-n-slate-11">
               <strong
                 class="text-2xl font-bold leading-none tabular-nums text-n-slate-12"
-                >{{ cartao.numero }}</strong
               >
+                {{ cartao.numero }}
+              </strong>
               {{ cartao.quem }}
             </span>
             <span

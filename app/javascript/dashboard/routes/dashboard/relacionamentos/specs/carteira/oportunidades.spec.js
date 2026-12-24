@@ -1,14 +1,15 @@
 import { mount } from '@vue/test-utils';
 import { withFullI18n } from 'test-i18n';
 import en from 'dashboard/i18n/locale/en/relacionamentosOportunidades.json';
-import OQueAindaNaoTem from '../../components/carteira/OQueAindaNaoTem.vue';
 import OportunidadesDaCarteira from '../../components/carteira/OportunidadesDaCarteira.vue';
+import SecaoSeguros from '../../components/carteira/SecaoSeguros.vue';
 import HeroiDaOportunidade from '../../components/lista/HeroiDaOportunidade.vue';
 import { aindaTem, oQueFalta } from '../../carteira/oportunidades';
 import { regrasDasOportunidades } from '../../demo/oportunidades';
 import {
   OPORTUNIDADES,
   oportunidadeDe,
+  oportunidadesComGente,
 } from '../../fonte/gruposDeOportunidade';
 import { daCarteira } from './apoio';
 
@@ -141,14 +142,16 @@ describe('os cartões da aba Seguros', () => {
     expect(w.emitted('ver')).toEqual([['empresarial_sem_vida']]);
   });
 
-  it('sem ninguém, ou com uma que a tela não conhece, não mostra nada', () => {
-    [
-      [],
-      [{ id: 'auto_sem_residencial', pessoas: 0 }],
-      [{ id: 'do_futuro', pessoas: 3 }],
-    ].forEach(oportunidades => {
-      expect(montar(oportunidades).find('section').exists()).toBe(false);
-    });
+  it('sem ninguém, ou com uma que a tela não conhece, não vira cartão', () => {
+    const comGente = { id: 'empresarial_sem_vida', pessoas: 1 };
+    expect(
+      oportunidadesComGente([
+        { id: 'auto_sem_residencial', pessoas: 0 },
+        { id: 'do_futuro', pessoas: 3 },
+        comGente,
+      ])
+    ).toEqual([comGente]);
+    expect(oportunidadesComGente()).toEqual([]);
   });
 });
 
@@ -230,7 +233,8 @@ describe('o herói da oportunidade', () => {
 });
 
 describe('a linha da ficha', () => {
-  const montar = props => mount(OQueAindaNaoTem, { props });
+  const montar = props => mount(SecaoSeguros, { props });
+  const linha = daCarteira('ainda-nao-tem');
 
   it('diz o que falta com a corretora', () => {
     const w = montar({ seguros: [seguro('auto')] });
@@ -242,7 +246,7 @@ describe('a linha da ficha', () => {
 
   it('tem tudo, ou não tem seguro nenhum: não aparece', () => {
     const tudo = ['auto', 'residencial', 'vida'].map(tipo => seguro(tipo));
-    expect(montar({ seguros: tudo }).find('div').exists()).toBe(false);
-    expect(montar({ seguros: [] }).find('div').exists()).toBe(false);
+    expect(montar({ seguros: tudo }).find(linha).exists()).toBe(false);
+    expect(montar({ seguros: [] }).find(linha).exists()).toBe(false);
   });
 });
