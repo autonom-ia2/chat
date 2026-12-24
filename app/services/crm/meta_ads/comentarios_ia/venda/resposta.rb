@@ -4,7 +4,7 @@
 # - O modelo conta, em campos à parte, o que a pessoa disse (`dados`): quer comprar, perguntou um preço que não está ali, disse não,
 #   deixou o WhatsApp. Com dois ou mais produtos, a fala vem em partes, uma por produto.
 # - Nada sai sem conferir (Trechos): todo número e endereço da fala vem do produto, da instrução, da base, do que uma ferramenta
-#   devolveu neste turno ou da data de hoje. Não bateu: o modelo escreve duas versões, com e sem valores, e sai a primeira que passar.
+#   devolveu neste turno ou do calendário. Não bateu: o modelo escreve duas versões, com e sem valores, e sai a primeira que passar.
 #
 # Nenhuma passou: a fala fica vazia, que é a falha de turno de sempre (`vazio`), e o log ganha SEM_RESPOSTA, só com ids. É a conta de
 # quantas pessoas ficaram sem resposta por causa da conferência; na prova, é cena reprovada.
@@ -184,8 +184,7 @@ class Crm::MetaAds::ComentariosIa::Venda::Resposta < Autonomia::Agents::Answerer
     fuso = FONTES.fuso(@agent.account)
     lidos = @das_ferramentas.flat_map { |saida| FONTES.da_ferramenta(saida, fuso: fuso) } +
             @do_historico.flat_map { |saida| FONTES.datas(saida) } + FONTES.do_calendario(@agent.account)
-    agora = Autonomia::Agents::PromptParts::Agora.texto(@agent.account)
-    { fontes: [@prompt.instructions, *base, *@venda.fontes, agora], lidos: lidos, conversa: @venda.parou? ? [] : conversa }
+    { fontes: [@prompt.instructions, *base, *@venda.fontes], lidos: lidos, conversa: @venda.parou? ? [] : conversa }
   end
 
   # O resto do contexto do turno (horário da equipe, ligações, memória) também entra aqui: vale para hora e quantidade, nunca para preço.

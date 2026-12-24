@@ -10,7 +10,8 @@ import { semPontoSolto } from '../../../carteira/semPontoSolto';
 // conversa: uma frase, o seguro de que ela fala (quando há um) e o botão que
 // resolve. Resolvido, a faixa diz que o agente vai responder, com "Desfazer".
 // Passadas as 24 horas do WhatsApp, ela não promete isso: o botão é o do modelo
-// de mensagem, que chama o cliente de volta, ou o de criar o primeiro.
+// de mensagem, que chama o cliente de volta, ou o de criar o primeiro. Nos
+// outros canais não há modelo: o agente continua quando o cliente escrever.
 // Quando quem responde é a pessoa, a faixa repete a pergunta do cliente.
 const props = defineProps({
   // 'QUEM' | 'CONFERIR' | 'SEM_SEGURO' | 'SEM_PDF' | 'PDF_DIFERENTE' |
@@ -37,6 +38,12 @@ const props = defineProps({
   naoLeu: { type: Boolean, default: false },
   // Tocou em "Não é": dá para voltar atrás.
   podeDesfazer: { type: Boolean, default: false },
+  // Passou o prazo do canal: a resposta espera o cliente escrever.
+  foraDoPrazo: { type: Boolean, default: false },
+  // O WhatsApp oficial chama o cliente com um modelo. Os outros canais, não.
+  porModelo: { type: Boolean, default: true },
+  // No Instagram e no Messenger a pessoa pode ter mais dias que o agente.
+  podeResponder: { type: Boolean, default: true },
   // Só um modelo de mensagem chama o cliente agora, e ninguém mandou ainda.
   faltaChamar: { type: Boolean, default: false },
   // O modelo que a caixa tem para mandar: 'pronto' | 'em_analise' | 'nenhum'
@@ -68,6 +75,8 @@ const pedindo = computed(() => props.estado === 'pedindo');
 const esperando = computed(() => props.estado === 'esperando');
 // Resolvido, e ainda falta chamar o cliente: não acabou.
 const chamando = computed(() => esperando.value && props.faltaChamar);
+// Sem modelo, ninguém chama o cliente antes de ele escrever.
+const soQuandoEscrever = computed(() => props.foraDoPrazo && !props.porModelo);
 const DO_MODELO = {
   pronto: { frase: 'CHAME', depois: 'CHAME_COMO' },
   em_analise: { frase: 'MODELO_EM_ANALISE', depois: 'QUANDO_APROVAR' },
@@ -88,8 +97,11 @@ const textos = computed(() =>
 );
 const frase = computed(() => {
   if (pedindo.value) return ts(`${textos.value}.FRASE`);
-  if (props.estado === 'lendo' && props.faltaChamar) return ts('LENDO_O_PDF');
+  if (props.estado === 'lendo' && props.foraDoPrazo) return ts('LENDO_O_PDF');
   if (chamando.value) return ts(DO_MODELO[props.modelo].frase);
+  if (esperando.value && !props.porModelo) return ts('PARTE_FEITA');
+  if (props.estado === 'falhou' && soQuandoEscrever.value)
+    return ts('FALHOU_FORA_DO_PRAZO');
   // Confirmado o PDF que ele pediu, é o arquivo que sai.
   return props.estado === 'pronto' && props.motivo === 'PDF_NAO_CONFIRMADO'
     ? ts('PRONTO_PARA_MANDAR')
@@ -98,8 +110,13 @@ const frase = computed(() => {
 // O que o agente já disse, ou o que acontece depois das 24 horas, dito antes do
 // toque e depois dele.
 const depois = computed(() => {
+  if (props.estado === 'falta')
+    return soQuandoEscrever.value && !props.podeResponder
+      ? ts('FALTA_QUANDO_ESCREVER')
+      : ts('FALTA_PORQUE');
+  if (props.estado !== 'lendo' && soQuandoEscrever.value)
+    return ts('QUANDO_ESCREVER');
   if (pedindo.value) return props.faltaChamar ? ts('DEPOIS') : '';
-  if (props.estado === 'falta') return ts('FALTA_PORQUE');
   if (!esperando.value) return '';
   if (!chamando.value) return ts('CHAMADO');
   return ts(DO_MODELO[props.modelo].depois);

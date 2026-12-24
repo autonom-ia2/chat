@@ -58,7 +58,9 @@ module Crm::FollowUps::ServiceReminderContext
   def composer_context
     return service_context if service_reminder?
 
-    { 'requested_at_text' => base_metadata['requested_at_text'], 'requested_at' => @follow_up.due_at&.iso8601 }
+    # Com a troca de número da ficha (#4161), o pedido vale pela mensagem que a IA lê, não pelo texto guardado.
+    pedido = base_metadata['requested_at_text'] unless Carteira::CorteDoHistorico.ultimo(@follow_up.conversation)
+    { 'requested_at_text' => pedido, 'requested_at' => @follow_up.due_at&.iso8601 }
   end
 
   def service_context

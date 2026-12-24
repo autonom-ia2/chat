@@ -15,8 +15,20 @@ RSpec.describe 'Avisos da venda', type: :request do
     get url, headers: user.create_new_auth_token, as: :json
 
     expect(response.parsed_body)
-      .to eq('wants' => true, 'price' => true, 'direct_stopped' => true, 'phone' => nil, 'no_phone' => false, 'whatsapp' => false)
+      .to eq('wants' => true, 'price' => true, 'direct_stopped' => true, 'phone' => nil, 'no_phone' => false, 'whatsapp' => false,
+             'device' => false)
     expect(meus).to be_nil
+  end
+
+  it 'diz quando um navegador da pessoa já recebe aviso' do
+    allow(VapidService).to receive(:public_key).and_return('chave')
+    user.notification_subscriptions.create!(
+      subscription_type: 'browser_push', identifier: 'este-navegador',
+      subscription_attributes: { endpoint: 'https://fcm.googleapis.com/fcm/send/1', p256dh: 'p', auth: 'a' }
+    )
+
+    get url, headers: user.create_new_auth_token, as: :json
+    expect(response.parsed_body).to include('device' => true)
   end
 
   it 'com a chave da conta desligada, ou sem login, não existe', :aggregate_failures do

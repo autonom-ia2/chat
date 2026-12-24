@@ -38,6 +38,7 @@ class ConversationApi extends ApiClient {
       esperandoMin,
       noFunil,
       desdeDias,
+      quisComprar,
       ultimaMensagemDe,
       ultimaMensagemAte,
       fuso,
@@ -66,6 +67,8 @@ class ConversationApi extends ApiClient {
         no_funil: noFunil ? 1 : undefined,
         // #2209: "Ver conversas" de Seus posts (as que começaram no período do cartão).
         desde_dias: desdeDias || undefined,
+        // #4010: quem quis comprar o que um post ou anúncio vende.
+        quis_comprar: quisComprar || undefined,
         ...periodoDaUltimaMensagem({
           ultimaMensagemDe,
           ultimaMensagemAte,
@@ -162,6 +165,7 @@ class ConversationApi extends ApiClient {
     esperandoMin,
     noFunil,
     desdeDias,
+    quisComprar,
     ultimaMensagemDe,
     ultimaMensagemAte,
     fuso,
@@ -181,6 +185,8 @@ class ConversationApi extends ApiClient {
         no_funil: noFunil ? 1 : undefined,
         // #2209: "Ver conversas" de Seus posts (as que começaram no período do cartão).
         desde_dias: desdeDias || undefined,
+        // #4010: quem quis comprar o que um post ou anúncio vende.
+        quis_comprar: quisComprar || undefined,
         ...periodoDaUltimaMensagem({
           ultimaMensagemDe,
           ultimaMensagemAte,

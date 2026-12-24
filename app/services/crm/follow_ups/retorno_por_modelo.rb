@@ -5,6 +5,8 @@
 # `service_reminder?`, `callback_template_candidates`, `hybrid_free_form_retry?` e `switch_to_hybrid_free_form`, e ter @send_mode e
 # @candidates definidos antes de usar `composicao_gravada`.
 module Crm::FollowUps::RetornoPorModelo
+  MUDOU_DE_NUMERO = 'mudou_de_numero'.freeze
+
   # Contato excluído do follow-up de IA: o retorno combinado vira lembrete humano, a IA não envia. O pré-voo também pergunta,
   # para não criar modelo para quem não vai receber.
   def precondition_fallback_reason
@@ -13,10 +15,7 @@ module Crm::FollowUps::RetornoPorModelo
     # Grupo do WhatsApp (#3337): inclusive o retorno agendado antes desta regra. Nada é composto, e a equipe é avisada.
     return Crm::FollowUps::MessageSender::GROUP_REASON if Crm::WhatsappGroupDetector.group_conversation?(@follow_up.conversation)
 
-    contact = @follow_up.conversation.contact
-    return Crm::FollowUps::MessageSender::OPTED_OUT_REASON if contact.opted_out?
-
-    'contact_disabled' if Crm::Ai::Config.contact_followup_disabled?(contact, conversation: @follow_up.conversation)
+    impedimento_do_contato(@follow_up.conversation.contact)
   end
 
   # Pré-voo: a mesma composição por modelo aprovado que o envio faria, uma chamada paga. Devolve a composição e a assinatura da lista
@@ -32,11 +31,24 @@ module Crm::FollowUps::RetornoPorModelo
   # A IA disse que há o que enviar e nenhum modelo aprovado serve: é aqui que o modelo do tipo (retorno) entra.
   def precisa_do_modelo_do_tipo?(composition)
     return false unless @send_mode == :choose_template && !service_reminder? && composition.present? && !closure?(composition)
+    # O modelo do tipo leva o título do card.
+    return false if card_de_antes?
 
     composition['decline_reason'].to_s == 'no_fitting_template' || escolha_sem_modelo?(composition)
   end
 
   private
+
+  def impedimento_do_contato(contact)
+    return Crm::FollowUps::MessageSender::OPTED_OUT_REASON if contact.opted_out?
+
+    return 'contact_disabled' if Crm::Ai::Config.contact_followup_disabled?(contact, conversation: @follow_up.conversation)
+
+    # O lembrete é feito só de dados do card: de antes da troca de número da ficha (#4161), quem fala é a equipe.
+    MUDOU_DE_NUMERO if service_reminder? && card_de_antes?
+  end
+
+  def card_de_antes? = Carteira::CorteDoHistorico.de_antes?(@card, @follow_up.conversation)
 
   # Fora das 24h o template vem primeiro; sem candidato nenhum e com o Híbrido pronto, vai ao texto livre.
   def definir_modo_e_candidatos
@@ -58,14 +70,20 @@ module Crm::FollowUps::RetornoPorModelo
     marca = Crm::FollowUps::Preflight.marca_vigente(@follow_up)
     return unless marca && @send_mode == :choose_template && composicao_ainda_vale?(marca)
 
-    @context ||= Crm::Ai::ContextBuilder.new(card: @card).perform
+    contexto
     marca['composicao']
   end
 
   def composicao_ainda_vale?(marca)
     feita_em = parse_time(marca['at'])
     marca['composicao'].is_a?(Hash) && feita_em.present? && base_metadata['callback_retries'].to_i.zero? &&
-      @now - feita_em <= Crm::FollowUps::Preflight::VALIDADE && marca['candidatos'] == assinatura_dos_candidatos
+      @now - feita_em <= Crm::FollowUps::Preflight::VALIDADE && marca['candidatos'] == assinatura_dos_candidatos && !trocou_de_numero?(feita_em)
+  end
+
+  # A ficha passou para outro número depois da composição (#4161): compõe de novo, com o que veio depois da troca.
+  def trocou_de_numero?(feita_em)
+    corte = Carteira::CorteDoHistorico.ultimo(@follow_up.conversation)
+    corte.present? && corte > feita_em
   end
 
   def assinatura_dos_candidatos

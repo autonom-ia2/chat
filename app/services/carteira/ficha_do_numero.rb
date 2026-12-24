@@ -10,9 +10,11 @@ class Carteira::FichaDoNumero
   OUTRO_A_CONFERIR = 'há outro seguro que a equipe precisa conferir. Não diga que ele está sem seguro nem que não renovou: se a ' \
                      'pergunta depende disso, diga que a equipe já vai responder e passe para ela.'.freeze
 
-  def initialize(account, contact_inbox)
+  # numero: Carteira::NumeroDaConversa.
+  def initialize(account, contact_inbox, numero)
     @account = account
     @contact_inbox = contact_inbox
+    @numero = numero
     @na_ficha = Carteira::Apolice.where(account_id: account.id, contact_id: contact_inbox.contact_id)
   end
 
@@ -62,9 +64,5 @@ class Carteira::FichaDoNumero
     pessoa.inboxes.includes(:channel).any? { |inbox| Carteira::TelefoneDeclarado.canal?(inbox) } || Carteira::TelefoneDeclarado.vale?(pessoa)
   end
 
-  # Com e sem o nono dígito, como o WhatsApp manda o número brasileiro.
-  def telefone_da_ficha?
-    telefone = @contact_inbox.contact&.phone_number
-    telefone.present? && Crm::BookingV2::PhoneLookup.candidates("+#{@contact_inbox.source_id}").include?(telefone)
-  end
+  def telefone_da_ficha? = @numero.e_o?(@contact_inbox.contact&.phone_number)
 end

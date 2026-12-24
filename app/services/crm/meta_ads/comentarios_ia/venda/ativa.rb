@@ -53,6 +53,14 @@ module Crm::MetaAds::ComentariosIa::Venda::Ativa
     Crm::MetaAdsCommentCare.vendendo.where(account_id: inbox.account_id, inbox_id: inbox.id)
   end
 
+  # Um post vende nesta caixa, e ninguém nosso responde o Direct.
+  def direct_parado?(inbox)
+    return false unless inbox.instagram_direct? && ligada?(inbox.account) && vendendo(inbox).exists?
+
+    agente = Autonomia::Agents::QuemResponde.porta_da_caixa(inbox)&.agent
+    agente.nil? || Crm::MetaAds::ComentariosIa::Porta.motivo_do(agente).present?
+  end
+
   # A atendente que a venda criou, quando não há mais nada para ela dizer: nenhum post vende nesta caixa, e ela segue com a
   # instrução de nascença e sem material. Nunca é verdade para um agente que já era da conta. A chave desligada conta como
   # "nenhum post vende": desligar a chave não pode deixar ninguém falando sozinho.
@@ -91,7 +99,6 @@ module Crm::MetaAds::ComentariosIa::Venda::Ativa
     origem = conversation.additional_attributes.to_h['meta_ads_comment']
     origem.is_a?(Hash) && origem['private_reply'] != true
   end
-  private_class_method :da_equipe?
 
   def care_do_privado(conversation)
     origem = conversation.additional_attributes.to_h['meta_ads_comment']

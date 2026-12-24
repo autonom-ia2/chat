@@ -59,6 +59,15 @@ RSpec.describe Autonomia::Agents::Operate::Responder do
     end
   end
 
+  it 'no Direct parado, a IA sabe que o link abre a escolha de quem responde, e não uma conversa (E3 e N4)', :aggregate_failures do
+    avisar('direct_stopped')
+    a_ia_responde(marcou: 'aviso_1')
+    turno
+
+    expect(pedidos.sole.to_s).to include('a tela de escolher quem responde o Direct, e não uma conversa')
+    expect(pedidos.sole.to_s).not_to include(Autonomia::Agents::AvisosDaEquipe::ABRE_A_CONVERSA)
+  end
+
   it 'com dois avisos e o segundo marcado, o link é o do segundo', :aggregate_failures do
     avisar('wants', cliente: clientes.first, atras: 40.minutes)
     avisar('price', cliente: clientes.last, atras: 5.minutes)
@@ -187,7 +196,6 @@ RSpec.describe Autonomia::Agents::Operate::Responder do
     before do
       com_a_carteira!(account).enable_features!(seguros::FLAG)
       ligar_o_seguro_no!(agent)
-      allow(seguros).to receive(:na_conversa?).and_return(true)
       allow_any_instance_of(seguros).to receive(:call).and_return({ 'vidros' => 'contratada' }) # rubocop:disable RSpec/AnyInstance
     end
 
@@ -276,6 +284,7 @@ RSpec.describe Autonomia::Agents::Operate::Responder do
     expect(pedidos.sole[:schema]).to equal(Autonomia::Agents::PromptBuilder::ANSWER_SCHEMA_COM_INTERACAO)
     expect(pedidos.sole.to_s).not_to include(Autonomia::Agents::AvisosDaEquipe::CAMPO)
     expect(pedidos.sole.to_s).not_to include(Autonomia::Agents::AvisosDaEquipe::DA_EQUIPE)
+    expect(pedidos.sole.to_s).not_to include('o_link_abre')
   end
 
   context 'with the humanized delivery' do

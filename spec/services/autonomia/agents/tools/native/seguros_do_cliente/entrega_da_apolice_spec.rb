@@ -87,6 +87,38 @@ RSpec.describe Autonomia::Agents::Tools::Native::SegurosDoCliente::EntregaDaApol
     expect(enviados).to be_empty
   end
 
+  # #4147: por QR Code vale para onde a resposta vai, e o endereço fica na ficha.
+  context 'with WhatsApp by QR Code' do
+    let(:caixa) { create(:channel_api, account: account, additional_attributes: { 'provider' => 'waha', 'session' => 'corretora' }).inbox }
+    let(:contato) do
+      create(:contact, account: account, phone_number: '+5511900000031', custom_attributes: { 'waha_whatsapp_chat_id' => '5511900000031@c.us' })
+    end
+    let(:conversa) do
+      create(:conversation, account: account, inbox: caixa, contact: contato, assignee: nil,
+                            contact_inbox: create(:contact_inbox, contact: contato, inbox: caixa))
+    end
+
+    it 'o PDF sai para o dono do número' do
+      postar(described_class.cartao(apolice), 'turno-1')
+      expect(enviados.sole.attachments.sole.file.blob).to eq(apolice.pdf.blob)
+    end
+
+    it 'não sai quando a ficha passou para outro WhatsApp, quando ela tem dois nesta caixa, nem no grupo' do
+      cartao = described_class.cartao(apolice)
+      contato.update!(custom_attributes: { 'waha_whatsapp_chat_id' => '5511900000099@c.us' })
+      expect(motivo(cartao)).to eq('nao_e_dele')
+
+      contato.update!(custom_attributes: { 'waha_whatsapp_chat_id' => '5511900000031@c.us' })
+      expect(motivo(cartao)).to be_nil
+      create(:contact_inbox, contact: contato, inbox: caixa)
+      expect(motivo(cartao)).to eq('nao_e_dele')
+
+      ContactInbox.where(contact: contato).where.not(id: conversa.contact_inbox_id).delete_all
+      contato.update!(custom_attributes: { 'waha_whatsapp_chat_id' => '120363000000000001@g.us' })
+      expect(motivo(cartao)).to eq('nao_e_dele')
+    end
+  end
+
   it 'num canal em que não se sabe de quem é o número, o PDF não sai' do
     conversa.update!(inbox: create(:inbox, account: account))
 

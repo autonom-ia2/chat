@@ -115,7 +115,7 @@ RSpec.describe Autonomia::Agents::Operate::CoberturaLidaJob, :aggregate_failures
     end
 
     describe 'a consulta antes da fala' do
-      before { allow(Autonomia::Agents::Tools::Native::SegurosDoCliente).to receive(:na_conversa?).and_return(true) }
+      before { allow(Carteira::NumeroDaConversa).to receive(:whatsapp?).and_return(true) }
 
       def oferecidas = pedidos.sole[:tools].pluck(:name)
 
@@ -128,7 +128,7 @@ RSpec.describe Autonomia::Agents::Operate::CoberturaLidaJob, :aggregate_failures
 
       it 'o PDF que já vai junto não obriga a consulta' do
         dele = instance_double(Carteira::ClienteDoNumero, seguros: Carteira::Apolice.where(id: apolice.id))
-        allow(Carteira::ClienteDoNumero).to receive(:new).and_return(dele)
+        allow(Carteira::ClienteDoNumero).to receive(:da_conversa).and_return(dele)
         allow(Autonomia::Agents::Operate::CartoesAntesDaFala).to receive(:pausar)
         apolice.update!(coberturas: apolice.coberturas.merge('pagamento' => {}, 'so_dele' => true))
         rodar(assunto: 'pdf')
@@ -259,8 +259,8 @@ RSpec.describe Autonomia::Agents::Operate::CoberturaLidaJob, :aggregate_failures
 
     def reconhecido!
       dele = instance_double(Carteira::ClienteDoNumero, seguros: Carteira::Apolice.where(id: apolice.id))
-      allow(Carteira::ClienteDoNumero).to receive(:new).and_return(dele)
-      allow(Autonomia::Agents::Tools::Native::SegurosDoCliente).to receive(:na_conversa?).and_return(true)
+      allow(Carteira::ClienteDoNumero).to receive(:da_conversa).and_return(dele)
+      allow(Carteira::NumeroDaConversa).to receive(:whatsapp?).and_return(true)
     end
 
     it 'a parcela espera a leitura do pagamento, e não só a das coberturas' do
@@ -357,6 +357,68 @@ RSpec.describe Autonomia::Agents::Operate::CoberturaLidaJob, :aggregate_failures
 
       esperadas = %w[parcela pdf].map { |assunto| I18n.t("carteira.agente.#{assunto}_sem_resposta", locale: account.locale) }
       expect(notas_da_equipe).to match_array(esperadas)
+    end
+  end
+
+  # #4147
+  describe 'a ficha que passou para outro WhatsApp enquanto a apólice era lida' do
+    let(:inbox) { create(:channel_api, account: account, additional_attributes: { 'provider' => 'waha', 'session' => 'corretora' }).inbox }
+
+    def trocou!(quando)
+      conversa.contact.update!(additional_attributes: { Carteira::NumeroDaConversa::TROCOU_EM => quando.to_f })
+    end
+
+    it 'quem passou a ler a conversa não recebe a resposta de quem perguntou' do
+      lida!
+      trocou!(1.second.from_now)
+      expect { rodar }.not_to have_enqueued_job(described_class)
+
+      expect(notas).to be_empty
+      expect(conversa.messages.reload.outgoing).to be_empty
+    end
+
+    it 'a pergunta feita depois da troca tem resposta, mesmo com a leitura pedida antes' do
+      lida!
+      trocou!(30.seconds.ago)
+      rodar
+
+      expect(falas.size).to eq(1)
+    end
+
+    it 'vale a hora da pergunta, e não a do pedido de leitura' do
+      lida!
+      pergunta.update!(created_at: 3.minutes.ago)
+      trocou!(2.minutes.ago)
+      rodar
+
+      expect(falas).to be_empty
+    end
+
+    # O turno da passagem guarda a última mensagem que leu, e ela costuma ser do atendente.
+    it 'na passagem, vale a hora da última mensagem lida, mesmo a da equipe' do
+      lida!
+      trocou!(30.seconds.ago)
+      da_equipe = lambda do |quando|
+        create(:message, account: account, conversation: conversa, inbox: inbox, message_type: :outgoing, sender: create(:user, account: account),
+                         created_at: quando).id
+      end
+      rodar({}, mensagem: da_equipe.call(40.seconds.ago), pedida_em: 20.seconds.ago.to_i)
+      expect(falas).to be_empty
+
+      rodar({}, mensagem: da_equipe.call(10.seconds.ago))
+      expect(falas.size).to eq(1)
+    end
+
+    it 'quem perguntou na ligação tem resposta, sem a mensagem escrita antes da troca' do
+      lida!
+      pergunta.update!(created_at: 3.minutes.ago)
+      Carteira::Confirmacao.create!(account: account, contact_inbox: conversa.contact_inbox, consultada_em: 1.hour.ago)
+      trocou!(2.minutes.ago)
+      rodar({}, falou_em: 1.minute.ago.to_f)
+
+      expect(falas.size).to eq(1)
+      sem_a_escrita = hash_including(query: Autonomia::Agents::Operate::VoltaDoSeguro::NO_LUGAR_DA_FALA)
+      expect(Autonomia::Agents::Answerer).to have_received(:new).with(sem_a_escrita)
     end
   end
 

@@ -44,6 +44,7 @@ class Carteira::ComAEquipe::Evento
   def motivo_para_calar(conversa)
     return 'resolvida' if conversa.resolved?
     return 'ja_publicado' if respondeu?(conversa)
+    return 'outro_numero' if Carteira::ComAEquipe.outro_numero?(conversa, @registro)
 
     'pessoa_respondeu' if Carteira::ComAEquipe.pessoa_respondeu?(conversa, @registro)
   end

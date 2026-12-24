@@ -18,6 +18,7 @@ import {
   nomeEEndereco,
   tipoDoCanal,
 } from '../canais/estadoDoCanal';
+import { useVoltaDeQuemVeioDoAgente } from 'dashboard/routes/dashboard/autonomia/agentes/composables/useVoltaAoAgente';
 
 const props = defineProps({
   caixa: { type: Object, required: true },
@@ -35,6 +36,8 @@ const props = defineProps({
   ajuda: { type: Boolean, default: false },
   // #3776: a faixa de uma linha das partes, no lugar do topo grande da Visão geral.
   enxuto: { type: Boolean, default: false },
+  // #4147: a conexão, logo abaixo, está falando com a pessoa (o QR Code, ou o "Pronto" com os botões).
+  conexaoResponde: { type: Boolean, default: false },
 });
 
 const emit = defineEmits(['resolver', 'aviso']);
@@ -58,16 +61,25 @@ const comProblema = computed(() => {
   return !SO_PELO_AVISO.includes(props.estado) || Boolean(props.aviso);
 });
 
-// O cartão recebe tudo o que o topo recebe, menos o modo da faixa.
+// O cartão recebe tudo o que o topo recebe, menos o que é só do topo.
 const doCartao = computed(() => {
-  const { enxuto, ...resto } = props;
+  const { enxuto, conexaoResponde, ...resto } = props;
   return resto;
 });
 
-const listaDeCanais = computed(() => ({
-  name: 'settings_inbox_list',
-  params: { accountId: route.params.accountId },
-}));
+// #4147: quem veio do agente para o canal voltar a funcionar volta a ele por aqui; resolvido, é o botão principal.
+const voltaAoAgente = useVoltaDeQuemVeioDoAgente();
+// Os mesmos dois botões estão no "Pronto" da conexão: aqui não se repetem.
+const semAcao = computed(
+  () => Boolean(voltaAoAgente) && props.conexaoResponde && !comProblema.value
+);
+const listaDeCanais = computed(
+  () =>
+    voltaAoAgente?.rota ?? {
+      name: 'settings_inbox_list',
+      params: { accountId: route.params.accountId },
+    }
+);
 const conversas = computed(() => ({
   name: 'inbox_dashboard',
   params: { accountId: route.params.accountId, inbox_id: props.caixa.id },
@@ -90,8 +102,12 @@ const conversas = computed(() => ({
         <router-link
           :to="listaDeCanais"
           data-voltar
-          :aria-label="$t('CANAIS_DE_ATENDIMENTO.CANAL.VOLTAR')"
-          :title="$t('CANAIS_DE_ATENDIMENTO.CANAL.VOLTAR')"
+          :aria-label="
+            voltaAoAgente?.rotulo ?? $t('CANAIS_DE_ATENDIMENTO.CANAL.VOLTAR')
+          "
+          :title="
+            voltaAoAgente?.rotulo ?? $t('CANAIS_DE_ATENDIMENTO.CANAL.VOLTAR')
+          "
           class="grid shrink-0 transition rounded-xl size-11 place-items-center text-white/80 hover:text-white hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white lg:hidden"
         >
           <span
@@ -164,7 +180,7 @@ const conversas = computed(() => ({
           class="i-lucide-arrow-left size-4 rtl:rotate-180"
           aria-hidden="true"
         />
-        {{ $t('CANAIS_DE_ATENDIMENTO.TITULO') }}
+        {{ voltaAoAgente?.rotulo ?? $t('CANAIS_DE_ATENDIMENTO.TITULO') }}
       </router-link>
 
       <CanaisHeroi
@@ -199,7 +215,15 @@ const conversas = computed(() => ({
             </span>
           </p>
         </template>
-        <template #acao>
+        <template v-if="!semAcao" #acao>
+          <router-link
+            v-if="voltaAoAgente && !comProblema"
+            :to="voltaAoAgente.rota"
+            data-voltar-ao-agente
+            class="inline-flex items-center justify-center gap-2 px-4 text-sm font-semibold transition bg-white min-h-11 rounded-xl text-n-heroi w-full sm:w-auto hover:bg-white/90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+          >
+            {{ voltaAoAgente.rotulo }}
+          </router-link>
           <!-- #3683: com problema, no celular, "Ver as conversas" vira o atalho "Conversas" no canto do topo: o passo que
                resolve é a única ação grande. -->
           <router-link
@@ -211,11 +235,12 @@ const conversas = computed(() => ({
                 : undefined
             "
             class="inline-flex items-center justify-center gap-2 text-sm font-semibold text-white transition min-h-11 rounded-xl bg-white/10 ring-1 ring-inset ring-white/25 hover:bg-white/15 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
-            :class="
+            :class="[
               comProblema
                 ? 'absolute top-0.5 end-0 px-3 sm:static sm:px-4'
-                : 'px-4'
-            "
+                : 'px-4',
+              { 'w-full sm:w-auto': voltaAoAgente && !comProblema },
+            ]"
           >
             <span class="i-lucide-message-square size-4" aria-hidden="true" />
             <!-- #3850: no celular, o canto diz "Conversas" escrito: o ícone sozinho não dizia para onde leva. -->

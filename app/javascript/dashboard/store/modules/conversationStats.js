@@ -35,6 +35,7 @@ const getViewKey = ({
   esperandoMin,
   noFunil,
   desdeDias,
+  quisComprar,
   ultimaMensagemDe,
   ultimaMensagemAte,
   fuso,
@@ -53,6 +54,7 @@ const getViewKey = ({
       esperandoMin,
       noFunil,
       desdeDias,
+      quisComprar,
       // #3901: o período da última mensagem (e o fuso dos dias) também muda as contagens.
       ultimaMensagemDe,
       ultimaMensagemAte,

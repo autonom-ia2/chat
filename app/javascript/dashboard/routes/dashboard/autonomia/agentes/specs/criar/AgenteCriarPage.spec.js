@@ -603,9 +603,8 @@ describe('AgenteCriarPage', () => {
     const SEGURO = {
       ligado: false,
       tem_seguros: false,
-      oficiais: [{ id: 10, nome: 'WhatsApp da Loja' }],
-      do_celular: false,
-      atende_no: null,
+      canais: [{ id: 10, nome: 'WhatsApp da Loja' }],
+      atende_em: [],
     };
     // O servidor devolve o agente com o estado novo depois do PATCH.
     const servidorGrava = () => {
@@ -695,7 +694,7 @@ describe('AgenteCriarPage', () => {
             ...SEGURO,
             ligado: true,
             tem_seguros: true,
-            atende_no: SEGURO.oficiais[0],
+            atende_em: SEGURO.canais,
           },
         },
       });

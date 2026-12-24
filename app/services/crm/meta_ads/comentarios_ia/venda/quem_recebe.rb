@@ -5,6 +5,10 @@
 # no ar (Crm::AvisoNoWhatsapp::Numeros). A inscrição do aplicativo (FCM) não conta, porque ninguém confirma que ela entrega. É o que deixa
 # a atendente dizer "já chamei".
 class Crm::MetaAds::ComentariosIa::Venda::QuemRecebe
+  def self.aparelho?(user)
+    VapidService.public_key.present? && user.notification_subscriptions.browser_push.any?(&:supported_browser_push_endpoint?)
+  end
+
   # conversation: nil no Direct que parou e no Testar.
   def initialize(account:, conversation: nil)
     @account = account
@@ -19,7 +23,7 @@ class Crm::MetaAds::ComentariosIa::Venda::QuemRecebe
 
   def alcanca?(caso)
     quem = pessoas(caso)
-    (VapidService.public_key.present? && quem.any? { |user| aparelho?(user) }) || whatsapp?(quem)
+    quem.any? { |user| self.class.aparelho?(user) } || whatsapp?(quem)
   end
 
   # O primeiro nome, quando o aviso é de uma pessoa só.
@@ -52,9 +56,5 @@ class Crm::MetaAds::ComentariosIa::Venda::QuemRecebe
 
     numeros = Crm::AvisoNoWhatsapp::Numeros.new(@account)
     telefones.any? { |telefone| numeros.alcanca?(telefone) }
-  end
-
-  def aparelho?(user)
-    user.notification_subscriptions.browser_push.any?(&:supported_browser_push_endpoint?)
   end
 end

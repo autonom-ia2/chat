@@ -2,6 +2,7 @@
 // `?da_ia=1` = recebidas da IA; `?esperando_min=30` = esperando alguém há mais de 30 min. O servidor confere de novo
 // (Crm::ConversationFinderComFiltrosDoLink); aqui, valor que a caixa não oferece é ignorado.
 // `?desde_dias=30` (Seus posts #2209): só as conversas que começaram no período do cartão (7, 30 ou 90 dias).
+// `?quis_comprar=55` (vender na conversa, #4010): só as de quem quis comprar o que aquele post ou anúncio vende.
 // O filtro é o que está no endereço, e só nele: abrir uma conversa da lista filtrada leva o link junto (a lista ao lado
 // segue filtrada); qualquer outro caminho (o menu, o card do CRM, Contatos) chega sem o link e mostra a lista inteira.
 import { computed, onBeforeUnmount, watch } from 'vue';
@@ -36,7 +37,13 @@ const CONVERSAS = [
   'conversation_through_participating',
 ];
 // `no_funil=1` (#1999): só as de cliente num funil que a pessoa vê no Números. Vem junto de um dos outros dois.
-const PARAMETROS = ['da_ia', 'esperando_min', 'no_funil', 'desde_dias'];
+const PARAMETROS = [
+  'da_ia',
+  'esperando_min',
+  'no_funil',
+  'desde_dias',
+  'quis_comprar',
+];
 
 const minutosValidos = valor => {
   const texto = String(valor ?? '');
@@ -50,16 +57,27 @@ const minutosValidos = valor => {
 const diasValidos = valor =>
   DESDE_DIAS.find(dias => String(dias) === String(valor ?? '')) ?? null;
 
+const cuidadoValido = valor => {
+  const texto = String(valor ?? '');
+  return SO_DIGITOS(texto) && Number(texto) > 0 ? texto : null;
+};
+
 export const filtrosDoEndereco = destino => ({
   daIa: destino?.query?.da_ia === '1',
   esperandoMin: minutosValidos(destino?.query?.esperando_min),
   noFunil: destino?.query?.no_funil === '1',
   desdeDias: diasValidos(destino?.query?.desde_dias),
+  quisComprar: cuidadoValido(destino?.query?.quis_comprar),
 });
 
 // Algum filtro do link liga a lista (no_funil só vem junto de outro).
 export const filtroDoLinkLigado = filtros =>
-  Boolean(filtros?.daIa || filtros?.esperandoMin || filtros?.desdeDias);
+  Boolean(
+    filtros?.daIa ||
+      filtros?.esperandoMin ||
+      filtros?.desdeDias ||
+      filtros?.quisComprar
+  );
 
 // O filtro que a lista pede ao servidor. No Spam e na Lixeira a pasta manda; com filtro avançado ou pasta salva, a lista
 // vem de outro pedido e o link não vale. Sempre as duas chaves: o merge dos filtros da store (UPDATE_CHAT_LIST_FILTERS)
@@ -69,6 +87,7 @@ export const filtroDoLinkDaLista = ({
   esperandoMin,
   noFunil,
   desdeDias,
+  quisComprar,
   pasta,
   filtroAvancado,
 }) => {
@@ -78,6 +97,7 @@ export const filtroDoLinkDaLista = ({
       esperandoMin: undefined,
       noFunil: undefined,
       desdeDias: undefined,
+      quisComprar: undefined,
     };
   }
   const ligado = Boolean(daIa || esperandoMin);
@@ -86,6 +106,7 @@ export const filtroDoLinkDaLista = ({
     esperandoMin: esperandoMin ?? undefined,
     noFunil: (ligado && noFunil) || undefined,
     desdeDias: desdeDias ?? undefined,
+    quisComprar: quisComprar ?? undefined,
   };
 };
 
@@ -114,16 +135,16 @@ export const abaDoFiltroDoLink = (filtros, abas, todas) =>
 
 // O status com o filtro do link (#1999): o Números conta as conversas abertas, então a caixa abre em "Abertas" mesmo
 // que a pessoa tenha salvo outro status. Seus posts (#2209) conta as conversas de qualquer status, então
-// `desde_dias` abre em "Todos os status". Só nesta abertura: a escolha salva da pessoa não muda. Sem o filtro, o de
+// `desde_dias` abre em "Todos os status", como `quis_comprar` (#4010). Só nesta abertura: a escolha salva da pessoa não muda. Sem o filtro, o de
 // sempre.
 export const statusDoFiltroDoLink = (
-  { daIa, esperandoMin, desdeDias },
+  { daIa, esperandoMin, desdeDias, quisComprar },
   status,
   aberto,
   todos
 ) => {
   if (daIa || esperandoMin) return aberto;
-  return desdeDias ? todos : status;
+  return desdeDias || quisComprar ? todos : status;
 };
 
 export const naCaixa = destino =>
@@ -169,17 +190,22 @@ export const useFiltrosDoLinkNaCaixa = () => {
   }
 
   const filtros = computed(() =>
-    naCaixa(route)
-      ? filtrosDoEndereco(route)
-      : { daIa: false, esperandoMin: null, noFunil: false, desdeDias: null }
+    naCaixa(route) ? filtrosDoEndereco(route) : filtrosDoEndereco(null)
   );
   const daIa = computed(() => filtros.value.daIa);
   const esperandoMin = computed(() => filtros.value.esperandoMin);
   const noFunil = computed(() => filtros.value.noFunil);
   const desdeDias = computed(() => filtros.value.desdeDias);
+  const quisComprar = computed(() => filtros.value.quisComprar);
   // Muda quando qualquer valor do link muda (#1999): a lista relê, e a releitura periódica usa os valores novos.
   const assinatura = computed(() =>
-    [daIa.value, esperandoMin.value, noFunil.value, desdeDias.value].join('|')
+    [
+      daIa.value,
+      esperandoMin.value,
+      noFunil.value,
+      desdeDias.value,
+      quisComprar.value,
+    ].join('|')
   );
   const linkNoEndereco = computed(() => Object.keys(doLink(route)).length > 0);
 
@@ -220,6 +246,7 @@ export const useFiltrosDoLinkNaCaixa = () => {
       ? { no_funil: '1' }
       : {}),
     ...(desdeDias.value ? { desde_dias: String(desdeDias.value) } : {}),
+    ...(quisComprar.value ? { quis_comprar: quisComprar.value } : {}),
   }));
 
   // Voltar da conversa para a lista (marcar como não lida, excluir): com o filtro ligado, a lista volta filtrada.
@@ -235,6 +262,7 @@ export const useFiltrosDoLinkNaCaixa = () => {
     esperandoMin,
     noFunil,
     desdeDias,
+    quisComprar,
     assinatura,
     limpar,
     limparTudo,

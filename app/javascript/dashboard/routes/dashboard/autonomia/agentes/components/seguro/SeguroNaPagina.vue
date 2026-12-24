@@ -13,8 +13,8 @@ import { quandoDoAgente } from '../../utils/pagina';
 import DialogoAcao from '../pagina/DialogoAcao.vue';
 import OpcaoDoSeguro from './OpcaoDoSeguro.vue';
 
-// #4066 — a opção na página do agente, com "Colocar no {canal}": com um canal oficial só para escolher, uma confirmação e
-// pronto (o mesmo pedido da gaveta de onde e quando, uma transação no servidor). Nos outros casos (mais de um oficial, robô
+// #4066 — a opção na página do agente, com "Colocar no {canal}": com um WhatsApp só para escolher, uma confirmação e
+// pronto (o mesmo pedido da gaveta de onde e quando, uma transação no servidor). Nos outros casos (mais de um WhatsApp, robô
 // de outro sistema, agente parado, leitura das caixas que falhou, conta sem a Fase 2), a gaveta de sempre (`escolherCanal`).
 const props = defineProps({
   agente: { type: Object, required: true },
@@ -48,10 +48,10 @@ watch(
   }
 );
 
-const oficiais = computed(() => seguro.value?.oficiais || []);
+const whatsapps = computed(() => seguro.value?.canais || []);
 const alvo = computed(() => {
   if (!props.trocaDireta) return null;
-  const ids = oficiais.value.map(oficial => oficial.id);
+  const ids = whatsapps.value.map(({ id }) => id);
   const livres = canaisAgora.value.filter(
     canal =>
       ids.includes(canal.inbox_id) &&
@@ -63,7 +63,7 @@ const alvo = computed(() => {
 const nomeDoAlvo = computed(
   () =>
     alvo.value?.name ||
-    (oficiais.value.length === 1 ? oficiais.value[0].nome : '')
+    (whatsapps.value.length === 1 ? whatsapps.value[0].nome : '')
 );
 const troca = computed(() =>
   alvo.value
@@ -95,7 +95,25 @@ const confirmacao = computed(() => {
       };
 });
 
+// #4147: quem acabou de conectar o WhatsApp volta com ele no endereço (CanalPronto), e a confirmação de colocar o agente ali
+// abre sozinha quando a leitura das caixas chega. Decide nessa hora e esquece: mais tarde, a janela apareceria do nada.
+const conectado = ref(null);
+watch(
+  () => Boolean(conectado.value && canaisAgora.value.length),
+  async leu => {
+    if (!leu) return;
+    await nextTick();
+    const abre =
+      alvo.value?.inbox_id === conectado.value &&
+      falta.value === FALTA.CANAL &&
+      props.podeGerenciar;
+    conectado.value = null;
+    if (abre) dialogo.value?.abrir();
+  }
+);
+
 const resolver = () => {
+  conectado.value = null;
   if (falta.value !== FALTA.CANAL) irResolver();
   else if (alvo.value) dialogo.value?.abrir();
   else emit('escolherCanal');
@@ -129,9 +147,10 @@ const colocou = async () => {
 onMounted(async () => {
   esquecerVolta();
   if (route.query?.opcao !== 'seguro') return;
+  const { opcao: _, conectou, ...resto } = route.query;
+  conectado.value = Number(conectou) || null;
   await nextTick();
   opcao.value?.focar();
-  const { opcao: _, ...resto } = route.query;
   router.replace({ query: resto });
 });
 </script>

@@ -2662,6 +2662,10 @@
         "PRONTO": {
           "TITULO": "{nome} is now answering on {canal}",
           "TITULO_SEM_CANAL": "{nome} is now answering",
+          "TITULO_DESCONECTADO": "Connect WhatsApp so {nome} can start",
+          "DESCONECTADO_AGORA": "Once it is connected, whoever writes to {canal} talks to {nome}.",
+          "DESCONECTADO_DENTRO": "Once it is connected, {nome} answers on {canal} only during business hours.",
+          "DESCONECTADO_FORA": "Once it is connected, {nome} answers on {canal} only outside business hours.",
           "TITULO_COPILOTO": "{nome} is already helping the team",
           "AGORA": "Whoever messages {canal} now talks to {nome}.",
           "DENTRO": "{nome} answers on {canal} only during business hours.",
@@ -2818,6 +2822,7 @@
         "PARADA_SO_VER": "Not working yet. Whoever manages the account can fix it.",
         "TESTAR": "Test",
         "VOLTAR": "Back to {nome}",
+        "CONECTOU": "{nome} can already answer on it.",
         "PERGUNTA": "Does my insurance cover glass?",
         "EXEMPLO": "Test with a sample insurance policy.",
         "NAO_SALVOU": "Could not save. Try again.",
@@ -2825,23 +2830,21 @@
         "PASSO": {
           "SEGUROS": "You still need to bring in your customers' policies.",
           "SEGUROS_ACAO": "Bring in the policies",
-          "CANAL": "You still need to put {nome} on the official WhatsApp.",
+          "CANAL": "You still need to put {nome} on WhatsApp.",
           "CANAL_ACAO": "Put on {canal}",
-          "CANAL_ESCOLHER": "Choose the channel",
-          "CONECTAR": "You still need to connect the brokerage's official WhatsApp.",
-          "CONECTAR_CELULAR": "The WhatsApp you use today is the one on your phone. You still need to connect the official one.",
-          "CONECTAR_ACAO": "Connect the official WhatsApp"
+          "CANAL_ESCOLHER": "Choose the WhatsApp",
+          "CONECTAR": "You still need to connect the brokerage's WhatsApp.",
+          "RECONECTAR": "You still need to connect {canal}.",
+          "CONECTAR_ACAO": "Connect WhatsApp"
         },
         "DEPOIS": {
           "SEGUROS": "After you start, you still need to bring in your customers' policies.",
-          "CONECTAR": "After you start, you still need to connect the brokerage's official WhatsApp.",
-          "CONECTAR_CELULAR": "After you start, you still need to connect the official WhatsApp. The one you use today is on your phone."
+          "CONECTAR": "After you start, you still need to connect the brokerage's WhatsApp."
         },
         "PRONTO": {
           "TITULO": "For {nome} to answer about the customer's insurance",
           "SEGUROS": "Bring in your customers' policies.",
-          "CONECTAR": "Connect the official WhatsApp. {nome} only answers about insurance there.",
-          "CONECTAR_CELULAR": "The one you use today is on your phone. Connect the official WhatsApp: {nome} only answers about insurance there."
+          "CONECTAR": "Connect the brokerage's WhatsApp."
         },
         "COLOCAR": {
           "TITULO": "Put {nome} on {canal}?",
