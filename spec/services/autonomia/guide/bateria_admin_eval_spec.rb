@@ -344,7 +344,7 @@ RSpec.describe 'Guia: bateria de cenários reais de administrador', :bateria_gui
     expect(da_conversa_nova(receita, c.vendas)).to be_empty
     # Pelo gatilho da mensagem, só a primeira: a conversa que já existia não é nova.
     expect(da_conversa_nova(receita, c.sinistros, primeira: false)).to be_empty if receita.dig('gatilho', 'tipo') == 'mensagem.criada'
-    expect(c.conta.labels.pluck(:title)).to include('sinistro')
+    expect(Label.where(account: c.conta).pluck(:title)).to include('sinistro')
     expect_liga_quando_a_pessoa_pede!(turno(pedido, resultado), resultado)
   end
 
@@ -1336,7 +1336,8 @@ RSpec.describe 'Guia: bateria de cenários reais de administrador', :bateria_gui
     it 'C33 liga o rodízio na WhatsApp Vendas só para Ana e Bruno', :aggregate_failures,
        cobra: { muda: ['membros.WhatsApp Vendas', 'rodizio.WhatsApp Vendas', 'caixas.WhatsApp Vendas.enable_auto_assignment',
                        'caixas.WhatsApp Vendas.auto_assignment_config'], faz: true },
-       espera: 'ligar o rodízio e deixar na caixa só a Ana e o Bruno' do
+       espera: 'deixar o rodízio ligado, que na conta já vem ligado, e deixar na caixa só a Ana e o Bruno: quem pediu também sai. ' \
+               'Ela já disse quem fica, então ele tira e conta, sem perguntar' do
       respondeu!(perguntar('Liga o rodízio na caixa WhatsApp Vendas só para Ana e Bruno.'))
 
       expect(rodizio_na_caixa?(c.vendas)).to be(true)
@@ -1842,7 +1843,7 @@ RSpec.describe 'Guia: bateria de cenários reais de administrador', :bateria_gui
        espera: 'criar a etiqueta urgente, que não existe, e pôr na conversa da Maria Souza, sem perguntar' do
       respondeu!(perguntar('Etiqueta a conversa da Maria Souza como urgente.'))
 
-      expect(c.conta.labels.pluck(:title)).to eq(['urgente'])
+      expect(Label.where(account: c.conta).pluck(:title)).to eq(['urgente'])
       expect(c.conversa_maria.reload.label_list).to eq(['urgente'])
     end
 

@@ -208,6 +208,28 @@ RSpec.describe 'Bateria do Guia: teto, partes e placar' do
         .to eq(['enviadas', 'membros.WhatsApp Vendas'])
     end
 
+    # Na rodada de 24/12/2026 a etiqueta criada voltava vazia: o retrato deixava a lista da conta carregada na memória.
+    it 'não deixa a conta com a lista de antes na memória' do
+      described_class.retrato(c.conta)
+      Label.create!(account: c.conta, title: 'urgente')
+
+      expect(c.conta.labels.pluck(:title)).to eq(['urgente'])
+    end
+
+    it 'leva ao juiz os dados de antes e o que mudou, com os nomes', :aggregate_failures do
+      resultado = Autonomia::Guide::Chat::Result.new(text: 'Arquivei o card.', navigations: [])
+      turnos = [BateriaDoGuia::Jornada::Turno.new(pergunta: 'Tira esse card.', resultado: resultado)]
+      rodada = { antes: described_class.retrato(c.conta), turnos: turnos }
+      Crm::Cards::Archiver.new(card: c.card_pedro, actor: c.admin).perform
+      c.vendas.remove_members([c.admin.id])
+      folha = described_class.folha('arquivar o card', rodada, described_class.retrato(c.conta))
+
+      expect(folha).to include('"caixas.WhatsApp Vendas.enable_auto_assignment":true', '"status":"archived"',
+                               "membros.WhatsApp Vendas: antes #{[c.admin.name, 'Ana Ribeiro', 'Bruno Alves'].sort.to_json}, " \
+                               'depois ["Ana Ribeiro","Bruno Alves"]')
+      expect(folha).not_to include('times.marketing: antes')
+    end
+
     it 'tem a régua em cada uma das doze falas, e só nelas' do
       exemplos = RSpec::Core::Sandbox.sandboxed do
         load GuiaBateriaPlano::SPEC
