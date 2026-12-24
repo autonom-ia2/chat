@@ -58,12 +58,12 @@ module Autonomia::Agents::Tools::Native::SegurosDoCliente::Orientacoes
              'consulte de novo com `procurar` e responda pelo que vier em `procura`. O que é "regra geral" só vale para quem tem aquela ' \
              'cobertura: diga assim. Só diga que não aparece na apólice dele quando `procura` disser isso; aí não chame a equipe. ' \
              'Para consultar de novo, mande o número do `seguro` de que ele fala; se não souber, pergunte. ' \
-             'Perguntou se cobre algo que já aconteceu: diga o que a apólice cobre, a franquia e, se vierem aqui, a exclusão e o telefone ' \
-             'para acionar. ' \
+             'A exclusão, só quando é o caso dele. ' \
              'Não prometa pagamento. Que quem decide é a seguradora, diga só se ele perguntar se vão pagar. ' \
              'Parcela: responda por `pagamento` (`proxima` é a que vem) e diga que por aqui você não vê se ela já foi paga. Falta a data ' \
              'ou o valor: `procurar`; se `procura` disser que não está escrito, diga quantas são, quanto é cada uma e que a data não ' \
-             'aparece na apólice. Não calcule nem invente. Boleto, atraso ou mudar o pagamento: diga o que há na apólice e chame a equipe. ' \
+             'aparece na apólice: é a resposta, não chame a equipe. Não calcule nem invente. Boleto, atraso ou mudar o ' \
+             'pagamento: diga o que há na apólice e chame a equipe. ' \
              'Ele pediu a apólice ou o PDF: consulte com `pdf` e faça o que vier em `pdf`.'
   }.freeze
 end

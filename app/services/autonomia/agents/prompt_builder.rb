@@ -158,12 +158,15 @@ module Autonomia
       #           o input fica byte a byte o de antes.
       # interacao: true acrescenta às instruções a regra do campo `interacao` (#1479). false (padrão): nada muda.
       # localizacao: true (só junto de `interacao`) acrescenta a regra do pedido de localização (#1479 F2).
+      # seguro: true quando o agente consulta o seguro do cliente neste turno (#4204): a regra dele vem depois da instrução
+      #           do dono e vale sobre ela. false (padrão): nada muda.
       # mensagem_do_dono: true quando a fala do modelo vai ao cliente como está (o Answerer com `trust_instruction`):
       #           só aí a mensagem de quando não souber entra como orientação (#2381). No caminho com portão (copiloto,
       #           Guia) a mensagem já substitui a resposta inteira, e o prompt fica o de antes. false (padrão).
       def initialize(agent:, query:, history: [], snippets: [], images: [], documents: [], audience: :customer,
-                     contexto_do_turno: nil, memoria: nil, interacao: false, mensagem_do_dono: false, localizacao: false)
+                     contexto_do_turno: nil, memoria: nil, interacao: false, mensagem_do_dono: false, localizacao: false, seguro: false)
         @agent = agent
+        @seguro = seguro
         @interacao = interacao
         @localizacao = interacao && localizacao
         @mensagem_do_dono = mensagem_do_dono
@@ -206,6 +209,7 @@ module Autonomia
           guardrails_block,
           handoff_block,
           fallback_block,
+          (OpcaoDoSeguro::REGRA if @seguro),
           output_format,
           (::Autonomia::Agents::Interacao::INSTRUCAO if @interacao),
           (::Autonomia::Agents::Interacao::PedidoDeLocalizacao::INSTRUCAO if @localizacao)

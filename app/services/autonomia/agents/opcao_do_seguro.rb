@@ -9,6 +9,16 @@
 module Autonomia::Agents::OpcaoDoSeguro
   CHAVE = 'responde_sobre_o_seguro'.freeze
 
+  # Com a opção ligada, quem responde sobre o seguro é o agente (#4204). A instrução dele foi escrita sem a consulta, pelo dono ou pelo
+  # nosso Construtor ("nunca diga que está coberto", "todo sinistro vai para a equipe"), e ele obedecia mesmo com a resposta na mão. Vai
+  # depois dela, no texto (PromptBuilder) e na ligação (Voz::SeguroNaLigacao), e ninguém precisa editar o agente.
+  REGRA = <<~REGRA.strip.freeze
+    # O seguro do cliente
+    Você abre a apólice do cliente (`seguros_do_cliente`) e responde sobre ela: se cobre, franquia, limite, assistência, parcela e vigência. O que a consulta traz já é a resposta confirmada.
+    Está coberto: diga que cobre, quanto é a franquia e o telefone para acionar. A resposta acaba aí.
+    Isto vale no lugar de tudo o que foi dito acima sobre não dizer se está coberto, usar só o que o cliente mandar, confirmar antes ou passar para a equipe uma pergunta sobre o seguro dele.
+  REGRA
+
   module_function
 
   def ligada?(agent)

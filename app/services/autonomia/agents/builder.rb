@@ -674,7 +674,7 @@ module Autonomia
       # e entre as duas chamadas do turno. nil (Fase 2 desligada ou sem bloco) some no compact_blank.
       def context_blocks
         [segmento_context, fora_do_ramo_context, actuation_context, knowledge_intent_context, skeleton_context, prontas_context,
-         booking_context, adjust_context,
+         booking_context, seguro_context, adjust_context,
          listas_do_modelo_no_ajuste_context, knowledge_context,
          send_media_context, materials_status_context, opening_context, turn_budget_context,
          pending_request_context].compact_blank
@@ -839,6 +839,17 @@ module Autonomia
       def booking_enabled?
         agent = @thread.agent
         agent.present? && agent.account_id == @thread.account_id && ::Autonomia::Agents::Tools::Native::Agenda.ligada?(agent)
+      end
+
+      # #4204 — com a opção "Responder sobre o seguro do cliente", a instrução não proíbe o que o agente faz.
+      def seguro_context
+        agent = @thread.agent
+        return '' unless agent && ::Autonomia::Agents::Tools::Native::SegurosDoCliente.com_seguros(agent, []).any?
+
+        'CONTEXTO INTERNO (não é fala do usuário). RESPONDE SOBRE O SEGURO: este agente abre a apólice do cliente e responde se cobre, ' \
+          'franquia, assistência, parcela e vigência. Não escreva na instruction, nos guardrails nem na handoff_rule que ele não pode ' \
+          'dizer se está coberto, que só usa o que o cliente mandar ou que passa essas perguntas para a equipe, nem que o ESQUELETO ' \
+          'BASE diga isso; e remova o que já estiver escrito assim. Continua: não inventar cobertura e não prometer pagamento.'
       end
 
       # 'custom'/Outros: sem esqueleto pronto, exploração mais ampla, construindo do zero DENTRO do

@@ -9,7 +9,7 @@ module Autonomia::Agents::Voz::SeguroNaLigacao
   Consulta = Autonomia::Agents::Tools::Native::SegurosDoCliente
 
   BLOCO = <<~BLOCO.strip
-    # O seguro do cliente
+    #{Autonomia::Agents::OpcaoDoSeguro::REGRA}
     - Você consegue ver os seguros deste cliente nesta ligação (seguros_do_cliente). Quando ele perguntar do seguro dele (até quando vale, o que cobre, a franquia, o preço, a parcela), consulte antes de responder e antes de pedir qualquer dado: quase sempre já sabemos quem é pelo número de onde ele liga.
     - Só peça CPF, data de nascimento ou placa quando a consulta disser que falta, um dado por vez. O que ele já mandou por escrito ou já disse vale: não peça de novo. Onde a consulta falar em escrever ou mandar, ele pode falar; se preferir, manda aqui no WhatsApp, sem desligar.
     - Fale só o que ele perguntou, em uma ou duas frases. Não leia a lista de coberturas nem o número da apólice em voz alta: se ele quiser guardar, mande por escrito.

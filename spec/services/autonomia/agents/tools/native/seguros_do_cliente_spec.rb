@@ -102,6 +102,25 @@ RSpec.describe Autonomia::Agents::Tools::Native::SegurosDoCliente, :aggregate_fa
       expect(na_ligacao.call(nil)).to be_empty
     end
 
+    # #4204: o Construtor escrevia "encaminhe para a equipe", e o agente obedecia com a resposta na mão.
+    it 'com a consulta no turno, responder sobre o seguro vale sobre a instrução do dono, e vem depois dela' do
+      agent.update!(instruction: 'Se perguntarem de um caso concreto, encaminhe para a equipe.', handoff_rule: 'Todo sinistro.')
+      criar_apolice(create(:contact, account: account), numero: '1')
+      entrega = Autonomia::Agents::Tools::Delivery.new(conversation: conversa, agent_inbox: nil, origin_message_id: 1)
+      instrucoes = lambda do |**opcoes|
+        Autonomia::Agents::Answerer.new(agent: agent.reload, query: 'cobre?', delivery: entrega, **opcoes).send(:montar_prompt, []).instructions
+      end
+      regra = Autonomia::Agents::OpcaoDoSeguro::REGRA
+
+      texto = instrucoes.call(trust_instruction: true)
+      expect(texto.index(regra)).to be > texto.index('Todo sinistro.')
+      expect(texto.index('Todo sinistro.')).to be > texto.index('encaminhe para a equipe')
+      expect(instrucoes.call(trust_instruction: false)).not_to include(regra)
+
+      ligar_o_seguro_no!(agent, ligado: false)
+      expect(instrucoes.call(trust_instruction: true)).not_to include(regra)
+    end
+
     it 'no turno: o atendimento no WhatsApp oficial e o Testar; não o Copiloto nem os outros canais' do
       no_turno = lambda do |confia, conversation = nil|
         entrega = conversation && Autonomia::Agents::Tools::Delivery.new(conversation: conversation, agent_inbox: nil, origin_message_id: 1)
