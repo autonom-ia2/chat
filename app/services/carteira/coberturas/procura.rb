@@ -220,10 +220,11 @@ class Carteira::Coberturas::Procura < Carteira::Coberturas::Pergunta
     a_que_diz(pagina) { |uma| documentos_na(uma).any? }&.then { |dona| documentos_na(dona).uniq }
   end
 
-  # Com o CPF de mais alguém junto, só com o número desta apólice: no PDF do casal, ele é o condutor na apólice da esposa.
+  # Com o CPF de mais alguém junto, ou sem saber qual dos `deles` é o segurado, só com o número desta apólice: no PDF do casal, ele é o
+  # condutor na apólice da esposa.
   def dele?(pagina)
     documentos = documentos_na(pagina)
-    documentos.intersect?(deles) && ((documentos - deles).empty? || com_o_numero?(pagina) || @todas.none? { |uma| com_o_numero?(uma) })
+    documentos.intersect?(deles) && ((documentos | deles).one? || com_o_numero?(pagina) || @todas.none? { |uma| com_o_numero?(uma) })
   end
 
   # A página do condutor tem o CPF dele e o número desta apólice, e não cala as seguintes; a que abre a apólice de outra pessoa, não tem.

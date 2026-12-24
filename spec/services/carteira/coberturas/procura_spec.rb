@@ -406,6 +406,12 @@ RSpec.describe Carteira::Coberturas::Procura, :aggregate_failures do
       responde([['Farol: R$ 310,00', 1], ['Vidros: franquia R$ 420,00', 2]])
 
       expect(trechos).to match([include('Farol: R$ 310,00'), 'Vidros: franquia R$ 420,00'])
+
+      # E a apólice do condutor, no mesmo arquivo, não.
+      com_o_texto(capa, 'Apólice EX-2026.009999 Segurado CPF 123.456.789-09', 'Vidros: franquia R$ 999,00',
+                  guardado: lidas.except('so_dele').merge('conferido' => { 'usar' => 'certo', 'outro_documento' => true }))
+      responde([['Vidros: franquia R$ 999,00', 3]])
+      expect(procurar).to be_nil
     end
 
     it 'com a lista vazia, só responde se o número e o fim da vigência deste seguro estão no texto' do
