@@ -140,19 +140,28 @@ class Autonomia::Guide::ChatJob < ApplicationJob
     {}
   end
 
-  # A mesma pessoa, tela e idioma; o texto é o que ela escreveu, e o histórico já traz a resposta que acabou de sair.
+  # A mesma pessoa e idioma; o texto é o que ela escreveu, e o histórico já traz a resposta que acabou de sair.
   # Os anexos da pergunta anterior o Guia não relê; os que foram junto das mensagens novas, sim (#4083).
+  # A tela é a da última mensagem; a que foi escrita antes, noutra tela, leva a sua em `escritas_antes`.
   def pergunta_seguinte(seguinte, adiante, pergunta)
     conversa = ::Autonomia::Guide::Turno.find_by(pedido_id: seguinte)&.conversa
     novos = adiante.flat_map { |junta| Array(junta['arquivos']) }.uniq - Array(pergunta['arquivos'])
+    onde = adiante.last['onde']
     pergunta.merge('mensagem' => adiante.pluck('texto').join("\n\n"), 'arquivos' => novos,
-                   'historico' => conversa ? conversa.historico(exceto: seguinte) : pergunta['historico'])
+                   'escritas_antes' => escritas_noutra_tela(adiante, onde),
+                   'historico' => conversa ? conversa.historico(exceto: seguinte) : pergunta['historico'],
+                   **::Autonomia::Guide::OndeEscreveu.na_pergunta(onde))
+  end
+
+  def escritas_noutra_tela(adiante, onde)
+    adiante.select { |junta| junta['onde'].present? && junta['onde'] != onde }.map { |junta| junta.slice('texto', 'onde') }
   end
 
   def responder(account, user, pedido_id, pergunta)
     ::Autonomia::Guide::Chat.new(account: account, user: user, message: pergunta['mensagem'],
                                  history: pergunta['historico'], route_context: pergunta['tela'],
                                  route_params: pergunta['parametros'], tela: pergunta['contexto_tela'],
+                                 escritas_antes: pergunta['escritas_antes'],
                                  arquivos: pergunta['arquivos'], registro: @registro, pedido_id: pedido_id,
                                  turno_id: ::Autonomia::Guide::Turno.where(pedido_id: pedido_id).pick(:id)).perform
   end
