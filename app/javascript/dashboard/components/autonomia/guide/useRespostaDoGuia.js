@@ -522,19 +522,13 @@ export function useRespostaDoGuia({
   };
   // A mensagem que vai outra vez leva o que ia na primeira: a pessoa pode ter mudado de
   // tela, ou tirado a tela da pergunta (#4189).
-  const contextoDa = registro => {
-    if (!registro.contexto) {
-      Object.assign(registro, {
-        contexto: {
-          routeContext: route.name,
-          // #859 — o registro aberto (ex.: a automação 42); o servidor guarda só números.
-          routeParams: { ...route.params },
-          tela: telaDaPergunta(),
-        },
-      });
-    }
-    return registro.contexto;
-  };
+  const contextoDa = registro =>
+    store.contextoDaPergunta(registro.id, () => ({
+      routeContext: route.name,
+      // #859 — o registro aberto (ex.: a automação 42); o servidor guarda só números.
+      routeParams: { ...route.params },
+      tela: telaDaPergunta(),
+    }));
 
   const requestReply = async (requestAccount, message, requestId, registro) => {
     const chave = store.abrirPendente(requestAccount, cracha);

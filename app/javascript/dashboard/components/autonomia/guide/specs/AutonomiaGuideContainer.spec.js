@@ -1283,7 +1283,11 @@ describe('AutonomiaGuideContainer — voz e anexos', () => {
     expect(AutonomiaGuideAPI.transcrever).toHaveBeenCalledTimes(2);
     expect(AutonomiaGuideAPI.transcrever).toHaveBeenLastCalledWith(audio);
     expect(AutonomiaGuideAPI.chat).toHaveBeenCalledWith(
-      expect.objectContaining({ message: 'cria a etiqueta urgente' })
+      expect.objectContaining({
+        message: 'cria a etiqueta urgente',
+        routeContext: rotaAtual.name,
+        tela: { rota: rotaAtual.name },
+      })
     );
   });
 
@@ -4012,6 +4016,23 @@ describe('AutonomiaGuideContainer — nunca no escuro', () => {
         wrapper.findComponent({ name: 'GuideHeader' }).props('vendoHistorico')
       ).toBe(true);
       expect(conteudos().at(-1)).toEqual(['assistant', 'São 3.']);
+    });
+
+    it('duas mensagens que falharam juntas voltam com a tela da última', () => {
+      const store = useAutonomiaGuideStore();
+      const tela = rota => () => ({ routeContext: rota });
+      const primeira = store.addUserMessage('oi');
+      const segunda = store.addUserMessage('move esse');
+      store.contextoDaPergunta(primeira.id, tela('contacts'));
+      store.contextoDaPergunta(segunda.id, tela('crm_card'));
+      const falha = store.addAssistantMessage({
+        content: 'falhou',
+        repetir: 'oi\n\nmove esse',
+      });
+      const juntas = store.repetirPergunta(falha.id);
+      expect(store.contextoDaPergunta(juntas.id, tela('outra'))).toEqual({
+        routeContext: 'crm_card',
+      });
     });
 
     it('a internet voltou com outra conversa abrindo: ela abre, e nada da antiga é mandado', async () => {

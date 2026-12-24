@@ -324,6 +324,7 @@ const juntarPerguntas = perguntas => {
       .join('\n\n'),
     anexos: perguntas.flatMap(m => m.anexos),
     voz: comVoz?.voz || null,
+    contexto: perguntas.at(-1).contexto,
   });
   const ids = outras.map(m => m.id);
   state.arquivos
@@ -419,6 +420,15 @@ const textoDosPedidos = pedidos =>
     .filter(Boolean)
     .map(m => m.message.content)
     .join('\n\n') || null;
+
+// O que a pessoa tinha na tela ao escrever: `criar` diz da primeira vez, e a mensagem que
+// vai outra vez leva o mesmo.
+const contextoDaPergunta = (id, criar) => {
+  const registro = state.messages.find(m => m.id === id);
+  if (!registro) return criar();
+  registro.contexto ||= criar();
+  return registro.contexto;
+};
 
 // O áudio e as miniaturas vivem na memória do navegador até alguém soltar.
 const reset = () => {
@@ -674,6 +684,7 @@ export const useAutonomiaGuideStore = () => ({
   levarFalhaAoFim,
   tirarFalha,
   repetirPergunta,
+  contextoDaPergunta,
   temPedido,
   vezesQueEscreveu,
   devolverPergunta,
