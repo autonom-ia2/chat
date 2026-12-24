@@ -2,7 +2,9 @@
 import {
   computed,
   defineAsyncComponent,
+  nextTick,
   onMounted,
+  ref,
   useTemplateRef,
   watch,
 } from 'vue';
@@ -37,6 +39,7 @@ import EstadoSemResultado from '../components/lista/EstadoSemResultado.vue';
 import LinhasDeExemplo from '../components/lista/LinhasDeExemplo.vue';
 import GavetaDeFiltros from '../components/lista/GavetaDeFiltros.vue';
 import HeroiDaLista from '../components/lista/HeroiDaLista.vue';
+import HeroiDaOportunidade from '../components/lista/HeroiDaOportunidade.vue';
 import LinhaDeEmpresa from '../components/lista/LinhaDeEmpresa.vue';
 import LinhaDePessoa from '../components/lista/LinhaDePessoa.vue';
 import ListaDeLinhas from '../components/lista/ListaDeLinhas.vue';
@@ -61,6 +64,11 @@ import { acoesDaListaFonte } from '../fonte/acoesDaListaFonte';
 import { ABAS, GRUPO_PADRAO, gruposDaAba } from '../fonte/grupos';
 import { GRUPOS_DE_COMPRA, VISOES } from '../fonte/gruposDeCompra';
 import { useFaixasDeCompra } from '../lista/useFaixasDeCompra';
+import {
+  OPORTUNIDADES,
+  apoioSemCampanha,
+  fraseDaOportunidade,
+} from '../fonte/gruposDeOportunidade';
 import { ABA_SEGUROS } from '../fonte/gruposDeSeguros';
 import { listaFonte } from '../fonte/listaFonte';
 import { diasParaTerminar } from '../fonte/selosDoSeguro';
@@ -68,6 +76,13 @@ import { usarDemo } from '../fonte/modoDemo';
 import { chaveDoSeloDaPessoa } from '../carteira/tomDoSelo';
 import { useCarteiraNaLista } from '../carteira/useCarteiraNaLista';
 import { useContaDeSeguros } from '../carteira/useContaDeSeguros';
+import VoltarDoTrazer from '../components/carteira/trazer/VoltarDoTrazer.vue';
+import { usePodeCriarCampanha } from '../carteira/usePodeCriarCampanha';
+import { useAcoesDaOportunidade } from '../lista/useAcoesDaOportunidade';
+import {
+  oportunidadeDoEndereco,
+  useOportunidadeNaLista,
+} from '../lista/useOportunidadeNaLista';
 import { useGavetaDeFiltros } from '../lista/useGavetaDeFiltros';
 import { PAINEL_DAS_ABAS, idDaAba } from '../lista/idsDasAbas';
 import { contaDaMensagem } from '../lista/quemFicaDeFora';
@@ -129,6 +144,10 @@ const SeloDoSeguro = defineAsyncComponent(
 // chave "Meus grupos" (`?grupos=meus`; `?guardados=exemplo` começa com três
 // grupos inventados). Por enquanto só na demonstração: o servidor ainda não lê
 // as condições nem os grupos guardados (lista/useMeusGrupos.js).
+// #4144 — o cartão de "Ofereça mais um seguro" (aba Seguros) abre a lista num
+// grupo de oportunidade (`?grupo=<id>`): o herói passa a ser dele, com "Criar
+// campanha" e "Criar cards" para o grupo inteiro, e a tela fica só com o que
+// serve a ele: a volta para Seguros, a busca, os filtros e a lista.
 const { t } = useI18n();
 const route = useRoute();
 const router = useRouter();
@@ -221,6 +240,10 @@ const lista = useLista({
   fonte: carteira.comSelos(listaFonte({ demo, comSeguros: temSeguros })),
   aba,
   aoMudarConsulta: marcados.limpar,
+  grupoPadrao: nome =>
+    (nome === ABAS.PESSOAS &&
+      oportunidadeDoEndereco(route.query, temSeguros.value)?.id) ||
+    GRUPO_PADRAO[nome],
   ordemPadrao: ordemGuardada.ordemDaAba,
   filtrosIniciais: { fidelidade: fidelidadeValida(route.query.fidelidade) },
 });
@@ -239,8 +262,9 @@ const seguroDe = ({ id }) => carteira.daPessoa(id);
 const rotuloDoSeguro = seguro =>
   t(chaveDoSeloDaPessoa(seguro.selo, diasParaTerminar(seguro)));
 
-// Trocar de aba fecha a gaveta do seguro que estiver aberta (`?apolice=`).
-const DA_ABA = ['aba', 'apolice'];
+// Trocar de aba fecha a gaveta do seguro que estiver aberta (`?apolice=`) e
+// esquece o grupo pedido pelo endereço, que é da aba de onde a pessoa sai.
+const DA_ABA = ['aba', 'apolice', 'grupo'];
 const trocarAba = nova => {
   const resto = Object.fromEntries(
     Object.entries(route.query).filter(([chave]) => !DA_ABA.includes(chave))
@@ -284,6 +308,20 @@ const {
   meusGrupos,
   trocarVisao,
 } = visoes;
+const { oportunidade } = useOportunidadeNaLista({
+  lista,
+  visao,
+  trocarVisao,
+  temSeguros,
+  naAbaDeSeguros,
+  aoMudar: marcados.limpar,
+  naLista: computed(
+    () =>
+      !naAbaDeSeguros.value &&
+      !ehEmpresas.value &&
+      (!route.name || route.name === ROTA_DA_LISTA)
+  ),
+});
 // Por compra, as ordens por compra; sem valor de venda, sem as de valor.
 const ordensDaAba = computed(() => {
   if (ehEmpresas.value) return gruposDeOrdem(t, CAMPOS_DE_ORDEM_DAS_EMPRESAS);
@@ -336,7 +374,7 @@ const listaDaPlanilha = computed(() => {
   const atual = grupos.value.find(({ id }) => id === lista.grupo.value);
   const filtros = lista.filtrosAtivos.value;
   return [
-    atual?.nome,
+    oportunidade.value ? t(oportunidade.value.nome) : atual?.nome,
     lista.busca.value && t(`${PLANILHA}.BUSCA`, { busca: lista.busca.value }),
     filtros && t(`${PLANILHA}.FILTROS`, { count: filtros }, filtros),
   ]
@@ -470,6 +508,43 @@ const dialogoDeEtiqueta = useTemplateRef('dialogoDeEtiqueta');
 const dialogoDeApagar = useTemplateRef('dialogoDeApagar');
 const dialogoDaPlanilha = useTemplateRef('dialogoDaPlanilha');
 
+// #4144 — "Criar cards" do herói leva o grupo inteiro ao mesmo diálogo da barra
+// de ação, sem marcar ninguém; o da barra leva quem está marcado.
+const grupoInteiro = ref(null);
+const pessoasDosCards = computed(
+  () => grupoInteiro.value ?? marcados.pessoas.value
+);
+const idioma = useIdioma();
+const paraQuemSaoOsCards = computed(() =>
+  grupoInteiro.value && oportunidade.value
+    ? fraseDaOportunidade({
+        t,
+        idioma: idioma.value,
+        oportunidade: oportunidade.value,
+        pessoas: grupoInteiro.value.length,
+      })
+    : ''
+);
+const abrirCards = async (pessoas = null) => {
+  grupoInteiro.value = pessoas;
+  await nextTick();
+  dialogoDeCards.value?.abrir();
+};
+const daInstalacao = usePodeCriarCampanha();
+const podeCriarCampanha = computed(() => Boolean(demo) || daInstalacao.value);
+const acoesDaOportunidade = useAcoesDaOportunidade({
+  lista,
+  acoes,
+  nome: () => t(oportunidade.value.nome),
+  aoAbrirCards: abrirCards,
+});
+
+const avisoDaOportunidade = computed(() =>
+  oportunidade.value && acoesDaOportunidade.ninguemRecebe.value
+    ? t(apoioSemCampanha(podeCriarCards.value))
+    : ''
+);
+
 // "Nova pessoa" e o lápis da linha: a gaveta "Alterar informações" da ficha.
 // Depois de criar, abre a ficha nova (o próximo passo de quem acabou de
 // cadastrar); depois de editar, a lista se atualiza sem sair do lugar.
@@ -511,7 +586,9 @@ const gaveta = usePessoaNaGaveta({
 // sem acesso não há o que criar nem baixar; sem ninguém, não há o que baixar.
 // "Baixar planilha" é só de Pessoas (a lista antiga de Empresas não tinha);
 // criar existe nas duas (#3078: "Nova empresa").
-const criarNaAba = computed(() => !lista.semAcesso.value && podeEditar.value);
+const criarNaAba = computed(
+  () => !lista.semAcesso.value && podeEditar.value && !oportunidade.value
+);
 const novaEmpresa = useTemplateRef('novaEmpresa');
 const criar = () =>
   ehEmpresas.value ? novaEmpresa.value?.abrir() : gaveta.abrirNova();
@@ -575,6 +652,7 @@ const definicoesDasCondicoes = () =>
 const gruposComNome = computed(() => [
   ...gruposDaAba(ABAS.PESSOAS, { comSeguros: temSeguros.value }),
   ...GRUPOS_DE_COMPRA,
+  ...(temSeguros.value ? OPORTUNIDADES : []),
 ]);
 const nomeDoGrupo = id => {
   if (id === GRUPO_PADRAO[ABAS.PESSOAS]) return '';
@@ -583,7 +661,7 @@ const nomeDoGrupo = id => {
 };
 const resumoDe = useResumoDoGrupo({
   t,
-  idioma: useIdioma(),
+  idioma,
   opcoes: maisFiltros.opcoes,
   definicoes: definicoesDasCondicoes,
   comRelacao,
@@ -665,9 +743,13 @@ watch(naAbaDeSeguros, estaNela => {
         class="flex flex-col w-full min-w-0 max-w-6xl min-h-full gap-6 px-5 pt-8 mx-auto md:px-8 md:pt-10"
         :class="barraVisivel ? 'pb-48 md:pb-28' : 'pb-24 md:pb-10'"
       >
-        <h1 class="sr-only">{{ t('RELACIONAMENTOS.LISTA.TITULO') }}</h1>
+        <!-- Na oportunidade o título da tela é a frase do herói. -->
+        <h1 v-if="!oportunidade" class="sr-only">
+          {{ t('RELACIONAMENTOS.LISTA.TITULO') }}
+        </h1>
+        <VoltarDoTrazer v-else :aba="ABA_SEGUROS" class="-mb-3" />
         <p role="status" class="sr-only" data-relacionamentos="aviso-da-lista">
-          {{ avisoDaLista }}
+          {{ avisoDaOportunidade || avisoDaLista }}
         </p>
 
         <EstadoSemAcesso
@@ -692,6 +774,18 @@ watch(naAbaDeSeguros, estaNela => {
             :textos="textosDeCompra"
             :grupo-escolhido="lista.grupo.value"
             @ver-grupo="verGrupo"
+          />
+          <HeroiDaOportunidade
+            v-else-if="oportunidade && !contaVazia"
+            :oportunidade="oportunidade"
+            :pessoas="lista.total.value"
+            :carregando="lista.carregando.value"
+            :pode-campanha="podeCriarCampanha"
+            :pode-cards="podeCriarCards"
+            :ninguem-recebe="acoesDaOportunidade.ninguemRecebe.value"
+            :fazendo="acoesDaOportunidade.fazendo.value"
+            @campanha="acoesDaOportunidade.criarCampanha"
+            @cards="acoesDaOportunidade.criarCards"
           />
           <HeroiDaLista
             v-else
@@ -721,6 +815,7 @@ watch(naAbaDeSeguros, estaNela => {
             <AcoesDaAba
               v-if="criarNaAba || baixarNaAba"
               class="order-first ms-auto shrink-0 sm:order-none"
+              :class="{ 'max-sm:hidden': !criarNaAba }"
               :pode-criar="criarNaAba"
               :pode-baixar="baixarNaAba"
               :de-empresas="ehEmpresas"
@@ -736,7 +831,10 @@ watch(naAbaDeSeguros, estaNela => {
               :aria-labelledby="temAbas ? idDaAba(aba) : undefined"
               class="flex flex-col min-w-0 gap-5"
             >
-              <div v-if="!lista.semAcesso.value" class="flex flex-col">
+              <div
+                v-if="!lista.semAcesso.value && !oportunidade"
+                class="flex flex-col"
+              >
                 <div
                   v-if="!ehEmpresas"
                   class="flex flex-wrap items-center justify-between mb-3 gap-x-4"
@@ -939,7 +1037,7 @@ watch(naAbaDeSeguros, estaNela => {
             :pode-etiquetar="podeEtiquetar && !ehEmpresas"
             :pode-apagar="podeApagar"
             @mandar-mensagem="dialogoDeMensagem.abrir()"
-            @criar-cards="dialogoDeCards.abrir()"
+            @criar-cards="abrirCards()"
             @etiqueta="dialogoDeEtiqueta.abrir()"
             @apagar="dialogoDeApagar.abrir()"
             @fechar="marcados.limpar"
@@ -995,7 +1093,8 @@ watch(naAbaDeSeguros, estaNela => {
     />
     <DialogoCriarCards
       ref="dialogoDeCards"
-      :pessoas="marcados.pessoas.value"
+      :pessoas="pessoasDosCards"
+      :para-quem="paraQuemSaoOsCards"
       :acoes="acoes"
       @concluido="acoesEmGrupo.depoisDeAgir"
       @abrir-crm="abrirCrm"

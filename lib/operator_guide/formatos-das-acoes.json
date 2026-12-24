@@ -21362,6 +21362,21 @@
     ],
     "sem_corpo": false
   },
+  "POST relacionamentos/publico": {
+    "campos": {
+      "nome": {},
+      "pessoa_ids": {
+        "tipo": "lista"
+      }
+    },
+    "completo": true,
+    "controller": "api/v1/accounts/relacionamentos/publico#create",
+    "modelo": "CampaignImport",
+    "origem": [
+      "app/controllers/api/v1/accounts/relacionamentos/publico_controller.rb#create"
+    ],
+    "sem_corpo": false
+  },
   "POST relacionamentos/seguros": {
     "completo": true,
     "controller": "api/v1/accounts/relacionamentos/seguros/apolices_novas#create",

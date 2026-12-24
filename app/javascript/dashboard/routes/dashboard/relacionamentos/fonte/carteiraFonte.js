@@ -255,6 +255,9 @@ const fonteDemo = ({ estado, peca, carregarDemo, atraso }) => {
         vence7: seguros.filter(seguro =>
           seguroPertenceAoGrupo(seguro, 'vence_7_dias', agora)
         ).length,
+        oportunidades: seguros.length
+          ? (await carregarDemo()).demoDaCarteira.oportunidadesDaCarteira(agora)
+          : [],
       };
     },
     // `aba` vem de quem usa a lista (lista/useLista.js) e aqui não muda nada.

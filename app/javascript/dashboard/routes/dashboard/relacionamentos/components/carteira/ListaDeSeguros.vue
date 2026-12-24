@@ -34,6 +34,7 @@ import GavetaDeFiltrosDeSeguros from './GavetaDeFiltrosDeSeguros.vue';
 import GavetaDoSeguro from './GavetaDoSeguro.vue';
 import HeroiDeSeguros from './HeroiDeSeguros.vue';
 import LinhaDeSeguro from './LinhaDeSeguro.vue';
+import OportunidadesDaCarteira from './OportunidadesDaCarteira.vue';
 import SegurosDeExemplo from './SegurosDeExemplo.vue';
 import ConviteDasRenovacoes from './renovacao/ConviteDasRenovacoes.vue';
 
@@ -61,6 +62,8 @@ const emit = defineEmits(['trocarAba', 'trazer']);
 // resultados leva a "Não renovaram".
 // #4066 — "Conferir", no topo, abre o primeiro seguro com o PDF diferente do
 // cadastro, e a gaveta leva ao próximo (carteira/useFilaDePdfs.js).
+// #4144 — "Ofereça mais um seguro": cada cartão abre a lista de Pessoas só com
+// quem não tem aquele seguro (`?grupo=<oportunidade>`).
 const { t } = useI18n();
 const ca = chave => t(`RELACIONAMENTOS_CARTEIRA.LISTA.${chave}`);
 const route = useRoute();
@@ -115,6 +118,13 @@ watch(
   }
 );
 
+const DESTA_ABA = ['aba', 'apolice', 'grupo', 'grupos'];
+const verOportunidade = grupo => {
+  const resto = Object.fromEntries(
+    Object.entries(route.query).filter(([chave]) => !DESTA_ABA.includes(chave))
+  );
+  return router.push({ query: { ...resto, grupo } });
+};
 const verResultados = () => router.push({ name: 'relacionamentos_resultados' });
 const ajustarRenovacoes = () =>
   router.push({ name: 'relacionamentos_renovacoes' });
@@ -212,6 +222,10 @@ onMounted(lista.iniciar);
               v-if="podeAjustar"
               :fonte="fonteDasRenovacoes"
               @escolher="ajustarRenovacoes"
+            />
+            <OportunidadesDaCarteira
+              :oportunidades="lista.resumo.value.oportunidades"
+              @ver="verOportunidade"
             />
             <div data-carteira="grupos" class="flex flex-col">
               <PilulasDeGrupo

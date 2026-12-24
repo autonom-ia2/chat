@@ -6,12 +6,14 @@ import EsqueletoDeLista from '../comum/EsqueletoDeLista.vue';
 import CartaoDaSecao from '../ficha/CartaoDaSecao.vue';
 import { ESTADOS_DOS_SEGUROS as ESTADOS } from '../../carteira/useSegurosDe';
 import LinhaDoSeguroNaFicha from './LinhaDoSeguroNaFicha.vue';
+import OQueAindaNaoTem from './OQueAindaNaoTem.vue';
 
 // #2897 — o bloco Seguros da ficha: o que a pessoa (ou a empresa) tem com a
 // corretora, o que pede atenção primeiro. É leitura: não tem botão cheio. Vazio
 // é só uma frase; o erro fica dentro do cartão e o resto da ficha continua.
 // #2899 (E6.5) — o slot `rodape` fica no fim do cartão (a entrada "Guardar
 // seguro de outra corretora", quando quem usa a põe).
+// #4144 — depois dos seguros, o que ainda falta com a corretora.
 const props = defineProps({
   seguros: { type: Array, required: true },
   estado: { type: String, default: ESTADOS.PRONTO },
@@ -67,6 +69,12 @@ const titulo = computed(() => {
         @guardar="emit('guardar', $event)"
       />
     </ul>
+    <OQueAindaNaoTem
+      v-if="estado === ESTADOS.PRONTO"
+      :seguros="seguros"
+      :da-empresa="daEmpresa"
+      :agora="agora"
+    />
     <div v-if="$slots.rodape" class="mt-3">
       <slot name="rodape" />
     </div>
