@@ -364,7 +364,7 @@ RSpec.describe 'Bateria do Guia: teto, partes e placar' do
       expect(described_class.lista.first).not_to include('segredo')
     end
 
-    # O validador compara o passo com os 30 tipos e reclama por todos: 179 problemas para uma chave errada.
+    # A conferência já reclama só pelo tipo do passo (SoORamoEscolhido). O tipo inventado é valor fora da lista.
     it 'do passo errado da receita diz só o que o tipo dele reclamou' do
       [{ 'tipo' => 'parar', 'inventada' => 1 }, { 'tipo' => 'voar' }].each do |passo|
         receita = { 'gatilho' => { 'tipo' => 'mensagem.criada' }, 'passos' => [{ 'id' => 'a', **passo }] }
@@ -373,7 +373,7 @@ RSpec.describe 'Bateria do Guia: teto, partes e placar' do
       end
 
       expect(described_class.colher!).to eq(['POST autonomia/automacoes: schema /receita/passos/0/inventada',
-                                             'POST autonomia/automacoes: tipo_de_passo /receita/passos/0/tipo'])
+                                             'POST autonomia/automacoes: enum /receita/passos/0/tipo'])
     end
 
     it 'diz o que a plataforma recusou pelo campo, sem a mensagem' do
