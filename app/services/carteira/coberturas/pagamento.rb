@@ -17,9 +17,6 @@ class Carteira::Coberturas::Pagamento < Carteira::Coberturas::Pergunta
   LISTA = 'parcelas'.freeze
   MAXIMO = 12
   A_VISTA = 1
-  # 12/11/2026, 12/11/26 ou 2026-11-12.
-  TAMANHOS_DA_DATA = [[2, 2, 4], [2, 2, 2], [4, 2, 2]].freeze
-  SEPARADORES_DA_DATA = %w[/ - .].freeze
 
   INSTRUCTIONS = <<~TEXT.freeze
     Você lê páginas da apólice de seguro de uma pessoa e copia como ela é paga. Responda só com JSON no esquema.
@@ -111,19 +108,19 @@ class Carteira::Coberturas::Pagamento < Carteira::Coberturas::Pergunta
 
   def outros_vencimentos(todas, lida) = todas.pluck('vencimento').compact.uniq - [lida['vencimento']]
 
-  # Todas têm mesmo o mesmo valor? A página o diz: ele está escrito uma vez para cada parcela, ou junto da quantidade, no "10x de
-  # R$ 245,90". Sem isso, o modelo pode ter repetido o valor de uma nas outras.
+  # Todas têm mesmo o mesmo valor? A página o diz: ele está na coluna ao lado da dos vencimentos, uma vez para cada parcela, ou
+  # junto da quantidade, no "10x de R$ 245,90". Sem isso, o modelo pode ter repetido o valor de uma nas outras.
   def um_valor_so?(listadas, resposta)
     valores = listadas.pluck('valor_centavos').uniq
     return false unless listadas.many? && valores.one?
 
     return true if quantidade(resposta) == listadas.size && valores == [valor_de_cada(resposta)]
 
-    um_para_cada?(listadas.uniq { |parcela| parcela['vencimento'] }, valores.first)
+    em_colunas?(listadas.uniq { |parcela| parcela['vencimento'] }, valores.first)
   end
 
-  def um_para_cada?(listadas, valor)
-    listadas.group_by { |parcela| @ancoras[parcela['pagina']] }.all? { |pagina, delas| pagina && pagina.vezes(valor) >= delas.size }
+  def em_colunas?(listadas, valor)
+    listadas.group_by { |parcela| @ancoras[parcela['pagina']] }.all? { |pagina, delas| pagina&.em_colunas?(delas.pluck('vencimento'), valor) }
   end
 
   # A quantidade só vale escrita no trecho: "10x", "10 x" ou "Parcelas: 10". À vista, basta o trecho.
@@ -149,11 +146,9 @@ class Carteira::Coberturas::Pagamento < Carteira::Coberturas::Pergunta
 
   # O total escrito difere da conta em até um centavo por parcela.
   def de_todas?(trecho, valor, quantas)
-    trecho.centavos.all? { |outro| outro == valor || (outro - (valor * quantas)).abs <= quantas } && trecho.blocos.none? { |bloco| data?(bloco) }
-  end
+    return false if trecho.blocos.any? { |bloco| TOKENS.data?(bloco) }
 
-  def data?(bloco)
-    SEPARADORES_DA_DATA.any? { |separador| TAMANHOS_DA_DATA.include?(bloco.split(separador).map(&:length)) }
+    trecho.centavos.all? { |outro| outro == valor || (outro - (valor * quantas)).abs <= quantas }
   end
 
   # A conferência só dentro do trecho, que tem de estar inteiro na página que o modelo apontou.
