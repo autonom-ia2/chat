@@ -23,6 +23,7 @@ const tela = (nome, extra = () => {}) => ({
   template: `<div>
     <input class="campo" />
     <input class="busca" type="search" />
+    <input class="caixa" type="checkbox" />
     <button role="switch" type="button" />
     <div data-guia-painel><textarea class="guia" /></div>
   </div>`,
@@ -126,6 +127,21 @@ describe('useTelaEmDia', () => {
     expect(despachos.map(([nome]) => nome)).toEqual(['labels/revalidate']);
   });
 
+  it('o nome novo da etiqueta aparece sem refazer a lista nem perder a busca', async () => {
+    await abrir('settings/labels/list');
+    const busca = await digitar('vip', '.busca');
+    await mudar('PUT nomes_de_etiquetas/:label_id');
+    expect(montagens.total.etiquetas).toBe(1);
+    expect(busca.value).toBe('vip');
+  });
+
+  it('marcar tudo como lido atualiza o número do sino em qualquer tela', async () => {
+    await abrir('settings/teams/list');
+    await mudar('POST notifications/read_all');
+    expect(despachos).toEqual([['notifications/unReadCount']]);
+    expect(montagens.total.times).toBe(1);
+  });
+
   it('a tela que sabe se reler não é refeita', async () => {
     await abrir('crm');
     await mudar('POST crm/pipelines', 'POST crm/pipelines/:id/stages');
@@ -202,6 +218,18 @@ describe('useTelaEmDia', () => {
     await abrir('contacts/12');
     await mudar('PATCH contacts/:id');
     expect(montagens.total.contato).toBe(2);
+  });
+
+  it('caixa marcada segura a tela; desmarcada, a tela se atualiza', async () => {
+    await abrir('autonomia/insurance');
+    const caixa = wrapper.find('.caixa');
+    await caixa.setValue(true);
+    await mudar('POST autonomia/insurance');
+    expect(montagens.total.seguros).toBe(1);
+    expect(caixa.element.checked).toBe(true);
+    await caixa.setValue(false);
+    await mudar('POST autonomia/insurance');
+    expect(montagens.total.seguros).toBe(2);
   });
 
   it('uma busca digitada não segura a lista', async () => {
