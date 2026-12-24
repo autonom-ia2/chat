@@ -5,6 +5,12 @@ class Carteira::ComAEquipe::Responder < Autonomia::Agents::Operate::ResponderAoE
 
   DA_MENSAGEM = Carteira::ComAEquipe::Evento::FALA_DO_TURNO['mensagem']
 
+  # O turno inteiro. -> o agente falou, e uma parte ficou para a equipe.
+  def falou_em_parte? = perform.status == :replied && @com_a_equipe == true
+
+  # O que ainda falta no seguro, ou nil (`Motivo`).
+  def falta = @delivery&.falta_no_seguro
+
   private
 
   def iniciado_em = @evento.pedida_em
@@ -12,8 +18,14 @@ class Carteira::ComAEquipe::Responder < Autonomia::Agents::Operate::ResponderAoE
   # Conferido de novo na hora de postar: alguém pode ter respondido enquanto a IA escrevia.
   def still_eligible? = super && @evento.motivo_para_calar(@conversation).nil?
 
-  # O cliente já ouviu que a equipe ia ver: ouvir de novo não é resposta.
-  def desfechos_aceitos = [Desfecho::RESPONDEU]
+  # A conversa volta para quem estava com ela (`Andar`). Se ela nunca saiu da mão do agente, a equipe é chamada como em todo turno.
+  def handoff_if_signaled(result)
+    @com_a_equipe = result.handoff&.dig(:should) || delivery.volta.com_a_equipe?
+    return if !@com_a_equipe || Carteira::ComAEquipe::Devolver.new(@conversation, @evento.registro).de_alguem?
+
+    super(::Autonomia::Agents::AnswerResult.new(reply: result.reply, confidence: result.confidence,
+                                                handoff: { should: true, reason: result.handoff&.dig(:reason) }))
+  end
 
   def delivery
     @delivery ||= ::Autonomia::Agents::Tools::Delivery.new(conversation: @conversation, agent_inbox: @agent_inbox,

@@ -21,6 +21,8 @@ class Autonomia::Agents::Operate::CoberturaLidaJob < ApplicationJob
   # 1 minuto: quem desligou no meio da resposta, até a ponte gravar o que ele não ouviu (#4147).
   PASSADAS_DA_PONTE = 4
   TENTATIVAS = 2
+  # Ela já ouviu que a equipe responde, ou o agente já tentou outra vez no próprio turno (#4148).
+  SEM_OUTRA_TENTATIVA = [Operate::ResponderAoEventoDaCobertura::JA_AVISADA, Operate::DesfechoDaVolta::NEM_DE_NOVO].freeze
   COMECO = { 'passada' => 0, 'tentativa' => 0, 'ligacao' => 0, 'ponte' => 0 }.freeze
 
   # pedido: 'agente', 'apolice', 'pedida_em' (o instante do pedido de leitura, em segundos), 'mensagem' (a pergunta do cliente) e
@@ -98,7 +100,7 @@ class Autonomia::Agents::Operate::CoberturaLidaJob < ApplicationJob
 
   def nao_falou(vinculo, motivo)
     return deixar_nota if motivo == 'nao_elegivel' && !mudou_de_agente?(vinculo)
-    return chamar_a_equipe(vinculo) if motivo == Operate::ResponderAoEventoDaCobertura::JA_AVISADA
+    return chamar_a_equipe(vinculo) if SEM_OUTRA_TENTATIVA.include?(motivo)
     # O silêncio aqui também é falha: o agente prometeu a resposta.
     return de_novo('tentativa') if @passo['tentativa'] + 1 < TENTATIVAS
 

@@ -889,8 +889,22 @@ describe('depois do toque', () => {
     expect(faixa().exists()).toBe(false);
   });
 
+  it('a resposta parcial deixa com a pessoa o que falta, com a pergunta', async () => {
+    await montar(
+      estadoDe('SEM_PDF', { estado: 'falta', pergunta: 'Cobre vidro?' })
+    );
+    expect(faixa().text()).toBe(
+      'Falta você responder a Marcela.A pergunta: “Cobre vidro?”' +
+        'O agente avisou que a equipe confirma.'
+    );
+    expect(peca.find('[data-resolver]').exists()).toBe(false);
+  });
+
   it('quando o agente não consegue, tenta de novo', async () => {
-    await montar(estadoDe('QUEM', { estado: 'falhou' }));
+    await montar(
+      estadoDe('QUEM', { estado: 'falhou', pergunta: 'Cobre vidro?' })
+    );
+    expect(peca.find('[data-pergunta]').text()).toContain('“Cobre vidro?”');
     expect(faixa().text()).toContain(
       'O agente não conseguiu responder a Marcela.'
     );

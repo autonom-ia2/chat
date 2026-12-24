@@ -1,25 +1,28 @@
 # O agente voltou para dar a resposta que ficou devendo sobre o seguro (#4148): ela responde mesmo? Quem diz é o modelo, num campo fechado da
-# própria resposta. A que não responde não sai para o cliente: o turno cala (`VoltaDoSeguro`), e quem o acionou tenta de novo.
+# própria resposta. Só a que não responde nada fica sem sair: ele tenta mais uma vez no mesmo turno (`InsistirNaVolta`), e depois o turno
+# cala (`VoltaDoSeguro`). A que responde uma parte, ou diz que a apólice não traz aquilo, sai, e a equipe completa.
 class Autonomia::Agents::Operate::DesfechoDaVolta
   CAMPO = 'desfecho_da_volta'.freeze
   RESPONDEU = 'respondeu'.freeze
   COM_A_EQUIPE = 'com_a_equipe'.freeze
   NAO_RESPONDEU = 'nao_respondeu'.freeze
+  # O motivo do silêncio quando nem a segunda ida respondeu.
+  NEM_DE_NOVO = 'nao_respondeu_de_novo'.freeze
   VALORES = [RESPONDEU, COM_A_EQUIPE, NAO_RESPONDEU].freeze
   PROPRIEDADE = {
     type: 'string', enum: VALORES,
-    description: 'O que a sua `reply` faz com a pergunta que ficou aberta: `respondeu` se ela traz a resposta (mesmo que a equipe complete o ' \
-                 'resto), entrega o que a pessoa pediu ou pergunta o que só ela sabe (de qual carro ela fala); `com_a_equipe` se só diz ' \
-                 'que você não achou ou que a equipe responde; `nao_respondeu` se não faz nada disso (recusa, foge da pergunta ou ' \
-                 'comenta o aviso). Preencha sempre.'
+    description: 'O que a sua `reply` faz com a pergunta que ficou aberta: `respondeu` se ela traz a resposta inteira, entrega o que a pessoa ' \
+                 'pediu, pergunta o que só ela sabe (de qual carro ela fala) ou é só o sinal de silêncio porque ela já ouviu a ' \
+                 'resposta; `com_a_equipe` se responde só uma parte, ou diz que você não achou aquilo e que a equipe confirma; ' \
+                 '`nao_respondeu` se não faz nada disso (recusa, foge da pergunta ou comenta o aviso). Preencha sempre.'
   }.freeze
 
   # O que o modelo declarou, ou nil quando a IA falhou.
   attr_reader :valor
 
-  # aceitos: os desfechos que podem sair para o cliente nesta volta.
-  def initialize(aceitos)
-    @aceitos = aceitos
+  # insiste: pedir a resposta mais uma vez no mesmo turno.
+  def initialize(insiste: true)
+    @insiste = insiste
   end
 
   def schema(base)
@@ -33,5 +36,13 @@ class Autonomia::Agents::Operate::DesfechoDaVolta
     @valor = resposta[CAMPO] if resposta && VALORES.include?(resposta[CAMPO])
   end
 
-  def recusado? = @valor.present? && @aceitos.exclude?(@valor)
+  def recusado? = @valor == NAO_RESPONDEU
+
+  def com_a_equipe? = @valor == COM_A_EQUIPE
+
+  def insistir?(resposta)
+    @insistiu = @insiste && (recusado? || resposta['reply'].blank?)
+  end
+
+  def insistiu? = @insistiu == true
 end

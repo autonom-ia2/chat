@@ -24,8 +24,8 @@ class Autonomia::Agents::Operate::ResponderAoEventoDaCobertura < Autonomia::Agen
 
   def nota = @evento.nota_do_sistema(ditas_na_ligacao)
 
-  # A apólice pode não dizer: aí o cliente ouve que a equipe responde.
-  def desfechos_aceitos = [Desfecho::RESPONDEU, Desfecho::COM_A_EQUIPE]
+  # O que ele já ouviu na ligação não se repete: ali, calar pode ser a resposta.
+  def insiste? = ditas_na_ligacao.empty?
 
   def ditas_na_ligacao
     @ditas_na_ligacao ||= @evento.falas_na_ligacao(@conversation)
@@ -46,7 +46,7 @@ class Autonomia::Agents::Operate::ResponderAoEventoDaCobertura < Autonomia::Agen
   end
 
   def a_equipe_responde?
-    delivery.volta&.valor == Desfecho::COM_A_EQUIPE || !(@evento.lida || delivery.cobertura_em_maos?)
+    delivery.volta&.com_a_equipe? || !(@evento.lida || delivery.cobertura_em_maos?)
   end
 
   def delivery

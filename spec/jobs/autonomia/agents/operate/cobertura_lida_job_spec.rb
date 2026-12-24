@@ -116,12 +116,46 @@ RSpec.describe Autonomia::Agents::Operate::CoberturaLidaJob, :aggregate_failures
       expect(lido('user')).to include('transcrito automaticamente]: cobre o retrovisor?')
     end
 
+    it 'a pergunta no fim de um áudio longo chega inteira' do
+      longo = "#{'bati o carro. ' * 320}cobre o retrovisor?"
+      pergunta.update!(content: nil)
+      pergunta.attachments.create!(account: account, file_type: :audio, meta: { 'transcribed_text' => longo })
+      rodar
+
+      expect(lido('user')).to include('cobre o retrovisor?')
+    end
+
     context 'when a fala não responde' do
       let(:declara) { 'nao_respondeu' }
 
-      it 'ela não sai: ele tenta de novo, e depois a equipe recebe a conversa' do
-        expect { rodar }.to have_enqueued_job(described_class).with(conversa.id, pedido, passo(tentativa: 1))
-        rodar({ tentativa: 1 })
+      # A segunda ida: uma só, sem ferramenta e com prazo.
+      def na_segunda(desfecho)
+        texto = { reply: 'A de vidros está contratada.', confidence: 0.9, should_handoff: false, handoff_reason: nil, used_snippet_ids: [],
+                  answered_from_knowledge: false, desfecho_da_volta: desfecho }.to_json
+        allow(cliente).to receive(:create).and_return({ text: texto })
+      end
+
+      it 'o agente tenta de novo no mesmo turno, e a resposta que responde sai' do
+        na_segunda('respondeu')
+        rodar
+
+        expect(cliente).to have_received(:create).once.with(hash_including(total_timeout: Autonomia::Agents::InsistirNaVolta::PRAZO))
+        expect(falas).to eq(['A de vidros está contratada.'])
+        expect(conversa.reload.bot_handoff_waiting?).to be(false)
+      end
+
+      it 'se nem de novo ela responde, não sai, e a equipe recebe a conversa na hora' do
+        na_segunda('nao_respondeu')
+        expect { rodar }.not_to have_enqueued_job(described_class)
+
+        expect(cliente).to have_received(:create).once
+        expect(falas).to be_empty
+        expect(conversa.reload.bot_handoff_waiting?).to be(true)
+      end
+
+      it 'a segunda ida que passa do prazo não segura o cliente: a equipe é chamada' do
+        allow(cliente).to receive(:create).and_raise(Crm::Ai::ResponsesClient::Error.new('network_timeout'))
+        rodar
 
         expect(falas).to be_empty
         expect(conversa.reload.bot_handoff_waiting?).to be(true)

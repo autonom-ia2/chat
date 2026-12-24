@@ -8,6 +8,8 @@ module Autonomia
     # SEGURANÇA: o prompt montado (scaffold + instruction) vai direto ao ResponsesClient via
     # `instructions` e é descartado. NUNCA entra no AnswerResult nem em log.
     class Answerer
+      include InsistirNaVolta
+
       # Recusa "não tenho/não encontrei informação" (pt/en). Determinístico, p/ rebaixar confiança (P2.1).
       # NÃO casa recusa de injeção/fora-de-escopo (texto próprio) nem negação factual firme ("não, a X não faz").
       NO_INFO_PATTERNS = [
@@ -388,8 +390,8 @@ module Autonomia
           max_rodadas: @max_rodadas,
           **{ max_segundos: @max_segundos, timeout: (PROVA_TIMEOUT_S if @prova), leitura: leitura_no_turno,
               ouvinte: ouvinte_do_operador }.compact
-        ) { |calls| execute_tool_calls(calls) }
-        resposta_do_modelo(raw[:text]).tap { |parsed| @delivery&.campo_a_mais&.ler(parsed) } # #4011, #4148
+        ) { |calls| execute_tool_calls(calls).tap { |saidas| guardar_para_a_volta(saidas) } }
+        insistir_na_volta(resposta_do_modelo(raw[:text]).tap { |parsed| @delivery&.campo_a_mais&.ler(parsed) }) # #4011, #4148
       rescue Crm::Ai::ResponsesClient::Error, JSON::ParserError => e
         ia_indisponivel(e)
       end

@@ -11,13 +11,16 @@ import { semPontoSolto } from '../../../carteira/semPontoSolto';
 // resolve. Resolvido, a faixa diz que o agente vai responder, com "Desfazer".
 // Passadas as 24 horas do WhatsApp, ela não promete isso: o botão é o do modelo
 // de mensagem, que chama o cliente de volta, ou o de criar o primeiro.
+// Quando quem responde é a pessoa, a faixa repete a pergunta do cliente.
 const props = defineProps({
   // 'QUEM' | 'CONFERIR' | 'SEM_SEGURO' | 'SEM_PDF' | 'PDF_DIFERENTE' |
   // 'PDF_NAO_CONFIRMADO' | 'PDF_DE_OUTRO' | 'FALTA_DADO'
   motivo: { type: String, required: true },
-  // 'pedindo' | 'pronto' | 'lendo' | 'esperando' | 'falhou'
+  // 'pedindo' | 'pronto' | 'lendo' | 'esperando' | 'falhou' | 'falta'
   estado: { type: String, default: 'pedindo' },
   nome: { type: String, default: '' },
+  // O que o cliente perguntou, quando a resposta é da pessoa.
+  pergunta: { type: String, default: '' },
   // "Auto · Seguradora Exemplo · Onix 2022"
   seguro: { type: String, default: '' },
   // Em nome de quem o seguro chegou: é o que decide o "É de Marcela". Sem ele,
@@ -75,6 +78,7 @@ const FRASES = {
   lendo: 'PRONTO_LENDO',
   esperando: 'RESOLVIDO',
   falhou: 'FALHOU',
+  falta: 'FALTA',
 };
 const PEDEM_PDF = ['SEM_SEGURO', 'SEM_PDF', 'PDF_DE_OUTRO'];
 // As perguntas de "É" e "Não é".
@@ -91,9 +95,11 @@ const frase = computed(() => {
     ? ts('PRONTO_PARA_MANDAR')
     : ts(FRASES[props.estado]);
 });
-// O que acontece depois das 24 horas, dito antes do toque e depois dele.
+// O que o agente já disse, ou o que acontece depois das 24 horas, dito antes do
+// toque e depois dele.
 const depois = computed(() => {
   if (pedindo.value) return props.faltaChamar ? ts('DEPOIS') : '';
+  if (props.estado === 'falta') return ts('FALTA_PORQUE');
   if (!esperando.value) return '';
   if (!chamando.value) return ts('CHAMADO');
   return ts(DO_MODELO[props.modelo].depois);
@@ -115,7 +121,9 @@ const dono = computed(() => {
     : ts('NO_NOME_DE', { segurado });
 });
 const mostraSeguro = computed(
-  () => !['falhou', 'esperando'].includes(props.estado) && Boolean(props.seguro)
+  () =>
+    !['falhou', 'falta', 'esperando'].includes(props.estado) &&
+    Boolean(props.seguro)
 );
 const conferindo = computed(
   () => pedindo.value && PERGUNTAS.includes(props.motivo)
@@ -145,6 +153,7 @@ const APARENCIAS = {
   esperando: ['i-lucide-check', 'bg-n-teal-3 text-n-teal-11'],
   chamando: ['i-lucide-message-circle', 'bg-n-blue-3 text-n-blue-11'],
   falhou: ['i-lucide-circle-alert', 'bg-n-ruby-3 text-n-ruby-11'],
+  falta: ['i-lucide-message-circle', 'bg-n-blue-3 text-n-blue-11'],
 };
 const aparencia = computed(
   () => APARENCIAS[chamando.value ? 'chamando' : props.estado]
@@ -200,6 +209,13 @@ const tocar = evento => {
       <div class="flex flex-col min-w-0 gap-1">
         <p class="m-0 text-base font-semibold leading-6 text-pretty">
           {{ frase }}
+        </p>
+        <p
+          v-if="pergunta"
+          data-pergunta
+          class="m-0 text-sm font-medium leading-5 break-words text-pretty text-n-slate-12"
+        >
+          {{ ts('A_PERGUNTA', { pergunta }) }}
         </p>
         <p
           v-if="dono"

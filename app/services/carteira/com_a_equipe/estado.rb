@@ -1,9 +1,10 @@
 # O que a faixa da conversa mostra agora (#4148), ou nil.
 #
-#   { evento:, motivo:, estado: 'pedindo' | 'lendo' | 'pronto' | 'esperando' | 'falhou', seguro: { tipo:, ramoOriginal:, seguradora:, bem: },
-#     apoliceId:, segurado:, outroNome:, outroDocumento:, podeDesfazer:, faltam: [...], naoLeu:,
-#     podeGuardar:, pdf:, foraDoPrazo:, chamado: }
+#   { evento:, motivo:, estado: 'pedindo' | 'lendo' | 'pronto' | 'esperando' | 'falhou' | 'falta',
+#     seguro: { tipo:, ramoOriginal:, seguradora:, bem: }, apoliceId:, segurado:, outroNome:, outroDocumento:, podeDesfazer:, faltam: [...], naoLeu:,
+#     podeGuardar:, pdf:, foraDoPrazo:, chamado:, pergunta: }
 #
+# pergunta: o que o cliente perguntou, quando é a pessoa que vai responder ('falhou' e 'falta').
 # foraDoPrazo: passaram as 24 horas do WhatsApp, e só um modelo de mensagem chama o cliente. chamado: a equipe já mandou um.
 #
 # A pergunta aparece só quando ela serve: a conversa está na mão da equipe, ninguém respondeu o cliente depois da pergunta e o motivo ainda
@@ -13,9 +14,9 @@ class Carteira::ComAEquipe::Estado
 
   attr_reader :registro
 
-  def initialize(conversa)
+  def initialize(conversa, registro = EQUIPE.ultimo(conversa))
     @conversa = conversa
-    @registro = EQUIPE.ultimo(conversa)
+    @registro = registro
     @dados = @registro&.metadata.to_h
   end
 
@@ -24,7 +25,7 @@ class Carteira::ComAEquipe::Estado
 
     { evento: @registro.id, motivo: motivo, estado: estado, seguro: seguro, apoliceId: apolice&.id, segurado: segurado,
       outroNome: outro_nome?, outroDocumento: outro_documento?, podeDesfazer: pode_desfazer?, faltam: faltam, naoLeu: @dados['nao_leu'] == true,
-      podeGuardar: le_pdf?, pdf: pdf, foraDoPrazo: fora_do_prazo?, chamado: EQUIPE.chamado?(@conversa, @registro) }
+      podeGuardar: le_pdf?, pdf: pdf, foraDoPrazo: fora_do_prazo?, chamado: EQUIPE.chamado?(@conversa, @registro), pergunta: pergunta }
   end
 
   def motivo = @dados['motivo']
@@ -39,6 +40,8 @@ class Carteira::ComAEquipe::Estado
 
     fora_do_prazo? ? EQUIPE::ESPERANDO : EQUIPE::PRONTO
   end
+
+  def pergunta = (EQUIPE::Pergunta.new(@registro).texto if [EQUIPE::FALHOU, EQUIPE::FALTA].include?(estado))
 
   # Ainda é verdade que falta alguém resolver isto.
   def vale?

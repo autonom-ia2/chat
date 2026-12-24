@@ -636,33 +636,57 @@ RSpec.describe 'O seguro com a equipe', :aggregate_failures, type: :request do
       expect(falas).to eq(['Vale até março.'])
     end
 
-    %w[nao_respondeu com_a_equipe].each do |desfecho|
-      it "a fala que o modelo declara #{desfecho} não sai: ele tenta de novo por dentro, e a faixa continua com a mesma pessoa" do
-        o_agente_passou!
-        escolher!
-        a_ia_responde('Não posso seguir esse pedido.', desfecho: desfecho)
-        o_agente_volta!
-
-        expect(pedidos.size).to eq(Carteira::ComAEquipe::Andar::TENTATIVAS)
-        expect(falas).to be_empty
-        expect(conversa.reload.assignee).to eq(ana)
-        expect(faixa).to include('estado' => 'falhou')
-      end
-    end
-
-    it 'a tentativa que não falou e anotou outro motivo para tudo: a faixa mostra o motivo novo' do
+    it 'a fala que não responde nada não sai: a mesma pessoa recebe a conversa de volta, é avisada e vê a pergunta do cliente' do
       o_agente_passou!
       escolher!
-      a_ia_responde('A equipe vê isso.', desfecho: 'com_a_equipe') do |opcoes|
-        ferramenta = Autonomia::Agents::Tools::Native::SegurosDoCliente
-        ferramenta.new(agent: agent, params: { 'cobertura' => true }, delivery: opcoes[:delivery]).call
-      end
-      o_agente_volta!
+      a_ia_responde('Não posso seguir esse pedido.', desfecho: 'nao_respondeu')
+      perform_enqueued_jobs(only: EventDispatcherJob) { o_agente_volta! }
 
       expect(pedidos.size).to eq(1)
       expect(falas).to be_empty
       expect(conversa.reload.assignee).to eq(ana)
-      expect(faixa).to include('motivo' => 'SEM_PDF', 'estado' => 'pedindo')
+      expect(ana.notifications.conversation_assignment.where(primary_actor: conversa)).to exist
+      expect(faixa).to include('estado' => 'falhou', 'pergunta' => 'Meu seguro vence quando?')
+    end
+
+    it 'a que responde uma parte sai, a conversa volta para a mesma pessoa, e a faixa diz que falta ela responder' do
+      o_agente_passou!
+      escolher!
+      a_ia_responde('A data eu não achei: a equipe confirma.', desfecho: 'com_a_equipe')
+      o_agente_volta!
+
+      expect(falas).to eq(['A data eu não achei: a equipe confirma.'])
+      expect(conversa.reload.assignee).to eq(ana)
+      expect(faixa).to include('estado' => 'falta', 'pergunta' => 'Meu seguro vence quando?')
+
+      create(:message, account: account, conversation: conversa, inbox: canal.inbox, message_type: :outgoing, sender: ana, content: 'Em março.')
+      expect(faixa).to be_nil
+    end
+
+    it 'da pergunta longa a faixa mostra o fim, e a mensagem que é só o CPF não aparece nela' do
+      pergunta.update!(content: "#{'Bati o carro ontem. ' * 10}Cobre o retrovisor?")
+      o_agente_passou!
+      texto = Carteira::ComAEquipe::Pergunta.new(registros.last).texto
+      expect(texto).to start_with('…').and end_with('Cobre o retrovisor?')
+
+      pergunta.update!(content: '100.200.300-88')
+      expect(Carteira::ComAEquipe::Pergunta.new(registros.last).texto).to be_nil
+    end
+
+    { 'com_a_equipe' => 1, 'nao_respondeu' => 0 }.each do |desfecho, saem|
+      it "a volta que descobre que falta o PDF e declara #{desfecho}: a faixa pede o PDF, e não o que já foi resolvido" do
+        o_agente_passou!
+        escolher!
+        a_ia_responde('A equipe vê isso.', desfecho: desfecho) do |opcoes|
+          ferramenta = Autonomia::Agents::Tools::Native::SegurosDoCliente
+          ferramenta.new(agent: agent, params: { 'cobertura' => true }, delivery: opcoes[:delivery]).call
+        end
+        o_agente_volta!
+
+        expect(falas.size).to eq(saem)
+        expect(conversa.reload.assignee).to eq(ana)
+        expect(faixa).to include('motivo' => 'SEM_PDF', 'estado' => 'pedindo')
+      end
     end
 
     it 'a pergunta feita em áudio chega escrita ao agente' do
@@ -683,7 +707,6 @@ RSpec.describe 'O seguro com a equipe', :aggregate_failures, type: :request do
       end
       o_agente_volta!
 
-      expect(pedidos.size).to eq(Carteira::ComAEquipe::Andar::TENTATIVAS)
       expect(falas).to be_empty
       expect(faixa).to include('estado' => 'falhou')
     end

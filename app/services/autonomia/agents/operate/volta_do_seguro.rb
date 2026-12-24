@@ -4,18 +4,24 @@
 # O AVISO, que só o modelo lê, vai no contexto do turno (#4148): no lugar da mensagem do cliente, a regra contra quem tenta mandar no agente o
 # recusava, e o cliente lia a recusa. Ali fica uma frase neutra, e a pergunta está no histórico, que aqui traz também o que ele falou em áudio.
 #
-# A RESPOSTA QUE NÃO RESPONDE não sai (`DesfechoDaVolta`): vira silêncio, que no turno de evento é falha.
+# A RESPOSTA QUE NÃO RESPONDE NADA não sai (`DesfechoDaVolta`): vira silêncio, que no turno de evento é falha.
 #
 # O PDF DA APÓLICE que o turno mandaria e não saiu cala a fala também: ela diria que foi.
 module Autonomia::Agents::Operate::VoltaDoSeguro
   Desfecho = ::Autonomia::Agents::Operate::DesfechoDaVolta
   ENTREGA_DO_PDF = ::Autonomia::Agents::Tools::Native::SegurosDoCliente::EntregaDaApolice
   AUDIO_TRANSCRITO = ::Autonomia::Agents::Operate::NoMeioDoTurno::AUDIO_TRANSCRITO
+  SEM_RESPOSTA = ['vazio', Desfecho::NAO_RESPONDEU].freeze
   NO_LUGAR_DA_FALA = '(Responda agora a pergunta que ficou aberta.)'.freeze
 
   private
 
-  def query = NO_LUGAR_DA_FALA
+  # O histórico corta a mensagem longa no fim, e a pergunta costuma estar ali: a que não cabe nele vem inteira.
+  def query
+    aberta = pergunta_aberta
+    cabe = aberta.to_s.length + AUDIO_TRANSCRITO.length <= ::Autonomia::Agents::Config::MAX_HISTORY_ITEM_CHARS
+    cabe ? NO_LUGAR_DA_FALA : "#{NO_LUGAR_DA_FALA}\n#{aberta}"
+  end
 
   # Cada áudio do cliente no lugar dele na conversa: a pergunta pode ser anterior à última mensagem (a placa, o CPF).
   def history
@@ -32,18 +38,25 @@ module Autonomia::Agents::Operate::VoltaDoSeguro
   def contexto_do_turno_com_passagem = [super, nota].compact.join("\n\n")
 
   # A busca na base procura a pergunta que ficou aberta, e não a frase acima.
-  def pergunta_da_busca(question)
+  def pergunta_da_busca(question) = pergunta_aberta || question
+
+  def pergunta_aberta
+    return @pergunta_aberta if defined?(@pergunta_aberta)
+
     aberta = @conversation.messages.incoming.find_by(id: @evento.mensagem_id)
-    [aberta&.content, *em_audio[aberta&.id]].compact_blank.join("\n").presence || question
+    @pergunta_aberta = [aberta&.content, *em_audio[aberta&.id]].compact_blank.join("\n").presence
   end
 
   def preparar_a_entrega
     super
-    delivery.volta = Desfecho.new(desfechos_aceitos)
+    delivery.volta = Desfecho.new(insiste: insiste?)
   end
 
+  def insiste? = true
+
   def motivo_do_silencio(result)
-    super || (Desfecho::NAO_RESPONDEU if delivery.volta&.recusado?)
+    motivo = super || (Desfecho::NAO_RESPONDEU if delivery.volta&.recusado?)
+    SEM_RESPOSTA.include?(motivo) && delivery.volta&.insistiu? ? Desfecho::NEM_DE_NOVO : motivo
   end
 
   # { id da mensagem => [o que já foi transcrito dela] }, no turno em que ela chegou.

@@ -220,6 +220,9 @@ class Autonomia::Agents::Tools::Delivery
   # #4148: a volta com a resposta do seguro (`Operate::DesfechoDaVolta`), que pede ao modelo um campo a mais: se a fala responde. nil fora dela.
   attr_accessor :volta
 
+  # #4148: nela, o que ainda falta para falar do seguro (`Carteira::ComAEquipe::Motivo`), pela última consulta. nil: nada.
+  attr_accessor :falta_no_seguro
+
   # O campo a mais deste turno. A marcação e a volta nunca vêm juntas: o turno de evento não tem marcação.
   def campo_a_mais = marcacao || volta
 

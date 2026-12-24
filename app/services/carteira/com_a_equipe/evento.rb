@@ -33,7 +33,9 @@ class Carteira::ComAEquipe::Evento
   def pedida_em = parada&.created_at || @registro.created_at
 
   # A mensagem que ficou sem resposta.
-  def mensagem_id = @registro.message_id
+  def mensagem_id = Carteira::ComAEquipe::Pergunta.new(@registro).mensagem&.id
+
+  attr_reader :registro
 
   # -> o rótulo do motivo, ou nil quando a volta ainda é devida.
   def motivo_para_calar(conversa)
