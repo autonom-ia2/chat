@@ -630,6 +630,23 @@ describe('autonomiaGuide store — conversa guardada', () => {
       expect(pendente).toBe('b');
     });
 
+    it('duas fotos sem legenda: a que falhou continua na conversa', () => {
+      const foto = nome => ({
+        pergunta: 'Veja o que enviei.',
+        anexos: [{ nome, tipo: 'imagem' }],
+      });
+      store.hidratar(
+        daConversa([
+          ida('a', 'failed', foto('antes.jpg')),
+          ida('b', 'done', foto('depois.jpg')),
+        ]),
+        avisos
+      );
+      expect(
+        store.messages.flatMap(m => (m.anexos || []).map(item => item.nome))
+      ).toEqual(['antes.jpg', 'depois.jpg']);
+    });
+
     it('a que foi respondida e a que já teve a ação feita continuam lá', () => {
       store.hidratar(
         daConversa([

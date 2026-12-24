@@ -563,10 +563,14 @@ const hidratar = (conversa, avisos = {}) => {
     const pergunta = grupo.map(t => t.pergunta).join('\n\n');
     const resposta = respostaDoTurno(turno, avisos, pergunta);
     // A que falhou e foi repetida em seguida aparece uma vez, com o desfecho da repetição.
+    // Com arquivo, fica: duas fotos sem legenda levam a mesma frase e não são a mesma.
     const seguinte = turnos
       .slice(turnos.indexOf(turno) + 1)
       .find(t => !t.junto_de && !t.aviso_id);
-    const repetida = resposta?.repetir && seguinte?.pergunta === pergunta;
+    const repetida =
+      resposta?.repetir &&
+      seguinte?.pergunta === pergunta &&
+      !grupo.some(t => t.anexos?.length);
     if (repetida && !trouxeAlgo(resposta)) return;
     grupo.forEach(mensagemDaPessoa);
     if (resposta) addAssistantMessage(resposta);
