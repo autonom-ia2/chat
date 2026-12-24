@@ -2722,6 +2722,13 @@ describe('AutonomiaGuideContainer — nunca no escuro', () => {
       retomar: { id: 'pedido-1', pergunta: 'cria o contato Ana' },
     });
 
+    // #4084: um aviso que chega depois não tira o botão.
+    useAutonomiaGuideStore().acrescentarAvisos([
+      { aviso_id: 7, status: 'done', resposta: 'Uma caixa caiu.' },
+    ]);
+    await flushPromises();
+    expect(wrapper.findAll('[data-tentar-de-novo]')).toHaveLength(1);
+
     await wrapper.find('[data-tentar-de-novo]').trigger('click');
     await esperarUmaBusca();
     await flushPromises();

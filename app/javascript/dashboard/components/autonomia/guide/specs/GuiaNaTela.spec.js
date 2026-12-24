@@ -260,6 +260,17 @@ describe('GuiaNaTela', () => {
     expect(naTela('[data-guia-passos]')).not.toBeNull();
   });
 
+  it('desistir de anexar um arquivo no Guia não fecha a janela em volta', async () => {
+    await JANELAS['janela nativa'](vi.fn());
+    await quadro();
+    const cancelou = vi.fn();
+    naTela('dialog[open]').addEventListener('cancel', cancelou);
+    naTela('dialog [data-guia-passos]').dispatchEvent(
+      new Event('cancel', { bubbles: true })
+    );
+    expect(cancelou).not.toHaveBeenCalled();
+  });
+
   it('fechar o formulário deixa os passos no ponto em que a pessoa lia', async () => {
     await JANELAS['janela nativa'](vi.fn());
     await quadro();

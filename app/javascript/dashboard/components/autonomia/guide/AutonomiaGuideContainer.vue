@@ -204,6 +204,9 @@ if (!props.embutido) {
 }
 
 const hasMessages = computed(() => messages.length > 0);
+const ultimaDaPergunta = computed(
+  () => messages.filter(item => !item.aviso).at(-1)?.id
+);
 
 // #697 — ao abrir, o painel sugere os artigos da Central sobre a tela aberta (a API já
 // filtra pelo papel e pelos recursos da conta). Sem artigo da tela, ou sem resposta da
@@ -651,7 +654,7 @@ const classeDoPainel = computed(() =>
           v-else-if="hasMessages"
           class="space-y-4 md:space-y-6 flex-1 flex flex-col w-full"
         >
-          <template v-for="(item, index) in messages" :key="item.id">
+          <template v-for="item in messages" :key="item.id">
             <GuideUserMessage
               v-if="item.message_type === 'user'"
               :item="item"
@@ -684,11 +687,11 @@ const classeDoPainel = computed(() =>
                 <!-- A resposta não veio: um toque manda a mesma pergunta de
                      novo, sem precisar redigitar — ou, quando ela só se
                      perdeu no caminho, busca de novo a do mesmo pedido. Só na
-                     última mensagem. -->
+                     última mensagem; o aviso que chega depois não conta. -->
                 <Button
                   v-if="
                     (item.repetir || item.retomar) &&
-                    index === messages.length - 1 &&
+                    item.id === ultimaDaPergunta &&
                     !ocupado
                   "
                   data-tentar-de-novo
