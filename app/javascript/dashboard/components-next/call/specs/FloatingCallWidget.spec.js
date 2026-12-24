@@ -1,11 +1,15 @@
 import { withFullI18n } from 'test-i18n';
 import { computed, nextTick, ref } from 'vue';
-import { mount } from '@vue/test-utils';
+import { flushPromises, mount } from '@vue/test-utils';
 import { VOICE_CALL_PROVIDERS } from 'dashboard/helper/inbox';
 import CallCard from '../CallCard.vue';
 
 const mocks = vi.hoisted(() => ({
   gavetaAberta: null,
+  algoNaFrente: null,
+  incomingCalls: [],
+  joinCall: vi.fn(),
+  push: vi.fn(),
   activeCall: null,
   twilioConnected: null,
   whatsappConnected: null,
@@ -17,7 +21,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('vue-router', () => ({
   useRoute: () => ({ params: { accountId: '1' } }),
-  useRouter: () => ({ push: vi.fn() }),
+  useRouter: () => ({ push: mocks.push }),
 }));
 
 vi.mock('vuex', () => ({
@@ -44,16 +48,17 @@ vi.mock('dashboard/composables', () => ({
 vi.mock('dashboard/composables/useJanelaAberta', async () => {
   const { ref: createRef } = await import('vue');
   mocks.gavetaAberta = createRef(false);
-  return { useJanelaAberta: () => ({ gavetaAberta: mocks.gavetaAberta }) };
+  mocks.algoNaFrente = createRef(false);
+  return { useJanelaAberta: () => mocks };
 });
 
 vi.mock('dashboard/composables/useCallSession', () => ({
   useCallSession: () => ({
     activeCall: computed(() => mocks.activeCall),
-    incomingCalls: ref([]),
+    incomingCalls: computed(() => mocks.incomingCalls),
     hasActiveCall: computed(() => Boolean(mocks.activeCall)),
     isJoining: ref(false),
-    joinCall: vi.fn(),
+    joinCall: mocks.joinCall,
     endCall: vi.fn(),
     rejectIncomingCall: vi.fn(),
     dismissCall: vi.fn(),
@@ -264,6 +269,30 @@ describe('FloatingCallWidget ao lado do Guia (#4084)', () => {
 });
 
 describe('FloatingCallWidget com uma gaveta aberta (#4168)', () => {
+  it.each([
+    [true, 0],
+    [false, 1],
+  ])(
+    'atender com algo aberto na frente (%s) muda de tela %i vez',
+    async (aberto, vezes) => {
+      vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue();
+      mocks.activeCall = null;
+      mocks.incomingCalls = [
+        { ...activeCall(VOICE_CALL_PROVIDERS.WHATSAPP), isActive: false },
+      ];
+      mocks.joinCall.mockResolvedValue({ callId: 1 });
+      mocks.algoNaFrente.value = aberto;
+
+      mountWidget().findComponent(CallCard).vm.$emit('accept');
+      await flushPromises();
+      expect(mocks.joinCall).toHaveBeenCalledTimes(1);
+      expect(mocks.push).toHaveBeenCalledTimes(vezes);
+
+      mocks.incomingCalls = [];
+      mocks.algoNaFrente.value = false;
+    }
+  );
+
   it('sobe para não tapar os botões do rodapé dela', async () => {
     mocks.activeCall = activeCall(VOICE_CALL_PROVIDERS.WHATSAPP);
     const cartao = mountWidget().find('.fixed');

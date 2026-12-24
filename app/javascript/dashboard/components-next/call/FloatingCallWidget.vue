@@ -25,7 +25,7 @@ import countriesList from 'shared/constants/countries.js';
 
 const RINGTONE_URL = '/audio/dashboard/ringtone.mp3';
 
-const { gavetaAberta } = useJanelaAberta();
+const { algoNaFrente, gavetaAberta } = useJanelaAberta();
 const route = useRoute();
 const router = useRouter();
 const store = useStore();
@@ -203,6 +203,9 @@ const handleEndCall = async () => {
 const handleJoinCall = async call => {
   if (!call || isJoining.value) return;
   const { conversation } = getCallInfo(call);
+  // Ir para a conversa fecharia a gaveta ou janela em que a pessoa escreve (#4168): ela fica onde está, e o cartão
+  // continua com "Ir para a conversa".
+  const escrevendo = algoNaFrente.value;
 
   if (hasActiveCall.value) {
     await handleEndCall();
@@ -216,7 +219,7 @@ const handleJoinCall = async call => {
     callSid: call.callSid,
   });
 
-  if (result && conversation) {
+  if (result && conversation && !escrevendo) {
     router.push({
       name: 'inbox_conversation',
       params: { conversation_id: call.conversationId },
