@@ -1,6 +1,9 @@
 # Lê as coberturas antes de o cliente perguntar (#4030; config/schedule.yml): na conta com um agente que responde sobre o seguro,
 # põe na fila o PDF que ainda não foi lido. Só o seguro que o agente pode mostrar: com dono, sem cancelamento e que ainda
 # não terminou. Uma leitura por PDF (Carteira::Coberturas.pedir).
+#
+# O seguro que já tinha as coberturas quando o pagamento passou a ser lido (#4146) não é relido aqui: a leitura é paga, e só
+# acontece quando o cliente pergunta ou quando a corretora abre o seguro.
 class Carteira::CoberturasPendentesJob < ApplicationJob
   queue_as :scheduled_jobs
 

@@ -63,6 +63,9 @@ vi.mock('dashboard/composables/store', async importOriginal => ({
   useMapGetter: nome => {
     if (nome === 'inboxes/getInbox') return { value: id => caixas.porId[id] };
     if (nome === 'globalConfig/get') return { value: config.atual };
+    if (nome === 'getCurrentUser') return { value: { available_name: 'Ana' } };
+    if (nome === 'accounts/getAccount')
+      return { value: () => ({ name: 'Corretora Exemplo' }) };
     return { value: undefined };
   },
 }));
@@ -1103,7 +1106,7 @@ describe('CuidarComentarios (#2212)', () => {
         );
         await wrapper.find('[data-ia-pedido-passo]').trigger('click');
         expect(decodeURIComponent(abrir.mock.calls[0][0])).toContain(
-          'Instagram: a caixa 7'
+          'Instagram: (caixa 7)'
         );
       });
 
@@ -1118,7 +1121,7 @@ describe('CuidarComentarios (#2212)', () => {
           AVISO.EM_TESTE.TEXTO_SEM_EMAIL
         );
         expect(wrapper.find('[data-ia-pedido-frase]').text()).toBe(
-          'Liberar o Instagram @corretora na leitura de comentários (conta 24).'
+          'Liberar os comentários do Instagram @corretora. Conta: Corretora Exemplo (24). Quem pede: Ana.'
         );
         // Sem canal de verdade, nada de "Ver a ajuda": a frase pronta é a ação.
         expect(wrapper.find('[data-ia-pedido-passo]').text()).toBe(

@@ -1,6 +1,6 @@
 <script setup>
 // #3492: o que acompanha o pedido à nossa equipe (usePedidoDaLiberacao): a frase para copiar ou, com o e-mail do atendimento, o
-// endereço escrito, com o Copiar. Muita gente no computador não tem aplicativo de e-mail: depois do toque, a caixa do endereço ganha
+// endereço escrito e o botão que copia o pedido inteiro (#4093). Muita gente no computador não tem aplicativo de e-mail: depois do toque, a caixa do endereço ganha
 // destaque e o foco. `noAlto` (#4059): o botão do passo está no topo da tela, e aqui fica só o resto.
 import { nextTick, ref, watch } from 'vue';
 import Button from 'dashboard/components-next/button/Button.vue';
@@ -78,7 +78,7 @@ watch(
           color="slate"
           variant="faded"
           :icon="pedido.copiado ? 'i-lucide-check' : 'i-lucide-copy'"
-          :label="$t(`${KEY}.${pedido.copiado ? 'COPIADO' : 'COPIAR'}`)"
+          :label="$t(`${KEY}.${pedido.copiado ? 'COPIADO' : 'COPIAR_FRASE'}`)"
           class="!min-h-11 !rounded-xl"
           @click="pedido.copiar"
         />

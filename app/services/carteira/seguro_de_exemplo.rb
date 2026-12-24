@@ -12,6 +12,14 @@ module Carteira::SeguroDeExemplo
     'Carro reserva | limite: 7 dias'
   ].freeze
 
+  PARCELAS = 10
+
+  # Uma por mês, a partir do começo. Metade já venceu: a corretora vê o agente dizer qual é a próxima.
+  def self.pagamento(comeca, hoje)
+    parcelas = Array.new(PARCELAS) { |mes| { 'vencimento' => (comeca + mes.months).iso8601, 'valor_centavos' => 24_000 } }
+    Carteira::SegurosParaOAgente::Pagamento.do_seguro({ 'quantidade' => PARCELAS, 'forma' => 'Cartão de crédito', 'parcelas' => parcelas }, hoje)
+  end
+
   def self.call(account)
     hoje = Carteira::Selo.hoje(account)
     comeca = hoje - 120
@@ -19,6 +27,7 @@ module Carteira::SeguroDeExemplo
     { hoje: hoje.iso8601,
       seguros: [{ seguro: 1, tipo: 'auto', ramo: 'Automóvel', seguradora: 'Seguradora Exemplo', numero_da_apolice: 'EXEMPLO-001',
                   o_que_esta_segurado: 'Carro de exemplo', comeca: comeca.iso8601, termina: termina.iso8601, situacao: 'valendo hoje',
-                  dias_para_terminar: (termina - hoje).to_i, preco_total_em_reais: 2400.0, coberturas: COBERTURAS }] }
+                  dias_para_terminar: (termina - hoje).to_i, preco_total_em_reais: 2400.0,
+                  pagamento: pagamento(comeca, hoje), coberturas: COBERTURAS }] }
   end
 end

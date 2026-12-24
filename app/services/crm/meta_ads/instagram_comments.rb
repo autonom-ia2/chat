@@ -9,7 +9,7 @@
 # - `needs_login`: a caixa existe, mas sem a permissão de comentários (ou esperando nova autorização); vem com o
 #   `inbox_id`, que a tela usa para pedir o login de novo (Instagram::IntegrationHelper::REAUTH_PURPOSES). O id vai só a
 #   quem vê a caixa ou pode reautorizá-la (`inbox_id_for`, a régua de SeusPosts::Caixa#id_para_quem_age, #2365); aos
-#   outros, nil;
+#   outros, nil. `reason` (#4093): 'login' (venceu, e entrar resolve) ou 'permission' (a Meta não concedeu);
 # - `not_inbox_member`: quem chama não vê a caixa do Instagram; a tela diz isso no lugar da lista.
 # nil quando o anúncio não é da conta de anúncios da conexão (a tela trata como inexistente).
 #
@@ -147,7 +147,7 @@ class Crm::MetaAds::InstagramComments
     return { status: 'not_connected', account: { username: ad_account_username(instagram_user_id), name: nil } } if channel.nil?
 
     target = { status: 'ready', account: { username: channel.provider_name, name: channel.inbox&.name }, inbox: channel.inbox }
-    return target.merge(status: 'needs_login') if channel.reauthorization_required?
+    return target.merge(status: 'needs_login', reason: 'login') if channel.reauthorization_required?
 
     target.merge(channel: channel, media_id: creative['effective_instagram_media_id'].to_s,
                  permalink_url: creative['instagram_permalink_url'])
@@ -179,7 +179,7 @@ class Crm::MetaAds::InstagramComments
   def ready_payload(target, after, leitura)
     channel = target[:channel]
     result = leitura.cliente_do_instagram(channel).comments(target[:media_id], after: after, limit: leitura.por_pagina)
-    return empty(target.merge(status: 'needs_login')) if login_error?(result)
+    return empty(target.merge(status: 'needs_login', reason: result.refusal_reason)) if login_error?(result)
     raise Error, failure(result) unless result.ok
 
     threads = threads(leitura.do_instagram(channel, target[:media_id], result.data), channel)
@@ -195,7 +195,9 @@ class Crm::MetaAds::InstagramComments
 
   def empty(target)
     payload = { status: target[:status], account: target[:account], comments: [], total: 0, next_cursor: nil }
-    target[:status] == 'needs_login' ? payload.merge(inbox_id: target[:inbox] && @inbox_id_for.call(target[:inbox])) : payload
+    return payload unless target[:status] == 'needs_login'
+
+    payload.merge(reason: target[:reason], inbox_id: target[:inbox] && @inbox_id_for.call(target[:inbox]))
   end
 
   # A resposta da própria conta vem em dobro da Graph: Crm::MetaAds::InstagramCommentThreads deixa uma só (#2313).
