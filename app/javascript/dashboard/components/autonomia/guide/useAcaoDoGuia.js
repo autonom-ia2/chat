@@ -34,7 +34,7 @@ const SEM_CERTEZA = 'sem_certeza';
 const SEM_DESFECHO = [SEM_CERTEZA, 'comecou'];
 const SEM_RESPOSTA = new Error('sem resposta');
 // Os 409 com resposta. O outro é "ainda está sendo feito".
-const COM_DESFECHO = ['feita', 'nao_feita', SEM_CERTEZA];
+const COM_DESFECHO = ['feita', 'nao_feita', 'cancelada', SEM_CERTEZA];
 
 // Na repetição já houve um envio: um 429 ou uma sessão vencida no caminho não
 // diz no que ele deu. Só o Guia diz, com o `acao_estado`.
@@ -153,6 +153,16 @@ export function useAcaoDoGuia({ aoConfirmar }) {
           estado: 'aguardando',
           resultado: corpo.error,
           avisoSeSumiu: corpo.error,
+        });
+        return;
+      }
+      // Em outra aba a pessoa disse "Não" antes de este "Sim" chegar: fica o "Não".
+      if (corpo?.acao_estado === 'cancelada') {
+        entregarDesfecho({
+          conta,
+          id: item.id,
+          estado: 'cancelada',
+          avisoSeSumiu: t('AUTONOMIA_GUIDE.ACTION.CANCELLED'),
         });
         return;
       }
