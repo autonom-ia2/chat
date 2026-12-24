@@ -682,7 +682,7 @@ const classeDoPainel = computed(() =>
         aria-live="polite"
         :aria-busy="ocupado ? 'true' : 'false'"
         :aria-label="$t('AUTONOMIA_GUIDE.A11Y.LOG')"
-        class="flex-1 flex px-4 py-4 overflow-y-auto items-start bg-n-slate-2"
+        class="flex-1 flex px-4 py-4 overflow-y-auto items-start bg-n-slate-2 [container-type:size]"
         @keydown="rolouPeloTeclado"
         @pointerdown.self="pegouABarra"
         @wheel.passive="pessoaRolou"
@@ -818,13 +818,13 @@ const classeDoPainel = computed(() =>
                 "
               >
                 <!-- O que vai sair fica à vista até a pessoa responder: num cartão mais
-                     alto que a tela, ela lê a mensagem sem perder o dia e a hora. Com o
-                     celular deitado ou o teclado aberto, cobriria os botões: aí rola. -->
+                     alto que a tela, ela lê a mensagem sem perder o dia e a hora. Com a
+                     conversa baixa (celular deitado), cobriria os botões: aí rola. -->
                 <div
                   data-o-que-muda
                   class="flex flex-col gap-2"
                   :class="{
-                    '[@media(min-height:500px)]:sticky -top-4 z-10 -mx-4 -mt-4 -mb-2 px-4 pt-4 pb-2 rounded-t-xl bg-n-amber-2':
+                    '[@container(min-height:360px)]:sticky -top-4 z-10 -mx-4 -mt-4 -mb-2 px-4 pt-4 pb-2 rounded-t-xl bg-n-amber-2':
                       daVez(item),
                   }"
                 >

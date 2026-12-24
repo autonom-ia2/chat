@@ -2780,7 +2780,7 @@ describe('AutonomiaGuideContainer — nunca no escuro', () => {
     expect(conversa.scrollTop).toBe(2000);
     const oQueMuda = wrapper.get('[data-o-que-muda]');
     expect(oQueMuda.text()).toContain(ACAO.descricao.frase);
-    const preso = '[@media(min-height:500px)]:sticky';
+    const preso = '[@container(min-height:360px)]:sticky';
     expect(oQueMuda.classes()).toContain(preso);
 
     await findByLabel(wrapper, 'AUTONOMIA_GUIDE.ACTION.CANCEL').trigger(
