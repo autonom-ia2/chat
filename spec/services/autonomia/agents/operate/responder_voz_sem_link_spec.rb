@@ -74,5 +74,14 @@ RSpec.describe Autonomia::Agents::Operate::Responder do
 
       expect(enviadas.first.content_attributes['autonomia_voice']).to be(true)
     end
+
+    it 'para quem é da equipe, o link do aviso sai em texto', :aggregate_failures do
+      Crm::AvisoNoWhatsapp::Marca.gravar(account.id, '+5511937016094', 'caso' => 'direct_stopped', 'inbox_id' => inbox.id)
+      responde("Escolha quem responde: https://painel.exemplo.com/app/accounts/#{account.id}/settings/inboxes/#{inbox.id}")
+      perform
+
+      expect(enviadas.sole.content).to include("/settings/inboxes/#{inbox.id}")
+      expect(enviadas.sole.content_attributes).not_to have_key('autonomia_voice')
+    end
   end
 end

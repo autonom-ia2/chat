@@ -265,9 +265,10 @@ module Autonomia
         # Link lido em voz não serve ao cliente (não dá para tocar nem copiar do áudio). Vale para TODA resposta em voz,
         # com ou sem as opções de paridade: a resposta com link sai em texto, o caminho de fuga de sempre. A interação de
         # link (`result.interacao`) não conta: ela já sai numa mensagem própria depois do áudio. Só método de string.
-        # Fora da Lia (`insurance_quote`): regra da casa, o comportamento dela não muda (o mesmo corte do item Agora).
+        # Fora da Lia (`insurance_quote`): regra da casa, o comportamento dela não muda (o mesmo corte do item Agora). Só com quem
+        # é da equipe o link do aviso sai em texto também nela (#4010): sem poder tocar, a pessoa não chega ao cliente.
         def resposta_com_link?(result)
-          return false if @agent.agent_type == 'insurance_quote'
+          return false if @agent.agent_type == 'insurance_quote' && quem_fala.link_do_aviso.nil?
 
           texto = result.reply.to_s.downcase
           texto.include?('http://') || texto.include?('https://')

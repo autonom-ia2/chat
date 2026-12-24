@@ -216,8 +216,7 @@ module Autonomia
         return Interacao.do_modelo(pedido, enderecos: Set.new, localizacao: @localizacao) unless pedido.is_a?(Hash) && pedido['tipo'] == 'link'
 
         do_aviso = botao_do_aviso(pedido)
-        # Já escrito no texto, o botão só o repetiria.
-        return (do_aviso unless parsed['reply'].to_s.include?(@link_do_aviso)) if do_aviso
+        return (do_aviso unless link_no_texto?(parsed)) if do_aviso
 
         enderecos = Interacao::Enderecos.do_dono(dono: [@prompt.instructions, *snippets.map { |trecho| trecho.content.to_s }],
                                                  ferramentas: @saidas_do_turno.to_a)
@@ -228,6 +227,11 @@ module Autonomia
       def botao_do_aviso(pedido)
         endereco = Interacao::Enderecos.normalizado(@link_do_aviso)
         Interacao.do_modelo(pedido, enderecos: Set[endereco]) if endereco
+      end
+
+      # Já escrito no texto, o botão só o repetiria. Compara o endereço inteiro: o de outra conversa pode começar igual.
+      def link_no_texto?(parsed)
+        Interacao::Enderecos.dos_textos([parsed['reply']]).include?(Interacao::Enderecos.normalizado(@link_do_aviso))
       end
 
       def link_recusado

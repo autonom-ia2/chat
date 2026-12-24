@@ -127,6 +127,11 @@ RSpec.describe Autonomia::Agents::Answerer do
       expect(atender_a_equipe).to have_attributes(reply: "Responda por aqui: #{url}", interacao: nil)
     end
 
+    it 'o endereço de outra conversa no texto, que começa igual, não tira o botão certo' do
+      modelo_responde(link, reply: "Responda por aqui: #{url}8.")
+      expect(atender_a_equipe.interacao).to include('url' => url)
+    end
+
     it 'outro endereço do painel não sai nem para a equipe', :aggregate_failures do
       modelo_responde(link)
       ["#{url}8", "#{url}/8", url.delete_suffix('/7'), "https://painel.exemplo.com/app/accounts/#{account.id}/settings"].each do |aviso|
@@ -152,7 +157,8 @@ RSpec.describe Autonomia::Agents::Answerer do
       modelo_responde(nil)
       atender_a_equipe
       atender(query: 'e agora?')
-      expect(pedidos.first.except(:tools)).to eq(pedidos.last.except(:tools))
+      expect(pedidos.size).to eq(2)
+      expect(pedidos.first).to eq(pedidos.last)
     end
   end
 
