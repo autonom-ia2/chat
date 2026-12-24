@@ -108,6 +108,8 @@
       "SEM_NUMERO": "number didn’t load"
     },
     "VAZIA": {
+      "PRIMEIRA_NO_WHATSAPP": "Send a hi from another phone to the store number. The conversation shows up here.",
+      "PRIMEIRA": "Send a test message to the store. The conversation shows up here.",
       "MINHAS": "No conversations with you right now.",
       "PARA_PEGAR": "Nothing to pick up. All caught up.",
       "TODAS": "No open conversations.",

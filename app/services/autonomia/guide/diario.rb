@@ -166,14 +166,16 @@ module Autonomia::Guide::Diario
 
   # A mesma trava do UPDATE: segura quem vai alterar a linha, e não quem só cria algo ligado a ela.
   TRAVA = 'FOR NO KEY UPDATE'.freeze
+  # A do DELETE, tomada antes de ler os filhos: um que chegasse entre a leitura e o DELETE sumiria sem ser anotado (#4165).
+  TRAVA_DE_APAGAR = 'FOR UPDATE'.freeze
 
   # A linha como o Postgres a tem, ou só as colunas pedidas. Campo cifrado volta
   # cifrado: nada passa pelo tipo do Rails.
-  def linha(objeto, colunas = nil, travar: false)
+  def linha(objeto, colunas = nil, trava: nil)
     classe = objeto.class
     conexao = classe.connection
     sql = "SELECT row_to_json(t) FROM #{conexao.quote_table_name(classe.table_name)} t " \
-          "WHERE #{conexao.quote_column_name(classe.primary_key)} = #{conexao.quote(objeto.id)}#{" #{TRAVA}" if travar}"
+          "WHERE #{conexao.quote_column_name(classe.primary_key)} = #{conexao.quote(objeto.id)}#{" #{trava}" if trava}"
     dados = JSON.parse(conexao.select_value(sql) || '{}')
     colunas ? dados.slice(*colunas) : dados
   end
@@ -193,7 +195,7 @@ module Autonomia::Guide::Diario
     return yield unless registravel?(objeto)
 
     objeto.class.transaction do
-      antes = linha(objeto, travar: true)
+      antes = linha(objeto, trava: TRAVA)
       yield.tap { anotar_diferenca(objeto, antes) }
     end
   end
@@ -205,7 +207,7 @@ module Autonomia::Guide::Diario
   end
 
   def antes_de_alterar(objeto)
-    sessao.guardar_antes(objeto, linha(objeto, travar: true)) if registravel?(objeto)
+    sessao.guardar_antes(objeto, linha(objeto, trava: TRAVA)) if registravel?(objeto)
   end
 
   def depois_de_alterar(objeto)
@@ -227,7 +229,7 @@ module Autonomia::Guide::Diario
   def antes_de_apagar(objeto)
     return unless registravel?(objeto)
 
-    sessao.guardar_antes(objeto, linha(objeto))
+    sessao.guardar_antes(objeto, linha(objeto, trava: TRAVA_DE_APAGAR))
     Pendurados.new(objeto, sessao).anotar
   end
 

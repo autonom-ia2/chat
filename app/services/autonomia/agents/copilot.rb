@@ -17,7 +17,9 @@ module Autonomia
       end
 
       # -> Autonomia::Agents::AnswerResult (com reply garantido p/ o atendente revisar)
-      def suggest
+      # `so_consulta` (#4165): pedir uma sugestão não grava em outro sistema nem gera cobrança de consulta. Na conversa com
+      # o copiloto (`ConversationChat`), quem pede é a pessoa, por escrito: ele segue com todas as ferramentas.
+      def suggest(so_consulta: true)
         # AUDIÊNCIA = :customer. O rascunho do copiloto é texto CLIENTE-FACING: ele é inserido direto no
         # composer de resposta ao cliente (ConversationCopilot#draft_reply, widget reply_suggestion). Por
         # isso NÃO usamos :attendant aqui (geraria meta-texto "sugestão ao atendente" no campo do cliente).
@@ -25,7 +27,7 @@ module Autonomia
         # não cita "material" (decisão do PO). :attendant fica reservado p/ um copiloto analítico futuro.
         # Tema 14 (#1434) e #2918: as mesmas rodadas da produção (ajudante, pronta), pela régua do Testar.
         Answerer.new(agent: @agent, query: @message, history: @history, audience: :customer, documents: @documents,
-                     retrieval_query: @retrieval_query, **Playground.rodadas(@agent)).answer
+                     so_consulta: so_consulta, retrieval_query: @retrieval_query, **Playground.rodadas(@agent)).answer
       end
     end
   end

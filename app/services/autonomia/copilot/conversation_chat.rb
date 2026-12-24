@@ -54,7 +54,7 @@ module Autonomia
         # usa só a pergunta do atendente; o LLM continua recebendo a query composta inteira.
         result = Autonomia::Agents::Copilot.new(
           agent: agent, message: operator_query, history: @history, retrieval_query: @message, documents: documentos
-        ).suggest
+        ).suggest(so_consulta: false)
         chat_result(result)
       rescue StandardError => e
         Rails.logger.error("Autonomia copilot chat failed (conv #{@conversation&.id}): #{e.class.name}")

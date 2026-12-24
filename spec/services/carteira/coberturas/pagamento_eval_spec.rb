@@ -11,7 +11,7 @@ RSpec.describe Carteira::Coberturas::Pagamento, :aggregate_failures do
   let(:account) { conta_com_carteira }
 
   before do
-    allow(Carteira::Coberturas).to receive(:liberada?).and_return(true)
+    allow(Carteira::Coberturas).to receive(:confere?).and_return(true)
     WebMock.allow_net_connect!
   end
 

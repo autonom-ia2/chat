@@ -24,9 +24,22 @@ class Autonomia::Guide::DevolverNomeDaEtiquetaJob < ApplicationJob
   # A última troca de cada etiqueta vai direto ao nome que ela tem agora: alguém pode tê-la renomeado depois do desfazer,
   # e até criado outra com o nome antigo. A etiqueta que não existe mais fica de fora.
   def ate_o_nome_de_agora(trocas, titulos)
+    trocas = trocas.select { |id, *| titulos.key?(id) }
     ultimas = trocas.each_with_index.to_h { |(id, *), indice| [id, indice] }
-    trocas.each_with_index.filter_map do |(id, tirar, por), indice|
-      [tirar, ultimas[id] == indice ? titulos[id] : por] if titulos.key?(id)
+    esperam = []
+    passos = trocas.each_with_index.map do |(id, tirar, por), indice|
+      next [tirar, por] unless ultimas[id] == indice
+      next [tirar, titulos[id]] unless ainda_sai?(trocas, indice, titulos[id])
+
+      esperam << [passagem(id), titulos[id]]
+      [tirar, passagem(id)]
     end
+    passos + esperam
   end
+
+  # O nome de agora é um que outra etiqueta do mesmo pedido ainda vai largar: ir direto misturaria as conversas das duas.
+  # Elas esperam num nome só delas e chegam depois.
+  def ainda_sai?(trocas, indice, titulo) = trocas.drop(indice + 1).any? { |_id, tirar, _por| tirar == titulo }
+
+  def passagem(id) = "guia-devolvendo-#{id}"
 end
