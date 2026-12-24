@@ -80,16 +80,21 @@ module Autonomia::PerguntaRepetida
     turno.respondido? && guardado['status'] == ::Autonomia::Guide::Pedido::PENDENTE && !::Autonomia::Guide::Pedido.tem_fila?(turno.pedido_id)
   end
 
+  # O pendente que venceu perdeu o processo que cuidava dele: a falha fica no turno, e a conversa reaberta a mostra.
   def fechar_com_o_guardado(turno)
+    if turno.pendente?
+      ::Autonomia::Guide::Turno.falhar(turno.pedido_id, ::Autonomia::Guide::Registro.new.diagnostico(erro: 'pedido_vencido'))
+      turno.reload
+    end
     ::Autonomia::Guide::Pedido.abrir(account: Current.account, user: Current.user, id: turno.pedido_id)
     return ::Autonomia::Guide::Pedido.falhar(turno.pedido_id, resposta_guardada(turno)) if trabalho_falhou?(turno)
 
     ::Autonomia::Guide::Pedido.concluir(turno.pedido_id, resposta_guardada(turno))
   end
 
-  # O pendente que venceu perdeu o processo que cuidava dele. O Guia fora do ar tem frase própria na tela.
+  # O Guia fora do ar tem frase própria na tela.
   def trabalho_falhou?(turno)
-    turno.pendente? || (turno.status == ::Autonomia::Guide::Turno::FALHOU && !turno.fora_do_ar?)
+    turno.status == ::Autonomia::Guide::Turno::FALHOU && !turno.fora_do_ar?
   end
 
   # Como a conversa reaberta a mostra: com o acesso que a pessoa tem hoje. A ação já decidida não volta a pedir o sim.

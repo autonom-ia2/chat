@@ -284,10 +284,13 @@ class Autonomia::Guide::Contexto
     @andamento_anterior.registros.each { |registro| lido({ id: registro }.to_json) }
   end
 
-  # Ligada ao turno já na abertura: se o processo cair, a retomada a encontra por ele.
+  # Ligada ao turno já na abertura, com o acesso de quem pediu: se o processo cair depois, a tela e a retomada ainda
+  # sabem o que foi feito (#4083), e quem perder o acesso não ouve isso de novo.
   def abrir_execucao
     ::Autonomia::Guide::Execucao.abrir(account: @account, user: @user).tap do |execucao|
-      ::Autonomia::Guide::Turno.find_by(id: @turno_id)&.update!(execution_id: execucao.id) if @turno_id
+      turno = ::Autonomia::Guide::Turno.find_by(id: @turno_id) if @turno_id
+      acesso = ::Autonomia::Guide::AcessoDoTurno.new(@account_user).marca
+      turno&.update!(execution_id: execucao.id, diagnostico: turno.diagnostico.to_h.merge(::Autonomia::Guide::AcessoDoTurno::CHAVE => acesso))
     end
   end
 

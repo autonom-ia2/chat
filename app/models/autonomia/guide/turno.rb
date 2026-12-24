@@ -82,8 +82,15 @@ class Autonomia::Guide::Turno < ApplicationRecord
 
     def falhou?(pedido_id) = exists?(pedido_id: pedido_id, status: FALHOU)
 
+    # O que o Guia fez antes de cair fica no turno, como em `concluir`: a execução some em 5 dias, e a conversa não. O
+    # acesso com que ele agiu também fica (`Contexto#abrir_execucao`).
     def falhar(pedido_id, diagnostico)
-      find_by(pedido_id: pedido_id)&.update!(status: FALHOU, diagnostico: diagnostico)
+      turno = find_by(pedido_id: pedido_id)
+      return if turno.nil?
+
+      feito = turno.execucao ? { passos: turno.execucao.resumo['passos'] } : {}
+      acesso = turno.diagnostico.to_h.slice(::Autonomia::Guide::AcessoDoTurno::CHAVE)
+      turno.update!(status: FALHOU, diagnostico: acesso.merge(diagnostico), **feito)
     rescue StandardError => e
       Rails.logger.warn("[autonomia][guide][turno] falhar pedido=#{pedido_id} #{e.class}")
     end

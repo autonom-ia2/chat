@@ -314,6 +314,79 @@ RSpec.describe 'Guia da Plataforma — pergunta em segundo plano', type: :reques
       end
     end
 
+    # O trabalho de verdade: o Guia cria a etiqueta, começa a revisão paga e cai antes de responder.
+    describe 'depois de o Guia já ter agido' do
+      # O worker derrubado não é StandardError: passa por todo `rescue` comum, e ninguém grava a falha.
+      let(:worker_derrubado) { Class.new(Exception) } # rubocop:disable Lint/InheritException
+      let(:pergunta) { { 'account_id' => account.id, 'user_id' => admin.id, 'locale' => 'pt_BR' } }
+
+      before do
+        create(:conversation, account: account, created_at: Time.zone.parse('2026-11-20 10:00'))
+        allow(Crm::Ai::CredentialResolver).to receive(:new).and_return(instance_double(Crm::Ai::CredentialResolver, configured?: true))
+      end
+
+      def agir_e_cair(erro)
+        allow(Autonomia::Guide::Chat).to receive(:new) do |**dados|
+          contexto = Autonomia::Guide::Contexto.new(**dados.slice(:account, :user, :turno_id, :pedido_id))
+          guia = instance_double(Autonomia::Guide::Chat)
+          allow(guia).to receive(:perform) do
+            contexto.executar('POST labels', { descricao: 'Criei a etiqueta vip.', corpo: { title: 'vip' } })
+            Autonomia::Agents::Tools::Native::GuiaRevisarConversas
+              .new(agent: nil, operador: contexto, params: { 'de' => '2026-11-17', 'ate' => '2026-11-23' }).call
+            raise erro, 'caiu'
+          end
+          guia
+        end
+      end
+
+      def vencer
+        Autonomia::Guide::Turno.find_by(pedido_id: id_da_tela).update!(created_at: 31.minutes.ago)
+        Redis::Alfred.delete("#{Autonomia::Guide::Pedido::PREFIXO}#{id_da_tela}")
+      end
+
+      def esperar_que_nada_se_repita
+        expect { mandar }.not_to have_enqueued_job(Autonomia::Guide::ChatJob)
+        expect(response).to have_http_status(:accepted)
+        expect(account.labels.where(title: 'vip').count).to eq(1)
+        expect(Autonomia::Guide::Revisao.where(account: account).count).to eq(1)
+        expect(Autonomia::Guide::Chat).to have_received(:new).once
+      end
+
+      # Com os dois cartões, a tela não oferece "Tentar de novo". O turno os guarda para a conversa reaberta, com o acesso
+      # de quem pediu.
+      def esperar_os_cartoes
+        expect(Autonomia::Guide::Turno.find_by(pedido_id: id_da_tela))
+          .to have_attributes(status: 'failed', passos: [hash_including('acao' => 'POST labels')],
+                              diagnostico: hash_including('acesso' => hash_including('permissoes')))
+        buscar(admin, id_da_tela)
+        expect(response.parsed_body).to include('status' => 'failed', 'revisao' => hash_including('status' => 'na_fila'))
+        expect(response.parsed_body.dig('execucao', 'passos')).to contain_exactly(hash_including('acao' => 'POST labels', 'ok' => true))
+      end
+
+      it 'o Guia caiu: a etiqueta e a revisão ficam uma só, e a tela mostra as duas', :aggregate_failures do
+        agir_e_cair(StandardError)
+        mandar
+        expect { Autonomia::Guide::ChatJob.perform_now(id_da_tela, pergunta) }.to have_enqueued_job(Autonomia::Guide::RevisaoJob).once
+        esperar_os_cartoes
+
+        esperar_que_nada_se_repita
+        vencer
+        esperar_que_nada_se_repita
+        esperar_os_cartoes
+      end
+
+      it 'o worker foi derrubado: nem com o pedido aberto, nem depois de vencer, o trabalho recomeça', :aggregate_failures do
+        agir_e_cair(worker_derrubado)
+        mandar
+        expect { Autonomia::Guide::ChatJob.perform_now(id_da_tela, pergunta) }.to raise_error(worker_derrubado)
+
+        esperar_que_nada_se_repita
+        vencer
+        esperar_que_nada_se_repita
+        esperar_os_cartoes
+      end
+    end
+
     # A mensagem do meio virou a pergunta seguinte, e o servidor não conseguiu guardá-la: ninguém a leu.
     it 'a pergunta seguinte que não entrou na fila vai na segunda ida, com as mensagens que ela cobre', :aggregate_failures do
       em_curso = perguntar(admin)

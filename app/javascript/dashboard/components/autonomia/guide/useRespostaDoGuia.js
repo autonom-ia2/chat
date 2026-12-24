@@ -100,6 +100,12 @@ export function useRespostaDoGuia({
   // Os pedidos cujo desfecho esta tela já mostrou: a mensagem repetida, ou a que
   // entrou no trabalho de outra aba, pode trazer um deles outra vez.
   const entregues = new Set();
+  // A repetida cujo pedido falhou é buscada de novo: a pessoa tocou, e precisa ver
+  // no que deu.
+  const porNaFila = (pedido, id, pergunta) => {
+    if (pedido.repetida) entregues.delete(id);
+    filaDepois.push({ id, pergunta });
+  };
   const proximaDaFila = () => {
     const proxima = filaDepois.shift();
     const jaVeio =
@@ -473,10 +479,7 @@ export function useRespostaDoGuia({
             deixarParaOPainel(pedido.junto_de, conta, { registroId, texto });
           return;
         }
-        filaDepois.push({
-          id: pedido.junto_de,
-          pergunta: texto,
-        });
+        porNaFila(pedido, pedido.junto_de, texto);
         if (!ocupado.value) seguirFila(conta);
       } else {
         // A primeira pergunta abre a conversa no servidor.
@@ -487,7 +490,7 @@ export function useRespostaDoGuia({
           deixarParaOPainel(pedido.id, conta, { registroId, texto });
           return;
         }
-        filaDepois.push({ id: pedido.id, pergunta: texto });
+        porNaFila(pedido, pedido.id, texto);
         if (!ocupado.value) seguirFila(conta);
       }
     });
@@ -873,14 +876,15 @@ export function useRespostaDoGuia({
   // thread, so return right away and let the reply load behind the loader; false keeps the text.
   // #895 — só anexos, sem texto, também vale: o balão mostra os anexos e o Guia
   // recebe uma frase padrão (o servidor não responde a pergunta vazia).
-  // `idDoEnvio`: o da mensagem que vai outra vez igual. O que está no campo espera a próxima.
-  const sendMessage = (message, { idDoEnvio } = {}) => {
+  // `repetida`: a que vai outra vez igual. O que está no campo espera a próxima. `idDoEnvio`
+  // é o dela, quando não se sabe se a primeira ida chegou.
+  const sendMessage = (message, { repetida, idDoEnvio } = {}) => {
     if (gravandoVoz.value) {
       useAlert(t('AUTONOMIA_GUIDE.VOICE.FINISH_FIRST'));
       return false;
     }
     const temTexto = Boolean(message?.trim());
-    const levar = idDoEnvio ? [] : pendentes.value;
+    const levar = repetida ? [] : pendentes.value;
     if (!temTexto && !levar.length) return false;
     // O Guia trabalha, mas ainda não dá para entrar no trabalho dele.
     if (ocupado.value && !podeEscreverNoMeio.value) return podeEnviar();
@@ -888,9 +892,11 @@ export function useRespostaDoGuia({
       ? message
       : t('AUTONOMIA_GUIDE.FILE.DEFAULT_MESSAGE');
     const texto = temTexto ? message : '';
-    const doEnvio = idDoEnvio
-      ? { texto, idDoEnvio, semAnexos: true }
-      : { texto };
+    const doEnvio = {
+      texto,
+      semAnexos: Boolean(repetida),
+      idDoEnvio: idDoEnvio || undefined,
+    };
     const naVez =
       ocupado.value ||
       saindo.esperando.size > 0 ||
@@ -927,7 +933,7 @@ export function useRespostaDoGuia({
       );
       return;
     }
-    sendMessage(item.repetir, { idDoEnvio: item.idDoEnvio });
+    sendMessage(item.repetir, { repetida: true, idDoEnvio: item.idDoEnvio });
   };
 
   // #895 — a mensagem de voz vira texto aqui, e só com o texto o Guia é
