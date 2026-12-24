@@ -3,7 +3,8 @@
 // a linha inteira é o botão que passa a ligação; "Falar antes" é a opção discreta da mesma linha.
 // Quem está livre vem antes, com quem a Atribuição escolheria no topo.
 // Abrir a lista não põe o cliente em espera: a pessoa segue falando enquanto escolhe.
-// Com outra ligação na tela, a lista fica com o espaço que sobra, para não tapar os botões dela (#4086).
+// Com outra ligação na tela, a lista fica com o espaço que sobra, para não tapar os botões dela; em tela baixa, a
+// explicação sai da vista para caber mais gente. Sem ninguém livre, a lista de ocupados sai (#4086).
 import { computed, nextTick, onMounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import Avatar from 'dashboard/components-next/avatar/Avatar.vue';
@@ -48,7 +49,9 @@ onMounted(() => nextTick(() => titulo.value?.focus()));
       >
         {{ tx('TITULO') }}
       </p>
-      <p class="mb-0 text-sm text-n-call-widget-sub-text">
+      <p
+        class="mb-0 text-sm text-n-call-widget-sub-text [@media(max-height:45rem)]:group-data-[duas]/ligacao:sr-only"
+      >
         {{ daEspera ? tx('COMO_DA_ESPERA') : tx('COMO') }}
       </p>
     </div>
@@ -56,6 +59,7 @@ onMounted(() => nextTick(() => titulo.value?.focus()));
     <p
       v-if="ficouOcupado"
       class="mb-0 flex items-start gap-2 p-3 rounded-xl text-sm bg-n-amber-3 text-n-amber-11 outline outline-1 outline-n-amber-6"
+      :class="!livres.length && '[@media(max-height:31rem)]:sr-only'"
       role="alert"
     >
       <Icon icon="i-ph-warning-circle-bold" class="size-4 shrink-0 mt-0.5" />
@@ -64,7 +68,8 @@ onMounted(() => nextTick(() => titulo.value?.focus()));
 
     <div
       v-if="livres.length || ocupados.length"
-      class="flex flex-col gap-1.5 max-h-80 group-data-[duas]/ligacao:max-h-[clamp(5.5rem,100dvh-var(--outra-ligacao,0px)-20rem,20rem)] overflow-y-auto -me-1 pe-1"
+      class="flex flex-col gap-1.5 max-h-80 group-data-[duas]/ligacao:max-h-[clamp(6.75rem,100dvh-var(--outra-ligacao,0px)-20rem,20rem)] [@media(max-height:45rem)]:group-data-[duas]/ligacao:max-h-[clamp(6.75rem,100dvh-var(--outra-ligacao,0px)-17rem,20rem)] overflow-y-auto -me-1 pe-1"
+      :class="!livres.length && 'group-data-[duas]/ligacao:hidden'"
     >
       <p
         v-if="livres.length"

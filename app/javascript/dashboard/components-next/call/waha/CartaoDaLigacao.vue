@@ -712,10 +712,12 @@ watch(
 );
 
 const BOTAO = 'flex-1 !h-11';
-// Em tela baixa, o aviso da espera sai: repete o selo "Em espera" e o botão, e empurrava o nome ou "Encerrar" para fora
-// (#4086). Chamando o colega ou falando com ele, fica o título e sai a explicação.
-const DEITADO_SEM = '[@media(max-height:31rem)]:hidden';
-const ESPERA_SEM_AVISO = `${DEITADO_SEM} [@media(max-height:45rem)]:group-data-[duas]/ligacao:hidden`;
+// Em tela baixa, o aviso da espera sai da vista: repete o selo "Em espera" e o botão, e empurrava o nome ou "Encerrar"
+// para fora (#4086). Chamando o colega ou falando com ele, fica o título. O leitor de tela continua lendo tudo.
+const DEITADO_SEM = '[@media(max-height:31rem)]:sr-only';
+const CHAMANDO_SEM_EXPLICACAO =
+  '[@media(max-height:38rem)]:group-data-[duas]/ligacao:sr-only';
+const ESPERA_SEM_AVISO = `${DEITADO_SEM} [@media(max-height:45rem)]:group-data-[duas]/ligacao:sr-only`;
 </script>
 
 <template>
@@ -977,7 +979,10 @@ const ESPERA_SEM_AVISO = `${DEITADO_SEM} [@media(max-height:45rem)]:group-data-[
         <p
           v-if="aviso.texto"
           class="mb-0 text-sm text-n-slate-12"
-          :class="(passando || comColega) && DEITADO_SEM"
+          :class="[
+            (passando || comColega) && DEITADO_SEM,
+            passando && CHAMANDO_SEM_EXPLICACAO,
+          ]"
           :aria-hidden="aviso.textoLeitor ? 'true' : undefined"
         >
           {{ aviso.texto }}
