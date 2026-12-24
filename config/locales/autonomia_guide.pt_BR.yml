@@ -86,6 +86,12 @@ pt_BR:
       irreversible: 'Isto apaga o registro e não tem volta.'
       preparando: 'Ainda estou me preparando para esta conta. Leva poucos minutos: me pergunte de novo daqui a pouco.'
       conectar_ia: 'Conectar a IA da conta'
+      resposta_do_feito:
+        feito: 'Já fiz isto:'
+        mais: 'e mais %{count}, na lista abaixo'
+        em_parte: 'Nem tudo deu certo: o que falhou está marcado na lista abaixo.'
+        confirmar: 'Falta você confirmar, no botão abaixo.'
+        continuar: 'Se faltou alguma coisa, me diga o quê e eu continuo daqui.'
       ia_sem_credito:
         resolve: 'Acabou o crédito da conta de vocês na OpenAI, e é ele que me faz responder. [Coloque crédito na OpenAI](%{link}) e me pergunte de novo.'
         avisar: 'Acabou o crédito da conta de vocês na OpenAI, e é ele que me faz responder. Peça ao administrador para colocar crédito e, depois, me pergunte de novo.'
