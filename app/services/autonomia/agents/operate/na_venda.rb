@@ -57,10 +57,11 @@ module Autonomia::Agents::Operate::NaVenda
     falhou_na_venda(e)
   end
 
-  # Ficou sem resposta: a dona é avisada como de um preço que a atendente não sabe.
+  # Ficou sem resposta: a dona é avisada como de um preço que a atendente não sabe. Só marcar a empresa num story (#4011) não é
+  # pergunta: ali quem avisa a equipe é a nota da marcação.
   def o_que_ela_disse
     dados = @resposta_da_venda.dados
-    return dados unless @resposta_da_venda.sem_resposta? && dados.any?
+    return dados if so_marcou? || dados.empty? || !@resposta_da_venda.sem_resposta?
 
     dados.merge(perguntou_preco_que_nao_sei: true, produto: dados[:produto] || dados[:falado])
   end
@@ -101,11 +102,12 @@ module Autonomia::Agents::Operate::NaVenda
     VENDA::DepoisDaFala.call(@conversation, @agent_inbox, { 'parou' => true }) if passa_sem_nada_a_dizer?
   end
 
-  # Só marcar a empresa num story (#4011) não é perguntar um preço: ali quem avisa a equipe é a nota da marcação.
   def avisar_sem_fala
-    message = mensagem_da_vez unless @equipe_sabe || marcacao&.so_ela?
+    message = mensagem_da_vez unless @equipe_sabe || so_marcou?
     VENDA::SemRespostaJob.perform_later(message.id) if message
   end
+
+  def so_marcou? = marcacao.present? && marcacao.so_ela?
 
   def falhou_na_venda(erro)
     Rails.logger.warn("[comentarios_ia] venda: falhou no turno agent=#{@agent.id} conversation=#{@conversation.id} #{erro.class}")

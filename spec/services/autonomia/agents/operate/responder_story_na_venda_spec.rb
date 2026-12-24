@@ -87,6 +87,15 @@ RSpec.describe Autonomia::Agents::Operate::Responder do
     expect(valor_de(mencao)).to be_nil
   end
 
+  it 'a conferência de preço barrou a fala: marcar não vira interesse de compra', :aggregate_failures do
+    resposta[:reply] = 'Obrigada! Hoje sai por R$ 77.'
+    allow(cliente).to receive(:create).and_raise(Crm::Ai::ResponsesClient::Error)
+
+    expect { responder(marca) }.not_to have_enqueued_job(venda::AvisarJob)
+    expect(Crm::MetaAdsCommentSale.count).to eq(0)
+    expect(publicas).to be_empty
+  end
+
   it 'marcou, escreveu, e a IA falhou: o aviso da venda sai', :aggregate_failures do
     allow(cliente).to receive(:create_with_tool_executor).and_raise(Crm::Ai::ResponsesClient::Error)
     marca
