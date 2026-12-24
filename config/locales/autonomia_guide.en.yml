@@ -307,6 +307,7 @@ en:
             falta: 'The scheduled time has passed. Should I send it now, or do you want to pick another time?'
             rotulo: 'Pick another time'
             pedido: 'I want to pick another time for the campaign "%{nome}".'
+            pedido_com_pessoas: 'I want to pick another time for the campaign "%{nome}", which goes to %{pessoas}.'
             mesmo_assim: 'Send now'
             sem_volta: 'If you send it now, it can no longer be canceled.'
             para_no_meio: 'If you send it now, you can only cancel for people who have not received it yet.'

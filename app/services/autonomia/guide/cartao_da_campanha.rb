@@ -91,8 +91,14 @@ class Autonomia::Guide::CartaoDaCampanha
     return unless @lida.envia? && @lida.muda_a_hora? && @lida.marcada
 
     { ate: @lida.marcada.iso8601, depois: rotulo("conserto.hora.#{@lida.para_no_meio? ? 'para_no_meio' : 'sem_volta'}"),
-      pedido: I18n.t('autonomia.guide.campanha.conserto.hora.pedido', nome: @lida.nome),
+      pedido: outra_hora,
       frase: @lida.frase_de_agora(pessoas), campanha: (@lida.nome if pessoas), linha: rotuladas(quando: @lida.quando).first }.compact
+  end
+
+  # Com quantas pessoas: duas campanhas podem ter o mesmo nome.
+  def outra_hora
+    pedido = pessoas ? 'pedido_com_pessoas' : 'pedido'
+    I18n.t("autonomia.guide.campanha.conserto.hora.#{pedido}", nome: @lida.nome, pessoas: pessoas)
   end
 
   def conserto

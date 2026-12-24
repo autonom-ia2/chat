@@ -68,7 +68,8 @@ RSpec.describe 'Guia da Plataforma — campanha confirmada depois da hora marcad
     expect(response).to have_http_status(:unprocessable_entity)
     expect(corpo).to include('acao_estado' => 'hora_passou', 'error' => sem_cancelar)
     expect(corpo.dig('descricao', 'conserto')).to include('rotulo' => 'Escolher outra hora', 'mesmo_assim' => 'Mandar agora', 'agora' => true,
-                                                          'pedido' => 'Quero escolher outra hora para a campanha "Natal".')
+                                                          'pedido' => 'Quero escolher outra hora para a campanha "Natal", que vai para ' \
+                                                                      'até 1 pessoa.')
     expect(conta.campaigns.count).to eq(0)
     # A conversa reaberta mostra a mesma pergunta, e a tela que repete sozinha também não manda.
     expect(turno.reload).to have_attributes(acao_estado: nil, acao: include('descricao' => corpo['descricao']))

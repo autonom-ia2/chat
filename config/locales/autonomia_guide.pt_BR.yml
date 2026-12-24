@@ -307,6 +307,7 @@ pt_BR:
             falta: 'A hora marcada já passou. Mando agora ou você escolhe outra hora?'
             rotulo: 'Escolher outra hora'
             pedido: 'Quero escolher outra hora para a campanha "%{nome}".'
+            pedido_com_pessoas: 'Quero escolher outra hora para a campanha "%{nome}", que vai para %{pessoas}.'
             mesmo_assim: 'Mandar agora'
             sem_volta: 'Se mandar agora, não dá mais para cancelar.'
             para_no_meio: 'Se mandar agora, só dá para cancelar para quem ainda não recebeu.'
