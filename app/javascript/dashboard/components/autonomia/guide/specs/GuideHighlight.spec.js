@@ -88,6 +88,16 @@ describe('GuideHighlight', () => {
     expect(balao.style.top).toBe(`${window.innerHeight / 2}px`);
   });
 
+  it('anda com o lugar quando o painel do Guia fecha ao lado', async () => {
+    por('<button id="novo" data-guia="novo" data-topo="106">Novo</button>');
+    await acender('novo');
+    document.getElementById('novo').dataset.topo = '206';
+    await passar(500);
+    expect(topoDoAnel()).toBe('200px');
+    await passar(8000);
+    expect(wrapper.find('.animate-ping').exists()).toBe(false);
+  });
+
   it('some quando a pessoa toca em qualquer lugar', async () => {
     document.body.insertAdjacentHTML(
       'beforeend',

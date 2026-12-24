@@ -219,8 +219,12 @@ start = (anchor, { fica: semPrazo = false, jaVistos } = {}) => {
       if (!targetEl) return;
       attach();
       settleTimer = setTimeout(compute, 350); // recompute after smooth scroll settles
-      if (fica) vigia = setInterval(() => acompanhar(anchor), VIGIA_MS);
-      else dismissTimer = setTimeout(stop, TIMEOUT_MS);
+      // O painel do Guia abriu ou fechou ao lado, e o lugar andou: a luz vai junto.
+      vigia = setInterval(
+        () => (fica ? acompanhar(anchor) : compute()),
+        VIGIA_MS
+      );
+      if (!fica) dismissTimer = setTimeout(stop, TIMEOUT_MS);
     } else if (tentativas >= (fica ? POLL_MAX_FICA : POLL_MAX)) {
       stop(); // element never appeared — clear timers + store state, no stale anchor left behind
     }
