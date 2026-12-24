@@ -108,7 +108,7 @@ class WhatsappHybrid::Connection < ApplicationRecord
   def o_que_para_sem_o_celular
     return if paused?
 
-    usos = [('respostas' if responde_pelo_celular?), ('ligacoes' if atende_ligacoes?)].compact
+    usos = [('respostas' if responde_pelo_celular?), ('ligacoes' if atende_ligacoes?), ('leitura' if le_pelo_celular?)].compact
     return if usos.empty?
 
     inbox.channel.reauthorization_required? ? 'sem_oficial' : usos.join('_e_')
@@ -119,6 +119,11 @@ class WhatsappHybrid::Connection < ApplicationRecord
   # Com todas as origens desmarcadas, o roteador não manda nada pelo celular (`Router#web_allowed_for?`).
   def responde_pelo_celular?
     routable_when_connected? && WhatsappHybrid::Config.routing_enabled? && (ORIGINS - disabled_origins).any?
+  end
+
+  # O texto das mensagens que a Meta entrega como "não suportadas" vem do celular, mesmo com todas as origens desmarcadas.
+  def le_pelo_celular?
+    routable_when_connected? && WhatsappHybrid::UnsupportedRecovery.disponivel?(inbox)
   end
 
   def assign_public_id
