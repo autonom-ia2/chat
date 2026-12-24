@@ -71,6 +71,34 @@ describe('#actions', () => {
     });
   });
 
+  describe('#refreshSearch', () => {
+    const pagina = (id, page) => ({
+      data: { payload: [{ id }], meta: { count: 2, current_page: page } },
+    });
+    const busca = { search: 'ana', pages: 2, sortAttr: 'name', label: '' };
+
+    it('relê todas as páginas abertas e troca de uma vez', async () => {
+      axios.get
+        .mockResolvedValueOnce(pagina(1, 1))
+        .mockResolvedValueOnce(pagina(2, 2));
+      await actions.refreshSearch({ commit }, { ...busca, vale: () => true });
+      expect(commit.mock.calls).toEqual([
+        [types.CLEAR_CONTACTS],
+        [types.APPEND_CONTACTS, [{ id: 1 }]],
+        [types.APPEND_CONTACTS, [{ id: 2 }]],
+        [types.SET_CONTACT_META, { count: 2, current_page: 2 }],
+      ]);
+    });
+
+    it('não mexe na lista se a busca mudou ou a leitura falhou', async () => {
+      axios.get.mockResolvedValue(pagina(1, 1));
+      await actions.refreshSearch({ commit }, { ...busca, vale: () => false });
+      axios.get.mockRejectedValue({ message: 'Incorrect header' });
+      await actions.refreshSearch({ commit }, { ...busca, vale: () => true });
+      expect(commit).not.toHaveBeenCalled();
+    });
+  });
+
   describe('#show', () => {
     it('sends correct mutations if API is success', async () => {
       axios.get.mockResolvedValue({ data: { payload: contactList[0] } });

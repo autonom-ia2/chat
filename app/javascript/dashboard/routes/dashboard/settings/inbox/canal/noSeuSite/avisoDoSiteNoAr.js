@@ -4,6 +4,8 @@ import { reportarSemDados } from 'dashboard/helper/sentryPrivacy';
 // tocar, marca como lido e abre o canal em Quem atende, que é o que o texto pede para conferir. `collaborators` é o nome
 // que a tela nova e a de sempre entendem. A lista de avisos do Chatwoot (inbox/InboxList.vue) só chama.
 export const AVISO_DO_SITE_NO_AR = 'site_no_ar';
+// #4010 — "Ninguém está respondendo o seu Direct" abre o mesmo lugar: Quem atende.
+export const AVISO_DO_DIRECT_PARADO = 'direct_parado';
 
 export const abrirAvisoDoSiteNoAr = async (
   aviso,

@@ -52,6 +52,7 @@ class AccountUser < ApplicationRecord
   after_destroy :notify_deletion, :remove_user_from_account, unless: :integration?
   after_destroy :apagar_o_que_o_guia_guardou
   after_destroy :desafixar_conversas
+  after_destroy :apagar_avisos_de_venda
   after_destroy :remove_oauth_access
   after_destroy_commit :close_account_streams
   after_destroy_commit :encerrar_a_voz_do_guia
@@ -130,6 +131,11 @@ class AccountUser < ApplicationRecord
   # Quem sai da conta não deixa conversa fixada nela (#3363): se voltar um dia, começa sem nenhuma.
   def desafixar_conversas
     ::ConversaFixada.where(account_id: account_id, user_id: user_id).delete_all
+  end
+
+  # O WhatsApp em que ela pediu para ser avisada das vendas (#4010) não fica na conta de onde ela saiu.
+  def apagar_avisos_de_venda
+    ::Crm::MetaAdsSaleAlert.where(account_id: account_id, user_id: user_id).delete_all
   end
 
   def close_account_streams

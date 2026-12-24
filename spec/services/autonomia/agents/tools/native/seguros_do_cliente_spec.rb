@@ -4,7 +4,7 @@ require 'rails_helper'
 # conta que fala com o cliente. Os dados são fictícios.
 RSpec.describe Autonomia::Agents::Tools::Native::SegurosDoCliente, :aggregate_failures do
   let(:account) { com_a_carteira!(conta_da_fase2).tap { |conta| conta.enable_features!(described_class::FLAG) } }
-  let(:agent) { criar_principal(account) }
+  let(:agent) { ligar_o_seguro_no!(criar_principal(account)) }
   let(:canal) { create(:channel_whatsapp, account: account, provider: 'whatsapp_cloud', sync_templates: false, validate_provider_config: false) }
   let(:conversa) { conversa_na(canal.inbox, source_id: '5511900000031') }
   let(:cpf) { '10020030088' }
@@ -31,7 +31,15 @@ RSpec.describe Autonomia::Agents::Tools::Native::SegurosDoCliente, :aggregate_fa
   end
 
   describe 'quem recebe' do
-    it 'o agente da conta, com a flag, só lendo e sem registrar argumento' do
+    it 'só o agente em que a corretora ligou a opção: o que já existia não a ganha com a flag' do
+      expect(catalogo(criar_principal(account, nome: 'Outra'))).not_to include(described_class)
+
+      ligar_o_seguro_no!(agent, ligado: false)
+      expect(catalogo).not_to include(described_class)
+      expect(Autonomia::Agents::RodadasDoTurno.para(agent.reload)[:max_rodadas]).to be < 3
+    end
+
+    it 'com a opção, só lendo e sem registrar argumento' do
       expect(catalogo).to include(described_class)
       expect(described_class.escreve?).to be(false)
       expect(described_class.args_para_registro('cpf' => cpf)).to eq({})
@@ -46,13 +54,30 @@ RSpec.describe Autonomia::Agents::Tools::Native::SegurosDoCliente, :aggregate_fa
       expect(catalogo).not_to include(described_class)
     end
 
+    # Pediria o CPF à toa: a corretora que ainda não guardou seguro atende como antes.
+    it 'na conversa, do primeiro seguro guardado, mesmo sem CPF, até o último sair' do
+      guardado = Carteira::Apolice.find_by!(dono_documento: cpf)
+      guardado.update!(dono_documento: nil)
+      expect(described_class.no_turno?(conversa)).to be(true)
+
+      guardado.update!(inicio_vigencia: nil, fim_vigencia: 2.years.ago.to_date)
+      create(:carteira_apolice, account: create(:account), dono_documento: cpf)
+      expect(described_class.no_turno?(conversa)).to be(false)
+
+      primeiro = create(:carteira_apolice, account: account, dono_documento: cpf)
+      expect(described_class.no_turno?(conversa)).to be(true)
+
+      primeiro.destroy!
+      expect(described_class.no_turno?(conversa)).to be(false)
+    end
+
     it 'fora: o interno, a Lia, o Guia e o agente com uma ferramenta própria de mesmo nome' do
       lia = Autonomia::Agents::Agent.create!(account: account, name: 'Lia', agent_type: 'insurance_quote', status: :active, enabled: true,
-                                             instruction: 'Atenda.')
+                                             instruction: 'Atenda.', config: { Autonomia::Agents::OpcaoDoSeguro::CHAVE => true })
 
-      expect(catalogo(criar_ajudante(account))).not_to include(described_class)
+      expect(catalogo(ligar_o_seguro_no!(criar_ajudante(account)))).not_to include(described_class)
       expect(lia.ferramentas_nativas.to_a).not_to include(described_class::SLUG)
-      guia = criar_principal(account, nome: 'Guia', config: { 'system_key' => Autonomia::Guide::Seed::SYSTEM_KEY })
+      guia = ligar_o_seguro_no!(criar_principal(account, nome: 'Guia', config: { 'system_key' => Autonomia::Guide::Seed::SYSTEM_KEY }))
       expect(guia.ferramentas_nativas.to_a).not_to include(described_class::SLUG)
       propria = Autonomia::Agents::Tool.create!(account: account, agent: agent, name: 'Seguros', slug: 'seguros_meus',
                                                 endpoint_url: 'https://adapters.example.com/seguros', param_schema: [])
@@ -85,6 +110,10 @@ RSpec.describe Autonomia::Agents::Tools::Native::SegurosDoCliente, :aggregate_fa
       expect(no_turno.call(true, conversa)).to include(described_class::SLUG)
       expect(no_turno.call(false)).not_to include(described_class::SLUG)
       expect(no_turno.call(true, conversa_na(create(:inbox, account: account)))).not_to include(described_class::SLUG)
+
+      Carteira::Apolice.where(account: account).destroy_all
+      expect(no_turno.call(true)).to include(described_class::SLUG)
+      expect(no_turno.call(true, conversa)).not_to include(described_class::SLUG)
     end
   end
 
@@ -110,10 +139,88 @@ RSpec.describe Autonomia::Agents::Tools::Native::SegurosDoCliente, :aggregate_fa
     end
 
     it 'a placa numa mensagem e o CPF noutra: não pede tudo de novo' do
-      expect(consultar(placa: 'ABC1D23')['situacao']).to eq('falta_cpf')
+      sem_cpf = conversa_na(canal.inbox, source_id: '5511900000032')
+      expect(consultar(sem_cpf, placa: 'ABC1D23')['situacao']).to eq('falta_cpf')
 
-      consultar(cpf: cpf, placa: 'ABC1D23')
       expect(consultar(placa: 'ABC1D23')['situacao']).to eq('seguros')
+    end
+
+    it 'o número da ficha recebe os seguros sem mandar nada' do
+      conversa.contact.update!(phone_number: '+5511900000031')
+      Carteira::Apolice.find_by!(dono_documento: cpf).update!(contact: conversa.contact)
+
+      expect(consultar['seguros'].pluck('numero_da_apolice')).to eq(['EX-000111'])
+    end
+
+    it 'só com a placa, quem não se sabe quem é recebe o telefone da assistência, e nada mais do seguro' do
+      apolice = Carteira::Apolice.find_by!(dono_documento: cpf)
+      guardar_pdf_na(apolice)
+      apolice.update!(coberturas: { 'linhas' => [{ 'nome' => 'Guincho', 'contratada' => true, 'telefone' => '0800 000 0004' }] },
+                      coberturas_do_pdf: apolice.pdf.blob_id)
+      resposta = consultar(conversa_na(canal.inbox, source_id: '5511900000032'), placa: 'abc-1d23')
+
+      assistencia = { 'seguradora' => apolice.seguradora, 'telefones' => ['Guincho: 0800 000 0004'] }
+      expect(resposta.except('orientacao')).to eq('situacao' => 'falta_cpf', 'assistencia' => assistencia)
+    end
+
+    it 'quem já é conhecido e fala de um carro que não é dele aqui recebe o telefone desse carro' do
+      create(:carteira_apolice, account: account, seguradora: 'Outra Exemplo', placa: 'DEF4G56')
+      consultar(cpf: cpf, placa: 'ABC1D23')
+
+      expect(consultar).not_to have_key('assistencia')
+      expect(consultar(placa: 'DEF4G56')).to include('situacao' => 'seguros', 'assistencia' => include('seguradora' => 'Outra Exemplo'))
+    end
+
+    it 'a apólice ainda não lida: a consulta marca a volta com a resposta, e o turno da volta não marca outra' do
+      allow(Carteira::Coberturas).to receive(:liberada?).and_return(true)
+      apolice = Carteira::Apolice.find_by!(numero: 'EX-000111')
+      guardar_pdf_na(apolice)
+      volta = Autonomia::Agents::Operate::CoberturaLidaJob
+
+      expect { expect(consultar(cpf: cpf, placa: 'ABC1D23')['situacao']).to eq('seguros') }.not_to have_enqueued_job(volta)
+      expect { expect(consultar(cobertura: true)['situacao']).to eq('lendo') }
+        .to have_enqueued_job(volta).with(conversa.id, include('agente' => agent.id, 'apolice' => apolice.id, 'pedida_em' => kind_of(Integer)))
+
+      passagem = Autonomia::Agents::Tools::Delivery.new(conversation: conversa, agent_inbox: nil, passagem: 7)
+      passagem.janela = [41, 42]
+      expect { described_class.new(agent: agent, params: { cobertura: true }, delivery: passagem).call }
+        .to have_enqueued_job(volta).with(conversa.id, include('mensagem' => 42))
+
+      entrega = Autonomia::Agents::Tools::Delivery.new(conversation: conversa, agent_inbox: nil, evento: 'cobertura_lida', marca_do_evento: 'x')
+      expect { described_class.new(agent: agent, params: { cobertura: true }, delivery: entrega).call }.not_to have_enqueued_job(volta)
+
+      evento = Autonomia::Agents::Tools::EventoDaCobertura.do_pedido(apolice.reload)
+      apolice.update!(coberturas: { 'linhas' => [{ 'nome' => 'Vidros', 'contratada' => true }] })
+      fala = lambda do
+        create(:message, account: account, conversation: conversa, message_type: :outgoing, sender: create(:agent_bot, account: account),
+                         content_attributes: { 'autonomia_reply_to_message_id' => 1 })
+      end
+      consultar
+      fala.call
+      expect(evento.motivo_para_calar(conversa)).to be_nil
+
+      conversa.messages.outgoing.destroy_all
+      consultar(cobertura: true)
+      expect(evento.motivo_para_calar(conversa)).to be_nil
+      fala.call
+      expect(evento.motivo_para_calar(conversa)).to eq('ja_respondida')
+
+      { 'x' => false, evento.marca => true }.each do |marca, em_maos|
+        entrega = Autonomia::Agents::Tools::Delivery.new(conversation: conversa, agent_inbox: nil, evento: 'cobertura_lida', marca_do_evento: marca)
+        described_class.new(agent: agent, params: { cobertura: true }, delivery: entrega).call
+        expect(entrega.cobertura_em_maos?).to be(em_maos)
+      end
+    end
+
+    it 'deixa no log a conversa e o resultado, sem nada do cliente' do
+      linhas = []
+      allow(Rails.logger).to receive(:info) { |linha| linhas << linha.to_s }
+      consultar(cpf: cpf, placa: 'ABC1D23')
+
+      linha = linhas.find { |uma| uma.include?('consulta_de_seguro') }
+      expect(linha).to include("conv=#{conversa.id}", 'situacao=seguros', 'reconhecido=cpf', 'assistencia=false')
+      expect(linha).not_to include(cpf)
+      expect(linha).not_to include('ABC1D23')
     end
 
     # O teste de 22/12/2026: o cliente errou a placa, confirmou com o nascimento, e o modelo comparou a placa errada com a da
@@ -144,7 +251,7 @@ RSpec.describe Autonomia::Agents::Tools::Native::SegurosDoCliente, :aggregate_fa
       errado = consultar(cpf: cpf, placa: 'XYZ9A87')
       expect(errado['situacao']).to eq('nao_bateu')
       expect(consultar(cpf: '40050060007', placa: 'XYZ9A87')).to eq(errado)
-      consultar(cpf: cpf, placa: 'XYZ9A87')
+      3.times { consultar(cpf: cpf, placa: 'XYZ9A87') }
       expect(consultar(cpf: cpf, placa: 'ABC1D23')['situacao']).to eq('muitas_tentativas')
       expect(consultar['situacao']).to eq('muitas_tentativas')
       expect(consultar(cpf: '11.222.333/0001-81')['situacao']).to eq('empresa')
@@ -157,13 +264,50 @@ RSpec.describe Autonomia::Agents::Tools::Native::SegurosDoCliente, :aggregate_fa
       expect(consultar['situacao']).to eq('sem_seguro')
     end
 
-    it 'toda orientação em que o cliente fica sem os seguros começa pela emergência' do
-      expect(described_class::ORIENTACOES.except(:teste, :seguros).values).to all(start_with(described_class::EMERGENCIA))
+    # #4066
+    it 'a ficha que só tem um seguro que chegou pelo e-mail vai para a equipe, com ou sem a placa e o CPF, e o CPF de outra ficha ainda vale' do
+      conversa.contact.update!(phone_number: '+5511900000031')
+      apolice = create(:carteira_apolice, account: account, contact: conversa.contact, dono_documento: nil)
+      apolice.eventos.create!(tipo: 'chegou_planilha', quando: Time.current, valores: { Carteira::SoPeloEmail::CHAVE => true })
+      do_cpf = { cpf: '40050060007', placa: 'XYZ9A87' }
+
+      expect(consultar['situacao']).to eq('a_conferir')
+      expect(consultar(**do_cpf)['situacao']).to eq('a_conferir')
+      expect(consultar(placa: 'XYZ9A87')['situacao']).to eq('a_conferir')
+      expect(consultar(cpf: cpf, placa: 'ABC1D23')['situacao']).to eq('seguros')
     end
 
-    it 'no Testar e fora do WhatsApp oficial não consulta nada' do
-      expect(JSON.parse(described_class.new(agent: agent, params: {}).call)['situacao']).to eq('teste')
+    it 'com um seguro vencido à mostra e outro que vale a conferir, avisa sem mostrar o outro' do
+      conversa.contact.update!(phone_number: '+5511900000031')
+      vencido, atual = [1.month.ago, 11.months.from_now].map.with_index do |fim, posicao|
+        create(:carteira_apolice, account: account, contact: conversa.contact, dono_documento: nil, numero: "EX-90#{posicao}",
+                                  numero_chave: "EX90#{posicao}", inicio_vigencia: (fim - 1.year).to_date, fim_vigencia: fim.to_date)
+      end
+      expect(consultar).not_to have_key('atencao')
 
+      atual.eventos.create!(tipo: 'chegou_planilha', quando: Time.current, valores: { Carteira::SoPeloEmail::CHAVE => true })
+      resposta = consultar
+      expect(resposta).to include('situacao' => 'seguros', 'atencao' => Carteira::FichaDoNumero::OUTRO_A_CONFERIR)
+      expect(resposta.to_json).to include(vencido.numero)
+      expect(resposta.to_json).not_to include(atual.numero)
+    end
+
+    it 'toda orientação em que o cliente fica sem os seguros começa pela emergência' do
+      expect(described_class::ORIENTACOES.except(:outro_canal, :lendo, :seguros).values).to all(start_with(described_class::EMERGENCIA))
+    end
+
+    it 'no Testar, responde com um seguro de exemplo, sem ler nada da corretora' do
+      resposta = JSON.parse(described_class.new(agent: agent, params: { 'cpf' => cpf }).call)
+
+      expect(resposta['situacao']).to eq('seguros')
+      expect(resposta['orientacao']).to start_with(Carteira::SeguroDeExemplo::TESTE)
+      expect(resposta['seguros'].sole).to include('numero_da_apolice' => 'EXEMPLO-001', 'situacao' => 'valendo hoje',
+                                                  'coberturas' => include(start_with('Vidros')))
+      expect(resposta['hoje']).to be_between(*resposta['seguros'].sole.values_at('comeca', 'termina'))
+      expect(resposta.to_json).not_to include('EX-000111')
+    end
+
+    it 'fora do WhatsApp oficial não consulta nada' do
       no_site = conversa_na(create(:inbox, account: account))
       expect(consultar(no_site, cpf: cpf, placa: 'ABC1D23')['situacao']).to eq('outro_canal')
       expect(Carteira::Confirmacao.count).to eq(0)

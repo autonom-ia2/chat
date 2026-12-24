@@ -23,6 +23,9 @@
 # - O limite de mensagens por hora da Meta (#4010, EsperaDoLimite): `queue`, quem espera a vez e o "Tentar de novo" em andamento.
 #   Quem está na fila não está com o dono; se os 7 dias passam antes da vez, passa a estar (`expired`).
 # - Como o privado chega (#3306): direto, com convite para seguir ou só para quem segue, com link e arquivo (EntregaNoPainel).
+# - Cada item diz se dá para escrever no Direct agora (`direct_open`), se a IA já leu o comentário (`read`) e se ele espera o dono agora
+#   (`waiting`, QuemEspera). Quem a equipe já atendeu
+#   por lá não está mais com o dono (#4059, NoDirect).
 # - "Ler e mandar": uma vez por cuidado ligado (trava atômica em `read_old_at`), o LerAntigosJob põe os comentários de
 #   até 7 dias que chegaram antes de ligar na fila do motor, como comentários novos. Quem não é o caso fica com o dono.
 class Crm::MetaAds::ComentariosIa::Painel # rubocop:disable Metrics/ClassLength -- no teto (175) antes do #2307; a entrega (#3306) mora no EntregaNoPainel
@@ -113,12 +116,22 @@ class Crm::MetaAds::ComentariosIa::Painel # rubocop:disable Metrics/ClassLength 
 
   def payload
     acompanhar_o_criativo!
-    lido = @fonte.ler
+    lido = ler_os_comentarios
     return cuidado_payload.merge(status: lido[:status], unanswered: 0, older: 0, to_see: [], hidden: []) unless lido[:status] == 'ready'
 
     # #2522: no anúncio nas duas redes, a lista pode ser só a da rede que leu: a tela avisa qual faltou.
+    # #4059: `unread_recent`, há comentários de até 7 dias que não foram lidos (LeituraEmPaginas#incompleta): a tela não diz que não há
+    # mais ninguém. `read_until`: até que hora se leu, quando há mais do que o teto.
     lista = lista(lido)
-    cuidado_payload(lista[:to_see]).merge(lista, network_status: lido[:status_das_redes])
+    da_leitura = { network_status: lido[:status_das_redes], unread_recent: lido[:incompleta], read_until: lido[:lida_ate]&.iso8601 }
+    cuidado_payload(lista[:to_see]).merge(lista, da_leitura)
+  end
+
+  # #4059: destas linhas (na forma da Fonte), os ids das que esperam o dono agora, pela régua da fila. Não lê a Meta: é a contagem da
+  # lista de Seus posts, que já leu os comentários.
+  def esperam(linhas)
+    @so_guardado = true
+    com_o_dono(linhas, acoes_da_ia(linhas.pluck(:id))).select { |item| item[:waiting] }.pluck(:id)
   end
 
   # escrita (#2458): { temas:, assunto_proibido:, tom: } do passo 2, só os que vieram: o que não veio fica como estava.
@@ -128,7 +141,7 @@ class Crm::MetaAds::ComentariosIa::Painel # rubocop:disable Metrics/ClassLength 
     raise Error, 'invalid_status' unless STATUSES.include?(status)
     raise Error, 'invalid_para_quem' if para_quem.to_s.strip.empty? && modos(quem).include?(Crm::MetaAdsCommentCare::NO_PRIVADO)
 
-    gravar!({ network: rede_do_cuidado, post_ids: @post_ids, inbox_id: @alvo['inbox_id'], message: message.to_s.strip.presence,
+    gravar!({ network: rede_do_cuidado, post_ids: @post_ids, inbox_id: @alvo['inbox_id'] || cuidado&.inbox_id, message: message.to_s.strip.presence,
               para_quem: para_quem.to_s.strip, phrases: Array(phrases).map(&:to_s), status: status, **quem,
               **Crm::MetaAds::ComentariosIa::Escrita.do_passo_2(@account, escrita) }, user)
   end
@@ -189,6 +202,13 @@ class Crm::MetaAds::ComentariosIa::Painel # rubocop:disable Metrics/ClassLength 
     return @cuidado if defined?(@cuidado)
 
     @cuidado = self.class.cuidado_do(@account.id, @alvo)
+  end
+
+  # #4010: a caixa do Instagram deste post ou anúncio, onde a venda acontece; nil sem ela. O cuidado de um anúncio só guarda a caixa
+  # quando vende.
+  def caixa_do_direct
+    id = @fonte.redes.dig('instagram', :inbox_id)
+    id && Inbox.find_by(id: id, account_id: @account.id)
   end
 
   private
@@ -253,20 +273,33 @@ class Crm::MetaAds::ComentariosIa::Painel # rubocop:disable Metrics/ClassLength 
       private_available: @networks.any? { |rede| Crm::MetaAds::ComentariosIa::Rede.privado_na_fonte?(@account, rede, @fonte) },
       network: rede_do_cuidado, care: cuidado ? escrito.status : 'off',
       message: escrito.message.to_s, para_quem: escrito.para_quem.to_s, phrases: Array(escrito.phrases),
-      read_old: escrito.read_old_at.present?, results: resultados.merge(skipped: 0),
+      results: resultados.merge(skipped: 0),
       # #2487: o id do cuidado gravado (nil antes de ligar), para anexar o material só deste post ou anúncio.
       care_id: cuidado&.id, queue: na_fila(to_see)
-    }.merge(Crm::MetaAds::ComentariosIa::Escrita.no_painel(@account, escrito))
+    }.merge(leitura_dos_antigos(escrito.read_old_at)).merge(Crm::MetaAds::ComentariosIa::Escrita.no_painel(@account, escrito))
       .merge(escolhas(escrito))
+  end
+
+  def leitura_dos_antigos(desde)
+    { read_old: desde.present?, read_old_at: desde&.iso8601 }
+  end
+
+  def ler_os_comentarios
+    @fonte.ler(Crm::MetaAds::ComentariosIa::LeituraEmPaginas.new)
+  end
+
+  # Quem não está na lista: `comment_not_found` só quando a lista veio inteira.
+  def nao_achou(lido)
+    lido[:incompleta] == Crm::MetaAds::ComentariosIa::LeituraEmPaginas::FALHOU ? 'meta_unavailable' : 'comment_not_found'
   end
 
   # O comentário de primeiro nível que espera o dono, lido agora na Meta. A leitura que falha (Meta fora do ar, sem permissão)
   # vira o código dela; o comentário que não está mais na lista (privado mandado, respondido, apagado) é `comment_not_found`.
   def linha_do_dono(comment_id)
-    lido = @fonte.ler
+    lido = ler_os_comentarios
     raise Error, lido[:status] unless lido[:status] == 'ready'
 
-    lido[:linhas].find { |linha| linha[:id].to_s == comment_id } || raise(Error, 'comment_not_found')
+    lido[:linhas].find { |linha| linha[:id].to_s == comment_id } || raise(Error, nao_achou(lido))
   end
 
   # O que a tela mostrou pode estar velho: o motivo de o comentário estar com o dono vale como agora.
@@ -294,12 +327,12 @@ class Crm::MetaAds::ComentariosIa::Painel # rubocop:disable Metrics/ClassLength 
 
   # marca: o que a lista diz de cada comentário que o botão alcança.
   def mandar_a_todos!(marca, primeira: false)
-    lido = @fonte.ler
+    lido = ler_os_comentarios
     raise Error, lido[:status] unless lido[:status] == 'ready'
 
     ids = lista(lido)[:to_see].select { |item| item[marca] }.pluck(:id)
     linhas = lido[:linhas].select { |linha| ids.include?(linha[:id].to_s) }.sort_by { |linha| linha[:momento] }
-    raise Error, 'comment_not_found' if linhas.empty?
+    raise Error, nao_achou(lido) if linhas.empty?
 
     Crm::MetaAds::ComentariosIa::EsperaDoLimite.entrar_todos!(linhas.map { |linha| comentario_na_fila(linha) },
                                                               care: cuidado, decisao: 'private', de_novo: true, para_todos: true,
@@ -325,16 +358,22 @@ class Crm::MetaAds::ComentariosIa::Painel # rubocop:disable Metrics/ClassLength 
   end
 
   def lista(lido)
-    ids = lido[:linhas].pluck(:id)
-    acoes = acoes_da_ia(ids + lido[:escondidas].pluck(:id))
-    carregar(lido[:linhas], ids)
-    to_see = por_pessoa(lido, acoes).marcar(lido[:linhas].filter_map { |linha| item(linha, acoes[linha[:id].to_s]) })
+    acoes = acoes_da_ia((lido[:linhas] + lido[:escondidas]).pluck(:id))
+    to_see = com_o_dono(lido[:linhas], acoes)
     contagens(Crm::MetaAds::ComentariosIa::Fonte.que_esperam(@account, lido))
       .merge(status: 'ready', to_see: to_see, hidden: escondidas_pela_ia(lido[:escondidas], acoes), results: resultados_da_lista(to_see))
   end
 
+  def com_o_dono(linhas, acoes)
+    carregar(linhas)
+    quem_espera = Crm::MetaAds::ComentariosIa::QuemEspera.new(cuidado)
+    por_pessoa(linhas, acoes).marcar(linhas.filter_map { |linha| item(linha, acoes[linha[:id].to_s]) })
+                             .map { |item| item.merge(waiting: quem_espera.espera?(item[:kind])) }
+  end
+
   # O que cada linha da lista pergunta, lido uma vez para todas.
-  def carregar(linhas, ids)
+  def carregar(linhas)
+    ids = linhas.pluck(:id)
     @tratados = Crm::MetaAdsCommentAction.tratados_pela_pessoa(@account.id, ids)
     @proximas = Autonomia::Agents::QuemFala.comentarios_de_proximas(@account, linhas)
     privado_do_dono.carregar(ids)
@@ -342,10 +381,10 @@ class Crm::MetaAds::ComentariosIa::Painel # rubocop:disable Metrics/ClassLength 
 
   # #4039: quem pediu o material aparece uma vez, por mais que tenha comentado. A espera que passou dos 7 dias não vai mais receber: não
   # esconde o pedido novo da mesma pessoa.
-  def por_pessoa(lido, acoes)
-    na_fila = lido[:linhas].select { |linha| recente?(linha) }.pluck(:id).map(&:to_s)
-                           .select { |id| acoes[id].key?(Crm::MetaAds::ComentariosIa::Registro::NA_FILA) }
-    Crm::MetaAds::ComentariosIa::PessoasDoMaterial.new(@account.id, lido[:linhas], na_fila: na_fila, so_no_cartao: so_no_cartao)
+  def por_pessoa(linhas, acoes)
+    na_fila = linhas.select { |linha| recente?(linha) }.pluck(:id).map(&:to_s)
+                    .select { |id| acoes[id].key?(Crm::MetaAds::ComentariosIa::Registro::NA_FILA) }
+    Crm::MetaAds::ComentariosIa::PessoasDoMaterial.new(@account.id, linhas, na_fila: na_fila, so_no_cartao: so_no_cartao)
   end
 
   # Fora do envio para todos: quem a IA não ia atender, quem não cabe no "para quem", quem já teve a segunda tentativa e quem é próximo do
@@ -371,13 +410,27 @@ class Crm::MetaAds::ComentariosIa::Painel # rubocop:disable Metrics/ClassLength 
   def item(linha, acoes)
     acoes ||= {}
     kind = motivo(linha, acoes)
-    return if kind.nil?
+    return if kind.nil? || @no_direct.atendido?(linha[:id])
 
     pode = privado_do_dono.pode?(linha, kind)
     tentou = privado_do_dono.tentou_em(linha)
-    comentario(linha).merge(kind: kind, conversation_path: caminho(acoes.values.compact.first), can_send_private: pode,
+    conversa = acoes.values.compact.first
+    caminho = caminho(conversa)
+    comentario(linha).merge(kind: kind, conversation_path: caminho, can_send_private: pode,
                             can_turn_on_private: falta_ligar_o_privado?(linha, kind), close_person: @proximas.include?(linha[:id].to_s),
-                            can_retry: pode && kind == 'failed' && pode_tentar_de_novo?(linha, tentou), owner_tried_at: tentou&.iso8601)
+                            can_retry: pode && kind == 'failed' && pode_tentar_de_novo?(linha, tentou), owner_tried_at: tentou&.iso8601,
+                            direct_open: aberto_no_direct?(linha, conversa, caminho),
+                            read: acoes.key?(Crm::MetaAds::ComentariosIa::Registro::LIDO))
+  end
+
+  # Com o Direct aberto, "Responder" é lá: só para quem escreve na conversa (show?). Quem só lê (conversation_view) responde no comentário.
+  def aberto_no_direct?(linha, conversation, caminho)
+    caminho.present? && @no_direct.aberto?(linha[:id]) && escreve?(conversation)
+  end
+
+  def escreve?(conversation)
+    @quem_abre ||= { user: @viewer, account: @account, account_user: AccountUser.find_by(account_id: @account.id, user_id: @viewer.id) }
+    Pundit.policy!(@quem_abre, conversation).show?
   end
 
   def falta_ligar_o_privado?(linha, kind)
@@ -426,7 +479,8 @@ class Crm::MetaAds::ComentariosIa::Painel # rubocop:disable Metrics/ClassLength 
   end
 
   def privado_do_dono
-    @privado_do_dono ||= Crm::MetaAds::ComentariosIa::PrivadoDoDono.new(account: @account, cuidado: cuidado, fonte: @fonte)
+    @privado_do_dono ||= Crm::MetaAds::ComentariosIa::PrivadoDoDono.new(account: @account, cuidado: cuidado, fonte: @fonte,
+                                                                        so_guardado: @so_guardado == true)
   end
 
   # O motivo que a tela explica melhor com o que se sabe do cuidado e da recusa da Meta.
@@ -488,9 +542,10 @@ class Crm::MetaAds::ComentariosIa::Painel # rubocop:disable Metrics/ClassLength 
     @marcas = {}
     @receberiam = Set.new
     @fora_do_criterio = Set.new
-    Crm::MetaAdsCommentAction.where(account_id: @account.id, actor: Crm::MetaAds::ComentariosIa::Registro::ACTOR, comment_id: ids.map(&:to_s))
-                             .includes(:conversation)
-                             .each_with_object(Hash.new { |hash, key| hash[key] = {} }) do |acao, por_comentario|
+    acoes = Crm::MetaAdsCommentAction.where(account_id: @account.id, actor: Crm::MetaAds::ComentariosIa::Registro::ACTOR,
+                                            comment_id: ids.map(&:to_s)).includes(conversation: :inbox).to_a
+    @no_direct = Crm::MetaAds::ComentariosIa::NoDirect.new(acoes)
+    acoes.each_with_object(Hash.new { |hash, key| hash[key] = {} }) do |acao, por_comentario|
       por_comentario[acao.comment_id][acao.action] = acao.conversation
       separar_a_marca(acao)
     end

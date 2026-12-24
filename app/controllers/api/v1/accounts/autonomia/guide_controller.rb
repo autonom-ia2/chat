@@ -264,13 +264,11 @@ class Api::V1::Accounts::Autonomia::GuideController < Api::V1::Accounts::BaseCon
   end
 
   # Robusto: aceita só itens hash/params (string/símbolo); um item malformado (ex.: "x") não derruba
-  # o endpoint com TypeError antes do rescue do serviço.
+  # o endpoint com TypeError antes do rescue do serviço. O teto é cortado aqui, porque esta lista não passa por
+  # `Conversa#historico`.
   def history_param
-    Array(params[:history]).filter_map do |h|
-      next unless h.is_a?(Hash) || h.is_a?(ActionController::Parameters)
-
-      { role: h[:role].to_s, content: h[:content].to_s }
-    end
+    itens = Array(params[:history]).select { |h| h.is_a?(Hash) || h.is_a?(ActionController::Parameters) }
+    itens.last(::Autonomia::Guide::Chat::MAX_HISTORY).map { |h| { role: h[:role].to_s, content: h[:content].to_s } }
   end
 
   # #934 — o que a pessoa tem aberto, selecionado e filtrado, com a forma conferida. É contexto, não

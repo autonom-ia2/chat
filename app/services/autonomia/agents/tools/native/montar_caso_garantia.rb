@@ -40,8 +40,9 @@ class Autonomia::Agents::Tools::Native::MontarCasoGarantia < Autonomia::Agents::
   PARAMETROS = [
     { 'name' => 'caso', 'type' => 'string', 'required' => true, 'enum' => Caso::CASOS,
       'description' => 'Que garantia é. judicial_civel, judicial_fiscal e execucao_trabalhista: só a garantia num processo que ' \
-                       'cotar_seguro_garantia não aceita (a ação não está na lista dela, ou o acréscimo passa de 30%). adiantamento: só ' \
-                       'quando a cotação manda para a equipe. contrato_em_andamento: a do contrato que começou há mais de dois meses, ' \
+                       'cotar_seguro_garantia não aceita (a ação não está na lista dela, o acréscimo passa de 30% ou o ' \
+                       'cliente não tem o número do processo). adiantamento: só quando a cotação manda para a ' \
+                       'equipe. contrato_em_andamento: a do contrato que começou há mais de dois meses, ' \
                        'quando a leitura ou a cotação avisam. outra: nenhuma das anteriores.' },
     { 'name' => 'quem_fala', 'type' => 'string', 'required' => false, 'enum' => Caso::QUEM_FALA,
       'description' => 'Quem está na conversa: a própria empresa, ou quem cuida dela.' },

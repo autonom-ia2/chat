@@ -30,9 +30,14 @@ module Autonomia::Agents::DeOndeVeio::Comentario
     quando = hora_do_privado(conversation.account_id, marca)
     return if quando.nil? || quando < VALE_POR.ago
 
-    texto = texto_do_dono(conversation.account_id, marca)
-    return if texto.blank?
+    # Com a venda na conversa, o que a empresa vende vai no contexto dela (Venda::Contexto): aqui, só que a pessoa comentou.
+    return montada(marca, quando) if Crm::MetaAds::ComentariosIa::Venda::Ativa.na_conversa(conversation)
 
+    texto = texto_do_dono(conversation.account_id, marca)
+    montada(marca, quando, texto) if texto.present?
+  end
+
+  def montada(marca, quando, texto = nil)
     ::Autonomia::Agents::DeOndeVeio::Origem.new(
       tipo: marca['ad_id'].present? ? 'comentário num anúncio' : 'comentário num post',
       quando: quando, regra: REGRA, do_dono: texto, regra_do_dono: REGRA_DO_DONO

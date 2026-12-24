@@ -38,7 +38,7 @@ RSpec.describe Autonomia::Agents::Answerer do
 
   it 'deixa passar o "não encontrei" do Guia que leu a conta', :aggregate_failures do
     guia = Autonomia::Guide::Contexto.new(account: conta, user: admin)
-    guia.lido('[] [NOTA INTERNA, não repita: são 0 no total desta conta.]')
+    guia.lido('[] [NOTA INTERNA, não repita: são 0 no total, com os filtros desta leitura.]')
 
     resultado = responder(operador: guia)
 
@@ -56,5 +56,23 @@ RSpec.describe Autonomia::Agents::Answerer do
 
     expect(resultado.handoff[:should]).to be(false)
     expect(resultado.reply).to include('Não encontrei')
+  end
+
+  # #4083 — a resposta aparece enquanto é escrita só no Guia, e só com um pedido na tela.
+  it 'só o Guia recebe a resposta aos poucos; o atendimento pede ao modelo como sempre', :aggregate_failures do
+    recebidos = []
+    cliente = instance_double(Crm::Ai::ResponsesClient)
+    allow(cliente).to receive(:create_with_tool_executor) do |**kwargs|
+      recebidos << kwargs
+      { text: nao_encontrei }
+    end
+    allow(Crm::Ai::ResponsesClient).to receive(:new).and_return(cliente)
+    guia = Autonomia::Guide::Contexto.new(account: conta, user: admin, pedido_id: 'p1')
+
+    responder
+    responder(operador: guia)
+
+    expect(recebidos.first).not_to have_key(:ouvinte)
+    expect(recebidos.last[:ouvinte]).to be(guia.ao_vivo)
   end
 end

@@ -22,17 +22,73 @@ RSpec.describe Autonomia::Guide::Seed do
     expect(described_class.ensure_for(conta).native_tool_slugs).to eq(described_class::FERRAMENTAS)
   end
 
-  it 'não considera pronto o Guia semeado sem uma ferramenta, e a devolve na cura', :aggregate_failures do
-    guia = described_class.ensure_for(conta)
-    antigas = described_class::FERRAMENTAS - ['formato_da_acao']
-    guia.update!(config: guia.config.merge('native_tool_slugs' => antigas))
+  # #4082, termo 1.6: o Guia não sai do ar porque a plataforma mudou.
+  describe 'o que mudou desde o último preparo' do
+    def versao_do(guia)
+      guia.reload.config['guide_kb_version']
+    end
 
-    expect(described_class.ready_agent_for(conta)).to be_nil
+    it 'mudou só a ferramenta: devolve a ferramenta na hora, sem refazer o manual', :aggregate_failures do
+      guia = described_class.ensure_for(conta)
+      antigas = described_class::FERRAMENTAS - ['formato_da_acao']
+      guia.update!(config: guia.config.merge('native_tool_slugs' => antigas))
 
-    described_class.ensure_for(conta)
+      expect { expect(described_class.ready_agent_for(conta)).to eq(guia) }.not_to have_enqueued_job(Autonomia::Guide::EnsureJob)
+      expect(guia.reload.native_tool_slugs).to eq(described_class::FERRAMENTAS)
+      expect(embedder).to have_received(:embed_batch).once
+    end
 
-    expect(guia.reload.native_tool_slugs).to eq(described_class::FERRAMENTAS)
-    expect(described_class.ready_agent_for(conta)).to eq(guia)
+    it 'mudou só a instrução: ela vale já, e o manual gravado é aproveitado', :aggregate_failures do
+      guia = described_class.ensure_for(conta)
+      allow(described_class).to receive(:instrucao_para).and_return('Instrução nova.')
+
+      expect { expect(described_class.ready_agent_for(conta).instruction).to eq('Instrução nova.') }
+        .to have_enqueued_job(Autonomia::Guide::EnsureJob).with(conta.id)
+
+      described_class.ensure_for(conta)
+      expect(versao_do(guia)).to eq(described_class.kb_version(conta))
+      expect(embedder).to have_received(:embed_batch).once
+    end
+
+    # No deploy, um processo da versão que está saindo pode regravar a instrução dele.
+    it 'a instrução de outra versão sobre o manual de agora é corrigida na hora', :aggregate_failures do
+      guia = described_class.ensure_for(conta)
+      guia.update!(instruction: 'Instrução da versão que está saindo.')
+
+      expect(described_class.ready_agent_for(conta).instruction).to eq(described_class.instrucao_para(conta))
+      expect(described_class.new(conta)).to be_em_dia
+    end
+
+    it 'mudou o manual: responde com o anterior até o novo ficar pronto', :aggregate_failures do
+      guia = described_class.ensure_for(conta)
+      allow(Autonomia::Guide::FluxosLigados).to receive(:do_arquivo).and_return("### Fluxo novo\n- intent: novo")
+
+      expect(described_class.ready_agent_for(conta)).to eq(guia)
+      expect(guia.knowledge_entries.pluck(:content).join).not_to include('Fluxo novo')
+
+      described_class.ensure_for(conta)
+      expect(guia.knowledge_entries.pluck(:content)).to eq(["### Fluxo novo\n- intent: novo"])
+      expect(versao_do(guia)).to eq(described_class.kb_version(conta))
+    end
+
+    it 'o preparo do manual novo falhou: o anterior continua respondendo, e o próximo preparo refaz', :aggregate_failures do
+      guia = described_class.ensure_for(conta)
+      anterior = guia.knowledge_entries.count
+      allow(Autonomia::Guide::FluxosLigados).to receive(:do_arquivo).and_return("### Fluxo novo\n- intent: novo")
+      allow(embedder).to receive(:embed_batch).and_raise(Autonomia::Agents::EmbeddingService::EmbeddingError, 'rede')
+
+      expect(described_class.ensure_for(conta)).to be_nil
+      expect { described_class.preparar!(conta) }.to raise_error(Autonomia::Agents::EmbeddingService::EmbeddingError)
+      expect(described_class.ready_agent_for(conta)).to eq(guia)
+      expect(guia.knowledge_entries.count).to eq(anterior)
+    end
+
+    it 'sem versão gravada por nós, o que está no agente não responde' do
+      guia = described_class.ensure_for(conta)
+      guia.update!(config: guia.config.except('guide_kb_version'))
+
+      expect(described_class.ready_agent_for(conta)).to be_nil
+    end
   end
 
   # #1802: a base do Guia segue o pacote de tradução da conta.
@@ -102,10 +158,12 @@ RSpec.describe Autonomia::Guide::Seed do
 
       with_modified_env(AUTONOMIA_PACOTES_ENABLED: 'true') do
         expect(described_class.ready_agent_for(geral)).to eq(guia_geral)
-        expect(described_class.ready_agent_for(corretora)).to be_nil
+        expect(described_class.new(geral)).to be_em_dia
+        expect(described_class.new(corretora)).not_to be_em_dia
 
         described_class.ensure_for(corretora)
 
+        expect(described_class.new(corretora)).to be_em_dia
         expect(described_class.ready_agent_for(corretora)).to eq(guia_corretora)
       end
     end
@@ -131,12 +189,25 @@ RSpec.describe Autonomia::Guide::Seed do
       expect(conteudo_de(guia)).to include(cotacao, agger)
 
       with_modified_env(INSURANCE_QUOTING_ENABLED: 'false') do
-        expect(described_class.ready_agent_for(conta)).to be_nil
+        # O manual anterior segue no ar, já sem a Cotação.
+        expect(described_class.ready_agent_for(conta)).to eq(guia)
+        expect(conteudo_de(guia)).to include(agger, 'Criar caixa de entrada')
+        expect(conteudo_de(guia)).not_to include(cotacao)
+        expect(described_class.new(conta)).not_to be_em_dia
+
         described_class.ensure_for(conta)
         expect(conteudo_de(guia)).to include(agger, 'Criar caixa de entrada')
         expect(conteudo_de(guia)).not_to include(cotacao)
         expect(conteudo_de(guia)).not_to include('`autonomia_insurance')
       end
+
+      with_modified_env(INSURANCE_QUOTING_ENABLED: 'true') { described_class.ensure_for(conta) }
+      expect(conteudo_de(guia)).to include(cotacao)
+    end
+
+    it 'rebuilds the manual when quoting comes back before the new one was ready' do
+      guia = with_modified_env(INSURANCE_QUOTING_ENABLED: 'true') { described_class.ensure_for(conta) }
+      with_modified_env(INSURANCE_QUOTING_ENABLED: 'false') { described_class.ready_agent_for(conta) }
 
       with_modified_env(INSURANCE_QUOTING_ENABLED: 'true') { described_class.ensure_for(conta) }
       expect(conteudo_de(guia)).to include(cotacao)

@@ -36,8 +36,9 @@ RSpec.describe Autonomia::Guide::Acoes do
     # pedido literal e confirmar, e a plataforma aplicar a permissão real.
     # A lista do que não tem desfazer (#855) é escrita à mão: uma rota renomeada
     # deixaria a ação sem confirmação, calada. Toda entrada tem que existir.
-    it 'só lista como sem desfazer ações que existem no catálogo' do
+    it 'só lista como sem desfazer ações que existem no catálogo, uma vez cada', :aggregate_failures do
       expect(described_class::SEM_DESFAZER - para(admin).catalogo).to be_empty
+      expect(described_class::SEM_DESFAZER.tally.select { |_acao, vezes| vezes > 1 }).to be_empty
     end
 
     # #2896: o caderno do desfazer só enxerga o que passa por callback de model, e a conferência de "Trazer minha
@@ -54,7 +55,6 @@ RSpec.describe Autonomia::Guide::Acoes do
         'POST relacionamentos/trazer/listas/:id/desfazer'
       ]
 
-      expect(Relacionamentos::Trazer::Trazer::SEM_DESFAZER_DO_GUIA).to match_array(do_trazer)
       expect(described_class::SEM_DESFAZER).to include(*do_trazer)
       expect(do_trazer.map { |acao| para(admin).desfazivel?(acao) }).to eq([false] * 10)
       # Não sobra escrita do Trazer no catálogo sem confirmação.

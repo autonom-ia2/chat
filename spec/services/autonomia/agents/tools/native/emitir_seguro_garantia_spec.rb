@@ -307,6 +307,67 @@ RSpec.describe Autonomia::Agents::Tools::Native::EmitirSeguroGarantia do
     expect(pedidos[:emissao]).to have_been_requested.once
   end
 
+  # #4061: a chave é a mesma, mas o que está escrito não: o cliente não pode ouvir que já tem a garantia que não saiu.
+  it 'já emitida, e a de agora tem outra ação, outra modalidade, outro contrato ou outro segurado: a equipe confere', :aggregate_failures do
+    pedidos = stub_akad
+    primeira = cotacao_de_garantia(conversa, agente, garantia: { modalidade: 'trabalhista', acao: 'cobranca', numero_do_documento: 'CT-A-123/2026' })
+    minuta_na_conversa(primeira)
+    emitir
+
+    trocas = [{ acao: 'cumprimento_de_sentenca' }, { modalidade: 'execucao_fiscal' }, { numero_do_documento: 'CT-B-123/2026' }]
+    trocas.each_with_index do |troca, indice|
+      trocada = primeira.cotacao['garantia'].merge(troca.stringify_keys)
+      minuta_na_conversa(cotacao_de_garantia(conversa, agente, numero: "n#{indice}", garantia: trocada))
+      expect(emitir(numero_da_minuta: "n#{indice}")).to eq(described_class::TEXTO_DA_EQUIPE)
+    end
+
+    outro = cotacao_de_garantia(conversa, agente, numero: 'n9', garantia: primeira.cotacao['garantia'])
+    segurado = outro.para_emitir['segurado'].merge('identity' => AkadGarantia::OUTRA_PARTE)
+    outro.update!(dados_pessoais: outro.dados_pessoais.merge('para_emitir' => outro.para_emitir.merge('segurado' => segurado)))
+    minuta_na_conversa(outro)
+    expect(emitir(numero_da_minuta: 'n9')).to eq(described_class::TEXTO_DA_EQUIPE)
+
+    minuta_na_conversa(cotacao_de_garantia(conversa, agente, numero: 'n10', garantia: primeira.cotacao['garantia']))
+    expect(emitir(numero_da_minuta: 'n10')).to include('ja_estava_emitida' => true)
+    expect(pedidos[:emissao]).to have_been_requested.once
+  end
+
+  it 'já emitida, e o mesmo número escrito de outro jeito: responde que já tem; a sigla faz outro contrato', :aggregate_failures do
+    stub_akad
+    minuta_na_conversa(cotacao)
+    emitir
+
+    minuta_na_conversa(cotacao_de_garantia(conversa, agente, numero: '444', garantia: { numero_do_documento: 'Pregão nº 12/2026' }))
+    expect(emitir(numero_da_minuta: '444')).to include('ja_estava_emitida' => true)
+
+    minuta_na_conversa(cotacao_de_garantia(conversa, agente, numero: '555', garantia: { numero_do_documento: 'OS-12/2026' }))
+    expect(emitir(numero_da_minuta: '555')).to eq(described_class::TEXTO_DA_EQUIPE)
+  end
+
+  it 'num processo com apólice, a outra ação aparece no contexto ao lado da emitida, e já com a equipe', :aggregate_failures do
+    stub_akad
+    primeira = cotacao_de_garantia(conversa, agente, garantia: { modalidade: 'trabalhista', acao: 'cobranca' })
+    minuta_na_conversa(primeira)
+    emitir
+    cotacao_de_garantia(conversa, agente, numero: '444', garantia: primeira.cotacao['garantia'].merge('acao' => 'execucao'))
+
+    contexto = no_turno.texto(conversation: conversa, agent: agente)
+    expect(contexto).to include('"numero_da_minuta":"444"', '"emissao_com_a_equipe":true', AkadGarantia::MINUTA, '"situacao":"emitida"')
+    expect(no_turno.abertura(conversation: conversa, agent: agente)).not_to include('já foi emitido')
+  end
+
+  it 'num processo com apólice cuja cotação foi apagada, a equipe confere: não há como saber se é a mesma', :aggregate_failures do
+    pedidos = stub_akad
+    primeira = cotacao_de_garantia(conversa, agente, garantia: { modalidade: 'trabalhista', acao: 'cobranca' })
+    minuta_na_conversa(primeira)
+    emitir
+    emissoes.sole.update!(cotacao: nil)
+    minuta_na_conversa(cotacao_de_garantia(conversa, agente, numero: '444', garantia: primeira.cotacao['garantia'].merge('acao' => 'execucao')))
+
+    expect(emitir(numero_da_minuta: '444')).to eq(described_class::TEXTO_DA_EQUIPE)
+    expect(pedidos[:emissao]).to have_been_requested.once
+  end
+
   it 'a minuta não sai da Akad: passa à equipe, sem emitir', :aggregate_failures do
     stub_akad(minuta: 500)
     cotacao
@@ -330,12 +391,12 @@ RSpec.describe Autonomia::Agents::Tools::Native::EmitirSeguroGarantia do
   it 'contragarantia a assinar, pessoa, exigência a conferir ou cotação em análise: é com a equipe, sem chamar a Akad', :aggregate_failures do
     pedidos = stub_akad
     [{ garantia: { contragarantia: true } }, { garantia: { pessoa: true } }, { garantia: { exigencia: true } },
-     { pendente: true }].each_with_index do |caso, indice|
+     { garantia: { modalidade: 'civel' } }, { pendente: true }].each_with_index do |caso, indice|
       cotacao_de_garantia(conversa, agente, numero: "n#{indice}", chave_da_garantia: "c#{indice}", **caso)
 
       expect(emitir(numero_da_minuta: "n#{indice}")).to eq(described_class::TEXTO_DA_EQUIPE)
     end
-    expect(notas.size).to eq(4)
+    expect(notas.size).to eq(5)
     expect(pedidos[:login]).not_to have_been_requested
   end
 

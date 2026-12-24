@@ -1,0 +1,200 @@
+# Bateria do Guia (#4081): os pedidos reais de um administrador contra o Guia de verdade, com IA PAGA.
+#
+# Só manual, e cada disparo gasta dinheiro: rode com o valor aprovado. O `ref` do disparo é o código medido, então serve
+# para a main e para a branch de um PR:
+#   gh workflow run guia-bateria.yml --ref <branch> -f teto_usd=14
+#   gh workflow run guia-bateria.yml --ref <branch> -f teto_usd=1.5 -f casos='C07 C19'
+#
+# O teto: cada parte recebe uma fatia (script/guia_bateria/plano.rb) e recusa, antes de sair, a chamada à OpenAI cujo pior
+# custo não cabe no que resta dela (spec/support/bateria_do_guia/caixa.rb). "Re-run" não roda de novo: gastaria a fatia
+# outra vez. Rodada nova é disparo novo.
+#
+# O repositório é público: o log mostra só id, situação, custo e tempo. A conta dos cenários é fictícia
+# (spec/support/bateria_do_guia.rb); a resposta do Guia e o motivo da falha ficam no artefato placar-da-bateria.
+# Como ler: docs/guia-operante/BATERIA.md.
+name: Guia - bateria (IA paga)
+
+on:
+  workflow_dispatch:
+    inputs:
+      teto_usd:
+        description: 'Teto da rodada em dólar, no máximo 15 (a bateria inteira custa perto de US$ 8)'
+        required: true
+      casos:
+        description: 'Ids separados por espaço (ex.: C07 C19). Vazio roda todos'
+        required: false
+        default: ''
+      partes:
+        description: 'Partes em paralelo, 1 a 8'
+        required: false
+        default: '4'
+
+permissions:
+  contents: read
+
+# Uma rodada por vez: duas juntas somam dois tetos e disputam o limite de uso da mesma chave.
+concurrency:
+  group: guia-bateria
+  cancel-in-progress: false
+
+jobs:
+  plano:
+    if: github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      partes: ${{ steps.plano.outputs.partes }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: plano
+        name: Dividir os casos e o teto
+        env:
+          TETO: ${{ inputs.teto_usd }}
+          CASOS: ${{ inputs.casos }}
+          PARTES: ${{ inputs.partes }}
+        run: |
+          set -euo pipefail
+          ruby script/guia_bateria/plano.rb --teto "$TETO" --partes "$PARTES" --casos "$CASOS" > plano.json
+          jq . plano.json
+          echo "partes=$(jq -c .partes plano.json)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: plano-da-bateria
+          path: plano.json
+          if-no-files-found: error
+
+  parte:
+    name: Parte ${{ matrix.parte }}
+    needs: plano
+    if: github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plano.outputs.partes) }}
+    services:
+      postgres:
+        # A mesma imagem dos nós de RSpec (testes.yml): o schema usa a extensão vector.
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: ''
+          POSTGRES_DB: postgres
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5432:5432
+        options: >-
+          --mount type=tmpfs,destination=/var/lib/postgresql/data
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+      redis:
+        image: redis:alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --entrypoint redis-server
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      RAILS_ENV: test
+      POSTGRES_HOST: localhost
+      POSTGRES_USERNAME: postgres
+      POSTGRES_PASSWORD: ''
+      REDIS_URL: redis://localhost:6379
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: ruby/setup-ruby@v1
+        with:
+          bundler-cache: true
+      - name: Criar banco e carregar schema
+        run: bundle exec rake db:create db:schema:load
+      - name: Rodar os casos desta parte
+        # Menor que o do job: um caso travado não leva junto o placar que já foi medido e pago.
+        timeout-minutes: 45
+        env:
+          AUTONOMIA_EVAL_PAGO: '1'
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          # Sem este segredo o C30 e o TL03 ficam de fora, e o placar avisa.
+          TYPESAFE_API_KEY: ${{ secrets.TYPESAFE_API_KEY }}
+          GUIA_ORCAMENTO_USD: ${{ matrix.teto }}
+          GUIA_PLACAR_JSON: ${{ runner.temp }}/placar-${{ matrix.parte }}.json
+          CASOS: ${{ matrix.casos }}
+          SAIDA: ${{ runner.temp }}/rspec.log
+          RELATORIO: ${{ runner.temp }}/rspec.json
+        run: |
+          set -euo pipefail
+          if [ -z "$OPENAI_API_KEY" ]; then echo 'Sem OPENAI_API_KEY.'; exit 1; fi
+          # A chave do Jev é guardada cifrada: cifra só desta máquina, que some no fim.
+          if [ -n "$TYPESAFE_API_KEY" ]; then
+            for nome in PRIMARY_KEY DETERMINISTIC_KEY KEY_DERIVATION_SALT; do
+              export "ACTIVE_RECORD_ENCRYPTION_$nome=$(openssl rand -hex 32)"
+            done
+          fi
+          exemplos=()
+          for caso in $CASOS; do exemplos+=(-e "$caso "); done
+          # Caso reprovado faz o rspec sair com 1: quem julga é o placar.
+          bundle exec rspec "${exemplos[@]}" spec/services/autonomia/guide/bateria_admin_eval_spec.rb \
+            --format progress --format json --out "$RELATORIO" > "$SAIDA" 2>&1 || true
+          if [ ! -s "$GUIA_PLACAR_JSON" ]; then
+            # Só a classe e a linha: a mensagem de um erro da OpenAI pode ecoar um pedaço da chave. A mensagem inteira
+            # sai apenas quando a spec nem carregou, antes de qualquer chamada.
+            echo 'A parte não mediu nada.'
+            if [ ! -s "$RELATORIO" ]; then echo 'O rspec não chegou a abrir a spec.'; exit 1; fi
+            jq -r '.examples[] | select(.exception) | "\(.file_path):\(.line_number) \(.exception.class)"' "$RELATORIO"
+            jq -r 'select((.examples | length) == 0) | .messages // [] | .[] | .[0:2000]' "$RELATORIO"
+            exit 1
+          fi
+          jq -r '.casos[] | [.id, .situacao, .custo, .segundos, .idas] | @tsv' "$GUIA_PLACAR_JSON"
+          jq -r '"gasto US$ \(.gasto) de \(.teto)"' "$GUIA_PLACAR_JSON"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: placar-parte-${{ matrix.parte }}
+          path: ${{ runner.temp }}/placar-*.json
+          if-no-files-found: ignore
+
+  placar:
+    name: Placar
+    needs: [plano, parte]
+    if: always() && needs.plano.result == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      # As partes não rodam de novo, e job pulado conta como sucesso: sem isto o "Re-run" deixaria a rodada verde.
+      - name: É a primeira tentativa?
+        if: github.run_attempt != 1
+        run: |
+          echo 'Re-run não mede de novo, porque gastaria outra vez. Faça um disparo novo.'
+          exit 1
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: plano-da-bateria
+          path: medida
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: placar-parte-*
+          path: medida/partes
+      - name: Juntar as partes
+        run: |
+          set -euo pipefail
+          mkdir -p medida/partes
+          situacao=0
+          ruby script/guia_bateria/placar.rb --plano medida/plano.json --partes medida/partes --saida placar.json > placar.md || situacao=$?
+          { echo "Código medido: $GITHUB_SHA"; echo; cat placar.md; } | tee -a "$GITHUB_STEP_SUMMARY"
+          exit "$situacao"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: placar-da-bateria
+          path: |
+            placar.json
+            placar.md
+          if-no-files-found: ignore

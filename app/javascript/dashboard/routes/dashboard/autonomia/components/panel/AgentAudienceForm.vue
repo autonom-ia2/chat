@@ -1,6 +1,7 @@
 <script setup>
 import { ref, computed, watch, useTemplateRef } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { criarManterDigitado } from 'dashboard/helper/manterDigitado';
 import NextButton from 'dashboard/components-next/button/Button.vue';
 import RadioCard from 'dashboard/components-next/radioCard/RadioCard.vue';
 import Select from 'dashboard/components-next/select/Select.vue';
@@ -138,15 +139,35 @@ const handleSubmit = () => {
   });
 };
 
+// O público montado na tela, do jeito que vai para o servidor (sem os ids dela).
+const publicoDe = (modo, arvore) =>
+  modo === MODE.SPECIFIC ? serializeNode(arvore) : null;
+
+const manterDigitado = criarManterDigitado();
 watch(
   () => props.agent,
   agent => {
     if (!agent) return;
     const audience = agent.config?.audience;
-    root.value = hydrateRoot(audience);
-    mode.value = audience ? MODE.SPECIFIC : MODE.EVERYONE;
-    unknownContact.value =
-      agent.config?.audience_unknown_contact || UNKNOWN_CONTACT.RESPOND;
+    const novoModo = audience ? MODE.SPECIFIC : MODE.EVERYONE;
+    const novaArvore = hydrateRoot(audience);
+    const naTela = {
+      publico: publicoDe(mode.value, root.value),
+      desconhecido: unknownContact.value,
+    };
+    const { publico, desconhecido } = manterDigitado(
+      {
+        publico: publicoDe(novoModo, novaArvore),
+        desconhecido:
+          agent.config?.audience_unknown_contact || UNKNOWN_CONTACT.RESPOND,
+      },
+      naTela,
+      agent.id
+    );
+    unknownContact.value = desconhecido;
+    if (publico === naTela.publico) return;
+    root.value = novaArvore;
+    mode.value = novoModo;
   },
   { immediate: true }
 );
