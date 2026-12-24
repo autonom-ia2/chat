@@ -24,7 +24,7 @@ class Autonomia::Agents::Operate::CoberturaLidaJob < ApplicationJob
   COMECO = { 'passada' => 0, 'tentativa' => 0, 'ligacao' => 0, 'ponte' => 0 }.freeze
 
   # pedido: 'agente', 'apolice', 'pedida_em' (o instante do pedido de leitura, em segundos), 'mensagem' (a pergunta do cliente) e
-  # 'assunto' (Carteira::Coberturas::ASSUNTOS; sem ele, a cobertura). 'de_novo': o PDF que ele diz que não chegou.
+  # 'assunto' (Carteira::Coberturas::ASSUNTOS; sem ele, a cobertura). 'de_novo': o PDF que ele diz que não chegou (EntregaDaApolice.cartao).
   def perform(conversa_id, pedido, passo = COMECO)
     @conversa = Conversation.find_by(id: conversa_id)
     return if @conversa.nil?
@@ -45,7 +45,7 @@ class Autonomia::Agents::Operate::CoberturaLidaJob < ApplicationJob
   def evento
     Autonomia::Agents::Tools::EventoDaCobertura.new(apolice_id: @pedido['apolice'], apolice: @apolice, pedida_em: @pedido['pedida_em'],
                                                     lida: lida?, assunto: assunto, mensagem_id: @pedido['mensagem'],
-                                                    de_novo: @pedido['de_novo'] == true)
+                                                    de_novo: @pedido['de_novo'])
   end
 
   def assunto = @pedido['assunto'] || Carteira::Coberturas::COBERTURA
