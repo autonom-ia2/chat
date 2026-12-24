@@ -248,8 +248,9 @@ RSpec.describe Carteira::Leitor::Paginas do
 
     expect(['CNPJ 11.222.333/0001-81, protocolo 123.456.789-01, segurado 100.200.300-88', :sem_texto].map(&conferir)).to all(be(true))
     expect(['400.500.600-07', '400 500 600 07'].map { |cpf| conferir.call("Dados do segurado: Outra Pessoa, CPF #{cpf}") }).to all(be(false))
-    escondidos = ['Segurado: CPF ***.200.300-**, conforme a proposta', 'Segurada: Outra Pessoa, CPF ***.500.600-**']
-    expect(escondidos.map(&conferir)).to eq([true, false])
+    escondidos = ['Segurado: CPF ***.200.300-**, conforme a proposta', 'Segurada: Outra Pessoa, CPF ***.500.600-**',
+                  'Segurada: Outra Pessoa, CPF ***.***.***-88']
+    expect(escondidos.map(&conferir)).to eq([true, false, false])
 
     # A folha escaneada, sem texto ou só com um cabeçalho.
     folha = { Im1: instance_double(PDF::Reader::Stream, hash: { Subtype: :Image, Width: 1240, Height: 1754 }) }

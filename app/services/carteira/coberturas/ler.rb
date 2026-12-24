@@ -91,15 +91,22 @@ class Carteira::Coberturas::Ler
     lido = perguntar(Carteira::Coberturas::Pagamento) if deste_seguro?
     return { 'pagamento' => {} } unless lido && desta_apolice?(lido)
 
-    { 'pagamento' => sem_a_conta_parcial(lido), 'so_dele' => (true if so_dele?(lido)) }.compact
+    { 'pagamento' => do_que_foi_lido(lido), 'so_dele' => (true if so_dele?(lido)) }.compact
   rescue Carteira::Leitor::Paginas::Ilegivel, Carteira::Coberturas::Pergunta::Cortada => e
     vazia(e.class.name, { 'pagamento' => {} })
   end
 
-  # A tabela das parcelas pode continuar na página que não foi lida: ficam os vencimentos, sem dizer quantas são.
-  def sem_a_conta_parcial(lido)
-    lido['contadas'] && !inteiro? ? lido['pagamento'].except('quantidade') : lido['pagamento']
+  # A lista das parcelas pode continuar na página ao lado, que não foi lida: ficam os vencimentos, com o aviso de que pode faltar.
+  def do_que_foi_lido(lido)
+    primeira, ultima = lido['contadas']
+    return lido['pagamento'] if primeira.nil? || todas_lidas?([primeira - 1, 1].max..[ultima + 1, paginas.total].min)
+
+    { **lido['pagamento'].except('quantidade'), 'incompleta' => true }
   end
+
+  def todas_lidas?(numeros) = numeros.all? { |numero| escolhidas.any? { |pagina| pagina.numero == numero && !cortada?(pagina) } }
+
+  def cortada?(pagina) = pagina.texto.length >= Carteira::Leitor::Paginas::MAXIMO_POR_PAGINA
 
   def perguntar(pergunta)
     pergunta.new(account: @account, cliente: @cliente).call(escolhidas, documento: documento_do_pdf)
@@ -175,7 +182,7 @@ class Carteira::Coberturas::Ler
   def so_dele?(lido) = lido['outros_segurados'] == false && paginas.sem_documento_de_fora?
 
   def inteiro?
-    paginas.total == escolhidas.size && escolhidas.none? { |pagina| pagina.texto.length >= Carteira::Leitor::Paginas::MAXIMO_POR_PAGINA }
+    paginas.total == escolhidas.size && escolhidas.none? { |pagina| cortada?(pagina) }
   end
 
   # A IA que falhou aqui sobe para tentar de novo, como na leitura das coberturas. O PDF que não dá para ler fica sem aviso.

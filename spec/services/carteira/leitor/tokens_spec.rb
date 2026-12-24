@@ -91,8 +91,9 @@ RSpec.describe Carteira::Leitor::Tokens do
     end
     expect(escondidos.call('CNPJ 11.***.***/0001-**')).to eq(['11######0001##'])
     expect(escondidos.call('CPF XXX.XXX.XXX-XX, 0800 xxx 0004, cartão **** **** **** 1234, 529.982.247-25')).to eq([])
-    expect(described_class.pode_ser?('###982247##', '52998224725')).to be(true)
-    expect(described_class.pode_ser?('###982247##', '52998224825')).to be(false)
+    expect(described_class.o_mesmo?('###982247##', '52998224725')).to be(true)
+    expect(described_class.o_mesmo?('###982247##', '52998224825')).to be(false)
+    expect(described_class.o_mesmo?('#########25', '52998224725')).to be(false)
   end
 
   it 'texto vazio ou só com pontuação não tem pedaço nenhum' do

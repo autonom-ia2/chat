@@ -618,18 +618,18 @@ RSpec.describe Carteira::Coberturas, :aggregate_failures do
         expect(described_class.completa?(apolice)).to be(true)
       end
 
-      it 'a quantidade contada na lista só vale com o arquivo inteiro lido: a tabela pode continuar noutra página' do
-        guardado = lambda do |lido, total|
-          allow(pagamento).to receive(:call).and_return({ **do_pagamento, **lido })
+      it 'a quantidade contada na lista só vale com as páginas ao lado lidas: a tabela pode continuar nelas' do
+        paginas = apolice.pdf.open { |arquivo| Carteira::Leitor::Paginas.new(arquivo.path, maximo: 12, seguintes: true).escolhidas.size }
+        guardado = lambda do |contadas, total|
+          allow(pagamento).to receive(:call).and_return({ **do_pagamento, 'contadas' => contadas }.compact)
           allow_any_instance_of(Carteira::Leitor::Paginas).to receive(:total).and_return(total) # rubocop:disable RSpec/AnyInstance
           described_class.gravar(apolice, coberturas: { 'linhas' => [] })
           ler.coberturas['pagamento']
         end
-        paginas = apolice.pdf.open { |arquivo| Carteira::Leitor::Paginas.new(arquivo.path, maximo: 12, seguintes: true).escolhidas.size }
 
-        expect(guardado.call({ 'contadas' => true }, paginas)).to eq(parcelas)
-        expect(guardado.call({ 'contadas' => true }, 40)).to eq(parcelas.except('quantidade'))
-        expect(guardado.call({}, 40)).to eq(parcelas)
+        expect(guardado.call([1, paginas], paginas)).to eq(parcelas)
+        expect(guardado.call([1, paginas], 40)).to eq(parcelas.except('quantidade').merge('incompleta' => true))
+        expect(guardado.call(nil, 40)).to eq(parcelas)
       end
 
       it 'o PDF só fica confirmado como só dele sem outro segurado, nem no arquivo inteiro' do
