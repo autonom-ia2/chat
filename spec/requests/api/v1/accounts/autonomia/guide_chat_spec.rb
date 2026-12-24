@@ -256,6 +256,16 @@ RSpec.describe 'Guia da Plataforma — pergunta em segundo plano', type: :reques
       expect(Autonomia::Guide::Conversa.where(user: admin).sole.turnos.pluck(:pergunta)).to contain_exactly('quantos funis?', 'e as etiquetas?')
     end
 
+    it 'a conversa com outras mensagens fica como está', :aggregate_failures do
+      dela = Autonomia::Guide::Conversa.find(mandar['conversa_id'])
+      perguntar(admin, 'e as etiquetas?')
+      aberta = Autonomia::Guide::Turno.find_by(pergunta: 'e as etiquetas?').conversa
+      Autonomia::Guide::Turno.abrir(conversa: dela, pedido_id: SecureRandom.uuid, pergunta: 'de outra aba', tela: 'home')
+
+      expect(mandar(admin, id_da_tela, conversa_id: aberta.id)['conversa_id']).to eq(aberta.id)
+      expect(dela.reload.turnos.pluck(:pergunta)).to eq(['quantos funis?', 'de outra aba'])
+    end
+
     it 'id que não é id: o servidor sorteia', :aggregate_failures do
       expect(mandar(admin, 'qualquer coisa')['id']).to be_present
       expect(response).to have_http_status(:accepted)

@@ -32,10 +32,15 @@ module Autonomia::PerguntaRepetida
   def levar_para_a_conversa_aberta(turno)
     dela = turno.conversa
     aberta = ::Autonomia::Guide::Conversa.de(Current.account, Current.user).find_by(id: params[:conversa_id]) || dela
-    return aberta if aberta == dela || dela.turnos.where.not(id: turno.id).exists?
+    return aberta if aberta == dela
 
-    turno.update!(conversa: aberta)
-    dela.reload.destroy!
+    # Travada: o que outra aba escrever nela agora espera, e não some junto.
+    dela.with_lock do
+      unless dela.turnos.where.not(id: turno.id).exists?
+        turno.update!(conversa: aberta)
+        dela.reload.destroy!
+      end
+    end
     aberta
   end
 
