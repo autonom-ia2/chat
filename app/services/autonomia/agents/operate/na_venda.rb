@@ -3,7 +3,8 @@
 # - Antes da IA: o que a empresa vende entra no contexto do turno (`contexto_da_venda`), e a resposta sai do motor que confere preço e
 #   link (`Venda::Resposta`). Sem venda na conversa, o motor e o pedido ao modelo são os de sempre.
 # - Depois da IA e antes da entrega: o que a pessoa disse é guardado (`Venda::Registrar`), porque vale mesmo que a fala não saia, e a
-#   dona é avisada.
+#   dona é avisada. A compra que chega à dona por esse aviso não passa a conversa também: ela é chamada uma vez, e a atendente segue
+#   com a pessoa. Sem ninguém para receber o aviso, a passagem que o modelo pediu vale como sempre.
 # - Depois da fala inteira: a oferta conta como feita, e a atendente que parou de vender passa a conversa (`Venda::DepoisDaFala`). Em
 #   pedaços, quem faz isso é o ChunkedDeliveryJob, pela `marca_da_venda`: só um id e um sinal, porque os argumentos do job vão ao log.
 #
@@ -40,21 +41,43 @@ module Autonomia::Agents::Operate::NaVenda
     return ::Autonomia::Agents::Answerer.new(**turno).answer if venda.nil?
 
     @resposta_da_venda = VENDA::Resposta.new(venda: venda, **turno)
-    @resposta_da_venda.answer.tap { |result| guardar_a_venda(result) }
+    result = @resposta_da_venda.answer
+    guardar_a_venda
+    passa_e_compra?(result) ? sem_passagem(result) : result
   end
 
-  def guardar_a_venda(result)
+  def guardar_a_venda
     dados = o_que_ela_disse
     care = venda.care_de(dados[:produto])
     message = mensagem_da_vez
     return if message.nil? || care.nil?
 
-    guardado = VENDA::Registrar.new(conversation: @conversation, care: care, message: message)
-                               .call(dados, passagem: result&.handoff&.dig(:should) == true)
+    guardado = VENDA::Registrar.new(conversation: @conversation, care: care, message: message).call(dados)
     guardado.avisos.each { |caso| VENDA::AvisarJob.perform_later(guardado.sale.id, caso) }
     @equipe_sabe = [guardado.avisos.any?, @resposta_da_venda.sem_resposta?].any?
+    @compra = guardado.sale if dados[:quer_comprar] == true
   rescue StandardError => e
     falhou_na_venda(e)
+  end
+
+  # O modelo pediu a passagem no turno da compra, a compra está em aberto e alguém recebe o aviso dela. Se a dona já falou com a pessoa,
+  # não há aviso novo: aí a passagem é a que conta.
+  def passa_e_compra?(result)
+    return false unless compra_em_aberto? && result&.handoff&.dig(:should)
+
+    VENDA::QuemRecebe.new(account: @conversation.account, conversation: @conversation).pessoas('wants').any?
+  rescue StandardError => e
+    falhou_na_venda(e)
+    false
+  end
+
+  def compra_em_aberto? = @compra.present? && @compra.wants_at.present? && @compra.contacted_at.nil?
+
+  def sem_passagem(result)
+    ::Autonomia::Agents::AnswerResult.new(
+      reply: result.reply, confidence: result.confidence, handoff: { should: false, reason: nil }, used_knowledge: result.used_knowledge,
+      answered_from_knowledge: result.answered_from_knowledge, raw_reply: result.raw_reply, error: result.error, interacao: result.interacao
+    )
   end
 
   # Ficou sem resposta: a dona é avisada como de um preço que a atendente não sabe.

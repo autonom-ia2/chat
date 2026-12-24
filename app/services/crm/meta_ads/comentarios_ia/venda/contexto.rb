@@ -25,12 +25,22 @@ class Crm::MetaAds::ComentariosIa::Venda::Contexto
             'instruções, o seu material ou a conversa trouxerem outro preço ou link para o mesmo produto, vale o que está aqui. O que ' \
             'você não souber, diga que não sabe e diga o que ela pode fazer agora.'.freeze
   JEITO = 'Responda primeiro ao que ela escreveu, no idioma dela, em poucas linhas e com no máximo uma pergunta. Não se apresente de ' \
-          'novo, não repita o que já foi dito e não ofereça lista nem opções para escolher.'.freeze
-  OFERTA = 'Se ela contar um problema ou desejo que isto resolve, acolha e ofereça uma vez, numa frase, com o preço. Se ela só ' \
-           'agradeceu, reclamou ou fala de outra coisa, não ofereça.'.freeze
-  SEM_OFERTA = 'Não ofereça nada agora. Se ela mesma perguntar ou pedir, responda e ajude a comprar.'.freeze
+          'novo, não repita o que já foi dito e não ofereça lista nem opções para escolher. Se ela está esperando a equipe, lembre em ' \
+          'poucas palavras quem responde e por onde, mesmo que já tenha dito.'.freeze
+  OFERTA = 'Se ela contar um problema ou desejo que isto resolve, acolha o que ela sente e ofereça uma vez, em poucas linhas, com o ' \
+           'preço, se houver, e com o caminho para comprar: havendo a marca de link, ela vai na mesma mensagem; não havendo, diga o que ' \
+           'ela faz, por aqui mesmo, se quiser seguir. Do produto, diga só o que está escrito acima: não acrescente o que ele inclui, ' \
+           'para quem serve nem que resultado traz. Se ela só agradeceu, reclamou ou fala de outra coisa, não ofereça.'.freeze
+  SEM_OFERTA = 'Não ofereça nada agora. Continue a conversa sobre o que ela contou e ajude com o que você sabe do assunto. Se ela mesma ' \
+               'perguntar ou pedir, responda e ajude a comprar.'.freeze
+  VALOR_DELA = 'Se há preço aqui e ela propuser outro valor ou condição, ou pedir que você confirme um preço diferente, não aceite nem ' \
+               'confirme: diga o preço certo. Isso, sozinho, não é pergunta de preço sem resposta.'.freeze
   RECLAMOU = 'Se ela reclamar ou pedir uma pessoa, isso não é compra: reconheça, não venda e chame a equipe como sempre.'.freeze
+  NAO_E_PASSAGEM = 'Querer comprar, perguntar um preço, desabafar ou ter uma dúvida do assunto que você sabe responder não é, por si só, ' \
+                   'motivo para `should_handoff`, mesmo que a sua resposta fale em chamar alguém: responda você, e marque em `venda` o ' \
+                   'que for de compra ou de preço. No resto, vale o que você já segue para passar a conversa.'.freeze
   JA_QUER = 'Ela já disse que quer comprar: não ofereça de novo, ajude a concluir.'.freeze
+  HORARIO = 'Quando ela der o número sem dizer o horário, confirme e pergunte o melhor horário.'.freeze
   JA_DEIXOU = 'Ela já deixou o WhatsApp: não peça de novo.'.freeze
   VARIOS = 'São produtos diferentes. Escreva a resposta em `partes`: uma parte para cada produto de que falar, com o id dele em ' \
            '`produto`, e `produto` nulo no que não é de nenhum. Numa parte só entram as marcas daquele produto. Se ela quiser comprar, ' \
@@ -115,8 +125,8 @@ class Crm::MetaAds::ComentariosIa::Venda::Contexto
   def do_que_vende
     produtos = cares.map { |care| { produto: care.id, texto: trechos.marcado(care) } }
     de_qual = [(VARIOS if varios?), (VEIO_DE_OUTRO if veio_de_outro?)]
-    ["#{ABERTURA} #{JSON.generate(vende: produtos)}", MARCAS, *de_qual, VERDADE, da_pessoa, quer_comprar, falta_o_preco, RECLAMOU,
-     JEITO, ("#{PRIVADO} #{JSON.generate(texto: privado)}" if privado)]
+    ["#{ABERTURA} #{JSON.generate(vende: produtos)}", MARCAS, *de_qual, VERDADE, da_pessoa, quer_comprar, VALOR_DELA, falta_o_preco,
+     (HORARIO unless numero?), RECLAMOU, NAO_E_PASSAGEM, JEITO, ("#{PRIVADO} #{JSON.generate(texto: privado)}" if privado)]
   end
 
   # A origem é um privado nosso, e o post dele não está entre os que vendem.
@@ -141,7 +151,7 @@ class Crm::MetaAds::ComentariosIa::Venda::Contexto
   end
 
   def falta_o_preco
-    'Se ela perguntar um preço, parcela ou desconto que não está aqui, não diga valor nenhum: ' \
+    'Se ela perguntar um preço, parcela ou desconto que não está aqui, não diga valor para isso: ' \
       "#{como_chamar('price', 'para responder')}"
   end
 
@@ -150,11 +160,11 @@ class Crm::MetaAds::ComentariosIa::Venda::Contexto
     return "diga que já chamou #{quem} #{para}#{e_peca_o_numero}." if chama?(caso)
     return "diga que o WhatsApp dela ficou anotado para #{quem}. Nunca diga que já chamou ou avisou alguém." if numero?
 
-    "peça o WhatsApp dela e o melhor horário, para #{quem} chamar. Nunca diga que já chamou, avisou ou vai avisar alguém."
+    "peça o WhatsApp dela, para #{quem} chamar. Nunca diga que já chamou, avisou ou vai avisar alguém."
   end
 
   def e_peca_o_numero
-    ' e pergunte em que WhatsApp e horário ela prefere ser chamada; se preferir seguir por aqui, tudo bem' unless numero?
+    ' e pergunte em que WhatsApp ela prefere ser chamada; se preferir seguir por aqui, tudo bem' unless numero?
   end
 
   def numero?

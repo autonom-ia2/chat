@@ -37,6 +37,63 @@ RSpec.describe Autonomia::Agents::Operate::Responder do
     expect(espera?).to be(false)
   end
 
+  # O modelo pode marcar a passagem no mesmo turno da compra, porque a fala diz que chamou alguém.
+  context 'when o modelo marca também a passagem' do
+    let(:resposta) do
+      Autonomia::Agents::AnswerResult.new(reply: 'Já chamei a dona.', confidence: 0.9, handoff: { should: true, reason: 'human_requested' })
+    end
+    let(:motor) { instance_double(venda::Resposta, answer: resposta, dados: dados, sem_resposta?: false) }
+    let(:contrato) { Autonomia::Agents::ContratoDoFunil }
+
+    before do
+      user
+      allow(contrato).to receive(:avaliar_depois_da_fala)
+    end
+
+    def avisou? = Autonomia::Agents::AgentEvent.avisou_que_chama_alguem.exists?(conversation_id: conversation.id)
+
+    [true, false].each do |so_informa|
+      describe "com agente_so_informa #{so_informa ? 'ligada' : 'desligada'}" do
+        before { account.enable_features!(Autonomia::Agents::AgenteSoInforma::FLAG) if so_informa }
+
+        def passou? = espera? || avisou?
+
+        it 'compra: a dona é chamada uma vez, pela venda, e a pessoa segue com a atendente', :aggregate_failures do
+          expect { responder }.to have_enqueued_job(venda::AvisarJob).with(kind_of(Integer), 'wants').once
+
+          expect(Crm::MetaAdsCommentSale.sole.wants_at).to be_present
+          expect(conversation.messages.outgoing.last.content).to eq('Já chamei a dona.')
+          expect(passou?).to be(false)
+          expect(contrato).not_to have_received(:avaliar_depois_da_fala)
+          expect(conversation.reload.ai_assignee).to eq(vinculo.agent_bot)
+        end
+
+        it 'reclamação sem compra: passa como sempre, sem aviso de venda', :aggregate_failures do
+          dados.merge!(quer_comprar: false, whatsapp: nil, ofereci: false)
+
+          expect { responder }.not_to have_enqueued_job(venda::AvisarJob)
+          expect(Crm::MetaAdsCommentSale.count).to eq(0)
+          expect(passou?).to be(true)
+        end
+
+        it 'ninguém recebe o aviso da compra: ela fica guardada e a passagem vale', :aggregate_failures do
+          Crm::MetaAdsSaleAlert.create!(account: account, user: user, wants: false)
+          responder
+
+          expect(Crm::MetaAdsCommentSale.sole.wants_at).to be_present
+          expect(passou?).to be(true)
+        end
+
+        it 'a dona já tinha falado com ela: não há aviso novo, e a passagem vale', :aggregate_failures do
+          Crm::MetaAdsCommentSale.create!(account: account, care: care, conversation: conversation, wants_at: 1.hour.ago, contacted_at: 5.minutes.ago)
+
+          expect { responder }.not_to have_enqueued_job(venda::AvisarJob)
+          expect(passou?).to be(true)
+        end
+      end
+    end
+  end
+
   context 'when nenhuma versão da fala passou' do
     let(:dados) { { quer_comprar: false, produto: care.id, falado: care.id } }
     let(:motor) { instance_double(venda::Resposta, answer: resposta_da_lia(''), dados: dados, sem_resposta?: true) }

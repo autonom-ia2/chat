@@ -37,6 +37,6 @@ class Crm::MetaAds::ComentariosIa::Venda::PedirONumero < Autonomia::Agents::Oper
   end
 
   # Ninguém falou agora: o que se sabe dela já está guardado, e este turno não é uma oferta nem passa a conversa.
-  def guardar_a_venda(_result) = nil
+  def guardar_a_venda = nil
   def handoff_if_signaled(_result) = nil
 end

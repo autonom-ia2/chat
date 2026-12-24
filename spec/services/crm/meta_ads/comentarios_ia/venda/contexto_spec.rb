@@ -121,7 +121,19 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Venda::Contexto do
 
       expect(contexto.texto).to include(described_class::JA_DEIXOU, 'ficou anotado')
       expect(contexto.texto).not_to include('peça o WhatsApp')
+      expect(contexto.texto).not_to include(described_class::HORARIO)
     end
+
+    it 'pede só o WhatsApp; o horário, depois do número', :aggregate_failures do
+      expect(contexto.texto).to include('peça o WhatsApp dela, para', described_class::HORARIO)
+      aparelho!
+      expect(contexto.texto).to include('em que WhatsApp ela prefere ser chamada', described_class::HORARIO)
+      expect(contexto.texto).not_to include('WhatsApp e horário')
+    end
+  end
+
+  it 'diz o que não é passagem e separa o valor que ela propôs da pergunta de preço' do
+    expect(contexto.texto).to include(described_class::NAO_E_PASSAGEM, described_class::VALOR_DELA, described_class::RECLAMOU)
   end
 
   describe 'quem escreveu direto' do
