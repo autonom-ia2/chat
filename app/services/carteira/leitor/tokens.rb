@@ -27,8 +27,10 @@ class Carteira::Leitor::Tokens
   SEPARADORES = %w[. - /].freeze
   CASAS_DOS_CENTAVOS = 2
   CENTAVOS_POR_REAL = 100
-  # O CPF e o CNPJ escritos em pedaços: "529 982 247 25", "529.982.247 25", "11 222 333 0001 81".
-  PEDACOS_DE_DOCUMENTO = [[3, 3, 3, 2], [9, 2], [2, 3, 3, 4, 2], [8, 4, 2], [12, 2]].freeze
+  # Os pedaços do CPF e do CNPJ antes dos dois dígitos do fim: o texto do PDF pode vir com espaço em qualquer um dos cortes
+  # ("529 982 247 25", "529 982247-25", "11 222 333 0001 81").
+  CORPOS_DE_DOCUMENTO = [[3, 3, 3], [2, 3, 3, 4]].freeze
+  DIGITOS_DO_FIM = 2
   # 12/11/2026, 12/11/26 ou 2026-11-12.
   TAMANHOS_DA_DATA = [[2, 2, 4], [2, 2, 2], [4, 2, 2]].freeze
 
@@ -83,8 +85,9 @@ class Carteira::Leitor::Tokens
 
   # Os dígitos dos blocos de número seguidos que, juntos, têm os pedaços de um CPF ou de um CNPJ.
   def documentos_em_pedacos
-    seguidos = (2..PEDACOS_DE_DOCUMENTO.map(&:size).max).flat_map { |quantos| pedacos_dos_blocos.each_cons(quantos).map(&:flatten) }
-    seguidos.select { |juntos| PEDACOS_DE_DOCUMENTO.include?(juntos.map(&:length)) }.map(&:join)
+    maximo = CORPOS_DE_DOCUMENTO.map(&:size).max + 1
+    seguidos = (2..maximo).flat_map { |quantos| pedacos_dos_blocos.each_cons(quantos).map(&:flatten) }
+    seguidos.select { |juntos| pedacos_de_documento?(juntos.map(&:length)) }.map(&:join)
   end
 
   # As datas (como estão escritas) e os valores em dinheiro (em centavos) da página, na ordem em que aparecem.
@@ -116,6 +119,16 @@ class Carteira::Leitor::Tokens
   end
 
   private
+
+  # Todo corte cai num corte do CPF ou do CNPJ, e os dois dígitos do fim vêm separados.
+  def pedacos_de_documento?(tamanhos)
+    *corpo, fim = tamanhos
+    fim == DIGITOS_DO_FIM && corpo.none?(&:zero?) && CORPOS_DE_DOCUMENTO.any? do |inteiro|
+      corpo.sum == inteiro.sum && (cortes(corpo) - cortes(inteiro)).empty?
+    end
+  end
+
+  def cortes(tamanhos) = tamanhos.each_index.map { |indice| tamanhos.first(indice + 1).sum }
 
   # Os pedaços de cada bloco de número; o bloco que não é número interrompe a sequência.
   def pedacos_dos_blocos
