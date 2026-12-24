@@ -167,6 +167,17 @@ RSpec.describe Onboarding::Montagem::Montador do
     expect(funil.stages.where(win_probability: 100).sole).to eq(ultima)
   end
 
+  it 'com todas as etapas trocadas, a que tem cliente fica antes do novo fim' do
+    funil = montar.funil
+    ultima = funil.stages.order(:position).last
+    ultima.cards.create!(account: account, pipeline: funil, title: 'Marcos')
+
+    corrigir { |nova| nova['funil']['etapas'] = %w[Chegou Provou Levou].map { |nome| { 'id' => 0, 'nome' => nome, 'quando' => nome } } }
+
+    expect(funil.stages.order(:position).pluck(:name)).to eq(['Chegou', 'Provou', ultima.name, 'Levou'])
+    expect(funil.stages.where(win_probability: 100).sole.name).to eq('Levou')
+  end
+
   it 'o horário novo vale mesmo se a pessoa reescreveu o horário na instrução' do
     agente = montar.agente
     agente.update!(instruction: 'Você atende a loja. Horário: todo dia de manhã.')

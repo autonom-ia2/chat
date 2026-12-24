@@ -64,70 +64,7 @@ class Onboarding::Montagem::Montador
     dados = @proposta['funil']
     atual ||= @account.crm_pipelines.new(created_by: @user, is_default: true, metadata: { MARCA => true })
     atual.update!(name: dados['nome'], counts_as_sale: dados['venda'])
-    etapas(atual, dados['etapas'])
-  end
-
-  # A etapa que muda de nome continua sendo a mesma, com os clientes dela.
-  def etapas(funil, novas)
-    antigas = funil.stages.order(:position, :id).to_a
-    de_antes = antigas.dup
-    novas = com_as_em_uso(novas, antigas) if @antes
-    novas.each_with_index do |nova, ordem|
-      mesma = antigas.delete(mesma_etapa(antigas, nova)) || funil.stages.new(account: @account)
-      gravar_etapa(mesma, nova, ordem, novas.size - 1, era_o_fim: mesma == de_antes.last)
-    end
-    sobras_do_funil(funil, antigas, de_antes)
-  end
-
-  def sobras_do_funil(funil, sobras, de_antes)
-    ficam, saem = sobras.partition { |etapa| em_uso?(etapa) }
-    entrar_pela_primeira(funil, @antes ? saem : de_antes, fora: sobras)
-    saem.each(&:destroy!)
-    antes_do_fim(funil, ficam) if ficam.any?
-  end
-
-  # Etapa só sai vazia. Na correção, a que tem cliente ou automação continua no lugar dela, mesmo que o pedido a tire:
-  # depois das que vinham antes, ainda que entre outra no começo.
-  def com_as_em_uso(novas, antigas)
-    ids = novas.pluck('id')
-    antigas.each_with_index.with_object(novas.dup) do |(etapa, ordem), lista|
-      next if ids.include?(etapa.id) || !em_uso?(etapa)
-
-      vinham_antes = antigas.first(ordem).map(&:id)
-      anterior = lista.rindex { |nova| vinham_antes.include?(nova['id']) }
-      lista.insert(anterior ? anterior + 1 : 0, Onboarding::Montagem::Atual.etapa_de(etapa))
-    end
-  end
-
-  # Quem chega pela caixa entra na primeira: na correção, só se a etapa de entrada saiu; para outra empresa, sempre.
-  def entrar_pela_primeira(funil, etapas, fora:)
-    primeira = funil.stages.where.not(id: fora).order(:position, :id).first
-    [Crm::PipelineInbox, Crm::InboxSetting, Crm::AgentBookingProfile].each do |quem|
-      # Só troca o ponteiro, como o `Crm::PipelineStages::Destroyer`.
-      quem.where(account: @account, default_stage: etapas).update_all(default_stage_id: primeira.id) # rubocop:disable Rails/SkipsModelValidations
-    end
-  end
-
-  # Montando para outra empresa, as etapas com cliente ficam logo antes do fim.
-  def antes_do_fim(funil, ficam)
-    *comeco, fim = funil.stages.where.not(id: ficam).order(:position, :id).to_a
-    [*comeco, *ficam, fim].each_with_index { |etapa, ordem| etapa.update!(position: ordem) }
-  end
-
-  # A chance de fechar que a pessoa ajustou fica. A do fim é sempre 100, e quem deixou de ser o fim perde a dela.
-  def gravar_etapa(etapa, nova, ordem, ultima, era_o_fim:)
-    etapa.win_probability = 100 * ordem / ultima if etapa.new_record? || era_o_fim || ordem == ultima
-    etapa.update!(name: nova['nome'], position: ordem, metadata: etapa.metadata.to_h.merge('ai_criteria' => nova['quando']))
-  end
-
-  # Na correção, pelo id que veio de `Atual`. Montando para outra empresa, aproveita as vazias que o Guia já tinha feito: o
-  # cliente que está em "Orçamento" não vira "Fechou".
-  def mesma_etapa(antigas, nova)
-    @antes ? antigas.find { |etapa| etapa.id == nova['id'] } : antigas.find { |etapa| !em_uso?(etapa) }
-  end
-
-  def em_uso?(etapa)
-    etapa.cards.exists? || etapa.stage_automations.exists?
+    Onboarding::Montagem::EtapasDoFunil.new(funil: atual, corrigindo: @antes.present?).gravar(dados['etapas'])
   end
 
   # Etiqueta que a pessoa já tinha não muda nem sai, e quem já usa as próprias não ganha outras na montagem.
