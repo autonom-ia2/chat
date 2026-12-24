@@ -73,11 +73,21 @@ module Autonomia::PerguntaRepetida
   #
   # O `ChatJob` pode estar nesse fim agora: com mensagem na fila, é ele quem sabe da pergunta seguinte, e fecha o pedido.
   def repor_o_desfecho(turno)
-    return unless falta_desfecho?(turno)
+    return por_as_acoes_em_dia(turno) unless falta_desfecho?(turno)
 
     ::Autonomia::Guide::Pedido.com_trava(turno.pedido_id) { fechar_com_o_guardado(turno) if falta_desfecho?(turno) }
   rescue ::Autonomia::Guide::Pedido::TravaOcupada
     Rails.logger.info("[autonomia][guide][pergunta_repetida] o job ainda encerra pedido=#{turno.pedido_id}")
+  end
+
+  # O pedido que ainda não venceu guarda a proposta como ela saiu. Se a pessoa já a respondeu em outra aba, a tela recebe o
+  # que falta responder.
+  def por_as_acoes_em_dia(turno)
+    guardado = pedido_guardado(turno)
+    return if turno.acao.blank? || guardado['status'] != ::Autonomia::Guide::Pedido::PRONTO
+
+    em_dia = resposta_guardada(turno).slice('acao', 'da_fila')
+    ::Autonomia::Guide::Pedido.concluir(turno.pedido_id, guardado.except('status', 'acao', 'da_fila').merge(em_dia))
   end
 
   def falta_desfecho?(turno)

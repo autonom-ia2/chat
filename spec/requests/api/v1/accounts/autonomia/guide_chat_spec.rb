@@ -427,6 +427,13 @@ RSpec.describe 'Guia da Plataforma — pergunta em segundo plano', type: :reques
         expect(na_tela.dig('acao', 'fila', 'proximas').map { |proxima| proxima.dig('descricao', 'frase') }).to eq(%w[B C])
       end
 
+      def esperar_so_o_que_falta
+        expect(response.parsed_body).not_to have_key('acao')
+        da_fila = response.parsed_body['da_fila']
+        expect(cartoes(da_fila)).to eq([%w[A feita], ['B', nil]])
+        expect(da_fila.last.dig('acao', 'fila', 'proximas').map { |proxima| proxima.dig('descricao', 'frase') }).to eq(%w[C])
+      end
+
       it 'a primeira já respondida em outra aba: as que faltam chegam à tela', :aggregate_failures do
         mandar
         propor_tres.update!(acao_estado: 'feita', acao_resultado: 'Apagada.')
@@ -435,11 +442,21 @@ RSpec.describe 'Guia da Plataforma — pergunta em segundo plano', type: :reques
         mandar
         buscar(admin, id_da_tela)
 
+        esperar_so_o_que_falta
         expect(response.parsed_body).to include('status' => 'done', 'text' => 'São 3.')
-        expect(response.parsed_body).not_to have_key('acao')
-        da_fila = response.parsed_body['da_fila']
-        expect(cartoes(da_fila)).to eq([%w[A feita], ['B', nil]])
-        expect(da_fila.last.dig('acao', 'fila', 'proximas').map { |proxima| proxima.dig('descricao', 'frase') }).to eq(%w[C])
+      end
+
+      it 'também com o pedido ainda guardado, sem perder o resto da resposta', :aggregate_failures do
+        mandar
+        turno = propor_tres
+        Autonomia::Guide::Pedido.concluir(id_da_tela, { text: 'São 3.', available: true, acao: turno.acao, lembrancas: [{ id: 1 }] })
+        turno.update!(acao_estado: 'feita', acao_resultado: 'Apagada.')
+
+        mandar
+        buscar(admin, id_da_tela)
+
+        esperar_so_o_que_falta
+        expect(response.parsed_body).to include('status' => 'done', 'text' => 'São 3.', 'lembrancas' => [{ 'id' => 1 }])
       end
 
       it 'nenhuma respondida: vai uma só, com as próximas nela', :aggregate_failures do
