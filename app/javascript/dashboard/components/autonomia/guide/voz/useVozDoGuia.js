@@ -151,8 +151,6 @@ const mostrarOQueFicou = () => {
   if (porContar.length) mostrar(porContar[porContar.length - 1].escrito);
 };
 
-let mandarGuardados = () => {};
-
 // O pedido vai para o Guia. Se a voz caiu enquanto ele trabalhava, o resultado aparece na barra, ou é contado quando ela
 // já voltou. `daVoz`: a ligação que pediu; enquanto ela durar, quem conta é ela mesma.
 const perguntar = async (
@@ -173,23 +171,33 @@ const perguntar = async (
     if (voz) voz.contar(recado);
     else deixarParaContar(recado, texto);
   };
-  pedidos += 1;
-  try {
-    const texto = await motor.perguntar(pedido, andar, podeLevar, lugar, antes);
-    entregar(texto, DE_ANTES);
-    return texto;
-  } catch (erro) {
-    if (erro.antes && fila === guardados) {
+  const tentar = async anterior => {
+    try {
+      const texto = await motor.perguntar(
+        pedido,
+        andar,
+        podeLevar,
+        lugar,
+        anterior
+      );
+      entregar(texto, DE_ANTES);
+      return texto;
+    } catch (erro) {
+      if (!erro.antes || fila !== guardados) {
+        entregar(erro.message, NAO_DEU);
+        throw erro;
+      }
+      // A internet voltou antes de a ida cair: vai de novo agora, sem esperar a fila. Um "Para" não pode esperar o
+      // trabalho que ele para.
+      if (!semInternet()) return tentar(erro.antes);
+      // Vai sozinho quando ela voltar: a voz que continuou ligada não diz que falhou nem convida a pedir de novo.
       guardados.unshift({ pedido, lugar, antes: erro.antes });
       estado.guardou = true;
-      // Vai sozinho quando a internet voltar, ou já, se ela voltou antes de a ida cair: a voz que continuou ligada não
-      // diz que falhou nem convida a pedir de novo.
-      mandarGuardados();
       return null;
     }
-    entregar(erro.message, NAO_DEU);
-    throw erro;
-  }
+  };
+  pedidos += 1;
+  return tentar(antes);
 };
 
 let religar = () => {};
@@ -413,7 +421,7 @@ const voltarAFalar = () => {
 };
 
 // Um de cada vez, na ordem em que ela escreveu. Outra conta ou conversa nova troca a fila, e esta para.
-mandarGuardados = async () => {
+const mandarGuardados = async () => {
   const fila = guardados;
   if (mandando === fila) return;
   mandando = fila;

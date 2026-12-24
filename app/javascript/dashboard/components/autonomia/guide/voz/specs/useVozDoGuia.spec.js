@@ -401,17 +401,22 @@ describe('useVozDoGuia', () => {
   it('a internet já tinha voltado quando a ida caiu: o pedido vai de novo na hora, e a voz não diz que falhou', async () => {
     voz.conversar();
     await flushPromises();
-    const antes = { mensagem: 1 };
-    motor.perguntar.mockRejectedValueOnce(
-      Object.assign(new Error('Não deu.'), { antes })
-    );
-    await expect(opcoes.perguntar('Para')).resolves.toBeNull();
+    // A fila está ocupada com o trabalho que ela quer parar.
+    internet(false);
+    await voz.escrever('Cria um funil');
+    sessao.escrever.mockReturnValue(new Promise(() => {}));
+    internet(true);
     await flushPromises();
-    expect(sessao.escrever).toHaveBeenCalledWith(
-      'Para',
+
+    const antes = { mensagem: 1 };
+    motor.perguntar
+      .mockRejectedValueOnce(Object.assign(new Error('Não deu.'), { antes }))
+      .mockResolvedValueOnce('Parei.');
+    await expect(opcoes.perguntar('Para')).resolves.toBe('Parei.');
+    expect(motor.perguntar.mock.lastCall.slice(3)).toEqual([
       { tela: 'três cards' },
-      antes
-    );
+      antes,
+    ]);
     expect(sessao.contar).not.toHaveBeenCalled();
     expect(voz.estado.guardou).toBe(false);
   });

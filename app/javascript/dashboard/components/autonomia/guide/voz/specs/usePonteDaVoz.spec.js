@@ -227,6 +227,20 @@ describe('usePonteDaVoz', () => {
       expect(tentarDeNovo).not.toHaveBeenCalled();
     });
 
+    it('e o servidor disse que falhou: a voz fica sabendo uma vez, e não pede de novo', async () => {
+      const falha = await cair();
+      store.repetirPergunta(falha.id);
+      await flushPromises();
+      guiaDiz('O Guia não conseguiu.', { repetir: 'Cria um funil' });
+      await flushPromises();
+      const denovo = estadoDe(pedir('Cria um funil'));
+      await flushPromises();
+      expect(denovo).toEqual({ fim: 'erro', texto: 'O Guia não conseguiu.' });
+      expect(guardado['Cria um funil']).toBeNull();
+      expect(enviar).toHaveBeenCalledTimes(1);
+      expect(tentarDeNovo).not.toHaveBeenCalled();
+    });
+
     it('e falhou outra vez sem internet: a voz ainda pede o mesmo', async () => {
       const falha = await cair();
       mockVoz.semRede = true;
@@ -634,6 +648,31 @@ describe('usePonteDaVoz', () => {
       guiaDiz('Criei com quatro etapas.', { pedidoId: 10 });
       await flushPromises();
       expect(denovo.texto).toBe('Criei com quatro etapas.');
+    });
+
+    it('a correção tinha chegado, e só a confirmação se perdeu: a fila não fica presa nela', async () => {
+      mockVoz.quedas += 1;
+      store.marcarNaoEnviada(mensagem);
+      await flushPromises();
+      expect(correcao.fim).toBe('erro');
+      guiaDiz('Criei com quatro etapas.', { pedidoId: 10 });
+      store.fecharPendente(store.pendente().chave);
+      await flushPromises();
+      expect(primeiro.fim).toBe('ok');
+
+      reenviar.mockImplementation(({ id }) => {
+        store.reenviar(id);
+        store.marcarEsperando(id, true);
+      });
+      const denovo = estadoDe(pedir('Com quatro etapas'));
+      await flushPromises();
+      expect(denovo.fim).toBe('esperando');
+      // O servidor diz que ela já tinha entrado, e o painel a põe acima da resposta.
+      store.marcarEsperando(mensagem, false);
+      store.subirParaAntesDaResposta(mensagem, 10);
+      store.marcarJunto(mensagem, 11);
+      await flushPromises();
+      expect(denovo).toEqual({ fim: 'ok', texto: null });
     });
 
     it('entrou no mesmo trabalho: não conta de novo', async () => {

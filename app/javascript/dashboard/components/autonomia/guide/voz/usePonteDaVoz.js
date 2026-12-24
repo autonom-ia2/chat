@@ -81,7 +81,10 @@ export const usePonteDaVoz = ({
         resposta: null,
       });
     }
-    pedido.recusar(Object.assign(new Error(motivo), { antes }));
+    // O que o servidor disse que falhou não vai de novo: a fila segue.
+    pedido.recusar(
+      Object.assign(new Error(motivo), { antes: naoChegou ? antes : null })
+    );
   };
 
   // Não se sabe se o pedido chegou, ou a resposta se perdeu. Se a internet já tinha voltado, o painel o manda de novo
@@ -122,14 +125,16 @@ export const usePonteDaVoz = ({
     if (ultimo.conversando()) aoResponder(resposta);
   };
 
-  // A fala entrou num pedido cuja resposta já tinha chegado, e já foi contada.
-  const jaRespondida = ({ mensagem, juntoDe }) => {
+  // A fala entrou num pedido cuja resposta já tinha chegado, e já foi contada. A que foi de novo (`refeito`) pode ter
+  // chegado da primeira vez: o painel a põe acima da resposta que já está na tela, e outra não vem.
+  const jaRespondida = ({ mensagem, juntoDe, refeito }) => {
     const lugar = posicaoDe(mensagem);
-    return (
-      juntoDe &&
-      messages[lugar].pedidoJunto &&
-      messages.slice(lugar).some(item => item.pedidoId === juntoDe)
-    );
+    const { pedidoJunto, esperando: indo } = messages[lugar];
+    const depois = messages
+      .slice(lugar)
+      .filter(item => item.message_type === 'assistant' && !item.aviso);
+    if (refeito) return !indo && depois.length > 0;
+    return pedidoJunto && depois.some(item => item.pedidoId === juntoDe);
   };
 
   const naoSaiu = ({ mensagem }) => messages[posicaoDe(mensagem)].naoEnviada;
@@ -143,6 +148,7 @@ export const usePonteDaVoz = ({
       mensagem: pedido.mensagem,
       juntoDe: pedido.falha ? undefined : store.pendente()?.id,
       conversando: () => false,
+      refeito: true,
     };
     pedido.resposta = esperar(pedido.espera);
     pedido.resposta.catch(() => {});
@@ -158,8 +164,8 @@ export const usePonteDaVoz = ({
   watch(
     () => [
       store.conversaAtual(),
-      ...messages.map(
-        item => `${item.id}:${item.pedidoJunto || ''}:${item.naoEnviada || ''}`
+      ...messages.map(({ id, pedidoJunto, naoEnviada, esperando: indo }) =>
+        [id, pedidoJunto, naoEnviada, indo].join(':')
       ),
     ],
     () => {
@@ -256,6 +262,7 @@ export const usePonteDaVoz = ({
       texto,
       andar,
       conversando,
+      refeito: Boolean(antes),
     });
   };
 
