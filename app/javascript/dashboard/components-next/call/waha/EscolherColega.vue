@@ -16,6 +16,8 @@ const props = defineProps({
   colegas: { type: Array, default: () => [] },
   // A lista foi aberta com o cliente já na música (não está ouvindo quem atende).
   daEspera: { type: Boolean, default: false },
+  // Com o microfone desligado, o cliente também não ouve.
+  mudo: { type: Boolean, default: false },
   // O colega escolhido antes ficou ocupado: a lista volta com o aviso.
   ficouOcupado: { type: String, default: '' },
 });
@@ -33,6 +35,11 @@ const livres = computed(() =>
 const ocupados = computed(() =>
   props.colegas.filter(c => c.situacao !== 'livre')
 );
+
+const como = computed(() => {
+  if (props.daEspera) return tx('COMO_DA_ESPERA');
+  return props.mudo ? tx('COMO_MUDO') : tx('COMO');
+});
 
 // Ao abrir, o foco vai para o título (o botão que abriu a lista some).
 const titulo = ref(null);
@@ -52,7 +59,7 @@ onMounted(() => nextTick(() => titulo.value?.focus()));
       <p
         class="mb-0 text-sm text-n-call-widget-sub-text [@media(max-height:45rem)]:group-data-[duas]/ligacao:sr-only"
       >
-        {{ daEspera ? tx('COMO_DA_ESPERA') : tx('COMO') }}
+        {{ como }}
       </p>
     </div>
 

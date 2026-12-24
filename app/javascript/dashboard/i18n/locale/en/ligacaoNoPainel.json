@@ -190,6 +190,7 @@
     "PASSAR": {
       "TITULO": "Pass to whom?",
       "COMO": "The customer can still hear you. Tap a name: they go to the music until your teammate answers.",
+      "COMO_MUDO": "Tap a name: the customer goes to the music until your teammate answers.",
       "PASSAR_PARA": "Pass the call to {nome}",
       "SUGERIDO": "Suggested",
       "FALAR_ANTES": "Talk first",

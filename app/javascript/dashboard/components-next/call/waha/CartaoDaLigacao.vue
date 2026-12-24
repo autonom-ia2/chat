@@ -972,6 +972,7 @@ const ESPERA_SEM_AVISO = `${DEITADO_SEM} [@media(max-height:45rem)]:group-data-[
       v-if="escolhendo && podeEscolher"
       :colegas="colegas"
       :da-espera="emEspera"
+      :mudo="silenciado"
       :ficou-ocupado="ficouOcupado"
       @passar="id => passar(id, 'direto')"
       @falar-antes="id => passar(id, 'falar_antes')"

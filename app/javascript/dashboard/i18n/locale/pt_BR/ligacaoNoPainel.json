@@ -190,6 +190,7 @@
     "PASSAR": {
       "TITULO": "Passar para quem?",
       "COMO": "O cliente ainda ouve você. Toque no nome: ele vai para a música até o colega atender.",
+      "COMO_MUDO": "Toque no nome: o cliente vai para a música até o colega atender.",
       "PASSAR_PARA": "Passar a ligação para {nome}",
       "SUGERIDO": "Sugerido",
       "FALAR_ANTES": "Falar antes",
