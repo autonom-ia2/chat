@@ -42,8 +42,9 @@ class Crm::MetaAds::ComentariosIa::Venda::Comecar
     raise Error, 'not_on'
   end
 
-  # Espera quem está começando nesta caixa e lê o cuidado de novo: o que nasceu enquanto ela parava também para. desistindo: o servidor ainda
-  # tentava num post sem cuidado, e tirar o pedido já parou.
+  # Espera quem está começando e lê o cuidado de novo: o que nasceu enquanto ela parava também para. No anúncio sem cuidado que a Meta não
+  # mostra, não se sabe a caixa, e quem segura é a trava do alvo. desistindo: o servidor ainda tentava num post sem cuidado, e tirar o pedido
+  # já parou.
   def self.parar!(painel, desistindo: false)
     inbox = painel.caixa_do_direct
     ActiveRecord::Base.transaction do
@@ -66,13 +67,13 @@ class Crm::MetaAds::ComentariosIa::Venda::Comecar
     @painel.cuidado&.status == 'on'
   end
 
-  # O outro toque pode ter mudado o cuidado enquanto este esperava.
+  # O outro toque pode ter mudado o cuidado enquanto este esperava: lido de novo e já travado, porque o que valia antes de a IA ler o texto
+  # pode não valer mais.
   def travar_o_cuidado!(ligar)
-    # Lido de novo e já travado: o que valia antes de a IA ler o texto pode não valer mais.
-    raise Error, 'care_changed' unless @ainda.nil? || @ainda.call(@painel.travar_o_cuidado!)
+    cuidado = @painel.travar_o_cuidado!
+    raise Error, 'care_changed' unless @ainda.nil? || @ainda.call(cuidado)
 
     ligar&.call
-    @painel.cuidado&.lock!
     raise Error, 'not_on' unless cuidando?
   end
 

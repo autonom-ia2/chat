@@ -204,8 +204,10 @@ class Crm::MetaAds::ComentariosIa::Painel # rubocop:disable Metrics/ClassLength 
     @cuidado = self.class.cuidado_do(@account.id, @alvo)
   end
 
-  # #4010: o cuidado como está no banco agora, travado até o fim da transação de quem chama; nil sem ele.
+  # #4010: o cuidado como está no banco agora, travado até o fim da transação de quem chama; nil sem ele. A trava do alvo vale também para o
+  # que ainda não tem cuidado, e não depende da Meta (Venda.travar!).
   def travar_o_cuidado!
+    Crm::MetaAds::ComentariosIa::Venda.travar!("#{@account.id}/#{target_kind}/#{target_id}")
     @cuidado = self.class.cuidado_do(@account.id, @alvo)&.lock!
   end
 
