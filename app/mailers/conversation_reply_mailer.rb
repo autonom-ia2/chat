@@ -16,12 +16,13 @@ class ConversationReplyMailer < ApplicationMailer
     return unless smtp_config_set_or_development?
 
     init_conversation_attributes(conversation)
-    return if conversation_already_viewed? || !Carteira::CopiaPorEmail.pode?(@conversation)
 
     recap_messages = @conversation.messages.chat.where('id < ?', last_queued_id).last(10)
     new_messages = @conversation.messages.chat.where('id >= ?', last_queued_id)
     @messages = recap_messages + new_messages
     @messages = @messages.select(&:email_reply_summarizable?)
+    return if conversation_already_viewed? || !Carteira::CopiaPorEmail.pode?(@conversation)
+
     prepare_mail(true)
   end
 
@@ -29,10 +30,10 @@ class ConversationReplyMailer < ApplicationMailer
     return unless smtp_config_set_or_development?
 
     init_conversation_attributes(conversation)
-    return if conversation_already_viewed? || !Carteira::CopiaPorEmail.pode?(@conversation)
 
     @messages = @conversation.messages.chat.where(message_type: [:outgoing, :template]).where('id >= ?', last_queued_id)
     @messages = @messages.reject { |m| m.template? && !m.input_csat? }
+    return if conversation_already_viewed? || !Carteira::CopiaPorEmail.pode?(@conversation)
     return false if @messages.count.zero?
 
     prepare_mail(false)
@@ -48,13 +49,13 @@ class ConversationReplyMailer < ApplicationMailer
 
   def conversation_transcript(conversation, to_email)
     return unless smtp_config_set_or_development?
-    # #4147: conferido aqui, e não ao entrar na fila, porque a transcrição leva a conversa como está na hora do envio.
-    return if params.try(:[], :para_a_ficha) && !Carteira::CopiaPorEmail.ainda_para?(to_email, conversation)
 
     init_conversation_attributes(conversation)
 
     # #3637: as ligações do WhatsApp entram na ordem do tempo, com quem atendeu, a duração e o resumo (ou as últimas falas).
     @messages = Waha::Ligacoes::Leitura.mensagens_com_ligacoes(@conversation, @conversation.messages.chat.select(&:conversation_transcriptable?))
+    # #4147: conferido no envio, e depois de ler as mensagens: o seguro que chegar agora já não entra.
+    return if params.try(:[], :para_a_ficha) && !Carteira::CopiaPorEmail.ainda_para?(to_email, conversation)
 
     Rails.logger.info("Email sent from #{from_email_with_name} \
       to #{to_email} with subject #{@conversation.display_id} \
