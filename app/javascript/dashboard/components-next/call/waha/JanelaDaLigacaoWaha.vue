@@ -939,7 +939,6 @@ onBeforeUnmount(() => {
   toque?.pause();
 });
 
-// #4084: o cartão fica à frente das gavetas e do lembrete (até `z-[70]`), para a pessoa achar "Atender" e "Encerrar".
 const lugar = computed(() => {
   if (!celular.value)
     return 'ltr:right-[calc(1rem+var(--guia-ao-lado,0px))] rtl:right-4 bottom-36 w-[400px] max-w-[calc(100vw-2rem-var(--guia-ao-lado,0px))]';
@@ -952,7 +951,7 @@ const lugar = computed(() => {
 <template>
   <div
     v-show="ligacoes.ligacoes.length"
-    class="fixed z-[80] flex flex-col gap-3"
+    class="fixed z-50 flex flex-col gap-3"
     :class="lugar"
   >
     <Teleport

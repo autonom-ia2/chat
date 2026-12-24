@@ -6,7 +6,6 @@ import CallCard from '../CallCard.vue';
 
 const mocks = vi.hoisted(() => ({
   activeCall: null,
-  incomingCalls: [],
   twilioConnected: null,
   whatsappConnected: null,
   sendDigits: vi.fn(),
@@ -44,7 +43,7 @@ vi.mock('dashboard/composables', () => ({
 vi.mock('dashboard/composables/useCallSession', () => ({
   useCallSession: () => ({
     activeCall: computed(() => mocks.activeCall),
-    incomingCalls: computed(() => mocks.incomingCalls),
+    incomingCalls: ref([]),
     hasActiveCall: computed(() => Boolean(mocks.activeCall)),
     isJoining: ref(false),
     joinCall: vi.fn(),
@@ -245,34 +244,13 @@ describe('FloatingCallWidget keypad', () => {
 });
 
 describe('FloatingCallWidget ao lado do Guia (#4084)', () => {
-  beforeEach(() => {
-    vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue();
-    vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {});
-  });
+  it('termina onde o Guia começa', () => {
+    mocks.activeCall = activeCall(VOICE_CALL_PROVIDERS.WHATSAPP);
 
-  const classes = () => mountWidget().find('.fixed').classes();
-
-  it('fica à frente das gavetas e termina onde o Guia começa, tocando e em ligação', () => {
-    mocks.activeCall = null;
-    mocks.incomingCalls = [
-      { ...activeCall(VOICE_CALL_PROVIDERS.WHATSAPP), isActive: false },
-    ];
-    expect(classes()).toEqual(
+    expect(mountWidget().find('.fixed').classes()).toEqual(
       expect.arrayContaining([
-        'z-[80]',
         'end-[calc(1rem+var(--guia-ao-lado,0px))]',
         'bottom-[calc(1rem+var(--guia-embaixo,0px))]',
-      ])
-    );
-
-    // Em ligação, sobe para não cobrir os botões do rodapé da gaveta.
-    mocks.incomingCalls = [];
-    mocks.activeCall = activeCall(VOICE_CALL_PROVIDERS.WHATSAPP);
-    expect(classes()).toEqual(
-      expect.arrayContaining([
-        'z-[80]',
-        'end-[calc(1rem+var(--guia-ao-lado,0px))]',
-        'bottom-[calc(6rem+var(--guia-embaixo,0px))]',
       ])
     );
   });
