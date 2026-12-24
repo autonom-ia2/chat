@@ -399,6 +399,16 @@ describe('autonomiaGuide store — conversa guardada', () => {
     expect(store.textoDosPedidos(['p2'])).toBe('e mais uma');
   });
 
+  it('o texto da pergunta seguinte segue a ordem do servidor', () => {
+    const depois = store.addUserMessage('e as caixas?');
+    const antes = store.addUserMessage('e as etiquetas?');
+    store.marcarJunto(depois.id, 'p2');
+
+    expect(store.textoDosPedidos([antes.idDoEnvio, 'p2'])).toBe(
+      'e as etiquetas?\n\ne as caixas?'
+    );
+  });
+
   it('a ação sem desfazer volta aguardando, ou com o desfecho que teve', () => {
     const acao = {
       nome: 'DELETE inboxes/1',

@@ -308,16 +308,19 @@ const devolverPergunta = (
   return id;
 };
 
-// O texto das mensagens que viraram a pergunta seguinte, como o servidor a
-// montou: é o que o "Tentar de novo" dela manda outra vez. A que a tela não soube
-// que chegou entra pelo id com que saiu.
+// O texto das mensagens que viraram a pergunta seguinte, na ordem em que o servidor
+// as juntou: é o que o "Tentar de novo" dela manda outra vez. A que a tela não soube
+// que chegou é achada pelo id com que saiu.
 const textoDosPedidos = pedidos =>
-  state.messages
-    .filter(
-      m =>
-        m.message_type === 'user' &&
-        [m.pedidoJunto, m.idDoEnvio].some(id => (pedidos || []).includes(id))
+  (pedidos || [])
+    .map(id =>
+      state.messages.find(
+        m =>
+          m.message_type === 'user' &&
+          (m.pedidoJunto === id || m.idDoEnvio === id)
+      )
     )
+    .filter(Boolean)
     .map(m => m.message.content)
     .join('\n\n') || null;
 
