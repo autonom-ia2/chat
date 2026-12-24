@@ -91,6 +91,14 @@ RSpec.describe Carteira::Coberturas::Pagamento, :aggregate_failures do
     expect(lido).to eq('parcelas' => [{ 'vencimento' => '2026-12-12', 'valor_centavos' => 25_000 }], 'incompleta' => true)
   end
 
+  it 'o valor de uma parcela dito como o de cada uma também não passa' do
+    texto = "2 parcelas\n1 12/11/2026 R$ 240,00\n2 12/12/2026 R$ 260,00"
+    lido = ler(texto, parcela('2026-11-12', 24_000, '1 12/11/2026 R$ 240,00'), parcela('2026-12-12', 24_000, '2 12/12/2026 R$ 260,00'),
+               quantidade: 2, valor_de_cada_centavos: 24_000, trecho: '2 parcelas 1 12/11/2026 R$ 240,00', pagina: 1)
+
+    expect(lido).to include('parcelas' => [{ 'vencimento' => '2026-11-12', 'valor_centavos' => 24_000 }], 'incompleta' => true)
+  end
+
   it 'os vencimentos listados ao lado de "2x de R$ 240,00" valem com o valor escrito uma vez só' do
     texto = "2x de R$ 240,00\nVencimentos: 12/11/2026 12/12/2026"
     iguais = [parcela('2026-11-12', 24_000), parcela('2026-12-12', 24_000)]

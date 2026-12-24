@@ -108,13 +108,19 @@ class Carteira::Coberturas::Pagamento < Carteira::Coberturas::Pergunta
 
   def outros_vencimentos(todas, lida) = todas.pluck('vencimento').compact.uniq - [lida['vencimento']]
 
-  # Todas têm mesmo o mesmo valor? A página o diz: ele está escrito uma vez para cada parcela, ou no "10x de R$ 245,90". Sem isso, o
-  # modelo pode ter repetido o valor de uma nas outras.
+  # Todas têm mesmo o mesmo valor? A página o diz: ele está escrito uma vez para cada parcela, ou junto da quantidade, no "10x de
+  # R$ 245,90". Sem isso, o modelo pode ter repetido o valor de uma nas outras.
   def um_valor_so?(listadas, resposta)
     valores = listadas.pluck('valor_centavos').uniq
     return false unless listadas.many? && valores.one?
 
-    valores == [valor_de_cada(resposta)] || um_para_cada?(listadas.uniq { |parcela| parcela['vencimento'] }, valores.first)
+    valores == [valor_da_quantidade(listadas, resposta)] || um_para_cada?(listadas.uniq { |parcela| parcela['vencimento'] }, valores.first)
+  end
+
+  # O trecho com o vencimento de uma parcela fala só dela.
+  def valor_da_quantidade(listadas, resposta)
+    lugar = so_o_trecho(resposta) if quantidade(resposta) == listadas.size
+    lugar.centavos(resposta['valor_de_cada_centavos']) if lugar && listadas.pluck('vencimento').none? { |vencimento| lugar.data(vencimento) }
   end
 
   def um_para_cada?(listadas, valor)

@@ -250,6 +250,8 @@ RSpec.describe Carteira::Leitor::Paginas do
 
     expect(conferir.call('CNPJ 11.222.333/0001-81, protocolo 123.456.789-01, segurado 100.200.300-88')).to be(true)
     expect(conferir.call('Dados do segurado: Outra Pessoa, CPF 400.500.600-07')).to be(false)
+    expect(conferir.call(:sem_texto)).to be(true)
+    allow_any_instance_of(PDF::Reader::Page).to receive(:xobjects).and_return({ Im1: :a_folha_escaneada }) # rubocop:disable RSpec/AnyInstance
     expect(conferir.call(:sem_texto)).to be(false)
   end
 end

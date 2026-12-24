@@ -88,6 +88,27 @@ RSpec.describe Autonomia::Agents::Tools::Native::SegurosDoCliente::EntregaDaApol
     expect(enviados.count).to eq(1)
   end
 
+  it 'o que o canal recusou depois de postado também vira uma volta' do
+    antes = Autonomia::Agents::Operate::CartoesAntesDaFala
+    cartao = described_class.cartao(apolice).merge('token' => 'turno-1')
+    postar(cartao, 'turno-1')
+    enviados.sole.update!(status: :failed)
+
+    expect { antes.esperar_no_turno(conversa, [cartao], agent_id: 1, msg: 1) }
+      .to have_enqueued_job(Autonomia::Agents::Operate::CoberturaLidaJob).with(conversa.id, include('assunto' => 'pdf')).once
+    expect { antes.esperar_no_turno(conversa, [cartao], agent_id: 1, msg: nil) }.not_to have_enqueued_job
+  end
+
+  it 'na volta do agente, o que o canal recusou sai de novo com o mesmo token, uma vez' do
+    cartao = described_class.cartao(apolice)
+    postar(cartao, 'evento', msg: nil)
+    enviados.sole.update!(status: :failed)
+    2.times { postar(cartao, 'evento', msg: nil) }
+
+    expect(enviados.count).to eq(2)
+    expect(Autonomia::Agents::Operate::CartoesAntesDaFala.faltou?(conversa, 'evento')).to be(false)
+  end
+
   it 'o PDF que a corretora trocou entre a conferência e o envio não sai' do
     cartao = described_class.cartao(apolice)
     allow(described_class).to receive(:motivo_para_nao_postar).and_return(nil)

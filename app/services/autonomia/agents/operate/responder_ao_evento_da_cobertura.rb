@@ -39,7 +39,7 @@ class Autonomia::Agents::Operate::ResponderAoEventoDaCobertura < Autonomia::Agen
   end
 
   def faltou_o_pdf?
-    cartoes_antes.any? { |cartao| !::Autonomia::Agents::Operate::CartoesAntesDaFala.postada?(@conversation, cartao['token']) } &&
+    cartoes_antes.any? { |cartao| ::Autonomia::Agents::Operate::CartoesAntesDaFala.faltou?(@conversation, cartao['token']) } &&
       !ENTREGA_DO_PDF.enviada_ha_pouco?(@conversation, @evento.apolice)
   end
 

@@ -59,6 +59,8 @@ class Carteira::Leitor::Paginas
   MAXIMO_POR_PAGINA = 6_000
   # Abaixo disto a página "não tem texto" (escaneada ou só imagem): a mesma régua da base de conhecimento.
   MINIMO_DE_TEXTO = 20
+  # Os comandos de desenho de uma página em branco. Uma linha de texto desenhada em curvas já passa disto.
+  MAXIMO_DO_VERSO_EM_BRANCO = 200
   # Nome com menos letras que isto apareceria em qualquer página: não serve para escolher.
   MINIMO_DO_NOME = 5
 
@@ -87,14 +89,28 @@ class Carteira::Leitor::Paginas
   end
 
   # Nenhuma página traz um CPF ou CNPJ que não esteja nas que foram lidas (#4146). Só depois de `escolhidas`. Falso também quando não dá
-  # para saber: página que não foi lida e não tem texto, ou arquivo com mais páginas do que se procura.
+  # para saber: página com algo desenhado e sem texto que ninguém leu, ou arquivo com mais páginas do que se procura.
   def sem_documento_de_fora?
-    return false if @total > TETO_DE_BUSCA || ocr_falhou? || ((0...@total).to_a - indices).any? { |indice| sem_texto?(texto(indice)) }
+    return false if @total > TETO_DE_BUSCA || alguma_desconhecida?
 
     ((0...@total).flat_map { |indice| documentos_em(texto(indice)) } - escolhidas.flat_map { |pagina| documentos_em(pagina.texto) }).empty?
   end
 
   private
+
+  # Ninguém leu, e há algo nela que não é texto.
+  def alguma_desconhecida?
+    lidas = escolhidas.map { |pagina| pagina.numero - 1 }
+    ((0...@total).to_a - lidas).any? { |indice| sem_texto?(texto(indice)) && !em_branco?(indice) }
+  end
+
+  # Sem texto, sem imagem e quase sem comando de desenho: o verso em branco.
+  def em_branco?(indice)
+    @paginas[indice].xobjects.empty? && @paginas[indice].raw_content.length < MAXIMO_DO_VERSO_EM_BRANCO
+  rescue StandardError => e
+    Rails.logger.warn("[carteira][leitor] pagina_ilegivel pagina=#{indice + 1} #{e.class}")
+    false
+  end
 
   def documentos_em(texto)
     TOKENS.new(texto).numeros.compact.select { |numero| Relacionamentos::NumeroDeDocumento.guardado(numero).valido? }
@@ -137,9 +153,7 @@ class Carteira::Leitor::Paginas
     raise Ilegivel, e.class.name
   end
 
-  def indices = @indices ||= escolher
-
-  def escolher
+  def indices
     return (0...@total).to_a if @seguintes && @total <= @maximo
 
     com_o_documento = do_documento
