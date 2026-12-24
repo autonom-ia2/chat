@@ -127,6 +127,7 @@ beforeEach(() => {
           nome: 'Marcela Exemplo',
           foto: '',
           seguro: SEGURO,
+          apoliceId: 12,
           empresa: false,
           faltaDocumento: false,
         },
@@ -225,6 +226,7 @@ describe('Quem é este cliente?', () => {
       evento: 7,
       cliente: 'pessoa:5',
       documento: '',
+      visto: 12,
     });
     expect(peca.find('[data-quem-e-o-cliente]').exists()).toBe(false);
     expect(faixa().text()).toContain(

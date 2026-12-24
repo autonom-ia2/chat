@@ -46,11 +46,12 @@ class Api::V1::Accounts::Conversations::SeguroComAEquipeController < Api::V1::Ac
 
   def dados
     { 'arquivo' => params[:arquivo], 'anexo_id' => params[:anexoId], 'cliente' => params[:cliente], 'documento' => params[:documento],
+      'visto' => params[:visto],
       'campos' => params.fetch(:campos, {}).permit(*EQUIPE::SeguroLido::CAMPOS.keys).to_h }
   end
 
   def do_cliente(cliente)
     { id: cliente.ref, nome: cliente.dono.name, foto: cliente.dono.avatar_url, empresa: cliente.empresa?, faltaDocumento: cliente.documento.nil?,
-      seguro: EQUIPE.do_seguro(cliente.apolices.first) }
+      seguro: EQUIPE.do_seguro(cliente.apolices.first), apoliceId: cliente.apolices.first.id }
   end
 end

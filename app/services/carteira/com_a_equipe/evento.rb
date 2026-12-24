@@ -28,10 +28,13 @@ class Carteira::ComAEquipe::Evento
   # -> o rótulo do motivo, ou nil quando a volta ainda é devida.
   def motivo_para_calar(conversa)
     return 'resolvida' if conversa.resolved?
-    return 'ja_publicado' if publicado?(conversa) || respondida?(conversa)
+    return 'ja_publicado' if respondeu?(conversa)
 
     'pessoa_respondeu' if Carteira::ComAEquipe.pessoa_respondeu?(conversa, @registro)
   end
+
+  # O agente já respondeu, na volta ou num turno do cliente.
+  def respondeu?(conversa) = publicado?(conversa) || respondida?(conversa)
 
   # `turno` (`Delivery#turno`), de uma mensagem nova do cliente, consultou o que faltava. Só vale como resposta se ESSE turno falou.
   def entregue!(conversa, turno)

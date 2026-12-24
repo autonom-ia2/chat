@@ -21,7 +21,8 @@ class Carteira::ComAEquipe::Resolver
     @evento = evento.to_i
   end
 
-  # dados: 'cliente' e 'documento'; 'arquivo' ou 'anexo_id'; 'campos'; 'nova' (só de Carteira::ComAEquipe::PdfResolvido).
+  # dados: 'cliente', 'documento' e 'visto' (o id do seguro que a tela mostrou dele); 'arquivo' ou 'anexo_id'; 'campos'; 'nova' (só de
+  # Carteira::ComAEquipe::PdfResolvido).
   def call(acao, dados = {})
     # Fora da trava: copia o arquivo.
     leitura = Carteira::DeFora::Ler.new(@conversa.contact, user: @user).call(**dados.slice('arquivo', 'anexo_id').symbolize_keys) if acao == 'ler'
@@ -47,7 +48,7 @@ class Carteira::ComAEquipe::Resolver
 
   def resolver(acao, dados, leitura)
     case acao
-    when 'cliente' then escolher(dados['cliente'], dados['documento'])
+    when 'cliente' then escolher(dados['cliente'], dados['documento'], dados['visto'])
     when 'ler' then andar(EQUIPE::LENDO, leitura: leitura.id, dono_confirmado: nil, completou: nil)
     when 'anexar' then anexar(dados['anexo_id'])
     when 'completar' then completar(dados['campos'].to_h)
@@ -57,10 +58,10 @@ class Carteira::ComAEquipe::Resolver
     end
   end
 
-  def escolher(ref, texto)
+  def escolher(ref, texto, visto)
     cliente = EQUIPE::Clientes.new(@conversa).achar(ref) || recusar('cliente_sumiu')
     EQUIPE::Documento.lembrar_o_da_equipe(origem, cliente.ref, digitado(cliente, texto)) if cliente.documento.nil?
-    andar(EQUIPE::PRONTO, cliente: cliente.ref, visto: cliente.apolices.first&.id)
+    andar(EQUIPE::PRONTO, cliente: cliente.ref, visto: visto.to_i)
   end
 
   # O CPF da pessoa ou o CNPJ da empresa. Na ficha com seguros de mais de um dono, é o de um deles.

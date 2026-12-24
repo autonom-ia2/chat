@@ -86,7 +86,7 @@ class Carteira::ComAEquipe::Estado
   end
 
   def respondeu_e_parou?
-    EQUIPE::EM_ANDAMENTO.include?(passo) && parou? && Carteira::ComAEquipe::Evento.new(@registro).publicado?(@conversa)
+    EQUIPE::EM_ANDAMENTO.include?(passo) && parou? && Carteira::ComAEquipe::Evento.new(@registro).respondeu?(@conversa)
   end
 
   def sem_seguro? = reconhecido.atuais.none?

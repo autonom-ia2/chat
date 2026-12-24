@@ -195,13 +195,16 @@ RSpec.describe 'O seguro com a equipe', :aggregate_failures, type: :request do
     expect(Carteira::ClienteDoNumero.new(account, conversa.contact_inbox).seguros).to contain_exactly(certo)
   end
 
-  it 'com todos em dúvida, vale só o que a equipe viu ao escolher, e não o que chegou depois' do
+  it 'com todos em dúvida, vale só o que a equipe viu na lista, e não o que chegou depois' do
     visto = na_duvida(do_marido.tap { |uma| uma.update!(dono_documento: nil) })
     o_agente_passou!
-    tocar('cliente', cliente: "pessoa:#{visto.contact_id}", documento: '100.200.300-88')
-    depois = na_duvida(criar_apolice(visto.contact, dono_documento: nil, numero: 'EX-000555', fim_vigencia: visto.fim_vigencia + 1.month))
-    o_agente_volta!
+    post "#{base}/clientes", params: { termo: 'João' }, headers: ana.create_new_auth_token, as: :json
+    na_tela = response.parsed_body['clientes'].sole
+    expect(na_tela['apoliceId']).to eq(visto.id)
 
+    depois = na_duvida(criar_apolice(visto.contact, dono_documento: nil, numero: 'EX-000555', fim_vigencia: visto.fim_vigencia + 1.month))
+    tocar('cliente', cliente: na_tela['id'], visto: na_tela['apoliceId'], documento: '100.200.300-88')
+    o_agente_volta!
     expect([visto, depois].map { |uma| uma.reload.dono_documento }).to eq([cpf, nil])
   end
 
@@ -531,6 +534,7 @@ RSpec.describe 'O seguro com a equipe', :aggregate_failures, type: :request do
         falou_no_turno_dele!
 
         expect(Carteira::ComAEquipe::Evento.new(volta).motivo_para_calar(conversa.reload)).to eq('ja_publicado')
+        travel_to(21.minutes.from_now) { expect(faixa).to be_nil }
         o_agente_volta!
         expect(falas).to eq(['Em março.'])
         expect(registros.last.metadata['passo']).to eq('respondido')

@@ -12,7 +12,7 @@ import LinhaDoCliente from './LinhaDoCliente.vue';
 // ganha o seguro ali mesmo ("Guardar o seguro"). Só quando ninguém tem o CPF da
 // pessoa escolhida, o campo aparece, com ela sozinha na tela.
 const props = defineProps({
-  // (termo) => Promise<{ clientes: [{ id, nome, foto, seguro, empresa, faltaDocumento }], haMais }>.
+  // (termo) => Promise<{ clientes: [{ id, nome, foto, seguro, apoliceId, empresa, faltaDocumento }], haMais }>.
   // Termo vazio: os parecidos.
   buscar: { type: Function, required: true },
   ocupado: { type: Boolean, default: false },

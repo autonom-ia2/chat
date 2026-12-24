@@ -71,8 +71,12 @@ const buscar = async termo => {
     })),
   };
 };
-const escolher = async ({ id, documento }) => {
-  const recusa = await agir('cliente', { cliente: id, documento });
+const escolher = async ({ id, documento, apoliceId }) => {
+  const recusa = await agir('cliente', {
+    cliente: id,
+    documento,
+    visto: apoliceId,
+  });
   documentoErrado.value = recusa === 'documento_invalido';
   if (recusa === null) quem.value?.fechar();
   else if (!documentoErrado.value) useAlert(t(NAO_DEU));
