@@ -234,8 +234,10 @@ export const useLista = ({
       filtros.value = { ...filtrosVazios };
       return recomecarRecontando();
     },
+    // Com a primeira página ainda carregando, espera: o pedido daqui descartaria
+    // a resposta dela.
     mostrarMais: () =>
-      temMais.value && !carregandoMais.value
+      temMais.value && !carregando.value && !carregandoMais.value
         ? buscarPagina(pagina.value + 1)
         : undefined,
     todosDoGrupo: async () => (await fonte.listarTodos(consulta())).itens,

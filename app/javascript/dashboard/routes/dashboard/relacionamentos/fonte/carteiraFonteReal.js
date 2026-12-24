@@ -37,11 +37,26 @@ const nascimentoDaTela = seguro =>
     ? { nascimento: doCampoDeData(seguro.nascimento) }
     : {};
 
+const mudancaDoPdf = mudanca =>
+  ehData(mudanca.campo)
+    ? {
+        ...mudanca,
+        antes: doCampoDeData(mudanca.antes),
+        noPdf: doCampoDeData(mudanca.noPdf),
+      }
+    : mudanca;
+
+// #4066 — o que o PDF diz de diferente do cadastro. Nulo quando não há o que
+// conferir e para quem só pode ver.
+const paraConferirDaTela = aviso =>
+  aviso && { ...aviso, mudancas: aviso.mudancas.map(mudancaDoPdf) };
+
 const seguroDaTela = seguro => ({
   ...seguro,
   comeca: doCampoDeData(seguro.comeca),
   termina: doCampoDeData(seguro.termina),
   ...nascimentoDaTela(seguro),
+  pdfParaConferir: paraConferirDaTela(seguro.pdfParaConferir),
 });
 
 // #3043 — do nascimento, a história guarda só que mudou (sem antes nem
@@ -152,15 +167,6 @@ const recusaDaLeitura = codigo =>
     codigo,
   });
 
-const mudancaDoPdf = mudanca =>
-  ehData(mudanca.campo)
-    ? {
-        ...mudanca,
-        antes: doCampoDeData(mudanca.antes),
-        noPdf: doCampoDeData(mudanca.noPdf),
-      }
-    : mudanca;
-
 // Pergunta pela leitura até ela sair de "lendo" e devolve a resposta final.
 const esperarALeitura = async perguntar => {
   for (let vez = 0; vez < TENTATIVAS; vez += 1) {
@@ -182,6 +188,9 @@ const lerPdf = async (id, arquivo) => {
   return {
     leituraId,
     outraApolice: Boolean(leitura.outraApolice),
+    // #4066 — o PDF não é deste seguro: nada dele se compara, e a gaveta mostra
+    // o aviso.
+    ficaParaConferir: Boolean(leitura.ficaParaConferir),
     mudancas: (leitura.mudancas || []).map(mudancaDoPdf),
   };
 };
@@ -209,11 +218,16 @@ const lerDeFora = async (pessoaId, origem) => {
 };
 
 // O que a tela conferiu, como o servidor lê: a data volta a ser "AAAA-MM-DD".
+// `jaEstava` na resposta: o mesmo seguro já estava na ficha.
 const guardarDeFora = (pessoaId, { campos, ...resto }) =>
   umSeguro(() =>
     SegurosAPI.guardarDeFora(pessoaId, {
       ...resto,
-      campos: { ...campos, termina: paraCampoDeData(campos.termina) },
+      campos: {
+        ...campos,
+        termina: paraCampoDeData(campos.termina),
+        comeca: paraCampoDeData(campos.comeca),
+      },
     })
   );
 
@@ -249,11 +263,19 @@ export const carteiraFonteReal = () => ({
   guardarPdf: (id, arquivo) =>
     umSeguro(() => SegurosAPI.guardarPdf(id, arquivo)),
   tirarPdf: id => umSeguro(() => SegurosAPI.tirarPdf(id)),
+  desfazerPdf: (id, guardado) =>
+    umSeguro(() => SegurosAPI.desfazerPdf(id, guardado)),
   // #2899 (E6.2) — ler o PDF antes de guardar: `{ leituraId, outraApolice,
-  // mudancas }`, e guardar com os campos escolhidos (devolve o seguro).
+  // ficaParaConferir, mudancas }`, e guardar com os campos escolhidos (devolve o
+  // seguro).
   lerPdf,
   guardarPdfLido: (id, leituraId, usar) =>
     umSeguro(() => SegurosAPI.guardarPdfLido(id, leituraId, usar)),
+  // #4066 — o PDF diferente do cadastro, resolvido com um toque: `{ usar,
+  // versao }`. Devolve o seguro como ficou; em `apolice_nova`, o seguro NOVO.
+  conferirPdf: (id, dados) => umSeguro(() => SegurosAPI.conferirPdf(id, dados)),
+  desfazerConferencia: (id, versao) =>
+    umSeguro(() => SegurosAPI.desfazerConferencia(id, versao)),
   // #2898 — como a renovação terminou. As três devolvem o seguro como ficou.
   renovou: id => umSeguro(() => SegurosAPI.renovou(id)),
   naoRenovou: (id, dados) => umSeguro(() => SegurosAPI.naoRenovou(id, dados)),

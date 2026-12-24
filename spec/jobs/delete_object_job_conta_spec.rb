@@ -105,6 +105,11 @@ RSpec.describe DeleteObjectJob do
                             comecar_em: 1.day.ago)
     # Porta de entrada do Direct do Instagram (#4012): sai com a caixa, e o que sobrar sai pela lista.
     linha!('instagram_portas', account_id: account.id, inbox_id: inbox.id, tipo: 'link')
+    # Vender na conversa (#4010): o WhatsApp que a pessoa deixou e o de quem da equipe quer ser avisado.
+    cuidado = linha!('crm_meta_ads_comment_cares', account_id: account.id, target_kind: 'post', target_id: '4010', network: 'instagram',
+                                                   started_at: Time.current)
+    linha!('crm_meta_ads_comment_sales', account_id: account.id, care_id: cuidado, conversation_id: conversation.id, phone: '+5511999990001')
+    linha!('crm_meta_ads_sale_alerts', account_id: account.id, user_id: user.id, phone: '+5511999990002')
     # Conversa fixada por pessoa (#3363): sai com a conversa, e o que sobrar sai pela lista.
     linha!('conversas_fixadas', account_id: account.id, user_id: user.id, conversation_id: conversation.id)
     # CPF e CNPJ (#1240, R1): o documento da pessoa sai na cascata do contato. O da empresa ainda existe quando a conta

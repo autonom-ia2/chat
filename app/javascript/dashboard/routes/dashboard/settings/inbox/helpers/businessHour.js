@@ -1,6 +1,7 @@
 import parse from 'date-fns/parse';
 import getHours from 'date-fns/getHours';
 import getMinutes from 'date-fns/getMinutes';
+import differenceInMinutes from 'date-fns/differenceInMinutes';
 import timeZoneData from './timezones.json';
 
 export const defaultTimeSlot = [
@@ -107,6 +108,17 @@ export const timeSlotParse = timeSlots => {
       openAllDay,
     };
   });
+};
+
+// O fim vem depois do começo (12:00 AM no fim é a virada do dia).
+export const isTimeSlotValid = ({ from, to, openAllDay }) => {
+  if (openAllDay) return true;
+  if (!from || !to) return false;
+  if (to === '12:00 AM') return true;
+  const [start, end] = [from, to].map(time =>
+    parse(time, 'hh:mm a', new Date())
+  );
+  return differenceInMinutes(end, start) > 0;
 };
 
 export const timeSlotTransform = timeSlots => {

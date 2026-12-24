@@ -4,18 +4,22 @@
 # 2. o seguro que já está na carteira com a mesma seguradora e o mesmo número, do mesmo termo, pela MESMA regra do
 #    gravador (Carteira::Termo.achar, a de Carteira::Guardar#achar). É o seguro que veio antes pela planilha ou à mão, cuja
 #    pessoa pode não ter o documento guardado: ela é a dona, e o CPF/CNPJ do registro fica guardado nela (`de`), se ela
-#    ainda não tem um desse tipo. Sem isso, o mesmo seguro nasceria de novo numa pessoa nova (ou seria recusado);
+#    ainda não tem um desse tipo e o seguro não chegou a ela só pelo e-mail (Carteira::SoPeloEmail; a empresa guarda). Sem isso,
+#    o mesmo seguro nasceria de novo numa pessoa nova (ou seria recusado);
 # 3. o CPF/CNPJ do segurado (só dígitos, conferido) é procurado na tabela de documentos da conta (decisão R1, como nos
-#    PDFs: Carteira::Trazer::Pdfs::PessoaDoItem). O CNPJ de uma empresa da conta (Enterprise) é a empresa segurada;
+#    PDFs: Carteira::Trazer::Pdfs::PessoaDoItem). O CNPJ de uma empresa da conta (Enterprise) é a empresa segurada. O CPF que
+#    só está num seguro também diz em que ficha ele entra, sem criar outra (Carteira::Trazer::Pdfs::JaTemFicha). Se aquele chegou à
+#    ficha pelo e-mail, o seguro novo nasce em dúvida (`duvida`; Carteira::SoPeloEmail), mesmo que ele já esteja confirmado, porque a
+#    confirmação foi só dele;
 # 4. documento que ninguém tem, com o nome do segurado: a pessoa nasce agora (sem telefone, que a plataforma não tem; o
 #    e-mail só se ainda não é de outra pessoa da conta), e o documento fica guardado nela.
 # NUNCA pelo nome: sem seguro guardado e sem documento, não há como saber quem é, e o registro não entra.
 #
-# `de` devolve um Dono(pessoa:, empresa:, nova:, ja_na_carteira:) ou nil. `ja_na_carteira`: o registro é um seguro que já
-# está na carteira (o mesmo termo), que a gravação atualiza. `achar` é o mesmo sem criar ninguém e sem guardar documento:
-# é o que o Conferir usa para contar. Nada daqui vai para log.
+# `de` devolve um Dono(pessoa:, empresa:, nova:, ja_na_carteira:, apolice:) ou nil. `ja_na_carteira`: o registro é um seguro que
+# já está na carteira (o mesmo termo), que a gravação atualiza. `apolice`: o seguro guardado que disse quem é.
+# `achar` é o mesmo sem criar ninguém e sem guardar documento: é o que o Conferir usa para contar. Nada daqui vai para log.
 class Carteira::Conector::PessoaDoRegistro
-  Dono = Struct.new(:pessoa, :empresa, :nova, :ja_na_carteira, keyword_init: true)
+  Dono = Struct.new(:pessoa, :empresa, :nova, :ja_na_carteira, :apolice, :duvida, keyword_init: true)
 
   def initialize(account)
     @account = account
@@ -64,14 +68,35 @@ class Carteira::Conector::PessoaDoRegistro
   private
 
   def dono_do(apolice, ja_na_carteira)
-    Dono.new(pessoa: apolice.contact, empresa: apolice.company, nova: false, ja_na_carteira: ja_na_carteira)
+    Dono.new(pessoa: apolice.contact, empresa: apolice.company, nova: false, ja_na_carteira: ja_na_carteira, apolice: apolice)
   end
 
   def pelo_documento(lido)
     return unless documento?(lido)
 
     pessoa = @do_pdf.achar(lido)
-    Dono.new(pessoa: pessoa, empresa: @do_pdf.empresa(lido), nova: false, ja_na_carteira: false) if pessoa
+    return Dono.new(pessoa: pessoa, empresa: @do_pdf.empresa(lido), nova: false, ja_na_carteira: false) if pessoa
+
+    pelo_cpf_de_outro_seguro(lido)
+  end
+
+  def pelo_cpf_de_outro_seguro(lido)
+    achada = Carteira::Trazer::Pdfs::JaTemFicha.new(@account).por_outro_seguro(lido) if cpf?(lido)
+    return Dono.new(pessoa: achada.pessoa, nova: false, ja_na_carteira: false, duvida: achada.duvida) if achada
+
+    guardada = so_pelo_email(lido)
+    Dono.new(pessoa: guardada.contact, nova: false, ja_na_carteira: false, duvida: true) if guardada
+  end
+
+  def cpf?(lido) = Relacionamentos::NumeroDeDocumento.new(lido.certo('segurado_documento')).cpf?
+
+  # O seguro mais novo do mesmo CPF que chegou a uma ficha só pelo e-mail: o CPF não foi para ela, e está nele.
+  def so_pelo_email(lido)
+    return unless cpf?(lido)
+
+    documento = Carteira::DonoDoSeguro.canonico(lido.certo('segurado_documento'))
+    Carteira::Apolice.where(account_id: @account.id, dono_documento: documento).includes(:contact).order(id: :desc)
+                     .find { |apolice| Carteira::SoPeloEmail.chegou_assim?(apolice) }
   end
 
   def nova(lido)
@@ -107,9 +132,15 @@ class Carteira::Conector::PessoaDoRegistro
     return unless documento?(lido)
 
     numero = Relacionamentos::NumeroDeDocumento.new(lido.certo('segurado_documento'))
-    alvo = !numero.cpf? && dono.empresa ? dono.empresa : dono.pessoa
-    @documentos.guardar(alvo, lido.certo('segurado_documento')) unless @documentos.ler(alvo, tipo: numero.tipo)
+    alvo = de_quem_e(numero, dono)
+    @documentos.guardar(alvo, lido.certo('segurado_documento')) if alvo && !@documentos.ler(alvo, tipo: numero.tipo)
   rescue CustomExceptions::DocumentoRecusa
     nil
+  end
+
+  def de_quem_e(numero, dono)
+    return dono.empresa if !numero.cpf? && dono.empresa
+
+    dono.pessoa unless Carteira::SoPeloEmail.chegou_assim?(dono.apolice)
   end
 end

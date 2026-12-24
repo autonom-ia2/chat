@@ -421,6 +421,12 @@ autonomia_guide_limpar_avisos_job:
   class: 'Autonomia::Guide::LimparAvisosJob'
   queue: scheduled_jobs
 
+# executed every day at 04:55; apaga as revisões de conversas do Guia com mais de 30 dias (#4085).
+autonomia_guide_limpar_revisoes_job:
+  cron: '55 4 * * *'
+  class: 'Autonomia::Guide::LimparRevisoesJob'
+  queue: scheduled_jobs
+
 # Anúncios da Meta (#1073): gasto de hoje de cada conexão, a cada 30 minutos.
 crm_meta_ads_insights_today_job:
   cron: '*/30 * * * *'
@@ -676,4 +682,11 @@ crm_meta_ads_comentarios_ia_espera_do_limite_varredura_job:
 autonomia_prospecting_aviso_do_plano_job:
   cron: '7 * * * *'
   class: 'Autonomia::Prospecting::AvisoDoPlanoJob'
+  queue: scheduled_jobs
+
+# executed every 10 minutes; vender na conversa (#4010): pede o WhatsApp a quem quis comprar e não deixou o número, antes de o
+# prazo de 24 h do Direct acabar. Sem conta com a chave ligada, a consulta volta vazia.
+crm_meta_ads_comentarios_ia_venda_retomar_job:
+  cron: '3-59/10 * * * *'
+  class: 'Crm::MetaAds::ComentariosIa::Venda::RetomarJob'
   queue: scheduled_jobs

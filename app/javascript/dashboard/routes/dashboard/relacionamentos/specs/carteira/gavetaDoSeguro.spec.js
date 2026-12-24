@@ -402,19 +402,20 @@ describe('o que a gaveta mostra', () => {
     expect(w.find('[data-dado="numero"] [data-copiar]').exists()).toBe(false);
   });
 
-  it('o topo diz de quem é o seguro, e o nome leva à ficha', async () => {
+  it('o topo diz de quem é o seguro e leva à ficha', async () => {
     const w = await abrirDoServidor();
-    const nome = w.get(
-      `${daCarteira('de-quem')} ${daCarteira('abrir-segurado')}`
-    );
+    const ficha = w.get(daCarteira('abrir-segurado'));
 
-    expect(textoDe(w, daCarteira('de-quem'))).toContain('Seguro de');
-    expect(nome.text()).toContain('Ana Albuquerino');
-    expect(nome.text()).toContain('Abrir a ficha');
-    expect(nome.attributes('aria-label')).toBe('Ana Albuquerino Abrir a ficha');
+    expect(textoDe(w, '[data-relacionamentos="subtitulo-da-gaveta"]')).toBe(
+      'Ana Albuquerino'
+    );
+    expect(ficha.text()).toBe('Abrir a ficha');
+    expect(ficha.attributes('aria-label')).toBe(
+      'Ana Albuquerino Abrir a ficha'
+    );
     expect(w.find('[data-dado="segurado"]').exists()).toBe(false);
 
-    await nome.trigger('click');
+    await ficha.trigger('click');
 
     expect(w.emitted('abrirSegurado')).toEqual([[DO_SERVIDOR.segurado]]);
   });
@@ -984,6 +985,29 @@ describe('o PDF', () => {
     expect(document.body.textContent).not.toContain('contrato-da-ana');
   });
 
+  // #4148
+  it('"Desfazer" desfaz o PDF que a pessoa acabou de guardar, e nenhum outro', async () => {
+    const semPdf = { ...DO_SERVIDOR, temPdf: false };
+    const desfazerPdf = vi.fn().mockResolvedValue(semPdf);
+    const tirarPdf = vi.fn();
+    const w = await abrirDoServidor(semPdf, {
+      guardarPdf: vi
+        .fn()
+        .mockResolvedValue({ ...DO_SERVIDOR, temPdf: true, pdfGuardado: 31 }),
+      desfazerPdf,
+      tirarPdf,
+    });
+    await clicar(w, daCarteira('gaveta-acao'));
+    await escolherArquivo(w, umPdf());
+
+    await clicar(w, daCarteira('desfazer'));
+
+    expect(desfazerPdf.mock.calls).toEqual([[DO_SERVIDOR.id, 31]]);
+    expect(tirarPdf).not.toHaveBeenCalled();
+    expect(azul(w).text()).toBe('Guardar o PDF');
+    expect(avisoVivo(w)).toBe('Desfeito.');
+  });
+
   it('no seguro vencido, "Guardar o PDF" do "⋯" abre o mesmo diálogo', async () => {
     const w = await abrir(VENCIDO_SEM_PDF);
 
@@ -999,7 +1023,7 @@ describe('o PDF', () => {
 
     await escolherNoMenu(w, DO_RODAPE.GUARDAR_OUTRO_PDF);
     const dialogo = textoDe(w, daCarteira('guardar-pdf'));
-    expect(dialogo).toContain('Guardar outro PDF do seguro Auto');
+    expect(dialogo).toContain('Trocar o PDF do seguro Auto');
     expect(dialogo).toContain('Depois de escolher, você confirma a troca.');
     await clicar(w, daCarteira('usar-exemplo'));
 

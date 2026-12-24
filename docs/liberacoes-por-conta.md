@@ -35,6 +35,12 @@ De onde vem o estado de uma conta nova (`before_create`):
   23/12/2026 (a lista está na migration). As contas que já existiam foram ligadas pela Orquestração. Continuam
   desligadas, por ainda não estarem prontas: `agente_seguro_garantia_akad`, `last_message_sort`, `captain_classifier` e
   `conversation_monitors`.
+- Desde a migration `20261223180646` a conta nova nasce com `agente_sabe_quem_fala` (#4009, "Pessoa próxima"), liberada
+  para todas as contas em 23/12/2026. As que já existiam são ligadas pela Orquestração.
+- Desde a migration `20261223183651` a conta nova nasce com `agente_conhece_seguro` (#4066), decisão do Rodrigo em 23/12/2026
+  para todas as contas do nicho seguros. Ela só mostra, em cada agente, a opção "Responder sobre o seguro do cliente", que nasce
+  desligada: nenhum atendimento muda até a corretora ligar. Fora do nicho não faz nada. As contas que já existiam são ligadas pela
+  Orquestração.
 - Super Admin → liga e desliga por conta.
 - Lista de contas por variável de ambiente (`INSTAGRAM_TESTER_ALLOWED_ACCOUNT_IDS` e afins) → não aparece no SQL;
   conferir a variável.
@@ -62,8 +68,8 @@ De onde vem o estado de uma conta nova (`before_create`):
 | `conectar_site_novo` | Conectar o chat do site na tela nova (#3910): o endereço do site, o código para quem cuida dele, Quem atende e Pronto; com ela, quem administra os canais recebe no sino o aviso de que o chat apareceu no site (#3931). Conta nova nasce ligada pela migration `20261216122900` (#3948); as que já existem são ligadas pela Orquestração. Desligada = o formulário antigo e nenhum aviso. Posição 18 da `feature_flags_ext_3` (1 << 17 = 131072) |
 | `conectar_meta_novo` | Conectar o Instagram na tela nova (#3911): Conectar, Quem atende e Pronto. Conta nova nasce ligada pela migration `20261216122900` (#3948); as que já existem são ligadas pela Orquestração. Desligada = a tela antiga do Instagram. Posição 20 da `feature_flags_ext_3` (1 << 19 = 524288) |
 | `conectar_facebook_novo` | Conectar o Messenger do Facebook na tela nova (#3911): Conectar, Quem atende e Pronto, e o formulário do Facebook do onboarding. Separada da `conectar_meta_novo`. Conta nova nasce ligada pela migration `20261216134000` (#3957); as que já existem são ligadas pela Orquestração. Desligada = a tela antiga do Facebook. Posição 21 da `feature_flags_ext_3` (1 << 20 = 1048576) |
-| `guia_por_voz` | Conversar com o Guia por voz (#4086, épico #4080): o botão "Conversar" no Guia, na mesma conversa do texto. Desligada (padrão) = o Guia só por texto. Posição 28 da `feature_flags_ext_3` (1 << 27 = 134217728) |
-| `primeiros_passos_conversados` | Primeiros passos junto com o Guia (#4087, épico #4080): no primeiro acesso ele descobre o que a empresa faz e monta a conta com a pessoa. Desligada (padrão) = a lista de Primeiros passos de antes. Posição 29 da `feature_flags_ext_3` (1 << 28 = 268435456) |
+| `guia_por_voz` | Conversar com o Guia por voz (#4086, épico #4080): o botão "Conversar" no Guia, na mesma conversa do texto. Desligada (padrão) = o Guia só por texto. Posição 29 da `feature_flags_ext_3` (1 << 28 = 268435456) |
+| `primeiros_passos_conversados` | Primeiros passos junto com o Guia (#4087, épico #4080): no primeiro acesso ele descobre o que a empresa faz e monta a conta com a pessoa. Desligada (padrão) = a lista de Primeiros passos de antes. Posição 30 da `feature_flags_ext_3` (1 << 29 = 536870912) |
 
 ### Do Chatwoot, oferecidas aos clientes
 

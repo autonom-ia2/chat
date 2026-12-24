@@ -6,6 +6,8 @@
 // seguros: verde (ativo), âmbar (ativo que vence logo) e vermelho (vencido). O
 // cancelado usa o neutro.
 // #2898 — azul para o seguro em renovação.
+// #4066 — `conferir`: o "PDF para conferir", âmbar com ícone, para não se
+// confundir com o "Vence logo" ao lado.
 defineProps({
   tom: {
     type: String,
@@ -19,6 +21,7 @@ defineProps({
         'ambar',
         'vermelho',
         'azul',
+        'conferir',
       ].includes(valor),
   },
 });
@@ -31,10 +34,12 @@ const ESTILOS = {
   ambar: 'bg-n-amber-3 text-n-amber-11',
   vermelho: 'bg-n-ruby-3 text-n-ruby-11',
   azul: 'bg-n-blue-3 text-n-blue-11',
+  conferir: 'bg-n-amber-3 text-n-amber-12',
 };
 const ICONES = {
   cliente: 'i-lucide-badge-check',
   alerta: 'i-lucide-bell-off',
+  conferir: 'i-lucide-file-warning',
 };
 </script>
 

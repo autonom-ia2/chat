@@ -60,7 +60,7 @@ RSpec.describe 'Carteira de seguros: leitura de PDF', type: :request do
       leitura_id = ler_e_responder('seguradora' => 'Seguradora Exemplo', 'numero' => 'EX-000111', 'fim_vigencia' => '2027-02-01')
 
       get "#{base}/seguros/#{seguro.id}/pdf/leitura/#{leitura_id}", headers: admin.create_new_auth_token
-      expect(response.parsed_body).to include('estado' => 'lido', 'outraApolice' => false)
+      expect(response.parsed_body).to include('estado' => 'lido', 'ficaParaConferir' => false, 'outraApolice' => false)
       expect(response.parsed_body['mudancas']).to eq([{ 'campo' => 'termina', 'antes' => '2027-01-01', 'noPdf' => '2027-02-01',
                                                         'corrigidoAMao' => false, 'confira' => false, 'usar' => true }])
 
@@ -69,6 +69,19 @@ RSpec.describe 'Carteira de seguros: leitura de PDF', type: :request do
       expect(response).to have_http_status(:ok)
       expect(seguro.reload.fim_vigencia).to eq(Date.new(2027, 2, 1))
       expect(seguro.pdf).to be_attached
+    end
+
+    # #4066: a tela pula a comparação e guarda só o PDF; o aviso já volta no seguro.
+    it 'diz quando o PDF fica para conferir, e guardar só ele traz o aviso' do
+      allow(Carteira::Coberturas).to receive_messages(liberada?: true, confere?: true)
+      leitura_id = ler_e_responder('numero' => 'EX-000222', 'inicio_vigencia' => '2027-01-01', 'fim_vigencia' => '2028-01-01')
+
+      get "#{base}/seguros/#{seguro.id}/pdf/leitura/#{leitura_id}", headers: admin.create_new_auth_token
+      expect(response.parsed_body).to include('estado' => 'lido', 'ficaParaConferir' => true, 'mudancas' => [])
+
+      post "#{base}/seguros/#{seguro.id}/pdf", params: { leituraId: leitura_id, usar: [] }, headers: admin.create_new_auth_token, as: :json
+      expect(response.parsed_body).to include('numero' => 'EX-000111', 'termina' => '2027-01-01')
+      expect(response.parsed_body['pdfParaConferir']).to include('caso' => 'renovacao')
     end
 
     # #4030: guardar só o PDF ("Manter como está") já diz de quem é o seguro, se o PDF é dele.
@@ -90,6 +103,54 @@ RSpec.describe 'Carteira de seguros: leitura de PDF', type: :request do
 
       expect(response).to have_http_status(:ok)
       expect(seguro.reload).to have_attributes(numero: 'OUTRO-9', dono_documento: nil)
+    end
+
+    # #4148
+    it 'desfazer devolve os campos que o PDF trocou, a origem e o dono, menos o que alguém trocou depois' do
+      seguro.update!(dono_documento: '10020030088')
+      antes = seguro.reload.slice(:numero, :numero_chave, :fim_vigencia, :bem, :origem, :dono_documento)
+      leitura_id = ler_e_responder('numero' => 'OUTRO-9', 'fim_vigencia' => '2027-02-01', 'bem' => 'Carro Exemplo',
+                                   'cep' => '01001000', 'segurado_documento' => '40050060007')
+      post "#{base}/seguros/#{seguro.id}/pdf", params: { leituraId: leitura_id, usar: %w[numero termina bem cep] },
+                                               headers: admin.create_new_auth_token, as: :json
+      guardado = response.parsed_body['pdfGuardado']
+      expect(seguro.reload).to have_attributes(numero: 'OUTRO-9', dono_documento: '40050060007', origem: 'pdf', cep: '01001000')
+      Carteira::Corrigir.new(seguro, { 'bem' => 'Carro Corrigido', 'cep' => '01310100' }, user: agente).call
+
+      delete "#{base}/seguros/#{seguro.id}/pdf", params: { desfazer: guardado }, headers: admin.create_new_auth_token, as: :json
+
+      expect(response).to have_http_status(:ok)
+      expect(seguro.reload.slice(*antes.keys)).to eq(antes.merge('bem' => 'Carro Corrigido'))
+      expect(seguro.cep).to eq('01310100')
+      expect(seguro.pdf).not_to be_attached
+      expect(seguro.eventos.order(:id).pluck(:tipo)).to eq(%w[chegou_de_novo_pdf pdf_anexado corrigido corrigido pdf_tirado])
+    end
+
+    it 'desfazer o mesmo número escrito de outro jeito não apaga o dono que chegou depois' do
+      leitura_id = ler_e_responder('numero' => 'EX000111')
+      post "#{base}/seguros/#{seguro.id}/pdf", params: { leituraId: leitura_id, usar: ['numero'] }, headers: admin.create_new_auth_token,
+                                               as: :json
+      guardado = response.parsed_body['pdfGuardado']
+      seguro.reload.update!(dono_documento: '40050060007')
+
+      delete "#{base}/seguros/#{seguro.id}/pdf", params: { desfazer: guardado }, headers: admin.create_new_auth_token, as: :json
+
+      expect(response).to have_http_status(:ok)
+      expect(seguro.reload).to have_attributes(numero: 'EX-000111', dono_documento: '40050060007')
+    end
+
+    it 'desfazer deixa as duas datas como estão quando voltar uma só poria o fim antes do começo' do
+      leitura_id = ler_e_responder('numero' => 'EX-000111', 'inicio_vigencia' => '2027-01-02', 'fim_vigencia' => '2028-01-02')
+      post "#{base}/seguros/#{seguro.id}/pdf", params: { leituraId: leitura_id, usar: %w[comeca termina] },
+                                               headers: admin.create_new_auth_token, as: :json
+      guardado = response.parsed_body['pdfGuardado']
+      Carteira::Corrigir.new(seguro.reload, { 'comeca' => '2027-02-01' }, user: agente).call
+
+      delete "#{base}/seguros/#{seguro.id}/pdf", params: { desfazer: guardado }, headers: admin.create_new_auth_token, as: :json
+
+      expect(response).to have_http_status(:ok)
+      expect(seguro.reload).to have_attributes(inicio_vigencia: Date.new(2027, 2, 1), fim_vigencia: Date.new(2028, 1, 2))
+      expect(seguro.pdf).not_to be_attached
     end
 
     it 'não deixa quem não edita a pessoa ler o PDF, nem a pessoa de outra conta' do

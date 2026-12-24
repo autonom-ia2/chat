@@ -1,9 +1,8 @@
 <script setup>
-import { computed, nextTick, ref, useTemplateRef, watch } from 'vue';
+import { computed, nextTick, ref, useId, useTemplateRef, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import Button from 'dashboard/components-next/button/Button.vue';
 import Dialog from 'dashboard/components-next/dialog/Dialog.vue';
-import TituloDoDialogo from '../comum/TituloDoDialogo.vue';
 import { ETAPAS, useAnexarPdf } from '../../carteira/useAnexarPdf';
 import { useTextosDoSeguro } from '../../carteira/useTextosDoSeguro';
 import DialogoDeConfirmacao from './DialogoDeConfirmacao.vue';
@@ -21,9 +20,13 @@ import SoltarPdf from './SoltarPdf.vue';
 //
 // #2899 (E6.2) — na conta com a leitura de PDF liberada (o resumo da carteira
 // diz `leituraDePdf`), o PDF é lido antes de guardar e a pessoa vê o que mudou
-// (OQueMudou.vue): "Guardar" leva os campos escolhidos, "Manter como está"
-// guarda só o PDF. Sem a leitura, nada aqui fala de leitura (decisão D4).
+// (OQueMudou.vue): "Guardar" leva os campos escolhidos, "Manter o cadastro
+// como está" guarda só o PDF. Sem a leitura, nada aqui fala de leitura (decisão D4).
 // A cada etapa nova (lendo, o que mudou), o foco vai ao título dela.
+// #4066 — um título só por etapa, com o X ao lado em todas elas. Na comparação,
+// os botões ficam presos no pé e só os campos rolam. O azul é o que a pessoa
+// está fazendo: com algo escolhido, "Guardar"; sem nada, "Manter o cadastro
+// como está", que aí é o único.
 const props = defineProps({
   fonte: { type: Object, required: true },
 });
@@ -37,7 +40,9 @@ const tp = (chave, valores) =>
 const textos = useTextosDoSeguro();
 const dialogo = useTemplateRef('dialogo');
 const dialogoDeTroca = useTemplateRef('dialogoDeTroca');
-const tituloDaEtapa = useTemplateRef('tituloDaEtapa');
+const tituloNaTela = useTemplateRef('tituloNaTela');
+const lendoNaTela = useTemplateRef('lendoNaTela');
+const idDoTitulo = useId();
 const pdf = useAnexarPdf(props.fonte);
 // O arquivo escolhido para entrar no lugar do que está guardado, à espera do
 // "Trocar o PDF".
@@ -61,19 +66,26 @@ const perguntarSeLe = async () => {
 };
 
 const tinhaPdf = computed(() => Boolean(pdf.seguro.value?.temPdf));
-const titulo = computed(() =>
-  pdf.seguro.value
-    ? tp(tinhaPdf.value ? 'TITULO_OUTRO' : 'TITULO', {
-        tipo: textos.tipo(pdf.seguro.value),
-      })
-    : ''
+const ocupado = computed(
+  () => pdf.guardando.value || pdf.etapa.value === ETAPAS.LENDO
 );
+const comparando = computed(
+  () => !ocupado.value && pdf.etapa.value === ETAPAS.MUDOU
+);
+const temEscolha = computed(() => pdf.escolhidos.value.length > 0);
+const titulo = computed(() => {
+  if (!pdf.seguro.value) return '';
+  if (comparando.value) return tp('MUDOU.TITULO');
+  return tp(tinhaPdf.value ? 'TITULO_OUTRO' : 'TITULO', {
+    tipo: textos.tipo(pdf.seguro.value),
+  });
+});
 
 watch(
   () => pdf.etapa.value,
   async () => {
     await nextTick();
-    tituloDaEtapa.value?.focus();
+    (lendoNaTela.value ?? tituloNaTela.value)?.focus();
   }
 );
 
@@ -117,63 +129,94 @@ defineExpose({
 </script>
 
 <template>
-  <Dialog ref="dialogo" width="lg">
-    <div data-carteira="guardar-pdf" class="flex flex-col gap-5">
-      <TituloDoDialogo :titulo="titulo" />
+  <!-- O rodapé é daqui: preso no pé, com a coluna que cabe na tela (a altura
+       que o <dialog> deixa, menos a margem de dentro). Em tela muito baixa, o
+       diálogo inteiro rola. -->
+  <Dialog
+    ref="dialogo"
+    width="lg"
+    overflow-y-auto
+    :labelled-by="idDoTitulo"
+    :show-cancel-button="false"
+    :show-confirm-button="false"
+  >
+    <div
+      data-carteira="guardar-pdf"
+      class="flex flex-col"
+      :class="{ 'max-h-[max(26rem,calc(100dvh-5.5rem))]': comparando }"
+    >
+      <div class="flex items-start justify-between gap-3">
+        <h3
+          :id="idDoTitulo"
+          ref="tituloNaTela"
+          tabindex="-1"
+          data-relacionamentos="titulo-do-dialogo"
+          class="m-0 text-lg font-semibold leading-7 outline-none text-n-slate-12"
+        >
+          {{ titulo }}
+        </h3>
+        <button
+          type="button"
+          data-carteira="fechar-dialogo"
+          :aria-label="tp('FECHAR')"
+          class="inline-flex items-center justify-center p-0 -my-2 bg-transparent border-0 -me-3 rounded-xl size-11 shrink-0 text-n-slate-11 hover:bg-n-alpha-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-brand"
+          @click="dialogo?.close()"
+        >
+          <span class="i-lucide-x size-5" aria-hidden="true" />
+        </button>
+      </div>
       <p
-        v-if="pdf.guardando.value || pdf.etapa.value === ETAPAS.LENDO"
-        ref="tituloDaEtapa"
+        v-if="ocupado"
+        ref="lendoNaTela"
         tabindex="-1"
         data-carteira="guardando-pdf"
         role="status"
         aria-busy="true"
-        class="p-8 m-0 text-lg text-center border rounded-3xl border-n-weak bg-n-solid-1 text-n-slate-12"
+        class="p-8 mt-5 mb-0 text-lg text-center border rounded-3xl border-n-weak bg-n-solid-1 text-n-slate-12"
       >
         {{ tp(pdf.guardando.value ? 'GUARDANDO' : 'LENDO') }}
       </p>
-      <template v-else-if="pdf.etapa.value === ETAPAS.MUDOU">
-        <h3
-          ref="tituloDaEtapa"
-          tabindex="-1"
-          class="m-0 text-lg font-semibold text-n-slate-12"
-        >
-          {{ tp('MUDOU.TITULO') }}
-        </h3>
+      <template v-else-if="comparando">
         <OQueMudou
           :mudancas="pdf.mudancas.value"
           :escolhidos="pdf.escolhidos.value"
           :outra-apolice="pdf.outraApolice.value"
           @trocar="pdf.trocarEscolha"
         />
-        <p
-          v-if="pdf.erro.value"
-          role="alert"
-          data-carteira="erro-pdf"
-          class="m-0 text-base text-n-ruby-11"
+        <div
+          data-carteira="rodape-do-dialogo"
+          class="flex flex-col gap-3 px-6 pt-3 pb-6 -mx-6 -mt-px -mb-6 border-t shrink-0 rounded-b-xl border-n-weak dark:border-n-strong bg-n-solid-2 sm:flex-row sm:flex-wrap"
         >
-          {{ t(pdf.erro.value) }}
-        </p>
-        <div class="flex flex-col gap-3 sm:flex-row sm:justify-end">
+          <p
+            v-if="pdf.erro.value"
+            role="alert"
+            data-carteira="erro-pdf"
+            class="m-0 text-base sm:w-full text-n-ruby-11"
+          >
+            {{ t(pdf.erro.value) }}
+          </p>
           <Button
-            slate
-            faded
-            size="lg"
-            type="button"
-            data-carteira="manter-como-esta"
-            :label="tp('MUDOU.MANTER')"
-            @click="guardarLido([])"
-          />
-          <Button
+            v-if="temEscolha"
             size="lg"
             type="button"
             data-carteira="guardar-o-que-mudou"
             :label="tp('MUDOU.GUARDAR')"
             @click="guardarLido(pdf.escolhidos.value)"
           />
+          <Button
+            :color="temEscolha ? 'slate' : 'blue'"
+            :variant="temEscolha ? 'faded' : 'solid'"
+            size="lg"
+            type="button"
+            data-carteira="manter-como-esta"
+            :label="tp('MUDOU.MANTER')"
+            @click="guardarLido([])"
+          />
         </div>
       </template>
-      <template v-else>
+      <div v-else class="flex flex-col gap-5 mt-5">
         <SoltarPdf
+          v-if="!pdf.podeTentarDeNovo.value"
           :apoio="tp(tinhaPdf ? 'APOIO_OUTRO' : lePdf ? 'APOIO_LER' : 'APOIO')"
           @arquivo="aoEscolher"
         />
@@ -185,6 +228,25 @@ defineExpose({
         >
           {{ t(pdf.erro.value) }}
         </p>
+        <Button
+          v-if="pdf.podeTentarDeNovo.value"
+          size="lg"
+          type="button"
+          class="self-start"
+          data-carteira="tentar-guardar-pdf"
+          :label="t('RELACIONAMENTOS.COMUM.TENTAR_DE_NOVO')"
+          @click="guardarLido([])"
+        />
+        <Button
+          v-if="pdf.podeTentarDeNovo.value"
+          link
+          size="lg"
+          type="button"
+          class="self-start -my-2 min-h-11"
+          data-carteira="escolher-outro-pdf"
+          :label="t('RELACIONAMENTOS_CARTEIRA.DE_FORA.OUTRO_ARQUIVO')"
+          @click="pdf.comecar(pdf.seguro.value)"
+        />
         <button
           v-if="pdf.naoLido.value"
           type="button"
@@ -203,21 +265,8 @@ defineExpose({
         >
           {{ tp('USAR_EXEMPLO') }}
         </button>
-      </template>
-    </div>
-    <template #footer>
-      <div class="flex w-full sm:justify-end">
-        <Button
-          slate
-          faded
-          size="lg"
-          type="button"
-          class="w-full sm:w-auto"
-          :label="tp('FECHAR')"
-          @click="dialogo?.close()"
-        />
       </div>
-    </template>
+    </div>
   </Dialog>
   <DialogoDeConfirmacao
     ref="dialogoDeTroca"

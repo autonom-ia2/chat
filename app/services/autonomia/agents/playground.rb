@@ -22,19 +22,30 @@ module Autonomia
         como_no_atendimento?(agent) ? RodadasDoTurno.para(agent) : {}
       end
 
-      def initialize(agent:, message:, history: [], images: [])
+      # account_user: quem testa (#4010). Sem ele, o teste não mostra o que o agente vende.
+      def initialize(agent:, message:, history: [], images: [], account_user: nil)
         @agent = agent
         @message = message
         @history = history
         @images = Array(images)
+        @account_user = account_user
       end
 
       # -> Autonomia::Agents::AnswerResult
+      # #4010: o agente que vende no Direct testa com o que ele vende lá; sem isso, "quanto custa?" daria "não sei".
       def run
+        venda = Crm::MetaAds::ComentariosIa::Venda::Contexto.do_teste(@agent, account_user: @account_user)
+        return Crm::MetaAds::ComentariosIa::Venda::Resposta.new(venda: venda, contexto_do_turno: venda.texto, **turno).answer if venda
+
+        Answerer.new(**turno).answer
+      end
+
+      private
+
+      def turno
         # Tema 14 (#1434) e #2918: as mesmas rodadas da produção (ajudante, pronta).
-        Answerer.new(agent: @agent, query: @message, history: @history, images: @images, feature: USAGE_FEATURE,
-                     trust_instruction: self.class.como_no_atendimento?(@agent),
-                     **self.class.rodadas(@agent)).answer
+        { agent: @agent, query: @message, history: @history, images: @images, feature: USAGE_FEATURE,
+          trust_instruction: self.class.como_no_atendimento?(@agent), **self.class.rodadas(@agent) }
       end
     end
   end

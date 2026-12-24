@@ -19,6 +19,8 @@ const props = defineProps({
   podeMarcar: { type: Boolean, default: false },
   // Abaixo de 1024 px o "Configurar" do topo vira item do "Mais" (Rodrigo, 28/10).
   podeConfigurar: { type: Boolean, default: false },
+  // O destaque do Guia que mora dentro do Configurar, quando a pessoa o vê.
+  guiaAbreConfigurar: { type: String, default: undefined },
 });
 const emit = defineEmits(['quem', 'aba', 'filtros', 'mais']);
 const busca = defineModel('busca', { type: String, default: '' });
@@ -70,6 +72,7 @@ const itensMais = computed(() => [
           rotulo: t('CRM_KANBAN.ACTIONS.CONFIGURE'),
           icone: 'i-lucide-settings-2',
           classe: 'lg:hidden',
+          guiaAbre: props.guiaAbreConfigurar,
         },
       ]
     : []),
@@ -109,6 +112,7 @@ const mostraTotal = aba => aba === 'aberto' && props.aba === 'aberto';
       <button
         type="button"
         data-lista-acao-filtros
+        data-guia="crm-filters"
         class="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-solid border-n-weak bg-n-solid-1 px-3 text-base font-medium text-n-slate-12 hover:bg-n-alpha-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-brand md:order-3 md:px-4"
         @click="emit('filtros')"
       >
@@ -145,6 +149,7 @@ const mostraTotal = aba => aba === 'aberto' && props.aba === 'aberto';
           :aria-label="t(`${L}.MAIS`)"
           :itens="itensMais"
           icone-do-botao="i-lucide-ellipsis"
+          :guia-abre="guiaAbreConfigurar"
           classe-do-botao="min-h-12 px-4"
           @escolher="emit('mais', $event)"
         />

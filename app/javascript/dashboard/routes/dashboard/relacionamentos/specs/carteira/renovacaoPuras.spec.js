@@ -654,6 +654,7 @@ describe('os grupos da renovação', () => {
   it('"Em renovação" entra na barra depois dos grupos de vencimento', () => {
     expect(GRUPOS_DE_SEGUROS.map(grupo => grupo.id)).toEqual([
       'todos',
+      'pdf_para_conferir',
       'vence_7_dias',
       'vence_30_dias',
       'vence_90_dias',

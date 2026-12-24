@@ -2199,6 +2199,15 @@
           "TRAVADA": "Você não precisa mexer aqui. Para {nome} saber algo da sua corretora, mande em O que sabe.",
           "ABRIR": "Ver a cotação"
         },
+        "STORIES": {
+          "TITULO": "Stories do Instagram",
+          "RESPOSTA": "Quem responde ao seu story:",
+          "RESPOSTA_TEXTO": "{nome} vê o story e responde.",
+          "MARCACAO": "Quem marca você num story:",
+          "MARCACAO_TEXTO": "{nome} agradece elogios, uma vez por dia. Reclamação vai para a sua equipe.",
+          "PROXIMA": "Pessoa próxima:",
+          "PROXIMA_TEXTO": "se for conversa pessoal, {nome} não responde e avisa a sua equipe."
+        },
         "LIGACOES": {
           "TITULO": "Ligações",
           "ALTERAR_ARIA": "Alterar as ligações",
@@ -2798,6 +2807,54 @@
           "PARAR_ERRO": "Não deu para parar agora.",
           "PARAR_ERRO_GARANTIA": "{nome} continua ajudando.",
           "PARAR_FEITO": "{nome} parou de ajudar. Dá para voltar quando quiser."
+        }
+      },
+      "SEGURO_DO_CLIENTE": {
+        "TITULO": "Responder sobre o seguro do cliente",
+        "DESLIGADO": "Desligado.",
+        "O_QUE_FAZ": "{nome} confirma quem é o cliente e responde com base no seguro dele.",
+        "LIGADA": "Ligado no {canal}.",
+        "PARADA": "Ainda não está funcionando.",
+        "PARADA_SO_VER": "Ainda não está funcionando. Quem administra a conta resolve.",
+        "TESTAR": "Testar",
+        "VOLTAR": "Voltar para {nome}",
+        "PERGUNTA": "Meu seguro cobre vidro?",
+        "EXEMPLO": "Teste com um seguro de exemplo.",
+        "NAO_SALVOU": "Não deu para salvar. Tente de novo.",
+        "SEM_SEGURO_NO_CANAL": "No {canal}, {nome} não responde sobre o seguro do cliente.",
+        "PASSO": {
+          "SEGUROS": "Falta trazer os seguros dos seus clientes.",
+          "SEGUROS_ACAO": "Trazer os seguros",
+          "CANAL": "Falta colocar {nome} no WhatsApp oficial.",
+          "CANAL_ACAO": "Colocar no {canal}",
+          "CANAL_ESCOLHER": "Escolher o canal",
+          "CONECTAR": "Falta conectar o WhatsApp oficial da corretora.",
+          "CONECTAR_CELULAR": "O WhatsApp que você usa hoje é o do celular. Falta conectar o oficial.",
+          "CONECTAR_ACAO": "Conectar o WhatsApp oficial"
+        },
+        "DEPOIS": {
+          "SEGUROS": "Depois de começar, falta trazer os seguros dos seus clientes.",
+          "CONECTAR": "Depois de começar, falta conectar o WhatsApp oficial da corretora.",
+          "CONECTAR_CELULAR": "Depois de começar, falta conectar o WhatsApp oficial. O que você usa hoje é o do celular."
+        },
+        "PRONTO": {
+          "TITULO": "Para {nome} responder sobre o seguro do cliente",
+          "SEGUROS": "Traga os seguros dos seus clientes.",
+          "CONECTAR": "Conecte o WhatsApp oficial. É só por ele que {nome} responde sobre seguro.",
+          "CONECTAR_CELULAR": "O que você usa hoje é o do celular. Conecte o WhatsApp oficial: é só por ele que {nome} responde sobre seguro."
+        },
+        "COLOCAR": {
+          "TITULO": "Colocar {nome} no {canal}?",
+          "TITULO_TROCA": "Colocar {nome} no lugar de {outro}?",
+          "TEXTO": "{nome} passa a atender lá.",
+          "TEXTO_SAI": "{nome} passa a atender lá e sai do {atual}, que volta para a sua equipe.",
+          "TEXTO_TROCA": "{outro} para de atender no {canal}, e as conversas abertas lá voltam para a sua equipe.",
+          "TEXTO_TROCA_SAI": "{outro} para de atender no {canal}, e as conversas abertas lá voltam para a sua equipe. {nome} sai do {atual}.",
+          "OUTRO_SEM_CANAL": "{outro} não tem outro canal e fica sem atender até você escolher um.",
+          "CONFIRMAR": "Colocar no WhatsApp",
+          "CONFIRMAR_TROCA": "Trocar para {nome}",
+          "COLOCANDO": "Colocando…",
+          "ERRO": "Não deu para colocar {nome} no {canal}."
         }
       }
     },

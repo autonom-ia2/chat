@@ -22,7 +22,7 @@ passos:
       Sem aviso no navegador você só descobre a mensagem do cliente quando abre
       a plataforma.
     rota: profile_settings_index
-    alvo_destaque: sidebar-profile-menu
+    alvo_destaque: profile-notifications
     verificacao: perfil_configurado
     fluxos_guia:
       - Configurar perfil e notificacoes
@@ -44,7 +44,7 @@ passos:
     rota: settings_applications_integration
     rota_params:
       integration_id: crm_kanban_ai
-    alvo_destaque: integration-crm-kanban-ai
+    alvo_destaque: integration-ai-key
     verificacao: chave_ia_conectada
     fluxos_guia:
       - Configurar a chave de IA da plataforma
@@ -64,7 +64,7 @@ passos:
       É por aqui que a conversa do cliente chega. Um canal já basta para
       começar: WhatsApp oficial, WhatsApp por QR Code ou e-mail.
     rota: settings_inbox_list
-    alvo_destaque: sidebar-inboxes
+    alvo_destaque: channels-add
     verificacao: canal_recebendo
     fluxos_guia:
       - Conectar WhatsApp Oficial (Cloud API da Meta)
@@ -86,7 +86,7 @@ passos:
       É o primeiro sinal de que tudo funciona: a mensagem chegou e a resposta
       saiu pelo painel.
     rota: home
-    alvo_destaque: sidebar-conversations
+    alvo_destaque: conversations-list
     verificacao: primeira_resposta_enviada
     fluxos_guia:
       - Responder uma conversa
@@ -128,7 +128,7 @@ passos:
       Cada pessoa com o próprio acesso deixa claro quem falou com o cliente e
       permite distribuir as conversas.
     rota: agent_list
-    alvo_destaque: sidebar-agents
+    alvo_destaque: settings-add-agent
     verificacao: equipe_convidada
     fluxos_guia:
       - Convidar agente
@@ -148,7 +148,7 @@ passos:
       O agente responde o cliente na hora e passa para uma pessoa quando o
       assunto exige. Exige uma base de conhecimento preparada.
     rota: autonomia_agents_index
-    alvo_destaque: sidebar-autonomia-agents
+    alvo_destaque: agents-create
     verificacao: agente_ia_publicado
     fluxos_guia:
       - Criar agente Autonom.ia
@@ -171,7 +171,7 @@ passos:
       É onde mais se erra: disparo fora da janela de 24 horas ou em massa
       derruba o número. Vem por último de propósito.
     rota: campaigns_whatsapp_index
-    alvo_destaque: sidebar-campaigns
+    alvo_destaque: campaigns-new-whatsapp-official
     verificacao: campanha_criada
     fluxos_guia:
       - Criar campanha de WhatsApp
@@ -194,7 +194,7 @@ passos:
       Etiquetas, respostas prontas e atributos deixam a operação do seu jeito e
       alimentam relatórios úteis.
     rota: labels_list
-    alvo_destaque: sidebar-settings
+    alvo_destaque: settings-add-label
     verificacao: configuracoes_iniciadas
     fluxos_guia:
       - Criar etiqueta

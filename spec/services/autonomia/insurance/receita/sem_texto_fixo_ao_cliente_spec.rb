@@ -30,6 +30,8 @@ module TextoAoCliente
                               'painel a mostra, não sai para o canal (#3748)' },
     'app/jobs/autonomia/agents/operate/chunked_delivery_job.rb::Autonomia::Agents::Operate::ChunkedDeliveryJob#build_message!' =>
       { tipo: :fala_do_modelo, motivo: 'cada pedaço da resposta do modelo, fatiada para o WhatsApp' },
+    'app/jobs/autonomia/agents/operate/cobertura_lida_job.rb::Autonomia::Agents::Operate::CoberturaLidaJob#postar_a_nota' =>
+      { tipo: :nota_privada, motivo: 'a pergunta de cobertura que o agente ficou de responder e não pode mais, para a equipe (#4066)' },
     'app/services/autonomia/agents/contratados/aviso_da_pausa.rb::Autonomia::Agents::Contratados::AvisoDaPausa#criar' =>
       { tipo: :nota_privada, motivo: 'o agente contratado pausado (dias grátis acabaram, sem a liberação), para a equipe (#3270)' },
     'app/services/autonomia/agents/interacao.rb::Autonomia::Agents::Interacao#sai_o_formato?' =>
@@ -46,8 +48,9 @@ module TextoAoCliente
                               'turno ou na ligação (#3759): conteúdo vazio com o formato, ou só a versão em texto do ' \
                               'cartão (nome, endereço, link do mapa; nome e telefone), feita do dado da página, sem frase nossa' },
     'app/services/autonomia/agents/operate/com_pessoa_proxima.rb::' \
-    'Autonomia::Agents::Operate::ComPessoaProxima#nota_da_pessoa_proxima' =>
-      { tipo: :nota_privada, motivo: 'a conversa pessoal de quem é próximo do dono, que a IA não respondeu, para a equipe (#4009)' },
+    'Autonomia::Agents::Operate::ComPessoaProxima#nota_para_a_equipe' =>
+      { tipo: :nota_privada, motivo: 'a conversa pessoal de quem é próximo do dono, que a IA não respondeu (#4009), e o story em ' \
+                                     'que a pessoa marcou a empresa (#4011), para a equipe' },
     'app/services/autonomia/agents/operate/interacao_depois_do_audio.rb::Autonomia::Agents::Operate::InteracaoDepoisDoAudio#construir!' =>
       { tipo: :fala_do_modelo, motivo: 'a interação da resposta em voz (as opções, o link ou o pedido de localização que o ' \
                                        'modelo escreveu), postada depois que o áudio saiu (#1479)' },

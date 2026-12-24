@@ -282,6 +282,29 @@ RSpec.describe Crm::Subjects::Identifier do
       expect(finder.find(conversation).title).to eq('Chat2You')
     end
 
+    # #4063: a trava já soltou, e os outros dados da sugestão ainda não foram gravados.
+    it 'a pessoa marca o contato nesse instante: a sugestão fica com a hora da marca, e o desfazer a devolve', :aggregate_failures do
+      marcar = lambda do |**pedido|
+        Crm::Relacao::Marcar.new(contact: Contact.find(contact.id), user: admin, account_user: admin.account_users.first, **pedido).perform
+      end
+      allow(Crm::Subjects::Applier).to receive(:new).and_wrap_original do |novo, **dados|
+        novo.call(**dados).tap do |applier|
+          allow(applier).to receive(:aplicar).and_wrap_original do |aplicar, *args, **opcoes|
+            aplicar.call(*args, **opcoes).tap { marcar.call(relacao: 'parceiro') }
+          end
+        end
+      end
+      create_card(title: 'Agentes de IA', focused_at: 1.hour.ago)
+      stub_jev("novo_#{comercial.id}")
+      stub_review(resposta: "novo_#{comercial.id}", titulo: 'Plano anual')
+
+      decision = identify(incoming('Queria também o plano anual')).reload
+      expect(decision).to have_attributes(state: 'expired', title: 'Plano anual', updated_at: contact.reload.relacao_marcada_em)
+
+      marcar.call(relacao: 'interessado', desfazer: true)
+      expect(decision.reload.state).to eq('suggested')
+    end
+
     it 'sugestão de uma mensagem já ultrapassada por outra mais nova não fica valendo' do
       create_card(title: 'Agentes de IA', focused_at: 1.hour.ago, metadata: { 'subject' => { 'source' => 'ai' } })
       message = incoming('E o Chat2You?')

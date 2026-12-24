@@ -52,4 +52,17 @@ describe('AgentScheduleForm', () => {
 
     expect(wrapper.emitted('submit')).toEqual([['outside_business_hours']]);
   });
+
+  it('keeps the chosen window when another field of the agent changes (#4084)', async () => {
+    const wrapper = mountForm({ id: 3, config: {} });
+    const active = () =>
+      wrapper.find('button[data-active="true"]').attributes('data-id');
+    await wrapper.find('button[data-id="business_hours"]').trigger('click');
+    await wrapper.setProps({ agent: { id: 3, greeting: 'Oi', config: {} } });
+    expect(active()).toBe('business_hours');
+    await wrapper.setProps({
+      agent: { id: 4, config: { response_window: 'outside_business_hours' } },
+    });
+    expect(active()).toBe('outside_business_hours');
+  });
 });

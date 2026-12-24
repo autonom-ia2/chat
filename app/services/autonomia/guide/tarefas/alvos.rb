@@ -53,7 +53,8 @@ class Autonomia::Guide::Tarefas::Alvos
   end
 
   def pagina_de(pagina)
-    ::Autonomia::Guide::Resumo.lista_e_total(@consulta.json(@receita.recurso, @receita.parametros, 'page' => pagina))
+    dados = @consulta.json(@receita.recurso, @receita.parametros, 'page' => pagina)
+    ::Autonomia::Guide::Resumo.lista_e_total(dados, filtros: @receita.parametros)
   rescue ::Autonomia::Guide::Consulta::Recusada => e
     raise Recusada, e.message
   end

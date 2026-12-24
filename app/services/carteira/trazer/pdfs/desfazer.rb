@@ -33,6 +33,7 @@ class Carteira::Trazer::Pdfs::Desfazer
   def call
     return unless @leitura.estado == 'desfazendo'
 
+    Carteira::SoPeloEmail.desfazer(@leitura)
     seguros = Carteira::Trazer::Pdfs::SegurosDoLote.new(@leitura)
     voltar(seguros)
     tirar(seguros)
@@ -67,10 +68,10 @@ class Carteira::Trazer::Pdfs::Desfazer
     volta = seguros.volta(apolice)
     return unless volta
 
-    # #4030: o dono que o lote pode ter posto sai junto. Nulo é "não se sabe", e não há como saber qual era o de antes.
-    apolice.update!(volta[:colunas].merge(dono_documento: nil))
+    apolice.update!(volta[:colunas])
     arquivo = soltar_o_pdf(apolice) if volta[:tirar_pdf]
     seguros.passos_do_lote_em(apolice).delete_all
+    seguros.soltar(apolice)
     arquivo
   end
 

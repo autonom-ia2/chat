@@ -96,9 +96,10 @@ class Carteira::Conector::BaixarPdf
     apolice.with_lock(requires_new: true) do
       next false if apolice.pdf.attached?
 
+      volta = Carteira::Pdf::Desfazer.com_o_dono_de_agora(Carteira::Pdf::Desfazer.marca(apolice), apolice)
       apolice.pdf = { io: arquivo, filename: "apolice-#{apolice.id}.pdf", content_type: Carteira::Pdf::TIPO, identify: false }
       apolice.save!
-      apolice.eventos.create!(tipo: Carteira::Pdf::ANEXADO, quando: Time.current, user: nil, valores: { leitura: @leitura.id })
+      apolice.eventos.create!(tipo: Carteira::Pdf::ANEXADO, quando: Time.current, user: nil, valores: { leitura: @leitura.id, **volta })
       true
     end
   end

@@ -3,6 +3,7 @@ import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import Avatar from 'dashboard/components-next/avatar/Avatar.vue';
 import Button from 'dashboard/components-next/button/Button.vue';
+import SeloDeEstado from '../comum/SeloDeEstado.vue';
 import SegundaLinha from '../lista/SegundaLinha.vue';
 import { useTextosDoSeguro } from '../../carteira/useTextosDoSeguro';
 import { diasParaTerminar, seloDoSeguro } from '../../fonte/selosDoSeguro';
@@ -19,10 +20,13 @@ import SeloDoSeguro from './SeloDoSeguro.vue';
 // a pessoa (`seguro.pessoa`), mesmo quando o segurado é a empresa dela.
 // #3057 (revisão) — quem vence logo diz o prazo no selo ("Vence em 3 dias") e
 // a linha de baixo diz só a data.
+// #4066 — o PDF diferente do cadastro ganha o selo "PDF para conferir", menos
+// dentro do grupo dele (`dizPdfParaConferir` falso), onde só repetiria.
 const props = defineProps({
   seguro: { type: Object, required: true },
   // No grupo "Sem telefone", é isso que a linha diz no lugar do vencimento.
   dizSemTelefone: { type: Boolean, default: false },
+  dizPdfParaConferir: { type: Boolean, default: true },
   podeConversar: { type: Boolean, default: false },
   agora: { type: Number, default: () => Date.now() },
 });
@@ -78,6 +82,13 @@ const partes = computed(() => [
           {{ nome }}
         </button>
         <SeloDoSeguro :seguro="seguro" :agora="agora" com-prazo />
+        <SeloDeEstado
+          v-if="dizPdfParaConferir && seguro.pdfParaConferir"
+          tom="conferir"
+          data-carteira="selo-pdf-para-conferir"
+        >
+          {{ t('RELACIONAMENTOS_CARTEIRA.SELOS.PDF_PARA_CONFERIR') }}
+        </SeloDeEstado>
       </div>
       <SegundaLinha :partes="partes" />
     </div>

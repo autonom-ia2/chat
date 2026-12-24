@@ -265,6 +265,8 @@ Rails.application.routes.draw do
           post 'seus_posts/posts/:post_id/cuidado/comentarios/:comment_id/privado', to: 'seus_posts_cuidado#mandar_privado'
           post 'seus_posts/posts/:post_id/cuidado/mandar_de_novo', to: 'seus_posts_cuidado#mandar_de_novo'
           post 'seus_posts/posts/:post_id/cuidado/mandar_a_quem_pediu', to: 'seus_posts_cuidado#mandar_a_quem_pediu'
+          put 'seus_posts/posts/:post_id/cuidado/venda', to: 'seus_posts_cuidado#vender'
+          delete 'seus_posts/posts/:post_id/cuidado/venda', to: 'seus_posts_cuidado#parar_de_vender'
           post 'seus_posts/posts/:post_id/cuidado/agente', to: 'seus_posts_cuidado#criar_agente'
           post 'seus_posts/posts/:post_id/cuidado/agente/ensaio', to: 'seus_posts_cuidado#ensaiar_agente'
           get 'seus_posts/posts/:post_id/resumo', to: 'seus_posts_cuidado#resumo'
@@ -561,6 +563,8 @@ Rails.application.routes.draw do
               post 'ads/:ad_id/cuidado/comentarios/:comment_id/privado', to: 'meta_ads_cuidado#mandar_privado'
               post 'ads/:ad_id/cuidado/mandar_de_novo', to: 'meta_ads_cuidado#mandar_de_novo'
               post 'ads/:ad_id/cuidado/mandar_a_quem_pediu', to: 'meta_ads_cuidado#mandar_a_quem_pediu'
+              put 'ads/:ad_id/cuidado/venda', to: 'meta_ads_cuidado#vender'
+              delete 'ads/:ad_id/cuidado/venda', to: 'meta_ads_cuidado#parar_de_vender'
               post 'ads/:ad_id/cuidado/agente', to: 'meta_ads_cuidado#criar_agente'
               post 'ads/:ad_id/cuidado/agente/ensaio', to: 'meta_ads_cuidado#ensaiar_agente'
               post 'ads/:ad_id/cuidado/foto', to: 'meta_ads_cuidado#foto'
@@ -822,6 +826,7 @@ Rails.application.routes.draw do
             get 'guide/chat/:id', to: 'guide#resposta'
             post 'guide/acoes/preparar', to: 'guide#preparar_acao'
             post 'guide/acoes/executar', to: 'guide#executar_acao'
+            post 'guide/acoes/repetir', to: 'guide#repetir_acao'
             # #855 — o que o Guia fez nos últimos 5 dias, e o desfazer.
             get 'guide/execucoes', to: 'guide#execucoes'
             # #857 — arquivo anexado na conversa com o Guia.
@@ -1421,6 +1426,9 @@ Rails.application.routes.draw do
                 # campos escolhidos é o POST :pdf, com `leituraId` e `usar`.
                 post 'pdf/leitura', to: 'seguros/pdf_leituras#create'
                 get 'pdf/leitura/:leitura_id', to: 'seguros/pdf_leituras#show'
+                # #4066 — o PDF diferente do cadastro: usar o do PDF, manter, dizer que é deste seguro ou guardar a apólice nova.
+                post 'pdf/conferencia', to: 'seguros/pdf_conferencias#create'
+                delete 'pdf/conferencia', to: 'seguros/pdf_conferencias#destroy'
                 # #2899 (E6.6) — seu seguro em palavras simples: o texto e por onde ele sai, escrever, guardar e mandar.
                 get :palavras, to: 'seguros/palavras#show'
                 put :palavras, to: 'seguros/palavras#update'

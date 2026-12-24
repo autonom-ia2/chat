@@ -87,6 +87,7 @@ onUnmounted(() => {
 <template>
   <CampaignLayout
     :header-title="t('CAMPAIGN.EMAIL_SENDER.HEADER_TITLE')"
+    guia="campaigns-add-sender"
     :button-label="t('CAMPAIGN.EMAIL_SENDER.NEW_DOMAIN')"
     @click="toggleDialog()"
     @close="toggleDialog(false)"

@@ -57,6 +57,9 @@ class Autonomia::ExclusaoDaConta # rubocop:disable Metrics/ClassLength
     ['Crm::MetaAdsCommentAction', :por_conta],
     ['Crm::MetaAdsCommentPerson', :por_conta],
     ['Crm::MetaAdsCommentPath', :por_conta],
+    # Vender na conversa (#4010): o WhatsApp que a pessoa deixou, e o de quem da equipe quer ser avisado.
+    ['Crm::MetaAdsCommentSale', :por_conta],
+    ['Crm::MetaAdsSaleAlert', :por_conta],
     ['Crm::MetaAdsCommentDraft', :por_conta],
     ['Crm::MetaAdsPostReading', :por_conta],
     ['Crm::MemoriaChave', :por_conta],
@@ -188,6 +191,7 @@ class Autonomia::ExclusaoDaConta # rubocop:disable Metrics/ClassLength
     ['Autonomia::Guide::Execucao', :por_conta],
     ['Autonomia::Guide::Revisao', :por_conta],
     ['Autonomia::Guide::Tarefa', :por_conta],
+    ['Autonomia::Guide::SessaoDeVoz', :por_conta],
     ['Autonomia::Guide::Conversa', :por_conta],
     ['Autonomia::Guide::Vigia', :por_conta],
     # Campanhas do WhatsApp e de anúncio.
