@@ -144,6 +144,16 @@ RSpec.describe Autonomia::Agents::Operate::CoberturaLidaJob, :aggregate_failures
       expect(conversa.reload.bot_handoff_waiting?).to be(true)
     end
 
+    # #4148
+    it 'o PDF que a leitura não garantiu deixa para a equipe o motivo, com o botão que resolve' do
+      apolice.update!(coberturas: { 'linhas' => [{ 'nome' => 'Vidros', 'contratada' => true }], 'pagamento' => {} })
+      rodar(assunto: 'pdf')
+
+      expect(Carteira::ComAEquipe.registros(conversa).sole).to have_attributes(message_id: pergunta.id, metadata: include(
+        'motivo' => 'PDF_NAO_CONFIRMADO', 'apolice' => apolice.id, 'assuntos' => ['pdf']
+      ))
+    end
+
     it 'com um atendente na conversa, a nota diz o que o cliente espera' do
       com_pagamento!({ 'quantidade' => 10 })
       conversa.update!(assignee: create(:user, account: account, role: :agent))

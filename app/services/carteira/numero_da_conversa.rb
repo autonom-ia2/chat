@@ -42,6 +42,11 @@ class Carteira::NumeroDaConversa
       endereco(conversation.contact) if pelo_qr_code?(conversation)
     end
 
+    # A conversa passou a ser de outro WhatsApp depois de `quando`. No oficial, o vínculo não muda de número. Vale com a conversa relida.
+    def trocou_depois_de?(conversation, quando)
+      !oficial?(conversation) && trocou_em(conversation.contact).to_f > quando.to_f
+    end
+
     def do_vinculo(contact_inbox) = new(telefone: contact_inbox.source_id)
 
     # No mesmo save da troca: a corretora mudou o telefone (Waha::TelefoneNovo tira o endereço) ou o conector gravou outro. O mesmo

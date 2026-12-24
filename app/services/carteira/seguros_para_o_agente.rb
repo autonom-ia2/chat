@@ -83,6 +83,13 @@ class Carteira::SegurosParaOAgente
   # Depois do `call`. -> o seguro cujo PDF pode sair agora, ou o que o agente diz a quem o pediu.
   def pdf = @pdf ||= que_pode_sair
 
+  # Depois do `call`. -> o seguro de que ele perguntou, ou nil: não deu para saber qual é, ou ele já não responde disto.
+  def de_qual(assunto)
+    return do_pdf if assunto == PDF
+
+    @detalhado if @detalhado && fase(@detalhado) < VENCEU
+  end
+
   private
 
   def um_a_um(pagamento)

@@ -10,7 +10,11 @@ import {
   csvDoHistorico,
   nomeDoArquivoDoHistorico,
 } from '../../carteira/exportarHistoria';
-import { DETALHES, fraseDoPasso } from '../../carteira/passoDoHistorico';
+import {
+  DETALHES,
+  PASSOS_DA_CONVERSA,
+  fraseDoPasso,
+} from '../../carteira/passoDoHistorico';
 import { ESTADOS_DA_HISTORIA } from '../../carteira/useSeguroAberto';
 import { useTextosDoSeguro } from '../../carteira/useTextosDoSeguro';
 
@@ -68,6 +72,9 @@ const DETALHE_ESCRITO = {
   [DETALHES.TEXTO]: texto => texto,
 };
 const oQueAconteceu = item => {
+  if (PASSOS_DA_CONVERSA.includes(item.tipo)) {
+    return t(`SEGURO_COM_A_EQUIPE.HISTORIA.${item.tipo.toUpperCase()}`);
+  }
   const { chave, detalhe, valor } = fraseDoPasso(item);
   return detalhe
     ? th(chave, { [detalhe]: DETALHE_ESCRITO[detalhe](valor) })

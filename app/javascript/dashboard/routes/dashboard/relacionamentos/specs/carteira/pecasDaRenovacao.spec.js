@@ -806,6 +806,17 @@ describe('o histórico com a renovação e o "Exportar"', () => {
     expect(comecou).toContain('A renovação começou.');
   });
 
+  it('diz o que a equipe confirmou na conversa (#4148)', () => {
+    const [cliente, pdf] = frases(
+      abrir({
+        itens: [passo('cliente_confirmado'), passo('pdf_confirmado')],
+      })
+    );
+
+    expect(cliente).toContain('A equipe confirmou de quem é o seguro.');
+    expect(pdf).toContain('A equipe confirmou que o PDF é só deste seguro.');
+  });
+
   it('escreve o motivo escrito e o número da apólice anterior', () => {
     const w = abrir({
       itens: [
