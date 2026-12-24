@@ -223,6 +223,11 @@ const periodSeriesLabel = computed(() => {
   // eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys
   return t(PERIOD_SERIES_LABEL_KEYS[selectedPeriod.value.key]);
 });
+const emptyLabel = section =>
+  comValores.value
+    ? // eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys
+      t(`CRM_AI_USAGE.EMPTY.${section}`)
+    : t('CRM_AI_USAGE.SEM_VALORES.VAZIO');
 const resourceSectionLabel = computed(() =>
   comValores.value
     ? t('CRM_AI_USAGE.SECTIONS.SPEND_BY_RESOURCE')
@@ -496,7 +501,7 @@ onMounted(fetchUsage);
         </div>
         <p class="m-0 text-sm text-n-slate-11">
           {{
-            comValores
+            comValores || !payload
               ? t('CRM_AI_USAGE.HEADER.DESCRIPTION')
               : t('CRM_AI_USAGE.SEM_VALORES.DESCRICAO')
           }}
@@ -561,17 +566,10 @@ onMounted(fetchUsage);
       >
         {{ t('CRM_AI_USAGE.RATE_UNAVAILABLE') }}
       </p>
-      <p
-        v-if="!comValores"
-        data-sem-valores
-        class="flex items-start gap-2 p-4 m-0 text-sm border rounded-xl sm:p-6 border-n-weak bg-n-solid-1 text-n-slate-11"
-      >
-        <span class="i-lucide-lock size-4 mt-0.5 shrink-0" aria-hidden="true" />
-        {{ t('CRM_AI_USAGE.SEM_VALORES.AVISO') }}
-      </p>
 
       <div
-        class="grid grid-cols-1 gap-4 sm:gap-6 sm:grid-cols-2 xl:grid-cols-4"
+        class="grid grid-cols-1 gap-4 sm:gap-6"
+        :class="{ 'sm:grid-cols-2 xl:grid-cols-4': comValores }"
       >
         <div
           v-for="card in topCards"
@@ -602,7 +600,7 @@ onMounted(fetchUsage);
             v-if="!hasResourceSpend && (comValores || !onUsCount)"
             class="m-0 text-sm text-n-slate-11"
           >
-            {{ t('CRM_AI_USAGE.EMPTY.RESOURCE') }}
+            {{ emptyLabel('RESOURCE') }}
           </p>
           <div
             v-if="hasResourceSpend"
@@ -663,12 +661,13 @@ onMounted(fetchUsage);
             {{ periodSeriesLabel }}
           </h2>
           <p v-if="!hasTimeSeries" class="m-0 text-sm text-n-slate-11">
-            {{ t('CRM_AI_USAGE.EMPTY.SERIES') }}
+            {{ emptyLabel('SERIES') }}
           </p>
           <div v-else class="h-64">
             <BarChart
               :data="weeklySpendChart"
               :height="232"
+              :timeseries="selectedPeriodKey !== 'WEEK'"
               :aria-label="periodSeriesLabel"
             />
           </div>

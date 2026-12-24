@@ -236,8 +236,8 @@
     "LOADING": "Carregando uso de IA…",
     "ERROR": "Não foi possível carregar o uso de IA. Tente novamente.",
     "SEM_VALORES": {
-      "DESCRICAO": "Acompanhe quanto a IA é usada por recurso, período e usos recentes.",
-      "AVISO": "Aqui você vê o quanto a IA foi usada. Os valores em reais ficam com quem cuida do financeiro.",
+      "DESCRICAO": "Veja quanto a IA foi usada. Os valores em reais ficam com quem cuida do financeiro.",
+      "VAZIO": "Nenhum uso de IA neste período.",
       "POR_RECURSO": "Uso por recurso",
       "USOS": "{n} uso | {n} usos",
       "SERIE": {
