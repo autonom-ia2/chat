@@ -42,6 +42,15 @@ describe('autonomiaGuide store — anexos e voz', () => {
     expect(store.arquivosProntos()).toEqual(['assinado-apolice.pdf']);
   });
 
+  it('o que espera no campo só vai com a mensagem que o levar', () => {
+    anexoPronto('logo.png');
+    store.addUserMessage('Crie o contato da Rita', { semAnexos: true });
+    expect(store.arquivosProntos()).toEqual([]);
+
+    store.addUserMessage('Usa este logo');
+    expect(store.arquivosProntos()).toEqual(['assinado-logo.png']);
+  });
+
   it('só anexos: o balão fica sem texto, o histórico leva a frase padrão', () => {
     anexoPronto('a.pdf');
 

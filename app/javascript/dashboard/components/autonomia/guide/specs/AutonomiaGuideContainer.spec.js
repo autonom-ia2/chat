@@ -1628,6 +1628,8 @@ describe('AutonomiaGuideContainer — voz e anexos', () => {
       AutonomiaGuideAPI.chat.mockRejectedValueOnce(new Error('rede'));
       await perguntar(wrapper, 'crie o contato da Rita');
       await anexar('logo.png');
+      subidas[0].pronto('foto-1');
+      await flushPromises();
       const deNovo = wrapper
         .findAll('button')
         .find(botao => botao.text().includes('AUTONOMIA_GUIDE.RETRY'));
@@ -1639,7 +1641,16 @@ describe('AutonomiaGuideContainer — voz e anexos', () => {
       );
       expect(segunda.message).toBe('crie o contato da Rita');
       expect(segunda.pedidoId).toBe(primeira.pedidoId);
+      expect(segunda.arquivos).toEqual([]);
       expect(composer().props('arquivos')).toHaveLength(1);
+
+      await mandar('usa este logo');
+      expect(AutonomiaGuideAPI.chat).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          message: 'usa este logo',
+          arquivos: ['foto-1'],
+        })
+      );
     });
 
     it('dois toques em enviar: a mensagem sai uma vez', async () => {

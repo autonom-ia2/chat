@@ -102,10 +102,11 @@ export const criarAnexosDaConversa = state => {
     state.arquivos.splice(indice, 1);
   };
 
-  // O que vai com a pergunta: só os arquivos que já subiram.
+  // O que vai com a pergunta: os arquivos das mensagens que já subiram. O que
+  // espera no campo só vai com a mensagem que o levar.
   const arquivosProntos = () =>
     state.arquivos
-      .filter(item => item.estado === 'pronto')
+      .filter(item => item.turno && item.estado === 'pronto')
       .map(item => item.signedId);
 
   const mensagem = id => state.messages.find(m => m.id === id);

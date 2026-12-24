@@ -86,6 +86,12 @@ class Autonomia::Guide::Turno < ApplicationRecord
       Rails.logger.warn("[autonomia][guide][turno] falhar pedido=#{pedido_id} #{e.class}")
     end
 
+    # A pergunta não chegou à fila: ninguém trabalhou nela, e mandá-la outra vez não repete nada
+    # (`PerguntaRepetida`). A falha do `ChatJob` não passa por aqui: ele pode já ter mexido na conta.
+    def nao_entrou_na_fila(pedido_id, error)
+      falhar(pedido_id, ::Autonomia::Guide::Registro.new.diagnostico(erro: error.class.name).merge('nao_entrou_na_fila' => true))
+    end
+
     private
 
     def desfecho(resultado)
@@ -132,6 +138,15 @@ class Autonomia::Guide::Turno < ApplicationRecord
   # O pedido que leu esta mensagem e respondeu por ela (status `junto`).
   def junto_de
     diagnostico.is_a?(Hash) ? diagnostico['junto_de'] : nil
+  end
+
+  def pendente? = status == PENDENTE
+
+  # O trabalho do Guia terminou: com resposta, sem ela ou em falha.
+  def respondido? = [PRONTO, RETIDO, FALHOU].include?(status)
+
+  def nao_entrou_na_fila?
+    status == FALHOU && diagnostico.is_a?(Hash) && diagnostico['nao_entrou_na_fila'] == true
   end
 
   # O Guia fora do ar (`Chat#unavailable`) termina como falha; o registro diz qual foi. A tela reabre a conversa com

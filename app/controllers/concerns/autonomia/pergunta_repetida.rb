@@ -19,7 +19,7 @@ module Autonomia::PerguntaRepetida
   def receber_de_novo(turno)
     aberta = levar_para_a_conversa_aberta(turno)
     if chegou_ao_guia?(turno)
-      repor_a_resposta(turno)
+      repor_o_desfecho(turno)
       return aceitar(turno.pedido_id, aberta, turno.junto_de, repetida: true)
     end
 
@@ -45,22 +45,30 @@ module Autonomia::PerguntaRepetida
     aberta
   end
 
-  # O turno falhou com o pedido ainda pendente: ele foi gravado e não entrou na fila.
+  # Só vai para a fila outra vez a pergunta em que ninguém trabalhou: a que o envio não conseguiu pôr lá, e a que parou
+  # antes de abrir o pedido. O que o Guia começou pode ter mexido na conta: a tela recebe o desfecho.
   def chegou_ao_guia?(turno)
-    return true unless [::Autonomia::Guide::Turno::PENDENTE, ::Autonomia::Guide::Turno::FALHOU].include?(turno.status)
+    return false if turno.nao_entrou_na_fila?
+    return true unless turno.pendente?
 
-    pedido = pedido_guardado(turno)
-    return false if pedido.nil?
-
-    turno.status == ::Autonomia::Guide::Turno::PENDENTE || pedido['status'] != ::Autonomia::Guide::Pedido::PENDENTE
+    pedido_guardado(turno).present? || turno.created_at < ::Autonomia::Guide::Pedido::VALIDADE.ago
   end
 
-  # O pedido vence em 30 minutos; a resposta fica no turno. Quem volta depois disso ainda a recebe.
-  def repor_a_resposta(turno)
-    return if pedido_guardado(turno)
+  # O pedido vence em 30 minutos; o desfecho fica no turno, e quem volta depois disso ainda o recebe. O trabalho que
+  # terminou sem fechar o pedido também sai daqui, em vez de deixar a tela esperando.
+  def repor_o_desfecho(turno)
+    guardado = pedido_guardado(turno)
+    return if guardado && !(turno.respondido? && guardado['status'] == ::Autonomia::Guide::Pedido::PENDENTE)
 
-    ::Autonomia::Guide::Pedido.abrir(account: Current.account, user: Current.user, id: turno.pedido_id)
+    ::Autonomia::Guide::Pedido.abrir(account: Current.account, user: Current.user, id: turno.pedido_id) if guardado.nil?
+    return ::Autonomia::Guide::Pedido.falhar(turno.pedido_id, resposta_guardada(turno)) if trabalho_falhou?(turno)
+
     ::Autonomia::Guide::Pedido.concluir(turno.pedido_id, resposta_guardada(turno))
+  end
+
+  # O pendente que venceu perdeu o processo que cuidava dele. O Guia fora do ar tem frase própria na tela.
+  def trabalho_falhou?(turno)
+    turno.pendente? || (turno.status == ::Autonomia::Guide::Turno::FALHOU && !turno.fora_do_ar?)
   end
 
   # Como a conversa reaberta a mostra: com o acesso que a pessoa tem hoje. A ação já decidida não volta a pedir o sim.

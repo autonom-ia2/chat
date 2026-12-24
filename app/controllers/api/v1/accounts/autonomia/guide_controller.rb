@@ -175,7 +175,7 @@ class Api::V1::Accounts::Autonomia::GuideController < Api::V1::Accounts::BaseCon
                                                                      pergunta: pergunta(historico))
     aceitar(pedido, conversa, junto_de)
   rescue ::Autonomia::Guide::Encaminhamento::Ocupado, Redis::BaseError => e
-    ::Autonomia::Guide::Turno.falhar(pedido, ::Autonomia::Guide::Registro.new.diagnostico(erro: e.class.name))
+    ::Autonomia::Guide::Turno.nao_entrou_na_fila(pedido, e)
     head :service_unavailable
   end
 
