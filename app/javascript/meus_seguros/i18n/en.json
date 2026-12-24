@@ -22,9 +22,13 @@
       "VAI_VALER": "Starts on {data}",
       "VENCEU": "Expired on {data}"
     },
+    "SOCORRO": {
+      "AUTO": "Call roadside assistance",
+      "RESIDENCIAL": "Call home assistance"
+    },
     "ASSISTENCIA": {
-      "LIGAR": "Call roadside assistance",
       "OUTROS": "Other phone numbers",
+      "ESCOLHER": "Tap what you need:",
       "PEDIR": "Ask for the assistance phone number",
       "PEDIR_TEXTO": "Hi! I need the assistance phone number for my policy: {seguro}."
     },

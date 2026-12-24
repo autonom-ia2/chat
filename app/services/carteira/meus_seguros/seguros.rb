@@ -83,22 +83,26 @@ class Carteira::MeusSeguros::Seguros
       assistencia: assistencia(apolice) }
   end
 
-  # Um por número, com o nome de cada cobertura que o usa: a mesma central costuma atender várias. Só um é o principal.
+  # Um por número, com o nome de todas as coberturas que o usam, sem cortar: a que falta pode ser a que a pessoa procura. O que
+  # atende mais coberturas vem primeiro: é a central. Só um é o principal.
   def assistencia(apolice)
-    linhas = Array(Carteira::Coberturas.de(apolice).to_h['linhas']).select { |linha| linha['contratada'] }
-    todos = linhas.flat_map { |linha| telefones(linha) }
-    socorro = todos.find { |item| item[:socorro] }
-    todos.group_by { |item| digitos(item[:telefone]) }.map do |numero, iguais|
-      { nome: iguais.pluck(:nome).uniq.join(', ').truncate(NOME_MAXIMO), telefone: iguais.first[:telefone],
-        principal: socorro.present? && digitos(socorro[:telefone]) == numero }
+    todos = telefones_da(apolice)
+    principal = todos.find { |item| item[:socorro] }&.fetch(:numero)
+    todos.group_by { |item| item[:numero] }.sort_by.with_index { |(_, iguais), ordem| [-iguais.size, ordem] }.map do |numero, iguais|
+      { nome: iguais.pluck(:nome).uniq.join(', '), telefone: iguais.first[:telefone], principal: numero == principal }
     end
+  end
+
+  def telefones_da(apolice)
+    linhas = Array(Carteira::Coberturas.de(apolice).to_h['linhas'])
+    linhas.select { |linha| linha['contratada'] }.flat_map { |linha| telefones(linha) }
   end
 
   # "4004-1234/0800 000 0004" são dois.
   def telefones(linha)
-    linha['telefone'].to_s.split('/').map(&:strip).reject { |telefone| digitos(telefone).empty? }
-                     .map { |telefone| { nome: linha['nome'].to_s, telefone: telefone, socorro: linha[SOCORRO] == true } }
+    linha['telefone'].to_s.split('/').map(&:strip).filter_map do |telefone|
+      numero = telefone.delete(DIGITOS)
+      { nome: linha['nome'].to_s.truncate(NOME_MAXIMO), telefone: telefone, numero: numero, socorro: linha[SOCORRO] == true } if numero.present?
+    end
   end
-
-  def digitos(telefone) = telefone.delete(DIGITOS)
 end

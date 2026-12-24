@@ -69,7 +69,12 @@ RSpec.describe Carteira::MeusSeguros::Seguros, :aggregate_failures do
       lidos = telefones(linha('Vidros', '0800 000 0012'), linha('Carro reserva', '0800 000 0099', contratada: false),
                         linha('Assistência 24 horas', '4004-0001/0800 000 0004'), linha('Chaveiro', '0800-000-0004'))
       expect(lidos.map { |item| item.values_at(:nome, :telefone) })
-        .to eq([['Vidros', '0800 000 0012'], ['Assistência 24 horas', '4004-0001'], ['Assistência 24 horas, Chaveiro', '0800 000 0004']])
+        .to eq([['Assistência 24 horas, Chaveiro', '0800 000 0004'], ['Vidros', '0800 000 0012'], ['Assistência 24 horas', '4004-0001']])
+    end
+
+    it 'não corta a lista de coberturas do mesmo número: a que falta pode ser a que a pessoa procura' do
+      nomes = ['Vidros laterais', 'Para-brisa', 'Faróis', 'Lanternas', 'Retrovisores', 'Carro reserva', 'Chaveiro', 'Guincho']
+      expect(telefones(*nomes.map { |nome| linha(nome, '0800 000 0004') }).sole[:nome]).to eq(nomes.join(', '))
     end
 
     it 'o principal é o que a leitura marcou, e não o que se chama assistência; sem a marca, nenhum é' do

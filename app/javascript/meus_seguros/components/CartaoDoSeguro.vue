@@ -69,6 +69,14 @@ const outros = computed(() => telefones.value.filter(item => !item.principal));
 const recolhe = computed(
   () => principal.value && outros.value.length >= RECOLHE_COM
 );
+const escolher = computed(() => !principal.value && telefones.value.length > 1);
+// O botão forte diz para que serve naquele seguro. Nos outros tipos, vale o nome que está na apólice.
+const COM_SOCORRO = ['auto', 'residencial'];
+const socorro = computed(() =>
+  COM_SOCORRO.includes(tipo.value)
+    ? tm(`SOCORRO.${tipo.value.toUpperCase()}`)
+    : principal.value?.nome
+);
 const ligar = telefone => `tel:${soDigitos(telefone)}`;
 </script>
 
@@ -115,7 +123,7 @@ const ligar = telefone => `tel:${soDigitos(telefone)}`;
             data-assistencia
             forte
             icone="i-lucide-phone"
-            :titulo="tm('ASSISTENCIA.LIGAR')"
+            :titulo="socorro"
             :detalhe="principal.telefone"
             :href="ligar(principal.telefone)"
           />
@@ -127,6 +135,13 @@ const ligar = telefone => `tel:${soDigitos(telefone)}`;
             :titulo="tm('ASSISTENCIA.PEDIR')"
             :href="pedir('ASSISTENCIA.PEDIR_TEXTO')"
           />
+          <p
+            v-if="escolher"
+            data-escolher
+            class="m-0 text-base font-medium text-bk-strong"
+          >
+            {{ tm('ASSISTENCIA.ESCOLHER') }}
+          </p>
           <button
             v-if="recolhe"
             type="button"

@@ -202,7 +202,19 @@ describe('os seguros', () => {
       'Vidros0800 000 0011',
       'Guincho0800 000 0012',
     ]);
-    expect(w.text()).not.toContain('Ligar para a assistência');
+    expect(w.get('[data-escolher]').text()).toBe('Toque no que você precisa:');
+    expect(w.text()).not.toContain('Socorro para');
+  });
+
+  it('o botão forte diz para que serve; fora do carro e da casa, usa o nome que está na apólice', async () => {
+    const w = await comSeguros([
+      CARRO,
+      casa({}),
+      casa({ id: 3, tipo: 'empresarial' }),
+    ]);
+    expect(
+      w.findAll('[data-assistencia] .font-semibold').map(item => item.text())
+    ).toEqual(['Socorro para o veículo', 'Assistência da casa', 'Guincho']);
   });
 
   it('o que ainda não começou só mostra a apólice', async () => {
@@ -224,6 +236,7 @@ describe('os seguros', () => {
       casa({ id: 3, assistencia: [...CARRO.assistencia, ...telefones] }),
     ]);
     const [dois, tres] = w.findAll('[data-seguro]');
+    expect(w.find('[data-escolher]').exists()).toBe(false);
     expect(dois.text()).toContain('Vidros');
     expect(tres.text()).not.toContain('Vidros');
     await tres.get('[data-outros-telefones]').trigger('click');

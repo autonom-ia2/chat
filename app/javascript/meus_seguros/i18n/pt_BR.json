@@ -22,9 +22,13 @@
       "VAI_VALER": "Começa em {data}",
       "VENCEU": "Venceu em {data}"
     },
+    "SOCORRO": {
+      "AUTO": "Socorro para o veículo",
+      "RESIDENCIAL": "Assistência da casa"
+    },
     "ASSISTENCIA": {
-      "LIGAR": "Ligar para a assistência",
       "OUTROS": "Outros telefones",
+      "ESCOLHER": "Toque no que você precisa:",
       "PEDIR": "Pedir o telefone da assistência",
       "PEDIR_TEXTO": "Olá! Preciso do telefone da assistência do meu seguro: {seguro}."
     },
