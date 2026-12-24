@@ -94,6 +94,76 @@ RSpec.describe 'Guia da Plataforma — campanha confirmada depois da hora marcad
     expect(turno.reload.acao['descricao'].keys).not_to include('conserto', 'volta')
   end
 
+  # #4083 — o servidor cai depois de a plataforma gravar a campanha e antes de alguém anotar o desfecho.
+  describe 'o servidor cai depois de "Mandar agora"' do
+    # O corte do rack-timeout não é StandardError: passa por todo `rescue` comum.
+    let(:queda) { Class.new(Exception) } # rubocop:disable Lint/InheritException
+    let(:em_5_minutos) { 'Pronto. A campanha começa a sair em até 5 minutos.' }
+
+    def mandar_e_cair(turno)
+      chamadas = 0
+      allow_any_instance_of(Autonomia::Guide::AcaoConfirmada).to receive(:registrar).and_wrap_original do |original, *args| # rubocop:disable RSpec/AnyInstance
+        chamadas += 1
+        raise queda, 'corte dos 15s' if chamadas == 1
+
+        original.call(*args)
+      end
+      travel_to(dez_horas + 20.minutes)
+      tocar(turno, agora: true)
+      expect(turno.reload.acao_estado).to eq('comecou')
+    end
+
+    it 'quem conclui acha a campanha, diz quando ela sai e não manda outra', :aggregate_failures do
+      turno = propor('POST campaigns', corpo: da_caixa)
+      mandar_e_cair(turno)
+      travel 40.seconds
+
+      expect(tocar(turno, repeticao: true)).to include('mensagem' => em_5_minutos,
+                                                       'descricao' => include('frase' => 'Mandar para até 1 pessoa agora.'))
+      tocar(turno, agora: true)
+      expect(conta.campaigns.sole.scheduled_at).to eq(dez_horas + 20.minutes)
+      expect(turno.reload).to have_attributes(acao_estado: 'feita', acao_resultado: em_5_minutos)
+    end
+
+    it 'vale ao mudar a hora de uma campanha que já existe', :aggregate_failures do
+      campanha = create(:campaign, account: conta, inbox: sms, title: 'Natal', audience: [{ type: 'Label', id: etiqueta.id }],
+                                   scheduled_at: dez_horas + 2.days)
+      turno = propor('PATCH campaigns/:id', caminho: { id: campanha.display_id }, corpo: { scheduled_at: dez_horas.iso8601 })
+      mandar_e_cair(turno)
+      travel 40.seconds
+
+      expect(tocar(turno, repeticao: true)).to include('mensagem' => em_5_minutos)
+      expect(campanha.reload.scheduled_at).to eq(dez_horas + 20.minutes)
+    end
+
+    it 'sem achar a campanha, não diz que foi nem manda de novo', :aggregate_failures do
+      turno = propor('POST campaigns', corpo: da_caixa)
+      mandar_e_cair(turno)
+      conta.campaigns.destroy_all
+
+      expect(tocar(turno, repeticao: true)).to include('acao_estado' => 'sem_certeza')
+      expect(tocar(turno, agora: true)).to include('acao_estado' => 'sem_certeza')
+      expect(conta.campaigns.count).to eq(0)
+    end
+
+    it 'e cai de novo no meio do envio: cada pessoa recebe no máximo uma', :aggregate_failures do
+      create_labelled_contact(account: conta, label: etiqueta, name: 'Bia', phone_number: '+5511911110002')
+      turno = propor('POST campaigns', corpo: da_caixa)
+      mandar_e_cair(turno)
+      2.times { tocar(turno, repeticao: true) }
+      recebidas = []
+      allow_any_instance_of(Channel::Sms).to receive(:send_text_message) do |_canal, telefone, _texto| # rubocop:disable RSpec/AnyInstance
+        recebidas << telefone
+        raise queda, 'deploy'
+      end
+
+      expect { conta.campaigns.sole.trigger! }.to raise_error(queda)
+      Campaign.find(conta.campaigns.sole.id).trigger!
+
+      expect(recebidas.size).to eq(1)
+    end
+  end
+
   describe 'com horário de envio na conta, das 8h às 11h' do
     let(:em_5_minutos) { 'Pronto. A campanha começa a sair em até 5 minutos.' }
     let(:quando_abrir) { 'Pronto. A campanha começa a sair quando abrir o horário de envio da sua conta.' }

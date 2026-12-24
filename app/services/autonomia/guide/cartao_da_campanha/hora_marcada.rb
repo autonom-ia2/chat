@@ -24,9 +24,21 @@ class Autonomia::Guide::CartaoDaCampanha::HoraMarcada
   end
 
   # A mesma ação, depois de "Mandar agora": o que o cartão e a memória do Guia dizem dela deixa de falar na hora velha.
-  def como_agora
+  # `agora`: a hora que foi no pedido. Se o servidor cair, é por ela que se acha a campanha (`gravada?`).
+  def como_agora(agora)
     detalhe = @descricao['detalhe'].to_s.lines(chomp: true).reject { |linha| linha == @marcada['linha'] }.join("\n").presence
-    com(@descricao.except('conserto', 'alcance', 'volta').merge(@marcada.slice('frase', 'campanha')).merge('detalhe' => detalhe))
+    novo = { 'detalhe' => detalhe, 'marcada' => @marcada.merge('mandada_as' => agora) }
+    com(@descricao.except('conserto', 'alcance', 'volta').merge(@marcada.slice('frase', 'campanha')).merge(novo))
+  end
+
+  def mandou_agora? = @marcada['mandada_as'].present?
+
+  # O servidor caiu depois de "Mandar agora": a campanha está na conta, com a hora daquele toque? Sem ela, fica a dúvida, e
+  # nada é mandado outra vez.
+  def gravada?(account)
+    return false unless mandou_agora?
+
+    campanhas(account).any? { |lista| lista.exists?(scheduled_at: Time.zone.parse(@marcada['mandada_as'])) }
   end
 
   # O disparo das campanhas roda a cada 5 minutos, em todos os canais (`config/schedule.yml`). O que vale é o horário
@@ -41,17 +53,28 @@ class Autonomia::Guide::CartaoDaCampanha::HoraMarcada
   end
 
   # Os dados do pedido com a hora de agora no lugar da que passou, onde quer que ela esteja no corpo.
-  def dados_de_agora(dados) = dados.merge(corpo: trocar(dados[:corpo].to_h))
+  def dados_de_agora(dados, agora) = dados.merge(corpo: trocar(dados[:corpo].to_h, agora))
 
   private
 
   def com(descricao) = @acao.merge('descricao' => descricao)
 
-  def trocar(corpo)
-    corpo.to_h do |campo, valor|
-      next [campo, Time.current.iso8601] if campo.to_s == CAMPO
+  # Onde a campanha deste pedido está: a que ele muda ou agenda, ou a nova com o mesmo nome.
+  def campanhas(account)
+    id = @acao.dig('dados', 'caminho', 'id')
+    return [::EmailCampaign.where(account_id: account.id, id: id)] if @acao['nome'].end_with?('/schedule')
+    return [account.campaigns.where(display_id: id)] if id
 
-      [campo, valor.is_a?(Hash) ? trocar(valor) : valor]
+    corpo = @acao.dig('dados', 'corpo').to_h
+    nome = corpo.dig('campaign', 'title') || corpo['title']
+    [account.campaigns, account.whatsapp_api_campaigns].map { |lista| lista.where(title: nome) }
+  end
+
+  def trocar(corpo, agora)
+    corpo.to_h do |campo, valor|
+      next [campo, agora] if campo.to_s == CAMPO
+
+      [campo, valor.is_a?(Hash) ? trocar(valor, agora) : valor]
     end
   end
 

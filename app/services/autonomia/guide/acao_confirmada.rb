@@ -100,9 +100,10 @@ class Autonomia::Guide::AcaoConfirmada
   end
 
   def comecar
-    if (@mandou_agora = hora.passou?)
-      @dados = hora.dados_de_agora(@dados)
-      turno.acao = hora.como_agora
+    if hora.passou?
+      agora = Time.current.iso8601
+      @dados = hora.dados_de_agora(@dados, agora)
+      turno.acao = hora.como_agora(agora)
     end
     turno.update!(acao_estado: ::Autonomia::Guide::Turno::ACAO_COMECOU, acao_resultado: nil,
                   diagnostico: turno.diagnostico.to_h.merge(::Autonomia::Guide::ConferenciaDaAcao::COMECOU_EM => Time.current.iso8601(6)))
@@ -124,12 +125,17 @@ class Autonomia::Guide::AcaoConfirmada
 
     return anotar(::Autonomia::Guide::Turno::ACAO_FALHOU, resultado.mensagem) unless resultado.ok
 
-    anotar(::Autonomia::Guide::Turno::ACAO_FEITA, @mandou_agora ? hora.feita(@account) : resultado.mensagem)
+    anotar(::Autonomia::Guide::Turno::ACAO_FEITA, a_caminho || resultado.mensagem)
   rescue ::Autonomia::Guide::Acoes::Recusada => e
     anotar(::Autonomia::Guide::Turno::ACAO_FALHOU, e.message)
   end
 
+  # Depois de "Mandar agora", quando a campanha começa a sair. Lido do turno: quem conclui pode ser outro processo.
+  def a_caminho = (hora.feita(@account) if turno && hora.mandou_agora?)
+
   def conferir
+    return anotar(::Autonomia::Guide::Turno::ACAO_FEITA, a_caminho) if turno && hora.gravada?(@account)
+
     case conferencia.estado
     when ::Autonomia::Guide::Turno::ACAO_FEITA then anotar(::Autonomia::Guide::Turno::ACAO_FEITA, traduzir('done'))
     when NAO_FEITA
