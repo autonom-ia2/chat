@@ -70,7 +70,7 @@ class Autonomia::Agents::Tools::Native::GuiaAcao < Autonomia::Agents::Tools::Nat
 
     descricao = @operador.acoes.descrever(@params['acao'].to_s, dados)
     lugar = @operador.propor(nome: @params['acao'].to_s, dados: dados, descricao: descricao)
-    @operador.tentativas.avancou
+    @operador.tentativas.avancou unless lugar[:depois_de]
     confirmada(descricao, lugar)
   rescue ::Autonomia::Guide::Acoes::CorpoForaDoFormato => e
     # A ação existe; o que falta corrigir é o corpo. A recusa já traz o formato.

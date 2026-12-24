@@ -132,6 +132,19 @@ RSpec.describe Autonomia::Guide::Tentativas do
     expect(respostas.last).to start_with('Pare:')
   end
 
+  it 'a campanha incompleta que espera a vez de outra não avançou', :aggregate_failures do
+    allow(operador.acoes).to receive(:descrever) do |_acao, dados|
+      { frase: dados[:corpo][:title], conserto: { falta: 'Falta escolher quem vai receber.', rotulo: 'Dizer quem recebe' } }
+    end
+    propor = ->(titulo) { chamar(:GuiaAcao, 'acao' => 'POST campaigns', 'descricao' => 'Mandar.', 'corpo_json' => { title: titulo }.to_json) }
+
+    expect(propor.call('Natal')).to include('Ainda não dá para confirmar')
+    respostas = Array.new(5) { propor.call('Páscoa') }
+
+    expect(respostas.first(4)).to all(start_with('Não preparei "Páscoa"'))
+    expect(respostas.last).to start_with('Pare:').and include('logo depois daquela')
+  end
+
   it 'vale também para a leitura que volta recusada e para a proposta', :aggregate_failures do
     leituras = Array.new(5) { chamar(:GuiaLeitura, 'recurso' => 'nao_existe') }
     propostas = Array.new(5) { chamar(:GuiaAcao, 'acao' => 'POST nao_existe', 'descricao' => 'Fazer.') }
