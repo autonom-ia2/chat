@@ -6,6 +6,7 @@
 // and `acao` (the action the guide proposes, which only runs after an explicit confirmation).
 import { reactive, readonly, markRaw } from 'vue';
 import { criarAnexosDaConversa } from './anexosDaConversa';
+import { sortearPedido } from './sortearPedido';
 
 const state = reactive({
   messages: [],
@@ -93,8 +94,6 @@ export const motivoUtilizavel = motivo => {
 // transcrição; até lá a mensagem fica fora do histórico (conteúdo vazio).
 // #4083 — cada mensagem sorteia o id do pedido dela e o guarda no "Tentar de novo":
 // se a primeira ida chegou ao servidor sem a tela saber, a segunda é a mesma.
-const sortearPedido = () => window.crypto?.randomUUID?.() || null;
-
 const addUserMessage = (
   content,
   {

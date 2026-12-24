@@ -91,6 +91,64 @@ RSpec.describe 'Interactive AI requests', type: :request do
     expect(service).not_to have_received(:perform)
   end
 
+  # #4189 — a internet caiu antes de a tela saber que a pergunta chegou: ela vai outra vez com o id que a tela sorteou.
+  describe 'a mesma pergunta ao copiloto mandada duas vezes' do
+    let(:pedido_id) { SecureRandom.uuid }
+    let(:service) { instance_double(Autonomia::Copilot::ConversationChat, perform: result) }
+
+    before { allow(Autonomia::Copilot::ConversationChat).to receive(:new).and_return(service) }
+
+    def perguntar(id: pedido_id, conversa: conversation, como: headers)
+      post "/api/v1/accounts/#{account.id}/autonomia/conversations/#{conversa.display_id}/copilot/chat",
+           params: { agent_id: 1, message: 'Resuma', pedido_id: id }, headers: como, as: :json
+      response.parsed_body['id']
+    end
+
+    it 'devolve a resposta que já saiu, sem gerar outra' do
+      expect(perguntar).to eq(pedido_id)
+      Crm::Ai::InteractiveJob.perform_now(pedido_id)
+
+      expect(perguntar).to eq(pedido_id)
+      Crm::Ai::InteractiveJob.perform_now(pedido_id)
+      get "/api/v1/accounts/#{account.id}/ai_requests/#{pedido_id}", headers: headers
+
+      expect(response.parsed_body).to include('status' => 'done', 'result' => result.to_h.stringify_keys)
+      expect(service).to have_received(:perform).once
+    end
+
+    it 'chegou outra vez antes de responder: os dois jobs dão uma resposta só' do
+      perguntar
+      expect { perguntar }.to have_enqueued_job(Crm::Ai::InteractiveJob).with(pedido_id)
+      2.times { Crm::Ai::InteractiveJob.perform_now(pedido_id) }
+
+      expect(service).to have_received(:perform).once
+    end
+
+    it 'não conta a repetição no limite por minuto' do
+      with_modified_env AUTONOMIA_COPILOT_LIMIT_PER_MINUTE: '1' do
+        perguntar
+        perguntar
+        expect(response).to have_http_status(:accepted)
+        perguntar(id: SecureRandom.uuid)
+        expect(response).to have_http_status(:too_many_requests)
+      end
+    end
+
+    it 'o id em uso por outra pessoa, ou noutra conversa, vira outro pedido' do
+      perguntar
+      outra_pessoa = create(:user, account: account, role: :administrator)
+      expect([nil, pedido_id]).not_to include(perguntar(como: outra_pessoa.create_new_auth_token))
+      expect([nil, pedido_id]).not_to include(perguntar(conversa: create(:conversation, account: account)))
+    end
+
+    it 'sem id, ou com um que não é id, o servidor sorteia' do
+      [nil, 'qualquer coisa'].each do |id|
+        expect(perguntar(id: id)).to be_present
+        expect(response.parsed_body['id']).not_to eq(id)
+      end
+    end
+  end
+
   it 'does not recreate an expired request' do
     post url, params: { task: 'summarize' }, headers: headers, as: :json
     request = response.parsed_body

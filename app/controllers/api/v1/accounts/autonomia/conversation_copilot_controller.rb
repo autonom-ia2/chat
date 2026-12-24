@@ -9,7 +9,8 @@ class Api::V1::Accounts::Autonomia::ConversationCopilotController < Api::V1::Acc
   before_action :ensure_copilot_enabled
   before_action :set_conversation
   # #1872: cada pedido chama a IA paga da conta; limite por pessoa (LimiteDoCopiloto).
-  before_action :limitar_copiloto!, only: [:create, :chat]
+  before_action :limitar_copiloto!, only: :create
+  before_action :limitar_pergunta_nova!, only: :chat
 
   def create
     defer_interactive_ai('copilot_run', {
@@ -39,10 +40,24 @@ class Api::V1::Accounts::Autonomia::ConversationCopilotController < Api::V1::Acc
                            conversation_id: @conversation.id, agent_id: params[:agent_id],
                            message: params[:message], history: params.permit(history: [:role, :content])[:history] || [],
                            arquivos: params.permit(arquivos: [])[:arquivos] || []
-                         })
+                         }, id: pedido_da_tela)
   end
 
   private
+
+  # O id que a tela sorteou para a mensagem. Fora do formato de um id, vale o que o servidor sortear.
+  def pedido_da_tela
+    @pedido_da_tela ||= ActiveRecord::Type.lookup(:uuid, adapter: :postgresql).cast(params[:pedido_id].to_s)
+  end
+
+  # A mensagem repetida traz a resposta que já saiu: não chama a IA, e não conta no limite.
+  def limitar_pergunta_nova!
+    limitar_copiloto! unless pedido_da_tela && ::Crm::Ai::InteractiveRequest.same?(
+      pedido_da_tela,
+      { 'account_id' => Current.account.id, 'account_user_id' => Current.account_user.id, 'operation' => 'copilot_chat',
+        'integration_token_id' => current_integration_token&.id, 'inputs' => { conversation_id: @conversation.id } }
+    )
+  end
 
   def ensure_copilot_enabled
     # Secure-by-default: BE default matches the FE (dashboard_controller exposes

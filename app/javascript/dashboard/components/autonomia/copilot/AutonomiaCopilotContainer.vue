@@ -12,7 +12,7 @@ import { useAlert, useTrack } from 'dashboard/composables';
 import { useMapGetter } from 'dashboard/composables/store';
 import { useUISettings } from 'dashboard/composables/useUISettings';
 import { usePainelDoGuia } from 'dashboard/composables/usePainelDoGuia';
-import { useWindowSize } from '@vueuse/core';
+import { useEventListener, useWindowSize } from '@vueuse/core';
 import { vOnClickOutside } from '@vueuse/components';
 import wootConstants from 'dashboard/constants/globals';
 import { emitter } from 'shared/helpers/mitt';
@@ -199,6 +199,11 @@ const podeUsar = (item, index) =>
   Boolean(item.message?.content && item.message?.reply_suggestion) &&
   index === naConversa.value.length - 1;
 
+const podeTentarDeNovo = (item, index) =>
+  Boolean(item.falha) &&
+  index === naConversa.value.length - 1 &&
+  !isSending.value;
+
 const usarResposta = item => {
   emitter.emit(BUS_EVENTS.INSERT_INTO_RICH_EDITOR, item.message.content);
   useTrack(COPILOT_EVENTS.USE_CAPTAIN_RESPONSE);
@@ -257,44 +262,61 @@ const fetchAgents = async () => {
   }
 };
 
+// #4189 — a ida ou a busca da resposta caiu no caminho. O que o servidor respondeu
+// (`ai_request_failed`, 404, 429) não se perdeu.
+const sePerdeu = ({ code, response }) =>
+  !code?.startsWith('ai_request_') && (!response || response.status >= 500);
+
+// A internet piscou: a tela tenta outra vez sozinha antes de pedir um toque.
+const ESPERA_PARA_REPETIR_MS = 2000;
+const esperar = ms =>
+  new Promise(resolve => {
+    setTimeout(resolve, ms);
+  });
+
 // `arquivos`: os do assunto na hora do envio (a voz guarda os seus antes de transcrever).
 const requestReply = async (
   requestConversation,
-  message,
+  registro,
   requestId,
   arquivos = store.arquivosProntos()
 ) => {
+  const aindaInteressa = () =>
+    requestId === requestSequence &&
+    conversationDisplayId.value === requestConversation;
+  const pergunta = {
+    agentId: activeAgent.value.id,
+    message: registro.message.content,
+    history: store.toHistory(),
+    arquivos,
+    pedidoId: registro.idDoEnvio,
+  };
+  const pedir = () => AutonomiaCopilotAPI.chat(requestConversation, pergunta);
+  const pedirOutraVez = async error => {
+    if (!sePerdeu(error)) throw error;
+    await esperar(ESPERA_PARA_REPETIR_MS);
+    return aindaInteressa() ? pedir() : { data: null };
+  };
+
+  let data = null;
+  let perdida = false;
   try {
-    const { data } = await AutonomiaCopilotAPI.chat(requestConversation, {
-      agentId: activeAgent.value.id,
-      message,
-      history: store.toHistory(),
-      arquivos,
+    ({ data } = await pedir().catch(pedirOutraVez));
+  } catch (error) {
+    perdida = sePerdeu(error);
+  }
+  if (!aindaInteressa()) return;
+  isSending.value = false;
+  if (data?.available && data.text) {
+    store.addAssistantMessage({
+      content: data.text,
+      replySuggestion: data.reply_suggestion,
     });
-    if (
-      requestId !== requestSequence ||
-      conversationDisplayId.value !== requestConversation
-    )
-      return;
-    if (data.available && data.text) {
-      store.addAssistantMessage({
-        content: data.text,
-        replySuggestion: data.reply_suggestion,
-      });
-    } else {
-      store.addAssistantMessage({ content: '' });
-      useAlert(t('AUTONOMIA_COPILOT.UNAVAILABLE'));
-    }
-  } catch {
-    if (
-      requestId !== requestSequence ||
-      conversationDisplayId.value !== requestConversation
-    )
-      return;
-    store.addAssistantMessage({ content: '' });
-    useAlert(t('AUTONOMIA_COPILOT.ERROR'));
-  } finally {
-    if (requestId === requestSequence) isSending.value = false;
+  } else {
+    store.addFalha(t('AUTONOMIA_GUIDE.ERROR'), {
+      perguntaId: registro.id,
+      perdida,
+    });
   }
 };
 
@@ -337,7 +359,7 @@ const enviarComAnexos = async registro => {
       return;
     }
   }
-  requestReply(conversa, registro.message.content, pedido);
+  requestReply(conversa, registro, pedido);
 };
 
 // GuideComposer clears the field only when this returns true. Accept = the question is in the
@@ -365,6 +387,26 @@ const reenviar = item => {
   if (podeEnviar()) enviarComAnexos(store.reenviar(item.id));
 };
 
+const tentarDeNovo = item => {
+  if (!podeEnviar()) return;
+  const registro = store.repetirPergunta(item.id);
+  if (!registro) return;
+  const { conversa, pedido } = abrirPedido();
+  requestReply(conversa, registro, pedido);
+};
+
+// O botão some com o toque: o foco fica na conversa, onde a resposta entra.
+const tocarEmTentarDeNovo = item => {
+  tentarDeNovo(item);
+  chatContainer.value?.focus();
+};
+
+// A internet voltou e a última fala é o aviso: a resposta vem sem o toque.
+useEventListener(window, 'online', () => {
+  const ultima = naConversa.value.at(-1);
+  if (ultima?.falha?.perdida) tentarDeNovo(ultima);
+});
+
 // A mensagem de voz vira texto aqui, e só com o texto o agente é chamado. Falhou: o balão
 // mostra o erro e o "Tentar de novo"; nada é pedido.
 const transcreverMensagem = async (registro, conversa, pedido, arquivos) => {
@@ -389,7 +431,7 @@ const transcreverMensagem = async (registro, conversa, pedido, arquivos) => {
     return;
   }
   if (!store.marcarVoz(registro.id, 'pronta', { texto })) return;
-  requestReply(conversa, texto, pedido, arquivos);
+  requestReply(conversa, registro, pedido, arquivos);
 };
 
 const enviarVoz = ({ audio, duracao }) => {
@@ -470,8 +512,9 @@ onBeforeUnmount(() => {
       <div
         ref="chatContainer"
         role="log"
+        tabindex="-1"
         :aria-label="$t('AUTONOMIA_COPILOT.LOG', { nome: panelTitle })"
-        class="flex-1 flex px-4 py-4 overflow-y-auto items-start"
+        class="flex-1 flex px-4 py-4 overflow-y-auto items-start focus:outline-none"
       >
         <div
           v-if="hasMessages"
@@ -499,6 +542,16 @@ onBeforeUnmount(() => {
                 faded
                 class="self-start min-h-11"
                 @click="usarResposta(item)"
+              />
+              <Button
+                v-if="podeTentarDeNovo(item, index)"
+                data-tentar-de-novo
+                :label="$t('AUTONOMIA_GUIDE.RETRY')"
+                icon="i-lucide-rotate-ccw"
+                slate
+                faded
+                class="self-start min-h-11"
+                @click="tocarEmTentarDeNovo(item)"
               />
             </GuideResposta>
           </template>

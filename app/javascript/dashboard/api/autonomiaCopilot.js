@@ -52,13 +52,18 @@ class AutonomiaCopilotAPI extends ApiClient {
   // history: [{ role: 'user' | 'assistant', content }]
   // #3198 — arquivos: signed_ids of the files attached in the thread (uploaded through the Guia's
   // endpoint, AutonomiaGuideAPI.enviarArquivo).
-  chat(conversationId, { agentId, message, history, arquivos = [] } = {}) {
+  // #4189 — pedidoId: o id sorteado para a mensagem. Repetida com o mesmo, volta a resposta que já saiu.
+  chat(
+    conversationId,
+    { agentId, message, history, arquivos = [], pedidoId } = {}
+  ) {
     return pollAiRequest(
       axios.post(`${this.url}/conversations/${conversationId}/copilot/chat`, {
         agent_id: agentId,
         message,
         history,
         arquivos,
+        pedido_id: pedidoId,
       })
     );
   }

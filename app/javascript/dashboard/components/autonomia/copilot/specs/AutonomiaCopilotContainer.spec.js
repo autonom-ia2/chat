@@ -326,6 +326,142 @@ describe('AutonomiaCopilotContainer', () => {
     });
   });
 
+  // #4189 — a resposta que não veio: a mensagem fica uma vez só, e um toque a traz.
+  describe('"Tentar de novo"', () => {
+    const REDE = new Error('rede');
+    const FALHOU = Object.assign(new Error('falhou'), {
+      code: 'ai_request_failed',
+      response: { status: 200 },
+    });
+    const PRONTA = {
+      data: { available: true, text: 'Olá, Ana!', reply_suggestion: true },
+    };
+    const conteudos = () =>
+      useAutonomiaCopilotStore().messages.map(m => m.message.content);
+    const ids = () =>
+      AutonomiaCopilotAPI.chat.mock.calls.map(([, { pedidoId }]) => pedidoId);
+    const botao = () => wrapper.find('[data-tentar-de-novo]');
+    const perguntar = async () => {
+      wrapper = await mountCopilot();
+      await send(wrapper.find('textarea'), 'Escreva uma resposta');
+    };
+    const passarOTempo = async () => {
+      await vi.advanceTimersByTimeAsync(2000);
+      await flushPromises();
+    };
+
+    beforeEach(() => {
+      vi.useFakeTimers();
+      AutonomiaCopilotAPI.chat.mockReset();
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('a internet piscou: tenta sozinha, com o mesmo id, e a pessoa nem percebe', async () => {
+      AutonomiaCopilotAPI.chat
+        .mockRejectedValueOnce(REDE)
+        .mockResolvedValueOnce(PRONTA);
+      await perguntar();
+      expect(wrapper.text()).toContain('AUTONOMIA_COPILOT.THINKING');
+      expect(conteudos()).toEqual(['Escreva uma resposta']);
+
+      await passarOTempo();
+
+      expect(conteudos()).toEqual(['Escreva uma resposta', 'Olá, Ana!']);
+      expect(ids()[0]).toBeTruthy();
+      expect(ids()[1]).toBe(ids()[0]);
+    });
+
+    it('continuou fora: um toque traz a resposta do mesmo pedido, sem repetir a mensagem', async () => {
+      AutonomiaCopilotAPI.chat
+        .mockRejectedValueOnce(REDE)
+        .mockRejectedValueOnce(REDE)
+        .mockResolvedValueOnce(PRONTA);
+      await perguntar();
+      await passarOTempo();
+
+      expect(conteudos()).toEqual([
+        'Escreva uma resposta',
+        'AUTONOMIA_GUIDE.ERROR',
+      ]);
+      expect(useAlert).not.toHaveBeenCalled();
+      expect(wrapper.find('[data-sem-texto]').exists()).toBe(false);
+      expect(botao().classes()).toContain('min-h-11');
+
+      await botao().trigger('click');
+      expect(document.activeElement.getAttribute('role')).toBe('log');
+      await flushPromises();
+
+      expect(conteudos()).toEqual(['Escreva uma resposta', 'Olá, Ana!']);
+      expect(new Set(ids()).size).toBe(1);
+      expect(botao().exists()).toBe(false);
+      expect(wrapper.find('[data-usar-resposta]').exists()).toBe(true);
+    });
+
+    it('a internet voltou: a resposta vem sem o toque', async () => {
+      AutonomiaCopilotAPI.chat
+        .mockRejectedValueOnce(REDE)
+        .mockRejectedValueOnce(REDE)
+        .mockResolvedValueOnce(PRONTA);
+      await perguntar();
+      await passarOTempo();
+      window.dispatchEvent(new Event('online'));
+      await flushPromises();
+
+      expect(conteudos()).toEqual(['Escreva uma resposta', 'Olá, Ana!']);
+      expect(new Set(ids()).size).toBe(1);
+    });
+
+    it.each([
+      ['o servidor disse que falhou', () => Promise.reject(FALHOU)],
+      ['a IA está fora do ar', () => Promise.resolve({ data: { text: null } })],
+    ])(
+      '%s: só o toque pede outra resposta, com outro id',
+      async (_, primeira) => {
+        AutonomiaCopilotAPI.chat
+          .mockImplementationOnce(primeira)
+          .mockResolvedValueOnce(PRONTA);
+        await perguntar();
+        await passarOTempo();
+        window.dispatchEvent(new Event('online'));
+        await flushPromises();
+        expect(AutonomiaCopilotAPI.chat).toHaveBeenCalledTimes(1);
+
+        await botao().trigger('click');
+        await flushPromises();
+        expect(conteudos()).toEqual(['Escreva uma resposta', 'Olá, Ana!']);
+        expect(ids()[1]).toBeTruthy();
+        expect(ids()[1]).not.toBe(ids()[0]);
+      }
+    );
+
+    it('o aviso não vai ao agente como se fosse fala dele', async () => {
+      AutonomiaCopilotAPI.chat
+        .mockRejectedValueOnce(FALHOU)
+        .mockResolvedValueOnce(PRONTA);
+      await perguntar();
+      await send(wrapper.find('textarea'), 'Mais curta');
+
+      expect(botao().exists()).toBe(false);
+      expect(
+        AutonomiaCopilotAPI.chat.mock.calls[1][1].history.map(h => h.content)
+      ).toEqual(['Escreva uma resposta', 'Mais curta']);
+    });
+
+    it('trocou de conversa enquanto esperava: nada mais sai', async () => {
+      AutonomiaCopilotAPI.chat.mockRejectedValueOnce(REDE);
+      await perguntar();
+      selectedChat.value = { id: 43 };
+      await nextTick();
+      await passarOTempo();
+
+      expect(AutonomiaCopilotAPI.chat).toHaveBeenCalledTimes(1);
+      expect(conteudos()).toEqual([]);
+    });
+  });
+
   // #3198 — a equipe manda arquivo e áudio ao copiloto, como no Guia.
   describe('arquivos e voz', () => {
     const composer = () => wrapper.findComponent(GuideComposer);
@@ -499,6 +635,27 @@ describe('AutonomiaCopilotContainer', () => {
       const [voz] = useAutonomiaCopilotStore().messages;
       expect(voz.voz.estado).toBe('pronta');
       expect(voz.voz.texto).toBe('Qual o próximo passo?');
+    });
+
+    it('a resposta ao áudio não veio: o toque manda o texto falado, sem transcrever de novo', async () => {
+      AutonomiaGuideAPI.transcrever.mockResolvedValue({
+        data: { texto: 'Resuma a conversa' },
+      });
+      AutonomiaCopilotAPI.chat
+        .mockResolvedValueOnce({ data: { available: false } })
+        .mockResolvedValueOnce({ data: { available: true, text: 'Resumo.' } });
+      wrapper = await mountCopilot();
+      composer().props('onEnviarVoz')({ audio: new Blob(['a']), duracao: 2 });
+      await flushPromises();
+      await wrapper.find('[data-tentar-de-novo]').trigger('click');
+      await flushPromises();
+
+      expect(AutonomiaGuideAPI.transcrever).toHaveBeenCalledTimes(1);
+      expect(AutonomiaCopilotAPI.chat).toHaveBeenLastCalledWith(
+        42,
+        expect.objectContaining({ message: 'Resuma a conversa' })
+      );
+      expect(useAutonomiaCopilotStore().messages).toHaveLength(2);
     });
 
     it('a transcrição falhou: o balão mostra o erro e nada é pedido', async () => {
