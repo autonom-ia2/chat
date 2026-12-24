@@ -32,4 +32,15 @@ describe('recursosDaConta', () => {
       false
     );
   });
+
+  it('a montagem dos Primeiros passos chega ao funil, às etiquetas e ao agente, sem refazer a própria tela', () => {
+    expect(cadastroDe('primeiros_passos')).toBeDefined();
+    ['crm/kanban', 'settings/labels/list', 'agents', 'settings/inicio'].forEach(
+      tela => expect(telaMostra(rota(tela), 'primeiros_passos')).toBe(true)
+    );
+    expect(telaMostra(rota('primeiros-passos'), 'primeiros_passos')).toBe(
+      false
+    );
+    expect(telaMostra(rota('primeiros-passos'), 'labels')).toBe(true);
+  });
 });

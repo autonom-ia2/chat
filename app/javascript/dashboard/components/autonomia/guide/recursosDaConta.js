@@ -3,7 +3,8 @@
 // `telas`: começo do endereço (depois de /accounts/:id/) das telas que mostram o
 // recurso. `sempre`: listas que o painel inteiro usa (menu, filtros, escolhas),
 // relidas em qualquer tela. `naTela`: lista da própria tela, relida no lugar
-// quando a pessoa está no meio de algo e a tela não pode ser refeita.
+// quando a pessoa está no meio de algo e a tela não pode ser refeita. `menosEm`:
+// tela que acompanha essa mudança sozinha e não pode ser refeita por ela.
 import { isAConversationRoute } from 'dashboard/helper/routeHelpers';
 import { relerNomesDasEtiquetas } from 'dashboard/composables/useNomeDaEtiqueta';
 import { recursoEhDe } from './contaMudou';
@@ -22,6 +23,22 @@ const IMPORTACOES = { telas: [...CONTATOS.telas, 'settings/data'] };
 const AGENTES = { telas: ['agents', 'autonomia'] };
 const POSTS = { telas: ['seus-posts', 'agents', 'campaigns'] };
 const LIGACOES = { telas: ['calls'] };
+const ETIQUETAS = {
+  telas: ['settings/labels'],
+  sempre: dispatch => dispatch('labels/revalidate', chaveNova()),
+};
+const CRM = {
+  telas: ['crm', 'settings/assignment-policy/handoff', 'relacionamentos'],
+};
+const AGENTES_DE_IA = {
+  telas: ['agents', 'autonomia', 'settings/inboxes'],
+  // A lista traz menos campos que a ficha: na ficha, relê só o agente dela.
+  naTela: (dispatch, { params, path }) => {
+    if (params.agentId)
+      return dispatch('autonomiaAgents/show', Number(params.agentId));
+    return path.endsWith('/agents') && dispatch('autonomiaAgents/get');
+  },
+};
 // Só aparece na conversa ou no próprio Guia, que já se atualizam, ou não muda
 // nada que uma tela mostre.
 const SEM_TELA = { telas: [] };
@@ -72,10 +89,7 @@ const RECURSOS = {
   },
   agent_capacity_policies: { telas: ['settings/assignment-policy'] },
   sla_policies: { telas: ['settings/sla'] },
-  labels: {
-    telas: ['settings/labels'],
-    sempre: dispatch => dispatch('labels/revalidate', chaveNova()),
-  },
+  labels: ETIQUETAS,
   // Quem mostra o nome troca na hora: nenhuma tela é refeita, e a busca fica.
   nomes_de_etiquetas: { telas: [], sempre: relerNomesDasEtiquetas },
   canned_responses: {
@@ -144,18 +158,8 @@ const RECURSOS = {
   relationships: { telas: ['relationships', 'relacionamentos', 'contacts'] },
   relacionamentos: { telas: ['relacionamentos', 'contacts'] },
   fidelidade: { telas: ['fidelidade'] },
-  crm: {
-    telas: ['crm', 'settings/assignment-policy/handoff', 'relacionamentos'],
-  },
-  'autonomia/agents': {
-    telas: ['agents', 'autonomia', 'settings/inboxes'],
-    // A lista traz menos campos que a ficha: na ficha, relê só o agente dela.
-    naTela: (dispatch, { params, path }) => {
-      if (params.agentId)
-        return dispatch('autonomiaAgents/show', Number(params.agentId));
-      return path.endsWith('/agents') && dispatch('autonomiaAgents/get');
-    },
-  },
+  crm: CRM,
+  'autonomia/agents': AGENTES_DE_IA,
   'autonomia/build_threads': AGENTES,
   'autonomia/contratados': AGENTES,
   'autonomia/ferramentas_prontas': AGENTES,
@@ -193,6 +197,14 @@ const RECURSOS = {
   ritmo_de_envio: { telas: ['campaigns'] },
   portals: { telas: ['portals'] },
   onboarding: { telas: ['onboarding', 'settings/general'] },
+  // #4087 — monta o funil, as etiquetas e o agente de IA da conta. Refeita no
+  // meio da montagem, a tela dela tiraria a pessoa de onde está.
+  primeiros_passos: {
+    telas: [...ETIQUETAS.telas, ...CRM.telas, ...AGENTES_DE_IA.telas],
+    menosEm: ['primeiros-passos'],
+    sempre: ETIQUETAS.sempre,
+    naTela: AGENTES_DE_IA.naTela,
+  },
 };
 
 // Mostram um pouco de tudo o que a conta já tem.
@@ -211,8 +223,9 @@ const enderecoNaConta = path => {
 export const telaMostra = (rota, recurso) => {
   const endereco = enderecoNaConta(rota.path);
   const comeca = tela => recursoEhDe(endereco, tela);
-  if (TELAS_DE_TUDO.some(comeca)) return true;
   const cadastro = cadastroDe(recurso);
+  if (cadastro?.menosEm?.some(comeca)) return false;
+  if (TELAS_DE_TUDO.some(comeca)) return true;
   // Recurso sem cadastro pode estar em qualquer tela, menos nas de conversa, que
   // já se atualizam pelo tempo real.
   if (!cadastro) return !isAConversationRoute(rota.name, true);
