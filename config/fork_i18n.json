@@ -194,6 +194,9 @@
     },
     {
       "file": "conectarMeta.json"
+    },
+    {
+      "file": "relacionamentosOportunidades.json"
     }
   ],
   "pacotes": {

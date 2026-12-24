@@ -1353,6 +1353,8 @@ Rails.application.routes.draw do
             # As ações em grupo da lista: os funis com as etapas, criar cards, etiquetar e apagar as pessoas marcadas.
             get :funis, to: 'funis#index'
             post :cards, to: 'cards#create'
+            # #4144 — "Criar campanha" do grupo: as pessoas viram um Público de Campanhas.
+            post :publico, to: 'publico#create'
             post :etiqueta, to: 'etiqueta#create'
             # #3062 — "Tirar etiquetas" das pessoas marcadas.
             post 'etiqueta/tirar', to: 'etiqueta#tirar'
