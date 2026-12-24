@@ -61,6 +61,16 @@ RSpec.describe Autonomia::Copilot::ConversationChat do
     end
   end
 
+  it 'o copiloto segue com todas as ferramentas: quem pede é a pessoa, por escrito (#4165)' do
+    answer = instance_double(Autonomia::Agents::AnswerResult, reply: 'ok', raw_reply: 'ok', answered_from_knowledge: true)
+    copilot = instance_double(Autonomia::Agents::Copilot, suggest: answer)
+    allow(Autonomia::Agents::Copilot).to receive(:new).and_return(copilot)
+
+    described_class.new(conversation: conversation, agent_id: agent.id, message: 'abre um chamado').perform
+
+    expect(copilot).to have_received(:suggest).with(so_consulta: false)
+  end
+
   # Fix UX "erro fantasma" (2026-07-04): sem resposta na base NÃO é falha técnica.
   describe 'no-answer honesty' do
     def stub_copilot(answer)

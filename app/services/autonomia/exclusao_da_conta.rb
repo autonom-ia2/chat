@@ -172,6 +172,8 @@ class Autonomia::ExclusaoDaConta # rubocop:disable Metrics/ClassLength
     ['Carteira::RenovacaoConfig', :por_conta],
     # #4030: o cliente que confirmou quem é pelo número. Sai em cascata com o vínculo do número (contact_inboxes).
     ['Carteira::Confirmacao', :por_conta],
+    # #4145: os links de "Meus seguros". Saem em cascata com a pessoa.
+    ['Carteira::LinkDosSeguros', :por_conta],
     # CPF e CNPJ (#1240, R1): o documento sai em cascata com a pessoa e com a empresa. O da pessoa já saiu no pré-apagar
     # dos contatos; o da empresa ainda está aqui, porque as empresas só saem depois do commit, e barraria o DELETE da conta.
     ['Relacionamentos::Documento', :por_conta],
