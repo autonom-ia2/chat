@@ -83,6 +83,70 @@ RSpec.describe Autonomia::Guide::FilaDeAcoes do
       expect(frases).to eq(%w[Natal Páscoa])
     end
 
+    describe 'com a campanha a que falta algo' do
+      def campanha(titulo, conserto: nil)
+        contexto.propor(nome: 'POST campaigns', dados: { caminho: {}, corpo: { 'title' => titulo, 'audience' => ([] if conserto) } },
+                        descricao: { frase: [titulo, ('sem público' if conserto)].compact.join(' '), conserto: conserto }.compact)
+      end
+
+      let(:conserto) { { falta: 'Falta escolher quem vai receber.', rotulo: 'Dizer quem recebe', pedido: 'Quais?' } }
+
+      it 'ela fica por último: o botão dela volta para a conversa' do
+        campanha('Natal', conserto: conserto)
+        propor('DELETE inboxes/:id', id: 1, frase: 'Apagar a caixa')
+
+        expect(frases).to eq(['Apagar a caixa', 'Natal sem público'])
+      end
+
+      it 'a mesma, completada numa ida seguinte, toma o lugar dela', :aggregate_failures do
+        na_ida(1)
+        campanha('Natal', conserto: conserto)
+        na_ida(2)
+
+        expect(campanha('Natal')).to eq(total: 1, no_lugar_de: 'Natal sem público')
+        expect(frases).to eq(['Natal'])
+      end
+
+      it 'reconhece a mesma também com os campos dentro de `campaign`' do
+        na_ida(1)
+        campanha('Natal', conserto: conserto)
+        na_ida(2)
+        contexto.propor(nome: 'POST campaigns', dados: { caminho: {}, corpo: { 'campaign' => { 'title' => 'Natal' } } },
+                        descricao: { frase: 'Natal' })
+
+        expect(frases).to eq(['Natal'])
+      end
+
+      it 'reconhece o mesmo e-mail pelo registro, mesmo com outra hora' do
+        agendar = lambda do |hora, falta|
+          contexto.propor(nome: 'POST email_campaigns/campaigns/:id/schedule', dados: { caminho: { id: 7 }, corpo: { 'scheduled_at' => hora } },
+                          descricao: { frase: hora, conserto: falta }.compact)
+        end
+        na_ida(1)
+        agendar.call('10h', conserto)
+        na_ida(2)
+        agendar.call('11h', nil)
+
+        expect(frases).to eq(['11h'])
+      end
+
+      it 'a segunda incompleta não entra escondida: o Guia diz que ela vem depois', :aggregate_failures do
+        campanha('Natal', conserto: conserto)
+
+        expect(campanha('Páscoa', conserto: conserto)).to eq(depois_de: 'Natal sem público')
+        expect(frases).to eq(['Natal sem público'])
+      end
+
+      it 'outra campanha não apaga a que faltava completar', :aggregate_failures do
+        na_ida(1)
+        campanha('Natal', conserto: conserto)
+        na_ida(2)
+
+        expect(campanha('Páscoa')).to eq(total: 2, no_lugar_de: nil)
+        expect(frases).to eq(['Páscoa', 'Natal sem público'])
+      end
+    end
+
     it 'a mesma proposta repetida é uma só' do
       na_ida(1)
       2.times { propor('DELETE inboxes/:id', id: 1) }

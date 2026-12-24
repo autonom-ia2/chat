@@ -71,7 +71,7 @@ describe('useRolagemDoGuia', () => {
   // Janela de 400 px, parada em 500 (à vista: de 500 a 900).
   it.each([
     ['abaixo: anda só até o fim dela', 850, 1100, 716],
-    ['mais alta que a janela: fica pelo começo', 850, 1500, 834],
+    ['mais alta que a janela: mostra o fim, com os botões', 850, 1500, 1116],
     ['já inteira à vista: não anda', 550, 800, 500],
     ['acima: volta até o começo dela', 200, 450, 184],
   ])('a fala pedida (%s)', async (_, comeco, fim, esperado) => {
@@ -91,6 +91,17 @@ describe('useRolagemDoGuia', () => {
 
     expect(seletores).toEqual(['[data-fala="7"]']);
     expect(el.scrollTop).toBe(esperado);
+  });
+
+  it('a resposta que pede uma decisão chega pelo fim, menos para quem rolou', async () => {
+    const { el, rolagem } = montar({ altura: 3000 });
+    await rolagem.mostrarDecisao();
+    expect(el.scrollTop).toBe(3000);
+
+    el.scrollTop = 500;
+    rolagem.pessoaRolou();
+    await rolagem.mostrarDecisao();
+    expect(el.scrollTop).toBe(500);
   });
 
   it('tocar no vazio, ou rolar sem ter o que rolar, não solta a tela', async () => {

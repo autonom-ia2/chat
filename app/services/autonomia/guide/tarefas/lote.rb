@@ -5,8 +5,9 @@
 # nunca repete. Entre um item e outro o lote confere se a pessoa pausou ou cancelou.
 #
 # Depois do lote, a tarefa para sozinha quando: é o primeiro lote (pausa de segurança), as falhas
-# passam de 20%, ficou pendência sem desfazer, saiu mensagem da conta, o custo passou do teto, a
-# cota do Jev acabou ou o dono saiu da conta. Cada parada leva o motivo.
+# passam de 20%, ficou pendência sem desfazer, o lote acordou mensagem para cliente, o custo passou do
+# teto, a cota do Jev acabou ou o dono saiu da conta. Cada parada leva o motivo. O que a pessoa já
+# aceitou ao retomar não para de novo (`Tarefa#ao_retomar`, #4085).
 class Autonomia::Guide::Tarefas::Lote
   Tarefa = ::Autonomia::Guide::Tarefa
   Item = ::Autonomia::Guide::TarefaItem
@@ -15,6 +16,8 @@ class Autonomia::Guide::Tarefas::Lote
   MAX_FALHAS = 0.2
   # Quanto depois do lote uma mensagem ainda conta como dele: a automação roda num job.
   JANELA_DE_MENSAGENS = 60.seconds
+  # O preparo do lote seguinte (a leitura, o Jev e a IA) também passa entre a conferência de um lote e a execução do outro.
+  FOLGA_DO_PREPARO = 2.minutes
   CONTINUAR = :continuar
   PARAR = :parar
 
@@ -41,7 +44,11 @@ class Autonomia::Guide::Tarefas::Lote
   private
 
   def fechar_os_interrompidos
-    pelo_dado(@tarefa.itens.where(status: Item::FAZENDO).to_a, @tarefa.execucoes.order(:id).last)
+    caiu = @tarefa.execucoes.order(:id).last
+    hora = caiu&.updated_at
+    pelo_dado(@tarefa.itens.where(status: Item::FAZENDO).to_a, caiu)
+    # O lote seguinte também olha as mensagens deste (`lotes_na_janela`): as do tempo parado não são dele.
+    caiu&.update_columns(updated_at: hora) # rubocop:disable Rails/SkipsModelValidations
     @tarefa.itens.fechar_os_interrompidos
   end
 
@@ -58,22 +65,25 @@ class Autonomia::Guide::Tarefas::Lote
     # #3117: a tarefa vale para quem não administra; cada item sai com a permissão dela. Quem saiu da conta não segue.
     return 'fora_da_conta' if @contexto.account_user.nil?
 
+    'mensagens' if lotes_na_janela.any? { |lote| falou_com_cliente?(lote, lote.updated_at + JANELA_DE_MENSAGENS) }
+  end
+
+  # O lote anterior e os que ainda estavam na janela enquanto ele rodava: a automação de um pode falar durante o outro.
+  def lotes_na_janela
     anterior = @tarefa.execucoes.order(:id).last
-    'mensagens' if anterior && @tarefa.mensagem_saiu?(anterior.created_at, anterior.updated_at + JANELA_DE_MENSAGENS)
+    anterior ? @tarefa.execucoes.where(updated_at: (anterior.created_at - JANELA_DE_MENSAGENS - FOLGA_DO_PREPARO)..) : []
   end
 
   def executar_lote(itens)
-    inicio = Time.current
-    execucao = ::Autonomia::Guide::Execucao.create!(account: @tarefa.account, user: @tarefa.user, tarefa: @tarefa)
     preparo = ::Autonomia::Guide::Tarefas::Preparo.new(contexto: @contexto, receita: @receita)
     preparados = preparo.preparar(itens.map(&:record_id), prazo: relogio + PRAZO)
+    # Só daqui em diante o lote muda alguma coisa: a mensagem que saiu durante o preparo não foi ele que acordou.
+    execucao = ::Autonomia::Guide::Execucao.create!(account: @tarefa.account, user: @tarefa.user, tarefa: @tarefa)
     contagem = executar(preparados, itens.index_by(&:record_id), execucao)
-    depois(execucao, inicio, contagem, preparo.custo)
+    depois(execucao, contagem, preparo.custo)
   rescue ::Autonomia::Guide::Tarefas::Preparo::CotaEsgotada
-    descartar_vazia(execucao)
     pausar('cota_jev')
   rescue ::Autonomia::Guide::Tarefas::Gerador::Falhou
-    descartar_vazia(execucao)
     pausar('gerar_falhou')
   end
 
@@ -140,23 +150,32 @@ class Autonomia::Guide::Tarefas::Lote
     item.concluir!(resultado.ok ? Item::FEITO : Item::FALHOU, resultado.ok ? nil : resultado.mensagem)
   end
 
-  def depois(execucao, inicio, contagem, custo)
+  def depois(execucao, contagem, custo)
     @tarefa.update!(lotes: @tarefa.lotes + 1, custo: @tarefa.custo + custo, batimento_em: Time.current,
                     expira_em: [@tarefa.expira_em, execucao.expira_em].max)
     @tarefa.contar!
     guardar_canario(execucao, contagem) if @tarefa.lotes == 1
-    pausar_ou_seguir(motivo_depois(execucao.reload, inicio, contagem))
+    pausar_ou_seguir(motivo_depois(execucao.reload, contagem))
   end
 
-  def motivo_depois(execucao, inicio, contagem)
-    return 'pendencia' if execucao.pendencias.any?
-    return 'mensagens' if @tarefa.mensagem_saiu?(inicio, Time.current)
+  def motivo_depois(execucao, contagem)
+    return 'pendencia' if pendencia_nova?(execucao)
+    return 'mensagens' if falou_com_cliente?(execucao, Time.current)
     # Sem nada por fazer não há o que pausar: o relatório final já mostra o que não ficou pronto.
     return unless @tarefa.itens.pendentes.exists?
     return 'falhas' if contagem.values_at(*Item::COM_PROBLEMA).sum > contagem.values.sum * MAX_FALHAS
     return 'custo' if @tarefa.custo > @tarefa.teto_custo
 
     'canario' if @tarefa.lotes == 1
+  end
+
+  def pendencia_nova?(execucao) = execucao.pendencias.any? && !@tarefa.aceito?('pendencia')
+
+  def falou_com_cliente?(execucao, ate)
+    return false if @tarefa.aceito?('mensagens')
+
+    inicio = [execucao.created_at, @tarefa.mensagens_conferidas_ate].compact.max
+    ::Autonomia::Guide::Tarefas::MensagensDoLote.new(execucao).saiu?(inicio, ate)
   end
 
   def pausar_ou_seguir(motivo)
@@ -173,13 +192,6 @@ class Autonomia::Guide::Tarefas::Lote
   def guardar_canario(execucao, contagem)
     @tarefa.update!(canario: { 'tabelas' => execucao.mudancas.reorder(nil).group(:tabela).count, 'jobs' => execucao.reload.jobs,
                                'itens' => contagem.values.sum })
-  end
-
-  def descartar_vazia(execucao)
-    return false unless execucao&.passos&.empty?
-
-    execucao.destroy!
-    true
   end
 
   def pedir_ok

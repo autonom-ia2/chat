@@ -17,6 +17,15 @@ module CampaignJourney::TemplatePlaceholders
     tokens(text.to_s).map { |token| token[:key] && values.key?(token[:key]) ? values[token[:key]].to_s : token[:raw] }.join
   end
 
+  # The body values of a processed_params in any format the send accepts: by part ({ body: { '1' => 'Ana' } }), loose
+  # ({ '1' => 'Ana' }) or by position (['Ana']).
+  def body_values(processed)
+    return processed.each.with_index(1).to_h { |value, position| [position.to_s, value] } if processed.is_a?(Array)
+    return {} unless processed.is_a?(Hash)
+
+    processed['body'].is_a?(Hash) ? processed['body'] : processed
+  end
+
   # [{ raw: 'Olá ' }, { raw: '{{1}}', key: '1' }, ...]
   def tokens(text)
     result = []

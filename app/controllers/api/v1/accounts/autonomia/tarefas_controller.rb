@@ -32,7 +32,7 @@ class Api::V1::Accounts::Autonomia::TarefasController < Api::V1::Accounts::BaseC
   end
 
   def retomar
-    mudar('retomar', motivo_pausa: nil, mensagens_conferidas_ate: Time.current, batimento_em: Time.current) { andar }
+    mudar('retomar', **@tarefa.ao_retomar) { andar }
   end
 
   def cancelar

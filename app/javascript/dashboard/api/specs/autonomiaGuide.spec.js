@@ -64,6 +64,18 @@ describe('#AutonomiaGuideAPI — a ação do cartão', () => {
     expect(corpo).toEqual({ acao: 'x', dados: { a: 1 }, pedido_id: 'p1' });
   });
 
+  // #4085 — a hora marcada passou, e a pessoa tocou em "Mandar agora".
+  it('"Mandar agora" vai marcado, também na repetição', () => {
+    [false, true].forEach(repeticao =>
+      AutonomiaGuideAPI.executarAcao({ acao: 'x', repeticao, agora: true })
+    );
+
+    expect(post.mock.calls.map(([, corpo]) => corpo.agora)).toEqual([
+      true,
+      true,
+    ]);
+  });
+
   it('o "Não" vai para o endereço próprio', () => {
     AutonomiaGuideAPI.recusarAcao('p1');
 

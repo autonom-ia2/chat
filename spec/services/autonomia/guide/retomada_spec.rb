@@ -154,6 +154,25 @@ RSpec.describe Autonomia::Guide::Retomada do
       expect(conversa.turnos.count).to eq(2)
     end
 
+    # #4085 — a hora marcada passa enquanto o pedido espera a retomada: nada sai, e o toque pergunta de novo.
+    it 'a campanha guardada que perdeu a hora espera o toque, e ele não a manda', :aggregate_failures do
+      acao = { nome: 'POST campaigns', dados: { caminho: {}, corpo: { title: 'Natal', scheduled_at: 5.minutes.from_now.iso8601 } },
+               descricao: { frase: 'Mandar às 10h.', marcada: { ate: 5.minutes.from_now.iso8601, depois: '', frase: 'Mandar agora.' } } }
+      Autonomia::Guide::Turno.concluir(pedido, { text: '', available: true, acao: Autonomia::Guide::FilaDeAcoes.montar([acao]) }, {})
+      expect(Autonomia::Guide::Acoes).not_to receive(:new)
+
+      travel 10.minutes do
+        rodar
+
+        expect(lido['acao']['descricao']['frase']).to eq('Mandar às 10h.')
+        toque = Autonomia::Guide::AcaoConfirmada.new(account: conta, user: admin, account_user: conta.account_users.first,
+                                                     pedido: { acao: acao[:nome], dados: acao[:dados], pedido_id: pedido })
+        desfecho = I18n.with_locale(:pt_BR) { toque.perform }
+        expect(desfecho.estado).to eq('hora_passou')
+        expect(desfecho.descricao['conserto']).to include('rotulo' => 'Escolher outra hora', 'mesmo_assim' => 'Mandar agora')
+      end
+    end
+
     it 'a mensagem que o Guia tinha lido na tentativa que caiu volta para ele ler, na ordem' do
       cair_no_meio do
         %w[primeira segunda].each do |texto|
