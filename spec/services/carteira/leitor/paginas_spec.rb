@@ -248,8 +248,10 @@ RSpec.describe Carteira::Leitor::Paginas do
     allow(processadores::Ocr).to receive(:ler).and_return('')
     expect(lidas.call(parcelas, :sem_texto)).to eq([true, true])
     expect(lidas.call(parcelas, parcelas, maximo: 1)).to eq([true, false])
-    allow(processadores::Ocr).to receive(:ler).and_raise(processadores::Ocr::Falhou)
     allow_any_instance_of(described_class).to receive(:em_branco?).and_return(false) # rubocop:disable RSpec/AnyInstance
+    allow(processadores::Ocr).to receive(:ler).and_return('11 10/12/2026')
+    expect(lidas.call(parcelas, :sem_texto)).to eq([true, false])
+    allow(processadores::Ocr).to receive(:ler).and_raise(processadores::Ocr::Falhou)
     expect(lidas.call(parcelas, :sem_texto)).to eq([true, false])
     stub_const("#{described_class}::MAXIMO_POR_PAGINA", 20)
     expect(lidas.call(parcelas)).to eq([false])
