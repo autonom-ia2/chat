@@ -564,6 +564,123 @@ describe('AutonomiaGuideContainer', () => {
     expect(AutonomiaGuideAPI.executarAcao).toHaveBeenCalledOnce();
   });
 
+  // #4085 — a pessoa leu "às 10h" e só tocou às 10h20: nada sai sem ela escolher.
+  describe('quando a hora marcada já passou', () => {
+    const conserto = {
+      falta: 'A hora marcada já passou. Mando agora?',
+      rotulo: 'Escolher outra hora',
+      pedido: 'Quero escolher outra hora para a campanha "Natal".',
+      mesmo_assim: 'Mandar agora',
+      agora: true,
+    };
+    const CAMPANHA = {
+      nome: 'POST campaigns',
+      dados: { corpo: { title: 'Natal' } },
+      descricao: { frase: 'Mandar às 10h.', volta: 'Dá para cancelar.' },
+    };
+    const depois = () =>
+      vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 1000);
+    const tocarTarde = async (extra = {}) => {
+      const store = useAutonomiaGuideStore();
+      store.addAssistantMessage({
+        content: 'Confira.',
+        acao: { ...CAMPANHA, ...extra },
+        pedidoId: 'p1',
+      });
+      // O que ela escreveu antes do toque não responde à pergunta nova.
+      store.addUserMessage('Vou ver com o time.');
+      AutonomiaGuideAPI.executarAcao.mockRejectedValueOnce({
+        response: {
+          status: 422,
+          data: {
+            acao_estado: 'hora_passou',
+            error: conserto.falta,
+            descricao: { frase: 'Mandar às 10h.', conserto },
+          },
+        },
+      });
+      wrapper = mountGuide();
+      await flushPromises();
+      await findByLabel(wrapper, 'AUTONOMIA_GUIDE.ACTION.CONFIRM').trigger(
+        'click'
+      );
+      await flushPromises();
+    };
+
+    it('troca o "Sim" pelos dois caminhos e não promete mais cancelar', async () => {
+      await tocarTarde();
+
+      expect(
+        findByLabel(wrapper, 'AUTONOMIA_GUIDE.ACTION.CONFIRM')
+      ).toBeFalsy();
+      expect(wrapper.get('[data-sem-desfazer]').text()).toBe(conserto.falta);
+      expect(wrapper.text()).not.toContain('Dá para cancelar.');
+      expect(findByLabel(wrapper, conserto.rotulo)).toBeTruthy();
+      expect(findByLabel(wrapper, conserto.mesmo_assim)).toBeTruthy();
+    });
+
+    it('"Mandar agora" vai uma vez só, e o cartão deixa de falar na hora velha', async () => {
+      await tocarTarde();
+      AutonomiaGuideAPI.executarAcao.mockResolvedValue({
+        data: {
+          mensagem: 'Feito.',
+          descricao: { frase: 'Mandar agora mesmo.' },
+        },
+      });
+      const mandar = () => findByLabel(wrapper, conserto.mesmo_assim);
+
+      // O segundo toque de um toque duplo no "Sim" cai aqui, e não vale.
+      await mandar().trigger('click');
+      expect(AutonomiaGuideAPI.executarAcao).toHaveBeenCalledOnce();
+
+      const relogio = depois();
+      const botao = mandar();
+      await botao.trigger('click');
+      await botao.trigger('click');
+      relogio.mockRestore();
+      await flushPromises();
+
+      expect(AutonomiaGuideAPI.executarAcao).toHaveBeenCalledTimes(2);
+      expect(AutonomiaGuideAPI.executarAcao).toHaveBeenLastCalledWith({
+        acao: CAMPANHA.nome,
+        dados: CAMPANHA.dados,
+        pedidoId: 'p1',
+        agora: true,
+      });
+      const cartao = wrapper.get('[data-cartao-acao]').text();
+      expect(cartao).toContain('Mandar agora mesmo.');
+      expect(cartao).not.toContain('10h');
+    });
+
+    it('"Escolher outra hora" segue na conversa, e a próxima da fila aparece', async () => {
+      await tocarTarde({
+        fila: {
+          posicao: 1,
+          total: 2,
+          proximas: [
+            {
+              pedido_id: 'p2',
+              nome: 'apagar_etiqueta',
+              dados: { id: 3 },
+              descricao: { frase: 'Vou apagar a etiqueta antiga.' },
+              fila: { posicao: 2, total: 2 },
+            },
+          ],
+        },
+      });
+      const relogio = depois();
+      await findByLabel(wrapper, conserto.rotulo).trigger('click');
+      await flushPromises();
+      relogio.mockRestore();
+
+      expect(wrapper.text()).toContain(conserto.pedido);
+      expect(AutonomiaGuideAPI.recusarAcao).toHaveBeenCalledWith('p1');
+      expect(findByLabel(wrapper, conserto.mesmo_assim)).toBeFalsy();
+      expect(wrapper.text()).toContain('Vou apagar a etiqueta antiga.');
+      expect(AutonomiaGuideAPI.executarAcao).toHaveBeenCalledOnce();
+    });
+  });
+
   it('sends a single request when confirm is clicked twice', async () => {
     comAcaoProposta();
     AutonomiaGuideAPI.executarAcao.mockReturnValue(new Promise(() => {}));

@@ -381,7 +381,8 @@ watch(
 // Reaberta a conversa, o cartão da fila volta para junto do primeiro, e a ordem
 // não diz mais o que veio antes dele: vale o toque no conserto ou a mesma ação
 // proposta de novo. Quem diz qual é a campanha é o registro; a nova, sem ele, é
-// o nome.
+// o nome. O mesmo na hora marcada que passou: o que a pessoa escreveu entre o
+// cartão e o toque não responde à pergunta nova.
 const qualAcao = ({ nome, dados }) => {
   const corpo = dados?.corpo || {};
   const titulo = (corpo.campaign || corpo).title;
@@ -393,7 +394,7 @@ const respondida = ({ id, acao, chegouEm }) => {
 
   // A que não foi enviada ainda não respondeu nada: o botão do conserto continua.
   const depois = naConversa.value.filter(outra => outra.id > id);
-  if (acao.fila?.posicao > 1 && !chegouEm)
+  if (conserto.agora || (acao.fila?.posicao > 1 && !chegouEm))
     return depois.some(
       outra =>
         outra.message.content === conserto.pedido ||

@@ -18,8 +18,8 @@ const ESTADOS_PARADOS = ['aguardando', 'cancelada'];
 // #4085 — a próxima ação aparece com os botões no lugar dos da anterior. O segundo
 // toque de um toque duplo cairia nela, e ela não tem desfazer.
 const TOQUE_DUPLO_MS = 600;
-const acabouDeChegar = ({ chegouEm }) =>
-  Boolean(chegouEm) && Date.now() - chegouEm < TOQUE_DUPLO_MS;
+const acabouDeChegar = ({ chegouEm = 0, trocouEm = 0 }) =>
+  Date.now() - Math.max(chegouEm, trocouEm) < TOQUE_DUPLO_MS;
 
 const podeConfirmar = estado => ESTADOS_PARADOS.includes(estado);
 const mostraBotoes = estado => podeConfirmar(estado) || estado === 'executando';
@@ -70,9 +70,11 @@ export function useAcaoDoGuia({ aoConfirmar }) {
     estado,
     resultado,
     tela = null,
+    descricao = null,
     avisoSeSumiu,
   }) => {
     const mesmaConta = accountId.value === conta;
+    if (mesmaConta && descricao) store.atualizarDescricao(id, descricao);
     if (mesmaConta && store.marcarAcao(id, estado, resultado, tela)) return;
     useAlert(avisoSeSumiu);
   };
@@ -112,6 +114,8 @@ export function useAcaoDoGuia({ aoConfirmar }) {
     // o desfecho não pode cair na conversa de outra conta.
     const conta = accountId.value;
     const mudouDeIdeia = item.acaoEstado === 'cancelada';
+    // #4085 — o cartão já disse que a hora passou, e o botão é "Mandar agora".
+    const agora = !repeticao && item.acao.descricao.conserto?.agora === true;
     store.marcarAcao(item.id, 'executando');
     if (repeticao) store.conferindoAcao(item.id);
     try {
@@ -123,6 +127,7 @@ export function useAcaoDoGuia({ aoConfirmar }) {
           pedidoId: item.pedidoId,
           ...(repeticao && { repeticao }),
           ...(mudouDeIdeia && { mudouDeIdeia }),
+          ...(agora && { agora }),
         },
         conta
       );
@@ -132,6 +137,7 @@ export function useAcaoDoGuia({ aoConfirmar }) {
         id: item.id,
         estado: 'feita',
         resultado: data.mensagem,
+        descricao: data.descricao,
         avisoSeSumiu: t('AUTONOMIA_GUIDE.ACTION.LOST'),
       });
       aoConfirmar(item.acao.nome);
@@ -145,11 +151,23 @@ export function useAcaoDoGuia({ aoConfirmar }) {
           id: item.id,
           estado: 'feita',
           resultado: corpo.mensagem,
+          descricao: corpo.descricao,
           avisoSeSumiu: t('AUTONOMIA_GUIDE.ACTION.LOST'),
         });
         // Feita em outra aba também mudou o registro: a tela que o mostra relê.
         avisarContaMudou([item.acao.nome]);
         aoConfirmar(item.acao.nome);
+        return;
+      }
+      // #4085 — tocou depois da hora marcada: nada saiu, e o cartão pergunta de novo.
+      if (corpo?.acao_estado === 'hora_passou') {
+        entregarDesfecho({
+          conta,
+          id: item.id,
+          estado: 'aguardando',
+          descricao: corpo.descricao,
+          avisoSeSumiu: corpo.error,
+        });
         return;
       }
       // #4083 — com certeza não foi feita: os botões voltam, com a frase.
@@ -183,6 +201,7 @@ export function useAcaoDoGuia({ aoConfirmar }) {
           estado: SEM_CERTEZA,
           resultado: frase,
           tela: corpo?.tela,
+          descricao: corpo?.descricao,
           avisoSeSumiu: frase,
         });
         return;
@@ -195,6 +214,7 @@ export function useAcaoDoGuia({ aoConfirmar }) {
         id: item.id,
         estado: 'falhou',
         resultado: texto,
+        descricao: corpo?.descricao,
         // Aqui a ação não rodou, então o aviso é o próprio motivo da falha —
         // dizer "executou mas você saiu" seria mentira.
         avisoSeSumiu: texto,
@@ -262,8 +282,13 @@ export function useAcaoDoGuia({ aoConfirmar }) {
   };
 
   // O botão que leva ao que falta na campanha: manda a pergunta na conversa.
+  // Com outras ações na fila, a da hora que passou sai do caminho: a próxima aparece.
   const consertarAcao = (item, perguntar) => {
-    if (!acabouDeChegar(item)) perguntar(item.acao.descricao.conserto.pedido);
+    if (acabouDeChegar(item)) return;
+    const { conserto } = item.acao.descricao;
+    // O Guia ainda está ocupado: o cartão fica como está.
+    if (perguntar(conserto.pedido) === false) return;
+    if (conserto.agora && item.acao.fila?.proximas?.length) recusarAcao(item);
   };
 
   // Já houve um envio e o cartão não tem desfecho: pergunta ao servidor no que deu.

@@ -303,6 +303,13 @@ pt_BR:
           mensagem:
             rotulo: 'Completar a mensagem'
             pedido: 'Quero completar a mensagem desta campanha. Me pergunte só o que falta.'
+          hora:
+            falta: 'A hora marcada já passou. Mando agora ou você escolhe outra hora?'
+            rotulo: 'Escolher outra hora'
+            pedido: 'Quero escolher outra hora para a campanha "%{nome}".'
+            mesmo_assim: 'Mandar agora'
+            sem_volta: 'Se mandar agora, não dá mais para cancelar.'
+            para_no_meio: 'Se mandar agora, só dá para cancelar para quem ainda não recebeu.'
         falta_o_publico: 'Falta escolher quem vai receber.'
         hoje_ninguem: 'Hoje ninguém receberia esta campanha.'
         falta_a_mensagem: 'Falta preencher uma parte da mensagem.'

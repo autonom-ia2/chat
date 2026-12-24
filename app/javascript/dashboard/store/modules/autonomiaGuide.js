@@ -631,6 +631,15 @@ const marcarAcao = (id, estado, resultado = null, tela = null) => {
   return true;
 };
 
+// #4085 — a hora marcada passou: o servidor devolve o que o cartão mostra agora.
+// Os botões trocam de lugar, e o segundo toque de um toque duplo não vale.
+const atualizarDescricao = (id, descricao) => {
+  const registro = state.messages.find(m => m.id === id);
+  if (!registro) return;
+  registro.acao = { ...registro.acao, descricao };
+  registro.trocouEm = Date.now();
+};
+
 // #4083 — o pedido saiu e ninguém sabe ainda no que deu: a ação segue em
 // `executando`, e quem a mostra (a voz) pode dizer que está conferindo.
 const conferindoAcao = id => {
@@ -682,6 +691,7 @@ export const useAutonomiaGuideStore = () => ({
   textoDosPedidos,
   perguntaPendente,
   marcarAcao,
+  atualizarDescricao,
   conferindoAcao,
   atualizarExecucao,
   marcarAutomacao,

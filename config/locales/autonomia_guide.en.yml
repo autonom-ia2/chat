@@ -303,6 +303,13 @@ en:
           mensagem:
             rotulo: 'Complete the message'
             pedido: 'I want to complete the message of this campaign. Ask me only for what is missing.'
+          hora:
+            falta: 'The scheduled time has passed. Should I send it now, or do you want to pick another time?'
+            rotulo: 'Pick another time'
+            pedido: 'I want to pick another time for the campaign "%{nome}".'
+            mesmo_assim: 'Send now'
+            sem_volta: 'If you send it now, it can no longer be canceled.'
+            para_no_meio: 'If you send it now, you can only cancel for people who have not received it yet.'
         falta_o_publico: 'You still need to choose who gets it.'
         hoje_ninguem: 'Nobody would get this campaign today.'
         falta_a_mensagem: 'Part of the message still needs to be filled in.'

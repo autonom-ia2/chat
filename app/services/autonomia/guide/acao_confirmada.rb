@@ -7,12 +7,15 @@
 # A trava impede que dois cliques ao mesmo tempo passem.
 class Autonomia::Guide::AcaoConfirmada
   # `tela`: onde a pessoa vê se foi feito, quando nem o dado responde.
-  Desfecho = Struct.new(:estado, :mensagem, :tela, :na_hora, keyword_init: true)
+  # `descricao`: o que o cartão passa a mostrar, quando a hora marcada passou.
+  Desfecho = Struct.new(:estado, :mensagem, :tela, :na_hora, :descricao, keyword_init: true)
 
   # O que só a tela lê; no turno ficam `comecou`, `feita` e `falhou`.
   EXECUTANDO = 'executando'.freeze
   NAO_FEITA = 'nao_feita'.freeze
   SEM_CERTEZA = 'sem_certeza'.freeze
+  # A pessoa tocou depois da hora que o cartão mostrou (#4085): nada foi feito, e ele pergunta de novo.
+  HORA_PASSOU = 'hora_passou'.freeze
 
   RECUSADAS = [::Autonomia::Guide::Turno::ACAO_FALHOU, ::Autonomia::Guide::Turno::ACAO_CANCELADA].freeze
 
@@ -28,13 +31,17 @@ class Autonomia::Guide::AcaoConfirmada
     @acao = pedido[:acao]
     @dados = pedido[:dados]
     @pedido_id = pedido[:pedido_id].to_s.presence
+    # O toque em "Mandar agora", no cartão que já disse que a hora passou.
+    @agora = pedido[:agora] == true
     @repeticao = repeticao
   end
 
   def perform
     return sem_turno if turno.nil?
 
-    feita? ? guardado : com_a_trava { na_trava }
+    desfecho = feita? ? guardado : com_a_trava { na_trava }
+    desfecho.descricao = turno.acao['descricao'] if hora.passou?
+    desfecho
   end
 
   # O "Não" no cartão. Nunca executa: o "Sim" que já começou em outra aba não vira recusa, ele é conferido, e só o que não
@@ -84,9 +91,28 @@ class Autonomia::Guide::AcaoConfirmada
     # repetição da tela não executa. Um toque novo da pessoa tenta de novo.
     return guardado if @repeticao && RECUSADAS.include?(turno.acao_estado)
 
+    return perguntar_a_hora if hora.passou? && !@agora
+
+    comecar
+    executar
+  end
+
+  def comecar
+    if hora.passou?
+      @dados = hora.dados_de_agora(@dados)
+      turno.acao = hora.como_agora
+    end
     turno.update!(acao_estado: ::Autonomia::Guide::Turno::ACAO_COMECOU, acao_resultado: nil,
                   diagnostico: turno.diagnostico.to_h.merge(::Autonomia::Guide::ConferenciaDaAcao::COMECOU_EM => Time.current.iso8601(6)))
-    executar
+  end
+
+  # A hora que o cartão mostrou, lida do turno: o que a tela manda não muda isso.
+  def hora = ::Autonomia::Guide::CartaoDaCampanha::HoraMarcada.new(turno.acao)
+
+  # Fica no turno, à espera do toque: a conversa reaberta já mostra a pergunta nova, mesmo depois de um "Não".
+  def perguntar_a_hora
+    turno.update!(acao: hora.com_a_pergunta, acao_estado: nil, acao_resultado: nil)
+    Desfecho.new(estado: HORA_PASSOU, mensagem: turno.acao.dig('descricao', 'conserto', 'falta'))
   end
 
   def executar

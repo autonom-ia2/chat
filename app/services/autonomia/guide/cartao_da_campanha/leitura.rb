@@ -46,11 +46,19 @@ class Autonomia::Guide::CartaoDaCampanha::Leitura
   def frase(pessoas = nil)
     return unless manda? && nome.present?
 
-    frases = pessoas ? 'frase_com_pessoas' : 'frase'
-    return texto("#{frases}.no_dia", nome: nome, pessoas: pessoas, dia: dia, hora: hora_curta) if marcada
+    return escrita('no_dia', pessoas, dia: dia, hora: hora_curta) if marcada
 
-    texto("#{frases}.#{quando == agora ? 'agora' : 'sem_hora'}", nome: nome, pessoas: pessoas)
+    escrita(quando == agora ? 'agora' : 'sem_hora', pessoas)
   end
+
+  # A frase de quem escolhe mandar já, depois que a hora marcada passou (`HoraMarcada`).
+  def frase_de_agora(pessoas) = escrita('agora', pessoas)
+
+  # O pedido traz a hora do envio: criar, agendar ou mudar a hora.
+  def muda_a_hora? = @valores['scheduled_at'].present?
+
+  # Com o envio andando, ainda dá para cancelar o de quem não recebeu.
+  def para_no_meio? = false
 
   # Até a hora marcada dá para cancelar ou apagar, em todos os canais. nil: não tem volta.
   def volta = (texto('volta.agendada') if envia? && marcada)
@@ -69,6 +77,8 @@ class Autonomia::Guide::CartaoDaCampanha::Leitura
 
   # A hora marcada, como a plataforma a lê; ArgumentError quando não é uma hora.
   def hora = nil
+
+  def escrita(quando, pessoas, **) = texto("#{pessoas ? 'frase_com_pessoas' : 'frase'}.#{quando}", nome: nome, pessoas: pessoas, **)
 
   # "24/12 (quinta)". Longe de hoje, com o ano: um ano trocado não pode passar despercebido.
   def dia

@@ -10,6 +10,7 @@ class Autonomia::Guide::CartaoDaCampanha::DoEmail < Autonomia::Guide::CartaoDaCa
                       'contact.email' => 'cliente.email', 'empresa' => 'empresa_cliente.nome' }.freeze
 
   def existe? = campanha.present?
+  def para_no_meio? = true
   def nome = campanha.name
   def assunto = legivel(campanha.subject.to_s)
   def outro_assunto = legivel(segunda_gravada(ligacao).to_h['subject'].to_s)

@@ -39,7 +39,9 @@ class Autonomia::Guide::CartaoDaCampanha
   # O que muda no resto do cartão: a frase com quantas pessoas, o dia e a hora, se dá para cancelar e, faltando algo, o
   # que falta e o botão que leva ao conserto no lugar do "Sim". `campanha` é o nome que a frase com o número não diz: a
   # memória do Guia guarda os dois (`Memorias::Linha`).
-  def decisao = { frase: frase, campanha: (@lida.nome if frase && pessoas), alcance: alcance, volta: @lida.volta, conserto: conserto }.compact
+  def decisao
+    { frase: frase, campanha: (@lida.nome if frase && pessoas), alcance: alcance, volta: @lida.volta, conserto: conserto, marcada: marcada }.compact
+  end
 
   # As linhas, já com o rótulo. O que não deu para saber não vira linha, e o que a frase já diz não se repete.
   def linhas
@@ -83,6 +85,15 @@ class Autonomia::Guide::CartaoDaCampanha
 
   # Ao mudar e ao retomar, a frase é a de quem entendeu o pedido e não traz o número: ele vai junto do botão.
   def alcance = (@lida.alcance if pessoas && frase.nil? && conserto.nil?)
+
+  # A hora que este cartão mostra, para conferir no toque (`HoraMarcada`), e o que ele passa a dizer se ela já tiver passado.
+  def marcada
+    return unless @lida.envia? && @lida.muda_a_hora? && @lida.marcada
+
+    { ate: @lida.marcada.iso8601, depois: rotulo("conserto.hora.#{@lida.para_no_meio? ? 'para_no_meio' : 'sem_volta'}"),
+      pedido: I18n.t('autonomia.guide.campanha.conserto.hora.pedido', nome: @lida.nome),
+      frase: @lida.frase_de_agora(pessoas), campanha: (@lida.nome if pessoas), linha: rotuladas(quando: @lida.quando).first }.compact
+  end
 
   def conserto
     return falta(:publico, :falta_o_publico) if falta_o_publico?
