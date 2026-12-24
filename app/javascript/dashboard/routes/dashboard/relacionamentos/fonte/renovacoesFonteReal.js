@@ -5,10 +5,10 @@
 // `etapa_de_outro_funil`, `dias_invalidos`).
 //
 // O que a tela espera do servidor em `GET seguros/renovacoes`:
-//   ajustes:     { funilId, etapaId, dias, mensagens } (funil e etapa nulos
-//                enquanto a escolha não vale: ninguém escolheu, o funil foi
-//                arquivado, ou o funil ou a etapa foram apagados; `mensagens`
-//                só quando a conta tem as mensagens de renovação);
+//   ajustes:     { funilId, etapaId, dias } (funil e etapa nulos enquanto a
+//                escolha não vale: ninguém escolheu, o funil foi arquivado, ou
+//                o funil ou a etapa foram apagados);
+//   aviso:       o lembrete ao cliente (carteira/avisoAoCliente.js, #4143);
 //   escolha:     como está a escolha do funil (`feita`, `nunca_feita`,
 //                `funil_arquivado`, `sumiu`);
 //   funis:       [{ id, nome, etapas: [{ id, nome }] }];
@@ -24,15 +24,13 @@
 // Elas entram no "mudou" e voltam no salvar; sem a chave, nada disso vem nem
 // vai. `cotacoes()` é o consumo de cotações do mês (só contagens).
 import SegurosAPI from 'dashboard/api/relacionamentosSeguros';
-import { temMensagens } from '../carteira/ajustesDaRenovacao';
+import WhatsappTemplatesAPI from 'dashboard/api/whatsappTemplates';
 import { escolhasDaCotacao } from '../carteira/cotacaoDaRenovacao';
 import { funilParou } from '../carteira/funilDasRenovacoes';
 import { noServidor } from './carteiraFonteReal';
 
 // Só as escolhas desta tela: o que o servidor guardar a mais não entra na
-// conta do "mudou". A escolha das mensagens só entra quando o servidor a manda:
-// sem ela, a tela não tem o cartão e não manda `mensagens` de volta (o servidor
-// só muda o que veio).
+// conta do "mudou" (o servidor só muda o que veio).
 const ondeEQuando = ({ funilId = null, etapaId = null, dias }) => ({
   funilId,
   etapaId,
@@ -40,7 +38,6 @@ const ondeEQuando = ({ funilId = null, etapaId = null, dias }) => ({
 });
 const ajustesDaTela = ajustes => ({
   ...ondeEQuando(ajustes),
-  ...(temMensagens(ajustes) ? { mensagens: ajustes.mensagens } : {}),
   ...escolhasDaCotacao(ajustes),
 });
 
@@ -63,14 +60,35 @@ export const renovacoesFonteReal = () => ({
     };
   },
   // O que volta é o que ficou guardado, com as mesmas escolhas que foram
-  // mandadas: quem não tinha o cartão de mensagens (ou o da cotação) continua
-  // sem ele.
+  // mandadas: quem não tinha o cartão da cotação continua sem ele.
   async salvar(ajustes) {
     const mandados = ajustesDaTela(ajustes);
     const guardados = await noServidor(() =>
       SegurosAPI.salvarRenovacoes(mandados)
     );
     return soAsMandadas(mandados, guardados);
+  },
+  // #4143 — liga, desliga ou troca o WhatsApp do lembrete ao cliente.
+  // `autorizacao`: a que a pessoa leu, quando o toque também aceita o custo da
+  // Meta. Ela vai antes, pela rota própria (a mesma da tela de modelos): se não
+  // for aceita, nada liga.
+  async mudarAviso({ ligado, caixaId, autorizacao }) {
+    if (autorizacao) {
+      await noServidor(() =>
+        WhatsappTemplatesAPI.updateConsent({
+          acao: 'ligar',
+          marcas: [autorizacao.marca],
+          versaoAviso: autorizacao.versao,
+        })
+      );
+    }
+    const guardados = await noServidor(() =>
+      SegurosAPI.salvarRenovacoes({
+        avisarCliente: ligado,
+        ...(caixaId ? { avisoCaixaId: caixaId } : {}),
+      })
+    );
+    return guardados.aviso;
   },
   resultados: () => noServidor(() => SegurosAPI.resultados()),
   cotacoes: () => noServidor(() => SegurosAPI.cotacoes()),

@@ -1,0 +1,87 @@
+# A mensagem do lembrete da renovação (#4143) para um cliente. Vai na conversa aberta mais recente dele nessa caixa, ou numa
+# nova quando não há nenhuma. Dentro da janela de 24 h, e sempre no WhatsApp conectado pelo celular, sai o texto; fora dela, o
+# modelo que a Meta aprovou (Modelos), com os dois botões. Vai sem remetente e não mexe em quem cuida da conversa.
+#
+# `impedimento` é conferido antes. ESPERAR: a caixa desconectou, a equipe e o cliente estão conversando (houve mensagem há pouco),
+# nenhum modelo pode sair ainda ou o conector não respondeu; a próxima passada da rotina tenta de novo. SEM_WHATSAPP: o número
+# do cliente não tem WhatsApp, e insistir não adianta.
+class Carteira::Renovacao::AvisoAoCliente::Envio
+  Aviso = Carteira::Renovacao::AvisoAoCliente
+  Numero = Crm::BookingV2::Notices::WahaChat
+  CONVERSANDO = 2.hours
+  ESPERAR = :esperar
+  SEM_WHATSAPP = 'no_whatsapp'.freeze
+
+  # vez: Destinatarios::Vez.
+  def initialize(config, contato, vez)
+    @contato = contato
+    @vez = vez
+    @caixa = Aviso.caixa(config)
+  end
+
+  # -> nil quando pode sair.
+  def impedimento
+    return ESPERAR if @caixa.nil? || Aviso.caiu?(@caixa) || conversando?
+    return (ESPERAR if modelo.nil?) unless livre?
+
+    do_numero if conversa.nil?
+  end
+
+  # passos: os ids dos passos da história que a mensagem cumpre. -> a mensagem.
+  def mandar(passos)
+    destino = conversa || abrir_conversa
+    params = { content: Aviso::Texto.preencher(momento, valores), private: false, message_type: 'outgoing',
+               content_attributes: { Aviso::MARCA => { passos: passos } }, template_params: (do_modelo unless livre?) }.compact
+    Autonomia::LiteralMessageBuilder.new(nil, destino, ActionController::Parameters.new(params),
+                                         literal_content: true, literal_template_params: !livre?).perform
+  end
+
+  private
+
+  def conversa
+    return @conversa if defined?(@conversa)
+
+    @conversa = Conversation.where(account_id: @caixa.account_id, inbox_id: @caixa.id, contact_id: @contato.id, status: %i[open pending])
+                            .order(:id).last
+  end
+
+  def conversando?
+    conversa.present? && conversa.messages.exists?(message_type: %i[incoming outgoing], created_at: CONVERSANDO.ago..)
+  end
+
+  # No WhatsApp conectado pelo celular, a primeira conversa pergunta antes qual é o chat deste telefone.
+  def do_numero
+    motivo = Numero.new(inbox: @caixa, contact: @contato).prepare
+    motivo == SEM_WHATSAPP ? motivo : (ESPERAR if motivo)
+  end
+
+  def livre?
+    return @livre if defined?(@livre)
+
+    @livre = !Aviso.oficial?(@caixa) || (conversa.present? && Crm::FollowUps::MessagingWindow.new(conversa).can_send_session_message?)
+  end
+
+  def modelo
+    @modelo ||= Aviso::Modelos.para(@caixa, @vez.marco, @contato)
+  end
+
+  def momento
+    livre? ? @vez.marco : modelo.first
+  end
+
+  def valores
+    @valores ||= Aviso::Texto.valores(@contato, @vez.apolices)
+  end
+
+  def do_modelo
+    pronto = modelo.last
+    botoes = pronto[:botoes].map { |botao| { type: 'quick_reply', payload: botao['payload'] } }
+    { name: pronto[:nome], language: pronto[:idioma], processed_params: { body: valores, buttons: botoes } }
+  end
+
+  def abrir_conversa
+    contact_inbox = ContactInbox.find_by(contact_id: @contato.id, inbox_id: @caixa.id) ||
+                    ContactInboxBuilder.new(contact: @contato, inbox: @caixa, source_id: nil).perform
+    ConversationBuilder.new(params: ActionController::Parameters.new(status: 'open'), contact_inbox: contact_inbox).perform
+  end
+end

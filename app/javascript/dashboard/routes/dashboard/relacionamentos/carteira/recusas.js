@@ -45,7 +45,6 @@ export const CODIGOS_DE_RECUSA = [
   'funil_desconhecido',
   'etapa_de_outro_funil',
   'dias_invalidos',
-  'mensagens_invalidas',
   // #2898 — como a renovação termina ("Renovou", "Não renovou", "Desfazer").
   'sem_renovacao',
   'ja_tem_desfecho',

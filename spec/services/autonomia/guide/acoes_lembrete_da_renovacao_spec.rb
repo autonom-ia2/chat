@@ -1,0 +1,22 @@
+require 'rails_helper'
+
+# #4143: o lembrete da renovação ligado passa a falar com os clientes sozinho. O Guia pede a confirmação da pessoa antes de
+# ligar; desligar e mudar o funil têm desfazer.
+RSpec.describe Autonomia::Guide::Acoes do
+  let(:conta_e_admin) { create_account_and_user }
+  let(:acoes) { described_class.new(account: conta_e_admin.first, user: conta_e_admin.last) }
+
+  def desfazivel?(corpo)
+    acoes.desfazivel?('PUT relacionamentos/seguros/renovacoes', { corpo: corpo })
+  end
+
+  it 'ligar pede confirmação, com a chave escrita de qualquer jeito' do
+    expect(desfazivel?({ avisarCliente: true })).to be(false)
+    expect(desfazivel?({ 'avisarCliente' => 'true' })).to be(false)
+  end
+
+  it 'desligar e mudar os dias seguem direto' do
+    expect(desfazivel?({ avisarCliente: false })).to be(true)
+    expect(desfazivel?({ funilId: 1, etapaId: 2, dias: 45 })).to be(true)
+  end
+end

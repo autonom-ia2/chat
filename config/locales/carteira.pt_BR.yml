@@ -61,3 +61,6 @@ pt_BR:
       entraram:
         one: '1 seguro entrou em renovação hoje'
         other: '%{count} seguros entraram em renovação hoje'
+      pedido:
+        titulo: 'Falta a sua autorização'
+        texto: 'Autorize o custo do WhatsApp para o lembrete da renovação chegar aos clientes'

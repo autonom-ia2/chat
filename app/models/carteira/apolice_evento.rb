@@ -32,7 +32,10 @@ class Carteira::ApoliceEvento < ApplicationRecord
   # #3175: o PDF que a busca no conector guardou foi lido e completou o que estava vazio (Carteira::Conector::LerPdf).
   # `mudancas` é o que ele completou; `valores.recusa`, por que não deu para ler; `valores.leitura`, a busca.
   DO_CONECTOR = %w[pdf_lido].freeze
-  TIPOS = (DA_E4 + DAS_PROXIMAS + DA_E6 + DA_E8 + DO_CONECTOR).freeze
+  # #4143: o lembrete da renovação saiu para o cliente. `valores.marco` é 30, 15 ou 7 (dias antes do fim), `valores.vigencia`, o
+  # fim de que ele fala, e `valores.mensagem_id`, a mensagem. O que o WhatsApp recusou depois vira `aviso_nao_saiu`.
+  DO_AVISO_AO_CLIENTE = %w[aviso_renovacao_enviado].freeze
+  TIPOS = (DA_E4 + DAS_PROXIMAS + DA_E6 + DA_E8 + DO_CONECTOR + DO_AVISO_AO_CLIENTE).freeze
 
   belongs_to :apolice, class_name: 'Carteira::Apolice', inverse_of: :eventos
   belongs_to :user, optional: true
