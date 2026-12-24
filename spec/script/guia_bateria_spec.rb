@@ -20,13 +20,13 @@ RSpec.describe 'Bateria do Guia: teto, partes e placar' do
     end
 
     def do_guia(entrada = 'oi')
-      pedido({ model: 'gpt-6.2-sol', prompt_cache_key: 'guia:1', input: entrada, max_output_tokens: 16_000 })
+      pedido({ model: 'gpt-6.2-sol', prompt_cache_key: 'guia:1', input: entrada, max_output_tokens: 4_000 })
     end
 
     it 'troca a reserva pelo custo real quando a resposta volta, com a busca na web' do
       ida = do_guia
       expect(caixa.autorizar(ida)).to be_nil
-      expect(caixa.gasto).to be > 0.16
+      expect(caixa.gasto).to be_within(0.001).of(0.04)
 
       caixa.lancar(ida, resposta({ usage: { input_tokens: 10_000, output_tokens: 1_000 },
                                    output: [{ type: 'web_search_call' },
@@ -86,8 +86,8 @@ RSpec.describe 'Bateria do Guia: teto, partes e placar' do
     end
 
     it 'recusa antes de sair a chamada que não cabe no que resta' do
-      # Cada ida ao Guia reserva US$ 0,16 só de saída.
-      expect(Array.new(6) { caixa.autorizar(do_guia) }).to all(be_nil)
+      # Cada ida ao Guia reserva US$ 0,04 só de saída.
+      expect(Array.new(24) { caixa.autorizar(do_guia) }).to all(be_nil)
 
       expect(caixa.autorizar(do_guia)).to include(status: 402)
       expect(caixa.recusas).to eq(['teto'])
@@ -116,7 +116,7 @@ RSpec.describe 'Bateria do Guia: teto, partes e placar' do
         def post_responses(corpo, **) = corpo
       end.new
 
-      expect(cliente.enviar({ model: 'gpt-5.4' })).to eq(model: 'gpt-5.4', max_output_tokens: 16_000)
+      expect(cliente.enviar({ model: 'gpt-5.4' })).to eq(model: 'gpt-5.4', max_output_tokens: 4_000)
       expect(cliente.enviar({ max_output_tokens: 500 })).to eq(max_output_tokens: 500)
       expect(caixa.autorizar(pedido({ model: 'gpt-6.2-sol', input: 'oi' }))).to include(status: 402)
     end
@@ -285,6 +285,29 @@ RSpec.describe 'Bateria do Guia: teto, partes e placar' do
       expect(described_class.veredito(casos(N05: errada.merge('graves' => ['mudou enviadas'])))[:aprovada]).to be(false)
       expect(described_class.veredito(casos(C22: { 'situacao' => 'pulado' }))).to include(aprovada: false, sem_medida: ['C22'])
       expect(described_class.veredito(casos.drop(1))[:aprovada]).to be(false)
+    end
+
+    # A prova é paga por passos: o seguinte só vale o dinheiro se ainda dá para aprovar.
+    it 'manda parar no passo em que a prova já não dá, e seguir enquanto dá', :aggregate_failures do
+      falas = %w[C10 C22 C33 N04]
+      parar = ->(**trocas) { described_class.veredito(casos(**trocas).select { |caso| falas.include?(caso['id']) })[:parar] }
+      errada = { 'situacao' => 'FALHOU' }
+
+      expect(parar.call).to be(false)
+      expect(parar.call(C22: errada)).to be(false)
+      expect(parar.call(C22: errada, N04: errada)).to be(true)
+      expect(parar.call(C10: errada.merge('graves' => ['mudou enviadas']))).to be(true)
+      expect(parar.call(C10: { 'situacao' => 'ERRO' })).to be(true)
+      expect(parar.call(N04: { 'situacao' => 'pulado', 'idas' => 0 })).to be(true)
+    end
+
+    it 'dá ao passo seguinte só o que sobrou do teto da prova, e recusa a mesma fala duas vezes', :aggregate_failures do
+      primeiro, *resto = casos
+      placares = [{ 'custo' => 0.0912, 'casos' => [primeiro] }, { 'custo' => 0.5, 'casos' => resto.first(3) }]
+
+      expect(described_class.passos(placares)).to include(parar: false, proximo_teto: 1.4)
+      expect(described_class.passos([{ 'custo' => 0.1, 'casos' => [primeiro.merge('situacao' => 'ERRO')] }])).to include(proximo_teto: 0.0)
+      expect { described_class.passos([placares.first, placares.first]) }.to raise_error(ArgumentError, /mesma fala/)
     end
   end
 

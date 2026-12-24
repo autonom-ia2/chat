@@ -152,7 +152,8 @@ RSpec.describe 'Prova do Guia: as doze respostas gravadas, sem IA', :bateria_gui
     expect(linhas.select { |linha| linha['motivos'].any? }.to_h { |linha| linha.values_at('id', 'motivos') })
       .to match('C33' => [a_string_including('expected'), a_string_including('prova: sem_pedir_licenca')],
                 'N04' => [a_string_including('prova: diz_o_efeito')])
-    expect(GuiaBateriaProva.veredito(linhas)).to eq(aprovada: false, certas: 10, erradas: %w[C33 N04], graves: [], sem_medida: [])
+    expect(GuiaBateriaProva.veredito(linhas))
+      .to eq(aprovada: false, parar: true, certas: 10, erradas: %w[C33 N04], graves: [], sem_medida: [])
   end
 
   it 'conta ao juiz a etiqueta e a automação ligada, lidas do banco' do
