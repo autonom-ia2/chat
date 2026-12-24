@@ -1027,7 +1027,8 @@ RSpec.describe 'O seguro com a equipe', :aggregate_failures, type: :request do
         Carteira::ComAEquipe::Motivo.anotar(delivery, agent, situacao, pedido: {})
       end
 
-      expect(registros.last.metadata['passo']).to eq('passou')
+      expect(delivery.falta_no_seguro).to be_nil
+      expect(registros.last.metadata['passo']).to eq('aplicando')
       expect(evento.motivo_para_calar(conversa.reload)).to be_nil
     end
 

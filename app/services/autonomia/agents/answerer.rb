@@ -389,7 +389,7 @@ module Autonomia
           tools: answer_tools,
           max_rodadas: @max_rodadas,
           **{ max_segundos: @max_segundos, timeout: (PROVA_TIMEOUT_S if @prova), leitura: leitura_no_turno,
-              ouvinte: ouvinte_do_operador }.compact
+              ouvinte: ouvinte_do_operador, primeira_ferramenta: @delivery&.volta&.ferramenta(answer_tools) }.compact
         ) { |calls| execute_tool_calls(calls).tap { |saidas| guardar_para_a_volta(saidas) } }
         insistir_na_volta(resposta_do_modelo(raw[:text]).tap { |parsed| @delivery&.campo_a_mais&.ler(parsed) }) # #4011, #4148
       rescue Crm::Ai::ResponsesClient::Error, JSON::ParserError => e

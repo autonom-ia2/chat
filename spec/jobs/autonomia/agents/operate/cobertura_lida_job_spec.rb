@@ -114,6 +114,46 @@ RSpec.describe Autonomia::Agents::Operate::CoberturaLidaJob, :aggregate_failures
       expect(falas).to eq(['Cobre, sim.'])
     end
 
+    describe 'a consulta antes da fala' do
+      before { allow(Autonomia::Agents::Tools::Native::SegurosDoCliente).to receive(:na_conversa?).and_return(true) }
+
+      def oferecidas = pedidos.sole[:tools].pluck(:name)
+
+      it 'com a resposta no seguro, ele consulta, e não responde só pela conversa' do
+        rodar
+
+        expect(oferecidas).to include('seguros_do_cliente')
+        expect(pedidos.sole[:primeira_ferramenta]).to eq('seguros_do_cliente')
+      end
+
+      it 'o PDF que já vai junto não obriga a consulta' do
+        dele = instance_double(Carteira::ClienteDoNumero, seguros: Carteira::Apolice.where(id: apolice.id))
+        allow(Carteira::ClienteDoNumero).to receive(:new).and_return(dele)
+        allow(Autonomia::Agents::Operate::CartoesAntesDaFala).to receive(:pausar)
+        apolice.update!(coberturas: apolice.coberturas.merge('pagamento' => {}, 'so_dele' => true))
+        rodar(assunto: 'pdf')
+
+        expect(lido('developer')).to include('vai junto com esta resposta')
+        expect(oferecidas).to include('seguros_do_cliente')
+        expect(pedidos.sole).not_to have_key(:primeira_ferramenta)
+      end
+
+      it 'a apólice que não deu para ler também não, porque ela pediria outra leitura' do
+        apolice.update!(coberturas: nil)
+        Carteira::Coberturas.desistiu!(apolice)
+        rodar
+
+        expect(lido('developer')).to include('Não deu para ler')
+        expect(oferecidas).to include('seguros_do_cliente')
+        expect(pedidos.sole).not_to have_key(:primeira_ferramenta)
+      end
+    end
+
+    it 'sem a consulta entre as ferramentas dele, nada é obrigado' do
+      expect(Autonomia::Agents::Operate::DesfechoDaVolta.new.ferramenta([{ type: 'web_search' }])).to be_nil
+      expect(Autonomia::Agents::Operate::DesfechoDaVolta.new.ferramenta(nil)).to be_nil
+    end
+
     it 'a pergunta feita em áudio chega escrita' do
       pergunta.update!(content: nil)
       pergunta.attachments.create!(account: account, file_type: :audio, meta: { 'transcribed_text' => 'cobre o retrovisor?' })
