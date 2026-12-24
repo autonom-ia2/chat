@@ -219,8 +219,23 @@ RSpec.describe 'Ferramentas do Guia' do
       propor(pedido)
 
       expect(operador.proposta[:nome]).to eq('POST campaigns')
-      expect(operador.proposta[:descricao][:frase]).to eq('Disparar a campanha Boas-vindas.')
-      expect(operador.proposta[:descricao][:detalhe]).to include('Boas-vindas')
+      expect(operador.proposta[:descricao][:frase]).to eq(I18n.t('autonomia.guide.campanha.frase.agora', nome: 'Boas-vindas'))
+      expect(operador.proposta[:descricao][:detalhe]).to include('Campanhas')
+    end
+
+    # #4085: antes a segunda apagava a primeira, calada.
+    it 'com duas, diz ao modelo que a tela mostra uma de cada vez', :aggregate_failures do
+      vip = conta.labels.create!(title: 'vip')
+      create_labelled_contact(account: conta, label: vip, name: 'Ana', phone_number: '+5511911110001')
+      para_vip = lambda do |titulo|
+        corpo = JSON.parse(pedido['corpo_json']).merge('title' => titulo, 'audience' => [{ 'type' => 'Label', 'id' => vip.id }])
+        propor(pedido.merge('corpo_json' => corpo.to_json))
+      end
+
+      expect(para_vip.call('Boas-vindas')).not_to include('uma de cada vez')
+      expect(para_vip.call('Natal')).to include('São 2 neste turno', 'dizendo quantas são')
+      expect(operador.proposta[:descricao][:campanha]).to eq('Boas-vindas')
+      expect(operador.proposta[:fila][:proximas].first[:descricao][:campanha]).to eq('Natal')
     end
 
     # O que tem desfazer o Guia faz direto (#855); propor só atrasaria.

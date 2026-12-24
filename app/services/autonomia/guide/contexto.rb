@@ -13,7 +13,7 @@
 # cada passo anotado para desfazer, e — só para o que não tem volta — a
 # PROPOSTA que a tela mostra com o botão Confirmar.
 class Autonomia::Guide::Contexto
-  attr_reader :account, :user, :account_user, :proposta, :telas, :artigos, :execucao, :registro, :turno_id, :tarefa,
+  attr_reader :account, :user, :account_user, :telas, :artigos, :execucao, :registro, :turno_id, :tarefa,
               :revisao, :pedido_id
 
   # Até 5 telas e 5 artigos por turno (#636). Cinco porque é mais do que uma
@@ -38,6 +38,7 @@ class Autonomia::Guide::Contexto
     @telas = []
     @artigos = []
     @lembrancas = {}
+    @propostas = ::Autonomia::Guide::Propostas.new
   end
 
   # O `Answerer` avisa cada ferramenta chamada no turno; vai para o registro do pedido (#861).
@@ -126,13 +127,11 @@ class Autonomia::Guide::Contexto
     resultado
   end
 
-  # UMA proposta por turno, e só para o que não tem desfazer. O modelo pode chamar a ferramenta mais de uma vez
-  # enquanto pensa; a tela tem um par de botões só, e dois pedidos empilhados
-  # fariam a pessoa confirmar um e achar que confirmou o outro. Fica a última,
-  # que é a que a resposta dele descreve.
-  def propor(nome:, dados:, descricao:)
-    @proposta = { nome: nome, dados: dados, descricao: descricao }
-  end
+  # Uma ação sem desfazer que o Guia propõe (`Propostas#propor`).
+  def propor(nome:, dados:, descricao:) = @propostas.propor({ nome: nome, dados: dados, descricao: descricao }, @registro&.ida_atual)
+
+  # O `acao` da resposta: a primeira, com as próximas na fila; nil sem nenhuma.
+  def proposta = @propostas.montar
 
   # #936 — a tarefa longa que o Guia planejou neste turno: a tela mostra o cartão dela (`tarefa:
   # {id, status}` na resposta) e busca o resto em `GET tarefas/:id`. A última vale.

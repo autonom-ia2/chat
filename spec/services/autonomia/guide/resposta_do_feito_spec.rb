@@ -37,6 +37,15 @@ RSpec.describe Autonomia::Guide::RespostaDoFeito do
     expect(described_class.new(execucao('Criei a automação.'), acao: { nome: 'x' }).texto).to include('Falta você confirmar')
   end
 
+  # #4085: a campanha a que falta algo não tem o botão de confirmar.
+  it 'com a campanha incompleta, diz o que falta', :aggregate_failures do
+    acao = { nome: 'POST campaigns', descricao: { conserto: { falta: 'Falta escolher quem vai receber.' } } }
+    texto = described_class.new(execucao('Criei a etiqueta vip.'), acao: acao).texto
+
+    expect(texto).to include('Falta escolher quem vai receber.')
+    expect(texto).not_to include('Falta você confirmar')
+  end
+
   describe 'no turno' do
     let(:conta_e_admin) { create_account_and_user }
     let(:conta) { conta_e_admin.first }

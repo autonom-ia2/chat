@@ -140,7 +140,7 @@
     "ACTION": {
       "CONFIRM": "Sim, pode fazer",
       "CANCEL": "Não, deixa como está",
-      "CANCELLED": "Cancelado. Nada foi alterado.",
+      "CANCELLED": "Certo, isto eu não fiz.",
       "RUNNING": "Fazendo agora…",
       "CHECKING": "Conferindo se deu certo. Pode continuar, o resultado aparece aqui.",
       "FAILED": "Não consegui fazer isso. Você pode fazer direto na tela.",
@@ -367,8 +367,11 @@
     "PLACEHOLDER": "Pergunte ao Guia",
     "PLACEHOLDER_WORKING": "Escreva ou peça para parar",
     "ACTION_CARD": {
+      "POSITION": "{posicao} de {total}",
       "TITLE": "O que vai mudar na sua conta:",
-      "NO_UNDO": "Isto não tem como desfazer depois."
+      "NO_UNDO": "Isto não tem como desfazer depois.",
+      "AFTER_NO": "Se mudar de ideia, ainda dá para fazer.",
+      "NO_UNDO_AFTER_NO": "Se mudar de ideia, ainda dá para fazer. Depois de feito, não tem como desfazer."
     },
     "WELCOME_TITLE": "Oi! Eu sou o Guia."
   }

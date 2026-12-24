@@ -9,8 +9,10 @@ class Autonomia::Guide::Memorias::Linha
     "- #{quando.in_time_zone(@fuso).strftime('%d/%m %H:%M')} #{frase.to_s.delete('[]').squish.truncate(limite)}"
   end
 
-  # O que a ação do cartão faz, na frase que a pessoa leu (`Acoes#descrever`).
+  # O que a ação do cartão faz, na frase que a pessoa leu (`Acoes#descrever`). A da campanha diz para quantas pessoas vai, e
+  # o nome vem ao lado: sem ele, duas campanhas do mesmo tamanho ficariam iguais.
   def frase_da_acao(turno)
-    turno.acao.to_h.dig('descricao', 'frase')
+    descricao = turno.acao.to_h['descricao'].to_h
+    [descricao['frase'], ("Campanha: \"#{descricao['campanha']}\"." if descricao['campanha'].present?)].compact.join(' ')
   end
 end

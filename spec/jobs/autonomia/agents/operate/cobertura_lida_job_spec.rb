@@ -156,6 +156,13 @@ RSpec.describe Autonomia::Agents::Operate::CoberturaLidaJob, :aggregate_failures
       expect(lido('user')).to include('transcrito automaticamente]: cobre o retrovisor?')
     end
 
+    it 'a pergunta que ele apagou não volta ao agente' do
+      pergunta.update!(content: 'pergunta apagada', content_attributes: { 'deleted_by_contact_at' => Time.current.iso8601 })
+      rodar
+
+      expect(lido('user')).not_to include('pergunta apagada')
+    end
+
     it 'a pergunta no fim de um áudio longo chega inteira' do
       longo = "#{'bati o carro. ' * 320}cobre o retrovisor?"
       pergunta.update!(content: nil)

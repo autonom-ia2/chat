@@ -140,7 +140,7 @@
     "ACTION": {
       "CONFIRM": "Yes, go ahead",
       "CANCEL": "No, leave it as is",
-      "CANCELLED": "Cancelled. Nothing was changed.",
+      "CANCELLED": "Okay, I didn't do this.",
       "RUNNING": "Doing it now…",
       "CHECKING": "Checking whether it worked. You can carry on, the result shows up here.",
       "FAILED": "I couldn't do that. You can do it from the screen.",
@@ -367,8 +367,11 @@
     "PLACEHOLDER": "Ask the Guide",
     "PLACEHOLDER_WORKING": "Write, or ask me to stop",
     "ACTION_CARD": {
+      "POSITION": "{posicao} of {total}",
       "TITLE": "What will change in your account:",
-      "NO_UNDO": "This can't be undone afterwards."
+      "NO_UNDO": "This can't be undone afterwards.",
+      "AFTER_NO": "If you change your mind, I can still do it.",
+      "NO_UNDO_AFTER_NO": "If you change your mind, I can still do it. Once done, it can't be undone."
     },
     "WELCOME_TITLE": "Hi! I'm the Guide."
   }
