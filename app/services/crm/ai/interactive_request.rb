@@ -39,8 +39,11 @@ class Crm::Ai::InteractiveRequest
   # Sidekiq pode reentregar após reinício. Não repetir ferramentas nem ações de negócio.
   # Vence junto com o pedido: a tela pode usar o mesmo id depois disso, e o pedido novo não pode achar a trava do velho.
   def self.claim(id)
-    resta = Redis::Alfred.ttl("#{PREFIX}#{id}").clamp(1, TTL.to_i)
-    Redis::Alfred.set("#{PREFIX}#{id}:claimed", '1', nx: true, ex: resta)
+    Redis::Alfred.with do |conn|
+      # Em milissegundos: arredondada em segundos, a trava venceria antes do pedido, e um segundo job entraria.
+      resta = conn.pttl("#{PREFIX}#{id}").clamp(1, TTL.to_i * 1000)
+      conn.set("#{PREFIX}#{id}:claimed", '1', nx: true, px: resta)
+    end
   end
 
   def self.finish(id, status:, result: nil)
