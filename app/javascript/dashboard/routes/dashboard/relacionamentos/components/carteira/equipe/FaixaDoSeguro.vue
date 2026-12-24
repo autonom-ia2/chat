@@ -10,7 +10,7 @@ import { semPontoSolto } from '../../../carteira/semPontoSolto';
 // conversa: uma frase, o seguro de que ela fala (quando há um) e o botão que
 // resolve. Resolvido, a faixa diz que o agente vai responder, com "Desfazer".
 // Passadas as 24 horas do WhatsApp, ela não promete isso: o botão é o do modelo
-// de mensagem, que chama o cliente de volta.
+// de mensagem, que chama o cliente de volta, ou o de criar o primeiro.
 const props = defineProps({
   // 'QUEM' | 'CONFERIR' | 'SEM_SEGURO' | 'SEM_PDF' | 'PDF_DIFERENTE' |
   // 'PDF_NAO_CONFIRMADO' | 'PDF_DE_OUTRO' | 'FALTA_DADO'
@@ -38,6 +38,7 @@ const props = defineProps({
   faltaChamar: { type: Boolean, default: false },
   // A caixa tem modelo para escolher.
   temModelo: { type: Boolean, default: false },
+  podeCriarModelo: { type: Boolean, default: false },
   ocupado: { type: Boolean, default: false },
 });
 const emit = defineEmits([
@@ -47,6 +48,7 @@ const emit = defineEmits([
   'desfazer',
   'tentar',
   'chamar',
+  'criarModelo',
 ]);
 
 const { t } = useI18n();
@@ -61,6 +63,8 @@ const larga = computed(() => width.value >= LARGURA_DE_UMA_LINHA);
 
 const pedindo = computed(() => props.estado === 'pedindo');
 const esperando = computed(() => props.estado === 'esperando');
+// Resolvido, e ainda falta chamar o cliente: não acabou.
+const chamando = computed(() => esperando.value && props.faltaChamar);
 const FRASES = {
   pronto: 'PRONTO',
   lendo: 'PRONTO_LENDO',
@@ -76,6 +80,7 @@ const textos = computed(() =>
 const frase = computed(() => {
   if (pedindo.value) return ts(`${textos.value}.FRASE`);
   if (props.estado === 'lendo' && props.faltaChamar) return ts('LENDO_O_PDF');
+  if (chamando.value) return ts(props.temModelo ? 'CHAME' : 'SEM_MODELO');
   // Confirmado o PDF que ele pediu, é o arquivo que sai.
   return props.estado === 'pronto' && props.motivo === 'PDF_NAO_CONFIRMADO'
     ? ts('PRONTO_PARA_MANDAR')
@@ -83,14 +88,16 @@ const frase = computed(() => {
 });
 // O que acontece depois das 24 horas, dito antes do toque e depois dele.
 const depois = computed(() => {
-  if (esperando.value) return ts(props.faltaChamar ? 'CHAME' : 'CHAMADO');
-  return props.faltaChamar && props.estado !== 'falhou' ? ts('DEPOIS') : '';
+  if (pedindo.value) return props.faltaChamar ? ts('DEPOIS') : '';
+  if (!esperando.value) return '';
+  if (!chamando.value) return ts('CHAMADO');
+  return ts(props.temModelo ? 'CHAME_COMO' : 'SEM_MODELO_PORQUE');
 });
-const chamando = computed(
-  () => esperando.value && props.faltaChamar && props.temModelo
-);
 const comBotao = computed(
-  () => pedindo.value || props.estado === 'falhou' || chamando.value
+  () =>
+    pedindo.value ||
+    props.estado === 'falhou' ||
+    (chamando.value && (props.temModelo || props.podeCriarModelo))
 );
 const dono = computed(() => {
   const { segurado, outroNome, outroDocumento } = props;
@@ -115,7 +122,10 @@ const semDestaque = computed(
   () => conferindo.value && (props.outroNome || props.outroDocumento)
 );
 const principal = computed(() => {
-  if (chamando.value) return { evento: 'chamar', texto: 'ESCOLHER_MODELO' };
+  if (chamando.value)
+    return props.temModelo
+      ? { evento: 'chamar', texto: 'ESCOLHER_MODELO' }
+      : { evento: 'criarModelo', texto: 'CRIAR_MODELO' };
   if (!pedindo.value) return { evento: 'tentar', texto: 'TENTAR_DE_NOVO' };
   if (verAntes.value) return { evento: 'ver', texto: `${props.motivo}.VER` };
   return { evento: 'resolver', texto: `${textos.value}.BOTAO` };
@@ -128,9 +138,12 @@ const APARENCIAS = {
   ],
   pronto: ['i-lucide-check', 'bg-n-teal-3 text-n-teal-11'],
   esperando: ['i-lucide-check', 'bg-n-teal-3 text-n-teal-11'],
+  chamando: ['i-lucide-message-circle', 'bg-n-blue-3 text-n-blue-11'],
   falhou: ['i-lucide-circle-alert', 'bg-n-ruby-3 text-n-ruby-11'],
 };
-const aparencia = computed(() => APARENCIAS[props.estado]);
+const aparencia = computed(
+  () => APARENCIAS[chamando.value ? 'chamando' : props.estado]
+);
 
 // Um botão nasce onde estava o outro: o segundo toque de quem toca duas vezes
 // não vale.
@@ -153,6 +166,7 @@ const TOQUES = {
   desfazer: () => emit('desfazer'),
   tentar: () => emit('tentar'),
   chamar: () => emit('chamar'),
+  criarModelo: () => emit('criarModelo'),
 };
 const tocar = evento => {
   if (Date.now() - trocouEm >= TOQUE_REPETIDO_MS) TOQUES[evento]();
@@ -202,6 +216,13 @@ const tocar = evento => {
           class="m-0 text-sm leading-5 text-pretty text-n-slate-11"
         >
           {{ depois }}
+        </p>
+        <p
+          v-if="chamando && !temModelo && !podeCriarModelo"
+          data-a-quem-pedir
+          class="m-0 text-sm font-medium leading-5 text-pretty text-n-slate-12"
+        >
+          {{ ts('PECA_UM_MODELO') }}
         </p>
         <Button
           v-if="podeVerDeNovo"

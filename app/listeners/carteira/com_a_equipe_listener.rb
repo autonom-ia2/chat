@@ -10,7 +10,7 @@ class Carteira::ComAEquipeListener < BaseListener
       next nao_saiu(mensagem, ultimo) if mensagem.outgoing?
 
       # A espera deixa a rajada dele chegar inteira.
-      Carteira::ComAEquipeJob.set(wait: EQUIPE::Andar::ESPERA).perform_later(ultimo.id) if ultimo.metadata['passo'] == EQUIPE::ESPERANDO
+      andar_em(EQUIPE::Andar::ESPERA, ultimo) if ultimo.metadata['passo'] == EQUIPE::ESPERANDO
     end
   end
 
@@ -38,5 +38,11 @@ class Carteira::ComAEquipeListener < BaseListener
     Carteira::Acesso.liberada?(mensagem.account)
   end
 
-  def nao_saiu(mensagem, ultimo) = EQUIPE::Andar.new(ultimo).nao_saiu(mensagem)
+  def nao_saiu(mensagem, ultimo)
+    andar = EQUIPE::Andar.new(ultimo)
+    espera = andar.nao_saiu(mensagem)
+    andar_em(espera, andar.registro) if espera
+  end
+
+  def andar_em(espera, registro) = Carteira::ComAEquipeJob.set(wait: espera).perform_later(registro.id)
 end

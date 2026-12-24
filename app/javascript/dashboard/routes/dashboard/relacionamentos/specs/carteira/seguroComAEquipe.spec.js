@@ -25,6 +25,16 @@ vi.mock('dashboard/composables/store', () => ({
         : { maximumFileUploadSize: 40 },
   }),
 }));
+const criar = vi.hoisted(() => ({ pode: true, ir: vi.fn() }));
+vi.mock(
+  'dashboard/components-next/NovaConversa/useCriarMensagemPronta',
+  () => ({
+    useCriarMensagemPronta: () => ({
+      podeCriar: criar.pode,
+      irCriar: criar.ir,
+    }),
+  })
+);
 vi.mock('dashboard/composables', () => ({ useAlert: vi.fn() }));
 vi.mock('dashboard/components-next/dialog/Dialog.vue', async () => ({
   default: (await import('./apoio')).DialogoFalso,
@@ -721,10 +731,10 @@ describe('depois das 24 horas do WhatsApp', () => {
     estadoDe(motivo, { foraDoPrazo: true, ...mais });
   const cuida = () => peca.emitted('cuidaDoPrazo').at(-1)[0];
 
-  it('antes do toque, já diz que depois é com um modelo', async () => {
+  it('antes do toque, já diz que depois é chamar de novo', async () => {
     await montar(fora('QUEM'));
     expect(peca.find('[data-depois]').text()).toBe(
-      'Já passaram 24 horas. Resolvido isto, chame Marcela com um modelo de mensagem.'
+      'Já passaram 24 horas: depois, você chama Marcela de volta.'
     );
     expect(peca.find('[data-resolver]').text()).toBe('Escolher o cliente');
     expect(cuida()).toBe(true);
@@ -734,7 +744,7 @@ describe('depois das 24 horas do WhatsApp', () => {
     const abrir = vi.fn();
     emitter.on(ABRIR_MODELOS_DO_WHATSAPP, abrir);
     await montar(fora('QUEM', { estado: 'esperando' }));
-    expect(faixa().text()).toContain('Pronto, está resolvido!');
+    expect(faixa().text()).toContain('Resolvido! Agora chame Marcela.');
     expect(faixa().text()).not.toContain('já vai');
     expect(faixa().findAll('button')).toHaveLength(1);
     expect(modelos).toHaveBeenCalledWith(4);
@@ -745,6 +755,7 @@ describe('depois das 24 horas do WhatsApp', () => {
 
   it('com o modelo enviado, só espera, e ninguém pede outro', async () => {
     await montar(fora('QUEM', { estado: 'esperando', chamado: true }));
+    expect(faixa().text()).toContain('Pronto, está resolvido!');
     expect(peca.find('[data-depois]').text()).toBe(
       'Quando Marcela responder, o agente continua.'
     );
@@ -758,10 +769,32 @@ describe('depois das 24 horas do WhatsApp', () => {
     expect(cuida()).toBe(false);
   });
 
-  it('a caixa sem modelo não ganha um botão que abre nada', async () => {
+  it('enquanto o PDF é lido, só diz isso', async () => {
+    await montar(fora('SEM_PDF', { estado: 'lendo' }));
+    expect(faixa().text()).toBe(
+      'O agente está lendo o PDF. Pode levar alguns minutos.'
+    );
+  });
+
+  it('na caixa sem modelo, leva a criar o primeiro', async () => {
     modelos.mockReturnValue([]);
     await montar(fora('QUEM', { estado: 'esperando' }));
+    expect(faixa().text()).toContain('Resolvido! Agora falta um modelo.');
+    expect(faixa().findAll('button')).toHaveLength(1);
+    expect(peca.find('[data-resolver]').text()).toBe('Criar modelo');
+    await tocar('[data-resolver]');
+    expect(criar.ir).toHaveBeenCalledWith(4);
+  });
+
+  it('quem não pode criar modelo lê a quem pedir', async () => {
+    modelos.mockReturnValue([]);
+    criar.pode = false;
+    await montar(fora('QUEM', { estado: 'esperando' }));
+    criar.pode = true;
     expect(faixa().findAll('button')).toHaveLength(0);
+    expect(peca.find('[data-a-quem-pedir]').text()).toBe(
+      'Peça um modelo a quem cuida da conta.'
+    );
   });
 
   it('relê só enquanto o "Desfazer" vale', async () => {
@@ -778,12 +811,14 @@ describe('depois das 24 horas do WhatsApp', () => {
   });
 
   it('a resposta que o canal não entregou faz a faixa reler', async () => {
-    await montar(null);
+    await montar(null, conversa({ messages: [{ id: 1 }, { id: 2 }] }));
     SeguroComAEquipeAPI.ler.mockResolvedValue(
       resposta(estadoDe('QUEM', { estado: 'falhou' }))
     );
     await peca.setProps({
-      conversa: conversa({ messages: [{ id: 1, status: 'failed' }] }),
+      conversa: conversa({
+        messages: [{ id: 1, status: 'failed' }, { id: 2 }],
+      }),
     });
     await flushPromises();
     expect(faixa().attributes('data-estado')).toBe('falhou');

@@ -689,6 +689,61 @@ RSpec.describe 'O seguro com a equipe', :aggregate_failures, type: :request do
         expect(falas).to eq(['Vale até março.'])
       end
 
+      it 'quem mandou o modelo sem assumir não tira a vez de quem estava com ela' do
+        o_agente_passou!
+        carla = create(:user, account: account, role: :agent, name: 'Carla Exemplo')
+        conversa.reload.update!(assignee: carla)
+        travel_to(25.hours.from_now)
+        escolher!
+        o_agente_volta!
+        mandar_o_modelo!(quem: create(:user, account: account, role: :agent, name: 'Bruno Exemplo'))
+        o_cliente_volta!
+        expect(falas).to eq(['Vale até março.'])
+      end
+
+      it 'a volta também responde a mensagem que o trouxe: o turno dela não fala outra vez' do
+        o_agente_passou!
+        travel_to(25.hours.from_now)
+        escolher!
+        o_agente_volta!
+        o_cliente_volta!
+        dele = conversa.messages.incoming.maximum(:id)
+        turno = Autonomia::Agents::Operate::Responder.new(conversation: conversa, agent_inbox: vinculo, reply_to_message_id: dele)
+        expect(turno).to be_respondida
+      end
+
+      it 'a falha que chega enquanto o agente termina não se perde' do
+        o_agente_passou!
+        escolher!
+        o_agente_volta!
+        fala.update!(status: :failed)
+        andando = registros.find { |registro| registro.metadata['passo'] == 'aplicando' }
+        Carteira::ComAEquipe::Andar.new(andando).nao_saiu(fala)
+        expect(faixa).to include('estado' => 'falhou')
+      end
+
+      it 'o modelo que ele já respondeu não conta quando é preciso chamá-lo outra vez' do
+        o_agente_passou!
+        travel_to(25.hours.from_now)
+        escolher!
+        o_agente_volta!
+        mandar_o_modelo!
+        expect(faixa).to include('chamado' => true)
+        o_cliente_volta!
+
+        travel_to(25.hours.from_now)
+        falhou!
+        expect(faixa).to include('estado' => 'esperando', 'chamado' => false)
+      end
+
+      it 'o cliente que volta no instante em que a espera começa também é visto' do
+        o_agente_passou!
+        escolher!
+        allow(Carteira::ComAEquipe).to receive(:fora_do_prazo?).and_return(true, false)
+        expect { o_agente_volta! }.to(have_enqueued_job(Carteira::ComAEquipeJob).with { |id| expect(id).to eq(registros.last.id) })
+        expect(registros.last.metadata['passo']).to eq('esperando')
+      end
+
       it 'a pessoa que respondeu o cliente quando ele voltou cala o agente' do
         o_agente_passou!
         travel_to(25.hours.from_now)
@@ -732,13 +787,17 @@ RSpec.describe 'O seguro com a equipe', :aggregate_failures, type: :request do
         expect(faixa).to be_nil
       end
 
+      # O reenvio pela conversa apaga o que a mensagem guardava (MessagesController#retry).
       it 'a que falhou e foi reenviada pela conversa também responde' do
         o_agente_passou!
         escolher!
         o_agente_volta!
         falhou!
-        fala.update!(status: :sent)
+        fala.update!(status: :sent, content_attributes: {})
         expect(faixa).to be_nil
+
+        falhou!
+        expect(faixa).to include('estado' => 'falhou')
       end
 
       it 'a falha de outra mensagem do agente não reabre a pergunta' do

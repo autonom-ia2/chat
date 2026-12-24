@@ -32,12 +32,16 @@ class Carteira::ComAEquipe::Andar
     falhou
   end
 
-  # O canal não entregou a resposta do agente: ela não conta, nem depois de RESPONDIDO.
+  # O canal não entregou a resposta do agente: ela não conta, nem depois de RESPONDIDO. O aviso pode chegar com o job ainda andando: vale o
+  # passo em que ele deixou. -> quanto esperar, ou nil.
   def nao_saiu(mensagem)
-    return unless @conversa && ultimo? && [EQUIPE::APLICANDO, EQUIPE::RESPONDIDO].include?(passo)
+    @conversa&.with_lock do
+      @registro = EQUIPE.ultimo(@conversa)
+      next unless [EQUIPE::APLICANDO, EQUIPE::RESPONDIDO].include?(passo)
 
-    evento = EQUIPE::Evento.new(@registro)
-    falhou if evento.resposta?(mensagem) && evento.motivo_para_calar(@conversa).nil?
+      evento = EQUIPE::Evento.new(@registro)
+      falhou(fala: mensagem.id) if evento.resposta?(mensagem) && evento.motivo_para_calar(@conversa).nil?
+    end
   end
 
   # O passo em que parou: quem espera volta por ele.
@@ -131,8 +135,7 @@ class Carteira::ComAEquipe::Andar
   def retomar
     return if EQUIPE.fora_do_prazo?(@conversa)
 
-    quem_chamou = EQUIPE.modelo_enviado(@conversa, @registro)&.sender_id
-    return unless seguir(EQUIPE::APLICANDO, retomada: true, com: quem_chamou || dados['com'])
+    return unless seguir(EQUIPE::APLICANDO, retomada: true, chamou: EQUIPE.modelo_enviado(@conversa, @registro)&.sender_id)
 
     voltar_se_parar
     responder
@@ -207,20 +210,20 @@ class Carteira::ComAEquipe::Andar
     nil
   end
 
-  # -> nil
-  def esperar_o_cliente
-    seguir(EQUIPE::ESPERANDO, volta: nil)
-    nil
+  # O cliente pode ter escrito neste instante, antes de haver quem o esperasse. -> quanto esperar, ou nil.
+  def esperar_o_cliente(**novos)
+    ESPERA if seguir(EQUIPE::ESPERANDO, volta: nil, **novos) && !EQUIPE.fora_do_prazo?(@conversa)
   end
 
-  # A conversa que o agente recebeu de volta e não respondeu é de quem estava com ela, mesmo que ele tenha anotado outro motivo. -> nil
-  def falhou
+  # A conversa que o agente recebeu de volta e não respondeu é de quem estava com ela, mesmo que ele tenha anotado outro motivo.
+  # fala: a resposta que o canal não entregou. -> nil, ou quanto esperar.
+  def falhou(**novos)
     return if @conversa.nil?
 
     @conversa.with_lock { EQUIPE::Devolver.new(@conversa, @registro).voltar_para_a_equipe }
-    return esperar_o_cliente if dados['aplicado'] && EQUIPE.fora_do_prazo?(@conversa)
+    return esperar_o_cliente(**novos) if dados['aplicado'] && EQUIPE.fora_do_prazo?(@conversa)
 
-    seguir(EQUIPE::FALHOU, volta: nil)
+    seguir(EQUIPE::FALHOU, volta: nil, **novos)
     nil
   end
 end

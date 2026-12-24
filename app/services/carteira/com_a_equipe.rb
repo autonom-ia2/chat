@@ -118,6 +118,9 @@ module Carteira::ComAEquipe
   # O último modelo de mensagem que alguém da equipe mandou depois da pergunta, ou nil.
   def modelo_enviado(conversa, registro) = da_equipe(conversa, registro).select { |mensagem| modelo?(mensagem) }.max_by(&:id)
 
+  # O modelo que o cliente já respondeu não o chama outra vez.
+  def chamado?(conversa, registro) = modelo_enviado(conversa, registro)&.id.to_i > conversa.messages.incoming.maximum(:id).to_i
+
   # Passadas as 24 horas, o canal não entrega a fala do agente.
   def fora_do_prazo?(conversa) = !conversa.can_reply_automatically?
 

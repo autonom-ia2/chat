@@ -51,9 +51,9 @@ class Carteira::ComAEquipe::Devolver
     end
   end
 
-  # `com`: quem estava com ela no toque (0: ninguém). `user`: quem tocou.
+  # `com`: quem estava com ela no toque (0: ninguém). `user`: quem tocou. `chamou`: quem mandou o modelo de mensagem que o trouxe de volta.
   def outra_pessoa_assumiu?
-    @conversa.assignee_id.present? && @registro.metadata.values_at('com', 'user').exclude?(@conversa.assignee_id)
+    @conversa.assignee_id.present? && @registro.metadata.values_at('com', 'user', 'chamou').exclude?(@conversa.assignee_id)
   end
 
   def chave = format(PESSOA, origem: @registro.metadata['origem'])

@@ -24,6 +24,9 @@ class Carteira::ComAEquipe::Evento
 
   def tipo = TIPO
 
+  # Resolvido depois das 24 horas: a volta é também a resposta da mensagem com que o cliente voltou.
+  def retomada? = @registro.metadata['retomada'] == true
+
   def marca = "#{TIPO}:#{@registro.metadata['origem']}"
 
   # A pergunta veio antes da pausa ou do bloqueio do agente: a resposta dela ainda sai.
@@ -49,23 +52,30 @@ class Carteira::ComAEquipe::Evento
 
   # Esta mensagem é a resposta, da volta ou do turno do cliente que a deu.
   def resposta?(mensagem)
+    return true if mensagem.id == a_que_falhou
+
     atributos = mensagem.content_attributes.to_h
     chave, id = turno_que_respondeu
     atributos[CHAVE].to_s == marca || (chave.present? && atributos[chave].to_s == id)
   end
 
-  # A que falhou no envio não chegou ao cliente. O `LIKE` é a peneira; quem decide é o atributo.
+  # A que falhou no envio não chegou ao cliente. O reenvio pela conversa apaga a marca dela: o registro guarda qual é (Andar#nao_saiu).
+  # O `LIKE` é a peneira; quem decide é o atributo.
   def publicado?(conversa)
+    return true if a_que_falhou && conversa.messages.where(id: a_que_falhou).where.not(status: :failed).exists?
+
     conversa.messages.where('content_attributes::text LIKE ?', "%#{ActiveRecord::Base.sanitize_sql_like(marca)}%")
             .any? { |mensagem| mensagem.content_attributes.to_h[CHAVE].to_s == marca && !mensagem.failed? }
   end
 
   # O que o modelo recebe no lugar da mensagem do cliente.
   def nota_do_sistema
-    [AVISO, RESPONDER, *DO_ASSUNTO.values_at(*@registro.metadata['assuntos']), (RETOMADA if @registro.metadata['retomada'])].compact.join("\n")
+    [AVISO, RESPONDER, *DO_ASSUNTO.values_at(*@registro.metadata['assuntos']), (RETOMADA if retomada?)].compact.join("\n")
   end
 
   private
+
+  def a_que_falhou = @registro.metadata['fala']
 
   def respondida?(conversa)
     chave, id = turno_que_respondeu

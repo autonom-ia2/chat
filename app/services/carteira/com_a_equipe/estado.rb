@@ -24,7 +24,7 @@ class Carteira::ComAEquipe::Estado
 
     { evento: @registro.id, motivo: motivo, estado: estado, seguro: seguro, apoliceId: apolice&.id, segurado: segurado,
       outroNome: outro_nome?, outroDocumento: outro_documento?, podeDesfazer: pode_desfazer?, faltam: faltam, naoLeu: @dados['nao_leu'] == true,
-      podeGuardar: le_pdf?, pdf: pdf, foraDoPrazo: fora_do_prazo?, chamado: EQUIPE.modelo_enviado(@conversa, @registro).present? }
+      podeGuardar: le_pdf?, pdf: pdf, foraDoPrazo: fora_do_prazo?, chamado: EQUIPE.chamado?(@conversa, @registro) }
   end
 
   def motivo = @dados['motivo']

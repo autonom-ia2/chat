@@ -5,6 +5,7 @@ import { useRouter } from 'vue-router';
 import { useAlert } from 'dashboard/composables';
 import { useMapGetter } from 'dashboard/composables/store';
 import { ABRIR_MODELOS_DO_WHATSAPP } from 'dashboard/components-next/conversa-canal/pele';
+import { useCriarMensagemPronta } from 'dashboard/components-next/NovaConversa/useCriarMensagemPronta';
 import { sairDaSelecao } from 'dashboard/components-next/conversa-canal/encaminhar/selecaoParaEncaminhar';
 import { emitter } from 'shared/helpers/mitt';
 import { carteiraFonteReal } from '../../../fonte/carteiraFonteReal';
@@ -80,6 +81,7 @@ const modelosDaCaixa = useMapGetter('inboxes/getWhatsAppTemplates');
 const temModelo = computed(() =>
   Boolean(modelosDaCaixa.value(props.conversa.inbox_id)?.length)
 );
+const { podeCriar, irCriar } = useCriarMensagemPronta();
 // No modo seleção do encaminhar, a caixa de resposta, que abre a escolha do
 // modelo, está escondida.
 const chamar = () => {
@@ -267,7 +269,7 @@ const AO_VER = { CONFERIR: abrirGaveta, PDF_NAO_CONFIRMADO: abrirOPdf };
 watch(
   () => [
     props.conversa.messages?.at(-1)?.id,
-    props.conversa.messages?.at(-1)?.status === 'failed',
+    props.conversa.messages?.filter(({ status }) => status === 'failed').length,
     props.conversa.meta?.assignee?.id,
     props.conversa.status,
   ],
@@ -293,6 +295,7 @@ watch(
       :pode-desfazer="dados.podeDesfazer"
       :falta-chamar="faltaChamar"
       :tem-modelo="temModelo"
+      :pode-criar-modelo="podeCriar"
       :ocupado="ocupado"
       @resolver="AO_RESOLVER[dados.motivo]()"
       @ver="AO_VER[dados.motivo]()"
@@ -300,6 +303,7 @@ watch(
       @desfazer="tentar('desfazer')"
       @tentar="tentar('tentar')"
       @chamar="chamar"
+      @criar-modelo="irCriar(conversa.inbox_id)"
     />
     <QuemEOCliente
       ref="quem"

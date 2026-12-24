@@ -1,5 +1,7 @@
 # O turno do agente depois que a equipe resolveu (#4148): o turno de evento (`ResponderAoEvento`), com um evento sem execução.
 class Carteira::ComAEquipe::Responder < Autonomia::Agents::Operate::ResponderAoEvento
+  DA_MENSAGEM = Carteira::ComAEquipe::Evento::FALA_DO_TURNO['mensagem']
+
   private
 
   def iniciado_em = @evento.pedida_em
@@ -13,4 +15,10 @@ class Carteira::ComAEquipe::Responder < Autonomia::Agents::Operate::ResponderAoE
   end
 
   def chave_do_evento = Carteira::ComAEquipe::Evento::CHAVE
+
+  # Com a marca da mensagem que o trouxe de volta, o turno dela (Operate::ReplyJob) não fala outra vez.
+  def com_interacao(...)
+    content, formato = super
+    [content, @evento.retomada? ? formato.merge(DA_MENSAGEM => last_incoming_message&.id).compact : formato]
+  end
 end
