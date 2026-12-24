@@ -33,7 +33,8 @@ class Onboarding::Montagem::EtapasDoFunil
   # Etapa só sai vazia. Na correção, a que tem cliente ou automação continua no lugar dela, mesmo que o pedido a tire.
   def com_as_em_uso(novas, antigas)
     ids = novas.pluck('id')
-    antigas.each_with_index.with_object(novas.dup) do |(etapa, ordem), lista|
+    # Da última para a primeira: cada uma acha no lugar a que vinha depois dela.
+    antigas.each_with_index.reverse_each.with_object(novas.dup) do |(etapa, ordem), lista|
       next if ids.include?(etapa.id) || !em_uso?(etapa)
 
       lugar = lugar_entre(lista.pluck('id'), antes: antigas.first(ordem).map(&:id), depois: antigas.drop(ordem + 1).map(&:id))
@@ -41,13 +42,13 @@ class Onboarding::Montagem::EtapasDoFunil
     end
   end
 
-  # Antes das que vinham depois dela: assim ela não vira o fim. Sem nenhuma, depois das que vinham antes. Com todas
-  # trocadas, antes do novo fim.
+  # Antes das que vinham depois dela. A que era o fim, depois das que vinham antes. Nos outros casos, antes do novo fim: a
+  # etapa que o pedido tirou só é o fim se já era.
   def lugar_entre(ids, antes:, depois:)
     seguinte = ids.index { |id| depois.include?(id) }
     return seguinte if seguinte
 
-    anterior = ids.rindex { |id| antes.include?(id) }
+    anterior = ids.rindex { |id| antes.include?(id) } if depois.empty?
     anterior ? anterior + 1 : ids.size - 1
   end
 
