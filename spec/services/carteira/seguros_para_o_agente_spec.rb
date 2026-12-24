@@ -294,7 +294,11 @@ RSpec.describe Carteira::SegurosParaOAgente, :aggregate_failures do
       achado = Carteira::Coberturas::Procura::Achado
       allow(procura).to receive(:call).and_return(achado.new([trecho], true, true))
       expect(consulta.call[:seguros].sole[:procura]).to match([include(diz: 'Alagamento: coberto'), described_class::Procura::FALTOU])
-      expect(consulta.call[:seguros].sole).not_to have_key(:como_responder)
+      # Conferiu na segunda leitura, mas o que a primeira viu ficou de fora: também não garante.
+      [achado.new([trecho], true, true), achado.new([trecho], false, false)].each do |achou|
+        allow(procura).to receive(:call).and_return(achou)
+        expect(consulta.call[:seguros].sole).not_to have_key(:como_responder)
+      end
 
       longo = trecho.merge('trecho' => 'a' * 1_900)
       allow(procura).to receive(:call).and_return(achado.new([longo, longo], true, false))

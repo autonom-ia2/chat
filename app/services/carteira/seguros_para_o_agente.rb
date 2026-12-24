@@ -122,10 +122,10 @@ class Carteira::SegurosParaOAgente
     Carteira::TextoDoPdf.na_hora(@detalhado, volta: @conversa.nil?) if Carteira::Coberturas.pode_procurar?(@detalhado)
     achado = case leitura(@detalhado, TEXTO)
              when :lida then Procura.do_seguro(@detalhado, @procurar, espaco_dos_trechos)
-             when :lendo then LENDO
-             else Procura::NAO_DEU
+             when :lendo then { procura: LENDO }
+             else { procura: Procura::NAO_DEU }
              end
-    dele = { seguro: @mostrados.index(@detalhado) + 1, **dados(@detalhado), **Procura.com_o_que_fazer(achado) }
+    dele = { seguro: @mostrados.index(@detalhado) + 1, **dados(@detalhado), **achado }
     { seguros: [dele], outros: (OUTROS if @mostrados.many?) }.compact.tap { pdf if @perguntou.include?(PDF) }
   end
 
