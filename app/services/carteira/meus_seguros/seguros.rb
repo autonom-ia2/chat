@@ -102,7 +102,13 @@ class Carteira::MeusSeguros::Seguros
     motivo = Carteira::Coberturas.motivo_do_pdf(apolice)
     return motivo.nil? unless motivo == Carteira::Coberturas::PDF_NAO_LIDO
 
-    !lendo?(apolice) && !Carteira::Coberturas.tambem_de_outra_pessoa?(apolice)
+    !lendo?(apolice) && !Carteira::Coberturas.tambem_de_outra_pessoa?(apolice) && !recusou_agora?(apolice)
+  end
+
+  # A leitura pode ter terminado depois que o seguro foi carregado: vale o que ela gravou.
+  def recusou_agora?(apolice)
+    agora = Carteira::Apolice.find_by(id: apolice.id)
+    agora.nil? || [nil, Carteira::Coberturas::PDF_NAO_LIDO].exclude?(Carteira::Coberturas.motivo_do_pdf(agora))
   end
 
   def situacao(apolice)

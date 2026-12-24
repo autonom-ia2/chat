@@ -106,6 +106,17 @@ RSpec.describe Carteira::MeusSeguros::Seguros, :aggregate_failures do
         expect(sai?).to be(true)
       end
 
+      it 'a leitura que termina no meio do pedido, sem confirmar que é só dele, não libera' do
+        leitura({ 'linhas' => [] })
+        carro.update!(coberturas_pedidas_em: 2.days.ago)
+        trava = instance_double(Redis::LockManager)
+        allow(Redis::LockManager).to receive(:new).and_return(trava)
+        allow(trava).to receive(:locked?) { leitura(lidas) && false }
+        seguros = described_class.new(marina)
+        expect(seguros.com_pdf(seguros.da_ficha, carro.id)).to be_nil
+        expect(trava).to have_received(:locked?).once
+      end
+
       it 'o lido antes desta conferência sai, e a visita não paga outra leitura' do
         leitura({ 'linhas' => [] })
         carro.update!(coberturas_pedidas_em: 2.days.ago)
