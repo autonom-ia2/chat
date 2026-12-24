@@ -4,6 +4,7 @@ import { useEventListener } from '@vueuse/core';
 import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
 import VendasNoDirectAPI from 'dashboard/api/vendasNoDirect';
+import { usePermissionGranted } from 'dashboard/composables/useCanManage';
 import { telefoneNoTexto } from 'dashboard/components-next/conversa-canal/mais/telefoneDoPais';
 import { useCopiarLink } from 'dashboard/routes/dashboard/campaigns/metaAds/comentariosIa/useCopiarLink';
 import {
@@ -29,6 +30,7 @@ const { t, locale } = useI18n();
 const route = useRoute();
 const router = useRouter();
 const { copiado, copiar } = useCopiarLink();
+const mexeNosAgentes = usePermissionGranted('autonomia_manage');
 
 const faixa = ref({ waiting: [], stopped: [] });
 // Sem a leitura, a faixa não aparece: o resto da página continua, e a próxima volta à tela lê de novo.
@@ -120,20 +122,34 @@ const doDirect = parada => {
   const { inbox_id: id, entry, can_bring_back: pode } = parada;
   const saiu = entry?.action === 'poe';
   const nome = entry?.name;
+  const alto = {
+    id: `direct-${id}`,
+    icone: 'i-lucide-message-circle-warning',
+    titulo: daVenda('PAROU.TITULO'),
+  };
+  // Ninguém pode entrar com um toque: quem cuida dos agentes escolhe na tela deles.
+  if (!pode && mexeNosAgentes.value)
+    return {
+      ...alto,
+      texto: daVenda('PAROU.EM_AGENTES'),
+      botao: daVenda('PAROU.ABRIR_AGENTES'),
+      iconeDoBotao: 'i-lucide-arrow-right',
+      tocar: () =>
+        router.push({
+          name: 'autonomia_agents_index',
+          params: { accountId: route.params.accountId },
+        }),
+    };
   if (!pode)
     return {
-      id: `direct-${id}`,
-      icone: 'i-lucide-message-circle-warning',
-      titulo: daVenda('PAROU.TITULO'),
+      ...alto,
       texto: daVenda('PAROU.SEM_ACESSO'),
       botao: t(`${FILA}.${copiado.value ? 'COPIADO' : 'COPIAR'}`),
       iconeDoBotao: copiado.value ? 'i-lucide-check' : 'i-lucide-link',
       tocar: copiar,
     };
   return {
-    id: `direct-${id}`,
-    icone: 'i-lucide-message-circle-warning',
-    titulo: daVenda('PAROU.TITULO'),
+    ...alto,
     texto: daVenda('PAROU.TOQUE', { nome }),
     botao: daVenda(saiu ? 'PAROU.BOTAO' : 'PAROU.BOTAO_NOVA', { nome }),
     iconeDoBotao: saiu ? 'i-lucide-rotate-ccw' : 'i-lucide-arrow-right',
@@ -183,6 +199,7 @@ const dosComentarios = computed(
         props.noComentario
       ),
       botao: t(`${FILA}.VER`),
+      botaoGrande: daVenda('FAIXA.VER_COMENTARIOS'),
       iconeDoBotao: 'i-lucide-arrow-right',
       tocar: () => emit('verComentarios'),
     }
@@ -211,7 +228,7 @@ const TOM = {
 </script>
 
 <template>
-  <div v-if="recado || primeira" class="flex flex-col gap-4">
+  <div v-if="recado || primeira" class="flex flex-col gap-4 lg:gap-6">
     <p
       v-if="recado"
       role="status"
@@ -269,8 +286,9 @@ const TOM = {
             >
               {{ primeira.texto }}
               <template v-if="primeira.telefone">
-                {{ PONTO }}
-                <span class="whitespace-nowrap">{{ primeira.telefone }}</span>
+                <span class="whitespace-nowrap">
+                  {{ PONTO }} {{ primeira.telefone }}
+                </span>
               </template>
               <template v-if="primeira.quando">
                 <span v-if="primeira.texto" class="hidden sm:inline">
@@ -290,7 +308,7 @@ const TOM = {
           class="inline-flex min-h-14 w-full shrink-0 items-center justify-center gap-2 rounded-xl border-0 bg-n-blue-10 px-6 text-lg font-semibold text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-n-blue-11 sm:w-auto"
           @click="primeira.tocar()"
         >
-          {{ primeira.botao }}
+          {{ primeira.botaoGrande || primeira.botao }}
           <span
             class="size-5 shrink-0"
             :class="
@@ -315,8 +333,9 @@ const TOM = {
         >
           {{ linha.titulo }}
           <template v-if="linha.quando">
-            {{ PONTO }}
-            <span class="whitespace-nowrap">{{ linha.quando }}</span>
+            <span class="whitespace-nowrap">
+              {{ PONTO }} {{ linha.quando }}
+            </span>
           </template>
         </span>
         <span

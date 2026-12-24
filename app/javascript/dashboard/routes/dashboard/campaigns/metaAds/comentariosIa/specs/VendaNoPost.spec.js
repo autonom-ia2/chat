@@ -370,6 +370,85 @@ describe('vender na conversa (#4010)', () => {
     );
   });
 
+  it('enquanto começa, o texto não muda: o que a tela mostra é o que foi mandado', async () => {
+    const wrapper = await montar(
+      painelDoCuidado({ sale: venda({ last_text: TEXTO }) })
+    );
+    let responder;
+    ComentariosIaAPI.vender.mockReturnValueOnce(
+      new Promise(resolve => {
+        responder = resolve;
+      })
+    );
+    await tocar(wrapper, '[data-venda-comecar]');
+    const campo = () => wrapper.find('[data-venda-texto]').element;
+    expect(campo().readOnly).toBe(true);
+
+    responder({ data: ligado(vendendo()) });
+    await flushPromises();
+    expect(recado(wrapper).text()).toContain('já está vendendo');
+  });
+
+  it('o exemplo largado no meio não fica escrevendo, e o mesmo texto pede outro', async () => {
+    const wrapper = await montar(painelDoCuidado({ sale: venda() }));
+    ComentariosIaAPI.exemploDaVenda.mockImplementationOnce(
+      (_alvo, _texto, signal) =>
+        new Promise((_, recusar) => {
+          signal.addEventListener('abort', () => recusar(new Error('largado')));
+        })
+    );
+    await escrever(wrapper, TEXTO);
+    ComentariosIaAPI.vender.mockRejectedValue(falhou(503));
+    await tocar(wrapper, '[data-venda-comecar]');
+    await wrapper.find('[data-venda-texto]').setValue(`${TEXTO}!`);
+    await flushPromises();
+    await escrever(wrapper, TEXTO);
+
+    expect(ComentariosIaAPI.exemploDaVenda).toHaveBeenCalledTimes(2);
+    expect(wrapper.find('[data-venda-resposta]').text()).toBe(
+      'R$ 497, por aqui: acme.com/m'
+    );
+  });
+
+  it('ajustes: "Outros comentários" só aparece com algum, e "Pausar" diz que o post fica no ar', async () => {
+    const wrapper = await montar(ligado(vendendo()));
+    await tocar(wrapper, '[data-ia-ajustes]');
+    expect(wrapper.find('[data-ia-ajuste="outros"]').exists()).toBe(false);
+    expect(wrapper.find('[data-ia-ajuste="pausar"]').text()).toBe(
+      'Pausar este postO post continua no ar.'
+    );
+    wrapper.unmount();
+    montadas.pop();
+
+    const comEscondido = await montar(
+      ligado(vendendo(), {
+        hidden: [
+          { id: 'h1', network: 'instagram', text: 'spam', from: 'x', kind: '' },
+        ],
+      })
+    );
+    await tocar(comEscondido, '[data-ia-ajustes]');
+    await tocar(comEscondido, '[data-ia-ajuste="outros"]');
+    expect(comEscondido.find('[data-ia-outros="escondidos"]').exists()).toBe(
+      true
+    );
+  });
+
+  it('o Direct parou e ninguém entra com um toque: quem cuida dos agentes vai para Agentes', async () => {
+    const wrapper = await montar(
+      ligado(vendendo({ direct_stopped: true, entry: null, attendant: null }))
+    );
+    expect(topo(wrapper)).toContain('Seu Direct está sem resposta');
+    expect(topo(wrapper)).not.toContain('Mande o link');
+    const botao = wrapper
+      .findAll('[data-heroi] button')
+      .find(um => um.text() === 'Abrir Agentes');
+    await botao.trigger('click');
+    expect(push).toHaveBeenCalledWith(
+      expect.objectContaining({ name: 'autonomia_agents_index' })
+    );
+  });
+
   it('sem internet, não promete que pode sair e tenta quando ela volta', async () => {
     const wrapper = await montar(
       painelDoCuidado({ sale: venda({ last_text: TEXTO }) })
@@ -581,7 +660,7 @@ describe('vender na conversa (#4010)', () => {
     expect(recado(wrapper).text()).toBe(
       'Pronto. Ana te avisa no seu WhatsApp.'
     );
-    expect(topo(wrapper)).toContain('Tudo certo');
+    expect(topo(wrapper)).toContain('Tudo pronto');
   });
 
   it('"Quando Ana te avisa": cada toque já vale, e "Voltar" refaz o caminho', async () => {

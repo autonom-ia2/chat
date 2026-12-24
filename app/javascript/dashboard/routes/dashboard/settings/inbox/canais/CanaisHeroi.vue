@@ -58,7 +58,11 @@ defineProps({
             data-titulo-da-tela
             tabindex="-1"
             class="m-0 font-bold leading-tight tracking-tight text-white outline-none md:text-[2.5rem] text-balance"
-            :class="compacto ? 'text-2xl sm:text-3xl' : 'text-3xl'"
+            :class="
+              compacto
+                ? 'text-2xl sm:text-3xl md:leading-[2.75rem]'
+                : 'text-3xl'
+            "
           >
             {{ frase }}
           </h1>

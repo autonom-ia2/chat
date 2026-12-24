@@ -46,8 +46,11 @@ const lerExemplo = async () => {
   escrevendo.value = true;
   const resposta = await props.exemplo(deAgora);
   // Outro texto tomou o lugar deste: quem manda é a resposta dele.
-  if (!resposta || lido.value.texto !== deAgora) return;
-  lido.value = { texto: deAgora, resposta };
+  if (lido.value.texto !== deAgora) return;
+  // Sem resposta, o pedido foi largado: nada fica escrevendo, e o mesmo texto pode ser pedido de novo.
+  lido.value = resposta
+    ? { texto: deAgora, resposta }
+    : { texto: '', resposta: null };
   escrevendo.value = false;
 };
 onMounted(lerExemplo);
@@ -129,6 +132,7 @@ const LINK =
               v-model="texto"
               data-venda-texto
               :maxlength="LIMITE"
+              :readonly="andando"
               :placeholder="$t(`${KEY}.EXEMPLO_DO_CAMPO`)"
               :aria-describedby="linkRuim ? linkId : undefined"
               class="m-0 h-auto min-h-36 w-full resize-none rounded-2xl border-0 bg-white p-4 text-lg leading-7 text-[#1c2024] [field-sizing:content] placeholder:text-[#60646c] focus:outline focus:outline-2 focus:outline-offset-2 focus:outline-white focus:ring-0"
@@ -139,7 +143,7 @@ const LINK =
               :id="linkId"
               role="status"
               data-venda-link-ruim
-              class="m-0 flex items-start gap-2 text-base font-medium leading-6 text-n-amber-6 dark:text-n-amber-11"
+              class="-mt-1 mb-0 flex items-start gap-2 text-base font-medium leading-6 text-n-amber-6 dark:text-n-amber-11"
             >
               <span
                 class="i-lucide-link-2-off mt-1 size-4 shrink-0"

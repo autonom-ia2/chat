@@ -895,7 +895,6 @@
         "NO_COMPUTADOR": "With this computer on, {nome} lets you know here when someone wants to buy.",
         "PERGUNTANDO_CELULAR": "Your phone will ask if it can send notifications. Tap Allow.",
         "PERGUNTANDO_COMPUTADOR": "Your computer will ask if it can send notifications. Click Allow.",
-        "TUDO_CERTO": "All set",
         "TUDO_PRONTO": "All ready",
         "QUANDO_COMENTAR": "When someone comments, {nome} replies.",
         "TE_AVISA": "When someone wants to buy, {nome} lets you know.",
@@ -914,7 +913,9 @@
         "SEM_ACESSO": "Send this screen's link to whoever manages the account.",
         "BOTAO": "Bring {nome} back",
         "BOTAO_NOVA": "Put {nome} on Direct",
-        "TIRAR": "Take {nome} off Direct"
+        "TIRAR": "Take {nome} off Direct",
+        "EM_AGENTES": "Choose in Agents who will reply there.",
+        "ABRIR_AGENTES": "Open Agents"
       },
       "AVISO": {
         "NO_CELULAR": "Notify me on this phone",
@@ -961,7 +962,11 @@
         "ESCOLHER": "Choose",
         "DESLIGADOS": "Off",
         "TODOS": "3 notices",
-        "DE_TRES": "1 of 3 notices | {count} of 3 notices"
+        "DE_TRES": "1 of 3 notices | {count} of 3 notices",
+        "PAUSAR": "Pause this post",
+        "PAUSAR_ANUNCIO": "Pause this ad",
+        "NO_AR": "The post stays up.",
+        "NO_AR_ANUNCIO": "The ad keeps running."
       },
       "AVISOS": {
         "TITULO": "When {nome} lets you know",
@@ -982,7 +987,8 @@
         "VER_MENOS": "See less",
         "COMENTARIOS": "{count} comment is waiting for a reply | {count} comments are waiting for a reply",
         "COMENTARIOS_OU_MAIS": "{count} or more comments are waiting for a reply",
-        "PERIODO": "Last {days} days"
+        "PERIODO": "Last {days} days",
+        "VER_COMENTARIOS": "See comments"
       },
       "PAGINA": {
         "TITULO": "What {nome} sells",

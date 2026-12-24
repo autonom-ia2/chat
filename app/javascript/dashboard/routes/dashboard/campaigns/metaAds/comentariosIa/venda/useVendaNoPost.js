@@ -182,6 +182,7 @@ export const useVendaNoPost = ({
     tentarAgora,
     pararDeVender,
     mexendo,
+    mexeNosAgentes,
     podeTirar,
     tirarDoDirect,
     podePorDeVolta,

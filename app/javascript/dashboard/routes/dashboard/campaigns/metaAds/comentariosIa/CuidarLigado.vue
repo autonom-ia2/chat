@@ -63,6 +63,7 @@ const emit = defineEmits([
   'voltarACuidar',
   'escolher',
   'abrirAgente',
+  'abrirAgentes',
   'outros',
   'ajustes',
   'vender',
@@ -382,7 +383,17 @@ const topoParado = () => {
   };
 };
 const topoDoDirect = () => {
-  const { podePorDeVolta, quemEntra, mexendo } = props.venda;
+  const { podePorDeVolta, quemEntra, mexendo, mexeNosAgentes } = props.venda;
+  // Ninguém pode entrar com um toque: quem cuida dos agentes escolhe na tela deles.
+  if (!podePorDeVolta && mexeNosAgentes)
+    return {
+      frase: daVenda('PAROU.TITULO'),
+      apoio: daVenda('PAROU.EM_AGENTES'),
+      botao: {
+        texto: daVenda('PAROU.ABRIR_AGENTES'),
+        tocar: () => emit('abrirAgentes'),
+      },
+    };
   const saiu = quemEntra?.action === 'poe';
   const apoio = saiu ? 'PAROU.SAIU' : 'PAROU.TOQUE';
   return {
@@ -420,7 +431,7 @@ const apoioEmDia = () => {
 };
 // Ainda não chegou ninguém, e o post já vende.
 const comecoDaVenda = () => ({
-  frase: daVenda(props.avisoPronto ? 'ALTO.TUDO_CERTO' : 'ALTO.TUDO_PRONTO'),
+  frase: daVenda('ALTO.TUDO_PRONTO'),
   apoio: [
     daVenda('ALTO.QUANDO_COMENTAR', { nome: props.agente.quem }),
     props.avisos.avisaCompra && !props.avisoPronto && daVenda('ALTO.TE_AVISA'),

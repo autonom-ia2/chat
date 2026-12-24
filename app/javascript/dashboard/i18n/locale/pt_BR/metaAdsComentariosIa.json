@@ -895,7 +895,6 @@
         "NO_COMPUTADOR": "Com o computador ligado, {nome} te avisa aqui quando alguém quiser comprar.",
         "PERGUNTANDO_CELULAR": "O celular vai perguntar se pode avisar. Toque em Permitir.",
         "PERGUNTANDO_COMPUTADOR": "O computador vai perguntar se pode avisar. Toque em Permitir.",
-        "TUDO_CERTO": "Tudo certo",
         "TUDO_PRONTO": "Tudo pronto",
         "QUANDO_COMENTAR": "Quando alguém comentar, {nome} responde.",
         "TE_AVISA": "Quando alguém quiser comprar, {nome} te avisa.",
@@ -914,7 +913,9 @@
         "SEM_ACESSO": "Mande o link desta tela para quem cuida da conta resolver.",
         "BOTAO": "Colocar {nome} de volta",
         "BOTAO_NOVA": "Colocar {nome} no Direct",
-        "TIRAR": "Tirar {nome} do Direct"
+        "TIRAR": "Tirar {nome} do Direct",
+        "EM_AGENTES": "Escolha em Agentes quem vai responder por lá.",
+        "ABRIR_AGENTES": "Abrir Agentes"
       },
       "AVISO": {
         "NO_CELULAR": "Me avisar neste celular",
@@ -961,7 +962,11 @@
         "ESCOLHER": "Escolher",
         "DESLIGADOS": "Desligados",
         "TODOS": "3 avisos",
-        "DE_TRES": "1 de 3 avisos | {count} de 3 avisos"
+        "DE_TRES": "1 de 3 avisos | {count} de 3 avisos",
+        "PAUSAR": "Pausar este post",
+        "PAUSAR_ANUNCIO": "Pausar este anúncio",
+        "NO_AR": "O post continua no ar.",
+        "NO_AR_ANUNCIO": "O anúncio continua no ar."
       },
       "AVISOS": {
         "TITULO": "Quando {nome} te avisa",
@@ -982,7 +987,8 @@
         "VER_MENOS": "Ver menos",
         "COMENTARIOS": "{count} comentário espera resposta | {count} comentários esperam resposta",
         "COMENTARIOS_OU_MAIS": "{count} ou mais comentários esperam resposta",
-        "PERIODO": "Últimos {days} dias"
+        "PERIODO": "Últimos {days} dias",
+        "VER_COMENTARIOS": "Ver comentários"
       },
       "PAGINA": {
         "TITULO": "O que {nome} vende",

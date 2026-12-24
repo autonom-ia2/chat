@@ -84,16 +84,14 @@ const linhaDaMensagem = computed(
       valor: props.data.message,
     }
 );
+const linhaDeQuem = computed(() => ({
+  chave: 'quem',
+  icone: 'i-lucide-bot',
+  nome: texto('QUEM.TITULO'),
+  valor: quemResponde.value,
+}));
 const linhas = computed(() =>
-  [
-    !comVenda.value && linhaDaMensagem.value,
-    {
-      chave: 'quem',
-      icone: 'i-lucide-bot',
-      nome: texto('QUEM.TITULO'),
-      valor: quemResponde.value,
-    },
-  ].filter(Boolean)
+  [linhaDaMensagem.value, linhaDeQuem.value].filter(Boolean)
 );
 // Vender na conversa (#4010): o que quem comenta recebe, e o que a dona recebe.
 const daVenda = (chave, extra = {}) =>
@@ -117,47 +115,6 @@ const comoAvisa = computed(() => {
     ? `${quantos} ${PONTO} ${telefoneNoTexto(avisos.phone)}`
     : quantos;
 });
-const gruposDaVenda = computed(() => {
-  if (!comVenda.value) return [];
-  const mudar = chave => () => emit('mudar', chave);
-  return [
-    {
-      id: 'quem-comenta',
-      titulo: daVenda('QUEM_COMENTA'),
-      nota: props.venda.vende ? daVenda('NOTA') : '',
-      linhas: [
-        linhaDaMensagem.value && {
-          ...linhaDaMensagem.value,
-          tocar: mudar('mensagem'),
-        },
-        {
-          chave: 'vende',
-          icone: 'i-lucide-shopping-bag',
-          nome: daVenda('VENDE'),
-          valor: props.venda.vende
-            ? props.venda.sale.sells_text
-            : daVenda('NADA'),
-          tocar: () => emit('vender'),
-        },
-      ].filter(Boolean),
-    },
-    props.venda.vende &&
-      props.avisos.avisos && {
-        id: 'voce',
-        titulo: daVenda('VOCE'),
-        linhas: [
-          {
-            chave: 'avisos',
-            icone: 'i-lucide-bell-ring',
-            nome: daVenda('AVISA'),
-            valor: comoAvisa.value,
-            tocar: () => emit('avisos'),
-          },
-        ],
-      },
-  ].filter(Boolean);
-});
-
 const fila = computed(() => montarFila(props.data));
 const doComentario = (item, acao) => ({
   id: item.id,
@@ -209,6 +166,61 @@ const situacaoDosOutros = computed(() =>
     ? contado('OUTROS.QUANTOS', fila.value.antigos.length)
     : texto('OUTROS.NENHUM')
 );
+// Com a venda, os ajustes vêm em grupos, e "Outros comentários" só quando há algum: assim "Pausar" cabe na primeira tela.
+const gruposDaVenda = computed(() => {
+  if (!comVenda.value) return [];
+  const mudar = chave => () => emit('mudar', chave);
+  return [
+    {
+      id: 'quem-comenta',
+      titulo: daVenda('QUEM_COMENTA'),
+      nota: props.venda.vende ? daVenda('NOTA') : '',
+      linhas: [
+        linhaDaMensagem.value && {
+          ...linhaDaMensagem.value,
+          tocar: mudar('mensagem'),
+        },
+        {
+          chave: 'vende',
+          icone: 'i-lucide-shopping-bag',
+          nome: daVenda('VENDE'),
+          valor: props.venda.vende
+            ? props.venda.sale.sells_text
+            : daVenda('NADA'),
+          tocar: () => emit('vender'),
+        },
+      ].filter(Boolean),
+    },
+    props.venda.vende &&
+      props.avisos.avisos && {
+        id: 'voce',
+        titulo: daVenda('VOCE'),
+        linhas: [
+          {
+            chave: 'avisos',
+            icone: 'i-lucide-bell-ring',
+            nome: daVenda('AVISA'),
+            valor: comoAvisa.value,
+            tocar: () => emit('avisos'),
+          },
+        ],
+      },
+    {
+      id: 'quem-responde',
+      linhas: [
+        { ...linhaDeQuem.value, tocar: mudar('quem') },
+        props.data.status === 'ready' &&
+          grupos.value.length && {
+            chave: 'outros',
+            icone: 'i-lucide-messages-square',
+            nome: texto('OUTROS.TITULO'),
+            valor: situacaoDosOutros.value,
+            tocar: () => emit('outros'),
+          },
+      ].filter(Boolean),
+    },
+  ].filter(Boolean);
+});
 const tocar = linha => {
   if (linha.acao === 'mostrar') emit('mostrar', linha.item);
   else if (linha.href) emit('naRede');
@@ -219,6 +231,17 @@ const mudarOEstado = () => {
   if (pausado.value) emit('voltarACuidar');
   else emit('pausar');
 };
+const tituloDePausar = computed(() => {
+  if (pausado.value) return texto('VOLTAR.TITULO');
+  if (!comVenda.value) return texto('PAUSAR.TITULO');
+  return daVenda(props.noAnuncio ? 'PAUSAR_ANUNCIO' : 'PAUSAR');
+});
+const textoDePausar = computed(() => {
+  if (pausado.value) return texto('VOLTAR.TEXTO');
+  if (!comVenda.value)
+    return texto(props.noAnuncio ? 'PAUSAR.ANUNCIO' : 'PAUSAR.POST');
+  return daVenda(props.noAnuncio ? 'NO_AR_ANUNCIO' : 'NO_AR');
+});
 const LINHA =
   'flex min-h-16 w-full items-center gap-4 border-0 px-4 py-3 text-start focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11 md:px-6';
 const CARTAO = `${LINHA} rounded-2xl bg-n-solid-1 ring-1 ring-inset ring-n-weak transition hover:bg-n-alpha-1`;
@@ -264,10 +287,11 @@ const CARTAO = `${LINHA} rounded-2xl bg-n-solid-1 ring-1 ring-inset ring-n-weak 
       <section
         v-for="grupo in gruposDaVenda"
         :key="grupo.id"
-        :aria-labelledby="`ajustes-${grupo.id}`"
+        :aria-labelledby="grupo.titulo ? `ajustes-${grupo.id}` : undefined"
         class="mt-2 flex flex-col gap-2"
       >
         <h2
+          v-if="grupo.titulo"
           :id="`ajustes-${grupo.id}`"
           class="m-0 px-4 text-base font-semibold leading-6 text-n-slate-12 md:px-6"
         >
@@ -315,6 +339,7 @@ const CARTAO = `${LINHA} rounded-2xl bg-n-solid-1 ring-1 ring-inset ring-n-weak 
         </p>
       </section>
       <div
+        v-if="!comVenda"
         class="flex flex-col divide-x-0 divide-y divide-solid divide-n-weak overflow-hidden rounded-2xl bg-n-solid-1 ring-1 ring-inset ring-n-weak"
       >
         <button
@@ -346,7 +371,7 @@ const CARTAO = `${LINHA} rounded-2xl bg-n-solid-1 ring-1 ring-inset ring-n-weak 
         </button>
       </div>
       <button
-        v-if="data.status === 'ready'"
+        v-if="data.status === 'ready' && !comVenda"
         type="button"
         data-ia-ajuste="outros"
         :class="CARTAO"
@@ -383,14 +408,10 @@ const CARTAO = `${LINHA} rounded-2xl bg-n-solid-1 ring-1 ring-inset ring-n-weak 
         />
         <span class="flex min-w-0 flex-1 flex-col gap-1">
           <span class="text-base font-medium leading-6 text-n-slate-12">
-            {{ texto(pausado ? 'VOLTAR.TITULO' : 'PAUSAR.TITULO') }}
+            {{ tituloDePausar }}
           </span>
           <span class="text-base leading-6 text-n-slate-11">
-            {{
-              pausado
-                ? texto('VOLTAR.TEXTO')
-                : texto(noAnuncio ? 'PAUSAR.ANUNCIO' : 'PAUSAR.POST')
-            }}
+            {{ textoDePausar }}
           </span>
         </span>
       </button>

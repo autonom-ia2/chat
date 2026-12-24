@@ -119,7 +119,7 @@ const LINK =
           id="venda-aviso-erro"
           role="status"
           :data-venda-aviso-erro="erro"
-          class="-mt-2 mb-0 text-base font-medium leading-6 text-n-amber-12"
+          class="-mt-3 mb-0 text-base font-medium leading-6 text-n-amber-12"
         >
           {{ $t(`${KEY}.AVISO.${erro}`) }}
         </p>

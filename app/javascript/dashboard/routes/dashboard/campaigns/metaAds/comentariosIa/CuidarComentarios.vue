@@ -1283,6 +1283,8 @@ const responderNoDirect = pessoa => {
     sale_id: pessoa.sale_id,
   });
 };
+const abrirAgentes = () =>
+  router.push(accountScopedRoute('autonomia_agents_index'));
 const verQuemQuis = () =>
   router.push(
     accountScopedRoute('home', {}, { quis_comprar: painel.value.care_id })
@@ -1683,6 +1685,7 @@ const voltarPara = computed(() => {
             @voltar-a-cuidar="resume"
             @escolher="change()"
             @abrir-agente="abrirOAgente"
+            @abrir-agentes="abrirAgentes"
             @outros="irPara('outros')"
             @ajustes="irPara('ajustes')"
             @vender="abrirVender"

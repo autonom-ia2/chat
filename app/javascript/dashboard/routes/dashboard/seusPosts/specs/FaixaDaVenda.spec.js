@@ -9,6 +9,10 @@ vi.mock('dashboard/api/vendasNoDirect', () => ({
   default: { get: vi.fn(), marcarChamada: vi.fn(), porDeVolta: vi.fn() },
 }));
 const push = vi.hoisted(() => vi.fn());
+const pode = vi.hoisted(() => ({ __v_isRef: true, value: false }));
+vi.mock('dashboard/composables/useCanManage', () => ({
+  usePermissionGranted: () => pode,
+}));
 vi.mock('vue-router', () => ({
   useRoute: () => ({ params: { accountId: 1 }, query: {} }),
   useRouter: () => ({ push }),
@@ -60,6 +64,7 @@ describe('FaixaDaVenda', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     window.open = vi.fn();
+    pode.value = false;
   });
   afterEach(() => faixa.unmount());
 
@@ -173,6 +178,19 @@ describe('FaixaDaVenda', () => {
     expect(botao().text()).toBe('Copiar o link');
   });
 
+  it('ninguém entra com um toque: quem cuida dos agentes vai para Agentes', async () => {
+    pode.value = true;
+    await montar({
+      stopped: [{ ...PAROU, entry: null, can_bring_back: false }],
+    });
+    expect(botao().text()).toBe('Abrir Agentes');
+    await botao().trigger('click');
+    expect(push).toHaveBeenCalledWith({
+      name: 'autonomia_agents_index',
+      params: { accountId: 1 },
+    });
+  });
+
   it('três pessoas aparecem todas; com mais, "Ver mais" abre ali mesmo', async () => {
     await montar({ waiting: [1, 2, 3].map(id => pessoa(id)) });
     expect(linhas()).toEqual(['2', '3']);
@@ -198,7 +216,7 @@ describe('FaixaDaVenda', () => {
 
     await montar({}, { noComentario: 50, ouMais: true });
     expect(texto('h2')).toBe('50 ou mais comentários esperam resposta');
-    expect(botao().text()).toBe('Ver');
+    expect(botao().text()).toBe('Ver comentários');
   });
 
   it('sem nome, a pessoa é "Alguém"', async () => {

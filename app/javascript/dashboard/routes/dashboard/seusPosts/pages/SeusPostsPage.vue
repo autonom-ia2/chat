@@ -487,7 +487,8 @@ const avisoDeLiberou = computed(() => {
     class="flex h-full w-full min-w-0 flex-col overflow-y-auto bg-n-slate-2"
   >
     <div
-      class="mx-auto flex w-full max-w-[90rem] flex-col gap-5 p-4 pb-24 sm:p-5 lg:p-8"
+      class="mx-auto flex w-full max-w-[90rem] flex-col p-4 pb-24 sm:p-5 lg:p-8"
+      :class="comVenda ? 'gap-4 lg:gap-6' : 'gap-5'"
     >
       <header class="flex flex-col gap-1">
         <h1
