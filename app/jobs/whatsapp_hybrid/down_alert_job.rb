@@ -11,7 +11,7 @@ class WhatsappHybrid::DownAlertJob < ApplicationJob
     return unless alerta.mesma_queda?(marco)
 
     WhatsappHybrid::SessionManager.new(connection).refresh!(sync_proxy: false)
-    return unless connection.reload.routable_when_connected? && alerta.mesma_queda?(marco)
+    return unless connection.reload.o_que_para_sem_o_celular && alerta.mesma_queda?(marco)
 
     alerta.avisar!(marco)
   end
