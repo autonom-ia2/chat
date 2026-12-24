@@ -108,13 +108,13 @@ module Carteira::Coberturas
     PDF_DE_OUTRA_PESSOA if tambem_de_outra_pessoa?(apolice)
   end
 
-  # O mesmo arquivo está guardado no seguro de outro CPF ou CNPJ desta conta.
+  # O mesmo arquivo está guardado no seguro de outro CPF ou CNPJ desta conta. Não depende da leitura; só para o seguro com PDF. Falso
+  # não prova que o PDF é dele: quem confirma isso é `pdf_reconhecido?`.
   def tambem_de_outra_pessoa?(apolice)
     dos_outros = Carteira::Apolice.where(account_id: apolice.account_id).where.not(dono_documento: apolice.dono_documento)
     ActiveStorage::Attachment.joins(:blob).exists?(record_type: Carteira::Apolice.name, name: 'pdf', record_id: dos_outros.select(:id),
                                                    active_storage_blobs: { checksum: apolice.pdf.blob.checksum })
   end
-  private_class_method :tambem_de_outra_pessoa?
 
   # As colunas do PDF que espera a corretora conferir. aviso: o de Carteira::Coberturas::Diferenca.
   def a_conferir(arquivo, aviso)
