@@ -63,6 +63,7 @@ describe('filtrosDoEndereco', () => {
       esperandoMin: 30,
       noFunil: false,
       desdeDias: null,
+      quisComprar: null,
     });
   });
 
@@ -75,6 +76,7 @@ describe('filtrosDoEndereco', () => {
         esperandoMin: null,
         noFunil: false,
         desdeDias: null,
+        quisComprar: null,
       });
     });
   });
@@ -88,6 +90,43 @@ describe('filtrosDoEndereco', () => {
         filtrosDoEndereco({ query: { desde_dias: valor } }).desdeDias
       ).toBe(null);
     });
+  });
+});
+
+// #4010: "3 quiseram comprar", no post que vende.
+describe('quis_comprar (vender na conversa)', () => {
+  it('lê só o número de um cuidado', () => {
+    const ler = valor =>
+      filtrosDoEndereco({ query: { quis_comprar: valor } }).quisComprar;
+    expect(ler('55')).toBe('55');
+    ['0', '-5', '5.5', 'abc', ''].forEach(valor =>
+      expect(ler(valor)).toBe(null)
+    );
+  });
+
+  it('liga sozinho, segue para a lista e abre em todos os status', () => {
+    expect(filtroDoLinkLigado({ quisComprar: '55' })).toBe(true);
+    expect(filtroDoLinkDaLista({ quisComprar: '55' })).toEqual({
+      quisComprar: '55',
+    });
+    expect(
+      filtroDoLinkDaLista({ quisComprar: '55', pasta: 'spam' }).quisComprar
+    ).toBe(undefined);
+    expect(
+      statusDoFiltroDoLink({ quisComprar: '55' }, 'resolved', 'open', 'all')
+    ).toBe('all');
+  });
+
+  it('vai junto para a conversa, e o Limpar tira', async () => {
+    const { router, filtros } = await montar(
+      '/app/accounts/1/dashboard?quis_comprar=55'
+    );
+    await router.push('/app/accounts/1/conversations/7');
+    expect(router.currentRoute.value.query).toEqual({ quis_comprar: '55' });
+
+    await filtros.limpar();
+    expect(router.currentRoute.value.query).toEqual({});
+    expect(filtros.quisComprar.value).toBe(null);
   });
 });
 

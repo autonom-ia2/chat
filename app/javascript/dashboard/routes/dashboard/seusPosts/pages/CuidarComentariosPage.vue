@@ -79,6 +79,8 @@ const comPostPorDentro = computed(() =>
 // #2479: aberto pelo "Criar agente" de Agentes (?de=agentes), volta para Agentes.
 const { t } = useI18n();
 const deAgentes = computed(() => route.query.de === 'agentes');
+// #4010: "Alterar" na página do agente (?vende=) abre o que ele vende e volta para ela.
+const doAgente = computed(() => route.query.vende);
 const voltarLabel = computed(() =>
   deAgentes.value
     ? t('AGENTS.AGENTE_DO_POST.CRIAR.VOLTAR_AGENTES')
@@ -99,7 +101,15 @@ const paraALista = () => ({
   query: { perfil: perfilId.value, dias: route.query.dias },
 });
 const voltar = () => {
-  if (deAgentes.value) router.push(paraAgentes());
+  if (doAgente.value)
+    router.push({
+      name: 'autonomia_agent_panel',
+      params: {
+        accountId: route.params.accountId,
+        agentId: doAgente.value,
+      },
+    });
+  else if (deAgentes.value) router.push(paraAgentes());
   else router.push(comPostPorDentro.value ? paraOPost() : paraALista());
 };
 </script>

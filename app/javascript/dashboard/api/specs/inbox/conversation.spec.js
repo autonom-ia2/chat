@@ -68,6 +68,7 @@ describe('#ConversationAPI', () => {
         daIa: true,
         esperandoMin: 30,
         desdeDias: 7,
+        quisComprar: '55',
       };
       conversationAPI.get(filtros);
       conversationAPI.meta(filtros);
@@ -75,6 +76,7 @@ describe('#ConversationAPI', () => {
         da_ia: 1,
         esperando_min: 30,
         desde_dias: 7,
+        quis_comprar: '55',
       });
       expect(axiosMock.get).toHaveBeenCalledWith('/api/v1/conversations', {
         params: comFiltros,

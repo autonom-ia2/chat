@@ -7182,6 +7182,7 @@
     "FILTRO_DO_LINK": {
       "DA_IA": "Recebidas da IA",
       "ESPERANDO": "Esperando há mais de {n} min",
+      "QUIS_COMPRAR": "Quiseram comprar",
       "DA_IA_ESPERANDO": "Da IA, esperando +{n} min",
       "DESDE_DIAS": "Começaram nos últimos {n} dias"
     }

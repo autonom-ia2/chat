@@ -42,6 +42,9 @@ const telefone = defineModel({ type: String, default: '' });
 
 // O maior número do plano internacional (E.164) tem 15 dígitos.
 const MAXIMO_DE_DIGITOS = 15;
+// Com o erro marcado, o cursor no número continua à vista.
+const FOCO_NO_ERRO =
+  'focus:!outline-2 focus:!outline-n-brand dark:focus:!outline-n-brand';
 
 const { locale } = useI18n();
 const id = useId();
@@ -139,7 +142,7 @@ const aoDigitar = evento => {
 
 <template>
   <div class="flex flex-col gap-1 min-w-0">
-    <label :for="id" class="mb-0.5 text-heading-3 text-n-slate-12">
+    <label :for="id" class="mb-1 text-heading-3 text-n-slate-12">
       {{ props.label }}
     </label>
     <div class="flex items-start gap-2 min-w-0">
@@ -151,7 +154,6 @@ const aoDigitar = evento => {
           v-model="pais"
           :options="paises"
           :aria-label="rotuloDoPais"
-          :invalid="comErro"
           @change="trocarPais"
         />
       </div>
@@ -162,7 +164,10 @@ const aoDigitar = evento => {
         inputmode="tel"
         autocomplete="tel-national"
         :placeholder="exemplo"
-        :custom-input-class="alto ? '!h-11 !min-h-[44px]' : ''"
+        :custom-input-class="[
+          alto && '!h-11 !min-h-[44px]',
+          comErro && FOCO_NO_ERRO,
+        ]"
         :message-type="comErro ? 'error' : 'info'"
         :aria-invalid="comErro || undefined"
         :aria-describedby="descritoPor"
