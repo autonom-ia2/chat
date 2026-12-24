@@ -19,7 +19,8 @@
 # (SeusPosts::Esperando), sem os que já receberam o privado nem os que Cuidar dos comentários tira da fila (#4059, ForaDaEspera): o
 # número é o mesmo que a pessoa encontra ao abrir. Como o perfil só aparece para quem vê a caixa, quem não vê
 # nunca recebe a contagem. Sem a permissão de ler comentários ou com a Meta fora nessa leitura, `waiting` nulo (nunca 0)
-# e `waiting_status` diz o motivo; os números e os posts continuam.
+# e `waiting_status` diz o motivo; os números e os posts continuam. Em `needs_permission`, `waiting_reason` separa o login
+# vencido ('login', entrar resolve) da permissão que a Meta não concedeu ('permission', quem libera somos nós, #4093).
 class SeusPosts::Leitura
   include SeusPosts::Guardado
 
@@ -43,8 +44,9 @@ class SeusPosts::Leitura
     "seus_posts:#{CACHE_VERSION}:#{account_id}:#{sufixo}"
   end
 
-  # Depois de uma ação num comentário, "esperando você" do perfil é lido de novo na próxima vez. A última leitura boa
-  # também sai: com a Meta fora, ela traria de volta o comentário que acabou de ser cuidado.
+  # Depois de uma ação num comentário, ou de um login novo na caixa (#4093: a recusa também fica guardada), "esperando
+  # você" do perfil é lido de novo na próxima vez. A última leitura boa também sai: com a Meta fora, ela traria de volta
+  # o comentário que acabou de ser cuidado.
   def self.esquecer_esperando(account, canal)
     chave = chave(account.id, "esperando:#{SeusPosts::Perfil.id_do(canal)}")
     Rails.cache.delete_multi([chave, "#{chave}:ultima"])
@@ -127,7 +129,7 @@ class SeusPosts::Leitura
     lidos = guardado("esperando:#{id_do(canal)}", tambem: %w[needs_permission]) do
       SeusPosts::Esperando.new(channel: canal, periodo: @periodo, prazo: prazo).perform
     end
-    return sem_esperando(posts, lidos[:status]) unless lidos[:status] == 'ok'
+    return sem_esperando(posts, lidos[:status]).merge(waiting_reason: lidos[:reason]) unless lidos[:status] == 'ok'
 
     pendentes, fora = quem_espera(canal, lidos, posts)
     { posts: posts.map { |post| post.merge(contagem(pendentes[post[:id].to_s], fora)) }, waiting_status: 'ok' }

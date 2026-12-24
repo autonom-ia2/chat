@@ -8,7 +8,7 @@
 # (`media`); de outro post, `comment_not_found`, sem agir.
 #
 # Erros (Error#code): `comment_not_found`, `invalid_text`, `needs_permission` (sem
-# instagram_business_manage_comments, ou o token caiu: a tela mostra o "Libere o acesso" do F1), `meta_unavailable`,
+# instagram_business_manage_comments, ou o token caiu; em `payload`, `reason` diz qual dos dois, #4093), `meta_unavailable`,
 # `meta_refused`, `private_reply_not_pending` e os do privado (Crm::MetaAds::InstagramPrivateReply), entre eles
 # `text_too_long` (acima de 1000 bytes, antes da Meta, #2543).
 class SeusPosts::ComentariosInstagram
@@ -27,7 +27,7 @@ class SeusPosts::ComentariosInstagram
   # leitura: a de Cuidar dos comentários (Crm::MetaAds::ComentariosIa::LeituraEmPaginas), que lê mais de uma página de uma vez.
   def payload(post_id, after: nil, leitura: Crm::MetaAds::ComentariosIa::LeituraEmPaginas.da_tela)
     result = leitura.cliente_do_instagram(@canal).comments(post_id, after: after, limit: leitura.por_pagina)
-    return vazio if permission_error?(result)
+    return vazio(result) if permission_error?(result)
     raise Error, failure(result) unless result.ok
 
     threads = Crm::MetaAds::InstagramCommentThreads.build(leitura.do_instagram(@canal, post_id, result.data), @canal, @canal.account_id)
@@ -111,8 +111,8 @@ class SeusPosts::ComentariosInstagram
     ChatwootExceptionTracker.new(e, account: @canal.account).capture_exception
   end
 
-  def vazio
-    { status: 'needs_permission', comments: [], total: nil, next_cursor: nil }
+  def vazio(result)
+    { status: 'needs_permission', reason: result.refusal_reason, comments: [], total: nil, next_cursor: nil }
   end
 
   # Total de comentários do post como a Meta conta; sem ele, o que veio nesta página, sem a cópia em dobro.
