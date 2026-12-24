@@ -81,7 +81,7 @@ module Autonomia
                      trust_instruction: false, audience: :customer, retrieval_query: nil, delivery: nil,
                      operador: nil, max_rodadas: 1, max_segundos: nil, feature: 'agente_resposta',
                      fixos: [], contexto_do_turno: nil, memoria: nil, prova: false, formato: FormatoDoComentario::CONVERSA,
-                     care_id: nil, uma_escrita_por_turno: false, vetores: nil, link_do_aviso: nil)
+                     care_id: nil, uma_escrita_por_turno: false, vetores: nil)
         @agent = agent
         # #2918: nas rodadas das prontas e do contratado cujo modelo diz rodadas (`Contratados.rodadas`, #3273), a
         # ferramenta que escreve roda uma vez por turno (`RodadasDoTurno`).
@@ -99,9 +99,7 @@ module Autonomia
         # ferramenta vai ao modelo.
         # #2487: e o cuidado do comentário (`care_id`), para a busca ler também o material só daquele post ou anúncio.
         # #4082: e os vetores que quem chama já pagou neste turno (o Guia). nil: a busca paga o dela, como sempre.
-        # #4010: e o endereço do aviso que a pessoa da equipe recebeu (`QuemFala#link_do_aviso`). O botão de link aceita este, inteiro e
-        # só este: não é endereço do dono, então não abre outra página do painel nem autoriza o que vem de ferramenta. nil: nada muda.
-        guardar_o_turno(formato, contexto_do_turno, care_id, vetores, link_do_aviso)
+        guardar_o_turno(formato, contexto_do_turno, care_id, vetores)
         @query = query.to_s
         # Quando a query composta embute contexto ANTES da pergunta real (ex.: copiloto chat com
         # transcrição), o truncamento do Retriever (que preserva o começo) cortaria a pergunta fora
@@ -197,9 +195,8 @@ module Autonomia
       private
 
       # O formato da resposta, a regra do turno e o cuidado do comentário, conferidos juntos (FormatoDoComentario).
-      def guardar_o_turno(formato, contexto_do_turno, care_id, vetores, link_do_aviso)
+      def guardar_o_turno(formato, contexto_do_turno, care_id, vetores)
         @vetores = vetores
-        @link_do_aviso = link_do_aviso
         @formato = FormatoDoComentario.conferido(formato)
         @contexto_do_turno = FormatoDoComentario.contexto_do_turno(contexto_do_turno, @formato)
         @care_id = FormatoDoComentario.cuidado_conferido(care_id, @formato)
@@ -215,23 +212,9 @@ module Autonomia
         pedido = parsed['interacao']
         return Interacao.do_modelo(pedido, enderecos: Set.new, localizacao: @localizacao) unless pedido.is_a?(Hash) && pedido['tipo'] == 'link'
 
-        do_aviso = botao_do_aviso(pedido)
-        return (do_aviso unless link_no_texto?(parsed)) if do_aviso
-
         enderecos = Interacao::Enderecos.do_dono(dono: [@prompt.instructions, *snippets.map { |trecho| trecho.content.to_s }],
                                                  ferramentas: @saidas_do_turno.to_a)
         Interacao.do_modelo(pedido, enderecos: enderecos).tap { |interacao| link_recusado if interacao.nil? }
-      end
-
-      # O botão que leva ao aviso que esta pessoa da equipe recebeu, ou nil: para os demais não há aviso, e outro endereço segue a regra de cima.
-      def botao_do_aviso(pedido)
-        endereco = Interacao::Enderecos.normalizado(@link_do_aviso)
-        Interacao.do_modelo(pedido, enderecos: Set[endereco]) if endereco
-      end
-
-      # Já escrito no texto, o botão só o repetiria. Compara o endereço inteiro: o de outra conversa pode começar igual.
-      def link_no_texto?(parsed)
-        Interacao::Enderecos.dos_textos([parsed['reply']]).include?(Interacao::Enderecos.normalizado(@link_do_aviso))
       end
 
       def link_recusado
@@ -399,17 +382,20 @@ module Autonomia
           model: Config::ANSWERER_MODEL,
           instructions: @prompt.instructions,
           input: entrada_do_modelo,
-          schema: @delivery&.marcacao ? @delivery.marcacao.schema(schema_da_resposta) : schema_da_resposta,
+          schema: campos_do_turno.reduce(schema_da_resposta) { |base, campo| campo.schema(base) },
           reasoning_effort: Config::ANSWERER_REASONING_EFFORT,
           tools: answer_tools,
           max_rodadas: @max_rodadas,
           **{ max_segundos: @max_segundos, timeout: (PROVA_TIMEOUT_S if @prova), leitura: leitura_no_turno,
               ouvinte: ouvinte_do_operador }.compact
         ) { |calls| execute_tool_calls(calls) }
-        resposta_do_modelo(raw[:text]).tap { |parsed| @delivery&.marcacao&.ler(parsed) } # #4011
+        resposta_do_modelo(raw[:text]).tap { |parsed| campos_do_turno.each { |campo| campo.ler(parsed) } }
       rescue Crm::Ai::ResponsesClient::Error, JSON::ParserError => e
         ia_indisponivel(e)
       end
+
+      # Quem pede um campo a mais na resposta: a marcação num story (#4011) e os avisos da equipe (#4010). Vazio, o schema é o de sempre.
+      def campos_do_turno = @delivery&.campos_do_turno.to_a
 
       # #3225: a leitura da mensagem que o cliente manda no meio do turno (`Operate::LeituraNoTurno`), que o Responder deixa
       # no contexto de entrega, só no atendimento com a flag. Sem ela, o laço e o pedido ao modelo ficam os de antes.

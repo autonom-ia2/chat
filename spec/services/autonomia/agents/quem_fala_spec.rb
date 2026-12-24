@@ -101,23 +101,12 @@ RSpec.describe Autonomia::Agents::QuemFala do
       described_class.new(contact.reload, inbox: inbox, agent: agent, conversation: conversation.reload)
     end
 
-    it 'o agente recebe a regra, com o aviso e o link, também com as duas flags desligadas e na Lia', :aggregate_failures do
+    it 'o agente recebe a regra, também com as duas flags desligadas e na Lia', :aggregate_failures do
       lia = Autonomia::Agents::Agent.new(account: account, agent_type: 'insurance_quote')
-      expect(quem(agent: lia).regra).to start_with(described_class::DA_EQUIPE).and include("/settings/inboxes/#{inbox.id}")
+      expect(quem(agent: lia).regra).to start_with(Autonomia::Agents::AvisosDaEquipe::DA_EQUIPE)
 
       account.disable_features!('contato_relacao', 'agente_sabe_quem_fala')
-      expect(quem.regra).to start_with(described_class::DA_EQUIPE)
-    end
-
-    it 'o aviso que o agente lê não diz quem é o cliente' do
-      do_cliente = create(:conversation, account: account, contact: create(:contact, account: account, name: 'Mari', phone_number: '+5511911112222'))
-      create(:message, account: account, conversation: do_cliente, message_type: :incoming, content: 'quero sim!')
-      Crm::AvisoNoWhatsapp::Marca.gravar(account.id, '+551187654321', 'caso' => 'wants', 'conversation_id' => do_cliente.id)
-
-      expect(quem.regra).to include("/conversations/#{do_cliente.display_id}")
-      expect(quem.regra).not_to include('Mari')
-      expect(quem.regra).not_to include('quero sim')
-      expect(quem.regra).not_to include('911112222')
+      expect(quem.regra).to start_with(Autonomia::Agents::AvisosDaEquipe::DA_EQUIPE)
     end
 
     it 'com o telefone dela só na ficha, no site ou com o número oculto, ninguém é reconhecido', :aggregate_failures do
@@ -129,45 +118,15 @@ RSpec.describe Autonomia::Agents::QuemFala do
       expect(quem.regra).to be_nil
     end
 
-    it 'na compra, no preço e no Direct parado há alguém esperando; no resumo e no alerta dos Anúncios, não', :aggregate_failures do
-      cliente = create(:conversation, account: account)
-      regra = lambda do |caso|
-        Crm::AvisoNoWhatsapp::Marca.gravar(account.id, '+551187654321', 'caso' => caso, 'conversation_id' => cliente.id, 'inbox_id' => inbox.id)
-        quem.regra
-      end
-      %w[wants price direct_stopped].each do |caso|
-        expect(regra.call(caso)).to include(described_class::ALGUEM_ESPERA)
-        expect(regra.call(caso)).not_to include(described_class::NOS_ANUNCIOS)
-      end
-      %w[summary alert].each do |caso|
-        expect(regra.call(caso)).to include(described_class::NOS_ANUNCIOS, '/campaigns/meta-ads')
-        expect(regra.call(caso)).not_to include(described_class::ALGUEM_ESPERA)
-      end
-    end
-
-    it 'o aviso sai no idioma da conta, e não no da tarefa que responde', :aggregate_failures do
-      account.update!(locale: 'pt_BR')
-      I18n.with_locale(:en) { expect(quem.regra).to include('"aviso":"Ninguém está respondendo o seu Direct"') }
-
-      account.update!(locale: 'en')
-      I18n.with_locale(:pt_BR) { expect(quem.regra).to include('"aviso":"Nobody is answering your Direct"') }
-    end
-
-    it 'o link do aviso só existe para quem é da equipe', :aggregate_failures do
-      expect(quem.link_do_aviso).to end_with("/app/accounts/#{account.id}/settings/inboxes/#{inbox.id}")
-      cliente = conversa_pelo_celular(account, '5521911112222', inbox: inbox)
-      expect(described_class.new(cliente.contact, inbox: inbox, conversation: cliente).link_do_aviso).to be_nil
-    end
-
     it 'vence pessoa próxima, que calaria o agente', :aggregate_failures do
       contact.update!(relacao: :proxima)
 
       expect(quem.proxima?).to be(false)
-      expect(quem.regra).to start_with(described_class::DA_EQUIPE)
+      expect(quem.regra).to start_with(Autonomia::Agents::AvisosDaEquipe::DA_EQUIPE)
     end
 
     it 'com o Redis fora do ar, vale a regra de antes' do
-      allow(Redis::Alfred).to receive(:get).and_raise(Redis::CannotConnectError)
+      allow(Redis::Alfred).to receive(:with).and_raise(Redis::CannotConnectError)
 
       expect(quem.regra).to be_nil
     end

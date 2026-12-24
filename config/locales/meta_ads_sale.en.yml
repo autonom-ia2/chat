@@ -17,3 +17,13 @@ en:
       resolver: "%{frase}\nTap to choose who will reply: %{url}"
       summary: "Yesterday's ads summary"
       alert: "An ad spent money today and has not brought a conversation yet"
+      # One alert among others, when there is no telling which one she means: "Wanted to buy, at 14:20: https://..."
+      recent:
+        line: "%{tipo}, %{quando}: %{url}"
+        today: "at %{hora}"
+        yesterday: "yesterday at %{hora}"
+        wants: "Wanted to buy"
+        price: "Asked for the price"
+        direct_stopped: "Direct unanswered"
+        summary: "Ads summary"
+        alert: "Ad alert"

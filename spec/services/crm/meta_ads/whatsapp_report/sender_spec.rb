@@ -84,12 +84,12 @@ RSpec.describe Crm::MetaAds::WhatsappReport::Sender do
       do_dono = conversa_pelo_celular(account, '5511987654321', inbox: waha_inbox)
 
       sender.send_summary(digest, test: true)
-      expect(Crm::AvisoNoWhatsapp::Marca.de(do_dono)).to be_nil
+      expect(Crm::AvisoNoWhatsapp::Marca.de(do_dono)).to eq([])
 
       sender.send_summary(digest)
-      expect(Crm::AvisoNoWhatsapp::Marca.de(do_dono)).to eq('caso' => 'summary')
+      expect(Crm::AvisoNoWhatsapp::Marca.de(do_dono).pluck('caso')).to eq(%w[summary])
       sender.send_alert(alert)
-      expect(Crm::AvisoNoWhatsapp::Marca.de(do_dono)).to eq('caso' => 'alert')
+      expect(Crm::AvisoNoWhatsapp::Marca.de(do_dono).pluck('caso')).to eq(%w[alert summary])
     end
 
     it 'sem resposta do envio vira send_uncertain e não tenta de novo' do

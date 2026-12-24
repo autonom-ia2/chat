@@ -1,0 +1,119 @@
+require 'rails_helper'
+
+# #4010: a pessoa da equipe responde ao aviso pelo WhatsApp. Com a IA dublada marcando o aviso, o link certo chega a ela. Prova o caminho
+# do link, não o que a IA marca.
+RSpec.describe Autonomia::Agents::Operate::Responder do
+  let(:account) { conta_da_fase2.tap { |conta| conta.update!(locale: 'pt_BR', reporting_timezone: 'America/Sao_Paulo') } }
+  let(:conversation) { conversa_pelo_celular(account, '5511987654321') }
+  let(:agent_bot) { create(:agent_bot, account: account) }
+  let(:agent) { criar_principal(account, config: { 'with_knowledge' => false }) }
+  let(:agent_inbox) { Autonomia::Agents::AgentInbox.create!(agent: agent, inbox: conversation.inbox, account: account, agent_bot: agent_bot) }
+  let(:direct) { create(:channel_instagram, account: account).inbox }
+  let(:clientes) { create_list(:conversation, 2, account: account, inbox: direct, contact: create(:contact, account: account, name: 'Mari')) }
+  let(:pedidos) { [] }
+  let(:humanizar) { 'false' }
+
+  around do |example|
+    with_modified_env(AUTONOMIA_AGENTS_ENABLED: 'true', AI_HUMANIZE_DELIVERY: humanizar, AI_AGENT_MEDIA: 'false',
+                      FRONTEND_URL: 'https://painel.example') { example.run }
+  end
+
+  before do
+    travel_to(Time.utc(2026, 12, 24, 17, 30))
+    conversation.update!(assignee: nil, ai_assignee: agent_bot)
+    allow(Crm::Ai::CredentialResolver).to receive(:new).and_return(instance_double(Crm::Ai::CredentialResolver, resolve: 'cred'))
+  end
+
+  def a_ia_responde(marcou: nil, reply: 'Por aqui não chega a ela.', interacao: nil)
+    client = instance_double(Crm::Ai::ResponsesClient)
+    allow(client).to receive(:create_with_tool_executor) do |**pedido|
+      pedidos << pedido
+      { text: { aviso_da_equipe: marcou, reply: reply, confidence: 0.9, should_handoff: false, handoff_reason: nil, used_snippet_ids: [],
+                answered_from_knowledge: false, interacao: interacao }.compact.to_json }
+    end
+    allow(Crm::Ai::ResponsesClient).to receive(:new).and_return(client)
+  end
+
+  def avisar(caso, cliente: nil, atras: 10.minutes, numero: '+5511987654321')
+    dados = { 'caso' => caso, 'conversation_id' => cliente&.id, 'inbox_id' => (direct.id if caso == 'direct_stopped') }.compact
+    travel_to(atras.ago) { Crm::AvisoNoWhatsapp::Marca.gravar(account.id, numero, dados) }
+  end
+
+  def turno(texto = 'e agora?')
+    pergunta = create(:message, account: account, inbox: conversation.inbox, conversation: conversation, message_type: :incoming, content: texto)
+    described_class.new(conversation: conversation, agent_inbox: agent_inbox, reply_to_message_id: pergunta.id).perform
+    conversation.messages.reload.outgoing.where(private: false).order(:id).pluck(:content).join("\n\n")
+  end
+
+  def da_conversa(cliente) = "https://painel.example/app/accounts/#{account.id}/conversations/#{cliente.display_id}"
+
+  it 'compra, preço, Direct parado, resumo e alerta: o link certo sai no fim (E1 a E5 e E9)', :aggregate_failures do
+    esperado = { 'wants' => da_conversa(clientes.first), 'price' => da_conversa(clientes.first),
+                 'direct_stopped' => "https://painel.example/app/accounts/#{account.id}/settings/inboxes/#{direct.id}",
+                 'summary' => "https://painel.example/app/accounts/#{account.id}/campaigns/meta-ads?aba=resultado",
+                 'alert' => "https://painel.example/app/accounts/#{account.id}/campaigns/meta-ads?aba=resultado" }
+    a_ia_responde(marcou: 'aviso_1')
+    esperado.each_with_index do |(caso, link), i|
+      avisar(caso, cliente: (clientes.first if %w[wants price].include?(caso)), atras: (9 - i).minutes)
+      expect([caso, turno]).to match([caso, end_with("Por aqui não chega a ela.\n\n#{link}")])
+    end
+  end
+
+  it 'com dois avisos e o segundo marcado, o link é o do segundo', :aggregate_failures do
+    avisar('wants', cliente: clientes.first, atras: 40.minutes)
+    avisar('price', cliente: clientes.last, atras: 5.minutes)
+    a_ia_responde(marcou: 'aviso_2')
+
+    saiu = turno
+    expect(saiu).to end_with(da_conversa(clientes.first))
+    expect(saiu).not_to include(da_conversa(clientes.last))
+  end
+
+  it 'sem saber qual, saem os dois, com o tipo e a hora, sem nome' do
+    avisar('wants', cliente: clientes.first, atras: 70.minutes)
+    avisar('price', cliente: clientes.last, atras: 5.minutes)
+    a_ia_responde(marcou: 'nao_sei_qual')
+
+    expect(turno).to eq("Por aqui não chega a ela.\n\nPerguntou o preço, às 14:25: #{da_conversa(clientes.last)}\n" \
+                        "Quis comprar, às 13:20: #{da_conversa(clientes.first)}")
+  end
+
+  it 'com "nenhum", ela é atendida como cliente, sem link do painel, nem no botão (E7, E8 e E12)', :aggregate_failures do
+    avisar('wants', cliente: clientes.first)
+    a_ia_responde(marcou: 'nenhum', reply: 'Fica R$ 205.', interacao: { tipo: 'link', header: nil, pergunta: nil, opcoes: [], botao: nil,
+                                                                        link: { rotulo: 'Abrir', url: da_conversa(clientes.first) } })
+
+    expect(turno('quanto fica com entrega?')).to eq('Fica R$ 205.')
+    expect(conversation.messages.outgoing.last.content_attributes).not_to have_key('rich_message')
+  end
+
+  it 'o silêncio continua silêncio' do
+    avisar('wants', cliente: clientes.first)
+    a_ia_responde(marcou: 'aviso_1', reply: described_class::SILENCE_TOKEN)
+
+    expect(turno('ok')).to eq('')
+  end
+
+  it 'o turno de um cliente vai ao modelo como sempre: o mesmo formato, e nada do aviso', :aggregate_failures do
+    avisar('wants', cliente: clientes.first, numero: '+5511900000000')
+    a_ia_responde
+
+    expect(turno).to eq('Por aqui não chega a ela.')
+    expect(pedidos.sole[:schema]).to equal(Autonomia::Agents::PromptBuilder::ANSWER_SCHEMA_COM_INTERACAO)
+    expect(pedidos.sole.to_s).not_to include(Autonomia::Agents::AvisosDaEquipe::CAMPO)
+    expect(pedidos.sole.to_s).not_to include(Autonomia::Agents::AvisosDaEquipe::DA_EQUIPE)
+  end
+
+  context 'with the humanized delivery' do
+    let(:humanizar) { 'true' }
+
+    it 'o link vai inteiro num pedaço só' do
+      avisar('wants', cliente: clientes.first)
+      a_ia_responde(marcou: 'aviso_1')
+      turno
+
+      pedacos = ActiveJob::Base.queue_adapter.enqueued_jobs.find { |job| job[:job].name.end_with?('ChunkedDeliveryJob') }[:args].to_s
+      expect(pedacos).to include(da_conversa(clientes.first))
+    end
+  end
+end

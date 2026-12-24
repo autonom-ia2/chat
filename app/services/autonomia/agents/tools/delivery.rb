@@ -217,6 +217,13 @@ class Autonomia::Agents::Tools::Delivery
   # ele declarou. nil sem marcação ou sem a flag: o schema fica o de antes.
   attr_accessor :marcacao
 
+  # #4010: os avisos que quem é da equipe recebeu (`AvisosDaEquipe`), que também pedem um campo na resposta. nil para os demais: o schema
+  # fica o de antes.
+  attr_accessor :avisos_da_equipe
+
+  # Quem pede um campo a mais ao modelo neste turno.
+  def campos_do_turno = [marcacao, avisos_da_equipe].compact
+
   # Os ids das mensagens que o agente recebe neste turno (`Responder#answer`, também na passagem e no evento): a memória
   # sob demanda (#3824) não os devolve de novo. Na ligação e no Testar, vazio.
   attr_writer :janela

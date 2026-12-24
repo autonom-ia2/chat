@@ -49,7 +49,7 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Venda::NoWhatsapp do
     texto = "Alguém quer comprar no seu Instagram.\nToque para responder: https://painel.example/app/accounts/#{account.id}/conversations/#{conversation.display_id}"
     expect(motor).to have_received(:send_text).with(session: '5511999990000', chat_id: '551187654321@c.us', text: texto, id: 'id-1')
     expect(da_meta).not_to have_been_made
-    expect(Crm::AvisoNoWhatsapp::Marca.de(da_dona)).to eq(dados)
+    expect(Crm::AvisoNoWhatsapp::Marca.de(da_dona)).to contain_exactly(a_hash_including(dados))
   end
 
   # Quem recebe digitou o número sem conferir: um dígito errado leva o aviso a um desconhecido.
@@ -83,7 +83,7 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Venda::NoWhatsapp do
 
     expect(avisar).to eq(0)
     expect(motor).to have_received(:send_text).once
-    expect(Crm::AvisoNoWhatsapp::Marca.de(da_dona)).to eq(dados)
+    expect(Crm::AvisoNoWhatsapp::Marca.de(da_dona)).to contain_exactly(a_hash_including(dados))
   end
 
   it 'telefone sem WhatsApp ou de uma caixa da própria empresa: nada sai e ninguém é marcado', :aggregate_failures do
@@ -95,7 +95,7 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Venda::NoWhatsapp do
     pelo_celular('551187654321')
     expect(avisar).to eq(0)
     expect(motor).not_to have_received(:send_text)
-    expect(Crm::AvisoNoWhatsapp::Marca.de(da_dona)).to be_nil
+    expect(Crm::AvisoNoWhatsapp::Marca.de(da_dona)).to eq([])
   end
 
   it 'pelo oficial, manda o modelo aprovado, com a frase e o botão da conversa', :aggregate_failures do
