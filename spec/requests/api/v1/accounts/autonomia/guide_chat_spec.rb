@@ -298,10 +298,12 @@ RSpec.describe 'Guia da Plataforma — pergunta em segundo plano', type: :reques
         expect(Autonomia::Guide::Chat).to have_received(:new).once
       end
 
-      # Com os dois cartões, a tela não oferece "Tentar de novo". O turno os guarda para a conversa reaberta.
+      # Com os dois cartões, a tela não oferece "Tentar de novo". O turno os guarda para a conversa reaberta, com o acesso
+      # de quem pediu.
       def esperar_os_cartoes
         expect(Autonomia::Guide::Turno.find_by(pedido_id: id_da_tela))
-          .to have_attributes(status: 'failed', passos: [hash_including('acao' => 'POST labels')])
+          .to have_attributes(status: 'failed', passos: [hash_including('acao' => 'POST labels')],
+                              diagnostico: hash_including('acesso' => hash_including('permissoes')))
         buscar(admin, id_da_tela)
         expect(response.parsed_body).to include('status' => 'failed', 'revisao' => hash_including('status' => 'na_fila'))
         expect(response.parsed_body.dig('execucao', 'passos')).to contain_exactly(hash_including('acao' => 'POST labels', 'ok' => true))

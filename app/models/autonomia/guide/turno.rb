@@ -80,11 +80,15 @@ class Autonomia::Guide::Turno < ApplicationRecord
       Rails.logger.warn("[autonomia][guide][turno] juntar pedido=#{pedido_id} #{e.class}")
     end
 
-    # O que o Guia fez antes de cair fica no turno, como em `concluir`: a execução some em 5 dias, e a conversa não.
+    # O que o Guia fez antes de cair fica no turno, como em `concluir`: a execução some em 5 dias, e a conversa não. O
+    # acesso com que ele agiu também fica (`Contexto#abrir_execucao`).
     def falhar(pedido_id, diagnostico)
       turno = find_by(pedido_id: pedido_id)
-      feito = turno&.execucao ? { passos: turno.execucao.resumo['passos'] } : {}
-      turno&.update!(status: FALHOU, diagnostico: diagnostico, **feito)
+      return if turno.nil?
+
+      feito = turno.execucao ? { passos: turno.execucao.resumo['passos'] } : {}
+      acesso = turno.diagnostico.to_h.slice(::Autonomia::Guide::AcessoDoTurno::CHAVE)
+      turno.update!(status: FALHOU, diagnostico: acesso.merge(diagnostico), **feito)
     rescue StandardError => e
       Rails.logger.warn("[autonomia][guide][turno] falhar pedido=#{pedido_id} #{e.class}")
     end

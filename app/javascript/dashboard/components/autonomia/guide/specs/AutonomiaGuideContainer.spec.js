@@ -1690,6 +1690,64 @@ describe('AutonomiaGuideContainer — voz e anexos', () => {
       );
     });
 
+    it('a falha que veio do servidor: a foto do campo também espera', async () => {
+      AutonomiaGuideAPI.resposta.mockResolvedValueOnce({
+        data: { status: 'failed' },
+      });
+      await perguntar(wrapper, 'crie o contato da Rita');
+      await esperarUmaBusca();
+      await flushPromises();
+      await anexar('logo.png');
+      subidas[0].pronto('foto-1');
+      await flushPromises();
+      await wrapper.find('[data-tentar-de-novo]').trigger('click');
+      await flushPromises();
+
+      expect(AutonomiaGuideAPI.chat).toHaveBeenCalledTimes(2);
+      const [primeira, segunda] = AutonomiaGuideAPI.chat.mock.calls.map(
+        ([payload]) => payload
+      );
+      expect(segunda.message).toBe('crie o contato da Rita');
+      expect(segunda.arquivos).toEqual([]);
+      expect(segunda.pedidoId).toBeTruthy();
+      expect(segunda.pedidoId).not.toBe(primeira.pedidoId);
+      expect(composer().props('arquivos')).toHaveLength(1);
+    });
+
+    it('a repetida cujo pedido falhou: a tela diz no que deu', async () => {
+      await perguntar(wrapper, 'monta a mensagem');
+      AutonomiaGuideAPI.chat.mockRejectedValueOnce(new Error('rede'));
+      await mandar('e mais uma');
+      AutonomiaGuideAPI.resposta
+        .mockResolvedValueOnce({
+          data: {
+            status: 'done',
+            available: true,
+            text: 'Montei.',
+            seguinte: 'a-do-meio',
+            tardias: ['a-do-meio'],
+          },
+        })
+        .mockResolvedValue({ data: { status: 'failed' } });
+      await esperarUmaBusca();
+      await flushPromises();
+      await esperarUmaBusca();
+      await flushPromises();
+      AutonomiaGuideAPI.chat.mockResolvedValueOnce({
+        data: { id: 'a-do-meio', status: 'pending', repetida: true },
+      });
+      await wrapper.find('[data-nao-enviada] button').trigger('click');
+      await flushPromises();
+      await esperarUmaBusca();
+      await flushPromises();
+
+      expect(guia().messages.at(-2).message.content).toBe('e mais uma');
+      expect(guia().messages.at(-1)).toMatchObject({
+        message: { content: 'AUTONOMIA_GUIDE.ERROR' },
+        repetir: 'e mais uma',
+      });
+    });
+
     it('a mensagem com foto que não foi enviada vai de novo só com a foto dela', async () => {
       await anexar('logo.png');
       await mandar('usa este logo');
