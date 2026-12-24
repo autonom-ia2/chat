@@ -97,7 +97,7 @@ export default {
 <template>
   <div class="flex-shrink-0 w-full">
     <form class="mx-0 grid gap-4" @submit.prevent="handleSubmit">
-      <div class="relative">
+      <div class="relative" data-guia="settings-new-team">
         <FormInput
           v-model="state.title"
           class="!ps-12"

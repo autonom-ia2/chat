@@ -24,7 +24,7 @@ class Carteira::ApoliceEvento < ApplicationRecord
   # E6 (#2899): chegou por PDF (Trazer por PDFs) e chegou de novo por PDF, com o que mudou (Trazer por PDFs, ou o PDF
   # anexado na gaveta em que a pessoa escolheu usar o que o PDF diz). `valores.leitura` é o lote que trouxe.
   # `chegou_de_fora` (E6.5): o seguro que a pessoa tem em outra corretora foi guardado pelo PDF; `valores.lembrete` diz se
-  # a pessoa quis o lembrete da renovação.
+  # a pessoa quis o lembrete da renovação, e `valores.leitura`, a leitura de que ele nasceu.
   DA_E6 = %w[chegou_pdf chegou_de_novo_pdf chegou_de_fora].freeze
   # E8.1 (#3043): a cotação leu o PDF que já estava no seguro para achar os dados do segurado. `valores.vigencia` é a
   # vigência da leitura (uma por vigência); nenhum valor lido vai para a história.

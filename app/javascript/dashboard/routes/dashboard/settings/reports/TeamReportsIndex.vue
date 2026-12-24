@@ -17,6 +17,7 @@ const onDownloadClick = () => {
     :header-description="$t('TEAM_REPORTS.DESCRIPTION')"
   >
     <V4Button
+      data-guia="reports-download-teams"
       :label="$t('TEAM_REPORTS.DOWNLOAD_TEAM_REPORTS')"
       icon="i-ph-download-simple"
       size="sm"

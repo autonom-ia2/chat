@@ -13,7 +13,10 @@ import { AVISO_DA_CONEXAO } from 'dashboard/components-next/conversa-canal/faixa
 import { AVISO_DA_IA_DA_CONTA } from 'dashboard/components-next/conversa-canal/ligacao/avisoDaIaDaConta';
 import { AVISO_DO_PLANO } from 'dashboard/routes/dashboard/autonomia/insurance/avisoDoPlano';
 import { AVISO_DO_PLANO_DA_PROSPECCAO } from 'dashboard/routes/dashboard/autonomia/prospecting/avisoDoPlano';
-import { AVISO_DO_SITE_NO_AR } from 'dashboard/routes/dashboard/settings/inbox/canal/noSeuSite/avisoDoSiteNoAr';
+import {
+  AVISO_DO_DIRECT_PARADO,
+  AVISO_DO_SITE_NO_AR,
+} from 'dashboard/routes/dashboard/settings/inbox/canal/noSeuSite/avisoDoSiteNoAr';
 
 import Icon from 'dashboard/components-next/icon/Icon.vue';
 import Avatar from 'dashboard/components-next/avatar/Avatar.vue';
@@ -64,7 +67,7 @@ const isUnread = computed(() => !props.inboxItem?.readAt);
 // #3326 e #3931 — nem os do canal (a conexão do WhatsApp, o chat que apareceu no site): no lugar da foto vai o ícone da
 // caixa, e o texto precisa de uma linha a mais.
 const doCanal = computed(() =>
-  [AVISO_DA_CONEXAO, AVISO_DO_SITE_NO_AR].includes(
+  [AVISO_DA_CONEXAO, AVISO_DO_SITE_NO_AR, AVISO_DO_DIRECT_PARADO].includes(
     props.inboxItem?.notificationType
   )
 );

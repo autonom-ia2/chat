@@ -11,7 +11,10 @@
 // apólice, vêm sem escolha) e a pessoa troca. Nada mudou: o PDF já é guardado.
 // O arquivo que não é apólice e o que não deu para ler voltam ao começo com a
 // frase do que fazer; o que não deu para ler pode ser guardado sem leitura.
-// Guardar o que foi lido que falha também volta ao começo, com a frase.
+// #4126 — guardar o que foi lido que falha não perde a leitura: a comparação
+// continua na tela, com o que a pessoa escolheu; quando nada mudou e não há o que
+// comparar, "Tentar de novo" guarda sem ler outra vez (`podeTentarDeNovo`). Só a
+// leitura que não existe mais volta ao começo.
 // #4066 — o PDF da renovação, o de outro segurado e o que tem o número de outro
 // seguro (`ficaParaConferir`) são guardados sem comparar nada: usar um campo
 // deles aqui gravaria uma apólice por cima da outra. O aviso fica no seguro, e a
@@ -24,6 +27,7 @@ import { useLimiteDoPdf } from './useLimiteDoPdf';
 
 const NAO_GUARDOU = 'RELACIONAMENTOS_CARTEIRA.PDF.NAO_GUARDOU';
 const NAO_LEU = 'nao_deu_para_ler';
+const LEITURA_EXPIROU = 'leitura_expirou';
 export const ETAPAS = { SOLTAR: 'soltar', LENDO: 'lendo', MUDOU: 'mudou' };
 
 export const useAnexarPdf = fonte => {
@@ -37,6 +41,8 @@ export const useAnexarPdf = fonte => {
   const escolhidos = ref([]);
   // O arquivo que não deu para ler, para guardar sem leitura se a pessoa quiser.
   const naoLido = shallowRef(null);
+  // Lido, sem nada para comparar, e ainda não guardado.
+  const podeTentarDeNovo = ref(false);
   // Muda toda vez que a tela passa para outro seguro: a resposta que chega de
   // uma rodada antiga é descartada.
   let rodada = 0;
@@ -45,28 +51,33 @@ export const useAnexarPdf = fonte => {
     rodada += 1;
     seguro.value = alvo;
     erro.value = '';
+    guardando.value = false;
     etapa.value = ETAPAS.SOLTAR;
     leitura.value = null;
     escolhidos.value = [];
     naoLido.value = null;
+    podeTentarDeNovo.value = false;
   };
 
   // O arquivo pode ser enviado? Quando não pode, a frase fica em `erro`.
   const conferir = arquivo => {
     const cabeAqui = cabe(arquivo);
     erro.value = cabeAqui ? '' : chaveDaRecusa(ARQUIVO_GRANDE, NAO_GUARDOU);
+    podeTentarDeNovo.value = false;
     return cabeAqui;
   };
 
   const tentar = async pedido => {
+    const minha = rodada;
     guardando.value = true;
     try {
       return await pedido();
     } catch (falha) {
-      erro.value = chaveDaRecusa(codigoDaRecusa(falha), NAO_GUARDOU);
+      if (minha === rodada)
+        erro.value = chaveDaRecusa(codigoDaRecusa(falha), NAO_GUARDOU);
       return null;
     } finally {
-      guardando.value = false;
+      if (minha === rodada) guardando.value = false;
     }
   };
 
@@ -77,14 +88,20 @@ export const useAnexarPdf = fonte => {
     return tentar(() => fonte.guardarPdf(seguro.value.id, arquivo));
   };
 
-  // Devolve o seguro como ficou, ou null: a frase do erro fica em `erro` e a
-  // tela volta ao começo (a leitura já não vale).
+  // Devolve o seguro como ficou, ou null: a frase do erro fica em `erro`.
   const guardarLido = async usar => {
+    erro.value = '';
+    podeTentarDeNovo.value = false;
+    const minha = rodada;
     const guardado = await tentar(() =>
       fonte.guardarPdfLido(seguro.value.id, leitura.value.leituraId, usar)
     );
-    if (!guardado) etapa.value = ETAPAS.SOLTAR;
-    return guardado;
+    if (guardado || minha !== rodada) return guardado;
+    const expirou = erro.value === chaveDaRecusa(LEITURA_EXPIROU, NAO_GUARDOU);
+    if (!expirou && etapa.value === ETAPAS.MUDOU) return null;
+    podeTentarDeNovo.value = !expirou;
+    etapa.value = ETAPAS.SOLTAR;
+    return null;
   };
 
   // Lê o PDF. Devolve o seguro quando nada mudou ou o PDF fica para conferir (ele
@@ -134,6 +151,7 @@ export const useAnexarPdf = fonte => {
     outraApolice,
     escolhidos,
     naoLido,
+    podeTentarDeNovo,
     comecar,
     conferir,
     guardar,

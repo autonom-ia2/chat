@@ -17,12 +17,13 @@ RSpec.describe Autonomia::Guide::Chat do
 
   before { allow(Autonomia::Guide::Seed).to receive(:ready_agent_for).and_raise(StandardError, 'caiu') }
 
-  it 'caiu depois de mexer na conta: o fora do ar leva o que o Guia fez', :aggregate_failures do
+  it 'caiu depois de mexer na conta: a resposta conta o que ele fez', :aggregate_failures do
     execucao = ja_fez(%w[criar_contato])
 
     resultado = chat.perform
 
-    expect(resultado.available).to be(false)
+    expect(resultado).to have_attributes(available: true, do_servidor: true)
+    expect(resultado.text).to include('- fiz criar_contato')
     expect(resultado.execucao).to include('id' => execucao.id)
     expect(resultado.execucao['passos'].pluck('acao')).to eq(%w[criar_contato])
   end

@@ -133,6 +133,7 @@ export default {
       <div>
         <NextButton
           type="submit"
+          data-guia="profile-change-password"
           :label="$t('PROFILE_SETTINGS.FORM.PASSWORD_SECTION.BTN_TEXT')"
           :disabled="isButtonDisabled"
         />

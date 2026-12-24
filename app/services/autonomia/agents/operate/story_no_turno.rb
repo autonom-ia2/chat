@@ -10,7 +10,7 @@
 # que já foi dito, e nada é acrescentado.
 #
 # Só com a flag `agente_sabe_quem_fala`. A Lia (`insurance_quote`) fica fora. A menção num story é lida com as fotos do turno
-# (`MessageMedia`), não aqui. Falha na leitura não derruba o turno.
+# (`MessageMedia`) e tratada pela `MarcacaoNoStory`, não aqui. Falha na leitura não derruba o turno.
 class Autonomia::Agents::Operate::StoryNoTurno
   StoryPeloLink = ::Autonomia::Agents::Operate::StoryPeloLink
   TIPO = 'ig_story'.freeze
@@ -34,10 +34,14 @@ class Autonomia::Agents::Operate::StoryNoTurno
   # O story deste turno, ou nil: sem a flag, com a Lia, na passagem e no evento, que não têm mensagem nova da pessoa.
   # recentes: a janela da conversa, em ordem. fotos: quantas fotos dela já vão ao modelo.
   def self.do_turno(delivery:, recentes:, fotos:)
-    return if delivery.turno_da_passagem? || delivery.turno_de_evento? || FORA.include?(delivery.agent_inbox.agent.agent_type)
-    return unless ::Crm::Relacao.proxima_ligada?(delivery.conversation.account)
+    new(delivery: delivery, recentes: recentes, fotos: fotos) if aplica?(delivery)
+  end
 
-    new(delivery: delivery, recentes: recentes, fotos: fotos)
+  # Vale também para a marcação num story (`MarcacaoNoStory`).
+  def self.aplica?(delivery)
+    return false if delivery.turno_da_passagem? || delivery.turno_de_evento? || FORA.include?(delivery.agent_inbox.agent.agent_type)
+
+    ::Crm::Relacao.proxima_ligada?(delivery.conversation.account)
   end
 
   # O turno é a rajada da pessoa: a saudação automática da caixa, que sai logo depois do primeiro story, não o torna antigo.
