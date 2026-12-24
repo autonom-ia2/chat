@@ -181,7 +181,7 @@ class Autonomia::Agents::Tools::Native::SegurosDoCliente < Autonomia::Agents::To
     apolices = cliente.seguros
     return sem_os_seguros(ou_com_a_equipe(cliente.bloqueado? ? :muitas_tentativas : :precisa_confirmar, cliente)) if apolices.nil?
 
-    seguros, dados = ::Autonomia::Agents::Voz::SeguroNaLigacao.consultar(delivery) { para_o_agente(apolices) }
+    seguros, dados = ::Autonomia::Agents::Voz::SeguroNaLigacao.consultar(delivery, volta: method(:voltar_com)) { para_o_agente(apolices) }
     dele = { **dados, **cliente.atencao(apolices) }
     return sem_os_seguros(dele.key?(:atencao) ? :a_conferir : :sem_seguro) if dele[:seguros].empty?
 
