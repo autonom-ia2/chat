@@ -201,7 +201,7 @@ class Api::V1::Accounts::SeusPostsCuidadoController < Api::V1::Accounts::SeusPos
   end
 
   def load_para_parar
-    render_error_code('post_not_found') unless cuidados_do_perfil.exists?(target_id: post_id)
+    render_error_code('post_not_found') unless @havia_pedido || cuidados_do_perfil.exists?(target_id: post_id)
   end
 
   def item_da_lista(care, resultados)

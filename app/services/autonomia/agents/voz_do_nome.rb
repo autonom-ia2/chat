@@ -59,7 +59,9 @@ module Autonomia::Agents::VozDoNome
 
       config = agent.config.to_h
       config = aplicar(config, mudanca(config, nome, sugerida))
-      agent.update_columns(config: config, updated_at: Time.current) # rubocop:disable Rails/SkipsModelValidations
+      ::Autonomia::Guide::Diario.anotando(agent) do
+        agent.update_columns(config: config, updated_at: Time.current) # rubocop:disable Rails/SkipsModelValidations
+      end
     end
   end
 

@@ -1,0 +1,120 @@
+{
+  "SEGURO_COM_A_EQUIPE": {
+    "SEM_NOME": "quem escreveu",
+    "QUEM": {
+      "FRASE": "O agente precisa saber quem é este cliente para falar do seguro dele.",
+      "BOTAO": "Escolher o cliente"
+    },
+    "CONFERIR": {
+      "SEM_NOME_NO_SEGURO": "O nome do segurado não veio neste seguro.",
+      "FRASE": "Este seguro é de {nome}?",
+      "VER": "Ver o seguro",
+      "BOTAO": "É de {nome}",
+      "NAO": "Não é",
+      "VOLTAR": "Voltar e responder"
+    },
+    "SEM_SEGURO": {
+      "FRASE": "O agente não achou o seguro atual de {nome}.",
+      "BOTAO": "Guardar o seguro"
+    },
+    "NAO_LEU": {
+      "FRASE": "Não consegui ler esse PDF. Escolha outro ou peça a apólice na conversa.",
+      "BOTAO": "Escolher outro PDF"
+    },
+    "SEM_PDF": {
+      "FRASE": "O agente precisa do PDF deste seguro para responder a {nome}.",
+      "BOTAO": "Guardar o PDF"
+    },
+    "PDF_DIFERENTE": {
+      "FRASE": "O agente parou porque o PDF deste seguro está diferente do cadastro.",
+      "BOTAO": "Conferir o PDF"
+    },
+    "PDF_NAO_CONFIRMADO": {
+      "FRASE": "O cliente pediu a apólice. Este PDF é só deste seguro?",
+      "VER": "Ver o PDF",
+      "BOTAO": "É só deste seguro",
+      "NAO": "Não é"
+    },
+    "PDF_DE_OUTRO": {
+      "FRASE": "O PDF guardado não é só deste seguro. Falta o certo para mandar para {nome}.",
+      "BOTAO": "Guardar o PDF certo"
+    },
+    "FALTA_DADO": {
+      "FRASE": "Falta pouco para guardar o seguro de {nome}.",
+      "BOTAO": "Completar"
+    },
+    "NO_NOME_DE": "No nome de {segurado}",
+    "NO_NOME_DE_COM_OUTRO_CPF": "No nome de {segurado}, com outro CPF",
+    "OUTRO_CPF": "O CPF do seguro é outro.",
+    "PRONTO": "Pronto! O agente já vai responder a {nome}.",
+    "PRONTO_PARA_MANDAR": "Pronto! O agente já vai mandar a apólice para {nome}.",
+    "LENDO_O_PDF": "O agente está lendo o PDF. Pode levar alguns minutos.",
+    "RESOLVIDO": "Pronto, está resolvido!",
+    "DEPOIS": "Já passaram 24 horas. Depois, falta chamar {nome}.",
+    "CHAME": "Resolvido! Agora chame {nome}.",
+    "CHAME_COMO": "Já passaram 24 horas, e o WhatsApp só aceita um modelo. Quando vier a resposta, o agente continua.",
+    "SEM_MODELO": "Resolvido! Agora falta um modelo.",
+    "SEM_MODELO_PORQUE": "Já passaram 24 horas, e o WhatsApp só aceita um modelo aprovado. Esta caixa ainda não tem nenhum.",
+    "PECA_UM_MODELO": "Peça um modelo a quem cuida da conta.",
+    "CRIAR_MODELO": "Criar modelo",
+    "MODELO_EM_ANALISE": "Resolvido! O modelo está em análise.",
+    "QUANDO_APROVAR": "Quando o WhatsApp aprovar, você chama {nome} por aqui.",
+    "CHAMADO": "Quando {nome} responder, o agente continua.",
+    "ESCOLHER_MODELO": "Escolher modelo",
+    "PRONTO_LENDO": "O agente está lendo o PDF. Em alguns minutos ele responde a {nome}.",
+    "DESFAZER": "Desfazer",
+    "FALHOU": "O agente não conseguiu responder a {nome}. Tente de novo ou responda você.",
+    "FALTA": "Falta você responder a {nome}.",
+    "FALTA_PORQUE": "O agente não achou tudo e avisou que a equipe confirma.",
+    "A_PERGUNTA": "A pergunta: “{pergunta}”",
+    "TENTAR_DE_NOVO": "Tentar de novo",
+    "ESCOLHER": {
+      "TITULO": "Quem é este cliente?",
+      "BUSCA": "Procurar o cliente",
+      "PLACEHOLDER": "Nome, CPF ou placa",
+      "PARECIDOS": "Pode ser um destes",
+      "PARECIDOS_COM_CPF": "Pode ser um destes. O cliente mandou o CPF com final {final}.",
+      "ACHADOS": "Clientes da carteira",
+      "ACHADOS_COM_CPF": "Clientes da carteira. O cliente mandou o CPF com final {final}.",
+      "COMECE": "Não achei ninguém parecido. Procure aqui em cima.",
+      "VER_MAIS": "Ver mais clientes",
+      "HA_MAIS": "Não está aqui? Escreva o nome completo ou o CPF.",
+      "PROCURANDO": "Procurando...",
+      "NINGUEM": "Não achei “{termo}” na sua carteira.",
+      "NENHUM_DESTES": "Não é nenhum destes",
+      "GUARDAR": "Guardar o seguro",
+      "ERRO": "Não deu para procurar.",
+      "TROCAR": "Trocar",
+      "CPF": "CPF de {nome}",
+      "CNPJ": "CNPJ da empresa",
+      "FINAL_DO_CPF": "CPF com final {final}",
+      "FINAL_DO_CNPJ": "CNPJ com final {final}",
+      "SEM_CPF": "Sem CPF no cadastro",
+      "AJUDA": "Está na apólice. Se não achar, peça na conversa.",
+      "CPF_ERRADO": "Esse CPF tem um número errado. Confira e escreva de novo.",
+      "CNPJ_ERRADO": "Esse CNPJ tem um número errado. Confira e escreva de novo.",
+      "CONFIRMAR": "É este cliente",
+      "VOLTAR": "Cancelar"
+    },
+    "GUARDAR": {
+      "TITULO": "Guardar o seguro de {nome}",
+      "TITULO_SEM_NOME": "Guardar o seguro",
+      "APOIO": "Eu leio o PDF e guardo o seguro para você.",
+      "DA_CONVERSA": "PDFs desta conversa",
+      "LENDO": "Lendo o PDF. Pode levar alguns minutos. Pode fechar, eu continuo.",
+      "FALTA": "Só falta isto, que não achei no PDF.",
+      "BOTAO": "Guardar",
+      "FECHAR": "Fechar",
+      "NAO_LEU": "Não consegui ler esse PDF. Escolha outro ou peça a apólice na conversa.",
+      "TERMINA": "Quando o seguro termina",
+      "TITULO_DO_PDF": "Guardar o PDF do seguro",
+      "TITULO_DO_PDF_CERTO": "Guardar o PDF certo",
+      "APOIO_DO_PDF": "Escolha o PDF da apólice. O agente lê sozinho.",
+      "GUARDANDO": "Guardando o PDF..."
+    },
+    "HISTORIA": {
+      "CLIENTE_CONFIRMADO": "A equipe confirmou de quem é o seguro.",
+      "PDF_CONFIRMADO": "A equipe confirmou que o PDF é só deste seguro."
+    }
+  }
+}

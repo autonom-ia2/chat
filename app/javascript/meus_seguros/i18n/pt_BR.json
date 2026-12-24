@@ -1,0 +1,97 @@
+{
+  "MEUS_SEGUROS": {
+    "ABRINDO": "Abrindo seus seguros...",
+    "TITULO": "Seus seguros",
+    "TITULO_COM_NOME": "Seus seguros, {nome}",
+    "SEM_SEGUROS": {
+      "TITULO": "Nenhum seguro para mostrar aqui",
+      "TEXTO": "A corretora confere os seus seguros com você."
+    },
+    "FALAR": "Falar com a corretora",
+    "FALAR_TEXTO": "Olá! Quero falar sobre os meus seguros.",
+    "LOGO": "Logo de {nome}",
+    "TIPOS": {
+      "AUTO": "Seguro do veículo",
+      "RESIDENCIAL": "Seguro da casa",
+      "VIDA": "Seguro de vida",
+      "EMPRESARIAL": "Seguro da empresa",
+      "OUTRO": "Seguro"
+    },
+    "QUANDO": {
+      "VALE": "Vale até {data}",
+      "VAI_VALER": "Começa em {data}",
+      "VENCEU": "Venceu em {data}"
+    },
+    "SOCORRO": {
+      "AUTO": "Socorro para o veículo",
+      "RESIDENCIAL": "Assistência da casa"
+    },
+    "ASSISTENCIA": {
+      "OUTROS": "Outros telefones",
+      "ESCOLHER": "Toque no que você precisa:",
+      "PEDIR": "Pedir o telefone da assistência",
+      "PEDIR_TEXTO": "Olá! Preciso do telefone da assistência do meu seguro: {seguro}."
+    },
+    "PDF": {
+      "VER": "Ver a apólice",
+      "PEDIR": "Pedir a apólice",
+      "PEDIR_TEXTO": "Olá! Preciso do PDF da apólice do meu seguro: {seguro}."
+    },
+    "RENOVAR": {
+      "ACAO": "Quero renovar",
+      "TEXTO": "Olá! Quero renovar o meu seguro: {seguro}."
+    },
+    "PERGUNTA": {
+      "PARA_QUE": "É só para confirmar que é você.",
+      "VER": "Ver meus seguros",
+      "NASCIMENTO": "Que dia você nasceu?",
+      "NASCIMENTO_EXEMPLO": "dia / mês / ano",
+      "CPF": "Quais são os 4 primeiros números do seu CPF?",
+      "CPF_EXEMPLO": "0000",
+      "PLACA": "Qual é a placa do carro ou da moto?",
+      "PLACA_EXEMPLO": "ABC1D23",
+      "ERRO_NASCIMENTO": "Não bateu. Confira a data.",
+      "ERRO_CPF": "Não bateu. Confira os números.",
+      "ERRO_PLACA": "Não bateu. Confira a placa.",
+      "FALTA": "Falta completar.",
+      "OUTRA_CPF": "Responder com o CPF",
+      "OUTRA_PLACA": "Responder com a placa",
+      "OUTRA_NASCIMENTO": "Usar minha data de nascimento",
+      "CNPJ": "Quais são os 4 primeiros números do CNPJ da empresa?",
+      "CNPJ_EXEMPLO": "0000",
+      "ERRO_CNPJ": "Não bateu. Confira os números.",
+      "OUTRA_CNPJ": "Responder com o CNPJ",
+      "FALTA_NASCIMENTO": "Escreva o ano com 4 números."
+    },
+    "LINK_NOVO": {
+      "TITULO": "Receba um link novo",
+      "TEXTO": "Toque no botão e mande a mensagem. O link novo chega no seu WhatsApp.",
+      "BOTAO": "Receber no WhatsApp",
+      "ABRINDO": "Abrindo o WhatsApp...",
+      "MENSAGEM": "Quero ver meus seguros. Código: {codigo}"
+    },
+    "PEDIR": {
+      "TITULO": "Peça um link novo",
+      "TEXTO": "A corretora manda outro para você.",
+      "BOTAO": "Pedir no WhatsApp",
+      "MENSAGEM": "Olá! Pode me mandar o link dos meus seguros?",
+      "TEXTO_SEM_BOTAO": "Responda à mensagem em que você recebeu este link. A corretora manda outro."
+    },
+    "SEM_CONEXAO": {
+      "TITULO": "Sem internet agora",
+      "TEXTO": "Quando o sinal voltar, seus seguros abrem sozinhos."
+    },
+    "AJUDA_TEXTO": "Olá! Não consigo abrir a página dos meus seguros. Pode me ajudar?",
+    "TENTAR": "Tentar de novo",
+    "VENCE_EM": "Vence hoje | Vence amanhã | Vence em {count} dias",
+    "NAO_ABRIU": {
+      "TITULO": "Não abriu agora",
+      "TEXTO": "Tente de novo ou fale com a corretora.",
+      "TEXTO_SEM_BOTAO": "Espere um minuto e tente de novo."
+    },
+    "PAUSA": {
+      "TITULO": "A corretora ajuda você a abrir",
+      "TEXTO": "Os dados não bateram com o cadastro."
+    }
+  }
+}

@@ -47,7 +47,7 @@ class Autonomia::Automacao::CardNaEtapa
 
   # A criação é a mesma do passo "criar card" (CardNovo); aqui, qualquer card da conversa já conta.
   def criar
-    return if Crm::Relacao.fora_do_funil?(@conversation.contact)
+    return if Crm::Relacao.fora_do_funil?(@conversation.contact, conversation: @conversation)
 
     Autonomia::Automacao::CardNovo.new(stage: @stage, conversation: @conversation, actor: @actor, automacao: @automacao)
                                   .criar { finder.all(@conversation).exists? }

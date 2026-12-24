@@ -15,6 +15,8 @@ import SeloDoSeguro from './SeloDoSeguro.vue';
 const props = defineProps({
   seguro: { type: Object, required: true },
   agora: { type: Number, default: () => Date.now() },
+  // #4148 — conferindo de quem é o seguro, o link levaria à ficha que é a dúvida.
+  semFicha: { type: Boolean, default: false },
 });
 const emit = defineEmits(['abrirSegurado']);
 
@@ -46,6 +48,7 @@ const frases = computed(() => {
     <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
       <SeloDoSeguro :seguro="seguro" :agora="agora" />
       <button
+        v-if="!semFicha"
         type="button"
         data-carteira="abrir-segurado"
         :aria-label="nomeDoBotao"

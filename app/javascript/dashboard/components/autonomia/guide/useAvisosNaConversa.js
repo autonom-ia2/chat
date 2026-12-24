@@ -21,6 +21,7 @@ export function useAvisosNaConversa({
   lista,
   isSending,
   abrindoConversa,
+  temMensagemPorSair,
   falhouAoAbrir,
   abrirConversa,
   reabrirConversaAtual,
@@ -119,6 +120,13 @@ export function useAvisosNaConversa({
     el.scrollTop = topo;
   };
 
+  const acrescentarNovos = ({ data }) =>
+    store.acrescentarAvisos(
+      (data?.turnos || []).filter(turno =>
+        naoVistos.value.includes(turno.aviso_id)
+      )
+    );
+
   // Busca sem mexer no que está na tela. A conversa que veio é a que a pessoa lê?
   // O aviso entra no fim dela, e o que ela escreveu e ainda não chegou ao servidor
   // continua lá. `outra`: a que veio é diferente, e a pessoa ficou parada na dela.
@@ -130,13 +138,7 @@ export function useAvisosNaConversa({
       const resposta = await buscar();
       if (ocupada() || store.conversaAtual() !== lendo) return null;
       if (lendo && resposta.data?.id === lendo) {
-        await semPerderOPonto(() =>
-          store.acrescentarAvisos(
-            resposta.data.turnos.filter(turno =>
-              naoVistos.value.includes(turno.aviso_id)
-            )
-          )
-        );
+        await semPerderOPonto(() => acrescentarNovos(resposta));
         return null;
       }
       return messages.length === mensagens ? { outra: resposta } : null;
@@ -152,6 +154,13 @@ export function useAvisosNaConversa({
     if (messages.length) {
       const veio = await juntarNaConversaAberta(conversaDoAviso);
       if (!veio) {
+        mostrarPrimeiroAviso();
+        return;
+      }
+      // A mensagem que ainda espera a foto subir, ou que não foi enviada, só existe
+      // na tela (#4083): o aviso entra embaixo dela, sem trocar a conversa.
+      if (temMensagemPorSair()) {
+        acrescentarNovos(veio.outra);
         mostrarPrimeiroAviso();
         return;
       }

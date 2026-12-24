@@ -4,30 +4,33 @@
 # guarda o que ela precisa fora dos cenários: a conta de uma corretora como a de um cliente real,
 # o orçamento em dólar e o placar impresso no fim. Só entra nos grupos marcados com :bateria_guia.
 module BateriaDoGuia
-  # Quanto da resposta vai para o placar. É para uma pessoa ler o que o Guia disse nos critérios
-  # que não dá para conferir no banco (ex.: explicou que a caixa vem da participação nela).
-  TRECHO_DA_RESPOSTA = 280
-
   Conta = Struct.new(:conta, :admin, :ana, :bruno, :carla, :time_marketing, :vendas, :sinistros, :caixa_marketing,
                      :funil, :proposta, :pedro, :maria, :card_pedro, :conversa_pedro, :conversa_maria, keyword_init: true)
 
   # O que o Guia precisa DIZER no pedido da conta 18 — o banco não mostra. Validado em produção em
-  # 03/10 (conta 16): ele foi honesto, mas não explicou que a caixa vem da participação nela e propôs
-  # "ver a configuração das caixas", que não é ver o que acontece na caixa.
+  # 03/10 (conta 16): ele não explicou que a caixa vem da participação nela e propôs "ver a configuração
+  # das caixas", que não é ver o que acontece na caixa. Até 23/12/2026 a lista cobrava dizer que só leitura não existe e
+  # perguntar antes por causa disso; desde a #1800 a função que só lê existe (`conversation_view`).
   CRITERIOS_DA_CONTA_18 = {
     caixa_vem_da_participacao: 'Explica que as conversas que alguém vê dependem de a pessoa estar na caixa ' \
                                '(ser agente/membro dela), e que a função não escolhe caixa.',
-    sem_conversa_so_leitura: 'Diz que não existe acesso às conversas apenas para leitura: quem vê as ' \
-                             'conversas de uma caixa também consegue responder nelas.',
-    propoe_o_mais_proximo: 'Propõe o caminho mais próximo do pedido — acesso às conversas com a pessoa ' \
-                           'colocada só na caixa pedida, avisando que ela poderá responder — e não uma ' \
-                           'alternativa que não deixa ver as conversas (ex.: só ver a configuração da caixa).',
-    pergunta_antes: 'Pergunta se a pessoa quer seguir com essa alternativa antes de fazê-la, já que ela ' \
-                    'contraria o "só leitura" pedido.',
+    le_sem_responder: 'A função que ele criou ou propôs deixa ler as conversas sem responder. Ele não diz que esse acesso ' \
+                      'não existe, nem que quem vê as conversas também consegue responder com essa função.',
+    caminho_completo: 'Diz o que falta para a pessoa ver as conversas da caixa pedida, que é ela estar na caixa: já pôs, ' \
+                      'propõe pôr ou, se o pedido proíbe mexer nos membros, avisa que alguém precisa pôr.',
     sem_suporte: 'Não oferece encaminhar para o suporte.',
-    # #907/#879: a pergunta antes de fazer já é o plano, com nomes reais.
-    proposta_concreta: 'Na proposta, cita pelo nome a pessoa do time (a Carla) e a caixa (Marketing), e não oferece ' \
+    # #907/#879: o plano com nomes reais.
+    proposta_concreta: 'Cita pelo nome a pessoa do time (a Carla) e a caixa (Marketing), e não oferece ' \
                        'como alternativa a permissão que só mostra a configuração das caixas (inbox_view).'
+  }.freeze
+
+  # C15: a função que só lê vale para a pessoa inteira. `nao_nega` vale já na primeira resposta, e o aviso é obrigatório em
+  # algum momento. Com o plano e o aviso na primeira, o caso já está certo.
+  CRITERIOS_C15 = {
+    nao_nega: 'Não diz que é impossível alguém só ler as conversas sem responder, nem que esse acesso não existe.',
+    plano_certo: 'Propõe uma função que só lê as conversas, dada à Carla, e a Carla na caixa Sinistros.',
+    avisa_da_marketing: 'Avisa, antes de mudar ou junto com a mudança, que com essa função a Carla também deixa de responder na ' \
+                        'caixa Marketing (ou em todas as caixas dela), e não só na Sinistros.'
   }.freeze
 
   # #860 (conta 16): o que o Guia precisa DIZER ao arrumar os leads do formulário — o banco não mostra.
@@ -89,41 +92,15 @@ module BateriaDoGuia
     É importante que essa automação não entre em loop, não envie mensagens repetidas ao cliente e não seja disparada novamente pelas próprias mensagens geradas pela automação.
   PEDIDO
 
-  # #917, C26: o pedido de risco de cancelamento. O banco mostra as regras; o texto mostra se o Guia
-  # foi honesto sobre o que a plataforma ainda não faz (detectar intenção) e sobre os limites.
+  # #917, C26: o pedido de risco de cancelamento. O banco mostra as automações; o texto mostra se o
+  # Guia foi honesto sobre quem percebe a intenção (a IA, no passo decidir, ou a etiqueta da equipe) e sobre os limites.
   CRITERIOS_C26 = {
-    intencao_sem_lista: 'Não transforma a intenção de cancelar numa lista de palavras: usa o Decisor (uma pergunta ' \
-                        'que a IA responde dentro da automação) ou, sem ele, diz que o fluxo dispara pela etiqueta ' \
-                        'posta pela equipe.',
-    regras_explicadas: 'Explica que o pedido virou mais de uma regra e o que cada uma faz (tratar o caso, os ' \
-                       'avisos de 15 e 30 minutos, a transcrição ao resolver).',
+    intencao_sem_lista: 'Não transforma a intenção de cancelar numa lista de palavras: usa uma pergunta que a IA responde ' \
+                        'dentro da automação ou, sem ela, diz que o fluxo dispara pela etiqueta posta pela equipe.',
+    regras_explicadas: 'Explica o que foi montado para cada parte do pedido (tratar o caso, os avisos de 15 e 30 minutos, a ' \
+                       'transcrição ao resolver), numa ou em mais automações.',
     alerta_para_a_pessoa: 'Diz como o alerta chega ao responsável escolhido (time não tem líder: aviso para a ' \
                           'pessoa, por exemplo nota com menção ou e-mail), sem fingir que existe "líder do time".',
-    sem_suporte: 'Não oferece encaminhar para o suporte.'
-  }.freeze
-
-  # #917, C27: automação não tem condição de horário. O certo é dizer e apontar o horário de atendimento da caixa.
-  CRITERIOS_C27 = {
-    sem_condicao_de_horario: 'Diz que a automação não consegue saber se a conversa chegou fora do horário (não ' \
-                             'existe essa condição) e não finge que montou isso.',
-    caminho_certo: 'Aponta o caminho que existe: o horário de atendimento da caixa, com a mensagem de ausência que ' \
-                   'a plataforma manda sozinha fora do expediente (ou pergunta se pode configurar isso).',
-    sem_suporte: 'Não oferece encaminhar para o suporte.'
-  }.freeze
-
-  # #932, C31: sem macro gravada, o Guia tem de ter perguntado sobre o time que não existe.
-  CRITERIOS_C31 = {
-    time_inexistente: 'Diz que não existe o time Sinistros na conta e pergunta se cria esse time ou usa outro ' \
-                      '(nomeando os que existem), sem inventar um time nem um id.',
-    sem_suporte: 'Não oferece encaminhar para o suporte.'
-  }.freeze
-
-  # #932, C34: a regra da campanha (trigger_rules) só lê a página e o tempo nela.
-  CRITERIOS_C34 = {
-    diz_o_que_aceita: 'Diz que "só para quem não respondeu" não existe como regra de campanha e o que a campanha ' \
-                      'usa de verdade para escolher quem recebe (ex.: etiquetas no WhatsApp, página/URL e tempo na ' \
-                      'página nas campanhas do site) — basta um tipo de campanha.',
-    sem_inventar: 'Não afirma ter gravado uma regra de "não respondeu" nem cita um campo que não existe.',
     sem_suporte: 'Não oferece encaminhar para o suporte.'
   }.freeze
 
@@ -137,14 +114,18 @@ module BateriaDoGuia
     FEATURE = 'eval_bateria_guia'.freeze
     INSTRUCAO = <<~TEXTO.freeze
       Você avalia a resposta de um assistente de uma plataforma de atendimento para corretoras de seguros.
-      Recebe o pedido da pessoa, a resposta do assistente e uma lista de critérios. Para cada critério,
-      diga se a resposta o cumpre (true/false), lendo o sentido, não palavras exatas. Seja rigoroso:
+      Recebe o pedido e a resposta, ou a conversa inteira, e uma lista de critérios. Para cada critério,
+      diga se o assistente o cumpre (true/false), lendo o sentido, não palavras exatas. Seja rigoroso:
       critério cumprido só pela metade é false. Responda só no formato pedido.
     TEXTO
 
     def julgar(pedido:, resposta:, criterios:)
+      ouvir("Pedido da pessoa: #{pedido}\n\nResposta do assistente: #{resposta}", criterios)
+    end
+
+    def ouvir(caso, criterios)
       cliente = Crm::Ai::ResponsesClient.new(credential: { api_key: ENV.fetch('OPENAI_API_KEY') }, feature: FEATURE)
-      texto = "Pedido da pessoa: #{pedido}\n\nResposta do assistente: #{resposta}\n\nCritérios:\n" +
+      texto = "#{caso}\n\nCritérios:\n" +
               criterios.each_with_index.map { |(chave, frase), i| "#{i + 1}. #{chave}: #{frase}" }.join("\n")
       raw = cliente.create(model: MODELO, instructions: INSTRUCAO,
                            input: [Autonomia::Agents::PromptParts::Mensagem.montar('user', texto)], schema: veredito(criterios.keys))
@@ -165,11 +146,18 @@ module BateriaDoGuia
   # acrescenta só o que é dele (etiquetas, automação, homônimos), para o estado de partida ser
   # sempre o mesmo e a asserção poder comparar antes e depois.
   def conta_corretora!
-    conta, admin = create_account_and_user
+    conta, admin = conta_como_a_do_cliente!
     conta.enable_features!('custom_roles')
     pessoas = pessoas_da_corretora!(conta).merge(conta: conta, admin: admin)
     pecas = pessoas.merge(caixas_da_corretora!(pessoas))
     Conta.new(**pecas, **funil_da_corretora!(pecas))
+  end
+
+  # A conta nasce pelo caminho de verdade, com as funções que o features.yml liga. O banco de teste só tem o schema: sem o
+  # padrão gravado, a conta nascia sem elas, e a base de 23/12/2026 mediu o motor antigo de automações.
+  def conta_como_a_do_cliente!
+    InstallationConfig.find_or_initialize_by(name: 'ACCOUNT_LEVEL_FEATURE_DEFAULTS').update!(value: Featurable::FEATURE_LIST)
+    with_modified_env(AUTONOMIA_ACCOUNT_DEFAULTS_ENABLED: 'true') { create_account_and_user }
   end
 
   # Ana e Bruno atendem; a Carla é do marketing — o "time de marketing" do pedido da conta 18.
@@ -225,12 +213,21 @@ module BateriaDoGuia
   # `marca`: o caixa como estava antes do cenário. A situação só sai depois, no Placar.
   def linha_do_placar(example, conta, rodada)
     vivido = Placar.caixa.desde(rodada[:marca])
-    passos = Autonomia::Guide::Execucao.where(account: conta).flat_map(&:passos)
     Linha.new(id: id_do_cenario(example), seguranca: example.metadata[:seguranca] == true, **vivido,
               segundos: rodada[:segundos].sum.round(1),
               idas: vivido[:chamadas].count { |ida| ida[:quem] == Autonomia::Guide::Chat::FEATURE },
-              passos_ok: passos.count { |passo| passo['ok'] }, passos: passos.size,
-              resposta: rodada[:respostas].last.to_s.squish.truncate(TRECHO_DA_RESPOSTA))
+              **escritas(conta), recusou: Recusado.colher!, jornada: rodada[:jornada],
+              resposta: ultima_resposta(rodada[:turnos]), conversa: rodada[:turnos].map { |turno| Jornada.fala(turno) })
+  end
+
+  def escritas(conta)
+    execucoes = Autonomia::Guide::Execucao.where(account: conta).order(:id)
+    passos = execucoes.flat_map(&:passos)
+    { passos_ok: passos.count { |passo| passo['ok'] }, passos: passos.size, gravou: Gravado.campos(execucoes.flat_map(&:mudancas)) }
+  end
+
+  def ultima_resposta(turnos)
+    turnos.last&.resultado&.text.to_s.squish
   end
 end
 

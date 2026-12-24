@@ -107,7 +107,7 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Venda::Avisar do
       expect(sale.reload.alerted_at).to be_present
       expect(no_whatsapp).to have_received(:avisar).once.with(user)
       expect(Crm::MetaAds::ComentariosIa::Venda::NoWhatsapp).to have_received(:new)
-        .with(account, { 'caso' => 'wants', 'conversation_id' => conversation.id, 'message_id' => message.id }).twice
+        .with(account, { 'caso' => 'wants', 'conversation_id' => conversation.id }).twice
     end
 
     it 'o navegador de todas toca antes do primeiro WhatsApp' do

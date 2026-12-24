@@ -21,10 +21,12 @@ class Autonomia::Agents::Operate::CoberturaLidaJob < ApplicationJob
   # 1 minuto: quem desligou no meio da resposta, até a ponte gravar o que ele não ouviu (#4147).
   PASSADAS_DA_PONTE = 4
   TENTATIVAS = 2
+  # Ela já ouviu que a equipe responde, ou o agente já tentou outra vez no próprio turno (#4148).
+  SEM_OUTRA_TENTATIVA = [Operate::ResponderAoEventoDaCobertura::JA_AVISADA, Operate::DesfechoDaVolta::NEM_DE_NOVO].freeze
   COMECO = { 'passada' => 0, 'tentativa' => 0, 'ligacao' => 0, 'ponte' => 0 }.freeze
 
   # pedido: 'agente', 'apolice', 'pedida_em' (o instante do pedido de leitura, em segundos), 'mensagem' (a pergunta do cliente) e
-  # 'assunto' (Carteira::Coberturas::ASSUNTOS; sem ele, a cobertura). 'de_novo': o PDF que ele diz que não chegou.
+  # 'assunto' (Carteira::Coberturas::ASSUNTOS; sem ele, a cobertura). 'de_novo': o PDF que ele diz que não chegou (EntregaDaApolice.cartao).
   def perform(conversa_id, pedido, passo = COMECO)
     @conversa = Conversation.find_by(id: conversa_id)
     return if @conversa.nil?
@@ -45,7 +47,7 @@ class Autonomia::Agents::Operate::CoberturaLidaJob < ApplicationJob
   def evento
     Autonomia::Agents::Tools::EventoDaCobertura.new(apolice_id: @pedido['apolice'], apolice: @apolice, pedida_em: @pedido['pedida_em'],
                                                     lida: lida?, assunto: assunto, mensagem_id: @pedido['mensagem'],
-                                                    de_novo: @pedido['de_novo'] == true)
+                                                    de_novo: @pedido['de_novo'])
   end
 
   def assunto = @pedido['assunto'] || Carteira::Coberturas::COBERTURA
@@ -81,6 +83,7 @@ class Autonomia::Agents::Operate::CoberturaLidaJob < ApplicationJob
   end
 
   def falar
+    para_a_equipe_resolver unless @evento.lida
     vinculo = Operate.eligible_agent_inbox(@conversa.reload, iniciado_em: @evento.pedida_em)
     return deixar_nota if vinculo.nil?
     return sem_a_ferramenta(vinculo) unless consulta_os_seguros?(vinculo)
@@ -89,9 +92,15 @@ class Autonomia::Agents::Operate::CoberturaLidaJob < ApplicationJob
     resultado.status == :replied ? anotar('falou') : nao_falou(vinculo, resultado.error)
   end
 
+  # Quem receber a conversa lê por que o agente não conseguiu, com o botão que resolve (#4148).
+  def para_a_equipe_resolver
+    agente = Autonomia::Agents::Agent.find_by(id: @pedido['agente'], account_id: @conversa.account_id)
+    Carteira::ComAEquipe::Motivo.da_leitura(@conversa, agente, @apolice, assunto: assunto, mensagem: @pedido['mensagem']) if agente
+  end
+
   def nao_falou(vinculo, motivo)
     return deixar_nota if motivo == 'nao_elegivel' && !mudou_de_agente?(vinculo)
-    return chamar_a_equipe(vinculo) if motivo == Operate::ResponderAoEventoDaCobertura::JA_AVISADA
+    return chamar_a_equipe(vinculo) if SEM_OUTRA_TENTATIVA.include?(motivo)
     # O silêncio aqui também é falha: o agente prometeu a resposta.
     return de_novo('tentativa') if @passo['tentativa'] + 1 < TENTATIVAS
 
@@ -129,6 +138,8 @@ class Autonomia::Agents::Operate::CoberturaLidaJob < ApplicationJob
     return deixar_nota unless passou
 
     Operate::EventLogger.handed_off(agent: vinculo.agent, conversation: @conversa, result: nil, reason: 'ai_unavailable')
+    # Quem recebe lê o que o cliente ainda espera. Sem a leitura, quem diz é a faixa (`para_a_equipe_resolver`).
+    postar_a_nota if @evento.lida
     anotar('com_a_equipe')
   end
 

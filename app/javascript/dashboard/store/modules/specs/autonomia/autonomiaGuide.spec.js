@@ -42,6 +42,15 @@ describe('autonomiaGuide store — anexos e voz', () => {
     expect(store.arquivosProntos()).toEqual(['assinado-apolice.pdf']);
   });
 
+  it('o que espera no campo só vai com a mensagem que o levar', () => {
+    anexoPronto('logo.png');
+    store.addUserMessage('Crie o contato da Rita', { semAnexos: true });
+    expect(store.arquivosProntos()).toEqual([]);
+
+    store.addUserMessage('Usa este logo');
+    expect(store.arquivosProntos()).toEqual(['assinado-logo.png']);
+  });
+
   it('só anexos: o balão fica sem texto, o histórico leva a frase padrão', () => {
     anexoPronto('a.pdf');
 
@@ -390,6 +399,43 @@ describe('autonomiaGuide store — conversa guardada', () => {
     expect(store.textoDosPedidos(['p2'])).toBe('e mais uma');
   });
 
+  it('a falha desce com a mensagem dela, e não com a que virou a pergunta seguinte', () => {
+    const primeira = store.addUserMessage('cria três etiquetas');
+    store.addAssistantMessage({
+      content: 'FALHOU',
+      pedidoId: 'p1',
+      repetir: 'cria três etiquetas',
+      antesDosPedidos: ['p2'],
+    });
+    const seguinte = store.addUserMessage('e mais uma');
+    store.marcarJunto(seguinte.id, 'p2');
+    const conteudos = () => store.messages.map(m => m.message.content);
+
+    store.levarFalhaAoFim(seguinte.id, 'p1');
+    expect(conteudos()).toEqual([
+      'cria três etiquetas',
+      'FALHOU',
+      'e mais uma',
+    ]);
+
+    store.levarFalhaAoFim(primeira.id, 'p1');
+    expect(conteudos()).toEqual([
+      'e mais uma',
+      'cria três etiquetas',
+      'FALHOU',
+    ]);
+  });
+
+  it('o texto da pergunta seguinte segue a ordem do servidor', () => {
+    const depois = store.addUserMessage('e as caixas?');
+    const antes = store.addUserMessage('e as etiquetas?');
+    store.marcarJunto(depois.id, 'p2');
+
+    expect(store.textoDosPedidos([antes.idDoEnvio, 'p2'])).toBe(
+      'e as etiquetas?\n\ne as caixas?'
+    );
+  });
+
   it('a ação sem desfazer volta aguardando, ou com o desfecho que teve', () => {
     const acao = {
       nome: 'DELETE inboxes/1',
@@ -544,5 +590,40 @@ describe('autonomiaGuide store — conversa guardada', () => {
 
     expect(store.pendente()).toBeNull();
     expect(store.pendenteAtivo(chave)).toBe(false);
+  });
+});
+
+// #4085 — desfazer, tocar em "Ver e ligar", ligar e voltar ao Guia: o cartão acompanha.
+describe('autonomiaGuide store — o cartão do Desfazer', () => {
+  const store = useAutonomiaGuideStore();
+
+  afterEach(() => store.reset());
+
+  it('guarda o desfazer e marca a automação que a pessoa ligou depois', () => {
+    store.addAssistantMessage({
+      content: 'Pronto.',
+      execucao: { id: 7, desfazivel: true, passos: [], relatorio: null },
+    });
+    const conflitos = [
+      { motivo: 'ficou_pausada', id: 42 },
+      { motivo: 'ficou_pausada', id: 43 },
+    ];
+
+    store.atualizarExecucao({
+      id: 7,
+      desfazivel: false,
+      passos: [],
+      relatorio: { desfeitas: 1, conflitos },
+    });
+    store.marcarAutomacao(42, true);
+    store.marcarAutomacao(43, true);
+    store.marcarAutomacao(43, false);
+
+    const { execucao } = store.messages[0];
+    expect(execucao.desfazivel).toBe(false);
+    expect(execucao.relatorio.conflitos.map(c => Boolean(c.ligada))).toEqual([
+      true,
+      false,
+    ]);
   });
 });

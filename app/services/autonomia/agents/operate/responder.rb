@@ -75,7 +75,7 @@ module Autonomia
           # chat#1489: a linha de contexto do histórico nunca vai ao cliente, mesmo se o modelo a repetir. As duas
           # limpezas: a marca da equipe (#1669) e a linha de contexto da mensagem recuperada.
           answered = answer
-          result = ::Autonomia::Agents::Operate::RecoveredHeaderNote.without_notes(sem_marca_da_equipe(answered))
+          result = com_o_link_do_aviso(::Autonomia::Agents::Operate::RecoveredHeaderNote.without_notes(sem_marca_da_equipe(answered)))
           # SINAL DE SILÊNCIO da instrução -> não posta nada (IF-node "parar"). Anti-loop / automações.
           # O turno ficou mudo, mas a ferramenta assíncrona JÁ FOI ACEITA dentro dele: despacha assim
           # mesmo, com `replied: false`, para que o próprio job avise o cliente de que a consulta
@@ -113,6 +113,15 @@ module Autonomia
         # #2154: o turno desta mensagem já tem resposta do robô (a consulta de idempotência, already_replied?). O
         # ReplyJob#settle pergunta quando a posse do turno já foi tomada.
         def respondida? = already_replied?
+
+        # #4010: para quem é da equipe, o link do aviso de que ela fala entra no fim da resposta. Calar continua calando.
+        def com_o_link_do_aviso(result)
+          avisos = quem_fala.avisos
+          return result if avisos.nil? || result.nil? || result.error.present? || silence_signal?(result)
+
+          interacao = ::Autonomia::Agents::Interacao.limpa(result.interacao) { |texto| avisos.sem_o_painel(texto) }
+          result.com_a_fala(avisos.com_o_link(result.reply), interacao)
+        end
 
         # A resposta do agente é o sinal de silêncio? (compara o texto inteiro, normalizado, com o(s)
         # token(s) de silêncio). A instrução é quem decide emitir o sinal; aqui o sistema só HONRA.
@@ -265,9 +274,10 @@ module Autonomia
         # Link lido em voz não serve ao cliente (não dá para tocar nem copiar do áudio). Vale para TODA resposta em voz,
         # com ou sem as opções de paridade: a resposta com link sai em texto, o caminho de fuga de sempre. A interação de
         # link (`result.interacao`) não conta: ela já sai numa mensagem própria depois do áudio. Só método de string.
-        # Fora da Lia (`insurance_quote`): regra da casa, o comportamento dela não muda (o mesmo corte do item Agora).
+        # Fora da Lia (`insurance_quote`): regra da casa, o comportamento dela não muda (o mesmo corte do item Agora). Só com quem
+        # é da equipe o link do aviso sai em texto também nela (#4010).
         def resposta_com_link?(result)
-          return false if @agent.agent_type == 'insurance_quote'
+          return false if @agent.agent_type == 'insurance_quote' && quem_fala.avisos.nil?
 
           texto = result.reply.to_s.downcase
           texto.include?('http://') || texto.include?('https://')
@@ -560,6 +570,7 @@ module Autonomia
         def preparar_a_entrega
           delivery.leitura = leitura
           delivery.marcacao = marcacao_lida
+          delivery.avisos_da_equipe = quem_fala.avisos
           delivery.janela = recent_messages.map(&:id)
         end
 
@@ -570,8 +581,7 @@ module Autonomia
         def answer
           return if venda_sem_chave? # #4010
 
-          question = query
-          turns = history
+          question, turns = sem_os_links_do_aviso(query, history)
           preparar_a_entrega
           motor_da_resposta(
             agent: @agent,
@@ -586,6 +596,16 @@ module Autonomia
             **rodadas_do_turno,
             **{ contexto_do_turno: contexto_do_turno_com_passagem, memoria: (memoria unless memoria.vazio?) }.compact
           )
+        end
+
+        # #4010: para quem é da equipe, o modelo não lê os endereços do painel que já saíram na conversa, senão os copia. A mensagem gravada
+        # não muda. A que é só o link vai como veio: sem ela não haveria pergunta.
+        def sem_os_links_do_aviso(question, turns)
+          avisos = quem_fala.avisos
+          return [question, turns] if avisos.nil?
+
+          [avisos.sem_o_painel(question).presence || question,
+           turns.map { |item| item.merge(content: avisos.sem_o_painel(item[:content].to_s)) }]
         end
 
         # Only retrieval excludes the pending incoming turn; the model still receives every message unchanged.

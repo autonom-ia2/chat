@@ -37,24 +37,24 @@ RSpec.describe 'Carteira de seguros: ajustar renovações', type: :request do
   end
 
   describe 'ler' do
-    # As mensagens antes de vencer só entram na resposta quando a conta tiver a receita da Automação (E5.6): até lá,
-    # nem a escolha (`mensagens`) nem o exemplo das prévias vêm.
-    it 'a conta que ainda não escolheu vem com o padrão, sem funil e sem o bloco das mensagens, e nada é gravado' do
+    # O lembrete ao cliente (`aviso`, #4143) tem os próprios testes: relacionamentos_seguros_aviso_ao_cliente_spec.rb.
+    it 'a conta que ainda não escolheu vem com o padrão, sem funil e com o lembrete desligado, e nada é gravado' do
       etapa
       ler
 
       expect(response).to have_http_status(:ok)
-      expect(response.parsed_body).to eq(
+      expect(response.parsed_body).to match(
         'ajustes' => { 'funilId' => nil, 'etapaId' => nil, 'dias' => 60 }, 'escolha' => 'nunca_feita',
         'funis' => [{ 'id' => funil.id, 'nome' => 'Renovação', 'etapas' => [{ 'id' => etapa.id, 'nome' => 'Novo Lead' }] }],
         'vencimentos' => [], 'semPermissao' => false,
-        'aggerLigado' => false, 'cotaSozinha' => false, 'cotaSemConversa' => false, 'agente' => nil
+        'aggerLigado' => false, 'cotaSozinha' => false, 'cotaSemConversa' => false, 'agente' => nil,
+        'aviso' => hash_including('ligado' => false)
       )
       expect(config).to be_nil
     end
 
     it 'traz as escolhas guardadas e em quantos dias cada seguro que ainda vale termina' do
-      create(:carteira_renovacao_config, account: account, pipeline: funil, stage: etapa, dias_antes: 45, mensagens: 'nao_mandar')
+      create(:carteira_renovacao_config, account: account, pipeline: funil, stage: etapa, dias_antes: 45)
       criar_apolice(marina, numero: 'EX-000002', tipo: 'residencial', fim_vigencia: hoje + 90)
       criar_apolice(marina, numero: 'EX-000001', tipo: 'auto', fim_vigencia: hoje)
       criar_apolice(marina, numero: 'EX-000003', fim_vigencia: hoje - 1)
@@ -117,19 +117,19 @@ RSpec.describe 'Carteira de seguros: ajustar renovações', type: :request do
   end
 
   describe 'guardar' do
-    it 'guarda o funil, a etapa, os dias e as mensagens, com quem escolheu, e devolve os ajustes sem as mensagens' do
-      guardar({ funilId: funil.id, etapaId: etapa.id, dias: 30, mensagens: 'nao_mandar' })
+    it 'guarda o funil, a etapa e os dias, com quem escolheu, e devolve os ajustes' do
+      guardar({ funilId: funil.id, etapaId: etapa.id, dias: 30 })
 
       expect(response).to have_http_status(:ok)
-      expect(response.parsed_body).to eq('funilId' => funil.id, 'etapaId' => etapa.id, 'dias' => 30)
-      expect(config).to have_attributes(pipeline_id: funil.id, stage_id: etapa.id, dias_antes: 30, mensagens: 'nao_mandar', user_id: admin.id)
+      expect(response.parsed_body).to include('funilId' => funil.id, 'etapaId' => etapa.id, 'dias' => 30)
+      expect(config).to have_attributes(pipeline_id: funil.id, stage_id: etapa.id, dias_antes: 30, aviso_ligado_em: nil, user_id: admin.id)
     end
 
     it 'só muda o que veio, e a conta continua com uma linha só' do
       guardar({ funilId: funil.id, etapaId: etapa.id })
       guardar({ dias: '15' })
 
-      expect(response.parsed_body).to eq('funilId' => funil.id, 'etapaId' => etapa.id, 'dias' => 15)
+      expect(response.parsed_body).to include('funilId' => funil.id, 'etapaId' => etapa.id, 'dias' => 15)
       expect(Carteira::RenovacaoConfig.where(account_id: account.id).count).to eq(1)
     end
 
@@ -143,13 +143,13 @@ RSpec.describe 'Carteira de seguros: ajustar renovações', type: :request do
     end
 
     # Quem cuida dos cards é quem escolheu o funil, não quem mexeu nos dias depois.
-    it 'quem só muda os dias ou as mensagens não vira quem escolheu' do
+    it 'quem só muda os dias não vira quem escolheu' do
       outra_admin = create(:user, account: account, role: :administrator)
       guardar({ funilId: funil.id, etapaId: etapa.id })
 
-      guardar({ dias: 20, mensagens: 'nao_mandar' }, quem: outra_admin)
+      guardar({ dias: 20 }, quem: outra_admin)
 
-      expect(config).to have_attributes(dias_antes: 20, mensagens: 'nao_mandar', pipeline_id: funil.id, user_id: admin.id)
+      expect(config).to have_attributes(dias_antes: 20, pipeline_id: funil.id, user_id: admin.id)
     end
 
     it 'escolher outro funil depois que a escolha sumiu volta a valer, com quem escolheu agora' do
@@ -190,20 +190,18 @@ RSpec.describe 'Carteira de seguros: ajustar renovações', type: :request do
       expect(config).to be_nil
     end
 
-    it 'recusa dias que não são inteiro de 1 a 3650 e mensagens fora da lista, sem repetir o que veio' do
+    it 'recusa dias que não são inteiro de 1 a 3650, sem repetir o que veio' do
       dias = [0, -3, 1.5, 'dez', '', nil, 3651].map do |valor|
         guardar({ dias: valor })
         recusa
       end
-      guardar({ mensagens: 'talvez' })
 
       expect(dias).to all(eq([422, { 'error' => 'dias_invalidos' }]))
-      expect(recusa).to eq([422, { 'error' => 'mensagens_invalidas' }])
       expect(config).to be_nil
     end
 
     it 'recusa campo que não conhece e campo em formato errado' do
-      respostas = [{ dias: 30, outro: 1 }, { dias: [30] }].map do |dados|
+      respostas = [{ dias: 30, outro: 1 }, { dias: [30] }, { mensagens: 'mandar' }].map do |dados|
         guardar(dados)
         recusa
       end

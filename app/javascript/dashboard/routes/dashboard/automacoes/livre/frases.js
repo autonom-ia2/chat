@@ -237,6 +237,13 @@ export const fraseDoValor = (caminho, catalogo, t) => {
   return caminho || '';
 };
 
+// O nome vem do nosso catálogo, e não de um campo ou texto que a pessoa criou
+// ("WhatsApp"): só o nosso pode mudar para minúscula no meio da frase.
+export const nomeDoCatalogo = (caminho, catalogo) =>
+  !!catalogo?.valores?.some(
+    item => item.caminho === caminho && !item.atributos && !item.rotulo
+  );
+
 // Status e prioridade da conversa têm valores fechados: os mesmos que os passos
 // "Mudar o status" e "Mudar a prioridade" escolhem. A condição mostra e escolhe
 // por essas opções ("Aberta"), nunca pelo valor gravado ("open").
@@ -270,6 +277,12 @@ export const operadoresDoValor = (caminho, catalogo) => {
   }));
 };
 
+// As condições que, em campo e valor, ninguém fala assim ("está no horário é não").
+const CONDICAO_PRONTA = {
+  'conversa.no_horario': { true: 'NO_HORARIO', false: 'FORA_DO_HORARIO' },
+  'mensagem.tipo': { recebida: 'DO_CLIENTE' },
+};
+
 export const fraseDaCondicao = (condicao, catalogo, t) => {
   if (!condicao) return t(`${P}.FALTA_CONDICAO`);
   const grupo = condicao.todas ? 'TODAS' : condicao.alguma && 'ALGUMA';
@@ -279,6 +292,10 @@ export const fraseDaCondicao = (condicao, catalogo, t) => {
       .join('; ');
     return t(`${P}.${grupo}`, { lista });
   }
+  const pronta =
+    condicao.op === 'igual' &&
+    CONDICAO_PRONTA[condicao.campo?.$valor]?.[condicao.valor];
+  if (pronta) return t(`${P}.PRONTAS.${pronta}`);
   const operador = operadoresDoValor(condicao.campo?.$valor, catalogo).find(
     item => item.op === condicao.op
   );
@@ -373,10 +390,10 @@ export const textoInteiro = (partes, catalogo, t) =>
     )
     .join('')
     .trim();
-const fraseDoTexto = (partes, catalogo, t) => {
+const fraseDoTexto = (partes, catalogo, t, inteiro = false) => {
   const texto = textoInteiro(partes, catalogo, t);
   if (!texto) return t(`${P}.FALTA_TEXTO`);
-  return texto.length > CABE_NA_LINHA
+  return !inteiro && texto.length > CABE_NA_LINHA
     ? `${texto.slice(0, CABE_NA_LINHA).trimEnd()}…`
     : texto;
 };
@@ -471,7 +488,8 @@ const FRASE_DA_IA = {
       : t(`${P}.RESUMIR_NOTA`),
 };
 
-export const fraseDoPasso = (passo, catalogo, t) => {
+// `inteiro`: quem só lê a automação não tem o "Alterar" para ver o texto todo.
+export const fraseDoPasso = (passo, catalogo, t, { inteiro = false } = {}) => {
   const entrada = entradaDoPasso(passo, catalogo);
   if (passo.tipo === 'esperar')
     return t(`${P}.ESPERAR`, {
@@ -499,16 +517,16 @@ export const fraseDoPasso = (passo, catalogo, t) => {
   if (!entrada) return fraseAvancada(passo, t);
   if (passo.tipo === 'mensagem')
     return t(`${P}.MENSAGEM`, {
-      texto: fraseDoTexto(passo.texto, catalogo, t),
+      texto: fraseDoTexto(passo.texto, catalogo, t, inteiro),
     });
   if (passo.tipo === 'email')
     return t(`${P}.EMAIL`, {
-      assunto: fraseDoTexto(passo.assunto, catalogo, t),
+      assunto: fraseDoTexto(passo.assunto, catalogo, t, inteiro),
     });
   if (passo.tipo === 'avisar')
     return t(`${P}.AVISAR`, {
       quem: quemAvisar(passo.para, t),
-      texto: fraseDoTexto(passo.texto, catalogo, t),
+      texto: fraseDoTexto(passo.texto, catalogo, t, inteiro),
     });
   if (FRASE_DA_IA[passo.tipo])
     return FRASE_DA_IA[passo.tipo](passo, t, catalogo);

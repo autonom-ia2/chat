@@ -8,6 +8,7 @@
 # pode morrer porque uma ferramenta falhou.
 class Autonomia::Agents::Tools::Bound
   include ::Autonomia::Agents::Tools::LeituraDaPronta
+  include ::Autonomia::Agents::Tools::SoConsulta
 
   AsyncConfig = ::Autonomia::Agents::Tools::AsyncConfig
 

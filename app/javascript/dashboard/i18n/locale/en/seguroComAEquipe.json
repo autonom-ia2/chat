@@ -1,0 +1,120 @@
+{
+  "SEGURO_COM_A_EQUIPE": {
+    "SEM_NOME": "the client",
+    "QUEM": {
+      "FRASE": "The agent needs to know who this client is to talk about their insurance.",
+      "BOTAO": "Choose the client"
+    },
+    "CONFERIR": {
+      "SEM_NOME_NO_SEGURO": "The policyholder name did not come with this policy.",
+      "FRASE": "Is this policy {nome}'s?",
+      "VER": "See the policy",
+      "BOTAO": "It is {nome}'s",
+      "NAO": "It is not",
+      "VOLTAR": "Go back and answer"
+    },
+    "SEM_SEGURO": {
+      "FRASE": "The agent did not find {nome}'s current insurance.",
+      "BOTAO": "Save the policy"
+    },
+    "NAO_LEU": {
+      "FRASE": "I could not read this PDF. Choose another one or ask for the policy in the conversation.",
+      "BOTAO": "Choose another PDF"
+    },
+    "SEM_PDF": {
+      "FRASE": "The agent needs the PDF of this policy to answer {nome}.",
+      "BOTAO": "Save the PDF"
+    },
+    "PDF_DIFERENTE": {
+      "FRASE": "The agent stopped because the PDF of this policy is different from the record.",
+      "BOTAO": "Check the PDF"
+    },
+    "PDF_NAO_CONFIRMADO": {
+      "FRASE": "The client asked for the policy. Is this PDF only for this policy?",
+      "VER": "See the PDF",
+      "BOTAO": "It is only for this policy",
+      "NAO": "It is not"
+    },
+    "PDF_DE_OUTRO": {
+      "FRASE": "The saved PDF is not only for this policy. The right one is missing to send to {nome}.",
+      "BOTAO": "Save the right PDF"
+    },
+    "FALTA_DADO": {
+      "FRASE": "Almost there: {nome}'s policy is nearly saved.",
+      "BOTAO": "Complete"
+    },
+    "NO_NOME_DE": "In the name of {segurado}",
+    "NO_NOME_DE_COM_OUTRO_CPF": "In the name of {segurado}, with a different CPF",
+    "OUTRO_CPF": "The policy has a different CPF.",
+    "PRONTO": "Done! The agent is about to answer {nome}.",
+    "PRONTO_PARA_MANDAR": "Done! The agent is about to send the policy to {nome}.",
+    "LENDO_O_PDF": "The agent is reading the PDF. It may take a few minutes.",
+    "RESOLVIDO": "Done, it is solved!",
+    "DEPOIS": "24 hours have passed. After this, you still need to message {nome}.",
+    "CHAME": "Solved! Now message {nome}.",
+    "CHAME_COMO": "24 hours have passed, and WhatsApp only accepts a template. When the reply comes, the agent carries on.",
+    "SEM_MODELO": "Solved! Now a template is missing.",
+    "SEM_MODELO_PORQUE": "24 hours have passed, and WhatsApp only accepts an approved template. This inbox has none yet.",
+    "PECA_UM_MODELO": "Ask whoever manages the account for a template.",
+    "CRIAR_MODELO": "Create template",
+    "MODELO_EM_ANALISE": "Solved! The template is under review.",
+    "QUANDO_APROVAR": "When WhatsApp approves it, you message {nome} from here.",
+    "CHAMADO": "When {nome} replies, the agent carries on.",
+    "ESCOLHER_MODELO": "Choose a template",
+    "PRONTO_LENDO": "The agent is reading the PDF. In a few minutes it will answer {nome}.",
+    "DESFAZER": "Undo",
+    "FALHOU": "The agent could not answer {nome}. Try again or answer yourself.",
+    "FALTA": "Now it is up to you to answer {nome}.",
+    "FALTA_PORQUE": "The agent did not find everything and said the team will confirm.",
+    "A_PERGUNTA": "The question: “{pergunta}”",
+    "TENTAR_DE_NOVO": "Try again",
+    "ESCOLHER": {
+      "TITULO": "Who is this client?",
+      "BUSCA": "Search for the client",
+      "PLACEHOLDER": "Name, CPF or license plate",
+      "PARECIDOS": "It may be one of these",
+      "PARECIDOS_COM_CPF": "It may be one of these. The client sent a CPF ending in {final}.",
+      "ACHADOS": "Clients in your portfolio",
+      "ACHADOS_COM_CPF": "Clients in your portfolio. The client sent a CPF ending in {final}.",
+      "COMECE": "I found no one similar. Search above.",
+      "VER_MAIS": "See more clients",
+      "HA_MAIS": "Not here? Type the full name or the CPF.",
+      "PROCURANDO": "Searching...",
+      "NINGUEM": "I did not find “{termo}” in your portfolio.",
+      "NENHUM_DESTES": "None of these",
+      "GUARDAR": "Save the policy",
+      "ERRO": "The search did not work.",
+      "TROCAR": "Change",
+      "CPF": "{nome}'s CPF",
+      "CNPJ": "Company CNPJ",
+      "FINAL_DO_CPF": "CPF ending in {final}",
+      "FINAL_DO_CNPJ": "CNPJ ending in {final}",
+      "SEM_CPF": "No CPF on file",
+      "AJUDA": "It is on the policy. If you cannot find it, ask in the conversation.",
+      "CPF_ERRADO": "This CPF has a wrong number. Check it and type it again.",
+      "CNPJ_ERRADO": "This CNPJ has a wrong number. Check it and type it again.",
+      "CONFIRMAR": "This is the client",
+      "VOLTAR": "Cancel"
+    },
+    "GUARDAR": {
+      "TITULO": "Save {nome}'s policy",
+      "TITULO_SEM_NOME": "Save the policy",
+      "APOIO": "I read the PDF and save the policy for you.",
+      "DA_CONVERSA": "PDFs in this conversation",
+      "LENDO": "Reading the PDF. It may take a few minutes. You can close this, I will keep going.",
+      "FALTA": "Only this is missing: I did not find it in the PDF.",
+      "BOTAO": "Save",
+      "FECHAR": "Close",
+      "NAO_LEU": "I could not read this PDF. Choose another one or ask for the policy in the conversation.",
+      "TERMINA": "When the policy ends",
+      "TITULO_DO_PDF": "Save the policy PDF",
+      "TITULO_DO_PDF_CERTO": "Save the right PDF",
+      "APOIO_DO_PDF": "Choose the policy PDF. The agent reads it on its own.",
+      "GUARDANDO": "Saving the PDF..."
+    },
+    "HISTORIA": {
+      "CLIENTE_CONFIRMADO": "The team confirmed whose policy this is.",
+      "PDF_CONFIRMADO": "The team confirmed that the PDF is only for this policy."
+    }
+  }
+}

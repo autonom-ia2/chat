@@ -146,9 +146,10 @@ module Crm
         ::Crm::Config.enabled? && BOOLEAN.cast(ENV.fetch('CRM_AI_ENABLED', false))
       end
 
-      def self.contact_followup_disabled?(contact)
+      # Com a conversa, vale também para quem é da equipe e recebeu um aviso nosso (#4010).
+      def self.contact_followup_disabled?(contact, conversation: nil)
         return false if contact.blank?
-        return true if ::Crm::Relacao.fora_do_funil?(contact)
+        return true if ::Crm::Relacao.fora_do_funil?(contact, conversation: conversation)
 
         BOOLEAN.cast(contact.additional_attributes.to_h[CONTACT_FOLLOWUP_DISABLED_KEY]) == true
       end

@@ -14,6 +14,9 @@ class Crm::MetaAds::ComentariosIa::Venda::Atendente
   # A porta foi ocupada entre a nossa leitura e a entrada, por outro caminho que não a venda.
   PortaOcupada = Class.new(StandardError)
 
+  # A primeira das duas travas (Venda.travar!). Não é a da linha da caixa: a ordem de quem mexe no Direct é agente e depois caixa.
+  def self.travar_a_caixa!(inbox) = VENDA.travar!(inbox.id)
+
   # mostrado: { acao:, nome: } que a tela mostrou (ComoEntra::Entrada#na_tela). account_user: quem tocou.
   def initialize(inbox:, account_user:, mostrado: nil)
     @inbox = inbox
@@ -59,19 +62,13 @@ class Crm::MetaAds::ComentariosIa::Venda::Atendente
   end
 
   def por_alguem!(antes)
-    uma_vez_por_caixa!
+    self.class.travar_a_caixa!(@inbox)
     antes&.call
     entrada = quem_entra!
     entrada.agente ||= nova(entrada.nome)
     por_no_direct!(entrada.agente) unless entrada.usa?
     yield if block_given?
     entrada
-  end
-
-  # Vale até o fim da transação. Não é a trava da linha da caixa: a ordem de quem mexe no Direct é agente e depois caixa.
-  def uma_vez_por_caixa!
-    chave = ActiveRecord::Base.sanitize_sql_array(['SELECT pg_advisory_xact_lock(hashtext(?))', "comentarios_ia/venda/#{@inbox.id}"])
-    ActiveRecord::Base.connection.execute(chave)
   end
 
   def nova(nome)

@@ -11,6 +11,7 @@
 #
 # O repositório é público: o log mostra só id, situação, custo e tempo. A conta dos cenários é fictícia
 # (spec/support/bateria_do_guia.rb); a resposta do Guia e o motivo da falha ficam no artefato placar-da-bateria.
+# O artefato também é público: baixe o placar e apague os artefatos assim que a rodada terminar. Sem isso, somem em 1 dia.
 # Como ler: docs/guia-operante/BATERIA.md.
 name: Guia - bateria (IA paga)
 
@@ -60,6 +61,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: plano-da-bateria
+          retention-days: 1
           path: plano.json
           if-no-files-found: error
 
@@ -157,6 +159,7 @@ jobs:
         if: always()
         with:
           name: placar-parte-${{ matrix.parte }}
+          retention-days: 1
           path: ${{ runner.temp }}/placar-*.json
           if-no-files-found: ignore
 
@@ -194,6 +197,7 @@ jobs:
         if: always()
         with:
           name: placar-da-bateria
+          retention-days: 1
           path: |
             placar.json
             placar.md

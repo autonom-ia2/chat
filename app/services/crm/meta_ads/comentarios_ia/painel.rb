@@ -204,15 +204,17 @@ class Crm::MetaAds::ComentariosIa::Painel # rubocop:disable Metrics/ClassLength 
     @cuidado = self.class.cuidado_do(@account.id, @alvo)
   end
 
-  # #4010: o cuidado como está no banco agora, travado até o fim da transação de quem chama; nil sem ele.
+  # #4010: o cuidado como está no banco agora, travado até o fim da transação de quem chama; nil sem ele. A trava do alvo vale também para o
+  # que ainda não tem cuidado, e não depende da Meta (Venda.travar!).
   def travar_o_cuidado!
+    Crm::MetaAds::ComentariosIa::Venda.travar!("#{@account.id}/#{target_kind}/#{target_id}")
     @cuidado = self.class.cuidado_do(@account.id, @alvo)&.lock!
   end
 
   # #4010: a caixa do Instagram deste post ou anúncio, onde a venda acontece; nil sem ela. O cuidado de um anúncio só guarda a caixa
-  # quando vende.
+  # quando vende, e é ela que vale para o anúncio que a Meta não mostra mais (sem fonte).
   def caixa_do_direct
-    id = @fonte.redes.dig('instagram', :inbox_id)
+    id = @fonte ? @fonte.redes.dig('instagram', :inbox_id) : cuidado&.inbox_id
     id && Inbox.find_by(id: id, account_id: @account.id)
   end
 

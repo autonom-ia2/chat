@@ -90,36 +90,43 @@ RSpec.describe Autonomia::Agents::QuemFala do
 
   # #4010: quem recebeu um aviso nosso é da equipe.
   describe 'quem recebeu um aviso no WhatsApp nas últimas 24 horas' do
-    let(:inbox) { create(:channel_api, account: account, additional_attributes: { 'provider' => 'waha', 'session' => '5511999990000' }).inbox }
+    let(:conversation) { conversa_pelo_celular(account, '5511987654321', contact: contact) }
+    let(:inbox) { conversation.inbox }
 
     before do
-      contact.update!(phone_number: '+5511987654321')
       Crm::AvisoNoWhatsapp::Marca.gravar(account.id, '+551187654321', 'caso' => 'direct_stopped', 'inbox_id' => inbox.id)
     end
 
-    it 'o agente recebe a regra, com o aviso e o link, também com as duas flags desligadas e na Lia', :aggregate_failures do
-      lia = Autonomia::Agents::Agent.new(account: account, agent_type: 'insurance_quote')
-      expect(quem(agent: lia).regra).to start_with(described_class::DA_EQUIPE).and include("/settings/inboxes/#{inbox.id}")
-
-      account.disable_features!('contato_relacao', 'agente_sabe_quem_fala')
-      expect(described_class.new(Contact.find(contact.id), inbox: inbox).regra).to start_with(described_class::DA_EQUIPE)
+    def quem(agent: nil)
+      described_class.new(contact.reload, inbox: inbox, agent: agent, conversation: conversation.reload)
     end
 
-    it 'no site e no Direct, onde a pessoa escreve o telefone que quiser, ninguém é reconhecido' do
-      do_site = described_class.new(contact, inbox: create(:inbox, account: account))
+    it 'o agente recebe a regra, também com as duas flags desligadas e na Lia', :aggregate_failures do
+      lia = Autonomia::Agents::Agent.new(account: account, agent_type: 'insurance_quote')
+      expect(quem(agent: lia).regra).to start_with(Autonomia::Agents::AvisosDaEquipe::DA_EQUIPE)
 
-      expect(do_site.regra).to be_nil
+      account.disable_features!('contato_relacao', 'agente_sabe_quem_fala')
+      expect(quem.regra).to start_with(Autonomia::Agents::AvisosDaEquipe::DA_EQUIPE)
+    end
+
+    it 'com o telefone dela só na ficha, no site ou com o número oculto, ninguém é reconhecido', :aggregate_failures do
+      contact.update!(phone_number: '+5511987654321')
+      do_site = create(:conversation, account: account, contact: contact)
+      expect(described_class.new(contact, inbox: do_site.inbox, conversation: do_site).regra).to be_nil
+
+      contact.update!(custom_attributes: { 'waha_whatsapp_chat_id' => '99887766554433@lid', 'waha_whatsapp_lid' => '99887766554433@lid' })
+      expect(quem.regra).to be_nil
     end
 
     it 'vence pessoa próxima, que calaria o agente', :aggregate_failures do
       contact.update!(relacao: :proxima)
 
       expect(quem.proxima?).to be(false)
-      expect(quem.regra).to start_with(described_class::DA_EQUIPE)
+      expect(quem.regra).to start_with(Autonomia::Agents::AvisosDaEquipe::DA_EQUIPE)
     end
 
     it 'com o Redis fora do ar, vale a regra de antes' do
-      allow(Redis::Alfred).to receive(:get).and_raise(Redis::CannotConnectError)
+      allow(Redis::Alfred).to receive(:with).and_raise(Redis::CannotConnectError)
 
       expect(quem.regra).to be_nil
     end

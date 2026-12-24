@@ -16,7 +16,7 @@ module Crm::FollowUps::RetornoPorModelo
     contact = @follow_up.conversation.contact
     return Crm::FollowUps::MessageSender::OPTED_OUT_REASON if contact.opted_out?
 
-    'contact_disabled' if Crm::Ai::Config.contact_followup_disabled?(contact)
+    'contact_disabled' if Crm::Ai::Config.contact_followup_disabled?(contact, conversation: @follow_up.conversation)
   end
 
   # Pré-voo: a mesma composição por modelo aprovado que o envio faria, uma chamada paga. Devolve a composição e a assinatura da lista

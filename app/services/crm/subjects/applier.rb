@@ -212,7 +212,7 @@ class Crm::Subjects::Applier # rubocop:disable Metrics/ClassLength -- o nome pro
   # #2084: a pessoa tirou o contato do funil enquanto a IA pensava (o Identifier conferiu antes de perguntar). O SyncLock
   # trava a linha do contato, a mesma que o Crm::Relacao::Marcar grava: lida aqui dentro, a relação é a final.
   def saiu_do_funil?
-    Crm::Relacao.fora_do_funil?(@account.contacts.find_by(id: @conversation.contact_id))
+    Crm::Relacao.fora_do_funil?(@account.contacts.find_by(id: @conversation.contact_id), conversation: @conversation)
   end
 
   # Outra mensagem do cliente, mais nova, já entrou na fila de decisão (mesmo ainda pensando): ela lê a conversa mais

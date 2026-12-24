@@ -9,10 +9,21 @@ en:
       - Understand what they need before talking about what the company sells. One question at a time.
       - Only talk about what you know. Never make up a price, a deadline, a link or a condition.
       - When you do not know, say so honestly and call the team.
-    # The WhatsApp alert for someone on the team (Crm::AvisoNoWhatsapp::Aviso). `summary` and `alert`: how the agent reads the Ads alert.
+    # The WhatsApp alert for someone on the team (Crm::AvisoNoWhatsapp::Aviso), without the customer's name, words or phone. `summary` and `alert`: how the agent reads the Ads alert.
     whatsapp:
-      com_a_fala: "%{titulo}: “%{fala}”"
-      responder: "%{frase}\nTap to reply: %{url}"
+      wants: "Someone wants to buy on your Instagram"
+      price: "Someone asked for a price on your Instagram"
+      responder: "%{frase}.\nTap to reply: %{url}"
       resolver: "%{frase}\nTap to choose who will reply: %{url}"
       summary: "Yesterday's ads summary"
       alert: "An ad spent money today and has not brought a conversation yet"
+      # One alert among others, when there is no telling which one she means: "Wanted to buy, at 14:20: https://..."
+      recent:
+        line: "%{tipo}, %{quando}: %{url}"
+        today: "at %{hora}"
+        yesterday: "yesterday at %{hora}"
+        wants: "Wanted to buy"
+        price: "Asked for the price"
+        direct_stopped: "Direct unanswered"
+        summary: "Ads summary"
+        alert: "Ad alert"

@@ -4,7 +4,8 @@
 # - cotação da renovação do seguro (#3055): os 2 modelos, na caixa escolhida em Ajustar renovações
 #   (Carteira::Cotacao::ModelosJob);
 # - aviso da venda no Direct (#4010): o modelo que avisa a equipe, se alguém deixou o WhatsApp
-#   (Crm::MetaAds::ComentariosIa::Venda::ModeloDoWhatsappJob).
+#   (Crm::MetaAds::ComentariosIa::Venda::ModeloDoWhatsappJob);
+# - lembrete da renovação ao cliente (#4143): os 3 modelos, no WhatsApp do lembrete (Carteira::Renovacao::ModelosDoAvisoJob).
 # O evento sai depois do commit da autorização (`WhatsappTemplateConsent::EVENTO_LIGADO`, escrito aqui como texto para
 # não carregar o modelo no boot); cada job reconfere o que precisa e fala com a Meta fora da requisição.
 #
@@ -14,7 +15,7 @@ ActiveSupport::Notifications.subscribe('whatsapp_templates.consentimento_ligado'
   next unless payload[:marca].to_s == 'utility'
   next if payload[:account_id].blank?
 
-  [Crm::BookingV2::NoticeTemplateEnsureJob, Carteira::Cotacao::ModelosJob,
+  [Crm::BookingV2::NoticeTemplateEnsureJob, Carteira::Cotacao::ModelosJob, Carteira::Renovacao::ModelosDoAvisoJob,
    Crm::MetaAds::ComentariosIa::Venda::ModeloDoWhatsappJob].each do |job|
     job.perform_later(payload[:account_id])
   rescue StandardError => e

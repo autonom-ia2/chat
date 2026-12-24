@@ -10,6 +10,7 @@ class Api::V1::Accounts::Relacionamentos::Seguros::PdfConferenciasController < A
   def create
     pedido = corpo(:usar, :versao)
     seguro = pdf_diferente.usar(pedido['usar'], versao: pedido['versao']) { |card| authorize card, :close? }
+    ::Carteira::ComAEquipe::PdfResolvido.avisar(@seguro, user: Current.user, nova: (seguro if seguro.id != @seguro.id))
     responder_seguro(seguros_da_conta.find(seguro.id))
   end
 
