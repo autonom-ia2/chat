@@ -871,14 +871,23 @@ RSpec.describe 'Seus posts: IA cuida dos comentários do post', type: :request d
 
         allow(SeusPosts::Leitura).to receive(:new).and_call_original
         expect(faixa).to eq([{ 'kind' => 'post', 'target_id' => post_id, 'perfil' => perfil, 'error' => 'try_again',
-                               'sells_text' => 'Curso por R$ 97' }])
+                               'sells_text' => 'Curso por R$ 97', 'selling' => false }])
         expect(pedido_na_tela(quem: so_ve)).to be_nil
-        expect(faixa.size).to eq(1)
 
-        2.times do
-          expect(pedido_na_tela).to eq('status' => 'failed', 'error' => 'try_again', 'sells_text' => 'Curso por R$ 97')
-          expect(faixa).to eq([])
-        end
+        # Abrir o post não é ver o motivo: quem diz isso é a tela (vendas_no_direct/visto).
+        expect(pedido_na_tela).to eq('status' => 'failed', 'error' => 'try_again', 'sells_text' => 'Curso por R$ 97')
+        expect(faixa.size).to eq(1)
+      end
+
+      it 'tocou de novo e também não deu: o texto novo fica guardado, e some quando a venda começa com ele', :aggregate_failures do
+        pedir(:put, **depois)
+        pedir(:put, **da_venda, sells_text: 'Curso e livro por R$ 97')
+        expect(response).to have_http_status(:unprocessable_content)
+        expect(pedido_na_tela).to eq('status' => 'later', 'sells_text' => 'Curso e livro por R$ 97')
+
+        pedir(:put, **da_venda, **corpo, sells_text: 'Curso e livro por R$ 97')
+        expect(response).to have_http_status(:ok)
+        expect(pedido_na_tela).to be_nil
       end
 
       it 'desistir num post que ainda não tem cuidado para a tentativa, e o que ela escreveu fica guardado', :aggregate_failures do

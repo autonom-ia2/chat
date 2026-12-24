@@ -35,6 +35,16 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Venda::Pedido do
     expect(pedido.atual).to be_nil
   end
 
+  it 'tocou de novo: guarda o texto novo até a venda começar, e o pedido aberto depois não é apagado', :aggregate_failures do
+    pedido.nao_deu!(pedido.abrir!(texto: 'Curso'), 'try_again')
+    pedido.deixar_para_depois!(texto: 'Livro')
+    expect(pedido.atual).to include('status' => 'later', 'sells_text' => 'Livro')
+
+    id = pedido.abrir!(texto: 'Aula')
+    expect(pedido.encerrar!).to be(false)
+    expect(pedido.vale?(id)).to be(true)
+  end
+
   it 'não fica tentando para sempre: passou do limite, não deu', :aggregate_failures do
     id = pedido.abrir!(texto: 'Curso')
 

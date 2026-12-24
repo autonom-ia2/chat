@@ -107,8 +107,77 @@ RSpec.describe 'CRM contato relação API', type: :request do
     expect(Crm::Subjects::Notifier).to have_received(:notify).with(conversation).once
   end
 
-  it 'o Guia pede confirmação antes de gravar (arquiva em lote e expira sugestões)' do
-    expect(Autonomia::Guide::Acoes::SEM_DESFAZER).to include('PUT crm/contacts/:contact_id/relacao')
+  # #4085: antes pedia confirmação, e o cartão atrasava o resto do pedido.
+  context 'when o Guia marca na hora' do
+    let(:guia) { Autonomia::Guide::Contexto.new(account: account, user: admin) }
+
+    before do
+      pipeline, stage = pipeline_and_stage
+      account.crm_inbox_settings.create!(inbox: inbox, crm_enabled: true, subject_ai_mode: :suggest)
+      account.crm_pipeline_inboxes.create!(pipeline: pipeline, inbox: inbox, default_stage: stage, created_by: admin)
+    end
+
+    def marcar_pelo_guia(relacao, **extra)
+      guia.executar('PUT crm/contacts/:contact_id/relacao',
+                    { caminho: { contact_id: contact.id }, corpo: { relacao: relacao, arquivar_cards: true, **extra },
+                      descricao: 'Marquei que Joana não é negócio.' })
+    end
+
+    def desfazer_pelo_guia = Autonomia::Guide::Desfazer.new(execucao: guia.execucao.reload, user: admin).perform
+
+    it 'o desfazer dele devolve o contato, os cards e a sugestão que esperava', :aggregate_failures do
+      pendente = sugestao
+      expect(marcar_pelo_guia('nao_e_negocio').ok).to be(true)
+      expect(contact.reload).to be_relacao_nao_e_negocio
+      expect(aberto.reload).to be_archived
+      expect(pendente.reload.state).to eq('expired')
+      allow(Crm::Subjects::Notifier).to receive(:notify)
+
+      desfazer_pelo_guia
+
+      expect(contact.reload).to be_relacao_interessado
+      expect(aberto.reload).to be_open
+      expect(pendente.reload.state).to eq('suggested')
+      expect(Crm::Subjects::Notifier).to have_received(:notify).with(conversation).once
+    end
+
+    it 'a sugestão continua encerrada quando o contato volta para fora do funil', :aggregate_failures do
+      contact.update!(relacao: :parceiro, relacao_marcada_em: 1.day.ago)
+      pendente = sugestao
+      marcar_pelo_guia('nao_e_negocio')
+
+      desfazer_pelo_guia
+
+      expect(contact.reload).to be_relacao_parceiro
+      expect(pendente.reload.state).to eq('expired')
+    end
+
+    it 'o Guia desfaz a marca e a pessoa desfaz o Guia: a sugestão se encerra de novo, e a tela ainda a devolve', :aggregate_failures do
+      pendente = sugestao
+      marcar('parceiro')
+      marcar_pelo_guia('interessado', desfazer: true)
+      expect(pendente.reload.state).to eq('suggested')
+
+      desfazer_pelo_guia
+
+      expect(contact.reload).to be_relacao_parceiro
+      expect(pendente.reload.state).to eq('expired')
+
+      put url, params: { relacao: 'interessado', desfazer: true }, headers: auth_headers(admin), as: :json
+      expect(pendente.reload.state).to eq('suggested')
+    end
+
+    it 'com pessoa próxima desligada, a marca antiga vale como interessado, e a sugestão volta', :aggregate_failures do
+      contact.update!(relacao: :proxima, relacao_marcada_em: 1.day.ago)
+      pendente = sugestao
+      marcar_pelo_guia('parceiro')
+      expect(pendente.reload.state).to eq('expired')
+
+      desfazer_pelo_guia
+
+      expect(contact.reload).to be_relacao_proxima
+      expect(pendente.reload.state).to eq('suggested')
+    end
   end
 
   it 'recusa relação desconhecida sem mudar nada' do

@@ -136,6 +136,8 @@ Rails.application.routes.draw do
           end
           # Tela inicial da caixa (#1801): o resumo do dia, só leitura.
           get 'tela_inicial/resumo', to: 'tela_inicial#resumo'
+          # Primeiros passos junto com o Guia (#4087): a empresa, a montagem, a correção e o ensaio.
+          resource :primeiros_passos, only: [:show, :create, :destroy], controller: 'primeiros_passos'
           # Trilha de onboarding (épico #485): progresso pelo estado real da conta.
           resources :onboarding_progress, only: [:index], path: 'onboarding/progress' do
             member do
@@ -279,6 +281,7 @@ Rails.application.routes.draw do
           put 'avisos_da_venda', to: 'avisos_da_venda#update'
           # Quem espera uma pessoa da equipe no Direct, de todos os posts, e a volta de quem respondia ali (#4010).
           get 'vendas_no_direct', to: 'vendas_no_direct#index'
+          put 'vendas_no_direct/visto', to: 'vendas_no_direct#visto'
           put 'vendas_no_direct/:id/chamada', to: 'vendas_no_direct#chamada'
           post 'vendas_no_direct/volta', to: 'vendas_no_direct#volta'
           # O cuidado de cada post ou anúncio como cartão em Agentes (#2469, PR 3a do #2436).
@@ -841,6 +844,7 @@ Rails.application.routes.draw do
             post 'guide/acoes/preparar', to: 'guide#preparar_acao'
             post 'guide/acoes/executar', to: 'guide#executar_acao'
             post 'guide/acoes/repetir', to: 'guide#repetir_acao'
+            post 'guide/acoes/recusar', to: 'guide#recusar_acao'
             # #855 — o que o Guia fez nos últimos 5 dias, e o desfazer.
             get 'guide/execucoes', to: 'guide#execucoes'
             # #857 — arquivo anexado na conversa com o Guia.

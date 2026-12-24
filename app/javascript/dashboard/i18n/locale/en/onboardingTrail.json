@@ -35,6 +35,107 @@
     "STATUS": {
       "DONE": "Done",
       "SKIPPED": "Skipped"
+    },
+    "COM_GUIA": {
+      "GUIA": "Guide",
+      "FAZER_SOZINHO": "Do it myself",
+      "FAZER_COM_O_GUIA": "Do it with the Guide",
+      "CAMPO": "Speak or type",
+      "ENVIAR": "Send",
+      "FALAR": "Talk to the Guide",
+      "PARAR": "Finish speaking",
+      "OUVINDO": "I am listening",
+      "ENTENDENDO": "Understanding",
+      "CONTINUAR": "Continue",
+      "ESTA_CERTO": "Looks right",
+      "SEM_MICROFONE": "I can't hear you yet. Type here and I'll do the same.",
+      "NAO_ENTENDI": "I couldn't do it just now. Can you send it again?",
+      "STATUS": {
+        "LENDO": "Searching",
+        "MONTANDO": "Setting up",
+        "ENSAIANDO": "Rehearsing",
+        "ESPERANDO": "Waiting for you",
+        "PENSANDO": "One moment"
+      },
+      "LENDO": {
+        "TITULO": "Looking for your company",
+        "TEXTO": "It takes a few seconds.",
+        "FALA_DEPOIS": "Got it. One moment."
+      },
+      "EMPRESA": {
+        "FALA": "Hi, {nome}! I am the Guide. I will set everything up for you.",
+        "RAMO_E_LUGAR": "{ramo} in {lugar}",
+        "DO_SITE": "Seen on your website",
+        "DO_CNPJ": "Checked in the company registry",
+        "NAO_E": "This is not my company",
+        "FALA_DEPOIS": "Got it. I'll set everything up for you."
+      },
+      "DUVIDA": {
+        "TITULO": "Which one is your company?",
+        "FALA": "Hi, {nome}! I found more than one. Which one is yours?",
+        "FALA_UMA": "Hi, {nome}! I found this company.",
+        "NENHUMA": "None of these",
+        "NENHUMA_TEXTO": "Tell me which one it is",
+        "TITULO_UMA": "Is this your company?",
+        "NENHUMA_UMA": "Not this one"
+      },
+      "NADA": {
+        "TITULO": "What does your company do?",
+        "TEXTO": "Tell me the way you would tell a friend.",
+        "FALA": "Speak or type here. If your company has a website, you can send the address."
+      },
+      "FUNIL": {
+        "TITULO": "Your customer's path",
+        "FALA": "Your customers move along here. {cliente} is just an example."
+      },
+      "LOJA": {
+        "TITULO": "The way your company works",
+        "HORARIO": "Opening hours",
+        "ETIQUETAS": "Labels",
+        "FECHADO": "Closed",
+        "ENTRE_DIAS": "{de} to {ate}",
+        "ENTRE_HORAS": "{abre} to {fecha}",
+        "HORA": "{h}:00",
+        "HORA_E_MINUTO": "{h}:{m}",
+        "FALA_DO_SITE": "The hours came from your website. If they changed, just tell me.",
+        "FALA_SUGESTAO": "These hours are a suggestion. If yours are different, just tell me."
+      },
+      "DIAS": {
+        "0": "Sunday",
+        "1": "Monday",
+        "2": "Tuesday",
+        "3": "Wednesday",
+        "4": "Thursday",
+        "5": "Friday",
+        "6": "Saturday"
+      },
+      "AGENTE": {
+        "FALA": "Meet {agente}. I play the customer, and {agente} answers.",
+        "CLIENTE": "Guide, as a customer",
+        "ESCREVENDO": "Typing"
+      },
+      "MONTADO": {
+        "TITULO": "Your company is set up",
+        "FALA": "Done! Now I need you. First, let's connect the company's WhatsApp.",
+        "FUNIL": "Customer path",
+        "ETAPAS": "{n} stages",
+        "ETIQUETAS_TEXTO": "One per subject",
+        "ENSAIOU": "Already rehearsed",
+        "PRONTO": "Ready to turn on",
+        "CONECTAR": "Connect WhatsApp",
+        "REVER": "Want to change anything here? Just tell me.",
+        "FALA_DE_VOLTA": "Good to see you again, {nome}! I saved everything. WhatsApp is all that is left to connect."
+      },
+      "DIAS_NO_MEIO": {
+        "0": "Sunday",
+        "1": "Monday",
+        "2": "Tuesday",
+        "3": "Wednesday",
+        "4": "Thursday",
+        "5": "Friday",
+        "6": "Saturday"
+      },
+      "APAGAR_GRAVACAO": "Delete the recording"
     }
   }
 }

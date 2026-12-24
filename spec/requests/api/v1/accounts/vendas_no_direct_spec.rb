@@ -77,8 +77,9 @@ RSpec.describe 'Vendas no Direct', type: :request do
     pedir(:get)
     expect(response.parsed_body['not_started']).to contain_exactly(
       { 'kind' => 'post', 'target_id' => '99', 'perfil' => do_post['perfil'], 'error' => 'outside_bot',
-        'sells_text' => "Curso #{'x' * 71}..." },
-      { 'kind' => 'ad', 'target_id' => '6100', 'perfil' => nil, 'error' => 'outside_bot', 'sells_text' => nil }
+        'sells_text' => "Curso #{'x' * 71}...", 'selling' => false },
+      { 'kind' => 'ad', 'target_id' => '6100', 'perfil' => nil, 'error' => 'outside_bot', 'sells_text' => nil,
+        'selling' => false }
     )
     pedir(:get, quem: membro)
     expect(response.parsed_body['not_started']).to eq([])
@@ -95,9 +96,26 @@ RSpec.describe 'Vendas no Direct', type: :request do
     expect(response.parsed_body['not_started']).to eq([])
   end
 
+  it 'o que não deu sai da faixa quando quem o vê na faixa leu o motivo, e diz se já vendia', :aggregate_failures do
+    care.update!(target_kind: 'post', target_id: '99')
+    pedido = Crm::MetaAds::ComentariosIa::Venda::Pedido.new(account, { 'kind' => 'post', 'perfil' => 'instagram-1', 'post_id' => '99' })
+    pedido.nao_deu!(pedido.abrir!(texto: 'Curso', inbox_id: inbox.id), 'try_again')
+
+    pedir(:put, 'visto', quem: membro, kind: 'post', target_id: '99')
+    pedir(:get)
+    expect(response.parsed_body['not_started'].sole).to include('target_id' => '99', 'selling' => true)
+
+    pedir(:put, 'visto', kind: 'post', target_id: '99')
+    expect(response).to have_http_status(:no_content)
+    pedir(:get)
+    expect(response.parsed_body['not_started']).to eq([])
+    expect(pedido.atual).to include('status' => 'failed', 'sells_text' => 'Curso')
+  end
+
   it 'com a chave desligada, nada disso existe', :aggregate_failures do
     account.disable_features!(Crm::MetaAds::ComentariosIa::Venda::FLAG)
-    [-> { pedir(:get) }, -> { pedir(:put, "#{sale.id}/chamada", called: true) }, -> { pedir(:post, 'volta', inbox_id: inbox.id) }].each do |pedido|
+    [-> { pedir(:get) }, -> { pedir(:put, "#{sale.id}/chamada", called: true) }, -> { pedir(:post, 'volta', inbox_id: inbox.id) },
+     -> { pedir(:put, 'visto', kind: 'post', target_id: '99') }].each do |pedido|
       pedido.call
       expect(response).to have_http_status(:not_found)
     end

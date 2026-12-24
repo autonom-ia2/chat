@@ -281,7 +281,7 @@ export function useRespostaDoGuia({
       });
       contarOQueFez(execucao);
     } else if (data.available && data.text) {
-      store.addAssistantMessage({
+      const { id } = store.addAssistantMessage({
         antesDosPedidos,
         content: data.text,
         navigation: data.navigation || null,
@@ -296,6 +296,7 @@ export function useRespostaDoGuia({
         revisao,
         pedidoId,
       });
+      store.acrescentarDaFila(data.da_fila || [], id);
       contarOQueFez(execucao);
     } else if (data.retido) {
       // O Guia está no ar, mas não devolveu resposta. Dizer "indisponível" faria
@@ -304,7 +305,7 @@ export function useRespostaDoGuia({
       // assim (#855): mudou a conta.
       // A ação proposta e as telas escolhidas vêm junto: sem elas a pessoa
       // perguntava de novo e o Guia relia tudo.
-      store.addAssistantMessage({
+      const { id } = store.addAssistantMessage({
         antesDosPedidos,
         content: aviso('AUTONOMIA_GUIDE.WITHHELD'),
         navigation: data.navigation || null,
@@ -319,6 +320,7 @@ export function useRespostaDoGuia({
         pedidoId,
         repetir,
       });
+      store.acrescentarDaFila(data.da_fila || [], id);
       contarOQueFez(execucao);
     } else {
       // Fora do ar fica escrito na conversa, como a falha: o aviso que sumia

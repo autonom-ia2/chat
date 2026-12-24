@@ -354,6 +354,9 @@ const tailwindConfig = {
     }),
     plugin(({ addVariant }) => {
       addVariant('touch', '@media (pointer: coarse)');
+      // Pouca altura: o notebook com a barra do navegador e o celular pequeno
+      // (#4087). Use com `md:` ou `max-md:`.
+      addVariant('baixa', '@media (max-height: 760px)');
     }),
   ],
 };

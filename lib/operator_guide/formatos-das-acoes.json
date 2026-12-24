@@ -1219,6 +1219,14 @@
     ],
     "sem_corpo": true
   },
+  "DELETE primeiros_passos": {
+    "completo": true,
+    "controller": "api/v1/accounts/primeiros_passos#destroy",
+    "origem": [
+      "app/controllers/api/v1/accounts/primeiros_passos_controller.rb#destroy"
+    ],
+    "sem_corpo": true
+  },
   "DELETE saml_settings": {
     "completo": true,
     "controller": "api/v1/accounts/saml_settings#destroy",
@@ -21322,6 +21330,25 @@
     ],
     "sem_corpo": false
   },
+  "POST primeiros_passos": {
+    "campos": {
+      "candidata": {},
+      "conta": {},
+      "etapa": {},
+      "pedido": {},
+      "vez": {
+        "tipo": "string",
+        "tipo_pela_leitura": "uso"
+      }
+    },
+    "completo": true,
+    "controller": "api/v1/accounts/primeiros_passos#create",
+    "origem": [
+      "app/controllers/api/v1/accounts/primeiros_passos_controller.rb#create",
+      "app/controllers/api/v1/accounts/primeiros_passos_controller.rb#chave_da_vez"
+    ],
+    "sem_corpo": false
+  },
   "POST relacionamentos/cards": {
     "campos": {
       "etapa_id": {},
@@ -30542,9 +30569,28 @@
     },
     "completo": true,
     "controller": "api/v1/accounts/vendas_no_direct#chamada",
-    "modelo": "Crm::MetaAdsConnection",
+    "modelo": "Crm::MetaAdsCommentCare",
     "origem": [
       "app/controllers/api/v1/accounts/vendas_no_direct_controller.rb#chamada"
+    ],
+    "sem_corpo": false
+  },
+  "PUT vendas_no_direct/visto": {
+    "campos": {
+      "kind": {},
+      "target_id": {
+        "tipo": "id",
+        "tipo_pela_leitura": "nome"
+      }
+    },
+    "completo": false,
+    "controller": "api/v1/accounts/vendas_no_direct#visto",
+    "modelo": "Crm::MetaAdsConnection",
+    "motivos": [
+      "leitura crua sem tipo: kind"
+    ],
+    "origem": [
+      "app/controllers/api/v1/accounts/vendas_no_direct_controller.rb#visto"
     ],
     "sem_corpo": false
   },
