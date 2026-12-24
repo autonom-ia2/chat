@@ -426,6 +426,29 @@ describe('autonomiaGuide store — conversa guardada', () => {
     ]);
   });
 
+  it('a falha antiga não desce para depois da resposta que se perdeu', () => {
+    const antiga = store.addUserMessage('e mais uma');
+    store.addAssistantMessage({
+      content: 'FALHOU',
+      pedidoId: 'p1',
+      repetir: 'e mais uma',
+    });
+    store.addUserMessage('quantos funis?');
+    store.addAssistantMessage({
+      content: 'PERDIDA',
+      retomar: { id: 'p2', pergunta: 'quantos funis?' },
+    });
+
+    store.levarFalhaAoFim(antiga.id, 'p1');
+
+    expect(store.messages.map(m => m.message.content)).toEqual([
+      'e mais uma',
+      'FALHOU',
+      'quantos funis?',
+      'PERDIDA',
+    ]);
+  });
+
   it('o texto da pergunta seguinte segue a ordem do servidor', () => {
     const depois = store.addUserMessage('e as caixas?');
     const antes = store.addUserMessage('e as etiquetas?');
