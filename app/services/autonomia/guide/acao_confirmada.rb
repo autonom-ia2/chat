@@ -33,14 +33,38 @@ class Autonomia::Guide::AcaoConfirmada
 
   def perform
     return sem_turno if turno.nil?
-    return guardado if feita?
 
-    desfecho = nil
-    travou = Redis::LockManager.new.with_lock("autonomia:guide:acao:#{turno.id}", TEMPO_DA_TRAVA) { desfecho = na_trava }
-    travou ? desfecho : Desfecho.new(estado: EXECUTANDO, mensagem: traduzir('in_progress'))
+    feita? ? guardado : com_a_trava { na_trava }
+  end
+
+  # O "Não" no cartão. Nunca executa: o "Sim" que já começou em outra aba não vira recusa, ele é conferido, e só o que não
+  # foi feito fica recusado. -> nil quando a recusa vale; senão, no que a ação deu.
+  def recusar
+    return if turno&.acao.blank?
+
+    @acao = turno.acao['nome']
+    @dados = turno.acao['dados'].to_h.deep_symbolize_keys
+    feita? ? guardado : com_a_trava { guardar_o_nao }
   end
 
   private
+
+  def com_a_trava
+    desfecho = nil
+    travou = Redis::LockManager.new.with_lock("autonomia:guide:acao:#{turno.id}", TEMPO_DA_TRAVA) { desfecho = yield }
+    travou ? desfecho : Desfecho.new(estado: EXECUTANDO, mensagem: traduzir('in_progress'))
+  end
+
+  def guardar_o_nao
+    turno.reload
+    return guardado if feita?
+
+    desfecho = conferir if comecou?
+    return desfecho if desfecho && desfecho.estado != NAO_FEITA
+
+    turno.update!(acao_estado: ::Autonomia::Guide::Turno::ACAO_CANCELADA) if turno.acao_estado.nil?
+    nil
+  end
 
   def turno
     return if @pedido_id.nil?
@@ -54,7 +78,7 @@ class Autonomia::Guide::AcaoConfirmada
   def na_trava
     turno.reload
     return guardado if feita?
-    return conferir if turno.acao_estado == ::Autonomia::Guide::Turno::ACAO_COMECOU
+    return conferir if comecou?
     # A recusa já foi dada e só a resposta se perdeu, ou a pessoa disse "Não" em outra aba antes de o "Sim" chegar aqui: a
     # repetição da tela não executa. Um toque novo da pessoa tenta de novo.
     return guardado if @repeticao && RECUSADAS.include?(turno.acao_estado)
@@ -99,6 +123,8 @@ class Autonomia::Guide::AcaoConfirmada
   end
 
   def feita? = turno.acao_estado == ::Autonomia::Guide::Turno::ACAO_FEITA
+
+  def comecou? = turno.acao_estado == ::Autonomia::Guide::Turno::ACAO_COMECOU
 
   def guardado = Desfecho.new(estado: turno.acao_estado, mensagem: turno.acao_resultado)
 

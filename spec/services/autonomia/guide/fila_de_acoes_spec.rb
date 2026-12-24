@@ -25,6 +25,10 @@ RSpec.describe Autonomia::Guide::FilaDeAcoes do
     turno.reload
   end
 
+  def recusar(turno, quem: pessoa)
+    Autonomia::Guide::AcaoConfirmada.new(account: conta, user: quem, account_user: nil, pedido: { pedido_id: turno.pedido_id }).recusar
+  end
+
   def na_tela = Autonomia::Guide::Conversa.find(conversa.id).para_tela['turnos']
   def cartoes = na_tela.pluck('acao').pluck('descricao').pluck('frase')
   def turno_de(frase) = conversa.turnos.reload.find { |turno| turno.acao&.dig('descricao', 'frase') == frase }
@@ -113,7 +117,7 @@ RSpec.describe Autonomia::Guide::FilaDeAcoes do
       turno.update!(acao_estado: 'feita', acao_resultado: 'Pronto.')
       expect(cartoes).to eq(%w[A B])
 
-      Autonomia::Guide::Turno.recusar(conta, pessoa, turno_de('B').pedido_id)
+      recusar(turno_de('B'))
       expect(cartoes).to eq(%w[A B C])
       expect(na_tela.pluck('acao_estado')).to eq(['feita', 'cancelada', nil])
     end
@@ -174,7 +178,7 @@ RSpec.describe Autonomia::Guide::FilaDeAcoes do
       turno = responder
       expect(em_andamento).to include('Apagar a caixa A', 'Apagar a caixa B')
 
-      Autonomia::Guide::Turno.recusar(conta, pessoa, turno.pedido_id)
+      recusar(turno)
 
       expect(em_andamento).to include('Apagar a caixa B')
       expect(em_andamento).not_to include('Apagar a caixa A')
@@ -190,15 +194,15 @@ RSpec.describe Autonomia::Guide::FilaDeAcoes do
     expect(bloco).to include('Apagar a caixa 1', '- e mais 2')
   end
 
-  describe Autonomia::Guide::Turno do
+  describe Autonomia::Guide::AcaoConfirmada do
     it 'o "Não" não desfaz um "Sim" que já começou, nem vale para outra pessoa', :aggregate_failures do
       propor('DELETE inboxes/:id', id: 1)
       turno = responder
-      described_class.recusar(conta, create(:user, account: conta), turno.pedido_id)
+      recusar(turno, quem: create(:user, account: conta))
       expect(turno.reload.acao_estado).to be_nil
 
       turno.update!(acao_estado: 'comecou')
-      described_class.recusar(conta, pessoa, turno.pedido_id)
+      recusar(turno)
       expect(turno.reload.acao_estado).to eq('comecou')
     end
   end

@@ -74,10 +74,11 @@ class Api::V1::Accounts::Autonomia::GuideController < Api::V1::Accounts::BaseCon
   # #4085 — o "Não" no cartão, guardado: ao reabrir a conversa, a pessoa volta para a próxima ação que falta responder,
   # e não para a que já recusou. Confirmada antes em outra aba, a resposta diz no que deu, e o cartão mostra isso.
   def recusar_acao
-    turno = ::Autonomia::Guide::Turno.recusar(Current.account, Current.user, params[:pedido_id].to_s)
-    return head :no_content unless turno&.acao_confirmada?
+    desfecho = ::Autonomia::Guide::AcaoConfirmada.new(account: Current.account, user: Current.user, account_user: Current.account_user,
+                                                      pedido: { pedido_id: params[:pedido_id] }).recusar
+    return head :no_content if desfecho.nil?
 
-    render json: { acao_estado: turno.acao_estado, mensagem: turno.acao_resultado }.compact
+    render json: { acao_estado: desfecho.estado, mensagem: desfecho.mensagem, tela: desfecho.tela }.compact
   end
 
   # #857 — um arquivo que a pessoa anexou na conversa. Sobe aqui e volta como signed_id; quem lê é o
