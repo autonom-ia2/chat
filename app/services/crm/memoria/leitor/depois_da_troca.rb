@@ -24,10 +24,14 @@ module Crm::Memoria::Leitor::DepoisDaTroca
     return [] if conversa.nil? || dos(Crm::MemoriaFato.where(id: fato.id), conversa).exists?
 
     de_agora = Carteira::CorteDoHistorico.na_ficha(provas, conversa).includes(:attachments).order(:id).to_a
-    return de_agora.map(&:id) if de_agora.size == provas.count
-    return [] if fato.item_ref.present? && !escrito?(fato.item_ref, de_agora)
+    de_agora = que_provam(fato, de_agora) if de_agora.size < provas.count
+    de_agora.map(&:id)
+  end
 
-    de_agora.select { |prova| escrito?(fato.valor, [prova]) }.map(&:id)
+  def que_provam(fato, provas)
+    return [] if fato.item_ref.present? && !escrito?(fato.item_ref, provas)
+
+    provas.select { |prova| escrito?(fato.valor, [prova]) }
   end
 
   def escrito?(dado, provas) = Crm::Memoria::Normal.contido?(dado, provas.map { |prova| Crm::Memoria::Normal.texto_da_mensagem(prova) })
@@ -44,5 +48,5 @@ module Crm::Memoria::Leitor::DepoisDaTroca
     encerrados.values_at(*Crm::Card.where(id: encerrados.keys, created_at: ...corte).pluck(:id))
   end
 
-  private_class_method :escrito?, :de_mensagem_antiga, :de_card_antigo
+  private_class_method :que_provam, :escrito?, :de_mensagem_antiga, :de_card_antigo
 end
