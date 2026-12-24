@@ -1,4 +1,5 @@
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
+import { useEventListener } from '@vueuse/core';
 import { useI18n } from 'vue-i18n';
 import { useRoute } from 'vue-router';
 import { useAlert } from 'dashboard/composables';
@@ -928,6 +929,17 @@ export function useRespostaDoGuia({
     }
     sendMessage(item.repetir, { repetida: item });
   };
+
+  // A internet voltou e a resposta tinha se perdido no caminho: ela vem sem o toque. A
+  // que falhou no servidor espera a pessoa.
+  useEventListener(window, 'online', () => {
+    if (ocupado.value || gravandoVoz.value) return;
+    const ultima = messages.findLast(
+      m => m.message_type === 'assistant' && !m.aviso
+    );
+    if (ultima?.retomar || (ultima?.repetir && ultima.idDoEnvio))
+      tentarDeNovo(ultima);
+  });
 
   // #895 — a mensagem de voz vira texto aqui, e só com o texto o Guia é
   // chamado. Falhou: o balão mostra o erro e o "Tentar de novo"; nada é pedido.

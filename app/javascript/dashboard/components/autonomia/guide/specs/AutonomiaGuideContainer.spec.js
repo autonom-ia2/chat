@@ -3908,6 +3908,60 @@ describe('AutonomiaGuideContainer — nunca no escuro', () => {
       expect(new Set(idsMandados()).size).toBe(1);
     });
 
+    it('a internet voltou: a resposta vem sozinha, do mesmo pedido, sem repetir a mensagem', async () => {
+      AutonomiaGuideAPI.chat
+        .mockRejectedValueOnce(new Error('rede'))
+        .mockResolvedValue({ data: { id: 'pedido-1', status: 'pending' } });
+      responder('São 3.');
+      wrapper = mountGuide();
+      await perguntar(wrapper, 'quantos funis?');
+      await flushPromises();
+      window.dispatchEvent(new Event('online'));
+      await flushPromises();
+      await chegar();
+
+      expect(conteudos()).toEqual([
+        ['user', 'quantos funis?'],
+        ['assistant', 'São 3.'],
+      ]);
+      expect(new Set(idsMandados()).size).toBe(1);
+      window.dispatchEvent(new Event('online'));
+      await flushPromises();
+      expect(AutonomiaGuideAPI.chat).toHaveBeenCalledTimes(2);
+    });
+
+    it('a internet voltou e a busca é que tinha caído: volta a buscar, sem mandar de novo', async () => {
+      pedidoAberto();
+      AutonomiaGuideAPI.resposta.mockRejectedValueOnce(new Error('rede'));
+      wrapper = mountGuide();
+      await perguntar(wrapper, 'quantos funis?');
+      await chegar();
+      responder('São 3.');
+      window.dispatchEvent(new Event('online'));
+      await chegar();
+
+      expect(conteudos()).toEqual([
+        ['user', 'quantos funis?'],
+        ['assistant', 'São 3.'],
+      ]);
+      expect(AutonomiaGuideAPI.chat).toHaveBeenCalledTimes(1);
+    });
+
+    it('a internet voltou e o servidor tinha dito que falhou: espera o toque', async () => {
+      pedidoAberto();
+      AutonomiaGuideAPI.resposta.mockResolvedValueOnce({
+        data: { status: 'failed' },
+      });
+      wrapper = mountGuide();
+      await perguntar(wrapper, 'quantos funis?');
+      await chegar();
+      window.dispatchEvent(new Event('online'));
+      await flushPromises();
+
+      expect(AutonomiaGuideAPI.chat).toHaveBeenCalledTimes(1);
+      expect(wrapper.findAll('[data-tentar-de-novo]')).toHaveLength(1);
+    });
+
     it('o servidor disse que falhou: outro pedido, na mesma mensagem', async () => {
       pedidoAberto();
       AutonomiaGuideAPI.resposta.mockResolvedValueOnce({

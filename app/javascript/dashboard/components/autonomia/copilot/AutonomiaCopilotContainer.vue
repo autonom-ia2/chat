@@ -558,20 +558,20 @@ onBeforeUnmount(() => {
               v-if="fotoDoAgente"
               :src="fotoDoAgente"
               alt=""
-              class="size-7 mt-1 shrink-0 rounded-lg object-cover"
+              class="size-7 mt-3 shrink-0 rounded-lg object-cover"
             />
             <span
               v-else
-              class="grid place-content-center size-7 mt-1 shrink-0 rounded-lg bg-n-blue-3 text-n-blue-11"
+              class="grid place-content-center size-7 mt-3 shrink-0 rounded-lg bg-n-blue-3 text-n-blue-11"
               aria-hidden="true"
             >
               <span class="i-lucide-sparkles size-4" />
             </span>
             <p
-              class="flex flex-1 items-center gap-3 mb-0 min-w-0 rounded-xl border border-dashed border-n-strong bg-n-solid-1 px-4 py-3 text-[0.9375rem] text-n-slate-11"
+              class="flex flex-1 items-center gap-2 mb-0 min-w-0 rounded-xl border border-n-weak bg-n-solid-1 px-4 py-3 text-base leading-relaxed text-n-slate-11"
             >
               <span
-                class="i-lucide-loader-circle animate-spin size-4 shrink-0"
+                class="i-lucide-loader-circle animate-spin motion-reduce:animate-none size-4 shrink-0 text-n-blue-11"
                 aria-hidden="true"
               />
               {{ $t('AUTONOMIA_COPILOT.THINKING') }}
