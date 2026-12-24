@@ -271,7 +271,7 @@ const depois = computed(() =>
         </I18nT>
         <p
           v-if="principal.retorno?.description"
-          class="mb-0 text-sm text-n-slate-11"
+          class="mb-0 text-pretty text-sm text-n-slate-11"
         >
           {{
             mudouDeNumero
@@ -298,7 +298,8 @@ const depois = computed(() =>
       </div>
       <div
         v-if="acoes.azul || acoes.cinza"
-        class="flex w-full flex-wrap gap-2 sm:w-auto sm:shrink-0 sm:flex-col sm:items-stretch sm:self-center"
+        class="flex w-full flex-wrap gap-3 sm:w-auto sm:shrink-0 sm:flex-col sm:items-stretch sm:self-center"
+        :class="{ 'max-sm:flex-col': acoes.cinza }"
       >
         <NovaConversaEntrada
           v-if="acoes.azul?.evento === 'chamar'"
