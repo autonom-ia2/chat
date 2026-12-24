@@ -35,12 +35,18 @@ class Autonomia::Guide::Formatos::FormaCurta
   end
 
   def aberta(regra)
-    return "[#{de(regra['items'])}]" if regra['items']
+    return lista(regra) if regra['items']
     return objeto(regra) if regra['properties']
 
     return 'AAAA-MM-DD' if regra['format'] == 'date'
 
     "#{Array(regra['type']).map { |tipo| TIPOS.fetch(tipo) }.join('|')}#{faixa(regra)}"
+  end
+
+  # Um item é o que se espera de uma lista; a que pede mais diz quantos, senão o corpo com um só volta recusado.
+  def lista(regra)
+    quantos = "#{regra.values_at('minItems', 'maxItems').compact.join(' a ')} itens: " if regra['minItems'].to_i > 1
+    "[#{quantos}#{de(regra['items'])}]"
   end
 
   # A faixa pequena diz o que o número é (a hora, o dia do mês); o teto grande só pega erro de digitação.

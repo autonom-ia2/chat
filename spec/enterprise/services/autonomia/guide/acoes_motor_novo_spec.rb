@@ -118,6 +118,59 @@ RSpec.describe Autonomia::Guide::Acoes do
     end
   end
 
+  # #4082 — o pedido da bateria que voltava recusado: o e-mail do formulário vira card, com o que a pessoa escreveu. O
+  # formato ensina onde o extrair grava e que o decidir pede dois caminhos; a recusa diz o campo errado, e só ele.
+  describe 'o e-mail do formulário vira card' do
+    around { |exemplo| with_modified_env(CRM_KANBAN_ENABLED: 'true') { exemplo.run } }
+
+    before do
+      account.enable_features!('automacao_motor', 'automacao_ia', 'automacao_gatilhos')
+      account.custom_attribute_definitions.create!(attribute_model: 'contact_attribute', attribute_key: 'telefone_do_formulario',
+                                                   attribute_display_name: 'Telefone do formulário', attribute_display_type: 'text')
+    end
+
+    let(:etapa) { create_crm_pipeline(account: account, user: admin).last }
+    let(:do_formulario) do
+      extrair = { 'id' => 'dados', 'tipo' => 'extrair', 'le' => ['ultima_mensagem'],
+                  'campos' => [{ 'chave' => 'nome', 'descricao' => 'O nome', 'destino' => 'contato.nome' },
+                               { 'chave' => 'telefone', 'descricao' => 'O telefone', 'destino' => 'contato.atributos.telefone_do_formulario' }] }
+      { 'nome' => 'Formulário', 'chave' => 'formulario', 'descricao' => 'É um envio do formulário do site',
+        'passos' => [extrair, { 'id' => 'card', 'tipo' => 'card', 'etapa_id' => etapa.id }] }
+    end
+    let(:outro) { { 'nome' => 'Outro', 'chave' => 'outro', 'descricao' => 'Newsletter, boleto ou aviso', 'passos' => [] } }
+
+    def corpo(*caminhos)
+      filtro = { 'campo' => { '$valor' => 'mensagem.tipo' }, 'op' => 'igual', 'valor' => 'recebida' }
+      decidir = { 'id' => 'triagem', 'tipo' => 'decidir', 'le' => ['ultima_mensagem'], 'pergunta' => 'É o formulário?', 'caminhos' => caminhos }
+      { 'nome' => 'Formulário vira card',
+        'receita' => { 'gatilho' => { 'tipo' => 'mensagem.criada', 'filtros' => [filtro] }, 'passos' => [decidir] } }
+    end
+
+    def montar(corpo) = para(admin).executar('POST autonomia/automacoes', { corpo: corpo })
+
+    it 'montada como o formato ensina, é aceita de primeira' do
+      resultado = montar(corpo(do_formulario, outro))
+
+      expect(resultado.ok).to be(true), resultado.mensagem.to_s
+    end
+
+    it 'com um caminho só, a recusa diz isso e nada dos outros 30 passos' do
+      expect { montar(corpo(do_formulario)) }.to raise_error(described_class::CorpoForaDoFormato) { |erro|
+        problemas = erro.message.lines.grep(%r{^- /receita})
+        expect(problemas.size).to eq(1)
+        expect(problemas.first).to include('/receita/passos/0/caminhos: precisa de pelo menos 2 item(ns)')
+      }
+    end
+
+    it 'com o telefone no destino, a recusa diz onde dá para gravar', :aggregate_failures do
+      do_formulario.dig('passos', 0, 'campos', 1)['destino'] = 'contato.telefone'
+      resultado = montar(corpo(do_formulario, outro))
+
+      expect(resultado.ok).to be(false)
+      expect(resultado.mensagem).to include('contato.telefone', 'contato.nome, empresa.nome')
+    end
+  end
+
   # O desfazer do Guia (#855) vale também aqui: criar some com as versões; ajustar volta a versão anterior.
   describe 'desfazer' do
     let(:execucao) { Autonomia::Guide::Execucao.abrir(account: account, user: admin) }

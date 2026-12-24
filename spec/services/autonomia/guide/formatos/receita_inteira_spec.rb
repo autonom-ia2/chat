@@ -12,7 +12,7 @@ RSpec.describe Autonomia::Guide::Formatos::ReceitaInteira do
     expect(described_class::COMUNS - tipos_de_passo).to be_empty
     expect(described_class::PARTES_RARAS - esquema['definitions'].keys).to be_empty
     expect(described_class::CHAVES_RARAS - esquema.dig('properties', 'gatilho', 'properties').keys).to be_empty
-    expect(described_class::EXEMPLOS - catalogo['receitas'].pluck('chave')).to be_empty
+    expect([described_class::EXEMPLO] - catalogo['receitas'].pluck('chave')).to be_empty
     expect(described_class::ACOES_RARAS - catalogo['passos'].pluck('acao')).to be_empty
     expect(described_class::ALVOS.keys).to match_array(catalogo['alvos'].keys)
   end
@@ -30,6 +30,12 @@ RSpec.describe Autonomia::Guide::Formatos::ReceitaInteira do
     expect(texto).to include('dia_da_semana: inteiro 0-6', '0 = domingo', 'mensagem.criada: chegou ou saiu uma mensagem', 'data: AAAA-MM-DD')
     expect(texto).to include('semanal exige dia_da_semana; mensal exige dia_do_mes; uma_vez exige data')
     expect(texto).to include('status (open|resolved|pending|snoozed)', 'notes {content*}', 'o de contato lê contato.')
+  end
+
+  it 'diz o que a conferência cobra dos passos de IA', :aggregate_failures do
+    expect(texto).to include('- caminhos: [2 a 8 itens: {nome*: string', '- leituras: [mensagens_recentes|')
+    expect(texto).to include('destino do extrair: contato.nome|empresa.nome|contato.atributos.<chave>|', '|card.atributos.<chave>')
+    expect(texto).to include('ia.<id>', 'criado.<id>')
   end
 
   it 'diz onde cada valor vale, como a Receita confere', :aggregate_failures do

@@ -6,17 +6,20 @@
 class Autonomia::Guide::Formatos::ReceitaInteira
   ESQUEMA_DE = 'Autonomia::Automacao::Versao#receita'.freeze
   # Os passos que vão com o formato inteiro. Os outros vão com o nome e o que exigem.
-  COMUNS = %w[esperar esperar_ate se parar acao mensagem avisar rodizio decidir extrair escrever card ia_assumir].freeze
+  COMUNS = %w[esperar esperar_ate se parar acao mensagem avisar rodizio decidir extrair escrever card].freeze
   # Também fica sob pedido o que é raro e longo: partes, chaves do gatilho e as ações que mudam o cadastro da conta.
-  PARTES_RARAS = %w[duas_versoes de_novo leituras].freeze
+  PARTES_RARAS = %w[duas_versoes de_novo].freeze
   CHAVES_RARAS = %w[selecao mudanca grupo_de_compra agenda_de_reserva pagina_id].freeze
   RECURSOS_RAROS = %w[labels custom_attribute_definitions companies inbox_members].freeze
   ACOES_RARAS = ['POST contacts', 'POST contacts/:contact_id/customer', 'POST crm/cards/:card_id/contact'].freeze
-  # As receitas prontas que servem de exemplo: uma com condição, mensagem e espera; outra com o rodízio.
-  EXEMPLOS = %w[FORA_DO_HORARIO DIVIDIR_LEADS].freeze
+  # A receita pronta que serve de exemplo: tem filtro, mensagem e espera.
+  EXEMPLO = 'FORA_DO_HORARIO'.freeze
   # O gatilho mais usado, e o que o nome não conta: ele pega também a mensagem da equipe e a nota.
   MENSAGEM = 'mensagem.criada'.freeze
   MAX_DESCRICAO = 100
+  # O único passo que os campos não explicam.
+  COM_DESCRICAO = %w[rodizio].freeze
+  PASSOS_DE_IA = ::Autonomia::Automacao::Receita::PassosDeIa
   ALVOS = { 'Conversation' => 'conversa, mensagem ou ligação', 'Crm::Card' => 'card', 'Contact' => 'contato' }.freeze
   REGISTROS = %w[conversa contato card reuniao].freeze
 
@@ -30,8 +33,8 @@ class Autonomia::Guide::Formatos::ReceitaInteira
   def texto
     [
       'A receita inteira: {gatilho*, passos*: [passo]}. * = obrigatório; todo passo tem id e tipo. Monte com o que está ' \
-      'aqui; só o que diz "peça" vem com campo "receita.<nome>" ou "receita.passos.<tipo>".',
-      *gatilho, *passos, *partes, *valores, *acoes, *exemplos
+      'aqui, sem ler autonomia/automacoes/passos; só o que diz "peça" vem com campo "receita.<nome>" ou "receita.passos.<tipo>".',
+      *gatilho, *passos, *partes, *valores, *acoes, exemplo
     ].join("\n")
   end
 
@@ -48,7 +51,7 @@ class Autonomia::Guide::Formatos::ReceitaInteira
   end
 
   # O que o gatilho pega, da descrição dos tipos ("mensagem.criada: chegou ou saiu uma mensagem…"): a primeira frase dele.
-  def o_que_pega(regra, tipo) = regra.dig('properties', 'tipo', 'description').split("#{tipo}: ").last.split(';').first
+  def o_que_pega(regra, tipo) = regra.dig('properties', 'tipo', 'description').split("#{tipo}: ").last.split(';').first.split(' (').first
 
   # Os nomes com ponto juntos pelo começo: `conversa.{id, status}`. O bloco escreve cada um, com o fim e o nome inteiro.
   def juntos(nomes)
@@ -73,9 +76,12 @@ class Autonomia::Guide::Formatos::ReceitaInteira
 
   def tipo(passo) = passo.dig('properties', 'tipo', 'const')
 
-  def descricao(passo) = curta(passo['description'] || passo.dig('properties', 'tipo', 'description'))
+  def descricao(passo)
+    return unless COM_DESCRICAO.include?(tipo(passo))
 
-  def curta(texto) = texto.present? ? " — #{texto.truncate(MAX_DESCRICAO, separator: ' ')}" : ''
+    texto = passo['description'] || passo.dig('properties', 'tipo', 'description')
+    " — #{texto.truncate(MAX_DESCRICAO, separator: ' ')}"
+  end
 
   # As partes que os pedaços acima citam, e as que elas citam.
   def partes
@@ -85,7 +91,14 @@ class Autonomia::Guide::Formatos::ReceitaInteira
       vistas << nome
       linhas << parte(nome)
     end
-    ['Partes:', *linhas]
+    ['Partes:', *linhas, onde_extrair_grava]
+  end
+
+  # O esquema diz só que o destino do extrair é um texto. Quem sabe os que valem é a conferência da receita.
+  def onde_extrair_grava
+    atributos = [*PASSOS_DE_IA::DESTINOS_DE_ATRIBUTO.map { |base| "#{base}." }, ::Autonomia::Automacao::CardDaConversa::DESTINO_DO_EXTRAIR]
+    "destino do extrair: #{[*PASSOS_DE_IA::DESTINOS_FIXOS, *atributos.map { |base| "#{base}<chave>" }].join('|')} (chave que a conta já " \
+      'tem). Telefone e e-mail não valem.'
   end
 
   def parte(nome)
@@ -99,7 +112,9 @@ class Autonomia::Guide::Formatos::ReceitaInteira
       "- #{onde}: #{juntos(lista.pluck('caminho')) { |nome, caminho| campo(nome, por_caminho[caminho]) }}"
     end
     leem = ALVOS.map { |alvo, nome| "o de #{nome} lê #{(@catalogo['alvos'][alvo] & REGISTROS).join(', ')}" }
-    ["Valores ({\"$valor\": \"<caminho>\"}, como \"conversa.status\"). Gatilho: #{leem.join('; ')}.", *linhas]
+    # Só existem na execução: o catálogo não os traz.
+    de_passo = '- de um passo anterior: ia.<id> (o texto que o escrever guardou); criado.<id> (o id do card ou contato que ele criou)'
+    ["Valores ({\"$valor\": \"<caminho>\"}, como \"conversa.status\"). Gatilho: #{leem.join('; ')}.", *linhas, de_passo]
   end
 
   def onde(valor)
@@ -137,8 +152,7 @@ class Autonomia::Guide::Formatos::ReceitaInteira
     passo['envelope'] ? "{#{passo['envelope']}: #{campos}}" : campos
   end
 
-  def exemplos
-    prontas = @catalogo['receitas'].select { |pronta| EXEMPLOS.include?(pronta['chave']) }
-    ['Receitas prontas:', *prontas.map { |pronta| "- #{pronta['receita'].to_json}" }]
+  def exemplo
+    "Exemplo: #{@catalogo['receitas'].find { |pronta| pronta['chave'] == EXEMPLO }['receita'].to_json}"
   end
 end

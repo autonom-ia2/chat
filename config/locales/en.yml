@@ -963,7 +963,7 @@ en:
         de_novo_desde_no_galho: "Step %{passo}: \"go back to wait\" can't point to a step inside \"For each customer message\" (%{desde}): the automation would never go back to waiting."
         caminho_nenhum: "None applies"
         destino_card_sem_card: "Step %{passo}: the AI can only fill a card field in an automation that starts on a card or on a conversation."
-        destino_invalido: "Step %{passo}: %{destino} is not a place where the AI can save."
+        destino_invalido: "Step %{passo}: %{destino} is not a place where the AI can save. It saves to contato.nome, empresa.nome or a custom field the account already has (contato.atributos.<key>, conversa.atributos.<key> or card.atributos.<key>)."
         webhook_desligado: "Step %{passo}: sending to another system is off for this account."
         webhook_so_https: "Step %{passo}: the address of the other system must start with https://."
         webhook_sem_senha_no_endereco: "Step %{passo}: the address cannot carry a user and password. The signature already proves it is us."
