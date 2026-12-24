@@ -21,6 +21,16 @@ RSpec.describe Autonomia::Agents::Tools::Native::SegurosDoCliente, :aggregate_fa
                           contact_inbox: create(:contact_inbox, contact: contato, inbox: inbox, **vinculo))
   end
 
+  # Os canais em que a pessoa confirma quem é na conversa (#4147).
+  def nos_canais_sem_numero
+    caixas = [create(:channel_widget, account: account), create(:channel_email, account: account),
+              create(:channel_instagram, account: account)].map(&:inbox)
+    caixas << create(:inbox, account: account, channel: create(:channel_instagram_fb_page, account: account))
+    caixas.map { |caixa| conversa_na(caixa).tap { |nela| nela.contact.update!(email: "ana#{nela.id}@exemplo.com") } }
+  end
+
+  def no_telegram = conversa_na(create(:channel_telegram, account: account).inbox)
+
   def catalogo(agente = agent)
     Autonomia::Agents::Tools::Registry.for_agent(agente.reload)
   end
@@ -93,16 +103,16 @@ RSpec.describe Autonomia::Agents::Tools::Native::SegurosDoCliente, :aggregate_fa
       expect(Autonomia::Agents::RodadasDoTurno.para(agent.reload)).to eq(max_rodadas: 1, max_segundos: nil)
     end
 
-    it 'vai à ligação da conversa em que o texto também consulta' do
+    it 'vai à ligação do WhatsApp, e não à dos outros canais, mesmo os em que o texto consulta' do
       ferramenta = Autonomia::Agents::Tools::Bound.new(native: described_class, agent: agent)
       na_ligacao = ->(conversation) { Autonomia::Agents::Voz::Ferramentas::DoModelo.na_ligacao(agent, [ferramenta], conversation) }
 
       expect(na_ligacao.call(conversa)).to eq([ferramenta])
-      expect(na_ligacao.call(conversa_na(create(:inbox, account: account)))).to be_empty
+      expect([*nos_canais_sem_numero, no_telegram].map(&na_ligacao)).to all(be_empty)
       expect(na_ligacao.call(nil)).to be_empty
     end
 
-    it 'no turno: o atendimento no WhatsApp oficial e o Testar; não o Copiloto nem os outros canais' do
+    it 'no turno: o WhatsApp oficial, o Instagram, o Messenger, o site, o e-mail e o Testar; não o Copiloto nem os outros canais' do
       no_turno = lambda do |confia, conversation = nil|
         entrega = conversation && Autonomia::Agents::Tools::Delivery.new(conversation: conversation, agent_inbox: nil, origin_message_id: 1)
         Autonomia::Agents::Answerer.new(agent: agent.reload, query: 'oi', trust_instruction: confia, delivery: entrega)
@@ -112,7 +122,8 @@ RSpec.describe Autonomia::Agents::Tools::Native::SegurosDoCliente, :aggregate_fa
       expect(no_turno.call(true)).to include(described_class::SLUG)
       expect(no_turno.call(true, conversa)).to include(described_class::SLUG)
       expect(no_turno.call(false)).not_to include(described_class::SLUG)
-      expect(no_turno.call(true, conversa_na(create(:inbox, account: account)))).not_to include(described_class::SLUG)
+      expect(nos_canais_sem_numero.map { |nela| no_turno.call(true, nela) }).to all(include(described_class::SLUG))
+      expect(no_turno.call(true, no_telegram)).not_to include(described_class::SLUG)
 
       Carteira::Apolice.where(account: account).destroy_all
       expect(no_turno.call(true)).to include(described_class::SLUG)

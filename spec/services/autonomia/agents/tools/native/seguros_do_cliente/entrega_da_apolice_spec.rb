@@ -244,7 +244,7 @@ RSpec.describe Autonomia::Agents::Tools::Native::SegurosDoCliente::EntregaDaApol
   end
 
   it 'num canal em que não se sabe de quem é o número, o PDF não sai' do
-    conversa.update!(inbox: create(:inbox, account: account))
+    conversa.update!(inbox: create(:channel_telegram, account: account).inbox)
 
     expect(motivo).to eq('nao_e_dele')
     postar(described_class.cartao(apolice), 'turno-1')
