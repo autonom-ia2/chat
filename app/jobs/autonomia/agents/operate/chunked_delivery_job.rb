@@ -181,8 +181,8 @@ module Autonomia
         # registro do aviso, agora que a fala de fato começou a sair.
         def primeiro_pedaco(agent, conversation, meta, posted)
           log_replied(agent, conversation, meta, posted)
-          aviso = meta[::Autonomia::Agents::AgenteSoInforma::META]
-          return unless aviso
+          ::Autonomia::Agents::Operate::MarcacaoNoStory.gravar_do_meta(conversation, meta) # #4011
+          return unless (aviso = meta[::Autonomia::Agents::AgenteSoInforma::META])
 
           ::Autonomia::Agents::AgenteSoInforma.fala_comecou!(agent: agent, conversation: conversation, reason: aviso.to_h['motivo'],
                                                              message: posted)
