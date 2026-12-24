@@ -386,6 +386,23 @@ RSpec.describe Carteira::Trazer::Pdfs::Conferir do
         expect(leitura.reload.totais).to include('ficaram_seguros' => 0)
       end
 
+      it 'desfeito o lote de depois, o de antes também se desfaz' do
+        seguro.update!(dono_documento: '52998224725')
+        de_depois = create(:carteira_leitura, account: account, user: user)
+        [[leitura, '11144477735', '12345678909'], [de_depois, '12345678909', '52998224725']].each.with_index(1) do |(lote, antes, dono), em|
+          marca = { 'antes' => Carteira::DonoDoSeguro.lacrar(antes), 'mudou' => true, 'numero' => seguro.numero_chave, 'em' => em }
+          lote.update!(estado: 'trazida', confirmada_em: (3 - em).hours.ago)
+          create(:carteira_leitura_item, leitura: lote, estado: 'igual', apolice: seguro,
+                                         campos: { 'segurado_documento' => dono, Carteira::ItemLido::DONO_DE_ANTES => marca })
+        end
+
+        [[de_depois, '12345678909'], [leitura, '11144477735']].each do |lote, dono|
+          described_class.new(lote, quem: user).pedir
+          described_class.new(lote.reload).call
+          expect(seguro.reload.dono_documento).to eq(dono)
+        end
+      end
+
       it 'trocado por outra pessoa depois do lote, fica como ela deixou' do
         seguro
         item(completo)
