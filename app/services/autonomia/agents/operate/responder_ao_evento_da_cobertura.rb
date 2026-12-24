@@ -1,5 +1,5 @@
-# O TURNO DO AGENTE QUANDO A APÓLICE ACABA DE SER LIDA (#4066). É o turno de evento (`ResponderAoEvento`: a nota do sistema no lugar
-# da pergunta, uma mensagem só, o silêncio como falha), com o evento da cobertura, que não tem execução. Quem decide a nova
+# O TURNO DO AGENTE QUANDO A APÓLICE ACABA DE SER LIDA (#4066). É o turno de evento (`ResponderAoEvento`: uma mensagem só, o silêncio
+# como falha), com a nota do sistema no contexto do turno (`VoltaDoSeguro`) e o evento da cobertura, que não tem execução. Quem decide a nova
 # tentativa e a equipe é o `CoberturaLidaJob`. Quando a agente já tinha a resposta numa ligação (#4147), o turno lê o que ela falou
 # depois, e o sinal de silêncio quer dizer que a pessoa já ouviu. Sem a leitura, o que ela ouviu é que a equipe responde
 # (`JA_AVISADA`): a conversa vai para a equipe na hora, sem outra tentativa, que repetiria o aviso.
@@ -7,7 +7,8 @@
 # O PDF QUE O CLIENTE PEDIU (#4146) já vai marcado: sai antes da fala, sem depender de o modelo pedir de novo. Se ele não
 # saiu, a fala também não sai, porque diria que foi: o job tenta de novo e, se não der, a equipe manda.
 class Autonomia::Agents::Operate::ResponderAoEventoDaCobertura < Autonomia::Agents::Operate::ResponderAoEvento
-  ENTREGA_DO_PDF = ::Autonomia::Agents::Tools::Native::SegurosDoCliente::EntregaDaApolice
+  include ::Autonomia::Agents::Operate::VoltaDoSeguro
+
   JA_AVISADA = 'ja_avisada'.freeze
 
   def perform
@@ -21,7 +22,13 @@ class Autonomia::Agents::Operate::ResponderAoEventoDaCobertura < Autonomia::Agen
 
   private
 
-  def query = @evento.nota_do_sistema(ditas_na_ligacao, pdf_aqui: ENTREGA_DO_PDF.vai_nesta_conversa?(@conversation))
+  def nota = @evento.nota_do_sistema(ditas_na_ligacao, pdf_aqui: ENTREGA_DO_PDF.vai_nesta_conversa?(@conversation))
+
+  # O que ele já ouviu na ligação não se repete: ali, calar pode ser a resposta.
+  def insiste? = ditas_na_ligacao.empty?
+
+  # O PDF já vai junto, e sem a leitura só falta avisar: a consulta não traria a resposta, e pediria outra leitura paga.
+  def consulta? = @evento.lida && @evento.assunto != ::Carteira::Coberturas::PDF
 
   def ditas_na_ligacao
     @ditas_na_ligacao ||= @evento.falas_na_ligacao(@conversation)
@@ -33,12 +40,16 @@ class Autonomia::Agents::Operate::ResponderAoEventoDaCobertura < Autonomia::Agen
   # Conferido de novo na hora de postar: alguém pode ter respondido enquanto a IA escrevia.
   def still_eligible? = super && @evento.motivo_para_calar(@conversation).nil?
 
-  # Sem a leitura, o agente diz que a equipe responde: ela é chamada mesmo que o modelo esqueça o sinal. A leitura que terminou
-  # neste turno (`cobertura_em_maos?`) já deu a resposta a ele.
+  # O agente diz que a equipe responde: ela é chamada mesmo que o modelo esqueça o sinal. É o que ele declara, ou o que sobra dizer sem a
+  # leitura. A que terminou neste turno (`cobertura_em_maos?`) já deu a resposta a ele.
   def handoff_if_signaled(result)
-    return super if @evento.lida || delivery.cobertura_em_maos? || result.handoff&.dig(:should)
+    return super if result.handoff&.dig(:should) || !a_equipe_responde?
 
     super(::Autonomia::Agents::AnswerResult.new(reply: result.reply, confidence: result.confidence, handoff: { should: true, reason: nil }))
+  end
+
+  def a_equipe_responde?
+    delivery.volta&.com_a_equipe? || !(@evento.lida || delivery.cobertura_em_maos?)
   end
 
   def delivery
@@ -50,15 +61,6 @@ class Autonomia::Agents::Operate::ResponderAoEventoDaCobertura < Autonomia::Agen
     return unless @evento.lida && @evento.assunto == ::Carteira::Coberturas::PDF
 
     entrega.marcar_cartao(ENTREGA_DO_PDF.cartao(@evento.apolice, de_novo: @evento.de_novo))
-  end
-
-  def pdf_antes_no_canal
-    super || (silencio('pdf_nao_saiu') if faltou_o_pdf?)
-  end
-
-  def faltou_o_pdf?
-    cartoes_antes.any? { |cartao| ::Autonomia::Agents::Operate::CartoesAntesDaFala.faltou?(@conversation, cartao['token']) } &&
-      (@evento.de_novo || !ENTREGA_DO_PDF.enviada_ha_pouco?(@conversation, @evento.apolice))
   end
 
   def chave_do_evento = ::Autonomia::Agents::Tools::EventoDaCobertura::CHAVE

@@ -1,8 +1,13 @@
 <script setup>
-import { ref, computed, useId } from 'vue';
+import { ref, computed, inject, useId } from 'vue';
 import { OnClickOutside } from '@vueuse/components';
 import { useI18n } from 'vue-i18n';
 
+import {
+  espacoDoGuia,
+  guiaOcupaEspaco,
+} from 'dashboard/composables/useEspacoDoGuia';
+import { JANELA_DO_GUIA } from 'dashboard/composables/useJanelaAberta';
 import Button from 'dashboard/components-next/button/Button.vue';
 import TeleportWithDirection from 'dashboard/components-next/TeleportWithDirection.vue';
 
@@ -126,6 +131,27 @@ const positionClass = computed(() =>
   props.position === 'top' ? 'dialog-position-top' : ''
 );
 
+// #4084: com o Guia na tela, a janela termina onde ele começa. Tocar nele, ou no
+// cartão da ligação (#4168), não é tocar fora: o que foi digitado fica.
+const NAO_E_FORA = {
+  ignore: ['[data-guia-na-tela]', '[data-ligacao-na-frente]'],
+};
+const doGuia = inject(JANELA_DO_GUIA, false);
+const lugarClass = computed(() => [
+  guiaOcupaEspaco.value && !doGuia
+    ? 'w-[calc(100%-var(--guia-ao-lado,0px))] end-[var(--guia-ao-lado,0px)] bottom-[var(--guia-embaixo,0px)]'
+    : 'w-full',
+  espacoDoGuia.embaixo &&
+    'max-h-[calc(100%-var(--guia-embaixo,0px)-2rem)] overflow-y-auto',
+]);
+
+// Com o Guia embaixo a janela encolhe e rola: os botões ficam presos no pé dela.
+const rodapeClass = computed(() =>
+  espacoDoGuia.embaixo
+    ? 'sticky bottom-0 z-10 -mx-6 -mb-6 px-6 py-4 border-t border-n-weak bg-n-solid-2 rounded-b-xl'
+    : 'w-full'
+);
+
 const open = () => {
   isOpen.value = true;
   dialogRef.value?.showModal();
@@ -172,8 +198,10 @@ defineExpose({ open, close });
   <TeleportWithDirection to="body">
     <dialog
       ref="dialogRef"
-      class="w-full transition-all duration-300 ease-in-out shadow-xl rounded-xl"
+      :data-do-guia="doGuia || undefined"
+      class="transition-all duration-300 ease-in-out shadow-xl rounded-xl"
       :class="[
+        lugarClass,
         maxWidthClass,
         positionClass,
         overflowYAuto ? 'overflow-y-auto' : 'overflow-visible',
@@ -183,7 +211,7 @@ defineExpose({ open, close });
       @close.prevent="handleDialogClose"
       @cancel="handleDialogCancel"
     >
-      <OnClickOutside @trigger="handleClickOutside">
+      <OnClickOutside :options="NAO_E_FORA" @trigger="handleClickOutside">
         <form
           ref="dialogContentRef"
           class="flex flex-col w-full h-auto gap-6 p-6 overflow-visible text-start align-middle transition-all duration-300 ease-in-out transform bg-n-alpha-3 backdrop-blur-[100px] shadow-xl rounded-xl"
@@ -212,7 +240,8 @@ defineExpose({ open, close });
           <slot name="footer">
             <div
               v-if="showCancelButton || showConfirmButton"
-              class="flex items-center justify-between w-full gap-3"
+              class="flex items-center justify-between gap-3 max-md:[&>button]:min-h-11"
+              :class="rodapeClass"
             >
               <Button
                 v-if="showCancelButton"

@@ -53,17 +53,26 @@ RSpec.describe Carteira::PessoaDoCanal, :aggregate_failures do
     apolice.update!(coberturas: { 'linhas' => [{ 'nome' => 'Vidros', 'contratada' => true }], 'pagamento' => {}, 'so_dele' => true },
                     coberturas_do_pdf: apolice.pdf.blob_id)
     nela = no_site
-    disse(nela, "Meu CPF é #{cpf}, placa ABC1D23")
-    pdf = lambda do
-      delivery = Autonomia::Agents::Tools::Delivery.new(conversation: nela.reload, agent_inbox: nil, origin_message_id: 1)
-      resposta = JSON.parse(consulta.new(agent: agent, params: certo.stringify_keys.merge('pdf' => 'mandar'), delivery: delivery).call)
+    pedido = disse(nela, "Meu CPF é #{cpf}, placa ABC1D23")
+    pdf = lambda do |mandar = 'mandar', mensagem = pedido|
+      delivery = Autonomia::Agents::Tools::Delivery.new(conversation: nela.reload, agent_inbox: nil, origin_message_id: mensagem.id)
+      resposta = JSON.parse(consulta.new(agent: agent, params: certo.stringify_keys.merge('pdf' => mandar), delivery: delivery).call)
       [resposta['pdf'], delivery.cartoes.size]
     end
     expect(pdf.call).to eq([Carteira::SegurosParaOAgente::PDF_COM_A_EQUIPE, 0])
 
     canal = create(:channel_whatsapp, account: account, provider: 'whatsapp_cloud', sync_templates: false, validate_provider_config: false)
-    disse(conversa(canal.inbox, contato, create(:contact_inbox, contact: contato, inbox: canal.inbox, source_id: '5511900000031')), 'Oi')
-    expect(pdf.call).to match([include('WhatsApp do cadastro dele'), 1])
+    no_whatsapp = conversa(canal.inbox, contato, create(:contact_inbox, contact: contato, inbox: canal.inbox, source_id: '5511900000031'))
+    disse(no_whatsapp, 'Oi')
+    expect(pdf.call).to match([include('vai agora ao WhatsApp do cadastro dele'), 1])
+
+    create(:message, account: account, inbox: canal.inbox, conversation: no_whatsapp, message_type: :outgoing,
+                     sender: create(:agent_bot, account: account),
+                     content_attributes: { consulta::EntregaDaApolice::CHAVE_DO_BLOB => apolice.pdf.blob_id })
+    expect(pdf.call).to eq([consulta::PDF_JA_FOI_NO_WHATSAPP, 0])
+    expect(pdf.call('mandar_de_novo')).to eq([consulta::PDF_ACABOU_DE_IR_NO_WHATSAPP, 0])
+    nao_chegou = disse(nela, 'não chegou', created_at: 1.minute.from_now)
+    expect(pdf.call('mandar_de_novo', nao_chegou)).to match([include('vai agora'), 1])
   end
 
   it 'no canal de API, na ficha com duas contas na mesma caixa e na ligação, a equipe responde' do

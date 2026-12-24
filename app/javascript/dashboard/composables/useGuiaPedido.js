@@ -1,5 +1,5 @@
 import { ref, readonly } from 'vue';
-import { useUISettings } from 'dashboard/composables/useUISettings';
+import { usePainelDoGuia } from 'dashboard/composables/usePainelDoGuia';
 
 // #977 — o canal para outra tela (a Central de Ajuda) mandar uma pergunta pronta
 // ao painel do Guia. Uma só para o painel inteiro: quem pede e quem envia são
@@ -8,7 +8,7 @@ import { useUISettings } from 'dashboard/composables/useUISettings';
 const pendente = ref('');
 
 export function useGuiaPedido() {
-  const { updateUISettings } = useUISettings();
+  const { abrir } = usePainelDoGuia();
 
   // Abre o painel, como o "Perguntar ao Guia" da Central sempre fez. Com texto,
   // o painel o envia assim que abrir (com outra pergunta em curso, avisa e
@@ -16,11 +16,7 @@ export function useGuiaPedido() {
   const pedirAoGuia = texto => {
     const pergunta = (texto || '').trim();
     if (pergunta) pendente.value = pergunta;
-    updateUISettings({
-      is_autonomia_guide_panel_open: true,
-      is_autonomia_copilot_panel_open: false,
-      is_contact_sidebar_open: false,
-    });
+    abrir();
   };
 
   return { pedirAoGuia };

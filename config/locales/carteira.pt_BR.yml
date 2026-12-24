@@ -7,6 +7,7 @@ pt_BR:
       parcela_sem_resposta: 'O cliente perguntou sobre as parcelas do seguro dele e ainda não teve resposta. Responda a ele por aqui.'
       pdf_sem_resposta: 'O cliente pediu o PDF da apólice e ainda não recebeu. Mande a ele por aqui.'
       pdf_no_whatsapp: 'O cliente pediu o PDF da apólice por aqui. Ele foi enviado no WhatsApp do cliente.'
+      texto_sem_resposta: 'O cliente fez uma pergunta sobre o seguro dele e ainda não teve resposta. Responda a ele por aqui.'
     renovacao:
       card:
         titulo: 'Renovação · %{seguradora}'
@@ -14,6 +15,18 @@ pt_BR:
       oi: 'Oi, %{nome}!'
       oi_sem_nome: 'Oi!'
       vale: 'Vale o que está escrito na sua apólice.'
+    meus_seguros:
+      titulo: 'Meus seguros'
+      cliente: 'cliente'
+      oi: 'Oi, %{nome}!'
+      oi_sem_nome: 'Oi!'
+      abertura: '%{oi} Aqui é da %{corretora}.'
+      o_que_tem: 'Neste link estão os seus seguros: até quando valem, a apólice e o telefone da assistência.'
+      pergunta:
+        nascimento: 'Na primeira vez, ele pergunta o dia em que você nasceu.'
+        cpf: 'Na primeira vez, ele pergunta os 4 primeiros números do seu CPF.'
+        cnpj: 'Na primeira vez, ele pergunta os 4 primeiros números do CNPJ da empresa.'
+        placa: 'Na primeira vez, ele pergunta a placa do carro ou da moto.'
     cotacao:
       o_que_mudou: 'O que mudou? Conte aqui numa mensagem, e a nossa equipe atualiza a sua renovação.'
       nota_da_proposta: 'Proposta de renovação da cotação. Ela só vai ao cliente pelo modelo, com a proposta no anexo.'
@@ -64,3 +77,6 @@ pt_BR:
       entraram:
         one: '1 seguro entrou em renovação hoje'
         other: '%{count} seguros entraram em renovação hoje'
+      pedido:
+        titulo: 'Falta a sua autorização'
+        texto: 'Autorize o custo do WhatsApp para o lembrete da renovação chegar aos clientes'

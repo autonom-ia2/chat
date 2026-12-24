@@ -167,7 +167,7 @@ onBeforeUnmount(() => {
   >
     <aside
       v-if="hasReminder"
-      class="fixed bottom-6 inset-x-4 z-[70] rounded-xl border border-n-brand/30 bg-n-surface-2 p-4 shadow-xl sm:w-[24rem] sm:ltr:left-auto sm:ltr:right-6 sm:rtl:right-auto sm:rtl:left-6"
+      class="fixed bottom-[calc(1.5rem+var(--guia-embaixo,0px))] end-[calc(1.5rem+var(--guia-ao-lado,0px))] z-[70] w-[24rem] max-w-[calc(100vw-3rem-var(--guia-ao-lado,0px))] rounded-xl border border-n-brand/30 bg-n-surface-2 p-4 shadow-xl"
       role="alertdialog"
       :aria-label="comoAlerta ? heading : title"
     >

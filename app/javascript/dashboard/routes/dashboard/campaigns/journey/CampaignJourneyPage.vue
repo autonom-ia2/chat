@@ -352,7 +352,10 @@ useOnEnter(fetchAll);
           />
           <div
             v-if="canManage"
-            v-on-click-outside="closeCreation"
+            v-on-click-outside="[
+              closeCreation,
+              { ignore: ['[data-guia-na-tela]', '[data-ligacao-na-frente]'] },
+            ]"
             class="relative"
           >
             <Button

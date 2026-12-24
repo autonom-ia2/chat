@@ -9,7 +9,15 @@
 // avisos voice_call.passagem (store) e o fechamento do áudio (4409 na troca, 4410 quando o lado extra acaba).
 // Com a chave da caixa desligada, o servidor não manda o toque: a janela fica vazia e o painel segue igual a hoje.
 // A ligação feita pelo atendente (#3509) usa o mesmo cartão; o fluxo dela fica em useLigarParaOCliente.
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import {
+  computed,
+  nextTick,
+  onBeforeUnmount,
+  onMounted,
+  ref,
+  useTemplateRef,
+  watch,
+} from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
 import { useStore } from 'vuex';
@@ -17,6 +25,7 @@ import { useWindowSize } from '@vueuse/core';
 import { emitter } from 'shared/helpers/mitt';
 import { BUS_EVENTS } from 'shared/constants/busEvents';
 import { useEmitter } from 'dashboard/composables/emitter';
+import { useJanelaAberta } from 'dashboard/composables/useJanelaAberta';
 import { ESCREVER_PARA_O_CLIENTE } from 'dashboard/components-next/conversa-canal/ligacao/ligacao';
 import { ABRIR_MODELOS_DO_WHATSAPP } from 'dashboard/components-next/conversa-canal/pele';
 import { sairDaSelecao } from 'dashboard/components-next/conversa-canal/encaminhar/selecaoParaEncaminhar';
@@ -49,6 +58,13 @@ import {
 } from './estados';
 import { rascunhoDaSaida, useLigarParaOCliente } from './useLigarParaOCliente';
 import { rotaParaReconectar } from './saidaDaLigacao';
+
+const props = defineProps({
+  // O outro cartão de ligação está com o teclado aberto, e os dois não cabem.
+  apertada: { type: Boolean, default: false },
+  // Há outro cartão de ligação na tela.
+  comOutra: { type: Boolean, default: false },
+});
 
 const TOQUE = '/audio/dashboard/ringtone.mp3';
 // Por quanto tempo tenta voltar para a ligação (o motor encerra com 30 s sem o atendente).
@@ -83,13 +99,31 @@ const LIMITE_DO_TOQUE_MS = 3 * 60 * 1000;
 
 const ligacoes = useLigacoesWahaStore();
 const escuta = useEscutaStore();
+const { algoNaFrente, gavetaAberta, noMeio } = useJanelaAberta();
 const { t } = useI18n();
 const route = useRoute();
 const router = useRouter();
 const store = useStore();
-const { width } = useWindowSize();
+const { width, height } = useWindowSize();
 
 const celular = computed(() => width.value < 768);
+const TELA_BAIXA = 496;
+const JANELA_COM_FOLGA = 1440;
+
+// Em ligação, o cartão grande esconderia o que a pessoa escreve na gaveta do celular, ou o X da janela no meio da tela
+// (#4168): ele vira a barra fina sozinho e volta ao tamanho dele quando ela fechar. Quem toca em "Abrir" fica com ele
+// aberto.
+const abertaPelaPessoa = ref(null);
+const encolhe = computed(
+  () =>
+    algoNaFrente.value &&
+    (celular.value ||
+      height.value <= TELA_BAIXA ||
+      (noMeio.value && width.value < JANELA_COM_FOLGA))
+);
+watch([encolhe, () => props.apertada], () => {
+  abertaPelaPessoa.value = null;
+});
 const contaId = computed(() => store.getters.getCurrentAccountId);
 
 // O relógio dos cartões em ligação.
@@ -157,9 +191,33 @@ const naConversa = ligacao =>
   String(route.params.conversation_id || '') ===
   String(ligacao.conversationDisplayId);
 
-// O cartão vai para dentro da conversa aberta quando ela é a da ligação (Teleport; fora dela, flutua no canto).
-const vaiNaConversa = ligacao =>
+// O cartão vai para dentro da conversa aberta quando ela é a da ligação (Teleport; fora dela, flutua no canto). Com uma
+// gaveta ou janela por cima da conversa, ele também flutua: lá dentro ficaria escondido (#4168). Com outra ligação na
+// tela, idem: o cartão dela cobriria "Encerrar" ou "Atender" deste (#4086).
+const conversaAVista = ligacao =>
   Boolean(lugarNaConversa.value) && naConversa(ligacao);
+const vaiNaConversa = ligacao =>
+  conversaAVista(ligacao) && !algoNaFrente.value && !props.comOutra;
+
+// Mudar de lugar no documento tira o foco: quem ia apertar Enter em "Atender" continua nele.
+const raiz = useTemplateRef('raiz');
+watch(
+  () => props.comOutra,
+  async () => {
+    const foco = document.activeElement;
+    const noCartao = [raiz.value, lugarNaConversa.value].some(el =>
+      el?.contains(foco)
+    );
+    if (!noCartao) return;
+    await nextTick();
+    if (document.activeElement === document.body)
+      foco.focus({ preventScroll: true });
+  }
+);
+
+const pequena = ligacao =>
+  ligacao.pequeno ||
+  ((encolhe.value || props.apertada) && abertaPelaPessoa.value !== ligacao.id);
 
 const emOutraLigacaoCom = ligacao => {
   const emCurso = ligacoes.emCurso;
@@ -265,6 +323,10 @@ watch(
 );
 
 const mudar = (ligacao, mudancas) => ligacoes.mudar(ligacao.id, mudancas);
+const tamanho = (ligacao, pequeno) => {
+  abertaPelaPessoa.value = pequeno ? null : ligacao.id;
+  mudar(ligacao, { pequeno });
+};
 const aindaEm = (ligacao, estado) =>
   ligacoes.ligacoes.find(l => l.id === ligacao.id)?.estado === estado;
 // A resposta HTTP ainda vale: o aviso do motor não chegou antes e pôs o cartão onde ele deve estar (#3512).
@@ -689,9 +751,17 @@ const voltarParaOCliente = async ligacao => {
 };
 
 const daLista = colega => ({ ...colega, situacao: 'livre' });
+// Vale só a consulta mais recente de cada ligação: a que saiu antes de uma recusa não põe a lista velha por cima.
+const consultasDeColegas = new Map();
 const carregarColegas = async ligacao => {
+  const vez = (consultasDeColegas.get(ligacao.id) || 0) + 1;
+  consultasDeColegas.set(ligacao.id, vez);
   try {
     const { data } = await LigacoesWahaAPI.colegas(ligacao.id);
+    if (consultasDeColegas.get(ligacao.id) !== vez) return;
+    // Quem estava ocupado voltou a ficar livre: o aviso sai.
+    if ((data.livres || []).some(({ id }) => id === ligacao.ocupadoId))
+      mudar(ligacao, { ficouOcupado: '', ocupadoId: null });
     mudar(ligacao, {
       colegas: [
         ...(data.livres || []).map(daLista),
@@ -736,7 +806,13 @@ const passar = async (ligacao, { id, modo }) => {
     });
   } catch (erro) {
     if (erro?.response?.data?.error === 'colega_ocupado') {
-      mudar(ligacao, { ficouOcupado: nome });
+      mudar(ligacao, {
+        ficouOcupado: nome,
+        ocupadoId: id,
+        colegas: ligacao.colegas.map(c =>
+          c.id === id ? { ...c, situacao: 'ocupado', sugerido: false } : c
+        ),
+      });
       carregarColegas(ligacao);
       return;
     }
@@ -939,17 +1015,71 @@ onBeforeUnmount(() => {
   toque?.pause();
 });
 
+// Com o celular deitado, os dois cartões não cabem um sobre o outro: ficam lado a lado.
+const AO_LADO_DO_OUTRO =
+  '[@media(max-height:31rem)]:group-data-[duas]/ligacao:![--outra-ligacao:0px] [@media(max-height:31rem)]:group-data-[duas]/ligacao:!w-[calc(50%-1.375rem-var(--guia-ao-lado,0px)/2)] [@media(max-height:31rem)]:group-data-[duas]/ligacao:ltr:!left-4 [@media(max-height:31rem)]:group-data-[duas]/ligacao:ltr:!right-auto [@media(max-height:31rem)]:group-data-[duas]/ligacao:rtl:!right-4 [@media(max-height:31rem)]:group-data-[duas]/ligacao:rtl:!left-auto';
+const NO_PE_DA_TELA_BAIXA = '[@media(max-height:31rem)]:!bottom-2';
+// Abaixo do outro cartão de ligação, se houver, e dos botões da janela que os tem no alto (`--topo-da-ligacao`).
+const NO_ALTO =
+  'top-[min(var(--topo-da-ligacao,0.75rem)+var(--outra-ligacao,0px),max(0.75rem,var(--outra-ligacao,0px)-2rem,100dvh-var(--cartao-waha,0px)-0.5rem))]';
+// Do pé da tela até ele (`--pe`), sem deixar o alto dele sair (#4086).
+const NO_PE =
+  'bottom-[max(var(--piso,0.5rem),min(var(--pe),100dvh-var(--cartao-waha,0px)-0.75rem))]';
+const DEITADO_COM_OUTRA =
+  '[@media(max-height:31rem)]:group-data-[duas]/ligacao:!bottom-2 [@media(max-height:31rem)]:group-data-[duas]/ligacao:!top-auto';
 const lugar = computed(() => {
-  if (!celular.value) return 'right-4 bottom-36 w-[400px]';
-  return ligacoes.emCurso ? 'inset-x-3 top-24' : 'inset-x-3 bottom-3';
+  const { emCurso } = ligacoes;
+  // Tocando em tela baixa, o cartão precisa da altura toda; se nem assim cabe, os botões ficam e o alto dele sai.
+  const noAlto = [
+    NO_ALTO,
+    !emCurso &&
+      '[@media(min-height:24.01rem)_and_(max-height:31rem)]:!top-3 [@media(max-height:24rem)]:!top-auto [@media(max-height:24rem)]:!bottom-2',
+  ];
+  if (!celular.value)
+    return [
+      'ltr:right-[calc(1rem+var(--guia-ao-lado,0px))] rtl:right-4 w-[400px] max-w-[calc(100vw-2rem-var(--guia-ao-lado,0px))]',
+      // A janela fica no meio da tela, com os botões embaixo: no alto, o cartão não os tapa (#4168).
+      ...(noMeio.value
+        ? noAlto
+        : [
+            gavetaAberta.value
+              ? '[--pe:max(9rem,6rem+var(--guia-embaixo,0px)+var(--outra-ligacao,0px))]'
+              : '[--pe:max(9rem,1rem+var(--guia-embaixo,0px)+var(--outra-ligacao,0px))]',
+            NO_PE,
+            DEITADO_COM_OUTRA,
+            !emCurso && NO_PE_DA_TELA_BAIXA,
+          ]),
+    ];
+  // Com uma gaveta aberta, o que ela pergunta fica no alto e os botões no rodapé: o cartão fica entre os dois (#4168).
+  if (noMeio.value) return ['inset-x-4', ...noAlto];
+  if (gavetaAberta.value)
+    return [
+      'inset-x-4 [--pe:calc(7.5rem+var(--guia-embaixo,0px)+var(--outra-ligacao,0px))]',
+      NO_PE,
+      DEITADO_COM_OUTRA,
+      !emCurso && NO_PE_DA_TELA_BAIXA,
+    ];
+  // Com o cliente em espera ele é alto: sobe o que falta para não tapar os botões do outro.
+  if (emCurso && !props.apertada)
+    return [
+      'inset-x-4 top-[min(6rem,max(0.75rem,100dvh-var(--as-duas,0px)-var(--guia-embaixo,0px)-4px))] [@media(max-height:31rem)]:top-2',
+      DEITADO_COM_OUTRA,
+    ];
+  return [
+    'inset-x-4 [--pe:max(0.75rem,7px+var(--guia-embaixo,0px))] group-data-[duas]/ligacao:[--pe:calc(1rem+var(--guia-embaixo,0px)+var(--outra-ligacao,0px))]',
+    NO_PE,
+    DEITADO_COM_OUTRA,
+    !emCurso && NO_PE_DA_TELA_BAIXA,
+  ];
 });
 </script>
 
 <template>
   <div
     v-show="ligacoes.ligacoes.length"
+    ref="raiz"
     class="fixed z-50 flex flex-col gap-3"
-    :class="lugar"
+    :class="[lugar, AO_LADO_DO_OUTRO]"
   >
     <Teleport
       v-for="ligacao in ligacoes.ligacoes"
@@ -959,7 +1089,7 @@ const lugar = computed(() => {
     >
       <!-- Na conversa: na largura da coluna, deitado; some depois que a agente de IA atende (o balão diz). -->
       <div
-        v-if="!(vaiNaConversa(ligacao) && saiDaConversa(ligacao))"
+        v-if="!(conversaAVista(ligacao) && saiDaConversa(ligacao))"
         :class="vaiNaConversa(ligacao) && 'w-full px-4 pt-1 pb-2'"
       >
         <CartaoDaLigacao
@@ -971,10 +1101,11 @@ const lugar = computed(() => {
           :colega="ligacao.colega"
           :conversa-id="ligacao.conversationDisplayId"
           :progresso-reconexao="ligacao.progresso"
-          :pequeno="ligacao.pequeno"
+          :pequeno="pequena(ligacao)"
           :em-outra-ligacao-com="emOutraLigacaoCom(ligacao)"
           :fone-trocado="ligacao.foneTrocado"
           :na-conversa="naConversa(ligacao)"
+          :algo-aberto="algoNaFrente"
           :espera="ligacao.espera"
           :tempo-de-espera="tempoDeEspera(ligacao)"
           :espera-longa="esperaLonga(ligacao)"
@@ -1011,8 +1142,8 @@ const lugar = computed(() => {
           @fechar="ligacoes.remover(ligacao.id)"
           @escrever="escrever(ligacao)"
           @ir-para-conversa="irParaConversa(ligacao)"
-          @diminuir="mudar(ligacao, { pequeno: true })"
-          @aumentar="mudar(ligacao, { pequeno: false })"
+          @diminuir="tamanho(ligacao, true)"
+          @aumentar="tamanho(ligacao, false)"
           @espera="esperar(ligacao)"
           @retomar="voltarParaOCliente(ligacao)"
           @lista="aberta => lista(ligacao, aberta)"

@@ -26,6 +26,7 @@
 class Carteira::Leitor::Paginas
   include Carteira::Leitor::Reservado
   include Carteira::Leitor::Paginas::DocumentosDeFora
+  include Carteira::Leitor::Paginas::Inteiras
 
   # `tokens`: os pedaços do texto, para a conferência de valor (Carteira::Leitor::Tokens).
   Pagina = Struct.new(:numero, :texto, keyword_init: true) do

@@ -100,7 +100,7 @@ class Api::V1::Accounts::ArticlesController < Api::V1::Accounts::BaseController
     keys = article_params.to_h.keys
     if keys.any? && (keys - %w[draft_title draft_content]).empty?
       @article.assign_attributes(article_params)
-      @article.update_columns(article_params.to_h) if @article.valid? # rubocop:disable Rails/SkipsModelValidations
+      ::Autonomia::Guide::Diario.anotando(@article) { @article.update_columns(article_params.to_h) } if @article.valid? # rubocop:disable Rails/SkipsModelValidations
     else
       @article.update!(article_params)
     end

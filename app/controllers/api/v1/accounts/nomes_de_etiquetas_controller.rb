@@ -22,7 +22,7 @@ class Api::V1::Accounts::NomesDeEtiquetasController < Api::V1::Accounts::BaseCon
   end
 
   def destroy
-    Etiquetas::Nome.where(label: @label).delete_all
+    Etiquetas::Nome.where(label: @label).destroy_all
     head :no_content
   end
 

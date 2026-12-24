@@ -95,9 +95,9 @@ RSpec.describe Autonomia::Agents::Tools::Native::SegurosDoCliente, :aggregate_fa
       expect(agent.reload.ferramentas_nativas.to_a).not_to include(described_class::SLUG)
     end
 
-    it 'dá três rodadas ao turno: a consulta vazia, a com os dados do cliente e a das coberturas de um seguro' do
+    it 'dá quatro rodadas ao turno: a consulta vazia, a com os dados do cliente, a das coberturas de um seguro e a da procura no texto' do
       account.disable_features!('memoria_sob_demanda')
-      expect(Autonomia::Agents::RodadasDoTurno.para(agent.reload)).to eq(max_rodadas: 3, max_segundos: nil, uma_escrita_por_turno: true)
+      expect(Autonomia::Agents::RodadasDoTurno.para(agent.reload)).to eq(max_rodadas: 4, max_segundos: nil, uma_escrita_por_turno: true)
 
       account.disable_features!(described_class::FLAG)
       expect(Autonomia::Agents::RodadasDoTurno.para(agent.reload)).to eq(max_rodadas: 1, max_segundos: nil)
@@ -244,8 +244,17 @@ RSpec.describe Autonomia::Agents::Tools::Native::SegurosDoCliente, :aggregate_fa
         [entrega.cartoes, resposta]
       end
 
-      def nova_entrega
-        Autonomia::Agents::Tools::Delivery.new(conversation: conversa, agent_inbox: nil, origin_message_id: 1)
+      def nova_entrega(mensagem = 1)
+        Autonomia::Agents::Tools::Delivery.new(conversation: conversa, agent_inbox: nil, origin_message_id: mensagem)
+      end
+
+      def do_cliente(texto, quando)
+        create(:message, account: account, conversation: conversa, message_type: :incoming, content: texto, created_at: quando).id
+      end
+
+      def saiu_o_pdf(quando)
+        create(:message, account: account, conversation: conversa, message_type: :outgoing, sender: create(:agent_bot, account: account),
+                         created_at: quando, content_attributes: { described_class::EntregaDaApolice::CHAVE_DO_BLOB => apolice.pdf.blob_id })
       end
 
       it 'responde as parcelas, e diz ao agente que não vê se foi paga' do
@@ -253,7 +262,7 @@ RSpec.describe Autonomia::Agents::Tools::Native::SegurosDoCliente, :aggregate_fa
         resposta = consultar(cpf: cpf, placa: 'ABC1D23', parcela: true)
 
         expect(resposta['seguros'].sole['pagamento']).to eq('quantas' => 10)
-        expect(resposta['orientacao']).to include('não vê se ela já foi paga')
+        expect(resposta['orientacao']).to include('não vê se ela já foi paga', 'não está escrito, diga quantas são', 'a data não aparece na apólice')
       end
 
       it 'marca o PDF do seguro dele uma vez no turno, e só depois de saber quem ele é' do
@@ -273,11 +282,38 @@ RSpec.describe Autonomia::Agents::Tools::Native::SegurosDoCliente, :aggregate_fa
       it 'o que acabou de sair não vai de novo, a não ser que ele diga que não chegou' do
         com_pdf(apolice)
         consultar(cpf: cpf, placa: 'ABC1D23')
-        create(:message, account: account, conversation: conversa, message_type: :outgoing, sender: create(:agent_bot, account: account),
-                         content_attributes: { described_class::EntregaDaApolice::CHAVE_DO_BLOB => apolice.pdf.blob_id })
+        saiu_o_pdf(1.minute.ago)
+        depois = do_cliente('não chegou', Time.current)
 
         expect(turno(pdf: 'mandar')).to match([[], include('pdf' => described_class::PDF_JA_FOI)])
-        expect(turno(pdf: 'mandar_de_novo').first.sole['chave']).to end_with(':de_novo')
+        expect(turno(entrega: nova_entrega(depois), pdf: 'mandar_de_novo').first.sole['chave']).to end_with(":de_novo:#{depois}")
+      end
+
+      it 'o "manda em pdf" escrito antes de ele ver o arquivo não vira reenvio; o que o turno leu depois, sim' do
+        com_pdf(apolice)
+        consultar(cpf: cpf, placa: 'ABC1D23')
+        antes = do_cliente('manda em pdf', 40.seconds.ago)
+        saiu_o_pdf(30.seconds.ago)
+        saindo = do_cliente('em pdf, por favor', 27.seconds.ago)
+
+        [antes, saindo].each do |mensagem|
+          expect(turno(entrega: nova_entrega(mensagem), pdf: 'mandar_de_novo')).to match([[], include('pdf' => described_class::PDF_ACABOU_DE_IR)])
+        end
+
+        entrega = nova_entrega(antes).tap { |uma| uma.ler_no_turno([do_cliente('não chegou', Time.current)]) }
+        expect(turno(entrega: entrega, pdf: 'mandar_de_novo').first.size).to eq(1)
+      end
+
+      it 'no turno sem mensagem de origem, vale a última que ele leu, e não a que chegou depois' do
+        com_pdf(apolice)
+        consultar(cpf: cpf, placa: 'ABC1D23')
+        antes = do_cliente('manda em pdf', 40.seconds.ago)
+        saiu_o_pdf(30.seconds.ago)
+        depois = do_cliente('ok', Time.current)
+        com_a_janela = ->(*ids) { nova_entrega(nil).tap { |uma| uma.janela = ids } }
+
+        expect(turno(entrega: com_a_janela.call(antes), pdf: 'mandar_de_novo').first).to be_empty
+        expect(turno(entrega: com_a_janela.call(antes, depois), pdf: 'mandar_de_novo').first.size).to eq(1)
       end
 
       it 'com dois seguros, pergunta de qual é e não manda nenhum' do
@@ -306,7 +342,7 @@ RSpec.describe Autonomia::Agents::Tools::Native::SegurosDoCliente, :aggregate_fa
         calou = Carteira::Coberturas::ASSUNTOS.index_with do |assunto|
           Autonomia::Agents::Tools::EventoDaCobertura.do_pedido(apolice.reload, assunto).motivo_para_calar(conversa)
         end
-        expect(calou).to eq('cobertura' => nil, 'parcela' => 'ja_respondida', 'pdf' => 'ja_respondida')
+        expect(calou).to eq('cobertura' => nil, 'parcela' => 'ja_respondida', 'pdf' => 'ja_respondida', 'texto' => nil)
       end
 
       it 'no Testar, mostra as parcelas do exemplo e diz que ali o arquivo não sai' do
@@ -399,6 +435,35 @@ RSpec.describe Autonomia::Agents::Tools::Native::SegurosDoCliente, :aggregate_fa
 
     it 'toda orientação em que o cliente fica sem os seguros começa pela emergência' do
       expect(described_class::ORIENTACOES.except(:outro_canal, :lendo, :seguros).values).to all(start_with(described_class::EMERGENCIA))
+    end
+
+    # #4184
+    it 'na emergência, o telefone vem na mesma resposta e antes de qualquer procura' do
+      resposta = consultar(cpf: cpf, placa: 'ABC1D23')
+
+      expect(resposta['orientacao']).to include('passe nesta resposta o telefone da assistência', 'sem procurar mais nada antes')
+      expect(resposta['orientacao'].index('Batida, roubo ou guincho')).to be < resposta['orientacao'].index('`procurar`')
+    end
+
+    it 'enquanto procura no texto, o cliente vê "digitando"; na consulta de sempre, e na ligação, não' do
+      digitando = instance_double(Conversations::ChannelTyping::Deliverer, perform: nil)
+      allow(Conversations::ChannelTyping::Deliverer).to receive(:new).and_return(digitando)
+      consultar(cpf: cpf, placa: 'ABC1D23')
+      expect(digitando).not_to have_received(:perform)
+
+      consultar(procurar: 'cobre retrovisor?')
+      expect(digitando).to have_received(:perform).once
+      expect(Conversations::ChannelTyping::Deliverer).to have_received(:new).with(conversation: conversa, typing_status: 'on', timeout: 3)
+
+      na_ligacao = Autonomia::Agents::Tools::Delivery.new(conversation: conversa, agent_inbox: nil, origin_message_id: 1).tap(&:na_ligacao!)
+      described_class.new(agent: agent, params: { 'procurar' => 'cobre retrovisor?' }, delivery: na_ligacao).call
+      expect(digitando).to have_received(:perform).once
+    end
+
+    it 'no Testar, a pergunta que iria ao texto diz que ali não há PDF' do
+      resposta = JSON.parse(described_class.new(agent: agent, params: { 'procurar' => 'enchente?' }).call)
+
+      expect(resposta['procura']).to eq(described_class::PROCURA_NO_TESTE)
     end
 
     it 'no Testar, responde com um seguro de exemplo, sem ler nada da corretora' do

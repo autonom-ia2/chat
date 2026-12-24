@@ -15,7 +15,7 @@ class Whatsapp::IncomingMessageWhatsappCloudService < Whatsapp::IncomingMessageB
     )
 
     # This url response will be failure if the access token has expired.
-    inbox.channel.authorization_error! if url_response.unauthorized?
+    access_refused! if url_response.unauthorized?
 
     return unless url_response.success?
 
@@ -25,5 +25,14 @@ class Whatsapp::IncomingMessageWhatsappCloudService < Whatsapp::IncomingMessageB
     filename = attachment_payload[:filename]
     downloaded_file.define_singleton_method(:original_filename) { filename } if filename.present?
     downloaded_file
+  end
+
+  # #4130 — when this error marks the inbox, its health is checked right away: only a confirmed loss warns the administrators
+  # (Whatsapp::AccessLoss::GuideAlert), and the scheduled check runs every 6 hours.
+  def access_refused!
+    channel = inbox.channel
+    marked = channel.reauthorization_required?
+    channel.authorization_error!
+    Channels::Whatsapp::HealthSyncJob.perform_later(channel) if !marked && channel.reauthorization_required?
   end
 end

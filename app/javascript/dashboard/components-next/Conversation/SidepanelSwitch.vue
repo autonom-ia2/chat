@@ -3,6 +3,7 @@ import Button from 'dashboard/components-next/button/Button.vue';
 import ButtonGroup from 'dashboard/components-next/buttonGroup/ButtonGroup.vue';
 import CopilotNudge from 'dashboard/components-next/copilot/CopilotNudge.vue';
 import { useUISettings } from 'dashboard/composables/useUISettings';
+import { usePainelDoGuia } from 'dashboard/composables/usePainelDoGuia';
 import {
   useCopilotDot,
   COPILOT_OPEN_SOURCES,
@@ -13,6 +14,7 @@ import { useMapGetter } from 'dashboard/composables/store';
 import { useKeyboardEvents } from 'dashboard/composables/useKeyboardEvents';
 
 const { updateUISettings } = useUISettings();
+const { fechar: fecharGuia } = usePainelDoGuia();
 
 const currentAccountId = useMapGetter('getCurrentAccountId');
 const isFeatureEnabledonAccount = useMapGetter(
@@ -72,8 +74,8 @@ const handleAutonomiaCopilotToggle = () => {
     is_contact_sidebar_open: false,
     is_copilot_panel_open: false,
     is_autonomia_copilot_panel_open: true,
-    is_autonomia_guide_panel_open: false,
   });
+  fecharGuia();
 };
 
 const showCopilotDot = computed(

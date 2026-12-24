@@ -23,6 +23,7 @@ const props = defineProps({
   filtros: { type: Array, default: () => [] },
   catalogo: { type: Object, required: true },
   podeMudar: { type: Boolean, default: false },
+  soLeitura: { type: Boolean, default: false },
 });
 const emit = defineEmits(['alterar', 'modo', 'tirarGrupo']);
 
@@ -56,6 +57,8 @@ const frase = condicao => fraseDaCondicao(condicao, props.catalogo, t);
 const escolheOTopo = computed(() => topo.value.itens.length > 1);
 // Um grupo de uma linha só vale como essa linha: a tela diz como seguir.
 const grupos = computed(() => topo.value.itens.some(grupoEditavel));
+// Quem só lê vê as condições numa frase só; as linhas existem para mudar cada uma.
+const soFrase = computed(() => props.soLeitura && total.value > 1);
 const umaLinha = grupo => filhasDe(grupo).length === 1;
 const modoDoGrupo = grupo => modoDe(grupo);
 </script>
@@ -66,7 +69,11 @@ const modoDoGrupo = grupo => modoDe(grupo);
       {{ $t('AUTOMACAO_LIVRE.CONFIRA.SEM_CONDICAO') }}
     </p>
 
-    <div v-if="escolheOTopo" class="flex flex-col gap-1.5" data-modo-do-topo>
+    <div
+      v-if="escolheOTopo && !soFrase"
+      class="flex flex-col gap-1.5"
+      data-modo-do-topo
+    >
       <label
         :for="podeMudar ? idTopo : undefined"
         class="text-sm text-n-slate-11"
@@ -90,9 +97,10 @@ const modoDoGrupo = grupo => modoDe(grupo);
       v-if="total > 1"
       :filtros="filtros"
       :catalogo="catalogo"
+      :rotulo="!soLeitura"
     />
 
-    <template v-for="(item, indice) in topo.itens" :key="indice">
+    <template v-for="(item, indice) in soFrase ? [] : topo.itens" :key="indice">
       <div
         v-if="grupoEditavel(item)"
         data-grupo

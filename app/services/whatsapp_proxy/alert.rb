@@ -3,7 +3,7 @@
 # - log `[whatsapp_proxy][alerta]`, sempre (com o detalhe técnico);
 # - aviso do Guia (o mesmo serviço do whatsapp_api_caiu!) para os administradores da conta da plataforma
 #   WHATSAPP_PROXY_ALERT_ACCOUNT_ID — nunca para a conta do cliente; texto próprio em pt_BR/en, só com nº de caixa e
-#   de conta, plano e IP mascarado (nada de telefone, nome ou credencial);
+#   de conta, plano e IP mascarado (nada de telefone, nome ou credencial). Só o que alguém da equipe pode resolver (SO_NO_LOG);
 # - Sentry, quando a instalação tiver SENTRY_DSN.
 # Limite de frequência: um alerta por código e assunto (sessão, IP ou plano; ou `subject:` explícito) por janela (1 h,
 # ou `window:`) nos canais visíveis; o log fica.
@@ -11,6 +11,11 @@ module WhatsappProxy::Alert
   module_function
 
   THROTTLE = 1.hour.to_i
+
+  # Ninguém da plataforma tem o que fazer (#4130): ou já se resolveu sozinho, ou quem resolve é quem está com o celular, que
+  # tem o aviso dele. Ficam no log e no Sentry.
+  SO_NO_LOG = %w[sessao_fora_24h aparelho_desvinculado sessao_instavel_trocada ip_em_quarentena troca_desfeita motor_indisponivel
+                 falha_geral_fim falha_geral_perdida credencial_mascarada proxy_manual_detectado].freeze
 
   # data: session:, ip:, pool:, count:, total:, date:, hours:, serving:, free:, stranded:, stopped:, without_proxy: — viram
   # o texto do aviso já higienizados; subject: e window: trocam o assunto e a janela do limite de frequência.
@@ -20,7 +25,7 @@ module WhatsappProxy::Alert
     return unless first_in_window?(code, subject, data.fetch(:window, THROTTLE))
 
     to_sentry(code, message, level)
-    to_platform(code, level, data)
+    to_platform(code, level, data) unless SO_NO_LOG.include?(code)
   rescue StandardError => e
     Rails.logger.warn("[whatsapp_proxy] alerta não enviado (#{e.class})")
   end

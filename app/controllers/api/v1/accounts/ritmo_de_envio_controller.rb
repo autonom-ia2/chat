@@ -34,10 +34,13 @@ class Api::V1::Accounts::RitmoDeEnvioController < Api::V1::Accounts::BaseControl
   end
 
   def gravar(valor)
-    Account.where(id: Current.account.id).update_all( # rubocop:disable Rails/SkipsModelValidations
-      ["settings = jsonb_set(COALESCE(settings, '{}'::jsonb), ARRAY[?], ?::jsonb), updated_at = ?",
-       ::Autonomia::RitmoDeEnvio::Config::CHAVE, valor.to_json, Time.current]
-    )
+    # O caderno do Guia não vê o `update_all`: avisado aqui, o desfazer devolve o ritmo de antes (#4085).
+    ::Autonomia::Guide::Diario.anotando(Current.account) do
+      Account.where(id: Current.account.id).update_all( # rubocop:disable Rails/SkipsModelValidations
+        ["settings = jsonb_set(COALESCE(settings, '{}'::jsonb), ARRAY[?], ?::jsonb), updated_at = ?",
+         ::Autonomia::RitmoDeEnvio::Config::CHAVE, valor.to_json, Time.current]
+      )
+    end
     Current.account.reload
   end
 

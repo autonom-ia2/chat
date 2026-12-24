@@ -49,7 +49,8 @@ onUnmounted(() => {
       v-bind="$attrs"
       aria-labelledby="titulo-da-janela-do-cuidado"
       data-ia-janela
-      class="fixed inset-0 m-0 h-dvh max-h-none w-screen max-w-none flex-col justify-end overflow-hidden border-0 bg-transparent p-0 text-n-slate-12 outline-none backdrop:bg-black/60 open:flex sm:items-center sm:justify-center"
+      class="fixed inset-0 m-0 h-dvh max-h-none w-screen max-w-none flex-col justify-end overflow-hidden border-0 bg-transparent p-0 pe-[var(--guia-ao-lado,0px)] text-n-slate-12 outline-none backdrop:bg-black/60 open:flex sm:items-center sm:justify-center"
+      :class="!teclado && 'pb-[var(--guia-embaixo,0px)]'"
       :style="estilo"
       @cancel.prevent="emit('fechar')"
       @close="emit('fechar')"

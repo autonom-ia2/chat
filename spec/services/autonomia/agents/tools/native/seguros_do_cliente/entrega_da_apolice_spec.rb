@@ -51,6 +51,19 @@ RSpec.describe Autonomia::Agents::Tools::Native::SegurosDoCliente::EntregaDaApol
     travel(described_class::HA_POUCO + 1.minute) { expect(motivo).to be_nil }
   end
 
+  # "me manda a apólice" e, em seguida, "manda em pdf": o segundo turno marcou o cartão antes de o primeiro mandar o arquivo.
+  it 'o pedido repetido antes de o PDF sair não manda outro, nem vira uma volta; o escrito depois de receber, sim' do
+    escrever = ->(quando) { create(:message, account: account, conversation: conversa, message_type: :incoming, created_at: quando).id }
+    repetido = described_class.cartao(apolice, de_novo: escrever.call(5.seconds.ago))
+    postar(described_class.cartao(apolice), 'turno-1')
+    expect { postar(repetido, 'turno-2') }.not_to have_enqueued_job(Autonomia::Agents::Operate::CoberturaLidaJob)
+    expect(enviados.count).to eq(1)
+
+    enviados.sole.update!(created_at: 1.minute.ago)
+    postar(described_class.cartao(apolice, de_novo: escrever.call(Time.current)), 'turno-3')
+    expect(enviados.count).to eq(2)
+  end
+
   it 'com uma pessoa na conversa, o arquivo fica numa nota para ela' do
     conversa.update!(assignee: create(:user, account: account, role: :agent))
     postar(described_class.cartao(apolice), 'turno-1')
@@ -162,6 +175,24 @@ RSpec.describe Autonomia::Agents::Tools::Native::SegurosDoCliente::EntregaDaApol
         expect(antes).to be_faltou(conversa, 'turno-1')
         expect { antes.esperar_no_turno(conversa, [cartao], agent_id: 1, msg: 1) }
           .to have_enqueued_job(Autonomia::Agents::Operate::CoberturaLidaJob).with(conversa.id, include('apolice' => apolice.id)).once
+      end
+
+      # A mensagem do pedido está aqui, e o arquivo sai na conversa do WhatsApp.
+      it 'o reenvio vale pela hora em que ele escreveu aqui: antes de o PDF sair, não manda outro; depois de receber, sim' do
+        escreveu_no_whatsapp!
+        confirmou!
+        escrever = lambda do |quando|
+          create(:message, account: account, inbox: conversa.inbox, conversation: conversa, message_type: :incoming, created_at: quando).id
+        end
+        repetido = described_class.cartao(apolice, de_novo: escrever.call(5.seconds.ago))
+        postar(described_class.cartao(apolice), 'turno-1')
+        expect { postar(repetido, 'turno-2') }.not_to have_enqueued_job(Autonomia::Agents::Operate::CoberturaLidaJob)
+        expect(no_whatsapp_dele.count).to eq(1)
+
+        no_whatsapp_dele.sole.update!(created_at: 1.minute.ago)
+        postar(described_class.cartao(apolice, de_novo: escrever.call(Time.current)), 'turno-3')
+        expect(no_whatsapp_dele.count).to eq(2)
+        expect(enviados.pluck(:private)).to eq([true, true])
       end
 
       # Com o site ou o e-mail na ficha, o número dela não basta, e o WhatsApp pede o CPF (Carteira::TelefoneDeclarado).
@@ -278,11 +309,13 @@ RSpec.describe Autonomia::Agents::Tools::Native::SegurosDoCliente::EntregaDaApol
     expect { antes.esperar_no_turno(conversa, [cartao], agent_id: 1, msg: nil) }.not_to have_enqueued_job
   end
 
-  it 'o reenvio que não saiu volta como reenvio' do
+  it 'o reenvio que não saiu volta como reenvio, com a mensagem em que ele pediu' do
     guardar_pdf_na(apolice, conteudo: '%PDF-1 trocado')
     volta = Autonomia::Agents::Operate::CoberturaLidaJob
-    expect { postar(described_class.cartao(apolice, de_novo: true), 'turno-1') }
-      .to have_enqueued_job(volta).with(conversa.id, include('assunto' => 'pdf', 'de_novo' => true))
+    [true, 7].each do |de_novo|
+      expect { postar(described_class.cartao(apolice, de_novo: de_novo), "turno-#{de_novo}") }
+        .to have_enqueued_job(volta).with(conversa.id, include('assunto' => 'pdf', 'de_novo' => de_novo))
+    end
   end
 
   it 'na volta do agente, o que o canal recusou sai de novo com o mesmo token, uma vez' do

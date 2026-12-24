@@ -4,6 +4,7 @@ import { onBeforeRouteLeave, useRoute } from 'vue-router';
 import { useAlert } from 'dashboard/composables';
 import AutomacoesAPI from 'dashboard/api/autonomia/automacoes';
 import LivreEditorPage from '../pages/LivreEditorPage.vue';
+import { useCanManage } from 'dashboard/composables/useCanManage';
 import LivreConfira from '../components/LivreConfira.vue';
 import { useCatalogo } from '../catalogo';
 
@@ -585,6 +586,19 @@ describe('LivreEditorPage', () => {
     expect(wrapper.find('[data-passo="p1"] [data-avancada]').exists()).toBe(
       false
     );
+  });
+
+  it('a leitura simples é de quem só pode ver', async () => {
+    const wrapper = montar();
+    await flushPromises();
+    const confira = wrapper.findComponent(LivreConfira);
+    expect(confira.props('soLeitura')).toBe(false);
+
+    const podeMudar = useCanManage();
+    podeMudar.value = false;
+    await flushPromises();
+    expect(confira.props('soLeitura')).toBe(true);
+    podeMudar.value = true;
   });
 
   it('a nova fica na tela até guardar, e então ganha endereço', async () => {

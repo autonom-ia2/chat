@@ -3,8 +3,8 @@
 # flag da conta (Tools::Native::SegurosDoCliente.ligada?) só faz a opção aparecer.
 #
 # - `ligada?`: o que a consulta (SegurosDoCliente.com_seguros) exige;
-# - `em_uso?`: algum agente que está atendendo tem a opção. Sem nenhum, os PDFs da conta não são lidos (Carteira::Coberturas.liberada?): a
-#   leitura é paga e ninguém usaria;
+# - `em_uso?`: algum agente que está atendendo tem a opção. Sem nenhum, a rotina não lê os PDFs da conta (Carteira::Coberturas.liberada?): a
+#   leitura é paga e ninguém usaria. O de quem tem o link de "Meus seguros" é lido (`pode_ler?`);
 # - `para`: o que a página do agente e a Confira mostram, com o passo que falta para funcionar.
 module Autonomia::Agents::OpcaoDoSeguro
   CHAVE = 'responde_sobre_o_seguro'.freeze
