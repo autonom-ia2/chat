@@ -1690,6 +1690,25 @@ describe('AutonomiaGuideContainer — voz e anexos', () => {
       );
     });
 
+    it('a mensagem com foto que não foi enviada vai de novo só com a foto dela', async () => {
+      await anexar('logo.png');
+      await mandar('usa este logo');
+      await cairARede();
+      await anexar('nova.png');
+      subidas.at(-1).pronto('foto-do-campo');
+      await flushPromises();
+      await wrapper.find('[data-nao-enviada] button').trigger('click');
+      await flushPromises();
+      subidas.at(-1).pronto('foto-1');
+      await flushPromises();
+
+      expect(AutonomiaGuideAPI.chat).toHaveBeenCalledTimes(1);
+      expect(AutonomiaGuideAPI.chat.mock.calls[0][0].arquivos).toEqual([
+        'foto-1',
+      ]);
+      expect(composer().props('arquivos')).toHaveLength(1);
+    });
+
     it('dois toques em enviar: a mensagem sai uma vez', async () => {
       await anexar('logo.png');
       await wrapper.find('textarea').setValue('usa este logo');
@@ -3460,6 +3479,20 @@ describe('AutonomiaGuideContainer — nunca no escuro', () => {
       const resposta = await responderCom({
         status: 'done',
         available: false,
+        execucao: FEITO,
+      });
+
+      expect(resposta).toMatchObject({
+        message: { content: 'AUTONOMIA_GUIDE.DONE_NO_REPLY' },
+        execucao: FEITO,
+        repetir: null,
+      });
+      expect(wrapper.find('[data-tentar-de-novo]').exists()).toBe(false);
+    });
+
+    it('o trabalho falhou depois de agir: mostra o cartão, sem Tentar de novo', async () => {
+      const resposta = await responderCom({
+        status: 'failed',
         execucao: FEITO,
       });
 

@@ -119,7 +119,7 @@ class Autonomia::Guide::Contexto
   # aplicá-la a três agentes e ajustar a caixa cabem no mesmo turno.
   def executar(acao, dados)
     acoes.conferir!(acao, dados)
-    @execucao ||= ::Autonomia::Guide::Execucao.abrir(account: @account, user: @user)
+    @execucao ||= abrir_execucao
     passo = @execucao.passos.size
     resultado = ::Autonomia::Guide::Diario.gravando(@execucao, passo) { acoes.executar(acao, dados) }
     @execucao.registrar_passo(acao: acao, frase: dados[:descricao], feito: resultado.ok, registro: resultado.registro)
@@ -265,6 +265,13 @@ class Autonomia::Guide::Contexto
   end
 
   private
+
+  # Ligada ao turno já na abertura: se o processo cair depois, a tela ainda sabe o que foi feito (#4083).
+  def abrir_execucao
+    ::Autonomia::Guide::Execucao.abrir(account: @account, user: @user).tap do |execucao|
+      ::Autonomia::Guide::Turno.find_by(id: @turno_id)&.update!(execution_id: execucao.id) if @turno_id
+    end
+  end
 
   # O nome do recurso é do catálogo ("conversations"), nunca dado da conta. JSON quebrado fica sem ele.
   def recurso_lido(call)
