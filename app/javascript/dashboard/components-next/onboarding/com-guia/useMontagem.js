@@ -35,6 +35,7 @@ export const useMontagem = ({ aoDesistir }) => {
   // Cada empresa nova começa uma rodada: o que chegar da anterior não vale mais.
   let rodada = 0;
   let vezDoEnsaio = 0;
+  let ensaiando = false;
   let relogio = null;
   // Saiu da tela: ninguém mais espera o que ela pediu.
   const saida = new AbortController();
@@ -79,10 +80,12 @@ export const useMontagem = ({ aoDesistir }) => {
     const minha = rodada;
     const esta = vezDoEnsaio;
     const aindaVale = () => minha === rodada && esta === vezDoEnsaio;
+    ensaiando = true;
     const fazer = async () => {
       let novas = await buscarFalas();
       if (!novas.length && aindaVale()) novas = await buscarFalas();
       if (!aindaVale()) return;
+      ensaiando = false;
       falas.value = novas;
       if (novas.length || cena.value !== 'agente') return;
       // Sem conversa para ler, a cena dela acabou. A resposta do Guia fica.
@@ -266,6 +269,12 @@ export const useMontagem = ({ aoDesistir }) => {
     }
   };
 
+  // Toca de novo numa cena já montada. Sem ensaio para mostrar, faz um agora.
+  const rever = qual => {
+    ir(qual, { rever: true });
+    if (qual === 'agente' && !falas.value.length && !ensaiando) ensaiar();
+  };
+
   onBeforeUnmount(() => {
     rodada += 1;
     saida.abort();
@@ -289,6 +298,6 @@ export const useMontagem = ({ aoDesistir }) => {
     falar,
     naoEhMinha,
     escolher,
-    rever: qual => ir(qual, { rever: true }),
+    rever,
   };
 };

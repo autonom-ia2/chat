@@ -264,6 +264,27 @@ describe('useMontagem', () => {
     }
   );
 
+  it('rever o agente sem ensaio faz um na hora, e não repete o que já anda', async () => {
+    respostas.ensaiar = { falas: [] };
+    await abrir();
+    await cenasAte(4);
+    expect(montagem.cena.value).toBe('montado');
+
+    let chegou;
+    respostas.ensaiar = new Promise(resolve => {
+      chegou = resolve;
+    });
+    PrimeirosPassosAPI.pedir.mockClear();
+    montagem.rever('agente');
+    montagem.rever('agente');
+    expect(PrimeirosPassosAPI.pedir).toHaveBeenCalledOnce();
+
+    chegou({ falas: FALAS });
+    await flushPromises();
+    expect(montagem.cena.value).toBe('agente');
+    expect(montagem.falas.value).toEqual(FALAS);
+  });
+
   it('quando ela diz que a empresa é outra, volta a perguntar', async () => {
     await abrir();
     respostas.corrigir = { montado: MONTADO, outra_empresa: true };
