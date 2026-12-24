@@ -244,11 +244,14 @@ const addAssistantMessage = ({
 //
 // Se a resposta que devia ficar antes dela chegou primeiro, a mensagem desce
 // para depois da resposta.
-const marcarJunto = (id, pedidoId) => {
+//
+// `trabalho`: o pedido em que ela entrou, e que responde por ela (#4086).
+const marcarJunto = (id, pedidoId, trabalho = null) => {
   const indice = state.messages.findIndex(m => m.id === id);
   if (indice < 0) return;
   const registro = state.messages[indice];
   registro.pedidoJunto = pedidoId;
+  registro.trabalho = trabalho;
   const resposta = state.messages.findIndex(m =>
     m.antesDosPedidos?.includes(pedidoId)
   );
@@ -532,6 +535,7 @@ const mensagemDaPessoa = turno => {
     pedidoDaPergunta: turno.pedido_id,
     // A mensagem do meio do trabalho: a resposta que veio antes dela a acha por aqui.
     pedidoJunto: turno.junto_de ? turno.pedido_id : null,
+    trabalho: turno.junto_de || null,
     anexos: (turno.anexos || []).map((anexo, indice) => ({
       id: `${turno.pedido_id}-${indice}`,
       nome: anexo.nome,

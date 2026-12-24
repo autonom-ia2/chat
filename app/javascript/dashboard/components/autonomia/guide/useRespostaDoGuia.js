@@ -470,7 +470,7 @@ export function useRespostaDoGuia({
       );
       const repetida = respondida ? registroId : null;
       if (pedido.junto_de) {
-        store.marcarJunto(registroId, pedido.id);
+        store.marcarJunto(registroId, pedido.id, pedido.junto_de);
         // Entrou noutro pedido: o que estava em curso quando ela escreveu acabou. Se
         // a resposta dele já está na tela, ela fica antes dessa resposta.
         if (pedido.junto_de !== item.trabalhava && !respondida) {

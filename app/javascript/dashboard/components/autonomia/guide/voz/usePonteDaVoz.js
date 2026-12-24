@@ -37,12 +37,14 @@ export const usePonteDaVoz = ({
   // ela falou. Só o servidor sabe se a fala entrou nele ou virou a pergunta seguinte, e conta depois (`pedidoJunto`).
   let esperando = [];
   const posicaoDe = id => messages.findIndex(item => item.id === id);
-  // Ela falou com este trabalho em curso, e o servidor ainda não disse se a fala entrou nele. O pedido que foi de novo
-  // pode ser o próprio trabalho: a primeira ida tinha chegado.
-  const semLugar = ({ mensagem, juntoDe }, { pedidoId, retomar }) => {
-    if (!juntoDe || juntoDe !== (pedidoId || retomar?.id)) return false;
-    const { pedidoJunto, idDoEnvio } = messages[posicaoDe(mensagem)];
-    return !pedidoJunto && juntoDe !== idDoEnvio;
+  // O pedido que uma resposta atende, mesmo que ela tenha se perdido no caminho.
+  const atendido = ({ pedidoId, retomar }) => pedidoId || retomar?.id;
+  // Ela falou com este trabalho em curso, e a fala não entrou nele, ou o servidor ainda não disse. O pedido que foi de
+  // novo pode ser o próprio trabalho: a primeira ida tinha chegado.
+  const semLugar = ({ mensagem, juntoDe }, resposta) => {
+    if (!juntoDe || juntoDe !== atendido(resposta)) return false;
+    const { trabalho, idDoEnvio } = messages[posicaoDe(mensagem)];
+    return ![trabalho, idDoEnvio].includes(juntoDe);
   };
 
   const esperar = pedido =>
@@ -99,6 +101,22 @@ export const usePonteDaVoz = ({
     else recusar(pedido, resposta.message.content, true, resposta.id);
   };
 
+  // Os pedidos cuja resposta a voz já recebeu: ela conta uma vez só.
+  const contados = new Set();
+  const concluir = (pedido, resposta) => {
+    if (resposta.idDoEnvio || resposta.retomar) {
+      conferirFalha(pedido, resposta);
+      return;
+    }
+    contados.add(resposta.pedidoId);
+    if (resposta.repetir) {
+      recusar(pedido, resposta.message.content, false);
+      return;
+    }
+    pedido.resolver(resposta.message.content);
+    if (pedido.conversando()) aoResponder(resposta);
+  };
+
   const responder = resposta => {
     const falhou = Boolean(resposta.repetir || resposta.retomar);
     // O "pare" que não chegou: só ele falhou, o pedido de antes continua.
@@ -115,32 +133,31 @@ export const usePonteDaVoz = ({
     // Uma resposta para vários pedidos: quem conta é o último, que é o assunto de agora.
     const ultimo = respondidos.pop();
     respondidos.forEach(pedido => pedido.resolver(null));
-    if (resposta.idDoEnvio || resposta.retomar) {
-      conferirFalha(ultimo, resposta);
-      return;
-    }
-    if (falhou) {
-      recusar(ultimo, resposta.message.content, false);
-      return;
-    }
-    ultimo.resolver(resposta.message.content);
-    if (ultimo.conversando()) aoResponder(resposta);
+    concluir(ultimo, resposta);
   };
 
-  // A fala entrou num pedido cuja resposta já tinha chegado, e já foi contada. A que foi de novo (`refeito`) pode ter
-  // chegado da primeira vez: o painel a põe acima da resposta dela, que já está na tela, e outra não vem.
-  const jaRespondida = ({ mensagem, juntoDe, refeito }) => {
+  // A resposta chegou à tela antes de o servidor dizer onde a fala entrou: ela já está abaixo, e outra não vem.
+  const jaNaTela = ({ mensagem }) => {
     const lugar = posicaoDe(mensagem);
-    const { pedidoJunto, idDoEnvio } = messages[lugar];
+    if (lugar < 0) return undefined;
+    const { trabalho, idDoEnvio, pedidoDaPergunta } = messages[lugar];
+    const dela = [trabalho, idDoEnvio, pedidoDaPergunta].filter(Boolean);
     return messages
       .slice(lugar)
-      .filter(item => item.message_type === 'assistant' && !item.aviso)
-      .some(({ pedidoId }) =>
-        refeito
-          ? pedidoJunto || pedidoId === idDoEnvio
-          : pedidoJunto && pedidoId === juntoDe
+      .find(
+        item =>
+          item.message_type === 'assistant' &&
+          !item.aviso &&
+          dela.includes(atendido(item))
       );
   };
+  const concluirAsDaTela = () =>
+    esperando.filter(jaNaTela).forEach(pedido => {
+      const resposta = jaNaTela(pedido);
+      esperando = esperando.filter(outro => outro !== pedido);
+      if (contados.has(atendido(resposta))) pedido.resolver(null);
+      else concluir(pedido, resposta);
+    });
 
   const naoSaiu = ({ mensagem }) => messages[posicaoDe(mensagem)].naoEnviada;
   // Já mandaram de novo o que a voz tinha guardado.
@@ -153,7 +170,6 @@ export const usePonteDaVoz = ({
       mensagem: pedido.mensagem,
       juntoDe: pedido.falha ? undefined : store.pendente()?.id,
       conversando: () => false,
-      refeito: true,
     };
     pedido.resposta = esperar(pedido.espera);
     pedido.resposta.catch(() => {});
@@ -194,8 +210,7 @@ export const usePonteDaVoz = ({
       novas
         .filter(item => item.message_type === 'assistant' && !item.aviso)
         .forEach(responder);
-      esperando.filter(jaRespondida).forEach(pedido => pedido.resolver(null));
-      esperando = esperando.filter(pedido => !jaRespondida(pedido));
+      concluirAsDaTela();
     }
   );
 
@@ -258,6 +273,19 @@ export const usePonteDaVoz = ({
       Object.assign(antes.espera, { andar, conversando });
       return antes.resposta;
     }
+    // A conversa reaberta já veio com ele: chegou da primeira vez, e a resposta está na tela ou ainda vem.
+    const jaVeio =
+      antes && messages.find(item => item.pedidoDaPergunta === antes.idDoEnvio);
+    if (jaVeio && (jaNaTela({ mensagem: jaVeio.id }) || store.temPendente())) {
+      const resposta = esperar({
+        mensagem: jaVeio.id,
+        texto,
+        andar,
+        conversando,
+      });
+      concluirAsDaTela();
+      return resposta;
+    }
     const juntoDe = store.pendente()?.id;
     if (!mandar(texto, antes, lugar)) throw new Error('');
     const daPessoa = messages.filter(item => item.message_type === 'user');
@@ -267,7 +295,6 @@ export const usePonteDaVoz = ({
       texto,
       andar,
       conversando,
-      refeito: Boolean(antes),
     });
   };
 

@@ -360,6 +360,20 @@ describe('usePonteDaVoz', () => {
     expect(enviar).toHaveBeenCalledTimes(2);
   });
 
+  it('pediu escrevendo e corrigiu falando: a voz conta a resposta que chegou antes da confirmação', async () => {
+    store.addUserMessage('Cria um funil');
+    store.registrarPedidoPendente(store.abrirPendente(1, 'painel'), 10);
+    const correcao = estadoDe(pedir('Com quatro etapas'));
+    await flushPromises();
+    guiaDiz('Criei com quatro etapas.', { pedidoId: 10 });
+    await flushPromises();
+    expect(correcao.fim).toBe('esperando');
+    store.marcarJunto(store.messages[1].id, 11, 10);
+    await flushPromises();
+    expect(correcao.texto).toBe('Criei com quatro etapas.');
+    expect(aoResponder).toHaveBeenCalledTimes(1);
+  });
+
   describe('reabriu a mesma conversa pelo histórico', () => {
     const reabrir = id => store.hidratar({ id, turnos: [] }, {});
     beforeEach(async () => {
@@ -388,6 +402,30 @@ describe('usePonteDaVoz', () => {
       podeEnviar.value = true;
       await flushPromises();
       expect(enviar).toHaveBeenCalledWith('Cria um funil', {});
+    });
+
+    it('o que já tinha chegado não vai outra vez, e a voz conta a resposta', async () => {
+      mockVoz.semRede = true;
+      estadoDe(pedir('Com quatro etapas'));
+      await flushPromises();
+      const { idDoEnvio } = store.messages[1];
+      store.marcarNaoEnviada(store.messages[1].id);
+      await flushPromises();
+      mockVoz.semRede = false;
+      const turno = { pedido_id: 'um', pergunta: 'Um' };
+      const correcao = {
+        pedido_id: idDoEnvio,
+        junto_de: 'um',
+        pergunta: 'Com quatro etapas',
+      };
+      Object.assign(turno, { status: 'done', resposta: 'Fiz os dois.' });
+      store.hidratar({ id: 9, turnos: [turno, correcao] }, {});
+      await flushPromises();
+      const denovo = estadoDe(pedir('Com quatro etapas'));
+      await flushPromises();
+      expect(denovo.texto).toBe('Fiz os dois.');
+      expect(enviar).toHaveBeenCalledTimes(1);
+      expect(reenviar).not.toHaveBeenCalled();
     });
 
     it('o que não tinha chegado vai com o mesmo número', async () => {
@@ -578,7 +616,7 @@ describe('usePonteDaVoz', () => {
       expect(andarDoPrimeiro).toHaveBeenCalledTimes(1);
       expect(andarDaCorrecao).not.toHaveBeenCalled();
 
-      store.marcarJunto(mensagem, 11);
+      store.marcarJunto(mensagem, 11, 10);
       andamento.value = { etapa: 'escrever', texto: 'Com quatro etapas.' };
       await flushPromises();
       expect(andarDaCorrecao).toHaveBeenCalledTimes(1);
@@ -590,7 +628,7 @@ describe('usePonteDaVoz', () => {
       expect(primeiro.texto).toBe('Criei o funil.');
       expect(correcao.fim).toBe('esperando');
 
-      store.marcarJunto(mensagem, 11);
+      store.marcarJunto(mensagem, 11, 10);
       await flushPromises();
       expect(correcao.fim).toBe('esperando');
       guiaDiz('Pus quatro etapas.', { pedidoId: 11 });
@@ -631,7 +669,7 @@ describe('usePonteDaVoz', () => {
     });
 
     it('entrou no trabalho, e a resposta dele se perdeu e voltou: a voz conta', async () => {
-      store.marcarJunto(mensagem, 11);
+      store.marcarJunto(mensagem, 11, 10);
       await flushPromises();
       mockVoz.quedas += 1;
       store.fecharPendente(store.pendente().chave);
@@ -670,7 +708,7 @@ describe('usePonteDaVoz', () => {
       // O servidor diz que ela já tinha entrado, e o painel a põe acima da resposta.
       store.marcarEsperando(mensagem, false);
       store.subirParaAntesDaResposta(mensagem, 10);
-      store.marcarJunto(mensagem, 11);
+      store.marcarJunto(mensagem, 11, 10);
       await flushPromises();
       expect(denovo).toEqual({ fim: 'ok', texto: null });
     });
@@ -726,7 +764,7 @@ describe('usePonteDaVoz', () => {
       });
     });
 
-    it('foi de novo, e a resposta dela já estava na tela: a fila segue', async () => {
+    it('foi de novo, e a resposta dela já estava na tela: a voz conta, e a fila segue', async () => {
       mockVoz.quedas += 1;
       store.marcarNaoEnviada(mensagem);
       await flushPromises();
@@ -738,13 +776,24 @@ describe('usePonteDaVoz', () => {
       await flushPromises();
       store.subirParaAntesDaResposta(mensagem, idDoEnvio);
       await flushPromises();
-      expect(denovo).toEqual({ fim: 'ok', texto: null });
+      expect(denovo.texto).toBe('Pus quatro etapas.');
+    });
+
+    it('entrou num terceiro trabalho: a resposta do primeiro não é a dela', async () => {
+      store.marcarJunto(mensagem, 11, 20);
+      guiaDiz('Criei o funil.', { pedidoId: 10 });
+      await flushPromises();
+      expect(primeiro.texto).toBe('Criei o funil.');
+      expect(correcao.fim).toBe('esperando');
+      guiaDiz('Pus quatro etapas.', { pedidoId: 20 });
+      await flushPromises();
+      expect(correcao.texto).toBe('Pus quatro etapas.');
     });
 
     it('entrou no mesmo trabalho: não conta de novo', async () => {
       guiaDiz('Criei com quatro etapas.', { pedidoId: 10 });
       await flushPromises();
-      store.marcarJunto(mensagem, 11);
+      store.marcarJunto(mensagem, 11, 10);
       await flushPromises();
       expect(correcao).toEqual({ fim: 'ok', texto: null });
     });
