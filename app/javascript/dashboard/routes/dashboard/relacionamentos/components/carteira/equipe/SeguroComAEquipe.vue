@@ -36,6 +36,8 @@ const emit = defineEmits(['cuidaDoPrazo']);
 const NAO_DEU = 'RELACIONAMENTOS_CARTEIRA.GAVETA.AVISOS.NAO_DEU';
 // O seguro já está na carteira, e só o PDF dele falta.
 const SO_O_PDF = ['SEM_PDF', 'PDF_DE_OUTRO'];
+// Quem responde o cliente é a pessoa.
+const DA_PESSOA = ['falhou', 'falta'];
 
 const { t } = useI18n();
 const router = useRouter();
@@ -76,7 +78,10 @@ const faltaChamar = computed(() =>
   Boolean(dados.value?.foraDoPrazo && !dados.value.chamado)
 );
 watch(
-  () => Boolean(dados.value?.foraDoPrazo && dados.value.estado !== 'falhou'),
+  () =>
+    Boolean(
+      dados.value?.foraDoPrazo && !DA_PESSOA.includes(dados.value.estado)
+    ),
   cuida => emit('cuidaDoPrazo', cuida),
   { immediate: true }
 );
@@ -311,6 +316,7 @@ watch(
       :motivo="dados.motivo"
       :estado="dados.estado"
       :nome="nome || t('SEGURO_COM_A_EQUIPE.SEM_NOME')"
+      :pergunta="dados.pergunta || ''"
       :seguro="seguro"
       :segurado="dados.segurado || ''"
       :visto="visto"

@@ -141,6 +141,28 @@ RSpec.describe Autonomia::Agents::Operate::Responder do
       a_ia_responde(marcou: 'aviso_1', reply: '')
       expect(turno_do_evento).to have_attributes(status: :silenced, error: 'vazio', message: nil)
     end
+
+    # #4148: a segunda ida só pede o campo da volta.
+    it 'na volta do seguro, a marcação da primeira ida vale para a segunda, e o link sai uma vez', :aggregate_failures do
+      idas = []
+      client = instance_double(Crm::Ai::ResponsesClient)
+      campos = { confidence: 0.9, should_handoff: false, handoff_reason: nil, used_snippet_ids: [], answered_from_knowledge: false }
+      { create_with_tool_executor: { aviso_da_equipe: 'aviso_1', reply: 'Não posso.', desfecho_da_volta: 'nao_respondeu' },
+        create: { reply: 'Cobre, sim.', desfecho_da_volta: 'respondeu' } }.each do |ida, resposta|
+        allow(client).to receive(ida) { |**pedido| idas.push(pedido) && { text: campos.merge(resposta).to_json } }
+      end
+      allow(Crm::Ai::ResponsesClient).to receive(:new).and_return(client)
+      pergunta = create(:message, account: account, inbox: conversation.inbox, conversation: conversation, message_type: :incoming,
+                                  content: 'E o vidro?')
+      apolice = create(:carteira_apolice, account: account)
+      lida = Autonomia::Agents::Tools::EventoDaCobertura.new(apolice_id: apolice.id, apolice: apolice, pedida_em: 1.minute.ago.to_i, lida: true,
+                                                             mensagem_id: pergunta.id)
+      saiu = Autonomia::Agents::Operate::ResponderAoEventoDaCobertura.new(conversation: conversation, agent_inbox: agent_inbox, evento: lida).perform
+
+      expect(saiu.message.content).to eq("Cobre, sim.\n#{da_conversa(clientes.first)}")
+      expect(idas.map { |ida| ida[:schema][:schema][:required] & %w[aviso_da_equipe desfecho_da_volta] })
+        .to eq([%w[aviso_da_equipe desfecho_da_volta], ['desfecho_da_volta']])
+    end
   end
 
   it 'o silêncio continua silêncio' do

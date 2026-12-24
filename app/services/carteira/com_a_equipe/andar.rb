@@ -16,6 +16,8 @@ class Carteira::ComAEquipe::Andar
     'apolice_repetida' => EQUIPE::QUEM, 'leitura_expirou' => EQUIPE::SEM_SEGURO,
     'arquivo_obrigatorio' => EQUIPE::SEM_PDF, 'arquivo_grande' => EQUIPE::SEM_PDF, 'tipo' => EQUIPE::SEM_PDF
   }.freeze
+  # O que valia só para a pergunta já resolvida.
+  SEM_O_DE_ANTES = { aplicado: nil, leitura: nil, dono_confirmado: nil, retomada: nil }.freeze
   # Quantos seguros têm o PDF lido de uma vez, na pergunta que não disse de qual.
   SEGUROS_LIDOS = 3
 
@@ -37,7 +39,7 @@ class Carteira::ComAEquipe::Andar
   def nao_saiu(mensagem)
     @conversa&.with_lock do
       @registro = EQUIPE.ultimo(@conversa)
-      next unless [EQUIPE::APLICANDO, EQUIPE::RESPONDIDO].include?(passo)
+      next unless [EQUIPE::APLICANDO, EQUIPE::RESPONDIDO, EQUIPE::FALTA].include?(passo)
 
       evento = EQUIPE::Evento.new(@registro)
       falhou(fala: mensagem.id) if evento.resposta?(mensagem) && evento.motivo_para_calar(@conversa).nil?
@@ -143,6 +145,8 @@ class Carteira::ComAEquipe::Andar
 
   def responder
     evento = EQUIPE::Evento.new(@registro)
+    # O processo morreu depois da fala: quem ouviu que a equipe completa não fica sem ela.
+    return com_a_equipe(nil, chamar: true) if evento.em_parte?(@conversa)
     return fim if evento.motivo_para_calar(@conversa)
     return falhou if @registro.created_at < EQUIPE::TETO.ago
     return perguntar(EQUIPE::SEM_PDF, aplicado: nil) if pdf_desfeito?
@@ -157,14 +161,39 @@ class Carteira::ComAEquipe::Andar
     return perguntar(motivo, aplicado: nil, leitura: nil) if motivo
     return esperar_o_cliente if EQUIPE.fora_do_prazo?(@conversa)
 
-    falou?(evento) || evento.motivo_para_calar(@conversa) ? fim : falhou
+    turno = turno_do_agente(evento)
+    return com_a_equipe(turno.falta) if turno&.falou_em_parte?
+    return fim if evento.motivo_para_calar(@conversa)
+
+    falhou(falta: o_que_falta(turno&.falta))
   end
 
-  def falou?(evento)
+  def turno_do_agente(evento)
     vinculo = EQUIPE::Devolver.new(@conversa, @registro).call(desde: evento.pedida_em)
-    return false if vinculo.nil?
+    EQUIPE::Responder.new(conversation: @conversa, agent_inbox: vinculo, evento: evento) if vinculo
+  end
 
-    EQUIPE::Responder.new(conversation: @conversa, agent_inbox: vinculo, evento: evento).perform.status == :replied
+  # O agente não respondeu tudo. O que ainda falta no seguro vira a pergunta seguinte, com o botão que a resolve; sem isso, falta só a pessoa
+  # responder. -> nil
+  def com_a_equipe(anotado, chamar: false)
+    entregar_a_equipe(chamar: chamar)
+    falta = o_que_falta(anotado)
+    falta ? perguntar_o_que_falta(falta) : seguir(EQUIPE::FALTA, volta: nil)
+    nil
+  end
+
+  # `origem` nova: a resposta dela é outra. -> nil
+  def perguntar_o_que_falta(falta)
+    perguntar(falta['motivo'], origem: @registro.id, **SEM_O_DE_ANTES, **falta.except('motivo').symbolize_keys)
+  end
+
+  # O mesmo motivo que a equipe acabou de resolver, ou o que já não é verdade, não vira pergunta outra vez.
+  def o_que_falta(anotado)
+    return if anotado.nil? || anotado.values_at('motivo', 'apolice') == dados.values_at('motivo', 'apolice')
+
+    falta = anotado.merge('assuntos' => (assuntos | Array(anotado['assuntos'])).presence)
+    novo = @registro.dup.tap { |registro| registro.assign_attributes(metadata: falta.compact, created_at: Time.current) }
+    falta if EQUIPE::Estado.new(@conversa, novo).vale?
   end
 
   def esperar? = lendo_o_pdf? || ocupada?
@@ -216,14 +245,20 @@ class Carteira::ComAEquipe::Andar
   end
 
   # A conversa que o agente recebeu de volta e não respondeu é de quem estava com ela, mesmo que ele tenha anotado outro motivo.
-  # fala: a resposta que o canal não entregou. -> nil, ou quanto esperar.
-  def falhou(**novos)
+  # fala: a resposta que o canal não entregou. falta: o que ele descobriu que ainda falta. -> nil, ou quanto esperar.
+  def falhou(falta: nil, **novos)
     return if @conversa.nil?
 
-    @conversa.with_lock { EQUIPE::Devolver.new(@conversa, @registro).voltar_para_a_equipe }
-    return esperar_o_cliente(**novos) if dados['aplicado'] && EQUIPE.fora_do_prazo?(@conversa)
+    espera_o_cliente = dados['aplicado'] && EQUIPE.fora_do_prazo?(@conversa)
+    entregar_a_equipe(chamar: !espera_o_cliente)
+    return perguntar_o_que_falta(falta) if falta
+    return esperar_o_cliente(**novos) if espera_o_cliente
 
     seguir(EQUIPE::FALHOU, volta: nil, **novos)
     nil
+  end
+
+  def entregar_a_equipe(chamar:)
+    @conversa.with_lock { EQUIPE::Devolver.new(@conversa, @registro).voltar_para_a_equipe(chamar: chamar) }
   end
 end

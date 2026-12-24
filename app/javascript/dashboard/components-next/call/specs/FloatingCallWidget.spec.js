@@ -335,9 +335,7 @@ describe('FloatingCallWidget com uma gaveta aberta (#4168)', () => {
 
     mocks.gavetaAberta.value = true;
     await nextTick();
-    expect(cartao.classes()).toContain(
-      'bottom-[calc(6rem+var(--guia-embaixo,0px))]'
-    );
+    expect(cartao.classes()).toContain('[--pe:6rem]');
     mocks.gavetaAberta.value = false;
   });
 });
