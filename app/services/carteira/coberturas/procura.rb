@@ -169,22 +169,24 @@ class Carteira::Coberturas::Procura < Carteira::Coberturas::Pergunta
   end
 
   # O PDF que a leitura garantiu é todo dele, e o que a corretora conferiu também, se não traz a apólice de mais ninguém. No arquivo com a
-  # de outro segurado, a página é de quem tem o CPF nela ou na última antes dela que tem algum, e só serve a que é dele e de mais ninguém: na
-  # página em que uma apólice acaba e a outra começa, não se sabe de quem é cada linha. Sem outro segurado, o CPF do condutor só fala da
-  # página em que está.
+  # de outro segurado, a página é de quem tem o CPF nela, na última antes dela que tem algum ou, no começo do arquivo, na primeira depois.
+  # Só serve a que é dele e de mais ninguém: onde uma apólice acaba e a outra começa, não se sabe de quem é cada linha. Sem outro segurado,
+  # o CPF do condutor só fala da página em que está.
   def de_outra_pessoa?(pagina)
     return false if todo_dele?
 
-    de_quem = ate(pagina).reverse_each.lazy.map { |uma| documentos_na(uma) }.find(&:any?)
-    return false if de_quem.nil?
-
     dele = documento_do_pdf || o_unico_cpf
-    @outros_segurados ? de_quem.uniq != [dele] : de_quem.exclude?(dele)
+    return de_quem(pagina) != [dele] if @outros_segurados
+
+    documentos_na(pagina).any? && documentos_na(pagina).exclude?(dele)
+  end
+
+  def de_quem(pagina)
+    antes, depois = @paginas.partition { |uma| uma.numero <= pagina.numero }
+    (antes.reverse + depois).lazy.map { |uma| documentos_na(uma).uniq }.find(&:any?)
   end
 
   def todo_dele? = lidas['so_dele'] || (lidas.key?('conferido') && !@outros_segurados)
-
-  def ate(pagina) = @outros_segurados ? @paginas.take_while { |uma| uma.numero <= pagina.numero } : [pagina]
 
   # O CNPJ da seguradora e o da corretora estão em toda página: dos CNPJ, só conta o do segurado.
   def documentos_na(pagina)

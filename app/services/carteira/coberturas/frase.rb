@@ -7,6 +7,8 @@ class Carteira::Coberturas::Frase
   LONGE = 750
   # Em mais frases que isto, o trecho é vago demais para responder.
   FRASES = 3
+  # O que cabe na resposta ao agente (Carteira::SegurosParaOAgente::COBERTURAS_MAXIMO), com folga.
+  JUNTAS = 2_600
   PONTOS = %w[. ! ?].freeze
   DEPOIS_DO_PONTO = '"”’)»'.freeze
   DIGITOS = '0-9'.freeze
@@ -24,12 +26,10 @@ class Carteira::Coberturas::Frase
   # responde depende da pergunta. nil quando são muitas.
   def inteira(trecho, lugares, tamanho)
     frases = lugares.map { |lugar| com_o_resto(trecho, *em_volta(lugar, lugar + tamanho)) }.uniq { |frase| letras(frase) }
-    frases.join(' ') if frases.size <= FRASES && frases.sum(&:length) <= tamanho_maximo(trecho)
+    frases.join(' ') if frases.one? || (frases.size <= FRASES && frases.sum(&:length) <= JUNTAS)
   end
 
   private
-
-  def tamanho_maximo(trecho) = trecho.length + (2 * LONGE)
 
   def com_o_resto(trecho, antes, dentro, depois, no_corte)
     [*antes, *(no_corte ? com_o_ponto(trecho.strip, dentro.last) : dentro), *depois].join(' ')

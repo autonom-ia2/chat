@@ -119,6 +119,14 @@ RSpec.describe Carteira::Coberturas::Procura, :aggregate_failures do
       expect(trechos).to eq([clausula])
     end
 
+    it 'três cláusulas grandes com o mesmo trecho vão juntas' do
+      clausulas = %w[colisão enchente incêndio].map { |caso| "Cobre danos ao motor por #{caso} #{'e outras causas ' * 32}descritas." }
+      com_o_texto(clausulas.join(' '))
+      responde([['Cobre danos ao motor', 1]])
+
+      expect(trechos).to eq([clausulas.join(' ')])
+    end
+
     it 'o que aparece em frases demais não responde' do
       com_o_texto((1..5).map { |numero| "Cobre vidro no caso #{numero} descrito." }.join(' '))
       responde([['Cobre vidro', 1]])
@@ -223,6 +231,14 @@ RSpec.describe Carteira::Coberturas::Procura, :aggregate_failures do
       [['vidros R$ 420,00', 2], ['Farol: franquia R$ 111,00', 3]].each do |trecho|
         responde([trecho], outros_segurados: true)
         expect(procurar).to be_nil
+      end
+    end
+
+    it 'a primeira página, sem CPF, é de quem aparece na seguinte' do
+      { 'Segurado CPF 529.982.247-25' => nil, 'Segurada CPF 123.456.789-09' => ['Vidros: franquia R$ 420,00'] }.each do |segunda, esperado|
+        com_o_texto('Vidros: franquia R$ 420,00', segunda, *duas_pessoas, guardado: lidas.except('so_dele'))
+        responde([['Vidros: franquia R$ 420,00', 1]], outros_segurados: true)
+        expect(trechos).to eq(esperado)
       end
     end
 
