@@ -370,10 +370,12 @@ const agir = async (comentario, chamada, sucesso, pronto = () => {}) => {
   } catch (error) {
     const codigo = error?.response?.data?.error;
     if (codigo === 'needs_permission') {
+      // A recusa é do post da ação: quem já abriu outro não a recebe, nem tem a leitura dele trocada.
+      const noMesmoPost = () =>
+        alvo.perfil === perfilId.value && alvo.postId === postId.value;
       // O motivo (#4093) vem da leitura: com o login vencido, o aviso pede para entrar.
-      await lerPost().catch(() => {});
-      // A recusa é do post da ação: quem já abriu outro não a recebe.
-      if (alvo.perfil === perfilId.value && alvo.postId === postId.value)
+      if (noMesmoPost()) await lerPost().catch(() => {});
+      if (noMesmoPost())
         comentarios.value = {
           ...comentarios.value,
           status: 'needs_permission',

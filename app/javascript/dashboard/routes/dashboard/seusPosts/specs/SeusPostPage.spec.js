@@ -490,6 +490,7 @@ describe('Seus posts: o post (#2305)', () => {
       response: { status: 422, data: { error: 'needs_permission' } },
     });
     await flushPromises();
+    expect(SeusPostsAPI.getPost).toHaveBeenCalledTimes(2);
     route.params = { ...route.params, postId: '17900000000000001' };
 
     expect(
