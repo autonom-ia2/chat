@@ -119,7 +119,12 @@ pt_BR:
         linha_abaixo: '%{nome}: %{valor} agora (o mínimo é %{limite}).'
         linha_media: '%{nome}: %{valor} agora, mais de %{vezes} vezes a média da semana (%{media}).'
         resumo: 'Ontem eu guardei %{n} avisos para não te encher de mensagem:'
-        pausada: 'Pausei a vigia "%{nome}": quem criou não é mais administrador. Se ainda quiser, ligue de novo ou me peça.'
+        vigias_suas:
+          one: "A vigia %{nomes} agora é sua.\n\nQuem criou não é mais administrador. Ela continua avisando como antes. Se não quiser mais, é só me pedir para desligar."
+          other: "As vigias %{nomes} agora são suas.\n\nQuem criou não é mais administrador. Elas continuam avisando como antes. Se não quiser alguma, é só me pedir para desligar."
+        vigias_desligadas:
+          one: 'Desliguei a vigia %{nomes}: não consegui abrir com o seu acesso o que ela acompanhava, e quem criou não é mais administrador.'
+          other: 'Desliguei as vigias %{nomes}: não consegui abrir com o seu acesso o que elas acompanhavam, e quem criou não é mais administrador.'
         whatsapp_api_caiu: 'O WhatsApp API da caixa "%{caixa}" desconectou. Até reconectar na aba WhatsApp API da caixa, respostas depois de 24 horas precisam de modelo aprovado. Quer que eu mostre como reconectar?'
         whatsapp_api_perto_do_limite: 'O WhatsApp avisou que está perto de limitar conversas novas na caixa "%{caixa}" (o ciclo acaba em %{fim}). Já diminuí a velocidade de envio pelo WhatsApp API. Evite puxar conversa com contatos novos por lá por enquanto. Quer ver os números?'
         whatsapp_api_bloqueado: 'O WhatsApp bloqueou conversas novas pelo WhatsApp API na caixa "%{caixa}" até %{fim}. Respostas para quem já conversa com você continuam; para contatos novos, use um modelo aprovado. Quer que eu explique?'
