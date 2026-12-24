@@ -7,10 +7,12 @@ import wootConstants from 'dashboard/constants/globals';
 import { useGuideHighlight } from 'dashboard/store/modules/guideHighlight';
 import { INBOX_TYPES, tipoDoIconeDaCaixa } from 'dashboard/helper/inbox';
 
-// `semAbas`: a lista está filtrada (pasta, busca, link) e não mostra as abas.
+// `semAbas`: a lista está filtrada (pasta, busca, link) e não mostra as abas. `contagemAtual`: os números das abas são do
+// filtro que está na tela, não do anterior.
 export const usePrimeiraConversaDoGuia = ({
   listaVazia,
   abas,
+  contagemAtual,
   semAbas,
   abaAtiva,
   status,
@@ -24,7 +26,10 @@ export const usePrimeiraConversaDoGuia = ({
   let vistas = null;
 
   const procurando = computed(
-    () => state.anchor === 'conversations-list' && listaVazia.value
+    () =>
+      state.anchor === 'conversations-list' &&
+      contagemAtual.value &&
+      listaVazia.value
   );
   const nasAbertas = computed(
     () => status.value === wootConstants.STATUS_TYPE.OPEN

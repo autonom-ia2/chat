@@ -1343,6 +1343,7 @@ const buscaAtiva = computed(() => usaCabecalhoNovo.value && busca.ativa.value);
 const { nenhumaConversa, comoChega } = usePrimeiraConversaDoGuia({
   listaVazia,
   abas: assigneeTabItems,
+  contagemAtual: computed(() => conversationStats.value.atual),
   semAbas: computed(
     () =>
       hasAppliedFiltersOrActiveFolders.value ||

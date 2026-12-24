@@ -19,6 +19,7 @@ describe('usePrimeiraConversaDoGuia', () => {
     lista = {
       listaVazia: ref(true),
       abas: ref(contagens(0, 0)),
+      contagemAtual: ref(true),
       semAbas: ref(false),
       abaAtiva: ref('me'),
       status: ref('open'),
@@ -83,6 +84,24 @@ describe('usePrimeiraConversaDoGuia', () => {
     await nextTick();
     expect(lista.verAbertas).toHaveBeenCalledTimes(1);
     expect(guia.comoChega.value).toBe('');
+  });
+
+  it('ao voltar às abertas, espera a contagem delas para escolher a aba', async () => {
+    lista.verAbertas.mockImplementation(() => {
+      lista.status.value = 'open';
+      lista.contagemAtual.value = false;
+    });
+    lista.status.value = 'resolved';
+    lista.abaAtiva.value = 'all';
+    lista.abas.value = contagens(0, 3);
+    await acender();
+    expect(lista.verAbertas).toHaveBeenCalledTimes(1);
+    expect(lista.abrirAba).not.toHaveBeenCalled();
+
+    lista.abas.value = contagens(1, 0);
+    lista.contagemAtual.value = true;
+    await nextTick();
+    expect(lista.abrirAba.mock.calls).toEqual([['me']]);
   });
 
   it('com a lista filtrada, não troca de aba nem diz que falta conversa', async () => {

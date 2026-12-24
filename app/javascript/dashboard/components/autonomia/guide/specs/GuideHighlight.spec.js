@@ -98,6 +98,14 @@ describe('GuideHighlight', () => {
     expect(wrapper.find('.animate-ping').exists()).toBe(false);
   });
 
+  it('não apaga antes da hora se a tela troca o lugar pelo carregando', async () => {
+    por('<button id="novo" data-guia="novo">Novo</button>');
+    await acender('novo');
+    document.getElementById('novo').remove();
+    await passar(1000);
+    expect(wrapper.find('.animate-ping').exists()).toBe(true);
+  });
+
   it('some quando a pessoa toca em qualquer lugar', async () => {
     document.body.insertAdjacentHTML(
       'beforeend',
