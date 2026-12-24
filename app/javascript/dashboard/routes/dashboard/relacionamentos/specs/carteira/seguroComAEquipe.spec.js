@@ -795,7 +795,10 @@ describe('depois das 24 horas do WhatsApp', () => {
   });
 
   it('o modelo em análise ainda não chama ninguém, e não se pede outro', async () => {
-    modelos.mockReturnValue([{ status: 'REJECTED' }, { status: 'PENDING' }]);
+    modelos.mockReturnValue([
+      { status: 'REJECTED', components: [] },
+      { status: 'PENDING', components: [{ type: 'BODY', text: 'Oi' }] },
+    ]);
     await montar(fora('QUEM', { estado: 'esperando' }));
     expect(faixa().text()).toContain('Resolvido! O modelo está em análise.');
     expect(peca.find('[data-depois]').text()).toBe(
@@ -804,8 +807,14 @@ describe('depois das 24 horas do WhatsApp', () => {
     expect(faixa().findAll('button')).toHaveLength(0);
   });
 
-  it('só com modelo recusado, leva a criar outro', async () => {
-    modelos.mockReturnValue([{ status: 'REJECTED' }]);
+  it('recusado, ou em análise que não serve na conversa: leva a criar outro', async () => {
+    modelos.mockReturnValue([
+      { status: 'REJECTED', components: [] },
+      {
+        status: 'PENDING',
+        components: [{ type: 'BUTTONS', buttons: [{ type: 'CATALOG' }] }],
+      },
+    ]);
     await montar(fora('QUEM', { estado: 'esperando' }));
     expect(peca.find('[data-resolver]').text()).toBe('Criar modelo');
   });

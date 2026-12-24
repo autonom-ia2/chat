@@ -2,12 +2,14 @@
 import { computed, ref, useTemplateRef, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRouter } from 'vue-router';
+import { isSendableTemplate } from '@chatwoot/utils';
 import { useAlert } from 'dashboard/composables';
 import { useMapGetter } from 'dashboard/composables/store';
 import { ABRIR_MODELOS_DO_WHATSAPP } from 'dashboard/components-next/conversa-canal/pele';
 import { useCriarMensagemPronta } from 'dashboard/components-next/NovaConversa/useCriarMensagemPronta';
 import { useCompletaNaConversa } from 'dashboard/routes/dashboard/campaigns/modelos/conversa/useCompletaNaConversa';
 import { sairDaSelecao } from 'dashboard/components-next/conversa-canal/encaminhar/selecaoParaEncaminhar';
+import { vaiNaConversa } from 'dashboard/store/modules/inboxes/conversationTemplates';
 import { emitter } from 'shared/helpers/mitt';
 import { carteiraFonteReal } from '../../../fonte/carteiraFonteReal';
 import { destinoDoCard } from '../../../carteira/cardNoCrm';
@@ -88,12 +90,20 @@ const modelosDaConversa = useMapGetter(
 );
 const modelosDaCaixa = useMapGetter('inboxes/getWhatsAppTemplates');
 const EM_ANALISE = ['PENDING', 'IN_APPEAL'];
+// Só vale esperar o que, aprovado, vai aparecer na escolha.
+const vaiServir = template => {
+  const aprovado = { ...template, status: 'APPROVED' };
+  return (
+    EM_ANALISE.includes(template.status?.toUpperCase()) &&
+    isSendableTemplate(aprovado) &&
+    vaiNaConversa(aprovado, daConversa.value)
+  );
+};
 const modelo = computed(() => {
   const caixa = props.conversa.inbox_id;
   if (modelosDaConversa.value(caixa, daConversa.value).length) return 'pronto';
   const todos = modelosDaCaixa.value(caixa);
-  return Array.isArray(todos) &&
-    todos.some(({ status }) => EM_ANALISE.includes(status?.toUpperCase()))
+  return Array.isArray(todos) && todos.some(vaiServir)
     ? 'em_analise'
     : 'nenhum';
 });
