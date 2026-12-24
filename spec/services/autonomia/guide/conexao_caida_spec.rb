@@ -89,6 +89,21 @@ RSpec.describe Autonomia::Guide::ConexaoCaida do
     expect(avisos.pluck(:user_id)).to contain_exactly(admin.id, outro.id)
   end
 
+  # #4081: a vigia muda de dono, e o aviso da caixa não se perde nem se repete.
+  it 'quem criou a vigia deixou de ser administrador: ela passa a outro, e a caixa que caiu é avisada uma vez', :aggregate_failures do
+    criador = create(:user, account: conta, role: :administrator)
+    vigia = vigia!(criado_por: criador, silenciada_ate: 1.day.from_now)
+    canal.prompt_reauthorization!
+    conta.account_users.find_by(user: criador).update!(role: :agent)
+
+    travel_to(2.days.from_now) { 2.times { Autonomia::Guide::Pulso.new(conta).perform } }
+
+    expect(vigia.reload).to have_attributes(ativa: true, criado_por_id: admin.id)
+    expect(avisos.pluck(:user_id).uniq).to eq([admin.id])
+    expect(avisos.where(gravidade: 'urgente').sole.texto).to include(canal.inbox.name)
+    expect(avisos.where.not(gravidade: 'urgente').sole.texto).to include('Conexão caída')
+  end
+
   # A caixa que nunca terminou de conectar não caiu.
   it 'o e-mail do Google que ainda não entrou na conta não vira aviso' do
     vigia!
