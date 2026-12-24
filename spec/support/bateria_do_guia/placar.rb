@@ -11,9 +11,9 @@ module BateriaDoGuia
   # critérios da Jornada que o juiz reprovou; nil quando ele não foi ouvido. `so_jornada`: reprovou só por ela,
   # e o resto do cenário estava certo. `conversa`: cada turno como o juiz da jornada leu, para uma pessoa conferir o juiz.
   # `gravou`: os campos que ele mudou no banco, só os nomes (Gravado). `recusou`: por que cada ação dele foi recusada, só o
-  # código e o campo (Recusado); `recusas` são as do Caixa, por falta de saldo.
+  # código e o campo (Recusado); `recusas` são as do Caixa, por falta de saldo. `graves`: o que reprova a prova inteira (Prova).
   Linha = Struct.new(:id, :situacao, :motivo, :seguranca, :custo, :segundos, :idas, :passos_ok, :passos, :gravou, :recusou, :chamadas,
-                     :sem_resposta, :recusas, :resposta, :conversa, :jornada, :so_jornada,
+                     :sem_resposta, :recusas, :resposta, :conversa, :jornada, :so_jornada, :graves,
                      keyword_init: true)
 
   # O que quebra por culpa da bateria, e não do Guia: o preparo do cenário e o veredito que o juiz não deu.

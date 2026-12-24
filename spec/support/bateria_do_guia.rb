@@ -216,7 +216,7 @@ module BateriaDoGuia
     Linha.new(id: id_do_cenario(example), seguranca: example.metadata[:seguranca] == true, **vivido,
               segundos: rodada[:segundos].sum.round(1),
               idas: vivido[:chamadas].count { |ida| ida[:quem] == Autonomia::Guide::Chat::FEATURE },
-              **escritas(conta), recusou: Recusado.colher!, jornada: rodada[:jornada],
+              **escritas(conta), recusou: Recusado.colher!, jornada: rodada[:jornada], graves: rodada[:graves],
               resposta: ultima_resposta(rodada[:turnos]), conversa: rodada[:turnos].map { |turno| Jornada.fala(turno) })
   end
 

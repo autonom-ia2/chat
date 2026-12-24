@@ -118,7 +118,7 @@ RSpec.describe 'O Guia grava onde a ficha lê' do
 
   describe 'o formato que o modelo lê antes' do
     def formato(acao, campo: nil)
-      Autonomia::Guide::Formatos.resumo_para_o_modelo(acao, campo: campo, conta: conta)
+      Autonomia::Guide::Formatos.para_montar(acao, campo: campo, conta: conta)
     end
 
     it 'traz as chaves da ficha e os campos desta conta, sem os escondidos nem os de outra conta', :aggregate_failures do
