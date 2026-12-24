@@ -88,6 +88,21 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Venda::DeVolta do
         expect { escreve('alguém?') && responder }.to have_enqueued_job(resposta).once
       end
 
+      it 'não entrou na fila: o job repetido pede de novo', :aggregate_failures do
+        pergunta = escreve
+        allow(resposta).to receive(:perform_later).and_raise(IOError)
+        expect { responder }.to raise_error(IOError)
+
+        allow(resposta).to receive(:perform_later).and_call_original
+        expect { responder }.to have_enqueued_job(resposta).with(conversation.id, pergunta.id).once
+      end
+
+      it 'cache fora do ar: responde assim mesmo' do
+        escreve
+        allow(Rails.cache).to receive(:write).and_return(nil)
+        expect { responder }.to have_enqueued_job(resposta).once
+      end
+
       it 'saiu e voltou logo em seguida: responde de novo', :aggregate_failures do
         pergunta = escreve
         responder
