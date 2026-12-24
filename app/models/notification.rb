@@ -66,7 +66,8 @@ class Notification < ApplicationRecord
     prospeccao_plano: 19,
     # #3931 — the website chat showed up on the client's own site (the actor is the `Channel::WebWidget`). In-app only.
     site_no_ar: 20
-  }.freeze
+    # #4010 — 21 and 22 are taken: selling in the Instagram Direct. The next free number is 23.
+  }.merge(Crm::MetaAds::NotificacaoDaVenda::TIPOS).freeze
 
   enum :notification_type, NOTIFICATION_TYPES
 
@@ -78,6 +79,8 @@ class Notification < ApplicationRecord
   prepend Autonomia::NotificacaoDoPlano
   # #3931 — the same for the website chat that went live.
   prepend Widget::NotificacaoDoSiteNoAr
+  # #4010 — the same for selling in the Instagram Direct.
+  prepend Crm::MetaAds::NotificacaoDaVenda
 
   before_create :set_last_activity_at
   after_create_commit :process_notification_delivery, :dispatch_create_event

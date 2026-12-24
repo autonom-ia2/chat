@@ -447,6 +447,13 @@ pt_BR:
       cotacao_plano: 'Agente de Cotação'
       prospeccao_plano: 'Prospecção'
       site_no_ar: 'O chat está no ar em %{site}'
+      venda_no_direct_wants: '%{nome} quer comprar'
+      venda_no_direct_price: '%{nome} perguntou um preço'
+      direct_parado: 'Ninguém está respondendo o seu Direct'
+    venda_no_direct:
+      alguem: 'Alguém'
+    direct_parado:
+      corpo: 'toque aqui e escolha quem vai responder.'
     prospeccao_plano:
       sem_nome: 'a Prospecção'
       ultimo_dia: 'Hoje é o último dia grátis da Prospecção. Toque aqui para ver o preço e dar o OK para continuar amanhã.'
