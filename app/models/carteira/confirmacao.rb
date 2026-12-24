@@ -5,6 +5,8 @@
 # `documento` é o CPF confirmado, na forma de comparação (Relacionamentos::NumeroDeDocumento#canonico), cifrado como em
 # Relacionamentos::Documento. `numero` é o número para o qual ela vale, onde o vínculo não o prende (WhatsApp por QR Code,
 # Carteira::NumeroDaConversa#chave; #4147). Nunca aparece em `inspect`, no JSON do model nem em mensagem de erro.
+# `consultada_em` é a data da primeira vez que o agente mostrou seguro neste vínculo, com ou sem CPF (Carteira::CorteDoHistorico). A linha
+# que só tem ela, sem `documento`, não é confirmação.
 class Carteira::Confirmacao < ApplicationRecord
   self.table_name = 'carteira_confirmacoes'
 
@@ -16,6 +18,15 @@ class Carteira::Confirmacao < ApplicationRecord
   belongs_to :contact_inbox
 
   validate :numero_da_conta, if: :will_save_change_to_contact_inbox_id?
+
+  # Antes de o seguro sair (Carteira::ClienteDoNumero#seguros): sem a data, a IA leria a resposta de hoje depois que a ficha trocasse de
+  # número. Falhou ao gravar, o seguro não sai.
+  def self.mostrou!(contact_inbox, account)
+    return if exists?(['contact_inbox_id = ? AND consultada_em IS NOT NULL', contact_inbox.id])
+
+    guardada = create_or_find_by!(contact_inbox_id: contact_inbox.id) { |nova| nova.account_id = account.id }
+    guardada.with_lock { guardada.update!(consultada_em: guardada.consultada_em || Time.current) }
+  end
 
   def serializable_hash(options = nil)
     super.except('documento', 'numero')

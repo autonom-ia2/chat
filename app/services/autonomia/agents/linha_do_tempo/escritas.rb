@@ -35,8 +35,9 @@ module Autonomia::Agents::LinhaDoTempo::Escritas
   # de outro dia não dizem nada), quem escreveu (o cliente, o próprio agente, ou a pessoa da equipe pelo nome) e a leitura
   # das mídias.
   def linhas(conversation, agent)
-    recentes = janela(todas(conversation)).includes(:sender, attachments: { file_attachment: :blob })
-                                          .reorder(created_at: :desc, id: :desc).limit(Autonomia::Agents::Config::HISTORY_MAX_MESSAGES)
+    lidas = Carteira::CorteDoHistorico.nesta(janela(todas(conversation)), conversation)
+    recentes = lidas.includes(:sender, attachments: { file_attachment: :blob })
+                    .reorder(created_at: :desc, id: :desc).limit(Autonomia::Agents::Config::HISTORY_MAX_MESSAGES)
     as_que_cabem(recentes.filter_map { |mensagem| escrita(mensagem, agent, conversation) }).reverse
   end
 

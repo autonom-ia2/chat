@@ -56,9 +56,10 @@ module Autonomia::Agents::Voz::Retomada
   def ultimo_combinado(conversation)
     return unless conversation.respond_to?(:calls)
 
-    call = Call.where(account_id: conversation.account_id, conversation_id: conversation.id, status: Call::TERMINAL_STATUSES)
-               .reorder(created_at: :desc, id: :desc).limit(Autonomia::Agents::LinhaDoTempo::JANELA_DE_LIGACOES)
-               .find { |uma| Autonomia::Agents::LinhaDoTempo.conversou?(uma) }
+    encerradas = Call.where(account_id: conversation.account_id, conversation_id: conversation.id, status: Call::TERMINAL_STATUSES)
+    call = Carteira::CorteDoHistorico.nesta(encerradas, conversation).reorder(created_at: :desc, id: :desc)
+                                     .limit(Autonomia::Agents::LinhaDoTempo::JANELA_DE_LIGACOES)
+                                     .find { |uma| Autonomia::Agents::LinhaDoTempo.conversou?(uma) }
     call && combinado(call)
   end
 
