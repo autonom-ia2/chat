@@ -5,7 +5,7 @@
 class Autonomia::Agents::Operate::ResponderAoEventoDaCobertura < Autonomia::Agents::Operate::ResponderAoEvento
   def perform
     resultado = super
-    return resultado unless resultado.error == 'sinal' && falas.any?
+    return resultado unless resultado.error == 'sinal' && ditas_na_ligacao.any?
 
     @evento.ouvida!(@conversation)
     Result.new(status: :replied)
@@ -13,10 +13,10 @@ class Autonomia::Agents::Operate::ResponderAoEventoDaCobertura < Autonomia::Agen
 
   private
 
-  def query = @evento.nota_do_sistema(falas)
+  def query = @evento.nota_do_sistema(ditas_na_ligacao)
 
-  def falas
-    @falas ||= @evento.lida ? @evento.falas_na_ligacao(@conversation) : []
+  def ditas_na_ligacao
+    @ditas_na_ligacao ||= @evento.lida ? @evento.falas_na_ligacao(@conversation) : []
   end
 
   # A pergunta veio antes da pausa ou do bloqueio: a resposta dela ainda sai.
