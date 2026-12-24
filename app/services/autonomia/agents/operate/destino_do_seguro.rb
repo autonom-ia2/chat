@@ -1,7 +1,7 @@
 # PARA QUEM A RESPOSTA SOBRE O SEGURO FOI ESCRITA (#4147). A consulta confere a pessoa por onde a resposta vai chegar
-# (Carteira::NumeroDaConversa), e a IA ainda leva segundos para escrever. Se nesse meio-tempo a ficha passa para outro WhatsApp, a mesma
-# conversa entrega a outra pessoa. Por isso a consulta guarda o destino (`Tools::Delivery#seguro_para!`), e a hora de postar o confere de
-# novo, com a conversa travada: mudou, a resposta não sai.
+# (Carteira::NumeroDaConversa), e a IA ainda leva segundos para escrever. Se nesse meio-tempo a ficha passa para outro WhatsApp, ganha
+# outro e-mail ou é juntada a outra, a mesma conversa entrega a outra pessoa. Por isso a consulta guarda o destino
+# (`Tools::Delivery#seguro_para!`), e a hora de postar o confere de novo, com a conversa travada: mudou, a resposta não sai.
 #
 # NINGUÉM FICA PARADO (`seguir`): o turno é refeito uma vez, com uma consulta nova, que já vê o destino novo. Se não dá para refazer (a
 # resposta já tinha começado a sair, o turno não tem mensagem de origem, ou o destino mudou de novo), a equipe assume.

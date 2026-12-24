@@ -56,6 +56,35 @@ RSpec.describe Carteira::PessoaDoCanal, :aggregate_failures do
     expect(consulta.no_turno?(no_instagram)).to be(false)
   end
 
+  # Operate::DestinoDoSeguro: o que acontece com a resposta está em chunked_delivery_job_destino_do_seguro_spec.
+  describe 'o destino, entre a consulta e o envio' do
+    def mudou?(conversa)
+      delivery = Autonomia::Agents::Tools::Delivery.new(conversation: conversa.reload, agent_inbox: nil, origin_message_id: 1)
+      consulta.new(agent: agent, params: {}, delivery: delivery).call
+      yield
+      Autonomia::Agents::Operate::DestinoDoSeguro.mudou?(conversa.reload, delivery.destino_do_seguro)
+    end
+
+    it 'muda quando a ficha ganha outro e-mail, e não quando só o nome muda' do
+      por_email = conversa(create(:channel_email, account: account).inbox, contato)
+      expect(mudou?(por_email) { contato.update!(name: 'Ana Souza') }).to be(false)
+      expect(mudou?(por_email) { contato.update!(email: 'outra@exemplo.com') }).to be(true)
+    end
+
+    it 'muda quando a ficha é juntada a outra que já fala por esta caixa' do
+      inbox = create(:channel_instagram, account: account).inbox
+      no_instagram = conversa(inbox, contato)
+      outra = create(:contact, account: account)
+      create(:contact_inbox, contact: outra, inbox: inbox)
+
+      expect(mudou?(no_instagram) { ContactMergeAction.new(account: account, base_contact: outra, mergee_contact: contato).perform }).to be(true)
+    end
+
+    it 'no site não muda: a resposta fica na conversa' do
+      expect(mudou?(no_site(contato)) { contato.update!(email: 'outra@exemplo.com') }).to be(false)
+    end
+  end
+
   describe 'no site' do
     let(:vinculo) { create(:contact_inbox, contact: contato, inbox: create(:channel_widget, account: account).inbox) }
     let(:primeira) { conversa(vinculo.inbox, contato, vinculo) }

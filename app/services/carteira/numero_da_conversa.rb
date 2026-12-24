@@ -40,8 +40,9 @@ class Carteira::NumeroDaConversa
     # Para onde a resposta vai agora, sem perguntar nada ao WhatsApp (Operate::DestinoDoSeguro). Vale com a conversa relida.
     def destino(conversation)
       return conversation.contact_inbox.source_id if oficial?(conversation)
+      return endereco(conversation.contact) if pelo_qr_code?(conversation)
 
-      endereco(conversation.contact) if pelo_qr_code?(conversation)
+      Carteira::PessoaDoCanal.da(conversation)&.chave
     end
 
     def do_vinculo(contact_inbox) = new(telefone: contact_inbox.source_id)
