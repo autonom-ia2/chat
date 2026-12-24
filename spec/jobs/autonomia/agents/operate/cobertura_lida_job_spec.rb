@@ -67,6 +67,93 @@ RSpec.describe Autonomia::Agents::Operate::CoberturaLidaJob, :aggregate_failures
     expect(conversa.reload.bot_handoff_waiting?).to be(false)
   end
 
+  # #4146
+  describe 'a parcela e o PDF que o cliente pediu' do
+    def com_pagamento!(pagamento)
+      apolice.update!(coberturas: { 'linhas' => [{ 'nome' => 'Vidros', 'contratada' => true }], 'pagamento' => pagamento, 'so_dele' => true })
+    end
+
+    def reconhecido!
+      dele = instance_double(Carteira::ClienteDoNumero, seguros: Carteira::Apolice.where(id: apolice.id))
+      allow(Carteira::ClienteDoNumero).to receive(:new).and_return(dele)
+      allow(Autonomia::Agents::Tools::Native::SegurosDoCliente).to receive(:na_conversa?).and_return(true)
+    end
+
+    it 'a parcela espera a leitura do pagamento, e não só a das coberturas' do
+      lida!
+      expect { rodar(assunto: 'parcela') }.to have_enqueued_job(described_class).with(conversa.id, pedido(assunto: 'parcela'), passo(passada: 1))
+
+      com_pagamento!({ 'quantidade' => 10 })
+      2.times { rodar(assunto: 'parcela') }
+      expect(notas.sole).to include('parcelas', 'foram lidas')
+      expect(falas.size).to eq(1)
+    end
+
+    it 'a apólice que não diz as parcelas vai para a equipe' do
+      account.disable_features!('agente_so_informa')
+      com_pagamento!({})
+      rodar(assunto: 'parcela')
+
+      expect(notas.sole).to include('não diz as parcelas')
+      expect(conversa.reload.bot_handoff_waiting?).to be(true)
+    end
+
+    it 'o PDF sai antes da fala, uma vez, para quem é reconhecido' do
+      reconhecido!
+      allow(Autonomia::Agents::Operate::CartoesAntesDaFala).to receive(:pausar)
+      a_ia_responde('Aqui está.')
+      com_pagamento!({})
+      2.times { rodar(assunto: 'pdf') }
+
+      expect(notas.sole).to include('vai junto com esta resposta')
+      arquivo, fala = conversa.messages.reload.where(sender_type: 'AgentBot').order(:id).to_a
+      expect(arquivo.attachments.sole.file.blob).to eq(apolice.pdf.blob)
+      expect(fala.content).to eq('Aqui está.')
+      expect(falas.size).to eq(2)
+    end
+
+    it 'o PDF que ele diz que não chegou sai de novo, mesmo com o outro recém-enviado' do
+      reconhecido!
+      allow(Autonomia::Agents::Operate::CartoesAntesDaFala).to receive(:pausar)
+      com_pagamento!({})
+      rodar(assunto: 'pdf')
+      rodar(assunto: 'pdf', pedida_em: 30.seconds.ago.to_i, de_novo: true)
+
+      expect(conversa.messages.reload.where(sender_type: 'AgentBot').count { |mensagem| mensagem.attachments.any? }).to eq(2)
+    end
+
+    it 'o PDF que não deu para postar não leva a fala que diz que ele foi: tenta de novo e, sem conseguir, a equipe manda' do
+      reconhecido!
+      entrega = Autonomia::Agents::Tools::Native::SegurosDoCliente::EntregaDaApolice
+      allow(entrega).to receive(:new).and_return(instance_double(entrega).tap { |uma| allow(uma).to receive(:postar!).and_raise(entrega::PdfMudou) })
+      com_pagamento!({})
+
+      expect { rodar(assunto: 'pdf') }.to have_enqueued_job(described_class).with(conversa.id, pedido(assunto: 'pdf'), passo(tentativa: 1)).once
+      rodar({ tentativa: 1 }, assunto: 'pdf')
+      expect(falas).to be_empty
+      expect(conversa.reload.bot_handoff_waiting?).to be(true)
+    end
+
+    it 'o PDF que não pode mais sair para esta conversa não é prometido: a equipe manda' do
+      account.disable_features!('agente_so_informa')
+      com_pagamento!({})
+      rodar(assunto: 'pdf')
+
+      expect(notas.sole).to include('precisa da equipe')
+      expect(falas.size).to eq(1)
+      expect(conversa.reload.bot_handoff_waiting?).to be(true)
+    end
+
+    it 'com um atendente na conversa, a nota diz o que o cliente espera' do
+      com_pagamento!({ 'quantidade' => 10 })
+      conversa.update!(assignee: create(:user, account: account, role: :agent))
+      %w[parcela pdf].each { |assunto| rodar(assunto: assunto) }
+
+      esperadas = %w[parcela pdf].map { |assunto| I18n.t("carteira.agente.#{assunto}_sem_resposta", locale: account.locale) }
+      expect(notas_da_equipe).to match_array(esperadas)
+    end
+  end
+
   it 'a leitura que não deu certo: o agente avisa, e a equipe é chamada mesmo que ele esqueça o sinal' do
     account.disable_features!('agente_so_informa')
     apolice.update!(coberturas: { 'linhas' => [] })
