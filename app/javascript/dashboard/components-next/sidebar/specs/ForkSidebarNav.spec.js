@@ -4,6 +4,7 @@ import { computed, defineComponent, h, nextTick, reactive, ref } from 'vue';
 import { hasPermissions } from 'dashboard/helper/permissionsHelper';
 import { routes as rotasDoInicio } from 'dashboard/routes/dashboard/settings/inicio/inicio.routes';
 import ForkSidebarNav from '../fork/ForkSidebarNav.vue';
+import { mostrarNoMenu } from 'dashboard/components-next/onboarding/com-guia/menuQueNasce';
 
 // Menu lateral novo (#1617): item da tela aberta marcado, gaveta do celular com foco preso e Esc,
 // e Configurações para quem só cuida da IA do CRM.
@@ -241,6 +242,25 @@ describe('ForkSidebarNav', () => {
       config: {},
       fechados: [],
     });
+  });
+
+  // #4087: no primeiro acesso, cada área entra quando o Guia monta a parte dela.
+  it('nasce aos poucos com o Guia e volta inteiro quando ele termina', async () => {
+    const { wrapper } = montar();
+    const nomes = () =>
+      wrapper
+        .findAll('[data-menu-item]')
+        .map(item => item.attributes('data-menu-item'));
+    const inteiro = nomes();
+
+    mostrarNoMenu(['CRM'], 'CRM');
+    await nextTick();
+    expect(nomes()).toEqual(['CRM']);
+
+    mostrarNoMenu(null);
+    await nextTick();
+    expect(nomes()).toEqual(inteiro);
+    expect(inteiro.length).toBeGreaterThan(1);
   });
 
   describe('Cotação (#3719 PR 4)', () => {

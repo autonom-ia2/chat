@@ -16,7 +16,7 @@
 module Crm::Ai::ResponsesClient::LacoComLeitura
   # O pedido (fixo) e o que muda a cada ida.
   Laco = Struct.new(:model, :instructions, :schema, :reasoning_effort, :tools, :timeout, :max_segundos, :leitura,
-                    :conversa, :usadas, :restantes, :comeco, keyword_init: true) do
+                    :conversa, :usadas, :restantes, :comeco, :primeira_ferramenta, keyword_init: true) do
     def esgotado? = (Process.clock_gettime(Process::CLOCK_MONOTONIC) - comeco) > max_segundos
 
     # As ferramentas desta ida: só com rodada sobrando e relógio.
@@ -63,13 +63,19 @@ module Crm::Ai::ResponsesClient::LacoComLeitura
   def ida_da_leitura(laco, oferecidas)
     started_at = Process.clock_gettime(Process::CLOCK_MONOTONIC)
     operacao = operacao_da_ida(laco, oferecidas)
-    body = base_body(laco.model, laco.instructions, laco.conversa, laco.schema, laco.reasoning_effort, oferecidas).merge(store: false)
-    response = post_responses(body, timeout: laco.timeout, operation: operacao, started_at: started_at)
+    response = post_responses(corpo_da_ida(laco, oferecidas), timeout: laco.timeout, operation: operacao, started_at: started_at)
     payload = parse_raw(response, operation: operacao, model: laco.model, started_at: started_at)
     laco.usadas |= tools_used(payload)
     log_call(laco.model, laco.tools, laco.usadas, started_at)
     record_usage(payload['usage'], laco.model, laco.reasoning_effort, started_at, feature: feature_da_ida(laco))
     [payload, started_at]
+  end
+
+  def corpo_da_ida(laco, oferecidas)
+    ferramenta = laco.primeira_ferramenta if oferecidas
+    laco.primeira_ferramenta = nil
+    base_body(laco.model, laco.instructions, laco.conversa, laco.schema, laco.reasoning_effort, oferecidas)
+      .merge(store: false, **escolha_de(ferramenta))
   end
 
   # O rótulo do log: a ida sem as ferramentas que o agente tem é o fechamento, como no laço de sempre.

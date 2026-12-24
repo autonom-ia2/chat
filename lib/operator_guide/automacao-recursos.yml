@@ -816,6 +816,8 @@ fora:
       - relationships/values
       - notification_settings
       - onboardings
+      # #4087: o Guia monta a conta com a pessoa, no primeiro acesso; automação não tem primeiro acesso.
+      - primeiros_passos
       # #2660 lote F: criar e alterar esperam o formato completo, e arquivar quebra (PortalsController#archive grava
       # `archive`, atributo que o Portal não tem).
       - portals

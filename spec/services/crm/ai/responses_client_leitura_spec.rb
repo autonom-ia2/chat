@@ -56,6 +56,16 @@ RSpec.describe Crm::Ai::ResponsesClient do
     expect(leitura).not_to have_received(:contar_volta!)
   end
 
+  it 'com `primeira_ferramenta`, a primeira ida é a mesma de sem leitura, e só ela obriga a chamada', :aggregate_failures do
+    sem = responder_com([pedindo_ferramenta, respondendo])
+    chamar(com_leitura: false, primeira_ferramenta: 'cotar')
+    com = responder_com([pedindo_ferramenta, respondendo])
+    chamar(primeira_ferramenta: 'cotar')
+
+    expect(com).to eq(sem)
+    expect(com.pluck(:tool_choice)).to eq([{ type: 'function', name: 'cotar' }, nil])
+  end
+
   it 'na rodada: lê antes de despachar e depois; o que chegou entra depois das saídas', :aggregate_failures do
     ordem = []
     antes = [{ role: 'developer', content: [{ type: 'input_text', text: 'antes' }] }]
