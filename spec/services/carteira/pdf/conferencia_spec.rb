@@ -129,6 +129,17 @@ RSpec.describe Carteira::Pdf::Conferencia, :aggregate_failures do
       expect(cadastro).to include('numero' => 'EX-000111', 'dono_documento' => '10020030088')
     end
 
+    it 'o dono que o número novo ganhou depois não fica no número de antes, mesmo quando o PDF era da mesma pessoa' do
+      avisar(igual)
+      usar('pdf')
+      expect(cadastro).to include('numero' => 'EX-000999', 'dono_documento' => '12345678909')
+      apolice.reload.update!(dono_documento: '10020030088')
+
+      desfazer
+
+      expect(cadastro).to include('numero' => 'EX-000111', 'dono_documento' => '12345678909')
+    end
+
     # #4148
     it 'depois de outra pessoa corrigir o número, não há o que desfazer, e o que ela corrigiu fica' do
       usar('pdf')
