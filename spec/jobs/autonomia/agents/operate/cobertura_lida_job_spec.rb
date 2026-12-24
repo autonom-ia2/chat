@@ -242,6 +242,16 @@ RSpec.describe Autonomia::Agents::Operate::CoberturaLidaJob, :aggregate_failures
       expect(conversa.reload.bot_handoff_waiting?).to be(false)
     end
 
+    it 'o áudio que caiu enquanto ela respondia: a fala vai ao modelo como a que a pessoa não ouviu' do
+      falou_na_ligacao('Cobre, sim.')
+      evento = Autonomia::Agents::Tools::EventoDaCobertura.do_pedido(apolice)
+      ouvida = { 'lado' => 'agente', 'texto' => 'Cobre, sim.' }
+      expect(evento.falas_na_ligacao(conversa)).to eq([ouvida])
+
+      call.merge_meta!(Waha::Ligacoes::Ia::Ligacao::AUDIO_PERDIDO_ATE => 1.minute.from_now.to_f)
+      expect(evento.falas_na_ligacao(conversa)).to eq([ouvida.merge('cortada' => true)])
+    end
+
     it 'quem acabou de desligar: espera a ponte gravar o que ele não ouviu, por pouco tempo' do
       falou_na_ligacao('Cobre, sim.')
       call.merge_meta!(Waha::Ligacoes::Ia::Ligacao::PONTE_FIM => nil)

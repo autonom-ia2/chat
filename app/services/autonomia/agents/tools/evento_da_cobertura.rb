@@ -87,12 +87,17 @@ class Autonomia::Agents::Tools::EventoDaCobertura
     Redis::Alfred.set(chave_da_entrega(conversa), OUVIDA, ex: GUARDA.to_i)
   end
 
-  # O que se falou na ligação desde que a agente teve as coberturas em mãos. Vazio: ela não chegou a falar, e a resposta é devida.
+  # O que se falou na ligação desde que a agente teve as coberturas em mãos. Vazio: ela não chegou a falar, e a resposta é devida. A fala
+  # de antes de o áudio da ligação cair e voltar vai como `cortada`: não se sabe o que a pessoa ouviu dela.
   def falas_na_ligacao(conversa)
-    instante = entrega(conversa).split(':').last
-    falas = Array(registro_da_ligacao(conversa).to_h[Waha::Ligacoes::Ia::Ligacao::FALAS])
-    primeira = falas.index { |fala| fala['lado'] == 'agente' && !fala['espera'] && fala['comecou'].to_f > instante.to_f }
-    primeira ? falas[primeira, FALAS_DEPOIS].map { |fala| fala.slice('lado', 'texto', 'cortada') } : []
+    registro = registro_da_ligacao(conversa)
+    return [] if registro.blank?
+
+    perdido_ate = audio_perdido_ate(registro)
+    depois_da_entrega(registro, entrega(conversa).split(':').last.to_f).map do |fala|
+      sem_audio = fala['lado'] == 'agente' && fala['comecou'].to_f < perdido_ate
+      fala.slice('lado', 'texto', 'cortada').merge(sem_audio ? { 'cortada' => true } : {})
+    end
   end
 
   # A ligação em que a agente teve as coberturas em mãos ainda não gravou o fim: a ponte marca nele a fala que a pessoa não ouviu.
@@ -143,6 +148,19 @@ class Autonomia::Agents::Tools::EventoDaCobertura
   def registro_da_ligacao(conversa)
     tipo, id = entrega(conversa).split(':')
     conversa.calls.where(id: id).pick(:meta) if tipo == NA_LIGACAO
+  end
+
+  # Da primeira fala da agente que começou depois das coberturas, fora da espera, em diante.
+  def depois_da_entrega(registro, instante)
+    falas = Array(registro[Waha::Ligacoes::Ia::Ligacao::FALAS])
+    primeira = falas.index { |fala| fala['lado'] == 'agente' && !fala['espera'] && fala['comecou'].to_f > instante }
+    primeira ? falas[primeira, FALAS_DEPOIS] : []
+  end
+
+  # Caído e sem voltar: nada do que ela disse conta como ouvido.
+  def audio_perdido_ate(registro)
+    ligacao = Waha::Ligacoes::Ia::Ligacao
+    registro[ligacao::AUDIO_CAIDO] ? Float::INFINITY : registro[ligacao::AUDIO_PERDIDO_ATE].to_f
   end
 
   def entrega(conversa) = Redis::Alfred.get(chave_da_entrega(conversa)).to_s
