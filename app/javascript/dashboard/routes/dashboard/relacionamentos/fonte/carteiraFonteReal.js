@@ -51,12 +51,27 @@ const mudancaDoPdf = mudanca =>
 const paraConferirDaTela = aviso =>
   aviso && { ...aviso, mudancas: aviso.mudancas.map(mudancaDoPdf) };
 
+// #4146 — as parcelas da apólice, só no seguro aberto na gaveta.
+const parcelaDaTela = parcela =>
+  parcela && { ...parcela, vence: doCampoDeData(parcela.vence) };
+const pagamentoDaTela = ({ pagamento }) =>
+  pagamento
+    ? {
+        pagamento: {
+          ...pagamento,
+          parcelas: pagamento.parcelas.map(parcelaDaTela),
+          proxima: parcelaDaTela(pagamento.proxima),
+        },
+      }
+    : {};
+
 const seguroDaTela = seguro => ({
   ...seguro,
   comeca: doCampoDeData(seguro.comeca),
   termina: doCampoDeData(seguro.termina),
   ...nascimentoDaTela(seguro),
   pdfParaConferir: paraConferirDaTela(seguro.pdfParaConferir),
+  ...pagamentoDaTela(seguro),
 });
 
 // #3043 — do nascimento, a história guarda só que mudou (sem antes nem

@@ -47,6 +47,7 @@ import DialogoAnexarPdf from './DialogoAnexarPdf.vue';
 import DialogoDeConfirmacao from './DialogoDeConfirmacao.vue';
 import FraseDoSeguro from './FraseDoSeguro.vue';
 import HistoriaDoSeguro from './HistoriaDoSeguro.vue';
+import PagamentoDoSeguro from './PagamentoDoSeguro.vue';
 import PdfParaConferir from './PdfParaConferir.vue';
 import RenovacaoDoSeguro from './RenovacaoDoSeguro.vue';
 import DialogoMotivo from './renovacao/DialogoMotivo.vue';
@@ -98,6 +99,8 @@ import PalavrasSimples from './renovacao/PalavrasSimples.vue';
 // (`temProximo`), o azul vira "Conferir o próximo" (`conferirProximo`), também
 // quando quem abriu não pode guardar a apólice nova. Quando a conexão cai, o
 // "Desfazer" que estava na tela continua: só ele sabe a `versao` a devolver.
+// #4146 — quando a apólice guardada diz o pagamento, a próxima parcela e o que
+// ainda vai vencer ficam antes dos dados (PagamentoDoSeguro.vue).
 const props = defineProps({
   apoliceId: { type: Number, default: null },
   fonte: { type: Object, required: true },
@@ -840,6 +843,13 @@ onMounted(() => {
           v-if="seguro.cotacao?.etapa"
           :seguro="seguro"
           :pode-enviar="comEnviar"
+        />
+        <PagamentoDoSeguro
+          v-if="seguro.pagamento"
+          :key="seguro.id"
+          :seguro="seguro"
+          :abrindo-pdf="abrindoPdf"
+          @ver-pdf="verPdf"
         />
         <DadosDoSeguro :seguro="seguro" :agora="agora" />
         <PalavrasSimples

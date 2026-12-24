@@ -17,6 +17,8 @@ import { ehTipoOutro } from '../../carteira/tiposDeSeguro';
 // #3057 (revisão) — "Na planilha estava como" só aparece no seguro de tipo
 // "Outro": é aí que ela diz o que é o seguro (o tipo não foi reconhecido). Nos
 // outros tipos ela só repetia o tipo com outra grafia.
+// #4146 — "Corretor na apólice" é o que está escrito no PDF guardado: só o nome,
+// ou a SUSEP quando não há nome.
 const props = defineProps({
   seguro: { type: Object, required: true },
   agora: { type: Number, default: () => Date.now() },
@@ -48,6 +50,12 @@ const dataOuNada = segundos =>
 const temValor = valor => valor !== null && valor !== undefined && valor !== '';
 const seTiver = (valor, escrever) => (temValor(valor) ? escrever(valor) : '');
 
+const corretor = computed(() => {
+  const { nome, susep } = props.seguro.corretorNaApolice ?? {};
+  if (nome) return nome;
+  return susep ? t('PAGAMENTO_DO_SEGURO.SUSEP', { numero: susep }) : '';
+});
+
 const linhas = computed(() => {
   const { seguro } = props;
   return [
@@ -66,6 +74,12 @@ const linhas = computed(() => {
       valor: seguro.valor === null ? '' : textos.valor(seguro.valor),
     },
     { chave: 'bem', valor: seguro.bem },
+    {
+      chave: 'corretor',
+      rotulo: t('PAGAMENTO_DO_SEGURO.CORRETOR'),
+      valor: corretor.value,
+      soComValor: true,
+    },
     {
       chave: 'nascimento',
       valor: seTiver(seguro.nascimento, textos.dataInteira),
@@ -89,7 +103,7 @@ const linhas = computed(() => {
     .map(linha => ({
       ...linha,
       valor: linha.valor ?? '',
-      rotulo: td(linha.chave.toUpperCase()),
+      rotulo: linha.rotulo ?? td(linha.chave.toUpperCase()),
     }));
 });
 </script>
