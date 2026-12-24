@@ -42,6 +42,21 @@ describe('lugarDoBalao', () => {
     expect(lugarDoBalao(anel)).toMatchObject({ lado: 'direita', left: 460 });
   });
 
+  it('ao lado, não encosta na borda da janela', () => {
+    const quaseNaPonta = {
+      ...anel,
+      left: window.innerWidth - anel.width - BALAO.largura - 2,
+    };
+    ocupar([
+      { left: 0, right: window.innerWidth, top: 150, bottom: 199 },
+      { left: 0, right: window.innerWidth, top: 251, bottom: 300 },
+    ]);
+    expect(lugarDoBalao(quaseNaPonta)).toMatchObject({
+      lado: 'direita',
+      right: window.innerWidth - 4,
+    });
+  });
+
   it('o balão largo não passa da borda da janela', () => {
     const naPonta = { ...anel, left: window.innerWidth - 170 };
     expect(lugarDoBalao(naPonta, 220)).toMatchObject({

@@ -248,6 +248,40 @@ describe('GuideHighlight', () => {
     });
   });
 
+  it('traz o lugar de volta se o painel do Guia o empurrou para fora, e não se a pessoa rolou', async () => {
+    const rolar = vi.fn();
+    Element.prototype.scrollIntoView = rolar;
+    por(
+      '<div id="coluna"><button id="novo" data-guia="novo" data-topo="106">Novo</button></div>'
+    );
+    const novo = document.getElementById('novo');
+    let largura = 600;
+    Object.defineProperty(document.getElementById('coluna'), 'clientWidth', {
+      get: () => largura,
+    });
+    document.elementFromPoint = () => novo;
+    await acender('novo', { fica: true });
+    await passar(500);
+    expect(rolar).not.toHaveBeenCalled();
+
+    largura = 300;
+    novo.dataset.topo = String(window.innerHeight + 200);
+    await passar(500);
+    expect(rolar).toHaveBeenCalledOnce();
+
+    novo.dataset.topo = '106';
+    await passar(500);
+    novo.dataset.topo = String(window.innerHeight + 200);
+    await passar(500);
+    expect(rolar).toHaveBeenCalledOnce();
+
+    largura = 600;
+    await passar(500);
+    expect(rolar).toHaveBeenCalledOnce();
+    delete Element.prototype.scrollIntoView;
+    delete document.elementFromPoint;
+  });
+
   it('não rola a tela quando o lugar já está inteiro à vista', async () => {
     const rolar = vi.fn();
     Element.prototype.scrollIntoView = rolar;

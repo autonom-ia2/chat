@@ -40,6 +40,8 @@ let settleTimer = null;
 let vigia = null;
 let fica = false;
 let tentativas = 0;
+let estavaAVista = true;
+let larguraDoLugar = 0;
 let resizeObs = null;
 let listening = false;
 // Declared up-front (real impl assigned below) so compute()/handlers can reference it without a
@@ -49,10 +51,11 @@ let start = () => {};
 
 const noPonto = (x, y) => document.elementFromPoint?.(x, y);
 
-// O alvo inteiro na tela e sem nada na frente: não precisa rolar.
+// O alvo inteiro na tela, com o anel em volta, e sem nada na frente: não precisa rolar.
 const aVista = el => {
   const r = el.getBoundingClientRect();
-  if (r.top < BORDA || r.bottom > window.innerHeight - BORDA) return false;
+  const folga = PAD + BORDA;
+  if (r.top < folga || r.bottom > window.innerHeight - folga) return false;
   const x = r.left + r.width / 2;
   return [r.top + 2, r.bottom - 2].every(y => el.contains(noPonto(x, y)));
 };
@@ -178,6 +181,17 @@ const trazer = el => {
   });
 };
 
+const larguraEmVolta = el => el.parentElement?.clientWidth;
+
+// O painel do Guia abriu ou fechou, as linhas quebraram de outro jeito e empurraram o lugar para fora da tela: ele volta.
+// Se foi a pessoa que rolou, a largura é a mesma, e a tela fica onde ela deixou.
+const trazerDeVolta = () => {
+  const largura = larguraEmVolta(targetEl);
+  if (largura === larguraDoLugar) estavaAVista = aVista(targetEl);
+  else if (estavaAVista) trazer(targetEl);
+  larguraDoLugar = largura;
+};
+
 // A luz acompanha o alvo: anda com ele quando o painel do Guia abre ou fecha ao lado, some se a tela recarrega e volta
 // com ele, e passa do botão que abre para o lugar, se ele apareceu. A que fica também some embaixo de uma janela, e apaga
 // quando a pessoa já está no lugar (o campo com o cursor).
@@ -195,8 +209,12 @@ const acompanhar = anchor => {
     box.value = null;
     return;
   }
-  if (fica && !escondido && targetEl.contains(document.activeElement)) stop();
-  else compute();
+  if (fica && !escondido && targetEl.contains(document.activeElement)) {
+    stop();
+    return;
+  }
+  trazerDeVolta();
+  compute();
 };
 
 start = (anchor, { fica: semPrazo = false, jaVistos } = {}) => {
@@ -215,6 +233,8 @@ start = (anchor, { fica: semPrazo = false, jaVistos } = {}) => {
       targetEl = el;
       escondido = achado.abre ? anchor : null;
       trazer(el);
+      estavaAVista = true;
+      larguraDoLugar = larguraEmVolta(el);
       compute();
       attach();
       settleTimer = setTimeout(compute, 350); // recompute after smooth scroll settles

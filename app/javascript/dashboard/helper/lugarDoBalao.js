@@ -54,6 +54,9 @@ export const lugarDoBalao = (anel, largura = BALAO.largura) => {
     entre(left, limite)
   );
   const meiaAltura = anel.top + (anel.height - BALAO.altura) / 2;
+  // Dos lados, chega para dentro da janela se só pisa na borda do anel.
+  const aDireita = Math.min(direita, limite);
+  const aEsquerda = Math.max(anel.left - largura, BORDA);
   const cabe = [
     ...colunas.map(left => ({
       lado: 'acima',
@@ -63,15 +66,13 @@ export const lugarDoBalao = (anel, largura = BALAO.largura) => {
       lado: 'abaixo',
       ...caixa(left, fim - ENCOSTA, largura),
     })),
-    { lado: 'direita', ...caixa(direita, meiaAltura, largura) },
-    { lado: 'esquerda', ...caixa(anel.left - largura, meiaAltura, largura) },
-  ].filter(
-    c =>
-      c.top >= 0 &&
-      c.left >= 0 &&
-      c.bottom <= window.innerHeight &&
-      c.right <= window.innerWidth
-  );
+    ...(direita - aDireita <= ENCOSTA
+      ? [{ lado: 'direita', ...caixa(aDireita, meiaAltura, largura) }]
+      : []),
+    ...(aEsquerda + largura - anel.left <= ENCOSTA
+      ? [{ lado: 'esquerda', ...caixa(aEsquerda, meiaAltura, largura) }]
+      : []),
+  ].filter(c => c.top >= 0 && c.bottom <= window.innerHeight);
   if (!cabe.length) {
     return {
       lado: 'dentro',
