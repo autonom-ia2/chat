@@ -105,6 +105,12 @@ RSpec.describe 'O Guia grava onde a ficha lê' do
       expect(resultado.aviso).not_to include('Nenhuma tela')
     end
 
+    it 'na empresa essa chave não desliga nada, e continua fora da tela' do
+      ficha = Autonomia::Guide::Formatos::ChavesDaFicha.new('PATCH companies/:id', conta)
+
+      expect(ficha.fora_da_tela?('additional_attributes', 'crm_ai_followup_disabled')).to be(true)
+    end
+
     it 'não comenta nada quando a ação não mexe nesses campos' do
       expect(altera({ name: 'Pedro Souza' }).aviso).to be_nil
     end
