@@ -1,5 +1,6 @@
 # Tira de um texto os links do painel desta conta (#4010), que o modelo pode ter copiado de uma resposta anterior. Sai a frase inteira que
-# leva o link, para não sobrar "Abra aqui:" sem nada depois. Os outros endereços e o resto do texto ficam como estão.
+# leva o link, para não sobrar "Abra aqui:" sem nada depois. A frase com preço fica, só sem o link: o preço é a resposta.
+# Os outros endereços e o resto do texto ficam como estão.
 #
 #   SemLinks.new(painel, menos: link).tirar(texto)   `menos` fica, quando está na última frase: é lá que o link do aviso sai
 #
@@ -36,7 +37,7 @@ class Autonomia::Agents::AvisosDaEquipe::SemLinks
     end.join("\n").strip
   end
 
-  # O texto era uma frase só: "Fica R$ 205, e você pede aqui: https://..." vira "Fica R$ 205."
+  # O texto era uma frase só: "Por aqui não chega a ela, veja em https://..." vira "Por aqui não chega a ela."
   def antes_do_link(texto)
     antes = texto.split.take_while { |palavra| !link_do_painel?(palavra) }
     virgula = antes.rindex { |palavra| palavra.end_with?(',') }
@@ -55,9 +56,17 @@ class Autonomia::Agents::AvisosDaEquipe::SemLinks
   # As frases da linha que ficam.
   def frases(linha, ultima:)
     *antes, ultima_frase = separar(linha.split)
-    ficam = antes.select { |frase| links(frase).empty? }
-    ficam << ultima_frase if links(ultima_frase).empty? || (ultima && links(ultima_frase) == [@menos])
-    ficam.map { |frase| frase.join(' ') }
+    [*antes.map { |frase| sem_link(frase) }, sem_link(ultima_frase, menos: (@menos if ultima))].compact
+  end
+
+  # A frase como veio, sem o link, ou nil quando ela sai.
+  def sem_link(frase, menos: nil)
+    texto = frase.join(' ')
+    return texto if links(frase).empty? || links(frase) == [menos]
+    return unless texto.include?('$')
+
+    limpa = so_o_link(texto).delete_suffix(':')
+    limpa.end_with?(*FIM_DE_FRASE) ? limpa : "#{limpa}."
   end
 
   # Só o endereço, sem o parêntese da frente nem a pontuação do fim.

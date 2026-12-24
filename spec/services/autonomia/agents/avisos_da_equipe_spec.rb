@@ -95,7 +95,9 @@ RSpec.describe Autonomia::Agents::AvisosDaEquipe do
     it 'com "nenhum", nenhum link do painel desta conta sai, sem deixar frase pendurada', :aggregate_failures do
       { "Fica R$ 205. Abra aqui: #{link(0)}" => 'Fica R$ 205.',
         "Confirmado! Abra aqui: #{link(0)}" => 'Confirmado!',
-        "Fica R$ 205, e você pede aqui: #{link(0)}" => 'Fica R$ 205.',
+        "Sim, fica R$ 205 e você pede aqui: #{link(0)}" => 'Sim, fica R$ 205 e você pede aqui.',
+        "Confirmado! Fica R$ 205, e você pede aqui: #{link(0)}." => 'Confirmado! Fica R$ 205, e você pede aqui.',
+        "Temos sim.\nQuis comprar, às 14:20: #{link(0)}" => 'Temos sim.',
         "Fica R$ 205. Abra aqui: #{link(0)} Depois me conte!" => 'Fica R$ 205. Depois me conte!',
         "Fica R$ 205.\n\nAbra aqui:\n\n#{link(0)}\n\nAté já!" => "Fica R$ 205.\n\n\nAté já!",
         "Fica R$ 205. Os links:\n1. #{link(0)}\n2. #{link(1)}" => 'Fica R$ 205.' }.each do |escreveu, sai|
