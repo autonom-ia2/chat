@@ -279,14 +279,24 @@ describe('GuideHighlight', () => {
     await passar(500);
     expect(rolar).toHaveBeenCalledOnce();
 
+    // Coberto pelo balão do Guia até ela abrir o painel: também volta.
+    novo.dataset.topo = '106';
+    document.elementFromPoint = () => document.body;
+    await passar(500);
+    document.elementFromPoint = () => novo;
+    novo.dataset.topo = String(window.innerHeight + 200);
+    largura = 300;
+    await passar(500);
+    expect(rolar).toHaveBeenCalledTimes(2);
+
     // Rolou e abriu o Guia logo em seguida, antes de a luz se conferir.
     novo.dataset.topo = '106';
     await passar(500);
     novo.dataset.topo = String(window.innerHeight + 200);
     window.dispatchEvent(new Event('scroll'));
-    largura = 300;
+    largura = 600;
     await passar(500);
-    expect(rolar).toHaveBeenCalledOnce();
+    expect(rolar).toHaveBeenCalledTimes(2);
     delete Element.prototype.scrollIntoView;
     delete document.elementFromPoint;
   });

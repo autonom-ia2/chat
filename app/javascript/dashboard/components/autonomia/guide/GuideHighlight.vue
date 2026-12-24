@@ -40,7 +40,7 @@ let settleTimer = null;
 let vigia = null;
 let fica = false;
 let tentativas = 0;
-let estavaAVista = true;
+let estavaNaJanela = true;
 let larguraDoLugar = 0;
 let resizeObs = null;
 let listening = false;
@@ -51,11 +51,16 @@ let start = () => {};
 
 const noPonto = (x, y) => document.elementFromPoint?.(x, y);
 
-// O alvo inteiro na tela, com o anel em volta, e sem nada na frente: não precisa rolar.
-const aVista = el => {
-  const r = el.getBoundingClientRect();
+// O alvo inteiro na janela, com o anel em volta.
+const naJanela = el => {
+  const { top, bottom } = el.getBoundingClientRect();
   const folga = PAD + BORDA;
-  if (r.top < folga || r.bottom > window.innerHeight - folga) return false;
+  return top >= folga && bottom <= window.innerHeight - folga;
+};
+// E sem nada na frente: não precisa rolar.
+const aVista = el => {
+  if (!naJanela(el)) return false;
+  const r = el.getBoundingClientRect();
   const x = r.left + r.width / 2;
   return [r.top + 2, r.bottom - 2].every(y => el.contains(noPonto(x, y)));
 };
@@ -96,13 +101,13 @@ const compute = () => {
 };
 
 const larguraEmVolta = el => el.parentElement?.clientWidth;
-// Com a tela na mesma largura, quem tira o lugar da vista é a pessoa, rolando.
-const notarSeEstaAVista = () => {
+// Com a tela na mesma largura, quem tira o lugar da janela é a pessoa, rolando. O balão do Guia na frente dele não conta.
+const notarSeEstaNaJanela = () => {
   if (targetEl && larguraEmVolta(targetEl) === larguraDoLugar)
-    estavaAVista = aVista(targetEl);
+    estavaNaJanela = naJanela(targetEl);
 };
 const onScrollResize = () => {
-  notarSeEstaAVista();
+  notarSeEstaNaJanela();
   compute();
 };
 const noBotaoQueAbre = target => escondido && targetEl?.contains(target);
@@ -193,11 +198,11 @@ const trazer = el => {
 // O painel do Guia abriu ou fechou, as linhas quebraram de outro jeito e empurraram o lugar para fora da tela: ele volta.
 // Se foi a pessoa que rolou, a tela fica onde ela deixou.
 const trazerDeVolta = () => {
-  notarSeEstaAVista();
+  notarSeEstaNaJanela();
   const largura = larguraEmVolta(targetEl);
   if (largura === larguraDoLugar) return;
   larguraDoLugar = largura;
-  if (estavaAVista) trazer(targetEl);
+  if (estavaNaJanela) trazer(targetEl);
 };
 
 // A luz acompanha o alvo: anda com ele quando o painel do Guia abre ou fecha ao lado, some se a tela recarrega e volta
@@ -241,7 +246,7 @@ start = (anchor, { fica: semPrazo = false, jaVistos } = {}) => {
       targetEl = el;
       escondido = achado.abre ? anchor : null;
       trazer(el);
-      estavaAVista = true;
+      estavaNaJanela = true;
       larguraDoLugar = larguraEmVolta(el);
       compute();
       attach();
