@@ -91,7 +91,12 @@ module Carteira::ComAEquipe
     motivo = DO_QUE_FOI_LIDO[Carteira::Coberturas.motivo_do_pdf(apolice)]
     return if motivo.nil? || !falta_no_pdf?(motivo, apolice)
 
-    motivo unless SO_PARA_MANDAR.include?(motivo) && assuntos.exclude?(Carteira::Coberturas::PDF)
+    motivo unless so_para_mandar?(motivo, apolice) && assuntos.exclude?(Carteira::Coberturas::PDF)
+  end
+
+  # O PDF diferente do cadastro, mas do mesmo carro da mesma pessoa, já responde (#4184).
+  def so_para_mandar?(motivo, apolice)
+    SO_PARA_MANDAR.include?(motivo) || (motivo == PDF_DIFERENTE && !Carteira::Coberturas.parado?(apolice.coberturas))
   end
 
   # Um dos DO_PDF ainda é verdade.

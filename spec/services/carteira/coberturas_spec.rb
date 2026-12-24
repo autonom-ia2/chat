@@ -180,6 +180,23 @@ RSpec.describe Carteira::Coberturas, :aggregate_failures do
       expect(described_class.pronta?(apolice, described_class::PARCELA)).to be(false)
     end
 
+    # #4184
+    it 'a que terminou sem guardar o texto do PDF é pedida de novo quando o cliente pergunta, e só então' do
+      described_class.pedir(apolice)
+      apolice.update!(coberturas: { 'linhas' => [], 'pagamento' => {} })
+      travel(11.minutes)
+      expect(described_class.pronta?(apolice, described_class::TEXTO)).to be(false)
+      expect { described_class.pedir(apolice) }.not_to have_enqueued_job
+      expect { described_class.pedir(apolice, agora: true) }.to have_enqueued_job(Carteira::LerCoberturasJob).on_queue('leituras_agora').once
+      expect(described_class.lendo?(apolice)).to be(true)
+
+      Carteira::TextoDoPdf.tirar(apolice)
+      travel(11.minutes)
+      expect([described_class.pronta?(apolice, described_class::TEXTO), described_class.serve?(apolice, described_class::TEXTO)]).to all(be(true))
+      expect(described_class.lendo?(apolice)).to be(false)
+      expect(described_class.pedir(apolice, agora: true)).to be(false)
+    end
+
     it 'nada sem a flag, sem a leitura de PDF liberada ou sem a IA da conta' do
       allow(credencial).to receive(:configured?).and_return(false)
       expect { described_class.pedir(apolice) }.not_to have_enqueued_job
@@ -495,6 +512,70 @@ RSpec.describe Carteira::Coberturas, :aggregate_failures do
 
         expect(lidas).to eq('linhas' => [], 'diferente' => aviso)
         expect(cliente).not_to have_received(:create)
+      end
+
+      # #4184: a placa deste PDF é a EXM0A00.
+      describe 'da mesma pessoa e do mesmo carro' do
+        let(:danos) { { 'nome' => 'Danos materiais a terceiros', 'contratada' => true } }
+        let(:do_pagamento) { { 'pagamento' => { 'quantidade' => 10 }, 'numero' => 'EX-2026.001234', 'fim_vigencia' => '2027-11-12' } }
+
+        def com(**cadastro)
+          apolice.update!(numero: 'EX-9', numero_chave: 'EX9', placa: 'EXM0A00', **cadastro)
+          described_class.pedir(apolice)
+          responde({ 'nome' => 'Danos materiais a terceiros' })
+          ler
+        end
+
+        it 'responde pelo que está nele, e o aviso para a corretora continua; o arquivo não sai' do
+          com
+
+          expect(apolice.coberturas).to eq('linhas' => [danos], 'pagamento' => { 'quantidade' => 10 },
+                                           'diferente' => aviso.merge('mesmo_carro' => true))
+          expect(cliente).to have_received(:create).once
+          expect(described_class::ASSUNTOS.index_with { |assunto| described_class.serve?(apolice, assunto) })
+            .to eq('cobertura' => true, 'parcela' => true, 'pdf' => false, 'texto' => false)
+          expect(described_class.motivo_do_pdf(apolice)).to eq('pdf_diferente')
+          expect(described_class.pode_procurar?(apolice)).to be(true)
+          expect(Carteira::Pdf::Conferencia.aviso(apolice)).to include('caso' => 'igual')
+          expect(Carteira::ComAEquipe.motivo_do_pdf(apolice, ['texto'])).to be_nil
+          expect(Carteira::ComAEquipe.motivo_do_pdf(apolice, ['pdf'])).to eq(Carteira::ComAEquipe::PDF_DIFERENTE)
+        end
+
+        it 'também quando nem as datas do cadastro estão nele, ou quando ele é o da renovação' do
+          com(inicio_vigencia: '2024-01-10', fim_vigencia: '2025-01-10')
+          expect(apolice.coberturas).to include('linhas' => [danos], 'diferente' => include('caso' => 'igual', 'mesmo_carro' => true))
+
+          com(inicio_vigencia: '2025-11-12', fim_vigencia: '2026-11-12')
+          expect(apolice.coberturas).to include('linhas' => [danos], 'diferente' => include('caso' => 'renovacao', 'mesmo_carro' => true))
+        end
+
+        it 'com outra placa, ou sem placa no cadastro, continua parado, e nada dele responde' do
+          ['ABC1D23', nil].each do |placa|
+            com(placa: placa)
+
+            expect(apolice.coberturas).to eq('linhas' => [], 'pagamento' => {}, 'diferente' => aviso)
+            expect(described_class.pode_procurar?(apolice)).to be(false)
+            described_class.esquecer(apolice)
+          end
+        end
+
+        it 'com o CPF que não dá para comparar, com o de outra pessoa ou com o número de outro seguro, também' do
+          sem_cpf = do_pdf.campos.except('segurado_documento')
+          de_outro = do_pdf.campos.merge('segurado_documento' => '40050060007', 'segurado_nome' => 'Outra Pessoa')
+          [sem_cpf, de_outro].each do |campos|
+            lido = Carteira::Leitor::Resultado.lido(campos: campos, paginas_total: 2, paginas_enviadas: [1, 2])
+            allow(Carteira::Leitor::DoSeguro).to receive(:new).and_return(instance_double(Carteira::Leitor::DoSeguro, call: lido))
+            com
+            expect(described_class.parado?(apolice.coberturas)).to be(true)
+            described_class.esquecer(apolice)
+          end
+
+          allow(Carteira::Leitor::DoSeguro).to receive(:new).and_return(instance_double(Carteira::Leitor::DoSeguro, call: do_pdf))
+          create(:carteira_apolice, account: account, numero: 'EX-2026.001234', numero_chave: 'EX2026001234', fim_vigencia: '2027-11-12')
+          com
+          expect(apolice.coberturas).to include('linhas' => [], 'diferente' => include('caso' => 'numero'))
+          expect(described_class.parado?(apolice.coberturas)).to be(true)
+        end
       end
 
       it 'conferido pela corretora, é lido mesmo diferente, e a marca fica com as coberturas' do
