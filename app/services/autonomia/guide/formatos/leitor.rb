@@ -28,11 +28,13 @@ class Autonomia::Guide::Formatos::Leitor
     @vistos = Set.new
   end
 
-  def ler(nome, da_action: true, profundidade: 0)
-    return self if profundidade > PROFUNDIDADE || !@vistos.add?(nome.to_sym)
+  # `recebidos`: o que a chamada passou (`corpo(*CAMPOS)`), já lido por quem chama. Nil quando ninguém chamou (a action) ou
+  # quando não deu para saber. O mesmo método com outros argumentos é lido de novo: o `permit` dele muda.
+  def ler(nome, da_action: true, profundidade: 0, recebidos: nil)
+    return self if profundidade > PROFUNDIDADE || !@vistos.add?([nome.to_sym, recebidos])
 
     cadeia(nome).each_with_index do |metodo, indice|
-      chama_super = percorrer(metodo, da_action, profundidade)
+      chama_super = percorrer(metodo, da_action, profundidade, recebidos)
       fora_do_repositorio(metodo) if chama_super.nil? && indice.positive?
       break unless chama_super
     end
@@ -56,12 +58,12 @@ class Autonomia::Guide::Formatos::Leitor
   # Lê o método e diz se ele chama `super` (nil quando ele não mora nos
   # controllers do repositório). A cadeia só desce enquanto há `super`: o
   # override que não chama esconde o de baixo.
-  def percorrer(metodo, da_action, profundidade)
+  def percorrer(metodo, da_action, profundidade, recebidos)
     definicao = Formatos::Fontes.definicao(metodo)
     return unless definicao
 
     @atual = { metodo: metodo, arquivo: metodo.source_location.first, da_action: da_action, profundidade: profundidade,
-               escopo: Formatos::Locais.coletar(definicao.body, metodo.owner),
+               escopo: Formatos::Locais.coletar(definicao, metodo.owner, recebidos),
                apelidos: Formatos::UsoDaLeitura.apelidos(definicao.body, @caminhos) }
     chama_super = false
     pilha = [definicao.body].compact
@@ -218,7 +220,8 @@ class Autonomia::Guide::Formatos::Leitor
     return unless @caminhos.proprio?(node)
 
     @coleta.chamadas << [node.name, lugar(node)]
-    ler(node.name, da_action: atual[:da_action], profundidade: atual[:profundidade] + 1)
+    ler(node.name, da_action: atual[:da_action], profundidade: atual[:profundidade] + 1,
+                   recebidos: Formatos::Recebidos.da_chamada(node, atual[:escopo]))
   end
 
   def params_inteiro?(node)

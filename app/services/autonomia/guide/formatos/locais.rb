@@ -14,9 +14,10 @@ module Autonomia::Guide::Formatos::Locais
 
   module_function
 
-  def coletar(corpo, modulo)
-    escopo = Filtros::Escopo.new(modulo, {})
-    em_ordem(corpo) { |node| anotar(node, escopo) }
+  # `recebidos`: os argumentos de quem chamou o método (`Recebidos`); os parâmetros dele já começam com esse valor.
+  def coletar(definicao, modulo, recebidos = nil)
+    escopo = Filtros::Escopo.new(modulo, ::Autonomia::Guide::Formatos::Recebidos.por_nome(definicao, recebidos))
+    em_ordem(definicao.body) { |node| anotar(node, escopo) }
     escopo
   end
 

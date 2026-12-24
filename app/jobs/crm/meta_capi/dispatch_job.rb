@@ -182,13 +182,7 @@ class Crm::MetaCapi::DispatchJob < ApplicationJob
     whatsapp_token.present? ? post_events(whatsapp_token, row, payload) : response
   end
 
-  # A conexão de anúncios só envia quando pode ler a Meta agora e, no modo `partner` (token da plataforma,
-  # que enxerga Pixels de outros clientes), só para o Pixel que a própria conexão escolheu (#1047).
-  def ads_token_for?(ads_connection, row)
-    return false unless ads_connection&.readable?
-
-    ads_connection.own_token? || ads_connection.pixel_id.to_s == row.dataset_id.to_s
-  end
+  def ads_token_for?(ads_connection, row) = ads_connection.present? && ads_connection.sends_to_pixel?(row.dataset_id)
 
   def website_credentials(card)
     inbox = card.primary_conversation&.inbox || card.inbox

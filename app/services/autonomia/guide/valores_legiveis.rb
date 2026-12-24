@@ -67,16 +67,15 @@ class Autonomia::Guide::ValoresLegiveis
   def campo_legivel(campo, valor)
     return if composto?(valor)
 
-    texto = valor.is_a?(Array) ? valor.join(', ') : sim_ou_nao(valor)
+    texto = Array.wrap(valor).map { |item| valor_legivel(item) }.join(', ')
     "#{rotulo(campo)}: #{texto}" if texto.present?
   end
 
-  def sim_ou_nao(valor)
-    case valor
-    when true then I18n.t('autonomia.guide.values.yes')
-    when false then I18n.t('autonomia.guide.values.no')
-    else valor.to_s
-    end
+  # Sim ou não, no idioma de quem está olhando (#4167).
+  def valor_legivel(valor)
+    return valor.to_s unless [true, false].include?(valor)
+
+    I18n.t(valor ? 'yes' : 'no', scope: 'autonomia.guide.values')
   end
 
   def composto?(valor)

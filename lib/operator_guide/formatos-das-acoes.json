@@ -8689,6 +8689,20 @@
     "sem_corpo": false
   },
   "PATCH relacionamentos/seguros/:id": {
+    "campos": {
+      "bem": {},
+      "bonus": {},
+      "cep": {},
+      "comeca": {},
+      "nascimento": {},
+      "numero": {},
+      "placa": {},
+      "seguradora": {},
+      "sexo": {},
+      "termina": {},
+      "tipo": {},
+      "valor": {}
+    },
     "completo": true,
     "controller": "api/v1/accounts/relacionamentos/seguros#update",
     "origem": [
@@ -21483,6 +21497,41 @@
     "sem_corpo": false
   },
   "POST relacionamentos/seguros": {
+    "campos": {
+      "anteriorId": {},
+      "bem": {
+        "tipo": "string"
+      },
+      "bonus": {},
+      "cep": {
+        "tipo": "string"
+      },
+      "comeca": {},
+      "nascimento": {},
+      "numero": {
+        "tipo": "string"
+      },
+      "placa": {
+        "tipo": "string"
+      },
+      "seguradora": {
+        "obrigatorio": "pelo_modelo",
+        "tipo": "string"
+      },
+      "sexo": {},
+      "termina": {},
+      "tipo": {
+        "tipo": "string",
+        "um_de": [
+          "auto",
+          "residencial",
+          "vida",
+          "empresarial",
+          "outro"
+        ]
+      },
+      "valor": {}
+    },
     "completo": true,
     "controller": "api/v1/accounts/relacionamentos/seguros/apolices_novas#create",
     "modelo": "Carteira::Apolice",
@@ -21500,7 +21549,7 @@
       "app/controllers/api/v1/accounts/relacionamentos/carteira_controller.rb#corpo",
       "app/controllers/api/v1/accounts/relacionamentos/carteira_controller.rb#achar_seguro"
     ],
-    "sem_corpo": false
+    "sem_corpo": true
   },
   "POST relacionamentos/seguros/:id/desfazer_desfecho": {
     "completo": true,
@@ -21510,9 +21559,13 @@
       "app/controllers/api/v1/accounts/relacionamentos/carteira_controller.rb#corpo",
       "app/controllers/api/v1/accounts/relacionamentos/carteira_controller.rb#achar_seguro"
     ],
-    "sem_corpo": false
+    "sem_corpo": true
   },
   "POST relacionamentos/seguros/:id/nao_renovou": {
+    "campos": {
+      "motivo": {},
+      "texto": {}
+    },
     "completo": true,
     "controller": "api/v1/accounts/relacionamentos/seguros/desfechos#nao_renovou",
     "origem": [
@@ -21530,7 +21583,7 @@
       "app/controllers/api/v1/accounts/relacionamentos/carteira_controller.rb#corpo",
       "app/controllers/api/v1/accounts/relacionamentos/carteira_controller.rb#achar_seguro"
     ],
-    "sem_corpo": false
+    "sem_corpo": true
   },
   "POST relacionamentos/seguros/:id/voltar_a_ativo": {
     "completo": true,
@@ -21540,7 +21593,7 @@
       "app/controllers/api/v1/accounts/relacionamentos/carteira_controller.rb#corpo",
       "app/controllers/api/v1/accounts/relacionamentos/carteira_controller.rb#achar_seguro"
     ],
-    "sem_corpo": false
+    "sem_corpo": true
   },
   "POST relacionamentos/trazer/leituras": {
     "campos": {
@@ -30017,6 +30070,20 @@
     ]
   },
   "PUT relacionamentos/seguros/:id": {
+    "campos": {
+      "bem": {},
+      "bonus": {},
+      "cep": {},
+      "comeca": {},
+      "nascimento": {},
+      "numero": {},
+      "placa": {},
+      "seguradora": {},
+      "sexo": {},
+      "termina": {},
+      "tipo": {},
+      "valor": {}
+    },
     "completo": true,
     "controller": "api/v1/accounts/relacionamentos/seguros#update",
     "origem": [
@@ -30027,6 +30094,9 @@
     "sem_corpo": false
   },
   "PUT relacionamentos/seguros/:id/palavras": {
+    "campos": {
+      "texto": {}
+    },
     "completo": true,
     "controller": "api/v1/accounts/relacionamentos/seguros/palavras#update",
     "origem": [

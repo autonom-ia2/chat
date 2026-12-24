@@ -207,6 +207,34 @@ RSpec.describe Autonomia::Guide::Formatos do
     expect(formato('POST conversations/:id/mute')).not_to have_key('campos')
   end
 
+  # #4167 — os campos vão como argumento de `corpo(*CAMPOS)`, que faz o `permit`. A ação saía completa e sem campo
+  # nenhum, e o Guia recusava o pedido certo.
+  describe 'ação da carteira de seguros, que passa os campos para o `corpo` do controller' do
+    it 'tem os campos que o controller aceita', :aggregate_failures do
+      {
+        'PATCH relacionamentos/seguros/:id' => Carteira::Campos::COLUNAS.keys,
+        'PUT relacionamentos/seguros/:id' => Carteira::Campos::COLUNAS.keys,
+        'POST relacionamentos/seguros' => Carteira::Renovacao::ApoliceNova::CAMPOS,
+        'POST relacionamentos/seguros/:id/nao_renovou' => %w[motivo texto],
+        'PUT relacionamentos/seguros/:id/palavras' => %w[texto],
+        'PUT relacionamentos/seguros/renovacoes' => Carteira::Renovacao::SalvarAjustes::CAMPOS
+      }.each do |acao, campos|
+        expect(formato(acao)).to include('completo' => true, 'sem_corpo' => false), acao
+        expect(formato(acao)['campos'].keys).to match_array(campos), acao
+      end
+    end
+
+    it 'a que chama `corpo` sem argumento não recebe nada', :aggregate_failures do
+      %w[cancelar voltar_a_ativo renovou desfazer_desfecho].each do |nome|
+        expect(formato("POST relacionamentos/seguros/:id/#{nome}")).to include('completo' => true, 'sem_corpo' => true)
+      end
+    end
+
+    it 'não mistura os campos de um tipo de canal com os dos outros' do
+      expect(formato('POST inboxes').dig('campos', 'channel', 'campos').keys).not_to include('imap_address', 'website_url')
+    end
+  end
+
   # Medido em 03/10/2026: 218 de 360 ações com corpo (60,6%). Só sobe.
   it 'mantém o piso de cobertura das ações com corpo' do
     com_corpo = described_class.todos.values.reject { |item| item['sem_corpo'] }

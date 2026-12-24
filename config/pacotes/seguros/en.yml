@@ -31,6 +31,11 @@ en:
       vocabulario: 'Line of business: insurance. Talk about insurance, policy, coverage and renewal in plain language; policyholder only for someone who already has a policy; customer only for someone who already bought.'
   # Painel de desempenho do agente (#2226): o PDF e a planilha dizem "não fechou", nunca "perda".
   autonomia:
+    # Cartão do Guia que guarda a apólice nova (#4167).
+    guide:
+      renovacao_ganha:
+        de_alguem: 'This also marks %{nome}''s renewal as closed.'
+        sem_nome: 'This also marks the renewal as closed.'
     desempenho2:
       c:
         kpi:
