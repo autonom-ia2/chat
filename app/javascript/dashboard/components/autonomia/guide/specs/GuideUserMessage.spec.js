@@ -43,6 +43,28 @@ describe('GuideUserMessage', () => {
     expect(wrapper.text()).not.toContain('DEFAULT_MESSAGE');
   });
 
+  // #4083 — a mensagem entra na conversa antes de o arquivo terminar de subir.
+  it.each([
+    { nome: 'logo.png', tipo: 'imagem', previa: 'blob:logo' },
+    { nome: 'a.pdf', tipo: 'documento', previa: null },
+  ])('$nome ainda subindo: diz que está enviando', anexo => {
+    const texto = estado =>
+      montar({ anexos: [{ id: 1, ...anexo, estado }] }).text();
+
+    expect(texto('subindo')).toContain('AUTONOMIA_GUIDE.FILE.UPLOADING');
+    expect(texto('pronto')).not.toContain('AUTONOMIA_GUIDE.FILE.UPLOADING');
+  });
+
+  it('não foi enviada: diz e oferece mandar de novo', async () => {
+    const wrapper = montar({ texto: 'usa este logo', naoEnviada: true });
+    const aviso = wrapper.find('[data-nao-enviada]');
+
+    expect(aviso.text()).toContain('AUTONOMIA_GUIDE.NOT_SENT');
+    await aviso.find('button').trigger('click');
+
+    expect(wrapper.emitted('reenviar')).toHaveLength(1);
+  });
+
   it('mensagem de voz: o áudio toca com a duração já conhecida', () => {
     const wrapper = montar({ voz: { ...VOZ, estado: 'transcrevendo' } });
     const player = wrapper.findComponent({ name: 'GuideVoz' });

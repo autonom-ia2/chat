@@ -725,5 +725,30 @@ describe('avisos do Guia', () => {
       expect(wrapper.text()).not.toContain('Conexão caída.');
       wrapper.unmount();
     });
+
+    // #4083 — a mensagem que ainda espera a foto só existe na tela.
+    it.each(['marcarEsperando', 'marcarNaoEnviada'])(
+      'com mensagem por sair (%s), o aviso entra sem apagar a mensagem',
+      async marcar => {
+        const { API, useAvisosDoGuia } = await carregarModulos();
+        comDoisNovos(API);
+        const { useAutonomiaGuideStore } = await import(
+          'dashboard/store/modules/autonomiaGuide'
+        );
+        const store = useAutonomiaGuideStore();
+        store[marcar](store.addUserMessage('usa este logo').id, true);
+        await useAvisosDoGuia().carregar();
+
+        const wrapper = await abrirPainel(API, {
+          id: 3,
+          turnos: [turnoDeAviso(7, 'Primeiro.'), turnoDeAviso(8, 'Segundo.')],
+        });
+        await flushPromises();
+
+        expect(wrapper.text()).toContain('usa este logo');
+        expect(wrapper.findAll('[data-aviso]')).toHaveLength(2);
+        wrapper.unmount();
+      }
+    );
   });
 });
