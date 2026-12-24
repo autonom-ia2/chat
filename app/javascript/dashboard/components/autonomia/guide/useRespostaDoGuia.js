@@ -257,10 +257,11 @@ export function useRespostaDoGuia({
     // Aí não tem "Tentar de novo": o que ele fez está no cartão, com o desfazer,
     // e o aviso diz que fez — em vez de convidar a pedir outra vez.
     const execucao = data.execucao || null;
-    // #3158 (B8b) — a revisão de conversas que o turno começou também conta:
-    // repetir começaria outra, paga.
+    // A tarefa longa que o turno planejou (#936) e a revisão de conversas que ele
+    // começou (#3158, B8b) também contam: repetir faria outra, e a revisão é paga.
+    const tarefa = data.tarefa || null;
     const revisao = data.revisao || null;
-    const fez = fezAlgo(execucao) || Boolean(revisao);
+    const fez = fezAlgo(execucao) || Boolean(tarefa || revisao);
     const repetir = fez ? null : pergunta || ultimaPergunta();
     const aviso = chave =>
       fez ? t('AUTONOMIA_GUIDE.DONE_NO_REPLY') : t(chave);
@@ -270,6 +271,7 @@ export function useRespostaDoGuia({
         content: aviso('AUTONOMIA_GUIDE.ERROR'),
         repetir,
         execucao,
+        tarefa,
         revisao,
         pedidoId,
       });
@@ -285,7 +287,7 @@ export function useRespostaDoGuia({
         artigos: data.artigos || null,
         execucao,
         lembrancas: data.lembrancas || null,
-        tarefa: data.tarefa || null,
+        tarefa,
         graficos: data.graficos || null,
         revisao,
         pedidoId,
@@ -306,7 +308,7 @@ export function useRespostaDoGuia({
         acao: data.acao || null,
         artigos: data.artigos || null,
         execucao,
-        tarefa: data.tarefa || null,
+        tarefa,
         // #3158 — o número veio da ferramenta, não do modelo: o gráfico fica.
         graficos: data.graficos || null,
         revisao,
@@ -321,6 +323,7 @@ export function useRespostaDoGuia({
         antesDosPedidos,
         content: aviso('AUTONOMIA_GUIDE.UNAVAILABLE'),
         execucao,
+        tarefa,
         revisao,
         pedidoId,
         repetir,

@@ -185,7 +185,7 @@ module Autonomia
         navs = [resposta[:navigation]].compact
         Result.new(text: resposta[:text], navigation: navs.first, navigations: navs, grounded: false, confidence: nil,
                    available: true, escalate: false, execucao: execucao, acao: acao,
-                   graficos: @contexto&.graficos.presence, revisao: @contexto&.revisao)
+                   tarefa: @contexto&.tarefa, graficos: @contexto&.graficos.presence, revisao: @contexto&.revisao)
       end
 
       # O vetor da mensagem, pago uma vez: serve ao diagnóstico e à resposta.

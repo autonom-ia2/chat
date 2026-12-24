@@ -142,11 +142,11 @@ class Autonomia::Guide::ChatJob < ApplicationJob
     ::Autonomia::Guide::Pedido.concluir(pedido_id, @resultado.to_h.merge(seguinte))
   end
 
-  # O que o turno fez antes de cair: o que mudou na conta (#4083) e a revisão de conversas que começou (#3158, B8b). A tela
-  # mostra os cartões e não oferece "Tentar de novo", que faria tudo outra vez.
+  # O que o turno fez antes de cair: o que mudou na conta (#4083), a tarefa longa que planejou (#936) e a revisão de
+  # conversas que começou (#3158, B8b). A tela mostra os cartões e não oferece "Tentar de novo", que faria tudo outra vez.
   def feito_no_turno(pedido_id)
     turno = ::Autonomia::Guide::Turno.find_by(pedido_id: pedido_id)
-    { 'execucao' => turno&.execucao_para_tela, 'revisao' => turno&.revisao_para_tela }.compact
+    { 'execucao' => turno&.execucao_para_tela, 'tarefa' => turno&.tarefa_para_tela, 'revisao' => turno&.revisao_para_tela }.compact
   rescue StandardError => e
     Rails.logger.warn("[autonomia][guide][chat_job] feito no turno pedido=#{pedido_id} #{e.class}")
     {}

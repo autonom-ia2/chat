@@ -359,11 +359,11 @@ const definirConversa = id => {
 
 const conversaAtual = () => state.conversaId;
 
-// O turno que não trouxe resposta: se o Guia mexeu na conta ou começou uma
-// revisão de conversas (#3158, paga), diz isso e não oferece repetir; senão, o
-// aviso de sempre com o "Tentar de novo".
+// O turno que não trouxe resposta: se o Guia mexeu na conta, planejou uma tarefa
+// longa (#936) ou começou uma revisão de conversas (#3158, paga), diz isso e não
+// oferece repetir; senão, o aviso de sempre com o "Tentar de novo".
 const semResposta = (turno, aviso, avisos, pergunta) =>
-  fezAlgo(turno.execucao) || turno.revisao
+  fezAlgo(turno.execucao) || turno.tarefa || turno.revisao
     ? { content: avisos.fezSemResposta, repetir: null }
     : { content: aviso, repetir: pergunta };
 
@@ -407,6 +407,7 @@ const respostaDoTurno = (turno, avisos, pergunta = turno.pergunta) => {
   if (turno.status === 'failed') {
     return {
       execucao: turno.execucao || null,
+      tarefa: turno.tarefa || null,
       graficos: turno.graficos || null,
       revisao: turno.revisao || null,
       pedidoId: turno.pedido_id,

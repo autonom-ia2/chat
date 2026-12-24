@@ -3753,6 +3753,31 @@ describe('AutonomiaGuideContainer — nunca no escuro', () => {
       expect(wrapper.find('[data-tentar-de-novo]').exists()).toBe(false);
     });
 
+    it.each([
+      ['o trabalho caiu', { status: 'failed' }],
+      ['o Guia saiu do ar', { status: 'done', available: false }],
+      [
+        'a resposta não veio',
+        { status: 'done', available: true, retido: true },
+      ],
+    ])(
+      '%s depois de planejar a tarefa longa: mostra o cartão dela, sem Tentar de novo',
+      async (_, desfecho) => {
+        const tarefa = { id: 7, status: 'amostra_pronta' };
+        const resposta = await responderCom({ ...desfecho, tarefa });
+
+        expect(resposta).toMatchObject({
+          message: { content: 'AUTONOMIA_GUIDE.DONE_NO_REPLY' },
+          tarefa,
+          repetir: null,
+        });
+        expect(wrapper.findComponent({ name: 'GuideTarefa' }).exists()).toBe(
+          true
+        );
+        expect(wrapper.find('[data-tentar-de-novo]').exists()).toBe(false);
+      }
+    );
+
     it('o trabalho falhou depois de agir: mostra o cartão, sem Tentar de novo', async () => {
       const resposta = await responderCom({
         status: 'failed',

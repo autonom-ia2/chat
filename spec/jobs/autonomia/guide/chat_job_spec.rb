@@ -76,6 +76,21 @@ RSpec.describe Autonomia::Guide::ChatJob do
     expect(lido['revisao']).to eq({ 'id' => revisao.id, 'status' => 'na_fila' })
   end
 
+  # #936 — o turno caiu depois de planejar uma tarefa longa: repetir planejaria a mesma outra vez.
+  it 'a falha leva a tarefa longa que o turno planejou', :aggregate_failures do
+    conversa = Autonomia::Guide::Conversa.create!(account: conta, user: admin, titulo: 'contatos')
+    turno = Autonomia::Guide::Turno.abrir(conversa: conversa, pedido_id: pedido, pergunta: 'arrume os contatos', tela: 'home')
+    tarefa = Autonomia::Guide::Tarefa.create!(account: conta, user: admin, turno: turno, status: 'amostra_pronta',
+                                              descricao: 'Arrumar o nome dos contatos')
+    allow(Autonomia::Guide::Chat).to receive(:new).and_raise(StandardError, 'caiu')
+
+    rodar
+
+    lido = Autonomia::Guide::Pedido.ler(pedido, account: conta, user: admin)
+    expect(lido['status']).to eq('failed')
+    expect(lido['tarefa']).to eq({ 'id' => tarefa.id, 'status' => 'amostra_pronta' })
+  end
+
   it 'marca a falha quando a pessoa ou a conta já não existem' do
     rodar(user_id: 0)
 

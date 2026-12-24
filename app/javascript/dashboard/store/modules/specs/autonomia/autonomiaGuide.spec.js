@@ -571,6 +571,31 @@ describe('autonomiaGuide store — conversa guardada', () => {
     ]);
   });
 
+  // #936 — repetir planejaria a mesma tarefa longa outra vez.
+  it('falha e retida que planejaram uma tarefa longa mostram o cartão e não oferecem repetir', () => {
+    const tarefa = { id: 7, status: 'amostra_pronta' };
+    store.hidratar(
+      {
+        id: 1,
+        turnos: [
+          turno({ pedido_id: 'p2', status: 'retido', tarefa }),
+          turno({ pedido_id: 'p3', status: 'failed', tarefa }),
+        ],
+      },
+      { ...avisos, fezSemResposta: 'FIZ' }
+    );
+
+    const respostas = store.messages.filter(
+      m => m.message_type === 'assistant'
+    );
+    expect(
+      respostas.map(m => [m.repetir, m.message.content, m.tarefa])
+    ).toEqual([
+      [null, 'FIZ', tarefa],
+      [null, 'FIZ', tarefa],
+    ]);
+  });
+
   it('"Nova conversa" esquece a conversa guardada', () => {
     store.hidratar({ id: 4, turnos: [turno()] }, avisos);
 
