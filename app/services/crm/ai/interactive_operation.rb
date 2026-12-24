@@ -268,7 +268,7 @@ class Crm::Ai::InteractiveOperation # rubocop:disable Metrics/ClassLength
     test = @data['operation'] == 'agent_test'
     args = @inputs.except(:agent_id)
     result = if test
-               Autonomia::Agents::Playground.new(agent: agent, **args).run
+               Autonomia::Agents::Playground.new(agent: agent, account_user: @account_user, **args).run
              else
                Autonomia::Agents::Copilot.new(agent: agent, **args).suggest
              end

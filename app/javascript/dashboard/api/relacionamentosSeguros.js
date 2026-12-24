@@ -78,6 +78,14 @@ class RelacionamentosSegurosAPI extends ApiClient {
     return axios.delete(`${this.url}/seguros/${id}/pdf`);
   }
 
+  // #4148 — o "Desfazer" de quem acabou de guardar o primeiro PDF. `guardado`: o
+  // `pdfGuardado` que o guardar devolveu.
+  desfazerPdf(id, guardado) {
+    return axios.delete(`${this.url}/seguros/${id}/pdf`, {
+      data: { desfazer: guardado },
+    });
+  }
+
   // #2899 (E6.2) — anexar o PDF e ver o que mudou: enviar o arquivo para ler
   // (responde o id da leitura), perguntar pela leitura até sair de "lendo" e
   // guardar com os campos escolhidos (`usar`: nomes dos campos da gaveta).

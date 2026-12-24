@@ -17,6 +17,7 @@ const onDownloadClick = () => {
     :header-description="$t('AGENT_REPORTS.DESCRIPTION')"
   >
     <V4Button
+      data-guia="reports-download-agents"
       :label="$t('AGENT_REPORTS.DOWNLOAD_AGENT_REPORTS')"
       icon="i-ph-download-simple"
       size="sm"

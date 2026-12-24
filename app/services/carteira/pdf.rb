@@ -60,11 +60,12 @@ class Carteira::Pdf
   def guardar(arquivo)
     self.class.conferir!(arquivo)
     @apolice.with_lock(requires_new: true) do
+      marca = Carteira::Pdf::Desfazer.marca(@apolice)
       # Atribuir e salvar com `save!`: o `attach` devolve nulo em silêncio quando a apólice não salva.
       @apolice.pdf = { io: arquivo.tempfile, filename: "apolice-#{@apolice.id}.pdf", content_type: TIPO, identify: false }
       @apolice.save!
       Carteira::Coberturas.esquecer(@apolice)
-      anotar(ANEXADO)
+      anotar(ANEXADO, Carteira::Pdf::Desfazer.com_o_dono_de_agora(marca, @apolice))
     end
     @apolice
   end
@@ -80,6 +81,11 @@ class Carteira::Pdf
     arquivo = @apolice.with_lock(requires_new: true) { soltar }
     arquivo.purge_later
     @apolice
+  end
+
+  # O "Desfazer" de quem acabou de guardar o primeiro PDF. passo: o que `create` devolveu.
+  def desfazer(passo)
+    Carteira::Pdf::Desfazer.new(@apolice, user: @user, passo: passo).call
   end
 
   def link
@@ -103,8 +109,8 @@ class Carteira::Pdf
     arquivo
   end
 
-  def anotar(tipo)
-    @apolice.eventos.create!(tipo: tipo, quando: Time.current, user: @user)
+  def anotar(tipo, valores = {})
+    @apolice.eventos.create!(tipo: tipo, quando: Time.current, user: @user, valores: valores)
   end
 
   def exigir_pdf

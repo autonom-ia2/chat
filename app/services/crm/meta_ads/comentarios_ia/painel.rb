@@ -141,7 +141,7 @@ class Crm::MetaAds::ComentariosIa::Painel # rubocop:disable Metrics/ClassLength 
     raise Error, 'invalid_status' unless STATUSES.include?(status)
     raise Error, 'invalid_para_quem' if para_quem.to_s.strip.empty? && modos(quem).include?(Crm::MetaAdsCommentCare::NO_PRIVADO)
 
-    gravar!({ network: rede_do_cuidado, post_ids: @post_ids, inbox_id: @alvo['inbox_id'], message: message.to_s.strip.presence,
+    gravar!({ network: rede_do_cuidado, post_ids: @post_ids, inbox_id: @alvo['inbox_id'] || cuidado&.inbox_id, message: message.to_s.strip.presence,
               para_quem: para_quem.to_s.strip, phrases: Array(phrases).map(&:to_s), status: status, **quem,
               **Crm::MetaAds::ComentariosIa::Escrita.do_passo_2(@account, escrita) }, user)
   end
@@ -202,6 +202,13 @@ class Crm::MetaAds::ComentariosIa::Painel # rubocop:disable Metrics/ClassLength 
     return @cuidado if defined?(@cuidado)
 
     @cuidado = self.class.cuidado_do(@account.id, @alvo)
+  end
+
+  # #4010: a caixa do Instagram deste post ou anúncio, onde a venda acontece; nil sem ela. O cuidado de um anúncio só guarda a caixa
+  # quando vende.
+  def caixa_do_direct
+    id = @fonte.redes.dig('instagram', :inbox_id)
+    id && Inbox.find_by(id: id, account_id: @account.id)
   end
 
   private

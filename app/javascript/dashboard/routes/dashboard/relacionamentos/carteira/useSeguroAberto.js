@@ -149,6 +149,7 @@ export const useSeguroAberto = (fonte, id) => {
     voltarAAtivo: acao('voltarAAtivo'),
     corrigir: acao('corrigir'),
     tirarPdf: acao('tirarPdf'),
+    desfazerPdf: acao('desfazerPdf'),
     renovou: acao('renovou'),
     naoRenovou: acao('naoRenovou'),
     desfazerDesfecho: acao('desfazerDesfecho'),
