@@ -79,6 +79,15 @@ RSpec.describe Autonomia::Agents::Answerer::LinkSemMarca do
     expect(limpar('(https://x.com/Foo_(bar))')).to eq('(https://x.com/Foo_(bar))')
   end
 
+  # #4083: na tela do Guia o link fica com o nome dele, como apareceu enquanto a resposta era escrita.
+  it 'com `clicavel`, tira só a marca e deixa o link em markdown', :aggregate_failures do
+    texto = "Veja [o guia](https://exemplo.com/a?x=1&utm_source=openai).\n\n- ([site](https://outro.com/b?utm_source=openai))"
+
+    expect(described_class.limpar(texto, clicavel: true))
+      .to eq("Veja [o guia](https://exemplo.com/a?x=1).\n\n- ([site](https://outro.com/b))")
+    expect(described_class.limpar('Em https://exemplo.com/a?utm_source=openai.', clicavel: true)).to eq('Em https://exemplo.com/a.')
+  end
+
   it 'deixa intacto o texto sem URL', :aggregate_failures do
     expect(limpar('Olá, tudo bem? utm_source=openai fica.')).to eq('Olá, tudo bem? utm_source=openai fica.')
     expect(limpar(nil)).to be_nil

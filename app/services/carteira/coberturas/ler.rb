@@ -3,7 +3,8 @@
 # alguma resposta. Rodar de novo não paga outra leitura.
 #
 # SÃO DUAS PERGUNTAS PAGAS, cada uma guardada assim que chega: as coberturas primeiro, porque é com elas que se sabe que o PDF é
-# deste seguro, e o pagamento depois. O seguro que já tinha as coberturas lidas paga só a do pagamento.
+# deste seguro, e o pagamento depois. O seguro que já tinha as coberturas lidas paga só a do pagamento. Antes de cada uma, confere se
+# ainda há quem use a resposta (Carteira::Coberturas.pode_ler?).
 #
 # O PDF É DESTE SEGURO? (`deste_seguro?`) A tela aceita qualquer PDF, e o de outra apólice guardado por engano faria o agente
 # dizer a cobertura de outra pessoa ou de outro carro. São duas conferências:
@@ -45,7 +46,7 @@ class Carteira::Coberturas::Ler
   end
 
   def call
-    return unless Carteira::Coberturas.liberada?(@account) && falta_ler?
+    return unless Carteira::Coberturas.pode_ler?(@apolice) && falta_ler?
 
     @conferida_com = quem_e
     guardar_as_coberturas if !Carteira::Coberturas.lidas?(@apolice) || falta_ver_o_carro?

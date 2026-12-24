@@ -44,6 +44,9 @@ class Ctwa::TrackedLink < ApplicationRecord
 
   belongs_to :account
   belongs_to :inbox
+  # Saem com o link aqui, e não só em cascata pelo banco: é assim que o Desfazer do Guia os vê e devolve (#4165). O nome
+  # não é `clicks` porque `clicks_count` é o total do link, e o Rails o tomaria por contador da associação.
+  has_many :cliques, class_name: 'Ctwa::TrackedLinkClick', dependent: :delete_all, inverse_of: :tracked_link
 
   before_validation :generate_code, on: :create
   before_validation :normalize_allowed_origins

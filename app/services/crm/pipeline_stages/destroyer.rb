@@ -100,15 +100,17 @@ class Crm::PipelineStages::Destroyer
   # Repoint every place that named this stage as the default landing stage to the fallback, so new
   # conversations/cards keep a valid home. These are logical references (some lack a DB FK), scoped to
   # the stage's own account/pipeline so deleting a stage can never touch another tenant's rows.
-  # Bulk FK pointer swap — no validations/callbacks to run, so update_all is intentional.
+  # FK pointer swap — no validations/callbacks to run, so update_columns is intentional. One row at a time through the
+  # Guia's notebook, so its undo gives the stage back as the default (#4165).
   def reassign_default_stage!
-    account_id = @stage.account_id
-    fallback_id = fallback_stage.id
-    # rubocop:disable Rails/SkipsModelValidations
-    Crm::PipelineInbox.where(account_id: account_id, pipeline_id: @stage.pipeline_id, default_stage_id: @stage.id)
-                      .update_all(default_stage_id: fallback_id)
-    Crm::InboxSetting.where(account_id: account_id, default_stage_id: @stage.id).update_all(default_stage_id: fallback_id)
-    Crm::AgentBookingProfile.where(account_id: account_id, default_stage_id: @stage.id).update_all(default_stage_id: fallback_id)
-    # rubocop:enable Rails/SkipsModelValidations
+    da_etapa = { account_id: @stage.account_id, default_stage_id: @stage.id }
+    [Crm::PipelineInbox.where(da_etapa.merge(pipeline_id: @stage.pipeline_id)), Crm::InboxSetting.where(da_etapa),
+     Crm::AgentBookingProfile.where(da_etapa)].each do |apontam|
+      apontam.order(:id).lock.each do |registro|
+        ::Autonomia::Guide::Diario.anotando(registro) do
+          registro.update_columns(default_stage_id: fallback_stage.id) # rubocop:disable Rails/SkipsModelValidations
+        end
+      end
+    end
   end
 end

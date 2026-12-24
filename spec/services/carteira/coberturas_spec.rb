@@ -220,6 +220,35 @@ RSpec.describe Carteira::Coberturas, :aggregate_failures do
       ligar_o_seguro_no!(agente)
       expect(described_class.liberada?(account)).to be(true)
     end
+
+    # #4145: sem agente, quem usa é o cliente que tem o link da página.
+    it 'sem agente, lê só o seguro de quem tem um link de "Meus seguros" que abre, e a rotina continua sem ler' do
+      ligar_o_seguro_no!(Autonomia::Agents::Agent.find_by!(account_id: account.id), ligado: false)
+      guardar_pdf_na(create(:carteira_apolice, account: account, dono_documento: '40050060007'))
+      link = Carteira::LinkDosSeguros.criar!(apolice.contact)
+      expect { Carteira::CoberturasPendentesJob.perform_now }.not_to have_enqueued_job(Carteira::LerCoberturasJob)
+      expect { Carteira::Apolice.where(account: account).each { |uma| described_class.pedir(uma, agora: true) } }
+        .to have_enqueued_job(Carteira::LerCoberturasJob).once
+      expect(described_class.lendo?(apolice.reload)).to be(true)
+
+      leitor = described_class::Ler.new(apolice, apolice.coberturas_do_pdf, cliente: cliente)
+      allow(described_class::Pagamento).to receive(:new).and_return(instance_double(described_class::Pagamento, call: nil))
+      link.update!(cancelado_em: Time.current)
+      expect { leitor.call }.not_to(change { apolice.reload.coberturas })
+      expect(described_class.lendo?(apolice)).to be(false)
+
+      # Cancelado enquanto a primeira pergunta era respondida: a segunda não é paga.
+      link.update!(cancelado_em: nil)
+      resposta = { numero: 'EX-2026.001234', fim_vigencia: '2027-11-12', endosso: false, coberturas: [] }.to_json
+      allow(cliente).to receive(:create) { link.update!(cancelado_em: Time.current) && { text: resposta, usage: {} } }
+      expect { leitor.call }.to(change { apolice.reload.coberturas })
+      expect(described_class::Pagamento).not_to have_received(:new)
+
+      link.update!(cancelado_em: nil)
+      leitor.call
+      expect(described_class::Pagamento).to have_received(:new).once
+      expect(described_class.completa?(apolice.reload)).to be(true)
+    end
   end
 
   # Sem isso o PDF de outra pessoa, guardado por engano, iria para o cliente (#4146).

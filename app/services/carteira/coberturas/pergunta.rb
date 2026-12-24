@@ -29,7 +29,7 @@ class Carteira::Coberturas::Pergunta
 
   # -> a resposta do modelo, no esquema. Levanta Cortada, ou Desligada, SemIa e Falhou (as de Carteira::Leitor::Campos).
   def resposta_do_modelo(paginas, documento)
-    raise LEITURA::Desligada unless Carteira::Coberturas.liberada?(@account)
+    raise LEITURA::Desligada unless Carteira::Coberturas.confere?(@account)
 
     @cliente ||= cliente_da_conta
     perguntar(paginas, documento)

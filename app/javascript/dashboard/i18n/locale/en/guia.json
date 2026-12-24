@@ -78,6 +78,7 @@
     "LAUNCHER": "Platform Guide",
     "THINKING": "Reading your message…",
     "HIGHLIGHT_HERE": "it's here",
+    "HIGHLIGHT_SOON": "it will show up here",
     "KICK_OFF": "Ask me where anything is. I can also see the numbers in your account. If you ask, I make the change, and it can be undone for 5 days.",
     "GO_TO_SCREEN": "Go to screen",
     "GO_TO_SCREEN_NAMED": "Go to: {rotulo}",
@@ -98,9 +99,10 @@
     "WITHHELD": "I could not put an answer together right now. Try again or ask another way.",
     "ERROR": "I could not answer right now.",
     "SENDING": "I'm still answering your previous question.",
+    "ANSWERING": "Answering…",
     "RETRY": "Try again",
     "WRITE_WHILE_WORKING": "You can write while I work. If you want me to stop, just say so.",
-    "MID_WORK_NOT_SENT": "Your last message did not arrive. If you want me to stop, write again.",
+    "NOT_SENT": "Not sent.",
     "DONE_NO_REPLY": "I did what is below, but could not write the answer. Check it before asking again.",
     "STEP": {
       "READ_ACCOUNT": "Looking for the information…",
@@ -320,9 +322,11 @@
     "FILE": {
       "ATTACH": "Attach a photo or file",
       "REMOVE": "Remove {nome}",
-      "FAILED": "I could not attach this file. Try again.",
+      "NOT_UPLOADED": "Did not upload.",
+      "REFUSED": "I cannot open \"{nome}\". Send a photo, a PDF, Word or Excel.",
+      "REFUSED_MANY": "I cannot open {n} files. Send photos, PDF, Word or Excel of up to 25 MB.",
+      "TOO_LARGE": "\"{nome}\" is too big. Send a photo, a PDF, Word or Excel of up to 25 MB.",
       "UPLOADING": "Uploading…",
-      "WAIT": "Wait for the file to finish uploading, then send.",
       "DEFAULT_MESSAGE": "Take a look at what I sent.",
       "DROP": "Drop here to attach",
       "LIMIT": "The Guide reads up to {max} files per conversation. Start a new conversation to send others."
