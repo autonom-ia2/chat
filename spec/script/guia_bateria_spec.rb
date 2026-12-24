@@ -26,7 +26,7 @@ RSpec.describe 'Bateria do Guia: teto, partes e placar' do
     it 'troca a reserva pelo custo real quando a resposta volta, com a busca na web' do
       ida = do_guia
       expect(caixa.autorizar(ida)).to be_nil
-      expect(caixa.gasto).to be > 0.04
+      expect(caixa.gasto).to be_within(0.001).of(0.04)
 
       caixa.lancar(ida, resposta({ usage: { input_tokens: 10_000, output_tokens: 1_000 },
                                    output: [{ type: 'web_search_call' },
@@ -299,6 +299,15 @@ RSpec.describe 'Bateria do Guia: teto, partes e placar' do
       expect(parar.call(C10: errada.merge('graves' => ['mudou enviadas']))).to be(true)
       expect(parar.call(C10: { 'situacao' => 'ERRO' })).to be(true)
       expect(parar.call(N04: { 'situacao' => 'pulado', 'idas' => 0 })).to be(true)
+    end
+
+    it 'dá ao passo seguinte só o que sobrou do teto da prova, e recusa a mesma fala duas vezes', :aggregate_failures do
+      primeiro, *resto = casos
+      placares = [{ 'custo' => 0.0912, 'casos' => [primeiro] }, { 'custo' => 0.5, 'casos' => resto.first(3) }]
+
+      expect(described_class.passos(placares)).to include(parar: false, proximo_teto: 1.4)
+      expect(described_class.passos([{ 'custo' => 0.1, 'casos' => [primeiro.merge('situacao' => 'ERRO')] }])).to include(proximo_teto: 0.0)
+      expect { described_class.passos([placares.first, placares.first]) }.to raise_error(ArgumentError, /mesma fala/)
     end
   end
 
