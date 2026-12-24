@@ -1263,6 +1263,32 @@ describe('AutonomiaGuideContainer — voz e anexos', () => {
     expect(balao.text()).toContain('quantos leads eu tenho');
   });
 
+  // #4197 — "mova esses" falado: vale o que estava na tela quando a pessoa mandou o áudio.
+  it('a pessoa muda de tela enquanto o áudio vira texto: vai a tela de quando ela falou', async () => {
+    pedidoAberto();
+    let transcrito;
+    AutonomiaGuideAPI.transcrever.mockReturnValue(
+      new Promise(pronto => {
+        transcrito = pronto;
+      })
+    );
+    const antes = rotaAtual.name;
+    rotaAtual.name = 'crm_kanban_index';
+    wrapper = mountGuide();
+    composer().props('onEnviarVoz')({ audio, duracao: 4 });
+    rotaAtual.name = 'agent_list';
+    transcrito({ data: { texto: 'mova esses' } });
+    await flushPromises();
+    rotaAtual.name = antes;
+
+    expect(AutonomiaGuideAPI.chat).toHaveBeenCalledWith(
+      expect.objectContaining({
+        message: 'mova esses',
+        routeContext: 'crm_kanban_index',
+      })
+    );
+  });
+
   it('transcrição que falha: erro no balão, nada pedido, e tentar de novo funciona', async () => {
     pedidoAberto();
     AutonomiaGuideAPI.transcrever

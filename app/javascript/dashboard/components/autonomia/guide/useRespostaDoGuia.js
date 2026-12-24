@@ -998,6 +998,8 @@ export function useRespostaDoGuia({
     const registro = store.addUserMessage('', {
       voz: { audio, url: URL.createObjectURL(audio), duracao },
     });
+    // A tela é a de agora: a pessoa pode mudar de lugar enquanto o áudio vira texto (#4197).
+    contextoDa(registro);
     transcreverMensagem(registro, conta, pedido);
     return true;
   };
