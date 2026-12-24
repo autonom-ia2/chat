@@ -138,7 +138,7 @@ const ligar = telefone => `tel:${soDigitos(telefone)}`;
           <p
             v-if="escolher"
             data-escolher
-            class="m-0 text-base font-medium text-bk-strong"
+            class="m-0 -mb-1 text-base font-medium text-bk-strong"
           >
             {{ tm('ASSISTENCIA.ESCOLHER') }}
           </p>
