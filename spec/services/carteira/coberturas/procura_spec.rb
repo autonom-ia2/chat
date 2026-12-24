@@ -375,7 +375,8 @@ RSpec.describe Carteira::Coberturas::Procura, :aggregate_failures do
     end
 
     it 'o CPF do condutor, na página com o número desta apólice, não cala as seguintes; a página só dele não responde' do
-      paginas = ['Segurada CPF 123.456.789-09', 'Apólice EX-2026.001234 Condutor CPF 529.982.247-25 com desconto', 'Vidros: franquia R$ 420,00']
+      paginas = ['Apólice EX-2026.001234 Segurada CPF 123.456.789-09', 'Apólice EX-2026.001234 Condutor CPF 529.982.247-25 com desconto',
+                 'Vidros: franquia R$ 420,00']
       [{}, { 'conferido' => { 'usar' => 'anexar' } }, { 'conferido' => { 'usar' => 'certo', 'outro_documento' => true } }].each do |marca|
         com_o_texto(*paginas, guardado: lidas.except('so_dele').merge(marca))
         responde([['Vidros: franquia R$ 420,00', 3]])
@@ -384,6 +385,27 @@ RSpec.describe Carteira::Coberturas::Procura, :aggregate_failures do
         responde([['com desconto', 2]])
         expect(procurar).to be_nil
       end
+    end
+
+    it 'no PDF do casal, a apólice em que ele é só o condutor não responde' do
+      paginas = ['Apólice EX-2026.001234 Segurada CPF 123.456.789-09', 'Vidros: franquia R$ 420,00',
+                 'Apólice EX-2026.009999 Segurado CPF 529.982.247-25 Condutora CPF 123.456.789-09 Farol: franquia R$ 888,00',
+                 'Vidros: franquia R$ 999,00']
+      com_o_texto(*paginas, guardado: lidas.except('so_dele').merge('conferido' => { 'usar' => 'anexar' }))
+      { ['Vidros: franquia R$ 420,00', 2] => ['Vidros: franquia R$ 420,00'], ['Farol: franquia R$ 888,00', 3] => nil,
+        ['Vidros: franquia R$ 999,00', 4] => nil }.each do |trecho, esperado|
+        responde([trecho])
+        expect(trechos).to eq(esperado)
+      end
+    end
+
+    it 'o PDF conferido com outro documento e o CPF do condutor na capa responde' do
+      capa = 'Apólice EX-2026.001234 Segurada CPF 529.982.247-25 Condutor CPF 123.456.789-09 Farol: R$ 310,00'
+      com_o_texto(capa, 'Vidros: franquia R$ 420,00',
+                  guardado: lidas.except('so_dele').merge('conferido' => { 'usar' => 'certo', 'outro_documento' => true }))
+      responde([['Farol: R$ 310,00', 1], ['Vidros: franquia R$ 420,00', 2]])
+
+      expect(trechos).to match([include('Farol: R$ 310,00'), 'Vidros: franquia R$ 420,00'])
     end
 
     it 'com a lista vazia, só responde se o número e o fim da vigência deste seguro estão no texto' do
