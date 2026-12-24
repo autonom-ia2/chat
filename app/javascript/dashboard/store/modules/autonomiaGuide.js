@@ -39,7 +39,7 @@ export const TIPOS_DE_ANEXO =
 let nextId = 1;
 
 const anexos = criarAnexosDaConversa(state);
-const { arquivosPendentes, levarAnexos } = anexos;
+const { arquivosPendentes, levarAnexos, recolocarAnexos } = anexos;
 
 // Acima disso não é recado para quem usa: é dump, stack trace ou corpo de resposta.
 const MOTIVO_MAX_CARACTERES = 160;
@@ -234,16 +234,15 @@ const marcarJunto = (id, pedidoId) => {
   state.messages.splice(resposta, 0, registro);
 };
 
-// A mensagem que virou pergunta própria desce para depois da resposta que chegou
-// enquanto ela esperava: é na ordem em que o Guia a lê.
+// A mensagem que não entrou na resposta que chegou enquanto ela esperava desce para
+// o fim: é na ordem em que o Guia a lê.
 const descerParaDepoisDaResposta = id => {
   const indice = state.messages.findIndex(m => m.id === id);
   const resposta = state.messages.findLastIndex(
     m => m.message_type === 'assistant'
   );
   if (indice < 0 || resposta <= indice) return;
-  const [registro] = state.messages.splice(indice, 1);
-  state.messages.splice(resposta, 0, registro);
+  state.messages.push(...state.messages.splice(indice, 1));
 };
 
 const temPedido = pedidoId =>
@@ -256,16 +255,20 @@ const vezesQueEscreveu = texto =>
   ).length;
 
 // A mensagem do meio que faltou na conversa reaberta volta para a tela. Já
-// respondida junto com outra, fica antes daquela resposta. -> o id dela.
-const devolverPergunta = (texto, juntoDe = null) => {
+// respondida junto com outra, fica antes daquela resposta. `mostra` é o que o balão
+// diz, e `arquivos`, os que foram com ela. -> o id dela.
+const devolverPergunta = (
+  content,
+  { mostra = content, juntoDe = null, arquivos = [] } = {}
+) => {
   const id = nextId;
   nextId += 1;
   const registro = {
     id,
     message_type: 'user',
-    message: { content: texto },
-    texto,
-    anexos: [],
+    message: { content },
+    texto: mostra,
+    anexos: recolocarAnexos(id, arquivos),
     voz: null,
   };
   const resposta = juntoDe

@@ -97,21 +97,28 @@ export function useRespostaDoGuia({
   // escreveu bem quando o Guia terminava): a tela as busca depois, na ordem.
   // -> [{ id, pergunta }]
   const filaDepois = [];
-  // As mensagens que esperam anexo subir, ou a vez delas (`enviarNaVez`), e a
-  // promessa de quando todas tiverem saído.
-  let esperandoSair = new Set();
-  let saidas = Promise.resolve();
+  // As mensagens de uma conversa que esperam anexo subir, ou a vez delas
+  // (`enviarNaVez`): quais são, a promessa de quando todas tiverem saído e o que
+  // as seguintes precisam das que já saíram, mesmo com outra conversa na tela.
+  const novaSaida = () => ({
+    esperando: new Set(),
+    todas: Promise.resolve(),
+    conversa: null,
+    pedido: null,
+    arquivos: [],
+  });
+  let saindo = novaSaida();
   // Outra conversa na tela: a pergunta nova não espera as da anterior.
   const esquecerFila = () => {
     filaDepois.splice(0, filaDepois.length);
-    esperandoSair = new Set();
-    saidas = Promise.resolve();
+    saindo = novaSaida();
   };
 
   // As mensagens escritas no meio do trabalho, do envio até a tela saber o que
   // houve com cada uma (`resolverDoMeio`).
   // Também passa por aqui a que esperou os anexos subirem (`enviarNaVez`).
-  // -> [{ registroId, texto, vezes, conta, conversa, pedido, falhou }]
+  // -> [{ registroId, texto, mostra, arquivos, vezes, conta, conversa, trabalhava,
+  //       pedido, falhou }]
   const doMeio = [];
 
   // Quem desmonta o painel não quer mais a resposta.
@@ -122,6 +129,8 @@ export function useRespostaDoGuia({
   const cracha = Symbol('guia');
   onBeforeUnmount(() => {
     desmontado = true;
+    // A mensagem que espera a foto subir não fica presa a uma voz que parou aqui.
+    isSending.value = false;
     // A conversa embutida é a mesma do painel lateral (#859): sair da tela não
     // apaga o que a pessoa conversou, ela continua no painel — e a pergunta que
     // ainda esperava resposta fica solta para o painel terminar de buscar.
@@ -358,10 +367,12 @@ export function useRespostaDoGuia({
   };
 
   // A tela embutida já saiu: o painel lateral busca a resposta (`adotarPendente`).
-  const deixarParaOPainel = (id, conta, pergunta) => {
-    if (store.temPendente()) return;
+  const deixarParaOPainel = async (id, conta, { registroId, texto }) => {
+    await quando(() => !store.temPendente());
+    const naTela = messages.some(item => item.id === registroId);
+    if (accountId.value !== conta || !naTela) return;
     const chave = store.abrirPendente(conta, cracha);
-    store.registrarPedidoPendente(chave, id, pergunta);
+    store.registrarPedidoPendente(chave, id, texto);
     store.soltarPendente(cracha);
   };
 
@@ -391,7 +402,11 @@ export function useRespostaDoGuia({
           ? store.temPedido(pedido.id)
           : store.vezesQueEscreveu(texto) >= item.vezes;
         if (jaVeio) return;
-        registroId = store.devolverPergunta(texto, pedido?.junto_de);
+        registroId = store.devolverPergunta(texto, {
+          mostra: item.mostra,
+          juntoDe: pedido?.junto_de,
+          arquivos: item.arquivos,
+        });
       }
       if (!pedido) {
         // O pedido anterior continua: a pessoa precisa saber que o "pare" não chegou.
@@ -401,12 +416,16 @@ export function useRespostaDoGuia({
       store.marcarEsperando(registroId, false);
       if (pedido.junto_de) {
         store.marcarJunto(registroId, pedido.id);
+        // Entrou noutro pedido: o que estava em curso quando ela escreveu acabou.
+        if (pedido.junto_de !== item.trabalhava) {
+          store.descerParaDepoisDaResposta(registroId);
+        }
       } else {
         // A primeira pergunta abre a conversa no servidor.
         if (pedido.conversa_id) store.definirConversa(pedido.conversa_id);
         store.descerParaDepoisDaResposta(registroId);
         if (desmontado) {
-          deixarParaOPainel(pedido.id, conta, texto);
+          deixarParaOPainel(pedido.id, conta, { registroId, texto });
           return;
         }
         filaDepois.push({ id: pedido.id, pergunta: texto });
@@ -667,9 +686,9 @@ export function useRespostaDoGuia({
   // servidor já conhece.
   const livre = () => Boolean(store.pendente()?.id) || !ocupado.value;
 
-  // `anterior`: o que precisa sair antes. `trabalhava`: o pedido em curso quando a
-  // pessoa enviou.
-  const perguntarNaVez = async (registro, anterior, trabalhava) => {
+  // `fila`: as mensagens da mesma conversa que esperam sair (`novaSaida`).
+  // `trabalhava`: o pedido em curso quando a pessoa enviou.
+  const perguntarNaVez = async (registro, fila, trabalhava) => {
     const conta = accountId.value;
     const conversa = store.conversaAtual();
     const { id: registroId, message } = registro;
@@ -678,6 +697,9 @@ export function useRespostaDoGuia({
     const doEnvio = {
       registroId,
       texto,
+      mostra: registro.texto,
+      arquivos: store.arquivosDaMensagem(registroId).map(item => ({ ...item })),
+      trabalhava,
       vezes: store.vezesQueEscreveu(texto),
       conta,
       conversa,
@@ -693,10 +715,16 @@ export function useRespostaDoGuia({
     };
     const jaProntos = store.arquivosProntos();
     const anexos = prontosPara(registroId);
-    await anterior;
+    // Com o Guia parado, as que ela escreveu antes saem primeiro.
+    if (!trabalhava) await fila.todas;
     const { signedIds, falhou, recusados } = await anexos;
+    doEnvio.arquivos.forEach((item, indice) => {
+      item.signedId = signedIds[indice];
+    });
     if (accountId.value !== conta) return;
-    if (recusados.length && naTela()) {
+    // Sem o campo desta tela, a mensagem fica como não enviada: o "Tentar de novo"
+    // do painel a devolve ao campo dele.
+    if (recusados.length && naTela() && !desmontado) {
       aoDevolver(devolver(registroId, recusados));
       return;
     }
@@ -706,18 +734,27 @@ export function useRespostaDoGuia({
       if (naTela()) await quando(livre);
       if (accountId.value !== conta) return;
       const presente = naTela();
-      doEnvio.conversa = conversa || (presente ? store.conversaAtual() : null);
+      doEnvio.conversa =
+        conversa || fila.conversa || (presente ? store.conversaAtual() : null);
       try {
         ({ data: doEnvio.pedido } = await abrirPedidoNoServidor(
           {
             ...payload,
             history: presente ? store.toHistory() : [],
-            arquivos: [...new Set([...jaProntos, ...signedIds])],
+            arquivos: [
+              ...new Set([...jaProntos, ...fila.arquivos, ...signedIds]),
+            ],
             conversaId: doEnvio.conversa,
-            juntoDe: (presente && store.pendente()?.id) || trabalhava,
+            juntoDe:
+              (presente && store.pendente()?.id) || trabalhava || fila.pedido,
           },
           naTela
         ));
+        const { id, junto_de: juntoDe, conversa_id: aberta } = doEnvio.pedido;
+        doEnvio.conversa = aberta || doEnvio.conversa;
+        fila.conversa = doEnvio.conversa;
+        fila.pedido = juntoDe || id;
+        fila.arquivos.push(...signedIds);
       } catch {
         doEnvio.falhou = true;
       }
@@ -741,14 +778,12 @@ export function useRespostaDoGuia({
     aoPerguntar();
     falhouAoAbrir.value = false;
     store.marcarEsperando(registro.id, true);
-    const esperando = esperandoSair;
-    esperando.add(registro.id);
-    const saida = perguntarNaVez(
-      registro,
-      trabalhava ? null : saidas,
-      trabalhava
-    ).finally(() => esperando.delete(registro.id));
-    saidas = Promise.allSettled([saidas, saida]);
+    const fila = saindo;
+    fila.esperando.add(registro.id);
+    const saida = perguntarNaVez(registro, fila, trabalhava).finally(() =>
+      fila.esperando.delete(registro.id)
+    );
+    fila.todas = Promise.allSettled([fila.todas, saida]);
     return true;
   };
 
@@ -771,7 +806,7 @@ export function useRespostaDoGuia({
     const texto = temTexto ? message : '';
     const naVez =
       ocupado.value ||
-      esperandoSair.size > 0 ||
+      saindo.esperando.size > 0 ||
       pendentes.value.some(item => item.estado !== 'pronto');
     if (naVez) {
       return enviarNaVez(

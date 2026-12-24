@@ -65,6 +65,11 @@ const transcrevendo = ref(false);
 const subindoAnexos = ref(false);
 // Há gravação no campo: nenhuma outra mensagem sai até ela ser enviada ou apagada.
 const gravandoVoz = ref(false);
+// O que o campo diz enquanto espera. Sem nada: "Respondendo…".
+const textoOcupado = computed(() => {
+  if (subindoAnexos.value) return t('AUTONOMIA_GUIDE.FILE.UPLOADING');
+  return transcrevendo.value ? t('AUTONOMIA_GUIDE.VOICE.TRANSCRIBING') : '';
+});
 const chatContainer = ref(null);
 const composerRef = ref(null);
 let requestSequence = 0;
@@ -467,9 +472,12 @@ onBeforeUnmount(() => {
         ref="chatContainer"
         role="log"
         :aria-label="$t('AUTONOMIA_COPILOT.LOG', { nome: panelTitle })"
-        class="flex-1 flex px-4 py-5 overflow-y-auto items-start"
+        class="flex-1 flex px-4 py-4 overflow-y-auto items-start"
       >
-        <div v-if="hasMessages" class="space-y-5 flex-1 flex flex-col w-full">
+        <div
+          v-if="hasMessages"
+          class="space-y-4 md:space-y-6 flex-1 flex flex-col w-full"
+        >
           <template v-for="(item, index) in naConversa" :key="item.id">
             <GuideUserMessage
               v-if="item.message_type === 'user'"
@@ -579,7 +587,7 @@ onBeforeUnmount(() => {
 
       <div
         v-if="hasAgents"
-        class="px-4 pt-2 pb-3 border-t border-n-weak bg-n-solid-1"
+        class="px-4 pt-2 pb-4 border-t border-n-weak bg-n-solid-1"
       >
         <!-- Uma conversa, um composer: trocar de conversa descarta a gravação que esperava a vez. -->
         <GuideComposer
@@ -591,9 +599,7 @@ onBeforeUnmount(() => {
           :on-enviar-voz="enviarVoz"
           :vagas="vagas"
           :recado="recado"
-          :texto-ocupado="
-            subindoAnexos ? $t('AUTONOMIA_GUIDE.FILE.UPLOADING') : ''
-          "
+          :texto-ocupado="textoOcupado"
           :texto-de-espera="$t('AUTONOMIA_COPILOT.VOICE_WAITING')"
           :placeholder="
             $t('AUTONOMIA_COPILOT.PLACEHOLDER', { nome: panelTitle })

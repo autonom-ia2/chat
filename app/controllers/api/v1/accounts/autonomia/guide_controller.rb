@@ -152,9 +152,10 @@ class Api::V1::Accounts::Autonomia::GuideController < Api::V1::Accounts::BaseCon
   end
 
   def erro_do_arquivo(file, content_type)
-    return I18n.t('autonomia.guide.file.invalid_type') unless ::Autonomia::Guide::Arquivos.legivel?(content_type)
+    nome = file.original_filename.truncate(30, omission: '…')
+    return I18n.t('autonomia.guide.file.invalid_type', nome: nome) unless ::Autonomia::Guide::Arquivos.legivel?(content_type)
 
-    I18n.t('autonomia.guide.file.too_large') if file.size > ::Autonomia::Guide::Arquivos::MAX_BYTES
+    I18n.t('autonomia.guide.file.too_large', nome: nome) if file.size > ::Autonomia::Guide::Arquivos::MAX_BYTES
   end
 
   LIMITE_DE_EXECUCOES = 50

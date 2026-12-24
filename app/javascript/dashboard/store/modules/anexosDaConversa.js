@@ -4,8 +4,8 @@
 //
 // Cada arquivo: { id, nome, tipo, previa, estado, signedId, turno, arquivo,
 // subida }. `estado` é subindo | pronto | erro; `turno` é a mensagem que o levou
-// (`null` enquanto espera no campo); `arquivo` é o do aparelho, guardado até
-// subir, para tentar de novo; `subida` é a promessa do envio em curso.
+// (`null` enquanto espera no campo); `arquivo` é o do aparelho, guardado para
+// tentar de novo; `subida` é a promessa do envio em curso.
 const revogar = url => {
   if (url) URL.revokeObjectURL(url);
 };
@@ -58,6 +58,24 @@ export const criarAnexosDaConversa = state => {
     return id;
   };
 
+  // A mensagem que volta para a conversa traz os arquivos dela: o que não tinha
+  // subido vai de novo com o "Tentar de novo".
+  const recolocarAnexos = (mensagemId, arquivos) =>
+    arquivos.map(({ nome, tipo, arquivo, signedId }) => {
+      const id = addArquivo(nome, {
+        tipo,
+        previa: tipo === 'imagem' ? URL.createObjectURL(arquivo) : null,
+        arquivo,
+      });
+      const item = state.arquivos.find(a => a.id === id);
+      Object.assign(item, {
+        turno: mensagemId,
+        estado: signedId ? 'pronto' : 'erro',
+        signedId: signedId || null,
+      });
+      return noBalao(item);
+    });
+
   const guardarSubida = (id, subida) => {
     const item = state.arquivos.find(a => a.id === id);
     if (item) item.subida = subida;
@@ -70,7 +88,6 @@ export const criarAnexosDaConversa = state => {
     if (!item) return false;
     item.estado = estado;
     item.signedId = signedId;
-    if (estado === 'pronto') item.arquivo = null;
     const noEnvio = state.messages
       .find(m => m.id === item.turno)
       ?.anexos.find(anexo => anexo.id === id);
@@ -140,6 +157,7 @@ export const criarAnexosDaConversa = state => {
     arquivosPendentes,
     arquivosDaMensagem,
     levarAnexos,
+    recolocarAnexos,
     addArquivo,
     guardarSubida,
     marcarArquivo,

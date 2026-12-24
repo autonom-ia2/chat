@@ -54,7 +54,8 @@ export const useRolagemDoGuia = recipiente => {
   };
 
   // Uma mensagem não foi enviada e desceu para o fim. Quem estava no fim a vê, e a
-  // resposta que ainda cresce não a esconde. Quem lia mais acima não sai do lugar.
+  // tela fica parada ali: a resposta que ainda cresce não a leva de volta ao começo.
+  // Quem lia mais acima não sai do lugar.
   const mostrarFalha = async () => {
     const el = recipiente.value;
     if (!el) return;

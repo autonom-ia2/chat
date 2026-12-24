@@ -409,6 +409,7 @@ useAvisosNaConversa({
   embutido: props.embutido,
   showPanel,
   isSending,
+  temMensagemPorSair: () => messages.some(m => m.esperando || m.naoEnviada),
   falhouAoAbrir,
   abrirConversa,
   reabrirConversaAtual,
@@ -442,6 +443,7 @@ watch(
     // Um deles não pode entrar: o pedido fica no campo, com o motivo.
     if (recado.value) {
       devolverAoCampo(props.pedidoInicial);
+      emit('pedidoInicialEnviado');
       return;
     }
     if (sendMessage(props.pedidoInicial)) emit('pedidoInicialEnviado');
@@ -986,6 +988,9 @@ const classeDoPainel = computed(() =>
           :on-enviar-voz="enviarVoz"
           :vagas="vagas"
           :recado="recado"
+          :texto-ocupado="
+            transcrevendo ? $t('AUTONOMIA_GUIDE.VOICE.TRANSCRIBING') : ''
+          "
           @send="sendMessage"
           @sem-microfone="useAlert($t('AUTONOMIA_GUIDE.VOICE.NO_MIC'))"
           @gravacao-falhou="useAlert($t('AUTONOMIA_GUIDE.VOICE.RECORD_FAILED'))"

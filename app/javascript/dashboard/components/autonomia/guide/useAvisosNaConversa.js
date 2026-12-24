@@ -10,6 +10,7 @@ export function useAvisosNaConversa({
   embutido,
   showPanel,
   isSending,
+  temMensagemPorSair,
   falhouAoAbrir,
   abrirConversa,
   reabrirConversaAtual,
@@ -20,11 +21,12 @@ export function useAvisosNaConversa({
 
   // #935 — com aviso novo, abrir o painel traz a conversa do servidor (o aviso é
   // um turno dela) e marca os avisos como vistos. Com o painel aberto, o aviso que
-  // chega pelo ActionCable entra do mesmo jeito. Pergunta em curso não é cortada:
-  // o aviso espera a próxima abertura.
+  // chega pelo ActionCable entra do mesmo jeito. Pergunta em curso não é cortada,
+  // nem a que ainda espera a foto subir ou não foi enviada (#4083): o aviso espera
+  // a próxima abertura.
   const { quantidade: avisosNovos, marcarVistos } = useAvisosDoGuia();
   const trazerAvisos = async () => {
-    if (embutido || isSending.value) return;
+    if (embutido || isSending.value || temMensagemPorSair()) return;
     await abrirConversa(
       () => AutonomiaGuideAPI.conversaAtual(),
       () => {

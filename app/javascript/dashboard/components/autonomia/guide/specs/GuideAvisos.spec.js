@@ -229,5 +229,36 @@ describe('avisos do Guia', () => {
       expect(avisos.quantidade.value).toBe(0);
       wrapper.unmount();
     });
+
+    // #4083 — a mensagem que ainda espera a foto não some da tela.
+    it.each(['marcarEsperando', 'marcarNaoEnviada'])(
+      'com mensagem por sair (%s), o aviso espera',
+      async marcar => {
+        const { API, useAvisosDoGuia } = await carregarModulos();
+        comDoisNovos(API);
+        const { useAutonomiaGuideStore } = await import(
+          'dashboard/store/modules/autonomiaGuide'
+        );
+        const store = useAutonomiaGuideStore();
+        store[marcar](store.addUserMessage('usa este logo').id, true);
+        await useAvisosDoGuia().carregar();
+        uiSettings.value = { is_autonomia_guide_panel_open: true };
+        const Container = (await import('../AutonomiaGuideContainer.vue'))
+          .default;
+
+        const wrapper = mount(Container, {
+          attachTo: document.body,
+          global: {
+            mocks: { $t: k => k },
+            directives: { onClickOutside: {}, dompurifyHtml: {} },
+          },
+        });
+        await flushPromises();
+
+        expect(API.conversaAtual).not.toHaveBeenCalled();
+        expect(store.messages).toHaveLength(1);
+        wrapper.unmount();
+      }
+    );
   });
 });

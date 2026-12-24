@@ -8,6 +8,7 @@ import {
   onMounted,
   onBeforeUnmount,
 } from 'vue';
+import { useI18n } from 'vue-i18n';
 import { useEventListener } from '@vueuse/core';
 import { AUDIO_FORMATS } from 'shared/constants/messages';
 import AudioRecorder from 'dashboard/components/widgets/WootWriter/AudioRecorder.vue';
@@ -64,7 +65,7 @@ const props = defineProps({
     type: String,
     default: '',
   },
-  // O que dizer com o campo travado. Sem ele: a resposta anterior ainda não veio.
+  // O que o campo diz enquanto está travado. Sem ele: "Respondendo…".
   textoOcupado: {
     type: String,
     default: '',
@@ -91,6 +92,8 @@ const emit = defineEmits([
   'gravando',
   'limiteDeAnexos',
 ]);
+
+const { t } = useI18n();
 
 const message = ref('');
 const textareaRef = ref(null);
@@ -148,6 +151,15 @@ const adjustHeight = () => {
 };
 
 const campoTravado = computed(() => props.isBusy && !props.escreveNoMeio);
+
+// O que o campo vazio diz: quem fala do estado é ele, e não uma frase embaixo, que
+// o empurraria para cima e para baixo (#4083).
+const convite = computed(() => {
+  if (campoTravado.value)
+    return props.textoOcupado || t('AUTONOMIA_GUIDE.ANSWERING');
+  if (props.isBusy) return t('AUTONOMIA_GUIDE.PLACEHOLDER_WORKING');
+  return props.placeholder || t('AUTONOMIA_GUIDE.PLACEHOLDER');
+});
 
 const sendMessage = () => {
   if (campoTravado.value) return;
@@ -501,12 +513,8 @@ onMounted(() => {
         v-model="message"
         :readonly="campoTravado"
         :aria-busy="isBusy ? 'true' : 'false'"
-        :placeholder="
-          isBusy && escreveNoMeio
-            ? $t('AUTONOMIA_GUIDE.PLACEHOLDER_WORKING')
-            : placeholder || $t('AUTONOMIA_GUIDE.PLACEHOLDER')
-        "
-        class="w-full reset-base ltr:pl-12 rtl:pr-12 bg-n-solid-1 ltr:pr-14 rtl:pl-14 py-3.5 text-[0.9375rem] leading-6 border border-n-strong rounded-[1.625rem] focus:outline-0 focus:outline-none focus:ring-2 focus:ring-n-blue-11 focus:border-n-blue-11 resize-none overflow-y-auto max-h-[200px] mb-0 text-n-slate-12 read-only:cursor-wait read-only:opacity-60"
+        :placeholder="convite"
+        class="w-full reset-base ltr:pl-12 rtl:pr-12 bg-n-solid-1 ltr:pr-14 rtl:pl-14 py-3.5 text-[0.9375rem] leading-6 border border-n-strong rounded-[1.625rem] focus:outline-0 focus:outline-none focus:ring-2 focus:ring-n-blue-11 focus:border-n-blue-11 resize-none overflow-y-auto max-h-[200px] mb-0 text-n-slate-12 read-only:cursor-wait"
         rows="1"
         @input="handleInput"
         @paste="colar"
@@ -559,14 +567,8 @@ onMounted(() => {
     >
       {{ textoDeEspera || $t('AUTONOMIA_GUIDE.VOICE.WAITING') }}
     </p>
-    <!-- Aviso, não só o campo travado: quem digita rápido não repara na
-         opacidade e ficava sem nenhum sinal de que a pergunta não saiu.
-         Com o campo aberto, quem diz é o próprio campo (#4083): uma frase aqui
-         embaixo o faria descer quando a resposta chega. -->
-    <p
-      v-if="isBusy"
-      :class="escreveNoMeio ? 'sr-only' : 'mt-1 mb-0 text-sm text-n-slate-11'"
-    >
+    <!-- Para o leitor de tela, que não lê a mudança do convite do campo. -->
+    <p v-if="isBusy" class="sr-only">
       {{
         escreveNoMeio
           ? $t('AUTONOMIA_GUIDE.WRITE_WHILE_WORKING')

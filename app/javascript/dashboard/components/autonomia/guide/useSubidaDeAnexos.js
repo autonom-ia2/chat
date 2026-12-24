@@ -1,4 +1,4 @@
-import { ref, watch } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import AutonomiaGuideAPI from 'dashboard/api/autonomiaGuide';
 import { motivoUtilizavel } from 'dashboard/store/modules/autonomiaGuide';
@@ -7,7 +7,11 @@ import { motivoUtilizavel } from 'dashboard/store/modules/autonomiaGuide';
 // grande demais é recusado antes de gastar a internet da pessoa.
 const MAX_BYTES = 25 * 1024 * 1024;
 const RECUSAS = [413, 422];
+const MAX_NOME = 30;
 const ESPERA_ANTES_DE_REPETIR_MS = 2000;
+
+const nomeCurto = ({ name }) =>
+  name.length > MAX_NOME ? `${name.slice(0, MAX_NOME - 1)}…` : name;
 
 const esperar = ms =>
   new Promise(resolve => {
@@ -37,9 +41,18 @@ export const quando = condicao =>
 // `recado` diz o que fazer.
 export function useSubidaDeAnexos({ store, vagas, avisarLimite }) {
   const { t } = useI18n();
-  const recado = ref('');
+  // Os motivos desde o último recado lido; com mais de um, um recado só.
+  const recusas = ref([]);
+  const recado = computed(() =>
+    recusas.value.length > 1
+      ? t('AUTONOMIA_GUIDE.FILE.REFUSED_MANY', { n: recusas.value.length })
+      : recusas.value[0] || ''
+  );
 
+  // A conta do envio é a da URL aberta: se a pessoa trocou de conta, o arquivo não
+  // vai de novo, para não cair na outra.
   const mandar = async (arquivo, tentativas = 2) => {
+    const conta = AutonomiaGuideAPI.accountIdFromRoute;
     try {
       const { data } = await AutonomiaGuideAPI.enviarArquivo(arquivo);
       return { signedId: data.signed_id };
@@ -50,11 +63,15 @@ export function useSubidaDeAnexos({ store, vagas, avisarLimite }) {
         return {
           recusa:
             motivoUtilizavel(data?.error) ||
-            t(`AUTONOMIA_GUIDE.FILE.${generico}`),
+            t(`AUTONOMIA_GUIDE.FILE.${generico}`, {
+              nome: nomeCurto(arquivo),
+            }),
         };
       }
       if (tentativas <= 1) return { falhou: true };
       await esperar(ESPERA_ANTES_DE_REPETIR_MS);
+      if (AutonomiaGuideAPI.accountIdFromRoute !== conta)
+        return { falhou: true };
       return mandar(arquivo, tentativas - 1);
     }
   };
@@ -73,7 +90,7 @@ export function useSubidaDeAnexos({ store, vagas, avisarLimite }) {
       } else if (!item.turno) {
         // Já enviado, quem resolve é a mensagem dele (`prontosPara`).
         store.removeArquivo(id);
-        recado.value = resultado.recusa;
+        recusas.value.push(resultado.recusa);
       }
       return resultado;
     });
@@ -87,7 +104,9 @@ export function useSubidaDeAnexos({ store, vagas, avisarLimite }) {
       return;
     }
     if (arquivo.size > MAX_BYTES) {
-      recado.value = t('AUTONOMIA_GUIDE.FILE.TOO_LARGE');
+      recusas.value.push(
+        t('AUTONOMIA_GUIDE.FILE.TOO_LARGE', { nome: nomeCurto(arquivo) })
+      );
       return;
     }
     const ehFoto = (arquivo.type || '').startsWith('image/');
@@ -126,12 +145,12 @@ export function useSubidaDeAnexos({ store, vagas, avisarLimite }) {
   const devolver = (mensagemId, recusados) => {
     const texto = store.devolverAoCampo(mensagemId);
     recusados.forEach(({ id }) => store.removeArquivo(id));
-    recado.value = recusados[0].recusa;
+    recusas.value = recusados.map(({ recusa }) => recusa);
     return texto;
   };
 
   const esquecerRecado = () => {
-    recado.value = '';
+    recusas.value = [];
   };
 
   return {
