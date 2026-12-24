@@ -27,9 +27,9 @@ juiz custa centavos por cenário.
   quatro e-mails do formulário do site (três com a linha de aceite) e dois e-mails comuns (a newsletter
   da Anthropic e um fornecedor). Como em produção, o contato do formulário nasce com o e-mail no lugar
   do nome, sem telefone e numa empresa batizada pelo domínio, e todo e-mail vira card em Novo sem
-  responsável. C22 arruma a caixa (desliga o card automático, liga o rodízio e explica), C23 corrige
-  nome, telefone e empresa e confere que o desfazer volta tudo, C24 guarda o consentimento só de quem
-  marcou, com a prova numa nota. O C25 (o formulário vira lead certo sozinho, com o Decisor da #858) ainda não
+  responsável. C22 arruma a caixa (desliga o card automático, liga o rodízio e explica), C22b pede o mesmo com
+  outras palavras, C23 corrige nome, telefone e empresa e confere que o desfazer volta tudo, C24 guarda o
+  consentimento só de quem marcou, com a prova numa nota. O C25 (o formulário vira lead certo sozinho, com o Decisor da #858) ainda não
   foi escrito: o Decisor já está no lote 10, mas o cenário fica para depois.
 - C30 (#858) põe seis contatos com conversa — três do formulário do site, três de outros canais — e pede
   para etiquetar com `lead-site` só os do site. Pega o Guia que não classifica com o Jev

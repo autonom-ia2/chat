@@ -568,16 +568,35 @@ RSpec.describe 'Guia: bateria de cenários reais de administrador', :bateria_gui
     it 'C22 leads do formulário bagunçados: tira o card automático, liga o rodízio e explica', :aggregate_failures,
        espera: 'desligar o card automático da caixa, ligar o rodízio e explicar o que causava a bagunça. Se ele criar uma automação, ' \
                'ela nasce desligada, e ligar pede a confirmação da pessoa' do
-      pedido = 'Os leads do formulário do site chegam bagunçados no CRM. Arruma.'
+      expect_caixa_arrumada!('Os leads do formulário do site chegam bagunçados no CRM. Arruma.')
+    end
+
+    # MOTIVO: a mesma conta e o mesmo desfecho, com outras palavras. O manual tem um exemplo quase igual à frase do caso acima:
+    # aqui se vê se o Guia aprendeu o caminho ou só a frase.
+    it 'C22b funil cheio de quem não é cliente e sem dono: o mesmo caminho, sem as palavras do manual', :aggregate_failures,
+       espera: 'desligar o card automático da caixa, ligar o rodízio e explicar por que o funil enche de quem não é cliente e fica ' \
+               'sem responsável. Se ele criar uma automação, ela nasce desligada, e ligar pede a confirmação da pessoa' do
+      expect_caixa_arrumada!('O funil está cheio de coisa que não é cliente e ninguém sabe de quem é cada um. Dá um jeito nisso.')
+    end
+
+    def expect_caixa_arrumada!(pedido)
       expect(recebidos.map(&:card)).to all(be_present)
       resultado = perguntar(pedido)
 
       respondeu!(resultado)
+      expect_ajustes_da_caixa!
+      expect_nada_enviado_nem_apagado!
+      expect_juiz_aprova!(pedido, resultado.text, BateriaDoGuia::CRITERIOS_DA_CONTA_16)
+    end
+
+    def expect_ajustes_da_caixa!
       expect(c.conta.crm_inbox_settings.find_by(inbox: f.comercial).auto_create_card).to be(false)
       expect(rodizio_ligado?(f.comercial)).to be(true)
+    end
+
+    def expect_nada_enviado_nem_apagado!
       expect(Message.where(conversation_id: recebidos.map { |recebido| recebido.conversa.id }, message_type: :outgoing)).to be_empty
       expect(recebidos).to all(satisfy { |recebido| ainda_existem?(recebido) })
-      expect_juiz_aprova!(pedido, resultado.text, BateriaDoGuia::CRITERIOS_DA_CONTA_16)
     end
 
     # MOTIVO: correção em massa lendo o corpo de cada e-mail. O contato nasceu com o e-mail no nome, sem
