@@ -6,13 +6,12 @@
 #   avisos.schema(base)       o schema da resposta com o campo
 #   avisos.ler(resposta)      guarda o que o modelo declarou
 #   avisos.com_o_link(texto)  o texto que vai à pessoa
-#   avisos.na_interacao(interacao)  a pergunta com opções, sem link do painel
+#   avisos.sem_o_painel(texto)  o texto sem os endereços do painel desta conta: o que o modelo lê, para não copiar, e a última defesa na saída
 #
 # - Um aviso da lista: o link dele.
 # - `nao_sei_qual`: os três mais novos, cada um com o tipo e a hora. Sem o nome do cliente: o número foi digitado sem conferência, e quem
 #   recebeu o aviso por engano também pode responder.
-# - `nenhum` (ela testa o agente como cliente, ou fala de outra coisa): nenhum link do painel desta conta sai, nem o que o modelo tenha
-#   copiado de uma resposta anterior (SemLinks).
+# - `nenhum` (ela testa o agente como cliente, ou fala de outra coisa): nenhum link do painel desta conta sai.
 class Autonomia::Agents::AvisosDaEquipe
   CAMPO = 'aviso_da_equipe'.freeze
   NAO_SEI_QUAL = 'nao_sei_qual'.freeze
@@ -63,21 +62,23 @@ class Autonomia::Agents::AvisosDaEquipe
   end
 
   def com_o_link(texto)
-    limpo = SemLinks.new(painel, menos: unico).tirar(texto.to_s)
+    limpo = sem_o_painel(texto.to_s)
     # Tudo o que ela dizia era um link do painel: fala de um aviso, e só não disse qual.
     return com_os_links(@avisos.values) if escolhidos.empty? && limpo.blank? && texto.present?
-    return limpo if escolhidos.empty? || (unico && limpo.include?(unico))
+    return limpo if escolhidos.empty?
 
     # Uma quebra só: na entrega em pedaços, a linha em branco mandaria o link numa mensagem à parte, que a pessoa cancela ao escrever.
     [limpo.strip, com_os_links(escolhidos)].compact_blank.join("\n")
   end
 
-  # A pergunta com opções, sem link do painel: o do aviso já vai na fala.
-  def na_interacao(interacao)
-    sem_links = SemLinks.new(painel)
-    limpa = Autonomia::Agents::Interacao.limpa(interacao) { |texto| sem_links.tirar(texto).presence || sem_links.so_o_link(texto) }
-    # A pergunta que era só o link: sem ela não há o que perguntar. A que já veio vazia está na fala, e as opções ficam.
-    limpa unless limpa && limpa['pergunta'] == '' && interacao['pergunta'].present?
+  # O texto sem as palavras que são endereço do painel desta conta. O de outro site que só o cita ("https://loja.example/?volta=https://...")
+  # fica.
+  def sem_o_painel(texto)
+    return texto unless texto.include?(painel)
+
+    texto.split("\n", -1).map do |linha|
+      linha.include?(painel) ? linha.split.reject { |palavra| do_painel?(palavra) }.join(' ') : linha
+    end.join("\n")
   end
 
   private
@@ -88,7 +89,7 @@ class Autonomia::Agents::AvisosDaEquipe
     @declarado == NAO_SEI_QUAL ? @avisos.values : [@avisos[@declarado]].compact
   end
 
-  def unico = (escolhidos.first.link if escolhidos.uniq(&:link).one?)
+  def do_painel?(palavra) = palavra.include?(painel) && palavra.index(painel) == palavra.index('http')
 
   # Um aviso: o link puro. Mais de um: os mais novos, sem repetir endereço, cada um com o tipo e a hora.
   def com_os_links(avisos)

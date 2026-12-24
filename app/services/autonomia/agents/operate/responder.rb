@@ -119,7 +119,8 @@ module Autonomia
           avisos = quem_fala.avisos
           return result if avisos.nil? || result.nil? || result.error.present? || silence_signal?(result)
 
-          result.com_a_fala(avisos.com_o_link(result.reply), avisos.na_interacao(result.interacao))
+          interacao = ::Autonomia::Agents::Interacao.limpa(result.interacao) { |texto| avisos.sem_o_painel(texto) }
+          result.com_a_fala(avisos.com_o_link(result.reply), interacao)
         end
 
         # A resposta do agente é o sinal de silêncio? (compara o texto inteiro, normalizado, com o(s)
@@ -580,8 +581,7 @@ module Autonomia
         def answer
           return if venda_sem_chave? # #4010
 
-          question = query
-          turns = history
+          question, turns = sem_os_links_do_aviso(query, history)
           preparar_a_entrega
           motor_da_resposta(
             agent: @agent,
@@ -596,6 +596,16 @@ module Autonomia
             **rodadas_do_turno,
             **{ contexto_do_turno: contexto_do_turno_com_passagem, memoria: (memoria unless memoria.vazio?) }.compact
           )
+        end
+
+        # #4010: para quem é da equipe, o modelo não lê os endereços do painel que já saíram na conversa, senão os copia. A mensagem gravada
+        # não muda. A que é só o link vai como veio: sem ela não haveria pergunta.
+        def sem_os_links_do_aviso(question, turns)
+          avisos = quem_fala.avisos
+          return [question, turns] if avisos.nil?
+
+          [avisos.sem_o_painel(question).presence || question,
+           turns.map { |item| item.merge(content: avisos.sem_o_painel(item[:content].to_s)) }]
         end
 
         # Only retrieval excludes the pending incoming turn; the model still receives every message unchanged.

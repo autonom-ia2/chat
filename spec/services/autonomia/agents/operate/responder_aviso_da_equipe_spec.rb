@@ -87,16 +87,28 @@ RSpec.describe Autonomia::Agents::Operate::Responder do
     expect(conversation.messages.outgoing.last.content_attributes).not_to have_key('rich_message')
   end
 
-  it 'com "nenhum", o endereço copiado também não sai na pergunta das opções', :aggregate_failures do
+  it 'com "nenhum", o endereço copiado também não sai na pergunta das opções, e as opções ficam', :aggregate_failures do
     avisar('wants', cliente: clientes.first)
-    opcoes = %w[Hoje Amanhã].each_with_index.map { |titulo, i| { id: "op#{i}", title: titulo, description: nil } }
+    opcoes = %w[Hoje Amanhã].each_with_index.map { |titulo, i| { id: "op#{i}", titulo: titulo, descricao: nil } }
     interacao = { tipo: 'opcoes', header: nil, pergunta: "Entrego quando? #{da_conversa(clientes.first)}", opcoes: opcoes, botao: nil, link: nil }
     a_ia_responde(marcou: 'nenhum', reply: 'Temos sim.', interacao: interacao)
     turno('tem bolo de cenoura?')
 
     enviado = conversation.messages.outgoing.map { |mensagem| [mensagem.content, mensagem.content_attributes].to_s }.join
-    expect(enviado).to include('Entrego quando?')
+    expect(enviado).to include('Entrego quando?', 'Hoje', 'Amanhã')
     expect(enviado).not_to include('/conversations/')
+  end
+
+  it 'a IA não lê o link que já saiu na conversa nem o que ela cola, lê os de outros sites, e o gravado não muda', :aggregate_failures do
+    avisar('wants', cliente: clientes.first)
+    a_ia_responde(marcou: 'aviso_1')
+    turno('e agora?')
+    turno("abri #{da_conversa(clientes.first)} e vi https://loja.example/bolo")
+
+    lido = pedidos.last.to_s
+    expect(lido).to include('Por aqui não chega a ela.', 'abri e vi https://loja.example/bolo')
+    expect(lido).not_to include('painel.example')
+    expect(conversation.messages.where('content LIKE ?', "%#{da_conversa(clientes.first)}%").count).to eq(3)
   end
 
   it 'com o aviso marcado e nenhum texto, ela ainda recebe o link' do
