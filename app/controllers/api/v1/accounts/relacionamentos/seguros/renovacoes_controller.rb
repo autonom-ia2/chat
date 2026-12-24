@@ -15,11 +15,17 @@ class Api::V1::Accounts::Relacionamentos::Seguros::RenovacoesController < Api::V
   end
 
   def update
-    config = ::Carteira::Renovacao::SalvarAjustes.new(Current.account, corpo(*CAMPOS), user: Current.user, funis: funis).call
+    config = ::Carteira::Renovacao::SalvarAjustes.new(Current.account, pedido, user: Current.user, funis: funis).call
     render json: ::Carteira::Renovacao::Ajustes.guardados(config).merge(aviso: ::Carteira::Renovacao::Ajustes.aviso(config, Current.account_user))
   end
 
   private
+
+  # O `permit` fica escrito aqui: é dele que sai o formato com que o Guia sabe os campos desta ação. O `corpo` recusa o resto.
+  def pedido
+    corpo(*CAMPOS)
+    params.permit(*CAMPOS).to_h
+  end
 
   # Os funis que a pessoa vê no quadro, como no "Criar cards" da lista. Com o CRM desligado, ou para quem a função não
   # dá o CRM, não há funil para escolher.

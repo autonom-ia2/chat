@@ -27,4 +27,14 @@ RSpec.describe Autonomia::Guide::Acoes do
     expect(desfazivel?({ avisarCliente: false })).to be(true)
     expect(desfazivel?({ funilId: 1, etapaId: 2, dias: 45 })).to be(true)
   end
+
+  # O formato gerado precisa ter os campos desta ação: sem eles, o Guia recusa o pedido antes de perguntar.
+  it 'o Guia aceita ligar, e a pessoa vê o que vai mudar; desligar segue sem perguntar', :aggregate_failures do
+    acao = 'PUT relacionamentos/seguros/renovacoes'
+    cartao = acoes.descrever(acao, { corpo: { avisarCliente: true }, descricao: 'Ligar o lembrete da renovação' })
+
+    expect(cartao).to include(frase: 'Ligar o lembrete da renovação',
+                              detalhe: a_string_including(I18n.t('autonomia.guide.fields.avisarCliente')))
+    expect { acoes.conferir!(acao, { corpo: { avisarCliente: false } }) }.not_to raise_error
+  end
 end
