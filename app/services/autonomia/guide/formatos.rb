@@ -29,13 +29,16 @@ module Autonomia::Guide::Formatos
   end
 
   # O formato em texto curto, para o modelo montar o corpo certo de primeira. Com `campo:`, só aquele
-  # campo, ou o ramo do esquema dele ("actions.send_email_to_team").
-  def resumo_para_o_modelo(acao, campo: nil)
+  # campo, ou o ramo do esquema dele ("actions.send_email_to_team"). Com `conta:`, também as chaves da ficha (#4082).
+  def resumo_para_o_modelo(acao, campo: nil, conta: nil)
     formato = para(acao)
     return unless formato
 
     resumo = Resumo.new(acao.to_s, formato)
-    campo.present? ? resumo.do_campo(campo) : resumo.texto
+    da_ficha = ChavesDaFicha.new(acao, conta)
+    return [resumo.texto, da_ficha.texto].compact.join("\n") if campo.blank?
+
+    [resumo.do_campo(campo), (da_ficha.texto if da_ficha.livres.include?(campo.to_s.split('.').first))].compact.join("\n")
   end
 
   def todos

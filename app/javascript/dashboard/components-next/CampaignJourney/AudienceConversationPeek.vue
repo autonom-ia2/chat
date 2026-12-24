@@ -69,7 +69,10 @@ onKeyStroke('Escape', () => {
 
 <template>
   <TeleportWithDirection to="body">
-    <div v-if="person" class="fixed inset-0 z-50 flex justify-end">
+    <div
+      v-if="person"
+      class="fixed inset-0 end-[var(--guia-ao-lado,0px)] bottom-[var(--guia-embaixo,0px)] z-50 flex justify-end"
+    >
       <div
         class="absolute inset-0 bg-n-alpha-black1 backdrop-blur-[2px]"
         aria-hidden="true"
@@ -79,7 +82,7 @@ onKeyStroke('Escape', () => {
         role="dialog"
         aria-modal="true"
         :aria-label="t(`${NS}.PEEK_TITLE`, { name: person.name })"
-        class="relative flex h-full w-full max-w-md flex-col bg-n-solid-1 shadow-2xl"
+        class="relative flex h-full w-full max-w-md flex-col bg-n-solid-1 shadow-2xl max-md:shadow-none"
         data-test="peek-panel"
       >
         <div class="flex flex-1 flex-col gap-5 overflow-y-auto p-5">

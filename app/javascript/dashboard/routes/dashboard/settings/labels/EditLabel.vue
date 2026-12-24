@@ -147,9 +147,9 @@ export default {
 </script>
 
 <template>
-  <div class="flex flex-col h-auto overflow-auto">
+  <div class="flex flex-col h-auto">
     <woot-modal-header :header-title="pageTitle" />
-    <form class="flex flex-wrap mx-0" @submit.prevent="editLabel">
+    <form class="flex flex-wrap mx-0 !pb-0" @submit.prevent="editLabel">
       <woot-input
         v-model="title"
         :class="{
@@ -194,7 +194,10 @@ export default {
         <input v-model="showOnConversationList" type="checkbox" />
         {{ $t('LABEL_MGMT.FORM.SHOW_ON_CONVERSATION_LIST.LABEL') }}
       </label>
-      <div class="flex items-center justify-end w-full gap-2 px-0 py-2">
+      <!-- Janela baixa: os botões ficam à vista enquanto os campos rolam. -->
+      <div
+        class="sticky bottom-0 z-10 flex items-center justify-end gap-3 w-[calc(100%+4rem)] -mx-8 mt-4 px-8 py-4 border-t border-n-weak bg-n-solid-2 rounded-b-xl max-md:[&>button]:min-h-11"
+      >
         <NextButton
           faded
           slate

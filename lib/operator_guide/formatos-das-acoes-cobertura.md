@@ -5,10 +5,10 @@ Gerado por `bundle exec rails autonomia:guia:formatos` a partir do código (#900
 
 | | Ações |
 |---|---|
-| No catálogo | 802 |
+| No catálogo | 803 |
 | Sem corpo | 223 |
-| Com corpo | 579 |
-| Com corpo e formato completo | 484 (83,6%) |
+| Com corpo | 580 |
+| Com corpo e formato completo | 485 (83,6%) |
 | Com corpo e formato incompleto | 95 |
 
 ## Por dentro dos campos

@@ -1,0 +1,46 @@
+{
+  "RELACIONAMENTOS_OPORTUNIDADES": {
+    "TITULO": "Ofereça mais um seguro",
+    "CLIENTES": "cliente | clientes",
+    "GRUPOS": {
+      "AUTO_SEM_RESIDENCIAL": {
+        "NOME": "Tem auto, não tem residencial",
+        "CARTAO": "tem auto e não tem residencial com você | têm auto e não têm residencial com você",
+        "FRASE": "{quantas} cliente tem auto e não tem residencial com você. | {quantas} clientes têm auto e não têm residencial com você."
+      },
+      "RESIDENCIAL_SEM_AUTO": {
+        "NOME": "Tem residencial, não tem auto",
+        "CARTAO": "tem residencial e não tem auto com você | têm residencial e não têm auto com você",
+        "FRASE": "{quantas} cliente tem residencial e não tem auto com você. | {quantas} clientes têm residencial e não têm auto com você."
+      },
+      "AUTO_E_RESIDENCIAL_SEM_VIDA": {
+        "NOME": "Tem auto e residencial, não tem seguro de vida",
+        "CARTAO": "tem auto e residencial e não tem seguro de vida com você | têm auto e residencial e não têm seguro de vida com você",
+        "FRASE": "{quantas} cliente tem auto e residencial e não tem seguro de vida com você. | {quantas} clientes têm auto e residencial e não têm seguro de vida com você."
+      },
+      "EMPRESA_AUTO_SEM_EMPRESARIAL": {
+        "NOME": "Tem auto da empresa, não tem empresarial",
+        "CARTAO": "tem auto da empresa e não tem empresarial com você | têm auto da empresa e não têm empresarial com você",
+        "FRASE": "{quantas} cliente tem auto da empresa e não tem empresarial com você. | {quantas} clientes têm auto da empresa e não têm empresarial com você."
+      },
+      "EMPRESARIAL_SEM_VIDA": {
+        "NOME": "Tem empresarial, não tem seguro de vida",
+        "CARTAO": "tem empresarial e não tem seguro de vida com você | têm empresarial e não têm seguro de vida com você",
+        "FRASE": "{quantas} cliente tem empresarial e não tem seguro de vida com você. | {quantas} clientes têm empresarial e não têm seguro de vida com você."
+      }
+    },
+    "ACOES": {
+      "CRIAR_CAMPANHA": "Criar campanha",
+      "CRIAR_CARDS": "Criar cards",
+      "FICARAM_DE_FORA": "{count} pessoa ficou de fora: está sem telefone e e-mail ou pediu para não receber. | {count} pessoas ficaram de fora: estão sem telefone e e-mail ou pediram para não receber.",
+      "NINGUEM_RECEBE": "Ninguém aqui pode receber campanha. Toque em uma pessoa para ver a ficha dela.",
+      "NINGUEM_RECEBE_COM_CARDS": "Ninguém aqui pode receber campanha. Crie cards para a equipe falar com cada um.",
+      "ERRO_CAMPANHA": "Não consegui criar a campanha. Tente de novo.",
+      "SO_VER": "Toque em uma pessoa para ver a ficha e conversar."
+    },
+    "FICHA": {
+      "AINDA_NAO_TEM": "Hoje não tem com você:"
+    },
+    "VER_CLIENTES": "Ver clientes"
+  }
+}

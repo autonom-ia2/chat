@@ -151,6 +151,7 @@ watch(currentIndex, async () => {
   <dialog
     v-if="announcement"
     ref="dialogRef"
+    data-novidade
     class="w-[calc(100vw-2rem)] max-w-[88rem] max-h-[90dvh] m-auto overflow-y-auto shadow-2xl rounded-2xl bg-n-background/60 outline outline-1 outline-n-strong/50 backdrop-blur-2xl animate-scale-in motion-reduce:animate-none backdrop:bg-n-alpha-black1 backdrop:backdrop-blur-sm backdrop:animate-fade-in lg:w-[86vw]"
     @close="dismiss"
     @click.self="dismiss"

@@ -117,6 +117,27 @@ describe('Funções da equipe: apagar', () => {
     });
   });
 
+  // #4084: em tela baixa os botões vêm depois do texto; a escolha leva até eles.
+  it('escolher outra função leva a caixa até os botões', async () => {
+    const wrapper = await montar();
+    const [atendente] = wrapper.findAll('[data-cartao-funcao]');
+    await pedirApagar(atendente);
+    const caixa = dialogo(wrapper).element.closest('dialog');
+    caixa.scrollTo = vi.fn();
+    const escolha = wrapper.findComponent(ChoiceSelect);
+    const outra = escolha
+      .props('options')
+      .find(({ value }) => value !== 'none');
+
+    escolha.vm.$emit('update:modelValue', outra.value);
+    await flushPromises();
+
+    expect(caixa.scrollTo).toHaveBeenCalledWith({
+      top: caixa.scrollHeight,
+      behavior: 'smooth',
+    });
+  });
+
   it('409: avisa que alguém mudou a função e recarrega', async () => {
     const apagar = vi.fn().mockRejectedValue(
       Object.assign(new Error('conflito'), {
@@ -438,10 +459,15 @@ describe('Funções da equipe: apagar', () => {
       agentes: [{ id: 10, name: 'Ana', role: 'agent', custom_role_id: 4 }],
     });
 
+    const rolar = vi.fn();
+    Element.prototype.scrollIntoView = rolar;
     await pedirApagar(wrapper.find('[data-cartao-funcao]'));
     wrapper.findComponent(ChoiceSelect).vm.$emit('update:modelValue', 'none');
     await flushPromises();
+    delete Element.prototype.scrollIntoView;
     const diff = dialogo(wrapper).find('[data-diff]');
+    // #4084: a caixa rola até o quadro, para ele não ficar atrás dos botões.
+    expect(rolar.mock.contexts).toEqual([diff.element]);
     const itens = grupo =>
       diff.findAll(`[data-grupo="${grupo}"] [data-item]`).map(i => i.text());
 

@@ -81,6 +81,8 @@ const abrir = async () => {
   dialogo.value?.showModal?.();
   await nextTick();
   botaoSeguro.value?.$el?.focus();
+  // O foco no botão rola a caixa até ele; a leitura começa pelo título (#4084).
+  if (dialogo.value) dialogo.value.scrollTop = 0;
 };
 
 const fechar = async () => {
@@ -117,7 +119,13 @@ const aoEsc = evento => {
   if (props.ocupado) evento.preventDefault();
 };
 
-defineExpose({ abrir, fechar, focarTitulo });
+const verOFim = () =>
+  dialogo.value?.scrollTo?.({
+    top: dialogo.value.scrollHeight,
+    behavior: 'smooth',
+  });
+
+defineExpose({ abrir, fechar, focarTitulo, verOFim });
 </script>
 
 <template>
@@ -126,15 +134,15 @@ defineExpose({ abrir, fechar, focarTitulo });
       ref="dialogo"
       :aria-labelledby="`${id}-titulo`"
       :aria-describedby="`${id}-texto`"
-      class="w-full p-0 bg-transparent max-w-md rounded-2xl shadow-xl backdrop:bg-n-alpha-black1 max-sm:m-0 max-sm:mt-auto max-sm:max-w-none max-sm:rounded-b-none"
+      class="end-[var(--guia-ao-lado,0px)] bottom-[var(--guia-embaixo,0px)] w-[calc(100%-var(--guia-ao-lado,0px))] sm:w-[calc(100%-var(--guia-ao-lado,0px)-3rem)] max-h-[calc(100%-var(--guia-embaixo,0px)-2rem)] [@media(max-height:30rem)_and_(max-width:39.99rem)]:max-h-[calc(100%-var(--guia-embaixo,0px))] p-0 bg-transparent max-w-md rounded-2xl shadow-xl backdrop:bg-n-alpha-black1 max-sm:m-0 max-sm:mt-auto max-sm:max-w-none max-sm:rounded-b-none"
       @cancel="aoCancelar"
       @keydown.esc="aoEsc"
     >
       <div
-        class="flex flex-col gap-4 p-6 rounded-2xl max-sm:rounded-b-none bg-n-solid-1"
+        class="flex flex-col gap-4 p-6 [@media(max-height:30rem)_and_(max-width:39.99rem)]:pt-4 rounded-2xl max-sm:rounded-b-none bg-n-solid-1"
       >
         <span
-          class="grid place-items-center size-11 rounded-xl"
+          class="grid place-items-center size-11 rounded-xl [@media(max-height:30rem)]:hidden"
           :class="estilo.tom"
         >
           <span
@@ -168,7 +176,11 @@ defineExpose({ abrir, fechar, focarTitulo });
           </p>
           <slot />
         </div>
-        <div class="flex flex-col gap-2 sm:flex-row sm:justify-end">
+        <!-- Preso no pé da caixa: os botões ficam à vista quando o texto não cabe. No celular deitado, com os passos do
+             Guia embaixo, prendê-los não deixaria lugar para ler, e eles vêm depois do texto (#4084). -->
+        <div
+          class="sticky [@media(max-height:30rem)_and_(max-width:47.99rem)]:static bottom-0 z-10 flex flex-col gap-2 px-6 pt-4 pb-6 -mx-6 -mt-4 -mb-6 [@media(max-height:30rem)_and_(max-width:47.99rem)]:mb-0 bg-gradient-to-t from-n-solid-1 from-[length:calc(100%-1rem)] to-transparent rounded-b-2xl max-sm:rounded-b-none sm:flex-row sm:flex-wrap sm:justify-end [@media(max-height:30rem)]:flex-row [@media(max-height:30rem)]:flex-wrap [@media(max-height:30rem)]:justify-end [@media(max-height:30rem)]:pb-3"
+        >
           <Button
             ref="botaoSeguro"
             data-seguro
@@ -177,7 +189,7 @@ defineExpose({ abrir, fechar, focarTitulo });
             :disabled="ocupado"
             :color="seguroPrincipal ? 'blue' : 'slate'"
             :variant="seguroPrincipal ? 'solid' : 'faded'"
-            class="max-sm:w-full max-sm:!h-12 min-h-11"
+            class="max-sm:w-full max-sm:!h-12 min-h-11 [@media(max-height:30rem)]:!w-auto [@media(max-height:30rem)]:!h-11"
             @click="escolher('seguro')"
           />
           <Button
@@ -189,10 +201,15 @@ defineExpose({ abrir, fechar, focarTitulo });
             :variant="seguroPrincipal ? 'ghost' : undefined"
             :disabled="acaoDesabilitada || ocupado"
             :aria-busy="ocupado || undefined"
-            class="max-sm:w-full max-sm:!h-12 min-h-11"
+            class="max-sm:w-full max-sm:!h-12 min-h-11 [@media(max-height:30rem)]:!w-auto [@media(max-height:30rem)]:!h-11"
             @click="escolher('acao')"
           />
         </div>
+        <!-- Com os botões depois do texto, o fim que some aos poucos mostra que tem mais. -->
+        <div
+          aria-hidden="true"
+          class="hidden [@media(max-height:30rem)_and_(max-width:47.99rem)]:block sticky bottom-0 z-10 shrink-0 h-4 -mx-6 -mt-4 -mb-6 bg-gradient-to-t from-n-solid-1 to-transparent pointer-events-none"
+        />
       </div>
     </dialog>
   </TeleportWithDirection>

@@ -219,7 +219,7 @@ defineExpose({ voltarParaAbertas, abrirFiltrar });
         />
         <div
           id="conversationFilterTeleportTarget"
-          class="absolute z-50 mt-2"
+          class="absolute z-50 mt-2 has-[[data-fundo-do-filtro]]:z-[60]"
           :class="{ 'ltr:right-0 rtl:left-0': isOnExpandedLayout }"
         />
       </div>

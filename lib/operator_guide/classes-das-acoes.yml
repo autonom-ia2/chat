@@ -711,6 +711,7 @@ parcial:
       has_children: o público criado fica.
     acoes:
       - POST campaign_journey/conversation_audiences/:id/save
+      - POST relacionamentos/publico
   - motivo: >-
       Lê as conversas do período num job, com a IA da própria conta, até o teto que a pessoa vê antes. As
       leituras feitas não voltam; o gasto é dela e fica visível, como na revisão de conversas do Guia.

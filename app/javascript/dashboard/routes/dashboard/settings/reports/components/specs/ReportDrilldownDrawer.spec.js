@@ -293,9 +293,9 @@ describe('ReportDrilldownDrawer.vue', () => {
     const wrapper = await mountDrawer();
     await flushPromises();
 
-    const drawer = wrapper.get('[role="dialog"]');
-    expect(drawer.classes()).toContain('end-3');
-    expect(drawer.classes()).not.toContain('right-3');
+    const classes = wrapper.get('[role="dialog"]').classes();
+    expect(classes.some(classe => classe.startsWith('end-'))).toBe(true);
+    expect(classes.some(classe => classe.startsWith('right-'))).toBe(false);
   });
 
   it('flips the navigation caret icons in RTL', async () => {

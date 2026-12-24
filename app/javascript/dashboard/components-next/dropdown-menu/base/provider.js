@@ -22,9 +22,10 @@ export function provideDropdownContext(context) {
 /**
  * Opts every dropdown below this component into rendering its menu on <body>, for subtrees
  * living inside a scrolling or clipping ancestor that would otherwise cut the menu off.
+ * `active` may be a ref, for an ancestor that only clips at some sizes.
  */
-export function provideDropdownTeleport() {
-  provide(DropdownTeleport, true);
+export function provideDropdownTeleport(active = true) {
+  provide(DropdownTeleport, active);
 }
 
 export function useDropdownTeleport() {
