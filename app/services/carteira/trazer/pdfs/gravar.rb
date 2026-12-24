@@ -15,7 +15,7 @@ class Carteira::Trazer::Pdfs::Gravar
   def initialize(leitura)
     @leitura = leitura
     @account = leitura.account
-    @pessoas = Carteira::Trazer::Pdfs::PessoaDoItem.new(@account)
+    @pessoas = Carteira::Trazer::Pdfs::PessoaDoItem.new(@account, lote: leitura.itens.where(estado: %w[lido trazido]))
     # As pessoas que nasceram neste lote, pela chave do Conferir: o segundo PDF da mesma pessoa nova não cria outra.
     @criadas = {}
   end

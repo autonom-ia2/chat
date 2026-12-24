@@ -25,7 +25,8 @@ class Carteira::ItemLido
   }.freeze
   # A marca, guardada no item ao trazer, de que a pessoa nasceu com este lote (o Desfazer só tira quem o lote criou).
   PESSOA_NOVA = 'pessoa_nova_em'.freeze
-  # De quem era o seguro antes de este item o completar, guardado ao trazer: { 'antes' => cifrado ou nil, 'mudou' => true ou false }.
+  # De quem era o seguro antes de este item o completar, guardado ao trazer: { 'antes' => cifrado ou nil, 'mudou' => true ou false,
+  # 'numero' => o do seguro, 'em' => quando }.
   DONO_DE_ANTES = 'dono_de_antes'.freeze
 
   def initialize(item)
@@ -65,19 +66,27 @@ class Carteira::ItemLido
 
   # O que o item guarda do dono, depois de gravar. resultado: o de Carteira::Guardar.
   def self.com_o_dono_de_antes(resultado)
-    return {} if resultado.situacao == Carteira::Guardar::NOVA
+    return {} if [Carteira::Guardar::NOVA, Carteira::Guardar::CANCELADA].include?(resultado.situacao)
 
     { DONO_DE_ANTES => { 'antes' => Carteira::DonoDoSeguro.lacrar(resultado.dono_antes),
-                         'mudou' => resultado.apolice.dono_documento != resultado.dono_antes } }
+                         'mudou' => resultado.apolice.dono_documento != resultado.dono_antes,
+                         'numero' => resultado.apolice.numero_chave, 'em' => Time.current.to_f } }
   end
 
-  # O dono que o seguro tinha antes de este item. dono: o de agora. tirou_o_pdf: o PDF que o item pôs no seguro está saindo. O dono que
-  # não veio daqui fica. No lote trazido antes de se guardar o dono, não se sabe qual era: nil.
-  def dono_antes_de_trazer(dono, tirou_o_pdf:)
+  # Quando o dono de antes foi guardado, para desfazer na ordem contrária.
+  def dono_guardado_em = @campos[DONO_DE_ANTES].to_h['em'].to_f
+
+  # O dono que o seguro tinha antes de este item. dono e numero: os de agora. tirou_o_pdf: o PDF que o item pôs no seguro está saindo.
+  # O dono que não veio daqui fica, e também o do seguro que mudou de número. No lote trazido antes de se guardar o dono, não se sabe
+  # qual era: nil.
+  def dono_antes_de_trazer(dono, numero:, tirou_o_pdf:)
     deste = Carteira::DonoDoSeguro.canonico(certo('segurado_documento'))
     return dono unless deste == dono || (deste.nil? && tirou_o_pdf)
 
-    Carteira::DonoDoSeguro.abrir(@campos[DONO_DE_ANTES].to_h['antes'])
+    guardado = @campos[DONO_DE_ANTES].to_h
+    return dono if guardado.any? && guardado['numero'] != numero
+
+    Carteira::DonoDoSeguro.abrir(guardado['antes'])
   end
 
   # Os dados da apólice que podem ser gravados (Carteira::Guardar), só com o que está certo.

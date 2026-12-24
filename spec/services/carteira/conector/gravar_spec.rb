@@ -245,6 +245,19 @@ RSpec.describe Carteira::Conector::Gravar, :aggregate_failures do
     expect(Carteira::SoPeloEmail.dos(Carteira::Apolice.where(account_id: account.id))).to contain_exactly(novo)
   end
 
+  # #4148
+  it 'o seguro do mesmo CPF guardado por PDF, sem o CPF na ficha, também leva à mesma ficha, sem dúvida' do
+    pessoa = create(:contact, account: account, name: 'Pessoa Exemplo Cinco')
+    criar_apolice(pessoa, numero: 'EX-DO-PDF', origem: 'pdf', dono_documento: '10020030088')
+    outro = registro(ref: 'ref-outro', inicio: agora.to_date - 10, numero: '2002')
+
+    expect { gravar_a_busca(busca_com(outro)) }.not_to change(Contact, :count)
+
+    novo = Carteira::Apolice.find_by!(account_id: account.id, origem_ref: 'ref-outro')
+    expect(novo.contact).to eq(pessoa)
+    expect(Carteira::SoPeloEmail.dos(Carteira::Apolice.where(id: novo.id))).to be_empty
+  end
+
   it 'a renovação do confirmado, com outra referência e outro número, segue a marca dele' do
     pessoa = create(:contact, account: account, phone_number: '+5511900000066')
     lote = create(:carteira_leitura, account: account)

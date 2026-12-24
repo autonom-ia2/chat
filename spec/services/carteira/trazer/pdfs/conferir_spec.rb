@@ -169,7 +169,7 @@ RSpec.describe Carteira::Trazer::Pdfs::Conferir do
       it 'acha a ficha por outro seguro do mesmo CPF; se esse chegou só pelo e-mail, o novo também fica em dúvida' do
         outro = criar_apolice(pessoa, numero: 'EX-ANTIGO', dono_documento: '52998224725')
         outro.eventos.create!(tipo: 'chegou_planilha', quando: Time.current, valores: {})
-        pessoa.update!(name: 'Como Está No Celular', phone_number: nil)
+        pessoa.update!(phone_number: nil)
         item(completo)
         trazer!
         expect(do_lote.contact).to eq(pessoa)
@@ -183,6 +183,27 @@ RSpec.describe Carteira::Trazer::Pdfs::Conferir do
         trazer!
         expect(do_lote('EX-000778').contact).to eq(pessoa)
         expect(em_duvida?(do_lote('EX-000778'))).to be(true)
+      end
+
+      it 'o seguro do mesmo CPF guardado na ficha de outro nome não faz o agente mostrar o novo só pelo número' do
+        pessoa.update!(name: 'Quem Paga o Seguro')
+        criar_apolice(pessoa, numero: 'EX-ANTIGO', dono_documento: '52998224725')
+        item(completo)
+        trazer!
+
+        expect(do_lote.contact).to eq(pessoa)
+        expect(em_duvida?(do_lote)).to be(true)
+      end
+
+      it 'o telefone que só um dos PDFs traz serve para os outros do mesmo CPF, em qualquer ordem' do
+        pessoa
+        item(completo.merge('numero' => 'EX-000778', 'segurado_telefone' => nil))
+        item(completo, posicao: 1)
+        item(completo.merge('numero' => 'EX-000779', 'segurado_telefone' => nil), posicao: 2)
+
+        expect(conferir).to include(pessoas: 1, pessoasNovas: 0)
+        expect { trazer! }.not_to change(Contact, :count)
+        expect(%w[EX-000777 EX-000778 EX-000779].map { |numero| do_lote(numero).contact }.uniq).to eq([pessoa])
       end
 
       it 'o seguro que chegou à ficha só pelo e-mail, trazido com o CPF, continua em dúvida' do
@@ -326,6 +347,24 @@ RSpec.describe Carteira::Trazer::Pdfs::Conferir do
         desfazer!
         expect(seguro.reload.dono_documento).to eq('12345678909')
         expect(seguro.pdf).not_to be_attached
+      end
+
+      it 'do seguro que mudou de número depois, fica o de agora' do
+        guardar_pdf_na(seguro)
+        item(completo)
+        trazer!
+        seguro.reload.update!(numero: 'EX-CORRIGIDO', numero_chave: Carteira::Chave.numero('EX-CORRIGIDO'))
+
+        desfazer!
+        expect(seguro.reload.dono_documento).to eq('52998224725')
+      end
+
+      it 'o cancelado não conta como mudado pelo lote' do
+        seguro.update!(cancelado_em: Time.current)
+        item(completo)
+        trazer!
+
+        expect(described_class.new(leitura).previa).to include(voltam: 0, ficam: 0)
       end
 
       it 'no lote trazido antes de se guardar o dono, sai o que ele pôs' do

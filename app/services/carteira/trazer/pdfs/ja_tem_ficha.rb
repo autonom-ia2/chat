@@ -8,8 +8,9 @@
 #
 # A ficha achada não é alterada: o documento fica no seguro que entra, e a regra 2 a acha da próxima vez.
 #
-# `duvida`: quem liga a ficha ao segurado é só o e-mail, que qualquer um informa numa conversa. O seguro entra nela, e o agente não o
-# mostra só pelo número (Carteira::SoPeloEmail).
+# `duvida`: quem liga a ficha ao segurado é só o e-mail, que qualquer um informa numa conversa, ou um seguro guardado numa ficha com
+# outro nome (a planilha pode ter posto o seguro na ficha de quem paga). O seguro entra nela, e o agente não o mostra só pelo número
+# (Carteira::SoPeloEmail).
 class Carteira::Trazer::Pdfs::JaTemFicha
   Achada = Struct.new(:pessoa, :duvida, keyword_init: true)
 
@@ -24,6 +25,13 @@ class Carteira::Trazer::Pdfs::JaTemFicha
     @documento = Carteira::DonoDoSeguro.canonico(lido.certo('segurado_documento'))
     achada = pelo_seguro || pelo_documento || pelo_nome_e_contato if @documento
     achada || Achada.new(pessoa: nil, duvida: false)
+  end
+
+  # Só pela regra 2. -> Achada, ou nil.
+  def por_outro_seguro(lido)
+    @lido = lido
+    @documento = Carteira::DonoDoSeguro.canonico(lido.certo('segurado_documento'))
+    pelo_documento if @documento
   end
 
   private
@@ -51,7 +59,7 @@ class Carteira::Trazer::Pdfs::JaTemFicha
   end
 
   def do_seguro(seguro)
-    Achada.new(pessoa: seguro.contact, duvida: Carteira::SoPeloEmail.chegou_assim?(seguro))
+    Achada.new(pessoa: seguro.contact, duvida: Carteira::SoPeloEmail.chegou_assim?(seguro) || !mesmo_nome?(seguro.contact))
   end
 
   def pelo_nome_e_contato

@@ -13,8 +13,10 @@
 #
 # Nada daqui vai para log: o documento, o nome e o contato só existem no banco.
 class Carteira::Trazer::Pdfs::PessoaDoItem
-  def initialize(account)
+  # lote: os itens que chegam juntos. O que um PDF diz do segurado vale para os outros do mesmo documento, em qualquer ordem.
+  def initialize(account, lote: [])
     @account = account
+    @do_lote = lote.map { |item| Carteira::ItemLido.new(item) }.group_by { |lido| documento_de(lido) }.except(nil)
     @documentos = Relacionamentos::Documentos.new(account)
   end
 
@@ -24,7 +26,7 @@ class Carteira::Trazer::Pdfs::PessoaDoItem
     pessoa = achar(lido)
     return Carteira::Trazer::Pdfs::JaTemFicha::Achada.new(pessoa: pessoa, duvida: false) if pessoa
 
-    Carteira::Trazer::Pdfs::JaTemFicha.new(@account).achar(lido)
+    ja_tem_ficha([lido] + @do_lote.fetch(documento_de(lido), []))
   end
 
   # A pessoa da conta que é o segurado, só pelo documento da ficha (ou, sem documento lido, pelo contato confirmado), ou nil.
@@ -53,6 +55,15 @@ class Carteira::Trazer::Pdfs::PessoaDoItem
   end
 
   private
+
+  def documento_de(lido) = Carteira::DonoDoSeguro.canonico(lido.certo('segurado_documento'))
+
+  # A achada sem dúvida vem antes.
+  def ja_tem_ficha(lidos)
+    achadas = lidos.map { |lido| Carteira::Trazer::Pdfs::JaTemFicha.new(@account).achar(lido) }
+    com_pessoa = achadas.select(&:pessoa)
+    com_pessoa.find { |achada| !achada.duvida } || com_pessoa.first || achadas.first
+  end
 
   def donos(lido)
     documento = lido.certo('segurado_documento')

@@ -13,7 +13,7 @@
 class Carteira::Trazer::Pdfs::Conferir
   def initialize(leitura)
     @leitura = leitura
-    @pessoas = Carteira::Trazer::Pdfs::PessoaDoItem.new(leitura.account)
+    @pessoas = Carteira::Trazer::Pdfs::PessoaDoItem.new(leitura.account, lote: leitura.itens.where(estado: %w[lido trazido]))
   end
 
   def call

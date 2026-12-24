@@ -6,12 +6,14 @@
 #   história (Carteira::Historia).
 # - Só desfaz o PDF que a própria pessoa guardou (`passo`), e só se ele ainda é o do seguro: senão, `nada_para_desfazer`, e o PDF que
 #   está lá fica.
-# - O campo que alguém trocou depois fica como está. O dono também: ele só volta se ainda é o que este PDF deixou.
+# - O campo que alguém trocou depois fica como está, e as duas datas também, se uma delas voltar deixaria o fim antes do começo. O dono
+#   só volta se ainda é o que este PDF deixou.
 class Carteira::Pdf::Desfazer
   CHAVE = 'volta'.freeze
   # O id do passo com o que mudou junto.
   MUDANCAS = 'mudancas_em'.freeze
   DONO_DEPOIS = 'dono_depois'.freeze
+  DATAS = %w[comeca termina].freeze
   DO_PDF = [Carteira::Pdf::ANEXADO, Carteira::Pdf::TIRADO].freeze
 
   # Antes de guardar o PDF. -> os valores do passo `pdf_anexado`.
@@ -28,7 +30,7 @@ class Carteira::Pdf::Desfazer
     marca.merge(CHAVE => marca[CHAVE].merge(DONO_DEPOIS => Carteira::DonoDoSeguro.lacrar(apolice.dono_documento)))
   end
 
-  # O dono foi lido neste PDF depois de ele entrar (Carteira::DonoPeloPdfJob): sai junto com ele.
+  # O dono foi lido neste PDF depois de ele entrar (Carteira::DonoPeloPdfJob, Carteira::Pdf::Completar): sai junto com ele.
   def self.dono_lido_no_pdf(apolice)
     passo = ultimo_passo(apolice)
     passo.update!(valores: com_o_dono_de_agora(passo.valores, apolice)) if passo&.tipo == Carteira::Pdf::ANEXADO
@@ -49,8 +51,6 @@ class Carteira::Pdf::Desfazer
     @apolice
   rescue ActiveRecord::RecordNotUnique
     recusar('apolice_repetida')
-  rescue ActiveRecord::RecordInvalid
-    recusar('termina_antes')
   end
 
   private
@@ -87,11 +87,24 @@ class Carteira::Pdf::Desfazer
     passo = @apolice.eventos.find_by(id: marca[MUDANCAS]) if marca[MUDANCAS]
     return [] if passo.nil?
 
-    # Do dado pessoal a história não guarda o valor: só ela diz que alguém o trocou depois.
-    trocados = @apolice.eventos.where('id > ?', passo.id).flat_map { |outro| Array(outro.mudancas).pluck('campo') }
-    Array(passo.mudancas).reject { |mudanca| trocados.include?(mudanca['campo']) }.select do |mudanca|
-      Carteira::Campos.desfeito(mudanca, Carteira::Campos.guardado(@apolice[Carteira::Campos::COLUNAS.fetch(mudanca['campo'])])).first
-    end
+    trocados = trocados_depois(passo)
+    voltam = Array(passo.mudancas).select { |mudanca| trocados.exclude?(mudanca['campo']) && como_ficou?(mudanca) }
+    datas_fecham?(voltam) ? voltam : voltam.reject { |mudanca| DATAS.include?(mudanca['campo']) }
+  end
+
+  # Do dado pessoal a história não guarda o valor: só ela diz que alguém o trocou depois.
+  def trocados_depois(passo)
+    @apolice.eventos.where('id > ?', passo.id).flat_map { |outro| Array(outro.mudancas).pluck('campo') }
+  end
+
+  def como_ficou?(mudanca)
+    Carteira::Campos.desfeito(mudanca, Carteira::Campos.guardado(@apolice[Carteira::Campos::COLUNAS.fetch(mudanca['campo'])])).first
+  end
+
+  def datas_fecham?(voltam)
+    antes = voltam.to_h { |mudanca| [mudanca['campo'], mudanca['antes']] }
+    comeca, termina = DATAS.map { |campo| (antes.key?(campo) ? antes[campo] : @apolice[Carteira::Campos::COLUNAS.fetch(campo)])&.to_date }
+    termina.present? && (comeca.nil? || comeca <= termina)
   end
 
   # O dado pessoal só se desfaz quando antes estava vazio: a história diz que ele mudou, e não de onde.

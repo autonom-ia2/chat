@@ -113,10 +113,14 @@ class Carteira::Trazer::Pdfs::SegurosDoLote
 
   def trazidos = @leitura.itens.where(estado: 'trazido')
 
-  # { dono_documento: } quando ele muda. Do último PDF do lote para o primeiro: dois podem ser do mesmo seguro.
+  # { dono_documento: } quando ele muda. Do último item gravado para o primeiro: dois podem ser do mesmo seguro. Sem item, o lote só
+  # trouxe o PDF (o registro do conector que veio igual), e quem diz o dono é ele.
   def dono_de_antes(apolice, tirar_pdf)
-    itens = trazidos.where(apolice_id: apolice.id).order(posicao: :desc).map { |item| Carteira::ItemLido.new(item) }
-    antes = itens.reduce(apolice.dono_documento) { |dono, lido| lido.dono_antes_de_trazer(dono, tirou_o_pdf: tirar_pdf) }
+    itens = trazidos.where(apolice_id: apolice.id).order(:posicao).map { |item| Carteira::ItemLido.new(item) }
+    antes = itens.sort_by.with_index { |lido, posicao| [lido.dono_guardado_em, posicao] }.reverse.reduce(apolice.dono_documento) do |dono, lido|
+      lido.dono_antes_de_trazer(dono, numero: apolice.numero_chave, tirou_o_pdf: tirar_pdf)
+    end
+    antes = nil if itens.empty? && tirar_pdf
     antes == apolice.dono_documento ? {} : { dono_documento: antes }
   end
 
