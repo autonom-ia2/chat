@@ -939,6 +939,12 @@ onBeforeUnmount(() => {
   toque?.pause();
 });
 
+// #4084: tocando, o cartão passa à frente das gavetas e do lembrete (até `z-[70]`): a pessoa precisa achar o
+// "Atender". Já em ligação, volta à camada de antes, para não cobrir os botões da gaveta em que ela trabalha.
+const algumaTocando = computed(() =>
+  ligacoes.ligacoes.some(l => AINDA_TOCANDO.includes(l.estado))
+);
+
 const lugar = computed(() => {
   if (!celular.value)
     return 'ltr:right-[calc(1rem+var(--guia-ao-lado,0px))] rtl:right-4 bottom-36 w-[400px] max-w-[calc(100vw-2rem-var(--guia-ao-lado,0px))]';
@@ -951,8 +957,8 @@ const lugar = computed(() => {
 <template>
   <div
     v-show="ligacoes.ligacoes.length"
-    class="fixed z-50 flex flex-col gap-3"
-    :class="lugar"
+    class="fixed flex flex-col gap-3"
+    :class="[lugar, algumaTocando ? 'z-[80]' : 'z-50']"
   >
     <Teleport
       v-for="ligacao in ligacoes.ligacoes"

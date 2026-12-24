@@ -281,7 +281,8 @@ onBeforeUnmount(stopRingtone);
 <template>
   <div
     v-if="incomingCalls.length || hasActiveCall"
-    class="fixed end-[calc(1rem+var(--guia-ao-lado,0px))] bottom-[calc(1rem+var(--guia-embaixo,0px))] z-50 flex flex-col gap-3 w-[calc(100vw-2rem-var(--guia-ao-lado,0px))] max-w-[400px]"
+    class="fixed end-[calc(1rem+var(--guia-ao-lado,0px))] bottom-[calc(1rem+var(--guia-embaixo,0px))] flex flex-col gap-3 w-[calc(100vw-2rem-var(--guia-ao-lado,0px))] max-w-[400px]"
+    :class="incomingCalls.length ? 'z-[80]' : 'z-50'"
   >
     <!-- Stacked incoming calls (shown above the primary card) -->
     <CallCard
