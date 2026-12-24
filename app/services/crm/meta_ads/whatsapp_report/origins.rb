@@ -32,25 +32,24 @@ class Crm::MetaAds::WhatsappReport::Origins
   end
 
   def list
-    @list ||= inboxes.filter_map { |inbox| da_caixa(inbox) }
+    @list ||= inboxes.filter_map { |inbox| origin_for(inbox) }
   end
 
   def find(inbox_id)
     list.find { |origin| origin.inbox.id == inbox_id.to_i }
   end
 
-  # A origem desta caixa agora, ou nil. No WAHA, pergunta ao motor.
-  def da_caixa(inbox)
-    channel = inbox.channel
-    return cloud_origin(inbox) if channel.is_a?(Channel::Whatsapp)
-
-    waha_origin(inbox) if channel.waha_provider?
-  end
-
   private
 
   def inboxes
     @account.inboxes.where(channel_type: %w[Channel::Api Channel::Whatsapp]).includes(:channel).order(:id)
+  end
+
+  def origin_for(inbox)
+    channel = inbox.channel
+    return cloud_origin(inbox) if channel.is_a?(Channel::Whatsapp)
+
+    waha_origin(inbox) if channel.waha_provider?
   end
 
   def cloud_origin(inbox)

@@ -22,13 +22,9 @@ class Crm::AvisoNoWhatsapp::Numeros
   end
 
   # O telefone é de uma caixa da própria empresa. Mensagem para si mesmo não avisa, e para outra caixa viraria conversa com o agente.
-  # perguntar_ao_motor: só na hora de gravar o número. A caixa em que alguém conectou outro celular guarda o nome antigo, e só o motor sabe
-  # qual é o de agora.
-  def da_empresa?(phone, perguntar_ao_motor: false)
+  def da_empresa?(phone)
     procurado = NUMERO.comparavel(phone)
-    return false if procurado.empty?
-
-    caixas.any? { |inbox| NUMERO.comparavel(numero_da(inbox, perguntar_ao_motor)) == procurado }
+    procurado.present? && caixas.any? { |inbox| NUMERO.comparavel(numero_da(inbox)) == procurado }
   end
 
   # As caixas do oficial que podem mandar modelo.
@@ -47,10 +43,10 @@ class Crm::AvisoNoWhatsapp::Numeros
     caixas.select { |inbox| inbox.channel.is_a?(Channel::Api) }
   end
 
-  def numero_da(inbox, perguntar_ao_motor)
+  # Na caixa em que alguém conectou outro celular, vale o número de agora, não o do nome da sessão.
+  def numero_da(inbox)
     return inbox.channel.phone_number unless inbox.channel.is_a?(Channel::Api)
-    return inbox.channel.additional_attributes.to_h['session'] unless Waha::Conexoes::NumeroTrocado.trocado?(inbox.id)
 
-    Crm::MetaAds::WhatsappReport::Origins.new(@account).da_caixa(inbox)&.phone_number if perguntar_ao_motor
+    Waha::Conexoes::NumeroTrocado.numero(inbox.id) || inbox.channel.additional_attributes.to_h['session']
   end
 end

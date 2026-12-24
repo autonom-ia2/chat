@@ -38,31 +38,24 @@ class Crm::MetaAds::ComentariosIa::Venda::Avisar
   def initialize(account, pessoas, no_whatsapp)
     @account = account
     @pessoas = pessoas
-    @no_whatsapp = no_whatsapp
+    @no_whatsapp = VENDA::NoWhatsapp.new(account, no_whatsapp)
   end
 
-  # O texto sai no idioma da conta. Uma pessoa que falha não para as outras.
+  # O texto sai no idioma da conta. Uma pessoa que falha não para as outras. O navegador de todas toca antes do primeiro WhatsApp, porque o
+  # motor pode demorar.
   def call(**aviso)
     I18n.with_locale(LOCALE_PREFERENCE_ALIASES.fetch(@account.locale.to_s, @account.locale.to_s)) do
-      @pessoas.sum { |user| avisar(user, aviso) }
+      avisadas = @pessoas.map { |user| [user, no_navegador(user, aviso)] }.select(&:last)
+      avisadas.sum(&:last) + avisadas.sum { |user, _aceitos| @no_whatsapp.avisar(user) }
     end
   end
 
   private
 
-  def avisar(user, aviso)
+  # -> em quantos navegadores foi aceito, ou nil quando esta mensagem já tinha sido avisada a esta pessoa.
+  def no_navegador(user, aviso)
     notification = criar(user, aviso)
-    return 0 if notification.nil?
-
-    # O WhatsApp primeiro: ele guarda o próprio erro, e o do navegador não o impede.
-    VENDA::NoWhatsapp.avisar(@account, user, @no_whatsapp) + no_navegador(notification)
-  rescue StandardError => e
-    ChatwootExceptionTracker.new(e, account: @account).capture_exception
-    0
-  end
-
-  def no_navegador(notification)
-    Notification::PushNotificationService.new(notification: notification).perform
+    Notification::PushNotificationService.new(notification: notification).perform if notification
   rescue StandardError => e
     ChatwootExceptionTracker.new(e, account: @account).capture_exception
     0

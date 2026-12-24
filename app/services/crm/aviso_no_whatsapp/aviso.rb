@@ -5,7 +5,7 @@
 # - `direct_stopped`, com 'inbox_id': o Direct ficou sem ninguém respondendo.
 # - `summary` e `alert`: o resumo e o alerta dos Anúncios.
 #
-# O texto sai no idioma de quem chama. A conversa é achada dentro da conta: apagada, o aviso fica sem frase nem link.
+# O texto sai no idioma de quem chama. A conversa é achada dentro da conta: apagada, o aviso fica sem frase, e o link abre o painel.
 class Crm::AvisoNoWhatsapp::Aviso
   DA_PESSOA = %w[wants price].freeze
   FALA = 200
@@ -33,18 +33,22 @@ class Crm::AvisoNoWhatsapp::Aviso
   end
 
   def link
-    "#{ENV.fetch('FRONTEND_URL', '').chomp('/')}#{PAINEL}#{caminho}" if caminho
+    "#{ENV.fetch('FRONTEND_URL', '').chomp('/')}#{PAINEL}#{caminho}"
   end
 
   # O que vem depois de /app/accounts/: é a parte que muda no botão do modelo.
   def caminho
-    return ("#{@account.id}/conversations/#{conversation.display_id}" if conversation) if DA_PESSOA.include?(@caso)
-    return "#{@account.id}/settings/inboxes/#{@dados['inbox_id']}" if @caso == 'direct_stopped'
-
-    "#{@account.id}/campaigns/meta-ads?aba=resultado"
+    "#{@account.id}/#{tela}"
   end
 
   private
+
+  def tela
+    return (conversation ? "conversations/#{conversation.display_id}" : 'dashboard') if DA_PESSOA.include?(@caso)
+    return "settings/inboxes/#{@dados['inbox_id']}" if @caso == 'direct_stopped'
+
+    'campaigns/meta-ads?aba=resultado'
+  end
 
   def da_pessoa
     return if conversation.nil?

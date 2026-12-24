@@ -86,7 +86,9 @@ class Autonomia::Agents::QuemFala
   def aviso_recebido
     return @aviso_recebido if defined?(@aviso_recebido)
 
-    @aviso_recebido = Crm::AvisoNoWhatsapp::Marca.de(@contact)
+    # Só no WhatsApp, onde o próprio canal diz o número. No site e no Direct, a pessoa escreve o telefone que quiser, e quem escrevesse o
+    # da dona receberia o aviso dela.
+    @aviso_recebido = (Crm::AvisoNoWhatsapp::Marca.de(@contact) if Crm::BookingV2::MeetingClient.whatsapp_inbox?(@inbox))
   end
 
   def regra_da_equipe

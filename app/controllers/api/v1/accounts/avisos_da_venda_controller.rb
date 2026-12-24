@@ -15,6 +15,7 @@ class Api::V1::Accounts::AvisosDaVendaController < Api::V1::Accounts::BaseContro
   end
 
   def update
+    return render_unprocessable('invalid') unless tipos_certos?
     return render_unprocessable('company_number') if telefone_da_empresa?
 
     avisos = Current.account_user.with_lock { meus_avisos.tap { |meus| meus.update(mudancas) } }
@@ -43,17 +44,25 @@ class Api::V1::Accounts::AvisosDaVendaController < Api::V1::Accounts::BaseContro
     @avisos_params ||= params.permit(*AVISOS, :phone, :no_phone)
   end
 
+  # Um valor de outro tipo viraria "sim", ou apagaria o número, sem ninguém pedir.
+  def tipos_certos?
+    chaves = params.slice(*AVISOS, :no_phone).values
+    chaves.all? { |valor| [true, false].include?(valor) } && (params[:phone].nil? || params[:phone].is_a?(String))
+  end
+
   # Quem deixa um número deixa de estar "sem outro número", e quem diz que não tem fica sem ele.
   def mudancas
     novo = avisos_params.slice(*AVISOS).to_h
-    return novo.merge(phone: nil, no_phone_at: Time.current) if ActiveModel::Type::Boolean.new.cast(avisos_params[:no_phone])
+    return novo.merge(phone: nil, no_phone_at: Time.current) if avisos_params[:no_phone]
 
-    avisos_params.key?(:phone) ? novo.merge(phone: avisos_params[:phone].presence, no_phone_at: nil) : novo
+    novo[:no_phone_at] = nil if avisos_params.key?(:no_phone) || avisos_params.key?(:phone)
+    novo[:phone] = avisos_params[:phone].presence if avisos_params.key?(:phone)
+    novo
   end
 
   def telefone_da_empresa?
     phone = avisos_params[:phone]
-    phone.present? && numeros.da_empresa?(phone, perguntar_ao_motor: true)
+    phone.present? && numeros.da_empresa?(phone)
   end
 
   def numeros

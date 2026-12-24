@@ -73,15 +73,12 @@ RSpec.describe Crm::AvisoNoWhatsapp::Numeros do
     expect(numeros.da_empresa?('sem número')).to be(false)
   end
 
-  it 'na caixa em que alguém conectou outro celular, só o motor sabe o número', :aggregate_failures do
+  it 'na caixa em que alguém conectou outro celular, vale o número de agora', :aggregate_failures do
     inbox = pelo_celular
     Waha::Conexoes::NumeroTrocado.registrar!(inbox.id, { 'id' => '5521977776666@c.us' }, '5511999990000')
-    motor = instance_double(Waha::Client, get_session: { 'status' => 'WORKING', 'me' => { 'id' => '5521977776666@c.us' } })
-    allow(Waha::Client).to receive(:new).and_return(motor)
 
-    expect(numeros.da_empresa?('+5511999990000')).to be(false)
-    expect(numeros.da_empresa?('+5521977776666')).to be(false)
-    expect(numeros.da_empresa?('+5521977776666', perguntar_ao_motor: true)).to be(true)
+    expect(numeros.alcanca?('+5521977776666')).to be(false)
+    expect(numeros.alcanca?('+5511999990000')).to be(true)
     Redis::Alfred.delete(Waha::Conexoes::NumeroTrocado.chave(inbox.id))
   end
 end

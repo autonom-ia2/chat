@@ -90,6 +90,8 @@ RSpec.describe Autonomia::Agents::QuemFala do
 
   # #4010: quem recebeu um aviso nosso é da equipe.
   describe 'quem recebeu um aviso no WhatsApp nas últimas 24 horas' do
+    let(:inbox) { create(:channel_api, account: account, additional_attributes: { 'provider' => 'waha', 'session' => '5511999990000' }).inbox }
+
     before do
       contact.update!(phone_number: '+5511987654321')
       Crm::AvisoNoWhatsapp::Marca.gravar(account.id, '+551187654321', 'caso' => 'direct_stopped', 'inbox_id' => inbox.id)
@@ -101,6 +103,12 @@ RSpec.describe Autonomia::Agents::QuemFala do
 
       account.disable_features!('contato_relacao', 'agente_sabe_quem_fala')
       expect(described_class.new(Contact.find(contact.id), inbox: inbox).regra).to start_with(described_class::DA_EQUIPE)
+    end
+
+    it 'no site e no Direct, onde a pessoa escreve o telefone que quiser, ninguém é reconhecido' do
+      do_site = described_class.new(contact, inbox: create(:inbox, account: account))
+
+      expect(do_site.regra).to be_nil
     end
 
     it 'vence pessoa próxima, que calaria o agente', :aggregate_failures do

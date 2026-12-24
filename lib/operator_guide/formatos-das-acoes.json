@@ -25587,7 +25587,8 @@
     "modelo": "Crm::MetaAdsSaleAlert",
     "origem": [
       "app/controllers/api/v1/accounts/avisos_da_venda_controller.rb#update",
-      "app/controllers/api/v1/accounts/avisos_da_venda_controller.rb#avisos_params"
+      "app/controllers/api/v1/accounts/avisos_da_venda_controller.rb#avisos_params",
+      "app/controllers/api/v1/accounts/avisos_da_venda_controller.rb#tipos_certos?"
     ],
     "sem_corpo": false
   },

@@ -178,15 +178,19 @@ RSpec.describe Autonomia::Agents::Operate::Responder do
   end
 
   # #4010: a dona marcada como próxima responde ao aviso da venda.
-  it 'quem recebeu um aviso nosso nas últimas 24 horas é atendido, com a regra da equipe', :aggregate_failures do
-    contact.update!(phone_number: '+5511987654321')
-    Crm::AvisoNoWhatsapp::Marca.gravar(account.id, '+5511987654321', 'caso' => 'direct_stopped', 'inbox_id' => inbox.id)
+  context 'with an alert sent to her WhatsApp in the last 24 hours' do
+    let(:inbox) { create(:channel_api, account: account, additional_attributes: { 'provider' => 'waha', 'session' => '5511999990000' }).inbox }
 
-    expect(perform.status).to eq(:replied)
+    it 'é atendida, com a regra da equipe', :aggregate_failures do
+      contact.update!(phone_number: '+5511987654321')
+      Crm::AvisoNoWhatsapp::Marca.gravar(account.id, '+5511987654321', 'caso' => 'direct_stopped', 'inbox_id' => inbox.id)
 
-    expect(Autonomia::Agents::Operate::AssuntoComPessoaProxima).not_to have_received(:new)
-    expect(Autonomia::Agents::Answerer).to have_received(:new)
-      .with(hash_including(contexto_do_turno: include(Autonomia::Agents::QuemFala::DA_EQUIPE, "/settings/inboxes/#{inbox.id}")))
+      expect(perform.status).to eq(:replied)
+
+      expect(Autonomia::Agents::Operate::AssuntoComPessoaProxima).not_to have_received(:new)
+      expect(Autonomia::Agents::Answerer).to have_received(:new)
+        .with(hash_including(contexto_do_turno: include(Autonomia::Agents::QuemFala::DA_EQUIPE, "/settings/inboxes/#{inbox.id}")))
+    end
   end
 
   it 'com a flag desligada, responde como antes, mesmo com a marca gravada', :aggregate_failures do

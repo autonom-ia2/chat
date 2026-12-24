@@ -45,6 +45,9 @@ RSpec.describe 'Avisos da venda', type: :request do
     mudar(no_phone: true)
     expect(response.parsed_body).to include('phone' => nil, 'no_phone' => true)
 
+    mudar(no_phone: false)
+    expect(response.parsed_body).to include('phone' => nil, 'no_phone' => false)
+
     mudar(phone: '+5511987654321')
     expect(response.parsed_body).to include('phone' => '+5511987654321', 'no_phone' => false)
   end
@@ -58,5 +61,15 @@ RSpec.describe 'Avisos da venda', type: :request do
       expect([params, response.status, response.parsed_body['error']]).to eq([params, 422, erro])
     end
     expect(meus).to be_nil
+  end
+
+  it 'valor de outro tipo não apaga o número', :aggregate_failures do
+    mudar(phone: '+5511987654321')
+
+    [{ no_phone: 'não' }, { phone: false }, { phone: { a: 1 } }, { price: 'talvez' }].each do |params|
+      mudar(params)
+      expect([params, response.status, response.parsed_body['error']]).to eq([params, 422, 'invalid'])
+    end
+    expect(meus).to have_attributes(phone: '+5511987654321', no_phone_at: nil, price: true)
   end
 end

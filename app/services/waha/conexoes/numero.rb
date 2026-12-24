@@ -20,13 +20,18 @@ module Waha::Conexoes::Numero
   # `dono`: o `me` da sessão no motor ({ 'id' => '5511999990000@c.us' }). nil quando não dá para comparar: o motor ainda não
   # disse o número, ou a sessão não tem número no nome.
   def mesmo?(dono, sessao)
-    conectado = digitos(dono.to_h['id'].to_s.split('@').first.to_s.split(':').first)
+    conectado = do_celular(dono)
     return if conectado.empty? || sessao.blank? || digitos(sessao) != sessao
 
     return true if [sessao, sem_o_nove(sessao)].include?(conectado)
     return sem_o_nove(conectado) == sessao if celular_antigo?(sessao)
 
     sem_digito_do_whatsapp(conectado) == sem_digito_do_whatsapp(sessao)
+  end
+
+  # Os dígitos do número conectado no motor; vazio quando ele ainda não disse.
+  def do_celular(dono)
+    digitos(dono.to_h['id'].to_s.split('@').first.to_s.split(':').first)
   end
 
   def celular_antigo?(numero)

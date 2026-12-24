@@ -31,7 +31,9 @@ RSpec.describe Crm::AvisoNoWhatsapp::Aviso do
     expect(aviso('alert').frase).to be_present
   end
 
-  it 'a conversa apagada ou de outra conta não aparece', :aggregate_failures do
-    expect(aviso('wants', conta: create(:account))).to have_attributes(frase: nil, link: nil)
+  it 'a conversa apagada ou de outra conta não aparece: sem frase, e o link abre o painel' do
+    outra = create(:account)
+
+    expect(aviso('wants', conta: outra)).to have_attributes(frase: nil, link: "https://painel.example/app/accounts/#{outra.id}/dashboard")
   end
 end

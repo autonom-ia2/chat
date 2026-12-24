@@ -37,7 +37,7 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Venda::NoWhatsapp do
       .to_return(status: status, body: body.to_json, headers: { 'Content-Type' => 'application/json' })
   end
 
-  def avisar = described_class.avisar(account, user, dados)
+  def avisar = described_class.new(account, dados).avisar(user)
 
   it 'sai pelo número conectado, mesmo havendo o oficial, sem criar contato nem conversa, e deixa a marca', :aggregate_failures do
     oficial
@@ -95,6 +95,33 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Venda::NoWhatsapp do
         botao.slice('type', 'sub_type', 'index') == { 'type' => 'button', 'sub_type' => 'url', 'index' => '0' } &&
         botao['parameters'].pluck('text') == ["#{account.id}/conversations/#{conversation.display_id}"]
     end).to have_been_made.once
+  end
+
+  it 'o mesmo telefone em dois usuários recebe uma vez, também depois de um envio incerto, e o motor é perguntado uma vez', :aggregate_failures do
+    pelo_celular('5511999990000')
+    outro = create(:user, account: account)
+    Crm::MetaAdsSaleAlert.create!(account: account, user: outro, phone: '+5511987654321')
+    allow(motor).to receive(:send_text).and_raise(Waha::Client::Timeout, 'sem resposta')
+    aviso = described_class.new(account, dados)
+
+    expect([user, outro].sum { |pessoa| aviso.avisar(pessoa) }).to eq(0)
+    expect(motor).to have_received(:send_text).once
+    expect(motor).to have_received(:get_session).once
+  end
+
+  it 'com a conversa apagada, nada sai' do
+    pelo_celular('5511999990000')
+    dados['conversation_id'] = 0
+
+    expect(avisar).to eq(0)
+    expect(motor).not_to have_received(:send_text)
+  end
+
+  it 'o oficial conectado depois de ela deixar o telefone: pede o modelo para o próximo aviso' do
+    novo = create(:channel_whatsapp, account: account, provider: 'whatsapp_cloud', phone_number: '+5511988887777', sync_templates: false,
+                                     validate_provider_config: false).inbox
+
+    expect { avisar }.to have_enqueued_job(Crm::MetaAds::ComentariosIa::Venda::ModeloDoWhatsappJob).with(account.id, novo.id)
   end
 
   it 'com o modelo em análise, ou sem número nenhum, nada sai', :aggregate_failures do
