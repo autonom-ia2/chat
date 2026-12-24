@@ -41,7 +41,7 @@ module Autonomia::Guide::Retomada
   # Se não der agora, o vigia passa por ele, vê que terminou e o esquece: o fim do pedido não para por isso.
   def esquecer(id)
     Redis::Alfred.with { |redis| redis.zrem(ABERTOS, id) }
-    %i[pergunta tentativas].each { |parte| Redis::Alfred.delete(chave(id, parte)) }
+    %i[pergunta tentativas na_fila].each { |parte| Redis::Alfred.delete(chave(id, parte)) }
   rescue Redis::BaseError => e
     Rails.logger.warn("[autonomia][guide][retomada] esquecer pedido=#{id} #{e.class}")
   end
@@ -103,15 +103,18 @@ module Autonomia::Guide::Retomada
 
     Rails.logger.info("[autonomia][guide][retomada] pedido=#{id}")
     ::Autonomia::Guide::ChatJob.perform_later(id, *ActiveJob::Arguments.deserialize(JSON.parse(bruto)))
+    entrou_na_fila(id)
   end
 
-  # A pessoa mandou a mesma pergunta de novo. Se o servidor caiu entre guardá-la e pô-la na fila, ela volta agora, sem
-  # esperar o vigia. Um job a mais não responde de novo: quem chega depois encontra o pedido encerrado.
+  def entrou_na_fila(id) = Redis::Alfred.set(chave(id, :na_fila), 1, ex: validade)
+
+  # A pessoa mandou a mesma pergunta de novo. Se o servidor caiu entre guardá-la e pô-la na fila, ela anda agora, sem
+  # esperar o vigia.
   # -> se o vigia conhece este pedido e ainda tem a pergunta.
   def adiantar(id)
     return false unless aberto?(id) && Redis::Alfred.exists?(chave(id, :pergunta))
 
-    retomar(id) unless Redis::Alfred.exists?(chave(id, :vez)) || Redis::Alfred.exists?(chave(id, :tentativas))
+    retomar(id) unless Redis::Alfred.exists?(chave(id, :na_fila))
     true
   end
 

@@ -43,7 +43,8 @@ class AutonomiaGuideAPI extends ApiClient {
   // terminado e a mensagem virou pergunta comum.
   //
   // #4083 — `pedidoId`: o id que a tela sorteou para esta mensagem. Mandada outra
-  // vez com ele, ela é uma só para o servidor.
+  // vez com ele, ela é uma só para o servidor. `acompanha_outro`: esta tela sabe
+  // esperar a resposta no pedido que outra aba já tinha aberto.
   chat({
     message,
     history,
@@ -65,6 +66,7 @@ class AutonomiaGuideAPI extends ApiClient {
       arquivos,
       conversa_id: conversaId,
       anexos,
+      acompanha_outro: true,
       ...(juntoDe ? { junto_de: juntoDe } : {}),
       ...(pedidoId ? { pedido_id: pedidoId } : {}),
     });

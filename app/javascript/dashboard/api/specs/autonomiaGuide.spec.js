@@ -85,6 +85,7 @@ describe('#AutonomiaGuideAPI.chat', () => {
     expect(post.mock.calls[0][1]).toMatchObject({
       message: 'oi',
       pedido_id: 'p1',
+      acompanha_outro: true,
     });
   });
 

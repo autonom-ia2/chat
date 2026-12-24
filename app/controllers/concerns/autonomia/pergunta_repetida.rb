@@ -82,7 +82,7 @@ module Autonomia::PerguntaRepetida
   def encaminhar(pedido, conversa, historico, extra = {})
     junto_de = ::Autonomia::Guide::Encaminhamento.encaminhar(pedido, conversa: conversa, junto_de: params[:junto_de].to_s,
                                                                      pergunta: pergunta(historico),
-                                                                     procurar: pedido_da_tela.present?)
+                                                                     procurar: params[:acompanha_outro].present?)
     aceitar(pedido, conversa, junto_de, extra)
   rescue ::Autonomia::Guide::Encaminhamento::Ocupado, Redis::BaseError => e
     ::Autonomia::Guide::Turno.falhar(pedido, ::Autonomia::Guide::Registro.new.diagnostico(erro: e.class.name))

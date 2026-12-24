@@ -11,9 +11,6 @@ module Autonomia::Guide::Encaminhamento
   # Abrir outro pedido poria dois Guias na mesma conversa; a tela diz que não deu e oferece "Tentar de novo".
   class Ocupado < StandardError; end
 
-  # Cada uma é de cerca de um segundo (`Pedido.com_trava`): juntas, passam da validade da trava e cabem na requisição.
-  ESPERAS_PELA_CONVERSA = 12
-
   module_function
 
   # A conversa é de quem perguntou, na conta dele (`Conversa.de`): é dela que sai o dono do pedido.
@@ -57,13 +54,9 @@ module Autonomia::Guide::Encaminhamento
   end
 
   # Duas abas perguntando no mesmo instante: a segunda só procura o pedido em curso depois de a primeira abrir o dela.
-  # Quem a segura leva milésimos, e a de um processo que caiu vence antes de as esperas acabarem.
   def um_de_cada_vez(conversa, &)
-    esperas ||= 0
-    ::Autonomia::Guide::Pedido.com_trava("conversa:#{conversa.id}", &)
+    ::Autonomia::Guide::Pedido.com_trava_ate_abrir("conversa:#{conversa.id}", &)
   rescue ::Autonomia::Guide::Pedido::TravaOcupada => e
-    esperas += 1
-    retry if esperas < ESPERAS_PELA_CONVERSA
     raise Ocupado, e.class.name
   end
 

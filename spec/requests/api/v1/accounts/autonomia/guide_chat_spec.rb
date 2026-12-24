@@ -192,18 +192,18 @@ RSpec.describe 'Guia da Plataforma — pergunta em segundo plano', type: :reques
     it 'de outra aba, sem dizer o pedido, entra no trabalho em curso', :aggregate_failures do
       pedido, conversa_id = primeira_pergunta
 
-      expect { de_outra_aba(conversa_id, pedido_id: SecureRandom.uuid) }.not_to have_enqueued_job(Autonomia::Guide::ChatJob)
+      expect { de_outra_aba(conversa_id, acompanha_outro: true) }.not_to have_enqueued_job(Autonomia::Guide::ChatJob)
       expect(response.parsed_body['junto_de']).to eq(pedido)
     end
 
-    # A aba aberta antes do deploy não manda o id e não acompanha o pedido de outra: a pergunta dela tem resposta própria.
+    # A aba aberta antes do deploy não acompanha o pedido de outra: a pergunta dela tem resposta própria.
     it 'de uma aba antiga, ou com o pedido em curso perdido, vira pergunta comum', :aggregate_failures do
       _, conversa_id = primeira_pergunta
 
-      expect(de_outra_aba(conversa_id)).not_to have_key('junto_de')
+      expect(de_outra_aba(conversa_id, pedido_id: SecureRandom.uuid)).not_to have_key('junto_de')
 
       Autonomia::Guide::Turno.pluck(:pedido_id).each { |id| Autonomia::Guide::Retomada.esquecer(id) }
-      expect(de_outra_aba(conversa_id, pedido_id: SecureRandom.uuid)).not_to have_key('junto_de')
+      expect(de_outra_aba(conversa_id, acompanha_outro: true)).not_to have_key('junto_de')
     end
 
     # Revisão do #3144: trava ocupada não pode pôr um segundo Guia na conversa. A tela diz que não deu.
@@ -228,8 +228,11 @@ RSpec.describe 'Guia da Plataforma — pergunta em segundo plano', type: :reques
     end
 
     it 'é um pedido, um turno e uma conversa só', :aggregate_failures do
-      primeira = mandar
-      segunda = mandar
+      primeira = segunda = nil
+      expect do
+        primeira = mandar
+        segunda = mandar
+      end.to have_enqueued_job(Autonomia::Guide::ChatJob).once
 
       expect(primeira['id']).to eq(id_da_tela)
       expect(segunda).to eq(primeira.merge('repetida' => true))
@@ -285,7 +288,7 @@ RSpec.describe 'Guia da Plataforma — pergunta em segundo plano', type: :reques
 
     # O servidor caiu entre guardar o pedido e pôr o trabalho na fila: a pessoa não espera o vigia.
     it 'a ida que parou antes da fila anda na hora', :aggregate_failures do
-      allow(Autonomia::Guide::ChatJob).to receive(:perform_later)
+      allow(Autonomia::Guide::ChatJob).to receive(:perform_later).and_raise(Redis::CannotConnectError)
       mandar
       allow(Autonomia::Guide::ChatJob).to receive(:perform_later).and_call_original
 

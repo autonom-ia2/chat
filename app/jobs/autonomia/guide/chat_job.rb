@@ -48,6 +48,7 @@ class Autonomia::Guide::ChatJob < ApplicationJob
     ::Autonomia::Guide::Retomada.guardar(pedido_id, pergunta)
     begin
       perform_later(pedido_id, pergunta)
+      ::Autonomia::Guide::Retomada.entrou_na_fila(pedido_id)
     rescue Redis::BaseError, RedisClient::Error => e
       Rails.logger.warn("[autonomia][guide][chat_job] fila pedido=#{pedido_id} #{e.class}")
     end
@@ -159,7 +160,7 @@ class Autonomia::Guide::ChatJob < ApplicationJob
   #
   # As filas só são limpas com o pedido fechado (#4083): o processo que cair antes disso as deixa para a retomada.
   def encerrar(pedido_id, pergunta, respondeu:)
-    ::Autonomia::Guide::Pedido.com_trava(pedido_id) { yield encaminhar(pedido_id, pergunta, respondeu) }
+    ::Autonomia::Guide::Pedido.com_trava_ate_abrir(pedido_id) { yield encaminhar(pedido_id, pergunta, respondeu) }
     ::Autonomia::Guide::Pedido.limpar_filas(pedido_id)
   rescue ::Autonomia::Guide::Pedido::TravaOcupada
     Rails.logger.error("[autonomia][guide][chat_job] trava ocupada no fim do turno pedido=#{pedido_id}")

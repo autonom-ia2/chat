@@ -36,6 +36,8 @@ class Autonomia::Guide::Pedido
   # A trava entre a mensagem que chega e o fim do turno dura o tempo de mexer em duas chaves do Redis.
   TEMPO_DA_TRAVA = 10
   TENTATIVAS_DA_TRAVA = 20
+  # Cada uma é de cerca de um segundo: juntas, passam da validade da trava e cabem na requisição.
+  ESPERAS_ATE_ABRIR = 12
   ESPERA_DA_TRAVA = 0.05
 
   class << self
@@ -122,6 +124,17 @@ class Autonomia::Guide::Pedido
         sleep(ESPERA_DA_TRAVA)
       end
       raise TravaOcupada, chave
+    end
+
+    # Insiste além da validade da trava: a de um processo que caiu ou parou vence antes de as esperas acabarem. Quem a
+    # segura de verdade leva milésimos.
+    def com_trava_ate_abrir(id, &)
+      esperas ||= 0
+      com_trava(id, &)
+    rescue TravaOcupada
+      esperas += 1
+      retry if esperas < ESPERAS_ATE_ABRIR
+      raise
     end
 
     # O que o Guia está fazendo agora (`etapa`, e `sobre` o quê) ou o que já escreveu (`texto`), com a `rodada`
