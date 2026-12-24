@@ -103,15 +103,16 @@ onMounted(async () => {
     @guardar="dialogoDoPdf?.abrir($event)"
     @tentar="lista.carregar"
   >
-    <template v-if="podeEditar && !daEmpresa" #rodape>
+    <template v-if="podeEditar && !daEmpresa" #depois-da-lista>
       <MandarSeguros
         v-if="!fonte.usaDemo && lista.seguros.value.length"
         class="mt-6"
         largo
         :pessoa-id="donoId"
       />
+    </template>
+    <template v-if="lePdf && podeEditar && !daEmpresa" #rodape>
       <EntradaDeFora
-        v-if="lePdf"
         :pessoa-id="donoId"
         :fonte="fonte"
         :nome="nome"
