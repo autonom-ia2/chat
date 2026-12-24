@@ -208,6 +208,19 @@ RSpec.describe Carteira::Coberturas::Procura, :aggregate_failures do
       expect(procurar).to have_attributes(trechos: [], nada?: false)
     end
 
+    it 'a segunda falhou, e só uma leitura disse que o arquivo é de uma pessoa só: vale a página do segurado, e não a do outro CPF' do
+      vidros = ['Segurada CPF 123.456.789-09', 'Vidros: franquia R$ 420,00', 'Segurado CPF 529.982.247-25', 'Vidros: franquia R$ 999,00']
+      com_o_texto(*vidros, guardado: lidas.except('so_dele').merge('conferido' => { 'usar' => 'anexar' }))
+      { ['Vidros: franquia R$ 420,00', 2] => ['Vidros: franquia R$ 420,00'], ['Vidros: franquia R$ 999,00', 4] => nil }.each do |achado, esperado|
+        lista = [achado, ['não cobre granizo', 1]].map { |trecho, pagina| { trecho: trecho, pagina: pagina, do_seguro: true } }
+        primeira = { text: { numero: nil, fim_vigencia: nil, outros_segurados: false, trechos: lista }.to_json, usage: {} }
+        idas = [-> { primeira }, -> { raise Crm::Ai::ResponsesClient::Error, 'fora do ar' }]
+        allow(cliente).to receive(:create) { idas.shift.call }
+
+        expect(trechos).to eq(esperado)
+      end
+    end
+
     # O cliente está esperando: a segunda só tem o que sobrou da primeira.
     it 'cabe no tempo que resta; quando ele acabou, valem os que conferem na primeira' do
       com_o_texto(aviso)

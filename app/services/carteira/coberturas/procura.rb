@@ -82,6 +82,7 @@ class Carteira::Coberturas::Procura < Carteira::Coberturas::Pergunta
     @paginas = que_cabem(@todas)
     @ate = agora + TIMEOUT
     @conferidos = []
+    @leituras = 0
     @faltou = @outros_segurados = false
     procurar(texto.inteiro && @paginas.size == texto.paginas.size)
   end
@@ -102,8 +103,11 @@ class Carteira::Coberturas::Procura < Carteira::Coberturas::Pergunta
     nil
   end
 
-  # Acabaram as tentativas sem uma resposta inteira.
+  # Acabaram as tentativas sem uma resposta inteira. Com uma leitura só, ninguém confirmou que o arquivo não tem a apólice de mais alguém: a
+  # página tem de ser do segurado.
   def o_que_conferiu(erro)
+    @outros_segurados = true if @leituras < TENTATIVAS
+    sem_os_de_outra_pessoa
     return Achado.new(@conferidos, false, true) if @conferidos.any?
 
     Rails.logger.warn("[carteira][procura] account_id=#{@account.id} apolice=#{@apolice.id} sem_resposta #{erro.class.name}")
@@ -130,7 +134,8 @@ class Carteira::Coberturas::Procura < Carteira::Coberturas::Pergunta
   # numa tentativa vale até o fim, a não ser que a outra diga que o arquivo tem a apólice de mais alguém e a página seja dele.
   def conferir(resposta)
     @outros_segurados ||= resposta['outros_segurados'] != false
-    @conferidos.reject! { |um| de_outra_pessoa?(da_pagina(um)) }
+    @leituras += 1
+    sem_os_de_outra_pessoa
     raise NAO_CONFERE unless deste_seguro?(resposta)
 
     trazidos = resposta['trechos'].grep(Hash)
@@ -141,6 +146,8 @@ class Carteira::Coberturas::Procura < Carteira::Coberturas::Pergunta
     @faltou = true
     raise NAO_CONFERE
   end
+
+  def sem_os_de_outra_pessoa = @conferidos.reject! { |um| de_outra_pessoa?(da_pagina(um)) }
 
   def da_pagina(trazido) = @paginas.find { |uma| uma.numero == trazido['pagina'] }
 
