@@ -362,11 +362,12 @@ watch(
 //
 // Reaberta a conversa, o cartão da fila volta para junto do primeiro, e a ordem
 // não diz mais o que veio antes dele: vale o toque no conserto ou a mesma ação
-// proposta de novo. Outra campanha tem outro nome ou outro registro.
+// proposta de novo. Quem diz qual é a campanha é o registro; a nova, sem ele, é
+// o nome.
 const qualAcao = ({ nome, dados }) => {
   const corpo = dados?.corpo || {};
   const titulo = (corpo.campaign || corpo).title;
-  return [nome, dados?.caminho?.id, titulo].map(String).join('\n');
+  return `${nome} ${dados?.caminho?.id ?? titulo}`;
 };
 const respondida = ({ id, acao, chegouEm }) => {
   const { conserto } = acao.descricao;

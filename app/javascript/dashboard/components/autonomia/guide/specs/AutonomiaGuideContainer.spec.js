@@ -1014,6 +1014,41 @@ describe('AutonomiaGuideContainer', () => {
       expect(findByLabel(wrapper, conserto.rotulo)).toBeFalsy();
     });
 
+    it('reaberta a conversa, a mesma campanha com outro nome já responde', async () => {
+      const store = useAutonomiaGuideStore();
+      const conserto = {
+        falta: 'Falta escolher quem vai receber.',
+        rotulo: 'Dizer quem recebe',
+        pedido: 'Quais públicos?',
+      };
+      const mudar = (title, resto) => ({
+        nome: 'PATCH campaigns/:id',
+        dados: { caminho: { id: 42 }, corpo: { title } },
+        ...resto,
+      });
+      store.addAssistantMessage({
+        content: '',
+        pedidoId: 'p2',
+        acao: mudar('Natal', {
+          descricao: { frase: 'Mudar a campanha Natal.', conserto },
+          fila: { posicao: 2, total: 2 },
+        }),
+      });
+      store.addUserMessage('para os clientes, e o nome é Festas');
+      store.addAssistantMessage({
+        content: 'Confira.',
+        pedidoId: 'p3',
+        acao: mudar('Festas', {
+          descricao: { frase: 'Mudar a campanha Festas.' },
+        }),
+      });
+      wrapper = mountGuide();
+      await flushPromises();
+
+      expect(findByLabel(wrapper, conserto.rotulo)).toBeFalsy();
+      expect(ambar()).toEqual([false, true]);
+    });
+
     it('uma ação só não mostra a posição', async () => {
       comAcaoProposta();
       wrapper = mountGuide();
