@@ -278,6 +278,9 @@ const levarFalhaAoFim = (id, pedidoId) => {
   const falha = state.messages.find(m => m.pedidoId === pedidoId && m.repetir);
   if (!mensagem || !falha) return;
   if (falha.antesDosPedidos.includes(mensagem.pedidoJunto)) return;
+  // O fim é da resposta que se perdeu no caminho: é dali que a pessoa a busca.
+  if (state.messages.findLast(m => m.message_type === 'assistant').retomar)
+    return;
   const resto = state.messages.filter(m => ![mensagem, falha].includes(m));
   state.messages.splice(0, state.messages.length, ...resto, mensagem, falha);
 };
