@@ -455,6 +455,9 @@ const poucoEspaco = computed(
   () => isSmallScreen.value && digitando.value && confirmandoPorVoz.value
 );
 const soOEssencial = item => poucoEspaco.value && campanhaAEspera(item);
+// Uma frase comprida rola por dentro: o que ela precisa saber antes do "Sim" continua à vista.
+const FRASE_CURTA =
+  'max-h-[6.75rem] [@media(max-height:22rem)]:max-h-[3.75rem] overflow-y-auto';
 // Aí os dois botões dividem a linha, e o que ela precisa saber antes do "Sim" cabe junto.
 const larguraDoBotao = item =>
   soOEssencial(item) ? 'flex-auto !px-2' : 'w-full';
@@ -988,6 +991,7 @@ const classeDoPainel = computed(() =>
                   :class="{
                     'order-1 font-medium':
                       campanhaPorVoz(item) && decidindo(item),
+                    [FRASE_CURTA]: soOEssencial(item),
                   }"
                 >
                   {{ item.acao.descricao.frase }}

@@ -519,6 +519,10 @@ describe('a conversa por voz no painel do Guia', () => {
         expect(titulo()).toBe(false);
         expect(naTela('[data-cartao-acao]').textContent).toContain('Mandar?');
         expect(naTela('[data-sem-desfazer]')).not.toBeNull();
+        // Uma frase comprida rola por dentro, sem empurrar o aviso para fora da tela.
+        expect([...naTela('[data-junto-do-botao]').classList]).toContain(
+          'overflow-y-auto'
+        );
         [...document.querySelectorAll('[data-cartao-acao] button')]
           .find(el => el.textContent.includes('GUIA_VOZ.CARTAO.AGORA_NAO'))
           .click();
