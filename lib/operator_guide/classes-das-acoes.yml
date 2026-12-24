@@ -385,7 +385,7 @@ depende:
       - PUT inboxes/:id
   - motivo: >-
       Fecha as conversas que já passaram do prazo novo (conta), solta a campanha agora, gasta por consulta, grava
-      em outro sistema ou cota sozinho para o segurado (LigaQuemFala).
+      em outro sistema, cota sozinho para o segurado ou liga o lembrete da renovação (LigaQuemFala).
     acoes:
       - PATCH conta
       - PUT conta

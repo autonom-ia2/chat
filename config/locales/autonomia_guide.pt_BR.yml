@@ -195,6 +195,8 @@ pt_BR:
         grupo_de_controle_pct: 'Pessoas que ficam sem receber, para comparar (%)'
         reenvio_dias: 'Segunda mensagem para quem não responder, depois de (dias)'
         free_text: 'Mensagem para quem falou com você nas últimas 24 horas'
+        avisarCliente: 'Lembrete da renovação para o cliente'
+        avisoCaixaId: 'WhatsApp do lembrete'
       values:
         'yes': 'sim'
         'no': 'não'

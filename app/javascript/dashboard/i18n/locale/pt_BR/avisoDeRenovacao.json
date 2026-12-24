@@ -1,0 +1,64 @@
+{
+  "AVISO_DE_RENOVACAO": {
+    "TITULO": "Lembrar o cliente no WhatsApp",
+    "O_QUE": "Ele recebe um lembrete 30, 15 e 7 dias antes de o seguro acabar. Quando responde, os lembretes param e a conversa segue com vocês.",
+    "SELO": {
+      "LIGADO": "Ligado",
+      "AUTORIZAR": "Falta autorizar",
+      "ESPERANDO": "Aguardando o WhatsApp",
+      "PARADO": "Parado",
+      "LIGANDO": "Ligando…",
+      "DESLIGANDO": "Desligando…",
+      "TROCANDO": "Trocando…",
+      "PEDINDO": "Pedindo…"
+    },
+    "CUSTO": "Cada mensagem entregue custa {preco}, cobrados pela Meta, dona do WhatsApp. {lembretes} lembretes custam {exemplo}. Ao ligar, você autoriza este e os outros avisos aos seus clientes, como os de pagamento e de horário marcado.",
+    "CUSTO_DIVULGACAO": "Cada mensagem entregue custa {preco}, cobrados pela Meta, dona do WhatsApp. {lembretes} lembretes custam {exemplo}. Ao ligar, você autoriza este e os outros envios que a Meta cobra como divulgação.",
+    "LER_AUTORIZACAO": "Ler a autorização",
+    "FECHAR_AUTORIZACAO": "Fechar a autorização",
+    "VER": "Ver os lembretes",
+    "FECHAR": "Fechar os lembretes",
+    "DIAS_ANTES": "{dias} dias antes",
+    "LIGADO": "Nenhum lembrete para esta semana. Quando chegar a hora, ele sai sozinho. | Nesta semana, {count} seguro entra no lembrete. | Nesta semana, {count} seguros entram no lembrete.",
+    "EM_ANALISE": "Falta só o WhatsApp aprovar as mensagens. Depois disso, os lembretes saem sozinhos.",
+    "FALTA_AUTORIZAR": "Os lembretes ainda não estão saindo. Falta autorizar o custo: {preco} por mensagem.",
+    "AUTORIZAR": "Autorizar e começar",
+    "PEDIDA": "Pedi a autorização do custo ao administrador da conta. Assim que ele autorizar, os lembretes começam sozinhos.",
+    "FALTA_PEDIR": "Os lembretes ainda não estão saindo. Falta o administrador da conta autorizar o custo.",
+    "PEDIR": "Pedir autorização",
+    "CAIU": "Os lembretes pararam porque o WhatsApp desconectou. Conecte de novo e eles voltam sozinhos.",
+    "CONECTAR_DE_NOVO": "Conectar de novo",
+    "RECUSADO": "O WhatsApp não aceitou as mensagens neste número. Conecte outro e escolha ele aqui.",
+    "RECUSADO_ESCOLHA": "O WhatsApp não aceitou as mensagens neste número. Escolha outro abaixo.",
+    "CONECTAR_OUTRO": "Conectar outro WhatsApp",
+    "POR_QUAL": "Por qual WhatsApp?",
+    "SEM_WHATSAPP": "Primeiro, conecte o WhatsApp da corretora. Depois, volte aqui e ligue os lembretes.",
+    "CONECTAR": "Conectar o WhatsApp",
+    "NAO_LIGOU": "O lembrete não foi ativado. Toque na chave de novo.",
+    "NAO_DESLIGOU": "O lembrete continua ativo. Toque na chave de novo.",
+    "NAO_AUTORIZOU": "A autorização não foi guardada. Toque no botão de novo.",
+    "NAO_MUDOU": "O WhatsApp não foi trocado. Escolha de novo.",
+    "NAO_PEDIU": "O pedido não foi enviado. Toque no botão de novo.",
+    "SO_VER": {
+      "LIGADO": "O cliente é lembrado no WhatsApp 30, 15 e 7 dias antes de o seguro acabar.",
+      "DESLIGADO": "O lembrete ao cliente está desligado.",
+      "PARADO": "O lembrete ao cliente está ligado, mas ainda não está saindo.",
+      "MUDAR": "Para mudar, fale com o administrador da conta."
+    },
+    "EQUIPE": {
+      "TITULO": "Onde a equipe acompanha",
+      "ESCOLHA": "Escolha o funil em que a equipe vai ver cada seguro perto do fim.",
+      "RESUMO": "As renovações aparecem no funil {funil}, na etapa {etapa}, {count} dia antes do fim. | As renovações aparecem no funil {funil}, na etapa {etapa}, {count} dias antes do fim.",
+      "MUDAR": "Mudar",
+      "SALVAR": "Salvar funil e dias",
+      "CANCELAR": "Cancelar",
+      "SALVO": "Salvo.",
+      "VAO_APARECER": "As renovações vão aparecer na etapa {etapa}, {count} dia antes do fim. | As renovações vão aparecer na etapa {etapa}, {count} dias antes do fim.",
+      "SALVAR_FUNIL": "Salvar funil"
+    },
+    "HISTORIA": {
+      "AVISO_RENOVACAO_ENVIADO": "Lembrete da renovação enviado ao cliente, {dias} dias antes do fim.",
+      "AVISO_NAO_SAIU": "O lembrete da renovação não chegou ao cliente."
+    }
+  }
+}

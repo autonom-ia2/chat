@@ -195,6 +195,8 @@ en:
         grupo_de_controle_pct: 'People left out, to compare (%)'
         reenvio_dias: 'Second message to who does not reply, after (days)'
         free_text: 'Message to who talked to you in the last 24 hours'
+        avisarCliente: 'Renewal reminder to the customer'
+        avisoCaixaId: 'Reminder WhatsApp'
       values:
         'yes': 'yes'
         'no': 'no'

@@ -175,14 +175,15 @@ class RelacionamentosSegurosAPI extends ApiClient {
   }
 
   // #2898 — a renovação no funil. Os ajustes da conta (em que funil e etapa a
-  // renovação aparece, quantos dias antes, as mensagens) e o que a tela
-  // precisa para mostrá-los.
+  // renovação aparece, quantos dias antes, o lembrete ao cliente) e o que
+  // a tela precisa para mostrá-los.
   renovacoes() {
     return axios.get(`${this.url}/seguros/renovacoes`);
   }
 
-  // `ajustes`: { funilId, etapaId, dias, mensagens } e, com a cotação da
-  // renovação ligada, { quemCota, quemEnvia, quemResponde, caixaId }.
+  // `ajustes`: { funilId, etapaId, dias } e, com a cotação da renovação ligada,
+  // { quemCota, quemEnvia, quemResponde, caixaId }. O lembrete ao cliente vai
+  // sozinho: { avisarCliente, avisoCaixaId } (#4143).
   salvarRenovacoes(ajustes) {
     return axios.put(`${this.url}/seguros/renovacoes`, ajustes);
   }
