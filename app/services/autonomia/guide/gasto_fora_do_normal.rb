@@ -59,7 +59,7 @@ class Autonomia::Guide::GastoForaDoNormal
     @account.users.where(id: gastos.keys).find_each do |user|
       gasto = gastos[user.id]
       normal = normal_de(user, dia)
-      next unless normal ? gasto > VEZES * normal : gasto > PISO_SEM_COMPARAR
+      next unless gasto > (normal ? VEZES * normal : PISO_SEM_COMPARAR)
 
       ::Autonomia::Guide::Entrega.new(@account).gasto_fora_do_normal!(user, quando, dia, gasto: gasto, normal: normal)
     end

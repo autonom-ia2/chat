@@ -24,7 +24,7 @@ module Crm
           cached_tokens: tokens[:cached],
           cache_write_tokens: tokens[:cache_write],
           output_tokens: tokens[:output],
-          cost_estimate: cost_for(model, tokens, usage) + Pricing.custo_das_buscas(buscas),
+          cost_estimate: custo_total(model, tokens, usage, buscas),
           chave: chave_de(model, chave),
           latency_ms: latency_ms,
           created_at: Time.current
@@ -42,6 +42,10 @@ module Crm
         return Crm::AiUsageEvent::CHAVE_DA_PLATAFORMA if model.to_s.start_with?(Crm::AiUsageEvent::JEV)
 
         CHAVES[origem.to_s]
+      end
+
+      def self.custo_total(model, tokens, usage, buscas)
+        cost_for(model, tokens, usage) + Pricing.custo_das_buscas(buscas)
       end
 
       # A voz (#3530) tem tarifa por tipo de token e por minuto: a PricingDaVoz lê o usage inteiro.

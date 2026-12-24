@@ -40,8 +40,8 @@ RSpec.describe Autonomia::Guide::GastoForaDoNormal do
     avisar
 
     expect(avisos.pluck(:user_id)).to eq([admin.id])
-    expect(avisos.first.texto).to eq("Carla gastou R$ 7,50 com o Guia hoje (24/12). Nos outros dias, a média é de R$ 2,00.\n\n" \
-                                      'Quer ver quanto a conta está gastando com IA?')
+    fato = 'Carla gastou R$ 7,50 com o Guia hoje (24/12). Nos outros dias, a média é de R$ 2,00.'
+    expect(avisos.first.texto).to eq("#{fato}\n\nQuer ver quanto a conta está gastando com IA?")
   end
 
   it 'avisa uma vez por dia, mesmo rodando de hora em hora' do
