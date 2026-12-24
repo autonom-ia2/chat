@@ -403,6 +403,17 @@ const hidratar = (conversa, avisos = {}) => {
   return pendente;
 };
 
+// #4084 — os avisos que chegaram com a conversa na tela entram no fim dela. O resto
+// fica como está: uma pergunta que não chegou ao servidor só existe aqui.
+const acrescentarAvisos = turnos => {
+  const naTela = new Set(state.messages.map(m => m.aviso?.id).filter(Boolean));
+  turnos
+    .filter(turno => !naTela.has(turno.aviso_id))
+    .map(turno => respostaDoTurno(turno, {}))
+    .filter(Boolean)
+    .forEach(resposta => addAssistantMessage(resposta));
+};
+
 // #859 — ciclo da pergunta pendente. Toda função recebe a `chave` (ou o dono)
 // e não faz nada quando o pendente já é outro ou sumiu ("Nova conversa", troca
 // de conta): resposta velha nunca entra na conversa nova.
@@ -530,6 +541,7 @@ export const useAutonomiaGuideStore = () => ({
   reset,
   toHistory,
   hidratar,
+  acrescentarAvisos,
   definirConversa,
   conversaAtual,
   pendente: () => readonly(state).pendente,

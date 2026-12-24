@@ -132,7 +132,11 @@ export default {
       @blur="v$.userEmail.$touch"
     />
     <div>
-      <NextButton type="submit" :label="$t('PROFILE_SETTINGS.BTN_TEXT')" />
+      <NextButton
+        type="submit"
+        data-guia="profile-update-basic"
+        :label="$t('PROFILE_SETTINGS.BTN_TEXT')"
+      />
     </div>
   </form>
 </template>

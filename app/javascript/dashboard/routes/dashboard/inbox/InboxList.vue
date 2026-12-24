@@ -5,6 +5,7 @@ import { useRoute, useRouter } from 'vue-router';
 import { useStore, useMapGetter } from 'dashboard/composables/store';
 import { useAlert, useTrack } from 'dashboard/composables';
 import { useUISettings } from 'dashboard/composables/useUISettings';
+import { useAvisosDoGuia } from 'dashboard/components/autonomia/guide/useAvisosDoGuia';
 import wootConstants from 'dashboard/constants/globals';
 import { INBOX_EVENTS } from 'dashboard/helper/AnalyticsHelper/events';
 
@@ -42,7 +43,8 @@ const { t } = useI18n();
 const route = useRoute();
 const router = useRouter();
 const store = useStore();
-const { uiSettings, updateUISettings } = useUISettings();
+const { uiSettings } = useUISettings();
+const { abrirNoAviso } = useAvisosDoGuia();
 
 const notificationList = ref(null);
 const page = ref(1);
@@ -192,11 +194,7 @@ const setSavedFilter = () => {
 // #935 — o aviso do Guia não abre conversa: marca como lido e abre o Guia, onde ele está.
 const abrirAvisoDoGuia = async notificationItem => {
   const { id, primaryActorId, primaryActorType } = notificationItem;
-  updateUISettings({
-    is_autonomia_guide_panel_open: true,
-    is_autonomia_copilot_panel_open: false,
-    is_contact_sidebar_open: false,
-  });
+  abrirNoAviso();
   try {
     await store.dispatch('notifications/read', {
       id,

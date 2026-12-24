@@ -35,6 +35,11 @@ vi.mock('dashboard/components-next/sidebar/useTelaDeConversa', async () => {
 });
 const telaDeConversa = useTelaDeConversa();
 
+// O que o Guia muda tem spec própria (useTelaEmDia.spec.js).
+vi.mock('dashboard/components/autonomia/guide/useTelaEmDia', () => ({
+  useTelaEmDia: () => ({ versaoDaTela: 0 }),
+}));
+
 vi.mock('dashboard/composables/useRingingCallsOnLoad', () => ({
   useRingingCallsOnLoad: vi.fn(),
 }));
@@ -143,8 +148,7 @@ describe('Dashboard', () => {
           // without one, so they are stubbed like the upstream launchers.
           AutonomiaGuideLauncher: true,
           AutonomiaCopilotContainer: true,
-          AutonomiaGuideContainer: true,
-          GuideHighlight: true,
+          GuiaNaTela: true,
           CrmFollowUpReminderModal: true,
           EmailCampaignAiToast: true,
         },

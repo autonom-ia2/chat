@@ -108,6 +108,7 @@ useEventListener(
               'dialog.ProseMirror-prompt-backdrop',
               '[data-popover-content]',
               '[data-popover-backdrop]',
+              '[data-guia-na-tela]',
             ],
           },
         ]"

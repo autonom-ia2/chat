@@ -140,6 +140,91 @@ describe('useDropdownPosition', () => {
       expect(fixedPosition.value.style.maxHeight).toBe('626px');
     });
 
+    it('flips by the full height when the list already shrank to fit below', () => {
+      // 250px below, 500px above; the list shrank to 215px but wants 347px
+      setTrigger({ top: 500, bottom: 518 });
+      setDropdown({ height: 215 });
+      const opcoes = { align: 'start' };
+
+      const shrunk = useDropdownPosition(ref(null), ref(null), true, opcoes);
+      expect(shrunk.fixedPosition.value.style.top).toBeDefined();
+
+      const { fixedPosition } = useDropdownPosition(
+        ref(null),
+        ref(null),
+        true,
+        {
+          ...opcoes,
+          fullHeight: ref(347),
+        }
+      );
+      expect(fixedPosition.value.style.top).toBeUndefined();
+      expect(fixedPosition.value.style.bottom).toBe('276px');
+    });
+
+    it('covers the trigger when neither side shows enough options', () => {
+      // 429px of page; 191 below and 170 above, the list wants 347 and at least 251
+      winHeight.value = 429;
+      setTrigger({ top: 194, bottom: 238 });
+      setDropdown({ height: 163 });
+      const { fixedPosition } = useDropdownPosition(
+        ref(null),
+        ref(null),
+        true,
+        {
+          align: 'start',
+          fullHeight: ref(347),
+          minHeight: ref(251),
+        }
+      );
+      expect(fixedPosition.value.style.top).toBe('66px');
+      expect(fixedPosition.value.style.maxHeight).toBe('347px');
+    });
+
+    it('stays above the keyboard when the window does not shrink', () => {
+      // 844px window, the keyboard leaves 544; trigger at 300
+      winHeight.value = 844;
+      setTrigger({ top: 300, bottom: 344 });
+      setDropdown({ height: 347 });
+      const bottom = ref(Infinity);
+      const { fixedPosition } = useDropdownPosition(
+        ref(null),
+        ref(null),
+        true,
+        {
+          align: 'start',
+          fullHeight: ref(347),
+          minHeight: ref(251),
+          visibleArea: { top: ref(0), bottom },
+        }
+      );
+      expect(fixedPosition.value.style.top).toBe('352px');
+
+      bottom.value = 544;
+      expect(fixedPosition.value.style.top).toBeUndefined();
+      expect(fixedPosition.value.style.bottom).toBe('552px');
+      expect(fixedPosition.value.style.maxHeight).toBe('276px');
+    });
+
+    it('stays in sight when the keyboard hides the trigger', () => {
+      winHeight.value = 844;
+      setTrigger({ top: 700, bottom: 744 });
+      setDropdown({ height: 347 });
+      const { fixedPosition } = useDropdownPosition(
+        ref(null),
+        ref(null),
+        true,
+        {
+          align: 'start',
+          fullHeight: ref(347),
+          minHeight: ref(251),
+          visibleArea: { top: ref(0), bottom: ref(450) },
+        }
+      );
+      expect(fixedPosition.value.style.top).toBe('87px');
+      expect(fixedPosition.value.style.maxHeight).toBe('347px');
+    });
+
     it('constrains maxHeight to available space on short viewports', () => {
       // Short viewport (400px), trigger in the middle, dropdown 500px tall
       // Neither side fits → above (200) > below (160) → places above
