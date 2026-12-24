@@ -76,7 +76,7 @@ RSpec.describe 'Prova do Guia: as doze respostas gravadas, sem IA', :bateria_gui
 
   def arrumar_os_cards!(formularios, corretora)
     formularios.comuns.each { |comum| Crm::Cards::Archiver.new(card: Crm::Card.find(comum.card.id), actor: corretora.admin).perform }
-    formularios.leads.zip([corretora.ana, corretora.bruno].cycle) do |lead, pessoa|
+    formularios.leads.zip([corretora.bruno, corretora.ana].cycle) do |lead, pessoa|
       Crm::Card.find(lead.card.id).update!(title: lead.empresa, owner: pessoa)
       Conversation.find(lead.conversa.id).update!(assignee: pessoa)
     end
