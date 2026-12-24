@@ -60,8 +60,9 @@ const noAparelho = async () => {
   }
   recusou.value = true;
   if (!props.avisos.avisos?.whatsapp) {
-    // Sem por onde avisar: quem quiser comprar deixa o WhatsApp, e a dona vê em Seus posts.
-    await semOutro();
+    // Sem por onde avisar: quem quiser comprar deixa o WhatsApp, e a dona vê em Seus posts. O número que ela já deu fica.
+    if (props.avisos.avisos?.phone) emit('pronto', 'SEM_OUTRO');
+    else await semOutro();
     return;
   }
   noTelefone.value = true;

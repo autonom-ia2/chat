@@ -34,10 +34,14 @@ const mexeNosAgentes = usePermissionGranted('autonomia_manage');
 
 const faixa = ref({ waiting: [], stopped: [], not_started: [] });
 // Sem a leitura, a faixa não aparece: o resto da página continua, e a próxima volta à tela lê de novo.
+// Vale a última pergunta: a leitura que ficou para trás não devolve quem ela acabou de chamar.
+let pergunta = 0;
 const ler = async () => {
+  pergunta += 1;
+  const minha = pergunta;
   try {
     const { data } = await VendasNoDirectAPI.get();
-    faixa.value = data;
+    if (minha === pergunta) faixa.value = data;
   } catch {
     // Fica com o que já mostrava.
   }
@@ -61,8 +65,10 @@ const contar = (chave, nome, { tom = 'verde', acao } = {}) => {
 const nomeDe = pessoa => pessoa.name || t(`${FILA}.ALGUEM.INICIO`);
 const marcar = async (pessoa, chamou) => {
   if (!pessoa.sale_id) return;
+  pergunta += 1;
+  const minha = pergunta;
   const nova = await marcarChamada(pessoa, chamou);
-  if (nova?.waiting) faixa.value = nova;
+  if (nova?.waiting && minha === pergunta) faixa.value = nova;
 };
 const tirar = pessoa => {
   faixa.value = {
@@ -184,16 +190,25 @@ const daPessoa = pessoa => {
     tocar: () => (pessoa.phone ? chamar(pessoa) : responder(pessoa)),
   };
 };
-// O servidor tentou sozinho e não deu: abre no campo, com o que ela escreveu. O começo do texto diz qual post é.
-const naoComecou = ({ kind, target_id: id, perfil, sells_text: texto }) => {
+// O servidor tentou sozinho e não deu: abre no campo, com o que ela escreveu. O começo do texto diz qual post é. Em quem já vende (`selling`),
+// o que não deu foi a mudança.
+const naoComecou = ({
+  kind,
+  target_id: id,
+  perfil,
+  sells_text: texto,
+  selling: vende,
+}) => {
   const anuncio = kind === 'ad';
+  const NAO = vende ? 'NAO_MUDOU' : 'NAO_COMECOU';
+  const oQue = anuncio ? 'ANUNCIO' : 'POST';
   const { accountId } = route.params;
   return {
     id: `nao-comecou-${id}`,
     icone: 'i-lucide-shopping-bag',
-    titulo: daVenda(`NAO_COMECOU.${anuncio ? 'ANUNCIO' : 'POST'}`),
-    naLinha: texto && daVenda('NAO_COMECOU.NA_LINHA', { texto }),
-    texto: daVenda(`NAO_COMECOU.${texto ? 'TEXTO_DELA' : 'TEXTO'}`, { texto }),
+    titulo: daVenda(`${NAO}.${vende ? 'TITULO' : oQue}`),
+    naLinha: texto && daVenda(`${NAO}.NA_LINHA`, { texto }),
+    texto: daVenda(`${NAO}.${texto ? 'TEXTO_DELA' : 'TEXTO'}`, { texto }),
     soSeta: true,
     botao: daVenda('NAO_COMECOU.BOTAO'),
     iconeDoBotao: 'i-lucide-arrow-right',

@@ -857,10 +857,9 @@
         "TENTANDO": "We’re starting. You can close this screen.",
         "TENTANDO_A_MUDANCA": "We’re saving the change. You can close this screen.",
         "NAO_DEU": {
-          "FALHA": "It didn’t start: something failed here or on Instagram.",
-          "MEXERAM": "It didn’t start: someone changed this post while we were trying.",
-          "SEM_ACESSO": "It didn’t start: whoever asked lost access. You can try.",
-          "OUTRO": "We couldn’t start."
+          "COMECO": "We couldn’t start. Try again.",
+          "MEXERAM": "It didn’t start: someone made a change here while we were trying.",
+          "MUDANCA": "The change wasn’t saved. {nome} is still using the previous text."
         },
         "INSISTINDO": "It didn't work just now. Keep this screen open and we'll try again on our own.",
         "SEM_INTERNET": "Your internet is down. As soon as it's back, we'll try again here.",
@@ -932,6 +931,12 @@
         "TEXTO_DELA": "“{texto}” is saved.",
         "NA_LINHA": "Didn't start selling: {texto}",
         "BOTAO": "Continue"
+      },
+      "NAO_MUDOU": {
+        "TITULO": "A change wasn’t saved",
+        "TEXTO": "The previous text still applies.",
+        "TEXTO_DELA": "“{texto}” doesn’t apply yet.",
+        "NA_LINHA": "Change not saved: {texto}"
       },
       "AVISO": {
         "NO_CELULAR": "Notify me on this phone",

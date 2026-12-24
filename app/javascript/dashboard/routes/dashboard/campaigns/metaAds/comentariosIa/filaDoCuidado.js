@@ -89,6 +89,8 @@ const DA_VENDA = {
   no_answer: 'SEM_RESPOSTA_NO_DIRECT',
 };
 export const noDirect = id => `direct-${id}`;
+// O que ela disse, e não a conversa inteira: a fala nova espera de novo.
+export const falaNoDirect = ({ id, at }) => `${noDirect(id)}@${at}`;
 const linhaDaVenda = pessoa => ({
   id: noDirect(pessoa.id),
   tipo: DA_VENDA[pessoa.kind],

@@ -22,6 +22,7 @@ export const useVendaNoPost = ({
   relerSemErro,
   caixa,
   aoComecar,
+  aoFalhar,
   refazer,
 }) => {
   const sale = computed(() => painel.value?.sale || null);
@@ -141,7 +142,22 @@ export const useVendaNoPost = ({
   const tentarAgora = async () => {
     // De outra visita, a tela só tem o texto: o resto ela monta de novo.
     if (ultimo?.deAntes) refazer(ultimo.texto);
-    else if (ultimo && (await comecar(ultimo))) aoComecar();
+    else if (ultimo) {
+      if (await comecar(ultimo)) aoComecar();
+      else aoFalhar();
+    }
+  };
+  // Ela leu por que não começou: Seus posts não repete. Sem a marca, só continua lá.
+  let lido = null;
+  const viu = async () => {
+    const pedido = sale.value?.request;
+    if (pedido?.status !== 'failed' || pedido === lido) return;
+    lido = pedido;
+    try {
+      await VendasNoDirectAPI.marcarVisto(alvo());
+    } catch {
+      lido = null;
+    }
   };
   useEventListener(window, 'online', () => {
     if (estado.value === 'sem_internet') tentarAgora();
@@ -222,6 +238,7 @@ export const useVendaNoPost = ({
     tentarAgora,
     retomar,
     escreveu,
+    viu,
     pararDeVender,
     mexendo,
     mexeNosAgentes,

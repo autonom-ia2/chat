@@ -857,10 +857,9 @@
         "TENTANDO": "Estamos começando. Pode fechar esta tela.",
         "TENTANDO_A_MUDANCA": "Estamos guardando a mudança. Pode fechar esta tela.",
         "NAO_DEU": {
-          "FALHA": "Não começou: algo falhou aqui ou no Instagram.",
-          "MEXERAM": "Não começou: alguém mudou este post enquanto tentávamos.",
-          "SEM_ACESSO": "Não começou: quem pediu ficou sem acesso. Você pode tentar.",
-          "OUTRO": "Não deu para começar."
+          "COMECO": "Não deu para começar. Tente de novo.",
+          "MEXERAM": "Não começou: alguém mexeu aqui enquanto tentávamos.",
+          "MUDANCA": "A mudança não foi guardada. {nome} continua com o texto de antes."
         },
         "INSISTINDO": "Não deu agora. Deixe esta tela aberta: tentamos de novo sozinhos.",
         "SEM_INTERNET": "Sua internet caiu. Assim que ela voltar, tentamos de novo aqui.",
@@ -932,6 +931,12 @@
         "TEXTO_DELA": "“{texto}” está guardado.",
         "NA_LINHA": "Não começou a vender: {texto}",
         "BOTAO": "Continuar"
+      },
+      "NAO_MUDOU": {
+        "TITULO": "Uma mudança não foi guardada",
+        "TEXTO": "Continua valendo o texto de antes.",
+        "TEXTO_DELA": "“{texto}” ainda não vale.",
+        "NA_LINHA": "Mudança não guardada: {texto}"
       },
       "AVISO": {
         "NO_CELULAR": "Me avisar neste celular",

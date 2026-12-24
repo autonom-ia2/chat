@@ -258,6 +258,46 @@ describe('FaixaDaVenda', () => {
     });
   });
 
+  it('quem já vende: o que não valeu foi a mudança', async () => {
+    const POST = {
+      kind: 'post',
+      target_id: '1790',
+      perfil: 'instagram-7',
+      error: 'try_again',
+      sells_text: 'Curso novo',
+      selling: true,
+    };
+    await montar({ waiting: [pessoa(1)], not_started: [POST] });
+    expect(
+      faixa.find('[data-faixa-linha="nao-comecou-1790"]').text()
+    ).toContain('Mudança não guardada: Curso novo');
+    faixa.unmount();
+
+    await montar({ not_started: [POST] });
+    expect(texto('h2')).toBe('Uma mudança não foi guardada');
+    expect(faixa.text()).toContain('“Curso novo” ainda não vale.');
+  });
+
+  it('a leitura que ficou para trás não devolve quem ela acabou de chamar', async () => {
+    const mari = pessoa(1, { name: 'Mari', phone: '+5511988881234' });
+    await montar({ waiting: [mari] });
+    let atrasada;
+    VendasNoDirectAPI.get.mockReturnValueOnce(
+      new Promise(resolve => {
+        atrasada = resolve;
+      })
+    );
+    document.dispatchEvent(new Event('visibilitychange'));
+    VendasNoDirectAPI.marcarChamada.mockResolvedValue({
+      data: { waiting: [], stopped: [] },
+    });
+    await botao().trigger('click');
+    await flushPromises();
+    atrasada({ data: { waiting: [mari], stopped: [] } });
+    await flushPromises();
+    expect(faixa.find('[data-faixa-da-venda]').exists()).toBe(false);
+  });
+
   it('sem nome, a pessoa é "Alguém"', async () => {
     await montar({ waiting: [pessoa(1, { name: null, kind: 'price' })] });
     expect(texto('h2')).toBe('Alguém perguntou o preço');

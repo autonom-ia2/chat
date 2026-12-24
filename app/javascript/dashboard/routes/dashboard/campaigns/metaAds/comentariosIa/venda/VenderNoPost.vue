@@ -1,5 +1,6 @@
 <script setup>
-import { computed, onMounted, ref, useId } from 'vue';
+import { computed, onMounted, ref, useId, watch } from 'vue';
+import { refAutoReset, useDocumentVisibility } from '@vueuse/core';
 import BotaoDoTopo from '../BotaoDoTopo.vue';
 import TopoDoCuidado from '../TopoDoCuidado.vue';
 import ConversaDeExemplo from './ConversaDeExemplo.vue';
@@ -34,6 +35,7 @@ const emit = defineEmits([
   'cancelar',
   'parar',
   'primeira',
+  'viu',
 ]);
 const texto = defineModel({ type: String, default: '' });
 
@@ -85,23 +87,20 @@ const noDirect = computed(() =>
     ? `${KEY}.NO_DIRECT.${props.quemEntra.action}`
     : ''
 );
-// Sem acesso foi quem pediu: quem vê este campo pode começar (`sale.available`).
-const MOTIVO = {
-  try_again: 'FALHA',
-  care_changed: 'MEXERAM',
-  not_allowed: 'SEM_ACESSO',
-  not_inbox_member: 'SEM_ACESSO',
-  agent_not_allowed: 'SEM_ACESSO',
-};
 const AVISOS = {
   tentando: ['TENTANDO', 'i-lucide-clock'],
   insistindo: ['INSISTINDO', 'i-lucide-clock'],
   sem_internet: ['SEM_INTERNET', 'i-lucide-wifi-off'],
   mudou: ['MUDOU', 'i-lucide-info'],
 };
+// O próximo passo é o mesmo, tentar de novo. Só a mudança de outra pessoa pede que ela confira antes; quem já vende continua vendendo.
+const porQue = computed(() => {
+  if (props.vende) return 'MUDANCA';
+  return props.motivo === 'care_changed' ? 'MEXERAM' : 'COMECO';
+});
 const aviso = computed(() => {
   if (props.estado === 'nao_deu')
-    return [`NAO_DEU.${MOTIVO[props.motivo] || 'OUTRO'}`, 'i-lucide-info'];
+    return [`NAO_DEU.${porQue.value}`, 'i-lucide-info'];
   if (props.estado === 'tentando' && props.vende)
     return ['TENTANDO_A_MUDANCA', 'i-lucide-clock'];
   return AVISOS[props.estado];
@@ -111,6 +110,23 @@ const parado = computed(() =>
 );
 // O servidor continua sozinho: não há o que tocar, só cancelar. Quem já vende tem "Parar de vender".
 const sozinho = computed(() => props.estado === 'tentando');
+// "Cancelar" e "Parar de vender" ficam onde estava o botão que ela acabou de tocar, com a letra alinhada ao campo. Só aparecem depois, para
+// um segundo toque não desfazer o primeiro.
+const SEGUNDO_TOQUE_MS = 2000;
+const acabouDeTocar = refAutoReset(false, SEGUNDO_TOQUE_MS);
+watch(sozinho, ficou => {
+  acabouDeTocar.value = ficou;
+});
+// O motivo apareceu para ela.
+const aVista = useDocumentVisibility();
+watch(
+  () =>
+    aVista.value === 'visible' && ['nao_deu', 'mudou'].includes(props.estado),
+  leu => {
+    if (leu) emit('viu');
+  },
+  { immediate: true }
+);
 const andando = computed(() => props.estado === 'indo' || props.indo);
 const botao = computed(() => {
   if (andando.value) return { chave: props.vende ? 'GUARDANDO' : 'INDO' };
@@ -131,7 +147,7 @@ const tocar = () => {
   else emit('comecar', escrito.value);
 };
 const LINK =
-  'min-h-11 border-0 bg-transparent px-2 text-base font-medium text-white/85 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-white';
+  'min-h-11 border-0 bg-transparent px-2 text-base font-medium text-white/85 [@media(hover:hover)]:hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-white';
 </script>
 
 <template>
@@ -156,7 +172,7 @@ const LINK =
               v-model="texto"
               data-venda-texto
               :maxlength="LIMITE"
-              :readonly="andando"
+              :readonly="andando || (sozinho && !vende)"
               :placeholder="$t(`${KEY}.EXEMPLO_DO_CAMPO`)"
               :aria-describedby="linkRuim ? linkId : undefined"
               class="m-0 h-auto min-h-36 w-full resize-none rounded-2xl border-0 bg-white p-4 text-lg leading-7 text-[#1c2024] [field-sizing:content] placeholder:text-[#60646c] focus:outline focus:outline-2 focus:outline-offset-2 focus:outline-white focus:ring-0"
@@ -216,7 +232,7 @@ const LINK =
               v-if="vende"
               type="button"
               data-venda-parar
-              :class="LINK"
+              :class="[LINK, { 'sm:-ms-2': sozinho, invisible: acabouDeTocar }]"
               @click="!andando && emit('parar')"
             >
               {{ $t(`${KEY}.PARAR`) }}
@@ -225,7 +241,8 @@ const LINK =
               v-else-if="sozinho"
               type="button"
               data-venda-cancelar
-              :class="LINK"
+              class="sm:-ms-2"
+              :class="[LINK, { invisible: acabouDeTocar }]"
               @click="!andando && emit('cancelar')"
             >
               {{ $t(`${KEY}.CANCELAR`) }}
@@ -251,7 +268,7 @@ const LINK =
       :exemplo="falas"
       :escrevendo="esperando"
     />
-    <div v-if="!vende" class="flex flex-col items-center lg:flex-row">
+    <div v-if="!ligado" class="flex flex-col items-center lg:flex-row">
       <button
         type="button"
         data-venda-mudar-primeira

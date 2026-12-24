@@ -9,7 +9,7 @@ import {
 } from 'vue';
 import ComentariosIaAPI from 'dashboard/api/comentariosIa';
 import { comPrazo } from './comPrazo';
-import { lendoAgora, noDirect } from './filaDoCuidado';
+import { falaNoDirect, lendoAgora } from './filaDoCuidado';
 
 // Comentários que viram cliente (#2212): o cuidado de um post (Seus posts, B1) ou de um anúncio (B2). Recebe o alvo
 // { kind: 'post' | 'ad', id, perfil } (valor, ref ou getter; null não lê nada) e guarda o Painel do servidor. As escritas devolvem true
@@ -253,7 +253,7 @@ export function useCuidado(alvo) {
   // #4039: o post promete mandar algo a quem comentar? true ou false; null quando não deu para perguntar. Só serve para avisar.
   const promessa = async () => {
     try {
-      const { data } = await ComentariosIaAPI.promessa(target());
+      const { data } = await comPrazo(ComentariosIaAPI.promessa(target()));
       return data?.promises === true;
     } catch {
       return null;
@@ -266,7 +266,7 @@ export function useCuidado(alvo) {
   const rascunho = async () => {
     if (target()?.kind !== 'post') return '';
     try {
-      const { data } = await ComentariosIaAPI.rascunho(target());
+      const { data } = await comPrazo(ComentariosIaAPI.rascunho(target()));
       return data?.status === 'ready' ? data.message || '' : '';
     } catch {
       return '';
@@ -549,8 +549,12 @@ export function useCuidado(alvo) {
   // #4059: o comentário que a pessoa acabou de responder sai da fila na hora, e não volta numa leitura atrasada. O que ela mostrou de novo sai
   // só dos escondidos: se ainda espera resposta, a releitura o põe na fila.
   const resolvidos = ref([]);
+  // Quem esperava no Direct por causa deste comentário (#4010) sai pela fala: se escrever de novo, volta.
   const resolver = id => {
-    resolvidos.value = [...resolvidos.value, id];
+    const noDirect = (painel.value?.sale?.waiting || []).filter(
+      ({ comment }) => comment?.comment_id === id
+    );
+    resolvidos.value = [...resolvidos.value, id, ...noDirect.map(falaNoDirect)];
   };
   // Voltou a esperar: "Ainda não falei" (#4010).
   const devolver = id => {
@@ -568,9 +572,7 @@ export function useCuidado(alvo) {
       sale: {
         ...sale,
         waiting: (sale.waiting || []).filter(
-          ({ id, comment }) =>
-            !resolvidos.value.includes(comment?.comment_id) &&
-            !resolvidos.value.includes(noDirect(id))
+          pessoa => !resolvidos.value.includes(falaNoDirect(pessoa))
         ),
       },
     };

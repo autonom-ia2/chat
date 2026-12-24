@@ -8,6 +8,8 @@ import { useAccount } from 'dashboard/composables/useAccount';
 import { usePermissionGranted } from 'dashboard/composables/useCanManage';
 import { useLiberarAcesso } from 'dashboard/routes/dashboard/seusPosts/useLiberarAcesso';
 import { FEATURE_FLAGS } from 'dashboard/featureFlags';
+import { SESSION_STORAGE_KEYS } from 'dashboard/constants/sessionStorage';
+import SessionStorage from 'shared/helpers/sessionStorage';
 import CuidarLigado from './CuidarLigado.vue';
 import CuidarAjustes from './CuidarAjustes.vue';
 import CuidarDono from './CuidarDono.vue';
@@ -24,7 +26,7 @@ import {
   podeTentarDeNovo,
   useCuidado,
 } from './useCuidado';
-import { nomeDoAgente, noDirect } from './filaDoCuidado';
+import { falaNoDirect, nomeDoAgente } from './filaDoCuidado';
 import { ESPERAM_O_MATERIAL, nomeDoAutor, porRede } from './redes';
 import { NO_COMENTARIO, NO_PRIVADO } from './quemResponde';
 import {
@@ -962,6 +964,8 @@ const venda = reactive(
     caixa: caixaDoInstagram,
     // eslint-disable-next-line no-use-before-define
     aoComecar: () => comecouAVender(),
+    // eslint-disable-next-line no-use-before-define
+    aoFalhar: () => avisarFalhaDaVenda(),
     refazer: texto =>
       // eslint-disable-next-line no-use-before-define
       on.value ? guardarVenda(texto) : comecarNovo(texto),
@@ -994,10 +998,18 @@ watch(
     if (estado === 'indo') recado.value = null;
   }
 );
-// O campo, com o texto que o servidor ainda tenta ou não conseguiu, o que já vale ou o da última vez.
+// Saiu para criar um agente no meio da montagem: o que ela vende espera nesta aba, uma vez só. { texto, comecar }
+const SAIU_PARA_CRIAR = `${SESSION_STORAGE_KEYS.CUIDAR_COMENTARIOS}:${route.path}:venda`;
+const daVolta = ref(SessionStorage.get(SAIU_PARA_CRIAR));
+SessionStorage.remove(SAIU_PARA_CRIAR);
+// O campo, com o texto da volta, o que o servidor ainda tenta ou não conseguiu, o que já vale ou o da última vez.
 const lerATelaDaVenda = () => {
+  const doPedido = venda.retomar();
   textoDaVenda.value =
-    venda.retomar() ?? (venda.sale.sells_text || venda.sale.last_text || '');
+    daVolta.value?.texto ??
+    doPedido ??
+    (venda.sale.sells_text || venda.sale.last_text || '');
+  daVolta.value = null;
 };
 const abrirVender = () => {
   lerATelaDaVenda();
@@ -1005,16 +1017,17 @@ const abrirVender = () => {
 };
 // "Alterar", na página do agente, abre direto no campo e volta para lá (?vende=).
 const doAgente = Boolean(route.query.vende);
-// "Continuar", em Seus posts, abre no mesmo campo (?venda=) e fica por aqui.
-const abreNaVenda = doAgente || Boolean(route.query.venda);
+// "Continuar", em Seus posts, abre no mesmo campo (?venda=) e fica por aqui. Só na chegada: pausar e voltar a cuidar não abrem de novo.
+let abreNaVenda = doAgente || Boolean(route.query.venda);
 const voltarDaqui = () => {
   if (tela.value === 'painel' || (doAgente && !caminho.value.length))
     emit('back');
   else umaTelaAtras();
 };
 
-// O cuidado novo: "O que você vende?" no lugar dos passos. Quem vem de Agentes já escolheu quem responde, e segue neles.
-const deAgentes = Boolean(route.query.agente);
+// O cuidado novo: "O que você vende?" no lugar dos passos. Quem vem de Agentes já escolheu quem responde, e segue neles; quem saiu daqui
+// para criar um volta aos passos da venda.
+const deAgentes = Boolean(route.query.agente) && !daVolta.value;
 const vendeAoLigar = computed(
   () =>
     Boolean(painel.value) &&
@@ -1024,7 +1037,16 @@ const vendeAoLigar = computed(
     venda.disponivel
 );
 // Os passos abertos por cima: { em, comecar }. `comecar`: o botão do fim já liga, com o que ela vende.
-const passos = ref(null);
+const passos = ref(
+  route.query.agente && daVolta.value
+    ? { em: null, comecar: daVolta.value.comecar }
+    : null
+);
+const guardarParaAVolta = () =>
+  SessionStorage.set(SAIU_PARA_CRIAR, {
+    texto: textoDaVenda.value,
+    comecar: passos.value.comecar,
+  });
 const guardado = ref(null);
 const mensagemPronta = ref('');
 let preparando = null;
@@ -1151,11 +1173,23 @@ const fecharPassos = () => {
 
 const venderDeNovo = texto => async () => {
   recado.value = null;
-  const valeu = await venda.comecar({ texto });
-  avisarVenda(valeu ? 'VOLTOU_A_VENDER' : 'NAO_DEU', {
-    tom: valeu ? 'verde' : 'neutro',
+  if (await venda.comecar({ texto })) {
+    avisarVenda('VOLTOU_A_VENDER');
+    return;
+  }
+  // O servidor, ou a tela, continua tentando: o campo mostra como está.
+  if (venda.estado) {
+    textoDaVenda.value = texto;
+    irPara('vender');
+    return;
+  }
+  avisarVenda('NAO_DEU', {
+    tom: 'neutro',
+    acao: {
+      texto: t(`${VENDA}.RECADO.DESFAZER`),
+      tocar: venderDeNovo(texto),
+    },
   });
-  venda.estado = '';
 };
 const pararVenda = async () => {
   const { nome, sale } = venda;
@@ -1251,13 +1285,15 @@ watch(
     avisoPronto.value = false;
   }
 );
-// O Painel chegou, e a página do agente pediu o campo.
+// O Painel chegou, e a página do agente pediu o campo. O agente que ela saiu para criar também pode ter ligado o post: falta vender.
 watch(
   () => painel.value?.care,
   () => {
-    if (!abreNaVenda || !on.value || !props.canManage) return;
+    const abre = abreNaVenda || daVolta.value?.texto;
+    if (!abre || !on.value || !props.canManage) return;
     if (tela.value !== 'painel') return;
     if (!venda.vende && !venda.disponivel) return;
+    abreNaVenda = false;
     abrirVender();
     caminho.value = [];
   }
@@ -1265,7 +1301,7 @@ watch(
 
 // Quem espera no Direct: com o WhatsApp, por lá; com o Direct aberto, na conversa; fechado, no comentário de onde a pessoa veio.
 const aindaNaoFalei = pessoa => () => {
-  devolver(noDirect(pessoa.id));
+  devolver(falaNoDirect(pessoa));
   if (pessoa.sale_id) marcarChamada(pessoa, false);
   avisarVenda('VOLTOU_PARA_O_ALTO', {
     nome: pessoa.name || t(`${FILA}.ALGUEM.INICIO`),
@@ -1274,7 +1310,7 @@ const aindaNaoFalei = pessoa => () => {
 };
 const chamar = pessoa => {
   abrirOWhatsapp(pessoa);
-  resolver(noDirect(pessoa.id));
+  resolver(falaNoDirect(pessoa));
   if (pessoa.sale_id) marcarChamada(pessoa, true);
   avisarVenda('ABRIMOS', {
     nome: pessoa.name || t(`${FILA}.ALGUEM.MEIO`),
@@ -1638,6 +1674,7 @@ const voltarPara = computed(() => {
           @tentar="venda.tentarAgora"
           @cancelar="cancelarVenda"
           @parar="pararVenda"
+          @viu="venda.viu"
         />
         <QuandoTeAvisa
           v-else-if="on && !changing && tela === 'avisos'"
@@ -1767,6 +1804,7 @@ const voltarPara = computed(() => {
             @tentar="venda.tentarAgora"
             @cancelar="cancelarVenda"
             @primeira="mudarAPrimeira"
+            @viu="venda.viu"
           />
           <CuidarDono
             v-else-if="vendeAoLigar"
@@ -1784,6 +1822,7 @@ const voltarPara = computed(() => {
             :saving="salvando || ligando"
             @done="guardarPassos"
             @leave="fecharPassos"
+            @criar="guardarParaAVolta"
           />
           <CuidarDono
             v-else

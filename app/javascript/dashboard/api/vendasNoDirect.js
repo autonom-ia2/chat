@@ -9,11 +9,17 @@ class VendasNoDirectAPI extends ApiClient {
 
   // `get()`: quem espera uma pessoa no Direct, de qualquer post, e as caixas que vendem e ficaram sem ninguém respondendo.
   // { waiting: [{ id, sale_id, kind, name, said, at, phone, best_time, direct_open, conversation_path, comment }],
-  //   stopped: [{ inbox_id, entry: { action, name }, can_bring_back }], not_started: [{ kind, target_id, perfil, error }] }
+  //   stopped: [{ inbox_id, entry: { action, name }, can_bring_back }],
+  //   not_started: [{ kind, target_id, perfil, error, sells_text, selling }] }
 
   // Alguém chamou a pessoa no WhatsApp (true) ou ainda não falou com ela (false) → a mesma lista.
   marcarChamada(saleId, called) {
     return axios.put(`${this.url}/${saleId}/chamada`, { called });
+  }
+
+  // Alguém leu na tela por que a venda não começou: sai de `not_started`.
+  marcarVisto({ kind, id }) {
+    return axios.put(`${this.url}/visto`, { kind, target_id: id });
   }
 
   // Quem respondia volta ao Direct, e quem ficou esperando é respondido → { attendant: { id, name } }

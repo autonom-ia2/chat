@@ -74,7 +74,8 @@ const props = defineProps({
   rotulo: { type: String, default: '' },
 });
 
-const emit = defineEmits(['done', 'leave']);
+// `criar`: ela vai sair para criar um agente (#4010: quem abriu guarda o que é dele).
+const emit = defineEmits(['done', 'leave', 'criar']);
 
 const { t } = useI18n();
 const KEY = 'META_ADS_COMMENTS_AI.DONO';
@@ -296,6 +297,7 @@ if (deAntes && (deAgentes || !props.changing))
     montado[campo].value = valor;
   });
 const criarAgente = () => {
+  emit('criar');
   SessionStorage.set(
     GUARDADO,
     Object.fromEntries(
