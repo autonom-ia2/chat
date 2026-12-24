@@ -196,6 +196,10 @@ RSpec.describe Carteira::Coberturas::Procura, :aggregate_failures do
       responde([['em até 7 dias corridos da data', 1], ['não cobre granizo', 1]], [['em até 7 dias corri- dos da data', 1]])
 
       expect(procurar).to have_attributes(trechos: [include('trecho' => frase)], faltou: false)
+
+      com_o_texto('Condutor < 25 anos paga franquia dobrada. Condutor > 25 anos paga franquia dobrada.')
+      responde([['Condutor < 25 anos paga', 1], ['não cobre granizo', 1]], [['Condutor > 25 anos paga', 1]])
+      expect(procurar.trechos.size).to eq(2)
     end
 
     it 'a primeira trouxe algo que não confere e a segunda nada: não se diz que não aparece' do
