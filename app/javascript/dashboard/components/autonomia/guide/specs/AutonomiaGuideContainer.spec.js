@@ -520,6 +520,95 @@ describe('AutonomiaGuideContainer', () => {
     expect(findByLabel(wrapper, 'AUTONOMIA_GUIDE.ACTION.CONFIRM')).toBeFalsy();
   });
 
+  // #4083: nem o servidor sabe se a mensagem saiu. Nada de "falhou": a frase e
+  // o botão que abre a conversa.
+  it('sem certeza, o cartão mostra a frase e abre a conversa', async () => {
+    comAcaoProposta();
+    AutonomiaGuideAPI.executarAcao.mockRejectedValue({
+      response: {
+        status: 409,
+        data: {
+          acao_estado: 'sem_certeza',
+          tela: {
+            route_name: 'inbox_conversation',
+            params: { conversation_id: '12' },
+          },
+        },
+      },
+    });
+    wrapper = mountGuide();
+    await flushPromises();
+
+    await findByLabel(wrapper, 'AUTONOMIA_GUIDE.ACTION.CONFIRM').trigger(
+      'click'
+    );
+    await flushPromises();
+
+    const cartao = wrapper.get('[data-cartao-acao]');
+    expect(cartao.text()).toContain(
+      'AUTONOMIA_GUIDE.ACTION.NOT_SURE_CONVERSATION'
+    );
+    expect(cartao.text()).not.toContain('AUTONOMIA_GUIDE.ACTION_CARD.TITLE');
+    expect(findByLabel(wrapper, 'AUTONOMIA_GUIDE.ACTION.CONFIRM')).toBeFalsy();
+    await findByLabel(
+      wrapper,
+      'AUTONOMIA_GUIDE.ACTION.OPEN_CONVERSATION'
+    ).trigger('click');
+    expect(routerPush).toHaveBeenCalledWith(
+      expect.objectContaining({ name: 'inbox_conversation' })
+    );
+  });
+
+  it('enquanto confere, diz isso e não mostra botão nem título', async () => {
+    useAutonomiaGuideStore().addAssistantMessage({
+      content: 'Posso criar para você.',
+      acao: ACAO,
+      pedidoId: 'p1',
+    });
+    AutonomiaGuideAPI.executarAcao.mockRejectedValueOnce(new Error('caiu'));
+    wrapper = mountGuide();
+    await flushPromises();
+
+    await findByLabel(wrapper, 'AUTONOMIA_GUIDE.ACTION.CONFIRM').trigger(
+      'click'
+    );
+    await flushPromises();
+
+    const cartao = wrapper.get('[data-cartao-acao]');
+    expect(cartao.find('[data-conferindo]').exists()).toBe(true);
+    expect(cartao.findAll('button')).toHaveLength(0);
+    expect(cartao.text()).not.toContain('AUTONOMIA_GUIDE.ACTION_CARD.TITLE');
+    expect(cartao.find('[data-sem-desfazer]').exists()).toBe(false);
+  });
+
+  // Sem tela que abra para ela, o botão pergunta de novo ao servidor.
+  it('sem certeza e sem tela, o botão confere de novo', async () => {
+    comAcaoProposta();
+    AutonomiaGuideAPI.executarAcao
+      .mockRejectedValueOnce({
+        response: { status: 409, data: { acao_estado: 'sem_certeza' } },
+      })
+      .mockResolvedValueOnce({ data: { mensagem: 'Pronto, feito.' } });
+    wrapper = mountGuide();
+    await flushPromises();
+
+    await findByLabel(wrapper, 'AUTONOMIA_GUIDE.ACTION.CONFIRM').trigger(
+      'click'
+    );
+    await flushPromises();
+    expect(wrapper.get('[data-cartao-acao]').text()).toContain(
+      'AUTONOMIA_GUIDE.ACTION.NOT_SURE_CHECK'
+    );
+    await findByLabel(wrapper, 'AUTONOMIA_GUIDE.ACTION.CHECK_AGAIN').trigger(
+      'click'
+    );
+    await flushPromises();
+
+    expect(wrapper.get('[data-cartao-acao]').text()).toContain(
+      'Pronto, feito.'
+    );
+  });
+
   // #2889: feita em outra aba também mudou o registro; quem embute relê.
   it('tells the host screen when the action was already done in another tab', async () => {
     comAcaoProposta();
@@ -1389,6 +1478,25 @@ describe('AutonomiaGuideContainer — conversa guardada', () => {
     );
   });
 
+  // #4083 — e a tela que embute o Guia relê o que a ação mudou.
+  it('a ação que ficou sem desfecho busca o resultado sozinha e avisa a tela', async () => {
+    conversaGuardada([turno({ acao: ACAO, acao_estado: 'comecou' })]);
+    AutonomiaGuideAPI.executarAcao.mockRejectedValue({
+      response: {
+        status: 409,
+        data: { acao_estado: 'feita', mensagem: 'Pronto.' },
+      },
+    });
+    wrapper = mountGuide();
+    await flushPromises();
+
+    expect(AutonomiaGuideAPI.executarAcao).toHaveBeenCalledOnce();
+    expect(AutonomiaGuideAPI.executarAcao).toHaveBeenCalledWith(
+      expect.objectContaining({ pedidoId: 'p1', repeticao: true })
+    );
+    expect(wrapper.emitted('acaoConfirmada')).toEqual([[ACAO.nome]]);
+  });
+
   it('se a conversa não abre, diz isso e deixa começar outra', async () => {
     AutonomiaGuideAPI.conversaAtual.mockRejectedValueOnce(new Error('rede'));
     wrapper = mountGuide();
@@ -1517,6 +1625,38 @@ describe('AutonomiaGuideContainer — embutido', () => {
     expect(
       useAutonomiaGuideStore().messages.map(m => m.message.content)
     ).toEqual(['monte a automação de lead', 'Montei a automação.']);
+  });
+
+  // #4083 — o painel lateral segue montado, escondido, atrás desta tela.
+  it('a ação sem desfecho é buscada por esta tela, que relê o que mudou', async () => {
+    rotaAtual.meta = { guiaEmbutido: true };
+    AutonomiaGuideAPI.conversaDaAutomacao.mockResolvedValueOnce({
+      data: {
+        id: 5,
+        titulo: 'lead',
+        turnos: [
+          {
+            ...turnoDaAutomacao,
+            acao: { nome: 'x', dados: {}, descricao: { frase: 'Ligar?' } },
+            acao_estado: 'comecou',
+          },
+        ],
+      },
+    });
+    AutonomiaGuideAPI.executarAcao.mockRejectedValue({
+      response: {
+        status: 409,
+        data: { acao_estado: 'feita', mensagem: 'Pronto.' },
+      },
+    });
+    const lateral = mountGuide();
+    wrapper = montarEmbutido({ automacaoId: 8 });
+    await flushPromises();
+    lateral.unmount();
+
+    expect(AutonomiaGuideAPI.executarAcao).toHaveBeenCalledOnce();
+    expect(lateral.emitted('acaoConfirmada')).toBeUndefined();
+    expect(wrapper.emitted('acaoConfirmada')).toEqual([['x']]);
   });
 
   it('a conversa que já está na tela (a que criou a automação) fica como está', async () => {

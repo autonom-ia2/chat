@@ -28,6 +28,7 @@ import { usePedidoPendente } from 'dashboard/composables/useGuiaPedido';
 import GuideHeader from './GuideHeader.vue';
 import GuideComposer from './GuideComposer.vue';
 import GuideEtiquetaTela from './GuideEtiquetaTela.vue';
+import GuideAcaoSemCerteza from './GuideAcaoSemCerteza.vue';
 import GuidePreviaAutomacao from './GuidePreviaAutomacao.vue';
 import { ehAcaoDeAutomacao } from 'dashboard/helper/automacaoEmPortugues';
 import GuideExecucao from './GuideExecucao.vue';
@@ -324,9 +325,24 @@ const mostraRespostasRapidas = computed(() => {
   return Boolean(ultima) && ultima.message_type !== 'user';
 });
 
-const { mostraBotoes, confirmarAcao } = useAcaoDoGuia({
+const { mostraBotoes, confirmarAcao, conferirAcao } = useAcaoDoGuia({
   aoConfirmar: nome => emit('acaoConfirmada', nome),
 });
+
+// #4083 — a conversa reaberta com uma ação que começou e não tem desfecho: o
+// cartão busca o que aconteceu, sem toque de ninguém. Fica aqui, e não em
+// `useAcaoDoGuia`, que a voz também usa, e só no painel à vista (a lateral segue
+// montada atrás da conversa embutida): é ele que avisa a tela que embute o Guia,
+// e ela relê o que mudou.
+watch(
+  () => showPanel.value && messages.find(item => item.acaoEstado === 'comecou'),
+  item => item && conferirAcao(item),
+  { immediate: true }
+);
+
+// Enquanto a tela confere no que deu, não há o que decidir: saem o título do
+// que vai mudar e os botões.
+const decidindo = item => mostraBotoes(item.acaoEstado) && !item.acaoConferindo;
 
 const { telasValidas, layoutMultiplo, chaveDaTela, navigateTo, abrirArtigo } =
   useNavegacaoDoGuia({
@@ -672,7 +688,10 @@ const classeDoPainel = computed(() =>
                 data-cartao-acao
                 class="ms-9 rounded-xl border-2 border-n-amber-7 bg-n-amber-2 p-4 flex flex-col gap-2"
               >
-                <p class="mb-0 text-sm font-semibold text-n-amber-12">
+                <p
+                  v-if="decidindo(item)"
+                  class="mb-0 text-sm font-semibold text-n-amber-12"
+                >
                   {{ $t('AUTONOMIA_GUIDE.ACTION_CARD.TITLE') }}
                 </p>
                 <p class="mb-0 text-base break-words text-n-slate-12">
@@ -710,22 +729,22 @@ const classeDoPainel = computed(() =>
                 >
                   {{ item.acao.descricao.aviso }}
                 </p>
-                <!-- #3184 — só chega aqui o que o desfazer não alcança (o resto o
-                     Guia faz direto, com desfazer por 5 dias). Dizer isso antes
-                     do "Sim" é o que torna a decisão informada. -->
-                <p
-                  v-if="mostraBotoes(item.acaoEstado)"
-                  data-sem-desfazer
-                  class="mb-0 text-sm font-medium text-n-amber-12"
-                >
-                  {{ $t('AUTONOMIA_GUIDE.ACTION_CARD.NO_UNDO') }}
-                </p>
                 <!-- Cada estado tem o seu próprio ramo, nomeado. A primeira
                      versão usava `v-else` para "cancelada", então o estado
                      "executando" caía nele: quem clicava em Confirmar lia
                      "Você cancelou esta ação" enquanto a ação rodava. -->
                 <p
-                  v-if="item.acaoEstado === 'executando'"
+                  v-if="item.acaoConferindo"
+                  data-conferindo
+                  class="flex items-start gap-2 mb-0 text-sm text-n-slate-12"
+                >
+                  <span
+                    class="i-lucide-loader-circle animate-spin size-4 shrink-0 mt-0.5"
+                  />
+                  {{ $t('AUTONOMIA_GUIDE.ACTION.CHECKING') }}
+                </p>
+                <p
+                  v-else-if="item.acaoEstado === 'executando'"
                   class="flex items-center gap-2 mb-0 text-sm text-n-slate-11"
                 >
                   <span
@@ -739,21 +758,36 @@ const classeDoPainel = computed(() =>
                 >
                   {{ $t('AUTONOMIA_GUIDE.ACTION.CANCELLED') }}
                 </p>
+                <GuideAcaoSemCerteza
+                  v-else-if="item.acaoEstado === 'sem_certeza'"
+                  :tela="item.acaoTela"
+                  @abrir="navigateTo"
+                  @conferir="conferirAcao(item)"
+                />
                 <p
                   v-else-if="item.acaoResultado"
                   class="mb-0 text-sm font-medium break-words"
-                  :class="
-                    item.acaoEstado === 'feita'
-                      ? 'text-n-teal-11'
-                      : 'text-n-ruby-11'
-                  "
+                  :class="{
+                    'text-n-teal-12': item.acaoEstado === 'feita',
+                    'text-n-ruby-11': item.acaoEstado === 'falhou',
+                    'text-n-slate-12': !['feita', 'falhou'].includes(
+                      item.acaoEstado
+                    ),
+                  }"
                 >
                   {{ item.acaoResultado }}
                 </p>
-                <div
-                  v-if="mostraBotoes(item.acaoEstado)"
-                  class="flex flex-col gap-2 mt-1"
+                <!-- #3184 — só chega aqui o que o desfazer não alcança (o resto o
+                     Guia faz direto, com desfazer por 5 dias). Dizer isso antes
+                     do "Sim" é o que torna a decisão informada. -->
+                <p
+                  v-if="decidindo(item) && item.acaoEstado !== 'executando'"
+                  data-sem-desfazer
+                  class="mb-0 text-sm font-medium text-n-amber-12"
                 >
+                  {{ $t('AUTONOMIA_GUIDE.ACTION_CARD.NO_UNDO') }}
+                </p>
+                <div v-if="decidindo(item)" class="flex flex-col gap-3 mt-1">
                   <Button
                     :label="$t('AUTONOMIA_GUIDE.ACTION.CONFIRM')"
                     :disabled="item.acaoEstado === 'executando'"
@@ -765,7 +799,7 @@ const classeDoPainel = computed(() =>
                     v-if="item.acaoEstado !== 'cancelada'"
                     :label="$t('AUTONOMIA_GUIDE.ACTION.CANCEL')"
                     :disabled="item.acaoEstado === 'executando'"
-                    class="w-full min-h-12 bg-n-solid-1"
+                    class="w-full min-h-12 bg-n-solid-1 -outline-offset-1"
                     slate
                     outline
                     @click="store.marcarAcao(item.id, 'cancelada')"
