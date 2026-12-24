@@ -15,7 +15,7 @@ const props = defineProps({
   vende: { type: Boolean, default: false },
   ligado: { type: Boolean, default: false },
   pausado: { type: Boolean, default: false },
-  // '', 'indo', 'tentando', 'insistindo', 'sem_internet' ou 'mudou'.
+  // '', 'indo', 'tentando', 'nao_deu', 'insistindo', 'sem_internet' ou 'mudou'.
   estado: { type: String, default: '' },
   indo: { type: Boolean, default: false },
   // A venda chama a dona quando alguém quer comprar; sem o aviso, fica com o WhatsApp da pessoa.
@@ -26,7 +26,7 @@ const props = defineProps({
   post: { type: Object, default: null },
   nomeDoPost: { type: String, default: '' },
 });
-const emit = defineEmits(['comecar', 'tentar', 'parar', 'primeira']);
+const emit = defineEmits(['comecar', 'tentar', 'deixar', 'parar', 'primeira']);
 const texto = defineModel({ type: String, default: '' });
 
 const KEY = 'META_ADS_COMMENTS_AI.VENDA.VENDER';
@@ -79,13 +79,18 @@ const noDirect = computed(() =>
 );
 const AVISOS = {
   tentando: ['TENTANDO', 'i-lucide-clock'],
+  nao_deu: ['NAO_DEU', 'i-lucide-info'],
   insistindo: ['INSISTINDO', 'i-lucide-clock'],
   sem_internet: ['SEM_INTERNET', 'i-lucide-wifi-off'],
   mudou: ['MUDOU', 'i-lucide-info'],
 };
 const aviso = computed(() => AVISOS[props.estado]);
 const parado = computed(() =>
-  ['tentando', 'insistindo', 'sem_internet'].includes(props.estado)
+  ['tentando', 'nao_deu', 'insistindo', 'sem_internet'].includes(props.estado)
+);
+// O servidor tenta, ou tentou: ela pode desistir. Quem já vende tem "Parar de vender".
+const podeDeixar = computed(
+  () => !props.vende && ['tentando', 'nao_deu'].includes(props.estado)
 );
 const andando = computed(() => props.estado === 'indo' || props.indo);
 const botao = computed(() => {
@@ -195,6 +200,15 @@ const LINK =
               @click="!andando && emit('parar')"
             >
               {{ $t(`${KEY}.PARAR`) }}
+            </button>
+            <button
+              v-else-if="podeDeixar"
+              type="button"
+              data-venda-deixar
+              :class="LINK"
+              @click="!andando && emit('deixar')"
+            >
+              {{ $t(`${KEY}.DEIXAR`) }}
             </button>
           </div>
         </div>

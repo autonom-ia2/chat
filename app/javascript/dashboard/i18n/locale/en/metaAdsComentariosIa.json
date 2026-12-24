@@ -855,6 +855,7 @@
         "LINK": "This link doesn't open. Paste it again or go on without it: {nome} calls you when someone wants to buy.",
         "LINK_SEM_AVISO": "This link doesn't open. Paste it again or go on without it: {nome} gets the WhatsApp number of anyone who wants to buy.",
         "TENTANDO": "It didn't work just now. You can leave: {nome} keeps trying, and you'll see it in Your posts when it starts.",
+        "NAO_DEU": "We couldn't start. What you wrote is saved.",
         "INSISTINDO": "It didn't work just now. Keep this screen open and we'll try again on our own.",
         "SEM_INTERNET": "Your internet is down. As soon as it's back, we'll try again here.",
         "MUDOU": "Who will reply on Direct has changed. Check the sentence and tap again.",
@@ -868,6 +869,7 @@
           "TENTAR": "Try now"
         },
         "PARAR": "Stop selling",
+        "DEIXAR": "Leave it for later",
         "PRIMEIRA": "Change the first message"
       },
       "CONVERSA": {
@@ -916,6 +918,12 @@
         "TIRAR": "Take {nome} off Direct",
         "EM_AGENTES": "Choose in Agents who will reply there.",
         "ABRIR_AGENTES": "Open Agents"
+      },
+      "NAO_COMECOU": {
+        "POST": "A post didn't start selling",
+        "ANUNCIO": "An ad didn't start selling",
+        "TEXTO": "What you wrote is saved.",
+        "BOTAO": "Continue"
       },
       "AVISO": {
         "NO_CELULAR": "Notify me on this phone",

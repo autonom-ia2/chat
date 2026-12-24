@@ -9,7 +9,7 @@ class VendasNoDirectAPI extends ApiClient {
 
   // `get()`: quem espera uma pessoa no Direct, de qualquer post, e as caixas que vendem e ficaram sem ninguém respondendo.
   // { waiting: [{ id, sale_id, kind, name, said, at, phone, best_time, direct_open, conversation_path, comment }],
-  //   stopped: [{ inbox_id, entry: { action, name }, can_bring_back }] }
+  //   stopped: [{ inbox_id, entry: { action, name }, can_bring_back }], not_started: [{ kind, target_id, perfil, error }] }
 
   // Alguém chamou a pessoa no WhatsApp (true) ou ainda não falou com ela (false) → a mesma lista.
   marcarChamada(saleId, called) {

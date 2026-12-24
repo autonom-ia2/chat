@@ -8,8 +8,9 @@ import { comPrazo } from '../comPrazo';
 // Vender na conversa (#4010), no post ou no anúncio que a tela de cuidar mostra. O estado vem do Painel (`sale`); aqui ficam o começo, a
 // mudança e o fim da venda, e quem responde o Direct.
 //
-// O começo que falhou por nossa causa ou da Meta continua no servidor, sozinho: a pessoa pode sair. Quando nem isso deu, o servidor não
-// soube, e quem tenta é a tela: sem internet, quando ela voltar; com internet, de tempos em tempos.
+// O começo que falhou por nossa causa ou da Meta continua no servidor, sozinho: a pessoa pode sair, e quem voltar vê como está
+// (`sale.request`). Quando nem isso deu, o servidor não soube, e quem tenta é a tela: sem internet, quando ela voltar; com internet, de
+// tempos em tempos.
 const RELER_MS = 15000;
 
 export const useVendaNoPost = ({
@@ -21,6 +22,7 @@ export const useVendaNoPost = ({
   relerSemErro,
   caixa,
   aoComecar,
+  refazer,
 }) => {
   const sale = computed(() => painel.value?.sale || null);
   const vende = computed(() => Boolean(sale.value?.selling_since));
@@ -33,7 +35,8 @@ export const useVendaNoPost = ({
   const soRecebe = computed(() => Boolean(atendente.value?.only_welcomes));
   const mexeNosAgentes = usePermissionGranted('autonomia_manage');
 
-  // '', 'indo', 'tentando' (o servidor continua sozinho), 'insistindo' (a tela continua, aberta), 'sem_internet' ou 'mudou' (outra atendente entrou no meio).
+  // '', 'indo', 'tentando' (o servidor continua sozinho), 'nao_deu' (ele parou de tentar), 'insistindo' (a tela continua, aberta), 'sem_internet'
+  // ou 'mudou' (outra atendente entrou no meio).
   const estado = ref('');
   let ultimo = null;
   let relogio = null;
@@ -44,19 +47,35 @@ export const useVendaNoPost = ({
   };
   const comecou = () =>
     vende.value && sale.value.sells_text.trim() === ultimo?.texto.trim();
+  const comoEsta = pedido => {
+    if (pedido.status === 'trying') return 'tentando';
+    return pedido.error === 'attendant_changed' ? 'mudou' : 'nao_deu';
+  };
   const acompanhar = () => {
     parar();
     if (fechada || estado.value !== 'tentando') return;
     relogio = setTimeout(async () => {
       await relerSemErro();
       if (estado.value !== 'tentando') return;
-      if (!comecou()) {
-        acompanhar();
+      if (comecou()) {
+        estado.value = '';
+        aoComecar();
         return;
       }
-      estado.value = '';
-      aoComecar();
+      // Sem o pedido, alguém parou de vender ou começou com outro texto.
+      const pedido = sale.value?.request;
+      estado.value = pedido ? comoEsta(pedido) : '';
+      acompanhar();
     }, RELER_MS);
+  };
+  // Quem volta à tela: o pedido que o servidor tem, com o texto dele. -> o texto, ou null sem pedido.
+  const retomar = () => {
+    parar();
+    const pedido = sale.value?.request;
+    estado.value = pedido ? comoEsta(pedido) : '';
+    ultimo = pedido ? { texto: pedido.sells_text, deAntes: true } : null;
+    acompanhar();
+    return pedido ? pedido.sells_text : null;
   };
   const insistir = () => {
     parar();
@@ -71,6 +90,15 @@ export const useVendaNoPost = ({
       await comPrazo(
         ComentariosIaAPI.vender(alvo(), { ...pedido, depois: true })
       );
+      // A resposta não traz o Painel: a próxima leitura diz como ficou.
+      if (sale.value)
+        painel.value = {
+          ...painel.value,
+          sale: {
+            ...sale.value,
+            request: { status: 'trying', sells_text: pedido.texto },
+          },
+        };
       return 'tentando';
     } catch {
       return navigator.onLine ? 'insistindo' : 'sem_internet';
@@ -107,7 +135,9 @@ export const useVendaNoPost = ({
     return false;
   };
   const tentarAgora = async () => {
-    if (ultimo && (await comecar(ultimo))) aoComecar();
+    // De outra visita, a tela só tem o texto: o resto ela monta de novo.
+    if (ultimo?.deAntes) refazer(ultimo.texto);
+    else if (ultimo && (await comecar(ultimo))) aoComecar();
   };
   useEventListener(window, 'online', () => {
     if (estado.value === 'sem_internet') tentarAgora();
@@ -163,6 +193,11 @@ export const useVendaNoPost = ({
     ultimo = null;
     estado.value = '';
   };
+  // Mexeu no texto depois de uma falha: o que valia era o outro, e o botão volta a mandar este.
+  const escreveu = texto => {
+    if (!estado.value || estado.value === 'indo') return;
+    if (texto.trim() !== ultimo?.texto.trim()) largar();
+  };
   if (getCurrentScope())
     onScopeDispose(() => {
       fechada = true;
@@ -180,6 +215,8 @@ export const useVendaNoPost = ({
     estado,
     comecar,
     tentarAgora,
+    retomar,
+    escreveu,
     pararDeVender,
     mexendo,
     mexeNosAgentes,

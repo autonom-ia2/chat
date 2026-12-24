@@ -962,6 +962,9 @@ const venda = reactive(
     caixa: caixaDoInstagram,
     // eslint-disable-next-line no-use-before-define
     aoComecar: () => comecouAVender(),
+    refazer: texto =>
+      // eslint-disable-next-line no-use-before-define
+      on.value ? guardarVenda(texto) : comecarNovo(texto),
   })
 );
 const avisos = reactive(useAvisosDaVenda());
@@ -983,17 +986,20 @@ const avisarVenda = (
   };
 };
 const textoDaVenda = ref('');
-// Mexeu no texto depois de uma falha: o que valia era o outro, e o botão volta a mandar este.
-watch(textoDaVenda, () => {
-  if (venda.estado && venda.estado !== 'indo') venda.largar();
-});
+watch(textoDaVenda, texto => venda.escreveu(texto));
+// O campo, com o texto que o servidor ainda tenta ou não conseguiu, o que já vale ou o da última vez.
+const lerATelaDaVenda = () => {
+  textoDaVenda.value =
+    venda.retomar() ?? (venda.sale.sells_text || venda.sale.last_text || '');
+};
 const abrirVender = () => {
-  textoDaVenda.value = venda.sale.sells_text || venda.sale.last_text || '';
-  venda.estado = '';
+  lerATelaDaVenda();
   irPara('vender');
 };
 // "Alterar", na página do agente, abre direto no campo e volta para lá (?vende=).
 const doAgente = Boolean(route.query.vende);
+// "Continuar", em Seus posts, abre no mesmo campo (?venda=) e fica por aqui.
+const abreNaVenda = doAgente || Boolean(route.query.venda);
 const voltarDaqui = () => {
   if (tela.value === 'painel' || (doAgente && !caminho.value.length))
     emit('back');
@@ -1031,7 +1037,7 @@ watch(
   vendeAoLigar,
   vai => {
     if (!vai) return;
-    textoDaVenda.value = venda.sale.sells_text || venda.sale.last_text || '';
+    lerATelaDaVenda();
     preparando = noPrivado.value ? lerAMensagem() : null;
   },
   { immediate: true }
@@ -1182,6 +1188,12 @@ const guardarVenda = async texto => {
   else avisarFalhaDaVenda();
 };
 
+// "Deixar para depois": o servidor para de tentar, e nada mais espera por ela em Seus posts. O que ela escreveu fica no campo.
+const deixarParaDepois = async () => {
+  if (await venda.pararDeVender()) venda.largar();
+  else avisarFalha();
+};
+
 const porDeVolta = async () => {
   const { nome } = venda;
   recado.value = null;
@@ -1232,8 +1244,8 @@ watch(
 watch(
   () => painel.value?.care,
   () => {
-    if (!doAgente || !on.value || !props.canManage || tela.value !== 'painel')
-      return;
+    if (!abreNaVenda || !on.value || !props.canManage) return;
+    if (tela.value !== 'painel') return;
     if (!venda.vende && !venda.disponivel) return;
     abrirVender();
     caminho.value = [];
@@ -1612,6 +1624,7 @@ const voltarPara = computed(() => {
           :nome-do-post="nomeDoPost"
           @comecar="guardarVenda"
           @tentar="venda.tentarAgora"
+          @deixar="deixarParaDepois"
           @parar="pararVenda"
         />
         <QuandoTeAvisa
@@ -1739,6 +1752,7 @@ const voltarPara = computed(() => {
             :nome-do-post="nomeDoPost"
             @comecar="comecarNovo"
             @tentar="venda.tentarAgora"
+            @deixar="deixarParaDepois"
             @primeira="mudarAPrimeira"
           />
           <CuidarDono

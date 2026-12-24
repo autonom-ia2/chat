@@ -219,6 +219,40 @@ describe('FaixaDaVenda', () => {
     expect(botao().text()).toBe('Ver comentários');
   });
 
+  it('o post que não começou a vender fica embaixo de quem espera; sozinho, vira o destaque', async () => {
+    const POST = {
+      kind: 'post',
+      target_id: '1790',
+      perfil: 'instagram-7',
+      error: 'try_again',
+    };
+    await montar(
+      { waiting: [pessoa(1)], not_started: [POST] },
+      { noComentario: 2 }
+    );
+    expect(texto('h2')).toBe('Pessoa 1 quer comprar');
+    expect(linhas()).toEqual(['nao-comecou-1790', 'comentarios']);
+    await faixa.find('[data-faixa-linha="nao-comecou-1790"]').trigger('click');
+    expect(push).toHaveBeenCalledWith({
+      name: 'seus_posts_cuidar',
+      params: { accountId: 1, postId: '1790' },
+      query: { perfil: 'instagram-7', venda: 1 },
+    });
+    faixa.unmount();
+
+    await montar({
+      not_started: [{ kind: 'ad', target_id: '7', error: 'try_again' }],
+    });
+    expect(texto('h2')).toBe('Um anúncio não começou a vender');
+    expect(botao().text()).toBe('Continuar');
+    await botao().trigger('click');
+    expect(push).toHaveBeenLastCalledWith({
+      name: 'campaigns_meta_ads_cuidar',
+      params: { accountId: 1, adId: '7' },
+      query: { venda: 1 },
+    });
+  });
+
   it('sem nome, a pessoa é "Alguém"', async () => {
     await montar({ waiting: [pessoa(1, { name: null, kind: 'price' })] });
     expect(texto('h2')).toBe('Alguém perguntou o preço');

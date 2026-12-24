@@ -334,6 +334,96 @@ describe('vender na conversa (#4010)', () => {
     expect(recado(wrapper).text()).toContain('já está vendendo');
   });
 
+  it('o servidor parou de tentar: a tela diz, com o texto dela e o botão que tenta de novo', async () => {
+    vi.useFakeTimers();
+    const wrapper = await montar(
+      painelDoCuidado({ sale: venda({ last_text: TEXTO }) })
+    );
+    ComentariosIaAPI.vender
+      .mockRejectedValueOnce(falhou(503))
+      .mockResolvedValueOnce({ data: { trying: true } });
+    await tocar(wrapper, '[data-venda-comecar]');
+    ComentariosIaAPI.getCuidado.mockResolvedValue({
+      data: painelDoCuidado({
+        sale: venda({
+          request: { status: 'failed', error: 'try_again', sells_text: TEXTO },
+        }),
+      }),
+    });
+    await vi.advanceTimersByTimeAsync(16000);
+    await flushPromises();
+
+    expect(wrapper.find('[data-venda-aviso]').text()).toBe(
+      'Não deu para começar. O que você escreveu está guardado.'
+    );
+    expect(wrapper.find('[data-venda-texto]').element.value).toBe(TEXTO);
+    expect(wrapper.find('[data-venda-comecar]').text()).toBe('Tentar agora');
+  });
+
+  it('quem volta à tela vê o servidor tentando, e pode deixar para depois', async () => {
+    const wrapper = await montar(
+      painelDoCuidado({
+        sale: venda({
+          last_text: 'Outra coisa',
+          request: { status: 'trying', sells_text: TEXTO },
+        }),
+      })
+    );
+    expect(wrapper.find('[data-venda-aviso]').text()).toContain(
+      'Pode sair: Ana continua tentando'
+    );
+    expect(wrapper.find('[data-venda-texto]').element.value).toBe(TEXTO);
+
+    ComentariosIaAPI.pararDeVender.mockResolvedValue({
+      data: painelDoCuidado({ sale: venda() }),
+    });
+    await tocar(wrapper, '[data-venda-deixar]');
+    expect(ComentariosIaAPI.pararDeVender).toHaveBeenCalledTimes(1);
+    expect(wrapper.find('[data-venda-aviso]').exists()).toBe(false);
+    expect(wrapper.find('[data-venda-texto]').element.value).toBe(TEXTO);
+    expect(wrapper.find('[data-venda-comecar]').text()).toBe(
+      'Começar a vender'
+    );
+  });
+
+  it('de outra visita, "Tentar agora" manda o texto guardado e liga o cuidado', async () => {
+    const wrapper = await montar(
+      painelDoCuidado({
+        sale: venda({
+          request: { status: 'failed', error: 'try_again', sells_text: TEXTO },
+        }),
+      })
+    );
+    ComentariosIaAPI.vender.mockResolvedValue({ data: ligado(vendendo()) });
+    await tocar(wrapper, '[data-venda-comecar]');
+
+    expect(ComentariosIaAPI.vender.mock.lastCall[1]).toMatchObject({
+      texto: TEXTO,
+      cuidado: { message: PRONTA },
+    });
+    expect(recado(wrapper).text()).toContain('já está vendendo');
+  });
+
+  it('"Continuar", em Seus posts, abre no campo do post que já responde', async () => {
+    rota.query = { venda: '1' };
+    const wrapper = await montar(
+      ligado(
+        venda({
+          request: { status: 'failed', error: 'try_again', sells_text: TEXTO },
+        })
+      )
+    );
+    expect(wrapper.find('[data-venda-texto]').element.value).toBe(TEXTO);
+    expect(wrapper.find('[data-venda-aviso]').attributes()).toMatchObject({
+      'data-venda-aviso': 'nao_deu',
+    });
+
+    ComentariosIaAPI.vender.mockResolvedValue({ data: ligado(vendendo()) });
+    await tocar(wrapper, '[data-venda-comecar]');
+    expect(wrapper.find('[data-venda-vender]').exists()).toBe(false);
+    expect(recado(wrapper).text()).toContain('já está vendendo');
+  });
+
   it('nem o servidor soube: a tela não culpa a internet e continua tentando sozinha', async () => {
     vi.useFakeTimers();
     const wrapper = await montar(

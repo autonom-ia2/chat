@@ -14,8 +14,8 @@ import {
 import { relativeTime } from 'dashboard/routes/dashboard/campaigns/metaAds/metaAdsHelpers';
 
 // Seus posts (#4010): quem precisa de você, no alto da página e num cartão só. Primeiro o Direct que ficou sem ninguém respondendo; depois, uma
-// pessoa por linha, de qualquer post, perfil e período; por fim, os comentários sem resposta dos posts que a página mostra. A
-// primeira vai em destaque, com o botão.
+// pessoa por linha, de qualquer post, perfil e período; por fim, o post que não começou a vender e os comentários sem resposta dos posts que a
+// página mostra. A primeira vai em destaque, com o botão.
 const props = defineProps({
   // Quantos comentários esperam resposta, nos posts do período. `ouMais`: a soma é "pelo menos".
   noComentario: { type: Number, default: 0 },
@@ -32,7 +32,7 @@ const router = useRouter();
 const { copiado, copiar } = useCopiarLink();
 const mexeNosAgentes = usePermissionGranted('autonomia_manage');
 
-const faixa = ref({ waiting: [], stopped: [] });
+const faixa = ref({ waiting: [], stopped: [], not_started: [] });
 // Sem a leitura, a faixa não aparece: o resto da página continua, e a próxima volta à tela lê de novo.
 const ler = async () => {
   try {
@@ -184,6 +184,33 @@ const daPessoa = pessoa => {
     tocar: () => (pessoa.phone ? chamar(pessoa) : responder(pessoa)),
   };
 };
+// O servidor tentou sozinho e não deu: abre no campo, com o que ela escreveu.
+const naoComecou = ({ kind, target_id: id, perfil }) => {
+  const anuncio = kind === 'ad';
+  const { accountId } = route.params;
+  return {
+    id: `nao-comecou-${id}`,
+    icone: 'i-lucide-shopping-bag',
+    titulo: daVenda(`NAO_COMECOU.${anuncio ? 'ANUNCIO' : 'POST'}`),
+    texto: daVenda('NAO_COMECOU.TEXTO'),
+    botao: daVenda('NAO_COMECOU.BOTAO'),
+    iconeDoBotao: 'i-lucide-arrow-right',
+    tocar: () =>
+      router.push(
+        anuncio
+          ? {
+              name: 'campaigns_meta_ads_cuidar',
+              params: { accountId, adId: id },
+              query: { venda: 1 },
+            }
+          : {
+              name: 'seus_posts_cuidar',
+              params: { accountId, postId: id },
+              query: { perfil, venda: 1 },
+            }
+      ),
+  };
+};
 const linhas = computed(() => [
   ...faixa.value.stopped.map(doDirect),
   ...faixa.value.waiting.map(daPessoa),
@@ -204,7 +231,14 @@ const dosComentarios = computed(
       tocar: () => emit('verComentarios'),
     }
 );
-const primeira = computed(() => linhas.value[0] || dosComentarios.value);
+// Sempre à vista, embaixo de quem espera.
+const depois = computed(() =>
+  [
+    ...(faixa.value.not_started || []).map(naoComecou),
+    dosComentarios.value,
+  ].filter(Boolean)
+);
+const primeira = computed(() => linhas.value[0] || depois.value[0]);
 const outras = computed(() => linhas.value.slice(1));
 const vendoTodas = ref(false);
 // Uma a mais não vira "Ver mais 1 pessoa": aparece logo.
@@ -216,8 +250,8 @@ const visiveis = computed(() => [
     : outras.value.slice(0, 1)),
 ]);
 const escondidas = computed(() => outras.value.length - visiveis.value.length);
-const comentariosEmbaixo = computed(() =>
-  linhas.value.length ? dosComentarios.value : null
+const embaixo = computed(() =>
+  linhas.value.length ? depois.value : depois.value.slice(1)
 );
 const LINHA =
   'flex min-h-14 w-full items-center gap-4 rounded-none border-0 border-t border-solid border-n-amber-5 bg-transparent px-0 py-3 text-start focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11';
@@ -369,21 +403,22 @@ const TOM = {
         />
       </button>
       <button
-        v-if="comentariosEmbaixo"
+        v-for="linha in embaixo"
+        :key="linha.id"
         type="button"
-        data-faixa-linha="comentarios"
+        :data-faixa-linha="linha.id"
         :class="LINHA"
-        @click="comentariosEmbaixo.tocar()"
+        @click="linha.tocar()"
       >
         <span
           class="min-w-0 flex-1 text-base font-medium leading-6 text-n-slate-12"
         >
-          {{ comentariosEmbaixo.titulo }}
+          {{ linha.titulo }}
         </span>
         <span
           class="inline-flex shrink-0 items-center gap-2 text-base font-medium text-n-blue-11"
         >
-          {{ comentariosEmbaixo.botao }}
+          {{ linha.botao }}
           <span class="i-lucide-chevron-right size-5" aria-hidden="true" />
         </span>
       </button>
