@@ -53,6 +53,20 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Venda::Pedido do
     expect(described_class.que_nao_deram(account).pluck('target_id')).to eq(['7'])
   end
 
+  it 'o que alguém já viu na tela sai de Seus posts e continua na tela; o que está tentando não é marcado', :aggregate_failures do
+    id = pedido.abrir!(texto: 'Curso')
+    pedido.visto!
+    pedido.nao_deu!(id, 'try_again')
+    expect(described_class.que_nao_deram(account).size).to eq(1)
+
+    pedido.visto!
+    expect(described_class.que_nao_deram(account)).to eq([])
+    expect(pedido.atual).to include('status' => 'failed', 'sells_text' => 'Curso')
+
+    pedido.nao_deu!(pedido.abrir!(texto: 'Curso'), 'try_again')
+    expect(described_class.que_nao_deram(account).size).to eq(1)
+  end
+
   it 'cada conta lê só os seus' do
     pedido.nao_deu!(pedido.abrir!(texto: 'Curso'), 'not_on')
     expect(described_class.que_nao_deram(create(:account))).to eq([])

@@ -741,6 +741,14 @@ RSpec.describe 'Seus posts: IA cuida dos comentários do post', type: :request d
       def depois = da_venda.merge(corpo).merge(later: true)
       def tentar = perform_enqueued_jobs(only: venda::ComecarJob)
 
+      def so_ve
+        @so_ve ||= create(:user, account: account, role: :agent).tap do |user|
+          create(:inbox_member, inbox: canal.inbox, user: user)
+          so_posts = CustomRole.create!(account: account, name: 'Só vê posts', permissions: %w[posts_view])
+          AccountUser.find_by(account: account, user: user).update!(custom_role: so_posts)
+        end
+      end
+
       def pedido_na_tela(quem: admin)
         pedir(:get, quem: quem)
         response.parsed_body['sale']['request']
@@ -864,7 +872,13 @@ RSpec.describe 'Seus posts: IA cuida dos comentários do post', type: :request d
         allow(SeusPosts::Leitura).to receive(:new).and_call_original
         expect(faixa).to eq([{ 'kind' => 'post', 'target_id' => post_id, 'perfil' => perfil, 'error' => 'try_again',
                                'sells_text' => 'Curso por R$ 97' }])
-        expect(pedido_na_tela).to eq('status' => 'failed', 'error' => 'try_again', 'sells_text' => 'Curso por R$ 97')
+        expect(pedido_na_tela(quem: so_ve)).to be_nil
+        expect(faixa.size).to eq(1)
+
+        2.times do
+          expect(pedido_na_tela).to eq('status' => 'failed', 'error' => 'try_again', 'sells_text' => 'Curso por R$ 97')
+          expect(faixa).to eq([])
+        end
       end
 
       it 'desistir num post que ainda não tem cuidado para a tentativa, e o que ela escreveu fica guardado', :aggregate_failures do
@@ -879,10 +893,6 @@ RSpec.describe 'Seus posts: IA cuida dos comentários do post', type: :request d
       end
 
       it 'quem só vê o post não lê o pedido' do
-        so_ve = create(:user, account: account, role: :agent)
-        create(:inbox_member, inbox: canal.inbox, user: so_ve)
-        so_posts = CustomRole.create!(account: account, name: 'Só vê posts', permissions: %w[posts_view])
-        AccountUser.find_by(account: account, user: so_ve).update!(custom_role: so_posts)
         pedir(:put, **depois)
 
         expect(pedido_na_tela(quem: so_ve)).to be_nil
