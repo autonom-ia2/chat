@@ -17,6 +17,7 @@ import { useVerPdf } from '../../carteira/useVerPdf';
 import EntradaDeFora from './EntradaDeFora.vue';
 import GavetaDoSeguro from './GavetaDoSeguro.vue';
 import LinhaDoSeguroNoPainel from './LinhaDoSeguroNoPainel.vue';
+import MandarSeguros from '../meusSeguros/MandarSeguros.vue';
 
 // #2897 — os seguros de quem está na conversa, no painel do contato: quem
 // atende vê o que a pessoa tem com a corretora sem sair do chat. Só é montada
@@ -44,6 +45,7 @@ import LinhaDoSeguroNoPainel from './LinhaDoSeguroNoPainel.vue';
 // leitura liberada); sem isso, o painel fica como era.
 const props = defineProps({
   contactId: { type: [Number, String], default: null },
+  conversationId: { type: [Number, String], default: null },
 });
 
 const A_VISTA = 3;
@@ -148,6 +150,12 @@ watch(
           @pdf="verPdf"
         />
       </ul>
+      <MandarSeguros
+        v-if="seguros.length"
+        class="mt-4 mb-2"
+        :pessoa-id="Number(contactId)"
+        :conversa-id="conversationId"
+      />
       <div class="flex flex-col items-start">
         <Button
           v-if="outros > 0"

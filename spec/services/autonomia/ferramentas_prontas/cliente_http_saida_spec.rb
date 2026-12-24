@@ -108,6 +108,7 @@ RSpec.describe Autonomia::FerramentasProntas::ClienteHttp do
   end
 
   it 'com IP proprio, o teto do host vale inteiro naquele IP e nao gasta a cota do IP do servidor' do
+    freeze_time # a janela é de um minuto: a virada no meio zeraria a contagem
     photon = 'photon.komoot.io'
 
     60.times { expect(teto.reservar!(photon, conta: account.id, saida: '203.0.113.11')).to be(true) }
@@ -299,6 +300,7 @@ RSpec.describe Autonomia::FerramentasProntas::ClienteHttp do
     let(:awesome) { 'cep.awesomeapi.com.br' }
 
     it 'conta no global e na fatia de antes, mesmo pelo IP proprio: contas com IP proprio nao passam do teto da chave' do
+      freeze_time # a janela é de um minuto: a virada no meio zeraria a contagem
       contas = Array.new(5) { |vez| 1000 + vez }
       contas.first(4).each_with_index do |conta, vez|
         30.times { expect(teto.reservar!(awesome, conta: conta, saida: "203.0.113.#{20 + vez}")).to be(true) }
