@@ -144,7 +144,7 @@ defineExpose({
       data-carteira="guardar-pdf"
       class="flex flex-col"
       :class="{
-        'max-h-[max(26rem,calc(100dvh-5.5rem-var(--guia-embaixo,0px)))]':
+        'max-h-[calc(max(26rem,100dvh-5.5rem)-var(--guia-embaixo,0px))]':
           comparando,
       }"
     >
