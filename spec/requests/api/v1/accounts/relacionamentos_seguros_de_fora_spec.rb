@@ -162,9 +162,42 @@ RSpec.describe 'Carteira de seguros: seguro de outra corretora', type: :request 
                                         dono_documento: '10020030088')
       expect(seguro.pdf).to be_attached
       expect(seguro.eventos.pluck(:tipo)).to contain_exactly('chegou_de_fora', 'pdf_anexado')
-      expect(seguro.eventos.find_by(tipo: 'chegou_de_fora').valores).to eq('lembrete' => true)
+      expect(seguro.eventos.find_by(tipo: 'chegou_de_fora').valores).to eq('lembrete' => true, 'leitura' => leitura_id)
       expect(response.parsed_body).to include('id' => seguro.id, 'deFora' => true, 'corretora' => 'Corretora Exemplo')
       expect(Carteira::Leitura.exists?(leitura_id)).to be(false)
+    end
+
+    it 'pedir de novo porque a resposta se perdeu devolve o mesmo seguro, com a última resposta e o último formulário' do
+      leitura_id = ler_e_responder
+      guardar(leitura_id)
+      seguro = pessoa.apolices.sole
+      aceito_em = seguro.lembrete_aceito_em
+
+      guardar(leitura_id)
+      expect(response).to have_http_status(:created)
+      expect(response.parsed_body['id']).to eq(seguro.id)
+      expect(seguro.reload.lembrete_aceito_em).to eq(aceito_em)
+
+      guardar(leitura_id, quer: false, corretora: 'Corretora Escrita', termina: '2026-03-01')
+      expect(response.parsed_body).to include('id' => seguro.id, 'lembreteAceitoEm' => nil, 'corretora' => 'Corretora Escrita')
+      expect(pessoa.apolices.sole).to have_attributes(numero: 'EX-000222', inicio_vigencia: nil, fim_vigencia: Date.new(2026, 3, 1))
+      expect(seguro.eventos.where(tipo: 'chegou_de_fora').sole.valores).to eq('lembrete' => false, 'leitura' => leitura_id)
+      expect(seguro.eventos.count).to eq(2)
+    end
+
+    it 'pedir de novo não passa por cima do que já foi corrigido à mão, e o seguro desfeito não volta' do
+      leitura_id = ler_e_responder
+      guardar(leitura_id)
+      seguro = pessoa.apolices.sole
+      Carteira::Corrigir.new(seguro, { 'seguradora' => 'Seguradora Corrigida' }, user: admin).call
+
+      guardar(leitura_id, quer: false)
+      expect(seguro.reload).to have_attributes(seguradora: 'Seguradora Corrigida', lembrete_aceito_em: nil)
+
+      Carteira::DeFora::Apagar.new(seguro).call
+      guardar(leitura_id)
+      expect(response.parsed_body).to eq('error' => 'leitura_expirou')
+      expect(pessoa.apolices.count).to eq(0)
     end
 
     it 'o telefone e o e-mail do PDF não vão para o contato (P5)' do

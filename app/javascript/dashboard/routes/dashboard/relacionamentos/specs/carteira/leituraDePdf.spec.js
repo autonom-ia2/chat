@@ -108,6 +108,50 @@ describe('useAnexarPdf com a leitura', () => {
     expect(pdf.erro.value).toBe(
       'RELACIONAMENTOS_CARTEIRA.RECUSAS.LEITURA_EXPIROU'
     );
+    expect(pdf.podeTentarDeNovo.value).toBe(false);
+  });
+
+  // #4126 — a leitura demora: o que caiu foi o guardar, não ela.
+  it('guardar que cai não lê de novo: a comparação continua, ou Tentar de novo guarda', async () => {
+    const comparando = comFonte({
+      lerPdf: vi.fn().mockResolvedValue({
+        leituraId: 3,
+        outraApolice: false,
+        mudancas: [mudanca('termina', true), mudanca('numero', false)],
+      }),
+      guardarPdfLido: vi
+        .fn()
+        .mockRejectedValueOnce(new Error('rede'))
+        .mockResolvedValueOnce({ id: 7 }),
+    });
+    await comparando.ler(ARQUIVO);
+    comparando.trocarEscolha('numero');
+
+    expect(
+      await comparando.guardarLido(comparando.escolhidos.value)
+    ).toBeNull();
+    expect(comparando.etapa.value).toBe(ETAPAS.MUDOU);
+    expect(comparando.escolhidos.value).toEqual(['termina', 'numero']);
+    expect(comparando.erro.value).toBe(
+      'RELACIONAMENTOS_CARTEIRA.PDF.NAO_GUARDOU'
+    );
+    expect(await comparando.guardarLido(['termina'])).toEqual({ id: 7 });
+    expect(comparando.erro.value).toBe('');
+
+    const fonte = {
+      lerPdf: vi
+        .fn()
+        .mockResolvedValue({ leituraId: 3, outraApolice: false, mudancas: [] }),
+      guardarPdfLido: vi
+        .fn()
+        .mockRejectedValueOnce(new Error('rede'))
+        .mockResolvedValueOnce({ id: 7 }),
+    };
+    const igual = comFonte(fonte);
+    expect(await igual.ler(ARQUIVO)).toBeNull();
+    expect(igual.podeTentarDeNovo.value).toBe(true);
+    expect(await igual.guardarLido([])).toEqual({ id: 7 });
+    expect(fonte.lerPdf).toHaveBeenCalledTimes(1);
   });
 
   it('a resposta de leitura de um seguro nunca preenche a tela de outro', async () => {

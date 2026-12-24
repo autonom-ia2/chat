@@ -18,6 +18,10 @@
 #
 # O PDF do item passa para o seguro (o mesmo arquivo, sem cópia), a história ganha `chegou_de_fora` e `pdf_anexado`, e a
 # leitura sai. Tudo numa transação, com o contato travado: dois cliques não criam dois seguros. Nada daqui vai para log.
+#
+# A resposta que se perdeu no caminho (#4126): a tela pede de novo, com uma leitura que já saiu. O seguro que ela criou
+# (`valores.leitura` do `chegou_de_fora`) é devolvido, com a última resposta do lembrete e o último formulário, em vez de
+# mandar a pessoa ler o PDF outra vez. O que alguém já corrigiu à mão no seguro fica.
 class Carteira::DeFora::Guardar
   CORRETORA_MAXIMO = 255
   CHEGOU = 'chegou_de_fora'.freeze
@@ -36,6 +40,9 @@ class Carteira::DeFora::Guardar
     dados = do_formulario(campos.to_h.stringify_keys)
     Carteira::Apolice.transaction do
       Contact.where(id: @pessoa.id).lock.load
+      ja_guardado = desta_leitura(leitura_id)
+      next acertar(ja_guardado, dados, quer_lembrete) if ja_guardado
+
       item = item_da(leitura_id)
       gravar(item, dados.merge(do_lido(Carteira::ItemLido.new(item), dados, Array(confirmados))), quer_lembrete)
     end
@@ -44,6 +51,21 @@ class Carteira::DeFora::Guardar
   end
 
   private
+
+  def desta_leitura(leitura_id)
+    @pessoa.apolices.where(account_id: @account.id, de_fora: true).joins(:eventos)
+           .where(carteira_apolice_eventos: { tipo: CHEGOU })
+           .find_by("carteira_apolice_eventos.valores ->> 'leitura' = ?", leitura_id.to_s)
+  end
+
+  def acertar(apolice, dados, quer_lembrete)
+    dados = dados.merge(inicio_vigencia: comeco_que_cabe(apolice.inicio_vigencia, dados[:fim_vigencia]))
+    dados = {} if apolice.corrigido_a_mao.any?
+    apolice.update!(**dados, lembrete_aceito_em: (apolice.lembrete_aceito_em || Time.current if quer_lembrete))
+    chegada = apolice.eventos.find_by!(tipo: CHEGOU)
+    chegada.update!(valores: chegada.valores.merge('lembrete' => quer_lembrete))
+    apolice
+  end
 
   def item_da(leitura_id)
     item = Carteira::DeFora.item_da(@pessoa, leitura_id)
@@ -72,11 +94,14 @@ class Carteira::DeFora::Guardar
   end
 
   def do_lido(lido, dados, confirmados)
-    comeca = data_lida(lido.certo('inicio_vigencia'))
     valor = lido.certo('valor_centavos') || (lido.valor('valor_centavos') if confirmados.include?(VALOR))
     do_numero(lido.certo('numero')).merge(bem: lido.certo('bem'), dono_documento: Carteira::DonoDoSeguro.canonico(lido.certo('segurado_documento')),
                                           ramo_original: lido.certo('ramo_original'), valor_centavos: valor,
-                                          inicio_vigencia: (comeca if comeca && comeca <= dados[:fim_vigencia]))
+                                          inicio_vigencia: comeco_que_cabe(data_lida(lido.certo('inicio_vigencia')), dados[:fim_vigencia]))
+  end
+
+  def comeco_que_cabe(comeca, termina)
+    comeca if comeca && comeca <= termina
   end
 
   # O número e a chave dele andam juntos: o número sem forma de comparação não entra.
@@ -96,7 +121,7 @@ class Carteira::DeFora::Guardar
 
     apolice = Carteira::Apolice.create!(dados.merge(account: @account, contact: @pessoa, origem: 'pdf', de_fora: true,
                                                     lembrete_aceito_em: (Time.current if quer_lembrete)))
-    apolice.eventos.create!(tipo: CHEGOU, quando: Time.current, user: @user, valores: { lembrete: quer_lembrete })
+    apolice.eventos.create!(tipo: CHEGOU, quando: Time.current, user: @user, valores: { lembrete: quer_lembrete, leitura: item.leitura_id })
     passar_o_pdf(item, apolice)
     item.leitura.destroy!
     apolice

@@ -185,8 +185,16 @@ defineExpose({
         />
         <div
           data-carteira="rodape-do-dialogo"
-          class="flex flex-col gap-3 px-6 pt-3 pb-6 -mx-6 -mt-px -mb-6 border-t shrink-0 rounded-b-xl border-n-weak dark:border-n-strong bg-n-solid-2 sm:flex-row"
+          class="flex flex-col gap-3 px-6 pt-3 pb-6 -mx-6 -mt-px -mb-6 border-t shrink-0 rounded-b-xl border-n-weak dark:border-n-strong bg-n-solid-2 sm:flex-row sm:flex-wrap"
         >
+          <p
+            v-if="pdf.erro.value"
+            role="alert"
+            data-carteira="erro-pdf"
+            class="m-0 text-base sm:w-full text-n-ruby-11"
+          >
+            {{ t(pdf.erro.value) }}
+          </p>
           <Button
             v-if="temEscolha"
             size="lg"
@@ -219,6 +227,15 @@ defineExpose({
         >
           {{ t(pdf.erro.value) }}
         </p>
+        <Button
+          v-if="pdf.podeTentarDeNovo.value"
+          size="lg"
+          type="button"
+          class="self-start"
+          data-carteira="tentar-guardar-pdf"
+          :label="t('RELACIONAMENTOS.COMUM.TENTAR_DE_NOVO')"
+          @click="guardarLido([])"
+        />
         <button
           v-if="pdf.naoLido.value"
           type="button"
