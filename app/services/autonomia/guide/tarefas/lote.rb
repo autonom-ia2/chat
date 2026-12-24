@@ -120,7 +120,7 @@ class Autonomia::Guide::Tarefas::Lote
   def motivo_depois(execucao, inicio, contagem)
     return 'pendencia' if execucao.pendencias.any?
     return 'mensagens' if @tarefa.mensagem_saiu?(inicio, Time.current)
-    return 'falhas' if contagem[Item::FALHOU] > contagem.values.sum * MAX_FALHAS
+    return 'falhas' if contagem.values_at(*Item::COM_PROBLEMA).sum > contagem.values.sum * MAX_FALHAS
     return 'custo' if @tarefa.custo > @tarefa.teto_custo
 
     'canario' if @tarefa.lotes == 1 && @tarefa.itens.pendentes.exists?

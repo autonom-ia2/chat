@@ -23,14 +23,19 @@ export function useLevarAteLa() {
   );
   const destaque = useGuideHighlight();
 
-  const destino = (rota, params) => {
+  // `query`: o registro que a tela abre pelo endereço, como o card do quadro.
+  const destino = (rota, params, query) => {
     if (!rota || !isGuideRoute(rota)) return null;
     const recurso = guideRouteFeature(rota);
     if (recurso && !isFeatureEnabledonAccount.value(accountId.value, recurso)) {
       return null;
     }
     try {
-      const alvo = accountScopedRoute(rota, guideRouteParams(params));
+      const alvo = accountScopedRoute(
+        rota,
+        guideRouteParams(params),
+        guideRouteParams(query)
+      );
       return router.resolve(alvo)?.matched?.length ? alvo : null;
     } catch {
       return null;
@@ -42,8 +47,8 @@ export function useLevarAteLa() {
     setTimeout(() => destaque.show(ancora), ESPERA_DO_DESTAQUE_MS);
   };
 
-  const levar = ({ rota, destaque: ancora, params } = {}) => {
-    const alvo = destino(rota, params);
+  const levar = ({ rota, destaque: ancora, params, query } = {}) => {
+    const alvo = destino(rota, params, query);
     if (!alvo) return false;
     router.push(alvo);
     acender(ancora);

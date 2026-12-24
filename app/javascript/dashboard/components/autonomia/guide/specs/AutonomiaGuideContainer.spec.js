@@ -1159,6 +1159,29 @@ describe('AutonomiaGuideContainer', () => {
     expect(findByLabel(wrapper, 'Ir para a tela 2')).toBeTruthy();
   });
 
+  // #4083 — o servidor não confirmou uma ação: o botão diz o que a pessoa vai ver.
+  it.each([
+    ['sozinha', [], ['Ver a conversa com Rita']],
+    [
+      'com outra tela',
+      ['TELA_A'],
+      ['Ver a conversa com Rita', 'Ir para: Etiquetas'],
+    ],
+  ])('uses the server button text as is (%s)', async (_, outras, botoes) => {
+    const store = useAutonomiaGuideStore();
+    store.addAssistantMessage({
+      content: 'Não deu para confirmar.',
+      navigations: [
+        { ...TELA_B, botao: 'Ver a conversa com Rita' },
+        ...outras.map(() => TELA_A),
+      ],
+    });
+    wrapper = mountGuide({ t: tComInterpolacao });
+    await flushPromises();
+
+    botoes.forEach(texto => expect(findByLabel(wrapper, texto)).toBeTruthy());
+  });
+
   // Exercita o filtro de `telasValidas`: uma rota que o roteador recusa (fora
   // do registro do Guia) não vira botão nem quebra as outras.
   it('drops a screen the router refuses to resolve, keeping the valid ones', async () => {

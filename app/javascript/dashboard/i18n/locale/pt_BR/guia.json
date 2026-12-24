@@ -150,7 +150,7 @@
       "NOT_SURE_CONVERSATION": "Não deu para saber se isto foi feito. Olhe na conversa. Se não foi, é só me pedir de novo.",
       "NOT_SURE_SCREEN": "Não deu para saber se isto foi feito. Toque para ver. Se não foi, é só me pedir de novo.",
       "NOT_SURE_CHECK": "Ainda não consegui saber se isto foi feito. Toque para eu conferir.",
-      "OPEN_CONVERSATION": "Abrir a conversa",
+      "OPEN_CONVERSATION": "Ver a conversa",
       "CHECK_AGAIN": "Conferir de novo",
       "PREVIEW_TITLE": "Como vai ficar",
       "PREVIEW_LOADING": "Montando a prévia…",
@@ -283,7 +283,8 @@
       "DONE_COUNT": "{n} de {total} feitos",
       "NOT_DONE": {
         "pulado": "{n} deixados como estavam: {motivo}",
-        "falhou": "{n} não deram certo: {motivo}"
+        "falhou": "{n} não deram certo: {motivo}",
+        "conferir": "{motivo}"
       },
       "UNDONE": "Desfeito. {n} mudanças voltaram a ser como eram.",
       "UNDO_ALL": "Desfazer tudo",

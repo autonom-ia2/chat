@@ -283,9 +283,24 @@ RSpec.describe Autonomia::Guide::Retomada do
       expect(conta.crm_follow_ups.count).to eq(1)
       expect(lido).to include('status' => 'done', 'text' => start_with("Vi o card da Rita.\n\n#{nao_deu}"))
       expect(lido['text']).to include('Marquei o retorno da Rita.')
-      expect(lido['navigations'].first).to include('route_name' => 'crm_kanban_index')
+      expect(lido['navigations'].first).to include('route_name' => 'crm_kanban_index', 'query' => { 'card_id' => card.id.to_s })
       expect(turno.reload.resposta).to eq(lido['text'])
       expect(turno.execucao.passos.pluck('ok')).to eq([nil])
+    end
+
+    it 'dois clientes na dúvida: um botão para cada, antes dos que o modelo sugeriu, sem repetir', :aggregate_failures do
+      contatos = %w[Rita Marcos].map { |nome| create(:contact, account: conta, name: nome) }
+      passos = [contatos.first, contatos.last, contatos.first].map do |contato|
+        { 'acao' => 'POST contacts/:contact_id/notes', 'frase' => 'Anotei.', 'ok' => nil, 'alvo' => { 'contact_id' => [contato.id.to_s] } }
+      end
+      turno.update!(execucao: Autonomia::Guide::Execucao.abrir(account: conta, user: admin).tap { |execucao| execucao.update!(passos: passos) })
+      do_modelo = [{ route_name: 'contacts_edit', params: { contactId: contatos.first.id } }, { route_name: 'labels_list', params: {} }]
+      resposta = Autonomia::Guide::Chat::Result.new(text: 'Vi.', navigations: do_modelo, available: true)
+
+      feita = I18n.with_locale(:pt_BR) { Autonomia::Guide::SemConfirmar.new(turno).na_resposta(resposta) }
+
+      expect(feita.navigations.pluck('botao')).to eq(['Ver o contato Rita', 'Ver o contato Marcos', nil])
+      expect(feita.text).to include('Toque abaixo para ver.')
     end
 
     it 'sem tempo para recomeçar: em vez de "Tentar de novo", a pessoa lê que não deu para confirmar', :aggregate_failures do

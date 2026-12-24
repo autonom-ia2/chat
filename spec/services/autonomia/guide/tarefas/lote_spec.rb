@@ -117,11 +117,14 @@ RSpec.describe Autonomia::Guide::Tarefas::Lote do
     expect(Note.where(contact_id: contatos.map(&:id)).group(:contact_id).count.values).to all(eq(1))
     expect(Note.where(contact_id: contatos.map(&:id)).count).to eq(29)
     nome = Contact.find(interrompido.record_id).name
-    expect(interrompido.reload).to have_attributes(status: 'falhou', erro: include(nome))
-    expect(das_notas.reload.para_tela['nao_feitos']).to eq([{ 'status' => 'falhou', 'motivo' => interrompido.erro, 'total' => 1 }])
+    expect(interrompido.reload).to have_attributes(status: 'conferir', erro: nome)
+    linha = das_notas.reload.para_tela['nao_feitos'].sole
+    expect(linha).to include('status' => 'conferir', 'motivo' => include(nome), 'total' => 1)
+    expect(linha['telas'].sole).to include('route_name' => 'contacts_edit', 'params' => { 'contactId' => interrompido.record_id.to_s })
+    expect(das_notas).to have_attributes(feitos: 28, falhas: 1)
   end
 
-  it 'a plataforma que falha no meio de criar deixa o item para conferir, e não como falha comum' do
+  it 'a plataforma que falha no meio de criar deixa o item para conferir, e não como falha comum', :aggregate_failures do
     allow_any_instance_of(Autonomia::Guide::Acoes).to receive(:executar) # rubocop:disable RSpec/AnyInstance
       .and_return(Autonomia::Guide::Acoes::Resultado.new(ok: false, incerto: true, mensagem: 'Não consegui.'))
     notas = receita_de_nomes('acao' => 'POST contacts/:contact_id/notes', 'caminho' => { 'contact_id' => { '$item' => 'id' } },
@@ -130,8 +133,11 @@ RSpec.describe Autonomia::Guide::Tarefas::Lote do
     rodar_lote!(das_notas)
 
     item = das_notas.itens.order(:posicao).first
-    nome = Contact.find(item.record_id).name
-    expect(item.erro).to eq(I18n.t('autonomia.guide.tarefa.sem_confirmar', registro: nome, locale: conta.locale))
+    expect(item).to have_attributes(status: 'conferir', erro: Contact.find(item.record_id).name)
+    linha = das_notas.reload.para_tela['nao_feitos'].sole
+    expect(linha['total']).to eq(das_notas.falhas)
+    expect(linha['telas'].size).to eq(3)
+    expect(das_notas.motivo_pausa).to eq('falhas')
   end
 
   it 'o item que outro lote já pegou não é feito outra vez', :aggregate_failures do

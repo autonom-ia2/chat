@@ -95,8 +95,19 @@ en:
         confirmar: 'You still need to confirm, using the button below.'
         continuar: 'If something is missing, tell me what and I will pick up from here.'
       sem_confirmar:
-        nao_deu: 'I could not confirm whether this was done:'
-        como_ver: 'Take a look using the button below. If it was not done, just ask me again.'
+        nao_deu: 'I could not tell whether this was done:'
+        como_ver: 'Tap below to see. If it was not, just ask me again.'
+        como_ver_sem_botao: 'Take a look first. If it was not, just ask me again.'
+        botao:
+          card: 'See the card'
+          card_de: 'See the card of %{nome}'
+          conversa: 'See the conversation'
+          conversa_de: 'See the conversation with %{nome}'
+          contato: 'See the contact'
+          contato_de: 'See the contact %{nome}'
+          crm_kanban_index: 'See it in the CRM'
+          crm_calendar_index: 'See it in the calendar'
+          ver: 'See if it was done'
       ia_sem_credito:
         resolve: 'Your OpenAI account ran out of credit, and that is what lets me answer. [Add credit on OpenAI](%{link}) and ask me again.'
         avisar: 'Your OpenAI account ran out of credit, and that is what lets me answer. Ask an administrator to add credit, then ask me again.'
@@ -206,11 +217,16 @@ en:
         avisarCliente: 'Renewal reminder to the customer'
         avisoCaixaId: 'Reminder WhatsApp'
       tarefa:
-        sem_confirmar: 'I could not confirm whether this was done: %{registro}. Take a look before asking again.'
+        sem_confirmar:
+          one: 'I could not tell whether this was done: %{nomes}. Tap below to see. If it was not, just ask me again.'
+          other: 'I could not tell whether these %{count} were done: %{nomes}. Tap below to see. If they were not, just ask me again.'
+        mais:
+          one: 'and %{count} more'
+          other: 'and %{count} more'
         motivo:
           pessoa: 'You paused it.'
           canario: 'I stopped after the first ones so you can check.'
-          falhas: 'More than 1 in 5 records failed in the last round.'
+          falhas: 'More than 1 in 5 records did not get done in the last round, so I stopped.'
           pendencia: 'Part of the last round cannot be undone, so I stopped.'
           mensagens: 'A message went out to a customer while I worked, so I stopped.'
           custo: 'The AI cost passed the limit set for this task.'

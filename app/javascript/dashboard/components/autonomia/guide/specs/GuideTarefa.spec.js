@@ -13,6 +13,13 @@ vi.mock('vue-i18n', () => ({
     locale: ref('pt_BR'),
   }),
 }));
+const levar = vi.fn();
+vi.mock('dashboard/composables/useLevarAteLa', () => ({
+  useLevarAteLa: () => ({
+    destino: rota => (rota === 'tela_fechada' ? null : { name: rota }),
+    levar,
+  }),
+}));
 vi.mock('dashboard/api/autonomiaGuide', () => ({
   default: { tarefa: vi.fn(), comandarTarefa: vi.fn() },
 }));
@@ -223,6 +230,45 @@ describe('GuideTarefa', () => {
       'desfazer'
     );
     expect(wrapper.text()).toContain('AUTONOMIA_GUIDE.TASK.UNDOING');
+    wrapper.unmount();
+  });
+
+  // #4083 — o que não se sabe se foi feito não aparece como falha.
+  it('mostra o que precisa ser conferido sem dizer que falhou, com o botão até lá', async () => {
+    const wrapper = montar({
+      inicial: tarefa({
+        status: 'concluida',
+        feitos: 9,
+        total: 10,
+        falhas: 1,
+        nao_feitos: [
+          {
+            status: 'conferir',
+            motivo: 'Não deu para saber',
+            total: 2,
+            telas: [
+              {
+                route_name: 'crm_kanban_index',
+                params: {},
+                query: { card_id: '7' },
+                botao: 'Ver o card de Rita',
+              },
+              { route_name: 'tela_fechada', params: {}, botao: 'Ver outra' },
+            ],
+          },
+        ],
+      }),
+    });
+
+    expect(wrapper.text()).toContain('AUTONOMIA_GUIDE.TASK.NOT_DONE.conferir');
+    expect(wrapper.text()).not.toContain('AUTONOMIA_GUIDE.DONE.STEP_FAILED');
+    expect(wrapper.text()).not.toContain('Ver outra');
+    await botao(wrapper, 'Ver o card de Rita').trigger('click');
+    expect(levar).toHaveBeenCalledWith({
+      rota: 'crm_kanban_index',
+      params: {},
+      query: { card_id: '7' },
+    });
     wrapper.unmount();
   });
 

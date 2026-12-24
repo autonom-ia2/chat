@@ -392,6 +392,12 @@ const { telasValidas, layoutMultiplo, chaveDaTela, navigateTo, abrirArtigo } =
 // #4084 — no computador o Guia fica ao lado e a resposta sobe para o começo: o
 // primeiro passo é o que a pessoa vai fazer agora.
 const FOLGA_NO_TOPO = 16;
+// #4083 — quando há algo para conferir, os botões do servidor (`botao`) vêm em
+// azul e os que o modelo sugeriu ficam discretos.
+const corDaTela = (nav, item) =>
+  !nav.botao && telasValidas(item).some(entrada => entrada.nav.botao)
+    ? 'slate'
+    : 'blue';
 const irParaATela = (nav, item) => {
   navigateTo(nav, item);
   const lista = chatContainer.value;
@@ -953,17 +959,18 @@ const classeDoPainel = computed(() =>
                     v-for="(entrada, indice) in telasValidas(item)"
                     :key="chaveDaTela(entrada.nav)"
                     :label="
-                      entrada.nav.rotulo
+                      entrada.nav.botao ||
+                      (entrada.nav.rotulo
                         ? $t('AUTONOMIA_GUIDE.GO_TO_SCREEN_NAMED', {
                             rotulo: entrada.nav.rotulo,
                           })
                         : $t('AUTONOMIA_GUIDE.GO_TO_SCREEN_NUMBERED', {
                             numero: indice + 1,
-                          })
+                          }))
                     "
                     icon="i-lucide-arrow-right"
                     trailing-icon
-                    blue
+                    :color="corDaTela(entrada.nav, item)"
                     faded
                     class="max-w-full min-h-11 [&>span]:truncate"
                     @click="irParaATela(entrada.nav, item)"
@@ -1002,11 +1009,15 @@ const classeDoPainel = computed(() =>
                      e longo demais para um painel estreito: ele estourava a
                      largura e levava a seta junto, deixando o botão com cara
                      de texto solto. Agora é frase curta e fixa, e o que
-                     sobrar é cortado. -->
+                     sobrar é cortado. #4083 — `botao` é o texto inteiro que o
+                     servidor escreve quando a pessoa precisa conferir algo. -->
                 <Button
                   v-if="telasValidas(item).length"
                   v-show="!jaEstaFazendo"
-                  :label="$t('AUTONOMIA_GUIDE.GO_TO_SCREEN')"
+                  :label="
+                    telasValidas(item)[0].nav.botao ||
+                    $t('AUTONOMIA_GUIDE.GO_TO_SCREEN')
+                  "
                   icon="i-lucide-arrow-right"
                   trailing-icon
                   blue

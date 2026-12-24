@@ -6,7 +6,8 @@
 # nunca repete: o lote só pega os `pendente`.
 #
 # `fazendo` (#4083): o que manda ou cria algo (POST) sai de `pendente` antes de rodar. Se o processo cair no meio, não se
-# sabe se terminou, e o lote seguinte não o refaz: o cliente poderia receber duas vezes. `erro` guarda o nome do registro.
+# sabe se terminou, e o lote seguinte não o refaz: o cliente poderia receber duas vezes. `erro` guarda o nome do registro. Ele acaba
+# `conferir`: não é falha nem feito, e a pessoa lê qual olhar (`Tarefas::AConferir`).
 class Autonomia::Guide::TarefaItem < ApplicationRecord
   self.table_name = 'autonomia_guide_task_items'
 
@@ -15,7 +16,10 @@ class Autonomia::Guide::TarefaItem < ApplicationRecord
   FEITO = 'feito'.freeze
   FALHOU = 'falhou'.freeze
   PULADO = 'pulado'.freeze
-  STATUS = [PENDENTE, FAZENDO, FEITO, FALHOU, PULADO].freeze
+  CONFERIR = 'conferir'.freeze
+  STATUS = [PENDENTE, FAZENDO, FEITO, FALHOU, PULADO, CONFERIR].freeze
+  # Os que não contam como feitos por um problema, e não por escolha.
+  COM_PROBLEMA = [FALHOU, CONFERIR].freeze
   MAX_ERRO = 255
 
   belongs_to :tarefa, class_name: 'Autonomia::Guide::Tarefa', foreign_key: :task_id, inverse_of: :itens
@@ -41,7 +45,7 @@ class Autonomia::Guide::TarefaItem < ApplicationRecord
 
   # Começou, e não se sabe se terminou. Enquanto ele está `fazendo`, `erro` é o nome do registro.
   def sem_confirmar!
-    concluir!(FALHOU, I18n.t('autonomia.guide.tarefa.sem_confirmar', registro: erro.presence || "##{record_id}", locale: tarefa.account.locale))
+    concluir!(CONFERIR, erro.presence || "##{record_id}")
   end
 
   def fazendo? = status == FAZENDO

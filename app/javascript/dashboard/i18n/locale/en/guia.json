@@ -150,7 +150,7 @@
       "NOT_SURE_CONVERSATION": "I couldn't tell whether this was done. Look in the conversation. If it wasn't, just ask me again.",
       "NOT_SURE_SCREEN": "I couldn't tell whether this was done. Tap to see. If it wasn't, just ask me again.",
       "NOT_SURE_CHECK": "I still couldn't tell whether this was done. Tap and I'll check.",
-      "OPEN_CONVERSATION": "Open the conversation",
+      "OPEN_CONVERSATION": "See the conversation",
       "CHECK_AGAIN": "Check again",
       "PREVIEW_TITLE": "How it will look",
       "PREVIEW_LOADING": "Building the preview…",
@@ -283,7 +283,8 @@
       "DONE_COUNT": "{n} of {total} done",
       "NOT_DONE": {
         "pulado": "{n} left as they were: {motivo}",
-        "falhou": "{n} did not work: {motivo}"
+        "falhou": "{n} did not work: {motivo}",
+        "conferir": "{motivo}"
       },
       "UNDONE": "Undone. {n} changes went back to how they were.",
       "UNDO_ALL": "Undo everything",
