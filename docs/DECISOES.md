@@ -15,3 +15,4 @@ Uma linha por decisão, com a data. Quem revisa lê antes: ponto que contraria u
 - **23/12/2026, vender na conversa (#4010):** a IA usa sempre a chave da própria conta, nunca a da plataforma.
 - **23/12/2026, vender na conversa (#4010):** nasce desligado em todas as contas. Ligar numa conta pede OK próprio.
 - **24/12/2026, liberar os comentários do Instagram (#4093):** pedir vem antes de entrar. Sem a permissão da Meta, a tela já traz o pedido pronto para a nossa equipe, que libera e avisa. Ela só manda entrar quando o login venceu ou depois de liberado, e a pessoa volta para onde estava.
+- **24/12/2026, Guia da Plataforma (#4085):** quando alguém desfaz o ajuste que o Guia fez num bloco, as automações que esse ajuste pausou voltam a rodar sozinhas, no nome de quem as ligou. Duas condições: nada mudou desde a pausa, e quem as ligou ainda pode ligá-las. É exceção à regra da #2889 (o Desfazer não liga automação), que continua valendo em todos os outros casos.

@@ -7,6 +7,11 @@ vi.mock('vue-i18n', () => ({
   // O valor real que o Chatwoot guarda, com sublinhado (o Intl não aceita).
   useI18n: () => ({ t: key => key, locale: ref('pt_BR') }),
 }));
+const push = vi.fn();
+vi.mock('vue-router', () => ({ useRouter: () => ({ push }) }));
+vi.mock('dashboard/composables/store', () => ({
+  useMapGetter: () => ref(18),
+}));
 vi.mock('dashboard/api/autonomiaGuide', () => ({
   default: { desfazer: vi.fn() },
 }));
@@ -135,6 +140,99 @@ describe('GuideExecucao', () => {
 
     expect(wrapper.text()).toContain('Ficou desligada.');
     expect(wrapper.text()).not.toContain('AUTONOMIA_GUIDE.DONE.CONFLICTS');
+  });
+
+  // #4085: a automação que ficou pausada tem o botão que leva a ela.
+  it('mostra o botão para ver e ligar a automação que ficou pausada', async () => {
+    const texto = 'A automação "Lembrete" ficou pausada.';
+    const wrapper = montar({
+      execucao: execucao({
+        desfazivel: false,
+        desfeita_em: '2026-10-02T18:05:00Z',
+        relatorio: {
+          desfeitas: 1,
+          conflitos: [{ motivo: 'ficou_pausada', id: 42, texto }],
+        },
+      }),
+    });
+
+    expect(wrapper.text().split(texto)).toHaveLength(2);
+    expect(wrapper.text()).not.toContain('AUTONOMIA_GUIDE.DONE.CONFLICTS');
+    await wrapper.find('[data-test="pausada"] button').trigger('click');
+
+    expect(push).toHaveBeenCalledWith({
+      name: 'automacoes_guia_editar',
+      params: { accountId: 18, id: 42 },
+      query: { ligar: '1' },
+    });
+  });
+
+  it('acompanha o desfazer feito em outro lugar', async () => {
+    const wrapper = montar();
+    await wrapper.setProps({
+      execucao: execucao({
+        desfazivel: false,
+        desfeita_em: '2026-10-02T18:05:00Z',
+        relatorio: { desfeitas: 2, conflitos: [] },
+      }),
+    });
+
+    expect(wrapper.text()).toContain('AUTONOMIA_GUIDE.DONE.UNDONE');
+    expect(wrapper.find('button').exists()).toBe(false);
+  });
+
+  it('a que alguém já ligou aparece sem botão', () => {
+    const wrapper = montar({
+      execucao: execucao({
+        desfazivel: false,
+        desfeita_em: '2026-10-02T18:05:00Z',
+        relatorio: {
+          desfeitas: 1,
+          conflitos: [
+            {
+              motivo: 'ficou_pausada',
+              id: 42,
+              ligada: true,
+              nome: 'Lembrete',
+              texto: 'Ficou pausada.',
+            },
+          ],
+        },
+      }),
+    });
+
+    expect(wrapper.text()).toContain(
+      'AUTONOMIA_GUIDE.DONE.IS_ON:{"name":"Lembrete"}'
+    );
+    expect(wrapper.text()).not.toContain('Ficou pausada.');
+    expect(wrapper.find('[data-test="pausada"] button').exists()).toBe(false);
+    expect(wrapper.find('[data-test="desfecho"]').text()).toBe(
+      'AUTONOMIA_GUIDE.DONE.UNDONE_ALL_ON'
+    );
+  });
+
+  it('só faltou religar: o título diz o que falta, e com outro conflito diz que foi só uma parte', async () => {
+    const pausada = { motivo: 'ficou_pausada', id: 42, texto: 'Desligada.' };
+    const com = conflitos =>
+      execucao({
+        desfazivel: false,
+        desfeita_em: '2026-10-02T18:05:00Z',
+        relatorio: { desfeitas: 1, conflitos },
+      });
+    const wrapper = montar({ execucao: com([pausada]) });
+    const titulo = () => wrapper.find('[data-test="desfecho"]').text();
+    expect(titulo()).toContain('AUTONOMIA_GUIDE.DONE.UNDONE_TURN_ON');
+
+    await wrapper.setProps({
+      execucao: com([pausada, { motivo: 'has_children', texto: 'Ficou.' }]),
+    });
+    expect(titulo()).toBe('AUTONOMIA_GUIDE.DONE.UNDONE_PARTIAL');
+
+    // O que foi apagado sem cópia também não voltou.
+    await wrapper.setProps({
+      execucao: { ...com([pausada]), pendencias: [{ motivo: 'sem_copia' }] },
+    });
+    expect(titulo()).toBe('AUTONOMIA_GUIDE.DONE.UNDONE_PARTIAL');
   });
 
   // #3140: com algo que ficou, a frase de cima não pode dizer "tudo voltou".

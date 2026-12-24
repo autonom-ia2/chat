@@ -4959,6 +4959,7 @@
       "INTRO": "Conte com suas palavras o que você quer que aconteça. O Guia monta a automação, e ela fica desligada até você ligar.",
       "GUIA_FORA": "O Guia não está ligado nesta conta. Você ainda pode montar a automação no modo manual.",
       "MODO_MANUAL": "Editar no modo manual",
+      "MUDAR_ANTES": "Quero mudar algo antes",
       "MONTAR_MANUAL": "Prefiro montar no modo manual",
       "CARREGANDO": "Carregando a automação",
       "ERRO": "Não encontrei esta automação. Ela pode ter sido apagada.",
@@ -4967,6 +4968,8 @@
       "LIGADA_AVISO": "Já está valendo para as próximas conversas.",
       "DESLIGADA_AVISO": "Ela só começa a valer quando você ligar. Dá para desligar quando quiser.",
       "SO_LEITURA": "Você pode ver e testar esta automação. Ligar e mudar fica com quem administra.",
+      "SO_LEITURA_LIGADA": "Esta automação está ligada. Para desligar ou mudar, fale com quem administra a conta.",
+      "SO_LEITURA_DESLIGADA": "Esta automação está desligada. Para ligar ou mudar, fale com quem administra a conta.",
       "INTRO_GUIA": "Me conte o que você quer automatizar, ou comece por um modelo.",
       "INTRO_GUIA_EDITAR": "Esta automação já está montada. Me conte o que você quer mudar nela.",
       "EDITAR": {

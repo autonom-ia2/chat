@@ -48,6 +48,7 @@ const handleButtonClick = () => {
                 ignore: [
                   'dialog.ProseMirror-prompt-backdrop',
                   '[data-guia-na-tela]',
+                  '[data-ligacao-na-frente]',
                 ],
               },
             ]"

@@ -144,6 +144,20 @@ RSpec.describe Carteira::Pdf::OQueMudou do
       expect(apolice.eventos.order(:id).pluck(:tipo)).to eq(%w[pdf_anexado])
     end
 
+    # #4148: a resposta se perdeu no caminho, e a pessoa tocou de novo.
+    it 'a mesma leitura guardada outra vez devolve o seguro como ficou; tirado o PDF, ela já não vale' do
+      item_lido({ 'seguradora' => 'Seguradora Exemplo', 'numero' => 'EX-000111', 'fim_vigencia' => '2027-02-01' })
+      2.times { expect(described_class.new(apolice, user: user).call(leitura.id, %w[termina])).to eq(apolice) }
+
+      expect(apolice.reload.fim_vigencia).to eq(Date.new(2027, 2, 1))
+      expect(apolice.eventos.order(:id).pluck(:tipo)).to eq(%w[chegou_de_novo_pdf pdf_anexado])
+      expect(Carteira::Historia.new(apolice).call.pluck(:valores)).to all(eq({}))
+
+      Carteira::Pdf.new(apolice, user: user).tirar
+      expect { described_class.new(apolice, user: user).call(leitura.id, %w[termina]) }
+        .to raise_error(CustomExceptions::CarteiraRecusa) { |erro| expect(erro.codigo).to eq('leitura_expirou') }
+    end
+
     # #4066: com o agente que conhece o seguro, guardar por aqui vale como conferência.
     describe 'a conferência' do
       let(:do_pdf) do

@@ -818,3 +818,38 @@ describe('autonomiaGuide store — conversa guardada', () => {
     });
   });
 });
+
+// #4085 — desfazer, tocar em "Ver e ligar", ligar e voltar ao Guia: o cartão acompanha.
+describe('autonomiaGuide store — o cartão do Desfazer', () => {
+  const store = useAutonomiaGuideStore();
+
+  afterEach(() => store.reset());
+
+  it('guarda o desfazer e marca a automação que a pessoa ligou depois', () => {
+    store.addAssistantMessage({
+      content: 'Pronto.',
+      execucao: { id: 7, desfazivel: true, passos: [], relatorio: null },
+    });
+    const conflitos = [
+      { motivo: 'ficou_pausada', id: 42 },
+      { motivo: 'ficou_pausada', id: 43 },
+    ];
+
+    store.atualizarExecucao({
+      id: 7,
+      desfazivel: false,
+      passos: [],
+      relatorio: { desfeitas: 1, conflitos },
+    });
+    store.marcarAutomacao(42, true);
+    store.marcarAutomacao(43, true);
+    store.marcarAutomacao(43, false);
+
+    const { execucao } = store.messages[0];
+    expect(execucao.desfazivel).toBe(false);
+    expect(execucao.relatorio.conflitos.map(c => Boolean(c.ligada))).toEqual([
+      true,
+      false,
+    ]);
+  });
+});

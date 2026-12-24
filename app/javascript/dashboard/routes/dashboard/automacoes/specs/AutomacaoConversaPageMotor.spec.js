@@ -2,6 +2,7 @@ import { ref } from 'vue';
 import { mount, flushPromises } from '@vue/test-utils';
 import { useAlert } from 'dashboard/composables';
 import AutomacoesAPI from 'dashboard/api/autonomia/automacoes';
+import { useCanManage } from 'dashboard/composables/useCanManage';
 import AutomacaoConversaPage from '../pages/AutomacaoConversaPage.vue';
 import catalogoReal from '../../../../../../../lib/operator_guide/automacao-passos.json';
 
@@ -173,6 +174,53 @@ describe('AutomacaoConversaPage no motor novo', () => {
     expect(AutomacoesAPI.ligar).toHaveBeenCalledWith(7, 70);
     expect(wrapper.find('[data-ligada]').exists()).toBe(true);
     expect(useAlert).toHaveBeenCalledWith('AUTOMACOES.LISTA.LIGOU');
+  });
+
+  // #4085: quem vem do "Ver e ligar" do Guia não precisa rolar para achar a automação e o botão.
+  it('com ?ligar=1, só a automação, com o Ligar à vista; a conversa abre a pedido', async () => {
+    abrirNoMotor(7);
+    rota.query = { ligar: '1' };
+    const wrapper = montar();
+    await flushPromises();
+    expect(wrapper.find('[data-conversa]').exists()).toBe(false);
+    expect(
+      wrapper.find('[data-ligar]').element.closest('.sticky')
+    ).not.toBeNull();
+    await wrapper.find('[data-mudar-antes]').trigger('click');
+    expect(routerReplace).toHaveBeenCalledWith({
+      name: 'automacoes_guia_editar',
+      params: { accountId: 1, id: '7' },
+      query: {},
+    });
+  });
+
+  it('com ?ligar=1, o "Ligada!" preso no rodapé já avisa: nada aparece por cima dele', async () => {
+    abrirNoMotor(7);
+    rota.query = { ligar: '1' };
+    AutomacoesAPI.ligar.mockResolvedValue({
+      data: { id: 7, ativa: true, versao: { id: 70 } },
+    });
+    const wrapper = montar();
+    await flushPromises();
+    await wrapper.find('[data-ligar]').trigger('click');
+    await flushPromises();
+    expect(document.activeElement).toBe(wrapper.find('[data-ligada]').element);
+    expect(useAlert).not.toHaveBeenCalled();
+  });
+
+  it('quem só pode ver fica sabendo se ela está ligada', async () => {
+    abrirNoMotor(7);
+    const podeMudar = useCanManage();
+    podeMudar.value = false;
+    const lida = async ativa => {
+      AutomacoesAPI.show.mockResolvedValue({ data: automacao({ ativa }) });
+      const wrapper = montar();
+      await flushPromises();
+      return wrapper.find('[data-so-leitura]').text();
+    };
+    expect(await lida(true)).toBe('AUTOMACOES.CONVERSA.SO_LEITURA_LIGADA');
+    expect(await lida(false)).toBe('AUTOMACOES.CONVERSA.SO_LEITURA_DESLIGADA');
+    podeMudar.value = true;
   });
 
   it('outra pessoa salvou no meio: lê de novo e avisa', async () => {
