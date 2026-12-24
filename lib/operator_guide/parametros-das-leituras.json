@@ -2398,6 +2398,10 @@
       "a rota não tem a action no controller"
     ]
   },
+  "primeiros_passos": {
+    "controller": "api/v1/accounts/primeiros_passos#show",
+    "parametros": []
+  },
   "relacionamentos/empresas": {
     "controller": "api/v1/accounts/relacionamentos/empresas#index",
     "parametros": [

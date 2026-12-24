@@ -870,6 +870,16 @@ parcial:
     acoes:
       - POST conversations/:conversation_id/comentario/esconder
   - motivo: >-
+      Primeiros passos: descobre a empresa, monta ou corrige funil, etiquetas e agente num job, fora do caderno. O agente
+      nasce em rascunho e não fala com ninguém; etapa com cliente e etiqueta em uso não saem (#4087).
+    acoes:
+      - POST primeiros_passos
+  - motivo: >-
+      A empresa e a proposta guardadas na conta voltam; a lista de empresas parecidas mora no Redis e não volta. O que já
+      foi montado não muda (#4087).
+    acoes:
+      - DELETE primeiros_passos
+  - motivo: >-
       O rascunho mora no Redis; o texto apagado não volta.
     acoes:
       - DELETE conversations/:conversation_id/draft_messages

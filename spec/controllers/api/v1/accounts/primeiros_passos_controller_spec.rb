@@ -14,12 +14,13 @@ RSpec.describe 'Primeiros passos com o Guia', type: :request do
     allow(Onboarding::Empresa::Descoberta).to receive(:new).and_return(instance_double(Onboarding::Empresa::Descoberta, perform: resultado))
   end
 
+  # O job roda depois da resposta, como na fila: dentro da requisição, o `Current.reset` dele apagaria a conta dela.
   def etapa(nome, **outros)
-    perform_enqueued_jobs(only: Crm::Ai::InteractiveJob) do
-      post base, params: { etapa: nome, **outros }, headers: admin.create_new_auth_token, as: :json
-    end
+    post base, params: { etapa: nome, **outros }, headers: admin.create_new_auth_token, as: :json
     expect(response).to have_http_status(:accepted)
-    get response.parsed_body['poll_url'], headers: admin.create_new_auth_token, as: :json
+    pedido = response.parsed_body
+    Crm::Ai::InteractiveJob.perform_now(pedido['id'])
+    get pedido['poll_url'], headers: admin.create_new_auth_token, as: :json
     expect(response.parsed_body['status']).to eq('done')
     response.parsed_body['result']
   end
