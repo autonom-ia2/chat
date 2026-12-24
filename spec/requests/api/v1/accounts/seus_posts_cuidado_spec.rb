@@ -831,7 +831,7 @@ RSpec.describe 'Seus posts: IA cuida dos comentários do post', type: :request d
           pedir(:delete)
           tentar
           expect(care).to have_attributes(sells_text: 'Curso por R$ 97', selling_since: nil)
-          expect(pedido_na_tela).to be_nil
+          expect(pedido_na_tela).to eq('status' => 'later', 'sells_text' => 'Curso por R$ 80')
 
           mais_tarde('Curso por R$ 80')
           pedir(:put, **da_venda, sells_text: 'Curso por R$ 60')
@@ -862,18 +862,20 @@ RSpec.describe 'Seus posts: IA cuida dos comentários do post', type: :request d
         expect(venda::ComecarJob).not_to have_been_enqueued
 
         allow(SeusPosts::Leitura).to receive(:new).and_call_original
-        expect(faixa).to eq([{ 'kind' => 'post', 'target_id' => post_id, 'perfil' => perfil, 'error' => 'try_again' }])
+        expect(faixa).to eq([{ 'kind' => 'post', 'target_id' => post_id, 'perfil' => perfil, 'error' => 'try_again',
+                               'sells_text' => 'Curso por R$ 97' }])
         expect(pedido_na_tela).to eq('status' => 'failed', 'error' => 'try_again', 'sells_text' => 'Curso por R$ 97')
       end
 
-      it 'desistir num post que ainda não tem cuidado também para a tentativa', :aggregate_failures do
+      it 'desistir num post que ainda não tem cuidado para a tentativa, e o que ela escreveu fica guardado', :aggregate_failures do
         pedir(:put, **depois)
         pedir(:delete)
         expect(response).to have_http_status(:ok)
         tentar
 
         expect(Crm::MetaAdsCommentCare.count).to eq(0)
-        expect(pedido_na_tela).to be_nil
+        expect(pedido_na_tela).to eq('status' => 'later', 'sells_text' => 'Curso por R$ 97')
+        expect(faixa).to eq([])
       end
 
       it 'quem só vê o post não lê o pedido' do

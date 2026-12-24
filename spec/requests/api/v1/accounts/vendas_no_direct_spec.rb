@@ -70,14 +70,15 @@ RSpec.describe 'Vendas no Direct', type: :request do
     do_post = { 'kind' => 'post', 'perfil' => "instagram-#{inbox.channel_id}", 'post_id' => '99' }
     [[do_post, inbox.id], [{ 'kind' => 'ad', 'ad_id' => '6100' }, nil]].each do |alvo, inbox_id|
       pedido = Crm::MetaAds::ComentariosIa::Venda::Pedido.new(account, alvo)
-      pedido.nao_deu!(pedido.abrir!(texto: 'Curso', inbox_id: inbox_id), 'outside_bot')
+      pedido.nao_deu!(pedido.abrir!(texto: "Curso #{'x' * 100}", inbox_id: inbox_id), 'outside_bot')
     end
     create(:inbox_member, inbox: inbox, user: membro)
 
     pedir(:get)
     expect(response.parsed_body['not_started']).to contain_exactly(
-      { 'kind' => 'post', 'target_id' => '99', 'perfil' => do_post['perfil'], 'error' => 'outside_bot' },
-      { 'kind' => 'ad', 'target_id' => '6100', 'perfil' => nil, 'error' => 'outside_bot' }
+      { 'kind' => 'post', 'target_id' => '99', 'perfil' => do_post['perfil'], 'error' => 'outside_bot',
+        'sells_text' => "Curso #{'x' * 71}..." },
+      { 'kind' => 'ad', 'target_id' => '6100', 'perfil' => nil, 'error' => 'outside_bot', 'sells_text' => nil }
     )
     pedir(:get, quem: membro)
     expect(response.parsed_body['not_started']).to eq([])
@@ -86,6 +87,12 @@ RSpec.describe 'Vendas no Direct', type: :request do
     AccountUser.find_by(account: account, user: membro).update!(custom_role: cuida)
     pedir(:get, quem: membro)
     expect(response.parsed_body['not_started'].pluck('kind')).to eq(['post'])
+
+    # Gerenciar as caixas não abre a tela do post de uma caixa que ela não vê.
+    InboxMember.find_by(inbox: inbox, user: membro).destroy!
+    cuida.update!(permissions: %w[posts_manage inbox_manage])
+    pedir(:get, quem: membro)
+    expect(response.parsed_body['not_started']).to eq([])
   end
 
   it 'com a chave desligada, nada disso existe', :aggregate_failures do

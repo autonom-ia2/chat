@@ -28,7 +28,14 @@ class Autonomia::Agents::AvisosDaEquipe
   NOS_ANUNCIOS = 'Se responde ao resumo ou ao alerta dos anúncios, diga em poucas palavras que por aqui não dá para ver nem mexer nos ' \
                  'anúncios.'.freeze
   O_LINK = "Diga em `#{CAMPO}` de qual aviso ela fala: o sistema põe o link dele no fim da sua resposta. Conte com ele ali, e não escreva " \
-           'endereço nem diga que não tem.'.freeze
+           'endereço nem diga que não tem. Se disser o que fazer nele, siga `o_link_abre`: é o que ele abre.'.freeze
+  # O que a pessoa acha quando toca no link de cada aviso (Aviso#link). Da conversa apagada, o painel.
+  ABRE_A_CONVERSA = 'a conversa de quem escreveu, para responder ali'.freeze
+  ABRE = {
+    'direct_stopped' => 'a tela de escolher quem responde o Direct, e não uma conversa',
+    'summary' => 'os números dos anúncios', 'alert' => 'os números dos anúncios'
+  }.freeze
+  ABRE_O_PAINEL = 'o painel'.freeze
   FORA_DA_LISTA = "Se ela fala de um aviso que não está na lista, use `#{NENHUM}` e diga que o link está na mensagem daquele aviso.".freeze
   COMO_CLIENTE = "Se ela escreve como cliente, para testar o atendimento, use `#{NENHUM}` e atenda como a qualquer cliente, sem falar " \
                  'disto.'.freeze
@@ -43,7 +50,7 @@ class Autonomia::Agents::AvisosDaEquipe
 
   # No idioma da conta: o agente responde numa tarefa em segundo plano, que não tem idioma.
   def regra
-    lista = no_idioma { @avisos.map { |id, aviso| { id: id, aviso: aviso.frase, quando: aviso.quando }.compact } }
+    lista = no_idioma { @avisos.map { |id, aviso| { id: id, aviso: aviso.frase, quando: aviso.quando, o_link_abre: o_que_abre(aviso) }.compact } }
     [DA_EQUIPE, (ALGUEM_ESPERA if (@casos - DOS_ANUNCIOS).any?), (NOS_ANUNCIOS if @casos.intersect?(DOS_ANUNCIOS)),
      O_LINK, FORA_DA_LISTA, COMO_CLIENTE, SEM_CARD, JSON.generate(lista)].compact.join(' ')
   end
@@ -82,6 +89,10 @@ class Autonomia::Agents::AvisosDaEquipe
   end
 
   private
+
+  def o_que_abre(aviso)
+    aviso.frase ? ABRE.fetch(aviso.caso, ABRE_A_CONVERSA) : ABRE_O_PAINEL
+  end
 
   def painel = Crm::AvisoNoWhatsapp::Aviso.painel(@account)
 

@@ -5,7 +5,8 @@
 #        que responderia o Direct: mudou no meio, 422 `attendant_changed`, e nada é feito. Com `status: 'on'`, o mesmo pedido também
 #        liga o cuidado, com os campos do PUT …/cuidado: tudo ou nada.
 #        Com `later: true`, quando o pedido normal falhou por aqui: 202 { trying: true }, e o servidor tenta sozinho (Venda::ComecarJob), sem
-#        ler a Meta agora. Como está fica em `sale.request` (Venda::Pedido), até começar, ela tocar de novo ou parar.
+#        ler a Meta agora. Como está fica em `sale.request` (Venda::Pedido), até começar ou ela tocar de novo. Parou no meio, fica só o
+#        texto, com `later`.
 # POST   …/cuidado/venda/exemplo  sells_text → 202 com poll_url (Venda::ExemploNaFila): "A conversa fica assim", escrita pela IA.
 # DELETE …/cuidado/venda  → o Painel. Para de vender; o texto fica guardado e a atendente continua no Direct. Vale também para o post
 #        apagado ou antigo e para o anúncio que a Meta não mostra mais: o cuidado é achado aqui, sem depender dela.
@@ -51,9 +52,9 @@ module VendeNaConversa
 
   def pedido_na_fila = VENDA::Pedido.new(Current.account, alvo)
 
-  # Ela tocou de novo ou parou: o que o servidor tentava não vale mais, dê certo este ou não.
+  # Ela tocou de novo ou parou: o que o servidor tentava não vale mais, dê certo este ou não. Parou: o que ela escreveu fica guardado.
   def esquecer_o_pedido
-    @havia_pedido = pedido_na_fila.encerrar!
+    @havia_pedido = parando_de_vender? ? pedido_na_fila.deixar_para_depois! : pedido_na_fila.encerrar!
   end
 
   # O pedido também começa a responder os comentários.
@@ -82,7 +83,7 @@ module VendeNaConversa
     sale ? payload.merge(sale: sale.merge(request: (o_pedido if pode_mudar))) : payload
   end
 
-  # { status: 'trying' | 'failed', error:, sells_text: }, só para quem pode mudar.
+  # { status: 'trying' | 'failed' | 'later', error:, sells_text: }, só para quem pode mudar.
   def o_pedido
     pedido_na_fila.atual&.slice('status', 'error', 'sells_text')
   end
