@@ -6,7 +6,6 @@ class Autonomia::Guide::RenovacaoGanha < Autonomia::Guide::RegraDoPedido
   REGRAS = { ACAO => :ganha_e_nao_volta? }.freeze
   # Com uma destas datas, a renovação do seguro já terminou ou saiu do quadro.
   SEM_CARD_A_FECHAR = %i[cancelado_em nao_renovou_em renovado_em renovacao_card_removido_em].freeze
-  ANUNCIOS = { 'meta' => 'meta_sync', 'google' => 'google_sync' }.freeze
 
   # A frase do cartão, ou nil. `quem` é quem vai confirmar, como as policies recebem.
   def self.aviso(account, acao, dados, quem)
@@ -43,7 +42,18 @@ class Autonomia::Guide::RenovacaoGanha < Autonomia::Guide::RegraDoPedido
     aberto if aberto&.open? && aberto.pipeline.counts_as_sale?
   end
 
-  def informada_a = ANUNCIOS.select { |_nome, chave| card.pipeline.informa_conversao?(chave, 'won') }.keys
+  # O funil informa a venda, e a conversa do card traz o clique do anúncio: sem ele, o envio é descartado (os jobs
+  # `Crm::MetaCapi::DispatchJob` e `Crm::GoogleOffline::RecordJob`), e o cartão diria o que não acontece.
+  def informada_a
+    @informada_a ||= [('meta' if informa?('meta_sync') && clique_da_meta?),
+                      ('google' if informa?('google_sync') && ::Crm::GoogleOffline::GclidResolver.resolve(card))].compact
+  end
+
+  def informa?(onde) = card.pipeline.informa_conversao?(onde, 'won')
+
+  def clique_da_meta?
+    ::Crm::MetaCapi::CtwaClidResolver.resolve(card).present? || ::Crm::MetaCapi::WebsiteSignalResolver.resolve(card).present?
+  end
 
   # Como `Fidelidade::DarPelaCompra`: o card sem valor, ou de outra moeda, não dá nada.
   def da_carimbo?

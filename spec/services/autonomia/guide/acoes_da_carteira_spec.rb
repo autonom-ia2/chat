@@ -36,6 +36,14 @@ RSpec.describe Autonomia::Guide::Acoes do
 
   def desfazer!(execucao) = Autonomia::Guide::Desfazer.new(execucao: execucao.reload, user: admin).perform
 
+  # A conversa do card veio de um anúncio: sem o clique, os jobs descartam o envio.
+  def veio_de_um_anuncio
+    conversa = create_crm_conversation(account: conta, inbox: create_crm_inbox(account: conta), contact: marina)
+    clique = { 'ctwa_clid' => 'clique-meta', 'gclid' => 'clique-google', 'touched_at' => 1.day.ago.iso8601 }
+    conversa.update!(additional_attributes: { 'campaign_touches' => [clique] })
+    card.update!(primary_conversation: conversa)
+  end
+
   def informar(onde, **mudou)
     config = { 'enabled' => true, 'events' => { 'won' => true, 'lost' => true } }.merge(mudou.stringify_keys)
     funil = card.pipeline
@@ -80,7 +88,16 @@ RSpec.describe Autonomia::Guide::Acoes do
       expect(Carteira::Apolice.where(account_id: conta.id).ids).to eq([seguro.id])
     end
 
+    it 'sem clique de anúncio na conversa do card, nada é informado e segue na hora', :aggregate_failures do
+      informar('meta_sync')
+      informar('google_sync')
+
+      expect(pede_toque?).to be(false)
+      expect(aviso).to be_nil
+    end
+
     it 'pede o toque quando a venda é informada à Meta, e o cartão diz de quem é a renovação', :aggregate_failures do
+      veio_de_um_anuncio
       informar('meta_sync')
 
       expect(pede_toque?).to be(true)
@@ -91,6 +108,7 @@ RSpec.describe Autonomia::Guide::Acoes do
     end
 
     it 'fala como a conta fala: a corretora lê "fechada"' do
+      veio_de_um_anuncio
       informar('meta_sync')
 
       with_modified_env(AUTONOMIA_PACOTES_ENABLED: 'true') do
@@ -99,6 +117,7 @@ RSpec.describe Autonomia::Guide::Acoes do
     end
 
     it 'pede o toque quando a venda é informada ao Google, e diz os dois quando são os dois', :aggregate_failures do
+      veio_de_um_anuncio
       informar('google_sync')
 
       expect(pede_toque?).to be(true)
@@ -108,6 +127,7 @@ RSpec.describe Autonomia::Guide::Acoes do
     end
 
     it 'o envio desligado, ou que não informa a venda, não pede toque', :aggregate_failures do
+      veio_de_um_anuncio
       informar('meta_sync', enabled: false)
       informar('google_sync', events: { 'won' => false, 'lost' => true })
 
@@ -136,6 +156,7 @@ RSpec.describe Autonomia::Guide::Acoes do
     end
 
     it 'seguro anterior de outra conta não conta, nem mostra de quem é', :aggregate_failures do
+      veio_de_um_anuncio
       informar('meta_sync')
       outra = conta_com_carteira
       quem = create(:user, account: outra, role: :administrator)
@@ -147,6 +168,7 @@ RSpec.describe Autonomia::Guide::Acoes do
     end
 
     it 'seguro que já renovou, ou renovação já fechada, segue na hora', :aggregate_failures do
+      veio_de_um_anuncio
       informar('meta_sync')
       Carteira::Renovacao::Fechar.new(seguro, user: admin).renovou
 
