@@ -108,24 +108,36 @@ RSpec.describe Autonomia::Agents::Voz::SeguroNaLigacao, :aggregate_failures do
       allow(Carteira::Coberturas).to receive(:liberada?).and_return(true)
     end
 
-    it 'fica pronta enquanto ele espera: a resposta sai na ligação, e nada vai por escrito depois' do
+    it 'fica pronta enquanto ele espera: a resposta sai na ligação, e a volta fica agendada para quem desligar antes de ouvir' do
       allow(described_class).to receive(:sleep) do
         apolice.reload.update!(coberturas: { 'linhas' => [{ 'nome' => 'Vidros', 'contratada' => true }] })
       end
 
       resposta = nil
-      expect { resposta = consultar(cobertura: true) }.not_to have_enqueued_job(volta)
+      expect { resposta = consultar(cobertura: true) }.to have_enqueued_job(volta).once
       expect(resposta['situacao']).to eq('seguros')
       expect(resposta['seguros'].sole['coberturas']).to eq(['Vidros'])
       evento = Autonomia::Agents::Tools::EventoDaCobertura.do_pedido(apolice.reload)
+      expect(evento.falas_na_ligacao(conversa)).to be_empty
+
+      antes = { 'lado' => 'agente', 'texto' => 'Um momento.', 'comecou' => 1.minute.ago.to_f }
+      espera = { 'lado' => 'agente', 'texto' => 'Ainda vendo.', 'comecou' => 1.minute.from_now.to_f, 'espera' => true }
+      fala = { 'lado' => 'agente', 'texto' => 'Tchau!', 'comecou' => 2.minutes.from_now.to_f, 'cortada' => true }
+      call.merge_meta!(Waha::Ligacoes::Ia::Ligacao::FALAS => [antes, espera, fala])
+      expect(evento.falas_na_ligacao(conversa)).to eq([{ 'lado' => 'agente', 'texto' => 'Tchau!', 'cortada' => true }])
       expect(evento.motivo_para_calar(conversa)).to be_nil
 
-      fala = { 'lado' => 'agente', 'texto' => 'Cobre, sim.', 'comecou' => 1.minute.from_now.to_f }
-      { { 'espera' => true } => nil, { 'cortada' => true } => nil, {} => 'ja_respondida' }.each do |marca, motivo|
-        call.merge_meta!(Waha::Ligacoes::Ia::Ligacao::FALAS => [fala.merge(marca)])
-        expect(evento.motivo_para_calar(conversa)).to eq(motivo)
-      end
-      expect(call.reload.meta).not_to have_key(described_class::A_CAMINHO)
+      evento.ouvida!(conversa)
+      expect(evento.motivo_para_calar(conversa)).to eq('ja_respondida')
+    end
+
+    it 'a segunda consulta na mesma ligação não apaga a resposta que veio depois da primeira' do
+      evento = Autonomia::Agents::Tools::EventoDaCobertura.do_pedido(apolice)
+      evento.entregue!(conversa, "voz:#{call.id}:100.0")
+      call.merge_meta!(Waha::Ligacoes::Ia::Ligacao::FALAS => [{ 'lado' => 'agente', 'texto' => 'Cobre, sim.', 'comecou' => 110.0 }])
+      evento.entregue!(conversa, "voz:#{call.id}:200.0")
+
+      expect(evento.falas_na_ligacao(conversa).pluck('texto')).to eq(['Cobre, sim.'])
     end
 
     it 'não fica pronta a tempo: a resposta vai por escrito depois, e o resumo sabe que ela já vai' do

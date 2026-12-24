@@ -1,8 +1,23 @@
 # O TURNO DO AGENTE QUANDO A APÓLICE ACABA DE SER LIDA (#4066). É o turno de evento (`ResponderAoEvento`: a nota do sistema no lugar
 # da pergunta, uma mensagem só, o silêncio como falha), com o evento da cobertura, que não tem execução. Quem decide a nova
-# tentativa e a equipe é o `CoberturaLidaJob`.
+# tentativa e a equipe é o `CoberturaLidaJob`. Quando a agente já tinha a resposta numa ligação (#4147), o turno lê o que ela falou
+# depois, e o sinal de silêncio quer dizer que a pessoa já ouviu.
 class Autonomia::Agents::Operate::ResponderAoEventoDaCobertura < Autonomia::Agents::Operate::ResponderAoEvento
+  def perform
+    resultado = super
+    return resultado unless resultado.error == 'sinal' && falas.any?
+
+    @evento.ouvida!(@conversation)
+    Result.new(status: :replied)
+  end
+
   private
+
+  def query = @evento.nota_do_sistema(falas)
+
+  def falas
+    @falas ||= @evento.lida ? @evento.falas_na_ligacao(@conversation) : []
+  end
 
   # A pergunta veio antes da pausa ou do bloqueio: a resposta dela ainda sai.
   def iniciado_em = @evento.pedida_em

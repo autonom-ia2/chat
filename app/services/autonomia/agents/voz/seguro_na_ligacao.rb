@@ -56,11 +56,13 @@ module Autonomia::Agents::Voz::SeguroNaLigacao
   end
 
   # A consulta do bloco, e o que ela devolve. Na ligação, com a apólice ainda sendo lida, ele espera um pouco na linha e ela é refeita.
-  def consultar(delivery)
+  # A `volta` fica agendada do mesmo jeito: quem desliga antes de ouvir recebe a resposta por escrito, e para quem ouviu ela cala.
+  def consultar(delivery, volta:)
     seguros = yield
     dados = seguros.call
     return [seguros, dados] unless delivery.na_ligacao? && seguros.lendo && leu?(seguros.lendo)
 
+    volta.call(seguros.lendo)
     seguros = yield
     [seguros, seguros.call]
   end
