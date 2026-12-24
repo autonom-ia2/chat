@@ -108,6 +108,12 @@ describe('AprovacoesPage', () => {
     await flushPromises();
     expect(tela.findAll('[data-pedido-real]')).toHaveLength(2);
     expect(tela.find('textarea').element.value).toBe('Fora da tabela');
+
+    AprovacoesAPI.get.mockRejectedValue(new Error('fora do ar'));
+    relerNasTelas(['autonomia/aprovacoes']);
+    await flushPromises();
+    expect(tela.find('[data-erro]').exists()).toBe(false);
+    expect(tela.find('textarea').element.value).toBe('Fora da tabela');
   });
 
   it('aprovar manda a resposta e mostra o resultado', async () => {
