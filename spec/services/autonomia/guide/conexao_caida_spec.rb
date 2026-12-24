@@ -96,6 +96,15 @@ RSpec.describe Autonomia::Guide::ConexaoCaida do
     expect(Notification.where(notification_type: :guide_alert).pluck(:user_id)).to contain_exactly(admin.id, outro.id)
   end
 
+  it 'o pulso que roda na hora da queda já acha o instante dela, e não repete o aviso', :aggregate_failures do
+    vigia!
+    allow(Autonomia::Guide::Pulso).to receive(:agora) { |account| Autonomia::Guide::Pulso.new(account).perform }
+
+    canal.prompt_reauthorization!
+
+    expect(avisos.pluck(:chave)).to eq(["canal_caiu:#{admin.id}:#{canal.inbox.id}:#{canal.desconectado_desde}"])
+  end
+
   it 'a marca só perde o prazo depois da entrega: o processo que cai no meio não cala a queda', :aggregate_failures do
     vigia!
     prazo = nil

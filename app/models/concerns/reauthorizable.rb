@@ -46,6 +46,7 @@ module Reauthorizable
   # could used to manually prompt reauthorization if auth scope changes
   def prompt_reauthorization!
     state_changed = !reauthorization_required?
+    caiu_em = anotar_a_queda if state_changed
 
     ::Redis::Alfred.set(reauthorization_required_key, true)
 
@@ -55,7 +56,7 @@ module Reauthorizable
     dispatch_inbox_reauthorization_event(true) if state_changed
     # #935 — o Guia mede já, em vez de esperar o próximo pulso (só antecipa).
     ::Autonomia::Guide::Pulso.agora(try(:account)) if state_changed
-    avisar_canal_desconectado if state_changed
+    avisar_canal_desconectado(caiu_em) if caiu_em
   end
 
   def process_integration_hook_reauthorization_emails
@@ -66,14 +67,17 @@ module Reauthorizable
     end
   end
 
-  # #4130 — uma vez por queda: o aviso do Guia com o nome da caixa e, para quem não o recebeu, o e-mail antigo.
-  def avisar_canal_desconectado
-    email = CHANNEL_DISCONNECT_EMAILS[self.class.name]
-    return if email.nil?
+  # #4130 — gravado antes da marca: o pulso do Guia que acha a caixa caída já acha o instante. nil no que não é canal.
+  def anotar_a_queda
+    return unless CHANNEL_DISCONNECT_EMAILS.key?(self.class.name)
 
-    caiu_em = Time.current.to_i
-    ::Redis::Alfred.set(disconnected_at_key, caiu_em)
-    Inboxes::EmailDaQuedaJob.set(wait: Inboxes::EmailDaQuedaJob::ESPERA).perform_later(self, email, caiu_em)
+    Time.current.to_i.tap { |caiu_em| ::Redis::Alfred.set(disconnected_at_key, caiu_em) }
+  end
+
+  # #4130 — uma vez por queda: o aviso do Guia com o nome da caixa e, para quem não o recebeu, o e-mail antigo.
+  def avisar_canal_desconectado(caiu_em)
+    Inboxes::EmailDaQuedaJob.set(wait: Inboxes::EmailDaQuedaJob::ESPERA)
+                            .perform_later(self, CHANNEL_DISCONNECT_EMAILS[self.class.name], caiu_em)
     ::Autonomia::Guide::ConexaoCaida.avisar!(self)
   end
 
