@@ -36,7 +36,8 @@ RSpec.describe Carteira::NumeroDaConversa, :aggregate_failures do
     before { apolice.update!(contact: contato) }
 
     it 'tem a resposta sem dizer nada, com ou sem o nono dígito' do
-      ['5511900000031@c.us', '551100000031@c.us'].each do |endereco|
+      contato.update!(phone_number: '+5511987654321')
+      ['5511987654321@c.us', '551187654321@c.us'].each do |endereco|
         endereco!(chat_id: endereco)
         expect(consulta.no_turno?(conversa.reload)).to be(true)
         expect(consultar['seguros'].pluck('numero_da_apolice')).to eq(['EX-000111'])
