@@ -9,7 +9,7 @@
 #   o do PDF (decisão D3: aí ele recebe o valor e continua protegido).
 # - Seguradora ou número diferentes aparecem como mudança comum, e a resposta leva `outraApolice: true`: o PDF pode ser
 #   de outra apólice, e então NADA vem escolhido (decisão D2). A tela avisa antes.
-# - #4066: na conta com o agente que conhece o seguro, só a seguradora conta para isso. O PDF que não é deste seguro nem chega
+# - #4066: na conta que confere o PDF (Carteira::Coberturas.confere?), só a seguradora conta para isso. O PDF que não é deste seguro nem chega
 #   aqui (Carteira::Pdf::Andamento): o número diferente é do cadastro, e vem escolhido como os outros campos.
 # `usar` diz o que vem escolhido. Os valores saem como a tela lê: a data em AAAA-MM-DD e o valor em reais.
 class Carteira::Pdf::OQueMudou
@@ -62,7 +62,7 @@ class Carteira::Pdf::OQueMudou
   end
 
   def identidade
-    Carteira::Coberturas.liberada?(@apolice.account) ? DA_IDENTIDADE.slice('seguradora') : DA_IDENTIDADE
+    Carteira::Coberturas.confere?(@apolice.account) ? DA_IDENTIDADE.slice('seguradora') : DA_IDENTIDADE
   end
 
   def guardado(campo)

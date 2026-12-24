@@ -73,7 +73,7 @@ RSpec.describe 'Carteira de seguros: leitura de PDF', type: :request do
 
     # #4066: a tela pula a comparação e guarda só o PDF; o aviso já volta no seguro.
     it 'diz quando o PDF fica para conferir, e guardar só ele traz o aviso' do
-      allow(Carteira::Coberturas).to receive(:liberada?).and_return(true)
+      allow(Carteira::Coberturas).to receive_messages(liberada?: true, confere?: true)
       leitura_id = ler_e_responder('numero' => 'EX-000222', 'inicio_vigencia' => '2027-01-01', 'fim_vigencia' => '2028-01-01')
 
       get "#{base}/seguros/#{seguro.id}/pdf/leitura/#{leitura_id}", headers: admin.create_new_auth_token

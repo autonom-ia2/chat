@@ -30,6 +30,8 @@ import ProntoDaTwilio from './ProntoDaTwilio.vue';
 import ProntoDoEmail from './email/ProntoDoEmail.vue';
 import ProntoDoSite from './site/ProntoDoSite.vue';
 import ProntoDaMeta from './meta/ProntoDaMeta.vue';
+import { useVoltaAoAgente } from 'dashboard/routes/dashboard/autonomia/agentes/composables/useVoltaAoAgente';
+import { FALTA } from 'dashboard/routes/dashboard/autonomia/agentes/utils/seguroDoCliente';
 import { INBOX_TYPES } from 'dashboard/helper/inbox';
 import { ROTAS, rotaDoPasso } from './jornada';
 import { canalDaMeta } from './meta/metaDaJornada';
@@ -184,6 +186,11 @@ const verConversas = computed(() => ({
   name: 'inbox_dashboard',
   params: { accountId: accountId.value, inbox_id: inboxId.value },
 }));
+// #4066: a pessoa veio do agente para conectar o WhatsApp oficial; o botão principal leva de volta a ele.
+const voltaAoAgente = useVoltaAoAgente(FALTA.CONECTAR);
+const volta = computed(() =>
+  oficial.value && !semEquipe.value ? voltaAoAgente : null
+);
 const configuracoes = aba => ({
   name: 'settings_inbox_show',
   params: {
@@ -682,14 +689,21 @@ const pendentes = computed(() => [
             :rotulo="tk('SEM_EQUIPE.ESCOLHER')"
           />
           <BotaoDaJornada
+            v-if="volta"
+            data-voltar-ao-agente
+            seta
+            :para="volta.rota"
+            :rotulo="volta.rotulo"
+          />
+          <BotaoDaJornada
             data-ver-conversas
-            :secundario="semEquipe"
-            :seta="!semEquipe"
+            :secundario="semEquipe || Boolean(volta)"
+            :seta="!semEquipe && !volta"
             :para="verConversas"
             :rotulo="tk('VER_CONVERSAS')"
           />
           <BotaoDaJornada
-            v-if="!semEquipe"
+            v-if="!semEquipe && !volta"
             data-outro-canal
             secundario
             icone="i-lucide-plus"

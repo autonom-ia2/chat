@@ -1,4 +1,4 @@
-# Lê as coberturas antes de o cliente perguntar (#4030; config/schedule.yml): na conta com o agente que conhece o seguro,
+# Lê as coberturas antes de o cliente perguntar (#4030; config/schedule.yml): na conta com um agente que responde sobre o seguro,
 # põe na fila o PDF que ainda não foi lido. Só o seguro que o agente pode mostrar: com dono, sem cancelamento e que ainda
 # não terminou. Uma leitura por PDF (Carteira::Coberturas.pedir).
 class Carteira::CoberturasPendentesJob < ApplicationJob

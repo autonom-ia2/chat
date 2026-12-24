@@ -1,7 +1,10 @@
 <script setup>
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { useRouter } from 'vue-router';
 import Button from 'dashboard/components-next/button/Button.vue';
+import { useVoltaAoAgente } from 'dashboard/routes/dashboard/autonomia/agentes/composables/useVoltaAoAgente';
+import { FALTA } from 'dashboard/routes/dashboard/autonomia/agentes/utils/seguroDoCliente';
 import {
   BOTAO_DISCRETO_DO_HEROI,
   BOTAO_PRINCIPAL_DO_HEROI,
@@ -22,6 +25,7 @@ import HeroiEscuro from '../../../comum/HeroiEscuro.vue';
 //   "Ver os seguros" continua.
 // O porquê vem do andamento (`naoEntraramPorque`, do que o gravador contou),
 // sempre em frase de leigo, nunca o código.
+// #4066 — quem veio de um agente para trazer os seguros volta a ele pelo botão principal.
 const props = defineProps({
   // { seguros, pessoas, naoEntraram, naoEntraramPorque: { semDocumento,
   //   dadosErrados, outros } }
@@ -94,6 +98,9 @@ const soConferir = computed(
     porque.value.every(item => item.motivo === 'conferir')
 );
 const buscarDeNovo = computed(() => nenhum.value && !soConferir.value);
+const router = useRouter();
+const voltaAoAgente = useVoltaAoAgente(FALTA.SEGUROS);
+const volta = computed(() => (nenhum.value ? null : voltaAoAgente));
 
 const frase = computed(() => {
   if (nenhum.value) return t('RELACIONAMENTOS_CARTEIRA.AGGER.PRONTO.NENHUM');
@@ -148,6 +155,14 @@ const linhaDosQueNaoEntraram = computed(() =>
       </template>
       <template #acao>
         <Button
+          v-if="volta"
+          size="lg"
+          data-voltar-ao-agente
+          :class="BOTAO_PRINCIPAL_DO_HEROI"
+          :label="volta.rotulo"
+          @click="router.push(volta.rota)"
+        />
+        <Button
           v-if="buscarDeNovo"
           size="lg"
           data-carteira="buscar-de-novo-no-pronto"
@@ -160,11 +175,12 @@ const linhaDosQueNaoEntraram = computed(() =>
           v-else
           size="lg"
           data-carteira="ver-os-seguros"
-          :class="BOTAO_PRINCIPAL_DO_HEROI"
+          :class="volta ? BOTAO_DISCRETO_DO_HEROI : BOTAO_PRINCIPAL_DO_HEROI"
           :label="t('RELACIONAMENTOS_CARTEIRA.TRAZER.PRONTO.VER')"
           @click="$emit('ver')"
         />
         <Button
+          v-if="!volta"
           size="lg"
           data-carteira="voltar-ao-inicio"
           :class="BOTAO_DISCRETO_DO_HEROI"
