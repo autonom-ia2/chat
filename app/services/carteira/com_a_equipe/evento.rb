@@ -8,6 +8,9 @@ class Carteira::ComAEquipe::Evento
   RESPONDER = 'O que faltava para você ver o seguro dele foi resolvido. Consulte os seguros do cliente de novo e responda agora, numa ' \
               'mensagem curta, a pergunta que ficou aberta, sem cumprimentar de novo, sem pedir CPF nem outro dado e sem falar de sistema.'.freeze
   DA_COBERTURA = 'Ele perguntou de cobertura: consulte com `cobertura` true.'.freeze
+  # O turno do cliente que teve a resposta em mãos, enquanto a volta não sai.
+  ENTREGUE = 'carteira:com_a_equipe:entregue:%<marca>s'.freeze
+  FALA_DO_TURNO = Autonomia::Agents::Tools::EventoDaCobertura::FALA_DO_TURNO
 
   def initialize(registro)
     @registro = registro
@@ -25,14 +28,14 @@ class Carteira::ComAEquipe::Evento
   # -> o rótulo do motivo, ou nil quando a volta ainda é devida.
   def motivo_para_calar(conversa)
     return 'resolvida' if conversa.resolved?
-    return 'ja_publicado' if publicado?(conversa) || respondeu_ao_cliente?(conversa)
+    return 'ja_publicado' if publicado?(conversa) || respondida?(conversa)
 
     'pessoa_respondeu' if Carteira::ComAEquipe.pessoa_respondeu?(conversa, @registro)
   end
 
-  # O cliente escreveu de novo, e o agente respondeu no turno dele (Carteira::ComAEquipe::Motivo).
-  def respondeu_ao_cliente?(conversa)
-    Carteira::ComAEquipe.ultimo(conversa)&.metadata.to_h['passo'] == Carteira::ComAEquipe::PASSOU
+  # `turno` (`Delivery#turno`), de uma mensagem nova do cliente, consultou o que faltava. Só vale como resposta se ESSE turno falou.
+  def entregue!(conversa, turno)
+    Redis::Alfred.set(chave_da_entrega, turno, ex: 1.day.to_i) unless respondida?(conversa)
   end
 
   # O `LIKE` é a peneira; quem decide é o atributo.
@@ -45,4 +48,17 @@ class Carteira::ComAEquipe::Evento
   def nota_do_sistema
     [AVISO, RESPONDER, (DA_COBERTURA if @registro.metadata['cobertura'])].compact.join("\n")
   end
+
+  private
+
+  def respondida?(conversa)
+    tipo, id = Redis::Alfred.get(chave_da_entrega).to_s.split(':', 2)
+    chave = FALA_DO_TURNO[tipo]
+    return false if chave.nil?
+
+    conversa.messages.outgoing.where(sender_type: 'AgentBot', private: false, created_at: pedida_em..)
+            .any? { |fala| fala.content_attributes.to_h[chave].to_s == id && !fala.failed? }
+  end
+
+  def chave_da_entrega = format(ENTREGUE, marca: marca)
 end

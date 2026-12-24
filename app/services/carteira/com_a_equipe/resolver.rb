@@ -60,7 +60,7 @@ class Carteira::ComAEquipe::Resolver
   def escolher(ref, texto)
     cliente = EQUIPE::Clientes.new(@conversa).achar(ref) || recusar('cliente_sumiu')
     EQUIPE::Documento.lembrar_o_da_equipe(origem, cliente.ref, digitado(cliente, texto)) if cliente.documento.nil?
-    andar(EQUIPE::PRONTO, cliente: cliente.ref)
+    andar(EQUIPE::PRONTO, cliente: cliente.ref, visto: cliente.apolices.first&.id)
   end
 
   # O CPF da pessoa ou o CNPJ da empresa. Na ficha com seguros de mais de um dono, é o de um deles.

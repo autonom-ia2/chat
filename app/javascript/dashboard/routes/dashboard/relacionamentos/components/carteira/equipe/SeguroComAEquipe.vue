@@ -104,7 +104,9 @@ const abrirGuardar = async () => {
   guardando.value = true;
   pdfs.value = [];
   if (etapa.value !== 'falta') await buscarPdfs();
-  guardar.value?.abrir();
+  // A pergunta pode ter acabado enquanto a lista vinha.
+  if (etapa.value) guardar.value?.abrir();
+  else guardando.value = false;
 };
 watch(etapa, nova => {
   if (guardando.value && !nova) guardar.value?.fechar();
@@ -175,6 +177,7 @@ const doAparelho = useAnexarPdf(fonte);
 const abrirPdf = async () => {
   evento.value = dados.value.evento;
   await buscarPdfs();
+  if (!etapa.value) return;
   if (!pdfs.value.length) {
     await abrirAnexar();
     return;

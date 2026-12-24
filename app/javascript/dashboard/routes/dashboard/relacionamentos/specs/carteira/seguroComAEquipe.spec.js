@@ -457,6 +457,24 @@ describe('o PDF do seguro que já está na carteira', () => {
     expect(janela().exists()).toBe(false);
   });
 
+  it('a pergunta que acabou enquanto os PDFs vinham não abre janela nenhuma', async () => {
+    let chegaram;
+    SeguroComAEquipeAPI.arquivos.mockReturnValue(
+      new Promise(resolver => {
+        chegaram = resolver;
+      })
+    );
+    await montar(estadoDe('SEM_PDF', { apoliceId: 12, seguro: SEGURO }));
+    await tocar('[data-resolver]');
+    SeguroComAEquipeAPI.ler.mockResolvedValue(resposta(null));
+    await peca.setProps({ conversa: conversa({ status: 'resolved' }) });
+    await flushPromises();
+    chegaram({ data: { arquivos: [{ id: 9, nome: 'a.pdf', quando: 1 }] } });
+    await flushPromises();
+    expect(janela().exists()).toBe(false);
+    expect(abrirDialogo).not.toHaveBeenCalled();
+  });
+
   it('o do aparelho é guardado no seguro, e a janela diz que está guardando', async () => {
     await comPdfNaConversa();
     let guardou;

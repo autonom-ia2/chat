@@ -43,22 +43,22 @@ class Carteira::ComAEquipe::Aplicar
     documento = EQUIPE::Documento.da_equipe(@dados['origem'], @dados['cliente']) || cliente.documento || recusar('documento_obrigatorio')
     documentos = Relacionamentos::Documentos.new(@conversa.account)
     documentos.guardar(cliente.dono, documento) if documentos.ler(cliente.dono).nil?
-    por_o_dono(cliente.apolices, documento)
+    por_o_dono(cliente.apolices, documento, visto: @dados['visto'])
     EQUIPE::Reconhecido.new(@conversa).reconhecer!(documento)
     cliente.apolices.find { |apolice| apolice.dono_documento == documento }
   end
 
   # Só na ficha em que os outros seguros são todos dele: senão, o que está sem dono pode ser de outra pessoa.
-  def por_o_dono(apolices, documento)
+  def por_o_dono(apolices, documento, visto:)
     return unless (apolices.filter_map(&:dono_documento) - [documento]).empty?
 
-    sem_duvida(apolices).each { |apolice| Carteira::Coberturas.gravar(apolice, dono_documento: documento) if apolice.dono_documento.nil? }
+    sem_duvida(apolices, visto).each { |apolice| Carteira::Coberturas.gravar(apolice, dono_documento: documento) if apolice.dono_documento.nil? }
   end
 
-  # O que chegou à ficha só pelo e-mail continua em dúvida. Quando todos chegaram assim, vale o que a equipe viu ao escolher: o primeiro.
-  def sem_duvida(apolices)
+  # O que chegou à ficha só pelo e-mail continua em dúvida. Quando todos chegaram assim, vale o que a equipe viu ao escolher (`visto`, o id).
+  def sem_duvida(apolices, visto)
     certos = Carteira::SoPeloEmail.fora_dos(Carteira::Apolice.where(id: apolices.map(&:id))).ids
-    apolices.select { |apolice| certos.include?(apolice.id) }.presence || apolices.first(1)
+    apolices.select { |apolice| certos.include?(apolice.id) }.presence || apolices.select { |apolice| apolice.id == visto }
   end
 
   # O CPF que está no PDF passa a valer para o número: é por ele que o agente vê o seguro que ficou noutra ficha, e o da ficha que não
@@ -73,7 +73,7 @@ class Carteira::ComAEquipe::Aplicar
     documento = lido.documento
     apolice = lido.guardar!(user: @user)
     if documento && dele
-      por_o_dono([apolice], documento) unless apolice.contact_id == @conversa.contact_id
+      por_o_dono([apolice], documento, visto: apolice.id) unless apolice.contact_id == @conversa.contact_id
       EQUIPE::Reconhecido.new(@conversa).reconhecer!(documento)
     end
     apolice

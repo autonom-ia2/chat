@@ -50,10 +50,19 @@ class Carteira::ComAEquipe::Motivo
 
   def cpf_dito = (@pedido['cpf'].presence if DISSE_O_CPF.include?(@situacao))
 
-  # O agente respondeu num turno do cliente: a resposta que ia sair no fim da resolução seria a segunda.
+  # Com a volta a caminho, a resposta dela seria a segunda se este turno do cliente responder a mesma pergunta (Evento#entregue!).
   def deu_certo(ultimo)
-    fecha = @delivery.turno_de_evento? ? [EQUIPE::PEDINDO] : [EQUIPE::PEDINDO, EQUIPE::APLICANDO]
-    EQUIPE.seguir(ultimo, EQUIPE::PASSOU) if DEU_CERTO.include?(@situacao) && fecha.include?(ultimo&.metadata.to_h['passo'])
+    return unless ultimo && DEU_CERTO.include?(@situacao)
+
+    dados = ultimo.metadata.to_h
+    return EQUIPE.seguir(ultimo, EQUIPE::PASSOU) if dados['passo'] == EQUIPE::PEDINDO
+
+    EQUIPE::Evento.new(ultimo).entregue!(@conversa, @delivery.turno) if dados['passo'] == EQUIPE::APLICANDO && mesma_pergunta?(dados)
+  end
+
+  # A de cobertura não fica respondida por outro assunto. E a consulta da própria volta não a responde: quem responde é a fala.
+  def mesma_pergunta?(dados)
+    !@delivery.turno_de_evento? && (!dados['cobertura'] || @pedido['cobertura'] == true)
   end
 
   # O cliente escreveu enquanto o que a equipe tocou está a caminho: vale o toque dela.

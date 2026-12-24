@@ -195,6 +195,16 @@ RSpec.describe 'O seguro com a equipe', :aggregate_failures, type: :request do
     expect(Carteira::ClienteDoNumero.new(account, conversa.contact_inbox).seguros).to contain_exactly(certo)
   end
 
+  it 'com todos em dúvida, vale só o que a equipe viu ao escolher, e não o que chegou depois' do
+    visto = na_duvida(do_marido.tap { |uma| uma.update!(dono_documento: nil) })
+    o_agente_passou!
+    tocar('cliente', cliente: "pessoa:#{visto.contact_id}", documento: '100.200.300-88')
+    depois = na_duvida(criar_apolice(visto.contact, dono_documento: nil, numero: 'EX-000555', fim_vigencia: visto.fim_vigencia + 1.month))
+    o_agente_volta!
+
+    expect([visto, depois].map { |uma| uma.reload.dono_documento }).to eq([cpf, nil])
+  end
+
   describe 'este seguro é dele?' do
     let!(:apolice) { na_duvida(criar_apolice(marcela, dono_documento: nil, bem: 'Carro Exemplo 2022')) }
 
@@ -407,7 +417,9 @@ RSpec.describe 'O seguro com a equipe', :aggregate_failures, type: :request do
         o_agente_volta!
         expect(apolice.reload.pdf).not_to be_attached
 
-        tocar('anexar', anexoId: 0)
+        de_outro = create(:conversation, account: account, inbox: canal.inbox, assignee: ana)
+        anexo.message.update!(conversation: de_outro)
+        tocar('anexar', anexoId: anexo.id)
         expect(response.parsed_body).to eq('error' => 'arquivo_obrigatorio')
       end
 
@@ -499,17 +511,59 @@ RSpec.describe 'O seguro com a equipe', :aggregate_failures, type: :request do
       expect(falas.size).to eq(1)
     end
 
-    it 'o agente que já respondeu no turno do cliente não responde de novo, e fica com a conversa' do
+    describe 'o cliente escreveu enquanto a volta estava a caminho' do
+      # Resolvido, com o agente quase falando.
+      def a_caminho!(**params)
+        o_agente_passou!(**params)
+        escolher!
+        Carteira::ComAEquipe::Reconhecido.new(conversa).reconhecer!(cpf)
+        Carteira::ComAEquipe.seguir(Carteira::ComAEquipe.ultimo(conversa), 'aplicando', aplicado: true)
+      end
+
+      def falou_no_turno_dele!
+        create(:message, account: account, conversation: conversa, inbox: canal.inbox, message_type: :outgoing, sender: vinculo.agent_bot,
+                         content: 'Em março.', content_attributes: { 'autonomia_reply_to_message_id' => pergunta.id })
+      end
+
+      it 'respondido no turno dele, o agente não responde de novo' do
+        volta = a_caminho!
+        expect(consultar).to eq('seguros')
+        falou_no_turno_dele!
+
+        expect(Carteira::ComAEquipe::Evento.new(volta).motivo_para_calar(conversa.reload)).to eq('ja_publicado')
+        o_agente_volta!
+        expect(falas).to eq(['Em março.'])
+        expect(registros.last.metadata['passo']).to eq('respondido')
+      end
+
+      it 'se a resposta daquele turno não saiu, a volta sai' do
+        a_caminho!
+        expect(consultar).to eq('seguros')
+        o_agente_volta!
+        expect(falas).to eq(['Vale até março.'])
+      end
+
+      it 'a resposta de outro assunto não cala a de cobertura' do
+        volta = a_caminho!(cobertura: true)
+        expect(consultar).to eq('seguros')
+        falou_no_turno_dele!
+        expect(Carteira::ComAEquipe::Evento.new(volta).motivo_para_calar(conversa.reload)).to be_nil
+      end
+    end
+
+    it 'na volta, a consulta que erra e depois acerta não cala a resposta dela' do
       o_agente_passou!
       escolher!
       volta = Carteira::ComAEquipe.seguir(Carteira::ComAEquipe.ultimo(conversa), 'aplicando', aplicado: true)
-      Carteira::ComAEquipe::Reconhecido.new(conversa).reconhecer!(cpf)
-      expect(consultar).to eq('seguros')
+      evento = Carteira::ComAEquipe::Evento.new(volta)
+      delivery = Autonomia::Agents::Tools::Delivery.new(conversation: conversa, agent_inbox: vinculo, evento: evento.tipo,
+                                                        marca_do_evento: evento.marca)
+      %i[cpf_nao_escrito seguros].each do |situacao|
+        Carteira::ComAEquipe::Motivo.anotar(delivery, agent, situacao, pedido: {}, dados: {})
+      end
 
       expect(registros.last.metadata['passo']).to eq('passou')
-      expect(Carteira::ComAEquipe::Evento.new(volta).motivo_para_calar(conversa.reload)).to eq('ja_publicado')
-      Carteira::ComAEquipeJob.new.perform(volta.id)
-      expect(falas).to be_empty
+      expect(evento.motivo_para_calar(conversa.reload)).to be_nil
     end
 
     it 'se o processo morre com a conversa na mão do agente, ela volta para a equipe' do
