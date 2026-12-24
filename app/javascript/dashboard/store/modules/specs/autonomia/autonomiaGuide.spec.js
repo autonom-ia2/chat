@@ -189,7 +189,12 @@ describe('autonomiaGuide store — conversa guardada', () => {
         id: 1,
         turnos: [
           turno({ status: 'retido', resposta: null }),
-          turno({ pedido_id: 'p2', status: 'failed', resposta: null }),
+          turno({
+            pedido_id: 'p2',
+            pergunta: 'e quantas caixas?',
+            status: 'failed',
+            resposta: null,
+          }),
           turno({ pedido_id: 'p3', status: 'pending', resposta: null }),
         ],
       },
@@ -199,7 +204,7 @@ describe('autonomiaGuide store — conversa guardada', () => {
     expect(store.messages.map(m => m.message.content)).toEqual([
       'quantos funis?',
       'RETIDO',
-      'quantos funis?',
+      'e quantas caixas?',
       'FALHOU',
       'quantos funis?',
     ]);
@@ -243,6 +248,7 @@ describe('autonomiaGuide store — conversa guardada', () => {
           turno({ status: 'failed', resposta: null, fora_do_ar: true }),
           turno({
             pedido_id: 'p2',
+            pergunta: 'cria o funil Vendas',
             status: 'retido',
             resposta: null,
             acao: ACAO_RETIDA,
@@ -262,7 +268,7 @@ describe('autonomiaGuide store — conversa guardada', () => {
       expect.objectContaining({
         acao: ACAO_RETIDA,
         acaoEstado: 'aguardando',
-        repetir: 'quantos funis?',
+        repetir: 'cria o funil Vendas',
       })
     );
   });
@@ -569,6 +575,81 @@ describe('autonomiaGuide store — conversa guardada', () => {
       [null, 'FIZ'],
       [null, 'FIZ'],
     ]);
+  });
+
+  describe('a pergunta que falhou e foi repetida', () => {
+    const textos = () => store.messages.map(m => m.message.content);
+    const daConversa = turnos => ({ id: 7, turnos });
+    const ida = (pedidoId, status, extras = {}) =>
+      turno({
+        pedido_id: pedidoId,
+        status,
+        resposta: status === 'done' ? 'São 3.' : null,
+        ...extras,
+      });
+
+    it('volta uma vez só, com a resposta da repetição', () => {
+      store.hidratar(
+        daConversa([ida('a', 'failed'), ida('b', 'done')]),
+        avisos
+      );
+      expect(textos()).toEqual(['quantos funis?', 'São 3.']);
+    });
+
+    it('a repetição ainda sem resposta também volta uma vez, e segue sendo buscada', () => {
+      const pendente = store.hidratar(
+        daConversa([ida('a', 'failed'), ida('b', 'pending')]),
+        avisos
+      );
+      expect(textos()).toEqual(['quantos funis?']);
+      expect(pendente).toBe('b');
+    });
+
+    it('a que foi respondida e a que já teve a ação feita continuam lá', () => {
+      store.hidratar(
+        daConversa([
+          ida('a', 'done'),
+          ida('b', 'retido', { acao: ACAO_RETIDA, acao_estado: 'feita' }),
+          ida('c', 'done'),
+        ]),
+        avisos
+      );
+      expect(
+        store.messages.filter(m => m.message_type === 'user')
+      ).toHaveLength(3);
+    });
+
+    it('as mensagens lidas juntas viram uma, com os arquivos e a fala de todas', () => {
+      const anexo = store.addArquivo('logo.png', { tipo: 'imagem' });
+      store.marcarArquivo(anexo, 'pronto', 'assinado');
+      store.addUserMessage('usa este logo');
+      const voz = store.addUserMessage('', {
+        voz: { audio: {}, url: 'blob:voz', duracao: 2 },
+      });
+      store.marcarVoz(voz.id, 'pronta', { texto: 'e muda a cor' });
+      const naoEnviada = store.addUserMessage('outra coisa');
+      store.marcarNaoEnviada(naoEnviada.id);
+      const falha = store.addAssistantMessage({
+        content: 'falhou',
+        repetir: 'usa este logo\n\ne muda a cor',
+      });
+      const registro = store.repetirPergunta(falha.id);
+
+      expect(registro.message.content).toBe('usa este logo\n\ne muda a cor');
+      expect(registro.texto).toBe('usa este logo\n\ne muda a cor');
+      expect(registro.anexos.map(item => item.nome)).toEqual(['logo.png']);
+      expect(store.arquivosDaMensagem(registro.id)).toHaveLength(1);
+      expect(textos()).toEqual(['outra coisa', registro.message.content]);
+    });
+
+    it('a mensagem que não está na tela não é inventada', () => {
+      const falha = store.addAssistantMessage({
+        content: 'falhou',
+        repetir: 'quantos funis?',
+      });
+      expect(store.repetirPergunta(falha.id)).toBeNull();
+      expect(textos()).toEqual(['falhou']);
+    });
   });
 
   it('"Nova conversa" esquece a conversa guardada', () => {

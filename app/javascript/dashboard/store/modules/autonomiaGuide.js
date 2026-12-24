@@ -282,6 +282,89 @@ const levarFalhaAoFim = (id, pedidoId) => {
   state.messages.splice(0, state.messages.length, ...resto, mensagem, falha);
 };
 
+const revogar = url => {
+  if (url) URL.revokeObjectURL(url);
+};
+
+// As perguntas que esta falha deixou sem resposta: as que vieram depois da última
+// resposta do Guia. A que ainda não saiu, ou não foi enviada, não é dela.
+const perguntasDaFalha = falha => {
+  const antes = state.messages.slice(0, state.messages.indexOf(falha));
+  const ultima = antes.findLastIndex(
+    m => m.message_type === 'assistant' && !m.aviso
+  );
+  return antes
+    .slice(ultima + 1)
+    .filter(m => m.message_type === 'user' && !m.esperando && !m.naoEnviada);
+};
+
+// "Tentar de novo": o aviso da falha sai, e as perguntas dela vão para o fim, onde a
+// resposta entra logo depois.
+const tirarFalha = id => {
+  const falha = state.messages.find(m => m.id === id);
+  if (!falha) return;
+  const perguntas = perguntasDaFalha(falha);
+  const resto = state.messages.filter(
+    m => m !== falha && !perguntas.includes(m)
+  );
+  state.messages.splice(0, state.messages.length, ...resto, ...perguntas);
+};
+
+// As mensagens que o Guia leu como uma pergunta só viram uma só na tela também, com os
+// arquivos de todas: é assim que a conversa guardada as mostra depois.
+const juntarPerguntas = perguntas => {
+  const [primeira, ...outras] = perguntas;
+  Object.assign(primeira, {
+    message: { content: perguntas.map(m => m.message.content).join('\n\n') },
+    texto: perguntas
+      .map(m => m.texto || m.voz?.texto)
+      .filter(Boolean)
+      .join('\n\n'),
+    anexos: perguntas.flatMap(m => m.anexos),
+  });
+  perguntas.forEach(m => revogar(m.voz?.url));
+  primeira.voz = null;
+  const ids = outras.map(m => m.id);
+  state.arquivos
+    .filter(item => ids.includes(item.turno))
+    .forEach(item => {
+      item.turno = primeira.id;
+    });
+  state.messages.splice(
+    0,
+    state.messages.length,
+    ...state.messages.filter(m => !ids.includes(m.id))
+  );
+  return primeira;
+};
+
+// O aviso que trouxe um gráfico, ou cuja ação já rodou, conta algo que a pessoa não
+// pode perder: ele fica.
+const trouxeAlgo = ({ acao, acaoEstado, graficos }) =>
+  Boolean(graficos?.length) ||
+  (Boolean(acao && acaoEstado) && acaoEstado !== 'aguardando');
+
+// A pergunta que falhou vai outra vez na mesma mensagem, sem repetir o balão. A ida que
+// não se sabe se chegou leva o mesmo id; a que falhou no servidor leva outro. -> `null`
+// quando a mensagem não está na tela, ou quando o aviso fica (`trouxeAlgo`).
+const repetirPergunta = id => {
+  const falha = state.messages.find(m => m.id === id);
+  if (!falha) return null;
+  if (trouxeAlgo(falha)) return null;
+  const perguntas = perguntasDaFalha(falha);
+  const texto = perguntas.map(m => m.message.content).join('\n\n');
+  let registro = perguntas.findLast(m => m.message.content === falha.repetir);
+  if (!registro && texto !== falha.repetir) return null;
+  registro ||= juntarPerguntas(perguntas);
+  tirarFalha(id);
+  Object.assign(registro, {
+    idDoEnvio: falha.idDoEnvio || sortearPedido(),
+    pedidoJunto: null,
+    pedidoDaPergunta: null,
+  });
+  return registro;
+};
+
 const temPedido = pedidoId =>
   state.messages.some(m => m.pedidoDaPergunta === pedidoId);
 
@@ -335,10 +418,6 @@ const textoDosPedidos = pedidos =>
     .filter(Boolean)
     .map(m => m.message.content)
     .join('\n\n') || null;
-
-const revogar = url => {
-  if (url) URL.revokeObjectURL(url);
-};
 
 // O áudio e as miniaturas vivem na memória do navegador até alguém soltar.
 const reset = () => {
@@ -480,9 +559,15 @@ const hidratar = (conversa, avisos = {}) => {
     const grupo = turnos.filter(
       t => t === turno || t.junto_de === turno.pedido_id
     );
-    grupo.forEach(mensagemDaPessoa);
     const pergunta = grupo.map(t => t.pergunta).join('\n\n');
     const resposta = respostaDoTurno(turno, avisos, pergunta);
+    // A que falhou e foi repetida em seguida aparece uma vez, com o desfecho da repetição.
+    const seguinte = turnos
+      .slice(turnos.indexOf(turno) + 1)
+      .find(t => !t.junto_de && !t.aviso_id);
+    const repetida = resposta?.repetir && seguinte?.pergunta === pergunta;
+    if (repetida && !trouxeAlgo(resposta)) return;
+    grupo.forEach(mensagemDaPessoa);
     if (resposta) addAssistantMessage(resposta);
     pendente = turno.status === 'pending' ? turno.pedido_id : null;
   });
@@ -582,6 +667,8 @@ export const useAutonomiaGuideStore = () => ({
   descerParaDepoisDaResposta,
   subirParaAntesDaResposta,
   levarFalhaAoFim,
+  tirarFalha,
+  repetirPergunta,
   temPedido,
   vezesQueEscreveu,
   devolverPergunta,

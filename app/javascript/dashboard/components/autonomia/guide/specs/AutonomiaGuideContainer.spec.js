@@ -1940,9 +1940,8 @@ describe('AutonomiaGuideContainer — voz e anexos', () => {
         expect(guia().messages.map(item => item.message.content)).toEqual([
           'monta a mensagem',
           'Montei.',
-          'quantos funis?',
-          'AUTONOMIA_GUIDE.ERROR',
           'Aviso.',
+          'quantos funis?',
           'São 3.',
           'e mais uma',
           'AUTONOMIA_GUIDE.ERROR',
@@ -3835,7 +3834,127 @@ describe('AutonomiaGuideContainer — nunca no escuro', () => {
 
     expect(AutonomiaGuideAPI.chat).toHaveBeenCalledTimes(1);
     expect(AutonomiaGuideAPI.resposta).toHaveBeenLastCalledWith('pedido-1');
-    expect(conteudos().at(-1)).toEqual(['assistant', 'Criei a Ana.']);
+    expect(conteudos()).toEqual([
+      ['assistant', 'Uma caixa caiu.'],
+      ['user', 'cria o contato Ana'],
+      ['assistant', 'Criei a Ana.'],
+    ]);
+  });
+
+  // #4083 — a pergunta que falhou fica na tela uma vez só, com a resposta logo depois.
+  describe('"Tentar de novo" não repete a mensagem da pessoa', () => {
+    const responder = text =>
+      AutonomiaGuideAPI.resposta.mockResolvedValue({
+        data: { status: 'done', available: true, text },
+      });
+    const tocar = async () => {
+      await wrapper.find('[data-tentar-de-novo]').trigger('click');
+      await flushPromises();
+    };
+    const chegar = async () => {
+      await esperarUmaBusca();
+      await flushPromises();
+    };
+    const idsMandados = () =>
+      AutonomiaGuideAPI.chat.mock.calls.map(([payload]) => payload.pedidoId);
+
+    it('só texto, e a resposta do envio se perdeu: o mesmo pedido, uma mensagem', async () => {
+      AutonomiaGuideAPI.chat
+        .mockRejectedValueOnce(new Error('rede'))
+        .mockResolvedValue({ data: { id: 'pedido-1', status: 'pending' } });
+      responder('São 3.');
+      wrapper = mountGuide();
+      await perguntar(wrapper, 'quantos funis?');
+      await flushPromises();
+      expect(conteudos()).toEqual([
+        ['user', 'quantos funis?'],
+        ['assistant', 'AUTONOMIA_GUIDE.ERROR'],
+      ]);
+
+      await tocar();
+      expect(conteudos()).toEqual([['user', 'quantos funis?']]);
+      await chegar();
+
+      expect(conteudos()).toEqual([
+        ['user', 'quantos funis?'],
+        ['assistant', 'São 3.'],
+      ]);
+      const [primeiro, segundo] = idsMandados();
+      expect(primeiro).toBeTruthy();
+      expect(segundo).toBe(primeiro);
+    });
+
+    it('a internet continua fora: o aviso volta uma vez, e o próximo toque ainda é o mesmo pedido', async () => {
+      AutonomiaGuideAPI.chat
+        .mockRejectedValueOnce(new Error('rede'))
+        .mockRejectedValueOnce(new Error('rede'))
+        .mockResolvedValue({ data: { id: 'pedido-1', status: 'pending' } });
+      responder('São 3.');
+      wrapper = mountGuide();
+      await perguntar(wrapper, 'quantos funis?');
+      await flushPromises();
+      await tocar();
+      expect(conteudos()).toEqual([
+        ['user', 'quantos funis?'],
+        ['assistant', 'AUTONOMIA_GUIDE.ERROR'],
+      ]);
+      await tocar();
+      await chegar();
+
+      expect(conteudos()).toEqual([
+        ['user', 'quantos funis?'],
+        ['assistant', 'São 3.'],
+      ]);
+      expect(new Set(idsMandados()).size).toBe(1);
+    });
+
+    it('o servidor disse que falhou: outro pedido, na mesma mensagem', async () => {
+      pedidoAberto();
+      AutonomiaGuideAPI.resposta.mockResolvedValueOnce({
+        data: { status: 'failed' },
+      });
+      wrapper = mountGuide();
+      await perguntar(wrapper, 'quantos funis?');
+      await chegar();
+      responder('São 3.');
+      await tocar();
+      await chegar();
+
+      expect(conteudos()).toEqual([
+        ['user', 'quantos funis?'],
+        ['assistant', 'São 3.'],
+      ]);
+      expect(new Set(idsMandados()).size).toBe(2);
+    });
+
+    it('a ação do aviso já rodou: o que foi feito continua na tela', async () => {
+      pedidoAberto();
+      AutonomiaGuideAPI.resposta.mockResolvedValueOnce({
+        data: {
+          status: 'done',
+          available: true,
+          retido: true,
+          text: '',
+          acao: ACAO,
+        },
+      });
+      wrapper = mountGuide();
+      await perguntar(wrapper, 'cria o funil Vendas');
+      await chegar();
+      const store = useAutonomiaGuideStore();
+      store.marcarAcao(store.messages.at(-1).id, 'feita');
+      await flushPromises();
+      responder('Pronto.');
+      await tocar();
+      await chegar();
+
+      expect(conteudos()).toEqual([
+        ['user', 'cria o funil Vendas'],
+        ['assistant', 'AUTONOMIA_GUIDE.WITHHELD'],
+        ['user', 'cria o funil Vendas'],
+        ['assistant', 'Pronto.'],
+      ]);
+    });
   });
 
   it('pedido que já venceu não oferece buscar de novo', async () => {
