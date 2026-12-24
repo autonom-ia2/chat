@@ -171,7 +171,7 @@ RSpec.describe Autonomia::Agents::Tools::Native::SegurosDoCliente::EntregaDaApol
         site = create(:channel_widget, account: account).inbox
         vinculo = create(:contact_inbox, contact: contato, inbox: site)
         create_list(:conversation, described_class::CONVERSAS_DELE, account: account, inbox: site, contact: contato, contact_inbox: vinculo,
-                                                                    assignee: nil)
+                                                                    assignee: nil, last_activity_at: Time.current)
 
         expect(described_class.onde(apolice, conversa)).to eq(no_whatsapp)
       end

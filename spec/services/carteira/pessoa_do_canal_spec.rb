@@ -159,6 +159,15 @@ RSpec.describe Carteira::PessoaDoCanal, :aggregate_failures do
       end
     end
 
+    it 'nem para o primeiro e-mail da ficha, se ele entrou depois' do
+      contato.update!(email: nil)
+      dele = no_site(contato)
+      copia_de(dele)
+      travel(1.minute) { contato.reload.update!(email: 'novo@exemplo.com') }
+
+      expect(Carteira::CopiaPorEmail.pode?(dele.reload)).to be(false)
+    end
+
     it 'sai como sempre quando ninguém confirmou nada, e na conversa que a pessoa abre depois de confirmar em outra' do
       primeira = no_site(create(:contact, account: account, email: 'outro@exemplo.com'))
       expect(Carteira::CopiaPorEmail.pode?(primeira)).to be(true)
@@ -235,10 +244,12 @@ RSpec.describe Carteira::PessoaDoCanal, :aggregate_failures do
     it 'valem por uma hora desde o último, e tentar durante a espera não a estica' do
       erros = Carteira::ErrosDoCpf.new(account, conta: true)
       chave = erros.send(:chave, cpf)
-      5.times { expect(erros.tentar?(cpf)).to be(true) }
-      expect(Redis::Alfred.ttl(chave)).to be_between(1, 1.hour.to_i)
+      expect(erros.tentar?(cpf)).to be(true)
+      Redis::Alfred.expire(chave, 60)
+      4.times { expect(erros.tentar?(cpf)).to be(true) }
+      expect(Redis::Alfred.ttl(chave)).to be_between(61, 1.hour.to_i)
 
-      Redis::Alfred.with { |redis| redis.expire(chave, 60) }
+      Redis::Alfred.expire(chave, 60)
       expect(erros.tentar?(cpf)).to be(false)
       expect(erros.livres([cpf])).to be_empty
       expect(Redis::Alfred.ttl(chave)).to be <= 60

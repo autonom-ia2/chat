@@ -69,7 +69,8 @@ class Carteira::NumeroDaConversa
     # endereço.
     def marcar_troca(contact)
       atributos = contact.additional_attributes.to_h
-      novas = outro_whatsapp(atributos, contact).merge(outro_email(contact.email_in_database, contact.email))
+      vinculos = ContactInbox.where(contact_id: contact.id)
+      novas = outro_whatsapp(atributos, contact).merge(outro_email(contact.email_in_database, contact.email, vinculos))
       contact.additional_attributes = atributos.merge(novas) if novas.any?
     end
 
@@ -79,7 +80,7 @@ class Carteira::NumeroDaConversa
       ficha = Contact.where(id: contact_inbox.contact_id)
       atributos, email = Contact.where(id: contact_inbox.contact_id_in_database).pick(:custom_attributes, :email)
       novas = whatsapp_da_outra_ficha(atributos, contact_inbox.contact, ficha)
-              .merge(outro_email(email, contact_inbox.contact&.email.presence || email))
+              .merge(outro_email(email, contact_inbox.contact&.email.presence || email, ContactInbox.where(id: contact_inbox.id)))
       return if novas.empty?
 
       ficha.update_all( # rubocop:disable Rails/SkipsModelValidations
@@ -105,7 +106,7 @@ class Carteira::NumeroDaConversa
       voltou = Array(atributos[DE_ANTES]).include?(agora)
       return {} if !voltou && (guardados.empty? || guardados.include?(agora))
 
-      da_troca(atributos, (guardados if voltou || de_outro?(guardados, agora)), agora)
+      da_troca(atributos, guardados, agora)
     end
 
     def whatsapp_da_outra_ficha(atributos, contact, ficha)
@@ -116,19 +117,20 @@ class Carteira::NumeroDaConversa
       da_troca(ficha.pick(:additional_attributes).to_h, antes, agora)
     end
 
-    # Só mudar de maiúsculas não é troca.
-    def outro_email(antes, agora)
-      antes.blank? || antes.casecmp?(agora.to_s) ? {} : { EMAIL_TROCOU_EM => Time.current.to_f }
+    # Só mudar de maiúsculas não é troca. O primeiro e-mail da ficha só conta quando o agente já tinha mostrado o seguro num dos vínculos:
+    # a cópia da conversa iria para ele (Carteira::CopiaPorEmail).
+    def outro_email(antes, agora, vinculos)
+      mudou = antes.present? ? !antes.casecmp?(agora.to_s) : agora.present? && mostrou_seguro?(vinculos)
+      mudou ? { EMAIL_TROCOU_EM => Time.current.to_f } : {}
+    end
+
+    def mostrou_seguro?(vinculos)
+      Carteira::Confirmacao.where(contact_inbox_id: vinculos.select(:id)).where.not(consultada_em: nil).exists?
     end
 
     # Sem endereço, a ficha não guarda mais nenhum: não há de antes a que voltar.
     def da_troca(atributos, de_antes, agora)
-      { TROCOU_EM => Time.current.to_f, DE_ANTES => agora ? (Array(atributos[DE_ANTES]) | Array(de_antes)) - [agora] : [] }
-    end
-
-    # Dois números, ou dois códigos: são duas pessoas. Um número e um código que ainda não estava guardado podem ser a mesma.
-    def de_outro?(guardados, agora)
-      agora.present? && guardados.any? { |endereco| endereco != agora && endereco.end_with?(LID) == agora.end_with?(LID) }
+      { TROCOU_EM => Time.current.to_f, DE_ANTES => agora ? (Array(atributos[DE_ANTES]) | de_antes) - [agora] : [] }
     end
 
     def oficial?(conversation) = Autonomia::Agents::Operate::RitmoDoCanal.whatsapp_oficial?(conversation)
