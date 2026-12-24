@@ -153,8 +153,12 @@ class Autonomia::Guide::ChatJob < ApplicationJob
                    **::Autonomia::Guide::OndeEscreveu.na_pergunta(onde))
   end
 
+  # As da mesma tela vão juntas: a seleção é lida uma vez só. A ordem distingue duas mensagens de texto igual.
   def escritas_noutra_tela(adiante, onde)
-    adiante.select { |junta| junta['onde'].present? && junta['onde'] != onde }.map { |junta| junta.slice('texto', 'onde') }
+    escritas = adiante.each_with_index.map { |junta, indice| { 'ordem' => indice + 1, **junta.slice('texto', 'onde') } }
+    noutra = escritas.select { |escrita| escrita['onde'].present? && escrita['onde'] != onde }
+    noutra.group_by { |escrita| escrita['onde'] }
+          .map { |tela, juntas| { 'mensagens' => juntas.map { |escrita| escrita.slice('ordem', 'texto') }, 'onde' => tela } }
   end
 
   def responder(account, user, pedido_id, pergunta)

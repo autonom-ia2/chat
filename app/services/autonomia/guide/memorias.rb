@@ -106,8 +106,8 @@ class Autonomia::Guide::Memorias
 
   def telas_de_antes
     @escritas_antes.map do |escrita|
-      citacao = escrita['texto'].to_s.squish.truncate(MAX_CITACAO)
-      ::Autonomia::Guide::OndeEscreveu.new(contexto: @contexto, onde: escrita['onde']).bloco("\"#{citacao}\"")
+      quais = escrita['mensagens'].map { |dela| "A #{dela['ordem']}ª MENSAGEM DESTA PERGUNTA, \"#{dela['texto'].squish.truncate(MAX_CITACAO)}\"" }
+      ::Autonomia::Guide::OndeEscreveu.new(contexto: @contexto, onde: escrita['onde']).bloco(quais.join(' E '))
     end.join("\n\n")
   end
 

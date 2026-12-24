@@ -87,9 +87,9 @@ RSpec.describe Autonomia::Guide::Tela do
       onde = { 'tela' => 'inbox_dashboard', 'contexto_tela' => { 'rota' => 'inbox_dashboard', 'selecionados' => selecao } }
 
       Autonomia::Guide::Chat.new(account: conta, user: agente, message: "resolve essas\n\ne me avisa", route_context: 'home',
-                                 escritas_antes: [{ 'texto' => 'resolve essas', 'onde' => onde }]).perform
+                                 escritas_antes: [{ 'mensagens' => [{ 'ordem' => 1, 'texto' => 'resolve essas' }], 'onde' => onde }]).perform
 
-      expect(fatos).to include('Tela atual: home.', '"resolve essas"', 'Tela atual: inbox_dashboard.',
+      expect(fatos).to include('Tela atual: home.', 'A 1ª MENSAGEM DESTA PERGUNTA, "resolve essas"', 'Tela atual: inbox_dashboard.',
                                "ids #{visiveis.first.display_id} (2 selecionados", '1 dos selecionados não está visível')
     end
 

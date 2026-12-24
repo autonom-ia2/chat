@@ -181,7 +181,19 @@ RSpec.describe Autonomia::Guide::ChatJob do
       it 'com duas mensagens em telas diferentes, cada uma leva a sua' do
         expect(seguinte_de(['mova esses', funil], ['e avisa a Ana', { 'tela' => 'contacts' }]))
           .to include('mensagem' => "mova esses\n\ne avisa a Ana", 'tela' => 'contacts', 'contexto_tela' => {},
-                      'escritas_antes' => [{ 'texto' => 'mova esses', 'onde' => funil }])
+                      'escritas_antes' => [{ 'mensagens' => [{ 'ordem' => 1, 'texto' => 'mova esses' }], 'onde' => funil }])
+      end
+
+      it 'as da mesma tela vão juntas, para a seleção ser lida uma vez' do
+        expect(seguinte_de(['mova esses', funil], ['para Cotação', funil], ['e avisa a Ana', { 'tela' => 'contacts' }])['escritas_antes'])
+          .to eq([{ 'mensagens' => [{ 'ordem' => 1, 'texto' => 'mova esses' }, { 'ordem' => 2, 'texto' => 'para Cotação' }], 'onde' => funil }])
+      end
+
+      it 'o mesmo texto em duas seleções diz qual é qual pela ordem' do
+        contatos = { 'tela' => 'contacts', 'contexto_tela' => { 'selecionados' => { 'recurso' => 'contacts', 'ids' => [5] } } }
+
+        expect(seguinte_de(['mova esses', funil], ['mova esses', contatos], ['mova esses', funil])['escritas_antes'])
+          .to eq([{ 'mensagens' => [{ 'ordem' => 2, 'texto' => 'mova esses' }], 'onde' => contatos }])
       end
 
       # Durante o deploy, a mensagem que a versão anterior pôs na fila não traz a tela.
