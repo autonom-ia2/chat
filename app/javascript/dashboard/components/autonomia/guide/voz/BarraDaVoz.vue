@@ -36,9 +36,9 @@ import { fraseDeAgora, rostoDaBarra } from './rostoDaBarra';
 import { SITUACOES, useVozDoGuia } from './useVozDoGuia';
 import { usePrimeiroNome } from './usePrimeiroNome';
 import {
-  alturaDaVista,
   alturaDoTeclado,
   useVistaDoCelular,
+  vistaBaixa,
 } from './useVistaDoCelular';
 
 // A barra da conversa por voz (#4086). Tem lugar próprio embaixo da tela, segue a pessoa entre as páginas e mostra, em
@@ -74,8 +74,6 @@ const noCelular = computed(
 useVistaDoCelular(computed(() => visivel.value && noCelular.value));
 // Com o teclado do celular aberto, a barra encolhe para a tela caber.
 const comTeclado = computed(() => digitando.value && noCelular.value);
-// Celular pequeno com o teclado aberto: o campo e os botões ficam à vista, e a mensagem do cartão rola.
-const VISTA_BAIXA = 360;
 
 // O que espera o toque dela. Só o que foi proposto nesta conversa por voz: um cartão antigo fica no painel, também
 // quando a conversa guardada termina de abrir depois.
@@ -260,16 +258,17 @@ watch(
       contarOndeToca();
   }
 );
-// O que ela já vinha dizendo quando o cartão apareceu era sobre o anterior: o "sim" dele não chama a atenção para este.
-let falaDeAntes = '';
+// Até a voz falar do cartão novo, o que ela disser ainda é do que veio antes: o "sim" dele, que pode chegar atrasado, não
+// chama a atenção para este.
+let falaDeAntes = false;
 watch(
   () => proposta.value?.id,
   id => {
     chamar.value = false;
-    falaDeAntes = estado.quem === 'pessoa' ? estado.frase : '';
     if (!id || id === ultima.value?.id) return;
     ultima.value = proposta.value;
     const { fila, descricao } = proposta.value.acao;
+    falaDeAntes = estado.quem === 'pessoa' || fila?.posicao > 1;
     apresentacao =
       fila?.posicao > 1
         ? t('GUIA_VOZ.PARA_A_VOZ.PROXIMA', { acao: descricao.frase })
@@ -282,11 +281,10 @@ watch(
   { flush: 'post' }
 );
 watch(
-  () => estado.quem === 'pessoa' && estado.frase,
-  falou => {
-    if (!falou) falaDeAntes = '';
-    else if (cartao.value && !(falaDeAntes && falou.startsWith(falaDeAntes)))
-      chamar.value = true;
+  () => [estado.quem, estado.frase],
+  ([quem, frase]) => {
+    if (quem !== 'pessoa') falaDeAntes = false;
+    else if (frase && cartao.value && !falaDeAntes) chamar.value = true;
   }
 );
 // Sem motivo conhecido, o painel manda fazer na tela; aqui o Guia já se oferece para tentar.
@@ -651,7 +649,7 @@ onBeforeUnmount(desligar);
         :item="cartao"
         :chamar="chamar"
         :compacto="comTeclado"
-        :baixo="alturaDaVista < VISTA_BAIXA"
+        :baixo="vistaBaixa"
         @confirmar="decidir(confirmarAcao)"
         @cancelar="decidir(recusarAcao)"
       />

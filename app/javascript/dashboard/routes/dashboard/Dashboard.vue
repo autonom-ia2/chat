@@ -39,11 +39,6 @@ const EmailCampaignAiToast = defineAsyncComponent(
   () => import('dashboard/components/EmailCampaignAiToast.vue')
 );
 
-// #4086: a barra da conversa por voz com o Guia.
-const VozNaTela = defineAsyncComponent(
-  () => import('dashboard/components/autonomia/guide/voz/VozNaTela.vue')
-);
-
 import CopilotContainer from 'dashboard/components/copilot/CopilotContainer.vue';
 
 // V2.3 — "Copiloto Autonom.ia" widget (kanban + copilot gated; independent of Captain).
@@ -53,6 +48,8 @@ import GuiaNaTela from 'dashboard/components/autonomia/guide/GuiaNaTela.vue';
 import { guiaOcupaEspaco } from 'dashboard/composables/useEspacoDoGuia';
 import { useTelaEmDia } from 'dashboard/components/autonomia/guide/useTelaEmDia';
 import { useTemVoz } from 'dashboard/components/autonomia/guide/voz/useTemVoz';
+// #4086: junto da página, e não à parte: sem a barra, o microfone ficaria ligado sem ter onde encerrar.
+import VozNaTela from 'dashboard/components/autonomia/guide/voz/VozNaTela.vue';
 
 import MobileSidebarLauncher from 'dashboard/components-next/sidebar/MobileSidebarLauncher.vue';
 import { useTelaDeConversa } from 'dashboard/components-next/sidebar/useTelaDeConversa';

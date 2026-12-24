@@ -1,6 +1,10 @@
 import { nextTick, ref } from 'vue';
 import { mount } from '@vue/test-utils';
-import { alturaDoTeclado, useVistaDoCelular } from '../useVistaDoCelular';
+import {
+  alturaDoTeclado,
+  useVistaDoCelular,
+  vistaBaixa,
+} from '../useVistaDoCelular';
 
 describe('useVistaDoCelular', () => {
   let vista;
@@ -50,6 +54,14 @@ describe('useVistaDoCelular', () => {
     vi.stubGlobal('innerHeight', 678);
     mudar({ height: 470, offsetTop: 122, pageTop: 122 });
     expect(alturaDoTeclado.value).toBe(208);
+  });
+
+  it('no iPhone, a janela não encolhe com o teclado, e mesmo assim a tela é baixa', () => {
+    vi.stubGlobal('innerHeight', 800);
+    mudar({ height: 384 });
+    expect(vistaBaixa.value).toBe(false);
+    mudar({ height: 330 });
+    expect(vistaBaixa.value).toBe(true);
   });
 
   it('o zoom dos dedos não encolhe a plataforma', () => {

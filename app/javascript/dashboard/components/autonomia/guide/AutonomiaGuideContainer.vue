@@ -52,6 +52,7 @@ import MicrofoneDesligado from './voz/MicrofoneDesligado.vue';
 import OiDoGuia from './voz/OiDoGuia.vue';
 import { usePonteDaVoz } from './voz/usePonteDaVoz';
 import { useTemVoz } from './voz/useTemVoz';
+import { vistaBaixa } from './voz/useVistaDoCelular';
 import { confirmaNoPainel } from './voz/mensagemDoCartao';
 import { MICROFONE, SITUACOES, useVozDoGuia } from './voz/useVozDoGuia';
 import GuideResposta from './GuideResposta.vue';
@@ -456,8 +457,11 @@ const poucoEspaco = computed(
 );
 const soOEssencial = item => poucoEspaco.value && campanhaAEspera(item);
 // Uma frase comprida rola por dentro: o que ela precisa saber antes do "Sim" continua à vista.
-const FRASE_CURTA =
-  'max-h-[6.75rem] [@media(max-height:22rem)]:max-h-[3.75rem] overflow-y-auto';
+const alturaDaFrase = item =>
+  soOEssencial(item) && [
+    'overflow-y-auto',
+    vistaBaixa.value ? 'max-h-[3.75rem]' : 'max-h-[6.75rem]',
+  ];
 // Aí os dois botões dividem a linha, e o que ela precisa saber antes do "Sim" cabe junto.
 const larguraDoBotao = item =>
   soOEssencial(item) ? 'flex-auto !px-2' : 'w-full';
@@ -988,11 +992,13 @@ const classeDoPainel = computed(() =>
                 <p
                   class="mb-0 text-base break-words text-n-slate-12"
                   :data-junto-do-botao="campanhaAEspera(item) || undefined"
-                  :class="{
-                    'order-1 font-medium':
-                      campanhaPorVoz(item) && decidindo(item),
-                    [FRASE_CURTA]: soOEssencial(item),
-                  }"
+                  :class="[
+                    alturaDaFrase(item),
+                    {
+                      'order-1 font-medium':
+                        campanhaPorVoz(item) && decidindo(item),
+                    },
+                  ]"
                 >
                   {{ item.acao.descricao.frase }}
                 </p>

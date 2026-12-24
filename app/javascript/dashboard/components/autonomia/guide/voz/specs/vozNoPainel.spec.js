@@ -825,6 +825,18 @@ describe('a conversa por voz no painel do Guia', () => {
         expect(AutonomiaGuideAPI.executarAcao).toHaveBeenCalledTimes(1);
       });
 
+      it('o "sim" do primeiro que só chega depois do toque não destaca o segundo', async () => {
+        await proporDuas();
+        daVoz.aoMudar({ fase: 'ouvindo', quem: 'guia', frase: 'Mando?' });
+        AutonomiaGuideAPI.executarAcao.mockResolvedValue({
+          data: { mensagem: 'Mandada.' },
+        });
+        await tocar('[data-pode-fazer]');
+        await falar('sim');
+        expect(cartao().textContent).toContain('Apagar a etiqueta.');
+        expect(emDestaque()).toBe(false);
+      });
+
       it('conta no que deu a primeira e diz do que é a segunda', async () => {
         await proporDuas();
         AutonomiaGuideAPI.executarAcao.mockResolvedValue({

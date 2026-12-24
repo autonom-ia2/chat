@@ -1,9 +1,10 @@
-import { onBeforeUnmount, readonly, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, readonly, ref, watch } from 'vue';
 import { useEventListener } from '@vueuse/core';
 
 // No celular, a barra do navegador e o teclado ficam por cima do pé da página, e quem mora lá some (#4086). Com a
 // conversa por voz na tela, a plataforma ocupa só o pedaço que a pessoa vê, e a barra fica em cima do teclado.
 const teclado = ref(0);
+// Quanto da tela a pessoa vê, em px. Fora do celular, não limita nada.
 const vistaAlta = ref(Infinity);
 
 export const useVistaDoCelular = ativa => {
@@ -41,5 +42,6 @@ export const useVistaDoCelular = ativa => {
 
 // O que o teclado cobre do pé da tela, em px: a janela nativa e as gavetas se prendem à tela inteira, não à plataforma.
 export const alturaDoTeclado = readonly(teclado);
-// Quanto da tela a pessoa vê, em px. Fora do celular, não limita nada.
-export const alturaDaVista = readonly(vistaAlta);
+// Celular pequeno com o teclado aberto: o que é comprido rola, e o resto continua à vista.
+const VISTA_BAIXA = 360;
+export const vistaBaixa = computed(() => vistaAlta.value < VISTA_BAIXA);
