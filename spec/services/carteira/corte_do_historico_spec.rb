@@ -92,7 +92,7 @@ RSpec.describe Carteira::CorteDoHistorico, :aggregate_failures do
     before do
       contato.update!(email: 'ana@exemplo.com')
       disse('de antes', por_email)
-      Carteira::Confirmacao.mostrou!(por_email.contact_inbox, account)
+      Carteira::Confirmacao.mostrou?(por_email.contact_inbox, account)
       travel 1.minute
     end
 
