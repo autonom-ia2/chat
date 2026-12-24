@@ -97,14 +97,13 @@ export function useRespostaDoGuia({
   // escreveu bem quando o Guia terminava): a tela as busca depois, na ordem.
   // -> [{ id, pergunta }]
   const filaDepois = [];
-  // Os pedidos cuja resposta esta tela já mostrou.
+  // Os pedidos cujo desfecho esta tela já mostrou: a mensagem repetida, ou a que
+  // entrou no trabalho de outra aba, pode trazer um deles outra vez.
   const entregues = new Set();
-  // `deOutro`: a mensagem entrou num pedido que esta tela não abriu. Quando a vez
-  // dele chega, a resposta pode já estar aqui.
   const proximaDaFila = () => {
     const proxima = filaDepois.shift();
     const jaVeio =
-      proxima?.deOutro &&
+      proxima &&
       (entregues.has(proxima.id) ||
         messages.some(item => item.pedidoId === proxima.id));
     return jaVeio ? proximaDaFila() : proxima;
@@ -455,11 +454,14 @@ export function useRespostaDoGuia({
         return;
       }
       store.marcarEsperando(registroId, false);
+      const respondida = store.subirParaAntesDaResposta(
+        registroId,
+        pedido.junto_de || pedido.id
+      );
       if (pedido.junto_de) {
         store.marcarJunto(registroId, pedido.id);
         // Entrou noutro pedido: o que estava em curso quando ela escreveu acabou. Se
         // a resposta dele já está na tela, ela fica antes dessa resposta.
-        const respondida = messages.some(m => m.pedidoId === pedido.junto_de);
         if (pedido.junto_de !== item.trabalhava && !respondida) {
           store.descerParaDepoisDaResposta(registroId);
         }
@@ -474,12 +476,12 @@ export function useRespostaDoGuia({
         filaDepois.push({
           id: pedido.junto_de,
           pergunta: texto,
-          deOutro: true,
         });
         if (!ocupado.value) seguirFila(conta);
       } else {
         // A primeira pergunta abre a conversa no servidor.
         if (pedido.conversa_id) store.definirConversa(pedido.conversa_id);
+        if (respondida) return;
         store.descerParaDepoisDaResposta(registroId);
         if (desmontado) {
           deixarParaOPainel(pedido.id, conta, { registroId, texto });

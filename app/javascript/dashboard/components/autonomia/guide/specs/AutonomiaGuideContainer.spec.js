@@ -1638,10 +1638,49 @@ describe('AutonomiaGuideContainer — voz e anexos', () => {
       );
     });
 
+    it('a que já foi respondida como pergunta seguinte não traz a resposta outra vez', async () => {
+      await perguntar(wrapper, 'monta a mensagem');
+      AutonomiaGuideAPI.chat.mockRejectedValueOnce(new Error('rede'));
+      await mandar('e mais uma');
+      AutonomiaGuideAPI.resposta
+        .mockResolvedValueOnce({
+          data: {
+            status: 'done',
+            available: true,
+            text: 'Montei.',
+            seguinte: 'a-do-meio',
+            tardias: ['a-do-meio'],
+          },
+        })
+        .mockResolvedValue({
+          data: { status: 'done', available: true, text: 'Fiz mais uma.' },
+        });
+      await esperarUmaBusca();
+      await flushPromises();
+      await esperarUmaBusca();
+      await flushPromises();
+      AutonomiaGuideAPI.chat.mockResolvedValueOnce({
+        data: { id: 'a-do-meio', status: 'pending', repetida: true },
+      });
+      await wrapper.find('[data-nao-enviada] button').trigger('click');
+      await flushPromises();
+      await esperarUmaBusca();
+      await flushPromises();
+
+      expect(guia().messages.map(m => m.message.content)).toEqual([
+        'monta a mensagem',
+        'Montei.',
+        'e mais uma',
+        'Fiz mais uma.',
+      ]);
+    });
+
     it('a pergunta que falhou vai de novo igual; a foto nova espera no campo', async () => {
       AutonomiaGuideAPI.chat.mockRejectedValueOnce(new Error('rede'));
       await perguntar(wrapper, 'crie o contato da Rita');
       await anexar('logo.png');
+      subidas[0].pronto('foto-1');
+      await flushPromises();
       const deNovo = wrapper
         .findAll('button')
         .find(botao => botao.text().includes('AUTONOMIA_GUIDE.RETRY'));
@@ -1653,7 +1692,16 @@ describe('AutonomiaGuideContainer — voz e anexos', () => {
       );
       expect(segunda.message).toBe('crie o contato da Rita');
       expect(segunda.pedidoId).toBe(primeira.pedidoId);
+      expect(segunda.arquivos).toEqual([]);
       expect(composer().props('arquivos')).toHaveLength(1);
+
+      await mandar('usa este logo');
+      expect(AutonomiaGuideAPI.chat).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          message: 'usa este logo',
+          arquivos: ['foto-1'],
+        })
+      );
     });
 
     it('dois toques em enviar: a mensagem sai uma vez', async () => {

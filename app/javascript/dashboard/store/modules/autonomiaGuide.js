@@ -259,6 +259,17 @@ const descerParaDepoisDaResposta = id => {
   state.messages.push(...state.messages.splice(indice, 1));
 };
 
+// A mensagem repetida cuja resposta já está na tela fica logo antes dela. -> se está.
+const subirParaAntesDaResposta = (id, pedidoId) => {
+  const indice = state.messages.findIndex(m => m.id === id);
+  const resposta = state.messages.findIndex(m => m.pedidoId === pedidoId);
+  if (resposta < 0) return false;
+  if (indice > resposta) {
+    state.messages.splice(resposta, 0, ...state.messages.splice(indice, 1));
+  }
+  return true;
+};
+
 const temPedido = pedidoId =>
   state.messages.some(m => m.pedidoDaPergunta === pedidoId);
 
@@ -548,6 +559,7 @@ export const useAutonomiaGuideStore = () => ({
   addAssistantMessage,
   marcarJunto,
   descerParaDepoisDaResposta,
+  subirParaAntesDaResposta,
   temPedido,
   vezesQueEscreveu,
   devolverPergunta,

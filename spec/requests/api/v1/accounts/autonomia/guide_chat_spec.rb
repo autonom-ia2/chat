@@ -297,6 +297,70 @@ RSpec.describe 'Guia da Plataforma — pergunta em segundo plano', type: :reques
       end
     end
 
+    # O Guia começou e caiu: ele pode ter mexido na conta ou começado uma revisão paga. Não faz de novo.
+    [['com o pedido ainda aberto', false], ['com o pedido vencido', true]].each do |quando, vencido|
+      it "o trabalho que falhou não é refeito, #{quando}: a tela recebe o desfecho", :aggregate_failures do
+        mandar
+        turno = Autonomia::Guide::Turno.find_by(pedido_id: id_da_tela)
+        revisao = Autonomia::Guide::Revisao.create!(account: account, user: admin, turno: turno, status: 'na_fila', titulo: 'Revisão',
+                                                    pedido: 'Por quê', selecao: {}, ids: [1], limite: 300)
+        Autonomia::Guide::Turno.falhar(id_da_tela, { 'erro' => 'StandardError' })
+        Redis::Alfred.delete("#{Autonomia::Guide::Pedido::PREFIXO}#{id_da_tela}") if vencido
+
+        expect { mandar }.not_to have_enqueued_job(Autonomia::Guide::ChatJob)
+        expect(response).to have_http_status(:accepted)
+        buscar(admin, id_da_tela)
+        expect(response.parsed_body).to include('status' => 'failed', 'revisao' => { 'id' => revisao.id, 'status' => 'na_fila' })
+      end
+    end
+
+    # A mensagem do meio virou a pergunta seguinte, e o servidor não conseguiu guardá-la: ninguém a leu.
+    it 'a pergunta seguinte que não entrou na fila vai na segunda ida, com as mensagens que ela cobre', :aggregate_failures do
+      em_curso = perguntar(admin)
+      conversa = Autonomia::Guide::Turno.find_by(pedido_id: em_curso).conversa
+      mandar(admin, SecureRandom.uuid, conversa_id: conversa.id, junto_de: em_curso, message: 'e as etiquetas?')
+      mandar(admin, id_da_tela, conversa_id: conversa.id, junto_de: em_curso)
+      guia = instance_double(Autonomia::Guide::Chat, perform: Autonomia::Guide::Chat::Result.new(text: 'São 3.', available: true))
+      allow(Autonomia::Guide::Chat).to receive(:new).and_return(guia)
+      allow(Autonomia::Guide::Retomada).to receive(:guardar).and_raise(Redis::CannotConnectError)
+      Autonomia::Guide::ChatJob.perform_now(em_curso, { 'account_id' => account.id, 'user_id' => admin.id, 'locale' => 'pt_BR' })
+      allow(Autonomia::Guide::Retomada).to receive(:guardar).and_call_original
+
+      expect(Autonomia::Guide::Turno.find_by(pedido_id: id_da_tela).status).to eq('failed')
+      expect { mandar(admin, id_da_tela, conversa_id: conversa.id) }.to have_enqueued_job(Autonomia::Guide::ChatJob)
+        .with(id_da_tela, hash_including('mensagem' => "e as etiquetas?\n\nquantos funis?")).once
+    end
+
+    it 'o job ainda está encerrando o pedido: quem fecha é ele', :aggregate_failures do
+      mandar
+      Autonomia::Guide::Turno.concluir(id_da_tela, { text: 'São 3.', available: true }, {})
+      Autonomia::Guide::Pedido.acrescentar(id_da_tela, account: account, user: admin, nova: SecureRandom.uuid, mensagem: 'e mais uma')
+
+      expect(mandar['id']).to eq(id_da_tela)
+      buscar(admin, id_da_tela)
+      expect(response.parsed_body['status']).to eq('pending')
+    end
+
+    it 'a resposta gravada sem fechar o pedido chega à tela', :aggregate_failures do
+      mandar
+      Autonomia::Guide::Turno.concluir(id_da_tela, { text: 'São 3.', available: true }, {})
+
+      expect { mandar }.not_to have_enqueued_job(Autonomia::Guide::ChatJob)
+      buscar(admin, id_da_tela)
+      expect(response.parsed_body).to include('status' => 'done', 'text' => 'São 3.')
+    end
+
+    # Ninguém gravou a falha, e o pedido venceu: não dá para saber até onde o Guia foi.
+    it 'o trabalho que sumiu no meio não é refeito', :aggregate_failures do
+      mandar
+      Autonomia::Guide::Turno.find_by(pedido_id: id_da_tela).update!(created_at: 31.minutes.ago)
+      Redis::Alfred.delete("#{Autonomia::Guide::Pedido::PREFIXO}#{id_da_tela}")
+
+      expect { mandar }.not_to have_enqueued_job(Autonomia::Guide::ChatJob)
+      buscar(admin, id_da_tela)
+      expect(response.parsed_body['status']).to eq('failed')
+    end
+
     it 'depois de o pedido vencer, traz a resposta que ficou guardada', :aggregate_failures do
       mandar
       Autonomia::Guide::Turno.find_by(pedido_id: id_da_tela).update!(status: 'done', resposta: 'São 3.')
@@ -324,6 +388,9 @@ RSpec.describe 'Guia da Plataforma — pergunta em segundo plano', type: :reques
 
       expect(mandar(admin, id_da_tela, conversa_id: aberta.id)['conversa_id']).to eq(aberta.id)
       expect(dela.reload.turnos.pluck(:pergunta)).to eq(['quantos funis?', 'de outra aba'])
+
+      Autonomia::Guide::Turno.nao_entrou_na_fila(id_da_tela, Redis::CannotConnectError.new)
+      expect(mandar(admin, id_da_tela, conversa_id: aberta.id)['conversa_id']).to eq(aberta.id)
     end
 
     it 'id que não é id: o servidor sorteia', :aggregate_failures do

@@ -172,9 +172,9 @@ class Api::V1::Accounts::Autonomia::GuideController < Api::V1::Accounts::BaseCon
   end
 
   # Quem perguntou, o quê, o histórico, a tela e o idioma: tudo o que o job precisa, serializável.
-  def pergunta(historico)
+  def pergunta(historico, mensagem)
     { 'account_id' => Current.account.id, 'user_id' => Current.user.id,
-      'mensagem' => params[:message].to_s, 'historico' => historico,
+      'mensagem' => mensagem, 'historico' => historico,
       'tela' => params[:route_context].to_s, 'parametros' => parametros_da_tela, 'contexto_tela' => contexto_da_tela,
       'locale' => I18n.locale.to_s,
       'arquivos' => Array(params[:arquivos]).map(&:to_s).first(::Autonomia::Guide::Arquivos::MAX_POR_TURNO) }

@@ -197,7 +197,7 @@ class Autonomia::Guide::ChatJob < ApplicationJob
     # A resposta deste pedido sai mesmo assim. A pergunta seguinte termina em falha: ao reabrir a conversa, a tela
     # mostra as mensagens com o "Tentar de novo", em vez de esperar um trabalho que não existe.
     Rails.logger.error("[autonomia][guide][chat_job] pergunta seguinte pedido=#{seguinte} mensagens=#{adiante.size} #{e.class}")
-    ::Autonomia::Guide::Turno.falhar(seguinte, ::Autonomia::Guide::Registro.new.diagnostico(erro: e.class.name)) if seguinte
+    ::Autonomia::Guide::Turno.nao_entrou_na_fila(seguinte, e) if seguinte
     {}
   end
 
