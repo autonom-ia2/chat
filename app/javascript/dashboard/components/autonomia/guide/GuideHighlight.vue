@@ -2,6 +2,7 @@
 import { ref, computed, watch, onBeforeUnmount, useTemplateRef } from 'vue';
 import { useRoute } from 'vue-router';
 import { useGuideHighlight } from 'dashboard/store/modules/guideHighlight';
+import { espacoDoGuia } from 'dashboard/composables/useEspacoDoGuia';
 import { acharDestaque, botoesQueAbrem } from 'dashboard/helper/destaqueDoGuia';
 import { BALAO, lugarDoBalao } from 'dashboard/helper/lugarDoBalao';
 
@@ -42,6 +43,7 @@ let fica = false;
 let tentativas = 0;
 let estavaNaJanela = true;
 let larguraDoLugar = 0;
+let guiaEmbaixo = 0;
 let resizeObs = null;
 let listening = false;
 // Declared up-front (real impl assigned below) so compute()/handlers can reference it without a
@@ -49,13 +51,15 @@ let listening = false;
 let stop = () => {};
 let start = () => {};
 
+// Onde a tela acaba: no celular, em cima da barra "ver os passos" do Guia.
+const fimDaTela = () => window.innerHeight - espacoDoGuia.embaixo;
 const noPonto = (x, y) => document.elementFromPoint?.(x, y);
 
 // O alvo inteiro na janela, com o anel em volta.
 const naJanela = el => {
   const { top, bottom } = el.getBoundingClientRect();
   const folga = PAD + BORDA;
-  return top >= folga && bottom <= window.innerHeight - folga;
+  return top >= folga && bottom <= fimDaTela() - folga;
 };
 // E sem nada na frente: não precisa rolar.
 const aVista = el => {
@@ -84,11 +88,11 @@ const compute = () => {
   }
   const r = targetEl.getBoundingClientRect();
   // Alvo maior que a janela: o anel abraça só a parte à vista, e o balão fica dentro dele.
-  const cobre = r.top < BORDA && r.bottom > window.innerHeight - BORDA;
-  const passaDoFim =
-    r.top < window.innerHeight && r.bottom > window.innerHeight;
+  const pe = fimDaTela();
+  const cobre = r.top < BORDA && r.bottom > pe - BORDA;
+  const passaDoFim = r.top < pe && r.bottom > pe;
   const topo = cobre ? BORDA : r.top - PAD;
-  const fim = cobre || passaDoFim ? window.innerHeight - BORDA : r.bottom + PAD;
+  const fim = cobre || passaDoFim ? pe - BORDA : r.bottom + PAD;
   const esquerda = Math.max(BORDA, r.left - PAD);
   box.value = {
     top: topo,
@@ -97,14 +101,20 @@ const compute = () => {
     height: fim - topo,
   };
   espera.value = targetEl.hasAttribute('data-guia-espera');
-  balao.value = lugarDoBalao(box.value, larguraDoBalao.value);
+  balao.value = lugarDoBalao(box.value, larguraDoBalao.value, pe);
 };
 
 const larguraEmVolta = el => el.parentElement?.clientWidth;
-// Com a tela na mesma largura, quem tira o lugar da janela é a pessoa, rolando. O balão do Guia na frente dele não conta.
+const mesmoEspaco = () =>
+  larguraEmVolta(targetEl) === larguraDoLugar &&
+  espacoDoGuia.embaixo === guiaEmbaixo;
+const guardarEspaco = () => {
+  larguraDoLugar = larguraEmVolta(targetEl);
+  guiaEmbaixo = espacoDoGuia.embaixo;
+};
+// Com a tela do mesmo tamanho, quem tira o lugar da janela é a pessoa, rolando. O balão do Guia na frente dele não conta.
 const notarSeEstaNaJanela = () => {
-  if (targetEl && larguraEmVolta(targetEl) === larguraDoLugar)
-    estavaNaJanela = naJanela(targetEl);
+  if (targetEl && mesmoEspaco()) estavaNaJanela = naJanela(targetEl);
 };
 const onScrollResize = () => {
   notarSeEstaNaJanela();
@@ -188,21 +198,24 @@ stop = () => {
 
 const trazer = el => {
   if (aVista(el)) return;
-  const cabe = el.getBoundingClientRect().height < window.innerHeight;
+  const cabe = el.getBoundingClientRect().height < fimDaTela();
   el.scrollIntoView?.({
     block: cabe ? 'center' : 'start',
     behavior: 'smooth',
   });
 };
 
-// O painel do Guia abriu ou fechou, as linhas quebraram de outro jeito e empurraram o lugar para fora da tela: ele volta.
+// O painel do Guia abriu ou fechou e as linhas quebraram de outro jeito, ou os passos dele subiram no pé do celular, e o
+// lugar saiu da vista: ele volta.
 // Se foi a pessoa que rolou, a tela fica onde ela deixou.
 const trazerDeVolta = () => {
   notarSeEstaNaJanela();
-  const largura = larguraEmVolta(targetEl);
-  if (largura === larguraDoLugar) return;
-  larguraDoLugar = largura;
-  if (estavaNaJanela) trazer(targetEl);
+  if (mesmoEspaco()) return;
+  const soAbriuEspaco =
+    larguraEmVolta(targetEl) === larguraDoLugar &&
+    espacoDoGuia.embaixo < guiaEmbaixo;
+  guardarEspaco();
+  if (estavaNaJanela && !soAbriuEspaco) trazer(targetEl);
 };
 
 // A luz acompanha o alvo: anda com ele quando o painel do Guia abre ou fecha ao lado, some se a tela recarrega e volta
@@ -247,7 +260,7 @@ start = (anchor, { fica: semPrazo = false, jaVistos } = {}) => {
       escondido = achado.abre ? anchor : null;
       trazer(el);
       estavaNaJanela = true;
-      larguraDoLugar = larguraEmVolta(el);
+      guardarEspaco();
       compute();
       attach();
       settleTimer = setTimeout(compute, 350); // recompute after smooth scroll settles
