@@ -171,7 +171,10 @@ class Carteira::SegurosParaOAgente
       preco_total_em_reais: Carteira::Campos.em_reais(apolice.valor_centavos), feito_em_outra_corretora: apolice.de_fora || nil }.compact
   end
 
-  def a_placa(apolice) = ((@mostrados.find { |uma| da_placa?(uma) } == apolice ? E_A_DELE : TAMBEM_E_A_DELE) if da_placa?(apolice))
+  # O de que ele perguntou, quando tem a placa; senão, o primeiro que tem.
+  def a_placa(apolice) = ((com_a_placa.first == apolice ? E_A_DELE : TAMBEM_E_A_DELE) if da_placa?(apolice))
+
+  def com_a_placa = [@detalhado, *@mostrados].compact.select { |apolice| da_placa?(apolice) }
 
   # Só do que vale ou vai valer.
   def coberturas(apolice)

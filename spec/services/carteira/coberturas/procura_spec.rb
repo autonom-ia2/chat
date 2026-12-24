@@ -387,6 +387,15 @@ RSpec.describe Carteira::Coberturas::Procura, :aggregate_failures do
       end
     end
 
+    it 'o número escrito no PDF com outra pontuação é o mesmo' do
+      apolice.update!(numero: 'EX2026001234')
+      com_o_texto('Apólice EX-2026.001234 Segurada CPF 123.456.789-09', 'Apólice EX-2026.001234 Condutor CPF 529.982.247-25',
+                  'Vidros: franquia R$ 420,00', guardado: lidas.except('so_dele'))
+      responde([['Vidros: franquia R$ 420,00', 3]])
+
+      expect(trechos).to eq(['Vidros: franquia R$ 420,00'])
+    end
+
     it 'no PDF do casal, a apólice em que ele é só o condutor não responde' do
       paginas = ['Apólice EX-2026.001234 Segurada CPF 123.456.789-09', 'Vidros: franquia R$ 420,00',
                  'Apólice EX-2026.009999 Segurado CPF 529.982.247-25 Condutora CPF 123.456.789-09 Farol: franquia R$ 888,00',

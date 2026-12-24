@@ -36,6 +36,14 @@ RSpec.describe Carteira::SegurosParaOAgente, :aggregate_failures do
     expect(dos_dois.call(nil)).to eq([['Carro Exemplo 2022', nil]] * 2)
   end
 
+  it 'com dois seguros da mesma placa, a marca vai no que a consulta pediu' do
+    2.times { |n| seguro("EX-#{n}", bem: 'Carro Exemplo 2022', placa: 'ABC1D23', fim_vigencia: hoje + 10 + n) }
+    marcas = ->(**consulta) { described_class.new(account, dele, placa: 'ABC1D23', **consulta).call[:seguros].pluck(:placa) }
+
+    expect(marcas.call).to eq([described_class::E_A_DELE, described_class::TAMBEM_E_A_DELE])
+    expect(marcas.call(seguro: '2')).to eq([described_class::TAMBEM_E_A_DELE, described_class::E_A_DELE])
+  end
+
   it 'só os deste CPF, nesta conta, com o que vale primeiro e sem os muito antigos' do
     seguro('VENCIDO', fim_vigencia: hoje - 5)
     seguro('CANCELADO', fim_vigencia: hoje + 90, cancelado_em: Time.current)
