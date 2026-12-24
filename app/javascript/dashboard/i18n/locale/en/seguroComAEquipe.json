@@ -69,6 +69,7 @@
     "FALHOU_FORA_DO_PRAZO": "The agent could not answer {nome}.",
     "FALTA": "Now it is up to you to answer {nome}.",
     "FALTA_PORQUE": "The agent did not find everything and said the team will confirm.",
+    "FALTA_QUANDO_ESCREVER": "You can answer when {nome} writes again.",
     "A_PERGUNTA": "The question: “{pergunta}”",
     "TENTAR_DE_NOVO": "Try again",
     "ESCOLHER": {

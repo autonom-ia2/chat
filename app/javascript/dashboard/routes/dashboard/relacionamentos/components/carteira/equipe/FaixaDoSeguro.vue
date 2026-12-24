@@ -42,6 +42,8 @@ const props = defineProps({
   foraDoPrazo: { type: Boolean, default: false },
   // O WhatsApp oficial chama o cliente com um modelo. Os outros canais, não.
   porModelo: { type: Boolean, default: true },
+  // No Instagram e no Messenger a pessoa pode ter mais dias que o agente.
+  podeResponder: { type: Boolean, default: true },
   // Só um modelo de mensagem chama o cliente agora, e ninguém mandou ainda.
   faltaChamar: { type: Boolean, default: false },
   // O modelo que a caixa tem para mandar: 'pronto' | 'em_analise' | 'nenhum'
@@ -108,7 +110,10 @@ const frase = computed(() => {
 // O que o agente já disse, ou o que acontece depois das 24 horas, dito antes do
 // toque e depois dele.
 const depois = computed(() => {
-  if (props.estado === 'falta') return ts('FALTA_PORQUE');
+  if (props.estado === 'falta')
+    return soQuandoEscrever.value && !props.podeResponder
+      ? ts('FALTA_QUANDO_ESCREVER')
+      : ts('FALTA_PORQUE');
   if (props.estado !== 'lendo' && soQuandoEscrever.value)
     return ts('QUANDO_ESCREVER');
   if (pedindo.value) return props.faltaChamar ? ts('DEPOIS') : '';

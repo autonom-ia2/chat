@@ -1015,14 +1015,29 @@ describe('passado o prazo, fora do WhatsApp oficial', () => {
     expect(cuida()).toBe(true);
   });
 
-  it('quando falta a pessoa responder, não diz que é o agente, e o aviso do prazo aparece', async () => {
+  it('quando falta a pessoa responder, e ela ainda pode, diz por quê', async () => {
     await montar(
-      fora('SEM_PDF', { estado: 'falta', pergunta: 'Cobre vidro?' })
+      fora('SEM_PDF', { estado: 'falta', pergunta: 'Cobre vidro?' }),
+      conversa({ can_reply: true })
     );
     expect(faixa().text()).toContain('Falta você responder a Marcela.');
     expect(faixa().text()).toContain('Cobre vidro?');
-    expect(faixa().text()).not.toContain('O agente responde quando');
-    expect(cuida()).toBe(false);
+    expect(peca.find('[data-depois]').text()).toBe(
+      'O agente não achou tudo e avisou que a equipe confirma.'
+    );
+  });
+
+  it('quando nem a pessoa pode responder, diz quando dá, no lugar do aviso do prazo', async () => {
+    await montar(
+      fora('SEM_PDF', { estado: 'falta', pergunta: 'Cobre vidro?' }),
+      conversa({ can_reply: false })
+    );
+    expect(faixa().text()).toContain('Falta você responder a Marcela.');
+    expect(faixa().text()).toContain('Cobre vidro?');
+    expect(peca.find('[data-depois]').text()).toBe(
+      'Você responde quando Marcela escrever de novo.'
+    );
+    expect(cuida()).toBe(true);
   });
 
   it('enquanto o PDF é lido, não promete a resposta', async () => {
