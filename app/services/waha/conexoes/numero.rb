@@ -40,6 +40,11 @@ module Waha::Conexoes::Numero
     pais + numero[3..]
   end
 
+  # O mesmo WhatsApp, escrito com ou sem o nono dígito, com ou sem o +: dois telefones completos são o mesmo quando isto é igual.
+  def comparavel(telefone)
+    sem_o_nove(sem_digito_do_whatsapp(digitos(telefone)))
+  end
+
   def digitos(texto)
     texto.to_s.delete('^0-9')
   end

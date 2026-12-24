@@ -5,7 +5,9 @@
 #   Crm::Relacao.proxima_ligada?(account)    -> a conta tem "Pessoa próxima" (flag `agente_sabe_quem_fala`)?
 #   Crm::Relacao.que_vale(contact)           -> a relação do contato hoje: com a flag de pessoa próxima desligada, quem
 #                                               foi marcado como próximo volta a "interessado", sem perder a marca
-#   Crm::Relacao.fora_do_funil?(contact)     -> não vira card sozinho (quem cria card automático pergunta aqui)
+#   Crm::Relacao.fora_do_funil?(contact)     -> não vira card sozinho (quem cria card automático pergunta aqui). Vale também, com
+#                                               ou sem a flag, para o número da equipe que recebeu um aviso nosso nas últimas
+#                                               24 h (#4010, Crm::AvisoNoWhatsapp::Marca)
 #   Crm::Relacao.cards_do_funil(account)     -> os cards que contam nos Números (sem os de parceiro e não é negócio)
 #   Crm::Relacao.condicao_sql(account)       -> a mesma regra em SQL, para consulta escrita à mão (nil com a flag
 #                                               desligada); vai somada ao escopo de quem vê, nunca no lugar dele
@@ -48,7 +50,9 @@ module Crm::Relacao
   end
 
   def fora_do_funil?(contact)
-    contact.present? && que_vale(contact) != 'interessado' && ligada?(contact.account)
+    return false if contact.blank?
+
+    (que_vale(contact) != 'interessado' && ligada?(contact.account)) || Crm::AvisoNoWhatsapp::Marca.de(contact).present?
   end
 
   def cards_do_funil(account)

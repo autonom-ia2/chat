@@ -74,6 +74,20 @@ RSpec.describe Crm::Conversations::CardSyncer do
       expect(Crm::CardConversation.where(card: feito_a_mao, conversation: conversation)).to exist
     end
 
+    # #4010: a dona que responde ao aviso não vira cliente. O card que ela já tinha segue a conversa.
+    it 'does not auto-create a card for the team number that got an alert, and keeps the one it had', :aggregate_failures do
+      account, conversation, message, pipeline, stage = cenario(:interessado)
+      account.disable_features!('contato_relacao')
+      Crm::AvisoNoWhatsapp::Marca.gravar(account.id, '+551187654321', 'caso' => 'summary')
+      described_class.new(conversation: conversation, message: message).perform
+      expect(account.crm_cards).to be_blank
+
+      dela = account.crm_cards.create!(pipeline: pipeline, stage: stage, contact: conversation.contact, inbox: conversation.inbox, title: 'Teste')
+      described_class.new(conversation: conversation, message: message).perform
+      expect(account.crm_cards).to contain_exactly(dela)
+      expect(Crm::CardConversation.where(card: dela, conversation: conversation)).to exist
+    end
+
     it 'still auto-creates the card for an interessado contact' do
       account, conversation, message = cenario(:interessado)
 

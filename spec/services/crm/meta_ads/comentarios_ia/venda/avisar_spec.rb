@@ -95,4 +95,31 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Venda::Avisar do
 
     expect(Notification.direct_parado.sole).to have_attributes(user_id: outra.id, primary_actor: inbox.channel)
   end
+
+  describe 'no WhatsApp' do
+    let(:no_whatsapp) { Crm::MetaAds::ComentariosIa::Venda::NoWhatsapp }
+
+    it 'aceito só no WhatsApp também conta como avisado, e o job refeito não manda de novo', :aggregate_failures do
+      allow(no_whatsapp).to receive(:avisar).and_return(1)
+      2.times { described_class.interesse(sale, 'wants') }
+
+      expect(sale.reload.alerted_at).to be_present
+      expect(no_whatsapp).to have_received(:avisar)
+        .once.with(account, user, { 'caso' => 'wants', 'conversation_id' => conversation.id, 'message_id' => message.id })
+    end
+
+    it 'a falha do navegador não apaga o aviso que o WhatsApp aceitou' do
+      allow(no_whatsapp).to receive(:avisar).and_return(1)
+      allow(Notification::PushNotificationService).to receive(:new).and_raise(StandardError)
+
+      expect(described_class.interesse(sale, 'wants')).to eq(1)
+    end
+
+    it 'o Direct parado também vai, com a caixa' do
+      allow(no_whatsapp).to receive(:avisar).and_return(0)
+      described_class.direct_parado(inbox)
+
+      expect(no_whatsapp).to have_received(:avisar).with(account, user, { 'caso' => 'direct_stopped', 'inbox_id' => inbox.id })
+    end
+  end
 end

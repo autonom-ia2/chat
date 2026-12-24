@@ -25551,6 +25551,46 @@
     ],
     "sem_corpo": false
   },
+  "PUT avisos_da_venda": {
+    "campos": {
+      "direct_stopped": {
+        "padrao": true,
+        "tipo": "booleano",
+        "um_de": [
+          true,
+          false
+        ]
+      },
+      "no_phone": {},
+      "phone": {
+        "tipo": "string"
+      },
+      "price": {
+        "padrao": true,
+        "tipo": "booleano",
+        "um_de": [
+          true,
+          false
+        ]
+      },
+      "wants": {
+        "padrao": true,
+        "tipo": "booleano",
+        "um_de": [
+          true,
+          false
+        ]
+      }
+    },
+    "completo": true,
+    "controller": "api/v1/accounts/avisos_da_venda#update",
+    "modelo": "Crm::MetaAdsSaleAlert",
+    "origem": [
+      "app/controllers/api/v1/accounts/avisos_da_venda_controller.rb#update",
+      "app/controllers/api/v1/accounts/avisos_da_venda_controller.rb#avisos_params"
+    ],
+    "sem_corpo": false
+  },
   "PUT brand_kits/:id": {
     "campos": {
       "appearance": {

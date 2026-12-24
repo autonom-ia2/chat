@@ -1,12 +1,13 @@
 # Vender na conversa (#4010): avisa a equipe de que alguém quer comprar, ou perguntou um preço que a atendente não sabe, e de que o
-# Direct parou. O sino é criado para cada pessoa que recebe (QuemRecebe), com ou sem aparelho, e o navegador inscrito toca na hora.
+# Direct parou. O sino é criado para cada pessoa que recebe (QuemRecebe), com ou sem aparelho, o navegador inscrito toca na hora, e o WhatsApp que ela
+# deixou recebe a mensagem (NoWhatsapp).
 #
-# `alerted_at` só é gravado quando um navegador aceitou o aviso. Sem isso, a atendente pede o WhatsApp no turno seguinte. Aceito não
+# `alerted_at` só é gravado quando um navegador ou o WhatsApp aceitou o aviso. Sem isso, a atendente pede o WhatsApp no turno seguinte. Aceito não
 # prova que tocou: é o que o serviço de push responde. O aplicativo (FCM) também recebe, mas não conta: ninguém confirma a entrega.
 class Crm::MetaAds::ComentariosIa::Venda::Avisar
   VENDA = Crm::MetaAds::ComentariosIa::Venda
 
-  # sale: o interesse. caso: 'wants' ou 'price'. -> em quantos navegadores o aviso foi aceito.
+  # sale: o interesse. caso: 'wants' ou 'price'. -> em quantos lugares o aviso foi aceito (navegadores e WhatsApp).
   def self.interesse(sale, caso)
     message = caso == 'price' ? sale.price_message : sale.wants_message
     return 0 if message.nil?
@@ -22,19 +23,22 @@ class Crm::MetaAds::ComentariosIa::Venda::Avisar
     return 0 if conversation.contact.blocked?
 
     pessoas = VENDA::QuemRecebe.new(account: conversation.account, conversation: conversation).pessoas(caso)
-    new(conversation.account, pessoas).call(notification_type: 'venda_no_direct', primary_actor: conversation, secondary_actor: message,
-                                            meta: { 'caso' => caso })
+    new(conversation.account, pessoas, 'caso' => caso, 'conversation_id' => conversation.id, 'message_id' => message.id)
+      .call(notification_type: 'venda_no_direct', primary_actor: conversation, secondary_actor: message, meta: { 'caso' => caso })
   end
 
   # quem_fez: o id de quem tirou ou parou a atendente. Essa pessoa já sabe.
   def self.direct_parado(inbox, quem_fez: nil)
     pessoas = VENDA::QuemRecebe.new(account: inbox.account).pessoas('direct_stopped').reject { |user| user.id == quem_fez }
-    new(inbox.account, pessoas).call(notification_type: 'direct_parado', primary_actor: inbox.channel)
+    new(inbox.account, pessoas, 'caso' => 'direct_stopped', 'inbox_id' => inbox.id)
+      .call(notification_type: 'direct_parado', primary_actor: inbox.channel)
   end
 
-  def initialize(account, pessoas)
+  # no_whatsapp: o mesmo aviso, para o WhatsApp (Crm::AvisoNoWhatsapp::Aviso).
+  def initialize(account, pessoas, no_whatsapp)
     @account = account
     @pessoas = pessoas
+    @no_whatsapp = no_whatsapp
   end
 
   # O texto sai no idioma da conta. Uma pessoa que falha não para as outras.
@@ -48,7 +52,17 @@ class Crm::MetaAds::ComentariosIa::Venda::Avisar
 
   def avisar(user, aviso)
     notification = criar(user, aviso)
-    notification ? Notification::PushNotificationService.new(notification: notification).perform : 0
+    return 0 if notification.nil?
+
+    # O WhatsApp primeiro: ele guarda o próprio erro, e o do navegador não o impede.
+    VENDA::NoWhatsapp.avisar(@account, user, @no_whatsapp) + no_navegador(notification)
+  rescue StandardError => e
+    ChatwootExceptionTracker.new(e, account: @account).capture_exception
+    0
+  end
+
+  def no_navegador(notification)
+    Notification::PushNotificationService.new(notification: notification).perform
   rescue StandardError => e
     ChatwootExceptionTracker.new(e, account: @account).capture_exception
     0

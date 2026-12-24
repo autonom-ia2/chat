@@ -103,4 +103,28 @@ RSpec.describe Crm::Relacao do
       expect(described_class.cards_do_funil(outra)).to be_empty
     end
   end
+
+  # #4010: a dona que responde ao aviso não vira cliente no funil.
+  context 'with um aviso nosso nas últimas 24 horas' do
+    let(:dona) { create(:contact, account: account, phone_number: '+5511987654321') }
+
+    before { Crm::AvisoNoWhatsapp::Marca.gravar(account.id, '+551187654321', 'caso' => 'direct_stopped', 'inbox_id' => 1) }
+
+    it 'não vira card sozinha, também com as flags desligadas; os outros seguem no funil', :aggregate_failures do
+      expect(described_class.fora_do_funil?(dona)).to be(true)
+      expect(described_class.fora_do_funil?(interessado)).to be(false)
+    end
+
+    it 'o card que ela já tinha continua nos Números' do
+      dela = card(dona)
+
+      expect(described_class.cards_do_funil(account)).to contain_exactly(dela)
+    end
+
+    it 'com o Redis fora do ar, ela segue no funil' do
+      allow(Redis::Alfred).to receive(:get).and_raise(Redis::CannotConnectError)
+
+      expect(described_class.fora_do_funil?(dona)).to be(false)
+    end
+  end
 end

@@ -87,4 +87,33 @@ RSpec.describe Autonomia::Agents::QuemFala do
     expect(described_class.no_comentario(comentario, inbox)).to be_proxima
     expect(described_class.no_comentario(comentario, create(:inbox, account: account))).not_to be_proxima
   end
+
+  # #4010: quem recebeu um aviso nosso é da equipe.
+  describe 'quem recebeu um aviso no WhatsApp nas últimas 24 horas' do
+    before do
+      contact.update!(phone_number: '+5511987654321')
+      Crm::AvisoNoWhatsapp::Marca.gravar(account.id, '+551187654321', 'caso' => 'direct_stopped', 'inbox_id' => inbox.id)
+    end
+
+    it 'o agente recebe a regra, com o aviso e o link, também com as duas flags desligadas e na Lia', :aggregate_failures do
+      lia = Autonomia::Agents::Agent.new(account: account, agent_type: 'insurance_quote')
+      expect(quem(agent: lia).regra).to start_with(described_class::DA_EQUIPE).and include("/settings/inboxes/#{inbox.id}")
+
+      account.disable_features!('contato_relacao', 'agente_sabe_quem_fala')
+      expect(described_class.new(Contact.find(contact.id), inbox: inbox).regra).to start_with(described_class::DA_EQUIPE)
+    end
+
+    it 'vence pessoa próxima, que calaria o agente', :aggregate_failures do
+      contact.update!(relacao: :proxima)
+
+      expect(quem.proxima?).to be(false)
+      expect(quem.regra).to start_with(described_class::DA_EQUIPE)
+    end
+
+    it 'com o Redis fora do ar, vale a regra de antes' do
+      allow(Redis::Alfred).to receive(:get).and_raise(Redis::CannotConnectError)
+
+      expect(quem.regra).to be_nil
+    end
+  end
 end
