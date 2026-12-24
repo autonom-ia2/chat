@@ -22,7 +22,7 @@ class Autonomia::Agents::Operate::ResponderAoEventoDaCobertura < Autonomia::Agen
 
   private
 
-  def nota = @evento.nota_do_sistema(ditas_na_ligacao)
+  def nota = @evento.nota_do_sistema(ditas_na_ligacao, pdf_aqui: ENTREGA_DO_PDF.vai_nesta_conversa?(@conversation))
 
   # O que ele já ouviu na ligação não se repete: ali, calar pode ser a resposta.
   def insiste? = ditas_na_ligacao.empty?

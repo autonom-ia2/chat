@@ -1,27 +1,37 @@
 // #4066 — a opção "Responder sobre o seguro do cliente" de cada agente, lida de `agente.seguro_do_cliente` (o servidor só
 // manda na conta que tem a opção e no agente que pode tê-la: Autonomia::Agents::OpcaoDoSeguro).
-// Um passo por vez: primeiro os seguros, depois o WhatsApp (o oficial ou o do celular, #4147).
+// Um passo por vez: primeiro os seguros, depois o canal. Ela funciona no WhatsApp (o oficial ou o do celular), no Instagram, no
+// Messenger, no site e no e-mail (#4147): são os `canais`, cada um com o tipo dele (`canal`).
 export const CHAVE_DO_SEGURO = 'responde_sobre_o_seguro';
 
 export const FALTA = {
   SEGUROS: 'seguros',
-  // Há WhatsApp na conta, e o agente não atende nele.
+  // Há canal em que ela funciona, e o agente não atende em nenhum.
   CANAL: 'canal',
-  // Não há WhatsApp na conta.
+  // Não há canal em que ela funcione. Conectar o WhatsApp é o caminho: é onde o cliente está.
   CONECTAR: 'conectar',
-  // O agente atende num WhatsApp que está desconectado.
+  // Os canais em que ele atende com ela estão desconectados.
   RECONECTAR: 'reconectar',
 };
 
-// Onde o agente atende, com a opção (`atende_no`): atendendo em mais de um WhatsApp, vale o conectado.
+export const ehWhatsapp = canal => canal?.canal === 'whatsapp';
+
+// Entre os canais em que dá para colocar o agente, o WhatsApp vem primeiro.
+export const preferidos = canais => {
+  const whatsapps = canais.filter(ehWhatsapp);
+  return whatsapps.length ? whatsapps : canais;
+};
+
+// Onde o agente atende, com a opção: `funciona_em`, os conectados; `atende_no`, o que a tela resolve quando nenhum está.
 export const comOndeAtende = (seguro, conectado) => {
   const canais = seguro.atende_em || [];
-  const funciona = canais.find(conectado);
+  const funcionaEm = canais.filter(conectado);
   return {
     ...seguro,
     canais: seguro.canais || [],
-    atende_no: funciona || canais[0] || null,
-    desconectado: canais.length > 0 && !funciona,
+    funciona_em: funcionaEm,
+    atende_no: funcionaEm[0] || canais[0] || null,
+    desconectado: canais.length > 0 && !funcionaEm.length,
   };
 };
 
@@ -41,7 +51,7 @@ export const faixaDoExemplo = t => ({
 });
 
 // O nome do canal escolhido em que o agente não responde sobre o seguro, ou '' (opção desligada, nada escolhido ou um
-// WhatsApp em que ela funciona).
+// canal em que ela funciona).
 export const canalSemSeguro = (seguro, canais, inboxId) => {
   if (!seguro?.ligado || !inboxId) return '';
   if (seguro.canais?.some(({ id }) => id === inboxId)) return '';

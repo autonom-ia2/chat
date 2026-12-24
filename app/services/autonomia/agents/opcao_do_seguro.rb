@@ -26,13 +26,15 @@ module Autonomia::Agents::OpcaoDoSeguro
       agent.config.to_h['system_key'].blank?
   end
 
-  # nil sem a flag: nada mais é lido. `canais`: aqueles em que a consulta funciona (Carteira::NumeroDaConversa).
+  # nil sem a flag: nada mais é lido. `canais`: aqueles em que a consulta funciona (Carteira::NumeroDaConversa), com o tipo de cada um
+  # (`canal`, como em CanaisOcupadosFinder; o de API aqui é sempre o WhatsApp por QR Code).
   def da_conta(account)
     return unless ::Autonomia::Agents::Tools::Native::SegurosDoCliente.ligada?(account)
 
     { 'tem_seguros' => ::Carteira::ClienteDoNumero.alguem_na_carteira?(account),
-      'canais' => account.inboxes.where(channel: oficiais(account)).or(account.inboxes.where(channel: por_qr_code(account)))
-                         .order(:name, :id).pluck(:id, :name).map { |id, nome| { 'id' => id, 'nome' => nome } } }
+      'canais' => canais(account).order(:name, :id).pluck(:id, :name, :channel_type).map do |id, nome, tipo|
+        { 'id' => id, 'nome' => nome, 'canal' => ::Autonomia::CanaisOcupadosFinder::CANAL_DO_TIPO.fetch(tipo, 'whatsapp') }
+      end }
   end
 
   # `conta`: o de `da_conta`, lido uma vez por resposta. `atende_em`: os canais de `canais` em que este agente atende. Sobre os
@@ -46,6 +48,12 @@ module Autonomia::Agents::OpcaoDoSeguro
     conta.merge('ligado' => ligada?(agent), 'atende_em' => atende_em, 'oficiais' => conta['canais'], 'atende_no' => atende_em.first)
   end
 
+  def canais(account)
+    caixas = account.inboxes
+    caixas.where(channel: oficiais(account)).or(caixas.where(channel: por_qr_code(account)))
+          .or(caixas.where(channel_type: ::Carteira::PessoaDoCanal::CANAIS))
+  end
+
   def oficiais(account)
     ::Channel::Whatsapp.where(account_id: account.id, provider: ::Autonomia::Agents::Operate::RitmoDoCanal::PROVEDOR_OFICIAL)
   end
@@ -53,5 +61,5 @@ module Autonomia::Agents::OpcaoDoSeguro
   def por_qr_code(account)
     ::Channel::Api.where(account_id: account.id).where("additional_attributes ->> 'provider' = ?", 'waha')
   end
-  private_class_method :oficiais, :por_qr_code
+  private_class_method :canais, :oficiais, :por_qr_code
 end

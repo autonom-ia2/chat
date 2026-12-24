@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2026_12_24_110638) do
+ActiveRecord::Schema[8.0].define(version: 2026_12_24_195702) do
   # These extensions should be enabled to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pg_stat_statements"
@@ -2351,6 +2351,7 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_24_110638) do
     t.datetime "updated_at", null: false
     t.string "numero"
     t.datetime "consultada_em"
+    t.datetime "outra_pessoa_em"
     t.index ["account_id"], name: "index_carteira_confirmacoes_on_account_id"
     t.index ["contact_inbox_id"], name: "index_carteira_confirmacoes_on_contact_inbox_id", unique: true
   end

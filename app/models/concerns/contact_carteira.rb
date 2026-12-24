@@ -9,9 +9,9 @@ module ContactCarteira
   included do
     has_many :apolices, class_name: 'Carteira::Apolice', dependent: :destroy
 
-    # #4147: a ficha passou para outro WhatsApp. O que foi dito antes não prova quem é o de agora. Vem antes do `preservar`: também
+    # #4147: a ficha passou para outro WhatsApp, ou outro e-mail. O que foi dito antes não prova quem é o de agora. Vem antes do `preservar`: também
     # muda os atributos.
-    before_update(if: :will_save_change_to_custom_attributes?) { Carteira::NumeroDaConversa.marcar_troca(self) }
+    before_update(if: -> { will_save_change_to_custom_attributes? || will_save_change_to_email? }) { Carteira::NumeroDaConversa.marcar_troca(self) }
 
     # #4066: a marca do telefone que a própria pessoa pode ter informado, e a da troca de WhatsApp (#4147), não saem com a gravação de
     # quem leu a ficha antes delas.

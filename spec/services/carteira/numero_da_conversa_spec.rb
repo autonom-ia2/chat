@@ -190,6 +190,7 @@ RSpec.describe Carteira::NumeroDaConversa, :aggregate_failures do
     oficial = create(:conversation, account: account, inbox: canal.inbox, contact: contato, contact_inbox: vinculo)
 
     expect(described_class.da(oficial)).to have_attributes(telefone: '5511900000031', chave: nil)
-    expect(described_class.conhecido?(create(:conversation, account: account))).to be(false)
+    de_outro_sistema = create(:conversation, account: account, inbox: create(:channel_api, account: account).inbox)
+    expect(described_class.conhecido?(de_outro_sistema)).to be(false)
   end
 end

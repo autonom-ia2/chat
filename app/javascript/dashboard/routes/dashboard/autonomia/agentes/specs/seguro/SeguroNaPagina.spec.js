@@ -54,7 +54,8 @@ vi.mock('dashboard/components-next/dialog/Dialog.vue', () => ({
   },
 }));
 
-const CORRETORA = { id: 5, nome: 'WhatsApp da corretora' };
+const CORRETORA = { id: 5, nome: 'WhatsApp da corretora', canal: 'whatsapp' };
+const NO_SITE = { id: 6, nome: 'Chat do site', canal: 'site' };
 const SITE = {
   inbox_id: 6,
   name: 'Chat do site',
@@ -157,6 +158,32 @@ describe('SeguroNaPagina', () => {
     expect(tela.find('[data-dialogo]').exists()).toBe(false);
   });
 
+  it('o WhatsApp vem primeiro; sem ele, o único canal em que ela funciona', async () => {
+    const livre = { ...SITE, occupied_by: null };
+    const doisTipos = montar({
+      seguro: { canais: [CORRETORA, NO_SITE] },
+      canais: [WHATS, livre],
+      atuais: [],
+    });
+    expect(doisTipos.get('[data-resolver]').text()).toBe(
+      'Colocar no WhatsApp da corretora'
+    );
+
+    const soOSite = montar({
+      seguro: { canais: [NO_SITE] },
+      canais: [livre],
+      atuais: [],
+    });
+    expect(soOSite.get('[data-passo] p').text()).toBe(
+      'Falta escolher onde Clara atende.'
+    );
+    await soOSite.get('[data-resolver]').trigger('click');
+    expect(soOSite.get('[data-dialogo] h2').text()).toBe(
+      'Colocar Clara no Chat do site?'
+    );
+    expect(soOSite.get('[data-confirmar]').text()).toBe('Colocar Clara');
+  });
+
   it('com outro agente lá, diz quem sai e avisa que ele fica sem canal', async () => {
     const tela = montar({ canais: [DA_BIA, SITE] });
     await tela.get('[data-resolver]').trigger('click');
@@ -243,11 +270,13 @@ describe('SeguroNaPagina', () => {
 
   it('sem um canal certo para trocar direto, abre a gaveta de sempre', async () => {
     const doisWhatsapp = montar({
-      seguro: { canais: [CORRETORA, { id: 8, nome: 'Filial' }] },
+      seguro: {
+        canais: [CORRETORA, { id: 8, nome: 'Filial', canal: 'whatsapp' }],
+      },
       canais: [WHATS, { inbox_id: 8, name: 'Filial', occupied_by: null }],
     });
     expect(doisWhatsapp.get('[data-resolver]').text()).toBe(
-      'Escolher o WhatsApp'
+      'Escolher outro canal'
     );
     await doisWhatsapp.get('[data-resolver]').trigger('click');
     expect(doisWhatsapp.emitted('escolherCanal')).toHaveLength(1);

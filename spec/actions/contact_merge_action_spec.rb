@@ -48,7 +48,9 @@ describe ContactMergeAction do
 
       contact_merge
 
-      expect(base_contact.reload.additional_attributes).to eq('city' => 'Santos', 'instagram_profile_read' => { 'inbox_id' => 1, 'at' => 10 })
+      # As duas têm e-mails diferentes, e quem fica guarda quando ele trocou (#4147).
+      lida = base_contact.reload.additional_attributes.except(Carteira::NumeroDaConversa::EMAIL_TROCOU_EM)
+      expect(lida).to eq('city' => 'Santos', 'instagram_profile_read' => { 'inbox_id' => 1, 'at' => 10 })
     end
 
     # #3071: a ficha nova promete que as etiquetas do absorvido passam para o que fica.

@@ -38,7 +38,9 @@ RSpec.describe Autonomia::Agents::Voz::SeguroNaLigacao, :aggregate_failures do
   end
 
   it 'vai à ligação do WhatsApp oficial, e não à dos outros canais nem à da corretora sem seguro' do
-    outra = conversa_na(create(:inbox, account: account))
+    # No site o texto consulta, e a ligação não: ela é só do WhatsApp.
+    outra = conversa_na(create(:channel_widget, account: account).inbox)
+    expect(consulta.no_turno?(outra)).to be(true)
     partes = ->(conversation) { Autonomia::Agents::Voz::Instrucao.partes(agent: agent, conversation: conversation) }
 
     expect(nome_nas_ferramentas(conversa)).to include(consulta::SLUG)

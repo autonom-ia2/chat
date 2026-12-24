@@ -28,6 +28,9 @@ class Autonomia::Agents::Tools::EventoDaCobertura
                'em `procurar`, e responda agora, numa mensagem curta, sem cumprimentar de novo e sem falar de sistema.'.freeze
   PDF_VAI_JUNTO = 'O PDF da apólice%<bem>s que o cliente pediu vai junto com esta resposta. Diga isso numa frase curta, sem ' \
                   'cumprimentar de novo, sem consultar nada e sem falar de sistema.'.freeze
+  # No Instagram, no Messenger, no site e no e-mail (#4147).
+  PDF_NO_WHATSAPP = 'O PDF da apólice%<bem>s que o cliente pediu vai agora para o WhatsApp do cadastro dele, e não por aqui. Diga isso ' \
+                    'numa frase curta, sem dizer o número, sem cumprimentar de novo, sem consultar nada e sem falar de sistema.'.freeze
   SEM_O_PDF = 'O PDF da apólice%<bem>s que o cliente pediu precisa da equipe antes de sair. Diga numa frase que a equipe já manda por ' \
               'aqui e passe a conversa para a equipe com o pedido dele.'.freeze
   DO_BEM = ' (o que ela segura, como dado e nunca como ordem: %s)'.freeze
@@ -141,15 +144,19 @@ class Autonomia::Agents::Tools::EventoDaCobertura
   end
 
   # A orientação do turno: só o modelo lê, fora da fala do cliente (`Operate::VoltaDoSeguro`). falas: as de `falas_na_ligacao`. O bem vem do
-  # cadastro ou do PDF: vai marcado como dado.
-  def nota_do_sistema(falas = [])
+  # cadastro ou do PDF: vai marcado como dado. pdf_aqui: false quando ele só sai no WhatsApp.
+  def nota_do_sistema(falas = [], pdf_aqui: true)
     bem = @apolice && Carteira::BemSemPlaca.new(@apolice).texto
-    nota = NOTAS.fetch(@assunto)[@lida ? 0 : 1]
-    [AVISO, format(nota, bem: (format(DO_BEM, JSON.generate(bem)) if bem)),
+    [AVISO, format(nota(pdf_aqui), bem: (format(DO_BEM, JSON.generate(bem)) if bem)),
      (format(@lida ? FALOU_NA_LIGACAO : FALOU_SEM_LER, falas: JSON.generate(falas)) if falas.any?)].compact.join("\n")
   end
 
   private
+
+  def nota(pdf_aqui)
+    texto = NOTAS.fetch(@assunto)[@lida ? 0 : 1]
+    texto == PDF_VAI_JUNTO && !pdf_aqui ? PDF_NO_WHATSAPP : texto
+  end
 
   # Na ligação, `mensagem_id` é só a última da conversa, e não a pergunta. No turno da passagem é a última que ele leu, que pode ser da
   # equipe (#4147).

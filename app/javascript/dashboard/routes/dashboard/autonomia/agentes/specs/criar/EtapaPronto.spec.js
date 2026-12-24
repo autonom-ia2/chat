@@ -45,6 +45,9 @@ describe('EtapaPronto', () => {
     expect(wrapper.get('h1').text()).toBe(
       'Falta conectar o WhatsApp para Duda começar'
     );
+    expect(
+      montar({ desconectado: true, tipoDoCanal: 'facebook' }).get('h1').text()
+    ).toBe('Falta conectar o Messenger para Duda começar');
     expect(wrapper.get('[data-agora]').text()).toBe(
       'Depois de conectar, quem mandar mensagem no WhatsApp da Loja fala com Duda.'
     );

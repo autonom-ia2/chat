@@ -1021,6 +1021,7 @@ onMounted(() => {
       :ajudante="ajudante"
       :com-passo="Boolean(passoNoPronto)"
       :desconectado="doSeguro.falta.value === FALTA.RECONECTAR"
+      :tipo-do-canal="doSeguro.seguro.value?.atende_no?.canal"
       @ver="verAgente"
       @voltar="irParaLista"
     >
@@ -1051,7 +1052,7 @@ onMounted(() => {
         v-if="passoNoPronto"
         :nome="nome"
         :falta="passoNoPronto"
-        :canal="doSeguro.seguro.value.atende_no?.nome"
+        :canal="doSeguro.seguro.value.atende_no"
         @resolver="doSeguro.irResolver"
       />
     </EtapaPronto>

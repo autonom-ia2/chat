@@ -3,10 +3,12 @@
 # dois números para a mesma pessoa, e a confirmação de um não vale para o outro. Quem grava é Carteira::ClienteDoNumero.
 #
 # `documento` é o CPF confirmado, na forma de comparação (Relacionamentos::NumeroDeDocumento#canonico), cifrado como em
-# Relacionamentos::Documento. `numero` é o número para o qual ela vale, onde o vínculo não o prende (WhatsApp por QR Code,
-# Carteira::NumeroDaConversa#chave; #4147). Nunca aparece em `inspect`, no JSON do model nem em mensagem de erro.
+# Relacionamentos::Documento. `numero` é para quem ela vale, onde o vínculo não basta (#4147): o número, no WhatsApp por QR Code
+# (Carteira::NumeroDaConversa#chave), e o que faz as vezes dele nos canais sem número (Carteira::PessoaDoCanal#chave). Nunca aparece
+# em `inspect`, no JSON do model nem em mensagem de erro.
 # `consultada_em` é a data da primeira vez que o agente mostrou seguro neste vínculo, com ou sem CPF (Carteira::CorteDoHistorico). A linha
 # que só tem ela, sem `documento`, não é confirmação.
+# `outra_pessoa_em`: a conversa que já existia até aqui pode ter o seguro de quem confirmou antes neste vínculo (Carteira::CopiaPorEmail).
 class Carteira::Confirmacao < ApplicationRecord
   self.table_name = 'carteira_confirmacoes'
 
@@ -18,6 +20,8 @@ class Carteira::Confirmacao < ApplicationRecord
   belongs_to :contact_inbox
 
   validate :numero_da_conta, if: :will_save_change_to_contact_inbox_id?
+
+  before_update :guardar_outra_pessoa, if: -> { will_save_change_to_documento? && documento_in_database.present? }
 
   # Antes de o seguro sair (Carteira::ClienteDoNumero#seguros): é dela que Carteira::CorteDoHistorico parte. -> a data está guardada?
   def self.mostrou?(contact_inbox, account)
@@ -35,6 +39,12 @@ class Carteira::Confirmacao < ApplicationRecord
   end
 
   private
+
+  # Na mesma gravação do CPF novo: quem lê um lê o outro. No site só a conversa de quem confirmou antes tem o seguro dele, e ela é de antes
+  # daquela confirmação: a que o outro abriu depois segue com a cópia.
+  def guardar_outra_pessoa
+    self.outra_pessoa_em = contact_inbox.inbox.web_widget? ? confirmada_em_in_database : Time.current
+  end
 
   # O banco só confere que o vínculo existe, não de que conta ele é.
   def numero_da_conta

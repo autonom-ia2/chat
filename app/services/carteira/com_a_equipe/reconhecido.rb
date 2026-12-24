@@ -1,6 +1,7 @@
 # O que o agente vê dos seguros de quem está na conversa (#4148), só para conferir: a mesma resposta de Carteira::ClienteDoNumero, sem
-# renovar o prazo da confirmação. E a confirmação que a equipe dá no lugar do cliente (`reconhecer!`). As duas valem para o WhatsApp de agora
-# (Carteira::NumeroDaConversa, #4147): sem saber de quem ele é, não há seguro a mostrar nem confirmação a gravar.
+# renovar o prazo da confirmação. E a confirmação que a equipe dá no lugar do cliente (`reconhecer!`). As duas valem para o WhatsApp de agora,
+# ou para a pessoa do canal sem número (Carteira::NumeroDaConversa, #4147): sem saber de quem ele é, não há seguro a mostrar nem confirmação
+# a gravar.
 class Carteira::ComAEquipe::Reconhecido
   def initialize(conversa)
     @conversa = conversa
@@ -57,9 +58,11 @@ class Carteira::ComAEquipe::Reconhecido
     @numero = Carteira::NumeroDaConversa.da(@conversa)
   end
 
-  # A confirmação do número de antes não diz nada do de agora.
+  # A confirmação do número de antes não diz nada do de agora, e a do site vale um dia.
   def confirmado
     guardada = numero && Carteira::Confirmacao.find_by(contact_inbox_id: @vinculo.id)
-    guardada if guardada&.numero == numero&.chave
+    return if guardada.nil? || guardada.numero != numero.chave
+
+    guardada unless guardada.confirmada_em && numero.venceu?(guardada.confirmada_em)
   end
 end

@@ -22,8 +22,9 @@
 # só faz a opção aparecer. Ficam de fora o interno, o Guia, o contratado e a Lia (que seguem a instrução do modelo deles) e o
 # Copiloto (`Answerer#fora_do_atendimento?`).
 #
-# ONDE (`no_turno?`): no WhatsApp, oficial ou por QR Code, em que se sabe o número (Carteira::NumeroDaConversa). Nos outros canais ela não
-# aparece no texto nem na ligação (`Voz::Ferramentas::DoModelo`). O que muda por ser voz está em Voz::SeguroNaLigacao (#4147).
+# ONDE (`no_turno?`): no WhatsApp, oficial ou por QR Code, em que se sabe o número, e no Instagram, no Messenger, no site e no e-mail, em que
+# a pessoa confirma quem é na conversa (Carteira::NumeroDaConversa.conhecido?). Nos outros canais ela não aparece. Na ligação, só no
+# WhatsApp (`Voz::SeguroNaLigacao.aqui?`), e o que muda por ser voz está ali (#4147).
 # Enquanto a corretora não tem nenhum seguro atual guardado, ela também não aparece: o agente pediria o CPF à toa
 # (`Carteira::ClienteDoNumero.alguem_na_carteira?`).
 #

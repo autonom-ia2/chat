@@ -162,8 +162,8 @@ describe('canal sugerido no botão de começar', () => {
     expect(canalSugerido([], 5)).toBeNull();
   });
 
-  // #4066: com a resposta sobre o seguro ligada, só o WhatsApp oficial entra.
-  it('prefers the official WhatsApp when the agent answers about the insurance', () => {
+  // #4066 e #4147: com a resposta sobre o seguro ligada, só os canais em que ela funciona entram, com o WhatsApp primeiro.
+  it('prefers the WhatsApp when the agent answers about the insurance', () => {
     const oficial = { ...livre(2), canal: 'whatsapp' };
     const doCelular = { ...livre(1, 'Channel::Api'), canal: 'whatsapp' };
     const insta = { ...livre(3, 'Channel::Instagram'), canal: 'instagram' };
@@ -173,6 +173,10 @@ describe('canal sugerido no botão de começar', () => {
     expect(canalSugerido(todas, 5, 'instagram', [2]).inbox_id).toBe(3);
     expect(canalSugerido([ocupada(4), insta], 5, null, [4])).toBeNull();
     expect(canalSugerido([insta], 5, null, []).inbox_id).toBe(3);
+    expect(canalSugerido([oficial, insta], 5, null, [2, 3]).inbox_id).toBe(2);
+    expect(canalSugerido([ocupada(4), insta], 5, null, [4, 3]).inbox_id).toBe(
+      3
+    );
   });
 
   // #2490: o dono pediu um canal na conversa; só caixas dele entram, e a WAHA conta como WhatsApp.
