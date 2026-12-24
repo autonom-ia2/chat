@@ -77,13 +77,6 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Venda::DeVolta do
       expect(conversation.reload.ai_assignee).to eq(inbox.reload.agent_bot)
     end
 
-    it 'a resposta que falhou no envio não chegou a ela: é respondida' do
-      pergunta = escreve('Quero comprar. Como faço?')
-      escreve('Oi!', message_type: :outgoing, sender: inbox.reload.agent_bot, status: :failed)
-
-      expect { responder }.to have_enqueued_job(resposta).with(conversation.id, pergunta.id)
-    end
-
     describe 'uma resposta por mensagem' do
       before { allow(Rails).to receive(:cache).and_return(ActiveSupport::Cache::MemoryStore.new) }
 

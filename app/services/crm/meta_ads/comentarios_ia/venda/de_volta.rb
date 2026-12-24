@@ -58,12 +58,11 @@ class Crm::MetaAds::ComentariosIa::Venda::DeVolta
     raise
   end
 
-  # A mensagem dela que ficou sem resposta, ou nil quando a conversa é da equipe. A resposta que falhou no envio não chegou a ela.
+  # A mensagem dela que ficou sem resposta, ou nil quando a conversa é da equipe.
   def self.sem_resposta(conversation)
     return if conversation.assignee_id || conversation.contact.blocked? || da_equipe?(conversation)
 
-    ultima = conversation.messages.where(private: false, message_type: %i[incoming outgoing]).where.not(status: :failed)
-                         .reorder(:created_at, :id).last
+    ultima = conversation.messages.where(private: false, message_type: %i[incoming outgoing]).reorder(:created_at, :id).last
     ultima if ultima&.incoming? && Conversations::MessageWindowService.new(conversation, automatic: true).can_reply?
   end
 
