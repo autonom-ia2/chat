@@ -2,28 +2,25 @@
 import { computed, nextTick, ref, useId, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import Button from 'dashboard/components-next/button/Button.vue';
-import ChoiceSelect from 'dashboard/components-next/choice-select/ChoiceSelect.vue';
 import EsqueletoDeLista from '../comum/EsqueletoDeLista.vue';
 import GavetaLateral from '../ficha/GavetaLateral.vue';
-import CartoesDeEscolha from '../trazer/CartoesDeEscolha.vue';
-import { TIPOS_DE_SEGURO, chaveDoTipo } from '../../carteira/tiposDeSeguro';
 import {
   PASSOS_DE_FORA as PASSOS,
-  QUER,
   useSeguroDeFora,
 } from '../../carteira/useSeguroDeFora';
 import { useSoltarNaGaveta } from '../../carteira/useSoltarNaGaveta';
 import { useTextosDoSeguro } from '../../carteira/useTextosDoSeguro';
-import CampoDoSeguro from './CampoDoSeguro.vue';
+import ConferirDeFora from './ConferirDeFora.vue';
 import EscolherPdf from './EscolherPdf.vue';
+import LembreteDeFora from './LembreteDeFora.vue';
 import SoltarPdf from './SoltarPdf.vue';
 
 // #2899 (E6.5) — "Seguro de outra corretora": guardar quando termina o seguro
 // que a pessoa tem em outro lugar, para chamar na hora certa. Uma coisa de cada
-// vez: qual PDF, o que eu li, se a pessoa quer o lembrete. O botão do rodapé
-// fica sempre ligado: sem a resposta, o clique diz o que falta. A cada etapa
-// nova o foco vai ao título dela. O que está para conferir (o valor achado sem
-// certeza) só entra se a pessoa ligar "Está certo".
+// vez: qual PDF, o que eu li (ConferirDeFora.vue) e, no rodapé, se a pessoa quer
+// o lembrete (LembreteDeFora.vue): a resposta já guarda. Corrigindo, o rodapé só
+// tem "Pronto". A cada etapa nova o foco vai ao título dela. Fechar no meio não
+// perde a leitura: reabrir continua dela.
 //
 // #4066 — com muitos PDFs na conversa, a lista mostra os primeiros, e o botão de escolher do aparelho fica no rodapé,
 // sempre à vista. Um PDF solto em qualquer ponto também vale. O erro novo leva o foco à frase dele.
@@ -39,18 +36,11 @@ const emit = defineEmits(['fechar', 'guardado']);
 const { t } = useI18n();
 const td = (chave, valores) =>
   t(`RELACIONAMENTOS_CARTEIRA.DE_FORA.${chave}`, valores);
-const campo = chave => t(`RELACIONAMENTOS_CARTEIRA.CAMPOS.${chave}`);
 const textos = useTextosDoSeguro();
 const id = useId();
-const ids = {
-  tipo: `${id}-tipo`,
-  seguradora: `${id}-seguradora`,
-  termina: `${id}-termina`,
-  corretora: `${id}-corretora`,
-  quer: `${id}-quer`,
-  faltaQuer: `${id}-falta-quer`,
-};
 const raiz = ref(null);
+const conferir = ref(null);
+const CINZA = 'bg-n-slate-3 dark:bg-n-slate-5';
 const PRIMEIROS = 3;
 // O máximo que o servidor manda (Carteira::DeFora::Arquivos::TETO): aí não dá para dizer quantos há.
 const LISTA_CHEIA = 20;
@@ -59,7 +49,7 @@ const seguro = useSeguroDeFora({
   fonte: props.fonte,
   pessoaId: () => props.pessoaId,
 });
-const { passo, arquivos, formulario, naoAchou, falta, quer } = seguro;
+const { passo, arquivos, corrigindo } = seguro;
 const todos = ref(false);
 
 const naoAbriu = computed(() => passo.value === PASSOS.ERRO);
@@ -90,6 +80,11 @@ watch(
     seguro.abrir();
   }
 );
+// A conversa mudou com a gaveta aberta: o que está nela era de outra pessoa.
+watch(
+  () => props.pessoaId,
+  () => props.aberta && seguro.abrir()
+);
 
 // A cada etapa nova, o foco vai ao título dela, ou à frase do erro.
 const focarNaEtapa = async () => {
@@ -116,36 +111,14 @@ const { arrastando } = useSoltarNaGaveta({
   aoSoltar: arquivo => escolher({ arquivo }),
 });
 
-const opcoesDeTipo = computed(() =>
-  TIPOS_DE_SEGURO.map(tipo => ({ value: tipo, label: t(chaveDoTipo(tipo)) }))
-);
-const respostas = computed(() => [
-  { id: QUER.SIM, rotulo: td('SIM') },
-  { id: QUER.NAO, rotulo: td('NAO') },
-]);
-const falaComNome = chave =>
-  props.nome ? td(chave, { nome: props.nome }) : td(`${chave}_SEM_NOME`);
-const escrito = item =>
-  item.valor === null || item.valor === undefined
-    ? ''
-    : textos.doCampo(item.campo, item.valor);
-
-const focarOQueFalta = async () => {
-  await nextTick();
-  const primeiro = ['tipo', 'seguradora', 'termina'].find(
-    nome => falta.value[nome]
-  );
-  const alvo = primeiro
-    ? document.getElementById(ids[primeiro])
-    : raiz.value?.querySelector('[role="radio"]');
-  alvo?.focus();
+const terminarCorrecao = () => {
+  if (seguro.terminarCorrecao()) focarNaEtapa();
+  else conferir.value?.focarOQueFalta();
 };
-
-const guardar = async () => {
-  if (seguro.guardando.value) return;
-  const guardado = await seguro.guardar();
+const guardar = async pedido => {
+  const guardado = await pedido;
   if (guardado) emit('guardado', guardado);
-  else focarOQueFalta();
+  else conferir.value?.focarOQueFalta();
 };
 </script>
 
@@ -274,184 +247,29 @@ const guardar = async () => {
         >
           {{ td('LENDO') }}
         </p>
-        <EsqueletoDeLista :linhas="3" />
+        <div
+          aria-hidden="true"
+          class="flex flex-col gap-4 p-4 border sm:p-6 rounded-xl border-n-weak"
+        >
+          <div class="flex gap-2 animate-pulse motion-reduce:animate-none">
+            <span class="rounded-md size-5 shrink-0" :class="CINZA" />
+            <span class="flex flex-col flex-1 gap-2">
+              <span class="w-1/2 h-5 rounded-md" :class="CINZA" />
+              <span class="w-1/3 h-5 rounded-md" :class="CINZA" />
+            </span>
+          </div>
+          <div
+            v-for="linha in 4"
+            :key="linha"
+            class="flex justify-between animate-pulse motion-reduce:animate-none"
+          >
+            <span class="w-1/4 h-5 rounded-md" :class="CINZA" />
+            <span class="w-1/3 h-5 rounded-md" :class="CINZA" />
+          </div>
+        </div>
       </div>
 
-      <template v-else>
-        <section data-carteira="de-fora-lido" class="flex flex-col gap-4">
-          <h3
-            data-titulo-da-etapa
-            tabindex="-1"
-            class="m-0 text-xl font-semibold text-n-slate-12 focus:outline-none"
-          >
-            {{ td('O_QUE_LI') }}
-          </h3>
-          <p class="m-0 text-base text-n-slate-11">{{ td('CONFIRA_APOIO') }}</p>
-          <div class="flex flex-col gap-1.5">
-            <label :for="ids.tipo" class="text-sm font-medium text-n-slate-12">
-              {{ campo('TIPO') }}
-            </label>
-            <ChoiceSelect
-              :model-value="formulario.tipo"
-              :trigger-id="ids.tipo"
-              :options="opcoesDeTipo"
-              :aria-label="campo('TIPO')"
-              :placeholder="td('ESCOLHA')"
-              :invalid="falta.tipo"
-              :described-by="falta.tipo ? `${ids.tipo}-falta` : undefined"
-              @update:model-value="seguro.mudar('tipo', $event)"
-            />
-            <p
-              v-if="falta.tipo"
-              :id="`${ids.tipo}-falta`"
-              role="alert"
-              data-carteira="falta"
-              class="m-0 text-sm text-n-ruby-11"
-            >
-              {{ td('FALTA_TIPO') }}
-            </p>
-          </div>
-          <CampoDoSeguro
-            :id="ids.seguradora"
-            type="text"
-            autocomplete="off"
-            :model-value="formulario.seguradora"
-            :rotulo="campo('SEGURADORA')"
-            :placeholder="td('NAO_ACHEI')"
-            :falta="falta.seguradora ? td('FALTA_SEGURADORA') : ''"
-            @update:model-value="seguro.mudar('seguradora', $event)"
-          />
-          <CampoDoSeguro
-            :id="ids.termina"
-            type="date"
-            :model-value="formulario.termina"
-            :rotulo="campo('TERMINA')"
-            :falta="falta.termina ? td('FALTA_TERMINA') : ''"
-            @update:model-value="seguro.mudar('termina', $event)"
-          />
-          <p
-            v-if="naoAchou.includes('termina') && !falta.termina"
-            data-carteira="de-fora-nao-achei"
-            class="m-0 -mt-2 text-sm text-n-slate-11"
-          >
-            {{ td('NAO_ACHEI_DATA') }}
-          </p>
-          <CampoDoSeguro
-            :id="ids.corretora"
-            type="text"
-            autocomplete="off"
-            :model-value="formulario.corretora"
-            :rotulo="td('CORRETORA')"
-            :placeholder="td('NAO_ACHEI')"
-            @update:model-value="seguro.mudar('corretora', $event)"
-          />
-          <div
-            v-if="seguro.tambem.value.length"
-            data-carteira="de-fora-tambem"
-            class="flex flex-col gap-2"
-          >
-            <h4 class="m-0 text-base font-medium text-n-slate-12">
-              {{ td('TAMBEM') }}
-            </h4>
-            <ul class="flex flex-col gap-2 p-0 m-0 list-none">
-              <li
-                v-for="item in seguro.tambem.value"
-                :key="item.campo"
-                :data-tambem="item.campo"
-                class="flex flex-col gap-1"
-              >
-                <span
-                  :id="`${id}-${item.campo}`"
-                  class="text-base text-n-slate-12"
-                >
-                  {{
-                    td('CAMPO_E_VALOR', {
-                      campo: campo(item.campo.toUpperCase()),
-                      valor: escrito(item),
-                    })
-                  }}
-                </span>
-                <template v-if="item.confira">
-                  <span data-carteira="confira" class="text-sm text-n-amber-11">
-                    {{ td('CONFIRA') }}
-                  </span>
-                  <button
-                    type="button"
-                    role="switch"
-                    data-carteira="esta-certo"
-                    :aria-checked="
-                      seguro.confirmados.value.includes(item.campo)
-                    "
-                    :aria-labelledby="`${id}-${item.campo} ${id}-${item.campo}-certo`"
-                    class="inline-flex items-center self-start gap-2 px-3 text-sm font-medium border rounded-xl min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-brand"
-                    :class="
-                      seguro.confirmados.value.includes(item.campo)
-                        ? 'border-n-blue-9 bg-n-blue-3 text-n-blue-12'
-                        : 'border-n-weak bg-n-solid-1 text-n-slate-12'
-                    "
-                    @click="seguro.trocarConfirmado(item.campo)"
-                  >
-                    <span
-                      aria-hidden="true"
-                      class="size-4"
-                      :class="
-                        seguro.confirmados.value.includes(item.campo)
-                          ? 'i-lucide-check-square'
-                          : 'i-lucide-square'
-                      "
-                    />
-                    <span :id="`${id}-${item.campo}-certo`">
-                      {{ td('ESTA_CERTO') }}
-                    </span>
-                  </button>
-                </template>
-              </li>
-            </ul>
-          </div>
-          <Button
-            link
-            size="lg"
-            class="self-start min-h-11"
-            data-carteira="de-fora-outro-arquivo"
-            :label="td('OUTRO_ARQUIVO')"
-            @click="seguro.outroArquivo"
-          />
-        </section>
-
-        <section data-carteira="de-fora-quer" class="flex flex-col gap-4">
-          <h3 :id="ids.quer" class="m-0 text-xl font-semibold text-n-slate-12">
-            {{ falaComNome('QUER') }}
-          </h3>
-          <p class="m-0 text-base text-n-slate-11">
-            {{ td('QUER_APOIO') }}
-          </p>
-          <CartoesDeEscolha
-            :model-value="quer"
-            :opcoes="respostas"
-            :rotulo-id="ids.quer"
-            :invalido="falta.quer"
-            :descrito-por="falta.quer ? ids.faltaQuer : undefined"
-            @update:model-value="seguro.responder"
-          />
-          <p
-            v-if="falta.quer"
-            :id="ids.faltaQuer"
-            role="alert"
-            data-carteira="falta"
-            class="m-0 text-base font-medium text-n-ruby-11"
-          >
-            {{ falaComNome('FALTA_RESPOSTA') }}
-          </p>
-          <p
-            v-if="seguro.erro.value"
-            role="alert"
-            data-carteira="de-fora-erro"
-            class="m-0 text-base font-medium text-n-ruby-11"
-          >
-            {{ t(seguro.erro.value) }}
-          </p>
-        </section>
-      </template>
+      <ConferirDeFora v-else ref="conferir" :seguro="seguro" />
     </div>
 
     <template
@@ -462,12 +280,24 @@ const guardar = async () => {
     >
       <EscolherPdf v-if="escolhendo" @arquivo="escolher({ arquivo: $event })" />
       <Button
-        v-else
+        v-else-if="corrigindo"
         size="lg"
-        data-carteira="guardar-seguro-de-fora"
-        :label="td('GUARDAR')"
-        :is-loading="seguro.guardando.value"
-        @click="guardar"
+        class="w-full"
+        data-carteira="de-fora-pronto"
+        :label="td('PRONTO')"
+        @click="terminarCorrecao"
+      />
+      <LembreteDeFora
+        v-else
+        class="!flex-1"
+        :nome="nome"
+        :erro="seguro.erro.value"
+        :guardando="seguro.guardando.value"
+        :relendo="seguro.relendo.value"
+        :precisa-ler="seguro.precisaLer.value"
+        :ultima-resposta="seguro.ultimaResposta.value"
+        @responder="guardar(seguro.guardar($event))"
+        @ler-de-novo="guardar(seguro.lerEGuardar())"
       />
     </template>
   </GavetaLateral>
