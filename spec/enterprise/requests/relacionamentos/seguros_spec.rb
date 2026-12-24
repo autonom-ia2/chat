@@ -86,6 +86,32 @@ RSpec.describe 'Carteira de seguros: funções e empresa', type: :request do
       expect([seguro.reload.attributes, seguro.eventos.count, seguro.pdf.attached?]).to eq([antes, 0, true])
     end
 
+    # #4066
+    it 'do PDF diferente do cadastro, quem só vê não fica sabendo nem resolve; quem edita, sim' do
+      allow(Carteira::Coberturas).to receive_messages(liberada?: true, confere?: true)
+      aviso = { 'caso' => 'igual', 'numero' => 'EX-000999', 'segurado' => 'Marina Exemplo' }
+      Carteira::Coberturas.gravar(seguro, **Carteira::Coberturas.a_conferir(seguro.pdf.blob_id, aviso))
+      versao = Carteira::Pdf::Conferencia.versao(seguro, aviso)
+      vistos = [%w[contact_view], %w[contact_manage]].map do |chaves|
+        quem = pessoa_com(chaves)
+        ler("seguros/#{seguro.id}", quem: quem)
+        no_seguro = response.parsed_body['pdfParaConferir']&.fetch('caso')
+        ler('seguros/contagens', quem: quem)
+        no_grupo = response.parsed_body['pdf_para_conferir']
+        ler('seguros/resumo', quem: quem)
+        no_topo = response.parsed_body['pdfParaConferir']
+        ler('seguros', quem: quem, grupo: 'pdf_para_conferir')
+        lista = response.status
+        post "#{base}/seguros/#{seguro.id}/pdf/conferencia", params: { usar: 'cadastro', versao: versao },
+                                                             headers: quem.create_new_auth_token, as: :json
+        toque = response.status
+        delete "#{base}/seguros/#{seguro.id}/pdf/conferencia", params: { versao: versao }, headers: quem.create_new_auth_token, as: :json
+        [no_seguro, no_grupo, no_topo, lista, toque, response.status]
+      end
+
+      expect(vistos).to eq([[nil, nil, 0, 422, 401, 401], ['igual', 1, 1, 200, 200, 200]])
+    end
+
     it 'o selo da lista de pessoas (seguros/resumo_por_dono): sem a chave de contatos, 401; com contact_view, lê' do
       ler('seguros/resumo_por_dono', quem: pessoa_com(%w[conversation_manage crm_view]), pessoa_ids: [marina.id])
 

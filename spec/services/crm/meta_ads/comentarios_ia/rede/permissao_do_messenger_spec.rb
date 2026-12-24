@@ -51,6 +51,18 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Rede::PermissaoDoMessenger do
     expect(pedido).to have_been_made.twice
   end
 
+  # #4059: a contagem da lista de Seus posts não vai à Meta por isso.
+  it 'só com o que está guardado: não chama a Meta, e sem nada guardado libera' do
+    pedido = stub_permissoes(linhas: [%w[pages_messaging declined]])
+
+    expect(described_class.new(channel).liberada?(so_guardada: true)).to be(true)
+    expect(pedido).not_to have_been_made
+
+    expect(permissao.liberada?).to be(false)
+    expect(described_class.new(channel).liberada?(so_guardada: true)).to be(false)
+    expect(pedido).to have_been_made.once
+  end
+
   it 'sem resposta da lista (login vencido, Meta fora do ar): libera, e quem decide é a chamada do privado' do
     stub_permissoes(status: 400, body: { error: { code: 190, message: 'expirado' } }.to_json)
     expect(described_class.new(channel).liberada?).to be(true)

@@ -18,6 +18,8 @@ import { onBeforeRouteLeave, onBeforeRouteUpdate } from 'vue-router';
 import Dialog from 'dashboard/components-next/dialog/Dialog.vue';
 import { useStore, useMapGetter } from 'dashboard/composables/store';
 import InboxMembersAPI from 'dashboard/api/inboxMembers';
+import { useContaMudou } from 'dashboard/components/autonomia/guide/contaMudou';
+import { juntarEscolhidos } from 'dashboard/helper/manterDigitado';
 import Avatar from 'dashboard/components-next/avatar/Avatar.vue';
 import Checkbox from 'dashboard/components-next/checkbox/Checkbox.vue';
 import { usePodeAbrir } from 'dashboard/components-next/sidebar/fork/usePodeAbrir';
@@ -63,6 +65,24 @@ const buscar = async () => {
   marcados.value = [...salvos.value];
 };
 const { estado: carga, parada, carregar } = useCarga(buscar);
+// Quem atende mudou por fora (o Guia, um colega): a lista de agora entra sem
+// desfazer o que a pessoa marcou. Só vale a última leitura pedida.
+let leitura = 0;
+const reler = async () => {
+  if (carga.value !== 'pronta') return;
+  leitura += 1;
+  const minha = leitura;
+  try {
+    const { data } = await InboxMembersAPI.show(props.inbox.id);
+    if (minha !== leitura) return;
+    const agora = (data.payload || []).map(pessoa => pessoa.id);
+    marcados.value = juntarEscolhidos(salvos.value, marcados.value, agora);
+    salvos.value = agora;
+  } catch {
+    // Sem resposta, a lista fica como estava.
+  }
+};
+useContaMudou(['inbox_members'], reler);
 // Falha que não muda sozinha vai como 'parada': o aviso único do topo não promete tentar de novo.
 watch(
   [carga, parada],
@@ -145,8 +165,13 @@ const enviar = async () => {
   salvando.value = true;
   naoSalvou.value = false;
   try {
+    // A lista vai inteira ao servidor: sai da de agora, para não devolver nem
+    // tirar o acesso de quem mudou enquanto a tela estava aberta.
+    await reler();
+    if (ninguem.value) return false;
     const lista = [...marcados.value];
     await InboxMembersAPI.update({ inboxId: props.inbox.id, agentList: lista });
+    leitura += 1;
     salvos.value = lista;
     salvou.value = true;
     return true;
@@ -273,9 +298,7 @@ const apoioDoAviso = computed(() => {
 // Não salvou: o aviso diz o que continua valendo de verdade, além de que as marcações seguem na tela.
 const textoDoNaoSalvou = computed(() => {
   const quem = descrever(salvos.value);
-  return quem
-    ? tp('NAO_SALVOU.TEXTO', { quem })
-    : tp('NAO_SALVOU.TEXTO_VAZIO');
+  return quem ? tp('NAO_SALVOU.TEXTO', { quem }) : tp('NAO_SALVOU.TEXTO_VAZIO');
 });
 // Fechar a aba ou recarregar: só o aviso do próprio navegador é possível, e só com algo por salvar.
 const avisarAoFechar = evento => {

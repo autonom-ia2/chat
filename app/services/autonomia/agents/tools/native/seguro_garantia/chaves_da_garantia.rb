@@ -25,4 +25,11 @@ module Autonomia::Agents::Tools::Native::SeguroGarantia::ChavesDaGarantia
   def do_documento(chave_da_garantia)
     chave_da_garantia.split(SEPARADOR).first
   end
+
+  # As cotações ou emissões de todas as garantias do documento desta chave.
+  def do_mesmo_documento(registros, chave_da_garantia)
+    documento = do_documento(chave_da_garantia)
+    outras = ActiveRecord::Base.sanitize_sql_like("#{documento}#{SEPARADOR}")
+    registros.where('chave_da_garantia = ? OR chave_da_garantia LIKE ?', documento, "#{outras}%")
+  end
 end

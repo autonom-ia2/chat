@@ -22,9 +22,9 @@ class Autonomia::Agents::Tools::Native::GuiaTela < Autonomia::Agents::Tools::Nat
     end
 
     def description
-      'Põe, abaixo da sua resposta, o botão que leva a pessoa até a tela certa. Use sempre que a ' \
-        'resposta for "é lá em tal tela" — inclusive a tela de UM registro (uma caixa, uma conversa, ' \
-        'um agente), com o id que você leu da conta. Não navega sozinha: a pessoa clica.'
+      'Põe, abaixo da sua resposta, o botão que leva a pessoa até a tela certa. O mesmo botão sai do campo `telas` da ' \
+        'resposta final, sem esta chamada: prefira o campo, e a pessoa recebe a resposta antes. Chame só se precisar ' \
+        'saber, antes de responder, se a tela abre para ela. Não navega sozinha: a pessoa clica.'
     end
 
     def params

@@ -66,6 +66,7 @@ RSpec.describe Autonomia::Agents::Tools::Native::SeguroAuto::CotacaoNoTurno do
 
   # 20:00 UTC de 23/12 já é 24/12 em Tóquio: a data sai do fuso da conta, não do padrão.
   it 'a validade vai em data, no fuso da conta' do
+    travel_to Time.zone.parse('2026-12-20 12:00:00 UTC')
     account.update!(reporting_timezone: 'Asia/Tokyo')
     cotacao!(expira_em: Time.zone.parse('2026-12-23 20:00:00 UTC'))
 

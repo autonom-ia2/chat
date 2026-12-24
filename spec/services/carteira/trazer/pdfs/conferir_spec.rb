@@ -79,6 +79,20 @@ RSpec.describe Carteira::Trazer::Pdfs::Conferir do
   end
 
   describe 'trazer' do
+    # #4066
+    it 'sem CPF, a pessoa achada só pelo e-mail fica marcada no seguro; pelo telefone, não' do
+      pessoa = create(:contact, account: account, phone_number: '+5511900000088', email: 'pessoa.exemplo@exemplo.com.br')
+      sem_cpf = completo.except('segurado_documento').merge('segurado_email' => pessoa.email)
+      item(sem_cpf)
+      item(sem_cpf.merge('numero' => 'EX-000778', 'segurado_telefone' => '11900000088'), posicao: 1)
+      trazer!
+
+      marcados = %w[EX-000777 EX-000778].map do |numero|
+        Carteira::SoPeloEmail.dos(Carteira::Apolice.where(account_id: account.id, contact: pessoa, numero: numero)).exists?
+      end
+      expect(marcados).to eq([true, false])
+    end
+
     it 'cria a pessoa e o seguro pelo gravador único, sem o telefone que ninguém confirmou' do
       item(completo, %w[segurado_telefone])
 

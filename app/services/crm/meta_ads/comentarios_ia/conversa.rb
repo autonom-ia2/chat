@@ -87,14 +87,22 @@ module Crm::MetaAds::ComentariosIa::Conversa
   end
 
   # Quem continua a conversa quando a pessoa responde: com o cuidado em "você ou sua equipe", a Atribuição. Com o
-  # agente, nada muda: o agente da caixa já responde. Só na conversa do comentário sem pessoa no nome.
+  # agente, nada muda: o agente da caixa já responde. Só na conversa do comentário sem pessoa no nome. Com a venda ativa (#4010), quem
+  # responde é a atendente.
   def passar_se_preciso!(conversation)
     origem = conversation.additional_attributes.to_h['meta_ads_comment']
-    # Segurada (ninguém online) ou com convite: o HandoffDrainJob já tenta de novo; não roda a cada mensagem.
-    return if origem.nil? || conversation.assignee_id.present? || Crm::Entrega::Marca.presente?(conversation)
+    return if origem.nil? || ja_tem_quem_cuide?(conversation)
     return unless Crm::MetaAdsCommentCare.find_by(id: origem['care_id'], account_id: conversation.account_id)&.handoff == 'assignment'
 
     Crm::Entrega.new(conversation: conversation, motivo: MOTIVO, origem: ORIGEM).call
+  end
+
+  # Uma pessoa ou, na venda, a atendente. Segurada (ninguém online) ou com convite: o HandoffDrainJob já tenta de novo; não roda a cada
+  # mensagem.
+  def ja_tem_quem_cuide?(conversation)
+    return true if conversation.assignee_id.present? || Crm::Entrega::Marca.presente?(conversation)
+
+    !conversation.bot_handoff_waiting? && Crm::MetaAds::ComentariosIa::Venda::Ativa.na_conversa(conversation).present?
   end
 
   def criar!(comentario, source_id, status:, priority: nil, reaproveitar: false)

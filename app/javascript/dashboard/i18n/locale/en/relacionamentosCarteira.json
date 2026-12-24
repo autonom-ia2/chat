@@ -25,7 +25,8 @@
       "DESCONHECIDO": "Policy",
       "CANCELADO": "Cancelled",
       "DE_FORA": "From another broker",
-      "VENCE_EM_DIAS": "Ends today | Ends tomorrow | Ends in {count} days"
+      "VENCE_EM_DIAS": "Ends today | Ends tomorrow | Ends in {count} days",
+      "PDF_PARA_CONFERIR": "PDF to check"
     },
     "CAMPOS": {
       "TIPO": "Type of insurance",
@@ -35,6 +36,7 @@
       "TERMINA": "Ends",
       "VALOR": "Price the client pays",
       "BEM": "What is insured",
+      "SEGURADO": "Insured",
       "NASCIMENTO": "Insured date of birth",
       "SEXO": "Insured sex",
       "CEP": "ZIP code (CEP)",
@@ -44,6 +46,10 @@
     "GRUPOS": {
       "TODOS": {
         "NOME": "All"
+      },
+      "PDF_PARA_CONFERIR": {
+        "NOME": "PDF to check",
+        "EXPLICACAO": "The PDF is different from the record. Tap the policy to check."
       },
       "VENCE_7_DIAS": {
         "NOME": "Ends within 7 days",
@@ -86,9 +92,12 @@
       "SEM_SEGURO": "There are no policies here yet.",
       "SEM_SEGURO_APOIO": "The policies you look after show up here and on each person's page.",
       "VENCE_7": "{count} policy ends in the next 7 days. | {count} policies end in the next 7 days.",
+      "PDF_PARA_CONFERIR": "Check the PDF of {count} policy. | Check the PDF of {count} policies.",
+      "PDF_PARA_CONFERIR_APOIO": "Until then, the agent does not answer about its coverage. | Until then, the agent does not answer about their coverage.",
       "VENCIDOS": "{count} policy has already expired. | {count} policies have already expired.",
       "RESUMO": "You have {count} policy. It does not end in the next 7 days. | You have {count} policies. None ends in the next 7 days.",
       "VER_QUAIS": "See which ones",
+      "CONFERIR": "Check",
       "VER_VENCIDOS": "See expired",
       "VER_TODOS": "See all"
     },
@@ -194,7 +203,6 @@
       "NAO_ESTA_MAIS": "This policy is no longer here.",
       "SEM_ACESSO": "You do not have access to this policy.",
       "FECHAR": "Close",
-      "DE_QUEM": "Policy of {nome}",
       "ABRIR_FICHA": "Open the page",
       "FRASE": {
         "VENCE_EM": "Ends in {count} days, on {data}.",
@@ -218,8 +226,13 @@
         "MOTIVO_GUARDADO": "Reason saved.",
         "RENOVACAO_DESFEITA": "Result undone. The policy is renewing again.",
         "APOLICE_NOVA": "New policy saved. It already shows in the list of policies.",
+        "CADASTRO_CORRIGIDO": "Record fixed. In a few minutes the agent will answer about the coverage.",
+        "CADASTRO_MANTIDO": "Record kept. In a few minutes the agent will answer about the coverage.",
+        "PDF_CONFERIDO": "PDF checked. In a few minutes the agent will answer about the coverage.",
+        "APOLICE_NOVA_DO_PDF": "New policy saved. The previous one is marked as renewed.",
         "HISTORICO_BAIXADO": "History downloaded.",
         "DESFEITO": "Undone.",
+        "NAO_DESFEZ": "I could not undo that. Try again.",
         "NAO_PODE_FECHAR_A_RENOVACAO": "You do not have permission to change the renewal of this policy. Ask an account administrator or whoever is in charge of renewals.",
         "NAO_DEU": "I could not do that. Try again.",
         "DESFAZER": "Undo",
@@ -254,7 +267,12 @@
         "VER_PDF": "See PDF",
         "CONVERSAR": "Chat with {nome}",
         "GUARDAR_PDF": "Save the PDF",
-        "GUARDAR_OUTRO_PDF": "Save another PDF",
+        "GUARDAR_OUTRO_PDF": "Replace the PDF",
+        "USAR_O_PDF": "Use what is in the PDF",
+        "MANTER_O_CADASTRO": "Keep the record as it is",
+        "PDF_CERTO": "The PDF is right",
+        "CONFERIR_PROXIMO": "Check the next one",
+        "CONVERSAR_CURTO": "Chat",
         "APAGAR_PDF": "Delete the PDF",
         "CORRIGIR": "Fix",
         "MARCAR_CANCELADO": "Mark as cancelled",
@@ -262,6 +280,7 @@
         "RENOVOU": "Client renewed",
         "NAO_RENOVOU": "Did not renew",
         "GUARDAR_APOLICE_NOVA": "Save the new policy",
+        "GUARDAR_NOVA_DO_PDF": "Save the new policy",
         "DESFAZER_RENOVACAO": "Undo the renewal result",
         "MAIS": "More options for this policy",
         "APAGAR_DE_FORA": "Delete this policy",
@@ -652,7 +671,7 @@
     },
     "PDF": {
       "TITULO": "Save the PDF of the {tipo} policy",
-      "TITULO_OUTRO": "Save another PDF of the {tipo} policy",
+      "TITULO_OUTRO": "Replace the PDF of the {tipo} policy",
       "APOIO": "As soon as you choose it, the PDF is saved in this policy.",
       "APOIO_OUTRO": "After you choose, you confirm the replacement.",
       "GUARDANDO": "Saving the PDF…",
@@ -676,24 +695,60 @@
       "LENDO": "Reading the PDF… this can take a few minutes.",
       "GUARDAR_SEM_LER": "Save without reading",
       "MUDOU": {
-        "TITULO": "The PDF says something different",
+        "TITULO": "The PDF is different from the record",
         "APOIO": "Choose what to take from the PDF. What you do not choose stays as it is.",
-        "OUTRA_APOLICE": "The insurer or the policy number in the PDF is not the one saved. This PDF may be from another policy: check before using anything from it.",
-        "ANTES": "Saved",
-        "NO_PDF": "In the PDF",
-        "LEGENDA": "What the PDF says that is different from the saved policy",
-        "INFORMACAO": "Information",
-        "USAR": "Use the one in the PDF",
+        "OUTRA_APOLICE": "The policy number in the PDF is a different one. Check before saving.",
+        "OUTRA_SEGURADORA": "The insurer in the PDF is a different one. Check before saving.",
+        "USAR": "Use what is in the PDF",
         "CONFIRA": "Check: I found this without certainty.",
-        "CORRIGIDO_A_MAO": "Someone fixed this by hand. If you use the one in the PDF, it stays protected as fixed.",
+        "CORRIGIDO_A_MAO": "Someone fixed this by hand.",
         "GUARDAR": "Save",
-        "MANTER": "Keep as it is"
+        "MANTER": "Keep the record as it is"
+      },
+      "CONFERIR": {
+        "IGUAL": {
+          "TITULO": "The PDF is different from the record",
+          "APOIO": "That is why the agent does not answer about the coverage yet."
+        },
+        "RENOVACAO": {
+          "TITULO": "This PDF is from the renewal",
+          "APOIO": "Save it as a new policy. This policy is marked as renewed."
+        },
+        "OUTRO": {
+          "TITULO": "This PDF does not seem to be from this policy",
+          "APOIO": "Save the right PDF here.",
+          "APOIO_DO_DOCUMENTO": "The CPF or CNPJ in it belongs to someone else. Save the right PDF here."
+        },
+        "NUMERO": {
+          "TITULO": "This PDF does not seem to be from this policy",
+          "APOIO": "Its number already belongs to another policy. Save the right PDF here."
+        },
+        "NAO_E_APOLICE": {
+          "TITULO": "This PDF does not seem to be a policy",
+          "APOIO": "Save the right PDF here."
+        },
+        "NO_CADASTRO": "In the record",
+        "NO_PDF": "In the PDF",
+        "EM_BRANCO": "Blank",
+        "PERGUNTA_OUTRO": {
+          "TITULO": "Is this PDF really from this policy?",
+          "AVISO": "In the PDF, the insured is {nome}.",
+          "CONFIRMAR": "Yes, it is from this policy"
+        },
+        "PERGUNTA_RENOVACAO": {
+          "TITULO": "Save the new policy?",
+          "AVISO": "This policy is marked as renewed.",
+          "CONFIRMAR": "Save"
+        },
+        "VOLTAR": "Back"
       },
       "ARRASTE": "Drag the PDF here",
       "ARRASTE_VARIOS": "Drag the PDFs here",
       "TOQUE": "Tap to choose the PDF",
       "TOQUE_VARIOS": "Tap to choose the PDFs",
       "ESCOLHER": "Choose the PDF",
+      "DO_CELULAR": "Choose from phone",
+      "DO_COMPUTADOR": "Choose from computer",
       "ESCOLHER_VARIOS": "Choose the PDFs",
       "OU": "or"
     },
@@ -731,6 +786,7 @@
       "TERMINA_ANTES_DA_ANTERIOR": "The new policy must end after the policy it renews. Check the date it ends.",
       "APOLICE_DE_OUTRA_PESSOA": "This insurer and this policy number are already saved in another person's policy. Check the policy number.",
       "TERMO_AMBIGUO": "There is already more than one policy saved with this insurer and this number, and I could not tell which of them this one is. Check the number and both dates.",
+      "APOLICE_CANCELADA": "This new policy is already saved here, marked as cancelled. Look for it in the list of policies and undo the cancellation.",
       "LEITURA_DESLIGADA": "Reading PDFs is not available in this account. You can still save the PDF without reading it.",
       "NAO_E_APOLICE": "This PDF is not an insurance policy. Choose the policy PDF the insurer sent.",
       "NAO_DEU_PARA_LER": "I could not read this PDF. You can save it without reading, or ask the insurer for the policy PDF, not a scanned copy, and try again.",
@@ -741,6 +797,8 @@
       "CAMPO_INVALIDO": "I did not understand what was typed. Check it and save again.",
       "NADA_PARA_TRAZER": "No PDF is ready to come in yet. Fill in what is missing, or leave the PDF out.",
       "NAO_PODE_DESFAZER": "These PDFs can no longer be undone.",
+      "PDF_JA_CONFERIDO": "This PDF has already been checked. I updated the screen.",
+      "NADA_PARA_DESFAZER": "This can no longer be undone. I updated the screen.",
       "SEGURO_DE_FORA_REPETIDO": "This policy is already saved on this profile, with the same insurer, the same type and the same end date. Nothing was saved again.",
       "NAO_E_DE_FORA": "Only a policy from another broker can be deleted. The screen was refreshed.",
       "NAO_DEU_PARA_ESCREVER": "I could not write the text right now. Try again.",
@@ -1083,9 +1141,13 @@
     "DE_FORA": {
       "ENTRADA": "Save a policy from another broker",
       "TITULO": "Policy from another broker",
-      "ERRO_ABRIR": "I could not open this right now. Try again.",
+      "ERRO_ABRIR": "I could not show the PDFs from the conversation.",
       "QUAL_ARQUIVO": "Which PDF is the policy?",
-      "DA_CONVERSA": "PDFs received in the conversation",
+      "DA_CONVERSA": "PDFs from the conversation",
+      "DO_CLIENTE": "The client sent it on {data}",
+      "DA_CORRETORA": "Your brokerage sent it on {data}",
+      "VER_MAIS": "See {n} more PDFs",
+      "VER_MAIS_SEM_NUMERO": "See more PDFs",
       "APOIO": "I read the PDF and show what I found before saving.",
       "LENDO": "Reading the PDF… this can take a few minutes.",
       "O_QUE_LI": "What I read in the PDF",
@@ -1110,7 +1172,8 @@
       "FALTA_RESPOSTA": "Say whether {nome} wants the reminder.",
       "FALTA_RESPOSTA_SEM_NOME": "Say whether the client wants the reminder.",
       "GUARDAR": "Save the policy",
-      "NAO_LEU": "I could not read this PDF. Try again.",
+      "NAO_LEU": "I could not read this PDF. Try again or choose another one.",
+      "ARQUIVO_GRANDE": "This PDF is too large. Ask the client for the policy PDF, not a scanned copy.",
       "NAO_GUARDOU": "I could not save the policy. Try again.",
       "NAO_DEU_PARA_LER": "I could not read this PDF. Try again, or ask the client for the policy PDF, not a scanned copy.",
       "DESLIGADA": "PDF reading is not available on this account.",

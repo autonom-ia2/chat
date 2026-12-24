@@ -81,6 +81,9 @@ class Autonomia::Agents::Operate::ResponderAoEvento < Autonomia::Agents::Operate
     @evento.publicado?(@conversation)
   end
 
+  # Onde a fala guarda a marca do evento.
+  def chave_do_evento = ::Autonomia::Agents::Tools::Evento::CHAVE
+
   # `interacao` (#1479): a mesma do turno do cliente (`com_interacao`). `cartoes` (#1479 F3): os do turno, que fazem desta
   # mensagem a âncora deles (`Responder#ancora!`).
   def post_reply!(text, interacao = nil, cartoes: {})
@@ -90,7 +93,7 @@ class Autonomia::Agents::Operate::ResponderAoEvento < Autonomia::Agents::Operate
       ActionController::Parameters.new(
         content: content, message_type: 'outgoing', sender_type: 'AgentBot',
         sender_id: @agent_inbox.agent_bot_id, private: false,
-        content_attributes: { 'autonomia_agent_id' => @agent.id, ::Autonomia::Agents::Tools::Evento::CHAVE => @evento.marca }
+        content_attributes: { 'autonomia_agent_id' => @agent.id, chave_do_evento => @evento.marca }
                               .merge(formato).merge(cartoes)
       )
     ).perform

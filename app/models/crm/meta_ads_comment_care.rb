@@ -15,6 +15,9 @@
 # frases públicas são do privado: quem só responde no comentário não precisa delas. Como o privado chega (direto, com
 # convite para seguir ou só para quem segue), com o link e o arquivo, está em Crm::EntregaDoPrivado.
 #
+# #4010 (vender na conversa): `sells_text` é o que a dona vende, como escreveu; `sells_excerpts`, os trechos de preço e de
+# link desse texto, copiados letra por letra; `selling_since`, vendendo desde quando (nil: não vende).
+#
 # O comentário não fica aqui (dado de terceiro, lido ao vivo); o que a IA fez com cada um fica nas ações do #2196.
 class Crm::MetaAdsCommentCare < ApplicationRecord
   self.table_name = 'crm_meta_ads_comment_cares'
@@ -38,6 +41,10 @@ class Crm::MetaAdsCommentCare < ApplicationRecord
   MODES = [NO_COMENTARIO, NO_PRIVADO].freeze
   # O assunto proibido e o tom: uma frase cada.
   FRASE_DO_DONO_LIMIT = 300
+  # O que a dona vende, e os dois tipos de trecho que saem dele sem mudar uma letra.
+  SELLS_TEXT_LIMIT = 2_000
+  # broken_link: o endereço que não abre. Fica anotado para não ir a ninguém.
+  EXCERPT_KINDS = %w[price link broken_link].freeze
 
   include Crm::EntregaDoPrivado
 
@@ -49,6 +56,7 @@ class Crm::MetaAdsCommentCare < ApplicationRecord
   has_many :sources, class_name: 'Autonomia::Agents::Source', foreign_key: :care_id, inverse_of: :care, dependent: :destroy
   # #3306: a linha não tem mais nada pendurado: sai de uma vez.
   has_many :paths, class_name: 'Crm::MetaAdsCommentPath', foreign_key: :care_id, inverse_of: :care, dependent: :delete_all
+  has_many :sales, class_name: 'Crm::MetaAdsCommentSale', foreign_key: :care_id, inverse_of: :care, dependent: :delete_all
 
   validates :target_kind, inclusion: { in: TARGET_KINDS }
   validates :target_id, presence: true, uniqueness: { scope: [:account_id, :target_kind] }
@@ -60,6 +68,9 @@ class Crm::MetaAdsCommentCare < ApplicationRecord
   validates :para_quem, length: { maximum: NOTE_LIMIT }
   validates :price_reply, length: { maximum: PHRASE_LIMIT }
   validates :assunto_proibido, :tom, length: { maximum: FRASE_DO_DONO_LIMIT }
+  validates :sells_text, length: { maximum: SELLS_TEXT_LIMIT }
+  validates :sells_text, presence: true, if: :selling_since
+  validate :trechos_do_texto
   validate :message_no_limite
   validate :phrases_validas
   validate :temas_validos
@@ -67,6 +78,8 @@ class Crm::MetaAdsCommentCare < ApplicationRecord
   validate :agente_pode_responder, if: :will_save_change_to_agent_id?
 
   scope :on, -> { where(status: 'on') }
+  # #4010: ligado e vendendo na conversa.
+  scope :vendendo, -> { on.where.not(selling_since: nil) }
 
   # O cuidado que vale para um comentário: o do anúncio, quando ele veio de um (pelo id do anúncio ou por um dos posts
   # do criativo), senão o do post. Só o da rede do comentário (ou das duas). Vários anúncios com o mesmo post: vale o
@@ -147,6 +160,18 @@ class Crm::MetaAdsCommentCare < ApplicationRecord
   def modes_validos
     valida = modes.is_a?(Array) && modes.any? && (modes - MODES).empty? && modes.uniq.size == modes.size
     errors.add(:modes, :invalid) unless valida
+  end
+
+  # [{ 'kind' => 'price', 'text' => 'R$ 97' }]: só vale trecho que está no texto da dona, igual.
+  def trechos_do_texto
+    errors.add(:sells_excerpts, :invalid) unless sells_excerpts.is_a?(Array) && sells_excerpts.all? { |trecho| trecho_da_dona?(trecho) }
+  end
+
+  def trecho_da_dona?(trecho)
+    return false unless trecho.is_a?(Hash) && EXCERPT_KINDS.include?(trecho['kind'])
+
+    texto = trecho['text']
+    texto.is_a?(String) && texto.present? && sells_text.to_s.include?(texto)
   end
 
   # Só ao escolher: o agente que depois parou ou foi excluído não trava pausar nem editar o cuidado (a Porta diz que ele

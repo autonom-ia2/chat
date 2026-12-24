@@ -5,6 +5,7 @@ RSpec.describe Carteira::SegurosParaOAgente, :aggregate_failures do
   let(:account) { conta_com_carteira }
   let(:pessoa) { create(:contact, account: account, name: 'Nome Da Ficha') }
   let(:cpf) { '10020030088' }
+  let(:dele) { Carteira::Apolice.where(account_id: account.id, dono_documento: cpf) }
   let(:hoje) { Carteira::Selo.hoje(account) }
 
   def seguro(numero, **campos)
@@ -12,7 +13,7 @@ RSpec.describe Carteira::SegurosParaOAgente, :aggregate_failures do
   end
 
   def seguros
-    described_class.new(account, cpf).call[:seguros]
+    described_class.new(account, dele).call[:seguros]
   end
 
   it 'traz os dados do seguro, sem o CPF, os dados pessoais nem o nome da ficha' do
@@ -28,7 +29,7 @@ RSpec.describe Carteira::SegurosParaOAgente, :aggregate_failures do
   it 'a placa não vai na descrição do bem, e a que o cliente mandou aponta o seguro dela' do
     seguro('EX-1', bem: 'Carro Exemplo 2022 Placa: ABC1D23', placa: 'ABC1D23', fim_vigencia: hoje + 10)
     seguro('EX-2', bem: 'Carro Exemplo 2022 DEF4G56', fim_vigencia: hoje + 20)
-    dos_dois = ->(placa) { described_class.new(account, cpf, placa: placa).call[:seguros].pluck(:o_que_esta_segurado, :placa) }
+    dos_dois = ->(placa) { described_class.new(account, dele, placa: placa).call[:seguros].pluck(:o_que_esta_segurado, :placa) }
 
     expect(dos_dois.call('def-4g56')).to eq([['Carro Exemplo 2022', nil], ['Carro Exemplo 2022', described_class::E_A_DELE]])
     expect(dos_dois.call('AAA1B23')).to eq([['Carro Exemplo 2022', nil]] * 2)
@@ -75,7 +76,7 @@ RSpec.describe Carteira::SegurosParaOAgente, :aggregate_failures do
     end
 
     def do_agente(**opcoes)
-      described_class.new(account, cpf, **opcoes).call[:seguros].pluck(:numero_da_apolice, :coberturas).to_h
+      described_class.new(account, dele, **opcoes).call[:seguros].pluck(:numero_da_apolice, :coberturas).to_h
     end
 
     it 'vão no único seguro que vale, numa linha cada, e o vencido fica sem' do
@@ -115,6 +116,31 @@ RSpec.describe Carteira::SegurosParaOAgente, :aggregate_failures do
       expect { do_agente }.to have_enqueued_job(Carteira::LerCoberturasJob).on_queue('leituras_agora')
     end
 
+    it 'enquanto lê, só diz que já responde a quem perguntou de cobertura, onde consegue voltar e uma vez por leitura' do
+      allow(Carteira::Coberturas).to receive(:liberada?).and_return(true)
+      apolice = seguro('VALE')
+      guardar_pdf_na(apolice)
+      conversa = create(:conversation, account: account)
+      ver = ->(**opcoes) { described_class.new(account, dele, **opcoes).tap(&:call) }
+      texto = ->(**opcoes) { described_class.new(account, dele, **opcoes).call[:seguros].sole[:coberturas] }
+
+      expect(texto.call(cobertura: true, conversa: conversa)).to eq(described_class::LENDO)
+      expect(ver.call(cobertura: true, conversa: conversa).lendo).to eq(apolice)
+      expect(texto.call(conversa: conversa)).to eq(described_class::A_LER)
+      expect(ver.call(conversa: conversa).lendo).to be_nil
+      expect(texto.call(cobertura: true)).to eq(described_class::SEM_COBERTURAS)
+
+      evento = Autonomia::Agents::Tools::EventoDaCobertura
+      create(:message, account: account, conversation: conversa, message_type: :outgoing,
+                       content_attributes: { evento::CHAVE => evento.do_pedido(apolice.reload).marca })
+      expect(texto.call(cobertura: true, conversa: conversa)).to eq(described_class::SEM_COBERTURAS)
+
+      [[], [{ 'nome' => 'Vidros', 'contratada' => true }]].each do |linhas|
+        apolice.update!(coberturas: { 'linhas' => linhas })
+        expect(ver.call(cobertura: true, conversa: conversa)).to have_attributes(lendo: nil, lida: apolice)
+      end
+    end
+
     it 'na lista que não cabe, o telefone da assistência vem primeiro, mesmo sendo a última linha da apólice' do
       guincho = { 'nome' => 'Guincho', 'contratada' => true, 'telefone' => '0800 000 0004' }
       longa = Array.new(60) { |n| { 'nome' => "#{n} #{'x' * 100}", 'contratada' => true } }
@@ -129,7 +155,7 @@ RSpec.describe Carteira::SegurosParaOAgente, :aggregate_failures do
       longa = Array.new(60) { |n| lidas.first.merge('nome' => "Vidro #{n}") }
       com_coberturas(seguro('VALE', bem: 'Carro Exemplo de Nome Comprido 1.0 Flex 2024'), longa, 'incompleta' => true)
       11.times { |n| seguro("EX-2026-00000#{n}", inicio_vigencia: hoje + 5, bem: 'Carro Exemplo de Nome Comprido 1.0 Flex 2024') }
-      resposta = described_class.new(account, cpf, seguro: '1').call
+      resposta = described_class.new(account, dele, seguro: '1').call
       orientacao = Autonomia::Agents::Tools::Native::SegurosDoCliente::ORIENTACOES[:seguros]
 
       expect(resposta[:seguros].first[:coberturas].last).to eq(described_class::HA_MAIS_COBERTURAS)
@@ -137,9 +163,12 @@ RSpec.describe Carteira::SegurosParaOAgente, :aggregate_failures do
         .to be < Autonomia::Agents::Tools::Bound::MAX_OUTPUT_CHARS
 
       Carteira::Apolice.find_each { |a| a.update!(bem: "#{'Carro Exemplo de Nome Comprido ' * 5}ABC1D23", ramo_original: 'Automóvel Individual' * 2) }
-      resposta = described_class.new(account, cpf, seguro: '1', placa: 'ABC1D23').call
+      resposta = described_class.new(account, dele, seguro: '1', placa: 'ABC1D23').call
       expect(resposta[:seguros].size).to eq(described_class::MAXIMO)
-      expect({ situacao: 'seguros', orientacao: orientacao, hoje: hoje, **resposta }.to_json.length)
+      telefones = Array.new(Carteira::AssistenciaPelaPlaca::TELEFONES) { |n| "#{n}#{'x' * 49}: 0800 000 0004 / 4004-000#{n}" }
+      assistencia = { seguradora: 'Seguradora Exemplo de Nome Comprido', telefones: telefones }
+      expect({ situacao: 'seguros', orientacao: orientacao, hoje: hoje, **resposta, atencao: Carteira::FichaDoNumero::OUTRO_A_CONFERIR,
+               assistencia: assistencia }.to_json.length)
         .to be < Autonomia::Agents::Tools::Bound::MAX_OUTPUT_CHARS
     end
   end
@@ -147,6 +176,6 @@ RSpec.describe Carteira::SegurosParaOAgente, :aggregate_failures do
   it 'avisa quando há mais seguros do que mostra' do
     11.times { |n| seguro("EX-#{n}") }
 
-    expect(described_class.new(account, cpf).call).to include(ha_mais: true, seguros: have_attributes(size: described_class::MAXIMO))
+    expect(described_class.new(account, dele).call).to include(ha_mais: true, seguros: have_attributes(size: described_class::MAXIMO))
   end
 end

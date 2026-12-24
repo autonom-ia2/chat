@@ -9,6 +9,7 @@ RSpec.describe Carteira::Coberturas, :aggregate_failures do
     conta_com_carteira.tap do |conta|
       conta.enable_features!('agente_conhece_seguro')
       Carteira::Leitor::Liberado.ligar!(conta)
+      ligar_o_seguro_no!(criar_principal(conta))
     end
   end
   # O número e as datas do PDF fictício; o documento dele é outro, e o número basta.
@@ -49,7 +50,7 @@ RSpec.describe Carteira::Coberturas, :aggregate_failures do
 
     it 'põe na fila uma vez por PDF, só com os ids, e de novo quando o PDF muda' do
       expect { described_class.pedir(apolice) }
-        .to have_enqueued_job(Carteira::LerCoberturasJob).with(apolice.id, apolice.pdf.blob_id).on_queue('leituras_longas').once
+        .to have_enqueued_job(Carteira::LerCoberturasJob).with(apolice.id, apolice.pdf.blob_id, Time.current.to_i).on_queue('leituras_longas').once
       expect { described_class.pedir(apolice) }.not_to have_enqueued_job
 
       guardar_pdf('apolice_empresarial.pdf')
@@ -67,6 +68,96 @@ RSpec.describe Carteira::Coberturas, :aggregate_failures do
       expect { Carteira::CoberturasPendentesJob.perform_now }.to have_enqueued_job(Carteira::LerCoberturasJob)
       travel(31.days)
       expect(described_class.pedir(apolice)).to be(true)
+    end
+
+    it 'com o cliente perguntando, a que não terminou em dez minutos é pedida de novo' do
+      described_class.pedir(apolice)
+      expect(described_class.lendo?(apolice)).to be(true)
+
+      travel(11.minutes)
+      expect(described_class.lendo?(apolice)).to be(false)
+      expect(described_class.pedir(apolice)).to be(false)
+      expect(described_class.pedir(apolice, agora: true)).to be(true)
+      expect(described_class.lendo?(apolice)).to be(true)
+    end
+
+    it 'a que a rotina já pediu passa na frente quando o cliente pergunta, uma vez só' do
+      described_class.pedir(apolice)
+      expect { 2.times { described_class.pedir(apolice, agora: true) } }
+        .to have_enqueued_job(Carteira::LerCoberturasJob).on_queue('leituras_agora').once
+
+      travel(25.hours)
+      described_class.pedir(apolice)
+      apolice.update!(coberturas_falhas: described_class::INSISTE)
+      expect { described_class.pedir(apolice, agora: true) }.not_to have_enqueued_job
+    end
+
+    it 'a que falhou paga três vezes, depois do prazo, volta para a fila quando o cliente pergunta' do
+      described_class.pedir(apolice)
+      apolice.update!(coberturas_falhas: described_class::INSISTE)
+      travel(31.days)
+
+      expect { described_class.pedir(apolice, agora: true) }.to have_enqueued_job(Carteira::LerCoberturasJob).once
+    end
+
+    it 'a que falhou tenta de novo em segundos com o cliente esperando, e em minutos na rotina' do
+      described_class.pedir(apolice)
+      allow(described_class::Ler).to receive(:new).and_raise(Carteira::Leitor::Campos::Falhou, 'fora do ar')
+      { AgentToolsQueue::LEITURAS_AGORA => 30.seconds, AgentToolsQueue::LEITURAS => 5.minutes }.each do |fila, espera|
+        job = Carteira::LerCoberturasJob.new(apolice.id, apolice.coberturas_do_pdf).tap { |novo| novo.queue_name = fila }
+        na_hora = a_value_within(espera / 5).of(espera.from_now)
+        expect { job.perform_now }.to have_enqueued_job(Carteira::LerCoberturasJob).on_queue(fila).at(na_hora)
+      end
+    end
+
+    it 'a que desistiu não é prometida ao cliente, e a pergunta dele pede outra na hora' do
+      described_class.pedir(apolice, agora: true)
+      allow(described_class::Ler).to receive(:new).and_raise(Carteira::Leitor::Campos::Falhou, 'fora do ar')
+      desistir = lambda do |fila, pedida_em|
+        job = Carteira::LerCoberturasJob.new(apolice.id, apolice.coberturas_do_pdf, pedida_em.to_i).tap { |novo| novo.queue_name = fila }
+        2.times { job.perform_now }
+      end
+
+      desistir.call('leituras_longas', apolice.coberturas_pedidas_em)
+      desistir.call('leituras_agora', apolice.coberturas_pedidas_em - 1.minute)
+      expect(described_class.lendo?(apolice)).to be(true)
+
+      desistir.call('leituras_agora', apolice.coberturas_pedidas_em)
+      expect(described_class.lendo?(apolice)).to be(false)
+      travel(2.minutes)
+      expect(described_class.pedir(apolice)).to be(false)
+      expect { described_class.pedir(apolice, agora: true) }.to have_enqueued_job(Carteira::LerCoberturasJob).on_queue('leituras_agora').once
+      expect(described_class.lendo?(apolice)).to be(true)
+    end
+
+    it 'duas leituras do mesmo PDF não acontecem ao mesmo tempo' do
+      described_class.pedir(apolice)
+      leituras = 0
+      allow(described_class::Ler).to receive(:new) do
+        leituras += 1
+        instance_double(described_class::Ler).tap do |leitura|
+          allow(leitura).to receive(:call) { Carteira::LerCoberturasJob.perform_now(apolice.id, apolice.coberturas_do_pdf) if leituras == 1 }
+        end
+      end
+
+      expect { Carteira::LerCoberturasJob.perform_now(apolice.id, apolice.coberturas_do_pdf) }
+        .to have_enqueued_job(Carteira::LerCoberturasJob).once
+      expect(leituras).to eq(1)
+    end
+
+    # #4066
+    it 'a marca de que a corretora conferiu o PDF fica quando a leitura é pedida, e só enquanto o PDF é o mesmo' do
+      described_class.gravar(apolice, **described_class.conferido(apolice.pdf.blob_id, { 'usar' => 'cadastro' }))
+      expect(described_class.de(apolice)).to be_nil
+
+      expect { described_class.pedir(apolice, agora: true) }.to have_enqueued_job(Carteira::LerCoberturasJob).once
+      expect(apolice.reload.coberturas).to eq('conferido' => { 'usar' => 'cadastro' })
+      expect(described_class.lendo?(apolice)).to be(true)
+      expect(described_class.pedir(apolice, agora: true)).to be(false)
+
+      guardar_pdf('apolice_empresarial.pdf')
+      described_class.pedir(apolice.reload)
+      expect(apolice.reload.coberturas).to be_nil
     end
 
     it 'a que terminou não é pedida de novo, nem a que não achou nada' do
@@ -89,10 +180,25 @@ RSpec.describe Carteira::Coberturas, :aggregate_failures do
       account.disable_features!('agente_conhece_seguro')
       expect { described_class.pedir(apolice) }.not_to have_enqueued_job
     end
+
+    # A leitura é paga: sem agente que responda sobre o seguro, ninguém usaria.
+    it 'nada enquanto nenhum agente da conta responde sobre o seguro' do
+      agente = Autonomia::Agents::Agent.find_by!(account_id: account.id)
+      ligar_o_seguro_no!(agente, ligado: false)
+      expect { described_class.pedir(apolice) }.not_to have_enqueued_job
+      expect(described_class.confere?(account)).to be(true)
+
+      ligar_o_seguro_no!(agente)
+      expect(described_class.liberada?(account)).to be(true)
+    end
   end
 
   describe 'a leitura' do
+    # O que o leitor dos dados diz do PDF que não é deste seguro (#4066). Por padrão, que não deu para ler.
+    let(:do_pdf) { Carteira::Leitor::Resultado.recusado(Carteira::Leitor::Resultado::NAO_DEU, motivo: :sem_texto) }
+
     before do
+      allow(Carteira::Leitor::DoSeguro).to receive(:new) { instance_double(Carteira::Leitor::DoSeguro, call: do_pdf) }
       guardar_pdf
       described_class.pedir(apolice)
     end
@@ -259,6 +365,99 @@ RSpec.describe Carteira::Coberturas, :aggregate_failures do
       expect(ler.coberturas).to eq('linhas' => [])
     end
 
+    # #4066
+    describe 'o PDF diferente do cadastro' do
+      let(:do_pdf) do
+        campos = { 'numero' => 'EX-2026.001234', 'inicio_vigencia' => '2026-11-12', 'fim_vigencia' => '2027-11-12',
+                   'segurado_documento' => '10020030088' }
+        Carteira::Leitor::Resultado.lido(campos: campos, paginas_total: 2, paginas_enviadas: [1, 2])
+      end
+      let(:aviso) do
+        { 'caso' => 'igual', 'numero' => 'EX-2026.001234', 'inicio_vigencia' => '2026-11-12', 'fim_vigencia' => '2027-11-12',
+          'mesmo_documento' => true }
+      end
+
+      it 'guarda o que ele diz, sem o CPF, e não paga outra leitura' do
+        apolice.update!(numero: 'EX-9', numero_chave: 'EX9')
+        described_class.pedir(apolice)
+        responde({ 'nome' => 'Danos materiais a terceiros' })
+
+        2.times { ler }
+
+        expect(apolice.coberturas).to eq('linhas' => [], 'diferente' => aviso)
+        expect(Carteira::Leitor::DoSeguro).to have_received(:new).once
+        expect(described_class.pedir(apolice, agora: true)).to be(false)
+      end
+
+      it 'também quando as datas nem estão escritas nele, sem perguntar das coberturas' do
+        allow(cliente).to receive(:create)
+        apolice.update!(inicio_vigencia: '2024-01-10', fim_vigencia: '2025-01-10')
+        described_class.pedir(apolice)
+
+        expect(ler.coberturas).to eq('linhas' => [], 'diferente' => aviso)
+        expect(cliente).not_to have_received(:create)
+      end
+
+      it 'conferido pela corretora, é lido mesmo diferente, e a marca fica com as coberturas' do
+        apolice.update!(numero: 'EX-9', numero_chave: 'EX9')
+        marca = { 'usar' => 'cadastro', 'aviso' => aviso }
+        described_class.gravar(apolice, **described_class.conferido(apolice.pdf.blob_id, marca))
+        responde({ 'nome' => 'Danos materiais a terceiros' })
+
+        expect(ler.coberturas).to eq('linhas' => [{ 'nome' => 'Danos materiais a terceiros', 'contratada' => true }], 'conferido' => marca)
+        expect(described_class.de(apolice)).to eq(apolice.coberturas)
+        expect(Carteira::Leitor::DoSeguro).not_to have_received(:new)
+      end
+
+      it 'de outro documento, vai ao modelo sem o do seguro, para as páginas dele não serem ignoradas' do
+        described_class.gravar(apolice, **described_class.conferido(apolice.pdf.blob_id, { 'usar' => 'certo', 'outro_documento' => true }))
+        perguntar = instance_double(described_class::Perguntar, call: { 'linhas' => [] })
+        allow(described_class::Perguntar).to receive(:new).and_return(perguntar)
+        ler
+
+        expect(perguntar).to have_received(:call).with(anything, documento: nil)
+      end
+
+      it 'depois de conferido, saber de quem é o seguro não apaga o que foi lido; mudar o número ou a data apaga' do
+        described_class.gravar(apolice, coberturas: { 'linhas' => [], 'conferido' => { 'usar' => 'pdf' } })
+        apolice.update!(dono_documento: '12345678909')
+        expect(apolice.reload.coberturas).to be_present
+
+        apolice.update!(fim_vigencia: '2027-11-20')
+        expect(apolice.reload).to have_attributes(coberturas: nil, coberturas_do_pdf: nil)
+      end
+    end
+
+    it 'a IA que falhou ao ler a diferença sobe para a nova tentativa, contada como paga' do
+      falhou = Carteira::Leitor::Resultado.recusado(Carteira::Leitor::Resultado::NAO_DEU, motivo: :modelo_falhou)
+      allow(Carteira::Leitor::DoSeguro).to receive(:new).and_return(instance_double(Carteira::Leitor::DoSeguro, call: falhou))
+      apolice.update!(inicio_vigencia: '2024-01-10', fim_vigencia: '2025-01-10')
+      described_class.pedir(apolice)
+
+      expect { ler }.to raise_error(Carteira::Leitor::Campos::Falhou, 'diferenca')
+      expect(apolice.reload).to have_attributes(coberturas: nil, coberturas_falhas: 1)
+    end
+
+    it 'a IA fora do ar ao ler a diferença também sobe, sem contar como paga' do
+      fora = Carteira::Leitor::Resultado.recusado(Carteira::Leitor::Resultado::NAO_DEU, motivo: :ia_fora_do_ar)
+      allow(Carteira::Leitor::DoSeguro).to receive(:new).and_return(instance_double(Carteira::Leitor::DoSeguro, call: fora))
+      apolice.update!(inicio_vigencia: '2024-01-10', fim_vigencia: '2025-01-10')
+      described_class.pedir(apolice)
+
+      expect { ler }.to raise_error(Carteira::Leitor::Campos::Falhou, 'diferenca')
+      expect(apolice.reload).to have_attributes(coberturas: nil, coberturas_falhas: 0)
+
+      # Com as datas e o documento dele no PDF e outro número, a pergunta das coberturas foi paga antes.
+      allow(Carteira::Leitor::Ancora).to receive(:new).and_wrap_original do |original, *args|
+        original.call(*args).tap { |ancora| allow(ancora).to receive(:documento).and_return('12345678909') }
+      end
+      apolice.update!(numero: 'EX-9', numero_chave: 'EX9', inicio_vigencia: '2026-11-12', fim_vigencia: '2027-11-12')
+      described_class.pedir(apolice)
+      responde({ 'nome' => 'Danos materiais a terceiros' })
+      expect { ler }.to raise_error(Carteira::Leitor::Campos::Falhou, 'diferenca')
+      expect(apolice.reload).to have_attributes(coberturas: nil, coberturas_falhas: 1)
+    end
+
     it 'a data ou o número que o modelo leu errado não é outra apólice: tenta de novo' do
       [{ fim: '2027-12-12' }, { numero: 'EX-2026.001243' }].each do |errado|
         responde({ 'nome' => 'Danos materiais a terceiros' }, **errado)
@@ -370,6 +569,22 @@ RSpec.describe Carteira::Coberturas, :aggregate_failures do
       expect(Carteira::Leitor::DoSeguro).to have_received(:new).once
     end
 
+    # #4066: a corretora desfez a conferência, e cancelou o seguro, enquanto o PDF era lido.
+    it 'o PDF que voltou a esperar a corretora não diz de quem é o seguro, e o aviso fica' do
+      aviso = { 'caso' => 'outro', 'numero' => 'EX 2026.001234', 'outro_documento' => true }
+      leitor = instance_double(Carteira::Leitor::DoSeguro)
+      allow(Carteira::Leitor::DoSeguro).to receive(:new).and_return(leitor)
+      allow(leitor).to receive(:call) do
+        outra_tela = Carteira::Apolice.find(apolice.id)
+        Carteira::Coberturas.gravar(outra_tela, cancelado_em: Time.current, **Carteira::Coberturas.a_conferir(apolice.pdf.blob_id, aviso))
+        resultado
+      end
+      described_class.perform_now(apolice.id, apolice.pdf.blob_id)
+
+      expect(apolice.reload.dono_documento).to be_nil
+      expect(apolice.coberturas['diferente']).to eq(aviso)
+    end
+
     it 'a IA fora do ar não deixa o seguro sem dono para sempre: tenta de novo, e desiste sem estourar' do
       falhou = Carteira::Leitor::Resultado.recusado(Carteira::Leitor::Resultado::NAO_DEU, motivo: :modelo_falhou)
       leitor = instance_double(Carteira::Leitor::DoSeguro, call: falhou)
@@ -403,6 +618,17 @@ RSpec.describe Carteira::Coberturas, :aggregate_failures do
       expect(apolice.reload.coberturas_pedidas_em).to be_present
       expect(sem_pdf.reload.coberturas_pedidas_em).to be_nil
       expect { described_class.perform_now }.not_to have_enqueued_job(Carteira::LerCoberturasJob)
+    end
+
+    # #4066: o anexar (Carteira::Pdf::Aceitar) deixa o PDF conferido e sem pedido.
+    it 'pede o PDF conferido que ainda não foi lido, e não o que espera a corretora' do
+      guardar_pdf
+      arquivo = apolice.pdf.blob_id
+      Carteira::Coberturas.gravar(apolice, **Carteira::Coberturas.a_conferir(arquivo, { 'caso' => 'igual' }))
+      expect { described_class.perform_now }.not_to have_enqueued_job(Carteira::LerCoberturasJob)
+
+      Carteira::Coberturas.gravar(apolice, **Carteira::Coberturas.conferido(arquivo, { 'usar' => 'anexar' }))
+      expect { described_class.perform_now }.to have_enqueued_job(Carteira::LerCoberturasJob).once
     end
 
     it 'com leitura ainda na fila, não marca mais nenhum: o cliente que perguntar passa na frente' do

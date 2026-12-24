@@ -1,7 +1,7 @@
 import { mount } from '@vue/test-utils';
 import GuideEtiquetaTela from '../GuideEtiquetaTela.vue';
 
-// O texto final em pt_BR, sem montar o vue-i18n de verdade (as mesmas strings de crm.json).
+// O texto final em pt_BR, sem montar o vue-i18n de verdade (as mesmas strings de guia.json).
 const { traduzir } = vi.hoisted(() => {
   const MENSAGENS = {
     'AUTONOMIA_GUIDE.TELA.SELECTED.CARDS': [

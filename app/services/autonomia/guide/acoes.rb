@@ -42,78 +42,12 @@ class Autonomia::Guide::Acoes
   # - o caminho é montado com o id da conta dela, sempre;
   # - tudo o que muda no banco fica anotado para desfazer por 5 dias (#855).
   #
-  # A lista abaixo é o que o desfazer NÃO alcança, decidido com o Rodrigo em
-  # 02/10/2026: o que sai da plataforma (mensagem, ligação, campanha — inclusive
-  # o WhatsApp oficial, que a Meta cobra do cliente), o que troca credencial em
-  # uso e o que grava em lote fora da requisição (importação, ação em massa,
-  # macro), onde o caderno não chega. Apagar caixa, empresa, conversa,
-  # time, portal, SLA ou etiqueta também entra: a plataforma termina essas
-  # exclusões num job (`DeleteObjectJob`, `dependent: :destroy_async`,
-  # `Labels::RemoveAssociationsJob`), e o desfazer só traria de volta metade.
-  # Para estas, a pessoa confirma antes. Apagar contato saiu daqui para
-  # SO_NA_TELA (#2096, 23/10).
-  SEM_DESFAZER = [
-    'POST conversations',
-    'POST conversations/:conversation_id/messages',
-    # #3106 — a reação vai ao WhatsApp do cliente (WAHA): o desfazer apaga a linha, não a reação que ele já viu.
-    'POST conversations/:conversation_id/messages/:id/retry', 'POST conversations/:conversation_id/messages/:id/reaction',
-    'POST conversations/:conversation_id/contact_info_request',
-    'POST contacts/:id/call', 'POST conversa_canal/reacoes',
-    'POST whatsapp_calls/initiate',
-    'POST campaigns',
-    'POST whatsapp_api_campaigns',
-    'POST whatsapp_api_campaigns/:id/resume',
-    'POST email_campaigns/campaigns/:id/send_now',
-    'POST email_campaigns/campaigns/:id/schedule',
-    'POST email_campaigns/campaigns/:id/resume',
-    'POST portals/:id/send_instructions',
-    'POST crm/integration_tokens/:id/rotate',
-    'POST agent_bots/:id/reset_access_token',
-    'POST agent_bots/:id/reset_secret',
-    'POST inboxes/:id/reset_secret',
-    # #2889 — desfazer o desligar religaria a automação sem "assumir e religar". Ligar é "assumir": ela passa a agir
-    # com os direitos de quem ligou, na versão que a pessoa viu (versao_id); por isso o Guia só liga com o cartão.
-    'POST autonomia/automacoes/:id/trocar_segredo_do_webhook', 'POST autonomia/automacoes/:id/desligar',
-    # #2499 F6.3 — parar só neste card fecha as execuções abertas, que não reabrem: o card só volta a ter a automação
-    # quando entrar de novo na etapa.
-    'POST autonomia/automacoes/:id/ligar', 'POST crm/cards/:card_id/automacoes/:id/parar',
-    'POST inboxes/:id/rotate_hmac_token',
-    'PUT inboxes/:id/whatsapp_business_management_token',
-    'POST contacts/import',
-    'POST data_imports/:id/start',
-    'POST campaign_imports/:id/confirm', 'POST contact_imports/:id/confirm',
-    # #2894 — criar cards e etiquetar as pessoas marcadas na Lista de Relacionamentos também é ação em massa: grava em
-    # muitas pessoas de uma vez, e cada card novo sai nos webhooks e nas automações do funil.
-    'POST bulk_actions', 'POST relacionamentos/cards', 'POST relacionamentos/etiqueta',
-    'POST captain/bulk_actions',
-    'POST macros/:id/execute',
-    'DELETE inboxes/:id',
-    'DELETE companies/:id',
-    'DELETE conversations/:id',
-    'DELETE teams/:id', 'DELETE portals/:id',
-    'DELETE sla_policies/:id',
-    # #858 — resolver um caso parado do Decisor retoma a automação num job, que pode mandar mensagem
-    # ou mover card fora do caderno. (A conversa com o Guia saiu do catálogo: D3, #933.)
-    # #936 — começar e seguir uma tarefa longa soltam lotes em centenas de registros: só a pessoa autoriza.
-    'DELETE labels/:id', 'POST autonomia/decisoes/:id/resolver', 'POST autonomia/tarefas/:id/comecar', 'POST autonomia/tarefas/:id/seguir',
-    # #1034 — trocar o token de anúncios da Meta troca credencial em uso e solta a resolução retroativa num job.
-    'PUT crm/meta_ads_connection', 'PATCH crm/meta_ads_connection',
-    # #1047 — escolher a conta troca de onde a plataforma lê e atribui o usuário do sistema na Meta; avisar a
-    # Meta grava etapas do funil e liga envio de eventos para fora; destinos mudam a configuração da conexão.
-    'POST crm/meta_ads_connection/selection', 'PATCH crm/meta_ads_connection/funnel',
-    'PATCH crm/meta_ads_connection/destinations',
-    # #1069 — entrar com o Facebook grava uma credencial nova da Meta e troca de onde a plataforma lê.
-    'POST crm/meta_ads_connection/facebook_login',
-    # #1809 — "Excluir para sempre" da Lixeira do e-mail apaga a conversa pelo DeleteObjectJob, como o DELETE da conversa.
-    'DELETE conversa_canal/pastas_do_email/:conversation_id',
-    # #2084 — "Este contato é" fora do funil expira as sugestões de card do contato e, com arquivar_cards, arquiva os
-    # cards abertos dele em lote: o desfazer do Guia não alcança isso.
-    # #2414 F1.3 — a cópia de uma regra nasce ligada (o `active` vem junto), então passa a agir sozinha: confirma.
-    'PUT crm/contacts/:contact_id/relacao', 'POST automation_rules/:automation_rule_id/clone'
-    # #2896 — e toda escrita da conferência de "Trazer minha lista" (`Relacionamentos::Trazer::Trazer::SEM_DESFAZER_DO_GUIA`):
-    # ela grava com update_all, anexo e job, onde o caderno não chega.
-    # #3106 — e o que manda dado para fora da conta ou dá acesso a alguém (`SaiDaPlataforma::ACOES`).
-  ].concat(::Relacionamentos::Trazer::Trazer::SEM_DESFAZER_DO_GUIA, ::Autonomia::Guide::SaiDaPlataforma::TODAS).freeze
+  # O que o desfazer NÃO alcança, decidido com o Rodrigo em 02/10/2026: o que sai da plataforma (mensagem, ligação,
+  # campanha, inclusive o WhatsApp oficial, que a Meta cobra do cliente), o que troca credencial em uso e o que grava em
+  # lote ou num job, fora da requisição, onde o caderno não chega. Para estas, a pessoa confirma antes. A lista, com o
+  # motivo de cada uma, mora em lib/operator_guide/classes-das-acoes.yml (#4085). Apagar contato saiu para SO_NA_TELA
+  # (#2096, 23/10).
+  SEM_DESFAZER = ::Autonomia::Guide::ClassesDasAcoes::CONFIRMA
 
   # O que só a pessoa faz, na tela, e por isso nem entra no catálogo (nem com confirmação). #1586: o aceite do dono
   # para o sistema criar modelos da Meta vale pelo texto exato do aviso que a tela mostra e o registro grava; uma
@@ -318,8 +252,12 @@ class Autonomia::Guide::Acoes
   end
 
   # #2889: com o sinal PeloGuia, a automação que nasce deste pedido grava origem 'guia'.
+  # A conversa entra e sai pelo número da tela, como na leitura (`NumeroDaConversa`, #4082).
   def requisitar(verbo, caminho, corpo)
-    ::Autonomia::Guide::PeloGuia.durante { ::Autonomia::Guide::ChamadaInterna.new(user: @user).chamar(verbo, caminho, corpo: corpo) }
+    numero = ::Autonomia::Guide::NumeroDaConversa.new(@account)
+    enviado = numero.no_pedido(caminho, corpo)
+    ::Autonomia::Guide::PeloGuia.durante { ::Autonomia::Guide::ChamadaInterna.new(user: @user).chamar(verbo, caminho, corpo: enviado) }
+                                .tap { |resposta| resposta.corpo = numero.na_leitura(caminho, resposta.corpo) }
   end
 
   def sucesso?(resposta)

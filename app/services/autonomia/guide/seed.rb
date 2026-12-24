@@ -7,6 +7,9 @@ module Autonomia
     # ENV master + chave de IA do Kanban resolvível). Idempotente: chamado no boot do chat (lazy)
     # e re-semeia só quando a versão do KB embarcado muda (config['guide_kb_version']).
     #
+    # Manual novo não tira o Guia do ar (#4082, termo 1.6): até ele ficar pronto, `ready_agent` devolve o Guia com o
+    # manual anterior, já com a instrução e as ferramentas de agora.
+    #
     # A base é NOSSA e GLOBAL (mesmo conteúdo em todas as contas), versionada pelo arquivo embarcado
     # na imagem. Só super-admin/engenharia atualiza (trocando o arquivo + nova versão).
     class Seed
@@ -14,6 +17,9 @@ module Autonomia
       KB_PATH = Rails.root.join('lib/operator_guide/guia-produto.md')
       INSTRUCTION_PATH = Rails.root.join('lib/operator_guide/guia-instrucao.md')
       LOCK_NS = 4_242 # namespace do advisory lock (1 guia por conta, anti-corrida no lazy seed)
+      # Um preparo na fila por conta e versão. Cobre as novas tentativas do `EnsureJob`.
+      ESPERA_DO_PREPARO = 10.minutes
+      MANUAL_INCOMPLETO = 'incompleto'.freeze
 
       # As ferramentas que o Guia usa para ler a conta, mudar a conta com
       # desfazer (#855), propor o que não tem volta (#568), levar a pessoa até a
@@ -49,16 +55,21 @@ module Autonomia
         new(account).ensure!
       end
 
+      # Como o `ensure_for`, mas a falha sobe: quem chama tenta de novo ou diz o motivo.
+      def self.preparar!(account)
+        new(account).preparar!
+      end
+
       def self.ready_agent_for(account)
         new(account).ready_agent
       end
 
       def self.ensure_async_for(account)
         return false unless eligible?(account)
-        return true if ready_agent_for(account).present?
+        return true if new(account).em_dia?
 
         cache_key = "autonomia:guide:ensure:account:#{account.id}:#{kb_version(account)}"
-        Rails.cache.fetch(cache_key, expires_in: 5.minutes) do
+        Rails.cache.fetch(cache_key, expires_in: ESPERA_DO_PREPARO) do
           ::Autonomia::Guide::EnsureJob.perform_later(account.id)
           true
         end
@@ -71,20 +82,38 @@ module Autonomia
         @account = account
       end
 
+      # O Guia que responde agora: em dia, ou com o manual anterior enquanto o novo é preparado. Nil: não há manual nenhum.
       def ready_agent
         return nil unless self.class.eligible?(@account)
 
         agent = guide_agent_scope.first
-        return agent if agent && fresh?(agent)
+        return agent if agent.nil? || fresh?(agent)
+        return nil unless manual_anterior?(agent)
 
-        nil
+        # Só banco: a instrução e as ferramentas de agora valem já. O manual, que usa a IA da conta, vai para o job.
+        canonicalize!(agent)
+        tirar_desligados(agent)
+        self.class.ensure_async_for(@account)
+        agent
       rescue StandardError => e
         Rails.logger.warn("[autonomia][guide][seed] ready_check_failed account=#{@account&.id} #{e.class}: #{e.message}")
         nil
       end
 
-      # Retorna o agente Guia pronto (com KB), ou nil se a conta não é elegível (sem Autonomia/chave).
+      def em_dia?
+        agent = guide_agent_scope.first
+        agent.present? && fresh?(agent)
+      end
+
+      # Retorna o agente Guia pronto (com KB), ou nil se a conta não é elegível (sem Autonomia/chave) ou se não deu.
       def ensure!
+        preparar!
+      rescue StandardError => e
+        Rails.logger.error("[autonomia][guide][seed] account=#{@account&.id} #{e.class}: #{e.message}")
+        nil
+      end
+
+      def preparar!
         return nil unless self.class.eligible?(@account)
 
         # Caminho rápido SEM lock: já existe e está na versão atual do KB.
@@ -103,9 +132,6 @@ module Autonomia
           end
           agent
         end
-      rescue StandardError => e
-        Rails.logger.error("[autonomia][guide][seed] account=#{@account&.id} #{e.class}: #{e.message}")
-        nil
       end
 
       # Versão de freshness = hash do KB + da INSTRUÇÃO. Assim, editar a instrução (não só o KB) muda a
@@ -159,6 +185,18 @@ module Autonomia
           canonical_state?(agent)
       end
 
+      # Um manual que nós gravamos (a versão é chave reservada: ninguém a põe pela API) e que a busca de agora consegue ler.
+      def manual_anterior?(agent)
+        agent.config.to_h['guide_kb_version'].present? && active_column_populated?(agent)
+      end
+
+      # O manual que perdeu fluxos deixa de ser o da versão dele: religado o recurso, ele é refeito.
+      def tirar_desligados(agent)
+        return if ::Autonomia::Guide::ManualGravado.new(account: @account, agent: agent).tirar_desligados.zero?
+
+        agent.update!(config: agent.config.to_h.merge('guide_kb_version' => MANUAL_INCOMPLETO))
+      end
+
       # B1 — a base do Guia precisa estar na COLUNA do modelo ativo. Se o cutover virou 3-large mas o
       # Guia foi semeado em 3-small, `embedding_large` está vazia e o Retriever (large) não acha nada:
       # NÃO é fresh → re-semeia na coluna certa. Checa 1 entry ready com a coluna ativa preenchida.
@@ -169,10 +207,11 @@ module Autonomia
 
       # As ferramentas entram na conferência porque o `kb_version` não as vê: ferramenta nova em
       # FERRAMENTAS, sem mexer no KB nem na instrução, não chegava aos Guias já semeados (#900).
+      # A instrução também: no deploy, um processo da versão que está saindo pode regravar a dele sobre a nova (#4082).
       def canonical_state?(agent)
         agent.actuation_internal? && agent.manual? &&
           agent.enabled == false && agent.scaffold == GUIDE_SCAFFOLD &&
-          agent.config.to_h['native_tool_slugs'] == FERRAMENTAS
+          agent.config.to_h['native_tool_slugs'] == FERRAMENTAS && agent.instruction == self.class.instrucao_para(@account)
       end
 
       def guide_agent_scope
@@ -195,7 +234,8 @@ module Autonomia
       # Reasserta o estado canônico COMPLETO do Guia (NOSSO) sobre o row encontrado, sob o advisory lock.
       # Zera TODOS os campos que afetam o prompt (instruction/scaffold/tone/handoff/fallback/greeting/
       # human_card/starter_questions) e SUBSTITUI o config por um canônico (descarta guardrails ou
-      # qualquer chave estranha) — nada controlado por terceiros sobrevive à cura.
+      # qualquer chave estranha) — nada controlado por terceiros sobrevive à cura. Fica a versão do manual gravado: é ela
+      # que diz que dá para responder com ele enquanto o novo é preparado.
       def canonicalize!(agent)
         agent.update!(
           name: 'Guia da Plataforma', agent_type: 'custom',
@@ -204,71 +244,18 @@ module Autonomia
           tone: nil, handoff_rule: nil, fallback_message: nil, greeting: nil,
           human_card: nil, starter_questions: [],
           config: { 'system_key' => SYSTEM_KEY, 'hidden_from_hub' => true,
-                    'native_tool_slugs' => FERRAMENTAS }
+                    'native_tool_slugs' => FERRAMENTAS,
+                    'guide_kb_version' => agent.config.to_h['guide_kb_version'] }
         )
       end
 
-      # Chunking POR FLUXO: divide o KB nos blocos `### ` (cada fluxo é autocontido) e cria uma
-      # KnowledgeEntry por fluxo → o retrieval devolve o fluxo INTEIRO, não pedaços.
+      # O manual da conta na base de busca (`ManualGravado`), e a versão dele no agente.
       def ensure_knowledge(agent)
         flows = split_flows(::Autonomia::Guide::FluxosLigados.do_arquivo(self.class.kb_path_for(@account)))
         return if flows.empty?
 
-        # B1 — o Guia grava na MESMA tabela e é lido pelo MESMO Retriever (que usa o modelo GLOBAL).
-        # Resolve o modelo 1x e escreve na coluna dele (small->:embedding | large->:embedding_large
-        # halfvec), igual ao Ingestor — senão, no cutover 3-large, o Guia embedaria 3072 contra
-        # vector(1536) e/ou ficaria sem embedding_large (retrieval do Guia vazio).
-        model = ::Autonomia::Agents::Config.active_embedding_model
-        large = ::Autonomia::Agents::Config.embedding_column(model) == ::Autonomia::Agents::Config::EMBEDDING_LARGE_COLUMN
-        vectors = ::Autonomia::Agents::EmbeddingService.new(account: @account, model: model).embed_batch(flows)
-        source = ensure_source(agent)
-
-        ::Autonomia::Agents::KnowledgeEntry.transaction do
-          # Purga TODO o conhecimento do agente Guia (não só desta fonte): o Retriever lê todas as
-          # entries ready do agente, então qualquer entry estranha/antiga (de um row adulterado) some.
-          ::Autonomia::Agents::KnowledgeEntry.where(autonomia_agent_id: agent.id).delete_all
-          flows.each_with_index do |content, index|
-            vector = vectors[index]
-            next if vector.blank?
-
-            create_guide_entry(source, content, vector, index, large)
-          end
-        end
-
+        ::Autonomia::Guide::ManualGravado.new(account: @account, agent: agent).garantir(flows)
         agent.update!(config: agent.config.to_h.merge('guide_kb_version' => self.class.kb_version(@account)))
-      end
-
-      # Grava uma entry do Guia na coluna do modelo ativo (mesma regra do Ingestor). large -> halfvec
-      # via SQL sanitizado (a gem neighbor não casta halfvec); small -> :embedding pela gem.
-      def create_guide_entry(source, content, vector, index, large)
-        record = ::Autonomia::Agents::KnowledgeEntry.create!(
-          autonomia_agent_id: source.agent.id, account_id: @account.id, source_id: source.id,
-          content: content, chunk_index: index, status: :ready, metadata: { source_type: 'md' },
-          **(large ? {} : { embedding: vector })
-        )
-        return unless large
-
-        ::Autonomia::Agents::KnowledgeEntry.where(id: record.id)
-                                           .update_all(['embedding_large = ?::halfvec', "[#{vector.join(',')}]"])
-      end
-
-      def ensure_source(agent)
-        source = agent.sources.where("metadata->>'guide_scope' = 'product'").first
-        return mark_ready(source) if source
-
-        source = agent.sources.create!(
-          account: @account, source_type: 'md', kind: :knowledge,
-          reference: 'guia-produto.md', metadata: { 'guide_scope' => 'product' }
-        )
-        mark_ready(source)
-      end
-
-      # Fonte de SISTEMA (conteúdo nosso, confiável): vai direto a ready + accepted, sem passar pela
-      # IA Revisora — o Retriever exclui needs_review, então um KB de sistema precisa ser accepted.
-      def mark_ready(source)
-        source.update_columns(status: ::Autonomia::Agents::Source.statuses[:ready],
-                              review_status: 'accepted', error: nil)
-        source
       end
 
       def split_flows(text)
