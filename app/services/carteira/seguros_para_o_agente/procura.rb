@@ -25,7 +25,7 @@ module Carteira::SegurosParaOAgente::Procura
     return { procura: NAO_APARECE } if achado&.nada?
 
     trechos = achado&.trechos.to_a
-    cabem = que_cabem(sem_repetir(trechos), espaco)
+    cabem = os_que_vao(trechos, espaco)
     return { procura: NAO_DEU } if cabem.empty?
 
     faltou = achado.faltou || ficou_de_fora?(trechos, cabem)
@@ -40,7 +40,16 @@ module Carteira::SegurosParaOAgente::Procura
     trechos & maiores.each_with_object([]) { |trecho, ficam| ficam << trecho unless dentro_de_algum?(trecho['trecho'], trecho, ficam) }
   end
 
-  def ficou_de_fora?(trechos, cabem) = trechos.any? { |trecho| !dentro_de_algum?(trecho['curto'] || trecho['trecho'], trecho, cabem) }
+  # O maior pode encurtar e perder o que tinha dentro: aí vão todos, se couberem.
+  def os_que_vao(trechos, espaco)
+    vias = [sem_repetir(trechos), trechos].map { |lista| que_cabem(lista, espaco) }
+    vias.find { |via| !ficou_de_fora?(trechos, via) } || vias.first
+  end
+
+  # O curto pode juntar dois lugares da página, e aí não está dentro do inteiro: vale um dos dois.
+  def ficou_de_fora?(trechos, cabem)
+    trechos.any? { |trecho| trecho.values_at('trecho', 'curto').compact.none? { |texto| dentro_de_algum?(texto, trecho, cabem) } }
+  end
 
   def dentro_de_algum?(texto, trecho, outros)
     outros.any? do |outro|

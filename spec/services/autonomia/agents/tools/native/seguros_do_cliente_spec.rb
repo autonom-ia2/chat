@@ -116,6 +116,7 @@ RSpec.describe Autonomia::Agents::Tools::Native::SegurosDoCliente, :aggregate_fa
       expect(texto.index(regra)).to be > texto.index('Todo sinistro.')
       expect(texto.index('Todo sinistro.')).to be > texto.index('encaminhe para a equipe')
       expect(instrucoes.call(trust_instruction: false)).not_to include(regra)
+      expect(instrucoes.call(trust_instruction: true, prova: true)).not_to include(regra)
 
       ligar_o_seguro_no!(agent, ligado: false)
       expect(instrucoes.call(trust_instruction: true)).not_to include(regra)

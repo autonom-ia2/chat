@@ -328,6 +328,18 @@ RSpec.describe Carteira::SegurosParaOAgente, :aggregate_failures do
 
       expect(dele[:procura].pluck(:diz)).to eq([tabela, 'Não estão cobertos arranhões.'])
       expect(dele).to have_key(:como_responder)
+
+      # O curto com dois lugares da página não está dentro do inteiro, e o inteiro foi.
+      dois = trecho.merge('trecho' => "Farol R$ 310,00 #{'x' * 900} Farol R$ 310,00", 'curto' => 'Farol R$ 310,00 Farol R$ 310,00')
+      allow(procura).to receive(:call).and_return(Carteira::Coberturas::Procura::Achado.new([dois], true, false))
+      expect(consulta.call[:seguros].sole).to have_key(:como_responder)
+
+      # O maior encurta e perderia a linha que estava só nele: ela vai à parte, e nada falta.
+      um, outro = %w[e f].map { |letra| trecho.merge('trecho' => letra * 1_000) }
+      maior = trecho.merge('trecho' => "#{'g' * 900}#{'h' * 600}", 'curto' => 'g' * 900)
+      achados = [um, outro, maior, trecho.merge('trecho' => 'h' * 90)]
+      allow(procura).to receive(:call).and_return(Carteira::Coberturas::Procura::Achado.new(achados, true, false))
+      expect(consulta.call[:seguros].sole[:procura].pluck(:diz)).to eq(['e' * 1_000, 'f' * 1_000, 'g' * 900, 'h' * 90])
     end
 
     it 'sem saber de qual seguro ele fala, mostra a lista e não procura' do

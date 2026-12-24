@@ -774,7 +774,7 @@ RSpec.describe Autonomia::Agents::Builder do
 
     def contexto = described_class.new(account: account, build_thread: thread).send(:context_blocks).join("\n")
 
-    it 'ligada, tira da instrução a ordem de mandar a pergunta do seguro para a equipe; desligada, nada muda' do
+    it 'ligada, manda não escrever, e remover, o que passa a pergunta do seguro para a equipe; desligada, nada muda' do
       expect(contexto).not_to include('RESPONDE SOBRE O SEGURO')
 
       ligar_o_seguro_no!(agent)
