@@ -882,9 +882,9 @@ export function useRespostaDoGuia({
   // thread, so return right away and let the reply load behind the loader; false keeps the text.
   // #895 — só anexos, sem texto, também vale: o balão mostra os anexos e o Guia
   // recebe uma frase padrão (o servidor não responde a pergunta vazia).
-  // `repetida`: a que vai outra vez igual. O que está no campo espera a próxima. `idDoEnvio`
-  // é o dela, quando não se sabe se a primeira ida chegou.
-  const sendMessage = (message, { repetida, idDoEnvio } = {}) => {
+  // `repetida`: a falha cuja pergunta vai outra vez, na mesma mensagem da tela. O que está
+  // no campo espera a próxima.
+  const sendMessage = (message, { repetida } = {}) => {
     if (gravandoVoz.value) {
       useAlert(t('AUTONOMIA_GUIDE.VOICE.FINISH_FIRST'));
       return false;
@@ -898,22 +898,21 @@ export function useRespostaDoGuia({
       ? message
       : t('AUTONOMIA_GUIDE.FILE.DEFAULT_MESSAGE');
     const texto = temTexto ? message : '';
-    const doEnvio = {
-      texto,
-      semAnexos: Boolean(repetida),
-      idDoEnvio: idDoEnvio || undefined,
-    };
+    const porNaConversa = ({ comTodos = false } = {}) =>
+      (repetida && store.repetirPergunta(repetida.id)) ||
+      store.addUserMessage(conteudo, {
+        texto,
+        semAnexos: Boolean(repetida),
+        idDoEnvio: repetida?.idDoEnvio || undefined,
+        comTodos,
+      });
     const naVez =
       ocupado.value ||
       saindo.esperando.size > 0 ||
       levar.some(item => item.estado !== 'pronto');
-    if (naVez) {
-      return enviarNaVez(
-        store.addUserMessage(conteudo, { ...doEnvio, comTodos: true })
-      );
-    }
+    if (naVez) return enviarNaVez(porNaConversa({ comTodos: true }));
     const { conta, pedido } = abrirPedido();
-    const registro = store.addUserMessage(conteudo, doEnvio);
+    const registro = porNaConversa();
     requestReply(conta, conteudo, pedido, registro);
     return true;
   };
@@ -932,6 +931,7 @@ export function useRespostaDoGuia({
   // caminho, ou manda a pergunta outra vez quando o Guia não fez nada.
   const tentarDeNovo = item => {
     if (item.retomar) {
+      store.tirarFalha(item.id);
       acompanharSozinho(
         item.retomar.id,
         accountId.value,
@@ -939,7 +939,7 @@ export function useRespostaDoGuia({
       );
       return;
     }
-    sendMessage(item.repetir, { repetida: true, idDoEnvio: item.idDoEnvio });
+    sendMessage(item.repetir, { repetida: item });
   };
 
   // #895 — a mensagem de voz vira texto aqui, e só com o texto o Guia é
