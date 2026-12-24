@@ -96,6 +96,18 @@ RSpec.describe Carteira::MeusSeguros::Seguros, :aggregate_failures do
         expect(carro.reload.coberturas).to eq(antes)
       end
 
+      it 'a pedida há dias que está rodando agora faz a página esperar, também depois das falhas que param de pedir outra' do
+        leitura({ 'linhas' => [] })
+        carro.update!(coberturas_pedidas_em: 2.days.ago, coberturas_falhas: Carteira::Coberturas::INSISTE)
+        dentro_da_leitura = nil
+        allow(Carteira::Coberturas::Ler).to receive(:new).and_return(instance_double(Carteira::Coberturas::Ler).tap do |ler|
+          allow(ler).to receive(:call) { dentro_da_leitura = [sai?, na_tela.sole[:lendo]] }
+        end)
+        Carteira::LerCoberturasJob.perform_now(carro.id, carro.pdf.blob_id)
+        expect(dentro_da_leitura).to eq([false, true])
+        expect(na_tela.sole).to include(temPdf: false, lendo: false)
+      end
+
       it 'o que a leitura já respondeu, diferente do cadastro ou sem a confirmação, não é pago de novo' do
         [{ **lidas, 'diferente' => { 'caso' => 'outro' } }, lidas].each do |guardado|
           leitura(guardado)

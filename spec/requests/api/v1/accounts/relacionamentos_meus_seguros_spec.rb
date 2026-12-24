@@ -54,6 +54,15 @@ RSpec.describe 'Relacionamentos: Meus seguros', type: :request do
       expect(Carteira::Coberturas.liberada?(account)).to be(false)
     end
 
+    it 'com a fila da leitura fora do ar, o link que já saiu não vira erro', :aggregate_failures do
+      conversa = conversa_no_whatsapp
+      guardar_pdf_na(Carteira::Apolice.find_by!(contact_id: marina.id))
+      allow(Carteira::Coberturas).to receive(:pedir).and_raise(RedisClient::CannotConnectError)
+      expect(pedir(:post, {})).to include('ultimo' => a_hash_including('como' => 'enviado'))
+      expect(response).to have_http_status(:ok)
+      expect(conversa.messages.outgoing.count).to eq(1)
+    end
+
     it 'sai na conversa que está na tela, e nunca em outro canal', :aggregate_failures do
       na_tela = conversa_no_whatsapp
       mais_nova = conversa_no_whatsapp(caixa_oficial(account, nome: 'Outra caixa'))

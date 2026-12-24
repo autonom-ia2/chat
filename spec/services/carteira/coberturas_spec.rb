@@ -215,16 +215,22 @@ RSpec.describe Carteira::Coberturas, :aggregate_failures do
       expect(described_class.lendo?(apolice.reload)).to be(true)
 
       leitor = described_class::Ler.new(apolice, apolice.coberturas_do_pdf, cliente: cliente)
-      responde({ 'nome' => 'Danos materiais a terceiros' })
       allow(described_class::Pagamento).to receive(:new).and_return(instance_double(described_class::Pagamento, call: nil))
       link.update!(cancelado_em: Time.current)
       expect { leitor.call }.not_to(change { apolice.reload.coberturas })
       expect(described_class.lendo?(apolice)).to be(false)
 
+      # Cancelado enquanto a primeira pergunta era respondida: a segunda não é paga.
       link.update!(cancelado_em: nil)
+      resposta = { numero: 'EX-2026.001234', fim_vigencia: '2027-11-12', endosso: false, coberturas: [] }.to_json
+      allow(cliente).to receive(:create) { link.update!(cancelado_em: Time.current) && { text: resposta, usage: {} } }
       expect { leitor.call }.to(change { apolice.reload.coberturas })
-      expect(described_class.completa?(apolice)).to be(true)
-      expect(cliente).to have_received(:create).once
+      expect(described_class::Pagamento).not_to have_received(:new)
+
+      link.update!(cancelado_em: nil)
+      leitor.call
+      expect(described_class::Pagamento).to have_received(:new).once
+      expect(described_class.completa?(apolice.reload)).to be(true)
     end
   end
 

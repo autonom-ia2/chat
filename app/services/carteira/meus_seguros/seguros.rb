@@ -78,6 +78,12 @@ class Carteira::MeusSeguros::Seguros
     apolice.coberturas_pedidas_em&.after?(Carteira::Coberturas::NA_HORA.ago) && Carteira::Coberturas.desistiu?(apolice)
   end
 
+  # Pedida há pouco, ou rodando agora, ainda que pedida há mais tempo: a trava é a de Carteira::LerCoberturasJob.
+  def lendo?(apolice)
+    Carteira::Coberturas.lendo?(apolice) ||
+      Redis::LockManager.new.locked?("carteira:coberturas:lendo:#{apolice.id}:#{apolice.pdf.blob_id}")
+  end
+
   def apolices_na_tela(apolices)
     atuais = apolices.where(cancelado_em: nil, fim_vigencia: (@hoje - RECENTE)..).with_attached_pdf.to_a
     renovados = ids_renovados(atuais)
@@ -100,7 +106,7 @@ class Carteira::MeusSeguros::Seguros
     { id: apolice.id, tipo: apolice.tipo, ramo: apolice.ramo_original, seguradora: apolice.seguradora,
       bem: Carteira::BemSemPlaca.new(apolice).texto, situacao: situacao(apolice), comeca: apolice.inicio_vigencia&.iso8601,
       termina: apolice.fim_vigencia.iso8601, dias: Carteira::Selo.dias(apolice, hoje: @hoje), temPdf: Carteira::Coberturas.pdf_reconhecido?(apolice),
-      lendo: Carteira::Coberturas.lendo?(apolice), assistencia: assistencia(apolice) }
+      lendo: lendo?(apolice), assistencia: assistencia(apolice) }
   end
 
   # Um por número, com o nome de todas as coberturas que o usam, sem cortar: a que falta pode ser a que a pessoa procura. O que

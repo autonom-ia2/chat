@@ -3,6 +3,8 @@
 # Recusas (Carteira::MeusSeguros não manda nada): `falta_dado`, a ficha não tem nada que a página possa perguntar a quem abre, e
 # a tela pede o CPF; `cpf_invalido`; `sem_telefone`, não há conversa nem celular para mandar.
 class Carteira::MeusSeguros::Mandar
+  FILA_FORA = [Redis::BaseError, RedisClient::Error, ConnectionPool::TimeoutError].freeze
+
   # conversa: o número da que está aberta na tela, ou nil.
   def initialize(contato, user:, conversa: nil)
     @contato = contato
@@ -50,10 +52,13 @@ class Carteira::MeusSeguros::Mandar
   end
 
   # O PDF que a corretora acabou de guardar já vai lido quando o cliente abrir o link. Depois de o link existir: sem agente na conta,
-  # é ele que libera a leitura (Carteira::Coberturas.pode_ler?).
+  # é ele que libera a leitura (Carteira::Coberturas.pode_ler?). Com a fila fora do ar, o link já saiu, e dizer que não saiu faria a
+  # corretora mandar outro: a página pede a mesma leitura quando o cliente abrir.
   def adiantar_leituras
     seguros = Carteira::MeusSeguros::Seguros.new(@contato)
     seguros.pedir_leituras(seguros.da_ficha)
+  rescue *FILA_FORA => e
+    Rails.logger.warn("[carteira][meus_seguros] account_id=#{@contato.account_id} leitura_nao_adiantada #{e.class}")
   end
 
   def falta_dado?
