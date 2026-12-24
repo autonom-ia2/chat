@@ -3,8 +3,9 @@
 # dois números para a mesma pessoa, e a confirmação de um não vale para o outro. Quem grava é Carteira::ClienteDoNumero.
 #
 # `documento` é o CPF confirmado, na forma de comparação (Relacionamentos::NumeroDeDocumento#canonico), cifrado como em
-# Relacionamentos::Documento. `numero` é o número para o qual ela vale, onde o vínculo não o prende (WhatsApp por QR Code,
-# Carteira::NumeroDaConversa#chave; #4147). Nunca aparece em `inspect`, no JSON do model nem em mensagem de erro.
+# Relacionamentos::Documento. `numero` é para quem ela vale, onde o vínculo não basta (#4147): o número, no WhatsApp por QR Code
+# (Carteira::NumeroDaConversa#chave), e o que faz as vezes dele nos canais sem número (Carteira::PessoaDoCanal#chave). Nunca aparece
+# em `inspect`, no JSON do model nem em mensagem de erro.
 class Carteira::Confirmacao < ApplicationRecord
   self.table_name = 'carteira_confirmacoes'
 

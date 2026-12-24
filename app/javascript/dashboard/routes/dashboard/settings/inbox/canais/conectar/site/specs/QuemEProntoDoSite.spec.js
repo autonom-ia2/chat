@@ -2,6 +2,7 @@ import { mount, flushPromises } from '@vue/test-utils';
 import QuemAtende from '../../QuemAtende.vue';
 import CanalPronto from '../../CanalPronto.vue';
 import InboxMembersAPI from 'dashboard/api/inboxMembers';
+import { guardarVolta } from 'dashboard/routes/dashboard/autonomia/agentes/utils/voltaAoAgente';
 import { EU, criarLoja, destino, global } from '../../specs/apoio';
 
 // #3910 — Quem atende e Pronto do chat do site: o site no ar vira uma linha; o que falta colar, o aviso, com o passo 1
@@ -130,6 +131,18 @@ describe('Pronto do site', () => {
     expect(wrapper.find('[data-falta-o-codigo]').exists()).toBe(false);
     await wrapper.find('[data-mandar-de-novo]').trigger('click');
     expect(window.open.mock.calls[0][0]).toContain('https://wa.me/?text=');
+  });
+
+  it('quem veio do agente só volta a ele depois que o código foi mandado', async () => {
+    guardarVolta({ conta: 7, passo: 'conectar', id: 5, nome: 'Clara' });
+    const wrapper = await montar(CanalPronto);
+    expect(wrapper.find('[data-voltar-ao-agente]').exists()).toBe(false);
+    await wrapper.find('[data-mandar-o-codigo]').trigger('click');
+    expect(destino(wrapper.get('[data-voltar-ao-agente]')).query).toEqual({
+      opcao: 'seguro',
+      conectou: 51,
+    });
+    window.sessionStorage.clear();
   });
 
   it('nada mandado: o aviso com o botão que resolve e "Eu mesmo coloco"', async () => {

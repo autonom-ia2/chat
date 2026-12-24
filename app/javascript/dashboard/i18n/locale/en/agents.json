@@ -2653,7 +2653,14 @@
         "PRONTO": {
           "TITULO": "{nome} is now answering on {canal}",
           "TITULO_SEM_CANAL": "{nome} is now answering",
-          "TITULO_DESCONECTADO": "Connect WhatsApp so {nome} can start",
+          "TITULO_DESCONECTADO": "Connect {canal} so {nome} can start",
+          "TIPO": {
+            "WHATSAPP": "WhatsApp",
+            "INSTAGRAM": "Instagram",
+            "FACEBOOK": "Messenger",
+            "SITE": "site chat",
+            "EMAIL": "email"
+          },
           "DESCONECTADO_AGORA": "Once it is connected, whoever writes to {canal} talks to {nome}.",
           "DESCONECTADO_DENTRO": "Once it is connected, {nome} answers on {canal} only during business hours.",
           "DESCONECTADO_FORA": "Once it is connected, {nome} answers on {canal} only outside business hours.",
@@ -2809,6 +2816,10 @@
         "DESLIGADO": "Off.",
         "O_QUE_FAZ": "{nome} confirms who the customer is and answers based on their insurance.",
         "LIGADA": "On at {canal}.",
+        "LIGADA_EM_DOIS": "On at {canal} and {outro}.",
+        "LIGADA_EM_TODOS": "On at every channel where {nome} answers.",
+        "LIGADA_MENOS_UM": "On at every channel except {canal}.",
+        "LIGADA_EM_ALGUNS": "On at {n} of the {total} channels where {nome} answers.",
         "PARADA": "Not working yet.",
         "PARADA_SO_VER": "Not working yet. Whoever manages the account can fix it.",
         "TESTAR": "Test",
@@ -2821,11 +2832,14 @@
         "PASSO": {
           "SEGUROS": "You still need to bring in your customers' policies.",
           "SEGUROS_ACAO": "Bring in the policies",
-          "CANAL": "You still need to put {nome} on WhatsApp.",
+          "CANAL": "You still need to choose where {nome} answers.",
+          "CANAL_FORA": "On the channels where they answer, {nome} does not answer about the customer's insurance.",
           "CANAL_ACAO": "Put on {canal}",
-          "CANAL_ESCOLHER": "Choose the WhatsApp",
+          "CANAL_ESCOLHER": "Choose the channel",
+          "CANAL_OUTRO": "Choose another channel",
           "CONECTAR": "You still need to connect the brokerage's WhatsApp.",
           "RECONECTAR": "You still need to connect {canal}.",
+          "RECONECTAR_ACAO": "Connect again",
           "CONECTAR_ACAO": "Connect WhatsApp"
         },
         "DEPOIS": {
@@ -2845,7 +2859,7 @@
           "TEXTO_TROCA": "{outro} stops answering on {canal}, and the open conversations there go back to your team.",
           "TEXTO_TROCA_SAI": "{outro} stops answering on {canal}, and the open conversations there go back to your team. {nome} leaves {atual}.",
           "OUTRO_SEM_CANAL": "{outro} has no other channel and stops answering until you choose one.",
-          "CONFIRMAR": "Put on WhatsApp",
+          "CONFIRMAR": "Put {nome} there",
           "CONFIRMAR_TROCA": "Switch to {nome}",
           "COLOCANDO": "Switching…",
           "ERRO": "Could not put {nome} on {canal}."

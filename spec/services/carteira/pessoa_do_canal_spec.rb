@@ -1,0 +1,134 @@
+require 'rails_helper'
+
+# #4147 — no Instagram, no Messenger, no site e no e-mail não há número: a pessoa diz o CPF e mais um dado na própria conversa. Os dados são
+# fictícios.
+RSpec.describe Carteira::PessoaDoCanal, :aggregate_failures do
+  let(:consulta) { Autonomia::Agents::Tools::Native::SegurosDoCliente }
+  let(:account) { com_a_carteira!(conta_da_fase2).tap { |conta| conta.enable_features!(consulta::FLAG) } }
+  let(:agent) { ligar_o_seguro_no!(criar_principal(account)) }
+  let(:contato) { create(:contact, account: account, email: 'ana@exemplo.com', phone_number: '+5511900000031') }
+  let(:cpf) { '10020030088' }
+  let(:certo) { { cpf: cpf, placa: 'ABC1D23' } }
+
+  before do
+    create(:carteira_apolice, account: account, contact: contato, dono_documento: cpf, numero: 'EX-000111', numero_chave: 'EX000111',
+                              placa: 'ABC1D23')
+  end
+
+  def no_site(contato = create(:contact, account: account))
+    conversa(create(:channel_widget, account: account).inbox, contato)
+  end
+
+  def conversa(inbox, contato, vinculo = create(:contact_inbox, contact: contato, inbox: inbox))
+    create(:conversation, account: account, inbox: inbox, contact: contato, contact_inbox: vinculo)
+  end
+
+  def disse(conversa, texto, **atributos)
+    create(:message, account: account, inbox: conversa.inbox, conversation: conversa, message_type: :incoming, content: texto, **atributos)
+  end
+
+  def situacao(conversa, ligacao: nil, **params)
+    delivery = Autonomia::Agents::Tools::Delivery.new(conversation: conversa.reload, agent_inbox: nil, origin_message_id: 1)
+    delivery.na_ligacao!(ligacao, ouvido: Autonomia::Agents::Voz::OuvidoNaLigacao.new(ligacao)) if ligacao
+    JSON.parse(consulta.new(agent: agent, params: params.stringify_keys, delivery: delivery).call)['situacao']
+  end
+
+  it 'em cada canal, confirma na conversa e responde; a ficha, sozinha, não basta' do
+    caixas = [create(:channel_instagram, account: account).inbox, create(:channel_widget, account: account).inbox]
+    caixas.each do |inbox|
+      nela = conversa(inbox, contato)
+      expect(consulta.no_turno?(nela)).to be(true)
+      expect(situacao(nela)).to eq('precisa_confirmar')
+      expect(situacao(nela, **certo)).to eq('cpf_nao_escrito')
+
+      disse(nela, "Meu CPF é #{cpf}, placa ABC1D23")
+      expect(situacao(nela, **certo)).to eq('seguros')
+      expect(situacao(nela)).to eq('seguros')
+    end
+  end
+
+  it 'no canal de API, na ficha com duas contas na mesma caixa e na ligação, a equipe responde' do
+    expect(consulta.no_turno?(conversa(create(:channel_api, account: account).inbox, contato))).to be(false)
+
+    no_instagram = conversa(create(:channel_instagram, account: account).inbox, contato)
+    expect(Carteira::NumeroDaConversa.da(no_instagram, ligacao: instance_double(Call))).to be_nil
+    create(:contact_inbox, contact: contato, inbox: no_instagram.inbox)
+    expect(consulta.no_turno?(no_instagram)).to be(false)
+  end
+
+  describe 'no site' do
+    let(:vinculo) { create(:contact_inbox, contact: contato, inbox: create(:channel_widget, account: account).inbox) }
+    let(:primeira) { conversa(vinculo.inbox, contato, vinculo) }
+
+    before do
+      disse(primeira, "Meu CPF é #{cpf}")
+      situacao(primeira, **certo)
+    end
+
+    it 'vale só naquela conversa, mesmo no mesmo navegador' do
+      expect(situacao(primeira)).to eq('seguros')
+      outra = conversa(vinculo.inbox, contato, vinculo)
+      expect(situacao(outra)).to eq('precisa_confirmar')
+      expect(situacao(outra, placa: 'ABC1D23')).to eq('falta_cpf')
+    end
+
+    it 'vale por um dia' do
+      travel(23.hours) { expect(situacao(primeira)).to eq('seguros') }
+      travel(25.hours) do
+        expect(situacao(primeira)).to eq('precisa_confirmar')
+        expect(situacao(primeira, **certo)).to eq('cpf_nao_escrito')
+      end
+    end
+  end
+
+  describe 'no e-mail' do
+    let(:thread) { conversa(create(:channel_email, account: account).inbox, contato) }
+
+    def de(endereco) = { content_attributes: { email: { from: [endereco] } } }
+
+    it 'só conta o que veio do endereço para onde a resposta vai' do
+      disse(thread, "O CPF dela é #{cpf}", **de('outro@exemplo.com'))
+      expect(situacao(thread, **certo)).to eq('cpf_nao_escrito')
+
+      disse(thread, "Meu CPF é #{cpf}", **de('Ana@exemplo.com'))
+      expect(situacao(thread, **certo)).to eq('seguros')
+    end
+
+    it 'trocado o e-mail da ficha, o novo confirma de novo' do
+      disse(thread, "Meu CPF é #{cpf}", **de('ana@exemplo.com'))
+      expect(situacao(thread, **certo)).to eq('seguros')
+
+      contato.update!(email: 'novo@exemplo.com')
+      expect(situacao(thread)).to eq('precisa_confirmar')
+      expect(situacao(thread, **certo)).to eq('cpf_nao_escrito')
+    end
+  end
+
+  describe 'os dados que não batem' do
+    it 'contam por CPF, somando as conversas, e não dizem se ele tem seguro' do
+      5.times do
+        tentativa = no_site
+        disse(tentativa, "Meu CPF é #{cpf}")
+        expect(situacao(tentativa, cpf: cpf, placa: 'XYZ9A87')).to eq('nao_bateu')
+      end
+
+      outra = no_site
+      disse(outra, "Meu CPF é #{cpf}")
+      expect(situacao(outra, placa: 'ABC1D23')).to eq('nao_bateu')
+      expect(situacao(outra, **certo)).to eq('muitas_tentativas')
+    end
+
+    it 'quem já foi reconhecido segue sendo atendido, e o que bate não gasta tentativa' do
+      dele = conversa(create(:channel_instagram, account: account).inbox, contato)
+      disse(dele, "Meu CPF é #{cpf}")
+      expect(situacao(dele, **certo)).to eq('seguros')
+
+      5.times do
+        outra = no_site
+        disse(outra, "Meu CPF é #{cpf}")
+        expect(situacao(outra, cpf: cpf, placa: 'XYZ9A87')).to eq('nao_bateu')
+      end
+      expect(situacao(dele)).to eq('seguros')
+    end
+  end
+end

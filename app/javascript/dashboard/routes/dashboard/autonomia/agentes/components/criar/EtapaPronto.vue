@@ -28,6 +28,8 @@ const props = defineProps({
   comPasso: { type: Boolean, default: false },
   // #4147: o canal escolhido está desconectado: ninguém fala com o agente até conectar, e o passo embaixo faz isso.
   desconectado: { type: Boolean, default: false },
+  // O tipo dele, como em `canal` das caixas ('whatsapp', 'instagram', …). No título basta o tipo: o nome vem logo embaixo.
+  tipoDoCanal: { type: String, default: 'whatsapp' },
 });
 
 const emit = defineEmits(['ver', 'voltar']);
@@ -42,7 +44,11 @@ const titulo = computed(() => {
   if (props.interno) return t(`${NS}.TITULO_COPILOTO`, valores.value);
   if (props.equipe)
     return t('AGENTS.JORNADA.ONDE.PRONTO_TITULO', valores.value);
-  if (props.desconectado) return t(`${NS}.TITULO_DESCONECTADO`, valores.value);
+  if (props.desconectado)
+    return t(`${NS}.TITULO_DESCONECTADO`, {
+      nome: props.nome,
+      canal: t(`${NS}.TIPO.${props.tipoDoCanal.toUpperCase()}`),
+    });
   return props.canal
     ? t(`${NS}.TITULO`, valores.value)
     : t(`${NS}.TITULO_SEM_CANAL`, valores.value);

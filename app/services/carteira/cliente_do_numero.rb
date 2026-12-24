@@ -21,6 +21,9 @@
 # - Só CPF. O CNPJ e a placa de uma empresa são públicos, e não provam que a pessoa fala por ela: fora da ficha, a equipe
 #   responde.
 #
+# No Instagram, no Messenger, no site e no e-mail não há número (Carteira::PessoaDoCanal; #4147): só o jeito 2 vale, os erros contam também
+# por CPF, em todas as conversas da conta (Carteira::ErrosDoCpf), e no site a confirmação dura um dia, só naquela conversa.
+#
 # Nenhum número vai para log.
 class Carteira::ClienteDoNumero
   SEM_CONVERSA = 365.days
@@ -29,9 +32,6 @@ class Carteira::ClienteDoNumero
   ESPERA_DOS_ERROS = 1.hour
   MENSAGENS_LIDAS = 200
   CPFS_NA_CONVERSA = 3
-  # As fotos mais novas em que o CPF é procurado quando ele não está escrito. Cada uma é lida uma vez só, e o cliente espera.
-  FOTOS_LIDAS = 3
-  PRAZO_DAS_FOTOS = 10.seconds
   # O que a plataforma já leu do que o cliente mandou. Vale para o CPF ditado em áudio; na foto a descrição esconde o CPF, e
   # quem lê o número é o leitor de documento (`cpfs_das_fotos`).
   LEITURAS_DO_ANEXO = Autonomia::Copilot::MidiaDaConversa::CHAVES
@@ -45,12 +45,14 @@ class Carteira::ClienteDoNumero
     new(conversation.account, conversation.contact_inbox, numero: numero, ouvido: delivery.ouvido) if numero
   end
 
-  # numero: sem ele, o do vínculo (WhatsApp oficial). ouvido: na ligação, o que o cliente falou nela.
+  # numero: Carteira::NumeroDaConversa ou Carteira::PessoaDoCanal; sem ele, o do vínculo (WhatsApp oficial).
+  # ouvido: na ligação, o que o cliente falou nela.
   def initialize(account, contact_inbox, numero: Carteira::NumeroDaConversa.do_vinculo(contact_inbox), ouvido: nil)
     @account = account
     @contact_inbox = contact_inbox
     @numero = numero
     @ouvido = ouvido
+    @erros_do_cpf = Carteira::ErrosDoCpf.new(account, conta: numero.erros_por_cpf?)
     @ficha = Carteira::FichaDoNumero.new(account, contact_inbox, numero)
   end
 
@@ -68,7 +70,7 @@ class Carteira::ClienteDoNumero
   # -> o CPF confirmado, na forma de comparação, ou nil.
   def documento
     guardada = confirmacao
-    return if guardada&.documento.nil? || guardada.numero != @numero.chave
+    return if guardada&.documento.nil? || guardada.numero != @numero.chave || @numero.venceu?(guardada.confirmada_em)
 
     ultima_vez = guardada.usada_em.to_date
     return if ultima_vez < comeco_da_conversa(ultima_vez)
@@ -106,8 +108,10 @@ class Carteira::ClienteDoNumero
     batem = os_que_batem(dados)
     return conferir(batem.first, dados) if batem.one?
 
-    return :falta_cpf if batem.any? || (cpfs_escritos.empty? && @cpfs_das_fotos.blank?)
+    ditos = cpfs_escritos | Array(@cpfs_das_fotos)
+    return :falta_cpf if batem.any? || ditos.empty?
 
+    @erros_do_cpf.nao_bateram(ditos)
     na_confirmacao { |guardada| errou(guardada) }
   end
 
@@ -144,10 +148,11 @@ class Carteira::ClienteDoNumero
   # Os CPFs que este número já mandou e que batem com o segundo dado. As fotos só são lidas quando podem resolver: quem pediu
   # guincho manda a foto da batida e a placa, e não pode esperar por elas à toa. Quando dois batem, ele tem de dizer qual é o dele.
   def os_que_batem(dados)
-    batem = da_conta.where(dono_documento: cpfs_escritos).distinct.pluck(:dono_documento).select { |numero| bate?(numero, dados) }
+    escritos = @erros_do_cpf.livres(cpfs_escritos)
+    batem = da_conta.where(dono_documento: escritos).distinct.pluck(:dono_documento).select { |numero| bate?(numero, dados) }
     return batem if batem.any? || !vale_ler_foto?(dados)
 
-    cpfs_das_fotos.uniq.select { |numero| cpf?(numero) && bate?(numero, dados) }
+    @erros_do_cpf.livres(cpfs_das_fotos.uniq).select { |numero| cpf?(numero) && bate?(numero, dados) }
   end
 
   def vale_ler_foto?(dados)
@@ -197,9 +202,10 @@ class Carteira::ClienteDoNumero
 
   def conferir(documento, dados)
     na_confirmacao do |guardada|
-      next :muitas_tentativas if erros_recentes(guardada) >= ERROS_MAXIMOS
+      next :muitas_tentativas if erros_recentes(guardada) >= ERROS_MAXIMOS || !@erros_do_cpf.tentar?(documento)
       next errou(guardada) unless bate?(documento, dados)
 
+      @erros_do_cpf.bateu(documento)
       agora = Time.current
       # Os erros ficam: vencem pela espera. Zerados aqui, quem sabe dois CPFs certos tentaria um terceiro sem fim.
       guardada.update!(documento: documento, numero: @numero.chave, confirmada_em: agora, usada_em: agora)
@@ -228,7 +234,8 @@ class Carteira::ClienteDoNumero
 
   def mensagens_lidas
     @mensagens_lidas ||= mensagens_do_cliente.where('messages.created_at >= ?', desde_quando)
-                                             .reorder(id: :desc).limit(MENSAGENS_LIDAS).includes(:attachments).to_a
+                                             .reorder(id: :desc).limit(MENSAGENS_LIDAS).includes(:attachments)
+                                             .select { |mensagem| @numero.disse?(mensagem) }
   end
 
   # Desde quando o que foi dito é deste número. No WhatsApp por QR Code a corretora troca o telefone da ficha e a conversa segue no
@@ -241,22 +248,7 @@ class Carteira::ClienteDoNumero
 
   # O CPF dos documentos fotografados (CNH, RG, CPF). O que não deu para ler não traz nada, e o agente pede o CPF escrito.
   def cpfs_das_fotos
-    @cpfs_das_fotos ||= documentos_das_fotos.flat_map { |lido| Array(lido['campos']) }
-                                            .filter_map { |campo| campo['valor'] if campo['nome'] == 'cpf' }
-  end
-
-  # Não depende da flag que lê toda mídia na chegada: quem autoriza é a chave do agente. O leitor confere a credencial e o
-  # teto do dia.
-  def documentos_das_fotos
-    return [] unless Crm::Ai::Config.media_enabled?
-
-    leitor = Crm::Ai::LeitorDeDocumento.new(account: @account)
-    ate_em = PRAZO_DAS_FOTOS.from_now
-    fotos = mensagens_lidas.flat_map(&:attachments).select { |anexo| %w[image file].include?(anexo.file_type.to_s) }
-    fotos.first(FOTOS_LIDAS).filter_map do |foto|
-      resta = (ate_em - Time.current).floor
-      leitor.ler(foto, prazo: [resta, Crm::Ai::LeitorDeDocumento::PRAZO].min) if resta.positive?
-    end
+    @cpfs_das_fotos ||= Carteira::CpfNasFotos.new(@account, mensagens_lidas).call
   end
 
   def textos_da(mensagem)

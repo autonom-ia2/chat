@@ -5,6 +5,8 @@
 #   ficha, que é o que o conector usa para mandar (Waha::ContactChatId). Quem quer que tenha escrito, só o dono daquele número lê.
 # - Na ligação por QR Code, quem ouve é quem ligou: o motor diz quem é, e tem de ser o mesmo número da conversa.
 #
+# - Instagram, Messenger, site e e-mail: não há número, e quem responde é Carteira::PessoaDoCanal, com os mesmos métodos.
+#
 # Fora daqui (`da` devolve nil, e a equipe responde): o grupo; a ficha sem endereço; e a que tem dois vínculos nesta caixa, que veio
 # da junção de duas: as conversas são de dois números, e o endereço guardado é de um só.
 class Carteira::NumeroDaConversa
@@ -22,13 +24,13 @@ class Carteira::NumeroDaConversa
   class << self
     # Dá para saber de quem é a conversa? Sem perguntar nada ao WhatsApp: decide se a consulta aparece.
     def conhecido?(conversation)
-      oficial?(conversation) || pelo_qr_code?(conversation)
+      oficial?(conversation) || pelo_qr_code?(conversation) || Carteira::PessoaDoCanal.da(conversation).present?
     end
 
-    # -> o número, ou nil. ligacao: a ligação (Call) em que a resposta vai ser falada.
+    # -> o número (ou a pessoa do canal sem número), ou nil. ligacao: a ligação (Call) em que a resposta vai ser falada.
     def da(conversation, ligacao: nil)
       return do_vinculo(conversation.contact_inbox) if oficial?(conversation)
-      return unless pelo_qr_code?(conversation)
+      return (Carteira::PessoaDoCanal.da(conversation) if ligacao.nil?) unless pelo_qr_code?(conversation)
 
       endereco = endereco(conversation.contact)
       numero = new(telefone: telefone(conversation.inbox, endereco), endereco: endereco, desde: trocou_em(conversation.contact))
@@ -104,6 +106,11 @@ class Carteira::NumeroDaConversa
   def e_o?(numero)
     telefone.present? && numero.present? && Crm::BookingV2::PhoneLookup.candidates("+#{telefone}").include?(numero)
   end
+
+  # O que é diferente onde não há número (Carteira::PessoaDoCanal).
+  def erros_por_cpf? = false
+  def venceu?(_confirmada_em) = false
+  def disse?(_mensagem) = true
 
   def de?(outro)
     return false if outro.nil?

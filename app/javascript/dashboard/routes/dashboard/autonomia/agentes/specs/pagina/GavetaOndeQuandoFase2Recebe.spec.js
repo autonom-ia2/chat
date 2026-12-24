@@ -185,6 +185,16 @@ describe('GavetaOndeQuandoFase2 · Recebe quando alguém passar', () => {
     expect(wrapper.emitted('fechar')).toBeTruthy();
   });
 
+  it('#4147: whoever asked to choose a channel sees the channels right away', () => {
+    const semCanal = { atuais: [], equipeAtual: [] };
+    montar(semCanal);
+    expect(radio('PRIMEIRO_NAO').getAttribute('aria-checked')).toBe('true');
+    document.body.innerHTML = '';
+    montar({ ...semCanal, querCanal: true });
+    expect(radio('PRIMEIRO_SIM').getAttribute('aria-checked')).toBe('true');
+    expect(no('[data-canais-primeiro]')).not.toBeNull();
+  });
+
   it('(a) "Não": hides the inbox list, explains the hours and saves only the checked inboxes', async () => {
     montar();
     await clicar(radio('PRIMEIRO_NAO'));

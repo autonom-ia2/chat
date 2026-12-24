@@ -17,7 +17,7 @@ RSpec.describe Autonomia::Agents::OpcaoDoSeguro, :aggregate_failures do
   end
 
   it 'nasce desligada, e diz o que falta' do
-    create(:inbox, account: account)
+    create(:channel_api, account: account)
     expect(described_class.para(agent)).to include('ligado' => false, 'tem_seguros' => false, 'canais' => [], 'atende_em' => [])
   end
 
@@ -32,13 +32,26 @@ RSpec.describe Autonomia::Agents::OpcaoDoSeguro, :aggregate_failures do
     por_na(dele)
     ligar_o_seguro_no!(agent)
 
-    canais = [{ 'id' => dele.id, 'nome' => 'Atendimento' }, { 'id' => do_celular.id, 'nome' => 'Celular' },
-              { 'id' => outro.id, 'nome' => 'Vendas' }]
+    canais = [[dele, 'Atendimento'], [do_celular, 'Celular'], [outro, 'Vendas']].map do |inbox, nome|
+      { 'id' => inbox.id, 'nome' => nome, 'canal' => 'whatsapp' }
+    end
     expect(described_class.para(agent.reload)).to eq('ligado' => true, 'tem_seguros' => true, 'canais' => canais, 'atende_em' => [canais.first],
                                                      'oficiais' => canais, 'atende_no' => canais.first)
 
     por_na(do_celular)
     expect(described_class.para(agent.reload)['atende_em']).to eq(canais.first(2))
+  end
+
+  it 'os canais sem número também servem: Instagram, Messenger, site e e-mail' do
+    dele = create(:channel_instagram, account: account).inbox
+    outros = [create(:channel_widget, account: account), create(:channel_email, account: account)].map(&:inbox)
+    create(:channel_telegram, account: account)
+    por_na(dele)
+
+    opcao = described_class.para(agent.reload)
+    expect(opcao['canais'].pluck('id')).to match_array([dele, *outros].map(&:id))
+    expect(opcao['canais'].pluck('canal')).to match_array(%w[instagram site email])
+    expect(opcao['atende_em'].pluck('id')).to eq([dele.id])
   end
 
   it 'o canal de que ele saiu não conta' do

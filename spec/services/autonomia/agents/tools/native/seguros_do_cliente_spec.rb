@@ -310,9 +310,9 @@ RSpec.describe Autonomia::Agents::Tools::Native::SegurosDoCliente, :aggregate_fa
       expect(resposta.to_json).not_to include('EX-000111')
     end
 
-    it 'fora do WhatsApp oficial não consulta nada' do
-      no_site = conversa_na(create(:inbox, account: account))
-      expect(consultar(no_site, cpf: cpf, placa: 'ABC1D23')['situacao']).to eq('outro_canal')
+    it 'no canal ligado por outro sistema não consulta nada' do
+      de_fora = conversa_na(create(:channel_api, account: account).inbox)
+      expect(consultar(de_fora, cpf: cpf, placa: 'ABC1D23')['situacao']).to eq('outro_canal')
       expect(Carteira::Confirmacao.count).to eq(0)
     end
   end

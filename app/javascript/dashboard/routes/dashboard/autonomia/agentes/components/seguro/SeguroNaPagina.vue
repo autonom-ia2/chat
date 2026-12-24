@@ -5,7 +5,7 @@ import { useRoute, useRouter } from 'vue-router';
 import AutonomiaChannelsAPI from 'dashboard/api/autonomia/channels';
 import JornadaAPI from 'dashboard/api/autonomia/jornada';
 import { useSeguroDoCliente } from '../../composables/useSeguroDoCliente';
-import { FALTA } from '../../utils/seguroDoCliente';
+import { FALTA, preferidos } from '../../utils/seguroDoCliente';
 import { TIPO_CANAL, tipoDoCanal, trocaNoCanal } from '../../utils/canais';
 import { CONFIRMAR_DE_NOVO } from '../../utils/confirmarDeNovo';
 import { esquecerVolta } from '../../utils/voltaAoAgente';
@@ -13,8 +13,8 @@ import { quandoDoAgente } from '../../utils/pagina';
 import DialogoAcao from '../pagina/DialogoAcao.vue';
 import OpcaoDoSeguro from './OpcaoDoSeguro.vue';
 
-// #4066 — a opção na página do agente, com "Colocar no {canal}": com um WhatsApp só para escolher, uma confirmação e
-// pronto (o mesmo pedido da gaveta de onde e quando, uma transação no servidor). Nos outros casos (mais de um WhatsApp, robô
+// #4066 — a opção na página do agente, com "Colocar no {canal}": com um canal só para escolher (o WhatsApp vem
+// primeiro, #4147), uma confirmação e pronto (o mesmo pedido da gaveta de onde e quando, uma transação no servidor). Nos outros casos (mais de um, robô
 // de outro sistema, agente parado, leitura das caixas que falhou, conta sem a Fase 2), a gaveta de sempre (`escolherCanal`).
 const props = defineProps({
   agente: { type: Object, required: true },
@@ -48,10 +48,10 @@ watch(
   }
 );
 
-const whatsapps = computed(() => seguro.value?.canais || []);
+const possiveis = computed(() => preferidos(seguro.value?.canais || []));
 const alvo = computed(() => {
   if (!props.trocaDireta) return null;
-  const ids = whatsapps.value.map(({ id }) => id);
+  const ids = possiveis.value.map(({ id }) => id);
   const livres = canaisAgora.value.filter(
     canal =>
       ids.includes(canal.inbox_id) &&
@@ -63,7 +63,7 @@ const alvo = computed(() => {
 const nomeDoAlvo = computed(
   () =>
     alvo.value?.name ||
-    (whatsapps.value.length === 1 ? whatsapps.value[0].nome : '')
+    (possiveis.value.length === 1 ? possiveis.value[0].nome : '')
 );
 const troca = computed(() =>
   alvo.value
@@ -91,11 +91,11 @@ const confirmacao = computed(() => {
         titulo: t(`${NS}.TITULO`, valores),
         texto: t(`${NS}.TEXTO${sai}`, valores),
         extra: '',
-        confirmar: t(`${NS}.CONFIRMAR`),
+        confirmar: t(`${NS}.CONFIRMAR`, valores),
       };
 });
 
-// #4147: quem acabou de conectar o WhatsApp volta com ele no endereço (CanalPronto), e a confirmação de colocar o agente ali
+// #4147: quem acabou de conectar um canal volta com ele no endereço (CanalPronto), e a confirmação de colocar o agente ali
 // abre sozinha quando a leitura das caixas chega. Decide nessa hora e esquece: mais tarde, a janela apareceria do nada.
 const conectado = ref(null);
 watch(
@@ -143,7 +143,7 @@ const colocou = async () => {
   opcao.value?.focar();
 };
 
-// De volta de trazer os seguros ou de conectar o WhatsApp (useVoltaAoAgente): a página abre na opção, uma vez só.
+// De volta de trazer os seguros ou de conectar um canal (useVoltaAoAgente): a página abre na opção, uma vez só.
 onMounted(async () => {
   esquecerVolta();
   if (route.query?.opcao !== 'seguro') return;
@@ -165,6 +165,7 @@ onMounted(async () => {
     :pode-gerenciar="podeGerenciar"
     :pode-resolver="podeResolver"
     :canal="nomeDoAlvo"
+    :atuais="atuais"
     @alternar="alternar"
     @resolver="resolver"
     @testar="emit('testar', $event)"

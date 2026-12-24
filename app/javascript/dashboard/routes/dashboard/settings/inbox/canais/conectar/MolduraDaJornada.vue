@@ -7,6 +7,7 @@ import { useI18n } from 'vue-i18n';
 import { useRoute } from 'vue-router';
 import CanaisHeroi from '../CanaisHeroi.vue';
 import LogoDoCanal from '../LogoDoCanal.vue';
+import { useVoltaDeQuemVeioDoAgente } from 'dashboard/routes/dashboard/autonomia/agentes/composables/useVoltaAoAgente';
 
 const props = defineProps({
   // O passo em que a pessoa está: 1, 2 ou 3. Com 4, os três estão feitos.
@@ -115,9 +116,12 @@ const faltaNoCelular = computed(() => {
       });
 });
 
+// #4147: o login de fora que não deu certo devolve a pessoa aqui; quem veio do agente continua com a volta para ele.
+const voltaAoAgente = useVoltaDeQuemVeioDoAgente();
 const destinoDoVoltar = computed(
   () =>
-    props.voltar?.para || {
+    props.voltar?.para ||
+    voltaAoAgente?.rota || {
       name: props.voltaParaAEscolha
         ? 'settings_inbox_new'
         : 'settings_inbox_list',
@@ -126,6 +130,7 @@ const destinoDoVoltar = computed(
 );
 const rotuloDoVoltar = computed(() => {
   if (props.voltar?.rotulo) return props.voltar.rotulo;
+  if (voltaAoAgente) return voltaAoAgente.rotulo;
   return props.voltaParaAEscolha
     ? t('CANAIS_DE_ATENDIMENTO.NOVO_CANAL.ROTULO')
     : t('CANAIS_DE_ATENDIMENTO.TITULO');

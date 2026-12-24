@@ -222,6 +222,8 @@ const parteDaCotacao = ref('corretora');
 // O passo 3 aberto pela gaveta do contratado: a gaveta de onde diz o passo, e, quando ela termina, a página
 // avisa onde ele começou a atender.
 const passoDoContratado = ref(false);
+// #4147 — a gaveta de onde e quando, aberta pela opção do seguro para escolher um canal.
+const querCanal = ref(false);
 const contratadoComecou = ref(false);
 // #1429 F3 — a base de seguros: a linha no resumo e a gaveta do antes e depois. Só com a Fase 2 (sem ela o servidor
 // responde 404); a Lia (cotação) não recebe nada disso.
@@ -467,6 +469,7 @@ const fechar = () => {
   nomeSugerido.value = '';
   parteDoContratado.value = 'acesso';
   passoDoContratado.value = false;
+  querCanal.value = false;
   limparAbaDaUrl();
   // #1429 F3 — outra gaveta (Versões, comportamento) pode ter mudado o agente: a linha da base é relida.
   if (temBase.value) baseDoAgente.recarregar();
@@ -832,6 +835,10 @@ const escolherCanal = () => {
   } else {
     abrirDoContratado('acesso');
   }
+};
+const escolherCanalDoSeguro = () => {
+  querCanal.value = true;
+  escolherCanal();
 };
 const relerAgente = async () => {
   try {
@@ -1200,7 +1207,7 @@ const tirarPergunta = id => {
               :atuais="atuais"
               :troca-direta="podeTrocarDireto"
               @testar="perguntar"
-              @escolher-canal="escolherCanal"
+              @escolher-canal="escolherCanalDoSeguro"
               @mudou-onde="depoisDeMudarOnde"
             />
             <LinhaLigacoes
@@ -1285,6 +1292,7 @@ const tirarPergunta = id => {
         :equipe-atual="tambemRecebeEm.map(canal => canal.inbox_id)"
         :caixas="caixas"
         :texto-do-passo="textoDoPasso"
+        :quer-canal="querCanal"
         @fechar="fechar"
         @pronto="depoisDeMudarOnde"
         @reler="canais.carregar()"

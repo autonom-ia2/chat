@@ -91,7 +91,7 @@ export function useSeguroDoCliente(agente, { aoMudar = () => {} } = {}) {
     };
   };
 
-  // Trazer os seguros e conectar o WhatsApp são telas de fora; colocar o agente no canal é da página dele. Conectar abre o
+  // Trazer os seguros e conectar um canal são telas de fora; colocar o agente no canal é da página dele. Conectar abre o
   // Adicionar canal, com o WhatsApp do celular e o oficial lado a lado.
   const irResolver = () => {
     const trazer = falta.value === FALTA.SEGUROS;

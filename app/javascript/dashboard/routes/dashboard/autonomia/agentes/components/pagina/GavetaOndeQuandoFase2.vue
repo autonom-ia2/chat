@@ -72,6 +72,8 @@ const props = defineProps({
   caixas: { type: Array, default: () => [] },
   // #3211 (nota 5 do mockup) — o texto do passo no topo da gaveta ("Passo 3 de 3" do agente contratado), ou null.
   textoDoPasso: { type: String, default: null },
+  // #4147: a pessoa tocou em "Escolher o canal": a gaveta já abre no "Sim", com os canais à vista.
+  querCanal: { type: Boolean, default: false },
 });
 
 const emit = defineEmits(['fechar', 'pronto', 'voltarAAtender', 'reler']);
@@ -94,7 +96,7 @@ const inicial = computed(
 );
 const onde = ref(inicial.value);
 // #1720: 'sim' (atende primeiro no canal `onde`) ou 'nao' (só quando alguém passar).
-const primeiroDe = inboxId => (inboxId ? 'sim' : 'nao');
+const primeiroDe = inboxId => (inboxId || props.querCanal ? 'sim' : 'nao');
 const primeiro = ref(primeiroDe(inicial.value));
 const escolheu = ref(false);
 watch(inicial, atual => {

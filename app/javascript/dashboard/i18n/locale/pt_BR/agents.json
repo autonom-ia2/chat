@@ -2653,7 +2653,14 @@
         "PRONTO": {
           "TITULO": "{nome} já está atendendo no {canal}",
           "TITULO_SEM_CANAL": "{nome} já está atendendo",
-          "TITULO_DESCONECTADO": "Falta conectar o WhatsApp para {nome} começar",
+          "TITULO_DESCONECTADO": "Falta conectar o {canal} para {nome} começar",
+          "TIPO": {
+            "WHATSAPP": "WhatsApp",
+            "INSTAGRAM": "Instagram",
+            "FACEBOOK": "Messenger",
+            "SITE": "chat do site",
+            "EMAIL": "e-mail"
+          },
           "DESCONECTADO_AGORA": "Depois de conectar, quem mandar mensagem no {canal} fala com {nome}.",
           "DESCONECTADO_DENTRO": "Depois de conectar, {nome} responde no {canal} só no horário de atendimento.",
           "DESCONECTADO_FORA": "Depois de conectar, {nome} responde no {canal} só fora do horário de atendimento.",
@@ -2809,6 +2816,10 @@
         "DESLIGADO": "Desligado.",
         "O_QUE_FAZ": "{nome} confirma quem é o cliente e responde com base no seguro dele.",
         "LIGADA": "Ligado no {canal}.",
+        "LIGADA_EM_DOIS": "Ligado no {canal} e no {outro}.",
+        "LIGADA_EM_TODOS": "Ligado em todos os canais em que {nome} atende.",
+        "LIGADA_MENOS_UM": "Ligado em todos os canais, menos no {canal}.",
+        "LIGADA_EM_ALGUNS": "Ligado em {n} dos {total} canais em que {nome} atende.",
         "PARADA": "Ainda não está funcionando.",
         "PARADA_SO_VER": "Ainda não está funcionando. Quem administra a conta resolve.",
         "TESTAR": "Testar",
@@ -2821,11 +2832,14 @@
         "PASSO": {
           "SEGUROS": "Falta trazer os seguros dos seus clientes.",
           "SEGUROS_ACAO": "Trazer os seguros",
-          "CANAL": "Falta colocar {nome} no WhatsApp.",
+          "CANAL": "Falta escolher onde {nome} atende.",
+          "CANAL_FORA": "Nos canais em que atende, {nome} não responde sobre o seguro do cliente.",
           "CANAL_ACAO": "Colocar no {canal}",
-          "CANAL_ESCOLHER": "Escolher o WhatsApp",
+          "CANAL_ESCOLHER": "Escolher o canal",
+          "CANAL_OUTRO": "Escolher outro canal",
           "CONECTAR": "Falta conectar o WhatsApp da corretora.",
           "RECONECTAR": "Falta conectar o {canal}.",
+          "RECONECTAR_ACAO": "Conectar de novo",
           "CONECTAR_ACAO": "Conectar o WhatsApp"
         },
         "DEPOIS": {
@@ -2845,7 +2859,7 @@
           "TEXTO_TROCA": "{outro} para de atender no {canal}, e as conversas abertas lá voltam para a sua equipe.",
           "TEXTO_TROCA_SAI": "{outro} para de atender no {canal}, e as conversas abertas lá voltam para a sua equipe. {nome} sai do {atual}.",
           "OUTRO_SEM_CANAL": "{outro} não tem outro canal e fica sem atender até você escolher um.",
-          "CONFIRMAR": "Colocar no WhatsApp",
+          "CONFIRMAR": "Colocar {nome}",
           "CONFIRMAR_TROCA": "Trocar para {nome}",
           "COLOCANDO": "Colocando…",
           "ERRO": "Não deu para colocar {nome} no {canal}."

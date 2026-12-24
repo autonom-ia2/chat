@@ -18,6 +18,8 @@ const props = defineProps({
   caixa: { type: Object, required: true },
   quemAtende: { type: String, default: '' },
   semEquipe: { type: Boolean, default: false },
+  // #4147: quem veio do agente para conectar volta a ele pelo botão principal: { rotulo, rota }.
+  volta: { type: Object, default: null },
 });
 
 const { t } = useI18n();
@@ -85,6 +87,10 @@ const aparencia = computed(() => ({
     tab: 'no-seu-site',
   },
 }));
+// Sem o código no site nem mandado, ninguém fala com o agente por ali: o que falta vem primeiro.
+const voltaAgora = computed(() =>
+  jeito.value === 'FALTA' ? null : props.volta
+);
 const pendentes = computed(() => [
   ...(noSite.value ? [] : [1]),
   ...(props.semEquipe ? [2] : []),
@@ -226,11 +232,18 @@ const ELO =
         </li>
       </ul>
 
-      <div class="flex flex-col sm:flex-row">
+      <div class="flex flex-col gap-3 sm:flex-row">
+        <BotaoDaJornada
+          v-if="voltaAgora"
+          data-voltar-ao-agente
+          seta
+          :para="voltaAgora.rota"
+          :rotulo="voltaAgora.rotulo"
+        />
         <BotaoDaJornada
           data-ver-conversas
-          :secundario="jeito === 'FALTA' || semEquipe"
-          :seta="jeito !== 'FALTA' && !semEquipe"
+          :secundario="jeito === 'FALTA' || semEquipe || Boolean(voltaAgora)"
+          :seta="jeito !== 'FALTA' && !semEquipe && !voltaAgora"
           :para="verConversas"
           :rotulo="$t('CANAIS_DE_ATENDIMENTO.CONECTAR.PRONTO.VER_CONVERSAS')"
         />

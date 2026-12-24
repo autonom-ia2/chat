@@ -7,16 +7,20 @@ import {
   FALTA,
   canalSemSeguro,
   comOndeAtende,
+  preferidos,
   oQueFalta,
 } from '../../utils/seguroDoCliente';
 
 withFullI18n('pt_BR');
 
-const WHATS = { id: 5, nome: 'WhatsApp da corretora' };
+const WHATS = { id: 5, nome: 'WhatsApp da corretora', canal: 'whatsapp' };
+const INSTA = { id: 8, nome: 'Instagram da Corretora', canal: 'instagram' };
+const SITE = { id: 9, nome: 'Chat do site', canal: 'site' };
 const PRONTO = {
   ligado: true,
   tem_seguros: true,
   canais: [WHATS],
+  funciona_em: [WHATS],
   atende_no: WHATS,
 };
 
@@ -29,7 +33,12 @@ describe('oQueFalta', () => {
     expect(oQueFalta(PRONTO)).toBe('');
   });
 
-  it('um passo por vez: primeiro os seguros, depois o WhatsApp', () => {
+  it('para colocar o agente, o WhatsApp vem primeiro; sem ele, os outros', () => {
+    expect(preferidos([INSTA, WHATS])).toEqual([WHATS]);
+    expect(preferidos([INSTA, SITE])).toEqual([INSTA, SITE]);
+  });
+
+  it('um passo por vez: primeiro os seguros, depois o canal', () => {
     const nada = {
       ...PRONTO,
       tem_seguros: false,
@@ -66,7 +75,9 @@ describe('canalSemSeguro', () => {
     { inbox_id: 6, name: 'Chat do site' },
   ];
 
-  it('só fala do canal que não é WhatsApp, com a opção ligada', () => {
+  it('só fala do canal em que ela não funciona, com a opção ligada', () => {
+    const nosDois = { ...PRONTO, canais: [WHATS, { ...SITE, id: 6 }] };
+    expect(canalSemSeguro(nosDois, canais, 6)).toBe('');
     expect(canalSemSeguro(PRONTO, canais, 6)).toBe('Chat do site');
     expect(canalSemSeguro(PRONTO, canais, 5)).toBe('');
     expect(canalSemSeguro(PRONTO, canais, null)).toBe('');
@@ -129,11 +140,47 @@ describe('OpcaoDoSeguro', () => {
     expect(tela.emitted('testar')).toEqual([['Meu seguro cobre vidro?']]);
   });
 
+  it('na página, em mais de um canal: os dois nomes, ou se falta algum', () => {
+    const em = (funcionam, fora = []) => {
+      const atuais = [...funcionam, ...fora].map(({ id, nome }) => ({
+        inbox_id: id,
+        name: nome,
+      }));
+      return frase(montar({ ...PRONTO, funciona_em: funcionam }, { atuais }));
+    };
+    const TELEGRAM = { id: 20, nome: 'Telegram da Corretora' };
+    expect(em([WHATS, INSTA])).toBe(
+      'Ligado no WhatsApp da corretora e no Instagram da Corretora.'
+    );
+    const tres = [WHATS, INSTA, SITE];
+    expect(em(tres)).toBe('Ligado em todos os canais em que Clara atende.');
+    expect(em(tres, [TELEGRAM])).toBe(
+      'Ligado em todos os canais, menos no Telegram da Corretora.'
+    );
+    expect(em(tres, [TELEGRAM, { id: 21, nome: 'SMS' }])).toBe(
+      'Ligado em 3 dos 5 canais em que Clara atende.'
+    );
+  });
+
+  it('na página, atendendo só onde ela não funciona: diz onde', () => {
+    const TELEGRAM = { inbox_id: 20, name: 'Telegram da Corretora' };
+    const semCanal = { ...PRONTO, funciona_em: [], atende_no: null };
+    const tela = montar(semCanal, { atuais: [TELEGRAM] });
+    expect(tela.get('[data-passo] p').text()).toBe(
+      'No Telegram da Corretora, Clara não responde sobre o seguro do cliente.'
+    );
+    expect(tela.get('[data-resolver]').text()).toBe('Escolher outro canal');
+    const emDois = { atuais: [TELEGRAM, { inbox_id: 21, name: 'SMS' }] };
+    expect(montar(semCanal, emDois).get('[data-passo] p').text()).toBe(
+      'Nos canais em que atende, Clara não responde sobre o seguro do cliente.'
+    );
+  });
+
   it('na página, com algo faltando: um passo e um botão', async () => {
     const tela = montar({ ...PRONTO, atende_no: null }, { canal: WHATS.nome });
     expect(frase(tela)).toBe('Ainda não está funcionando.');
     expect(tela.get('[data-passo] p').text()).toBe(
-      'Falta colocar Clara no WhatsApp.'
+      'Falta escolher onde Clara atende.'
     );
     expect(tela.get('[data-resolver]').text()).toBe(
       'Colocar no WhatsApp da corretora'
@@ -143,7 +190,7 @@ describe('OpcaoDoSeguro', () => {
     expect(tela.emitted('resolver')).toHaveLength(1);
 
     const varios = montar({ ...PRONTO, atende_no: null });
-    expect(varios.get('[data-resolver]').text()).toBe('Escolher o WhatsApp');
+    expect(varios.get('[data-resolver]').text()).toBe('Escolher o canal');
 
     const caiu = montar({ ...PRONTO, desconectado: true });
     expect(frase(caiu)).toBe('Ainda não está funcionando.');
@@ -151,6 +198,12 @@ describe('OpcaoDoSeguro', () => {
       'Falta conectar o WhatsApp da corretora.'
     );
     expect(caiu.get('[data-resolver]').text()).toBe('Conectar o WhatsApp');
+    const oInstagram = montar({
+      ...PRONTO,
+      atende_no: INSTA,
+      desconectado: true,
+    });
+    expect(oInstagram.get('[data-resolver]').text()).toBe('Conectar de novo');
   });
 
   it('quem não pode dar o passo não vê botão que não abre', () => {
@@ -191,8 +244,11 @@ describe('FaltaUmPasso', () => {
     await tela.get('[data-resolver]').trigger('click');
     expect(tela.emitted('resolver')).toHaveLength(1);
 
-    await tela.setProps({ falta: FALTA.RECONECTAR, canal: 'Celular da loja' });
-    expect(tela.text()).toContain('Falta conectar o Celular da loja.');
+    await tela.setProps({ falta: FALTA.RECONECTAR, canal: WHATS });
+    expect(tela.text()).toContain('Falta conectar o WhatsApp da corretora.');
+    expect(tela.get('[data-resolver]').text()).toBe('Conectar o WhatsApp');
+    await tela.setProps({ canal: INSTA });
+    expect(tela.get('[data-resolver]').text()).toBe('Conectar de novo');
 
     await tela.setProps({ falta: FALTA.SEGUROS });
     expect(tela.text()).toContain('Traga os seguros dos seus clientes.');
