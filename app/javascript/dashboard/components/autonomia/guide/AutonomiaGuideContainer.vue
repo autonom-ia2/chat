@@ -433,6 +433,12 @@ const apaga = ({ acao }) => acao.nome.startsWith('DELETE ');
 const avisoAVista = item =>
   daVez(item) ||
   (!apaga(item) && (decidindo(item) || item.acaoEstado === 'feita'));
+// #4085 — na hora que passou são três botões: com a conversa muito baixa, eles
+// encolhem até o mínimo de toque para o aviso caber.
+const botaoBaixo = item =>
+  item.acao.descricao.conserto?.agora &&
+  '[@container(max-height:339.98px)]:min-h-11';
+
 // O que a pessoa precisa saber antes do "Sim". A campanha diz o dela: quantas
 // pessoas recebem, o que falta ou até quando dá para cancelar.
 const antesDoSim = item => {
@@ -877,9 +883,11 @@ const classeDoPainel = computed(() =>
                       ? [
                           'relative z-10 -mx-4 -mt-4 mb-1 px-4 pt-4 pb-1 rounded-t-xl bg-n-amber-2',
                           'after:absolute after:inset-x-0 after:top-full after:h-4 after:bg-gradient-to-b after:from-n-amber-2 after:from-50% after:to-transparent after:pointer-events-none',
-                          item.acao.descricao.conserto
-                            ? '[@container(min-height:340px)]:sticky [@container(min-height:340px)]:-top-4'
-                            : '[@container(min-height:276px)]:sticky [@container(min-height:276px)_and_(max-height:339.98px)]:-top-[3.25rem] [@container(min-height:340px)]:-top-4',
+                          item.acao.descricao.conserto?.agora
+                            ? '[@container(min-height:340px)]:sticky [@container(min-height:340px)_and_(max-height:439.98px)]:-top-[3.25rem] [@container(min-height:440px)]:-top-4'
+                            : item.acao.descricao.conserto
+                              ? '[@container(min-height:340px)]:sticky [@container(min-height:340px)]:-top-4'
+                              : '[@container(min-height:276px)]:sticky [@container(min-height:276px)_and_(max-height:339.98px)]:-top-[3.25rem] [@container(min-height:340px)]:-top-4',
                         ]
                       : 'mb-2'
                   "
@@ -1032,6 +1040,7 @@ const classeDoPainel = computed(() =>
                     :disabled="item.acaoEstado === 'executando'"
                     v-bind="botaoPrincipal(item)"
                     class="w-full min-h-12"
+                    :class="botaoBaixo(item)"
                     @click="consertarAcao(item, sendMessage)"
                   />
                   <Button
@@ -1050,6 +1059,7 @@ const classeDoPainel = computed(() =>
                     "
                     :disabled="item.acaoEstado === 'executando'"
                     class="w-full min-h-12 bg-n-solid-1 -outline-offset-1"
+                    :class="botaoBaixo(item)"
                     slate
                     outline
                     @click="recusarAcao(item)"
@@ -1063,7 +1073,10 @@ const classeDoPainel = computed(() =>
                     :disabled="item.acaoEstado === 'executando'"
                     :class="
                       item.acao.descricao.conserto.agora && daVez(item)
-                        ? 'w-full min-h-12 bg-n-solid-1 -outline-offset-1'
+                        ? [
+                            'w-full min-h-12 bg-n-solid-1 -outline-offset-1',
+                            botaoBaixo(item),
+                          ]
                         : 'w-full min-h-11 underline underline-offset-4'
                     "
                     v-bind="

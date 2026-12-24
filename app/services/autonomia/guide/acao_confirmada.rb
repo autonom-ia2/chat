@@ -122,7 +122,7 @@ class Autonomia::Guide::AcaoConfirmada
 
     return anotar(::Autonomia::Guide::Turno::ACAO_FALHOU, resultado.mensagem) unless resultado.ok
 
-    anotar(::Autonomia::Guide::Turno::ACAO_FEITA, @mandou_agora ? hora.feita : resultado.mensagem)
+    anotar(::Autonomia::Guide::Turno::ACAO_FEITA, @mandou_agora ? hora.feita(@account) : resultado.mensagem)
   rescue ::Autonomia::Guide::Acoes::Recusada => e
     anotar(::Autonomia::Guide::Turno::ACAO_FALHOU, e.message)
   end

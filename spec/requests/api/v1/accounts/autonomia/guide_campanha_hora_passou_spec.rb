@@ -94,6 +94,15 @@ RSpec.describe 'Guia da Plataforma — campanha confirmada depois da hora marcad
     expect(turno.reload.acao['descricao'].keys).not_to include('conserto', 'volta')
   end
 
+  it 'fora do horário de envio da conta, não promete os 5 minutos' do
+    horario = { 'inicio' => 14, 'fim' => 18, 'dias_da_semana' => (0..6).to_a }
+    conta.update!(settings: conta.settings.to_h.merge('ritmo_de_envio' => { 'horario' => horario }))
+    turno = propor('POST campaigns', corpo: da_caixa)
+    travel_to(dez_horas + 20.minutes)
+
+    expect(tocar(turno, agora: true)['mensagem']).to eq('Pronto. A campanha começa a sair quando abrir o horário de envio da sua conta.')
+  end
+
   it 'depois de um "Não", o toque tarde também pergunta, e "Mandar agora" vale mesmo repetido pela tela', :aggregate_failures do
     turno = propor('POST campaigns', corpo: da_caixa)
     turno.update!(acao_estado: 'cancelada')

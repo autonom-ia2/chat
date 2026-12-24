@@ -311,6 +311,7 @@ en:
             nao: "Don't send"
             mesmo_assim: 'Send now'
             feita: 'Done. The campaign starts going out within 5 minutes.'
+            feita_no_horario: 'Done. The campaign starts going out when the sending hours of your account open.'
             sem_volta: 'If you send it now, it can no longer be canceled.'
             para_no_meio: 'If you send it now, you can only cancel for people who have not received it yet.'
         falta_o_publico: 'You still need to choose who gets it.'
