@@ -169,6 +169,8 @@ RSpec.describe WhatsappHybrid::DownAlertJob do
       caiu!
       connection.update!(routing_enabled: true, status: 'connected')
       with_modified_env(WHATSAPP_HYBRID_ROUTING_ENABLED: 'false') { caiu! }
+      connection.update!(status: 'connected', disabled_origins: WhatsappHybrid::Connection::ORIGINS)
+      caiu!
 
       expect(avisos).to be_empty
     end
