@@ -85,13 +85,23 @@
     "READ_ARTICLE": "Read the full article",
     "READ_ARTICLE_NAMED": "Read: {titulo}",
     "READ_SECTION": "To read later",
+    "PASSOS": {
+      "VER": "See the steps",
+      "VER_RESPOSTA": "See the answer",
+      "TITULO": "Step by step",
+      "TITULO_RESPOSTA": "Guide's answer",
+      "ESCONDER": "Hide",
+      "PERGUNTAR": "Ask the Guide",
+      "TIRAR": "Remove the steps"
+    },
     "UNAVAILABLE": "I couldn't answer right now. Wait a minute and tap Try again.",
     "WITHHELD": "I could not put an answer together right now. Try again or ask another way.",
     "ERROR": "I could not answer right now.",
     "SENDING": "I'm still answering your previous question.",
+    "ANSWERING": "Answering…",
     "RETRY": "Try again",
     "WRITE_WHILE_WORKING": "You can write while I work. If you want me to stop, just say so.",
-    "MID_WORK_NOT_SENT": "Your last message did not arrive. If you want me to stop, write again.",
+    "NOT_SENT": "Not sent.",
     "DONE_NO_REPLY": "I did what is below, but could not write the answer. Check it before asking again.",
     "STEP": {
       "READ_ACCOUNT": "Looking for the information…",
@@ -131,9 +141,16 @@
       "CANCEL": "No, leave it as is",
       "CANCELLED": "Cancelled. Nothing was changed.",
       "RUNNING": "Doing it now…",
+      "CHECKING": "Checking whether it worked. You can carry on, the result shows up here.",
       "FAILED": "I couldn't do that. You can do it from the screen.",
       "FAILED_GENERIC": "I couldn't do that, and I can't tell why. You can do it from the screen.",
       "LOST": "This action did run, but I can't show you the outcome here. Check the screen before asking again.",
+      "NOT_SURE": "I couldn't tell whether this was done. Take a look before asking again.",
+      "NOT_SURE_CONVERSATION": "I couldn't tell whether this was done. Look in the conversation. If it wasn't, just ask me again.",
+      "NOT_SURE_SCREEN": "I couldn't tell whether this was done. Tap to see. If it wasn't, just ask me again.",
+      "NOT_SURE_CHECK": "I still couldn't tell whether this was done. Tap and I'll check.",
+      "OPEN_CONVERSATION": "Open the conversation",
+      "CHECK_AGAIN": "Check again",
       "PREVIEW_TITLE": "How it will look",
       "PREVIEW_LOADING": "Building the preview…",
       "PREVIEW_CHANGES": "changes",
@@ -299,9 +316,11 @@
     "FILE": {
       "ATTACH": "Attach a photo or file",
       "REMOVE": "Remove {nome}",
-      "FAILED": "I could not attach this file. Try again.",
+      "NOT_UPLOADED": "Did not upload.",
+      "REFUSED": "I cannot open \"{nome}\". Send a photo, a PDF, Word or Excel.",
+      "REFUSED_MANY": "I cannot open {n} files. Send photos, PDF, Word or Excel of up to 25 MB.",
+      "TOO_LARGE": "\"{nome}\" is too big. Send a photo, a PDF, Word or Excel of up to 25 MB.",
       "UPLOADING": "Uploading…",
-      "WAIT": "Wait for the file to finish uploading, then send.",
       "DEFAULT_MESSAGE": "Take a look at what I sent.",
       "DROP": "Drop here to attach",
       "LIMIT": "The Guide reads up to {max} files per conversation. Start a new conversation to send others."
@@ -340,6 +359,7 @@
       "CHANGES": "Changes the Guide made"
     },
     "PLACEHOLDER": "Ask the Guide",
+    "PLACEHOLDER_WORKING": "Write, or ask me to stop",
     "ACTION_CARD": {
       "TITLE": "What will change in your account:",
       "NO_UNDO": "This can't be undone afterwards."

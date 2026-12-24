@@ -105,6 +105,16 @@ module Autonomia::Guide::Retomada
     ::Autonomia::Guide::ChatJob.perform_later(id, *ActiveJob::Arguments.deserialize(JSON.parse(bruto)))
   end
 
+  # A pessoa mandou a mesma pergunta de novo. Se o servidor caiu entre guardá-la e pô-la na fila, ela volta agora, sem
+  # esperar o vigia. Um job a mais não responde de novo: quem chega depois encontra o pedido encerrado.
+  # -> se o vigia conhece este pedido e ainda tem a pergunta.
+  def adiantar(id)
+    return false unless aberto?(id) && Redis::Alfred.exists?(chave(id, :pergunta))
+
+    retomar(id) unless Redis::Alfred.exists?(chave(id, :vez)) || Redis::Alfred.exists?(chave(id, :tentativas))
+    true
+  end
+
   # O pedido venceu sem ninguém responder: a conversa reaberta mostra o "Tentar de novo", e não uma espera sem fim.
   def vencido(id)
     turno = ::Autonomia::Guide::Turno.find_by(pedido_id: id)

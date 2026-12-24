@@ -24,7 +24,8 @@ class Autonomia::Guide::Turno < ApplicationRecord
   JUNTO = 'junto'.freeze
   STATUS = [PENDENTE, PRONTO, FALHOU, RETIDO, JUNTO].freeze
 
-  # Os estados de uma ação sem desfazer, os mesmos da tela.
+  # Os estados de uma ação sem desfazer, os mesmos da tela. `comecou` é a que ainda não tem desfecho (`AcaoConfirmada`).
+  ACAO_COMECOU = 'comecou'.freeze
   ACAO_FEITA = 'feita'.freeze
   ACAO_FALHOU = 'falhou'.freeze
 

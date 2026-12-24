@@ -26,11 +26,13 @@ class Autonomia::Guide::Contexto
   # `registro` (#861): o diagnóstico do pedido, quando quem chama quer um. Nulo na bateria e nas specs.
   # `turno_id` (#933): o turno onde uma anotação nasce, para o painel dizer de que conversa ela veio.
   # `pedido_id`: o pedido no Redis. Nulo na bateria e nas specs: aí nenhuma mensagem nova chega e nenhuma etapa é anotada.
-  def initialize(account:, user:, account_user: nil, registro: nil, turno_id: nil, pedido_id: nil) # rubocop:disable Metrics/ParameterLists
+  # `arquivos`: os que a pergunta já trouxe; numa mensagem do meio, só os outros são novos (`mensagens_novas`).
+  def initialize(account:, user:, account_user: nil, registro: nil, turno_id: nil, pedido_id: nil, arquivos: []) # rubocop:disable Metrics/ParameterLists
     @account = account
     @registro = registro
     @turno_id = turno_id
     @pedido_id = pedido_id
+    @arquivos = Array(arquivos)
     @user = user
     @account_user = account_user || account&.account_users&.find_by(user_id: user&.id)
     @telas = []
@@ -92,11 +94,17 @@ class Autonomia::Guide::Contexto
 
   # O que a pessoa escreveu enquanto este turno trabalhava (`Pedido.acrescentar`). O `Answerer` pergunta a cada rodada
   # de ferramentas e entrega ao modelo como fala dela; quem decide se para, muda o caminho ou segue é o modelo. O fim
-  # do turno (`ChatJob#encerrar`) decide o destino de cada mensagem lida. -> [String], na ordem em que ela escreveu.
+  # do turno (`ChatJob#encerrar`) decide o destino de cada mensagem lida.
+  #
+  # #4083 — a foto ou o arquivo que foi junto é lido aqui: a pessoa não espera o fim da resposta para mandar.
+  # -> { textos: [String], na ordem em que ela escreveu; documentos: [{ name:, text: }] }
   def mensagens_novas
-    return [] if @pedido_id.blank?
+    return { textos: [], documentos: [] } if @pedido_id.blank?
 
-    ::Autonomia::Guide::Pedido.ler_juntas(@pedido_id).map { |junta| junta['texto'].to_s }
+    juntas = ::Autonomia::Guide::Pedido.ler_juntas(@pedido_id)
+    novos = juntas.flat_map { |junta| Array(junta['arquivos']) }.uniq - @arquivos
+    @arquivos += novos
+    { textos: juntas.map { |junta| junta['texto'].to_s }, documentos: ::Autonomia::Guide::Arquivos.new(account: @account).ler(novos) }
   end
 
   def administrador?
@@ -213,8 +221,11 @@ class Autonomia::Guide::Contexto
   # do número faz parte da conferência, senão o 5 casaria com o 55.
   FIM_DO_VALOR = [',', '}'].freeze
 
-  def leu?(valor)
-    marcas = FIM_DO_VALOR.flat_map { |fim| ["\"id\":#{valor}#{fim}", "\"id\":\"#{valor}\"#{fim}"] }
+  # Como a leitura de outro registro (o card, a mensagem) mostra a conversa dele. É o número da tela (`NumeroDaConversa`).
+  CONVERSA = %w[id conversation_id conversation_display_id conversation.id conversation.display_id].freeze
+
+  def leu?(valor, chaves = %w[id])
+    marcas = chaves.product(FIM_DO_VALOR).flat_map { |chave, fim| ["\"#{chave}\":#{valor}#{fim}", "\"#{chave}\":\"#{valor}\"#{fim}"] }
     Array(@leituras).any? { |texto| marcas.any? { |marca| texto.include?(marca) } }
   end
 
@@ -226,10 +237,13 @@ class Autonomia::Guide::Contexto
   #
   # #934 — o `corpo` também aponta registro: `ids` e `*_ids` de uma ação em
   # lote. Sem isso, "move esses" levaria junto um id chutado ao lado dos lidos.
-  def nao_lidos(parametros, corpo = {})
+  #
+  # `rota`: a da ação. Em `conversations/:id/...`, o `:id` é de uma conversa.
+  def nao_lidos(parametros, corpo = {}, rota: nil)
+    da_conversa = rota.to_s.split.last.to_s.start_with?('conversations/:id')
     do_caminho = parametros.to_h.select do |nome, valor|
       nome = nome.to_s
-      (nome == 'id' || nome.end_with?('Id') || nome.end_with?('_id')) && !leu?(valor)
+      (nome == 'id' || nome.end_with?('Id') || nome.end_with?('_id')) && !leu?(valor, chaves_de(nome, da_conversa))
     end
     do_caminho.merge(ids_nao_lidos_do_corpo(corpo))
   end
@@ -241,9 +255,13 @@ class Autonomia::Guide::Contexto
     corpo.each_with_object({}) do |(nome, valor), saida|
       next unless lista_de_ids?(nome.to_s) && !valor.is_a?(Hash)
 
-      faltam = Array(valor).reject { |id| leu?(id) }
+      faltam = Array(valor).reject { |id| leu?(id, chaves_de(nome.to_s, corpo.with_indifferent_access[:type] == 'Conversation')) }
       saida[nome.to_s] = faltam.join(', ') if faltam.any?
     end
+  end
+
+  def chaves_de(nome, da_conversa)
+    nome.start_with?('conversation_id') || (da_conversa && %w[id ids].include?(nome)) ? CONVERSA : %w[id]
   end
 
   def lista_de_ids?(nome)

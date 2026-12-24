@@ -8,11 +8,16 @@ module Autonomia::Guide::VigiasPadrao
   MARCA = 'guia_vigias_padrao_em'.freeze
   PLANTADAS = 'guia_vigias_padrao_plantadas'.freeze
 
+  # O que é do arquivo, e não da vigia.
+  SO_DO_ARQUIVO = %w[nova_em o_canal_avisa].freeze
+
   module_function
 
   def todas
     @todas ||= YAML.safe_load(ARQUIVO.read).freeze
   end
+
+  def da_conexao = todas.find { |dados| dados['o_canal_avisa'] }
 
   def plantar(account, account_user)
     return unless account_user&.administrator?
@@ -23,8 +28,8 @@ module Autonomia::Guide::VigiasPadrao
 
     ActiveRecord::Base.transaction do
       novas.each do |dados|
-        ::Autonomia::Guide::Vigia.create!(dados.except('nova_em').merge('account' => account, 'criado_por' => account_user.user,
-                                                                        'origem' => 'padrao'))
+        ::Autonomia::Guide::Vigia.create!(dados.except(*SO_DO_ARQUIVO).merge('account' => account, 'criado_por' => account_user.user,
+                                                                             'origem' => 'padrao'))
       end
       marcar(account, ja + novas.pluck('nome'))
     end

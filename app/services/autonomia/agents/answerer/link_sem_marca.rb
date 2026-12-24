@@ -17,13 +17,16 @@ module Autonomia::Agents::Answerer::LinkSemMarca
   module_function
 
   # `sem_citacao`: a citação da busca `([site](url))` some inteira, com o espaço antes, em vez de virar o endereço.
-  def limpar(texto, sem_citacao: false)
+  # `clicavel` (#4083): quem lê é a tela do Guia, que mostra o link com o nome dele. Sai só a marca; o markdown fica.
+  def limpar(texto, sem_citacao: false, clicavel: false)
     return texto unless texto.is_a?(String) && texto.include?('http')
+    return sem_marcas(texto) if clicavel
 
     base = sem_citacao ? sem_citacoes(texto) : texto
-    limpo = sem_markdown(base).gsub(Autonomia::Agents::Operate::ReplyChunker::URL_REGEX) { |achado| limpar_url(achado) }
-    sem_parenteses(limpo)
+    sem_parenteses(sem_marcas(sem_markdown(base)))
   end
+
+  def sem_marcas(texto) = texto.gsub(Autonomia::Agents::Operate::ReplyChunker::URL_REGEX) { |achado| limpar_url(achado) }
 
   def sem_citacoes(texto)
     saida = texto.dup

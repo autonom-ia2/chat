@@ -1,6 +1,9 @@
-# Lê as coberturas do PDF guardado num seguro e guarda nele (#4030). Roda em job, com OCR para o PDF escaneado. Quem marcou
-# o PDF foi Carteira::Coberturas.pedir; aqui só se lê o arquivo pedido, se ele ainda é o do seguro e não tem resposta. Rodar
-# de novo não paga outra leitura.
+# Lê as coberturas e o pagamento do PDF guardado num seguro e guarda nele (#4030, #4146). Roda em job, com OCR para o PDF
+# escaneado. Quem marcou o PDF foi Carteira::Coberturas.pedir; aqui só se lê o arquivo pedido, se ele ainda é o do seguro e falta
+# alguma resposta. Rodar de novo não paga outra leitura.
+#
+# SÃO DUAS PERGUNTAS PAGAS, cada uma guardada assim que chega: as coberturas primeiro, porque é com elas que se sabe que o PDF é
+# deste seguro, e o pagamento depois. O seguro que já tinha as coberturas lidas paga só a do pagamento.
 #
 # O PDF É DESTE SEGURO? (`deste_seguro?`) A tela aceita qualquer PDF, e o de outra apólice guardado por engano faria o agente
 # dizer a cobertura de outra pessoa ou de outro carro. São duas conferências:
@@ -8,6 +11,14 @@
 # - com a resposta (`mesma_apolice?`): o fim da vigência que o modelo leu é o do seguro, e o número também, quando o seguro
 #   tem número. É o que separa os dois carros da mesma pessoa, com as mesmas datas, e a renovação, que cita o número antigo. A
 #   data ou o número que o modelo leu e não está escrito no PDF é erro de leitura, e não outra apólice: sobe para tentar de novo.
+#
+# Quando não é, o que ele diz de diferente fica guardado para a corretora conferir (Carteira::Coberturas::Diferenca; #4066). É
+# mais uma leitura paga, a dos dados (Carteira::Leitor::DoSeguro), uma vez só. O PDF que ela já conferiu não passa pelas duas
+# conferências.
+#
+# O PDF É SÓ DELE? (`so_dele?`) O arquivo pode trazer a apólice de várias pessoas, e o agente manda o arquivo inteiro. Só com a
+# confirmação guardada aqui (`so_dele`) ele sai: o modelo não viu outro segurado nas páginas que leu, e no arquivo inteiro, com o que
+# está escaneado, não há CPF nem CNPJ que não esteja nas lidas. Sem a confirmação, nada se relê: quem manda o PDF é a equipe.
 #
 # Fica com a lista vazia o PDF que não abre, o que não tem texto, o que não é deste seguro e o longo demais para a resposta: o
 # agente passa a pergunta para a equipe. Só é lido de novo se o PDF, o número, as datas ou o dono do seguro mudarem
@@ -17,7 +28,12 @@
 class Carteira::Coberturas::Ler
   # As coberturas ficam nas páginas depois da que traz o CPF: vão mais páginas que na leitura dos dados.
   PAGINAS = 12
-  VAZIA = { 'linhas' => [] }.freeze
+  # Os motivos do leitor em que a IA falhou.
+  FALHAS = %i[modelo_falhou ia_fora_do_ar].freeze
+  # Do PDF que não se lê ou não é deste seguro, nada serve. Do longo demais para a resposta das coberturas, o pagamento ainda pode
+  # ser lido.
+  LONGA = { 'linhas' => [] }.freeze
+  VAZIA = { **LONGA, 'pagamento' => {} }.freeze
 
   # arquivo: o id do PDF que foi pedido. cliente: troca o cliente do modelo (os specs).
   def initialize(apolice, arquivo, cliente: nil)
@@ -30,47 +46,81 @@ class Carteira::Coberturas::Ler
   def call
     return unless Carteira::Coberturas.liberada?(@account) && falta_ler?
 
-    conferida_com = quem_e
-    lidas = ler
-    # Enquanto o modelo lia, o PDF pode ter sido trocado, ou o seguro corrigido: a resposta é do que havia antes.
-    @apolice.with_lock { Carteira::Coberturas.gravar(@apolice, coberturas: lidas) if falta_ler? && quem_e == conferida_com }
+    @conferida_com = quem_e
+    guardar { coberturas } unless Carteira::Coberturas.lidas?(@apolice)
+    guardar { pagamento } if o_mesmo? && Carteira::Coberturas.falta_o_pagamento?(@apolice)
   end
 
   private
 
-  def quem_e = @apolice.slice(*Carteira::ComCoberturas::QUEM_E)
+  def quem_e = @apolice.slice(*@apolice.quem_diz_que_e)
 
   def falta_ler?
-    @apolice.pdf.attached? && [@apolice.pdf.blob_id, @apolice.coberturas_do_pdf].all?(@arquivo) && @apolice.coberturas.nil?
+    @apolice.pdf.attached? && [@apolice.pdf.blob_id, @apolice.coberturas_do_pdf].all?(@arquivo) && !Carteira::Coberturas.completa?(@apolice)
   end
 
-  def ler
-    @apolice.pdf.open { |arquivo| perguntar(arquivo.path) }
-  rescue Carteira::Leitor::Paginas::Ilegivel, Carteira::Coberturas::Perguntar::Cortada => e
-    vazia(e.class.name)
-  rescue Carteira::Coberturas::Perguntar::FalhouPago
+  # Enquanto o modelo lia, o PDF pode ter sido trocado, ou o seguro corrigido: a resposta é do que havia antes.
+  def o_mesmo? = falta_ler? && quem_e == @conferida_com
+
+  # O bloco lê, fora do lock. O que já estava guardado (a marca de que a corretora conferiu o PDF, ou as coberturas) fica.
+  def guardar
+    lidas = yield
+    @apolice.with_lock do
+      Carteira::Coberturas.gravar(@apolice, coberturas: lidas.merge(@apolice.coberturas.to_h), coberturas_falhas: 0) if o_mesmo?
+    end
+  rescue Carteira::Coberturas::Pergunta::FalhouPago
     Carteira::Coberturas.gravar(@apolice, coberturas_falhas: @apolice.coberturas_falhas.to_i + 1)
     raise
   end
 
-  def perguntar(caminho)
-    paginas = paginas_do(caminho)
-    escolhidas = paginas.escolhidas
-    unless deste_seguro?(escolhidas)
-      raise Carteira::Leitor::Campos::Falhou, 'ocr' if paginas.ocr_falhou?
+  def coberturas
+    return diferente('outro_pdf') unless deste_seguro?
 
-      return vazia('outro_pdf')
-    end
+    lidas = perguntar(Carteira::Coberturas::Perguntar)
+    return diferente('outra_apolice') unless desta_apolice?(lidas)
 
-    lidas = Carteira::Coberturas::Perguntar.new(account: @account, cliente: @cliente).call(escolhidas, documento: documento)
-    unless mesma_apolice?(lidas, escolhidas)
-      raise Carteira::Coberturas::Perguntar::FalhouPago, 'leitura_errada' if leitura_errada?(lidas, escolhidas)
-
-      return vazia('outra_apolice')
-    end
-
-    inteiro?(paginas) ? lidas.slice('linhas', 'incompleta') : lidas.slice('linhas').merge('incompleta' => true)
+    inteiro? ? lidas.slice('linhas', 'incompleta') : lidas.slice('linhas').merge('incompleta' => true)
+  rescue Carteira::Leitor::Paginas::Ilegivel => e
+    vazia(e.class.name)
+  rescue Carteira::Coberturas::Pergunta::Cortada => e
+    vazia(e.class.name, LONGA)
   end
+
+  # O PDF em que nem as datas do seguro estão não é perguntado: as coberturas dele já tinham ficado vazias.
+  def pagamento
+    lido = perguntar(Carteira::Coberturas::Pagamento) if deste_seguro?
+    return { 'pagamento' => {} } unless lido && desta_apolice?(lido)
+
+    { 'pagamento' => do_que_foi_lido(lido), 'so_dele' => (true if so_dele?(lido)) }.compact
+  rescue Carteira::Leitor::Paginas::Ilegivel, Carteira::Coberturas::Pergunta::Cortada => e
+    vazia(e.class.name, { 'pagamento' => {} })
+  end
+
+  # A lista das parcelas pode continuar na página ao lado, que não foi lida: ficam os vencimentos, com o aviso de que pode faltar.
+  def do_que_foi_lido(lido)
+    primeira, ultima = lido['contadas']
+    return lido['pagamento'] if primeira.nil? || ([primeira - 1, 1].max..[ultima + 1, paginas.total].min).all? { |numero| paginas.lida?(numero) }
+
+    { **lido['pagamento'].except('quantidade'), 'incompleta' => true }
+  end
+
+  def perguntar(pergunta)
+    pergunta.new(account: @account, cliente: @cliente).call(escolhidas, documento: documento_do_pdf)
+  end
+
+  def desta_apolice?(lidas)
+    return true if mesma_apolice?(lidas, escolhidas)
+    raise Carteira::Coberturas::Pergunta::FalhouPago, 'leitura_errada' if leitura_errada?(lidas, escolhidas)
+
+    false
+  end
+
+  # Uma vez para as duas perguntas: no PDF escaneado, são até PAGINAS de OCR. O que depende do arquivo aberto é visto aqui.
+  def paginas
+    @paginas ||= @apolice.pdf.open { |arquivo| paginas_do(arquivo.path).tap(&:sem_documento_de_fora?) }
+  end
+
+  def escolhidas = paginas.escolhidas
 
   def paginas_do(caminho)
     Carteira::Leitor::Paginas.new(caminho, documento: documento, nome: segurado.name, ocr: true, maximo: PAGINAS, seguintes: true)
@@ -82,13 +132,28 @@ class Carteira::Coberturas::Ler
     @documento ||= @apolice.dono_documento || Relacionamentos::Documentos.new(@account).ler(segurado)&.valor
   end
 
-  def deste_seguro?(paginas)
-    ancora = Carteira::Leitor::Ancora.new(paginas)
+  # A corretora conferiu este PDF. -> a marca, ou nil.
+  def conferido = @apolice.coberturas.to_h['conferido']
+
+  # O PDF conferido pode ter outro documento: com o do seguro, a IA ignoraria as páginas dele.
+  def documento_do_pdf = (documento unless conferido.to_h['outro_documento'])
+
+  def deste_seguro?
+    return true if conferido || escrito_nele?
+    raise Carteira::Leitor::Campos::Falhou, 'ocr' if paginas.ocr_falhou?
+
+    false
+  end
+
+  def escrito_nele?
+    ancora = Carteira::Leitor::Ancora.new(escolhidas)
     datas = [@apolice.inicio_vigencia, @apolice.fim_vigencia].compact
     datas.all? { |data| ancora.data(data.iso8601) } && (ancora.codigo(@apolice.numero) || ancora.documento(documento)).present?
   end
 
   def mesma_apolice?(lidas, paginas)
+    return true if conferido
+
     mesmo_fim?(lidas) && (mesmo_numero?(lidas) || (lidas['numero'].blank? && Carteira::Leitor::Ancora.new(paginas).codigo(@apolice.numero).present?))
   end
 
@@ -110,13 +175,24 @@ class Carteira::Coberturas::Ler
     escritos.any?(&:nil?) && escritos.none?
   end
 
-  def inteiro?(paginas)
-    escolhidas = paginas.escolhidas
+  def so_dele?(lido) = lido['outros_segurados'] == false && paginas.sem_documento_de_fora?
+
+  def inteiro?
     paginas.total == escolhidas.size && escolhidas.none? { |pagina| pagina.texto.length >= Carteira::Leitor::Paginas::MAXIMO_POR_PAGINA }
   end
 
-  def vazia(motivo)
+  # A IA que falhou aqui sobe para tentar de novo, como na leitura das coberturas. O PDF que não dá para ler fica sem aviso.
+  def diferente(motivo)
+    lido = Carteira::Leitor::DoSeguro.new(@apolice, cliente: @cliente).call
+    # Em `outra_apolice`, a pergunta das coberturas já foi paga, e a nova tentativa paga de novo.
+    pago = lido.motivo == :modelo_falhou || motivo == 'outra_apolice'
+    raise (pago ? Carteira::Coberturas::Pergunta::FalhouPago : Carteira::Leitor::Campos::Falhou), 'diferenca' if FALHAS.include?(lido.motivo)
+
+    vazia(motivo).merge({ 'diferente' => Carteira::Coberturas::Diferenca.do_resultado(@apolice, lido) }.compact)
+  end
+
+  def vazia(motivo, resposta = VAZIA)
     Rails.logger.warn("[carteira][coberturas] account_id=#{@account.id} apolice=#{@apolice.id} sem_leitura #{motivo}")
-    VAZIA
+    resposta
   end
 end

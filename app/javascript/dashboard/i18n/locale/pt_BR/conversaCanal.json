@@ -914,10 +914,10 @@
       "CARREGANDO": "Carregando o comentário…",
       "POR_QUE_ESCONDIDO": "Só você vê este comentário. Toque em Mostrar de novo para voltar.",
       "SUA_RESPOSTA": "Sua resposta pública:",
-      "RESPONDER": "Responder em público",
+      "RESPONDER": "Responder",
       "RESPONDER_ROTULO": "Resposta pública para {autor}",
       "RESPONDER_NOTA": "Sai no post, para todo mundo ver. Para escrever só para a pessoa, use o Direct, na caixa de baixo.",
-      "PUBLICAR": "Publicar resposta",
+      "PUBLICAR": "Enviar",
       "CANCELAR": "Cancelar",
       "ESCONDER": "Esconder",
       "MOSTRAR": "Mostrar de novo",
@@ -928,9 +928,6 @@
       "APAGADO": "Este comentário foi apagado e não aparece mais no post.",
       "INDISPONIVEL": "Não deu para ler o comentário no Instagram agora.",
       "TENTAR_DE_NOVO": "Tentar de novo",
-      "SEM_PERMISSAO": "Para responder, esconder ou apagar este comentário daqui, o Instagram precisa liberar o acesso aos comentários.",
-      "PECA_AO_ADMIN": "Peça a um administrador para liberar em Seus posts.",
-      "LIBERAR": "Liberar acesso",
       "FEITO": {
         "RESPONDIDO": "Resposta publicada no post",
         "ESCONDIDO": "Comentário escondido",
@@ -939,9 +936,10 @@
       },
       "ERRO": {
         "GERAL": "Não deu para fazer no Instagram. Tente de novo.",
-        "PERMISSAO": "O Instagram não deixou: é preciso liberar de novo o acesso aos comentários.",
+        "PERMISSAO": "O Instagram não deixou. Veja o aviso no alto da conversa.",
         "SUMIU": "Este comentário não está mais no Instagram."
-      }
+      },
+      "LIBERADO": "Comentários liberados"
     },
     "MARCAR": {
       "ABRIR": "Marcar",

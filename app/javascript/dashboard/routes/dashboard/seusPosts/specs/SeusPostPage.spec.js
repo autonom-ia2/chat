@@ -43,14 +43,38 @@ vi.mock('dashboard/composables/useAccount', () => ({
     isCloudFeatureEnabled: flag => flag === 'seus_posts_comentarios',
   }),
 }));
+// #4093: o aviso de liberar tem os testes dele (FaltaLiberarInstagram.spec.js); aqui, quando aparece e com o quê.
+vi.mock(
+  'dashboard/routes/dashboard/campaigns/metaAds/comentariosIa/FaltaLiberarInstagram.vue',
+  () => ({
+    default: {
+      name: 'FaltaLiberarInstagram',
+      props: [
+        'caixaId',
+        'perfil',
+        'motivo',
+        'volta',
+        'conexao',
+        'liberou',
+        'dentro',
+        'empilha',
+        'recolhe',
+      ],
+      emits: ['pediu'],
+      template: '<div data-aviso-de-liberar />',
+    },
+  })
+);
 const route = reactive({
   query: { perfil: 'instagram-1', dias: '30' },
   params: { accountId: 1, postId: '17900000000000001' },
 });
-const push = vi.fn();
+const replace = vi.fn(({ query }) => {
+  route.query = query;
+});
 vi.mock('vue-router', () => ({
   useRoute: () => route,
-  useRouter: () => ({ push }),
+  useRouter: () => ({ push: vi.fn(), replace }),
 }));
 
 const UM_DIA = 24 * 60 * 60 * 1000;
@@ -414,8 +438,113 @@ describe('Seus posts: o post (#2305)', () => {
     expect(SeusPostsAPI.getPost).toHaveBeenCalledTimes(1);
   });
 
-  it('sem a permissão de comentários: a lista vira o pedido para liberar', async () => {
+  it('o login venceu no meio: a resposta recusada mostra o aviso de entrar, não o de pedir (#4093)', async () => {
+    responder();
+    SeusPostsAPI.reply.mockRejectedValue({
+      response: { status: 422, data: { error: 'needs_permission' } },
+    });
+    const wrapper = await montar();
     responder({
+      comments: lista([], { status: 'needs_permission', reason: 'login' }),
+    });
+
+    await wrapper
+      .find('[data-seus-posts-comentario="1"] [data-seus-posts-acao]')
+      .trigger('click');
+    await wrapper
+      .find('[data-seus-posts-comentario="1"] textarea')
+      .setValue('Tem sim!');
+    await wrapper
+      .find('[data-seus-posts-comentario="1"] form')
+      .trigger('submit');
+    await flushPromises();
+
+    expect(
+      wrapper.findComponent({ name: 'FaltaLiberarInstagram' }).props('motivo')
+    ).toBe('login');
+  });
+
+  it('trocou de post antes de a Meta recusar: a recusa não cai no post novo (#4093)', async () => {
+    responder();
+    let recusar;
+    SeusPostsAPI.reply.mockReturnValueOnce(
+      new Promise((_, reject) => {
+        recusar = reject;
+      })
+    );
+    const wrapper = await montar();
+    await wrapper
+      .find('[data-seus-posts-comentario="1"] [data-seus-posts-acao]')
+      .trigger('click');
+    await wrapper
+      .find('[data-seus-posts-comentario="1"] textarea')
+      .setValue('Tem sim!');
+    await wrapper
+      .find('[data-seus-posts-comentario="1"] form')
+      .trigger('submit');
+    await flushPromises();
+
+    route.params = { ...route.params, postId: '17900000000000002' };
+    await flushPromises();
+    recusar({
+      response: { status: 422, data: { error: 'needs_permission' } },
+    });
+    await flushPromises();
+    expect(SeusPostsAPI.getPost).toHaveBeenCalledTimes(2);
+    route.params = { ...route.params, postId: '17900000000000001' };
+
+    expect(
+      wrapper.findComponent({ name: 'FaltaLiberarInstagram' }).exists()
+    ).toBe(false);
+  });
+
+  it('sem a permissão de comentários no Instagram: o aviso vem logo abaixo do topo, e a lista vazia sai', async () => {
+    responder({
+      comments: lista([], {
+        status: 'needs_permission',
+        reason: 'permission',
+        total: null,
+      }),
+    });
+    const wrapper = await montar();
+
+    expect(
+      wrapper.findComponent({ name: 'FaltaLiberarInstagram' }).props()
+    ).toMatchObject({
+      caixaId: 7,
+      motivo: 'permission',
+      volta: { purpose: 'post_comentarios', post_id: '17900000000000001' },
+    });
+    const html = wrapper.html();
+    expect(html.indexOf('data-aviso-de-liberar')).toBeLessThan(
+      html.indexOf('data-seus-posts-numeros')
+    );
+    expect(wrapper.find('[data-seus-posts-comentarios]').exists()).toBe(false);
+    expect(wrapper.find('[data-seus-posts-numeros]').exists()).toBe(true);
+  });
+
+  it('login vencido: nem o post se lê, e o aviso de entrar fica no lugar dele', async () => {
+    SeusPostsAPI.getPost.mockResolvedValue({
+      data: {
+        perfil: { id: 'instagram-1', network: 'instagram', inbox_id: 7 },
+        status: 'needs_permission',
+        reason: 'login',
+        can_manage: true,
+      },
+    });
+    const wrapper = await montar();
+
+    expect(
+      wrapper.findComponent({ name: 'FaltaLiberarInstagram' }).props('motivo')
+    ).toBe('login');
+    expect(wrapper.find('[data-seus-posts-post-sem-permissao]').exists()).toBe(
+      false
+    );
+  });
+
+  it('sem a permissão de comentários na Página: a lista vira o pedido para liberar', async () => {
+    responder({
+      perfil: { id: 'facebook-1', network: 'facebook', inbox_id: 7 },
       comments: lista([], { status: 'needs_permission', total: null }),
     });
     const wrapper = await montar();
@@ -472,274 +601,42 @@ describe('Seus posts: o post (#2305)', () => {
     );
   });
 
-  // #4039: o "Responder no post" de "Esperando você" cai no comentário da pessoa.
-  describe('veio procurar um comentário', () => {
-    beforeEach(() => {
-      Element.prototype.scrollIntoView = vi.fn();
-      route.query = {
-        perfil: 'instagram-1',
-        dias: '30',
-        comentario: '9',
-        responder: '1',
-      };
+  // #4039
+  it('respondido um comentário da segunda página, ele continua à vista', async () => {
+    responder({ comments: lista([comentario('1')], { next_cursor: 'c2' }) });
+    SeusPostsAPI.getComments.mockResolvedValueOnce({
+      data: lista([comentario('9')], { next_cursor: 'c3' }),
     });
-    afterEach(() => {
-      route.query = { perfil: 'instagram-1', dias: '30' };
-    });
-    const comCursor = () =>
-      responder({ comments: lista([comentario('1')], { next_cursor: 'c2' }) });
+    SeusPostsAPI.reply.mockResolvedValue({ data: {} });
+    const wrapper = await montar();
+    await wrapper.find('[data-seus-posts-ver-mais]').trigger('click');
+    await flushPromises();
+    const linha = () => wrapper.find('[data-seus-posts-comentario="9"]');
 
-    it('lê mais páginas até achar, põe em destaque e abre a caixa de resposta', async () => {
-      comCursor();
-      SeusPostsAPI.getComments.mockResolvedValue({
-        data: lista([comentario('9')], { next_cursor: 'c3' }),
-      });
-      const wrapper = await montar();
-
-      expect(SeusPostsAPI.getComments).toHaveBeenCalledTimes(1);
-      const linha = wrapper.find('[data-seus-posts-comentario="9"]');
-      expect(linha.attributes('data-destaque')).toBe('true');
-      expect(linha.find('textarea').exists()).toBe(true);
-      // Até o aviso, enquanto procura, e depois até o comentário.
-      expect(Element.prototype.scrollIntoView.mock.contexts).toEqual([
-        wrapper.find('[data-ia-find]').element,
-        linha.element,
-      ]);
-      await wrapper.find('[data-ia-find-back]').trigger('click');
-      expect(push).toHaveBeenLastCalledWith({
-        name: 'seus_posts_cuidar',
-        params: { accountId: 1, postId: '17900000000000001' },
-        query: { perfil: 'instagram-1', dias: '30' },
-      });
-    });
-
-    it('empurrado para a página seguinte por comentários novos, continua à vista depois de responder', async () => {
-      responder({ comments: lista([comentario('9')]) });
-      SeusPostsAPI.reply.mockResolvedValue({ data: {} });
-      const wrapper = await montar();
-
-      comCursor();
-      SeusPostsAPI.getComments.mockResolvedValue({
-        data: lista([comentario('9')]),
-      });
-      await wrapper.find('[data-destaque] textarea').setValue('Aqui está!');
-      await wrapper.find('[data-destaque] form').trigger('submit');
-      await flushPromises();
-
-      expect(SeusPostsAPI.getComments).toHaveBeenCalledTimes(1);
-      expect(
-        wrapper.find('[data-destaque]').attributes('data-seus-posts-comentario')
-      ).toBe('9');
-
-      // Depois de "Ver todos", a próxima ação não tira da tela a página que a releitura trouxe.
-      await wrapper.find('[data-ia-find-all]').trigger('click');
-      await flushPromises();
-      wrapper
-        .findComponent({ name: 'ComentarioLinha' })
-        .vm.$emit('responder', { texto: 'Oi!' });
-      await flushPromises();
-      expect(SeusPostsAPI.getComments).toHaveBeenCalledTimes(2);
-      expect(wrapper.find('[data-seus-posts-comentario="9"]').exists()).toBe(
-        true
-      );
-    });
-
-    it('sem a confirmação da Meta no privado, o próximo passo é conferir, não voltar', async () => {
-      responder({
-        comments: lista([
-          comentario('9', { private_reply: { confirmed: false } }),
-        ]),
-      });
-      const wrapper = await montar();
-
-      expect(
-        wrapper.findComponent({ name: 'AvisoDoComentario' }).props('resolvido')
-      ).toBe(false);
-    });
-
-    it('mostra só o comentário procurado, até a pessoa pedir todos', async () => {
-      route.query = { ...route.query, comentario: '1' };
-      responder();
-      const wrapper = await montar();
-      const escondido = seletor =>
-        Boolean(
-          wrapper.find(seletor).element.closest('[style*="display: none"]')
-        );
-
-      expect(escondido('[data-seus-posts-comentario="1"]')).toBe(false);
-      expect(escondido('[data-seus-posts-comentario="2"]')).toBe(true);
-      expect(escondido('[data-seus-posts-numeros]')).toBe(true);
-      await wrapper.find('textarea').setValue('Aqui está!');
-      await wrapper.find('[data-ia-find-all]').trigger('click');
-      await flushPromises();
-
-      expect(escondido('[data-seus-posts-comentario="2"]')).toBe(false);
-      expect(escondido('[data-seus-posts-numeros]')).toBe(false);
-      expect(wrapper.find('[data-destaque]').exists()).toBe(false);
-      expect(wrapper.find('textarea').element.value).toBe('Aqui está!');
-    });
-
-    it('sem pedir para responder, só destaca', async () => {
-      route.query = { ...route.query, comentario: '1', responder: undefined };
-      responder();
-      const wrapper = await montar();
-
-      const linha = wrapper.find('[data-destaque]');
-      expect(linha.attributes('data-seus-posts-comentario')).toBe('1');
-      expect(linha.find('textarea').exists()).toBe(false);
-    });
-
-    it('já respondido: destaca, sem abrir a caixa', async () => {
-      route.query = { ...route.query, comentario: '2' };
-      responder();
-      const wrapper = await montar();
-
-      expect(wrapper.find('[data-destaque] textarea').exists()).toBe(false);
-    });
-
-    it('leu tudo e não achou: diz que pode ter sido apagado', async () => {
-      responder();
-      const wrapper = await montar();
-
-      expect(wrapper.find('[data-ia-find]').attributes('data-fase')).toBe(
-        'sumiu'
-      );
-      expect(Element.prototype.scrollIntoView).toHaveBeenCalledTimes(1);
-      expect(wrapper.find('[data-destaque]').exists()).toBe(false);
-    });
-
-    it('enquanto procura, a página já está no aviso, sem tomar o foco', async () => {
-      comCursor();
-      SeusPostsAPI.getComments.mockReturnValue(new Promise(() => {}));
-      const wrapper = await montar();
-
-      const aviso = wrapper.find('[data-ia-find]');
-      expect(aviso.attributes('data-fase')).toBe('procurando');
-      expect(Element.prototype.scrollIntoView.mock.contexts).toEqual([
-        aviso.element,
-      ]);
-      expect(document.activeElement).not.toBe(aviso.element);
-    });
-
-    it('para depois de 5 páginas e deixa continuar', async () => {
-      comCursor();
-      SeusPostsAPI.getComments.mockResolvedValue({
-        data: lista([], { next_cursor: 'mais' }),
-      });
-      const wrapper = await montar();
-
-      expect(SeusPostsAPI.getComments).toHaveBeenCalledTimes(5);
-      await wrapper.find('[data-ia-find-more]').trigger('click');
-      await flushPromises();
-      expect(SeusPostsAPI.getComments).toHaveBeenCalledTimes(10);
-    });
-
-    it.each([
-      [
-        'a rede caiu',
-        () => SeusPostsAPI.getPost.mockRejectedValueOnce(new Error('rede')),
-      ],
-      [
-        'a Meta não mandou os comentários',
-        () =>
-          SeusPostsAPI.getPost.mockResolvedValueOnce({
-            data: {
-              perfil: { id: 'instagram-1', network: 'instagram', inbox_id: 7 },
-              status: 'unavailable',
-              can_manage: true,
-            },
+    SeusPostsAPI.getComments.mockResolvedValueOnce({
+      data: lista(
+        [
+          comentario('9', {
+            replies: [
+              {
+                id: 'r9',
+                text: 'Aqui está!',
+                author: { name: 'Loja', is_page: true },
+              },
+            ],
           }),
-      ],
-    ])(
-      '%s na primeira leitura: lê de novo e cai no comentário',
-      async (_caso, falhar) => {
-        route.query = { ...route.query, comentario: '1' };
-        responder();
-        falhar();
-        const wrapper = await montar();
-
-        expect(SeusPostsAPI.getPost).toHaveBeenCalledTimes(2);
-        expect(wrapper.find('[data-destaque]').exists()).toBe(true);
-      }
-    );
-
-    it('sem os comentários na primeira, e a rede cai na segunda: o post continua na tela', async () => {
-      responder({ comments: { status: 'unavailable' } });
-      const primeira = await SeusPostsAPI.getPost();
-      SeusPostsAPI.getPost
-        .mockClear()
-        .mockResolvedValueOnce(primeira)
-        .mockRejectedValueOnce(new Error('rede'));
-      const wrapper = await montar();
-
-      expect(SeusPostsAPI.getPost).toHaveBeenCalledTimes(2);
-      expect(wrapper.find('[data-seus-posts-post-erro]').exists()).toBe(false);
+        ],
+        { next_cursor: 'c3' }
+      ),
     });
+    await linha().find('[data-seus-posts-acao]').trigger('click');
+    await linha().find('textarea').setValue('Aqui está!');
+    await linha().find('form').trigger('submit');
+    await flushPromises();
 
-    it('trocou de post antes de a leitura falhar: não lê o novo duas vezes, nem diz que falhou', async () => {
-      let falhar;
-      SeusPostsAPI.getPost.mockReturnValueOnce(
-        new Promise((_resolve, reject) => {
-          falhar = reject;
-        })
-      );
-      const wrapper = await montar();
-      responder();
-      route.params.postId = '17900000000000002';
-      await flushPromises();
-      falhar(new Error('rede'));
-      await flushPromises();
-
-      expect(SeusPostsAPI.getPost).toHaveBeenCalledTimes(2);
-      expect(wrapper.find('[data-seus-posts-post-erro]').exists()).toBe(false);
-      route.params.postId = '17900000000000001';
-    });
-
-    it('a Meta falhou duas vezes no meio: não diz que sumiu', async () => {
-      comCursor();
-      SeusPostsAPI.getComments.mockRejectedValue(new Error('rede'));
-      const wrapper = await montar();
-
-      expect(SeusPostsAPI.getComments).toHaveBeenCalledTimes(2);
-      expect(wrapper.find('[data-ia-find-more]').exists()).toBe(true);
-      expect(wrapper.find('[data-ia-find]').attributes('data-fase')).toBe(
-        'falhou'
-      );
-    });
-
-    it('achado na segunda página e respondido, continua à vista, em destaque e com a caixa fechada', async () => {
-      comCursor();
-      SeusPostsAPI.getComments.mockResolvedValueOnce({
-        data: lista([comentario('9')], { next_cursor: 'c3' }),
-      });
-      SeusPostsAPI.reply.mockResolvedValue({ data: {} });
-      const wrapper = await montar();
-      const linha = () => wrapper.find('[data-seus-posts-comentario="9"]');
-
-      SeusPostsAPI.getComments.mockResolvedValueOnce({
-        data: lista(
-          [
-            comentario('9', {
-              replies: [
-                {
-                  id: 'r9',
-                  text: 'Aqui está!',
-                  author: { name: 'Loja', is_page: true },
-                },
-              ],
-            }),
-          ],
-          { next_cursor: 'c3' }
-        ),
-      });
-      await linha().find('textarea').setValue('Aqui está!');
-      await linha().find('form').trigger('submit');
-      await flushPromises();
-
-      expect(linhas(wrapper)).toEqual(['1', '9']);
-      expect(linha().attributes('data-destaque')).toBe('true');
-      expect(linha().text()).toContain('Aqui está!');
-      expect(linha().find('textarea').exists()).toBe(false);
-    });
+    expect(SeusPostsAPI.getComments).toHaveBeenCalledTimes(2);
+    expect(linhas(wrapper)).toEqual(['1', '9']);
+    expect(linha().text()).toContain('Aqui está!');
+    expect(linha().find('textarea').exists()).toBe(false);
   });
 });

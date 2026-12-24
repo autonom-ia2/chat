@@ -60,6 +60,15 @@ RSpec.describe 'Guia da Plataforma — pergunta em segundo plano', type: :reques
     expect(recebido.map { |h| h[:content] }).to eq(['quantos funis?', 'São 3.'])
   end
 
+  it 'da lista que a tela manda, leva só as mais recentes' do
+    teto = Autonomia::Guide::Chat::MAX_HISTORY
+    historico = Array.new(teto + 5) { |i| { role: 'user', content: "fala #{i}" } }
+
+    expect { post rota, params: { message: 'e agora?', history: historico }, headers: admin.create_new_auth_token, as: :json }
+      .to have_enqueued_job(Autonomia::Guide::ChatJob)
+      .with(anything, hash_including('historico' => satisfy { |falas| falas.pluck(:content) == (5...(teto + 5)).map { |i| "fala #{i}" } }))
+  end
+
   it 'mostra "pendente" enquanto o Guia ainda não terminou', :aggregate_failures do
     id = perguntar(admin)
 
@@ -146,6 +155,18 @@ RSpec.describe 'Guia da Plataforma — pergunta em segundo plano', type: :reques
       expect(Autonomia::Guide::Turno.find_by(pedido_id: nova)).to have_attributes(status: 'junto', junto_de: pedido)
     end
 
+    # #4083 — a foto colada no meio da resposta vai com a mensagem, e volta no balão ao reabrir a conversa.
+    it 'leva os arquivos que foram junto', :aggregate_failures do
+      pedido, conversa_id = primeira_pergunta
+
+      post rota, params: { message: 'usa este logo', junto_de: pedido, conversa_id: conversa_id, arquivos: ['foto-1'],
+                           anexos: [{ nome: 'logo.png', tipo: 'imagem' }] },
+                 headers: admin.create_new_auth_token, as: :json
+
+      expect(Autonomia::Guide::Pedido.juntas(pedido)).to contain_exactly(hash_including('texto' => 'usa este logo', 'arquivos' => ['foto-1']))
+      expect(Autonomia::Guide::Turno.find_by(pedido_id: response.parsed_body['id']).anexos).to eq([{ 'nome' => 'logo.png', 'tipo' => 'imagem' }])
+    end
+
     it 'com o pedido anterior já terminado, vira pergunta comum', :aggregate_failures do
       pedido, conversa_id = primeira_pergunta
       Autonomia::Guide::Pedido.concluir(pedido, { text: 'pronto' })
@@ -196,24 +217,22 @@ RSpec.describe 'Guia da Plataforma — pergunta em segundo plano', type: :reques
     end
   end
 
-  # #4083 — a internet caiu e a tela não soube se a pergunta chegou: manda outra vez, com o mesmo id.
+  # #4083 — a internet caiu, a tela não soube se a pergunta chegou e manda outra vez com o mesmo id.
   describe 'a mesma pergunta mandada de novo' do
     let(:id_da_tela) { SecureRandom.uuid }
 
-    def mandar(user = admin, id = id_da_tela)
-      post rota, params: { message: 'quantos funis?', route_context: 'home', pedido_id: id }, headers: user.create_new_auth_token, as: :json
+    def mandar(user = admin, id = id_da_tela, extra = {})
+      post rota, params: { message: 'quantos funis?', route_context: 'home', pedido_id: id }.merge(extra),
+                 headers: user.create_new_auth_token, as: :json
       response.parsed_body
     end
 
     it 'é um pedido, um turno e uma conversa só', :aggregate_failures do
-      primeira = segunda = nil
-      expect do
-        primeira = mandar
-        segunda = mandar
-      end.to have_enqueued_job(Autonomia::Guide::ChatJob).once
+      primeira = mandar
+      segunda = mandar
 
       expect(primeira['id']).to eq(id_da_tela)
-      expect(segunda).to eq(primeira)
+      expect(segunda).to eq(primeira.merge('repetida' => true))
       expect(Autonomia::Guide::Conversa.where(user: admin).sole.turnos.count).to eq(1)
     end
 
@@ -231,14 +250,76 @@ RSpec.describe 'Guia da Plataforma — pergunta em segundo plano', type: :reques
       expect(Autonomia::Guide::Pedido.juntas(pedido).pluck('texto')).to eq(['pare'])
     end
 
-    it 'a ida que parou antes da fila termina na segunda', :aggregate_failures do
-      allow(Autonomia::Guide::ChatJob).to receive(:enfileirar).and_raise(Redis::CannotConnectError)
+    it 'a mensagem do meio entra uma vez no trabalho em curso', :aggregate_failures do
+      em_curso = perguntar(admin)
+      conversa = Autonomia::Guide::Turno.find_by(pedido_id: em_curso).conversa
+      respostas = Array.new(2) { mandar(admin, id_da_tela, conversa_id: conversa.id, junto_de: em_curso) }
+
+      expect(respostas.pluck('junto_de')).to eq([em_curso, em_curso])
+      expect(Autonomia::Guide::Pedido.ler_juntas(em_curso).pluck('texto')).to eq(['quantos funis?'])
+    end
+
+    # A outra ida abriu o turno entre a procura e a gravação desta.
+    it 'as duas chegando juntas: a segunda não vê erro nem deixa uma conversa vazia', :aggregate_failures do
+      primeira = mandar
+      nenhuma = Autonomia::Guide::Turno.none
+      vezes = 0
+      allow(Autonomia::Guide::Turno).to receive(:de).and_wrap_original do |original, *args|
+        (vezes += 1) == 1 ? nenhuma : original.call(*args)
+      end
+
+      expect(mandar).to eq(primeira.merge('repetida' => true))
+      expect(response).to have_http_status(:accepted)
+      expect(Autonomia::Guide::Conversa.where(user: admin).count).to eq(1)
+    end
+
+    it 'a ida que parou antes de guardar o pedido termina na segunda', :aggregate_failures do
+      allow(Autonomia::Guide::Pedido).to receive(:abrir).and_raise(Redis::CannotConnectError)
       mandar
       expect(response).to have_http_status(:service_unavailable)
-      allow(Autonomia::Guide::ChatJob).to receive(:enfileirar).and_call_original
+      allow(Autonomia::Guide::Pedido).to receive(:abrir).and_call_original
 
       expect { mandar }.to have_enqueued_job(Autonomia::Guide::ChatJob).with(id_da_tela, anything)
       expect(Autonomia::Guide::Turno.find_by(pedido_id: id_da_tela).status).to eq('pending')
+    end
+
+    # O servidor caiu entre guardar o pedido e pôr o trabalho na fila: a pessoa não espera o vigia.
+    it 'a ida que parou antes da fila anda na hora', :aggregate_failures do
+      allow(Autonomia::Guide::ChatJob).to receive(:perform_later)
+      mandar
+      allow(Autonomia::Guide::ChatJob).to receive(:perform_later).and_call_original
+
+      expect { mandar }.to have_enqueued_job(Autonomia::Guide::ChatJob).with(id_da_tela, hash_including('mensagem' => 'quantos funis?'))
+      expect(response).to have_http_status(:accepted)
+    end
+
+    it 'depois de o pedido vencer, traz a resposta que ficou guardada', :aggregate_failures do
+      mandar
+      Autonomia::Guide::Turno.find_by(pedido_id: id_da_tela).update!(status: 'done', resposta: 'São 3.')
+      Redis::Alfred.delete("#{Autonomia::Guide::Pedido::PREFIXO}#{id_da_tela}")
+
+      expect { mandar }.not_to have_enqueued_job(Autonomia::Guide::ChatJob)
+      buscar(admin, id_da_tela)
+      expect(response.parsed_body).to include('status' => 'done', 'available' => true, 'text' => 'São 3.')
+    end
+
+    it 'vem para a conversa em que a pessoa está, e a que ficou vazia sai', :aggregate_failures do
+      mandar
+      perguntar(admin, 'e as etiquetas?')
+      aberta = Autonomia::Guide::Turno.find_by(pergunta: 'e as etiquetas?').conversa
+
+      expect(mandar(admin, id_da_tela, conversa_id: aberta.id)['conversa_id']).to eq(aberta.id)
+      expect(Autonomia::Guide::Conversa.where(user: admin).sole.turnos.pluck(:pergunta)).to contain_exactly('quantos funis?', 'e as etiquetas?')
+    end
+
+    it 'a conversa com outras mensagens fica como está', :aggregate_failures do
+      dela = Autonomia::Guide::Conversa.find(mandar['conversa_id'])
+      perguntar(admin, 'e as etiquetas?')
+      aberta = Autonomia::Guide::Turno.find_by(pergunta: 'e as etiquetas?').conversa
+      Autonomia::Guide::Turno.abrir(conversa: dela, pedido_id: SecureRandom.uuid, pergunta: 'de outra aba', tela: 'home')
+
+      expect(mandar(admin, id_da_tela, conversa_id: aberta.id)['conversa_id']).to eq(aberta.id)
+      expect(dela.reload.turnos.pluck(:pergunta)).to eq(['quantos funis?', 'de outra aba'])
     end
 
     it 'id que não é id: o servidor sorteia', :aggregate_failures do

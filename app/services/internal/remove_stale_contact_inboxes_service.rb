@@ -14,7 +14,10 @@ class Internal::RemoveStaleContactInboxesService
     ContactInbox.transaction do
       contact_inboxes_to_delete
         .find_in_batches(batch_size: 10_000) do |group|
-          ContactInbox.where(id: group.map(&:id)).delete_all
+          vinculos = ContactInbox.where(id: group.map(&:id))
+          # Fork (#4066): `delete_all` não passa pelo before_destroy do ContactInbox.
+          Carteira::TelefoneDeclarado.guardar(vinculos)
+          vinculos.delete_all
         end
     end
   end

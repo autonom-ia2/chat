@@ -44,7 +44,9 @@ class Crm::MetaAds::FacebookComments
     @management = management || Crm::MetaAds::AdManagement.new(connection)
   end
 
-  def list(ad_id)
+  # leitura: a de Cuidar dos comentários (Crm::MetaAds::ComentariosIa::LeituraEmPaginas), que lê mais de uma página de uma vez.
+  def list(ad_id, leitura: Crm::MetaAds::ComentariosIa::LeituraEmPaginas.da_tela)
+    @prazo = leitura.prazo
     return empty('needs_login') unless @connection.own_token?
 
     post_id = post_id_for(ad_id)
@@ -56,13 +58,14 @@ class Crm::MetaAds::FacebookComments
     client = page_client(post_id, remember: @can_manage)
     return empty('needs_login') if client.nil?
 
-    result = client.post_comments(post_id)
+    result = client.post_comments(post_id, limit: leitura.por_pagina)
     return empty('no_post') if result.missing_object?
 
     data = graph!(result)
     comments = data['comments'].to_h
     {
-      status: 'ready', permalink_url: data['permalink_url'], comments: rows(comments['data'], page_id(post_id)),
+      status: 'ready', permalink_url: data['permalink_url'],
+      comments: rows(leitura.da_pagina(client, post_id, comments), page_id(post_id)),
       total: comments.dig('summary', 'total_count'), next_cursor: next_cursor(comments)
     }
   end
@@ -125,7 +128,7 @@ class Crm::MetaAds::FacebookComments
   # Só este serviço usa as chamadas de comentário: cada cliente ganha Meta::AdsGraphClient::PageComments para si, sem
   # crescer a classe comum.
   def graph_client(token)
-    Meta::AdsGraphClient.new(access_token: token).extend(Meta::AdsGraphClient::PageComments)
+    Meta::AdsGraphClient.new(access_token: token, prazo: @prazo).extend(Meta::AdsGraphClient::PageComments)
   end
 
   def granted?(permission)

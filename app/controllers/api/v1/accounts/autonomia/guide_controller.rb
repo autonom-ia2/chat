@@ -6,7 +6,7 @@
 # turno, anotado em `Autonomia::Guide::Execucao`; o que não tem volta ele propõe, e só `executar_acao`
 # grava, depois do clique em confirmar na tela.
 class Api::V1::Accounts::Autonomia::GuideController < Api::V1::Accounts::BaseController
-  include ::Autonomia::AbrePerguntaAoGuia
+  include ::Autonomia::PerguntaRepetida
 
   before_action :ensure_guide_enabled
 
@@ -38,7 +38,7 @@ class Api::V1::Accounts::Autonomia::GuideController < Api::V1::Accounts::BaseCon
     repetida = pergunta_repetida
     raise if repetida.nil?
 
-    aceitar(repetida.pedido_id, repetida.conversa, repetida.junto_de)
+    receber_de_novo(repetida)
   end
 
   # O estado do pedido e, quando pronto, a resposta — com os mesmos campos que a
@@ -71,18 +71,13 @@ class Api::V1::Accounts::Autonomia::GuideController < Api::V1::Accounts::BaseCon
   #
   # A proposta guardada volta com os botões em qualquer aba ou aparelho. Uma
   # ação que o turno já marca como feita não roda de novo (409, com o resultado
-  # guardado), e a trava impede que dois cliques ao mesmo tempo passem.
-  def executar_acao
-    turno = turno_da_acao
-    return executar_e_anotar if turno.nil?
-    return recusar_acao_feita(turno) if acao_feita?(turno)
+  # guardado). #4083 — nem a que começou e ficou sem desfecho (`AcaoConfirmada`).
+  def executar_acao = levar_ao_desfecho(repeticao: false)
 
-    travou = trava_da_acao.with_lock(chave_da_trava(turno), TEMPO_DA_TRAVA) do
-      acao_feita?(turno.reload) ? recusar_acao_feita(turno) : executar_e_anotar
-      true
-    end
-    render json: { error: I18n.t('autonomia.guide.in_progress') }, status: :conflict unless travou
-  end
+  # #4083 — a tela volta aqui sozinha, com o mesmo pedido, até saber no que deu.
+  # Endereço próprio: no deploy, o servidor antigo não o conhece e responde 404,
+  # em vez de executar de novo uma ação que o novo já começou.
+  def repetir_acao = levar_ao_desfecho(repeticao: true)
 
   # #857 — um arquivo que a pessoa anexou na conversa. Sobe aqui e volta como signed_id; quem lê é o
   # job da pergunta, pelos extratores da base de conhecimento. O tipo sai do CONTEÚDO (Marcel), não
@@ -92,7 +87,7 @@ class Api::V1::Accounts::Autonomia::GuideController < Api::V1::Accounts::BaseCon
     return render json: { error: I18n.t('autonomia.guide.file.required') }, status: :unprocessable_entity if file.blank?
 
     content_type = Marcel::MimeType.for(file.tempfile, name: file.original_filename).to_s
-    erro = erro_do_arquivo(file, content_type)
+    erro = ::Autonomia::Guide::Arquivos.recusa(file, content_type)
     return render json: { error: erro }, status: :unprocessable_entity if erro
 
     file.tempfile.rewind
@@ -159,12 +154,6 @@ class Api::V1::Accounts::Autonomia::GuideController < Api::V1::Accounts::BaseCon
     file.present? && ::Autonomia::Guide::LeitorDeMidia.tipo(content_type) == 'audio' && file.size <= MAX_AUDIO_DE_VOZ
   end
 
-  def erro_do_arquivo(file, content_type)
-    return I18n.t('autonomia.guide.file.invalid_type') unless ::Autonomia::Guide::Arquivos.legivel?(content_type)
-
-    I18n.t('autonomia.guide.file.too_large') if file.size > ::Autonomia::Guide::Arquivos::MAX_BYTES
-  end
-
   LIMITE_DE_EXECUCOES = 50
 
   # O corpo da ação é conteúdo livre (os campos do recurso), então não cabe strong
@@ -182,15 +171,6 @@ class Api::V1::Accounts::Autonomia::GuideController < Api::V1::Accounts::BaseCon
                                   account_user: Current.account_user)
   end
 
-  # Quem pediu, o que mudou e quando — para uma ação feita pelo Guia nunca virar
-  # mudança sem dono.
-  def registrar(resultado)
-    Rails.logger.info(
-      "[autonomia][guide][acao] account=#{Current.account.id} user=#{Current.user.id} " \
-      "acao=#{params[:acao]} ok=#{resultado.ok} registro=#{resultado.registro}"
-    )
-  end
-
   # Quem perguntou, o quê, o histórico, a tela e o idioma: tudo o que o job precisa, serializável.
   def pergunta(historico)
     { 'account_id' => Current.account.id, 'user_id' => Current.user.id,
@@ -200,42 +180,20 @@ class Api::V1::Accounts::Autonomia::GuideController < Api::V1::Accounts::BaseCon
       'arquivos' => Array(params[:arquivos]).map(&:to_s).first(::Autonomia::Guide::Arquivos::MAX_POR_TURNO) }
   end
 
-  # Cobre a requisição inteira (o servidor a mata aos 15s) com folga. Se o
-  # processo cair no meio, a trava expira sozinha.
-  TEMPO_DA_TRAVA = 30.seconds
-
-  def executar_e_anotar
-    resultado = acoes.executar(params[:acao], dados_do_pedido)
-    registrar(resultado)
-    anotar_acao(resultado.ok, resultado.mensagem)
-    return render json: { error: resultado.mensagem }, status: :unprocessable_entity unless resultado.ok
-
-    render json: { mensagem: resultado.mensagem }
-  rescue ::Autonomia::Guide::Acoes::Recusada => e
-    anotar_acao(false, e.message)
-    render json: { error: e.message }, status: :unprocessable_entity
+  def levar_ao_desfecho(repeticao:)
+    pedido = { acao: params[:acao], dados: dados_do_pedido, pedido_id: params[:pedido_id] }
+    render_desfecho(::Autonomia::Guide::AcaoConfirmada.new(account: Current.account, user: Current.user, account_user: Current.account_user,
+                                                           pedido: pedido, repeticao: repeticao).perform)
   end
 
-  def acao_feita?(turno) = turno.acao_estado == ::Autonomia::Guide::Turno::ACAO_FEITA
+  def render_desfecho(desfecho)
+    feita = desfecho.estado == ::Autonomia::Guide::Turno::ACAO_FEITA
+    return render json: { mensagem: desfecho.mensagem } if feita && desfecho.na_hora
 
-  def recusar_acao_feita(turno)
-    render json: { error: I18n.t('autonomia.guide.already_done'), acao_estado: turno.acao_estado,
-                   mensagem: turno.acao_resultado }, status: :conflict
-  end
-
-  def turno_da_acao
-    return if params[:pedido_id].blank?
-
-    @turno_da_acao ||= ::Autonomia::Guide::Turno.de(Current.account, Current.user).find_by(pedido_id: params[:pedido_id].to_s)
-  end
-
-  def trava_da_acao = Redis::LockManager.new
-
-  def chave_da_trava(turno) = "autonomia:guide:acao:#{turno.id}"
-
-  def anotar_acao(feita, mensagem)
-    turno_da_acao&.update!(acao_estado: feita ? ::Autonomia::Guide::Turno::ACAO_FEITA : ::Autonomia::Guide::Turno::ACAO_FALHOU,
-                           acao_resultado: mensagem.to_s)
+    recusada = desfecho.estado == ::Autonomia::Guide::Turno::ACAO_FALHOU
+    render json: { error: feita ? I18n.t('autonomia.guide.already_done') : desfecho.mensagem, acao_estado: desfecho.estado,
+                   mensagem: desfecho.mensagem, tela: desfecho.tela }.compact,
+           status: recusada ? :unprocessable_entity : :conflict
   end
 
   # A conversa só existe para quem a começou. Id de outra pessoa (ou que não
@@ -260,13 +218,11 @@ class Api::V1::Accounts::Autonomia::GuideController < Api::V1::Accounts::BaseCon
   end
 
   # Robusto: aceita só itens hash/params (string/símbolo); um item malformado (ex.: "x") não derruba
-  # o endpoint com TypeError antes do rescue do serviço.
+  # o endpoint com TypeError antes do rescue do serviço. O teto é cortado aqui, porque esta lista não passa por
+  # `Conversa#historico`.
   def history_param
-    Array(params[:history]).filter_map do |h|
-      next unless h.is_a?(Hash) || h.is_a?(ActionController::Parameters)
-
-      { role: h[:role].to_s, content: h[:content].to_s }
-    end
+    itens = Array(params[:history]).select { |h| h.is_a?(Hash) || h.is_a?(ActionController::Parameters) }
+    itens.last(::Autonomia::Guide::Chat::MAX_HISTORY).map { |h| { role: h[:role].to_s, content: h[:content].to_s } }
   end
 
   # #934 — o que a pessoa tem aberto, selecionado e filtrado, com a forma conferida. É contexto, não

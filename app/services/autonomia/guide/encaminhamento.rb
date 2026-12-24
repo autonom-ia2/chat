@@ -26,18 +26,18 @@ module Autonomia::Guide::Encaminhamento
       next turno&.junto_de if ja_encaminhado?(pedido, turno)
 
       ::Autonomia::Guide::Turno.reabrir(pedido) if turno&.status == ::Autonomia::Guide::Turno::FALHOU
-      outro = em_curso(conversa, pedido) if procurar && pergunta['arquivos'].blank?
+      outro = em_curso(conversa, pedido) if procurar
       juntar_a_um([junto_de, outro].compact_blank.uniq, pedido, conversa, pergunta) || abrir(pedido, conversa, pergunta)
     end
   end
 
   def juntar_a_um(candidatos, pedido, conversa, pergunta)
-    candidatos.find { |candidato| junto?(pedido, conversa, candidato, pergunta['mensagem']) }
+    candidatos.find { |candidato| junto?(pedido, conversa, candidato, pergunta) }
   end
 
-  # A mesma pergunta mandada duas vezes ao mesmo tempo (#4083): a segunda, já com a trava, vê que a primeira resolveu.
+  # A mesma pergunta mandada duas vezes (#4083): a segunda, já com a trava, vê que a primeira resolveu.
   def ja_encaminhado?(pedido, turno)
-    turno&.junto_de.present? || ::Autonomia::Guide::Retomada.aberto?(pedido) || ::Autonomia::Guide::Pedido.encerrado?(pedido)
+    turno&.junto_de.present? || ::Autonomia::Guide::Pedido.encerrado?(pedido) || ::Autonomia::Guide::Retomada.adiantar(pedido)
   end
 
   # -> nil: a pergunta tem pedido próprio.
@@ -48,8 +48,7 @@ module Autonomia::Guide::Encaminhamento
   end
 
   # #4083 — a outra aba não sabe que o Guia está trabalhando nesta conversa, então o pedido em curso também sai do
-  # banco: dois Guias ao mesmo tempo fariam a mesma coisa duas vezes. Com anexo, a pergunta segue sozinha: o Guia só lê
-  # arquivo no começo do turno.
+  # banco: dois Guias ao mesmo tempo fariam a mesma coisa duas vezes.
   # Só o pedido que o vigia conhece: o que se perdeu antes disso não volta, e levaria a pergunta nova com ele.
   def em_curso(conversa, pedido)
     conversa.turnos.where(status: ::Autonomia::Guide::Turno::PENDENTE).where.not(pedido_id: pedido)
@@ -69,11 +68,11 @@ module Autonomia::Guide::Encaminhamento
   end
 
   # Só o pedido da MESMA conversa: a mensagem de uma conversa não pode ser respondida dentro de outra.
-  def junto?(pedido, conversa, junto_de, mensagem)
+  def junto?(pedido, conversa, junto_de, pergunta)
     return false unless ::Autonomia::Guide::Turno.exists?(pedido_id: junto_de, conversation_id: conversa.id)
 
     ::Autonomia::Guide::Pedido.acrescentar(junto_de, account: conversa.account, user: conversa.user, nova: pedido,
-                                                     mensagem: mensagem) do
+                                                     mensagem: pergunta['mensagem'], arquivos: pergunta['arquivos']) do
       ::Autonomia::Guide::Turno.juntar(pedido, junto_de)
     end
   rescue ::Autonomia::Guide::Pedido::TravaOcupada, Redis::BaseError => e

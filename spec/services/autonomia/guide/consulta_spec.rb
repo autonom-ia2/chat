@@ -163,7 +163,7 @@ RSpec.describe Autonomia::Guide::Consulta do
     it 'não inventa aviso quando a lista cabe inteira', :aggregate_failures do
       plataforma_responde('200', { payload: [{ name: 'Comercial' }, { name: 'Suporte' }] }.to_json)
 
-      expect(consulta.ler('inboxes')).not_to include('no total desta conta')
+      expect(consulta.ler('inboxes')).not_to include('no total, com os filtros desta leitura')
       expect(consulta.ler('inboxes')).not_to include('NÃO afirme')
     end
 

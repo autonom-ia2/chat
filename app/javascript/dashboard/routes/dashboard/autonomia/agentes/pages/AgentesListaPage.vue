@@ -395,7 +395,7 @@ onBeforeUnmount(() => {
       :class="vazia ? 'max-w-5xl' : 'max-w-6xl'"
     >
       <!-- T01 · nenhum agente ainda: o passo 1 de "Criar agente" (#3219) -->
-      <CriarEmPassos v-if="vazia" inicio />
+      <CriarEmPassos v-if="vazia" inicio data-guia="agents-create" />
 
       <!-- T02 · lista (também carregando e erro) -->
       <template v-else>
@@ -419,6 +419,7 @@ onBeforeUnmount(() => {
           <template v-if="podeGerenciar" #acoes>
             <AgenteBotao
               data-criar
+              data-guia="agents-create"
               variante="branco"
               tamanho="lg"
               icone="i-lucide-plus"
@@ -561,6 +562,7 @@ onBeforeUnmount(() => {
         >
           <AgenteBotao
             data-criar-celular
+            data-guia="agents-create"
             tamanho="xl"
             bloco
             icone="i-lucide-plus"

@@ -15,6 +15,14 @@ module Reauthorizable
 
   AUTHORIZATION_ERROR_THRESHOLD = 2
 
+  CHANNEL_DISCONNECT_EMAILS = {
+    'Channel::FacebookPage' => 'facebook_disconnect',
+    'Channel::Instagram' => 'instagram_disconnect',
+    'Channel::Tiktok' => 'tiktok_disconnect',
+    'Channel::Whatsapp' => 'whatsapp_disconnect',
+    'Channel::Email' => 'email_disconnect'
+  }.freeze
+
   # model attribute
   def reauthorization_required?
     ::Redis::Alfred.get(reauthorization_required_key).present?
@@ -38,6 +46,7 @@ module Reauthorizable
   # could used to manually prompt reauthorization if auth scope changes
   def prompt_reauthorization!
     state_changed = !reauthorization_required?
+    caiu_em = anotar_a_queda if state_changed
 
     ::Redis::Alfred.set(reauthorization_required_key, true)
 
@@ -47,6 +56,7 @@ module Reauthorizable
     dispatch_inbox_reauthorization_event(true) if state_changed
     # #935 — o Guia mede já, em vez de esperar o próximo pulso (só antecipa).
     ::Autonomia::Guide::Pulso.agora(try(:account)) if state_changed
+    avisar_canal_desconectado(caiu_em) if caiu_em
   end
 
   def process_integration_hook_reauthorization_emails
@@ -57,8 +67,23 @@ module Reauthorizable
     end
   end
 
-  def send_channel_reauthorization_email(disconnect_type)
-    AdministratorNotifications::ChannelNotificationsMailer.with(account: account).public_send(disconnect_type, inbox).deliver_later
+  # #4130 — gravado antes da marca: o pulso do Guia que acha a caixa caída já acha o instante. nil no que não é canal.
+  def anotar_a_queda
+    return unless CHANNEL_DISCONNECT_EMAILS.key?(self.class.name)
+
+    Time.current.to_i.tap { |caiu_em| ::Redis::Alfred.set(disconnected_at_key, caiu_em) }
+  end
+
+  # #4130 — uma vez por queda: o aviso do Guia com o nome da caixa e, para quem não o recebeu, o e-mail antigo.
+  def avisar_canal_desconectado(caiu_em)
+    Inboxes::EmailDaQuedaJob.set(wait: Inboxes::EmailDaQuedaJob::ESPERA)
+                            .perform_later(self, CHANNEL_DISCONNECT_EMAILS[self.class.name], caiu_em)
+    ::Autonomia::Guide::ConexaoCaida.avisar!(self)
+  end
+
+  # O instante da queda em curso; nil na caixa conectada, ou na que já estava caída antes do #4130.
+  def desconectado_desde
+    ::Redis::Alfred.get(disconnected_at_key)&.to_i
   end
 
   def handle_automation_rule_reauthorization
@@ -72,6 +97,8 @@ module Reauthorizable
 
     ::Redis::Alfred.delete(authorization_error_count_key)
     ::Redis::Alfred.delete(reauthorization_required_key)
+    ::Redis::Alfred.delete(disconnected_at_key)
+    ::Autonomia::Guide::ConexaoCaida.voltou!(self)
 
     invalidate_inbox_cache unless instance_of?(::AutomationRule)
     dispatch_inbox_reauthorization_event(false) if state_changed
@@ -89,11 +116,6 @@ module Reauthorizable
   def reauthorization_handlers
     {
       'Integrations::Hook' => ->(obj) { obj.process_integration_hook_reauthorization_emails },
-      'Channel::FacebookPage' => ->(obj) { obj.send_channel_reauthorization_email(:facebook_disconnect) },
-      'Channel::Instagram' => ->(obj) { obj.send_channel_reauthorization_email(:instagram_disconnect) },
-      'Channel::Tiktok' => ->(obj) { obj.send_channel_reauthorization_email(:tiktok_disconnect) },
-      'Channel::Whatsapp' => ->(obj) { obj.send_channel_reauthorization_email(:whatsapp_disconnect) },
-      'Channel::Email' => ->(obj) { obj.send_channel_reauthorization_email(:email_disconnect) },
       'AutomationRule' => ->(obj) { obj.handle_automation_rule_reauthorization }
     }
   end
@@ -104,6 +126,10 @@ module Reauthorizable
 
   def authorization_error_count_key
     format(::Redis::Alfred::AUTHORIZATION_ERROR_COUNT, obj_type: self.class.table_name.singularize, obj_id: id)
+  end
+
+  def disconnected_at_key
+    format(::Redis::Alfred::CHANNEL_DISCONNECTED_AT, obj_type: self.class.table_name.singularize, obj_id: id)
   end
 
   def reauthorization_required_key

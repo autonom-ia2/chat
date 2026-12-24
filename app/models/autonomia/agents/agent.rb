@@ -168,6 +168,10 @@ module Autonomia
       include ::Autonomia::Agents::OndeTrabalhar
       # O espelho (AgentBot) de cada vínculo segue o agente: liga/desliga, nome e conversas ao excluir. Autonomia::Agents::Espelhos.
       include ::Autonomia::Agents::Espelhos
+      # #4010: parou (ou foi excluído) numa caixa que vende. O excluído já sai com os vínculos arquivados, na mesma transação.
+      include ::Crm::AvisaDirectParado
+      after_update_commit -> { avisar_direct_parado(agent_inboxes.where('deleted_at IS NULL OR deleted_at > ?', 1.minute.ago).pluck(:inbox_id)) },
+                          if: -> { !atende_cliente? && saved_changes.keys.intersect?(%w[status enabled deleted_at actuation]) }
 
       store_accessor :config, :model, :temperature, :business_hours, :max_turns, :guardrails
       # V2.1 — hint de construção: o dono declarou que o agente terá (ou não) base de conhecimento.
@@ -283,7 +287,7 @@ module Autonomia
       # #3504: na Lia, a agenda e o mapa e o contato se somam às do deploy, pelos mesmos gatilhos dos outros agentes (a
       # página escolhida, o telefone do bloco "Endereço e telefone"). As de cotação continuam as do deploy.
       # #3824: e a memória sob demanda, com a flag da conta, no agente que fala com o cliente (`ConsultarHistorico`).
-      # #4030: e os seguros do cliente, com a flag da conta que tem a carteira de seguros (`SegurosDoCliente`).
+      # #4030: e os seguros do cliente, no agente em que a corretora ligou a opção (#4066, `OpcaoDoSeguro`).
       def ferramentas_nativas
         nativas = ::Autonomia::Agents::Tools::Native
         slugs = nativas::CartaoDaPagina.com_cartoes(self, nativas::Agenda.com_agenda(self, ferramentas_da_base))

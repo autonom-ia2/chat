@@ -42,6 +42,42 @@ RSpec.describe Crm::MetaAdsCommentCare do
     expect(build(:crm_meta_ads_comment_care, account: account, phrases: ['a' * 301])).not_to be_valid
   end
 
+  describe 'o que a dona vende (#4010)' do
+    let(:texto) { 'Mentoria de decoração por R$ 497, em https://loja.com/mentoria' }
+
+    def cuidado(**atributos)
+      build(:crm_meta_ads_comment_care, account: account, **atributos)
+    end
+
+    it 'o cuidado que já existe não vende', :aggregate_failures do
+      care = create(:crm_meta_ads_comment_care, account: account).reload
+
+      expect(care).to have_attributes(sells_text: nil, sells_excerpts: [], selling_since: nil)
+      expect(care).to be_valid
+    end
+
+    it 'só vende com o texto dela, dentro do limite', :aggregate_failures do
+      expect(cuidado(selling_since: Time.current)).not_to be_valid
+      expect(cuidado(selling_since: Time.current, sells_text: texto)).to be_valid
+      expect(cuidado(sells_text: 'a' * 2_001)).not_to be_valid
+    end
+
+    it 'só guarda preço e link que estão no texto, iguais', :aggregate_failures do
+      trechos = [{ 'kind' => 'price', 'text' => 'R$ 497' }, { 'kind' => 'link', 'text' => 'https://loja.com/mentoria' }]
+
+      expect(cuidado(sells_text: texto, sells_excerpts: trechos)).to be_valid
+      expect(cuidado(sells_text: texto, sells_excerpts: [{ 'kind' => 'price', 'text' => 'R$ 397' }])).not_to be_valid
+      expect(cuidado(sells_text: nil, sells_excerpts: trechos)).not_to be_valid
+    end
+
+    it 'recusa trecho em outro formato', :aggregate_failures do
+      [nil, 'R$ 497', ['R$ 497'], [{ 'kind' => 'phone', 'text' => 'R$ 497' }], [{ 'kind' => 'price', 'text' => '' }],
+       [{ 'kind' => 'price', 'text' => 497 }]].each do |trechos|
+        expect(cuidado(sells_text: texto, sells_excerpts: trechos)).not_to be_valid
+      end
+    end
+  end
+
   describe 'como o privado chega (#3306)' do
     def cuidado(**atributos)
       build(:crm_meta_ads_comment_care, account: account, **atributos)

@@ -1,5 +1,6 @@
 <script setup>
 import { computed, nextTick, ref, watch } from 'vue';
+import { useEventListener, useLocalStorage } from '@vueuse/core';
 import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
 import { useAlert } from 'dashboard/composables';
@@ -7,13 +8,15 @@ import { useAccount } from 'dashboard/composables/useAccount';
 import { usePermissionGranted } from 'dashboard/composables/useCanManage';
 import { useLiberarAcesso } from 'dashboard/routes/dashboard/seusPosts/useLiberarAcesso';
 import { FEATURE_FLAGS } from 'dashboard/featureFlags';
-import Button from 'dashboard/components-next/button/Button.vue';
-import Dialog from 'dashboard/components-next/dialog/Dialog.vue';
 import CuidarLigado from './CuidarLigado.vue';
+import CuidarAjustes from './CuidarAjustes.vue';
 import CuidarDono from './CuidarDono.vue';
 import AvisoRedeQueFaltou from './AvisoRedeQueFaltou.vue';
 import AvisoDoInstagram from './AvisoDoInstagram.vue';
-import PrivadoPrevia from './PrivadoPrevia.vue';
+import BotaoDoTopo from './BotaoDoTopo.vue';
+import MandarNoPrivado from './MandarNoPrivado.vue';
+import ResponderComentario from './ResponderComentario.vue';
+import TopoDoCuidado from './TopoDoCuidado.vue';
 import {
   FOR_WHOM_LIMIT,
   FRASE_DO_DONO_LIMIT,
@@ -21,16 +24,19 @@ import {
   podeTentarDeNovo,
   useCuidado,
 } from './useCuidado';
+import { nomeDoAgente } from './filaDoCuidado';
 import { ESPERAM_O_MATERIAL, nomeDoAutor, porRede } from './redes';
 import { NO_COMENTARIO, NO_PRIVADO } from './quemResponde';
 import { SO_SEGUIDOR, vaiSemMaterial } from './caminhoDoPrivado';
+import { useCopiarLink } from './useCopiarLink';
 import { useReconectar } from './useReconectar';
+import { useRespostas } from './useRespostas';
 
 // Comentários que viram cliente (#2212): "Cuidar dos comentários" de um post (Seus posts, B1) ou de um anúncio (B2).
-// Desligado, os três passos do dono (CuidarDono): a mensagem do privado, para quem, e como fica. Ligado ou pausado,
-// o resultado, o que ficou com você e "Pausar" (CuidarLigado); "Mudar o que eu respondo" reabre os passos
-// preenchidos. Os comentários que chegaram antes de ligar ficam com o dono: depois de ligar, a tela pergunta uma vez
-// ("Ler e mandar" ou "Agora não"), e o botão continua no grupo deles. Nada automático.
+// Desligado, os três passos do dono (CuidarDono): a mensagem do privado, para quem, e como fica. Ligado ou pausado (#4059), uma fila só
+// com quem espera a dona (CuidarLigado), a resposta e o privado em janelas aqui mesmo (ResponderComentario, MandarNoPrivado), e o resto
+// em "Ajustes" (CuidarAjustes), que reabre os passos preenchidos. Os comentários que chegaram antes de ligar entram na fila como um
+// grupo, com "Deixar com o agente". Nada automático.
 // Os dados vêm do Painel do servidor (useCuidado). Sem `canManage`, a tela mostra o estado e esconde a escrita.
 const props = defineProps({
   // { kind: 'post' | 'ad', id, perfil }
@@ -43,21 +49,18 @@ const props = defineProps({
   // #2479: o texto do "Voltar" quando a tela foi aberta de outro lugar (Agentes); vazio, o de `origin`.
   backLabel: { type: String, default: '' },
   canManage: { type: Boolean, default: false },
-  // A caixa da rede, para "Ver na caixa".
-  inboxPath: { type: String, default: '' },
-  // No anúncio (B2), a caixa vem do servidor (Painel `inbox_id`): a página diz como vira endereço.
-  inboxPathOf: { type: Function, default: null },
   // #3492: no post, a caixa do Instagram do perfil (no anúncio vem do Painel, `inbox_id`), para reconectar a mesma.
   instagramInboxId: { type: Number, default: null },
   // #4010: no post da Página, a caixa dela, para "Conectar o Facebook" entrar de novo na mesma, sem sair da tela.
   facebookInboxId: { type: Number, default: null },
-  // #2520: o "Ver no post" só quando a página tem para onde levar (CuidarLigado).
-  canReply: { type: Boolean, default: true },
+  // #2520: quais redes respondem por aqui (a flag dos comentários de cada uma). Fora delas, "Responder" abre o post na rede.
+  redesQueRespondem: {
+    type: Array,
+    default: () => ['instagram', 'facebook'],
+  },
 });
 
-// 'reply': "Responder" no cuidado ligado, que leva ao comentário ({ id, network, responder }, #4039) no post ou no anúncio (#2479: mesmo quando o
-// "Voltar" vai para Agentes). Quem usa esta tela precisa tratar os dois: sem `@reply`, o botão não faz nada.
-const emit = defineEmits(['back', 'reply']);
+const emit = defineEmits(['back']);
 
 const { t } = useI18n();
 const router = useRouter();
@@ -65,6 +68,9 @@ const KEY = 'META_ADS_COMMENTS_AI';
 
 const {
   painel,
+  naTela,
+  resolver,
+  tirarDosEscondidos,
   carregando,
   erro,
   motivo,
@@ -87,6 +93,7 @@ const {
   mandarDeNovo,
   mandarATodos,
   relerSemErro,
+  foiAlcancado,
 } = useCuidado(() => props.target);
 // #2454: "O que eu vi na foto" no passo 1, só com a flag meta_ads_comentarios_ia.
 const { isCloudFeatureEnabled, accountScopedRoute } = useAccount();
@@ -94,13 +101,14 @@ const comFoto = computed(() =>
   isCloudFeatureEnabled(FEATURE_FLAGS.META_ADS_COMENTARIOS_IA)
 );
 
-const heading = ref(null);
-const started = ref(null);
-const oldDialog = ref(null);
-const privadoDialog = ref(null);
-// #3489: o comentário que o dono está prestes a chamar no privado (o diálogo mostra a prévia antes de mandar).
-const aChamar = ref(null);
+const raiz = ref(null);
 const changing = ref(false);
+// 'painel', 'ajustes' ou 'outros'; `deAjustes`: "Outros comentários" aberto de Ajustes volta para lá.
+const tela = ref('painel');
+const deAjustes = ref(false);
+// A linha no alto com o que acabou de acontecer: { tom: 'verde' | 'azul' | 'neutro', texto }.
+const recado = ref(null);
+const FILA = `${KEY}.FILA`;
 
 const on = computed(() => ['on', 'paused'].includes(painel.value?.care));
 const BACK_KEY = { anuncio: 'BACK_AD', post: 'BACK_POST' };
@@ -147,7 +155,31 @@ const networkStatus = computed(() =>
 
 const focusHeading = async () => {
   await nextTick();
-  heading.value?.focus();
+  raiz.value?.querySelector('[data-titulo-da-tela]')?.focus();
+};
+// Como as frases chamam o agente. Sem um nome só, "o agente".
+const agente = computed(() => {
+  const nome = nomeDoAgente(painel.value);
+  return {
+    Quem: nome || t(`${FILA}.AGENTE.INICIO`),
+    quem: nome || t(`${FILA}.AGENTE.MEIO`),
+    deQuem: nome
+      ? t(`${FILA}.AGENTE.DELE`, { nome })
+      : t(`${FILA}.AGENTE.DELE_SEM_NOME`),
+  };
+});
+const nomesDe = item => {
+  const nome = item.author && nomeDoAutor(item);
+  return {
+    Nome: nome || t(`${FILA}.ALGUEM.INICIO`),
+    nome: nome || t(`${FILA}.ALGUEM.MEIO`),
+  };
+};
+const avisar = (chave, extra = {}, tom = 'verde') => {
+  recado.value = {
+    tom,
+    texto: t(`${FILA}.RECADO.${chave}`, { ...agente.value, ...extra }),
+  };
 };
 
 // O cuidado que só chama no privado, na rede que ainda não o libera, não tem o que fazer com os antigos. Antes de ligar
@@ -194,11 +226,69 @@ const phrasesWith = phrase => {
   return phrase ? [phrase, ...others] : others;
 };
 
+// "Mandar no privado" (#3489, #4039): { id } de uma pessoa ou { todos: true }. A janela mostra a mensagem antes de mandar.
+const aMandar = ref(null);
+const mandando = ref(false);
+const falhouAoMandar = ref(false);
+const esperaOMaterial = item => ESPERAM_O_MATERIAL.includes(item?.kind);
+// Por cuidado, a mensagem que a dona escreveu para ir sem o material: enquanto for ela, a janela não pede o material de novo.
+const semMaterial = useLocalStorage('cuidado-mensagem-sem-material', {});
+const escritaSemMaterial = ref('');
+// A mensagem dela já é a do cuidado, e o texto na janela é outro: mudou depois de um envio que falhou.
+const mudouOTexto = computed(() => {
+  const { care_id: care, message, file, button } = painel.value || {};
+  const texto = escritaSemMaterial.value.trim();
+  if (!texto || file || button) return false;
+  return semMaterial.value[care] === message && texto !== message;
+});
+const faltaMaterial = computed(
+  () =>
+    Boolean(painel.value) &&
+    vaiSemMaterial(painel.value) &&
+    semMaterial.value[painel.value.care_id] !== painel.value.message
+);
+const recebemJuntas = computed(
+  () => naTela.value?.to_see?.filter(item => item.can_send_all) || []
+);
+const paraQuemMandar = computed(() => {
+  if (!aMandar.value) return null;
+  return aMandar.value.todos
+    ? recebemJuntas.value[0] || null
+    : naTela.value?.to_see?.find(item => item.id === aMandar.value.id) || null;
+});
+const abrirMandar = destino => {
+  falhouAoMandar.value = false;
+  aMandar.value = destino;
+  // Quem manda de verdade é o servidor, que confere outra vez na hora do toque; aqui, o número já é o de agora. Com
+  // um texto que não foi, relê também para uma pessoa só: outra pode ter trocado a mensagem.
+  if (destino.todos || mudouOTexto.value) relerSemErro();
+};
+const fecharMandar = () => {
+  aMandar.value = null;
+};
+// O que se perdeu entre abrir a janela e agora (alguém respondeu, a pessoa apagou): a janela fecha.
+watch(paraQuemMandar, item => {
+  if (!item && !mandando.value) fecharMandar();
+});
+// Depois de ligar o envio ou de colocar o material, a janela de mandar abre sozinha: era isso que a pessoa queria.
+const depoisDeGuardar = ref(null);
+const continuarOEnvio = () => {
+  const destino = depoisDeGuardar.value;
+  depoisDeGuardar.value = null;
+  if (!destino) return;
+  const itens = naTela.value?.to_see || [];
+  const daPessoa = itens.find(
+    item => item.id === destino.id && item.can_send_private
+  );
+  const [primeira, segunda] = recebemJuntas.value;
+  if (daPessoa) abrirMandar({ id: daPessoa.id });
+  else if (segunda) abrirMandar({ todos: true });
+  else if (primeira) abrirMandar({ id: primeira.id });
+};
+
 // `ligar`: o botão do fim disse que liga (no cuidado novo e no pausado, #3314); sem ele, o estado não muda.
 const finishDono = async ({ phrase, ligar, ...cuidado }) => {
-  const wasChanging = changing.value;
-  // Pergunta dos antigos só depois de ligar, e só se havia o que perguntar antes de gravar.
-  const askOld = canSendOld.value;
+  const mudava = changing.value;
   const valeu = await salvar({
     ...cuidado,
     phrases: phrasesWith(phrase),
@@ -209,28 +299,24 @@ const finishDono = async ({ phrase, ligar, ...cuidado }) => {
     return;
   }
   changing.value = false;
+  tela.value = 'painel';
+  if (!mudava) avisar('LIGOU');
+  else avisar(ligar ? 'GUARDOU_E_VOLTOU' : 'GUARDOU');
   focusHeading();
-  if (wasChanging) {
-    useAlert(t(`${KEY}.ON.${ligar ? 'SAVED_AND_RESUMED' : 'SAVED'}`));
-    return;
-  }
-  started.value = 'new';
-  if (askOld) oldDialog.value?.open();
+  continuarOEnvio();
 };
 
-// Quem criou e ligou em Agentes chega aqui com `ligou`: só mostra o que já está ligado e faz a pergunta dos antigos. Quem
+// Quem criou e ligou em Agentes chega aqui com `ligou`: só mostra o que já está ligado. Quem
 // traz só o `agente` para um cuidado ligado veio trocar quem responde: abre na mudança (CuidarDono lê o resto).
 const route = useRoute();
 watch(
   () => painel.value?.care,
-  async care => {
-    const { ligou, agente, ...query } = route.query;
-    if (agente && !ligou && on.value && props.canManage) changing.value = true;
-    if (!ligou || care !== 'on' || started.value) return;
-    started.value = 'new';
+  care => {
+    const { ligou, agente: trazido, ...query } = route.query;
+    if (trazido && !ligou && on.value && props.canManage) changing.value = true;
+    if (!ligou || care !== 'on' || recado.value) return;
+    avisar('LIGOU');
     router.replace({ query });
-    await nextTick();
-    if (canSendOld.value) oldDialog.value?.open();
   }
 );
 
@@ -239,80 +325,99 @@ const abrirEm = ref(null);
 const change = destino => {
   abrirEm.value = typeof destino === 'string' ? destino : null;
   changing.value = true;
-  started.value = null;
-  focusHeading();
+  recado.value = null;
 };
 const leaveChanges = () => {
   abrirEm.value = null;
+  depoisDeGuardar.value = null;
   changing.value = false;
   focusHeading();
 };
-
-const startOld = async () => {
-  oldDialog.value?.close();
-  const valeu = await lerAntigos();
-  if (!valeu) {
-    avisarFalha();
-    return;
-  }
-  started.value = 'queued';
-  focusHeading();
-};
-
-// #3489: "Chamar no privado" abre a prévia do que a pessoa vai receber; só "Mandar agora" pede o envio.
-const itemAChamar = computed(() =>
-  painel.value?.to_see?.find(item => item.id === aChamar.value)
-);
-const pedirPrivado = id => {
-  aChamar.value = id;
-  privadoDialog.value?.open();
-};
-const confirmarPrivado = () => {
-  privadoDialog.value?.close();
-  mandarPrivado(aChamar.value);
-};
-// #4039: "Mandar para as N pessoas" que pediram o material: a mesma prévia, com o número. Ao abrir, a tela lê de novo quem ainda espera; quem
-// manda de verdade é o servidor, que confere outra vez na hora do toque.
-const todosDialog = ref(null);
-const aMandar = computed(
-  () => painel.value?.to_see?.filter(item => item.can_send_all) || []
-);
-const pedirTodos = () => {
-  todosDialog.value?.open();
-  relerSemErro();
-};
-watch(
-  () => aMandar.value.length,
-  quantas => {
-    if (!quantas) todosDialog.value?.close();
-  }
-);
-// Falta o arquivo ou o link: o botão principal leva a pôr, no passo da mensagem, e mandar só o texto fica como segunda escolha.
-const esperaOMaterial = computed(() =>
-  ESPERAM_O_MATERIAL.includes(itemAChamar.value?.kind)
-);
-const faltaMaterial = computed(
-  () => Boolean(painel.value) && vaiSemMaterial(painel.value)
-);
 const porOMaterial = () => {
-  privadoDialog.value?.close();
-  todosDialog.value?.close();
+  depoisDeGuardar.value = aMandar.value;
+  fecharMandar();
   change('mensagem');
 };
-// Quando o privado sai e o comentário deixa a lista, além do aviso do grupo, um aviso rápido com o nome.
-watch(privados, (novo, antigo) => {
-  Object.entries(novo)
-    .filter(
-      ([id, estado]) => estado.fase === 'saiu' && antigo?.[id]?.fase !== 'saiu'
-    )
-    .forEach(([, estado]) =>
-      useAlert(
-        t(`${KEY}.ON.SEND_PRIVATE.TOAST`, {
-          nome: nomeDoAutor({ author: estado.autor, network: estado.network }),
-        })
-      )
-    );
+const ligarOEnvio = () => {
+  depoisDeGuardar.value = { todos: true };
+  change(NO_PRIVADO);
+};
+
+const irPara = destino => {
+  deAjustes.value = tela.value === 'ajustes' && destino === 'outros';
+  tela.value = destino;
+  recado.value = null;
+  focusHeading();
+};
+const voltarDaqui = () => {
+  if (tela.value === 'painel') emit('back');
+  else irPara(deAjustes.value ? 'ajustes' : 'painel');
+};
+watch(
+  () => props.target.id,
+  () => {
+    tela.value = 'painel';
+    changing.value = false;
+    recado.value = null;
+    aMandar.value = null;
+    escritaSemMaterial.value = '';
+    depoisDeGuardar.value = null;
+    // eslint-disable-next-line no-use-before-define
+    respondendo.value = null;
+  }
+);
+
+const deixarComOAgente = async () => {
+  recado.value = null;
+  if (await lerAntigos()) focusHeading();
+  else avisarFalha();
+};
+// O privado que está indo, chegou, ou cujo comentário não precisa mais dele: a linha no alto conta o mais novo.
+const recadoDoPrivado = computed(() => {
+  const RECADO = {
+    na_fila: ['MANDANDO', 'azul'],
+    saiu: ['RECEBEU', 'verde'],
+    sumiu: ['RESOLVIDO', 'neutro'],
+  };
+  const ultimo = Object.values(privados.value || {})
+    .filter(({ fase }) => RECADO[fase])
+    .at(-1);
+  if (!ultimo) return null;
+  const [chave, tom] = RECADO[ultimo.fase];
+  const nomes = nomesDe({ author: ultimo.autor, network: ultimo.network });
+  return { tom, texto: t(`${FILA}.RECADO.${chave}`, nomes) };
 });
+// O último envio para todos terminou, e alguém recebeu. Quem ficou de fora está na fila.
+const recadoDoEnvio = computed(() => {
+  const { retrying = [], retried = 0 } = painel.value?.queue || {};
+  if (painel.value?.status !== 'ready' || retrying.length || !retried)
+    return null;
+  const chave =
+    painel.value.delivery === SO_SEGUIDOR ? 'CONVITE_CHEGOU' : 'RECEBERAM';
+  return {
+    tom: 'verde',
+    texto: t(`${FILA}.RECADO.${chave}`, { count: retried }, retried),
+  };
+});
+const linhaDoAlto = computed(
+  () => recado.value || recadoDoPrivado.value || recadoDoEnvio.value
+);
+const TOM = {
+  verde: ['bg-n-teal-3 text-n-teal-12', 'i-lucide-check'],
+  azul: ['bg-n-blue-3 text-n-blue-12', 'i-lucide-clock'],
+  neutro: ['bg-n-alpha-2 text-n-slate-12', 'i-lucide-info'],
+};
+const comFase = fase =>
+  Object.keys(privados.value || {}).filter(
+    id => privados.value[id].fase === fase
+  );
+const aCaminho = computed(() => comFase('na_fila'));
+const naoSairam = computed(() =>
+  Object.fromEntries(
+    comFase('recusou').map(id => [id, privados.value[id].erro])
+  )
+);
+
 // A conexão com a Meta venceu: "Conectar o Instagram" reconecta a mesma caixa e volta para esta tela (#3492). No
 // anúncio, o `inbox_id` do Painel é o do Instagram quando o anúncio roda nele.
 const caixaDoInstagram = computed(() => {
@@ -359,27 +464,35 @@ const bloqueado = computed(
     comCaixa.value
 );
 // #4010: o Facebook ou os Anúncios da Meta caíram: o aviso traz o botão que conecta de novo (quem não pode vê a quem pedir). O post
-// da Página é lido com a caixa dela; o anúncio, com a conexão dos Anúncios da Meta (FacebookComments).
+// da Página é lido com a caixa dela; o anúncio, com a conexão dos Anúncios da Meta (FacebookComments). Vale também quando a lista veio e
+// só o privado que o dono pediu foi recusado por ela.
+const privadoRecusadoPor = (rede, codigos) =>
+  Object.values(privados.value || {}).some(
+    estado => estado.network === rede && codigos.includes(estado.erro)
+  );
+const conexaoDoFacebook = computed(() =>
+  props.origin === 'anuncio' ? 'meta_ads' : 'facebook'
+);
 const conexaoQueCaiu = computed(() => {
   if (bloqueado.value) return null;
-  if (statusDoBloqueio.value === 'not_connected') return 'meta_ads';
   if (
-    network.value !== 'facebook' ||
-    !TRAVAS_DO_INSTAGRAM.includes(statusDoBloqueio.value)
+    statusDoBloqueio.value === 'not_connected' ||
+    ['instagram', 'facebook'].some(rede =>
+      privadoRecusadoPor(rede, ['not_connected'])
+    )
   )
-    return null;
-  return props.origin === 'anuncio' ? 'meta_ads' : 'facebook';
+    return 'meta_ads';
+  const caiu =
+    (network.value === 'facebook' &&
+      TRAVAS_DO_INSTAGRAM.includes(statusDoBloqueio.value)) ||
+    privadoRecusadoPor('facebook', TRAVAS_DO_INSTAGRAM);
+  return caiu ? conexaoDoFacebook.value : null;
 });
-const privadoSemFacebook = computed(() =>
-  Object.values(privados.value || {}).some(
-    estado =>
-      estado.network === 'facebook' && TRAVAS_DO_INSTAGRAM.includes(estado.erro)
-  )
-);
 // O que deu a última entrada no Facebook nesta tela: 'voltou'; 'entrou', e ainda falta permissão; ou 'sem_pagina', a conta que entrou
 // não liberou esta Página. Nos dois últimos, o próximo toque pede de novo o que faltou.
 const noFacebook = ref(null);
-const voltouOFacebook = ref(null);
+// A resposta que o Facebook recusou pela conexão: a janela leva a entrar de novo.
+const respostaSemFacebook = ref(false);
 const entrandoNoFacebook = ref(false);
 const { podeLiberar, liberar } = useLiberarAcesso({
   perfil: computed(() => ({
@@ -389,21 +502,22 @@ const { podeLiberar, liberar } = useLiberarAcesso({
   precisa: computed(
     () =>
       Boolean(props.facebookInboxId) &&
-      (conexaoQueCaiu.value === 'facebook' || privadoSemFacebook.value)
+      (conexaoQueCaiu.value === 'facebook' || respostaSemFacebook.value)
   ),
   reler: async () => {
     esquecerAConexao();
     await carregar();
-    noFacebook.value =
-      !erro.value && painel.value?.status === 'ready' ? 'voltou' : 'entrou';
-    await nextTick();
-    voltouOFacebook.value?.focus();
+    const voltou = !erro.value && painel.value?.status === 'ready';
+    noFacebook.value = voltou ? 'voltou' : 'entrou';
+    if (!voltou) return;
+    respostaSemFacebook.value = false;
+    avisar('CONEXAO_VOLTOU', { rede: 'Facebook' });
+    focusHeading();
+    // eslint-disable-next-line no-use-before-define
+    enviarPendente();
   },
   semPagina: () => {
     noFacebook.value = 'sem_pagina';
-    // A lista veio, e só o privado travou: não há o aviso do alto para dizer.
-    if (conexaoQueCaiu.value !== 'facebook')
-      useAlert(t(`${KEY}.SCREEN.PROBLEM_FACEBOOK_NO_PAGE`));
   },
 });
 watch(
@@ -430,32 +544,38 @@ const podeReconectar = computed(() =>
     ? mexeNosAnuncios.value
     : podeLiberar.value
 );
-const QUEDA_DO_FACEBOOK = {
-  entrou: 'PROBLEM_FACEBOOK_AGAIN',
-  sem_pagina: 'PROBLEM_FACEBOOK_NO_PAGE',
-};
-const textoDaQueda = computed(() => {
-  if (!conexaoQueCaiu.value) return problemText(statusDoBloqueio.value);
-  const queda =
-    conexaoQueCaiu.value === 'meta_ads'
-      ? t(`${KEY}.SCREEN.PROBLEM_ADS`)
-      : t(
-          `${KEY}.SCREEN.${QUEDA_DO_FACEBOOK[noFacebook.value] || 'PROBLEM_FACEBOOK'}`
-        );
-  if (!podeReconectar.value) return `${queda} ${t(`${KEY}.QUEM.ASK`)}`;
-  return conexaoQueCaiu.value === 'meta_ads'
-    ? `${queda} ${t(`${KEY}.SCREEN.PROBLEM_ADS_GO`)}`
-    : queda;
+const QUEDA_DO_FACEBOOK = { entrou: 'DE_NOVO', sem_pagina: 'SEM_PAGINA' };
+// Quantas pessoas ainda iam receber quando a conexão caiu.
+const faltavam = computed(() => {
+  const { waiting = 0, retrying = [] } = painel.value?.queue || {};
+  return waiting + retrying.length;
+});
+const queda = computed(() => {
+  if (!conexaoQueCaiu.value) return null;
+  const qual = conexaoQueCaiu.value === 'meta_ads' ? 'META_ADS' : 'FACEBOOK';
+  const texto = chave => t(`${FILA}.QUEDA.${chave}`, agente.value);
+  const apoio = () => {
+    if (!podeReconectar.value) return texto('SEM_ACESSO');
+    if (qual === 'META_ADS') return texto('META_ADS.TEXTO');
+    if (QUEDA_DO_FACEBOOK[noFacebook.value])
+      return texto(`FACEBOOK.${QUEDA_DO_FACEBOOK[noFacebook.value]}`);
+    return faltavam.value
+      ? t(
+          `${KEY}.SCREEN.AVISO_IG.DESCONECTOU.NO_MEIO`,
+          { count: faltavam.value, ...agente.value },
+          faltavam.value
+        )
+      : texto('FACEBOOK.TEXTO');
+  };
+  return {
+    frase: texto(`${qual}.TITULO`),
+    apoio: apoio(),
+    botao: podeReconectar.value ? texto(`${qual}.BOTAO`) : '',
+  };
 });
 // Ou a lista veio, e o Instagram recusou o privado que o dono pediu: o mesmo caminho, num aviso só (o cartão aponta).
 const privadoTravado = computed(
-  () =>
-    comCaixa.value &&
-    Object.values(privados.value || {}).some(
-      estado =>
-        estado.network === 'instagram' &&
-        TRAVAS_DO_INSTAGRAM.includes(estado.erro)
-    )
+  () => comCaixa.value && privadoRecusadoPor('instagram', TRAVAS_DO_INSTAGRAM)
 );
 const instagramTravado = computed(
   () => bloqueado.value || privadoTravado.value
@@ -502,8 +622,7 @@ const jaEntrou = computed(
     Boolean(caixaDoInstagram.value && entrouHaPouco(caixaDoInstagram.value))
 );
 const estadoDoAviso = computed(() => {
-  if (!instagramTravado.value)
-    return conexaoDaVolta.value === 'ok' && painel.value ? 'voltou' : null;
+  if (!instagramTravado.value) return null;
   if (reconectar.acao.value === 'pedir') return 'pedir';
   if (conexaoDaVolta.value === 'nao_deu') return 'nao_deu';
   return jaEntrou.value ? 'em_teste' : 'desconectou';
@@ -514,40 +633,351 @@ const focarAviso = async () => {
   await nextTick();
   aviso.value?.focar();
 };
-// #4010: "Tentar de novo" para todos. A conexão que venceu tem o caminho no aviso do alto.
-const tentarTodos = async (mandar = mandarDeNovo) => {
-  await mandar();
-  if (bloqueado.value) focarAviso();
-};
-const confirmarTodos = () => {
-  todosDialog.value?.close();
-  tentarTodos(mandarATodos);
-};
+// Voltou do login do Instagram: o alto diz como ficou, e a resposta que esperava por ele sai.
 const avisouAVolta = ref(false);
-watch(estadoDoAviso, estado => {
-  if (!estado || !conexaoDaVolta.value || avisouAVolta.value) return;
+watch([() => painel.value?.status, estadoDoAviso], ([status, estado]) => {
+  if (!conexaoDaVolta.value || avisouAVolta.value || !(status || estado))
+    return;
   avisouAVolta.value = true;
-  focarAviso();
+  if (estado) {
+    focarAviso();
+    return;
+  }
+  if (conexaoDaVolta.value !== 'ok' || status !== 'ready') return;
+  avisar('CONEXAO_VOLTOU', { rede: 'Instagram' });
+  focusHeading();
+  // eslint-disable-next-line no-use-before-define
+  enviarPendente();
 });
 
-const pause = async () => {
-  started.value = null;
-  if (!(await pausar())) avisarFalha();
+// "Mandar" na janela: aceito, ela fecha e a pessoa sai da fila. Recusado, a janela fica, e o mesmo botão tenta de novo; o que a conexão
+// recusou, ou o comentário que não espera mais, a tela já mostra embaixo.
+const DEIXA_A_JANELA = [
+  'needs_login',
+  'needs_permission',
+  'not_connected',
+  'not_waiting',
+  'comment_not_found',
+  'already_sent',
+  'too_old',
+];
+// A que vai sem o material passa a ser a mensagem do cuidado: a anterior prometia o que não chega, também para quem pedir depois.
+const guardarSemMaterial = async message => {
+  const { care_id: care, para_quem: paraQuem, phrases } = painel.value;
+  if (!(await salvar({ message, paraQuem, phrases }))) return false;
+  semMaterial.value = { ...semMaterial.value, [care]: painel.value.message };
+  return true;
 };
-const resume = async () => {
-  if (!(await voltar())) avisarFalha();
+const confirmarMandar = async texto => {
+  const destino = aMandar.value;
+  mandando.value = true;
+  falhouAoMandar.value = false;
+  recado.value = null;
+  if (texto && !(await guardarSemMaterial(texto))) {
+    mandando.value = false;
+    falhouAoMandar.value = true;
+    return;
+  }
+  const valeu = destino.todos
+    ? await mandarATodos()
+    : await mandarPrivado(destino.id);
+  mandando.value = false;
+  const codigo = destino.todos
+    ? deNovo.value.erro
+    : privados.value[destino.id]?.erro;
+  if (!valeu && codigo && !DEIXA_A_JANELA.includes(codigo)) {
+    falhouAoMandar.value = true;
+    return;
+  }
+  escritaSemMaterial.value = '';
+  // Fechou a janela e abriu outra enquanto esta ia: a nova fica.
+  if (aMandar.value && aMandar.value !== destino) return;
+  fecharMandar();
+  focusHeading();
+};
+// #4010: "Mandar de novo" para todos sai direto: a mensagem já foi vista, e ninguém recebe duas vezes.
+const mandarDeNovoATodos = async () => {
+  recado.value = null;
+  if (await mandarDeNovo()) focusHeading();
+  else if (deNovo.value.erro) avisar('NAO_SAIU', {}, 'neutro');
+};
+const mandandoDeNovo = computed(
+  () => deNovo.value.indo && deNovo.value.qual === 'mandarDeNovo'
+);
+
+// Responder (#4059): a janela aqui mesmo. A falha preserva o texto; a escrita nunca se repete sozinha.
+const {
+  textoDe,
+  guardar,
+  deixarPendente,
+  tirarPendente,
+  responder,
+  mostrarDeNovo,
+} = useRespostas(() => props.target);
+// Só a volta do login que deu certo manda a resposta que esperava por ele. Quem desistiu no caminho a acha no rascunho.
+if (conexaoDaVolta.value !== 'ok') tirarPendente();
+watch(
+  () => props.target.id,
+  () => {
+    tirarPendente();
+    // eslint-disable-next-line no-use-before-define
+    respostas.value = {};
+  }
+);
+const respondendo = ref(null);
+// Por comentário, como está a resposta: 'enviando', 'nao_saiu', 'nao_sei' (pode ter saído), 'nao_respondeu' (conferiu, e a rede segue fora),
+// 'conferindo', 'caiu' (a conexão), 'nao_entrou' e 'sem_pagina' (tentou entrar e não deu) ou 'sem_permissao'. Fechar a janela no meio do envio não perde o resultado, e reabrir não manda duas vezes.
+const respostas = ref({});
+const marcarResposta = (id, estado) => {
+  respostas.value = { ...respostas.value, [id]: estado };
+};
+const resposta = computed({
+  get: () => (respondendo.value ? textoDe(respondendo.value.id) : ''),
+  set: texto => guardar(respondendo.value.id, texto),
+});
+const respondeAqui = item => props.redesQueRespondem.includes(item.network);
+// Quem pode entrar de novo, e onde: no Instagram e na Página, daqui; na conexão dos Anúncios, na tela dela.
+const quedaDaResposta = item => {
+  if (item.network === 'instagram')
+    return reconectar.acao.value === 'instagram' ? 'caiu' : 'sem_acesso';
+  if (conexaoDoFacebook.value === 'meta_ads')
+    return mexeNosAnuncios.value ? 'caiu_fora' : 'sem_acesso';
+  return podeLiberar.value ? 'caiu' : 'sem_acesso';
+};
+const estadoDaResposta = computed(() => {
+  const item = respondendo.value;
+  const estado = item && respostas.value[item.id];
+  return estado === 'caiu' ? quedaDaResposta(item) : estado || '';
+});
+const DUVIDA = ['nao_sei', 'nao_respondeu'];
+const abrirResposta = item => {
+  if (!['enviando', 'conferindo', ...DUVIDA].includes(respostas.value[item.id]))
+    marcarResposta(item.id, '');
+  respondendo.value = item;
+};
+const fecharResposta = () => {
+  respondendo.value = null;
+  respostaSemFacebook.value = false;
+  // Fechou sem entrar: a resposta fica no rascunho, e não sai sozinha depois.
+  if (tirarPendente()) reconectar.desistir();
+};
+const saiuDaTela = (item, chave, tom) => {
+  guardar(item.id, '');
+  marcarResposta(item.id, '');
+  resolver(item.id);
+  avisar(chave, nomesDe(item), tom);
+  relerSemErro();
+  if (respondendo.value && respondendo.value.id !== item.id) return;
+  fecharResposta();
+  focusHeading();
+};
+const naLista = id => painel.value?.to_see?.some(item => item.id === id);
+// A resposta não saiu, ou não se sabe. Com a janela já fechada, a linha do alto diz.
+const ficouNaTela = (item, estado) => {
+  marcarResposta(item.id, estado);
+  if (respondendo.value?.id !== item.id)
+    avisar(
+      DUVIDA.includes(estado) ? 'NAO_SEI_SE_ENVIOU' : 'NAO_ENVIOU',
+      nomesDe(item),
+      'neutro'
+    );
+};
+// O que o envio disse, quando ele disse alguma coisa.
+const fecharOEnvio = (item, falha) => {
+  if (falha === 'apagou') {
+    saiuDaTela(item, 'APAGOU', 'neutro');
+    return;
+  }
+  if (!falha) {
+    saiuDaTela(item, props.origin === 'anuncio' ? 'ENVIOU_ANUNCIO' : 'ENVIOU');
+    return;
+  }
+  if (falha === 'caiu' && item.network === 'facebook')
+    respostaSemFacebook.value = true;
+  ficouNaTela(
+    item,
+    ['caiu', 'sem_permissao'].includes(falha) ? falha : 'nao_saiu'
+  );
+};
+// O último texto que foi para a rede, por comentário: é ele que se confere, mesmo com outro já escrito na janela.
+const enviados = {};
+const ESPERA_DO_ENVIO_MS = 8000;
+// Sem a confirmação da rede, ela pode ter saído: a lista lida agora diz, antes de a pessoa mandar duas vezes. Fora da lista, o comentário
+// não espera mais: pela resposta dela ou pela de um colega, e a tela não diz qual.
+const verSeSaiu = async (item, { espera = 0, duvida = 'nao_sei' } = {}) => {
+  const deQuem = props.target.id;
+  let leu = await relerSemErro();
+  if (espera && leu && naLista(item.id)) {
+    // O envio pode ainda estar terminando: só a segunda leitura diz que não saiu.
+    await new Promise(pronto => {
+      setTimeout(pronto, espera);
+    });
+    if (deQuem !== props.target.id) return;
+    leu = await relerSemErro();
+  }
+  if (deQuem !== props.target.id) return;
+  if (!leu) {
+    ficouNaTela(item, duvida);
+    return;
+  }
+  if (naLista(item.id)) {
+    ficouNaTela(item, 'nao_saiu');
+    return;
+  }
+  if (foiAlcancado(item.created_time)) {
+    saiuDaTela(item, 'RESOLVIDO');
+    return;
+  }
+  // A lista não chega até este comentário. No Instagram, o servidor procura a que saiu antes de mandar, e nunca manda a segunda.
+  const falha =
+    item.network === 'instagram'
+      ? await responder(item, enviados[item.id])
+      : 'nao_sei';
+  if (deQuem !== props.target.id) return;
+  if (falha === 'nao_sei') ficouNaTela(item, duvida);
+  else fecharOEnvio(item, falha);
+};
+const conferirResposta = async () => {
+  const item = respondendo.value;
+  marcarResposta(item.id, 'conferindo');
+  await verSeSaiu(item, { duvida: 'nao_respondeu' });
+};
+// A internet voltou com a dúvida na tela: a tela confere sozinha.
+useEventListener(window, 'online', () => {
+  if (DUVIDA.includes(respostas.value[respondendo.value?.id]))
+    conferirResposta();
+});
+const enviarResposta = async () => {
+  const item = respondendo.value;
+  const texto = textoDe(item.id).trim();
+  if (!texto || respostas.value[item.id] === 'enviando') return;
+  marcarResposta(item.id, 'enviando');
+  const deQuem = props.target.id;
+  enviados[item.id] = texto;
+  const falha = await responder(item, texto);
+  if (deQuem !== props.target.id) return;
+  if (falha === 'nao_sei')
+    await verSeSaiu(item, { espera: ESPERA_DO_ENVIO_MS });
+  else fecharOEnvio(item, falha);
+};
+// "Entrar e enviar": a resposta fica guardada, e a volta do login a manda uma vez só.
+const entrarEEnviar = async () => {
+  const { network: rede, id } = respondendo.value;
+  if (estadoDaResposta.value === 'caiu_fora') {
+    conectar('meta_ads');
+    return;
+  }
+  deixarPendente(id);
+  await conectar(rede);
+  // Ainda aqui, com a resposta esperando: o login não abriu, ou não valeu.
+  if (respondendo.value?.id !== id || respostas.value[id] === 'enviando')
+    return;
+  if (rede === 'instagram') {
+    if (!reconectar.falha.value) return;
+    // O próximo passo é o botão da janela: a tela não vai ao login sozinha enquanto a pessoa escreve.
+    reconectar.desistir();
+  }
+  marcarResposta(
+    id,
+    noFacebook.value === 'sem_pagina' ? 'sem_pagina' : 'nao_entrou'
+  );
+};
+const leuARede = rede =>
+  painel.value?.status === 'ready' &&
+  painel.value.unread_recent !== 'failed' &&
+  (painel.value.network_status?.[rede] ?? 'ready') === 'ready';
+async function enviarPendente() {
+  const pendente = tirarPendente();
+  const item = naTela.value?.to_see?.find(({ id }) => id === pendente);
+  if (!item) {
+    // Entrou com a janela aberta, e o comentário já não espera: alguém respondeu, ou ele foi apagado.
+    // Sem a leitura daquela rede (no anúncio, a outra pode ter vindo sozinha), não dá para saber: a resposta fica na janela, sem enviar.
+    if (!pendente || respondendo.value?.id !== pendente) return;
+    if (
+      leuARede(respondendo.value.network) &&
+      foiAlcancado(respondendo.value.created_time)
+    )
+      saiuDaTela(respondendo.value, 'RESOLVIDO', 'neutro');
+    else ficouNaTela(respondendo.value, 'nao_saiu');
+    return;
+  }
+  if (!textoDe(item.id).trim()) return;
+  abrirResposta(item);
+  await enviarResposta();
+}
+
+const mostrarNoPost = async item => {
+  recado.value = null;
+  const falha = await mostrarDeNovo(item);
+  if (falha) {
+    avisar('NAO_MOSTROU', {}, 'neutro');
+    return;
+  }
+  tirarDosEscondidos(item.id);
+  avisar(props.origin === 'anuncio' ? 'MOSTROU_ANUNCIO' : 'MOSTROU');
+  relerSemErro();
+  focusHeading();
 };
 
-// Um item de "Esperando você" abre a conversa dele (conversation_path do servidor); "Ver na caixa", a caixa da rede.
-const inboxDoPainel = computed(() =>
-  props.inboxPathOf && painel.value?.inbox_id
-    ? props.inboxPathOf(painel.value.inbox_id)
-    : ''
-);
-const openInbox = path => {
-  const destino = path || props.inboxPath || inboxDoPainel.value;
-  if (destino) router.push(destino);
+// "Responder no Instagram" abre a rede: na volta, a tela lê de novo, e quem foi respondido por lá sai da fila.
+const foiParaARede = ref(false);
+useEventListener(document, 'visibilitychange', () => {
+  if (document.hidden || !foiParaARede.value) return;
+  foiParaARede.value = false;
+  relerSemErro();
+});
+
+// O que cada botão da fila faz. Com o Direct aberto, "Responder" é na conversa.
+const FAZER = {
+  responder: ({ item }) => {
+    if (item.direct_open && item.conversation_path)
+      router.push(item.conversation_path);
+    else abrirResposta(item);
+  },
+  abrir: ({ item }) => router.push(item.conversation_path),
+  mandar: ({ id }) => abrirMandar({ id }),
+  'mandar-todos': () => abrirMandar({ todos: true }),
+  'de-novo': mandarDeNovoATodos,
+  ligar: ligarOEnvio,
+  'deixar-com-o-agente': deixarComOAgente,
 };
+const fazer = linha => {
+  recado.value = null;
+  FAZER[linha.acao](linha);
+};
+const mandarDaResposta = () => {
+  const { id } = respondendo.value;
+  fecharResposta();
+  abrirMandar({ id });
+};
+// Quem não recebe mais no privado: o exemplo da resposta pede para a pessoa chamar no Direct.
+const PEDE_O_DIRECT = [
+  'failed',
+  'expired',
+  'material',
+  'material_older',
+  'unsure',
+  ...ESPERAM_O_MATERIAL,
+];
+const pedeODirect = computed(
+  () =>
+    Boolean(respondendo.value) &&
+    !respondendo.value.can_send_private &&
+    PEDE_O_DIRECT.includes(respondendo.value.kind)
+);
+
+const pause = async () => {
+  if (await pausar()) irPara('painel');
+  else avisarFalha();
+};
+const resume = async () => {
+  if (await voltar()) irPara('painel');
+  else avisarFalha();
+};
+const abrirOAgente = agentId =>
+  router.push(accountScopedRoute('autonomia_agent_panel', { agentId }));
+const { copiado, copiar } = useCopiarLink();
+
 // No anúncio, a foto e o nome vêm do próprio painel: a gestão do anúncio pode estar desligada.
 const cabecalho = computed(() => {
   const anuncio = painel.value?.ad;
@@ -557,41 +987,90 @@ const cabecalho = computed(() => {
     text: anuncio.name,
   };
 });
-const comResposta = computed(
-  () => painel.value?.modes?.includes(NO_COMENTARIO) ?? false
+const topoDoPost = computed(() => ({
+  ...cabecalho.value,
+  network: network.value,
+}));
+const nomeDoPost = computed(() => t(`${KEY}.SCREEN.${fromKey.value}`));
+// O alto escuro toma o lugar do cabeçalho quando o cuidado está ligado, ou quando não deu para abrir.
+const cuidando = computed(() => Boolean(painel.value) && on.value);
+const comConexao = computed(
+  () => Boolean(estadoDoAviso.value) || Boolean(queda.value)
 );
-// O que acontece com os antigos, conforme onde a IA responde.
-const antigos = computed(() => {
-  if (!comResposta.value) return `${KEY}.DONO.OLD_DIALOG`;
-  return painel.value.modes.includes(NO_PRIVADO)
-    ? `${KEY}.MODO.OLD_BOTH`
-    : `${KEY}.MODO.OLD`;
+// Sem a caixa da rede, o passo é conectar uma (quem não pode manda o link desta tela).
+const SEM_CAIXA = ['no_inbox', ...TRAVAS_DO_INSTAGRAM];
+const conectaCaixa = usePermissionGranted('inbox_manage');
+const conectarUmaCaixa = () =>
+  router.push(accountScopedRoute('settings_inbox_new'));
+// A leitura que não veio, por um motivo que não é a conexão.
+const naoAbriu = computed(() => {
+  if (comConexao.value) return null;
+  const codigo = statusDoBloqueio.value;
+  if (!erro.value && !codigo) return null;
+  if (erro.value === 'acesso')
+    return { frase: t(`${KEY}.SCREEN.NO_ACCESS`), apoio: '' };
+  const passa = canRetry(codigo);
+  return {
+    frase: t(`${FILA}.NAO_ABRIU.${passa ? 'TITULO' : 'FALTA'}`),
+    apoio: passa
+      ? t(
+          `${FILA}.NAO_ABRIU.${network.value === 'facebook' ? 'FACEBOOK' : 'INSTAGRAM'}`
+        )
+      : problemText(codigo),
+    tentar: passa,
+    conectar: SEM_CAIXA.includes(codigo),
+  };
 });
-// Só para quem segue: o que sai primeiro é o botão, e a mensagem depois.
-const textoDosAntigos = computed(() =>
-  painel.value.modes?.includes(NO_PRIVADO) &&
-  painel.value.delivery === SO_SEGUIDOR
-    ? `${KEY}.CAMINHO.${comResposta.value ? 'OLD_TEXT_BOTH' : 'OLD_TEXT'}`
-    : `${antigos.value}.TEXT`
+// Desligado e sem conseguir ler, primeiro o que trava a leitura; os passos vêm depois.
+const travou = computed(
+  () => !changing.value && (comConexao.value || Boolean(naoAbriu.value))
 );
+const comTopo = computed(
+  () => !painel.value || travou.value || (on.value && !changing.value)
+);
+const voltarPara = computed(() => {
+  if (cuidando.value && !changing.value && tela.value !== 'painel')
+    return t(`${FILA}.VOLTAR`);
+  return (
+    props.backLabel ||
+    t(`${KEY}.SCREEN.${BACK_KEY[props.origin] || 'BACK_POSTS'}`)
+  );
+});
 </script>
 
 <template>
   <section
+    ref="raiz"
     data-ia-care-screen
-    class="flex w-full max-w-3xl flex-col gap-5 pb-40 sm:pb-0"
+    class="flex w-full flex-col gap-4 md:gap-6"
   >
     <button
       type="button"
       data-ia-back
-      class="inline-flex min-h-11 items-center gap-2 self-start rounded-xl border-0 bg-n-solid-1 px-4 text-sm font-medium text-n-slate-12 ring-1 ring-inset ring-n-weak transition hover:bg-n-alpha-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-n-brand"
-      @click="emit('back')"
+      class="inline-flex min-h-11 items-center gap-2 self-start rounded-lg border-0 bg-transparent px-1 text-sm font-medium text-n-slate-11 hover:text-n-slate-12 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
+      @click="voltarDaqui"
     >
       <span class="i-lucide-arrow-left size-4" aria-hidden="true" />
-      {{ backLabel || $t(`${KEY}.SCREEN.${BACK_KEY[origin] || 'BACK_POSTS'}`) }}
+      {{ voltarPara }}
     </button>
 
-    <header class="flex items-center gap-4">
+    <p
+      v-if="linhaDoAlto && !changing"
+      role="status"
+      data-ia-recado
+      :data-tom="linhaDoAlto.tom"
+      class="m-0 flex min-h-12 items-center gap-2 rounded-2xl px-4 py-2 text-base font-medium leading-6 md:px-6"
+      :class="TOM[linhaDoAlto.tom][0]"
+    >
+      <span
+        class="size-5 shrink-0"
+        :class="TOM[linhaDoAlto.tom][1]"
+        aria-hidden="true"
+      />
+      <span class="min-w-0 flex-1 break-words">{{ linhaDoAlto.texto }}</span>
+    </p>
+
+    <header v-if="!comTopo" class="flex items-center gap-4">
       <img
         v-if="cabecalho?.image_url"
         :src="cabecalho.image_url"
@@ -607,15 +1086,13 @@ const textoDosAntigos = computed(() =>
       </span>
       <div class="flex min-w-0 flex-col gap-1">
         <h2
-          ref="heading"
+          data-titulo-da-tela
           tabindex="-1"
           class="m-0 text-xl font-semibold text-n-slate-12 focus:outline-none"
         >
           {{ $t(`${KEY}.SCREEN.TITLE`) }}
         </h2>
-        <p class="m-0 text-sm text-n-slate-11">
-          {{ $t(`${KEY}.SCREEN.${fromKey}`) }}
-        </p>
+        <p class="m-0 text-sm text-n-slate-11">{{ nomeDoPost }}</p>
         <p
           v-if="cabecalho?.text"
           class="m-0 line-clamp-2 text-sm text-n-slate-12"
@@ -630,334 +1107,229 @@ const textoDosAntigos = computed(() =>
       data-ia-reading
       role="status"
       aria-busy="true"
-      class="flex flex-col gap-4 rounded-2xl bg-n-solid-1 p-6 ring-1 ring-inset ring-n-weak"
+      class="flex flex-col gap-4 md:gap-6"
     >
-      <p
-        class="m-0 flex items-center gap-2 text-base font-medium text-n-slate-12"
+      <TopoDoCuidado
+        :frase="$t(`${FILA}.ABRINDO`)"
+        :post="topoDoPost"
+        :nome="nomeDoPost"
       >
-        <span
-          class="i-lucide-sparkles size-5 animate-pulse text-n-violet-11"
+        <div
+          class="h-36 rounded-2xl bg-white/[0.06] motion-safe:animate-pulse sm:h-28"
           aria-hidden="true"
         />
-        {{ $t(`${KEY}.SCREEN.READING`) }}
-      </p>
-      <div class="flex animate-pulse flex-col gap-3" aria-hidden="true">
-        <div class="h-8 w-2/3 rounded-lg bg-n-alpha-2" />
-        <div class="h-24 rounded-xl bg-n-alpha-2" />
-        <div class="h-16 rounded-xl bg-n-alpha-2" />
-      </div>
-    </div>
-
-    <div
-      v-else-if="erro === 'acesso'"
-      data-ia-no-access
-      class="flex flex-col items-start gap-3 rounded-2xl bg-n-solid-1 p-6 ring-1 ring-inset ring-n-weak"
-    >
-      <p class="m-0 text-base font-semibold text-n-slate-12">
-        {{ $t(`${KEY}.SCREEN.NO_ACCESS`) }}
-      </p>
-    </div>
-
-    <div
-      v-else-if="erro && !bloqueado && !conexaoQueCaiu"
-      role="alert"
-      data-ia-error
-      class="flex flex-col items-start gap-3 rounded-2xl bg-n-solid-1 p-6 ring-1 ring-inset ring-n-weak"
-    >
-      <p class="m-0 text-base font-semibold text-n-slate-12">
-        {{ problemText(motivo) }}
-      </p>
-      <Button
-        v-if="canRetry(motivo)"
-        icon="i-lucide-refresh-cw"
-        :label="$t(`${KEY}.SCREEN.RETRY`)"
-        class="!min-h-11 !rounded-xl"
-        @click="carregar"
+      </TopoDoCuidado>
+      <div
+        class="h-20 rounded-2xl bg-n-alpha-2 motion-safe:animate-pulse"
+        aria-hidden="true"
       />
     </div>
 
-    <template v-else-if="painel || bloqueado || conexaoQueCaiu">
+    <template v-else>
       <AvisoDoInstagram
-        v-if="estadoDoAviso"
+        v-if="estadoDoAviso && !(cuidando && tela !== 'painel') && !changing"
         ref="aviso"
         :estado="estadoDoAviso"
+        :post="topoDoPost"
+        :nome-do-post="nomeDoPost"
+        :agente="agente"
         :perfil="reconectar.perfil.value"
         :caixa-id="caixaDoInstagram"
+        :faltam="faltavam"
         :indo="reconectar.indo.value"
         :falha="reconectar.falha.value"
-        :so-privado="!bloqueado"
         @conectar="conectar('instagram')"
       />
-      <p
-        v-if="noFacebook === 'voltou' && !statusDoBloqueio"
-        ref="voltouOFacebook"
-        tabindex="-1"
-        role="status"
-        data-ia-facebook-back
-        class="m-0 flex items-start gap-2 rounded-2xl bg-n-teal-3 p-4 text-sm font-medium leading-6 text-n-teal-12 focus:outline-none"
-      >
-        <span class="i-lucide-check mt-1 size-4 shrink-0" aria-hidden="true" />
-        {{ $t(`${KEY}.SCREEN.FACEBOOK_BACK`) }}
-      </p>
-      <div
-        v-if="statusDoBloqueio && !bloqueado"
-        role="status"
+      <TopoDoCuidado
+        v-else-if="queda && !(cuidando && tela !== 'painel') && !changing"
+        role="alert"
         data-ia-painel-problem
         :data-status="statusDoBloqueio"
-        class="flex flex-col items-start gap-3 rounded-2xl bg-n-amber-2 p-5 ring-1 ring-inset ring-n-amber-6"
+        :frase="queda.frase"
+        :apoio="queda.apoio"
+        :post="topoDoPost"
+        :nome="nomeDoPost"
       >
-        <p
-          class="m-0 flex items-start gap-2 text-sm font-medium leading-6 text-n-amber-12"
-        >
-          <span
-            class="i-lucide-triangle-alert mt-1 size-4 shrink-0"
-            aria-hidden="true"
-          />
-          {{ textoDaQueda }}
-        </p>
-        <Button
-          v-if="conexaoQueCaiu && podeReconectar"
+        <BotaoDoTopo
+          v-if="queda.botao"
           data-ia-painel-connect
-          icon="i-lucide-plug"
-          :label="
-            conexaoQueCaiu === 'facebook'
-              ? $t(`${KEY}.ON.SEND_PRIVATE.CONNECT.BUTTON`, {
-                  rede: 'Facebook',
-                })
-              : $t(`${KEY}.ON.SEND_PRIVATE.CONNECT.ANUNCIOS_BUTTON`)
-          "
-          :is-loading="entrandoNoFacebook"
-          class="!min-h-11 w-full !rounded-xl sm:w-auto"
+          :texto="queda.botao"
+          icone="i-lucide-log-in"
+          :indo="entrandoNoFacebook"
           @click="conectar(conexaoQueCaiu)"
         />
-        <Button
-          v-else-if="canRetry(statusDoBloqueio)"
-          icon="i-lucide-refresh-cw"
-          :label="$t(`${KEY}.SCREEN.RETRY`)"
-          :is-loading="carregando"
-          class="!min-h-11 !rounded-xl"
-          @click="carregar"
+        <BotaoDoTopo
+          v-else
+          data-ia-copiar-link
+          :texto="$t(`${FILA}.${copiado ? 'COPIADO' : 'COPIAR'}`)"
+          :icone="copiado ? 'i-lucide-check' : 'i-lucide-link'"
+          @click="copiar"
         />
-      </div>
-      <AvisoRedeQueFaltou
-        :network-status="networkStatus"
-        pode-tentar
-        :carregando="carregando"
-        @tentar="carregar"
-      />
-      <CuidarLigado
-        v-if="painel && on && !changing"
-        :data="painel"
-        :started="started"
-        :can-manage="canManage"
-        :busy="salvando"
-        :can-reply="canReply"
-        :link-do-post="post?.link || ''"
-        :no-anuncio="origin === 'anuncio'"
-        :privados="privados"
-        :de-novo="deNovo"
-        :aviso-no-alto="privadoTravado"
-        :sem-leitura="bloqueado || Boolean(conexaoQueCaiu)"
-        @pause="pause"
-        @resume="resume"
-        @reply="comentario => emit('reply', comentario)"
-        @read-old="oldDialog?.open()"
-        @send-private="pedirPrivado"
-        @retry-all="tentarTodos()"
-        @send-all="pedirTodos"
-        @connect="conectar"
-        @ver-aviso="focarAviso"
-        @inbox="openInbox"
-        @change="change"
-      />
-
-      <div
-        v-else-if="painel && !canManage"
-        data-ia-off-readonly
-        class="flex flex-col gap-2 rounded-2xl bg-n-solid-1 p-5 ring-1 ring-inset ring-n-weak sm:p-6"
+      </TopoDoCuidado>
+      <TopoDoCuidado
+        v-else-if="naoAbriu && !(cuidando && tela !== 'painel') && !changing"
+        role="alert"
+        data-ia-error
+        :data-status="statusDoBloqueio"
+        :frase="naoAbriu.frase"
+        :apoio="naoAbriu.apoio"
+        :post="topoDoPost"
+        :nome="nomeDoPost"
       >
-        <p class="m-0 text-base font-semibold leading-6 text-n-slate-12">
-          {{ $t(`${KEY}.SCREEN.OFF_READONLY.TITLE`) }}
-        </p>
-        <p class="m-0 text-sm leading-6 text-n-slate-11">
-          {{ $t(`${KEY}.SCREEN.OFF_READONLY.TEXT`) }}
-        </p>
-      </div>
+        <template v-if="naoAbriu.conectar" #default>
+          <BotaoDoTopo
+            v-if="conectaCaixa"
+            data-ia-conectar-caixa
+            :texto="$t(`${FILA}.NAO_ABRIU.CONECTAR`)"
+            @click="conectarUmaCaixa"
+          />
+          <BotaoDoTopo
+            v-else
+            data-ia-copiar-link
+            :texto="$t(`${FILA}.${copiado ? 'COPIADO' : 'COPIAR'}`)"
+            :icone="copiado ? 'i-lucide-check' : 'i-lucide-link'"
+            @click="copiar"
+          />
+        </template>
+        <template v-else-if="naoAbriu.tentar" #default>
+          <BotaoDoTopo
+            data-ia-tentar
+            :texto="$t(`${KEY}.SCREEN.RETRY`)"
+            icone="i-lucide-refresh-cw"
+            :indo="carregando"
+            @click="!carregando && carregar()"
+          />
+        </template>
+      </TopoDoCuidado>
 
-      <CuidarDono
-        v-else-if="painel"
-        :key="`${target.id}-${changing}`"
-        :data="painel"
-        :preview="previa"
-        :draft="target.kind === 'post' ? rascunho : null"
-        :promise="promessa"
-        :photo="comFoto ? foto : null"
-        :fix-photo="comFoto ? corrigirFoto : null"
-        :no-anuncio="origin === 'anuncio'"
-        :changing="changing"
-        :abrir-em="abrirEm"
-        :can-send-old="canSendOld"
-        :saving="salvando"
-        @done="finishDono"
-        @leave="leaveChanges"
-      />
+      <template v-if="painel">
+        <CuidarAjustes
+          v-if="on && !changing && canManage && tela !== 'painel'"
+          :data="naTela"
+          :post="topoDoPost"
+          :nome-do-post="nomeDoPost"
+          :agente="agente"
+          :nomes-de="nomesDe"
+          :no-anuncio="origin === 'anuncio'"
+          :responde-aqui="respondeAqui"
+          :link-do-post="post?.link || ''"
+          :outros="tela === 'outros'"
+          :busy="salvando"
+          @mudar="qual => change(qual === 'mensagem' ? 'mensagem' : null)"
+          @pausar="pause"
+          @voltar-a-cuidar="resume"
+          @outros="irPara('outros')"
+          @fazer="fazer"
+          @na-rede="foiParaARede = true"
+          @mostrar="mostrarNoPost"
+        />
+        <template v-else-if="on && !changing">
+          <CuidarLigado
+            :data="naTela"
+            :post="topoDoPost"
+            :nome-do-post="nomeDoPost"
+            :agente="agente"
+            :nomes-de="nomesDe"
+            :can-manage="canManage"
+            :responde-aqui="respondeAqui"
+            :link-do-post="post?.link || ''"
+            :no-anuncio="origin === 'anuncio'"
+            :indo="aCaminho"
+            :nao-sairam="naoSairam"
+            :mandando-de-novo="mandandoDeNovo"
+            :busy="salvando"
+            :sem-saida="semSaida"
+            :sem-topo="comConexao || Boolean(naoAbriu)"
+            @fazer="fazer"
+            @na-rede="foiParaARede = true"
+            @voltar-a-cuidar="resume"
+            @escolher="change()"
+            @abrir-agente="abrirOAgente"
+            @outros="irPara('outros')"
+            @ajustes="irPara('ajustes')"
+          />
+          <AvisoRedeQueFaltou
+            :network-status="networkStatus"
+            pode-tentar
+            :carregando="carregando"
+            @tentar="carregar"
+          />
+        </template>
+
+        <template v-else-if="travou" />
+        <div
+          v-else-if="!canManage"
+          data-ia-off-readonly
+          class="flex flex-col gap-2 rounded-2xl bg-n-solid-1 p-5 ring-1 ring-inset ring-n-weak sm:p-6"
+        >
+          <p class="m-0 text-base font-semibold leading-6 text-n-slate-12">
+            {{ $t(`${KEY}.SCREEN.OFF_READONLY.TITLE`) }}
+          </p>
+          <p class="m-0 text-sm leading-6 text-n-slate-11">
+            {{ $t(`${KEY}.SCREEN.OFF_READONLY.TEXT`) }}
+          </p>
+        </div>
+
+        <template v-else>
+          <AvisoRedeQueFaltou
+            :network-status="networkStatus"
+            pode-tentar
+            :carregando="carregando"
+            @tentar="carregar"
+          />
+          <CuidarDono
+            :key="`${target.id}-${changing}`"
+            class="max-w-3xl"
+            :data="painel"
+            :preview="previa"
+            :draft="target.kind === 'post' ? rascunho : null"
+            :promise="promessa"
+            :photo="comFoto ? foto : null"
+            :fix-photo="comFoto ? corrigirFoto : null"
+            :no-anuncio="origin === 'anuncio'"
+            :changing="changing"
+            :abrir-em="abrirEm"
+            :can-send-old="canSendOld"
+            :saving="salvando"
+            @done="finishDono"
+            @leave="leaveChanges"
+          />
+        </template>
+      </template>
     </template>
 
-    <Dialog
-      v-if="painel && painel.unanswered > 0"
-      ref="oldDialog"
-      :title="
-        $t(
-          `${KEY}.DONO.OLD_DIALOG.TITLE`,
-          { count: painel.unanswered },
-          painel.unanswered
-        )
-      "
-      :description="
-        $t(textoDosAntigos, { count: painel.unanswered }, painel.unanswered)
-      "
-    >
-      <p
-        v-if="painel.older"
-        data-ia-old-older
-        class="m-0 flex items-start gap-2 text-sm leading-6 text-n-slate-11"
-      >
-        <span class="i-lucide-clock mt-1 size-4 shrink-0" aria-hidden="true" />
-        {{
-          $t(
-            comResposta
-              ? `${KEY}.MODO.OLDER`
-              : porRede(`${KEY}.OLD_DIALOG.OLDER`, network),
-            { count: painel.older },
-            painel.older
-          )
-        }}
-      </p>
-      <!-- Rodapé próprio: no celular, "Ler e mandar" cabe inteiro em cima, e "Agora não" fica embaixo. -->
-      <template #footer>
-        <div class="flex w-full flex-col gap-3 sm:flex-row-reverse">
-          <Button
-            type="button"
-            data-ia-old-confirm
-            :label="
-              $t(
-                `${antigos}.CONFIRM`,
-                { count: painel.unanswered },
-                painel.unanswered
-              )
-            "
-            :is-loading="salvando"
-            class="!min-h-11 w-full !rounded-xl"
-            @click="startOld"
-          />
-          <Button
-            type="button"
-            variant="faded"
-            color="slate"
-            :label="$t(`${KEY}.DONO.OLD_DIALOG.BACK`)"
-            class="!min-h-11 w-full !rounded-xl"
-            @click="oldDialog?.close()"
-          />
-        </div>
-      </template>
-    </Dialog>
-
-    <Dialog v-if="painel && on" ref="privadoDialog" width="lg">
-      <PrivadoPrevia
-        v-if="itemAChamar"
-        :data="painel"
-        :item="itemAChamar"
-        :pediu-o-material="esperaOMaterial"
-      />
-      <!-- Rodapé próprio: no celular, "Mandar" cabe inteiro em cima, e "Voltar" fica embaixo. -->
-      <template #footer>
-        <div
-          class="flex w-full flex-col gap-3"
-          :class="!(esperaOMaterial && faltaMaterial) && 'sm:flex-row-reverse'"
-        >
-          <Button
-            v-if="esperaOMaterial && faltaMaterial"
-            type="button"
-            data-ia-private-add-material
-            icon="i-lucide-paperclip"
-            :label="$t(`${KEY}.ON.SEND_PRIVATE.DIALOG.ADD_MATERIAL`)"
-            class="!min-h-11 w-full !rounded-xl"
-            @click="porOMaterial"
-          />
-          <Button
-            type="button"
-            data-ia-private-confirm
-            :variant="esperaOMaterial && faltaMaterial ? 'faded' : 'solid'"
-            :color="esperaOMaterial && faltaMaterial ? 'slate' : 'blue'"
-            :label="
-              $t(
-                `${KEY}.ON.SEND_PRIVATE.DIALOG.${esperaOMaterial && faltaMaterial ? 'CONFIRM_TEXT_ONLY' : 'CONFIRM'}`
-              )
-            "
-            class="!min-h-11 w-full !rounded-xl"
-            @click="confirmarPrivado"
-          />
-          <Button
-            type="button"
-            :variant="esperaOMaterial && faltaMaterial ? 'link' : 'faded'"
-            color="slate"
-            data-ia-private-back
-            :label="$t(`${KEY}.ON.SEND_PRIVATE.DIALOG.BACK`)"
-            class="!min-h-11 w-full !rounded-xl"
-            @click="privadoDialog?.close()"
-          />
-        </div>
-      </template>
-    </Dialog>
-
-    <Dialog v-if="painel && on" ref="todosDialog" width="lg">
-      <PrivadoPrevia
-        v-if="aMandar.length"
-        :data="painel"
-        :item="aMandar[0]"
-        :pessoas="aMandar.length"
-        pediu-o-material
-      />
-      <template #footer>
-        <div
-          class="flex w-full flex-col gap-3"
-          :class="!faltaMaterial && 'sm:flex-row-reverse'"
-        >
-          <Button
-            v-if="faltaMaterial"
-            type="button"
-            data-ia-private-add-material
-            icon="i-lucide-paperclip"
-            :label="$t(`${KEY}.ON.SEND_PRIVATE.DIALOG.ADD_MATERIAL`)"
-            class="!min-h-11 w-full !rounded-xl"
-            @click="porOMaterial"
-          />
-          <Button
-            type="button"
-            data-ia-send-all-confirm
-            :variant="faltaMaterial ? 'faded' : 'solid'"
-            :color="faltaMaterial ? 'slate' : 'blue'"
-            :label="
-              $t(
-                `${KEY}.ON.SEND_PRIVATE.DIALOG.ALL.${faltaMaterial ? 'CONFIRM_TEXT_ONLY' : 'CONFIRM'}`,
-                { count: aMandar.length },
-                aMandar.length
-              )
-            "
-            class="!min-h-11 w-full !rounded-xl"
-            @click="confirmarTodos"
-          />
-          <Button
-            type="button"
-            :variant="faltaMaterial ? 'link' : 'faded'"
-            color="slate"
-            data-ia-send-all-back
-            :label="$t(`${KEY}.ON.SEND_PRIVATE.DIALOG.BACK`)"
-            class="!min-h-11 w-full !rounded-xl"
-            @click="todosDialog?.close()"
-          />
-        </div>
-      </template>
-    </Dialog>
+    <ResponderComentario
+      v-if="respondendo"
+      :key="respondendo.id"
+      v-model="resposta"
+      :item="respondendo"
+      :nome="nomesDe(respondendo).Nome"
+      :estado="estadoDaResposta"
+      :pode-mandar="Boolean(respondendo.can_send_private)"
+      :pede-o-direct="pedeODirect"
+      :no-anuncio="origin === 'anuncio'"
+      @fechar="fecharResposta"
+      @enviar="enviarResposta"
+      @conferir="conferirResposta"
+      @entrar="entrarEEnviar"
+      @mandar="mandarDaResposta"
+    />
+    <MandarNoPrivado
+      v-if="paraQuemMandar"
+      :key="aMandar.id || 'todos'"
+      v-model="escritaSemMaterial"
+      :data="painel"
+      :item="paraQuemMandar"
+      :nome="nomesDe(paraQuemMandar).Nome"
+      :pessoas="aMandar.todos ? recebemJuntas.length : 0"
+      :falta-o-material="esperaOMaterial(paraQuemMandar) && faltaMaterial"
+      :retomar-o-texto="mudouOTexto"
+      :agente="agente"
+      :indo="mandando"
+      :erro="falhouAoMandar"
+      @fechar="fecharMandar"
+      @colocar="porOMaterial"
+      @mandar="confirmarMandar"
+    />
   </section>
 </template>

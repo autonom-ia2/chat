@@ -41,7 +41,7 @@ RSpec.describe SeusPosts::Esperando do
 
     it 'conta só o comentário de outra pessoa, não escondido e sem resposta da conta' do
       stub_comentarios([{ 'id' => 'p1', 'comments' => { 'data' => [
-                         comentario('c1', '501'),
+                         comentario('c1', '501', 'timestamp' => '2026-10-28T12:00:00+0000', 'text' => 'Quanto custa?'),
                          comentario('c2', '502', 'hidden' => true),
                          comentario('c3', '503', 'replies' => { 'data' => [comentario('r3', '900')] }),
                          comentario('c4', '504', 'replies' => { 'data' => [comentario('r4', '505')] }),
@@ -51,7 +51,10 @@ RSpec.describe SeusPosts::Esperando do
 
       resultado = described_class.new(channel: canal, periodo: periodo).perform
 
-      expect(resultado).to eq(status: 'ok', pendentes: { 'p1' => { ids: %w[c1 c4], mais: false } })
+      # De quem espera, só o que a contagem precisa (#4059): o texto nunca é guardado.
+      expect(resultado).to eq(status: 'ok', pendentes: { 'p1' => { ids: %w[c1 c4], mais: false } },
+                              linhas: { 'c1' => { from_id: '501', momento: '2026-10-28T12:00:00+0000', texto: true, post_id: 'p1' },
+                                        'c4' => { from_id: '504', momento: nil, texto: false, post_id: 'p1' } })
     end
 
     it 'resposta sem `from` que a conta publicou pelo painel conta como respondida (#2313)' do
@@ -64,6 +67,16 @@ RSpec.describe SeusPosts::Esperando do
       resultado = described_class.new(channel: canal, periodo: periodo).perform
 
       expect(resultado[:pendentes]).to eq('p1' => { ids: [], mais: true })
+    end
+
+    it 'o último lido já passou de 7 dias (#4059): diz que o resto é antigo' do
+      stub_comentarios([{ 'id' => 'p1', 'comments' => { 'data' => [
+                         comentario('c1', '501', 'timestamp' => 1.day.ago.iso8601), comentario('c2', '502', 'timestamp' => 8.days.ago.iso8601)
+                       ], 'paging' => { 'next' => 'https://graph.instagram.com/next' } } }])
+
+      resultado = described_class.new(channel: canal, periodo: periodo).perform
+
+      expect(resultado[:pendentes]).to eq('p1' => { ids: %w[c1 c2], mais: true, resto_antigo: true })
     end
 
     # #2804: o post impulsionado por aqui tem os comentários do anúncio noutra mídia, uma por anúncio.
@@ -138,11 +151,15 @@ RSpec.describe SeusPosts::Esperando do
       end
     end
 
-    it 'sem a permissão de ler comentários: needs_permission, sem quebrar' do
-      stub_request(:get, "#{ig}/me/media").with(query: hash_including('fields' => comentarios_ig))
-                                          .to_return(json({ 'error' => { 'code' => 10, 'message' => 'x' } }, status: 403))
+    # #4093: só o login vencido se resolve entrando de novo; a permissão que a Meta não concedeu, somos nós que liberamos.
+    { 'a Meta não concedeu a permissão' => [10, 403, 'permission'], 'o login venceu' => [190, 401, 'login'] }
+      .each do |caso, (codigo, http, motivo)|
+      it "sem ler comentários porque #{caso}: needs_permission com o motivo #{motivo}" do
+        stub_request(:get, "#{ig}/me/media").with(query: hash_including('fields' => comentarios_ig))
+                                            .to_return(json({ 'error' => { 'code' => codigo, 'message' => 'x' } }, status: http))
 
-      expect(described_class.new(channel: canal, periodo: periodo).perform).to eq(status: 'needs_permission')
+        expect(described_class.new(channel: canal, periodo: periodo).perform).to eq(status: 'needs_permission', reason: motivo)
+      end
     end
   end
 
@@ -152,14 +169,16 @@ RSpec.describe SeusPosts::Esperando do
     before { stub_request(:post, %r{graph\.facebook\.com/.*/subscribed_apps}).to_return(json({ 'success' => true })) }
 
     it 'conta o comentário de primeiro nível sem resposta da Página' do
-      linhas = [comentario('1_10', '501'), comentario('1_11', '502', 'is_hidden' => true),
+      linhas = [comentario('1_10', '501', 'created_time' => '2026-10-28T12:00:00+0000', 'message' => 'Tem no azul?'),
+                comentario('1_11', '502', 'is_hidden' => true),
                 comentario('1_12', '503', 'comments' => { 'data' => [comentario('1_13', '700')] }), comentario('1_14', '700')]
       stub_request(:get, "#{fb}/700/published_posts").with(query: hash_including('fields' => comentarios_fb))
                                                      .to_return(json({ 'data' => [{ 'id' => '700_1', 'comments' => { 'data' => linhas } }] }))
 
       resultado = described_class.new(channel: canal, periodo: periodo).perform
 
-      expect(resultado).to eq(status: 'ok', pendentes: { '700_1' => { ids: %w[1_10], mais: false } })
+      expect(resultado).to eq(status: 'ok', pendentes: { '700_1' => { ids: %w[1_10], mais: false } },
+                              linhas: { '1_10' => { from_id: '501', momento: '2026-10-28T12:00:00+0000', texto: true, post_id: '700_1' } })
     end
   end
 
@@ -242,14 +261,15 @@ RSpec.describe SeusPosts::Esperando do
 
       it 'sem a permissão de ler comentários: waiting nulo (nunca 0), os posts continuam, e a Meta não é chamada a cada lista' do
         allow(Rails).to receive(:cache).and_return(ActiveSupport::Cache::MemoryStore.new)
-        allow(described_class).to receive(:new).and_return(instance_double(described_class, perform: { status: 'needs_permission' }))
+        sem_permissao = instance_double(described_class, perform: { status: 'needs_permission', reason: 'permission' })
+        allow(described_class).to receive(:new).and_return(sem_permissao)
 
         lista
         perfil = lista
 
         expect(described_class).to have_received(:new).once
 
-        expect(perfil[:waiting_status]).to eq('needs_permission')
+        expect(perfil).to include(waiting_status: 'needs_permission', waiting_reason: 'permission')
         expect(perfil[:posts]).to eq([post.merge(waiting: nil)])
       end
 

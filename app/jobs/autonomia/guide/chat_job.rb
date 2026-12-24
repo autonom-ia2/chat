@@ -146,9 +146,10 @@ class Autonomia::Guide::ChatJob < ApplicationJob
     {}
   end
 
-  # O Guia respondeu de fato: as mensagens que ele leu no meio do trabalho foram respondidas junto.
+  # O Guia respondeu de fato: as mensagens que ele leu no meio do trabalho foram respondidas junto. O texto que o servidor
+  # montou só conta o que foi feito (`Chat#pelo_feito`): elas seguem adiante e viram a pergunta seguinte.
   def respondeu?(resultado)
-    resultado.available == true && resultado.text.present?
+    resultado.available == true && resultado.text.present? && !resultado.do_servidor
   end
 
   # O "pronto" do pedido sai com a fila de mensagens travada (`Pedido.com_trava`): o que a pessoa escreveu durante o
@@ -213,7 +214,8 @@ class Autonomia::Guide::ChatJob < ApplicationJob
     return true if ::Autonomia::Guide::Turno.find_by(pedido_id: junta['id'])&.junto_de == seguinte
 
     ::Autonomia::Guide::Pedido.acrescentar(seguinte, account: Account.find(pergunta['account_id']), user: User.find(pergunta['user_id']),
-                                                     nova: junta['id'], mensagem: junta['texto']) do
+                                                     nova: junta['id'], mensagem: junta['texto'],
+                                                     arquivos: junta['arquivos']) do
       ::Autonomia::Guide::Turno.juntar(junta['id'], seguinte)
     end
   rescue ::Autonomia::Guide::Pedido::TravaOcupada, Redis::BaseError
@@ -225,10 +227,11 @@ class Autonomia::Guide::ChatJob < ApplicationJob
   end
 
   # A mesma pessoa, tela e idioma; o texto é o que ela escreveu, e o histórico já traz a resposta que acabou de sair.
-  # Os anexos eram da pergunta anterior: o Guia não os relê.
+  # Os anexos da pergunta anterior o Guia não relê; os que foram junto das mensagens novas, sim (#4083).
   def pergunta_seguinte(seguinte, adiante, pergunta)
     conversa = ::Autonomia::Guide::Turno.find_by(pedido_id: seguinte)&.conversa
-    pergunta.merge('mensagem' => adiante.pluck('texto').join("\n\n"), 'arquivos' => [],
+    novos = adiante.flat_map { |junta| Array(junta['arquivos']) }.uniq - Array(pergunta['arquivos'])
+    pergunta.merge('mensagem' => adiante.pluck('texto').join("\n\n"), 'arquivos' => novos,
                    'historico' => conversa ? conversa.historico(exceto: seguinte) : pergunta['historico'])
   end
 

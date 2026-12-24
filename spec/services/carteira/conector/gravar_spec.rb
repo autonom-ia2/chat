@@ -207,6 +207,194 @@ RSpec.describe Carteira::Conector::Gravar, :aggregate_failures do
     expect(Relacionamentos::Documentos.new(account).donos('40050060007')).to eq([pessoa])
   end
 
+  # #4066
+  it 'o seguro que chegou à ficha só pelo e-mail não dá o CPF dele a ela, e a renovação dele nasce com a mesma dúvida' do
+    pessoa = create(:contact, account: account, name: 'Pessoa Exemplo Seis', phone_number: '+5511900000066')
+    velho_comeca = agora.to_date - 300
+    velho = criar_apolice(pessoa, seguradora: 'Seguradora Azul (exemplo)', numero: '2001', origem: 'planilha', origem_ref: 'ref-email',
+                                  inicio_vigencia: velho_comeca, fim_vigencia: velho_comeca + 1.year)
+    velho.eventos.create!(tipo: 'chegou_planilha', quando: Time.current, valores: { Carteira::SoPeloEmail::CHAVE => true })
+    gravar_a_busca(busca_com(registro(ref: 'ref-email', inicio: velho_comeca)))
+    gravar_a_busca(busca_com(registro(ref: 'ref-email', inicio: velho_comeca + 1.year)))
+
+    expect(velho.reload.dono_documento).to eq('10020030088')
+    expect(Relacionamentos::Documentos.new(account).ler(pessoa)).to be_nil
+    novo = Carteira::Apolice.find_by!(account_id: account.id, inicio_vigencia: velho_comeca + 1.year)
+    expect(novo.contact).to eq(pessoa)
+    a_mao = Carteira::Renovacao::ApoliceNova.new(novo, { tipo: 'auto', seguradora: 'Seguradora Exemplo', numero: 'EX-000099',
+                                                         termina: (novo.fim_vigencia + 1.year).iso8601 }, user: admin).call
+    expect(Carteira::SoPeloEmail.dos(Carteira::Apolice.where(account_id: account.id))).to contain_exactly(velho, novo, a_mao)
+  end
+
+  it 'outro seguro do mesmo CPF vai para a mesma ficha, sem criar outra pessoa, e em dúvida, mesmo com o primeiro confirmado' do
+    pessoa = create(:contact, account: account, name: 'Pessoa Exemplo Seis', phone_number: '+5511900000066')
+    comecou = agora.to_date - 300
+    velho = criar_apolice(pessoa, seguradora: 'Seguradora Azul (exemplo)', numero: '2001', origem: 'planilha', origem_ref: 'ref-email',
+                                  inicio_vigencia: comecou, fim_vigencia: comecou + 1.year)
+    velho.eventos.create!(tipo: 'chegou_planilha', quando: Time.current, valores: { Carteira::SoPeloEmail::CHAVE => true })
+    gravar_a_busca(busca_com(registro(ref: 'ref-email', inicio: comecou)))
+    igual = Carteira::Guardar::Resultado.new(apolice: velho, situacao: Carteira::Guardar::IGUAL)
+    Carteira::SoPeloEmail.conferir(igual, fonte: create(:carteira_leitura, account: account), telefone: pessoa.phone_number)
+    outro = registro(ref: 'ref-outro', inicio: comecou + 10, numero: '2002')
+
+    expect { gravar_a_busca(busca_com(outro)) }.not_to change(Contact, :count)
+
+    novo = Carteira::Apolice.find_by!(account_id: account.id, origem_ref: 'ref-outro')
+    expect(novo.contact).to eq(pessoa)
+    expect(Relacionamentos::Documentos.new(account).ler(pessoa)).to be_nil
+    expect(Carteira::SoPeloEmail.dos(Carteira::Apolice.where(account_id: account.id))).to contain_exactly(novo)
+  end
+
+  # #4148
+  it 'o seguro do mesmo CPF guardado por PDF, sem o CPF na ficha, também leva à mesma ficha, sem dúvida' do
+    pessoa = create(:contact, account: account, name: 'Pessoa Exemplo Cinco')
+    criar_apolice(pessoa, numero: 'EX-DO-PDF', origem: 'pdf', dono_documento: '10020030088')
+    outro = registro(ref: 'ref-outro', inicio: agora.to_date - 10, numero: '2002')
+
+    expect { gravar_a_busca(busca_com(outro)) }.not_to change(Contact, :count)
+
+    novo = Carteira::Apolice.find_by!(account_id: account.id, origem_ref: 'ref-outro')
+    expect(novo.contact).to eq(pessoa)
+    expect(Carteira::SoPeloEmail.dos(Carteira::Apolice.where(id: novo.id))).to be_empty
+  end
+
+  it 'a busca que só troca o CPF do seguro guarda o de antes, e o Desfazer o devolve' do
+    um = registro(ref: 'ref-um', inicio: agora.to_date - 10)
+    gravar_a_busca(busca_com(um))
+    seguro = Carteira::Apolice.find_by!(account_id: account.id, origem_ref: 'ref-um')
+    travel(1.day)
+    outra_busca = busca_com(um.merge('segurado' => um['segurado'].merge('documento' => '40050060007')))
+    gravar_a_busca(outra_busca)
+
+    expect(seguro.reload.dono_documento).to eq('40050060007')
+    volta = Carteira::Trazer::Pdfs::SegurosDoLote.new(outra_busca.reload).volta(seguro)
+    expect(volta).to eq(colunas: { dono_documento: '10020030088' }, tirar_pdf: false)
+    expect(outra_busca.totais).to include('seguros' => 1, 'iguais' => 1)
+  end
+
+  it 'a busca que mudou o dono depois segura o Desfazer da que só tinha completado o seguro' do
+    um = registro(ref: 'ref-um', inicio: agora.to_date - 10)
+    gravar_a_busca(busca_com(um))
+    seguro = Carteira::Apolice.find_by!(account_id: account.id, origem_ref: 'ref-um')
+    seguro.update!(dono_documento: nil)
+    travel(1.day)
+    a_que_completou = busca_com(um)
+    gravar_a_busca(a_que_completou)
+    travel(1.day)
+    gravar_a_busca(busca_com(um.merge('segurado' => um['segurado'].merge('documento' => '40050060007'))))
+
+    expect(Carteira::Trazer::Pdfs::SegurosDoLote.new(a_que_completou.reload).volta(seguro.reload)).to be_nil
+  end
+
+  it 'a busca que diz pela primeira vez de quem é o seguro também se desfaz, e não segura o Desfazer de quem o criou' do
+    um = registro(ref: 'ref-um', inicio: agora.to_date - 10)
+    primeira = busca_com(um)
+    gravar_a_busca(primeira)
+    seguro = Carteira::Apolice.find_by!(account_id: account.id, origem_ref: 'ref-um')
+    seguro.update!(dono_documento: nil)
+    travel(1.day)
+    outra_busca = busca_com(um)
+    gravar_a_busca(outra_busca)
+
+    expect(seguro.reload.dono_documento).to eq('10020030088')
+    expect(outra_busca.reload.totais).to include('iguais' => 1)
+    lote = Carteira::Trazer::Pdfs::SegurosDoLote
+    expect(lote.new(outra_busca).volta(seguro)).to eq(colunas: { dono_documento: nil }, tirar_pdf: false)
+    expect(lote.new(primeira.reload).sai?(seguro)).to be(true)
+  end
+
+  it 'a renovação do confirmado, com outra referência e outro número, segue a marca dele' do
+    pessoa = create(:contact, account: account, phone_number: '+5511900000066')
+    lote = create(:carteira_leitura, account: account)
+    comecou = agora.to_date - 300
+    velho = criar_apolice(pessoa, seguradora: 'Seguradora Azul (exemplo)', numero: '2001', origem: 'planilha', origem_ref: 'ref-email',
+                                  inicio_vigencia: comecou, fim_vigencia: comecou + 1.year)
+    velho.eventos.create!(tipo: 'chegou_planilha', quando: Time.current, valores: { Carteira::SoPeloEmail::CHAVE => true })
+    gravar_a_busca(busca_com(registro(ref: 'ref-email', inicio: comecou)))
+    igual = Carteira::Guardar::Resultado.new(apolice: velho, situacao: Carteira::Guardar::IGUAL)
+    Carteira::SoPeloEmail.conferir(igual, fonte: lote, telefone: pessoa.phone_number)
+
+    gravar_a_busca(busca_com(registro(ref: 'ref-nova', inicio: comecou + 1.year, numero: '3003')))
+
+    nova = Carteira::Apolice.find_by!(account_id: account.id, origem_ref: 'ref-nova')
+    expect(nova).to have_attributes(contact_id: pessoa.id, apolice_anterior_id: velho.id)
+    da_conta = Carteira::Apolice.where(account_id: account.id)
+    expect(Carteira::SoPeloEmail.dos(da_conta)).to be_empty
+    Carteira::SoPeloEmail.desfazer(lote)
+    expect(Carteira::SoPeloEmail.dos(da_conta)).to contain_exactly(velho, nova)
+  end
+
+  # #4148
+  it 'a renovação do seguro que o cliente já vê, numa ficha com apelido, também aparece para ele' do
+    pessoa = create(:contact, account: account, name: 'Cinquinho', phone_number: '+5511900000066')
+    comecou = agora.to_date - 300
+    velho = criar_apolice(pessoa, seguradora: 'Seguradora Azul (exemplo)', numero: '2001', origem: 'pdf', dono_documento: '10020030088',
+                                  inicio_vigencia: comecou, fim_vigencia: comecou + 1.year)
+    gravar_a_busca(busca_com(registro(ref: 'ref-nova', inicio: comecou + 1.year, numero: '3003')))
+
+    nova = Carteira::Apolice.find_by!(account_id: account.id, origem_ref: 'ref-nova')
+    expect(nova).to have_attributes(contact_id: pessoa.id, apolice_anterior_id: velho.id)
+    expect(Carteira::SoPeloEmail.dos(Carteira::Apolice.where(account_id: account.id))).to be_empty
+  end
+
+  it 'e também quando só se liga ao confirmado no fim da busca' do
+    pessoa = create(:contact, account: account, phone_number: '+5511900000066')
+    lote = create(:carteira_leitura, account: account)
+    comecos = [agora.to_date - 320, agora.to_date - 300]
+    velhos = comecos.each_with_index.map do |comecou, i|
+      velho = criar_apolice(pessoa, seguradora: 'Seguradora Azul (exemplo)', numero: "200#{i}", origem: 'planilha', origem_ref: "ref-#{i}",
+                                    inicio_vigencia: comecou, fim_vigencia: comecou + 1.year)
+      velho.eventos.create!(tipo: 'chegou_planilha', quando: Time.current, valores: { Carteira::SoPeloEmail::CHAVE => true })
+      gravar_a_busca(busca_com(registro(ref: "ref-#{i}", inicio: comecou, numero: "200#{i}")))
+      igual = Carteira::Guardar::Resultado.new(apolice: velho, situacao: Carteira::Guardar::IGUAL)
+      Carteira::SoPeloEmail.conferir(igual, fonte: lote, telefone: pessoa.phone_number)
+      velho
+    end
+
+    # A primeira tem duas anteriores possíveis; a segunda, só a mais nova, e aí sobra uma para a primeira.
+    novas = [registro(ref: 'nova-0', inicio: velhos.first.fim_vigencia + 9, numero: '3000'),
+             registro(ref: 'nova-1', inicio: velhos.last.fim_vigencia + 15, numero: '3001')]
+    gravar_a_busca(busca_com(*novas))
+
+    da_conta = Carteira::Apolice.where(account_id: account.id)
+    expect(da_conta.where(origem_ref: %w[nova-0 nova-1]).order(:origem_ref).pluck(:apolice_anterior_id)).to eq(velhos.map(&:id))
+    expect(Carteira::SoPeloEmail.dos(da_conta)).to be_empty
+  end
+
+  it 'confirmado por uma lista, o CPF continua fora da ficha, e desfeita a lista a dúvida volta também para a renovação' do
+    pessoa = create(:contact, account: account, phone_number: '+5511900000066')
+    lote = create(:carteira_leitura, account: account)
+    velho_comeca = agora.to_date - 300
+    velho = criar_apolice(pessoa, seguradora: 'Seguradora Azul (exemplo)', numero: '2001', origem: 'planilha', origem_ref: 'ref-email',
+                                  inicio_vigencia: velho_comeca, fim_vigencia: velho_comeca + 1.year)
+    velho.eventos.create!(tipo: 'chegou_planilha', quando: Time.current, valores: { Carteira::SoPeloEmail::CHAVE => true })
+    igual = Carteira::Guardar::Resultado.new(apolice: velho, situacao: Carteira::Guardar::IGUAL)
+    Carteira::SoPeloEmail.conferir(igual, fonte: lote, telefone: pessoa.phone_number)
+    gravar_a_busca(busca_com(registro(ref: 'ref-email', inicio: velho_comeca)))
+    gravar_a_busca(busca_com(registro(ref: 'ref-email', inicio: velho_comeca + 1.year)))
+
+    da_conta = Carteira::Apolice.where(account_id: account.id)
+    expect(Relacionamentos::Documentos.new(account).ler(pessoa)).to be_nil
+    expect(Carteira::SoPeloEmail.dos(da_conta)).to be_empty
+    Carteira::SoPeloEmail.desfazer(lote)
+    expect(Carteira::SoPeloEmail.dos(da_conta).count).to eq(2)
+  end
+
+  it 'o CNPJ do seguro que chegou só pelo e-mail fica na empresa, e não na pessoa' do
+    pessoa = create(:contact, account: account, phone_number: '+5511900000066')
+    empresa = create(:company, account: account, name: 'Oficina Exemplo')
+    comecou = agora.to_date - 300
+    seguro = criar_apolice(pessoa, seguradora: 'Seguradora Azul (exemplo)', numero: '2001', origem: 'planilha', origem_ref: 'ref-empresa',
+                                   company: empresa, inicio_vigencia: comecou, fim_vigencia: comecou + 1.year)
+    seguro.eventos.create!(tipo: 'chegou_planilha', quando: Time.current, valores: { Carteira::SoPeloEmail::CHAVE => true })
+    da_empresa = { 'nome' => 'Oficina Exemplo', 'documento' => '11222333000181', 'email' => nil }
+    gravar_a_busca(busca_com(registro(ref: 'ref-empresa', inicio: comecou).merge('segurado' => da_empresa)))
+
+    documentos = Relacionamentos::Documentos.new(account)
+    expect(documentos.ler(empresa)&.valor).to eq('11222333000181')
+    expect(documentos.ler(pessoa, tipo: Relacionamentos::NumeroDeDocumento::CNPJ)).to be_nil
+  end
+
   # G3 do #3030: dois termos da mesma apólice, na mesma busca, em ordem inversa.
   it 'o termo velho entra antes do novo: saem ligados, e o velho não fica esperando renovação' do
     velho_comeca = agora.to_date - 300

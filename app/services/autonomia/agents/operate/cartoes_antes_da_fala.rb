@@ -21,7 +21,7 @@
 #     LIMITE ACEITO (T11 correção 3, registrar no PR): o turno de evento não reconhece turno superado; o texto do evento
 #     pode sair depois do texto de um turno novo do cliente. A corrida já existia; a espera pelo PDF alarga a janela.
 #   - o PDF que virou nota privada (há responsável na conversa) não vai ao canal: conta como saído e não segura o texto.
-# Sem cartão `antes` (todo agente que não é o contratado Justos), nada disto roda: nem consulta.
+# Sem cartão `antes` (só o PDF da cotação de auto, a minuta da garantia e a apólice do cliente, #4146), nada disto roda: nem consulta.
 #
 # QUANDO: só quando a resposta vai sair. O turno superado, o silêncio ou a pessoa que respondeu param antes, e o cartão
 # não sai (`cartao_descartado`).
@@ -35,7 +35,9 @@ class Autonomia::Agents::Operate::CartoesAntesDaFala
   CartoesDoTurno = ::Autonomia::Agents::Operate::CartoesDoTurno
   # As entregas dos cartões `antes`, pelo tipo. Cartão `antes` de outro tipo é descartado (`tipo_desconhecido`).
   ENTREGAS = [::Autonomia::Agents::Tools::Native::SeguroAuto::EntregaDaCotacao,
-              ::Autonomia::Agents::Tools::Native::SeguroGarantia::EntregaDaMinuta].freeze
+              ::Autonomia::Agents::Tools::Native::SeguroGarantia::EntregaDaMinuta,
+              ::Autonomia::Agents::Tools::Native::SegurosDoCliente::EntregaDaApolice].freeze
+  DA_APOLICE = ::Autonomia::Agents::Tools::Native::SegurosDoCliente::EntregaDaApolice
   ANTES = 'antes'.freeze
   # A chave do meta da cadeia de pedaços com as referências dos cartões `antes`, e a marca de que já foram postados
   # (o pedaço 0 reagendado só espera o canal).
@@ -105,18 +107,27 @@ class Autonomia::Agents::Operate::CartoesAntesDaFala
       VOLTAS_NO_TURNO.times do
         saida = saida(conversation, cartoes, teto: TETO_NO_TURNO)
         return if saida == :pode
-        return degradada(conversation, agent_id, msg, saida) unless saida == :esperar
+        return degradada(conversation, cartoes, agent_id: agent_id, msg: msg, motivo: saida) unless saida == :esperar
 
         ::Autonomia::Agents::Tools::ConexaoDoBanco.soltar
         pausar(PAUSA_NO_TURNO)
       end
-      degradada(conversation, agent_id, msg, :anterior_pendente)
+      degradada(conversation, cartoes, agent_id: agent_id, msg: msg, motivo: :anterior_pendente)
     end
 
-    def degradada(conversation, agent_id, msg, motivo)
+    # A fala sai sem o PDF no canal. -> nil.
+    def degradada(conversation, cartoes, agent_id:, msg:, motivo:)
       ::Autonomia::Agents::Operate::TelemetriaDoTurno.registrar(:fala_degradada, conversation_id: conversation.id, agent: agent_id,
                                                                                  msg: msg, motivo: motivo)
+      recusados = motivo == :anterior_falhou ? cartoes.select { |cartao| mensagem(conversation, cartao['token'])&.failed? } : []
+      recusados.each { |cartao| mandar_depois(conversation, cartao, agent_id: agent_id, msg: msg) }
       nil
+    end
+
+    # A resposta diz que o PDF da apólice foi (#4146): no turno do cliente, o agente volta com ele. O turno de evento, que não tem
+    # mensagem do cliente, tenta de novo sozinho.
+    def mandar_depois(conversation, cartao, agent_id:, msg:)
+      DA_APOLICE.mandar_depois(cartao, conversation, agente: agent_id, mensagem: msg) if msg && DA_APOLICE.cartao?(cartao)
     end
 
     # A pausa entre duas leituras, num método próprio para o spec dublar (como `ConsultaNoTurno.pausar`).
@@ -128,11 +139,18 @@ class Autonomia::Agents::Operate::CartoesAntesDaFala
       mensagem(conversation, token).present?
     end
 
+    # Não foi postado, ou o canal o recusou.
+    def faltou?(conversation, token)
+      pdf = mensagem(conversation, token)
+      pdf.nil? || pdf.failed?
+    end
+
     # A mensagem deste cartão na conversa, ou nil. O `LIKE` é a peneira (`content_attributes` em produção é JSON dentro
     # de texto, e `->>` não o lê); quem decide é o atributo, como em `CartoesDoTurno#postada`.
     def mensagem(conversation, token)
       conversation.messages.outgoing.where(sender_type: 'AgentBot')
                   .where('content_attributes::text LIKE ?', "%#{ActiveRecord::Base.sanitize_sql_like(token.to_s)}%")
+                  .reorder(id: :desc)
                   .find { |message| message.content_attributes.to_h[CartoesDoTurno::TOKEN].to_s == token.to_s }
     end
   end
@@ -146,9 +164,13 @@ class Autonomia::Agents::Operate::CartoesAntesDaFala
 
   def postar_um!(cartao)
     motivo = @conversation.transaction(requires_new: true) { motivo_ou_postar!(cartao) }
-    descartar(motivo) if motivo
+    return if motivo.nil?
+
+    descartar(motivo)
+    mandar_depois(cartao) unless motivo == 'ja_saiu'
   rescue *FALHAS_AO_POSTAR => e
     nao_enviado(e)
+    mandar_depois(cartao)
   end
 
   private
@@ -158,7 +180,7 @@ class Autonomia::Agents::Operate::CartoesAntesDaFala
   def motivo_ou_postar!(cartao)
     entrega = ENTREGAS.find { |classe| classe.cartao?(cartao) }
     return 'tipo_desconhecido' if entrega.nil?
-    return if self.class.postada?(@conversation, cartao['token'])
+    return if self.class.postada?(@conversation, cartao['token']) && !recusada_no_evento?(cartao)
 
     motivo = entrega.motivo_para_nao_postar(cartao, @conversation)
     return motivo if motivo
@@ -167,6 +189,13 @@ class Autonomia::Agents::Operate::CartoesAntesDaFala
                 atributos: { 'autonomia_agent_id' => @agent_id, CartoesDoTurno::TOKEN => cartao['token'] }).postar!
     nil
   end
+
+  # A apólice que o canal recusou sai de novo na nova tentativa do turno de evento, que tem o mesmo token (#4146).
+  def recusada_no_evento?(cartao)
+    @msg.nil? && DA_APOLICE.cartao?(cartao) && self.class.faltou?(@conversation, cartao['token'])
+  end
+
+  def mandar_depois(cartao) = self.class.mandar_depois(@conversation, cartao, agent_id: @agent_id, msg: @msg)
 
   def descartar(motivo)
     CartoesDoTurno.descartados(conversation_id: @conversation.id, agent: @agent_id, msg: @msg, motivo: motivo)

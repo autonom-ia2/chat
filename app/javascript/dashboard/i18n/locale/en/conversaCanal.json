@@ -914,10 +914,10 @@
       "CARREGANDO": "Loading the comment…",
       "POR_QUE_ESCONDIDO": "Only you see this comment. Tap Show again to bring it back.",
       "SUA_RESPOSTA": "Your public reply:",
-      "RESPONDER": "Reply in public",
+      "RESPONDER": "Reply",
       "RESPONDER_ROTULO": "Public reply to {autor}",
       "RESPONDER_NOTA": "Goes out on the post, for everyone to see. To write only to this person, use the Direct box below.",
-      "PUBLICAR": "Publish reply",
+      "PUBLICAR": "Send",
       "CANCELAR": "Cancel",
       "ESCONDER": "Hide",
       "MOSTRAR": "Show again",
@@ -928,9 +928,6 @@
       "APAGADO": "This comment was deleted and no longer shows on the post.",
       "INDISPONIVEL": "Could not read the comment on Instagram right now.",
       "TENTAR_DE_NOVO": "Try again",
-      "SEM_PERMISSAO": "To reply, hide or delete this comment from here, Instagram needs to allow access to comments.",
-      "PECA_AO_ADMIN": "Ask an administrator to allow it in Your posts.",
-      "LIBERAR": "Allow access",
       "FEITO": {
         "RESPONDIDO": "Reply published on the post",
         "ESCONDIDO": "Comment hidden",
@@ -939,9 +936,10 @@
       },
       "ERRO": {
         "GERAL": "Could not do it on Instagram. Try again.",
-        "PERMISSAO": "Instagram did not allow it: access to comments needs to be allowed again.",
+        "PERMISSAO": "Instagram did not allow it. See the notice at the top of the conversation.",
         "SUMIU": "This comment is no longer on Instagram."
-      }
+      },
+      "LIBERADO": "Comments released"
     },
     "MARCAR": {
       "ABRIR": "Mark up",

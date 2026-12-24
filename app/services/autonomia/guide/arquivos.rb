@@ -11,11 +11,22 @@ class Autonomia::Guide::Arquivos
   VALIDADE = 1.day
   MAX_BYTES = 25.megabytes
   MAX_POR_TURNO = 5
+  # O texto dos arquivos do turno, somado. O que os pequenos não usam fica para os grandes: um contrato sozinho pode ser
+  # cinco vezes maior do que antes, e o pior caso continua o mesmo (#4082, 1.7).
+  MAX_TEXTO_DO_TURNO = MAX_POR_TURNO * ::Autonomia::Agents::Config::MAX_DOCUMENT_CHARS
   # Marca no metadata do blob: é por ela que a limpeza acha os anexos do Guia.
   MARCA = 'autonomia_guide_arquivo'.freeze
 
   def self.legivel?(content_type)
     ::Autonomia::Guide::LeitorDeMidia.tipo(content_type).present?
+  end
+
+  # Por que este arquivo não entra, dizendo qual é. `nil` quando entra.
+  def self.recusa(file, content_type)
+    nome = file.original_filename.truncate(30, omission: '…')
+    return I18n.t('autonomia.guide.file.invalid_type', nome: nome) unless legivel?(content_type)
+
+    I18n.t('autonomia.guide.file.too_large', nome: nome) if file.size > MAX_BYTES
   end
 
   def self.assinar(blob)
@@ -37,7 +48,17 @@ class Autonomia::Guide::Arquivos
 
   # -> [{ name:, text: }], só dos arquivos que deram texto.
   def ler(signed_ids)
-    Array(signed_ids).first(MAX_POR_TURNO).filter_map { |signed_id| documento(signed_id) }
+    documentos = Array(signed_ids).first(MAX_POR_TURNO).filter_map { |signed_id| documento(signed_id) }
+    limites = limites_de(documentos)
+    documentos.zip(limites).map { |doc, limite| doc.merge(text: self.class.cabendo(doc[:text], limite)) }
+  end
+
+  # O texto inteiro ou o que cabe, dizendo até onde veio: cortado calado, o Guia respondia como se tivesse lido tudo.
+  def self.cabendo(texto, limite)
+    return texto if texto.length <= limite
+
+    "#{texto.first(limite)}\n\n[ATÉ AQUI: vieram os primeiros #{limite} de #{texto.length} caracteres deste arquivo. Diga à " \
+      'pessoa até onde você leu e, se a resposta puder estar no resto, peça essa parte num arquivo separado.]'
   end
 
   # O blob deste signed_id, se for desta conta.
@@ -48,12 +69,23 @@ class Autonomia::Guide::Arquivos
 
   private
 
+  # Quanto cada arquivo pode usar, na ordem deles. Do menor para o maior: cada um leva no máximo a parte igual do que resta.
+  def limites_de(documentos)
+    resta = MAX_TEXTO_DO_TURNO
+    faltam = documentos.size
+    documentos.each_index.sort_by { |indice| documentos[indice][:text].length }.each_with_object([]) do |indice, limites|
+      limites[indice] = resta / faltam
+      resta -= [documentos[indice][:text].length, limites[indice]].min
+      faltam -= 1
+    end
+  end
+
   def documento(signed_id)
     arquivo = blob(signed_id)
     return if arquivo.nil?
 
     texto = ::Autonomia::Guide::LeitorDeMidia.new(account: @account).ler(arquivo)
-    { name: arquivo.filename.to_s, text: texto.first(::Autonomia::Agents::Config::MAX_DOCUMENT_CHARS) } if texto.present?
+    { name: arquivo.filename.to_s, text: texto } if texto.present?
   rescue StandardError => e
     Rails.logger.warn("[autonomia][guide][arquivo] account=#{@account.id} #{e.class}: #{e.message}")
     nil

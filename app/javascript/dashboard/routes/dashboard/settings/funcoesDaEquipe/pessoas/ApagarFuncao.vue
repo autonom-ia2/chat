@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref, useId } from 'vue';
+import { computed, nextTick, ref, useId, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useMapGetter } from 'dashboard/composables/store';
 import { usePeopleAccess } from 'dashboard/composables/usePeopleAccess';
@@ -73,6 +73,19 @@ const opcoes = computed(() => [
 ]);
 
 const mudanca = computed(() => diff(funcao.value?.permissions));
+
+// Em tela baixa, a escolha pode deixar escondido o que vem depois dela. "Sem função" leva ao quadro do que muda no
+// acesso das pessoas, e quem apaga lê antes de decidir; outra função leva aos botões (#4084).
+const quadro = ref(null);
+watch(destino, async valor => {
+  if (!valor) return;
+  await nextTick();
+  if (valor !== SEM_FUNCAO) {
+    dialogo.value?.verOFim?.();
+    return;
+  }
+  quadro.value?.$el?.scrollIntoView?.({ block: 'start', behavior: 'smooth' });
+});
 
 const textos = computed(() =>
   comGente.value
@@ -203,6 +216,8 @@ defineExpose({ abrir });
       </p>
       <DiffDeAcesso
         v-if="destino === SEM_FUNCAO"
+        ref="quadro"
+        class="scroll-mt-16"
         :ganha="mudanca.ganha"
         :perde="mudanca.perde"
         :pessoas="quantas"

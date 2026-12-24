@@ -143,20 +143,20 @@ RSpec.describe Autonomia::Guide::Retomada do
     # O que a pessoa escreve entre as duas tentativas entra na pergunta que já anda, em vez de abrir outro Guia.
     it 'a mensagem escrita durante a queda entra na pergunta seguinte que já anda', :aggregate_failures do
       primeira, segunda = Array.new(2) { SecureRandom.uuid }
-      escrever = lambda do |nova, texto|
+      escrever = lambda do |nova, texto, arquivos = []|
         Autonomia::Guide::Turno.abrir(conversa: conversa, pedido_id: nova, pergunta: texto, tela: 'home')
-        Autonomia::Guide::Pedido.acrescentar(pedido, account: conta, user: admin, nova: nova, mensagem: texto)
+        Autonomia::Guide::Pedido.acrescentar(pedido, account: conta, user: admin, nova: nova, mensagem: texto, arquivos: arquivos)
       end
       guia { escrever.call(primeira, 'e mais uma') }
       allow(Autonomia::Guide::Pedido).to receive(:concluir).and_raise(Interrupt)
       expect { rodar }.to raise_error(Interrupt)
       allow(Autonomia::Guide::Pedido).to receive(:concluir).and_call_original
-      escrever.call(segunda, 'chama de Ouro')
+      escrever.call(segunda, 'usa este logo', ['foto-1'])
 
       expect { rodar }.not_to have_enqueued_job(Autonomia::Guide::ChatJob)
 
       expect(lido).to include('seguinte' => primeira, 'tardias' => [primeira, segunda])
-      expect(Autonomia::Guide::Pedido.juntas(primeira).pluck('texto')).to eq(['chama de Ouro'])
+      expect(Autonomia::Guide::Pedido.juntas(primeira)).to eq([{ 'id' => segunda, 'texto' => 'usa este logo', 'arquivos' => ['foto-1'] }])
     end
 
     it 'a mensagem que não conseguiu entrar na pergunta que já anda vira pergunta própria' do

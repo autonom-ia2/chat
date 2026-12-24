@@ -57,6 +57,9 @@ class Autonomia::ExclusaoDaConta # rubocop:disable Metrics/ClassLength
     ['Crm::MetaAdsCommentAction', :por_conta],
     ['Crm::MetaAdsCommentPerson', :por_conta],
     ['Crm::MetaAdsCommentPath', :por_conta],
+    # Vender na conversa (#4010): o WhatsApp que a pessoa deixou, e o de quem da equipe quer ser avisado.
+    ['Crm::MetaAdsCommentSale', :por_conta],
+    ['Crm::MetaAdsSaleAlert', :por_conta],
     ['Crm::MetaAdsCommentDraft', :por_conta],
     ['Crm::MetaAdsPostReading', :por_conta],
     ['Crm::MemoriaChave', :por_conta],
@@ -69,6 +72,8 @@ class Autonomia::ExclusaoDaConta # rubocop:disable Metrics/ClassLength
     ['Crm::Meeting', :por_conta],
     ['Crm::FollowUp', :por_conta],
     ['Crm::FollowUpSeries', :por_conta],
+    # A voz do Guia (#4086) sai antes do uso de IA: a que se encerra durante a exclusão ainda grava o custo.
+    ['Autonomia::Guide::SessaoDeVoz', :por_conta],
     ['Crm::AiUsageEvent', :por_conta],
     ['Crm::MetaConversionEvent', :por_conta],
     ['Crm::GoogleConversionEvent', :por_conta],

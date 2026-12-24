@@ -129,7 +129,7 @@ class Api::V1::Accounts::ConversationsController < Api::V1::Accounts::BaseContro
     return update_last_seen_on_conversation(DateTime.now.utc, false) if !assignee? && @conversation.unread_messages.any?
 
     # No unread messages - apply throttling to limit DB writes
-    return unless should_update_last_seen?
+    return unless should_update_last_seen? || ::Crm::MetaAds::ComentariosIa::NoDirect.falta_conferir?(@conversation)
 
     update_last_seen_on_conversation(DateTime.now.utc, assignee?)
   end

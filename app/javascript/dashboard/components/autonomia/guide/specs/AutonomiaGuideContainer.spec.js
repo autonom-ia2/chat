@@ -19,22 +19,29 @@ import {
 vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: key => key }) }));
 // Espião estável: `useRouter()` roda de novo a cada teste, e um `vi.fn()`
 // novo a cada chamada não deixaria como afirmar QUAL rota o clique pediu.
-const { routerPush, routerReplace, rotaAtual, atualizarUI } = vi.hoisted(
-  () => ({
+const { routerPush, routerReplace, rotaAtual, abrirGuia, aoNavegar } =
+  vi.hoisted(() => ({
     routerPush: vi.fn(),
     routerReplace: vi.fn(),
     rotaAtual: { name: 'home' },
-    atualizarUI: vi.fn(),
-  })
-);
+    abrirGuia: vi.fn(),
+    aoNavegar: [],
+  }));
 vi.mock('vue-router', () => ({
+  NavigationFailureType: { duplicated: 16 },
+  isNavigationFailure: (falha, tipo) => falha?.type === tipo,
   useRoute: () => rotaAtual,
   // Rota real do registro do Guia (ex.: 'labels_list'): resolve de verdade, para os testes de
   // navegação (#636) poderem afirmar que o clique leva ao alvo certo.
   useRouter: () => ({
     resolve: () => ({ matched: [{}] }),
+    currentRoute: { value: { path: '/app/accounts/1/dashboard' } },
     push: routerPush,
     replace: routerReplace,
+    afterEach: ouvir => {
+      aoNavegar.push(ouvir);
+      return () => aoNavegar.splice(aoNavegar.indexOf(ouvir), 1);
+    },
   }),
 }));
 vi.mock('dashboard/composables', () => ({ useAlert: vi.fn() }));
@@ -43,11 +50,14 @@ vi.mock('dashboard/composables/useAccount', () => ({
     accountScopedRoute: (name, params) => ({ name, params }),
   }),
 }));
-vi.mock('dashboard/composables/useUISettings', () => ({
-  useUISettings: () => ({
-    uiSettings: ref({ is_autonomia_guide_panel_open: true }),
-    updateUISettings: atualizarUI,
-  }),
+// O painel aberto; `fecharGuia` fecha de verdade.
+let mockPainel;
+const fecharGuia = vi.fn();
+vi.mock('dashboard/composables/usePainelDoGuia', () => ({
+  usePainelDoGuia: () => {
+    mockPainel = mockPainel || ref(true);
+    return { aberto: mockPainel, abrir: abrirGuia, fechar: fecharGuia };
+  },
 }));
 // A conta aberta: os testes de troca de conta mudam o valor.
 let mockContaAtual;
@@ -520,6 +530,95 @@ describe('AutonomiaGuideContainer', () => {
     expect(findByLabel(wrapper, 'AUTONOMIA_GUIDE.ACTION.CONFIRM')).toBeFalsy();
   });
 
+  // #4083: nem o servidor sabe se a mensagem saiu. Nada de "falhou": a frase e
+  // o botão que abre a conversa.
+  it('sem certeza, o cartão mostra a frase e abre a conversa', async () => {
+    comAcaoProposta();
+    AutonomiaGuideAPI.executarAcao.mockRejectedValue({
+      response: {
+        status: 409,
+        data: {
+          acao_estado: 'sem_certeza',
+          tela: {
+            route_name: 'inbox_conversation',
+            params: { conversation_id: '12' },
+          },
+        },
+      },
+    });
+    wrapper = mountGuide();
+    await flushPromises();
+
+    await findByLabel(wrapper, 'AUTONOMIA_GUIDE.ACTION.CONFIRM').trigger(
+      'click'
+    );
+    await flushPromises();
+
+    const cartao = wrapper.get('[data-cartao-acao]');
+    expect(cartao.text()).toContain(
+      'AUTONOMIA_GUIDE.ACTION.NOT_SURE_CONVERSATION'
+    );
+    expect(cartao.text()).not.toContain('AUTONOMIA_GUIDE.ACTION_CARD.TITLE');
+    expect(findByLabel(wrapper, 'AUTONOMIA_GUIDE.ACTION.CONFIRM')).toBeFalsy();
+    await findByLabel(
+      wrapper,
+      'AUTONOMIA_GUIDE.ACTION.OPEN_CONVERSATION'
+    ).trigger('click');
+    expect(routerPush).toHaveBeenCalledWith(
+      expect.objectContaining({ name: 'inbox_conversation' })
+    );
+  });
+
+  it('enquanto confere, diz isso e não mostra botão nem título', async () => {
+    useAutonomiaGuideStore().addAssistantMessage({
+      content: 'Posso criar para você.',
+      acao: ACAO,
+      pedidoId: 'p1',
+    });
+    AutonomiaGuideAPI.executarAcao.mockRejectedValueOnce(new Error('caiu'));
+    wrapper = mountGuide();
+    await flushPromises();
+
+    await findByLabel(wrapper, 'AUTONOMIA_GUIDE.ACTION.CONFIRM').trigger(
+      'click'
+    );
+    await flushPromises();
+
+    const cartao = wrapper.get('[data-cartao-acao]');
+    expect(cartao.find('[data-conferindo]').exists()).toBe(true);
+    expect(cartao.findAll('button')).toHaveLength(0);
+    expect(cartao.text()).not.toContain('AUTONOMIA_GUIDE.ACTION_CARD.TITLE');
+    expect(cartao.find('[data-sem-desfazer]').exists()).toBe(false);
+  });
+
+  // Sem tela que abra para ela, o botão pergunta de novo ao servidor.
+  it('sem certeza e sem tela, o botão confere de novo', async () => {
+    comAcaoProposta();
+    AutonomiaGuideAPI.executarAcao
+      .mockRejectedValueOnce({
+        response: { status: 409, data: { acao_estado: 'sem_certeza' } },
+      })
+      .mockResolvedValueOnce({ data: { mensagem: 'Pronto, feito.' } });
+    wrapper = mountGuide();
+    await flushPromises();
+
+    await findByLabel(wrapper, 'AUTONOMIA_GUIDE.ACTION.CONFIRM').trigger(
+      'click'
+    );
+    await flushPromises();
+    expect(wrapper.get('[data-cartao-acao]').text()).toContain(
+      'AUTONOMIA_GUIDE.ACTION.NOT_SURE_CHECK'
+    );
+    await findByLabel(wrapper, 'AUTONOMIA_GUIDE.ACTION.CHECK_AGAIN').trigger(
+      'click'
+    );
+    await flushPromises();
+
+    expect(wrapper.get('[data-cartao-acao]').text()).toContain(
+      'Pronto, feito.'
+    );
+  });
+
   // #2889: feita em outra aba também mudou o registro; quem embute relê.
   it('tells the host screen when the action was already done in another tab', async () => {
     comAcaoProposta();
@@ -627,6 +726,54 @@ describe('AutonomiaGuideContainer', () => {
     expect(routerPush).toHaveBeenCalledWith({
       name: 'central_de_ajuda_artigo',
       params: { accountId: 1, ref: '02-04' },
+    });
+  });
+
+  // #4084 (3.1) — no celular o Guia cobre a tela: todo botão que leva a outro
+  // lugar mostra o lugar, inclusive artigo e conversa.
+  describe('sair do Guia', () => {
+    const larguraDaJanela = window.innerWidth;
+    const tela = largura => {
+      window.innerWidth = largura;
+      window.dispatchEvent(new Event('resize'));
+    };
+    const navegou = (para = {}, falha = undefined, de = {}) =>
+      aoNavegar.forEach(ouvir =>
+        ouvir({ query: {}, ...para }, { query: {}, ...de }, falha)
+      );
+    beforeEach(() => fecharGuia.mockClear());
+    afterEach(() => tela(larguraDaJanela));
+
+    it('no celular, qualquer navegação tira o Guia da frente', async () => {
+      tela(390);
+      wrapper = mountGuide();
+      await flushPromises();
+
+      navegou();
+      expect(fecharGuia).toHaveBeenCalledTimes(1);
+      // Já estava na tela: ela também tem que aparecer.
+      navegou({}, { type: 16 });
+      expect(fecharGuia).toHaveBeenCalledTimes(2);
+    });
+
+    it('fica quando a navegação foi impedida ou é o link que abre o Guia', async () => {
+      tela(390);
+      wrapper = mountGuide();
+      await flushPromises();
+
+      navegou({}, { type: 4 });
+      navegou({ query: { guia: 'aviso' } });
+      navegou({}, undefined, { query: { guia: 'aviso' } });
+      expect(fecharGuia).not.toHaveBeenCalled();
+    });
+
+    it('no computador ele fica ao lado, com o passo a passo', async () => {
+      tela(1280);
+      wrapper = mountGuide();
+      await flushPromises();
+
+      navegou();
+      expect(fecharGuia).not.toHaveBeenCalled();
     });
   });
 
@@ -924,16 +1071,14 @@ describe('AutonomiaGuideContainer', () => {
   it('opens the panel from the alert link and drops the parameter from the address', async () => {
     rotaAtual.query = { guia: 'aviso', outro: '1' };
     try {
+      mockPainel.value = false;
       wrapper = mountGuide();
       await flushPromises();
 
-      expect(atualizarUI).toHaveBeenCalledWith({
-        is_autonomia_guide_panel_open: true,
-        is_autonomia_copilot_panel_open: false,
-        is_contact_sidebar_open: false,
-      });
+      expect(abrirGuia).toHaveBeenCalledTimes(1);
       expect(routerReplace).toHaveBeenCalledWith({ query: { outro: '1' } });
     } finally {
+      mockPainel.value = true;
       delete rotaAtual.query;
     }
   });
@@ -942,9 +1087,7 @@ describe('AutonomiaGuideContainer', () => {
     wrapper = mountGuide();
     await flushPromises();
 
-    expect(atualizarUI).not.toHaveBeenCalledWith(
-      expect.objectContaining({ is_autonomia_guide_panel_open: true })
-    );
+    expect(abrirGuia).not.toHaveBeenCalled();
     expect(routerReplace).not.toHaveBeenCalled();
   });
 
@@ -1237,14 +1380,34 @@ describe('AutonomiaGuideContainer — voz e anexos', () => {
     expect(useAlert).toHaveBeenCalledWith('AUTONOMIA_GUIDE.FILE.LIMIT');
   });
 
-  it('anexo que falhou ao subir não ocupa vaga', async () => {
-    AutonomiaGuideAPI.enviarArquivo.mockRejectedValue(new Error('tipo'));
+  it('arquivo recusado sai do campo, com o motivo, e não ocupa vaga', async () => {
+    AutonomiaGuideAPI.enviarArquivo.mockRejectedValue({
+      response: { status: 422, data: { error: 'Mande uma foto ou um PDF.' } },
+    });
     wrapper = mountGuide();
 
     composer().vm.$emit('anexar', new File(['x'], 'a.exe'));
     await flushPromises();
 
-    expect(composer().props('vagas')).toBe(5);
+    expect(composer().props()).toMatchObject({
+      vagas: 5,
+      arquivos: [],
+      recado: 'Mande uma foto ou um PDF.',
+    });
+    expect(AutonomiaGuideAPI.enviarArquivo).toHaveBeenCalledTimes(1);
+    expect(useAlert).not.toHaveBeenCalled();
+  });
+
+  it('arquivo grande demais nem sobe', async () => {
+    wrapper = mountGuide();
+    const grande = new File(['x'], 'a.pdf');
+    Object.defineProperty(grande, 'size', { value: 25 * 1024 * 1024 + 1 });
+
+    composer().vm.$emit('anexar', grande);
+    await flushPromises();
+
+    expect(AutonomiaGuideAPI.enviarArquivo).not.toHaveBeenCalled();
+    expect(composer().props('recado')).toBe('AUTONOMIA_GUIDE.FILE.TOO_LARGE');
   });
 
   it('o composer avisa o limite e a tela mostra a mensagem', async () => {
@@ -1255,17 +1418,612 @@ describe('AutonomiaGuideContainer — voz e anexos', () => {
     expect(useAlert).toHaveBeenCalledWith('AUTONOMIA_GUIDE.FILE.LIMIT');
   });
 
-  it('não envia enquanto um anexo ainda está subindo', async () => {
-    AutonomiaGuideAPI.enviarArquivo.mockReturnValue(new Promise(() => {}));
-    wrapper = mountGuide();
+  // #4083 — a pessoa envia com a foto ainda subindo.
+  describe('mensagem enviada com o anexo ainda subindo', () => {
+    let subidas;
 
-    composer().vm.$emit('anexar', new File(['x'], 'a.pdf'));
-    await flushPromises();
+    const guia = () => useAutonomiaGuideStore();
+    const anexar = async nome => {
+      composer().vm.$emit(
+        'anexar',
+        new File(['x'], nome, { type: 'image/png' })
+      );
+      await flushPromises();
+    };
+    const mandar = async texto => {
+      expect(composer().props('onSend')(texto)).toBe(true);
+      await flushPromises();
+    };
+    const enviadas = () =>
+      AutonomiaGuideAPI.chat.mock.calls.map(([payload]) => payload.message);
+    // A queda de rede só aparece depois da segunda tentativa, que sai sozinha.
+    const cairARede = async () => {
+      subidas.at(-1).reject(new Error('rede'));
+      await vi.advanceTimersByTimeAsync(2000);
+      subidas.at(-1).reject(new Error('rede'));
+      await flushPromises();
+    };
 
-    expect(composer().props('onSend')('lê isso')).toBe(false);
-    expect(AutonomiaGuideAPI.chat).not.toHaveBeenCalled();
-    expect(useAlert).toHaveBeenCalledWith('AUTONOMIA_GUIDE.FILE.WAIT');
+    beforeEach(() => {
+      subidas = [];
+      AutonomiaGuideAPI.enviarArquivo.mockImplementation(
+        () =>
+          new Promise((resolve, reject) => {
+            subidas.push({
+              pronto: id => resolve({ data: { signed_id: id } }),
+              reject,
+            });
+          })
+      );
+      let pedidos = 0;
+      AutonomiaGuideAPI.chat.mockImplementation(({ juntoDe, conversaId }) => {
+        pedidos += 1;
+        return Promise.resolve({
+          data: {
+            id: `pedido-${pedidos}`,
+            status: 'pending',
+            // Sem conversa, cada pedido abre uma.
+            conversa_id: conversaId || 8 + pedidos,
+            ...(juntoDe ? { junto_de: juntoDe } : {}),
+          },
+        });
+      });
+      AutonomiaGuideAPI.resposta.mockResolvedValue({
+        data: { status: 'pending' },
+      });
+      wrapper = mountGuide();
+    });
+
+    it('o balão entra na hora, e a pergunta sai quando a foto termina', async () => {
+      await anexar('logo.png');
+      await mandar('usa este logo');
+
+      expect(guia().messages[0]).toMatchObject({
+        texto: 'usa este logo',
+        anexos: [{ nome: 'logo.png', estado: 'subindo' }],
+      });
+      expect(composer().props()).toMatchObject({ arquivos: [], isBusy: false });
+      expect(AutonomiaGuideAPI.chat).not.toHaveBeenCalled();
+
+      subidas[0].pronto('foto-1');
+      await flushPromises();
+
+      expect(AutonomiaGuideAPI.chat).toHaveBeenCalledTimes(1);
+      expect(AutonomiaGuideAPI.chat).toHaveBeenCalledWith(
+        expect.objectContaining({
+          message: 'usa este logo',
+          arquivos: ['foto-1'],
+          juntoDe: null,
+        })
+      );
+      expect(composer().props('isBusy')).toBe(true);
+      expect(guia().conversaAtual()).toBe(9);
+    });
+
+    it('com o Guia parado, o que ela escreve depois sai na ordem', async () => {
+      await anexar('logo.png');
+      await mandar('usa este logo');
+      await mandar('na mensagem da Rita');
+      expect(AutonomiaGuideAPI.chat).not.toHaveBeenCalled();
+
+      subidas[0].pronto('foto-1');
+      await flushPromises();
+
+      expect(enviadas()).toEqual(['usa este logo', 'na mensagem da Rita']);
+      expect(AutonomiaGuideAPI.chat).toHaveBeenLastCalledWith(
+        expect.objectContaining({ juntoDe: 'pedido-1' })
+      );
+    });
+
+    it('com o Guia trabalhando, o "pare" não espera a foto', async () => {
+      await perguntar(wrapper, 'monta a mensagem');
+      await anexar('logo.png');
+      await mandar('usa este logo');
+      await mandar('pare');
+
+      expect(enviadas()).toEqual(['monta a mensagem', 'pare']);
+
+      subidas[0].pronto('foto-1');
+      await flushPromises();
+
+      expect(AutonomiaGuideAPI.chat).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          message: 'usa este logo',
+          arquivos: ['foto-1'],
+          juntoDe: 'pedido-1',
+        })
+      );
+    });
+
+    it('a rede caiu: tenta de novo sozinho antes de incomodar', async () => {
+      await anexar('logo.png');
+      subidas[0].reject(new Error('rede'));
+      await flushPromises();
+      expect(composer().props('arquivos')[0].estado).toBe('subindo');
+
+      await vi.advanceTimersByTimeAsync(2000);
+      subidas[1].pronto('foto-1');
+      await flushPromises();
+
+      expect(composer().props('arquivos')[0].estado).toBe('pronto');
+    });
+
+    it('falhou no campo: um toque sobe de novo', async () => {
+      await anexar('logo.png');
+      await cairARede();
+      expect(composer().props('arquivos')[0].estado).toBe('erro');
+
+      composer().vm.$emit('subirDeNovo', composer().props('arquivos')[0].id);
+      await flushPromises();
+      subidas.at(-1).pronto('foto-1');
+      await flushPromises();
+
+      expect(composer().props('arquivos')[0].estado).toBe('pronto');
+    });
+
+    it('falhou depois de enviada: a mensagem espera com "Tentar de novo"', async () => {
+      await anexar('logo.png');
+      await mandar('usa este logo');
+      await cairARede();
+
+      expect(AutonomiaGuideAPI.chat).not.toHaveBeenCalled();
+      await wrapper.find('[data-nao-enviada] button').trigger('click');
+      await flushPromises();
+      expect(wrapper.find('[data-nao-enviada]').exists()).toBe(false);
+      subidas.at(-1).pronto('foto-1');
+      await flushPromises();
+
+      expect(AutonomiaGuideAPI.chat).toHaveBeenCalledTimes(1);
+      expect(AutonomiaGuideAPI.chat).toHaveBeenCalledWith(
+        expect.objectContaining({
+          message: 'usa este logo',
+          arquivos: ['foto-1'],
+        })
+      );
+    });
+
+    it('a internet caiu na hora de enviar: vai de novo como a mesma mensagem', async () => {
+      await anexar('logo.png');
+      await mandar('usa este logo');
+      AutonomiaGuideAPI.chat.mockRejectedValueOnce(new Error('rede'));
+      subidas[0].pronto('foto-1');
+      await flushPromises();
+      await wrapper.find('[data-nao-enviada] button').trigger('click');
+      await flushPromises();
+
+      const [primeira, segunda] = AutonomiaGuideAPI.chat.mock.calls.map(
+        ([payload]) => payload
+      );
+      expect(primeira.pedidoId).toBeTruthy();
+      expect(segunda.pedidoId).toBe(primeira.pedidoId);
+      expect(segunda.arquivos).toEqual(['foto-1']);
+      expect(guia().messages.map(m => m.texto)).toEqual(['usa este logo']);
+    });
+
+    it('a repetida é de antes: o "pare" vai para o pedido em curso', async () => {
+      await anexar('logo.png');
+      await mandar('usa este logo');
+      AutonomiaGuideAPI.chat.mockRejectedValueOnce(new Error('rede'));
+      subidas[0].pronto('foto-1');
+      await flushPromises();
+      await perguntar(wrapper, 'monta a mensagem');
+      AutonomiaGuideAPI.chat.mockResolvedValueOnce({
+        data: {
+          id: 'de-antes',
+          status: 'pending',
+          conversa_id: 9,
+          repetida: true,
+        },
+      });
+      await wrapper.find('[data-nao-enviada] button').trigger('click');
+      await flushPromises();
+      await mandar('pare');
+
+      expect(AutonomiaGuideAPI.chat).toHaveBeenLastCalledWith(
+        expect.objectContaining({ message: 'pare', juntoDe: 'pedido-1' })
+      );
+    });
+
+    it('a pergunta que falhou vai de novo igual; a foto nova espera no campo', async () => {
+      AutonomiaGuideAPI.chat.mockRejectedValueOnce(new Error('rede'));
+      await perguntar(wrapper, 'crie o contato da Rita');
+      await anexar('logo.png');
+      const deNovo = wrapper
+        .findAll('button')
+        .find(botao => botao.text().includes('AUTONOMIA_GUIDE.RETRY'));
+      await deNovo.trigger('click');
+      await flushPromises();
+
+      const [primeira, segunda] = AutonomiaGuideAPI.chat.mock.calls.map(
+        ([payload]) => payload
+      );
+      expect(segunda.message).toBe('crie o contato da Rita');
+      expect(segunda.pedidoId).toBe(primeira.pedidoId);
+      expect(composer().props('arquivos')).toHaveLength(1);
+    });
+
+    it('dois toques em enviar: a mensagem sai uma vez', async () => {
+      await anexar('logo.png');
+      await wrapper.find('textarea').setValue('usa este logo');
+      const formulario = wrapper.findComponent({ name: 'GuideComposer' });
+      formulario.find('form').trigger('submit');
+      formulario.find('form').trigger('submit');
+      await flushPromises();
+      subidas[0].pronto('foto-1');
+      await flushPromises();
+
+      expect(enviadas()).toEqual(['usa este logo']);
+      expect(guia().messages).toHaveLength(1);
+    });
+
+    it('fechou o painel com a foto subindo: a mensagem sai e fica na conversa', async () => {
+      await anexar('logo.png');
+      await mandar('usa este logo');
+      mockPainel.value = false;
+      await flushPromises();
+      expect(wrapper.find('textarea').exists()).toBe(false);
+      subidas[0].pronto('foto-1');
+      await flushPromises();
+      mockPainel.value = true;
+      await flushPromises();
+
+      expect(enviadas()).toEqual(['usa este logo']);
+      expect(guia().messages).toMatchObject([{ texto: 'usa este logo' }]);
+    });
+
+    it('a que não foi enviada fica fora do histórico da pergunta seguinte', async () => {
+      await anexar('logo.png');
+      await mandar('usa este logo');
+      await cairARede();
+      await mandar('quem espera resposta?');
+
+      expect(
+        AutonomiaGuideAPI.chat.mock.calls[0][0].history
+      ).not.toContainEqual({ role: 'user', content: 'usa este logo' });
+    });
+
+    it('recusada depois de enviada: o texto e os bons voltam para o campo', async () => {
+      await anexar('logo.png');
+      await anexar('planilha.exe');
+      await mandar('usa este logo');
+      subidas[0].pronto('foto-1');
+      subidas[1].reject({
+        response: { status: 422, data: { error: 'Mande uma foto ou um PDF.' } },
+      });
+      await flushPromises();
+
+      expect(AutonomiaGuideAPI.chat).not.toHaveBeenCalled();
+      expect(guia().messages).toHaveLength(0);
+      expect(composer().props('recado')).toBe('Mande uma foto ou um PDF.');
+      expect(composer().props('arquivos')).toMatchObject([
+        { nome: 'logo.png', estado: 'pronto' },
+      ]);
+      expect(composer().find('textarea').element.value).toBe('usa este logo');
+    });
+
+    it('"Nova conversa" com a foto subindo: a pergunta nova não espera', async () => {
+      await anexar('logo.png');
+      await mandar('usa este logo');
+      wrapper.findComponent({ name: 'GuideHeader' }).vm.$emit('reset');
+      await flushPromises();
+      await mandar('quantos leads tenho?');
+
+      expect(enviadas()).toEqual(['quantos leads tenho?']);
+      expect(composer().props('isBusy')).toBe(true);
+    });
+
+    it('outra conversa em curso: a da foto não entra no pedido dela', async () => {
+      await anexar('logo.png');
+      await mandar('usa este logo');
+      wrapper.findComponent({ name: 'GuideHeader' }).vm.$emit('reset');
+      await flushPromises();
+      await mandar('quantos leads tenho?');
+      subidas[0].pronto('foto-1');
+      await flushPromises();
+
+      expect(AutonomiaGuideAPI.chat).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          message: 'usa este logo',
+          juntoDe: null,
+          conversaId: null,
+        })
+      );
+      expect(guia().messages).toHaveLength(1);
+    });
+
+    it('a pergunta seguinte leva o arquivo da anterior, que ainda subia', async () => {
+      await anexar('proposta.pdf');
+      await mandar('lê esta proposta');
+      await mandar('qual é a validade dela?');
+      subidas[0].pronto('pdf-1');
+      await flushPromises();
+
+      expect(AutonomiaGuideAPI.chat).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          message: 'qual é a validade dela?',
+          arquivos: ['pdf-1'],
+        })
+      );
+    });
+
+    it('"Nova conversa" antes de as duas saírem: ficam na mesma conversa', async () => {
+      await anexar('logo.png');
+      await mandar('usa este logo');
+      await mandar('na mensagem da Rita');
+      wrapper.findComponent({ name: 'GuideHeader' }).vm.$emit('reset');
+      subidas[0].pronto('foto-1');
+      await flushPromises();
+
+      expect(enviadas()).toEqual(['usa este logo', 'na mensagem da Rita']);
+      expect(AutonomiaGuideAPI.chat).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          conversaId: 9,
+          juntoDe: 'pedido-1',
+          arquivos: ['foto-1'],
+        })
+      );
+      expect(guia().conversaAtual()).toBe(null);
+    });
+
+    it('a resposta chegou enquanto as fotos subiam: as duas descem, na ordem', async () => {
+      AutonomiaGuideAPI.chat.mockImplementation(({ message, juntoDe }) =>
+        Promise.resolve({
+          data: {
+            id: message,
+            status: 'pending',
+            // O primeiro pedido já terminou: não aceita mais ninguém.
+            ...(juntoDe && juntoDe !== 'quem espera?'
+              ? { junto_de: juntoDe }
+              : {}),
+          },
+        })
+      );
+      await perguntar(wrapper, 'quem espera?');
+      await anexar('a.png');
+      await mandar('foto A');
+      await anexar('b.png');
+      await mandar('foto B');
+      AutonomiaGuideAPI.resposta.mockResolvedValueOnce({
+        data: { status: 'done', available: true, text: 'A Rita.' },
+      });
+      await esperarUmaBusca();
+      subidas[0].pronto('foto-a');
+      await flushPromises();
+      subidas[1].pronto('foto-b');
+      await flushPromises();
+
+      expect(guia().messages.map(m => m.message.content)).toEqual([
+        'quem espera?',
+        'A Rita.',
+        'foto A',
+        'foto B',
+      ]);
+    });
+
+    it('falhou com outra conversa na tela: ao voltar, vai de novo com a foto', async () => {
+      await perguntar(wrapper, 'monta a mensagem');
+      await anexar('logo.png');
+      await mandar('usa este logo');
+      wrapper.findComponent({ name: 'GuideHeader' }).vm.$emit('reset');
+      await cairARede();
+      AutonomiaGuideAPI.conversa.mockResolvedValueOnce({
+        data: { id: 9, titulo: 'x', turnos: [] },
+      });
+      wrapper.findComponent({ name: 'GuideHeader' }).vm.$emit('historico');
+      await flushPromises();
+      wrapper.findComponent({ name: 'GuideHistorico' }).vm.$emit('abrir', 9);
+      await flushPromises();
+
+      expect(guia().messages).toMatchObject([
+        { texto: 'usa este logo', anexos: [{ nome: 'logo.png' }] },
+      ]);
+      await wrapper.find('[data-nao-enviada] button').trigger('click');
+      await flushPromises();
+      subidas.at(-1).pronto('foto-1');
+      await flushPromises();
+
+      expect(AutonomiaGuideAPI.chat).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          message: 'usa este logo',
+          arquivos: ['foto-1'],
+        })
+      );
+    });
+
+    it('voltou à conversa já com a resposta das duas: a segunda fica antes dela', async () => {
+      await anexar('a.png');
+      await mandar('foto A');
+      await anexar('b.png');
+      await mandar('foto B');
+      wrapper.findComponent({ name: 'GuideHeader' }).vm.$emit('reset');
+      let abrir;
+      AutonomiaGuideAPI.conversa.mockReturnValueOnce(
+        new Promise(resolve => {
+          abrir = resolve;
+        })
+      );
+      wrapper.findComponent({ name: 'GuideHeader' }).vm.$emit('historico');
+      await flushPromises();
+      wrapper.findComponent({ name: 'GuideHistorico' }).vm.$emit('abrir', 9);
+      subidas[0].pronto('foto-a');
+      subidas[1].pronto('foto-b');
+      await flushPromises();
+      abrir({
+        data: {
+          id: 9,
+          titulo: 'x',
+          turnos: [
+            {
+              id: 1,
+              pedido_id: 'pedido-1',
+              pergunta: 'foto A',
+              resposta: 'Usei as duas.',
+              status: 'done',
+            },
+          ],
+        },
+      });
+      await flushPromises();
+
+      expect(guia().messages.map(m => m.message.content)).toEqual([
+        'foto A',
+        'foto B',
+        'Usei as duas.',
+      ]);
+    });
+
+    it('trocou de conta antes de tentar de novo: o arquivo não vai para a outra', async () => {
+      await anexar('logo.png');
+      subidas[0].reject(new Error('rede'));
+      await flushPromises();
+      AutonomiaGuideAPI.accountIdFromRoute = '2';
+      await vi.advanceTimersByTimeAsync(2000);
+      delete AutonomiaGuideAPI.accountIdFromRoute;
+
+      expect(AutonomiaGuideAPI.enviarArquivo).toHaveBeenCalledTimes(1);
+    });
+
+    it('o pedido terminou antes das duas fotos: a segunda entra na pergunta da primeira', async () => {
+      AutonomiaGuideAPI.chat.mockImplementation(({ message, juntoDe }) =>
+        Promise.resolve({
+          data: {
+            id: message,
+            status: 'pending',
+            conversa_id: 9,
+            ...(juntoDe && juntoDe !== 'quem espera?'
+              ? { junto_de: juntoDe }
+              : {}),
+          },
+        })
+      );
+      await perguntar(wrapper, 'quem espera?');
+      await anexar('a.png');
+      await mandar('foto A');
+      await anexar('b.png');
+      await mandar('foto B');
+      subidas[0].pronto('foto-a');
+      await flushPromises();
+      subidas[1].pronto('foto-b');
+      await flushPromises();
+
+      expect(
+        AutonomiaGuideAPI.chat.mock.calls.map(([{ juntoDe }]) => juntoDe)
+      ).toEqual([undefined, 'quem espera?', 'foto A']);
+    });
+
+    it('as duas fotos terminam juntas: um pedido por vez, e a segunda entra no da primeira', async () => {
+      const aceitar = [];
+      AutonomiaGuideAPI.chat.mockImplementation(
+        ({ message, juntoDe }) =>
+          new Promise(resolve => {
+            aceitar.push(() =>
+              resolve({
+                data: {
+                  id: message,
+                  status: 'pending',
+                  conversa_id: 9,
+                  ...(juntoDe && juntoDe !== 'quem espera?'
+                    ? { junto_de: juntoDe }
+                    : {}),
+                },
+              })
+            );
+          })
+      );
+      await perguntar(wrapper, 'quem espera?');
+      aceitar[0]();
+      await flushPromises();
+      await anexar('a.png');
+      await mandar('foto A');
+      await anexar('b.png');
+      await mandar('foto B');
+      subidas[0].pronto('foto-a');
+      subidas[1].pronto('foto-b');
+      await flushPromises();
+      expect(enviadas()).toEqual(['quem espera?', 'foto A']);
+      // O texto puro não fica atrás delas.
+      await mandar('pare');
+      expect(enviadas()).toEqual(['quem espera?', 'foto A', 'pare']);
+      aceitar[1]();
+      await flushPromises();
+
+      expect(AutonomiaGuideAPI.chat).toHaveBeenLastCalledWith(
+        expect.objectContaining({ message: 'foto B', juntoDe: 'foto A' })
+      );
+    });
+
+    it('duas mensagens recusadas: o recado conta os dois arquivos', async () => {
+      await anexar('a.zip');
+      await mandar('lê este');
+      await anexar('b.zip');
+      await mandar('e este');
+      const recusa = { response: { status: 422, data: { error: 'Não.' } } };
+      subidas[0].reject(recusa);
+      await flushPromises();
+      subidas[1].reject(recusa);
+      await flushPromises();
+
+      expect(composer().props('recado')).toBe(
+        'AUTONOMIA_GUIDE.FILE.REFUSED_MANY'
+      );
+    });
+
+    it('dois arquivos recusados: um recado só', async () => {
+      await anexar('a.zip');
+      await anexar('b.zip');
+      const recusa = { response: { status: 422, data: { error: 'Não.' } } };
+      subidas.forEach(({ reject }) => reject(recusa));
+      await flushPromises();
+
+      expect(composer().props('recado')).toBe(
+        'AUTONOMIA_GUIDE.FILE.REFUSED_MANY'
+      );
+    });
   });
+
+  // #4083 — a foto colada no meio da resposta entra no trabalho em curso.
+  it.each([
+    ['usa este logo', 'usa este logo'],
+    ['', 'AUTONOMIA_GUIDE.FILE.DEFAULT_MESSAGE'],
+  ])(
+    'com o Guia trabalhando, a foto sai junto com o texto "%s"',
+    async (texto, message) => {
+      AutonomiaGuideAPI.chat
+        .mockResolvedValueOnce({ data: { id: 'pedido-1', status: 'pending' } })
+        .mockResolvedValueOnce({
+          data: { id: 'pedido-2', status: 'pending', junto_de: 'pedido-1' },
+        });
+      AutonomiaGuideAPI.resposta.mockResolvedValue({
+        data: { status: 'pending' },
+      });
+      AutonomiaGuideAPI.enviarArquivo.mockResolvedValue({
+        data: { signed_id: 'foto-1' },
+      });
+      wrapper = mountGuide();
+      await perguntar(wrapper, 'monta a mensagem');
+      composer().vm.$emit(
+        'anexar',
+        new File(['x'], 'a.png', { type: 'image/png' })
+      );
+      await flushPromises();
+
+      expect(composer().props('onSend')(texto)).toBe(true);
+      await flushPromises();
+
+      expect(AutonomiaGuideAPI.chat).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          message,
+          arquivos: ['foto-1'],
+          anexos: [{ nome: 'a.png', tipo: 'imagem' }],
+          juntoDe: 'pedido-1',
+        })
+      );
+      const doMeio = useAutonomiaGuideStore().messages.at(-1);
+      expect(doMeio.texto).toBe(texto);
+      expect(doMeio.anexos).toHaveLength(1);
+      expect(composer().props('arquivos')).toHaveLength(0);
+    }
+  );
 });
 
 // #861 — a conversa fica guardada: abrir o painel reabre a atual, e a pergunta
@@ -1389,6 +2147,25 @@ describe('AutonomiaGuideContainer — conversa guardada', () => {
     );
   });
 
+  // #4083 — e a tela que embute o Guia relê o que a ação mudou.
+  it('a ação que ficou sem desfecho busca o resultado sozinha e avisa a tela', async () => {
+    conversaGuardada([turno({ acao: ACAO, acao_estado: 'comecou' })]);
+    AutonomiaGuideAPI.executarAcao.mockRejectedValue({
+      response: {
+        status: 409,
+        data: { acao_estado: 'feita', mensagem: 'Pronto.' },
+      },
+    });
+    wrapper = mountGuide();
+    await flushPromises();
+
+    expect(AutonomiaGuideAPI.executarAcao).toHaveBeenCalledOnce();
+    expect(AutonomiaGuideAPI.executarAcao).toHaveBeenCalledWith(
+      expect.objectContaining({ pedidoId: 'p1', repeticao: true })
+    );
+    expect(wrapper.emitted('acaoConfirmada')).toEqual([[ACAO.nome]]);
+  });
+
   it('se a conversa não abre, diz isso e deixa começar outra', async () => {
     AutonomiaGuideAPI.conversaAtual.mockRejectedValueOnce(new Error('rede'));
     wrapper = mountGuide();
@@ -1473,6 +2250,132 @@ describe('AutonomiaGuideContainer — embutido', () => {
     expect(wrapper.find('[role="complementary"]').exists()).toBe(false);
   });
 
+  // #4083 — a mensagem com foto não se perde quando a tela embutida sai.
+  describe('a tela saiu com o arquivo da mensagem ainda subindo', () => {
+    let subida;
+
+    const enviarESair = async () => {
+      URL.createObjectURL = vi.fn(() => 'blob:local');
+      URL.revokeObjectURL = vi.fn();
+      AutonomiaGuideAPI.enviarArquivo.mockImplementation(
+        () =>
+          new Promise((resolve, reject) => {
+            subida = { resolve, reject };
+          })
+      );
+      rotaAtual.meta = { guiaEmbutido: true };
+      wrapper = montarEmbutido({
+        pedidoInicial: 'usa este logo',
+        anexosIniciais: [new File(['x'], 'logo.png', { type: 'image/png' })],
+      });
+      await flushPromises();
+      wrapper.unmount();
+      rotaAtual.meta = {};
+      wrapper = mountGuide();
+      await flushPromises();
+    };
+
+    it('subiu: o painel lateral busca a resposta', async () => {
+      pedidoAberto();
+      AutonomiaGuideAPI.resposta.mockResolvedValue({
+        data: { status: 'done', available: true, text: 'Pronto.' },
+      });
+      await enviarESair();
+      subida.resolve({ data: { signed_id: 'foto-1' } });
+      await flushPromises();
+      await esperarUmaBusca();
+      await flushPromises();
+
+      expect(
+        useAutonomiaGuideStore().messages.map(m => m.message.content)
+      ).toEqual(['usa este logo', 'Pronto.']);
+    });
+
+    it('duas perguntas próprias: o painel busca a resposta das duas, na ordem', async () => {
+      URL.createObjectURL = vi.fn(() => 'blob:local');
+      URL.revokeObjectURL = vi.fn();
+      const subidas = [];
+      AutonomiaGuideAPI.enviarArquivo.mockImplementation(
+        () =>
+          new Promise(resolve => {
+            subidas.push(resolve);
+          })
+      );
+      let pedidos = 0;
+      // Ninguém entra no pedido do outro: cada pergunta é própria.
+      AutonomiaGuideAPI.chat.mockImplementation(() => {
+        pedidos += 1;
+        return Promise.resolve({
+          data: { id: `pedido-${pedidos}`, status: 'pending', conversa_id: 9 },
+        });
+      });
+      AutonomiaGuideAPI.resposta.mockResolvedValue({
+        data: { status: 'pending' },
+      });
+      rotaAtual.meta = { guiaEmbutido: true };
+      wrapper = montarEmbutido({});
+      await flushPromises();
+      await perguntar(wrapper, 'quem espera?');
+      const enviarComFoto = async (nome, texto) => {
+        const campo = wrapper.findComponent({ name: 'GuideComposer' });
+        campo.vm.$emit('anexar', new File(['x'], nome, { type: 'image/png' }));
+        await flushPromises();
+        expect(campo.props('onSend')(texto)).toBe(true);
+        await flushPromises();
+      };
+      await enviarComFoto('a.png', 'foto A');
+      await enviarComFoto('b.png', 'foto B');
+      wrapper.unmount();
+      rotaAtual.meta = {};
+      wrapper = mountGuide();
+      await flushPromises();
+      subidas[0]({ data: { signed_id: 'a' } });
+      subidas[1]({ data: { signed_id: 'b' } });
+      await flushPromises();
+      AutonomiaGuideAPI.resposta.mockImplementation(id =>
+        Promise.resolve({
+          data: { status: 'done', available: true, text: `R de ${id}` },
+        })
+      );
+      for (let i = 0; i < 4; i += 1) {
+        // eslint-disable-next-line no-await-in-loop
+        await esperarUmaBusca();
+        // eslint-disable-next-line no-await-in-loop
+        await flushPromises();
+      }
+
+      expect(
+        useAutonomiaGuideStore()
+          .messages.filter(m => m.message_type === 'assistant')
+          .map(m => m.message.content)
+      ).toEqual(['R de pedido-1', 'R de pedido-2', 'R de pedido-3']);
+    });
+
+    it('recusado: a mensagem fica como não enviada, com o texto', async () => {
+      await enviarESair();
+      subida.reject({ response: { status: 422, data: { error: 'Não.' } } });
+      await flushPromises();
+
+      expect(useAutonomiaGuideStore().messages).toMatchObject([
+        { texto: 'usa este logo', naoEnviada: true },
+      ]);
+    });
+  });
+
+  it('pedido inicial com anexo grande demais: fica no campo e é dado como usado', async () => {
+    const grande = new File(['x'], 'video.mp4');
+    Object.defineProperty(grande, 'size', { value: 25 * 1024 * 1024 + 1 });
+    wrapper = montarEmbutido({
+      pedidoInicial: 'resume isto',
+      anexosIniciais: [grande],
+    });
+    await flushPromises();
+
+    expect(AutonomiaGuideAPI.chat).not.toHaveBeenCalled();
+    expect(wrapper.find('textarea').element.value).toBe('resume isto');
+    expect(wrapper.emitted('pedidoInicialEnviado')).toHaveLength(1);
+  });
+
   // Decisão da integração do lote 10: a página de Automações começa limpa — não
   // traz de volta a conversa guardada do painel lateral.
   it('embutido começa limpo: não reabre a conversa guardada', async () => {
@@ -1517,6 +2420,38 @@ describe('AutonomiaGuideContainer — embutido', () => {
     expect(
       useAutonomiaGuideStore().messages.map(m => m.message.content)
     ).toEqual(['monte a automação de lead', 'Montei a automação.']);
+  });
+
+  // #4083 — o painel lateral segue montado, escondido, atrás desta tela.
+  it('a ação sem desfecho é buscada por esta tela, que relê o que mudou', async () => {
+    rotaAtual.meta = { guiaEmbutido: true };
+    AutonomiaGuideAPI.conversaDaAutomacao.mockResolvedValueOnce({
+      data: {
+        id: 5,
+        titulo: 'lead',
+        turnos: [
+          {
+            ...turnoDaAutomacao,
+            acao: { nome: 'x', dados: {}, descricao: { frase: 'Ligar?' } },
+            acao_estado: 'comecou',
+          },
+        ],
+      },
+    });
+    AutonomiaGuideAPI.executarAcao.mockRejectedValue({
+      response: {
+        status: 409,
+        data: { acao_estado: 'feita', mensagem: 'Pronto.' },
+      },
+    });
+    const lateral = mountGuide();
+    wrapper = montarEmbutido({ automacaoId: 8 });
+    await flushPromises();
+    lateral.unmount();
+
+    expect(AutonomiaGuideAPI.executarAcao).toHaveBeenCalledOnce();
+    expect(lateral.emitted('acaoConfirmada')).toBeUndefined();
+    expect(wrapper.emitted('acaoConfirmada')).toEqual([['x']]);
   });
 
   it('a conversa que já está na tela (a que criou a automação) fica como está', async () => {
@@ -2053,6 +2988,9 @@ describe('AutonomiaGuideContainer — nunca no escuro', () => {
     const textarea = await perguntar(wrapper, 'cria três etiquetas');
 
     expect(textarea.attributes('readonly')).toBeUndefined();
+    expect(textarea.attributes('placeholder')).toBe(
+      'AUTONOMIA_GUIDE.PLACEHOLDER_WORKING'
+    );
     expect(wrapper.text()).toContain('AUTONOMIA_GUIDE.WRITE_WHILE_WORKING');
   });
 
@@ -2200,6 +3138,139 @@ describe('AutonomiaGuideContainer — nunca no escuro', () => {
       ['assistant', 'Você tem 12 contatos.'],
     ]);
   });
+
+  // Sem o texto ao vivo (cabo fora), a resposta entra pronta.
+  it('a resposta que chega pronta é mostrada pelo começo', async () => {
+    pedidoAberto();
+    AutonomiaGuideAPI.resposta.mockResolvedValue({
+      data: { status: 'done', available: true, text: 'Você tem 12 contatos.' },
+    });
+    wrapper = mountGuide();
+    await perguntar(wrapper, 'quantos contatos tenho?');
+
+    const conversa = wrapper.find('[role="log"]').element;
+    Object.defineProperties(conversa, {
+      scrollHeight: { value: 2000 },
+      clientHeight: { value: 500 },
+    });
+    conversa.scrollTop = 400;
+    const medida = vi
+      .spyOn(Element.prototype, 'getBoundingClientRect')
+      .mockImplementation(function medir() {
+        return { top: this === conversa ? 0 : 800 - conversa.scrollTop };
+      });
+    await esperarUmaBusca();
+    await flushPromises();
+    medida.mockRestore();
+
+    // O começo da resposta (800) encosta no topo, com a folga de 16.
+    expect(conversa.scrollTop).toBe(784);
+  });
+
+  it('com outra pergunta na fila, a resposta pronta não sai de vista', async () => {
+    AutonomiaGuideAPI.chat
+      .mockResolvedValueOnce({ data: { id: 'pedido-1', status: 'pending' } })
+      .mockResolvedValueOnce({ data: { id: 'pedido-2', status: 'pending' } });
+    AutonomiaGuideAPI.resposta.mockImplementation(id =>
+      Promise.resolve({
+        data:
+          id === 'pedido-1'
+            ? { status: 'done', available: true, text: 'Resposta longa.' }
+            : { status: 'pending' },
+      })
+    );
+    wrapper = mountGuide();
+    await perguntar(wrapper, 'quantos contatos tenho?');
+    await perguntar(wrapper, 'e quantos funis?');
+
+    const conversa = wrapper.find('[role="log"]').element;
+    Object.defineProperties(conversa, {
+      scrollHeight: { value: 3000 },
+      clientHeight: { value: 500 },
+    });
+    conversa.scrollTop = 400;
+    // A resposta entra no lugar do cartão de espera (800); o próximo cartão de
+    // espera vai para depois dela.
+    const medida = vi
+      .spyOn(Element.prototype, 'getBoundingClientRect')
+      .mockImplementation(function medir() {
+        if (this === conversa) return { top: 0 };
+        const depoisDaResposta =
+          this.matches('[data-ao-vivo]') &&
+          conversa.querySelector('[data-fala-do-guia]');
+        return { top: (depoisDaResposta ? 2800 : 800) - conversa.scrollTop };
+      });
+    await esperarUmaBusca();
+    await flushPromises();
+    medida.mockRestore();
+
+    expect(conversa.scrollTop).toBe(400);
+  });
+
+  // #4084 — tocou em "Ir para a tela": a conversa para nos passos, mesmo com a
+  // resposta seguinte chegando.
+  it.each([
+    ['já rolava', 3000, 2500, 184],
+    ['ainda cabia inteira', 500, 0, 0],
+  ])(
+    'seguindo os passos, a próxima resposta não tira a pessoa deles: a conversa %s',
+    async (_, alturaAntes, rolagem, nosPassos) => {
+      useAutonomiaGuideStore().addAssistantMessage({
+        content: 'Vá em Etiquetas.',
+        navigations: [
+          {
+            route_name: 'labels_list',
+            params: {},
+            highlight: null,
+            rotulo: '',
+          },
+        ],
+      });
+      pedidoAberto();
+      AutonomiaGuideAPI.resposta.mockResolvedValue({
+        data: { status: 'done', available: true, text: 'Outra resposta.' },
+      });
+      wrapper = mountGuide();
+      await perguntar(wrapper, 'e os funis?');
+
+      const conversa = wrapper.find('[role="log"]').element;
+      let altura = alturaAntes;
+      let topo = rolagem;
+      // Como no navegador: não rola além do que existe.
+      Object.defineProperties(conversa, {
+        scrollHeight: { get: () => altura },
+        clientHeight: { value: 500 },
+        scrollTop: {
+          get: () => topo,
+          set: valor => {
+            topo = Math.max(0, Math.min(valor, altura - 500));
+          },
+        },
+      });
+      const primeira = conversa.querySelector('[data-fala]');
+      const medida = vi
+        .spyOn(Element.prototype, 'getBoundingClientRect')
+        .mockImplementation(function medir() {
+          if (this === conversa) return { top: 0 };
+          return {
+            top:
+              (this === primeira ? nosPassos + 16 : 2000) - conversa.scrollTop,
+          };
+        });
+      await findByLabel(wrapper, 'AUTONOMIA_GUIDE.GO_TO_SCREEN').trigger(
+        'click'
+      );
+      expect(conversa.scrollTop).toBe(nosPassos);
+
+      altura = 3000;
+      await esperarUmaBusca();
+      await flushPromises();
+      medida.mockRestore();
+
+      expect(conteudos()).toHaveLength(3);
+      expect(conversa.scrollTop).toBe(nosPassos);
+    }
+  );
 
   it('Guia fora do ar fica escrito na conversa, com o Tentar de novo', async () => {
     pedidoAberto();
@@ -2415,6 +3486,13 @@ describe('AutonomiaGuideContainer — nunca no escuro', () => {
       retomar: { id: 'pedido-1', pergunta: 'cria o contato Ana' },
     });
 
+    // #4084: um aviso que chega depois não tira o botão.
+    useAutonomiaGuideStore().acrescentarAvisos([
+      { aviso_id: 7, status: 'done', resposta: 'Uma caixa caiu.' },
+    ]);
+    await flushPromises();
+    expect(wrapper.findAll('[data-tentar-de-novo]')).toHaveLength(1);
+
     await wrapper.find('[data-tentar-de-novo]').trigger('click');
     await esperarUmaBusca();
     await flushPromises();
@@ -2441,7 +3519,7 @@ describe('AutonomiaGuideContainer — nunca no escuro', () => {
   });
 
   // O "pare" que não chegou: a pessoa precisa saber que o pedido anterior segue.
-  it('mensagem do meio que não chega diz que o pedido anterior continua', async () => {
+  it('mensagem do meio que não chega diz, e vai de novo com um toque', async () => {
     AutonomiaGuideAPI.chat
       .mockResolvedValueOnce({ data: { id: 'pedido-1', status: 'pending' } })
       .mockRejectedValueOnce({ response: { status: 503 } });
@@ -2455,8 +3533,513 @@ describe('AutonomiaGuideContainer — nunca no escuro', () => {
     await flushPromises();
 
     expect(useAutonomiaGuideStore().messages.at(-1)).toMatchObject({
-      message: { content: 'AUTONOMIA_GUIDE.MID_WORK_NOT_SENT' },
-      repetir: 'pensei melhor, pare',
+      texto: 'pensei melhor, pare',
+      naoEnviada: true,
+    });
+    AutonomiaGuideAPI.chat.mockResolvedValueOnce({
+      data: { id: 'pedido-2', status: 'pending', junto_de: 'pedido-1' },
+    });
+    await wrapper.find('[data-nao-enviada] button').trigger('click');
+    await flushPromises();
+    expect(AutonomiaGuideAPI.chat).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        message: 'pensei melhor, pare',
+        juntoDe: 'pedido-1',
+      })
+    );
+  });
+
+  // A mensagem do meio ainda ia quando a pessoa abriu outra conversa: o que
+  // voltar é da anterior.
+  describe('outra conversa aberta antes de a mensagem do meio voltar', () => {
+    let voltar;
+    let falhar;
+
+    const cabecalho = evento =>
+      wrapper.findComponent({ name: 'GuideHeader' }).vm.$emit(evento);
+    const abrirGuardada = async id => {
+      cabecalho('historico');
+      await flushPromises();
+      wrapper.findComponent({ name: 'GuideHistorico' }).vm.$emit('abrir', id);
+      await flushPromises();
+    };
+    const guardada = (id, turnos) => ({ data: { id, titulo: 'x', turnos } });
+    const turno = (pedido, pergunta, resposta) => ({
+      pedido_id: pedido,
+      pergunta,
+      resposta,
+      status: 'done',
+    });
+
+    beforeEach(async () => {
+      AutonomiaGuideAPI.chat
+        .mockResolvedValueOnce({
+          data: { id: 'pedido-1', status: 'pending', conversa_id: 1 },
+        })
+        .mockImplementationOnce(
+          () =>
+            new Promise((resolve, reject) => {
+              voltar = data => resolve({ data });
+              falhar = reject;
+            })
+        );
+      AutonomiaGuideAPI.resposta.mockResolvedValue({
+        data: { status: 'pending' },
+      });
+      wrapper = mountGuide();
+      await perguntar(wrapper, 'cria três etiquetas');
+      await perguntar(wrapper, 'e mais uma');
+    });
+
+    it('voltou como pergunta própria: a resposta não cai na conversa nova', async () => {
+      cabecalho('reset');
+      AutonomiaGuideAPI.resposta.mockResolvedValue({
+        data: { status: 'done', available: true, text: 'Criei a quarta.' },
+      });
+      voltar({ id: 'pedido-2', status: 'pending' });
+      await flushPromises();
+      await esperarUmaBusca();
+      await flushPromises();
+
+      expect(AutonomiaGuideAPI.resposta).not.toHaveBeenCalledWith('pedido-2');
+      expect(conteudos()).toEqual([]);
+    });
+
+    it('voltou com erro: o "Tentar de novo" não cai na conversa nova', async () => {
+      cabecalho('reset');
+      falhar({ response: { status: 503 } });
+      await flushPromises();
+
+      expect(conteudos()).toEqual([]);
+    });
+
+    it('não chegou: ao voltar à conversa, a mensagem está lá com o "Tentar de novo"', async () => {
+      cabecalho('reset');
+      falhar({ response: { status: 503 } });
+      await flushPromises();
+      AutonomiaGuideAPI.conversa.mockResolvedValueOnce(
+        guardada(1, [
+          turno('pedido-1', 'cria três etiquetas', 'Criei as três.'),
+        ])
+      );
+      await abrirGuardada(1);
+
+      expect(conteudos()).toEqual([
+        ['user', 'cria três etiquetas'],
+        ['assistant', 'Criei as três.'],
+        ['user', 'e mais uma'],
+      ]);
+      expect(useAutonomiaGuideStore().messages.at(-1).naoEnviada).toBe(true);
+    });
+
+    it('o envio deu erro, mas chegou: a conversa reaberta não a repete', async () => {
+      cabecalho('reset');
+      falhar(new Error('rede'));
+      await flushPromises();
+      AutonomiaGuideAPI.conversa.mockResolvedValueOnce(
+        guardada(1, [turno('pedido-2', 'e mais uma', 'Criei a quarta.')])
+      );
+      await abrirGuardada(1);
+
+      expect(conteudos()).toEqual([
+        ['user', 'e mais uma'],
+        ['assistant', 'Criei a quarta.'],
+      ]);
+    });
+
+    it('não chegou, e o texto é igual ao de antes: ela volta do mesmo jeito', async () => {
+      AutonomiaGuideAPI.chat.mockReturnValueOnce(
+        new Promise((_, reject) => {
+          falhar = reject;
+        })
+      );
+      await perguntar(wrapper, 'cria três etiquetas');
+      cabecalho('reset');
+      falhar({ response: { status: 503 } });
+      await flushPromises();
+      AutonomiaGuideAPI.conversa.mockResolvedValueOnce(
+        guardada(1, [
+          turno('pedido-1', 'cria três etiquetas', 'Criei as três.'),
+        ])
+      );
+      await abrirGuardada(1);
+
+      expect(conteudos().slice(2)).toEqual([['user', 'cria três etiquetas']]);
+      expect(useAutonomiaGuideStore().messages.at(-1).naoEnviada).toBe(true);
+    });
+
+    it('a pergunta em curso falha depois: o "Tentar de novo" é dela, não da que voltou', async () => {
+      AutonomiaGuideAPI.conversa.mockResolvedValueOnce(
+        guardada(1, [
+          {
+            ...turno('pedido-1', 'cria três etiquetas', null),
+            status: 'pending',
+          },
+        ])
+      );
+      await abrirGuardada(1);
+      voltar({ id: 'pedido-2', status: 'pending' });
+      await flushPromises();
+      AutonomiaGuideAPI.resposta.mockImplementation(id =>
+        Promise.resolve({
+          data: { status: id === 'pedido-1' ? 'failed' : 'pending' },
+        })
+      );
+      await esperarUmaBusca();
+      await flushPromises();
+
+      expect(useAutonomiaGuideStore().messages.at(-1).repetir).toBe(
+        'cria três etiquetas'
+      );
+    });
+
+    it('a conversa reabriu já com a resposta: ela não aparece duas vezes', async () => {
+      AutonomiaGuideAPI.conversa.mockResolvedValueOnce(
+        guardada(1, [
+          turno('pedido-1', 'cria três etiquetas', 'Criei as três.'),
+          turno('pedido-2', 'e mais uma', 'Criei a quarta.'),
+        ])
+      );
+      await abrirGuardada(1);
+      voltar({ id: 'pedido-2', status: 'pending' });
+      await flushPromises();
+      await esperarUmaBusca();
+      await flushPromises();
+
+      expect(AutonomiaGuideAPI.resposta).not.toHaveBeenCalledWith('pedido-2');
+      expect(conteudos()).toHaveLength(4);
+    });
+
+    it('já respondida junto: a mensagem volta antes da resposta', async () => {
+      AutonomiaGuideAPI.conversa.mockResolvedValueOnce(
+        guardada(1, [
+          turno('pedido-1', 'cria três etiquetas', 'Criei as quatro.'),
+        ])
+      );
+      await abrirGuardada(1);
+      voltar({ id: 'pedido-2', status: 'pending', junto_de: 'pedido-1' });
+      await flushPromises();
+
+      expect(conteudos()).toEqual([
+        ['user', 'cria três etiquetas'],
+        ['user', 'e mais uma'],
+        ['assistant', 'Criei as quatro.'],
+      ]);
+    });
+
+    it('a resposta está lá quando a pessoa reabre a conversa anterior', async () => {
+      cabecalho('reset');
+      voltar({ id: 'pedido-2', status: 'pending' });
+      await flushPromises();
+      AutonomiaGuideAPI.conversa.mockResolvedValueOnce(
+        guardada(1, [
+          turno('pedido-1', 'cria três etiquetas', 'Criei as três.'),
+          turno('pedido-2', 'e mais uma', 'Criei a quarta.'),
+        ])
+      );
+      await abrirGuardada(1);
+
+      expect(conteudos()).toEqual([
+        ['user', 'cria três etiquetas'],
+        ['assistant', 'Criei as três.'],
+        ['user', 'e mais uma'],
+        ['assistant', 'Criei a quarta.'],
+      ]);
+    });
+
+    it('voltou enquanto outra conversa abria: ela abre, e só ela aparece', async () => {
+      let abrir;
+      AutonomiaGuideAPI.conversa.mockReturnValueOnce(
+        new Promise(resolve => {
+          abrir = resolve;
+        })
+      );
+      await abrirGuardada(7);
+      voltar({ id: 'pedido-2', status: 'pending' });
+      await flushPromises();
+      abrir(guardada(7, [turno('p7', 'quantos funis?', 'São 3.')]));
+      await flushPromises();
+      await esperarUmaBusca();
+      await flushPromises();
+
+      expect(AutonomiaGuideAPI.resposta).not.toHaveBeenCalledWith('pedido-2');
+      expect(conteudos()).toEqual([
+        ['user', 'quantos funis?'],
+        ['assistant', 'São 3.'],
+      ]);
+    });
+
+    it('a mesma conversa abria com o histórico de antes: a resposta aparece', async () => {
+      let abrir;
+      AutonomiaGuideAPI.conversa.mockReturnValueOnce(
+        new Promise(resolve => {
+          abrir = resolve;
+        })
+      );
+      AutonomiaGuideAPI.resposta.mockResolvedValue({
+        data: { status: 'done', available: true, text: 'Criei a quarta.' },
+      });
+      await abrirGuardada(1);
+      voltar({ id: 'pedido-2', status: 'pending' });
+      await flushPromises();
+      abrir(
+        guardada(1, [
+          turno('pedido-1', 'cria três etiquetas', 'Criei as três.'),
+        ])
+      );
+      await flushPromises();
+      await esperarUmaBusca();
+      await flushPromises();
+
+      expect(conteudos()).toEqual([
+        ['user', 'cria três etiquetas'],
+        ['assistant', 'Criei as três.'],
+        ['user', 'e mais uma'],
+        ['assistant', 'Criei a quarta.'],
+      ]);
+    });
+
+    // O servidor ainda não tinha a mensagem quando a conversa reabriu.
+    describe('a pessoa reabriu a mesma conversa', () => {
+      const criadas = turno(
+        'pedido-1',
+        'cria três etiquetas',
+        'Criei as três.'
+      );
+
+      beforeEach(async () => {
+        AutonomiaGuideAPI.conversa.mockResolvedValueOnce(
+          guardada(1, [criadas])
+        );
+        await abrirGuardada(1);
+      });
+
+      it('a mensagem chegou: a resposta aparece, sem apagar o que está na tela', async () => {
+        AutonomiaGuideAPI.resposta.mockResolvedValue({
+          data: { status: 'done', available: true, text: 'Criei a quarta.' },
+        });
+        voltar({ id: 'pedido-2', status: 'pending' });
+        await flushPromises();
+        await esperarUmaBusca();
+        await flushPromises();
+
+        expect(AutonomiaGuideAPI.conversa).toHaveBeenCalledTimes(1);
+        expect(conteudos()).toEqual([
+          ['user', 'cria três etiquetas'],
+          ['assistant', 'Criei as três.'],
+          ['user', 'e mais uma'],
+          ['assistant', 'Criei a quarta.'],
+        ]);
+      });
+
+      it('há outra pergunta em curso: ela não é interrompida, e as duas são respondidas', async () => {
+        AutonomiaGuideAPI.chat.mockResolvedValueOnce({
+          data: { id: 'pedido-3', status: 'pending', conversa_id: 1 },
+        });
+        await perguntar(wrapper, 'quantas tenho?');
+        AutonomiaGuideAPI.resposta.mockImplementation(id =>
+          Promise.resolve({
+            data: {
+              status: 'done',
+              available: true,
+              text: id === 'pedido-3' ? 'Tem 3.' : 'Criei a quarta.',
+            },
+          })
+        );
+        voltar({ id: 'pedido-2', status: 'pending' });
+        await flushPromises();
+        await esperarUmaBusca();
+        await flushPromises();
+        await esperarUmaBusca();
+        await flushPromises();
+
+        expect(AutonomiaGuideAPI.conversa).toHaveBeenCalledTimes(1);
+        expect(conteudos().slice(2)).toEqual([
+          ['user', 'quantas tenho?'],
+          ['user', 'e mais uma'],
+          ['assistant', 'Tem 3.'],
+          ['assistant', 'Criei a quarta.'],
+        ]);
+      });
+
+      it('a outra pergunta não chegou ao servidor: a resposta em espera aparece', async () => {
+        let falharEnvio;
+        AutonomiaGuideAPI.chat.mockReturnValueOnce(
+          new Promise((resolve, reject) => {
+            falharEnvio = reject;
+          })
+        );
+        AutonomiaGuideAPI.resposta.mockResolvedValue({
+          data: { status: 'done', available: true, text: 'Criei a quarta.' },
+        });
+        await perguntar(wrapper, 'quantas tenho?');
+        voltar({ id: 'pedido-2', status: 'pending' });
+        await flushPromises();
+        falharEnvio({ response: { status: 503 } });
+        await flushPromises();
+        await esperarUmaBusca();
+        await flushPromises();
+
+        expect(conteudos().at(-1)).toEqual(['assistant', 'Criei a quarta.']);
+      });
+
+      it('a outra pergunta não chegou: o "Tentar de novo" é dela, não da que voltou', async () => {
+        let falharEnvio;
+        AutonomiaGuideAPI.chat.mockReturnValueOnce(
+          new Promise((resolve, reject) => {
+            falharEnvio = reject;
+          })
+        );
+        await perguntar(wrapper, 'quantas tenho?');
+        voltar({ id: 'pedido-2', status: 'pending' });
+        await flushPromises();
+        falharEnvio({ response: { status: 503 } });
+        await flushPromises();
+
+        expect(useAutonomiaGuideStore().messages.at(-1).repetir).toBe(
+          'quantas tenho?'
+        );
+      });
+
+      it('um áudio em curso não é interrompido, e se ele falha a resposta aparece', async () => {
+        URL.createObjectURL = vi.fn(() => 'blob:local');
+        URL.revokeObjectURL = vi.fn();
+        let falharAudio;
+        AutonomiaGuideAPI.transcrever.mockReturnValueOnce(
+          new Promise((resolve, reject) => {
+            falharAudio = reject;
+          })
+        );
+        AutonomiaGuideAPI.resposta.mockResolvedValue({
+          data: { status: 'done', available: true, text: 'Criei a quarta.' },
+        });
+        wrapper.findComponent({ name: 'GuideComposer' }).props('onEnviarVoz')({
+          audio: new Blob(['ogg'], { type: 'audio/ogg' }),
+          duracao: 2,
+        });
+        voltar({ id: 'pedido-2', status: 'pending' });
+        await flushPromises();
+        expect(AutonomiaGuideAPI.conversa).toHaveBeenCalledTimes(1);
+
+        falharAudio(new Error('rede'));
+        await flushPromises();
+        await esperarUmaBusca();
+        await flushPromises();
+
+        expect(wrapper.text()).toContain('AUTONOMIA_GUIDE.VOICE.FAILED');
+        expect(conteudos().at(-1)).toEqual(['assistant', 'Criei a quarta.']);
+      });
+
+      it('a mensagem não chegou: dá para tentar de novo', async () => {
+        falhar({ response: { status: 503 } });
+        await flushPromises();
+
+        expect(useAutonomiaGuideStore().messages.at(-1)).toMatchObject({
+          texto: 'e mais uma',
+          naoEnviada: true,
+        });
+      });
+    });
+
+    it('a pessoa perguntou outra coisa com uma conversa abrindo: as duas são respondidas, na ordem', async () => {
+      let abrir;
+      AutonomiaGuideAPI.conversa.mockReturnValueOnce(
+        new Promise(resolve => {
+          abrir = resolve;
+        })
+      );
+      await abrirGuardada(7);
+      AutonomiaGuideAPI.chat.mockResolvedValueOnce({
+        data: { id: 'pedido-3', status: 'pending', conversa_id: 1 },
+      });
+      await perguntar(wrapper, 'quantas tenho?');
+      voltar({ id: 'pedido-2', status: 'pending' });
+      await flushPromises();
+      abrir(guardada(7, [turno('p7', 'quantos funis?', 'São 3.')]));
+      await flushPromises();
+      AutonomiaGuideAPI.resposta.mockImplementation(id =>
+        Promise.resolve({
+          data: { status: 'done', available: true, text: `resposta ${id}` },
+        })
+      );
+      await esperarUmaBusca();
+      await flushPromises();
+      await esperarUmaBusca();
+      await flushPromises();
+
+      expect(conteudos().slice(-2)).toEqual([
+        ['assistant', 'resposta pedido-2'],
+        ['assistant', 'resposta pedido-3'],
+      ]);
+    });
+
+    it('duas conversas abrindo: a mensagem que voltou não impede a última de abrir', async () => {
+      const abrir = [];
+      const abrindo = () =>
+        new Promise(resolve => {
+          abrir.push(resolve);
+        });
+      AutonomiaGuideAPI.conversa
+        .mockImplementationOnce(abrindo)
+        .mockImplementationOnce(abrindo);
+      await abrirGuardada(7);
+      await abrirGuardada(8);
+      voltar({ id: 'pedido-2', status: 'pending' });
+      await flushPromises();
+      abrir[0](guardada(7, [turno('p7', 'quantos funis?', 'São 3.')]));
+      await flushPromises();
+      abrir[1](guardada(8, [turno('p8', 'quantos times?', 'São 2.')]));
+      await flushPromises();
+
+      expect(conteudos()).toEqual([
+        ['user', 'quantos times?'],
+        ['assistant', 'São 2.'],
+      ]);
+    });
+
+    it('a outra conversa não abriu: a pergunta é respondida na que ficou', async () => {
+      let recusar;
+      AutonomiaGuideAPI.conversa.mockReturnValueOnce(
+        new Promise((resolve, reject) => {
+          recusar = reject;
+        })
+      );
+      await abrirGuardada(7);
+      voltar({ id: 'pedido-2', status: 'pending' });
+      await flushPromises();
+      AutonomiaGuideAPI.resposta.mockResolvedValue({
+        data: { status: 'done', available: true, text: 'Criei a quarta.' },
+      });
+      recusar(new Error('sem rede'));
+      await flushPromises();
+      await esperarUmaBusca();
+      await flushPromises();
+
+      expect(AutonomiaGuideAPI.resposta).toHaveBeenLastCalledWith('pedido-2');
+      expect(conteudos().at(-1)).toEqual(['assistant', 'Criei a quarta.']);
+    });
+
+    it('a pergunta que esperava na fila não é respondida na conversa aberta depois', async () => {
+      voltar({ id: 'pedido-2', status: 'pending' });
+      await flushPromises();
+      AutonomiaGuideAPI.conversa.mockResolvedValueOnce(
+        guardada(7, [turno('p7', 'quantos funis?', 'São 3.')])
+      );
+      await abrirGuardada(7);
+      AutonomiaGuideAPI.chat.mockResolvedValueOnce({
+        data: { id: 'pedido-3', status: 'pending' },
+      });
+      AutonomiaGuideAPI.resposta.mockResolvedValue({
+        data: { status: 'done', available: true, text: 'Vendas.' },
+      });
+      await perguntar(wrapper, 'qual é o maior?');
+      await esperarUmaBusca();
+      await flushPromises();
+      await esperarUmaBusca();
+      await flushPromises();
+
+      expect(AutonomiaGuideAPI.resposta).not.toHaveBeenCalledWith('pedido-2');
+      expect(conteudos().at(-1)).toEqual(['assistant', 'Vendas.']);
     });
   });
 });

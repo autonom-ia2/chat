@@ -44,7 +44,8 @@ class Autonomia::Agents::Tools::Native::GuiaFormato < Autonomia::Agents::Tools::
     return ::Autonomia::Guide::Acoes.so_na_tela(acao) if ::Autonomia::Guide::Acoes::SO_NA_TELA.key?(acao)
     return fora_do_catalogo(acao) unless @operador.acoes.catalogo.include?(acao)
 
-    formato = ::Autonomia::Guide::Formatos.resumo_para_o_modelo(acao, campo: @params['campo'].to_s.strip.presence)
+    campo = @params['campo'].to_s.strip.presence
+    formato = ::Autonomia::Guide::Formatos.resumo_para_o_modelo(acao, campo: campo, conta: @operador.account)
     return sem_formato(acao) if formato.nil?
 
     [formato, (sem_volta unless @operador.acoes.desfazivel?(acao))].compact.join("\n")

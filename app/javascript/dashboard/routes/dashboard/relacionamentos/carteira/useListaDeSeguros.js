@@ -4,6 +4,8 @@
 // #2898 — `grupoInicial` é o grupo que o endereço pediu (`?grupo=`) e
 // `temporario` o grupo "Não renovaram" que entra no fim da barra quando a tela
 // de resultados leva até ele.
+// #4066 — o grupo "PDF para conferir" só entra na barra de quem pode editar
+// (para os outros a contagem nem vem) e, quando zera, a lista volta a "Todos".
 import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import {
@@ -14,6 +16,7 @@ import {
 } from '../fonte/carteiraFonte';
 import {
   GRUPO_PADRAO_DE_SEGUROS,
+  GRUPO_PDF_PARA_CONFERIR,
   GRUPO_VENCIDO,
   gruposDaBarra,
 } from '../fonte/gruposDeSeguros';
@@ -38,11 +41,15 @@ export const useListaDeSeguros = (
 
   const daBarra = gruposDaBarra(temporario);
   const grupos = computed(() =>
-    daBarra.map(({ id, nome }) => ({
-      id,
-      nome: t(nome),
-      total: lista.contagens.value[id],
-    }))
+    daBarra
+      .map(({ id, nome }) => ({
+        id,
+        nome: t(nome),
+        total: lista.contagens.value[id],
+      }))
+      .filter(
+        ({ id, total }) => id !== GRUPO_PDF_PARA_CONFERIR || total !== undefined
+      )
   );
   const explicacao = computed(() => {
     const atual = daBarra.find(g => g.id === lista.grupo.value);
@@ -61,6 +68,12 @@ export const useListaDeSeguros = (
     contagensLidas.value = true;
     if (lista.busca.value || lista.filtrosAtivos.value) return;
     vencidos.value = contagens[GRUPO_VENCIDO] ?? 0;
+    if (
+      lista.grupo.value === GRUPO_PDF_PARA_CONFERIR &&
+      !contagens[GRUPO_PDF_PARA_CONFERIR]
+    ) {
+      lista.escolherGrupo(GRUPO_PADRAO_DE_SEGUROS);
+    }
   });
 
   // A lista sem nenhum seguro: a frase (e a saída, quando há) depende do que a

@@ -2564,8 +2564,8 @@
             "TEXT_FACEBOOK": "Não achamos nenhuma conta de anúncios nesse Facebook. Entre com o Facebook em que você cria os anúncios."
           },
           "DONE": {
-            "TITLE": "Pronto, está conectado!",
-            "TEXT": "Estamos trazendo os gastos de {name}. Em alguns minutos eles aparecem no seu painel, ao lado das conversas e vendas.",
+            "TITLE": "Anúncios conectados!",
+            "TEXT": "Em alguns minutos, os gastos de {name} aparecem no seu painel.",
             "CTA": "Ver meu painel",
             "PIXEL_CANCEL": "Cancelar",
             "PIXEL_FAILED": "Não conseguimos ler o código do site (Pixel) agora. A conta já está conectada; escolha o código depois na aba Conexão.",
@@ -2584,20 +2584,13 @@
               "POSTS": "Números dos seus posts",
               "COMMENTS_INSTAGRAM": "Comentários do Instagram",
               "MESSAGES_INSTAGRAM": "Mensagens do Instagram",
-              "READY": "Funcionando",
+              "READY": ": funcionando",
               "MISSING_PAGE": "Falta a Página",
               "MISSING_INSTAGRAM": "Falta o Instagram",
               "MISSING_PERMISSION": "Faltou permitir",
-              "FIX_TEXT": "Na janela do Facebook, alguma permissão ficou desmarcada. Entre de novo e deixe tudo marcado: só o que faltou muda.",
+              "MISSING_INSTAGRAM_TAP": "Falta ligar",
               "FIX": "Entrar de novo",
-              "MISSING_INSTAGRAM_TAP": "Falta um toque",
-              "INSTAGRAM_TEXT": "O Direct e os comentários do Instagram chegam aqui depois de ligar o Instagram, com um toque.",
-              "INSTAGRAM_CTA": "Ligar o Instagram",
-              "INSTAGRAM_TEXT_PAGINA": "Ligue o {'@'}{username} com este mesmo login do Facebook. O Direct e os comentários chegam aqui.",
-              "INSTAGRAM_CTA_PAGINA": "Ligar o Instagram",
-              "INSTAGRAM_LINKED": "O {'@'}{username} está ligado. O Direct e os comentários chegam aqui.",
               "INSTAGRAM_ERROR": {
-                "MISSING_PERMISSIONS": "O Instagram ficou desmarcado na janela do Facebook. Entre de novo e deixe o Instagram marcado.",
                 "NOT_OWN_TOKEN": "Os seus anúncios estão compartilhados com a parceira. Entre com o seu Facebook para ligar o Instagram aqui.",
                 "NO_INSTAGRAM": "Esta Página não tem Instagram ligado no Facebook. Ligue lá, ou use o login do Instagram.",
                 "NOT_GRANTED": "Esta Página ficou desmarcada na janela do Facebook. Entre de novo e marque a Página.",
@@ -2605,6 +2598,33 @@
                 "FORBIDDEN": "Você não pode ligar caixas. Peça a um administrador.",
                 "LIMIT": "O seu plano chegou ao limite de caixas.",
                 "FAILED": "Não deu para ligar o Instagram agora. Tente de novo em alguns minutos."
+              },
+              "COUNT": "{working} de {total}",
+              "MISSING_RELEASE": "Falta liberar"
+            },
+            "LATER": "Agora não, ver meu painel",
+            "INSTAGRAM_TITLE": "Instagram ligado!",
+            "INSTAGRAM_MESSAGES": "As mensagens do {'@'}{username} já chegam aqui.",
+            "INSTAGRAM_ALL": "As mensagens e os comentários do {'@'}{username} chegam aqui.",
+            "STEP": {
+              "LINK": {
+                "TITLE": "Falta ligar o Instagram",
+                "TEXT": "Ligue, e as mensagens do {'@'}{username} chegam aqui.",
+                "BUTTON": "Ligar o Instagram"
+              },
+              "OPENING": {
+                "TITLE": "Falta ligar o Instagram",
+                "TEXT": "Entre com o {'@'}{username} e toque em Permitir.",
+                "BUTTON": "Abrindo o Instagram…"
+              },
+              "NOT_OPENED": {
+                "TITLE": "O Instagram não abriu",
+                "TEXT": "Toque para tentar de novo. Leva um minuto.",
+                "BUTTON": "Tentar de novo"
+              },
+              "ALLOW": {
+                "TITLE": "Faltou permitir",
+                "TEXT": "Na janela do Facebook, entre de novo e deixe tudo marcado."
               }
             }
           },
@@ -3351,7 +3371,7 @@
           "SHOW": "Mostrar",
           "DELETE": "Apagar",
           "CANCEL": "Cancelar",
-          "SEND": "Publicar resposta",
+          "SEND": "Enviar",
           "SEND_PRIVATE": "Enviar mensagem no Direct",
           "REPLY_HINT": "Resposta pública para {name}: todo mundo que vê o anúncio vai ler.",
           "PREFER_PRIVATE": "Prefiro mandar no privado",
@@ -3372,8 +3392,6 @@
           "PRIVATE_NOT_SENT": "Não está lá, quero mandar de novo",
           "PRIVATE_RELEASED": "Pronto. Você pode responder no privado de novo.",
           "UNANSWERED": "Sem resposta",
-          "WAITING": "Esperando você",
-          "ANSWERED": "Respondido",
           "TAB_UNANSWERED": "1 sem resposta | {count} sem resposta",
           "MORE_ACTIONS": "Mais ações",
           "MANAGE_ERROR": "Não deu certo agora. Nada mudou no comentário. Tente de novo em um minuto.",
@@ -3381,17 +3399,12 @@
             "TAB": "Instagram",
             "OPEN": "Ver no Instagram",
             "UNKNOWN_AUTHOR": "Pessoa no Instagram",
-            "NEEDS_LOGIN_TITLE": "Falta permitir os comentários",
-            "NEEDS_LOGIN": "Entre de novo com o Instagram {'@'}{username} e permita gerenciar os comentários.",
-            "NEEDS_LOGIN_BUTTON": "Entrar com o Instagram",
             "NOT_CONNECTED_TITLE": "Este anúncio também aparece no Instagram",
             "NOT_CONNECTED": "O Instagram {'@'}{username} ainda não está conectado ao Chat2You. Conecte para ver e responder os comentários aqui.",
             "NOT_CONNECTED_BUTTON": "Conectar o Instagram",
             "NOT_CONNECTED_ASK": "Quem cuida das caixas de entrada da conta pode conectar este Instagram.",
-            "NEEDS_LOGIN_ASK": "Peça a um administrador da conta para entrar de novo com o Instagram.",
             "NOT_INBOX_MEMBER_TITLE": "Estes comentários ficam com quem atende o Instagram",
-            "NOT_INBOX_MEMBER": "Só quem atende a caixa do Instagram {'@'}{username} vê e responde estes comentários. Peça a quem cuida das caixas de entrada da conta para incluir você.",
-            "NEEDS_LOGIN_AFTER": "Depois de entrar, você volta para este anúncio."
+            "NOT_INBOX_MEMBER": "Só quem atende a caixa do Instagram {'@'}{username} vê e responde estes comentários. Peça a quem cuida das caixas de entrada da conta para incluir você."
           },
           "FACEBOOK": {
             "TAB": "Facebook",

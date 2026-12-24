@@ -6,6 +6,7 @@
 import { segurosDaCarteira } from './carteira';
 import { GRUPO_SO_UM_SEGURO } from '../fonte/grupos';
 import { estaValendo } from '../fonte/selosDoSeguro';
+import { regrasDasOportunidades } from './oportunidades';
 
 const SEM_SEGURO = [];
 
@@ -25,12 +26,20 @@ const porPessoa = seguros =>
 export const carteiraNaLista = (agora = Date.now()) => {
   const mapa = porPessoa(segurosDaCarteira(agora));
   const de = pessoa => mapa.get(pessoa.id) ?? SEM_SEGURO;
+  // #4144 — quem ainda não tem um seguro que faz sentido.
+  const oportunidades = Object.fromEntries(
+    Object.entries(regrasDasOportunidades(agora)).map(([id, regra]) => [
+      id,
+      pessoa => regra(de(pessoa)),
+    ])
+  );
   return {
     grupos: {
       // Só conta o seguro que ainda vale (ativo ou em renovação): o
       // cancelado, o vencido e o renovado não contam.
       [GRUPO_SO_UM_SEGURO]: pessoa =>
         de(pessoa).filter(seguro => estaValendo(seguro, agora)).length === 1,
+      ...oportunidades,
     },
     campos: pessoa => ({
       textos: de(pessoa).flatMap(seguro => [seguro.numero, seguro.bem]),

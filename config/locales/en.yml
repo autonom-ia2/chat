@@ -465,6 +465,13 @@ en:
       cotacao_plano: 'Quote Agent'
       prospeccao_plano: 'Prospecting'
       site_no_ar: 'Your chat is live on %{site}'
+      venda_no_direct_wants: '%{nome} wants to buy'
+      venda_no_direct_price: '%{nome} asked for a price'
+      direct_parado: 'Nobody is answering your Direct'
+    venda_no_direct:
+      alguem: 'Someone'
+    direct_parado:
+      corpo: 'tap here and choose who will answer.'
     prospeccao_plano:
       sem_nome: 'Prospecting'
       ultimo_dia: "Today is Prospecting's last free day. Tap here to see the price and say OK to keep going tomorrow."
@@ -517,6 +524,11 @@ en:
         passed_note: '%{name} is a close contact, so I did not reply. %{owner}, it is with you now.'
         waiting_note: '%{name} is close to %{owner}, so I did not reply. Whoever can, please answer here.'
         waiting_note_without_owner: '%{name} is a close contact, so I did not reply. Whoever can, please answer here.'
+      story_mention:
+        complaint_note: 'This story looks like a complaint. It’s urgent. Look at the story, if it still opens, and reply here.'
+        unsure_note: 'I can’t tell if this story is praise or a complaint. Open it soon. If it’s a complaint or no longer opens, message the person here.'
+        with_message_note: '%{name} is waiting for a reply from the team. Look at the story, if it still opens, and reply here.'
+        not_seen_note: 'I couldn’t see this story. It could be praise or a complaint. Open it soon. If it’s a complaint or no longer opens, message the person here.'
       whatsapp:
         list_button_label: 'Choose an item'
         call_permission_request_body: 'We would like to call you regarding your conversation.'
@@ -1265,8 +1277,9 @@ en:
           multa_com_a_equipe: 'The customer asked for a %{valor} surety for the company with CNPJ %{cnpj}, for a contract between companies that requires coverage of fines. The quote cannot include it, so nothing was quoted. Ask Akad to include it and take over this conversation.'
           cotacao_em_analise: 'Akad put the surety quote %{numero} under review, so the price may still change. The customer was not given the price. Follow it in the Akad portal and take over this conversation.'
           minuta_nao_saiu: 'The customer wants to close the surety of proposal %{numero}, but Akad did not return the draft policy. Nothing was issued. Download the draft from the Akad portal, send it to the customer and take over this conversation.'
-          emissao_com_a_equipe: 'The customer wants to close the surety of proposal %{numero}, and this one needs the team: a counter-guarantee to sign, a surety in favor of a person, a review at Akad, a team member in the conversation, or another surety for this same document already issued or still unconfirmed. The agent did not issue it. Check the Akad portal and take over this conversation.'
-          emissao_numero_trocado: 'The customer wants to close the surety of proposal %{numero}, but the document number changed after the quote: it was %{anterior} and now it is %{documento}. A surety with the old number may already have been issued, in another conversation. The agent did not issue it. Check the Akad portal for a surety of this contract and take over this conversation.'
+          civel_sem_a_vara: 'Surety for a civil lawsuit quoted, proposal %{numero}. In the policy text, Akad writes the name of who receives the surety where the court should be. Before issuing, ask Akad to correct it to: %{vara}. The agent does not issue this one: the team finishes it.'
+          emissao_com_a_equipe: 'The customer wants to close the surety of proposal %{numero}, and this one needs the team: a counter-guarantee to sign, the court to correct in a civil lawsuit, a surety in favor of a person, a review at Akad, a team member in the conversation, or another surety for this same document, lawsuit or debt already issued or still unconfirmed. The agent did not issue it. Check the Akad portal and take over this conversation.'
+          emissao_numero_trocado: 'The customer wants to close the surety of proposal %{numero}, but the document number changed after the quote: it was %{anterior} and now it is %{documento}. A surety with the old number may already have been issued, in another conversation. The agent did not issue it. Check the Akad portal for a surety of this contract or lawsuit and take over this conversation.'
           emissao_incerta: 'Akad did not confirm the surety of proposal %{numero}, and the policy may have been issued anyway. The agent did not try again. Check the Akad portal before doing it again.'
           emissao_recusada: 'Akad refused to issue the surety of proposal %{numero} after the customer confirmed. Nothing was issued. Check the Akad portal and take over this conversation.'
           documentos_nao_sairam: "The surety bond with certificate %{certificado} was issued, but Akad has not generated everything yet. Check this conversation for what was already sent, download the rest from the Akad portal and send it to the customer."

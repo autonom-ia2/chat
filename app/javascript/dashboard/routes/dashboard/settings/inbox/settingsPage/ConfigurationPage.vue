@@ -24,6 +24,7 @@ import WhatsappBusinessManagementToken from './WhatsappBusinessManagementToken.v
 import HmacSecretKey from './components/HmacSecretKey.vue';
 import { usePermissionGranted } from 'dashboard/composables/useCanManage';
 import { INTEGRATION_MANAGE_PERMISSION } from 'dashboard/constants/permissions';
+import { criarManterDigitado } from 'dashboard/helper/manterDigitado';
 
 export default {
   components: {
@@ -53,7 +54,12 @@ export default {
     const canManageIntegrations = usePermissionGranted(
       INTEGRATION_MANAGE_PERMISSION
     );
-    return { v$: useVuelidate(), runEmbeddedSignup, canManageIntegrations };
+    return {
+      v$: useVuelidate(),
+      runEmbeddedSignup,
+      canManageIntegrations,
+      manterDigitado: criarManterDigitado(),
+    };
   },
   data() {
     return {
@@ -134,7 +140,13 @@ export default {
       this.allowMobileWebview = (
         this.inbox.selected_feature_flags || []
       ).includes('allow_mobile_webview');
-      this.allowedDomains = this.inbox.allowed_domains || '';
+      // Os dois acima salvam ao tocar; os domínios a pessoa digita e salva.
+      const { allowedDomains } = this.manterDigitado(
+        { allowedDomains: this.inbox.allowed_domains || '' },
+        this,
+        this.inbox.id
+      );
+      this.allowedDomains = allowedDomains;
       this.$nextTick(() => {
         this.isSettingDefaults = false;
       });

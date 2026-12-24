@@ -16,9 +16,12 @@
 # diz se a lista acabou de ser lida (a tela não precisa pedir de novo). Meta fora: a lista guardada, com `posts_stale`.
 #
 # F2 (#2305), com a flag `seus_posts_comentarios`: cada post vem com `waiting`, os comentários que esperam a conta
-# (SeusPosts::Esperando), sem os que já receberam o privado. Como o perfil só aparece para quem vê a caixa, quem não vê
+# (SeusPosts::Esperando), sem os que já receberam o privado nem os que Cuidar dos comentários tira da fila (#4059, ForaDaEspera): o
+# número é o mesmo que a pessoa encontra ao abrir. Como o perfil só aparece para quem vê a caixa, quem não vê
 # nunca recebe a contagem. Sem a permissão de ler comentários ou com a Meta fora nessa leitura, `waiting` nulo (nunca 0)
-# e `waiting_status` diz o motivo; os números e os posts continuam.
+# e `waiting_status` diz o motivo; os números e os posts continuam. Em `needs_permission`, `waiting_reason` separa o login
+# vencido ('login', entrar resolve) da permissão que a Meta não concedeu ('permission', quem libera somos nós, #4093). A
+# recusa só dos posts traz o mesmo em `posts_reason`.
 class SeusPosts::Leitura
   include SeusPosts::Guardado
 
@@ -42,8 +45,9 @@ class SeusPosts::Leitura
     "seus_posts:#{CACHE_VERSION}:#{account_id}:#{sufixo}"
   end
 
-  # Depois de uma ação num comentário, "esperando você" do perfil é lido de novo na próxima vez. A última leitura boa
-  # também sai: com a Meta fora, ela traria de volta o comentário que acabou de ser cuidado.
+  # Depois de uma ação num comentário, ou de um login novo na caixa (#4093: a recusa também fica guardada), "esperando
+  # você" do perfil é lido de novo na próxima vez. A última leitura boa também sai: com a Meta fora, ela traria de volta
+  # o comentário que acabou de ser cuidado.
   def self.esquecer_esperando(account, canal)
     chave = chave(account.id, "esperando:#{SeusPosts::Perfil.id_do(canal)}")
     Rails.cache.delete_multi([chave, "#{chave}:ultima"])
@@ -66,7 +70,7 @@ class SeusPosts::Leitura
     canal = escolhido
     prazo = SeusPosts::Orcamento.prazo
     lidos = posts_lidos(canal, prazo)
-    return { status: lidos[:status] } unless lidos[:status] == 'ok'
+    return lidos.slice(:status, :reason) unless lidos[:status] == 'ok'
 
     achado = lidos[:posts].find { |item| item[:id].to_s == post_id.to_s }
     return unless achado
@@ -102,7 +106,7 @@ class SeusPosts::Leitura
   # Os posts do período, o normal e se a lista parou no teto de posts lidos.
   def ler_posts(canal, prazo)
     lidos = posts_lidos(canal, prazo)
-    return { posts_status: lidos[:status], posts: [], normal: nil } unless lidos[:status] == 'ok'
+    return { posts_status: lidos[:status], posts_reason: lidos[:reason], posts: [], normal: nil } unless lidos[:status] == 'ok'
 
     inicio = @periodo.atual[:since]
     posts = lidos[:posts].select { |post| Time.zone.parse(post[:created_time].to_s).to_i >= inicio }
@@ -126,13 +130,21 @@ class SeusPosts::Leitura
     lidos = guardado("esperando:#{id_do(canal)}", tambem: %w[needs_permission]) do
       SeusPosts::Esperando.new(channel: canal, periodo: @periodo, prazo: prazo).perform
     end
-    return sem_esperando(posts, lidos[:status]) unless lidos[:status] == 'ok'
+    return sem_esperando(posts, lidos[:status]).merge(waiting_reason: lidos[:reason]) unless lidos[:status] == 'ok'
 
-    privado = com_privado(canal, lidos[:pendentes])
-    { posts: posts.map { |post| post.merge(contagem(lidos[:pendentes][post[:id].to_s], privado)) }, waiting_status: 'ok' }
+    pendentes, fora = quem_espera(canal, lidos, posts)
+    { posts: posts.map { |post| post.merge(contagem(pendentes[post[:id].to_s], fora)) }, waiting_status: 'ok' }
   rescue Crm::MetaAds::Organico::Indisponivel => e
     Rails.logger.warn("[SeusPosts] conta=#{@account.id} perfil=#{id_do(canal)} esperando=unavailable code=#{e.codigo}")
     sem_esperando(posts, 'unavailable')
+  end
+
+  # [pendentes, ids que não esperam], só dos posts que vão para a tela.
+  def quem_espera(canal, lidos, posts)
+    pendentes = lidos[:pendentes].slice(*posts.map { |post| post[:id].to_s })
+    privado = com_privado(canal, pendentes)
+    espera = SeusPosts::ForaDaEspera.new(@account, canal, lidos[:linhas].to_h)
+    [espera.sem_o_resto_antigo(pendentes), privado + espera.ids(pendentes, privado)]
   end
 
   def sem_esperando(posts, status)
@@ -142,12 +154,12 @@ class SeusPosts::Leitura
   # Post que não veio na leitura dos comentários (publicado depois dela): sem número, nunca 0. Os comentários do
   # anúncio do post (#2804) entram só para quem pode abrir Anúncios, que é onde eles estão; `waiting_ads` diz quantos
   # esperam em cada anúncio.
-  def contagem(pendente, privado)
+  def contagem(pendente, fora)
     return { waiting: nil } if pendente.nil?
 
     ve = ve_anuncios?(pendente)
-    por_anuncio = ve ? pendente[:anuncios].to_h.transform_values { |anuncio| (anuncio[:ids] - privado).size } : {}
-    base = { waiting: (pendente[:ids] - privado).size + por_anuncio.values.sum, waiting_more: pendente[:mais] || (ve && anuncios_mais?(pendente)) }
+    por_anuncio = ve ? pendente[:anuncios].to_h.transform_values { |anuncio| (anuncio[:ids] - fora).size } : {}
+    base = { waiting: (pendente[:ids] - fora).size + por_anuncio.values.sum, waiting_more: pendente[:mais] || (ve && anuncios_mais?(pendente)) }
     por_anuncio.empty? ? base : base.merge(waiting_ads: por_anuncio)
   end
 

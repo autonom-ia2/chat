@@ -13,10 +13,12 @@ import ListaDeLinhas from '../lista/ListaDeLinhas.vue';
 import MostrarMais from '../lista/MostrarMais.vue';
 import { ABA_SEGUROS, carteiraFonte } from '../../fonte/carteiraFonte';
 import {
+  GRUPO_PDF_PARA_CONFERIR,
   GRUPO_SEM_TELEFONE,
   grupoConhecido,
   grupoTemporario,
 } from '../../fonte/gruposDeSeguros';
+import { oportunidadesComGente } from '../../fonte/gruposDeOportunidade';
 import { pecaPedida } from '../../fonte/modoCarteira';
 import { renovacoesFonte } from '../../fonte/renovacoesFonte';
 import { usePermissoesDaFicha } from '../../ficha/usePermissoesDaFicha';
@@ -25,6 +27,7 @@ import { useRolarPilula } from '../../lista/useRolarPilula';
 import { destinoDoCard } from '../../carteira/cardNoCrm';
 import { useApoliceNaUrl } from '../../carteira/useApoliceNaUrl';
 import { useConversarComPessoa } from '../../carteira/useConversarComPessoa';
+import { useFilaDePdfs } from '../../carteira/useFilaDePdfs';
 import { useListaDeSeguros } from '../../carteira/useListaDeSeguros';
 import ControlesDeSeguros from './ControlesDeSeguros.vue';
 import ConversaNova from './ConversaNova.vue';
@@ -32,6 +35,7 @@ import GavetaDeFiltrosDeSeguros from './GavetaDeFiltrosDeSeguros.vue';
 import GavetaDoSeguro from './GavetaDoSeguro.vue';
 import HeroiDeSeguros from './HeroiDeSeguros.vue';
 import LinhaDeSeguro from './LinhaDeSeguro.vue';
+import OportunidadesDaCarteira from './OportunidadesDaCarteira.vue';
 import SegurosDeExemplo from './SegurosDeExemplo.vue';
 import ConviteDasRenovacoes from './renovacao/ConviteDasRenovacoes.vue';
 
@@ -57,6 +61,10 @@ const emit = defineEmits(['trocarAba', 'trazer']);
 // renovações, o convite para escolher (só para quem pode mudar os ajustes). O
 // endereço pode pedir um grupo (`?grupo=<id>`): é assim que a tela de
 // resultados leva a "Não renovaram".
+// #4066 — "Conferir", no topo, abre o primeiro seguro com o PDF diferente do
+// cadastro, e a gaveta leva ao próximo (carteira/useFilaDePdfs.js).
+// #4144 — "Ofereça mais um seguro": cada cartão abre a lista de Pessoas só com
+// quem não tem aquele seguro (`?grupo=<oportunidade>`).
 const { t } = useI18n();
 const ca = chave => t(`RELACIONAMENTOS_CARTEIRA.LISTA.${chave}`);
 const route = useRoute();
@@ -95,6 +103,11 @@ const {
   temporario: grupoTemporario(grupoInicial)?.id ?? '',
 });
 const { apolice, abrir, fechar } = useApoliceNaUrl();
+const fila = useFilaDePdfs({ lista, abrir, fechar });
+const verGrupo = grupo =>
+  grupo === GRUPO_PDF_PARA_CONFERIR
+    ? fila.conferir()
+    : lista.escolherGrupo(grupo);
 // O endereço pediu outro grupo com a aba já aberta (o aviso do sino leva a
 // `?aba=seguros&grupo=em_renovacao`): a lista troca de grupo sem recarregar a
 // tela. Só vale o grupo que está na barra.
@@ -106,6 +119,16 @@ watch(
   }
 );
 
+const oportunidades = computed(() =>
+  oportunidadesComGente(lista.resumo.value?.oportunidades)
+);
+const DESTA_ABA = ['aba', 'apolice', 'grupo', 'grupos'];
+const verOportunidade = grupo => {
+  const resto = Object.fromEntries(
+    Object.entries(route.query).filter(([chave]) => !DESTA_ABA.includes(chave))
+  );
+  return router.push({ query: { ...resto, grupo } });
+};
 const verResultados = () => router.push({ name: 'relacionamentos_resultados' });
 const ajustarRenovacoes = () =>
   router.push({ name: 'relacionamentos_renovacoes' });
@@ -172,7 +195,7 @@ onMounted(lista.iniciar);
           :resumo="lista.resumo.value"
           :vencidos="vencidos"
           :pode-trazer="podeTrazer"
-          @ver-grupo="lista.escolherGrupo"
+          @ver-grupo="verGrupo"
           @trazer="emit('trazer')"
         />
         <AbasDaLista
@@ -203,6 +226,11 @@ onMounted(lista.iniciar);
               v-if="podeAjustar"
               :fonte="fonteDasRenovacoes"
               @escolher="ajustarRenovacoes"
+            />
+            <OportunidadesDaCarteira
+              v-if="oportunidades.length"
+              :oportunidades="oportunidades"
+              @ver="verOportunidade"
             />
             <div data-carteira="grupos" class="flex flex-col">
               <PilulasDeGrupo
@@ -255,8 +283,11 @@ onMounted(lista.iniciar);
                   :key="seguro.id"
                   :seguro="seguro"
                   :diz-sem-telefone="lista.grupo.value === GRUPO_SEM_TELEFONE"
+                  :diz-pdf-para-conferir="
+                    lista.grupo.value !== GRUPO_PDF_PARA_CONFERIR
+                  "
                   :pode-conversar="Boolean(seguro.pessoa?.id)"
-                  @abrir="abrir($event.id)"
+                  @abrir="fila.abrirDaLinha($event.id)"
                   @conversar="conversar($event.pessoa)"
                 />
               </ListaDeLinhas>
@@ -265,7 +296,7 @@ onMounted(lista.iniciar);
                 :total="lista.total.value"
                 :tem-mais="lista.temMais.value"
                 :carregando="lista.carregandoMais.value"
-                @mais="lista.mostrarMais"
+                @mais="fila.mostrarMais"
               />
             </template>
           </template>
@@ -287,10 +318,14 @@ onMounted(lista.iniciar);
       :pode-editar="podeEditar"
       :pode-exportar="podeExportar"
       pode-conversar
-      @fechar="fechar"
-      @mudou="lista.atualizar"
+      :na-fila="fila.naFila.value"
+      :tem-proximo="fila.temProximo.value"
+      @fechar="fila.fechar"
+      @mudou="fila.atualizar"
       @abrir-segurado="abrirSegurado"
       @abrir-card="abrirCard"
+      @abrir-seguro="fila.abrirApoliceNova"
+      @conferir-proximo="fila.conferirProximo"
     />
     <ConversaNova ref="conversaNova" />
   </main>

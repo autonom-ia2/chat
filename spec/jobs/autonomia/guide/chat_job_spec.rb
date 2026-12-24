@@ -12,9 +12,9 @@ RSpec.describe Autonomia::Guide::ChatJob do
                                        escalate: false, navigation: nil, acao: nil)
   end
 
-  def pergunta(mensagem: 'quantas conversas eu tenho?', locale: 'pt_BR', user_id: admin.id)
+  def pergunta(mensagem: 'quantas conversas eu tenho?', locale: 'pt_BR', user_id: admin.id, arquivos: [])
     { 'account_id' => conta.id, 'user_id' => user_id, 'mensagem' => mensagem,
-      'historico' => [], 'tela' => 'home', 'locale' => locale }
+      'historico' => [], 'tela' => 'home', 'locale' => locale, 'arquivos' => arquivos }
   end
 
   def rodar(**)
@@ -143,6 +143,24 @@ RSpec.describe Autonomia::Guide::ChatJob do
 
       expect { rodar }.to have_enqueued_job(described_class).with(nova, hash_including('mensagem' => 'pare', 'arquivos' => []))
       expect(Autonomia::Guide::Pedido.ler(pedido, account: conta, user: admin)).to include('seguinte' => nova, 'tardias' => [nova])
+    end
+
+    # #4083 — a foto colada depois da última rodada segue com a mensagem dela; a da pergunta anterior não volta.
+    it 'o arquivo que foi junto segue para a pergunta seguinte' do
+      nova = SecureRandom.uuid
+      allow(Autonomia::Guide::Chat).to receive(:new) do
+        Autonomia::Guide::Pedido.acrescentar(pedido, account: conta, user: admin, nova: nova, mensagem: 'usa este logo', arquivos: %w[contrato logo])
+        instance_double(Autonomia::Guide::Chat, perform: resposta_do_guia('Pronto.'))
+      end
+
+      expect { rodar(arquivos: %w[contrato]) }.to have_enqueued_job(described_class).with(nova, hash_including('arquivos' => %w[logo]))
+    end
+
+    # #4082 — o texto que o servidor monta só conta o que foi feito; não responde à mensagem do meio do trabalho.
+    it 'lida num turno em que o modelo não escreveu a resposta: segue adiante' do
+      nova = ler_durante('e avisa a Ana', resposta_do_guia('Já fiz isto:').tap { |resposta| resposta.do_servidor = true })
+
+      expect { rodar }.to have_enqueued_job(described_class).with(nova, hash_including('mensagem' => 'e avisa a Ana'))
     end
 
     it 'a resposta pronta não vira falha quando o fim do turno quebra', :aggregate_failures do

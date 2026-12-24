@@ -58,11 +58,11 @@ describe('GuideAoVivo', () => {
     expect(comeco.length).toBeGreaterThan(0);
     expect(comeco.length).toBeLessThan(texto.length);
     expect(texto.split(' ')).toContain(
-      comeco.split('\u00a0')[0].split(' ').pop()
+      comeco.split('\u2060')[0].split(' ').pop()
     );
 
     await vi.advanceTimersByTimeAsync(1000);
-    expect(wrapper.find('[data-trecho]').text()).toBe(`${texto}\u00a0●`);
+    expect(wrapper.find('[data-trecho]').text()).toBe(`${texto}\u2060●`);
     expect(wrapper.find('[data-etapa-falada]').text()).toBe('');
     expect(wrapper.emitted('cresceu').length).toBeGreaterThan(1);
   });
@@ -82,6 +82,19 @@ describe('GuideAoVivo', () => {
     expect(bolinha.element.parentElement.tagName).toBe(dono);
     expect(bolinha.element.previousSibling.textContent.trim()).not.toBe('');
     expect(wrapper.findAll('[data-trecho] span')).toHaveLength(1);
+    // Sem largura: a palavra não muda de linha por causa dela.
+    expect(bolinha.classes()).toEqual(
+      expect.arrayContaining(['inline-block', 'w-0'])
+    );
+  });
+
+  it('a bolinha não desfaz o negrito que termina em ponto', async () => {
+    const wrapper = montar({ texto: 'Comece pela Rita. **É a mais antiga.**' });
+    await vi.advanceTimersByTimeAsync(1000);
+
+    expect(wrapper.find('[data-trecho] strong').text()).toBe(
+      'É a mais antiga.'
+    );
   });
 
   it('a etapa entra na área falada depois de ela existir', async () => {
