@@ -28,7 +28,7 @@ vi.mock('../FloatingCallWidget.vue', () => ({
 }));
 vi.mock('../waha/JanelaDaLigacaoWaha.vue', () => ({
   default: {
-    // Dentro da conversa aberta, o cartão não ocupa lugar nesta camada.
+    // Na conversa aberta, depois que a agente de IA atende, não há cartão nesta camada.
     render: () => h('div', mocks.wahaNaConversa && { 'data-sem-cartao': '' }),
   },
 }));
@@ -204,7 +204,7 @@ describe('LigacaoNaFrente', () => {
     expect(espaco('--piso')).toContain('112px - 2rem');
   });
 
-  it('com o cartão do QR Code dentro da conversa, o outro fica como se estivesse sozinho', async () => {
+  it('sem o cartão do QR Code nesta camada, o outro fica como se estivesse sozinho', async () => {
     abertos.pop().unmount();
     mocks.wahaNaConversa = true;
     mocks.waha.ligacoes = [{ id: 1, estado: 'em_ligacao' }];

@@ -82,6 +82,18 @@ describe('JanelaDaLigacaoWaha', () => {
     expect(conversa.querySelector('[data-atender]')).not.toBeNull();
   });
 
+  it('sai da conversa quando há outra ligação na tela, que o cobriria', async () => {
+    montar();
+    await nextTick();
+
+    await wrapper.setProps({ comOutra: true });
+    expect(conversa.querySelector('[data-atender]')).toBeNull();
+    expect(wrapper.element.querySelector('[data-atender]')).not.toBeNull();
+
+    await wrapper.setProps({ comOutra: false });
+    expect(conversa.querySelector('[data-atender]')).not.toBeNull();
+  });
+
   it('a gaveta não traz de volta o cartão que a agente de IA já atendeu', async () => {
     montar({ estado: ESTADOS.POR_COLEGA, agenteIa: true });
     await abrirGaveta(true);

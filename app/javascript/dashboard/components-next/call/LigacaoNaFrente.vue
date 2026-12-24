@@ -35,7 +35,7 @@ const cartaoAlto = computed(() =>
 );
 // As alturas de verdade: com elas, cada cartão sobe ou desce só o que falta para os dois caberem (#4086).
 const { height: alturaDaWaha } = useElementSize(useTemplateRef('waha'));
-// O cartão que mora na conversa aberta não ocupa lugar aqui: com ele lá, o outro fica como se estivesse sozinho.
+// Na conversa aberta, o cartão sai depois que a agente de IA atende: sem ele aqui, o outro fica como se estivesse só.
 const duasSoltas = computed(() => naFlutuante.value && alturaDaWaha.value > 0);
 const VAO = 12;
 const alturas = computed(() => {
@@ -102,7 +102,11 @@ watch(
       :style="alturas"
     >
       <FloatingCallWidget v-if="naFlutuante" ref="flutuante" />
-      <JanelaDaLigacaoWaha ref="waha" :apertada="apertada" />
+      <JanelaDaLigacaoWaha
+        ref="waha"
+        :apertada="apertada"
+        :com-outra="naFlutuante"
+      />
     </div>
   </Teleport>
 </template>

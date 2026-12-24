@@ -85,6 +85,8 @@ const LIMITE_DO_TOQUE_MS = 3 * 60 * 1000;
 const props = defineProps({
   // O outro cartão de ligação está com o teclado aberto, e os dois não cabem.
   apertada: { type: Boolean, default: false },
+  // Há outro cartão de ligação na tela.
+  comOutra: { type: Boolean, default: false },
 });
 
 const ligacoes = useLigacoesWahaStore();
@@ -182,15 +184,16 @@ const naConversa = ligacao =>
   String(ligacao.conversationDisplayId);
 
 // O cartão vai para dentro da conversa aberta quando ela é a da ligação (Teleport; fora dela, flutua no canto). Com uma
-// gaveta ou janela por cima da conversa, ele também flutua: lá dentro ficaria escondido (#4168).
+// gaveta ou janela por cima da conversa, ele também flutua: lá dentro ficaria escondido (#4168). Com outra ligação na
+// tela, idem: o cartão dela cobriria "Encerrar" ou "Atender" deste (#4086).
 const conversaAVista = ligacao =>
   Boolean(lugarNaConversa.value) && naConversa(ligacao);
-const vaiNaConversa = ligacao => conversaAVista(ligacao) && !algoNaFrente.value;
+const vaiNaConversa = ligacao =>
+  conversaAVista(ligacao) && !algoNaFrente.value && !props.comOutra;
 
 const pequena = ligacao =>
   ligacao.pequeno ||
-  ((encolhe.value || (props.apertada && !vaiNaConversa(ligacao))) &&
-    abertaPelaPessoa.value !== ligacao.id);
+  ((encolhe.value || props.apertada) && abertaPelaPessoa.value !== ligacao.id);
 
 const emOutraLigacaoCom = ligacao => {
   const emCurso = ligacoes.emCurso;
