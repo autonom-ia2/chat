@@ -156,6 +156,31 @@ RSpec.describe Crm::Ai::ContextBuilder, :aggregate_failures do
       expect(Crm::Ai::QuoteVerifier.new(**frase, messages: lido(para: nil)[:recent_messages])).to be_verified
     end
 
+    it 'a ficha que troca de número enquanto a IA escreve: o texto não sai, e a mensagem é composta de novo' do
+      disse('quero saber do meu seguro')
+      consultou!
+      retorno = follow_up('ai_callback')
+      allow(compositor).to receive(:perform) do
+        trocou_de_numero!
+        { 'should_send' => true, 'confidence' => 0.9, 'open_loop_source' => 'quero saber do meu seguro', 'message_body' => 'oi' }
+      end
+
+      resultado = nil
+      expect { resultado = Crm::FollowUps::CallbackRunner.new(follow_up: retorno).perform }.not_to change(Message, :count)
+      expect(resultado).to have_attributes(status: :failed, error: 'mudou_de_numero')
+      expect(retorno.reload.metadata).not_to have_key('callback_retries')
+    end
+
+    it 'a retomada também percebe a troca no meio' do
+      consultou!
+      runner = Crm::FollowUps::AutoFollowupRunner.new(follow_up: follow_up('ai_followup'))
+      runner.send(:compose)
+      expect(runner.send(:mudou_de_numero_no_meio?)).to be(false)
+
+      trocou_de_numero!
+      expect(runner.send(:mudou_de_numero_no_meio?)).to be(true)
+    end
+
     it 'a sugestão para a equipe, no modo lembrete, lê tudo' do
       consultou!
       trocou_de_numero!

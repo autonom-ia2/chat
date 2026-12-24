@@ -70,7 +70,7 @@ module Crm::FollowUps::RetornoPorModelo
     marca = Crm::FollowUps::Preflight.marca_vigente(@follow_up)
     return unless marca && @send_mode == :choose_template && composicao_ainda_vale?(marca)
 
-    @context ||= Crm::Ai::ContextBuilder.new(card: @card, para: @follow_up.conversation).perform
+    contexto
     marca['composicao']
   end
 

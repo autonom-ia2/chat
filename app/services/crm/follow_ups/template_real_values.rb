@@ -26,8 +26,10 @@ class Crm::FollowUps::TemplateRealValues
     card.present? && card.account.feature_enabled?(FLAG)
   end
 
-  def initialize(card:, inbox:)
+  # sem_negocio: o modelo que pede um campo do card (negocio.*) sai da lista, como o do card sem o dado.
+  def initialize(card:, inbox:, sem_negocio: false)
     @card = card
+    @sem_negocio = sem_negocio
     @inbox = inbox
   end
 
@@ -41,10 +43,14 @@ class Crm::FollowUps::TemplateRealValues
     linked = linked_keys(candidate)
     return candidate if linked.empty?
 
-    filled = linked.transform_values { |key| resolver.value(key) }
+    filled = linked.transform_values { |key| valor(key) }
     return without_real_value(candidate) if filled.value?(nil)
 
     candidate.merge(body: written_body(candidate[:body], filled), variables: candidate[:variables] - filled.keys, filled: filled)
+  end
+
+  def valor(key)
+    resolver.value(key) unless @sem_negocio && TemplateFields::Catalog.group(key) == TemplateFields::Resolver::DEAL_GROUP
   end
 
   # Card sem o dado: o modelo não é oferecido (nunca inventar, nunca "R$ 0,00"). Trocar a regra é trocar só isto.

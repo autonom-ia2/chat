@@ -15,6 +15,7 @@ module Crm
     class CallbackRunner
       # Texto livre pelo WhatsApp API fora das 24h, depois do template (chat#1349).
       include Crm::FollowUps::HybridFreeForm
+      include Crm::FollowUps::ContextoDoCliente
       # Lembrete de Atender (#1498): o mesmo envio, com o motivo e os fatos do card.
       include Crm::FollowUps::ServiceReminderContext
       # Pré-voo (#1624): composição gravada e modelo do tipo (retorno) antes do texto livre pelo Híbrido.
@@ -89,6 +90,9 @@ module Crm
       private
 
       def deliver
+        # Compõe de novo no próximo minuto, sem gastar tentativa: a ficha mudou de número enquanto a IA escrevia (#4161).
+        return Result.failed(MUDOU_DE_NUMERO, @now + 1.minute) if mudou_de_numero_no_meio?
+
         send_result = Crm::FollowUps::MessageSender.new(follow_up: @follow_up).perform
         case send_result.status
         when :sent
@@ -126,7 +130,7 @@ module Crm
           credential: resolved_credential,
           feature: 'follow_up', account: @card.account, pipeline: @card.pipeline
         )
-        @context ||= Crm::Ai::ContextBuilder.new(card: @card, para: @follow_up.conversation).perform
+        contexto
 
         Crm::Ai::FollowUpComposer.new(
           card: @card,
