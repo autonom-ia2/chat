@@ -9,6 +9,8 @@ class Autonomia::Guide::CartaoDaCampanha::DaConta < Autonomia::Guide::CartaoDaCa
   def pede_mensagem? = mexe_em?('message', 'template_params')
   def por_etiqueta? = publico.nil?
   def ja_marcada? = campanha.persisted?
+  # A campanha por etiqueta sai a qualquer hora: só a do público salvo passa por `CampaignJourney::RecipientTracking`.
+  def espera_o_horario? = publico.present?
   def nome = campanha.title
   def canal = CANAIS[tipo] ? caixa_e_canal(caixa, CANAIS[tipo]) : caixa&.name
   def contados = @valores.keys & [*CAMPOS, 'inbox_id', 'sender_id']

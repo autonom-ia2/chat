@@ -94,13 +94,38 @@ RSpec.describe 'Guia da Plataforma — campanha confirmada depois da hora marcad
     expect(turno.reload.acao['descricao'].keys).not_to include('conserto', 'volta')
   end
 
-  it 'fora do horário de envio da conta, não promete os 5 minutos' do
-    horario = { 'inicio' => 14, 'fim' => 18, 'dias_da_semana' => (0..6).to_a }
-    conta.update!(settings: conta.settings.to_h.merge('ritmo_de_envio' => { 'horario' => horario }))
-    turno = propor('POST campaigns', corpo: da_caixa)
-    travel_to(dez_horas + 20.minutes)
+  describe 'com horário de envio na conta, das 8h às 11h' do
+    let(:em_5_minutos) { 'Pronto. A campanha começa a sair em até 5 minutos.' }
+    let(:quando_abrir) { 'Pronto. A campanha começa a sair quando abrir o horário de envio da sua conta.' }
 
-    expect(tocar(turno, agora: true)['mensagem']).to eq('Pronto. A campanha começa a sair quando abrir o horário de envio da sua conta.')
+    before do
+      horario = { 'inicio' => 8, 'fim' => 11, 'dias_da_semana' => (0..6).to_a }
+      conta.update!(settings: conta.settings.to_h.merge('ritmo_de_envio' => { 'horario' => horario }))
+    end
+
+    def fim_do_email(quando)
+      email = create(:email_campaign, account: conta, name: 'Boletim', subject: 'Novidades', body_html: '<p>Oi</p>')
+      create(:email_campaign_recipient, email_campaign: email)
+      turno = propor('POST email_campaigns/campaigns/:id/schedule', caminho: { id: email.id }, corpo: { scheduled_at: dez_horas.iso8601 })
+      anotar_os_pedidos
+      travel_to(quando)
+      tocar(turno, agora: true)['mensagem']
+    end
+
+    it 'dentro do horário, sai em até 5 minutos' do
+      expect(fim_do_email(dez_horas + 20.minutes)).to eq(em_5_minutos)
+    end
+
+    it 'às 10h58 o próximo disparo já cai fora: espera abrir' do
+      expect(fim_do_email(dez_horas + 58.minutes)).to eq(quando_abrir)
+    end
+
+    it 'a campanha por etiqueta não espera o horário' do
+      turno = propor('POST campaigns', corpo: da_caixa)
+      travel_to(dez_horas + 3.hours)
+
+      expect(tocar(turno, agora: true)['mensagem']).to eq(em_5_minutos)
+    end
   end
 
   it 'depois de um "Não", o toque tarde também pergunta, e "Mandar agora" vale mesmo repetido pela tela', :aggregate_failures do

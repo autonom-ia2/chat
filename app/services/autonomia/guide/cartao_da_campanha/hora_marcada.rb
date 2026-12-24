@@ -5,7 +5,7 @@
 # Vale só para o cartão que mostrou uma hora futura (`descricao['marcada']`): o que já dizia "agora" segue como está.
 class Autonomia::Guide::CartaoDaCampanha::HoraMarcada
   CAMPO = 'scheduled_at'.freeze
-  PROXIMO_DISPARO = 5.minutes
+  ENTRE_DISPAROS = 5.minutes.to_i
 
   # `acao`: a do turno, como foi proposta.
   def initialize(acao)
@@ -29,12 +29,15 @@ class Autonomia::Guide::CartaoDaCampanha::HoraMarcada
     com(@descricao.except('conserto', 'alcance', 'volta').merge(@marcada.slice('frase', 'campanha')).merge('detalhe' => detalhe))
   end
 
-  # O disparo das campanhas roda a cada 5 minutos, em todos os canais (`config/schedule.yml`). Fora do horário em que a
-  # conta deixa mandar, as mensagens esperam ele abrir.
+  # O disparo das campanhas roda a cada 5 minutos, em todos os canais (`config/schedule.yml`). O que vale é o horário
+  # de envio da conta na hora desse disparo, e só nas campanhas que o esperam.
   def feita(account)
+    return texto(:feita) unless @marcada['espera_o_horario']
+
+    disparo = Time.zone.at((Time.current.to_f / ENTRE_DISPAROS).ceil * ENTRE_DISPAROS)
     fuso = ::Crm::Timezone::Resolver.new(account: account).zone_or_default
-    abre = ::Autonomia::RitmoDeEnvio::Config.da(account).proximo_horario(Time.current, fuso)
-    texto(abre && abre <= PROXIMO_DISPARO.from_now ? :feita : :feita_no_horario)
+    abre = ::Autonomia::RitmoDeEnvio::Config.da(account).proximo_horario(disparo, fuso)
+    texto(abre > disparo ? :feita_no_horario : :feita)
   end
 
   # Os dados do pedido com a hora de agora no lugar da que passou, onde quer que ela esteja no corpo.

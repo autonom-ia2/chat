@@ -60,6 +60,9 @@ class Autonomia::Guide::CartaoDaCampanha::Leitura
   # Já tem uma hora marcada: dizer "Não" à nova não a desmarca.
   def ja_marcada? = false
 
+  # Fora do horário em que a conta deixa mandar, a mensagem espera ele abrir.
+  def espera_o_horario? = true
+
   # Com o envio andando, ainda dá para cancelar o de quem não recebeu.
   def para_no_meio? = false
 
