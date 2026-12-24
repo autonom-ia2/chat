@@ -99,15 +99,20 @@ export function useRespostaDoGuia({
   // desfecho dela já estava na conversa.
   const filaDepois = [];
   // A mensagem repetida, ou a que entrou no trabalho de outra aba, pode trazer um
-  // pedido cujo desfecho já está na conversa. Se ele falhou, a falha desce agora, com
-  // o Guia parado: a resposta em curso não cai embaixo dela.
+  // pedido cujo desfecho já está na conversa. Se ele falhou, a falha desce para o fim
+  // quando não sobra nada para buscar: nem na fila, nem a resposta que se perdeu no
+  // caminho, que a pessoa busca dali.
   const proximaDaFila = () => {
-    const proxima = filaDepois.shift();
-    const jaVeio =
-      proxima && messages.some(item => item.pedidoId === proxima.id);
-    if (!jaVeio) return proxima;
-    if (proxima.repetida) store.levarFalhaAoFim(proxima.repetida, proxima.id);
-    return proximaDaFila();
+    const indice = filaDepois.findIndex(
+      ({ id }) => !messages.some(item => item.pedidoId === id)
+    );
+    if (indice >= 0) return filaDepois.splice(indice, 1)[0];
+    const ultima = messages.findLast(m => m.message_type === 'assistant');
+    if (ultima?.retomar) return null;
+    filaDepois.splice(0).forEach(({ id, repetida }) => {
+      if (repetida) store.levarFalhaAoFim(repetida, id);
+    });
+    return null;
   };
   // As mensagens de uma conversa que esperam anexo subir, ou a vez delas
   // (`enviarNaVez`): quais são, a promessa de quando todas tiverem saído e o que
