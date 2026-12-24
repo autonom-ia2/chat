@@ -129,6 +129,17 @@ RSpec.describe Carteira::Renovacao::AvisoAoCliente::Avisar do
         expect([lembretes.count, lembretes_de(seguro).count]).to eq([0, 0])
       end
 
+      it 'o seguro corrigido durante a conferência sai na próxima passada, com a data nova' do
+        stub_request(:get, 'https://waha.test/api/contacts/check-exists').with(query: hash_including({})).to_return do
+          Carteira::Apolice.find(seguro.id).update!(fim_vigencia: hoje + 28)
+          { status: 200, body: { numberExists: true, chatId: '5511900000023@c.us' }.to_json, headers: { 'Content-Type' => 'application/json' } }
+        end
+
+        expect(avisar(config)).to be_nil
+        expect(avisar(config).content).to include('vale até 10/12/2026')
+        expect(lembretes_de(seguro).sole.valores).to include('marco' => 30, 'vigencia' => '2026-12-10')
+      end
+
       it 'o número que o conector recusa descansa; corrigido o telefone, o novo é tentado logo' do
         recusado = conector_responde({}, status: 422)
         2.times { avisar(config) }

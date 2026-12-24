@@ -45,10 +45,16 @@ class Carteira::Renovacao::AvisoAoCliente::Avisar
     Aviso.ligado?(@config) && Aviso.caixa(@config) == @caixa
   end
 
-  # Os passos na história, um por seguro; nenhum quando a escolha da conta ou a vez mudou.
+  # O seguro corrigido nesse meio-tempo (a data, a seguradora) sai na próxima passada, com o dado novo no texto.
+  def a_mesma_vez?(vez)
+    agora = a_vez
+    agora == vez && agora.apolices.map(&:attributes) == vez.apolices.map(&:attributes)
+  end
+
+  # Os passos na história, um por seguro; nenhum quando a escolha da conta, a vez ou o seguro mudou.
   def registrar(contato, vez, tipo)
     contato.with_lock(requires_new: true) do
-      next [] unless a_mesma_escolha? && a_vez == vez
+      next [] unless a_mesma_escolha? && a_mesma_vez?(vez)
 
       vez.apolices.map do |apolice|
         apolice.eventos.create!(tipo: tipo, quando: Time.current,
