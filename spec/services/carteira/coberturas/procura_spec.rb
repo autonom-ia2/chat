@@ -348,17 +348,42 @@ RSpec.describe Carteira::Coberturas::Procura, :aggregate_failures do
       end
     end
 
-    it 'o CPF do condutor numa página não cala as seguintes; a página só dele não responde, a não ser no PDF conferido' do
-      paginas = ['Segurada CPF 123.456.789-09', 'Condutor CPF 529.982.247-25 com desconto', 'Vidros: franquia R$ 420,00']
-      com_o_texto(*paginas, guardado: lidas.except('so_dele'))
-      responde([['Vidros: franquia R$ 420,00', 3]])
-      expect(trechos).to eq(['Vidros: franquia R$ 420,00'])
+    # A IA erra: diz que só há uma pessoa. O que a corretora conferiu é que o PDF é deste seguro, e não que não traz mais ninguém.
+    it 'com a apólice de duas pessoas e a IA dizendo que só há uma, nada da outra responde, nem com o PDF conferido' do
+      paginas = ['Apólice EX-2026.001234 Segurada CPF 123.456.789-09', 'Vidros: franquia R$ 420,00',
+                 'Apólice EX-2026.009999 Segurado CPF 529.982.247-25 Farol: franquia R$ 888,00', 'Vidros: franquia R$ 999,00']
+      da_outra = [['Farol: franquia R$ 888,00', 3], ['Vidros: franquia R$ 999,00', 4]]
+      [{}, { 'conferido' => { 'usar' => 'anexar' } }, { 'conferido' => { 'usar' => 'certo', 'outro_documento' => true } }].each do |marca|
+        com_o_texto(*paginas, guardado: lidas.except('so_dele').merge(marca))
+        da_outra.each do |trecho|
+          responde([trecho])
+          expect(procurar).to be_nil
+        end
 
-      responde([['com desconto', 2]])
-      expect(procurar).to be_nil
+        responde([['Vidros: franquia R$ 420,00', 2]])
+        expect(trechos).to eq(['Vidros: franquia R$ 420,00'])
+      end
+    end
 
-      com_o_texto(*paginas, guardado: lidas.except('so_dele').merge('conferido' => { 'usar' => 'certo', 'outro_documento' => true }))
-      expect(trechos).to match([include('com desconto')])
+    it 'no PDF conferido de uma pessoa só, respondem a página com o CPF dela, a sem CPF nenhum e a do arquivo com outro documento' do
+      { 'Segurada CPF 123.456.789-09 Farol: R$ 310,00' => {}, 'Segurada CPF 529.982.247-25 Farol: R$ 310,00' => { 'outro_documento' => true },
+        'Capa Farol: R$ 310,00' => {} }.each do |capa, marca|
+        com_o_texto(capa, 'Vidros: franquia R$ 420,00', guardado: lidas.except('so_dele').merge('conferido' => { 'usar' => 'certo', **marca }))
+        responde([['Farol: R$ 310,00', 1], ['Vidros: franquia R$ 420,00', 2]])
+        expect(trechos).to match([include('Farol: R$ 310,00'), 'Vidros: franquia R$ 420,00'])
+      end
+    end
+
+    it 'o CPF do condutor, na página com o número desta apólice, não cala as seguintes; a página só dele não responde' do
+      paginas = ['Segurada CPF 123.456.789-09', 'Apólice EX-2026.001234 Condutor CPF 529.982.247-25 com desconto', 'Vidros: franquia R$ 420,00']
+      [{}, { 'conferido' => { 'usar' => 'anexar' } }, { 'conferido' => { 'usar' => 'certo', 'outro_documento' => true } }].each do |marca|
+        com_o_texto(*paginas, guardado: lidas.except('so_dele').merge(marca))
+        responde([['Vidros: franquia R$ 420,00', 3]])
+        expect(trechos).to eq(['Vidros: franquia R$ 420,00'])
+
+        responde([['com desconto', 2]])
+        expect(procurar).to be_nil
+      end
     end
 
     it 'com a lista vazia, só responde se o número e o fim da vigência deste seguro estão no texto' do

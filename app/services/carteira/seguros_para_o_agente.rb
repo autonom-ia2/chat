@@ -31,11 +31,13 @@ class Carteira::SegurosParaOAgente
   COBERTURAS_MAXIMO = 2_800
   # O que os seguros e as coberturas podem ocupar: o teto da saída sem a orientação, os nomes dos campos, a assistência de
   # outro carro (Carteira::AssistenciaPelaPlaca) e o aviso de outro seguro a conferir (Carteira::FichaDoNumero#atencao).
-  ESPACO = 3_950
+  ESPACO = 3_600
+  # O mesmo, na consulta de um seguro só com o que se achou no texto dele.
+  ESPACO_DO_TEXTO = 3_950
   # A página de cada trecho, de onde ele é e o aviso de que faltou um (Procura::FALTOU).
   EM_VOLTA_DOS_TRECHOS = 500
   # A descrição comprida do bem, em cada um dos seguros, tomaria o lugar das coberturas.
-  BEM_MAXIMO = 80
+  BEM_MAXIMO = 70
   PARA_VER = 'consulte de novo com este `seguro`'.freeze
   SEM_COBERTURAS = 'não lidas: passe a pergunta para a equipe'.freeze
   PROCURE = 'não vieram na leitura: consulte de novo com a pergunta dele em `procurar`'.freeze
@@ -49,6 +51,8 @@ class Carteira::SegurosParaOAgente
   PDF_COM_A_EQUIPE = 'o PDF não sai por aqui: diga que a equipe já manda e passe para ela, com o pedido dele'.freeze
   HA_MAIS_COBERTURAS = 'esta lista não tem tudo: o que não está aqui, consulte de novo com a pergunta dele em `procurar`'.freeze
   E_A_DELE = 'é a que o cliente mandou; se ele não falou de outro bem, é deste seguro que ele fala'.freeze
+  # Os outros da mesma placa: a frase inteira em cada um tomaria o lugar das coberturas.
+  TAMBEM_E_A_DELE = 'a que ele mandou'.freeze
   A_CONFERIR = 'veja com `procurar`'.freeze
   OUTROS = 'ele tem outros seguros, que não estão nesta consulta'.freeze
   ANTIGO = 1.year
@@ -126,7 +130,7 @@ class Carteira::SegurosParaOAgente
   end
 
   # Aqui vai um seguro só: o espaço dos outros é dos trechos.
-  def espaco_dos_trechos = [ESPACO - EM_VOLTA_DOS_TRECHOS - dados(@detalhado).to_json.length, COBERTURAS_MAXIMO].max
+  def espaco_dos_trechos = [ESPACO_DO_TEXTO - EM_VOLTA_DOS_TRECHOS - dados(@detalhado).to_json.length, COBERTURAS_MAXIMO].max
 
   def que_pode_sair
     apolice = do_pdf
@@ -160,12 +164,14 @@ class Carteira::SegurosParaOAgente
   def dados(apolice)
     bem = Carteira::BemSemPlaca.new(apolice)
     { tipo: apolice.tipo, ramo: apolice.ramo_original, seguradora: apolice.seguradora, numero_da_apolice: apolice.numero,
-      o_que_esta_segurado: bem.texto&.truncate(BEM_MAXIMO), placa: (E_A_DELE if da_placa?(apolice)),
+      o_que_esta_segurado: bem.texto&.truncate(BEM_MAXIMO), placa: a_placa(apolice),
       comeca: apolice.inicio_vigencia&.iso8601, termina: apolice.fim_vigencia.iso8601,
       apolice_lida: (LidaDiferente.do_seguro(apolice, @hoje) if apolice == @detalhado),
       situacao: situacao(apolice), dias_para_terminar: (Carteira::Selo.dias(apolice, hoje: @hoje) if fase(apolice) == VALE),
       preco_total_em_reais: Carteira::Campos.em_reais(apolice.valor_centavos), feito_em_outra_corretora: apolice.de_fora || nil }.compact
   end
+
+  def a_placa(apolice) = ((@mostrados.find { |uma| da_placa?(uma) } == apolice ? E_A_DELE : TAMBEM_E_A_DELE) if da_placa?(apolice))
 
   # Só do que vale ou vai valer.
   def coberturas(apolice)

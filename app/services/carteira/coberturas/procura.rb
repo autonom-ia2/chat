@@ -205,25 +205,38 @@ class Carteira::Coberturas::Procura < Carteira::Coberturas::Pergunta
     Carteira::Chave.numero(ancora.codigo(numero)) == @apolice.numero_chave
   end
 
-  # O PDF que a leitura garantiu é todo dele, e o que a corretora conferiu também, se não traz a apólice de mais ninguém. No arquivo com a
-  # de outro segurado, a página é de quem tem o CPF nela, na última antes dela que tem algum ou, no começo do arquivo, na primeira depois.
-  # Só serve a que é dele e de mais ninguém: onde uma apólice acaba e a outra começa, não se sabe de quem é cada linha. Sem outro segurado,
-  # o CPF do condutor só fala da página em que está.
+  # Só o PDF que a leitura garantiu que é todo dele dispensa isto: a corretora disse que o PDF é deste seguro, e não que não traz mais ninguém.
+  # A IA vendo a apólice de outro segurado, a página é de quem tem o CPF nela, na última antes dela que tem algum ou, no começo do arquivo,
+  # na primeira depois, e só serve a que é dele e de mais ninguém: onde uma acaba e a outra começa, não se sabe de quem é cada linha.
+  # Ela não vendo, a página só com o CPF de outra pessoa não responde, e a sem CPF segue a anterior (`de_outro_contrato?`).
   def de_outra_pessoa?(pagina)
-    return false if todo_dele?
+    return false if lidas['so_dele']
 
     dele = documento_do_pdf || o_unico_cpf
     return de_quem(pagina) != [dele] if @outros_segurados
 
-    documentos_na(pagina).any? && documentos_na(pagina).exclude?(dele)
+    documentos_na(pagina).any? ? documentos_na(pagina).exclude?(dele) : de_outro_contrato?(pagina, dele)
   end
 
   def de_quem(pagina)
-    antes, depois = @todas.partition { |uma| uma.numero <= pagina.numero }
-    (antes.reverse + depois).lazy.map { |uma| documentos_na(uma).uniq }.find(&:any?)
+    dona = a_que_diz(pagina) { |uma| documentos_na(uma).any? }
+    documentos_na(dona).uniq if dona
   end
 
-  def todo_dele? = lidas['so_dele'] || (lidas.key?('conferido') && !@outros_segurados)
+  # A IA pode errar. A página do condutor tem o CPF dele e o número desta apólice, e não cala as seguintes; a que abre a apólice de outra
+  # pessoa tem o CPF dela, e este número não.
+  def de_outro_contrato?(pagina, dele)
+    dona = a_que_diz(pagina) { |uma| com_o_numero?(uma) || documentos_na(uma).any? }
+    dona.present? && !com_o_numero?(dona) && documentos_na(dona).exclude?(dele)
+  end
+
+  # Ela mesma, a última antes dela ou, no começo do arquivo, a primeira depois.
+  def a_que_diz(pagina, &)
+    antes, depois = @todas.partition { |uma| uma.numero <= pagina.numero }
+    (antes.reverse + depois).find(&)
+  end
+
+  def com_o_numero?(pagina) = Carteira::Leitor::Ancora.new([pagina]).codigo(@apolice.numero).present?
 
   # O CNPJ da seguradora e o da corretora estão em toda página: dos CNPJ, só conta o do segurado.
   def documentos_na(pagina)

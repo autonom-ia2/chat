@@ -168,15 +168,20 @@ RSpec.describe Carteira::SegurosParaOAgente, :aggregate_failures do
       expect({ situacao: 'seguros', orientacao: orientacao, hoje: hoje, **resposta }.to_json.length)
         .to be < Autonomia::Agents::Tools::Bound::MAX_OUTPUT_CHARS
 
-      Carteira::Apolice.find_each { |a| a.update!(bem: "#{'Carro Exemplo de Nome Comprido ' * 5}ABC1D23", ramo_original: 'Automóvel Individual' * 2) }
+      # O pior caso: oito seguros da mesma placa, todos valendo e com preço. Sobra folga, porque o corte tira o fim sem avisar.
+      bem = 'Carro Exemplo de Nome Comprido ' * 5
+      Carteira::Apolice.find_each do |a|
+        a.update!(bem: "#{bem}ABC1D23", ramo_original: 'Automóvel Individual' * 2, inicio_vigencia: hoje - 5, valor_centavos: 287_461)
+      end
       resposta = described_class.new(account, dele, seguro: '1', placa: 'ABC1D23').call
       expect(resposta[:seguros].size).to eq(described_class::MAXIMO)
+      expect(resposta[:seguros].pluck(:placa).tally).to eq(described_class::E_A_DELE => 1, described_class::TAMBEM_E_A_DELE => 7)
       telefones = Array.new(Carteira::AssistenciaPelaPlaca::TELEFONES) { |n| "#{n}#{'x' * 49}: 0800 000 0004 / 4004-000#{n}" }
       assistencia = { seguradora: 'Seguradora Exemplo de Nome Comprido', telefones: telefones }
-      pdf = format(Autonomia::Agents::Tools::Native::SegurosDoCliente::PDF_VAI_JUNTO, bem: " (#{'Carro Exemplo de Nome Comprido ' * 5})")
+      pdf = format(Autonomia::Agents::Tools::Native::SegurosDoCliente::PDF_VAI_JUNTO, bem: " (#{bem.truncate(described_class::BEM_MAXIMO)})")
       expect({ situacao: 'seguros', orientacao: orientacao, hoje: hoje, **resposta, atencao: Carteira::FichaDoNumero::OUTRO_A_CONFERIR,
                assistencia: assistencia, pdf: pdf }.to_json.length)
-        .to be < Autonomia::Agents::Tools::Bound::MAX_OUTPUT_CHARS
+        .to be < Autonomia::Agents::Tools::Bound::MAX_OUTPUT_CHARS - 300
     end
   end
 
@@ -294,7 +299,7 @@ RSpec.describe Carteira::SegurosParaOAgente, :aggregate_failures do
         vieram = consulta.call[:seguros].sole[:procura]
 
         expect(vieram.pluck(:diz)).to eq(['a' * 1_000, 'a' * 1_000, achados.last['curto'] || ('a' * 1_000)])
-        expect(consulta.call.to_json.length).to be < described_class::ESPACO
+        expect(consulta.call.to_json.length).to be < described_class::ESPACO_DO_TEXTO
       end
     end
 
