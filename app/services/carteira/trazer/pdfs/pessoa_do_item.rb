@@ -13,7 +13,8 @@
 #
 # Nada daqui vai para log: o documento, o nome e o contato só existem no banco.
 class Carteira::Trazer::Pdfs::PessoaDoItem
-  # lote: os itens que chegam juntos. O que um PDF diz do segurado vale para os outros do mesmo documento, em qualquer ordem.
+  # lote: os itens que chegam juntos. O que um PDF diz do segurado vale para os outros do mesmo documento, em qualquer ordem, menos para
+  # o do seguro que já está numa ficha: esse fica nela.
   def initialize(account, lote: [])
     @account = account
     @do_lote = lote.map { |item| Carteira::ItemLido.new(item) }.group_by { |lido| documento_de(lido) }.except(nil)
@@ -26,7 +27,7 @@ class Carteira::Trazer::Pdfs::PessoaDoItem
     pessoa = achar(lido)
     return Carteira::Trazer::Pdfs::JaTemFicha::Achada.new(pessoa: pessoa, duvida: false) if pessoa
 
-    ja_tem_ficha([lido] + @do_lote.fetch(documento_de(lido), []))
+    Carteira::Trazer::Pdfs::JaTemFicha.new(@account).pelo_proprio_seguro(lido) || ja_tem_ficha([lido] + @do_lote.fetch(documento_de(lido), []))
   end
 
   # A pessoa da conta que é o segurado, só pelo documento da ficha (ou, sem documento lido, pelo contato confirmado), ou nil.

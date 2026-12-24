@@ -291,6 +291,19 @@ RSpec.describe Carteira::Conector::Gravar, :aggregate_failures do
     expect(Carteira::SoPeloEmail.dos(da_conta)).to contain_exactly(velho, nova)
   end
 
+  # #4148
+  it 'a renovação do seguro que o cliente já vê, numa ficha com apelido, também aparece para ele' do
+    pessoa = create(:contact, account: account, name: 'Cinquinho', phone_number: '+5511900000066')
+    comecou = agora.to_date - 300
+    velho = criar_apolice(pessoa, seguradora: 'Seguradora Azul (exemplo)', numero: '2001', origem: 'pdf', dono_documento: '10020030088',
+                                  inicio_vigencia: comecou, fim_vigencia: comecou + 1.year)
+    gravar_a_busca(busca_com(registro(ref: 'ref-nova', inicio: comecou + 1.year, numero: '3003')))
+
+    nova = Carteira::Apolice.find_by!(account_id: account.id, origem_ref: 'ref-nova')
+    expect(nova).to have_attributes(contact_id: pessoa.id, apolice_anterior_id: velho.id)
+    expect(Carteira::SoPeloEmail.dos(Carteira::Apolice.where(account_id: account.id))).to be_empty
+  end
+
   it 'e também quando só se liga ao confirmado no fim da busca' do
     pessoa = create(:contact, account: account, phone_number: '+5511900000066')
     lote = create(:carteira_leitura, account: account)

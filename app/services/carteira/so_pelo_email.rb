@@ -56,9 +56,9 @@ module Carteira::SoPeloEmail
     passo.update!(valores: passo.valores.except(CHAVE, POR)) if passo && passo.valores.to_h.values_at(CHAVE, POR) == [true, quem(fonte)]
   end
 
-  # nova: em dúvida, e a renovação de `anterior` com referência e número novos. Do mesmo CPF, segue a marca dela.
+  # nova: em dúvida, e a renovação de `anterior` com referência e número novos. Do mesmo CPF, segue a marca dela, ou fica sem nenhuma.
   def seguir(nova, anterior)
-    herdar(nova, anterior) if marca_de(nova) == true && nova.dono_documento.present? && nova.dono_documento == anterior.dono_documento
+    marcar(nova, marca_de(anterior)) if marca_de(nova) == true && nova.dono_documento.present? && nova.dono_documento == anterior.dono_documento
   end
 
   # Chegou à ficha só pelo e-mail, confirmado depois ou não.
@@ -81,7 +81,7 @@ module Carteira::SoPeloEmail
 
   def marcar(apolice, marca)
     passo = apolice.eventos.order(:id).first
-    passo&.update!(valores: passo.valores.to_h.merge(CHAVE => marca))
+    passo&.update!(valores: marca ? passo.valores.to_h.merge(CHAVE => marca) : passo.valores.to_h.except(CHAVE))
   end
   private_class_method :marcar
 

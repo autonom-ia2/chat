@@ -21,20 +21,29 @@ class Carteira::Trazer::Pdfs::JaTemFicha
 
   # lido: Carteira::ItemLido. -> Achada, com `pessoa` nil quando ninguém é ele.
   def achar(lido)
-    @lido = lido
-    @documento = Carteira::DonoDoSeguro.canonico(lido.certo('segurado_documento'))
+    ler(lido)
     achada = pelo_seguro || pelo_documento || pelo_nome_e_contato if @documento
     achada || Achada.new(pessoa: nil, duvida: false)
   end
 
+  # Só pela regra 1. -> Achada, ou nil.
+  def pelo_proprio_seguro(lido)
+    ler(lido)
+    pelo_seguro if @documento
+  end
+
   # Só pela regra 2. -> Achada, ou nil.
   def por_outro_seguro(lido)
-    @lido = lido
-    @documento = Carteira::DonoDoSeguro.canonico(lido.certo('segurado_documento'))
+    ler(lido)
     pelo_documento if @documento
   end
 
   private
+
+  def ler(lido)
+    @lido = lido
+    @documento = Carteira::DonoDoSeguro.canonico(lido.certo('segurado_documento'))
+  end
 
   def da_conta = Carteira::Apolice.where(account_id: @account.id)
 

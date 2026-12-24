@@ -221,6 +221,18 @@ RSpec.describe Carteira::Trazer::Pdfs::Conferir do
         expect(da_planilha.eventos.sole.valores).to eq('arquivo' => 'lista.xlsx')
       end
 
+      it 'o PDF do seguro que já está numa ficha fica nela, mesmo quando outro PDF do lote acha a ficha da pessoa' do
+        pessoa
+        quem_paga = create(:contact, account: account, name: 'Quem Paga o Seguro')
+        auto = criar_apolice(quem_paga, seguradora: 'Seguradora Exemplo', numero: 'EX-000777', fim_vigencia: Date.new(2027, 5, 1))
+        item(completo.merge('segurado_telefone' => nil))
+        item(completo.merge('numero' => 'EX-000778'), posicao: 1)
+        trazer!
+
+        expect(leitura.totais).to include('seguros' => 2, 'nao_entraram' => 0)
+        expect([auto.reload.contact, do_lote('EX-000778').contact]).to eq([quem_paga, pessoa])
+      end
+
       it 'o telefone que só um dos PDFs traz serve para os outros do mesmo CPF, em qualquer ordem' do
         pessoa
         item(completo.merge('numero' => 'EX-000778', 'segurado_telefone' => nil))
@@ -373,6 +385,25 @@ RSpec.describe Carteira::Trazer::Pdfs::Conferir do
         desfazer!
         expect(seguro.reload.dono_documento).to eq('12345678909')
         expect(seguro.pdf).not_to be_attached
+      end
+
+      it 'com dois PDFs do mesmo seguro, volta ao de antes do primeiro gravado, seja qual for a posição deles' do
+        seguro.update!(dono_documento: '12345678909')
+        [[1, '52998224725', '11144477735'], [0, '12345678909', '52998224725']].each.with_index(1) do |(posicao, dono, antes), em|
+          marca = { 'antes' => Carteira::DonoDoSeguro.lacrar(antes), 'mudou' => true, 'numero' => 'EX000777', 'em' => em }
+          item({ 'segurado_documento' => dono, Carteira::ItemLido::DONO_DE_ANTES => marca }, posicao: posicao, estado: 'trazido')
+            .update!(apolice: seguro)
+        end
+
+        volta = Carteira::Trazer::Pdfs::SegurosDoLote.new(leitura).volta(seguro)
+        expect(volta).to eq(colunas: { dono_documento: '11144477735' }, tirar_pdf: false)
+      end
+
+      it 'quando o lote só trouxe o PDF, o dono lido nele sai junto' do
+        seguro.eventos.create!(tipo: Carteira::Pdf::ANEXADO, quando: Time.current, valores: { 'leitura' => leitura.id })
+
+        volta = Carteira::Trazer::Pdfs::SegurosDoLote.new(leitura).volta(seguro)
+        expect(volta).to eq(colunas: { dono_documento: nil }, tirar_pdf: true)
       end
 
       it 'do seguro que mudou de número depois, fica o de agora' do
