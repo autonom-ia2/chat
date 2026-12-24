@@ -73,7 +73,8 @@ class Autonomia::Guide::Turno < ApplicationRecord
       dados = resultado.to_h.with_indifferent_access
       return if turno.nil?
 
-      transaction do
+      # Travado: a pergunta repetida pode estar levando o turno para outra conversa, e a fila vai com ele.
+      turno.with_lock do
         turno.update!(desfecho(dados).merge(diagnostico: com_graficos(diagnostico, dados[:graficos])))
         ::Autonomia::Guide::FilaDeAcoes.guardar(turno, dados[:acao])
       end

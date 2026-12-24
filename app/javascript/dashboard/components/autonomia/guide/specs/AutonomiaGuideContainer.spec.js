@@ -776,6 +776,60 @@ describe('AutonomiaGuideContainer', () => {
       expect(ambar()).toEqual([false, false]);
     });
 
+    // A pergunta repetida: a primeira já foi respondida em outra aba.
+    it('as que faltam aparecem abaixo da resposta', async () => {
+      const [{ pedido_id: pedidoId, ...segunda }] =
+        comDuas().acao.fila.proximas;
+      useAutonomiaGuideStore().reset();
+      AutonomiaGuideAPI.chat.mockResolvedValue({
+        data: { id: 'p1', status: 'pending', repetida: true },
+      });
+      AutonomiaGuideAPI.resposta.mockResolvedValue({
+        data: {
+          status: 'done',
+          available: true,
+          text: 'São duas.',
+          da_fila: [
+            {
+              pedido_id: 'p1',
+              status: 'done',
+              resposta: '',
+              acao: { ...ACAO, fila: { posicao: 1, total: 2 } },
+              acao_estado: 'feita',
+              acao_resultado: 'Pronto.',
+            },
+            {
+              pedido_id: pedidoId,
+              status: 'done',
+              resposta: '',
+              acao: segunda,
+              acao_estado: null,
+            },
+          ],
+        },
+      });
+      AutonomiaGuideAPI.executarAcao.mockResolvedValue({
+        data: { mensagem: 'Etiqueta apagada.' },
+      });
+      wrapper = mountGuide();
+      await perguntar(wrapper, 'apaga as duas');
+      await esperarUmaBusca();
+      await flushPromises();
+
+      expect(
+        useAutonomiaGuideStore().messages.map(item => item.message.content)
+      ).toEqual(['apaga as duas', 'São duas.', '', '']);
+      expect(cartoes()[0].text()).toContain('Pronto.');
+      expect(ambar()).toEqual([false, true]);
+
+      await tocar('AUTONOMIA_GUIDE.ACTION.CONFIRM');
+      expect(AutonomiaGuideAPI.executarAcao).toHaveBeenCalledWith({
+        acao: 'apagar_etiqueta',
+        dados: { id: 3 },
+        pedidoId: 'p2',
+      });
+    });
+
     // #4083 — quem rolou não é puxado pela resposta. Aqui a pessoa acabou de tocar
     // no cartão: a próxima vem à vista.
     it('a pessoa rolou e tocou em "Não": a próxima vem inteira à vista', async () => {

@@ -399,6 +399,62 @@ RSpec.describe 'Guia da Plataforma — pergunta em segundo plano', type: :reques
       expect(Autonomia::Guide::Conversa.where(user: admin).sole.turnos.pluck(:pergunta)).to contain_exactly('quantos funis?', 'e as etiquetas?')
     end
 
+    # #4085 — cada ação da fila tem o turno dela, e elas são da mesma pergunta.
+    describe 'com várias ações para confirmar' do
+      def propor_tres
+        contexto = Autonomia::Guide::Contexto.new(account: account, user: admin)
+        %w[A B C].each_with_index do |frase, n|
+          contexto.propor(nome: 'DELETE inboxes/:id', dados: { caminho: { id: n + 1 }, corpo: {} }, descricao: { frase: frase })
+        end
+        Autonomia::Guide::Turno.concluir(id_da_tela, { text: 'São 3.', available: true, acao: contexto.proposta }, {})
+        Autonomia::Guide::Turno.find_by(pedido_id: id_da_tela)
+      end
+
+      def vencer = Redis::Alfred.delete("#{Autonomia::Guide::Pedido::PREFIXO}#{id_da_tela}")
+
+      def cartoes(turnos) = turnos.map { |turno| [turno.dig('acao', 'descricao', 'frase'), turno['acao_estado']] }
+
+      it 'todas vêm para a conversa em que a pessoa está', :aggregate_failures do
+        mandar
+        propor_tres
+        perguntar(admin, 'e as etiquetas?')
+        aberta = Autonomia::Guide::Turno.find_by(pergunta: 'e as etiquetas?').conversa
+
+        mandar(admin, id_da_tela, conversa_id: aberta.id)
+
+        expect(Autonomia::Guide::Conversa.where(user: admin).sole).to eq(aberta)
+        na_tela = aberta.para_tela['turnos'].find { |turno| turno['pedido_id'] == id_da_tela }
+        expect(na_tela.dig('acao', 'fila', 'proximas').map { |proxima| proxima.dig('descricao', 'frase') }).to eq(%w[B C])
+      end
+
+      it 'a primeira já respondida em outra aba: as que faltam chegam à tela', :aggregate_failures do
+        mandar
+        propor_tres.update!(acao_estado: 'feita', acao_resultado: 'Apagada.')
+        vencer
+
+        mandar
+        buscar(admin, id_da_tela)
+
+        expect(response.parsed_body).to include('status' => 'done', 'text' => 'São 3.')
+        expect(response.parsed_body).not_to have_key('acao')
+        da_fila = response.parsed_body['da_fila']
+        expect(cartoes(da_fila)).to eq([%w[A feita], ['B', nil]])
+        expect(da_fila.last.dig('acao', 'fila', 'proximas').map { |proxima| proxima.dig('descricao', 'frase') }).to eq(%w[C])
+      end
+
+      it 'nenhuma respondida: vai uma só, com as próximas nela', :aggregate_failures do
+        mandar
+        propor_tres
+        vencer
+
+        mandar
+        buscar(admin, id_da_tela)
+
+        expect(response.parsed_body.dig('acao', 'fila', 'proximas').size).to eq(2)
+        expect(response.parsed_body).not_to have_key('da_fila')
+      end
+    end
+
     it 'a conversa com outras mensagens fica como está', :aggregate_failures do
       dela = Autonomia::Guide::Conversa.find(mandar['conversa_id'])
       perguntar(admin, 'e as etiquetas?')

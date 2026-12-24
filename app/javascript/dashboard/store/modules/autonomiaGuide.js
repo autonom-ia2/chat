@@ -508,6 +508,17 @@ const acrescentarAvisos = turnos => {
     .forEach(resposta => addAssistantMessage(resposta));
 };
 
+// #4085 — a pergunta repetida depois de a pessoa já ter respondido uma ação da fila
+// em outra aba: os cartões entram logo abaixo da resposta, como na conversa reaberta.
+const acrescentarDaFila = (turnos, abaixoDe) =>
+  turnos
+    .map(turno => respostaDoTurno(turno, {}))
+    .filter(Boolean)
+    .reduce(
+      (depoisDe, resposta) => addAssistantMessage({ ...resposta, depoisDe }).id,
+      abaixoDe
+    );
+
 // #859 — ciclo da pergunta pendente. Toda função recebe a `chave` (ou o dono)
 // e não faz nada quando o pendente já é outro ou sumiu ("Nova conversa", troca
 // de conta): resposta velha nunca entra na conversa nova.
@@ -678,6 +689,7 @@ export const useAutonomiaGuideStore = () => ({
   reset,
   hidratar,
   acrescentarAvisos,
+  acrescentarDaFila,
   definirConversa,
   conversaAtual,
   pendente: () => readonly(state).pendente,
