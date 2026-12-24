@@ -988,14 +988,14 @@ const lugar = computed(() => {
           ]),
     ];
   // Com uma gaveta aberta, o que ela pergunta fica no alto e os botões no rodapé: o cartão fica entre os dois (#4168).
-  if (noMeio.value) return ['inset-x-3', ...noAlto];
+  if (noMeio.value) return ['inset-x-4', ...noAlto];
   if (gavetaAberta.value)
     return [
-      'inset-x-3 bottom-[calc(7.5rem+var(--guia-embaixo,0px)+var(--outra-ligacao,0px))]',
+      'inset-x-4 bottom-[calc(7.5rem+var(--guia-embaixo,0px)+var(--outra-ligacao,0px))]',
       !emCurso && NO_PE_DA_TELA_BAIXA,
     ];
-  if (emCurso) return 'inset-x-3 top-24';
-  return 'inset-x-3 bottom-[calc(0.75rem+var(--guia-embaixo,0px)+var(--outra-ligacao,0px))]';
+  if (emCurso) return 'inset-x-4 top-24';
+  return 'inset-x-4 bottom-[calc(0.75rem+var(--guia-embaixo,0px)+var(--outra-ligacao,0px))]';
 });
 </script>
 
