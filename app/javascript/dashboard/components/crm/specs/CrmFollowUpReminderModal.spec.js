@@ -93,6 +93,32 @@ describe('CrmFollowUpReminderModal', () => {
     ).toEqual([`${KEY}.OPEN_CRM`, `${KEY}.DISMISS`, `${KEY}.COMPLETE`]);
   });
 
+  it('com o número do cliente trocado, o aviso abre o card dele; por outro motivo, segue indo ao quadro', async () => {
+    const aviso = motivo => ({
+      ...BASE,
+      title: 'Lembrar do pagamento',
+      metadata: { callback_fallback: motivo },
+    });
+    const abrir = async motivo => {
+      const botao = mountModal(aviso(motivo)).findAll('button')[0];
+      await botao.trigger('click');
+      return botao.attributes('data-label');
+    };
+
+    expect(await abrir('mudou_de_numero')).toBe(
+      `${KEY}.BOOKING_ALERT.OPEN_CARD`
+    );
+    await vi.waitFor(() => expect(dismissReminder).toHaveBeenCalledWith(7, 16));
+    expect(push).toHaveBeenLastCalledWith({
+      path: '/app/accounts/16/crm',
+      query: { card_id: '42' },
+    });
+
+    expect(await abrir('no_template')).toBe(`${KEY}.OPEN_CRM`);
+    expect(push).toHaveBeenLastCalledWith('/app/accounts/16/crm');
+    expect(dismissReminder).toHaveBeenCalledTimes(1);
+  });
+
   it('aviso que não saiu ganha título próprio, frase inteira com o motivo e nada de "Venceu em"', () => {
     const wrapper = mountModal(
       noticeFailed({

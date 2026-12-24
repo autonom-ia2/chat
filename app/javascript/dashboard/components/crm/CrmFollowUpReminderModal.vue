@@ -74,6 +74,14 @@ const alertText = computed(() => {
   );
 });
 
+// O cliente mudou de número depois do card (#4161): a pessoa fala com ele pela
+// conversa, então o aviso abre o card dele, e não o quadro inteiro.
+const vaiAoCard = computed(
+  () =>
+    activeReminder.value?.metadata?.callback_fallback === 'mudou_de_numero' &&
+    Boolean(activeReminder.value?.card_id)
+);
+
 const openCrm = async () => {
   const accountId = activeReminder.value?.account_id;
   if (!accountId) return;
@@ -233,6 +241,15 @@ onBeforeUnmount(() => {
       </div>
       <div v-else class="flex flex-wrap items-center justify-end gap-2">
         <Button
+          v-if="vaiAoCard"
+          :label="t('CRM_KANBAN.FOLLOW_UP_REMINDER.BOOKING_ALERT.OPEN_CARD')"
+          slate
+          faded
+          sm
+          @click="openCard"
+        />
+        <Button
+          v-else
           :label="t('CRM_KANBAN.FOLLOW_UP_REMINDER.OPEN_CRM')"
           slate
           faded

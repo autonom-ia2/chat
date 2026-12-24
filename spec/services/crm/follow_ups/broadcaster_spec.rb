@@ -63,6 +63,25 @@ RSpec.describe Crm::FollowUps::Broadcaster do
     )
   end
 
+  # #4161: com ele o aviso abre o card do cliente.
+  it 'leva o motivo do envio que ficou com a equipe' do
+    account, admin = create_account_and_user
+    pipeline, stage = create_crm_pipeline(account: account, user: admin)
+    card = account.crm_cards.create!(pipeline: pipeline, stage: stage, title: 'Lead', owner: admin)
+    follow_up = account.crm_follow_ups.create!(
+      card: card, title: 'Lembrar do pagamento', due_at: 1.minute.ago, timezone: 'UTC', automation_mode: :reminder_only,
+      status: :overdue, assignee: admin, metadata: { 'source' => 'service_reminder', 'callback_fallback' => 'mudou_de_numero' }
+    )
+    allow(ActionCableBroadcastJob).to receive(:perform_later)
+
+    described_class.broadcast_due(follow_up)
+
+    expect(ActionCableBroadcastJob).to have_received(:perform_later).at_least(:once).with(
+      [admin.pubsub_token], Events::Types::CRM_FOLLOW_UP_DUE,
+      hash_including(metadata: { 'source' => 'service_reminder', 'callback_fallback' => 'mudou_de_numero' })
+    )
+  end
+
   it 'skips auto-send follow-ups' do
     account, admin = create_account_and_user
     pipeline, stage = create_crm_pipeline(account: account, user: admin)
