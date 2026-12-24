@@ -203,6 +203,12 @@ RSpec.describe Carteira::SegurosParaOAgente, :aggregate_failures do
                                                                        atencao: described_class::Pagamento::INCOMPLETO })
     end
 
+    it 'sem os vencimentos, diz quantas são e quanto é cada uma' do
+      com_pagamento(seguro('VALE'), { 'quantidade' => 6, 'valor_de_cada_centavos' => 47_910 })
+
+      expect(do_agente).to eq('VALE' => { quantas: 6, valor_de_cada: 'R$ 479,10' })
+    end
+
     it 'a apólice que não diz as parcelas vai para a equipe, e o vencido não fala delas' do
       com_pagamento(seguro('VALE'), { 'corretor' => { 'nome' => 'Corretora Amostra' } })
       com_pagamento(seguro('VENCEU', fim_vigencia: hoje - 1), { 'quantidade' => 2 })

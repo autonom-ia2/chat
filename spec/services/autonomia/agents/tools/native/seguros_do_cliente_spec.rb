@@ -242,7 +242,7 @@ RSpec.describe Autonomia::Agents::Tools::Native::SegurosDoCliente, :aggregate_fa
         resposta = consultar(cpf: cpf, placa: 'ABC1D23', parcela: true)
 
         expect(resposta['seguros'].sole['pagamento']).to eq('quantas' => 10)
-        expect(resposta['orientacao']).to include('não vê se ela já foi paga')
+        expect(resposta['orientacao']).to include('não vê se ela já foi paga', 'conte antes o que está lá')
       end
 
       it 'marca o PDF do seguro dele uma vez no turno, e só depois de saber quem ele é' do
