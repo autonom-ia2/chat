@@ -12,7 +12,7 @@ const recursoLigado = ref(true);
 vi.mock('vue-router', () => ({ useRouter: () => ({ push, resolve }) }));
 vi.mock('dashboard/composables/useAccount', () => ({
   useAccount: () => ({
-    accountScopedRoute: (name, params) => ({ name, params }),
+    accountScopedRoute: (name, params, query) => ({ name, params, query }),
   }),
 }));
 vi.mock('dashboard/composables/store', () => ({
@@ -43,10 +43,25 @@ describe('useLevarAteLa', () => {
     expect(push).toHaveBeenCalledWith({
       name: 'profile_settings_index',
       params: {},
+      query: {},
     });
     expect(show).not.toHaveBeenCalled();
     vi.advanceTimersByTime(ESPERA_DO_DESTAQUE_MS);
     expect(show).toHaveBeenCalledWith('perfil-foto');
+  });
+
+  // #4083 — o quadro abre o card pelo endereço.
+  it('leva até o registro que vem no endereço', () => {
+    useLevarAteLa().levar({
+      rota: 'crm_kanban_index',
+      query: { card_id: '7' },
+    });
+
+    expect(push).toHaveBeenCalledWith({
+      name: 'crm_kanban_index',
+      params: {},
+      query: { card_id: '7' },
+    });
   });
 
   it('não leva para rota fora da lista do Guia', () => {

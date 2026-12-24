@@ -43,7 +43,8 @@ class AutonomiaGuideAPI extends ApiClient {
   // terminado e a mensagem virou pergunta comum.
   //
   // #4083 — `pedidoId`: o id que a tela sorteou para esta mensagem. Mandada outra
-  // vez com ele, ela é uma só para o servidor.
+  // vez com ele, ela é uma só para o servidor. `acompanha_outro`: esta tela sabe
+  // esperar a resposta no pedido que outra aba já tinha aberto.
   chat({
     message,
     history,
@@ -65,6 +66,7 @@ class AutonomiaGuideAPI extends ApiClient {
       arquivos,
       conversa_id: conversaId,
       anexos,
+      acompanha_outro: true,
       ...(juntoDe ? { junto_de: juntoDe } : {}),
       ...(pedidoId ? { pedido_id: pedidoId } : {}),
     });
@@ -102,10 +104,18 @@ class AutonomiaGuideAPI extends ApiClient {
   // executa de novo o que já começou: responde se foi feito. Tem endereço próprio
   // para um servidor antigo, no deploy, não a tomar por um toque. O prazo passa dos
   // 15 s em que o servidor corta: rede que morre calada não prende o cartão.
-  executarAcao({ acao, dados, pedidoId = null, repeticao = false } = {}) {
+  //
+  // #4085 — `agora`: a hora marcada da campanha passou, e a pessoa escolheu mandar já.
+  executarAcao({
+    acao,
+    dados,
+    pedidoId = null,
+    repeticao = false,
+    agora = false,
+  } = {}) {
     return axios.post(
       `${this.url}/acoes/${repeticao ? 'repetir' : 'executar'}`,
-      { acao, dados, pedido_id: pedidoId },
+      { acao, dados, pedido_id: pedidoId, ...(agora && { agora }) },
       { timeout: 20000 }
     );
   }

@@ -155,8 +155,11 @@ class Autonomia::Guide::Acoes
     # para a tela — o mesmo jargão, pela porta dos fundos. Melhor recusar.
     raise Recusada, traduzir('no_description') if dados[:descricao].blank?
 
+    # A campanha escreve a própria frase, com a hora marcada (`CartaoDaCampanha#decisao`).
     { frase: dados[:descricao],
-      **::Autonomia::Guide::ValoresLegiveis.new(account: @account, acao: acao, dados: dados, conferencia: conferencia).para_tela,
+      **::Autonomia::Guide::ValoresLegiveis.new(
+        account: @account, account_user: @account_user, acao: acao, dados: dados, conferencia: conferencia
+      ).para_tela,
       aviso: verbo_de(acao) == DESTRUTIVO ? traduzir('irreversible') : aviso_do_pedido(acao, dados) }
   end
 

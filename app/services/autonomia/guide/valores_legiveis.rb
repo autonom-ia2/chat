@@ -13,29 +13,50 @@
 # 05/10/2026). Ele é contado em `ajustes`, e a tela mostra a prévia da
 # automação ou "e mais N ajustes".
 class Autonomia::Guide::ValoresLegiveis
-  def initialize(account:, acao:, dados:, conferencia:)
+  # Rotas em que o formato não traz o modelo do `:id`, ou traz o de outra tabela (apagar um funil mexe em cards).
+  MODELO_DA_ROTA = {
+    'autonomia/agents' => 'Autonomia::Agents::Agent', 'contacts' => 'Contact', 'crm/cards' => 'Crm::Card',
+    'crm/meetings' => 'Crm::Meeting', 'crm/pipelines' => 'Crm::Pipeline', 'crm/stages' => 'Crm::PipelineStage',
+    'email_campaigns/ai/campaigns' => 'EmailCampaign', 'email_campaigns/campaigns' => 'EmailCampaign'
+  }.freeze
+
+  def initialize(account:, acao:, dados:, conferencia:, account_user: nil)
     @account = account
     @acao = acao.to_s
     @dados = dados
     @conferencia = conferencia
+    @account_user = account_user
   end
 
   def para_tela
-    { detalhe: texto, ajustes: ajustes }
+    { detalhe: texto, ajustes: ajustes, **(campanha&.decisao).to_h }
   end
 
+  # Campanha: um item por linha (`CartaoDaCampanha`), depois o que ela não conta, e a mensagem no fim.
   def texto
-    alvo = (@dados[:caminho] || {}).to_h.transform_keys(&:to_s).slice(*parametros_da_rota)
-    textos = alvo.filter_map { |campo, valor| registro_legivel(campo, valor) } +
-             @conferencia.valores.filter_map { |campo, valor| campo_legivel(campo, valor) }
+    return [*campanha.linhas, *campos_legiveis, campanha.mensagem].compact.join("\n").presence if campanha
+
+    textos = alvo.filter_map { |campo, valor| registro_legivel(campo, valor) } + campos_legiveis
     textos.join(' · ').presence
   end
 
   def ajustes
-    @conferencia.valores.values.count { |valor| composto?(valor) }
+    por_contar.values.count { |valor| composto?(valor) }
   end
 
   private
+
+  def campanha
+    return @campanha if defined?(@campanha)
+
+    @campanha = ::Autonomia::Guide::CartaoDaCampanha.para(
+      account: @account, account_user: @account_user, acao: @acao, caminho: alvo, valores: @conferencia.valores
+    )
+  end
+
+  def alvo = (@dados[:caminho] || {}).to_h.transform_keys(&:to_s).slice(*parametros_da_rota)
+  def por_contar = campanha ? @conferencia.valores.except(*campanha.contados) : @conferencia.valores
+  def campos_legiveis = por_contar.filter_map { |campo, valor| campo_legivel(campo, valor) }
 
   # Só o que a rota da ação declara (`:id` em `automation_rules/:id`). O resto do
   # caminho veio do modelo e nem é usado na chamada — não vira nome de registro.
@@ -61,23 +82,32 @@ class Autonomia::Guide::ValoresLegiveis
     valor.is_a?(Hash) || (valor.is_a?(Array) && valor.any? { |item| item.is_a?(Hash) || item.is_a?(Array) })
   end
 
-  # O registro da rota pelo nome — "Registro: 8" não diz a quem confirma qual
-  # automação vai mudar. Só registro desta conta: de outra, fica o número.
+  # O registro da rota pelo que ele é e pelo nome ("Etiqueta: vip") — "Registro: 8" não diz a
+  # quem confirma o que vai mudar. Só registro desta conta: de outra, fica o número.
   def registro_legivel(campo, valor)
     modelo = modelo_do_registro(campo)
-    nome = modelo && nome_do_registro(modelo, valor)
-    return "#{rotulo(campo)}: #{valor}" if nome.blank?
+    return "#{rotulo(campo)}: #{valor}" if modelo.nil?
 
-    "#{I18n.t("autonomia.guide.records.#{modelo.model_name.i18n_key}", default: rotulo(campo))}: #{nome}"
+    tipo = I18n.t("autonomia.guide.records.#{modelo.model_name.i18n_key}", default: rotulo(campo))
+    "#{tipo}: #{nome_do_registro(modelo, valor) || valor}"
   end
 
-  # `id` é o registro da própria ação (o modelo vem do formato dela); `inbox_id`
+  # `id` é o registro da própria ação (o modelo vem da rota ou do formato dela); `inbox_id`
   # e afins, o registro que o nome do campo diz.
+  # Na campanha o `id` da rota não é o do banco (ou é o de outra tabela): sem o cartão dela, fica o número.
   def modelo_do_registro(campo)
-    nome = campo == 'id' ? ::Autonomia::Guide::Formatos.para(@acao)&.dig('modelo') : campo.delete_suffix('_id').classify
-    modelo = nome.to_s.safe_constantize
-    modelo if modelo.is_a?(Class) && modelo < ApplicationRecord && modelo.column_names.include?('account_id')
+    return if ::Autonomia::Guide::CartaoDaCampanha::LEITORES.key?(@acao)
+
+    modelo = (campo == 'id' ? modelo_da_acao : campo.delete_suffix('_id').classify).to_s.safe_constantize
+    modelo if da_conta?(modelo) && (campo != 'id' || modelo.table_name.end_with?(colecao.split('/').last))
   end
+
+  def da_conta?(modelo) = modelo.is_a?(Class) && modelo < ApplicationRecord && modelo.column_names.include?('account_id')
+
+  # `crm/pipelines` em `DELETE crm/pipelines/:id`. O modelo do formato só vale quando é o desta coleção: de outra
+  # tabela, o mesmo número daria o nome de um registro que não tem nada a ver.
+  def colecao = @acao.split.last.to_s.split('/:id').first.to_s
+  def modelo_da_acao = MODELO_DA_ROTA[colecao] || ::Autonomia::Guide::Formatos.para(@acao)&.dig('modelo')
 
   # `nome` é o da automação do motor novo (#2889).
   def nome_do_registro(modelo, id)

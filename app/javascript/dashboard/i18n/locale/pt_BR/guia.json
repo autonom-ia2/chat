@@ -150,7 +150,7 @@
       "NOT_SURE_CONVERSATION": "Não deu para saber se isto foi feito. Olhe na conversa. Se não foi, é só me pedir de novo.",
       "NOT_SURE_SCREEN": "Não deu para saber se isto foi feito. Toque para ver. Se não foi, é só me pedir de novo.",
       "NOT_SURE_CHECK": "Ainda não consegui saber se isto foi feito. Toque para eu conferir.",
-      "OPEN_CONVERSATION": "Abrir a conversa",
+      "OPEN_CONVERSATION": "Ver a conversa",
       "CHECK_AGAIN": "Conferir de novo",
       "PREVIEW_TITLE": "Como vai ficar",
       "PREVIEW_LOADING": "Montando a prévia…",
@@ -272,6 +272,7 @@
       "PAUSE": "Pausar",
       "PAUSED": "Parado em {feitos} de {total}.",
       "RESUME": "Continuar",
+      "RESUME_OTHERS": "Continuar com os outros",
       "UNDOING": "Desfazendo… parte {feitos} de {total}.",
       "CANCELED_BEFORE": "Tudo bem, não mudei nada.",
       "REPORT_TITLE": {
@@ -370,6 +371,7 @@
       "POSITION": "{posicao} de {total}",
       "TITLE": "O que vai mudar na sua conta:",
       "NO_UNDO": "Isto não tem como desfazer depois.",
+      "AFTER_NO": "Se mudar de ideia, ainda dá para fazer.",
       "NO_UNDO_AFTER_NO": "Se mudar de ideia, ainda dá para fazer. Depois de feito, não tem como desfazer."
     },
     "WELCOME_TITLE": "Oi! Eu sou o Guia."

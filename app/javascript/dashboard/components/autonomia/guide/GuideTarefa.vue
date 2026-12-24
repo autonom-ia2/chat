@@ -1,11 +1,12 @@
 <script setup>
-import { ref, computed, onMounted, onBeforeUnmount } from 'vue';
+import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue';
 import { useI18n } from 'vue-i18n';
 import AutonomiaGuideAPI from 'dashboard/api/autonomiaGuide';
 import { avisarContaMudou } from './contaMudou';
 import { motivoUtilizavel } from 'dashboard/store/modules/autonomiaGuide';
 import Button from 'dashboard/components-next/button/Button.vue';
 import Banner from 'dashboard/components-next/banner/Banner.vue';
+import GuideAConferir from './GuideAConferir.vue';
 
 // #936 — o cartão de uma tarefa longa do Guia ("arruma os 512 nomes"). Um
 // cartão por estado, cada um com UMA ação principal: a amostra (Começar), a
@@ -23,6 +24,8 @@ const props = defineProps({
     default: null,
   },
 });
+
+const emit = defineEmits(['esperaResposta']);
 
 const { t, te, locale } = useI18n();
 
@@ -97,7 +100,13 @@ const tabelas = computed(() =>
 const jobs = computed(() =>
   Object.values(tarefa.value?.canario?.jobs || {}).reduce((a, b) => a + b, 0)
 );
-const naoFeitos = computed(() => tarefa.value?.nao_feitos || []);
+const naoFeitos = computed(() =>
+  (tarefa.value?.nao_feitos || []).filter(linha => linha.status !== 'conferir')
+);
+// #4083 — o que não se sabe se foi feito.
+const aConferir = computed(() =>
+  (tarefa.value?.nao_feitos || []).find(linha => linha.status === 'conferir')
+);
 const desfazer = computed(() => tarefa.value?.desfazer || null);
 
 const parar = () => {
@@ -156,6 +165,14 @@ const comandar = async comando => {
     enviando.value = '';
   }
 };
+
+// A tarefa parou e só anda com um toque: avisa antes de o cartão crescer, para a
+// conversa mostrar os botões a quem estava no fim dela.
+watch(status, novo => {
+  if (['pausada', 'aguardando_ok_canario'].includes(novo)) {
+    emit('esperaResposta');
+  }
+});
 
 onMounted(() => {
   if (!props.inicial || andando.value) buscar();
@@ -387,7 +404,7 @@ onBeforeUnmount(() => {
       <p class="mb-0 text-xs font-medium text-n-slate-11">
         {{ tarefa.descricao }}
       </p>
-      <p class="mb-0 text-sm text-n-amber-11">
+      <p class="mb-0 text-sm text-n-slate-12">
         {{
           $t('AUTONOMIA_GUIDE.TASK.PAUSED', {
             feitos: processados,
@@ -396,9 +413,14 @@ onBeforeUnmount(() => {
         }}
         {{ tarefa.motivo }}
       </p>
-      <div class="flex flex-wrap items-center gap-2">
+      <GuideAConferir v-if="aConferir" :linha="aConferir" />
+      <div class="flex flex-wrap items-center gap-3 mt-1">
         <Button
-          :label="$t('AUTONOMIA_GUIDE.TASK.RESUME')"
+          :label="
+            aConferir && processados < tarefa.total
+              ? $t('AUTONOMIA_GUIDE.TASK.RESUME_OTHERS')
+              : $t('AUTONOMIA_GUIDE.TASK.RESUME')
+          "
           :is-loading="enviando === 'retomar'"
           icon="i-lucide-play"
           class="min-h-11"
@@ -482,6 +504,7 @@ onBeforeUnmount(() => {
           </span>
         </li>
       </ul>
+      <GuideAConferir v-if="aConferir" :linha="aConferir" />
       <template v-if="status === 'desfeita' && desfazer">
         <p class="mb-0 text-sm font-medium text-n-teal-11">
           {{ $t('AUTONOMIA_GUIDE.TASK.UNDONE', { n: desfazer.desfeitas }) }}
@@ -494,7 +517,11 @@ onBeforeUnmount(() => {
           }}
         </p>
       </template>
-      <div v-if="tarefa.desfazivel" class="flex flex-wrap items-center gap-2">
+      <div
+        v-if="tarefa.desfazivel"
+        class="flex flex-wrap items-center gap-2"
+        :class="{ 'mt-1': aConferir }"
+      >
         <Button
           :label="$t('AUTONOMIA_GUIDE.TASK.UNDO_ALL')"
           :is-loading="enviando === 'desfazer'"

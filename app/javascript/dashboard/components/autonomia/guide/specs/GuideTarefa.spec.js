@@ -14,6 +14,13 @@ vi.mock('vue-i18n', () => ({
     locale: ref('pt_BR'),
   }),
 }));
+const levar = vi.fn();
+vi.mock('dashboard/composables/useLevarAteLa', () => ({
+  useLevarAteLa: () => ({
+    destino: rota => (rota === 'tela_fechada' ? null : { name: rota }),
+    levar,
+  }),
+}));
 vi.mock('dashboard/api/autonomiaGuide', () => ({
   default: { tarefa: vi.fn(), comandarTarefa: vi.fn() },
 }));
@@ -193,6 +200,19 @@ describe('GuideTarefa', () => {
     vi.useRealTimers();
   });
 
+  it.each([
+    ['pausada', 1],
+    ['aguardando_ok_canario', 1],
+    ['rodando', undefined],
+    ['concluida', undefined],
+  ])('em %s, avisa a conversa só se espera um toque', async (status, vezes) => {
+    AutonomiaGuideAPI.tarefa.mockResolvedValue({ data: tarefa({ status }) });
+    const wrapper = montar();
+    await flushPromises();
+    expect(wrapper.emitted('esperaResposta')?.length).toBe(vezes);
+    wrapper.unmount();
+  });
+
   // #4084 — a tela relê só o que a tarefa mudou, e só quando ela para.
   it.each([
     ['termina', 'rodando', 'concluida', null],
@@ -257,6 +277,52 @@ describe('GuideTarefa', () => {
     expect(wrapper.text()).toContain('AUTONOMIA_GUIDE.TASK.UNDOING');
     wrapper.unmount();
   });
+
+  // #4083 — o que não se sabe se foi feito não aparece como falha.
+  // Na pausa também: a pessoa confere antes de retomar.
+  it.each(['concluida', 'pausada'])(
+    'mostra o que precisa ser conferido sem dizer que falhou, com o botão até lá (%s)',
+    async status => {
+      const wrapper = montar({
+        inicial: tarefa({
+          status,
+          feitos: 9,
+          total: 40,
+          falhas: 1,
+          nao_feitos: [
+            {
+              status: 'conferir',
+              motivo: 'Não deu para saber',
+              total: 2,
+              telas: [
+                {
+                  route_name: 'crm_kanban_index',
+                  params: {},
+                  query: { card_id: '7' },
+                  botao: 'Ver o card de Rita',
+                },
+                { route_name: 'tela_fechada', params: {}, botao: 'Ver outra' },
+              ],
+            },
+          ],
+        }),
+      });
+
+      expect(wrapper.text()).toContain('Não deu para saber');
+      expect(wrapper.text()).not.toContain('AUTONOMIA_GUIDE.DONE.STEP_FAILED');
+      expect(wrapper.text()).not.toContain('Ver outra');
+      expect(
+        Boolean(botao(wrapper, 'AUTONOMIA_GUIDE.TASK.RESUME_OTHERS'))
+      ).toBe(status === 'pausada');
+      await botao(wrapper, 'Ver o card de Rita').trigger('click');
+      expect(levar).toHaveBeenCalledWith({
+        rota: 'crm_kanban_index',
+        params: {},
+        query: { card_id: '7' },
+      });
+      wrapper.unmount();
+    }
+  );
 
   it('mostra o motivo do servidor quando o comando é recusado', async () => {
     AutonomiaGuideAPI.comandarTarefa.mockRejectedValue({

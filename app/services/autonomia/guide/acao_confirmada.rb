@@ -7,12 +7,15 @@
 # A trava impede que dois cliques ao mesmo tempo passem.
 class Autonomia::Guide::AcaoConfirmada
   # `tela`: onde a pessoa vê se foi feito, quando nem o dado responde.
-  Desfecho = Struct.new(:estado, :mensagem, :tela, :na_hora, keyword_init: true)
+  # `descricao`: o que o cartão passa a mostrar, quando a hora marcada passou.
+  Desfecho = Struct.new(:estado, :mensagem, :tela, :na_hora, :descricao, keyword_init: true)
 
   # O que só a tela lê; no turno ficam `comecou`, `feita` e `falhou`.
   EXECUTANDO = 'executando'.freeze
   NAO_FEITA = 'nao_feita'.freeze
   SEM_CERTEZA = 'sem_certeza'.freeze
+  # A pessoa tocou depois da hora que o cartão mostrou (#4085): nada foi feito, e ele pergunta de novo.
+  HORA_PASSOU = 'hora_passou'.freeze
 
   RECUSADAS = [::Autonomia::Guide::Turno::ACAO_FALHOU, ::Autonomia::Guide::Turno::ACAO_CANCELADA].freeze
 
@@ -28,13 +31,17 @@ class Autonomia::Guide::AcaoConfirmada
     @acao = pedido[:acao]
     @dados = pedido[:dados]
     @pedido_id = pedido[:pedido_id].to_s.presence
+    # O toque em "Mandar agora", no cartão que já disse que a hora passou.
+    @agora = pedido[:agora] == true
     @repeticao = repeticao
   end
 
   def perform
     return sem_turno if turno.nil?
 
-    feita? ? guardado : com_a_trava { na_trava }
+    desfecho = feita? ? guardado : com_a_trava { na_trava }
+    desfecho.descricao = turno.acao['descricao'] if hora.passou?
+    desfecho
   end
 
   # O "Não" no cartão. Nunca executa: o "Sim" que já começou em outra aba não vira recusa, ele é conferido, e só o que não
@@ -52,8 +59,10 @@ class Autonomia::Guide::AcaoConfirmada
   def com_a_trava
     desfecho = nil
     travou = Redis::LockManager.new.with_lock("autonomia:guide:acao:#{turno.id}", TEMPO_DA_TRAVA) { desfecho = yield }
-    travou ? desfecho : Desfecho.new(estado: EXECUTANDO, mensagem: traduzir('in_progress'))
+    travou ? desfecho : em_curso
   end
+
+  def em_curso = Desfecho.new(estado: EXECUTANDO, mensagem: traduzir('in_progress'))
 
   # Numa transação só: a conferência solta a ação antes de a recusa ser gravada, e a repetição de outra aba não pode pegá-la.
   def guardar_o_nao
@@ -84,9 +93,29 @@ class Autonomia::Guide::AcaoConfirmada
     # repetição da tela não executa. Um toque novo da pessoa tenta de novo.
     return guardado if @repeticao && RECUSADAS.include?(turno.acao_estado)
 
+    return perguntar_a_hora if hora.passou? && !@agora
+
+    comecar
+    executar
+  end
+
+  def comecar
+    if hora.passou?
+      agora = Time.current.iso8601
+      @dados = hora.dados_de_agora(@dados, agora)
+      turno.acao = hora.como_agora(agora)
+    end
     turno.update!(acao_estado: ::Autonomia::Guide::Turno::ACAO_COMECOU, acao_resultado: nil,
                   diagnostico: turno.diagnostico.to_h.merge(::Autonomia::Guide::ConferenciaDaAcao::COMECOU_EM => Time.current.iso8601(6)))
-    executar
+  end
+
+  # A hora que o cartão mostrou, lida do turno: o que a tela manda não muda isso.
+  def hora = ::Autonomia::Guide::CartaoDaCampanha::HoraMarcada.new(turno.acao)
+
+  # Fica no turno, à espera do toque: a conversa reaberta já mostra a pergunta nova, mesmo depois de um "Não".
+  def perguntar_a_hora
+    turno.update!(acao: hora.com_a_pergunta, acao_estado: nil, acao_resultado: nil)
+    Desfecho.new(estado: HORA_PASSOU, mensagem: turno.acao.dig('descricao', 'conserto', 'falta'))
   end
 
   def executar
@@ -94,18 +123,26 @@ class Autonomia::Guide::AcaoConfirmada
     registrar(resultado)
     return conferir if resultado.incerto
 
-    anotar(resultado.ok ? ::Autonomia::Guide::Turno::ACAO_FEITA : ::Autonomia::Guide::Turno::ACAO_FALHOU, resultado.mensagem)
+    return anotar(::Autonomia::Guide::Turno::ACAO_FALHOU, resultado.mensagem) unless resultado.ok
+
+    anotar(::Autonomia::Guide::Turno::ACAO_FEITA, a_caminho || resultado.mensagem)
   rescue ::Autonomia::Guide::Acoes::Recusada => e
     anotar(::Autonomia::Guide::Turno::ACAO_FALHOU, e.message)
   end
 
+  # Depois de "Mandar agora", quando a campanha começa a sair; nil se já saiu. Lido do turno: quem conclui pode ser outro processo.
+  def a_caminho = (hora.feita(@account) if turno && hora.mandou_agora?)
+
   def conferir
+    return anotar(::Autonomia::Guide::Turno::ACAO_FEITA, a_caminho || traduzir('done')) if turno && hora.gravada?(@account)
+
     case conferencia.estado
     when ::Autonomia::Guide::Turno::ACAO_FEITA then anotar(::Autonomia::Guide::Turno::ACAO_FEITA, traduzir('done'))
     when NAO_FEITA
       # O turno volta a esperar o toque: os botões da proposta valem de novo.
       turno.update!(acao_estado: nil, acao_resultado: nil)
       Desfecho.new(estado: NAO_FEITA, mensagem: traduzir('not_done_yet'))
+    when EXECUTANDO then em_curso
     else sem_certeza
     end
   end

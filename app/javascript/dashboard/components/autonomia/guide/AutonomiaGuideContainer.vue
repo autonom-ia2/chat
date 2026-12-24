@@ -272,6 +272,7 @@ const {
   ficarAqui,
   mostrarFala,
   mostrarFalha,
+  mostrarDecisao,
   pessoaRolou,
   pegouABarra,
   rolouPeloTeclado,
@@ -316,6 +317,7 @@ const {
   sendMessage,
   tentarDeNovo,
   enviarVoz,
+  prenderTelaDaVoz,
   tentarVozDeNovo,
   reenviar,
   anexarArquivo,
@@ -351,10 +353,15 @@ const mostraRespostasRapidas = computed(() => {
   return Boolean(ultima) && ultima.message_type !== 'user';
 });
 
-const { mostraBotoes, confirmarAcao, recusarAcao, conferirAcao } =
-  useAcaoDoGuia({
-    aoConfirmar: nome => emit('acaoConfirmada', nome),
-  });
+const {
+  mostraBotoes,
+  confirmarAcao,
+  recusarAcao,
+  consertarAcao,
+  conferirAcao,
+} = useAcaoDoGuia({
+  aoConfirmar: nome => emit('acaoConfirmada', nome),
+});
 
 // #4083 — a conversa reaberta com uma ação que começou e não tem desfecho: o
 // cartão busca o que aconteceu, sem toque de ninguém. Fica aqui, e não em
@@ -367,6 +374,36 @@ watch(
   { immediate: true }
 );
 
+// #4085 — faltando algo na campanha, o cartão leva ao conserto. Depois que a
+// pessoa responde, ele já não tem o que decidir: quem decide é o próximo cartão.
+// Um aviso do Guia no meio não conta como resposta, nem o que ela escreveu antes
+// de o cartão aparecer (o da fila pode entrar no meio da conversa).
+//
+// Reaberta a conversa, o cartão da fila volta para junto do primeiro, e a ordem
+// não diz mais o que veio antes dele: vale o toque no conserto ou a mesma ação
+// proposta de novo. Quem diz qual é a campanha é o registro; a nova, sem ele, é
+// o nome. O mesmo na hora marcada que passou: o que a pessoa escreveu entre o
+// cartão e o toque não responde à pergunta nova.
+const qualAcao = ({ nome, dados }) => {
+  const corpo = dados?.corpo || {};
+  const titulo = (corpo.campaign || corpo).title;
+  return `${nome} ${dados?.caminho?.id ?? titulo}`;
+};
+const respondida = ({ id, acao, chegouEm }) => {
+  const { conserto } = acao.descricao;
+  if (!conserto) return false;
+
+  // A que não foi enviada ainda não respondeu nada: o botão do conserto continua.
+  const depois = naConversa.value.filter(outra => outra.id > id);
+  if (conserto.agora || (acao.fila?.posicao > 1 && !chegouEm))
+    return depois.some(
+      outra =>
+        outra.message.content === conserto.pedido ||
+        (outra.acao && qualAcao(outra.acao) === qualAcao(acao))
+    );
+  return depois.some(outra => outra.message_type === 'user');
+};
+
 // Enquanto a tela confere no que deu, não há o que decidir: saem o título do
 // que vai mudar e os botões.
 //
@@ -375,11 +412,49 @@ watch(
 const temProxima = ({ acao }) => acao.fila?.posicao < acao.fila?.total;
 const deuLugar = item => item.acaoEstado === 'cancelada' && temProxima(item);
 const decidindo = item =>
-  mostraBotoes(item.acaoEstado) && !item.acaoConferindo && !deuLugar(item);
+  mostraBotoes(item.acaoEstado) &&
+  !item.acaoConferindo &&
+  !deuLugar(item) &&
+  !respondida(item);
 // Âmbar é só o cartão da vez. O já respondido fica neutro, para não parecer que
 // ainda pergunta, também enquanto a tela confere no que deu.
-const daVez = ({ acaoEstado, acaoConferindo }) =>
-  ['aguardando', 'executando'].includes(acaoEstado) && !acaoConferindo;
+const daVez = item =>
+  ['aguardando', 'executando'].includes(item.acaoEstado) &&
+  !item.acaoConferindo &&
+  !respondida(item);
+// Depois do "Não", o botão principal fica, sem chamar.
+const botaoPrincipal = ({ acaoEstado }) =>
+  acaoEstado === 'cancelada'
+    ? { color: 'slate', variant: 'outline', class: '-outline-offset-1' }
+    : { color: 'blue', variant: 'solid' };
+// Apagar já traz o próprio aviso, em vermelho, de que não tem volta.
+const apaga = ({ acao }) => acao.nome.startsWith('DELETE ');
+// Depois da resposta, o de apagar sai. O da automação fica se ela foi ligada, para
+// dizer como parar; na que não foi feita, pareceria que foi.
+const avisoAVista = item =>
+  daVez(item) ||
+  (!apaga(item) && (decidindo(item) || item.acaoEstado === 'feita'));
+// #4085 — na hora que passou são três botões: com a conversa muito baixa, eles
+// encolhem até o mínimo de toque para o aviso caber.
+const botaoBaixo = item =>
+  item.acao.descricao.conserto?.agora &&
+  '[@container(max-height:339.98px)]:min-h-11';
+
+// O que a pessoa precisa saber antes do "Sim". A campanha diz o dela: quantas
+// pessoas recebem, o que falta ou até quando dá para cancelar.
+const antesDoSim = item => {
+  const { alcance, volta, conserto, aviso: avisado } = item.acao.descricao;
+  const aviso = chave => t(`AUTONOMIA_GUIDE.ACTION_CARD.${chave}`);
+  const juntar = (...frases) => frases.filter(Boolean).join(' ');
+  if (conserto) return conserto.falta;
+  if (item.acaoEstado !== 'cancelada')
+    return juntar(
+      alcance,
+      volta || (avisado && apaga(item) ? null : aviso('NO_UNDO'))
+    );
+  // Sem o alcance: "Vai para 640 pessoas" logo depois do "Não" parece que vai sair.
+  return aviso(volta ? 'AFTER_NO' : 'NO_UNDO_AFTER_NO');
+};
 
 const { telasValidas, layoutMultiplo, chaveDaTela, navigateTo, abrirArtigo } =
   useNavegacaoDoGuia({
@@ -391,6 +466,12 @@ const { telasValidas, layoutMultiplo, chaveDaTela, navigateTo, abrirArtigo } =
 // #4084 — no computador o Guia fica ao lado e a resposta sobe para o começo: o
 // primeiro passo é o que a pessoa vai fazer agora.
 const FOLGA_NO_TOPO = 16;
+// #4083 — quando há algo para conferir, os botões do servidor (`botao`) vêm em
+// azul e os que o modelo sugeriu ficam discretos.
+const corDaTela = (nav, item) =>
+  !nav.botao && telasValidas(item).some(entrada => entrada.nav.botao)
+    ? 'slate'
+    : 'blue';
 const irParaATela = (nav, item) => {
   navigateTo(nav, item);
   const lista = chatContainer.value;
@@ -435,6 +516,8 @@ watch(
       nova.id === naConversa.value[naConversa.value.length - 1]?.id;
     if (!falouAgora) aoFim();
     else if (nova.chegouEm) mostrarFala(nova.id);
+    // A que pede uma decisão chega com os botões à vista.
+    else if (ehAUltima && !ocupado.value && nova.acao) mostrarDecisao();
     // Com outra pergunta já em curso, a pessoa ainda vai ler esta.
     else if (ehAUltima && !ocupado.value) acompanharResposta();
     else manterResposta();
@@ -628,7 +711,12 @@ const classeDoPainel = computed(() =>
         @close="closePanel"
       />
 
-      <div v-if="vendoHistorico" class="flex-1 flex px-4 py-4 overflow-y-auto">
+      <!-- `relative` nas três áreas que rolam: sem ele, os textos só para leitor de tela
+           escapam delas e esticam a página inteira até uma área em branco. -->
+      <div
+        v-if="vendoHistorico"
+        class="relative flex-1 flex px-4 py-4 overflow-y-auto"
+      >
         <GuideHistorico
           :conversa-atual="store.conversaAtual()"
           :aba-inicial="abaDoHistorico"
@@ -640,11 +728,12 @@ const classeDoPainel = computed(() =>
 
       <div
         v-else-if="vendoMemoria"
-        class="flex-1 flex px-4 py-4 overflow-y-auto"
+        class="relative flex-1 flex px-4 py-4 overflow-y-auto"
       >
         <GuideMemoria @perguntar="sendMessage" />
       </div>
 
+      <!-- `isolate`: as camadas do cartão ficam aqui, e o menu do topo abre por cima. -->
       <div
         v-show="!vendoHistorico && !vendoMemoria"
         ref="chatContainer"
@@ -652,7 +741,7 @@ const classeDoPainel = computed(() =>
         aria-live="polite"
         :aria-busy="ocupado ? 'true' : 'false'"
         :aria-label="$t('AUTONOMIA_GUIDE.A11Y.LOG')"
-        class="flex-1 flex px-4 py-4 overflow-y-auto items-start bg-n-slate-2"
+        class="relative isolate flex-1 flex px-4 py-4 overflow-y-auto items-start bg-n-slate-2 [container-type:size]"
         @keydown="rolouPeloTeclado"
         @pointerdown.self="pegouABarra"
         @wheel.passive="pessoaRolou"
@@ -758,6 +847,7 @@ const classeDoPainel = computed(() =>
                 v-if="item.tarefa"
                 class="ms-9"
                 :tarefa-id="item.tarefa.id"
+                @espera-resposta="mostrarFalha"
               />
               <!-- #3158 (B8b) — a revisão de conversas: andamento e, no fim, os motivos. -->
               <GuideRevisao
@@ -787,36 +877,61 @@ const classeDoPainel = computed(() =>
                     : 'border-n-weak bg-n-solid-1'
                 "
               >
-                <!-- Recusada, ela já foi respondida: o "Sim" fica, sem a pergunta. -->
+                <!-- O que vai sair fica à vista até a pessoa responder: num cartão mais
+                     alto que a tela, ela lê a mensagem sem perder o dia e a hora. Com a
+                     conversa baixa (celular deitado), cobriria os botões: aí rola. Um pouco
+                     mais alta, fica só a frase, e o título rola. Se falta algo, o topo é
+                     mais alto e cobriria o que falta: rola antes. -->
                 <div
-                  v-if="decidindo(item) && item.acaoEstado !== 'cancelada'"
-                  class="flex items-baseline justify-between gap-3 text-sm font-semibold text-n-amber-12"
+                  data-o-que-muda
+                  class="flex flex-col gap-2"
+                  :class="
+                    daVez(item)
+                      ? [
+                          'relative z-10 -mx-4 -mt-4 mb-1 px-4 pt-4 pb-1 rounded-t-xl bg-n-amber-2',
+                          'after:absolute after:inset-x-0 after:top-full after:h-4 after:bg-gradient-to-b after:from-n-amber-2 after:from-50% after:to-transparent after:pointer-events-none',
+                          item.acao.descricao.conserto?.agora
+                            ? '[@container(min-height:340px)]:sticky [@container(min-height:340px)_and_(max-height:439.98px)]:-top-[3.25rem] [@container(min-height:440px)]:-top-4'
+                            : item.acao.descricao.conserto
+                              ? '[@container(min-height:340px)]:sticky [@container(min-height:340px)]:-top-4'
+                              : '[@container(min-height:276px)]:sticky [@container(min-height:276px)_and_(max-height:339.98px)]:-top-[3.25rem] [@container(min-height:340px)]:-top-4',
+                        ]
+                      : 'mb-2'
+                  "
                 >
-                  <p class="mb-0 text-sm">
-                    {{ $t('AUTONOMIA_GUIDE.ACTION_CARD.TITLE') }}
-                  </p>
-                  <span
-                    v-if="item.acao.fila"
-                    data-posicao
-                    class="shrink-0 tabular-nums"
+                  <!-- Recusada, ela já foi respondida: o "Sim" fica, sem a pergunta. -->
+                  <div
+                    v-if="decidindo(item) && item.acaoEstado !== 'cancelada'"
+                    class="flex items-baseline justify-between gap-3 text-sm font-semibold text-n-amber-12"
                   >
-                    {{
-                      $t('AUTONOMIA_GUIDE.ACTION_CARD.POSITION', {
-                        posicao: item.acao.fila.posicao,
-                        total: item.acao.fila.total,
-                      })
-                    }}
-                  </span>
+                    <p class="mb-0 text-sm">
+                      {{ $t('AUTONOMIA_GUIDE.ACTION_CARD.TITLE') }}
+                    </p>
+                    <span
+                      v-if="item.acao.fila"
+                      data-posicao
+                      class="shrink-0 tabular-nums"
+                    >
+                      {{
+                        $t('AUTONOMIA_GUIDE.ACTION_CARD.POSITION', {
+                          posicao: item.acao.fila.posicao,
+                          total: item.acao.fila.total,
+                        })
+                      }}
+                    </span>
+                  </div>
+                  <p
+                    class="mb-0 text-base break-words text-pretty text-n-slate-12"
+                  >
+                    {{ item.acao.descricao.frase }}
+                  </p>
                 </div>
-                <p class="mb-0 text-base break-words text-n-slate-12">
-                  {{ item.acao.descricao.frase }}
-                </p>
                 <!-- O pedido literal, sempre visível: a frase acima pode
                      suavizar, isto não. É o que torna a confirmação informada —
                      por isso não fica no menor texto do cartão. -->
                 <p
                   v-if="item.acao.descricao.detalhe"
-                  class="mb-0 text-sm break-words text-n-slate-11"
+                  class="mb-0 text-sm whitespace-pre-line break-words text-n-slate-11"
                 >
                   {{ item.acao.descricao.detalhe }}
                 </p>
@@ -838,8 +953,14 @@ const classeDoPainel = computed(() =>
                   }}
                 </p>
                 <p
-                  v-if="item.acao.descricao.aviso"
-                  class="mb-0 text-sm font-medium break-words text-n-ruby-11"
+                  v-if="item.acao.descricao.aviso && avisoAVista(item)"
+                  data-aviso
+                  class="mt-4 text-sm font-medium break-words"
+                  :class="
+                    daVez(item)
+                      ? 'relative z-20 pb-3 -mb-3 bg-n-amber-2 text-n-ruby-11'
+                      : 'mb-0 text-n-slate-12'
+                  "
                 >
                   {{ item.acao.descricao.aviso }}
                 </p>
@@ -896,41 +1017,81 @@ const classeDoPainel = computed(() =>
                      Guia faz direto, com desfazer por 5 dias). Dizer isso antes
                      do "Sim" é o que torna a decisão informada. -->
                 <p
-                  v-if="decidindo(item) && item.acaoEstado !== 'executando'"
-                  data-sem-desfazer
-                  class="mb-0 text-sm font-medium"
-                  :class="
-                    daVez(item) ? 'mt-4 text-n-amber-12' : 'text-n-slate-12'
+                  v-if="
+                    decidindo(item) &&
+                    item.acaoEstado !== 'executando' &&
+                    antesDoSim(item)
                   "
+                  data-sem-desfazer
+                  class="text-sm font-medium"
+                  :class="[
+                    daVez(item)
+                      ? 'relative z-20 pb-3 -mb-3 bg-n-amber-2 text-n-amber-12'
+                      : 'mb-0 text-n-slate-12',
+                    { 'mt-4': daVez(item) && !item.acao.descricao.aviso },
+                  ]"
                 >
-                  {{
-                    item.acaoEstado === 'cancelada'
-                      ? $t('AUTONOMIA_GUIDE.ACTION_CARD.NO_UNDO_AFTER_NO')
-                      : $t('AUTONOMIA_GUIDE.ACTION_CARD.NO_UNDO')
-                  }}
+                  {{ antesDoSim(item) }}
                 </p>
-                <div v-if="decidindo(item)" class="flex flex-col gap-3 mt-1">
+                <!-- Os botões e os avisos passam por cima do topo preso: uma frase muito
+                     comprida nunca impede de responder nem esconde o que não tem volta. -->
+                <div
+                  v-if="decidindo(item)"
+                  class="flex flex-col gap-3 mt-1"
+                  :class="{ 'relative z-20 bg-n-amber-2': daVez(item) }"
+                >
                   <Button
+                    v-if="item.acao.descricao.conserto"
+                    data-conserto
+                    :label="item.acao.descricao.conserto.rotulo"
+                    :disabled="item.acaoEstado === 'executando'"
+                    v-bind="botaoPrincipal(item)"
+                    class="w-full min-h-12"
+                    :class="botaoBaixo(item)"
+                    @click="consertarAcao(item, sendMessage)"
+                  />
+                  <Button
+                    v-else
                     :label="$t('AUTONOMIA_GUIDE.ACTION.CONFIRM')"
                     :disabled="item.acaoEstado === 'executando'"
+                    v-bind="botaoPrincipal(item)"
                     class="w-full min-h-12"
-                    :class="{
-                      '-outline-offset-1': item.acaoEstado === 'cancelada',
-                    }"
-                    :color="item.acaoEstado === 'cancelada' ? 'slate' : 'blue'"
-                    :variant="
-                      item.acaoEstado === 'cancelada' ? 'outline' : 'solid'
-                    "
                     @click="confirmarAcao(item)"
                   />
                   <Button
                     v-if="item.acaoEstado !== 'cancelada'"
-                    :label="$t('AUTONOMIA_GUIDE.ACTION.CANCEL')"
+                    :label="
+                      item.acao.descricao.conserto?.nao ||
+                      $t('AUTONOMIA_GUIDE.ACTION.CANCEL')
+                    "
                     :disabled="item.acaoEstado === 'executando'"
                     class="w-full min-h-12 bg-n-solid-1 -outline-offset-1"
+                    :class="botaoBaixo(item)"
                     slate
                     outline
                     @click="recusarAcao(item)"
+                  />
+                  <!-- Raro: por último, sem pesar igual ao "Não". Só "Mandar agora" responde
+                       à pergunta do cartão e ganha peso. -->
+                  <Button
+                    v-if="item.acao.descricao.conserto?.mesmo_assim"
+                    data-mesmo-assim
+                    :label="item.acao.descricao.conserto.mesmo_assim"
+                    :disabled="item.acaoEstado === 'executando'"
+                    :class="
+                      item.acao.descricao.conserto.agora && daVez(item)
+                        ? [
+                            'w-full min-h-12 bg-n-solid-1 -outline-offset-1',
+                            botaoBaixo(item),
+                          ]
+                        : 'w-full min-h-11 underline underline-offset-4'
+                    "
+                    v-bind="
+                      item.acao.descricao.conserto.agora && daVez(item)
+                        ? { blue: true, outline: true }
+                        : { slate: true, link: true }
+                    "
+                    @click="confirmarAcao(item)"
                   />
                 </div>
               </div>
@@ -946,23 +1107,24 @@ const classeDoPainel = computed(() =>
                 <div
                   v-if="telasValidas(item).length"
                   v-show="!jaEstaFazendo"
-                  class="flex flex-wrap gap-2"
+                  class="flex flex-wrap gap-3"
                 >
                   <Button
                     v-for="(entrada, indice) in telasValidas(item)"
                     :key="chaveDaTela(entrada.nav)"
                     :label="
-                      entrada.nav.rotulo
+                      entrada.nav.botao ||
+                      (entrada.nav.rotulo
                         ? $t('AUTONOMIA_GUIDE.GO_TO_SCREEN_NAMED', {
                             rotulo: entrada.nav.rotulo,
                           })
                         : $t('AUTONOMIA_GUIDE.GO_TO_SCREEN_NUMBERED', {
                             numero: indice + 1,
-                          })
+                          }))
                     "
                     icon="i-lucide-arrow-right"
                     trailing-icon
-                    blue
+                    :color="corDaTela(entrada.nav, item)"
                     faded
                     class="max-w-full min-h-11 [&>span]:truncate"
                     @click="irParaATela(entrada.nav, item)"
@@ -1001,11 +1163,15 @@ const classeDoPainel = computed(() =>
                      e longo demais para um painel estreito: ele estourava a
                      largura e levava a seta junto, deixando o botão com cara
                      de texto solto. Agora é frase curta e fixa, e o que
-                     sobrar é cortado. -->
+                     sobrar é cortado. #4083 — `botao` é o texto inteiro que o
+                     servidor escreve quando a pessoa precisa conferir algo. -->
                 <Button
                   v-if="telasValidas(item).length"
                   v-show="!jaEstaFazendo"
-                  :label="$t('AUTONOMIA_GUIDE.GO_TO_SCREEN')"
+                  :label="
+                    telasValidas(item)[0].nav.botao ||
+                    $t('AUTONOMIA_GUIDE.GO_TO_SCREEN')
+                  "
                   icon="i-lucide-arrow-right"
                   trailing-icon
                   blue
@@ -1135,6 +1301,7 @@ const classeDoPainel = computed(() =>
           @subir-de-novo="subirDeNovo"
           @recado-lido="esquecerRecado"
           @gravando="gravandoVoz = $event"
+          @falou="prenderTelaDaVoz"
           @limite-de-anexos="avisarLimiteDeAnexos"
           @remover="store.removeArquivo"
         />

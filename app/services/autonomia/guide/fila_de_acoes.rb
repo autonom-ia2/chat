@@ -5,6 +5,9 @@
 # (`AcaoConfirmada`) valem sem regra nova. A primeira fica no turno da pergunta; as outras ganham um turno sem pergunta,
 # logo depois dele, que aponta para ele em `diagnostico['fila_de']`.
 #
+# A campanha a que falta algo (`CartaoDaCampanha`) fica por último: o botão dela leva a pessoa de volta à conversa, e o que
+# viesse depois sairia da vista.
+#
 # A tela recebe a da vez no `acao` de sempre, e as que faltam em `acao.fila`: { posicao, total, proximas }.
 class Autonomia::Guide::FilaDeAcoes
   CHAVE = 'fila_de'.freeze
@@ -14,7 +17,8 @@ class Autonomia::Guide::FilaDeAcoes
     def montar(propostas)
       return propostas.first if propostas.size < 2
 
-      primeira, *proximas = propostas.map.with_index(1) { |proposta, posicao| proposta.merge(fila: { posicao: posicao, total: propostas.size }) }
+      na_ordem = propostas.partition { |proposta| proposta.dig(:descricao, :conserto).nil? }.flatten(1)
+      primeira, *proximas = na_ordem.map.with_index(1) { |proposta, posicao| proposta.merge(fila: { posicao: posicao, total: propostas.size }) }
       proximas = proximas.map { |proposta| { pedido_id: SecureRandom.uuid, **proposta } }
       primeira.merge(fila: primeira[:fila].merge(proximas: proximas))
     end

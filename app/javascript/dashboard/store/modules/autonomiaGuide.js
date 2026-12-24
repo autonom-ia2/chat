@@ -456,11 +456,11 @@ const definirConversa = id => {
 
 const conversaAtual = () => state.conversaId;
 
-// O turno que não trouxe resposta: se o Guia mexeu na conta ou começou uma
-// revisão de conversas (#3158, paga), diz isso e não oferece repetir; senão, o
-// aviso de sempre com o "Tentar de novo".
+// O turno que não trouxe resposta: se o Guia mexeu na conta, planejou uma tarefa
+// longa (#936) ou começou uma revisão de conversas (#3158, paga), diz isso e não
+// oferece repetir; senão, o aviso de sempre com o "Tentar de novo".
 const semResposta = (turno, aviso, avisos, pergunta) =>
-  fezAlgo(turno.execucao) || turno.revisao
+  fezAlgo(turno.execucao) || turno.tarefa || turno.revisao
     ? { content: avisos.fezSemResposta, repetir: null }
     : { content: aviso, repetir: pergunta };
 
@@ -504,6 +504,7 @@ const respostaDoTurno = (turno, avisos, pergunta = turno.pergunta) => {
   if (turno.status === 'failed') {
     return {
       execucao: turno.execucao || null,
+      tarefa: turno.tarefa || null,
       graficos: turno.graficos || null,
       revisao: turno.revisao || null,
       pedidoId: turno.pedido_id,
@@ -731,6 +732,15 @@ const marcarAcao = (id, estado, resultado = null, tela = null) => {
   return true;
 };
 
+// #4085 — a hora marcada passou: o servidor devolve o que o cartão mostra agora.
+// Os botões trocam de lugar, e o segundo toque de um toque duplo não vale.
+const atualizarDescricao = (id, descricao) => {
+  const registro = state.messages.find(m => m.id === id);
+  if (!registro) return;
+  registro.acao = { ...registro.acao, descricao };
+  registro.trocouEm = Date.now();
+};
+
 // #4083 — o pedido saiu e ninguém sabe ainda no que deu: a ação segue em
 // `executando`, e quem a mostra (a voz) pode dizer que está conferindo.
 const conferindoAcao = id => {
@@ -785,6 +795,7 @@ export const useAutonomiaGuideStore = () => ({
   textoDosPedidos,
   perguntaPendente,
   marcarAcao,
+  atualizarDescricao,
   conferindoAcao,
   atualizarExecucao,
   marcarAutomacao,

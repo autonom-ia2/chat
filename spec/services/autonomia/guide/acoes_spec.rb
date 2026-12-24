@@ -191,6 +191,25 @@ RSpec.describe Autonomia::Guide::Acoes do
       expect(texto[:aviso]).to eq(I18n.t('autonomia.guide.irreversible'))
     end
 
+    # A pessoa confere o que vai sumir: "Etiqueta: antiga", nunca "Registro: 7".
+    it 'diz o que é o registro, e o nome dele', :aggregate_failures do
+      etiqueta = create(:label, account: conta, title: 'antiga')
+      detalhe = ->(acao, id) { para(admin).descrever(acao, { caminho: { id: id }, descricao: 'Apagar.' })[:detalhe] }
+      tipo = ->(chave) { I18n.t("autonomia.guide.records.#{chave}") }
+
+      expect(detalhe.call('DELETE labels/:id', etiqueta.id)).to eq("#{tipo.call('label')}: antiga")
+      expect(detalhe.call('DELETE labels/:id', 0)).to eq("#{tipo.call('label')}: 0")
+      expect(detalhe.call('DELETE conversations/:id', 42)).to eq("#{tipo.call('conversation')}: 42")
+    end
+
+    # Apagar um funil mexe nos cards, e o cartão mostrava o nome do card de mesmo número.
+    it 'mostra o registro da rota, nunca o de outra tabela com o mesmo número' do
+      funil = Crm::Pipeline.create!(account: conta, name: 'Vendas')
+
+      expect(para(admin).descrever('DELETE crm/pipelines/:id', { caminho: { id: funil.id }, descricao: 'Apagar.' })[:detalhe])
+        .to eq("#{I18n.t('autonomia.guide.records.crm/pipeline')}: Vendas")
+    end
+
     it 'não inventa aviso em ação que não apaga nada' do
       expect(para(admin).descrever('POST labels', { corpo: { title: 'vip' }, descricao: 'Criar a etiqueta VIP.' })[:aviso]).to be_nil
     end

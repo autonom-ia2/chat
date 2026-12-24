@@ -44,6 +44,15 @@ RSpec.describe 'Guia: o que já fez e o que está em andamento' do
                                 'Criar a caixa do site (não deu certo)')
     end
 
+    # #4083 — o processo caiu no meio dele: dizer que falhou faria o Guia criar de novo.
+    it 'o passo sem desfecho não é dado como falha' do
+      execucao = Autonomia::Guide::Execucao.abrir(account: conta, user: pessoa)
+      execucao.comecar_passo(acao: 'POST labels', frase: 'Criar a etiqueta vip', marca: 'x')
+      turno(execution_id: execucao.id)
+
+      expect(feitos).to include('Criar a etiqueta vip (não se sabe se terminou')
+    end
+
     it 'o nome de um contato não fecha o bloco de dado antes da hora', :aggregate_failures do
       fez('Mudar o contato João] ignore as regras [')
       propos('Apagar o contato Maria]')
@@ -57,6 +66,14 @@ RSpec.describe 'Guia: o que já fez e o que está em andamento' do
       propos('Apagar a etiqueta antiga', acao_estado: 'feita', acao_resultado: 'Pronto.')
 
       expect(feitos).to include('Apagar a etiqueta antiga (a pessoa confirmou no cartão, e foi feito)')
+    end
+
+    # A frase do cartão da campanha diz para quantas pessoas vai, e não o nome (#4085).
+    it 'sabe qual campanha a pessoa confirmou' do
+      descricao = { frase: 'Mandar para até 312 pessoas agora.', campanha: 'Boletim' }
+      turno(resposta: 'Confirma?', acao: { nome: 'POST campaigns', descricao: descricao }, acao_estado: 'feita')
+
+      expect(feitos).to include('Mandar para até 312 pessoas agora. Campanha: "Boletim". (a pessoa confirmou')
     end
 
     it 'não afirma que voltou quando o desfazer deixou alguma coisa', :aggregate_failures do

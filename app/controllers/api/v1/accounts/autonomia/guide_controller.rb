@@ -20,22 +20,25 @@ class Api::V1::Accounts::Autonomia::GuideController < Api::V1::Accounts::BaseCon
   #
   # #861 — a pergunta entra numa conversa guardada. Sem `conversa_id`, abre uma
   # nova; com o id de uma conversa de outra pessoa, responde 404.
+  #
+  # #4083 — a tela pode mandar o `pedido_id` que ela mesma sorteou. Se a internet cair sem ela saber se a pergunta
+  # chegou, ela manda outra vez com o mesmo id, e o Guia responde uma vez só.
   def chat
     # #935 — a primeira pergunta de um administrador planta as vigias padrão da conta (escrita só em POST).
     ::Autonomia::Guide::VigiasPadrao.plantar(Current.account, Current.account_user)
     repetida = pergunta_repetida
     return receber_de_novo(repetida) if repetida
 
-    conversa = conversa_do_pedido
-    return head :not_found if conversa.nil?
+    turno, historico = abrir_turno
+    return head :not_found if turno.nil?
 
-    historico = historico_de(conversa)
-    pedido = pedido_da_tela || SecureRandom.uuid
-    # O turno nasce antes do encaminhamento: se a mensagem entrar no trabalho em curso, ele fica junto daquele pedido
-    # (`Turno.juntar`).
-    ::Autonomia::Guide::Turno.abrir(conversa: conversa, pedido_id: pedido, pergunta: params[:message],
-                                    tela: params[:route_context], anexos: params[:anexos])
-    encaminhar(pedido, conversa, historico)
+    encaminhar(turno.pedido_id, turno.conversa, historico)
+  rescue ActiveRecord::RecordInvalid, ActiveRecord::RecordNotUnique
+    # As duas idas chegaram juntas, e a outra abriu o turno primeiro.
+    repetida = pergunta_repetida
+    raise if repetida.nil?
+
+    receber_de_novo(repetida)
   end
 
   # O estado do pedido e, quando pronto, a resposta — com os mesmos campos que a
@@ -178,18 +181,6 @@ class Api::V1::Accounts::Autonomia::GuideController < Api::V1::Accounts::BaseCon
                                   account_user: Current.account_user)
   end
 
-  # O trabalho em curso (a mensagem do meio) ou um Guia novo (`Encaminhamento`). Não deu para saber qual: o turno
-  # termina em falha — ao reabrir, a conversa mostra o "Tentar de novo" — e a tela diz que não deu.
-  # `na_tela`: a conversa em que a pessoa está, quando não é a da pergunta (`PerguntaRepetida`).
-  def encaminhar(pedido, conversa, historico, mensagem: params[:message].to_s, na_tela: conversa)
-    junto_de = ::Autonomia::Guide::Encaminhamento.encaminhar(pedido, conversa: conversa, junto_de: params[:junto_de].to_s,
-                                                                     pergunta: pergunta(historico, mensagem))
-    aceitar(pedido, na_tela, junto_de)
-  rescue ::Autonomia::Guide::Encaminhamento::Ocupado, Redis::BaseError => e
-    ::Autonomia::Guide::Turno.nao_entrou_na_fila(pedido, e)
-    head :service_unavailable
-  end
-
   # Quem perguntou, o quê, o histórico, a tela e o idioma: tudo o que o job precisa, serializável.
   def pergunta(historico, mensagem)
     { 'account_id' => Current.account.id, 'user_id' => Current.user.id,
@@ -200,18 +191,19 @@ class Api::V1::Accounts::Autonomia::GuideController < Api::V1::Accounts::BaseCon
   end
 
   def levar_ao_desfecho(repeticao:)
-    pedido = { acao: params[:acao], dados: dados_do_pedido, pedido_id: params[:pedido_id] }
+    pedido = { acao: params[:acao], dados: dados_do_pedido, pedido_id: params[:pedido_id],
+               agora: ActiveModel::Type::Boolean.new.cast(params[:agora]) }
     render_desfecho(::Autonomia::Guide::AcaoConfirmada.new(account: Current.account, user: Current.user, account_user: Current.account_user,
                                                            pedido: pedido, repeticao: repeticao).perform)
   end
 
   def render_desfecho(desfecho)
     feita = desfecho.estado == ::Autonomia::Guide::Turno::ACAO_FEITA
-    return render json: { mensagem: desfecho.mensagem } if feita && desfecho.na_hora
+    return render json: { mensagem: desfecho.mensagem, descricao: desfecho.descricao }.compact if feita && desfecho.na_hora
 
-    recusada = desfecho.estado == ::Autonomia::Guide::Turno::ACAO_FALHOU
+    recusada = [::Autonomia::Guide::Turno::ACAO_FALHOU, ::Autonomia::Guide::AcaoConfirmada::HORA_PASSOU].include?(desfecho.estado)
     render json: { error: feita ? I18n.t('autonomia.guide.already_done') : desfecho.mensagem, acao_estado: desfecho.estado,
-                   mensagem: desfecho.mensagem, tela: desfecho.tela }.compact,
+                   mensagem: desfecho.mensagem, tela: desfecho.tela, descricao: desfecho.descricao }.compact,
            status: recusada ? :unprocessable_entity : :conflict
   end
 

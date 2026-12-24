@@ -13,6 +13,8 @@
 # cada passo anotado para desfazer, e — só para o que não tem volta — a
 # PROPOSTA que a tela mostra com o botão Confirmar.
 class Autonomia::Guide::Contexto
+  include Passos
+
   attr_reader :account, :user, :account_user, :telas, :artigos, :execucao, :registro, :turno_id, :tarefa,
               :revisao, :pedido_id
 
@@ -40,7 +42,9 @@ class Autonomia::Guide::Contexto
     @telas = []
     @artigos = []
     @lembrancas = {}
-    @propostas = []
+    @propostas = ::Autonomia::Guide::Propostas.new
+    @andamento_anterior = ::Autonomia::Guide::AndamentoAnterior.new(turno_id)
+    continuar
   end
 
   # O `Answerer` avisa cada ferramenta chamada no turno; vai para o registro do pedido (#861).
@@ -119,49 +123,11 @@ class Autonomia::Guide::Contexto
     @acoes ||= ::Autonomia::Guide::Acoes.new(account: @account, user: @user, account_user: @account_user)
   end
 
-  # Executa agora, anotando cada linha que mudar para desfazer (#855). Uma
-  # execução por turno, com quantos passos o pedido precisar: criar a função,
-  # aplicá-la a três agentes e ajustar a caixa cabem no mesmo turno.
-  def executar(acao, dados)
-    acoes.conferir!(acao, dados)
-    @execucao ||= abrir_execucao
-    passo = @execucao.passos.size
-    resultado = ::Autonomia::Guide::Diario.gravando(@execucao, passo) { acoes.executar(acao, dados) }
-    @execucao.registrar_passo(acao: acao, frase: dados[:descricao], feito: resultado.ok, registro: resultado.registro)
-    resultado
-  end
-
-  # As ações sem desfazer que o Guia propôs neste turno, na ordem. A tela mostra uma de cada vez (`FilaDeAcoes`).
-  #
-  # O modelo também propõe de novo para corrigir: a mesma mudança, no mesmo registro, pedida numa ida seguinte toma o lugar
-  # da anterior. Criar e mandar (POST) sempre somam: duas campanhas ou duas mensagens podem vir uma em cada ida. A que veio
-  # igual em tudo é a mesma, e fica uma só.
-  # -> { total:, no_lugar_de: a frase da que saiu, ou nil }
-  def propor(nome:, dados:, descricao:)
-    nova = { nome: nome, dados: dados, descricao: descricao }
-    ida = @registro&.ida_atual
-    lugar = lugar_da(nova, ida)
-    saiu = @propostas[lugar][:proposta] if lugar
-    @propostas[lugar || @propostas.size] = { proposta: nova, ida: ida }
-    { total: @propostas.size, no_lugar_de: (saiu.dig(:descricao, :frase) if saiu && corpo_de(saiu) != corpo_de(nova)) }
-  end
+  # Uma ação sem desfazer que o Guia propõe (`Propostas#propor`).
+  def propor(nome:, dados:, descricao:) = @propostas.propor({ nome: nome, dados: dados, descricao: descricao }, @registro&.ida_atual)
 
   # O `acao` da resposta: a primeira, com as próximas na fila; nil sem nenhuma.
-  def proposta = ::Autonomia::Guide::FilaDeAcoes.montar(@propostas.pluck(:proposta))
-
-  # O lugar da proposta que esta repete ou corrige; nil quando ela é outra mudança.
-  def lugar_da(nova, ida)
-    do_alvo = @propostas.each_index.select { |lugar| alvo_de(@propostas[lugar][:proposta]) == alvo_de(nova) }
-    igual = do_alvo.find { |lugar| corpo_de(@propostas[lugar][:proposta]) == corpo_de(nova) }
-    return igual if igual || nova[:nome].start_with?('POST ')
-
-    do_alvo.find { |lugar| @propostas[lugar][:ida] != ida }
-  end
-
-  # A ação e o registro.
-  def alvo_de(proposta) = [proposta[:nome], proposta.dig(:dados, :caminho).to_h.transform_values(&:to_s)]
-
-  def corpo_de(proposta) = proposta.dig(:dados, :corpo)
+  def proposta = @propostas.montar
 
   # #936 — a tarefa longa que o Guia planejou neste turno: a tela mostra o cartão dela (`tarefa:
   # {id, status}` na resposta) e busca o resto em `GET tarefas/:id`. A última vale.
@@ -302,20 +268,6 @@ class Autonomia::Guide::Contexto
 
     @onde = onde
     ::Autonomia::Guide::OndeEscreveu.new(contexto: self, onde: onde).bloco('A MENSAGEM A SEGUIR')
-  end
-
-  # Ligada ao turno já na abertura: se o processo cair depois, a tela ainda sabe o que foi feito (#4083).
-  def abrir_execucao
-    ::Autonomia::Guide::Execucao.abrir(account: @account, user: @user).tap { |execucao| marcar_no_turno(execution_id: execucao.id) }
-  end
-
-  # Com o acesso de quem pediu: se o turno cair, quem perder o acesso não ouve de novo o que ele fez ou planejou.
-  def marcar_no_turno(**dados)
-    turno = ::Autonomia::Guide::Turno.find_by(id: @turno_id) if @turno_id
-    return if turno.nil?
-
-    acesso = ::Autonomia::Guide::AcessoDoTurno.new(@account_user).marca
-    turno.update!(**dados, diagnostico: turno.diagnostico.to_h.merge(::Autonomia::Guide::AcessoDoTurno::CHAVE => acesso))
   end
 
   # O nome do recurso é do catálogo ("conversations"), nunca dado da conta. JSON quebrado fica sem ele.
