@@ -10,9 +10,11 @@ module Autonomia::Agents::Answerer::LinkSemMarca
   VALOR = 'openai'.freeze
   # Pontuação do texto que a URL achada pode ter engolido no fim.
   PONTUACAO_FINAL = ').,;!?'.freeze
+  # O que abre um item de lista.
+  MARCADORES = ['-', '*', '•'].freeze
   # O que pode ficar em volta de `(https://...)` para o par sair (`sem_parenteses`).
   ANTES_DO_PAR = [' ', "\n"].freeze
-  DEPOIS_DO_PAR = [' ', "\n", '.', ',', ';', ':', '!', '?'].freeze
+  DEPOIS_DO_PAR = [' ', "\n", "\r", '.', ',', ';', ':', '!', '?'].freeze
 
   module_function
 
@@ -44,7 +46,8 @@ module Autonomia::Agents::Answerer::LinkSemMarca
   def tirar_citacao(saida, abre, fecha, so_da_busca)
     inicio = abre - 1
     inicio -= 1 while inicio.positive? && saida[inicio - 1] == ' '
-    return sem_a_linha(saida, inicio, fecha + 2) if so_da_busca && linha_de_sobra?(saida, inicio, fecha + 2)
+    linha = linha_da_citacao(saida, inicio, fecha + 2) if so_da_busca
+    return e_a_resposta?(saida, linha, fecha + 2) ? fecha + 2 : sem_a_linha(saida, linha, fecha + 2) if linha
 
     troca = troca_da_citacao(saida, inicio, fecha, saida[(saida.index('](http', abre) + 2)...fecha])
     saida[inicio..(fecha + 1)] = troca
@@ -61,12 +64,17 @@ module Autonomia::Agents::Answerer::LinkSemMarca
     ''
   end
 
-  # #4184: a citação da busca sozinha na linha, que ninguém anunciou com dois-pontos e que não é a resposta inteira.
-  def linha_de_sobra?(saida, inicio, depois)
-    return false unless (inicio.zero? || saida[inicio - 1] == "\n") && fim_da_linha?(saida, depois)
+  # #4184: onde começa a linha em que só há a citação da busca, com ou sem marcador de lista. Senão, nil.
+  def linha_da_citacao(saida, inicio, depois)
+    linha = inicio.zero? ? 0 : (saida.rindex("\n", inicio - 1) || -1) + 1
+    antes = saida[linha...inicio].strip
+    linha if (antes.empty? || MARCADORES.include?(antes)) && fim_da_linha?(saida, depois)
+  end
 
-    antes = saida[0...inicio].rstrip
-    antes.present? ? antes[-1] != ':' : saida[depois..].to_s.partition("\n").last.present?
+  # A frase de cima anuncia a citação com dois-pontos, ou não há mais nada na resposta: o endereço fica.
+  def e_a_resposta?(saida, linha, depois)
+    antes = saida[0...linha].rstrip
+    antes.present? ? antes[-1] == ':' : saida[depois..].to_s.partition("\n").last.blank?
   end
 
   # Tira a linha e a quebra que a separa do resto. -> de onde a procura segue.
@@ -81,7 +89,7 @@ module Autonomia::Agents::Answerer::LinkSemMarca
   # Depois de `depois`, até a quebra de linha, só espaço ou pontuação final.
   def fim_da_linha?(saida, depois)
     resto = saida[depois..].to_s.split("\n", 2).first.to_s
-    resto.each_char.all? { |caractere| caractere == ' ' || PONTUACAO_FINAL.include?(caractere) }
+    resto.each_char.all? { |caractere| caractere.blank? || PONTUACAO_FINAL.include?(caractere) }
   end
 
   # O link em markdown (`abre`..`fecha`) embrulhado num par de parênteses: `([site](url))`.
