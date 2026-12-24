@@ -40,8 +40,8 @@ module Autonomia::Agents::Tools::Native::SegurosDoCliente::Orientacoes
            'que está olhando a apólice dele e já responde por aqui. Não diga que não achou nem que não conseguiu confirmar. Se ele ' \
            'perguntou outra coisa que está aqui (até quando vale, preço, seguradora, `pdf`), responda. Se ele precisa de socorro agora, ' \
            'passe o telefone de `assistencia` ou, sem ele, o do site oficial da seguradora.',
-    seguros: 'Responda só o que ele perguntou, com estes dados e em palavras simples, falando direto com ele ("você", "seu marido") ' \
-             'e dizendo de qual carro ou bem é o seguro. ' \
+    seguros: 'Responda a ele ("você", "seu marido") só o que perguntou, com estes dados e em palavras simples, dizendo de qual carro ' \
+             'ou bem é o seguro. ' \
              'Se ele falou de um carro ou bem que não está aqui, diga qual você achou e pergunte, uma vez só, ' \
              'se é desse que ele fala: se for, responda; se for outro, não peça mais dados e passe para a equipe. Placa que não bate ' \
              'costuma ser engano: se foi só ela, há um carro só aqui e ele seguir sem dizer que é outro, responda por esse carro, ' \
@@ -57,7 +57,7 @@ module Autonomia::Agents::Tools::Native::SegurosDoCliente::Orientacoes
              'consulte de novo com `procurar` e responda pelo que vier em `procura`. O que é "regra geral" só vale para quem tem aquela ' \
              'cobertura: diga assim. Só diga que não aparece na apólice dele quando `procura` disser isso; aí não chame a equipe. ' \
              'Para consultar de novo, mande o número do `seguro` de que ele fala; se não souber, pergunte. ' \
-             'Já aconteceu com ele: diga o que a apólice cobre, a franquia e o telefone para acionar que vier aqui, e pare aí. ' \
+             'Já aconteceu com ele: diga o que a apólice cobre e o que exclui, a franquia e o telefone para acionar que vier aqui. ' \
              'Não prometa pagamento. Que quem decide é a seguradora, diga só se ele perguntar se vão pagar. ' \
              'Parcela: responda por `pagamento` (`proxima` é a que vem) e diga que por aqui você não vê se ela já foi paga. Falta a data ' \
              'ou o valor: `procurar`; se `procura` disser que não está escrito, diga quantas são, quanto é cada uma e que a data não ' \
