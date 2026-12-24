@@ -50,21 +50,50 @@ describe('usePassosDoGuia (#4084)', () => {
     expect(passos.value).toBeNull();
   });
 
-  it('o próximo a conferir é o que a pessoa ainda não abriu (#4083)', () => {
-    const { proximo, guardar, indoVer } = usePassosDoGuia();
-    const aConferir = ['rita', 'marcos', 'ana'].map(chave => ({ chave }));
-    const resposta = { texto: 'Confira', enderecos: [], aConferir };
+  // #4083
+  describe('o próximo a conferir é o que a pessoa ainda não abriu', () => {
+    const CHEGOU = conta('crm/kanban');
+    const naResposta = (aConferir, resto) => ({
+      mensagem: 1,
+      texto: 'Confira',
+      enderecos: [],
+      aConferir,
+      ...resto,
+    });
 
-    guardar({ ...resposta, vendo: 'marcos' });
-    expect(proximo.value.chave).toBe('rita');
-    indoVer('rita');
-    expect(proximo.value.chave).toBe('ana');
+    it('o card só conta quando abre: desistiu da troca, o botão dele volta', () => {
+      const { proximo, guardar, indoVer, chegou, abriuCard, naoAbriu } =
+        usePassosDoGuia();
+      const cards = ['7', '9'].map(card => ({ chave: `card ${card}`, card }));
+      guardar(naResposta(cards, { vendo: 'card 7' }));
+      expect(proximo.value.card).toBe('9');
+      chegou(CHEGOU);
+      abriuCard(7);
 
-    // Voltou à conversa e tocou em outro: o que ela já viu continua visto.
-    guardar({ ...resposta, vendo: 'ana' });
-    expect(proximo.value).toBeUndefined();
+      indoVer('card 9');
+      chegou(CHEGOU);
+      expect(proximo.value).toBeUndefined();
+      naoAbriu();
+      expect(proximo.value.card).toBe('9');
 
-    guardar({ ...resposta, texto: 'Outra', vendo: 'rita' });
-    expect(proximo.value.chave).toBe('marcos');
+      abriuCard(9);
+      expect(proximo.value).toBeUndefined();
+    });
+
+    it('outras telas contam ao chegar; voltar à mesma resposta mantém, outra começa de novo', () => {
+      const { proximo, guardar, indoVer, chegou } = usePassosDoGuia();
+      const telas = ['rita', 'marcos', 'ana'].map(chave => ({ chave }));
+      guardar(naResposta(telas, { vendo: 'marcos' }));
+      chegou(CHEGOU);
+      indoVer('rita');
+      chegou(CHEGOU);
+      expect(proximo.value.chave).toBe('ana');
+
+      guardar(naResposta(telas, { vendo: 'ana' }));
+      expect(proximo.value).toBeUndefined();
+
+      guardar(naResposta(telas, { mensagem: 2, vendo: 'rita' }));
+      expect(proximo.value.chave).toBe('marcos');
+    });
   });
 });

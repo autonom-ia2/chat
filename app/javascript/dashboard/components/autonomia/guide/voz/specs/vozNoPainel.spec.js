@@ -19,7 +19,13 @@ import VozNaTela from '../VozNaTela.vue';
 // #4086 — a conversa por voz dentro do painel e da tela de verdade: só o GPT-Live, o microfone e a rede são de mentira.
 const falso = vi.hoisted(() => ({
   push: vi.fn(),
-  rota: { name: 'home', path: '/app/accounts/1/home', meta: {}, params: {} },
+  rota: {
+    name: 'home',
+    path: '/app/accounts/1/home',
+    meta: {},
+    params: {},
+    query: {},
+  },
   ligarVoz: vi.fn(),
   pedirMicrofone: vi.fn(),
 }));

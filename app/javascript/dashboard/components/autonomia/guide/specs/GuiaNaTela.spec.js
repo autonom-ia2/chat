@@ -1,7 +1,8 @@
-import { nextTick, ref } from 'vue';
+import { nextTick, reactive, ref } from 'vue';
 import { flushPromises, mount } from '@vue/test-utils';
 import Dialog from 'dashboard/components-next/dialog/Dialog.vue';
 import Modal from 'dashboard/components/Modal.vue';
+import { declararContexto } from 'dashboard/composables/useContextoDaTela';
 import { JANELA_DO_GUIA } from 'dashboard/composables/useJanelaAberta';
 import { usePassosDoGuia } from 'dashboard/composables/usePassosDoGuia';
 import { useGuideHighlight } from 'dashboard/store/modules/guideHighlight';
@@ -9,7 +10,7 @@ import GuiaNaTela from '../GuiaNaTela.vue';
 
 // #4084 (3.2) — no celular, os passos ficam a um toque enquanto a pessoa faz, e
 // mexer neles nunca fecha o formulário nem apaga o que ela digitou.
-const rota = vi.hoisted(() => ({ path: '/app/accounts/1/settings/labels' }));
+const rota = reactive({ path: '/app/accounts/1/settings/labels', query: {} });
 const irPara = vi.hoisted(() => vi.fn());
 vi.mock('vue-router', () => ({
   useRoute: () => rota,
@@ -204,13 +205,29 @@ describe('GuiaNaTela', () => {
   describe('clientes para conferir', () => {
     const cliente = (chave, nome) => ({
       chave,
+      card: chave,
       rotulo: `Ver o card de ${nome}`,
       alvo: { name: 'crm_kanban_index', query: { card_id: chave } },
     });
     const RITA = cliente('7', 'Rita');
     const MARCOS = cliente('9', 'Marcos');
+    const aberto = ref(7);
+    const abrir = async (id, endereco = {}) => {
+      aberto.value = id;
+      rota.query = endereco;
+      await flushPromises();
+    };
     beforeEach(async () => {
       irPara.mockClear();
+      tela = mount({
+        setup: () => {
+          declararContexto({
+            aberto: () => [{ recurso: 'crm/cards', id: aberto.value }],
+          });
+          return () => null;
+        },
+      });
+      await abrir(7);
       guardar({
         texto: 'Toque abaixo para ver.',
         enderecos: [rota.path],
@@ -225,8 +242,21 @@ describe('GuiaNaTela', () => {
 
       await tocar('[data-ver-proximo]');
       expect(irPara).toHaveBeenCalledWith(MARCOS.alvo);
+      await abrir(9, { card_id: '9' });
       expect(naTela('[data-ver-proximo]')).toBeNull();
       expect(naTela('[data-ver-passos]').textContent).toContain('VER_RESPOSTA');
+    });
+
+    it('"Continuar editando" não abriu o card: o botão dele continua', async () => {
+      await tocar('[data-ver-proximo]');
+      await abrir(7, { card_id: '9' });
+      await abrir(7);
+      expect(naTela('[data-ver-proximo]').textContent).toContain(MARCOS.rotulo);
+
+      // "Sair sem salvar": ele abre sem passar pelo endereço.
+      await tocar('[data-ver-proximo]');
+      await abrir(9);
+      expect(naTela('[data-ver-proximo]')).toBeNull();
     });
 
     it('"Toque abaixo" tem os botões abaixo, e tocar num deles mostra a tela', async () => {
@@ -243,6 +273,7 @@ describe('GuiaNaTela', () => {
     });
 
     it('com um formulário no meio da tela, a barra não leva a pessoa embora', async () => {
+      tela.unmount();
       tela = mount(Dialog, {
         attachTo: document.body,
         slots: { default: '<input id="nome" />' },

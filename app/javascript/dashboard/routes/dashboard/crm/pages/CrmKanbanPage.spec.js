@@ -953,6 +953,14 @@ describe('CrmKanbanPage', () => {
     expect(aberto()).toBe(9);
     expect(route.query).toEqual({ card_id: '9' });
 
+    // A gaveta foi para a compra do mesmo cliente: o botão ainda traz o card de volta.
+    await wrapper.vm.abrirCompra({ card_id: 41 });
+    await flushPromises();
+    expect(route.query).toEqual({});
+    route.query = { card_id: '9' };
+    await flushPromises();
+    expect(aberto()).toBe(9);
+
     replace.mockReset();
     route.query = {};
   });

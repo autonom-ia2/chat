@@ -27,24 +27,40 @@ export const telaDoEndereco = endereco => {
 
 const passos = shallowRef(null);
 const abertos = ref(false);
-// #4083 — o que esta resposta pede para conferir, um a um: quais a pessoa já abriu.
+// #4083 — o que esta resposta pede para conferir, um a um. O card só conta como visto quando abre: com algo digitado em
+// outro, a pessoa pode desistir da troca, e o botão dele continua. `indo`: o que ela tocou e ainda vai abrir.
 const vistos = ref([]);
+const indo = ref(null);
 const proximo = computed(() =>
-  passos.value?.aConferir.find(({ chave }) => !vistos.value.includes(chave))
+  passos.value?.aConferir.find(
+    ({ chave }) => chave !== indo.value && !vistos.value.includes(chave)
+  )
 );
 let telas = [];
 let chegando = false;
 
 export const usePassosDoGuia = () => {
   const indoVer = chave => {
-    vistos.value = [...vistos.value, chave];
+    indo.value = chave;
     abertos.value = false;
     chegando = true;
   };
+  const viu = servem => {
+    const chaves = (passos.value?.aConferir || [])
+      .filter(servem)
+      .map(({ chave }) => chave);
+    if (chaves.length) vistos.value = [...vistos.value, ...chaves];
+  };
+  const abriuCard = id => viu(({ card }) => card === String(id));
+  const naoAbriu = () => {
+    indo.value = null;
+  };
 
-  // `enderecos`: as telas para onde esta resposta leva. `aConferir`: os botões que o servidor escreveu, com o destino
-  // (`{ chave, rotulo, alvo }`). `vendo`: a chave da tela que a pessoa tocou.
+  // `mensagem`: a fala do Guia; o mesmo texto pode vir em outra. `enderecos`: as telas para onde esta resposta leva.
+  // `aConferir`: os botões que o servidor escreveu, com o destino (`{ chave, rotulo, alvo, card }`). `vendo`: a chave da
+  // tela que a pessoa tocou.
   const guardar = ({
+    mensagem,
     texto,
     graficos,
     destaque,
@@ -52,8 +68,9 @@ export const usePassosDoGuia = () => {
     aConferir = [],
     vendo,
   }) => {
-    if (passos.value?.texto !== texto) vistos.value = [];
-    passos.value = { texto, graficos, destaque, aConferir };
+    if (passos.value?.mensagem !== mensagem || passos.value?.texto !== texto)
+      vistos.value = [];
+    passos.value = { mensagem, texto, graficos, destaque, aConferir };
     telas = enderecos.map(telaDoEndereco);
     indoVer(vendo);
   };
@@ -74,6 +91,7 @@ export const usePassosDoGuia = () => {
   const chegou = endereco => {
     telas.push(telaDoEndereco(endereco));
     chegando = false;
+    viu(({ chave, card }) => chave === indo.value && !card);
   };
 
   return {
@@ -82,6 +100,8 @@ export const usePassosDoGuia = () => {
     proximo,
     guardar,
     indoVer,
+    abriuCard,
+    naoAbriu,
     tirar,
     mudouDeTela,
     chegou,

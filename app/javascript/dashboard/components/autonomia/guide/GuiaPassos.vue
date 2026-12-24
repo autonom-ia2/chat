@@ -5,6 +5,7 @@ import { useElementSize, useResizeObserver, useWindowSize } from '@vueuse/core';
 import MessageFormatter from 'shared/helpers/MessageFormatter.js';
 import wootConstants from 'dashboard/constants/globals';
 import { useMapGetter } from 'dashboard/composables/store';
+import { contextoAtual } from 'dashboard/composables/useContextoDaTela';
 import { useDigitando } from 'dashboard/composables/useDigitando';
 import { useReservarEspaco } from 'dashboard/composables/useEspacoDoGuia';
 import { useJanelaAberta } from 'dashboard/composables/useJanelaAberta';
@@ -26,8 +27,17 @@ const router = useRouter();
 const { width: larguraDaTela } = useWindowSize();
 const accountId = useMapGetter('getCurrentAccountId');
 const { aberto: painelAberto, abrir: abrirGuia } = usePainelDoGuia();
-const { passos, abertos, proximo, tirar, indoVer, mudouDeTela, chegou } =
-  usePassosDoGuia();
+const {
+  passos,
+  abertos,
+  proximo,
+  tirar,
+  indoVer,
+  abriuCard,
+  naoAbriu,
+  mudouDeTela,
+  chegou,
+} = usePassosDoGuia();
 const { quantidade: avisosNovos } = useAvisosDoGuia();
 const { temJanela, noMeio } = useJanelaAberta();
 const destaque = useGuideHighlight();
@@ -55,6 +65,17 @@ const irVer = async ({ chave, alvo }) => {
   await router.push(alvo);
   chegou(router.currentRoute.value.path);
 };
+// O quadro diz ao Guia qual card está aberto (#934). Quando ele tira o card do endereço, a troca não aconteceu.
+const cardAberto = computed(
+  () =>
+    contextoAtual(route).aberto?.find(({ recurso }) => recurso === 'crm/cards')
+      ?.id
+);
+watch([cardAberto, passos], ([id]) => id && abriuCard(id));
+watch(
+  () => route.query.card_id,
+  id => !id && naoAbriu()
+);
 
 const formatar = texto => new MessageFormatter(texto).formattedMessage;
 const pedacos = computed(() =>
@@ -161,7 +182,7 @@ watch(painelAberto, aberto => {
     <div v-if="!abertos" class="flex items-stretch h-14">
       <div
         v-if="proximoNaBarra"
-        class="flex flex-1 items-center min-w-0 ps-4 pe-1"
+        class="flex flex-1 items-center min-w-0 ps-4 pe-3"
       >
         <Button
           data-ver-proximo

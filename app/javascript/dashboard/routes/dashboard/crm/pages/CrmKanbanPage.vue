@@ -1548,10 +1548,18 @@ const clearContactCreationIntent = () => {
 const openCreateDrawer = () => {
   creationContact.value = null;
   clearContactCreationIntent();
+  openedRouteCardId.value = null;
   selectedCard.value = null;
   drawerInitialTab.value = null;
   drawerMode.value = 'create';
   showDrawer.value = true;
+};
+
+// #4083 — o card aberto pelo endereço sai dele quando a gaveta fecha ou mostra outro: o mesmo botão abre o card outra vez.
+const tirarCardDoEndereco = () => {
+  openedRouteCardId.value = null;
+  if (route.query.card_id !== undefined)
+    router.replace({ query: semChaves(route.query, ['card_id']) });
 };
 
 // `detalhado`: o card já veio completo do servidor (a compra do selo "Já é cliente", #2710); não busca de novo.
@@ -1559,6 +1567,7 @@ const openCardDrawer = async (
   card,
   { initialTab = null, detalhado = false } = {}
 ) => {
+  if (openedRouteCardId.value !== String(card.id)) tirarCardDoEndereco();
   cardDrawerStages.value = [];
   drawerInitialTab.value = initialTab;
   selectedCard.value = card;
@@ -1614,13 +1623,6 @@ const abrirCardDoEndereco = async cardId => {
   if (pipelines.value.some(pipeline => pipeline.id === card.pipeline_id)) {
     currentPipelineId.value = card.pipeline_id;
   }
-};
-
-// #4083 — o card aberto pelo endereço sai dele ao fechar: o mesmo botão abre o card outra vez.
-const tirarCardDoEndereco = () => {
-  openedRouteCardId.value = null;
-  if (route.query.card_id !== undefined)
-    router.replace({ query: semChaves(route.query, ['card_id']) });
 };
 
 const openRouteCardIfNeeded = async () => {

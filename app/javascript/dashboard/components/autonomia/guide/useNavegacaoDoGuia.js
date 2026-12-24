@@ -75,6 +75,7 @@ export function useNavegacaoDoGuia({ semTelas, cobreATela, closePanel }) {
     if (!target) return;
     if (cobreATela() && item?.message?.content) {
       guardarPassos({
+        mensagem: item.id,
         texto: item.message.content,
         graficos: item.graficos,
         destaque: nav.highlight,
@@ -87,6 +88,8 @@ export function useNavegacaoDoGuia({ semTelas, cobreATela, closePanel }) {
             chave: chaveDaTela(entrada.nav),
             rotulo: entrada.nav.botao,
             alvo: entrada.alvo,
+            card:
+              entrada.nav.query?.card_id && String(entrada.nav.query.card_id),
           })),
         vendo: chaveDaTela(nav),
       });
