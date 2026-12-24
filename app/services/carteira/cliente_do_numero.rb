@@ -62,13 +62,7 @@ class Carteira::ClienteDoNumero
   delegate :so_com_a_equipe?, :atencao, to: :@ficha
 
   # -> os seguros (relation) de quem escreve: os do CPF confirmado e os da ficha deste número. nil quando não se sabe quem é.
-  def seguros
-    confirmado = documento
-    return da_ficha if confirmado.nil?
-
-    dele = da_conta.where(dono_documento: confirmado)
-    da_ficha ? dele.or(da_ficha) : dele
-  end
+  def seguros = os_dele.tap { |apolices| Carteira::Confirmacao.mostrou!(@contact_inbox, @account) if apolices&.exists? }
 
   # -> o CPF confirmado, na forma de comparação, ou nil.
   def documento
@@ -127,6 +121,14 @@ class Carteira::ClienteDoNumero
   def self.placa(texto) = texto.to_s.upcase.delete(FORA_DA_PLACA)
 
   private
+
+  def os_dele
+    confirmado = documento
+    return da_ficha if confirmado.nil?
+
+    dele = da_conta.where(dono_documento: confirmado)
+    da_ficha ? dele.or(da_ficha) : dele
+  end
 
   def da_conta = Carteira::Apolice.where(account_id: @account.id)
 

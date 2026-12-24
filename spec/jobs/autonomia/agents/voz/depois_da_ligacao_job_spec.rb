@@ -234,6 +234,22 @@ RSpec.describe Autonomia::Agents::Voz::DepoisDaLigacaoJob, type: :job do
     expect(estado).to eq('inelegivel')
   end
 
+  # #4147: o que a ligação deixou por mandar é de quem ligou, e a resposta iria para o número novo.
+  it 'a ficha mudou de número depois da ligação, e o agente tinha mostrado o seguro: não escreve, e a equipe recebe a nota' do
+    call
+    escreveu('qual o endereço?')
+    Carteira::Confirmacao.mostrou!(conversation.contact_inbox, account)
+    travel 1.minute
+    conversation.contact.update!(additional_attributes: { Carteira::NumeroDaConversa::TROCOU_EM => Time.current.to_f })
+    allow(Autonomia::Agents::Voz::AvisoAEquipe).to receive(:avisar_e_anotar).and_return([true, true])
+
+    rodar
+
+    expect(publicas).to be_empty
+    expect(Autonomia::Agents::Voz::AvisoAEquipe).to have_received(:avisar_e_anotar)
+    expect(estado).to eq('mudou_de_numero')
+  end
+
   it 'a mensagem que chegou depois do fim da ligação é do turno normal do cliente, não deste' do
     call.update!(meta: call.reload.meta.merge(depois::ATE => conversation.messages.maximum(:id)))
     escreveu('outra coisa')

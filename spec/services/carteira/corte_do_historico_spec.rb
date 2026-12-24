@@ -1,0 +1,150 @@
+require 'rails_helper'
+
+# #4147: a ficha passou para outro WhatsApp, e a conversa é a mesma. O que ficou de antes não vai à IA, só quando o agente já tinha mostrado
+# seguro. Os dados são fictícios.
+RSpec.describe Carteira::CorteDoHistorico, :aggregate_failures do
+  let(:consulta) { Autonomia::Agents::Tools::Native::SegurosDoCliente }
+  let(:account) { com_a_carteira!(conta_da_fase2).tap { |conta| conta.enable_features!(consulta::FLAG) } }
+  let(:agent) { ligar_o_seguro_no!(criar_principal(account)) }
+  let(:inbox) { create(:channel_api, account: account, additional_attributes: { 'provider' => 'waha', 'session' => 'corretora' }).inbox }
+  let(:contato) do
+    create(:contact, account: account, phone_number: '+5511987654321', custom_attributes: { 'waha_whatsapp_chat_id' => '5511987654321@c.us' })
+  end
+  let(:conversa) { conversa_na(inbox) }
+  let(:confirmacao) { Carteira::Confirmacao.find_by(contact_inbox_id: conversa.contact_inbox_id) }
+  let!(:apolice) do
+    create(:carteira_apolice, account: account, contact: contato, dono_documento: '10020030088', numero: 'EX-000111', numero_chave: 'EX000111')
+  end
+
+  def conversa_na(caixa, **vinculo)
+    create(:conversation, account: account, inbox: caixa, contact: contato, assignee: nil,
+                          contact_inbox: create(:contact_inbox, contact: contato, inbox: caixa, **vinculo))
+  end
+
+  def consultar(numa = conversa)
+    entrega = Autonomia::Agents::Tools::Delivery.new(conversation: numa.reload, agent_inbox: nil, origin_message_id: 1)
+    JSON.parse(consulta.new(agent: agent, params: {}, delivery: entrega).call)['situacao']
+  end
+
+  def outro_whatsapp!(numero = '5511900000099')
+    travel 1.minute
+    contato.reload.update!(custom_attributes: { 'waha_whatsapp_chat_id' => "#{numero}@c.us" })
+    travel 1.minute
+  end
+
+  def disse(texto, numa = conversa)
+    create(:message, account: account, inbox: numa.inbox, conversation: numa, message_type: :incoming, content: texto)
+  end
+
+  def ligou(combinado, numa = conversa)
+    create(:call, account: account, inbox: numa.inbox, conversation: numa, contact: contato, provider: :waha, provider_call_id: SecureRandom.hex(6),
+                  status: 'completed', started_at: Time.current, duration_seconds: 120,
+                  meta: { 'agente_ia' => agent.id, Autonomia::Agents::Voz::Ferramentas::COMBINADO => combinado })
+  end
+
+  def lidas = described_class.nesta(conversa.messages, conversa.reload).pluck(:content)
+
+  describe 'quando corta' do
+    it 'com o seguro mostrado antes da troca, a partir dela; a equipe continua com a conversa inteira' do
+      disse('de antes')
+      expect(consultar).to eq('seguros')
+      expect(described_class.desde(conversa)).to be_nil
+
+      outro_whatsapp!
+      disse('de agora')
+      expect(lidas).to eq(['de agora'])
+      expect(conversa.messages.pluck(:content)).to include('de antes', 'de agora')
+    end
+
+    it 'sem o seguro mostrado, ou com ele mostrado só depois da troca, nada é esquecido' do
+      disse('de antes')
+      outro_whatsapp!
+      expect(lidas).to include('de antes')
+
+      Carteira::Confirmacao.mostrou!(conversa.contact_inbox, account)
+      expect(lidas).to include('de antes')
+    end
+
+    it 'com duas trocas, vale a mais recente' do
+      consultar
+      outro_whatsapp!
+      disse('do segundo')
+      outro_whatsapp!('5511900000088')
+      disse('do terceiro')
+
+      expect(lidas).to eq(['do terceiro'])
+    end
+
+    it 'no WhatsApp oficial, em que o número é o do vínculo, a conversa não é cortada' do
+      oficial = create(:channel_whatsapp, account: account, provider: 'whatsapp_cloud', sync_templates: false, validate_provider_config: false).inbox
+      no_oficial = conversa_na(oficial, source_id: '5511987654321')
+      expect(consultar(no_oficial)).to eq('seguros')
+      outro_whatsapp!
+
+      expect(described_class.desde(no_oficial.reload)).to be_nil
+    end
+  end
+
+  describe 'a data da consulta' do
+    it 'é a da primeira, e a linha que só tem ela não é confirmação nem conta erro' do
+      consultar
+      primeira = confirmacao.consultada_em
+      travel 1.hour
+      consultar
+
+      expect(confirmacao.reload).to have_attributes(consultada_em: primeira, documento: nil, confirmada_em: nil, usada_em: nil, erros: 0)
+      cliente = Carteira::ClienteDoNumero.da_conversa(conversa.reload, Autonomia::Agents::Tools::Delivery.new(conversation: conversa))
+      expect(cliente.documento).to be_nil
+      expect(cliente).not_to be_bloqueado
+    end
+
+    it 'sem seguro para mostrar, não é gravada' do
+      apolice.update!(contact: create(:contact, account: account))
+      expect(consultar).to eq('precisa_confirmar')
+      expect(Carteira::Confirmacao.where.not(consultada_em: nil)).to be_empty
+    end
+
+    it 'se não deu para gravar, o seguro não sai' do
+      allow(Carteira::Confirmacao).to receive(:create_or_find_by!).and_raise(ActiveRecord::StatementInvalid)
+      expect { consultar }.to raise_error(ActiveRecord::StatementInvalid)
+    end
+  end
+
+  describe 'por onde a IA lê' do
+    let(:outra) { conversa_na(create(:channel_api, account: account, additional_attributes: { 'provider' => 'waha', 'session' => 'filial' }).inbox) }
+
+    before do
+      disse('vale até março')
+      ligou('mandar a apólice de março')
+      disse('nesta caixa sem consulta', outra)
+      consultar
+      outro_whatsapp!
+    end
+
+    it 'na conversa: as mensagens, as ligações e o combinado que a ligação retoma' do
+      disse('bom dia')
+
+      escritas = Autonomia::Agents::LinhaDoTempo::Escritas.linhas(conversa.reload, agent).join
+      expect(escritas).to include('bom dia')
+      expect(escritas).not_to include('março')
+      expect(Autonomia::Agents::LinhaDoTempo.ligacoes(conversa, agent)).to be_empty
+      expect(Autonomia::Agents::Voz::Retomada.bloco(agent: agent, conversation: conversa)).to be_nil
+
+      ligou('ligar na sexta')
+      expect(Autonomia::Agents::Voz::Retomada.bloco(agent: agent, conversation: conversa)).to include('ligar na sexta')
+    end
+
+    it 'de outra conversa da mesma ficha: a última ligação e a busca no histórico' do
+      disse('depois da troca')
+      leitor = instance_double(Autonomia::Agents::HistoricoDoCliente::Leitor)
+      itens = []
+      allow(Autonomia::Agents::HistoricoDoCliente::Leitor).to receive(:new).and_return(leitor)
+      allow(leitor).to receive(:achar) { |_pergunta, lidos| itens.replace(lidos.map(&:texto)) && [] }
+
+      Autonomia::Agents::HistoricoDoCliente.new(conversation: outra.reload, agent: agent).buscar('até quando vale')
+      expect(itens.join).to include('nesta caixa sem consulta', 'depois da troca')
+      expect(itens.join).not_to include('março')
+      expect(Autonomia::Agents::Operate::MemoriaDoTurno.ultima_ligacao_de_outra_conversa(outra)).to be_nil
+    end
+  end
+end

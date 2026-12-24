@@ -83,8 +83,9 @@ module Autonomia::Agents::LinhaDoTempo
   def ligacoes(conversation, agent)
     return [] unless conversation.respond_to?(:calls)
 
-    recentes = Call.where(account_id: conversation.account_id, conversation_id: conversation.id, status: Call::TERMINAL_STATUSES)
-                   .includes(:accepted_by_agent).reorder(created_at: :desc, id: :desc).limit(JANELA_DE_LIGACOES).to_a
+    encerradas = Call.where(account_id: conversation.account_id, conversation_id: conversation.id, status: Call::TERMINAL_STATUSES)
+    recentes = Carteira::CorteDoHistorico.nesta(encerradas, conversation).includes(:accepted_by_agent)
+                                         .reorder(created_at: :desc, id: :desc).limit(JANELA_DE_LIGACOES).to_a
     conversaram, sem_conversa = recentes.partition { |call| conversou?(call) }
     calls = conversaram.first(MAX_LIGACOES) + sem_conversa.first(MAX_SEM_CONVERSA)
     agentes = nomes_dos_agentes(calls, conversation.account_id, agent)

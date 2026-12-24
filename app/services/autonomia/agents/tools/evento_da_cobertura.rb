@@ -144,10 +144,10 @@ class Autonomia::Agents::Tools::EventoDaCobertura
     turno.to_s.start_with?("#{NA_LIGACAO}:") && turno.split(':').first(2) == entrega(conversa).split(':').first(2)
   end
 
-  # O `meta` da ligação do `NA_LIGACAO`, ou nil.
+  # O `meta` da ligação do `NA_LIGACAO`, ou nil. A de quem falava por esta ficha antes da troca de número não conta.
   def registro_da_ligacao(conversa)
     tipo, id = entrega(conversa).split(':')
-    conversa.calls.where(id: id).pick(:meta) if tipo == NA_LIGACAO
+    Carteira::CorteDoHistorico.nesta(conversa.calls.where(id: id), conversa).pick(:meta) if tipo == NA_LIGACAO
   end
 
   # Da primeira fala da agente que começou depois das coberturas, fora da espera, em diante.

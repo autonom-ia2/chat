@@ -2347,6 +2347,7 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_24_110638) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.string "numero"
+    t.datetime "consultada_em"
     t.index ["account_id"], name: "index_carteira_confirmacoes_on_account_id"
     t.index ["contact_inbox_id"], name: "index_carteira_confirmacoes_on_contact_inbox_id", unique: true
   end

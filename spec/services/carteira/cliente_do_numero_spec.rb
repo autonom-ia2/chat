@@ -172,7 +172,7 @@ RSpec.describe Carteira::ClienteDoNumero, :aggregate_failures do
 
       expect(da_pessoa.seguros).to contain_exactly(dela, da_empresa)
       expect(da_pessoa.confirmar(cpf: '11.222.333/0001-81')).to eq(:confirmado)
-      expect(Carteira::Confirmacao.count).to eq(0)
+      expect(Carteira::Confirmacao.where.not(documento: nil)).to be_empty
     end
 
     it 'outro número da mesma ficha, a ficha sem seguro e a que só tem os antigos não são reconhecidos' do
