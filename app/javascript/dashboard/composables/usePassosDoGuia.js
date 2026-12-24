@@ -51,7 +51,12 @@ export const usePassosDoGuia = () => {
       .map(({ chave }) => chave);
     if (chaves.length) vistos.value = [...vistos.value, ...chaves];
   };
-  const abriuCard = id => viu(({ card }) => card === String(id));
+  // `agora`: o card acabou de abrir. O que já estava aberto só conta se foi nele que a pessoa tocou.
+  const abriuCard = (id, agora) =>
+    viu(
+      ({ chave, card }) =>
+        card === String(id) && (agora || chave === indo.value)
+    );
   const naoAbriu = () => {
     indo.value = null;
   };
@@ -98,6 +103,7 @@ export const usePassosDoGuia = () => {
     passos: readonly(passos),
     abertos,
     proximo,
+    indo: readonly(indo),
     guardar,
     indoVer,
     abriuCard,

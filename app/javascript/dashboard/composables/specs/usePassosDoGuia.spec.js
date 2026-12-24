@@ -68,7 +68,7 @@ describe('usePassosDoGuia (#4084)', () => {
       guardar(naResposta(cards, { vendo: 'card 7' }));
       expect(proximo.value.card).toBe('9');
       chegou(CHEGOU);
-      abriuCard(7);
+      abriuCard(7, true);
 
       indoVer('card 9');
       chegou(CHEGOU);
@@ -76,7 +76,7 @@ describe('usePassosDoGuia (#4084)', () => {
       naoAbriu();
       expect(proximo.value.card).toBe('9');
 
-      abriuCard(9);
+      abriuCard(9, true);
       expect(proximo.value).toBeUndefined();
     });
 

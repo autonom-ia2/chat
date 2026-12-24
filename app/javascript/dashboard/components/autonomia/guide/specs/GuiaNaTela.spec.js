@@ -259,6 +259,24 @@ describe('GuiaNaTela', () => {
       expect(naTela('[data-ver-proximo]')).toBeNull();
     });
 
+    it('o card que já estava aberto só conta se a pessoa tocou no botão dele', async () => {
+      const resposta = {
+        mensagem: 2,
+        texto: 'Toque abaixo para ver.',
+        enderecos: [rota.path],
+        aConferir: [RITA, MARCOS],
+      };
+      guardar({ ...resposta, vendo: MARCOS.chave });
+      await abrir(9, { card_id: '9' });
+      expect(naTela('[data-ver-proximo]').textContent).toContain(RITA.rotulo);
+
+      await abrir(7);
+      guardar({ ...resposta, mensagem: 3, vendo: RITA.chave });
+      await abrir(7, { card_id: '7' });
+      await abrir(undefined);
+      expect(naTela('[data-ver-proximo]').textContent).toContain(MARCOS.rotulo);
+    });
+
     it('"Toque abaixo" tem os botões abaixo, e tocar num deles mostra a tela', async () => {
       await tocar('[data-ver-passos]');
       const botoes = [...document.querySelectorAll('[data-a-conferir]')];

@@ -31,6 +31,7 @@ const {
   passos,
   abertos,
   proximo,
+  indo,
   tirar,
   indoVer,
   abriuCard,
@@ -71,7 +72,10 @@ const cardAberto = computed(
     contextoAtual(route).aberto?.find(({ recurso }) => recurso === 'crm/cards')
       ?.id
 );
-watch([cardAberto, passos], ([id]) => id && abriuCard(id));
+watch(
+  [cardAberto, indo, passos],
+  ([id], [antes]) => id && abriuCard(id, id !== antes)
+);
 watch(
   () => route.query.card_id,
   id => !id && naoAbriu()

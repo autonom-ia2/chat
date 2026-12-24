@@ -283,10 +283,11 @@ const showDrawer = ref(false);
 const drawerInitialTab = ref(null);
 const openedRouteCardId = ref(null);
 const pipelineDrawerMode = ref('create');
-// #934 — o card aberto (inclusive pelo `card_id` da rota), a seleção da lista e os filtros vão ao Guia.
+// #934 — o card aberto (inclusive pelo `card_id` da rota), a seleção da lista e os filtros vão ao Guia. O card conta
+// como aberto com os dados na tela (o funil vem com eles): se a leitura falha, a pessoa não o viu (#4083).
 declararContexto({
   aberto: () =>
-    showDrawer.value && selectedCard.value?.id
+    showDrawer.value && selectedCard.value?.pipeline_id
       ? [{ recurso: 'crm/cards', id: selectedCard.value.id }]
       : [],
   selecionados: () => ({ recurso: 'crm/cards', ids: listSelection.value }),

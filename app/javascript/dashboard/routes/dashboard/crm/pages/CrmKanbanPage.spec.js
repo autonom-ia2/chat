@@ -4,6 +4,7 @@ import { h, reactive, ref } from 'vue';
 import CrmKanbanPage from './CrmKanbanPage.vue';
 import { useAlert } from 'dashboard/composables';
 import { useEmitter } from 'dashboard/composables/emitter';
+import { contextoAtual } from 'dashboard/composables/useContextoDaTela';
 import CrmKanbanZoom from '../components/CrmKanbanZoom.vue';
 import {
   KANBAN_ZOOM_CLASSES,
@@ -917,6 +918,30 @@ describe('CrmKanbanPage', () => {
     expect(guardNavigation).toHaveBeenCalledWith(expect.any(Function), {
       leaving: true,
     });
+  });
+
+  // #4083 — o Guia conta o cliente como visto quando o card dele aparece, não quando a leitura falha.
+  it('só diz ao Guia que o card está aberto com os dados na tela', async () => {
+    let carrega = false;
+    dispatch.mockImplementation(async (type, payload) => {
+      if (type === 'crmKanban/fetchPipelines') return [PIPELINE];
+      if (type === 'crmKanban/fetchCard') {
+        if (!carrega) throw new Error('sem rede');
+        return { id: payload, pipeline_id: PIPELINE.id };
+      }
+      return [];
+    });
+    route.query = {};
+    wrapper = await mountPage();
+
+    await wrapper.vm.openCardDrawer({ id: 9 });
+    expect(contextoAtual(route).aberto).toBeUndefined();
+
+    carrega = true;
+    await wrapper.vm.openCardDrawer({ id: 9 });
+    expect(contextoAtual(route).aberto).toEqual([
+      { recurso: 'crm/cards', id: 9 },
+    ]);
   });
 
   // #4083 — "Ver o card" do Guia com outro card aberto: o que foi digitado nele não se perde.
