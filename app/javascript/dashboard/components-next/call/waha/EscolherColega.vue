@@ -56,21 +56,20 @@ onMounted(() => nextTick(() => titulo.value?.focus()));
       </p>
     </div>
 
-    <p
-      v-if="ficouOcupado"
-      class="mb-0 flex items-start gap-2 p-3 rounded-xl text-sm bg-n-amber-3 text-n-amber-11 outline outline-1 outline-n-amber-6"
-      :class="!livres.length && '[@media(max-height:31rem)]:sr-only'"
-      role="alert"
-    >
-      <Icon icon="i-ph-warning-circle-bold" class="size-4 shrink-0 mt-0.5" />
-      {{ tx('FICOU_OCUPADO', { nome: ficouOcupado }) }}
-    </p>
-
     <div
       v-if="livres.length || ocupados.length"
       class="flex flex-col gap-1.5 max-h-80 group-data-[duas]/ligacao:max-h-[clamp(6.75rem,100dvh-var(--outra-ligacao,0px)-20rem,20rem)] [@media(max-height:45rem)]:group-data-[duas]/ligacao:max-h-[clamp(6.75rem,100dvh-var(--outra-ligacao,0px)-17rem,20rem)] overflow-y-auto -me-1 pe-1"
       :class="!livres.length && 'group-data-[duas]/ligacao:hidden'"
     >
+      <!-- Dentro da parte que rola: o aviso não aumenta o cartão. Sem ninguém livre, quem fala é o quadro de baixo -->
+      <p
+        v-if="ficouOcupado && livres.length"
+        class="mb-0 flex shrink-0 items-start gap-2 p-3 rounded-xl text-sm bg-n-amber-3 text-n-amber-11 outline outline-1 -outline-offset-1 outline-n-amber-6"
+        role="alert"
+      >
+        <Icon icon="i-ph-warning-circle-bold" class="size-4 shrink-0 mt-0.5" />
+        {{ tx('FICOU_OCUPADO', { nome: ficouOcupado }) }}
+      </p>
       <p
         v-if="livres.length"
         class="mb-0 text-xs font-medium text-n-call-widget-sub-text"
