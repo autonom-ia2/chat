@@ -90,6 +90,11 @@ const DESTINO = {
 const principal = computed(() => props.passos.principal);
 const visual = computed(() => VISUAL[principal.value.tipo]);
 
+const mudouDeNumero = computed(
+  () =>
+    principal.value.retorno?.metadata?.callback_fallback === 'mudou_de_numero'
+);
+
 // O botão azul do passo e, em dois casos, o cinza ao lado.
 const acoes = computed(() => {
   const passo = principal.value;
@@ -102,10 +107,8 @@ const acoes = computed(() => {
         dado: passo.retorno,
       }
     : null;
-  const mudouDeNumero =
-    passo.retorno?.metadata?.callback_fallback === 'mudou_de_numero';
   const conversar =
-    mudouDeNumero && props.temConversa
+    mudouDeNumero.value && props.temConversa
       ? {
           rotulo: t(`${P}.ABRIR_CONVERSA`),
           icone: 'i-lucide-message-circle',
@@ -270,7 +273,11 @@ const depois = computed(() =>
           v-if="principal.retorno?.description"
           class="mb-0 text-sm text-n-slate-11"
         >
-          {{ t(`${P}.VOCE_ANOTOU`, { texto: principal.retorno.description }) }}
+          {{
+            mudouDeNumero
+              ? principal.retorno.description
+              : t(`${P}.VOCE_ANOTOU`, { texto: principal.retorno.description })
+          }}
         </p>
         <p
           v-if="principal.tipo === 'sugestao' && principal.sugestao.reasoning"
