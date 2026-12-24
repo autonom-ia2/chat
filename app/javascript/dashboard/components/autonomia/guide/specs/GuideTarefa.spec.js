@@ -2,6 +2,7 @@ import { ref } from 'vue';
 import { mount, flushPromises } from '@vue/test-utils';
 import AutonomiaGuideAPI from 'dashboard/api/autonomiaGuide';
 import GuideTarefa from '../GuideTarefa.vue';
+import { aoMudarConta } from '../contaMudou';
 import en from 'dashboard/i18n/locale/en/guia.json';
 import ptBR from 'dashboard/i18n/locale/pt_BR/guia.json';
 
@@ -195,6 +196,37 @@ describe('GuideTarefa', () => {
     await flushPromises();
     expect(AutonomiaGuideAPI.comandarTarefa).toHaveBeenCalledWith(9, 'pausar');
     expect(wrapper.text()).toContain('Você pausou.');
+    wrapper.unmount();
+    vi.useRealTimers();
+  });
+
+  // #4084 — a tela relê só o que a tarefa mudou, e só quando ela para.
+  it.each([
+    ['termina', 'rodando', 'concluida', null],
+    ['para na pausa de segurança', 'rodando', 'aguardando_ok_canario', null],
+    ['é pausada', 'rodando', 'pausada', 'PAUSE'],
+    ['é cancelada', 'na_fila', 'cancelada', 'CANCEL'],
+    ['é desfeita', 'desfazendo', 'desfeita', null],
+  ])('quando %s, avisa a ação que rodou', async (_, de, para, comando) => {
+    vi.useFakeTimers();
+    const avisos = [];
+    const parar = aoMudarConta(acoes => avisos.push(acoes));
+    const com = status => ({
+      data: tarefa({ status, acao: 'PATCH contacts/:id' }),
+    });
+    AutonomiaGuideAPI.tarefa.mockResolvedValue(com(de));
+    AutonomiaGuideAPI.comandarTarefa.mockResolvedValue(com(para));
+    const wrapper = montar();
+    await flushPromises();
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(avisos).toEqual([]);
+
+    if (comando)
+      await botao(wrapper, `AUTONOMIA_GUIDE.TASK.${comando}`).trigger('click');
+    else AutonomiaGuideAPI.tarefa.mockResolvedValue(com(para));
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(avisos).toEqual([['PATCH contacts/:id']]);
+    parar();
     wrapper.unmount();
     vi.useRealTimers();
   });

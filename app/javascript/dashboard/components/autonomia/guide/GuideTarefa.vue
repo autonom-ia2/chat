@@ -120,14 +120,21 @@ const parar = () => {
   relogio = null;
 };
 
+// A tarefa anda no servidor: a conta só está mudada de verdade quando ela para,
+// seja no fim, na pausa, no cancelamento ou depois de desfazer.
+const receber = data => {
+  const estavaAndando = andando.value;
+  tarefa.value = data;
+  if (estavaAndando && !andando.value) {
+    avisarContaMudou(data.acao ? [data.acao] : []);
+  }
+};
+
 const buscar = async () => {
   try {
     const { data } = await AutonomiaGuideAPI.tarefa(props.tarefaId);
     if (desmontado) return;
-    const estavaAndando = andando.value;
-    tarefa.value = data;
-    // A tarefa anda no servidor: a conta só mudou de verdade quando ela para.
-    if (estavaAndando && !andando.value) avisarContaMudou();
+    receber(data);
     falhouAoCarregar.value = false;
   } catch {
     if (!tarefa.value) falhouAoCarregar.value = true;
@@ -153,8 +160,7 @@ const comandar = async comando => {
       props.tarefaId,
       comando
     );
-    tarefa.value = data;
-    if (comando === 'desfazer' && !andando.value) avisarContaMudou();
+    receber(data);
     parar();
     if (andando.value) relogio = setTimeout(buscar, INTERVALO);
   } catch (error) {

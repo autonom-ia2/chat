@@ -112,8 +112,10 @@ class Autonomia::Guide::Tarefa < ApplicationRecord
     execucoes_vigentes.minimum(:expira_em)
   end
 
+  # `acao` ("PATCH contacts/:id"), como nos passos do turno: a tela relê só o que ela muda (#4085).
   def para_tela
     { 'id' => id, 'status' => status, 'descricao' => descricao, 'total' => total, 'feitos' => feitos,
+      'acao' => ::Autonomia::Guide::Tarefas::Receita.new(receita).acao,
       'falhas' => falhas, 'pulados' => pulados, 'lotes' => lotes, 'amostra' => amostra, 'canario' => canario,
       'motivo_pausa' => motivo_pausa, 'motivo' => motivo_legivel, 'nao_feitos' => nao_feitos,
       'desfazer' => relatorio['desfazer'], 'desfazivel' => desfazivel?, 'desfazer_ate' => desfazer_ate&.iso8601,
