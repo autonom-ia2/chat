@@ -13,6 +13,8 @@ module Crm::MetaAds::ComentariosIa::Venda::Ditos
   VALORES = %i[dinheiro porcento vezes].freeze
   HORAS = %w[h hs hr hrs hora horas am pm].freeze
   ANTES_DA_HORA = %w[às das].freeze
+  # "10 da manhã". "Dia 10 de manhã" é dia.
+  PERIODOS = %w[manhã tarde noite madrugada].freeze
   # O número escrito vale como hora, e a hora como número. O dia do mês (Fontes) só vale como número.
   TAMBEM = { numero: :hora, hora: :numero, dia: :numero }.freeze
 
@@ -54,7 +56,7 @@ module Crm::MetaAds::ComentariosIa::Venda::Ditos
     moeda = moeda_de(pedaco) || moeda_antes(antes) || moeda_depois(depois)
     return Dito.new(:dinheiro, "#{lido}#{grandeza(pedaco, lido, depois.first)}", moeda) if moeda
 
-    tipo = sem_moeda(pedaco, antes, depois.first)
+    tipo = sem_moeda(pedaco, antes, depois)
     Dito.new(tipo, tipo.in?(%i[numero hora]) ? de_um_jeito_so(lido) : lido)
   end
 
@@ -72,20 +74,25 @@ module Crm::MetaAds::ComentariosIa::Venda::Ditos
   end
 
   def sem_moeda(pedaco, antes, depois)
-    return :porcento if pedaco.include?('%') || depois == '%'
+    return :porcento if pedaco.include?('%') || depois.first == '%'
 
     return :vezes if vezes?(pedaco)
 
     hora?(pedaco, antes, depois) ? :hora : :numero
   end
 
-  # "16h", "16h30", "16:00", "16 horas", "4pm", "às 16" e "das 16".
-  def hora?(pedaco, antes = nil, depois = nil)
+  # "16h", "16h30", "16:00", "16 horas", "4pm", "às 16", "das 16" e "10 da manhã".
+  def hora?(pedaco, antes = nil, depois = [])
     lido = numero(pedaco)
     partes = lido.downcase.tr('h', ':').split(':')
     return false unless so_numeros?(partes)
 
-    partes.many? || ANTES_DA_HORA.include?(antes.to_s.downcase) || [colado(pedaco, lido), palavra(depois)].any? { |unidade| HORAS.include?(unidade) }
+    partes.many? || ANTES_DA_HORA.include?(antes.to_s.downcase) || HORAS.include?(colado(pedaco, lido)) || hora_depois?(depois)
+  end
+
+  def hora_depois?(depois)
+    seguinte, periodo = depois.map { |pedaco| palavra(pedaco) }
+    HORAS.include?(seguinte) || (seguinte == 'da' && PERIODOS.include?(periodo))
   end
 
   # Em "R$ 97 10 aulas", a moeda é só do 97.

@@ -59,6 +59,19 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Venda::Fontes do
     end
   end
 
+  it 'o período depois do número faz dele uma hora: o dia do calendário não autoriza', :aggregate_failures do
+    travel_to(Time.zone.local(2027, 1, 5, 12)) do
+      calendario = described_class.do_calendario(account)
+      horas = ['Tenho 10 da manhã.', 'Amanhã, 4 da tarde?', 'Tenho 8 da noite😊', 'Tenho 6 da madrugada.']
+      expect(horas.map { |fala| sai?(fala, calendario) }).to all(be(false))
+      expect(['Amanhã, dia 6.', 'No dia 10 de manhã.', 'São 10 da equipe.'].map { |fala| sai?(fala, calendario) }).to all(be(true))
+
+      expect(sai?('Amanhã, 4 da tarde?', calendario + described_class.da_ferramenta({ livre: '2027-01-06T16:00' }.to_json))).to be(true)
+      expect(sai?('Tenho 10 da manhã.', calendario + described_class.da_ferramenta({ livre: '2027-01-06T10:00' }.to_json))).to be(true)
+      expect(sai?('Até 6 da tarde.', calendario + described_class.do_texto('Aberto das 8 às 6'))).to be(true)
+    end
+  end
+
   it 'o número escrito vale também depois de "das"' do
     expect(sai?('Uma das 16 aulas é ao vivo.', described_class.do_texto('São 16 aulas'))).to be(true)
   end
