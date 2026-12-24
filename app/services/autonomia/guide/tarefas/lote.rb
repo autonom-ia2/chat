@@ -44,7 +44,11 @@ class Autonomia::Guide::Tarefas::Lote
   private
 
   def fechar_os_interrompidos
-    pelo_dado(@tarefa.itens.where(status: Item::FAZENDO).to_a, @tarefa.execucoes.order(:id).last)
+    caiu = @tarefa.execucoes.order(:id).last
+    hora = caiu&.updated_at
+    pelo_dado(@tarefa.itens.where(status: Item::FAZENDO).to_a, caiu)
+    # O lote seguinte também olha as mensagens deste (`lotes_na_janela`): as do tempo parado não são dele.
+    caiu&.update_columns(updated_at: hora) # rubocop:disable Rails/SkipsModelValidations
     @tarefa.itens.fechar_os_interrompidos
   end
 

@@ -15,8 +15,8 @@ class Autonomia::Guide::Tarefas::MensagensDoLote
   end
 
   def saiu?(desde, ate)
-    # Todos os itens foram pulados: o lote não acordou nada.
-    return false if @execucao.passos.empty? && @execucao.mudancas.none?
+    # Todos os itens foram pulados, ou o lote caiu no primeiro: não há o que ele tenha acordado.
+    return false if @execucao.passos_terminados.empty? && @execucao.mudancas.none?
 
     escopo = ::Message.where(account_id: @execucao.account_id, created_at: desde..ate, message_type: %i[outgoing template], private: false)
                       .where('sender_type IS NULL OR sender_type <> ?', 'User')

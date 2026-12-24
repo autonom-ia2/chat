@@ -151,6 +151,23 @@ RSpec.describe Autonomia::Guide::Tarefas::Lote do
       expect(das_notas.reload.motivo_pausa).not_to eq('mensagens')
     end
 
+    # #4085: dois lotes depois também não, nem quando ela foi para alguém em quem o lote que caiu mexeu.
+    it 'nem o lote seguinte pausa por ela', :aggregate_failures do
+      cair_no_quarto(:persistir)
+      travel 4.minutes do
+        do_lote = Contact.find(das_notas.itens.where(status: 'feito').first.record_id)
+        conversa = create(:conversation, account: conta, contact: do_lote)
+        create(:message, :bot_message, conversation: conversa, account: conta, message_type: :outgoing, created_at: 1.minute.ago)
+        rodar_lote!(das_notas)
+        expect(das_notas.reload.status).to eq('aguardando_ok_canario')
+        das_notas.mudar!('seguir')
+        rodar_lote!(das_notas)
+      end
+
+      expect(das_notas.reload.motivo_pausa).not_to eq('mensagens')
+      expect(das_notas.lotes).to eq(2)
+    end
+
     it 'sem registro no banco: o relatório diz qual conferir', :aggregate_failures do
       interrompido = cair_no_quarto(:gravando)
       rodar_lote!(das_notas)
@@ -411,6 +428,14 @@ RSpec.describe Autonomia::Guide::Tarefas::Lote do
       vazia = Autonomia::Guide::Execucao.abrir(account: conta, user: admin)
 
       expect(Autonomia::Guide::Tarefas::MensagensDoLote.new(vazia)).not_to be_saiu(1.minute.ago, 1.minute.from_now)
+    end
+
+    it 'o lote que caiu no primeiro item também não' do
+      create(:message, :bot_message, conversation: conversa, account: conta)
+      caiu = Autonomia::Guide::Execucao.abrir(account: conta, user: admin)
+      caiu.comecar_passo(acao: 'PATCH contacts/:id', frase: 'Acertar o nome')
+
+      expect(Autonomia::Guide::Tarefas::MensagensDoLote.new(caiu)).not_to be_saiu(1.minute.ago, 1.minute.from_now)
     end
 
     it 'vê a mensagem a quem era dono do registro que o lote apagou' do
