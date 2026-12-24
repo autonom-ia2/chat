@@ -52,6 +52,12 @@ const carregar = (accountId, { forcar = false } = {}) => {
   return pedido;
 };
 
+// O Guia mudou um nome (#4084): lê de novo, se esta conta já mostrou algum.
+export const relerNomesDasEtiquetas = () => {
+  const conta = Number(NomesDeEtiquetasAPI.accountIdFromRoute);
+  return nomesPorConta.value[conta] && carregar(conta, { forcar: true });
+};
+
 // A store vem da instância, lida com cuidado (como no useHorarioUnicoCaixa):
 // montado sem a store do painel, a flag conta como desligada e nada muda.
 export function useNomeDaEtiqueta() {

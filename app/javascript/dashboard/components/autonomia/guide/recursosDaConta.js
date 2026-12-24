@@ -5,11 +5,25 @@
 // relidas em qualquer tela. `naTela`: lista da própria tela, relida no lugar
 // quando a pessoa está no meio de algo e a tela não pode ser refeita.
 import { isAConversationRoute } from 'dashboard/helper/routeHelpers';
+import { relerNomesDasEtiquetas } from 'dashboard/composables/useNomeDaEtiqueta';
 import { recursoEhDe } from './contaMudou';
 
 // Etiquetas, caixas, times e respostas prontas ficam guardadas no navegador. O
 // desfazer não troca a chave do servidor, então a releitura leva uma chave nova.
 const chaveNova = () => ({ newKey: `guia-${Date.now()}` });
+
+// Conectar, reconectar ou ajustar um canal: cada tipo tem o próprio caminho.
+const CANAIS = {
+  telas: ['settings/inboxes', 'settings/templates', 'crm/caixas'],
+  sempre: dispatch => dispatch('inboxes/revalidate', chaveNova()),
+};
+const CONTATOS = { telas: ['contacts', 'relacionamentos', 'companies'] };
+const IMPORTACOES = { telas: [...CONTATOS.telas, 'settings/data'] };
+const AGENTES = { telas: ['agents', 'autonomia'] };
+const POSTS = { telas: ['seus-posts', 'agents', 'campaigns'] };
+// Aparece só no lugar em que a pessoa já está (conversa, ligação, sino, o próprio
+// Guia), chega pelo tempo real ou não muda nada que uma tela mostre.
+const SEM_TELA = { telas: [] };
 
 const RECURSOS = {
   conta: {
@@ -37,10 +51,20 @@ const RECURSOS = {
     telas: ['settings/teams'],
     sempre: dispatch => dispatch('teams/revalidate', chaveNova()),
   },
-  inboxes: {
-    telas: ['settings/inboxes', 'settings/templates', 'crm/caixas'],
-    sempre: dispatch => dispatch('inboxes/revalidate', chaveNova()),
-  },
+  inboxes: CANAIS,
+  callbacks: CANAIS,
+  channels: CANAIS,
+  email_oauth_apps: CANAIS,
+  google: CANAIS,
+  instagram: CANAIS,
+  microsoft: CANAIS,
+  tiktok: CANAIS,
+  twitter: CANAIS,
+  waha_inboxes: CANAIS,
+  waha_member_connections: CANAIS,
+  whatsapp: CANAIS,
+  whatsapp_hybrid_connections: CANAIS,
+  'autonomia/inboxes': { telas: ['settings/inboxes', 'agents'] },
   inbox_members: { telas: ['settings/inboxes'] },
   assignment_policies: {
     telas: ['settings/assignment-policy', 'settings/inboxes'],
@@ -50,6 +74,10 @@ const RECURSOS = {
   labels: {
     telas: ['settings/labels'],
     sempre: dispatch => dispatch('labels/revalidate', chaveNova()),
+  },
+  nomes_de_etiquetas: {
+    telas: ['settings/labels'],
+    sempre: relerNomesDasEtiquetas,
   },
   canned_responses: {
     telas: ['settings/canned-response'],
@@ -84,13 +112,31 @@ const RECURSOS = {
     naTela: dispatch => dispatch('dashboardApps/get'),
   },
   integrations: { telas: ['settings/integrations'] },
+  notion: { telas: ['settings/integrations'] },
+  saml_settings: { telas: ['settings/security'] },
+  notification_settings: {
+    telas: ['profile'],
+    naTela: dispatch => dispatch('userNotificationSettings/get'),
+  },
   agent_bots: {
     telas: ['settings/agent-bots', 'settings/inboxes'],
     naTela: dispatch => dispatch('agentBots/get'),
   },
   // Conversa e mensagem chegam sozinhas, pelo tempo real.
-  conversations: { telas: [] },
-  contacts: { telas: ['contacts', 'relacionamentos', 'companies'] },
+  conversations: SEM_TELA,
+  conversa_canal: SEM_TELA,
+  notifications: SEM_TELA,
+  waha_calls: SEM_TELA,
+  whatsapp_calls: SEM_TELA,
+  upload: SEM_TELA,
+  branded_email_layout: SEM_TELA,
+  csat_survey_responses: { telas: ['reports/csat'] },
+  contacts: CONTATOS,
+  contact_inboxes: CONTATOS,
+  'actions/contact_merge': CONTATOS,
+  bulk_actions: CONTATOS,
+  contact_imports: IMPORTACOES,
+  data_imports: IMPORTACOES,
   companies: { telas: ['companies', 'contacts', 'relacionamentos'] },
   relationships: { telas: ['relationships', 'relacionamentos', 'contacts'] },
   relacionamentos: { telas: ['relacionamentos', 'contacts'] },
@@ -107,8 +153,25 @@ const RECURSOS = {
       return path.endsWith('/agents') && dispatch('autonomiaAgents/get');
     },
   },
+  'autonomia/build_threads': AGENTES,
+  'autonomia/contratados': AGENTES,
+  'autonomia/ferramentas_prontas': AGENTES,
+  captain: AGENTES,
+  agentes_do_post: POSTS,
+  seus_posts: POSTS,
   'autonomia/automacoes': { telas: ['automacoes'] },
   'autonomia/aprovacoes': { telas: ['automacoes'] },
+  'autonomia/decisores': { telas: ['automacoes'] },
+  'autonomia/decisoes': { telas: ['automacoes'] },
+  'autonomia/invite_connection': {
+    telas: ['autonomia/invite-connection', 'crm'],
+  },
+  'autonomia/avisos': SEM_TELA,
+  'autonomia/builder_images': SEM_TELA,
+  'autonomia/conversations': SEM_TELA,
+  'autonomia/copilot': SEM_TELA,
+  'autonomia/tarefas': SEM_TELA,
+  'autonomia/vigias': SEM_TELA,
   'autonomia/insurance': {
     telas: ['autonomia/insurance', 'agents', 'relacionamentos'],
   },
@@ -116,13 +179,17 @@ const RECURSOS = {
     telas: ['autonomia/prospecting', 'settings/prospecting'],
   },
   campaigns: { telas: ['campaigns'] },
+  campaign_journey: { telas: ['campaigns'] },
   whatsapp_api_campaigns: { telas: ['campaigns'] },
   email_campaigns: { telas: ['campaigns'] },
   campaign_imports: { telas: ['campaigns', 'contacts'] },
   ctwa_tracked_links: { telas: ['campaigns'] },
   brand_kits: { telas: ['campaigns'] },
+  brand_kit_imports: { telas: ['campaigns'] },
+  whatsapp_template_suggestions: { telas: ['campaigns', 'settings/templates'] },
   ritmo_de_envio: { telas: ['campaigns'] },
   portals: { telas: ['portals'] },
+  onboarding: { telas: ['onboarding', 'settings/general'] },
 };
 
 // Mostram um pouco de tudo o que a conta já tem.
@@ -130,7 +197,7 @@ const TELAS_DE_TUDO = ['primeiros-passos', 'settings/inicio'];
 
 const FAMILIAS = Object.keys(RECURSOS);
 
-const cadastroDe = recurso =>
+export const cadastroDe = recurso =>
   RECURSOS[FAMILIAS.find(familia => recursoEhDe(recurso, familia))];
 
 const enderecoNaConta = path => {

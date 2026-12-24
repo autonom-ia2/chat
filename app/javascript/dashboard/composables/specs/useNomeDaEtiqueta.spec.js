@@ -2,7 +2,10 @@ import { defineComponent, h, nextTick } from 'vue';
 import { mount, flushPromises } from '@vue/test-utils';
 import { createStore } from 'vuex';
 import NomesDeEtiquetasAPI from 'dashboard/api/nomesDeEtiquetas';
-import { useNomeDaEtiqueta } from '../useNomeDaEtiqueta';
+import {
+  relerNomesDasEtiquetas,
+  useNomeDaEtiqueta,
+} from '../useNomeDaEtiqueta';
 
 vi.mock('dashboard/api/nomesDeEtiquetas', () => ({
   default: { listar: vi.fn(), gravar: vi.fn() },
@@ -70,6 +73,24 @@ describe('useNomeDaEtiqueta', () => {
     await flushPromises();
 
     expect(NomesDeEtiquetasAPI.listar).toHaveBeenCalledTimes(1);
+  });
+
+  it('o nome que o Guia trocou aparece sem recarregar (#4084)', async () => {
+    const { nomeDe } = montar({ accountId: 31 });
+    await flushPromises();
+    NomesDeEtiquetasAPI.listar.mockClear();
+    NomesDeEtiquetasAPI.listar.mockResolvedValue({
+      data: { payload: [{ label_id: 2, nome: 'Cliente ouro' }] },
+    });
+
+    // Conta que ainda não mostrou nenhuma etiqueta não busca nada.
+    NomesDeEtiquetasAPI.accountIdFromRoute = '32';
+    await relerNomesDasEtiquetas();
+    expect(NomesDeEtiquetasAPI.listar).not.toHaveBeenCalled();
+
+    NomesDeEtiquetasAPI.accountIdFromRoute = '31';
+    await relerNomesDasEtiquetas();
+    expect(nomeDe('vip')).toBe('Cliente ouro');
   });
 
   it('finds a label by the technical title and by the shown name', async () => {
