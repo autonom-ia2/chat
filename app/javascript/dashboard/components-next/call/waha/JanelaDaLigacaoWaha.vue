@@ -968,7 +968,7 @@ onBeforeUnmount(() => {
 
 // Tocando com o celular deitado, os dois cartões não cabem um sobre o outro: ficam lado a lado.
 const AO_LADO_DO_OUTRO =
-  '[@media(max-height:31rem)]:group-data-[duas]/ligacao:!w-[calc(50%-1.375rem)] [@media(max-height:31rem)]:group-data-[duas]/ligacao:ltr:!left-4 [@media(max-height:31rem)]:group-data-[duas]/ligacao:ltr:!right-auto [@media(max-height:31rem)]:group-data-[duas]/ligacao:rtl:!right-4 [@media(max-height:31rem)]:group-data-[duas]/ligacao:rtl:!left-auto';
+  '[@media(max-height:31rem)]:group-data-[duas]/ligacao:!w-[calc(50%-1.375rem-var(--guia-ao-lado,0px)/2)] [@media(max-height:31rem)]:group-data-[duas]/ligacao:ltr:!left-4 [@media(max-height:31rem)]:group-data-[duas]/ligacao:ltr:!right-auto [@media(max-height:31rem)]:group-data-[duas]/ligacao:rtl:!right-4 [@media(max-height:31rem)]:group-data-[duas]/ligacao:rtl:!left-auto';
 const NO_PE_DA_TELA_BAIXA = `[@media(max-height:31rem)]:!bottom-2 ${AO_LADO_DO_OUTRO}`;
 // Abaixo do outro cartão de ligação, se houver, e dos botões da janela que os tem no alto (`--topo-da-ligacao`).
 const NO_ALTO =

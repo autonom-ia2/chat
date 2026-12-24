@@ -299,7 +299,7 @@ const lugar = computed(() => {
 <template>
   <div
     v-if="incomingCalls.length || hasActiveCall"
-    class="fixed end-[calc(1rem+var(--guia-ao-lado,0px))] z-50 flex flex-col gap-3 [@media(max-height:31rem)]:has-[#voice-call-keypad]:!bottom-1 w-[calc(100%-2rem-var(--guia-ao-lado,0px))] max-w-[400px] [@media(max-height:31rem)]:group-data-[duas]/ligacao:!w-[calc(50%-1.375rem)]"
+    class="fixed end-[calc(1rem+var(--guia-ao-lado,0px))] z-50 flex flex-col gap-3 [@media(max-height:31rem)]:has-[#voice-call-keypad]:!bottom-1 w-[calc(100%-2rem-var(--guia-ao-lado,0px))] max-w-[400px] [@media(max-height:31rem)]:group-data-[duas]/ligacao:!w-[calc(50%-1.375rem-var(--guia-ao-lado,0px)/2)]"
     :class="lugar"
   >
     <!-- Stacked incoming calls (shown above the primary card) -->
