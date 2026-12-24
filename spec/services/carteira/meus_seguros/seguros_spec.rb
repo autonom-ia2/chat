@@ -86,13 +86,22 @@ RSpec.describe Carteira::MeusSeguros::Seguros, :aggregate_failures do
         expect(na_tela.sole).to include(temPdf: true, lendo: false)
       end
 
+      it 'a leitura lenta, que ainda não disse se o arquivo é só dele, não libera o PDF: a visita pede o resto' do
+        leitura({ 'linhas' => [] })
+        carro.update!(coberturas_pedidas_em: 11.minutes.ago)
+        expect { expect(sai?).to be(false) }.to have_enqueued_job(Carteira::LerCoberturasJob).once
+        expect(na_tela.sole[:lendo]).to be(true)
+      end
+
       it 'o lido antes desta conferência sai, e a visita não paga outra leitura' do
         leitura({ 'linhas' => [] })
+        carro.update!(coberturas_pedidas_em: 2.days.ago)
         expect { expect(sai?).to be(true) }.not_to have_enqueued_job(Carteira::LerCoberturasJob)
       end
 
       it 'se a leitura desistiu, vale o que a corretora guardou, e a visita não pede outra; o repetido em outro CPF, não' do
-        na_tela
+        carro
+        expect { na_tela }.to have_enqueued_job(Carteira::LerCoberturasJob).once
         Carteira::Coberturas.desistiu!(carro.reload)
         expect { expect(sai?).to be(true) }.not_to have_enqueued_job(Carteira::LerCoberturasJob)
         o_mesmo_arquivo_no_seguro_de_outra_pessoa

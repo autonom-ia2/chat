@@ -68,8 +68,16 @@ class Carteira::MeusSeguros::Seguros
   private
 
   def ler_ja(na_tela)
-    faltam = na_tela.select { |apolice| apolice.pdf.attached? && Carteira::Coberturas.de(apolice).nil? }
+    faltam = na_tela.select { |apolice| apolice.pdf.attached? && falta_ler?(apolice) }
     faltam.each { |apolice| Carteira::Coberturas.pedir(apolice, agora: true) unless Carteira::Coberturas.desistiu?(apolice) }
+  end
+
+  # A leitura guarda as coberturas antes de dizer se o arquivo é só dele: a que parou no meio há pouco continua. A que leu só as
+  # coberturas faz tempo é de antes desta conferência, e não é paga de novo daqui.
+  def falta_ler?(apolice)
+    return true if Carteira::Coberturas.de(apolice).nil?
+
+    !Carteira::Coberturas.completa?(apolice) && apolice.coberturas_pedidas_em&.after?(Carteira::Coberturas::PERDIDA.ago)
   end
 
   def apolices_na_tela(apolices)
