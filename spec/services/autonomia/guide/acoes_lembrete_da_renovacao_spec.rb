@@ -15,6 +15,14 @@ RSpec.describe Autonomia::Guide::Acoes do
     expect(desfazivel?({ 'avisarCliente' => 'true' })).to be(false)
   end
 
+  it 'com o lembrete já ligado, ligar de novo ou trocar o WhatsApp segue direto; a cotação continua pedindo' do
+    Carteira::RenovacaoConfig.create!(account: conta_e_admin.first, user: conta_e_admin.last, aviso_ligado_em: 1.day.ago)
+
+    expect(desfazivel?({ avisarCliente: true })).to be(true)
+    expect(desfazivel?({ avisarCliente: true, avisoCaixaId: 1 })).to be(true)
+    expect(desfazivel?({ avisarCliente: true, quemCota: 'robo' })).to be(false)
+  end
+
   it 'desligar e mudar os dias seguem direto' do
     expect(desfazivel?({ avisarCliente: false })).to be(true)
     expect(desfazivel?({ funilId: 1, etapaId: 2, dias: 45 })).to be(true)

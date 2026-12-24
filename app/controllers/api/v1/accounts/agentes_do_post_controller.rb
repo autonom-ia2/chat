@@ -201,12 +201,14 @@ class Api::V1::Accounts::AgentesDoPostController < Api::V1::Accounts::BaseContro
   def mudar_estado!(status)
     atual = Crm::MetaAdsCommentCare.lock.find(@care.id)
     return false if atual.status == status
-    raise Recusa, 'invalid_care' if status == 'on' && !atual.tap { |care| care.status = status }.valid?
 
-    agora = Time.current
-    religado = status == 'on' ? { started_at: agora, read_old_at: nil } : {}
-    Crm::MetaAdsCommentCare.where(id: atual.id).update_all(status: status, updated_at: agora, **religado) # rubocop:disable Rails/SkipsModelValidations
-    Crm::MetaAds::ComentariosIa::AssinarFeedJob.para!(atual.reload) # #2520: voltar a cuidar no Facebook assina o `feed`
+    atual.status = status
+    raise Recusa, 'invalid_care' if status == 'on' && !atual.valid?
+
+    atual.assign_attributes(started_at: Time.current, read_old_at: nil) if status == 'on'
+    # Pelo model, e não por SQL: é assim que o Desfazer do Guia vê a mudança (#4085).
+    atual.save!(validate: false)
+    Crm::MetaAds::ComentariosIa::AssinarFeedJob.para!(atual) # #2520: voltar a cuidar no Facebook assina o `feed`
     true
   end
 

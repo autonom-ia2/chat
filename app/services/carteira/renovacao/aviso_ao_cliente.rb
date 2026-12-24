@@ -14,7 +14,6 @@ module Carteira::Renovacao::AvisoAoCliente
   # O horário da conta em que se fala com o cliente; aos domingos, nada sai.
   HORAS = (9...19)
   WAHA = 'waha'.freeze
-  ACAO_DO_GUIA = 'PUT relacionamentos/seguros/renovacoes'.freeze
 
   module_function
 
@@ -69,12 +68,5 @@ module Carteira::Renovacao::AvisoAoCliente
   def pode_autorizar?(account_user)
     account_user.present? && account_user.permission_granted?('financial_manage') &&
       account_user.account.feature_enabled?('whatsapp_templates_journey')
-  end
-
-  # O Guia ligando o lembrete pede o toque da pessoa antes: ele passa a falar com os clientes sozinho.
-  def liga_pelo_guia?(acao, dados)
-    return false unless acao == ACAO_DO_GUIA && dados
-
-    ActiveModel::Type::Boolean.new.cast(dados[:corpo].to_h.stringify_keys['avisarCliente']) == true
   end
 end
