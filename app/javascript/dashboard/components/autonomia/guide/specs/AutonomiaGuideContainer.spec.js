@@ -679,6 +679,9 @@ describe('AutonomiaGuideContainer', () => {
     expect(wrapper.text()).toContain('AUTONOMIA_GUIDE.ACTION.CANCELLED');
     // #4085 — já foi respondida: não pergunta de novo.
     expect(wrapper.text()).not.toContain('AUTONOMIA_GUIDE.ACTION_CARD.TITLE');
+    expect(wrapper.get('[data-sem-desfazer]').text()).toBe(
+      'AUTONOMIA_GUIDE.ACTION_CARD.NO_UNDO_AFTER_NO'
+    );
 
     await findByLabel(wrapper, 'AUTONOMIA_GUIDE.ACTION.CONFIRM').trigger(
       'click'

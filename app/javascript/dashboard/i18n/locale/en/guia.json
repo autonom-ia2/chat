@@ -338,7 +338,8 @@
     "ACTION_CARD": {
       "POSITION": "{posicao} of {total}",
       "TITLE": "What will change in your account:",
-      "NO_UNDO": "This can't be undone afterwards."
+      "NO_UNDO": "This can't be undone afterwards.",
+      "NO_UNDO_AFTER_NO": "If you change your mind, I can still do it. Once done, it can't be undone."
     },
     "WELCOME_TITLE": "Hi! I'm the Guide."
   }

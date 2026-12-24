@@ -788,7 +788,11 @@ const classeDoPainel = computed(() =>
                   data-sem-desfazer
                   class="mb-0 text-sm font-medium text-n-amber-12"
                 >
-                  {{ $t('AUTONOMIA_GUIDE.ACTION_CARD.NO_UNDO') }}
+                  {{
+                    item.acaoEstado === 'cancelada'
+                      ? $t('AUTONOMIA_GUIDE.ACTION_CARD.NO_UNDO_AFTER_NO')
+                      : $t('AUTONOMIA_GUIDE.ACTION_CARD.NO_UNDO')
+                  }}
                 </p>
                 <div v-if="decidindo(item)" class="flex flex-col gap-3 mt-1">
                   <Button
