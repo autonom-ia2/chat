@@ -248,7 +248,7 @@ RSpec.describe Autonomia::Agents::Operate::CoberturaLidaJob, :aggregate_failures
       ouvida = { 'lado' => 'agente', 'texto' => 'Cobre, sim.' }
       expect(evento.falas_na_ligacao(conversa)).to eq([ouvida])
 
-      call.merge_meta!(Waha::Ligacoes::Ia::Ligacao::AUDIO_PERDIDO_ATE => 1.minute.from_now.to_f)
+      call.merge_meta!(Waha::Ligacoes::Ia::Ligacao::SEM_OUVIR_ATE => 1.minute.from_now.to_f)
       expect(evento.falas_na_ligacao(conversa)).to eq([ouvida.merge('cortada' => true)])
     end
 

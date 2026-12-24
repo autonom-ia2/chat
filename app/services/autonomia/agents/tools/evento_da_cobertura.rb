@@ -88,14 +88,14 @@ class Autonomia::Agents::Tools::EventoDaCobertura
   end
 
   # O que se falou na ligação desde que a agente teve as coberturas em mãos. Vazio: ela não chegou a falar, e a resposta é devida. A fala
-  # de antes de o áudio da ligação cair e voltar vai como `cortada`: não se sabe o que a pessoa ouviu dela.
+  # de antes de o áudio da ligação cair no meio dela vai como `cortada`: não se sabe o que a pessoa ouviu.
   def falas_na_ligacao(conversa)
     registro = registro_da_ligacao(conversa)
     return [] if registro.blank?
 
-    perdido_ate = audio_perdido_ate(registro)
+    ate = sem_ouvir_ate(registro)
     depois_da_entrega(registro, entrega(conversa).split(':').last.to_f).map do |fala|
-      sem_audio = fala['lado'] == 'agente' && fala['comecou'].to_f < perdido_ate
+      sem_audio = fala['lado'] == 'agente' && fala['comecou'].to_f < ate
       fala.slice('lado', 'texto', 'cortada').merge(sem_audio ? { 'cortada' => true } : {})
     end
   end
@@ -158,9 +158,9 @@ class Autonomia::Agents::Tools::EventoDaCobertura
   end
 
   # Caído e sem voltar: nada do que ela disse conta como ouvido.
-  def audio_perdido_ate(registro)
+  def sem_ouvir_ate(registro)
     ligacao = Waha::Ligacoes::Ia::Ligacao
-    registro[ligacao::AUDIO_CAIDO] ? Float::INFINITY : registro[ligacao::AUDIO_PERDIDO_ATE].to_f
+    registro[ligacao::AUDIO_CAIDO] ? Float::INFINITY : registro[ligacao::SEM_OUVIR_ATE].to_f
   end
 
   def entrega(conversa) = Redis::Alfred.get(chave_da_entrega(conversa)).to_s

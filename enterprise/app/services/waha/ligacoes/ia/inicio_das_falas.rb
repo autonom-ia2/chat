@@ -28,12 +28,12 @@ module Waha::Ligacoes::Ia::InicioDasFalas
   end
 
   # Enquanto o áudio do motor volta (Ponte#voltar_ao_motor), o que a agente diz se perde: nenhuma pergunta da emissão vale, e a marca
-  # sai mesmo se a volta falhar.
+  # sai mesmo se a volta falhar. O áudio também fecha quando o cliente desliga (`:encerrada`): aí ele não perdeu nada (#4147).
   def sem_perguntas_ate_voltar
     fora_do_laco { @ligacao.audio_caiu }
-    yield
+    volta = yield
   ensure
-    fora_do_laco { @ligacao.audio_perdido_ate(Time.current.to_f.round(3)) }
+    fora_do_laco { @ligacao.audio_perdido_ate(Time.current.to_f.round(3), desligou: volta == :encerrada) }
   end
 
   # O Live soube depois de gravada que o cliente falava por cima do fim desta fala (FalasDoLive#cliente_por_cima).
