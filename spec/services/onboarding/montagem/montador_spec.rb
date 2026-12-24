@@ -107,8 +107,10 @@ RSpec.describe Onboarding::Montagem::Montador do
     outra['funil']['etapas'].each { |etapa| etapa['nome'] = "Bolo: #{etapa['nome']}" }
 
     etapas = montar(outra).funil.stages.order(:position)
+    *comeco, fim = outra['funil']['etapas'].pluck('nome')
 
-    expect(etapas.pluck(:name)).to eq([*outra['funil']['etapas'].pluck('nome'), nome])
+    expect(etapas.pluck(:name)).to eq([*comeco, nome, fim])
+    expect(etapas.last.win_probability).to eq(100)
     expect(segunda.reload.cards.count).to eq(1)
   end
 

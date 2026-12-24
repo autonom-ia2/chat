@@ -75,7 +75,15 @@ class Onboarding::Montagem::Montador
       mesma = antigas.delete(mesma_etapa(antigas, nova)) || funil.stages.new(account: @account)
       gravar_etapa(mesma, nova, ordem, novas.size - 1, era_o_fim: mesma == fim_de_antes)
     end
-    antigas.each { |etapa| sair(etapa, novas.size) }
+    ficam, saem = antigas.partition { |etapa| em_uso?(etapa) }
+    saem.each(&:destroy!)
+    antes_do_fim(funil, ficam) if ficam.any?
+  end
+
+  # A etapa que sobra só sai vazia: com cliente ou automação, fica logo antes do fim. Fechar continua sendo a última.
+  def antes_do_fim(funil, ficam)
+    *comeco, fim = funil.stages.where.not(id: ficam).order(:position, :id).to_a
+    [*comeco, *ficam, fim].each_with_index { |etapa, ordem| etapa.update!(position: ordem) }
   end
 
   # A chance de fechar que a pessoa ajustou fica. A do fim é sempre 100, e quem deixou de ser o fim perde a dela.
@@ -88,11 +96,6 @@ class Onboarding::Montagem::Montador
   # cliente que está em "Orçamento" não vira "Fechou".
   def mesma_etapa(antigas, nova)
     @antes ? antigas.find { |etapa| etapa.id == nova['id'] } : antigas.find { |etapa| !em_uso?(etapa) }
-  end
-
-  # A etapa que sobra só sai vazia: com cliente ou automação, vai para o fim.
-  def sair(etapa, fim)
-    em_uso?(etapa) ? etapa.update!(position: fim) : etapa.destroy!
   end
 
   def em_uso?(etapa)
