@@ -9,8 +9,8 @@ class Carteira::Coberturas::Frase
   LONGE = 750
   # Em mais frases que isto, o trecho é vago demais para responder.
   FRASES = 3
-  # O que cabe na resposta ao agente (Carteira::SegurosParaOAgente::COBERTURAS_MAXIMO).
-  JUNTAS = 2_750
+  # O que costuma caber na resposta ao agente (Carteira::SegurosParaOAgente#espaco_dos_trechos).
+  JUNTAS = 3_010
   PONTOS = %w[. ! ?].freeze
   DEPOIS_DO_PONTO = '"”’)»'.freeze
   DIGITOS = '0-9'.freeze
@@ -43,14 +43,16 @@ class Carteira::Coberturas::Frase
     [primeira - antes(primeira), ultima + depois(ultima), (primeira..ultima if no_corte)]
   end
 
-  # As que se encostam viram uma, com as palavras da página.
+  # As que se encostam viram uma, com as palavras da página. O ponto final entre elas as separa.
   def juntas(janelas)
     janelas.each_with_object([]) do |(de, ate, trecho), feitas|
-      next feitas << [de, ate, trecho] if feitas.empty? || de > feitas.last[1]
+      next feitas << [de, ate, trecho] if feitas.empty? || !encosta?(feitas.last[1], de)
 
       feitas << [feitas.last[0], [feitas.pop[1], ate].max, nil]
     end
   end
+
+  def encosta?(fim, comeco) = comeco <= fim || (comeco == fim + 1 && !termina?(@palavras[fim]))
 
   # O trecho vai como o modelo o copiou, sem o hífen da quebra de linha.
   def escrita(trecho, comeca, termina, dentro)

@@ -20,9 +20,10 @@ module Carteira::SegurosParaOAgente::Procura
     return achado.nada? ? NAO_APARECE : NAO_DEU if achado.trechos.empty?
 
     cabem = que_cabem(achado.trechos, espaco)
-    faltou = achado.faltou || cabem.size < achado.trechos.size
-    [*cabem.map { |um| em_texto(um) }, *(FALTOU if faltou)]
+    cabem.empty? ? NAO_DEU : escritos(cabem, faltou: achado.faltou || cabem.size < achado.trechos.size)
   end
+
+  def escritos(trechos, faltou:) = [*trechos.map { |um| em_texto(um) }, *(FALTOU if faltou)]
 
   # Não cabem todos: os últimos vão com menos da tabela em volta, antes de algum ficar de fora.
   def que_cabem(trechos, espaco)

@@ -49,7 +49,7 @@ module Autonomia::Agents::Tools::Native::SegurosDoCliente::Orientacoes
              'Batida, roubo ou guincho agora: ajude e passe nesta resposta o telefone da assistência, o de `assistencia` (é o do carro da ' \
              'placa que ele mandou) ou o de `coberturas`, sem procurar mais nada antes. Não veio nenhum: procure o telefone com ' \
              '`procurar` e, sem achar, use o do seu material ou o do site oficial da seguradora. Só chame a equipe se não achar (não ' \
-             'invente) ou se ele pedir. ' \
+             'invente) ou se ele pedir. Alguém se machucou: SAMU, 192, sem link nenhum. ' \
              'Cobertura e franquia: responda pelo que está em `coberturas`, com o limite e a franquia quando houver, e também a pergunta ' \
              'que você disse que já respondia. A peça ou o serviço que não está na lista não aparece na apólice dele: diga isso, que é a ' \
              'resposta, e não chame a equipe. Se a lista não tem tudo, ou se ele pergunta de uma situação, regra ou prazo (enchente, quem ' \

@@ -120,9 +120,11 @@ RSpec.describe Carteira::Coberturas::Procura, :aggregate_failures do
     end
 
     it 'três cláusulas grandes com o mesmo trecho vão juntas' do
-      clausulas = %w[colisão enchente incêndio].map { |caso| "Cobre danos ao motor por #{caso} #{'e outras causas ' * 32}descritas." }
-      com_o_texto(clausulas.join(' '))
-      responde([['Cobre danos ao motor', 1]])
+      clausulas = %w[colisão enchente incêndio].map do |caso|
+        "#{'Entre outras causas ' * 22}cobre danos ao motor por #{caso} #{'e outras causas ' * 30}descritas."
+      end
+      com_o_texto("Outra regra. #{clausulas.join(' ')}")
+      responde([['cobre danos ao motor', 1]])
 
       expect(trechos).to eq([clausulas.join(' ')])
     end
@@ -133,7 +135,13 @@ RSpec.describe Carteira::Coberturas::Procura, :aggregate_failures do
       responde([['Franquia R$ 350,00', 1]])
 
       expect(trechos).to eq([tabela])
-      expect(cliente).to have_received(:create).once
+
+      # As janelas de 300 caracteres terminam onde a seguinte começa.
+      longe = Array.new(4) { |posicao| "Franquia R$ 350,00 #{"peca#{posicao} " * 100}" }.join
+      com_o_texto(longe)
+      responde([['Franquia R$ 350,00', 1]])
+      expect(trechos).to eq([longe.delete_suffix('peca3 ' * 50).strip])
+      expect(cliente).to have_received(:create).twice
     end
 
     it 'o que aparece em frases demais não responde' do
