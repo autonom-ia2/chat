@@ -93,6 +93,54 @@ describe('CrmFollowUpReminderModal', () => {
     ).toEqual([`${KEY}.OPEN_CRM`, `${KEY}.DISMISS`, `${KEY}.COMPLETE`]);
   });
 
+  it('com o número do cliente trocado, o aviso abre o card dele; por outro motivo, segue indo ao quadro', async () => {
+    const aviso = motivo => ({
+      ...BASE,
+      title: 'Lembrar do pagamento',
+      metadata: { callback_fallback: motivo },
+    });
+    const botoes = motivo =>
+      mountModal(aviso(motivo))
+        .findAll('button')
+        .map(botao => botao.attributes('data-label'));
+    const abrir = rotulo =>
+      mountModal(reminder.value)
+        .find(`[data-label="${KEY}.${rotulo}"]`)
+        .trigger('click');
+
+    expect(botoes('mudou_de_numero')).toEqual([
+      `${KEY}.MUDOU_DE_NUMERO.AGORA_NAO`,
+      `${KEY}.BOOKING_ALERT.OPEN_CARD`,
+    ]);
+    const texto = mountModal(aviso('mudou_de_numero')).text();
+    expect(texto).toContain('Lembrar do pagamento · Rodrigo Victor - Chat2you');
+    expect(texto).not.toContain(`${KEY}.DUE`);
+    expect(texto).not.toContain(`${KEY}.MODE_REMINDER`);
+
+    // "Agora não" só tira o aviso da tela: o retorno segue por fazer.
+    await abrir('MUDOU_DE_NUMERO.AGORA_NAO');
+    await vi.waitFor(() => expect(dismissReminder).toHaveBeenCalledTimes(1));
+    expect(completeReminder).not.toHaveBeenCalled();
+    dismissReminder.mockReset();
+
+    reminder.value = aviso('mudou_de_numero');
+    await abrir('BOOKING_ALERT.OPEN_CARD');
+    await vi.waitFor(() => expect(dismissReminder).toHaveBeenCalledWith(7, 16));
+    expect(push).toHaveBeenLastCalledWith({
+      path: '/app/accounts/16/crm',
+      query: { card_id: '42' },
+    });
+
+    expect(botoes('no_template')).toEqual([
+      `${KEY}.OPEN_CRM`,
+      `${KEY}.DISMISS`,
+      `${KEY}.COMPLETE`,
+    ]);
+    await abrir('OPEN_CRM');
+    expect(push).toHaveBeenLastCalledWith('/app/accounts/16/crm');
+    expect(dismissReminder).toHaveBeenCalledTimes(1);
+  });
+
   it('aviso que não saiu ganha título próprio, frase inteira com o motivo e nada de "Venceu em"', () => {
     const wrapper = mountModal(
       noticeFailed({

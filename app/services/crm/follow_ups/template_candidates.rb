@@ -53,7 +53,9 @@ module Crm
       def with_real_values(candidates, inbox)
         return candidates unless Crm::FollowUps::TemplateRealValues.enabled?(@card)
 
-        Crm::FollowUps::TemplateRealValues.new(card: @card, inbox: inbox).apply(candidates)
+        # Card de antes da troca de número da ficha (#4161): o título, o valor e o prazo dele não vão no modelo.
+        de_antes = Carteira::CorteDoHistorico.de_antes?(@card, @conversation)
+        Crm::FollowUps::TemplateRealValues.new(card: @card, inbox: inbox, sem_negocio: de_antes).apply(candidates)
       end
 
       def api_candidates(inbox)

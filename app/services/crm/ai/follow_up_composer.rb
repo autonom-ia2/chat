@@ -337,7 +337,7 @@ module Crm
           mode: @mode,
           card: {
             id: @card.id,
-            title: @card.title,
+            title: @context.fetch(:card_title, @card.title),
             current_stage_name: @context[:current_stage]&.dig(:name)
           },
           pipeline: { kind: @card.pipeline&.kind || 'sell' },

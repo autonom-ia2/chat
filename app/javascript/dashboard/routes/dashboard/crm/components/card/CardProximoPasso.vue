@@ -9,8 +9,9 @@ import { textoDoFechamento } from './sugestaoDeFechar';
 // #1423 — o "Próximo passo": uma coisa só, com o único botão azul da tela, e
 // até duas "Depois disso". A ordem vem de proximoPasso.js. Sem botão cinza ao
 // lado: abrir a conversa, ver a agenda e o histórico já têm o seu lugar nos
-// cartões. A única exceção é "Deixar como está" da sugestão, que não existe
-// em outro lugar.
+// cartões. As exceções são "Deixar como está" da sugestão, que não existe em
+// outro lugar, e o retorno do cliente que mudou de número (#4161): o que falta
+// é falar com ele, então o azul abre a conversa, e concluir fica ao lado.
 const props = defineProps({
   passos: { type: Object, required: true },
   nome: { type: String, required: true },
@@ -89,7 +90,12 @@ const DESTINO = {
 const principal = computed(() => props.passos.principal);
 const visual = computed(() => VISUAL[principal.value.tipo]);
 
-// O botão azul do passo e, só na sugestão, "Deixar como está".
+const mudouDeNumero = computed(
+  () =>
+    principal.value.retorno?.metadata?.callback_fallback === 'mudou_de_numero'
+);
+
+// O botão azul do passo e, em dois casos, o cinza ao lado.
 const acoes = computed(() => {
   const passo = principal.value;
   const gerencia = props.podeGerenciar;
@@ -101,6 +107,15 @@ const acoes = computed(() => {
         dado: passo.retorno,
       }
     : null;
+  const conversar =
+    mudouDeNumero.value && props.temConversa
+      ? {
+          rotulo: t(`${P}.ABRIR_CONVERSA`),
+          icone: 'i-lucide-message-circle',
+          evento: 'responder',
+        }
+      : null;
+  const doRetorno = conversar ? [conversar, feito] : [feito];
   const lista = {
     reuniao_hoje: [
       {
@@ -110,7 +125,7 @@ const acoes = computed(() => {
         dado: 'agenda',
       },
     ],
-    retorno_atrasado: [feito],
+    retorno_atrasado: doRetorno,
     espera: [
       props.temConversa
         ? {
@@ -141,7 +156,7 @@ const acoes = computed(() => {
           { rotulo: t(`${P}.DEIXAR`), evento: 'dispensar' },
         ]
       : [{ rotulo: t(`${P}.VER_ETAPA`), evento: 'abrir', dado: 'etapa' }],
-    retorno_hoje: [feito],
+    retorno_hoje: doRetorno,
     fechado: [
       gerencia
         ? {
@@ -256,9 +271,13 @@ const depois = computed(() =>
         </I18nT>
         <p
           v-if="principal.retorno?.description"
-          class="mb-0 text-sm text-n-slate-11"
+          class="mb-0 text-pretty text-sm text-n-slate-11"
         >
-          {{ t(`${P}.VOCE_ANOTOU`, { texto: principal.retorno.description }) }}
+          {{
+            mudouDeNumero
+              ? principal.retorno.description
+              : t(`${P}.VOCE_ANOTOU`, { texto: principal.retorno.description })
+          }}
         </p>
         <p
           v-if="principal.tipo === 'sugestao' && principal.sugestao.reasoning"
@@ -279,7 +298,8 @@ const depois = computed(() =>
       </div>
       <div
         v-if="acoes.azul || acoes.cinza"
-        class="flex w-full flex-wrap gap-2 sm:w-auto sm:shrink-0 sm:flex-col sm:items-stretch sm:self-center"
+        class="flex w-full flex-wrap gap-3 sm:w-auto sm:shrink-0 sm:flex-col sm:items-stretch sm:self-center"
+        :class="{ 'max-sm:flex-col': acoes.cinza }"
       >
         <NovaConversaEntrada
           v-if="acoes.azul?.evento === 'chamar'"

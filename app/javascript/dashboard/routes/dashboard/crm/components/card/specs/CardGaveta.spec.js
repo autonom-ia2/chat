@@ -732,6 +732,38 @@ describe('CardGaveta (#1423)', () => {
     expect(agenda.findAll('[data-agenda-item]')).toHaveLength(1);
   });
 
+  it('o retorno do cliente que mudou de número pede para falar com ele; os outros, não', async () => {
+    const passoDe = async metadata => {
+      const wrapper = montar({
+        card: { ...cardBase, conversation: { id: 9, display_id: 42 } },
+        followUps: [
+          {
+            id: 2,
+            title: 'Lembrar do pagamento',
+            status: 'overdue',
+            due_at: '2026-01-01T10:00:00Z',
+            metadata,
+          },
+        ],
+      });
+      await flushPromises();
+      return wrapper.findComponent({ name: 'CardProximoPasso' });
+    };
+    const mudou = await passoDe({ callback_fallback: 'mudou_de_numero' });
+    expect(mudou.find('[data-passo-principal]').text()).toBe(
+      'CRM_CARD.PASSO.ABRIR_CONVERSA'
+    );
+    expect(mudou.find('[data-passo-outro]').text()).toBe(
+      'CRM_CARD.PASSO.FEITO'
+    );
+
+    const outro = await passoDe({ callback_fallback: 'outro_motivo' });
+    expect(outro.find('[data-passo-principal]').text()).toBe(
+      'CRM_CARD.PASSO.FEITO'
+    );
+    expect(outro.find('[data-passo-outro]').exists()).toBe(false);
+  });
+
   it('com tudo no Próximo passo, a Agenda diz "nada mais"', async () => {
     const wrapper = montar({
       followUps: [

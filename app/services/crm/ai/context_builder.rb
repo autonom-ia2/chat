@@ -41,10 +41,13 @@ module Crm
       # janela (#1926): :avaliacao é a avaliação de etapa (Crm::Ai::Evaluator), que lê até MAX_MESSAGES_CAP mensagens
       # (#janela_por_conversa). Os outros leitores seguem com MAX_RECENT_MESSAGES por conversa.
       # ate (#1920): o card como estava no instante em que uma pessoa decidiu a etapa (evidência e raio-x das frases).
-      def initialize(card:, fora: [], memoria: false, janela: :curta, pedido_anterior: false, ate: nil) # rubocop:disable Metrics/ParameterLists
+      # para (#4161): a conversa que vai receber o que a IA escrever (a retomada e o retorno combinado). Só ela acompanha a troca de número da
+      # ficha (Carteira::CorteDoHistorico); quem escreve para a equipe não passa nada, e lê tudo.
+      def initialize(card:, fora: [], memoria: false, janela: :curta, pedido_anterior: false, ate: nil, para: nil) # rubocop:disable Metrics/ParameterLists
         @card = card
         @fora = fora
         @ate = ate
+        @para = para
         @numeracao = Crm::Memoria::ParaAvaliacao::Numeracao.new if memoria
         @janela = janela
         @pedido_anterior = pedido_anterior
@@ -54,7 +57,7 @@ module Crm
         return historico if @ate
 
         {
-          summary: ai_metadata['summary'].to_s,
+          summary: resumo,
           recent_messages: recent_messages,
           current_stage: {
             id: @card.stage_id,
@@ -64,7 +67,7 @@ module Crm
           conversation_state: conversation_state,
           temporal: temporal_context,
           other_subjects: other_subjects
-        }.merge(memoria_payload).merge(pedido_anterior_payload)
+        }.merge(memoria_payload).merge(pedido_anterior_payload).merge(titulo_de_antes)
       end
 
       # #1975: o histórico de UMA conversa para a releitura da passagem (Crm::Ai::RevalidaPassagem), no mesmo formato e
@@ -86,6 +89,18 @@ module Crm
       def mensagens = recent_messages
 
       private
+
+      # O instante da troca de número, quando há corte para a conversa que vai receber (#4161).
+      def corte
+        @corte = @para && Carteira::CorteDoHistorico.ultimo(@para) unless defined?(@corte)
+        @corte
+      end
+
+      # O resumo é da conversa inteira.
+      def resumo = corte ? '' : ai_metadata['summary'].to_s
+
+      # O card de antes da troca segue, mas a IA não lê o título dele. Sem corte, a entrada fica igual à de antes.
+      def titulo_de_antes = corte && @card.created_at < corte ? { card_title: '' } : {}
 
       def escopo_do_historico(conversation)
         escopo = Message.sem_importadas.where(conversation_id: conversation.id, private: false)
@@ -132,9 +147,10 @@ module Crm
         account = @card.account
         com_id = Crm::Ai::NaoENegocio.ligada?(account)
         linked = Crm::CardConversation.where(account_id: account.id, conversation_id: conversation_ids).select(:card_id)
-        account.crm_cards.open.where(conversation_id: conversation_ids).or(account.crm_cards.open.where(id: linked))
-               .where.not(id: [@card.id, *@fora]).includes(:pipeline, :stage).order(id: :desc).limit(MAX_OTHER_SUBJECTS)
-               .map { |card| outro_pedido(card, com_id) }
+        outros = account.crm_cards.open.where(conversation_id: conversation_ids).or(account.crm_cards.open.where(id: linked))
+                        .where.not(id: [@card.id, *@fora])
+        outros = outros.where(created_at: corte..) if corte
+        outros.includes(:pipeline, :stage).order(id: :desc).limit(MAX_OTHER_SUBJECTS).map { |card| outro_pedido(card, com_id) }
       end
 
       def outro_pedido(card, com_id)
@@ -321,6 +337,7 @@ module Crm
       def latest_for(conversation_id)
         escopo = Message.sem_importadas.where(conversation_id: conversation_id, private: false)
         escopo = escopo.where(created_at: ..@ate) if @ate
+        escopo = Carteira::CorteDoHistorico.na_ficha(escopo, @para) if @para
         escopo = Crm::Ai::Ligacoes.com_linhas(escopo, @card.account_id, conversation_id)
         escopo.where('messages.status IS DISTINCT FROM ?', Message.statuses[:failed])
               .includes(:attachments)

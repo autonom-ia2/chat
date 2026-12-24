@@ -1793,6 +1793,11 @@
       "COMPLETE": "Concluir",
       "DISMISS": "Dispensar",
       "OPEN_CRM": "Abrir CRM",
+      "MUDOU_DE_NUMERO": {
+        "HEADING": "Fale com o cliente",
+        "TEXTO": "O WhatsApp dele mudou, e a mensagem não saiu.",
+        "AGORA_NAO": "Agora não"
+      },
       "BOOKING_ALERT": {
         "HEADING": "Agendamento",
         "NOTICE_FAILED_HEADING": "Aviso não enviado",
