@@ -20,8 +20,7 @@ class Autonomia::Guide::GastoForaDoNormal
     ::Autonomia::Guide::SessaoDeVoz => :custo
   }.freeze
 
-  # A chave de IA da conta (`Crm::Ai::CredentialResolver`). Enquanto ela existe, a nossa não é usada: o que veio depois dela a
-  # conta pagou, e o de antes foi por nossa conta.
+  # A chave de IA da conta (`Crm::Ai::CredentialResolver`). Sem ela a conta não paga o Guia.
   def self.chaves_das_contas = ::Integrations::Hook.account_hooks.where(app_id: 'crm_kanban_ai')
 
   def self.contas
@@ -35,13 +34,25 @@ class Autonomia::Guide::GastoForaDoNormal
   end
 
   def avisar!
-    @desde = self.class.chaves_das_contas.where(account_id: @account.id).pick(:created_at)
+    @desde = paga_desde
     return if @desde.nil?
 
     { ontem: @hoje - 1, hoje: @hoje }.each { |quando, dia| avisar_do_dia(quando, dia) }
   end
 
   private
+
+  # Desde quando a conta paga: a chave dela já guardada, e depois do último uso que saiu pela nossa. A chave guardada pode esperar
+  # até servir, e nessa espera a conta segue com a nossa. O Jev fica fora: ele é sempre por nossa conta.
+  def paga_desde
+    guardada = self.class.chaves_das_contas.where(account_id: @account.id).pick(:created_at)
+    return if guardada.nil?
+
+    nossos = ::Crm::AiUsageEvent.where(account_id: @account.id, chave: ::Crm::AiUsageEvent::CHAVE_DA_PLATAFORMA)
+                                .where(created_at: comeco(@hoje - 1 - DIAS)..)
+                                .where.not('model LIKE ?', "#{::Crm::AiUsageEvent::JEV}%")
+    [guardada, nossos.maximum(:created_at)].compact.max
+  end
 
   def avisar_do_dia(quando, dia)
     gastos = gastos_do_dia(dia).select { |_user_id, usd| usd > PISO }

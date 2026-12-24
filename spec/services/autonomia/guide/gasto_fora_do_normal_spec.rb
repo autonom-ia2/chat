@@ -97,6 +97,30 @@ RSpec.describe Autonomia::Guide::GastoForaDoNormal do
     expect { avisar }.not_to change(avisos, :count)
   end
 
+  it 'com a chave guardada ainda à espera de servir, o gasto sai pela nossa: não avisa' do
+    gastar(6.0, quando: 2.hours.ago)
+    create(:crm_ai_usage_event, account: account, feature: 'guia', model: 'gpt-6.2-sol', chave: 'plataforma', created_at: 1.hour.ago)
+
+    expect { avisar }.not_to change(avisos, :count)
+  end
+
+  it 'depois que a chave da conta assume, só o gasto dela conta', :aggregate_failures do
+    gastar(6.0, quando: 3.hours.ago)
+    create(:crm_ai_usage_event, account: account, feature: 'guia', model: 'gpt-6.2-sol', chave: 'plataforma', created_at: 2.hours.ago)
+    gastar(5.5, quando: 1.hour.ago)
+    avisar
+
+    expect(avisos.count).to eq(1)
+    expect(avisos.first.texto).to start_with('Carla gastou R$ 27,50')
+  end
+
+  it 'o Jev, sempre por nossa conta, não esconde o gasto da conta' do
+    gastar(6.0, quando: 2.hours.ago)
+    create(:crm_ai_usage_event, account: account, feature: 'jev_guia', model: 'jev-1.13.0', chave: 'plataforma', created_at: 1.hour.ago)
+
+    expect { avisar }.to change(avisos, :count).by(1)
+  end
+
   it 'sem a chave da conta não avisa' do
     Integrations::Hook.where(account: account).delete_all
     gastar(6.0)
