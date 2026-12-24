@@ -186,6 +186,10 @@
     "controller": "api/v1/accounts/autonomia/agents/tools#show",
     "parametros": []
   },
+  "autonomia/agents/:agent_id/vendas": {
+    "controller": "api/v1/accounts/autonomia/agents/vendas#index",
+    "parametros": []
+  },
   "autonomia/agents/:id": {
     "controller": "api/v1/accounts/autonomia/agents#show",
     "parametros": []
@@ -1173,6 +1177,7 @@
       "page",
       "pasta",
       "q",
+      "quis_comprar",
       "sem_grupos",
       "sort_by",
       "source_id",
@@ -1251,6 +1256,7 @@
       "page",
       "pasta",
       "q",
+      "quis_comprar",
       "sem_grupos",
       "sort_by",
       "source_id",
@@ -1278,6 +1284,7 @@
       "page",
       "pasta",
       "q",
+      "quis_comprar",
       "sem_grupos",
       "sort_by",
       "source_id",
@@ -2786,6 +2793,10 @@
   },
   "tela_inicial/resumo": {
     "controller": "api/v1/accounts/tela_inicial#resumo",
+    "parametros": []
+  },
+  "vendas_no_direct": {
+    "controller": "api/v1/accounts/vendas_no_direct#index",
     "parametros": []
   },
   "waha_inboxes/:inbox_id/connection": {

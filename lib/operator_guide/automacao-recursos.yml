@@ -697,6 +697,8 @@ fora:
       - crm/meta_ads_whatsapp_reports
       # #4010: o número em que cada pessoa da equipe é avisada. A automação mandaria a fala do cliente a qualquer número.
       - avisos_da_venda
+      # #4010: "já chamei" é de quem chamou, e quem responde o Direct já é trocado na página do agente.
+      - vendas_no_direct
       - crm/meta_ads_ad_management
       - crm/meta_ads_creation
       - crm/meta_ads_ad_care

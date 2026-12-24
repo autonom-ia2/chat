@@ -6,10 +6,7 @@
 # - `atendido?`: alguém da equipe respondeu por lá depois de o comentário ficar com o dono (pelo painel ou pelo aplicativo do Instagram).
 #   Quando não se sabe se o privado saiu, basta a equipe ter aberto a conversa depois da tentativa: era só conferir.
 class Crm::MetaAds::ComentariosIa::NoDirect
-  # O que diz se a mensagem é de uma pessoa da equipe, sem trazer o texto.
-  SO_A_AUTORIA = %i[id conversation_id created_at message_type sender_type private status content_attributes additional_attributes].freeze
   NAO_SE_SABE = 'private_reply_unsure'.freeze
-  EQUIPE = Autonomia::Agents::Operate::PessoaDaEquipe
   JANELA = Conversations::MessageWindowService::MESSAGING_WINDOW_24_HOURS
 
   # A equipe abriu a conversa para conferir se o privado saiu, e a visita ainda não está gravada: o painel de conversas grava uma por hora.
@@ -60,20 +57,11 @@ class Crm::MetaAds::ComentariosIa::NoDirect
     @acoes.values.map(&:conversation_id).uniq
   end
 
-  # { conversa => a hora da última resposta da equipe }, só com o que veio depois de o comentário de cada uma ficar com o dono. Lida em lotes
-  # e sem o texto: a conversa pode ser longa. O eco do aplicativo vem sem remetente; robô e modelo ficam de fora já no banco.
+  # { conversa => a hora da última resposta da equipe }, só com o que veio depois de o comentário de cada uma ficar com o dono.
   def da_equipe
-    @da_equipe ||= respostas.find_each.with_object({}) do |mensagem, ultima|
-      next if mensagem.failed? || !(EQUIPE.da_pessoa?(mensagem) || EQUIPE.eco_do_celular?(mensagem))
-
-      ultima[mensagem.conversation_id] = [ultima[mensagem.conversation_id], mensagem.created_at].compact.max
-    end
-  end
-
-  def respostas
-    Message.unscope(:order).select(SO_A_AUTORIA)
-           .where(conversation_id: conversas, message_type: :outgoing, private: false, sender_type: ['User', nil])
-           .where(ficou_antes_da_mensagem.arel.exists)
+    @da_equipe ||= Crm::MetaAds::ComentariosIa::UltimaDaEquipe.por_conversa(
+      Message.where(conversation_id: conversas).where(ficou_antes_da_mensagem.arel.exists)
+    )
   end
 
   # O comentário da mesma conversa que ficou com o dono antes da mensagem.

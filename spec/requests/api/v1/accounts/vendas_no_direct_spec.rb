@@ -1,0 +1,109 @@
+require 'rails_helper'
+
+# #4010: a faixa no alto de Seus posts, "Já chamei" e "Colocar de volta".
+RSpec.describe 'Vendas no Direct', type: :request do
+  include_context 'with a venda na conversa'
+
+  let(:url) { "/api/v1/accounts/#{account.id}/vendas_no_direct" }
+  let(:care) { create(:crm_meta_ads_comment_care, account: account, inbox: inbox, sells_text: 'Curso', selling_since: 1.day.ago) }
+  let(:conversation) { do_post(care).tap { |conversa| conversa.contact.update!(name: 'Mari') } }
+  let!(:sale) do
+    Crm::MetaAdsCommentSale.create!(account: account, care: care, conversation: conversation, wants_at: Time.current, phone: '+5511988881234')
+  end
+  let(:membro) { create(:user, account: account, role: :agent) }
+
+  def pedir(verbo, caminho = nil, quem: user, **corpo)
+    public_send(verbo, [url, caminho].compact.join('/'), params: corpo, headers: quem.create_new_auth_token, as: :json)
+  end
+
+  it 'traz quem espera e a caixa parada, com quem volta', :aggregate_failures do
+    pedir(:get)
+    expect(response.parsed_body['waiting'].sole).to include('name' => 'Mari', 'kind' => 'wants', 'sale_id' => sale.id)
+    expect(response.parsed_body['stopped']).to eq([{ 'inbox_id' => inbox.id, 'entry' => { 'action' => 'cria', 'name' => 'Ana' },
+                                                     'can_bring_back' => true }])
+
+    na_porta(agente('Ana'))
+    pedir(:get)
+    expect(response.parsed_body['stopped']).to eq([])
+  end
+
+  it '"Chamar no WhatsApp" tira a pessoa, e "Ainda não falei" a devolve', :aggregate_failures do
+    pedir(:put, "#{sale.id}/chamada", called: true)
+    expect(response.parsed_body['waiting']).to eq([])
+    expect(sale.reload.contacted_at).to be_present
+
+    pedir(:put, "#{sale.id}/chamada", called: false)
+    expect(response.parsed_body['waiting'].sole).to include('name' => 'Mari')
+    expect(sale.reload.contacted_at).to be_nil
+  end
+
+  it 'quem não vê a conversa não a lê nem marca, e a pessoa de outra conta não existe', :aggregate_failures do
+    pedir(:get, quem: membro)
+    expect(response.parsed_body).to eq('waiting' => [], 'stopped' => [])
+
+    pedir(:put, "#{sale.id}/chamada", quem: membro, called: true)
+    expect(response).to have_http_status(:unauthorized)
+    expect(sale.reload.contacted_at).to be_nil
+
+    de_fora = create(:user, account: create(:account), role: :administrator)
+    de_la = "/api/v1/accounts/#{de_fora.accounts.first.id}/vendas_no_direct/#{sale.id}/chamada"
+    put de_la, params: { called: true }, headers: de_fora.create_new_auth_token, as: :json
+    expect(response).to have_http_status(:not_found)
+  end
+
+  it 'coloca de volta quem a tela mostrou; quem não mexe em agentes não coloca ninguém', :aggregate_failures do
+    create(:inbox_member, inbox: inbox, user: membro)
+    pedir(:post, 'volta', quem: membro, inbox_id: inbox.id, entry: { action: 'cria', name: 'Ana' })
+    expect(response).to have_http_status(:forbidden)
+    expect(Autonomia::Agents::Agent.where(account: account)).to be_empty
+
+    pedir(:post, 'volta', inbox_id: inbox.id, entry: { action: 'cria', name: 'Ana' })
+    expect(response).to have_http_status(:ok)
+    expect(response.parsed_body['attendant']).to include('name' => 'Ana')
+    expect(Autonomia::Agents::QuemResponde.porta_da_caixa(inbox).agent.name).to eq('Ana')
+
+    pedir(:post, 'volta', inbox_id: inbox.id, entry: { action: 'cria', name: 'Clara' })
+    expect(response.parsed_body['attendant']).to include('name' => 'Ana')
+  end
+
+  it 'com a chave desligada, nada disso existe', :aggregate_failures do
+    account.disable_features!(Crm::MetaAds::ComentariosIa::Venda::FLAG)
+    [-> { pedir(:get) }, -> { pedir(:put, "#{sale.id}/chamada", called: true) }, -> { pedir(:post, 'volta', inbox_id: inbox.id) }].each do |pedido|
+      pedido.call
+      expect(response).to have_http_status(:not_found)
+    end
+  end
+
+  it 'a caixa de entrada filtra quem quis comprar neste post, só da conta', :aggregate_failures do
+    create(:conversation, account: account, inbox: inbox)
+    lista = ->(id) { ConversationFinder.new(user, { status: 'all', quis_comprar: id }).perform[:conversations].map(&:id) }
+    Current.account = account
+    expect(lista.call(care.id.to_s)).to eq([conversation.id])
+    expect(lista.call('0')).to eq([])
+  ensure
+    Current.reset
+  end
+
+  describe 'o que o agente vende' do
+    let(:ana) { na_porta(agente('Ana')) }
+
+    def vendas(quem: user)
+      get "/api/v1/accounts/#{account.id}/autonomia/agents/#{ana.id}/vendas", headers: quem.create_new_auth_token, as: :json
+      response.parsed_body['sales']
+    end
+
+    it 'lê dos posts que vendem nas caixas dele, do mais novo para o mais antigo', :aggregate_failures do
+      novo = create(:crm_meta_ads_comment_care, account: account, inbox: inbox, target_id: '99', sells_text: 'Livro', selling_since: 1.hour.ago)
+      create(:crm_meta_ads_comment_care, account: account, inbox: inbox, target_id: '98', sells_text: 'Parado', selling_since: nil)
+      create(:crm_meta_ads_comment_care, account: account, inbox: create(:channel_instagram, account: account).inbox, target_id: '97',
+                                         sells_text: 'De outra caixa', selling_since: 1.hour.ago)
+
+      expect(vendas.pluck('text')).to eq(%w[Livro Curso])
+      expect(vendas.first).to eq('care_id' => novo.id, 'kind' => 'post', 'target_id' => '99', 'perfil' => "instagram-#{inbox.channel_id}",
+                                 'text' => 'Livro', 'can_change' => true)
+
+      account.disable_features!(Crm::MetaAds::ComentariosIa::Venda::FLAG)
+      expect(vendas).to eq([])
+    end
+  end
+end

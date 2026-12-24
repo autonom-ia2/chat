@@ -707,6 +707,72 @@ RSpec.describe 'Seus posts: IA cuida dos comentários do post', type: :request d
       expect(Autonomia::Agents::Agent.where(account: account)).to be_empty
     end
 
+    it 'o painel traz quem espera, quantas quiseram comprar e o texto do último post', :aggregate_failures do
+      pedir(:put, **da_venda)
+      expect(response.parsed_body['sale']).to include('waiting' => [], 'wanted' => 0, 'direct_stopped' => false, 'last_text' => 'Curso por R$ 97')
+      get "/api/v1/accounts/#{account.id}/seus_posts/cuidados", params: { perfil: perfil }, headers: admin.create_new_auth_token, as: :json
+      expect(response.parsed_body['cuidados'].sole).to include('selling' => true)
+
+      Autonomia::Agents::Agent.where(account: account).sole.update!(status: :paused)
+      pedir(:get)
+      expect(response.parsed_body['sale']).to include('direct_stopped' => true, 'entry' => { 'action' => 'poe', 'name' => 'Ana' }, 'attendant' => nil)
+    end
+
+    it 'pede o exemplo à IA fora da requisição, e só quem pode vender aqui lê o resultado', :aggregate_failures do
+      exemplo = { status: 'ready', person: 'quero', reply: 'R$ 97', broken_link: false }
+      ida = instance_double(venda::Exemplo, call: exemplo)
+      allow(venda::Exemplo).to receive(:new).with(account: account, texto: 'Curso por R$ 97').and_return(ida)
+      post "#{base}/cuidado/venda/exemplo", params: da_venda, headers: admin.create_new_auth_token, as: :json
+      expect(response).to have_http_status(:accepted)
+      perform_enqueued_jobs(only: Crm::Ai::InteractiveJob)
+
+      endereco = response.parsed_body['poll_url']
+      get endereco, headers: admin.create_new_auth_token, as: :json
+      expect(response.parsed_body).to include('status' => 'done', 'result' => include('reply' => 'R$ 97'))
+
+      outra_pessoa = create(:user, account: account, role: :agent)
+      get endereco, headers: outra_pessoa.create_new_auth_token, as: :json
+      expect(response).to have_http_status(:not_found)
+    end
+
+    describe 'quando não deu na hora' do
+      before { Crm::MetaAdsCommentCare.delete_all }
+
+      def depois = da_venda.merge(corpo).merge(later: true)
+
+      it 'o servidor tenta sozinho: liga o cuidado e começa a vender, sem ler a Meta no pedido', :aggregate_failures do
+        allow(SeusPosts::Leitura).to receive(:new).and_call_original
+        expect { pedir(:put, **depois) }.to have_enqueued_job(venda::ComecarJob)
+        expect(response).to have_http_status(:accepted)
+        expect(response.parsed_body).to eq('trying' => true)
+        expect(SeusPosts::Leitura).not_to have_received(:new)
+
+        perform_enqueued_jobs(only: venda::ComecarJob)
+        expect(Crm::MetaAdsCommentCare.sole).to have_attributes(status: 'on', sells_text: 'Curso por R$ 97', selling_since: be_present,
+                                                                created_by: admin)
+      end
+
+      it 'a Meta fora: tenta de novo mais tarde; quem parou no meio não é atropelado', :aggregate_failures do
+        pedir(:put, **depois)
+        fora = instance_double(SeusPosts::Leitura, post: { status: 'unavailable' })
+        allow(SeusPosts::Leitura).to receive(:new).and_return(fora)
+        expect { perform_enqueued_jobs(only: venda::ComecarJob) }.to have_enqueued_job(venda::ComecarJob).at_least(:once)
+        allow(SeusPosts::Leitura).to receive(:new).and_call_original
+
+        travel_to(1.minute.from_now) { put "#{base}/cuidado", params: corpo.merge(status: 'paused'), headers: admin.create_new_auth_token, as: :json }
+        perform_enqueued_jobs(only: venda::ComecarJob)
+        expect(Crm::MetaAdsCommentCare.sole).to have_attributes(status: 'paused', selling_since: nil)
+      end
+
+      it 'quem perdeu a chave depois do pedido não muda nada' do
+        pedir(:put, **depois)
+        AccountUser.find_by(account: account, user: admin).update!(role: :agent)
+        perform_enqueued_jobs(only: venda::ComecarJob)
+
+        expect(Crm::MetaAdsCommentCare.count).to eq(0)
+      end
+    end
+
     it 'com a chave desligada: sem o campo no painel, e 404 ao começar', :aggregate_failures do
       account.disable_features!(venda::FLAG)
       pedir(:get)

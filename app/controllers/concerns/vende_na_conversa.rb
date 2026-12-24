@@ -4,6 +4,9 @@
 # PUT    …/cuidado/venda  sells_text, entry: { action, name } → o Painel. Começa a vender ou muda o texto. `entry` é quem a tela disse
 #        que responderia o Direct: mudou no meio, 422 `attendant_changed`, e nada é feito. Com `status: 'on'`, o mesmo pedido também
 #        liga o cuidado, com os campos do PUT …/cuidado: tudo ou nada.
+#        Com `later: true`, quando o pedido normal falhou por aqui: 202 { trying: true }, e o servidor tenta sozinho (Venda::ComecarJob), sem
+#        ler a Meta agora.
+# POST   …/cuidado/venda/exemplo  sells_text → 202 com poll_url (Venda::ExemploNaFila): "A conversa fica assim", escrita pela IA.
 # DELETE …/cuidado/venda  → o Painel. Para de vender; o texto fica guardado e a atendente continua no Direct. Vale também para o post
 #        apagado ou antigo e para o anúncio que a Meta não mostra mais: o cuidado é achado aqui, sem depender dela.
 #
@@ -15,18 +18,23 @@ module VendeNaConversa
   VENDA = Crm::MetaAds::ComentariosIa::Venda
 
   included do
-    before_action :ensure_venda, only: [:vender, :parar_de_vender]
+    before_action :ensure_venda, only: [:vender, :parar_de_vender, :exemplo_da_venda]
     before_action :load_para_parar, only: [:parar_de_vender]
   end
 
   def vender
-    ja_vendia = painel.cuidado&.selling_since.present?
-    ligar = proc { salvar_o_cuidado! } if params.key?(:status)
-    raise Crm::MetaAds::ComentariosIa::Painel::Error, 'invalid_status' if ligar && params[:status] != 'on'
+    return tentar_depois if deixar_para_depois?
 
+    ja_vendia = painel.cuidado&.selling_since.present?
+    ligar = proc { salvar_o_cuidado! } if ligando?
     VENDA::Comecar.new(painel: painel, account_user: Current.account_user).call(sells_text: o_que_vende, mostrado: mostrado, &ligar)
     audit_care!(ja_vendia ? 'sale_change' : 'sale_start')
     render_o_painel
+  end
+
+  def exemplo_da_venda
+    texto = o_que_vende.first(Crm::MetaAdsCommentCare::SELLS_TEXT_LIMIT)
+    defer_interactive_ai(VENDA::ExemploNaFila::OPERACAO, { kind: alvo['kind'], inbox_id: painel.caixa_do_direct&.id, sells_text: texto })
   end
 
   def parar_de_vender
@@ -38,6 +46,21 @@ module VendeNaConversa
   private
 
   def parando_de_vender? = action_name == 'parar_de_vender'
+  def deixar_para_depois? = action_name == 'vender' && ActiveModel::Type::Boolean.new.cast(params[:later])
+
+  # O pedido também começa a responder os comentários.
+  def ligando?
+    raise Crm::MetaAds::ComentariosIa::Painel::Error, 'invalid_status' if params.key?(:status) && params[:status] != 'on'
+
+    params.key?(:status)
+  end
+
+  def tentar_depois
+    pedido = { sells_text: o_que_vende, entry: mostrado, em: Time.current.to_f, auditoria: self.class::AUDIT_ACTION }
+    VENDA::ComecarJob.perform_later(Current.account_user.id, alvo.slice('kind', 'perfil', 'post_id', 'ad_id'), pedido,
+                                    ligando? ? campos_do_cuidado : nil)
+    render json: { trying: true }, status: :accepted
+  end
 
   # A chave desligada não impede parar: quem vendia não fica sem como parar.
   def ensure_venda

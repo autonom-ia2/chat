@@ -55,14 +55,14 @@ class Api::V1::Accounts::Crm::MetaAdsCuidadoController < Api::V1::Accounts::Crm:
   before_action :ensure_view
   # rubocop:disable Rails/LexicallyScopedActionFilter -- as que faltam aqui vêm do MandaOPrivadoDoAgente e do VendeNaConversa
   before_action :ensure_manage, only: [:update, :previa, :foto, :corrigir_foto, :ler_antigos, :mandar_privado, :mandar_de_novo,
-                                       :mandar_a_quem_pediu, :promessa, :vender, :parar_de_vender]
+                                       :mandar_a_quem_pediu, :promessa, :vender, :parar_de_vender, :exemplo_da_venda]
   # rubocop:enable Rails/LexicallyScopedActionFilter
   # Aqui, e não no topo: as guardas dela (a chave de criar agente e a de mudar) entram antes de ler o anúncio na Meta.
   include CriaAgenteDeComentarios
   include VendeNaConversa
 
   before_action :load_connection, unless: :parando_de_vender?
-  before_action :load_anuncio, except: [:cuidados], unless: :parando_de_vender?
+  before_action :load_anuncio, except: [:cuidados], unless: -> { parando_de_vender? || deixar_para_depois? }
 
   rescue_from Crm::MetaAds::ComentariosIa::Painel::Error, Crm::MetaAds::AdManagement::Error, with: :render_error
 
@@ -172,9 +172,12 @@ class Api::V1::Accounts::Crm::MetaAdsCuidadoController < Api::V1::Accounts::Crm:
   end
 
   def salvar_o_cuidado!
-    painel.salvar!(message: texto(:message), para_quem: texto(:para_quem), phrases: frases,
-                   status: cuidado_params[:status].to_s, user: Current.user, escrita: escrita,
-                   quem: quem_responde.merge(como_entrega))
+    painel.salvar!(**campos_do_cuidado, user: Current.user)
+  end
+
+  def campos_do_cuidado
+    { message: texto(:message), para_quem: texto(:para_quem), phrases: frases, status: cuidado_params[:status].to_s, escrita: escrita,
+      quem: quem_responde.merge(como_entrega) }
   end
 
   def render_o_painel
