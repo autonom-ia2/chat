@@ -1,7 +1,7 @@
 # O que a faixa da conversa mostra agora (#4148), ou nil.
 #
 #   { evento:, motivo:, estado: 'pedindo' | 'lendo' | 'pronto' | 'falhou', seguro: { tipo:, ramoOriginal:, seguradora:, bem: },
-#     apoliceId:, segurado:, outroNome:, podeDesfazer:, faltam: [...], naoLeu:,
+#     apoliceId:, segurado:, outroNome:, outroDocumento:, podeDesfazer:, faltam: [...], naoLeu:,
 #     podeGuardar: }
 #
 # A pergunta aparece só quando ela serve: a conversa está na mão da equipe, ninguém respondeu o cliente depois da pergunta e o motivo ainda
@@ -21,7 +21,7 @@ class Carteira::ComAEquipe::Estado
     return unless aparece?
 
     { evento: @registro.id, motivo: motivo, estado: estado, seguro: seguro, apoliceId: apolice&.id, segurado: segurado,
-      outroNome: outro_nome?, podeDesfazer: pode_desfazer?, faltam: faltam, naoLeu: @dados['nao_leu'] == true,
+      outroNome: outro_nome?, outroDocumento: outro_documento?, podeDesfazer: pode_desfazer?, faltam: faltam, naoLeu: @dados['nao_leu'] == true,
       podeGuardar: le_pdf? }
   end
 
@@ -60,18 +60,33 @@ class Carteira::ComAEquipe::Estado
     @item = @dados['leitura'] && Carteira::DeFora.item_da(@conversa.contact, @dados['leitura'])
   end
 
+  # APLICANDO já mudou o que tinha de mudar.
+  def pode_desfazer?
+    return false if @dados['volta'].blank? || @dados['aplicado'] == true
+
+    passo == EQUIPE::PEDINDO || ([EQUIPE::LENDO, EQUIPE::PRONTO].include?(passo) && !parou?)
+  end
+
+  # Espera a equipe, e ninguém respondeu o cliente.
+  def aberta? = !acabou? && com_a_equipe?
+
   private
 
+  # O que parou no meio aparece mesmo com a conversa na mão do agente: é ali que alguém volta a cuidar dela.
   def aparece?
     return false if acabou?
-    return true if EQUIPE::EM_ANDAMENTO.include?(passo) && !parou?
+    return true if EQUIPE::EM_ANDAMENTO.include?(passo)
 
     com_a_equipe? && (passo != EQUIPE::PEDINDO || vale?)
   end
 
   def acabou?
     @registro.nil? || [EQUIPE::PASSOU, EQUIPE::RESPONDIDO].include?(passo) || @conversa.resolved? ||
-      EQUIPE.pessoa_respondeu?(@conversa, @registro)
+      EQUIPE.pessoa_respondeu?(@conversa, @registro) || respondeu_e_parou?
+  end
+
+  def respondeu_e_parou?
+    EQUIPE::EM_ANDAMENTO.include?(passo) && parou? && Carteira::ComAEquipe::Evento.new(@registro).publicado?(@conversa)
   end
 
   def sem_seguro? = reconhecido.atuais.none?
@@ -123,11 +138,13 @@ class Carteira::ComAEquipe::Estado
     nome.present? && !Carteira::NomeDoSegurado.combina?(@conversa.contact.name, nome)
   end
 
-  # APLICANDO já mudou o que tinha de mudar.
-  def pode_desfazer?
-    return @dados['volta'].present? if passo == EQUIPE::PEDINDO
+  # O CPF do seguro não é o deste cliente. O número não vai para a tela.
+  def outro_documento?
+    return false unless motivo == EQUIPE::CONFERIR
+    return lido&.outro_documento? == true unless apolice
 
-    [EQUIPE::LENDO, EQUIPE::PRONTO].include?(passo) && !parou? && @dados['aplicado'] != true
+    dela = reconhecido.documento_da_pessoa
+    apolice.dono_documento.present? && dela.present? && apolice.dono_documento != dela
   end
 
   def faltam = motivo == EQUIPE::FALTA_DADO && passo == EQUIPE::PEDINDO && lido ? lido.faltam : []

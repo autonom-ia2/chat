@@ -25,6 +25,10 @@ const props = defineProps({
   temSeguro: { type: Boolean, default: true },
   // O seguro está no nome de outra pessoa: nenhuma das respostas chama mais.
   outroNome: { type: Boolean, default: false },
+  // O CPF do seguro não é o deste cliente. O número não vem para a tela.
+  outroDocumento: { type: Boolean, default: false },
+  // O PDF que a pessoa mandou não deu para ler.
+  naoLeu: { type: Boolean, default: false },
   // Tocou em "Não é": dá para voltar atrás.
   podeDesfazer: { type: Boolean, default: false },
   ocupado: { type: Boolean, default: false },
@@ -43,11 +47,21 @@ const larga = computed(() => width.value >= LARGURA_DE_UMA_LINHA);
 
 const pedindo = computed(() => props.estado === 'pedindo');
 const FRASES = { pronto: 'PRONTO', lendo: 'PRONTO_LENDO', falhou: 'FALHOU' };
+const textos = computed(() =>
+  props.naoLeu && props.motivo === 'SEM_SEGURO' ? 'NAO_LEU' : props.motivo
+);
 const frase = computed(() =>
-  ts(pedindo.value ? `${props.motivo}.FRASE` : FRASES[props.estado])
+  ts(pedindo.value ? `${textos.value}.FRASE` : FRASES[props.estado])
 );
 const semResposta = computed(() => pedindo.value || props.estado === 'falhou');
-const mostraDono = computed(() => pedindo.value && Boolean(props.segurado));
+const dono = computed(() => {
+  const { segurado, outroNome, outroDocumento } = props;
+  if (!pedindo.value) return '';
+  if (!segurado) return outroDocumento ? ts('OUTRO_CPF') : '';
+  return outroDocumento && !outroNome
+    ? ts('NO_NOME_DE_COM_OUTRO_CPF', { segurado })
+    : ts('NO_NOME_DE', { segurado });
+});
 const mostraSeguro = computed(
   () => props.estado !== 'falhou' && Boolean(props.seguro)
 );
@@ -57,11 +71,13 @@ const comVer = computed(
 );
 const verAntes = computed(() => comVer.value && !props.visto);
 const podeVerDeNovo = computed(() => comVer.value && props.visto);
-const semDestaque = computed(() => conferindo.value && props.outroNome);
+const semDestaque = computed(
+  () => conferindo.value && (props.outroNome || props.outroDocumento)
+);
 const principal = computed(() => {
   if (!pedindo.value) return { evento: 'tentar', texto: 'TENTAR_DE_NOVO' };
   if (verAntes.value) return { evento: 'ver', texto: 'CONFERIR.VER' };
-  return { evento: 'resolver', texto: `${props.motivo}.BOTAO` };
+  return { evento: 'resolver', texto: `${textos.value}.BOTAO` };
 });
 const APARENCIAS = {
   pedindo: ['i-lucide-shield-question', 'bg-n-blue-3 text-n-blue-11'],
@@ -124,11 +140,11 @@ const tocar = evento => {
           {{ frase }}
         </p>
         <p
-          v-if="mostraDono"
+          v-if="dono"
           data-segurado
           class="m-0 text-sm font-medium leading-5 text-pretty text-n-slate-12"
         >
-          {{ ts('NO_NOME_DE', { segurado }) }}
+          {{ dono }}
         </p>
         <p
           v-if="mostraSeguro"

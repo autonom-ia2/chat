@@ -1,8 +1,10 @@
 <script setup>
 import { computed, ref, useTemplateRef, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { useRouter } from 'vue-router';
 import { useAlert } from 'dashboard/composables';
 import { carteiraFonteReal } from '../../../fonte/carteiraFonteReal';
+import { destinoDoCard } from '../../../carteira/cardNoCrm';
 import { chaveDaRecusa } from '../../../carteira/recusas';
 import { useSeguroComAEquipe } from '../../../carteira/useSeguroComAEquipe';
 import { useTextosDoSeguro } from '../../../carteira/useTextosDoSeguro';
@@ -21,6 +23,7 @@ const props = defineProps({
 const NAO_DEU = 'RELACIONAMENTOS_CARTEIRA.GAVETA.AVISOS.NAO_DEU';
 
 const { t } = useI18n();
+const router = useRouter();
 const textos = useTextosDoSeguro();
 const fonte = carteiraFonteReal();
 const { dados, ocupado, carregar, agir, clientes, arquivos } =
@@ -102,20 +105,53 @@ watch(etapa, nova => {
 const seguroAberto = ref(null);
 const soLer = computed(() => dados.value?.motivo === 'CONFERIR');
 const mudou = ref(false);
+// Conferindo de quem é o seguro, o nome no alto da gaveta seria o da ficha, que
+// é a dúvida: ele daria a resposta. E só conta como visto o que abriu.
+const carregou = ref(false);
+const fonteDaGaveta = {
+  ...fonte,
+  seguro: async id => {
+    const aberto = await fonte.seguro(id);
+    carregou.value = true;
+    if (!soLer.value) return aberto;
+    return {
+      ...aberto,
+      segurado: {
+        ...aberto.segurado,
+        nome: t('SEGURO_COM_A_EQUIPE.CONFERIR.SEM_NOME_NO_SEGURO'),
+      },
+    };
+  },
+};
 // O passo que o PDF resolve: a faixa pode reler enquanto a pessoa está nele.
 const evento = ref(null);
 const pdfPronto = () => tentar('pronto', { evento: evento.value });
 const abrirGaveta = () => {
   mudou.value = false;
+  carregou.value = false;
   evento.value = dados.value.evento;
   seguroAberto.value = dados.value.apoliceId;
 };
 const fecharGaveta = () => {
   if (seguroAberto.value === null) return;
   seguroAberto.value = null;
-  if (soLer.value) vistoEm.value = evento.value;
-  else if (mudou.value) pdfPronto();
+  if (soLer.value) {
+    if (carregou.value) vistoEm.value = evento.value;
+  } else if (mudou.value) pdfPronto();
 };
+// A apólice nova que nasceu do PDF: a gaveta mostra ela, com o aviso.
+const abrirNova = id => {
+  mudou.value = true;
+  seguroAberto.value = id;
+};
+const abrirSegurado = ({ tipo, id }) =>
+  router.push({
+    ...(tipo === 'empresa'
+      ? { name: 'relacionamentos_empresa', params: { companyId: id } }
+      : { name: 'relacionamentos_pessoa', params: { contactId: id } }),
+    query: { apolice: String(seguroAberto.value) },
+  });
+const abrirCard = cardId => router.push(destinoDoCard(cardId));
 const abrirAnexar = async () => {
   evento.value = dados.value.evento;
   try {
@@ -162,6 +198,8 @@ watch(
       :visto="visto"
       :tem-seguro="Boolean(dados.apoliceId)"
       :outro-nome="dados.outroNome"
+      :outro-documento="dados.outroDocumento"
+      :nao-leu="dados.naoLeu"
       :pode-desfazer="dados.podeDesfazer"
       :ocupado="ocupado"
       @resolver="AO_RESOLVER[dados.motivo]()"
@@ -195,10 +233,13 @@ watch(
     <DialogoAnexarPdf ref="anexar" :fonte="fonte" @guardado="pdfPronto" />
     <GavetaDoSeguro
       :apolice-id="seguroAberto"
-      :fonte="fonte"
+      :fonte="fonteDaGaveta"
       :pode-editar="!soLer"
       @fechar="fecharGaveta"
       @mudou="mudou = true"
+      @abrir-seguro="abrirNova"
+      @abrir-segurado="abrirSegurado"
+      @abrir-card="abrirCard"
     />
   </div>
 </template>

@@ -6,6 +6,7 @@
       "BOTAO": "Escolher o cliente"
     },
     "CONFERIR": {
+      "SEM_NOME_NO_SEGURO": "O nome do segurado não veio neste seguro.",
       "FRASE": "Este seguro é de {nome}?",
       "VER": "Ver o seguro",
       "BOTAO": "É de {nome}",
@@ -14,6 +15,10 @@
     "SEM_SEGURO": {
       "FRASE": "O agente não achou o seguro atual de {nome}.",
       "BOTAO": "Guardar o seguro"
+    },
+    "NAO_LEU": {
+      "FRASE": "Não deu para ler o PDF. Escolha outro ou peça a apólice na conversa.",
+      "BOTAO": "Escolher outro PDF"
     },
     "SEM_PDF": {
       "FRASE": "O agente precisa do PDF deste seguro para responder a {nome}.",
@@ -28,6 +33,8 @@
       "BOTAO": "Completar"
     },
     "NO_NOME_DE": "No nome de {segurado}",
+    "NO_NOME_DE_COM_OUTRO_CPF": "No nome de {segurado}, com outro CPF",
+    "OUTRO_CPF": "O CPF do seguro é outro.",
     "PRONTO": "Pronto! O agente já vai responder a {nome}.",
     "PRONTO_LENDO": "O agente está lendo o PDF. Em alguns minutos ele responde a {nome}.",
     "DESFAZER": "Desfazer",

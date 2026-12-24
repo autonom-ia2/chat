@@ -51,6 +51,8 @@ export const useSeguroComAEquipe = conversaId => {
       receber(data.seguroComAEquipe);
     } catch (erro) {
       recusa = erro?.response?.data?.error ?? '';
+      // O relógio pode ter batido no meio do toque, e não se armou de novo.
+      receber(dados.value);
     } finally {
       ocupado.value = false;
     }

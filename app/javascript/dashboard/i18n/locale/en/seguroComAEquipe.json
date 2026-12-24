@@ -6,6 +6,7 @@
       "BOTAO": "Choose the client"
     },
     "CONFERIR": {
+      "SEM_NOME_NO_SEGURO": "The policyholder name did not come with this policy.",
       "FRASE": "Is this policy {nome}'s?",
       "VER": "See the policy",
       "BOTAO": "It is {nome}'s",
@@ -14,6 +15,10 @@
     "SEM_SEGURO": {
       "FRASE": "The agent did not find {nome}'s current insurance.",
       "BOTAO": "Save the policy"
+    },
+    "NAO_LEU": {
+      "FRASE": "The PDF could not be read. Choose another one or ask for the policy in the conversation.",
+      "BOTAO": "Choose another PDF"
     },
     "SEM_PDF": {
       "FRASE": "The agent needs the PDF of this policy to answer {nome}.",
@@ -28,6 +33,8 @@
       "BOTAO": "Complete"
     },
     "NO_NOME_DE": "In the name of {segurado}",
+    "NO_NOME_DE_COM_OUTRO_CPF": "In the name of {segurado}, with a different CPF",
+    "OUTRO_CPF": "The policy has a different CPF.",
     "PRONTO": "Done! The agent is about to answer {nome}.",
     "PRONTO_LENDO": "The agent is reading the PDF. In a few minutes it will answer {nome}.",
     "DESFAZER": "Undo",

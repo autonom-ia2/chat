@@ -29,7 +29,7 @@ class Carteira::ComAEquipe::Aplicar
   # O CPF fica na ficha dele, para ninguém precisar dizer de novo.
   def reconhecer
     cliente = EQUIPE::Clientes.new(@conversa).achar(@dados['cliente']) || recusar('cliente_sumiu')
-    documento = EQUIPE::Documento.da_equipe(@dados['origem']) || cliente.documento || recusar('documento_obrigatorio')
+    documento = EQUIPE::Documento.da_equipe(@dados['origem'], @dados['cliente']) || cliente.documento || recusar('documento_obrigatorio')
     documentos = Relacionamentos::Documentos.new(@conversa.account)
     documentos.guardar(cliente.dono, documento) if documentos.ler(cliente.dono).nil?
     por_o_dono(cliente.apolices, documento)
@@ -44,16 +44,21 @@ class Carteira::ComAEquipe::Aplicar
     apolices.each { |apolice| Carteira::Coberturas.gravar(apolice, dono_documento: documento) if apolice.dono_documento.nil? }
   end
 
-  # O seguro que ficou noutra ficha só aparece para este número pelo CPF dele.
+  # O CPF que está no PDF passa a valer para o número: é por ele que o agente vê o seguro que ficou noutra ficha, e o da ficha que não
+  # basta sozinha (Carteira::FichaDoNumero). O do PDF de outra pessoa, que a equipe disse ser deste cliente, não vale: traria os outros
+  # seguros dela.
   def guardar
     item = Carteira::DeFora.item_da(@conversa.contact, @dados['leitura']) || recusar('leitura_expirou')
     lido = EQUIPE::SeguroLido.new(@conversa, item)
-    documento = Carteira::DonoDoSeguro.canonico(lido.certo('segurado_documento'))
-    apolice = lido.guardar!(user: @user)
-    return apolice if apolice.contact_id == @conversa.contact_id
+    recusar('documento_obrigatorio') if lido.na_ficha_de_outro
 
-    por_o_dono([apolice], documento) if documento
-    EQUIPE::Reconhecido.new(@conversa).reconhecer!(apolice.dono_documento || recusar('documento_obrigatorio'))
+    dele = !lido.de_outra_pessoa?
+    documento = lido.documento
+    apolice = lido.guardar!(user: @user)
+    if documento && dele
+      por_o_dono([apolice], documento) unless apolice.contact_id == @conversa.contact_id
+      EQUIPE::Reconhecido.new(@conversa).reconhecer!(documento)
+    end
     apolice
   end
 

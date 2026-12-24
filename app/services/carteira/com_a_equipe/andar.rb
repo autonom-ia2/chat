@@ -8,6 +8,9 @@ class Carteira::ComAEquipe::Andar
   EQUIPE = Carteira::ComAEquipe
   OPERATE = Autonomia::Agents::Operate
   ESPERA = 5.seconds
+  # A recusa que tentar de novo não resolve volta à pergunta que a resolve.
+  PERGUNTA_DA_RECUSA = { 'documento_obrigatorio' => EQUIPE::QUEM, 'cliente_sumiu' => EQUIPE::QUEM, 'seguro_sumiu' => EQUIPE::QUEM,
+                         'leitura_expirou' => EQUIPE::SEM_SEGURO }.freeze
   # Quantos seguros têm as coberturas lidas de uma vez, na pergunta que não disse de qual.
   SEGUROS_LIDOS = 3
 
@@ -60,7 +63,9 @@ class Carteira::ComAEquipe::Andar
   end
 
   def com_o_lido(lido)
-    return perguntar(EQUIPE::CONFERIR) if lido.de_outra_pessoa?
+    noutra_ficha = lido.na_ficha_de_outro
+    return perguntar(EQUIPE::QUEM, leitura: nil, parecidos: [EQUIPE::Clientes.ref_da(noutra_ficha)]) if noutra_ficha
+    return perguntar(EQUIPE::CONFERIR) if !dados['dono_confirmado'] && lido.de_outra_pessoa?
     return perguntar(EQUIPE::FALTA_DADO) if lido.faltam.any?
 
     responder if seguir(EQUIPE::PRONTO) && aplicar
@@ -82,6 +87,17 @@ class Carteira::ComAEquipe::Andar
       apolice = dados['aplicado'] ? nil : EQUIPE::Aplicar.new(@conversa, @registro).call
       @registro = EQUIPE.seguir(@registro, EQUIPE::APLICANDO, aplicado: true, volta: nil, **{ apolice: apolice&.id }.compact)
     end
+    voltar_se_parar if @registro.metadata['passo'] == EQUIPE::APLICANDO
+  rescue CustomExceptions::CarteiraRecusa => e
+    raise unless PERGUNTA_DA_RECUSA.key?(e.codigo)
+
+    perguntar(PERGUNTA_DA_RECUSA[e.codigo], cliente: nil, leitura: nil, apolice: nil)
+  end
+
+  # Se o processo morrer com a conversa já na mão do agente, este job a devolve à equipe. Se a resposta saiu, ele só encerra. -> o passo.
+  def voltar_se_parar
+    Carteira::ComAEquipeJob.set(wait: EQUIPE::TETO + 5.minutes).perform_later(@registro.id)
+    @registro
   end
 
   def responder

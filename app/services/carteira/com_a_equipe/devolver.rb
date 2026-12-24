@@ -41,9 +41,19 @@ class Carteira::ComAEquipe::Devolver
     Array(vinculo.agent.ferramentas_nativas).include?(Autonomia::Agents::Tools::Native::SegurosDoCliente::SLUG)
   end
 
+  # A conversa encerrada, ou que outra pessoa assumiu depois do toque, fica como está.
   def entregar(vinculo)
-    Redis::Alfred.set(chave, @conversa.assignee_id.to_i, ex: 1.day.to_i)
-    Conversations::AssignmentService.new(conversation: @conversa, assignee_id: vinculo.agent_bot_id, assignee_type: 'AgentBot').perform
+    @conversa.with_lock do
+      next if @conversa.resolved? || outra_pessoa_assumiu?
+
+      Redis::Alfred.set(chave, @conversa.assignee_id.to_i, ex: 1.day.to_i)
+      Conversations::AssignmentService.new(conversation: @conversa, assignee_id: vinculo.agent_bot_id, assignee_type: 'AgentBot').perform
+    end
+  end
+
+  # `com`: quem estava com ela no toque (0: ninguém).
+  def outra_pessoa_assumiu?
+    @conversa.assignee_id.present? && @conversa.assignee_id != @registro.metadata['com']
   end
 
   def chave = format(PESSOA, origem: @registro.metadata['origem'])

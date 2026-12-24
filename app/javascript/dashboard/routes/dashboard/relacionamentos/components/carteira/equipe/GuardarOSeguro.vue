@@ -59,6 +59,13 @@ const aVista = computed(() =>
 const opcoesDeTipo = computed(() =>
   TIPOS_DE_SEGURO.map(value => ({ value, label: t(chaveDoTipo(value)) }))
 );
+// A frase embaixo do título, no passo em que ela diz o que fazer.
+const recusou = computed(() => props.etapa === 'escolher' && props.naoLeu);
+const apoio = computed(() => {
+  if (props.etapa === 'falta') return tg('FALTA');
+  if (recusou.value) return tg('NAO_LEU');
+  return props.etapa === 'escolher' && props.arquivos.length ? tg('APOIO') : '';
+});
 const pede = nome => props.faltam.includes(nome);
 const escritos = computed(() =>
   [
@@ -118,30 +125,40 @@ defineExpose({
     @close="emit('fechou')"
   >
     <div class="flex flex-col gap-4" data-guardar-o-seguro :data-etapa="etapa">
-      <div class="flex items-start justify-between gap-3">
-        <h3
-          :id="`${id}-titulo`"
-          ref="titulo"
-          tabindex="-1"
-          class="m-0 text-lg font-semibold leading-7 outline-none text-n-slate-12"
+      <div class="flex flex-col gap-2">
+        <div class="flex items-start justify-between gap-3">
+          <h3
+            :id="`${id}-titulo`"
+            ref="titulo"
+            tabindex="-1"
+            class="m-0 text-lg font-semibold leading-7 outline-none text-n-slate-12"
+          >
+            {{ nome ? tg('TITULO', { nome }) : tg('TITULO_SEM_NOME') }}
+          </h3>
+          <Button
+            ghost
+            slate
+            type="button"
+            icon="i-lucide-x"
+            class="!size-11 -my-2 -me-3 shrink-0"
+            :aria-label="tg('FECHAR')"
+            @click="dialogo?.close()"
+          />
+        </div>
+        <p
+          v-if="apoio"
+          :role="recusou ? 'alert' : undefined"
+          class="m-0 text-base text-pretty"
+          :class="recusou ? 'text-n-ruby-11' : 'text-n-slate-11'"
         >
-          {{ nome ? tg('TITULO', { nome }) : tg('TITULO_SEM_NOME') }}
-        </h3>
-        <Button
-          ghost
-          slate
-          type="button"
-          icon="i-lucide-x"
-          class="!size-11 -my-2 -me-3 shrink-0"
-          :aria-label="tg('FECHAR')"
-          @click="dialogo?.close()"
-        />
+          {{ apoio }}
+        </p>
       </div>
       <p
         v-if="etapa === 'lendo'"
         role="status"
         aria-busy="true"
-        class="flex items-center justify-center gap-3 p-8 m-0 text-base border rounded-xl border-n-weak bg-n-solid-1 text-n-slate-12"
+        class="flex items-center justify-center gap-2 p-8 m-0 text-base border rounded-xl border-n-weak bg-n-solid-1 text-n-slate-12"
       >
         <span
           class="i-lucide-loader-circle size-5 shrink-0 animate-spin motion-reduce:animate-none text-n-blue-11"
@@ -150,11 +167,10 @@ defineExpose({
         <span class="text-pretty">{{ tg('LENDO') }}</span>
       </p>
       <template v-else-if="etapa === 'falta'">
-        <p class="m-0 text-base text-n-slate-11">{{ tg('FALTA') }}</p>
-        <div v-if="pede('tipo')" class="flex flex-col gap-2">
+        <div v-if="pede('tipo')" class="flex flex-col">
           <label
             :for="`${id}-tipo`"
-            class="text-sm font-medium text-n-slate-12"
+            class="mb-2 text-sm font-medium text-n-slate-12"
           >
             {{ campo('TIPO') }}
           </label>
@@ -173,7 +189,7 @@ defineExpose({
             v-if="falta('tipo')"
             :id="`${id}-falta-tipo`"
             role="alert"
-            class="m-0 text-sm text-n-ruby-11"
+            class="m-0 mt-1 text-sm text-n-ruby-11"
           >
             {{ td('FALTA_TIPO') }}
           </p>
@@ -181,11 +197,11 @@ defineExpose({
         <div
           v-for="escrito in escritos"
           :key="escrito.nome"
-          class="flex flex-col gap-2"
+          class="flex flex-col"
         >
           <label
             :for="`${id}-${escrito.nome}`"
-            class="text-sm font-medium text-n-slate-12"
+            class="mb-2 text-sm font-medium text-n-slate-12"
           >
             {{ escrito.rotulo }}
           </label>
@@ -206,7 +222,7 @@ defineExpose({
             v-if="falta(escrito.nome)"
             :id="`${id}-falta-${escrito.nome}`"
             role="alert"
-            class="m-0 text-sm text-n-ruby-11"
+            class="m-0 mt-1 text-sm text-n-ruby-11"
           >
             {{ escrito.falta }}
           </p>
@@ -222,13 +238,7 @@ defineExpose({
         />
       </template>
       <template v-else>
-        <p v-if="naoLeu" role="alert" class="m-0 text-base text-n-ruby-11">
-          {{ tg('NAO_LEU') }}
-        </p>
         <template v-if="arquivos.length">
-          <p v-if="!naoLeu" class="m-0 text-base text-n-slate-11">
-            {{ tg('APOIO') }}
-          </p>
           <section class="flex flex-col gap-2" :aria-labelledby="`${id}-pdfs`">
             <h4
               :id="`${id}-pdfs`"

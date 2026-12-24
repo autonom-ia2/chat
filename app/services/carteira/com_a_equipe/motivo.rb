@@ -8,6 +8,8 @@ class Carteira::ComAEquipe::Motivo
     a_conferir: EQUIPE::CONFERIR, sem_seguro: EQUIPE::SEM_SEGURO
   }.freeze
   DEU_CERTO = %i[seguros lendo].freeze
+  # A consulta só chega aqui com o CPF que veio deste número (Carteira::ClienteDoNumero). O do histórico pode ser de outra pessoa.
+  DISSE_O_CPF = %i[falta_dado dado_invalido nao_bateu].freeze
 
   # pedido: o que o modelo mandou na consulta. dados: o que ela respondeu.
   def self.anotar(delivery, agente, situacao, pedido:, dados:)
@@ -27,18 +29,29 @@ class Carteira::ComAEquipe::Motivo
   end
 
   def anotar
-    EQUIPE::Documento.lembrar_o_do_cliente(@conversa, @pedido['cpf']) if @pedido['cpf'].present?
+    EQUIPE::Documento.lembrar_o_do_cliente(@conversa, cpf_dito) if cpf_dito
     motivo, apolice = o_motivo
     ultimo = EQUIPE.ultimo(@conversa)
     return deu_certo(ultimo) if motivo.nil?
 
-    registrar(motivo, apolice) unless ja_anotado?(ultimo, motivo, apolice)
+    registrar(motivo, apolice) unless a_equipe_resolve?(ultimo) || ja_anotado?(ultimo, motivo, apolice)
   end
 
   private
 
+  def cpf_dito = (@pedido['cpf'].presence if DISSE_O_CPF.include?(@situacao))
+
+  # O agente respondeu num turno do cliente: a resposta que ia sair no fim da resolução seria a segunda.
   def deu_certo(ultimo)
-    EQUIPE.seguir(ultimo, EQUIPE::PASSOU) if DEU_CERTO.include?(@situacao) && ultimo&.metadata.to_h['passo'] == EQUIPE::PEDINDO
+    fecha = @delivery.turno_de_evento? ? [EQUIPE::PEDINDO] : [EQUIPE::PEDINDO, EQUIPE::APLICANDO]
+    EQUIPE.seguir(ultimo, EQUIPE::PASSOU) if DEU_CERTO.include?(@situacao) && fecha.include?(ultimo&.metadata.to_h['passo'])
+  end
+
+  # O cliente escreveu enquanto o que a equipe tocou está a caminho: vale o toque dela.
+  def a_equipe_resolve?(ultimo)
+    return false if ultimo.nil? || @delivery.turno_de_evento? || ultimo.created_at < EQUIPE::TETO.ago
+
+    EQUIPE::EM_ANDAMENTO.include?(ultimo.metadata.to_h['passo'])
   end
 
   def o_motivo
@@ -88,7 +101,7 @@ class Carteira::ComAEquipe::Motivo
     return unless motivo == EQUIPE::QUEM
 
     da_conta = Carteira::Apolice.where(account_id: @conversa.account_id)
-    documento = Carteira::DonoDoSeguro.canonico(@pedido['cpf'])
+    documento = Carteira::DonoDoSeguro.canonico(cpf_dito)
     placa = Carteira::ClienteDoNumero.placa(@pedido['placa'])
     achadas = da_conta.none
     achadas = achadas.or(da_conta.where(dono_documento: documento)) if documento

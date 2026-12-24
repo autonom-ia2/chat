@@ -195,6 +195,7 @@ defineExpose({
       </template>
       <template v-else>
         <CampoDeBusca
+          class="[&>input]:!h-11"
           :model-value="termo"
           :placeholder="te('PLACEHOLDER')"
           :rotulo="te('BUSCA')"
@@ -232,10 +233,13 @@ defineExpose({
           <legend class="p-0 mb-2 text-sm text-n-slate-11">
             {{ te(termo ? 'ACHADOS' : 'PARECIDOS') }}
           </legend>
-          <ul class="flex flex-col gap-3 p-0 m-0 list-none">
+          <!-- A lista rola por dentro: o botão fica sempre à vista. -->
+          <ul
+            class="flex flex-col gap-4 p-1 -m-1 overflow-y-auto list-none max-h-[max(10rem,calc(100dvh-25.5rem))] sm:gap-6 sm:max-h-[max(10rem,calc(100dvh-21rem))]"
+          >
             <li v-for="cliente in achados" :key="cliente.id">
               <label
-                class="flex items-center p-4 border cursor-pointer rounded-xl has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-n-brand"
+                class="relative flex items-center p-4 border cursor-pointer rounded-xl has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-n-brand"
                 :class="
                   escolhido?.id === cliente.id
                     ? 'border-n-brand bg-n-blue-2'

@@ -10,7 +10,7 @@ class Carteira::ComAEquipe::Resolver
     'cliente' => [EQUIPE::QUEM], 'confirmar' => [EQUIPE::CONFERIR], 'nao_e' => [EQUIPE::CONFERIR],
     'ler' => [EQUIPE::QUEM, EQUIPE::SEM_SEGURO], 'completar' => [EQUIPE::FALTA_DADO], 'pronto' => [EQUIPE::SEM_PDF, EQUIPE::PDF_DIFERENTE]
   }.freeze
-  SEM_DADOS = %w[confirmar nao_e pronto desfazer tentar].freeze
+  SEM_DADOS = %w[confirmar nao_e desfazer tentar].freeze
   # O que o "Desfazer" devolve.
   DO_PASSO = %w[motivo apolice leitura dono_confirmado].freeze
 
@@ -20,7 +20,7 @@ class Carteira::ComAEquipe::Resolver
     @evento = evento.to_i
   end
 
-  # dados: 'cliente' e 'documento'; 'arquivo' ou 'anexo_id'; 'campos'.
+  # dados: 'cliente' e 'documento'; 'arquivo' ou 'anexo_id'; 'campos'; 'nova' (só de Carteira::ComAEquipe::PdfResolvido).
   def call(acao, dados = {})
     # Fora da trava: copia o arquivo.
     leitura = Carteira::DeFora::Ler.new(@conversa.contact, user: @user).call(**dados.slice('arquivo', 'anexo_id').symbolize_keys) if acao == 'ler'
@@ -49,6 +49,7 @@ class Carteira::ComAEquipe::Resolver
     when 'cliente' then escolher(dados['cliente'], dados['documento'])
     when 'ler' then andar(EQUIPE::LENDO, leitura: leitura.id)
     when 'completar' then completar(dados['campos'].to_h)
+    when 'pronto' then pronto(dados['nova'])
     when *SEM_DADOS then send(acao)
     else recusar('pedido_invalido')
     end
@@ -56,7 +57,7 @@ class Carteira::ComAEquipe::Resolver
 
   def escolher(ref, texto)
     cliente = EQUIPE::Clientes.new(@conversa).achar(ref) || recusar('cliente_sumiu')
-    EQUIPE::Documento.lembrar_o_da_equipe(origem, digitado(cliente, texto)) if cliente.documento.nil?
+    EQUIPE::Documento.lembrar_o_da_equipe(origem, cliente.ref, digitado(cliente, texto)) if cliente.documento.nil?
     andar(EQUIPE::PRONTO, cliente: cliente.ref)
   end
 
@@ -83,28 +84,37 @@ class Carteira::ComAEquipe::Resolver
 
   def completar(campos)
     recusar('mudou') if @estado.item.nil?
+    faltavam = lido.faltam
     lido.completar!(campos)
-    andar(EQUIPE::PRONTO)
+    andar(EQUIPE::PRONTO, completou: faltavam)
   end
 
-  # O PDF foi guardado, ou conferido, na tela dele, que tem o próprio "Desfazer".
-  def pronto
+  # O PDF foi guardado, ou conferido, na tela dele, que tem o próprio "Desfazer". nova: o seguro da renovação, que ficou com o PDF.
+  def pronto(nova = nil)
     recusar('mudou') if @estado.vale?
-    andar(EQUIPE::PRONTO, aplicado: true)
+    if @estado.motivo == EQUIPE::SEM_PDF && Carteira::Pdf::Conferencia.aviso(@estado.apolice)
+      return EQUIPE.seguir(@registro, EQUIPE::PEDINDO, motivo: EQUIPE::PDF_DIFERENTE, volta: nil)
+    end
+
+    andar(EQUIPE::PRONTO, aplicado: true, **{ apolice: nova }.compact)
   end
 
   def desfazer
     recusar('mudou') unless @estado.pode_desfazer?
-    EQUIPE.seguir(@registro, EQUIPE::PEDINDO, **DO_PASSO.index_with { nil }, **@registro.metadata['volta'].to_h, cliente: nil, volta: nil)
+    lido.descompletar!(@registro.metadata['completou']) if @estado.item && @registro.metadata['completou']
+    EQUIPE.seguir(@registro, EQUIPE::PEDINDO, **DO_PASSO.index_with { nil }, **@registro.metadata['volta'].to_h,
+                  cliente: nil, completou: nil, volta: nil)
   end
 
+  # O PDF que ainda não virou seguro passa de novo pela conferência da leitura.
   def tentar
     recusar('mudou') unless @estado.estado == EQUIPE::FALHOU
-    andar(EQUIPE::PRONTO, volta: nil)
+    por_ler = @estado.item && !@registro.metadata['aplicado']
+    andar(por_ler ? EQUIPE::LENDO : EQUIPE::PRONTO, volta: nil)
   end
 
   def andar(passo, **dados)
-    novo = EQUIPE.seguir(@registro, passo, nao_leu: nil, user: @user.id, volta: deste_passo, **dados)
+    novo = EQUIPE.seguir(@registro, passo, nao_leu: nil, user: @user&.id, com: @conversa.assignee_id.to_i, volta: deste_passo, **dados)
     espera = passo == EQUIPE::LENDO ? Carteira::ComAEquipeJob::ESPERA : EQUIPE::PARA_DESFAZER
     ActiveRecord.after_all_transactions_commit { Carteira::ComAEquipeJob.set(wait: espera).perform_later(novo.id) }
     novo
