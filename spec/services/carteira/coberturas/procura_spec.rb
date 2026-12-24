@@ -185,6 +185,10 @@ RSpec.describe Carteira::Coberturas::Procura, :aggregate_failures do
       responde([["Cláusula 9. Vidros\nestão cobertos danos aos vidros", 1]])
 
       expect(trechos.sole).to include(pagina.squish)
+
+      # Longe demais para ir tudo: vão a cláusula e a outra frase.
+      com_o_texto("#{pagina}\n#{'Outra regra da apólice. ' * 70}Estão cobertos danos aos vidros por granizo.")
+      expect(trechos.sole).to include('Cláusula 9. Vidros 9.1.', 'Não estão cobertos danos aos vidros por arranhões.', 'por granizo.')
     end
 
     it 'não vale com o item antes do título, com item que a página não tem, nem com os dois longe demais' do
