@@ -59,10 +59,14 @@ class Autonomia::Guide::RenovacaoGanha < Autonomia::Guide::RegraDoPedido
 
   # O clique do botão do site vai ao Pixel do funil, com a conexão de anúncios da conta ou o token da caixa.
   def pelo_site?
-    return false if card.pipeline.metadata.dig('meta_sync', 'pixel_id').blank? || ::Crm::MetaCapi::WebsiteSignalResolver.resolve(card).blank?
+    pixel = card.pipeline.metadata.dig('meta_sync', 'pixel_id')
+    return false if pixel.blank? || ::Crm::MetaCapi::WebsiteSignalResolver.resolve(card).blank?
 
-    caixa = card.primary_conversation&.inbox || card.inbox
-    ::Crm::MetaAdsConnection.active_for(account.id).present? || ::Crm::MetaCapi::InboxCredentials.for(caixa)[:access_token].present?
+    ::Crm::MetaAdsConnection.active_for(account.id)&.sends_to_pixel?(pixel) || token_da_caixa?
+  end
+
+  def token_da_caixa?
+    ::Crm::MetaCapi::InboxCredentials.for(card.primary_conversation&.inbox || card.inbox)[:access_token].present?
   end
 
   # Como `Fidelidade::DarPelaCompra`: o card sem pessoa, sem valor ou de outra moeda não dá nada.

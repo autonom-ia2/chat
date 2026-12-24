@@ -50,9 +50,10 @@ RSpec.describe Autonomia::Guide::Acoes do
   end
 
   # O botão do site, com os sinais que a página mandou no clique.
-  def veio_do_site
-    conversa = create(:conversation, account: conta, inbox: caixa_oficial, contact: marina)
-    link = create(:ctwa_tracked_link, account: conta, inbox: conversa.inbox, usage: 'website', allowed_origins: ['https://exemplo.com.br'])
+  def veio_do_site(caixa: nil)
+    oficial = caixa_oficial
+    conversa = create(:conversation, account: conta, inbox: caixa || oficial, contact: marina)
+    link = create(:ctwa_tracked_link, account: conta, inbox: oficial, usage: 'website', allowed_origins: ['https://exemplo.com.br'])
     create(:ctwa_tracked_link_click, account: conta, tracked_link: link, conversation: conversa, meta_signals: { 'fbp' => 'fb.1.1.1' })
     card.update!(primary_conversation: conversa)
   end
@@ -125,6 +126,19 @@ RSpec.describe Autonomia::Guide::Acoes do
       informar('meta_sync', pixel_id: '2164882667623689')
       expect(pede_toque?).to be(true)
       I18n.with_locale(:pt_BR) { expect(aviso).to end_with(' A venda é informada à Meta.') }
+    end
+
+    it 'o clique do site, numa caixa sem token, só conta pela conexão de anúncios que manda àquele Pixel', :aggregate_failures do
+      veio_do_site(caixa: create_crm_inbox(account: conta))
+      informar('meta_sync', pixel_id: '2164882667623689')
+      expect(pede_toque?).to be(false)
+
+      conexao = instance_double(Crm::MetaAdsConnection, sends_to_pixel?: false)
+      allow(Crm::MetaAdsConnection).to receive(:active_for).with(conta.id).and_return(conexao)
+      expect(pede_toque?).to be(false)
+
+      allow(conexao).to receive(:sends_to_pixel?).with('2164882667623689').and_return(true)
+      expect(pede_toque?).to be(true)
     end
 
     it 'pede o toque quando a venda é informada à Meta, e o cartão diz de quem é a renovação', :aggregate_failures do

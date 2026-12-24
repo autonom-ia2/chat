@@ -140,6 +140,12 @@ class Crm::MetaAdsConnection < ApplicationRecord
       Crm::MetaAds::Portfolios.for(account).include?(ad_account_business_id.to_s)
   end
 
+  # Só envia quando pode ler a Meta agora e, no modo `partner` (token da plataforma, que enxerga Pixels de outros
+  # clientes), só para o Pixel que a própria conexão escolheu (#1047).
+  def sends_to_pixel?(pixel)
+    readable? && (own_token? || pixel_id.to_s == pixel.to_s)
+  end
+
   # Data de hoje no fuso da conta de anúncios, o mesmo em que a Meta conta os dias (#1073). nil sem fuso conhecido.
   def ad_account_today
     zone = ad_account_timezone.present? && ActiveSupport::TimeZone[ad_account_timezone]
