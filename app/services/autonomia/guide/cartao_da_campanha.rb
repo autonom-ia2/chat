@@ -37,8 +37,9 @@ class Autonomia::Guide::CartaoDaCampanha
   end
 
   # O que muda no resto do cartão: a frase com quantas pessoas, o dia e a hora, se dá para cancelar e, faltando algo, o
-  # que falta e o botão que leva ao conserto no lugar do "Sim".
-  def decisao = { frase: frase, alcance: alcance, volta: @lida.volta, conserto: conserto }.compact
+  # que falta e o botão que leva ao conserto no lugar do "Sim". `campanha` é o nome que a frase com o número não diz: a
+  # memória do Guia guarda os dois (`Memorias::Linha`).
+  def decisao = { frase: frase, campanha: (@lida.nome if frase && pessoas), alcance: alcance, volta: @lida.volta, conserto: conserto }.compact
 
   # As linhas, já com o rótulo. O que não deu para saber não vira linha, e o que a frase já diz não se repete.
   def linhas

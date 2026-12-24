@@ -53,6 +53,7 @@ RSpec.describe Autonomia::Guide::CartaoDaCampanha do
       pessoa('Ana', '+5511911110001')
       travel_to(Time.zone.parse('2030-12-01T12:00:00Z')) do
         expect(descrever('POST campaigns', corpo: corpo)).to include(frase: 'Mandar para até 1 pessoa no dia 24/12 (terça-feira), às 10h.',
+                                                                     campanha: 'Natal',
                                                                      volta: 'Dá para cancelar até a hora do envio.')
         expect(descrever('POST campaigns', corpo: corpo.merge(scheduled_at: '2030-12-24T13:30:00Z'))[:frase]).to end_with('às 10h30.')
         expect(descrever('POST campaigns', corpo: corpo.merge(scheduled_at: '2031-12-24T13:00:00Z'))[:frase]).to include('24/12/2031')
