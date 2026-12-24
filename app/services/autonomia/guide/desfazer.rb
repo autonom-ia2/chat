@@ -205,8 +205,9 @@ class Autonomia::Guide::Desfazer
     "#{conexao.quote_column_name(chave)} = #{conexao.quote(mudanca.record_id)}"
   end
 
+  # Travada até o fim do desfazer: o que outra pessoa gravar depois desta leitura não é coberto pelo valor de antes.
   def linha(mudanca)
-    texto = conexao.select_value("SELECT row_to_json(t) FROM #{tabela(mudanca.tabela)} t WHERE #{onde(mudanca)}")
+    texto = conexao.select_value("SELECT row_to_json(t) FROM #{tabela(mudanca.tabela)} t WHERE #{onde(mudanca)} FOR UPDATE")
     texto && JSON.parse(texto)
   end
 

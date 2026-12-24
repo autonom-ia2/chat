@@ -7,17 +7,29 @@ class Autonomia::Guide::DevolverNomeDaEtiquetaJob < ApplicationJob
   queue_as :default
 
   def perform(account_id, trocas, segunda: false)
-    da_conta = ::Label.where(account_id: account_id)
-    ids = da_conta.where(id: trocas.map(&:first)).pluck(:id)
-    trocas.each do |id, tirar, por|
-      next unless ids.include?(id)
+    @account_id = account_id
+    titulos = etiquetas.where(id: trocas.map(&:first)).pluck(:id, :title).to_h
+    trocas = trocas.select { |id,| titulos.key?(id) }
+    trocas.each { |_id, tirar, por| trocar(tirar, por, menos: segunda ? [] : titulos.keys) }
+    seguir_nome_de_agora(trocas, titulos)
+  end
 
-      # Com outra etiqueta usando aquele nome, as conversas podem ser dela.
-      donas = da_conta.where(title: tirar)
-      donas = donas.where.not(id: ids) unless segunda
-      next if donas.exists?
+  private
 
-      ::Labels::UpdateService.new(new_label_title: por, old_label_title: tirar, account_id: account_id).perform
+  def etiquetas = ::Label.where(account_id: @account_id)
+
+  # Com outra etiqueta usando aquele nome, as conversas podem ser dela.
+  def trocar(tirar, por, menos: [])
+    return if etiquetas.where(title: tirar).where.not(id: menos).exists?
+
+    ::Labels::UpdateService.new(new_label_title: por, old_label_title: tirar, account_id: @account_id).perform
+  end
+
+  # Alguém renomeou a etiqueta entre o desfazer e este job: a troca dessa pessoa já passou e não achou as conversas, que
+  # ainda estavam com o nome do Guia. Elas seguem para o nome que a etiqueta tem agora.
+  def seguir_nome_de_agora(trocas, titulos)
+    trocas.to_h { |id, _tirar, por| [id, por] }.each do |id, por|
+      trocar(por, titulos[id]) if titulos[id] != por
     end
   end
 end

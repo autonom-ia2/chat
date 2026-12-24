@@ -56,6 +56,18 @@ RSpec.describe 'Desfazer inteiro do Guia' do
       expect(Conversation.find(conversa.id).label_list).to eq(['nova'])
     end
 
+    it 'renomeada de novo por outra pessoa antes do job, leva as conversas para o nome de agora', :aggregate_failures do
+      renomear
+      desfazer
+      etiqueta.reload.update!(title: 'clientes')
+      Labels::UpdateJob.perform_now('clientes', 'antiga', conta.id)
+
+      Autonomia::Guide::DevolverNomeDaEtiquetaJob.perform_now(conta.id, [[etiqueta.id, 'nova', 'antiga']])
+
+      expect(Conversation.find(conversa.id).label_list).to eq(['clientes'])
+      expect(Contact.find(contato.id).label_list).to eq(['clientes'])
+    end
+
     it 'com o nome antigo já reutilizado, conta o conflito, não dá erro e devolve o resto', :aggregate_failures do
       outra = conta.labels.create!(title: 'outra', color: '#111111')
       gravando do

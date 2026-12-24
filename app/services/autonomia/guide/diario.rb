@@ -166,11 +166,11 @@ module Autonomia::Guide::Diario
 
   # A linha como o Postgres a tem, ou só as colunas pedidas. Campo cifrado volta
   # cifrado: nada passa pelo tipo do Rails.
-  def linha(objeto, colunas = nil)
+  def linha(objeto, colunas = nil, travar: false)
     classe = objeto.class
     conexao = classe.connection
     sql = "SELECT row_to_json(t) FROM #{conexao.quote_table_name(classe.table_name)} t " \
-          "WHERE #{conexao.quote_column_name(classe.primary_key)} = #{conexao.quote(objeto.id)}"
+          "WHERE #{conexao.quote_column_name(classe.primary_key)} = #{conexao.quote(objeto.id)}#{' FOR UPDATE' if travar}"
     dados = JSON.parse(conexao.select_value(sql) || '{}')
     colunas ? dados.slice(*colunas) : dados
   end
@@ -184,16 +184,21 @@ module Autonomia::Guide::Diario
   end
 
   # A gravação que pula os callbacks de propósito (`update_all`, `update_columns`) e quer voltar no desfazer: quem grava
-  # envolve a escrita aqui. Fora de uma ação do Guia, só roda o bloco.
+  # envolve a escrita aqui. Fora de uma ação do Guia, só roda o bloco. A linha fica travada entre as duas leituras: o que
+  # outra pessoa gravar nesse instante não entra como mudança do Guia.
   def anotando(objeto)
     return yield unless registravel?(objeto)
 
-    antes = linha(objeto)
-    yield.tap do
-      agora = linha(objeto)
-      colunas = agora.keys.reject { |coluna| agora[coluna] == antes[coluna] }
-      anotar(objeto, 'update', antes: antes.slice(*colunas), depois: agora.slice(*colunas)) if colunas.any?
+    objeto.class.transaction do
+      antes = linha(objeto, travar: true)
+      yield.tap { anotar_diferenca(objeto, antes) }
     end
+  end
+
+  def anotar_diferenca(objeto, antes)
+    agora = linha(objeto)
+    colunas = agora.keys.reject { |coluna| agora[coluna] == antes[coluna] }
+    anotar(objeto, 'update', antes: antes.slice(*colunas), depois: agora.slice(*colunas)) if colunas.any?
   end
 
   def antes_de_alterar(objeto)

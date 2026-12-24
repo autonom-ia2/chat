@@ -272,6 +272,14 @@ RSpec.describe Autonomia::Guide::Acoes do
         expect_continuar_pausada(desfazer)
       end
 
+      # O caderno grava a pausa um instante depois dela: a versão salva nesse meio também conta como mudança.
+      it 'fica pausada quando outro bloco mudou entre a pausa e a anotação dela', :aggregate_failures do
+        execucao.mudancas.update_all(created_at: 1.minute.from_now) # rubocop:disable Rails/SkipsModelValidations
+        outro_bloco.reload.salvar_versao!(receita: outra_receita, autor: admin)
+
+        expect_continuar_pausada(desfazer)
+      end
+
       # Outra execução ajustou o outro bloco e foi desfeita agora, com a automação já pausada.
       def outro_bloco_desfeito!(ajustado_em)
         outra = Autonomia::Guide::Execucao.abrir(account: account, user: admin)

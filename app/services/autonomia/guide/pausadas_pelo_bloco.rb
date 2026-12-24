@@ -40,7 +40,7 @@ class Autonomia::Guide::PausadasPeloBloco
   def resolver
     @guardadas.each do |mudanca, bloco, intacta|
       automacao = ::Autonomia::Automacao::Definicao.find(mudanca.record_id)
-      religou = intacta && automacao.religar_como_antes!(hora_final(mudanca)) { blocos_como_antes?(automacao, bloco, mudanca.created_at) }
+      religou = intacta && automacao.religar_como_antes!(hora_final(mudanca)) { blocos_como_antes?(automacao, bloco, mudanca) }
       yield mudanca, (automacao.nome unless religou)
     end
   end
@@ -66,11 +66,13 @@ class Autonomia::Guide::PausadasPeloBloco
   end
 
   # O bloco ajustado voltou à versão de antes, e os outros não ganharam versão nem voltaram a uma antiga desde a pausa.
-  def blocos_como_antes?(automacao, bloco, pausada_em)
+  # Vale a hora da própria pausa: a do caderno é um instante depois, e a versão salva nesse meio passaria por antiga.
+  def blocos_como_antes?(automacao, bloco, mudanca)
+    pausada_em = hora(mudanca.depois['updated_at'])
     ajustado, outros = automacao.blocos_alcancados.partition { |usado| usado.id == bloco.record_id }
     return false if ajustado.any? { |usado| usado.versao_ativa_id != bloco.antes['versao_ativa_id'] }
 
-    outros.all? { |usado| mesma_versao_desde?(usado, pausada_em) } && !desfeitos_depois?(outros.map(&:id), pausada_em)
+    outros.all? { |usado| mesma_versao_desde?(usado, pausada_em) } && !desfeitos_depois?(outros.map(&:id), mudanca.created_at, pausada_em)
   end
 
   def mesma_versao_desde?(bloco, pausada_em)
@@ -80,8 +82,8 @@ class Autonomia::Guide::PausadasPeloBloco
 
   # O ajuste de antes da pausa, desfeito depois dela, devolve o bloco a uma versão que a data não mostra. O ajuste feito
   # depois da pausa e desfeito volta à versão que valia nela: não conta.
-  def desfeitos_depois?(ids, pausada_em)
-    ::Autonomia::Guide::Mudanca.joins(:execucao).where(record_type: AUTOMACAO, record_id: ids, created_at: ..pausada_em)
+  def desfeitos_depois?(ids, anotada_em, pausada_em)
+    ::Autonomia::Guide::Mudanca.joins(:execucao).where(record_type: AUTOMACAO, record_id: ids, created_at: ..anotada_em)
                                .exists?(autonomia_guide_executions: { desfeita_em: pausada_em.. })
   end
 
