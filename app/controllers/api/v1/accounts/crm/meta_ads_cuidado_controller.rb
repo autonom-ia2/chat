@@ -23,6 +23,7 @@
 # POST meta_ads_connection/ads/:ad_id/cuidado/ler_antigos → "Ler e mandar" (uma vez por cuidado ligado).
 # POST meta_ads_connection/ads/:ad_id/cuidado/agente(/ensaio) → criar o agente que só responde comentários (#3306,
 #      CriaAgenteDeComentarios).
+# PUT e DELETE meta_ads_connection/ads/:ad_id/cuidado/venda → vender na conversa (#4010, VendeNaConversa).
 #      Mudar: administrador ou `meta_ads_manage`.
 #
 # As guardas das abas de comentários do anúncio (#2196, #2197): a dos comentários de ao menos uma rede e
@@ -47,19 +48,21 @@ class Api::V1::Accounts::Crm::MetaAdsCuidadoController < Api::V1::Accounts::Crm:
   AUDIT_ACTION = 'meta_ads_comment_care'.freeze
   FLAGS = [Crm::MetaAds::ComentariosIa::Cuidar::FLAG].freeze
   REDE_FLAGS = Crm::MetaAds::ComentariosIa::Anuncio::FLAGS.values.freeze
-  STATUS = { 'ad_not_found' => :not_found, 'not_connected' => :not_found, 'not_inbox_member' => :forbidden }.freeze
+  STATUS = { 'ad_not_found' => :not_found, 'not_connected' => :not_found, 'not_inbox_member' => :forbidden,
+             'agent_not_allowed' => :forbidden }.freeze
 
   before_action :ensure_flags
   before_action :ensure_view
-  # rubocop:disable Rails/LexicallyScopedActionFilter -- `mandar_*` e `promessa` vêm do MandaOPrivadoDoAgente, não desta classe
+  # rubocop:disable Rails/LexicallyScopedActionFilter -- as que faltam aqui vêm do MandaOPrivadoDoAgente e do VendeNaConversa
   before_action :ensure_manage, only: [:update, :previa, :foto, :corrigir_foto, :ler_antigos, :mandar_privado, :mandar_de_novo,
-                                       :mandar_a_quem_pediu, :promessa]
+                                       :mandar_a_quem_pediu, :promessa, :vender, :parar_de_vender]
   # rubocop:enable Rails/LexicallyScopedActionFilter
   # Aqui, e não no topo: as guardas dela (a chave de criar agente e a de mudar) entram antes de ler o anúncio na Meta.
   include CriaAgenteDeComentarios
+  include VendeNaConversa
 
-  before_action :load_connection
-  before_action :load_anuncio, except: [:cuidados]
+  before_action :load_connection, unless: :parando_de_vender?
+  before_action :load_anuncio, except: [:cuidados], unless: :parando_de_vender?
 
   rescue_from Crm::MetaAds::ComentariosIa::Painel::Error, Crm::MetaAds::AdManagement::Error, with: :render_error
 
@@ -69,7 +72,7 @@ class Api::V1::Accounts::Crm::MetaAdsCuidadoController < Api::V1::Accounts::Crm:
   end
 
   def show
-    render json: para_quem_ve(payload, pode_mudar: policy.update?)
+    render json: para_quem_ve(com_a_venda(payload, pode_mudar: policy.update?), pode_mudar: policy.update?)
   end
 
   def resumo
@@ -77,11 +80,9 @@ class Api::V1::Accounts::Crm::MetaAdsCuidadoController < Api::V1::Accounts::Crm:
   end
 
   def update
-    painel.salvar!(message: texto(:message), para_quem: texto(:para_quem), phrases: frases,
-                   status: cuidado_params[:status].to_s, user: Current.user, escrita: escrita,
-                   quem: quem_responde.merge(como_entrega))
+    salvar_o_cuidado!
     audit_care!('save')
-    render json: payload
+    render_o_painel
   end
 
   def previa
@@ -148,7 +149,38 @@ class Api::V1::Accounts::Crm::MetaAdsCuidadoController < Api::V1::Accounts::Crm:
     return render_error_code('ad_not_found') if @anuncio.nil?
     return render_error_code(@anuncio.post? ? 'no_inbox' : 'no_post') if @anuncio.redes.empty?
 
-    render_error_code('not_inbox_member') unless @anuncio.redes.values.all? { |rede| Pundit.policy!(pundit_user, rede[:inbox]).show? }
+    render_error_code('not_inbox_member') unless ve_as_caixas?(@anuncio)
+  end
+
+  def ve_as_caixas?(anuncio)
+    anuncio.redes.values.all? { |rede| Pundit.policy!(pundit_user, rede[:inbox]).show? }
+  end
+
+  # Parar de vender não depende da Meta: sem a conexão ou sem o anúncio, vale o cuidado guardado, de uma caixa que a pessoa vê.
+  def load_para_parar
+    @connection = ::Crm::MetaAdsConnection.active.find_by(account_id: Current.account.id)
+    @anuncio = anuncio_com_rede if @connection&.ad_account_id.present?
+    caixa = painel.cuidado&.inbox
+    render_error_code('not_inbox_member') if caixa && !Pundit.policy!(pundit_user, caixa).show?
+  end
+
+  def anuncio_com_rede
+    anuncio = Crm::MetaAds::ComentariosIa::Anuncio.ler(@connection, params[:ad_id].to_s)
+    anuncio if anuncio&.redes.present? && ve_as_caixas?(anuncio)
+  rescue Crm::MetaAds::AdManagement::Error
+    nil
+  end
+
+  def salvar_o_cuidado!
+    painel.salvar!(message: texto(:message), para_quem: texto(:para_quem), phrases: frases,
+                   status: cuidado_params[:status].to_s, user: Current.user, escrita: escrita,
+                   quem: quem_responde.merge(como_entrega))
+  end
+
+  def render_o_painel
+    return render json: { sale: { selling_since: nil } } if @anuncio.nil?
+
+    render json: com_a_venda(payload, pode_mudar: true)
   end
 
   # O Painel e a caixa do "Ver na caixa": a do Instagram, por onde sai o privado, quando o anúncio roda nele.
@@ -168,11 +200,11 @@ class Api::V1::Accounts::Crm::MetaAdsCuidadoController < Api::V1::Accounts::Crm:
   end
 
   def fonte
-    @fonte ||= Crm::MetaAds::ComentariosIa::Fonte.anuncio(@anuncio, alvo['networks'], desde: @desde)
+    @fonte ||= @anuncio && Crm::MetaAds::ComentariosIa::Fonte.anuncio(@anuncio, alvo['networks'], desde: @desde)
   end
 
   def alvo
-    @alvo ||= @anuncio.alvo
+    @alvo ||= @anuncio&.alvo || { 'kind' => 'ad', 'ad_id' => params[:ad_id].to_s, 'networks' => [], 'post_ids' => [] }
   end
 
   # "Ver conversa" só para quem enxerga a conversa (em caixa com restrição, só as dela).

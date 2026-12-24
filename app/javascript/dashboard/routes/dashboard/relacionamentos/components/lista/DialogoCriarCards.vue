@@ -1,6 +1,7 @@
 <script setup>
 import { computed, ref, useId, useTemplateRef } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { useIdioma } from '../../ficha/idioma';
 import { useAlert } from 'dashboard/composables';
 import ChoiceSelect from 'dashboard/components-next/choice-select/ChoiceSelect.vue';
 import Dialog from 'dashboard/components-next/dialog/Dialog.vue';
@@ -23,6 +24,8 @@ import {
 const props = defineProps({
   pessoas: { type: Array, required: true },
   acoes: { type: Object, required: true },
+  // #4144 — para quem são os cards, quando ninguém marcou um por um.
+  paraQuem: { type: String, default: '' },
 });
 const emit = defineEmits(['concluido', 'abrirCrm']);
 
@@ -34,8 +37,11 @@ const idDaEtapa = useId();
 const funis = ref([]);
 const funilId = ref('');
 const etapaId = ref('');
-const criados = count =>
-  t('RELACIONAMENTOS.LISTA.CARDS.CRIADOS', { count }, count);
+const idioma = useIdioma();
+const comNumero = (chave, quantos) =>
+  t(chave, { count: quantos.toLocaleString(idioma.value) }, quantos);
+const criados = quantos =>
+  comNumero('RELACIONAMENTOS.LISTA.CARDS.CRIADOS', quantos);
 const {
   enviando,
   andamento,
@@ -106,11 +112,10 @@ const aoConfirmar = () => {
 
 const rotuloDoBotao = computed(() => {
   if (semFunil.value) return t('RELACIONAMENTOS.LISTA.CARDS.ABRIR_CRM');
-  const count = props.pessoas.length;
   return rotuloDeConfirmar(
     t,
     resultado.value,
-    t('RELACIONAMENTOS.LISTA.CARDS.CRIAR', { count }, count)
+    comNumero('RELACIONAMENTOS.LISTA.CARDS.CRIAR', props.pessoas.length)
   );
 });
 const rotuloDeSair = computed(() =>
@@ -135,7 +140,11 @@ defineExpose({ abrir });
     @confirm="aoConfirmar"
     @close="fechar"
   >
-    <TituloDoDialogo :titulo="t('RELACIONAMENTOS.LISTA.CARDS.TITULO')" />
+    <TituloDoDialogo
+      :titulo="t('RELACIONAMENTOS.LISTA.CARDS.TITULO')"
+      :aviso="paraQuem"
+      aviso-forte
+    />
     <div data-relacionamentos="dialogo-cards">
       <ResultadoDaAcao
         :andamento="andamento"

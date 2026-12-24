@@ -39,7 +39,7 @@ const soAudio = computed(
       :class="
         destaque
           ? [
-              'bg-n-blue-11 text-base leading-relaxed text-white',
+              'bg-n-blue-11 text-base leading-relaxed text-white dark:text-n-slate-1',
               soAudio ? 'p-1' : 'px-4 py-3',
             ]
           : 'bg-n-alpha-2 px-3 py-2 text-n-slate-12'

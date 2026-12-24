@@ -55,6 +55,7 @@ class AccountUser < ApplicationRecord
   after_destroy :apagar_avisos_de_venda
   after_destroy :remove_oauth_access
   after_destroy_commit :close_account_streams
+  after_destroy_commit :encerrar_a_voz_do_guia
   after_save :update_presence_in_redis, if: :saved_change_to_availability?
   after_commit :invalidate_filtered_unread_count_visibility, on: [:create, :destroy]
   after_update_commit :invalidate_filtered_unread_count_visibility_update, if: :filtered_unread_count_visibility_changed?
@@ -117,6 +118,14 @@ class AccountUser < ApplicationRecord
 
     ::Autonomia::Guide::Memoria.pessoais(account_id, user_id).delete_all
     ::Autonomia::Guide::Conversa.de(account_id, user_id).delete_all
+  end
+
+  # Quem sai da conta no meio de uma conversa por voz com o Guia (#4086): a voz acaba, e a conta para de pagar.
+  def encerrar_a_voz_do_guia
+    abertas = ::Autonomia::Guide::SessaoDeVoz.de(account_id, user_id).abertas
+    ids = abertas.pluck(:id)
+    ::Autonomia::Guide::SessaoDeVoz.tirar_do_ar(abertas, motivo: 'saiu_da_conta')
+    ids.each { |id| ::Autonomia::Guide::EncerrarVozJob.perform_later(id) }
   end
 
   # Quem sai da conta não deixa conversa fixada nela (#3363): se voltar um dia, começa sem nenhuma.

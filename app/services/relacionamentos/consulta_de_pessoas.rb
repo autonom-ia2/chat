@@ -158,7 +158,7 @@ class Relacionamentos::ConsultaDePessoas < Relacionamentos::Consulta
   end
 
   def carteira
-    @carteira ||= Carteira::NaListaDePessoas.new(@account)
+    @carteira ||= Carteira::NaListaDePessoas.new(@account, grupo: @pedido[:grupo])
   end
 
   def fidelidade

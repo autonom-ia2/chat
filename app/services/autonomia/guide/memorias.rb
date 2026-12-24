@@ -16,10 +16,12 @@ class Autonomia::Guide::Memorias
 
   # Teto do diagnóstico, em itens inteiros: uma conta com muitas caixas com problema não toma o lugar do resto.
   MAX_DIAGNOSTICO = 4_000
-  # O `PromptBuilder` corta a fala neste tamanho, calado. O modelo precisa saber que faltou um pedaço.
+  # O `PromptBuilder` corta a fala neste tamanho, calado. A mensagem maior do que isso (um contrato colado) vai inteira como
+  # documento do turno, e a fala leva o começo e o fim, onde costuma estar o pedido.
   MAX_FALA = ::Autonomia::Agents::Config::MAX_COMPOSED_QUERY_CHARS
-  AVISO_DA_FALA = "\n\n[A mensagem da pessoa é maior do que cabe aqui, e o fim dela ficou de fora. Diga isso a ela e " \
-                  'peça o texto num arquivo anexado aqui na conversa.]'.freeze
+  NOME_DA_FALA = 'mensagem-da-pessoa.txt'.freeze
+  AVISO_DA_FALA = "\n\n[O meio desta mensagem não coube aqui. Ela está no documento \"#{NOME_DA_FALA}\" desta pergunta: " \
+                  "leia antes de responder.]\n\n".freeze
 
   # `contexto`: quem pergunta (`Contexto`). `diagnostico`: o achado de `Chat#diagnostic_context`, ou nil.
   def initialize(contexto:, fala:, rota: nil, parametros: {}, tela: {}, diagnostico: nil) # rubocop:disable Metrics/ParameterLists
@@ -40,10 +42,18 @@ class Autonomia::Guide::Memorias
   def fala
     @fala ||= if @mensagem.length > MAX_FALA
                 @cortes << 'fala'
-                "#{@mensagem.first(MAX_FALA - AVISO_DA_FALA.length)}#{AVISO_DA_FALA}"
+                metade = (MAX_FALA - AVISO_DA_FALA.length) / 2
+                "#{@mensagem.first(metade)}#{AVISO_DA_FALA}#{@mensagem.last(metade)}"
               else
                 @mensagem
               end
+  end
+
+  # -> [{ name:, text: }], a mensagem inteira quando ela não coube na fala; senão, nada.
+  def documentos
+    return [] if @mensagem.length <= MAX_FALA
+
+    [{ name: NOME_DA_FALA, text: ::Autonomia::Guide::Arquivos.cabendo(@mensagem, ::Autonomia::Guide::Arquivos::MAX_TEXTO_DO_TURNO) }]
   end
 
   # Quantos caracteres cada camada levou e o que foi cortado, para o diagnóstico do turno. Nunca o texto.
@@ -105,7 +115,9 @@ class Autonomia::Guide::Memorias
 
     if @diagnostico[:findings].blank?
       return '[ESTADO REAL DA CONTA (diagnóstico só-leitura): nenhum problema detectado nesta área para esta conta agora. ' \
-             'Diga que está tudo certo por aqui e, se o sintoma persistir, peça mais detalhes ou oriente abrir um chamado.]'
+             'Se a pessoa só queria saber se está tudo certo, diga que sim. Se ela descreveu um sintoma, a causa está em outro ' \
+             'lugar: procure você mesmo, lendo na conta o registro de que ela falou, e só então responda. Faltou um dado ' \
+             'que só ela tem, faça uma pergunta curta, a que mais aproxima da causa.]'
     end
 
     '[ESTADO REAL DA CONTA (diagnóstico só-leitura — explique o usuário com base EXATAMENTE nestes achados e oriente ' \

@@ -19,6 +19,12 @@ module CarteiraHelpers
     conta
   end
 
+  # A corretora ligou "Responder sobre o seguro do cliente" neste agente (#4066). A conta precisa da flag.
+  def ligar_o_seguro_no!(agente, ligado: true)
+    agente.update!(config: agente.config.to_h.merge(Autonomia::Agents::OpcaoDoSeguro::CHAVE => ligado))
+    agente
+  end
+
   # Uma apólice da pessoa, na conta dela. A seguradora e o número levam a forma de comparação certa, como quem grava.
   def criar_apolice(pessoa, **campos)
     chaves = {}
@@ -27,8 +33,9 @@ module CarteiraHelpers
     create(:carteira_apolice, account: pessoa.account, contact: pessoa, **chaves, **campos)
   end
 
-  def guardar_pdf_na(apolice, nome: 'apolice-exemplo.pdf')
-    apolice.pdf.attach(io: StringIO.new('%PDF-1.4 exemplo'), filename: nome, content_type: 'application/pdf', identify: false)
+  # Cada seguro com o seu arquivo; `conteudo` igual é o mesmo PDF em dois.
+  def guardar_pdf_na(apolice, nome: 'apolice-exemplo.pdf', conteudo: "%PDF-1.4 exemplo #{apolice.id}")
+    apolice.pdf.attach(io: StringIO.new(conteudo), filename: nome, content_type: 'application/pdf', identify: false)
     apolice
   end
 

@@ -60,6 +60,15 @@ RSpec.describe 'Guia da Plataforma — pergunta em segundo plano', type: :reques
     expect(recebido.map { |h| h[:content] }).to eq(['quantos funis?', 'São 3.'])
   end
 
+  it 'da lista que a tela manda, leva só as mais recentes' do
+    teto = Autonomia::Guide::Chat::MAX_HISTORY
+    historico = Array.new(teto + 5) { |i| { role: 'user', content: "fala #{i}" } }
+
+    expect { post rota, params: { message: 'e agora?', history: historico }, headers: admin.create_new_auth_token, as: :json }
+      .to have_enqueued_job(Autonomia::Guide::ChatJob)
+      .with(anything, hash_including('historico' => satisfy { |falas| falas.pluck(:content) == (5...(teto + 5)).map { |i| "fala #{i}" } }))
+  end
+
   it 'mostra "pendente" enquanto o Guia ainda não terminou', :aggregate_failures do
     id = perguntar(admin)
 

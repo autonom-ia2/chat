@@ -718,8 +718,10 @@ fora:
       Ação em grupo da Lista de Relacionamentos (#2894): grava em muitas pessoas de uma vez, e a pessoa confirma antes
       (Acoes::SEM_DESFAZER). A automação cria card e põe etiqueta uma pessoa por vez, pelos passos dela. Tirar
       etiquetas em grupo (#3062) é a mesma ação em lote. "Baixar planilha" (#3062) manda a lista inteira para o e-mail
-      de quem pediu: é pedido de pessoa na tela, não passo de automação.
+      de quem pediu: é pedido de pessoa na tela, não passo de automação. O Público do grupo (#4144) guarda a lista
+      inteira para a campanha que a pessoa vai montar e conferir na tela.
     recursos:
+      - relacionamentos/publico
       - relacionamentos/cards
       - relacionamentos/etiqueta
       - relacionamentos/pessoas

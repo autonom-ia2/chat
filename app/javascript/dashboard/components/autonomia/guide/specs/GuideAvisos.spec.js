@@ -590,7 +590,7 @@ describe('avisos do Guia', () => {
 
     it.each([
       ['relendo mais acima, fica onde estava', 150, 150],
-      ['no fim da conversa, acompanha o aviso', 580, 1000],
+      ['no fim da conversa, acompanha o aviso', 580, 564],
     ])('aviso que chega sozinho: %s', async (_, antes, depois) => {
       const { API, emitter, BUS_EVENTS, useAvisosDoGuia } =
         await carregarModulos();

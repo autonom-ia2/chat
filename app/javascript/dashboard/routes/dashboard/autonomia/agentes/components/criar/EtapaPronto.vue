@@ -24,6 +24,8 @@ const props = defineProps({
   equipe: { type: Boolean, default: false },
   // Tema 14 (#1434): o ajudante (também interno). Quem ele ajuda vem de quem chama, no slot.
   ajudante: { type: Boolean, default: false },
+  // #4066: embaixo do herói vem um passo que falta, com o botão dele: "Ver {nome}" deixa de ser a ação principal.
+  comPasso: { type: Boolean, default: false },
 });
 
 const emit = defineEmits(['ver', 'voltar']);
@@ -75,6 +77,11 @@ const estadoDoCelular = computed(() => {
     : t('AGENTS.JORNADA.CRIAR.CONFIRA.ATENDIDO_POR', nome);
 });
 
+const varianteDoVer = computed(() => {
+  if (props.celular) return props.comPasso ? 'contorno' : 'primario';
+  return props.comPasso ? 'contorno-branco' : 'branco';
+});
+
 const conversa = computed(() =>
   props.ultimo
     ? [
@@ -90,14 +97,14 @@ const conversa = computed(() =>
 
 <template>
   <div
-    class="flex flex-col w-full max-w-4xl gap-6 px-4 py-6 mx-auto md:px-6"
-    :class="celular ? 'pb-48' : ''"
+    class="flex flex-col w-full max-w-4xl px-4 py-6 mx-auto md:px-6"
+    :class="celular ? 'gap-4 pb-44' : 'gap-6'"
   >
     <AgentesEtapas :atual="4" />
     <section
       data-heroi
       aria-labelledby="pronto-titulo"
-      class="relative overflow-clip rounded-3xl bg-[#0D2344] dark:bg-[#12305E] text-white px-6 py-8 md:px-10 md:py-10"
+      class="relative overflow-clip rounded-3xl bg-[#0D2344] dark:bg-[#12305E] text-white px-6 py-6 md:px-10 md:py-10"
     >
       <span
         aria-hidden="true"
@@ -143,7 +150,7 @@ const conversa = computed(() =>
           >
             <AgenteBotao
               data-ver
-              :variante="celular ? 'primario' : 'branco'"
+              :variante="varianteDoVer"
               tamanho="xl"
               :bloco="celular"
               icone-direita="i-lucide-arrow-right"

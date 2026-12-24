@@ -57,6 +57,7 @@ const lugarGuardado = computed(() => ({
 
 <template>
   <div v-if="janela" class="shrink-0" :style="lugarGuardado" />
+  <!-- `cancel`: desistir de escolher um arquivo no Guia chegaria à janela em volta como um pedido para fechar. -->
   <Teleport :to="janela || 'body'" :disabled="!janela">
     <div
       ref="raiz"
@@ -67,6 +68,7 @@ const lugarGuardado = computed(() => ({
           ? 'fixed z-50 end-0 bottom-0 max-md:start-0 md:top-0 text-base text-start text-n-slate-12'
           : 'contents'
       "
+      @cancel.stop
     >
       <AutonomiaGuideContainer />
       <GuiaPassos />

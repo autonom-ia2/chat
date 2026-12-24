@@ -54,8 +54,28 @@ RSpec.describe 'Seus posts: comentários de cada post', type: :request do
     get base, params: { perfil: perfil }, headers: admin.create_new_auth_token, as: :json
 
     expect(response).to have_http_status(:ok)
-    expect(response.parsed_body.dig('comments', 'status')).to eq('needs_permission')
+    expect(response.parsed_body['comments']).to include('status' => 'needs_permission', 'reason' => 'permission')
     expect(response.parsed_body['can_manage']).to be(true)
+  end
+
+  it 'com o login vencido: needs_permission com o motivo login (#4093)' do
+    stub_request(:get, %r{#{ig}/#{post_id}/comments})
+      .to_return(status: 401, headers: json, body: { error: { code: 190, message: 'x' } }.to_json)
+
+    get base, params: { perfil: perfil }, headers: admin.create_new_auth_token, as: :json
+
+    expect(response.parsed_body['comments']).to include('status' => 'needs_permission', 'reason' => 'login')
+  end
+
+  it 'com o login vencido já na lista de posts: sem o post, com o motivo login (#4093)' do
+    allow(SeusPosts::Posts).to receive(:para).and_return(
+      instance_double(SeusPosts::PostsInstagram, perform: { status: 'needs_permission', reason: 'login' })
+    )
+
+    get base, params: { perfil: perfil }, headers: admin.create_new_auth_token, as: :json
+
+    expect(response.parsed_body).to include('status' => 'needs_permission', 'reason' => 'login')
+    expect(response.parsed_body).not_to have_key('post')
   end
 
   def stub_comentario

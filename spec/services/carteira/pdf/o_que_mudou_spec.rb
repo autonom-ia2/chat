@@ -61,8 +61,8 @@ RSpec.describe Carteira::Pdf::OQueMudou do
   end
 
   # #4066: quem diz se o PDF é deste seguro é o Carteira::Coberturas::Diferenca.
-  describe 'na conta com o agente que conhece o seguro' do
-    before { allow(Carteira::Coberturas).to receive(:liberada?).and_return(true) }
+  describe 'na conta que confere o PDF' do
+    before { allow(Carteira::Coberturas).to receive(:confere?).and_return(true) }
 
     it 'o número diferente vem escolhido com a data; o corrigido à mão e o sem certeza, não' do
       apolice.update!(corrigido_a_mao: ['bem'])
@@ -152,7 +152,7 @@ RSpec.describe Carteira::Pdf::OQueMudou do
       end
       let(:da_renovacao) { do_pdf.merge('inicio_vigencia' => '2027-01-01', 'fim_vigencia' => '2028-01-01') }
 
-      before { allow(Carteira::Coberturas).to receive(:liberada?).and_return(true) }
+      before { allow(Carteira::Coberturas).to receive(:confere?).and_return(true) }
 
       def guardar(campos, usar = [])
         item_lido(campos)
@@ -241,8 +241,8 @@ RSpec.describe Carteira::Pdf::OQueMudou do
         expect(guardar(do_pdf.except('numero', 'fim_vigencia'))).to have_attributes(coberturas: nil, coberturas_do_pdf: nil)
       end
 
-      it 'sem o agente na conta, não há conferência nem aviso, e a leitura compara como sempre' do
-        allow(Carteira::Coberturas).to receive(:liberada?).and_return(false)
+      it 'na conta que não confere, não há conferência nem aviso, e a leitura compara como sempre' do
+        allow(Carteira::Coberturas).to receive(:confere?).and_return(false)
         item_lido(da_renovacao)
 
         lido = Carteira::Pdf::Andamento.new(apolice, leitura.id).call

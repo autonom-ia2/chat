@@ -77,8 +77,7 @@ const aoTeclar = evento => {
           <button
             type="button"
             :aria-label="t('RELACIONAMENTOS_FICHA.GAVETA.FECHAR')"
-            class="inline-flex items-center justify-center rounded-xl size-11 shrink-0 text-n-slate-11 hover:bg-n-alpha-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-brand"
-            :class="{ '-mt-2': subtitulo }"
+            class="inline-flex items-center justify-center -my-2 rounded-xl -me-3 size-11 shrink-0 text-n-slate-11 hover:bg-n-alpha-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-brand"
             @click="emit('fechar')"
           >
             <span class="i-lucide-x size-5" aria-hidden="true" />
