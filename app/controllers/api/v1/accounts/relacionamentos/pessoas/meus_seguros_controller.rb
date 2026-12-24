@@ -7,7 +7,7 @@ class Api::V1::Accounts::Relacionamentos::Pessoas::MeusSegurosController < Api::
 
   # GET pessoas/:id/meus_seguros { conversa }
   def show
-    @conversa = corpo(:conversa)['conversa']
+    @conversa = params[:conversa].presence&.to_s
     responder
   end
 
