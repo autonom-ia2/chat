@@ -14,6 +14,8 @@ class Carteira::Coberturas::Frase
   PONTOS = %w[. ! ?].freeze
   DEPOIS_DO_PONTO = '"”’)»'.freeze
   DIGITOS = '0-9'.freeze
+  # O que muda a regra e não é letra nem número: "até 25 anos" escrito "≤ 25".
+  SINAIS = '<>≤≥=+±%'.freeze
   # "art.", "Cia." e "15.1." não terminam a frase.
   LETRAS_DA_ABREVIACAO = 3
 
@@ -29,9 +31,12 @@ class Carteira::Coberturas::Frase
   def inteira(trecho, lugares, tamanho, margem: MARGEM)
     @margem = margem
     janelas = lugares.map { |lugar| janela(lugar, lugar + tamanho) }
-    frases = juntas(janelas).map { |uma| escrita(trecho, *uma) }.uniq { |frase| letras(frase) }
+    frases = juntas(janelas).map { |uma| escrita(trecho, *uma) }.uniq { |frase| self.class.sem_hifen(frase) }
     frases.join(' ') if frases.size <= FRASES && frases.sum(&:length) <= JUNTAS
   end
+
+  # O hífen e o espaço que mudam de uma cópia para a outra não fazem outra frase; o resto ("<", "≤", "1.500"), sim.
+  def self.sem_hifen(texto) = texto.downcase.split.join.delete('-')
 
   private
 
@@ -54,9 +59,9 @@ class Carteira::Coberturas::Frase
 
   def encosta?(fim, comeco) = comeco <= fim || (comeco == fim + 1 && !termina?(@palavras[fim]))
 
-  # O trecho vai como o modelo o copiou, sem o hífen da quebra de linha.
+  # O trecho vai como o modelo o copiou, sem o hífen da quebra de linha. Copiou outro sinal ("≥" por "≤"): vai o da página.
   def escrita(trecho, comeca, termina, dentro)
-    return @palavras[comeca..termina].join(' ') if dentro.nil?
+    return @palavras[comeca..termina].join(' ') if dentro.nil? || sinais(trecho) != sinais(@palavras[dentro].join)
 
     [*@palavras[comeca...dentro.first], com_o_ponto(trecho.strip, @palavras[dentro.last]), *@palavras[(dentro.last + 1)..termina]].join(' ')
   end
@@ -92,6 +97,8 @@ class Carteira::Coberturas::Frase
     sem_aspas = palavra.chars.reverse.drop_while { |letra| DEPOIS_DO_PONTO.include?(letra) }
     PONTOS.include?(sem_aspas.first) && letras(palavra).delete(DIGITOS).length > LETRAS_DA_ABREVIACAO
   end
+
+  def sinais(texto) = texto.chars.select { |letra| SINAIS.include?(letra) }
 
   def letras(texto) = Carteira::Chave.seguradora(texto)
 end

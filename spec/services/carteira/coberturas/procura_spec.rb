@@ -98,6 +98,11 @@ RSpec.describe Carteira::Coberturas::Procura, :aggregate_failures do
       'escrito em duas frases, vão as duas: a que nega pode ser a que responde' =>
         ['Cobre danos ao motor por colisão. Não cobre danos ao motor por enchente. Outra regra.', 'cobre danos ao motor',
          'cobre danos ao motor por colisão. Não cobre danos ao motor por enchente.'],
+      'a mesma regra para mais e para menos são duas, mesmo que o modelo copie uma' =>
+        ['Condutor ≤ 25 anos paga o dobro. Condutor > 25 anos paga metade.', 'Condutor ≤ 25 anos paga',
+         'Condutor ≤ 25 anos paga o dobro. Condutor > 25 anos paga metade.'],
+      'o sinal que o modelo trocou volta a ser o da página' =>
+        ['Condutor ≤ 25 anos paga o dobro.', 'Condutor ≥ 25 anos paga', 'Condutor ≤ 25 anos paga o dobro.'],
       'a mesma frase escrita duas vezes vai uma vez só' =>
         ['Cobre vidro trincado. Outra regra. Cobre vidro trincado.', 'Cobre vidro trincado', 'Cobre vidro trincado.'],
       'a abreviação e o número da cláusula não terminam a frase' =>
@@ -196,12 +201,6 @@ RSpec.describe Carteira::Coberturas::Procura, :aggregate_failures do
       responde([['em até 7 dias corridos da data', 1], ['não cobre granizo', 1]], [['em até 7 dias corri- dos da data', 1]])
 
       expect(procurar).to have_attributes(trechos: [include('trecho' => frase)], faltou: false)
-
-      [%w[< >], %w[≤ ≥]].each do |menor, maior|
-        com_o_texto("Condutor #{menor} 25 anos paga franquia dobrada. Condutor #{maior} 25 anos paga franquia dobrada.")
-        responde([["Condutor #{menor} 25 anos paga", 1], ['não cobre granizo', 1]], [["Condutor #{maior} 25 anos paga", 1]])
-        expect(procurar.trechos.size).to eq(2)
-      end
     end
 
     it 'a primeira trouxe algo que não confere e a segunda nada: não se diz que não aparece' do
