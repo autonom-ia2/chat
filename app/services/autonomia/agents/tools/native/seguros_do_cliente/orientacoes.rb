@@ -54,10 +54,9 @@ module Autonomia::Agents::Tools::Native::SegurosDoCliente::Orientacoes
              'está lá, não deduza: diga que não achou isso na apólice e passe a pergunta para a equipe. Quando `coberturas` diz ' \
              'para consultar de novo, consulte com o número do `seguro` de que ele fala; se não souber qual é, pergunte. Ter a ' \
              'cobertura não é promessa de pagamento: quem decide cada caso é a seguradora. ' \
-             'Parcela: responda pelo que está em `pagamento` (quantas, quanto e quando; `proxima` é a que vem) e diga, numa frase ' \
-             'simples, que por aqui você não vê se ela já foi paga. Boleto, atraso ou mudar o pagamento: passe para a equipe. ' \
-             'Se falta a data ou o valor que ele perguntou, conte antes o que está lá (quantas são e quanto é cada uma), diga que não ' \
-             'achou o resto na apólice e que a equipe confirma, e passe para ela. O que ' \
+             'Parcela: responda pelo que está em `pagamento` (quantas, quanto e quando; `proxima` é a que vem) e diga que por ' \
+             'aqui você não vê se ela já foi paga. Boleto, atraso ou mudar o pagamento: passe para a equipe. ' \
+             'Se só falta a data, diga quantas são e quanto é cada uma. O que ' \
              'não está lá, não calcule nem invente: é com a equipe. Ele pediu a apólice ou o PDF: consulte com `pdf` e faça o que vier em `pdf`.'
   }.freeze
 end

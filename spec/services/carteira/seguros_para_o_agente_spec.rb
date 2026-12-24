@@ -173,8 +173,9 @@ RSpec.describe Carteira::SegurosParaOAgente, :aggregate_failures do
       expect(resposta[:seguros].size).to eq(described_class::MAXIMO)
       telefones = Array.new(Carteira::AssistenciaPelaPlaca::TELEFONES) { |n| "#{n}#{'x' * 49}: 0800 000 0004 / 4004-000#{n}" }
       assistencia = { seguradora: 'Seguradora Exemplo de Nome Comprido', telefones: telefones }
+      pdf = format(Autonomia::Agents::Tools::Native::SegurosDoCliente::PDF_VAI_JUNTO, bem: " (#{'Carro Exemplo de Nome Comprido ' * 5})")
       expect({ situacao: 'seguros', orientacao: orientacao, hoje: hoje, **resposta, atencao: Carteira::FichaDoNumero::OUTRO_A_CONFERIR,
-               assistencia: assistencia }.to_json.length)
+               assistencia: assistencia, pdf: pdf }.to_json.length)
         .to be < Autonomia::Agents::Tools::Bound::MAX_OUTPUT_CHARS
     end
   end
