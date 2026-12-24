@@ -69,7 +69,7 @@ class SeusPosts::Leitura
     canal = escolhido
     prazo = SeusPosts::Orcamento.prazo
     lidos = posts_lidos(canal, prazo)
-    return { status: lidos[:status] } unless lidos[:status] == 'ok'
+    return lidos.slice(:status, :reason) unless lidos[:status] == 'ok'
 
     achado = lidos[:posts].find { |item| item[:id].to_s == post_id.to_s }
     return unless achado

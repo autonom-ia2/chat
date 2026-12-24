@@ -43,13 +43,38 @@ vi.mock('dashboard/composables/useAccount', () => ({
     isCloudFeatureEnabled: flag => flag === 'seus_posts_comentarios',
   }),
 }));
+// #4093: o aviso de liberar tem os testes dele (FaltaLiberarInstagram.spec.js); aqui, quando aparece e com o quê.
+vi.mock(
+  'dashboard/routes/dashboard/campaigns/metaAds/comentariosIa/FaltaLiberarInstagram.vue',
+  () => ({
+    default: {
+      name: 'FaltaLiberarInstagram',
+      props: [
+        'caixaId',
+        'perfil',
+        'motivo',
+        'volta',
+        'conexao',
+        'liberou',
+        'dentro',
+        'empilha',
+        'recolhe',
+      ],
+      emits: ['pediu'],
+      template: '<div data-aviso-de-liberar />',
+    },
+  })
+);
 const route = reactive({
   query: { perfil: 'instagram-1', dias: '30' },
   params: { accountId: 1, postId: '17900000000000001' },
 });
+const replace = vi.fn(({ query }) => {
+  route.query = query;
+});
 vi.mock('vue-router', () => ({
   useRoute: () => route,
-  useRouter: () => ({ push: vi.fn() }),
+  useRouter: () => ({ push: vi.fn(), replace }),
 }));
 
 const UM_DIA = 24 * 60 * 60 * 1000;
@@ -413,8 +438,53 @@ describe('Seus posts: o post (#2305)', () => {
     expect(SeusPostsAPI.getPost).toHaveBeenCalledTimes(1);
   });
 
-  it('sem a permissão de comentários: a lista vira o pedido para liberar', async () => {
+  it('sem a permissão de comentários no Instagram: o aviso vem logo abaixo do topo, e a lista vazia sai', async () => {
     responder({
+      comments: lista([], {
+        status: 'needs_permission',
+        reason: 'permission',
+        total: null,
+      }),
+    });
+    const wrapper = await montar();
+
+    expect(
+      wrapper.findComponent({ name: 'FaltaLiberarInstagram' }).props()
+    ).toMatchObject({
+      caixaId: 7,
+      motivo: 'permission',
+      volta: { purpose: 'post_comentarios', post_id: '17900000000000001' },
+    });
+    const html = wrapper.html();
+    expect(html.indexOf('data-aviso-de-liberar')).toBeLessThan(
+      html.indexOf('data-seus-posts-numeros')
+    );
+    expect(wrapper.find('[data-seus-posts-comentarios]').exists()).toBe(false);
+    expect(wrapper.find('[data-seus-posts-numeros]').exists()).toBe(true);
+  });
+
+  it('login vencido: nem o post se lê, e o aviso de entrar fica no lugar dele', async () => {
+    SeusPostsAPI.getPost.mockResolvedValue({
+      data: {
+        perfil: { id: 'instagram-1', network: 'instagram', inbox_id: 7 },
+        status: 'needs_permission',
+        reason: 'login',
+        can_manage: true,
+      },
+    });
+    const wrapper = await montar();
+
+    expect(
+      wrapper.findComponent({ name: 'FaltaLiberarInstagram' }).props('motivo')
+    ).toBe('login');
+    expect(wrapper.find('[data-seus-posts-post-sem-permissao]').exists()).toBe(
+      false
+    );
+  });
+
+  it('sem a permissão de comentários na Página: a lista vira o pedido para liberar', async () => {
+    responder({
+      perfil: { id: 'facebook-1', network: 'facebook', inbox_id: 7 },
       comments: lista([], { status: 'needs_permission', total: null }),
     });
     const wrapper = await montar();

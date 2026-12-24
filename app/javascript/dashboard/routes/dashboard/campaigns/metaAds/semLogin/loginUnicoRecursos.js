@@ -31,20 +31,51 @@ const RECURSOS = [
 // page: a Página escolhida (com `instagram` ou null), ou null. granted/declined: o que a Meta concedeu e o que a
 // pessoa desmarcou. Recurso da Página cuja permissão não está em nenhuma das duas a configuração do login não pede:
 // sai da lista, para não prometer o que este login não liga. Sem a lista de concedidas (a Meta não respondeu), mostra
-// tudo. O Instagram fica sempre: ele se liga por um toque à parte, com o login do próprio Instagram.
-// falta: null (funciona), 'PAGE', 'INSTAGRAM', 'INSTAGRAM_TAP' ou 'PERMISSION'.
+// tudo. O Instagram fica sempre: ele se liga por um toque à parte.
+// falta: null (funciona), 'PAGE', 'INSTAGRAM', 'INSTAGRAM_TAP', 'PERMISSION' (a pessoa desmarcou) ou 'RELEASE' (a Meta
+// ainda não concedeu os comentários do Instagram, e quem libera é a nossa equipe, #4093).
 // pelaPagina (#2406, flag instagram_login_unico): o Instagram da Página liga por este mesmo login. Depois de ligado
 // (agora, ou antes: `page.instagram.linked`), conta como os recursos da Página.
+// `page.instagram.linked_by_instagram` (#4093): já chega pelo login do Instagram. As mensagens funcionam; dos comentários,
+// este login não sabe, e a linha sai: a tela só diz o que sabe. Vale também sem a lista de permissões.
 const pedidoNoLogin = ({ precisa, permissao }, granted, declined) =>
   precisa === 'instagram' ||
   !granted.length ||
   granted.includes(permissao) ||
   declined.includes(permissao);
 
-const faltaDoInstagram = (page, pelaPagina, instagramLigado) => {
-  if (!page.instagram) return 'INSTAGRAM';
-  const ligado = instagramLigado || page.instagram.linked;
-  return pelaPagina && ligado ? null : 'INSTAGRAM_TAP';
+const faltaDaMensagem = (page, { pelaPagina, instagramLigado, declined }) => {
+  if (page.instagram.linked_by_instagram) return null;
+  if (!pelaPagina || !(instagramLigado || page.instagram.linked))
+    return 'INSTAGRAM_TAP';
+  return declined.includes('instagram_manage_messages') ? 'PERMISSION' : null;
+};
+
+const faltaDoComentario = (page, opcoes) => {
+  const { granted, declined, pelaPagina, instagramLigado } = opcoes;
+  if (!pelaPagina) return 'INSTAGRAM_TAP';
+  const recusou = declined.includes('instagram_manage_comments');
+  if (!granted.includes('instagram_manage_comments') && !recusou)
+    return 'RELEASE';
+  if (!(instagramLigado || page.instagram.linked)) return 'INSTAGRAM_TAP';
+  return recusou ? 'PERMISSION' : null;
+};
+
+const naoSabeDosComentarios = ({ chave }, page, opcoes) =>
+  chave === 'COMMENTS_INSTAGRAM' &&
+  Boolean(page?.instagram) &&
+  (page.instagram.linked_by_instagram ||
+    (opcoes.pelaPagina && !opcoes.granted.length && !opcoes.declined.length));
+
+const faltaDe = ({ chave, precisa, permissao }, page, opcoes) => {
+  if (precisa && !page) return 'PAGE';
+  if (precisa === 'instagram') {
+    if (!page.instagram) return 'INSTAGRAM';
+    return chave === 'COMMENTS_INSTAGRAM'
+      ? faltaDoComentario(page, opcoes)
+      : faltaDaMensagem(page, opcoes);
+  }
+  return opcoes.declined.includes(permissao) ? 'PERMISSION' : null;
 };
 
 export const recursosDoLogin = ({
@@ -53,18 +84,14 @@ export const recursosDoLogin = ({
   declined = [],
   pelaPagina = false,
   instagramLigado = false,
-}) =>
-  RECURSOS.filter(recurso => pedidoNoLogin(recurso, granted, declined)).map(
-    ({ chave, precisa, permissao }) => {
-      if (precisa && !page) return { chave, falta: 'PAGE' };
-      const falta =
-        precisa === 'instagram'
-          ? faltaDoInstagram(page, pelaPagina, instagramLigado)
-          : null;
-      if (falta) return { chave, falta };
-      return {
-        chave,
-        falta: declined.includes(permissao) ? 'PERMISSION' : null,
-      };
-    }
-  );
+}) => {
+  const opcoes = { granted, declined, pelaPagina, instagramLigado };
+  return RECURSOS.filter(
+    recurso =>
+      pedidoNoLogin(recurso, granted, declined) &&
+      !naoSabeDosComentarios(recurso, page, opcoes)
+  ).map(recurso => ({
+    chave: recurso.chave,
+    falta: faltaDe(recurso, page, opcoes),
+  }));
+};

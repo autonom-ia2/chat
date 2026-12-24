@@ -31,23 +31,29 @@ export const usePedidoDaLiberacao = dados => {
       ? `@${dados().perfil}`
       : t(`${KEY}.EMAIL.CAIXA`, { id: dados().caixaId || '' })
   );
+  const quem = computed(
+    () => currentUser.value?.available_name || currentUser.value?.name || ''
+  );
+  const nomeDaConta = computed(
+    () => getAccount.value?.(Number(route.params.accountId))?.name || ''
+  );
+  // O pedido inteiro numa frase: é o que se copia, com ou sem o e-mail do atendimento (#4093).
   const frase = computed(() =>
     t(`${KEY}.${caso.value}.FRASE`, {
       perfil: perfil.value,
-      conta: route.params.accountId,
+      conta: nomeDaConta.value,
+      id: route.params.accountId,
+      quem: quem.value,
     })
   );
   const mailto = () => {
     const { accountId } = route.params;
-    const conta = getAccount.value?.(Number(accountId)) || {};
-    const quem =
-      currentUser.value?.available_name || currentUser.value?.name || '';
     const linhas = [
       t(`${KEY}.${caso.value}.INTRO`),
       '',
-      t(`${KEY}.EMAIL.CONTA`, { nome: conta.name || '', id: accountId }),
+      t(`${KEY}.EMAIL.CONTA`, { nome: nomeDaConta.value, id: accountId }),
       t(`${KEY}.EMAIL.PERFIL`, { perfil: perfil.value }),
-      t(`${KEY}.EMAIL.QUEM`, { nome: quem }),
+      t(`${KEY}.EMAIL.QUEM`, { nome: quem.value }),
     ];
     const assunto = t(`${KEY}.${caso.value}.ASSUNTO`, {
       perfil: perfil.value,
@@ -64,11 +70,14 @@ export const usePedidoDaLiberacao = dados => {
   };
 
   const copiado = ref(false);
+  // Já copiou alguma vez: sem o e-mail, a tela passa a dizer onde colar.
+  const copiou = ref(false);
   let voltaDoCopiado = null;
   const copiar = async () => {
     try {
-      await copyTextToClipboard(endereco.value || frase.value);
+      await copyTextToClipboard(frase.value);
       copiado.value = true;
+      copiou.value = true;
       clearTimeout(voltaDoCopiado);
       voltaDoCopiado = setTimeout(() => {
         copiado.value = false;
@@ -96,5 +105,15 @@ export const usePedidoDaLiberacao = dados => {
         };
   });
 
-  return { caso, endereco, frase, tocou, copiado, copiar, passo };
+  return {
+    caso,
+    endereco,
+    frase,
+    tocou,
+    copiado,
+    copiou,
+    pedir,
+    copiar,
+    passo,
+  };
 };

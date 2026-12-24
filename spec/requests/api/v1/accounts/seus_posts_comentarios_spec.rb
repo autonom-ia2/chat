@@ -67,6 +67,17 @@ RSpec.describe 'Seus posts: comentários de cada post', type: :request do
     expect(response.parsed_body['comments']).to include('status' => 'needs_permission', 'reason' => 'login')
   end
 
+  it 'com o login vencido já na lista de posts: sem o post, com o motivo login (#4093)' do
+    allow(SeusPosts::Posts).to receive(:para).and_return(
+      instance_double(SeusPosts::PostsInstagram, perform: { status: 'needs_permission', reason: 'login' })
+    )
+
+    get base, params: { perfil: perfil }, headers: admin.create_new_auth_token, as: :json
+
+    expect(response.parsed_body).to include('status' => 'needs_permission', 'reason' => 'login')
+    expect(response.parsed_body).not_to have_key('post')
+  end
+
   def stub_comentario
     stub_request(:get, %r{#{ig}/#{comment_id}\?}).to_return(
       status: 200, headers: json,

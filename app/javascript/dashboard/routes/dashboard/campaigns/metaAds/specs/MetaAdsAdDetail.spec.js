@@ -49,6 +49,7 @@ vi.mock('../components/comentarios/comentariosInstagram', async () => {
 });
 vi.mock('vue-router', () => ({
   useRoute: () => ({ params: { accountId: '18' }, query: {} }),
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
 }));
 
 const daily = count =>
@@ -536,26 +537,24 @@ describe('Anúncios da Meta · o anúncio por dentro (#1088, F3b)', () => {
 
   // #2358: entrar de novo com o Instagram pede integration_manage e inbox_manage; a aba recebe essa régua ligada às
   // permissões reais.
-  it('wires the Instagram login rule to integration_manage and inbox_manage (#2358)', async () => {
+  it('lets only who has inbox_manage connect the Instagram of the ad (#2358)', async () => {
     flags.value = {
       meta_ads_gestao: true,
       meta_ads_comentarios_instagram: true,
     };
 
-    const canLogIn = async (deniedKeys, status) => {
+    const canConnect = async deniedKeys => {
       deniedKeys.forEach(key => negadas.add(key));
       const wrapper = await mountDetail();
       const [instagram] = wrapper.findComponent(MetaAdsComments).props('abas');
-      const allowed = instagram.podeEntrar(status);
+      const allowed = instagram.podeEntrar('not_connected');
       negadas.clear();
       wrapper.unmount();
       return allowed;
     };
 
-    expect(await canLogIn([], 'needs_login')).toBe(true);
-    expect(await canLogIn(['integration_manage'], 'needs_login')).toBe(false);
-    expect(await canLogIn(['inbox_manage'], 'needs_login')).toBe(false);
-    expect(await canLogIn(['integration_manage'], 'not_connected')).toBe(true);
+    expect(await canConnect(['integration_manage'])).toBe(true);
+    expect(await canConnect(['inbox_manage'])).toBe(false);
   });
 
   it('lets only who has inbox_manage connect the Page to Messenger (#2359)', async () => {

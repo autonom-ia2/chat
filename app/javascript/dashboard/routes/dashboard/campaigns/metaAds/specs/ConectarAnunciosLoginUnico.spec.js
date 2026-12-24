@@ -4,6 +4,7 @@ import ConectarAnuncios from '../semLogin/ConectarAnuncios.vue';
 import en from 'dashboard/i18n/locale/en/crm.json';
 import ptBR from 'dashboard/i18n/locale/pt_BR/crm.json';
 import CrmMetaAdsConnectionAPI from 'dashboard/api/crmMetaAdsConnection';
+import instagramClient from 'dashboard/api/channel/instagramClient';
 import { recursosDoLogin } from '../semLogin/loginUnicoRecursos';
 
 // Login único (#2338, flag anuncios_login_unico): depois da conta, o passo "Confira a Página" liga a Página vinda do
@@ -26,6 +27,17 @@ vi.mock('dashboard/api/crmMetaAdsConnection', () => ({
     loginPages: vi.fn(),
     linkPage: vi.fn(),
     linkInstagram: vi.fn(),
+  },
+}));
+vi.mock('dashboard/api/channel/instagramClient', () => ({
+  default: { generateAuthorization: vi.fn() },
+}));
+vi.mock('../comentariosIa/FaltaLiberarInstagram.vue', () => ({
+  default: {
+    name: 'FaltaLiberarInstagram',
+    props: ['perfil', 'volta'],
+    emits: ['pediu'],
+    template: '<div data-aviso-de-liberar />',
   },
 }));
 vi.mock('dashboard/composables', () => ({ useAlert: vi.fn() }));
@@ -81,9 +93,14 @@ const BLOG = {
   linked: false,
 };
 
-const pagesReply = (pages, declined = []) =>
+const refused = error => ({ response: { status: 422, data: { error } } });
+const pagesReply = (pages, declined = [], granted = []) =>
   CrmMetaAdsConnectionAPI.loginPages.mockResolvedValue({
-    data: { pages, declined_permissions: declined },
+    data: {
+      pages,
+      declined_permissions: declined,
+      granted_permissions: granted,
+    },
   });
 
 const mountConnect = async () => {
@@ -273,6 +290,7 @@ describe('Anúncios · login único (#2338)', () => {
     expect(wrapper.attributes('data-screen')).toBe('destino');
 
     await saveDestination(wrapper);
+    await wrapper.find('[data-conectar-funciona-abrir]').trigger('click');
     const missing = wrapper.find('[data-recurso="CREATE"]');
     expect(missing.attributes('data-falta')).toBe('PAGE');
   });
@@ -286,13 +304,22 @@ describe('Anúncios · login único (#2338)', () => {
     await saveDestination(wrapper);
 
     expect(wrapper.attributes('data-screen')).toBe('done');
+    // A lista vem recolhida, com a conta do que já funciona.
+    expect(wrapper.find('[data-recurso]').exists()).toBe(false);
+    expect(wrapper.find('[data-conectar-funciona-quantos]').text()).toBe(
+      '5 de 8'
+    );
+    await wrapper.find('[data-conectar-funciona-abrir]').trigger('click');
     const falta = chave =>
       wrapper.find(`[data-recurso="${chave}"]`).attributes('data-falta');
     expect(falta('SPEND')).toBeUndefined();
     expect(falta('COMMENTS_FACEBOOK')).toBeUndefined();
     expect(falta('POSTS')).toBe('PERMISSION');
     expect(falta('MESSAGES_INSTAGRAM')).toBe('INSTAGRAM_TAP');
-    expect(wrapper.find('[data-conectar-faltou-permitir]').exists()).toBe(true);
+    // Um passo por vez: primeiro ligar o Instagram, depois permitir o que faltou.
+    expect(wrapper.find('[data-conectar-faltou-permitir]').exists()).toBe(
+      false
+    );
 
     await wrapper.find('[data-conectar-instagram-ligar]').trigger('click');
     expect(router.push).toHaveBeenCalledWith(
@@ -300,8 +327,22 @@ describe('Anúncios · login único (#2338)', () => {
     );
   });
 
-  const toDone = async () => {
-    pagesReply([LOJA]);
+  const TUDO = [
+    'ads_read',
+    'ads_management',
+    'pages_manage_engagement',
+    'pages_messaging',
+    'leads_retrieval',
+    'read_insights',
+    'instagram_manage_messages',
+  ];
+  const COMENTARIOS = 'instagram_manage_comments';
+  const toDone = async ({
+    page = LOJA,
+    declined = [],
+    granted = TUDO,
+  } = {}) => {
+    pagesReply([page], declined, granted);
     const wrapper = await mountConnect();
     await toPageStep(wrapper);
     await wrapper.find('[data-conectar-pagina-sim]').trigger('click');
@@ -309,60 +350,163 @@ describe('Anúncios · login único (#2338)', () => {
     await saveDestination(wrapper);
     return wrapper;
   };
+  const tocarEmLigar = async wrapper => {
+    await wrapper.find('[data-conectar-instagram-ligar]').trigger('click');
+    await flushPromises();
+  };
+  const titulo = wrapper => wrapper.find('[data-conectar-titulo]').text();
+  const texto = wrapper => wrapper.find('[data-conectar-pronto-texto]').text();
+  const verPainel = wrapper => wrapper.find('[data-conectar-ver-painel]');
+  const pedido = wrapper =>
+    wrapper.findComponent({ name: 'FaltaLiberarInstagram' });
 
   // #2406: com a flag do Instagram, o toque liga o Instagram da Página aqui mesmo, com o mesmo login.
-  it('with Instagram by the Page: the tap links Instagram here, without the Instagram login', async () => {
-    flags.add('instagram_login_unico');
-    CrmMetaAdsConnectionAPI.linkInstagram.mockResolvedValue({
-      data: { inbox_id: 11, name: 'lojaexemplo' },
+  describe('Instagram by the Page (#2406, #4093)', () => {
+    const assign = vi.fn();
+    beforeEach(() => {
+      flags.add('instagram_login_unico');
+      CrmMetaAdsConnectionAPI.linkInstagram.mockResolvedValue({
+        data: { inbox_id: 11, name: 'lojaexemplo' },
+      });
+      vi.stubGlobal('location', { ...window.location, assign });
     });
-    const wrapper = await toDone();
+    afterEach(() => vi.unstubAllGlobals());
 
-    expect(wrapper.find('[data-conectar-ligar-instagram]').text()).toContain(
-      'Ligue o @lojaexemplo com este mesmo login do Facebook'
-    );
-    await wrapper.find('[data-conectar-instagram-ligar]').trigger('click');
-    await flushPromises();
+    it('links Instagram here; without the comments permission, the next step is the request, not another login', async () => {
+      const wrapper = await toDone();
+      expect(titulo(wrapper)).toBe('Anúncios conectados!');
+      expect(wrapper.find('[data-conectar-ligar-instagram]').text()).toContain(
+        'Ligue, e as mensagens do @lojaexemplo chegam aqui.'
+      );
+      expect(pedido(wrapper).exists()).toBe(false);
+      expect(verPainel(wrapper).text()).toBe('Agora não, ver meu painel');
 
-    expect(CrmMetaAdsConnectionAPI.linkInstagram).toHaveBeenCalledWith('104');
-    expect(router.push).not.toHaveBeenCalled();
-    expect(
-      wrapper
-        .find('[data-recurso="MESSAGES_INSTAGRAM"]')
-        .attributes('data-falta')
-    ).toBeUndefined();
-    expect(wrapper.find('[data-conectar-ligar-instagram]').exists()).toBe(
-      false
-    );
-    expect(wrapper.find('[data-conectar-instagram-ligado]').text()).toBe(
-      'O @lojaexemplo está ligado. O Direct e os comentários chegam aqui.'
-    );
-  });
+      await tocarEmLigar(wrapper);
 
-  it('with Instagram by the Page: Instagram left unchecked says to sign in again, and the tap stays', async () => {
-    flags.add('instagram_login_unico');
-    CrmMetaAdsConnectionAPI.linkInstagram.mockRejectedValue({
-      response: { status: 422, data: { error: 'missing_permissions' } },
+      expect(CrmMetaAdsConnectionAPI.linkInstagram).toHaveBeenCalledWith('104');
+      expect(router.push).not.toHaveBeenCalled();
+      expect(titulo(wrapper)).toBe('Instagram ligado!');
+      expect(texto(wrapper)).toBe(
+        'As mensagens do @lojaexemplo já chegam aqui.'
+      );
+      expect(wrapper.find('[data-conectar-ligar-instagram]').exists()).toBe(
+        false
+      );
+      expect(pedido(wrapper).props('perfil')).toBe('lojaexemplo');
+      expect(verPainel(wrapper).text()).toBe('Agora não, ver meu painel');
+
+      pedido(wrapper).vm.$emit('pediu');
+      await flushPromises();
+      expect(verPainel(wrapper).text()).toBe('Ver meu painel');
+
+      await wrapper.find('[data-conectar-funciona-abrir]').trigger('click');
+      expect(
+        wrapper
+          .find('[data-recurso="COMMENTS_INSTAGRAM"]')
+          .attributes('data-falta')
+      ).toBe('RELEASE');
     });
-    const wrapper = await toDone();
 
-    await wrapper.find('[data-conectar-instagram-ligar]').trigger('click');
-    await flushPromises();
+    it('with the comments permission, everything works and the panel is the only button', async () => {
+      const wrapper = await toDone({ granted: [...TUDO, COMENTARIOS] });
+      await tocarEmLigar(wrapper);
 
-    expect(wrapper.find('[data-conectar-instagram-erro]').text()).toBe(
-      'O Instagram ficou desmarcado na janela do Facebook. Entre de novo e deixe o Instagram marcado.'
-    );
-    expect(
-      wrapper.find('[data-conectar-instagram-ligar]').attributes('disabled')
-    ).toBeUndefined();
-    expect(wrapper.find('[data-conectar-instagram-ligado]').exists()).toBe(
-      false
-    );
-    expect(
-      wrapper
-        .find('[data-recurso="MESSAGES_INSTAGRAM"]')
-        .attributes('data-falta')
-    ).toBe('INSTAGRAM_TAP');
+      expect(texto(wrapper)).toBe(
+        'As mensagens e os comentários do @lojaexemplo chegam aqui.'
+      );
+      expect(pedido(wrapper).exists()).toBe(false);
+      expect(verPainel(wrapper).text()).toBe('Ver meu painel');
+      expect(wrapper.find('[data-conectar-funciona-quantos]').text()).toBe(
+        '8 de 8'
+      );
+    });
+
+    it('comments left unticked: allowing them comes after Instagram is linked', async () => {
+      const wrapper = await toDone({ declined: [COMENTARIOS] });
+      await tocarEmLigar(wrapper);
+
+      expect(wrapper.find('[data-conectar-faltou-permitir]').exists()).toBe(
+        true
+      );
+      expect(pedido(wrapper).exists()).toBe(false);
+      facebook.connect.mockClear();
+      await wrapper.find('[data-conectar-entrar-de-novo]').trigger('click');
+      expect(facebook.connect).toHaveBeenCalled();
+    });
+
+    it('the Facebook login did not bring Instagram: goes straight to the Instagram login', async () => {
+      CrmMetaAdsConnectionAPI.linkInstagram.mockRejectedValue(
+        refused('missing_permissions')
+      );
+      instagramClient.generateAuthorization.mockResolvedValue({
+        data: { url: 'https://instagram.example/login' },
+      });
+      const wrapper = await toDone();
+      await tocarEmLigar(wrapper);
+
+      expect(assign).toHaveBeenCalledWith('https://instagram.example/login');
+      expect(wrapper.find('[data-conectar-ligar-instagram]').text()).toContain(
+        'Abrindo o Instagram…'
+      );
+      expect(wrapper.find('[data-conectar-instagram-erro]').exists()).toBe(
+        false
+      );
+    });
+
+    it('the Instagram login did not open: try again, and the second time opens the connect screen', async () => {
+      CrmMetaAdsConnectionAPI.linkInstagram.mockRejectedValue(
+        refused('missing_permissions')
+      );
+      instagramClient.generateAuthorization.mockRejectedValue(
+        new Error('rede')
+      );
+      const wrapper = await toDone();
+      await tocarEmLigar(wrapper);
+
+      expect(wrapper.find('[data-conectar-ligar-instagram]').text()).toContain(
+        'O Instagram não abriu'
+      );
+      expect(router.push).not.toHaveBeenCalled();
+
+      await tocarEmLigar(wrapper);
+      expect(CrmMetaAdsConnectionAPI.linkInstagram).toHaveBeenCalledTimes(1);
+      expect(router.push).toHaveBeenCalledWith(
+        expect.stringContaining('accounts/7/settings/inboxes/new/instagram')
+      );
+    });
+
+    it('another refusal says why, and the tap stays', async () => {
+      CrmMetaAdsConnectionAPI.linkInstagram.mockRejectedValue(
+        refused('no_instagram')
+      );
+      const wrapper = await toDone();
+      await tocarEmLigar(wrapper);
+
+      expect(wrapper.find('[data-conectar-instagram-erro]').text()).toContain(
+        'Esta Página não tem Instagram ligado no Facebook.'
+      );
+      expect(wrapper.find('[data-conectar-instagram-ligar]').exists()).toBe(
+        true
+      );
+    });
+
+    it('Instagram already arrives by its own login: nothing to link and nothing to ask', async () => {
+      const wrapper = await toDone({
+        page: {
+          ...LOJA,
+          instagram: { ...LOJA.instagram, linked_by_instagram: true },
+        },
+      });
+
+      expect(wrapper.find('[data-conectar-ligar-instagram]').exists()).toBe(
+        false
+      );
+      expect(pedido(wrapper).exists()).toBe(false);
+      expect(verPainel(wrapper).text()).toBe('Ver meu painel');
+      expect(wrapper.find('[data-conectar-funciona-quantos]').text()).toBe(
+        '7 de 7'
+      );
+    });
   });
 });
 
@@ -409,12 +553,36 @@ describe('recursosDoLogin', () => {
       { chave: 'COMMENTS_INSTAGRAM', falta: 'PERMISSION' },
       { chave: 'MESSAGES_INSTAGRAM', falta: null },
     ]);
+    const pedida = recursosDoLogin({
+      page,
+      granted: ['ads_read', 'instagram_manage_messages'],
+      pelaPagina: true,
+    }).filter(item => item.chave.endsWith('INSTAGRAM'));
+    expect(pedida).toEqual([
+      { chave: 'COMMENTS_INSTAGRAM', falta: 'RELEASE' },
+      { chave: 'MESSAGES_INSTAGRAM', falta: null },
+    ]);
     const semFlag = recursosDoLogin({ page }).filter(item =>
       item.chave.endsWith('INSTAGRAM')
     );
     expect(semFlag.map(item => item.falta)).toEqual([
       'INSTAGRAM_TAP',
       'INSTAGRAM_TAP',
+    ]);
+  });
+
+  it('says nothing about the Instagram comments when it cannot know (#4093)', () => {
+    const chaves = instagram =>
+      recursosDoLogin({
+        page: { id: '1', instagram: { username: 'loja', ...instagram } },
+        pelaPagina: true,
+      })
+        .filter(item => item.chave.endsWith('INSTAGRAM'))
+        .map(item => item.chave);
+    // A Meta não respondeu a lista de permissões; e o Instagram que chega pelo login dele.
+    expect(chaves({ linked: true })).toEqual(['MESSAGES_INSTAGRAM']);
+    expect(chaves({ linked_by_instagram: true })).toEqual([
+      'MESSAGES_INSTAGRAM',
     ]);
   });
 
