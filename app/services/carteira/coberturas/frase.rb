@@ -35,6 +35,13 @@ class Carteira::Coberturas::Frase
     frases.join(' ') if frases.size <= FRASES && frases.sum(&:length) <= JUNTAS
   end
 
+  # O que a página traz de um lugar a outro, em palavras inteiras.
+  def da_pagina(inicio, fim)
+    primeira = @cortes.index { |_, ate| ate > inicio }
+    ultima = @cortes.index { |_, ate| ate >= fim }
+    @palavras[primeira..ultima].join(' ')
+  end
+
   # O hífen e o espaço que mudam de uma cópia para a outra não fazem outra frase; o resto ("<", "≤", "1.500"), sim.
   def self.sem_hifen(texto) = texto.downcase.split.join.delete('-')
 

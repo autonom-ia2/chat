@@ -165,6 +165,32 @@ RSpec.describe Carteira::Coberturas::Procura, :aggregate_failures do
     end
   end
 
+  # #4204: "riscou o vidro" ia para a equipe, porque o modelo copiou o título da cláusula e pulou o item do meio.
+  describe 'o título da cláusula com um item que não vem logo depois' do
+    let(:clausula) do
+      "Cláusula 9. Vidros e faróis\n9.1. A cobertura inclui os retrovisores externos.\n9.2. Não estão cobertos arranhões\ne manchas do vidro."
+    end
+
+    it 'vai a cláusula do título até o item, como está na página, sem outra procura' do
+      com_o_texto("Índice\nCláusula 9. Vidros e faróis\nCláusula 10. Guincho", "Vigência de um ano.\n#{clausula}\nCláusula 10. Guincho")
+      responde([["Cláusula 9. Vidros e faróis\n9.2. Não estão cobertos arranhões e manchas do vidro.", 2]])
+
+      expect(procurar).to have_attributes(inteiro: true, faltou: false)
+      expect(trechos.sole).to include(clausula.squish)
+    end
+
+    it 'não vale com o item antes do título, com item que a página não tem, nem com os dois longe demais' do
+      [["9.2. Não estão cobertos arranhões\nCláusula 9. Vidros e faróis", clausula],
+       ["Cláusula 9. Vidros e faróis\n9.2. Estão cobertos arranhões", clausula],
+       ["Cláusula 9. Vidros e faróis\n9.2. Não estão cobertos arranhões",
+        "Cláusula 9. Vidros e faróis #{'texto da apólice ' * 90}9.2. Não estão cobertos arranhões"]].each do |copiado, pagina|
+        com_o_texto(pagina)
+        responde([[copiado, 1]])
+        expect(trechos).to be_nil
+      end
+    end
+  end
+
   describe 'a segunda procura' do
     it 'vem quando o trecho não confere, por dentro, e a resposta dela vale' do
       com_o_texto(aviso)
