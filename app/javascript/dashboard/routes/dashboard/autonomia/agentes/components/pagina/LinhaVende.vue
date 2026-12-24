@@ -61,6 +61,7 @@ const verOsPosts = () => {
 };
 </script>
 
+<!-- eslint-disable-next-line vue/no-root-v-if -->
 <template>
   <div
     v-if="primeira"

@@ -283,6 +283,7 @@ const TOM = {
 };
 </script>
 
+<!-- eslint-disable-next-line vue/no-root-v-if -->
 <template>
   <div v-if="recado || primeira" class="flex flex-col gap-4 lg:gap-6">
     <p
