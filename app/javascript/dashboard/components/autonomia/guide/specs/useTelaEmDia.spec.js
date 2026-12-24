@@ -134,6 +134,13 @@ describe('useTelaEmDia', () => {
     expect(busca.value).toBe('vip');
   });
 
+  it('marcar tudo como lido atualiza o número do sino em qualquer tela', async () => {
+    await abrir('settings/teams/list');
+    await mudar('POST notifications/read_all');
+    expect(despachos).toEqual([['notifications/unReadCount']]);
+    expect(montagens.total.times).toBe(1);
+  });
+
   it('a tela que sabe se reler não é refeita', async () => {
     await abrir('crm');
     await mudar('POST crm/pipelines', 'POST crm/pipelines/:id/stages');

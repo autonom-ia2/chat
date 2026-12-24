@@ -21,8 +21,9 @@ const CONTATOS = { telas: ['contacts', 'relacionamentos', 'companies'] };
 const IMPORTACOES = { telas: [...CONTATOS.telas, 'settings/data'] };
 const AGENTES = { telas: ['agents', 'autonomia'] };
 const POSTS = { telas: ['seus-posts', 'agents', 'campaigns'] };
-// Aparece só no lugar em que a pessoa já está (conversa, ligação, sino, o próprio
-// Guia), chega pelo tempo real ou não muda nada que uma tela mostre.
+const LIGACOES = { telas: ['calls'] };
+// Só aparece na conversa ou no próprio Guia, que já se atualizam, ou não muda
+// nada que uma tela mostre.
 const SEM_TELA = { telas: [] };
 
 const RECURSOS = {
@@ -123,9 +124,13 @@ const RECURSOS = {
   // Conversa e mensagem chegam sozinhas, pelo tempo real.
   conversations: SEM_TELA,
   conversa_canal: SEM_TELA,
-  notifications: SEM_TELA,
-  waha_calls: SEM_TELA,
-  whatsapp_calls: SEM_TELA,
+  // Marcar tudo como lido não vem pelo tempo real: o número do sino é relido.
+  notifications: {
+    telas: ['inbox-view'],
+    sempre: dispatch => dispatch('notifications/unReadCount'),
+  },
+  waha_calls: LIGACOES,
+  whatsapp_calls: LIGACOES,
   upload: SEM_TELA,
   branded_email_layout: SEM_TELA,
   csat_survey_responses: { telas: ['reports/csat'] },

@@ -20,6 +20,8 @@ describe('recursosDaConta', () => {
     expect(telaMostra(rota('captain/2/documents'), 'captain/documents')).toBe(
       true
     );
+    expect(telaMostra(rota('inbox-view'), 'notifications/read_all')).toBe(true);
+    expect(telaMostra(rota('calls'), 'whatsapp_calls/initiate')).toBe(true);
     expect(telaMostra(rota('settings/inboxes/list'), 'waha_inboxes')).toBe(
       true
     );
