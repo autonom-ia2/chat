@@ -95,14 +95,18 @@ export function useRespostaDoGuia({
 
   // As perguntas que viraram comuns enquanto outra esperava resposta (a pessoa
   // escreveu bem quando o Guia terminava): a tela as busca depois, na ordem.
-  // -> [{ id, pergunta }]
+  // -> [{ id, pergunta, registroId }]
   const filaDepois = [];
-  // A mensagem repetida pode trazer um pedido cujo desfecho já está na conversa.
+  // A mensagem repetida pode trazer um pedido cujo desfecho já está na conversa. Se
+  // ele falhou, a falha desce agora, com o Guia parado: a resposta em curso não cai
+  // embaixo dela.
   const proximaDaFila = () => {
     const proxima = filaDepois.shift();
     const jaVeio =
       proxima && messages.some(item => item.pedidoId === proxima.id);
-    return jaVeio ? proximaDaFila() : proxima;
+    if (!jaVeio) return proxima;
+    store.levarFalhaAoFim(proxima.registroId, proxima.id);
+    return proximaDaFila();
   };
   // As mensagens de uma conversa que esperam anexo subir, ou a vez delas
   // (`enviarNaVez`): quais são, a promessa de quando todas tiverem saído e o que
@@ -462,20 +466,20 @@ export function useRespostaDoGuia({
           store.descerParaDepoisDaResposta(registroId);
         }
         // A repetida entrou noutra pergunta, que esta tela pode não ter acompanhado.
-        if (pedido.repetida && !respondida && !desmontado) {
-          filaDepois.push({ id: pedido.junto_de, pergunta: texto });
+        if (pedido.repetida && !desmontado) {
+          filaDepois.push({ id: pedido.junto_de, pergunta: texto, registroId });
           if (!ocupado.value) seguirFila(conta);
         }
       } else {
         // A primeira pergunta abre a conversa no servidor.
         if (pedido.conversa_id) store.definirConversa(pedido.conversa_id);
-        if (respondida) return;
-        store.descerParaDepoisDaResposta(registroId);
+        if (!respondida) store.descerParaDepoisDaResposta(registroId);
         if (desmontado) {
-          deixarParaOPainel(pedido.id, conta, { registroId, texto });
+          if (!respondida)
+            deixarParaOPainel(pedido.id, conta, { registroId, texto });
           return;
         }
-        filaDepois.push({ id: pedido.id, pergunta: texto });
+        filaDepois.push({ id: pedido.id, pergunta: texto, registroId });
         if (!ocupado.value) seguirFila(conta);
       }
     });

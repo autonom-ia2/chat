@@ -259,21 +259,25 @@ const descerParaDepoisDaResposta = id => {
   state.messages.push(...state.messages.splice(indice, 1));
 };
 
-// A mensagem repetida cuja resposta já está na tela fica logo antes dela. A que não
-// deu certo desce com a mensagem para o fim, onde o "Tentar de novo" aparece.
-// -> se está.
+// A mensagem repetida cuja resposta já está na tela fica logo antes dela. -> se está.
 const subirParaAntesDaResposta = (id, pedidoId) => {
   const indice = state.messages.findIndex(m => m.id === id);
   const resposta = state.messages.findIndex(m => m.pedidoId === pedidoId);
   if (resposta < 0) return false;
-  if (state.messages[resposta].repetir) {
-    const par = [state.messages[indice], state.messages[resposta]];
-    const resto = state.messages.filter(m => !par.includes(m));
-    state.messages.splice(0, state.messages.length, ...resto, ...par);
-  } else if (indice > resposta) {
+  if (indice > resposta) {
     state.messages.splice(resposta, 0, ...state.messages.splice(indice, 1));
   }
   return true;
+};
+
+// O pedido da mensagem repetida não deu certo: ela e o aviso vão para o fim, onde o
+// "Tentar de novo" aparece.
+const levarFalhaAoFim = (id, pedidoId) => {
+  const mensagem = state.messages.find(m => m.id === id);
+  const falha = state.messages.find(m => m.pedidoId === pedidoId && m.repetir);
+  if (!mensagem || !falha) return;
+  const resto = state.messages.filter(m => ![mensagem, falha].includes(m));
+  state.messages.splice(0, state.messages.length, ...resto, mensagem, falha);
 };
 
 const temPedido = pedidoId =>
@@ -575,6 +579,7 @@ export const useAutonomiaGuideStore = () => ({
   marcarJunto,
   descerParaDepoisDaResposta,
   subirParaAntesDaResposta,
+  levarFalhaAoFim,
   temPedido,
   vezesQueEscreveu,
   devolverPergunta,
