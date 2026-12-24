@@ -13,6 +13,11 @@ Review.
 
 - No pronto do passo a passo de conectar os Anúncios, o botão "Ligar o Instagram" liga o Instagram da Página
   escolhida ali mesmo, sem abrir o login do Instagram. Isso vale quando a flag está ligada e a Página tem Instagram.
+- Sem as permissões do Instagram (`missing_permissions`), o mesmo toque segue direto para o login do Instagram (#4093):
+  entrar de novo no Facebook não as traria. Quem já tem esse Instagram ligado pelo login dele não vê o botão
+  (`linked_by_instagram`).
+- "O que já funciona" só diz que os comentários do Instagram funcionam com `instagram_manage_comments` concedida. Sem ela,
+  a tela diz "Falta liberar" e traz o pedido à nossa equipe. Quando a Meta não responde a lista, a linha não aparece.
 - O resultado é uma caixa do Instagram comum (`Channel::Instagram`), separada da caixa da Página. Ela tem o token da
   Página e fala com `graph.facebook.com`. O canal guarda de que login veio (`login`: `instagram` ou `facebook`) e o id
   da Página (`page_id`). A migration `20261108900000` soma só essas duas colunas.
@@ -49,7 +54,7 @@ A configuração `META_ADS_LOGIN_CONFIGURATION_ID` (1533640672115651) precisa pe
 |---|---|---|
 | `instagram_basic` | ler o perfil e os posts do Instagram da Página | o botão responde `missing_permissions` |
 | `instagram_manage_messages` | Direct: receber e responder | o botão responde `missing_permissions` |
-| `instagram_manage_comments` | comentários: ler, responder, ocultar e apagar | a caixa liga, mas os comentários do Instagram não leem |
+| `instagram_manage_comments` | comentários: ler, responder, ocultar e apagar | a caixa liga, mas os comentários do Instagram não leem, e a tela traz o pedido de liberação (#4093) |
 | `instagram_manage_insights` | números de Seus posts e dos Anúncios | a caixa liga, mas os números do Instagram não leem |
 | `pages_manage_metadata` | inscrever a Página no webhook | já está na configuração por causa do Messenger |
 | `pages_read_engagement`, `pages_show_list` | ler o perfil de quem manda o Direct (nome, foto, @), pela doc do perfil do Instagram na Messenger Platform | o contato chega como "Unknown (IG: …)" |

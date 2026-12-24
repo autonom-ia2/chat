@@ -180,7 +180,7 @@ RSpec.describe Crm::MetaAds::Organico::Tela do
 
       page = tela(days: 7).perform[:page]
 
-      expect(page).to eq(status: 'needs_permission', name: 'Studio Acme', inbox_id: inbox.id)
+      expect(page).to eq(status: 'needs_permission', reason: 'permission', name: 'Studio Acme', inbox_id: inbox.id)
     end
 
     it 'quem não vê a caixa nem pode reautorizá-la não recebe o nome nem o id da caixa' do
@@ -190,7 +190,7 @@ RSpec.describe Crm::MetaAds::Organico::Tela do
 
       page = tela(days: 7, user: agente).perform[:page]
 
-      expect(page).to eq(status: 'needs_permission', inbox_id: nil)
+      expect(page).to eq(status: 'needs_permission', reason: 'permission', inbox_id: nil)
     end
 
     it 'quem não vê a caixa recebe a contagem nula e não recebe o id da caixa' do
@@ -222,7 +222,7 @@ RSpec.describe Crm::MetaAds::Organico::Tela do
 
       page = tela(days: 7).perform[:page]
 
-      expect(page).to eq(status: 'needs_permission', name: 'Studio Acme', inbox_id: inbox.id)
+      expect(page).to eq(status: 'needs_permission', reason: 'login', name: 'Studio Acme', inbox_id: inbox.id)
     end
 
     it 'o log do lugar indisponível leva o lugar, o status e o código, nunca a mensagem da Meta' do
@@ -532,7 +532,7 @@ RSpec.describe Crm::MetaAds::Organico::Tela do
       stub_request(:get, "#{ig}/me").with(query: hash_including({})).to_return(json(username: 'studioacme', followers_count: 1))
       stub_request(:get, "#{ig}/me/insights").with(query: hash_including({})).to_return(erro(10, status: 403))
 
-      expect(tela(days: 7).perform[:instagram]).to eq(status: 'needs_permission',
+      expect(tela(days: 7).perform[:instagram]).to eq(status: 'needs_permission', reason: 'permission',
                                                       username: 'studioacme', inbox_id: inbox.id)
     end
   end

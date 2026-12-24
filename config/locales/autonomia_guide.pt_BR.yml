@@ -178,6 +178,7 @@ pt_BR:
         already_undone: 'Isto já foi desfeito.'
         expired: 'Os 5 dias para desfazer isto já passaram.'
         conflitos:
+          ficou_pausada: 'A automação "%{nome}" está desligada.'
           ficou_desligada: 'A automação ficou desligada. Para ela voltar, peça para ligar de novo.'
           automacao_ja_ligada: 'A automação já tinha sido ligada, então ficou como está.'
           automacao_ja_executada: 'A automação já rodou, então ficou como está.'
@@ -186,6 +187,8 @@ pt_BR:
           mudou_depois: 'Alguém mexeu na automação depois, então ela ficou como está.'
           has_children: 'Isto já tem coisas ligadas que vieram depois (como conversas ou cards), então ficou. Se quiser tirar, apague pela tela.'
           not_destroyed: 'A plataforma não deixou apagar isto, então ficou como está.'
+          already_taken: 'Outro registro já está usando este nome ou dado, então este ficou como está.'
+          missing_parent: 'Aquilo de que isto dependia não existe mais, então não voltou.'
       records:
         automation_rule: 'Automação'
       fields:

@@ -81,7 +81,8 @@ class Autonomia::FerramentasProntas::SugestaoParaAgente
     def gravar(agent)
       agent.with_lock do
         config = agent.config.to_h
-        agent.update_columns(config: config.merge(yield(config))) # rubocop:disable Rails/SkipsModelValidations
+        novo = config.merge(yield(config))
+        ::Autonomia::Guide::Diario.anotando(agent) { agent.update_columns(config: novo) } # rubocop:disable Rails/SkipsModelValidations
       end
     end
   end
