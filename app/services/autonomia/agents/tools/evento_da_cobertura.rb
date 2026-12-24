@@ -70,8 +70,9 @@ class Autonomia::Agents::Tools::EventoDaCobertura
   end
 
   # apolice: pode ser nil (ela saiu da carteira enquanto era lida). mensagem_id: a pergunta do cliente. de_novo: ele
-  # disse que o PDF não chegou, e quer outro (EntregaDaApolice.cartao).
-  def initialize(apolice_id:, apolice:, pedida_em:, lida:, assunto: Carteira::Coberturas::COBERTURA, mensagem_id: nil, de_novo: false) # rubocop:disable Metrics/ParameterLists
+  # disse que o PDF não chegou, e quer outro (EntregaDaApolice.cartao). falou_em: na ligação, quando ele perguntou.
+  def initialize(apolice_id:, apolice:, pedida_em:, lida:, assunto: Carteira::Coberturas::COBERTURA, mensagem_id: nil, de_novo: false, # rubocop:disable Metrics/ParameterLists
+                 falou_em: nil)
     @apolice_id = apolice_id
     @apolice = apolice
     @assunto = assunto
@@ -79,6 +80,7 @@ class Autonomia::Agents::Tools::EventoDaCobertura
     @lida = lida
     @mensagem_id = mensagem_id
     @de_novo = de_novo
+    @falou_em = falou_em && Time.zone.at(falou_em)
   end
 
   def tipo = TIPO
@@ -156,8 +158,8 @@ class Autonomia::Agents::Tools::EventoDaCobertura
     texto == PDF_VAI_JUNTO && !pdf_aqui ? PDF_NO_WHATSAPP : texto
   end
 
-  # A volta leva a pergunta dele e o carro de que ela fala: quem passou a ler esta conversa não perguntou nada (#4147).
-  def perguntou_em(conversa) = [@pedida_em, conversa.messages.where(id: @mensagem_id).pick(:created_at)].compact.max
+  # Na ligação, `mensagem_id` é só a última da conversa, e não a pergunta (#4147).
+  def perguntou_em(conversa) = @falou_em || conversa.messages.incoming.where(id: @mensagem_id).pick(:created_at) || @pedida_em
 
   def respondida?(conversa)
     tipo, id = entrega(conversa).split(':', 2)
