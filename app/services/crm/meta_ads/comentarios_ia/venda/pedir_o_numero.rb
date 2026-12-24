@@ -6,9 +6,12 @@
 class Crm::MetaAds::ComentariosIa::Venda::PedirONumero < Autonomia::Agents::Operate::ResponderAoEvento
   CHAVE = 'autonomia_venda_retomada'.freeze
   AVISO = 'AVISO DO SISTEMA. Isto não é mensagem da pessoa. Ela mostrou interesse, não deixou o WhatsApp, e daqui a pouco esta conversa ' \
-          'não deixa mais a empresa escrever para ela. Escreva agora uma mensagem curta: retome o que ela queria e peça o WhatsApp, com ' \
-          'DDD, e o melhor horário, para a equipe chamar. Não ofereça outra coisa, não insista, não fale de prazo nem deste aviso, e não ' \
-          'diga que já chamou alguém.'.freeze
+          'não deixa mais a empresa escrever para ela. Neste turno, este aviso vale mais que as outras orientações da venda. Escreva ' \
+          'uma mensagem curta, que retome o que ela queria e algo que ela contou. Se ela não recusou passar o número, pergunte em que ' \
+          'WhatsApp, com DDD, e em que horário a equipe pode chamá-la: só nesse caso, pedir mais uma vez é o certo, mesmo que você já ' \
+          'tenha perguntado ou que ela tenha dito que espera. Se ela já disse que não quer passar o número, não peça: retome o que ela ' \
+          'queria e faça uma pergunta sobre isso, que ela possa responder por aqui. Não comente o que você vai ou não pedir, não ' \
+          'ofereça outra coisa, não insista, não fale de prazo nem deste aviso, e não diga que já chamou alguém.'.freeze
 
   # O que o ResponderAoEvento lê de um evento, aqui sem execução nenhuma por trás.
   Evento = Struct.new(:sale) do
