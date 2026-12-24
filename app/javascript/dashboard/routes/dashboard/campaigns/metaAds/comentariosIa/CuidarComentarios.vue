@@ -1,5 +1,5 @@
 <script setup>
-import { computed, nextTick, ref, watch } from 'vue';
+import { computed, nextTick, reactive, ref, watch } from 'vue';
 import { useEventListener, useLocalStorage } from '@vueuse/core';
 import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
@@ -8,6 +8,8 @@ import { useAccount } from 'dashboard/composables/useAccount';
 import { usePermissionGranted } from 'dashboard/composables/useCanManage';
 import { useLiberarAcesso } from 'dashboard/routes/dashboard/seusPosts/useLiberarAcesso';
 import { FEATURE_FLAGS } from 'dashboard/featureFlags';
+import { SESSION_STORAGE_KEYS } from 'dashboard/constants/sessionStorage';
+import SessionStorage from 'shared/helpers/sessionStorage';
 import CuidarLigado from './CuidarLigado.vue';
 import CuidarAjustes from './CuidarAjustes.vue';
 import CuidarDono from './CuidarDono.vue';
@@ -24,19 +26,33 @@ import {
   podeTentarDeNovo,
   useCuidado,
 } from './useCuidado';
-import { nomeDoAgente } from './filaDoCuidado';
+import { falaNoDirect, nomeDoAgente } from './filaDoCuidado';
 import { ESPERAM_O_MATERIAL, nomeDoAutor, porRede } from './redes';
 import { NO_COMENTARIO, NO_PRIVADO } from './quemResponde';
-import { SO_SEGUIDOR, vaiSemMaterial } from './caminhoDoPrivado';
+import {
+  CONVITE,
+  SO_SEGUIDOR,
+  temLinkNoTexto,
+  vaiSemMaterial,
+} from './caminhoDoPrivado';
 import { useCopiarLink } from './useCopiarLink';
 import { useReconectar } from './useReconectar';
 import { useRespostas } from './useRespostas';
+import PedidoDeAviso from './venda/PedidoDeAviso.vue';
+import QuandoTeAvisa from './venda/QuandoTeAvisa.vue';
+import VenderNoPost from './venda/VenderNoPost.vue';
+import { abrirOWhatsapp, marcarChamada } from './venda/chamarNoWhatsapp';
+import { comoPainel, cuidadoPronto } from './venda/cuidadoPronto';
+import { useAvisosDaVenda } from './venda/useAvisosDaVenda';
+import { useVendaNoPost } from './venda/useVendaNoPost';
 
 // Comentários que viram cliente (#2212): "Cuidar dos comentários" de um post (Seus posts, B1) ou de um anúncio (B2).
 // Desligado, os três passos do dono (CuidarDono): a mensagem do privado, para quem, e como fica. Ligado ou pausado (#4059), uma fila só
 // com quem espera a dona (CuidarLigado), a resposta e o privado em janelas aqui mesmo (ResponderComentario, MandarNoPrivado), e o resto
 // em "Ajustes" (CuidarAjustes), que reabre os passos preenchidos. Os comentários que chegaram antes de ligar entram na fila como um
 // grupo, com "Deixar com o agente". Nada automático.
+// Com a venda (#4010, `sale` no Painel), a tela desligada é uma pergunta só (VenderNoPost), e os passos abrem por "Mudar a primeira
+// mensagem"; ligada, "O que você vende" e "Quando Ana te avisa" ficam em Ajustes.
 // Os dados vêm do Painel do servidor (useCuidado). Sem `canManage`, a tela mostra o estado e esconde a escrita.
 const props = defineProps({
   // { kind: 'post' | 'ad', id, perfil }
@@ -70,6 +86,7 @@ const {
   painel,
   naTela,
   resolver,
+  devolver,
   tirarDosEscondidos,
   carregando,
   erro,
@@ -80,6 +97,8 @@ const {
   salvar,
   pausar,
   voltar,
+  vender,
+  pararDeVender,
   previa,
   promessa,
   rascunho,
@@ -103,10 +122,10 @@ const comFoto = computed(() =>
 
 const raiz = ref(null);
 const changing = ref(false);
-// 'painel', 'ajustes' ou 'outros'; `deAjustes`: "Outros comentários" aberto de Ajustes volta para lá.
+// 'painel', 'ajustes', 'outros' ou, com a venda, 'vender', 'avisos' e 'onde'; `caminho`: as telas por onde ela veio, para o "Voltar".
 const tela = ref('painel');
-const deAjustes = ref(false);
-// A linha no alto com o que acabou de acontecer: { tom: 'verde' | 'azul' | 'neutro', texto }.
+const caminho = ref([]);
+// A linha no alto com o que acabou de acontecer: { tom: 'verde' | 'azul' | 'neutro', texto, acao: { texto, tocar } }.
 const recado = ref(null);
 const FILA = `${KEY}.FILA`;
 
@@ -169,7 +188,7 @@ const agente = computed(() => {
   };
 });
 const nomesDe = item => {
-  const nome = item.author && nomeDoAutor(item);
+  const nome = item.nome || (item.author && nomeDoAutor(item));
   return {
     Nome: nome || t(`${FILA}.ALGUEM.INICIO`),
     nome: nome || t(`${FILA}.ALGUEM.MEIO`),
@@ -344,19 +363,22 @@ const ligarOEnvio = () => {
 };
 
 const irPara = destino => {
-  deAjustes.value = tela.value === 'ajustes' && destino === 'outros';
+  caminho.value = destino === 'painel' ? [] : [...caminho.value, tela.value];
   tela.value = destino;
   recado.value = null;
   focusHeading();
 };
-const voltarDaqui = () => {
-  if (tela.value === 'painel') emit('back');
-  else irPara(deAjustes.value ? 'ajustes' : 'painel');
+const umaTelaAtras = () => {
+  tela.value = caminho.value.at(-1) || 'painel';
+  caminho.value = caminho.value.slice(0, -1);
+  recado.value = null;
+  focusHeading();
 };
 watch(
   () => props.target.id,
   () => {
     tela.value = 'painel';
+    caminho.value = [];
     changing.value = false;
     recado.value = null;
     aMandar.value = null;
@@ -765,6 +787,8 @@ const saiuDaTela = (item, chave, tom) => {
   guardar(item.id, '');
   marcarResposta(item.id, '');
   resolver(item.id);
+  // Quem esperava no Direct e foi respondido no comentário (#4010).
+  if (item.sale_id) marcarChamada(item, true);
   avisar(chave, nomesDe(item), tom);
   relerSemErro();
   if (respondendo.value && respondendo.value.id !== item.id) return;
@@ -927,8 +951,409 @@ useEventListener(document, 'visibilitychange', () => {
   relerSemErro();
 });
 
+// Vender na conversa (#4010). A tela desligada pergunta "O que você vende?" e já traz o resto pronto; ligada, o mesmo campo abre de Ajustes.
+const VENDA = `${KEY}.VENDA`;
+const venda = reactive(
+  useVendaNoPost({
+    alvo: () => props.target,
+    painel,
+    vender,
+    pararDeVender,
+    falha: falhaAoSalvar,
+    relerSemErro,
+    caixa: caixaDoInstagram,
+    // eslint-disable-next-line no-use-before-define
+    aoComecar: () => comecouAVender(),
+    // eslint-disable-next-line no-use-before-define
+    aoFalhar: () => avisarFalhaDaVenda(),
+    refazer: texto =>
+      // eslint-disable-next-line no-use-before-define
+      on.value ? guardarVenda(texto) : comecarNovo(texto),
+  })
+);
+const avisos = reactive(useAvisosDaVenda());
+watch(
+  () => Boolean(venda.sale),
+  tem => {
+    if (tem) avisos.ler();
+  },
+  { immediate: true }
+);
+const avisarVenda = (
+  chave,
+  { nome = venda.nome, acao, tom = 'verde' } = {}
+) => {
+  recado.value = {
+    tom,
+    texto: t(`${VENDA}.RECADO.${chave}`, { nome, Nome: nome }),
+    acao,
+  };
+};
+const textoDaVenda = ref('');
+watch(textoDaVenda, texto => venda.escreveu(texto));
+// Tocou de novo: o recado do toque anterior sai.
+watch(
+  () => venda.estado,
+  estado => {
+    if (estado === 'indo') recado.value = null;
+  }
+);
+// Saiu para criar um agente no meio da montagem: o que ela vende espera nesta aba, uma vez só. { texto, comecar }
+const SAIU_PARA_CRIAR = `${SESSION_STORAGE_KEYS.CUIDAR_COMENTARIOS}:${route.path}:venda`;
+const daVolta = ref(SessionStorage.get(SAIU_PARA_CRIAR));
+SessionStorage.remove(SAIU_PARA_CRIAR);
+// O campo, com o texto da volta, o que o servidor ainda tenta ou não conseguiu, o que já vale ou o da última vez.
+const lerATelaDaVenda = () => {
+  const doPedido = venda.retomar();
+  textoDaVenda.value =
+    daVolta.value?.texto ??
+    doPedido ??
+    (venda.sale.sells_text || venda.sale.last_text || '');
+  daVolta.value = null;
+};
+const abrirVender = () => {
+  lerATelaDaVenda();
+  irPara('vender');
+};
+// "Alterar", na página do agente, abre direto no campo e volta para lá (?vende=).
+const doAgente = Boolean(route.query.vende);
+// "Continuar", em Seus posts, abre no mesmo campo (?venda=) e fica por aqui. Só na chegada: o cuidado que liga depois não abre de novo.
+let abreNaVenda = doAgente || Boolean(route.query.venda);
+const voltarDaqui = () => {
+  if (tela.value === 'painel' || (doAgente && !caminho.value.length))
+    emit('back');
+  else umaTelaAtras();
+};
+
+// O cuidado novo: "O que você vende?" no lugar dos passos. Quem vem de Agentes já escolheu quem responde, e segue neles; quem saiu daqui
+// para criar um volta aos passos da venda.
+const deAgentes = Boolean(route.query.agente) && !daVolta.value;
+const vendeAoLigar = computed(
+  () =>
+    Boolean(painel.value) &&
+    !on.value &&
+    props.canManage &&
+    !deAgentes &&
+    venda.disponivel
+);
+// Os passos abertos por cima: { em, comecar, retomando }. `comecar`: o botão do fim já liga, com o que ela vende. `retomando`: ela saiu daqui
+// para criar um agente, e volta aonde estava, tendo criado ou não.
+const passos = ref(
+  daVolta.value && {
+    em: null,
+    comecar: daVolta.value.comecar,
+    retomando: true,
+  }
+);
+const guardarParaAVolta = () =>
+  SessionStorage.set(SAIU_PARA_CRIAR, {
+    texto: textoDaVenda.value,
+    comecar: passos.value.comecar,
+  });
+const guardado = ref(null);
+const mensagemPronta = ref('');
+let preparando = null;
+const lerAMensagem = async () => {
+  const deQuem = props.target.id;
+  const texto = painel.value.message || (await rascunho());
+  if (deQuem === props.target.id) mensagemPronta.value = texto;
+};
+const noPrivado = computed(() => painel.value?.private_available !== false);
+const cuidadoNovo = (vendendo = true) =>
+  guardado.value ||
+  cuidadoPronto(painel.value, t, {
+    mensagem: noPrivado.value ? mensagemPronta.value : '',
+    vendendo,
+  });
+watch(
+  vendeAoLigar,
+  vai => {
+    if (!vai) return;
+    lerATelaDaVenda();
+    preparando = noPrivado.value ? lerAMensagem() : null;
+  },
+  { immediate: true }
+);
+const primeiraMensagem = computed(() => {
+  if (!vendeAoLigar.value) return null;
+  const { message, entrega } = cuidadoNovo();
+  if (!message) return null;
+  const convida = entrega?.delivery === CONVITE;
+  return {
+    message: convida ? `${message}\n\n${entrega.invite_text}` : message,
+    button: entrega?.button || null,
+    file: guardado.value?.arquivo || null,
+    perfil: convida,
+  };
+});
+const abrirPassos = (em = null, comecar = false) => {
+  passos.value = { em, comecar };
+  recado.value = null;
+  focusHeading();
+};
+const mudarAPrimeira = async () => {
+  await preparando;
+  abrirPassos('mensagem');
+};
+// O post promete um material que ainda não está aqui, ou não há mensagem: os passos abrem no que falta, com o que ela vende guardado.
+const falta = async cuidado => {
+  if (!cuidado.quem.modes.length) return 'quem';
+  if (guardado.value || !cuidado.quem.modes.includes(NO_PRIVADO)) return null;
+  if (!cuidado.message) return 'mensagem';
+  if (temLinkNoTexto(cuidado.message) || cuidado.entrega?.button) return null;
+  return (await promessa()) ? 'mensagem' : null;
+};
+const ligando = ref(false);
+const pedindoAviso = ref(false);
+const avisoPronto = ref(false);
+function comecouAVender() {
+  passos.value = null;
+  guardado.value = null;
+  if (doAgente) {
+    emit('back');
+    return;
+  }
+  irPara('painel');
+  avisoPronto.value = false;
+  if (!avisos.falta) avisarVenda(venda.jaVendia ? 'GUARDOU' : 'COMECOU');
+  pedindoAviso.value = avisos.falta;
+}
+const avisarFalhaDaVenda = () => {
+  // O que a tela já diz no lugar certo não vira aviso solto.
+  if (!venda.estado) avisarFalha();
+};
+const ligarOCuidado = async (
+  texto,
+  { phrase, arquivo: _arquivo, ...resto }
+) => {
+  const cuidado = { ...resto, phrases: phrasesWith(phrase) };
+  if (texto) {
+    if (await venda.comecar({ texto, cuidado })) comecouAVender();
+    else avisarFalhaDaVenda();
+    return;
+  }
+  if (!(await salvar({ ...cuidado, status: 'on' }))) {
+    avisarFalha();
+    return;
+  }
+  passos.value = null;
+  guardado.value = null;
+  irPara('painel');
+  avisar('LIGOU');
+};
+const comecarNovo = async texto => {
+  if (ligando.value) return;
+  ligando.value = true;
+  const deQuem = props.target.id;
+  try {
+    await preparando;
+    const cuidado = cuidadoNovo(Boolean(texto));
+    const oQueFalta = await falta(cuidado);
+    if (deQuem !== props.target.id) return;
+    if (oQueFalta)
+      abrirPassos(oQueFalta === 'mensagem' ? 'mensagem' : null, true);
+    else await ligarOCuidado(texto, cuidado);
+  } finally {
+    ligando.value = false;
+  }
+};
+const guardarPassos = async cuidado => {
+  guardado.value = cuidado;
+  if (!passos.value.comecar) {
+    passos.value = null;
+    focusHeading();
+    return;
+  }
+  passos.value = null;
+  await ligarOCuidado(textoDaVenda.value.trim(), cuidado);
+};
+const fecharPassos = () => {
+  passos.value = null;
+  focusHeading();
+};
+
+const venderDeNovo = texto => async () => {
+  recado.value = null;
+  if (await venda.comecar({ texto })) {
+    avisarVenda('VOLTOU_A_VENDER');
+    return;
+  }
+  // O servidor, ou a tela, continua tentando: o campo mostra como está.
+  if (venda.estado) {
+    textoDaVenda.value = texto;
+    irPara('vender');
+    return;
+  }
+  avisarVenda('NAO_DEU', {
+    tom: 'neutro',
+    acao: {
+      texto: t(`${VENDA}.RECADO.DESFAZER`),
+      tocar: venderDeNovo(texto),
+    },
+  });
+};
+const pararVenda = async () => {
+  const { nome, sale } = venda;
+  const pausado = painel.value.care === 'paused';
+  if (!(await venda.pararDeVender())) {
+    avisarFalha();
+    return;
+  }
+  if (doAgente) {
+    emit('back');
+    return;
+  }
+  irPara('painel');
+  pedindoAviso.value = false;
+  avisarVenda(venda.soRecebe || pausado ? 'PAROU_DE_VENDER' : 'SEM_OFERTA', {
+    nome,
+    acao: pausado
+      ? undefined
+      : {
+          texto: t(`${VENDA}.RECADO.DESFAZER`),
+          tocar: venderDeNovo(sale.sells_text),
+        },
+  });
+};
+// "Guardar" no post ligado. Vazio é parar de vender; pausado, o mesmo toque volta a cuidar.
+const guardarVenda = async texto => {
+  if (!texto) {
+    pararVenda();
+    return;
+  }
+  const { care, message, para_quem: paraQuem, phrases, modes } = painel.value;
+  const cuidado =
+    care === 'paused'
+      ? { message, paraQuem, phrases, quem: { modes } }
+      : undefined;
+  if (await venda.comecar({ texto, cuidado })) comecouAVender();
+  else avisarFalhaDaVenda();
+};
+
+// "Cancelar": o servidor para de tentar e guarda o que ela escreveu para a próxima visita.
+const cancelarVenda = async () => {
+  if (!(await venda.pararDeVender())) {
+    avisarFalha();
+    return;
+  }
+  venda.largar();
+  avisarVenda('CANCELOU');
+};
+
+const porDeVolta = async () => {
+  const { nome } = venda;
+  recado.value = null;
+  const valeu = await venda.porDeVolta();
+  avisarVenda(valeu ? 'VOLTOU_AO_DIRECT' : 'NAO_DEU', {
+    nome,
+    tom: valeu ? 'verde' : 'neutro',
+  });
+};
+const tirarDoDirect = async () => {
+  const { name: nome } = venda.atendente;
+  recado.value = null;
+  if (!(await venda.tirarDoDirect())) {
+    avisarVenda('NAO_DEU', { tom: 'neutro' });
+    return;
+  }
+  avisarVenda('SAIU_DO_DIRECT', {
+    nome,
+    acao: venda.podePorDeVolta
+      ? { texto: t(`${VENDA}.RECADO.DESFAZER`), tocar: porDeVolta }
+      : undefined,
+  });
+};
+const pedirAviso = () => {
+  recado.value = null;
+  pedindoAviso.value = true;
+  focusHeading();
+};
+const disseOnde = chave => {
+  pedindoAviso.value = false;
+  if (tela.value === 'onde') umaTelaAtras();
+  avisoPronto.value = tela.value === 'painel';
+  avisarVenda(chave);
+  focusHeading();
+};
+watch(
+  () => props.target.id,
+  () => {
+    venda.largar();
+    passos.value = null;
+    guardado.value = null;
+    mensagemPronta.value = '';
+    pedindoAviso.value = false;
+    avisoPronto.value = false;
+  }
+);
+// O Painel chegou, e a página do agente pediu o campo. O agente que ela saiu para criar também pode ter ligado o post: falta vender.
+watch(
+  () => painel.value?.care,
+  care => {
+    const abre = abreNaVenda || daVolta.value?.texto;
+    if (care) abreNaVenda = false;
+    if (!abre || !on.value || !props.canManage) return;
+    if (tela.value !== 'painel') return;
+    if (!venda.vende && !venda.disponivel) return;
+    abrirVender();
+    caminho.value = [];
+  }
+);
+
+// Quem espera no Direct: com o WhatsApp, por lá; com o Direct aberto, na conversa; fechado, no comentário de onde a pessoa veio.
+const aindaNaoFalei = pessoa => () => {
+  devolver(falaNoDirect(pessoa));
+  if (pessoa.sale_id) marcarChamada(pessoa, false);
+  avisarVenda('VOLTOU_PARA_O_ALTO', {
+    nome: pessoa.name || t(`${FILA}.ALGUEM.INICIO`),
+    tom: 'neutro',
+  });
+};
+const chamar = pessoa => {
+  abrirOWhatsapp(pessoa);
+  resolver(falaNoDirect(pessoa));
+  if (pessoa.sale_id) marcarChamada(pessoa, true);
+  avisarVenda('ABRIMOS', {
+    nome: pessoa.name || t(`${FILA}.ALGUEM.MEIO`),
+    acao: {
+      texto: t(`${VENDA}.RECADO.AINDA_NAO`),
+      tocar: aindaNaoFalei(pessoa),
+    },
+  });
+};
+const responderNoDirect = pessoa => {
+  const { comment } = pessoa;
+  const noComentario =
+    !pessoa.direct_open &&
+    comment?.comment_id &&
+    props.canManage &&
+    respondeAqui(comment);
+  if (!noComentario) {
+    router.push(pessoa.conversation_path);
+    return;
+  }
+  const lido = painel.value.to_see?.find(({ id }) => id === comment.comment_id);
+  abrirResposta({
+    network: comment.network,
+    text: pessoa.said || '',
+    created_time: pessoa.at,
+    ...lido,
+    id: comment.comment_id,
+    nome: pessoa.name,
+    sale_id: pessoa.sale_id,
+  });
+};
+const abrirAgentes = () =>
+  router.push(accountScopedRoute('autonomia_agents_index'));
+const verQuemQuis = () =>
+  router.push(
+    accountScopedRoute('home', {}, { quis_comprar: painel.value.care_id })
+  );
+
 // O que cada botão da fila faz. Com o Direct aberto, "Responder" é na conversa.
 const FAZER = {
+  chamar: ({ pessoa }) => chamar(pessoa),
+  'responder-no-direct': ({ pessoa }) => responderNoDirect(pessoa),
   responder: ({ item }) => {
     if (item.direct_open && item.conversation_path)
       router.push(item.conversation_path);
@@ -971,12 +1396,23 @@ const pause = async () => {
   else avisarFalha();
 };
 const resume = async () => {
-  if (await voltar()) irPara('painel');
-  else avisarFalha();
+  if (!(await voltar())) {
+    avisarFalha();
+    return;
+  }
+  irPara('painel');
+  // Ela tinha saído do Direct: o mesmo toque a põe de volta (#4010).
+  if (venda.vende && !venda.atendente && venda.podePorDeVolta) porDeVolta();
 };
 const abrirOAgente = agentId =>
   router.push(accountScopedRoute('autonomia_agent_panel', { agentId }));
 const { copiado, copiar } = useCopiarLink();
+const rotuloDosPassos = computed(() => {
+  if (!passos.value?.comecar) return t(`${VENDA}.VENDER.BOTAO.GUARDAR`);
+  return t(
+    `${VENDA}.VENDER.BOTAO.${textoDaVenda.value.trim() ? 'VENDER' : 'RESPONDER'}`
+  );
+});
 
 // No anúncio, a foto e o nome vêm do próprio painel: a gestão do anúncio pode estar desligada.
 const cabecalho = computed(() => {
@@ -1026,10 +1462,17 @@ const travou = computed(
   () => !changing.value && (comConexao.value || Boolean(naoAbriu.value))
 );
 const comTopo = computed(
-  () => !painel.value || travou.value || (on.value && !changing.value)
+  () =>
+    !painel.value ||
+    travou.value ||
+    (on.value && !changing.value) ||
+    (vendeAoLigar.value && !passos.value)
 );
 const voltarPara = computed(() => {
-  if (cuidando.value && !changing.value && tela.value !== 'painel')
+  if (
+    doAgente ||
+    (cuidando.value && !changing.value && tela.value !== 'painel')
+  )
     return t(`${FILA}.VOLTAR`);
   return (
     props.backLabel ||
@@ -1068,6 +1511,15 @@ const voltarPara = computed(() => {
         aria-hidden="true"
       />
       <span class="min-w-0 flex-1 break-words">{{ linhaDoAlto.texto }}</span>
+      <button
+        v-if="linhaDoAlto.acao"
+        type="button"
+        data-venda-recado-acao
+        class="-me-2 min-h-11 shrink-0 border-0 bg-transparent px-2 text-base font-semibold text-inherit underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-current"
+        @click="linhaDoAlto.acao.tocar()"
+      >
+        {{ linhaDoAlto.acao.texto }}
+      </button>
     </p>
 
     <header v-if="!comTopo" class="flex items-center gap-4">
@@ -1203,8 +1655,45 @@ const voltarPara = computed(() => {
       </TopoDoCuidado>
 
       <template v-if="painel">
+        <VenderNoPost
+          v-if="on && !changing && canManage && tela === 'vender'"
+          :key="target.id"
+          v-model="textoDaVenda"
+          :nome="venda.nome"
+          :quem-entra="venda.quemEntra"
+          :vende="venda.vende"
+          ligado
+          :pausado="painel.care === 'paused'"
+          :estado="venda.estado"
+          :motivo="venda.motivo"
+          :indo="salvando"
+          :avisa-compra="avisos.avisos?.wants !== false"
+          :exemplo="venda.exemplo"
+          :post="topoDoPost"
+          :nome-do-post="nomeDoPost"
+          @comecar="guardarVenda"
+          @tentar="venda.tentarAgora"
+          @cancelar="cancelarVenda"
+          @parar="pararVenda"
+          @viu="venda.viu"
+        />
+        <QuandoTeAvisa
+          v-else-if="on && !changing && tela === 'avisos'"
+          :nome="venda.nome"
+          :avisos="avisos"
+          @onde="irPara('onde')"
+        />
+        <PedidoDeAviso
+          v-else-if="on && !changing && tela === 'onde'"
+          mudando
+          :nome="venda.nome"
+          :avisos="avisos"
+          :post="topoDoPost"
+          :nome-do-post="nomeDoPost"
+          @pronto="disseOnde"
+        />
         <CuidarAjustes
-          v-if="on && !changing && canManage && tela !== 'painel'"
+          v-else-if="on && !changing && canManage && tela !== 'painel'"
           :data="naTela"
           :post="topoDoPost"
           :nome-do-post="nomeDoPost"
@@ -1214,6 +1703,8 @@ const voltarPara = computed(() => {
           :responde-aqui="respondeAqui"
           :link-do-post="post?.link || ''"
           :outros="tela === 'outros'"
+          :venda="venda"
+          :avisos="avisos"
           :busy="salvando"
           @mudar="qual => change(qual === 'mensagem' ? 'mensagem' : null)"
           @pausar="pause"
@@ -1222,6 +1713,14 @@ const voltarPara = computed(() => {
           @fazer="fazer"
           @na-rede="foiParaARede = true"
           @mostrar="mostrarNoPost"
+          @vender="abrirVender"
+          @avisos="
+            irPara(
+              avisos.ligados.length && !avisos.temOnde && avisos.daParaEscolher
+                ? 'onde'
+                : 'avisos'
+            )
+          "
         />
         <template v-else-if="on && !changing">
           <CuidarLigado
@@ -1240,13 +1739,24 @@ const voltarPara = computed(() => {
             :busy="salvando"
             :sem-saida="semSaida"
             :sem-topo="comConexao || Boolean(naoAbriu)"
+            :venda="venda"
+            :avisos="avisos"
+            :pedindo-aviso="pedindoAviso"
+            :aviso-pronto="avisoPronto"
             @fazer="fazer"
             @na-rede="foiParaARede = true"
             @voltar-a-cuidar="resume"
             @escolher="change()"
             @abrir-agente="abrirOAgente"
+            @abrir-agentes="abrirAgentes"
             @outros="irPara('outros')"
             @ajustes="irPara('ajustes')"
+            @vender="abrirVender"
+            @quiseram="verQuemQuis"
+            @pedir-aviso="pedirAviso"
+            @aviso-pronto="disseOnde"
+            @tirar-do-direct="tirarDoDirect"
+            @por-de-volta="porDeVolta"
           />
           <AvisoRedeQueFaltou
             :network-status="networkStatus"
@@ -1277,7 +1787,47 @@ const voltarPara = computed(() => {
             :carregando="carregando"
             @tentar="carregar"
           />
+          <VenderNoPost
+            v-if="vendeAoLigar && !passos"
+            :key="`vender-${target.id}`"
+            v-model="textoDaVenda"
+            :nome="venda.nome"
+            :quem-entra="venda.quemEntra"
+            :estado="venda.estado"
+            :motivo="venda.motivo"
+            :indo="ligando || salvando"
+            :avisa-compra="avisos.avisos?.wants !== false"
+            :primeira="primeiraMensagem"
+            :exemplo="venda.exemplo"
+            :post="topoDoPost"
+            :nome-do-post="nomeDoPost"
+            @comecar="comecarNovo"
+            @tentar="venda.tentarAgora"
+            @cancelar="cancelarVenda"
+            @primeira="mudarAPrimeira"
+            @viu="venda.viu"
+          />
           <CuidarDono
+            v-else-if="vendeAoLigar"
+            :key="`passos-${target.id}`"
+            class="max-w-3xl"
+            :data="comoPainel(painel, cuidadoNovo())"
+            :preview="previa"
+            :promise="promessa"
+            :photo="comFoto ? foto : null"
+            :fix-photo="comFoto ? corrigirFoto : null"
+            :no-anuncio="origin === 'anuncio'"
+            changing
+            :abrir-em="passos.em"
+            :retomando="passos.retomando"
+            :rotulo="rotuloDosPassos"
+            :saving="salvando || ligando"
+            @done="guardarPassos"
+            @leave="fecharPassos"
+            @criar="guardarParaAVolta"
+          />
+          <CuidarDono
+            v-else
             :key="`${target.id}-${changing}`"
             class="max-w-3xl"
             :data="painel"
