@@ -11,7 +11,8 @@ require 'rails_helper'
 #     a entrega da cotação de auto (#3273), o PDF da Justos sem legenda; a entrega da
 #     minuta do seguro garantia (#3967), o PDF da Akad sem legenda, e a da apólice e dos
 #     boletos, também; o lembrete de vencimento da garantia (#3991), só o modelo aprovado pela Meta, fora da janela
-#     (dentro dela quem fala é o turno de evento). Um 11º ponto, ou um desses mudando o que grava,
+#     (dentro dela quem fala é o turno de evento); a entrega da apólice que o cliente pediu (#4146), o PDF sem legenda.
+#     Um 12º ponto, ou um desses mudando o que grava,
 #     reprova aqui: é assim que a frase pronta voltaria.
 #   - DINÂMICA: os caminhos reais do motor (começo, recusa, conclusão, falha, prazo, varredor, a execução que
 #     atravessou o deploy com as frases do especialista nos argumentos) rodam, e toda mensagem pública do bot na
@@ -53,7 +54,7 @@ RSpec.describe 'Fluxo assíncrono sem texto pronto' do # rubocop:disable RSpec/D
       parametros.arguments.arguments.select { |arg| arg.respond_to?(:elements) }.flat_map(&:elements)
     end
 
-    it 'so dez arquivos do fluxo criam mensagem' do
+    it 'so onze arquivos do fluxo criam mensagem' do
       criam = arquivos_do_fluxo.select { |caminho| criadores.any? { |criador| File.read(Rails.root.join(caminho)).include?(criador) } }
 
       expect(criam).to contain_exactly('app/services/autonomia/agents/tools/async_publisher.rb',
@@ -65,7 +66,16 @@ RSpec.describe 'Fluxo assíncrono sem texto pronto' do # rubocop:disable RSpec/D
                                        'app/services/autonomia/agents/tools/native/seguro_auto/entrega_da_cotacao.rb',
                                        'app/services/autonomia/agents/tools/native/seguro_garantia/entrega_da_minuta.rb',
                                        'app/services/autonomia/agents/tools/native/seguro_garantia/entrega_dos_documentos.rb',
-                                       'app/services/autonomia/agents/tools/native/seguro_garantia/lembrete_de_vencimento.rb')
+                                       'app/services/autonomia/agents/tools/native/seguro_garantia/lembrete_de_vencimento.rb',
+                                       'app/services/autonomia/agents/tools/native/seguros_do_cliente/entrega_da_apolice.rb')
+    end
+
+    # #4146: o PDF da apólice também sai sem legenda; quem fala depois dele é o modelo.
+    it 'a entrega da apolice so cria anexo, sem texto' do
+      chamada = chamadas_ao_builder('app/services/autonomia/agents/tools/native/seguros_do_cliente/entrega_da_apolice.rb').sole
+
+      expect(parametro(chamada, :content)).to eq('nil')
+      expect(parametro(chamada, :attachments)).to eq('[blob.signed_id]')
     end
 
     it 'o publicador so cria anexo, sem texto' do
