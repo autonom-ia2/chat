@@ -17,6 +17,9 @@ module Carteira::CorteDoHistorico
     corte.present? && corte > instante
   end
 
+  # -> o corte mais recente entre as conversas da ficha, ou nil: nada é cortado. Para o que não diz de que conversa veio.
+  def ultimo(conversation) = cortes(conversation).values.max
+
   # registros: mensagens ou ligações desta conversa. -> as que a IA pode ler.
   def nesta(registros, conversation)
     corte = desde(conversation)

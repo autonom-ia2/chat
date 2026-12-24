@@ -126,7 +126,7 @@ module Crm
           credential: resolved_credential,
           feature: 'follow_up', account: @card.account, pipeline: @card.pipeline
         )
-        @context ||= Crm::Ai::ContextBuilder.new(card: @card).perform
+        @context ||= Crm::Ai::ContextBuilder.new(card: @card, para: @follow_up.conversation).perform
 
         Crm::Ai::FollowUpComposer.new(
           card: @card,

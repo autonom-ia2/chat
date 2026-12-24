@@ -58,14 +58,20 @@ module Crm::FollowUps::RetornoPorModelo
     marca = Crm::FollowUps::Preflight.marca_vigente(@follow_up)
     return unless marca && @send_mode == :choose_template && composicao_ainda_vale?(marca)
 
-    @context ||= Crm::Ai::ContextBuilder.new(card: @card).perform
+    @context ||= Crm::Ai::ContextBuilder.new(card: @card, para: @follow_up.conversation).perform
     marca['composicao']
   end
 
   def composicao_ainda_vale?(marca)
     feita_em = parse_time(marca['at'])
     marca['composicao'].is_a?(Hash) && feita_em.present? && base_metadata['callback_retries'].to_i.zero? &&
-      @now - feita_em <= Crm::FollowUps::Preflight::VALIDADE && marca['candidatos'] == assinatura_dos_candidatos
+      @now - feita_em <= Crm::FollowUps::Preflight::VALIDADE && marca['candidatos'] == assinatura_dos_candidatos && !trocou_de_numero?(feita_em)
+  end
+
+  # A ficha passou para outro número depois da composição (#4161): compõe de novo, com o que veio depois da troca.
+  def trocou_de_numero?(feita_em)
+    corte = Carteira::CorteDoHistorico.ultimo(@follow_up.conversation)
+    corte.present? && corte > feita_em
   end
 
   def assinatura_dos_candidatos

@@ -41,10 +41,13 @@ module Crm
       # janela (#1926): :avaliacao é a avaliação de etapa (Crm::Ai::Evaluator), que lê até MAX_MESSAGES_CAP mensagens
       # (#janela_por_conversa). Os outros leitores seguem com MAX_RECENT_MESSAGES por conversa.
       # ate (#1920): o card como estava no instante em que uma pessoa decidiu a etapa (evidência e raio-x das frases).
-      def initialize(card:, fora: [], memoria: false, janela: :curta, pedido_anterior: false, ate: nil) # rubocop:disable Metrics/ParameterLists
+      # para (#4161): a conversa que vai receber o que a IA escrever (a retomada e o retorno combinado). Só ela acompanha a troca de número da
+      # ficha (Carteira::CorteDoHistorico); quem escreve para a equipe não passa nada, e lê tudo.
+      def initialize(card:, fora: [], memoria: false, janela: :curta, pedido_anterior: false, ate: nil, para: nil) # rubocop:disable Metrics/ParameterLists
         @card = card
         @fora = fora
         @ate = ate
+        @para = para
         @numeracao = Crm::Memoria::ParaAvaliacao::Numeracao.new if memoria
         @janela = janela
         @pedido_anterior = pedido_anterior
@@ -54,7 +57,7 @@ module Crm
         return historico if @ate
 
         {
-          summary: ai_metadata['summary'].to_s,
+          summary: resumo,
           recent_messages: recent_messages,
           current_stage: {
             id: @card.stage_id,
@@ -86,6 +89,9 @@ module Crm
       def mensagens = recent_messages
 
       private
+
+      # O resumo é da conversa inteira.
+      def resumo = @para && Carteira::CorteDoHistorico.ultimo(@para) ? '' : ai_metadata['summary'].to_s
 
       def escopo_do_historico(conversation)
         escopo = Message.sem_importadas.where(conversation_id: conversation.id, private: false)
@@ -321,6 +327,7 @@ module Crm
       def latest_for(conversation_id)
         escopo = Message.sem_importadas.where(conversation_id: conversation_id, private: false)
         escopo = escopo.where(created_at: ..@ate) if @ate
+        escopo = Carteira::CorteDoHistorico.na_ficha(escopo, @para) if @para
         escopo = Crm::Ai::Ligacoes.com_linhas(escopo, @card.account_id, conversation_id)
         escopo.where('messages.status IS DISTINCT FROM ?', Message.statuses[:failed])
               .includes(:attachments)
