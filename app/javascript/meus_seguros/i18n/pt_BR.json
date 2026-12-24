@@ -19,7 +19,7 @@
     },
     "QUANDO": {
       "VALE": "Vale até {data}",
-      "VAI_VALER": "Começa a valer em {data}",
+      "VAI_VALER": "Começa em {data}",
       "VENCEU": "Venceu em {data}"
     },
     "ASSISTENCIA": {

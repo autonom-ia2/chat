@@ -17,7 +17,9 @@ const CARRO = {
   comeca: '2026-01-10',
   termina: '2027-07-13',
   temPdf: true,
-  assistencia: [{ nome: 'Assistência 24 horas', telefone: '0800 000 0004' }],
+  assistencia: [
+    { nome: 'Guincho', telefone: '0800 000 0004', principal: true },
+  ],
 };
 const casa = mais => ({ ...CARRO, id: 2, tipo: 'residencial', ...mais });
 
@@ -178,6 +180,38 @@ describe('os seguros', () => {
     expect(w.text()).toContain('Venceu em 4 de dezembro de 2026');
     expect(w.find('[data-renovar]').exists()).toBe(true);
     expect(w.find('[data-assistencia]').exists()).toBe(false);
+  });
+
+  it('sem saber qual é o socorro principal, mostra todos com o próprio nome e nenhum no botão forte', async () => {
+    const w = await comSeguros([
+      {
+        ...CARRO,
+        assistencia: ['Assistência residencial', 'Vidros', 'Guincho'].map(
+          (nome, i) => ({
+            nome,
+            telefone: `0800 000 001${i}`,
+            principal: false,
+          })
+        ),
+      },
+    ]);
+    expect(w.find('[data-assistencia]').exists()).toBe(false);
+    expect(w.find('[data-outros-telefones]').exists()).toBe(false);
+    expect(w.findAll('[data-telefone]').map(item => item.text())).toEqual([
+      'Assistência residencial0800 000 0010',
+      'Vidros0800 000 0011',
+      'Guincho0800 000 0012',
+    ]);
+    expect(w.text()).not.toContain('Ligar para a assistência');
+  });
+
+  it('o que ainda não começou só mostra a apólice', async () => {
+    const w = await comSeguros([
+      { ...CARRO, situacao: 'vai_valer', comeca: '2027-01-05' },
+    ]);
+    expect(w.text()).toContain('Começa em 5 de janeiro de 2027');
+    expect(w.text()).not.toContain('0800');
+    expect(w.find('[data-pdf]').exists()).toBe(true);
   });
 
   it('dois telefones ficam à vista; três recolhem', async () => {

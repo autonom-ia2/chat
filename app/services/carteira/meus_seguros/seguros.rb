@@ -10,15 +10,19 @@
 # existisse, e a tela oferece pedir a apólice.
 #
 # O telefone da assistência é o que está escrito na apólice (Carteira::Coberturas). Sem ele, a tela oferece pedir à
-# corretora: nenhum número é inventado. Não saem o CPF, o nascimento, a placa, o CEP, o preço nem o número da apólice.
+# corretora: nenhum número é inventado. O botão forte é só do que a leitura marcou como o socorro principal (SOCORRO): sem a
+# marca, a página mostra cada telefone com o nome da cobertura dele, e não escolhe por ninguém.
+#
+# Não saem o CPF, o nascimento, a placa, o CEP, o preço nem o número da apólice.
 class Carteira::MeusSeguros::Seguros
   RECENTE = 60.days
   VALE = 'vale'.freeze
   VAI_VALER = 'vai_valer'.freeze
   VENCEU = 'venceu'.freeze
   ORDEM = [VALE, VAI_VALER, VENCEU].freeze
-  NOME_MAXIMO = 50
-  ASSISTENCIA = 'assist'.freeze
+  NOME_MAXIMO = 80
+  # A marca que a leitura da apólice põe na linha do socorro principal daquele seguro (o guincho no carro, a assistência na casa).
+  SOCORRO = 'socorro'.freeze
   DIGITOS = '^0-9'.freeze
 
   def initialize(contato)
@@ -79,18 +83,21 @@ class Carteira::MeusSeguros::Seguros
       assistencia: assistencia(apolice) }
   end
 
-  # Um por número: a mesma central costuma estar em várias coberturas. A cobertura que se chama assistência vem primeiro: é o
-  # telefone que a tela põe no botão.
+  # Um por número, com o nome de cada cobertura que o usa: a mesma central costuma atender várias. Só um é o principal.
   def assistencia(apolice)
-    todos = Array(Carteira::Coberturas.de(apolice).to_h['linhas']).select { |linha| linha['contratada'] }.flat_map { |linha| telefones(linha) }
-    primeiro, resto = todos.partition { |item| item[:nome].downcase.include?(ASSISTENCIA) }
-    [*primeiro, *resto].uniq { |item| digitos(item[:telefone]) }
+    linhas = Array(Carteira::Coberturas.de(apolice).to_h['linhas']).select { |linha| linha['contratada'] }
+    todos = linhas.flat_map { |linha| telefones(linha) }
+    socorro = todos.find { |item| item[:socorro] }
+    todos.group_by { |item| digitos(item[:telefone]) }.map do |numero, iguais|
+      { nome: iguais.pluck(:nome).uniq.join(', ').truncate(NOME_MAXIMO), telefone: iguais.first[:telefone],
+        principal: socorro.present? && digitos(socorro[:telefone]) == numero }
+    end
   end
 
   # "4004-1234/0800 000 0004" são dois.
   def telefones(linha)
     linha['telefone'].to_s.split('/').map(&:strip).reject { |telefone| digitos(telefone).empty? }
-                     .map { |telefone| { nome: linha['nome'].to_s.truncate(NOME_MAXIMO), telefone: telefone } }
+                     .map { |telefone| { nome: linha['nome'].to_s, telefone: telefone, socorro: linha[SOCORRO] == true } }
   end
 
   def digitos(telefone) = telefone.delete(DIGITOS)

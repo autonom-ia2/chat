@@ -52,16 +52,32 @@ RSpec.describe Carteira::MeusSeguros::Seguros, :aggregate_failures do
     expect(described_class.new(marina).vazio?).to be(true)
   end
 
-  it 'o telefone é o da apólice, o da assistência primeiro, um por número, e nenhum quando ela não diz' do
-    carro = guardar_pdf_na(criar_apolice(marina))
-    expect(na_tela.sole[:assistencia]).to eq([])
+  describe 'o telefone da assistência' do
+    let(:carro) { guardar_pdf_na(criar_apolice(marina, tipo: 'auto')) }
 
-    linhas = [{ 'nome' => 'Vidros', 'contratada' => true, 'telefone' => '0800 000 0012' },
-              { 'nome' => 'Carro reserva', 'contratada' => false, 'telefone' => '0800 000 0099' },
-              { 'nome' => 'Assistência 24 horas', 'contratada' => true, 'telefone' => '4004-0001/0800 000 0004' },
-              { 'nome' => 'Chaveiro', 'contratada' => true, 'telefone' => '0800-000-0004' }]
-    carro.reload.update!(coberturas: { 'linhas' => linhas }, coberturas_do_pdf: carro.pdf.blob_id)
+    def telefones(*linhas)
+      carro.reload.update!(coberturas: { 'linhas' => linhas }, coberturas_do_pdf: carro.pdf.blob_id)
+      na_tela.sole[:assistencia]
+    end
 
-    expect(na_tela.sole[:assistencia].pluck(:telefone)).to eq(['4004-0001', '0800 000 0004', '0800 000 0012'])
+    def linha(nome, telefone, **mais) = { 'nome' => nome, 'contratada' => true, 'telefone' => telefone, **mais.stringify_keys }
+
+    it 'é o da apólice, um por número com o nome de cada cobertura, e nenhum quando ela não diz' do
+      carro
+      expect(na_tela.sole[:assistencia]).to eq([])
+
+      lidos = telefones(linha('Vidros', '0800 000 0012'), linha('Carro reserva', '0800 000 0099', contratada: false),
+                        linha('Assistência 24 horas', '4004-0001/0800 000 0004'), linha('Chaveiro', '0800-000-0004'))
+      expect(lidos.map { |item| item.values_at(:nome, :telefone) })
+        .to eq([['Vidros', '0800 000 0012'], ['Assistência 24 horas', '4004-0001'], ['Assistência 24 horas, Chaveiro', '0800 000 0004']])
+    end
+
+    it 'o principal é o que a leitura marcou, e não o que se chama assistência; sem a marca, nenhum é' do
+      linhas = [linha('Assistência residencial', '0800 000 0011'), linha('Vidros', '0800 000 0012'), linha('Guincho', '0800 000 0004')]
+      expect(telefones(*linhas).pluck(:principal)).to eq([false, false, false])
+
+      linhas.last['socorro'] = true
+      expect(telefones(*linhas).select { |item| item[:principal] }.pluck(:nome)).to eq(['Guincho'])
+    end
   end
 end

@@ -25,7 +25,8 @@ const ICONES = {
 };
 const PERTO_DO_FIM = 30;
 
-// Dois telefones cabem à vista; a partir de três, os outros ficam recolhidos.
+// Com o socorro principal no botão, os outros se recolhem a partir de dois. Sem saber qual é o principal, todos ficam à
+// vista, com o nome da cobertura e o mesmo peso: quem está na estrada não pode ligar para o lugar errado.
 const RECOLHE_COM = 2;
 const outrosAbertos = ref(false);
 
@@ -38,12 +39,12 @@ const nome = computed(() =>
     : tm(`TIPOS.${tipo.value.toUpperCase()}`)
 );
 const venceu = computed(() => props.seguro.situacao === 'venceu');
+// O telefone é para usar o seguro: o que ainda não começou só mostra a apólice.
+const vale = computed(() => props.seguro.situacao === 'vale');
 // O selo só aparece quando pede atenção: o resto a data já diz. O que já foi renovado não pede nada.
 const vencendo = computed(
   () =>
-    props.seguro.situacao === 'vale' &&
-    props.seguro.dias <= PERTO_DO_FIM &&
-    !props.seguro.renovado
+    vale.value && props.seguro.dias <= PERTO_DO_FIM && !props.seguro.renovado
 );
 const quando = computed(() => {
   const { situacao, comeca, termina } = props.seguro;
@@ -62,9 +63,12 @@ const pedir = chave =>
 const renovar = computed(
   () => (venceu.value || vencendo.value) && pedir('RENOVAR.TEXTO')
 );
-const principal = computed(() => props.seguro.assistencia?.[0]);
-const outros = computed(() => (props.seguro.assistencia || []).slice(1));
-const recolhe = computed(() => outros.value.length >= RECOLHE_COM);
+const telefones = computed(() => props.seguro.assistencia || []);
+const principal = computed(() => telefones.value.find(item => item.principal));
+const outros = computed(() => telefones.value.filter(item => !item.principal));
+const recolhe = computed(
+  () => principal.value && outros.value.length >= RECOLHE_COM
+);
 const ligar = telefone => `tel:${soDigitos(telefone)}`;
 </script>
 
@@ -96,7 +100,7 @@ const ligar = telefone => `tel:${soDigitos(telefone)}`;
         <span
           v-if="vencendo"
           data-selo
-          class="rounded-full bg-bk-warn px-3 py-0.5 text-sm font-semibold text-bk-warn-ink"
+          class="rounded-full bg-bk-warn px-3 py-1 text-sm font-semibold text-bk-warn-ink"
         >
           {{ tm('VENCE_EM', { count: seguro.dias }, seguro.dias) }}
         </span>
@@ -105,48 +109,51 @@ const ligar = telefone => `tel:${soDigitos(telefone)}`;
 
     <div class="flex flex-col gap-3">
       <template v-if="!venceu">
-        <AcaoDoSeguro
-          v-if="principal"
-          data-assistencia
-          forte
-          icone="i-lucide-phone"
-          :titulo="outros.length ? principal.nome : tm('ASSISTENCIA.LIGAR')"
-          :detalhe="principal.telefone"
-          :href="ligar(principal.telefone)"
-        />
-        <AcaoDoSeguro
-          v-else-if="whatsapp"
-          data-assistencia
-          fora
-          icone="i-ri-whatsapp-line"
-          :titulo="tm('ASSISTENCIA.PEDIR')"
-          :href="pedir('ASSISTENCIA.PEDIR_TEXTO')"
-        />
-        <button
-          v-if="recolhe"
-          type="button"
-          data-outros-telefones
-          class="flex min-h-12 w-full items-center gap-2 rounded-xl bg-transparent px-4 text-start text-base font-semibold text-[var(--brand)] hover:bg-bk-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--brand)]"
-          :aria-expanded="outrosAbertos"
-          @click="outrosAbertos = !outrosAbertos"
-        >
-          <span class="flex w-8 shrink-0 justify-center" aria-hidden="true">
-            <span
-              class="i-lucide-chevron-down size-6 transition"
-              :class="{ 'rotate-180': outrosAbertos }"
-            />
-          </span>
-          {{ tm('ASSISTENCIA.OUTROS') }}
-        </button>
-        <template v-if="outrosAbertos || !recolhe">
+        <template v-if="vale">
           <AcaoDoSeguro
-            v-for="item in outros"
-            :key="item.telefone"
+            v-if="principal"
+            data-assistencia
+            forte
             icone="i-lucide-phone"
-            :titulo="item.nome"
-            :detalhe="item.telefone"
-            :href="ligar(item.telefone)"
+            :titulo="tm('ASSISTENCIA.LIGAR')"
+            :detalhe="principal.telefone"
+            :href="ligar(principal.telefone)"
           />
+          <AcaoDoSeguro
+            v-else-if="!telefones.length && whatsapp"
+            data-assistencia
+            fora
+            icone="i-ri-whatsapp-line"
+            :titulo="tm('ASSISTENCIA.PEDIR')"
+            :href="pedir('ASSISTENCIA.PEDIR_TEXTO')"
+          />
+          <button
+            v-if="recolhe"
+            type="button"
+            data-outros-telefones
+            class="flex min-h-12 w-full items-center gap-2 rounded-xl bg-transparent px-4 text-start text-base font-semibold text-[var(--brand)] hover:bg-bk-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--brand)]"
+            :aria-expanded="outrosAbertos"
+            @click="outrosAbertos = !outrosAbertos"
+          >
+            <span class="flex w-8 shrink-0 justify-center" aria-hidden="true">
+              <span
+                class="i-lucide-chevron-down size-6 transition"
+                :class="{ 'rotate-180': outrosAbertos }"
+              />
+            </span>
+            {{ tm('ASSISTENCIA.OUTROS') }}
+          </button>
+          <template v-if="outrosAbertos || !recolhe">
+            <AcaoDoSeguro
+              v-for="item in outros"
+              :key="item.telefone"
+              data-telefone
+              icone="i-lucide-phone"
+              :titulo="item.nome"
+              :detalhe="item.telefone"
+              :href="ligar(item.telefone)"
+            />
+          </template>
         </template>
         <AcaoDoSeguro
           v-if="seguro.temPdf"
