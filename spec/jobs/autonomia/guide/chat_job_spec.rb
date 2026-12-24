@@ -110,6 +110,17 @@ RSpec.describe Autonomia::Guide::ChatJob do
         .to include('status' => 'done', 'junto_de' => novas.last)
     end
 
+    it 'um erro ao marcar as outras mensagens não esconde a pergunta seguinte, que já está na fila', :aggregate_failures do
+      novas = escrever_durante('e mais uma', 'chama de Vendas')
+      allow(Autonomia::Guide::Pedido).to receive(:concluir).and_call_original
+      allow(Autonomia::Guide::Pedido).to receive(:concluir).with(novas.first, anything).and_raise(Redis::TimeoutError)
+      allow(Autonomia::Guide::Turno).to receive(:nao_entrou_na_fila)
+
+      expect { rodar }.to have_enqueued_job(described_class).with(novas.last, anything)
+      expect(Autonomia::Guide::Pedido.ler(pedido, account: conta, user: admin)).to include('seguinte' => novas.last, 'tardias' => novas)
+      expect(Autonomia::Guide::Turno).not_to have_received(:nao_entrou_na_fila)
+    end
+
     it 'segue adiante mesmo quando o turno falha' do
       novas = escrever_durante('tenta de novo', falha: true)
 

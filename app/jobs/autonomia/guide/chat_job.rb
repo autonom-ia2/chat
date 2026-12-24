@@ -191,7 +191,7 @@ class Autonomia::Guide::ChatJob < ApplicationJob
     adiante[0...-1].each { |junta| ::Autonomia::Guide::Turno.juntar(junta['id'], seguinte) }
     ::Autonomia::Guide::Turno.reabrir(seguinte)
     self.class.enfileirar(seguinte, pergunta_seguinte(seguinte, adiante, pergunta))
-    adiante[0...-1].each { |junta| ::Autonomia::Guide::Pedido.concluir(junta['id'], { 'junto_de' => seguinte }) }
+    apontar_para(seguinte, adiante[0...-1])
     { 'seguinte' => seguinte, 'tardias' => adiante.pluck('id') }
   rescue StandardError => e
     # A resposta deste pedido sai mesmo assim. A pergunta seguinte termina em falha: ao reabrir a conversa, a tela
@@ -199,6 +199,13 @@ class Autonomia::Guide::ChatJob < ApplicationJob
     Rails.logger.error("[autonomia][guide][chat_job] pergunta seguinte pedido=#{seguinte} mensagens=#{adiante.size} #{e.class}")
     ::Autonomia::Guide::Turno.nao_entrou_na_fila(seguinte, e) if seguinte
     {}
+  end
+
+  # A pergunta seguinte já está na fila: um erro aqui não a torna "não enviada". A tela sabe dela por `tardias`.
+  def apontar_para(seguinte, juntas)
+    juntas.each { |junta| ::Autonomia::Guide::Pedido.concluir(junta['id'], { 'junto_de' => seguinte }) }
+  rescue StandardError => e
+    Rails.logger.warn("[autonomia][guide][chat_job] juntas da pergunta seguinte pedido=#{seguinte} #{e.class}")
   end
 
   # O encerramento parou depois de mandar a pergunta seguinte e antes de fechar este pedido (#4083): ela já anda, e não
