@@ -697,7 +697,12 @@ const classeDoPainel = computed(() =>
         @close="closePanel"
       />
 
-      <div v-if="vendoHistorico" class="flex-1 flex px-4 py-4 overflow-y-auto">
+      <!-- `relative` nas três áreas que rolam: sem ele, os textos só para leitor de tela
+           escapam delas e esticam a página inteira até uma área em branco. -->
+      <div
+        v-if="vendoHistorico"
+        class="relative flex-1 flex px-4 py-4 overflow-y-auto"
+      >
         <GuideHistorico
           :conversa-atual="store.conversaAtual()"
           :aba-inicial="abaDoHistorico"
@@ -709,7 +714,7 @@ const classeDoPainel = computed(() =>
 
       <div
         v-else-if="vendoMemoria"
-        class="flex-1 flex px-4 py-4 overflow-y-auto"
+        class="relative flex-1 flex px-4 py-4 overflow-y-auto"
       >
         <GuideMemoria @perguntar="sendMessage" />
       </div>
@@ -722,7 +727,7 @@ const classeDoPainel = computed(() =>
         aria-live="polite"
         :aria-busy="ocupado ? 'true' : 'false'"
         :aria-label="$t('AUTONOMIA_GUIDE.A11Y.LOG')"
-        class="isolate flex-1 flex px-4 py-4 overflow-y-auto items-start bg-n-slate-2 [container-type:size]"
+        class="relative isolate flex-1 flex px-4 py-4 overflow-y-auto items-start bg-n-slate-2 [container-type:size]"
         @keydown="rolouPeloTeclado"
         @pointerdown.self="pegouABarra"
         @wheel.passive="pessoaRolou"

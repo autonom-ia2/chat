@@ -1609,6 +1609,10 @@ describe('AutonomiaGuideContainer', () => {
     expect(AutonomiaGuideAPI.memorias).toHaveBeenCalled();
     expect(wrapper.find('[data-secao="pessoais"]').exists()).toBe(true);
     expect(wrapper.find('[role="log"]').isVisible()).toBe(false);
+    // #4085 — sem isto, o texto só para leitor de tela estica a página inteira.
+    const areas = wrapper.findAll('.overflow-y-auto.flex-1');
+    expect(areas.length).toBe(2);
+    areas.forEach(area => expect(area.classes()).toContain('relative'));
   });
 
   // #944 — o link do push e do e-mail do aviso urgente abre o Guia.
