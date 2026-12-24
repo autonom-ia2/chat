@@ -195,8 +195,11 @@ class Autonomia::Guide::Contexto
   # do número faz parte da conferência, senão o 5 casaria com o 55.
   FIM_DO_VALOR = [',', '}'].freeze
 
-  def leu?(valor)
-    marcas = FIM_DO_VALOR.flat_map { |fim| ["\"id\":#{valor}#{fim}", "\"id\":\"#{valor}\"#{fim}"] }
+  # Como a leitura de outro registro (o card, a mensagem) mostra a conversa dele. É o número da tela (`NumeroDaConversa`).
+  CONVERSA = %w[id conversation_id conversation_display_id conversation.id conversation.display_id].freeze
+
+  def leu?(valor, chaves = %w[id])
+    marcas = chaves.product(FIM_DO_VALOR).flat_map { |chave, fim| ["\"#{chave}\":#{valor}#{fim}", "\"#{chave}\":\"#{valor}\"#{fim}"] }
     Array(@leituras).any? { |texto| marcas.any? { |marca| texto.include?(marca) } }
   end
 
@@ -208,10 +211,13 @@ class Autonomia::Guide::Contexto
   #
   # #934 — o `corpo` também aponta registro: `ids` e `*_ids` de uma ação em
   # lote. Sem isso, "move esses" levaria junto um id chutado ao lado dos lidos.
-  def nao_lidos(parametros, corpo = {})
+  #
+  # `rota`: a da ação. Em `conversations/:id/...`, o `:id` é de uma conversa.
+  def nao_lidos(parametros, corpo = {}, rota: nil)
+    da_conversa = rota.to_s.split.last.to_s.start_with?('conversations/:id')
     do_caminho = parametros.to_h.select do |nome, valor|
       nome = nome.to_s
-      (nome == 'id' || nome.end_with?('Id') || nome.end_with?('_id')) && !leu?(valor)
+      (nome == 'id' || nome.end_with?('Id') || nome.end_with?('_id')) && !leu?(valor, chaves_de(nome, da_conversa))
     end
     do_caminho.merge(ids_nao_lidos_do_corpo(corpo))
   end
@@ -223,9 +229,13 @@ class Autonomia::Guide::Contexto
     corpo.each_with_object({}) do |(nome, valor), saida|
       next unless lista_de_ids?(nome.to_s) && !valor.is_a?(Hash)
 
-      faltam = Array(valor).reject { |id| leu?(id) }
+      faltam = Array(valor).reject { |id| leu?(id, chaves_de(nome.to_s, corpo.with_indifferent_access[:type] == 'Conversation')) }
       saida[nome.to_s] = faltam.join(', ') if faltam.any?
     end
+  end
+
+  def chaves_de(nome, da_conversa)
+    nome.start_with?('conversation_id') || (da_conversa && %w[id ids].include?(nome)) ? CONVERSA : %w[id]
   end
 
   def lista_de_ids?(nome)
