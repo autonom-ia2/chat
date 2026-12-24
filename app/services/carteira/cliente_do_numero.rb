@@ -42,7 +42,10 @@ class Carteira::ClienteDoNumero
   # -> nil quando não dá para saber de que número é a conversa. delivery: o turno do agente.
   def self.da_conversa(conversation, delivery)
     numero = Carteira::NumeroDaConversa.da(conversation, ligacao: delivery.ligacao)
-    new(conversation.account, conversation.contact_inbox, numero: numero, ouvido: delivery.ouvido) if numero
+    return if numero.nil?
+
+    delivery.seguro_para!
+    new(conversation.account, conversation.contact_inbox, numero: numero, ouvido: delivery.ouvido)
   end
 
   # numero: Carteira::NumeroDaConversa ou Carteira::PessoaDoCanal; sem ele, o do vínculo (WhatsApp oficial).

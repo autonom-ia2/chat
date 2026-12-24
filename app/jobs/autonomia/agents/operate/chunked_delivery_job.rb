@@ -102,6 +102,7 @@ module Autonomia
           when :pessoa_respondeu then avisar_pessoa_respondeu(agent_inbox, conversation, reply_to_message_id, index)
           when :turno_mudou then pedir_avaliacao(conversation, meta) if index.positive?
           when :respondida_junto then rastro_de_respondida_junto(conversation, reply_to_message_id)
+          when :destino_mudou then seguir_com_o_destino_novo(conversation, agent_inbox, reply_to_message_id, index, meta)
           end
         end
 
@@ -129,6 +130,7 @@ module Autonomia
         # nova não a corta: vale sem olhar o stamp (FalaDaCadeia.comecada?). O 1º pedaço sempre confere. Elegibilidade,
         # `ja_postado` e `pessoa_respondeu` seguem conferidos em todo pedaço.
         # #3225: `respondida_junto` (1º pedaço, com a flag): o turno que estava falando leu esta mensagem e já respondeu.
+        # #4147: `destino_mudou`, em todo pedaço: a resposta fala do seguro, e a conversa passou a entregar a outra pessoa.
         def motivo_da_parada(conversation, agent_inbox, reply_to_message_id, index, meta = {})
           comecada = FalaDaCadeia.comecada?(agent_inbox.agent, conversation.inbox, index)
           return :turno_mudou unless comecada || current_turn?(conversation, reply_to_message_id, meta, agent_inbox.agent)
@@ -136,7 +138,7 @@ module Autonomia
           return :ja_postado if chunk_posted?(conversation, reply_to_message_id, index)
           return :respondida_junto if respondida_junto?(conversation, agent_inbox, reply_to_message_id, index)
 
-          :pessoa_respondeu if ::Autonomia::Agents::Operate::PessoaDaEquipe.respondeu_depois?(conversation, reply_to_message_id)
+          pessoa_ou_destino(conversation, reply_to_message_id, meta)
         end
 
         # Mesmo rastro do silêncio do Responder (ids e rótulo, nada do texto), com o pedaço em que a cadeia parou: o log e

@@ -71,6 +71,19 @@ RSpec.describe Carteira::NumeroDaConversa, :aggregate_failures do
     expect(consulta.no_turno?(conversa.reload)).to be(false)
   end
 
+  it 'a consulta guarda para onde a resposta vai, e a troca depois dela é vista, sem perguntar nada ao WhatsApp' do
+    destino = Autonomia::Agents::Operate::DestinoDoSeguro
+    endereco!(chat_id: '5511900000031@c.us')
+    delivery = Autonomia::Agents::Tools::Delivery.new(conversation: conversa.reload, agent_inbox: nil, origin_message_id: 1)
+    expect(delivery.destino_do_seguro).to be_nil
+
+    consulta.new(agent: agent, params: {}, delivery: delivery).call
+    expect(destino.mudou?(conversa.reload, delivery.destino_do_seguro)).to be(false)
+
+    endereco!(chat_id: '123456789@lid')
+    expect(destino.mudou?(conversa.reload, delivery.destino_do_seguro)).to be(true)
+  end
+
   it 'a confirmação vale só para o número que confirmou' do
     endereco!(chat_id: '5511900000031@c.us')
     disse("Meu CPF é #{cpf}")
