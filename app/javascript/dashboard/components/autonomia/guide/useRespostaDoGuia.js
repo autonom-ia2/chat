@@ -515,20 +515,32 @@ export function useRespostaDoGuia({
   // só da próxima; na seguinte, a etiqueta volta.
   const telaAtual = computed(() => contextoAtual(route));
   const semTelaNaProxima = ref(false);
-  const telaDaPergunta = () => {
-    const tela = semTelaNaProxima.value ? undefined : telaAtual.value;
-    semTelaNaProxima.value = false;
-    return tela;
+  const contextoDeAgora = () => ({
+    routeContext: route.name,
+    // #859 — o registro aberto (ex.: a automação 42); o servidor guarda só números.
+    routeParams: { ...route.params },
+    tela: semTelaNaProxima.value ? undefined : telaAtual.value,
+  });
+  // #4197 — a tela do toque de enviar o áudio, que ainda pode esperar o Guia terminar.
+  let contextoDaVoz = null;
+  const prenderTelaDaVoz = () => {
+    contextoDaVoz = contextoDeAgora();
   };
+  watch(
+    gravandoVoz,
+    gravando => {
+      if (!gravando) contextoDaVoz = null;
+    },
+    { flush: 'sync' }
+  );
   // A mensagem que vai outra vez leva o que ia na primeira: a pessoa pode ter mudado de
   // tela, ou tirado a tela da pergunta (#4189).
-  const contextoDa = registro =>
-    store.contextoDaPergunta(registro.id, () => ({
-      routeContext: route.name,
-      // #859 — o registro aberto (ex.: a automação 42); o servidor guarda só números.
-      routeParams: { ...route.params },
-      tela: telaDaPergunta(),
-    }));
+  const contextoDa = (registro, guardado = null) =>
+    store.contextoDaPergunta(registro.id, () => {
+      const contexto = guardado || contextoDeAgora();
+      semTelaNaProxima.value = false;
+      return contexto;
+    });
 
   const requestReply = async (requestAccount, message, requestId, registro) => {
     const chave = store.abrirPendente(requestAccount, cracha);
@@ -998,8 +1010,8 @@ export function useRespostaDoGuia({
     const registro = store.addUserMessage('', {
       voz: { audio, url: URL.createObjectURL(audio), duracao },
     });
-    // A tela é a de agora: a pessoa pode mudar de lugar enquanto o áudio vira texto (#4197).
-    contextoDa(registro);
+    // Antes de o áudio virar texto: a pessoa pode mudar de lugar enquanto isso (#4197).
+    contextoDa(registro, contextoDaVoz);
     transcreverMensagem(registro, conta, pedido);
     return true;
   };
@@ -1057,6 +1069,7 @@ export function useRespostaDoGuia({
     sendMessage,
     tentarDeNovo,
     enviarVoz,
+    prenderTelaDaVoz,
     tentarVozDeNovo,
     reenviar,
     anexarArquivo,

@@ -1289,6 +1289,49 @@ describe('AutonomiaGuideContainer — voz e anexos', () => {
     );
   });
 
+  it('o áudio que esperou o Guia terminar leva a tela do toque de enviar', async () => {
+    pedidoAberto();
+    AutonomiaGuideAPI.transcrever.mockResolvedValue({
+      data: { texto: 'mova esses' },
+    });
+    const antes = rotaAtual.name;
+    rotaAtual.name = 'crm_kanban_index';
+    wrapper = mountGuide();
+    composer().vm.$emit('gravando', true);
+    composer().vm.$emit('falou');
+    rotaAtual.name = 'agent_list';
+    composer().props('onEnviarVoz')({ audio, duracao: 4 });
+    composer().vm.$emit('gravando', false);
+    await flushPromises();
+    rotaAtual.name = antes;
+
+    expect(AutonomiaGuideAPI.chat).toHaveBeenCalledWith(
+      expect.objectContaining({ routeContext: 'crm_kanban_index' })
+    );
+  });
+
+  it('o áudio apagado não deixa a tela dele para o próximo', async () => {
+    pedidoAberto();
+    AutonomiaGuideAPI.transcrever.mockResolvedValue({
+      data: { texto: 'mova esses' },
+    });
+    const antes = rotaAtual.name;
+    rotaAtual.name = 'crm_kanban_index';
+    wrapper = mountGuide();
+    composer().vm.$emit('gravando', true);
+    composer().vm.$emit('falou');
+    composer().vm.$emit('gravando', false);
+    await flushPromises();
+    rotaAtual.name = 'agent_list';
+    composer().props('onEnviarVoz')({ audio, duracao: 4 });
+    await flushPromises();
+    rotaAtual.name = antes;
+
+    expect(AutonomiaGuideAPI.chat).toHaveBeenCalledWith(
+      expect.objectContaining({ routeContext: 'agent_list' })
+    );
+  });
+
   it('transcrição que falha: erro no balão, nada pedido, e tentar de novo funciona', async () => {
     pedidoAberto();
     AutonomiaGuideAPI.transcrever

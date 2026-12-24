@@ -527,6 +527,9 @@ describe('GuideComposer — gravação nunca se perde sozinha', () => {
     await wrapper.setProps({ isBusy: false });
     await flushPromises();
 
+    // #4197 — uma vez só, no toque: é a tela dessa hora que vai com o áudio.
+    expect(wrapper.emitted('falou')).toHaveLength(1);
+
     expect(onEnviarVoz).toHaveBeenCalledWith({ audio, duracao: 4 });
     expect(wrapper.find('[data-gravacao]').exists()).toBe(false);
   });
