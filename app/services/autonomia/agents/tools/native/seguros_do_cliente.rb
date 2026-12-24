@@ -7,6 +7,10 @@
 # e, se não der, passa para a equipe com o caso explicado. São três rodadas no turno (`RodadasDoTurno`): a chamada vazia, a
 # refeita com os dados que o cliente mandou e a das coberturas de um dos seguros.
 #
+# "ME MANDA A APÓLICE" (#4146): com `pdf`, o PDF do seguro dele sai junto com a resposta (`EntregaDaApolice`, que confere tudo de
+# novo na hora de postar). `escreve?` continua falso: a trava de uma escrita por turno tiraria a consulta seguinte, e chamar duas
+# vezes no turno marca um arquivo só.
+#
 # EMERGÊNCIA (#4066): a ajuda vem na hora, e o telefone da assistência sai só com a placa (`assistencia`,
 # Carteira::AssistenciaPelaPlaca). Ela não muda a pergunta seguinte: a dúvida sobre o seguro segue a jornada de sempre.
 #
@@ -27,62 +31,10 @@
 class Autonomia::Agents::Tools::Native::SegurosDoCliente < Autonomia::Agents::Tools::Native::Base
   SLUG = 'seguros_do_cliente'.freeze
   FLAG = 'agente_conhece_seguro'.freeze
+  LEITURAS = ::Carteira::Coberturas
 
-  # Vai na frente de toda orientação em que o cliente fica sem os seguros.
-  EMERGENCIA = 'Se nesta mensagem ele precisa de socorro agora (bateu, foi roubado, o carro parou), ajude já: com ' \
-               '`assistencia` aqui, passe o telefone dela; sem ela, diga que com a placa do carro você procura o telefone, sem ' \
-               'falar de CPF. Se já consultou com a placa e o telefone não veio, use o do site oficial ou do seu material para a ' \
-               'seguradora dele. Só chame a equipe se não achar o telefone ou se ele pedir. Se ele já teve o socorro e agora ' \
-               'pergunta outra coisa, siga o resto: '.freeze
-  ORIENTACOES = {
-    outro_canal: 'Por este canal não dá para saber quem é o cliente. Não peça documento: passe para a equipe, com o que ele quer ' \
-                 'saber. Se ele precisa de socorro agora, ajude antes e ache o telefone de assistência da seguradora que ele disser.',
-    precisa_confirmar: "#{EMERGENCIA}ainda não sabemos quem escreve deste número. Peça, numa mensagem só e com naturalidade, " \
-                       'o CPF (escrito ou em foto do documento) e a data de nascimento ou a placa do carro. O que ele já mandou ' \
-                       'nesta ou em outra conversa vale: não peça de novo, consulte com isso e peça só o que falta. Se o ' \
-                       'seguro é de uma empresa, não peça nada: passe para a equipe.',
-    falta_cpf: "#{EMERGENCIA}falta o CPF. Se ele já mandou o CPF, não peça: consulte de novo com o CPF e este dado. Se não " \
-               'mandou, peça só o CPF, escrito ou em foto do documento.',
-    empresa: "#{EMERGENCIA}este número não está na ficha do seguro dessa empresa. Não peça outro documento: passe para a equipe, " \
-             'com o que o cliente quer saber.',
-    cpf_invalido: "#{EMERGENCIA}esse CPF tem um número errado. Peça para o cliente conferir e mandar de novo.",
-    cpf_nao_escrito: "#{EMERGENCIA}não achamos esse CPF no que este número mandou. Peça para o cliente escrever o CPF dele; se ele " \
-                     'mandou foto, diga que não deu para ler bem. O outro dado que ele já mandou, não peça de novo.',
-    falta_dado: "#{EMERGENCIA}falta a data de nascimento ou a placa do carro. Se ele já mandou uma das duas, consulte de novo com ela " \
-                'e o CPF. Se não, peça uma das duas, sem pedir o CPF de novo.',
-    dado_invalido: "#{EMERGENCIA}a data de nascimento ou a placa veio incompleta ou com um caractere errado. Peça para ele " \
-                   'conferir só esse dado, sem pedir o CPF de novo.',
-    nao_bateu: "#{EMERGENCIA}os dados não bateram. Peça para ele conferir o CPF e o outro dado, sem escrever os números dele; ele " \
-               'também pode mandar o dado que faltou (nascimento ou placa). Só consulte de novo com dado diferente. Se ele já ' \
-               'conferiu e disse que está certo, passe para a equipe com o que ele quer saber. Não diga que ele não tem seguro ' \
-               'nem que o CPF não existe.',
-    muitas_tentativas: "#{EMERGENCIA}os dados não bateram várias vezes. Não peça de novo: diga que a equipe vai olhar e passe " \
-                       'para ela, com o que o cliente quer saber.',
-    sem_seguro: "#{EMERGENCIA}sabemos quem é o cliente, e a corretora não tem seguro atual guardado para ele aqui. Diga que a " \
-                'equipe vai conferir e passe para ela, com o que ele quer saber.',
-    a_conferir: "#{EMERGENCIA}há seguro na ficha dele, e a equipe precisa conferir antes de responder. Não peça documento nem placa e " \
-                'não diga que ele não tem seguro: diga que a equipe já vai responder e passe para ela, com o que ele quer saber.',
-    lendo: 'Deu certo, e a resposta já está a caminho: a apólice está sendo lida, e em um ou dois minutos você volta a falar com ele, ' \
-           'sozinho, com a cobertura e a franquia. Por isso, agora, não consulte de novo e não chame a equipe. Diga só, numa frase, ' \
-           'que está olhando a apólice dele e já responde por aqui. Não diga que não achou nem que não conseguiu confirmar. Se ele ' \
-           'perguntou outra coisa que está aqui (até quando vale, preço, seguradora), responda. Se ele precisa de socorro agora, ' \
-           'passe o telefone de `assistencia` ou, sem ele, o do site oficial da seguradora.',
-    seguros: 'Estes são os seguros do cliente. Responda só o que ele perguntou, com estes dados e em palavras simples, dizendo de ' \
-             'qual carro ou bem é o seguro. Se ele falou de um carro ou bem que não está aqui, diga qual você achou e pergunte, ' \
-             'uma vez só, se é desse que ele fala: se for, responda; se ele disser que é outro, não peça mais dados e passe para ' \
-             'a equipe. Placa que não bate costuma ser engano: se foi só ela, há um carro só aqui e ele seguir sem dizer que é ' \
-             'outro, responda por esse carro, dizendo qual é, sem voltar na placa nem chamar a equipe por causa dela. Com mais ' \
-             'de um carro aqui e sem dar para saber de qual ele fala, não escolha: pergunte. Com `ha_mais`, ele tem outros ' \
-             'seguros que não aparecem aqui: aí a placa que não bate vai para a equipe. ' \
-             'Batida, roubo ou guincho agora: ajude e passe na hora o telefone da assistência: o de `assistencia`, se veio (é o do ' \
-             'carro da placa que ele mandou), ou o de `coberturas`; senão, use o do seu material ou o do site oficial da ' \
-             'seguradora. Só chame a equipe se não achar o telefone (não invente) ou se ele pedir. ' \
-             'Cobertura e franquia: responda pelo que está em `coberturas`, dizendo o limite e a franquia quando houver, e também a ' \
-             'pergunta de cobertura que você disse que já respondia. A que não ' \
-             'está lá, não deduza: diga que não achou isso na apólice e passe a pergunta para a equipe. Quando `coberturas` diz ' \
-             'para consultar de novo, consulte com o número do `seguro` de que ele fala; se não souber qual é, pergunte. Ter a ' \
-             'cobertura não é promessa de pagamento: quem decide cada caso é a seguradora. Parcela não está aqui: é com a equipe.'
-  }.freeze
+  include Orientacoes
+  include PdfPedido
 
   class << self
     def escreve? = false
@@ -95,15 +47,15 @@ class Autonomia::Agents::Tools::Native::SegurosDoCliente < Autonomia::Agents::To
 
     def description
       'Mostra os seguros que este cliente tem com a corretora: seguradora, número da apólice, o que está segurado, quando ' \
-        'começa e termina, situação, preço, coberturas e franquia. ' \
+        'começa e termina, situação, preço, parcelas, coberturas e franquia. Também manda o PDF da apólice para ele, com `pdf`. ' \
         'Quem bateu o carro, foi roubado ou precisa de guincho agora: consulte sempre, antes de responder e antes de chamar a ' \
         'equipe, com a placa se ele disse. É por aqui que você acha o telefone da assistência e ajuda na hora. ' \
-        'Use também quando ele perguntar do seguro dele ou disser algo ' \
-        'que dependa dele (vencimento, renovação, o que está coberto, quanto é a franquia), mesmo logo depois de um pedido de ' \
-        'socorro. Se ele já mandou o CPF ou o outro dado, escrito ou em foto, mande na primeira chamada. Se não mandou, chame ' \
+        'Use também quando ele pedir a apólice, perguntar do seguro dele ou disser algo que dependa dele (vencimento, renovação, ' \
+        'parcela, o que está coberto, quanto é a franquia), mesmo logo depois de um pedido de socorro. ' \
+        'Se ele já mandou o CPF ou o outro dado, escrito ou em foto, mande na primeira chamada. Se não mandou, chame ' \
         'sem nenhum dado: número já conhecido traz os seguros na hora, e para o novo a resposta diz o que pedir. ' \
         'Se você já disse qual carro achou e ele respondeu que é outro, não peça a placa: passe para a equipe. ' \
-        'Quando a resposta vem com `situacao` "lendo", você sabe responder e só falta um minuto: a cobertura chega sozinha e você ' \
+        'Quando a resposta vem com `situacao` "lendo", você sabe responder e só falta um minuto: a resposta chega sozinha e você ' \
         'fala de novo com ele. Diga que está olhando a apólice e já responde. Nesse caso não é "não sei": não chame a equipe.'
     end
 
@@ -116,16 +68,20 @@ class Autonomia::Agents::Tools::Native::SegurosDoCliente < Autonomia::Agents::To
         { 'name' => 'placa', 'type' => 'string', 'required' => false,
           'description' => 'A placa do carro que ele mandou. null se ele não mandou.' },
         { 'name' => 'seguro', 'type' => 'string', 'required' => false,
-          'description' => 'O número em `seguro`, na resposta desta consulta, do que você quer ver as coberturas. null na primeira vez.' },
+          'description' => 'O número em `seguro`, na resposta desta consulta, de que ele quer a cobertura, a parcela ou o PDF. null na primeira.' },
         { 'name' => 'cobertura', 'type' => 'boolean', 'required' => false,
           'description' => 'true quando ele quer saber de cobertura, franquia, limite ou assistência, ou está cobrando essa resposta. ' \
-                           'false para o resto: vencimento, preço, seguradora, socorro.' }
+                           'false para o resto: vencimento, preço, seguradora, socorro.' },
+        { 'name' => 'parcela', 'type' => 'boolean', 'required' => false,
+          'description' => 'true quando ele quer saber de parcela, do vencimento dela, de como paga ou de boleto, ou está cobrando essa ' \
+                           'resposta. false para o resto.' },
+        { 'name' => 'pdf', 'type' => 'string', 'required' => false, 'enum' => PdfPedido::PDFS,
+          'description' => '"mandar" quando ele pede a apólice, o PDF ou o documento do seguro. "mandar_de_novo" só quando ele diz que o ' \
+                           'PDF não chegou ou pede outra vez depois de receber. null se ele não pediu.' }
       ]
     end
 
-    def available_for?(agent)
-      ligada?(agent.account)
-    end
+    def available_for?(agent) = ligada?(agent.account)
 
     def ligada?(account)
       account.present? && account.feature_enabled?(FLAG) && ::Carteira::Acesso.liberada?(account)
@@ -164,7 +120,8 @@ class Autonomia::Agents::Tools::Native::SegurosDoCliente < Autonomia::Agents::To
   # O Testar: responde como responderia ao cliente já reconhecido.
   def exemplo
     orientacao = "#{::Carteira::SeguroDeExemplo::TESTE}#{ORIENTACOES.fetch(:seguros)}"
-    { situacao: :seguros, orientacao: orientacao, **::Carteira::SeguroDeExemplo.call(agent.account) }.to_json
+    { situacao: :seguros, orientacao: orientacao, **::Carteira::SeguroDeExemplo.call(agent.account),
+      pdf: (PDF_NO_TESTE if pediu_o_pdf?) }.compact.to_json
   end
 
   # Sem CPF no pedido, vale o que já se sabe do número (`seguros_do`). Com o outro dado sozinho (ele mandou a placa numa
@@ -182,13 +139,16 @@ class Autonomia::Agents::Tools::Native::SegurosDoCliente < Autonomia::Agents::To
     return sem_os_seguros(ou_com_a_equipe(cliente.bloqueado? ? :muitas_tentativas : :precisa_confirmar, cliente)) if apolices.nil?
 
     seguros, dados = ::Autonomia::Agents::Voz::SeguroNaLigacao.consultar(delivery, volta: method(:voltar_com)) { para_o_agente(apolices) }
+    @consulta = seguros
     dele = { **dados, **cliente.atencao(apolices) }
     return sem_os_seguros(dele.key?(:atencao) ? :a_conferir : :sem_seguro) if dele[:seguros].empty?
 
-    volta_da_cobertura(seguros)
+    dele.merge!(o_pdf_e_o_que_ja_foi_lido(seguros))
     @reconhecido = cliente.documento ? :cpf : :ficha
-    resposta(seguros.lendo ? :lendo : :seguros, hoje: ::Carteira::Selo.hoje(conversa.account).iso8601, **dele, **assistencia)
+    resposta(seguros.lendo.any? ? :lendo : :seguros, hoje: hoje, **dele, **assistencia)
   end
+
+  def hoje = ::Carteira::Selo.hoje(conversa.account).iso8601
 
   # Quando pedir outro dado não resolve, a equipe confere. Vem depois da confirmação: o CPF pode achar o seguro noutra ficha.
   def ou_com_a_equipe(situacao, cliente)
@@ -200,31 +160,39 @@ class Autonomia::Agents::Tools::Native::SegurosDoCliente < Autonomia::Agents::To
   # No turno da volta não se promete outra.
   def para_o_agente(apolices)
     ::Carteira::SegurosParaOAgente.new(conversa.account, apolices, seguro: params['seguro'], placa: params['placa'],
-                                                                   cobertura: perguntou_da_cobertura?,
+                                                                   perguntou: perguntou,
                                                                    conversa: (conversa unless delivery.turno_de_evento?))
   end
 
-  def perguntou_da_cobertura? = params['cobertura'] == true
-
-  # A apólice já foi lida: este turno responde, e a volta não repete. A que ainda está sendo lida tem a volta agendada na consulta
-  # (Voz::SeguroNaLigacao.consultar).
-  def volta_da_cobertura(seguros)
-    return if seguros.lida.nil?
-
-    evento = ::Autonomia::Agents::Tools::EventoDaCobertura.do_pedido(seguros.lida)
-    return evento.entregue!(conversa, delivery.quem_respondeu) if perguntou_da_cobertura? && !delivery.turno_de_evento?
-
-    delivery.cobertura_em_maos! if delivery.turno == evento.marca && seguros.lida.coberturas['linhas'].any?
+  # O PDF que ele pediu. O que ainda está sendo lido tem a volta agendada na consulta (Voz::SeguroNaLigacao.consultar).
+  def o_pdf_e_o_que_ja_foi_lido(seguros)
+    seguros.lidas.each { |assunto, apolice| ja_lida(apolice, assunto) }
+    { pdf: (o_pdf(seguros) if pediu_o_pdf?) }.compact
   end
 
+  def perguntou
+    [(LEITURAS::COBERTURA if params['cobertura'] == true), (LEITURAS::PARCELA if params['parcela'] == true),
+     (LEITURAS::PDF if pediu_o_pdf?)].compact
+  end
+
+  # Este turno tem a resposta: a volta que estava prometida não repete.
+  def ja_lida(apolice, assunto)
+    evento = ::Autonomia::Agents::Tools::EventoDaCobertura.do_pedido(apolice, assunto)
+    return evento.entregue!(conversa, delivery.quem_respondeu) if perguntou.include?(assunto) && !delivery.turno_de_evento?
+
+    delivery.cobertura_em_maos! if delivery.turno == evento.marca && LEITURAS.serve?(apolice, assunto)
+  end
+
+  # A apólice está sendo lida: o agente volta sozinho com a resposta.
+  #
   # Sem mensagem de origem (o turno da passagem), conta a última que o turno leu: quem da equipe escreveu antes não cala a volta, e quem
   # escreve enquanto a IA pensa, sim. Na ligação não há turno escrito: conta a última da conversa.
-  def voltar_com(apolice)
+  def voltar_com(apolice, assunto)
     job = ::Autonomia::Agents::Operate::CoberturaLidaJob
-    pedido = { 'agente' => agent.id, 'apolice' => apolice.id, 'pedida_em' => apolice.coberturas_pedidas_em.to_i,
+    pedido = { 'agente' => agent.id, 'apolice' => apolice.id, 'pedida_em' => apolice.coberturas_pedidas_em.to_i, 'assunto' => assunto,
                'mensagem' => delivery.origin_message_id || delivery.janela.max || conversa.messages.maximum(:id) }
     job.set(wait: job::ESPERA).perform_later(conversa.id, pedido)
-    ::Autonomia::Agents::Tools::EventoDaCobertura.do_pedido(apolice).prometida!(conversa, ligacao: delivery.ligacao)
+    ::Autonomia::Agents::Tools::EventoDaCobertura.do_pedido(apolice, assunto).prometida!(conversa, ligacao: delivery.ligacao)
   end
 
   def sem_os_seguros(situacao) = resposta(situacao, **assistencia)
@@ -236,9 +204,15 @@ class Autonomia::Agents::Tools::Native::SegurosDoCliente < Autonomia::Agents::To
 
   def resposta(situacao, **dados)
     anotar(situacao, dados) if conversa
+    por_que_nao_deu(situacao) if conversa
     return ::Autonomia::Agents::Voz::SeguroNaLigacao.resposta(situacao, dados) if delivery.na_ligacao?
 
     { situacao: situacao, orientacao: ORIENTACOES.fetch(situacao), **dados }.to_json
+  end
+
+  # Para a equipe resolver (#4148).
+  def por_que_nao_deu(situacao)
+    ::Carteira::ComAEquipe::Motivo.anotar(delivery, agent, situacao, pedido: params, assuntos: perguntou, consulta: @consulta)
   end
 
   # assistencia: saiu algum telefone. reconhecido: pela ficha ou pelo CPF.

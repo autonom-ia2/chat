@@ -48,6 +48,8 @@
       "COTACAO_PLANO": "Quote Agent",
       "PROSPECCAO_PLANO": "Prospecting",
       "SITE_NO_AR": "Website chat",
+      "VENDA_NO_DIRECT": "Sale in the Direct",
+      "DIRECT_PARADO": "Direct stopped",
       "SNOOZED_UNTIL": "Snoozed for {time}",
       "SNOOZED_ENDS": "Snooze ended",
       "VOICE_CALL_MISSED": "Missed call"

@@ -40,7 +40,9 @@ class Carteira::Trazer::SegurosDaLista
   SEM_PDF = "NOT EXISTS (SELECT 1 FROM active_storage_attachments anexo WHERE anexo.record_type = 'Carteira::Apolice' " \
             'AND anexo.record_id = carteira_apolices.id)'.freeze
   SEM_APOLICE_NOVA = 'NOT EXISTS (SELECT 1 FROM carteira_apolices nova WHERE nova.apolice_anterior_id = carteira_apolices.id)'.freeze
-  SEM_LEITURA_DE_PDF = 'NOT EXISTS (SELECT 1 FROM carteira_leitura_itens item WHERE item.apolice_id = carteira_apolices.id)'.freeze
+  # O registro `igual` do conector só disse de quem é o seguro.
+  SEM_LEITURA_DE_PDF = 'NOT EXISTS (SELECT 1 FROM carteira_leitura_itens item WHERE item.apolice_id = carteira_apolices.id ' \
+                       "AND item.estado <> 'igual')".freeze
 
   # ja_desfez: quem pergunta é o Desfazer, DEPOIS de a parte dos seguros rodar (Carteira::Trazer::DesfazerSeguros). Aí o
   # seguro que devia sair e continua na carteira (a escrita falhou, ou alguém mexeu nele no meio) é seguro que ficou:

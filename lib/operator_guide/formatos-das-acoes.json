@@ -655,6 +655,18 @@
     ],
     "sem_corpo": true
   },
+  "DELETE crm/meta_ads_connection/ads/:ad_id/cuidado/venda": {
+    "completo": true,
+    "controller": "api/v1/accounts/crm/meta_ads_cuidado#parar_de_vender",
+    "modelo": "Crm::MetaAdObject",
+    "origem": [
+      "app/controllers/concerns/vende_na_conversa.rb#parar_de_vender",
+      "app/controllers/api/v1/accounts/crm/meta_ads_cuidado_controller.rb#alvo",
+      "app/controllers/api/v1/accounts/crm/meta_ads_cuidado_controller.rb#anuncio_com_rede",
+      "app/controllers/api/v1/accounts/crm/meta_ads_cuidado_controller.rb#load_anuncio"
+    ],
+    "sem_corpo": true
+  },
   "DELETE crm/meta_ads_connection/ads/:ad_id/facebook_comments/:comment_id": {
     "completo": true,
     "controller": "api/v1/accounts/crm/meta_ads_facebook_comments#destroy",
@@ -1229,6 +1241,28 @@
       "app/controllers/api/v1/accounts/seus_posts_comentarios_controller.rb#destroy",
       "app/controllers/api/v1/accounts/seus_posts_comentarios_controller.rb#comment_id",
       "app/controllers/api/v1/accounts/seus_posts_comentarios_controller.rb#post_id",
+      "app/controllers/api/v1/accounts/seus_posts_comentarios_controller.rb#ensure_ids",
+      "app/controllers/api/v1/accounts/seus_posts_comentarios_controller.rb#load_canal"
+    ],
+    "sem_corpo": false
+  },
+  "DELETE seus_posts/posts/:post_id/cuidado/venda": {
+    "campos": {
+      "comment_id": {
+        "tipo": "string",
+        "tipo_pela_leitura": "uso"
+      },
+      "perfil": {
+        "tipo": "string",
+        "tipo_pela_leitura": "uso"
+      }
+    },
+    "completo": true,
+    "controller": "api/v1/accounts/seus_posts_cuidado#parar_de_vender",
+    "origem": [
+      "app/controllers/concerns/vende_na_conversa.rb#parar_de_vender",
+      "app/controllers/api/v1/accounts/seus_posts_comentarios_controller.rb#post_id",
+      "app/controllers/api/v1/accounts/seus_posts_comentarios_controller.rb#comment_id",
       "app/controllers/api/v1/accounts/seus_posts_comentarios_controller.rb#ensure_ids",
       "app/controllers/api/v1/accounts/seus_posts_comentarios_controller.rb#load_canal"
     ],
@@ -17022,6 +17056,7 @@
     "origem": [
       "app/controllers/concerns/cria_agente_de_comentarios.rb#criar_agente",
       "app/controllers/concerns/cria_agente_de_comentarios.rb#agente_params",
+      "app/controllers/api/v1/accounts/crm/meta_ads_cuidado_controller.rb#alvo",
       "app/controllers/concerns/cria_agente_de_comentarios.rb#assunto_proibido",
       "app/controllers/concerns/cria_agente_de_comentarios.rb#arquivo_do_agente",
       "app/controllers/api/v1/accounts/crm/meta_ads_cuidado_controller.rb#load_anuncio"
@@ -17050,6 +17085,7 @@
     "origem": [
       "app/controllers/concerns/cria_agente_de_comentarios.rb#ensaiar_agente",
       "app/controllers/concerns/cria_agente_de_comentarios.rb#agente_params",
+      "app/controllers/api/v1/accounts/crm/meta_ads_cuidado_controller.rb#alvo",
       "app/controllers/concerns/cria_agente_de_comentarios.rb#assunto_proibido",
       "app/controllers/concerns/cria_agente_de_comentarios.rb#arquivo_do_agente",
       "app/controllers/api/v1/accounts/crm/meta_ads_cuidado_controller.rb#load_anuncio"
@@ -17061,6 +17097,7 @@
     "controller": "api/v1/accounts/crm/meta_ads_cuidado#mandar_privado",
     "origem": [
       "app/controllers/concerns/manda_o_privado_do_agente.rb#mandar_privado",
+      "app/controllers/api/v1/accounts/crm/meta_ads_cuidado_controller.rb#alvo",
       "app/controllers/api/v1/accounts/crm/meta_ads_cuidado_controller.rb#load_anuncio"
     ],
     "sem_corpo": true
@@ -17070,6 +17107,7 @@
     "controller": "api/v1/accounts/crm/meta_ads_cuidado#foto",
     "origem": [
       "app/controllers/api/v1/accounts/crm/meta_ads_cuidado_controller.rb#foto",
+      "app/controllers/api/v1/accounts/crm/meta_ads_cuidado_controller.rb#alvo",
       "app/controllers/api/v1/accounts/crm/meta_ads_cuidado_controller.rb#load_anuncio"
     ],
     "sem_corpo": true
@@ -17079,6 +17117,7 @@
     "controller": "api/v1/accounts/crm/meta_ads_cuidado#ler_antigos",
     "origem": [
       "app/controllers/api/v1/accounts/crm/meta_ads_cuidado_controller.rb#ler_antigos",
+      "app/controllers/api/v1/accounts/crm/meta_ads_cuidado_controller.rb#alvo",
       "app/controllers/api/v1/accounts/crm/meta_ads_cuidado_controller.rb#load_anuncio"
     ],
     "sem_corpo": true
@@ -17088,6 +17127,7 @@
     "controller": "api/v1/accounts/crm/meta_ads_cuidado#mandar_a_quem_pediu",
     "origem": [
       "app/controllers/concerns/manda_o_privado_do_agente.rb#mandar_a_quem_pediu",
+      "app/controllers/api/v1/accounts/crm/meta_ads_cuidado_controller.rb#alvo",
       "app/controllers/api/v1/accounts/crm/meta_ads_cuidado_controller.rb#load_anuncio"
     ],
     "sem_corpo": true
@@ -17097,6 +17137,7 @@
     "controller": "api/v1/accounts/crm/meta_ads_cuidado#mandar_de_novo",
     "origem": [
       "app/controllers/concerns/manda_o_privado_do_agente.rb#mandar_de_novo",
+      "app/controllers/api/v1/accounts/crm/meta_ads_cuidado_controller.rb#alvo",
       "app/controllers/api/v1/accounts/crm/meta_ads_cuidado_controller.rb#load_anuncio"
     ],
     "sem_corpo": true
@@ -17182,6 +17223,7 @@
       "app/controllers/concerns/quem_responde_os_comentarios.rb#quem_responde",
       "app/controllers/api/v1/accounts/crm/meta_ads_cuidado_controller.rb#escrita",
       "app/controllers/concerns/quem_responde_os_comentarios.rb#escrita_da_previa",
+      "app/controllers/api/v1/accounts/crm/meta_ads_cuidado_controller.rb#alvo",
       "app/controllers/api/v1/accounts/crm/meta_ads_cuidado_controller.rb#load_anuncio"
     ],
     "sem_corpo": false
@@ -17191,6 +17233,7 @@
     "controller": "api/v1/accounts/crm/meta_ads_cuidado#promessa",
     "origem": [
       "app/controllers/concerns/manda_o_privado_do_agente.rb#promessa",
+      "app/controllers/api/v1/accounts/crm/meta_ads_cuidado_controller.rb#alvo",
       "app/controllers/api/v1/accounts/crm/meta_ads_cuidado_controller.rb#load_anuncio"
     ],
     "sem_corpo": true
@@ -27126,6 +27169,7 @@
       "app/controllers/api/v1/accounts/crm/meta_ads_cuidado_controller.rb#update",
       "app/controllers/concerns/como_entrega_o_privado.rb#entrega_params",
       "app/controllers/api/v1/accounts/crm/meta_ads_cuidado_controller.rb#cuidado_params",
+      "app/controllers/api/v1/accounts/crm/meta_ads_cuidado_controller.rb#alvo",
       "app/controllers/concerns/quem_responde_os_comentarios.rb#quem_responde",
       "app/controllers/api/v1/accounts/crm/meta_ads_cuidado_controller.rb#escrita",
       "app/controllers/api/v1/accounts/crm/meta_ads_cuidado_controller.rb#load_anuncio"
@@ -27160,6 +27204,69 @@
     "origem": [
       "app/controllers/api/v1/accounts/crm/meta_ads_cuidado_controller.rb#corrigir_foto",
       "app/controllers/api/v1/accounts/crm/meta_ads_cuidado_controller.rb#cuidado_params",
+      "app/controllers/api/v1/accounts/crm/meta_ads_cuidado_controller.rb#alvo",
+      "app/controllers/api/v1/accounts/crm/meta_ads_cuidado_controller.rb#load_anuncio"
+    ],
+    "sem_corpo": false
+  },
+  "PUT crm/meta_ads_connection/ads/:ad_id/cuidado/venda": {
+    "campos": {
+      "agent_id": {},
+      "assunto_proibido": {},
+      "button": {
+        "campos": {
+          "title": {},
+          "url": {}
+        },
+        "tipo": "objeto"
+      },
+      "correction": {},
+      "delivery": {},
+      "entry": {
+        "campos": {
+          "action": {},
+          "name": {}
+        },
+        "tipo": "objeto"
+      },
+      "file": {},
+      "invite_text": {},
+      "message": {},
+      "modes": {
+        "tipo": "lista"
+      },
+      "para_quem": {},
+      "path_texts": {
+        "campos": {
+          "ask": {},
+          "ask_button": {},
+          "not_yet": {},
+          "opening": {},
+          "opening_button": {}
+        },
+        "tipo": "objeto"
+      },
+      "phrases": {
+        "tipo": "lista"
+      },
+      "sells_text": {},
+      "status": {},
+      "temas": {
+        "tipo": "lista"
+      },
+      "tom": {}
+    },
+    "completo": true,
+    "controller": "api/v1/accounts/crm/meta_ads_cuidado#vender",
+    "modelo": "Crm::MetaAdObject",
+    "origem": [
+      "app/controllers/concerns/vende_na_conversa.rb#vender",
+      "app/controllers/concerns/vende_na_conversa.rb#venda_params",
+      "app/controllers/concerns/como_entrega_o_privado.rb#entrega_params",
+      "app/controllers/api/v1/accounts/crm/meta_ads_cuidado_controller.rb#cuidado_params",
+      "app/controllers/api/v1/accounts/crm/meta_ads_cuidado_controller.rb#alvo",
+      "app/controllers/concerns/quem_responde_os_comentarios.rb#quem_responde",
+      "app/controllers/api/v1/accounts/crm/meta_ads_cuidado_controller.rb#escrita",
       "app/controllers/api/v1/accounts/crm/meta_ads_cuidado_controller.rb#load_anuncio"
     ],
     "sem_corpo": false
@@ -30056,6 +30163,114 @@
       "app/controllers/api/v1/accounts/seus_posts_cuidado_controller.rb#corrigir_foto",
       "app/controllers/api/v1/accounts/seus_posts_cuidado_controller.rb#cuidado_params",
       "app/controllers/api/v1/accounts/seus_posts_comentarios_controller.rb#post_id",
+      "app/controllers/api/v1/accounts/seus_posts_comentarios_controller.rb#comment_id",
+      "app/controllers/api/v1/accounts/seus_posts_comentarios_controller.rb#ensure_ids",
+      "app/controllers/api/v1/accounts/seus_posts_comentarios_controller.rb#load_canal"
+    ],
+    "sem_corpo": false
+  },
+  "PUT seus_posts/posts/:post_id/cuidado/venda": {
+    "campos": {
+      "agent_id": {
+        "tipo": "inteiro"
+      },
+      "assunto_proibido": {
+        "max_caracteres": 300,
+        "tipo": "string"
+      },
+      "button": {
+        "campos": {
+          "title": {},
+          "url": {}
+        },
+        "tipo": "objeto"
+      },
+      "comment_id": {
+        "tipo": "string",
+        "tipo_pela_leitura": "uso"
+      },
+      "correction": {},
+      "delivery": {
+        "padrao": "direct",
+        "tipo": "string",
+        "um_de": [
+          "direct",
+          "invite",
+          "followers"
+        ]
+      },
+      "entry": {
+        "campos": {
+          "action": {},
+          "name": {}
+        },
+        "tipo": "objeto"
+      },
+      "file": {},
+      "invite_text": {
+        "obrigatorio": "condicional",
+        "tipo": "string"
+      },
+      "message": {
+        "obrigatorio": "condicional",
+        "tipo": "string"
+      },
+      "modes": {
+        "tipo": "lista"
+      },
+      "para_quem": {
+        "max_caracteres": 500,
+        "tipo": "string"
+      },
+      "path_texts": {
+        "campos": {
+          "ask": {},
+          "ask_button": {},
+          "not_yet": {},
+          "opening": {},
+          "opening_button": {}
+        },
+        "tipo": "lista_de_objetos"
+      },
+      "perfil": {
+        "tipo": "string",
+        "tipo_pela_leitura": "uso"
+      },
+      "phrases": {
+        "tipo": "lista"
+      },
+      "sells_text": {
+        "max_caracteres": 2000,
+        "obrigatorio": "condicional",
+        "tipo": "string"
+      },
+      "status": {
+        "padrao": "on",
+        "tipo": "string",
+        "um_de": [
+          "on",
+          "paused"
+        ]
+      },
+      "temas": {
+        "tipo": "lista"
+      },
+      "tom": {
+        "max_caracteres": 300,
+        "tipo": "string"
+      }
+    },
+    "completo": true,
+    "controller": "api/v1/accounts/seus_posts_cuidado#vender",
+    "modelo": "Crm::MetaAdsCommentCare",
+    "origem": [
+      "app/controllers/concerns/vende_na_conversa.rb#vender",
+      "app/controllers/concerns/vende_na_conversa.rb#venda_params",
+      "app/controllers/concerns/como_entrega_o_privado.rb#entrega_params",
+      "app/controllers/api/v1/accounts/seus_posts_cuidado_controller.rb#cuidado_params",
+      "app/controllers/api/v1/accounts/seus_posts_comentarios_controller.rb#post_id",
+      "app/controllers/concerns/quem_responde_os_comentarios.rb#quem_responde",
+      "app/controllers/api/v1/accounts/seus_posts_cuidado_controller.rb#escrita",
       "app/controllers/api/v1/accounts/seus_posts_comentarios_controller.rb#comment_id",
       "app/controllers/api/v1/accounts/seus_posts_comentarios_controller.rb#ensure_ids",
       "app/controllers/api/v1/accounts/seus_posts_comentarios_controller.rb#load_canal"

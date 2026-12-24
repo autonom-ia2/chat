@@ -18,7 +18,7 @@ class Crm::Reports::AiUsage < Crm::Reports::BaseReport
     'Painel de desempenho' => %w[painel_leitura], 'Prospecção' => %w[prospeccao_frase],
     'Automações' => %w[automacao_decidir automacao_extrair automacao_escrever automacao_resumir automacao_para_cada automacao_testar],
     'Ferramentas prontas' => %w[agente_ferramenta_experimente],
-    'Carteira de seguros' => %w[carteira_leitor carteira_palavras],
+    'Carteira de seguros' => %w[carteira_leitor carteira_palavras carteira_coberturas carteira_parcelas],
     'Ligações com IA' => %w[agente_voz agente_voz_preparo], 'Notas para o agente' => %w[agente_nota],
     'Memória do cliente' => %w[agente_historico]
   }.freeze

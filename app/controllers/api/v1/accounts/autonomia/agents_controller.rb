@@ -180,9 +180,11 @@ class Api::V1::Accounts::Autonomia::AgentsController < Api::V1::Accounts::Autono
   # Construtor e a edição conferida do rascunho (`ModelosDeRamo::Edicao`) a escrevem, nunca o PATCH do agente.
   # #3211: a marca do agente contratado e a versão da base semeada só nascem e mudam pelo "Contratar"; a API genérica
   # as tira do que chega (no PATCH o que já está gravado fica, pelo `merge_config!`).
+  # #4010: `venda`, a marca da atendente que nasceu do "Começar a vender"; só o Comecar a grava.
   RESERVED_CONFIG_KEYS = (%w[system_key hidden_from_hub papel base modelo_pronto] +
                           ::Autonomia::Agents::ConfigDoMaterial::CHAVES +
-                          [::Autonomia::Agents::Contratados::MARCA, ::Autonomia::Agents::Contratados::BASE_VERSAO]).freeze
+                          [::Autonomia::Agents::Contratados::MARCA, ::Autonomia::Agents::Contratados::BASE_VERSAO,
+                           ::Crm::MetaAds::ComentariosIa::Venda::MARCA]).freeze
 
   def agent_params
     permitted = %i[name agent_type mode tone greeting fallback_message handoff_rule human_card

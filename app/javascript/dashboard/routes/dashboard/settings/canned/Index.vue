@@ -192,6 +192,7 @@ usePageCommands(() => [
         </template>
         <template v-if="canManage" #actions>
           <Button
+            data-guia="settings-add-canned"
             :label="$t('CANNED_MGMT.HEADER_BTN_TXT')"
             size="sm"
             @click="openAddPopup"

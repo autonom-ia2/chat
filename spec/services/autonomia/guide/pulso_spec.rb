@@ -274,19 +274,139 @@ RSpec.describe 'Guia: pulso, vigias e avisos', type: :request do
       expect(conversa.historico.pluck(:role)).to eq(['assistant'])
     end
 
-    # AC-I10: quem criou perdeu o administrador; a vigia pausa e outro administrador fica sabendo.
-    it 'vigia órfã pausa no próximo pulso e avisa outro administrador', :aggregate_failures do
+    # #4081: quem criou perdeu o administrador; as vigias passam a outro, num aviso só, e seguem medindo como ele.
+    it 'as vigias de quem deixou de ser administrador passam a outro, que é avisado uma vez', :aggregate_failures do
       jev!
+      conta.update!(locale: 'pt_BR')
       criador = create(:user, account: conta, role: :administrator)
-      vigia = vigia!(criado_por: criador)
+      vigias = [vigia!(criado_por: criador), vigia!(nome: 'Outra conexão', criado_por: criador, para_quem: [criador.id])]
       conta.account_users.find_by(user: criador).update!(role: :agent)
+
+      2.times { pulso! }
+
+      expect(vigias.map { |vigia| vigia.reload.attributes.slice('ativa', 'criado_por_id') })
+        .to all(eq('ativa' => true, 'criado_por_id' => admin.id))
+      expect(vigias.first.linha_de_base['amostras']).to eq(2)
+      expect(avisos.sole).to have_attributes(user_id: admin.id, texto: a_string_including('"Conexão caída", "Outra conexão" agora são suas'))
+      expect(a_request(:post, jev_url)).not_to have_been_made
+    end
+
+    # O único que recebia saiu: trocada de dono pelo pulso ou por uma edição, a vigia mediria sem avisar ninguém.
+    it 'quando ninguém da para_quem é mais administrador, o aviso vai ao dono', :aggregate_failures do
+      jev!
+      instagram_caido!
+      create(:user, account: conta, role: :administrator)
+      saiu = create(:user, account: conta, role: :agent)
+      vigia!(para_quem: [saiu.id])
+
+      pulso!
+
+      expect(avisos.pluck(:user_id)).to eq([admin.id])
+    end
+
+    it 'a vigia sem dono vai para quem já recebia os avisos; senão, para quem usou o painel por último', :aggregate_failures do
+      jev!
+      criador, recente, avisado = Array.new(3) { create(:user, account: conta, role: :administrator) }
+      conta.account_users.find_by(user: recente).update!(active_at: 1.hour.ago)
+      de_todos = vigia!(criado_por: criador)
+      dirigida = vigia!(nome: 'Dirigida', criado_por: criador, para_quem: [criador.id, avisado.id])
+      conta.account_users.find_by(user: criador).destroy!
+
+      pulso!
+
+      expect(de_todos.reload.criado_por_id).to eq(recente.id)
+      expect(dirigida.reload.criado_por_id).to eq(avisado.id)
+      expect(avisos.pluck(:user_id)).to contain_exactly(recente.id, avisado.id)
+    end
+
+    # A tarefa do Guia é só de quem a pediu: passada adiante, a vigia dela ficaria ligada e calada.
+    it 'a vigia de um item que o novo dono não abre é desligada, e o aviso diz', :aggregate_failures do
+      criador = create(:user, account: conta, role: :administrator)
+      tarefa = Autonomia::Guide::Tarefa.create!(account: conta, user: criador, status: 'rodando', descricao: 'Arrumar contatos')
+      vigia = vigia!(nome: 'Minha tarefa', criado_por: criador,
+                     leitura: { 'rota' => 'autonomia/tarefas/:id', 'parametros' => { 'id' => tarefa.id },
+                                'medida' => { 'tipo' => 'valor', 'campo' => 'feitos' } })
+      pulso!
+      expect(vigia.reload.linha_de_base['amostras']).to eq(1)
+      conta.account_users.find_by(user: criador).update!(role: :agent)
+      stub_const('Autonomia::Guide::Entrega::ORCAMENTO_DIARIO', 0)
 
       pulso!
 
       expect(vigia.reload.ativa).to be(false)
-      expect(avisos.pluck(:user_id)).to eq([admin.id])
-      expect(avisos.sole.texto).to include('Conexão caída')
-      expect(a_request(:post, jev_url)).not_to have_been_made
+      expect(avisos.sole).to have_attributes(user_id: admin.id, estado: 'novo', texto: a_string_including('I turned off', 'Minha tarefa'))
+    end
+
+    # A leitura que falha não diz se o novo dono abre o item: passar deixaria a vigia calada; desligar perderia uma boa.
+    describe 'quando a leitura do item falha na hora da troca' do
+      let(:criador) { create(:user, account: conta, role: :administrator) }
+      let(:etiqueta) { create(:label, account: conta) }
+      let!(:vigia) do
+        vigia!(nome: 'Minha etiqueta', criado_por: criador, gatilho: { 'abaixo_de' => 0 },
+               leitura: { 'rota' => 'labels/:id', 'parametros' => { 'id' => etiqueta.id }, 'medida' => { 'tipo' => 'valor', 'campo' => 'id' } })
+      end
+      let(:fora_do_ar) { Autonomia::Guide::ChamadaInterna::Resposta.new(codigo: '503', corpo: '{}') }
+
+      before do
+        conta.account_users.find_by(user: criador).update!(role: :agent)
+        allow(Autonomia::Guide::ChamadaInterna).to receive(:new).and_return(instance_double(Autonomia::Guide::ChamadaInterna, chamar: fora_do_ar))
+      end
+
+      it 'a troca espera o próximo pulso, sem medir como quem saiu, e acontece quando a leitura volta', :aggregate_failures do
+        pulso!
+
+        expect(vigia.reload).to have_attributes(ativa: true, criado_por_id: criador.id)
+        expect(vigia.linha_de_base).not_to include('amostras')
+        expect(Autonomia::Guide::ChamadaInterna).to have_received(:new).with(user: admin).once
+        expect(Autonomia::Guide::ChamadaInterna).not_to have_received(:new).with(user: criador)
+        expect(avisos).to be_empty
+
+        allow(Autonomia::Guide::ChamadaInterna).to receive(:new).and_call_original
+        pulso!(agora: 15.minutes.from_now)
+
+        expect(vigia.reload).to have_attributes(ativa: true, criado_por_id: admin.id, linha_de_base: include('amostras' => 1))
+        expect(vigia.linha_de_base).not_to include('sem_dono')
+        expect(avisos.sole.texto).to include('is now yours')
+      end
+
+      it 'depois de um dia falhando, ela é desligada, e o novo dono fica sabendo', :aggregate_failures do
+        comeco = Time.current
+        [0, 5, 10, 15, 20].each { |horas| pulso!(agora: comeco + horas.hours) }
+        expect(vigia.reload.ativa).to be(true)
+        expect(avisos).to be_empty
+
+        pulso!(agora: comeco + 25.hours)
+
+        expect(vigia.reload.ativa).to be(false)
+        expect(avisos.sole).to have_attributes(user_id: admin.id, texto: a_string_including('I turned off', 'Minha etiqueta'))
+      end
+
+      it 'duas falhas com dias sem tentar no meio não são um dia falhando', :aggregate_failures do
+        [0, 3].each { |dias| pulso!(agora: dias.days.from_now) }
+
+        expect(vigia.reload.ativa).to be(true)
+        expect(avisos).to be_empty
+      end
+    end
+
+    it 'o pulso que cai no meio da troca não repete o aviso', :aggregate_failures do
+      criador = create(:user, account: conta, role: :administrator)
+      vigias = Array.new(2) { |indice| vigia!(nome: "Conexão #{indice}", criado_por: criador) }
+      conta.account_users.find_by(user: criador).update!(role: :agent)
+      allow(Autonomia::Guide::Vigia).to receive(:transaction).and_wrap_original do |original, &troca|
+        original.call do
+          troca.call
+          raise 'caiu'
+        end
+      end
+      expect { pulso! }.to raise_error('caiu')
+      expect(vigias.map { |vigia| vigia.reload.criado_por_id }).to all(eq(criador.id))
+      allow(Autonomia::Guide::Vigia).to receive(:transaction).and_call_original
+
+      pulso!
+
+      expect(vigias.map { |vigia| vigia.reload.criado_por_id }).to all(eq(admin.id))
+      expect(avisos.count).to eq(1)
     end
   end
 

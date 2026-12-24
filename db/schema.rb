@@ -1146,6 +1146,9 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_24_110638) do
     t.string "titulo", limit: 120, default: "", null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.text "resumo_texto"
+    t.bigint "resumo_ate_turno_id"
+    t.jsonb "resumo_acesso"
     t.index ["account_id", "user_id", "updated_at"], name: "idx_autonomia_guide_conversations_dono"
     t.index ["user_id"], name: "index_autonomia_guide_conversations_on_user_id"
   end

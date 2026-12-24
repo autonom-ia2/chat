@@ -3,7 +3,8 @@
 # 1. Pelo documento (decisão R1): o CPF/CNPJ que o leitor achou com certeza é procurado na tabela cifrada
 #    (Relacionamentos::Documentos), por valor exato. A mesma pessoa pode estar cadastrada duas vezes com o mesmo número:
 #    fica a mais antiga, como a tabela devolve. O CNPJ de uma empresa da conta (Enterprise) é a empresa segurada.
-#    Com documento lido, o telefone e o e-mail NUNCA casam ninguém: se o documento não achou a pessoa, ela é nova.
+#    Com documento lido, o telefone e o e-mail sozinhos NUNCA casam ninguém. O documento que não está em nenhuma ficha ainda
+#    pode ser de quem já está na carteira (`da_conta`, Carteira::Trazer::Pdfs::JaTemFicha); se não é, a pessoa é nova.
 # 2. Sem documento lido, pelo telefone ou pelo e-mail do segurado, SÓ depois de alguém confirmar no Conferir que eles
 #    são do cliente (Carteira::ItemLido#certo?). O leitor nunca dá o contato por certo: a apólice traz o telefone do
 #    corretor na mesma página do CPF. Contato a confirmar não casa ninguém e não é gravado em ninguém.
@@ -12,12 +13,24 @@
 #
 # Nada daqui vai para log: o documento, o nome e o contato só existem no banco.
 class Carteira::Trazer::Pdfs::PessoaDoItem
-  def initialize(account)
+  # lote: os itens que chegam juntos. O que um PDF diz do segurado vale para os outros do mesmo documento, em qualquer ordem, menos para
+  # o do seguro que já está numa ficha: esse fica nela.
+  def initialize(account, lote: [])
     @account = account
+    @do_lote = lote.map { |item| Carteira::ItemLido.new(item) }.group_by { |lido| documento_de(lido) }.except(nil)
     @documentos = Relacionamentos::Documentos.new(account)
   end
 
-  # A pessoa da conta que é o segurado, ou nil.
+  # A pessoa da conta que é o segurado, também a que está na carteira sem o documento na ficha. -> JaTemFicha::Achada; `pessoa` nil
+  # quando ela é nova.
+  def da_conta(lido)
+    pessoa = achar(lido)
+    return Carteira::Trazer::Pdfs::JaTemFicha::Achada.new(pessoa: pessoa, duvida: false) if pessoa
+
+    Carteira::Trazer::Pdfs::JaTemFicha.new(@account).pelo_proprio_seguro(lido) || ja_tem_ficha([lido] + @do_lote.fetch(documento_de(lido), []))
+  end
+
+  # A pessoa da conta que é o segurado, só pelo documento da ficha (ou, sem documento lido, pelo contato confirmado), ou nil.
   def achar(lido)
     return donos(lido).find { |dono| dono.is_a?(Contact) } if lido.certo('segurado_documento')
 
@@ -43,6 +56,15 @@ class Carteira::Trazer::Pdfs::PessoaDoItem
   end
 
   private
+
+  def documento_de(lido) = Carteira::DonoDoSeguro.canonico(lido.certo('segurado_documento'))
+
+  # A achada sem dúvida vem antes.
+  def ja_tem_ficha(lidos)
+    achadas = lidos.map { |lido| Carteira::Trazer::Pdfs::JaTemFicha.new(@account).achar(lido) }
+    com_pessoa = achadas.select(&:pessoa)
+    com_pessoa.find { |achada| !achada.duvida } || com_pessoa.first || achadas.first
+  end
 
   def donos(lido)
     documento = lido.certo('segurado_documento')

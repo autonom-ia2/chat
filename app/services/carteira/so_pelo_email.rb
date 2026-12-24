@@ -40,9 +40,9 @@ module Carteira::SoPeloEmail
   # Entrou na ficha pelo CPF de outro seguro que chegou assim: ninguém confirmou este.
   def duvidar(apolice) = marcar(apolice, true)
 
-  # nova: em dúvida, e a renovação de `anterior` com referência e número novos. Do mesmo CPF, segue a marca dela.
+  # nova: em dúvida, e a renovação de `anterior` com referência e número novos. Do mesmo CPF, segue a marca dela, ou fica sem nenhuma.
   def seguir(nova, anterior)
-    herdar(nova, anterior) if marca_de(nova) == true && nova.dono_documento.present? && nova.dono_documento == anterior.dono_documento
+    marcar(nova, marca_de(anterior)) if marca_de(nova) == true && nova.dono_documento.present? && nova.dono_documento == anterior.dono_documento
   end
 
   # Chegou à ficha só pelo e-mail, confirmado depois ou não.
@@ -65,14 +65,14 @@ module Carteira::SoPeloEmail
 
   def marcar(apolice, marca)
     passo = apolice.eventos.order(:id).first
-    passo&.update!(valores: passo.valores.to_h.merge(CHAVE => marca))
+    passo&.update!(valores: marca ? passo.valores.to_h.merge(CHAVE => marca) : passo.valores.to_h.except(CHAVE))
   end
   private_class_method :marcar
 
+  # fonte: a importação, a leitura ou a pessoa da equipe que disse de quem ele é.
   def confirmar(apolice, fonte)
     marcar(apolice, quem(fonte)) if marca_de(apolice) == true
   end
-  private_class_method :confirmar
 
   def quem(fonte) = "#{fonte.class.name}:#{fonte.id}"
   private_class_method :quem

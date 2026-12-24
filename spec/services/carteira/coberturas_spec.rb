@@ -162,10 +162,22 @@ RSpec.describe Carteira::Coberturas, :aggregate_failures do
 
     it 'a que terminou não é pedida de novo, nem a que não achou nada' do
       described_class.pedir(apolice)
-      apolice.update!(coberturas: { 'linhas' => [] })
+      apolice.update!(coberturas: { 'linhas' => [], 'pagamento' => {} })
       travel(60.days)
 
       expect(described_class.pedir(apolice)).to be(false)
+    end
+
+    # #4146
+    it 'a que só tem as coberturas é pedida de novo pelo pagamento, e as coberturas continuam respondendo' do
+      described_class.pedir(apolice)
+      apolice.update!(coberturas: { 'linhas' => [{ 'nome' => 'Vidros', 'contratada' => true }] })
+      expect(described_class.lendo?(apolice)).to be(true)
+      travel(11.minutes)
+
+      expect { described_class.pedir(apolice, agora: true) }.to have_enqueued_job(Carteira::LerCoberturasJob).on_queue('leituras_agora').once
+      expect(described_class.serve?(apolice.reload, described_class::COBERTURA)).to be(true)
+      expect(described_class.pronta?(apolice, described_class::PARCELA)).to be(false)
     end
 
     it 'nada sem a flag, sem a leitura de PDF liberada ou sem a IA da conta' do
@@ -193,15 +205,66 @@ RSpec.describe Carteira::Coberturas, :aggregate_failures do
     end
   end
 
+  # Sem isso o PDF de outra pessoa, guardado por engano, iria para o cliente (#4146).
+  it 'o PDF só pode ir ao cliente com a leitura confirmando que é só dele; nunca o que espera a corretora nem o trocado' do
+    guardar_pdf
+    motivo = lambda do |guardado|
+      described_class.gravar(apolice, coberturas: guardado, coberturas_do_pdf: apolice.pdf.blob_id)
+      described_class.motivo_do_pdf(apolice)
+    end
+
+    lidas = { 'linhas' => [{ 'nome' => 'Vidros' }], 'pagamento' => { 'forma' => 'Pix' } }
+
+    expect([nil, lidas, { **lidas, 'conferido' => { 'usar' => 'cadastro' } }, { **lidas, 'so_dele' => true, 'diferente' => { 'caso' => 'outro' } }]
+      .map(&motivo)).to eq(%w[pdf_nao_lido pdf_nao_confirmado pdf_nao_confirmado pdf_diferente])
+    expect(motivo.call(lidas.slice('linhas'))).to eq('pdf_nao_lido')
+    expect(motivo.call({ **lidas, 'so_dele' => true })).to be_nil
+    expect(described_class.pdf_reconhecido?(apolice)).to be(true)
+    guardar_pdf('apolice_empresarial.pdf')
+    expect(described_class.motivo_do_pdf(apolice.reload)).to eq('pdf_nao_lido')
+    apolice.pdf.purge
+    expect(described_class.motivo_do_pdf(apolice.reload)).to eq('sem_pdf')
+  end
+
+  it 'o mesmo arquivo guardado no seguro de outra pessoa não vai ao cliente; no outro seguro dele, vai' do
+    outro_dele = create(:carteira_apolice, account: account, dono_documento: apolice.dono_documento)
+    [apolice, outro_dele].each { |seguro| guardar_pdf_na(seguro, conteudo: '%PDF-1') }
+    described_class.gravar(apolice, coberturas: { 'linhas' => [], 'pagamento' => {}, 'so_dele' => true }, coberturas_do_pdf: apolice.pdf.blob_id)
+    expect(described_class.pdf_reconhecido?(apolice)).to be(true)
+    expect(described_class.tambem_de_outra_pessoa?(apolice)).to be(false)
+
+    guardar_pdf_na(create(:carteira_apolice, account: account, dono_documento: '40050060007'), conteudo: '%PDF-1')
+    expect(described_class.motivo_do_pdf(apolice)).to eq('pdf_de_outra_pessoa')
+
+    described_class.esquecer(apolice)
+    expect([described_class.motivo_do_pdf(apolice), described_class.tambem_de_outra_pessoa?(apolice)]).to eq(['pdf_nao_lido', true])
+  end
+
+  it 'o mesmo arquivo num seguro sem documento é de outra pessoa quando a ficha é outra; na mesma ficha, não' do
+    da_mesma_ficha = create(:carteira_apolice, account: account, contact: apolice.contact, dono_documento: nil)
+    [apolice, da_mesma_ficha].each { |seguro| guardar_pdf_na(seguro, conteudo: '%PDF-1') }
+    expect(described_class.tambem_de_outra_pessoa?(apolice)).to be(false)
+
+    guardar_pdf_na(create(:carteira_apolice, account: account, dono_documento: nil), conteudo: '%PDF-1')
+    expect(described_class.tambem_de_outra_pessoa?(apolice)).to be(true)
+  end
+
   describe 'a leitura' do
+    # As duas perguntas são pagas e separadas (#4146). Aqui a do pagamento é um dublê; a conferência dela está em pagamento_spec.
+    let(:do_pagamento) { { 'pagamento' => {}, 'numero' => 'EX-2026.001234', 'fim_vigencia' => '2027-11-12' } }
+    let(:pagamento) { instance_double(described_class::Pagamento, call: do_pagamento) }
     # O que o leitor dos dados diz do PDF que não é deste seguro (#4066). Por padrão, que não deu para ler.
     let(:do_pdf) { Carteira::Leitor::Resultado.recusado(Carteira::Leitor::Resultado::NAO_DEU, motivo: :sem_texto) }
 
     before do
       allow(Carteira::Leitor::DoSeguro).to receive(:new) { instance_double(Carteira::Leitor::DoSeguro, call: do_pdf) }
+      allow(described_class::Pagamento).to receive(:new).and_return(pagamento)
       guardar_pdf
       described_class.pedir(apolice)
     end
+
+    # O que ficou guardado das coberturas.
+    def lidas = ler.coberturas&.except('pagamento')
 
     it 'guarda só o que está escrito na página, com o valor junto do nome, e diz o que falta conferir' do
       responde({ 'nome' => 'Danos materiais a terceiros', 'limite' => 'R$ 100.000,00', 'trecho' => 'Danos materiais a terceiros: R$ 100.000,00' },
@@ -210,13 +273,13 @@ RSpec.describe Carteira::Coberturas, :aggregate_failures do
                { 'nome' => 'Colisão, incêndio e roubo', 'limite' => 'R$ 100.000,00', 'trecho' => 'Colisão, incêndio e roubo: 100% da tabela' },
                { 'nome' => 'Guincho e socorro mecânico', 'telefone' => '0800 000 0004', 'trecho' => 'Guincho e socorro mecânico: 0800 000 0004' })
 
-      expect(ler.coberturas).to eq('linhas' => [
-                                     { 'nome' => 'Danos materiais a terceiros', 'contratada' => true, 'limite' => 'R$ 100.000,00' },
-                                     { 'nome' => 'Danos corporais a terceiros', 'contratada' => true, 'franquia' => 'R$ 3.500,00',
-                                       'conferir' => ['limite'] },
-                                     { 'nome' => 'Colisão, incêndio e roubo', 'contratada' => true, 'conferir' => ['limite'] },
-                                     { 'nome' => 'Guincho e socorro mecânico', 'contratada' => true, 'telefone' => '0800 000 0004' }
-                                   ])
+      expect(lidas).to eq('linhas' => [
+                            { 'nome' => 'Danos materiais a terceiros', 'contratada' => true, 'limite' => 'R$ 100.000,00' },
+                            { 'nome' => 'Danos corporais a terceiros', 'contratada' => true, 'franquia' => 'R$ 3.500,00',
+                              'conferir' => ['limite'] },
+                            { 'nome' => 'Colisão, incêndio e roubo', 'contratada' => true, 'conferir' => ['limite'] },
+                            { 'nome' => 'Guincho e socorro mecânico', 'contratada' => true, 'telefone' => '0800 000 0004', 'socorro' => false }
+                          ])
       expect(described_class.de(apolice)).to eq(apolice.coberturas)
     end
 
@@ -225,8 +288,8 @@ RSpec.describe Carteira::Coberturas, :aggregate_failures do
                  'trecho' => 'Colisão, incêndio e roubo: 100% da tabela' },
                { 'nome' => 'Cobertura que não existe' }, { 'nome' => 'Danos materiais a terceiros', 'pagina' => 99 })
 
-      expect(ler.coberturas).to eq('incompleta' => true, 'linhas' => [{ 'nome' => 'Colisão, incêndio e roubo', 'contratada' => true,
-                                                                        'franquia' => '100%', 'conferir' => ['limite'] }])
+      expect(lidas).to eq('incompleta' => true, 'linhas' => [{ 'nome' => 'Colisão, incêndio e roubo', 'contratada' => true,
+                                                               'franquia' => '100%', 'conferir' => ['limite'] }])
       expect(junto?('Vidros franquia de 5 usos', 'Vidros', '5%')).to be(false)
     end
 
@@ -267,6 +330,26 @@ RSpec.describe Carteira::Coberturas, :aggregate_failures do
       )
     end
 
+    # #4146: a página do carro na emergência liga para este número.
+    it 'o socorro é um só: a linha que o modelo marcou, com o telefone conferido; duas marcadas, nenhuma' do
+      texto = 'Vidros 0800 000 0005 Guincho 0800 000 0004 Chaveiro'
+      pagina = Carteira::Leitor::Paginas::Pagina.new(numero: 2, texto: texto)
+      vidros = { 'nome' => 'Vidros', 'telefone' => '0800 000 0005', 'trecho' => 'Vidros 0800 000 0005' }
+      guincho = { 'nome' => 'Guincho', 'telefone' => '0800 000 0004', 'trecho' => 'Guincho 0800 000 0004' }
+      marcas = lambda do |*linhas|
+        responde(*linhas)
+        lidas = described_class::Perguntar.new(account: account, cliente: cliente).call([pagina])['linhas']
+        lidas.to_h { |linha| [linha['nome'], linha['socorro']] }
+      end
+      marcada = { 'socorro' => true }
+
+      expect(marcas.call(vidros, guincho.merge(marcada), { 'nome' => 'Chaveiro' })).to eq('Vidros' => false, 'Guincho' => true, 'Chaveiro' => nil)
+      expect(marcas.call(vidros.merge(marcada), guincho.merge(marcada))).to eq('Vidros' => false, 'Guincho' => false)
+      expect(marcas.call(vidros, { 'nome' => 'Chaveiro', **marcada })).to eq('Vidros' => false, 'Chaveiro' => nil)
+      expect(marcas.call(vidros, guincho.merge(marcada, 'telefone' => '0800 999 9999'))).to eq('Vidros' => false, 'Guincho' => nil)
+      expect(marcas.call(guincho.merge(marcada, 'contratada' => false))).to eq('Guincho' => false)
+    end
+
     it 'o espaço da porcentagem e a cobertura do meio' do
       expect(junto?('Casco 10 % (mínimo R$ 500,00)', 'Casco', '10% (mínimo R$ 500,00)')).to be(true)
       # O primeiro 390,00 inteiro está depois de outra cobertura.
@@ -281,6 +364,22 @@ RSpec.describe Carteira::Coberturas, :aggregate_failures do
 
       expect(ler.coberturas['linhas'].first).to eq('nome' => 'Colisão, incêndio e roubo', 'contratada' => true, 'franquia' => 'R$ 3.500,00',
                                                    'conferir' => ['limite'])
+    end
+
+    it 'a franquia do veículo numa linha só dela vale para a colisão, mesmo com o trecho terminando antes; para duas coberturas, não' do
+      texto = 'Colisão 100% da FIPE Vidros 10 usos Franquia: R$ 3.500,00'
+      pagina = Carteira::Leitor::Paginas::Pagina.new(numero: 2, texto: texto)
+      colisao = { 'nome' => 'Colisão', 'franquia' => 'R$ 3.500,00', 'trecho' => 'Colisão 100% da FIPE' }
+      vidros = { 'nome' => 'Vidros', 'trecho' => 'Vidros 10 usos' }
+      franquia = { 'nome' => 'Franquia', 'franquia' => 'R$ 3.500,00', 'trecho' => 'Franquia: R$ 3.500,00', 'do_veiculo' => true }
+      lidas = lambda do |*linhas|
+        responde(*linhas)
+        described_class::Perguntar.new(account: account, cliente: cliente).call([pagina])['linhas']
+      end
+
+      expect(lidas.call(colisao, vidros, franquia).first).to eq('nome' => 'Colisão', 'contratada' => true, 'franquia' => 'R$ 3.500,00')
+      expect(lidas.call(colisao, vidros.merge('franquia' => 'R$ 3.500,00'), franquia).first(2)).to all(include('conferir' => ['franquia']))
+      expect(lidas.call(colisao, vidros, franquia.merge('franquia' => 'R$ 9.999,00')).first).to include('conferir' => ['franquia'])
     end
 
     it 'a franquia de outra peça não passa; a única do veículo passa, mesmo depois de outras linhas' do
@@ -312,11 +411,11 @@ RSpec.describe Carteira::Coberturas, :aggregate_failures do
 
     it 'a leitura de um arquivo com mais páginas do que vão à IA sai incompleta' do
       pagina = Carteira::Leitor::Paginas::Pagina.new(numero: 2, texto: 'Apólice EX-2026.001234 de 12/11/2026 a 12/11/2027 Vidros')
-      paginas = instance_double(Carteira::Leitor::Paginas, escolhidas: [pagina], ocr_falhou?: false, total: 20)
+      paginas = instance_double(Carteira::Leitor::Paginas, escolhidas: [pagina], ocr_falhou?: false, total: 20, sem_documento_de_fora?: true)
       allow(Carteira::Leitor::Paginas).to receive(:new).and_return(paginas)
       responde({ 'nome' => 'Vidros' })
 
-      expect(ler.coberturas).to eq('linhas' => [{ 'nome' => 'Vidros', 'contratada' => true }], 'incompleta' => true)
+      expect(lidas).to eq('linhas' => [{ 'nome' => 'Vidros', 'contratada' => true }], 'incompleta' => true)
     end
 
     it 'o seguro corrigido durante a leitura não recebe a resposta conferida com os dados velhos' do
@@ -340,7 +439,7 @@ RSpec.describe Carteira::Coberturas, :aggregate_failures do
       allow(cliente).to receive(:create)
       apolice.update!(inicio_vigencia: '2025-11-12', fim_vigencia: '2026-11-12')
       described_class.pedir(apolice)
-      expect(ler.coberturas).to eq('linhas' => [])
+      expect(lidas).to eq('linhas' => [])
       expect(cliente).not_to have_received(:create)
 
       apolice.update!(inicio_vigencia: '2026-11-12', fim_vigencia: '2027-11-12')
@@ -356,13 +455,13 @@ RSpec.describe Carteira::Coberturas, :aggregate_failures do
       end
       described_class.pedir(apolice)
       responde({ 'nome' => 'Danos materiais a terceiros' })
-      expect(ler.coberturas).to eq('linhas' => [])
+      expect(lidas).to eq('linhas' => [])
 
       # O seguro que terminou em 12/11/2026: a data e o número dele estão neste PDF, que é o da renovação.
       apolice.update!(numero: 'EX-2026.001234', numero_chave: 'EX2026001234', inicio_vigencia: nil, fim_vigencia: '2026-11-12')
       described_class.pedir(apolice)
       responde({ 'nome' => 'Danos materiais a terceiros' })
-      expect(ler.coberturas).to eq('linhas' => [])
+      expect(lidas).to eq('linhas' => [])
     end
 
     # #4066
@@ -384,7 +483,7 @@ RSpec.describe Carteira::Coberturas, :aggregate_failures do
 
         2.times { ler }
 
-        expect(apolice.coberturas).to eq('linhas' => [], 'diferente' => aviso)
+        expect(apolice.coberturas).to eq('linhas' => [], 'pagamento' => {}, 'diferente' => aviso)
         expect(Carteira::Leitor::DoSeguro).to have_received(:new).once
         expect(described_class.pedir(apolice, agora: true)).to be(false)
       end
@@ -394,7 +493,7 @@ RSpec.describe Carteira::Coberturas, :aggregate_failures do
         apolice.update!(inicio_vigencia: '2024-01-10', fim_vigencia: '2025-01-10')
         described_class.pedir(apolice)
 
-        expect(ler.coberturas).to eq('linhas' => [], 'diferente' => aviso)
+        expect(lidas).to eq('linhas' => [], 'diferente' => aviso)
         expect(cliente).not_to have_received(:create)
       end
 
@@ -404,7 +503,7 @@ RSpec.describe Carteira::Coberturas, :aggregate_failures do
         described_class.gravar(apolice, **described_class.conferido(apolice.pdf.blob_id, marca))
         responde({ 'nome' => 'Danos materiais a terceiros' })
 
-        expect(ler.coberturas).to eq('linhas' => [{ 'nome' => 'Danos materiais a terceiros', 'contratada' => true }], 'conferido' => marca)
+        expect(lidas).to eq('linhas' => [{ 'nome' => 'Danos materiais a terceiros', 'contratada' => true }], 'conferido' => marca)
         expect(described_class.de(apolice)).to eq(apolice.coberturas)
         expect(Carteira::Leitor::DoSeguro).not_to have_received(:new)
       end
@@ -467,7 +566,7 @@ RSpec.describe Carteira::Coberturas, :aggregate_failures do
 
       # A data é a de outra apólice, escrita no PDF: o número lido errado não muda isso.
       responde({ 'nome' => 'Danos materiais a terceiros' }, fim: '2026-11-12', numero: 'EX-2026.001243')
-      expect(ler.coberturas).to eq('linhas' => [])
+      expect(lidas).to eq('linhas' => [])
     end
 
     it 'não paga outra leitura quando roda de novo, nem quando a resposta não coube' do
@@ -475,7 +574,7 @@ RSpec.describe Carteira::Coberturas, :aggregate_failures do
       allow(cliente).to receive(:create) { cortadas.any? ? raise(cortadas.pop) : { text: '{', incomplete_reason: 'max_output_tokens' } }
       2.times { ler }
       expect(cliente).to have_received(:create).once
-      expect(apolice.coberturas).to eq('linhas' => [])
+      expect(apolice.coberturas).to eq('linhas' => [], 'pagamento' => {})
 
       apolice.update!(coberturas: nil)
       2.times { ler }
@@ -506,15 +605,90 @@ RSpec.describe Carteira::Coberturas, :aggregate_failures do
 
       guardar_pdf_na(apolice)
       described_class.pedir(apolice.reload)
-      expect(ler.coberturas).to eq('linhas' => [])
+      expect(lidas).to eq('linhas' => [])
     end
 
     it 'o OCR que falhou não vira "sem cobertura": sobe para a nova tentativa' do
-      vazias = instance_double(Carteira::Leitor::Paginas, escolhidas: [], ocr_falhou?: true, total: 2)
+      vazias = instance_double(Carteira::Leitor::Paginas, escolhidas: [], ocr_falhou?: true, total: 2, sem_documento_de_fora?: false)
       allow(Carteira::Leitor::Paginas).to receive(:new).and_return(vazias)
 
       expect { ler }.to raise_error(Carteira::Leitor::Campos::Falhou, 'ocr')
       expect(apolice.reload.coberturas).to be_nil
+    end
+
+    # #4146
+    describe 'o pagamento' do
+      let(:parcelas) { { 'quantidade' => 10, 'forma' => 'Pix', 'corretor' => { 'nome' => 'Corretora Amostra' } } }
+      let(:do_pagamento) { { 'pagamento' => parcelas, 'numero' => 'EX-2026.001234', 'fim_vigencia' => '2027-11-12' } }
+
+      it 'fica junto das coberturas, e o corretor não vai na resposta ao cliente' do
+        responde({ 'nome' => 'Danos materiais a terceiros' })
+        ler
+
+        expect(apolice.coberturas.keys).to contain_exactly('linhas', 'pagamento')
+        expect(described_class.pagamento_de(apolice)).to eq(parcelas)
+        expect(described_class.parcelas_de(apolice)).to eq('quantidade' => 10, 'forma' => 'Pix')
+        expect(described_class.completa?(apolice)).to be(true)
+      end
+
+      it 'a quantidade contada na lista só vale com as páginas ao lado lidas: a tabela pode continuar nelas' do
+        paginas = apolice.pdf.open { |arquivo| Carteira::Leitor::Paginas.new(arquivo.path, maximo: 12, seguintes: true).escolhidas.size }
+        guardado = lambda do |contadas, total|
+          allow(pagamento).to receive(:call).and_return({ **do_pagamento, 'contadas' => contadas }.compact)
+          allow_any_instance_of(Carteira::Leitor::Paginas).to receive(:total).and_return(total) # rubocop:disable RSpec/AnyInstance
+          described_class.gravar(apolice, coberturas: { 'linhas' => [] })
+          ler.coberturas['pagamento']
+        end
+
+        expect(guardado.call([1, paginas], paginas)).to eq(parcelas)
+        expect(guardado.call([1, paginas], 40)).to eq(parcelas.except('quantidade').merge('incompleta' => true))
+        expect(guardado.call(nil, 40)).to eq(parcelas)
+      end
+
+      it 'o PDF só fica confirmado como só dele sem outro segurado, nem no arquivo inteiro' do
+        leitura = lambda do |outros, sem_outros|
+          allow(pagamento).to receive(:call).and_return({ **do_pagamento, 'outros_segurados' => outros })
+          # Só a conferência é trocada: `sem_documento_de_fora?` também lê as páginas, enquanto o arquivo está aberto.
+          allow_any_instance_of(Carteira::Leitor::Paginas).to receive(:so_documentos_das_escolhidas?).and_return(sem_outros) # rubocop:disable RSpec/AnyInstance
+          described_class.gravar(apolice, coberturas: { 'linhas' => [] })
+          ler.coberturas['so_dele']
+        end
+
+        expect(leitura.call(false, true)).to be(true)
+        expect([leitura.call(true, true), leitura.call(false, false), leitura.call(nil, true)]).to all(be_nil)
+      end
+
+      it 'o seguro que já tinha as coberturas paga só a pergunta do pagamento, uma vez' do
+        allow(cliente).to receive(:create)
+        antes = { 'linhas' => [{ 'nome' => 'Vidros', 'contratada' => true }] }
+        described_class.gravar(apolice, coberturas: antes)
+        2.times { ler }
+
+        expect(apolice.coberturas).to eq('pagamento' => parcelas, **antes)
+        expect(cliente).not_to have_received(:create)
+        expect(pagamento).to have_received(:call).once
+      end
+
+      it 'a falha nele não perde as coberturas que já foram pagas, e a nova tentativa só faz a que falta' do
+        responde({ 'nome' => 'Danos materiais a terceiros' })
+        allow(pagamento).to receive(:call).and_raise(described_class::Pergunta::FalhouPago, 'x')
+        expect { ler }.to raise_error(Carteira::Leitor::Campos::Falhou)
+        expect(apolice.reload).to have_attributes(coberturas: { 'linhas' => [include('nome' => 'Danos materiais a terceiros')] },
+                                                  coberturas_falhas: 1)
+
+        allow(pagamento).to receive(:call).and_return(do_pagamento)
+        expect(ler.coberturas['pagamento']).to eq(parcelas)
+        expect(cliente).to have_received(:create).once
+      end
+
+      it 'o de outra apólice, ou a resposta que não coube, fica vazio' do
+        de_outra = { **do_pagamento, 'numero' => nil, 'fim_vigencia' => '2026-11-12' }
+        [-> { de_outra }, -> { raise described_class::Pergunta::Cortada }].each do |resposta|
+          allow(pagamento).to receive(:call) { resposta.call }
+          described_class.gravar(apolice, coberturas: { 'linhas' => [] })
+          expect(ler.coberturas).to eq('linhas' => [], 'pagamento' => {})
+        end
+      end
     end
 
     it 'tirado o PDF, o que foi lido e o dono saem junto; e nada disso vai no JSON do seguro' do
@@ -618,6 +792,16 @@ RSpec.describe Carteira::Coberturas, :aggregate_failures do
       expect(apolice.reload.coberturas_pedidas_em).to be_present
       expect(sem_pdf.reload.coberturas_pedidas_em).to be_nil
       expect { described_class.perform_now }.not_to have_enqueued_job(Carteira::LerCoberturasJob)
+    end
+
+    # #4146: ler o pagamento da carteira inteira seria uma conta que a corretora não pediu.
+    it 'não relê, só pelo pagamento, o PDF que já tem as coberturas; o cliente que pergunta, sim' do
+      guardar_pdf
+      Carteira::Coberturas.gravar(apolice, coberturas: { 'linhas' => [{ 'nome' => 'Vidros' }] }, coberturas_do_pdf: apolice.pdf.blob_id,
+                                           coberturas_pedidas_em: 2.months.ago)
+
+      expect { described_class.perform_now }.not_to have_enqueued_job(Carteira::LerCoberturasJob)
+      expect { Carteira::Coberturas.pedir(apolice, agora: true) }.to have_enqueued_job(Carteira::LerCoberturasJob).once
     end
 
     # #4066: o anexar (Carteira::Pdf::Aceitar) deixa o PDF conferido e sem pedido.

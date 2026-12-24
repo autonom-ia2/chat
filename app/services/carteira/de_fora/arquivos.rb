@@ -3,9 +3,13 @@
 # histórico do contato) e só o que foi trocado com a pessoa (nota interna da equipe não entra). O tipo é o que o
 # armazenamento guardou do arquivo; quem lê confere o conteúdo de novo (Carteira::DeFora::Ler).
 #
+# Os que a pessoa mandou vêm antes dos da corretora (cotação, comparativo): a apólice de outra corretora costuma vir dela, e não
+# pode ficar de fora do limite (#4066).
+#
 # O nome do arquivo vai para a tela (é o que a pessoa reconhece, como na ficha), nunca para log.
 class Carteira::DeFora::Arquivos
   TETO = 20
+  DELA_PRIMEIRO = Arel.sql("CASE messages.message_type WHEN #{Message.message_types[:incoming]} THEN 0 ELSE 1 END")
 
   def initialize(pessoa, user:)
     @pessoa = pessoa
@@ -13,7 +17,9 @@ class Carteira::DeFora::Arquivos
   end
 
   def call
-    pdfs.limit(TETO).map { |anexo| { id: anexo.id, nome: anexo.file.filename.to_s, quando: anexo.created_at.to_i } }
+    pdfs.limit(TETO).map do |anexo|
+      { id: anexo.id, nome: anexo.file.filename.to_s, quando: anexo.created_at.to_i, doCliente: anexo.message.incoming? }
+    end
   end
 
   # O anexo pedido, só entre os PDFs que esta pessoa pode escolher; nil quando não é um deles.
@@ -27,7 +33,7 @@ class Carteira::DeFora::Arquivos
     conversas = Contacts::ConversasLegiveis.call(@pessoa.id, user: @user, account: @pessoa.account)
     Attachment.where(account_id: @pessoa.account_id, file_type: 'file',
                      message_id: Message.where(conversation_id: conversas, private: false).select(:id))
-              .joins(:file_blob).where(active_storage_blobs: { content_type: Carteira::Pdf::TIPO })
-              .preload(file_attachment: :blob).order(created_at: :desc, id: :desc)
+              .joins(:message, :file_blob).where(active_storage_blobs: { content_type: Carteira::Pdf::TIPO })
+              .preload(:message, file_attachment: :blob).order(DELA_PRIMEIRO, created_at: :desc, id: :desc)
   end
 end
