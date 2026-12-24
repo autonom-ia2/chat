@@ -795,6 +795,29 @@ describe('vender na conversa (#4010)', () => {
     expect(recado(wrapper).text()).toContain('já está vendendo');
   });
 
+  it('a venda valeu, e só a resposta se perdeu: repetir o pedido ainda conta como começo', async () => {
+    vi.useFakeTimers();
+    rota.query = { venda: '1' };
+    const wrapper = await montar(
+      ligado(venda({ last_text: TEXTO }), { queue: { waiting: 1 } })
+    );
+    ComentariosIaAPI.vender.mockRejectedValue(falhou(503));
+    await tocar(wrapper, '[data-venda-comecar]');
+
+    // A tela relê sozinha e já vê a venda ligada, antes de o pedido repetido passar.
+    const valendo = ligado(vendendo(), { queue: { waiting: 1 } });
+    ComentariosIaAPI.getCuidado.mockResolvedValue({ data: valendo });
+    await vi.advanceTimersByTimeAsync(65000);
+    expect(wrapper.find('[data-venda-parar]').exists()).toBe(true);
+    ComentariosIaAPI.vender.mockResolvedValue({ data: valendo });
+    await vi.advanceTimersByTimeAsync(16000);
+    await flushPromises();
+
+    expect(recado(wrapper).text()).toBe(
+      'Pronto. Ana já está vendendo por aqui.'
+    );
+  });
+
   it('mudou o texto depois da falha: o botão manda o texto novo', async () => {
     const wrapper = await montar(
       painelDoCuidado({ sale: venda({ last_text: TEXTO }) })

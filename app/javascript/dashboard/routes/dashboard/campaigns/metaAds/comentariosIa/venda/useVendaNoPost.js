@@ -41,7 +41,7 @@ export const useVendaNoPost = ({
   const estado = ref('');
   // Por que não começou: o código do servidor, com 'nao_deu'.
   const motivo = computed(() => sale.value?.request?.error || '');
-  // Já vendia quando este pedido saiu: o que valeu foi a mudança do texto, e não o começo.
+  // Já vendia quando ela pediu: o que valeu foi a mudança do texto, e não o começo. Repetir o pedido não muda isso.
   const jaVendia = ref(false);
   let ultimo = null;
   let relogio = null;
@@ -114,11 +114,11 @@ export const useVendaNoPost = ({
   };
 
   // true quando já vale. Falso: `estado` diz o que houve, ou `falha` traz o que o servidor recusou.
-  const comecar = async ({ texto, cuidado }) => {
+  const comecar = async ({ texto, cuidado, vendia = vende.value }) => {
     if (estado.value === 'indo') return false;
     parar();
-    ultimo = { texto, cuidado };
-    jaVendia.value = vende.value;
+    ultimo = { texto, cuidado, vendia };
+    jaVendia.value = vendia;
     const deQuem = alvo().id;
     const pedido = { texto, cuidado, entry: quemEntra.value || undefined };
     estado.value = 'indo';
