@@ -606,7 +606,8 @@ const avisoDeLiberou = computed(() => {
           :class="{ 'opacity-60': carregando }"
         >
           <div
-            class="flex min-w-0 flex-wrap items-center justify-between gap-x-3 sm:flex-1 sm:justify-start sm:pt-1"
+            class="flex min-w-0 flex-wrap items-center justify-between gap-x-3 sm:flex-1 sm:justify-start"
+            :class="{ 'sm:pt-1': !comVenda }"
           >
             <div
               v-if="perfis.length > 1"
@@ -617,7 +618,7 @@ const avisoDeLiberou = computed(() => {
                 data-seus-posts-perfil
                 :options="opcoesDePerfil"
                 :aria-label="$t('SEUS_POSTS.PROFILE_LABEL')"
-                class="w-full sm:w-auto"
+                class="w-full sm:w-auto [&_[role=combobox]]:h-11"
               />
             </div>
             <p
@@ -644,7 +645,7 @@ const avisoDeLiberou = computed(() => {
             data-seus-posts-periodo
             :options="opcoesDePeriodo"
             :aria-label="$t('SEUS_POSTS.PERIOD_LABEL')"
-            class="w-full sm:w-44"
+            class="w-full sm:w-44 [&_[role=combobox]]:h-11"
             @update:model-value="escolherDias"
           />
           <div

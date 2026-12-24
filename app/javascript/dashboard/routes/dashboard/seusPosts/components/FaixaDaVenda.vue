@@ -274,7 +274,7 @@ const TOM = {
               </template>
               <template v-if="primeira.quando">
                 <span v-if="primeira.texto" class="hidden sm:inline">
-                  {{ PONTO }}
+                  {{ ` ${PONTO} ` }}
                 </span>
                 <span class="block text-n-slate-11 sm:inline">
                   {{ primeira.quando }}

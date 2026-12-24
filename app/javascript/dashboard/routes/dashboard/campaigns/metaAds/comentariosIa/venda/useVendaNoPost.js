@@ -8,8 +8,8 @@ import { comPrazo } from '../comPrazo';
 // Vender na conversa (#4010), no post ou no anúncio que a tela de cuidar mostra. O estado vem do Painel (`sale`); aqui ficam o começo, a
 // mudança e o fim da venda, e quem responde o Direct.
 //
-// O começo que falhou por nossa causa ou da Meta continua no servidor, sozinho: a pessoa pode sair. Sem internet, o servidor nem soube, e a
-// tela tenta de novo quando ela voltar.
+// O começo que falhou por nossa causa ou da Meta continua no servidor, sozinho: a pessoa pode sair. Quando nem isso deu, o servidor não
+// soube, e quem tenta é a tela: sem internet, quando ela voltar; com internet, de tempos em tempos.
 const RELER_MS = 15000;
 
 export const useVendaNoPost = ({
@@ -33,7 +33,7 @@ export const useVendaNoPost = ({
   const soRecebe = computed(() => Boolean(atendente.value?.only_welcomes));
   const mexeNosAgentes = usePermissionGranted('autonomia_manage');
 
-  // '', 'indo', 'tentando' (o servidor continua sozinho), 'sem_internet' ou 'mudou' (outra atendente entrou no meio).
+  // '', 'indo', 'tentando' (o servidor continua sozinho), 'insistindo' (a tela continua, aberta), 'sem_internet' ou 'mudou' (outra atendente entrou no meio).
   const estado = ref('');
   let ultimo = null;
   let relogio = null;
@@ -58,6 +58,14 @@ export const useVendaNoPost = ({
       aoComecar();
     }, RELER_MS);
   };
+  const insistir = () => {
+    parar();
+    if (fechada) return;
+    relogio = setTimeout(() => {
+      // eslint-disable-next-line no-use-before-define
+      if (estado.value === 'insistindo') tentarAgora();
+    }, RELER_MS);
+  };
   const deixarComOServidor = async pedido => {
     try {
       await comPrazo(
@@ -65,7 +73,7 @@ export const useVendaNoPost = ({
       );
       return 'tentando';
     } catch {
-      return 'sem_internet';
+      return navigator.onLine ? 'insistindo' : 'sem_internet';
     }
   };
 
@@ -87,7 +95,8 @@ export const useVendaNoPost = ({
       const ficou = await deixarComOServidor(pedido);
       if (deQuem !== alvo().id) return false;
       estado.value = ficou;
-      acompanhar();
+      if (ficou === 'insistindo') insistir();
+      else acompanhar();
       return false;
     }
     estado.value = ['mudou', 'sem_internet'].includes(falha.value)

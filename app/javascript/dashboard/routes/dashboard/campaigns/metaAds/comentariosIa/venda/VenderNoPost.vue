@@ -15,7 +15,7 @@ const props = defineProps({
   vende: { type: Boolean, default: false },
   ligado: { type: Boolean, default: false },
   pausado: { type: Boolean, default: false },
-  // '', 'indo', 'tentando', 'sem_internet' ou 'mudou'.
+  // '', 'indo', 'tentando', 'insistindo', 'sem_internet' ou 'mudou'.
   estado: { type: String, default: '' },
   indo: { type: Boolean, default: false },
   // A venda chama a dona quando alguém quer comprar; sem o aviso, fica com o WhatsApp da pessoa.
@@ -76,12 +76,13 @@ const noDirect = computed(() =>
 );
 const AVISOS = {
   tentando: ['TENTANDO', 'i-lucide-clock'],
+  insistindo: ['INSISTINDO', 'i-lucide-clock'],
   sem_internet: ['SEM_INTERNET', 'i-lucide-wifi-off'],
   mudou: ['MUDOU', 'i-lucide-info'],
 };
 const aviso = computed(() => AVISOS[props.estado]);
 const parado = computed(() =>
-  ['tentando', 'sem_internet'].includes(props.estado)
+  ['tentando', 'insistindo', 'sem_internet'].includes(props.estado)
 );
 const andando = computed(() => props.estado === 'indo' || props.indo);
 const botao = computed(() => {

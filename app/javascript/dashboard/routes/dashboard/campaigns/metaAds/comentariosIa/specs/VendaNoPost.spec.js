@@ -334,6 +334,42 @@ describe('vender na conversa (#4010)', () => {
     expect(recado(wrapper).text()).toContain('já está vendendo');
   });
 
+  it('nem o servidor soube: a tela não culpa a internet e continua tentando sozinha', async () => {
+    vi.useFakeTimers();
+    const wrapper = await montar(
+      painelDoCuidado({ sale: venda({ last_text: TEXTO }) })
+    );
+    ComentariosIaAPI.vender.mockRejectedValue(falhou(503));
+    await tocar(wrapper, '[data-venda-comecar]');
+    expect(wrapper.find('[data-venda-aviso]').text()).toBe(
+      'Não deu agora. Deixe esta tela aberta: tentamos de novo sozinhos.'
+    );
+
+    ComentariosIaAPI.vender.mockResolvedValue({ data: ligado(vendendo()) });
+    await vi.advanceTimersByTimeAsync(16000);
+    await flushPromises();
+    expect(recado(wrapper).text()).toContain('já está vendendo');
+  });
+
+  it('mudou o texto depois da falha: o botão manda o texto novo', async () => {
+    const wrapper = await montar(
+      painelDoCuidado({ sale: venda({ last_text: TEXTO }) })
+    );
+    ComentariosIaAPI.vender.mockRejectedValue(falhou(503));
+    await tocar(wrapper, '[data-venda-comecar]');
+    await escrever(wrapper, 'Mentoria, R$ 397');
+    expect(wrapper.find('[data-venda-aviso]').exists()).toBe(false);
+    expect(wrapper.find('[data-venda-comecar]').text()).toBe(
+      'Começar a vender'
+    );
+
+    ComentariosIaAPI.vender.mockResolvedValue({ data: ligado(vendendo()) });
+    await tocar(wrapper, '[data-venda-comecar]');
+    expect(ComentariosIaAPI.vender.mock.lastCall[1].texto).toBe(
+      'Mentoria, R$ 397'
+    );
+  });
+
   it('sem internet, não promete que pode sair e tenta quando ela volta', async () => {
     const wrapper = await montar(
       painelDoCuidado({ sale: venda({ last_text: TEXTO }) })

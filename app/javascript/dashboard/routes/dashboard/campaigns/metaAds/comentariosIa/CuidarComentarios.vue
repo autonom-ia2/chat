@@ -983,6 +983,10 @@ const avisarVenda = (
   };
 };
 const textoDaVenda = ref('');
+// Mexeu no texto depois de uma falha: o que valia era o outro, e o botão volta a mandar este.
+watch(textoDaVenda, () => {
+  if (venda.estado && venda.estado !== 'indo') venda.largar();
+});
 const abrirVender = () => {
   textoDaVenda.value = venda.sale.sells_text || venda.sale.last_text || '';
   venda.estado = '';

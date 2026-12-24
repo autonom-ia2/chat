@@ -596,7 +596,7 @@ const girando = computed(
             >
               {{ primeira.fala }}
               <template v-if="primeira.telefone">
-                <span class="hidden sm:inline">{{ PONTO }}</span>
+                <span class="hidden sm:inline">{{ ` ${PONTO} ` }}</span>
                 <span
                   data-venda-telefone
                   class="block whitespace-nowrap sm:inline"

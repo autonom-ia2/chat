@@ -855,6 +855,7 @@
         "LINK": "Este link não abre. Cole de novo ou siga sem ele: {nome} chama você quando alguém quiser comprar.",
         "LINK_SEM_AVISO": "Este link não abre. Cole de novo ou siga sem ele: {nome} pega o WhatsApp de quem quiser comprar.",
         "TENTANDO": "Não deu agora. Pode sair: {nome} continua tentando, e você vê em Seus posts quando começar.",
+        "INSISTINDO": "Não deu agora. Deixe esta tela aberta: tentamos de novo sozinhos.",
         "SEM_INTERNET": "Sua internet caiu. Assim que ela voltar, tentamos de novo aqui.",
         "MUDOU": "Mudou quem vai responder no Direct. Confira a frase e toque de novo.",
         "BOTAO": {
