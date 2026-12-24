@@ -30,6 +30,14 @@ const voz = computed(() => props.item.voz);
 const soAudio = computed(
   () => voz.value && !props.item.texto && !(props.item.anexos || []).length
 );
+// #4083 — só foto: a mesma moldura fina.
+const soFoto = computed(
+  () =>
+    fotos.value.length &&
+    !props.item.texto &&
+    !documentos.value.length &&
+    !voz.value
+);
 </script>
 
 <template>
@@ -40,7 +48,7 @@ const soAudio = computed(
         destaque
           ? [
               'bg-n-blue-11 text-base leading-relaxed text-white dark:text-n-slate-1',
-              soAudio ? 'p-1' : 'px-4 py-3',
+              soAudio || soFoto ? 'p-1' : 'px-4 py-3',
             ]
           : 'bg-n-alpha-2 px-3 py-2 text-n-slate-12'
       "
@@ -50,11 +58,20 @@ const soAudio = computed(
         v-if="fotos.length"
         class="flex flex-wrap justify-end gap-1 m-0 p-0 list-none"
       >
-        <li v-for="foto in fotos" :key="foto.id">
+        <!-- Uma foto só ocupa a largura do balão; várias ficam lado a lado. -->
+        <li
+          v-for="foto in fotos"
+          :key="foto.id"
+          :class="fotos.length === 1 ? 'w-full' : ''"
+        >
           <img
             :src="foto.previa"
             :alt="foto.nome"
-            class="block max-h-40 max-w-full rounded-lg object-cover"
+            class="block object-cover"
+            :class="[
+              fotos.length === 1 ? 'w-full max-h-64' : 'max-h-40 max-w-full',
+              destaque && soFoto ? 'rounded-xl' : 'rounded-lg',
+            ]"
           />
         </li>
       </ul>

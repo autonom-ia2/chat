@@ -322,7 +322,10 @@ onMounted(() => {
   >
     <!-- Os anexos esperando o próximo envio. Depois de enviados, vão para o
          balão da mensagem e o Guia continua lendo todos a cada pergunta. -->
-    <ul v-if="arquivos.length" class="flex flex-wrap gap-2 mb-2 p-0 list-none">
+    <ul
+      v-if="arquivos.length"
+      class="reset-base flex flex-wrap gap-2 mb-2 p-0 list-none"
+    >
       <li
         v-for="arquivo in arquivos"
         :key="arquivo.id"
