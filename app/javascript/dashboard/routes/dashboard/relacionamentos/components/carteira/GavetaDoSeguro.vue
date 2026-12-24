@@ -484,7 +484,7 @@ const aoGuardarPdf = ({ seguro: novo, tinhaPdf }) => {
     return;
   }
   dizer(tg('AVISOS.PDF_GUARDADO'), () =>
-    agir(aberto.desfazerPdf, tg('AVISOS.DESFEITO'))
+    agir(() => aberto.desfazerPdf(novo.pdfGuardado), tg('AVISOS.DESFEITO'))
   );
 };
 const perguntarSeApaga = () => {

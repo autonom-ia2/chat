@@ -123,7 +123,8 @@ class Carteira::Pdf::Aceitar
     @apolice.pdf = arquivo
     @apolice.save!
     item.pdf.detach
-    @apolice.eventos.create!(tipo: Carteira::Pdf::ANEXADO, quando: Time.current, user: @user, valores: marca)
+    @apolice.eventos.create!(tipo: Carteira::Pdf::ANEXADO, quando: Time.current, user: @user,
+                             valores: Carteira::Pdf::Desfazer.com_o_dono_de_agora(marca, @apolice))
   end
 
   def recusar(codigo)

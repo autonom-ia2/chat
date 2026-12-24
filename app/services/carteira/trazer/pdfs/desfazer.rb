@@ -71,6 +71,7 @@ class Carteira::Trazer::Pdfs::Desfazer
     apolice.update!(volta[:colunas])
     arquivo = soltar_o_pdf(apolice) if volta[:tirar_pdf]
     seguros.passos_do_lote_em(apolice).delete_all
+    seguros.esquecer_o_dono_de_antes(apolice)
     arquivo
   end
 

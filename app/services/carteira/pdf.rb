@@ -65,7 +65,7 @@ class Carteira::Pdf
       @apolice.pdf = { io: arquivo.tempfile, filename: "apolice-#{@apolice.id}.pdf", content_type: TIPO, identify: false }
       @apolice.save!
       Carteira::Coberturas.esquecer(@apolice)
-      anotar(ANEXADO, marca)
+      anotar(ANEXADO, Carteira::Pdf::Desfazer.com_o_dono_de_agora(marca, @apolice))
     end
     @apolice
   end
@@ -83,9 +83,9 @@ class Carteira::Pdf
     @apolice
   end
 
-  # O "Desfazer" de quem acabou de guardar o primeiro PDF.
-  def desfazer
-    Carteira::Pdf::Desfazer.new(@apolice, user: @user).call
+  # O "Desfazer" de quem acabou de guardar o primeiro PDF. passo: o que `create` devolveu.
+  def desfazer(passo)
+    Carteira::Pdf::Desfazer.new(@apolice, user: @user, passo: passo).call
   end
 
   def link

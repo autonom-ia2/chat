@@ -38,8 +38,9 @@ class Carteira::Trazer::Pdfs::Gravar
   # O PDF como o Conferir o vê agora: a pessoa que nasceu num PDF anterior do lote já conta como da conta.
   def vista(item)
     sem_pessoa = Carteira::Trazer::Pdfs::ItemDoConferir.new(item)
-    pessoa = @pessoas.da_conta(sem_pessoa.lido).pessoa || @criadas[sem_pessoa.chave_da_pessoa]
-    Carteira::Trazer::Pdfs::ItemDoConferir.new(item, pessoa: pessoa)
+    achada = @pessoas.da_conta(sem_pessoa.lido)
+    pessoa = achada.pessoa || @criadas[sem_pessoa.chave_da_pessoa]
+    Carteira::Trazer::Pdfs::ItemDoConferir.new(item, pessoa: pessoa, duvida: achada.duvida)
   end
 
   def gravar(vista)
@@ -59,9 +60,8 @@ class Carteira::Trazer::Pdfs::Gravar
   def trazer(vista)
     item = vista.item
     pessoa = vista.pessoa || @pessoas.criar!(vista.lido)
-    duvida = @pessoas.da_conta(vista.lido).duvida
     resultado = guardar(vista, pessoa)
-    conferir_de_quem_e(resultado, vista.lido, duvida)
+    conferir_de_quem_e(resultado, vista)
     passar_o_pdf(item, resultado)
     campos = item.campos.merge(Carteira::ItemLido.com_o_dono_de_antes(resultado))
     campos = campos.merge(Carteira::ItemLido::PESSOA_NOVA => Time.current.iso8601) unless vista.pessoa
@@ -69,11 +69,11 @@ class Carteira::Trazer::Pdfs::Gravar
     pessoa
   end
 
-  # duvida: a ficha foi achada só pelo e-mail. O CPF do PDF não confirma que ela é dele (Carteira::SoPeloEmail).
-  def conferir_de_quem_e(resultado, lido, duvida)
-    unless duvida
-      return Carteira::SoPeloEmail.conferir(resultado, fonte: @leitura, telefone: @pessoas.telefone(lido),
-                                                       documento: lido.certo('segurado_documento'))
+  # Na dúvida (a ficha achada só pelo e-mail), o CPF do PDF não confirma que ela é dele (Carteira::SoPeloEmail).
+  def conferir_de_quem_e(resultado, vista)
+    unless vista.duvida
+      return Carteira::SoPeloEmail.conferir(resultado, fonte: @leitura, telefone: @pessoas.telefone(vista.lido),
+                                                       documento: vista.lido.certo('segurado_documento'))
     end
 
     Carteira::SoPeloEmail.duvidar(resultado.apolice) if resultado.situacao == Carteira::Guardar::NOVA

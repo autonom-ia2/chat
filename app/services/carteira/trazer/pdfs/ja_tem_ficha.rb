@@ -65,9 +65,12 @@ class Carteira::Trazer::Pdfs::JaTemFicha
 
   def nome = @lido.certo('segurado_nome').to_s
 
-  def nome_completo? = nome.split.many?
+  def nome_completo? = palavras(nome).many?
 
-  def mesmo_nome?(pessoa) = Carteira::Chave.seguradora(pessoa.name) == Carteira::Chave.seguradora(nome)
+  # Palavra por palavra: "Ana Bela" e "Anabela" podem ser duas pessoas.
+  def mesmo_nome?(pessoa) = palavras(pessoa.name) == palavras(nome)
+
+  def palavras(texto) = ActiveSupport::Inflector.transliterate(texto.to_s, locale: :en).downcase.split
 
   def pelo_telefone
     numero = Crm::BookingV2::PhoneLookup.normalize(@lido.valor('segurado_telefone'))

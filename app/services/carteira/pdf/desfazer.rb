@@ -4,13 +4,14 @@
 #
 # - A `marca` fica no passo `pdf_anexado`, só quando o seguro não tinha PDF: trocar um PDF por outro não se desfaz. Ela não sai na
 #   história (Carteira::Historia).
-# - Só desfaz o que a própria pessoa guardou, e só se ninguém pôs outro PDF nem apagou aquele: senão, `nada_para_desfazer`, e o PDF da
-#   outra pessoa fica.
-# - O campo que alguém trocou depois fica como está. Se foi o número, o dono de agora também.
+# - Só desfaz o PDF que a própria pessoa guardou (`passo`), e só se ele ainda é o do seguro: senão, `nada_para_desfazer`, e o PDF que
+#   está lá fica.
+# - O campo que alguém trocou depois fica como está. O dono também: ele só volta se ainda é o que este PDF deixou.
 class Carteira::Pdf::Desfazer
   CHAVE = 'volta'.freeze
   # O id do passo com o que mudou junto.
   MUDANCAS = 'mudancas_em'.freeze
+  DONO_DEPOIS = 'dono_depois'.freeze
   DO_PDF = [Carteira::Pdf::ANEXADO, Carteira::Pdf::TIRADO].freeze
 
   # Antes de guardar o PDF. -> os valores do passo `pdf_anexado`.
@@ -20,9 +21,26 @@ class Carteira::Pdf::Desfazer
     { CHAVE => { 'dono' => Carteira::DonoDoSeguro.lacrar(apolice.dono_documento), 'numero' => apolice.numero_chave, 'origem' => apolice.origem } }
   end
 
-  def initialize(apolice, user:)
+  # O PDF entrou: os valores do passo `pdf_anexado`, com o dono que ficou no seguro.
+  def self.com_o_dono_de_agora(marca, apolice)
+    return marca unless marca[CHAVE]
+
+    marca.merge(CHAVE => marca[CHAVE].merge(DONO_DEPOIS => Carteira::DonoDoSeguro.lacrar(apolice.dono_documento)))
+  end
+
+  # O dono foi lido neste PDF depois de ele entrar (Carteira::DonoPeloPdfJob): sai junto com ele.
+  def self.dono_lido_no_pdf(apolice)
+    passo = ultimo_passo(apolice)
+    passo.update!(valores: com_o_dono_de_agora(passo.valores, apolice)) if passo&.tipo == Carteira::Pdf::ANEXADO
+  end
+
+  def self.ultimo_passo(apolice) = apolice.eventos.where(tipo: DO_PDF).order(:id).last
+
+  # passo: o id do `pdf_anexado` que a pessoa quer desfazer.
+  def initialize(apolice, user:, passo:)
     @apolice = apolice
     @user = user
+    @passo = passo.to_i
   end
 
   def call
@@ -50,15 +68,16 @@ class Carteira::Pdf::Desfazer
   end
 
   def marca_do_ultimo
-    passo = @apolice.eventos.where(tipo: DO_PDF).order(:id).last
-    passo.valores[CHAVE] if passo && passo.tipo == Carteira::Pdf::ANEXADO && passo.user_id == @user&.id
+    passo = self.class.ultimo_passo(@apolice)
+    passo.valores[CHAVE] if passo && passo.id == @passo && passo.tipo == Carteira::Pdf::ANEXADO && passo.user_id == @user&.id
   end
 
   def devolver(marca)
     mudancas = mudancas_que_voltam(marca)
+    dono_deste_pdf = @apolice.dono_documento == Carteira::DonoDoSeguro.abrir(marca[DONO_DEPOIS])
     campos = mudancas.to_h { |mudanca| [Carteira::Campos::COLUNAS.fetch(mudanca['campo']), mudanca['antes']] }
     @apolice.assign_attributes(Carteira::Campos.com_as_chaves(campos))
-    @apolice.dono_documento = Carteira::DonoDoSeguro.abrir(marca['dono']) if @apolice.numero_chave == marca['numero']
+    @apolice.dono_documento = Carteira::DonoDoSeguro.abrir(marca['dono']) if dono_deste_pdf && @apolice.numero_chave == marca['numero']
     @apolice.origem = marca['origem'] if @apolice.origem == 'pdf'
     @apolice.save!
     anotar('corrigido', valores: { campos: mudancas.pluck('campo') }, mudancas: ao_contrario(mudancas)) if mudancas.any?
@@ -66,7 +85,11 @@ class Carteira::Pdf::Desfazer
 
   def mudancas_que_voltam(marca)
     passo = @apolice.eventos.find_by(id: marca[MUDANCAS]) if marca[MUDANCAS]
-    Array(passo&.mudancas).select do |mudanca|
+    return [] if passo.nil?
+
+    # Do dado pessoal a história não guarda o valor: só ela diz que alguém o trocou depois.
+    trocados = @apolice.eventos.where('id > ?', passo.id).flat_map { |outro| Array(outro.mudancas).pluck('campo') }
+    Array(passo.mudancas).reject { |mudanca| trocados.include?(mudanca['campo']) }.select do |mudanca|
       Carteira::Campos.desfeito(mudanca, Carteira::Campos.guardado(@apolice[Carteira::Campos::COLUNAS.fetch(mudanca['campo'])])).first
     end
   end

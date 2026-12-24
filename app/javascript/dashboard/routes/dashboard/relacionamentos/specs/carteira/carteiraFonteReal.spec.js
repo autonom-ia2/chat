@@ -322,6 +322,14 @@ describe('recusas', () => {
     });
   });
 
+  it('desfaz o PDF que a pessoa guardou, e não o que estiver lá', async () => {
+    SegurosAPI.desfazerPdf.mockResolvedValue({ data: { id: 7 } });
+
+    await real().desfazerPdf(7, 31);
+
+    expect(SegurosAPI.desfazerPdf).toHaveBeenCalledWith(7, 31);
+  });
+
   it('guarda a falha original como causa', async () => {
     const falha = erroHttp(404);
     SegurosAPI.historia.mockRejectedValue(falha);

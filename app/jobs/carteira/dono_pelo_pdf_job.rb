@@ -32,7 +32,10 @@ class Carteira::DonoPeloPdfJob < ApplicationJob
 
     apolice.with_lock do
       documento = Carteira::DonoDoSeguro.do_pdf(apolice, resultado.campos)
-      apolice.update!(dono_documento: documento) if documento && falta?(apolice, arquivo_id)
+      next unless documento && falta?(apolice, arquivo_id)
+
+      apolice.update!(dono_documento: documento)
+      Carteira::Pdf::Desfazer.dono_lido_no_pdf(apolice)
     end
   end
 end

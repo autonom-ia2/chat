@@ -84,6 +84,13 @@ class Carteira::Trazer::Pdfs::SegurosDoLote
     { saem: saem, voltam: voltam, ficam: (criados.count - saem) + (completados.count - voltam) }
   end
 
+  # O seguro voltou: o lote já não tem o que devolver nele.
+  def esquecer_o_dono_de_antes(apolice)
+    trazidos.where(apolice_id: apolice.id).find_each do |item|
+      item.update!(campos: item.campos.to_h.except(Carteira::ItemLido::DONO_DE_ANTES))
+    end
+  end
+
   # Quantos seguros ainda trazem o lote: os que ele criou e continuam, e os que ele completou e não voltaram (os que
   # voltaram perdem os passos do lote). Depois do Desfazer, são os que ficaram.
   def ainda_do_lote

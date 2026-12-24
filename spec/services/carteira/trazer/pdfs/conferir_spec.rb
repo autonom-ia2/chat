@@ -204,6 +204,13 @@ RSpec.describe Carteira::Trazer::Pdfs::Conferir do
         expect(conferir).to include(pessoasNovas: 1)
       end
 
+      it 'o nome parecido, com o mesmo telefone, é de outra pessoa' do
+        pessoa.update!(name: 'Pessoanova Exemplo')
+        item(completo)
+
+        expect(conferir).to include(pessoasNovas: 1)
+      end
+
       it 'um nome só, com o mesmo telefone, não basta' do
         pessoa.update!(name: 'Pessoa')
         item(completo.merge('segurado_nome' => 'Pessoa'))
@@ -307,6 +314,7 @@ RSpec.describe Carteira::Trazer::Pdfs::Conferir do
         desfazer!
         expect(seguro.reload.dono_documento).to eq('11144477735')
         expect(seguro.pdf).to be_attached
+        expect(leitura.reload.totais).to include('ficaram_seguros' => 0)
       end
 
       it 'trocado por outra pessoa depois do lote, fica como ela deixou' do
