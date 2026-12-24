@@ -52,8 +52,9 @@ const procurar = async () => {
     if (meu !== pedido) return;
     achados.value = resposta.clientes;
     haMais.value = resposta.haMais;
-    if (!resposta.clientes.some(({ id }) => id === escolhido.value?.id))
-      escolhido.value = null;
+    // Quem continua na lista fica escolhido, com o seguro que ela mostra agora.
+    escolhido.value =
+      resposta.clientes.find(({ id }) => id === escolhido.value?.id) ?? null;
   } catch {
     if (meu !== pedido) return;
     achados.value = [];

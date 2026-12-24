@@ -234,6 +234,24 @@ describe('Quem é este cliente?', () => {
     );
   });
 
+  it('a busca refeita troca o seguro à vista, e a escolha vai com ele', async () => {
+    await montar(estadoDe('QUEM'));
+    await escolher('pessoa:5');
+    const { data } = await SeguroComAEquipeAPI.clientes();
+    SeguroComAEquipeAPI.clientes.mockResolvedValue({
+      data: { ...data, clientes: [{ ...data.clientes[0], apoliceId: 99 }] },
+    });
+    peca
+      .findComponent({ name: 'CampoDeBusca' })
+      .vm.$emit('update:modelValue', 'Marcela');
+    await flushPromises();
+    await confirmar();
+    expect(SeguroComAEquipeAPI.agir.mock.lastCall[1]).toMatchObject({
+      cliente: 'pessoa:5',
+      visto: 99,
+    });
+  });
+
   it('o CPF errado fica no campo, com a frase, e corrigido resolve', async () => {
     await montar(estadoDe('QUEM'));
     await escolher('pessoa:6');
