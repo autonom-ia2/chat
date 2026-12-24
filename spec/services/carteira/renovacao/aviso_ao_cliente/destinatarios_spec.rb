@@ -81,6 +81,17 @@ RSpec.describe Carteira::Renovacao::AvisoAoCliente::Destinatarios do
     expect(vezes.map(&:marco)).to eq([15])
   end
 
+  it 'quem recebeu hoje fica para amanhã, mesmo que o seguro do lembrete já tenha renovado' do
+    renovou = seguro(30)
+    avisado(renovou, marco: 30, quando: 3.hours.ago)
+    renovou.update!(renovado_em: 1.hour.ago)
+    outro = seguro(15, tipo: 'vida')
+    antes = vezes
+    travel 1.day
+
+    expect([antes, vezes.flat_map(&:apolices)]).to eq([[], [outro]])
+  end
+
   it 'não chama o cancelado, o que renovou, o que não renovou nem o tirado do quadro' do
     %i[cancelado_em renovado_em nao_renovou_em renovacao_card_removido_em].each_with_index do |coluna, indice|
       seguro(30, pessoa: outra_pessoa(10 + indice), **{ coluna => 1.day.ago })

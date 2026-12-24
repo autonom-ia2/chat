@@ -4,7 +4,8 @@
 #
 # `impedimento` é conferido antes. ESPERAR: a caixa desconectou, a equipe e o cliente estão conversando (houve mensagem há pouco),
 # nenhum modelo pode sair ainda ou o conector não respondeu; a próxima passada da rotina tenta de novo. SEM_WHATSAPP: o número
-# do cliente não tem WhatsApp, e insistir não adianta. `espera?` é a parte que não fala com ninguém de fora.
+# do cliente não tem WhatsApp, e insistir não adianta. `espera?` é a parte que não fala com ninguém de fora. O número que o
+# conector recusou espera DESCANSO: a recusa pode ser dele ou da conexão, e ele não toma a vaga dos outros a cada passada.
 #
 # No oficial, o destino é o número guardado no vínculo do cliente com a caixa: só serve o vínculo do telefone que a ficha tem
 # hoje. O antigo pode ser de outra pessoa.
@@ -14,6 +15,8 @@ class Carteira::Renovacao::AvisoAoCliente::Envio
   CONVERSANDO = 2.hours
   ESPERAR = :esperar
   SEM_WHATSAPP = 'no_whatsapp'.freeze
+  RECUSADO = 'waha_refused'.freeze
+  DESCANSO = 12.hours
 
   # vez: Destinatarios::Vez.
   def initialize(caixa, contato, vez)
@@ -39,7 +42,7 @@ class Carteira::Renovacao::AvisoAoCliente::Envio
   end
 
   def espera?
-    @caixa.nil? || Aviso.caiu?(@caixa) || conversando? || (!livre? && modelo.nil?)
+    @caixa.nil? || Aviso.caiu?(@caixa) || conversando? || (livre? ? descansando? : modelo.nil?)
   end
 
   private
@@ -69,7 +72,16 @@ class Carteira::Renovacao::AvisoAoCliente::Envio
   # No WhatsApp conectado pelo celular, a primeira conversa pergunta antes qual é o chat deste telefone.
   def do_numero
     motivo = Numero.new(inbox: @caixa, contact: @contato).prepare
+    Redis::Alfred.set(descanso, 1, ex: DESCANSO.to_i) if motivo == RECUSADO
     motivo == SEM_WHATSAPP ? motivo : (ESPERAR if motivo)
+  end
+
+  def descansando?
+    conversa.nil? && Redis::Alfred.exists?(descanso)
+  end
+
+  def descanso
+    "carteira:lembrete_recusado:#{@caixa.id}:#{@contato.id}"
   end
 
   def livre?

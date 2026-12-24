@@ -121,9 +121,10 @@ class Carteira::Renovacao::AvisoAoCliente::Destinatarios
     todos_os_passos.values.flatten.map(&:quando).min || Time.current
   end
 
+  # Por qualquer seguro dele, também o que renovou ou foi cancelado depois do lembrete.
   def avisados_hoje
-    comeco = @hoje.in_time_zone(@fuso).beginning_of_day
-    abertas.select { |apolice| todos_os_passos.fetch(apolice.id, []).any? { |passo| passo.quando >= comeco } }.map(&:contact_id)
+    Carteira::ApoliceEvento.joins(:apolice).where(carteira_apolices: { account_id: @account.id }, tipo: [Aviso::ENVIADO, Aviso::NAO_SAIU])
+                           .where(quando: @hoje.in_time_zone(@fuso).beginning_of_day..).distinct.pluck('carteira_apolices.contact_id')
   end
 
   def tem_apolice_nova?(apolice)

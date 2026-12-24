@@ -71,7 +71,7 @@ export const renovacoesFonteReal = () => ({
   // #4143 — liga, desliga ou troca o WhatsApp do lembrete ao cliente.
   // `autorizacao`: a que a pessoa leu, quando o toque também aceita o custo da
   // Meta. Ela vai antes, pela rota própria (a mesma da tela de modelos): se não
-  // for aceita, nada liga.
+  // for aceita, nada liga. Sem `ligado`, só troca o WhatsApp.
   async mudarAviso({ ligado, caixaId, autorizacao }) {
     if (autorizacao) {
       await noServidor(() =>
@@ -84,7 +84,7 @@ export const renovacoesFonteReal = () => ({
     }
     const guardados = await noServidor(() =>
       SegurosAPI.salvarRenovacoes({
-        avisarCliente: ligado,
+        ...(ligado === undefined ? {} : { avisarCliente: ligado }),
         ...(caixaId ? { avisoCaixaId: caixaId } : {}),
       })
     );

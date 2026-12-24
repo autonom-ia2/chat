@@ -177,6 +177,14 @@ describe('ajustar renovações', () => {
       });
     });
 
+    it('trocar o WhatsApp não diz se está ligado', async () => {
+      await dasRenovacoes().mudarAviso({ caixaId: 6, autorizacao: null });
+
+      expect(SegurosAPI.salvarRenovacoes).toHaveBeenCalledWith({
+        avisoCaixaId: 6,
+      });
+    });
+
     it('com a autorização, aceita antes a versão que a pessoa leu', async () => {
       await dasRenovacoes().mudarAviso({
         ligado: true,

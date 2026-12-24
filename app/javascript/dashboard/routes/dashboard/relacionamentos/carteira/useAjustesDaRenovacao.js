@@ -126,7 +126,8 @@ export const useAjustesDaRenovacao = fonte => {
     };
     try {
       const aviso = await fonte.mudarAviso({
-        ligado,
+        // Trocar o WhatsApp não religa o que outra pessoa desligou enquanto isso.
+        ...(mudanca === 'mudar' ? {} : { ligado }),
         // Desligar não depende do WhatsApp que estava escolhido.
         caixaId: caixaId ?? (ligado ? antes.caixaId : null),
         autorizacao: autorizar ? antes.autorizacao : null,

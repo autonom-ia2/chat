@@ -318,7 +318,7 @@ describe('guardar o toque', () => {
     expect(tela.rascunho.value.dias).toBe(45);
   });
 
-  it('só o toque que autoriza leva a autorização', async () => {
+  it('trocar o WhatsApp não manda ligar, e só o toque que autoriza leva a autorização', async () => {
     const mudarAviso = vi.fn(async () => doServidor({ ligado: true }));
     const tela = await abrirCom({ mudarAviso }, { autorizacao: AUTORIZACAO });
 
@@ -330,7 +330,7 @@ describe('guardar o toque', () => {
     await tela.mudarAviso({ ligado: true, autorizar: true });
 
     expect(mudarAviso.mock.calls.map(([pedido]) => pedido)).toEqual([
-      { ligado: false, caixaId: 2, autorizacao: null },
+      { caixaId: 2, autorizacao: null },
       { ligado: true, caixaId: 1, autorizacao: AUTORIZACAO },
     ]);
   });

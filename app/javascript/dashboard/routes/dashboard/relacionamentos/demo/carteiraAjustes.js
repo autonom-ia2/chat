@@ -65,7 +65,10 @@ const AVISO_DA_DEMO = Object.freeze({
 });
 let aviso = AVISO_DA_DEMO;
 export const avisoDaDemo = () => aviso;
-export const mudarAvisoNaDemo = ({ ligado, caixaId }) => {
+export const mudarAvisoNaDemo = ({
+  ligado = aviso.ligado,
+  caixaId = aviso.caixaId,
+}) => {
   aviso = { ...aviso, ligado, caixaId };
   return aviso;
 };
