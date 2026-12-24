@@ -54,22 +54,30 @@ const soFoto = computed(
       "
     >
       <span class="sr-only">{{ $t('CAPTAIN.COPILOT.YOU') }}</span>
+      <!-- Uma foto só aparece inteira, na largura do balão. Várias ficam em duas
+           colunas, e a que sobra ocupa a linha. -->
       <ul
         v-if="fotos.length"
-        class="flex flex-wrap justify-end gap-1 m-0 p-0 list-none"
+        class="grid gap-1 m-0 p-0 list-none"
+        :class="fotos.length > 1 ? 'grid-cols-2' : ''"
       >
-        <!-- Uma foto só ocupa a largura do balão; várias ficam lado a lado. -->
         <li
-          v-for="foto in fotos"
+          v-for="(foto, indice) in fotos"
           :key="foto.id"
-          :class="fotos.length === 1 ? 'w-full' : ''"
+          :class="
+            fotos.length > 1 && fotos.length % 2 && indice === fotos.length - 1
+              ? 'col-span-2'
+              : ''
+          "
         >
           <img
             :src="foto.previa"
             :alt="foto.nome"
-            class="block object-cover"
+            class="block w-full"
             :class="[
-              fotos.length === 1 ? 'w-full max-h-64' : 'max-h-40 max-w-full',
+              fotos.length === 1
+                ? 'max-h-64 object-contain bg-n-alpha-black1'
+                : 'h-36 object-cover',
               destaque && soFoto ? 'rounded-xl' : 'rounded-lg',
             ]"
           />
