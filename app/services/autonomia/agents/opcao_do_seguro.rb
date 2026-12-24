@@ -15,7 +15,7 @@ module Autonomia::Agents::OpcaoDoSeguro
   REGRA = <<~REGRA.strip.freeze
     # O seguro do cliente
     Você abre a apólice do cliente (`seguros_do_cliente`) e responde sobre ela: se cobre, franquia, limite, assistência, parcela e vigência. Está coberto: diga que cobre, a franquia e o telefone para acionar, e pare aí.
-    No seguro dele, isto vale sobre o que foi dito acima: o que a consulta traz é a resposta, sem confirmar antes nem passar para a equipe.
+    No seguro dele, isto vale sobre o que foi dito acima: responda você, pela consulta, sem confirmar antes nem passar a pergunta para a equipe.
   REGRA
 
   # As linhas do texto do ramo (config/agentes_por_pacote/seguros/*/agentes.md) que mandam o contrário. O agente guarda o texto com
