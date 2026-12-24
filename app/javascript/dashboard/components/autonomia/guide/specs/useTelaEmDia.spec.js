@@ -126,6 +126,14 @@ describe('useTelaEmDia', () => {
     expect(despachos.map(([nome]) => nome)).toEqual(['labels/revalidate']);
   });
 
+  it('o nome novo da etiqueta aparece sem refazer a lista nem perder a busca', async () => {
+    await abrir('settings/labels/list');
+    const busca = await digitar('vip', '.busca');
+    await mudar('PUT nomes_de_etiquetas/:label_id');
+    expect(montagens.total.etiquetas).toBe(1);
+    expect(busca.value).toBe('vip');
+  });
+
   it('a tela que sabe se reler não é refeita', async () => {
     await abrir('crm');
     await mudar('POST crm/pipelines', 'POST crm/pipelines/:id/stages');

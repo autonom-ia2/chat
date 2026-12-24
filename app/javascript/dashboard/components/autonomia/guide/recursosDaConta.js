@@ -75,10 +75,8 @@ const RECURSOS = {
     telas: ['settings/labels'],
     sempre: dispatch => dispatch('labels/revalidate', chaveNova()),
   },
-  nomes_de_etiquetas: {
-    telas: ['settings/labels'],
-    sempre: relerNomesDasEtiquetas,
-  },
+  // Quem mostra o nome troca na hora: nenhuma tela é refeita, e a busca fica.
+  nomes_de_etiquetas: { telas: [], sempre: relerNomesDasEtiquetas },
   canned_responses: {
     telas: ['settings/canned-response'],
     sempre: dispatch => dispatch('revalidateCannedResponses', chaveNova()),
