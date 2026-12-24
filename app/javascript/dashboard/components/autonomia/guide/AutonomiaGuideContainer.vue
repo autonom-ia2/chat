@@ -354,7 +354,8 @@ watch([scrollSignal, () => messages.length], (_, [, antes]) => {
   const falouAgora =
     messages.length === antes + 1 && nova.message_type === 'assistant';
   if (!falouAgora) aoFim();
-  else if (nova === messages[messages.length - 1]) acompanharResposta();
+  // Pelo id: o `reduce` da store entrega outro embrulho do mesmo item.
+  else if (nova.id === messages[messages.length - 1].id) acompanharResposta();
   else manterResposta();
 });
 watch(ocupado, trabalhando => {

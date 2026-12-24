@@ -2181,6 +2181,34 @@ describe('AutonomiaGuideContainer — nunca no escuro', () => {
     ]);
   });
 
+  // Sem o texto ao vivo (cabo fora), a resposta entra pronta.
+  it('a resposta que chega pronta é mostrada pelo começo', async () => {
+    pedidoAberto();
+    AutonomiaGuideAPI.resposta.mockResolvedValue({
+      data: { status: 'done', available: true, text: 'Você tem 12 contatos.' },
+    });
+    wrapper = mountGuide();
+    await perguntar(wrapper, 'quantos contatos tenho?');
+
+    const conversa = wrapper.find('[role="log"]').element;
+    Object.defineProperties(conversa, {
+      scrollHeight: { value: 2000 },
+      clientHeight: { value: 500 },
+    });
+    conversa.scrollTop = 400;
+    const medida = vi
+      .spyOn(Element.prototype, 'getBoundingClientRect')
+      .mockImplementation(function medir() {
+        return { top: this === conversa ? 0 : 800 - conversa.scrollTop };
+      });
+    await esperarUmaBusca();
+    await flushPromises();
+    medida.mockRestore();
+
+    // O começo da resposta (800) encosta no topo, com a folga de 16.
+    expect(conversa.scrollTop).toBe(784);
+  });
+
   it('Guia fora do ar fica escrito na conversa, com o Tentar de novo', async () => {
     pedidoAberto();
     AutonomiaGuideAPI.resposta.mockResolvedValue({
