@@ -292,6 +292,16 @@ RSpec.describe Autonomia::Guide::Retomada do
       expect(card.reload.next_follow_up_at).to be_nil
     end
 
+    it 'o retorno que também adia a conversa continua na dúvida: só ele gravado não diz que ela foi adiada' do
+      execucao = Autonomia::Guide::Execucao.abrir(account: conta, user: admin)
+      execucao.comecar_passo(acao: 'POST crm/follow_ups', frase: 'Adiei a conversa.')
+      retorno = Crm::FollowUp.new(id: 1, automation_mode: :snooze_conversation)
+
+      Autonomia::Guide::RegistroDoPasso.nasceu(execucao, 0, retorno)
+
+      expect(execucao.reload.passos.first).not_to have_key('criado')
+    end
+
     it 'gravado e sem tempo para recomeçar: a pessoa lê que foi feito', :aggregate_failures do
       cair_antes_de_anotar
       Redis::Alfred.zadd(described_class::ABERTOS, 7.minutes.ago.to_f, pedido)

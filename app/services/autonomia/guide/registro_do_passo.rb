@@ -9,10 +9,11 @@ class Autonomia::Guide::RegistroDoPasso
   CRIA = { 'POST crm/follow_ups' => 'Crm::FollowUp', 'POST contacts/:contact_id/notes' => 'Note' }.freeze
   NUMERO = 'criado'.freeze
 
-  # O caderno (`Diario`) chama daqui de dentro da gravação do registro.
+  # O caderno (`Diario`) chama daqui de dentro da gravação do registro. O retorno que também adia a conversa faz isso depois de
+  # gravado: sozinho, ele não diz que tudo foi feito.
   def self.nasceu(execucao, indice, registro)
     passo = execucao.passos[indice]
-    return if passo.nil? || CRIA[passo['acao']] != registro.class.name
+    return if passo.nil? || CRIA[passo['acao']] != registro.class.name || registro.try(:snooze_conversation?)
 
     # rubocop:disable Rails/SkipsModelValidations
     ::Autonomia::Guide::Execucao.where(id: execucao.id)
@@ -62,8 +63,6 @@ class Autonomia::Guide::RegistroDoPasso
                        operacao: 'create', antes: {}, depois: ::Autonomia::Guide::Diario.linha(criado)
                      ))
     end
-    # O estado de antes da conversa adiada se perdeu com o caderno: a pessoa lê que essa parte não volta.
-    caderno.nao_volta(::Conversation.table_name) if registro.try(:snooze_conversation?)
     ::Autonomia::Guide::Diario.persistir(@execucao, indice, caderno)
     # A queda pode ter vindo antes de o card saber do retorno.
     ::Crm::FollowUps::CardNextDueUpdater.update(registro.card, validar: false) if registro.respond_to?(:card)
