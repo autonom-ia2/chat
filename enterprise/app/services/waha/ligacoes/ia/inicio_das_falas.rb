@@ -3,6 +3,9 @@
 module Waha::Ligacoes::Ia::InicioDasFalas
   # As falas da agente com o começo guardado e a transcrição ainda por chegar.
   MAX_FALAS_ABERTAS = 20
+  # Em segundos: a ligação que o motor dá por acabada até aqui, depois de o áudio fechar, acabou porque o cliente desligou. Passou disso,
+  # ele ouviu silêncio antes de desligar.
+  DESLIGOU_ATE = 3
 
   private
 
@@ -28,12 +31,14 @@ module Waha::Ligacoes::Ia::InicioDasFalas
   end
 
   # Enquanto o áudio do motor volta (Ponte#voltar_ao_motor), o que a agente diz se perde: nenhuma pergunta da emissão vale, e a marca
-  # sai mesmo se a volta falhar. O áudio também fecha quando o cliente desliga (`:encerrada`): aí ele não perdeu nada (#4147).
+  # sai mesmo se a volta falhar. O áudio também fecha quando o cliente desliga: aí ele não perdeu nada (#4147).
   def sem_perguntas_ate_voltar
+    caiu_em = relogio
     fora_do_laco { @ligacao.audio_caiu }
     volta = yield
   ensure
-    fora_do_laco { @ligacao.audio_perdido_ate(Time.current.to_f.round(3), desligou: volta == :encerrada) }
+    desligou = volta == :encerrada && relogio - caiu_em <= DESLIGOU_ATE
+    fora_do_laco { @ligacao.audio_perdido_ate(Time.current.to_f.round(3), desligou: desligou) }
   end
 
   # O Live soube depois de gravada que o cliente falava por cima do fim desta fala (FalasDoLive#cliente_por_cima).

@@ -49,16 +49,20 @@ describe Waha::Ligacoes::Ia::EventosDaVoz do
     voz.traduzir(evento).each { |traduzido| ponte.send(:tratar, *traduzido) }
   end
 
-  # #4147: o áudio do motor também fecha quando o cliente desliga.
+  # #4147: o áudio do motor também fecha quando o cliente desliga. Quem desliga depois de um tempo sem ouvir nada perdeu a fala.
   it 'diz à ligação se o áudio caiu ou se o cliente desligou' do
     ligacao = instance_spy(Waha::Ligacoes::Ia::Ligacao)
     ponte.instance_variable_set(:@ligacao, ligacao)
     allow(ponte).to receive(:fora_do_laco).and_yield
 
     expect(ponte.send(:sem_perguntas_ate_voltar) { true }).to be(true)
-    expect(ligacao).to have_received(:audio_perdido_ate).with(Float, desligou: false)
+    allow(ponte).to receive(:relogio).and_return(0, 8)
+    ponte.send(:sem_perguntas_ate_voltar) { :encerrada }
+    expect(ligacao).to have_received(:audio_perdido_ate).with(Float, desligou: false).twice
+
+    allow(ponte).to receive(:relogio).and_return(0, 1)
     expect(ponte.send(:sem_perguntas_ate_voltar) { :encerrada }).to eq(:encerrada)
-    expect(ligacao).to have_received(:audio_perdido_ate).with(Float, desligou: true)
+    expect(ligacao).to have_received(:audio_perdido_ate).with(Float, desligou: true).once
   end
 
   it 'a despedida recusada pela OpenAI (failed) encerra a ligação, em vez de deixar a sessão aberta' do
