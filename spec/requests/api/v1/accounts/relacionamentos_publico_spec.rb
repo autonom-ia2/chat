@@ -45,6 +45,16 @@ RSpec.describe 'Público de Campanhas a partir da Lista de Relacionamentos', typ
     expect(account.campaign_imports.count).to eq(2)
   end
 
+  it 'com o telefone ou o e-mail de alguém corrigido, cria outro: o envio confere o que está na linha' do
+    primeiro = criar(ana, bia)['publico_id']
+    ana.update!(phone_number: '+5511987654399')
+    segundo = criar(ana, bia)['publico_id']
+    bia.update!(email: 'bia.nova@exemplo.com.br')
+
+    expect([segundo, criar(ana, bia)['publico_id']]).not_to include(primeiro)
+    expect(account.campaign_imports.count).to eq(3)
+  end
+
   it 'com ninguém que possa receber, recusa com o código que a tela lê e não cria nada' do
     corpo = criar(pessoa('Sem contato'))
 

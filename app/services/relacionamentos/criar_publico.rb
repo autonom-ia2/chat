@@ -6,13 +6,16 @@
 # (ConversationAudience::Reach), e a tela diz quantas pessoas foram. O envio confere tudo de novo. Sem ninguém que possa
 # receber, recusa com `ninguem_recebe`.
 #
-# Tocar de novo (voltou, ou tocou duas vezes) devolve o mesmo Público, enquanto ele tem as mesmas pessoas e nenhuma
-# campanha: "Públicos" não enche de cópias.
+# Tocar de novo (voltou, ou tocou duas vezes) devolve o mesmo Público, enquanto ele tem as mesmas pessoas, com os mesmos
+# dados, e nenhuma campanha: "Públicos" não enche de cópias. Com o telefone ou o e-mail de alguém corrigido nasce outro,
+# porque o envio só vai para o telefone e o e-mail que estão na linha.
 class Relacionamentos::CriarPublico
   SOURCE = 'relacionamentos'.freeze
   NINGUEM_RECEBE = 'ninguem_recebe'.freeze
   FATIA = 1_000
   VALE_POR = 1.day
+  # O que a linha guarda da pessoa e o envio ou a mensagem usam.
+  DADOS_DA_LINHA = %i[contact_id normalized_phone_hash normalized_email_hash normalized_name company_name].freeze
 
   def initialize(account:, user:, pessoa_ids:, nome:)
     @account = account
@@ -70,7 +73,11 @@ class Relacionamentos::CriarPublico
   def ja_guardado(linhas)
     publico = @account.campaign_imports.completed.where(user_id: @user.id, name: @nome, created_at: VALE_POR.ago..)
                       .where("campaign_imports.options->>'source' = ?", SOURCE).where.missing(:campaign_audience_links).order(id: :desc).first
-    publico if publico && publico.campaign_import_rows.status_imported.pluck(:contact_id).to_set == linhas.to_set(&:contact_id)
+    publico if publico && publico.campaign_import_rows.status_imported.pluck(*DADOS_DA_LINHA).to_set == dados_de(linhas)
+  end
+
+  def dados_de(linhas)
+    linhas.to_set { |linha| CampaignJourney::AudienceWriter.row_attributes(linha).values_at(*DADOS_DA_LINHA) }
   end
 
   def recusar(mensagem)

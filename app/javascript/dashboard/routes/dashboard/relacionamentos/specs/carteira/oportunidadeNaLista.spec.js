@@ -3,6 +3,7 @@ import { withFullI18n } from 'test-i18n';
 import { useRoute, useRouter } from 'vue-router';
 import RelacionamentosAPI from 'dashboard/api/relacionamentos';
 import SegurosAPI from 'dashboard/api/relacionamentosSeguros';
+import { relerNasTelas } from 'dashboard/components/autonomia/guide/contaMudou';
 import { useAlert } from 'dashboard/composables';
 import ListaPage from '../../pages/ListaPage.vue';
 import { daCarteira, erroHttp } from './apoio';
@@ -209,6 +210,28 @@ describe('do cartão da aba Seguros à lista', () => {
   });
 });
 
+describe('a busca que ficou em Pessoas', () => {
+  it('não encolhe o grupo: a lista abre com o número do cartão', async () => {
+    const w = await abrir({});
+    await w.get('input[type="search"]').setValue('ana');
+    await vi.waitFor(() =>
+      expect(RelacionamentosAPI.pessoas).toHaveBeenLastCalledWith(
+        expect.objectContaining({ busca: 'ana' })
+      )
+    );
+    rota.query = { aba: 'seguros' };
+    await vi.dynamicImportSettled();
+    await flushPromises();
+    RelacionamentosAPI.pessoas.mockClear();
+    await tocar(w, `[data-oportunidade="${GRUPO}"]`);
+
+    const pedido = RelacionamentosAPI.pessoas.mock.lastCall[0];
+    expect(pedido.grupo).toBe(GRUPO);
+    expect(pedido.busca).toBeFalsy();
+    expect(w.get(heroi).text()).toContain(FRASE);
+  });
+});
+
 describe('a lista na oportunidade', () => {
   it('abre pelo endereço, só com o que serve ao grupo', async () => {
     const w = await abrir();
@@ -297,6 +320,20 @@ describe('Criar campanha', () => {
     expect(w.find(daCarteira('criar-campanha')).exists()).toBe(true);
   });
 
+  it('ninguém podia receber e alguém ganhou telefone: o botão volta', async () => {
+    RelacionamentosAPI.criarPublico.mockRejectedValueOnce(
+      erroHttp(422, { error: 'ninguem_recebe' })
+    );
+    const w = await abrir();
+    await criar(w);
+    expect(w.find(daCarteira('criar-campanha')).exists()).toBe(false);
+
+    // A lista se relê no lugar, como depois de salvar pelo lápis da linha.
+    relerNasTelas(['contacts']);
+    await flushPromises();
+    expect(w.find(daCarteira('criar-campanha')).exists()).toBe(true);
+  });
+
   it('falhou: avisa, fica na tela e deixa tentar de novo', async () => {
     RelacionamentosAPI.criarPublico.mockRejectedValueOnce(erroHttp(500));
     const w = await abrir();
@@ -310,7 +347,10 @@ describe('Criar campanha', () => {
     expect(roteador.push).toHaveBeenCalledWith(NOVA);
   });
 
-  it('trocou de grupo durante a espera: não leva a pessoa embora', async () => {
+  it.each([
+    ['trocou de grupo', {}],
+    ['voltou para Seguros', { aba: 'seguros' }],
+  ])('%s durante a espera: não leva a pessoa embora', async (_, query) => {
     let responder;
     RelacionamentosAPI.criarPublico.mockReturnValue(
       new Promise(resolve => {
@@ -319,7 +359,7 @@ describe('Criar campanha', () => {
     );
     const w = await abrir();
     await criar(w);
-    rota.query = {};
+    rota.query = query;
     await flushPromises();
     responder({ data: { publico_id: 7, entraram: 2, de_fora: 0 } });
     await flushPromises();

@@ -1,6 +1,6 @@
 import { ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { useRouter } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 import { useAlert } from 'dashboard/composables';
 
 const T = 'RELACIONAMENTOS_OPORTUNIDADES.ACOES';
@@ -19,10 +19,11 @@ const recusouPorNinguem = falha =>
 //  - campanha: as pessoas viram um Público e a campanha nova abre com ele já
 //    escolhido. Quem não pode receber fica de fora, e a tela diz quantas foram.
 //    Se ninguém pode, `ninguemRecebe` liga e o herói troca o botão pelo próximo
-//    passo, até a pessoa mudar o grupo, a busca ou os filtros;
+//    passo, até a lista mudar (outro grupo, outra busca, o telefone de alguém
+//    corrigido pelo lápis);
 //  - cards: abre o diálogo de sempre (DialogoCriarCards) com todo mundo.
 // `fazendo` diz qual dos dois botões está esperando. Um por vez; se a pessoa
-// trocar de grupo durante a espera, a resposta é descartada.
+// trocar de grupo ou sair da tela durante a espera, a resposta é descartada.
 export const ACOES_DA_OPORTUNIDADE = { CAMPANHA: 'campanha', CARDS: 'cards' };
 
 export const useAcoesDaOportunidade = ({
@@ -32,6 +33,7 @@ export const useAcoesDaOportunidade = ({
   aoAbrirCards,
 }) => {
   const { t } = useI18n();
+  const route = useRoute();
   const router = useRouter();
   const fazendo = ref('');
   const ninguemRecebe = ref(false);
@@ -39,8 +41,10 @@ export const useAcoesDaOportunidade = ({
     lista.grupo.value,
     lista.busca.value,
     lista.filtros.value,
+    route.name,
+    route.query,
   ];
-  watch(consulta, () => {
+  watch([consulta, lista.itens], () => {
     ninguemRecebe.value = false;
   });
 
