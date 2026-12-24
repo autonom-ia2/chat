@@ -287,9 +287,15 @@ onBeforeUnmount(stopRingtone);
 const lugar = computed(() => {
   if (noMeio.value)
     return 'top-[var(--topo-da-ligacao,0.75rem)] [@media(max-height:31rem)]:has-[#voice-call-keypad]:!top-auto';
+  const deitado =
+    '[@media(max-height:31rem)]:group-data-[duas]/ligacao:!bottom-2';
+  // Com o cartão do QR Code em cima, ele desce o que falta para os dois caberem (`--as-duas`, #4086).
   if (gavetaAberta.value)
-    return 'bottom-[calc(6rem+var(--guia-embaixo,0px))] max-sm:bottom-[calc(7.5rem+var(--guia-embaixo,0px))]';
-  return 'bottom-[calc(1rem+var(--guia-embaixo,0px))]';
+    return [
+      '[--pe:6rem] max-sm:[--pe:7.5rem] bottom-[min(var(--pe)+var(--guia-embaixo,0px),max(1rem+var(--guia-embaixo,0px),100dvh-var(--as-duas,0px)))]',
+      deitado,
+    ];
+  return ['bottom-[calc(1rem+var(--guia-embaixo,0px))]', deitado];
 });
 </script>
 
@@ -299,7 +305,7 @@ const lugar = computed(() => {
 <template>
   <div
     v-if="incomingCalls.length || hasActiveCall"
-    class="fixed end-[calc(1rem+var(--guia-ao-lado,0px))] z-50 flex flex-col gap-3 [@media(max-height:31rem)]:has-[#voice-call-keypad]:!bottom-1 w-[calc(100%-2rem-var(--guia-ao-lado,0px))] max-w-[400px] [@media(max-height:31rem)]:group-data-[duas]/ligacao:!w-[calc(50%-1.375rem-var(--guia-ao-lado,0px)/2)]"
+    class="fixed end-[calc(1rem+var(--guia-ao-lado,0px))] z-50 flex flex-col gap-3 [@media(max-height:31rem)]:has-[#voice-call-keypad]:!bottom-2 w-[calc(100%-2rem-var(--guia-ao-lado,0px))] max-w-[400px] [@media(max-height:31rem)]:group-data-[duas]/ligacao:!w-[calc(50%-1.375rem-var(--guia-ao-lado,0px)/2)]"
     :class="lugar"
   >
     <!-- Stacked incoming calls (shown above the primary card) -->

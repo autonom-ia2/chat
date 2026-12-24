@@ -1,6 +1,6 @@
 <script setup>
 import { computed, defineAsyncComponent, useTemplateRef, watch } from 'vue';
-import { useElementSize } from '@vueuse/core';
+import { useElementSize, useWindowSize } from '@vueuse/core';
 import { useMapGetter } from 'dashboard/composables/store';
 import {
   useJanelaAberta,
@@ -30,17 +30,35 @@ const naFlutuante = computed(
 // Uma ligação de cada tipo ao mesmo tempo: o cartão do QR Code dá lugar ao outro, e os botões dos dois ficam à vista.
 const flutuante = useTemplateRef('flutuante');
 const { height: alturaDaOutra } = useElementSize(flutuante);
-// Enquanto não atendem, o cartão do QR Code é alto: ele sobe só até onde "Atender" cabe.
 const cartaoAlto = computed(() =>
   ligacoesWaha.ligacoes.some(({ estado }) => AINDA_TOCANDO.includes(estado))
 );
-const espacoDaOutra = computed(() => {
-  if (!naFlutuante.value || !alturaDaOutra.value) return '0px';
-  const altura = `${Math.ceil(alturaDaOutra.value) + 12}px`;
-  return cartaoAlto.value
-    ? `clamp(0px, ${altura}, calc(100dvh - 29.5rem))`
-    : altura;
+// As alturas de verdade: com elas, cada cartão sobe ou desce só o que falta para os dois caberem (#4086).
+const { height: alturaDaWaha } = useElementSize(useTemplateRef('waha'));
+const VAO = 12;
+const alturas = computed(() => {
+  const outra = naFlutuante.value ? Math.ceil(alturaDaOutra.value) : 0;
+  const waha = Math.ceil(alturaDaWaha.value);
+  return {
+    '--outra-ligacao': outra ? `${outra + VAO}px` : '0px',
+    '--cartao-waha': `${waha}px`,
+    // Com três ligações nem assim cabe: a pilha cobre no máximo a linha de estado do outro, nunca os botões dele.
+    '--piso': outra
+      ? `calc(${outra + VAO}px - 2rem + var(--guia-embaixo, 0px))`
+      : '0.5rem',
+    '--as-duas': outra && waha ? `${outra + waha + 2 * VAO}px` : '0px',
+  };
 });
+// Com o teclado numérico aberto num notebook ou num celular em pé, só cabe o outro: em ligação, este vira a barra fina.
+const COM_TECLADO = 300;
+const { height: alturaDaTela } = useWindowSize();
+const apertada = computed(
+  () =>
+    naFlutuante.value &&
+    alturaDaOutra.value > COM_TECLADO &&
+    alturaDaTela.value > 496 &&
+    alturaDaTela.value <= 848
+);
 
 const { naFrente, algoNaFrente, gavetaAberta } = useJanelaAberta();
 const raiz = useTemplateRef('raiz');
@@ -70,6 +88,8 @@ watch(
 
 <template>
   <Teleport :to="naFrente || 'body'" :disabled="!naFrente">
+    <!-- Celular deitado com o Guia ao lado: na metade que sobra, os dois cartões não cabem, e "Encerrar" saía da borda.
+         Enquanto há duas ligações, eles passam por cima do Guia (#4086). -->
     <div
       ref="raiz"
       data-ligacao-na-frente
@@ -78,11 +98,11 @@ watch(
         naFlutuante && ligacoesWaha.ligacoes.length > 0 ? '' : undefined
       "
       :data-tocando-junto="naFlutuante && cartaoAlto ? '' : undefined"
-      class="group/ligacao fixed z-[10002] text-base text-start text-n-slate-12"
-      :style="{ '--outra-ligacao': espacoDaOutra }"
+      class="group/ligacao fixed z-[10002] text-base text-start text-n-slate-12 [@media(max-height:31rem)]:data-[duas]:[--guia-ao-lado:0px]"
+      :style="alturas"
     >
       <FloatingCallWidget v-if="naFlutuante" ref="flutuante" />
-      <JanelaDaLigacaoWaha />
+      <JanelaDaLigacaoWaha ref="waha" :apertada="apertada" />
     </div>
   </Teleport>
 </template>

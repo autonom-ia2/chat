@@ -178,22 +178,21 @@ describe('LigacaoNaFrente', () => {
   });
 
   it('com uma ligação de cada tipo, um cartão dá lugar ao outro', async () => {
-    const espaco = () =>
-      naTela('[data-ligacao-na-frente]').style.getPropertyValue(
-        '--outra-ligacao'
-      );
+    const espaco = (nome = '--outra-ligacao') =>
+      naTela('[data-ligacao-na-frente]').style.getPropertyValue(nome);
     mocks.chamadas.hasIncomingCall = false;
     await quadro();
     expect(espaco()).toBe('0px');
+    expect(espaco('--piso')).toBe('0.5rem');
 
     mocks.chamadas.hasIncomingCall = true;
     await quadro();
     expect(espaco()).toBe('112px');
 
-    // Tocando, o cartão do QR Code sobe só até onde "Atender" ainda cabe.
-    mocks.waha.ligacoes = [{ id: 1, estado: 'tocando' }];
-    await quadro();
-    expect(espaco()).toContain('112px, calc(100dvh');
+    // As alturas dos dois: cada um sobe ou desce só até onde os dois cabem.
+    expect(espaco('--cartao-waha')).toBe('100px');
+    expect(espaco('--as-duas')).toBe('224px');
+    expect(espaco('--piso')).toContain('112px - 2rem');
   });
 
   it('a janela antiga fica no meio da tela; a gaveta, não', async () => {

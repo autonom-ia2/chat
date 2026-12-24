@@ -888,7 +888,7 @@ const BOTAO = 'flex-1 !h-11';
     </div>
 
     <p
-      v-else-if="tocando && !indoProCelular && !deitado"
+      v-else-if="tocando && !indoProCelular && !deitado && !confirmandoRecusa"
       class="mb-0 text-sm text-n-call-widget-sub-text"
     >
       {{
@@ -1031,14 +1031,14 @@ const BOTAO = 'flex-1 !h-11';
           :label="tx('RECUSAR_SIM')"
           icon="i-ph-phone-x-bold"
           ruby
-          :class="BOTAO"
+          class="!h-11 flex-auto"
           @click="emit('recusar')"
         />
         <NextButton
           :label="tx('VOLTAR')"
           slate
           faded
-          :class="BOTAO"
+          class="!h-11 flex-auto"
           @click="confirmandoRecusa = false"
         />
       </div>

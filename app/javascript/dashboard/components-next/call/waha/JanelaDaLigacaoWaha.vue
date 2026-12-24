@@ -82,6 +82,11 @@ const SOMEM_SOZINHOS = [
 // O motor desiste do toque em 3 min. Se o aviso do fim não chegar, o cartão vira "Ligação perdida" sozinho.
 const LIMITE_DO_TOQUE_MS = 3 * 60 * 1000;
 
+const props = defineProps({
+  // O outro cartão de ligação está com o teclado aberto, e os dois não cabem.
+  apertada: { type: Boolean, default: false },
+});
+
 const ligacoes = useLigacoesWahaStore();
 const escuta = useEscutaStore();
 const { algoNaFrente, gavetaAberta, noMeio } = useJanelaAberta();
@@ -106,11 +111,9 @@ const encolhe = computed(
       height.value <= TELA_BAIXA ||
       (noMeio.value && width.value < JANELA_COM_FOLGA))
 );
-watch(encolhe, () => {
+watch([encolhe, () => props.apertada], () => {
   abertaPelaPessoa.value = null;
 });
-const pequena = ligacao =>
-  ligacao.pequeno || (encolhe.value && abertaPelaPessoa.value !== ligacao.id);
 const contaId = computed(() => store.getters.getCurrentAccountId);
 
 // O relógio dos cartões em ligação.
@@ -183,6 +186,11 @@ const naConversa = ligacao =>
 const conversaAVista = ligacao =>
   Boolean(lugarNaConversa.value) && naConversa(ligacao);
 const vaiNaConversa = ligacao => conversaAVista(ligacao) && !algoNaFrente.value;
+
+const pequena = ligacao =>
+  ligacao.pequeno ||
+  ((encolhe.value || (props.apertada && !vaiNaConversa(ligacao))) &&
+    abertaPelaPessoa.value !== ligacao.id);
 
 const emOutraLigacaoCom = ligacao => {
   const emCurso = ligacoes.emCurso;
@@ -972,7 +980,12 @@ const AO_LADO_DO_OUTRO =
 const NO_PE_DA_TELA_BAIXA = '[@media(max-height:31rem)]:!bottom-2';
 // Abaixo do outro cartão de ligação, se houver, e dos botões da janela que os tem no alto (`--topo-da-ligacao`).
 const NO_ALTO =
-  'top-[calc(var(--topo-da-ligacao,0.75rem)+var(--outra-ligacao,0px))]';
+  'top-[min(var(--topo-da-ligacao,0.75rem)+var(--outra-ligacao,0px),max(0.75rem,var(--outra-ligacao,0px)-2rem,100dvh-var(--cartao-waha,0px)-0.5rem))]';
+// Do pé da tela até ele (`--pe`), sem deixar o alto dele sair (#4086).
+const NO_PE =
+  'bottom-[max(var(--piso,0.5rem),min(var(--pe),100dvh-var(--cartao-waha,0px)-0.75rem))]';
+const DEITADO_COM_OUTRA =
+  '[@media(max-height:31rem)]:group-data-[duas]/ligacao:!bottom-2 [@media(max-height:31rem)]:group-data-[duas]/ligacao:!top-auto';
 const lugar = computed(() => {
   const { emCurso } = ligacoes;
   // Tocando em tela baixa, o cartão precisa da altura toda; se nem assim cabe, os botões ficam e o alto dele sai.
@@ -989,8 +1002,10 @@ const lugar = computed(() => {
         ? noAlto
         : [
             gavetaAberta.value
-              ? 'bottom-[max(9rem,calc(6rem+var(--outra-ligacao,0px)))]'
-              : 'bottom-36',
+              ? '[--pe:max(9rem,6rem+var(--guia-embaixo,0px)+var(--outra-ligacao,0px))]'
+              : '[--pe:max(9rem,1rem+var(--guia-embaixo,0px)+var(--outra-ligacao,0px))]',
+            NO_PE,
+            DEITADO_COM_OUTRA,
             !emCurso && NO_PE_DA_TELA_BAIXA,
           ]),
     ];
@@ -998,11 +1013,22 @@ const lugar = computed(() => {
   if (noMeio.value) return ['inset-x-4', ...noAlto];
   if (gavetaAberta.value)
     return [
-      'inset-x-4 bottom-[calc(7.5rem+var(--guia-embaixo,0px)+var(--outra-ligacao,0px))]',
+      'inset-x-4 [--pe:calc(7.5rem+var(--guia-embaixo,0px)+var(--outra-ligacao,0px))]',
+      NO_PE,
+      DEITADO_COM_OUTRA,
       !emCurso && NO_PE_DA_TELA_BAIXA,
     ];
-  if (emCurso) return 'inset-x-4 top-24';
-  return 'inset-x-4 bottom-[calc(0.75rem+var(--guia-embaixo,0px)+var(--outra-ligacao,0px))]';
+  if (emCurso && !props.apertada)
+    return [
+      'inset-x-4 top-24 [@media(max-height:31rem)]:top-2',
+      DEITADO_COM_OUTRA,
+    ];
+  return [
+    'inset-x-4 [--pe:max(0.75rem,7px+var(--guia-embaixo,0px))] group-data-[duas]/ligacao:[--pe:calc(1rem+var(--guia-embaixo,0px)+var(--outra-ligacao,0px))]',
+    NO_PE,
+    DEITADO_COM_OUTRA,
+    !emCurso && NO_PE_DA_TELA_BAIXA,
+  ];
 });
 </script>
 

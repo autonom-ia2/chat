@@ -96,7 +96,32 @@ describe('JanelaDaLigacaoWaha', () => {
 
     await abrirGaveta(true);
     expect(wrapper.find('.fixed').classes()).toContain(
-      'bottom-[calc(7.5rem+var(--guia-embaixo,0px)+var(--outra-ligacao,0px))]'
+      '[--pe:calc(7.5rem+var(--guia-embaixo,0px)+var(--outra-ligacao,0px))]'
+    );
+  });
+
+  it('o outro cartão abriu o teclado: em ligação, vira a barra fina logo acima dele', async () => {
+    window.innerWidth = 390;
+    lugarNaConversa.value = null;
+    montar({ estado: ESTADOS.EM_LIGACAO, inicio: Date.now() });
+    const pequeno = () =>
+      wrapper.element.querySelector('[data-atender]').getAttribute('pequeno');
+    expect(pequeno()).toBe('false');
+
+    await wrapper.setProps({ apertada: true });
+    expect(pequeno()).toBe('true');
+    expect(wrapper.find('.fixed').classes()).not.toContain('top-24');
+
+    await wrapper.setProps({ apertada: false });
+    expect(pequeno()).toBe('false');
+  });
+
+  it('no celular deitado, o cartão que toca fica no pé da tela, à frente da barra da voz', () => {
+    window.innerWidth = 750;
+    lugarNaConversa.value = null;
+    montar();
+    expect(wrapper.find('.fixed').classes()).toContain(
+      '[@media(max-height:31rem)]:!bottom-2'
     );
   });
 
