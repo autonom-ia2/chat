@@ -23,7 +23,8 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Venda::Fontes do
     erradas = ['Tenho 16h.', 'Tenho 16:00.', 'Tenho às 16 horas.', 'Tenho 16h30.', 'Tenho 16hr.', 'Tenho 16h😊 amanhã.', 'Às 16 h😊']
     expect(erradas.map { |fala| sai?(fala, da_agenda) }).to all(be(false))
 
-    [described_class.do_texto('Turma em 16/12/2026'), described_class.datas({ quando: '16/12/2026 14:30' }.to_json)].each do |lidos|
+    [described_class.do_texto('Turma em 16/12/2026'), described_class.do_texto('Turma em 16-12-2026'),
+     described_class.datas({ quando: '16/12/2026 14:30' }.to_json)].each do |lidos|
       expect(sai?('No dia 16.', lidos)).to be(true)
       expect(sai?('Tenho 16h.', lidos)).to be(false)
     end

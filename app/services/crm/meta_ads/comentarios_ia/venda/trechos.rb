@@ -13,6 +13,7 @@
 class Crm::MetaAds::ComentariosIa::Venda::Trechos
   PEDACOS = Crm::MetaAds::ComentariosIa::Pedacos
   DITOS = Crm::MetaAds::ComentariosIa::Venda::Ditos
+  FONTES = Crm::MetaAds::ComentariosIa::Venda::Fontes
   NA_MARCA = { 'price' => 'preco', 'link' => 'link' }.freeze
   PRECO = 'price'.freeze
   QUEBRADO = 'broken_link'.freeze
@@ -58,7 +59,7 @@ class Crm::MetaAds::ComentariosIa::Venda::Trechos
 
   def permitidos(fontes, conversa)
     da_conversa = Array(conversa).flat_map { |fala| DITOS.de(fala) }.reject { |dito| dito.valor? || dito.site? }
-    Array(fontes).flat_map { |fonte| Crm::MetaAds::ComentariosIa::Venda::Fontes.do_texto(fonte) } + da_conversa
+    Array(fontes).flat_map { |fonte| FONTES.do_texto(fonte) } + da_conversa
   end
 
   def quebrados
@@ -108,7 +109,7 @@ class Crm::MetaAds::ComentariosIa::Venda::Trechos
   end
 
   def problema(texto, care, permitidos)
-    do_produto = care ? fonte_de(care.sells_text) + dos_trechos(care) - quebrados : []
+    do_produto = care ? FONTES.do_texto(care.sells_text) + dos_trechos(care) - quebrados : []
     restam = DITOS.de(texto) - DITOS.autorizam(do_produto)
     return OUTRO_PRODUTO if restam.intersect?((@cares - [care]).flat_map { |outro| so_dele(outro) })
 

@@ -61,8 +61,22 @@ module Crm::MetaAds::ComentariosIa::Venda::Fontes
     datas = numero.split('/')
     return [igual(datas.first(2).join('/')), igual(datas.first, :dia)] if datas.size > 1 && DITOS.so_numeros?(datas)
 
-    partes = numero.tr(TRACOS, ' ').split
+    com_tracos(numero.tr(TRACOS, ' ').split)
+  end
+
+  # "9h-18h" são dois números, e "16-12-2026", uma data.
+  def com_tracos(partes)
+    dia = data_de(partes)
+    return do_dia(dia) if dia
+
     partes.many? ? partes.filter_map { |parte| igual(parte) } : []
+  end
+
+  def data_de(partes)
+    return unless partes.size == 3 && partes.last.length == 4 && DITOS.so_numeros?(partes)
+
+    dia, mes, ano = partes.map(&:to_i)
+    Date.new(ano, mes, dia) if Date.valid_date?(ano, mes, dia)
   end
 
   # "2026-12-24" e "2026-12-24T15:00:00-03:00".
