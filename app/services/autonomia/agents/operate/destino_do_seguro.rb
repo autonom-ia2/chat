@@ -4,7 +4,8 @@
 # novo, com a conversa travada: mudou, a resposta não sai.
 #
 # NINGUÉM FICA PARADO (`seguir`): o turno é refeito uma vez, com uma consulta nova, que já vê o destino novo. Se não dá para refazer (a
-# resposta já tinha começado a sair, o turno não tem mensagem de origem, ou o destino mudou de novo), a equipe assume.
+# resposta já tinha começado a sair, o turno não tem mensagem de origem, quem perguntou é o número de antes, ou o destino mudou de
+# novo), a equipe assume.
 #
 # A marca é um resumo do destino, preso à conversa: ela viaja no meta da entrega em pedaços, e os argumentos do job vão ao log.
 module Autonomia::Agents::Operate::DestinoDoSeguro
@@ -35,11 +36,17 @@ module Autonomia::Agents::Operate::DestinoDoSeguro
   end
 
   def refazer?(conversation, agent_inbox, mensagem_id, posse)
-    return false if mensagem_id.blank?
+    return false if mensagem_id.blank? || de_antes_da_troca?(conversation, mensagem_id)
     return false unless ::Redis::Alfred.set(format(REFEITO, conversa: conversation.id, mensagem: mensagem_id), 1, nx: true, ex: GUARDA.to_i)
 
     Operate::ReenfileirarTurno.call(conversation: conversation, message_id: mensagem_id, origem: :responder, quem_perdeu: agent_inbox,
                                     posse_de_quem_perdeu: posse)
+  end
+
+  # A IA não lê a pergunta de quem estava antes (Carteira::CorteDoHistorico): o turno refeito não teria o que responder.
+  def de_antes_da_troca?(conversation, mensagem_id)
+    escrita_em = conversation.messages.where(id: mensagem_id).pick(:created_at)
+    escrita_em.present? && ::Carteira::CorteDoHistorico.depois_de?(escrita_em, conversation)
   end
 
   def chamar_a_equipe(conversation, agent_inbox)
@@ -49,5 +56,5 @@ module Autonomia::Agents::Operate::DestinoDoSeguro
     Operate::EventLogger.handed_off(agent: agent_inbox.agent, conversation: conversation, result: nil, reason: 'ai_unavailable') if passou
   end
 
-  private_class_method :refazer?, :chamar_a_equipe
+  private_class_method :refazer?, :de_antes_da_troca?, :chamar_a_equipe
 end

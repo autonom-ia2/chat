@@ -13,6 +13,8 @@ class Carteira::NumeroDaConversa
   PRAZO = { timeout: 5, max_retries: 0 }.freeze
   # Em `additional_attributes` da ficha: quando ela passou para outro WhatsApp (época, em segundos).
   TROCOU_EM = 'carteira_whatsapp_trocou_em'.freeze
+  # Ao lado dele: os endereços de quem estava antes, que podem continuar guardados na ficha.
+  DE_ANTES = 'carteira_whatsapp_de_antes'.freeze
 
   # telefone: só os dígitos, ou nil quando o WhatsApp esconde o número. chave: o que prende a confirmação ao número onde o vínculo não
   # o prende (Carteira::Confirmacao#numero); nil no WhatsApp oficial. desde: desde quando a ficha é deste número; nil se nunca trocou
@@ -51,12 +53,17 @@ class Carteira::NumeroDaConversa
     def do_vinculo(contact_inbox) = new(telefone: contact_inbox.source_id)
 
     # No mesmo save da troca: a corretora mudou o telefone (Waha::TelefoneNovo tira o endereço) ou o conector gravou outro. O mesmo
-    # WhatsApp que passa do número para o código dele (`@lid`), ou volta, já estava guardado: não é troca.
+    # WhatsApp que passa do número para o código dele (`@lid`), ou volta, já estava guardado: não é troca. O endereço de quem estava
+    # antes também pode estar guardado (o conector grava só o que mudou, e a junção completa a ficha): voltar a ele é.
     def marcar_troca(contact)
-      antes = Waha::ContactChatId.todos(contact.custom_attributes_in_database)
-      return if antes.empty? || antes.include?(Waha::ContactChatId.todos(contact.custom_attributes).first)
+      guardados = Waha::ContactChatId.todos(contact.custom_attributes_in_database)
+      agora = Waha::ContactChatId.todos(contact.custom_attributes).first
+      atributos = contact.additional_attributes.to_h
+      voltou = Array(atributos[DE_ANTES]).include?(agora)
+      return if !voltou && (guardados.empty? || guardados.include?(agora))
 
-      contact.additional_attributes = contact.additional_attributes.to_h.merge(TROCOU_EM => Time.current.to_f)
+      de_antes = guardados if voltou || de_outro?(guardados, agora)
+      contact.additional_attributes = atributos.merge(da_troca(atributos, de_antes, agora))
     end
 
     # O vínculo que passa para uma ficha com outro WhatsApp. Numa instrução só, no banco: não é mudança da ficha, e a junção
@@ -66,18 +73,29 @@ class Carteira::NumeroDaConversa
       agora = Waha::ContactChatId.todos(contact_inbox.contact&.custom_attributes).first
       return if antes.empty? || agora.nil? || antes.include?(agora)
 
-      Contact.where(id: contact_inbox.contact_id).update_all( # rubocop:disable Rails/SkipsModelValidations
-        ["additional_attributes = COALESCE(additional_attributes, '{}'::jsonb) || jsonb_build_object(?, ?::float8)", TROCOU_EM, Time.current.to_f]
+      ficha = Contact.where(id: contact_inbox.contact_id)
+      marca = da_troca(ficha.pick(:additional_attributes).to_h, antes, agora)
+      ficha.update_all( # rubocop:disable Rails/SkipsModelValidations
+        ["additional_attributes = COALESCE(additional_attributes, '{}'::jsonb) || ?::jsonb", marca.to_json]
       )
     end
 
     # Os atributos a gravar, com a troca mais nova: quem leu a ficha antes dela gravaria sem a marca (TelefoneDeclarado.preservar).
     def manter_troca(atributos, guardados)
-      trocou = [atributos, guardados].filter_map { |dados| dados[TROCOU_EM] }.max_by(&:to_f)
-      trocou ? atributos.merge(TROCOU_EM => trocou) : atributos
+      ultima = [atributos, guardados].select { |dados| dados[TROCOU_EM] }.max_by { |dados| dados[TROCOU_EM].to_f }
+      ultima ? atributos.merge(ultima.slice(TROCOU_EM, DE_ANTES)) : atributos
     end
 
     private
+
+    def da_troca(atributos, de_antes, agora)
+      { TROCOU_EM => Time.current.to_f, DE_ANTES => (Array(atributos[DE_ANTES]) | Array(de_antes)) - [agora] }
+    end
+
+    # Dois números, ou dois códigos: são duas pessoas. Um número e um código que ainda não estava guardado podem ser a mesma.
+    def de_outro?(guardados, agora)
+      agora.nil? || guardados.any? { |endereco| endereco != agora && endereco.end_with?(LID) == agora.end_with?(LID) }
+    end
 
     def oficial?(conversation) = Autonomia::Agents::Operate::RitmoDoCanal.whatsapp_oficial?(conversation)
 
