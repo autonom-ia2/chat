@@ -409,12 +409,14 @@ module Autonomia
       # #3237: a busca na web põe `utm_source=openai` nos links; sai aqui, antes de a resposta ir a qualquer caminho.
       # #3279: o contratado com a busca limitada (`sites_da_busca`) tem na instrução onde e como o link vai; a citação
       # automática da busca, no meio da frase, sai inteira.
+      # #4083: no Guia (`operador`) o link continua clicável, como apareceu enquanto ele escrevia.
       def resposta_do_modelo(texto)
         parsed = JSON.parse(texto)
         return nil unless parsed.is_a?(Hash)
 
         sem_citacao = Contratados.sites_da_busca(@agent).present?
-        parsed.slice('reply').transform_values { |reply| LinkSemMarca.limpar(reply, sem_citacao: sem_citacao) }
+        parsed.slice('reply')
+              .transform_values { |reply| LinkSemMarca.limpar(reply, sem_citacao: sem_citacao, clicavel: @operador.present?) }
               .then { |limpo| parsed.merge(limpo) }
       end
 
@@ -539,11 +541,12 @@ module Autonomia
       def mensagens_novas_da_pessoa
         return [] unless @operador.respond_to?(:mensagens_novas)
 
-        textos = @operador.mensagens_novas
-        return [] if textos.empty?
+        novas = @operador.mensagens_novas
+        return [] if novas[:textos].empty?
 
-        [PromptParts::Mensagem.montar('developer', AVISO_DE_MENSAGEM_NOVA)] +
-          textos.map { |texto| PromptParts::Mensagem.montar('user', texto) }
+        [PromptParts::Mensagem.montar('developer', AVISO_DE_MENSAGEM_NOVA),
+         (PromptParts::Documentos.mensagem(novas[:documentos]) if novas[:documentos].any?)].compact +
+          novas[:textos].map { |texto| PromptParts::Mensagem.montar('user', texto) }
       end
 
       def saidas_das_chamadas(calls, repetidas, tools_by_slug, specialists_by_function)

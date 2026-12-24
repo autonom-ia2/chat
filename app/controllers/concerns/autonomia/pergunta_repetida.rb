@@ -1,0 +1,118 @@
+# A mesma pergunta mandada duas vezes ao Guia é uma só (#4083). A internet caiu depois que ela saiu, a tela não soube
+# se ela chegou, e a pessoa tocou em "Tentar de novo": a tela manda outra vez com o id que ela mesma sorteou.
+module Autonomia::PerguntaRepetida
+  extend ActiveSupport::Concern
+
+  private
+
+  # Só o formato de id que o banco aceita; o resto vira nil, e o servidor sorteia.
+  def pedido_da_tela
+    ::Autonomia::Guide::Turno.type_for_attribute(:pedido_id).cast(params[:pedido_id].to_s)
+  end
+
+  def pergunta_repetida
+    ::Autonomia::Guide::Turno.de(Current.account, Current.user).find_by(pedido_id: pedido_da_tela) if pedido_da_tela
+  end
+
+  # A tela segue esperando pelo pedido que já existe. Se a primeira ida parou antes de o Guia receber, ela termina aqui.
+  # `repetida`: o pedido é de antes, e a tela não o toma pelo que está em curso.
+  def receber_de_novo(turno)
+    aberta = levar_para_a_conversa_aberta(turno)
+    if chegou_ao_guia?(turno)
+      repor_o_desfecho(turno)
+      return aceitar(turno.pedido_id, aberta, turno.junto_de, repetida: true)
+    end
+
+    ::Autonomia::Guide::Turno.reabrir(turno.pedido_id)
+    encaminhar(turno.pedido_id, turno.conversa, turno.conversa.historico(exceto: turno.pedido_id),
+               mensagem: com_as_juntas(turno), na_tela: aberta)
+  end
+
+  # A pergunta seguinte cobre as mensagens que a pessoa escreveu antes dela (`ChatJob#seguir`): vão todas outra vez.
+  def com_as_juntas(turno)
+    juntas = turno.conversa.turnos.select { |outro| outro.junto_de == turno.pedido_id }.sort_by(&:id)
+    [*juntas.map(&:pergunta), params[:message].to_s].join("\n\n")
+  end
+
+  # A primeira ida abriu uma conversa sem a tela saber, e a pessoa seguiu em outra: a pergunta vem para onde ela está,
+  # e a conversa que ficou vazia sai da lista. -> a conversa em que a tela continua.
+  def levar_para_a_conversa_aberta(turno)
+    dela = turno.conversa
+    aberta = ::Autonomia::Guide::Conversa.de(Current.account, Current.user).find_by(id: params[:conversa_id]) || dela
+    return aberta if aberta == dela
+
+    # Travadas, na ordem em que o fim do turno as grava: o que outra aba escrever nela agora espera, e não some junto.
+    turno.with_lock do
+      dela.lock!
+      unless dela.turnos.where.not(id: turno.id).exists?
+        turno.update!(conversa: aberta)
+        dela.reload.destroy!
+      end
+    end
+    aberta
+  end
+
+  # Só vai para a fila outra vez a pergunta em que ninguém trabalhou: a que o envio não conseguiu pôr lá, e a que parou
+  # antes de abrir o pedido. O que o Guia começou pode ter mexido na conta: a tela recebe o desfecho.
+  def chegou_ao_guia?(turno)
+    return false if turno.nao_entrou_na_fila?
+    return true unless turno.pendente?
+
+    pedido_guardado(turno).present? || turno.created_at < ::Autonomia::Guide::Pedido::VALIDADE.ago
+  end
+
+  # O pedido vence em 30 minutos; o desfecho fica no turno, e quem volta depois disso ainda o recebe. O trabalho que
+  # terminou sem fechar o pedido também sai daqui, em vez de deixar a tela esperando.
+  #
+  # O `ChatJob` pode estar nesse fim agora: com mensagem na fila, é ele quem sabe da pergunta seguinte, e fecha o pedido.
+  def repor_o_desfecho(turno)
+    return unless falta_desfecho?(turno)
+
+    ::Autonomia::Guide::Pedido.com_trava(turno.pedido_id) { fechar_com_o_guardado(turno) if falta_desfecho?(turno) }
+  rescue ::Autonomia::Guide::Pedido::TravaOcupada
+    Rails.logger.info("[autonomia][guide][pergunta_repetida] o job ainda encerra pedido=#{turno.pedido_id}")
+  end
+
+  def falta_desfecho?(turno)
+    guardado = pedido_guardado(turno)
+    return true if guardado.nil?
+
+    turno.respondido? && guardado['status'] == ::Autonomia::Guide::Pedido::PENDENTE && !::Autonomia::Guide::Pedido.tem_fila?(turno.pedido_id)
+  end
+
+  # O pendente que venceu perdeu o processo que cuidava dele: a falha fica no turno, e a conversa reaberta a mostra.
+  def fechar_com_o_guardado(turno)
+    if turno.pendente?
+      ::Autonomia::Guide::Turno.falhar(turno.pedido_id, ::Autonomia::Guide::Registro.new.diagnostico(erro: 'pedido_vencido'))
+      turno.reload
+    end
+    ::Autonomia::Guide::Pedido.abrir(account: Current.account, user: Current.user, id: turno.pedido_id)
+    return ::Autonomia::Guide::Pedido.falhar(turno.pedido_id, resposta_guardada(turno)) if trabalho_falhou?(turno)
+
+    ::Autonomia::Guide::Pedido.concluir(turno.pedido_id, resposta_guardada(turno))
+  end
+
+  # O Guia fora do ar tem frase própria na tela.
+  def trabalho_falhou?(turno)
+    turno.status == ::Autonomia::Guide::Turno::FALHOU && !turno.fora_do_ar?
+  end
+
+  # Como a conversa reaberta a mostra: com o acesso que a pessoa tem hoje. A ação já decidida não volta a pedir o sim.
+  def resposta_guardada(turno)
+    guardado = turno.conversa.para_tela['turnos'].find { |outro| outro['pedido_id'] == turno.pedido_id }.to_h
+    campos = %w[artigos execucao tarefa graficos revisao junto_de]
+    campos << 'acao' if guardado['acao_estado'].blank?
+    guardado.slice(*campos).merge('text' => guardado['resposta'], 'navigations' => guardado['navegacoes'],
+                                  'available' => guardado['status'] == ::Autonomia::Guide::Turno::PRONTO,
+                                  'retido' => guardado['status'] == ::Autonomia::Guide::Turno::RETIDO).compact
+  end
+
+  def pedido_guardado(turno)
+    ::Autonomia::Guide::Pedido.ler(turno.pedido_id, account: Current.account, user: Current.user)
+  end
+
+  def aceitar(pedido, conversa, junto_de, extra = {})
+    render json: { id: pedido, status: ::Autonomia::Guide::Pedido::PENDENTE, conversa_id: conversa.id,
+                   junto_de: junto_de }.compact.merge(extra), status: :accepted
+  end
+end

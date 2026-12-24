@@ -5,6 +5,7 @@
 // copilot bubble shape; assistant records also carry `navigation` (the screen the guide suggests)
 // and `acao` (the action the guide proposes, which only runs after an explicit confirmation).
 import { reactive, readonly, markRaw } from 'vue';
+import { criarAnexosDaConversa } from './anexosDaConversa';
 
 const state = reactive({
   messages: [],
@@ -27,8 +28,6 @@ const state = reactive({
 
 let nextPendente = 1;
 
-let nextArquivoId = 1;
-
 // O Guia lê no máximo 5 arquivos por conversa
 // (`Autonomia::Guide::Arquivos::MAX_POR_TURNO`): a tela recusa o sexto com
 // aviso, em vez de o servidor ignorá-lo em silêncio.
@@ -38,6 +37,9 @@ export const TIPOS_DE_ANEXO =
   '.pdf,.docx,.xlsx,.pptx,.csv,.txt,.md,.json,image/png,image/jpeg,image/webp,image/gif';
 
 let nextId = 1;
+
+const anexos = criarAnexosDaConversa(state);
+const { arquivosPendentes, levarAnexos, recolocarAnexos } = anexos;
 
 // Acima disso não é recado para quem usa: é dump, stack trace ou corpo de resposta.
 const MOTIVO_MAX_CARACTERES = 160;
@@ -82,37 +84,36 @@ export const motivoUtilizavel = motivo => {
   return temStatusHttp(texto) ? '' : texto;
 };
 
-// #895 — o que ainda está no campo de digitar, esperando o próximo envio.
-const arquivosPendentes = () => state.arquivos.filter(item => !item.turno);
-
 // Mensagem de quem usa. `content` é o que vai para o histórico do Guia; `texto`
 // é o que o balão mostra — numa mensagem só com anexos o histórico leva a frase
-// padrão e o balão mostra só os anexos. Os anexos já prontos que esperavam no
-// campo passam a ser desta mensagem (como no WhatsApp) e continuam na lista da
-// conversa: o Guia segue lendo todos a cada pergunta.
+// padrão e o balão mostra só os anexos. `comTodos` leva também os anexos que ainda
+// não subiram (`levarAnexos`), e `semAnexos` deixa todos no campo.
 //
 // `voz` (#895): { audio, url, duracao }. O texto chega depois, pela
 // transcrição; até lá a mensagem fica fora do histórico (conteúdo vazio).
-const addUserMessage = (content, { texto = content, voz = null } = {}) => {
+// #4083 — cada mensagem sorteia o id do pedido dela e o guarda no "Tentar de novo":
+// se a primeira ida chegou ao servidor sem a tela saber, a segunda é a mesma.
+const sortearPedido = () => window.crypto?.randomUUID?.() || null;
+
+const addUserMessage = (
+  content,
+  {
+    texto = content,
+    voz = null,
+    comTodos = false,
+    semAnexos = false,
+    idDoEnvio = sortearPedido(),
+  } = {}
+) => {
   const id = nextId;
   nextId += 1;
-  const anexos = arquivosPendentes()
-    .filter(item => item.estado === 'pronto')
-    .map(item => {
-      item.turno = id;
-      return {
-        id: item.id,
-        nome: item.nome,
-        tipo: item.tipo,
-        previa: item.previa,
-      };
-    });
   const record = {
     id,
     message_type: 'user',
     message: { content: voz ? '' : content },
     texto: voz ? '' : texto,
-    anexos,
+    idDoEnvio,
+    anexos: semAnexos ? [] : levarAnexos(id, { todos: comTodos }),
     voz: voz
       ? {
           audio: markRaw(voz.audio),
@@ -169,6 +170,7 @@ const addAssistantMessage = ({
   acaoEstado = null,
   acaoResultado = null,
   repetir = null,
+  idDoEnvio = null,
   retomar = null,
   antesDosPedidos = null,
   depoisDe = null,
@@ -206,6 +208,8 @@ const addAssistantMessage = ({
     // A pergunta que o "Tentar de novo" manda outra vez, quando a resposta não
     // veio (falha, Guia fora do ar ou resposta retida) e o Guia não fez nada.
     repetir,
+    // O id da pergunta que não se sabe se chegou: ela vai de novo com ele.
+    idDoEnvio,
     // A resposta se perdeu no caminho: o "Tentar de novo" volta a buscar a
     // do mesmo pedido ({ id, pergunta }), em vez de pedir outra vez.
     retomar,
@@ -251,6 +255,40 @@ const marcarJunto = (id, pedidoId) => {
   state.messages.splice(resposta, 0, registro);
 };
 
+// A mensagem que não entrou na resposta que chegou enquanto ela esperava desce para
+// o fim: é na ordem em que o Guia a lê.
+const descerParaDepoisDaResposta = id => {
+  const indice = state.messages.findIndex(m => m.id === id);
+  const resposta = state.messages.findLastIndex(
+    m => m.message_type === 'assistant'
+  );
+  if (indice < 0 || resposta <= indice) return;
+  state.messages.push(...state.messages.splice(indice, 1));
+};
+
+// A mensagem repetida cuja resposta já está na tela fica logo antes dela. -> se está.
+const subirParaAntesDaResposta = (id, pedidoId) => {
+  const indice = state.messages.findIndex(m => m.id === id);
+  const resposta = state.messages.findIndex(m => m.pedidoId === pedidoId);
+  if (resposta < 0) return false;
+  if (indice > resposta) {
+    state.messages.splice(resposta, 0, ...state.messages.splice(indice, 1));
+  }
+  return true;
+};
+
+// O pedido da mensagem repetida não deu certo: ela e o aviso vão para o fim, onde o
+// "Tentar de novo" aparece. A que virou a pergunta seguinte fica depois do aviso: ele
+// não é dela.
+const levarFalhaAoFim = (id, pedidoId) => {
+  const mensagem = state.messages.find(m => m.id === id);
+  const falha = state.messages.find(m => m.pedidoId === pedidoId && m.repetir);
+  if (!mensagem || !falha) return;
+  if (falha.antesDosPedidos.includes(mensagem.pedidoJunto)) return;
+  const resto = state.messages.filter(m => ![mensagem, falha].includes(m));
+  state.messages.splice(0, state.messages.length, ...resto, mensagem, falha);
+};
+
 const temPedido = pedidoId =>
   state.messages.some(m => m.pedidoDaPergunta === pedidoId);
 
@@ -261,16 +299,21 @@ const vezesQueEscreveu = texto =>
   ).length;
 
 // A mensagem do meio que faltou na conversa reaberta volta para a tela. Já
-// respondida junto com outra, fica antes daquela resposta. -> o id dela.
-const devolverPergunta = (texto, juntoDe = null) => {
+// respondida junto com outra, fica antes daquela resposta. `mostra` é o que o balão
+// diz, e `arquivos`, os que foram com ela. -> o id dela.
+const devolverPergunta = (
+  content,
+  { mostra = content, juntoDe = null, arquivos = [], idDoEnvio = null } = {}
+) => {
   const id = nextId;
   nextId += 1;
   const registro = {
     id,
     message_type: 'user',
-    message: { content: texto },
-    texto,
-    anexos: [],
+    message: { content },
+    texto: mostra,
+    idDoEnvio,
+    anexos: recolocarAnexos(id, arquivos),
     voz: null,
   };
   const resposta = juntoDe
@@ -284,11 +327,19 @@ const devolverPergunta = (texto, juntoDe = null) => {
   return id;
 };
 
-// O texto das mensagens que viraram a pergunta seguinte, como o servidor a
-// montou: é o que o "Tentar de novo" dela manda outra vez.
+// O texto das mensagens que viraram a pergunta seguinte, na ordem em que o servidor
+// as juntou: é o que o "Tentar de novo" dela manda outra vez. A que a tela não soube
+// que chegou é achada pelo id com que saiu.
 const textoDosPedidos = pedidos =>
-  state.messages
-    .filter(m => (pedidos || []).includes(m.pedidoJunto))
+  (pedidos || [])
+    .map(id =>
+      state.messages.find(
+        m =>
+          m.message_type === 'user' &&
+          (m.pedidoJunto === id || m.idDoEnvio === id)
+      )
+    )
+    .filter(Boolean)
     .map(m => m.message.content)
     .join('\n\n') || null;
 
@@ -365,6 +416,7 @@ const respostaDoTurno = (turno, avisos, pergunta = turno.pergunta) => {
       execucao: turno.execucao || null,
       graficos: turno.graficos || null,
       revisao: turno.revisao || null,
+      pedidoId: turno.pedido_id,
       ...semResposta(
         turno,
         turno.fora_do_ar ? avisos.indisponivel : avisos.falhou,
@@ -497,53 +549,6 @@ const fecharPendente = chave => {
 
 const temPendente = () => Boolean(state.pendente);
 
-const addArquivo = (nome, { tipo = 'documento', previa = null } = {}) => {
-  const arquivo = {
-    id: nextArquivoId,
-    nome,
-    estado: 'subindo',
-    signedId: null,
-    tipo,
-    previa,
-    turno: null,
-  };
-  nextArquivoId += 1;
-  state.arquivos.push(arquivo);
-  return arquivo.id;
-};
-
-// Devolve `false` quando o arquivo saiu da lista no meio do envio (removido ou
-// "Nova conversa"): quem chama não deve tratar o envio como parte da conversa.
-const marcarArquivo = (id, estado, signedId = null) => {
-  const arquivo = state.arquivos.find(item => item.id === id);
-  if (!arquivo) return false;
-  arquivo.estado = estado;
-  arquivo.signedId = signedId;
-  return true;
-};
-
-const removeArquivo = id => {
-  const indice = state.arquivos.findIndex(item => item.id === id);
-  if (indice < 0) return;
-  revogar(state.arquivos[indice].previa);
-  state.arquivos.splice(indice, 1);
-};
-
-// O que vai com a pergunta: só os arquivos que já subiram.
-const arquivosProntos = () =>
-  state.arquivos
-    .filter(item => item.estado === 'pronto')
-    .map(item => item.signedId);
-
-// History for the backend chat call: [{ role: 'user' | 'assistant', content }].
-const toHistory = () =>
-  state.messages
-    .filter(m => m.message?.content)
-    .map(m => ({
-      role: m.message_type === 'assistant' ? 'assistant' : 'user',
-      content: m.message.content,
-    }));
-
 // Os estados em que a pessoa já respondeu: a próxima da fila aparece.
 const RESPONDIDA = ['feita', 'falhou', 'sem_certeza', 'cancelada'];
 
@@ -652,15 +657,14 @@ const esquecerLembranca = (mensagemId, memoriaId) => {
 export const useAutonomiaGuideStore = () => ({
   messages: readonly(state).messages,
   arquivos: readonly(state).arquivos,
-  addArquivo,
-  marcarArquivo,
-  removeArquivo,
-  arquivosProntos,
-  arquivosPendentes,
+  ...anexos,
   addUserMessage,
   marcarVoz,
   addAssistantMessage,
   marcarJunto,
+  descerParaDepoisDaResposta,
+  subirParaAntesDaResposta,
+  levarFalhaAoFim,
   temPedido,
   vezesQueEscreveu,
   devolverPergunta,
@@ -672,7 +676,6 @@ export const useAutonomiaGuideStore = () => ({
   marcarAutomacao,
   esquecerLembranca,
   reset,
-  toHistory,
   hidratar,
   acrescentarAvisos,
   definirConversa,

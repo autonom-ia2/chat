@@ -99,9 +99,10 @@
     "WITHHELD": "Não consegui montar a resposta agora. Tente de novo ou pergunte de outro jeito.",
     "ERROR": "Não consegui responder agora.",
     "SENDING": "Ainda estou respondendo a pergunta anterior.",
+    "ANSWERING": "Respondendo…",
     "RETRY": "Tentar de novo",
     "WRITE_WHILE_WORKING": "Pode escrever enquanto eu trabalho. Se quiser que eu pare, é só dizer.",
-    "MID_WORK_NOT_SENT": "Sua última mensagem não chegou. Se quiser que eu pare, escreva de novo.",
+    "NOT_SENT": "Não foi enviada.",
     "DONE_NO_REPLY": "Fiz o que está abaixo, mas não consegui escrever a resposta. Confira antes de pedir de novo.",
     "STEP": {
       "READ_ACCOUNT": "Procurando as informações…",
@@ -321,9 +322,11 @@
     "FILE": {
       "ATTACH": "Anexar foto ou arquivo",
       "REMOVE": "Remover {nome}",
-      "FAILED": "Não consegui anexar este arquivo. Tente de novo.",
+      "NOT_UPLOADED": "Não subiu.",
+      "REFUSED": "Não consigo abrir \"{nome}\". Mande uma foto, um PDF, Word ou Excel.",
+      "REFUSED_MANY": "Não consigo abrir {n} arquivos. Mande fotos, PDF, Word ou Excel de até 25 MB.",
+      "TOO_LARGE": "\"{nome}\" é grande demais. Mande uma foto, um PDF, Word ou Excel de até 25 MB.",
       "UPLOADING": "Enviando…",
-      "WAIT": "Espere o arquivo terminar de subir para enviar.",
       "DEFAULT_MESSAGE": "Veja o que enviei.",
       "DROP": "Solte aqui para anexar",
       "LIMIT": "O Guia lê até {max} arquivos por conversa. Comece uma nova conversa para enviar outros."
@@ -362,7 +365,7 @@
       "CHANGES": "Mudanças que o Guia fez"
     },
     "PLACEHOLDER": "Pergunte ao Guia",
-    "PLACEHOLDER_WORKING": "Pode escrever ou pedir para parar",
+    "PLACEHOLDER_WORKING": "Escreva ou peça para parar",
     "ACTION_CARD": {
       "POSITION": "{posicao} de {total}",
       "TITLE": "O que vai mudar na sua conta:",
