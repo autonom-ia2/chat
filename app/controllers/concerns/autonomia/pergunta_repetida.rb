@@ -107,6 +107,10 @@ module Autonomia::PerguntaRepetida
                                   'retido' => guardado['status'] == ::Autonomia::Guide::Turno::RETIDO).compact
   end
 
+  def pedido_guardado(turno)
+    ::Autonomia::Guide::Pedido.ler(turno.pedido_id, account: Current.account, user: Current.user)
+  end
+
   # O turno nasce antes do encaminhamento: se a mensagem entrar no trabalho em curso, ele fica junto daquele pedido
   # (`Turno.juntar`). A conversa nova e o turno, juntos: a ida repetida não deixa uma conversa vazia na lista.
   # -> [turno, histórico], ou nil quando a conversa não é de quem perguntou.
