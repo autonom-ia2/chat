@@ -19,7 +19,8 @@ RSpec.describe 'Guia da Plataforma — conversa por voz', type: :request do
 
   def abrir(pessoa = dona, **params)
     post rota, params: { sdp: 'oferta' }.merge(params), headers: pessoa.create_new_auth_token, as: :json
-    response.parsed_body['id']
+    # A recusa vem sem corpo.
+    response.parsed_body['id'] if response.status == 201
   end
 
   def sessao(id) = Autonomia::Guide::SessaoDeVoz.find(id)

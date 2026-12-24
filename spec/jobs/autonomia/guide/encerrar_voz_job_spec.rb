@@ -42,7 +42,9 @@ RSpec.describe Autonomia::Guide::EncerrarVozJob do
 
   it 'tenta três vezes e fecha pelo relógio quando a OpenAI não responde', :aggregate_failures do
     allow(fim).to receive(:segundos).and_raise(Autonomia::Guide::Voz::FimDaSessao::Falhou, 'fora')
-    perform_enqueued_jobs { described_class.perform_later(sessao.id) }
+    # Criada antes: ali dentro rodariam também os jobs da pessoa nova, como o que busca a foto dela na internet.
+    id = sessao.id
+    perform_enqueued_jobs { described_class.perform_later(id) }
 
     expect(fim).to have_received(:segundos).exactly(3).times
     expect(sessao.reload.status).to eq('encerrada')
