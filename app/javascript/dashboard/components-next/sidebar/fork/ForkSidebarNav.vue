@@ -21,6 +21,11 @@ import ForkSidebarSeta from './ForkSidebarSeta.vue';
 import DestaqueNoMenu from './DestaqueNoMenu.vue';
 import { pilulaDaCotacao } from './pilulaDaCotacao';
 import {
+  aquiNoMenu,
+  jaNasceram,
+  nasceu,
+} from 'dashboard/components-next/onboarding/com-guia/menuQueNasce';
+import {
   CHAVE_DOS_FECHADOS,
   destaqueParaMostrar,
   rotaDoDestaque,
@@ -94,7 +99,7 @@ const filtrar = item => {
     .filter(filho => filho && (!filho.children || filho.children.length));
   return children.length ? { ...item, children } : null;
 };
-const visiveis = lista => lista.map(filtrar).filter(Boolean);
+const visiveis = lista => lista.filter(nasceu).map(filtrar).filter(Boolean);
 
 const topo = computed(() => visiveis(organizado.value.topo));
 const grupos = computed(() =>
@@ -109,7 +114,12 @@ const todos = computed(() => [
   ...grupos.value.flatMap(grupo => grupo.itens),
   ...rodape.value,
 ]);
-const ativa = computed(() => acharAtivo(todos.value, route, resolvePath));
+// No primeiro acesso, o item marcado é a área que o Guia está montando (#4087).
+const ativa = computed(() => {
+  if (!aquiNoMenu.value) return acharAtivo(todos.value, route, resolvePath);
+  const item = todos.value.find(({ name }) => name === aquiNoMenu.value);
+  return item ? { item, folha: item.children ? null : item } : null;
+});
 
 // Grupos começam fechados e só abrem no clique (#1661, pedido do Rodrigo): abrir sozinho empurrava os outros grupos
 // para fora da tela. Um aberto por vez. O grupo fechado que contém a tela atual continua realçado.
@@ -124,6 +134,7 @@ const contagemDe = item => {
 };
 const pendenciaDe = item =>
   item.name === 'Settings' &&
+  !jaNasceram.value &&
   temPrimeirosPassos.value &&
   !basicoConcluido.value &&
   pendentes.value > 0
@@ -141,6 +152,7 @@ const pilulaDe = item =>
     ? pilulaDaCotacao(currentAccount.value?.autonomia_insurance_menu, t)
     : null;
 const destaque = computed(() => {
+  if (jaNasceram.value) return null;
   const config = store.getters['globalConfig/get'] || {};
   return destaqueParaMostrar({
     destaques: config.menuHighlights,
