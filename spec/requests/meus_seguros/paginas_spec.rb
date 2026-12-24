@@ -13,7 +13,7 @@ RSpec.describe 'MeusSeguros::Paginas', type: :request do
   let(:certa) { { tipo: 'nascimento', valor: '1985-03-14' } }
 
   before do
-    carro
+    carro.update!(coberturas: { 'linhas' => [], 'pagamento' => {}, 'so_dele' => true }, coberturas_do_pdf: carro.pdf.blob_id)
     allow(ViteRuby.instance.manifest).to receive(:resolve_entries) do |*names, **|
       { scripts: names.map { |name| "/vite-test/assets/#{name}-entry.js" }, imports: [], stylesheets: [] }
     end
@@ -57,23 +57,35 @@ RSpec.describe 'MeusSeguros::Paginas', type: :request do
     expect(response.headers['Cache-Control']).to eq('no-store')
   end
 
-  it 'o PDF que pode ser de outra pessoa não aparece nem sai pelo endereço direto', :aggregate_failures do
+  it 'só sai o PDF que a leitura confirmou que é só dele: o endereço direto não entrega o que a tela esconde', :aggregate_failures do
+    # A conta confere os PDFs e não tem agente: o link é que libera a leitura.
+    allow(Carteira::Coberturas).to receive(:confere?).and_return(true)
     abrir(certa)
     lidas = { 'linhas' => [], 'pagamento' => {} }
-    [{ **lidas, 'diferente' => { 'caso' => 'outro' } }, lidas].each do |guardado|
-      Carteira::Coberturas.gravar(carro, coberturas: guardado, coberturas_do_pdf: carro.pdf.blob_id)
-      expect(abrir['seguros'].sole['temPdf']).to be(false)
+    guardar = ->(coberturas, **mais) { Carteira::Coberturas.gravar(carro, coberturas: coberturas, coberturas_do_pdf: carro.pdf.blob_id, **mais) }
+    sai = lambda do
+      na_tela = abrir['seguros'].sole['temPdf']
       get "#{base}/pdf/#{carro.id}"
-      expect(response).to redirect_to(base)
+      na_tela ? expect(response.media_type).to(eq('application/pdf')) : expect(response).to(redirect_to(base))
+      na_tela
     end
 
-    Carteira::Coberturas.gravar(carro, coberturas: { **lidas, 'so_dele' => true })
-    get "#{base}/pdf/#{carro.id}"
-    expect(response.media_type).to eq('application/pdf')
+    { 'nunca lido' => [nil], 'lendo' => [nil, { coberturas_pedidas_em: Time.current }], 'lido antes' => [{ 'linhas' => [] }],
+      'diferente' => [{ **lidas, 'diferente' => { 'caso' => 'outro' } }], 'várias pessoas' => [{ **lidas, 'linhas' => [{ 'nome' => 'Vidros' }] }],
+      'ilegível' => [lidas] }.each do |estado, (coberturas, mais)|
+      guardar.call(coberturas, **mais.to_h)
+      expect(sai.call).to be(false), estado
+    end
+    guardar.call(nil, coberturas_pedidas_em: nil)
+    expect(abrir['seguros'].sole).to include('temPdf' => false, 'lendo' => true)
+    guardar.call(nil, coberturas_pedidas_em: Time.current)
+    Carteira::Coberturas.desistiu!(carro)
+    expect(sai.call).to be(false)
 
+    guardar.call({ **lidas, 'so_dele' => true })
+    expect(sai.call).to be(true)
     guardar_pdf_na(criar_apolice(create(:contact, account: account), dono_documento: '40050060007'), conteudo: carro.pdf.download)
-    get "#{base}/pdf/#{carro.id}"
-    expect(response).to redirect_to(base)
+    expect(sai.call).to be(false)
   end
 
   it 'o link encaminhado não mostra nada: outro aparelho cai na pergunta, e o PDF volta para a página', :aggregate_failures do

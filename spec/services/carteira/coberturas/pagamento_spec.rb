@@ -6,7 +6,7 @@ RSpec.describe Carteira::Coberturas::Pagamento, :aggregate_failures do
   let(:account) { conta_com_carteira }
   let(:cliente) { instance_double(Crm::Ai::ResponsesClient) }
 
-  before { allow(Carteira::Coberturas).to receive(:liberada?).and_return(true) }
+  before { allow(Carteira::Coberturas).to receive(:confere?).and_return(true) }
 
   def parcela(vencimento, centavos, trecho = nil)
     { 'vencimento' => vencimento, 'valor_centavos' => centavos, 'trecho' => trecho, 'pagina' => 1 }

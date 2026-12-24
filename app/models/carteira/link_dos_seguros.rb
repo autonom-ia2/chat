@@ -17,6 +17,7 @@ class Carteira::LinkDosSeguros < ApplicationRecord
   belongs_to :user, optional: true
 
   scope :nao_cancelados, -> { where(cancelado_em: nil) }
+  scope :que_valem, -> { nao_cancelados.where(expira_em: Time.current..) }
 
   # Só no link recém-criado.
   attr_reader :segredo

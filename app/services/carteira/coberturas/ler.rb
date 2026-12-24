@@ -44,7 +44,7 @@ class Carteira::Coberturas::Ler
   end
 
   def call
-    return unless Carteira::Coberturas.liberada?(@account) && falta_ler?
+    return unless Carteira::Coberturas.pode_ler?(@apolice) && falta_ler?
 
     @conferida_com = quem_e
     guardar { coberturas } unless Carteira::Coberturas.lidas?(@apolice)

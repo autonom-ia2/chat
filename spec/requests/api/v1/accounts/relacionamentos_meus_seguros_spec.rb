@@ -45,6 +45,15 @@ RSpec.describe 'Relacionamentos: Meus seguros', type: :request do
       expect(pedir(:get)['ultimo']['como']).to eq('aberto')
     end
 
+    # Sem agente na conta, é o link que libera a leitura: ela é pedida depois de ele existir.
+    it 'o primeiro link já deixa o PDF na fila da leitura, sem agente na conta', :aggregate_failures do
+      conversa_no_whatsapp
+      guardar_pdf_na(Carteira::Apolice.find_by!(contact_id: marina.id))
+      allow(Carteira::Coberturas).to receive(:confere?).and_return(true)
+      expect { pedir(:post, {}) }.to have_enqueued_job(Carteira::LerCoberturasJob).once
+      expect(Carteira::Coberturas.liberada?(account)).to be(false)
+    end
+
     it 'sai na conversa que está na tela, e nunca em outro canal', :aggregate_failures do
       na_tela = conversa_no_whatsapp
       mais_nova = conversa_no_whatsapp(caixa_oficial(account, nome: 'Outra caixa'))

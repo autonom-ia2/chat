@@ -6,11 +6,9 @@
 # Aparece o que vale, o que vai valer e o que venceu há menos de RECENTE sem renovar, que ganha o botão de renovar. O
 # cancelado, o já renovado que terminou e o que tem apólice nova na página não aparecem.
 #
-# O PDF pode ser de outra pessoa, ou trazer a apólice dela junto. Quem diz se ele pode sair é Carteira::Coberturas.motivo_do_pdf, a
-# mesma regra do agente; quando não pode, conta como se não existisse, e a tela oferece pedir a apólice. O que ainda não foi lido
-# passa na frente da fila (`pedir_leituras`) e aparece quando a leitura diz que é só dele; `lendo` faz a página se atualizar sozinha.
-# Sem a leitura (a conta não tem, ela desistiu, ou leu antes de conferir isso), vale o que a corretora guardou, menos o arquivo
-# que também está no seguro de outro CPF.
+# O PDF pode ser de outra pessoa, ou trazer a apólice dela junto. Só aparece o que a leitura confirmou que é deste seguro e só dele
+# (Carteira::Coberturas.pdf_reconhecido?), a mesma regra do agente. Em todo o resto a tela oferece pedir a apólice, também na conta
+# sem a leitura. O que falta ler passa na frente da fila (`pedir_leituras`), e `lendo` faz a página se atualizar sozinha.
 #
 # O telefone da assistência é o que está escrito na apólice (Carteira::Coberturas). Sem ele, a tela oferece pedir à
 # corretora: nenhum número é inventado. O botão forte é só do que a leitura marcou como o socorro principal (SOCORRO): sem a
@@ -58,32 +56,26 @@ class Carteira::MeusSeguros::Seguros
     return if apolice.nil?
 
     ler_ja([apolice])
-    apolice if pdf?(apolice, lendo?(apolice))
+    apolice if Carteira::Coberturas.pdf_reconhecido?(apolice)
   end
 
-  # O PDF que chegou agora: uma leitura por PDF, a mesma da rotina (Carteira::Coberturas), também no que venceu há pouco e ainda
-  # aparece. A que desistiu não é pedida de novo daqui: o PDF voltaria a sumir a cada visita.
+  # Uma leitura por PDF, a mesma da rotina (Carteira::Coberturas), também no que venceu há pouco e ainda aparece. O lido antes de
+  # existir a confirmação paga só a segunda pergunta, a que diz se o arquivo é só dele.
   def pedir_leituras(apolices) = ler_ja(apolices_na_tela(apolices))
 
   private
 
   def ler_ja(na_tela)
-    faltam = na_tela.select { |apolice| apolice.pdf.attached? && falta_ler?(apolice) }
-    faltam.each { |apolice| Carteira::Coberturas.pedir(apolice, agora: true) unless Carteira::Coberturas.desistiu?(apolice) }
+    na_tela.each { |apolice| Carteira::Coberturas.pedir(apolice, agora: true) if falta_ler?(apolice) && !desistiu_agora?(apolice) }
   end
 
-  # A leitura guarda as coberturas antes de dizer se o arquivo é só dele: a que parou no meio há pouco continua. A que leu só as
-  # coberturas faz tempo é de antes desta conferência, e não é paga de novo daqui.
   def falta_ler?(apolice)
-    return true if Carteira::Coberturas.de(apolice).nil?
-
-    !Carteira::Coberturas.completa?(apolice) && apolice.coberturas_pedidas_em&.after?(Carteira::Coberturas::PERDIDA.ago)
+    apolice.pdf.attached? && (Carteira::Coberturas.de(apolice).nil? || !Carteira::Coberturas.completa?(apolice))
   end
 
-  # Pedida há pouco, ou rodando agora, ainda que pedida há dias: a trava é a de Carteira::LerCoberturasJob.
-  def lendo?(apolice)
-    Carteira::Coberturas.lendo?(apolice) ||
-      Redis::LockManager.new.locked?("carteira:coberturas:lendo:#{apolice.id}:#{apolice.pdf.blob_id}")
+  # A página aberta busca de novo sozinha: sem esta espera, a IA fora do ar seria chamada a cada busca.
+  def desistiu_agora?(apolice)
+    apolice.coberturas_pedidas_em&.after?(Carteira::Coberturas::NA_HORA.ago) && Carteira::Coberturas.desistiu?(apolice)
   end
 
   def apolices_na_tela(apolices)
@@ -98,20 +90,6 @@ class Carteira::MeusSeguros::Seguros
     apolices.filter_map(&:apolice_anterior_id) + apolices.select(&:renovado_em).map(&:id)
   end
 
-  # lendo: perguntado uma vez só por seguro. Sem o PDF por causa da leitura, a tela precisa saber que ele ainda vem.
-  def pdf?(apolice, lendo)
-    motivo = Carteira::Coberturas.motivo_do_pdf(apolice)
-    return motivo.nil? unless motivo == Carteira::Coberturas::PDF_NAO_LIDO
-
-    !lendo && !Carteira::Coberturas.tambem_de_outra_pessoa?(apolice) && !recusou_agora?(apolice)
-  end
-
-  # A leitura pode ter terminado depois que o seguro foi carregado: vale o que ela gravou.
-  def recusou_agora?(apolice)
-    agora = Carteira::Apolice.find_by(id: apolice.id)
-    agora.nil? || [nil, Carteira::Coberturas::PDF_NAO_LIDO].exclude?(Carteira::Coberturas.motivo_do_pdf(agora))
-  end
-
   def situacao(apolice)
     return VENCEU if apolice.fim_vigencia < @hoje
 
@@ -119,11 +97,10 @@ class Carteira::MeusSeguros::Seguros
   end
 
   def linha(apolice)
-    lendo = lendo?(apolice)
     { id: apolice.id, tipo: apolice.tipo, ramo: apolice.ramo_original, seguradora: apolice.seguradora,
       bem: Carteira::BemSemPlaca.new(apolice).texto, situacao: situacao(apolice), comeca: apolice.inicio_vigencia&.iso8601,
-      termina: apolice.fim_vigencia.iso8601, dias: Carteira::Selo.dias(apolice, hoje: @hoje), temPdf: pdf?(apolice, lendo),
-      lendo: lendo, assistencia: assistencia(apolice) }
+      termina: apolice.fim_vigencia.iso8601, dias: Carteira::Selo.dias(apolice, hoje: @hoje), temPdf: Carteira::Coberturas.pdf_reconhecido?(apolice),
+      lendo: Carteira::Coberturas.lendo?(apolice), assistencia: assistencia(apolice) }
   end
 
   # Um por número, com o nome de todas as coberturas que o usam, sem cortar: a que falta pode ser a que a pessoa procura. O que
