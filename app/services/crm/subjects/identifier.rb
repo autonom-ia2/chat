@@ -52,7 +52,7 @@ class Crm::Subjects::Identifier # rubocop:disable Metrics/ClassLength -- passou 
   def perguntar?(setting)
     return false if setting.nil? || setting.subject_ai_off? || !Crm::Ai::Config.enabled?
 
-    !Crm::Relacao.fora_do_funil?(@conversation.contact)
+    !Crm::Relacao.fora_do_funil?(@conversation.contact, conversation: @conversation)
   end
 
   def existente = Crm::SubjectDecision.find_by(conversation_id: @conversation.id, message_id: @message.id)

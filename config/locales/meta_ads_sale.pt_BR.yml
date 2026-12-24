@@ -9,3 +9,21 @@ pt_BR:
       - Entenda o que ela precisa antes de falar do que a empresa vende. Uma pergunta por vez.
       - Fale só do que você sabe. Não invente preço, prazo, link nem condição.
       - Quando não souber, diga com franqueza e chame a equipe.
+    # O aviso no WhatsApp de quem é da equipe (Crm::AvisoNoWhatsapp::Aviso), sem nome, fala nem telefone do cliente. `summary` e `alert`: como o agente lê o aviso dos Anúncios.
+    whatsapp:
+      wants: "Alguém quer comprar no seu Instagram"
+      price: "Alguém perguntou um preço no seu Instagram"
+      responder: "%{frase}.\nToque para responder: %{url}"
+      resolver: "%{frase}\nToque para escolher quem vai responder: %{url}"
+      summary: "O resumo dos anúncios de ontem"
+      alert: "Um anúncio gastou hoje e ainda não trouxe conversa"
+      # Um aviso entre outros, quando não dá para saber de qual ela fala: "Quis comprar, às 14:20: https://..."
+      recent:
+        line: "%{tipo}, %{quando}: %{url}"
+        today: "às %{hora}"
+        yesterday: "ontem às %{hora}"
+        wants: "Quis comprar"
+        price: "Perguntou o preço"
+        direct_stopped: "Direct sem resposta"
+        summary: "Resumo dos anúncios"
+        alert: "Alerta de anúncio"

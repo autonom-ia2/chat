@@ -8,14 +8,7 @@
 # Toda gravação junta só as chaves que mudaram sobre a linha relida sob lock, para o envio (que grava
 # last_*_at/last_error) e a tela (que grava os flags) não apagarem a mudança um do outro.
 class Crm::MetaAds::WhatsappReport::Settings
-  class Error < StandardError
-    attr_reader :code
-
-    def initialize(code)
-      @code = code
-      super(code)
-    end
-  end
+  Error = Crm::AvisoNoWhatsapp::Envio::Error
 
   SCHEDULE = { summary_local_time: '08:00', alert_local_time: '16:30', time_zone: 'America/Sao_Paulo' }.freeze
   FLAGS = Crm::MetaAdsConnection::WHATSAPP_REPORT_FLAGS

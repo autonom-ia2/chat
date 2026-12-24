@@ -69,6 +69,21 @@ RSpec.describe Autonomia::Agents::Operate::CoberturaLidaJob, :aggregate_failures
     expect(conversa.reload.bot_handoff_waiting?).to be(false)
   end
 
+  # #4184
+  it 'a pergunta que só o texto responde espera ele ser guardado, e a volta manda procurar; sem texto no PDF, chama a equipe' do
+    apolice.update!(coberturas: { 'linhas' => [], 'pagamento' => {} })
+    expect { rodar({}, assunto: 'texto') }.to have_enqueued_job(described_class)
+    expect(notas).to be_empty
+
+    allow(Carteira::TextoDoPdf).to receive_messages(tem?: true, serve?: true)
+    rodar({}, assunto: 'texto')
+    expect(notas.sole).to include('já pode ser procurado', '`procurar`')
+
+    allow(Carteira::TextoDoPdf).to receive(:serve?).and_return(false)
+    rodar({}, assunto: 'texto', pedida_em: pedida_em - 60)
+    expect(notas.last).to include('Não deu para ler')
+  end
+
   # #4148
   describe 'o que o modelo recebe e o que ele declara' do
     let(:pedidos) { [] }

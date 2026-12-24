@@ -208,7 +208,7 @@ class Crm::FollowUps::ServiceReminderScheduler
   # criado, cancelado no envio e criado de novo na rodada seguinte.
   def destino_aceita_mensagem?
     contact = conversation.contact
-    !@card.archived? && contact.present? && !contact.opted_out? && !Crm::Ai::Config.contact_followup_disabled?(contact)
+    !@card.archived? && contact.present? && !contact.opted_out? && !Crm::Ai::Config.contact_followup_disabled?(contact, conversation: conversation)
   end
 
   def texto_livre?
