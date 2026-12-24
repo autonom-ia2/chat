@@ -1,0 +1,143 @@
+import { h, nextTick, reactive, ref } from 'vue';
+import { flushPromises, mount } from '@vue/test-utils';
+import Dialog from 'dashboard/components-next/dialog/Dialog.vue';
+import SidePanel from 'dashboard/components-next/side-panel/SidePanel.vue';
+import { useJanelaAberta } from 'dashboard/composables/useJanelaAberta';
+import LigacaoNaFrente from '../LigacaoNaFrente.vue';
+
+// #4168 — quem está com uma gaveta ou janela aberta acha "Atender", e tocar nele
+// não fecha nem apaga o que a pessoa escrevia.
+const mocks = vi.hoisted(() => ({ chamadas: null, waha: null }));
+vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: chave => chave }) }));
+vi.mock('dashboard/composables/store', () => ({
+  useMapGetter: () => ref(false),
+}));
+vi.mock('dashboard/stores/calls', () => ({
+  useCallsStore: () => mocks.chamadas,
+}));
+vi.mock('dashboard/stores/ligacoesWaha', () => ({
+  useLigacoesWahaStore: () => mocks.waha,
+}));
+vi.mock('../FloatingCallWidget.vue', () => ({
+  __esModule: true,
+  default: { template: '<button data-atender>Atender</button>' },
+}));
+vi.mock('../waha/JanelaDaLigacaoWaha.vue', () => ({
+  default: { template: '<div />' },
+}));
+
+const global = { mocks: { $t: chave => chave } };
+const naTela = seletor => document.querySelector(seletor);
+const quadro = async () => {
+  await new Promise(resolve => {
+    requestAnimationFrame(() => requestAnimationFrame(resolve));
+  });
+  await flushPromises();
+};
+const tocar = async el => {
+  ['pointerdown', 'mousedown', 'mouseup', 'pointerup', 'click'].forEach(tipo =>
+    el.dispatchEvent(new MouseEvent(tipo, { bubbles: true, composed: true }))
+  );
+  await quadro();
+};
+
+describe('LigacaoNaFrente', () => {
+  let abertos;
+  const montar = (componente, opcoes = {}) => {
+    const wrapper = mount(componente, {
+      attachTo: document.body,
+      global,
+      ...opcoes,
+    });
+    abertos.push(wrapper);
+    return wrapper;
+  };
+  const janela = () =>
+    montar(Dialog, { slots: { default: () => h('input', { id: 'nome' }) } });
+
+  beforeEach(async () => {
+    abertos = [];
+    Element.prototype.getClientRects = () => [{}];
+    HTMLDialogElement.prototype.showModal = function abrir() {
+      this.setAttribute('open', '');
+    };
+    HTMLDialogElement.prototype.close = function fechar() {
+      this.removeAttribute('open');
+    };
+    mocks.chamadas = reactive({ hasActiveCall: false, hasIncomingCall: true });
+    mocks.waha = reactive({ ligacoes: [] });
+    montar(LigacaoNaFrente);
+    await flushPromises();
+  });
+  afterEach(() => {
+    abertos.reverse().forEach(wrapper => wrapper.unmount());
+    document.body.innerHTML = '';
+  });
+  afterAll(() => {
+    delete Element.prototype.getClientRects;
+  });
+
+  it('fica numa camada acima das gavetas e das janelas do painel', () => {
+    expect(naTela('[data-ligacao-na-frente]').classList).toContain('z-[10002]');
+  });
+
+  it('entra na janela nativa e volta para a página quando ela fecha', async () => {
+    const dialogo = janela();
+    dialogo.vm.open();
+    await quadro();
+    expect(naTela('[data-atender]').closest('dialog')).not.toBeNull();
+
+    dialogo.vm.close();
+    await quadro();
+    expect(naTela('[data-atender]').closest('dialog')).toBeNull();
+  });
+
+  it('continua na tela quando a janela some da página com ela dentro', async () => {
+    const dialogo = janela();
+    dialogo.vm.open();
+    await quadro();
+
+    dialogo.unmount();
+    abertos.pop();
+    await quadro();
+    expect(naTela('[data-atender]')).not.toBeNull();
+  });
+
+  it('com duas janelas, entra na que foi aberta por último', async () => {
+    const primeira = janela();
+    const segunda = janela();
+    segunda.vm.open();
+    await quadro();
+    primeira.vm.open();
+    await quadro();
+
+    const [daPrimeira] = document.querySelectorAll('dialog');
+    expect(naTela('[data-atender]').closest('dialog')).toBe(daPrimeira);
+  });
+
+  it('tocar no cartão não fecha a janela; tocar fora fecha', async () => {
+    const dialogo = janela();
+    dialogo.vm.open();
+    await quadro();
+    naTela('#nome').value = 'meio escrito';
+
+    await tocar(naTela('[data-atender]'));
+    expect(dialogo.emitted('close')).toBeUndefined();
+    expect(naTela('#nome').value).toBe('meio escrito');
+
+    await tocar(naTela('dialog'));
+    expect(dialogo.emitted('close')).toHaveLength(1);
+  });
+
+  it('avisa os cartões que há uma gaveta aberta, e só enquanto houver ligação', async () => {
+    const { algoNaFrente, gavetaAberta } = useJanelaAberta();
+    const painel = montar(SidePanel);
+    painel.vm.open();
+    await quadro();
+    expect([algoNaFrente.value, gavetaAberta.value]).toEqual([true, true]);
+
+    mocks.chamadas.hasIncomingCall = false;
+    await nextTick();
+    expect(algoNaFrente.value).toBe(false);
+  });
+});

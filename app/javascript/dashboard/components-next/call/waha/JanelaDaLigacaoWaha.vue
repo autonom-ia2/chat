@@ -17,6 +17,7 @@ import { useWindowSize } from '@vueuse/core';
 import { emitter } from 'shared/helpers/mitt';
 import { BUS_EVENTS } from 'shared/constants/busEvents';
 import { useEmitter } from 'dashboard/composables/emitter';
+import { useJanelaAberta } from 'dashboard/composables/useJanelaAberta';
 import { ESCREVER_PARA_O_CLIENTE } from 'dashboard/components-next/conversa-canal/ligacao/ligacao';
 import { ABRIR_MODELOS_DO_WHATSAPP } from 'dashboard/components-next/conversa-canal/pele';
 import { sairDaSelecao } from 'dashboard/components-next/conversa-canal/encaminhar/selecaoParaEncaminhar';
@@ -83,6 +84,7 @@ const LIMITE_DO_TOQUE_MS = 3 * 60 * 1000;
 
 const ligacoes = useLigacoesWahaStore();
 const escuta = useEscutaStore();
+const { algoNaFrente, gavetaAberta } = useJanelaAberta();
 const { t } = useI18n();
 const route = useRoute();
 const router = useRouter();
@@ -157,9 +159,11 @@ const naConversa = ligacao =>
   String(route.params.conversation_id || '') ===
   String(ligacao.conversationDisplayId);
 
-// O cartão vai para dentro da conversa aberta quando ela é a da ligação (Teleport; fora dela, flutua no canto).
-const vaiNaConversa = ligacao =>
+// O cartão vai para dentro da conversa aberta quando ela é a da ligação (Teleport; fora dela, flutua no canto). Com uma
+// gaveta ou janela por cima da conversa, ele também flutua: lá dentro ficaria escondido (#4168).
+const conversaAVista = ligacao =>
   Boolean(lugarNaConversa.value) && naConversa(ligacao);
+const vaiNaConversa = ligacao => conversaAVista(ligacao) && !algoNaFrente.value;
 
 const emOutraLigacaoCom = ligacao => {
   const emCurso = ligacoes.emCurso;
@@ -942,6 +946,9 @@ onBeforeUnmount(() => {
 const lugar = computed(() => {
   if (!celular.value)
     return 'ltr:right-[calc(1rem+var(--guia-ao-lado,0px))] rtl:right-4 bottom-36 w-[400px] max-w-[calc(100vw-2rem-var(--guia-ao-lado,0px))]';
+  // Com uma gaveta aberta, o que ela pergunta fica no alto e os botões no rodapé: o cartão fica entre os dois (#4168).
+  if (gavetaAberta.value)
+    return 'inset-x-3 bottom-[calc(6rem+var(--guia-embaixo,0px))]';
   return ligacoes.emCurso
     ? 'inset-x-3 top-24'
     : 'inset-x-3 bottom-[calc(0.75rem+var(--guia-embaixo,0px))]';
@@ -962,7 +969,7 @@ const lugar = computed(() => {
     >
       <!-- Na conversa: na largura da coluna, deitado; some depois que a agente de IA atende (o balão diz). -->
       <div
-        v-if="!(vaiNaConversa(ligacao) && saiDaConversa(ligacao))"
+        v-if="!(conversaAVista(ligacao) && saiDaConversa(ligacao))"
         :class="vaiNaConversa(ligacao) && 'w-full px-4 pt-1 pb-2'"
       >
         <CartaoDaLigacao

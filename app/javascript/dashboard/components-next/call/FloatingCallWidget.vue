@@ -5,6 +5,7 @@ import { useStore } from 'vuex';
 import { useI18n } from 'vue-i18n';
 import { useAlert } from 'dashboard/composables';
 import { useCallSession } from 'dashboard/composables/useCallSession';
+import { useJanelaAberta } from 'dashboard/composables/useJanelaAberta';
 import {
   isWhatsappCallConnected,
   sendWhatsappDigits,
@@ -24,6 +25,7 @@ import countriesList from 'shared/constants/countries.js';
 
 const RINGTONE_URL = '/audio/dashboard/ringtone.mp3';
 
+const { gavetaAberta } = useJanelaAberta();
 const route = useRoute();
 const router = useRouter();
 const store = useStore();
@@ -277,11 +279,17 @@ watch(
 onBeforeUnmount(stopRingtone);
 </script>
 
+<!-- Com uma gaveta aberta, o cartão sobe e deixa livres os botões do rodapé dela (#4168). -->
 <!-- eslint-disable-next-line vue/no-root-v-if -->
 <template>
   <div
     v-if="incomingCalls.length || hasActiveCall"
-    class="fixed end-[calc(1rem+var(--guia-ao-lado,0px))] bottom-[calc(1rem+var(--guia-embaixo,0px))] z-50 flex flex-col gap-3 w-[calc(100vw-2rem-var(--guia-ao-lado,0px))] max-w-[400px]"
+    class="fixed end-[calc(1rem+var(--guia-ao-lado,0px))] z-50 flex flex-col gap-3 w-[calc(100%-2rem-var(--guia-ao-lado,0px))] max-w-[400px]"
+    :class="
+      gavetaAberta
+        ? 'bottom-[calc(6rem+var(--guia-embaixo,0px))]'
+        : 'bottom-[calc(1rem+var(--guia-embaixo,0px))]'
+    "
   >
     <!-- Stacked incoming calls (shown above the primary card) -->
     <CallCard

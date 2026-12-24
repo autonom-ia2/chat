@@ -1,0 +1,97 @@
+import { nextTick } from 'vue';
+import { mount } from '@vue/test-utils';
+import { createPinia, setActivePinia } from 'pinia';
+import { daLigacao, useLigacoesWahaStore } from 'dashboard/stores/ligacoesWaha';
+import { ESTADOS } from '../estados';
+import { lugarNaConversa } from '../lugarDaLigacao';
+import JanelaDaLigacaoWaha from '../JanelaDaLigacaoWaha.vue';
+
+// #4168 — com a conversa da ligação aberta, o cartão mora nela; uma gaveta por
+// cima da conversa o esconderia, então ele flutua até a gaveta fechar.
+const mocks = vi.hoisted(() => ({ algoNaFrente: null, gavetaAberta: null }));
+vi.mock('dashboard/composables/useJanelaAberta', async () => {
+  const { ref } = await import('vue');
+  mocks.algoNaFrente = ref(false);
+  mocks.gavetaAberta = ref(false);
+  return { useJanelaAberta: () => mocks };
+});
+vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: chave => chave }) }));
+vi.mock('vue-router', () => ({
+  useRoute: () => ({ params: { conversation_id: '9' }, query: {} }),
+  useRouter: () => ({ push: vi.fn() }),
+}));
+vi.mock('vuex', () => ({
+  useStore: () => ({ getters: { getCurrentAccountId: 1 }, dispatch: vi.fn() }),
+}));
+vi.mock('dashboard/api/ligacoesWaha', () => ({ default: {} }));
+vi.mock('../CartaoDaLigacao.vue', () => ({
+  default: { template: '<button data-atender>Atender</button>' },
+}));
+
+describe('JanelaDaLigacaoWaha', () => {
+  let wrapper;
+  let conversa;
+  const largura = window.innerWidth;
+  const montar = extra => {
+    const pinia = createPinia();
+    setActivePinia(pinia);
+    useLigacoesWahaStore().ligacoes = [
+      { ...daLigacao({ id: 1, conversation_display_id: 9 }), ...extra },
+    ];
+    wrapper = mount(JanelaDaLigacaoWaha, {
+      attachTo: document.body,
+      global: { plugins: [pinia] },
+    });
+  };
+  const abrirGaveta = async aberta => {
+    mocks.algoNaFrente.value = aberta;
+    mocks.gavetaAberta.value = aberta;
+    await nextTick();
+  };
+
+  beforeEach(() => {
+    vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue();
+    vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {});
+    conversa = document.createElement('div');
+    document.body.append(conversa);
+    lugarNaConversa.value = conversa;
+  });
+  afterEach(async () => {
+    await abrirGaveta(false);
+    wrapper.unmount();
+    lugarNaConversa.value = null;
+    conversa.remove();
+    window.innerWidth = largura;
+  });
+
+  it('sai da conversa quando uma gaveta abre e volta quando ela fecha', async () => {
+    montar();
+    await nextTick();
+    expect(conversa.querySelector('[data-atender]')).not.toBeNull();
+
+    await abrirGaveta(true);
+    expect(conversa.querySelector('[data-atender]')).toBeNull();
+    expect(wrapper.element.querySelector('[data-atender]')).not.toBeNull();
+
+    await abrirGaveta(false);
+    expect(conversa.querySelector('[data-atender]')).not.toBeNull();
+  });
+
+  it('a gaveta não traz de volta o cartão que a agente de IA já atendeu', async () => {
+    montar({ estado: ESTADOS.POR_COLEGA, agenteIa: true });
+    await abrirGaveta(true);
+    expect(document.querySelector('[data-atender]')).toBeNull();
+  });
+
+  it('no celular, em ligação, desce para não tapar o campo da gaveta', async () => {
+    window.innerWidth = 390;
+    montar({ estado: ESTADOS.EM_LIGACAO, inicio: Date.now() });
+    await nextTick();
+    expect(wrapper.find('.fixed').classes()).toContain('top-24');
+
+    await abrirGaveta(true);
+    expect(wrapper.find('.fixed').classes()).toContain(
+      'bottom-[calc(6rem+var(--guia-embaixo,0px))]'
+    );
+  });
+});

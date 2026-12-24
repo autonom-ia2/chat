@@ -1,10 +1,11 @@
 import { withFullI18n } from 'test-i18n';
-import { computed, ref } from 'vue';
+import { computed, nextTick, ref } from 'vue';
 import { mount } from '@vue/test-utils';
 import { VOICE_CALL_PROVIDERS } from 'dashboard/helper/inbox';
 import CallCard from '../CallCard.vue';
 
 const mocks = vi.hoisted(() => ({
+  gavetaAberta: null,
   activeCall: null,
   twilioConnected: null,
   whatsappConnected: null,
@@ -39,6 +40,12 @@ vi.mock('vuex', () => ({
 vi.mock('dashboard/composables', () => ({
   useAlert: mocks.useAlert,
 }));
+
+vi.mock('dashboard/composables/useJanelaAberta', async () => {
+  const { ref: createRef } = await import('vue');
+  mocks.gavetaAberta = createRef(false);
+  return { useJanelaAberta: () => ({ gavetaAberta: mocks.gavetaAberta }) };
+});
 
 vi.mock('dashboard/composables/useCallSession', () => ({
   useCallSession: () => ({
@@ -253,6 +260,23 @@ describe('FloatingCallWidget ao lado do Guia (#4084)', () => {
         'bottom-[calc(1rem+var(--guia-embaixo,0px))]',
       ])
     );
+  });
+});
+
+describe('FloatingCallWidget com uma gaveta aberta (#4168)', () => {
+  it('sobe para não tapar os botões do rodapé dela', async () => {
+    mocks.activeCall = activeCall(VOICE_CALL_PROVIDERS.WHATSAPP);
+    const cartao = mountWidget().find('.fixed');
+    expect(cartao.classes()).toContain(
+      'bottom-[calc(1rem+var(--guia-embaixo,0px))]'
+    );
+
+    mocks.gavetaAberta.value = true;
+    await nextTick();
+    expect(cartao.classes()).toContain(
+      'bottom-[calc(6rem+var(--guia-embaixo,0px))]'
+    );
+    mocks.gavetaAberta.value = false;
   });
 });
 
