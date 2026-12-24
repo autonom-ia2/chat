@@ -108,7 +108,21 @@ export function useRespostaDoGuia({
     // O pedido que terminou -> o que uma destas abriu no lugar dele.
     sucessores: new Map(),
     arquivos: [],
+    // Quando o servidor aceitou a última delas com anexo.
+    aceito: Promise.resolve(),
   });
+  // Fotos que terminam de subir juntas: um pedido por vez no servidor, porque o
+  // seguinte precisa saber o que houve com o anterior. Só texto não espera: um
+  // "pare" sai na hora. -> a função que passa a vez.
+  const esperarAVez = async fila => {
+    const anterior = fila.aceito;
+    let passarAVez;
+    fila.aceito = new Promise(resolve => {
+      passarAVez = resolve;
+    });
+    await anterior;
+    return passarAVez;
+  };
   const atualDaFila = (fila, pedidoId) =>
     fila.sucessores.has(pedidoId)
       ? atualDaFila(fila, fila.sucessores.get(pedidoId))
@@ -746,7 +760,11 @@ export function useRespostaDoGuia({
     if (!doEnvio.falhou) {
       // Fora da tela, o pedido em curso é de outra conversa.
       if (naTela()) await quando(livre);
-      if (accountId.value !== conta) return;
+      const passarAVez = signedIds.length ? await esperarAVez(fila) : () => {};
+      if (accountId.value !== conta) {
+        passarAVez();
+        return;
+      }
       const presente = naTela();
       doEnvio.conversa =
         conversa || fila.conversa || (presente ? store.conversaAtual() : null);
@@ -778,6 +796,7 @@ export function useRespostaDoGuia({
       } catch {
         doEnvio.falhou = true;
       }
+      passarAVez();
     }
     doMeio.push(doEnvio);
     // Com uma conversa abrindo, quem resolve é a abertura, no fim dela.

@@ -1679,6 +1679,47 @@ describe('AutonomiaGuideContainer — voz e anexos', () => {
       ).toEqual([undefined, 'quem espera?', 'foto A']);
     });
 
+    it('as duas fotos terminam juntas: um pedido por vez, e a segunda entra no da primeira', async () => {
+      const aceitar = [];
+      AutonomiaGuideAPI.chat.mockImplementation(
+        ({ message, juntoDe }) =>
+          new Promise(resolve => {
+            aceitar.push(() =>
+              resolve({
+                data: {
+                  id: message,
+                  status: 'pending',
+                  conversa_id: 9,
+                  ...(juntoDe && juntoDe !== 'quem espera?'
+                    ? { junto_de: juntoDe }
+                    : {}),
+                },
+              })
+            );
+          })
+      );
+      await perguntar(wrapper, 'quem espera?');
+      aceitar[0]();
+      await flushPromises();
+      await anexar('a.png');
+      await mandar('foto A');
+      await anexar('b.png');
+      await mandar('foto B');
+      subidas[0].pronto('foto-a');
+      subidas[1].pronto('foto-b');
+      await flushPromises();
+      expect(enviadas()).toEqual(['quem espera?', 'foto A']);
+      // O texto puro não fica atrás delas.
+      await mandar('pare');
+      expect(enviadas()).toEqual(['quem espera?', 'foto A', 'pare']);
+      aceitar[1]();
+      await flushPromises();
+
+      expect(AutonomiaGuideAPI.chat).toHaveBeenLastCalledWith(
+        expect.objectContaining({ message: 'foto B', juntoDe: 'foto A' })
+      );
+    });
+
     it('duas mensagens recusadas: o recado conta os dois arquivos', async () => {
       await anexar('a.zip');
       await mandar('lê este');
