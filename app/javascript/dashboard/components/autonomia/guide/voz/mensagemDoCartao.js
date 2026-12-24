@@ -67,5 +67,13 @@ export const consertoRespondido = (messages, { id, acao, chegouEm }) => {
         outra.message.content === conserto.pedido ||
         (outra.acao && qualAcao(outra.acao) === qualAcao(acao))
     );
-  return depois.some(outra => outra.message_type === 'user');
+  // O botão de outro cartão responde ao outro. Pela voz, essa pergunta entra depois que este já apareceu.
+  const deOutroCartao = messages
+    .filter(outra => outra.id !== id)
+    .map(outra => outra.acao?.descricao?.conserto?.pedido);
+  return depois.some(
+    ({ message_type: quem, message: { content } }) =>
+      quem === 'user' &&
+      (content === conserto.pedido || !deOutroCartao.includes(content))
+  );
 };

@@ -484,8 +484,16 @@ const conversandoPorVoz = computed(
     [SITUACOES.LIGANDO, SITUACOES.LIGADA, SITUACOES.CAIU].includes(voz.situacao)
 );
 // Na conversa por voz, quem pergunta o que falta é a voz.
-const consertar = item =>
-  consertarAcao(item, conversandoPorVoz.value ? escreverPelaVoz : sendMessage);
+// Sem internet o pedido espera, e o botão continua na tela: tocar outra vez não pede de novo.
+const consertosPedidos = new Set();
+const consertar = item => {
+  if (voz.guardou && consertosPedidos.has(item.id)) return;
+  consertarAcao(item, pedido => {
+    if (!conversandoPorVoz.value) return sendMessage(pedido);
+    consertosPedidos.add(item.id);
+    return escreverPelaVoz(pedido);
+  });
+};
 const campanhaAEspera = item =>
   item.acao &&
   confirmaNoPainel(item.acao) &&

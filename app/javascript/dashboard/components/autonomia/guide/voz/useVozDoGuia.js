@@ -530,6 +530,10 @@ export const useVozDoGuia = () => ({
     } else if (escrito && SEM_VOZ.includes(estado.situacao))
       deixarParaContar(texto, escrito);
   },
+  // O que vale só enquanto espera por ela: a voz caída não guarda para dizer depois, quando já pode ter sido respondido.
+  escreverNaBarra: escrito => {
+    if (!voz && SEM_VOZ.includes(estado.situacao)) mostrar(escrito);
+  },
   // Ela entrou num campo de senha ou chave: o microfone se cala antes da primeira tecla.
   entrouNoSegredo: segredo => {
     if (PARADA.includes(estado.situacao)) return;

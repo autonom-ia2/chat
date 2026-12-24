@@ -24,10 +24,10 @@ const falso = vi.hoisted(() => ({
   pedirMicrofone: vi.fn(),
 }));
 vi.mock('vue-i18n', () => ({
-  // A ação que a voz apresenta aparece, para conferir de qual delas ela fala.
+  // A ação que a voz apresenta aparece, para conferir de qual delas ela fala; e o botão que ela manda tocar de novo.
   useI18n: () => ({
-    t: (chave, { acao, acoes } = {}) => {
-      const dentro = acao || acoes;
+    t: (chave, { acao, acoes, botao } = {}) => {
+      const dentro = acao || acoes || (chave.endsWith('.NAO_FOI') && botao);
       return dentro ? `${chave}(${dentro})` : chave;
     },
     locale: { value: 'pt_BR' },
@@ -612,13 +612,13 @@ describe('a conversa por voz no painel do Guia', () => {
         nome: 'POST campaigns/:id/resume',
         descricao: { frase: 'Mandar?', aviso: 'Não tem volta.' },
       };
-      const pedirCampanha = async () => {
+      const pedirCampanha = async (acao = CAMPANHA) => {
         await conversar();
         store.addUserMessage('Dispara a campanha');
         await nextTick();
         store.addAssistantMessage({
           content: 'Confira.',
-          acao: CAMPANHA,
+          acao,
           pedidoId: 'p1',
         });
         await flushPromises();
@@ -953,7 +953,7 @@ describe('a conversa por voz no painel do Guia', () => {
             el.textContent.includes(rotulo)
           );
         const frase = () => naTela('[data-frase]').textContent;
-        const tocarTarde = async () => {
+        const tocarTarde = async acao => {
           executarAcao.mockReset().mockRejectedValueOnce({
             response: {
               status: 422,
@@ -964,7 +964,7 @@ describe('a conversa por voz no painel do Guia', () => {
               },
             },
           });
-          await pedirCampanha();
+          await pedirCampanha(acao);
           // O que ela disse antes do toque não responde à pergunta nova.
           store.addUserMessage('Espera, vou ver com o time.');
           await flushPromises();
@@ -1057,6 +1057,114 @@ describe('a conversa por voz no painel do Guia', () => {
           await flushPromises();
           expect(doCartao(conserto.mesmo_assim)).toBeUndefined();
           expect(executarAcao).toHaveBeenCalledOnce();
+        });
+
+        it('"Escolher outra hora" com outra campanha na fila: a próxima mantém os botões', async () => {
+          const semPublico = {
+            falta: 'Falta dizer quem recebe.',
+            rotulo: 'Escolher quem recebe',
+            pedido: 'Quero escolher quem recebe a campanha "Ano novo".',
+          };
+          await tocarTarde({
+            ...CAMPANHA,
+            fila: {
+              posicao: 1,
+              total: 2,
+              proximas: [
+                {
+                  ...CAMPANHA,
+                  pedido_id: 'p2',
+                  descricao: { frase: 'Mandar?', conserto: semPublico },
+                  fila: { posicao: 2, total: 2 },
+                },
+              ],
+            },
+          });
+          passouOToqueDuplo();
+          doCartao(conserto.rotulo).click();
+          await flushPromises();
+          // Pela voz, a pergunta do botão entra na conversa depois do cartão seguinte.
+          store.addUserMessage(conserto.pedido);
+          await flushPromises();
+          expect(doCartao(semPublico.rotulo)).toBeDefined();
+
+          store.addUserMessage('Os clientes ativos');
+          await flushPromises();
+          expect(doCartao(semPublico.rotulo)).toBeUndefined();
+        });
+
+        const internet = async (olhar, ligada) => {
+          olhar.mockReturnValue(ligada);
+          window.dispatchEvent(new Event(ligada ? 'online' : 'offline'));
+          await flushPromises();
+        };
+
+        it('sem internet, tocar duas vezes em "Escolher outra hora" pede uma vez só', async () => {
+          await tocarTarde();
+          passouOToqueDuplo();
+          const olhar = vi.spyOn(navigator, 'onLine', 'get');
+          await internet(olhar, false);
+          doCartao(conserto.rotulo).click();
+          doCartao(conserto.rotulo).click();
+          await flushPromises();
+          daVoz.aoAcabar('caiu');
+          await internet(olhar, true);
+          const pedidos = store.messages.filter(
+            ({ message }) => message.content === conserto.pedido
+          );
+          expect(pedidos).toHaveLength(1);
+          // Nem ficou outro à espera da resposta deste.
+          expect(estado.guardou).toBe(false);
+          olhar.mockRestore();
+        });
+
+        it.each([
+          ['não respondeu: pergunta uma vez', false, [[PERGUNTA]]],
+          [
+            'já mandou: só conta no que deu',
+            true,
+            [['GUIA_VOZ.PARA_A_VOZ.DEPOIS_DO_TOQUE']],
+          ],
+        ])('a voz caiu e voltou, e ela %s', async (_, mandou, contados) => {
+          await pedirCampanha();
+          const olhar = vi.spyOn(navigator, 'onLine', 'get');
+          await internet(olhar, false);
+          daVoz.aoAcabar('caiu');
+          const { id } = store.messages.at(-1);
+          store.marcarAcao(id, 'executando');
+          await flushPromises();
+          store.atualizarDescricao(id, { frase: 'Mandar às 10h.', conserto });
+          store.marcarAcao(id, 'aguardando');
+          await flushPromises();
+          expect(frase()).toContain(conserto.falta);
+          mockAberto.value = false;
+          await flushPromises();
+          mockAberto.value = true;
+          await flushPromises();
+          if (mandou) {
+            store.marcarAcao(id, 'executando');
+            await flushPromises();
+            store.marcarAcao(id, 'feita', 'Começa a sair em 5 minutos.');
+            await flushPromises();
+          }
+          contar.mockClear();
+          await internet(olhar, true);
+          expect(contar.mock.calls).toEqual(contados);
+          olhar.mockRestore();
+        });
+
+        it('fechou o Guia, e não foi feito: a voz cita o botão que está na barra', async () => {
+          await tocarTarde();
+          const { id } = store.messages.findLast(({ acao }) => acao);
+          store.marcarAcao(id, 'executando');
+          mockAberto.value = false;
+          await flushPromises();
+          contar.mockClear();
+          store.marcarAcao(id, 'aguardando', 'Não foi feito.');
+          await flushPromises();
+          expect(contar.mock.calls.map(([recado]) => recado)).toEqual([
+            'GUIA_VOZ.PARA_A_VOZ.NAO_FOI(GUIA_VOZ.VER)',
+          ]);
         });
 
         it('a voz caiu: a pergunta fica escrita na barra', async () => {
@@ -1223,6 +1331,22 @@ describe('a conversa por voz no painel do Guia', () => {
         ]);
       });
 
+      it('a segunda chega com a voz caída: na volta, a voz diz do que ela é', async () => {
+        await proporDuas();
+        const olhar = vi.spyOn(navigator, 'onLine', 'get');
+        olhar.mockReturnValue(false);
+        window.dispatchEvent(new Event('offline'));
+        daVoz.aoAcabar('caiu');
+        AutonomiaGuideAPI.executarAcao.mockResolvedValue({
+          data: { mensagem: 'Mandada.' },
+        });
+        await tocar('[data-pode-fazer]');
+        olhar.mockRestore();
+        window.dispatchEvent(new Event('online'));
+        await flushPromises();
+        expect(contar.mock.calls.map(([recado]) => recado)).toContain(PROXIMA);
+      });
+
       it('não deu: conta sem perguntar se tenta de novo', async () => {
         await proporDuas();
         AutonomiaGuideAPI.executarAcao.mockRejectedValue(RECUSOU);
@@ -1384,7 +1508,9 @@ describe('a conversa por voz no painel do Guia', () => {
       await propor();
       await tocar('[data-pode-fazer]');
       expect(cartao()).not.toBeNull();
-      expect(contar).toHaveBeenLastCalledWith('GUIA_VOZ.PARA_A_VOZ.NAO_FOI');
+      expect(contar).toHaveBeenLastCalledWith(
+        'GUIA_VOZ.PARA_A_VOZ.NAO_FOI(GUIA_VOZ.CARTAO.PODE_FAZER)'
+      );
     });
 
     it('sem resposta do servidor, diz que está conferindo', async () => {

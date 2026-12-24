@@ -62,6 +62,7 @@ const {
   voltarAFalar,
   abrirCampo,
   contar,
+  escreverNaBarra,
   entrouNoSegredo,
   saiuDoSegredo,
   segredoErrado,
@@ -196,9 +197,10 @@ const decidir = fazer => {
 const chamar = ref(false);
 // #4085 — a próxima da fila aparece sem ninguém falar dela: antes de mandar tocar no botão, a voz diz do que se trata.
 let apresentacao = '';
-const contarDoCartao = (recado, ...escrito) => {
-  contar([apresentacao, recado].filter(Boolean).join(' '), ...escrito);
-  apresentacao = '';
+const contarDoCartao = recado => {
+  contar([apresentacao, recado].filter(Boolean).join(' '));
+  // Com a voz caída ninguém ouviu: ela apresenta o cartão quando volta.
+  if (estado.situacao === SITUACOES.LIGADA) apresentacao = '';
 };
 // Falta algo na campanha: a voz pergunta o que falta, e não pede o "sim".
 const conserto = computed(() => proposta.value?.acao.descricao.conserto);
@@ -214,7 +216,8 @@ const contarOQueFalta = () => {
           outra: rotulo,
         })
       : t('GUIA_VOZ.PARA_A_VOZ.FECHOU_O_PAINEL', { botao: t('GUIA_VOZ.VER') });
-    contarDoCartao(`${recado} ${onde}`, falta);
+    contarDoCartao(`${recado} ${onde}`);
+    escreverNaBarra(falta);
     return;
   }
   const recados = [
@@ -396,13 +399,14 @@ const contarDesfecho = item => {
     const noCartao = textoParaCliente(item.acao)
       ? 'GUIA_VOZ.CARTAO.MANDAR'
       : 'GUIA_VOZ.CARTAO.PODE_FAZER';
-    const botao =
+    const noCartaoDoPainel =
       item.acao.descricao.conserto?.mesmo_assim ||
       t(
         confirmaNoPainel(item.acao)
           ? 'AUTONOMIA_GUIDE.ACTION.CONFIRM'
           : noCartao
       );
+    const botao = faltaVer.value ? t('GUIA_VOZ.VER') : noCartaoDoPainel;
     contar(
       t('GUIA_VOZ.PARA_A_VOZ.NAO_FOI', { botao }),
       t('GUIA_VOZ.NAO_FOI', { botao })
