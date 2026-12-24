@@ -94,15 +94,16 @@ RSpec.describe Carteira::MeusSeguros::Seguros, :aggregate_failures do
         expect(na_tela.sole).to include(temPdf: false, lendo: true)
       end
 
-      it 'a que ficou dias na fila e está rodando agora também não libera' do
+      it 'a pedida há dias que está rodando agora também não libera, nem depois das falhas que param de pedir outra' do
         leitura({ 'linhas' => [] })
-        carro.update!(coberturas_pedidas_em: 2.days.ago)
+        carro.update!(coberturas_pedidas_em: 2.days.ago, coberturas_falhas: Carteira::Coberturas::INSISTE)
         dentro_da_leitura = nil
         allow(Carteira::Coberturas::Ler).to receive(:new).and_return(instance_double(Carteira::Coberturas::Ler).tap do |ler|
-          allow(ler).to receive(:call) { dentro_da_leitura = sai? }
+          allow(ler).to receive(:call) { dentro_da_leitura = [sai?, na_tela.sole[:lendo]] }
         end)
         Carteira::LerCoberturasJob.perform_now(carro.id, carro.pdf.blob_id)
-        expect(dentro_da_leitura).to be(false)
+        expect(dentro_da_leitura).to eq([false, true])
+        expect(sai?).to be(true)
       end
 
       it 'o lido antes desta conferência sai, e a visita não paga outra leitura' do

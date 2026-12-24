@@ -72,16 +72,19 @@ class Carteira::MeusSeguros::Seguros
     faltam.each { |apolice| Carteira::Coberturas.pedir(apolice, agora: true) unless Carteira::Coberturas.desistiu?(apolice) }
   end
 
-  # A leitura guarda as coberturas antes de dizer se o arquivo é só dele: a que parou no meio há pouco, ou está rodando agora,
-  # continua. A que leu só as coberturas faz tempo é de antes desta conferência, e não é paga de novo daqui.
+  # A leitura guarda as coberturas antes de dizer se o arquivo é só dele: a que parou no meio há pouco continua. A que leu só as
+  # coberturas faz tempo é de antes desta conferência, e não é paga de novo daqui.
   def falta_ler?(apolice)
     return true if Carteira::Coberturas.de(apolice).nil?
 
-    !Carteira::Coberturas.completa?(apolice) && (apolice.coberturas_pedidas_em&.after?(Carteira::Coberturas::PERDIDA.ago) || rodando?(apolice))
+    !Carteira::Coberturas.completa?(apolice) && apolice.coberturas_pedidas_em&.after?(Carteira::Coberturas::PERDIDA.ago)
   end
 
-  # A trava de Carteira::LerCoberturasJob.
-  def rodando?(apolice) = Redis::LockManager.new.locked?("carteira:coberturas:lendo:#{apolice.id}:#{apolice.pdf.blob_id}")
+  # Pedida há pouco, ou rodando agora, ainda que pedida há dias: a trava é a de Carteira::LerCoberturasJob.
+  def lendo?(apolice)
+    Carteira::Coberturas.lendo?(apolice) ||
+      Redis::LockManager.new.locked?("carteira:coberturas:lendo:#{apolice.id}:#{apolice.pdf.blob_id}")
+  end
 
   def apolices_na_tela(apolices)
     atuais = apolices.where(cancelado_em: nil, fim_vigencia: (@hoje - RECENTE)..).with_attached_pdf.to_a
@@ -99,7 +102,7 @@ class Carteira::MeusSeguros::Seguros
     motivo = Carteira::Coberturas.motivo_do_pdf(apolice)
     return motivo.nil? unless motivo == Carteira::Coberturas::PDF_NAO_LIDO
 
-    !Carteira::Coberturas.lendo?(apolice) && !Carteira::Coberturas.tambem_de_outra_pessoa?(apolice)
+    !lendo?(apolice) && !Carteira::Coberturas.tambem_de_outra_pessoa?(apolice)
   end
 
   def situacao(apolice)
@@ -112,7 +115,7 @@ class Carteira::MeusSeguros::Seguros
     { id: apolice.id, tipo: apolice.tipo, ramo: apolice.ramo_original, seguradora: apolice.seguradora,
       bem: Carteira::BemSemPlaca.new(apolice).texto, situacao: situacao(apolice), comeca: apolice.inicio_vigencia&.iso8601,
       termina: apolice.fim_vigencia.iso8601, dias: Carteira::Selo.dias(apolice, hoje: @hoje), temPdf: pdf?(apolice),
-      lendo: Carteira::Coberturas.lendo?(apolice), assistencia: assistencia(apolice) }
+      lendo: lendo?(apolice), assistencia: assistencia(apolice) }
   end
 
   # Um por número, com o nome de todas as coberturas que o usam, sem cortar: a que falta pode ser a que a pessoa procura. O que
