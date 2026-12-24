@@ -190,6 +190,14 @@ RSpec.describe Carteira::Coberturas::Procura, :aggregate_failures do
       expect(procurar).to have_attributes(trechos: [include('trecho' => frase)], faltou: true, nada?: false)
     end
 
+    # Repetida, ela tomaria o lugar dos outros trechos, e o agente passaria à equipe o que já tem.
+    it 'a mesma frase, copiada com outro hífen em cada uma, vai uma vez só' do
+      com_o_texto(aviso)
+      responde([['em até 7 dias corridos da data', 1], ['não cobre granizo', 1]], [['em até 7 dias corri- dos da data', 1]])
+
+      expect(procurar).to have_attributes(trechos: [include('trecho' => frase)], faltou: false)
+    end
+
     it 'a primeira trouxe algo que não confere e a segunda nada: não se diz que não aparece' do
       com_o_texto(aviso)
       responde([['não cobre granizo', 1]], [])

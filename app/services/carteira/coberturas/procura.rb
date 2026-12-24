@@ -140,12 +140,15 @@ class Carteira::Coberturas::Procura < Carteira::Coberturas::Pergunta
     @leituras += 1
     trazidos = resposta['trechos'].grep(Hash)
     escritos = trazidos.filter_map { |trazido| escrito(trazido) }
-    @conferidos = (escritos + @conferidos).uniq { |um| um.values_at('trecho', 'pagina') }
+    @conferidos = (escritos + @conferidos).uniq { |um| o_mesmo(um) }
     return if escritos.size == trazidos.size
 
     @faltou = true
     raise NAO_CONFERE
   end
+
+  # O hífen, o espaço e o acento que o modelo copia diferente em cada tentativa não fazem outro trecho; o número diferente, sim.
+  def o_mesmo(achado) = [achado['pagina'], Carteira::Chave.seguradora(achado['trecho']), com_numero(achado['trecho'])]
 
   def sem_os_de_outra_pessoa = @conferidos.reject! { |um| de_outra_pessoa?(da_pagina(um)) }
 
