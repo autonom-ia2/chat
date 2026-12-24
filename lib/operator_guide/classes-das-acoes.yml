@@ -841,11 +841,6 @@ parcial:
     acoes:
       - POST crm/conversations/:conversation_id/subject_suggestions/:suggestion_id/accept
   - motivo: >-
-      "Este contato é" (#2084): o contato e os cards arquivados voltam. Não voltam as sugestões de assunto que
-      esperavam, encerradas por update_all.
-    acoes:
-      - PUT crm/contacts/:contact_id/relacao
-  - motivo: >-
       A configuração volta. Não voltam as sugestões de assunto pendentes, expiradas por update_all ao sair do
       modo Sugerir.
     acoes:
@@ -1242,6 +1237,7 @@ faz:
       - POST crm/cards/:id/unlink_conversation
       - POST crm/cards/from_conversation
       - POST crm/cards/restore
+      - PUT crm/contacts/:contact_id/relacao
       - POST crm/conversations/:conversation_id/repasse/manter
       - POST crm/conversations/:conversation_id/subject_suggestions/:suggestion_id/dismiss
       - PATCH crm/follow_up_series/:id

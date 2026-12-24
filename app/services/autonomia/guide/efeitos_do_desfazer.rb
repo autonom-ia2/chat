@@ -6,7 +6,8 @@
 # - etiqueta posta ou tirada de uma conversa: a cópia que a conversa guarda para a lista;
 # - etiqueta, caixa, time ou resposta pronta: o painel aberto relê a lista que ele guarda. Quem entra ou sai de uma caixa
 #   ou de um time também muda a lista que vê, e a contagem de não lidas dele;
-# - agente de IA que volta a ficar parado: as conversas que ele pegou nesse meio-tempo vão para a equipe, como ao pausar.
+# - agente de IA que volta a ficar parado: as conversas que ele pegou nesse meio-tempo vão para a equipe, como ao pausar;
+# - "Este contato é" desfeito: as sugestões de card que a marca encerrou voltam a esperar, como no desfazer da tela.
 class Autonomia::Guide::EfeitosDoDesfazer
   # A troca do nome que o Guia fez pode ainda estar andando, em job, quando a pessoa desfaz: a segunda passada pega o
   # que ela renomeou depois da primeira.
@@ -22,11 +23,13 @@ class Autonomia::Guide::EfeitosDoDesfazer
     @listas = Set.new
     @membros = Set.new
     @agentes = Set.new
+    @marcas = []
   end
 
   def anotar(mudanca)
     dados = mudanca.antes.merge(mudanca.depois)
     anotar_copias(mudanca, dados)
+    anotar_marca(mudanca) if mudanca.record_type == 'Contact'
     @listas << lista_do_painel(mudanca.record_type)
     @membros << dados['user_id'] if LISTA_DO_MEMBRO.key?(mudanca.record_type)
     ::Autonomia::Guide::AcessoNaAuditoria.registrar(mudanca, account: @account, user: @user) if ChatwootApp.enterprise?
@@ -36,6 +39,7 @@ class Autonomia::Guide::EfeitosDoDesfazer
     refazer_copia_das_etiquetas
     devolver_nomes if @trocas.any?
     acertar_quem_atende
+    devolver_sugestoes
     @empresas.each { |id| ::Companies::SyncContactNamesJob.perform_later(company_id: id) }
     ::Conversations::UnreadCounts::FilteredCountInvalidator.new(@account).users_visibility_changed!(user_ids: @membros.to_a)
     @listas.compact.each { |lista| @account.update_cache_key(lista) }
@@ -58,6 +62,22 @@ class Autonomia::Guide::EfeitosDoDesfazer
 
   def anotar_troca_de_nome(mudanca, dados)
     @trocas << [mudanca.record_id, dados['title'], mudanca.antes['title']] if mudou?(mudanca, 'title')
+  end
+
+  def anotar_marca(mudanca)
+    marca = mudanca.depois['relacao_marcada_em'] if mudou?(mudanca, 'relacao_marcada_em')
+    @marcas << [mudanca.record_id, ActiveSupport::TimeZone['UTC'].parse(marca)] if marca
+  end
+
+  # Só quando o contato voltou a ser interessado: fora do funil, ninguém espera sugestão dele.
+  def devolver_sugestoes
+    @marcas.each do |contato_id, marca|
+      contato = @account.contacts.find_by(id: contato_id)
+      conversas = contato&.with_lock do
+        contato.relacao_interessado? ? ::Crm::Relacao::DevolverSugestoes.new(contact: contato, marca: marca).perform : []
+      end
+      Array(conversas).each { |conversa| ::Crm::Subjects::Notifier.notify(conversa) }
+    end
   end
 
   # A lista que o painel guarda e que esta mudança altera, ou nil.
