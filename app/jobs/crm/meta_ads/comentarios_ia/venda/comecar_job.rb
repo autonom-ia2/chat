@@ -2,7 +2,7 @@
 # posts quando começar. O post e quem pode mudar são conferidos a cada tentativa, como nas rotas (SeusPostsCuidadoController e
 # Crm::MetaAdsCuidadoController).
 #
-# Para quando já está vendendo, quando alguém mexeu no cuidado depois do pedido e quando o motivo não passa sozinho (Painel::Error).
+# Para quando já vende o que ela pediu, quando alguém mexeu no cuidado depois do pedido e quando o motivo não passa sozinho (Painel::Error).
 class Crm::MetaAds::ComentariosIa::Venda::ComecarJob < ApplicationJob
   # A Meta não respondeu: ainda não se sabe se o post é deste perfil.
   class MetaFora < StandardError; end
@@ -17,9 +17,10 @@ class Crm::MetaAds::ComentariosIa::Venda::ComecarJob < ApplicationJob
   end
   discard_on COMENTARIOS::Painel::Error, Pundit::NotAuthorizedError, ActiveRecord::RecordNotFound
 
-  # alvo: { 'kind' => 'post', 'perfil', 'post_id' } ou { 'kind' => 'ad', 'ad_id' }. pedido: { sells_text:, entry:, em: (quando ela tocou, em
-  # segundos), auditoria: (o nome da ação na Auditoria) }. cuidado: os campos de Painel#salvar!, quando o mesmo toque começa a responder os
-  # comentários.
+  # alvo: { 'kind' => 'post', 'perfil', 'post_id' } ou { 'kind' => 'ad', 'ad_id' }.
+  # pedido: { sells_text:, entry:, antes: (a impressão do cuidado quando ela tocou, Comecar.impressao), auditoria: (o nome da ação na
+  # Auditoria) }.
+  # cuidado: os campos de Painel#salvar!, quando o mesmo toque começa a responder os comentários.
   def perform(account_user_id, alvo, pedido, cuidado = nil)
     @account_user = AccountUser.find(account_user_id)
     @account = @account_user.account
@@ -36,12 +37,19 @@ class Crm::MetaAds::ComentariosIa::Venda::ComecarJob < ApplicationJob
 
   def comecar(alvo, pedido, cuidado)
     painel = alvo['kind'] == 'post' ? do_post(alvo) : do_anuncio(alvo)
-    return if painel.cuidado&.selling_since || painel.cuidado&.updated_at.to_f > pedido[:em]
+    antes = painel.cuidado
+    return if COMENTARIOS::Venda::Comecar.impressao(antes) != pedido[:antes] || ja_vende?(antes, pedido[:sells_text])
+
+    acao = antes&.selling_since ? 'sale_change' : 'sale_start'
 
     ligar = proc { painel.salvar!(**cuidado, user: @account_user.user) } if cuidado
     COMENTARIOS::Venda::Comecar.new(painel: painel, account_user: @account_user)
-                               .call(sells_text: pedido[:sells_text], mostrado: pedido[:entry], &ligar)
-    auditar(alvo, pedido[:auditoria])
+                               .call(sells_text: pedido[:sells_text], mostrado: pedido[:entry], se_ainda: pedido[:antes], &ligar)
+    auditar(alvo, pedido[:auditoria], acao)
+  end
+
+  def ja_vende?(cuidado, texto)
+    cuidado.present? && cuidado.status == 'on' && cuidado.selling_since.present? && cuidado.sells_text == texto.strip
   end
 
   def contexto
@@ -80,9 +88,9 @@ class Crm::MetaAds::ComentariosIa::Venda::ComecarJob < ApplicationJob
                             viewer: @account_user.user)
   end
 
-  def auditar(alvo, acao)
-    Audited.audit_class.create!(auditable: @account, user: @account_user.user, action: acao,
-                                audited_changes: alvo.slice('perfil', 'post_id', 'ad_id').merge('action' => 'sale_start', 'status' => 'on'))
+  def auditar(alvo, auditoria, acao)
+    Audited.audit_class.create!(auditable: @account, user: @account_user.user, action: auditoria,
+                                audited_changes: alvo.slice('perfil', 'post_id', 'ad_id').merge('action' => acao, 'status' => 'on'))
   rescue StandardError => e
     ChatwootExceptionTracker.new(e, account: @account).capture_exception
   end

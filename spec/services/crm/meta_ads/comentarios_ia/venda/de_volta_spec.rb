@@ -77,6 +77,21 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Venda::DeVolta do
       expect(conversation.reload.ai_assignee).to eq(inbox.reload.agent_bot)
     end
 
+    it 'alguém da equipe entra na conversa na mesma hora: fica com quem entrou', :aggregate_failures do
+      escreve
+      entrega = Conversations::AssignmentService
+      travada = nil
+      allow(entrega).to receive(:new).and_wrap_original do |original, **dados|
+        travada = ActiveRecord::Base.connection.open_transactions
+        original.call(**dados)
+      end
+      antes = ActiveRecord::Base.connection.open_transactions
+      responder
+
+      expect(entrega).to have_received(:new).once
+      expect(travada).to be > antes
+    end
+
     it 'não mexe em quem já foi respondido, está com alguém, passou do prazo ou está com a equipe', :aggregate_failures do
       escreve
       casos = {

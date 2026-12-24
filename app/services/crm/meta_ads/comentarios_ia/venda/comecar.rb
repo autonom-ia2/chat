@@ -6,6 +6,8 @@
 class Crm::MetaAds::ComentariosIa::Venda::Comecar
   VENDA = Crm::MetaAds::ComentariosIa::Venda
   Error = Crm::MetaAds::ComentariosIa::Painel::Error
+  # O que o sistema grava no cuidado sem ninguém ter mexido na oferta.
+  MUDA_SOZINHO = %w[updated_at read_old_at post_ids network public_answers_count].freeze
   Resultado = Struct.new(:agente, :criou, :broken_link, keyword_init: true)
 
   # painel: o do post ou anúncio. account_user: quem tocou.
@@ -15,10 +17,18 @@ class Crm::MetaAds::ComentariosIa::Venda::Comecar
     @inbox = painel.caixa_do_direct
   end
 
-  # mostrado: quem a tela disse que ia entrar no Direct (Atendente). O bloco liga o cuidado, quando o toque também começa a responder os
-  # comentários; roda na mesma transação.
-  def call(sells_text:, mostrado: nil, &ligar)
+  # O cuidado como está, só em impressão digital, porque vai na fila: é como o ComecarJob sabe que ninguém mexeu nele depois do pedido.
+  # nil sem cuidado.
+  def self.impressao(cuidado)
+    cuidado && VENDA.impressao(cuidado.attributes.except(*MUDA_SOZINHO).to_json)
+  end
+
+  # mostrado: quem a tela disse que ia entrar no Direct (Atendente). se_ainda: a impressão do cuidado na hora do pedido; mudou desde então,
+  # `care_changed`, e nada é feito. `false` não confere. O bloco liga o cuidado, quando o toque também começa a responder os comentários;
+  # roda na mesma transação.
+  def call(sells_text:, mostrado: nil, se_ainda: false, &ligar)
     @texto = sells_text.to_s.strip
+    @se_ainda = se_ainda
     raise Error, 'not_on' unless ligar || cuidando?
 
     atendente = VENDA::Atendente.new(inbox: @inbox, account_user: @account_user, mostrado: mostrado)
@@ -51,6 +61,9 @@ class Crm::MetaAds::ComentariosIa::Venda::Comecar
 
   # O outro toque pode ter mudado o cuidado enquanto este esperava.
   def travar_o_cuidado!(ligar)
+    # Lido de novo e já travado: o que valia antes de a IA ler o texto pode não valer mais.
+    raise Error, 'care_changed' unless @se_ainda == false || self.class.impressao(@painel.travar_o_cuidado!) == @se_ainda
+
     ligar&.call
     @painel.cuidado&.lock!
     raise Error, 'not_on' unless cuidando?

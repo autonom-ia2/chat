@@ -204,6 +204,11 @@ class Crm::MetaAds::ComentariosIa::Painel # rubocop:disable Metrics/ClassLength 
     @cuidado = self.class.cuidado_do(@account.id, @alvo)
   end
 
+  # #4010: o cuidado como está no banco agora, travado até o fim da transação de quem chama; nil sem ele.
+  def travar_o_cuidado!
+    @cuidado = self.class.cuidado_do(@account.id, @alvo)&.lock!
+  end
+
   # #4010: a caixa do Instagram deste post ou anúncio, onde a venda acontece; nil sem ela. O cuidado de um anúncio só guarda a caixa
   # quando vende.
   def caixa_do_direct

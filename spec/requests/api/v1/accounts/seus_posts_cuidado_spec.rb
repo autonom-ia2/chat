@@ -764,6 +764,46 @@ RSpec.describe 'Seus posts: IA cuida dos comentários do post', type: :request d
         expect(Crm::MetaAdsCommentCare.sole).to have_attributes(status: 'paused', selling_since: nil)
       end
 
+      describe 'num post que já existe' do
+        let(:lido) { venda::LerOTexto::Lido.new(excerpts: [], broken_link: false) }
+
+        before { pedir(:put, **da_venda, **corpo) }
+
+        def care = Crm::MetaAdsCommentCare.sole
+        def mais_tarde(texto) = pedir(:put, **depois, sells_text: texto)
+        def tentar = perform_enqueued_jobs(only: venda::ComecarJob)
+
+        it 'o texto novo é guardado mesmo com o post já vendendo, e a data de começo fica', :aggregate_failures do
+          desde = care.selling_since
+          mais_tarde('Curso por R$ 80')
+          tentar
+
+          expect(care).to have_attributes(sells_text: 'Curso por R$ 80', selling_since: desde)
+          expect(Audited.audit_class.last.audited_changes).to include('action' => 'sale_change')
+        end
+
+        it 'ler os comentários antigos não cancela a tentativa' do
+          mais_tarde('Curso por R$ 80')
+          care.update_columns(read_old_at: 1.minute.from_now, updated_at: 1.minute.from_now) # rubocop:disable Rails/SkipsModelValidations
+          tentar
+
+          expect(care.sells_text).to eq('Curso por R$ 80')
+        end
+
+        it 'ela mudou o preço enquanto a IA lia o texto antigo: vale o último' do
+          mais_tarde('Curso por R$ 80')
+          leitura = instance_double(venda::LerOTexto)
+          allow(leitura).to receive(:call) do
+            care.update!(sells_text: 'Curso por R$ 150')
+            lido
+          end
+          allow(venda::LerOTexto).to receive(:new).and_return(leitura)
+          tentar
+
+          expect(care.sells_text).to eq('Curso por R$ 150')
+        end
+      end
+
       it 'quem perdeu a chave depois do pedido não muda nada' do
         pedir(:put, **depois)
         AccountUser.find_by(account: account, user: admin).update!(role: :agent)

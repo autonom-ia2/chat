@@ -4,9 +4,9 @@
 # Uma linha por conversa: quem quer comprar (`wants`), quem perguntou um preço que a atendente não sabe (`price`) e quem ficou sem resposta
 # (`no_answer`, anotado pelo SemRespostaJob). Quem quis comprar um produto com link já o recebeu, e só espera se deixou o WhatsApp.
 #
-# Sai daqui quem a equipe respondeu depois (pelo painel ou pelo aplicativo do Instagram), quem foi chamado no WhatsApp (`contacted_at`), quem
-# disse não, a conversa resolvida, o contato bloqueado e, passados 7 dias, quem não deixou o número. Quem ficou sem resposta sai também quando
-# a atendente responde. Abrir a conversa ou parar de vender não tira ninguém.
+# Sai daqui quem a equipe respondeu depois (pelo painel, pelo aplicativo do Instagram ou no comentário dela), quem foi chamado no WhatsApp
+# (`contacted_at`), quem disse não, a conversa resolvida, o contato bloqueado e, passados 7 dias, quem não deixou o número. Quem ficou sem
+# resposta sai também quando a atendente responde. Abrir a conversa ou parar de vender não tira ninguém.
 class Crm::MetaAds::ComentariosIa::Venda::Esperando
   SALES = Crm::MetaAdsCommentSale
   JANELA = Crm::MetaAds::ComentariosIa::Cuidar::JANELA
@@ -17,7 +17,13 @@ class Crm::MetaAds::ComentariosIa::Venda::Esperando
   # Quantas pessoas a tela recebe. Passou disso, as mais antigas de cada motivo ficam para quando as da frente saírem.
   LIMITE = 50
 
-  Linha = Struct.new(:conversation, :sale, :kind, :message, :at, keyword_init: true)
+  # `at`: desde quando ela espera, o que a tela mostra.
+  Linha = Struct.new(:conversation, :sale, :kind, :message, :at, keyword_init: true) do
+    # A última vez que ela disse isto. Quem volta a dizer depois da resposta da equipe espera de novo.
+    def disse_em
+      message&.created_at || at
+    end
+  end
 
   # Sem callbacks e só a chave: não é mudança da conversa para webhook, robô ou automação, nem apaga o que outro job gravou junto.
   def self.anotar!(message)
@@ -53,18 +59,21 @@ class Crm::MetaAds::ComentariosIa::Venda::Esperando
   private
 
   def das_vendas
-    esperam = SALES.where(account_id: @account.id, contacted_at: nil, declined_at: nil, conversation_id: em_aberto.select(:id))
+    esperam = SALES.where(account_id: @account.id, declined_at: nil, conversation_id: em_aberto.select(:id))
+                   .where('contacted_at IS NULL OR contacted_at >= ?', JANELA.ago)
                    .where('phone IS NOT NULL OR wants_at >= :desde OR price_asked_at >= :desde', desde: JANELA.ago)
     esperam = esperam.where(care_id: @care.id) if @care
-    esperam.includes(:care, :wants_message, :price_message, conversation: [:contact, :inbox]).filter_map { |sale| da_venda(sale) }
+    esperam.includes(:care, :wants_message, :price_message, conversation: [:contact, :inbox]).flat_map { |sale| da_venda(sale) }
   end
 
+  # Uma linha por motivo: respondido um, o outro ainda pode esperar.
   def da_venda(sale)
-    if sale.wants_at && (sale.phone || !com_link?(sale.care))
-      Linha.new(conversation: sale.conversation, sale: sale, kind: 'wants', message: sale.wants_message, at: sale.wants_at)
-    elsif sale.price_asked_at
-      Linha.new(conversation: sale.conversation, sale: sale, kind: 'price', message: sale.price_message, at: sale.price_asked_at)
+    motivos = [['wants', sale.wants_message, sale.wants_at], ['price', sale.price_message, sale.price_asked_at]]
+    motivos.shift if sale.phone.nil? && com_link?(sale.care)
+    linhas = motivos.select(&:last).map do |kind, message, at|
+      Linha.new(conversation: sale.conversation, sale: sale, kind: kind, message: message, at: at)
     end
+    linhas.reject { |linha| sale.contacted_at&.after?(linha.disse_em) }
   end
 
   def com_link?(care)
@@ -74,16 +83,21 @@ class Crm::MetaAds::ComentariosIa::Venda::Esperando
   def sem_resposta
     anotadas = em_aberto.where(last_activity_at: JANELA.ago..).where('conversations.additional_attributes -> ? IS NOT NULL', SEM_RESPOSTA)
     anotadas = anotadas.where(Crm::MetaAds::ComentariosIa::Painel::CARE_ID.eq(@care.id.to_s)) if @care
-    linhas = anotadas.includes(:contact, :inbox).filter_map { |conversation| da_anotacao(conversation) }
+    linhas = das_anotacoes(anotadas.includes(:contact, :inbox).to_a)
     respondidas = respondidas_pela_atendente(linhas)
     linhas.reject { |linha| respondidas.include?(linha.conversation.id) }
   end
 
-  def da_anotacao(conversation)
-    anotacao = conversation.additional_attributes[SEM_RESPOSTA]
-    at = Time.zone.at(anotacao['at'].to_i)
-    message = conversation.messages.incoming.find_by(id: anotacao['message_id']) if at > JANELA.ago
-    Linha.new(conversation: conversation, kind: 'no_answer', message: message, at: at) if message
+  # As mensagens de todas numa consulta só.
+  def das_anotacoes(conversas)
+    ids = conversas.map { |conversation| conversation.additional_attributes[SEM_RESPOSTA]['message_id'] }
+    mensagens = Message.unscope(:order).incoming.where(id: ids, conversation_id: conversas.map(&:id)).index_by(&:conversation_id)
+    conversas.filter_map { |conversation| da_anotacao(conversation, mensagens[conversation.id]) }
+  end
+
+  def da_anotacao(conversation, message)
+    at = Time.zone.at(conversation.additional_attributes[SEM_RESPOSTA]['at'].to_i)
+    Linha.new(conversation: conversation, kind: 'no_answer', message: message, at: at) if message && at > JANELA.ago
   end
 
   def respondidas_pela_atendente(linhas)
@@ -95,11 +109,24 @@ class Crm::MetaAds::ComentariosIa::Venda::Esperando
   def sem_quem_a_equipe_respondeu(linhas)
     return [] if linhas.empty?
 
-    desde = linhas.map(&:at).min
+    desde = linhas.map(&:disse_em).min
     ultimas = Crm::MetaAds::ComentariosIa::UltimaDaEquipe.por_conversa(
       Message.where(conversation_id: linhas.map { |linha| linha.conversation.id }, created_at: desde..)
     )
-    linhas.reject { |linha| ultimas[linha.conversation.id]&.after?(linha.at) }
+    no_comentario = respostas_no_comentario(linhas, desde)
+    linhas.reject do |linha|
+      [ultimas[linha.conversation.id], no_comentario[comment_id(linha.conversation)]].compact.any? { |hora| hora.after?(linha.disse_em) }
+    end
+  end
+
+  # Com o Direct fechado, a equipe responde no comentário de onde a pessoa veio. -> { comment_id => Time }
+  def respostas_no_comentario(linhas, desde)
+    Crm::MetaAdsCommentAction.where(account_id: @account.id, network: 'instagram', action: 'reply', actor: 'user', at: desde..)
+                             .where(comment_id: linhas.filter_map { |linha| comment_id(linha.conversation) }).group(:comment_id).maximum(:at)
+  end
+
+  def comment_id(conversation)
+    conversation.additional_attributes.to_h.dig('meta_ads_comment', 'comment_id')
   end
 
   def em_aberto
