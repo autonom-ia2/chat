@@ -245,12 +245,9 @@ export function useAcaoDoGuia({ aoConfirmar }) {
       store.marcarAcao(item.id, 'cancelada');
       return;
     }
-    // Sabendo que a ação começou, só para quando o servidor disser no que deu.
-    const ultima = item.acaoConferindo ? ESPERAS_MS.at(-1) : null;
-    const espera = ESPERAS_MS[tentativa] ?? ultima;
-    if (!espera) return;
+    // Só para com a resposta: até ela, ninguém sabe se outra aba já fez a ação.
     const semRede = !navigator.onLine;
-    await esperar(espera);
+    await esperar(ESPERAS_MS[tentativa] ?? ESPERAS_MS.at(-1));
     if (parou()) return;
     await guardarONao(item, conta, semRede ? tentativa : tentativa + 1);
   };

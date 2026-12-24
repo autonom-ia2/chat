@@ -44,7 +44,7 @@ class Autonomia::Guide::AcaoConfirmada
 
     @acao = turno.acao['nome']
     @dados = turno.acao['dados'].to_h.deep_symbolize_keys
-    feita? ? guardado : com_a_trava { guardar_o_nao }
+    feita? ? guardado : com_a_trava { turno.transaction { guardar_o_nao } }
   end
 
   private
@@ -55,6 +55,7 @@ class Autonomia::Guide::AcaoConfirmada
     travou ? desfecho : Desfecho.new(estado: EXECUTANDO, mensagem: traduzir('in_progress'))
   end
 
+  # Numa transação só: a conferência solta a ação antes de a recusa ser gravada, e a repetição de outra aba não pode pegá-la.
   def guardar_o_nao
     turno.reload
     return guardado if feita?

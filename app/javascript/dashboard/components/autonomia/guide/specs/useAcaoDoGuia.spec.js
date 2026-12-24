@@ -271,6 +271,18 @@ describe('useAcaoDoGuia, sem saber se a ação foi feita', () => {
       expect(item.acaoEstado).toBe('feita');
     });
 
+    it('servidor fora do ar por minutos: o "Não" insiste até saber no que deu', async () => {
+      AutonomiaGuideAPI.recusarAcao.mockRejectedValue({
+        response: { status: 502 },
+      });
+      const { item } = recusar();
+      await vi.advanceTimersByTimeAsync(180000);
+      expect(item.acaoEstado).toBe('cancelada');
+      respostaDoServidor({ acao_estado: 'feita', mensagem: 'Enviada.' });
+      await vi.advanceTimersByTimeAsync(15000);
+      expect(item.acaoEstado).toBe('feita');
+    });
+
     it('sem internet, o "Não" chega quando ela volta, e conta o que foi feito', async () => {
       internet(false);
       AutonomiaGuideAPI.recusarAcao.mockRejectedValueOnce(new Error('caiu'));
