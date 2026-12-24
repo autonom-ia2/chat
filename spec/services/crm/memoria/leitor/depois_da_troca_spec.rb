@@ -70,6 +70,29 @@ RSpec.describe Crm::Memoria::Leitor::DepoisDaTroca, :aggregate_failures do
     expect(falta).to eq('CEP')
   end
 
+  it 'o mesmo dado dito de novo depois da troca volta a ser lido, uma vez só, e o que a equipe confirmou continua confirmado' do
+    antiga = disse
+    %w[cep placa].each { |chave| fato!(chave, [antiga]) }
+    Crm::MemoriaFato.find_by!(chave: 'placa').update!(fonte: 'pessoa_corrigiu', status: 'confirmado', travado: true)
+    consultou!
+    trocou_de_numero!
+    %w[cep placa].each { |chave| fato!(chave, [antiga]) }
+    expect(lidos).to be_empty
+
+    2.times { %w[cep placa].each { |chave| fato!(chave, [disse]) } }
+    expect(lidos).to contain_exactly('cep', 'placa')
+    vigentes = Crm::MemoriaFato.vigentes.where(contact_id: contact.id).index_by(&:chave)
+    expect(vigentes.transform_values(&:versao)).to eq('cep' => 2, 'placa' => 2)
+    expect(vigentes['placa']).to have_attributes(fonte: 'pessoa_corrigiu', status: 'confirmado', travado: true)
+  end
+
+  it 'sem a troca, o mesmo dado dito de novo não ganha outra versão' do
+    consultou!
+    2.times { fato!('cep', [disse]) }
+
+    expect(Crm::MemoriaFato.where(contact_id: contact.id).sole.versao).to eq(1)
+  end
+
   it 'sem consulta antes, ou sem a troca, a memória é a mesma, na mesma ordem' do
     fato!('primeiro', [disse])
     fato!('segundo', [])
