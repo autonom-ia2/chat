@@ -51,20 +51,26 @@ class Carteira::MeusSeguros::Seguros
     atuais.map { |apolice| linha(apolice).merge(renovado: renovados.include?(apolice.id)) }
   end
 
-  # O seguro com PDF, só se ele está na página agora.
+  # O seguro com PDF, só se ele está na página agora. O PDF que a corretora trocou com a página aberta também espera a leitura.
   def com_pdf(apolices, id)
-    apolices_na_tela(apolices).find { |apolice| apolice.id == id.to_i && pdf?(apolice) }
+    apolice = apolices_na_tela(apolices).find { |uma| uma.id == id.to_i }
+    return if apolice.nil?
+
+    ler_ja([apolice])
+    apolice if pdf?(apolice)
   end
 
   # O PDF que chegou agora: uma leitura por PDF, a mesma que a rotina faria depois (Carteira::Coberturas). A que desistiu não é
   # pedida de novo daqui: o PDF voltaria a sumir a cada visita.
-  def pedir_leituras(apolices)
-    em_dia = apolices_na_tela(apolices).reject { |apolice| situacao(apolice) == VENCEU }
+  def pedir_leituras(apolices) = ler_ja(apolices_na_tela(apolices))
+
+  private
+
+  def ler_ja(na_tela)
+    em_dia = na_tela.reject { |apolice| situacao(apolice) == VENCEU }
     faltam = em_dia.select { |apolice| apolice.pdf.attached? && Carteira::Coberturas.de(apolice).nil? }
     faltam.each { |apolice| Carteira::Coberturas.pedir(apolice, agora: true) unless Carteira::Coberturas.desistiu?(apolice) }
   end
-
-  private
 
   def apolices_na_tela(apolices)
     atuais = apolices.where(cancelado_em: nil, fim_vigencia: (@hoje - RECENTE)..).with_attached_pdf.to_a
@@ -130,20 +136,25 @@ class Carteira::MeusSeguros::Seguros
   end
 
   # O começo que é um telefone inteiro, e o que vier depois dele do mesmo jeito. Vale primeiro o que termina onde outro começa: em
-  # "3333-4444 – (11) 3000-0004" o 11 não é do primeiro. Senão, o mais longo.
+  # "3333-4444 – (11) 3000-0004" e em "3333-4444 11 3000-0004" o 11 não é do primeiro. Senão, o mais longo.
   def so_os_telefones(partes)
     partes = partes.drop_while { |parte| parte.delete(DIGITOS).empty? }
-    antes_de_outro, no_meio = (1..partes.size).partition { |tamanho| comeca_outro?(partes[tamanho]) }
+    antes_de_outro, no_meio = (1..partes.size).partition { |tamanho| comeca_outro?(partes[tamanho], partes[tamanho - 1]) }
     quantas = [*antes_de_outro, *no_meio.reverse].find { |tamanho| telefone?(partes.first(tamanho).join.delete(DIGITOS)) }
     quantas ? [partes.first(quantas).join(' '), *so_os_telefones(partes.drop(quantas))] : []
   end
 
-  def comeca_outro?(parte) = parte.nil? || parte.start_with?('(', '+', '-', '–')
+  # Depois do fim de um número (quatro ou mais juntos), um grupo curto é o DDD do próximo, ou o 24 de "24h".
+  def comeca_outro?(parte, anterior)
+    return true if parte.nil? || parte.start_with?('(', '+', '-', '–')
+
+    parte.delete(DIGITOS).length < 4 && anterior.split('-').last.to_s.delete(DIGITOS).length >= 4
+  end
 
   # 4004-1234; celular sem DDD; 0800 ou com o zero na frente; com DDD, que nunca termina em zero; com o 55.
   def telefone?(numero)
     case numero.length
-    when 8 then true
+    when 8 then !numero.start_with?('0')
     when 9 then numero.start_with?('9')
     when 10, 11 then numero.start_with?('0') || com_ddd?(numero)
     when 12, 13 then numero.start_with?('55') && com_ddd?(numero.delete_prefix('55'))

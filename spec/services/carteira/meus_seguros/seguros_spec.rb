@@ -57,6 +57,16 @@ RSpec.describe Carteira::MeusSeguros::Seguros, :aggregate_failures do
     expect(na_tela.sole[:temPdf]).to be(true)
   end
 
+  it 'o PDF trocado com a página já aberta também espera a leitura: o toque no botão não entrega o que ninguém conferiu' do
+    allow(Carteira::Coberturas).to receive(:liberada?).and_return(true)
+    carro = guardar_pdf_na(criar_apolice(marina))
+    seguros = described_class.new(marina)
+    expect { expect(seguros.com_pdf(seguros.da_ficha, carro.id)).to be_nil }.to have_enqueued_job(Carteira::LerCoberturasJob).once
+
+    carro.reload.update!(coberturas: { 'linhas' => [] })
+    expect(seguros.com_pdf(seguros.da_ficha, carro.id)).to eq(carro)
+  end
+
   it 'se a leitura desistiu, vale o PDF que a corretora guardou, e a visita não pede outra', :aggregate_failures do
     allow(Carteira::Coberturas).to receive(:liberada?).and_return(true)
     carro = guardar_pdf_na(criar_apolice(marina))
@@ -98,7 +108,8 @@ RSpec.describe Carteira::MeusSeguros::Seguros, :aggregate_failures do
         '4004 0001 ou 0800 000 0004, opção 2' => ['4004 0001', '0800 000 0004'], '+55 (11) 3000-0004' => ['+55 (11) 3000-0004'],
         '(11) 3000-0004 / (11) 90000-0004' => ['(11) 3000-0004', '(11) 90000-0004'], 'ver o manual, página 12' => [],
         '0800 000 0004 – 0800 000 0012' => ['0800 000 0004', '0800 000 0012'], '(11) - 3000-0004' => ['(11) - 3000-0004'],
-        '3333-4444 – (11) 3000-0004' => ['3333-4444', '(11) 3000-0004'], '3333-4444 (11) 3000-0004' => ['3333-4444', '(11) 3000-0004']
+        '3333-4444 – (11) 3000-0004' => ['3333-4444', '(11) 3000-0004'], '3333-4444 (11) 3000-0004' => ['3333-4444', '(11) 3000-0004'],
+        '3333-4444 11 3000-0004' => ['3333-4444', '11 3000-0004'], '3344-3110 24h' => ['3344-3110'], '0800 0000 004' => ['0800 0000 004']
       }.each { |escrito, esperado| expect(telefones(linha('Guincho', escrito)).pluck(:telefone)).to match_array(esperado) }
     end
 
