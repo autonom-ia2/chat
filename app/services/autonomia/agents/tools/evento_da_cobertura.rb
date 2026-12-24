@@ -158,8 +158,9 @@ class Autonomia::Agents::Tools::EventoDaCobertura
     texto == PDF_VAI_JUNTO && !pdf_aqui ? PDF_NO_WHATSAPP : texto
   end
 
-  # Na ligação, `mensagem_id` é só a última da conversa, e não a pergunta (#4147).
-  def perguntou_em(conversa) = @falou_em || conversa.messages.incoming.where(id: @mensagem_id).pick(:created_at) || @pedida_em
+  # Na ligação, `mensagem_id` é só a última da conversa, e não a pergunta. No turno da passagem é a última que ele leu, que pode ser da
+  # equipe (#4147).
+  def perguntou_em(conversa) = @falou_em || conversa.messages.where(id: @mensagem_id).pick(:created_at) || @pedida_em
 
   def respondida?(conversa)
     tipo, id = entrega(conversa).split(':', 2)

@@ -74,7 +74,7 @@ const visto = computed(() => vistoEm.value === pergunta.value);
 
 // Passadas as 24 horas do WhatsApp oficial, só um modelo de mensagem chama o
 // cliente. O que a equipe já mandou não é pedido de novo. Nos outros canais não
-// há modelo: a faixa diz sempre que o agente responde quando o cliente escrever
+// há modelo: a faixa diz sempre que a resposta espera o cliente escrever
 // (#4147).
 const prazoDoModelo = computed(() =>
   Boolean(dados.value?.foraDoPrazo && dados.value.porModelo)
@@ -86,7 +86,7 @@ watch(
   () => {
     if (!dados.value?.foraDoPrazo) return false;
     const { estado, porModelo } = dados.value;
-    return porModelo ? !DA_PESSOA.includes(estado) : estado !== 'falta';
+    return !porModelo || !DA_PESSOA.includes(estado);
   },
   cuida => emit('cuidaDoPrazo', cuida),
   { immediate: true }
@@ -333,6 +333,7 @@ watch(
       :pode-desfazer="dados.podeDesfazer"
       :fora-do-prazo="dados.foraDoPrazo"
       :por-modelo="dados.porModelo"
+      :pode-responder="conversa.can_reply !== false"
       :falta-chamar="faltaChamar"
       :modelo="modelo"
       :pode-criar-modelo="podeCriar"
