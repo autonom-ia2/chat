@@ -278,6 +278,15 @@ describe('GuideHighlight', () => {
     largura = 600;
     await passar(500);
     expect(rolar).toHaveBeenCalledOnce();
+
+    // Rolou e abriu o Guia logo em seguida, antes de a luz se conferir.
+    novo.dataset.topo = '106';
+    await passar(500);
+    novo.dataset.topo = String(window.innerHeight + 200);
+    window.dispatchEvent(new Event('scroll'));
+    largura = 300;
+    await passar(500);
+    expect(rolar).toHaveBeenCalledOnce();
     delete Element.prototype.scrollIntoView;
     delete document.elementFromPoint;
   });

@@ -72,7 +72,7 @@ export const lugarDoBalao = (anel, largura = BALAO.largura) => {
     ...(aEsquerda + largura - anel.left <= ENCOSTA
       ? [{ lado: 'esquerda', ...caixa(aEsquerda, meiaAltura, largura) }]
       : []),
-  ].filter(c => c.top >= 0 && c.bottom <= window.innerHeight);
+  ].filter(c => c.top >= BORDA && c.bottom <= window.innerHeight - BORDA);
   if (!cabe.length) {
     return {
       lado: 'dentro',

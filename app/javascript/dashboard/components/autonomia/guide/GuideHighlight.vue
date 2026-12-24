@@ -95,7 +95,16 @@ const compute = () => {
   balao.value = lugarDoBalao(box.value, larguraDoBalao.value);
 };
 
-const onScrollResize = () => compute();
+const larguraEmVolta = el => el.parentElement?.clientWidth;
+// Com a tela na mesma largura, quem tira o lugar da vista é a pessoa, rolando.
+const notarSeEstaAVista = () => {
+  if (targetEl && larguraEmVolta(targetEl) === larguraDoLugar)
+    estavaAVista = aVista(targetEl);
+};
+const onScrollResize = () => {
+  notarSeEstaAVista();
+  compute();
+};
 const noBotaoQueAbre = target => escondido && targetEl?.contains(target);
 // Mexer no Guia (ler os passos) não apaga o "é aqui".
 const noGuia = target => Boolean(target?.closest?.('[data-guia-na-tela]'));
@@ -181,15 +190,14 @@ const trazer = el => {
   });
 };
 
-const larguraEmVolta = el => el.parentElement?.clientWidth;
-
 // O painel do Guia abriu ou fechou, as linhas quebraram de outro jeito e empurraram o lugar para fora da tela: ele volta.
-// Se foi a pessoa que rolou, a largura é a mesma, e a tela fica onde ela deixou.
+// Se foi a pessoa que rolou, a tela fica onde ela deixou.
 const trazerDeVolta = () => {
+  notarSeEstaAVista();
   const largura = larguraEmVolta(targetEl);
-  if (largura === larguraDoLugar) estavaAVista = aVista(targetEl);
-  else if (estavaAVista) trazer(targetEl);
+  if (largura === larguraDoLugar) return;
   larguraDoLugar = largura;
+  if (estavaAVista) trazer(targetEl);
 };
 
 // A luz acompanha o alvo: anda com ele quando o painel do Guia abre ou fecha ao lado, some se a tela recarrega e volta
