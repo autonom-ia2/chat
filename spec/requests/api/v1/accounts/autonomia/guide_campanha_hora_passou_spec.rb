@@ -136,6 +136,45 @@ RSpec.describe 'Guia da Plataforma — campanha confirmada depois da hora marcad
       expect(campanha.reload.scheduled_at).to eq(dez_horas + 20.minutes)
     end
 
+    it 'a de mesmo nome em outra caixa não conta como esta' do
+      turno = propor('POST campaigns', corpo: da_caixa)
+      mandar_e_cair(turno)
+      conta.campaigns.sole.update!(inbox: create(:inbox, account: conta, channel: create(:channel_sms, account: conta)))
+
+      expect(tocar(turno, repeticao: true)).to include('acao_estado' => 'sem_certeza')
+    end
+
+    it 'a que alguém já cancelou não é anunciada', :aggregate_failures do
+      caixa = create_whatsapp_api_inbox(account: conta)
+      turno = propor('POST whatsapp_api_campaigns', corpo: { title: 'Volta', inbox_id: caixa.id, message_body: 'Oi',
+                                                             scheduled_at: dez_horas.iso8601, audience: [{ type: 'Label', id: etiqueta.id }] })
+      travel_to(dez_horas + 20.minutes)
+      gravada = create_whatsapp_api_campaign(account: conta, user: admin, inbox: caixa, label: etiqueta)
+      gravada.update!(title: 'Volta', scheduled_at: Time.current)
+      hora = Autonomia::Guide::CartaoDaCampanha::HoraMarcada
+      acao = hora.new(turno.acao).como_agora(Time.current.iso8601)
+
+      expect(hora.new(acao).gravada?(conta)).to be(true)
+      gravada.update!(status: :cancelled)
+      expect(hora.new(acao).gravada?(conta)).to be(false)
+    end
+
+    it 'vale para o e-mail agendado, e não para o que já foi cancelado', :aggregate_failures do
+      email = create(:email_campaign, account: conta, name: 'Boletim', subject: 'Novidades', body_html: '<p>Oi</p>')
+      create(:email_campaign_recipient, email_campaign: email)
+      turno = propor('POST email_campaigns/campaigns/:id/schedule', caminho: { id: email.id }, corpo: { scheduled_at: dez_horas.iso8601 })
+      agora = (dez_horas + 20.minutes).iso8601
+      hora = Autonomia::Guide::CartaoDaCampanha::HoraMarcada.new(
+        Autonomia::Guide::CartaoDaCampanha::HoraMarcada.new(turno.acao).como_agora(agora)
+      )
+
+      expect(hora.gravada?(conta)).to be(false)
+      email.update_columns(status: 1, scheduled_at: agora) # rubocop:disable Rails/SkipsModelValidations
+      expect(hora.gravada?(conta)).to be(true)
+      email.update_columns(status: 5) # rubocop:disable Rails/SkipsModelValidations
+      expect(hora.gravada?(conta)).to be(false)
+    end
+
     it 'sem achar a campanha, não diz que foi nem manda de novo', :aggregate_failures do
       turno = propor('POST campaigns', corpo: da_caixa)
       mandar_e_cair(turno)

@@ -59,15 +59,18 @@ class Autonomia::Guide::CartaoDaCampanha::HoraMarcada
 
   def com(descricao) = @acao.merge('descricao' => descricao)
 
-  # Onde a campanha deste pedido está: a que ele muda ou agenda, ou a nova com o mesmo nome.
+  # Onde a campanha deste pedido está: a que ele muda ou agenda, ou a nova com o mesmo nome, na mesma caixa. A que alguém já
+  # cancelou não conta: ela não vai sair.
   def campanhas(account)
     id = @acao.dig('dados', 'caminho', 'id')
-    return [::EmailCampaign.where(account_id: account.id, id: id)] if @acao['nome'].end_with?('/schedule')
+    return [::EmailCampaign.not_canceled.where(account_id: account.id, id: id)] if @acao['nome'].end_with?('/schedule')
     return [account.campaigns.where(display_id: id)] if id
 
     corpo = @acao.dig('dados', 'corpo').to_h
-    nome = corpo.dig('campaign', 'title') || corpo['title']
-    [account.campaigns, account.whatsapp_api_campaigns].map { |lista| lista.where(title: nome) }
+    corpo = corpo['campaign'] if corpo['campaign'].is_a?(Hash)
+    nome = corpo['title'].to_s
+    [account.campaigns, account.whatsapp_api_campaigns.not_cancelled]
+      .map { |lista| lista.where(title: [nome, nome.strip], inbox_id: corpo['inbox_id']) }
   end
 
   def trocar(corpo, agora)
