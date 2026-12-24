@@ -13,10 +13,11 @@ RSpec.describe Crm::Memoria::Leitor::DepoisDaTroca, :aggregate_failures do
   end
 
   # Sem mensagem de apoio, o banco só aceita o fato do sistema, da ferramenta ou da pessoa.
-  def fato!(chave, provas)
+  def fato!(chave, provas, **outros)
     fonte = provas.empty? ? 'sistema' : 'cliente'
     Crm::Memoria::Gravador.gravar!(account_id: account.id, contact_id: contact.id, escopo: 'card', card_id: card.id, tipo: 'fato', chave: chave,
-                                   valor: "valor de #{chave}", fonte: fonte, status: 'alegado', prova_message_ids: provas, gerado_por: 'teste')
+                                   valor: "valor de #{chave}", fonte: fonte, status: 'alegado', prova_message_ids: provas, gerado_por: 'teste',
+                                   **outros)
   end
 
   def disse(texto = 'oi') = mensagem!(conversation, content: texto).id
@@ -90,13 +91,27 @@ RSpec.describe Crm::Memoria::Leitor::DepoisDaTroca, :aggregate_failures do
     expect(vigentes['placa']).to have_attributes(fonte: 'pessoa_corrigiu', status: 'confirmado', travado: true)
   end
 
+  it 'o mesmo valor, sem o item de antes escrito agora, continua fora: a placa era de outra pessoa' do
+    antiga = disse('valor de modelo, placa ABC1D23')
+    fato!('modelo', [antiga], item_ref: 'ABC1D23')
+    consultou!
+    trocou_de_numero!
+    fato!('modelo', [antiga, disse('valor de modelo')], item_ref: 'ABC1D23')
+    expect(lidos).to be_empty
+
+    dele = disse('valor de modelo')
+    fato!('modelo', [antiga, dele, disse('a placa é ABC1D23')], item_ref: 'ABC1D23')
+    expect(lidos).to eq(['modelo'])
+    expect(Crm::MemoriaFato.vigentes.find_by!(contact_id: contact.id, chave: 'modelo').prova_message_ids).to eq([dele])
+  end
+
   it 'a correção da equipe volta a ser lida e continua valendo se o cliente apagar a mensagem' do
     Crm::Memoria::Correcao.corrigir!(card: card, user: create(:user, account: account), grupo: 'pedido', chave: 'placa', valor: 'valor de placa')
     consultou!
     trocou_de_numero!
     expect(lidos).to be_empty
 
-    dita = disse
+    dita = disse('valor de placa')
     fato!('placa', [dita])
     expect(lidos).to eq(['placa'])
     Crm::Memoria::Recalcular.mensagem_apagada!(Message.find(dita))
