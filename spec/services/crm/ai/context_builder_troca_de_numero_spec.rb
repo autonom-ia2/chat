@@ -173,7 +173,7 @@ RSpec.describe Crm::Ai::ContextBuilder, :aggregate_failures do
 
       resultado = nil
       expect { resultado = Crm::FollowUps::CallbackRunner.new(follow_up: retorno).perform }.not_to change(Message, :count)
-      expect(resultado).to have_attributes(status: :failed, error: 'mudou_de_numero')
+      expect(resultado).to have_attributes(status: :failed, error: 'mudou_de_numero', retry_at: be_present)
       expect(retorno.reload.metadata).not_to have_key('callback_retries')
 
       compor!(Crm::FollowUps::CallbackRunner.new(follow_up: retorno))

@@ -146,6 +146,20 @@ RSpec.describe Carteira::CorteDoHistorico, :aggregate_failures do
       expect(lidas).to eq(['de sempre'])
     end
 
+    it 'o número que passa a mandar pelo código corta uma vez; consultado pelo código, é a mesma pessoa, e não corta mais' do
+      Waha::ContactChatId.store!(contato, '5511987654321@c.us')
+      consultar
+      travel 1.minute
+      Waha::ContactChatId.store!(contato.reload, '123@lid')
+      allow(Waha::Ligacoes::LinhaDoHibrido).to receive(:telefone).with(inbox, '123@lid').and_return('5511987654321')
+      expect(consultar).to eq('seguros')
+      disse('pelo código')
+      travel 1.minute
+      ['5511987654321@c.us', '123@lid'].each { |endereco| Waha::ContactChatId.store!(contato.reload, endereco) }
+
+      expect(lidas).to eq(['pelo código'])
+    end
+
     it 'no WhatsApp oficial, em que o número é o do vínculo, a conversa não é cortada' do
       oficial = create(:channel_whatsapp, account: account, provider: 'whatsapp_cloud', sync_templates: false, validate_provider_config: false).inbox
       no_oficial = conversa_na(oficial, source_id: '5511987654321')

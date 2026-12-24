@@ -71,7 +71,7 @@ RSpec.describe Autonomia::Agents::Operate::ChunkedDeliveryJob, :aggregate_failur
     expect(conversation.reload).to be_bot_handoff_waiting
   end
 
-  it 'mudou de novo no turno refeito: a equipe assume' do
+  it 'o turno já foi refeito uma vez, e o destino segue outro: não refaz de novo, a equipe assume' do
     meta
     pelo_codigo!
     pedaco!
