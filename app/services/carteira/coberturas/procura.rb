@@ -134,10 +134,10 @@ class Carteira::Coberturas::Procura < Carteira::Coberturas::Pergunta
   # numa tentativa vale até o fim, a não ser que a outra diga que o arquivo tem a apólice de mais alguém e a página seja dele.
   def conferir(resposta)
     @outros_segurados ||= resposta['outros_segurados'] != false
-    @leituras += 1
     sem_os_de_outra_pessoa
     raise NAO_CONFERE unless deste_seguro?(resposta)
 
+    @leituras += 1
     trazidos = resposta['trechos'].grep(Hash)
     escritos = trazidos.filter_map { |trazido| escrito(trazido) }
     @conferidos = (escritos + @conferidos).uniq { |um| um.values_at('trecho', 'pagina') }
