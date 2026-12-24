@@ -319,6 +319,31 @@ describe('o PDF direto da linha', () => {
   });
 });
 
+// #4144 — embaixo dos seguros, o que a pessoa ainda não tem com a corretora.
+describe('o que ainda não tem', () => {
+  const faltas = w =>
+    w.findAll('[data-falta]').map(item => item.attributes('data-falta'));
+
+  it('a pessoa só com auto: residencial e vida; a empresa: os dela', async () => {
+    SegurosAPI.daPessoa.mockResolvedValue({ data: [DO_SERVIDOR] });
+    expect(faltas(await abrir({ demo: null }))).toEqual([
+      'residencial',
+      'vida',
+    ]);
+    aberta.unmount();
+
+    SegurosAPI.daEmpresa.mockResolvedValue({ data: [DO_SERVIDOR] });
+    expect(
+      faltas(await abrir({ demo: null, daEmpresa: true, donoId: 4 }))
+    ).toEqual(['empresarial', 'vida']);
+  });
+
+  it('quem já tem os três não vê a linha', async () => {
+    const w = await abrir();
+    expect(w.find(daCarteira('ainda-nao-tem')).exists()).toBe(false);
+  });
+});
+
 describe('a gaveta do seguro pela ficha', () => {
   it('clicar na linha põe o seguro no endereço e abre a gaveta', async () => {
     const w = await abrir();

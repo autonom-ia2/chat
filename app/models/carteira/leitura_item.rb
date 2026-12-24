@@ -20,7 +20,7 @@ class Carteira::LeituraItem < ApplicationRecord
 
   # pedido (E7, #2900): o item 0 da busca no conector, que guarda o andamento do pedido e nunca vira seguro
   # (Carteira::Conector::Pedido). igual (E7): o registro da busca que não mudou nada no seguro que já estava na carteira;
-  # fica sem `apolice` (Carteira::Conector::Gravar), para não segurar o Desfazer de quem criou o seguro. repetido (E7): o
+  # não segura o Desfazer de quem criou o seguro, e só tem `apolice` quando disse de quem ele é (Carteira::Conector::Gravar). repetido (E7): o
   # registro da busca que um mais novo do mesmo seguro (o endosso) substituiu; também nunca vira seguro.
   ESTADOS = %w[lendo lido recusado falhou fora trazido nao_entrou pedido igual repetido].freeze
 

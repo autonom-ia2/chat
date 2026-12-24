@@ -11,7 +11,8 @@
 # - A confirmação vale para o número, não para a ficha, e deixa de valer depois de SEM_CONVERSA sem mensagem dele: o número
 #   pode ter mudado de dono.
 # - O CPF tem de ter vindo deste número (`dito?`), escrito, ditado em áudio ou em foto de documento, desde o último intervalo
-#   maior que SEM_CONVERSA. O modelo lê o histórico da ficha inteira, e o CPF que está lá pode ser de outra pessoa.
+#   maior que SEM_CONVERSA, ou falado na ligação de agora (Autonomia::Agents::Voz::OuvidoNaLigacao). O modelo lê o histórico da
+#   ficha inteira, e o CPF que está lá pode ser de outra pessoa.
 # - Depois de ERROS_MAXIMOS tentativas que não batem, recusa sem conferir até passar ESPERA_DOS_ERROS desde a última. O que
 #   está fora da forma é erro de digitação: não conta.
 # - `:nao_bateu` é uma resposta só: o CPF sem seguro, o seguro sem o segundo dado e o dado errado. Quem pergunta não fica
@@ -36,9 +37,11 @@ class Carteira::ClienteDoNumero
   FORA_DE_DIGITO = '^0-9'.freeze
   FORA_DA_PLACA = '^A-Z0-9'.freeze
 
-  def initialize(account, contact_inbox)
+  # ouvido: na ligação, o que o cliente falou nela.
+  def initialize(account, contact_inbox, ouvido: nil)
     @account = account
     @contact_inbox = contact_inbox
+    @ouvido = ouvido
     @ficha = Carteira::FichaDoNumero.new(account, contact_inbox)
   end
 
@@ -208,7 +211,7 @@ class Carteira::ClienteDoNumero
     :nao_bateu
   end
 
-  def dito?(documento) = escrito?(documento) || cpfs_das_fotos.include?(documento)
+  def dito?(documento) = escrito?(documento) || @ouvido&.falou?(documento) || cpfs_das_fotos.include?(documento)
 
   def escrito?(documento)
     mensagens_lidas.any? { |mensagem| textos_da(mensagem).any? { |texto| texto.to_s.delete(FORA_DE_DIGITO).include?(documento) } }

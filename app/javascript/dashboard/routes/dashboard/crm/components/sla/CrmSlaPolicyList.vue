@@ -102,6 +102,7 @@ const confirmDelete = async () => {
       </div>
       <Button
         v-if="canManage"
+        data-guia="crm-new-sla"
         :label="t('CRM_SLA.POLICIES.ADD')"
         icon="i-lucide-plus"
         sm

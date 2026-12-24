@@ -86,6 +86,12 @@ en:
       irreversible: 'This deletes the record and cannot be undone.'
       preparando: 'I am still getting ready for this account. It takes a few minutes: ask me again shortly.'
       conectar_ia: 'Connect the account AI'
+      resposta_do_feito:
+        feito: 'Here is what I did:'
+        mais: 'and %{count} more, in the list below'
+        em_parte: 'Not everything worked: what failed is marked in the list below.'
+        confirmar: 'You still need to confirm, using the button below.'
+        continuar: 'If something is missing, tell me what and I will pick up from here.'
       ia_sem_credito:
         resolve: 'Your OpenAI account ran out of credit, and that is what lets me answer. [Add credit on OpenAI](%{link}) and ask me again.'
         avisar: 'Your OpenAI account ran out of credit, and that is what lets me answer. Ask an administrator to add credit, then ask me again.'
@@ -96,6 +102,8 @@ en:
         resolve: 'The account AI is disconnected, and I cannot answer without it. Tap the button below, connect the AI and ask me once more.'
         avisar: 'The account AI is disconnected, and I cannot answer without it. Ask an administrator to connect it, then ask me once more.'
       already_done: 'This was already done. I will not do it again.'
+      not_done_yet: 'It was not done. Tap "Yes, go ahead" to try again.'
+      not_sure: 'I could not confirm whether this was done. Take a look before asking again.'
       in_progress: 'This is already being done. Wait a moment.'
       file:
         required: 'Choose a file to attach.'
@@ -111,7 +119,12 @@ en:
         linha_abaixo: '%{nome}: %{valor} now (the minimum is %{limite}).'
         linha_media: '%{nome}: %{valor} now, more than %{vezes} times the weekly average (%{media}).'
         resumo: 'Yesterday I held back %{n} warnings so I would not flood you:'
-        pausada: 'I paused the watch "%{nome}": the person who created it is no longer an admin. If you still want it, turn it back on or ask me.'
+        vigias_suas:
+          one: "The watch %{nomes} is now yours.\n\nThe person who created it is no longer an admin. It keeps warning as before. If you no longer want it, just ask me to turn it off."
+          other: "The watches %{nomes} are now yours.\n\nThe person who created them is no longer an admin. They keep warning as before. If you do not want one of them, just ask me to turn it off."
+        vigias_desligadas:
+          one: 'I turned off the watch %{nomes}: I could not open what it followed with your access, and the person who created it is no longer an admin.'
+          other: 'I turned off the watches %{nomes}: I could not open what they followed with your access, and the person who created them is no longer an admin.'
         whatsapp_api_caiu: 'WhatsApp API on the inbox "%{caixa}" disconnected. Until you reconnect it in the inbox WhatsApp API tab, replies after 24 hours need an approved template. Do you want me to show you how to reconnect?'
         whatsapp_api_perto_do_limite: 'WhatsApp is close to limiting new conversations on the inbox "%{caixa}" (cycle ends on %{fim}). I already slowed down sending through WhatsApp API. Avoid starting conversations with new contacts there for now. Want to see the numbers?'
         whatsapp_api_bloqueado: 'WhatsApp blocked new conversations through WhatsApp API on the inbox "%{caixa}" until %{fim}. Replies to people you already talk to keep going; for new contacts use an approved template. Want me to explain?'

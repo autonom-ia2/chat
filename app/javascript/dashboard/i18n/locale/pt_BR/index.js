@@ -28,6 +28,7 @@ import relacionamentosTrazer from './relacionamentosTrazer.json';
 import relacionamentosCarteira from './relacionamentosCarteira.json';
 import avisoDeRenovacao from './avisoDeRenovacao.json';
 import relacionamentosCompras from './relacionamentosCompras.json';
+import relacionamentosOportunidades from './relacionamentosOportunidades.json';
 import campanhaVendas from './campanhaVendas.json';
 import duasVersoes from './duasVersoes.json';
 import fidelidade from './fidelidade.json';
@@ -142,6 +143,7 @@ export default {
   ...relacionamentosCarteira,
   ...avisoDeRenovacao,
   ...relacionamentosCompras,
+  ...relacionamentosOportunidades,
   ...campanhaVendas,
   ...duasVersoes,
   ...fidelidade,

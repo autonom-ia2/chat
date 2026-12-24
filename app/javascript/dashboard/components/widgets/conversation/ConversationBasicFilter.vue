@@ -171,6 +171,7 @@ useEmitter(CMD_SWITCH_SORT, handleSortChange);
   <div class="relative flex">
     <NextButton
       v-tooltip.right="$t('CHAT_LIST.SORT_TOOLTIP_LABEL')"
+      data-guia="conversations-sort-status"
       icon="i-lucide-arrow-up-down"
       slate
       faded

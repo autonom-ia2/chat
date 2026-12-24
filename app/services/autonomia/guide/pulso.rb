@@ -9,7 +9,8 @@
 # nem chega ao Jev. Leitura que passa de 2 s é pulada neste pulso, com log: o pulso roda para muitas
 # contas e não pode ficar preso numa. Um pulso por conta por vez (trava no Redis).
 #
-# Vigia de quem deixou de ser administrador pausa aqui, e os outros administradores ficam sabendo.
+# Vigia de quem deixou de ser administrador passa aqui para outro administrador, que fica sabendo, e a leitura
+# seguinte já sai com a permissão dele (#4081). Até lá ela não mede. Conta sem administrador nenhum não mede nada.
 class Autonomia::Guide::Pulso
   LIMITE_DE_LEITURA = 2.0
   ATIVIDADE_DO_ADMIN = 7.days
@@ -59,7 +60,9 @@ class Autonomia::Guide::Pulso
 
   def medir_e_avisar
     entrega.resumir_adiados!
-    pausar_orfas
+    return if administradores.empty?
+
+    passar_orfas
     sinais = medir
     return if sinais.empty?
 
@@ -76,22 +79,45 @@ class Autonomia::Guide::Pulso
     "autonomia:guide:pulso:#{@account.id}"
   end
 
+  # Quem usou o painel por último vem primeiro: é quem herda a vigia sem dono.
   def administradores
-    @administradores ||= @account.administrators.ids
+    @administradores ||= @account.account_users.administrator.order(Arel.sql('active_at DESC NULLS LAST'), :id).pluck(:user_id)
   end
 
-  def pausar_orfas
-    VIGIA.da_conta(@account).medindo.where.not(criado_por_id: administradores).or(VIGIA.da_conta(@account).medindo.where(criado_por_id: nil))
-         .find_each do |vigia|
-      vigia.pausar!(@agora)
-      entrega.pausada!(vigia)
+  # A vigia de um item que o novo dono não abre é desligada: ligada, ela ficaria calada para sempre. Quando a leitura falha,
+  # ainda não dá para saber: a troca fica para o próximo pulso, e só depois de um dia falhando ela é desligada.
+  def passar_orfas
+    orfas = VIGIA.da_conta(@account).medindo.order(:id).reject { |vigia| administradores.include?(vigia.criado_por_id) }
+    orfas.group_by { |vigia| herdeiro(vigia) }.each do |user_id, vigias|
+      user = User.find(user_id)
+      acesso = vigias.group_by { |vigia| vigia.aberta_por(user) }
+      desistir, esperar = acesso.fetch(:falhou, []).partition { |vigia| vigia.esperou_demais_por_dono?(@agora) }
+      esperar.each { |vigia| vigia.esperar_dono!(@agora) }
+      trocar_dono(user, acesso.fetch(:sim, []), acesso.fetch(:nao, []) + desistir)
     end
   end
 
+  # Um aviso só, com todas as que ele recebeu. O aviso sai antes, e a troca é do grupo inteiro ou de nenhuma: se o pulso
+  # cair no meio, o próximo acha o mesmo grupo, e a chave do aviso não o deixa repetir.
+  def trocar_dono(user, ficam, saem)
+    return if ficam.empty? && saem.empty?
+
+    entrega.passou!(user, ficam, saem)
+    VIGIA.transaction do
+      ficam.each { |vigia| vigia.passar_para!(user.id, @agora) }
+      saem.each { |vigia| vigia.desligar!(@agora) }
+    end
+  end
+
+  # Quem já recebia os avisos dela e ainda é administrador; senão, o administrador que usou o painel por último.
+  def herdeiro(vigia)
+    (administradores & vigia.para_quem).first || administradores.first
+  end
+
+  # Só com a permissão de quem ainda é administrador: a que espera novo dono fica de fora.
   def medir
-    VIGIA.da_conta(@account).medindo.includes(:criado_por).order(:id).limit(VIGIA::TETO_POR_CONTA).filter_map do |vigia|
-      medir_uma(vigia)
-    end
+    VIGIA.da_conta(@account).medindo.where(criado_por_id: administradores).includes(:criado_por)
+         .order(:id).limit(VIGIA::TETO_POR_CONTA).filter_map { |vigia| medir_uma(vigia) }
   end
 
   # O sinal da vigia quando ela cruzou o gatilho e ainda não avisou nesta janela; senão nil.
@@ -108,18 +134,12 @@ class Autonomia::Guide::Pulso
   end
 
   def ler(vigia)
-    resposta, duracao = cronometrar { ler_cru(vigia) }
+    resultado, duracao = cronometrar { vigia.medir_agora }
     return pulada(vigia, "lenta #{duracao.round(2)}s") if duracao > LIMITE_DE_LEITURA
-    return pulada(vigia, "http=#{resposta.codigo}") unless resposta.codigo.to_s == '200'
 
-    Autonomia::Guide::Medida.new(vigia.medida).de(JSON.parse(resposta.corpo)) || pulada(vigia, 'sem a medida')
-  rescue Autonomia::Guide::Consulta::Recusada, JSON::ParserError => e
-    pulada(vigia, e.class.name)
-  end
-
-  def ler_cru(vigia)
-    Autonomia::Guide::Consulta.new(account: @account, user: vigia.criado_por)
-                              .ler_cru(vigia.leitura['rota'], vigia.leitura['parametros'] || {})
+    resultado
+  rescue VIGIA::SemMedida => e
+    pulada(vigia, e.message)
   end
 
   def cronometrar
