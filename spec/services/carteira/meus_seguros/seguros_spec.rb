@@ -48,13 +48,21 @@ RSpec.describe Carteira::MeusSeguros::Seguros, :aggregate_failures do
   it 'o PDF que chegou agora passa na frente da leitura e só sai depois dela; o que a corretora conferiu sai já', :aggregate_failures do
     allow(Carteira::Coberturas).to receive(:liberada?).and_return(true)
     carro = guardar_pdf_na(criar_apolice(marina))
-    expect { expect(na_tela.sole[:temPdf]).to be(false) }.to have_enqueued_job(Carteira::LerCoberturasJob).once
+    expect { expect(na_tela.sole).to include(temPdf: false, lendo: true) }.to have_enqueued_job(Carteira::LerCoberturasJob).once
     expect { na_tela }.not_to(change { carro.reload.coberturas_pedidas_em })
 
     carro.reload.update!(coberturas: { 'linhas' => [] })
-    expect(na_tela.sole[:temPdf]).to be(true)
+    expect(na_tela.sole).to include(temPdf: true, lendo: false)
     carro.reload.update!(Carteira::Coberturas.conferido(carro.pdf.blob_id, { 'usar' => 'certo' }))
     expect(na_tela.sole[:temPdf]).to be(true)
+  end
+
+  it 'se a leitura desistiu, vale o PDF que a corretora guardou, e a visita não pede outra', :aggregate_failures do
+    allow(Carteira::Coberturas).to receive(:liberada?).and_return(true)
+    carro = guardar_pdf_na(criar_apolice(marina))
+    na_tela
+    Carteira::Coberturas.desistiu!(carro.reload)
+    expect { expect(na_tela.sole).to include(temPdf: true, lendo: false) }.not_to have_enqueued_job(Carteira::LerCoberturasJob)
   end
 
   it 'não mostra o que chegou só pelo e-mail' do
@@ -88,7 +96,8 @@ RSpec.describe Carteira::MeusSeguros::Seguros, :aggregate_failures do
       {
         '0800 000 0004 (24 horas)' => ['0800 000 0004'], '4004-0001 24h' => ['4004-0001'], '24 horas: 0800 000 0004' => ['0800 000 0004'],
         '4004 0001 ou 0800 000 0004, opção 2' => ['4004 0001', '0800 000 0004'], '+55 (11) 3000-0004' => ['+55 (11) 3000-0004'],
-        '(11) 3000-0004 / (11) 90000-0004' => ['(11) 3000-0004', '(11) 90000-0004'], 'ver o manual, página 12' => []
+        '(11) 3000-0004 / (11) 90000-0004' => ['(11) 3000-0004', '(11) 90000-0004'], 'ver o manual, página 12' => [],
+        '0800 000 0004 – 0800 000 0012' => ['0800 000 0004', '0800 000 0012']
       }.each { |escrito, esperado| expect(telefones(linha('Guincho', escrito)).pluck(:telefone)).to match_array(esperado) }
     end
 

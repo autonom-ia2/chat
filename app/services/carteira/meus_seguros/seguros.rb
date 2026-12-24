@@ -8,7 +8,8 @@
 #
 # O PDF que a corretora ainda não conferiu (`diferente`: Carteira::Coberturas) pode ser de outra pessoa: conta como se não
 # existisse, e a tela oferece pedir a apólice. O que ainda não foi lido passa na frente da fila (`pedir_leituras`) e aparece
-# quando a leitura diz que ele é deste seguro. Na conta sem a leitura, vale o que a corretora guardou.
+# quando a leitura diz que ele é deste seguro; `lendo` faz a página se atualizar sozinha. Na conta sem a leitura, e no PDF que ela
+# não conseguiu ler, vale o que a corretora guardou.
 #
 # O telefone da assistência é o que está escrito na apólice (Carteira::Coberturas). Sem ele, a tela oferece pedir à
 # corretora: nenhum número é inventado. O botão forte é só do que a leitura marcou como o socorro principal (SOCORRO): sem a
@@ -55,11 +56,12 @@ class Carteira::MeusSeguros::Seguros
     apolices_na_tela(apolices).find { |apolice| apolice.id == id.to_i && pdf?(apolice) }
   end
 
-  # O PDF que chegou agora: uma leitura por PDF, a mesma que a rotina faria depois (Carteira::Coberturas).
+  # O PDF que chegou agora: uma leitura por PDF, a mesma que a rotina faria depois (Carteira::Coberturas). A que desistiu não é
+  # pedida de novo daqui: o PDF voltaria a sumir a cada visita.
   def pedir_leituras(apolices)
     em_dia = apolices_na_tela(apolices).reject { |apolice| situacao(apolice) == VENCEU }
     faltam = em_dia.select { |apolice| apolice.pdf.attached? && Carteira::Coberturas.de(apolice).nil? }
-    faltam.each { |apolice| Carteira::Coberturas.pedir(apolice, agora: true) }
+    faltam.each { |apolice| Carteira::Coberturas.pedir(apolice, agora: true) unless Carteira::Coberturas.desistiu?(apolice) }
   end
 
   private
@@ -80,8 +82,10 @@ class Carteira::MeusSeguros::Seguros
     return false unless apolice.pdf.attached?
 
     lidas = Carteira::Coberturas.de(apolice)
-    lidas ? lidas['diferente'].blank? : conferido?(apolice) || !Carteira::Coberturas.lendo?(apolice)
+    lidas ? lidas['diferente'].blank? : conferido?(apolice) || !lendo?(apolice)
   end
+
+  def lendo?(apolice) = Carteira::Coberturas.de(apolice).nil? && Carteira::Coberturas.lendo?(apolice)
 
   # A corretora já disse que este PDF é deste seguro; falta só ler as coberturas.
   def conferido?(apolice)
@@ -98,7 +102,7 @@ class Carteira::MeusSeguros::Seguros
     { id: apolice.id, tipo: apolice.tipo, ramo: apolice.ramo_original, seguradora: apolice.seguradora,
       bem: Carteira::BemSemPlaca.new(apolice).texto, situacao: situacao(apolice), comeca: apolice.inicio_vigencia&.iso8601,
       termina: apolice.fim_vigencia.iso8601, dias: Carteira::Selo.dias(apolice, hoje: @hoje), temPdf: pdf?(apolice),
-      assistencia: assistencia(apolice) }
+      lendo: lendo?(apolice), assistencia: assistencia(apolice) }
   end
 
   # Um por número, com o nome de todas as coberturas que o usam, sem cortar: a que falta pode ser a que a pessoa procura. O que
@@ -119,18 +123,16 @@ class Carteira::MeusSeguros::Seguros
   # A apólice escreve do jeito dela: "4004-1234/0800 000 0004" são dois, e em "0800 000 0004 (24 horas)" o 24 não é do número. O
   # que não tem forma de telefone fica de fora: melhor pedir à corretora do que ligar para o lugar errado.
   def telefones(linha)
-    linha['telefone'].to_s.squish.tr(FORA_DO_TELEFONE, '/').split('/').filter_map do |trecho|
-      telefone = so_o_telefone(trecho)
-      next unless telefone
-
+    trechos = linha['telefone'].to_s.squish.tr(FORA_DO_TELEFONE, '/').split('/')
+    trechos.flat_map { |trecho| so_os_telefones(trecho.split.reject { |parte| parte.delete(DIGITOS).empty? }) }.map do |telefone|
       { nome: linha['nome'].to_s.truncate(NOME_MAXIMO), telefone: telefone, numero: telefone.delete(DIGITOS), socorro: linha[SOCORRO] == true }
     end
   end
 
-  # O começo mais longo do trecho que é um telefone inteiro, ou nil.
-  def so_o_telefone(trecho)
-    partes = trecho.split.reject { |parte| parte.delete(DIGITOS).empty? }
-    partes.size.downto(1).map { |quantas| partes.first(quantas).join(' ') }.find { |texto| telefone?(texto.delete(DIGITOS)) }
+  # O começo mais longo que é um telefone inteiro, e o que vier depois dele do mesmo jeito.
+  def so_os_telefones(partes)
+    quantas = partes.size.downto(1).find { |tamanho| telefone?(partes.first(tamanho).join.delete(DIGITOS)) }
+    quantas ? [partes.first(quantas).join(' '), *so_os_telefones(partes.drop(quantas))] : []
   end
 
   # 4004-1234; celular sem DDD; 0800 ou com o zero na frente; com DDD, que nunca termina em zero; com o 55.

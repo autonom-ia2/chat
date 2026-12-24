@@ -157,6 +157,26 @@ describe('os seguros', () => {
     expect(w.find('[data-selo]').exists()).toBe(false);
   });
 
+  it('a apólice que ainda está sendo lida aparece sozinha quando fica pronta', async () => {
+    vi.useFakeTimers();
+    const lendo = { ...CARRO, temPdf: false, lendo: true, assistencia: [] };
+    fetch
+      .mockResolvedValueOnce(
+        responde(200, { nome: 'Marina', seguros: [lendo] })
+      )
+      .mockResolvedValueOnce(responde(502, null))
+      .mockResolvedValue(responde(200, { nome: 'Marina', seguros: [CARRO] }));
+    const w = await abrir();
+    expect(w.text()).toContain('Pedir a apólice');
+
+    await vi.advanceTimersByTimeAsync(15000);
+    expect(w.text()).toContain('Pedir a apólice');
+    await vi.advanceTimersByTimeAsync(15000);
+    expect(w.text()).toContain('Ver a apólice');
+    await vi.advanceTimersByTimeAsync(60000);
+    expect(fetch).toHaveBeenCalledTimes(3);
+  });
+
   it('com DDD, liga com o +55, que completa de qualquer cidade', async () => {
     const w = await comSeguros([
       {

@@ -29,6 +29,8 @@ const TELAS = {
 };
 // Falha nossa ou do sinal: a página insiste sozinha antes de dizer qualquer coisa.
 const ESPERAS = [800, 2000];
+// A apólice que a corretora acabou de guardar ainda está sendo lida: a página busca de novo sozinha, por até dez minutos.
+const RELER = { cada: 15000, vezes: 40 };
 
 const { t } = useI18n();
 const tm = (chave, valores) => t(`MEUS_SEGUROS.${chave}`, valores);
@@ -77,11 +79,21 @@ const insistir = async (pedido, vez = 0) => {
     return insistir(pedido, vez + 1);
   }
 };
+let releitura = null;
+const reler = (vez = 0) => {
+  if (vez >= RELER.vezes || !dados.value.seguros.some(({ lendo }) => lendo))
+    return;
+  releitura = setTimeout(async () => {
+    dados.value = await abrir(props.publico, segredo).catch(() => dados.value);
+    reler(vez + 1);
+  }, RELER.cada);
+};
 const tentar = async resposta => {
   enviando.value = true;
   try {
     dados.value = await insistir(() => abrir(props.publico, segredo, resposta));
     tela.value = TELAS.SEGUROS;
+    reler();
   } catch (falha) {
     if (falha.status === 401) {
       // Quem trocou a pergunta e errou continua na que escolheu.
@@ -128,6 +140,7 @@ onMounted(() => {
   else tela.value = TELAS.PEDIR;
 });
 onBeforeUnmount(() => {
+  clearTimeout(releitura);
   window.removeEventListener('online', voltouOSinal);
   telaLarga.removeEventListener('change', mudarDeTamanho);
 });
