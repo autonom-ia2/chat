@@ -271,11 +271,13 @@ const subirParaAntesDaResposta = (id, pedidoId) => {
 };
 
 // O pedido da mensagem repetida não deu certo: ela e o aviso vão para o fim, onde o
-// "Tentar de novo" aparece.
+// "Tentar de novo" aparece. A que virou a pergunta seguinte fica depois do aviso: ele
+// não é dela.
 const levarFalhaAoFim = (id, pedidoId) => {
   const mensagem = state.messages.find(m => m.id === id);
   const falha = state.messages.find(m => m.pedidoId === pedidoId && m.repetir);
   if (!mensagem || !falha) return;
+  if (falha.antesDosPedidos.includes(mensagem.pedidoJunto)) return;
   const resto = state.messages.filter(m => ![mensagem, falha].includes(m));
   state.messages.splice(0, state.messages.length, ...resto, mensagem, falha);
 };
