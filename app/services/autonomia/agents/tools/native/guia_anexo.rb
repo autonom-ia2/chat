@@ -45,7 +45,7 @@ class Autonomia::Agents::Tools::Native::GuiaAnexo < Autonomia::Agents::Tools::Na
   def call
     return 'Não consigo ler anexos agora porque não sei quem está pedindo.' if @operador.nil?
 
-    nao_lidos = @operador.nao_lidos('conversation_id' => @params['conversation_id'], 'anexo_id' => @params['anexo_id'])
+    nao_lidos = @operador.nao_lidos({ 'conversation_id' => @params['conversation_id'], 'anexo_id' => @params['anexo_id'] })
     return sem_leitura(nao_lidos) if nao_lidos.any?
 
     anexo = anexo_visivel

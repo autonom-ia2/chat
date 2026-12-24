@@ -1,7 +1,7 @@
 require 'rails_helper'
 
 # #4147: a ficha passou para outro WhatsApp, e a conversa é a mesma: a partir da troca, a IA lê o que veio depois, no texto e na ligação. Sem
-# consulta antes dela, lê a conversa inteira. A parte do texto espera uma linha no Responder. Os dados são fictícios.
+# consulta antes dela, lê a conversa inteira. Os dados são fictícios.
 RSpec.describe Autonomia::Agents::Operate::Responder, :aggregate_failures do
   let(:consulta) { Autonomia::Agents::Tools::Native::SegurosDoCliente }
   let(:account) { com_a_carteira!(conta_da_fase2).tap { |conta| conta.enable_features!(consulta::FLAG) } }

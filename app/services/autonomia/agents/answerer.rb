@@ -81,7 +81,7 @@ module Autonomia
                      trust_instruction: false, audience: :customer, retrieval_query: nil, delivery: nil,
                      operador: nil, max_rodadas: 1, max_segundos: nil, feature: 'agente_resposta',
                      fixos: [], contexto_do_turno: nil, memoria: nil, prova: false, formato: FormatoDoComentario::CONVERSA,
-                     care_id: nil, uma_escrita_por_turno: false)
+                     care_id: nil, uma_escrita_por_turno: false, vetores: nil)
         @agent = agent
         # #2918: nas rodadas das prontas e do contratado cujo modelo diz rodadas (`Contratados.rodadas`, #3273), a
         # ferramenta que escreve roda uma vez por turno (`RodadasDoTurno`).
@@ -98,7 +98,8 @@ module Autonomia
         # conversa (padrão), nada muda; no comentário, a regra do formato vai junto da regra do turno e nenhuma
         # ferramenta vai ao modelo.
         # #2487: e o cuidado do comentário (`care_id`), para a busca ler também o material só daquele post ou anúncio.
-        guardar_o_turno(formato, contexto_do_turno, care_id)
+        # #4082: e os vetores que quem chama já pagou neste turno (o Guia). nil: a busca paga o dela, como sempre.
+        guardar_o_turno(formato, contexto_do_turno, care_id, vetores)
         @query = query.to_s
         # Quando a query composta embute contexto ANTES da pergunta real (ex.: copiloto chat com
         # transcrição), o truncamento do Retriever (que preserva o começo) cortaria a pergunta fora
@@ -163,6 +164,7 @@ module Autonomia
         return trust_instruction_result(conferir_fala(parsed), snippets) if @trust_instruction
         return safe_handoff(@motivo_da_falha || 'ai_unavailable') if parsed.nil?
 
+        ::Autonomia::Guide::BotoesDaResposta.new(parsed, agente: @agent, operador: @operador).montar if @operador
         build_result(parsed, snippets)
       rescue Autonomia::Agents::Retriever::RetrievalError
         # #14 — falha de INFRA no retrieval (banco/pgvector). Só chega aqui no fluxo GATEADO
@@ -193,7 +195,8 @@ module Autonomia
       private
 
       # O formato da resposta, a regra do turno e o cuidado do comentário, conferidos juntos (FormatoDoComentario).
-      def guardar_o_turno(formato, contexto_do_turno, care_id)
+      def guardar_o_turno(formato, contexto_do_turno, care_id, vetores)
+        @vetores = vetores
         @formato = FormatoDoComentario.conferido(formato)
         @contexto_do_turno = FormatoDoComentario.contexto_do_turno(contexto_do_turno, @formato)
         @care_id = FormatoDoComentario.cuidado_conferido(care_id, @formato)
@@ -330,7 +333,7 @@ module Autonomia
         return [] if @agent.knowledge_disabled? && @care_id.nil?
 
         # #2487: o turno normal chama a busca como sempre; só a resposta a um comentário passa o cuidado.
-        retriever = @care_id ? Retriever.new(agent: @agent, care_id: @care_id) : Retriever.new(agent: @agent)
+        retriever = Retriever.new(**{ agent: @agent, care_id: @care_id, vetores: @vetores }.compact)
         # #2850: sem o vetor da pergunta, aceita os trechos só pela palavra, sem distância. Quem decide se servem é o modelo:
         # a resposta que ele diz vir da base mantém a confiança declarada (decisão do Rodrigo, 09/11).
         com_fixos(retriever.retrieve(@retrieval_query, top_k: Config::ANSWER_TOP_K, por_palavra_sem_vetor: true))
@@ -379,13 +382,14 @@ module Autonomia
           model: Config::ANSWERER_MODEL,
           instructions: @prompt.instructions,
           input: entrada_do_modelo,
-          schema: schema_da_resposta,
+          schema: @delivery&.marcacao ? @delivery.marcacao.schema(schema_da_resposta) : schema_da_resposta,
           reasoning_effort: Config::ANSWERER_REASONING_EFFORT,
           tools: answer_tools,
           max_rodadas: @max_rodadas,
-          **{ max_segundos: @max_segundos, timeout: (PROVA_TIMEOUT_S if @prova), leitura: leitura_no_turno }.compact
+          **{ max_segundos: @max_segundos, timeout: (PROVA_TIMEOUT_S if @prova), leitura: leitura_no_turno,
+              ouvinte: ouvinte_do_operador }.compact
         ) { |calls| execute_tool_calls(calls) }
-        resposta_do_modelo(raw[:text])
+        resposta_do_modelo(raw[:text]).tap { |parsed| @delivery&.marcacao&.ler(parsed) } # #4011
       rescue Crm::Ai::ResponsesClient::Error, JSON::ParserError => e
         ia_indisponivel(e)
       end
@@ -395,6 +399,9 @@ module Autonomia
       def leitura_no_turno
         @delivery&.leitura
       end
+
+      # #4083: o Guia mostra a resposta enquanto ela é escrita. Só ele tem `operador`: nos demais, a ida é a de sempre.
+      def ouvinte_do_operador = @operador.try(:ao_vivo)
 
       # O texto do modelo como hash, ou nil se não for objeto JSON (ex.: "[]") -> handoff seguro, nunca 500.
       # #3237: a busca na web põe `utm_source=openai` nos links; sai aqui, antes de a resposta ir a qualquer caminho.
@@ -429,7 +436,7 @@ module Autonomia
       def ia_indisponivel(erro)
         Rails.logger.warn("[autonomia][answerer] ia indisponivel agent=#{@agent.id} feature=#{@feature} #{erro.class}")
         # #4082 — só o Guia (`operador`) diz à pessoa por que não respondeu. No atendimento, o cliente não tem o que fazer.
-        @motivo_da_falha = ::Autonomia::Guide::MotivoDaIa.do_erro(erro) if @operador
+        @motivo_da_falha = ::Autonomia::Guide::MotivoDaIa.do_erro(erro) || ::Autonomia::Guide::MotivoDaIa.do_texto(erro) if @operador
         nil
       end
 
@@ -442,6 +449,8 @@ module Autonomia
       def schema_da_resposta
         return ConferenciaDaFala::SCHEMA_DA_RESPOSTA if @conferencia_da_fala
 
+        # #4082: o Guia (`operador`) diz os botões na própria resposta, sem gastar uma ida ao modelo com cada um.
+        return ::Autonomia::Guide::BotoesDaResposta.schema if @operador
         return PromptBuilder::ANSWER_SCHEMA_COM_LOCALIZACAO if @localizacao
 
         @interacao ? PromptBuilder::ANSWER_SCHEMA_COM_INTERACAO : PromptBuilder::ANSWER_SCHEMA
@@ -535,6 +544,7 @@ module Autonomia
       def saidas_das_chamadas(calls, repetidas, tools_by_slug, specialists_by_function)
         Array(calls).map do |call|
           inicio = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+          @operador.try(:comecar_chamada, call)
           output = executar_chamada(call, repetidas, tools_by_slug, specialists_by_function)
           registrar_chamada(call, output, inicio)
           saida = output.to_s.truncate(Tools::Bound::MAX_OUTPUT_CHARS)
@@ -770,12 +780,15 @@ module Autonomia
 
       # P2.2(b): se a resposta não veio de fonte real (snippet) nem de âncora na instrução, tira a frase de
       # grounding ("com base no nosso material/catálogo/base") — ela afirma uma fonte inexistente (S08).
+      # #4082: só a frase sai. A quebra de linha que vinha depois dela fica, e o resto do texto não muda: juntar os espaços
+      # da resposta inteira grudava os parágrafos e desmontava as listas de toda resposta sem fonte.
       def sanitize_grounding_phrase(reply, used, grounded_by_instruction)
         text = reply.to_s
         return reply if text.blank? || used.any? || grounded_by_instruction
 
-        GROUNDING_PHRASE_PATTERNS.reduce(text) { |acc, re| acc.gsub(re, '') }
-                                 .gsub(/\s{2,}/, ' ').strip.presence || reply
+        GROUNDING_PHRASE_PATTERNS.reduce(text) do |acc, re|
+          acc.gsub(re) { |frase| frase[frase.rstrip.length..].then { |fim| fim.include?("\n") ? fim : '' } }
+        end.strip.presence || reply
       end
 
       # PORTÃO DE CONFIANÇA. handoff se: o agente pediu (should_handoff=true); OU confiança < threshold;

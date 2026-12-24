@@ -683,3 +683,10 @@ autonomia_prospecting_aviso_do_plano_job:
   cron: '7 * * * *'
   class: 'Autonomia::Prospecting::AvisoDoPlanoJob'
   queue: scheduled_jobs
+
+# executed every 10 minutes; vender na conversa (#4010): pede o WhatsApp a quem quis comprar e não deixou o número, antes de o
+# prazo de 24 h do Direct acabar. Sem conta com a chave ligada, a consulta volta vazia.
+crm_meta_ads_comentarios_ia_venda_retomar_job:
+  cron: '3-59/10 * * * *'
+  class: 'Crm::MetaAds::ComentariosIa::Venda::RetomarJob'
+  queue: scheduled_jobs

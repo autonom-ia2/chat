@@ -9,6 +9,7 @@ import GavetaDeFora from './GavetaDeFora.vue';
 // #2899 (E6.5) — a entrada de "Guardar seguro de outra corretora" (no painel da
 // conversa e no bloco Seguros da ficha): o link, a gaveta e o aviso do que foi
 // guardado, com "Desfazer" sem prazo (apaga o seguro que acabou de entrar).
+// O mesmo seguro que já estava na ficha não ganha "Desfazer": apagaria o antigo.
 // Quem usa só põe esta peça onde a conta lê PDF e a pessoa pode editar.
 const props = defineProps({
   pessoaId: { type: Number, required: true },
@@ -42,10 +43,9 @@ const abrir = () => {
 
 const aoGuardar = seguro => {
   aberta.value = false;
-  guardado.value = seguro;
-  aviso.value = td(
-    seguro.lembreteAceitoEm ? 'GUARDADO_COM_LEMBRETE' : 'GUARDADO'
-  );
+  guardado.value = seguro.jaEstava ? null : seguro;
+  const frase = seguro.jaEstava ? 'JA_ESTAVA' : 'GUARDADO';
+  aviso.value = td(seguro.lembreteAceitoEm ? `${frase}_COM_LEMBRETE` : frase);
   emit('mudou');
 };
 

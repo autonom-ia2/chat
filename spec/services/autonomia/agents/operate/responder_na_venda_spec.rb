@@ -1,0 +1,137 @@
+require 'rails_helper'
+
+# #4010: o turno do atendimento com a venda no Direct.
+RSpec.describe Autonomia::Agents::Operate::Responder do
+  include_context 'with a venda na conversa'
+
+  let!(:care) { create(:crm_meta_ads_comment_care, account: account, inbox: inbox, sells_text: 'Curso', selling_since: 1.day.ago) }
+  let(:config) { {} }
+  let!(:atendente) { na_porta(agente('Ana', instruction: 'Receba bem.', config: { 'with_knowledge' => false }.merge(config))) }
+  let(:vinculo) { Autonomia::Agents::AgentInbox.kept.find_by!(agent: atendente, inbox: inbox) }
+  let(:conversation) { do_post(care).tap { |conversa| conversa.update!(assignee: nil, ai_assignee: vinculo.agent_bot) } }
+  let(:venda) { Crm::MetaAds::ComentariosIa::Venda }
+  let(:dados) { { quer_comprar: true, whatsapp: '11987654321', ofereci: true, produto: care.id, falado: care.id } }
+  let(:motor) { instance_double(venda::Resposta, answer: resposta_da_lia('Que bom!'), dados: dados, sem_resposta?: false) }
+
+  around { |example| with_modified_env(AI_HUMANIZE_DELIVERY: 'false', AI_AGENT_MEDIA: 'false') { example.run } }
+
+  before do
+    create(:message, account: account, inbox: inbox, conversation: conversation, message_type: :incoming, content: 'Quero! 11 98765-4321')
+    allow(venda::Resposta).to receive(:new).and_return(motor)
+    lia_responde('Olá!')
+  end
+
+  def responder = described_class.new(conversation: conversation.reload, agent_inbox: vinculo).perform
+  def espera? = conversation.reload.bot_handoff_waiting?
+
+  it 'guarda o que ela disse, avisa a equipe e marca a oferta que saiu; o número não vai no job', :aggregate_failures do
+    expect { responder }.to have_enqueued_job(venda::AvisarJob).with(kind_of(Integer), 'wants').once
+
+    expect(Crm::MetaAdsCommentSale.sole).to have_attributes(phone: '+5511987654321', wants_at: be_present, offered_at: be_present)
+    expect(enqueued_jobs.to_json).not_to include('11987654321')
+  end
+
+  it 'ninguém passa: ela segue com a atendente' do
+    responder
+
+    expect(espera?).to be(false)
+  end
+
+  context 'when nenhuma versão da fala passou' do
+    let(:dados) { { quer_comprar: false, produto: care.id, falado: care.id } }
+    let(:motor) { instance_double(venda::Resposta, answer: resposta_da_lia(''), dados: dados, sem_resposta?: true) }
+
+    it 'a dona é avisada como de um preço que a atendente não sabe' do
+      expect { responder }.to have_enqueued_job(venda::AvisarJob).with(kind_of(Integer), 'price')
+    end
+
+    context 'with vários produtos e nenhum indicado' do
+      let(:conversation) { create(:conversation, account: account, inbox: inbox, assignee: nil, ai_assignee: vinculo.agent_bot) }
+      let(:dados) { { quer_comprar: false, produto: nil, falado: nil } }
+
+      before { create(:crm_meta_ads_comment_care, account: account, inbox: inbox, sells_text: 'Mentoria', selling_since: 1.hour.ago) }
+
+      it 'a equipe é avisada pela mensagem dela, sem linha de venda', :aggregate_failures do
+        expect { responder }.to have_enqueued_job(venda::SemRespostaJob).with(conversation.messages.incoming.last.id).once
+
+        expect(Crm::MetaAdsCommentSale.count).to eq(0)
+      end
+
+      it 'com resposta, ninguém é avisado' do
+        allow(motor).to receive_messages(answer: resposta_da_lia('De qual você fala?'), sem_resposta?: false)
+
+        expect { responder }.not_to have_enqueued_job(venda::SemRespostaJob)
+      end
+    end
+  end
+
+  context 'when a IA falhou antes de responder' do
+    let(:dados) { {} }
+    let(:motor) { instance_double(venda::Resposta, answer: nil, dados: dados, sem_resposta?: false) }
+
+    it 'com um produto só, a equipe é avisada pela mensagem dela', :aggregate_failures do
+      expect { responder }.to have_enqueued_job(venda::SemRespostaJob).with(conversation.messages.incoming.last.id).once
+
+      expect(espera?).to be(false)
+    end
+
+    it 'o turno que já avisou não avisa de novo' do
+      allow(motor).to receive_messages(answer: resposta_da_lia(''), dados: { quer_comprar: true, produto: care.id })
+
+      expect { responder }.not_to have_enqueued_job(venda::SemRespostaJob)
+    end
+  end
+
+  context 'with a chave desligada' do
+    it 'o motor e o pedido são os de sempre', :aggregate_failures do
+      account.disable_features!(venda::FLAG)
+      responder
+
+      expect(venda::Resposta).not_to have_received(:new)
+      expect(Autonomia::Agents::Answerer).to have_received(:new)
+      expect(Crm::MetaAdsCommentSale.count).to eq(0)
+    end
+  end
+
+  describe 'parou de vender' do
+    before { care.update!(selling_since: nil) }
+
+    it 'agente que já era da conta: responde como sempre e nunca passa a conversa', :aggregate_failures do
+      responder
+
+      expect(venda::Resposta).not_to have_received(:new)
+      expect(espera?).to be(false)
+    end
+
+    context 'with a atendente que a venda criou' do
+      let(:config) { { 'venda' => venda.impressao('Receba bem.') } }
+      let(:dados) { {} }
+
+      it 'acolhe e a equipe recebe a conversa, sem aviso da venda', :aggregate_failures do
+        allow(motor).to receive(:sem_resposta?).and_return(true)
+        expect { responder }.not_to have_enqueued_job(venda::AvisarJob)
+
+        expect(enqueued_jobs.pluck(:job)).not_to include(venda::SemRespostaJob)
+        expect(conversation.messages.outgoing.last.content).to eq('Que bom!')
+        expect(espera?).to be(true)
+      end
+
+      it 'sem a chave de IA da conta, passa sem ir ao modelo com a da plataforma', :aggregate_failures do
+        create(:installation_config, name: 'CAPTAIN_OPEN_AI_API_KEY', value: 'chave-da-plataforma')
+        account.hooks.where(app_id: 'crm_kanban_ai').destroy_all
+        responder
+
+        expect(venda::Resposta).not_to have_received(:new)
+        expect(Autonomia::Agents::Answerer).not_to have_received(:new)
+        expect(espera?).to be(true)
+      end
+
+      it 'com a chave desligada depois, também: ninguém fica falando sozinho' do
+        account.disable_features!(venda::FLAG)
+        responder
+
+        expect(espera?).to be(true)
+      end
+    end
+  end
+end

@@ -114,6 +114,7 @@ onMounted(() => {
         </template>
         <template #actions>
           <Button
+            data-guia="settings-add-bot"
             :label="$t('AGENT_BOTS.ADD.TITLE')"
             size="sm"
             @click="openAddModal"

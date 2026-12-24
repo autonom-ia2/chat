@@ -3,13 +3,15 @@ class Notification::PushNotificationService
 
   pattr_initialize [:notification!]
 
+  # -> how many browsers accepted the push (#4010). The app (FCM) is not counted: nobody confirms it got there.
   def perform
-    return unless user_subscribed_to_notification?
+    return 0 unless user_subscribed_to_notification?
 
-    notification_subscriptions.each do |subscription|
-      send_browser_push(subscription)
+    notification_subscriptions.to_a.count do |subscription|
+      accepted = send_browser_push(subscription)
       send_fcm_push(subscription)
       send_push_via_chatwoot_hub(subscription)
+      accepted
     end
   end
 
@@ -20,6 +22,9 @@ class Notification::PushNotificationService
   delegate :notification_settings, to: :user
 
   def user_subscribed_to_notification?
+    # #4010: who gets the sale alerts is the person's own choice (Crm::MetaAdsSaleAlert), already checked by whoever created it.
+    return true if notification.da_venda?
+
     notification_setting = notification_settings.find_by(account_id: notification.account.id)
     return true if notification_setting.public_send("push_#{notification.notification_type}?")
 
@@ -34,17 +39,19 @@ class Notification::PushNotificationService
     {
       title: notification.push_message_title,
       tag: "#{notification.notification_type}_#{alvo_da_tag}_#{notification.id}",
-      url: push_url
-    }
+      url: push_url,
+      body: notification.corpo_no_aparelho
+    }.compact
   end
 
   # O aviso do Guia (#935) não é de uma conversa: a notificação abre o painel da conta.
   def alvo_da_tag
-    notification.guide_alert? ? notification.primary_actor_id : conversation.display_id
+    notification.guide_alert? || notification.direct_parado? ? notification.primary_actor_id : conversation.display_id
   end
 
   def push_url
     return ::Autonomia::Guide::Aviso.link_no_painel(notification.account_id) if notification.guide_alert?
+    return app_instagram_inbox_settings_url(account_id: notification.account_id, inbox_id: conversation.inbox.id) if notification.direct_parado?
 
     app_account_conversation_url(account_id: conversation.account_id, id: conversation.display_id)
   end
@@ -71,13 +78,24 @@ class Notification::PushNotificationService
   end
 
   def send_browser_push(subscription)
-    return unless can_send_browser_push?(subscription)
-    return remove_unsupported_browser_push(subscription) unless subscription.supported_browser_push_endpoint?
+    return false unless can_send_browser_push?(subscription)
+
+    unless subscription.supported_browser_push_endpoint?
+      remove_unsupported_browser_push(subscription)
+      return false
+    end
 
     WebPush.payload_send(**browser_push_payload(subscription))
-    Rails.logger.info("Browser push sent to #{user.email} with title #{push_message[:title]}")
+    Rails.logger.info("Browser push sent to #{user.email} with title #{title_for_log}")
+    true
   rescue StandardError => e
     handle_browser_push_error(e, subscription)
+    false
+  end
+
+  # #4010: the sale alert's title has the customer's name.
+  def title_for_log
+    notification.da_venda? ? notification.notification_type : push_message[:title]
   end
 
   def remove_unsupported_browser_push(subscription)
@@ -132,7 +150,7 @@ class Notification::PushNotificationService
     if JSON.parse(response[:body])['results']&.first&.keys&.include?('error')
       subscription.destroy!
     else
-      Rails.logger.info("FCM push sent to #{user.email} with title #{push_message[:title]}")
+      Rails.logger.info("FCM push sent to #{user.email} with title #{title_for_log}")
     end
   end
 

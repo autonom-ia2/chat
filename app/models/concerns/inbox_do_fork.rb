@@ -10,6 +10,9 @@ module InboxDoFork
     # after_destroy de cada AgentInbox limpa o AgentBot-espelho + AgentBotInbox. Agente vira "sem caixa".
     # Inerte em instalações sem o módulo (tabela ausente ⇒ nenhuma linha associada).
     has_many :autonomia_agent_inboxes, class_name: 'Autonomia::Agents::AgentInbox', dependent: :destroy
+    # #4010: o cuidado de um anúncio só guarda a caixa para vender no Direct dela, e pode responder também no Facebook. Sem a caixa,
+    # ele para de vender e fica. Antes do dependent abaixo.
+    before_destroy :soltar_cuidados_de_anuncio
     # #2487: o cuidado dos comentários sai pela app (não pela cascata do banco), para levar o material só do post junto
     # com os trechos e o arquivo.
     has_many :crm_meta_ads_comment_cares, class_name: 'Crm::MetaAdsCommentCare', dependent: :destroy
@@ -18,5 +21,12 @@ module InboxDoFork
     has_one :waha_conexao_aberta, -> { abertas }, class_name: 'Waha::Conexao', dependent: false, inverse_of: :inbox
     # #4066: os vínculos que restam saem depois, quando já não dá para saber de que canal eram (Carteira::TelefoneDeclarado).
     before_destroy { Carteira::TelefoneDeclarado.guardar(ContactInbox.where(inbox_id: id)) }
+  end
+
+  private
+
+  def soltar_cuidados_de_anuncio
+    crm_meta_ads_comment_cares.where(target_kind: 'ad').find_each { |care| care.update_columns(inbox_id: nil, selling_since: nil) } # rubocop:disable Rails/SkipsModelValidations
+    crm_meta_ads_comment_cares.reset
   end
 end

@@ -466,8 +466,9 @@ const verPdf = async () => {
 const guardarPdf = () => dialogoDoPdf.value?.abrir(seguro.value);
 // O diálogo guardou o PDF do seguro para o qual foi aberto: quem abriu a
 // gaveta relê sempre, e o aviso só aparece se ela ainda mostra esse seguro. Só
-// dá para desfazer quando o seguro não tinha PDF: aí desfazer é apagar o que
-// entrou. Quando o novo trocou outro, o anterior já não existe.
+// dá para desfazer quando o seguro não tinha PDF: o servidor devolve o seguro
+// como estava, e recusa se outra pessoa já trocou o PDF (#4148). Quando o novo
+// trocou outro, o anterior já não existe.
 const aoGuardarPdf = ({ seguro: novo, tinhaPdf }) => {
   emit('mudou');
   if (!aberto.receber(novo)) return;
@@ -483,7 +484,7 @@ const aoGuardarPdf = ({ seguro: novo, tinhaPdf }) => {
     return;
   }
   dizer(tg('AVISOS.PDF_GUARDADO'), () =>
-    agir(aberto.tirarPdf, tg('AVISOS.DESFEITO'))
+    agir(() => aberto.desfazerPdf(novo.pdfGuardado), tg('AVISOS.DESFEITO'))
   );
 };
 const perguntarSeApaga = () => {

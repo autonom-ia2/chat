@@ -23,6 +23,12 @@ module Autonomia
         include ::Autonomia::Agents::Operate::NoMeioDoTurno
         # #4009: pessoa próxima do dono e cliente (Operate::ComPessoaProxima, Agents::QuemFala).
         include ::Autonomia::Agents::Operate::ComPessoaProxima
+        # #4011: quem marcou a empresa num story (Operate::ComMarcacaoNoStory, Operate::MarcacaoNoStory).
+        include ::Autonomia::Agents::Operate::ComMarcacaoNoStory
+        # #4010: a venda na conversa do Instagram (Operate::NaVenda).
+        include ::Autonomia::Agents::Operate::NaVenda
+        # #4147: a resposta sobre o seguro só sai para quem a consulta conferiu (Operate::ComDestinoDoSeguro).
+        include ::Autonomia::Agents::Operate::ComDestinoDoSeguro
 
         # Sinal de silêncio padrão (a instrução emite isto em vez de uma resposta). Override por agente
         # via config['silence_tokens'] (lista). Match exato após normalizar (trim + minúsculas + markdown).
@@ -77,14 +83,15 @@ module Autonomia
           # mesmo, com `replied: false`, para que o próprio job avise o cliente de que a consulta
           # começou. Descartar aqui deixaria o cliente sem cotação e sem explicação.
           # Sem texto utilizável (falha de IA / resposta vazia) -> SILÊNCIO, sem fallback de sistema.
-          motivo = ::Autonomia::Agents::Operate::RecoveredHeaderNote.silence_reason(answered, result) || motivo_do_silencio(result)
+          motivo = motivo_de_calar(answered, result)
           ::Autonomia::Agents::Operate::RecoveredHeaderNote.registrar_silencio(
             motivo, agent: @agent, conversation: @conversation, message_id: @reply_to_message_id
           )
-          return silence_with_async(result, motivo) if motivo.present?
+          return silence_with_async(result, motivo, tratada: marcacao_sem_fala(result, motivo)) if motivo.present?
 
-          outcome = deliver(result)
+          outcome = entregar(result)
           depois_da_entrega(result, outcome)
+          marcacao_respondida(result, outcome)
           outcome
         rescue ::Autonomia::Insurance::QuoteAgent::Builder::EscolhasIncompletas => e
           # ESCOLHAS INCOMPLETAS (#380): o Agente de Cotação não montou o prompt — a chave
@@ -163,6 +170,7 @@ module Autonomia
         # Best-effort: nunca derruba a resposta já postada.
         def handoff_if_signaled(result)
           return unless result&.handoff&.dig(:should)
+          return if sem_nada_a_dizer? # #4010: quem passa é o servidor, depois da fala (NaVenda)
           return avisou_que_chama_alguem(result) if agente_so_informa?
 
           passar_a_conversa(result)
@@ -210,7 +218,7 @@ module Autonomia
         # A marca que faz o 1º pedaço registrar o aviso e o último pedir a avaliação (#2154), com o motivo já curado (só o
         # código da allowlist viaja no job). Vazia quando o turno não avisou ou sem a flag.
         def marca_do_aviso(result)
-          return {} unless result&.handoff&.dig(:should) && agente_so_informa?
+          return {} unless result&.handoff&.dig(:should) && agente_so_informa? && !sem_nada_a_dizer?
 
           motivo = ::Autonomia::Agents::Operate::EventLogger.curated_reason(result)
           { ::Autonomia::Agents::AgenteSoInforma::META => { 'motivo' => motivo } }
@@ -391,8 +399,9 @@ module Autonomia
           return silencio_por_turno_superado if turno_superado?
           return silencio_por_respondida_junto('na_entrega') if respondida_junto? # #3225: outro turno leu e respondeu esta
           return Result.replied(nil) if already_replied? # um settle anterior já entregou (retry): não é silêncio
+          return silencio_por_pessoa('na_entrega') if pessoa_respondeu?
 
-          silencio_por_pessoa('na_entrega') if pessoa_respondeu?
+          silencio_por_destino_mudado # #4147
         end
 
         # ESPELHAMENTO DE ÁUDIO: só quando o cliente mandou áudio NESTE turno (media.transcripts) e o
@@ -535,8 +544,9 @@ module Autonomia
           {
             'confidence' => result.confidence, 'answered_from_knowledge' => result.answered_from_knowledge,
             'used_entry_ids' => ::Autonomia::Agents::Operate::EventLogger.used_entry_ids(result),
-            'posse' => @posse, **metadata_do_turno, **marca_do_aviso(result),
-            **::Autonomia::Agents::Operate::CartoesAntesDaFala.no_meta(cartoes_antes)
+            'posse' => @posse, **metadata_do_turno, **marca_do_aviso(result), **marca_da_venda, **marcacao&.no_meta.to_h,
+            **::Autonomia::Agents::Operate::CartoesAntesDaFala.no_meta(cartoes_antes),
+            **::Autonomia::Agents::Operate::DestinoDoSeguro.no_meta(@delivery&.destino_do_seguro) # #4147
           }
         end
 
@@ -553,6 +563,7 @@ module Autonomia
         # memória sob demanda não devolve de novo.
         def preparar_a_entrega
           delivery.leitura = leitura
+          delivery.marcacao = marcacao_lida
           delivery.janela = recent_messages.map(&:id)
         end
 
@@ -561,10 +572,13 @@ module Autonomia
         # MULTIMODAL (Onda 2 / Track B): passa as imagens/figurinhas do turno como input_image; a
         # transcrição de áudio já vem embutida em `query`.
         def answer
+          return if venda_sem_chave? # #4010
+
+          guardar_o_destino # #4147
           question = query
           turns = history
           preparar_a_entrega
-          ::Autonomia::Agents::Answerer.new(
+          motor_da_resposta(
             agent: @agent,
             query: question,
             history: turns,
@@ -576,7 +590,7 @@ module Autonomia
             delivery: delivery,
             **rodadas_do_turno,
             **{ contexto_do_turno: contexto_do_turno_com_passagem, memoria: (memoria unless memoria.vazio?) }.compact
-          ).answer
+          )
         end
 
         # Only retrieval excludes the pending incoming turn; the model still receives every message unchanged.
@@ -640,17 +654,28 @@ module Autonomia
           nil
         end
 
+        # Por que o turno cala, ou nil. #4011: a segunda marcação do dia num story também cala (`motivo_da_marcacao`). A IA que nela
+        # não escreveu nada fez o que foi pedido: não é a resposta vazia, que chama a equipe na venda (#4010).
+        def motivo_de_calar(answered, result)
+          motivo = ::Autonomia::Agents::Operate::RecoveredHeaderNote.silence_reason(answered, result) || motivo_do_silencio(result)
+          return motivo unless motivo.nil? || (motivo == 'vazio' && !ia_falhou?(result))
+
+          motivo_da_marcacao || motivo
+        end
+
         # Silêncio, mas SEM abandonar o que a ferramenta assíncrona já aceitou dentro do turno: o
         # cliente pediu a consulta e vai receber o aviso e o resultado pelo job.
-        def silence_with_async(_result, motivo)
+        # `tratada`: a marcação num story já teve o desfecho dela (#4011). O turno não volta, nem com a resposta vazia.
+        def silence_with_async(_result, motivo, tratada: false)
           registrar_silencio(motivo)
           descartar_cartoes(motivo)
-          if SILENCIOS_DE_FALHA.include?(motivo)
+          if SILENCIOS_DE_FALHA.include?(motivo) && !tratada
             soltar_posse
             refazer_pelo_dono_novo
+            passar_sem_resposta
           end
           dispatch_async(replied: false)
-          fim_do_turno_com_segurado if motivo == 'sinal' # #3258: calar é a resposta deste turno
+          fim_do_turno_com_segurado if %w[sinal marcacao_repetida].include?(motivo) # #3258: calar é a resposta deste turno
           Result.silenced
         end
 
@@ -745,7 +770,9 @@ module Autonomia
           @entrega = outcome # #2154: a fala que saiu, para o aviso (avisou_que_chama_alguem)
           prever_o_fim_da_fala(outcome)
           handoff_if_signaled(result) unless @calou_pela_pessoa
+          depois_da_fala_da_venda(outcome)
           evento_da_pessoa
+          seguir_com_o_destino_novo # #4147
           fim_do_turno_com_segurado if outcome.message.present? # #3258: a resposta inteira saiu agora (pedaços: a cadeia)
         end
 
@@ -837,7 +864,8 @@ module Autonomia
         # perform (roda FORA do lock, junto da chamada lenta de IA).
         def media
           @media ||= if ::Autonomia::Agents::Config.operate_media_enabled?(@agent)
-                       com_anexos_anteriores(MessageMedia.new(messages: current_turn_incoming, agent: @agent).extract)
+                       @leitor_de_midia = MessageMedia.new(messages: mensagens_para_ler, agent: @agent)
+                       com_anexos_anteriores(@leitor_de_midia.extract)
                      else
                        MessageMedia::EMPTY
                      end
@@ -1058,19 +1086,21 @@ module Autonomia
         # (`HorarioDaEquipe.contexto_do_turno`): fica no turno, e não na instrução, para ela não mudar a cada hora.
         # #3606: e as ligações e as notas da equipe (LinhaDoTempo, a mesma memória da agente de voz).
         # #4012: e o anúncio que trouxe a pessoa, nas primeiras 24 horas depois do clique (`contexto_de_onde_veio`).
-        # #4011: e o story de que ela fala, quando há um (`story_no_turno`).
+        # #4011: e o story de que ela fala, quando há um (`story_no_turno`), e o story em que ela marcou a empresa (`marcacao`).
+        # #4010: e o que a empresa vende, na conversa do Instagram em que a venda está ligada (`contexto_da_venda`).
         # #4009: e como tratar quem é próximo do dono ou já é cliente (QuemFala#regra, com flag própria). Por último: vale sobre
         # o anúncio.
         def contexto_do_turno_com_passagem
           [contexto_do_turno, contexto_da_passagem, contexto_do_toque, contexto_da_localizacao,
            ::Autonomia::Agents::Contratados.contexto_da_cotacao(@agent, @conversation),
            ::Autonomia::Agents::HorarioDaEquipe.contexto_do_turno(@agent), contexto_da_linha_do_tempo,
-           contexto_de_onde_veio, story_no_turno&.regra, quem_fala.regra].compact.join("\n\n").presence
+           contexto_de_onde_veio, story_no_turno&.regra, marcacao&.regra, contexto_da_venda, quem_fala.regra].compact.join("\n\n").presence
         end
 
-        # #4012: com quem é próximo do dono o agente não oferece nada, então nem recebe o anúncio.
+        # #4012: com quem é próximo do dono o agente não oferece nada, então nem recebe o anúncio. #4010: nem a atendente que parou de
+        # vender, que só acolhe.
         def contexto_de_onde_veio
-          ::Autonomia::Agents::DeOndeVeio.contexto(@conversation, agent: @agent) unless quem_fala.proxima?
+          ::Autonomia::Agents::DeOndeVeio.contexto(@conversation, agent: @agent) unless quem_fala.proxima? || sem_nada_a_dizer?
         end
 
         # #4011: o story a que a pessoa respondeu ou que ela compartilhou, ou nil (StoryNoTurno, com a flag de `quem_fala`).
@@ -1137,12 +1167,14 @@ module Autonomia
         # Mensagens públicas, não-activity, em ordem cronológica: das últimas `HISTORY_MAX_INTERACOES`
         # mensagens do cliente em diante (chat#625), com tudo o que o agente respondeu no meio, sob o teto
         # `HISTORY_MAX_MESSAGES` (as mais recentes ficam). Mensagens no mesmo instante (a automática da caixa e a do
-        # cliente) desempatam pelo id: sem isso a ordem dependia do banco.
+        # cliente) desempatam pelo id: sem isso a ordem dependia do banco. #4147: na ficha que trocou de número depois de o agente mostrar
+        # o seguro, só o que veio depois da troca.
         def recent_messages
-          @recent_messages ||= janela_do_historico.reorder(created_at: :desc, id: :desc)
-                                                  .limit(::Autonomia::Agents::Config::HISTORY_MAX_MESSAGES)
-                                                  .to_a
-                                                  .reverse
+          @recent_messages ||= ::Carteira::CorteDoHistorico.nesta(janela_do_historico, @conversation)
+                                                           .reorder(created_at: :desc, id: :desc)
+                                                           .limit(::Autonomia::Agents::Config::HISTORY_MAX_MESSAGES)
+                                                           .to_a
+                                                           .reverse
         end
 
         # #3759: sem o cartão da ligação da API oficial ("WhatsApp Call"), que não é fala do cliente; a ligação chega ao

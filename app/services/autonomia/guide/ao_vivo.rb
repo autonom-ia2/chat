@@ -1,0 +1,122 @@
+# O que o Guia está fazendo e o que já escreveu, na tela de quem perguntou, enquanto ele ainda trabalha (#4083).
+#
+# Sai pelo cabo do painel, no canal da própria pessoa (`user.pubsub_token`, como o Construtor), e fica também no Redis
+# do pedido (`Pedido.anotar_andamento`) para a tela que está sem cabo achar na busca dela. NUNCA em
+# `RoomChannel.account_user_stream`: qualquer mensagem ali derruba a conexão da pessoa.
+#
+# Evento `guide.pedido.andamento`, com `account_id`, `pedido_id`, `rodada` e:
+# - `etapa` (e `sobre`, o recurso lido): o que ele COMEÇOU a fazer;
+# - `de` e `texto`: um pedaço novo do texto e a posição dele, contada como o JavaScript conta. Rodada nova recomeça;
+# - `fim`: a resposta final está pronta, e quem escuta busca. Ela não vem por aqui.
+#
+# O texto daqui é provisório: quem manda é a resposta final. Falha aqui nunca derruba o turno.
+class Autonomia::Guide::AoVivo
+  EVENTO = 'guide.pedido.andamento'.freeze
+  # A cada quanto tempo o texto sai pelo cabo e vai para o Redis, em segundos.
+  LOTE = 0.12
+  GUARDAR = 0.5
+  # Depois de usar uma ferramenta, o modelo volta a pensar com o que ela trouxe.
+  JUNTANDO = 'juntando'.freeze
+
+  class << self
+    # O resultado já está gravado: nada daqui pode desfazer isso.
+    def avisar_fim(pedido_id, dono)
+      publicar(User.where(id: dono['user_id']).pick(:pubsub_token),
+               'account_id' => dono['account_id'], 'pedido_id' => pedido_id, 'fim' => true)
+    rescue StandardError => e
+      Rails.logger.warn("[autonomia][guide][ao_vivo] fim pedido=#{pedido_id} #{e.class}")
+    end
+
+    def publicar(token, dados)
+      ActionCable.server.broadcast(token, { event: EVENTO, data: dados }) if token.present?
+    rescue ::Crm::Ai::ResponsesClient::AttemptTimeout
+      # O relógio da ida ao modelo tocou bem aqui: é dela, não nosso.
+      raise
+    rescue StandardError => e
+      Rails.logger.warn("[autonomia][guide][ao_vivo] pedido=#{dados['pedido_id']} #{e.class}")
+    end
+  end
+
+  def initialize(pedido_id:, account:, user:, registro: nil)
+    @pedido_id = pedido_id
+    @token = user&.pubsub_token
+    @fixos = { 'account_id' => account.id, 'pedido_id' => pedido_id }
+    @registro = registro
+    @rodada = 0
+    recomecar
+  end
+
+  # Uma ida ao modelo saiu: o texto dela começa do zero. Se é a mesma ida repetida (a rede caiu), o que a pessoa já
+  # estava lendo fica na tela até o texto novo chegar.
+  def nova_rodada
+    @rodada += 1
+    recomecar
+    return publicar({}) unless @usou_ferramenta
+
+    etapa(JUNTANDO)
+    @usou_ferramenta = false
+  end
+
+  # `comentario`: o modelo fala consigo antes de usar uma ferramenta. Não é a resposta: não vai para a tela, porque sumiria.
+  def nova_mensagem(comentario: false)
+    recomecar
+    @comentario = comentario
+  end
+
+  def ferramenta(nome) = etapa(nome)
+
+  # O texto cru do modelo (JSON): daqui sai só o que a pessoa lê.
+  def texto(pedaco)
+    return if @comentario
+
+    novo = @leitor.ler(pedaco)
+    @espera << novo
+    @registro&.marcar(:primeira_palavra) if novo.present?
+    descarregar if @espera.present? && (@leitor.fim? || passou?(@enviado_em, LOTE))
+  end
+
+  # O passo que COMEÇOU. `sobre`: o recurso que ele está lendo, para a tela dizer "Lendo as conversas…".
+  def etapa(nome, sobre: nil)
+    @usou_ferramenta = true
+    @registro&.marcar(:primeira_etapa)
+    recomecar
+    dados = { 'etapa' => nome.to_s.first(::Autonomia::Guide::Pedido::MAX_ETAPA), 'sobre' => sobre }.compact
+    return if dados == @ultima_etapa
+
+    @ultima_etapa = dados
+    guardar(dados)
+    publicar(dados)
+  end
+
+  private
+
+  def recomecar
+    @leitor = ::Autonomia::Guide::RespostaNoJson.new
+    @escrito = +''
+    @espera = +''
+    @posicao = 0
+    @comentario = false
+  end
+
+  def descarregar
+    dados = { 'de' => @posicao, 'texto' => @espera }
+    @escrito << @espera
+    @posicao += @espera.encode(Encoding::UTF_16LE).bytesize / 2
+    @espera = +''
+    @enviado_em = agora
+    @ultima_etapa = nil
+    publicar(dados)
+    guardar('texto' => @escrito) if @leitor.fim? || passou?(@guardado_em, GUARDAR)
+  end
+
+  def publicar(dados) = self.class.publicar(@token, @fixos.merge('rodada' => @rodada, **dados))
+
+  def guardar(dados)
+    @guardado_em = agora
+    ::Autonomia::Guide::Pedido.anotar_andamento(@pedido_id, { 'rodada' => @rodada, **dados })
+  end
+
+  def passou?(desde, segundos) = desde.nil? || agora - desde >= segundos
+
+  def agora = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+end
