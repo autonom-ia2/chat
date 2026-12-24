@@ -19,7 +19,8 @@ class Autonomia::Guide::RenovacaoGanha < Autonomia::Guide::RegraDoPedido
 
   def aviso(quem)
     nome = anterior.contact.name.presence if ContactPolicy.new(quem, anterior.contact).show?
-    [texto(nome ? 'de_alguem' : 'sem_nome', nome: nome), (texto(informada_a.join('_e_')) if informada_a.any?)].compact.join(' ')
+    [texto(nome ? 'de_alguem' : 'sem_nome', nome: nome), (texto(informada_a.join('_e_')) if informada_a.any?),
+     (texto('fidelidade') if da_carimbo?)].compact.join(' ')
   end
 
   private

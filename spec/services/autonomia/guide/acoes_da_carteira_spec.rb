@@ -149,7 +149,10 @@ RSpec.describe Autonomia::Guide::Acoes do
 
       card.update!(value_cents: 12_000)
       expect(pede_toque?).to be(true)
-      I18n.with_locale(:pt_BR) { expect(aviso).to eq('Isto também marca a renovação de Marina Exemplo como ganha.') }
+      I18n.with_locale(:pt_BR) do
+        expect(aviso).to eq('Isto também marca a renovação de Marina Exemplo como ganha. A compra também conta no cartão fidelidade.')
+      end
+      I18n.with_locale(:en) { expect(aviso).to end_with(' The purchase also counts on the loyalty card.') }
 
       programa.update!(ligado: false)
       expect(pede_toque?).to be(false)
