@@ -86,6 +86,20 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Venda::Fontes do
     end
   end
 
+  it 'o número só é dia com o mês: "às 9 ou 10 de hoje" são duas horas', :aggregate_failures do
+    travel_to(Time.zone.local(2027, 1, 5, 12)) do
+      agenda = ->(hora) { described_class.do_calendario(account) + described_class.da_ferramenta({ livre: hora }.to_json) }
+      nove = agenda.call('2027-01-05T09:00')
+      inventadas = ['Tenho às 9 ou 10 de hoje.', 'Tenho às 9 ou 10 de amanhã.', 'Tenho às 9 e 10 de hoje😊', 'Às 9h ou 10 de manhã.']
+      expect(inventadas.map { |fala| sai?(fala, nove) }).to all(be(false))
+      expect(['Tenho às 9 de hoje.', 'Tenho às 9 de hoje ou dia 10 de janeiro.'].map { |fala| sai?(fala, nove) }).to all(be(true))
+
+      onze = agenda.call('2027-01-06T11:00')
+      certas = ['Tenho às 11h ou 7 de janeiro.', 'Às 11h ou 7 de jan.', 'No dia 10 de janeiro.', 'Dia 6 às 11h ou 7 às 11h.']
+      expect(certas.map { |fala| sai?(fala, onze) }).to all(be(true))
+    end
+  end
+
   it 'o texto que termina em "ou" ou "e" é lido', :aggregate_failures do
     ['Umas 10 ou', 'às 10 e', 'ou 10h', 'e'].each { |fala| expect { described_class.do_texto(fala) }.not_to raise_error }
   end
