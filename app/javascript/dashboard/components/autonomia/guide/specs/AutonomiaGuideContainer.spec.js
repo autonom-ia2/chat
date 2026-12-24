@@ -1880,6 +1880,74 @@ describe('AutonomiaGuideContainer — voz e anexos', () => {
         expect(wrapper.findAll('[data-tentar-de-novo]')).toHaveLength(1);
       });
 
+      it('repetida com outra que ainda espera resposta: a falha fica para o fim', async () => {
+        const id = await chegarSemATelaSaber();
+        await falhar();
+        AutonomiaGuideAPI.resposta
+          .mockResolvedValueOnce({
+            data: { status: 'done', available: true, text: 'São 3.' },
+          })
+          .mockResolvedValue({
+            data: { status: 'done', available: true, text: 'São 5.' },
+          });
+        await perguntar(wrapper, 'quantos funis?');
+        AutonomiaGuideAPI.chat.mockRejectedValueOnce(new Error('rede'));
+        await mandar('e quantas caixas?');
+        const outra = AutonomiaGuideAPI.chat.mock.calls.at(-1)[0].pedidoId;
+        AutonomiaGuideAPI.chat
+          .mockResolvedValueOnce({
+            data: { id, status: 'pending', repetida: true },
+          })
+          .mockResolvedValueOnce({
+            data: { id: outra, status: 'pending', repetida: true },
+          });
+        await tocarEmTentarDeNovo();
+        await tocarEmTentarDeNovo();
+        await falhar();
+        await falhar();
+
+        expect(
+          guia()
+            .messages.slice(-3)
+            .map(item => item.message.content)
+        ).toEqual(['São 5.', 'e mais uma', 'AUTONOMIA_GUIDE.ERROR']);
+        expect(wrapper.findAll('[data-tentar-de-novo]')).toHaveLength(1);
+      });
+
+      it('repetida com a última resposta perdida: a pessoa busca a resposta, e a falha desce depois', async () => {
+        const id = await chegarSemATelaSaber();
+        await falhar();
+        AutonomiaGuideAPI.resposta
+          .mockRejectedValueOnce(new Error('rede'))
+          .mockResolvedValue({
+            data: { status: 'done', available: true, text: 'São 3.' },
+          });
+        await perguntar(wrapper, 'quantos funis?');
+        await falhar();
+        AutonomiaGuideAPI.chat.mockResolvedValueOnce({
+          data: { id, status: 'pending', repetida: true },
+        });
+        await tocarEmTentarDeNovo();
+        expect(guia().messages.at(-1).retomar).toMatchObject({
+          pergunta: 'quantos funis?',
+        });
+
+        await wrapper.find('[data-tentar-de-novo]').trigger('click');
+        await falhar();
+
+        expect(guia().messages.map(item => item.message.content)).toEqual([
+          'monta a mensagem',
+          'Montei.',
+          'quantos funis?',
+          'AUTONOMIA_GUIDE.ERROR',
+          'São 3.',
+          'e mais uma',
+          'AUTONOMIA_GUIDE.ERROR',
+        ]);
+        expect(guia().messages.at(-1).repetir).toBe('e mais uma');
+        expect(wrapper.findAll('[data-tentar-de-novo]')).toHaveLength(1);
+      });
+
       it('ela entrou noutra pergunta, que falhou', async () => {
         const id = await chegarSemATelaSaber({ depois: ['a-ultima'] });
         await falhar();
