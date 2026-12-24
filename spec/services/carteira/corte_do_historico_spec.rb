@@ -260,6 +260,18 @@ RSpec.describe Carteira::CorteDoHistorico, :aggregate_failures do
       expect(described_class.desde(conversa.reload)).to be_nil
     end
 
+    it 'o card de antes do primeiro e-mail segue com o lembrete automático, e o de antes da troca do e-mail vai para a equipe' do
+      contato.reload.update_columns(email: nil) # rubocop:disable Rails/SkipsModelValidations
+      Carteira::Confirmacao.mostrou?(conversa.contact_inbox, account)
+      card = instance_double(Crm::Card, created_at: Time.current)
+      travel 1.minute
+      contato.reload.update!(email: 'ana@exemplo.com')
+      expect(described_class.de_antes?(card, por_email.reload)).to be(false)
+
+      contato.reload.update!(email: 'outra@exemplo.com')
+      expect(described_class.de_antes?(card, por_email.reload)).to be(true)
+    end
+
     it 'quem tinha lido a ficha antes da troca não apaga a marca ao gravar' do
       antiga = Contact.find(contato.id)
       contato.reload.update!(email: 'outra@exemplo.com')
