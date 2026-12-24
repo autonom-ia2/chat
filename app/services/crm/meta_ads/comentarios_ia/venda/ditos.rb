@@ -15,8 +15,8 @@ module Crm::MetaAds::ComentariosIa::Venda::Ditos
   ANTES_DA_HORA = %w[às das].freeze
   # "10 da manhã". "Dia 10 de manhã" é dia.
   PERIODOS = %w[manhã tarde noite madrugada].freeze
-  # "10 ou 11 da manhã": as duas são hora.
   JUNTAM = %w[ou e].freeze
+  DIAS = %w[dia dias].freeze
   # O número escrito vale como hora, e a hora como número. O dia do mês (Fontes) só vale como número.
   TAMBEM = { numero: :hora, hora: :numero, dia: :numero }.freeze
 
@@ -32,11 +32,27 @@ module Crm::MetaAds::ComentariosIa::Venda::Ditos
 
   def de(texto)
     pedacos = PEDACOS.de(texto)
-    pedacos.each_with_index.filter_map do |pedaco, vez|
+    lidos = pedacos.each_with_index.map do |pedaco, vez|
       next Dito.new(:endereco, so_o_endereco(pedaco)) if endereco?(pedaco)
 
-      ler(pedaco, vez.zero? ? '' : pedacos[vez - 1], pedacos[vez + 1, 4].to_a)
+      ler(pedaco, vez.zero? ? '' : pedacos[vez - 1], pedacos[vez + 1, 2].to_a)
     end
+    as_duas_horas(pedacos, lidos).compact
+  end
+
+  # "10 ou 11 da manhã" e "às 10 ou 11": as duas são hora. Em "dia 6 e 10h" e "às 10h ou 7 às 15h", o 6 e o 7 são dia.
+  def as_duas_horas(pedacos, lidos)
+    juntas = pedacos.each_index.select { |vez| vez.positive? && JUNTAM.include?(pedacos[vez].downcase) }
+    juntas.each do |vez|
+      um, outro = lidos.values_at(vez - 1, vez + 1)
+      tambem_e_hora(um, outro) unless vez > 1 && DIAS.include?(pedacos[vez - 2].downcase)
+      tambem_e_hora(outro, um) unless pedacos[vez + 2] == 'às'
+    end
+    lidos
+  end
+
+  def tambem_e_hora(dito, par)
+    dito.tipo = :hora if par&.tipo == :hora && dito&.tipo == :numero && PEDACOS.so_digitos?(dito.texto)
   end
 
   # O que estes ditos deixam a fala dizer.
@@ -94,9 +110,7 @@ module Crm::MetaAds::ComentariosIa::Venda::Ditos
 
   def hora_depois?(depois)
     seguinte, periodo = depois.map { |pedaco| palavra(pedaco) }
-    return true if HORAS.include?(seguinte) || (seguinte == 'da' && PERIODOS.include?(periodo))
-
-    JUNTAM.include?(seguinte) && numero(depois.second).present? && hora?(depois.second, nil, depois.drop(2))
+    HORAS.include?(seguinte) || (seguinte == 'da' && PERIODOS.include?(periodo))
   end
 
   # Em "R$ 97 10 aulas", a moeda é só do 97.

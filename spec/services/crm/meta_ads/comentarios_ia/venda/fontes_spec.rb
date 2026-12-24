@@ -72,14 +72,21 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Venda::Fontes do
     end
   end
 
-  it 'nas duas opções, o período ou o "h" do fim vale para as duas', :aggregate_failures do
+  it 'nas duas opções, uma sendo hora, a outra também é', :aggregate_failures do
     travel_to(Time.zone.local(2027, 1, 5, 12)) do
       agenda = ->(*horas) { described_class.do_calendario(account) + described_class.da_ferramenta({ livres: horas }.to_json) }
       onze = agenda.call('2027-01-06T11:00')
-      expect(['Tenho 10 ou 11 da manhã.', 'Tenho 10 e 11h.'].map { |fala| sai?(fala, onze) }).to all(be(false))
-      expect(sai?('Dia 6 ou 7, às 11h.', onze)).to be(true)
-      expect(sai?('Tenho 3 ou 4 da tarde.', agenda.call('2027-01-06T15:00', '2027-01-06T16:00'))).to be(true)
+      inventadas = ['Tenho 10 ou 11 da manhã.', 'Tenho 10 e 11h.', 'Tenho às 11 ou 12.', 'Tenho 11h ou 12, qual prefere?']
+      expect(inventadas.map { |fala| sai?(fala, onze) }).to all(be(false))
+      expect(['Dia 6 ou 7, às 11h.', 'É dia 6 e 11h está livre.', 'Dia 6 às 11h ou 7 às 11h.'].map { |fala| sai?(fala, onze) }).to all(be(true))
+
+      tarde = agenda.call('2027-01-06T15:00', '2027-01-06T16:00')
+      expect(['Tenho 3 ou 4 da tarde.', 'Tenho às 3 ou 4.'].map { |fala| sai?(fala, tarde) }).to all(be(true))
     end
+  end
+
+  it 'o texto que termina em "ou" ou "e" é lido', :aggregate_failures do
+    ['Umas 10 ou', 'às 10 e', 'ou 10h', 'e'].each { |fala| expect { described_class.do_texto(fala) }.not_to raise_error }
   end
 
   it 'o número escrito vale também depois de "das"' do
