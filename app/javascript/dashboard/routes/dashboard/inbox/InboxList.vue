@@ -5,6 +5,7 @@ import { useRoute, useRouter } from 'vue-router';
 import { useStore, useMapGetter } from 'dashboard/composables/store';
 import { useAlert, useTrack } from 'dashboard/composables';
 import { useUISettings } from 'dashboard/composables/useUISettings';
+import { useContaMudou } from 'dashboard/components/autonomia/guide/contaMudou';
 import { useAvisosDoGuia } from 'dashboard/components/autonomia/guide/useAvisosDoGuia';
 import wootConstants from 'dashboard/constants/globals';
 import { INBOX_EVENTS } from 'dashboard/helper/AnalyticsHelper/events';
@@ -95,6 +96,8 @@ const fetchNotifications = () => {
   const filter = inboxFilters.value;
   store.dispatch('notifications/index', filter);
 };
+// O Guia marcou ou apagou: relê aqui, com os filtros da pessoa.
+useContaMudou(['notifications'], fetchNotifications);
 
 const scrollActiveIntoView = () => {
   const activeEl = notificationList.value?.querySelector('.inbox-card.active');

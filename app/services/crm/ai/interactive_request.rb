@@ -22,6 +22,32 @@ class Crm::Ai::InteractiveRequest
     Redis::Alfred.set("#{PREFIX}#{id}:claimed", '1', nx: true, ex: TTL.to_i)
   end
 
+  # Desde que o job começou; se nenhum começou, desde que a pessoa pediu.
+  def self.segundos_sem_resposta(id)
+    resta = Redis::Alfred.ttl("#{PREFIX}#{id}:claimed")
+    resta = Redis::Alfred.ttl("#{PREFIX}#{id}") if resta.negative?
+    TTL.to_i - resta
+  end
+
+  def self.descartar(id)
+    Redis::Alfred.delete("#{PREFIX}#{id}")
+  end
+
+  # A resposta não vem. Só muda o que ainda está sem resposta: quem respondia pode ter terminado neste instante, e a
+  # resposta dele vale.
+  def self.falhar(id)
+    chave = "#{PREFIX}#{id}"
+    Redis::Alfred.with do |conn|
+      conn.watch(chave) do
+        valor = conn.get(chave)
+        data = valor.present? ? JSON.parse(valor) : {}
+        next conn.unwatch unless data['status'] == 'pending'
+
+        conn.multi { |transacao| transacao.set(chave, data.merge('status' => 'failed').to_json, xx: true, keepttl: true) }
+      end
+    end
+  end
+
   def self.finish(id, status:, result: nil)
     data = read(id)
     return if data.nil?

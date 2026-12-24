@@ -6,13 +6,18 @@
 module Autonomia::Guide::Cabecalho
   # `account_user` é quem pergunta: o bloco da automação aberta (do motor novo ou regra antiga) só vai para quem pode vê-la.
   def self.call(account:, role:, route_context:, route_params:, account_user: nil)
-    aberto = (automacao_aberta(account, route_context, route_params) if ve_automacoes?(account_user))
+    situacao = tela(account: account, route_context: route_context, route_params: route_params, account_user: account_user)
     "[CONTEXTO INTERNO (não é fala do usuário). Perfil do usuário: #{role}." \
-      "#{nomes(account, account_user)} Tela atual: #{route_context.presence || 'não informada'}." \
-      "#{aberto || registro_aberto(route_params)}#{fuso(account)}" \
+      "#{nomes(account, account_user)} #{situacao}#{fuso(account)}" \
       "#{motor_das_automacoes(account)} " \
       'Adapte a resposta a este perfil. Você faz por ele o que a permissão dele alcança na tela; quem decide é a ' \
       'plataforma: tente, e se ela recusar por permissão, diga isso.]'
+  end
+
+  # A tela em que a pessoa está e o registro aberto nela. Vale para a pergunta e para a mensagem do meio (`OndeEscreveu`).
+  def self.tela(account:, route_context:, route_params:, account_user: nil)
+    aberto = (automacao_aberta(account, route_context, route_params) if ve_automacoes?(account_user))
+    "Tela atual: #{route_context.presence || 'não informada'}.#{aberto || registro_aberto(route_params)}"
   end
 
   # #859 — o registro que a pessoa tem aberto na tela (ex.: id=42 na tela da automação).

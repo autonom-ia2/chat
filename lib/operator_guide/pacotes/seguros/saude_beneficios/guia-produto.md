@@ -2355,7 +2355,7 @@ Cada bloco é um fluxo: intent (perguntas), onde fica, rota e gate (do código),
 - gotchas: o push do navegador exige permitir as notificações no navegador; e-mails de notificação só são enviados depois de confirmar o e-mail do usuário.
 - diagnostic: `notifications`
 - nav_target: `profile_settings_index`
-- highlight: `profile-update-basic`
+- highlight: `profile-notifications`
 
 ### Diagnosticar IA / agente (a IA não responde nas conversas)
 - intent: Por que a IA não responde?; Meu agente de IA não está respondendo; Por que o agente automático não atende os clientes?; O bot parou de responder; Diagnosticar agente de IA

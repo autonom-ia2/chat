@@ -45,6 +45,7 @@ const {
   candidatas,
   montado,
   falas,
+  ensaiando,
   revendo,
   pensando,
   conversa,
@@ -340,6 +341,7 @@ onBeforeUnmount(() => {
               :agente="montado.agente"
               :empresa="nomeDaEmpresa"
               :falas="falas"
+              :esperando="ensaiando"
               :parado="pausada || revendo"
               @pronta="terminouDeMontar"
               @apontar="apontar"

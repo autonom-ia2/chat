@@ -151,8 +151,24 @@ RSpec.describe 'Guia da Plataforma — pergunta em segundo plano', type: :reques
       expect(response).to have_http_status(:accepted)
       expect(response.parsed_body['junto_de']).to eq(pedido)
       nova = response.parsed_body['id']
-      expect(Autonomia::Guide::Pedido.retirar_juntas(pedido)).to eq([{ 'id' => nova, 'texto' => 'pensei melhor, pare' }])
+      expect(Autonomia::Guide::Pedido.retirar_juntas(pedido))
+        .to eq([{ 'id' => nova, 'texto' => 'pensei melhor, pare', 'onde' => { 'tela' => 'home' } }])
       expect(Autonomia::Guide::Turno.find_by(pedido_id: nova)).to have_attributes(status: 'junto', junto_de: pedido)
+    end
+
+    # #4197 — "mova esses" escrito no meio do trabalho: vai com a tela e a seleção de agora, na forma já conferida.
+    it 'leva a tela e a seleção de quando foi escrita' do
+      pedido, conversa_id = primeira_pergunta
+
+      post rota, params: { message: 'mova esses', junto_de: pedido, conversa_id: conversa_id, route_context: 'crm_kanban_index',
+                           route_params: { accountId: account.id, pipelineId: '3' },
+                           tela: { rota: 'crm_kanban_index', selecionados: { recurso: 'crm/cards', ids: [881, '882', 'x'], total: 2 } } },
+                 headers: admin.create_new_auth_token, as: :json
+
+      expect(Autonomia::Guide::Pedido.retirar_juntas(pedido).first['onde']).to eq(
+        'tela' => 'crm_kanban_index', 'parametros' => { 'pipelineId' => 3 },
+        'contexto_tela' => { 'rota' => 'crm_kanban_index', 'selecionados' => { 'recurso' => 'crm/cards', 'ids' => [881, 882], 'total' => 2 } }
+      )
     end
 
     # #4083 — a foto colada no meio da resposta vai com a mensagem, e volta no balão ao reabrir a conversa.
@@ -397,6 +413,79 @@ RSpec.describe 'Guia da Plataforma — pergunta em segundo plano', type: :reques
 
       expect(mandar(admin, id_da_tela, conversa_id: aberta.id)['conversa_id']).to eq(aberta.id)
       expect(Autonomia::Guide::Conversa.where(user: admin).sole.turnos.pluck(:pergunta)).to contain_exactly('quantos funis?', 'e as etiquetas?')
+    end
+
+    # #4085 — cada ação da fila tem o turno dela, e elas são da mesma pergunta.
+    describe 'com várias ações para confirmar' do
+      def propor_tres
+        contexto = Autonomia::Guide::Contexto.new(account: account, user: admin)
+        %w[A B C].each_with_index do |frase, n|
+          contexto.propor(nome: 'DELETE inboxes/:id', dados: { caminho: { id: n + 1 }, corpo: {} }, descricao: { frase: frase })
+        end
+        Autonomia::Guide::Turno.concluir(id_da_tela, { text: 'São 3.', available: true, acao: contexto.proposta }, {})
+        Autonomia::Guide::Turno.find_by(pedido_id: id_da_tela)
+      end
+
+      def vencer = Redis::Alfred.delete("#{Autonomia::Guide::Pedido::PREFIXO}#{id_da_tela}")
+
+      def cartoes(turnos) = turnos.map { |turno| [turno.dig('acao', 'descricao', 'frase'), turno['acao_estado']] }
+
+      it 'todas vêm para a conversa em que a pessoa está', :aggregate_failures do
+        mandar
+        propor_tres
+        perguntar(admin, 'e as etiquetas?')
+        aberta = Autonomia::Guide::Turno.find_by(pergunta: 'e as etiquetas?').conversa
+
+        mandar(admin, id_da_tela, conversa_id: aberta.id)
+
+        expect(Autonomia::Guide::Conversa.where(user: admin).sole).to eq(aberta)
+        na_tela = aberta.para_tela['turnos'].find { |turno| turno['pedido_id'] == id_da_tela }
+        expect(na_tela.dig('acao', 'fila', 'proximas').map { |proxima| proxima.dig('descricao', 'frase') }).to eq(%w[B C])
+      end
+
+      def esperar_so_o_que_falta
+        expect(response.parsed_body).not_to have_key('acao')
+        da_fila = response.parsed_body['da_fila']
+        expect(cartoes(da_fila)).to eq([%w[A feita], ['B', nil]])
+        expect(da_fila.last.dig('acao', 'fila', 'proximas').map { |proxima| proxima.dig('descricao', 'frase') }).to eq(%w[C])
+      end
+
+      it 'a primeira já respondida em outra aba: as que faltam chegam à tela', :aggregate_failures do
+        mandar
+        propor_tres.update!(acao_estado: 'feita', acao_resultado: 'Apagada.')
+        vencer
+
+        mandar
+        buscar(admin, id_da_tela)
+
+        esperar_so_o_que_falta
+        expect(response.parsed_body).to include('status' => 'done', 'text' => 'São 3.')
+      end
+
+      it 'também com o pedido ainda guardado, sem perder o resto da resposta', :aggregate_failures do
+        mandar
+        turno = propor_tres
+        Autonomia::Guide::Pedido.concluir(id_da_tela, { text: 'São 3.', available: true, acao: turno.acao, lembrancas: [{ id: 1 }] })
+        turno.update!(acao_estado: 'feita', acao_resultado: 'Apagada.')
+
+        mandar
+        buscar(admin, id_da_tela)
+
+        esperar_so_o_que_falta
+        expect(response.parsed_body).to include('status' => 'done', 'text' => 'São 3.', 'lembrancas' => [{ 'id' => 1 }])
+      end
+
+      it 'nenhuma respondida: vai uma só, com as próximas nela', :aggregate_failures do
+        mandar
+        propor_tres
+        vencer
+
+        mandar
+        buscar(admin, id_da_tela)
+
+        expect(response.parsed_body.dig('acao', 'fila', 'proximas').size).to eq(2)
+        expect(response.parsed_body).not_to have_key('da_fila')
+      end
     end
 
     it 'a conversa com outras mensagens fica como está', :aggregate_failures do

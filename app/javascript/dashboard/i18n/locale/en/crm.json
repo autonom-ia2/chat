@@ -4859,8 +4859,6 @@
     "TITLE": "Autonom.ia Copilot",
     "KICK_OFF": "Ask me about this conversation: a summary, the next step or a reply draft.",
     "NO_AGENTS": "No team copilot is available yet. Create one in AI Agents.",
-    "UNAVAILABLE": "The copilot is unavailable right now.",
-    "ERROR": "Could not reach the copilot. Try again.",
     "INSERTED": "Inserted into the reply.",
     "SUBTITLE": "Only you can see this",
     "NEW_TOPIC": "New topic",

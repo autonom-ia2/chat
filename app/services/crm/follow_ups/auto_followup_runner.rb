@@ -271,7 +271,7 @@ module Crm
       end
 
       def contact_followup_disabled?
-        Crm::Ai::Config.contact_followup_disabled?(followup_contact)
+        Crm::Ai::Config.contact_followup_disabled?(followup_contact, conversation: @follow_up.conversation)
       end
 
       # Lido do banco: roda de novo depois da chamada à IA, e a recusa pode ter chegado nesse meio tempo.

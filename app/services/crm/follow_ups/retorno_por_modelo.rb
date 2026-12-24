@@ -42,7 +42,7 @@ module Crm::FollowUps::RetornoPorModelo
   def impedimento_do_contato(contact)
     return Crm::FollowUps::MessageSender::OPTED_OUT_REASON if contact.opted_out?
 
-    return 'contact_disabled' if Crm::Ai::Config.contact_followup_disabled?(contact)
+    return 'contact_disabled' if Crm::Ai::Config.contact_followup_disabled?(contact, conversation: @follow_up.conversation)
 
     # O lembrete é feito só de dados do card: de antes da troca de número da ficha (#4161), quem fala é a equipe.
     MUDOU_DE_NUMERO if service_reminder? && card_de_antes?
