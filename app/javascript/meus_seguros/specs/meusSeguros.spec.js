@@ -177,6 +177,19 @@ describe('os seguros', () => {
     expect(fetch).toHaveBeenCalledTimes(3);
   });
 
+  it('sem sinal enquanto a apólice é lida: volta a procurar quando ele volta', async () => {
+    vi.useFakeTimers();
+    const lendo = { ...CARRO, temPdf: false, lendo: true };
+    fetch.mockResolvedValueOnce(responde(200, { nome: '', seguros: [lendo] }));
+    fetch.mockRejectedValue(new TypeError('Failed to fetch'));
+    const w = await abrir();
+    await vi.advanceTimersByTimeAsync(15 * 60 * 1000);
+    fetch.mockResolvedValue(responde(200, { nome: '', seguros: [CARRO] }));
+    window.dispatchEvent(new Event('online'));
+    await vi.advanceTimersByTimeAsync(15000);
+    expect(w.text()).toContain('Ver a apólice');
+  });
+
   it('com DDD, liga com o +55, que completa de qualquer cidade', async () => {
     const w = await comSeguros([
       {

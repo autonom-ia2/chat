@@ -131,6 +131,8 @@ const recarregar = () => {
 };
 const voltouOSinal = () => {
   if (tela.value === TELAS.SEM_CONEXAO) recarregar();
+  clearTimeout(releitura);
+  if (tela.value === TELAS.SEGUROS) reler();
 };
 
 onMounted(() => {

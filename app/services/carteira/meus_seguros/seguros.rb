@@ -124,16 +124,21 @@ class Carteira::MeusSeguros::Seguros
   # que não tem forma de telefone fica de fora: melhor pedir à corretora do que ligar para o lugar errado.
   def telefones(linha)
     trechos = linha['telefone'].to_s.squish.tr(FORA_DO_TELEFONE, '/').split('/')
-    trechos.flat_map { |trecho| so_os_telefones(trecho.split.reject { |parte| parte.delete(DIGITOS).empty? }) }.map do |telefone|
+    trechos.flat_map { |trecho| so_os_telefones(trecho.split) }.map do |telefone|
       { nome: linha['nome'].to_s.truncate(NOME_MAXIMO), telefone: telefone, numero: telefone.delete(DIGITOS), socorro: linha[SOCORRO] == true }
     end
   end
 
-  # O começo mais longo que é um telefone inteiro, e o que vier depois dele do mesmo jeito.
+  # O começo que é um telefone inteiro, e o que vier depois dele do mesmo jeito. Vale primeiro o que termina onde outro começa: em
+  # "3333-4444 – (11) 3000-0004" o 11 não é do primeiro. Senão, o mais longo.
   def so_os_telefones(partes)
-    quantas = partes.size.downto(1).find { |tamanho| telefone?(partes.first(tamanho).join.delete(DIGITOS)) }
+    partes = partes.drop_while { |parte| parte.delete(DIGITOS).empty? }
+    antes_de_outro, no_meio = (1..partes.size).partition { |tamanho| comeca_outro?(partes[tamanho]) }
+    quantas = [*antes_de_outro, *no_meio.reverse].find { |tamanho| telefone?(partes.first(tamanho).join.delete(DIGITOS)) }
     quantas ? [partes.first(quantas).join(' '), *so_os_telefones(partes.drop(quantas))] : []
   end
+
+  def comeca_outro?(parte) = parte.nil? || parte.start_with?('(', '+', '-', '–')
 
   # 4004-1234; celular sem DDD; 0800 ou com o zero na frente; com DDD, que nunca termina em zero; com o 55.
   def telefone?(numero)
