@@ -31,12 +31,15 @@ class Crm::MetaAds::ComentariosIa::Venda::DeVolta
          .where(last_activity_at: Conversations::MessageWindowService::MESSAGING_WINDOW_24_HOURS.ago..).find_each
   end
 
-  # Travada: alguém da equipe pode ter entrado na conversa agora.
+  # Conferida e entregue na mesma trava: alguém da equipe pode entrar na conversa agora, e ela fica com quem entrou.
   def self.devolver(conversation, robo)
-    pergunta = conversation.with_lock { sem_resposta(conversation) }
+    pergunta = conversation.with_lock do
+      sem_resposta(conversation)&.tap do
+        Conversations::AssignmentService.new(conversation: conversation, assignee_id: robo.id, assignee_type: 'AgentBot').perform
+      end
+    end
     return false if pergunta.nil?
 
-    Conversations::AssignmentService.new(conversation: conversation, assignee_id: robo.id, assignee_type: 'AgentBot').perform
     Autonomia::Agents::Operate::ReplyJob.perform_later(conversation.id, pergunta.id)
     true
   end

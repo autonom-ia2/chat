@@ -56,7 +56,8 @@ module VendeNaConversa
   end
 
   def tentar_depois
-    pedido = { sells_text: o_que_vende, entry: mostrado, em: Time.current.to_f, auditoria: self.class::AUDIT_ACTION }
+    antes = VENDA::Comecar.impressao(Crm::MetaAds::ComentariosIa::Painel.cuidado_do(Current.account.id, alvo))
+    pedido = { sells_text: o_que_vende, entry: mostrado, antes: antes, auditoria: self.class::AUDIT_ACTION }
     VENDA::ComecarJob.perform_later(Current.account_user.id, alvo.slice('kind', 'perfil', 'post_id', 'ad_id'), pedido,
                                     ligando? ? campos_do_cuidado : nil)
     render json: { trying: true }, status: :accepted

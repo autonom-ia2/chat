@@ -60,7 +60,8 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Venda::Esperando do
   end
 
   it 'sai quem foi chamado, disse não, está resolvido ou bloqueado, e volta quando a chamada é desfeita', :aggregate_failures do
-    chamada = quer(pessoa('Mari'), contacted_at: Time.current)
+    chamada = quer(pessoa('Mari'))
+    chamada.update!(contacted_at: Time.current)
     quer(pessoa('João'), declined_at: Time.current)
     resolvida = pessoa('Lu')
     quer(resolvida)
@@ -93,6 +94,61 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Venda::Esperando do
     expect(nomes).to contain_exactly('Lu', 'Rui', 'Bia')
   end
 
+  describe 'depois da resposta da equipe' do
+    let(:mari) { pessoa('Mari') }
+
+    def quer_e_e_respondida
+      quer(mari, wants_at: 2.hours.ago, wants_message: fala(mari, created_at: 2.hours.ago)).tap do
+        fala(mari, 'Oi', message_type: :outgoing, sender: user, created_at: 1.hour.ago)
+      end
+    end
+
+    it 'disse de novo que quer comprar: espera outra vez, desde a primeira', :aggregate_failures do
+      sale = quer_e_e_respondida
+      expect(nomes).to be_empty
+
+      sale.update!(wants_message: fala(mari, 'Quero fechar!'))
+      expect(esperam.sole).to include(kind: 'wants', said: 'Quero fechar!', at: sale.wants_at.iso8601)
+    end
+
+    it 'perguntou um preço que ninguém respondeu: espera pelo preço' do
+      quer_e_e_respondida.update!(price_asked_at: Time.current, price_message: fala(mari, 'E o avançado?'))
+
+      expect(esperam.sole).to include(kind: 'price', said: 'E o avançado?')
+    end
+
+    it 'chamada no WhatsApp, volta a escrever que quer: espera de novo', :aggregate_failures do
+      sale = quer(mari, wants_message: fala(mari, created_at: 1.hour.ago), contacted_at: 30.minutes.ago)
+      expect(nomes).to be_empty
+
+      sale.update!(wants_message: fala(mari, 'Quero fechar!'))
+      expect(nomes).to eq(['Mari'])
+    end
+
+    it 'respondida no comentário de onde veio: sai, sem depender do que a tela marcou', :aggregate_failures do
+      origem!(mari, 'comment_id' => '777')
+      described_class.anotar!(fala(mari, 'e aí?', created_at: 2.hours.ago))
+      responder = lambda do |at, actor|
+        Crm::MetaAdsCommentAction.create!(account: account, network: 'instagram', comment_id: '777', action: 'reply', actor: actor, at: at)
+      end
+      responder.call(3.hours.ago, 'user')
+      responder.call(1.hour.ago, 'ai')
+      expect(nomes).to eq(['Mari'])
+
+      responder.call(1.hour.ago, 'user')
+      expect(nomes).to be_empty
+    end
+  end
+
+  it 'a conta de consultas não cresce com as pessoas sem resposta' do
+    described_class.anotar!(fala(pessoa('Lu')))
+    esperam
+    uma = consultas { described_class.new(account_user: dona).send(:sem_resposta) }
+    3.times { |vez| described_class.anotar!(fala(pessoa("Lu #{vez}"))) }
+
+    expect(consultas { described_class.new(account_user: dona).send(:sem_resposta) }).to eq(uma)
+  end
+
   it 'quem ficou sem resposta sai quando a atendente responde', :aggregate_failures do
     lu = pessoa('Lu')
     described_class.anotar!(fala(lu, 'e aí?'))
@@ -114,7 +170,7 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Venda::Esperando do
 
   it 'no post, só as pessoas dele, e quantas quiseram comprar', :aggregate_failures do
     outro = create(:crm_meta_ads_comment_care, account: account, inbox: inbox, target_id: '99', sells_text: 'Livro', selling_since: 1.day.ago)
-    quer(pessoa('Mari'), contacted_at: Time.current)
+    quer(pessoa('Mari')).update!(contacted_at: Time.current)
     quer(pessoa('Nova'))
     described_class.anotar!(fala(pessoa('Lu')))
     quer(pessoa('João', do_care: outro), do_care: outro)
