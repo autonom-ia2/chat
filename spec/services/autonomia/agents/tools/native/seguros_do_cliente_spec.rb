@@ -93,10 +93,13 @@ RSpec.describe Autonomia::Agents::Tools::Native::SegurosDoCliente, :aggregate_fa
       expect(Autonomia::Agents::RodadasDoTurno.para(agent.reload)).to eq(max_rodadas: 1, max_segundos: nil)
     end
 
-    it 'não vai à ligação' do
+    it 'vai à ligação da conversa em que o texto também consulta' do
       ferramenta = Autonomia::Agents::Tools::Bound.new(native: described_class, agent: agent)
+      na_ligacao = ->(conversation) { Autonomia::Agents::Voz::Ferramentas::DoModelo.na_ligacao(agent, [ferramenta], conversation) }
 
-      expect(Autonomia::Agents::Voz::Ferramentas::DoModelo.na_ligacao(agent, [ferramenta])).to be_empty
+      expect(na_ligacao.call(conversa)).to eq([ferramenta])
+      expect(na_ligacao.call(conversa_na(create(:inbox, account: account)))).to be_empty
+      expect(na_ligacao.call(nil)).to be_empty
     end
 
     it 'no turno: o atendimento no WhatsApp oficial e o Testar; não o Copiloto nem os outros canais' do
@@ -179,7 +182,8 @@ RSpec.describe Autonomia::Agents::Tools::Native::SegurosDoCliente, :aggregate_fa
 
       expect { expect(consultar(cpf: cpf, placa: 'ABC1D23')['situacao']).to eq('seguros') }.not_to have_enqueued_job(volta)
       expect { expect(consultar(cobertura: true)['situacao']).to eq('lendo') }
-        .to have_enqueued_job(volta).with(conversa.id, include('agente' => agent.id, 'apolice' => apolice.id, 'pedida_em' => kind_of(Integer)))
+        .to have_enqueued_job(volta).with(conversa.id, include('agente' => agent.id, 'apolice' => apolice.id, 'assunto' => 'cobertura',
+                                                               'pedida_em' => kind_of(Integer)))
 
       passagem = Autonomia::Agents::Tools::Delivery.new(conversation: conversa, agent_inbox: nil, passagem: 7)
       passagem.janela = [41, 42]
@@ -209,6 +213,96 @@ RSpec.describe Autonomia::Agents::Tools::Native::SegurosDoCliente, :aggregate_fa
         entrega = Autonomia::Agents::Tools::Delivery.new(conversation: conversa, agent_inbox: nil, evento: 'cobertura_lida', marca_do_evento: marca)
         described_class.new(agent: agent, params: { cobertura: true }, delivery: entrega).call
         expect(entrega.cobertura_em_maos?).to be(em_maos)
+      end
+    end
+
+    # #4146
+    describe 'a parcela e o PDF' do
+      let(:apolice) { Carteira::Apolice.find_by!(numero: 'EX-000111') }
+      let(:volta) { Autonomia::Agents::Operate::CoberturaLidaJob }
+
+      def com_pdf(uma, guardado = { 'linhas' => [{ 'nome' => 'Vidros', 'contratada' => true }], 'pagamento' => { 'quantidade' => 10 },
+                                    'so_dele' => true })
+        guardar_pdf_na(uma)
+        uma.update!(coberturas: guardado, coberturas_do_pdf: uma.pdf.blob_id)
+      end
+
+      # -> [os cartões que o turno marcou, a resposta da consulta].
+      def turno(entrega: nova_entrega, **params)
+        resposta = JSON.parse(described_class.new(agent: agent, params: params.stringify_keys, delivery: entrega).call)
+        [entrega.cartoes, resposta]
+      end
+
+      def nova_entrega
+        Autonomia::Agents::Tools::Delivery.new(conversation: conversa, agent_inbox: nil, origin_message_id: 1)
+      end
+
+      it 'responde as parcelas, e diz ao agente que não vê se foi paga' do
+        com_pdf(apolice)
+        resposta = consultar(cpf: cpf, placa: 'ABC1D23', parcela: true)
+
+        expect(resposta['seguros'].sole['pagamento']).to eq('quantas' => 10)
+        expect(resposta['orientacao']).to include('não vê se ela já foi paga')
+      end
+
+      it 'marca o PDF do seguro dele uma vez no turno, e só depois de saber quem ele é' do
+        com_pdf(apolice)
+        expect(turno(pdf: 'mandar')).to match([[], hash_excluding('pdf')])
+
+        entrega = nova_entrega
+        cartoes, resposta = turno(entrega: entrega, cpf: cpf, placa: 'ABC1D23', pdf: 'mandar')
+        expect(cartoes.sole).to include('tipo' => 'apolice_do_cliente', 'chave' => "#{apolice.id}:#{apolice.pdf.blob_id}",
+                                        'posicao' => 'antes')
+        expect(resposta['pdf']).to include('vai agora')
+
+        %w[mandar mandar_de_novo].each { |pedido| expect(turno(entrega: entrega, pdf: pedido).first.size).to eq(1) }
+        expect(turno.first).to be_empty
+      end
+
+      it 'o que acabou de sair não vai de novo, a não ser que ele diga que não chegou' do
+        com_pdf(apolice)
+        consultar(cpf: cpf, placa: 'ABC1D23')
+        create(:message, account: account, conversation: conversa, message_type: :outgoing, sender: create(:agent_bot, account: account),
+                         content_attributes: { described_class::EntregaDaApolice::CHAVE_DO_BLOB => apolice.pdf.blob_id })
+
+        expect(turno(pdf: 'mandar')).to match([[], include('pdf' => described_class::PDF_JA_FOI)])
+        expect(turno(pdf: 'mandar_de_novo').first.sole['chave']).to end_with(':de_novo')
+      end
+
+      it 'com dois seguros, pergunta de qual é e não manda nenhum' do
+        com_pdf(apolice)
+        com_pdf(create(:carteira_apolice, account: account, dono_documento: cpf, numero: 'EX-000222', numero_chave: 'EX000222'))
+        consultar(cpf: cpf, placa: 'ABC1D23')
+
+        expect(turno(pdf: 'mandar')).to match([[], include('pdf' => Carteira::SegurosParaOAgente::PDF_DE_QUAL)])
+        expect(turno(pdf: 'mandar', seguro: '2').first.size).to eq(1)
+      end
+
+      it 'ainda não lida: cada coisa que ele pediu tem a sua volta, e a resposta dada neste turno a dispensa' do
+        allow(Carteira::Coberturas).to receive(:liberada?).and_return(true)
+        guardar_pdf_na(apolice)
+        consultar(cpf: cpf, placa: 'ABC1D23')
+
+        expect { expect(consultar(parcela: true, pdf: 'mandar')['situacao']).to eq('lendo') }
+          .to have_enqueued_job(volta).with(conversa.id, include('assunto' => 'parcela'))
+          .and have_enqueued_job(volta).with(conversa.id, include('assunto' => 'pdf'))
+
+        apolice.reload.update!(coberturas: { 'linhas' => [{ 'nome' => 'Vidros', 'contratada' => true }], 'pagamento' => { 'quantidade' => 10 },
+                                             'so_dele' => true })
+        consultar(parcela: true, pdf: 'mandar')
+        create(:message, account: account, conversation: conversa, message_type: :outgoing, sender: create(:agent_bot, account: account),
+                         content_attributes: { 'autonomia_reply_to_message_id' => 1 })
+        calou = Carteira::Coberturas::ASSUNTOS.index_with do |assunto|
+          Autonomia::Agents::Tools::EventoDaCobertura.do_pedido(apolice.reload, assunto).motivo_para_calar(conversa)
+        end
+        expect(calou).to eq('cobertura' => nil, 'parcela' => 'ja_respondida', 'pdf' => 'ja_respondida')
+      end
+
+      it 'no Testar, mostra as parcelas do exemplo e diz que ali o arquivo não sai' do
+        resposta = JSON.parse(described_class.new(agent: agent, params: { 'pdf' => 'mandar' }).call)
+
+        expect(resposta['pdf']).to eq(described_class::PDF_NO_TESTE)
+        expect(resposta['seguros'].sole['pagamento']).to include('quantas' => 10, 'forma' => 'Cartão de crédito', 'proxima' => include('R$ 240,00'))
       end
     end
 

@@ -1,6 +1,6 @@
-# O AGENTE VOLTA COM A RESPOSTA DA COBERTURA (#4066). Quem enfileira é a consulta (`Native::SegurosDoCliente`), quando o cliente
-# perguntou de cobertura, a apólice ainda não foi lida e o agente disse que já responde. O job espera a leitura
-# (Carteira::LerCoberturasJob) terminar e aciona um turno do agente. O cliente não fica esperando: sem leitura no prazo, o agente
+# O AGENTE VOLTA COM A RESPOSTA DA COBERTURA OU DA PARCELA, OU COM O PDF (#4066, #4146). Quem enfileira é a consulta
+# (`Native::SegurosDoCliente`), quando o cliente perguntou de um deles, a apólice ainda não foi lida e o agente disse que já responde. O job
+# espera a leitura (Carteira::LerCoberturasJob) terminar e aciona um turno do agente. O cliente não fica esperando: sem leitura no prazo, o agente
 # avisa e chama a equipe, e se nem isso ele consegue, a conversa vai para a equipe. Quando quem está com a conversa é uma pessoa, ou um
 # agente que não consulta os seguros, ela fica onde está, com uma nota privada dizendo o que o cliente ainda espera.
 #
@@ -18,16 +18,19 @@ class Autonomia::Agents::Operate::CoberturaLidaJob < ApplicationJob
   PASSADAS_DO_TURNO = 40
   # 15 minutos: a ligação que dura mais que isso não segura a resposta para sempre.
   PASSADAS_NA_LIGACAO = 60
+  # 1 minuto: quem desligou no meio da resposta, até a ponte gravar o que ele não ouviu (#4147).
+  PASSADAS_DA_PONTE = 4
   TENTATIVAS = 2
-  COMECO = { 'passada' => 0, 'tentativa' => 0, 'ligacao' => 0 }.freeze
+  COMECO = { 'passada' => 0, 'tentativa' => 0, 'ligacao' => 0, 'ponte' => 0 }.freeze
 
-  # pedido: 'agente', 'apolice', 'pedida_em' (o instante do pedido de leitura, em segundos) e 'mensagem' (a pergunta do cliente).
+  # pedido: 'agente', 'apolice', 'pedida_em' (o instante do pedido de leitura, em segundos), 'mensagem' (a pergunta do cliente) e
+  # 'assunto' (Carteira::Coberturas::ASSUNTOS; sem ele, a cobertura). 'de_novo': o PDF que ele diz que não chegou.
   def perform(conversa_id, pedido, passo = COMECO)
     @conversa = Conversation.find_by(id: conversa_id)
     return if @conversa.nil?
 
     @pedido = pedido
-    @passo = passo
+    @passo = COMECO.merge(passo)
     @apolice = Carteira::Apolice.find_by(id: pedido['apolice'], account_id: @conversa.account_id)
     @evento = evento
     motivo = @evento.motivo_para_calar(@conversa)
@@ -41,21 +44,36 @@ class Autonomia::Agents::Operate::CoberturaLidaJob < ApplicationJob
 
   def evento
     Autonomia::Agents::Tools::EventoDaCobertura.new(apolice_id: @pedido['apolice'], apolice: @apolice, pedida_em: @pedido['pedida_em'],
-                                                    lida: lida?, mensagem_id: @pedido['mensagem'])
+                                                    lida: lida?, assunto: assunto, mensagem_id: @pedido['mensagem'],
+                                                    de_novo: @pedido['de_novo'] == true)
   end
 
-  def lida? = @apolice.present? && Carteira::Coberturas.de(@apolice).to_h['linhas'].present?
+  def assunto = @pedido['assunto'] || Carteira::Coberturas::COBERTURA
+
+  # A apólice responde. O PDF, só se ele ainda pode sair para quem está nesta conversa: senão, o agente diria que ele foi.
+  def lida?
+    return false unless @apolice.present? && Carteira::Coberturas.serve?(@apolice, assunto)
+
+    assunto != Carteira::Coberturas::PDF || Autonomia::Agents::Tools::Native::SegurosDoCliente::EntregaDaApolice.pode_sair?(@apolice, @conversa)
+  end
 
   def lendo?
-    @apolice.present? && @apolice.pdf.attached? && !Carteira::Coberturas.lidas?(@apolice) && !Carteira::Coberturas.desistiu?(@apolice)
+    @apolice.present? && @apolice.pdf.attached? && !Carteira::Coberturas.pronta?(@apolice, assunto) && !Carteira::Coberturas.desistiu?(@apolice)
   end
 
   # -> o contador que anda, ou nil quando dá para falar.
-  def o_que_esperar
-    return 'ligacao' if @passo['ligacao'] < PASSADAS_NA_LIGACAO && Autonomia::Agents::Voz::NaLigacao.segura?(@conversa)
+  def o_que_esperar = pela_ligacao || pela_leitura
+
+  def pela_leitura
     return 'passada' if @passo['passada'] < PASSADAS && lendo?
 
     'passada' if @passo['passada'] < PASSADAS_DO_TURNO && turno_do_cliente_em_curso?
+  end
+
+  def pela_ligacao
+    return 'ligacao' if @passo['ligacao'] < PASSADAS_NA_LIGACAO && Autonomia::Agents::Voz::NaLigacao.segura?(@conversa)
+
+    'ponte' if @passo['ponte'] < PASSADAS_DA_PONTE && @evento.ligacao_por_fechar?(@conversa)
   end
 
   def turno_do_cliente_em_curso?
@@ -63,13 +81,24 @@ class Autonomia::Agents::Operate::CoberturaLidaJob < ApplicationJob
   end
 
   def falar
+    para_a_equipe_resolver unless @evento.lida
     vinculo = Operate.eligible_agent_inbox(@conversa.reload, iniciado_em: @evento.pedida_em)
     return deixar_nota if vinculo.nil?
     return sem_a_ferramenta(vinculo) unless consulta_os_seguros?(vinculo)
 
     resultado = Operate::ResponderAoEventoDaCobertura.new(conversation: @conversa, agent_inbox: vinculo, evento: @evento).perform
-    return anotar('falou') if resultado.status == :replied
-    return deixar_nota if resultado.error == 'nao_elegivel' && !mudou_de_agente?(vinculo)
+    resultado.status == :replied ? anotar('falou') : nao_falou(vinculo, resultado.error)
+  end
+
+  # Quem receber a conversa lê por que o agente não conseguiu, com o botão que resolve (#4148).
+  def para_a_equipe_resolver
+    agente = Autonomia::Agents::Agent.find_by(id: @pedido['agente'], account_id: @conversa.account_id)
+    Carteira::ComAEquipe::Motivo.da_leitura(@conversa, agente, @apolice, assunto: assunto, mensagem: @pedido['mensagem']) if agente
+  end
+
+  def nao_falou(vinculo, motivo)
+    return deixar_nota if motivo == 'nao_elegivel' && !mudou_de_agente?(vinculo)
+    return chamar_a_equipe(vinculo) if motivo == Operate::ResponderAoEventoDaCobertura::JA_AVISADA
     # O silêncio aqui também é falha: o agente prometeu a resposta.
     return de_novo('tentativa') if @passo['tentativa'] + 1 < TENTATIVAS
 
@@ -122,7 +151,7 @@ class Autonomia::Agents::Operate::CoberturaLidaJob < ApplicationJob
     Messages::MessageBuilder.new(
       nil, @conversa,
       ActionController::Parameters.new(
-        content: I18n.with_locale(@conversa.account.locale) { I18n.t('carteira.agente.cobertura_sem_resposta') },
+        content: I18n.with_locale(@conversa.account.locale) { I18n.t("carteira.agente.#{assunto}_sem_resposta") },
         message_type: 'outgoing', private: true, sender_type: 'AgentBot',
         sender_id: Autonomia::Agents::QuemResponde.agent_inbox(@conversa)&.agent_bot_id,
         content_attributes: { 'autonomia_agent_id' => @pedido['agente'], Autonomia::Agents::Tools::EventoDaCobertura::CHAVE => @evento.marca }

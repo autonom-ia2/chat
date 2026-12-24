@@ -49,6 +49,22 @@ describe Waha::Ligacoes::Ia::EventosDaVoz do
     voz.traduzir(evento).each { |traduzido| ponte.send(:tratar, *traduzido) }
   end
 
+  # #4147: o áudio do motor também fecha quando o cliente desliga. Quem desliga depois de um tempo sem ouvir nada perdeu a fala.
+  it 'diz à ligação se o áudio caiu ou se o cliente desligou' do
+    ligacao = instance_spy(Waha::Ligacoes::Ia::Ligacao)
+    ponte.instance_variable_set(:@ligacao, ligacao)
+    allow(ponte).to receive(:fora_do_laco).and_yield
+
+    expect(ponte.send(:sem_perguntas_ate_voltar) { true }).to be(true)
+    allow(ponte).to receive(:relogio).and_return(0, 8)
+    ponte.send(:sem_perguntas_ate_voltar) { :encerrada }
+    expect(ligacao).to have_received(:audio_perdido_ate).with(Float, desligou: false).twice
+
+    allow(ponte).to receive(:relogio).and_return(0, 1)
+    expect(ponte.send(:sem_perguntas_ate_voltar) { :encerrada }).to eq(:encerrada)
+    expect(ligacao).to have_received(:audio_perdido_ate).with(Float, desligou: true).once
+  end
+
   it 'a despedida recusada pela OpenAI (failed) encerra a ligação, em vez de deixar a sessão aberta' do
     ponte.send(:despedir!)
 
@@ -394,6 +410,24 @@ describe Waha::Ligacoes::Ia::EventosDaVoz do
     chega({ 'type' => 'input_audio_buffer.speech_started' })
     chega({ 'type' => 'response.output_audio_transcript.done', 'item_id' => 'item_5', 'transcript' => 'Está certo?' })
     expect(gravadas.last.last).not_to have_key(:cortada)
+  end
+
+  # #4147: a resposta que ele não ouviu vai por escrito.
+  it 'quem desliga com a fala ainda na fila não a ouviu: ela vai marcada, transcrita antes ou só no fim' do
+    gravadas = []
+    ligacao = Object.new
+    ligacao.define_singleton_method(:fala) { |*dados| gravadas << dados }
+    ligacao.define_singleton_method(:fala_cortada) { |id| gravadas << [:cortada, id] }
+    ponte.instance_variable_set(:@ligacao, ligacao)
+    ponte.define_singleton_method(:fora_do_laco) { |&bloco| bloco.call }
+
+    ponte.send(:tratar, :falou, 'ab' * 960, 'item_1')
+    ponte.send(:tratar, :falou, 'ab' * 960, 'item_2')
+    chega({ 'type' => 'response.output_audio_transcript.done', 'item_id' => 'item_1', 'transcript' => 'Cobre, sim.' })
+    ponte.send(:ultimos_eventos, [[:fala, 'agente', 'A franquia é', 'item_2']])
+
+    expect(gravadas.second).to eq([:cortada, 'item_1'])
+    expect(gravadas.last.last).to include(fala: 'item_2', cortada: true)
   end
 
   it 'o corte que o Live conta depois de gravada a fala vai para a fala gravada' do

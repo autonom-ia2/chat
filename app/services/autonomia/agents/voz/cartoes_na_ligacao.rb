@@ -30,11 +30,12 @@ class Autonomia::Agents::Voz::CartoesNaLigacao
   VOUCHER = CartoesDoTurno::VOUCHER
   COTACAO_AUTO = Autonomia::Agents::Tools::Native::SeguroAuto::EntregaDaCotacao
   MINUTA = Autonomia::Agents::Tools::Native::SeguroGarantia::EntregaDaMinuta
+  APOLICE = Autonomia::Agents::Tools::Native::SegurosDoCliente::EntregaDaApolice
   # As entregas de PDF que postam com `new(...).postar!` (o voucher baixa o PDF fora do lock, `voucher!`).
-  DE_PDF = [CartoesDoTurno::COMPARATIVO, COTACAO_AUTO, MINUTA].freeze
+  DE_PDF = [CartoesDoTurno::COMPARATIVO, COTACAO_AUTO, MINUTA, APOLICE].freeze
   O_QUE = { CartoesDoTurno::COMPARATIVO::TIPO_DO_CARTAO => 'o comparativo dos planos em PDF',
             VOUCHER::TIPO_DO_CARTAO => 'o voucher do seguro em PDF', COTACAO_AUTO::TIPO_DO_CARTAO => 'a cotação em PDF',
-            MINUTA::TIPO_DO_CARTAO => 'a minuta em PDF',
+            MINUTA::TIPO_DO_CARTAO => 'a minuta em PDF', APOLICE::TIPO_DO_CARTAO => 'a apólice em PDF',
             'location' => 'a localização', 'contact' => 'o contato' }.freeze
 
   ENVIADO = 'Acabou de sair no WhatsApp do cliente, nesta conversa: %<o_que>s. Pode dizer, numa frase, que mandou ' \
