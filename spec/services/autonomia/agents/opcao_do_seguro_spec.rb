@@ -18,27 +18,31 @@ RSpec.describe Autonomia::Agents::OpcaoDoSeguro, :aggregate_failures do
 
   it 'nasce desligada, e diz o que falta' do
     create(:inbox, account: account)
-    expect(described_class.para(agent)).to eq('ligado' => false, 'tem_seguros' => false, 'oficiais' => [], 'do_celular' => false,
-                                              'atende_no' => nil)
+    expect(described_class.para(agent)).to eq('ligado' => false, 'tem_seguros' => false, 'canais' => [], 'atende_em' => [])
   end
 
-  it 'diz que há seguro guardado e em qual WhatsApp oficial ele atende' do
+  it 'diz que há seguro guardado e em qual WhatsApp ele atende, oficial ou por QR Code' do
     outro = oficial('Vendas')
     dele = oficial('Atendimento')
     create(:channel_whatsapp, account: account, provider: 'default', sync_templates: false, validate_provider_config: false)
-    create(:channel_api, account: account, additional_attributes: { 'provider' => 'waha' })
+    create(:channel_api, account: account)
+    do_celular = create(:channel_api, account: account, additional_attributes: { 'provider' => 'waha' }).inbox
+    do_celular.update!(name: 'Celular')
     create(:carteira_apolice, account: account)
     por_na(dele)
     ligar_o_seguro_no!(agent)
 
-    canais = [{ 'id' => dele.id, 'nome' => 'Atendimento' }, { 'id' => outro.id, 'nome' => 'Vendas' }]
-    expect(described_class.para(agent.reload)).to eq('ligado' => true, 'tem_seguros' => true, 'oficiais' => canais, 'do_celular' => true,
-                                                     'atende_no' => canais.first)
+    canais = [{ 'id' => dele.id, 'nome' => 'Atendimento' }, { 'id' => do_celular.id, 'nome' => 'Celular' },
+              { 'id' => outro.id, 'nome' => 'Vendas' }]
+    expect(described_class.para(agent.reload)).to eq('ligado' => true, 'tem_seguros' => true, 'canais' => canais, 'atende_em' => [canais.first])
+
+    por_na(do_celular)
+    expect(described_class.para(agent.reload)['atende_em']).to eq(canais.first(2))
   end
 
   it 'o canal de que ele saiu não conta' do
     por_na(oficial('Atendimento')).update!(deleted_at: Time.current)
-    expect(described_class.para(agent.reload)['atende_no']).to be_nil
+    expect(described_class.para(agent.reload)['atende_em']).to eq([])
   end
 
   it 'não aparece sem a flag, sem a carteira nem para quem não fala com o cliente' do

@@ -6,14 +6,20 @@ import SeguroNaPagina from '../../components/seguro/SeguroNaPagina.vue';
 
 withFullI18n('pt_BR');
 
-const store = vi.hoisted(() => ({ dispatch: vi.fn(), papeis: [] }));
+const store = vi.hoisted(() => ({
+  dispatch: vi.fn(),
+  papeis: [],
+  caixas: [],
+}));
 vi.mock('dashboard/composables/store', () => ({
   useStore: () => store,
   useMapGetter: nome =>
-    computed(() =>
-      nome === 'getCurrentAccountId'
-        ? 1
-        : { accounts: [{ id: 1, permissions: store.papeis }] }
+    computed(
+      () =>
+        ({
+          getCurrentAccountId: 1,
+          'inboxes/getInboxes': store.caixas,
+        })[nome] ?? { accounts: [{ id: 1, permissions: store.papeis }] }
     ),
 }));
 const alerta = vi.hoisted(() => vi.fn());
@@ -23,12 +29,6 @@ const rota = vi.hoisted(() => ({ query: {}, replace: vi.fn() }));
 vi.mock('vue-router', () => ({
   useRouter: () => ({ push, replace: rota.replace }),
   useRoute: () => rota,
-}));
-const meta = vi.hoisted(() => ({ bloqueada: false }));
-vi.mock('dashboard/composables/useAccount', () => ({
-  useAccount: () => ({
-    isMetaInboxCreationDisabled: computed(() => meta.bloqueada),
-  }),
 }));
 const canaisApi = vi.hoisted(() => ({ ondeAtende: vi.fn() }));
 vi.mock('dashboard/api/autonomia/channels', () => ({ default: canaisApi }));
@@ -54,7 +54,7 @@ vi.mock('dashboard/components-next/dialog/Dialog.vue', () => ({
   },
 }));
 
-const OFICIAL = { id: 5, nome: 'WhatsApp da corretora' };
+const CORRETORA = { id: 5, nome: 'WhatsApp da corretora' };
 const SITE = {
   inbox_id: 6,
   name: 'Chat do site',
@@ -85,9 +85,8 @@ const montar = ({ seguro = {}, ...props } = {}) =>
         seguro_do_cliente: {
           ligado: true,
           tem_seguros: true,
-          oficiais: [OFICIAL],
-          do_celular: false,
-          atende_no: null,
+          canais: [CORRETORA],
+          atende_em: [],
           ...seguro,
         },
       },
@@ -108,7 +107,7 @@ describe('SeguroNaPagina', () => {
     canaisApi.ondeAtende.mockReset().mockResolvedValue({});
     alerta.mockReset();
     push.mockReset();
-    meta.bloqueada = false;
+    store.caixas = [];
   });
 
   it('sem a opção na conta, não aparece', () => {
@@ -138,7 +137,7 @@ describe('SeguroNaPagina', () => {
     expect(alerta).toHaveBeenCalledWith('Não deu para salvar. Tente de novo.');
   });
 
-  it('coloca no WhatsApp oficial livre com uma confirmação', async () => {
+  it('coloca no WhatsApp livre com uma confirmação', async () => {
     const tela = montar();
     await tela.get('[data-resolver]').trigger('click');
     expect(tela.get('[data-dialogo] h2').text()).toBe(
@@ -243,13 +242,15 @@ describe('SeguroNaPagina', () => {
   });
 
   it('sem um canal certo para trocar direto, abre a gaveta de sempre', async () => {
-    const doisOficiais = montar({
-      seguro: { oficiais: [OFICIAL, { id: 8, nome: 'Filial' }] },
+    const doisWhatsapp = montar({
+      seguro: { canais: [CORRETORA, { id: 8, nome: 'Filial' }] },
       canais: [WHATS, { inbox_id: 8, name: 'Filial', occupied_by: null }],
     });
-    expect(doisOficiais.get('[data-resolver]').text()).toBe('Escolher o canal');
-    await doisOficiais.get('[data-resolver]').trigger('click');
-    expect(doisOficiais.emitted('escolherCanal')).toHaveLength(1);
+    expect(doisWhatsapp.get('[data-resolver]').text()).toBe(
+      'Escolher o WhatsApp'
+    );
+    await doisWhatsapp.get('[data-resolver]').trigger('click');
+    expect(doisWhatsapp.emitted('escolherCanal')).toHaveLength(1);
 
     const casos = [
       { trocaDireta: false },
@@ -266,7 +267,7 @@ describe('SeguroNaPagina', () => {
     );
   });
 
-  it('leva a trazer os seguros e a conectar o WhatsApp oficial', async () => {
+  it('leva a trazer os seguros e a conectar o WhatsApp', async () => {
     const semSeguros = montar({ seguro: { tem_seguros: false } });
     await semSeguros.get('[data-resolver]').trigger('click');
     expect(push).toHaveBeenLastCalledWith({ name: 'relacionamentos_trazer' });
@@ -275,21 +276,72 @@ describe('SeguroNaPagina', () => {
       nome: 'Clara',
     });
 
-    const semOficial = montar({ seguro: { oficiais: [] } });
-    await semOficial.get('[data-resolver]').trigger('click');
+    const semWhatsapp = montar({ seguro: { canais: [] } });
+    await semWhatsapp.get('[data-resolver]').trigger('click');
     expect(push).toHaveBeenLastCalledWith({
-      name: 'settings_inboxes_page_channel',
-      params: { sub_page: 'whatsapp' },
-      query: { provider: 'whatsapp' },
+      name: 'settings_inbox_new',
+      query: { de: 'agente' },
+    });
+  });
+
+  it('no WhatsApp desconectado, não diz que está ligada e leva à conexão dele', async () => {
+    const atendendo = { seguro: { atende_em: [CORRETORA] }, atuais: [WHATS] };
+    expect(montar(atendendo).get('[data-frase]').text()).toBe(
+      'Ligado no WhatsApp da corretora.'
+    );
+
+    store.caixas = [
+      {
+        id: 5,
+        channel_type: 'Channel::Api',
+        waha_provider: true,
+        waha_desconectada: true,
+      },
+    ];
+    const doCelular = montar(atendendo);
+    expect(doCelular.get('[data-frase]').text()).toBe(
+      'Ainda não está funcionando.'
+    );
+    await doCelular.get('[data-resolver]').trigger('click');
+    expect(push).toHaveBeenLastCalledWith({
+      name: 'settings_inbox_show',
+      params: { inboxId: 5, tab: 'connection' },
+      query: { de: 'agente' },
+    });
+    expect(lerVolta({ conta: 1, passo: 'conectar' })).toEqual({
+      id: 7,
+      nome: 'Clara',
     });
 
-    meta.bloqueada = true;
-    await montar({ seguro: { oficiais: [] } })
-      .get('[data-resolver]')
-      .trigger('click');
-    expect(push.mock.lastCall[0].query).toEqual({
-      provider: 'whatsapp_manual',
-    });
+    store.caixas = [
+      {
+        id: 5,
+        channel_type: 'Channel::Whatsapp',
+        reauthorization_required: true,
+      },
+    ];
+    await montar(atendendo).get('[data-resolver]').trigger('click');
+    expect(push.mock.lastCall[0].params).toEqual({ inboxId: 5 });
+  });
+
+  it('acabou de conectar o WhatsApp: a confirmação de colocar o agente nele já vem aberta, uma vez', async () => {
+    rota.query = { opcao: 'seguro', conectou: '5' };
+    const tela = montar({ canais: [] });
+    await flushPromises();
+    expect(tela.find('[data-dialogo]').exists()).toBe(false);
+    await tela.setProps({ canais: [WHATS, SITE] });
+    await flushPromises();
+    expect(tela.get('[data-dialogo] h2').text()).toBe(
+      'Colocar Clara no WhatsApp da corretora?'
+    );
+    expect(rota.replace).toHaveBeenCalledWith({ query: {} });
+  });
+
+  it('de volta sem ter conectado, ou de trazer os seguros, nada abre sozinho', async () => {
+    rota.query = { opcao: 'seguro' };
+    const tela = montar();
+    await flushPromises();
+    expect(tela.find('[data-dialogo]').exists()).toBe(false);
   });
 
   it('quem cuida dos agentes sem poder trazer a carteira não vê o botão', () => {

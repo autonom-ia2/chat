@@ -15,6 +15,7 @@ import CartaoDeEscolha from './CartaoDeEscolha.vue';
 import AvisoDoEndereco from './AvisoDoEndereco.vue';
 import { GRUPOS, canalQueFalta, catalogoDeCanais } from './catalogoDeCanais';
 import { abrirEmail } from './abrirEmail';
+import { useVoltaDeQuemVeioDoAgente } from 'dashboard/routes/dashboard/autonomia/agentes/composables/useVoltaAoAgente';
 
 const { t } = useI18n();
 const route = useRoute();
@@ -45,7 +46,13 @@ const doGrupo = grupo => catalogo.value.filter(canal => canal.grupo === grupo);
 const whatsapp = computed(() => doGrupo(GRUPOS.WHATSAPP));
 const principais = computed(() => doGrupo(GRUPOS.PRINCIPAIS));
 const outros = computed(() => doGrupo(GRUPOS.OUTROS));
-const sugestao = computed(() => canalQueFalta(caixas.value, catalogo.value));
+// #4147: quem veio do agente para conectar o WhatsApp volta a ele pelo link do topo, e a sugestão é o do celular.
+const voltaAoAgente = useVoltaDeQuemVeioDoAgente();
+const sugestao = computed(() =>
+  voltaAoAgente
+    ? catalogo.value.find(canal => canal.id === 'whatsapp_api')
+    : canalQueFalta(caixas.value, catalogo.value)
+);
 
 // O WhatsApp oficial entra pelo Facebook (cadastro incorporado) só onde a instalação tem o aplicativo do WhatsApp e a
 // Meta não bloqueou a criação de canais; nas outras, o formulário pede os dados da Meta à mão. As mesmas condições do
@@ -213,7 +220,12 @@ const enderecoDaAjuda = canal =>
   >
     <div class="flex flex-col gap-4">
       <router-link
-        :to="{ name: 'settings_inbox_list', params: { accountId } }"
+        :to="
+          voltaAoAgente?.rota ?? {
+            name: 'settings_inbox_list',
+            params: { accountId },
+          }
+        "
         data-voltar
         class="inline-flex items-center self-start gap-1.5 px-1 text-sm font-medium rounded-lg min-h-11 text-n-slate-11 hover:text-n-slate-12 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
       >
@@ -221,7 +233,9 @@ const enderecoDaAjuda = canal =>
           class="i-lucide-arrow-left size-4 rtl:rotate-180"
           aria-hidden="true"
         />
-        {{ $t('CANAIS_DE_ATENDIMENTO.NOVO_CANAL.VOLTAR') }}
+        {{
+          voltaAoAgente?.rotulo ?? $t('CANAIS_DE_ATENDIMENTO.NOVO_CANAL.VOLTAR')
+        }}
       </router-link>
 
       <CanaisHeroi
@@ -370,9 +384,13 @@ const enderecoDaAjuda = canal =>
                 </p>
                 <p class="m-0 text-sm text-white/75">
                   {{
-                    $t(
-                      `CANAIS_DE_ATENDIMENTO.NOVO_CANAL.COMECE.${sugestao.id.toUpperCase()}.TEXTO`
-                    )
+                    voltaAoAgente
+                      ? $t(
+                          'CANAIS_DE_ATENDIMENTO.NOVO_CANAL.COMECE.WHATSAPP_API.DO_AGENTE'
+                        )
+                      : $t(
+                          `CANAIS_DE_ATENDIMENTO.NOVO_CANAL.COMECE.${sugestao.id.toUpperCase()}.TEXTO`
+                        )
                   }}
                 </p>
               </div>

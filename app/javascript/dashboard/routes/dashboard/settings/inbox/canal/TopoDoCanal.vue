@@ -18,6 +18,7 @@ import {
   nomeEEndereco,
   tipoDoCanal,
 } from '../canais/estadoDoCanal';
+import { useVoltaDeQuemVeioDoAgente } from 'dashboard/routes/dashboard/autonomia/agentes/composables/useVoltaAoAgente';
 
 const props = defineProps({
   caixa: { type: Object, required: true },
@@ -64,10 +65,15 @@ const doCartao = computed(() => {
   return resto;
 });
 
-const listaDeCanais = computed(() => ({
-  name: 'settings_inbox_list',
-  params: { accountId: route.params.accountId },
-}));
+// #4147: quem veio do agente para o canal voltar a funcionar volta a ele por aqui; resolvido, é o botão principal.
+const voltaAoAgente = useVoltaDeQuemVeioDoAgente();
+const listaDeCanais = computed(
+  () =>
+    voltaAoAgente?.rota ?? {
+      name: 'settings_inbox_list',
+      params: { accountId: route.params.accountId },
+    }
+);
 const conversas = computed(() => ({
   name: 'inbox_dashboard',
   params: { accountId: route.params.accountId, inbox_id: props.caixa.id },
@@ -90,8 +96,12 @@ const conversas = computed(() => ({
         <router-link
           :to="listaDeCanais"
           data-voltar
-          :aria-label="$t('CANAIS_DE_ATENDIMENTO.CANAL.VOLTAR')"
-          :title="$t('CANAIS_DE_ATENDIMENTO.CANAL.VOLTAR')"
+          :aria-label="
+            voltaAoAgente?.rotulo ?? $t('CANAIS_DE_ATENDIMENTO.CANAL.VOLTAR')
+          "
+          :title="
+            voltaAoAgente?.rotulo ?? $t('CANAIS_DE_ATENDIMENTO.CANAL.VOLTAR')
+          "
           class="grid shrink-0 transition rounded-xl size-11 place-items-center text-white/80 hover:text-white hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white lg:hidden"
         >
           <span
@@ -164,7 +174,7 @@ const conversas = computed(() => ({
           class="i-lucide-arrow-left size-4 rtl:rotate-180"
           aria-hidden="true"
         />
-        {{ $t('CANAIS_DE_ATENDIMENTO.TITULO') }}
+        {{ voltaAoAgente?.rotulo ?? $t('CANAIS_DE_ATENDIMENTO.TITULO') }}
       </router-link>
 
       <CanaisHeroi
@@ -200,6 +210,14 @@ const conversas = computed(() => ({
           </p>
         </template>
         <template #acao>
+          <router-link
+            v-if="voltaAoAgente && !comProblema"
+            :to="voltaAoAgente.rota"
+            data-voltar-ao-agente
+            class="inline-flex items-center justify-center gap-2 px-4 text-sm font-semibold transition bg-white min-h-11 rounded-xl text-n-heroi hover:bg-white/90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+          >
+            {{ voltaAoAgente.rotulo }}
+          </router-link>
           <!-- #3683: com problema, no celular, "Ver as conversas" vira o atalho "Conversas" no canto do topo: o passo que
                resolve é a única ação grande. -->
           <router-link

@@ -2816,23 +2816,21 @@
         "PASSO": {
           "SEGUROS": "Falta trazer os seguros dos seus clientes.",
           "SEGUROS_ACAO": "Trazer os seguros",
-          "CANAL": "Falta colocar {nome} no WhatsApp oficial.",
+          "CANAL": "Falta colocar {nome} no WhatsApp.",
           "CANAL_ACAO": "Colocar no {canal}",
-          "CANAL_ESCOLHER": "Escolher o canal",
-          "CONECTAR": "Falta conectar o WhatsApp oficial da corretora.",
-          "CONECTAR_CELULAR": "O WhatsApp que você usa hoje é o do celular. Falta conectar o oficial.",
-          "CONECTAR_ACAO": "Conectar o WhatsApp oficial"
+          "CANAL_ESCOLHER": "Escolher o WhatsApp",
+          "CONECTAR": "Falta conectar o WhatsApp da corretora.",
+          "RECONECTAR": "Falta conectar o {canal}.",
+          "CONECTAR_ACAO": "Conectar o WhatsApp"
         },
         "DEPOIS": {
           "SEGUROS": "Depois de começar, falta trazer os seguros dos seus clientes.",
-          "CONECTAR": "Depois de começar, falta conectar o WhatsApp oficial da corretora.",
-          "CONECTAR_CELULAR": "Depois de começar, falta conectar o WhatsApp oficial. O que você usa hoje é o do celular."
+          "CONECTAR": "Depois de começar, falta conectar o WhatsApp da corretora."
         },
         "PRONTO": {
           "TITULO": "Para {nome} responder sobre o seguro do cliente",
           "SEGUROS": "Traga os seguros dos seus clientes.",
-          "CONECTAR": "Conecte o WhatsApp oficial. É só por ele que {nome} responde sobre seguro.",
-          "CONECTAR_CELULAR": "O que você usa hoje é o do celular. Conecte o WhatsApp oficial: é só por ele que {nome} responde sobre seguro."
+          "CONECTAR": "Conecte o WhatsApp da corretora."
         },
         "COLOCAR": {
           "TITULO": "Colocar {nome} no {canal}?",
