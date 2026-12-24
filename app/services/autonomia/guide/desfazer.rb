@@ -20,28 +20,45 @@ class Autonomia::Guide::Desfazer
   CARIMBOS = %w[updated_at last_activity_at].freeze
   # Cópia das etiquetas (taggings) na conversa: é refeita a partir delas, nunca comparada nem devolvida.
   COPIAS = { 'conversations' => %w[cached_label_list] }.freeze
+  # Dois desfazer cruzados (ou alguém salvando o mesmo registro) podem se travar: o banco derruba um, e ele recomeça.
+  TENTATIVAS = 3
 
   def initialize(execucao:, user:)
     @execucao = execucao
     @user = user
-    @relatorio = { 'desfeitas' => 0, 'conflitos' => [] }
-    @nao_recriados = Set.new
-    @efeitos = ::Autonomia::Guide::EfeitosDoDesfazer.new(execucao.account, user)
   end
 
   def perform
-    raise Recusado, I18n.t('autonomia.guide.undo.already_undone') if @execucao.desfeita?
-    raise Recusado, I18n.t('autonomia.guide.undo.expired') if @execucao.vencida?
-
-    ActiveRecord::Base.transaction do
-      voltar_tudo(@execucao.mudancas.reorder(ordem: :desc).to_a)
-      @execucao.update!(desfeita_em: Time.current, desfeita_por: @user, relatorio_desfazer: @relatorio)
-    end
+    voltar_ou_recomecar
     @efeitos.aplicar
     @relatorio
   end
 
   private
+
+  def voltar_ou_recomecar
+    tentativas ||= 1
+    voltar_de_uma_vez
+  rescue ActiveRecord::Deadlocked
+    raise if (tentativas += 1) > TENTATIVAS
+
+    @execucao.reload
+    retry
+  end
+
+  # Do zero a cada tentativa: o que a transação derrubada contou não aconteceu.
+  def voltar_de_uma_vez
+    raise Recusado, I18n.t('autonomia.guide.undo.already_undone') if @execucao.desfeita?
+    raise Recusado, I18n.t('autonomia.guide.undo.expired') if @execucao.vencida?
+
+    @relatorio = { 'desfeitas' => 0, 'conflitos' => [] }
+    @nao_recriados = Set.new
+    @efeitos = ::Autonomia::Guide::EfeitosDoDesfazer.new(@execucao.account, @user)
+    ActiveRecord::Base.transaction do
+      voltar_tudo(@execucao.mudancas.reorder(ordem: :desc).to_a)
+      @execucao.update!(desfeita_em: Time.current, desfeita_por: @user, relatorio_desfazer: @relatorio)
+    end
+  end
 
   def voltar_tudo(mudancas)
     pausadas = ::Autonomia::Guide::PausadasPeloBloco.new(mudancas)

@@ -149,7 +149,8 @@ describe('GuideComposer — arquivos', () => {
     expect(onSend).toHaveBeenCalledWith('');
   });
 
-  it('não envia enquanto um anexo ainda está subindo, e avisa', async () => {
+  // #4083 — a pessoa não espera a foto subir: envia, e a mensagem sai sozinha.
+  it('com o anexo ainda subindo, envia', async () => {
     const onSend = vi.fn(() => true);
     const wrapper = montar({
       onSend,
@@ -158,11 +159,86 @@ describe('GuideComposer — arquivos', () => {
     const textarea = wrapper.find('textarea');
     await textarea.setValue('lê isso');
 
+    expect(enviar(wrapper).attributes('disabled')).toBeUndefined();
     await textarea.trigger('keydown', { key: 'Enter' });
 
-    expect(onSend).not.toHaveBeenCalled();
-    expect(enviar(wrapper).attributes('disabled')).toBeDefined();
-    expect(wrapper.text()).toContain('AUTONOMIA_GUIDE.FILE.WAIT');
+    expect(onSend).toHaveBeenCalledWith('lê isso');
+  });
+
+  it('o anexo que falhou diz e sobe de novo com um toque', async () => {
+    const wrapper = montar({
+      arquivos: [{ id: 7, nome: 'logo.png', estado: 'erro', tipo: 'imagem' }],
+    });
+    const etiqueta = wrapper.find('[data-subir-de-novo]');
+
+    expect(etiqueta.text()).toContain('AUTONOMIA_GUIDE.FILE.NOT_UPLOADED');
+    expect(etiqueta.text()).toContain('AUTONOMIA_GUIDE.RETRY');
+    await etiqueta.trigger('click');
+
+    expect(wrapper.emitted('subirDeNovo')).toEqual([[7]]);
+  });
+
+  it('o recado da recusa some ao anexar ou enviar, não ao escrever', async () => {
+    const wrapper = montar({ recado: 'Esse arquivo é grande demais.' });
+    expect(wrapper.find('[data-recado]').text()).toBe(
+      'Esse arquivo é grande demais.'
+    );
+
+    await wrapper.find('textarea').setValue('resume');
+    expect(wrapper.emitted('recadoLido')).toBeUndefined();
+
+    await wrapper.trigger('drop', {
+      dataTransfer: { files: [new File(['x'], 'a.pdf')] },
+    });
+    expect(wrapper.emitted('recadoLido')).toHaveLength(1);
+
+    await enviar(wrapper).trigger('submit');
+    expect(wrapper.emitted('recadoLido')).toHaveLength(2);
+  });
+
+  it('a mensagem devolvida entra antes do que a pessoa já escreveu', async () => {
+    const wrapper = montar();
+    await wrapper.find('textarea').setValue('e avisa a Rita');
+
+    wrapper.vm.devolver('usa este logo');
+    await wrapper.vm.$nextTick();
+
+    expect(wrapper.find('textarea').element.value).toBe(
+      'usa este logo\ne avisa a Rita'
+    );
+  });
+
+  // #4083 — uma foto colada no meio da resposta prendia até o "pare".
+  it.each(['pare', ''])(
+    'com o Guia trabalhando, a foto pronta sai na hora (texto: "%s")',
+    async texto => {
+      const onSend = vi.fn(() => true);
+      const wrapper = montar({
+        onSend,
+        isBusy: true,
+        escreveNoMeio: true,
+        arquivos: [{ id: 1, nome: 'a.png', estado: 'pronto', tipo: 'imagem' }],
+      });
+      const textarea = wrapper.find('textarea');
+      await textarea.setValue(texto);
+
+      expect(enviar(wrapper).attributes('disabled')).toBeUndefined();
+      await textarea.trigger('keydown', { key: 'Enter' });
+
+      expect(onSend).toHaveBeenCalledWith(texto);
+    }
+  );
+
+  it('com o Guia trabalhando, o clipe e o arrastar continuam valendo', async () => {
+    const foto = new File(['png'], 'image.png', { type: 'image/png' });
+    const wrapper = montar({ isBusy: true, escreveNoMeio: true });
+
+    expect(
+      botao(wrapper, 'AUTONOMIA_GUIDE.FILE.ATTACH').attributes('disabled')
+    ).toBeUndefined();
+    await wrapper.trigger('drop', { dataTransfer: { files: [foto] } });
+
+    expect(wrapper.emitted('anexar')[0]).toEqual([foto]);
   });
 });
 
@@ -191,13 +267,13 @@ describe('GuideComposer — microfone ou enviar, como no WhatsApp', () => {
     expect(enviar(wrapper).exists()).toBe(true);
   });
 
-  it('anexo que falhou não conta: o microfone volta', () => {
+  it('anexo que falhou ainda espera o envio, que o sobe de novo', () => {
     const wrapper = montar({
       onEnviarVoz: vi.fn(),
-      arquivos: [{ id: 1, nome: 'a.exe', estado: 'erro' }],
+      arquivos: [{ id: 1, nome: 'a.png', estado: 'erro' }],
     });
 
-    expect(microfone(wrapper).exists()).toBe(true);
+    expect(enviar(wrapper).exists()).toBe(true);
   });
 
   it('não mostra o microfone onde o navegador não grava', () => {
@@ -257,7 +333,7 @@ describe('GuideComposer — gravando', () => {
 
     expect(enviarVoz().attributes('disabled')).toBeUndefined();
     expect(wrapper.text()).toContain('0:05');
-    expect(wrapper.find('[role="status"]').text()).toBe(
+    expect(wrapper.find('[data-anuncio-de-voz]').text()).toBe(
       'AUTONOMIA_GUIDE.VOICE.RECORDING'
     );
     wrapper.unmount();
@@ -302,7 +378,7 @@ describe('GuideComposer — gravando', () => {
     expect(gravador(wrapper).exists()).toBe(false);
     expect(onEnviarVoz).not.toHaveBeenCalled();
     expect(document.activeElement).toBe(wrapper.find('textarea').element);
-    expect(wrapper.find('[role="status"]').text()).toBe(
+    expect(wrapper.find('[data-anuncio-de-voz]').text()).toBe(
       'AUTONOMIA_GUIDE.VOICE.CANCELLED'
     );
     wrapper.unmount();
@@ -504,18 +580,15 @@ describe('GuideComposer — texto de quem responde (#3191, #3198)', () => {
     );
   });
 
-  // #4084 — a frase some quando a resposta chega; abaixo do campo, ela o fazia
-  // descer na hora em que a pessoa ia tocar.
-  it('o recado do trabalho em curso fica acima do campo', () => {
+  // #4084 — uma frase que aparece e some perto do campo o tira do lugar na hora em
+  // que a pessoa vai tocar. O andamento só o leitor de tela ouve; o campo diz o resto.
+  it('o andamento do trabalho não tira o campo do lugar', () => {
     const wrapper = montar({ isBusy: true, escreveNoMeio: true });
-    const recado = wrapper
-      .findAll('p')
-      .find(p => p.text().includes('WRITE_WHILE_WORKING')).element;
-    const campo = wrapper.get('textarea').element;
+    const andamento = wrapper
+      .findAll('[role="status"]')
+      .find(p => p.text().includes('WRITE_WHILE_WORKING'));
 
-    expect(
-      recado.compareDocumentPosition(campo) & Node.DOCUMENT_POSITION_FOLLOWING // eslint-disable-line no-bitwise
-    ).toBeTruthy();
+    expect(andamento.classes()).toContain('sr-only');
     wrapper.unmount();
   });
 });

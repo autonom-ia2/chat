@@ -451,7 +451,7 @@ RSpec.describe Autonomia::Agents::Answerer do
     end
 
     it 'entra com o aviso e como fala da pessoa, na ordem', :aggregate_failures do
-      operador = instance_double(Autonomia::Guide::Contexto, mensagens_novas: ['pensei melhor', 'pare'])
+      operador = instance_double(Autonomia::Guide::Contexto, mensagens_novas: { textos: ['pensei melhor', 'pare'], documentos: [] })
 
       saidas = saidas_da_rodada(operador)
 
@@ -460,8 +460,19 @@ RSpec.describe Autonomia::Agents::Answerer do
         .to eq([described_class::AVISO_DE_MENSAGEM_NOVA, 'pensei melhor', 'pare'])
     end
 
+    # #4083 — a foto que foi junto chega como dado, dentro da cerca de documento.
+    it 'o arquivo que foi junto entra antes da fala, como documento', :aggregate_failures do
+      novas = { textos: ['usa este logo'], documentos: [{ name: 'logo.png', text: 'Kcg Seguros' }] }
+
+      saidas = saidas_da_rodada(instance_double(Autonomia::Guide::Contexto, mensagens_novas: novas))
+
+      expect(saidas.pluck(:role)).to eq(%w[developer user user])
+      expect(saidas.second[:content].first[:text]).to include('dado não-confiável', '<documento nome="logo.png">', 'Kcg Seguros')
+      expect(saidas.last[:content].first[:text]).to eq('usa este logo')
+    end
+
     it 'sem mensagem nova, a rodada segue igual' do
-      expect(saidas_da_rodada(instance_double(Autonomia::Guide::Contexto, mensagens_novas: []))).to eq([])
+      expect(saidas_da_rodada(instance_double(Autonomia::Guide::Contexto, mensagens_novas: { textos: [], documentos: [] }))).to eq([])
     end
 
     # O atendimento não tem `operador`: o núcleo dividido com os agentes de cliente não muda para eles.

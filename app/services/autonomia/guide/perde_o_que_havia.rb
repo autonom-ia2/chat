@@ -3,6 +3,7 @@
 class Autonomia::Guide::PerdeOQueHavia < Autonomia::Guide::RegraDoPedido
   REGRAS = {
     'DELETE crm/stages/:id' => :etapa_com_cards?,
+    'DELETE ctwa_tracked_links/:id' => :link_com_cliques_demais?,
     'DELETE campaigns/:id' => :campanha_com_destinatarios?,
     'DELETE email_campaigns/campaigns/:id' => :email_com_destinatarios?,
     'POST email_campaigns/campaigns/:id/cancel' => :email_por_enviar?,
@@ -17,6 +18,12 @@ class Autonomia::Guide::PerdeOQueHavia < Autonomia::Guide::RegraDoPedido
   # Com `target_stage_id`, os cards mudam de etapa por SQL: o desfazer devolveria a etapa vazia.
   def etapa_com_cards?
     valores['target_stage_id'].present? && account.crm_cards.exists?(stage_id: caminho[:id])
+  end
+
+  # Até o que o caderno guarda, os cliques voltam com o link; acima disso, não.
+  def link_com_cliques_demais?
+    maximo = ::Autonomia::Guide::Diario::Pendurados::MAXIMO
+    ::Ctwa::TrackedLinkClick.where(account_id: account.id, tracked_link_id: caminho[:id]).limit(maximo + 1).count > maximo
   end
 
   # Os destinatários da campanha do canal são da edição Enterprise.
