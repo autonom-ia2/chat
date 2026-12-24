@@ -845,6 +845,10 @@ Rails.application.routes.draw do
             # #3158 (B8b) — a revisão de conversas em lote: o andamento e "ler as que faltam".
             get 'guide/revisoes/:id', to: 'guide_revisoes#show'
             post 'guide/revisoes/:id/continuar', to: 'guide_revisoes#continuar'
+            # #4086 — a conversa por voz: abrir, dar sinal de vida e encerrar.
+            post 'guide/voz', to: 'guide_voz#create'
+            patch 'guide/voz/:id', to: 'guide_voz#update'
+            delete 'guide/voz/:id', to: 'guide_voz#destroy'
             # #933 — o que o Guia lembra: o painel "O que eu sei".
             resources :guide_memorias, only: [:index, :update, :destroy]
             # #935 — o Guia volta sozinho: as vigias ("me avisa se…") e os avisos de cada pessoa.
