@@ -138,7 +138,8 @@ class Crm::MetaAds::ComentariosIa::Venda::Esperando
                                                       .perform.unscope(:order)
   end
 
-  # `sale_id`: a linha que "Chamar no WhatsApp" marca. `comment`: de onde a pessoa veio, para responder ali quando o Direct fechou.
+  # `sale_id`: a linha que "Chamar no WhatsApp" marca. `comment`: de onde a pessoa veio, para responder ali quando o Direct fechou
+  # (`perfil` é o do post, em Seus posts).
   def na_tela(linha)
     conversation = linha.conversation
     { id: conversation.display_id, sale_id: linha.sale&.id, kind: linha.kind, name: conversation.contact.name.presence,
@@ -153,6 +154,7 @@ class Crm::MetaAds::ComentariosIa::Venda::Esperando
   end
 
   def comentario(conversation)
-    conversation.additional_attributes.to_h['meta_ads_comment']&.slice('network', 'comment_id', 'post_id', 'ad_id')
+    comment = conversation.additional_attributes.to_h['meta_ads_comment']
+    comment&.slice('network', 'comment_id', 'post_id', 'ad_id')&.merge('perfil' => SeusPosts::Perfil.id_do(conversation.inbox.channel))
   end
 end
