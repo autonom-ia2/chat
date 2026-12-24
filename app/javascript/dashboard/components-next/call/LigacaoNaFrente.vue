@@ -30,11 +30,17 @@ const naFlutuante = computed(
 // Uma ligação de cada tipo ao mesmo tempo: o cartão do QR Code dá lugar ao outro, e os botões dos dois ficam à vista.
 const flutuante = useTemplateRef('flutuante');
 const { height: alturaDaOutra } = useElementSize(flutuante);
-const espacoDaOutra = computed(() =>
-  naFlutuante.value && alturaDaOutra.value
-    ? `${Math.ceil(alturaDaOutra.value) + 12}px`
-    : '0px'
+// Tocando, o cartão do QR Code é alto: com o teclado numérico do outro aberto, ele sobe só até onde "Atender" cabe.
+const tocandoWaha = computed(() =>
+  ligacoesWaha.ligacoes.some(({ estado }) => estado === ESTADOS.TOCANDO)
 );
+const espacoDaOutra = computed(() => {
+  if (!naFlutuante.value || !alturaDaOutra.value) return '0px';
+  const altura = `${Math.ceil(alturaDaOutra.value) + 12}px`;
+  return tocandoWaha.value
+    ? `clamp(0px, ${altura}, calc(100dvh - 29.5rem))`
+    : altura;
+});
 
 const { naFrente, algoNaFrente, gavetaAberta } = useJanelaAberta();
 const raiz = useTemplateRef('raiz');
@@ -45,9 +51,6 @@ useObservarJanelas(
 
 // No celular, o teclado cobre a página e esconderia "Atender": quando começa a tocar, ele desce e o texto fica no campo
 // (#4168). Depois dos cartões, que olham quem está escrevendo para não levar o foco.
-const tocandoWaha = computed(() =>
-  ligacoesWaha.ligacoes.some(({ estado }) => estado === ESTADOS.TOCANDO)
-);
 const tocando = computed(() => chamadas.hasIncomingCall || tocandoWaha.value);
 watch(
   tocando,

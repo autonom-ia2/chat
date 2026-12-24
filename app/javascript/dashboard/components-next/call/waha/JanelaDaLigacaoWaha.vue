@@ -966,19 +966,20 @@ onBeforeUnmount(() => {
   toque?.pause();
 });
 
-// Tocando com o celular deitado, os dois cartões não cabem um sobre o outro: ficam lado a lado.
+// Com o celular deitado, os dois cartões não cabem um sobre o outro: ficam lado a lado.
 const AO_LADO_DO_OUTRO =
-  '[@media(max-height:31rem)]:group-data-[duas]/ligacao:!w-[calc(50%-1.375rem-var(--guia-ao-lado,0px)/2)] [@media(max-height:31rem)]:group-data-[duas]/ligacao:ltr:!left-4 [@media(max-height:31rem)]:group-data-[duas]/ligacao:ltr:!right-auto [@media(max-height:31rem)]:group-data-[duas]/ligacao:rtl:!right-4 [@media(max-height:31rem)]:group-data-[duas]/ligacao:rtl:!left-auto';
-const NO_PE_DA_TELA_BAIXA = `[@media(max-height:31rem)]:!bottom-2 ${AO_LADO_DO_OUTRO}`;
+  '[@media(max-height:31rem)]:group-data-[duas]/ligacao:![--outra-ligacao:0px] [@media(max-height:31rem)]:group-data-[duas]/ligacao:!w-[calc(50%-1.375rem-var(--guia-ao-lado,0px)/2)] [@media(max-height:31rem)]:group-data-[duas]/ligacao:ltr:!left-4 [@media(max-height:31rem)]:group-data-[duas]/ligacao:ltr:!right-auto [@media(max-height:31rem)]:group-data-[duas]/ligacao:rtl:!right-4 [@media(max-height:31rem)]:group-data-[duas]/ligacao:rtl:!left-auto';
+const NO_PE_DA_TELA_BAIXA = '[@media(max-height:31rem)]:!bottom-2';
 // Abaixo do outro cartão de ligação, se houver, e dos botões da janela que os tem no alto (`--topo-da-ligacao`).
 const NO_ALTO =
   'top-[calc(var(--topo-da-ligacao,0.75rem)+var(--outra-ligacao,0px))]';
 const lugar = computed(() => {
   const { emCurso } = ligacoes;
-  // Tocando em tela baixa, o cartão precisa da altura toda.
+  // Tocando em tela baixa, o cartão precisa da altura toda; se nem assim cabe, os botões ficam e o alto dele sai.
   const noAlto = [
     NO_ALTO,
-    !emCurso && `[@media(max-height:31rem)]:!top-3 ${AO_LADO_DO_OUTRO}`,
+    !emCurso &&
+      '[@media(min-height:24.01rem)_and_(max-height:31rem)]:!top-3 [@media(max-height:24rem)]:!top-auto [@media(max-height:24rem)]:!bottom-2',
   ];
   if (!celular.value)
     return [
@@ -1009,7 +1010,7 @@ const lugar = computed(() => {
   <div
     v-show="ligacoes.ligacoes.length"
     class="fixed z-50 flex flex-col gap-3"
-    :class="lugar"
+    :class="[lugar, AO_LADO_DO_OUTRO]"
   >
     <Teleport
       v-for="ligacao in ligacoes.ligacoes"

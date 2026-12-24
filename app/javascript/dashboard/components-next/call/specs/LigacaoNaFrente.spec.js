@@ -177,8 +177,16 @@ describe('LigacaoNaFrente', () => {
     if (deToque) {
       // Mexer na ligação ainda não é sair do campo; tocar em outro lugar é.
       const apertar = el =>
-        el.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
+        el.dispatchEvent(
+          new MouseEvent('mousedown', { bubbles: true, cancelable: true })
+        );
       apertar(naTela('[data-atender]'));
+      expect(salvar).not.toHaveBeenCalled();
+      // A sugestão da lista segura o foco do campo: tocar nela não é sair.
+      const sugestao = document.createElement('li');
+      sugestao.addEventListener('mousedown', e => e.preventDefault());
+      gaveta.append(sugestao);
+      apertar(sugestao);
       expect(salvar).not.toHaveBeenCalled();
       apertar(gaveta);
       apertar(gaveta);
@@ -199,6 +207,11 @@ describe('LigacaoNaFrente', () => {
     mocks.chamadas.hasIncomingCall = true;
     await quadro();
     expect(espaco()).toBe('112px');
+
+    // Tocando, o cartão do QR Code sobe só até onde "Atender" ainda cabe.
+    mocks.waha.ligacoes = [{ id: 1, estado: 'tocando' }];
+    await quadro();
+    expect(espaco()).toContain('112px, calc(100dvh');
   });
 
   it('a janela antiga fica no meio da tela; a gaveta, não', async () => {
