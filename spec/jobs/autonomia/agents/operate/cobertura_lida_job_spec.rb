@@ -99,6 +99,18 @@ RSpec.describe Autonomia::Agents::Operate::CoberturaLidaJob, :aggregate_failures
       expect(falas).to eq(['Cobre, sim.'])
     end
 
+    it 'ele consulta o seguro antes de falar, e não responde só pela conversa' do
+      rodar
+
+      expect(pedidos.sole[:tools].pluck(:name)).to include('seguros_do_cliente')
+      expect(pedidos.sole[:primeira_ferramenta]).to eq('seguros_do_cliente')
+    end
+
+    it 'sem a consulta entre as ferramentas dele, nada é obrigado' do
+      expect(Autonomia::Agents::Operate::DesfechoDaVolta.new.ferramenta([{ type: 'web_search' }])).to be_nil
+      expect(Autonomia::Agents::Operate::DesfechoDaVolta.new.ferramenta(nil)).to be_nil
+    end
+
     it 'a pergunta feita em áudio chega escrita' do
       pergunta.update!(content: nil)
       pergunta.attachments.create!(account: account, file_type: :audio, meta: { 'transcribed_text' => 'cobre o retrovisor?' })

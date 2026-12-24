@@ -2,6 +2,9 @@
 # própria resposta. Só a que não responde nada fica sem sair: ele tenta mais uma vez no mesmo turno (`InsistirNaVolta`), e depois o turno
 # cala (`VoltaDoSeguro`). A que responde uma parte, ou diz que não deu para confirmar, sai, e a equipe completa. "Isso não aparece na sua
 # apólice", com ela lida, é resposta inteira.
+#
+# ELE SEMPRE CONSULTA ANTES DE FALAR (`ferramenta`): a volta existe porque o seguro mudou, e a resposta tirada só da conversa repete o "não
+# consegui confirmar" de antes.
 class Autonomia::Agents::Operate::DesfechoDaVolta
   CAMPO = 'desfecho_da_volta'.freeze
   RESPONDEU = 'respondeu'.freeze
@@ -9,6 +12,7 @@ class Autonomia::Agents::Operate::DesfechoDaVolta
   NAO_RESPONDEU = 'nao_respondeu'.freeze
   # O motivo do silêncio quando nem a segunda ida respondeu.
   NEM_DE_NOVO = 'nao_respondeu_de_novo'.freeze
+  FERRAMENTA = 'seguros_do_cliente'.freeze
   VALORES = [RESPONDEU, COM_A_EQUIPE, NAO_RESPONDEU].freeze
   PROPRIEDADE = {
     type: 'string', enum: VALORES,
@@ -32,6 +36,9 @@ class Autonomia::Agents::Operate::DesfechoDaVolta
     { name: "#{base[:name]}_volta",
       schema: formato.merge(properties: formato[:properties].merge(CAMPO.to_sym => PROPRIEDADE), required: formato[:required] + [CAMPO]) }
   end
+
+  # A que o modelo chama na primeira ida, quando ela está entre as do agente (`ResponsesClient#create_with_tool_executor`).
+  def ferramenta(oferecidas) = (FERRAMENTA if Array(oferecidas).pluck(:name).include?(FERRAMENTA))
 
   # resposta: o hash do modelo, ou nil quando a IA falhou.
   def ler(resposta)
