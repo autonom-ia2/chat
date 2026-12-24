@@ -170,7 +170,7 @@ RSpec.describe Carteira::PessoaDoCanal, :aggregate_failures do
       outra = no_site
       disse(outra, "Meu CPF é #{cpf}")
       expect(situacao(outra, placa: 'ABC1D23')).to eq('nao_bateu')
-      expect(situacao(outra, **certo)).to eq('muitas_tentativas')
+      expect(situacao(outra, **certo)).to eq('nao_bateu')
     end
 
     it 'quem já foi reconhecido segue sendo atendido, e o que bate não gasta tentativa' do

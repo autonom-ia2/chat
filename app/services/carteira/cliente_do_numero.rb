@@ -202,8 +202,9 @@ class Carteira::ClienteDoNumero
 
   def conferir(documento, dados)
     na_confirmacao do |guardada|
-      next :muitas_tentativas if erros_recentes(guardada) >= ERROS_MAXIMOS || !@erros_do_cpf.tentar?(documento)
-      next errou(guardada) unless bate?(documento, dados)
+      next :muitas_tentativas if erros_recentes(guardada) >= ERROS_MAXIMOS
+      # O CPF que já errou demais responde como o que não bate (Carteira::ErrosDoCpf).
+      next errou(guardada) unless @erros_do_cpf.tentar?(documento) && bate?(documento, dados)
 
       @erros_do_cpf.bateu(documento)
       agora = Time.current
