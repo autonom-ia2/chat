@@ -35,18 +35,9 @@ vi.mock('dashboard/api/comentariosIa', () => ({
   },
 }));
 // Comentários (#2196): o adaptador do Instagram responde sem chamar a API.
-vi.mock('../components/comentarios/comentariosInstagram', async () => {
-  const real = await vi.importActual(
-    '../components/comentarios/comentariosInstagram'
-  );
-  return {
-    default: {
-      listar: vi.fn(),
-      podeEntrar: real.podeEntrar,
-      PERMISSOES_PARA_ENTRAR: real.PERMISSOES_PARA_ENTRAR,
-    },
-  };
-});
+vi.mock('../components/comentarios/comentariosInstagram', () => ({
+  default: { listar: vi.fn() },
+}));
 vi.mock('vue-router', () => ({
   useRoute: () => ({ params: { accountId: '18' }, query: {} }),
   useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
