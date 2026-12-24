@@ -566,6 +566,12 @@ RSpec.describe 'O seguro com a equipe', :aggregate_failures, type: :request do
         expect(registros.last.metadata['passo']).to eq('passou')
       end
 
+      it 'dois assuntos na mesma mensagem: um toque resolve os dois' do
+        o_agente_passou!(pdf: 'mandar')
+        o_agente_passou!(parcela: true)
+        expect(registros.last.metadata).to include('motivo' => 'SEM_PDF', 'apolice' => apolice.id, 'assuntos' => contain_exactly('pdf', 'parcela'))
+      end
+
       it 'o que ele pergunta das coberturas o agente responde, sem faixa' do
         lido!(apolice)
         expect(o_agente_passou!(cobertura: true)).to eq('seguros')
@@ -619,6 +625,129 @@ RSpec.describe 'O seguro com a equipe', :aggregate_failures, type: :request do
       tocar('tentar')
       o_agente_volta!
       expect(falas).to eq(['Vale até março.'])
+    end
+
+    describe 'depois das 24 horas do WhatsApp' do
+      def avisar(evento, mensagem)
+        Carteira::ComAEquipeListener.instance.public_send(evento, Events::Base.new(evento, Time.current, message: mensagem))
+      end
+
+      def escrever(tipo, texto, **mais)
+        create(:message, account: account, conversation: conversa, inbox: canal.inbox, message_type: tipo, content: texto, **mais)
+      end
+
+      def mandar_o_modelo!(quem: ana)
+        escrever(:outgoing, 'Olá! Podemos continuar?', sender: quem, additional_attributes: { template_params: { name: 'retomar' } })
+      end
+
+      def o_cliente_volta!
+        mensagem = escrever(:incoming, 'Oi, pode sim')
+        expect { avisar(:message_created, mensagem) }.to have_enqueued_job(Carteira::ComAEquipeJob)
+        o_agente_volta!
+      end
+
+      def fala = conversa.messages.reload.where(sender_type: 'AgentBot', private: false).last
+
+      def falhou!(mensagem = fala)
+        mensagem.update!(status: :failed, external_error: 'recusada')
+        avisar(:message_updated, mensagem)
+      end
+
+      it 'resolvida com 25 horas: vale, a IA não roda, e o agente responde quando o cliente volta' do
+        o_agente_passou!
+        travel_to(25.hours.from_now)
+        expect(faixa).to include('estado' => 'pedindo', 'foraDoPrazo' => true, 'chamado' => false)
+        expect(escolher!).to include('estado' => 'esperando', 'podeDesfazer' => true)
+
+        o_agente_volta!
+        expect(notas).to be_empty
+        expect(falas).to be_empty
+        expect(Carteira::Confirmacao.sole.documento).to eq(cpf)
+        expect(conversa.reload.assignee).to eq(ana)
+        expect(faixa).to include('estado' => 'esperando', 'podeDesfazer' => false, 'chamado' => false)
+
+        mandar_o_modelo!
+        expect(faixa).to include('estado' => 'esperando', 'chamado' => true)
+
+        travel_to(3.hours.from_now)
+        o_cliente_volta!
+        expect(falas).to eq(['Vale até março.'])
+        expect(notas.sole).to include('foi resolvido', 'escrever de novo')
+        expect(conversa.reload).to have_attributes(assignee: nil, ai_assignee: vinculo.agent_bot)
+        expect(faixa).to be_nil
+      end
+
+      it 'quem chamou com o modelo e ficou com a conversa não impede o agente' do
+        bruno = create(:user, account: account, role: :agent, name: 'Bruno Exemplo')
+        o_agente_passou!
+        travel_to(25.hours.from_now)
+        escolher!
+        o_agente_volta!
+        mandar_o_modelo!(quem: bruno)
+        conversa.reload.update!(assignee: bruno)
+        o_cliente_volta!
+        expect(falas).to eq(['Vale até março.'])
+      end
+
+      it 'a pessoa que respondeu o cliente quando ele voltou cala o agente' do
+        o_agente_passou!
+        travel_to(25.hours.from_now)
+        escolher!
+        o_agente_volta!
+        escrever(:incoming, 'Oi')
+        escrever(:outgoing, 'Vale até março.', sender: ana)
+        o_agente_volta!
+        expect(falas).to be_empty
+        expect(faixa).to be_nil
+      end
+
+      it 'o prazo que acaba entre o toque e a fala: a que não saiu não conta, e o agente espera o cliente' do
+        o_agente_passou!
+        escolher!
+        o_agente_volta!
+        expect(faixa).to be_nil
+
+        travel_to(25.hours.from_now)
+        falhou!
+        expect(conversa.reload.assignee).to eq(ana)
+        expect(faixa).to include('estado' => 'esperando', 'chamado' => false)
+        o_cliente_volta!
+        expect(falas).to eq(['Vale até março.'] * 2)
+      end
+
+      it 'a fala que falha depois de respondida volta para a equipe, e "Tentar de novo" manda outra' do
+        o_agente_passou!
+        escolher!
+        o_agente_volta!
+        expect(registros.last.metadata['passo']).to eq('respondido')
+
+        falhou!
+        expect(conversa.reload.assignee).to eq(ana)
+        expect(faixa).to include('estado' => 'falhou')
+
+        tocar('tentar')
+        o_agente_volta!
+        expect(falas.size).to eq(2)
+        expect(fala).not_to be_failed
+        expect(faixa).to be_nil
+      end
+
+      it 'a que falhou e foi reenviada pela conversa também responde' do
+        o_agente_passou!
+        escolher!
+        o_agente_volta!
+        falhou!
+        fala.update!(status: :sent)
+        expect(faixa).to be_nil
+      end
+
+      it 'a falha de outra mensagem do agente não reabre a pergunta' do
+        o_agente_passou!
+        escolher!
+        o_agente_volta!
+        falhou!(escrever(:outgoing, 'Mais alguma coisa?', sender: vinculo.agent_bot))
+        expect(registros.last.metadata['passo']).to eq('respondido')
+      end
     end
 
     it 'a conversa que outra pessoa assumiu depois do toque fica com ela' do

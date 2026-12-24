@@ -9,11 +9,13 @@ import { semPontoSolto } from '../../../carteira/semPontoSolto';
 // #4148 — por que o agente passou a pergunta sobre o seguro, no alto da
 // conversa: uma frase, o seguro de que ela fala (quando há um) e o botão que
 // resolve. Resolvido, a faixa diz que o agente vai responder, com "Desfazer".
+// Passadas as 24 horas do WhatsApp, ela não promete isso: o botão é o do modelo
+// de mensagem, que chama o cliente de volta.
 const props = defineProps({
   // 'QUEM' | 'CONFERIR' | 'SEM_SEGURO' | 'SEM_PDF' | 'PDF_DIFERENTE' |
   // 'PDF_NAO_CONFIRMADO' | 'PDF_DE_OUTRO' | 'FALTA_DADO'
   motivo: { type: String, required: true },
-  // 'pedindo' | 'pronto' | 'lendo' | 'falhou'
+  // 'pedindo' | 'pronto' | 'lendo' | 'esperando' | 'falhou'
   estado: { type: String, default: 'pedindo' },
   nome: { type: String, default: '' },
   // "Auto · Seguradora Exemplo · Onix 2022"
@@ -32,9 +34,20 @@ const props = defineProps({
   naoLeu: { type: Boolean, default: false },
   // Tocou em "Não é": dá para voltar atrás.
   podeDesfazer: { type: Boolean, default: false },
+  // Só um modelo de mensagem chama o cliente agora, e ninguém mandou ainda.
+  faltaChamar: { type: Boolean, default: false },
+  // A caixa tem modelo para escolher.
+  temModelo: { type: Boolean, default: false },
   ocupado: { type: Boolean, default: false },
 });
-const emit = defineEmits(['resolver', 'ver', 'naoE', 'desfazer', 'tentar']);
+const emit = defineEmits([
+  'resolver',
+  'ver',
+  'naoE',
+  'desfazer',
+  'tentar',
+  'chamar',
+]);
 
 const { t } = useI18n();
 const ts = (chave, valores = { nome: props.nome }) =>
@@ -47,7 +60,13 @@ const { width } = useElementSize(raiz);
 const larga = computed(() => width.value >= LARGURA_DE_UMA_LINHA);
 
 const pedindo = computed(() => props.estado === 'pedindo');
-const FRASES = { pronto: 'PRONTO', lendo: 'PRONTO_LENDO', falhou: 'FALHOU' };
+const esperando = computed(() => props.estado === 'esperando');
+const FRASES = {
+  pronto: 'PRONTO',
+  lendo: 'PRONTO_LENDO',
+  esperando: 'RESOLVIDO',
+  falhou: 'FALHOU',
+};
 const PEDEM_PDF = ['SEM_SEGURO', 'SEM_PDF', 'PDF_DE_OUTRO'];
 // As perguntas de "É" e "Não é".
 const PERGUNTAS = ['CONFERIR', 'PDF_NAO_CONFIRMADO'];
@@ -56,12 +75,23 @@ const textos = computed(() =>
 );
 const frase = computed(() => {
   if (pedindo.value) return ts(`${textos.value}.FRASE`);
+  if (props.estado === 'lendo' && props.faltaChamar) return ts('LENDO_O_PDF');
   // Confirmado o PDF que ele pediu, é o arquivo que sai.
   return props.estado === 'pronto' && props.motivo === 'PDF_NAO_CONFIRMADO'
     ? ts('PRONTO_PARA_MANDAR')
     : ts(FRASES[props.estado]);
 });
-const semResposta = computed(() => pedindo.value || props.estado === 'falhou');
+// O que acontece depois das 24 horas, dito antes do toque e depois dele.
+const depois = computed(() => {
+  if (esperando.value) return ts(props.faltaChamar ? 'CHAME' : 'CHAMADO');
+  return props.faltaChamar && props.estado !== 'falhou' ? ts('DEPOIS') : '';
+});
+const chamando = computed(
+  () => esperando.value && props.faltaChamar && props.temModelo
+);
+const comBotao = computed(
+  () => pedindo.value || props.estado === 'falhou' || chamando.value
+);
 const dono = computed(() => {
   const { segurado, outroNome, outroDocumento } = props;
   if (!pedindo.value) return '';
@@ -71,7 +101,7 @@ const dono = computed(() => {
     : ts('NO_NOME_DE', { segurado });
 });
 const mostraSeguro = computed(
-  () => props.estado !== 'falhou' && Boolean(props.seguro)
+  () => !['falhou', 'esperando'].includes(props.estado) && Boolean(props.seguro)
 );
 const conferindo = computed(
   () => pedindo.value && PERGUNTAS.includes(props.motivo)
@@ -85,6 +115,7 @@ const semDestaque = computed(
   () => conferindo.value && (props.outroNome || props.outroDocumento)
 );
 const principal = computed(() => {
+  if (chamando.value) return { evento: 'chamar', texto: 'ESCOLHER_MODELO' };
   if (!pedindo.value) return { evento: 'tentar', texto: 'TENTAR_DE_NOVO' };
   if (verAntes.value) return { evento: 'ver', texto: `${props.motivo}.VER` };
   return { evento: 'resolver', texto: `${textos.value}.BOTAO` };
@@ -96,6 +127,7 @@ const APARENCIAS = {
     'bg-n-blue-3 text-n-blue-11',
   ],
   pronto: ['i-lucide-check', 'bg-n-teal-3 text-n-teal-11'],
+  esperando: ['i-lucide-check', 'bg-n-teal-3 text-n-teal-11'],
   falhou: ['i-lucide-circle-alert', 'bg-n-ruby-3 text-n-ruby-11'],
 };
 const aparencia = computed(() => APARENCIAS[props.estado]);
@@ -120,6 +152,7 @@ const TOQUES = {
   naoE: () => emit('naoE'),
   desfazer: () => emit('desfazer'),
   tentar: () => emit('tentar'),
+  chamar: () => emit('chamar'),
 };
 const tocar = evento => {
   if (Date.now() - trocouEm >= TOQUE_REPETIDO_MS) TOQUES[evento]();
@@ -163,6 +196,13 @@ const tocar = evento => {
         >
           {{ semPontoSolto(seguro) }}
         </p>
+        <p
+          v-if="depois"
+          data-depois
+          class="m-0 text-sm leading-5 text-pretty text-n-slate-11"
+        >
+          {{ depois }}
+        </p>
         <Button
           v-if="podeVerDeNovo"
           type="button"
@@ -175,7 +215,7 @@ const tocar = evento => {
       </div>
     </div>
     <div
-      v-if="semResposta"
+      v-if="comBotao"
       class="flex flex-wrap gap-3"
       :class="larga ? 'shrink-0' : 'w-full'"
     >

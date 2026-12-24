@@ -3,6 +3,10 @@ import { computed, ref, useTemplateRef, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRouter } from 'vue-router';
 import { useAlert } from 'dashboard/composables';
+import { useMapGetter } from 'dashboard/composables/store';
+import { ABRIR_MODELOS_DO_WHATSAPP } from 'dashboard/components-next/conversa-canal/pele';
+import { sairDaSelecao } from 'dashboard/components-next/conversa-canal/encaminhar/selecaoParaEncaminhar';
+import { emitter } from 'shared/helpers/mitt';
 import { carteiraFonteReal } from '../../../fonte/carteiraFonteReal';
 import { destinoDoCard } from '../../../carteira/cardNoCrm';
 import { chaveDaRecusa } from '../../../carteira/recusas';
@@ -21,6 +25,9 @@ import QuemEOCliente from './QuemEOCliente.vue';
 const props = defineProps({
   conversa: { type: Object, required: true },
 });
+// A faixa já diz que passaram as 24 horas e o que fazer, ou que é só esperar: o
+// aviso geral da conversa não repete, nem pede outro modelo.
+const emit = defineEmits(['cuidaDoPrazo']);
 
 const NAO_DEU = 'RELACIONAMENTOS_CARTEIRA.GAVETA.AVISOS.NAO_DEU';
 // O seguro já está na carteira, e só o PDF dele falta.
@@ -58,6 +65,27 @@ const pergunta = computed(() =>
   [dados.value?.evento, dados.value?.pdf].join(':')
 );
 const visto = computed(() => vistoEm.value === pergunta.value);
+
+// Passadas as 24 horas do WhatsApp, só um modelo de mensagem chama o cliente. O
+// que a equipe já mandou não é pedido de novo.
+const faltaChamar = computed(() =>
+  Boolean(dados.value?.foraDoPrazo && !dados.value.chamado)
+);
+watch(
+  () => Boolean(dados.value?.foraDoPrazo && dados.value.estado !== 'falhou'),
+  cuida => emit('cuidaDoPrazo', cuida),
+  { immediate: true }
+);
+const modelosDaCaixa = useMapGetter('inboxes/getWhatsAppTemplates');
+const temModelo = computed(() =>
+  Boolean(modelosDaCaixa.value(props.conversa.inbox_id)?.length)
+);
+// No modo seleção do encaminhar, a caixa de resposta, que abre a escolha do
+// modelo, está escondida.
+const chamar = () => {
+  sairDaSelecao();
+  emitter.emit(ABRIR_MODELOS_DO_WHATSAPP);
+};
 
 const tentar = async (acao, corpo) => {
   const recusa = await agir(acao, corpo);
@@ -234,11 +262,12 @@ const AO_RESOLVER = {
 };
 const AO_VER = { CONFERIR: abrirGaveta, PDF_NAO_CONFIRMADO: abrirOPdf };
 
-// O que muda a resposta do servidor sem passar por aqui: uma mensagem nova, a
-// conversa mudar de mão ou de situação.
+// O que muda a resposta do servidor sem passar por aqui: uma mensagem nova, ou a
+// que o canal não entregou, a conversa mudar de mão ou de situação.
 watch(
   () => [
     props.conversa.messages?.at(-1)?.id,
+    props.conversa.messages?.at(-1)?.status === 'failed',
     props.conversa.meta?.assignee?.id,
     props.conversa.status,
   ],
@@ -262,12 +291,15 @@ watch(
       :outro-documento="dados.outroDocumento"
       :nao-leu="dados.naoLeu"
       :pode-desfazer="dados.podeDesfazer"
+      :falta-chamar="faltaChamar"
+      :tem-modelo="temModelo"
       :ocupado="ocupado"
       @resolver="AO_RESOLVER[dados.motivo]()"
       @ver="AO_VER[dados.motivo]()"
       @nao-e="tentar('nao_e')"
       @desfazer="tentar('desfazer')"
       @tentar="tentar('tentar')"
+      @chamar="chamar"
     />
     <QuemEOCliente
       ref="quem"

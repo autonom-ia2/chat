@@ -43,6 +43,18 @@ const escolhido = ref(null);
 const documento = ref('');
 let pedido = 0;
 
+// O CPF que ele mandou na conversa e não está em cadastro nenhum: dito uma vez,
+// no alto, porque não diz qual deles ele é.
+const finalQueEleMandou = computed(
+  () => achados.value.find(({ soDaConversa }) => soDaConversa)?.finalDoDocumento
+);
+const fraseDaLista = computed(() => {
+  const chave = termo.value ? 'ACHADOS' : 'PARECIDOS';
+  return finalQueEleMandou.value
+    ? te(`${chave}_COM_CPF`, { final: finalQueEleMandou.value })
+    : te(chave);
+});
+
 const procurar = async () => {
   pedido += 1;
   const meu = pedido;
@@ -81,6 +93,15 @@ const medir = () => {
 };
 useResizeObserver(lista, medir);
 watch([achados, lista], medir, { flush: 'post' });
+// O último toque em "Ver mais clientes" não vale no botão que nasce no lugar.
+const TOQUE_REPETIDO_MS = 1000;
+let acabouEm = 0;
+watch(temAbaixo, () => {
+  acabouEm = Date.now();
+});
+const nenhumDestes = () => {
+  if (Date.now() - acabouEm >= TOQUE_REPETIDO_MS) emit('guardar');
+};
 const verMais = () => {
   const { top, bottom } = lista.value.getBoundingClientRect();
   const cortado = [...lista.value.children].find(
@@ -254,13 +275,20 @@ defineExpose({
           />
         </div>
         <fieldset v-else class="min-w-0 p-0 m-0 border-0">
-          <legend class="p-0 mb-2 text-sm text-n-slate-11">
-            {{ te(termo ? 'ACHADOS' : 'PARECIDOS') }}
+          <legend
+            class="p-0 mb-2 text-sm leading-5 text-pretty text-n-slate-11"
+          >
+            {{ fraseDaLista }}
           </legend>
           <!-- A lista rola por dentro: o botão fica sempre à vista. -->
           <ul
             ref="lista"
-            class="flex flex-col gap-4 p-1 -m-1 overflow-y-auto list-none motion-safe:scroll-smooth max-h-[max(10rem,calc(100dvh-25.5rem))] sm:gap-6 sm:max-h-[max(10rem,calc(100dvh-21rem))]"
+            class="flex flex-col gap-4 p-1 -m-1 overflow-y-auto list-none motion-safe:scroll-smooth sm:gap-6"
+            :class="
+              finalQueEleMandou
+                ? 'max-h-[max(10rem,calc(100dvh-26.75rem))] sm:max-h-[max(10rem,calc(100dvh-22.25rem))]'
+                : 'max-h-[max(10rem,calc(100dvh-25.5rem))] sm:max-h-[max(10rem,calc(100dvh-21rem))]'
+            "
             @scroll.passive="medir"
           >
             <li v-for="cliente in achados" :key="cliente.id">
@@ -316,7 +344,7 @@ defineExpose({
               class="min-h-11"
               data-nenhum
               :label="te('NENHUM_DESTES')"
-              @click="emit('guardar')"
+              @click="nenhumDestes"
             />
           </div>
         </fieldset>

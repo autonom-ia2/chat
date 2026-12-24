@@ -4,6 +4,8 @@
 #
 # Ninguém fala por cima de ninguém: a ligação e o turno em curso esperam, e a pergunta que uma pessoa da equipe já respondeu não é respondida
 # de novo (o que foi resolvido vale do mesmo jeito). Se o agente não consegue, a conversa volta para quem estava com ela.
+#
+# Passadas as 24 horas do WhatsApp, o que foi resolvido também vale, e a IA não roda: a resposta espera o cliente escrever (ESPERANDO).
 class Carteira::ComAEquipe::Andar
   EQUIPE = Carteira::ComAEquipe
   OPERATE = Autonomia::Agents::Operate
@@ -30,6 +32,14 @@ class Carteira::ComAEquipe::Andar
     falhou
   end
 
+  # O canal não entregou a resposta do agente: ela não conta, nem depois de RESPONDIDO.
+  def nao_saiu(mensagem)
+    return unless @conversa && ultimo? && [EQUIPE::APLICANDO, EQUIPE::RESPONDIDO].include?(passo)
+
+    evento = EQUIPE::Evento.new(@registro)
+    falhou if evento.resposta?(mensagem) && evento.motivo_para_calar(@conversa).nil?
+  end
+
   # O passo em que parou: quem espera volta por ele.
   attr_reader :registro
 
@@ -40,6 +50,7 @@ class Carteira::ComAEquipe::Andar
     when EQUIPE::LENDO then conferir_a_leitura
     when EQUIPE::PRONTO then (responder if aplicar)
     when EQUIPE::APLICANDO then responder
+    when EQUIPE::ESPERANDO then retomar
     end
   end
 
@@ -116,6 +127,17 @@ class Carteira::ComAEquipe::Andar
     @registro
   end
 
+  # O cliente voltou a escrever. Quem o chamou com o modelo de mensagem esperava o agente: a conversa dela também é dele.
+  def retomar
+    return if EQUIPE.fora_do_prazo?(@conversa)
+
+    quem_chamou = EQUIPE.modelo_enviado(@conversa, @registro)&.sender_id
+    return unless seguir(EQUIPE::APLICANDO, retomada: true, com: quem_chamou || dados['com'])
+
+    voltar_se_parar
+    responder
+  end
+
   def responder
     evento = EQUIPE::Evento.new(@registro)
     return fim if evento.motivo_para_calar(@conversa)
@@ -130,6 +152,7 @@ class Carteira::ComAEquipe::Andar
   def falar(evento)
     motivo = o_que_falta_no_pdf
     return perguntar(motivo, aplicado: nil, leitura: nil) if motivo
+    return esperar_o_cliente if EQUIPE.fora_do_prazo?(@conversa)
 
     falou?(evento) || evento.motivo_para_calar(@conversa) ? fim : falhou
   end
@@ -184,10 +207,20 @@ class Carteira::ComAEquipe::Andar
     nil
   end
 
+  # -> nil
+  def esperar_o_cliente
+    seguir(EQUIPE::ESPERANDO, volta: nil)
+    nil
+  end
+
   # A conversa que o agente recebeu de volta e não respondeu é de quem estava com ela, mesmo que ele tenha anotado outro motivo. -> nil
   def falhou
-    @conversa&.with_lock { EQUIPE::Devolver.new(@conversa, @registro).voltar_para_a_equipe }
-    seguir(EQUIPE::FALHOU, volta: nil) if @conversa
+    return if @conversa.nil?
+
+    @conversa.with_lock { EQUIPE::Devolver.new(@conversa, @registro).voltar_para_a_equipe }
+    return esperar_o_cliente if dados['aplicado'] && EQUIPE.fora_do_prazo?(@conversa)
+
+    seguir(EQUIPE::FALHOU, volta: nil)
     nil
   end
 end

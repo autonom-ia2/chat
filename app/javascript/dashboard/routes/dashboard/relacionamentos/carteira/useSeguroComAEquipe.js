@@ -6,7 +6,10 @@ import SeguroComAEquipeAPI from 'dashboard/api/seguroComAEquipe';
 
 export const RELER_EM_MS = 3000;
 export const TENTAR_EM_MS = 15000;
-const EM_ANDAMENTO = ['lendo', 'pronto'];
+// "Esperando" o cliente não anda sozinho, a não ser enquanto o "Desfazer" vale.
+const emAndamento = novo =>
+  ['lendo', 'pronto'].includes(novo?.estado) ||
+  (novo?.estado === 'esperando' && novo.podeDesfazer);
 
 export const useSeguroComAEquipe = conversaId => {
   const dados = ref(null);
@@ -17,7 +20,7 @@ export const useSeguroComAEquipe = conversaId => {
   const receber = novo => {
     dados.value = novo ?? null;
     clearTimeout(relogio);
-    if (EM_ANDAMENTO.includes(novo?.estado))
+    if (emAndamento(novo))
       // eslint-disable-next-line no-use-before-define
       relogio = setTimeout(carregar, RELER_EM_MS);
   };

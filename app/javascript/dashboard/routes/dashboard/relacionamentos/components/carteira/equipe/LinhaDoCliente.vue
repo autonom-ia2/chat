@@ -12,9 +12,10 @@ const props = defineProps({
 });
 
 const { t } = useI18n();
-// O CPF que só ele disse, na conversa, não prova que esta é a ficha dele.
+// O CPF que só ele disse, na conversa, não prova que esta é a ficha dele: quem o
+// mostra é o alto da lista.
 const chaveDoFinal = computed(() => {
-  if (props.cliente.soDaConversa) return 'FINAL_QUE_ELE_MANDOU';
+  if (props.cliente.soDaConversa) return 'SEM_CPF';
   return props.cliente.empresa ? 'FINAL_DO_CNPJ' : 'FINAL_DO_CPF';
 });
 </script>

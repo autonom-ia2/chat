@@ -12,6 +12,8 @@ class Carteira::ComAEquipe::Evento
     Carteira::Coberturas::PARCELA => 'Ele perguntou de parcela: consulte com `parcela` true.',
     Carteira::Coberturas::PDF => 'Ele pediu a apólice: consulte com `pdf` "mandar".'
   }.freeze
+  # Resolvido depois das 24 horas: a volta espera o cliente escrever.
+  RETOMADA = 'Ele acabou de escrever de novo. Se a última mensagem dele trouxer outro pedido, responda junto.'.freeze
   # O turno do cliente que teve a resposta em mãos, enquanto a volta não sai.
   ENTREGUE = 'carteira:com_a_equipe:entregue:%<marca>s'.freeze
   FALA_DO_TURNO = Autonomia::Agents::Tools::EventoDaCobertura::FALA_DO_TURNO
@@ -45,26 +47,38 @@ class Carteira::ComAEquipe::Evento
     Redis::Alfred.set(chave_da_entrega, turno, ex: 1.day.to_i) unless respondida?(conversa)
   end
 
-  # O `LIKE` é a peneira; quem decide é o atributo.
+  # Esta mensagem é a resposta, da volta ou do turno do cliente que a deu.
+  def resposta?(mensagem)
+    atributos = mensagem.content_attributes.to_h
+    chave, id = turno_que_respondeu
+    atributos[CHAVE].to_s == marca || (chave.present? && atributos[chave].to_s == id)
+  end
+
+  # A que falhou no envio não chegou ao cliente. O `LIKE` é a peneira; quem decide é o atributo.
   def publicado?(conversa)
     conversa.messages.where('content_attributes::text LIKE ?', "%#{ActiveRecord::Base.sanitize_sql_like(marca)}%")
-            .any? { |mensagem| mensagem.content_attributes.to_h[CHAVE].to_s == marca }
+            .any? { |mensagem| mensagem.content_attributes.to_h[CHAVE].to_s == marca && !mensagem.failed? }
   end
 
   # O que o modelo recebe no lugar da mensagem do cliente.
   def nota_do_sistema
-    [AVISO, RESPONDER, *DO_ASSUNTO.values_at(*@registro.metadata['assuntos'])].join("\n")
+    [AVISO, RESPONDER, *DO_ASSUNTO.values_at(*@registro.metadata['assuntos']), (RETOMADA if @registro.metadata['retomada'])].compact.join("\n")
   end
 
   private
 
   def respondida?(conversa)
-    tipo, id = Redis::Alfred.get(chave_da_entrega).to_s.split(':', 2)
-    chave = FALA_DO_TURNO[tipo]
+    chave, id = turno_que_respondeu
     return false if chave.nil?
 
     conversa.messages.outgoing.where(sender_type: 'AgentBot', private: false, created_at: pedida_em..)
             .any? { |fala| fala.content_attributes.to_h[chave].to_s == id && !fala.failed? }
+  end
+
+  # -> [o atributo da fala, o id], ou nil.
+  def turno_que_respondeu
+    tipo, id = Redis::Alfred.get(chave_da_entrega).to_s.split(':', 2)
+    [FALA_DO_TURNO[tipo], id] if FALA_DO_TURNO.key?(tipo)
   end
 
   def chave_da_entrega = format(ENTREGUE, marca: marca)

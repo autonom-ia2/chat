@@ -9,7 +9,8 @@
 # - `PdfResolvido`: o PDF que faltava foi guardado ou conferido, por qualquer tela;
 # - `PdfDaConversa`: o PDF que o cliente mandou, para o seguro que está sem ele;
 # - `SeguroLido`: o PDF do seguro que faltava, lido (Carteira::DeFora::Ler) e guardado na ficha do cliente;
-# - `Andar` (Carteira::ComAEquipeJob): espera a leitura, aplica o que foi resolvido e devolve a conversa ao agente.
+# - `Andar` (Carteira::ComAEquipeJob): espera a leitura, aplica o que foi resolvido e devolve a conversa ao agente;
+# - Carteira::ComAEquipeListener: o cliente que voltou a escrever depois das 24 horas, e a fala do agente que o canal não entregou.
 #
 # O REGISTRO é um AgentEvent (`seguro_com_a_equipe`) por passo, só de acréscimo: o último da conversa é o estado. `message_id` é a
 # pergunta do cliente. O `metadata` leva só rótulos e ids; o CPF nunca (`Documento`).
@@ -43,6 +44,8 @@ module Carteira::ComAEquipe
   APLICANDO = 'aplicando'.freeze
   FALHOU = 'falhou'.freeze
   RESPONDIDO = 'respondido'.freeze
+  # Resolvido depois das 24 horas do WhatsApp: o agente responde quando o cliente escrever de novo.
+  ESPERANDO = 'esperando'.freeze
   # O agente conseguiu sozinho, numa consulta seguinte.
   PASSOU = 'passou'.freeze
   EM_ANDAMENTO = [LENDO, PRONTO, APLICANDO].freeze
@@ -109,9 +112,20 @@ module Carteira::ComAEquipe
     { tipo: apolice.tipo, ramoOriginal: apolice.ramo_original, seguradora: apolice.seguradora, bem: apolice.bem }
   end
 
-  # Alguém da equipe já escreveu ao cliente depois da pergunta dele.
-  def pessoa_respondeu?(conversa, registro)
+  # Alguém da equipe já respondeu o cliente depois da pergunta dele. O modelo de mensagem só o chama de volta.
+  def pessoa_respondeu?(conversa, registro) = da_equipe(conversa, registro).any? { |mensagem| !modelo?(mensagem) }
+
+  # O último modelo de mensagem que alguém da equipe mandou depois da pergunta, ou nil.
+  def modelo_enviado(conversa, registro) = da_equipe(conversa, registro).select { |mensagem| modelo?(mensagem) }.max_by(&:id)
+
+  # Passadas as 24 horas, o canal não entrega a fala do agente.
+  def fora_do_prazo?(conversa) = !conversa.can_reply_automatically?
+
+  # O que alguém da equipe escreveu ao cliente depois da pergunta, e saiu.
+  def da_equipe(conversa, registro)
     conversa.messages.chat.outgoing.where(sender_type: 'User').where('messages.id > ?', registro.message_id.to_i)
-            .any? { |mensagem| Autonomia::Agents::Operate::PessoaDaEquipe.da_pessoa?(mensagem) && !mensagem.failed? }
+            .select { |mensagem| Autonomia::Agents::Operate::PessoaDaEquipe.da_pessoa?(mensagem) && !mensagem.failed? }
   end
+
+  def modelo?(mensagem) = mensagem.additional_attributes.to_h['template_params'].present?
 end

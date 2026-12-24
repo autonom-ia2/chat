@@ -4,6 +4,8 @@ import { withFullI18n } from 'test-i18n';
 import SeguroComAEquipeAPI from 'dashboard/api/seguroComAEquipe';
 import SegurosAPI from 'dashboard/api/relacionamentosSeguros';
 import { useAlert } from 'dashboard/composables';
+import { ABRIR_MODELOS_DO_WHATSAPP } from 'dashboard/components-next/conversa-canal/pele';
+import { emitter } from 'shared/helpers/mitt';
 import SeguroComAEquipe from '../../components/carteira/equipe/SeguroComAEquipe.vue';
 import { RELER_EM_MS, TENTAR_EM_MS } from '../../carteira/useSeguroComAEquipe';
 import { erroHttp } from './apoio';
@@ -14,8 +16,14 @@ import { erroHttp } from './apoio';
 // diálogo do PDF e a gaveta têm teste próprio: aqui são pedaços de mentira.
 const irPara = vi.fn();
 vi.mock('vue-router', () => ({ useRouter: () => ({ push: irPara }) }));
+const modelos = vi.fn();
 vi.mock('dashboard/composables/store', () => ({
-  useMapGetter: () => ({ value: { maximumFileUploadSize: 40 } }),
+  useMapGetter: chave => ({
+    value:
+      chave === 'inboxes/getWhatsAppTemplates'
+        ? modelos
+        : { maximumFileUploadSize: 40 },
+  }),
 }));
 vi.mock('dashboard/composables', () => ({ useAlert: vi.fn() }));
 vi.mock('dashboard/components-next/dialog/Dialog.vue', async () => ({
@@ -55,6 +63,8 @@ const estadoDe = (motivo, mais = {}) => ({
   faltam: [],
   naoLeu: false,
   podeGuardar: true,
+  foraDoPrazo: false,
+  chamado: false,
   ...mais,
 });
 const resposta = estado => ({ data: { seguroComAEquipe: estado } });
@@ -83,6 +93,7 @@ const GavetaDoSeguro = {
 
 const conversa = (mais = {}) => ({
   id: CONVERSA,
+  inbox_id: 4,
   status: 'open',
   messages: [{ id: 1 }],
   meta: { sender: { name: 'Marcela Exemplo' }, assignee: { id: 3 } },
@@ -117,6 +128,7 @@ beforeEach(() => {
       estadoDe('QUEM', { evento: 8, estado: 'pronto', podeDesfazer: true })
     )
   );
+  modelos.mockReturnValue([{ name: 'retomar' }]);
   SeguroComAEquipeAPI.arquivos.mockResolvedValue({ data: { arquivos: [] } });
   SeguroComAEquipeAPI.clientes.mockResolvedValue({
     data: {
@@ -249,7 +261,7 @@ describe('Quem é este cliente?', () => {
     );
   });
 
-  it('o CPF que só o cliente disse não passa por cadastro', async () => {
+  it('o CPF que só o cliente disse vem no alto, e não na ficha de ninguém', async () => {
     const { data } = await SeguroComAEquipeAPI.clientes();
     SeguroComAEquipeAPI.clientes.mockResolvedValue({
       data: {
@@ -260,7 +272,10 @@ describe('Quem é este cliente?', () => {
     await montar(estadoDe('QUEM'));
     await tocar('[data-resolver]');
     expect(peca.find('[data-final-do-documento]').text()).toBe(
-      'Mandou nesta conversa o CPF com final 0088'
+      'Sem CPF no cadastro'
+    );
+    expect(peca.find('legend').text()).toBe(
+      'Pode ser um destes. O cliente mandou o CPF com final 0088.'
     );
   });
 
@@ -287,7 +302,9 @@ describe('Quem é este cliente?', () => {
     lista.element.scrollTop = 200;
     await lista.trigger('scroll');
     expect(peca.find('[data-ver-mais]').exists()).toBe(false);
-    expect(peca.find('[data-nenhum]').exists()).toBe(true);
+    // O segundo toque de quem tocou duas vezes não cai no botão novo.
+    await peca.find('[data-nenhum]').trigger('click');
+    expect(peca.find('[data-quem-e-o-cliente]').exists()).toBe(true);
     medidas.forEach(medida => medida.mockRestore());
     Element.prototype.getBoundingClientRect.mockRestore();
   });
@@ -696,6 +713,80 @@ describe('de dentro da gaveta', () => {
       params: { contactId: 5 },
       query: { apolice: '12' },
     });
+  });
+});
+
+describe('depois das 24 horas do WhatsApp', () => {
+  const fora = (motivo, mais) =>
+    estadoDe(motivo, { foraDoPrazo: true, ...mais });
+  const cuida = () => peca.emitted('cuidaDoPrazo').at(-1)[0];
+
+  it('antes do toque, já diz que depois é com um modelo', async () => {
+    await montar(fora('QUEM'));
+    expect(peca.find('[data-depois]').text()).toBe(
+      'Já passaram 24 horas. Resolvido isto, chame Marcela com um modelo de mensagem.'
+    );
+    expect(peca.find('[data-resolver]').text()).toBe('Escolher o cliente');
+    expect(cuida()).toBe(true);
+  });
+
+  it('resolvido, não promete resposta: um botão, que abre os modelos', async () => {
+    const abrir = vi.fn();
+    emitter.on(ABRIR_MODELOS_DO_WHATSAPP, abrir);
+    await montar(fora('QUEM', { estado: 'esperando' }));
+    expect(faixa().text()).toContain('Pronto, está resolvido!');
+    expect(faixa().text()).not.toContain('já vai');
+    expect(faixa().findAll('button')).toHaveLength(1);
+    expect(modelos).toHaveBeenCalledWith(4);
+    await tocar('[data-resolver]');
+    expect(abrir).toHaveBeenCalledTimes(1);
+    emitter.off(ABRIR_MODELOS_DO_WHATSAPP, abrir);
+  });
+
+  it('com o modelo enviado, só espera, e ninguém pede outro', async () => {
+    await montar(fora('QUEM', { estado: 'esperando', chamado: true }));
+    expect(peca.find('[data-depois]').text()).toBe(
+      'Quando Marcela responder, o agente continua.'
+    );
+    expect(faixa().findAll('button')).toHaveLength(0);
+    expect(cuida()).toBe(true);
+  });
+
+  it('quando o agente não consegue, o aviso da conversa volta', async () => {
+    await montar(fora('QUEM', { estado: 'falhou' }));
+    expect(peca.find('[data-depois]').exists()).toBe(false);
+    expect(cuida()).toBe(false);
+  });
+
+  it('a caixa sem modelo não ganha um botão que abre nada', async () => {
+    modelos.mockReturnValue([]);
+    await montar(fora('QUEM', { estado: 'esperando' }));
+    expect(faixa().findAll('button')).toHaveLength(0);
+  });
+
+  it('relê só enquanto o "Desfazer" vale', async () => {
+    await montar(fora('QUEM', { estado: 'esperando', podeDesfazer: true }));
+    expect(peca.find('[data-desfazer]').exists()).toBe(true);
+    SeguroComAEquipeAPI.ler.mockResolvedValue(
+      resposta(fora('QUEM', { estado: 'esperando' }))
+    );
+    await vi.advanceTimersByTimeAsync(RELER_EM_MS);
+    expect(peca.find('[data-desfazer]').exists()).toBe(false);
+    const vezes = SeguroComAEquipeAPI.ler.mock.calls.length;
+    await vi.advanceTimersByTimeAsync(RELER_EM_MS * 3);
+    expect(SeguroComAEquipeAPI.ler).toHaveBeenCalledTimes(vezes);
+  });
+
+  it('a resposta que o canal não entregou faz a faixa reler', async () => {
+    await montar(null);
+    SeguroComAEquipeAPI.ler.mockResolvedValue(
+      resposta(estadoDe('QUEM', { estado: 'falhou' }))
+    );
+    await peca.setProps({
+      conversa: conversa({ messages: [{ id: 1, status: 'failed' }] }),
+    });
+    await flushPromises();
+    expect(faixa().attributes('data-estado')).toBe('falhou');
   });
 });
 

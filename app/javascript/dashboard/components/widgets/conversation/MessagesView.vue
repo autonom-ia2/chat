@@ -184,6 +184,8 @@ export default {
   data() {
     return {
       isLoadingPrevious: true,
+      // #4148: a faixa do seguro já diz que passaram as 24 horas, com o botão do modelo.
+      faixaCuidaDoPrazo: false,
       // #4009: a pergunta "é uma pessoa próxima?" está na tela, e o aviso do comentário abre espaço para ela.
       perguntaNaTela: false,
       heightBeforeLoad: null,
@@ -202,6 +204,11 @@ export default {
   },
 
   computed: {
+    // #4148: um aviso só das 24 horas; quando a faixa do seguro o dá, é o dela.
+    avisaDoPrazo() {
+      const naFaixa = this.comFaixaDoSeguro && this.faixaCuidaDoPrazo;
+      return this.canOperate && !this.currentChat.can_reply && !naFaixa;
+    },
     ...mapGetters({
       currentChat: 'getSelectedChat',
       currentUserId: 'getCurrentUserID',
@@ -1026,6 +1033,7 @@ export default {
         v-if="comFaixaDoSeguro && canOperate && currentChat.id"
         :key="`seguro-${currentChat.id}`"
         :conversa="currentChat"
+        @cuida-do-prazo="faixaCuidaDoPrazo = $event"
       />
       <Banner
         v-if="isInstagramRestrictionBannerVisible"
@@ -1036,15 +1044,10 @@ export default {
         :href-link-text="$t('CONVERSATION.INSTAGRAM_RESTRICTION_STATUS_LINK')"
       />
       <AvisoJanelaFechada
-        v-if="
-          canOperate &&
-          !currentChat.can_reply &&
-          pele &&
-          isAWhatsAppCloudChannel
-        "
+        v-if="avisaDoPrazo && pele && isAWhatsAppCloudChannel"
       />
       <Banner
-        v-else-if="canOperate && !currentChat.can_reply"
+        v-else-if="avisaDoPrazo"
         color-scheme="alert"
         class="mx-2 mt-2 overflow-hidden rounded-lg"
         :banner-message="replyWindowBannerMessage"

@@ -8,6 +8,7 @@ class Carteira::ComAEquipe::Motivo
     a_conferir: EQUIPE::CONFERIR, sem_seguro: EQUIPE::SEM_SEGURO
   }.freeze
   DEU_CERTO = %i[seguros lendo].freeze
+  A_CAMINHO = [EQUIPE::APLICANDO, EQUIPE::ESPERANDO].freeze
   # A consulta só chega aqui com o CPF que veio deste número (Carteira::ClienteDoNumero). O do histórico pode ser de outra pessoa.
   DISSE_O_CPF = %i[falta_dado dado_invalido nao_bateu].freeze
 
@@ -73,7 +74,7 @@ class Carteira::ComAEquipe::Motivo
     dados = ultimo.metadata.to_h
     return (EQUIPE.seguir(ultimo, EQUIPE::PASSOU) unless ainda_devida?(dados)) if dados['passo'] == EQUIPE::PEDINDO
 
-    EQUIPE::Evento.new(ultimo).entregue!(@conversa, @delivery.quem_respondeu) if dados['passo'] == EQUIPE::APLICANDO && mesma_pergunta?(dados)
+    EQUIPE::Evento.new(ultimo).entregue!(@conversa, @delivery.quem_respondeu) if A_CAMINHO.include?(dados['passo']) && mesma_pergunta?(dados)
   end
 
   # A pergunta que esperava o PDF, quando a consulta foi de outro assunto ou de outro seguro dele.
@@ -116,22 +117,26 @@ class Carteira::ComAEquipe::Motivo
 
   def a_conferir = Carteira::ComAEquipe::Reconhecido.new(@conversa).a_conferir.first
 
-  # A mesma pergunta, consultada duas vezes no turno.
-  def ja_anotado?(ultimo, motivo, apolice)
-    return false if ultimo.nil? || ultimo.message_id != mensagem
+  # O que já está anotado desta mensagem, com o mesmo motivo e o mesmo seguro: um toque resolve todos. -> [assunto], ou nil.
+  def ja_anotados(ultimo, motivo, apolice)
+    return if ultimo.nil? || ultimo.message_id != mensagem
 
     dados = ultimo.metadata.to_h
-    dados['passo'] == EQUIPE::PEDINDO && dados['motivo'] == motivo && dados['apolice'] == apolice&.id && (@assuntos - Array(dados['assuntos'])).empty?
+    Array(dados['assuntos']) if dados['passo'] == EQUIPE::PEDINDO && dados['motivo'] == motivo && dados['apolice'] == apolice&.id
   end
 
   def mensagem = @mensagem || @delivery&.origin_message_id || @delivery&.janela&.max || @conversa.messages.incoming.maximum(:id)
 
   def registrar(ultimo, motivo, apolice)
-    return if a_equipe_resolve?(ultimo) || ja_anotado?(ultimo, motivo, apolice)
+    return if a_equipe_resolve?(ultimo)
 
+    anotados = ja_anotados(ultimo, motivo, apolice)
+    return if anotados && (@assuntos - anotados).empty?
+
+    assuntos = Array(anotados) | @assuntos
     Autonomia::Agents::AgentEvent.create!(
       agent: @agente, account_id: @conversa.account_id, conversation_id: @conversa.id, message_id: mensagem, event_type: :seguro_com_a_equipe,
-      metadata: { 'passo' => EQUIPE::PEDINDO, 'motivo' => motivo, 'apolice' => apolice&.id, 'assuntos' => @assuntos.presence,
+      metadata: { 'passo' => EQUIPE::PEDINDO, 'motivo' => motivo, 'apolice' => apolice&.id, 'assuntos' => assuntos.presence,
                   'parecidos' => parecidos(motivo) }.compact
     )
   end

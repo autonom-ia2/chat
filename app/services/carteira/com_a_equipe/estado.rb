@@ -1,8 +1,10 @@
 # O que a faixa da conversa mostra agora (#4148), ou nil.
 #
-#   { evento:, motivo:, estado: 'pedindo' | 'lendo' | 'pronto' | 'falhou', seguro: { tipo:, ramoOriginal:, seguradora:, bem: },
+#   { evento:, motivo:, estado: 'pedindo' | 'lendo' | 'pronto' | 'esperando' | 'falhou', seguro: { tipo:, ramoOriginal:, seguradora:, bem: },
 #     apoliceId:, segurado:, outroNome:, outroDocumento:, podeDesfazer:, faltam: [...], naoLeu:,
-#     podeGuardar:, pdf: }
+#     podeGuardar:, pdf:, foraDoPrazo:, chamado: }
+#
+# foraDoPrazo: passaram as 24 horas do WhatsApp, e só um modelo de mensagem chama o cliente. chamado: a equipe já mandou um.
 #
 # A pergunta aparece só quando ela serve: a conversa está na mão da equipe, ninguém respondeu o cliente depois da pergunta e o motivo ainda
 # é verdade. Nunca leva o CPF.
@@ -22,7 +24,7 @@ class Carteira::ComAEquipe::Estado
 
     { evento: @registro.id, motivo: motivo, estado: estado, seguro: seguro, apoliceId: apolice&.id, segurado: segurado,
       outroNome: outro_nome?, outroDocumento: outro_documento?, podeDesfazer: pode_desfazer?, faltam: faltam, naoLeu: @dados['nao_leu'] == true,
-      podeGuardar: le_pdf?, pdf: pdf }
+      podeGuardar: le_pdf?, pdf: pdf, foraDoPrazo: fora_do_prazo?, chamado: EQUIPE.modelo_enviado(@conversa, @registro).present? }
   end
 
   def motivo = @dados['motivo']
@@ -31,10 +33,11 @@ class Carteira::ComAEquipe::Estado
 
   # O que ficou no meio do caminho (o job morreu) é oferecido de novo.
   def estado
-    return passo unless EQUIPE::EM_ANDAMENTO.include?(passo)
+    return passo unless a_caminho?
     return EQUIPE::FALHOU if parou?
+    return EQUIPE::LENDO if lendo?
 
-    passo == EQUIPE::LENDO || (apolice && EQUIPE.lendo?(apolice, Array(@dados['assuntos']))) ? EQUIPE::LENDO : EQUIPE::PRONTO
+    fora_do_prazo? ? EQUIPE::ESPERANDO : EQUIPE::PRONTO
   end
 
   # Ainda é verdade que falta alguém resolver isto.
@@ -78,7 +81,7 @@ class Carteira::ComAEquipe::Estado
   # O que parou no meio aparece mesmo com a conversa na mão do agente: é ali que alguém volta a cuidar dela.
   def aparece?
     return false if acabou?
-    return true if EQUIPE::EM_ANDAMENTO.include?(passo)
+    return true if a_caminho?
 
     com_a_equipe? && (passo != EQUIPE::PEDINDO || vale?)
   end
@@ -88,8 +91,24 @@ class Carteira::ComAEquipe::Estado
       EQUIPE.pessoa_respondeu?(@conversa, @registro) || respondeu_e_parou?
   end
 
+  # A resposta que falhou e foi reenviada pela conversa também chegou.
   def respondeu_e_parou?
-    EQUIPE::EM_ANDAMENTO.include?(passo) && parou? && Carteira::ComAEquipe::Evento.new(@registro).respondeu?(@conversa)
+    parado = a_caminho? ? parou? || passo == EQUIPE::ESPERANDO : passo == EQUIPE::FALHOU
+    parado && Carteira::ComAEquipe::Evento.new(@registro).respondeu?(@conversa)
+  end
+
+  def a_caminho? = [*EQUIPE::EM_ANDAMENTO, EQUIPE::ESPERANDO].include?(passo)
+
+  def lendo?
+    return passo == EQUIPE::LENDO unless [EQUIPE::PRONTO, EQUIPE::APLICANDO].include?(passo) && apolice
+
+    EQUIPE.lendo?(apolice, Array(@dados['assuntos']))
+  end
+
+  def fora_do_prazo?
+    return @fora_do_prazo if defined?(@fora_do_prazo)
+
+    @fora_do_prazo = EQUIPE.fora_do_prazo?(@conversa)
   end
 
   def sem_seguro? = reconhecido.atuais.none?
@@ -105,7 +124,12 @@ class Carteira::ComAEquipe::Estado
 
   def origem = @dados['origem'] || @registro.id
 
-  def parou? = @registro.created_at < EQUIPE::TETO.ago
+  # A espera pelo cliente não tem prazo: ele conta de quando ele volta a escrever.
+  def parou?
+    return @registro.created_at < EQUIPE::TETO.ago unless passo == EQUIPE::ESPERANDO
+
+    !fora_do_prazo? && @conversa.messages.incoming.maximum(:created_at).to_i < EQUIPE::TETO.ago.to_i
+  end
 
   def reconhecido = @reconhecido ||= Carteira::ComAEquipe::Reconhecido.new(@conversa)
 
