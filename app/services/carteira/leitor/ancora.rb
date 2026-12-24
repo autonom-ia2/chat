@@ -117,6 +117,12 @@ class Carteira::Leitor::Ancora
     forma if Carteira::DadosDoSegurado.placa?(forma)
   end
 
+  # Esta placa (sem traço nem espaço) está escrita em alguma página, com ou sem um deles no meio?
+  def com_a_placa?(placa)
+    pares = @paginas.flat_map { |pagina| [*pagina.blocos, *pagina.blocos.each_cons(2).map(&:join)] }
+    pares.any? { |escrita| escrita.upcase.delete(FORA_DA_PLACA) == placa }
+  end
+
   # F ou M, só quando a palavra de onde o modelo tirou o sexo está escrita.
   def sexo(valor, palavra)
     valor if SEXOS.include?(valor) && escrito(palavra)

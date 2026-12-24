@@ -78,10 +78,11 @@ class Carteira::MeusSeguros::Seguros
     apolice.coberturas_pedidas_em&.after?(Carteira::Coberturas::NA_HORA.ago) && Carteira::Coberturas.desistiu?(apolice)
   end
 
-  # Pedida há pouco, ou rodando agora, ainda que pedida há mais tempo: a trava é a de Carteira::LerCoberturasJob.
+  # Pedida há pouco, ou rodando agora, ainda que pedida há mais tempo: a trava é a de Carteira::LerCoberturasJob. O texto inteiro, que só o
+  # agente usa (Carteira::TextoDoPdf), não faz a página esperar.
   def lendo?(apolice)
-    Carteira::Coberturas.lendo?(apolice) ||
-      Redis::LockManager.new.locked?("carteira:coberturas:lendo:#{apolice.id}:#{apolice.pdf.blob_id}")
+    falta_ler?(apolice) &&
+      (Carteira::Coberturas.lendo?(apolice) || Redis::LockManager.new.locked?("carteira:coberturas:lendo:#{apolice.id}:#{apolice.pdf.blob_id}"))
   end
 
   def apolices_na_tela(apolices)

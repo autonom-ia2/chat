@@ -415,12 +415,13 @@ module Autonomia
       # #3237: a busca na web põe `utm_source=openai` nos links; sai aqui, antes de a resposta ir a qualquer caminho.
       # #3279: o contratado com a busca limitada (`sites_da_busca`) tem na instrução onde e como o link vai; a citação
       # automática da busca, no meio da frase, sai inteira.
+      # #4184: no turno em que o agente consultou o seguro do cliente, a citação da busca também sai.
       # #4083: no Guia (`operador`) o link continua clicável, como apareceu enquanto ele escrevia.
       def resposta_do_modelo(texto)
         parsed = JSON.parse(texto)
         return nil unless parsed.is_a?(Hash)
 
-        sem_citacao = Contratados.sites_da_busca(@agent).present?
+        sem_citacao = Contratados.sites_da_busca(@agent).present? || (:da_busca if @consultou_o_seguro)
         parsed.slice('reply')
               .transform_values { |reply| LinkSemMarca.limpar(reply, sem_citacao: sem_citacao, clicavel: @operador.present?) }
               .then { |limpo| parsed.merge(limpo) }
@@ -575,6 +576,7 @@ module Autonomia
       # do Copiloto e de quem chama sem `trust_instruction` a vê); a que rodou só trava a próxima escrita sem recusa.
       def executar_chamada(call, repetidas, tools_by_slug, specialists_by_function)
         tool = tools_by_slug[call['name'].to_s]
+        @consultou_o_seguro ||= tool&.slug == Tools::Native::SegurosDoCliente::SLUG
         return repetidas[call].tap { |saida| anotar_leitura(tool, saida, recusou: true) } if repetidas.key?(call)
 
         recusas_antes = Tools::Recusa.registradas
