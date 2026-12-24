@@ -14,6 +14,8 @@
 class Carteira::Leitor::Tokens
   include Carteira::Leitor::Reservado
 
+  # Os espaços que não quebram linha: sem o acento virariam "?", grudados no que vem depois.
+  ESPACOS_DO_PDF = "\u00A0\u2007\u2009\u202F".freeze
   FORA_DA_PALAVRA = '^a-z0-9'.freeze
   FORA_DO_BLOCO = '^a-z0-9.,/@_+$%-'.freeze
   PONTAS = '.,/@_+-'.freeze
@@ -39,6 +41,12 @@ class Carteira::Leitor::Tokens
   MINIMO_A_VISTA = 2
   # E com menos que isto não dá para dizer de quem é: dois CPF terminados em 25 ficam iguais em "***.***.***-25".
   A_VISTA_QUE_IDENTIFICA = 5
+  # O número da filial no CNPJ não conta: quase toda empresa é "0001".
+  TAMANHO_DO_CPF = 11
+  TAMANHO_DO_CNPJ = 14
+  FILIAL = (8..11)
+  # "0800xxx0004", tudo junto, tem o tamanho de um CPF.
+  TELEFONES_DE_SERVICO = %w[0300 0500 0800 0900].freeze
   # 12/11/2026, 12/11/26 ou 2026-11-12.
   TAMANHOS_DA_DATA = [[2, 2, 4], [2, 2, 2], [4, 2, 2]].freeze
 
@@ -55,7 +63,8 @@ class Carteira::Leitor::Tokens
 
   # O documento escondido é este? Só com dígitos à vista que bastem para dizer.
   def self.o_mesmo?(escondido, documento)
-    escondido.length == documento.length && escondido.delete(ESCONDIDO).length >= A_VISTA_QUE_IDENTIFICA &&
+    quem_e = escondido.length == TAMANHO_DO_CNPJ ? escondido.dup.tap { |numero| numero.slice!(FILIAL) } : escondido
+    escondido.length == documento.length && quem_e.delete(ESCONDIDO).length >= A_VISTA_QUE_IDENTIFICA &&
       escondido.chars.zip(documento.chars).all? { |um, outro| [ESCONDIDO, outro].include?(um) }
   end
 
@@ -65,7 +74,7 @@ class Carteira::Leitor::Tokens
   end
 
   def initialize(texto)
-    @texto = ActiveSupport::Inflector.transliterate(texto.to_s, locale: :en).downcase
+    @texto = ActiveSupport::Inflector.transliterate(texto.to_s.tr(ESPACOS_DO_PDF, ' '), locale: :en).downcase
   end
 
   def palavras
@@ -139,9 +148,11 @@ class Carteira::Leitor::Tokens
   private
 
   def escondidos_no(trecho)
-    blocos = trecho.split.map { |bloco| bloco.tr('/-', '..').split('.').reject(&:empty?) }
+    blocos = trecho.split.map { |bloco| telefone?(bloco) ? [''] : bloco.tr('/-', '..').split('.').reject(&:empty?) }
     documentos_nos(blocos, desde: 1).select { |documento| (MINIMO_A_VISTA...documento.length).cover?(documento.delete(ESCONDIDO).length) }
   end
+
+  def telefone?(bloco) = bloco.length == TAMANHO_DO_CPF && bloco.start_with?(*TELEFONES_DE_SERVICO)
 
   # Os blocos seguidos, de `desde` em diante, que juntos têm os pedaços de um CPF ou de um CNPJ.
   def documentos_nos(blocos, desde:)
