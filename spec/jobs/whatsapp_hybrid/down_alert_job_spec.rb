@@ -167,9 +167,9 @@ RSpec.describe WhatsappHybrid::DownAlertJob do
     it 'a caixa que não usa o celular para nada não avisa', :aggregate_failures do
       connection.update!(routing_enabled: false)
       caiu!
-      connection.update!(routing_enabled: true, status: 'connected')
+      connection.reload.update!(routing_enabled: true, status: 'connected')
       with_modified_env(WHATSAPP_HYBRID_ROUTING_ENABLED: 'false') { caiu! }
-      connection.update!(status: 'connected', disabled_origins: WhatsappHybrid::Connection::ORIGINS)
+      connection.reload.update!(status: 'connected', disabled_origins: WhatsappHybrid::Connection::ORIGINS)
       caiu!
 
       expect(avisos).to be_empty
