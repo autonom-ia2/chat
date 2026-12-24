@@ -58,6 +58,14 @@ RSpec.describe Crm::Ai::UsageBroadcaster do
     expect(data).not_to have_key(:cost_usd)
   end
 
+  it 'sends no money, and does not say who paid, when the use has no mark and the account has no key', :aggregate_failures do
+    account, admin = create_account_and_user
+
+    described_class.broadcast(build(:crm_ai_usage_event, account: account, chave: nil))
+
+    expect(broadcast_calls.to_h[admin.pubsub_token][:data].keys).not_to include(:cost_usd, :por_nossa_conta)
+  end
+
   # #1897 (Decisão 2): com `crm_numeros_lentes` o gasto da IA deixa de chegar ao agente comum; o administrador segue.
   it 'with crm_numeros_lentes, stops sending the AI cost to the plain agent' do
     account, admin = create_account_and_user

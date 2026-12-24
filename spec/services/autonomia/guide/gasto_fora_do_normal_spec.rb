@@ -10,6 +10,7 @@ RSpec.describe Autonomia::Guide::GastoForaDoNormal do
   before do
     travel_to Time.zone.parse('2026-12-24 18:00:00')
     allow(Crm::Ai::ExchangeRate).to receive(:current).and_return({ rate: 5.0 })
+    allow(Integrations::Openai::KeyValidator).to receive(:valid?).and_return(true)
     ligar_a_chave(account, 60.days.ago)
   end
 

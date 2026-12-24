@@ -191,7 +191,7 @@
         "WEEK": "Weekly spend",
         "MONTH": "Monthly spend"
       },
-      "SPEND_INFO": "How much AI cost you in this period.",
+      "SPEND_INFO": "Total of the AI uses your account paid for in this period.",
       "USAGE": "AI uses",
       "USAGE_INFO": "Every AI use in this period, including the ones on us.",
       "SAVINGS": "Automatic savings",
@@ -215,7 +215,7 @@
       "COST": "Cost"
     },
     "EMPTY": {
-      "RESOURCE": "You had no AI spend in this period.",
+      "RESOURCE": "No AI spend recorded in this period.",
       "SERIES": "No AI spend recorded in this period.",
       "HISTORY": "No AI usage recorded in this period."
     },
@@ -236,6 +236,7 @@
     "LOADING": "Loading AI usage…",
     "ERROR": "Could not load AI usage. Try again.",
     "SEM_VALORES": {
+      "DESCRICAO_USOS": "See how much AI was used.",
       "DESCRICAO": "See how much AI was used. The amounts are with whoever handles finance.",
       "VAZIO": "No AI use in this period.",
       "POR_RECURSO": "Usage by feature",

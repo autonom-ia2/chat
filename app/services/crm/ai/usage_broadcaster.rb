@@ -57,7 +57,14 @@ class Crm::Ai::UsageBroadcaster
     # O que é por nossa conta (#4085) vai marcado e sem valor: a tela conta o uso e não soma no gasto.
     return data.merge(por_nossa_conta: true) if event.por_nossa_conta?
 
-    com_valores ? data.merge(cost_usd: event.cost_estimate.to_d.round(6).to_f) : data
+    com_valores && paga_a_conta? ? data.merge(cost_usd: event.cost_estimate.to_d.round(6).to_f) : data
+  end
+
+  # Sem saber quem pagou, o uso vai sem valor, como no relatório.
+  def paga_a_conta?
+    return @paga_a_conta if defined?(@paga_a_conta)
+
+    @paga_a_conta = event.pago_pela_conta?((Crm::AiUsageEvent.chave_da_conta_desde(event.account_id) if event.chave.nil?))
   end
 
   def token_payload

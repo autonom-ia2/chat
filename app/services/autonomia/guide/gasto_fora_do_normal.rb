@@ -45,7 +45,7 @@ class Autonomia::Guide::GastoForaDoNormal
   # Desde quando a conta paga: a chave dela já guardada, e depois do último uso que saiu pela nossa. A chave guardada pode esperar
   # até servir, e nessa espera a conta segue com a nossa. O Jev fica fora: ele é sempre por nossa conta.
   def paga_desde
-    guardada = self.class.chaves_das_contas.where(account_id: @account.id).pick(:created_at)
+    guardada = ::Crm::AiUsageEvent.chave_da_conta_desde(@account.id)
     return if guardada.nil?
 
     nossos = ::Crm::AiUsageEvent.where(account_id: @account.id, chave: ::Crm::AiUsageEvent::CHAVE_DA_PLATAFORMA)

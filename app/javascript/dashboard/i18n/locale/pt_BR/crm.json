@@ -191,7 +191,7 @@
         "WEEK": "Gasto na semana",
         "MONTH": "Gasto no mês"
       },
-      "SPEND_INFO": "Quanto a IA custou para você no período.",
+      "SPEND_INFO": "Soma dos usos da IA que a conta pagou no período.",
       "USAGE": "Usos da IA",
       "USAGE_INFO": "Todos os usos da IA no período, inclusive os que são por nossa conta.",
       "SAVINGS": "Economia automática",
@@ -215,7 +215,7 @@
       "COST": "Custo"
     },
     "EMPTY": {
-      "RESOURCE": "Você não teve gasto com IA neste período.",
+      "RESOURCE": "Nenhum gasto de IA registrado neste período.",
       "SERIES": "Nenhum gasto de IA registrado neste período.",
       "HISTORY": "Nenhum uso de IA registrado neste período."
     },
@@ -236,6 +236,7 @@
     "LOADING": "Carregando uso de IA…",
     "ERROR": "Não foi possível carregar o uso de IA. Tente novamente.",
     "SEM_VALORES": {
+      "DESCRICAO_USOS": "Veja quanto a IA foi usada.",
       "DESCRICAO": "Veja quanto a IA foi usada. Os valores em reais ficam com quem cuida do financeiro.",
       "VAZIO": "Nenhum uso de IA neste período.",
       "POR_RECURSO": "Uso por recurso",

@@ -81,6 +81,15 @@ RSpec.describe 'CRM AI usage API', type: :request do
     expect(response.body).not_to include('9.87')
   end
 
+  it 'leaves the CSV cost empty when nobody knows who paid for an old use' do
+    account, admin = create_account_and_user
+    create(:crm_ai_usage_event, account: account, cost_estimate: 9.87, chave: nil)
+
+    get "/api/v1/accounts/#{account.id}/crm/ai_usage/export", params: { export_format: 'csv' }, headers: auth_headers(admin)
+
+    expect(CSV.parse(response.body, headers: true).first.to_h).to include('Custo USD' => nil, 'Custo BRL' => nil)
+  end
+
   it 'neutralizes CSV formula injection in text cells' do
     account, admin = create_account_and_user
     account.update!(name: '=cmd()')

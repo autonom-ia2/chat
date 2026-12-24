@@ -58,6 +58,7 @@ const makePayload = (overrides = {}) => ({
   },
   totals: {
     usage_count: 2,
+    paid_count: 2,
     period_spend: { cost_usd: 22.445455, cost_brl: 123.45 },
     average_cost: { cost_usd: 11.222727, cost_brl: 61.725 },
     cache_savings: { cost_usd: 1, cost_brl: 5.5 },
@@ -281,6 +282,59 @@ describe('CrmAiUsagePage', () => {
     emitterHandlers[BUS_EVENTS.CRM_AI_USAGE_CREATED]({ ...usoAoVivo, id: 5 });
     await wrapper.vm.$nextTick();
     expect(wrapper.text()).toContain('R$128.95');
+  });
+
+  it('shows an old use nobody knows who paid for without a value', async () => {
+    const base = makePayload();
+    const [pago] = base.history.rows;
+    const { cost_usd: usd, cost_brl: brl, ...antigo } = pago;
+    const wrapper = await mountPage({
+      ...base,
+      history: { ...base.history, rows: [pago, { ...antigo, id: 1 }] },
+    });
+    expect(wrapper.findAll('tbody tr')[1].text()).toContain('—');
+
+    // Ao vivo, o que vem sem valor não mexe no gasto.
+    emitterHandlers[BUS_EVENTS.CRM_AI_USAGE_CREATED]({
+      id: 10,
+      resource: 'Assistente de respostas',
+      created_at: '2026-06-28T12:02:00Z',
+      total_tokens: 130,
+    });
+    await wrapper.vm.$nextTick();
+    expect(wrapper.text()).toContain('R$123.45');
+    expect(wrapper.text()).toContain('R$61.73');
+    expect(wrapper.get('tbody tr').text()).toContain('—');
+  });
+
+  it('measures by uses when nobody knows who paid for any of them, until the first one with a value', async () => {
+    const wrapper = await mountPage(
+      makePayload({
+        totals: { usage_count: 7 },
+        spend_by_resource: [{ resource: 'Resumos', usage_count: 7 }],
+        time_series: [{ timestamp: '2026-06-28T00:00:00Z', usage_count: 7 }],
+      })
+    );
+
+    expect(wrapper.text()).toContain('See how much AI was used.');
+    expect(wrapper.text()).not.toContain('handles finance');
+    expect(wrapper.text()).toContain('7 uses');
+    expect(wrapper.text()).not.toContain('—');
+    expect(wrapper.text()).not.toContain('R$');
+
+    CrmAiUsageAPI.get.mockResolvedValueOnce({
+      data: { payload: makePayload() },
+    });
+    emitterHandlers[BUS_EVENTS.CRM_AI_USAGE_CREATED]({
+      id: 9,
+      resource: 'Resumos',
+      created_at: '2026-06-28T12:01:00Z',
+      total_tokens: 130,
+      cost_usd: 2,
+    });
+    await flushPromises();
+    expect(CrmAiUsageAPI.get).toHaveBeenCalledTimes(2);
+    expect(wrapper.text()).toContain('R$123.45');
   });
 
   it('leaves the line out when nothing ran on us', async () => {

@@ -16,6 +16,7 @@ RSpec.describe Autonomia::Guide::GastoForaDoNormal do
 
   it 'chega à função com financial_view, e não à de integrações nem ao agente comum', :aggregate_failures do
     allow(Crm::Ai::ExchangeRate).to receive(:current).and_return({ rate: 5.0 })
+    allow(Integrations::Openai::KeyValidator).to receive(:valid?).and_return(true)
     create(:integrations_hook, account: account, app_id: 'crm_kanban_ai', hook_type: :account, settings: { 'api_key' => 'chave-de-teste' },
                                created_at: 60.days.ago)
     quem_ve = pessoa_com(financeiro)

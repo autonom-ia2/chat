@@ -3,6 +3,33 @@
 module Crm::Reports::AiUsage::Valores
   private
 
+  def paid_scope
+    usage_scope.pagos_pela_conta(chave_desde)
+  end
+
+  def sem_saber_scope
+    usage_scope.sem_saber_quem_pagou(chave_desde)
+  end
+
+  # Se só há uso antigo de que não se sabe quem pagou, não há valor a mostrar, e a tela mostra os usos.
+  def mostra_valores?
+    return @mostra_valores if defined?(@mostra_valores)
+
+    @mostra_valores = @com_valores && (paid_scope.exists? || !sem_saber_scope.exists?)
+  end
+
+  def chave_desde
+    return @chave_desde if defined?(@chave_desde)
+
+    @chave_desde = Crm::AiUsageEvent.chave_da_conta_desde(account.id)
+  end
+
+  def quem_pagou(event)
+    return { por_nossa_conta: true } if event.por_nossa_conta?
+
+    event.pago_pela_conta?(chave_desde) ? money_payload(event.cost_estimate) : {}
+  end
+
   # Economia LÍQUIDA do cache: desconto das LEITURAS menos a sobretaxa das ESCRITAS. Contar só a
   # leitura inflava o número na família 5.6, que cobra 1,25x o input para gravar no cache — parte do
   # que se economiza relendo já foi paga na gravação. Modelo sem `cache_write` na tabela cai no
@@ -35,7 +62,7 @@ module Crm::Reports::AiUsage::Valores
   end
 
   def money_payload(cost_usd)
-    return {} unless @com_valores
+    return {} unless mostra_valores?
 
     usd = cost_usd.to_d
     payload = { cost_usd: decimal(usd) }

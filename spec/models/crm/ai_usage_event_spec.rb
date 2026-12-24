@@ -31,17 +31,41 @@ RSpec.describe Crm::AiUsageEvent, type: :model do
   end
 
   describe 'quem pagou' do
-    it 'separa o que roda na nossa chave; sem a marca, só o Jev é nosso', :aggregate_failures do
+    it 'separa a conta, a nossa e o uso antigo de que não se sabe quem pagou', :aggregate_failures do
       account, = create_account_and_user
-      da_conta = build_event(account: account, chave: 'conta')
+      desde = 2.days.ago
+      da_conta = build_event(account: account, chave: 'conta', created_at: 5.days.ago)
+      depois_da_chave = build_event(account: account, cost_estimate: 1, created_at: 1.day.ago)
+      antes_da_chave = build_event(account: account, cost_estimate: 1, created_at: 3.days.ago)
       nosso = build_event(account: account, chave: 'plataforma')
-      sem_marca = build_event(account: account)
-      jev_antigo = build_event(account: account, feature: 'jev_guia', model: 'jev-1.13.0')
+      jev_antigo = build_event(account: account, feature: 'jev_guia', model: 'jev-1.13.0', cost_estimate: 1)
 
       eventos = described_class.for_account(account.id)
-      expect(eventos.pagos_pela_conta).to contain_exactly(da_conta, sem_marca)
+      expect(eventos.pagos_pela_conta(desde)).to contain_exactly(da_conta, depois_da_chave)
+      expect(eventos.select { |evento| evento.pago_pela_conta?(desde) }).to contain_exactly(da_conta, depois_da_chave)
+      expect(eventos.sem_saber_quem_pagou(desde)).to contain_exactly(antes_da_chave)
       expect(eventos.por_nossa_conta).to contain_exactly(nosso, jev_antigo)
       expect(eventos.select(&:por_nossa_conta?)).to contain_exactly(nosso, jev_antigo)
+      expect(eventos.fora_da_nossa_conta).to contain_exactly(da_conta, depois_da_chave, antes_da_chave)
+    end
+
+    it 'sem chave na conta, só o marcado como dela foi pago por ela', :aggregate_failures do
+      account, = create_account_and_user
+      antigo = build_event(account: account, cost_estimate: 1)
+      eventos = described_class.for_account(account.id)
+
+      expect(described_class.chave_da_conta_desde(account.id)).to be_nil
+      expect(eventos.pagos_pela_conta(nil)).to be_empty
+      expect(antigo.pago_pela_conta?(nil)).to be(false)
+      expect(eventos.sem_saber_quem_pagou(nil)).to contain_exactly(antigo)
+    end
+
+    it 'a coluna só aceita quem pagou, nunca outro texto', :aggregate_failures do
+      account, = create_account_and_user
+      evento = build_event(account: account)
+
+      ['conta', 'plataforma', nil].each { |valor| expect(evento.tap { |e| e.chave = valor }).to be_valid }
+      ['hook', '', "sk-#{'x' * 40}"].each { |valor| expect(evento.tap { |e| e.chave = valor }).not_to be_valid }
     end
   end
 

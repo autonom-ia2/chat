@@ -69,7 +69,7 @@ RSpec.describe Crm::Numeros::Equipe do
     resposta_do_robo(chat)
     passagem(chat, ana)
     close(card(sale, owner: ana, conversation: chat, value_cents: 100_000))
-    Crm::AiUsageEvent.create!(account: account, feature: 'agente_resposta', model: 'gpt-test', cost_estimate: 2.0)
+    Crm::AiUsageEvent.create!(account: account, feature: 'agente_resposta', model: 'gpt-test', cost_estimate: 2.0, chave: 'conta')
     # O que roda na chave da plataforma não é custo da conta (#4085).
     Crm::AiUsageEvent.create!(account: account, feature: 'agente_resposta', model: 'gpt-test', cost_estimate: 9.0, chave: 'plataforma')
 
@@ -85,6 +85,18 @@ RSpec.describe Crm::Numeros::Equipe do
     expect(result[:quemCuidou][:ia]).to include(nome: 'Sofia', atendeu: 1, passou: 1, venda: { participou: 1, valor: 1000.0 },
                                                 custo: { valor: 10.0, porConversa: 10.0, moeda: 'BRL' })
     expect(result[:quemCuidou][:plataforma]).to eq(ia: 'Sofia', atendeu: 1, participou: 1, valor: 1000.0)
+  end
+
+  # #4085: o uso gravado antes da marca, sem chave na conta, não diz quem pagou.
+  it 'o custo da IA some quando não se sabe quem pagou, e perde só a média por conversa quando se sabe de uma parte', :aggregate_failures do
+    chat = conversation(assignee: ana)
+    resposta_do_robo(chat)
+    card(sale, owner: ana, conversation: chat)
+    Crm::AiUsageEvent.create!(account: account, feature: 'agente_resposta', model: 'gpt-test', cost_estimate: 9.0)
+    expect(equipe[:quemCuidou][:ia][:custo]).to be_nil
+
+    Crm::AiUsageEvent.create!(account: account, feature: 'agente_resposta', model: 'gpt-test', cost_estimate: 2.0, chave: 'conta')
+    expect(equipe[:quemCuidou][:ia][:custo]).to eq(valor: 10.0, porConversa: nil, moeda: 'BRL')
   end
 
   it 'o gestor de vendas vê só Vender, sem o custo da IA, e o topo é da equipe' do

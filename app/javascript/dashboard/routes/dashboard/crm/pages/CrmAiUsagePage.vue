@@ -88,7 +88,11 @@ const requestParams = computed(() => ({
 const totals = computed(() => payload.value?.totals || {});
 // #1969: os valores em dinheiro são os custos da conta (administrador ou Financeiro em Ver). Sem eles o servidor manda
 // só uso e tokens, e a página mede tudo pelo número de usos.
-const comValores = computed(() => payload.value?.com_valores === true);
+const podeVerValores = computed(() => payload.value?.com_valores === true);
+// Sem gasto no relatório, só há uso antigo de que não se sabe quem pagou: também mede pelos usos.
+const comValores = computed(
+  () => podeVerValores.value && totals.value.period_spend != null
+);
 const metricOf = row =>
   Number((comValores.value ? row?.cost_usd : row?.usage_count) || 0);
 const exchangeRate = computed(() => payload.value?.exchange_rate || {});
@@ -120,8 +124,9 @@ const formatMoney = (value, currency = 'BRL') =>
     currency,
   }).format(Number(value || 0));
 
+// Sem valor é "não se sabe quem pagou", e não zero.
 const formatMoneyPayload = value => {
-  if (!value) return formatMoney(0);
+  if (value?.cost_usd == null) return '—';
   if (value.rate_unavailable || value.cost_brl == null) {
     return formatMoney(value.cost_usd, 'USD');
   }
@@ -228,6 +233,13 @@ const emptyLabel = section =>
     ? // eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys
       t(`CRM_AI_USAGE.EMPTY.${section}`)
     : t('CRM_AI_USAGE.SEM_VALORES.VAZIO');
+const headerDescription = computed(() => {
+  if (comValores.value || !payload.value)
+    return t('CRM_AI_USAGE.HEADER.DESCRIPTION');
+  return podeVerValores.value
+    ? t('CRM_AI_USAGE.SEM_VALORES.DESCRICAO_USOS')
+    : t('CRM_AI_USAGE.SEM_VALORES.DESCRICAO');
+});
 const resourceSectionLabel = computed(() =>
   comValores.value
     ? t('CRM_AI_USAGE.SECTIONS.SPEND_BY_RESOURCE')
@@ -244,7 +256,7 @@ const weeklySpendChart = computed(() => ({
       color: '#2563eb',
       data: timeSeries.value.map(point =>
         comValores.value
-          ? Number(point[chartMoneyKey.value] || point.cost_usd || 0)
+          ? (point[chartMoneyKey.value] ?? point.cost_usd)
           : Number(point.usage_count || 0)
       ),
     },
@@ -328,13 +340,15 @@ const exportCsv = async () => {
   }
 };
 
+const temValor = delta => comValores.value && delta.cost_usd != null;
+
 const applyDeltaToTotals = delta => {
   const currentTotals = totals.value;
   const usageCount = Number(currentTotals.usage_count || 0) + 1;
   if (delta.por_nossa_conta) {
     payload.value.por_nossa_conta = { usage_count: onUsCount.value + 1 };
   }
-  if (!comValores.value || delta.por_nossa_conta) {
+  if (!temValor(delta)) {
     payload.value.totals = { ...currentTotals, usage_count: usageCount };
     return;
   }
@@ -342,10 +356,11 @@ const applyDeltaToTotals = delta => {
     currentTotals.period_spend,
     moneyForDelta(delta)
   );
-  const paidCount = usageCount - onUsCount.value;
+  const paidCount = Number(currentTotals.paid_count || 0) + 1;
   payload.value.totals = {
     ...currentTotals,
     usage_count: usageCount,
+    paid_count: paidCount,
     period_spend: periodSpend,
     average_cost: {
       cost_usd: periodSpend.cost_usd / paidCount,
@@ -429,14 +444,20 @@ const applyDeltaToSeries = delta => {
           }),
         };
   const usageCount = Number(base.usage_count || 0) + 1;
-  const updated = comValores.value
-    ? { ...addMoney(base, moneyForDelta(delta)), usage_count: usageCount }
+  const updated = temValor(delta)
+    ? {
+        ...addMoney(
+          base.cost_usd == null ? moneyForDelta({}) : base,
+          moneyForDelta(delta)
+        ),
+        usage_count: usageCount,
+      }
     : { usage_count: usageCount };
 
   if (index >= 0) {
     series.splice(index, 1, { ...base, ...updated });
   } else {
-    series.push({ timestamp, ...updated });
+    series.push({ ...base, ...updated });
   }
   payload.value.time_series = series.sort(
     (left, right) => new Date(left.timestamp) - new Date(right.timestamp)
@@ -455,7 +476,7 @@ const applyDeltaToHistory = delta => {
     output_tokens: delta.output_tokens,
     total_tokens: delta.total_tokens,
     ...(delta.por_nossa_conta ? { por_nossa_conta: true } : {}),
-    ...(comValores.value && !delta.por_nossa_conta ? moneyForDelta(delta) : {}),
+    ...(temValor(delta) ? moneyForDelta(delta) : {}),
   });
 
   payload.value.history = {
@@ -477,8 +498,16 @@ const applyRealtimeUsage = delta => {
   if (Number.isNaN(createdAt.getTime()) || createdAt < periodStart.value)
     return;
 
+  // O primeiro uso com valor: a tela passa a mostrar o gasto.
+  if (podeVerValores.value && !comValores.value && delta.cost_usd != null) {
+    fetchUsage();
+    return;
+  }
+
   applyDeltaToTotals(delta);
-  if (!delta.por_nossa_conta) applyDeltaToResource(delta);
+  // Quem não vê valores vê os usos por recurso; quem vê, só o que tem valor.
+  if (temValor(delta) || (!comValores.value && !delta.por_nossa_conta))
+    applyDeltaToResource(delta);
   applyDeltaToSeries(delta);
   applyDeltaToHistory(delta);
 };
@@ -507,11 +536,7 @@ onMounted(fetchUsage);
           </span>
         </div>
         <p class="m-0 text-sm text-n-slate-11">
-          {{
-            comValores || !payload
-              ? t('CRM_AI_USAGE.HEADER.DESCRIPTION')
-              : t('CRM_AI_USAGE.SEM_VALORES.DESCRICAO')
-          }}
+          {{ headerDescription }}
         </p>
       </div>
 
