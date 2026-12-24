@@ -20,7 +20,7 @@ module Waha::Ligacoes::Ia::EsperaDaFerramenta::NoFim
     @ligacao.esperar_tardios(Waha::Ligacoes::Ia::EsperaDaFerramenta::ESPERA_NO_FIM)
     limite = relogio + Waha::Ligacoes::Ia::EsperaDaFerramenta::ESPERA_NO_FIM
     restantes.each { |pendente| esperar_a_thread(pendente.thread, [limite - relogio, 0].max) }
-    @ligacao.guardar_tardios(restantes.map { |pendente| tardio(pendente) } + do_apoio)
+    @ligacao.guardar_tardios(restantes.reject { |pendente| vai_por_escrito?(pendente) }.map { |pendente| tardio(pendente) } + do_apoio)
   rescue StandardError => e
     Rails.logger.error("[voz] resultados tardios não foram guardados call=#{@call_id} #{e.class}")
   end
@@ -42,6 +42,13 @@ module Waha::Ligacoes::Ia::EsperaDaFerramenta::NoFim
 
     { 'ferramenta' => nome, 'estado' => 'saiu',
       'saida' => guardavel(nome, saida.to_s.truncate(Waha::Ligacoes::Ia::EsperaDaFerramenta::SAIDA_MAX)) }
+  end
+
+  # A resposta já sai sozinha por escrito, e o turno de depois a mandaria outra vez (#4147).
+  def vai_por_escrito?(pendente)
+    !pendente.thread.alive? && pendente.thread.value.last == Autonomia::Agents::Voz::Ferramentas::VAI_POR_ESCRITO
+  rescue StandardError
+    false
   end
 
   # O registro da ligação é texto aberto: a ferramenta que devolve dado de uma pessoa (`cifrar_saida`) guarda a saída cifrada, e o

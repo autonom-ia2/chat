@@ -227,7 +227,7 @@ class Autonomia::Agents::Tools::Native::SegurosDoCliente < Autonomia::Agents::To
     pedido = { 'agente' => agent.id, 'apolice' => apolice.id, 'pedida_em' => apolice.coberturas_pedidas_em.to_i,
                'mensagem' => delivery.origin_message_id || delivery.janela.max || conversa.messages.maximum(:id) }
     job.set(wait: job::ESPERA).perform_later(conversa.id, pedido)
-    ::Autonomia::Agents::Tools::EventoDaCobertura.do_pedido(apolice).prometida!(conversa, ligacao: delivery.ligacao)
+    ::Autonomia::Agents::Tools::EventoDaCobertura.do_pedido(apolice).prometida!(conversa, delivery: delivery)
   end
 
   def sem_os_seguros(situacao) = resposta(situacao, **assistencia)

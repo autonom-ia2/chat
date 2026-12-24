@@ -396,6 +396,24 @@ describe Waha::Ligacoes::Ia::EventosDaVoz do
     expect(gravadas.last.last).not_to have_key(:cortada)
   end
 
+  # #4147: a resposta que ele não ouviu vai por escrito.
+  it 'quem desliga com a fala ainda na fila não a ouviu: ela vai marcada, transcrita antes ou só no fim' do
+    gravadas = []
+    ligacao = Object.new
+    ligacao.define_singleton_method(:fala) { |*dados| gravadas << dados }
+    ligacao.define_singleton_method(:fala_cortada) { |id| gravadas << [:cortada, id] }
+    ponte.instance_variable_set(:@ligacao, ligacao)
+    ponte.define_singleton_method(:fora_do_laco) { |&bloco| bloco.call }
+
+    ponte.send(:tratar, :falou, 'ab' * 960, 'item_1')
+    ponte.send(:tratar, :falou, 'ab' * 960, 'item_2')
+    chega({ 'type' => 'response.output_audio_transcript.done', 'item_id' => 'item_1', 'transcript' => 'Cobre, sim.' })
+    ponte.send(:ultimos_eventos, [[:fala, 'agente', 'A franquia é', 'item_2']])
+
+    expect(gravadas.second).to eq([:cortada, 'item_1'])
+    expect(gravadas.last.last).to include(fala: 'item_2', cortada: true)
+  end
+
   it 'o corte que o Live conta depois de gravada a fala vai para a fala gravada' do
     ligacao = instance_double(Waha::Ligacoes::Ia::Ligacao, fala_cortada: nil)
     ponte.instance_variable_set(:@ligacao, ligacao)

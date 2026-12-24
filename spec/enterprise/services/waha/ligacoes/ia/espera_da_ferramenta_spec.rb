@@ -355,6 +355,17 @@ describe Waha::Ligacoes::Ia::EsperaDaFerramenta do
         .with([{ 'ferramenta' => 'consultar_pedido', 'estado' => 'saiu', 'saida' => '{"status":"enviado"}' }])
     end
 
+    # #4147: a cobertura do seguro volta sozinha (CoberturaLidaJob); como resultado tardio, a pessoa a receberia duas vezes.
+    it 'a resposta que já ficou agendada por escrito não vai também como resultado tardio' do
+      pendente('c1', 'seguros_do_cliente', Thread.new { ['{}', Autonomia::Agents::Voz::Ferramentas::VAI_POR_ESCRITO] }.tap(&:join))
+      pendente('c2', 'consultar_pedido', pronta('{"status":"enviado"}'))
+
+      host.send(:depois_das_ferramentas) { ligacao.depois }
+
+      expect(ligacao).to have_received(:guardar_tardios)
+        .with([{ 'ferramenta' => 'consultar_pedido', 'estado' => 'saiu', 'saida' => '{"status":"enviado"}' }])
+    end
+
     it 'a leitura do edital, que pode trazer CPF, fica cifrada no registro, e o turno de depois a abre', :aggregate_failures do
       guardado = nil
       allow(ligacao).to receive(:guardar_tardios) { |tardios| guardado = tardios.sole }

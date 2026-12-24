@@ -22,9 +22,9 @@ RSpec.describe Autonomia::Agents::Voz::SeguroNaLigacao, :aggregate_failures do
                           contact_inbox: create(:contact_inbox, contact: contato, inbox: inbox, **vinculo))
   end
 
-  def consultar(**params)
-    saida, acao = ferramentas.executar(consulta::SLUG, params.to_json, call_id: SecureRandom.hex(4))
-    expect(acao).to be_nil
+  def consultar(acao: nil, **params)
+    saida, veio = ferramentas.executar(consulta::SLUG, params.to_json, call_id: SecureRandom.hex(4))
+    expect(veio).to eq(acao)
     JSON.parse(saida)
   end
 
@@ -114,7 +114,8 @@ RSpec.describe Autonomia::Agents::Voz::SeguroNaLigacao, :aggregate_failures do
       end
 
       resposta = nil
-      expect { resposta = consultar(cobertura: true) }.to have_enqueued_job(volta).once
+      expect { resposta = consultar(cobertura: true, acao: :vai_por_escrito) }.to have_enqueued_job(volta).once
+      expect { consultar(cobertura: true) }.not_to have_enqueued_job(volta)
       expect(resposta['situacao']).to eq('seguros')
       expect(resposta['seguros'].sole['coberturas']).to eq(['Vidros'])
       evento = Autonomia::Agents::Tools::EventoDaCobertura.do_pedido(apolice.reload)
@@ -144,7 +145,7 @@ RSpec.describe Autonomia::Agents::Voz::SeguroNaLigacao, :aggregate_failures do
       stub_const("#{described_class}::ESPERA", 0.seconds)
 
       resposta = nil
-      expect { resposta = consultar(cobertura: true) }
+      expect { resposta = consultar(cobertura: true, acao: :vai_por_escrito) }
         .to have_enqueued_job(volta).with(conversa.id, include('agente' => agent.id, 'apolice' => apolice.id))
       expect(resposta).to include('situacao' => 'lendo', 'orientacao' => described_class::ORIENTACOES[:lendo])
       expect(call.reload.meta[described_class::A_CAMINHO]).to be(true)

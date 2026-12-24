@@ -94,9 +94,10 @@ class Autonomia::Agents::Tools::EventoDaCobertura
 
   # O agente disse ao cliente que volta com esta leitura: a volta de uma leitura anterior da mesma apólice não é mais devida.
   # Dita numa ligação, ela fica no registro dela, e o resumo não a conta como coisa por fazer (#4147).
-  def prometida!(conversa, ligacao: nil)
+  def prometida!(conversa, delivery: nil)
     Redis::Alfred.set(chave_da_promessa(conversa), marca, ex: GUARDA.to_i)
-    ligacao&.merge_meta!(Autonomia::Agents::Voz::SeguroNaLigacao::A_CAMINHO => true)
+    delivery&.volta_agendada!
+    delivery&.ligacao&.merge_meta!(Autonomia::Agents::Voz::SeguroNaLigacao::A_CAMINHO => true)
   end
 
   # O `LIKE` é a peneira; quem decide é o atributo.
