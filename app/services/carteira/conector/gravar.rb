@@ -85,8 +85,19 @@ class Carteira::Conector::Gravar
     resultado = guardar(lido, dono)
     return item.update!(estado: IGUAL) if nada_mudou?(resultado)
 
-    Carteira::Renovacao::Ligar.new(resultado.apolice, user: @leitura.user).sozinha if resultado.situacao == Carteira::Guardar::NOVA
+    nasceu(resultado.apolice, dono) if resultado.situacao == Carteira::Guardar::NOVA
     item.update!(estado: 'trazido', apolice: resultado.apolice, contact: dono.pessoa, **campos_depois(lido, dono))
+  end
+
+  def nasceu(apolice, dono)
+    Carteira::SoPeloEmail.herdar(apolice, dono.apolice) if dono.apolice
+    Carteira::SoPeloEmail.duvidar(apolice) if dono.duvida
+    ligar(apolice)
+  end
+
+  def ligar(apolice)
+    anterior = Carteira::Renovacao::Ligar.new(apolice, user: @leitura.user).sozinha
+    Carteira::SoPeloEmail.seguir(apolice, anterior) if anterior
   end
 
   # `igual` com um passo desta busca no seguro é a origem que subiu (da planilha ou do PDF para o conector): mudou, e liga.
@@ -140,7 +151,7 @@ class Carteira::Conector::Gravar
   # A renovação cuja anterior chegou depois dela na mesma busca (ou sem começo da vigência para ordenar) se liga agora.
   def ligar_as_que_ficaram_sem_anterior
     @leitura.apolices.where(apolice_anterior_id: nil).find_each do |apolice|
-      Carteira::Renovacao::Ligar.new(apolice, user: @leitura.user).sozinha
+      ligar(apolice)
     rescue StandardError => e
       Rails.logger.warn("[carteira][conector][gravar] apolice=#{apolice.id} sem_ligar: #{e.class.name}")
     end

@@ -3,8 +3,7 @@
 # tradução automática, enriquecimento de empresa e horário de chamadas. Ficam fora do alcance do Guia, para ele ler e
 # fazer o mesmo que antes do upgrade.
 #
-# O catálogo de leitura vai inteiro em toda pergunta (`Guide::Chat#catalogos`), e a pergunta tem teto
-# (`MAX_COMPOSED_QUERY_CHARS`): as ~440 letras destas rotas empurravam o bloco de memória (#933) para fora dele.
+# O catálogo de leitura vai inteiro em toda pergunta (`Guide::Memorias#catalogo`): recurso sem uso aqui só ocupa espaço.
 module Autonomia::Guide::RotasDoUpgradeFora
   ACOES = [
     'GET monitors', 'POST monitors', 'GET monitors/:id', 'PATCH monitors/:id', 'PUT monitors/:id', 'DELETE monitors/:id',

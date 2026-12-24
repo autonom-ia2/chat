@@ -35,6 +35,7 @@ import {
   destinoDoAvisoDaProspeccao,
 } from 'dashboard/routes/dashboard/autonomia/prospecting/avisoDoPlano';
 import {
+  AVISO_DO_DIRECT_PARADO,
   AVISO_DO_SITE_NO_AR,
   abrirAvisoDoSiteNoAr,
 } from 'dashboard/routes/dashboard/settings/inbox/canal/noSeuSite/avisoDoSiteNoAr';
@@ -280,7 +281,11 @@ const openConversation = async notificationItem => {
     return;
   }
   // #3931 — o chat do site apareceu no site: abre o canal, pelo módulo dele.
-  if (notificationItem.notificationType === AVISO_DO_SITE_NO_AR) {
+  if (
+    [AVISO_DO_SITE_NO_AR, AVISO_DO_DIRECT_PARADO].includes(
+      notificationItem.notificationType
+    )
+  ) {
     await abrirAvisoDoSiteNoAr(notificationItem, {
       store,
       router,

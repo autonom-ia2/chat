@@ -48,6 +48,13 @@ module Autonomia::Agents::Tools::Native::SeguroGarantia::Ferramenta
     SeguroGarantia::FalhasDaGarantia.nota(conversa, falha, assunto, **dados)
   end
 
+  # No cível, a equipe pede à Akad que troque o nome pela vara antes de emitir (#4061). Também na cotação em análise.
+  def nota_da_vara(cotacao, vara)
+    return unless SeguroGarantia::ResumoDaGarantia.sem_a_vara?(cotacao.cotacao['garantia'])
+
+    nota('civel_sem_a_vara', cotacao.id, numero: cotacao.cotacao['numero'], vara: vara)
+  end
+
   # O motivo da recusa é da equipe, nunca do modelo.
   def nota_da_empresa(conferida)
     falha = conferida.balanco_ajuda? ? 'empresa_pede_balanco' : "empresa_#{conferida.situacao}"

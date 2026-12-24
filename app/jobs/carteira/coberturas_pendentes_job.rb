@@ -1,4 +1,4 @@
-# Lê as coberturas antes de o cliente perguntar (#4030; config/schedule.yml): na conta com o agente que conhece o seguro,
+# Lê as coberturas antes de o cliente perguntar (#4030; config/schedule.yml): na conta com um agente que responde sobre o seguro,
 # põe na fila o PDF que ainda não foi lido. Só o seguro que o agente pode mostrar: com dono, sem cancelamento e que ainda
 # não terminou. Uma leitura por PDF (Carteira::Coberturas.pedir).
 class Carteira::CoberturasPendentesJob < ApplicationJob
@@ -7,7 +7,8 @@ class Carteira::CoberturasPendentesJob < ApplicationJob
   LEITURA = Carteira::Coberturas
   POR_RODADA = 20
   SEM_LEITURA = 'carteira_apolices.coberturas_do_pdf IS DISTINCT FROM active_storage_attachments.blob_id ' \
-                'OR (carteira_apolices.coberturas IS NULL AND (carteira_apolices.coberturas_pedidas_em < :de_vez ' \
+                "OR ((carteira_apolices.coberturas -> 'linhas') IS NULL AND (carteira_apolices.coberturas_pedidas_em IS NULL " \
+                'OR carteira_apolices.coberturas_pedidas_em < :de_vez ' \
                 'OR (carteira_apolices.coberturas_falhas < :insiste AND carteira_apolices.coberturas_pedidas_em < :perdida)))'.freeze
 
   # Com leitura da rodada anterior ainda na fila, não põe mais: o seguro que ela já marcou espera a vez dele, e o que não foi

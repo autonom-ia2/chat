@@ -244,6 +244,39 @@ const marcarJunto = (id, pedidoId) => {
   state.messages.splice(resposta, 0, registro);
 };
 
+const temPedido = pedidoId =>
+  state.messages.some(m => m.pedidoDaPergunta === pedidoId);
+
+// Quantas vezes a pessoa já escreveu isto nesta conversa.
+const vezesQueEscreveu = texto =>
+  state.messages.filter(
+    m => m.message_type === 'user' && m.message.content === texto
+  ).length;
+
+// A mensagem do meio que faltou na conversa reaberta volta para a tela. Já
+// respondida junto com outra, fica antes daquela resposta. -> o id dela.
+const devolverPergunta = (texto, juntoDe = null) => {
+  const id = nextId;
+  nextId += 1;
+  const registro = {
+    id,
+    message_type: 'user',
+    message: { content: texto },
+    texto,
+    anexos: [],
+    voz: null,
+  };
+  const resposta = juntoDe
+    ? state.messages.findIndex(m => m.pedidoId === juntoDe)
+    : -1;
+  state.messages.splice(
+    resposta < 0 ? state.messages.length : resposta,
+    0,
+    registro
+  );
+  return id;
+};
+
 // O texto das mensagens que viraram a pergunta seguinte, como o servidor a
 // montou: é o que o "Tentar de novo" dela manda outra vez.
 const textoDosPedidos = pedidos =>
@@ -344,6 +377,7 @@ const mensagemDaPessoa = turno => {
     message_type: 'user',
     message: { content: turno.pergunta },
     texto: turno.pergunta,
+    pedidoDaPergunta: turno.pedido_id,
     // A mensagem do meio do trabalho: a resposta que veio antes dela a acha por aqui.
     pedidoJunto: turno.junto_de ? turno.pedido_id : null,
     anexos: (turno.anexos || []).map((anexo, indice) => ({
@@ -505,12 +539,22 @@ const toHistory = () =>
 // Devolve `false` quando o registro não existe mais — troca de conta ou "Nova
 // conversa" durante os segundos da execução. Quem chama precisa saber disso:
 // a ação já rodou no servidor, e sem esse retorno o desfecho sumia em silêncio.
-const marcarAcao = (id, estado, resultado = null) => {
+const marcarAcao = (id, estado, resultado = null, tela = null) => {
   const registro = state.messages.find(m => m.id === id);
   if (!registro) return false;
   registro.acaoEstado = estado;
   registro.acaoResultado = resultado;
+  // #4083 — onde ver se foi feito, quando nem o servidor sabe.
+  registro.acaoTela = tela;
+  registro.acaoConferindo = false;
   return true;
+};
+
+// #4083 — o pedido saiu e ninguém sabe ainda no que deu: a ação segue em
+// `executando`, e quem a mostra (a voz) pode dizer que está conferindo.
+const conferindoAcao = id => {
+  const registro = state.messages.find(m => m.id === id);
+  if (registro) registro.acaoConferindo = true;
 };
 
 // #933 — a pessoa tocou em "Esquecer" no chip: a anotação já saiu do servidor.
@@ -534,9 +578,13 @@ export const useAutonomiaGuideStore = () => ({
   marcarVoz,
   addAssistantMessage,
   marcarJunto,
+  temPedido,
+  vezesQueEscreveu,
+  devolverPergunta,
   textoDosPedidos,
   perguntaPendente,
   marcarAcao,
+  conferindoAcao,
   esquecerLembranca,
   reset,
   toHistory,

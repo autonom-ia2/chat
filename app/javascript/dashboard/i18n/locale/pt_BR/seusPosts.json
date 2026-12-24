@@ -191,7 +191,7 @@
         "FILTER_LABEL": "Mostrar comentários",
         "FILTERS": {
           "all": "Todos",
-          "esperando": "Esperando você",
+          "esperando": "Sem resposta",
           "privado": "Recebeu no privado",
           "escondido": "Escondidos"
         },
@@ -202,7 +202,7 @@
         "YOU": "Você",
         "ATTACHMENT": "[anexo]",
         "STATE": {
-          "esperando": "Esperando você",
+          "esperando": "Sem resposta",
           "respondido": "Respondido",
           "privado": "Recebeu no privado",
           "escondido": "Escondido",
@@ -223,7 +223,7 @@
         "PREFER_PRIVATE": "Prefiro mandar no privado",
         "PRIVATE_LABEL": "Sua mensagem no privado para {name}",
         "PRIVATE_NOTE": "Só {name} vai ler. Dá para mandar uma mensagem por comentário, até 7 dias depois dele.",
-        "SEND": "Responder no comentário",
+        "SEND": "Enviar",
         "PRIVATE_SEND": "Mandar no privado",
         "CANCEL": "Cancelar",
         "DELETE_CONFIRM": "Apagar o comentário de {name}? Ele some do post para todo mundo e não volta.",
@@ -269,7 +269,7 @@
         "FOLLOWERS": "Se você quiser, só recebe quem te segue."
       },
       "CARE_ON": {
-        "PAUSE": "Pausar",
+        "PAUSE": "Pausar as respostas",
         "RESUME": "Voltar a cuidar",
         "CHANGE": "Mudar o que eu respondo",
         "ERROR": "Não consegui mudar agora. Tente de novo.",

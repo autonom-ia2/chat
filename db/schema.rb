@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2026_12_23_141900) do
+ActiveRecord::Schema[8.0].define(version: 2026_12_23_225534) do
   # These extensions should be enabled to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pg_stat_statements"
@@ -1146,6 +1146,9 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_23_141900) do
     t.string "titulo", limit: 120, default: "", null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.text "resumo_texto"
+    t.bigint "resumo_ate_turno_id"
+    t.jsonb "resumo_acesso"
     t.index ["account_id", "user_id", "updated_at"], name: "idx_autonomia_guide_conversations_dono"
     t.index ["user_id"], name: "index_autonomia_guide_conversations_on_user_id"
   end
@@ -1303,6 +1306,29 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_23_141900) do
     t.datetime "updated_at", null: false
     t.index ["account_id", "ativa"], name: "index_autonomia_guide_vigias_on_account_id_and_ativa"
     t.index ["criado_por_id"], name: "index_autonomia_guide_vigias_on_criado_por_id"
+  end
+
+  create_table "autonomia_guide_voice_sessions", force: :cascade do |t|
+    t.bigint "account_id", null: false
+    t.bigint "user_id", null: false
+    t.bigint "conversation_id"
+    t.string "sessao_id", null: false
+    t.string "modelo", null: false
+    t.string "origem_da_chave", null: false
+    t.string "status", default: "aberta", null: false
+    t.string "motivo"
+    t.integer "segundos", default: 0, null: false
+    t.decimal "custo", precision: 12, scale: 6, default: "0.0", null: false
+    t.datetime "batimento_em", null: false
+    t.datetime "encerrada_em"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["account_id"], name: "index_autonomia_guide_voice_sessions_on_account_id"
+    t.index ["batimento_em"], name: "idx_autonomia_guide_voice_sessions_batimento", where: "((status)::text <> 'encerrada'::text)"
+    t.index ["conversation_id"], name: "index_autonomia_guide_voice_sessions_on_conversation_id"
+    t.index ["sessao_id"], name: "index_autonomia_guide_voice_sessions_on_sessao_id", unique: true
+    t.index ["user_id"], name: "idx_autonomia_guide_voice_sessions_uma_aberta", unique: true, where: "((status)::text = 'aberta'::text)"
+    t.index ["user_id"], name: "index_autonomia_guide_voice_sessions_on_user_id"
   end
 
   create_table "autonomia_insurance_connections", force: :cascade do |t|
@@ -3861,6 +3887,9 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_23_141900) do
     t.string "delivery", default: "direct", null: false
     t.text "invite_text"
     t.jsonb "path_texts", default: {}, null: false
+    t.text "sells_text"
+    t.jsonb "sells_excerpts", default: [], null: false
+    t.datetime "selling_since"
     t.index ["account_id", "target_kind", "target_id"], name: "idx_crm_meta_ads_comment_cares_target", unique: true
     t.index ["agent_id"], name: "index_crm_meta_ads_comment_cares_on_agent_id"
     t.index ["created_by_id"], name: "index_crm_meta_ads_comment_cares_on_created_by_id"
@@ -3916,6 +3945,29 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_23_141900) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.index ["account_id", "network", "post_id", "from_id"], name: "idx_crm_meta_ads_comment_people_once", unique: true
+  end
+
+  create_table "crm_meta_ads_comment_sales", force: :cascade do |t|
+    t.bigint "account_id", null: false
+    t.bigint "care_id", null: false
+    t.bigint "conversation_id", null: false
+    t.datetime "offered_at"
+    t.datetime "declined_at"
+    t.datetime "wants_at"
+    t.datetime "price_asked_at"
+    t.datetime "alerted_at"
+    t.datetime "asked_phone_again_at"
+    t.datetime "contacted_at"
+    t.bigint "wants_message_id"
+    t.bigint "price_message_id"
+    t.string "phone"
+    t.string "best_time"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["account_id"], name: "index_crm_meta_ads_comment_sales_on_account_id"
+    t.index ["care_id", "conversation_id"], name: "idx_crm_meta_ads_comment_sales_once", unique: true
+    t.index ["conversation_id"], name: "idx_crm_meta_ads_comment_sales_no_phone", where: "((phone IS NULL) AND (asked_phone_again_at IS NULL) AND ((wants_at IS NOT NULL) OR (price_asked_at IS NOT NULL)))"
+    t.index ["conversation_id"], name: "index_crm_meta_ads_comment_sales_on_conversation_id"
   end
 
   create_table "crm_meta_ads_connections", force: :cascade do |t|
@@ -4038,6 +4090,20 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_23_141900) do
     t.datetime "updated_at", null: false
     t.index ["account_id", "network", "post_id"], name: "idx_crm_meta_ads_post_readings_post", unique: true
     t.index ["corrected_by_id"], name: "index_crm_meta_ads_post_readings_on_corrected_by_id"
+  end
+
+  create_table "crm_meta_ads_sale_alerts", force: :cascade do |t|
+    t.bigint "account_id", null: false
+    t.bigint "user_id", null: false
+    t.boolean "wants", default: true, null: false
+    t.boolean "price", default: true, null: false
+    t.boolean "direct_stopped", default: true, null: false
+    t.string "phone"
+    t.datetime "no_phone_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["account_id", "user_id"], name: "idx_crm_meta_ads_sale_alerts_once", unique: true
+    t.index ["user_id"], name: "index_crm_meta_ads_sale_alerts_on_user_id"
   end
 
   create_table "crm_meta_advisor_actions", force: :cascade do |t|
@@ -6074,6 +6140,9 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_23_141900) do
   add_foreign_key "autonomia_guide_turns", "autonomia_guide_executions", column: "execution_id", on_delete: :nullify
   add_foreign_key "autonomia_guide_vigias", "accounts", on_delete: :cascade
   add_foreign_key "autonomia_guide_vigias", "users", column: "criado_por_id", on_delete: :nullify
+  add_foreign_key "autonomia_guide_voice_sessions", "accounts", on_delete: :cascade
+  add_foreign_key "autonomia_guide_voice_sessions", "autonomia_guide_conversations", column: "conversation_id", on_delete: :nullify
+  add_foreign_key "autonomia_guide_voice_sessions", "users", on_delete: :cascade
   add_foreign_key "autonomia_insurance_connections", "accounts"
   add_foreign_key "autonomia_planos_de_agente", "accounts", on_delete: :cascade
   add_foreign_key "autonomia_prontas_proxies", "accounts", on_delete: :cascade
@@ -6290,6 +6359,9 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_23_141900) do
   add_foreign_key "crm_meta_ads_comment_paths", "crm_meta_ads_comment_cares", column: "care_id", on_delete: :cascade
   add_foreign_key "crm_meta_ads_comment_paths", "inboxes", on_delete: :cascade
   add_foreign_key "crm_meta_ads_comment_people", "accounts", on_delete: :cascade
+  add_foreign_key "crm_meta_ads_comment_sales", "accounts", on_delete: :cascade
+  add_foreign_key "crm_meta_ads_comment_sales", "conversations", on_delete: :cascade
+  add_foreign_key "crm_meta_ads_comment_sales", "crm_meta_ads_comment_cares", column: "care_id", on_delete: :cascade
   add_foreign_key "crm_meta_ads_connections", "accounts", on_delete: :cascade
   add_foreign_key "crm_meta_ads_created_objects", "accounts", on_delete: :cascade
   add_foreign_key "crm_meta_ads_lead_forms", "accounts", on_delete: :cascade
@@ -6303,6 +6375,8 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_23_141900) do
   add_foreign_key "crm_meta_ads_pages", "accounts", on_delete: :cascade
   add_foreign_key "crm_meta_ads_post_readings", "accounts", on_delete: :cascade
   add_foreign_key "crm_meta_ads_post_readings", "users", column: "corrected_by_id", on_delete: :nullify
+  add_foreign_key "crm_meta_ads_sale_alerts", "accounts", on_delete: :cascade
+  add_foreign_key "crm_meta_ads_sale_alerts", "users", on_delete: :cascade
   add_foreign_key "crm_meta_advisor_actions", "accounts", on_delete: :cascade
   add_foreign_key "crm_meta_advisor_actions", "crm_meta_advisor_runs", column: "last_run_id", on_delete: :nullify
   add_foreign_key "crm_meta_advisor_actions", "crm_meta_advisor_runs", column: "run_id", on_delete: :nullify

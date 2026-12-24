@@ -70,7 +70,19 @@ RSpec.describe 'Carteira de seguros: seguro de outra corretora', type: :request 
       get "#{caminho}/arquivos", headers: admin.create_new_auth_token
 
       expect(response).to have_http_status(:ok)
-      expect(response.parsed_body).to eq([{ 'id' => anexo.id, 'nome' => 'apolice-de-outra.pdf', 'quando' => anexo.created_at.to_i }])
+      expect(response.parsed_body.sole).to eq('id' => anexo.id, 'nome' => 'apolice-de-outra.pdf', 'quando' => anexo.created_at.to_i,
+                                              'doCliente' => true)
+    end
+
+    it 'os que a pessoa mandou vêm antes dos da corretora, mesmo mais antigos, e não caem no limite' do
+      stub_const('Carteira::DeFora::Arquivos::TETO', 2)
+      dela = pdf_na_conversa
+      cotacoes = %w[cotacao-1.pdf cotacao-2.pdf].map { |nome| pdf_na_conversa(nome: nome) }
+      cotacoes.each { |anexo| anexo.message.update!(message_type: :outgoing) }
+
+      get "#{caminho}/arquivos", headers: admin.create_new_auth_token
+
+      expect(response.parsed_body.map { |arquivo| arquivo.values_at('id', 'doCliente') }).to eq([[dela.id, true], [cotacoes.last.id, false]])
     end
 
     it 'lê o PDF enviado em segundo plano, só com o id do item na fila, com nome neutro e o contato da tela' do
@@ -150,9 +162,47 @@ RSpec.describe 'Carteira de seguros: seguro de outra corretora', type: :request 
                                         dono_documento: '10020030088')
       expect(seguro.pdf).to be_attached
       expect(seguro.eventos.pluck(:tipo)).to contain_exactly('chegou_de_fora', 'pdf_anexado')
-      expect(seguro.eventos.find_by(tipo: 'chegou_de_fora').valores).to eq('lembrete' => true)
+      expect(seguro.eventos.find_by(tipo: 'chegou_de_fora').valores).to eq('lembrete' => true, 'leitura' => leitura_id)
       expect(response.parsed_body).to include('id' => seguro.id, 'deFora' => true, 'corretora' => 'Corretora Exemplo')
       expect(Carteira::Leitura.exists?(leitura_id)).to be(false)
+    end
+
+    it 'pedir de novo porque a resposta se perdeu devolve o mesmo seguro, com a última resposta e o último formulário' do
+      leitura_id = ler_e_responder
+      guardar(leitura_id)
+      seguro = pessoa.apolices.sole
+      aceito_em = seguro.lembrete_aceito_em
+
+      guardar(leitura_id)
+      expect(response).to have_http_status(:created)
+      expect(response.parsed_body['id']).to eq(seguro.id)
+      expect(seguro.reload.lembrete_aceito_em).to eq(aceito_em)
+
+      guardar(leitura_id, quer: false, corretora: 'Corretora Escrita', termina: '2026-03-01')
+      expect(response.parsed_body).to include('id' => seguro.id, 'lembreteAceitoEm' => nil, 'corretora' => 'Corretora Escrita')
+      expect(pessoa.apolices.sole).to have_attributes(numero: 'EX-000222', inicio_vigencia: nil, fim_vigencia: Date.new(2026, 3, 1))
+      expect(seguro.eventos.where(tipo: 'chegou_de_fora').sole.valores).to eq('lembrete' => false, 'leitura' => leitura_id)
+      expect(seguro.eventos.count).to eq(2)
+    end
+
+    it 'pedir de novo só não mexe no campo que já foi corrigido à mão, e o seguro desfeito não volta' do
+      leitura_id = ler_e_responder
+      guardar(leitura_id)
+      seguro = pessoa.apolices.sole
+      Carteira::Corrigir.new(seguro, { 'seguradora' => 'Seguradora Corrigida' }, user: admin).call
+
+      guardar(leitura_id, quer: false, valor: 980)
+      expect(seguro.reload).to have_attributes(seguradora: 'Seguradora Corrigida', seguradora_chave: 'seguradoracorrigida', valor_centavos: 98_000,
+                                               lembrete_aceito_em: nil)
+
+      Carteira::Corrigir.new(seguro, { 'comeca' => '2027-01-01' }, user: admin).call
+      guardar(leitura_id, termina: '2026-12-31', bem: 'Outro Carro')
+      expect(seguro.reload).to have_attributes(inicio_vigencia: Date.new(2027, 1, 1), fim_vigencia: Date.new(2027, 3, 10), bem: 'Outro Carro')
+
+      Carteira::DeFora::Apagar.new(seguro).call
+      guardar(leitura_id)
+      expect(response.parsed_body).to eq('error' => 'leitura_expirou')
+      expect(pessoa.apolices.count).to eq(0)
     end
 
     it 'o telefone e o e-mail do PDF não vão para o contato (P5)' do
@@ -170,14 +220,30 @@ RSpec.describe 'Carteira de seguros: seguro de outra corretora', type: :request 
       expect(response.parsed_body['lembreteAceitoEm']).to be_nil
     end
 
-    it 'o que a pessoa escreveu vale sobre o que foi lido, e o mesmo seguro não entra duas vezes (P4)' do
-      guardar(ler_e_responder, seguradora: 'Seguradora Escrita', termina: '2027-04-01', corretora: '')
-      expect(pessoa.apolices.sole).to have_attributes(seguradora: 'Seguradora Escrita', fim_vigencia: Date.new(2027, 4, 1), corretora_de_fora: nil)
+    it 'o que a pessoa escreveu vale sobre o que foi lido, em todos os campos, e o que ela apagou fica vazio' do
+      guardar(ler_e_responder, seguradora: 'Seguradora Escrita', termina: '2027-04-01', corretora: '', numero: 'EX-9', comeca: '2026-04-01',
+                               valor: 980.5, bem: '')
+      expect(pessoa.apolices.sole).to have_attributes(seguradora: 'Seguradora Escrita', fim_vigencia: Date.new(2027, 4, 1), corretora_de_fora: nil,
+                                                      numero: 'EX-9', numero_chave: 'EX9', inicio_vigencia: Date.new(2026, 4, 1),
+                                                      valor_centavos: 98_050, bem: nil)
 
-      guardar(ler_e_responder, seguradora: 'Seguradora Escrita', termina: '2027-04-01')
-      expect(response).to have_http_status(:unprocessable_entity)
-      expect(response.parsed_body).to eq('error' => 'seguro_de_fora_repetido')
-      expect(pessoa.apolices.count).to eq(1)
+      guardar(ler_e_responder, termina: '2028-03-10', numero: '', comeca: '', valor: nil)
+      expect(pessoa.apolices.order(:id).last).to have_attributes(numero: nil, numero_chave: nil, inicio_vigencia: nil, valor_centavos: nil,
+                                                                 bem: 'Carro Exemplo 2020')
+    end
+
+    it 'o mesmo seguro não entra duas vezes (P4): o que já estava volta, só com a última resposta do lembrete' do
+      guardar(ler_e_responder)
+      seguro = pessoa.apolices.sole
+      expect(response.parsed_body['jaEstava']).to be(false)
+
+      leitura_id = ler_e_responder
+      2.times { guardar(leitura_id, quer: false, corretora: 'Outra Corretora') }
+
+      expect(response).to have_http_status(:created)
+      expect(response.parsed_body).to include('id' => seguro.id, 'jaEstava' => true, 'lembreteAceitoEm' => nil)
+      expect(pessoa.apolices.sole).to have_attributes(id: seguro.id, corretora_de_fora: 'Corretora Exemplo', lembrete_aceito_em: nil)
+      expect(seguro.eventos.find_by(tipo: 'chegou_de_fora').valores['lembrete']).to be(false)
     end
 
     it 'recusa o que falta, sem guardar: o tipo, a seguradora, quando termina e a resposta do lembrete' do
@@ -185,7 +251,8 @@ RSpec.describe 'Carteira de seguros: seguro de outra corretora', type: :request 
 
       { { tipo: '' } => 'falta_tipo', { tipo: 'barco' } => 'tipo_desconhecido', { seguradora: ' ' } => 'falta_seguradora',
         { termina: '' } => 'falta_termina', { termina: '2027-02-31' } => 'data_invalida',
-        { seguradora: 'S' * 256 } => 'texto_longo' }.each do |campos, codigo|
+        { seguradora: 'S' * 256 } => 'texto_longo', { numero: '9' * 256 } => 'texto_longo', { comeca: '2026-02-30' } => 'data_invalida',
+        { valor: 'caro' } => 'valor_invalido' }.each do |campos, codigo|
         guardar(leitura_id, **campos)
         expect(response.parsed_body).to eq({ 'error' => codigo }), campos.inspect
       end

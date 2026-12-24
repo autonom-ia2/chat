@@ -50,6 +50,8 @@ export const useReconectar = ({ target, inboxId }) => {
   // Saiu da tela antes de o link chegar: o login não abre por cima da tela nova.
   let saiu = false;
   let tentativaSozinha = null;
+  // Cada ida ao login tem um número: a que a pessoa largou não abre depois.
+  let ida = 0;
   onBeforeUnmount(() => {
     saiu = true;
     clearTimeout(tentativaSozinha);
@@ -85,6 +87,9 @@ export const useReconectar = ({ target, inboxId }) => {
     }
     if (acao.value !== 'instagram') return;
     indo.value = true;
+    ida += 1;
+    const minha = ida;
+    const largou = () => saiu || minha !== ida;
     try {
       let resposta;
       try {
@@ -93,12 +98,13 @@ export const useReconectar = ({ target, inboxId }) => {
         // A Meta ou a rede falharam: o produto tenta de novo sozinho uma vez antes de pedir à pessoa.
         if (!passaSozinho(error)) throw error;
         await esperar(ESPERA_DA_SEGUNDA_TENTATIVA_MS);
-        if (saiu) return;
+        if (largou()) return;
         resposta = await pedirLink();
       }
-      if (saiu) return;
+      if (largou()) return;
       window.location.assign(resposta.data.url);
     } catch (error) {
+      if (largou()) return;
       indo.value = false;
       if (!passaSozinho(error)) {
         falha.value = 'suporte';
@@ -114,5 +120,13 @@ export const useReconectar = ({ target, inboxId }) => {
     }
   };
 
-  return { acao, falha, indo, perfil, conectar: () => conectar() };
+  // A pessoa largou a entrada: nem o link que ainda vem, nem a tentativa sozinha a tiram desta tela.
+  const desistir = () => {
+    ida += 1;
+    clearTimeout(tentativaSozinha);
+    indo.value = false;
+    if (falha.value === 'retry_auto') falha.value = 'retry';
+  };
+
+  return { acao, falha, indo, perfil, conectar: () => conectar(), desistir };
 };

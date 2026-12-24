@@ -55,8 +55,11 @@ class Autonomia::Agents::RetrievalQuery
     schema: { type: 'object', additionalProperties: false, required: %w[pergunta], properties: { pergunta: { type: 'string' } } }
   }.freeze
 
-  def initialize(agent:, query:, history: [])
+  # `credencial` (#4082): a chave que quem chama já leu, para a thread que adianta a reescrita não depender do banco antes
+  # de chamar o modelo. nil: lida aqui, como sempre.
+  def initialize(agent:, query:, history: [], credencial: nil)
     @agent = agent
+    @credencial = credencial
     @query = query.to_s
     @history = Array(history)
   end
@@ -67,12 +70,13 @@ class Autonomia::Agents::RetrievalQuery
     # Agente sem base não busca (Answerer#retrieve_snippets): não paga a reescrita.
     return [@query] if conversa.empty? || @query.strip.empty? || @agent.knowledge_disabled?
 
-    [@query, self.class.reescrever(agent: @agent, conversa: conversa, mensagem: @query)].compact.uniq
+    chave = { credencial: @credencial }.compact
+    [@query, self.class.reescrever(agent: @agent, conversa: conversa, mensagem: @query, **chave)].compact.uniq
   end
 
   # A chamada paga, à parte: a suíte de testes não a faz sem pedir (spec/support/pergunta_da_busca.rb).
-  def self.reescrever(agent:, conversa:, mensagem:)
-    credencial = Crm::Ai::CredentialResolver.new(account: agent.account).resolve
+  def self.reescrever(agent:, conversa:, mensagem:, credencial: nil)
+    credencial ||= Crm::Ai::CredentialResolver.new(account: agent.account).resolve
     return if credencial.blank?
 
     cliente = Crm::Ai::ResponsesClient.new(credential: credencial, feature: FEATURE, account: agent.account,

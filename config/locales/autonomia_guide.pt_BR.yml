@@ -84,7 +84,26 @@ pt_BR:
       missing_param: 'Para isso eu preciso saber qual %{campo}.'
       no_description: 'Não consegui explicar o que ia fazer, então não vou fazer.'
       irreversible: 'Isto apaga o registro e não tem volta.'
+      preparando: 'Ainda estou me preparando para esta conta. Leva poucos minutos: me pergunte de novo daqui a pouco.'
+      conectar_ia: 'Conectar a IA da conta'
+      resposta_do_feito:
+        feito: 'Já fiz isto:'
+        mais: 'e mais %{count}, na lista abaixo'
+        em_parte: 'Nem tudo deu certo: o que falhou está marcado na lista abaixo.'
+        confirmar: 'Falta você confirmar, no botão abaixo.'
+        continuar: 'Se faltou alguma coisa, me diga o quê e eu continuo daqui.'
+      ia_sem_credito:
+        resolve: 'Acabou o crédito da conta de vocês na OpenAI, e é ele que me faz responder. [Coloque crédito na OpenAI](%{link}) e me pergunte de novo.'
+        avisar: 'Acabou o crédito da conta de vocês na OpenAI, e é ele que me faz responder. Peça ao administrador para colocar crédito e, depois, me pergunte de novo.'
+      ia_chave_invalida:
+        resolve: 'A OpenAI desconectou a IA da conta, e sem ela eu não consigo responder. Toque no botão abaixo, conecte a IA de novo e me faça a pergunta outra vez.'
+        avisar: 'A OpenAI desconectou a IA da conta, e sem ela eu não consigo responder. Peça ao administrador para conectar a IA de novo e, depois, me faça a pergunta outra vez.'
+      ia_sem_chave:
+        resolve: 'A IA da conta está desconectada, e sem ela eu não consigo responder. Toque no botão abaixo, conecte a IA e me faça a pergunta outra vez.'
+        avisar: 'A IA da conta está desconectada, e sem ela eu não consigo responder. Peça ao administrador para conectar a IA e, depois, me faça a pergunta outra vez.'
       already_done: 'Isto já foi feito. Não vou fazer de novo.'
+      not_done_yet: 'Não foi feito. Toque em "Sim, pode fazer" para tentar outra vez.'
+      not_sure: 'Não deu para confirmar se isto foi feito. Dê uma olhada antes de pedir de novo.'
       in_progress: 'Isto já está sendo feito. Espere um instante.'
       file:
         required: 'Escolha um arquivo para anexar.'
@@ -100,7 +119,12 @@ pt_BR:
         linha_abaixo: '%{nome}: %{valor} agora (o mínimo é %{limite}).'
         linha_media: '%{nome}: %{valor} agora, mais de %{vezes} vezes a média da semana (%{media}).'
         resumo: 'Ontem eu guardei %{n} avisos para não te encher de mensagem:'
-        pausada: 'Pausei a vigia "%{nome}": quem criou não é mais administrador. Se ainda quiser, ligue de novo ou me peça.'
+        vigias_suas:
+          one: "A vigia %{nomes} agora é sua.\n\nQuem criou não é mais administrador. Ela continua avisando como antes. Se não quiser mais, é só me pedir para desligar."
+          other: "As vigias %{nomes} agora são suas.\n\nQuem criou não é mais administrador. Elas continuam avisando como antes. Se não quiser alguma, é só me pedir para desligar."
+        vigias_desligadas:
+          one: 'Desliguei a vigia %{nomes}: não consegui abrir com o seu acesso o que ela acompanhava, e quem criou não é mais administrador.'
+          other: 'Desliguei as vigias %{nomes}: não consegui abrir com o seu acesso o que elas acompanhavam, e quem criou não é mais administrador.'
         whatsapp_api_caiu: 'O WhatsApp API da caixa "%{caixa}" desconectou. Até reconectar na aba WhatsApp API da caixa, respostas depois de 24 horas precisam de modelo aprovado. Quer que eu mostre como reconectar?'
         whatsapp_api_perto_do_limite: 'O WhatsApp avisou que está perto de limitar conversas novas na caixa "%{caixa}" (o ciclo acaba em %{fim}). Já diminuí a velocidade de envio pelo WhatsApp API. Evite puxar conversa com contatos novos por lá por enquanto. Quer ver os números?'
         whatsapp_api_bloqueado: 'O WhatsApp bloqueou conversas novas pelo WhatsApp API na caixa "%{caixa}" até %{fim}. Respostas para quem já conversa com você continuam; para contatos novos, use um modelo aprovado. Quer que eu explique?'

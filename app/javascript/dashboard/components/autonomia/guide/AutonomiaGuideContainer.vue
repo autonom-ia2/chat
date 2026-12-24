@@ -30,6 +30,7 @@ import { usePedidoPendente } from 'dashboard/composables/useGuiaPedido';
 import GuideHeader from './GuideHeader.vue';
 import GuideComposer from './GuideComposer.vue';
 import GuideEtiquetaTela from './GuideEtiquetaTela.vue';
+import GuideAcaoSemCerteza from './GuideAcaoSemCerteza.vue';
 import GuidePreviaAutomacao from './GuidePreviaAutomacao.vue';
 import { ehAcaoDeAutomacao } from 'dashboard/helper/automacaoEmPortugues';
 import GuideExecucao from './GuideExecucao.vue';
@@ -44,6 +45,8 @@ import { useAcaoDoGuia } from './useAcaoDoGuia';
 import { useNavegacaoDoGuia } from './useNavegacaoDoGuia';
 import { useAvisosNaConversa } from './useAvisosNaConversa';
 import GuideResposta from './GuideResposta.vue';
+import GuideAoVivo from './GuideAoVivo.vue';
+import { useRolagemDoGuia } from './useRolagemDoGuia';
 import Button from 'dashboard/components-next/button/Button.vue';
 
 // V1 — global "Guia da Plataforma" widget. Reuses the copilot presentational pieces but is NOT
@@ -258,12 +261,14 @@ watch(
   { immediate: true }
 );
 
-const scrollToBottom = async () => {
-  await nextTick();
-  if (chatContainer.value) {
-    chatContainer.value.scrollTop = chatContainer.value.scrollHeight;
-  }
-};
+const {
+  aoFim,
+  acompanharResposta,
+  manterResposta,
+  pessoaRolou,
+  pegouABarra,
+  rolouPeloTeclado,
+} = useRolagemDoGuia(chatContainer);
 
 // A confirmação de apagar uma conversa (#861) abre fora do painel; clicar
 // nela não é clicar fora do Guia.
@@ -285,7 +290,7 @@ const {
   abrindoConversa,
   mostrarEsqueleto,
   falhouAoAbrir,
-  fraseDaEtapa,
+  andamento,
   telaAtual,
   semTelaNaProxima,
   abrirConversa,
@@ -324,9 +329,24 @@ const mostraRespostasRapidas = computed(() => {
   return Boolean(ultima) && ultima.message_type !== 'user';
 });
 
-const { mostraBotoes, confirmarAcao } = useAcaoDoGuia({
+const { mostraBotoes, confirmarAcao, conferirAcao } = useAcaoDoGuia({
   aoConfirmar: nome => emit('acaoConfirmada', nome),
 });
+
+// #4083 — a conversa reaberta com uma ação que começou e não tem desfecho: o
+// cartão busca o que aconteceu, sem toque de ninguém. Fica aqui, e não em
+// `useAcaoDoGuia`, que a voz também usa, e só no painel à vista (a lateral segue
+// montada atrás da conversa embutida): é ele que avisa a tela que embute o Guia,
+// e ela relê o que mudou.
+watch(
+  () => showPanel.value && messages.find(item => item.acaoEstado === 'comecou'),
+  item => item && conferirAcao(item),
+  { immediate: true }
+);
+
+// Enquanto a tela confere no que deu, não há o que decidir: saem o título do
+// que vai mudar e os botões.
+const decidindo = item => mostraBotoes(item.acaoEstado) && !item.acaoConferindo;
 
 const { telasValidas, layoutMultiplo, chaveDaTela, navigateTo, abrirArtigo } =
   useNavegacaoDoGuia({
@@ -364,7 +384,22 @@ const scrollSignal = computed(() =>
     .join('|')
 );
 
-watch([scrollSignal, ocupado], () => scrollToBottom());
+// #4083 — a fala do Guia aparece pelo começo (`useRolagemDoGuia`); o resto (a
+// pergunta que saiu, o desfecho de um cartão) fica no fim.
+watch([scrollSignal, () => messages.length], (_, [, antes]) => {
+  const nova = messages.reduce((a, b) => (b.id > a.id ? b : a), { id: 0 });
+  const falouAgora =
+    messages.length === antes + 1 && nova.message_type === 'assistant';
+  // Pelo id: o `reduce` da store entrega outro embrulho do mesmo item.
+  const ehAUltima = nova.id === messages[messages.length - 1]?.id;
+  if (!falouAgora) aoFim();
+  // Com outra pergunta já em curso, a pessoa ainda vai ler esta.
+  else if (ehAUltima && !ocupado.value) acompanharResposta();
+  else manterResposta();
+});
+watch(ocupado, trabalhando => {
+  if (trabalhando) aoFim();
+});
 
 // Esc fecha o painel de onde quer que o foco esteja (o painel é uma região
 // lateral, não um modal, então o foco pode estar fora dele).
@@ -573,6 +608,10 @@ const classeDoPainel = computed(() =>
         :aria-busy="ocupado ? 'true' : 'false'"
         :aria-label="$t('AUTONOMIA_GUIDE.A11Y.LOG')"
         class="flex-1 flex px-4 py-4 overflow-y-auto items-start bg-n-slate-2"
+        @keydown="rolouPeloTeclado"
+        @pointerdown.self="pegouABarra"
+        @wheel.passive="pessoaRolou"
+        @touchmove.passive="pessoaRolou"
       >
         <!-- #861 — reabrindo a conversa guardada: dois balões de esqueleto. -->
         <div
@@ -608,7 +647,7 @@ const classeDoPainel = computed(() =>
         </div>
         <div
           v-else-if="hasMessages"
-          class="space-y-5 flex-1 flex flex-col w-full"
+          class="space-y-4 md:space-y-6 flex-1 flex flex-col w-full"
         >
           <template v-for="(item, index) in messages" :key="item.id">
             <GuideUserMessage
@@ -619,6 +658,7 @@ const classeDoPainel = computed(() =>
             />
             <div
               v-else
+              data-fala-do-guia
               :data-fala="item.id"
               :data-aviso-id="item.aviso?.id"
               class="flex flex-col gap-2 w-full scroll-mt-4"
@@ -693,7 +733,10 @@ const classeDoPainel = computed(() =>
                 data-cartao-acao
                 class="ms-9 rounded-xl border-2 border-n-amber-7 bg-n-amber-2 p-4 flex flex-col gap-2"
               >
-                <p class="mb-0 text-sm font-semibold text-n-amber-12">
+                <p
+                  v-if="decidindo(item)"
+                  class="mb-0 text-sm font-semibold text-n-amber-12"
+                >
                   {{ $t('AUTONOMIA_GUIDE.ACTION_CARD.TITLE') }}
                 </p>
                 <p class="mb-0 text-base break-words text-n-slate-12">
@@ -731,22 +774,22 @@ const classeDoPainel = computed(() =>
                 >
                   {{ item.acao.descricao.aviso }}
                 </p>
-                <!-- #3184 — só chega aqui o que o desfazer não alcança (o resto o
-                     Guia faz direto, com desfazer por 5 dias). Dizer isso antes
-                     do "Sim" é o que torna a decisão informada. -->
-                <p
-                  v-if="mostraBotoes(item.acaoEstado)"
-                  data-sem-desfazer
-                  class="mb-0 text-sm font-medium text-n-amber-12"
-                >
-                  {{ $t('AUTONOMIA_GUIDE.ACTION_CARD.NO_UNDO') }}
-                </p>
                 <!-- Cada estado tem o seu próprio ramo, nomeado. A primeira
                      versão usava `v-else` para "cancelada", então o estado
                      "executando" caía nele: quem clicava em Confirmar lia
                      "Você cancelou esta ação" enquanto a ação rodava. -->
                 <p
-                  v-if="item.acaoEstado === 'executando'"
+                  v-if="item.acaoConferindo"
+                  data-conferindo
+                  class="flex items-start gap-2 mb-0 text-sm text-n-slate-12"
+                >
+                  <span
+                    class="i-lucide-loader-circle animate-spin size-4 shrink-0 mt-0.5"
+                  />
+                  {{ $t('AUTONOMIA_GUIDE.ACTION.CHECKING') }}
+                </p>
+                <p
+                  v-else-if="item.acaoEstado === 'executando'"
                   class="flex items-center gap-2 mb-0 text-sm text-n-slate-11"
                 >
                   <span
@@ -760,21 +803,36 @@ const classeDoPainel = computed(() =>
                 >
                   {{ $t('AUTONOMIA_GUIDE.ACTION.CANCELLED') }}
                 </p>
+                <GuideAcaoSemCerteza
+                  v-else-if="item.acaoEstado === 'sem_certeza'"
+                  :tela="item.acaoTela"
+                  @abrir="navigateTo"
+                  @conferir="conferirAcao(item)"
+                />
                 <p
                   v-else-if="item.acaoResultado"
                   class="mb-0 text-sm font-medium break-words"
-                  :class="
-                    item.acaoEstado === 'feita'
-                      ? 'text-n-teal-11'
-                      : 'text-n-ruby-11'
-                  "
+                  :class="{
+                    'text-n-teal-12': item.acaoEstado === 'feita',
+                    'text-n-ruby-11': item.acaoEstado === 'falhou',
+                    'text-n-slate-12': !['feita', 'falhou'].includes(
+                      item.acaoEstado
+                    ),
+                  }"
                 >
                   {{ item.acaoResultado }}
                 </p>
-                <div
-                  v-if="mostraBotoes(item.acaoEstado)"
-                  class="flex flex-col gap-2 mt-1"
+                <!-- #3184 — só chega aqui o que o desfazer não alcança (o resto o
+                     Guia faz direto, com desfazer por 5 dias). Dizer isso antes
+                     do "Sim" é o que torna a decisão informada. -->
+                <p
+                  v-if="decidindo(item) && item.acaoEstado !== 'executando'"
+                  data-sem-desfazer
+                  class="mb-0 text-sm font-medium text-n-amber-12"
                 >
+                  {{ $t('AUTONOMIA_GUIDE.ACTION_CARD.NO_UNDO') }}
+                </p>
+                <div v-if="decidindo(item)" class="flex flex-col gap-3 mt-1">
                   <Button
                     :label="$t('AUTONOMIA_GUIDE.ACTION.CONFIRM')"
                     :disabled="item.acaoEstado === 'executando'"
@@ -786,7 +844,7 @@ const classeDoPainel = computed(() =>
                     v-if="item.acaoEstado !== 'cancelada'"
                     :label="$t('AUTONOMIA_GUIDE.ACTION.CANCEL')"
                     :disabled="item.acaoEstado === 'executando'"
-                    class="w-full min-h-12 bg-n-solid-1"
+                    class="w-full min-h-12 bg-n-solid-1 -outline-offset-1"
                     slate
                     outline
                     @click="store.marcarAcao(item.id, 'cancelada')"
@@ -908,30 +966,12 @@ const classeDoPainel = computed(() =>
               {{ resposta.rotulo }}
             </button>
           </div>
-          <!-- #3184 — a etapa escrita, num cartão do Guia: "Lendo os relatórios
-               da conta…". Sem as bolinhas de "digitando", que são de gente. -->
-          <div
+          <!-- #4083 — o que ele está fazendo e, no mesmo cartão, o texto surgindo. -->
+          <GuideAoVivo
             v-if="ocupado && !transcrevendo"
-            data-etapa
-            role="status"
-            class="flex items-start gap-2 w-full"
-          >
-            <span
-              class="grid place-content-center size-7 mt-1 shrink-0 rounded-lg bg-n-blue-3 text-n-blue-11"
-              aria-hidden="true"
-            >
-              <span class="i-lucide-sparkles size-4" />
-            </span>
-            <p
-              class="flex flex-1 items-center gap-3 mb-0 min-w-0 rounded-xl border border-dashed border-n-strong bg-n-solid-1 px-4 py-3 text-[0.9375rem] text-n-slate-11"
-            >
-              <span
-                class="i-lucide-loader-circle animate-spin size-4 shrink-0"
-                aria-hidden="true"
-              />
-              {{ fraseDaEtapa || $t('AUTONOMIA_GUIDE.THINKING') }}
-            </p>
-          </div>
+            :andamento="andamento"
+            @cresceu="acompanharResposta"
+          />
         </div>
         <div
           v-else-if="!abrindoConversa"
@@ -940,7 +980,7 @@ const classeDoPainel = computed(() =>
           <!-- #3184 — a primeira fala é do Guia: o que ele faz, num cartão dele. -->
           <div class="flex items-start gap-2 w-full" data-boas-vindas>
             <span
-              class="grid place-content-center size-7 mt-1 shrink-0 rounded-lg bg-n-blue-3 text-n-blue-11"
+              class="grid place-content-center size-7 mt-3 shrink-0 rounded-lg bg-n-blue-3 text-n-blue-11"
               aria-hidden="true"
             >
               <span class="i-lucide-sparkles size-4" />
