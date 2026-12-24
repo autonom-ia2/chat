@@ -106,15 +106,29 @@ RSpec.describe Autonomia::Agents::Operate::Responder do
     expect(turno).to eq(da_conversa(clientes.first))
   end
 
-  it 'no turno de um evento, o link do aviso também entra' do
-    avisar('wants', cliente: clientes.first)
-    a_ia_responde(marcou: 'aviso_1')
-    emissao = Autonomia::Agents::EmissaoDeGarantia.create!(account: account, conversation: conversation, chave_da_garantia: 'g-1', estado: 'emitida',
-                                                           tentativa: 't', tentada_em: 30.days.ago, parcelas: 1, vence_em: Date.new(2027, 6, 20))
-    evento = Autonomia::Agents::Tools::EventoDaGarantia.new(emissao: emissao, garantia: 'do contrato 45/2026', data: '20/06/2027')
-    saiu = Autonomia::Agents::Operate::ResponderAoEventoDaGarantia.new(conversation: conversation, agent_inbox: agent_inbox, evento: evento).perform
+  context 'with an event turn' do
+    let(:evento) do
+      emissao = Autonomia::Agents::EmissaoDeGarantia.create!(account: account, conversation: conversation, chave_da_garantia: 'g-1', parcelas: 1,
+                                                             estado: 'emitida', tentativa: 't', tentada_em: 30.days.ago,
+                                                             vence_em: Date.new(2027, 6, 20))
+      Autonomia::Agents::Tools::EventoDaGarantia.new(emissao: emissao, garantia: 'do contrato 45/2026', data: '20/06/2027')
+    end
 
-    expect(saiu.message.content).to eq("Por aqui não chega a ela.\n#{da_conversa(clientes.first)}")
+    def turno_do_evento
+      Autonomia::Agents::Operate::ResponderAoEventoDaGarantia.new(conversation: conversation, agent_inbox: agent_inbox, evento: evento).perform
+    end
+
+    before { avisar('wants', cliente: clientes.first) }
+
+    it 'o link do aviso também entra' do
+      a_ia_responde(marcou: 'aviso_1')
+      expect(turno_do_evento.message.content).to eq("Por aqui não chega a ela.\n#{da_conversa(clientes.first)}")
+    end
+
+    it 'sem a fala do evento, o link sozinho não conta como resposta: o turno falha e volta' do
+      a_ia_responde(marcou: 'aviso_1', reply: '')
+      expect(turno_do_evento).to have_attributes(status: :silenced, error: 'vazio', message: nil)
+    end
   end
 
   it 'o silêncio continua silêncio' do
