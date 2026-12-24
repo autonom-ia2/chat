@@ -798,7 +798,12 @@ const passar = async (ligacao, { id, modo }) => {
     });
   } catch (erro) {
     if (erro?.response?.data?.error === 'colega_ocupado') {
-      mudar(ligacao, { ficouOcupado: nome });
+      mudar(ligacao, {
+        ficouOcupado: nome,
+        colegas: ligacao.colegas.map(c =>
+          c.id === id ? { ...c, situacao: 'ocupado', sugerido: false } : c
+        ),
+      });
       carregarColegas(ligacao);
       return;
     }
