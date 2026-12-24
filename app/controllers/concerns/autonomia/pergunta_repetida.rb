@@ -24,7 +24,14 @@ module Autonomia::PerguntaRepetida
     end
 
     ::Autonomia::Guide::Turno.reabrir(turno.pedido_id)
-    encaminhar(turno.pedido_id, turno.conversa, turno.conversa.historico(exceto: turno.pedido_id))
+    encaminhar(turno.pedido_id, turno.conversa, turno.conversa.historico(exceto: turno.pedido_id),
+               mensagem: com_as_juntas(turno), na_tela: aberta)
+  end
+
+  # A pergunta seguinte cobre as mensagens que a pessoa escreveu antes dela (`ChatJob#seguir`): vão todas outra vez.
+  def com_as_juntas(turno)
+    juntas = turno.conversa.turnos.select { |outro| outro.junto_de == turno.pedido_id }.sort_by(&:id)
+    [*juntas.map(&:pergunta), params[:message].to_s].join("\n\n")
   end
 
   # A primeira ida abriu uma conversa sem a tela saber, e a pessoa seguiu em outra: a pergunta vem para onde ela está,
@@ -56,11 +63,23 @@ module Autonomia::PerguntaRepetida
 
   # O pedido vence em 30 minutos; o desfecho fica no turno, e quem volta depois disso ainda o recebe. O trabalho que
   # terminou sem fechar o pedido também sai daqui, em vez de deixar a tela esperando.
+  #
+  # Com a trava do pedido, porque o `ChatJob` pode estar nesse fim agora: é ele quem sabe da pergunta seguinte.
   def repor_o_desfecho(turno)
-    guardado = pedido_guardado(turno)
-    return if guardado && !(turno.respondido? && guardado['status'] == ::Autonomia::Guide::Pedido::PENDENTE)
+    return unless falta_desfecho?(turno)
 
-    ::Autonomia::Guide::Pedido.abrir(account: Current.account, user: Current.user, id: turno.pedido_id) if guardado.nil?
+    ::Autonomia::Guide::Pedido.com_trava(turno.pedido_id) { fechar_com_o_guardado(turno) if falta_desfecho?(turno) }
+  rescue ::Autonomia::Guide::Pedido::TravaOcupada
+    Rails.logger.info("[autonomia][guide][pergunta_repetida] o job ainda encerra pedido=#{turno.pedido_id}")
+  end
+
+  def falta_desfecho?(turno)
+    guardado = pedido_guardado(turno)
+    guardado.nil? || (turno.respondido? && guardado['status'] == ::Autonomia::Guide::Pedido::PENDENTE)
+  end
+
+  def fechar_com_o_guardado(turno)
+    ::Autonomia::Guide::Pedido.abrir(account: Current.account, user: Current.user, id: turno.pedido_id)
     return ::Autonomia::Guide::Pedido.falhar(turno.pedido_id, resposta_guardada(turno)) if trabalho_falhou?(turno)
 
     ::Autonomia::Guide::Pedido.concluir(turno.pedido_id, resposta_guardada(turno))

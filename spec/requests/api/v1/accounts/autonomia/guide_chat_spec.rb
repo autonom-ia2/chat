@@ -261,9 +261,10 @@ RSpec.describe 'Guia da Plataforma — pergunta em segundo plano', type: :reques
     end
 
     # A mensagem do meio virou a pergunta seguinte, e o trabalho dela não entrou na fila: ninguém a leu.
-    it 'a pergunta seguinte que não entrou na fila vai na segunda ida', :aggregate_failures do
+    it 'a pergunta seguinte que não entrou na fila vai na segunda ida, com as mensagens que ela cobre', :aggregate_failures do
       em_curso = perguntar(admin)
       conversa = Autonomia::Guide::Turno.find_by(pedido_id: em_curso).conversa
+      mandar(admin, SecureRandom.uuid, conversa_id: conversa.id, junto_de: em_curso, message: 'e as etiquetas?')
       mandar(admin, id_da_tela, conversa_id: conversa.id, junto_de: em_curso)
       guia = instance_double(Autonomia::Guide::Chat, perform: Autonomia::Guide::Chat::Result.new(text: 'São 3.', available: true))
       allow(Autonomia::Guide::Chat).to receive(:new).and_return(guia)
@@ -273,7 +274,17 @@ RSpec.describe 'Guia da Plataforma — pergunta em segundo plano', type: :reques
 
       expect(Autonomia::Guide::Turno.find_by(pedido_id: id_da_tela).status).to eq('failed')
       expect { mandar(admin, id_da_tela, conversa_id: conversa.id) }.to have_enqueued_job(Autonomia::Guide::ChatJob)
-        .with(id_da_tela, hash_including('mensagem' => 'quantos funis?')).once
+        .with(id_da_tela, hash_including('mensagem' => "e as etiquetas?\n\nquantos funis?")).once
+    end
+
+    it 'o job ainda está encerrando o pedido: quem fecha é ele', :aggregate_failures do
+      mandar
+      Autonomia::Guide::Turno.concluir(id_da_tela, { text: 'São 3.', available: true }, {})
+      allow(Autonomia::Guide::Pedido).to receive(:com_trava).and_raise(Autonomia::Guide::Pedido::TravaOcupada)
+
+      expect(mandar['id']).to eq(id_da_tela)
+      buscar(admin, id_da_tela)
+      expect(response.parsed_body['status']).to eq('pending')
     end
 
     it 'a resposta gravada sem fechar o pedido chega à tela', :aggregate_failures do
@@ -323,6 +334,9 @@ RSpec.describe 'Guia da Plataforma — pergunta em segundo plano', type: :reques
 
       expect(mandar(admin, id_da_tela, conversa_id: aberta.id)['conversa_id']).to eq(aberta.id)
       expect(dela.reload.turnos.pluck(:pergunta)).to eq(['quantos funis?', 'de outra aba'])
+
+      Autonomia::Guide::Turno.nao_entrou_na_fila(id_da_tela, Redis::CannotConnectError.new)
+      expect(mandar(admin, id_da_tela, conversa_id: aberta.id)['conversa_id']).to eq(aberta.id)
     end
 
     it 'id que não é id: o servidor sorteia', :aggregate_failures do

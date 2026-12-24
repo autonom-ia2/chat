@@ -97,6 +97,13 @@ export function useRespostaDoGuia({
   // escreveu bem quando o Guia terminava): a tela as busca depois, na ordem.
   // -> [{ id, pergunta }]
   const filaDepois = [];
+  // Os pedidos cujo desfecho esta tela já mostrou: a mensagem repetida pode trazer
+  // um deles outra vez.
+  const entregues = new Set();
+  const proximaDaFila = () => {
+    const proxima = filaDepois.shift();
+    return entregues.has(proxima?.id) ? proximaDaFila() : proxima;
+  };
   // As mensagens de uma conversa que esperam anexo subir, ou a vez delas
   // (`enviarNaVez`): quais são, a promessa de quando todas tiverem saído e o que
   // as seguintes precisam das que já saíram, mesmo com outra conversa na tela.
@@ -238,6 +245,7 @@ export function useRespostaDoGuia({
   // Uma resposta que já chegou: entra na conversa, e a tela que embute o Guia
   // fica sabendo o que ele fez (#859).
   const entregarResposta = (data, pedidoId, pergunta = null) => {
+    entregues.add(pedidoId);
     // A resposta fica antes das mensagens que a pessoa escreveu depois da última
     // rodada do Guia: elas viraram a pergunta seguinte.
     const antesDosPedidos = data.tardias || null;
@@ -352,7 +360,7 @@ export function useRespostaDoGuia({
     // já começou a pergunta seguinte, e a tela continua esperando por ela.
     const proxima = data.seguinte
       ? { id: data.seguinte, pergunta: store.textoDosPedidos(data.tardias) }
-      : filaDepois.shift();
+      : proximaDaFila();
     if (!proxima) return;
     const seguinte = store.abrirPendente(requestAccount, cracha);
     store.registrarPedidoPendente(seguinte, proxima.id, proxima.pergunta);
@@ -382,7 +390,7 @@ export function useRespostaDoGuia({
 
   // Nada mais em curso: busca a resposta da pergunta que esperava na fila.
   const seguirFila = conta => {
-    const proxima = filaDepois.shift();
+    const proxima = proximaDaFila();
     if (proxima) acompanharSozinho(proxima.id, conta, proxima.pergunta);
   };
 
@@ -441,17 +449,21 @@ export function useRespostaDoGuia({
         return;
       }
       store.marcarEsperando(registroId, false);
+      const respondida = store.subirParaAntesDaResposta(
+        registroId,
+        pedido.junto_de || pedido.id
+      );
       if (pedido.junto_de) {
         store.marcarJunto(registroId, pedido.id);
         // Entrou noutro pedido: o que estava em curso quando ela escreveu acabou. Se
         // a resposta dele já está na tela, ela fica antes dessa resposta.
-        const respondida = messages.some(m => m.pedidoId === pedido.junto_de);
         if (pedido.junto_de !== item.trabalhava && !respondida) {
           store.descerParaDepoisDaResposta(registroId);
         }
       } else {
         // A primeira pergunta abre a conversa no servidor.
         if (pedido.conversa_id) store.definirConversa(pedido.conversa_id);
+        if (respondida) return;
         store.descerParaDepoisDaResposta(registroId);
         if (desmontado) {
           deixarParaOPainel(pedido.id, conta, { registroId, texto });

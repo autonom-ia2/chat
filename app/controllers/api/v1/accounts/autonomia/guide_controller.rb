@@ -170,19 +170,20 @@ class Api::V1::Accounts::Autonomia::GuideController < Api::V1::Accounts::BaseCon
 
   # O trabalho em curso (a mensagem do meio) ou um Guia novo (`Encaminhamento`). Não deu para saber qual: o turno
   # termina em falha — ao reabrir, a conversa mostra o "Tentar de novo" — e a tela diz que não deu.
-  def encaminhar(pedido, conversa, historico)
+  # `na_tela`: a conversa em que a pessoa está, quando não é a da pergunta (`PerguntaRepetida`).
+  def encaminhar(pedido, conversa, historico, mensagem: params[:message].to_s, na_tela: conversa)
     junto_de = ::Autonomia::Guide::Encaminhamento.encaminhar(pedido, conversa: conversa, junto_de: params[:junto_de].to_s,
-                                                                     pergunta: pergunta(historico))
-    aceitar(pedido, conversa, junto_de)
+                                                                     pergunta: pergunta(historico, mensagem))
+    aceitar(pedido, na_tela, junto_de)
   rescue ::Autonomia::Guide::Encaminhamento::Ocupado, Redis::BaseError => e
     ::Autonomia::Guide::Turno.nao_entrou_na_fila(pedido, e)
     head :service_unavailable
   end
 
   # Quem perguntou, o quê, o histórico, a tela e o idioma: tudo o que o job precisa, serializável.
-  def pergunta(historico)
+  def pergunta(historico, mensagem)
     { 'account_id' => Current.account.id, 'user_id' => Current.user.id,
-      'mensagem' => params[:message].to_s, 'historico' => historico,
+      'mensagem' => mensagem, 'historico' => historico,
       'tela' => params[:route_context].to_s, 'parametros' => parametros_da_tela, 'contexto_tela' => contexto_da_tela,
       'locale' => I18n.locale.to_s,
       'arquivos' => Array(params[:arquivos]).map(&:to_s).first(::Autonomia::Guide::Arquivos::MAX_POR_TURNO) }
