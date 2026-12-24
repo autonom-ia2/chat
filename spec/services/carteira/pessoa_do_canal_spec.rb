@@ -213,6 +213,16 @@ RSpec.describe Carteira::PessoaDoCanal, :aggregate_failures do
       expect(Carteira::CopiaPorEmail.pode?(emprestada)).to be(false)
     end
 
+    it 'com duas pessoas na mesma conversa, a cópia não leva o seguro de uma para o e-mail da outra' do
+      create(:carteira_apolice, account: account, dono_documento: '10020030169', numero: 'EX-000222', numero_chave: 'EX000222', placa: 'ABC1D24')
+      nela = no_site(contato)
+      disse(nela, 'Meu CPF é 10020030169')
+      expect(situacao(nela, cpf: '10020030169', placa: 'ABC1D24')).to eq('seguros')
+
+      travel(1.minute) { confirmou!(nela) }
+      expect(Carteira::CopiaPorEmail.pode?(nela.reload)).to be(false)
+    end
+
     it 'a conversa pedida pelo site não sai se o seguro entrou nela antes do envio' do
       [create(:contact, account: account, email: 'outro@exemplo.com'), contato].each do |ficha|
         nela = no_site(ficha)

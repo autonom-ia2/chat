@@ -4,9 +4,13 @@
 # conversa, não para ele. A cópia só sai quando a ficha é mesmo a do segurado: tem seguro desse CPF, e de mais ninguém, e o e-mail dela é o
 # de quando o seguro foi mostrado. Senão, a resposta fica só onde ele perguntou.
 module Carteira::CopiaPorEmail
+  # Na conversa em que mais de uma pessoa confirmou o CPF: o seguro de uma não vai no e-mail da outra.
+  MAIS_DE_UMA_PESSOA = 'carteira_mais_de_uma_pessoa'.freeze
+
   # O canal de e-mail fica de fora: ali o e-mail é a própria conversa, e quem confere o endereço é Carteira::PessoaDoCanal.
   def self.pode?(conversation)
     return true if conversation.inbox.email?
+    return false if conversation.additional_attributes.to_h[MAIS_DE_UMA_PESSOA]
 
     confirmacao = Carteira::Confirmacao.find_by(contact_inbox_id: conversation.contact_inbox_id)
     return true if confirmacao&.documento.nil?
@@ -16,6 +20,16 @@ module Carteira::CopiaPorEmail
 
     da_ficha = Carteira::Apolice.where(account_id: conversation.account_id, contact_id: conversation.contact_id)
     da_ficha.where.not(dono_documento: nil).distinct.pluck(:dono_documento) == [confirmacao.documento]
+  end
+
+  # Outro CPF foi confirmado no vínculo (Carteira::Confirmacao). antes: quando o anterior foi confirmado. No site, só a conversa dele, que já
+  # existia, tem o seguro dele: a que o outro abriu depois segue com a cópia.
+  def self.outra_pessoa!(contact_inbox, antes)
+    conversas = Conversation.where(contact_inbox_id: contact_inbox.id)
+    conversas = conversas.where(created_at: ..antes) if contact_inbox.inbox.web_widget?
+    conversas.update_all( # rubocop:disable Rails/SkipsModelValidations
+      ["additional_attributes = COALESCE(additional_attributes, '{}'::jsonb) || ?::jsonb", { MAIS_DE_UMA_PESSOA => true }.to_json]
+    )
   end
 
   # pedido: de onde a conversa inteira foi pedida (`do_site`, `da_automacao`). A que a equipe manda à mão sai sempre.

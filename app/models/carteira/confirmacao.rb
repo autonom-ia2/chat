@@ -20,6 +20,11 @@ class Carteira::Confirmacao < ApplicationRecord
 
   validate :numero_da_conta, if: :will_save_change_to_contact_inbox_id?
 
+  # Depois do commit: quem posta trava a conversa antes desta linha.
+  after_update_commit(if: -> { saved_change_to_documento? && documento_before_last_save.present? }) do
+    Carteira::CopiaPorEmail.outra_pessoa!(contact_inbox, confirmada_em_before_last_save)
+  end
+
   # Antes de o seguro sair (Carteira::ClienteDoNumero#seguros): é dela que Carteira::CorteDoHistorico parte. -> a data está guardada?
   def self.mostrou?(contact_inbox, account)
     return true if exists?(['contact_inbox_id = ? AND consultada_em IS NOT NULL', contact_inbox.id])
