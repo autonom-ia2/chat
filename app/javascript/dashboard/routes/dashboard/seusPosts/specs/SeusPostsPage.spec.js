@@ -1,7 +1,8 @@
 import { flushPromises, mount } from '@vue/test-utils';
 import { reactive, ref } from 'vue';
 import { createI18n } from 'vue-i18n';
-import ptBR from 'dashboard/i18n/locale/pt_BR/seusPosts.json';
+import seusPosts from 'dashboard/i18n/locale/pt_BR/seusPosts.json';
+import comentariosIa from 'dashboard/i18n/locale/pt_BR/metaAdsComentariosIa.json';
 import SeusPostsPage from '../pages/SeusPostsPage.vue';
 import SeusPostsAPI from 'dashboard/api/seusPosts';
 import FBChannel from 'dashboard/api/channel/fbChannel';
@@ -36,6 +37,33 @@ vi.mock('dashboard/composables/useAccount', () => ({
   useAccount: () => ({
     isCloudFeatureEnabled: flag => flags.value.includes(flag),
   }),
+}));
+// #4093: o aviso de liberar tem os testes dele (FaltaLiberarInstagram.spec.js); aqui, quando aparece e com o quê.
+vi.mock(
+  'dashboard/routes/dashboard/campaigns/metaAds/comentariosIa/FaltaLiberarInstagram.vue',
+  () => ({
+    default: {
+      name: 'FaltaLiberarInstagram',
+      props: [
+        'caixaId',
+        'perfil',
+        'motivo',
+        'volta',
+        'conexao',
+        'liberou',
+        'dentro',
+        'empilha',
+        'recolhe',
+      ],
+      emits: ['pediu'],
+      template: '<div data-aviso-de-liberar />',
+    },
+  })
+);
+const caixas = ref({});
+vi.mock('dashboard/composables/store', async importOriginal => ({
+  ...(await importOriginal()),
+  useMapGetter: () => ({ value: id => caixas.value[id] }),
 }));
 const route = reactive({ query: {}, params: { accountId: 1 } });
 const push = vi.fn();
@@ -111,7 +139,7 @@ const montar = async () => {
         createI18n({
           legacy: false,
           locale: 'pt_BR',
-          messages: { pt_BR: ptBR },
+          messages: { pt_BR: { ...seusPosts, ...comentariosIa } },
         }),
       ],
       stubs: {
@@ -362,6 +390,15 @@ describe('Seus posts (#2304)', () => {
     });
   });
 
+  it('o Instagram do link da equipe sumiu: o primeiro perfil abre sem o "liberou" dele (#4093)', async () => {
+    route.query = { perfil: 'instagram-99', liberou: '1' };
+    SeusPostsAPI.get.mockRejectedValueOnce({ response: { status: 404 } });
+    responder(instagram());
+    await montar();
+
+    expect(route.query.liberou).toBeUndefined();
+  });
+
   it('Meta fora no perfil: "Tentar de novo" só nele', async () => {
     responder({
       id: 'instagram-1',
@@ -586,8 +623,170 @@ describe('Seus posts (#2304)', () => {
       expect(wrapper.find('[data-para]').exists()).toBe(false);
     });
 
-    it('sem a permissão de comentários: os números ficam e o pedido aparece', async () => {
+    const aviso = wrapper =>
+      wrapper.findComponent({ name: 'FaltaLiberarInstagram' });
+    const antesDe = (wrapper, primeiro, segundo) => {
+      const html = wrapper.html();
+      return html.indexOf(primeiro) < html.indexOf(segundo);
+    };
+
+    it('Instagram sem a permissão de comentários: o aviso fica no alto, e os números seguem', async () => {
+      flags.value = ['seus_posts_comentarios'];
+      responder(
+        instagram({
+          waiting_status: 'needs_permission',
+          waiting_reason: 'permission',
+        })
+      );
+      const wrapper = await montar();
+
+      expect(aviso(wrapper).props()).toMatchObject({
+        caixaId: 7,
+        motivo: 'permission',
+        conexao: '',
+        liberou: false,
+        volta: { purpose: 'seus_posts_comentarios' },
+      });
+      expect(
+        antesDe(wrapper, 'data-aviso-de-liberar', 'data-seus-posts-heroi')
+      ).toBe(true);
+      expect(
+        wrapper.find('[data-seus-posts-comentarios-sem-permissao]').exists()
+      ).toBe(false);
+      expect(wrapper.find('[data-seus-posts-card="a"]').exists()).toBe(true);
+    });
+
+    it('login vencido: um aviso só, para entrar, no lugar do "Libere os números"', async () => {
+      flags.value = ['seus_posts_comentarios'];
+      responder({
+        id: 'instagram-1',
+        network: 'instagram',
+        status: 'needs_permission',
+        reason: 'login',
+        inbox_id: 7,
+      });
+      const wrapper = await montar();
+
+      expect(aviso(wrapper).props('motivo')).toBe('login');
+      expect(wrapper.find('[data-seus-posts-sem-permissao]').exists()).toBe(
+        false
+      );
+      expect(wrapper.find('[data-seus-posts-heroi]').exists()).toBe(false);
+    });
+
+    it('entrou para liberar os números e a Meta não concedeu: vira pedido, sem repetir o login', async () => {
+      flags.value = ['seus_posts_comentarios'];
+      route.query = { conexao: 'ok' };
+      responder({
+        id: 'instagram-1',
+        network: 'instagram',
+        status: 'needs_permission',
+        reason: 'permission',
+        inbox_id: 7,
+      });
+      const wrapper = await montar();
+
+      expect(aviso(wrapper).props('conexao')).toBe('ok');
+      expect(wrapper.find('[data-seus-posts-sem-permissao]').exists()).toBe(
+        false
+      );
+    });
+
+    it('o link da equipe (?liberou=1) avisa que falta só entrar', async () => {
+      flags.value = ['seus_posts_comentarios'];
+      route.query = { liberou: '1' };
       responder(instagram({ waiting_status: 'needs_permission' }));
+      expect(aviso(await montar()).props('liberou')).toBe(true);
+    });
+
+    it('o link da equipe sem o perfil: se o primeiro é uma Página, abre o Instagram', async () => {
+      flags.value = ['seus_posts_comentarios'];
+      route.query = { liberou: '1' };
+      const perfis = [
+        { id: 'facebook-2', network: 'facebook', name: 'Studio' },
+        { id: 'instagram-1', network: 'instagram', name: '@studioacme' },
+      ];
+      responder(instagram({ id: 'facebook-2', network: 'facebook' }), perfis);
+      SeusPostsAPI.get.mockImplementation(({ perfil }) =>
+        Promise.resolve({
+          data: {
+            perfis,
+            perfil:
+              perfil === 'instagram-1'
+                ? instagram({ waiting_status: 'needs_permission' })
+                : instagram({ id: 'facebook-2', network: 'facebook' }),
+          },
+        })
+      );
+      const wrapper = await montar();
+
+      expect(route.query).toEqual({ liberou: '1', perfil: 'instagram-1' });
+      expect(aviso(wrapper).props('liberou')).toBe(true);
+    });
+
+    it('trocar de perfil larga o link da equipe: o outro Instagram pode não estar liberado', async () => {
+      flags.value = ['seus_posts_comentarios'];
+      route.query = { liberou: '1' };
+      responder(instagram({ waiting_status: 'needs_permission' }), [
+        { id: 'instagram-1', network: 'instagram', name: '@studioacme' },
+        { id: 'instagram-2', network: 'instagram', name: '@outro' },
+      ]);
+      const wrapper = await montar();
+      wrapper
+        .findComponent({ name: 'ChoiceSelect' })
+        .vm.$emit('update:modelValue', 'instagram-2');
+      await flushPromises();
+
+      expect(route.query.perfil).toBe('instagram-2');
+      expect(aviso(wrapper).props('liberou')).toBe(false);
+    });
+
+    it('login vencido só nos posts: o aviso de entrar, e a grade vazia sai', async () => {
+      flags.value = ['seus_posts_comentarios'];
+      responder(
+        instagram({
+          posts_status: 'needs_permission',
+          posts_reason: 'login',
+          posts: [],
+        })
+      );
+      const wrapper = await montar();
+
+      expect(aviso(wrapper).props('motivo')).toBe('login');
+      expect(wrapper.find('[data-seus-posts-grade]').exists()).toBe(false);
+      expect(wrapper.find('[data-seus-posts-heroi]').exists()).toBe(true);
+    });
+
+    it('liberou: diz no alto, com quem espera logo abaixo, uma vez só', async () => {
+      flags.value = ['seus_posts_comentarios'];
+      caixas.value = { 7: { provider_name: 'studioacme' } };
+      route.query = { conexao: 'ok' };
+      responder(
+        instagram({
+          waiting_status: 'ok',
+          posts: [post('a', { waiting: 2 }), post('b', { waiting: 0 })],
+        })
+      );
+      const wrapper = await montar();
+
+      expect(wrapper.find('[data-seus-posts-liberou]').text()).toBe(
+        'Pronto. Os comentários do @studioacme chegam aqui.'
+      );
+      expect(wrapper.findAll('[data-seus-posts-atencao]')).toHaveLength(1);
+      expect(
+        antesDe(wrapper, 'data-seus-posts-atencao', 'data-seus-posts-heroi')
+      ).toBe(true);
+      expect(aviso(wrapper).exists()).toBe(false);
+    });
+
+    it('Página sem a permissão de comentários: os números ficam e o pedido aparece', async () => {
+      responder(
+        instagram({
+          id: 'facebook-2',
+          network: 'facebook',
+          waiting_status: 'needs_permission',
+        })
+      );
       const wrapper = await montar();
 
       expect(
