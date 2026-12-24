@@ -14,7 +14,8 @@ module Autonomia::Agents::Operate::ComPessoaProxima
   private
 
   def quem_fala
-    @quem_fala ||= ::Autonomia::Agents::QuemFala.new(@conversation.contact, inbox: @conversation.inbox, agent: @agent)
+    @quem_fala ||= ::Autonomia::Agents::QuemFala.new(@conversation.contact, inbox: @conversation.inbox, agent: @agent,
+                                                                            conversation: @conversation)
   end
 
   # -> o Result de quem não responde, ou nil para o turno seguir. Fora de pessoa próxima, não custa nada. Se alguém da

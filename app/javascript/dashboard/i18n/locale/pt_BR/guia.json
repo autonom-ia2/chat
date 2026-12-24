@@ -371,6 +371,7 @@
       "POSITION": "{posicao} de {total}",
       "TITLE": "O que vai mudar na sua conta:",
       "NO_UNDO": "Isto não tem como desfazer depois.",
+      "AFTER_NO": "Se mudar de ideia, ainda dá para fazer.",
       "NO_UNDO_AFTER_NO": "Se mudar de ideia, ainda dá para fazer. Depois de feito, não tem como desfazer."
     },
     "WELCOME_TITLE": "Oi! Eu sou o Guia."

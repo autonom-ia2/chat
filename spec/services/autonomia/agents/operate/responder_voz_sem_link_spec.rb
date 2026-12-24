@@ -74,5 +74,14 @@ RSpec.describe Autonomia::Agents::Operate::Responder do
 
       expect(enviadas.first.content_attributes['autonomia_voice']).to be(true)
     end
+
+    it 'para quem é da equipe, a resposta com link sai em texto', :aggregate_failures do
+      Crm::AvisoNoWhatsapp::Marca.gravar(account.id, '+5511937016094', 'caso' => 'direct_stopped', 'inbox_id' => inbox.id)
+      responde('Seu link de pagamento: https://pagamento.exemplo.com/?IdCarrinho=123')
+      perform
+
+      expect(enviadas.sole.content).to include('https://pagamento.exemplo.com/?IdCarrinho=123')
+      expect(enviadas.sole.content_attributes).not_to have_key('autonomia_voice')
+    end
   end
 end

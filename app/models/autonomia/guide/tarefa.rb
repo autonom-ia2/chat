@@ -40,6 +40,9 @@ class Autonomia::Guide::Tarefa < ApplicationRecord
     'desfazer' => [[CANARIO, PAUSADA, CONCLUIDA, CANCELADA, FALHOU], DESFAZENDO]
   }.freeze
 
+  # Os motivos de pausa que, aceitos uma vez, valem para o resto da tarefa.
+  ACEITAVEIS = %w[mensagens pendencia].freeze
+
   belongs_to :account
   belongs_to :user
   belongs_to :turno, class_name: 'Autonomia::Guide::Turno', optional: true
@@ -87,13 +90,23 @@ class Autonomia::Guide::Tarefa < ApplicationRecord
     ANDANDO.include?(status)
   end
 
-  # Mensagem que saiu da conta enquanto o lote rodava, e que não foi de uma
-  # pessoa: é o sinal de que a receita acordou uma automação que fala com o
-  # cliente (TL08). A atividade (etiqueta posta, status mudado) não conta.
-  def mensagem_saiu?(desde, ate)
-    inicio = [desde, mensagens_conferidas_ate].compact.max
-    ::Message.where(account_id: account_id, created_at: inicio..ate, message_type: %i[outgoing template])
-             .exists?(['sender_type IS NULL OR sender_type <> ?', 'User'])
+  # O que muda junto quando a pessoa lê o motivo da pausa e manda seguir (#4085): o que ela aceitou não para a tarefa de
+  # novo, e o limite de custo passa a ser o que ela viu na tela. As mensagens só ficam conferidas quando foram o motivo: a
+  # que saiu durante uma pausa por outra razão ela ainda não viu.
+  def ao_retomar
+    extra = { motivo_pausa: nil, batimento_em: Time.current }
+    extra[:mensagens_conferidas_ate] = Time.current if motivo_pausa == 'mensagens'
+    extra[:relatorio] = relatorio.merge('aceitos' => aceitos | [motivo_pausa]) if ACEITAVEIS.include?(motivo_pausa)
+    extra[:teto_custo] = novo_limite if motivo_pausa == 'custo'
+    extra
+  end
+
+  def aceito?(motivo) = aceitos.include?(motivo)
+
+  # Até quanto a tarefa inteira pode custar, pelo que ela gastou de verdade até aqui, com a mesma folga do primeiro limite.
+  def novo_limite
+    processados = [feitos + falhas + pulados, 1].max
+    ([custo / processados * total, teto_custo].max * ::Autonomia::Guide::Tarefas::Amostra::FOLGA_DO_TETO).ceil(2)
   end
 
   def contar!
@@ -129,6 +142,8 @@ class Autonomia::Guide::Tarefa < ApplicationRecord
 
   private
 
+  def aceitos = Array(relatorio['aceitos'])
+
   def estimativas
     { 'custo_estimado' => custo_estimado.to_f, 'custo' => custo.to_f, 'teto_custo' => teto_custo.to_f,
       'jev_estimado' => jev_estimado, 'jev_restante' => relatorio['jev_restante'], 'tempo_estimado' => tempo_estimado }
@@ -141,7 +156,11 @@ class Autonomia::Guide::Tarefa < ApplicationRecord
   def motivo_legivel
     return if motivo_pausa.blank?
 
-    I18n.t("autonomia.guide.tarefa.motivo.#{motivo_pausa}", default: motivo_pausa)
+    I18n.t("autonomia.guide.tarefa.motivo.#{motivo_pausa}", default: motivo_pausa, gasto: dinheiro(custo), limite: dinheiro(novo_limite))
+  end
+
+  def dinheiro(valor)
+    ActiveSupport::NumberHelper.number_to_currency([valor.to_f, 0.01].max, unit: 'US$', format: "%u\u00A0%n")
   end
 
   # Os que não foram feitos, agrupados pelo motivo: o relatório final mostra

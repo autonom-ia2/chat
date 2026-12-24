@@ -46,7 +46,7 @@ RSpec.describe Autonomia::Agents::Operate::Responder do
   it 'com quem já é cliente, a regra de não oferecer de novo vem depois do anúncio' do
     account.enable_features!('agente_sabe_de_onde_veio')
     allow(Autonomia::Agents::QuemFala).to receive(:new)
-      .and_return(instance_double(Autonomia::Agents::QuemFala, proxima?: false, regra: 'Quem escreve já é cliente.'))
+      .and_return(instance_double(Autonomia::Agents::QuemFala, proxima?: false, regra: 'Quem escreve já é cliente.', avisos: nil))
     described_class.new(conversation: conversation, agent_inbox: agent_inbox).perform
     expect(pedidos.last[:contexto_do_turno]).to include('Sofá-cama Lisboa').and(end_with("\n\nQuem escreve já é cliente."))
   end

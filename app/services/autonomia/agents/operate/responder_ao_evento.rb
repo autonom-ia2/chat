@@ -31,8 +31,10 @@ class Autonomia::Agents::Operate::ResponderAoEvento < Autonomia::Agents::Operate
   def perform
     return silencio_por_inelegibilidade unless still_eligible?
 
-    result = answer
-    motivo = motivo_do_silencio(result)
+    # #4010: o link do aviso não é a fala do evento. Sem ela, o turno falhou, e o job tenta de novo.
+    falou = answer
+    result = com_o_link_do_aviso(falou)
+    motivo = motivo_do_silencio(falou) || motivo_do_silencio(result)
     return silencio(motivo) if motivo.present?
 
     outcome = classic_deliver(result)

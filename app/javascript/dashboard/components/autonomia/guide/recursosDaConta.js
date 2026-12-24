@@ -166,6 +166,7 @@ const RECURSOS = {
   captain: { telas: ['captain', ...AGENTES.telas] },
   agentes_do_post: POSTS,
   seus_posts: POSTS,
+  avisos_da_venda: POSTS,
   'autonomia/automacoes': { telas: ['automacoes'] },
   'autonomia/aprovacoes': { telas: ['automacoes'] },
   'autonomia/decisores': { telas: ['automacoes'] },

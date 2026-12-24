@@ -29,6 +29,7 @@ import { FASES } from './conversaPorVoz';
 import {
   anterioresDaFila,
   confirmaNoPainel,
+  consertoRespondido,
   temProxima,
   textoParaCliente,
 } from './mensagemDoCartao';
@@ -109,6 +110,10 @@ watch(
   },
   { immediate: true }
 );
+// A que não foi enviada ainda não respondeu ao que falta: o cartão continua no Guia escrito, e aqui também.
+const enviadas = computed(() =>
+  store.messages.filter(item => !item.naoEnviada)
+);
 const proposta = computed(
   () =>
     (visivel.value &&
@@ -118,6 +123,7 @@ const proposta = computed(
         .find(
           item =>
             item.id > desde.value &&
+            !consertoRespondido(enviadas.value, item) &&
             ['aguardando', 'executando'].includes(item.acaoEstado)
         )) ||
     null
@@ -190,9 +196,36 @@ const decidir = fazer => {
 const chamar = ref(false);
 // #4085 — a próxima da fila aparece sem ninguém falar dela: antes de mandar tocar no botão, a voz diz do que se trata.
 let apresentacao = '';
-const contarDoCartao = recado => {
-  contar([apresentacao, recado].filter(Boolean).join(' '));
+const contarDoCartao = (recado, ...escrito) => {
+  contar([apresentacao, recado].filter(Boolean).join(' '), ...escrito);
   apresentacao = '';
+};
+// Falta algo na campanha: a voz pergunta o que falta, e não pede o "sim".
+const conserto = computed(() => proposta.value?.acao.descricao.conserto);
+const contarOQueFalta = () => {
+  const { falta, rotulo, mesmo_assim: assim, agora } = conserto.value;
+  const aberto = painelAberto.value;
+  // #4085 — tocou depois da hora marcada: nada saiu, e quem escolhe é ela.
+  if (agora) {
+    const recado = t('GUIA_VOZ.PARA_A_VOZ.HORA_PASSOU', { falta });
+    const onde = aberto
+      ? t('GUIA_VOZ.PARA_A_VOZ.HORA_PASSOU_BOTOES', {
+          agora: assim,
+          outra: rotulo,
+        })
+      : t('GUIA_VOZ.PARA_A_VOZ.FECHOU_O_PAINEL', { botao: t('GUIA_VOZ.VER') });
+    contarDoCartao(`${recado} ${onde}`, falta);
+    return;
+  }
+  const recados = [
+    t('GUIA_VOZ.PARA_A_VOZ.CONSERTO', {
+      falta,
+      botao: aberto ? rotulo : t('GUIA_VOZ.VER'),
+    }),
+  ];
+  if (aberto && assim)
+    recados.push(t('GUIA_VOZ.PARA_A_VOZ.MESMO_ASSIM', { botao: assim }));
+  contarDoCartao(recados.join(' '));
 };
 const esperaOToque = computed(
   () => proposta.value?.acaoEstado === 'aguardando'
@@ -212,6 +245,10 @@ const pedidoGuardado = computed(
 const contarOndeToca = () => {
   if (pedidoGuardado.value) {
     contarDoCartao(t('GUIA_VOZ.PARA_A_VOZ.CHEGOU_LIGACAO'));
+    return;
+  }
+  if (conserto.value) {
+    contarOQueFalta();
     return;
   }
   if (!noPainel.value) {
@@ -338,7 +375,11 @@ watch(
 );
 const contarDesfecho = item => {
   const resultado = item.acaoResultado;
-  if (!resultado) return;
+  if (!resultado) {
+    // Os botões do cartão trocaram, e a pergunta agora é outra.
+    if (esperaOToque.value && conserto.value?.agora) contarOndeToca();
+    return;
+  }
   // Com outra ação já esperando resposta, a voz só conta: duas perguntas juntas confundem.
   const segue = temProxima(item);
   const faltou = faltouNaFila(item);
@@ -355,9 +396,13 @@ const contarDesfecho = item => {
     const noCartao = textoParaCliente(item.acao)
       ? 'GUIA_VOZ.CARTAO.MANDAR'
       : 'GUIA_VOZ.CARTAO.PODE_FAZER';
-    const botao = t(
-      confirmaNoPainel(item.acao) ? 'AUTONOMIA_GUIDE.ACTION.CONFIRM' : noCartao
-    );
+    const botao =
+      item.acao.descricao.conserto?.mesmo_assim ||
+      t(
+        confirmaNoPainel(item.acao)
+          ? 'AUTONOMIA_GUIDE.ACTION.CONFIRM'
+          : noCartao
+      );
     contar(
       t('GUIA_VOZ.PARA_A_VOZ.NAO_FOI', { botao }),
       t('GUIA_VOZ.NAO_FOI', { botao })
@@ -508,7 +553,11 @@ const linhaDaFrase = computed(() => {
     !rosto.value.soEncerrar &&
     estado.fase === FASES.OUVINDO &&
     estado.quem !== 'pessoa';
-  if (esperaEla && faltaVer.value) return t('GUIA_VOZ.FALTA_VER');
+  if (esperaEla && faltaVer.value) {
+    // A pergunta inteira não cabe aqui em celular estreito: ela está no cartão, a um toque.
+    if (conserto.value?.agora) return t('GUIA_VOZ.HORA_PASSOU');
+    return conserto.value?.falta || t('GUIA_VOZ.FALTA_VER');
+  }
   if (
     noPainel.value &&
     esperaOToque.value &&

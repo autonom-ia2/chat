@@ -42,3 +42,30 @@ export const anterioresDaFila = (messages, { id, acao }) => {
     });
   return antes;
 };
+
+// #4085 — faltando algo na campanha, o cartão leva ao conserto. Depois que a pessoa responde, ele já não tem o que
+// decidir: quem decide é o próximo cartão. Um aviso do Guia no meio não conta como resposta, nem o que ela escreveu
+// antes de o cartão aparecer (o da fila pode entrar no meio da conversa).
+//
+// Reaberta a conversa, o cartão da fila volta para junto do primeiro, e a ordem não diz mais o que veio antes dele: vale
+// o toque no conserto ou a mesma ação proposta de novo. Quem diz qual é a campanha é o registro; a nova, sem ele, é o nome.
+// O mesmo na hora marcada que passou: o que a pessoa escreveu entre o cartão e o toque não responde à pergunta nova.
+const qualAcao = ({ nome, dados }) => {
+  const corpo = dados?.corpo || {};
+  const titulo = (corpo.campaign || corpo).title;
+  return `${nome} ${dados?.caminho?.id ?? titulo}`;
+};
+
+export const consertoRespondido = (messages, { id, acao, chegouEm }) => {
+  const conserto = acao?.descricao?.conserto;
+  if (!conserto) return false;
+
+  const depois = messages.filter(outra => outra.id > id);
+  if (conserto.agora || (acao.fila?.posicao > 1 && !chegouEm))
+    return depois.some(
+      outra =>
+        outra.message.content === conserto.pedido ||
+        (outra.acao && qualAcao(outra.acao) === qualAcao(acao))
+    );
+  return depois.some(outra => outra.message_type === 'user');
+};

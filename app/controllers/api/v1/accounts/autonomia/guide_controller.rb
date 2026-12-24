@@ -191,18 +191,19 @@ class Api::V1::Accounts::Autonomia::GuideController < Api::V1::Accounts::BaseCon
   end
 
   def levar_ao_desfecho(repeticao:)
-    pedido = { acao: params[:acao], dados: dados_do_pedido, pedido_id: params[:pedido_id] }
+    pedido = { acao: params[:acao], dados: dados_do_pedido, pedido_id: params[:pedido_id],
+               agora: ActiveModel::Type::Boolean.new.cast(params[:agora]) }
     render_desfecho(::Autonomia::Guide::AcaoConfirmada.new(account: Current.account, user: Current.user, account_user: Current.account_user,
                                                            pedido: pedido, repeticao: repeticao).perform)
   end
 
   def render_desfecho(desfecho)
     feita = desfecho.estado == ::Autonomia::Guide::Turno::ACAO_FEITA
-    return render json: { mensagem: desfecho.mensagem } if feita && desfecho.na_hora
+    return render json: { mensagem: desfecho.mensagem, descricao: desfecho.descricao }.compact if feita && desfecho.na_hora
 
-    recusada = desfecho.estado == ::Autonomia::Guide::Turno::ACAO_FALHOU
+    recusada = [::Autonomia::Guide::Turno::ACAO_FALHOU, ::Autonomia::Guide::AcaoConfirmada::HORA_PASSOU].include?(desfecho.estado)
     render json: { error: feita ? I18n.t('autonomia.guide.already_done') : desfecho.mensagem, acao_estado: desfecho.estado,
-                   mensagem: desfecho.mensagem, tela: desfecho.tela }.compact,
+                   mensagem: desfecho.mensagem, tela: desfecho.tela, descricao: desfecho.descricao }.compact,
            status: recusada ? :unprocessable_entity : :conflict
   end
 

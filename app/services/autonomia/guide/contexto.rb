@@ -42,7 +42,7 @@ class Autonomia::Guide::Contexto
     @telas = []
     @artigos = []
     @lembrancas = {}
-    @propostas = []
+    @propostas = ::Autonomia::Guide::Propostas.new
     @andamento_anterior = ::Autonomia::Guide::AndamentoAnterior.new(turno_id)
     continuar
   end
@@ -123,37 +123,11 @@ class Autonomia::Guide::Contexto
     @acoes ||= ::Autonomia::Guide::Acoes.new(account: @account, user: @user, account_user: @account_user)
   end
 
-  # As ações sem desfazer que o Guia propôs neste turno, na ordem. A tela mostra uma de cada vez (`FilaDeAcoes`).
-  #
-  # O modelo também propõe de novo para corrigir: a mesma mudança, no mesmo registro, pedida numa ida seguinte toma o lugar
-  # da anterior. Criar e mandar (POST) sempre somam: duas campanhas ou duas mensagens podem vir uma em cada ida. A que veio
-  # igual em tudo é a mesma, e fica uma só.
-  # -> { total:, no_lugar_de: a frase da que saiu, ou nil }
-  def propor(nome:, dados:, descricao:)
-    nova = { nome: nome, dados: dados, descricao: descricao }
-    ida = @registro&.ida_atual
-    lugar = lugar_da(nova, ida)
-    saiu = @propostas[lugar][:proposta] if lugar
-    @propostas[lugar || @propostas.size] = { proposta: nova, ida: ida }
-    { total: @propostas.size, no_lugar_de: (saiu.dig(:descricao, :frase) if saiu && corpo_de(saiu) != corpo_de(nova)) }
-  end
+  # Uma ação sem desfazer que o Guia propõe (`Propostas#propor`).
+  def propor(nome:, dados:, descricao:) = @propostas.propor({ nome: nome, dados: dados, descricao: descricao }, @registro&.ida_atual)
 
   # O `acao` da resposta: a primeira, com as próximas na fila; nil sem nenhuma.
-  def proposta = ::Autonomia::Guide::FilaDeAcoes.montar(@propostas.pluck(:proposta))
-
-  # O lugar da proposta que esta repete ou corrige; nil quando ela é outra mudança.
-  def lugar_da(nova, ida)
-    do_alvo = @propostas.each_index.select { |lugar| alvo_de(@propostas[lugar][:proposta]) == alvo_de(nova) }
-    igual = do_alvo.find { |lugar| corpo_de(@propostas[lugar][:proposta]) == corpo_de(nova) }
-    return igual if igual || nova[:nome].start_with?('POST ')
-
-    do_alvo.find { |lugar| @propostas[lugar][:ida] != ida }
-  end
-
-  # A ação e o registro.
-  def alvo_de(proposta) = [proposta[:nome], proposta.dig(:dados, :caminho).to_h.transform_values(&:to_s)]
-
-  def corpo_de(proposta) = proposta.dig(:dados, :corpo)
+  def proposta = @propostas.montar
 
   # #936 — a tarefa longa que o Guia planejou neste turno: a tela mostra o cartão dela (`tarefa:
   # {id, status}` na resposta) e busca o resto em `GET tarefas/:id`. A última vale.

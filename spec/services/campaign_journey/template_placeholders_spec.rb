@@ -11,4 +11,11 @@ RSpec.describe CampaignJourney::TemplatePlaceholders do
 
     expect(text).to eq('A {{2}} \0 \& B dois C {{9}}')
   end
+
+  it 'reads the body values by part, loose or by position', :aggregate_failures do
+    expect(described_class.body_values('header' => {}, 'body' => { '1' => 'Ana' })).to eq('1' => 'Ana')
+    expect(described_class.body_values('1' => 'Ana')).to eq('1' => 'Ana')
+    expect(described_class.body_values(%w[Ana dois])).to eq('1' => 'Ana', '2' => 'dois')
+    expect(described_class.body_values(nil)).to eq({})
+  end
 end
