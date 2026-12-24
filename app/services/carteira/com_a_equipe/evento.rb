@@ -12,7 +12,8 @@ class Carteira::ComAEquipe::Evento
   DO_ASSUNTO = {
     Carteira::Coberturas::COBERTURA => 'Ele perguntou de cobertura: consulte com `cobertura` true.',
     Carteira::Coberturas::PARCELA => 'Ele perguntou de parcela: consulte com `parcela` true.',
-    Carteira::Coberturas::PDF => 'Ele pediu a apólice: consulte com `pdf` "mandar".'
+    Carteira::Coberturas::PDF => 'Ele pediu a apólice: consulte com `pdf` "mandar".',
+    Carteira::Coberturas::TEXTO => 'A resposta dele está no texto da apólice: consulte com a pergunta dele em `procurar`.'
   }.freeze
   # Resolvido depois das 24 horas: a volta espera o cliente escrever.
   RETOMADA = 'Ele acabou de escrever de novo. Se a última mensagem dele trouxer outro pedido, responda junto.'.freeze

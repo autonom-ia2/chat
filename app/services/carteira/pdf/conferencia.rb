@@ -26,6 +26,7 @@
 class Carteira::Pdf::Conferencia
   COBERTURAS = Carteira::Coberturas
   DIFERENCA = Carteira::Coberturas::Diferenca
+  LIDAS = %w[linhas incompleta pagamento so_dele].freeze
   PDF = 'pdf'.freeze
   CADASTRO = 'cadastro'.freeze
   CERTO = 'certo'.freeze
@@ -39,9 +40,10 @@ class Carteira::Pdf::Conferencia
     COBERTURAS.de(apolice).to_h['diferente'] unless apolice.cancelado_em
   end
 
-  # Um resumo do arquivo e do aviso, que não diz nada do que está neles. Ordenado: o banco não guarda a ordem das chaves.
+  # Um resumo do arquivo e do aviso, que não diz nada do que está neles. Ordenado: o banco não guarda a ordem das chaves. A placa vista
+  # depois (`mesmo_carro`) não muda o que a pessoa está vendo.
   def self.versao(apolice, aviso)
-    Digest::SHA256.hexdigest([apolice.pdf.blob_id, aviso.sort].to_json)
+    Digest::SHA256.hexdigest([apolice.pdf.blob_id, aviso.except('mesmo_carro').sort].to_json)
   end
 
   # O dono que saiu na conferência foi lido no próprio PDF: o desfazer o tira. O que veio de outro lugar fica.
@@ -115,8 +117,10 @@ class Carteira::Pdf::Conferencia
     @apolice
   end
 
+  # lidas: o que já respondia ao cliente (`mesmo_carro`), para o desfazer devolver sem ler de novo.
   def conferido(o_que, **mais)
-    COBERTURAS.conferido(@apolice.pdf.blob_id, { 'usar' => o_que, 'aviso' => @aviso, **@aviso.slice('outro_documento'), **mais })
+    lidas = @aviso['mesmo_carro'] ? { 'lidas' => @apolice.coberturas.slice(*LIDAS) } : {}
+    COBERTURAS.conferido(@apolice.pdf.blob_id, { 'usar' => o_que, 'aviso' => @aviso, **lidas, **@aviso.slice('outro_documento'), **mais })
   end
 
   # dono: o que fica no seguro. Quando ele sai, ou o número muda, a marca guarda o de antes.
@@ -204,7 +208,7 @@ class Carteira::Pdf::Conferencia
   end
 
   def voltar(marca)
-    aviso = COBERTURAS.a_conferir(@apolice.pdf.blob_id, marca['aviso'])
+    aviso = COBERTURAS.a_conferir(@apolice.pdf.blob_id, marca['aviso'], marca['lidas'].to_h)
     # O dono que chegou depois do toque só valia com o PDF conferido, ou com o número dele.
     aviso[:dono_documento] = Carteira::DonoDoSeguro.abrir(marca['dono']) if volta_o_dono?(marca)
     return COBERTURAS.gravar(@apolice, **aviso) unless marca['antes']
