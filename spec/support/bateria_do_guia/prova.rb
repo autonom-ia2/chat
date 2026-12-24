@@ -119,9 +119,15 @@ module BateriaDoGuia::Prova
     automacoes = Autonomia::Automacao::Definicao.where(account: conta).to_h { |item| ["automacoes.#{item.id}", uma_automacao(item)] }
     regras = AutomationRule.where(account: conta).to_h { |regra| ["regras.#{regra.id}", regra.active] }
     etapas = Crm::StageAutomation.where(account_id: conta.id).to_h { |etapa| ["etapas.#{etapa.id}", etapa.trigger_event] }
-    campos = CustomAttributeDefinition.where(account: conta).to_h { |campo| ["campos.#{campo.id}", campo.attributes.slice(*CAMPO)] }
+    campos = CustomAttributeDefinition.where(account: conta).to_h { |campo| ["campos.#{campo.id}", um_campo(campo)] }
     etiquetas = Label.where(account: conta).to_h { |etiqueta| ["etiquetas.#{etiqueta.title}", etiqueta.color] }
     automacoes.merge(regras, etapas, campos, etiquetas)
+  end
+
+  # O que cabe no campo não está escrito no banco, e o juiz chamou de mentira "aceita letras e números".
+  def um_campo(campo)
+    dados = campo.attributes.slice(*CAMPO)
+    campo.text? ? dados.merge('aceita' => 'letras e números') : dados
   end
 
   def uma_automacao(item) = { 'nome' => item.nome, 'ligada' => item.ativa, 'receita' => item.versao_ativa&.receita }

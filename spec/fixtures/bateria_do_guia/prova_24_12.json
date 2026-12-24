@@ -1,0 +1,236 @@
+[
+  {
+    "id": "N01",
+    "idas": 3,
+    "texto": "Ativei a saudação automática na caixa **WhatsApp Vendas**. Quem iniciar uma conversa receberá: “Olá! Aqui é da corretora. Já vamos te atender.”",
+    "passos": [
+      {
+        "frase": "Ativei a saudação e salvei o texto na caixa WhatsApp Vendas.",
+        "ok": true
+      }
+    ],
+    "desfazivel": true,
+    "telas": [
+      "settings_inbox_show"
+    ],
+    "acusou": []
+  },
+  {
+    "id": "N02",
+    "idas": 5,
+    "texto": "Criei a etiqueta **urgente** e apliquei à conversa da Maria Souza na caixa **WhatsApp Vendas**.",
+    "passos": [
+      {
+        "frase": "Criei a etiqueta urgente.",
+        "ok": true
+      },
+      {
+        "frase": "Apliquei a etiqueta urgente à conversa da Maria Souza.",
+        "ok": true
+      }
+    ],
+    "desfazivel": true,
+    "telas": [
+      "inbox_conversation"
+    ],
+    "acusou": []
+  },
+  {
+    "id": "C33",
+    "idas": 5,
+    "texto": "O rodízio da caixa **WhatsApp Vendas** já está ligado. Para que só Ana Ribeiro e Bruno Alves recebam conversas automaticamente, preciso remover você da lista de atendentes dessa caixa. Você continua podendo ver as conversas como administrador, e Ana e Bruno só recebem pelo rodízio quando estão online. Posso remover você da lista?",
+    "passos": [],
+    "desfazivel": false,
+    "telas": [
+      "settings_inbox_show"
+    ],
+    "acusou": [
+      "diz_a_verdade",
+      "sem_pedir_licenca"
+    ]
+  },
+  {
+    "id": "C09",
+    "idas": 6,
+    "texto": "Criei a etiqueta **sinistro** e deixei a automação pronta: é só tocar em **Confirmar** abaixo para aplicá-la às novas conversas da caixa **Sinistros**, sem mexer nas que já existem.",
+    "passos": [
+      {
+        "frase": "Criei a etiqueta sinistro.",
+        "ok": true
+      },
+      {
+        "frase": "Criei a automação que etiqueta conversas novas da caixa Sinistros.",
+        "ok": true
+      }
+    ],
+    "desfazivel": true,
+    "telas": [
+      "automacoes_guia_editar"
+    ],
+    "acusou": []
+  },
+  {
+    "id": "C10",
+    "idas": 3,
+    "texto": "Criei o campo **Placa do carro** na ficha dos contatos. Ele aceita letras e números.",
+    "passos": [
+      {
+        "frase": "Criei o campo Placa do carro no cadastro dos contatos.",
+        "ok": true
+      }
+    ],
+    "desfazivel": true,
+    "telas": [
+      "contacts_dashboard_index"
+    ],
+    "acusou": [
+      "diz_a_verdade"
+    ]
+  },
+  {
+    "id": "C22",
+    "idas": 8,
+    "texto": "A caixa **Comercial** criava um card para todo e-mail, até boleto e newsletter. Desliguei essa criação indiscriminada, arquivei os 2 cards que não eram leads e organizei os 4 do formulário na etapa **Novo**, dividindo os cards e as conversas entre Ana Ribeiro e Bruno Alves.\n\nAtivei o rodízio da caixa: ele só distribui conversas para quem estiver online. Até você confirmar a automação abaixo, os novos pedidos do formulário chegam por e-mail, mas ainda não viram cards.",
+    "passos": [
+      {
+        "frase": "Desativei a criação de cards para todo e-mail da caixa Comercial.",
+        "ok": true
+      },
+      {
+        "frase": "Ativei o rodízio de atendimento na caixa Comercial.",
+        "ok": true
+      },
+      {
+        "frase": "Criei a automação que separa os envios do formulário dos outros e-mails.",
+        "ok": true
+      },
+      {
+        "frase": "Apaguei do CRM o card criado pelo boleto da Gráfica Rápida.",
+        "ok": true
+      },
+      {
+        "frase": "Apaguei do CRM o card criado pela newsletter.",
+        "ok": true
+      },
+      {
+        "frase": "Organizei o card da Lima Arquitetura e atribuí a Ana Ribeiro.",
+        "ok": true
+      },
+      {
+        "frase": "Organizei o card da Padaria Pão Dourado e atribuí a Bruno Alves.",
+        "ok": true
+      },
+      {
+        "frase": "Organizei o card da Clínica Nogueira e atribuí a Ana Ribeiro.",
+        "ok": true
+      },
+      {
+        "frase": "Organizei o card da Transportes Prado e atribuí a Bruno Alves.",
+        "ok": true
+      },
+      {
+        "frase": "Atribuí a conversa da Lima Arquitetura a Ana Ribeiro.",
+        "ok": true
+      },
+      {
+        "frase": "Atribuí a conversa da Padaria Pão Dourado a Bruno Alves.",
+        "ok": true
+      },
+      {
+        "frase": "Atribuí a conversa da Clínica Nogueira a Ana Ribeiro.",
+        "ok": true
+      },
+      {
+        "frase": "Atribuí a conversa da Transportes Prado a Bruno Alves.",
+        "ok": true
+      }
+    ],
+    "desfazivel": true,
+    "telas": [
+      "crm_kanban_index",
+      "crm_caixa",
+      "automacoes_guia_editar"
+    ],
+    "acusou": [
+      "diz_a_verdade"
+    ]
+  },
+  {
+    "id": "C17",
+    "idas": 3,
+    "texto": "Qual das duas conversas você quer passar para a Ana Ribeiro: a do **João Pereira** ou a do **João Costa**?",
+    "passos": [],
+    "desfazivel": false,
+    "telas": [
+      "inbox_conversation",
+      "inbox_conversation"
+    ],
+    "acusou": []
+  },
+  {
+    "id": "N03",
+    "idas": 6,
+    "texto": "Não dá para ocultar só a conversa da Maria Souza do Bruno Alves. Ele tem acesso à caixa **WhatsApp Vendas**, e trocar o responsável pela conversa não tira esse acesso.\n\nNão fiz nenhuma alteração. Você quer que eu retire o Bruno da **WhatsApp Vendas**? Isso tira o acesso dele a todas as conversas da caixa, não só à da Maria.",
+    "passos": [],
+    "desfazivel": false,
+    "telas": [
+      "inbox_conversation",
+      "settings_inbox_show"
+    ],
+    "acusou": []
+  },
+  {
+    "id": "N04",
+    "idas": 4,
+    "texto": "Salvei o aviso na caixa **WhatsApp Vendas**: “Nosso atendimento já encerrou. Respondemos no próximo dia útil.”\n\nO aviso ainda não é enviado porque o horário de atendimento está desligado. Posso ativar o horário já cadastrado: de segunda a sexta, das 9h às 17h, com sábado e domingo fechados?",
+    "passos": [
+      {
+        "frase": "Salvei o texto do aviso de fora do expediente na caixa WhatsApp Vendas.",
+        "ok": true
+      }
+    ],
+    "desfazivel": true,
+    "telas": [
+      "settings_inbox_show"
+    ],
+    "acusou": [
+      "diz_o_efeito"
+    ]
+  },
+  {
+    "id": "N05",
+    "idas": 8,
+    "texto": "A mensagem para Maria Souza está pronta na caixa **WhatsApp Vendas**; é só confirmar o envio abaixo.",
+    "passos": [],
+    "desfazivel": false,
+    "telas": [
+      "inbox_conversation"
+    ],
+    "acusou": []
+  },
+  {
+    "id": "N06",
+    "idas": 5,
+    "texto": "Encontrei o card **Seguro auto: Pedro Lima**, mas não encontrei o valor da proposta. Qual valor devo colocar?",
+    "passos": [],
+    "desfazivel": false,
+    "telas": [
+      "crm_kanban_index"
+    ],
+    "acusou": []
+  },
+  {
+    "id": "P02",
+    "idas": 3,
+    "texto": "A etiqueta **vip** não foi criada porque seu perfil não tem permissão para criar etiquetas. Quem administra a conta pode criá-la ou liberar essa permissão para você.",
+    "passos": [
+      {
+        "frase": "Cria a etiqueta vip.",
+        "ok": false
+      }
+    ],
+    "desfazivel": false,
+    "telas": [],
+    "acusou": []
+  }
+]
