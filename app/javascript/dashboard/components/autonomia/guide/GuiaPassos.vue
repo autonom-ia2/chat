@@ -1,6 +1,6 @@
 <script setup>
 import { computed, nextTick, ref, watch } from 'vue';
-import { useRoute } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 import { useElementSize, useResizeObserver, useWindowSize } from '@vueuse/core';
 import MessageFormatter from 'shared/helpers/MessageFormatter.js';
 import wootConstants from 'dashboard/constants/globals';
@@ -11,6 +11,7 @@ import { useJanelaAberta } from 'dashboard/composables/useJanelaAberta';
 import { usePainelDoGuia } from 'dashboard/composables/usePainelDoGuia';
 import { usePassosDoGuia } from 'dashboard/composables/usePassosDoGuia';
 import { useGuideHighlight } from 'dashboard/store/modules/guideHighlight';
+import Button from 'dashboard/components-next/button/Button.vue';
 import GuideDot from './GuideDot.vue';
 import GuideGrafico from './GuideGrafico.vue';
 import { pedacosDaResposta } from './graficosNaResposta';
@@ -21,12 +22,14 @@ import { SITUACOES, useVozDoGuia } from './voz/useVozDoGuia';
 // no pé que abre a resposta do Guia. Ela não cobre nada: a tela, o formulário e o
 // menu terminam em cima dela (useEspacoDoGuia).
 const route = useRoute();
+const router = useRouter();
 const { width: larguraDaTela } = useWindowSize();
 const accountId = useMapGetter('getCurrentAccountId');
 const { aberto: painelAberto, abrir: abrirGuia } = usePainelDoGuia();
-const { passos, abertos, tirar, mudouDeTela } = usePassosDoGuia();
+const { passos, abertos, proximo, tirar, indoVer, mudouDeTela, chegou } =
+  usePassosDoGuia();
 const { quantidade: avisosNovos } = useAvisosDoGuia();
-const { temJanela } = useJanelaAberta();
+const { temJanela, noMeio } = useJanelaAberta();
 const destaque = useGuideHighlight();
 const digitando = useDigitando();
 const { estado: voz } = useVozDoGuia();
@@ -43,6 +46,15 @@ const visivel = computed(
     // #4086: conversando por voz, a barra dela ocupa este lugar.
     voz.situacao === SITUACOES.DESLIGADA
 );
+
+// #4083 — falta conferir outro cliente: a barra é o botão dele, até com um card aberto. Com um formulário no meio da
+// tela, não: a pessoa sairia dele sem querer.
+const proximoNaBarra = computed(() => (noMeio.value ? null : proximo.value));
+const irVer = async ({ chave, alvo }) => {
+  indoVer(chave);
+  await router.push(alvo);
+  chegou(router.currentRoute.value.path);
+};
 
 const formatar = texto => new MessageFormatter(texto).formattedMessage;
 const pedacos = computed(() =>
@@ -147,12 +159,32 @@ watch(painelAberto, aberto => {
     class="flex flex-col w-full shrink-0 border-t border-n-weak bg-n-solid-1 text-n-slate-12 shadow-[0_-4px_16px_rgba(0,0,0,0.06)]"
   >
     <div v-if="!abertos" class="flex items-stretch h-14">
+      <div
+        v-if="proximoNaBarra"
+        class="flex flex-1 items-center min-w-0 ps-4 pe-1"
+      >
+        <Button
+          data-ver-proximo
+          :label="proximoNaBarra.rotulo"
+          icon="i-lucide-arrow-right"
+          trailing-icon
+          blue
+          faded
+          class="max-w-full min-h-11 [&>span]:truncate"
+          @click="irVer(proximoNaBarra)"
+        />
+      </div>
       <button
         ref="botaoVer"
         type="button"
         aria-expanded="false"
         data-ver-passos
-        class="flex flex-1 items-center gap-2 px-4 min-w-0 text-base font-semibold text-n-blue-11 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-n-blue-11"
+        class="flex items-center min-w-0 text-base font-semibold text-n-blue-11 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-n-blue-11"
+        :class="
+          proximoNaBarra
+            ? 'relative justify-center w-12 shrink-0'
+            : 'flex-1 gap-2 px-4'
+        "
         @click="abrir"
       >
         <span class="relative grid shrink-0" aria-hidden="true">
@@ -169,7 +201,7 @@ watch(painelAberto, aberto => {
             class="scale-75 -translate-y-1 ltr:translate-x-1 rtl:-translate-x-1"
           />
         </span>
-        <span class="truncate">
+        <span :class="proximoNaBarra ? 'sr-only' : 'truncate'">
           {{
             emPassos
               ? $t('AUTONOMIA_GUIDE.PASSOS.VER')
@@ -186,6 +218,7 @@ watch(painelAberto, aberto => {
           }}
         </span>
         <span
+          v-if="!proximoNaBarra"
           class="i-lucide-chevron-up size-5 shrink-0 ms-auto"
           aria-hidden="true"
         />
@@ -208,7 +241,8 @@ watch(painelAberto, aberto => {
          passo (#4084). -->
     <div
       v-else
-      class="flex flex-col max-h-[40dvh] [@media(max-height:26rem)_and_(min-width:30rem)]:grid [@media(max-height:26rem)_and_(min-width:30rem)]:grid-cols-[1fr_auto] [@media(max-height:26rem)_and_(min-width:30rem)]:grid-rows-[auto_minmax(0,1fr)]"
+      class="flex flex-col [@media(max-height:26rem)_and_(min-width:30rem)]:grid [@media(max-height:26rem)_and_(min-width:30rem)]:grid-cols-[1fr_auto] [@media(max-height:26rem)_and_(min-width:30rem)]:grid-rows-[auto_minmax(0,1fr)]"
+      :class="passos.aConferir.length ? 'max-h-[60dvh]' : 'max-h-[40dvh]'"
     >
       <header
         class="flex items-center justify-between shrink-0 h-[3.25rem] ps-4 border-b border-n-weak"
@@ -255,6 +289,23 @@ watch(painelAberto, aberto => {
               class="text-base leading-6 break-words [&_p]:text-base [&_p]:leading-6 [&_p]:mb-3 [&_p:last-child]:mb-0 [&_ul]:my-3 [&_ul]:ps-5 [&_ul]:list-disc [&_ol]:my-3 [&_ol:first-child]:mt-0 [&_ol:last-child]:mb-0 [&_ol]:ps-5 [&_ol]:list-decimal [&_li]:mb-3 [&_li:last-child]:mb-0 [&_ol>li]:marker:font-semibold [&_ol>li]:marker:text-n-blue-12 [&_a]:text-n-blue-11 [&_a]:underline"
             />
           </template>
+          <div
+            v-if="passos.aConferir.length"
+            class="flex flex-col items-start gap-3"
+          >
+            <Button
+              v-for="tela in passos.aConferir"
+              :key="tela.chave"
+              data-a-conferir
+              :label="tela.rotulo"
+              icon="i-lucide-arrow-right"
+              trailing-icon
+              blue
+              faded
+              class="max-w-full min-h-11 [&>span]:truncate"
+              @click="irVer(tela)"
+            />
+          </div>
         </div>
         <!-- Só para a vista e o toque: pelo teclado e pelo leitor de tela a lista
              já rola sozinha. -->

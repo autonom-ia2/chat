@@ -1,4 +1,4 @@
-import { readonly, ref, shallowRef } from 'vue';
+import { computed, readonly, ref, shallowRef } from 'vue';
 
 // A resposta que a pessoa está seguindo no celular (#4084). O Guia leva até a tela
 // e sai da frente; os passos continuam a um toque, no pé da tela, enquanto ela
@@ -27,16 +27,35 @@ export const telaDoEndereco = endereco => {
 
 const passos = shallowRef(null);
 const abertos = ref(false);
+// #4083 — o que esta resposta pede para conferir, um a um: quais a pessoa já abriu.
+const vistos = ref([]);
+const proximo = computed(() =>
+  passos.value?.aConferir.find(({ chave }) => !vistos.value.includes(chave))
+);
 let telas = [];
 let chegando = false;
 
 export const usePassosDoGuia = () => {
-  // `enderecos`: as telas para onde esta resposta leva.
-  const guardar = ({ texto, graficos, destaque, enderecos }) => {
-    passos.value = { texto, graficos, destaque };
+  const indoVer = chave => {
+    vistos.value = [...vistos.value, chave];
     abertos.value = false;
-    telas = enderecos.map(telaDoEndereco);
     chegando = true;
+  };
+
+  // `enderecos`: as telas para onde esta resposta leva. `aConferir`: os botões que o servidor escreveu, com o destino
+  // (`{ chave, rotulo, alvo }`). `vendo`: a chave da tela que a pessoa tocou.
+  const guardar = ({
+    texto,
+    graficos,
+    destaque,
+    enderecos,
+    aConferir = [],
+    vendo,
+  }) => {
+    if (passos.value?.texto !== texto) vistos.value = [];
+    passos.value = { texto, graficos, destaque, aConferir };
+    telas = enderecos.map(telaDoEndereco);
+    indoVer(vendo);
   };
 
   const tirar = () => {
@@ -60,7 +79,9 @@ export const usePassosDoGuia = () => {
   return {
     passos: readonly(passos),
     abertos,
+    proximo,
     guardar,
+    indoVer,
     tirar,
     mudouDeTela,
     chegou,

@@ -49,4 +49,22 @@ describe('usePassosDoGuia (#4084)', () => {
     mudouDeTela(conta('reports/overview'));
     expect(passos.value).toBeNull();
   });
+
+  it('o próximo a conferir é o que a pessoa ainda não abriu (#4083)', () => {
+    const { proximo, guardar, indoVer } = usePassosDoGuia();
+    const aConferir = ['rita', 'marcos', 'ana'].map(chave => ({ chave }));
+    const resposta = { texto: 'Confira', enderecos: [], aConferir };
+
+    guardar({ ...resposta, vendo: 'marcos' });
+    expect(proximo.value.chave).toBe('rita');
+    indoVer('rita');
+    expect(proximo.value.chave).toBe('ana');
+
+    // Voltou à conversa e tocou em outro: o que ela já viu continua visto.
+    guardar({ ...resposta, vendo: 'ana' });
+    expect(proximo.value).toBeUndefined();
+
+    guardar({ ...resposta, texto: 'Outra', vendo: 'rita' });
+    expect(proximo.value.chave).toBe('marcos');
+  });
 });

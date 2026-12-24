@@ -10,7 +10,11 @@ import GuiaNaTela from '../GuiaNaTela.vue';
 // #4084 (3.2) — no celular, os passos ficam a um toque enquanto a pessoa faz, e
 // mexer neles nunca fecha o formulário nem apaga o que ela digitou.
 const rota = vi.hoisted(() => ({ path: '/app/accounts/1/settings/labels' }));
-vi.mock('vue-router', () => ({ useRoute: () => rota }));
+const irPara = vi.hoisted(() => vi.fn());
+vi.mock('vue-router', () => ({
+  useRoute: () => rota,
+  useRouter: () => ({ push: irPara, currentRoute: { value: rota } }),
+}));
 vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: chave => chave }) }));
 vi.mock('dashboard/composables/store', () => ({
   useMapGetter: getter => ref(getter === 'getCurrentAccountId' ? 1 : false),
@@ -194,6 +198,61 @@ describe('GuiaNaTela', () => {
     await flushPromises();
     await tocar('[data-ver-passos]');
     expect(lista().scrollTop).toBe(0);
+  });
+
+  // #4083 — o servidor não confirmou o pedido de dois clientes: visto um, o outro fica a um toque.
+  describe('clientes para conferir', () => {
+    const cliente = (chave, nome) => ({
+      chave,
+      rotulo: `Ver o card de ${nome}`,
+      alvo: { name: 'crm_kanban_index', query: { card_id: chave } },
+    });
+    const RITA = cliente('7', 'Rita');
+    const MARCOS = cliente('9', 'Marcos');
+    beforeEach(async () => {
+      irPara.mockClear();
+      guardar({
+        texto: 'Toque abaixo para ver.',
+        enderecos: [rota.path],
+        aConferir: [RITA, MARCOS],
+        vendo: RITA.chave,
+      });
+      await nextTick();
+    });
+
+    it('a barra é o botão do próximo; visto o último, volta a ser "Ver a resposta"', async () => {
+      expect(naTela('[data-ver-proximo]').textContent).toContain(MARCOS.rotulo);
+
+      await tocar('[data-ver-proximo]');
+      expect(irPara).toHaveBeenCalledWith(MARCOS.alvo);
+      expect(naTela('[data-ver-proximo]')).toBeNull();
+      expect(naTela('[data-ver-passos]').textContent).toContain('VER_RESPOSTA');
+    });
+
+    it('"Toque abaixo" tem os botões abaixo, e tocar num deles mostra a tela', async () => {
+      await tocar('[data-ver-passos]');
+      const botoes = [...document.querySelectorAll('[data-a-conferir]')];
+      expect(botoes.map(botao => botao.textContent.trim())).toEqual([
+        RITA.rotulo,
+        MARCOS.rotulo,
+      ]);
+
+      await tocar('[data-a-conferir]');
+      expect(irPara).toHaveBeenCalledWith(RITA.alvo);
+      expect(naTela('[data-a-conferir]')).toBeNull();
+    });
+
+    it('com um formulário no meio da tela, a barra não leva a pessoa embora', async () => {
+      tela = mount(Dialog, {
+        attachTo: document.body,
+        slots: { default: '<input id="nome" />' },
+        global: { ...global, stubs: { teleport: false } },
+      });
+      tela.vm.open();
+      await quadro();
+      expect(naTela('[data-ver-proximo]')).toBeNull();
+      expect(naTela('[data-ver-passos]')).not.toBeNull();
+    });
   });
 
   const JANELAS = {

@@ -1600,10 +1600,8 @@ const openCardConversation = card => {
   });
 };
 
-const openRouteCardIfNeeded = async () => {
-  const cardId = route.query.card_id;
-  if (!cardId || openedRouteCardId.value === String(cardId)) return;
-
+const cardDrawerRef = ref(null);
+const abrirCardDoEndereco = async cardId => {
   const originAccount = route.params.accountId;
   openedRouteCardId.value = String(cardId);
   await openCardDrawer({ id: Number(cardId) });
@@ -1618,13 +1616,37 @@ const openRouteCardIfNeeded = async () => {
   }
 };
 
-const closeDrawer = () => {
-  showDrawer.value = false;
-  selectedCard.value = null;
-  // #4083 — o card aberto pelo endereço sai dele ao fechar: o mesmo botão abre o card outra vez.
+// #4083 — o card aberto pelo endereço sai dele ao fechar: o mesmo botão abre o card outra vez.
+const tirarCardDoEndereco = () => {
   openedRouteCardId.value = null;
   if (route.query.card_id !== undefined)
     router.replace({ query: semChaves(route.query, ['card_id']) });
+};
+
+const openRouteCardIfNeeded = async () => {
+  const cardId = route.query.card_id;
+  if (!cardId || openedRouteCardId.value === String(cardId)) return;
+  if (!showDrawer.value || selectedCard.value?.id === Number(cardId)) {
+    await abrirCardDoEndereco(cardId);
+    return;
+  }
+  // Com outro card aberto, vale a guarda do quadro: o que foi digitado nele não se perde. Enquanto ela segura, o
+  // endereço volta, e o mesmo botão ainda serve.
+  let abrindo = null;
+  cardDrawerRef.value?.guardNavigation(
+    () => {
+      abrindo = abrirCardDoEndereco(cardId);
+    },
+    { leaving: true }
+  );
+  if (abrindo) await abrindo;
+  else tirarCardDoEndereco();
+};
+
+const closeDrawer = () => {
+  showDrawer.value = false;
+  selectedCard.value = null;
+  tirarCardDoEndereco();
 };
 
 // Re-fetch the open card after a child action mutated it server-side (e.g. the
@@ -1682,7 +1704,6 @@ const saveCard = async (payload, failed, saved) => {
   }
 };
 
-const cardDrawerRef = ref(null);
 const openOpportunityForContact = contact => {
   const open = () => {
     openCreateDrawer();

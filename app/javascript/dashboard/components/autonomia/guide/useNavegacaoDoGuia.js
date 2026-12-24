@@ -81,6 +81,14 @@ export function useNavegacaoDoGuia({ semTelas, cobreATela, closePanel }) {
         enderecos: telasValidas(item).map(
           ({ alvo }) => router.resolve(alvo).path
         ),
+        aConferir: telasValidas(item)
+          .filter(entrada => entrada.nav.botao)
+          .map(entrada => ({
+            chave: chaveDaTela(entrada.nav),
+            rotulo: entrada.nav.botao,
+            alvo: entrada.alvo,
+          })),
+        vendo: chaveDaTela(nav),
       });
     }
     const indo = router.push(target);

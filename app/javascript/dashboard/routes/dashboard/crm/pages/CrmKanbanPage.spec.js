@@ -918,6 +918,44 @@ describe('CrmKanbanPage', () => {
       leaving: true,
     });
   });
+
+  // #4083 — "Ver o card" do Guia com outro card aberto: o que foi digitado nele não se perde.
+  it('pelo endereço também confirma antes, e o mesmo botão serve de novo se a pessoa desistir', async () => {
+    let segura = true;
+    const guardNavigation = vi.fn(action => segura || action());
+    dispatch.mockImplementation(async (type, payload) => {
+      if (type === 'crmKanban/fetchPipelines') return [PIPELINE];
+      if (type === 'crmKanban/fetchCard') return { id: payload };
+      return [];
+    });
+    const DrawerStub = {
+      props: { card: { type: Object, default: null } },
+      setup(_, { expose }) {
+        expose({ guardNavigation });
+        return () => h('div');
+      },
+    };
+    route.query = { card_id: '7' };
+    wrapper = await mountPage({ stubs: { CardGaveta: DrawerStub } });
+    const aberto = () => wrapper.findComponent(DrawerStub).props('card').id;
+    replace.mockImplementation(({ query }) => {
+      route.query = query;
+    });
+
+    route.query = { card_id: '9' };
+    await flushPromises();
+    expect(aberto()).toBe(7);
+    expect(route.query).toEqual({});
+
+    segura = false;
+    route.query = { card_id: '9' };
+    await flushPromises();
+    expect(aberto()).toBe(9);
+    expect(route.query).toEqual({ card_id: '9' });
+
+    replace.mockReset();
+    route.query = {};
+  });
 });
 
 // The drawer uses the existing move endpoint, separate from commercial edits.
