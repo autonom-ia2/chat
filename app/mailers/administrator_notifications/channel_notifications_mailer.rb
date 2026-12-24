@@ -1,27 +1,27 @@
 class AdministratorNotifications::ChannelNotificationsMailer < AdministratorNotifications::BaseMailer
-  def facebook_disconnect(inbox)
+  def facebook_disconnect(inbox, to: nil)
     subject = 'Your Facebook page connection has expired'
-    send_notification(subject, action_url: inbox_url(inbox))
+    send_notification(subject, to: to, action_url: inbox_url(inbox))
   end
 
-  def instagram_disconnect(inbox)
+  def instagram_disconnect(inbox, to: nil)
     subject = 'Your Instagram connection has expired'
-    send_notification(subject, action_url: inbox_url(inbox))
+    send_notification(subject, to: to, action_url: inbox_url(inbox))
   end
 
-  def tiktok_disconnect(inbox)
+  def tiktok_disconnect(inbox, to: nil)
     subject = 'Your TikTok connection has expired'
-    send_notification(subject, action_url: inbox_url(inbox))
+    send_notification(subject, to: to, action_url: inbox_url(inbox))
   end
 
-  def whatsapp_disconnect(inbox)
+  def whatsapp_disconnect(inbox, to: nil)
     subject = 'Your Whatsapp connection has expired'
-    send_notification(subject, action_url: inbox_url(inbox))
+    send_notification(subject, to: to, action_url: inbox_url(inbox))
   end
 
-  def email_disconnect(inbox)
+  def email_disconnect(inbox, to: nil)
     subject = 'Your email inbox has been disconnected. Please update the credentials for SMTP/IMAP'
-    send_notification(subject, action_url: inbox_url(inbox))
+    send_notification(subject, to: to, action_url: inbox_url(inbox))
   end
 
   # #3326 — one person per e-mail: how to reconnect depends on who reads it (Waha::Conexoes::QuemReconecta).

@@ -44,7 +44,13 @@ const handleButtonClick = () => {
             v-on-click-outside="[
               () => emit('close'),
               // This will prevent closing the modal when the editor Create link popup is open
-              { ignore: ['dialog.ProseMirror-prompt-backdrop'] },
+              {
+                ignore: [
+                  'dialog.ProseMirror-prompt-backdrop',
+                  '[data-guia-na-tela]',
+                  '[data-ligacao-na-frente]',
+                ],
+              },
             ]"
             class="relative group/campaign-button"
           >

@@ -73,6 +73,19 @@ const ESCOLHAS = {
   quemResponde: 'equipe',
   caixaId: null,
 };
+// O lembrete ao cliente (#4143) tem o próprio teste: avisoAoCliente.spec.js.
+const AVISO = {
+  ligado: false,
+  caixaId: 5,
+  caixas: [{ id: 5, nome: 'WhatsApp da loja' }],
+  mensagens: [],
+  botoes: [],
+  nestaSemana: 0,
+  caiu: false,
+  emAnalise: false,
+  recusado: false,
+  autorizacao: null,
+};
 // O que o servidor manda em `GET seguros/renovacoes` com a chave da cotação.
 const doServidor = (mudancas = {}) => ({
   ajustes: ESCOLHAS,
@@ -86,6 +99,7 @@ const doServidor = (mudancas = {}) => ({
   agente: 'Nina',
   cotacaoLiberada: true,
   caixas: CAIXAS,
+  aviso: AVISO,
   ...mudancas,
 });
 const servidorResponde = mudancas =>
@@ -156,6 +170,7 @@ describe('sem a chave da cotação na conta', () => {
         cotaSozinha: false,
         cotaSemConversa: false,
         agente: null,
+        aviso: AVISO,
       },
     });
     servidorGuarda();
@@ -164,6 +179,8 @@ describe('sem a chave da cotação na conta', () => {
     expect(cartao(w).exists()).toBe(false);
     expect(SegurosAPI.cotacoes).not.toHaveBeenCalled();
 
+    await w.get(daCarteira('mudar-equipe')).trigger('click');
+    await assentar();
     await w.get(`${daCarteira('dias-antes')} input`).setValue('45');
     await assentar();
     await salvar(w);
@@ -214,10 +231,8 @@ describe('as três escolhas e o WhatsApp', () => {
     expect(escolhaEm(w, 'escolher-quem-cota').props('modelValue')).toBe('robo');
     expect(w.get(daCarteira('escolher-quem-responde')).exists()).toBe(true);
     expect(w.find(daCarteira('aviso-do-agente')).exists()).toBe(false);
-
-    servidorGuarda();
-    await salvar(w);
-    expect(SegurosAPI.salvarRenovacoes).not.toHaveBeenCalled();
+    // Nada mudou: não há o que salvar.
+    expect(w.find(daCarteira('salvar-ajustes')).exists()).toBe(false);
   });
 
   it('salva as quatro escolhas junto com o resto dos ajustes', async () => {
@@ -240,7 +255,7 @@ describe('as três escolhas e o WhatsApp', () => {
       quemResponde: 'lia',
       caixaId: 5,
     });
-    expect(w.get(daCarteira('ajustes-salvos')).text()).toBe('Ajustes salvos.');
+    expect(w.get(daCarteira('ajustes-salvos')).text()).toBe('Salvo.');
   });
 
   it('"Sai sozinha" diz em uma linha que ninguém confere antes', async () => {

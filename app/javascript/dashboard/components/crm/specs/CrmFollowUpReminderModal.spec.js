@@ -79,6 +79,15 @@ describe('CrmFollowUpReminderModal', () => {
     dismissReminder.mockReset();
   });
 
+  it('termina onde o Guia começa (#4084)', () => {
+    expect(mountModal(BASE).find('aside').classes()).toEqual(
+      expect.arrayContaining([
+        'end-[calc(1.5rem+var(--guia-ao-lado,0px))]',
+        'bottom-[calc(1.5rem+var(--guia-embaixo,0px))]',
+      ])
+    );
+  });
+
   it('lembrete comum do CRM continua como lembrete de retorno', () => {
     const wrapper = mountModal({ ...BASE, title: 'Retornar para o cliente' });
     const text = wrapper.text();

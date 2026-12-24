@@ -65,7 +65,16 @@ RSpec.describe 'Comentário do Instagram na conversa (#2215)', type: :request do
       get base, headers: headers, as: :json
 
       expect(response).to have_http_status(:ok)
-      expect(response.parsed_body).to include('status' => 'needs_permission')
+      expect(response.parsed_body).to include('status' => 'needs_permission', 'reason' => 'permission')
+    end
+
+    it 'com o login vencido: needs_permission com o motivo login (#4093)' do
+      stub_request(:get, %r{#{ig}/#{comment_id}\?})
+        .to_return(status: 401, headers: json, body: { error: { code: 190, message: 'expired' } }.to_json)
+
+      get base, headers: headers, as: :json
+
+      expect(response.parsed_body).to include('status' => 'needs_permission', 'reason' => 'login')
     end
 
     it 'comentário que a Meta não acha mais: apagado' do

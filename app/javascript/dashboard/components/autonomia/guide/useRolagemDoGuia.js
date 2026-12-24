@@ -53,6 +53,24 @@ export const useRolagemDoGuia = recipiente => {
     if (foraDaVista(topoDe(ultimo('[data-ao-vivo]')))) soltou = true;
   };
 
+  // A pessoa está seguindo os passos de uma resposta: a tela não sai deles até a
+  // próxima pergunta, mesmo que a conversa ainda caiba inteira (#4084).
+  const ficarAqui = () => {
+    soltou = true;
+  };
+
+  // Uma mensagem não foi enviada e desceu para o fim. Quem estava no fim a vê, e a
+  // tela fica parada ali: a resposta que ainda cresce não a leva de volta ao começo.
+  // Quem lia mais acima não sai do lugar.
+  const mostrarFalha = async () => {
+    const el = recipiente.value;
+    if (!el) return;
+    const falta = el.scrollHeight - el.scrollTop - el.clientHeight;
+    if (falta > FOLGA_PX) return;
+    await aoFim();
+    soltou = true;
+  };
+
   const pessoaRolou = () => {
     const el = recipiente.value;
     if (el && el.scrollHeight > el.clientHeight) soltou = true;
@@ -71,6 +89,8 @@ export const useRolagemDoGuia = recipiente => {
     aoFim,
     acompanharResposta,
     manterResposta,
+    ficarAqui,
+    mostrarFalha,
     pessoaRolou,
     pegouABarra,
     rolouPeloTeclado,

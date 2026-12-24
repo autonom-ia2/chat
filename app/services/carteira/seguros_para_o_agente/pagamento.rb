@@ -1,7 +1,7 @@
 # As parcelas de um seguro como o agente as lê (#4146), do que está escrito na apólice (Carteira::Coberturas.parcelas_de). A apólice
 # não diz o que já foi pago: quem diz isso ao cliente é a orientação da ferramenta.
 module Carteira::SegurosParaOAgente::Pagamento
-  INCOMPLETO = 'pode faltar parcela aqui: diga só as que estão, e que a equipe confirma o resto'.freeze
+  INCOMPLETO = 'pode faltar parcela aqui: a que não está, consulte de novo com a pergunta dele em `procurar`'.freeze
 
   module_function
 

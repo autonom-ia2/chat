@@ -1,0 +1,38 @@
+{
+  "MEUS_SEGUROS_ENVIO": {
+    "MANDAR": "Mandar seguros para {nome}",
+    "MANDAR_SEM_NOME": "Mandar seguros para o cliente",
+    "PELO_MEU": "Mandar pelo meu WhatsApp",
+    "MANDANDO": "Mandando...",
+    "MANDAR_DE_NOVO": "Mandar de novo",
+    "O_QUE_E": "Vai um link com a data de cada seguro, a apólice e o telefone da assistência.",
+    "FORA_DA_JANELA": "{nome} não escreve há mais de 24 horas. Seu WhatsApp abre com a mensagem pronta.",
+    "FORA_DA_JANELA_SEM_NOME": "O cliente não escreve há mais de 24 horas. Seu WhatsApp abre com a mensagem pronta.",
+    "SEM_CONVERSA": "Seu WhatsApp abre com a mensagem pronta.",
+    "ENVIADO": "Enviado {quando}",
+    "ABERTO": "{nome} abriu {quando}",
+    "ABERTO_SEM_NOME": "O cliente abriu {quando}",
+    "HOJE": "hoje, {hora}",
+    "ONTEM": "ontem, {hora}",
+    "DIA": "em {data}",
+    "MAIS": "Mais opções",
+    "CANCELAR": "Cancelar link",
+    "FALTA": {
+      "TITULO": "Qual é o CPF de {nome}?",
+      "TITULO_SEM_NOME": "Qual é o CPF do cliente?",
+      "PARA_QUE": "Com ele, só {nome} abre a página. Fica guardado na ficha.",
+      "PARA_QUE_SEM_NOME": "Com ele, só o cliente abre a página. Fica guardado na ficha.",
+      "MANDAR": "Guardar e mandar",
+      "AGORA_NAO": "Agora não",
+      "INVALIDO": "Confira o CPF. Tem algum número errado."
+    },
+    "AVISOS": {
+      "ENVIADO": "Link enviado",
+      "CANCELADO": "Link cancelado. Ele não abre mais.",
+      "SEM_TELEFONE": "Falta o celular na ficha. Coloque e mande de novo.",
+      "NAO_DEU": "Não deu para mandar agora. Tente de novo.",
+      "NAO_DEU_CANCELAR": "Não deu para cancelar agora. Tente de novo."
+    },
+    "CRIADO": "Mensagem pronta {quando}"
+  }
+}

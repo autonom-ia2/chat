@@ -576,7 +576,7 @@ module Autonomia
 
           guardar_o_destino # #4147
           question = query
-          turns = history
+          turns = conversa_com_as_falas.itens
           preparar_a_entrega
           motor_da_resposta(
             agent: @agent,
@@ -584,13 +584,16 @@ module Autonomia
             history: turns,
             retrieval_query: ::Autonomia::Agents::RetrievalQuery.new(agent: @agent, query: pergunta_da_busca(question),
                                                                      history: historico_da_busca(turns)).call,
-            images: media.images + Array(story_no_turno&.imagens),
-            documents: media.documents,
+            **midia_do_turno,
             trust_instruction: true,
             delivery: delivery,
             **rodadas_do_turno,
             **{ contexto_do_turno: contexto_do_turno_com_passagem, memoria: (memoria unless memoria.vazio?) }.compact
           )
+        end
+
+        def midia_do_turno
+          { images: media.images + Array(story_no_turno&.imagens), documents: media.documents }
         end
 
         # Only retrieval excludes the pending incoming turn; the model still receives every message unchanged.
@@ -1056,6 +1059,24 @@ module Autonomia
           itens = ::Autonomia::Agents::Interacao.no_historico(itens, recent_messages, agent: @agent)
           # chat#1489: mensagem recuperada com arquivo que não foi lido ganha uma linha de contexto, nos dois caminhos.
           ::Autonomia::Agents::Operate::RecoveredHeaderNote.com_contexto(itens, recent_messages)
+        end
+
+        # #4188: o histórico com o que o cliente falou em áudio nas mensagens anteriores (FalaNoHistorico). O áudio que este turno já
+        # traz na pergunta não se repete.
+        def conversa_com_as_falas
+          @conversa_com_as_falas ||= ::Autonomia::Agents::Operate::FalaNoHistorico.new(history, recent_messages, falas_anteriores)
+        end
+
+        def falas_anteriores
+          da_rajada = current_turn_incoming.to_set(&:id)
+          ::Autonomia::Agents::Operate::FalaNoHistorico.guardadas(recent_messages).to_h do |id, falas|
+            falas = falas.reject { |anexo, fala| ja_na_pergunta?(anexo, fala) } if da_rajada.include?(id)
+            [id, falas.map { |_, fala| equipe.aplica? ? equipe.pergunta(fala) : fala }]
+          end
+        end
+
+        def ja_na_pergunta?(anexo, fala)
+          media.transcripts.include?(fala) || @leitor_de_midia&.ouvidos.to_a.include?(anexo)
         end
 
         # #1807: e-mail recebido com o aviso de quem escreveu e sem o histórico citado (flag `email_autoria`).

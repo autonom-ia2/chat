@@ -57,12 +57,15 @@ RSpec.describe ContactCarteira, type: :request do
 
   it 'a mescla passa as apólices do contato absorvido para o que fica, com a história e o PDF' do
     fica = create(:contact, account: account, name: 'Marina E.', email: 'marina@exemplo.invalid')
+    link = Carteira::LinkDosSeguros.criar!(marina)
 
     expect { ContactMergeAction.new(account: account, base_contact: fica, mergee_contact: marina).perform }
       .not_to have_enqueued_job(ActiveStorage::PurgeJob)
 
     expect(Contact.exists?(marina.id)).to be(false)
     expect(seguro.reload.contact_id).to eq(fica.id)
+    # #4145: o link de "Meus seguros" que ela já recebeu continua valendo.
+    expect(link.reload.contact_id).to eq(fica.id)
     expect(sobrou).to eq(apolice: true, historia: true, anexo: true)
     expect(fica.apolices.pluck(:numero)).to eq(['EX-001234'])
   end

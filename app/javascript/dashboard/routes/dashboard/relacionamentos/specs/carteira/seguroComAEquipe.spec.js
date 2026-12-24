@@ -890,8 +890,22 @@ describe('depois do toque', () => {
     expect(faixa().exists()).toBe(false);
   });
 
+  it('a resposta parcial deixa com a pessoa o que falta, com a pergunta', async () => {
+    await montar(
+      estadoDe('SEM_PDF', { estado: 'falta', pergunta: 'Cobre vidro?' })
+    );
+    expect(faixa().text()).toBe(
+      'Falta você responder a Marcela.A pergunta: “Cobre vidro?”' +
+        'O agente não achou tudo e avisou que a equipe confirma.'
+    );
+    expect(peca.find('[data-resolver]').exists()).toBe(false);
+  });
+
   it('quando o agente não consegue, tenta de novo', async () => {
-    await montar(estadoDe('QUEM', { estado: 'falhou' }));
+    await montar(
+      estadoDe('QUEM', { estado: 'falhou', pergunta: 'Cobre vidro?' })
+    );
+    expect(peca.find('[data-pergunta]').text()).toContain('“Cobre vidro?”');
     expect(faixa().text()).toContain(
       'O agente não conseguiu responder a Marcela.'
     );
@@ -999,6 +1013,16 @@ describe('passado o prazo, fora do WhatsApp oficial', () => {
       'O agente responde quando Marcela escrever de novo.'
     );
     expect(cuida()).toBe(true);
+  });
+
+  it('quando falta a pessoa responder, não diz que é o agente, e o aviso do prazo aparece', async () => {
+    await montar(
+      fora('SEM_PDF', { estado: 'falta', pergunta: 'Cobre vidro?' })
+    );
+    expect(faixa().text()).toContain('Falta você responder a Marcela.');
+    expect(faixa().text()).toContain('Cobre vidro?');
+    expect(faixa().text()).not.toContain('O agente responde quando');
+    expect(cuida()).toBe(false);
   });
 
   it('enquanto o PDF é lido, não promete a resposta', async () => {

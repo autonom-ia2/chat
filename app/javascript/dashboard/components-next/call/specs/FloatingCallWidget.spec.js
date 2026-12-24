@@ -1,10 +1,16 @@
 import { withFullI18n } from 'test-i18n';
-import { computed, ref } from 'vue';
-import { mount } from '@vue/test-utils';
+import { computed, nextTick, ref } from 'vue';
+import { flushPromises, mount } from '@vue/test-utils';
 import { VOICE_CALL_PROVIDERS } from 'dashboard/helper/inbox';
 import CallCard from '../CallCard.vue';
 
 const mocks = vi.hoisted(() => ({
+  gavetaAberta: null,
+  algoNaFrente: null,
+  noMeio: null,
+  incomingCalls: [],
+  joinCall: vi.fn(),
+  push: vi.fn(),
   activeCall: null,
   twilioConnected: null,
   whatsappConnected: null,
@@ -16,7 +22,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('vue-router', () => ({
   useRoute: () => ({ params: { accountId: '1' } }),
-  useRouter: () => ({ push: vi.fn() }),
+  useRouter: () => ({ push: mocks.push }),
 }));
 
 vi.mock('vuex', () => ({
@@ -40,13 +46,21 @@ vi.mock('dashboard/composables', () => ({
   useAlert: mocks.useAlert,
 }));
 
+vi.mock('dashboard/composables/useJanelaAberta', async () => {
+  const { ref: createRef } = await import('vue');
+  mocks.gavetaAberta = createRef(false);
+  mocks.algoNaFrente = createRef(false);
+  mocks.noMeio = createRef(false);
+  return { useJanelaAberta: () => mocks };
+});
+
 vi.mock('dashboard/composables/useCallSession', () => ({
   useCallSession: () => ({
     activeCall: computed(() => mocks.activeCall),
-    incomingCalls: ref([]),
+    incomingCalls: computed(() => mocks.incomingCalls),
     hasActiveCall: computed(() => Boolean(mocks.activeCall)),
     isJoining: ref(false),
-    joinCall: vi.fn(),
+    joinCall: mocks.joinCall,
     endCall: vi.fn(),
     rejectIncomingCall: vi.fn(),
     dismissCall: vi.fn(),
@@ -241,6 +255,89 @@ describe('FloatingCallWidget keypad', () => {
       expect(mocks.useAlert).toHaveBeenCalledWith('Could not send keypad tone');
     }
   );
+});
+
+describe('FloatingCallWidget ao lado do Guia (#4084)', () => {
+  it('termina onde o Guia começa', () => {
+    mocks.activeCall = activeCall(VOICE_CALL_PROVIDERS.WHATSAPP);
+
+    expect(mountWidget().find('.fixed').classes()).toEqual(
+      expect.arrayContaining([
+        'end-[calc(1rem+var(--guia-ao-lado,0px))]',
+        'bottom-[calc(1rem+var(--guia-embaixo,0px))]',
+      ])
+    );
+  });
+});
+
+describe('FloatingCallWidget com uma gaveta aberta (#4168)', () => {
+  it.each([
+    [true, 0],
+    [false, 1],
+  ])(
+    'atender com algo aberto na frente (%s) muda de tela %i vez',
+    async (aberto, vezes) => {
+      vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue();
+      mocks.activeCall = null;
+      mocks.incomingCalls = [
+        { ...activeCall(VOICE_CALL_PROVIDERS.WHATSAPP), isActive: false },
+      ];
+      mocks.joinCall.mockResolvedValue({ callId: 1 });
+      mocks.algoNaFrente.value = aberto;
+
+      mountWidget().findComponent(CallCard).vm.$emit('accept');
+      await flushPromises();
+      expect(mocks.joinCall).toHaveBeenCalledTimes(1);
+      expect(mocks.push).toHaveBeenCalledTimes(vezes);
+
+      mocks.incomingCalls = [];
+      mocks.algoNaFrente.value = false;
+    }
+  );
+
+  it('o que a pessoa abre enquanto a ligação conecta também fica', async () => {
+    vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue();
+    mocks.activeCall = null;
+    mocks.incomingCalls = [
+      { ...activeCall(VOICE_CALL_PROVIDERS.WHATSAPP), isActive: false },
+    ];
+    mocks.joinCall.mockImplementation(async () => {
+      mocks.algoNaFrente.value = true;
+      return { callId: 1 };
+    });
+
+    mountWidget().findComponent(CallCard).vm.$emit('accept');
+    await flushPromises();
+    expect(mocks.push).not.toHaveBeenCalled();
+
+    mocks.incomingCalls = [];
+    mocks.algoNaFrente.value = false;
+  });
+
+  it('sem "Ir para a conversa", que apagaria o que a pessoa escreve', async () => {
+    mocks.activeCall = activeCall(VOICE_CALL_PROVIDERS.WHATSAPP);
+    const wrapper = mountWidget();
+    const atalho = () => wrapper.text().includes('Go to conversation thread');
+    expect(atalho()).toBe(true);
+
+    mocks.algoNaFrente.value = true;
+    await nextTick();
+    expect(atalho()).toBe(false);
+    mocks.algoNaFrente.value = false;
+  });
+
+  it('sobe para não tapar os botões do rodapé dela', async () => {
+    mocks.activeCall = activeCall(VOICE_CALL_PROVIDERS.WHATSAPP);
+    const cartao = mountWidget().find('.fixed');
+    expect(cartao.classes()).toContain(
+      'bottom-[calc(1rem+var(--guia-embaixo,0px))]'
+    );
+
+    mocks.gavetaAberta.value = true;
+    await nextTick();
+    expect(cartao.classes()).toContain('[--pe:6rem]');
+    mocks.gavetaAberta.value = false;
+  });
 });
 
 describe('FloatingCallWidget mute', () => {

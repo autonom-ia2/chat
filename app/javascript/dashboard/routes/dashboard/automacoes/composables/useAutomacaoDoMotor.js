@@ -2,6 +2,7 @@ import { ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useAlert } from 'dashboard/composables';
 import AutomacoesAPI from 'dashboard/api/autonomia/automacoes';
+import useAutonomiaGuideStore from 'dashboard/store/modules/autonomiaGuide';
 
 // #2889 — a automação do motor novo que o Guia monta na tela da conversa:
 // carregar, ligar e desligar. Ligar leva a versão que a tela mostrou; se outra
@@ -10,7 +11,8 @@ import AutomacoesAPI from 'dashboard/api/autonomia/automacoes';
 // confirmação.
 const CONFLITO = 409;
 
-export function useAutomacaoDoMotor(id) {
+// `ligadaAVista`: a tela já mostra o "Ligada!" preso no rodapé; o aviso por cima taparia ele no celular.
+export function useAutomacaoDoMotor(id, { ligadaAVista = ref(false) } = {}) {
   const { t } = useI18n();
   const automacao = ref(null);
   const estado = ref(id.value ? 'carregando' : 'pronto');
@@ -55,9 +57,9 @@ export function useAutomacaoDoMotor(id) {
           )
         : await AutomacoesAPI.desligar(automacao.value.id);
       juntar(data);
-      useAlert(
-        ligar ? t('AUTOMACOES.LISTA.LIGOU') : t('AUTOMACOES.LISTA.DESLIGOU')
-      );
+      useAutonomiaGuideStore().marcarAutomacao(data.id, ligar);
+      if (!ligar) useAlert(t('AUTOMACOES.LISTA.DESLIGOU'));
+      else if (!ligadaAVista.value) useAlert(t('AUTOMACOES.LISTA.LIGOU'));
     } catch (erro) {
       if (erro?.response?.status === CONFLITO) {
         await carregar();

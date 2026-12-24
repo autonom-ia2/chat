@@ -16,11 +16,12 @@
 # cotação). Quem já tem mais rodadas (ajudante, pronta, contratado, Lia) fica como está: a Lia (PR 2b) segue com as 6
 # dela, sem a regra de uma escrita, que ela nunca teve.
 #
-# OS SEGUROS DO CLIENTE (#4030): 3 rodadas, com a mesma uma escrita. A consulta vazia que responde "peça o CPF" ainda pode ser
-# refeita com o CPF que o cliente acabou de mandar, e quem tem mais de um seguro ainda ouve as coberturas do que perguntou.
+# OS SEGUROS DO CLIENTE (#4030): 4 rodadas, com a mesma uma escrita. A consulta vazia que responde "peça o CPF" ainda pode ser
+# refeita com o CPF que o cliente acabou de mandar, quem tem mais de um seguro ainda ouve as coberturas do que perguntou, e o que não
+# está nelas ainda é procurado no texto da apólice (#4184).
 module Autonomia::Agents::RodadasDoTurno
   COM_CONSULTA = { max_rodadas: 2, max_segundos: nil, uma_escrita_por_turno: true }.freeze
-  COM_SEGUROS = COM_CONSULTA.merge(max_rodadas: 3).freeze
+  COM_SEGUROS = COM_CONSULTA.merge(max_rodadas: 4).freeze
 
   module_function
 

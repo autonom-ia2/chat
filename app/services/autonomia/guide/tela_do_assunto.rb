@@ -1,11 +1,11 @@
 # A tela em que a pessoa vê se uma ação do Guia foi feita, quando nem o banco responde (#4083). Sai do começo da rota da
-# ação: o trecho mais longo que estiver na lista vence (`crm/meetings` antes de `crm`). Toda ação que espera o toque da
-# pessoa (`ClassesDasAcoes::CONFIRMA`) tem a sua: sem tela, o cartão mandaria olhar sem dizer onde.
+# ação: o trecho mais longo que estiver na lista vence (`crm/meetings` antes de `crm`). Toda ação que pode esperar o toque
+# da pessoa (classes `confirma` e `depende` de `ClassesDasAcoes`) tem a sua: sem tela, o cartão mandaria olhar sem dizer onde.
 module Autonomia::Guide::TelaDoAssunto
   TELAS = {
     'home' => %w[conversations conversa_canal bulk_actions autonomia/tarefas],
     'calls_dashboard_index' => %w[whatsapp_calls],
-    'contacts_dashboard_index' => %w[contacts crm/contacts],
+    'contacts_dashboard_index' => %w[contacts crm/contacts actions],
     'contacts_imports_list' => %w[contact_imports],
     'contacts_campaign_imports' => %w[campaign_imports],
     'companies_dashboard_index' => %w[companies],
@@ -15,6 +15,7 @@ module Autonomia::Guide::TelaDoAssunto
                                 whatsapp_hybrid_connections autonomia/inboxes autonomia/invite_connection],
     'campaigns_journey_index' => %w[campaigns campaign_journey whatsapp_api_campaigns email_campaigns],
     'campaigns_meta_ads_index' => %w[crm/meta_ads_connection crm/meta_ads_lead_forms crm/google_conversion_feed],
+    'campaigns_tracked_links_index' => %w[ctwa_tracked_links],
     'seus_posts_index' => %w[seus_posts],
     'crm_kanban_index' => %w[crm],
     'crm_calendar_index' => %w[crm/meetings],
@@ -23,8 +24,9 @@ module Autonomia::Guide::TelaDoAssunto
     'crm_sla_index' => %w[sla_policies],
     'automacoes_lista' => %w[automation_rules autonomia/automacoes],
     'automacoes_aprovacoes' => %w[autonomia/decisoes],
-    'autonomia_agents_index' => %w[autonomia captain],
+    'autonomia_agents_index' => %w[autonomia captain agentes_do_post],
     'autonomia_insurance_connections' => %w[autonomia/insurance],
+    'general_settings_index' => %w[conta],
     'agent_list' => %w[agents],
     'agent_bots' => %w[agent_bots],
     'settings_teams_list' => %w[teams],

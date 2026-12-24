@@ -7,8 +7,8 @@ module Autonomia::Agents::Tools::Native::SegurosDoCliente::PdfPedido
   PDFS = ['mandar', MANDAR_DE_NOVO].freeze
   PDF_VAI_JUNTO = 'o PDF deste seguro%<bem>s vai agora, junto com a sua resposta: diga isso numa frase curta'.freeze
   PDF_NA_LIGACAO = 'é o deste seguro%<bem>s: `enviado_na_ligacao` ou `nao_enviado`, aqui, diz se ele saiu no WhatsApp dele'.freeze
-  PDF_JA_FOI = 'o PDF já foi nesta conversa há poucos minutos: diga que está logo acima. Se ele já disse que não chegou, consulte de ' \
-               'novo com `pdf` "mandar_de_novo"'.freeze
+  PDF_ACABOU_DE_IR = 'o PDF já foi nesta conversa há poucos minutos: diga que está logo acima'.freeze
+  PDF_JA_FOI = "#{PDF_ACABOU_DE_IR}. Se ele já disse que não chegou, consulte de novo com `pdf` \"mandar_de_novo\"".freeze
   PDF_NO_TESTE = 'neste teste o arquivo não sai: diga que manda o PDF, como diria ao cliente no WhatsApp'.freeze
 
   private
@@ -21,11 +21,18 @@ module Autonomia::Agents::Tools::Native::SegurosDoCliente::PdfPedido
     return apolice if apolice.is_a?(String)
 
     entrega = Autonomia::Agents::Tools::Native::SegurosDoCliente::EntregaDaApolice
-    de_novo = params['pdf'] == MANDAR_DE_NOVO
-    return PDF_JA_FOI if !de_novo && entrega.enviada_ha_pouco?(conversa, apolice)
+    de_novo = params['pdf'] == MANDAR_DE_NOVO && (pedido_escrito || true)
+    return de_novo ? PDF_ACABOU_DE_IR : PDF_JA_FOI if entrega.enviada_ha_pouco?(conversa, apolice, de_novo: de_novo)
 
     cartao = entrega.cartao(apolice, de_novo: de_novo)
     delivery.na_ligacao? ? na_ligacao(apolice, cartao) : junto_da_resposta(apolice, cartao, entrega)
+  end
+
+  # O id da mensagem mais nova do cliente que este turno leu. Na ligação ele pede falando.
+  def pedido_escrito
+    return if delivery.na_ligacao?
+
+    conversa.messages.incoming.where(id: [delivery.origin_message_id, *delivery.lidas_no_turno, *delivery.janela]).maximum(:id)
   end
 
   def junto_da_resposta(apolice, cartao, entrega)
@@ -45,7 +52,7 @@ module Autonomia::Agents::Tools::Native::SegurosDoCliente::PdfPedido
   end
 
   def deste_seguro(texto, apolice)
-    bem = Carteira::BemSemPlaca.new(apolice).texto
+    bem = Carteira::BemSemPlaca.new(apolice).texto&.truncate(Carteira::SegurosParaOAgente::BEM_MAXIMO)
     format(texto, bem: (" (#{bem})" if bem))
   end
 end

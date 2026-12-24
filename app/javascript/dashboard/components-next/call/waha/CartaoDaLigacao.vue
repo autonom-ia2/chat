@@ -9,6 +9,7 @@ import Avatar from 'dashboard/components-next/avatar/Avatar.vue';
 import NextButton from 'dashboard/components-next/button/Button.vue';
 import Icon from 'dashboard/components-next/icon/Icon.vue';
 import Spinner from 'dashboard/components-next/spinner/Spinner.vue';
+import { estaEscrevendo } from '../estaEscrevendo';
 import EscolherColega from './EscolherColega.vue';
 import {
   ESTADOS,
@@ -47,6 +48,9 @@ const props = defineProps({
   // A pessoa já está na conversa desta ligação: o atalho "Ir para a conversa" some (Recusar
   // e Diminuir ficam).
   naConversa: { type: Boolean, default: false },
+  // Há uma gaveta ou janela aberta (#4168): sair da tela apagaria o que a pessoa escreve nela, então os botões que
+  // levam a outro lugar voltam quando ela fechar.
+  algoAberto: { type: Boolean, default: false },
   // #3530: a agente de IA que atende se ninguém atender ('' = nenhuma) e em quantos toques (0 = já vai atender).
   agente: { type: String, default: '' },
   toquesDaAgente: { type: Number, default: null },
@@ -167,6 +171,9 @@ watch(
   { immediate: true }
 );
 watch(escolhendo, aberta => emit('lista', aberta));
+const mudoComLista = computed(
+  () => emLigacao.value && props.silenciado && escolhendo.value
+);
 // A lista fecha quando o cartão não está mais em ligação nem em espera, ou some: a atualização dos colegas para.
 watch(podeEscolher, pode => {
   if (!pode) escolhendo.value = false;
@@ -199,6 +206,7 @@ const mostraIrParaConversa = computed(
   () =>
     props.conversaId &&
     !props.naConversa &&
+    !props.algoAberto &&
     (tocando.value ||
       emLigacao.value ||
       reconectando.value ||
@@ -213,7 +221,11 @@ const chamando = computed(() =>
 );
 // Quem atendeu foi a agente de IA: acompanhar na conversa é o passo principal, e Fechar fica ao lado.
 const acompanharNaConversa = computed(
-  () => comAgenteIa.value && Boolean(props.conversaId) && !props.naConversa
+  () =>
+    comAgenteIa.value &&
+    Boolean(props.conversaId) &&
+    !props.naConversa &&
+    !props.algoAberto
 );
 // Na própria conversa, tocando: o cartão fica deitado na largura da coluna, baixo, para não esconder as mensagens.
 // Uma linha com quem liga e "Tocando", o aviso da agente (se houver) e os botões lado a lado. Depois que a agente de
@@ -690,17 +702,30 @@ const TONS = {
   neutro: 'bg-n-alpha-2 outline-n-alpha-3 text-n-slate-12',
 };
 
-// Quando começa a tocar, o foco vai para "Atender" (teclado e leitor de tela).
+// Quando começa a tocar, o foco vai para "Atender" (teclado e leitor de tela). Quem está escrevendo continua no campo
+// (#4168): com o foco no botão, a barra de espaço atenderia sem querer.
 const atender = ref(null);
 watch(
   tocando,
   agora => {
-    if (agora) nextTick(() => atender.value?.$el?.focus?.());
+    if (!agora || estaEscrevendo()) return;
+    nextTick(() => atender.value?.$el?.focus?.());
   },
   { immediate: true }
 );
 
 const BOTAO = 'flex-1 !h-11';
+// Em tela baixa, o aviso da espera sai da vista: repete o selo "Em espera" e o botão, e empurrava o nome ou "Encerrar"
+// para fora (#4086). Chamando o colega ou falando com ele, fica o título. O leitor de tela continua lendo tudo.
+const DEITADO_SEM = '[@media(max-height:31rem)]:sr-only';
+const CHAMANDO_SEM_EXPLICACAO =
+  '[@media(max-height:38rem)]:group-data-[duas]/ligacao:sr-only';
+// Com a lista de colegas aberta, o aviso do microfone cabe na linha do telefone, sem aumentar o cartão.
+const COM_LISTA = {
+  sai: '[@media(max-height:52rem)]:group-data-[duas]/ligacao:sr-only',
+  entra: 'hidden [@media(max-height:52rem)]:group-data-[duas]/ligacao:flex',
+};
+const ESPERA_SEM_AVISO = `${DEITADO_SEM} [@media(max-height:45rem)]:group-data-[duas]/ligacao:sr-only`;
 </script>
 
 <template>
@@ -745,7 +770,7 @@ const BOTAO = 'flex-1 !h-11';
       slate
       faded
       sm
-      class="!h-10"
+      class="!h-11"
       @click="emit('aumentar')"
     />
     <NextButton
@@ -754,7 +779,7 @@ const BOTAO = 'flex-1 !h-11';
       ruby
       faded
       sm
-      class="!h-10 ms-1"
+      class="!h-11 ms-1"
       @click="emit('encerrar')"
     />
   </div>
@@ -805,8 +830,18 @@ const BOTAO = 'flex-1 !h-11';
         <p
           v-if="contato.telefone"
           class="mb-0 text-sm text-n-call-widget-sub-text truncate"
+          :class="mudoComLista && COM_LISTA.sai"
         >
           {{ contato.telefone }}
+        </p>
+        <p
+          v-if="mudoComLista"
+          class="mb-0 items-center gap-1.5 text-sm text-n-amber-11"
+          :class="COM_LISTA.entra"
+          aria-hidden="true"
+        >
+          <Icon icon="i-ph-microphone-slash-bold" class="size-4 shrink-0" />
+          <span class="truncate">{{ tx('MICROFONE_DESLIGADO') }}</span>
         </p>
       </div>
       <span
@@ -877,7 +912,7 @@ const BOTAO = 'flex-1 !h-11';
     </div>
 
     <p
-      v-else-if="tocando && !indoProCelular && !deitado"
+      v-else-if="tocando && !indoProCelular && !deitado && !confirmandoRecusa"
       class="mb-0 text-sm text-n-call-widget-sub-text"
     >
       {{
@@ -916,6 +951,7 @@ const BOTAO = 'flex-1 !h-11';
     <p
       v-if="emLigacao && silenciado"
       class="mb-0 flex items-center gap-2 text-sm text-n-amber-11"
+      :class="mudoComLista && COM_LISTA.sai"
       role="status"
     >
       <Icon icon="i-ph-microphone-slash-bold" class="size-4 shrink-0" />
@@ -936,6 +972,7 @@ const BOTAO = 'flex-1 !h-11';
       v-if="escolhendo && podeEscolher"
       :colegas="colegas"
       :da-espera="emEspera"
+      :mudo="silenciado"
       :ficou-ocupado="ficouOcupado"
       @passar="id => passar(id, 'direto')"
       @falar-antes="id => passar(id, 'falar_antes')"
@@ -945,7 +982,11 @@ const BOTAO = 'flex-1 !h-11';
     <div
       v-else-if="aviso"
       class="flex gap-3 rounded-xl outline outline-1"
-      :class="[TONS[aviso.tom], deitado ? 'px-3 py-2.5' : 'p-3']"
+      :class="[
+        TONS[aviso.tom],
+        deitado ? 'px-3 py-2.5' : 'p-3',
+        emEspera && ESPERA_SEM_AVISO,
+      ]"
       role="status"
     >
       <Spinner
@@ -958,6 +999,10 @@ const BOTAO = 'flex-1 !h-11';
         <p
           v-if="aviso.texto"
           class="mb-0 text-sm text-n-slate-12"
+          :class="[
+            (passando || comColega) && DEITADO_SEM,
+            passando && CHAMANDO_SEM_EXPLICACAO,
+          ]"
           :aria-hidden="aviso.textoLeitor ? 'true' : undefined"
         >
           {{ aviso.texto }}
@@ -1020,14 +1065,14 @@ const BOTAO = 'flex-1 !h-11';
           :label="tx('RECUSAR_SIM')"
           icon="i-ph-phone-x-bold"
           ruby
-          :class="BOTAO"
+          class="!h-11 flex-auto"
           @click="emit('recusar')"
         />
         <NextButton
           :label="tx('VOLTAR')"
           slate
           faded
-          :class="BOTAO"
+          class="!h-11 flex-auto"
           @click="confirmandoRecusa = false"
         />
       </div>
@@ -1358,6 +1403,7 @@ const BOTAO = 'flex-1 !h-11';
 
       <template v-else-if="acabouSemConversa">
         <NextButton
+          v-if="!algoAberto"
           :label="tx('ESCREVER_PARA_O_CLIENTE')"
           icon="i-ph-chat-circle-text-bold"
           blue

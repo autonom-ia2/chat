@@ -5,7 +5,8 @@
 #   mesmo interesse, e não vira outro aviso. Volta a ser novo depois de um "não", ou VOLTA depois do último.
 # - A última fala manda: o "não" tira a pessoa da espera, e o "quero" de depois a põe de volta. Vale a ordem das mensagens, não a dos
 #   turnos: `declined_at` é a hora da mensagem do "não".
-# - Reclamação e pedido de uma pessoa são a passagem de sempre, nunca compra.
+# - Reclamação e pedido de uma pessoa não são compra, e quem separa é o modelo (`quer_comprar`). O sinal de passagem no mesmo turno não
+#   apaga a compra: perder um comprador em silêncio é pior que um aviso a mais. O que fazer com o sinal é do Operate::NaVenda.
 # - O WhatsApp só entra se a própria pessoa o escreveu (ou ditou) na conversa.
 #
 # No log, só ids e códigos: nunca a fala nem o número.
@@ -29,11 +30,9 @@ class Crm::MetaAds::ComentariosIa::Venda::Registrar
     @message = message
   end
 
-  # campos: { quer_comprar:, perguntou_preco_que_nao_sei:, disse_nao:, whatsapp:, melhor_horario: }. passagem: o turno passa a conversa
-  # para a equipe.
-  def call(campos, passagem: false)
+  # campos: { quer_comprar:, perguntou_preco_que_nao_sei:, disse_nao:, whatsapp:, melhor_horario: }
+  def call(campos)
     lido = campos.to_h.symbolize_keys
-    lido[:quer_comprar] = false if passagem
     numero = numero_da_pessoa(lido[:whatsapp])
     recusado = lido[:whatsapp].present? && numero.nil?
     return Resultado.new(avisos: [], numero_recusado: recusado) unless algo_a_guardar?(lido, numero)

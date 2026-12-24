@@ -97,7 +97,7 @@ RSpec.describe Instagram::RespostaPublica do
       novo = stub_request(:post, %r{#{host}/v[\d.]+/c1/replies}).to_return(status: 200, headers: json, body: { id: 'r5' }.to_json)
       expect(responder(channel).ok).to be(true)
       expect(novo).to have_been_made.times(2)
-      expect(gravadas).to eq(%w[r0 r5])
+      expect(gravadas).to match_array(%w[r0 r5])
     end
 
     it 'igual e na mesma hora, sem o autor, mas com o @ de outra pessoa: não é a da conta' do

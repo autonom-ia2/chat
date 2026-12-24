@@ -3,12 +3,23 @@ import { mount } from '@vue/test-utils';
 import GuideSidebarEntry from '../GuideSidebarEntry.vue';
 
 const disponivel = ref(true);
-const uiSettingsRef = ref({ is_autonomia_guide_panel_open: false });
+const uiSettingsRef = ref({});
 const updateUISettings = vi.fn(patch => {
   uiSettingsRef.value = { ...uiSettingsRef.value, ...patch };
 });
 vi.mock('dashboard/composables/useUISettings', () => ({
   useUISettings: () => ({ uiSettings: uiSettingsRef, updateUISettings }),
+}));
+const painelAberto = ref(false);
+const abrir = vi.fn(preferencias => {
+  painelAberto.value = true;
+  uiSettingsRef.value = { ...uiSettingsRef.value, ...preferencias };
+});
+const fechar = vi.fn(() => {
+  painelAberto.value = false;
+});
+vi.mock('dashboard/composables/usePainelDoGuia', () => ({
+  usePainelDoGuia: () => ({ aberto: painelAberto, abrir, fechar }),
 }));
 vi.mock('dashboard/composables/store', () => ({
   useMapGetter: getter => {
@@ -42,7 +53,8 @@ describe('GuideSidebarEntry', () => {
   beforeEach(() => {
     disponivel.value = true;
     rotaAtual.meta = {};
-    uiSettingsRef.value = { is_autonomia_guide_panel_open: false };
+    uiSettingsRef.value = {};
+    painelAberto.value = false;
     window.sessionStorage.clear();
   });
 
@@ -111,10 +123,7 @@ describe('GuideSidebarEntry', () => {
   it('abrir o Guia apaga balão e ponto de vez e fecha os outros painéis', async () => {
     const wrapper = montar();
     await wrapper.get('[data-guia-abrir]').trigger('click');
-    expect(updateUISettings).toHaveBeenCalledWith({
-      is_autonomia_guide_panel_open: true,
-      is_autonomia_copilot_panel_open: false,
-      is_contact_sidebar_open: false,
+    expect(abrir).toHaveBeenCalledWith({
       autonomia_guide_intro_seen: true,
       autonomia_guide_opened: true,
     });
@@ -128,26 +137,21 @@ describe('GuideSidebarEntry', () => {
   });
 
   it('com o Guia aberto, clicar de novo fecha sem regravar as marcas', async () => {
+    painelAberto.value = true;
     uiSettingsRef.value = {
-      is_autonomia_guide_panel_open: true,
       autonomia_guide_intro_seen: true,
       autonomia_guide_opened: true,
     };
     const wrapper = montar();
     await wrapper.get('[data-guia-abrir]').trigger('click');
-    expect(updateUISettings).toHaveBeenCalledWith({
-      is_autonomia_guide_panel_open: false,
-      is_autonomia_copilot_panel_open: false,
-      is_contact_sidebar_open: false,
-    });
+    expect(fechar).toHaveBeenCalledTimes(1);
+    expect(updateUISettings).not.toHaveBeenCalled();
     wrapper.unmount();
   });
 
   it('quando o painel fecha por fora, o foco volta para o botão', async () => {
-    uiSettingsRef.value = {
-      is_autonomia_guide_panel_open: true,
-      autonomia_guide_opened: true,
-    };
+    painelAberto.value = true;
+    uiSettingsRef.value = { autonomia_guide_opened: true };
     const alvo = document.createElement('div');
     document.body.appendChild(alvo);
     const conectado = mount(GuideSidebarEntry, {
@@ -155,10 +159,7 @@ describe('GuideSidebarEntry', () => {
       global: { mocks: { $t: key => key } },
     });
 
-    uiSettingsRef.value = {
-      ...uiSettingsRef.value,
-      is_autonomia_guide_panel_open: false,
-    };
+    painelAberto.value = false;
     await nextTick();
     await nextTick();
 
@@ -208,10 +209,8 @@ describe('GuideSidebarEntry', () => {
 
     it('com o Guia aberto, o botão fica translúcido com texto branco', () => {
       corDaMarca.value = '#0b1e3f';
-      uiSettingsRef.value = {
-        is_autonomia_guide_panel_open: true,
-        autonomia_guide_opened: true,
-      };
+      painelAberto.value = true;
+      uiSettingsRef.value = { autonomia_guide_opened: true };
       const wrapper = montar();
       const botao = wrapper.get('[data-guia-abrir]');
 
@@ -255,7 +254,6 @@ describe('GuideSidebarEntry', () => {
 
   it('quem já conhece o Guia não vê balão nem ponto', () => {
     uiSettingsRef.value = {
-      is_autonomia_guide_panel_open: false,
       autonomia_guide_intro_seen: true,
       autonomia_guide_opened: true,
     };

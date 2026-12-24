@@ -69,6 +69,9 @@ module Redis::RedisKeys
   # Used to track token expiry and such issues for facebook slack integrations etc
   AUTHORIZATION_ERROR_COUNT = 'AUTHORIZATION_ERROR_COUNT:%<obj_type>s:%<obj_id>d'.freeze
   REAUTHORIZATION_REQUIRED =  'REAUTHORIZATION_REQUIRED:%<obj_type>s:%<obj_id>d'.freeze
+  # #4130: the instant the channel lost its connection; and whether the Guia already warned about this drop.
+  CHANNEL_DISCONNECTED_AT = 'CHANNEL_DISCONNECTED_AT:%<obj_type>s:%<obj_id>d'.freeze
+  CHANNEL_DISCONNECT_WARNED = 'CHANNEL_DISCONNECT_WARNED:%<obj_type>s:%<obj_id>d'.freeze
   # #3794 — por que a caixa de e-mail caiu (Imap::QuedaDaConexao); some junto com a marca de reconectar.
   EMAIL_MOTIVO_DA_QUEDA = 'EMAIL_MOTIVO_DA_QUEDA:%<channel_id>d'.freeze
   # #3794 — o primeiro invalid_grant fica anotado; só o segundo seguido derruba a caixa.

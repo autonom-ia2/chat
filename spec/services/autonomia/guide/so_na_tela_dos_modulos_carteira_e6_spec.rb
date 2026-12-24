@@ -19,6 +19,11 @@ RSpec.describe Autonomia::Guide::SoNaTelaDosModulos do
     Carteira::Palavras::SO_NA_TELA_DO_GUIA => {
       frase: 'seguro_palavras',
       acoes: ['POST relacionamentos/seguros/:id/palavras/escrever', 'POST relacionamentos/seguros/:id/palavras/enviar']
+    },
+    # #4145: o link com os seguros do cliente.
+    Carteira::MeusSeguros::SO_NA_TELA_DO_GUIA => {
+      frase: 'meus_seguros',
+      acoes: ['POST relacionamentos/pessoas/:id/meus_seguros', 'DELETE relacionamentos/pessoas/:id/meus_seguros']
     }
   }.each do |trava, esperado|
     it "#{esperado[:frase]}: as rotas existem, ficam fora do catálogo e têm a frase em en e pt_BR" do

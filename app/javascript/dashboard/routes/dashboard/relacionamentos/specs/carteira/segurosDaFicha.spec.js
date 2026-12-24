@@ -1,6 +1,7 @@
 import { mount } from '@vue/test-utils';
 import { withFullI18n } from 'test-i18n';
 import { useRoute, useRouter } from 'vue-router';
+import MeusSegurosAPI from 'dashboard/api/meusSeguros';
 import SegurosAPI from 'dashboard/api/relacionamentosSeguros';
 import { useAlert } from 'dashboard/composables';
 import SegurosDaFicha from '../../components/carteira/SegurosDaFicha.vue';
@@ -41,6 +42,7 @@ vi.mock('dashboard/api/relacionamentosSeguros', () => ({
     guardarPdf: vi.fn(),
   },
 }));
+vi.mock('dashboard/api/meusSeguros', () => ({ default: { ver: vi.fn() } }));
 vi.mock('../../carteira/abrirPdf', () => ({ abrirPdf: vi.fn() }));
 vi.mock('vue-router', async () => {
   const { reactive } = await import('vue');
@@ -316,6 +318,50 @@ describe('o PDF direto da linha', () => {
       'Este PDF é da renovação'
     );
     expect(useAlert).not.toHaveBeenCalled();
+  });
+});
+
+// #4144 — embaixo dos seguros, o que a pessoa ainda não tem com a corretora.
+describe('o que ainda não tem', () => {
+  const faltas = w =>
+    w.findAll('[data-falta]').map(item => item.attributes('data-falta'));
+
+  it('a pessoa só com auto: residencial e vida; a empresa: os dela', async () => {
+    SegurosAPI.daPessoa.mockResolvedValue({ data: [DO_SERVIDOR] });
+    expect(faltas(await abrir({ demo: null }))).toEqual([
+      'residencial',
+      'vida',
+    ]);
+    aberta.unmount();
+
+    SegurosAPI.daEmpresa.mockResolvedValue({ data: [DO_SERVIDOR] });
+    expect(
+      faltas(await abrir({ demo: null, daEmpresa: true, donoId: 4 }))
+    ).toEqual(['empresarial', 'vida']);
+  });
+
+  // #4145 — embaixo de "Vida", o "Enviado hoje" pareceria ser do Vida.
+  it('"Mandar seguros" fica entre os seguros e o que falta', async () => {
+    SegurosAPI.daPessoa.mockResolvedValue({ data: [DO_SERVIDOR] });
+    SegurosAPI.resumo.mockResolvedValue({ data: { leituraDePdf: true } });
+    MeusSegurosAPI.ver.mockResolvedValue({
+      data: { aparece: true, nome: 'Ana' },
+    });
+    const texto = (await abrir({ demo: null })).text();
+    const lugares = [
+      'AT-000451',
+      'Mandar seguros para Ana',
+      'Hoje não tem com você:',
+      'Guardar seguro de outra corretora',
+    ].map(parte => texto.indexOf(parte));
+
+    expect(lugares).not.toContain(-1);
+    expect(lugares).toEqual([...lugares].sort((a, b) => a - b));
+  });
+
+  it('quem já tem os três não vê a linha', async () => {
+    const w = await abrir();
+    expect(w.find(daCarteira('ainda-nao-tem')).exists()).toBe(false);
   });
 });
 

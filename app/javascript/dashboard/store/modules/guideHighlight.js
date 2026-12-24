@@ -5,12 +5,15 @@ import { reactive, readonly } from 'vue';
 
 const state = reactive({
   anchor: null,
+  fica: false,
   nonce: 0,
 });
 
-const show = anchor => {
+// `fica`: a luz espera a pessoa tocar no lugar ou sair da tela, sem prazo (Primeiros passos, #4087).
+const show = (anchor, { fica = false } = {}) => {
   if (!anchor) return;
   state.anchor = anchor;
+  state.fica = fica;
   state.nonce += 1;
 };
 

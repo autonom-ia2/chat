@@ -82,7 +82,7 @@
         "CARD": "Cartão recusado? A OpenAI só aceita cartão com compra internacional habilitada. Peça isso ao seu banco."
       },
       "LINKS": {
-        "BILLING": "Abrir a página de pagamento da OpenAI",
+        "BILLING": "Abrir a página de pagamento",
         "KEYS": "Abrir a página de chaves"
       }
     },

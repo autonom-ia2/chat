@@ -100,6 +100,13 @@ class Autonomia::Guide::Vigia < ApplicationRecord
   scope :da_conta, ->(account) { where(account: account) }
   scope :medindo, -> { where(ativa: true).where('silenciada_ate IS NULL OR silenciada_ate <= ?', Time.current) }
 
+  # A vigia padrão "Conexão caída" como nós a plantamos (#4130): cada canal avisa por si, com o nome da caixa
+  # (`ConexaoCaida`). A que a pessoa pediu ou mudou continua medida pelo `Pulso`, do jeito dela.
+  def da_conexao?
+    padrao = ::Autonomia::Guide::VigiasPadrao.da_conexao
+    origem == 'padrao' && leitura == padrao['leitura'] && gatilho == padrao['gatilho']
+  end
+
   def medida = leitura.fetch('medida', {})
   def janela_horas = gatilho.fetch('janela_horas', JANELA_PADRAO_HORAS)
 
