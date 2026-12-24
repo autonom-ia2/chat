@@ -97,6 +97,30 @@ RSpec.describe Autonomia::Guide::Tarefas::Lote do
     expect(mudancas.count).to eq(60)
   end
 
+  # #4083 — criar de novo poderia chegar duas vezes ao cliente: o item que caiu no meio fica para a pessoa conferir.
+  it 'o que cria e caiu no meio não se repete: os outros seguem, e o relatório diz qual conferir', :aggregate_failures do
+    notas = receita_de_nomes('acao' => 'POST contacts/:contact_id/notes', 'caminho' => { 'contact_id' => { '$item' => 'id' } },
+                             'corpo' => { 'content' => 'Ligar' })
+    das_notas = comecar!(planejar!(conta, admin, notas))
+    vez = 0
+    allow(Autonomia::Guide::Diario).to receive(:persistir).and_wrap_original do |original, *argumentos|
+      vez += 1
+      raise Sidekiq::Shutdown if vez == 4
+
+      original.call(*argumentos)
+    end
+    expect { rodar_lote!(das_notas) }.to raise_error(Sidekiq::Shutdown)
+    interrompido = das_notas.itens.find_by(status: 'fazendo')
+
+    rodar_lote!(das_notas)
+
+    expect(Note.where(contact_id: contatos.map(&:id)).group(:contact_id).count.values).to all(eq(1))
+    expect(Note.where(contact_id: contatos.map(&:id)).count).to eq(29)
+    nome = Contact.find(interrompido.record_id).name
+    expect(interrompido.reload).to have_attributes(status: 'falhou', erro: include(nome))
+    expect(das_notas.reload.para_tela['nao_feitos']).to eq([{ 'status' => 'falhou', 'motivo' => interrompido.erro, 'total' => 1 }])
+  end
+
   # AC-TL7 — cada gatilho de pausa leva a `pausada` com o motivo legível.
   describe 'as pausas automáticas' do
     def expect_pausou_por(motivo)

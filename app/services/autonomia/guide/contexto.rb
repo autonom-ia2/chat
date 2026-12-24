@@ -13,6 +13,8 @@
 # cada passo anotado para desfazer, e — só para o que não tem volta — a
 # PROPOSTA que a tela mostra com o botão Confirmar.
 class Autonomia::Guide::Contexto
+  include Passos
+
   attr_reader :account, :user, :account_user, :telas, :artigos, :execucao, :registro, :turno_id, :tarefa,
               :revisao, :pedido_id
 
@@ -44,9 +46,6 @@ class Autonomia::Guide::Contexto
     @andamento_anterior = ::Autonomia::Guide::AndamentoAnterior.new(turno_id)
     continuar
   end
-
-  # #4083 — o que este pedido já tinha feito quando o processo caiu, para o modelo seguir de onde parou. '' no pedido novo.
-  def bloco_da_retomada = @andamento_anterior.bloco
 
   # O `Answerer` avisa cada ferramenta chamada no turno; vai para o registro do pedido (#861).
   def registrar_chamada(call, output, milissegundos)
@@ -122,23 +121,6 @@ class Autonomia::Guide::Contexto
 
   def acoes
     @acoes ||= ::Autonomia::Guide::Acoes.new(account: @account, user: @user, account_user: @account_user)
-  end
-
-  # Executa agora, anotando cada linha que mudar para desfazer (#855). Uma
-  # execução por turno, com quantos passos o pedido precisar: criar a função,
-  # aplicá-la a três agentes e ajustar a caixa cabem no mesmo turno.
-  def executar(acao, dados)
-    ::Autonomia::Guide::Retomada.conferir_vez!
-    acoes.conferir!(acao, dados)
-    marca = ::Autonomia::Guide::AndamentoAnterior.marca(acao, dados)
-    ja_feito = @andamento_anterior.ja_feito(acao, marca)
-    return ja_feito if ja_feito
-
-    @execucao ||= abrir_execucao
-    passo = @execucao.comecar_passo(acao: acao, frase: dados[:descricao], marca: marca)
-    # O desfecho do passo e o que dá para desfazer dele são gravados juntos.
-    concluir = ->(feito) { @execucao.terminar_passo(passo, feito: feito.ok, registro: feito.registro) }
-    ::Autonomia::Guide::Diario.gravando(@execucao, passo, ao_persistir: concluir) { acoes.executar(acao, dados) }
   end
 
   # As ações sem desfazer que o Guia propôs neste turno, na ordem. A tela mostra uma de cada vez (`FilaDeAcoes`).
@@ -312,28 +294,6 @@ class Autonomia::Guide::Contexto
 
     @onde = onde
     ::Autonomia::Guide::OndeEscreveu.new(contexto: self, onde: onde).bloco('A MENSAGEM A SEGUIR')
-  end
-
-  # O pedido retomado segue na mesma execução (um desfazer só para tudo) e com os mesmos cartões na tela.
-  def continuar
-    @execucao = @andamento_anterior.execucao
-    @tarefa = @andamento_anterior.tarefa
-    @revisao = @andamento_anterior.revisao
-    @andamento_anterior.registros.each { |registro| lido({ id: registro }.to_json) }
-  end
-
-  # Ligada ao turno já na abertura: se o processo cair depois, a tela e a retomada ainda sabem o que foi feito (#4083).
-  def abrir_execucao
-    ::Autonomia::Guide::Execucao.abrir(account: @account, user: @user).tap { |execucao| marcar_no_turno(execution_id: execucao.id) }
-  end
-
-  # Com o acesso de quem pediu: se o turno cair, quem perder o acesso não ouve de novo o que ele fez ou planejou.
-  def marcar_no_turno(**dados)
-    turno = ::Autonomia::Guide::Turno.find_by(id: @turno_id) if @turno_id
-    return if turno.nil?
-
-    acesso = ::Autonomia::Guide::AcessoDoTurno.new(@account_user).marca
-    turno.update!(**dados, diagnostico: turno.diagnostico.to_h.merge(::Autonomia::Guide::AcessoDoTurno::CHAVE => acesso))
   end
 
   # O nome do recurso é do catálogo ("conversations"), nunca dado da conta. JSON quebrado fica sem ele.

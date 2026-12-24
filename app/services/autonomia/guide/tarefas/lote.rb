@@ -26,6 +26,7 @@ class Autonomia::Guide::Tarefas::Lote
 
   # -> CONTINUAR (há mais a fazer) ou PARAR (parou, terminou ou falhou; o motivo está na tarefa).
   def rodar
+    I18n.with_locale(@tarefa.account.locale) { @tarefa.itens.fechar_os_interrompidos }
     return falhar('receita_mudou') unless @tarefa.receita_intacta?
 
     motivo = motivo_antes
@@ -81,7 +82,7 @@ class Autonomia::Guide::Tarefas::Lote
   rescue StandardError => e
     # O item que já ficou `feito` junto com as mudanças continua feito; só o que não chegou lá falha.
     execucao.reload
-    return item.status unless item.reload.status == Item::PENDENTE
+    return item.status unless item.reload.aberto?
 
     item.concluir!(Item::FALHOU, e.is_a?(::Autonomia::Guide::Acoes::Recusada) ? e.message : e.class.name)
     Item::FALHOU
@@ -90,12 +91,13 @@ class Autonomia::Guide::Tarefas::Lote
   def aplicar(preparado, item, execucao)
     acao = @receita.acao
     @contexto.acoes.conferir!(acao, preparado.dados)
+    rotulo = ::Autonomia::Guide::Tarefas::Preparo.rotulo(preparado.registro, preparado.id)
+    item.comecar!(rotulo) if acao.start_with?('POST ')
     concluir = ->(resultado) { item.concluir!(resultado.ok ? Item::FEITO : Item::FALHOU, resultado.ok ? nil : resultado.mensagem) }
     resultado = ::Autonomia::Guide::Diario.gravando(execucao, execucao.passos.size, ao_persistir: concluir) do
       @contexto.acoes.executar(acao, preparado.dados)
     end
-    frase = "#{@receita.descricao} (#{::Autonomia::Guide::Tarefas::Preparo.rotulo(preparado.registro, preparado.id)})"
-    execucao.registrar_passo(acao: acao, frase: frase, feito: resultado.ok, registro: resultado.registro)
+    execucao.registrar_passo(acao: acao, frase: "#{@receita.descricao} (#{rotulo})", feito: resultado.ok, registro: resultado.registro)
     item.status
   end
 

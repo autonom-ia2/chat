@@ -105,7 +105,7 @@ class Autonomia::Guide::Turno < ApplicationRecord
 
       feito = turno.execucao ? { passos: turno.execucao.resumo['passos'] } : {}
       acesso = turno.diagnostico.to_h.slice(::Autonomia::Guide::AcessoDoTurno::CHAVE)
-      turno.update!(status: FALHOU, diagnostico: acesso.merge(diagnostico), **feito)
+      turno.update!(status: FALHOU, diagnostico: acesso.merge(diagnostico), **feito, **::Autonomia::Guide::SemConfirmar.new(turno).no_turno)
     rescue StandardError => e
       Rails.logger.warn("[autonomia][guide][turno] falhar pedido=#{pedido_id} #{e.class}")
     end
@@ -161,9 +161,17 @@ class Autonomia::Guide::Turno < ApplicationRecord
     feita = execucao_para_tela
     ::Autonomia::Guide::Chat::Result.new(
       text: resposta, navigation: navegacoes.first, navigations: navegacoes, artigo: artigos.first, artigos: artigos,
-      acao: acao, execucao: feita, tarefa: tarefa_para_tela, graficos: graficos, revisao: revisao_para_tela,
-      available: status != FALHOU, retido: (true if status == RETIDO), escalate: false
+      acao: acao_com_a_fila, execucao: feita, tarefa: tarefa_para_tela, graficos: graficos,
+      revisao: revisao_para_tela, available: status != FALHOU, retido: (true if status == RETIDO), escalate: false,
+      do_servidor: diagnostico.to_h.values_at('erro', 'falha').any?(&:present?)
     )
+  end
+
+  # A ação deste turno com as que esperam a vez depois dela.
+  def acao_com_a_fila
+    return if acao.nil?
+
+    acao_para_tela(::Autonomia::Guide::FilaDeAcoes.new(conversa.turnos.da_mesma_pergunta(self).order(:created_at, :id).to_a).proximas(self))
   end
 
   # A ida e a volta deste turno, no formato do histórico do Guia. O aviso (#935) não tem pergunta, e o

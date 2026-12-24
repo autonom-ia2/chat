@@ -121,7 +121,11 @@ module Autonomia::Guide::Retomada
   # O pedido venceu sem ninguém responder: a conversa reaberta mostra o "Tentar de novo", e não uma espera sem fim.
   def vencido(id)
     turno = ::Autonomia::Guide::Turno.find_by(pedido_id: id)
-    ::Autonomia::Guide::Turno.falhar(id, ::Autonomia::Guide::Registro.new.diagnostico(erro: 'pedido_vencido')) if turno&.pendente?
+    if turno&.pendente?
+      I18n.with_locale(turno.conversa.account.locale) do
+        ::Autonomia::Guide::Turno.falhar(id, ::Autonomia::Guide::Registro.new.diagnostico(erro: 'pedido_vencido'))
+      end
+    end
     esquecer(id)
   end
 

@@ -140,6 +140,20 @@ RSpec.describe Autonomia::Guide::Retomada do
       expect(lido).to include('status' => 'done', 'text' => 'Você tem 48.')
     end
 
+    # #4085 — cada ação que espera o toque tem o próprio turno; a resposta guardada tem que trazer todas.
+    it 'a resposta que já estava gravada traz todas as ações que esperam o toque', :aggregate_failures do
+      propostas = %w[vip ouro].map do |nome|
+        { nome: 'DELETE labels/:id', dados: { descricao: nome, caminho: { id: nome } }, descricao: { frase: nome } }
+      end
+      Autonomia::Guide::Turno.concluir(pedido, { text: '', available: true, acao: Autonomia::Guide::FilaDeAcoes.montar(propostas) }, {})
+
+      rodar
+
+      expect(lido['acao']['descricao']['frase']).to eq('vip')
+      expect(lido['acao']['fila']['proximas'].map { |proxima| proxima['descricao']['frase'] }).to eq(['ouro'])
+      expect(conversa.turnos.count).to eq(2)
+    end
+
     it 'a mensagem que o Guia tinha lido na tentativa que caiu volta para ele ler, na ordem' do
       cair_no_meio do
         %w[primeira segunda].each do |texto|
@@ -148,7 +162,7 @@ RSpec.describe Autonomia::Guide::Retomada do
         Autonomia::Guide::Pedido.ler_juntas(pedido)
       end
       lidas = nil
-      guia { lidas = contexto.mensagens_novas }
+      guia { lidas = contexto.mensagens_novas[:textos] }
 
       rodar
 
@@ -174,20 +188,21 @@ RSpec.describe Autonomia::Guide::Retomada do
     # O que a pessoa escreve entre as duas tentativas entra na pergunta que já anda, em vez de abrir outro Guia.
     it 'a mensagem escrita durante a queda entra na pergunta seguinte que já anda', :aggregate_failures do
       primeira, segunda = Array.new(2) { SecureRandom.uuid }
-      escrever = lambda do |nova, texto, arquivos = []|
+      escrever = lambda do |nova, texto, **junto|
         Autonomia::Guide::Turno.abrir(conversa: conversa, pedido_id: nova, pergunta: texto, tela: 'home')
-        Autonomia::Guide::Pedido.acrescentar(pedido, account: conta, user: admin, nova: nova, mensagem: texto, arquivos: arquivos)
+        Autonomia::Guide::Pedido.acrescentar(pedido, account: conta, user: admin, nova: nova, mensagem: texto, **junto)
       end
       guia { escrever.call(primeira, 'e mais uma') }
       allow(Autonomia::Guide::Pedido).to receive(:concluir).and_raise(Interrupt)
       expect { rodar }.to raise_error(Interrupt)
       allow(Autonomia::Guide::Pedido).to receive(:concluir).and_call_original
-      escrever.call(segunda, 'usa este logo', ['foto-1'])
+      escrever.call(segunda, 'usa este logo', arquivos: ['foto-1'], onde: { 'tela' => 'inbox_list' })
 
       expect { rodar }.not_to have_enqueued_job(Autonomia::Guide::ChatJob)
 
       expect(lido).to include('seguinte' => primeira, 'tardias' => [primeira, segunda])
-      expect(Autonomia::Guide::Pedido.juntas(primeira)).to eq([{ 'id' => segunda, 'texto' => 'usa este logo', 'arquivos' => ['foto-1'] }])
+      expect(Autonomia::Guide::Pedido.juntas(primeira))
+        .to eq([{ 'id' => segunda, 'texto' => 'usa este logo', 'arquivos' => ['foto-1'], 'onde' => { 'tela' => 'inbox_list' } }])
     end
 
     it 'a mensagem que não conseguiu entrar na pergunta que já anda vira pergunta própria' do
@@ -223,6 +238,111 @@ RSpec.describe Autonomia::Guide::Retomada do
       Autonomia::Guide::Pedido.anotar_andamento(pedido, { 'rodada' => 4, 'texto' => 'Você' })
 
       expect(Autonomia::Guide::Pedido.rodada_de_partida(pedido)).to be > 4
+    end
+  end
+
+  # Na dúvida, não repetir: o retorno marcado manda mensagem ao cliente na hora dele, e dois retornos são duas mensagens.
+  describe 'a queda no meio de algo que chega ao cliente' do
+    let(:quando) { 1.day.from_now.iso8601 }
+    let(:card) do
+      funil, etapa = create_crm_pipeline(account: conta, user: admin)
+      conta.crm_cards.create!(pipeline: funil, stage: etapa, title: 'Rita')
+    end
+    let(:nao_deu) { I18n.t('autonomia.guide.sem_confirmar.nao_deu', locale: :pt_BR) }
+    let(:nao_repetir) { Autonomia::Guide::AndamentoAnterior::NaoRepetir }
+
+    around { |exemplo| with_modified_env(CRM_KANBAN_ENABLED: 'true') { exemplo.run } }
+
+    before { described_class.guardar(pedido, pergunta) }
+
+    def marcar_retorno(titulo = 'Ligar para a Rita', guia: contexto)
+      corpo = { follow_up: { card_id: card.id, title: titulo, due_at: quando, timezone: 'UTC' } }
+      guia.executar('POST crm/follow_ups', { caminho: {}, corpo: corpo, descricao: 'Marquei o retorno da Rita.' })
+    end
+
+    # O retorno já está gravado, e o processo cai antes de alguém anotar.
+    def cair_antes_de_anotar
+      allow(Autonomia::Guide::Diario).to receive(:persistir).and_raise(Interrupt)
+      cair_no_meio { marcar_retorno }
+      allow(Autonomia::Guide::Diario).to receive(:persistir).and_call_original
+    end
+
+    it 'feito e não anotado: não faz de novo, nem com outras palavras, e a pessoa lê que não deu para confirmar', :aggregate_failures do
+      cair_antes_de_anotar
+      recusas = []
+      guia(texto: 'Vi o card da Rita.') do
+        ['Ligar para a Rita', 'Retornar a ligação'].each do |titulo|
+          marcar_retorno(titulo)
+        rescue nao_repetir => e
+          recusas << e.message
+        end
+      end
+      rodar
+
+      expect(recusas).to match([include('Não repita'), include('Não repita')])
+      expect(conta.crm_follow_ups.count).to eq(1)
+      expect(lido).to include('status' => 'done', 'text' => start_with("Vi o card da Rita.\n\n#{nao_deu}"))
+      expect(lido['text']).to include('Marquei o retorno da Rita.')
+      expect(lido['navigations'].first).to include('route_name' => 'crm_kanban_index')
+      expect(turno.reload.resposta).to eq(lido['text'])
+    end
+
+    it 'sem tempo para recomeçar: em vez de "Tentar de novo", a pessoa lê que não deu para confirmar', :aggregate_failures do
+      cair_antes_de_anotar
+      Redis::Alfred.zadd(described_class::ABERTOS, 7.minutes.ago.to_f, pedido)
+
+      rodar
+
+      expect(lido).to include('status' => 'done', 'text' => start_with(nao_deu))
+      expect(lido['navigations'].first).to include('route_name' => 'crm_kanban_index')
+      expect(turno.reload.status).to eq('done')
+      expect(conta.crm_follow_ups.count).to eq(1)
+    end
+
+    it 'o pedido que venceu também não oferece "Tentar de novo"' do
+      cair_antes_de_anotar
+
+      described_class.vencido(pedido)
+
+      expect(turno.reload).to have_attributes(status: 'done', resposta: include('Marquei o retorno da Rita.'))
+    end
+
+    it 'feito e anotado: outro texto para o mesmo card é lembrado uma vez, e o que for outro pedido segue', :aggregate_failures do
+      cair_no_meio { marcar_retorno }
+      retomado = contexto
+
+      expect { marcar_retorno('Mandar a proposta', guia: retomado) }.to raise_error(nao_repetir, include('já fez isto'))
+      expect(marcar_retorno(guia: retomado).ok).to be(true)
+      expect(conta.crm_follow_ups.count).to eq(1)
+
+      expect(marcar_retorno('Mandar a proposta', guia: retomado).ok).to be(true)
+      expect(conta.crm_follow_ups.count).to eq(2)
+    end
+
+    it 'mover o card não se repete, e a etapa fica onde o pedido deixou', :aggregate_failures do
+      depois = create_crm_stage(account: conta, pipeline: card.pipeline, name: 'Proposta')
+      mover = lambda do |guia|
+        guia.executar('POST crm/cards/:id/move', { caminho: { id: card.id }, corpo: { stage_id: depois.id }, descricao: 'Movi.' })
+      end
+      cair_no_meio { mover.call(contexto) }
+      expect(Crm::Cards::Mover).not_to receive(:new)
+
+      expect(mover.call(contexto).ok).to be(true)
+      expect(card.reload.stage).to eq(depois)
+    end
+
+    it 'sem queda, a plataforma que falha no meio também não é chamada duas vezes', :aggregate_failures do
+      vezes = 0
+      allow_any_instance_of(Autonomia::Guide::Acoes).to receive(:executar) do # rubocop:disable RSpec/AnyInstance
+        vezes += 1
+        Autonomia::Guide::Acoes::Resultado.new(ok: false, incerto: true, mensagem: 'Não consegui.')
+      end
+      guia = contexto
+
+      2.times { expect { marcar_retorno(guia: guia) }.to raise_error(nao_repetir) }
+
+      expect(vezes).to eq(1)
+      expect(turno.reload.execucao.passos.pluck('ok')).to eq([nil])
     end
   end
 

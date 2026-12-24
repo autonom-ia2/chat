@@ -94,6 +94,9 @@ pt_BR:
         em_parte: 'Nem tudo deu certo: o que falhou está marcado na lista abaixo.'
         confirmar: 'Falta você confirmar, no botão abaixo.'
         continuar: 'Se faltou alguma coisa, me diga o quê e eu continuo daqui.'
+      sem_confirmar:
+        nao_deu: 'Não deu para confirmar se isto foi feito:'
+        como_ver: 'Olhe no botão abaixo. Se não foi feito, é só me pedir de novo.'
       ia_sem_credito:
         resolve: 'Acabou o crédito da conta de vocês na OpenAI, e é ele que me faz responder. [Coloque crédito na OpenAI](%{link}) e me pergunte de novo.'
         avisar: 'Acabou o crédito da conta de vocês na OpenAI, e é ele que me faz responder. Peça ao administrador para colocar crédito e, depois, me pergunte de novo.'
@@ -203,6 +206,7 @@ pt_BR:
         avisarCliente: 'Lembrete da renovação para o cliente'
         avisoCaixaId: 'WhatsApp do lembrete'
       tarefa:
+        sem_confirmar: 'Não deu para confirmar se foi feito: %{registro}. Olhe antes de pedir de novo.'
         motivo:
           pessoa: 'Você pausou.'
           canario: 'Parei depois dos primeiros para você conferir.'
