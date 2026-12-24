@@ -42,6 +42,13 @@ describe('lugarDoBalao', () => {
     expect(lugarDoBalao(anel)).toMatchObject({ lado: 'direita', left: 460 });
   });
 
+  it('o balão largo não passa da borda da janela', () => {
+    const naPonta = { ...anel, left: window.innerWidth - 170 };
+    expect(lugarDoBalao(naPonta, 220)).toMatchObject({
+      right: window.innerWidth - 4,
+    });
+  });
+
   it('sem lugar em volta, vai dentro do anel', () => {
     const cheio = {
       top: 4,

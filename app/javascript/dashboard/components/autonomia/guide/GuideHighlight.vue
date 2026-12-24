@@ -1,9 +1,9 @@
 <script setup>
-import { ref, computed, watch, onBeforeUnmount } from 'vue';
+import { ref, computed, watch, onBeforeUnmount, useTemplateRef } from 'vue';
 import { useRoute } from 'vue-router';
 import { useGuideHighlight } from 'dashboard/store/modules/guideHighlight';
 import { acharDestaque, botoesQueAbrem } from 'dashboard/helper/destaqueDoGuia';
-import { lugarDoBalao } from 'dashboard/helper/lugarDoBalao';
+import { BALAO, lugarDoBalao } from 'dashboard/helper/lugarDoBalao';
 
 // Guia da Plataforma V2 — draws a pulsing ring + "é aqui" balloon anchored to a DOM element after the
 // guide navigates. READ-ONLY: the overlay is pointer-events-none (never blocks/clicks for the user).
@@ -27,6 +27,9 @@ const route = useRoute();
 
 const box = ref(null); // { top, left, width, height } in viewport px
 const balao = ref(null); // { lado, top, left }
+const espera = ref(false); // o alvo ainda vai aparecer (`data-guia-espera`): não há onde tocar
+const larguraDoBalao = ref(BALAO.largura);
+const balaoNaTela = useTemplateRef('balaoNaTela');
 
 let targetEl = null;
 // O nome do destaque, quando o elemento apontado é só o botão que o mostra.
@@ -86,7 +89,8 @@ const compute = () => {
     width: Math.min(window.innerWidth - BORDA, r.right + PAD) - esquerda,
     height: fim - topo,
   };
-  balao.value = lugarDoBalao(box.value);
+  espera.value = targetEl.hasAttribute('data-guia-espera');
+  balao.value = lugarDoBalao(box.value, larguraDoBalao.value);
 };
 
 const onScrollResize = () => compute();
@@ -95,7 +99,7 @@ const noBotaoQueAbre = target => escondido && targetEl?.contains(target);
 const noGuia = target => Boolean(target?.closest?.('[data-guia-na-tela]'));
 const onPointerDown = ({ target }) => {
   if (noBotaoQueAbre(target) || noGuia(target)) return;
-  if (!fica || targetEl?.contains(target)) stop();
+  if (!fica || (!espera.value && targetEl?.contains(target))) stop();
 };
 // Acionou o botão que abre o menu (mouse, toque ou teclado): o "é aqui" segue
 // para o que aparecer, o item ou o próximo botão do caminho.
@@ -137,7 +141,7 @@ const detach = () => {
   }
 };
 
-stop = () => {
+const parar = () => {
   if (pollTimer) {
     clearInterval(pollTimer);
     pollTimer = null;
@@ -159,7 +163,20 @@ stop = () => {
   escondido = null;
   fica = false;
   box.value = null;
+};
+// Enquanto a luz procura ou está acesa, o nome dela fica no estado: a tela sabe o que a pessoa veio buscar.
+stop = () => {
+  parar();
   clear();
+};
+
+const trazer = el => {
+  if (aVista(el)) return;
+  const cabe = el.getBoundingClientRect().height < window.innerHeight;
+  el.scrollIntoView?.({
+    block: cabe ? 'center' : 'start',
+    behavior: 'smooth',
+  });
 };
 
 // A luz que fica acompanha o alvo: some embaixo de uma janela e volta quando ela fecha ou o alvo reaparece. Apaga
@@ -172,6 +189,7 @@ const acompanhar = anchor => {
   const achado = (perdido || escondido) && acharDestaque(anchor);
   if (achado && (perdido || !achado.abre)) {
     targetEl = achado.elemento;
+    if (escondido) trazer(targetEl);
     escondido = achado.abre ? anchor : null;
   } else if (perdido) {
     box.value = null;
@@ -182,7 +200,7 @@ const acompanhar = anchor => {
 };
 
 start = (anchor, { fica: semPrazo = false, jaVistos } = {}) => {
-  stop();
+  parar();
   if (!anchor) return;
   fica = semPrazo;
   tentativas = 0;
@@ -196,17 +214,7 @@ start = (anchor, { fica: semPrazo = false, jaVistos } = {}) => {
       pollTimer = null;
       targetEl = el;
       escondido = achado.abre ? anchor : null;
-      try {
-        const cabe = el.getBoundingClientRect().height < window.innerHeight;
-        if (!aVista(el)) {
-          el.scrollIntoView({
-            block: cabe ? 'center' : 'start',
-            behavior: 'smooth',
-          });
-        }
-      } catch (e) {
-        // noop — scrollIntoView unsupported/edge
-      }
+      trazer(el);
       compute();
       if (!targetEl) return;
       attach();
@@ -239,6 +247,20 @@ const balloonStyle = computed(() =>
     : {}
 );
 
+// O balão mede o próprio texto e se acomoda.
+watch(
+  [balao, espera],
+  () => {
+    const largura = Math.max(
+      BALAO.largura,
+      balaoNaTela.value?.offsetWidth || 0
+    );
+    if (largura === larguraDoBalao.value) return;
+    larguraDoBalao.value = largura;
+    compute();
+  },
+  { flush: 'post' }
+);
 watch(
   () => state.nonce,
   () => start(state.anchor, { fica: state.fica })
@@ -266,11 +288,17 @@ onBeforeUnmount(stop);
         :style="{ ...ringStyle, boxShadow: GLOW }"
       />
       <div
+        ref="balaoNaTela"
         class="absolute -translate-x-1/2 -translate-y-1/2 bg-n-blue-11 text-white dark:bg-n-blue-9 dark:text-n-slate-1 text-sm font-semibold px-3 py-1 rounded-lg shadow-lg whitespace-nowrap"
         :style="balloonStyle"
       >
-        {{ DEDO[balao.lado] || DEDO_PARA_BAIXO }}
-        {{ $t('AUTONOMIA_GUIDE.HIGHLIGHT_HERE') }}
+        <template v-if="espera">
+          {{ $t('AUTONOMIA_GUIDE.HIGHLIGHT_SOON') }}
+        </template>
+        <template v-else>
+          {{ DEDO[balao.lado] || DEDO_PARA_BAIXO }}
+          {{ $t('AUTONOMIA_GUIDE.HIGHLIGHT_HERE') }}
+        </template>
       </div>
     </template>
   </div>

@@ -2897,7 +2897,6 @@ onUnmounted(() => {
             blue
             outline
             class="!rounded-lg min-h-11 !border-0 !px-[1.0625rem] !font-bold !outline-none !bg-transparent focus-visible:ring-2 focus-visible:ring-n-brand"
-            :disabled="isLoading"
             @click="openCreatePipelineDrawer"
           />
         </div>

@@ -193,6 +193,26 @@ describe('GuideHighlight', () => {
       expect(await chegar()).toBe(false);
     });
 
+    it('onde a conversa ainda vai aparecer, diz isso sem o dedo, e o toque não apaga', async () => {
+      const alvo = document.getElementById('novo');
+      alvo.setAttribute('data-guia-espera', '');
+      await passar(500);
+      expect(wrapper.text()).toBe('AUTONOMIA_GUIDE.HIGHLIGHT_SOON');
+
+      await tocar(alvo);
+      expect(acesa()).toBe(true);
+
+      alvo.removeAttribute('data-guia-espera');
+      await passar(500);
+      expect(wrapper.text()).toContain('AUTONOMIA_GUIDE.HIGHLIGHT_HERE');
+    });
+
+    it('o nome fica no estado enquanto a luz está acesa', async () => {
+      expect(useGuideHighlight().state.anchor).toBe('novo');
+      await tocar(document.getElementById('novo'));
+      expect(useGuideHighlight().state.anchor).toBe(null);
+    });
+
     it('não vale para o próximo destaque comum do Guia', async () => {
       await acender('novo');
       await passar(8000);

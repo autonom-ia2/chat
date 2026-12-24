@@ -116,6 +116,24 @@ RSpec.describe Onboarding::Progress do
     end
   end
 
+  describe 'para onde o botão da primeira resposta leva' do
+    def passo(quem = progresso)
+      quem.perform.find { |linha| linha[:id] == 'primeira_resposta' }
+    end
+
+    it 'sem canal, leva a conectar um; com canal, às conversas', :aggregate_failures do
+      expect(passo).to include(rota: 'settings_inbox_list', alvo_destaque: 'channels-add', acao: 'Conectar um canal',
+                               titulo: 'Responder a primeira conversa')
+
+      create(:inbox, account: account)
+      expect(passo).to include(rota: 'home', alvo_destaque: 'conversations-list', acao: 'Abrir as conversas')
+    end
+
+    it 'quem não conecta canal continua indo às conversas' do
+      expect(passo(described_class.new(account: account, user: user, perfil: 'agent'))).to include(rota: 'home')
+    end
+  end
+
   describe 'passo 3, primeira resposta' do
     let(:conversa) { create(:conversation, account: account, inbox: create(:inbox, account: account)) }
 

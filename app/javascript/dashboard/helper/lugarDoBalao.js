@@ -7,10 +7,10 @@ const area = (a, b) =>
   Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) *
   Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
 
-const caixa = (left, top) => ({
+const caixa = (left, top, largura) => ({
   left,
   top,
-  right: left + BALAO.largura,
+  right: left + largura,
   bottom: top + BALAO.altura,
 });
 
@@ -19,10 +19,11 @@ const entre = (valor, limite) => Math.max(BORDA, Math.min(valor, limite));
 // O que está desenhado embaixo da caixa: botões e campos inteiros, e as linhas de texto soltas.
 const ocupado = balao => {
   const donos = new Set();
+  const largura = balao.right - balao.left;
   [0, 0.25, 0.5, 0.75, 1].forEach(x => {
     [0.1, 0.5, 0.9].forEach(y => {
       const el = document.elementFromPoint?.(
-        balao.left + BALAO.largura * x,
+        balao.left + largura * x,
         balao.top + BALAO.altura * y
       );
       if (el) donos.add(el.closest('button, a, input, textarea') || el);
@@ -44,26 +45,26 @@ const ocupado = balao => {
 
 // `anel`: { top, left, width, height } na janela. Prefere em cima e no meio; se cobriria texto, tenta as pontas, embaixo
 // e os lados, e fica com o que cobre menos. Alvo do tamanho da janela: o balão vai dentro dele.
-export const lugarDoBalao = anel => {
+export const lugarDoBalao = (anel, largura = BALAO.largura) => {
   const direita = anel.left + anel.width;
   const fim = anel.top + anel.height;
-  const limite = window.innerWidth - BALAO.largura - BORDA;
-  const meio = anel.left + (anel.width - BALAO.largura) / 2;
-  const colunas = [meio, anel.left, direita - BALAO.largura].map(left =>
+  const limite = window.innerWidth - largura - BORDA;
+  const meio = anel.left + (anel.width - largura) / 2;
+  const colunas = [meio, anel.left, direita - largura].map(left =>
     entre(left, limite)
   );
   const meiaAltura = anel.top + (anel.height - BALAO.altura) / 2;
   const cabe = [
     ...colunas.map(left => ({
       lado: 'acima',
-      ...caixa(left, anel.top - BALAO.altura + ENCOSTA),
+      ...caixa(left, anel.top - BALAO.altura + ENCOSTA, largura),
     })),
     ...colunas.map(left => ({
       lado: 'abaixo',
-      ...caixa(left, fim - ENCOSTA),
+      ...caixa(left, fim - ENCOSTA, largura),
     })),
-    { lado: 'direita', ...caixa(direita, meiaAltura) },
-    { lado: 'esquerda', ...caixa(anel.left - BALAO.largura, meiaAltura) },
+    { lado: 'direita', ...caixa(direita, meiaAltura, largura) },
+    { lado: 'esquerda', ...caixa(anel.left - largura, meiaAltura, largura) },
   ].filter(
     c =>
       c.top >= 0 &&
@@ -72,7 +73,10 @@ export const lugarDoBalao = anel => {
       c.right <= window.innerWidth
   );
   if (!cabe.length) {
-    return { lado: 'dentro', ...caixa(colunas[0], Math.max(anel.top, 0) + 8) };
+    return {
+      lado: 'dentro',
+      ...caixa(colunas[0], Math.max(anel.top, 0) + 8, largura),
+    };
   }
   let menos = Infinity;
   let melhor = null;

@@ -82,6 +82,7 @@ import { useAlert } from 'dashboard/composables';
 import { useBulkActions } from 'dashboard/composables/chatlist/useBulkActions';
 import { declararContexto } from 'dashboard/composables/useContextoDaTela';
 import { useConversationStatsRefetch } from 'dashboard/composables/chatlist/useConversationStatsRefetch';
+import { usePrimeiraConversaDoGuia } from 'dashboard/composables/chatlist/usePrimeiraConversaDoGuia';
 import { useFilter } from 'shared/composables/useFilter';
 import { useTrack } from 'dashboard/composables';
 import { useI18n } from 'vue-i18n';
@@ -695,10 +696,6 @@ const conversationList = computed(() => {
 
 const listaVazia = computed(
   () => !chatListLoading.value && !conversationList.value.length
-);
-// #4087: sem conversa em nenhuma aba, o "é aqui" do Guia mostra onde a primeira vai aparecer.
-const nenhumaConversa = computed(
-  () => listaVazia.value && !assigneeTabItems.value.some(aba => aba.count > 0)
 );
 
 const showEndOfListMessage = computed(() => {
@@ -1343,6 +1340,19 @@ const conversationListComponentRef = ref(null);
 // lugar; o ✕ volta a lista como estava: aba, filtro e a posição da rolagem.
 const busca = useBuscaDaLista();
 const buscaAtiva = computed(() => usaCabecalhoNovo.value && busca.ativa.value);
+const { nenhumaConversa, comoChega } = usePrimeiraConversaDoGuia({
+  listaVazia,
+  abas: assigneeTabItems,
+  semAbas: computed(
+    () =>
+      hasAppliedFiltersOrActiveFolders.value ||
+      listaJuntaDoLink.value ||
+      buscaAtiva.value
+  ),
+  abaAtiva: activeAssigneeTab,
+  caixas: inboxesList,
+  abrirAba: updateAssigneeTab,
+});
 // #3408: o painel de busca da conversa pediu "Buscar em todas as conversas" com o texto dele. Sem o campo no topo da
 // lista (lista antiga, filtro ou pasta ligados), a mesma palavra vai para a busca geral: nunca um toque sem resposta.
 watch(
@@ -1643,14 +1653,12 @@ watch(appliedFilters, () => resetBulkActions());
         :painel-id="PAINEL_DA_LISTA"
         :items="assigneeTabItems"
         :active-tab="activeAssigneeTab"
-        :guia-abre="listaVazia ? 'conversations-list' : undefined"
         @chat-tab-change="updateAssigneeTab"
       />
       <ChatTypeTabs
         v-else
         :items="assigneeTabItems"
         :active-tab="activeAssigneeTab"
-        :guia-abre="listaVazia ? 'conversations-list' : undefined"
         is-compact
         @chat-tab-change="updateAssigneeTab"
       />
@@ -1689,8 +1697,9 @@ watch(appliedFilters, () => resetBulkActions());
         ]"
         :data-lista-vazia="usaCabecalhoNovo || undefined"
         :data-guia="nenhumaConversa ? 'conversations-list' : undefined"
+        data-guia-espera
       >
-        {{ textoDaListaVazia }}
+        {{ comoChega || textoDaListaVazia }}
       </p>
       <!-- #3943: a aba ficou vazia porque os grupos saíram: o caminho até eles, aqui mesmo. -->
       <button

@@ -6,10 +6,11 @@ import { useI18n } from 'vue-i18n';
 // trava o cliente nas chamadas de onboarding — crédito, recarga automática,
 // validade da chave e a cópia única.
 const props = defineProps({
-  // #4087: o nome do "é aqui" que o link das chaves mostra depois de tocado.
+  // #4087: o nome do "é aqui" e o passo cujo link ele acende agora.
   guiaAbre: { type: String, default: undefined },
+  vez: { type: String, default: undefined },
 });
-const emit = defineEmits(['abriuAsChaves']);
+const emit = defineEmits(['abriu']);
 
 const { t } = useI18n();
 
@@ -32,7 +33,6 @@ const LINKS = {
   },
   CREATE_KEY: { nome: 'KEYS', href: 'https://platform.openai.com/api-keys' },
 };
-const ehODasChaves = passo => passo === 'CREATE_KEY';
 </script>
 
 <template>
@@ -68,9 +68,9 @@ const ehODasChaves = passo => passo === 'CREATE_KEY';
             :href="LINKS[passo].href"
             target="_blank"
             rel="noopener noreferrer"
-            :data-guia-abre="ehODasChaves(passo) ? props.guiaAbre : undefined"
-            class="inline-flex items-center gap-1 min-h-11 text-sm font-medium text-n-blue-11 underline underline-offset-2"
-            @click="ehODasChaves(passo) && emit('abriuAsChaves')"
+            :data-guia-abre="passo === props.vez ? props.guiaAbre : undefined"
+            class="inline-flex items-center gap-1 mt-3 min-h-11 text-sm font-medium text-n-blue-11 underline underline-offset-2"
+            @click="emit('abriu', passo)"
           >
             {{
               t(`INTEGRATION_APPS.OPENAI_KEY_GUIDE.LINKS.${LINKS[passo].nome}`)

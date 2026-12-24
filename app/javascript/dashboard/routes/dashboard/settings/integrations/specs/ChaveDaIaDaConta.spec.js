@@ -53,10 +53,10 @@ const montar = ({
       plugins: [store],
       stubs: {
         OpenAiKeyGuide: {
-          props: ['guiaAbre'],
-          emits: ['abriuAsChaves'],
+          props: ['guiaAbre', 'vez'],
+          emits: ['abriu'],
           template:
-            '<div data-passos :data-guia-abre="guiaAbre" @click="$emit(\'abriuAsChaves\')" />',
+            '<div data-passos :data-guia-abre="guiaAbre" :data-vez="vez" @click="$emit(\'abriu\', vez)" />',
         },
       },
     },
@@ -98,12 +98,25 @@ describe('ChaveDaIaDaConta', () => {
     const noCampo = w => w.find(`[data-guia="${NOME}"]`).exists();
     const nosPassos = w => w.find(`[data-guia-abre="${NOME}"]`).exists();
 
-    it('ensina a criar a chave e, depois de abrir a página das chaves, mostra onde colar', async () => {
+    it('ensina a pôr crédito, depois a criar a chave, e só então mostra onde colar', async () => {
       const { wrapper } = montar();
+      const passos = wrapper.get('[data-passos]');
+      expect(passos.attributes('data-vez')).toBe('BILLING');
       expect([nosPassos(wrapper), noCampo(wrapper)]).toEqual([true, false]);
 
-      await wrapper.get('[data-passos]').trigger('click');
+      await passos.trigger('click');
+      expect(passos.attributes('data-vez')).toBe('CREATE_KEY');
+      expect([nosPassos(wrapper), noCampo(wrapper)]).toEqual([true, false]);
+
+      await passos.trigger('click');
       expect([nosPassos(wrapper), noCampo(wrapper)]).toEqual([false, true]);
+    });
+
+    it('quem já tem crédito abre direto as chaves, e o campo é o próximo', async () => {
+      const { wrapper } = montar();
+      wrapper.getComponent('[data-passos]').vm.$emit('abriu', 'CREATE_KEY');
+      await flushPromises();
+      expect(noCampo(wrapper)).toBe(true);
     });
 
     it('"Já tenho a chave" vai direto ao campo', async () => {
