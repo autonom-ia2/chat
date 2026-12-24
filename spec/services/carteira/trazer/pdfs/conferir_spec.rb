@@ -195,29 +195,31 @@ RSpec.describe Carteira::Trazer::Pdfs::Conferir do
         expect(em_duvida?(do_lote)).to be(true)
       end
 
-      it 'a ficha que tem só parte do nome do segurado é dele, sem dúvida' do
-        pessoa.update!(name: 'Pessoa', phone_number: nil)
+      it 'a ficha que tem só o primeiro nome do segurado é dele; com parte do nome, pode ser o pai, e o novo fica em dúvida' do
+        segurado = completo.merge('segurado_nome' => 'José Souza Filho', 'segurado_telefone' => nil)
         criar_apolice(pessoa, numero: 'EX-ANTIGO', dono_documento: '52998224725')
-        item(completo)
-        trazer!
+        pessoa.update!(name: 'José')
+        item(segurado)
+        pessoa_do_item = Carteira::Trazer::Pdfs::PessoaDoItem.new(account)
+        lido = Carteira::ItemLido.new(leitura.itens.last)
+        expect(pessoa_do_item.da_conta(lido)).to have_attributes(pessoa: pessoa, duvida: false)
 
-        expect(do_lote.contact).to eq(pessoa)
-        expect(em_duvida?(do_lote)).to be(false)
+        pessoa.update!(name: 'José Souza')
+        expect(pessoa_do_item.da_conta(lido)).to have_attributes(pessoa: pessoa, duvida: true)
       end
 
-      it 'o seguro sem CPF que já estava na ficha de outro nome fica em dúvida quando o PDF diz de quem ele é, até desfazer' do
+      it 'o seguro que a corretora já tinha posto na ficha de outro nome continua como estava, mesmo quando o PDF diz de quem ele é' do
         pessoa.update!(name: 'Quem Paga o Seguro')
         da_planilha = criar_apolice(pessoa, seguradora: 'Seguradora Exemplo', numero: 'EX-000777', fim_vigencia: Date.new(2027, 5, 1))
         da_planilha.eventos.create!(tipo: 'chegou_planilha', quando: Time.current, valores: { 'arquivo' => 'lista.xlsx' })
         item(completo)
         trazer!
         expect(da_planilha.reload.dono_documento).to eq('52998224725')
-        expect(em_duvida?(da_planilha)).to be(true)
+        expect(em_duvida?(da_planilha)).to be(false)
 
         Carteira::Trazer::Pdfs::Desfazer.new(leitura, quem: user).pedir
         Carteira::Trazer::Pdfs::Desfazer.new(leitura.reload).call
         expect(da_planilha.reload.dono_documento).to be_nil
-        expect(em_duvida?(da_planilha)).to be(false)
         expect(da_planilha.eventos.sole.valores).to eq('arquivo' => 'lista.xlsx')
       end
 

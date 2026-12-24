@@ -9,12 +9,8 @@
 # - A renovação dele nasce com a mesma marca, valendo ou confirmada (`herdar`), e volta à dúvida junto com ele.
 # - O CPF que o conector traz para ele não vira o CPF da ficha, nem depois de confirmado (`chegou_assim?`,
 #   Carteira::Conector::PessoaDoRegistro): seria o seguro dizendo de quem é a ficha, e a confirmação pode ser desfeita.
-# - O que já estava na ficha, sem CPF, também fica marcado quando o PDF diz que o segurado tem outro nome (`duvidar_por`). Desfeito o
-#   lote que o disse, a marca sai (`esquecer`).
 module Carteira::SoPeloEmail
   CHAVE = 'so_pelo_email'.freeze
-  # Qual lote pôs em dúvida o seguro que já existia.
-  POR = 'duvida_por'.freeze
 
   module_function
 
@@ -43,18 +39,6 @@ module Carteira::SoPeloEmail
 
   # Entrou na ficha pelo CPF de outro seguro que chegou assim: ninguém confirmou este.
   def duvidar(apolice) = marcar(apolice, true)
-
-  # O seguro que já existia: a fonte é que disse que ele pode ser de outra pessoa. O que alguém já confirmou fica.
-  def duvidar_por(apolice, fonte)
-    passo = apolice.eventos.order(:id).first
-    passo.update!(valores: passo.valores.to_h.merge(CHAVE => true, POR => quem(fonte))) if passo && passo.valores.to_h[CHAVE].blank?
-  end
-
-  # A fonte foi desfeita neste seguro.
-  def esquecer(apolice, fonte)
-    passo = apolice.eventos.order(:id).first
-    passo.update!(valores: passo.valores.except(CHAVE, POR)) if passo && passo.valores.to_h.values_at(CHAVE, POR) == [true, quem(fonte)]
-  end
 
   # nova: em dúvida, e a renovação de `anterior` com referência e número novos. Do mesmo CPF, segue a marca dela, ou fica sem nenhuma.
   def seguir(nova, anterior)

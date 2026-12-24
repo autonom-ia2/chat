@@ -16,9 +16,9 @@
 #
 # O CPF lido no PDF não é guardado. Quando o número muda para o de outra apólice, o dono do seguro (Carteira::DonoDoSeguro) só fica
 # se o documento do PDF era o mesmo; se não, sai, como em Carteira::Corrigir. Também sai quando o PDF conferido tem outro documento
-# e não tem outro número. O de antes fica cifrado na marca da conferência, e o desfazer o devolve, se ninguém
-# disse outro depois. O seguro sem dono, e a apólice nova
-# que o PDF diz ser de outro documento, têm o dono lido no próprio PDF (Carteira::DonoPeloPdfJob).
+# e não tem outro número. O de antes fica cifrado na marca da conferência, e o desfazer o devolve junto com o número, ou, sem trocar o
+# número, se ninguém disse outro depois. O seguro sem dono, e a apólice nova que o PDF diz ser de outro documento, têm o dono lido no
+# próprio PDF (Carteira::DonoPeloPdfJob).
 #
 # Recusas (CustomExceptions::CarteiraRecusa): `pdf_ja_conferido` (outra pessoa já resolveu, ou o aviso agora é outro),
 # `apolice_repetida` (o número já é de outro seguro da conta), `nao_e_apolice`, `termina_antes`, `nada_para_desfazer`,
@@ -204,8 +204,9 @@ class Carteira::Pdf::Conferencia
 
   def voltar(marca)
     aviso = COBERTURAS.a_conferir(@apolice.pdf.blob_id, marca['aviso'])
-    # O dono que o PDF disse depois do toque só valia com o PDF conferido.
-    aviso[:dono_documento] = Carteira::DonoDoSeguro.abrir(marca['dono']) if marca['sem_dono'] && dono_da_conferencia?(marca)
+    # O dono que chegou depois do toque só valia com o PDF conferido, ou com o número dele.
+    volta_o_dono = marca['antes'].to_h.key?('numero') || dono_da_conferencia?(marca)
+    aviso[:dono_documento] = Carteira::DonoDoSeguro.abrir(marca['dono']) if marca['sem_dono'] && volta_o_dono
     return COBERTURAS.gravar(@apolice, **aviso) unless marca['antes']
 
     trocar(marca['antes'], corrigido_a_mao: @apolice.corrigido_a_mao - marca['marcados'], **aviso)

@@ -7,7 +7,7 @@
 # - Só desfaz o PDF que a própria pessoa guardou (`passo`), e só se ele ainda é o do seguro: senão, `nada_para_desfazer`, e o PDF que
 #   está lá fica.
 # - O campo que alguém trocou depois fica como está, e as duas datas também, se uma delas voltar deixaria o fim antes do começo. O dono
-#   só volta se ainda é o que este PDF deixou.
+#   volta junto com o número ou, se o número é o mesmo, só se ainda é o que este PDF deixou.
 class Carteira::Pdf::Desfazer
   CHAVE = 'volta'.freeze
   # O id do passo com o que mudou junto.
@@ -75,13 +75,17 @@ class Carteira::Pdf::Desfazer
 
   def devolver(marca)
     mudancas = mudancas_que_voltam(marca)
-    dono_deste_pdf = @apolice.dono_documento == Carteira::DonoDoSeguro.abrir(marca[DONO_DEPOIS])
+    volta_o_dono = volta_o_dono?(marca, mudancas)
     campos = mudancas.to_h { |mudanca| [Carteira::Campos::COLUNAS.fetch(mudanca['campo']), mudanca['antes']] }
     @apolice.assign_attributes(Carteira::Campos.com_as_chaves(campos))
-    @apolice.dono_documento = Carteira::DonoDoSeguro.abrir(marca['dono']) if dono_deste_pdf && @apolice.numero_chave == marca['numero']
+    @apolice.dono_documento = Carteira::DonoDoSeguro.abrir(marca['dono']) if volta_o_dono && @apolice.numero_chave == marca['numero']
     @apolice.origem = marca['origem'] if @apolice.origem == 'pdf'
     @apolice.save!
     anotar('corrigido', valores: { campos: mudancas.pluck('campo') }, mudancas: ao_contrario(mudancas)) if mudancas.any?
+  end
+
+  def volta_o_dono?(marca, mudancas)
+    mudancas.pluck('campo').include?('numero') || @apolice.dono_documento == Carteira::DonoDoSeguro.abrir(marca[DONO_DEPOIS])
   end
 
   def mudancas_que_voltam(marca)
