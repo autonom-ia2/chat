@@ -221,6 +221,7 @@ RSpec.describe Carteira::PessoaDoCanal, :aggregate_failures do
 
       travel(1.minute) { confirmou!(nela) }
       expect(Carteira::CopiaPorEmail.pode?(nela)).to be(false)
+      travel(2.minutes) { expect(Carteira::CopiaPorEmail.pode?(conversa(nela.inbox, contato, nela.contact_inbox))).to be(true) }
     end
 
     it 'a conversa pedida pelo site não sai se o seguro entrou nela antes do envio' do

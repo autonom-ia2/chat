@@ -215,7 +215,6 @@ class Carteira::ClienteDoNumero
   end
 
   def conferir(documento, dados)
-    Carteira::Confirmacao.outra_pessoa!(@contact_inbox, documento) if bate?(documento, dados)
     na_confirmacao do |guardada|
       next :muitas_tentativas if erros_recentes(guardada) >= ERROS_MAXIMOS
       # O CPF que já errou demais responde como o que não bate (Carteira::ErrosDoCpf).

@@ -8,6 +8,7 @@
 # em `inspect`, no JSON do model nem em mensagem de erro.
 # `consultada_em` é a data da primeira vez que o agente mostrou seguro neste vínculo, com ou sem CPF (Carteira::CorteDoHistorico). A linha
 # que só tem ela, sem `documento`, não é confirmação.
+# `outra_pessoa_em`: a conversa que já existia até aqui pode ter o seguro de quem confirmou antes neste vínculo (Carteira::CopiaPorEmail).
 class Carteira::Confirmacao < ApplicationRecord
   self.table_name = 'carteira_confirmacoes'
 
@@ -20,18 +21,7 @@ class Carteira::Confirmacao < ApplicationRecord
 
   validate :numero_da_conta, if: :will_save_change_to_contact_inbox_id?
 
-  # Depois do commit: quem posta trava a conversa antes desta linha. É a garantia de `outra_pessoa!`, para dois CPFs ao mesmo tempo.
-  after_update_commit(if: -> { saved_change_to_documento? && documento_before_last_save.present? }) do
-    Carteira::CopiaPorEmail.outra_pessoa!(contact_inbox, confirmada_em_before_last_save)
-  end
-
-  # Antes de o CPF novo valer, e sem a trava desta linha: quem lê o novo já encontra a conversa marcada.
-  def self.outra_pessoa!(contact_inbox, documento)
-    guardada = find_by(contact_inbox_id: contact_inbox.id)
-    return if guardada&.documento.nil? || guardada.documento == documento
-
-    Carteira::CopiaPorEmail.outra_pessoa!(contact_inbox, guardada.confirmada_em)
-  end
+  before_update :guardar_outra_pessoa, if: -> { will_save_change_to_documento? && documento_in_database.present? }
 
   # Antes de o seguro sair (Carteira::ClienteDoNumero#seguros): é dela que Carteira::CorteDoHistorico parte. -> a data está guardada?
   def self.mostrou?(contact_inbox, account)
@@ -49,6 +39,12 @@ class Carteira::Confirmacao < ApplicationRecord
   end
 
   private
+
+  # Na mesma gravação do CPF novo: quem lê um lê o outro. No site só a conversa de quem confirmou antes tem o seguro dele, e ela é de antes
+  # daquela confirmação: a que o outro abriu depois segue com a cópia.
+  def guardar_outra_pessoa
+    self.outra_pessoa_em = contact_inbox.inbox.web_widget? ? confirmada_em_in_database : Time.current
+  end
 
   # O banco só confere que o vínculo existe, não de que conta ele é.
   def numero_da_conta
