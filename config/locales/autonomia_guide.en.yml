@@ -85,7 +85,7 @@ en:
       automacao_versao_de_outra_pessoa: 'This version was saved by %{nome} on %{quando}.'
       missing_param: 'I need to know which %{campo} first.'
       no_description: 'I could not explain what I was about to do, so I will not do it.'
-      irreversible: 'This deletes the record and cannot be undone.'
+      irreversible: 'This deletes it for good. It cannot be undone.'
       preparando: 'I am still getting ready for this account. It takes a few minutes: ask me again shortly.'
       conectar_ia: 'Connect the account AI'
       resposta_do_feito:

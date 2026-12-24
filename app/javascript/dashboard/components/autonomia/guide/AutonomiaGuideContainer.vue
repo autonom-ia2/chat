@@ -407,15 +407,25 @@ const botaoPrincipal = ({ acaoEstado }) =>
   acaoEstado === 'cancelada'
     ? { color: 'slate', variant: 'outline', class: '-outline-offset-1' }
     : { color: 'blue', variant: 'solid' };
+// Apagar já traz o próprio aviso, em vermelho, de que não tem volta.
+const apaga = ({ acao }) => acao.nome.startsWith('DELETE ');
+// O aviso é de quem ainda decide. Depois do "Não", o de apagar sai: a frase junto
+// do "Sim" já diz que não dá para desfazer.
+const avisoAVista = item =>
+  daVez(item) ||
+  (item.acaoEstado === 'cancelada' && decidindo(item) && !apaga(item));
 // O que a pessoa precisa saber antes do "Sim". A campanha diz o dela: quantas
 // pessoas recebem, o que falta ou até quando dá para cancelar.
-const antesDoSim = ({ acao: { descricao }, acaoEstado }) => {
-  const { alcance, volta, conserto } = descricao;
+const antesDoSim = item => {
+  const { alcance, volta, conserto, aviso: avisado } = item.acao.descricao;
   const aviso = chave => t(`AUTONOMIA_GUIDE.ACTION_CARD.${chave}`);
   const juntar = (...frases) => frases.filter(Boolean).join(' ');
   if (conserto) return conserto.falta;
-  if (acaoEstado !== 'cancelada')
-    return juntar(alcance, volta || aviso('NO_UNDO'));
+  if (item.acaoEstado !== 'cancelada')
+    return juntar(
+      alcance,
+      volta || (avisado && apaga(item) ? null : aviso('NO_UNDO'))
+    );
   return juntar(aviso(volta ? 'AFTER_NO' : 'NO_UNDO_AFTER_NO'), alcance);
 };
 
@@ -820,14 +830,20 @@ const classeDoPainel = computed(() =>
               >
                 <!-- O que vai sair fica à vista até a pessoa responder: num cartão mais
                      alto que a tela, ela lê a mensagem sem perder o dia e a hora. Com a
-                     conversa baixa (celular deitado), cobriria os botões: aí rola. -->
+                     conversa baixa (celular deitado), cobriria os botões: aí rola. Se
+                     falta algo, o topo é mais alto e cobriria o que falta: rola antes. -->
                 <div
                   data-o-que-muda
                   class="flex flex-col gap-2"
-                  :class="{
-                    '[@container(min-height:360px)]:sticky -top-4 z-10 -mx-4 -mt-4 -mb-2 px-4 pt-4 pb-2 rounded-t-xl bg-n-amber-2':
-                      daVez(item),
-                  }"
+                  :class="
+                    daVez(item) && [
+                      'relative z-10 -mx-4 -mt-4 mb-1 px-4 pt-4 pb-1 rounded-t-xl bg-n-amber-2',
+                      'after:absolute after:inset-x-0 after:top-full after:h-4 after:bg-gradient-to-b after:from-n-amber-2 after:to-transparent after:pointer-events-none',
+                      item.acao.descricao.conserto
+                        ? '[@container(min-height:360px)]:sticky [@container(min-height:360px)]:-top-4'
+                        : '[@container(min-height:280px)]:sticky [@container(min-height:280px)]:-top-4',
+                    ]
+                  "
                 >
                   <!-- Recusada, ela já foi respondida: o "Sim" fica, sem a pergunta. -->
                   <div
@@ -881,8 +897,10 @@ const classeDoPainel = computed(() =>
                   }}
                 </p>
                 <p
-                  v-if="item.acao.descricao.aviso"
-                  class="mb-0 text-sm font-medium break-words text-n-ruby-11"
+                  v-if="item.acao.descricao.aviso && avisoAVista(item)"
+                  data-aviso
+                  class="mb-0 text-sm font-medium break-words"
+                  :class="daVez(item) ? 'text-n-ruby-11' : 'text-n-slate-12'"
                 >
                   {{ item.acao.descricao.aviso }}
                 </p>
@@ -939,7 +957,11 @@ const classeDoPainel = computed(() =>
                      Guia faz direto, com desfazer por 5 dias). Dizer isso antes
                      do "Sim" é o que torna a decisão informada. -->
                 <p
-                  v-if="decidindo(item) && item.acaoEstado !== 'executando'"
+                  v-if="
+                    decidindo(item) &&
+                    item.acaoEstado !== 'executando' &&
+                    antesDoSim(item)
+                  "
                   data-sem-desfazer
                   class="mb-0 text-sm font-medium"
                   :class="
@@ -973,16 +995,6 @@ const classeDoPainel = computed(() =>
                     @click="confirmarAcao(item)"
                   />
                   <Button
-                    v-if="item.acao.descricao.conserto?.mesmo_assim"
-                    data-mesmo-assim
-                    :label="item.acao.descricao.conserto.mesmo_assim"
-                    :disabled="item.acaoEstado === 'executando'"
-                    class="w-full min-h-12 bg-n-solid-1 -outline-offset-1"
-                    slate
-                    outline
-                    @click="confirmarAcao(item)"
-                  />
-                  <Button
                     v-if="item.acaoEstado !== 'cancelada'"
                     :label="$t('AUTONOMIA_GUIDE.ACTION.CANCEL')"
                     :disabled="item.acaoEstado === 'executando'"
@@ -990,6 +1002,17 @@ const classeDoPainel = computed(() =>
                     slate
                     outline
                     @click="recusarAcao(item)"
+                  />
+                  <!-- Raro: por último, sem pesar igual ao "Não". -->
+                  <Button
+                    v-if="item.acao.descricao.conserto?.mesmo_assim"
+                    data-mesmo-assim
+                    :label="item.acao.descricao.conserto.mesmo_assim"
+                    :disabled="item.acaoEstado === 'executando'"
+                    class="w-full min-h-11"
+                    slate
+                    link
+                    @click="confirmarAcao(item)"
                   />
                 </div>
               </div>

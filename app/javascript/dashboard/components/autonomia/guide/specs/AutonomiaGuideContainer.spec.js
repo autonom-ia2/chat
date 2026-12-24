@@ -399,6 +399,31 @@ describe('AutonomiaGuideContainer', () => {
     expect(cartao.find('[data-sem-desfazer]').exists()).toBe(true);
   });
 
+  // #4085 — apagar diz uma vez só que não tem volta. Depois do "Não", o vermelho sai,
+  // e a frase junto do "Sim" continua dizendo.
+  it('warns once about a deletion, and drops the red after a no', async () => {
+    const store = useAutonomiaGuideStore();
+    const descricao = { ...ACAO.descricao, aviso: 'Isto apaga de vez.' };
+    store.addAssistantMessage({
+      content: 'Posso apagar.',
+      acao: { ...ACAO, nome: 'DELETE labels/:id', descricao },
+    });
+    wrapper = mountGuide();
+    await flushPromises();
+
+    expect(wrapper.get('[data-aviso]').text()).toBe(descricao.aviso);
+    expect(wrapper.find('[data-sem-desfazer]').exists()).toBe(false);
+
+    await findByLabel(wrapper, 'AUTONOMIA_GUIDE.ACTION.CANCEL').trigger(
+      'click'
+    );
+    await flushPromises();
+    expect(wrapper.find('[data-aviso]').exists()).toBe(false);
+    expect(wrapper.get('[data-sem-desfazer]').text()).toBe(
+      'AUTONOMIA_GUIDE.ACTION_CARD.NO_UNDO_AFTER_NO'
+    );
+  });
+
   // #4085 — junto do botão: quantas pessoas recebem e até quando dá para cancelar.
   it('says how many people get it and until when it can be cancelled', async () => {
     const store = useAutonomiaGuideStore();
@@ -475,6 +500,14 @@ describe('AutonomiaGuideContainer', () => {
     });
     wrapper = mountGuide();
     await flushPromises();
+
+    // Raro: vem por último, depois do "Não".
+    expect(
+      wrapper
+        .findAll('[data-cartao-acao] button')
+        .at(-1)
+        .attributes('data-mesmo-assim')
+    ).toBeDefined();
 
     await findByLabel(wrapper, conserto.mesmo_assim).trigger('click');
     await flushPromises();
@@ -2780,7 +2813,7 @@ describe('AutonomiaGuideContainer — nunca no escuro', () => {
     expect(conversa.scrollTop).toBe(2000);
     const oQueMuda = wrapper.get('[data-o-que-muda]');
     expect(oQueMuda.text()).toContain(ACAO.descricao.frase);
-    const preso = '[@container(min-height:360px)]:sticky';
+    const preso = '[@container(min-height:280px)]:sticky';
     expect(oQueMuda.classes()).toContain(preso);
     expect(conversa.classList).toContain('isolate');
 
