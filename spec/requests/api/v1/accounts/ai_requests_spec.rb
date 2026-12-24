@@ -123,15 +123,20 @@ RSpec.describe 'Interactive AI requests', type: :request do
 
     before { allow(Autonomia::Copilot::ConversationChat).to receive(:new).and_return(service) }
 
-    def perguntar(id: pedido_id, conversa: conversation, como: headers)
+    def enviar(id: pedido_id, conversa: conversation, como: headers)
       post "/api/v1/accounts/#{account.id}/autonomia/conversations/#{conversa.display_id}/copilot/chat",
            params: { agent_id: 1, message: 'Resuma', pedido_id: id }, headers: como, as: :json
+    end
+
+    # Sem corpo na resposta, quebra: um envio recusado não pode passar por "outro pedido".
+    def perguntar(**)
+      enviar(**)
       response.parsed_body['id']
     end
 
     def buscar(id, como: headers)
       get "/api/v1/accounts/#{account.id}/ai_requests/#{id}", headers: como
-      response.parsed_body
+      response.parsed_body if response.body.present?
     end
 
     # O job começou há tantos segundos e não respondeu.
@@ -190,7 +195,7 @@ RSpec.describe 'Interactive AI requests', type: :request do
 
     it 'a fila recusou: a tela sabe, e o toque seguinte gera a resposta' do
       allow(Crm::Ai::InteractiveJob).to receive(:perform_later).and_raise(ActiveJob::EnqueueError)
-      perguntar
+      enviar
       expect(response).to have_http_status(:service_unavailable)
       allow(Crm::Ai::InteractiveJob).to receive(:perform_later).and_call_original
 
