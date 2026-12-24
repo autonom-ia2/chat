@@ -257,8 +257,8 @@ RSpec.describe Autonomia::Agents::Operate::CoberturaLidaJob, :aggregate_failures
       apolice.update!(coberturas: { 'linhas' => [] })
       falou_na_ligacao('A equipe te responde isso.')
       a_ia_responde(Autonomia::Agents::Operate::Responder::SILENCE_TOKEN)
-      rodar({ tentativa: 1 })
 
+      expect { rodar }.not_to have_enqueued_job(described_class)
       expect(notas.sole).to include('Não deu para ler', 'A equipe te responde isso.')
       expect(falas).to be_empty
       expect(conversa.reload.bot_handoff_waiting?).to be(true)

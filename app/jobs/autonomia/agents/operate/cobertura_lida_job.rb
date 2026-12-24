@@ -77,8 +77,12 @@ class Autonomia::Agents::Operate::CoberturaLidaJob < ApplicationJob
     return sem_a_ferramenta(vinculo) unless consulta_os_seguros?(vinculo)
 
     resultado = Operate::ResponderAoEventoDaCobertura.new(conversation: @conversa, agent_inbox: vinculo, evento: @evento).perform
-    return anotar('falou') if resultado.status == :replied
-    return deixar_nota if resultado.error == 'nao_elegivel' && !mudou_de_agente?(vinculo)
+    resultado.status == :replied ? anotar('falou') : nao_falou(vinculo, resultado.error)
+  end
+
+  def nao_falou(vinculo, motivo)
+    return deixar_nota if motivo == 'nao_elegivel' && !mudou_de_agente?(vinculo)
+    return chamar_a_equipe(vinculo) if motivo == Operate::ResponderAoEventoDaCobertura::JA_AVISADA
     # O silêncio aqui também é falha: o agente prometeu a resposta.
     return de_novo('tentativa') if @passo['tentativa'] + 1 < TENTATIVAS
 
