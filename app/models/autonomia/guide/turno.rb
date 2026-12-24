@@ -95,6 +95,8 @@ class Autonomia::Guide::Turno < ApplicationRecord
       Rails.logger.warn("[autonomia][guide][turno] juntar pedido=#{pedido_id} #{e.class}")
     end
 
+    def falhou?(pedido_id) = exists?(pedido_id: pedido_id, status: FALHOU)
+
     # O que o Guia fez antes de cair fica no turno, como em `concluir`: a execução some em 5 dias, e a conversa não. O
     # acesso com que ele agiu também fica (`Contexto#abrir_execucao`).
     def falhar(pedido_id, diagnostico)
@@ -149,6 +151,21 @@ class Autonomia::Guide::Turno < ApplicationRecord
     end
   end
 
+  def pendente? = status == PENDENTE
+
+  # O Guia já tinha respondido (ou desistido) quando o processo caiu: a resposta guardada é a que a tela recebe, sem
+  # perguntar ao modelo de novo (`ChatJob`).
+  def respondido? = [PRONTO, RETIDO, FALHOU].include?(status)
+
+  def resultado
+    feita = execucao_para_tela
+    ::Autonomia::Guide::Chat::Result.new(
+      text: resposta, navigation: navegacoes.first, navigations: navegacoes, artigo: artigos.first, artigos: artigos,
+      acao: acao, execucao: feita, tarefa: tarefa_para_tela, graficos: graficos, revisao: revisao_para_tela,
+      available: status != FALHOU, retido: (true if status == RETIDO), escalate: false
+    )
+  end
+
   # A ida e a volta deste turno, no formato do histórico do Guia. O aviso (#935) não tem pergunta, e o
   # Guia lê o número dele para achar o sinal em `autonomia/avisos`.
   def mensagens
@@ -172,11 +189,6 @@ class Autonomia::Guide::Turno < ApplicationRecord
   def junto_de
     diagnostico.is_a?(Hash) ? diagnostico['junto_de'] : nil
   end
-
-  def pendente? = status == PENDENTE
-
-  # O trabalho do Guia terminou: com resposta, sem ela ou em falha.
-  def respondido? = [PRONTO, RETIDO, FALHOU].include?(status)
 
   def nao_entrou_na_fila?
     status == FALHOU && diagnostico.is_a?(Hash) && diagnostico['nao_entrou_na_fila'] == true
@@ -228,7 +240,7 @@ class Autonomia::Guide::Turno < ApplicationRecord
   # execução existe, a tela recebe o resumo ao vivo (com o botão de desfazer).
   # Depois, só o que foi feito.
   def execucao_para_tela
-    return execucao.resumo if execucao.present?
+    return execucao.resumo_do_feito if execucao.present?
     return nil if passos.blank?
 
     { 'passos' => passos, 'vencida' => true }

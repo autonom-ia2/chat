@@ -1941,6 +1941,20 @@ describe('AutonomiaGuideContainer — voz e anexos', () => {
       expect(guia().messages.map(m => m.texto)).toEqual(['usa este logo']);
     });
 
+    it('a foto que entrou no trabalho de outra aba recebe a resposta dele', async () => {
+      await anexar('logo.png');
+      await mandar('usa este logo');
+      AutonomiaGuideAPI.chat.mockResolvedValueOnce({
+        data: { id: 'nova', status: 'pending', junto_de: 'de-outra-aba' },
+      });
+      subidas[0].pronto('foto-1');
+      await flushPromises();
+      await esperarUmaBusca();
+      await flushPromises();
+
+      expect(AutonomiaGuideAPI.resposta).toHaveBeenCalledWith('de-outra-aba');
+    });
+
     it('a repetida é de antes: o "pare" vai para o pedido em curso', async () => {
       await anexar('logo.png');
       await mandar('usa este logo');
@@ -2976,6 +2990,25 @@ describe('AutonomiaGuideContainer — embutido', () => {
       ).toEqual(['usa este logo', 'Pronto.']);
     });
 
+    it('subiu e entrou no trabalho de outra aba: o painel busca a resposta dele', async () => {
+      AutonomiaGuideAPI.chat.mockResolvedValue({
+        data: { id: 'nova', status: 'pending', junto_de: 'de-outra-aba' },
+      });
+      AutonomiaGuideAPI.resposta.mockResolvedValue({
+        data: { status: 'done', available: true, text: 'Pronto.' },
+      });
+      await enviarESair();
+      subida.resolve({ data: { signed_id: 'foto-1' } });
+      await flushPromises();
+      await esperarUmaBusca();
+      await flushPromises();
+
+      expect(AutonomiaGuideAPI.resposta).toHaveBeenCalledWith('de-outra-aba');
+      expect(
+        useAutonomiaGuideStore().messages.map(m => m.message.content)
+      ).toEqual(['usa este logo', 'Pronto.']);
+    });
+
     it('duas perguntas próprias: o painel busca a resposta das duas, na ordem', async () => {
       URL.createObjectURL = vi.fn(() => 'blob:local');
       URL.revokeObjectURL = vi.fn();
@@ -3716,6 +3749,29 @@ describe('AutonomiaGuideContainer — nunca no escuro', () => {
     ]);
   });
 
+  // #4083 — esta aba não sabia que o Guia trabalhava em outra: a pergunta entrou
+  // no pedido de lá, e a resposta dele aparece aqui também.
+  it('a pergunta que entrou no trabalho de outra aba recebe a resposta dele', async () => {
+    AutonomiaGuideAPI.chat.mockResolvedValueOnce({
+      data: { id: 'pedido-2', status: 'pending', junto_de: 'pedido-1' },
+    });
+    AutonomiaGuideAPI.resposta.mockResolvedValue({
+      data: { status: 'done', available: true, text: 'Você tem 3 funis.' },
+    });
+    wrapper = mountGuide();
+
+    await perguntar(wrapper, 'quantos funis?');
+    await esperarUmaBusca();
+    await flushPromises();
+
+    expect(AutonomiaGuideAPI.chat.mock.calls[0][0].pedidoId).toBeTruthy();
+    expect(AutonomiaGuideAPI.resposta).toHaveBeenCalledWith('pedido-1');
+    expect(conteudos()).toEqual([
+      ['user', 'quantos funis?'],
+      ['assistant', 'Você tem 3 funis.'],
+    ]);
+  });
+
   // A mensagem chegou depois da última rodada: a resposta do pedido fica antes
   // dela, e a tela segue esperando a pergunta seguinte.
   it('mensagem que chegou depois da última rodada vira a pergunta seguinte', async () => {
@@ -4107,6 +4163,31 @@ describe('AutonomiaGuideContainer — nunca no escuro', () => {
       });
       expect(wrapper.find('[data-tentar-de-novo]').exists()).toBe(false);
     });
+
+    it.each([
+      ['o trabalho caiu', { status: 'failed' }],
+      ['o Guia saiu do ar', { status: 'done', available: false }],
+      [
+        'a resposta não veio',
+        { status: 'done', available: true, retido: true },
+      ],
+    ])(
+      '%s depois de planejar a tarefa longa: mostra o cartão dela, sem Tentar de novo',
+      async (_, desfecho) => {
+        const tarefa = { id: 7, status: 'amostra_pronta' };
+        const resposta = await responderCom({ ...desfecho, tarefa });
+
+        expect(resposta).toMatchObject({
+          message: { content: 'AUTONOMIA_GUIDE.DONE_NO_REPLY' },
+          tarefa,
+          repetir: null,
+        });
+        expect(wrapper.findComponent({ name: 'GuideTarefa' }).exists()).toBe(
+          true
+        );
+        expect(wrapper.find('[data-tentar-de-novo]').exists()).toBe(false);
+      }
+    );
 
     it('o trabalho falhou depois de agir: mostra o cartão, sem Tentar de novo', async () => {
       const resposta = await responderCom({

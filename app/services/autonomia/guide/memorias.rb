@@ -74,6 +74,7 @@ class Autonomia::Guide::Memorias
   def do_momento
     @do_momento ||= { 'cabecalho' => cabecalho, 'tela' => tela.strip, 'telas_de_antes' => telas_de_antes,
                       'em_andamento' => do_estado(EmAndamento), 'feitos' => do_estado(Feitos),
+                      'retomada' => @contexto.bloco_da_retomada.strip,
                       'revisao' => revisao.strip, 'diagnostico' => diagnostico.to_s }
   end
 

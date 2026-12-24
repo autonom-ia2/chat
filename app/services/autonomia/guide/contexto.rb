@@ -41,7 +41,12 @@ class Autonomia::Guide::Contexto
     @artigos = []
     @lembrancas = {}
     @propostas = []
+    @andamento_anterior = ::Autonomia::Guide::AndamentoAnterior.new(turno_id)
+    continuar
   end
+
+  # #4083 — o que este pedido já tinha feito quando o processo caiu, para o modelo seguir de onde parou. '' no pedido novo.
+  def bloco_da_retomada = @andamento_anterior.bloco
 
   # O `Answerer` avisa cada ferramenta chamada no turno; vai para o registro do pedido (#861).
   def registrar_chamada(call, output, milissegundos)
@@ -123,12 +128,17 @@ class Autonomia::Guide::Contexto
   # execução por turno, com quantos passos o pedido precisar: criar a função,
   # aplicá-la a três agentes e ajustar a caixa cabem no mesmo turno.
   def executar(acao, dados)
+    ::Autonomia::Guide::Retomada.conferir_vez!
     acoes.conferir!(acao, dados)
+    marca = ::Autonomia::Guide::AndamentoAnterior.marca(acao, dados)
+    ja_feito = @andamento_anterior.ja_feito(acao, marca)
+    return ja_feito if ja_feito
+
     @execucao ||= abrir_execucao
-    passo = @execucao.passos.size
-    resultado = ::Autonomia::Guide::Diario.gravando(@execucao, passo) { acoes.executar(acao, dados) }
-    @execucao.registrar_passo(acao: acao, frase: dados[:descricao], feito: resultado.ok, registro: resultado.registro)
-    resultado
+    passo = @execucao.comecar_passo(acao: acao, frase: dados[:descricao], marca: marca)
+    # O desfecho do passo e o que dá para desfazer dele são gravados juntos.
+    concluir = ->(feito) { @execucao.terminar_passo(passo, feito: feito.ok, registro: feito.registro) }
+    ::Autonomia::Guide::Diario.gravando(@execucao, passo, ao_persistir: concluir) { acoes.executar(acao, dados) }
   end
 
   # As ações sem desfazer que o Guia propôs neste turno, na ordem. A tela mostra uma de cada vez (`FilaDeAcoes`).
@@ -304,7 +314,15 @@ class Autonomia::Guide::Contexto
     ::Autonomia::Guide::OndeEscreveu.new(contexto: self, onde: onde).bloco('A MENSAGEM A SEGUIR')
   end
 
-  # Ligada ao turno já na abertura: se o processo cair depois, a tela ainda sabe o que foi feito (#4083).
+  # O pedido retomado segue na mesma execução (um desfazer só para tudo) e com os mesmos cartões na tela.
+  def continuar
+    @execucao = @andamento_anterior.execucao
+    @tarefa = @andamento_anterior.tarefa
+    @revisao = @andamento_anterior.revisao
+    @andamento_anterior.registros.each { |registro| lido({ id: registro }.to_json) }
+  end
+
+  # Ligada ao turno já na abertura: se o processo cair depois, a tela e a retomada ainda sabem o que foi feito (#4083).
   def abrir_execucao
     ::Autonomia::Guide::Execucao.abrir(account: @account, user: @user).tap { |execucao| marcar_no_turno(execution_id: execucao.id) }
   end

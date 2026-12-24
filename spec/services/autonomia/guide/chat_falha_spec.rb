@@ -33,4 +33,12 @@ RSpec.describe Autonomia::Guide::Chat do
 
     expect(chat.perform.execucao).to be_nil
   end
+
+  # #936 — sem o cartão, a tela oferecia "Tentar de novo", e a mesma tarefa era planejada outra vez.
+  it 'caiu depois de planejar uma tarefa longa: o fora do ar leva o cartão dela' do
+    tarefa = Autonomia::Guide::Tarefa.create!(account: conta, user: admin, status: 'amostra_pronta', descricao: 'Arrumar os contatos')
+    chat.send(:contexto).tarefa_planejada(tarefa)
+
+    expect(chat.perform).to have_attributes(available: false, tarefa: { 'id' => tarefa.id, 'status' => 'amostra_pronta' })
+  end
 end

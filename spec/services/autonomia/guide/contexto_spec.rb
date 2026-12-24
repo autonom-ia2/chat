@@ -142,7 +142,7 @@ RSpec.describe Autonomia::Guide::Contexto do
 
       expect(com_pedido.mensagens_novas).to eq(textos: ['pensei melhor', 'pare'], telas: [nil, nil], documentos: [])
       expect(com_pedido.mensagens_novas).to eq(textos: [], telas: [], documentos: [])
-      expect(Autonomia::Guide::Pedido.retirar_lidas(pedido).pluck('id')).to eq([primeira, segunda])
+      expect(Autonomia::Guide::Pedido.lidas(pedido).pluck('id')).to eq([primeira, segunda])
     end
 
     # #4083 — a tela manda todos os arquivos da conversa: o que a pergunta já trouxe não é lido de novo.

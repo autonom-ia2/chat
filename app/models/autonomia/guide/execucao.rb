@@ -73,6 +73,21 @@ class Autonomia::Guide::Execucao < ApplicationRecord
     passos.size - 1
   end
 
+  # #4083 — o passo entra antes de a ação rodar, com `ok` vazio, e recebe o desfecho depois. Se o processo cair no
+  # meio, a retomada sabe que aquele passo pode ou não ter acontecido. `marca`: a ação e os dados dela, resumidos.
+  def comecar_passo(acao:, frase:, marca:)
+    self.passos = passos + [{ 'acao' => acao.to_s, 'frase' => frase.to_s, 'ok' => nil, 'registro' => nil, 'marca' => marca }]
+    save!
+    passos.size - 1
+  end
+
+  def terminar_passo(indice, feito:, registro: nil)
+    self.passos = passos.each_with_index.map { |passo, i| i == indice ? passo.merge('ok' => feito, 'registro' => registro) : passo }
+    save!
+  end
+
+  def passos_terminados = passos.reject { |passo| passo['ok'].nil? }
+
   # #936 — os jobs que o passo deixou na fila, de toda classe: a pausa de segurança de uma
   # tarefa longa mostra quantos ("25 automações, 0 webhooks").
   def anotar_jobs(contagem)
@@ -116,9 +131,12 @@ class Autonomia::Guide::Execucao < ApplicationRecord
       'criada_em' => created_at.iso8601 }
   end
 
+  # -> nil quando nenhum passo terminou: não há o que mostrar.
+  def resumo_do_feito = (resumo if passos_terminados.any?)
+
   # O que a tela mostra embaixo da resposta e na lista "Feito pelo Guia".
   def resumo
-    { 'id' => id, 'passos' => passos.map { |passo| passo.slice('acao', 'frase', 'ok', 'registro') },
+    { 'id' => id, 'passos' => passos_terminados.map { |passo| passo.slice('acao', 'frase', 'ok', 'registro') },
       'pendencias' => pendencias, 'desfazivel' => desfazivel?,
       'desfeita_em' => desfeita_em&.iso8601, 'expira_em' => expira_em.iso8601,
       'criada_em' => created_at.iso8601,
