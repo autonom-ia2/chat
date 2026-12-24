@@ -24,8 +24,9 @@ module Autonomia
         # A regra anti-"material" universal do v2 já vale p/ :customer, então o copiloto interno também
         # não cita "material" (decisão do PO). :attendant fica reservado p/ um copiloto analítico futuro.
         # Tema 14 (#1434) e #2918: as mesmas rodadas da produção (ajudante, pronta), pela régua do Testar.
+        # #4165: `so_consulta` — pedir uma sugestão não grava em outro sistema nem gera cobrança de consulta.
         Answerer.new(agent: @agent, query: @message, history: @history, audience: :customer, documents: @documents,
-                     retrieval_query: @retrieval_query, **Playground.rodadas(@agent)).answer
+                     so_consulta: true, retrieval_query: @retrieval_query, **Playground.rodadas(@agent)).answer
       end
     end
   end
