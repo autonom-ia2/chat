@@ -25,6 +25,7 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Venda::Comecar, :relationships_commi
     threads.each { |thread| thread.join(2) || thread.kill.join }
   ensure
     cuidados.delete_all
+    AccessToken.where(owner_type: 'AgentBot', owner_id: AgentBot.where(account_id: account.id).select(:id)).delete_all
     Autonomia::Agents::Agent.where(account_id: account.id).find_each(&:destroy!)
     AgentBot.where(account_id: account.id).find_each(&:destroy!)
     account.inboxes.find_each(&:destroy!)
@@ -49,6 +50,8 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Venda::Comecar, :relationships_commi
         conexao.execute("SET lock_timeout = '10s'")
         pid << conexao.select_value('SELECT pg_backend_pid()')
         yield
+      ensure
+        conexao.execute('RESET lock_timeout')
       end
     end
     threads.last
