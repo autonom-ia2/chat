@@ -35,6 +35,7 @@ class Carteira::NumeroDaConversa
 
       endereco = endereco(conversation.contact)
       numero = new(telefone: telefone(conversation.inbox, endereco), endereco: endereco, desde: trocou_em(conversation.contact))
+      mesma_pessoa!(conversation.contact_id, numero) if endereco.end_with?(LID)
       numero if ligacao.nil? || numero.de?(quem_ligou(conversation.inbox, ligacao))
     end
 
@@ -86,6 +87,19 @@ class Carteira::NumeroDaConversa
     end
 
     private
+
+    # O código é do mesmo telefone que ficou entre os de antes: não era outra pessoa. Dali em diante o cliente vai do número para o código,
+    # e volta, sem que o agente esqueça a conversa. Só sobre a troca lida aqui: a que entrou agora fica como está.
+    def mesma_pessoa!(contact_id, numero)
+      ficha = Contact.where(id: contact_id)
+      atributos = ficha.pick(:additional_attributes).to_h
+      dele = Array(atributos[DE_ANTES]).select { |endereco| endereco.end_with?(C_US) && numero.e_o?("+#{endereco.delete_suffix(C_US)}") }
+      return if dele.empty?
+
+      ficha.where('additional_attributes -> ? = ?::jsonb', TROCOU_EM, atributos[TROCOU_EM].to_json).update_all( # rubocop:disable Rails/SkipsModelValidations
+        ['additional_attributes = additional_attributes || ?::jsonb', { DE_ANTES => atributos[DE_ANTES] - dele }.to_json]
+      )
+    end
 
     # Sem endereço, a ficha não guarda mais nenhum: não há de antes a que voltar.
     def da_troca(atributos, de_antes, agora)
