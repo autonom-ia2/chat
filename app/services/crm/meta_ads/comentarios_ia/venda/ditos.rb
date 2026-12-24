@@ -12,6 +12,7 @@ module Crm::MetaAds::ComentariosIa::Venda::Ditos
   GRANDEZAS = %w[mil milhão milhões].freeze
   VALORES = %i[dinheiro porcento vezes].freeze
   HORAS = %w[h hs hr hrs hora horas am pm].freeze
+  AS = 'às'.freeze
   # O número escrito vale como hora, e a hora como número. O dia do mês (Fontes) só vale como número.
   TAMBEM = { numero: :hora, hora: :numero, dia: :numero }.freeze
 
@@ -36,7 +37,14 @@ module Crm::MetaAds::ComentariosIa::Venda::Ditos
 
   # O que estes ditos deixam a fala dizer.
   def autorizam(ditos)
+    ditos += ditos.select { |dito| dito.tipo == :hora }.filter_map { |dito| no_relogio_de_doze(dito) }
     ditos + ditos.select { |dito| TAMBEM.key?(dito.tipo) }.map { |dito| Dito.new(TAMBEM[dito.tipo], dito.texto) }
+  end
+
+  # "16:30" também é "4:30" da tarde.
+  def no_relogio_de_doze(dito)
+    hora, *minutos = dito.texto.split(':')
+    Dito.new(:hora, [hora.to_i - 12, *minutos].join(':')) if hora.to_i.between?(13, 23)
   end
 
   def ler(pedaco, antes, depois)
@@ -46,7 +54,7 @@ module Crm::MetaAds::ComentariosIa::Venda::Ditos
     moeda = moeda_de(pedaco) || moeda_antes(antes) || moeda_depois(depois)
     return Dito.new(:dinheiro, "#{lido}#{grandeza(pedaco, lido, depois.first)}", moeda) if moeda
 
-    tipo = sem_moeda(pedaco, depois.first)
+    tipo = sem_moeda(pedaco, antes, depois.first)
     Dito.new(tipo, tipo.in?(%i[numero hora]) ? de_um_jeito_so(lido) : lido)
   end
 
@@ -63,19 +71,21 @@ module Crm::MetaAds::ComentariosIa::Venda::Ditos
     partes.any? && partes.all? { |parte| PEDACOS.so_digitos?(parte) }
   end
 
-  def sem_moeda(pedaco, depois)
+  def sem_moeda(pedaco, antes, depois)
     return :porcento if pedaco.include?('%') || depois == '%'
 
     return :vezes if vezes?(pedaco)
 
-    hora?(pedaco, depois) ? :hora : :numero
+    hora?(pedaco, antes, depois) ? :hora : :numero
   end
 
-  # "16h", "16h30", "16:00", "16 horas" e "4pm".
-  def hora?(pedaco, depois)
+  # "16h", "16h30", "16:00", "16 horas", "4pm" e "às 16".
+  def hora?(pedaco, antes = nil, depois = nil)
     lido = numero(pedaco)
     partes = lido.downcase.tr('h', ':').split(':')
-    so_numeros?(partes) && (partes.many? || [colado(pedaco, lido), palavra(depois)].any? { |unidade| HORAS.include?(unidade) })
+    return false unless so_numeros?(partes)
+
+    partes.many? || antes.to_s.downcase == AS || [colado(pedaco, lido), palavra(depois)].any? { |unidade| HORAS.include?(unidade) }
   end
 
   # Em "R$ 97 10 aulas", a moeda é só do 97.

@@ -4,6 +4,8 @@ require 'rails_helper'
 RSpec.describe Crm::MetaAds::ComentariosIa::Venda::Fontes do
   let(:account) { create(:account, locale: 'pt_BR') }
   let(:care) { create(:crm_meta_ads_comment_care, account: account, sells_text: 'Corte de cabelo', selling_since: 1.day.ago) }
+  let(:as_quatro) { ['Tenho às 16.', 'Tenho 16h.', 'Tenho às 4 da tarde.', 'Tenho 4h da tarde.'] }
+  let(:outra_hora) { ['Tenho às 3 da tarde.', 'Tenho às 17.', 'Tenho 5h da tarde.'] }
 
   def sai?(fala, lidos)
     Crm::MetaAds::ComentariosIa::Venda::Trechos.new(care).publicar([{ produto: care.id, texto: fala }], lidos: lidos).texto.present?
@@ -28,6 +30,35 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Venda::Fontes do
       expect(sai?('No dia 16.', lidos)).to be(true)
       expect(sai?('Tenho 16h.', lidos)).to be(false)
     end
+  end
+
+  # A agenda devolveu 16:00. Os dois jeitos nativos: a data com hora, com ou sem fuso, e "HH:MM".
+  [{ livre: '2027-01-05T16:00' }, { inicio: '2027-01-05T16:00:00-03:00' }, { quando: 'terça, 05/01, 16:00' }].each do |saida|
+    it "a hora que a agenda devolveu sai de todo jeito que se fala (#{saida.keys.first})", :aggregate_failures do
+      lidos = described_class.da_ferramenta(saida.to_json, fuso: 'America/Sao_Paulo')
+
+      expect(as_quatro.map { |fala| sai?(fala, lidos) }).to all(be(true))
+      expect(outra_hora.map { |fala| sai?(fala, lidos) }).to all(be(false))
+    end
+  end
+
+  it 'a hora quebrada e o intervalo também valem no relógio de 12; prazo e "24 horas", não', :aggregate_failures do
+    expect(sai?('Às 4:30 da tarde.', described_class.do_texto('Turma às 16h30'))).to be(true)
+    expect(sai?('Das 9 às 6 da tarde.', described_class.do_texto('Aberto 9h-18h'))).to be(true)
+    expect(sai?('Em 12 horas.', described_class.do_texto('Atendemos 24 horas'))).to be(false)
+    expect(sai?('São 4 aulas.', described_class.do_texto('São 16 aulas'))).to be(false)
+  end
+
+  it '"às 16" é hora: o dia 16 do calendário não autoriza', :aggregate_failures do
+    travel_to(Time.zone.local(2027, 1, 5, 12)) do
+      calendario = described_class.do_calendario(account)
+      expect(['Amanhã, dia 6.', 'No dia 16.', 'Em 16/01.'].map { |fala| sai?(fala, calendario) }).to all(be(true))
+      expect(['Tenho às 16.', 'Tenho às 4 da tarde.'].map { |fala| sai?(fala, calendario) }).to all(be(false))
+    end
+  end
+
+  it 'o número dentro de um endereço não vale sozinho' do
+    expect(sai?('Tenho 16h.', described_class.do_texto('Curso: https://loja.example/curso-16-2026'))).to be(false)
   end
 
   it 'o número escrito e o que a ferramenta devolveu seguem valendo como hora', :aggregate_failures do

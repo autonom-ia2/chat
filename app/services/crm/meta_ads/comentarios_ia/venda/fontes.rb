@@ -17,7 +17,8 @@ module Crm::MetaAds::ComentariosIa::Venda::Fontes
 
   def do_texto(texto)
     lidos = DITOS.de(texto)
-    lidos + lidos.select(&:valor?).map(&:sem_moeda) + PEDACOS.de(texto).flat_map { |pedaco| por_partes(DITOS.numero(pedaco).to_s) }
+    soltos = PEDACOS.de(texto).reject { |pedaco| DITOS.endereco?(pedaco) }
+    lidos + lidos.select(&:valor?).map(&:sem_moeda) + soltos.flat_map { |pedaco| por_partes(DITOS.numero(pedaco).to_s) }
   end
 
   def da_ferramenta(saida, fuso: nil)
@@ -69,7 +70,10 @@ module Crm::MetaAds::ComentariosIa::Venda::Fontes
     dia = data_de(partes)
     return do_dia(dia) if dia
 
-    partes.many? ? partes.filter_map { |parte| igual(parte) } : []
+    return [] unless partes.many?
+
+    tipo = partes.any? { |parte| DITOS.numero(parte) && DITOS.hora?(parte) } ? :hora : :numero
+    partes.filter_map { |parte| igual(parte, tipo) }
   end
 
   def data_de(partes)
@@ -81,7 +85,7 @@ module Crm::MetaAds::ComentariosIa::Venda::Fontes
 
   # "2026-12-24" e "2026-12-24T15:00:00-03:00".
   def do_iso(numero)
-    do_dia(Date.iso8601(numero.first(10))) + [igual(numero[11, 5])].compact
+    do_dia(Date.iso8601(numero.first(10))) + [igual(numero[11, 5], :hora)].compact
   rescue Date::Error
     []
   end
@@ -91,7 +95,7 @@ module Crm::MetaAds::ComentariosIa::Venda::Fontes
     return [] unless fuso && valor.is_a?(String) && Date._iso8601(valor)[:offset]
 
     hora = Time.iso8601(valor).in_time_zone(fuso)
-    do_dia(hora.to_date) + [igual(hora.strftime('%H:%M'))]
+    do_dia(hora.to_date) + [igual(hora.strftime('%H:%M'), :hora)]
   rescue ArgumentError
     []
   end
