@@ -13,7 +13,8 @@ describe WhatsappHybrid::FotoDoContatoBackfillJob do
   let(:feito) { "#{described_class::FEITO}#{inbox.id}" }
 
   around do |example|
-    with_modified_env(WHATSAPP_HYBRID_ACCOUNT_IDS: account.id.to_s, WHATSAPP_HYBRID_FOTO_BACKFILL_INBOX_IDS: "999, #{inbox.id}") { example.run }
+    caixas = "#{inbox.id + 1}, #{inbox.id}"
+    with_modified_env(WHATSAPP_HYBRID_ACCOUNT_IDS: account.id.to_s, WHATSAPP_HYBRID_FOTO_BACKFILL_INBOX_IDS: caixas) { example.run }
   end
 
   before do
@@ -49,7 +50,7 @@ describe WhatsappHybrid::FotoDoContatoBackfillJob do
     contato_com_conversa('+5511900000009')
 
     with_modified_env(WHATSAPP_HYBRID_FOTO_BACKFILL_INBOX_IDS: '') { described_class.perform_now }
-    with_modified_env(WHATSAPP_HYBRID_FOTO_BACKFILL_INBOX_IDS: '999') { described_class.perform_now }
+    with_modified_env(WHATSAPP_HYBRID_FOTO_BACKFILL_INBOX_IDS: (inbox.id + 1).to_s) { described_class.perform_now }
 
     expect(agendados).to be_empty
   end
