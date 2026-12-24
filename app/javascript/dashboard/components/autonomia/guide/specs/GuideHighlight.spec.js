@@ -351,6 +351,17 @@ describe('GuideHighlight', () => {
       expect(rolar).toHaveBeenCalledOnce();
     });
 
+    it('traz de volta também o que estava rente à barra fechada', async () => {
+      await barraCom(56);
+      await passar(500);
+      novo.dataset.topo = String(window.innerHeight - 56 - 8 - 10);
+      await passar(500);
+      rolar.mockClear();
+      await barraCom(300);
+      await passar(500);
+      expect(rolar).toHaveBeenCalledOnce();
+    });
+
     it('não puxa a tela se foi a pessoa que rolou', async () => {
       novo.dataset.topo = String(window.innerHeight + 200);
       window.dispatchEvent(new Event('scroll'));

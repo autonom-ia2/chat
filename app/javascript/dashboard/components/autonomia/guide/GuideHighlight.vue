@@ -55,15 +55,14 @@ let start = () => {};
 const fimDaTela = () => window.innerHeight - espacoDoGuia.embaixo;
 const noPonto = (x, y) => document.elementFromPoint?.(x, y);
 
-// O alvo inteiro na janela, com o anel em volta.
-const naJanela = el => {
+// O alvo inteiro na janela. `folga`: o espaço em volta que também precisa caber.
+const naJanela = (el, folga = 0) => {
   const { top, bottom } = el.getBoundingClientRect();
-  const folga = PAD + BORDA;
   return top >= folga && bottom <= fimDaTela() - folga;
 };
-// E sem nada na frente: não precisa rolar.
+// Com o anel em volta e sem nada na frente: não precisa rolar.
 const aVista = el => {
-  if (!naJanela(el)) return false;
+  if (!naJanela(el, PAD + BORDA)) return false;
   const r = el.getBoundingClientRect();
   const x = r.left + r.width / 2;
   return [r.top + 2, r.bottom - 2].every(y => el.contains(noPonto(x, y)));
