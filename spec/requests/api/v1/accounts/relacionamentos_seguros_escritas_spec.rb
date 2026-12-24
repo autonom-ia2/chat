@@ -399,6 +399,23 @@ RSpec.describe 'Carteira de seguros: escritas', type: :request do
       expect(seguro.eventos.order(:id).last).to have_attributes(user_id: agente.id, quando: agora)
     end
 
+    # #4148
+    it 'desfazer o primeiro PDF devolve o dono; o PDF que outra pessoa guardou no lugar fica' do
+      seguro.update!(dono_documento: '12345678909')
+      guardar_pdf(pdf_de_exemplo)
+      delete "#{base}/seguros/#{seguro.id}/pdf", params: { desfazer: true }, headers: cabecalhos(admin), as: :json
+      expect(response.parsed_body).to include('temPdf' => false)
+      expect(seguro.reload.dono_documento).to eq('12345678909')
+
+      guardar_pdf(pdf_de_exemplo)
+      guardar_pdf(pdf_de_exemplo, quem: agente)
+      delete "#{base}/seguros/#{seguro.id}/pdf", params: { desfazer: true }, headers: cabecalhos(admin), as: :json
+      expect([response.status, response.parsed_body]).to eq([422, { 'error' => 'nada_para_desfazer' }])
+      expect(seguro.reload.pdf).to be_attached
+      ler("seguros/#{seguro.id}/historia")
+      expect(response.body).not_to include('volta', '12345678909')
+    end
+
     it 'sem PDF guardado, pedir o link e tirar respondem sem_pdf' do
       ler("seguros/#{seguro.id}/pdf")
       expect([response.status, response.parsed_body]).to eq([422, { 'error' => 'sem_pdf' }])

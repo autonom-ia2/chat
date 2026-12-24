@@ -22,9 +22,9 @@ class Api::V1::Accounts::Relacionamentos::Seguros::PdfController < Api::V1::Acco
     responder_seguro(pdf.guardar_lido(pedido['leituraId'], pedido['usar']))
   end
 
+  # DELETE seguros/:id/pdf apaga o PDF. Com `desfazer: true`, desfaz o guardar de quem pede (Carteira::Pdf::Desfazer).
   def destroy
-    corpo
-    responder_seguro(pdf.tirar)
+    responder_seguro(corpo(:desfazer)['desfazer'] ? pdf.desfazer : pdf.tirar)
   end
 
   private

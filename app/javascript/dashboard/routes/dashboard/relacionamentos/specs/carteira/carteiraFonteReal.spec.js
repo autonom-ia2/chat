@@ -23,6 +23,7 @@ vi.mock('dashboard/api/relacionamentosSeguros', () => ({
     linkDoPdf: vi.fn(),
     guardarPdf: vi.fn(),
     tirarPdf: vi.fn(),
+    desfazerPdf: vi.fn(),
   },
 }));
 
@@ -338,6 +339,7 @@ describe('recusas', () => {
     ['pdf', 'linkDoPdf'],
     ['guardarPdf', 'guardarPdf'],
     ['tirarPdf', 'tirarPdf'],
+    ['desfazerPdf', 'desfazerPdf'],
     ['voltarAAtivo', 'voltarAAtivo'],
   ])('%s também dá nome ao 401', async (metodo, daApi) => {
     SegurosAPI[daApi].mockRejectedValue(erroHttp(401));

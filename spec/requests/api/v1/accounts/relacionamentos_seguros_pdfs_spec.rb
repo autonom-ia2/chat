@@ -105,6 +105,25 @@ RSpec.describe 'Carteira de seguros: leitura de PDF', type: :request do
       expect(seguro.reload).to have_attributes(numero: 'OUTRO-9', dono_documento: nil)
     end
 
+    # #4148
+    it 'desfazer devolve os campos que o PDF trocou, a origem e o dono, menos o que alguém trocou depois' do
+      seguro.update!(dono_documento: '10020030088')
+      antes = seguro.reload.slice(:numero, :numero_chave, :fim_vigencia, :bem, :origem, :dono_documento)
+      leitura_id = ler_e_responder('numero' => 'OUTRO-9', 'fim_vigencia' => '2027-02-01', 'bem' => 'Carro Exemplo',
+                                   'segurado_documento' => '40050060007')
+      post "#{base}/seguros/#{seguro.id}/pdf", params: { leituraId: leitura_id, usar: %w[numero termina bem] },
+                                               headers: admin.create_new_auth_token, as: :json
+      expect(seguro.reload).to have_attributes(numero: 'OUTRO-9', dono_documento: '40050060007', origem: 'pdf')
+      Carteira::Corrigir.new(seguro, { 'bem' => 'Carro Corrigido' }, user: agente).call
+
+      delete "#{base}/seguros/#{seguro.id}/pdf", params: { desfazer: true }, headers: admin.create_new_auth_token, as: :json
+
+      expect(response).to have_http_status(:ok)
+      expect(seguro.reload.slice(*antes.keys)).to eq(antes.merge('bem' => 'Carro Corrigido'))
+      expect(seguro.pdf).not_to be_attached
+      expect(seguro.eventos.order(:id).pluck(:tipo)).to eq(%w[chegou_de_novo_pdf pdf_anexado corrigido corrigido pdf_tirado])
+    end
+
     it 'não deixa quem não edita a pessoa ler o PDF, nem a pessoa de outra conta' do
       outra = conta_com_carteira
       de_fora = create(:user, account: outra, role: :administrator)

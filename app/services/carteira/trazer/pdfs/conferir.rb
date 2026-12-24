@@ -43,7 +43,7 @@ class Carteira::Trazer::Pdfs::Conferir
 
   def vista(item)
     vista = Carteira::Trazer::Pdfs::ItemDoConferir.new(item)
-    vista.lido? ? Carteira::Trazer::Pdfs::ItemDoConferir.new(item, pessoa: @pessoas.achar(vista.lido)) : vista
+    vista.lido? ? Carteira::Trazer::Pdfs::ItemDoConferir.new(item, pessoa: @pessoas.da_conta(vista.lido).pessoa) : vista
   end
 
   def numeros(vistas)

@@ -86,7 +86,7 @@ class Carteira::Conector::Gravar
     return item.update!(estado: IGUAL) if nada_mudou?(resultado)
 
     nasceu(resultado.apolice, dono) if resultado.situacao == Carteira::Guardar::NOVA
-    item.update!(estado: 'trazido', apolice: resultado.apolice, contact: dono.pessoa, **campos_depois(lido, dono))
+    item.update!(estado: 'trazido', apolice: resultado.apolice, contact: dono.pessoa, **campos_depois(lido, dono, resultado))
   end
 
   def nasceu(apolice, dono)
@@ -114,11 +114,13 @@ class Carteira::Conector::Gravar
 
   # A pessoa que nasceu agora fica marcada; o e-mail que não foi para ela sai do item, para o Desfazer comparar a ficha
   # com o que a busca deixou de fato.
-  def campos_depois(lido, dono)
-    return {} unless dono.nova
-
-    valores = { Carteira::ItemLido::PESSOA_NOVA => Time.current.iso8601 }
-    valores['segurado_email'] = nil if dono.pessoa.email.blank?
+  # O dono que o seguro tinha também fica no item: é o que o Desfazer devolve.
+  def campos_depois(lido, dono, resultado)
+    valores = Carteira::ItemLido.com_o_dono_de_antes(resultado)
+    if dono.nova
+      valores[Carteira::ItemLido::PESSOA_NOVA] = Time.current.iso8601
+      valores['segurado_email'] = nil if dono.pessoa.email.blank?
+    end
     lido.com(valores)
   end
 

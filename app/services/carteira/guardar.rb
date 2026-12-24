@@ -59,7 +59,8 @@
 # apólices de mesma seguradora e número ficam travadas da escolha do termo até a gravação: a correção na gaveta ao
 # mesmo tempo não se perde, e duas chegadas da mesma apólice não escolhem termos diferentes. Nada daqui vai para o log.
 class Carteira::Guardar
-  Resultado = Struct.new(:apolice, :situacao, keyword_init: true)
+  # dono_antes: o dono que o seguro tinha antes desta chegada, para quem desfaz (nil também quando ele nasceu agora).
+  Resultado = Struct.new(:apolice, :situacao, :dono_antes, keyword_init: true)
   NOVA = 'nova'.freeze
   ATUALIZADA = 'atualizada'.freeze
   IGUAL = 'igual'.freeze
@@ -149,8 +150,9 @@ class Carteira::Guardar
 
     recusar(REPETIDA) if @origem == MANUAL
     dar_a_referencia(guardada, com_a_referencia)
+    dono_antes = guardada.dono_documento
     dar_o_dono(guardada)
-    atualizar(guardada, dados)
+    atualizar(guardada, dados).tap { |resultado| resultado.dono_antes = dono_antes }
   end
 
   # Trava as apólices de mesma seguradora e número e escolhe, entre elas, a do termo dos dados.

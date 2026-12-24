@@ -1,8 +1,8 @@
 # A gravação do lote de PDFs (E6.3, #2899), no Carteira::TrazerPdfsJob: cada PDF pronto vira seguro na carteira.
 #
 # Para cada PDF pronto, numa transação só dele:
-# 1. a pessoa: a da conta que é o segurado (pelo documento; sem documento, pelo telefone ou e-mail confirmados), ou a que
-#    nasce agora (Carteira::Trazer::Pdfs::PessoaDoItem). A que nasce fica marcada no item (`pessoa_nova_em`): o Desfazer
+# 1. a pessoa: a da conta que é o segurado (pelo documento; pelo que a carteira já sabe dele; sem documento, pelo telefone ou
+#    e-mail confirmados), ou a que nasce agora (Carteira::Trazer::Pdfs::PessoaDoItem). A que nasce fica marcada no item (`pessoa_nova_em`): o Desfazer
 #    só tira quem o lote criou;
 # 2. o seguro, SEMPRE pelo gravador único (Carteira::Guardar, origem `pdf`, com a leitura), só com o que está certo. A
 #    apólice que já existia é completada pela regra de sempre; a de outra pessoa, a repetida e a ambígua são recusadas;
@@ -38,7 +38,7 @@ class Carteira::Trazer::Pdfs::Gravar
   # O PDF como o Conferir o vê agora: a pessoa que nasceu num PDF anterior do lote já conta como da conta.
   def vista(item)
     sem_pessoa = Carteira::Trazer::Pdfs::ItemDoConferir.new(item)
-    pessoa = @pessoas.achar(sem_pessoa.lido) || @criadas[sem_pessoa.chave_da_pessoa]
+    pessoa = @pessoas.da_conta(sem_pessoa.lido).pessoa || @criadas[sem_pessoa.chave_da_pessoa]
     Carteira::Trazer::Pdfs::ItemDoConferir.new(item, pessoa: pessoa)
   end
 
@@ -59,13 +59,24 @@ class Carteira::Trazer::Pdfs::Gravar
   def trazer(vista)
     item = vista.item
     pessoa = vista.pessoa || @pessoas.criar!(vista.lido)
+    duvida = @pessoas.da_conta(vista.lido).duvida
     resultado = guardar(vista, pessoa)
-    Carteira::SoPeloEmail.conferir(resultado, fonte: @leitura, telefone: @pessoas.telefone(vista.lido),
-                                              documento: vista.lido.certo('segurado_documento'))
+    conferir_de_quem_e(resultado, vista.lido, duvida)
     passar_o_pdf(item, resultado)
-    campos = vista.pessoa ? item.campos : item.campos.merge(Carteira::ItemLido::PESSOA_NOVA => Time.current.iso8601)
+    campos = item.campos.merge(Carteira::ItemLido.com_o_dono_de_antes(resultado))
+    campos = campos.merge(Carteira::ItemLido::PESSOA_NOVA => Time.current.iso8601) unless vista.pessoa
     item.update!(estado: 'trazido', apolice: resultado.apolice, contact: pessoa, campos: campos)
     pessoa
+  end
+
+  # duvida: a ficha foi achada só pelo e-mail. O CPF do PDF não confirma que ela é dele (Carteira::SoPeloEmail).
+  def conferir_de_quem_e(resultado, lido, duvida)
+    unless duvida
+      return Carteira::SoPeloEmail.conferir(resultado, fonte: @leitura, telefone: @pessoas.telefone(lido),
+                                                       documento: lido.certo('segurado_documento'))
+    end
+
+    Carteira::SoPeloEmail.duvidar(resultado.apolice) if resultado.situacao == Carteira::Guardar::NOVA
   end
 
   # A empresa segurada só existe no Enterprise: no OSS os donos de um documento são sempre pessoas, e ela vem nil.
