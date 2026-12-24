@@ -157,6 +157,7 @@ export default {
         <template v-if="apiAndWebhooksEnabled" #actions>
           <NextButton
             blue
+            data-guia="settings-add-webhook"
             :label="$t('INTEGRATION_SETTINGS.WEBHOOK.HEADER_BTN_TXT')"
             size="sm"
             @click="openAddPopup"

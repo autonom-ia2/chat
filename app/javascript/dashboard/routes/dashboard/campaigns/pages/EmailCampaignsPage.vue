@@ -292,6 +292,7 @@ const confirmDestructive = async () => {
           <div v-on-click-outside="() => toggleDialog(false)" class="relative">
             <Button
               v-if="canManage"
+              data-guia="campaigns-new-email"
               :label="t(`${UX}.NEW_CAMPAIGN`)"
               icon="i-lucide-plus"
               class="!min-h-11 !rounded-xl"
@@ -336,6 +337,7 @@ const confirmDestructive = async () => {
           </router-link>
           <Button
             v-else-if="canManage"
+            data-guia="campaigns-new-email"
             :label="t(`${UX}.NEW_CAMPAIGN`)"
             variant="ghost"
             class="relative mt-4 !text-n-blue-6"

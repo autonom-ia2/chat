@@ -16,18 +16,24 @@ class Api::V1::Accounts::Relacionamentos::Seguros::PdfController < Api::V1::Acco
   end
 
   def create
-    return responder_seguro(pdf.guardar(corpo(:arquivo)['arquivo'])) unless params.key?(:leituraId)
+    return responder_guardado(pdf.guardar(corpo(:arquivo)['arquivo'])) unless params.key?(:leituraId)
 
     pedido = corpo(:leituraId, usar: [])
-    responder_seguro(pdf.guardar_lido(pedido['leituraId'], pedido['usar']))
+    responder_guardado(pdf.guardar_lido(pedido['leituraId'], pedido['usar']))
   end
 
+  # DELETE seguros/:id/pdf apaga o PDF. Com `desfazer` (o `pdfGuardado` que o guardar devolveu), desfaz aquele guardar
+  # (Carteira::Pdf::Desfazer).
   def destroy
-    corpo
-    responder_seguro(pdf.tirar)
+    passo = corpo(:desfazer)['desfazer']
+    responder_seguro(passo ? pdf.desfazer(passo) : pdf.tirar)
   end
 
   private
+
+  def responder_guardado(seguro)
+    render json: apresentacao.de(seguro).merge(pdfGuardado: ::Carteira::Pdf::Desfazer.ultimo_passo(seguro).id)
+  end
 
   def pdf
     ::Carteira::Pdf.new(@seguro, user: Current.user)

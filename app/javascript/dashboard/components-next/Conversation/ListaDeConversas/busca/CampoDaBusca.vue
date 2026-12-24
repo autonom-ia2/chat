@@ -33,6 +33,7 @@ const limpar = () => {
 <template>
   <div class="px-4 pb-2" data-busca-da-lista>
     <label
+      data-guia="conversations-compose-new"
       class="flex items-center gap-2 px-3 h-10 rounded-lg bg-n-alpha-1 outline outline-1 outline-n-weak focus-within:outline-n-brand"
     >
       <span

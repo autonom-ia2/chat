@@ -568,6 +568,7 @@ export const demoDaCarteira = {
   voltarAAtivo,
   guardarPdf,
   tirarPdf,
+  desfazerPdf: tirarPdf,
   renovou,
   naoRenovou,
   desfazerDesfecho,

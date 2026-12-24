@@ -95,6 +95,7 @@ const handleOrderChange = value => {
 <template>
   <div class="relative">
     <Button
+      data-guia="contacts-sort-menu"
       icon="i-lucide-arrow-down-up"
       color="slate"
       size="sm"

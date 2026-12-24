@@ -524,6 +524,11 @@ en:
         passed_note: '%{name} is a close contact, so I did not reply. %{owner}, it is with you now.'
         waiting_note: '%{name} is close to %{owner}, so I did not reply. Whoever can, please answer here.'
         waiting_note_without_owner: '%{name} is a close contact, so I did not reply. Whoever can, please answer here.'
+      story_mention:
+        complaint_note: 'This story looks like a complaint. It’s urgent. Look at the story, if it still opens, and reply here.'
+        unsure_note: 'I can’t tell if this story is praise or a complaint. Open it soon. If it’s a complaint or no longer opens, message the person here.'
+        with_message_note: '%{name} is waiting for a reply from the team. Look at the story, if it still opens, and reply here.'
+        not_seen_note: 'I couldn’t see this story. It could be praise or a complaint. Open it soon. If it’s a complaint or no longer opens, message the person here.'
       whatsapp:
         list_button_label: 'Choose an item'
         call_permission_request_body: 'We would like to call you regarding your conversation.'

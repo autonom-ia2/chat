@@ -40,6 +40,14 @@ module Carteira::Campos
     [agora == mudanca['depois'], mudanca['antes']]
   end
 
+  # novos: { coluna => valor }. A seguradora e o número levam a forma de comparação junto (Carteira::Chave), como quem grava.
+  def com_as_chaves(novos)
+    chaves = {}
+    chaves[:seguradora_chave] = Carteira::Chave.seguradora(novos[:seguradora]) if novos.key?(:seguradora)
+    chaves[:numero_chave] = Carteira::Chave.numero(novos[:numero]).presence if novos.key?(:numero)
+    novos.merge(chaves)
+  end
+
   def em_reais(centavos)
     centavos && (centavos.to_f / CENTAVOS_POR_REAL)
   end
