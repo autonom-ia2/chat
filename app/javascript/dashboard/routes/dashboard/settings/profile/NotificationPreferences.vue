@@ -197,11 +197,7 @@ export default {
 </script>
 
 <template>
-  <div
-    id="profile-settings-notifications"
-    class="flex flex-col gap-6"
-    data-guia="profile-notifications"
-  >
+  <div id="profile-settings-notifications" class="flex flex-col gap-6">
     <!-- Layout for desktop devices -->
     <div class="hidden sm:block">
       <div
@@ -317,6 +313,7 @@ export default {
 
     <div
       class="flex items-center justify-between w-full gap-2 p-4 border border-solid border-n-weak rounded-xl"
+      data-guia="profile-notifications"
     >
       <div class="flex flex-row items-center gap-2">
         <fluent-icon

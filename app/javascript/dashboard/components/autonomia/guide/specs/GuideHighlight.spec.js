@@ -142,6 +142,23 @@ describe('GuideHighlight', () => {
       expect(acesa()).toBe(true);
     });
 
+    it('apaga quando o cursor já está no lugar', async () => {
+      document.getElementById('novo').focus();
+      await passar(500);
+      expect(acesa()).toBe(false);
+    });
+
+    it('passa do botão que abre para o lugar que apareceu sozinho', async () => {
+      document.getElementById('novo').remove();
+      por('<button data-guia-abre="novo" data-topo="106">Todas</button>');
+      await acender('novo', { fica: true });
+      expect(topoDoAnel()).toBe('100px');
+
+      por('<div data-guia="novo" data-topo="306"></div>');
+      await passar(500);
+      expect(topoDoAnel()).toBe('300px');
+    });
+
     it('não vale para o próximo destaque comum do Guia', async () => {
       await acender('novo');
       await passar(8000);

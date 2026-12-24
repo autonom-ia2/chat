@@ -5,6 +5,12 @@ import { useI18n } from 'vue-i18n';
 // então este passo precisa se sustentar sozinho. O texto vem do que mais
 // trava o cliente nas chamadas de onboarding — crédito, recarga automática,
 // validade da chave e a cópia única.
+const props = defineProps({
+  // #4087: o nome do "é aqui" que o link das chaves mostra depois de tocado.
+  guiaAbre: { type: String, default: undefined },
+});
+const emit = defineEmits(['abriuAsChaves']);
+
 const { t } = useI18n();
 
 const PASSOS = [
@@ -82,7 +88,9 @@ const LINK_BILLING =
         :href="LINK_CHAVES"
         target="_blank"
         rel="noopener noreferrer"
+        :data-guia-abre="props.guiaAbre"
         class="inline-flex items-center gap-1 min-h-11 text-sm font-medium text-n-blue-11 underline underline-offset-2"
+        @click="emit('abriuAsChaves')"
       >
         {{ t('INTEGRATION_APPS.OPENAI_KEY_GUIDE.LINKS.KEYS') }}
         <span class="i-lucide-external-link size-3.5" aria-hidden="true" />

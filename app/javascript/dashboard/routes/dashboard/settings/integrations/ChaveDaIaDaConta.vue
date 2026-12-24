@@ -48,6 +48,12 @@ const mostrarPassos = computed(
     route.query.chave === 'trocar'
 );
 
+// #4087: nos Primeiros passos, o "é aqui" ensina a criar a chave antes de mandar colar.
+const foiBuscarAChave = ref(false);
+const vezDeColar = computed(
+  () => foiBuscarAChave.value || Boolean(hook.value) || !mostrarPassos.value
+);
+
 const recusada = computed(() => route.query.motivo === 'chave_invalida');
 
 const faixa = computed(() => {
@@ -118,6 +124,7 @@ const voltarSemAtivar = () => router.push(voltar.value.rota);
 
 // O "Conectar" do cartão da integração traz a pessoa para o campo, em vez de abrir um modal.
 const focar = () => {
+  foiBuscarAChave.value = true;
   painel.value?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });
   painel.value?.querySelector('input')?.focus();
 };
@@ -180,14 +187,19 @@ defineExpose({ focar });
         mostrarPassos ? 'lg:grid-cols-[minmax(0,1fr)_380px] lg:gap-6' : ''
       "
     >
-      <OpenAiKeyGuide v-if="mostrarPassos" />
+      <OpenAiKeyGuide
+        v-if="mostrarPassos"
+        :guia-abre="vezDeColar ? undefined : 'integration-ai-key'"
+        @abriu-as-chaves="foiBuscarAChave = true"
+      />
 
       <section
         ref="painel"
         class="flex flex-col gap-4 p-6 rounded-xl bg-n-card outline outline-1 outline-n-container lg:sticky lg:top-6"
         :class="{ 'order-first lg:order-none': hook }"
         data-chave-da-ia
-        data-guia="integration-ai-key"
+        :data-guia="vezDeColar ? 'integration-ai-key' : undefined"
+        @focusin="foiBuscarAChave = true"
       >
         <div class="flex flex-col gap-1">
           <h3 class="m-0 text-heading-2 text-n-slate-12">

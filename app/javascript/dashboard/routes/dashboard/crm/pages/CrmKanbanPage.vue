@@ -2889,7 +2889,7 @@ onUnmounted(() => {
           />
           <Button
             v-if="canManagePipelines"
-            data-guia="crm-new-pipeline"
+            :data-guia="hasPipelines ? 'crm-new-pipeline' : undefined"
             :label="t('CRM_KANBAN.ACTIONS.CREATE_PIPELINE')"
             icon="i-lucide-plus"
             blue

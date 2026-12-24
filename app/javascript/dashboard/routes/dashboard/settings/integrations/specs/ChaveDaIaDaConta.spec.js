@@ -51,7 +51,14 @@ const montar = ({
   const wrapper = mount(ChaveDaIaDaConta, {
     global: {
       plugins: [store],
-      stubs: { OpenAiKeyGuide: { template: '<div data-passos />' } },
+      stubs: {
+        OpenAiKeyGuide: {
+          props: ['guiaAbre'],
+          emits: ['abriuAsChaves'],
+          template:
+            '<div data-passos :data-guia-abre="guiaAbre" @click="$emit(\'abriuAsChaves\')" />',
+        },
+      },
     },
   });
   return { wrapper, dispatch };
@@ -84,6 +91,34 @@ describe('ChaveDaIaDaConta', () => {
     });
     expect(alerta).toHaveBeenCalledWith(TEXTO.SALVA);
     expect(push).not.toHaveBeenCalled();
+  });
+
+  describe('o "é aqui" dos Primeiros passos (#4087)', () => {
+    const NOME = 'integration-ai-key';
+    const noCampo = w => w.find(`[data-guia="${NOME}"]`).exists();
+    const nosPassos = w => w.find(`[data-guia-abre="${NOME}"]`).exists();
+
+    it('ensina a criar a chave e, depois de abrir a página das chaves, mostra onde colar', async () => {
+      const { wrapper } = montar();
+      expect([nosPassos(wrapper), noCampo(wrapper)]).toEqual([true, false]);
+
+      await wrapper.get('[data-passos]').trigger('click');
+      expect([nosPassos(wrapper), noCampo(wrapper)]).toEqual([false, true]);
+    });
+
+    it('"Já tenho a chave" vai direto ao campo', async () => {
+      const { wrapper } = montar();
+      await wrapper.get('[data-ja-tenho-a-chave]').trigger('click');
+      expect([nosPassos(wrapper), noCampo(wrapper)]).toEqual([false, true]);
+    });
+
+    it('com a chave salva, mostra o campo de troca', () => {
+      const { wrapper } = montar({
+        hooks: [{ id: 5, settings: { enabled: true } }],
+        enabled: true,
+      });
+      expect(noCampo(wrapper)).toBe(true);
+    });
   });
 
   it('veio da ligação: diz de onde, salva e volta para a conversa', async () => {

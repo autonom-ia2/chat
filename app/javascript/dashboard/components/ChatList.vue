@@ -693,6 +693,14 @@ const conversationList = computed(() => {
     : fixadasNaFrente(localConversationList, fixadas.value);
 });
 
+const listaVazia = computed(
+  () => !chatListLoading.value && !conversationList.value.length
+);
+// #4087: sem conversa em nenhuma aba, o "é aqui" do Guia mostra onde a primeira vai aparecer.
+const nenhumaConversa = computed(
+  () => listaVazia.value && !assigneeTabItems.value.some(aba => aba.count > 0)
+);
+
 const showEndOfListMessage = computed(() => {
   return !!(
     conversationList.value.length &&
@@ -1635,12 +1643,14 @@ watch(appliedFilters, () => resetBulkActions());
         :painel-id="PAINEL_DA_LISTA"
         :items="assigneeTabItems"
         :active-tab="activeAssigneeTab"
+        :guia-abre="listaVazia ? 'conversations-list' : undefined"
         @chat-tab-change="updateAssigneeTab"
       />
       <ChatTypeTabs
         v-else
         :items="assigneeTabItems"
         :active-tab="activeAssigneeTab"
+        :guia-abre="listaVazia ? 'conversations-list' : undefined"
         is-compact
         @chat-tab-change="updateAssigneeTab"
       />
@@ -1670,10 +1680,7 @@ watch(appliedFilters, () => resetBulkActions());
       @ir-para="irParaAbaDaListaVazia"
       @qualquer-dia="verQualquerDia"
     />
-    <div
-      v-else-if="!buscaAtiva && !chatListLoading && !conversationList.length"
-      class="flex flex-col"
-    >
+    <div v-else-if="!buscaAtiva && listaVazia" class="flex flex-col">
       <p
         class="flex overflow-auto justify-center items-center p-4"
         :class="[
@@ -1681,6 +1688,7 @@ watch(appliedFilters, () => resetBulkActions());
           gruposEscondidosNaAba && '!pb-0 !mb-0',
         ]"
         :data-lista-vazia="usaCabecalhoNovo || undefined"
+        :data-guia="nenhumaConversa ? 'conversations-list' : undefined"
       >
         {{ textoDaListaVazia }}
       </p>
@@ -1716,7 +1724,7 @@ watch(appliedFilters, () => resetBulkActions());
       v-show="!buscaAtiva"
       :id="listaNova ? PAINEL_DA_LISTA : undefined"
       ref="conversationListComponentRef"
-      data-guia="conversations-list"
+      guia="conversations-list"
       :role="listaComAbas ? 'tabpanel' : undefined"
       :aria-labelledby="listaComAbas ? `lista-aba-${abaDaLista}` : undefined"
       :conversation-list="conversationList"

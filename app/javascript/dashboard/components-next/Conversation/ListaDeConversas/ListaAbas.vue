@@ -13,6 +13,8 @@ const props = defineProps({
   activeTab: { type: String, default: wootConstants.ASSIGNEE_TYPE.ME },
   // id do painel que as abas controlam (a lista de conversas).
   painelId: { type: String, default: '' },
+  // #4087: com esta aba vazia, o "é aqui" do Guia acende a que tem conversa.
+  guiaAbre: { type: String, default: undefined },
 });
 const emit = defineEmits(['chatTabChange']);
 const { t } = useI18n();
@@ -28,6 +30,10 @@ const abas = computed(() =>
       : item.name,
     // #3901: contagem que falhou (null) vira "—", nunca "0".
     contador: item.key === ALL ? null : (item.count ?? '—'),
+    guiaAbre:
+      item.count > 0 && item.key !== props.activeTab
+        ? props.guiaAbre
+        : undefined,
   }))
 );
 
@@ -83,6 +89,7 @@ const teclar = async (evento, indice) => {
       :aria-controls="painelId || undefined"
       :tabindex="aba.key === abaNoTab ? 0 : -1"
       :data-aba="aba.key"
+      :data-guia-abre="aba.guiaAbre"
       class="relative flex items-center gap-1.5 px-0 text-sm bg-transparent border-0 min-h-11 after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:rounded-full"
       :class="
         aba.key === activeTab

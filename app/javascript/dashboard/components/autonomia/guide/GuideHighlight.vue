@@ -158,16 +158,17 @@ stop = () => {
   clear();
 };
 
-// A luz que fica acompanha o alvo: some embaixo de uma janela e volta quando ela fecha ou o alvo reaparece.
+// A luz que fica acompanha o alvo: some embaixo de uma janela e volta quando ela fecha ou o alvo reaparece. Apaga
+// quando a pessoa já está nele (o campo com o cursor) e passa do botão que abre para o lugar, se ele apareceu.
 const acompanhar = anchor => {
-  if (targetEl.offsetParent === null) {
-    const achado = acharDestaque(anchor);
-    if (achado) {
-      targetEl = achado.elemento;
-      escondido = achado.abre ? anchor : null;
-    }
+  const sumiu = targetEl.offsetParent === null;
+  const achado = (sumiu || escondido) && acharDestaque(anchor);
+  if (achado && (sumiu || !achado.abre)) {
+    targetEl = achado.elemento;
+    escondido = achado.abre ? anchor : null;
   }
-  compute();
+  if (!escondido && targetEl.contains(document.activeElement)) stop();
+  else compute();
 };
 
 start = (anchor, { fica: semPrazo = false, jaVistos } = {}) => {

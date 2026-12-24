@@ -38,6 +38,17 @@ describe('OpenAiKeyGuide', () => {
     );
   });
 
+  it('o "é aqui" acende o link das chaves, e tocar nele avisa a tela (#4087)', async () => {
+    const wrapper = mount(OpenAiKeyGuide, { props: { guiaAbre: 'chave' } });
+    const link = wrapper.get('[data-guia-abre="chave"]');
+    expect(link.attributes('href')).toBe(
+      'https://platform.openai.com/api-keys'
+    );
+
+    await link.trigger('click');
+    expect(wrapper.emitted('abriuAsChaves')).toHaveLength(1);
+  });
+
   it('abre os links da OpenAI em outra aba, sem passar a janela original', () => {
     const wrapper = montar();
     const links = wrapper.findAll('a');

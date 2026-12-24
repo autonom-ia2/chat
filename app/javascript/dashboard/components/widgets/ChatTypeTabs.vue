@@ -12,6 +12,8 @@ const props = defineProps({
     type: String,
     default: wootConstants.ASSIGNEE_TYPE.ME,
   },
+  // #4087: com esta aba vazia, o "é aqui" do Guia acende a que tem conversa.
+  guiaAbre: { type: String, default: undefined },
 });
 
 const emit = defineEmits(['chatTabChange']);
@@ -58,6 +60,9 @@ useKeyboardEvents(keyboardEvents);
       :index="index"
       :name="item.name"
       :count="item.count"
+      :data-guia-abre="
+        item.count > 0 && item.key !== activeTab ? guiaAbre : undefined
+      "
       is-compact
     />
   </woot-tabs>

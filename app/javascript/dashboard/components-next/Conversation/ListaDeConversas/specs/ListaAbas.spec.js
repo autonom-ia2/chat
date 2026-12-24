@@ -25,6 +25,22 @@ const montar = (activeTab = 'me') => {
 const abas = wrapper => wrapper.findAll('[role="tab"]');
 
 describe('ListaAbas (#2202)', () => {
+  it('com esta aba vazia, o "é aqui" do Guia acende a aba que tem conversa (#4087)', async () => {
+    const wrapper = montar('me');
+    const acesas = () =>
+      wrapper.findAll('[data-guia-abre="lista"]').map(a => a.attributes('id'));
+    await wrapper.setProps({
+      items: ITENS.map(item =>
+        item.key === 'me' ? { ...item, count: 0 } : item
+      ),
+    });
+    expect(acesas()).toEqual([]);
+
+    await wrapper.setProps({ guiaAbre: 'lista' });
+    expect(acesas()).toEqual(['lista-aba-unassigned', 'lista-aba-all']);
+    wrapper.unmount();
+  });
+
   it('só a aba escolhida entra no Tab; todas apontam o painel', () => {
     const wrapper = montar('unassigned');
     expect(abas(wrapper).map(aba => aba.attributes('tabindex'))).toEqual([
