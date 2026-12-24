@@ -371,8 +371,14 @@ const agir = async (comentario, chamada, sucesso, pronto = () => {}) => {
     const codigo = error?.response?.data?.error;
     if (codigo === 'needs_permission') {
       // O motivo (#4093) vem da leitura: com o login vencido, o aviso pede para entrar.
+      const aberto = () => `${perfilId.value}/${postId.value}`;
+      const recusado = aberto();
       await lerPost().catch(() => {});
-      comentarios.value = { ...comentarios.value, status: 'needs_permission' };
+      if (recusado === aberto())
+        comentarios.value = {
+          ...comentarios.value,
+          status: 'needs_permission',
+        };
     } else
       useAlert(
         t(

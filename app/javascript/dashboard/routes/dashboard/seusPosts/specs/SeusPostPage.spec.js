@@ -464,6 +464,40 @@ describe('Seus posts: o post (#2305)', () => {
     ).toBe('login');
   });
 
+  it('trocou de post enquanto o motivo era lido: a recusa não cai no post novo (#4093)', async () => {
+    responder();
+    SeusPostsAPI.reply.mockRejectedValue({
+      response: { status: 422, data: { error: 'needs_permission' } },
+    });
+    const wrapper = await montar();
+    let soltar;
+    SeusPostsAPI.getPost.mockReturnValueOnce(
+      new Promise((_, recusar) => {
+        soltar = recusar;
+      })
+    );
+    await wrapper
+      .find('[data-seus-posts-comentario="1"] [data-seus-posts-acao]')
+      .trigger('click');
+    await wrapper
+      .find('[data-seus-posts-comentario="1"] textarea')
+      .setValue('Tem sim!');
+    await wrapper
+      .find('[data-seus-posts-comentario="1"] form')
+      .trigger('submit');
+    await flushPromises();
+
+    route.params = { ...route.params, postId: '17900000000000002' };
+    await flushPromises();
+    soltar(new Error('rede'));
+    await flushPromises();
+    route.params = { ...route.params, postId: '17900000000000001' };
+
+    expect(
+      wrapper.findComponent({ name: 'FaltaLiberarInstagram' }).exists()
+    ).toBe(false);
+  });
+
   it('sem a permissão de comentários no Instagram: o aviso vem logo abaixo do topo, e a lista vazia sai', async () => {
     responder({
       comments: lista([], {

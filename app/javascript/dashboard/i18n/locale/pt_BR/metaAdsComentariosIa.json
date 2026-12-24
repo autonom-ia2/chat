@@ -99,7 +99,7 @@
         "LOGIN": {
           "BOTAO": "Pedir ajuda por e-mail",
           "ASSUNTO": "O botão Entrar no Instagram não abriu (conta {conta})",
-          "INTRO": "Olá! Em Cuidar dos comentários, o botão “Entrar no Instagram” não abriu o login do Instagram.",
+          "INTRO": "Olá! O botão “Entrar no Instagram” não abriu o login do Instagram.",
           "FRASE": "O botão Entrar no Instagram não abriu o login do Instagram {perfil}. Conta: {conta} ({id}). Quem pede: {quem}."
         },
         "SE_NAO_ABRIR": "Se o seu e-mail não abrir, copie o pedido e mande para:",

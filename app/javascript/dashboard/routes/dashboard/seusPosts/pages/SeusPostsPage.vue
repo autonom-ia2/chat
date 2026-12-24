@@ -95,7 +95,7 @@ const carregar = async () => {
     const status = error?.response?.status;
     // Perfil do endereço que não é mais da conta: volta para o primeiro perfil.
     if (status === 404 && route.query.perfil) {
-      mudarQuery({ perfil: undefined });
+      mudarQuery({ perfil: undefined, liberou: undefined });
       return;
     }
     erro.value = status === 403 ? 'acesso' : 'rede';

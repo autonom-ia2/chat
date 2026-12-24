@@ -1,6 +1,7 @@
 // Login único (#2338): o que já funciona depois de entrar uma vez com o Facebook. Cada recurso precisa da conta de
 // anúncios (sempre ligada aqui), da Página ou do Instagram dela, e de uma permissão que a pessoa pode ter desmarcado
-// na janela da Meta. Ordem: o que mais se usa primeiro.
+// na janela da Meta. Ordem: o que mais se usa primeiro, e por
+// último os comentários do Instagram, que ainda dependem da liberação.
 const RECURSOS = [
   { chave: 'SPEND', precisa: null, permissao: 'ads_read' },
   { chave: 'CREATE', precisa: 'page', permissao: 'ads_management' },
@@ -17,14 +18,14 @@ const RECURSOS = [
   { chave: 'FORMS', precisa: 'page', permissao: 'leads_retrieval' },
   { chave: 'POSTS', precisa: 'page', permissao: 'read_insights' },
   {
-    chave: 'COMMENTS_INSTAGRAM',
-    precisa: 'instagram',
-    permissao: 'instagram_manage_comments',
-  },
-  {
     chave: 'MESSAGES_INSTAGRAM',
     precisa: 'instagram',
     permissao: 'instagram_manage_messages',
+  },
+  {
+    chave: 'COMMENTS_INSTAGRAM',
+    precisa: 'instagram',
+    permissao: 'instagram_manage_comments',
   },
 ];
 

@@ -73,9 +73,13 @@ const linkDeSeusPosts = (query = {}) => {
   });
   return `${window.location.origin}${caminho}`;
 };
+// O login que não abriu continua dito enquanto a pessoa tenta de novo.
+const naoAbriu = ref(false);
+const pediuAjuda = ref(false);
+
 const pedido = reactive(
   usePedidoDaLiberacao(() => ({
-    caso: 'liberar',
+    caso: naoAbriu.value && pediuAjuda.value ? 'login' : 'liberar',
     perfil: arroba.value,
     caixaId: props.caixaId,
     link: linkDeSeusPosts({ liberou: '1' }),
@@ -86,16 +90,6 @@ const pedido = reactive(
 const linkParaQuemPode = () => linkDeSeusPosts() || window.location.href;
 const { copiado: linkCopiado, copiar: copiarLink } =
   useCopiarLink(linkParaQuemPode);
-
-// O login que não abriu continua dito enquanto a pessoa tenta de novo.
-const naoAbriu = ref(false);
-const pediuAjuda = ref(false);
-watch(falha, valor => {
-  if (!valor) return;
-  naoAbriu.value = true;
-  // O servidor recusou: tentar de novo não resolve.
-  if (valor === 'suporte') pediuAjuda.value = true;
-});
 
 const loginVenceu = computed(() => props.motivo === 'login');
 const doLogin = computed(() => {
@@ -114,6 +108,13 @@ const estado = computed(() => {
 });
 watch(estado, valor => {
   if (['pediu', 'copiou'].includes(valor)) emit('pediu');
+});
+watch(falha, valor => {
+  if (!valor) return;
+  // O servidor recusou: tentar de novo não resolve, e o passo vira o pedido. Quem já estava no pedido lê que não deu.
+  const jaPedia = ['pedir', 'copiar'].includes(estado.value);
+  naoAbriu.value = true;
+  pediuAjuda.value = valor === 'suporte' && !jaPedia;
 });
 
 const DO_INSTAGRAM = 'i-ri-instagram-line';
@@ -154,12 +155,7 @@ const botao = computed(() => {
     case 'copiar':
       return { label, icon: 'i-lucide-copy', fazer: pedido.copiar };
     case 'copiou':
-      return {
-        leve: true,
-        label,
-        icon: pedido.copiado ? feito : 'i-lucide-copy',
-        fazer: pedido.copiar,
-      };
+      return { leve: true, label, icon: 'i-lucide-copy', fazer: pedido.copiar };
     case 'sem_acesso':
     case 'sem_acesso_caiu':
       return {
@@ -184,6 +180,8 @@ const link = computed(() => {
   if (!props.volta) return null;
   if (estado.value === 'nao_deu')
     return { label: t(`${KEY}.PEDIR_AJUDA`), fazer: pedirAjuda };
+  // Acabou de entrar e nada mudou, ou o login não abre: entrar de novo seria um círculo. Fica só o pedido.
+  if (props.conexao === 'ok' || pediuAjuda.value) return null;
   if (!['pedir', 'copiar'].includes(estado.value)) return null;
   return {
     label: t(`${KEY}.${indo.value ? 'ABRINDO' : 'JA_LIBEROU'}`),

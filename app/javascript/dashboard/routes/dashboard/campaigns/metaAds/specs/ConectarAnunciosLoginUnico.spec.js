@@ -537,8 +537,8 @@ describe('recursosDoLogin', () => {
       { chave: 'CREATE', falta: null },
       { chave: 'COMMENTS_FACEBOOK', falta: null },
       { chave: 'POSTS', falta: 'PERMISSION' },
-      { chave: 'COMMENTS_INSTAGRAM', falta: 'INSTAGRAM_TAP' },
       { chave: 'MESSAGES_INSTAGRAM', falta: 'INSTAGRAM_TAP' },
+      { chave: 'COMMENTS_INSTAGRAM', falta: 'INSTAGRAM_TAP' },
     ]);
   });
 
@@ -550,8 +550,8 @@ describe('recursosDoLogin', () => {
       pelaPagina: true,
     }).filter(item => item.chave.endsWith('INSTAGRAM'));
     expect(instagram).toEqual([
-      { chave: 'COMMENTS_INSTAGRAM', falta: 'PERMISSION' },
       { chave: 'MESSAGES_INSTAGRAM', falta: null },
+      { chave: 'COMMENTS_INSTAGRAM', falta: 'PERMISSION' },
     ]);
     const pedida = recursosDoLogin({
       page,
@@ -559,8 +559,8 @@ describe('recursosDoLogin', () => {
       pelaPagina: true,
     }).filter(item => item.chave.endsWith('INSTAGRAM'));
     expect(pedida).toEqual([
-      { chave: 'COMMENTS_INSTAGRAM', falta: 'RELEASE' },
       { chave: 'MESSAGES_INSTAGRAM', falta: null },
+      { chave: 'COMMENTS_INSTAGRAM', falta: 'RELEASE' },
     ]);
     const semFlag = recursosDoLogin({ page }).filter(item =>
       item.chave.endsWith('INSTAGRAM')

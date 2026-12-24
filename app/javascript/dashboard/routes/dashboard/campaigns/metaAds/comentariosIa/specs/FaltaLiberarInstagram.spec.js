@@ -175,7 +175,9 @@ describe('FaltaLiberarInstagram (#4093)', () => {
     expect(wrapper.find('[data-falta-liberar-texto]').text()).toBe(
       'Entre com o @loja, e os comentários aparecem aqui.'
     );
-    expect(estado(montar({ liberou: true, conexao: 'ok' }))).toBe('pedir');
+    const entrou = montar({ liberou: true, conexao: 'ok' });
+    expect(estado(entrou)).toBe('pedir');
+    expect(link(entrou).exists()).toBe(false);
   });
 
   it('voltou do login sem conectar: entrar de novo, ou pedir ajuda', async () => {
@@ -208,6 +210,24 @@ describe('FaltaLiberarInstagram (#4093)', () => {
     await tocar(botao(wrapper));
 
     expect(estado(wrapper)).toBe('pedir');
+    // O pedido diz o que houve: foi o login que não abriu.
+    await tocar(botao(wrapper));
+    expect(decodeURIComponent(abrir.mock.calls[0][0])).toContain(
+      'O botão “Entrar no Instagram” não abriu'
+    );
+  });
+
+  it('já estava no pedido e o login não abriu: a tela diz que não deu, em vez de ficar igual', async () => {
+    instagramClient.generateAuthorization.mockRejectedValue({
+      response: { status: 422, data: {} },
+    });
+    const wrapper = montar();
+    await tocar(link(wrapper));
+    expect(estado(wrapper)).toBe('nao_deu');
+
+    await tocar(link(wrapper));
+    expect(estado(wrapper)).toBe('pedir');
+    expect(link(wrapper).exists()).toBe(false);
   });
 
   it('quem não pode liberar copia o link de Seus posts desta caixa, com o texto do motivo', async () => {

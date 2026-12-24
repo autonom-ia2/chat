@@ -390,6 +390,15 @@ describe('Seus posts (#2304)', () => {
     });
   });
 
+  it('o Instagram do link da equipe sumiu: o primeiro perfil abre sem o "liberou" dele (#4093)', async () => {
+    route.query = { perfil: 'instagram-99', liberou: '1' };
+    SeusPostsAPI.get.mockRejectedValueOnce({ response: { status: 404 } });
+    responder(instagram());
+    await montar();
+
+    expect(route.query.liberou).toBeUndefined();
+  });
+
   it('Meta fora no perfil: "Tentar de novo" só nele', async () => {
     responder({
       id: 'instagram-1',

@@ -99,7 +99,7 @@
         "LOGIN": {
           "BOTAO": "Ask for help by email",
           "ASSUNTO": "The Sign in to Instagram button didn’t open (account {conta})",
-          "INTRO": "Hi! In Take care of comments, the “Sign in to Instagram” button didn’t open the Instagram sign-in.",
+          "INTRO": "Hi! The “Sign in to Instagram” button didn’t open the Instagram sign-in.",
           "FRASE": "The Sign in to Instagram button didn’t open the sign-in of Instagram {perfil}. Account: {conta} ({id}). Requested by: {quem}."
         },
         "SE_NAO_ABRIR": "If your email doesn’t open, copy the request and send it to:",
