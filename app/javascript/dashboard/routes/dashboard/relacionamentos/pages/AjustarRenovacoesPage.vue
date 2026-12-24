@@ -7,11 +7,9 @@ import Banner from 'dashboard/components-next/banner/Banner.vue';
 import Button from 'dashboard/components-next/button/Button.vue';
 import {
   FALTAS,
-  MENSAGENS,
   faltaNosAjustes,
   ondeFicam,
   quantosEntram,
-  temMensagens,
 } from '../carteira/ajustesDaRenovacao';
 import { chaveDaRecusa } from '../carteira/recusas';
 import { useAjustesDaRenovacao } from '../carteira/useAjustesDaRenovacao';
@@ -21,17 +19,17 @@ import {
   useCriarFunilDeRenovacoes,
 } from '../carteira/useCriarFunilDeRenovacoes';
 import { usePodeAjustarRenovacoes } from '../carteira/usePodeAjustarRenovacoes';
+import { SITUACAO, situacaoDoAviso } from '../carteira/avisoAoCliente';
 import { ESTADOS_DA_FICHA as ESTADOS } from '../ficha/useEstadoDaFicha';
 import { ABA_SEGUROS } from '../fonte/gruposDeSeguros';
 import { pecaPedida } from '../fonte/modoCarteira';
 import { usarDemo } from '../fonte/modoDemo';
 import { renovacoesFonte } from '../fonte/renovacoesFonte';
 import ErroComTentarDeNovo from '../components/comum/ErroComTentarDeNovo.vue';
-import EsqueletoDeLista from '../components/comum/EsqueletoDeLista.vue';
 import VazioComUmBotao from '../components/comum/VazioComUmBotao.vue';
 import AvisoVivo from '../components/ficha/AvisoVivo.vue';
 import VoltarDoTrazer from '../components/carteira/trazer/VoltarDoTrazer.vue';
-import CartoesDeEscolha from '../components/trazer/CartoesDeEscolha.vue';
+import AvisoAoCliente from '../components/carteira/renovacao/AvisoAoCliente.vue';
 import CampoDeDias from '../components/carteira/renovacao/CampoDeDias.vue';
 import CartaoDeAjuste from '../components/carteira/renovacao/CartaoDeAjuste.vue';
 import CotacaoDaRenovacao from '../components/carteira/renovacao/CotacaoDaRenovacao.vue';
@@ -39,14 +37,18 @@ import DialogoDeConfirmacao from '../components/carteira/DialogoDeConfirmacao.vu
 import OndeFicamAsRenovacoes from '../components/carteira/renovacao/OndeFicamAsRenovacoes.vue';
 
 // #2898 — "Ajustar renovações": em que funil a renovação de cada seguro
-// aparece, quantos dias antes do fim e se as mensagens antes de vencer saem. Um
-// cartão por pergunta e uma ação só: Salvar, sempre ligado (sem mudança, ou
-// faltando algo, o clique diz o que é e leva o foco até lá). Dias e mensagens
-// já vêm respondidos; enquanto ninguém escolhe o funil, nenhuma renovação
-// aparece. O cartão das mensagens só existe quando o servidor manda a escolha
-// (a conta que tem as mensagens de renovação): sem ela, nada é mostrado no
-// lugar. Quem não pode mudar (carteira/usePodeAjustarRenovacoes.js) lê a
-// escolha de hoje e não vê Salvar. Quem o servidor não deixa nem ler (401 ou
+// aparece e quantos dias antes do fim. Um cartão por pergunta e um Salvar,
+// sempre ligado (sem mudança, ou faltando algo, o clique diz o que é e leva o
+// foco até lá). Os dias já vêm respondidos, e a pergunta deles só aparece com o
+// funil escolhido; enquanto ninguém escolhe, nenhuma renovação aparece.
+// #4143 — em cima, "Lembrar o cliente no WhatsApp" (AvisoAoCliente.vue): o toque
+// liga e já guarda, sem passar pelo Salvar e sem precisar de funil. As
+// perguntas da equipe ficam resumidas numa frase, com "Mudar"; elas já vêm
+// abertas quando falta escolher o funil, quando ele parou de servir e com a
+// cotação da renovação ligada. A barra do Salvar só aparece quando a pessoa
+// mexe nelas; salvou ou cancelou, a tela volta ao resumo.
+// Quem não pode mudar (carteira/usePodeAjustarRenovacoes.js) lê como está o
+// lembrete e a escolha de hoje, e não vê Salvar. Quem o servidor não deixa nem ler (401 ou
 // 403) lê que não tem acesso e ganha o "Voltar": "tente de novo" nunca
 // resolveria. Conta sem a carteira de seguros não chama rota nenhuma e volta
 // para a lista.
@@ -61,8 +63,7 @@ import OndeFicamAsRenovacoes from '../components/carteira/renovacao/OndeFicamAsR
 // (carteira/useCriarFunilDeRenovacoes.js, o mesmo caminho do CRM com o modelo
 // Renovação). Criado, o funil e a primeira etapa já ficam escolhidos, e o
 // recado no cartão pede só o Salvar. A tela não salva sozinha: a regra dela é
-// uma ação só, Salvar, e a pessoa ainda vê os dias e as mensagens antes de
-// guardar. Na demonstração a conta sempre tem funis, e o botão não existe.
+// uma ação só, Salvar, e a pessoa ainda vê os dias antes de guardar. Na demonstração a conta sempre tem funis, e o botão não existe.
 // Se o funil nasceu mas uma etapa falhou (carteira/useCriarFunilDeRenovacoes.js,
 // FUNIL_INCOMPLETO), "tente de novo" criaria outro funil: o recado manda
 // conferir o funil no CRM, e o que nasceu fica escolhido. "Tente de novo" é só
@@ -114,15 +115,81 @@ const podeCriarFunil = computed(
 const temFunilQueServe = computed(
   () => tela.jaEscolheu.value && !tela.funilParou.value
 );
-// O cartão das mensagens só é montado quando o servidor manda a escolha.
-const comMensagens = computed(() => temMensagens(rascunho.value));
 // O da cotação, quando a chave dela está ligada na conta.
 const comCotacao = computed(() => Boolean(conta.value?.cotacaoLiberada));
 
-const opcoesDeMensagens = computed(() => [
-  { id: MENSAGENS.MANDAR, rotulo: ta('MENSAGENS.MANDAR') },
-  { id: MENSAGENS.NAO_MANDAR, rotulo: ta('MENSAGENS.NAO_MANDAR') },
-]);
+// #4143 — as perguntas da equipe: abertas quando falta escolher o funil, quando
+// a pessoa tocou em "Mudar" ou com a cotação, que tem o próprio cartão.
+const mudando = ref(false);
+const equipeAberta = computed(
+  () => mudando.value || !temFunilQueServe.value || comCotacao.value
+);
+// Na primeira escolha, a etapa e os dias já vêm prontos: a pessoa escolhe só o
+// funil e lê onde e quando as renovações vão aparecer. Mudar isso é o "Mudar".
+const primeiraEscolha = computed(
+  () => !temFunilQueServe.value && !comCotacao.value
+);
+const vaoAparecer = computed(() => {
+  const escolha = ondeFicam(conta.value.funis, rascunho.value);
+  const { dias } = rascunho.value;
+  return primeiraEscolha.value && escolha
+    ? t(
+        'AVISO_DE_RENOVACAO.EQUIPE.VAO_APARECER',
+        { ...escolha, count: dias },
+        dias
+      )
+    : '';
+});
+const apoioDaEquipe = computed(() =>
+  temFunis.value && !tela.funilParou.value
+    ? t('AVISO_DE_RENOVACAO.EQUIPE.ESCOLHA')
+    : ''
+);
+const rotuloDeSalvar = computed(() => {
+  if (comCotacao.value) return ta('SALVAR');
+  return primeiraEscolha.value
+    ? t('AVISO_DE_RENOVACAO.EQUIPE.SALVAR_FUNIL')
+    : t('AVISO_DE_RENOVACAO.EQUIPE.SALVAR');
+});
+const botaoMudar = useTemplateRef('botaoMudar');
+const resumoDaEquipe = computed(() => {
+  const escolha = ondeFicam(conta.value.funis, tela.salvos.value);
+  const dias = tela.salvos.value?.dias;
+  return escolha
+    ? t('AVISO_DE_RENOVACAO.EQUIPE.RESUMO', { ...escolha, count: dias }, dias)
+    : '';
+});
+
+const ERRO_DO_AVISO = {
+  ligar: () => t('AVISO_DE_RENOVACAO.NAO_LIGOU'),
+  autorizar: () => t('AVISO_DE_RENOVACAO.NAO_AUTORIZOU'),
+  desligar: () => t('AVISO_DE_RENOVACAO.NAO_DESLIGOU'),
+  mudar: () => t('AVISO_DE_RENOVACAO.NAO_MUDOU'),
+  pedir: () => t('AVISO_DE_RENOVACAO.NAO_PEDIU'),
+};
+const erroDoAviso = computed(
+  () => ERRO_DO_AVISO[tela.erroDoAviso.value]?.() ?? ''
+);
+const conectarWhatsapp = () => router.push({ name: 'settings_inbox_new' });
+// A aba Conexão do WhatsApp que caiu já mostra o QR.
+const reconectarWhatsapp = inboxId =>
+  router.push({
+    name: 'settings_inbox_show',
+    params: { inboxId, tab: 'connection' },
+  });
+
+// Para quem só lê: ligado e saindo, ligado e parado, ou desligado.
+const SAINDO = [SITUACAO.LIGADO, SITUACAO.EM_ANALISE];
+const DESLIGADO = [SITUACAO.DESLIGADO, SITUACAO.SEM_WHATSAPP];
+const lembreteDeHoje = computed(() => {
+  const situacao = situacaoDoAviso(conta.value.aviso);
+  if (DESLIGADO.includes(situacao)) {
+    return t('AVISO_DE_RENOVACAO.SO_VER.DESLIGADO');
+  }
+  return SAINDO.includes(situacao)
+    ? t('AVISO_DE_RENOVACAO.SO_VER.LIGADO')
+    : t('AVISO_DE_RENOVACAO.SO_VER.PARADO');
+});
 
 // "Com 60 dias, 12 seguros já entram em renovação."
 const efeito = computed(() => {
@@ -156,6 +223,27 @@ const semRecado = () => {
 const mudar = novo => {
   rascunho.value = novo;
   semRecado();
+};
+// A barra do Salvar: com algo mexido, com a pessoa em "Mudar" ou com um recado.
+const comBarra = computed(
+  () => mudando.value || tela.mudou.value || Boolean(recado.value.tipo)
+);
+const abrirEquipe = async () => {
+  semRecado();
+  mudando.value = true;
+  await nextTick();
+  onde.value?.focar(FALTAS.FUNIL);
+};
+// De volta ao resumo, com o foco no "Mudar".
+const fecharEquipe = async () => {
+  mudando.value = false;
+  await nextTick();
+  botaoMudar.value?.$el.focus();
+};
+const cancelar = () => {
+  tela.cancelar();
+  semRecado();
+  fecharEquipe();
 };
 const alertar = texto => {
   recado.value = { tipo: 'alerta', texto };
@@ -203,7 +291,11 @@ const salvar = async () => {
   }
   if (await tela.salvar()) {
     recadoDoFunil.value = SEM_RECADO;
-    recado.value = { tipo: 'feito', texto: ta('SALVO') };
+    recado.value = {
+      tipo: 'feito',
+      texto: t('AVISO_DE_RENOVACAO.EQUIPE.SALVO'),
+    };
+    fecharEquipe();
     return true;
   }
   const codigo = tela.recusa.value;
@@ -345,27 +437,39 @@ onMounted(async () => {
   >
     <main v-if="temCarteira" class="flex flex-col flex-1 overflow-y-auto">
       <div
-        class="flex flex-col flex-1 w-full max-w-3xl gap-6 px-5 pt-8 pb-10 mx-auto md:px-8 md:pt-10"
+        class="flex flex-col flex-1 w-full max-w-3xl gap-4 px-4 pt-8 pb-12 mx-auto md:gap-6 md:px-8"
       >
         <VoltarDoTrazer :aba="ABA_SEGUROS" />
-        <div class="flex flex-col gap-2">
-          <h1
-            data-titulo-da-tela
-            tabindex="-1"
-            class="m-0 text-3xl font-bold tracking-tight outline-none md:text-4xl text-n-slate-12"
-          >
-            {{ ta('TITULO') }}
-          </h1>
-          <p v-if="pronto" class="m-0 text-base text-n-slate-11">
-            {{ ta(temFunilQueServe ? 'APOIO' : 'APOIO_SEM_FUNIL') }}
-          </p>
-        </div>
+        <h1
+          data-titulo-da-tela
+          tabindex="-1"
+          class="m-0 text-3xl font-bold tracking-tight outline-none md:text-4xl text-n-slate-12"
+        >
+          {{ ta('TITULO') }}
+        </h1>
+        <!-- A região viva mora fora do que abre e fecha: nasce vazia, que é como
+             o leitor de tela anuncia o "Salvo." que chega. -->
+        <AvisoVivo :texto="recado.tipo === 'feito' ? recado.texto : ''" />
 
-        <EsqueletoDeLista
+        <!-- Os dois cartões que vêm. -->
+        <div
           v-if="tela.estado.value === ESTADOS.CARREGANDO"
-          :linhas="6"
           data-carteira="carregando"
-        />
+          role="status"
+          aria-busy="true"
+          class="flex flex-col gap-4 md:gap-6"
+        >
+          <span class="sr-only">
+            {{ t('RELACIONAMENTOS.COMUM.CARREGANDO') }}
+          </span>
+          <span
+            v-for="altura in ['h-48', 'h-24']"
+            :key="altura"
+            aria-hidden="true"
+            class="rounded-2xl bg-n-slate-3 dark:bg-n-slate-5 animate-pulse motion-reduce:animate-none"
+            :class="altura"
+          />
+        </div>
         <div
           v-else-if="tela.estado.value === ESTADOS.SEM_ACESSO"
           data-carteira="ajustes-sem-acesso"
@@ -385,17 +489,70 @@ onMounted(async () => {
           class="flex flex-col gap-4"
         >
           <p
+            data-carteira="lembrete-de-hoje"
+            class="m-0 text-lg text-n-slate-12"
+          >
+            {{ lembreteDeHoje }}
+          </p>
+          <p
             data-carteira="escolha-de-hoje"
             class="m-0 text-lg text-n-slate-12"
           >
             {{ escolhaDeHoje }}
           </p>
-          <Banner color="amber" data-carteira="sem-permissao">
-            {{ ta('SEM_PERMISSAO') }}
-          </Banner>
+          <p
+            data-carteira="sem-permissao"
+            class="m-0 text-base text-n-slate-11"
+          >
+            {{ t('AVISO_DE_RENOVACAO.SO_VER.MUDAR') }}
+          </p>
         </div>
         <template v-else>
-          <CartaoDeAjuste marca="ajuste-onde" :titulo="ta('ONDE.TITULO')">
+          <!-- Em "Mudar", a tela é só das perguntas da equipe. -->
+          <AvisoAoCliente
+            v-if="!mudando"
+            :aviso="conta.aviso"
+            :mudando="tela.mudandoAviso.value"
+            :erro="erroDoAviso"
+            @mudar="tela.mudarAviso"
+            @conectar="conectarWhatsapp"
+            @reconectar="reconectarWhatsapp"
+          />
+          <section
+            v-if="!equipeAberta"
+            data-carteira="resumo-da-equipe"
+            class="flex items-start justify-between gap-4 px-4 md:px-6"
+          >
+            <div class="flex flex-col min-w-0 gap-2">
+              <h2 class="m-0 text-base font-semibold text-n-slate-12">
+                {{ t('AVISO_DE_RENOVACAO.EQUIPE.TITULO') }}
+              </h2>
+              <p class="m-0 text-base text-n-slate-11">{{ resumoDaEquipe }}</p>
+              <p
+                v-if="recado.tipo === 'feito'"
+                data-carteira="ajustes-salvos"
+                class="m-0 text-base font-medium text-n-teal-11"
+              >
+                {{ recado.texto }}
+              </p>
+            </div>
+            <Button
+              ref="botaoMudar"
+              slate
+              faded
+              size="lg"
+              class="shrink-0"
+              data-carteira="mudar-equipe"
+              :label="t('AVISO_DE_RENOVACAO.EQUIPE.MUDAR')"
+              @click="abrirEquipe"
+            />
+          </section>
+          <CartaoDeAjuste
+            v-if="equipeAberta"
+            marca="ajuste-onde"
+            :titulo="t('AVISO_DE_RENOVACAO.EQUIPE.TITULO')"
+            :apoio="apoioDaEquipe"
+          >
             <Banner
               v-if="tela.funilParou.value"
               color="amber"
@@ -403,7 +560,9 @@ onMounted(async () => {
               data-carteira="funil-parou"
               :data-estado="tela.funilParou.value"
             >
-              {{ ta(`PAROU.${tela.funilParou.value}`) }}
+              <span class="text-n-slate-12">
+                {{ ta(`PAROU.${tela.funilParou.value}`) }}
+              </span>
             </Banner>
             <OndeFicamAsRenovacoes
               ref="onde"
@@ -413,10 +572,19 @@ onMounted(async () => {
               :id-do-aviso="`${id}-recado`"
               :pode-criar="podeCriarFunil"
               :criando="funilNovo.criando.value"
+              :so-funil="primeiraEscolha"
               @update:model-value="mudar"
               @abrir-crm="abrirCrm"
               @criar-funil="criarFunil"
             />
+            <p
+              v-if="vaoAparecer"
+              data-carteira="vao-aparecer"
+              aria-live="polite"
+              class="m-0 text-base text-n-slate-12"
+            >
+              {{ vaoAparecer }}
+            </p>
             <!-- A região viva nasce vazia (é assim que o leitor de tela anuncia
                  o texto que chega) e não ocupa lugar; o recado à vista vem à
                  parte. -->
@@ -438,8 +606,12 @@ onMounted(async () => {
             </p>
           </CartaoDeAjuste>
 
-          <template v-if="temFunis">
-            <CartaoDeAjuste marca="ajuste-dias" :titulo="ta('DIAS.TITULO')">
+          <template v-if="temFunis && equipeAberta">
+            <CartaoDeAjuste
+              v-if="rascunho.funilId && !primeiraEscolha"
+              marca="ajuste-dias"
+              :titulo="ta('DIAS.TITULO')"
+            >
               <div class="flex flex-col gap-2">
                 <label :for="`${id}-dias`" class="sr-only">
                   {{ ta('DIAS.ROTULO') }}
@@ -466,23 +638,6 @@ onMounted(async () => {
             </CartaoDeAjuste>
 
             <CartaoDeAjuste
-              v-if="comMensagens"
-              v-slot="{ rotuloId }"
-              marca="ajuste-mensagens"
-              :titulo="ta('MENSAGENS.TITULO')"
-            >
-              <CartoesDeEscolha
-                :opcoes="opcoesDeMensagens"
-                :model-value="rascunho.mensagens"
-                :rotulo-id="rotuloId"
-                @update:model-value="mudar({ ...rascunho, mensagens: $event })"
-              />
-              <p class="m-0 text-sm text-n-slate-11">
-                {{ ta('MENSAGENS.APOIO') }}
-              </p>
-            </CartaoDeAjuste>
-
-            <CartaoDeAjuste
               v-if="comCotacao"
               marca="ajuste-cotacao"
               :titulo="ta('COTACAO.TITULO')"
@@ -502,23 +657,22 @@ onMounted(async () => {
       </div>
 
       <footer
-        v-if="pronto && podeMudar && temFunis"
+        v-if="pronto && podeMudar && temFunis && equipeAberta && comBarra"
         class="sticky bottom-0 z-10 border-t border-n-weak bg-n-solid-1"
       >
         <div
-          class="flex flex-wrap items-center w-full max-w-3xl gap-3 ps-20 pe-5 pt-4 pb-[calc(1rem+env(safe-area-inset-bottom))] mx-auto md:ps-8 md:pe-8"
+          class="flex flex-wrap items-center w-full max-w-3xl gap-3 ps-20 pe-4 pt-4 pb-[calc(1rem+env(safe-area-inset-bottom))] mx-auto md:ps-8 md:pe-8"
         >
           <!-- Abaixo de `md` o conteúdo começa depois do canto do botão ☰ do
                app (fixo embaixo, no início da linha): `ps-20`, como a barra
-               de ação da lista. O "Salvo." mora numa região viva fixa (nasce
-               vazia); o alerta nasce com o texto, que é como o leitor de tela
-               o anuncia. -->
+               de ação da lista. O alerta nasce com o texto, que é como o leitor
+               de tela o anuncia. -->
           <p
+            v-if="recado.tipo === 'feito'"
             data-carteira="ajustes-salvos"
-            role="status"
             class="m-0 text-base font-medium basis-full text-n-teal-11"
           >
-            {{ recado.tipo === 'feito' ? recado.texto : '' }}
+            {{ recado.texto }}
           </p>
           <p
             v-if="recado.tipo === 'alerta'"
@@ -537,8 +691,17 @@ onMounted(async () => {
             :aria-describedby="
               recado.tipo === 'alerta' ? `${id}-recado` : undefined
             "
-            :label="ta('SALVAR')"
+            :label="rotuloDeSalvar"
             @click="salvar"
+          />
+          <Button
+            v-if="mudando || tela.mudou.value"
+            slate
+            faded
+            size="lg"
+            data-carteira="cancelar-ajustes"
+            :label="t('AVISO_DE_RENOVACAO.EQUIPE.CANCELAR')"
+            @click="cancelar"
           />
         </div>
       </footer>

@@ -45,9 +45,7 @@ module Autonomia::Agents::Operate::ChunkedDeliveryJob::CartoesAntesDoPedaco
     return :esperando_o_pdf if saida == :esperar
     return if saida == :pode
 
-    ::Autonomia::Agents::Operate::TelemetriaDoTurno.registrar(:fala_degradada, conversation_id: conversation.id, agent: agent_inbox.agent.id,
-                                                                               msg: reply_to_message_id, motivo: saida)
-    nil
+    Antes.degradada(conversation, cartoes, agent_id: agent_inbox.agent.id, msg: reply_to_message_id, motivo: saida)
   end
 
   # O pedaço 0 de novo, em ESPERA, só para conferir o canal. A marca do turno e a da fala ficam com a cadeia, como entre

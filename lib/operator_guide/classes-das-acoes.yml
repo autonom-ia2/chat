@@ -396,7 +396,7 @@ depende:
       - PUT inboxes/:id
   - motivo: >-
       Fecha as conversas que já passaram do prazo novo (conta), solta a campanha agora, gasta por consulta, grava
-      em outro sistema ou cota sozinho para o segurado (LigaQuemFala).
+      em outro sistema, cota sozinho para o segurado ou liga o lembrete da renovação (LigaQuemFala).
     acoes:
       - PATCH conta
       - PUT conta
@@ -636,6 +636,7 @@ parcial:
       has_children: o público criado fica.
     acoes:
       - POST campaign_journey/conversation_audiences/:id/save
+      - POST relacionamentos/publico
   - motivo: >-
       Lê as conversas do período num job, com a IA da própria conta, até o teto que a pessoa vê antes. As
       leituras feitas não voltam; o gasto é dela e fica visível, como na revisão de conversas do Guia.

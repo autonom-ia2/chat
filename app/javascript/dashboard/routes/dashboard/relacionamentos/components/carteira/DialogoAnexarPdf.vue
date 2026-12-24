@@ -143,7 +143,10 @@ defineExpose({
     <div
       data-carteira="guardar-pdf"
       class="flex flex-col"
-      :class="{ 'max-h-[max(26rem,calc(100dvh-5.5rem))]': comparando }"
+      :class="{
+        'max-h-[max(26rem,calc(100dvh-5.5rem-var(--guia-embaixo,0px)))]':
+          comparando,
+      }"
     >
       <div class="flex items-start justify-between gap-3">
         <h3

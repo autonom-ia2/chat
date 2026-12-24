@@ -57,6 +57,7 @@ describe Whatsapp::IncomingMessageWhatsappCloudService do
         expect(whatsapp_channel.inbox.messages.first.content).to eq('Check out my product!')
         expect(whatsapp_channel.inbox.messages.first.attachments.present?).to be false
         expect(whatsapp_channel.authorization_error_count).to eq(1)
+        expect(Channels::Whatsapp::HealthSyncJob).not_to have_been_enqueued
       end
     end
 

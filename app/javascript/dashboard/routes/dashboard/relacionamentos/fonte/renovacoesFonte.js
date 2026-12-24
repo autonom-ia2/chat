@@ -81,12 +81,17 @@ const fonteDemo = ({ estado, peca, carregarDemo, atraso }) => {
           .filter(seguro => estaValendo(seguro, agora))
           .map(seguro => diasParaTerminar(seguro, agora)),
         semPermissao: false,
+        aviso: dados.ajustes.avisoDaDemo(),
       };
       return { ...resposta, funilParou: funilParou(resposta) };
     },
     async salvar(novos) {
       const dados = await demo();
       return dados.ajustes.salvarAjustesNaDemo(novos);
+    },
+    async mudarAviso(novo) {
+      const dados = await demo();
+      return dados.ajustes.mudarAvisoNaDemo(novo);
     },
     async resultados() {
       const dados = await demo();

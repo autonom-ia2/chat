@@ -4,6 +4,8 @@ en:
   carteira:
     agente:
       cobertura_sem_resposta: 'The client asked about their insurance coverage and has not had an answer yet. Reply to them here.'
+      parcela_sem_resposta: 'The client asked about their insurance installments and has not had an answer yet. Reply to them here.'
+      pdf_sem_resposta: 'The client asked for the policy PDF and has not received it yet. Send it to them here.'
     renovacao:
       card:
         titulo: 'Renewal · %{seguradora}'
@@ -61,3 +63,6 @@ en:
       entraram:
         one: '1 insurance policy entered renewal today'
         other: '%{count} insurance policies entered renewal today'
+      pedido:
+        titulo: 'Your approval is needed'
+        texto: 'Approve the WhatsApp cost so the renewal reminder reaches your customers'

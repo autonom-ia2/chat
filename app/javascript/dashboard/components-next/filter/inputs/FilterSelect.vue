@@ -209,7 +209,7 @@ const keyboardAttrs = (isOpen, toggle) =>
         <input
           v-model="searchTerm"
           v-focus
-          class="w-full p-1.5 pl-8 rounded-lg text-n-slate-11 bg-n-alpha-1"
+          class="w-full p-1.5 pl-8 rounded-lg text-n-slate-11 bg-n-alpha-1 focus:outline focus:outline-1 focus:outline-n-brand"
           :placeholder="t('COMBOBOX.SEARCH_PLACEHOLDER')"
           :aria-label="
             keyboardNavigation ? t('COMBOBOX.SEARCH_PLACEHOLDER') : undefined

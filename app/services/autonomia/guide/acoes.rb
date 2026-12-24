@@ -196,14 +196,27 @@ class Autonomia::Guide::Acoes
     registro = identificador(resposta)
     auditar(acao, dados, registro)
     descartadas = ::Autonomia::Guide::Formatos::Retorno.new(acao, resposta).descartadas(conferencia)
-    Resultado.new(ok: true, mensagem: traduzir('done'), registro: registro, corpo: resposta.corpo,
-                  aviso: [descartadas, ao_ligar].compact.join(' ').presence)
+    avisos = [descartadas, relido(acao, dados, resposta, conferencia), ao_ligar]
+    Resultado.new(ok: true, mensagem: traduzir('done'), registro: registro, corpo: resposta.corpo, aviso: avisos.compact.join(' ').presence)
+  end
+
+  def relido(acao, dados, resposta, conferencia)
+    return unless pela_ficha?
+
+    ::Autonomia::Guide::ReleituraDaFicha.new(acao, @account, caminho: dados[:caminho], resposta: resposta).texto(conferencia.valores)
   end
 
   # Confere o corpo contra o formato da ação ANTES de chamar a plataforma, e
   # devolve a conferência com o corpo no envelope certo (#900).
   def conferir_corpo!(acao, dados) = conferencia(acao, dados).conferida!
-  def conferencia(acao, dados) = ::Autonomia::Guide::Formatos::Conferencia.new(acao, corpo_de(dados), conta: @account)
+
+  def conferencia(acao, dados)
+    ficha = ::Autonomia::Guide::Formatos::ChavesDaFicha.new(acao, @account) if pela_ficha?
+    ::Autonomia::Guide::Formatos::Conferencia.new(acao, corpo_de(dados), conta: @account, ficha: ficha)
+  end
+
+  # A chave certa da ficha e a releitura do que ficou (#4082). O passo da automação grava o que a pessoa montou, como está.
+  def pela_ficha? = true
 
   def garantir_permitida!(acao, dados = nil)
     raise Recusada, so_na_tela(acao) if SO_NA_TELA.key?(acao.to_s)

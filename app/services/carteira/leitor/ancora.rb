@@ -134,12 +134,28 @@ class Carteira::Leitor::Ancora
     valor if valor.is_a?(Integer) && valor.positive? && @paginas.any? { |pagina| pagina.centavos.include?(valor) }
   end
 
+  # A tabela que o PDF entrega coluna por coluna: as datas todas seguidas e, logo antes ou logo depois, o valor uma vez para
+  # cada uma, sem outra data nem outro valor no meio.
+  def em_colunas?(datas, valor)
+    return false unless datas.all? { |uma| data(uma) }
+
+    formas = datas.map { |uma| escritas(Date.iso8601(uma)) }
+    com_o_valor = colunas_da_pagina(datas.size).select { |janela| janela.last(datas.size) == [valor] * datas.size }
+    com_o_valor.any? { |janela| formas.all? { |uma| janela.intersect?(uma) } }
+  end
+
   # O valor está escrito logo depois de "R$" em alguma página?
   def com_cifrao?(valor)
     @paginas.any? { |pagina| pagina.centavos_com_cifrao.include?(valor) }
   end
 
   private
+
+  # Duas colunas seguidas, com `linhas` cada uma: na ordem da página e na ordem trocada.
+  def colunas_da_pagina(linhas)
+    janelas = @paginas.flat_map { |pagina| pagina.datas_e_valores.each_cons(linhas * 2).to_a }
+    janelas + janelas.map { |janela| janela.rotate(linhas) }
+  end
 
   # Os blocos do número, seguidos e na ordem; ou, quando o número é um bloco só, esse bloco partido por uma quebra de
   # linha que caiu num separador (Carteira::Leitor::Tokens#blocos_emendados_no_separador).

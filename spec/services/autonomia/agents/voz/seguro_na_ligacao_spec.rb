@@ -175,8 +175,84 @@ RSpec.describe Autonomia::Agents::Voz::SeguroNaLigacao, :aggregate_failures do
       Carteira::Coberturas.desistiu!(apolice.reload)
       allow(described_class).to receive(:sleep)
 
-      expect(described_class.leu?(apolice)).to be(false)
+      expect(described_class.leu?({ 'cobertura' => apolice })).to be(false)
       expect(described_class).not_to have_received(:sleep)
+    end
+  end
+
+  # #4146 — a parcela e a apólice, pedidas a quem está falando.
+  describe 'a parcela e o PDF' do
+    let(:volta) { Autonomia::Agents::Operate::CoberturaLidaJob }
+    let(:lidas) { { 'linhas' => [{ 'nome' => 'Vidros', 'contratada' => true }], 'pagamento' => { 'quantidade' => 10 }, 'so_dele' => true } }
+
+    around { |example| with_modified_env(AUTONOMIA_AGENTS_ENABLED: 'true') { example.run } }
+
+    before do
+      Autonomia::Agents::AgentInbox.create!(agent: agent, inbox: canal.inbox, account: account, agent_bot: create(:agent_bot, account: account))
+      reconhecer_pela_ficha
+      guardar_pdf_na(apolice)
+      allow(Carteira::Coberturas).to receive(:liberada?).and_return(true)
+    end
+
+    def lida!(guardado = lidas)
+      apolice.reload.update!(coberturas: guardado, coberturas_do_pdf: apolice.pdf.blob_id)
+    end
+
+    def pdfs = conversa.messages.reload.outgoing.select { |mensagem| mensagem.attachments.any? }
+
+    def evento(assunto) = Autonomia::Agents::Tools::EventoDaCobertura.do_pedido(apolice.reload, assunto)
+
+    it 'a parcela que a apólice diz é respondida na hora' do
+      lida!
+      resposta = consultar(parcela: true)
+
+      expect(resposta['situacao']).to eq('seguros')
+      expect(resposta['seguros'].sole['pagamento']).to include('quantas' => 10)
+    end
+
+    it 'o PDF sai no WhatsApp durante a ligação, e a agente só diz que mandou o que saiu' do
+      lida!
+      resposta = consultar(pdf: 'mandar')
+
+      expect(pdfs.sole.attachments.sole.file.blob).to eq(apolice.pdf.blob)
+      expect(resposta['enviado_na_ligacao']).to include('a apólice em PDF')
+      expect(resposta['pdf']).to include('enviado_na_ligacao')
+      expect(resposta['pdf']).not_to include('junto com a sua resposta')
+
+      expect(consultar(pdf: 'mandar')['pdf']).to eq(consulta::PDF_JA_FOI)
+      expect(consultar(pdf: 'mandar_de_novo')).to have_key('enviado_na_ligacao')
+      expect(consultar(pdf: 'mandar_de_novo')['pdf']).to eq(Carteira::SegurosParaOAgente::PDF_COM_A_EQUIPE)
+      expect(pdfs.size).to eq(2)
+    end
+
+    it 'o PDF que virou nota da equipe não é dito como enviado' do
+      lida!
+      conversa.update!(assignee: create(:user, account: account, role: :agent))
+
+      resposta = consultar(pdf: 'mandar')
+      expect(resposta).to have_key('nao_enviado')
+      expect(resposta).not_to have_key('enviado_na_ligacao')
+    end
+
+    it 'lido enquanto ele espera na linha, o PDF sai ali, e a volta que estava agendada não manda outro' do
+      allow(described_class).to receive(:sleep) { lida!(lidas) }
+
+      expect { expect(consultar(pdf: 'mandar')).to have_key('enviado_na_ligacao') }
+        .to have_enqueued_job(volta).with(conversa.id, include('assunto' => 'pdf')).once
+      expect(pdfs.size).to eq(1)
+      expect(evento('pdf').motivo_para_calar(conversa)).to eq('ja_respondida')
+      expect(evento('parcela').motivo_para_calar(conversa)).to be_nil
+    end
+
+    it 'não lido a tempo, segue por escrito depois da ligação, e cada assunto tem a volta dele' do
+      stub_const("#{described_class}::ESPERA", 0.seconds)
+
+      resposta = nil
+      expect { resposta = consultar(parcela: true, pdf: 'mandar') }.to have_enqueued_job(volta).twice
+      expect(resposta).to include('situacao' => 'lendo', 'pdf' => Carteira::SegurosParaOAgente::PDF_LENDO,
+                                  'orientacao' => described_class::ORIENTACOES[:lendo])
+      expect(pdfs).to be_empty
+      %w[parcela pdf].each { |assunto| expect(evento(assunto).motivo_para_calar(conversa)).to be_nil }
     end
   end
 

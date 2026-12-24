@@ -1,5 +1,5 @@
-# Onde ficam as renovações de uma conta (E5, #2898): o funil e a etapa em que o card de renovação nasce, quantos dias
-# antes do fim da vigência e se as mensagens ao cliente saem. Uma linha por conta (índice único no banco).
+# Onde ficam as renovações de uma conta (E5, #2898): o funil e a etapa em que o card de renovação nasce e quantos dias
+# antes do fim da vigência. Uma linha por conta (índice único no banco).
 #
 # Só vira card quando a escolha vale (`escolhida?`): funil e etapa guardados, e o funil ativo. O funil arquivado continua
 # guardado (arquivar só muda o status dele), mas não recebe card. O funil ou a etapa apagados somem daqui sem passar
@@ -14,6 +14,10 @@
 # `sozinho`), quem responde o segurado (`lia` ou `equipe`) e a caixa do WhatsApp oficial por onde as mensagens saem
 # (`inbox`). O banco só confere que a caixa existe; aqui se recusa a de outra conta. Se a conta pode escolher `robo` ou
 # `lia` (tem o Agente de Cotação) é regra de quem grava (Carteira::Renovacao::SalvarAjustes).
+#
+# O lembrete da renovação ao cliente (#4143, Carteira::Renovacao::AvisoAoCliente): `aviso_ligado_em` é desde quando a conta
+# manda (nula: desligado) e `aviso_inbox`, o WhatsApp por onde sai. Não depende do funil. A coluna `mensagens`, da E5, nasceu
+# com padrão em toda conta antes de existir mensagem para mandar: não diz se alguém ligou, e nada a lê.
 class Carteira::RenovacaoConfig < ApplicationRecord
   self.table_name = 'carteira_renovacao_configs'
 
@@ -42,8 +46,9 @@ class Carteira::RenovacaoConfig < ApplicationRecord
   belongs_to :stage, class_name: 'Crm::PipelineStage', optional: true
   belongs_to :user, optional: true
   belongs_to :inbox, optional: true
+  belongs_to :aviso_inbox, class_name: 'Inbox', optional: true, inverse_of: false
   # O aviso da carteira no sino tem esta linha como ator: sem ela, o aviso não tem o que abrir.
-  has_many :notifications, as: :primary_actor, dependent: :delete_all
+  has_many :notifications, as: :primary_actor, dependent: :delete_all, inverse_of: :primary_actor
 
   validates :account_id, uniqueness: true
   validates :dias_antes, numericality: { only_integer: true, in: DIAS }
@@ -54,6 +59,7 @@ class Carteira::RenovacaoConfig < ApplicationRecord
   validates :quem_envia, inclusion: { in: QUEM_ENVIA }
   validates :quem_responde, inclusion: { in: QUEM_RESPONDE }
   validate :caixa_da_conta, if: :will_save_change_to_inbox_id?
+  validate :caixa_do_aviso_da_conta, if: :will_save_change_to_aviso_inbox_id?
 
   # O aviso da carteira no sino (Notification `carteira_renovacao`) tem esta linha como ator: só o id, sem dado de cliente.
   def push_event_data
@@ -90,5 +96,9 @@ class Carteira::RenovacaoConfig < ApplicationRecord
 
   def caixa_da_conta
     errors.add(:inbox, :invalid) if inbox && inbox.account_id != account_id
+  end
+
+  def caixa_do_aviso_da_conta
+    errors.add(:aviso_inbox, :invalid) if aviso_inbox && aviso_inbox.account_id != account_id
   end
 end

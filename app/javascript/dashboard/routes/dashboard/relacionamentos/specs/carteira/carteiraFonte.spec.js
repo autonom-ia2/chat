@@ -90,6 +90,11 @@ describe('resumo e contagens', () => {
     expect(resumo).toEqual({
       total: await total({ grupo: 'todos' }),
       vence7: await total({ grupo: 'vence_7_dias' }),
+      oportunidades: [
+        { id: 'auto_sem_residencial', pessoas: expect.any(Number) },
+        { id: 'residencial_sem_auto', pessoas: expect.any(Number) },
+        { id: 'empresarial_sem_vida', pessoas: expect.any(Number) },
+      ],
     });
     expect(resumo.vence7).toBeGreaterThan(0);
   });
@@ -575,7 +580,11 @@ describe('estados da demonstração', () => {
   it.each(['vazio', 'sem-seguros', 'fora-do-segmento'])(
     '%s não tem seguro nenhum',
     async estado => {
-      expect(await fonte(estado).resumo()).toEqual({ total: 0, vence7: 0 });
+      expect(await fonte(estado).resumo()).toEqual({
+        total: 0,
+        vence7: 0,
+        oportunidades: [],
+      });
       expect(await fonte(estado).listar({ grupo: 'todos' })).toEqual({
         itens: [],
         total: 0,

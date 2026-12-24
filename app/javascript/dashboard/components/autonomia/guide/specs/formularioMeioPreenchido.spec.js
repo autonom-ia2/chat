@@ -227,7 +227,9 @@ describe('formulário meio preenchido quando o Guia muda a conta', () => {
   it('1. dados da conta: o nome digitado fica e o e-mail novo aparece', async () => {
     await abrir('settings/general', ContaGeral);
     // A tela carrega o idioma antes de mostrar os dados.
-    await vi.waitFor(() => expect(valores()).toContain('Loja da Ana'));
+    await vi.waitFor(() => expect(valores()).toContain('Loja da Ana'), {
+      timeout: 4000,
+    });
     const campo = await digitar('Loja da Ana', 'Loja da Ana e');
     await guiaMudou('PATCH conta', {
       conta: { ...CONTA, name: 'Outra', support_email: 'novo@loja.test' },

@@ -158,7 +158,7 @@ class WhatsappHybrid::SessionManager
   end
 
   def schedule_down_alert!(was_connected)
-    return unless was_connected && connection.routable_when_connected? && connection.down_alerted_at.nil?
+    return unless was_connected && connection.down_alerted_at.nil? && connection.o_que_para_sem_o_celular
 
     WhatsappHybrid::DownAlert.new(connection).agendar!
   end

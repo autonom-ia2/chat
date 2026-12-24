@@ -43,6 +43,20 @@ describe('DialogoDaCasa', () => {
     wrapper.unmount();
   });
 
+  // #4084: o foco no botão rola a caixa até o pé; a leitura começa pelo título.
+  it('abre pelo título, mesmo quando o foco rola a caixa', async () => {
+    const wrapper = montar();
+    const caixa = wrapper.find('dialog').element;
+    const seguro = wrapper.find('[data-seguro]').element;
+    seguro.addEventListener('focus', () => {
+      caixa.scrollTop = 120;
+    });
+    await wrapper.vm.abrir();
+    expect(document.activeElement).toBe(seguro);
+    expect(caixa.scrollTop).toBe(0);
+    wrapper.unmount();
+  });
+
   // Rodada 4: abrir de novo com o diálogo aberto troca o conteúdo; o foco vai ao primeiro campo marcado ou ao título,
   // para o leitor de tela dizer o que mudou.
   it('abrir com ele aberto põe o foco no campo marcado ou, sem campo, no título', async () => {
