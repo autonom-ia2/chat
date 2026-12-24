@@ -382,7 +382,7 @@ module Crm
           credential: credential,
           feature: 'follow_up', account: @card.account, pipeline: @card.pipeline
         )
-        context = (@context ||= Crm::Ai::ContextBuilder.new(card: @card, para: @follow_up.conversation).perform)
+        context = (@context ||= Crm::Ai::ContextBuilder.new(card: @card, para: (@follow_up.conversation unless reminder_mode?)).perform)
 
         composition = Crm::Ai::FollowUpComposer.new(
           card: @card,

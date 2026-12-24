@@ -12,9 +12,11 @@ RSpec.describe Crm::Memoria::Leitor::DepoisDaTroca, :aggregate_failures do
     conversation.reload
   end
 
+  # Sem mensagem de apoio, o banco só aceita o fato do sistema, da ferramenta ou da pessoa.
   def fato!(chave, provas)
+    fonte = provas.empty? ? 'sistema' : 'cliente'
     Crm::Memoria::Gravador.gravar!(account_id: account.id, contact_id: contact.id, escopo: 'card', card_id: card.id, tipo: 'fato', chave: chave,
-                                   valor: "valor de #{chave}", fonte: 'cliente', status: 'alegado', prova_message_ids: provas, gerado_por: 'teste')
+                                   valor: "valor de #{chave}", fonte: fonte, status: 'alegado', prova_message_ids: provas, gerado_por: 'teste')
   end
 
   def disse = mensagem!(conversation, content: 'oi').id
@@ -38,6 +40,7 @@ RSpec.describe Crm::Memoria::Leitor::DepoisDaTroca, :aggregate_failures do
     consultou!
     trocou_de_numero!
     fato!('registrado_tarde', [antiga])
+    fato!('apoio_misto', [antiga, disse])
     fato!('de_agora', [disse])
 
     expect(lidos).to eq(['de_agora'])

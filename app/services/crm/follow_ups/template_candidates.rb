@@ -31,7 +31,8 @@ module Crm
       # (Crm::FollowUps::TemplateRealValues, #1336). Sem card, igual a antes.
       def initialize(conversation:, card: nil)
         @conversation = conversation
-        @card = card
+        # Card de antes da troca de número da ficha (#4161): os valores dele não vão no modelo.
+        @card = card unless card && conversation && Carteira::CorteDoHistorico.de_antes?(card, conversation)
       end
 
       def perform

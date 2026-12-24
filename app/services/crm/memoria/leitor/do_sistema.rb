@@ -41,7 +41,8 @@ class Crm::Memoria::Leitor::DoSistema
   def faltam_no_pedido
     return [] if @card.nil?
 
-    preenchidas = Crm::MemoriaFato.vigentes.where(account_id: @card.account_id, card_id: @card.id).pluck(:chave) +
+    fatos = Crm::MemoriaFato.vigentes.where(account_id: @card.account_id, card_id: @card.id)
+    preenchidas = Crm::Memoria::Leitor::DepoisDaTroca.dos(fatos, @conversation).pluck(:chave) +
                   @card.custom_attributes.to_h.compact_blank.keys
     @catalogo.values.select { |chave| chave.obrigatoria? && chave.attribute_model == 'card_attribute' && preenchidas.exclude?(chave.chave) }
   end

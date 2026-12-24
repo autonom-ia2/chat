@@ -67,7 +67,7 @@ module Crm
           conversation_state: conversation_state,
           temporal: temporal_context,
           other_subjects: other_subjects
-        }.merge(memoria_payload).merge(pedido_anterior_payload)
+        }.merge(memoria_payload).merge(pedido_anterior_payload).merge(titulo_de_antes)
       end
 
       # #1975: o histórico de UMA conversa para a releitura da passagem (Crm::Ai::RevalidaPassagem), no mesmo formato e
@@ -90,8 +90,17 @@ module Crm
 
       private
 
+      # O instante da troca de número, quando há corte para a conversa que vai receber (#4161).
+      def corte
+        @corte = @para && Carteira::CorteDoHistorico.ultimo(@para) unless defined?(@corte)
+        @corte
+      end
+
       # O resumo é da conversa inteira.
-      def resumo = @para && Carteira::CorteDoHistorico.ultimo(@para) ? '' : ai_metadata['summary'].to_s
+      def resumo = corte ? '' : ai_metadata['summary'].to_s
+
+      # O card de antes da troca segue, mas a IA não lê o título dele. Sem corte, a entrada fica igual à de antes.
+      def titulo_de_antes = corte && @card.created_at < corte ? { card_title: '' } : {}
 
       def escopo_do_historico(conversation)
         escopo = Message.sem_importadas.where(conversation_id: conversation.id, private: false)
@@ -138,9 +147,10 @@ module Crm
         account = @card.account
         com_id = Crm::Ai::NaoENegocio.ligada?(account)
         linked = Crm::CardConversation.where(account_id: account.id, conversation_id: conversation_ids).select(:card_id)
-        account.crm_cards.open.where(conversation_id: conversation_ids).or(account.crm_cards.open.where(id: linked))
-               .where.not(id: [@card.id, *@fora]).includes(:pipeline, :stage).order(id: :desc).limit(MAX_OTHER_SUBJECTS)
-               .map { |card| outro_pedido(card, com_id) }
+        outros = account.crm_cards.open.where(conversation_id: conversation_ids).or(account.crm_cards.open.where(id: linked))
+                        .where.not(id: [@card.id, *@fora])
+        outros = outros.where(created_at: corte..) if corte
+        outros.includes(:pipeline, :stage).order(id: :desc).limit(MAX_OTHER_SUBJECTS).map { |card| outro_pedido(card, com_id) }
       end
 
       def outro_pedido(card, com_id)

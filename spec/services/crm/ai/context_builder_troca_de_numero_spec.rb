@@ -29,6 +29,14 @@ RSpec.describe Crm::Ai::ContextBuilder, :aggregate_failures do
   def lido(para: conversation) = described_class.new(card: card.reload, para: para&.reload).perform
   def textos(contexto) = contexto[:recent_messages].pluck(:content)
 
+  def outro_card(titulo)
+    account.crm_cards.create!(pipeline: pipeline, stage: pipeline.stages.first, title: titulo, contact: contact, inbox: inbox,
+                              primary_conversation: conversation)
+  end
+
+  # O que o modelo recebe para escrever ao cliente.
+  def enviado(contexto) = JSON.parse(Crm::Ai::FollowUpComposer.new(card: card, client: nil, context: contexto).send(:user_input))
+
   before { disse('de antes') }
 
   it 'quem escreve ao cliente lê a partir da troca, sem o resumo da conversa inteira; a equipe lê tudo' do
@@ -40,6 +48,19 @@ RSpec.describe Crm::Ai::ContextBuilder, :aggregate_failures do
     expect(lido[:summary]).to eq('')
     expect(textos(lido(para: nil))).to eq(['de antes', 'de agora'])
     expect(lido(para: nil)[:summary]).to eq('resumo da conversa inteira')
+  end
+
+  it 'o título do card e os outros pedidos de antes não vão ao texto; os de agora vão' do
+    consultou!
+    card
+    outro_card('Pedido de antes')
+    trocou_de_numero!
+    outro_card('Pedido de agora')
+
+    expect(enviado(lido)['card']['title']).to eq('')
+    expect(enviado(lido)['other_subjects'].pluck('title')).to eq(['Pedido de agora'])
+    expect(enviado(lido(para: nil))['card']['title']).to eq('Pedido')
+    expect(enviado(lido(para: nil))['other_subjects'].pluck('title')).to eq(['Pedido de agora', 'Pedido de antes'])
   end
 
   it 'na outra conversa do card, só corta aquela em que houve consulta' do
@@ -86,10 +107,10 @@ RSpec.describe Crm::Ai::ContextBuilder, :aggregate_failures do
       end
     end
 
-    def follow_up(origem)
+    def follow_up(origem, **dados)
       account.crm_follow_ups.create!(card: card, conversation: conversation, contact: contact, title: 'Retornar', due_at: 10.minutes.ago,
                                      timezone: 'UTC', automation_mode: :auto_send_message, created_by: admin,
-                                     metadata: { 'source' => origem, 'touch' => 1, 'message_body' => '...' })
+                                     metadata: { 'source' => origem, 'touch' => 1, 'message_body' => '...' }.merge(dados.stringify_keys))
     end
 
     def compor_as_duas!
@@ -116,6 +137,49 @@ RSpec.describe Crm::Ai::ContextBuilder, :aggregate_failures do
       expect(contextos.size).to eq(2)
       expect(contextos.map { |contexto| [contexto[:summary], contexto[:recent_messages]] }).to all(eq(['', []]))
       expect(Crm::Ai::QuoteVerifier.new(quote: 'de antes', messages: [])).not_to be_verified
+    end
+
+    it 'a sugestão para a equipe, no modo lembrete, lê tudo' do
+      consultou!
+      trocou_de_numero!
+      runner = Crm::FollowUps::AutoFollowupRunner.new(follow_up: follow_up('ai_followup'))
+      allow(runner).to receive(:reminder_mode?).and_return(true)
+      runner.send(:compose)
+
+      expect(contextos.map { |contexto| [contexto[:summary], textos(contexto)] }).to eq([['resumo da conversa inteira', ['de antes']]])
+    end
+
+    it 'o pedido de retorno guardado não vai ao texto depois da troca' do
+      consultou!
+      retorno = Crm::FollowUps::CallbackRunner.new(follow_up: follow_up('ai_callback', requested_at_text: 'sexta, sobre o carro'))
+      expect(retorno.send(:composer_context)['requested_at_text']).to eq('sexta, sobre o carro')
+
+      trocou_de_numero!
+      expect(retorno.send(:composer_context)['requested_at_text']).to be_nil
+    end
+
+    it 'o lembrete de um card de antes fica com a equipe; o de um card de agora sai como sempre' do
+      consultou!
+      lembrete = follow_up('service_reminder', kind: 'payment_due')
+      expect(Crm::FollowUps::CallbackRunner.new(follow_up: lembrete).precondition_fallback_reason).to be_nil
+
+      trocou_de_numero!
+      expect(Crm::FollowUps::CallbackRunner.new(follow_up: lembrete).perform).to have_attributes(status: :fallback, error: 'mudou_de_numero')
+      expect(Crm::FollowUps::EnvioForaDaJanela.aviso('mudou_de_numero')).to include(I18n.t('crm.service_reminders.aviso.mudou_de_numero'))
+
+      lembrete.update!(card: outro_card('Pedido de agora'))
+      expect(Crm::FollowUps::CallbackRunner.new(follow_up: lembrete.reload).precondition_fallback_reason).to be_nil
+    end
+
+    it 'o modelo com os dados do card não sai para um card de antes' do
+      runner = Crm::FollowUps::CallbackRunner.new(follow_up: follow_up('ai_callback'))
+      runner.instance_variable_set(:@send_mode, :choose_template)
+      recusou = { 'should_send' => false, 'decline_reason' => 'no_fitting_template' }
+      consultou!
+      expect(runner.precisa_do_modelo_do_tipo?(recusou)).to be(true)
+
+      trocou_de_numero!
+      expect(runner.precisa_do_modelo_do_tipo?(recusou)).to be(false)
     end
 
     it 'a composição que o pré-voo gravou antes da troca não é reusada; a de depois é' do
