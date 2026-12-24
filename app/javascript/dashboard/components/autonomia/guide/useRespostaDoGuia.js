@@ -97,21 +97,12 @@ export function useRespostaDoGuia({
   // escreveu bem quando o Guia terminava): a tela as busca depois, na ordem.
   // -> [{ id, pergunta }]
   const filaDepois = [];
-  // Os pedidos cujo desfecho esta tela já mostrou: a mensagem repetida, ou a que
-  // entrou no trabalho de outra aba, pode trazer um deles outra vez.
-  const entregues = new Set();
-  // A repetida cujo pedido falhou é buscada de novo: a pessoa tocou, e precisa ver
-  // no que deu.
-  const porNaFila = (pedido, id, pergunta) => {
-    if (pedido.repetida) entregues.delete(id);
-    filaDepois.push({ id, pergunta });
-  };
+  // A mensagem repetida, ou a que entrou no trabalho de outra aba, pode trazer um
+  // pedido cujo desfecho já está na conversa.
   const proximaDaFila = () => {
     const proxima = filaDepois.shift();
     const jaVeio =
-      proxima &&
-      (entregues.has(proxima.id) ||
-        messages.some(item => item.pedidoId === proxima.id));
+      proxima && messages.some(item => item.pedidoId === proxima.id);
     return jaVeio ? proximaDaFila() : proxima;
   };
   // As mensagens de uma conversa que esperam anexo subir, ou a vez delas
@@ -255,7 +246,6 @@ export function useRespostaDoGuia({
   // Uma resposta que já chegou: entra na conversa, e a tela que embute o Guia
   // fica sabendo o que ele fez (#859).
   const entregarResposta = (data, pedidoId, pergunta = null) => {
-    entregues.add(pedidoId);
     // A resposta fica antes das mensagens que a pessoa escreveu depois da última
     // rodada do Guia: elas viraram a pergunta seguinte.
     const antesDosPedidos = data.tardias || null;
@@ -277,6 +267,7 @@ export function useRespostaDoGuia({
         repetir,
         execucao,
         revisao,
+        pedidoId,
       });
       contarOQueFez(execucao);
     } else if (data.available && data.text) {
@@ -327,6 +318,7 @@ export function useRespostaDoGuia({
         content: aviso('AUTONOMIA_GUIDE.UNAVAILABLE'),
         execucao,
         revisao,
+        pedidoId,
         repetir,
       });
       contarOQueFez(execucao);
@@ -479,7 +471,7 @@ export function useRespostaDoGuia({
             deixarParaOPainel(pedido.junto_de, conta, { registroId, texto });
           return;
         }
-        porNaFila(pedido, pedido.junto_de, texto);
+        filaDepois.push({ id: pedido.junto_de, pergunta: texto });
         if (!ocupado.value) seguirFila(conta);
       } else {
         // A primeira pergunta abre a conversa no servidor.
@@ -490,7 +482,7 @@ export function useRespostaDoGuia({
           deixarParaOPainel(pedido.id, conta, { registroId, texto });
           return;
         }
-        porNaFila(pedido, pedido.id, texto);
+        filaDepois.push({ id: pedido.id, pergunta: texto });
         if (!ocupado.value) seguirFila(conta);
       }
     });

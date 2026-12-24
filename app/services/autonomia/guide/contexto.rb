@@ -148,6 +148,7 @@ class Autonomia::Guide::Contexto
   # {id, status}` na resposta) e busca o resto em `GET tarefas/:id`. A última vale.
   def tarefa_planejada(tarefa)
     @tarefa = { 'id' => tarefa.id, 'status' => tarefa.status }
+    marcar_no_turno
   end
 
   # #3158 (B8b) — a revisão de conversas que o Guia começou neste turno: a tela mostra o cartão dela (`revisao:
@@ -284,14 +285,18 @@ class Autonomia::Guide::Contexto
     @andamento_anterior.registros.each { |registro| lido({ id: registro }.to_json) }
   end
 
-  # Ligada ao turno já na abertura, com o acesso de quem pediu: se o processo cair depois, a tela e a retomada ainda
-  # sabem o que foi feito (#4083), e quem perder o acesso não ouve isso de novo.
+  # Ligada ao turno já na abertura: se o processo cair depois, a tela e a retomada ainda sabem o que foi feito (#4083).
   def abrir_execucao
-    ::Autonomia::Guide::Execucao.abrir(account: @account, user: @user).tap do |execucao|
-      turno = ::Autonomia::Guide::Turno.find_by(id: @turno_id) if @turno_id
-      acesso = ::Autonomia::Guide::AcessoDoTurno.new(@account_user).marca
-      turno&.update!(execution_id: execucao.id, diagnostico: turno.diagnostico.to_h.merge(::Autonomia::Guide::AcessoDoTurno::CHAVE => acesso))
-    end
+    ::Autonomia::Guide::Execucao.abrir(account: @account, user: @user).tap { |execucao| marcar_no_turno(execution_id: execucao.id) }
+  end
+
+  # Com o acesso de quem pediu: se o turno cair, quem perder o acesso não ouve de novo o que ele fez ou planejou.
+  def marcar_no_turno(**dados)
+    turno = ::Autonomia::Guide::Turno.find_by(id: @turno_id) if @turno_id
+    return if turno.nil?
+
+    acesso = ::Autonomia::Guide::AcessoDoTurno.new(@account_user).marca
+    turno.update!(**dados, diagnostico: turno.diagnostico.to_h.merge(::Autonomia::Guide::AcessoDoTurno::CHAVE => acesso))
   end
 
   # O nome do recurso é do catálogo ("conversations"), nunca dado da conta. JSON quebrado fica sem ele.

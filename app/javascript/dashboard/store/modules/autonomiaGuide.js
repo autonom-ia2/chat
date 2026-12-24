@@ -309,10 +309,15 @@ const devolverPergunta = (
 };
 
 // O texto das mensagens que viraram a pergunta seguinte, como o servidor a
-// montou: é o que o "Tentar de novo" dela manda outra vez.
+// montou: é o que o "Tentar de novo" dela manda outra vez. A que a tela não soube
+// que chegou entra pelo id com que saiu.
 const textoDosPedidos = pedidos =>
   state.messages
-    .filter(m => (pedidos || []).includes(m.pedidoJunto))
+    .filter(
+      m =>
+        m.message_type === 'user' &&
+        [m.pedidoJunto, m.idDoEnvio].some(id => (pedidos || []).includes(id))
+    )
     .map(m => m.message.content)
     .join('\n\n') || null;
 
@@ -389,6 +394,7 @@ const respostaDoTurno = (turno, avisos, pergunta = turno.pergunta) => {
       execucao: turno.execucao || null,
       graficos: turno.graficos || null,
       revisao: turno.revisao || null,
+      pedidoId: turno.pedido_id,
       ...semResposta(
         turno,
         turno.fora_do_ar ? avisos.indisponivel : avisos.falhou,

@@ -39,6 +39,22 @@ RSpec.describe Autonomia::Guide::Contexto do
     expect(contexto.leu?(caixa.id)).to be(false)
   end
 
+  # #4083 — o turno que cai depois de planejar uma tarefa longa guarda com que acesso ela nasceu.
+  it 'a tarefa planejada deixa no turno o acesso de quem pediu, mesmo se o turno falhar', :aggregate_failures do
+    pessoa = create(:user, account: conta, role: :agent)
+    create(:inbox_member, inbox: caixa, user: pessoa)
+    conversa = Autonomia::Guide::Conversa.create!(account: conta, user: pessoa, titulo: 'Contatos')
+    turno = Autonomia::Guide::Turno.abrir(conversa: conversa, pedido_id: SecureRandom.uuid, pergunta: 'arruma os contatos', tela: nil)
+    com_turno = described_class.new(account: conta, user: pessoa, turno_id: turno.id)
+
+    com_turno.tarefa_planejada(Autonomia::Guide::Tarefa.new(status: Autonomia::Guide::Tarefa::AMOSTRA_PRONTA))
+    Autonomia::Guide::Turno.falhar(turno.pedido_id, { 'erro' => 'StandardError' })
+    expect(turno.reload.diagnostico).to include('erro' => 'StandardError', 'acesso' => hash_including('caixas' => [caixa.id]))
+
+    InboxMember.find_by(inbox: caixa, user: pessoa).destroy!
+    expect(Autonomia::Guide::AcessoDoTurno.de(conta, pessoa).esconde?(turno)).to be(true)
+  end
+
   # #934 (AC-CT5) — uma ação em lote aponta registros pelo corpo. Um id chutado
   # ao lado dos lidos não passa, em qualquer rota.
   describe '#nao_lidos com o corpo' do
