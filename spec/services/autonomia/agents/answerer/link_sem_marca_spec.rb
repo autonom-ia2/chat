@@ -65,6 +65,17 @@ RSpec.describe Autonomia::Agents::Answerer::LinkSemMarca do
       .to eq('Acesse https://seguradora.exemplo/sinistro.')
   end
 
+  it 'com `:da_busca`, a citação sozinha na linha some com a linha, e fica quando é ela a resposta', :aggregate_failures do
+    citacao = '([gov.br](https://www.gov.br/samu?utm_source=openai))'
+    limpo = ->(texto) { described_class.limpar(texto, sem_citacao: :da_busca) }
+
+    expect(limpo.call("Ligue 192.\n#{citacao}")).to eq('Ligue 192.')
+    expect(limpo.call("Ligue 192.\n\n#{citacao}\n\nO seguro cobre terceiros.")).to eq("Ligue 192.\n\nO seguro cobre terceiros.")
+    expect(limpo.call("#{citacao}\n\nLigue 192.")).to eq('Ligue 192.')
+    expect(limpo.call("O site é este:\n#{citacao}")).to eq("O site é este:\nhttps://www.gov.br/samu")
+    expect(limpo.call(citacao)).to eq('https://www.gov.br/samu')
+  end
+
   it 'com sem_citacao, a citação que a frase anuncia com dois-pontos vira o link na linha de baixo', :aggregate_failures do
     anunciada = 'Está na central de ajuda da Justos: ([justos.com.br](https://www.justos.com.br/x?utm_source=openai))'
 

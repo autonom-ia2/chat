@@ -34,17 +34,21 @@ module Autonomia::Agents::Answerer::LinkSemMarca
     desde = 0
     while (meio = saida.index('](http', desde))
       abre, fecha = link_em(saida, meio)
-      if citacao?(saida, abre, fecha) && (!so_da_busca || da_busca?(saida[(meio + 2)...fecha]))
-        inicio = abre - 1
-        inicio -= 1 while inicio.positive? && saida[inicio - 1] == ' '
-        troca = troca_da_citacao(saida, inicio, fecha, saida[(meio + 2)...fecha])
-        saida[inicio..(fecha + 1)] = troca
-        desde = inicio + troca.length
-      else
-        desde = meio + 1
-      end
+      sai = citacao?(saida, abre, fecha) && (!so_da_busca || da_busca?(saida[(meio + 2)...fecha]))
+      desde = sai ? tirar_citacao(saida, abre, fecha, so_da_busca) : meio + 1
     end
     saida
+  end
+
+  # -> de onde a procura segue.
+  def tirar_citacao(saida, abre, fecha, so_da_busca)
+    inicio = abre - 1
+    inicio -= 1 while inicio.positive? && saida[inicio - 1] == ' '
+    return sem_a_linha(saida, inicio, fecha + 2) if so_da_busca && linha_de_sobra?(saida, inicio, fecha + 2)
+
+    troca = troca_da_citacao(saida, inicio, fecha, saida[(saida.index('](http', abre) + 2)...fecha])
+    saida[inicio..(fecha + 1)] = troca
+    inicio + troca.length
   end
 
   # A citação que fecha a linha e está sozinha nela, ou logo depois de "...:", é o link da resposta: fica o endereço
@@ -55,6 +59,23 @@ module Autonomia::Agents::Answerer::LinkSemMarca
     return "\n#{url}" if saida[inicio - 1] == ':'
 
     ''
+  end
+
+  # #4184: a citação da busca sozinha na linha, que ninguém anunciou com dois-pontos e que não é a resposta inteira.
+  def linha_de_sobra?(saida, inicio, depois)
+    return false unless (inicio.zero? || saida[inicio - 1] == "\n") && fim_da_linha?(saida, depois)
+
+    antes = saida[0...inicio].rstrip
+    antes.present? ? antes[-1] != ':' : saida[depois..].to_s.partition("\n").last.present?
+  end
+
+  # Tira a linha e a quebra que a separa do resto. -> de onde a procura segue.
+  def sem_a_linha(saida, inicio, depois)
+    inicio -= 1 while inicio.positive? && saida[inicio - 1].blank?
+    fim = saida.index("\n", depois) || saida.length
+    fim += 1 while inicio.zero? && fim < saida.length && saida[fim].blank?
+    saida[inicio...fim] = ''
+    inicio
   end
 
   # Depois de `depois`, até a quebra de linha, só espaço ou pontuação final.
