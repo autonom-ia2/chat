@@ -54,12 +54,13 @@ class Api::V1::Accounts::VendasNoDirectController < Api::V1::Accounts::BaseContr
     { waiting: VENDA::Esperando.new(account_user: Current.account_user).call, stopped: paradas, not_started: nao_comecaram }
   end
 
-  # O anúncio não guarda a caixa no pedido: vale a chave de mudar os anúncios, e a tela dele confere o resto. Por isso vai sem o texto.
+  # O post, só de caixa que a pessoa vê, como na tela dele (SeusPosts::Caixa#ve?). O anúncio não guarda a caixa no pedido: vale a chave de
+  # mudar os anúncios, e a tela dele confere o resto. Por isso vai sem o texto.
   def nao_comecaram
     pedidos = VENDA::Pedido.que_nao_deram(Current.account)
     return [] if pedidos.empty?
 
-    caixas = alcancaveis(pedidos.pluck('inbox_id').compact).ids
+    caixas = Current.user.assigned_inboxes.where(id: pedidos.pluck('inbox_id').compact).ids
     dela = pedidos.select { |pedido| pedido['kind'] == 'ad' ? muda_anuncio? : muda_post? && caixas.include?(pedido['inbox_id']) }
     dela.map do |pedido|
       trecho = pedido['sells_text'].truncate(TRECHO) if pedido['kind'] == 'post'

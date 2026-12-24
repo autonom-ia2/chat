@@ -87,6 +87,12 @@ RSpec.describe 'Vendas no Direct', type: :request do
     AccountUser.find_by(account: account, user: membro).update!(custom_role: cuida)
     pedir(:get, quem: membro)
     expect(response.parsed_body['not_started'].pluck('kind')).to eq(['post'])
+
+    # Gerenciar as caixas não abre a tela do post de uma caixa que ela não vê.
+    InboxMember.find_by(inbox: inbox, user: membro).destroy!
+    cuida.update!(permissions: %w[posts_manage inbox_manage])
+    pedir(:get, quem: membro)
+    expect(response.parsed_body['not_started']).to eq([])
   end
 
   it 'com a chave desligada, nada disso existe', :aggregate_failures do
