@@ -8,7 +8,8 @@
 # AS ETAPAS:
 # 1. Confere sem chamar a Akad: validade, pendência e parcelas.
 # 2. `preparando`: toma a vez. Outra chamada da mesma garantia, nesta cotação ou noutra, para aqui. Outra garantia do MESMO documento
-#    também, se houver uma ainda sem confirmação: pode ser a mesma, com outro nome.
+#    também, se houver uma ainda sem confirmação: pode ser a mesma, com outro nome. Num processo judicial, também a já emitida: duas
+#    garantias do mesmo processo não convivem (#4061).
 # 3. A proposta, que ainda não contrata nada. Preço ou parcela diferente do que o cliente aceitou, pendência, erro ou a
 #    cotação que venceu nesse meio-tempo: devolve a vez.
 # 4. Pergunta a quem chamou se o cliente ainda quer (`ainda_quer`): a proposta leva segundos, e ele pode ter escrito "espere".
@@ -84,12 +85,17 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::Emissao
       travar_o_documento
       da_garantia.create!(estado: Registro::PREPARANDO, tentativa: @tentativa, tentada_em: Time.current, parcelas: parcelas,
                           conversation_id: @cotacao.conversation_id, cotacao_id: @cotacao.id,
-                          proposta: @cotacao.cotacao.slice(*DA_PROPOSTA), aceite: @aceite,
+                          proposta: da_proposta, aceite: @aceite,
                           vence_em: @cotacao.cotacao.dig('garantia', 'fim').presence)
       irma_em_duvida
     end
   rescue ActiveRecord::RecordNotUnique
     ja_existente || resultado(:em_andamento)
+  end
+
+  # As dívidas ficam também na linha: a cotação some com a conversa, e a mesma dívida não pode ganhar outra apólice (`UmaPorProcesso`).
+  def da_proposta
+    @cotacao.cotacao.slice(*DA_PROPOSTA).merge(@cotacao.cotacao['garantia'].to_h.slice('dividas'))
   end
 
   # Sai sozinha no fim da transação, como em `ToolRun.travar!`.
@@ -101,7 +107,8 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::Emissao
 
   # Depois de tomar a vez, e só as de antes dela: de duas ao mesmo tempo, uma passa.
   def irma_em_duvida
-    irmas = do_documento.where.not(estado: Registro::EMITIDA).where(id: ...da_garantia.pick(:id))
+    irmas = do_documento.where(id: ...da_garantia.pick(:id))
+    irmas = irmas.where.not(estado: Registro::EMITIDA) unless SeguroGarantia::UmaPorProcesso.judicial?(@cotacao)
     irma = irmas.reject { |registro| registro.estado == Registro::PREPARANDO && !registro.em_curso?(EM_CURSO) }.first
     return if irma.nil?
 
@@ -206,9 +213,7 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::Emissao
   end
 
   def do_documento
-    documento = SeguroGarantia::ChavesDaGarantia.do_documento(@cotacao.chave_da_garantia)
-    outras = Registro.sanitize_sql_like("#{documento}#{SeguroGarantia::ChavesDaGarantia::SEPARADOR}")
-    Registro.where(account_id: @cotacao.account_id).where('chave_da_garantia = ? OR chave_da_garantia LIKE ?', documento, "#{outras}%")
+    SeguroGarantia::ChavesDaGarantia.do_mesmo_documento(Registro.where(account_id: @cotacao.account_id), @cotacao.chave_da_garantia)
   end
 
   def da_linha(registro)

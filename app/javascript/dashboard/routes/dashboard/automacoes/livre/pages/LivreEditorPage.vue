@@ -2,6 +2,7 @@
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router';
+import { useRascunhoNaTela } from 'dashboard/components/autonomia/guide/telaEmUso';
 import {
   useCanManage,
   usePermissionGranted,
@@ -314,12 +315,12 @@ const itemDaUrl = chave => {
     const { caminho, grupo } = onde;
     // A linha nova de um grupo que existe (3.novo) ou a primeira de um grupo
     // novo (grupo): sem valor, a tela começa a condição do zero.
-    const nova = caminho.at(-1) < 0;
-    const valor = nova ? null : noCaminho(filtros, caminho);
+    const linhaNova = caminho.at(-1) < 0;
+    const valor = linhaNova ? null : noCaminho(filtros, caminho);
     const grupoDe =
       caminho.length === 2 ? noCaminho(filtros, [caminho[0]]) : null;
     if (caminho.length === 2 && !grupoEditavel(grupoDe)) return null;
-    if (!nova && !valor) return null;
+    if (!linhaNova && !valor) return null;
     return {
       tipo: 'condicao',
       indice: caminho[0],
@@ -327,7 +328,7 @@ const itemDaUrl = chave => {
       grupo: Boolean(grupo),
       // A última linha de um grupo: tirar leva o grupo junto.
       ultimaDoGrupo:
-        !nova && caminho.length === 2 && filhasDe(grupoDe).length === 1,
+        !linhaNova && caminho.length === 2 && filhasDe(grupoDe).length === 1,
       gatilho,
       valor,
     };
@@ -451,6 +452,7 @@ const naoSalva = computed(() =>
 );
 const faltaCompletar = computed(() => Boolean(falta(receita.value)));
 const emTeste = computed(() => falta(receita.value) === 'EM_TESTE');
+useRascunhoNaTela(() => naoSalva.value);
 let responderGuarda = null;
 onBeforeRouteLeave(() => {
   if (!podeMudar.value || !naoSalva.value) return true;

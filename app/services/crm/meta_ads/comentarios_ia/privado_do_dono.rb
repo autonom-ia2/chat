@@ -27,11 +27,13 @@ class Crm::MetaAds::ComentariosIa::PrivadoDoDono
                   Crm::MetaAds::ComentariosIa::Registro::TENTOU_O_DONO].freeze
 
   # `fonte`: a tela do cuidado (Painel), que diz por qual caixa o Facebook manda. `inbox`: o job, que já tem a caixa do comentário.
-  def initialize(account:, cuidado:, fonte: nil, inbox: nil)
+  # `so_guardado` (#4059): a contagem da lista, que não vai à Meta perguntar se a Página pode mandar o privado.
+  def initialize(account:, cuidado:, fonte: nil, inbox: nil, so_guardado: false)
     @account = account
     @cuidado = cuidado
     @fonte = fonte
     @inbox = inbox
+    @so_guardado = so_guardado
     @na_rede = {}
     @acoes = {}
   end
@@ -149,9 +151,9 @@ class Crm::MetaAds::ComentariosIa::PrivadoDoDono
 
     @na_rede[network] =
       if @fonte
-        Crm::MetaAds::ComentariosIa::Rede.privado_na_fonte?(@account, network, @fonte)
+        Crm::MetaAds::ComentariosIa::Rede.privado_na_fonte?(@account, network, @fonte, so_guardado: @so_guardado)
       else
-        Crm::MetaAds::ComentariosIa::Rede.privado_liberado?(network, @inbox)
+        Crm::MetaAds::ComentariosIa::Rede.privado_liberado?(network, @inbox, so_guardado: @so_guardado)
       end
   end
 end

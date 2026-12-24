@@ -1,9 +1,17 @@
 # As coberturas e as franquias de um seguro, lidas do PDF que está guardado nele (#4030). É o que deixa o agente responder
 # "cobre vidro?" pelo que está escrito na apólice. A leitura é paga: acontece uma vez por PDF, fora da conversa
-# (Carteira::LerCoberturasJob), só na conta com a flag do agente, a leitura de PDF liberada e a IA configurada.
+# (Carteira::LerCoberturasJob), só na conta em que algum agente responde sobre o seguro (Autonomia::Agents::OpcaoDoSeguro), com a
+# leitura de PDF liberada e a IA configurada.
 #
 # - Carteira::Coberturas::Ler: confere que o PDF é deste seguro, lê e guarda;
-# - Carteira::Coberturas::Perguntar: a pergunta ao modelo e a conferência do que ele devolveu.
+# - Carteira::Coberturas::Perguntar: a pergunta ao modelo e a conferência do que ele devolveu;
+# - Carteira::Coberturas::Diferenca: o que o PDF diz de diferente do cadastro, para a corretora conferir (#4066).
+#
+# O que a coluna `coberturas` guarda, sempre do PDF de agora:
+# - `linhas` (e `incompleta`): o PDF foi lido. `linhas` vazia: não deu para usar;
+# - `diferente`, com `linhas` vazia: o PDF está diferente do cadastro, e a corretora ainda não conferiu;
+# - `conferido`: ela já conferiu (Carteira::Pdf::Conferencia, Carteira::Pdf::Aceitar), e o PDF vale para este seguro mesmo
+#   diferente. Sem `linhas`, falta ler. A marca fica quando a leitura é pedida e quando ela termina.
 #
 # Quem pede: a rotina (Carteira::CoberturasPendentesJob), antes de o cliente perguntar, e a consulta do agente
 # (Carteira::SegurosParaOAgente), para o PDF que chegou agora.
@@ -14,17 +22,38 @@ module Carteira::Coberturas
   PERDIDA = 24.hours
   INSISTE = 3
   PERDIDA_DE_VEZ = 30.days
+  # Com o cliente perguntando, a leitura que não terminou neste prazo é pedida de novo, e ele não espera mais do que isto.
+  NA_HORA = 10.minutes
 
   module_function
 
+  # Ler as coberturas: a leitura paga, só com um agente que responda sobre o seguro.
   def liberada?(account)
+    confere?(account) && Autonomia::Agents::OpcaoDoSeguro.em_uso?(account)
+  end
+
+  # Conferir se o PDF que a corretora guarda é deste seguro, e de quem ele é. Vale antes de ela ligar o agente: o dono errado
+  # guardado hoje entregaria o seguro a outra pessoa no dia em que ela ligar.
+  def confere?(account)
     Autonomia::Agents::Tools::Native::SegurosDoCliente.ligada?(account) && Carteira::Leitor::Liberado.para?(account) &&
       Autonomia::Prospecting::AiCredential.new(account: account).configured?
   end
 
   # -> { 'linhas' => [...], 'incompleta' => true } do PDF que está no seguro agora; nil quando ele ainda não foi lido.
   def de(apolice)
-    apolice.coberturas if apolice.pdf.attached? && apolice.coberturas_do_pdf == apolice.pdf.blob_id
+    apolice.coberturas if lidas?(apolice) && apolice.pdf.attached? && apolice.coberturas_do_pdf == apolice.pdf.blob_id
+  end
+
+  def lidas?(apolice) = apolice.coberturas.to_h.key?('linhas')
+
+  # As colunas do PDF que espera a corretora conferir. aviso: o de Carteira::Coberturas::Diferenca.
+  def a_conferir(arquivo, aviso)
+    { coberturas: { 'linhas' => [], 'diferente' => aviso }, coberturas_do_pdf: arquivo }
+  end
+
+  # As colunas do PDF que ela conferiu: falta ler, e a leitura pode ser pedida já.
+  def conferido(arquivo, marca)
+    { coberturas: { 'conferido' => marca }, coberturas_do_pdf: arquivo, coberturas_pedidas_em: nil, coberturas_falhas: 0 }
   end
 
   # Põe a leitura na fila, uma vez por PDF. -> true quando pôs. `agora`: o cliente está perguntando, e a leitura passa na
@@ -32,11 +61,44 @@ module Carteira::Coberturas
   def pedir(apolice, agora: false)
     return false unless liberada?(apolice.account) && apolice.pdf.attached?
 
-    pediu = apolice.with_lock { marcar(apolice) }
-    fila = agora ? AgentToolsQueue::LEITURAS_AGORA : AgentToolsQueue::LEITURAS
-    Carteira::LerCoberturasJob.set(queue: fila).perform_later(apolice.id, apolice.coberturas_do_pdf) if pediu
+    prazo, fila = agora ? [NA_HORA, AgentToolsQueue::LEITURAS_AGORA] : [PERDIDA, AgentToolsQueue::LEITURAS]
+    pediu = apolice.with_lock { marcar(apolice, prazo) }
+    na_frente = agora && na_frente?(apolice)
+    enfileirar(apolice, fila) if pediu || na_frente
     pediu
   end
+
+  def enfileirar(apolice, fila)
+    Carteira::LerCoberturasJob.set(queue: fila).perform_later(apolice.id, apolice.coberturas_do_pdf, apolice.coberturas_pedidas_em.to_i)
+  end
+  private_class_method :enfileirar
+
+  # Com o cliente perguntando, a leitura que a rotina já tinha pedido também passa na frente, uma vez por pedido. As duas não leem
+  # ao mesmo tempo (Carteira::LerCoberturasJob), e a que chega depois encontra tudo lido.
+  def na_frente?(apolice)
+    return false unless lendo?(apolice) && apolice.coberturas_falhas.to_i < INSISTE
+
+    chave = "carteira:coberturas:agora:#{apolice.id}:#{apolice.coberturas_pedidas_em.to_i}"
+    Redis::Alfred.set(chave, 1, nx: true, ex: NA_HORA.to_i).present?
+  end
+  private_class_method :na_frente?
+
+  # Pedida há pouco e ainda sem resposta: dá para dizer ao cliente que ela já vem.
+  def lendo?(apolice)
+    liberada?(apolice.account) && apolice.pdf.attached? && !lidas?(apolice) &&
+      apolice.coberturas_do_pdf == apolice.pdf.blob_id && apolice.coberturas_pedidas_em&.after?(NA_HORA.ago) == true && !desistiu?(apolice)
+  end
+
+  # As tentativas deste pedido acabaram (Carteira::LerCoberturasJob): ninguém mais espera por ele, e o cliente que perguntar agora
+  # abre outro.
+  def desistiu!(apolice)
+    Redis::Alfred.set(chave_da_desistencia(apolice), 1, ex: PERDIDA.to_i)
+  end
+
+  def desistiu?(apolice) = Redis::Alfred.exists?(chave_da_desistencia(apolice))
+
+  def chave_da_desistencia(apolice) = "carteira:coberturas:desistiu:#{apolice.id}:#{apolice.coberturas_pedidas_em.to_i}"
+  private_class_method :chave_da_desistencia
 
   # O PDF saiu do seguro: o que foi lido dele sai junto.
   def esquecer(apolice)
@@ -48,19 +110,23 @@ module Carteira::Coberturas
     apolice.update_columns(colunas) # rubocop:disable Rails/SkipsModelValidations
   end
 
-  def marcar(apolice)
+  def marcar(apolice, prazo)
     arquivo = apolice.pdf.blob_id
     mesmo = apolice.coberturas_do_pdf == arquivo
-    return false if arquivo.nil? || (mesmo && !perdida?(apolice))
+    return false if arquivo.nil? || (mesmo && !perdida?(apolice, prazo))
 
-    gravar(apolice, coberturas: nil, coberturas_do_pdf: arquivo, coberturas_pedidas_em: Time.current,
+    # Do mesmo PDF ainda sem ler, só pode haver a marca de que a corretora o conferiu: ela fica.
+    gravar(apolice, coberturas: (apolice.coberturas if mesmo), coberturas_do_pdf: arquivo, coberturas_pedidas_em: Time.current,
                     coberturas_falhas: mesmo ? apolice.coberturas_falhas.to_i : 0)
   end
   private_class_method :marcar
 
-  def perdida?(apolice)
-    espera = apolice.coberturas_falhas.to_i >= INSISTE ? PERDIDA_DE_VEZ : PERDIDA
-    apolice.coberturas.nil? && apolice.coberturas_pedidas_em < espera.ago
+  def perdida?(apolice, prazo)
+    return false if lidas?(apolice)
+    return true if apolice.coberturas_pedidas_em.nil?
+    return apolice.coberturas_pedidas_em < PERDIDA_DE_VEZ.ago if apolice.coberturas_falhas.to_i >= INSISTE
+
+    apolice.coberturas_pedidas_em < prazo.ago || (prazo == NA_HORA && desistiu?(apolice))
   end
   private_class_method :perdida?
 end

@@ -1730,6 +1730,7 @@ const menuItems = computed(() => {
         <ComposeConversation v-if="canStartConversation" align="start">
           <template #trigger="{ isOpen }">
             <Button
+              data-guia="conversations-compose-new"
               icon="i-lucide-pen-line"
               color="slate"
               size="sm"

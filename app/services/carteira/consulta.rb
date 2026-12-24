@@ -11,6 +11,9 @@
 # apólice), o filtro "quem cuida" (o dono do card de renovação, só entre os cards que quem pede enxerga no quadro) e os
 # grupos temporários "Não renovaram nos últimos N dias", que só existem quando a tela de resultados leva até eles:
 # terminaram nesse período sem renovar. O seguro de outra corretora (E6.5) fica de fora deles: não é retenção da corretora.
+#
+# "PDF para conferir" (#4066; Carteira::Pdf::Conferencia) só existe para quem pode editar: para quem só vê, ele não entra nas
+# contagens, e pedi-lo é pedir um grupo que não existe.
 class Carteira::Consulta < Relacionamentos::Consulta
   ORDEM_DA_CARTEIRA = 'vence_primeiro'.freeze
   VENCE_EM = [7, 30, 90].freeze
@@ -28,6 +31,9 @@ class Carteira::Consulta < Relacionamentos::Consulta
   TEMPORARIOS = NAO_RENOVARAM_EM.to_h do |dias|
     ["nao_renovaram_#{dias}", "#{VENCIDO} AND carteira_apolices.de_fora = FALSE AND carteira_apolices.fim_vigencia >= :ha_#{dias}_dias"]
   end.freeze
+  # Trocar ou tirar o PDF apaga o aviso: o que está aqui é sempre do PDF de agora.
+  PDF_PARA_CONFERIR = { 'pdf_para_conferir' => "carteira_apolices.cancelado_em IS NULL AND (carteira_apolices.coberturas -> 'diferente') " \
+                                               'IS NOT NULL' }.freeze
   # Quem ainda vale vem antes, do que termina mais cedo ao mais tarde; depois os outros, do que terminou há menos tempo
   # ao mais antigo. O id desempata: sem ele a página 2 repetiria ou pularia seguro.
   VENCE_PRIMEIRO = "(#{VALENDO}) DESC, CASE WHEN #{VALENDO} THEN carteira_apolices.fim_vigencia END ASC, " \
@@ -49,7 +55,8 @@ class Carteira::Consulta < Relacionamentos::Consulta
     Carteira::Apolice.where(account_id: account.id).joins(:contact).left_joins(:company)
   end
 
-  # quem: o contexto de quem pede, como o Pundit o recebe. Só o filtro "quem cuida" o usa (Carteira::CardsVisiveis).
+  # quem: o contexto de quem pede, como o Pundit o recebe. Só o filtro "quem cuida" (Carteira::CardsVisiveis) e o grupo "PDF para
+  # conferir" o usam.
   def initialize(account, pedido, quem: nil)
     @quem = quem
     super(account, pedido)
@@ -71,7 +78,7 @@ class Carteira::Consulta < Relacionamentos::Consulta
 
   # Os de sempre e, quando é ele o pedido, o temporário: ele entra na contagem só enquanto está na tela.
   def grupos
-    GRUPOS.merge(TEMPORARIOS.slice(@pedido[:grupo].to_s))
+    @grupos ||= GRUPOS.merge(Carteira::Pdf::Conferencia.pode?(@quem) ? PDF_PARA_CONFERIR : {}, TEMPORARIOS.slice(@pedido[:grupo].to_s))
   end
 
   def ordem

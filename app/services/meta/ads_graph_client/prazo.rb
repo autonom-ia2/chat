@@ -6,6 +6,15 @@ module Meta::AdsGraphClient::Prazo
   # Código próprio (não é da Meta) do pedido que não saiu ou não voltou dentro do prazo de quem chamou.
   TEMPO = 'tempo'.freeze
 
+  # O mesmo cliente (com as chamadas que ganhou por `extend`), com outro prazo.
+  def com_prazo(prazo)
+    clone.tap { |copia| copia.prazo = prazo }
+  end
+
+  protected
+
+  attr_writer :prazo
+
   private
 
   # Segundos até o prazo de quem chama; sem prazo, nil.

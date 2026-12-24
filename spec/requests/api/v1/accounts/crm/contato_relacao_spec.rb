@@ -162,6 +162,208 @@ RSpec.describe 'CRM contato relação API', type: :request do
     expect(contact.reload).to have_attributes(relacao: 'parceiro', relacao_marcada_por_id: admin.id)
   end
 
+  # A sugestão só volta se ainda vale: a caixa sugere e o funil está ligado a ela.
+  context 'when desfazer devolve as sugestões que a marca encerrou (#4063)' do
+    let!(:setting) { account.crm_inbox_settings.create!(inbox: inbox, crm_enabled: true, subject_ai_mode: :suggest) }
+
+    before do
+      pipeline, stage = pipeline_and_stage
+      account.crm_pipeline_inboxes.create!(pipeline: pipeline, inbox: inbox, default_stage: stage, created_by: admin)
+    end
+
+    def desfazer(user: admin, **extra)
+      put url, params: { relacao: 'interessado', desfazer: true, **extra }, headers: auth_headers(user), as: :json
+    end
+
+    it 'devolve a sugestão, e ela volta à tela' do
+      pendente = sugestao
+      marcar('parceiro')
+      expect(pendente.reload.state).to eq('expired')
+
+      desfazer
+
+      expect(pendente.reload.state).to eq('suggested')
+      get "/api/v1/accounts/#{account.id}/crm/conversations/#{conversation.display_id}/cards", headers: auth_headers(admin)
+      expect(response.parsed_body['suggestion']).to include('id' => pendente.id)
+    end
+
+    it 'devolve com a marca que a tela viu' do
+      account.enable_features!('agente_sabe_quem_fala')
+      pendente = sugestao
+      marcar('proxima')
+
+      desfazer(marca_vista: response.parsed_body['marcadaEm'])
+
+      expect(response.parsed_body).not_to have_key('recusada')
+      expect(pendente.reload.state).to eq('suggested')
+    end
+
+    it 'a hora da marca tem fração de segundo, e a sugestão volta do mesmo jeito', :aggregate_failures do
+      pendente = sugestao
+      travel_to(Time.current.change(nsec: 123_456_789), with_usec: true) do
+        marcar('parceiro')
+        expect(contact.reload.relacao_marcada_em.nsec).to eq(123_456_000)
+        expect(pendente.reload.updated_at).to eq(contact.relacao_marcada_em)
+
+        desfazer
+      end
+
+      expect(pendente.reload.state).to eq('suggested')
+    end
+
+    it 'duas esperando na mesma conversa: só a mais nova volta', :aggregate_failures do
+      antiga = sugestao
+      nova = sugestao
+      marcar('parceiro')
+
+      desfazer
+
+      expect([antiga, nova].map { |decisao| decisao.reload.state }).to eq(%w[expired suggested])
+    end
+
+    it 'o segundo toque em desfazer não muda nada', :aggregate_failures do
+      pendente = sugestao
+      marcar('parceiro')
+      desfazer
+      pendente.reload.update!(state: 'dismissed')
+      allow(Crm::Subjects::Notifier).to receive(:notify)
+
+      desfazer
+
+      expect(response).to have_http_status(:ok)
+      expect(contact.reload).to have_attributes(relacao: 'interessado', relacao_marcada_em: nil)
+      expect(pendente.reload.state).to eq('dismissed')
+      expect(Crm::Subjects::Notifier).not_to have_received(:notify)
+    end
+
+    it 'avisa o painel Assuntos só das conversas em que algo voltou' do
+      outra = create_crm_conversation(account: account, inbox: inbox, contact: contact, assignee: agent)
+      sugestao
+      marcar('parceiro')
+      allow(Crm::Subjects::Notifier).to receive(:notify)
+
+      desfazer
+
+      expect(Crm::Subjects::Notifier).to have_received(:notify).with(conversation).once
+      expect(Crm::Subjects::Notifier).not_to have_received(:notify).with(outra)
+    end
+
+    it 'volta a que a marca encerrou, e não a que já tinha vencido por outro motivo', :aggregate_failures do
+      pendente = sugestao
+      vencida = sugestao.tap { |decisao| decisao.update!(state: 'expired', updated_at: 1.minute.ago) }
+      marcar('parceiro')
+
+      desfazer
+
+      expect([pendente, vencida].map { |decisao| decisao.reload.state }).to eq(%w[suggested expired])
+    end
+
+    it 'não mexe na sugestão que uma pessoa já tinha respondido', :aggregate_failures do
+      respondidas = %w[accepted dismissed].map { |estado| sugestao.tap { |decisao| decisao.update!(state: estado) } }
+      marcar('parceiro')
+
+      desfazer
+
+      expect(respondidas.map { |decisao| decisao.reload.state }).to eq(%w[accepted dismissed])
+    end
+
+    %w[suggested accepted dismissed expired].each do |estado|
+      it "não devolve a que foi trocada por outra (#{estado})" do
+        pendente = sugestao
+        marcar('parceiro')
+        nova = sugestao.tap { |decisao| decisao.update!(state: estado, updated_at: 1.minute.from_now) }
+
+        desfazer
+
+        expect(pendente.reload.state).to eq('expired')
+        expect(nova.reload.state).to eq(estado)
+      end
+    end
+
+    %w[kept doubt].each do |estado|
+      it "a decisão mais nova que não sugeriu nada não impede a volta (#{estado})" do
+        pendente = sugestao
+        marcar('parceiro')
+        sugestao.update!(action: 'none', state: estado, updated_at: 1.minute.from_now)
+
+        desfazer
+
+        expect(pendente.reload.state).to eq('suggested')
+      end
+    end
+
+    it 'não devolve a que deixou de valer: a caixa parou de sugerir' do
+      pendente = sugestao
+      marcar('parceiro')
+      setting.update!(subject_ai_mode: :off)
+
+      desfazer
+
+      expect(contact.reload).to be_relacao_interessado
+      expect(pendente.reload.state).to eq('expired')
+    end
+
+    it 'dar nome a um card: volta, mas não se o funil saiu da caixa', :aggregate_failures do
+      aberto.update!(title: contact.name)
+      pendente = sugestao.tap { |decisao| decisao.update!(action: 'rename', card: aberto) }
+      marcar('parceiro')
+      desfazer
+      expect(pendente.reload.state).to eq('suggested')
+
+      marcar('parceiro')
+      account.crm_pipeline_inboxes.where(inbox: inbox).destroy_all
+      desfazer
+      expect(pendente.reload.state).to eq('expired')
+    end
+
+    it 'não devolve o que uma marca anterior encerrou' do
+      pendente = sugestao
+      marcar('parceiro')
+      marcar('nao_e_negocio')
+
+      desfazer
+
+      expect(contact.reload).to be_relacao_interessado
+      expect(pendente.reload.state).to eq('expired')
+    end
+
+    it 'marca de outra pessoa: nada volta e ninguém é avisado', :aggregate_failures do
+      pendente = sugestao
+      marcar('parceiro', user: agent)
+      allow(Crm::Subjects::Notifier).to receive(:notify)
+
+      desfazer
+
+      expect(contact.reload).to be_relacao_parceiro
+      expect(pendente.reload.state).to eq('expired')
+      expect(Crm::Subjects::Notifier).not_to have_received(:notify)
+    end
+
+    it 'tela velha: nada volta e ninguém é avisado', :aggregate_failures do
+      pendente = sugestao
+      marcar('parceiro')
+      allow(Crm::Subjects::Notifier).to receive(:notify)
+
+      desfazer(marca_vista: 1_700_000_000)
+
+      expect(response.parsed_body).to include('relacao' => 'parceiro', 'recusada' => true)
+      expect(pendente.reload.state).to eq('expired')
+      expect(Crm::Subjects::Notifier).not_to have_received(:notify)
+    end
+
+    it 'não mexe em sugestão de conversa de outro contato, mesmo com a hora da marca' do
+      marcar('parceiro')
+      outro = account.contacts.create!(name: 'Outro', phone_number: '+5511900000000')
+      alheia = Crm::SubjectDecision.create!(account: account, mode: 'suggest', action: 'create', state: 'expired',
+                                            conversation: create_crm_conversation(account: account, inbox: inbox, contact: outro),
+                                            pipeline: pipeline_and_stage.first, updated_at: contact.reload.relacao_marcada_em)
+
+      desfazer
+
+      expect(alheia.reload.state).to eq('expired')
+    end
+  end
+
   context 'with agente_sabe_quem_fala on (#4009)' do
     let(:lida) do
       { 'social_instagram_is_business_follow_user' => true, 'instagram_profile_read' => { 'inbox_id' => inbox.id, 'at' => 1.day.ago.to_i } }

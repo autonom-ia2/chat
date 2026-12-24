@@ -27,9 +27,12 @@ module Autonomia::Agents::Tools::Native::SeguroGarantia::ParametrosDaGarantia
                                             'processo.'),
     opcional('cep_de_quem_pede', 'string', 'Só quando a outra parte do processo é uma pessoa: o CEP dela, que está na petição inicial.'),
     opcional('numero_de_quem_pede', 'string', 'Só quando a outra parte do processo é uma pessoa: o número da casa dela; sem número, "SN".'),
-    opcional('numero_do_documento', 'string', 'O número do edital, do contrato ou do processo.'),
-    opcional('numero_anterior', 'string', 'Só no executante e no adiantamento, quando esta mesma garantia já foi cotada com outro ' \
-                                          'número (o da licitação ou do processo) e agora saiu o do contrato: o número usado antes. ' \
+    opcional('numero_do_documento', 'string', 'O número do edital, do contrato ou do processo. O do processo judicial, só ele e inteiro, com ' \
+                                              'os 20 dígitos, sem a vara. Na fiscal antecipatória, o do processo administrativo do débito, ' \
+                                              'só o número, que é o que a apólice cita; sem ele, o da ação que já existe.'),
+    opcional('numero_anterior', 'string', 'No executante, no adiantamento e nos processos (menos o recursal), quando esta mesma garantia já ' \
+                                          'foi cotada com outro número e agora saiu o definitivo (o do contrato, no lugar do da ' \
+                                          'licitação; o do processo judicial, no lugar do administrativo): o número usado antes. ' \
                                           'Aquela minuta deixa de valer, e a emissão fica com a equipe. Senão, null.'),
     opcional('valor_do_documento', 'number', 'Licitação: o valor estimado no edital. Contrato e adiantamento: o valor do contrato.'),
     opcional('data_do_documento', 'string', 'AAAA-MM-DD. Licitação: a publicação do edital. Contrato: a data dele; ainda sem ' \
@@ -59,7 +62,8 @@ module Autonomia::Agents::Tools::Native::SeguroGarantia::ParametrosDaGarantia
                                   'entra. Antes de emitir, cada um vira pergunta. Senão, null.',
              items: 'string'),
     opcional('recurso', 'string', 'Só no recursal: qual é o recurso.', enum: PedidoDeGarantia::RECURSOS),
-    opcional('tribunal', 'string', 'Só no recursal, no trabalhista e na execução fiscal: o tribunal ou a vara, com a cidade e o estado.'),
+    opcional('tribunal', 'string', 'Só no recursal, no cível, no trabalhista e na execução fiscal: o tribunal ou a vara, com a cidade e ' \
+                                   'o estado.'),
     opcional('anos', 'integer', 'Quantos anos a garantia vale. Recursal e trabalhista: 3, 4 ou 5 (sem pedido, 3). Cível: 2 a 5 (sem ' \
                                 'pedido, 2). Nas fiscais são sempre 5: null.'),
     opcional('acao', 'string', 'Só nos processos: o tipo da ação em que a garantia entra. Cível: cobranca, cumprimento_de_sentenca, ' \
@@ -73,7 +77,7 @@ module Autonomia::Agents::Tools::Native::SeguroGarantia::ParametrosDaGarantia
     opcional('cda', 'string', 'Nas fiscais: o número da certidão de dívida ativa (CDA); várias, separadas por vírgula. Na execução fiscal ' \
                               'é exigido; na antecipatória, vai se o débito já foi inscrito.'),
     opcional('tributo', 'string', 'Só nas fiscais: o tributo discutido (ICMS, IPI, IRPJ...).'),
-    opcional('auto_de_infracao', 'string', 'Só na fiscal antecipatória, se houver: o número do auto de infração.'),
+    opcional('auto_de_infracao', 'string', 'Só na fiscal antecipatória, se houver: o número do auto de infração; vários, separados por vírgula.'),
     opcional('outra_garantia', 'string', 'Só quando há mais de uma garantia para este mesmo número: o que diferencia esta (lote 2, ' \
                                          'aditivo 1), igual em todas as cotações dela. Com uma só, null.')
   ].freeze

@@ -40,20 +40,21 @@ module Crm::MetaAds::ComentariosIa::Rede
   # (Painel, `private_available`) e o teste em Agentes (NoAgentes) perguntam aqui. No Facebook, o que vale é o que a
   # Meta concedeu ao login da Página (#2307): quem tem papel no app usa já; o cliente, quando a Meta aprovar a
   # `pages_messaging`. Sem a caixa da Página, não sai.
-  def privado_liberado?(network, inbox)
+  # so_guardado (#4059): sem ir à Meta, só com a resposta já guardada.
+  def privado_liberado?(network, inbox, so_guardado: false)
     case network
     when 'instagram' then true
-    when 'facebook' then inbox.present? && PermissaoDoMessenger.new(inbox.channel).liberada?
+    when 'facebook' then inbox.present? && PermissaoDoMessenger.new(inbox.channel).liberada?(so_guardada: so_guardado)
     else false
     end
   end
 
   # O mesmo, pela caixa da rede na Fonte (Fonte#redes): a tela do cuidado e o teste em Agentes.
-  def privado_na_fonte?(account, network, fonte)
+  def privado_na_fonte?(account, network, fonte, so_guardado: false)
     return privado_liberado?(network, nil) unless network == 'facebook'
 
     inbox_id = fonte.redes.dig(network, :inbox_id)
-    privado_liberado?(network, inbox_id && Inbox.find_by(id: inbox_id, account_id: account.id))
+    privado_liberado?(network, inbox_id && Inbox.find_by(id: inbox_id, account_id: account.id), so_guardado: so_guardado)
   end
 
   # A recusa do privado por falta de permissão (#2307), pela tabela de erros da Graph: (#200–299) e o (#10) sem

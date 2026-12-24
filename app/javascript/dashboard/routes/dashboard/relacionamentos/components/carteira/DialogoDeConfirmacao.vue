@@ -34,6 +34,8 @@ defineProps({
   // #3062 — um botão embaixo do outro, para rótulos longos como "Continuar
   // escrevendo", que não cabem lado a lado.
   empilhado: { type: Boolean, default: false },
+  // #4066 — empilhado com o botão de confirmar em cima: ele é o próximo passo.
+  confirmarEmCima: { type: Boolean, default: false },
 });
 const emit = defineEmits(['confirmar', 'fechou']);
 
@@ -80,6 +82,7 @@ defineExpose({
           :class="empilhado ? 'flex-col' : 'items-center'"
         >
           <Button
+            v-if="!confirmarEmCima"
             slate
             faded
             size="lg"
@@ -98,6 +101,17 @@ defineExpose({
             :label="confirmar"
             :is-loading="ocupado"
             :disabled="ocupado"
+          />
+          <Button
+            v-if="confirmarEmCima"
+            slate
+            faded
+            size="lg"
+            type="button"
+            class="w-full"
+            data-carteira="dialogo-voltar"
+            :label="voltar"
+            @click="dialogo?.close()"
           />
         </div>
       </slot>

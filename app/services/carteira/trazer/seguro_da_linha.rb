@@ -29,6 +29,7 @@ class Carteira::Trazer::SeguroDaLinha
   end
 
   def initialize(importacao, colunas)
+    @importacao = importacao
     @colunas = colunas
     @tipos = Carteira::Trazer::TipoDoRamo.new(importacao)
     @gravador = Carteira::Guardar.new(importacao.account, origem: ORIGEM, user: importacao.user, importacao: importacao,
@@ -40,15 +41,17 @@ class Carteira::Trazer::SeguroDaLinha
     @colunas.chaves
   end
 
-  # valores: as outras colunas da linha (extra_values); empresa: o que o vinculador de empresas respondeu, ou nil.
+  # valores: as outras colunas da linha (extra_values); empresa: o que o vinculador de empresas respondeu, ou nil;
+  # telefone: o que a linha traz, ou nil (Carteira::SoPeloEmail).
   # Devolve a apólice da linha (a nova ou a que já existia), ou nil quando a linha não tem um seguro inteiro ou a
   # apólice dela está cancelada na carteira.
-  def gravar(contato, valores, empresa: nil)
+  def gravar(contato, valores, empresa: nil, telefone: nil)
     lido = Carteira::Trazer::SeguroLido.call(@colunas.valores(valores))
     return unless lido.completo?
 
     dados = lido.atributos.merge(tipo: @tipos.de(lido.ramo), ramo_original: lido.ramo)
     guardado = @gravador.call(dados, contato: contato, empresa: segurada(dados[:tipo], empresa))
+    Carteira::SoPeloEmail.conferir(guardado, fonte: @importacao, telefone: telefone)
     guardado.apolice unless guardado.situacao == Carteira::Guardar::CANCELADA
   end
 

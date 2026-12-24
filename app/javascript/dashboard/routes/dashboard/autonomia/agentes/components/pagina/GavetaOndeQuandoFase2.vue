@@ -14,6 +14,7 @@ import NotaHorarioDoCanal from '../NotaHorarioDoCanal.vue';
 import { useHorarioUnicoCaixa } from 'dashboard/composables/useHorarioUnicoCaixa';
 import NotaQuemRecebe from './NotaQuemRecebe.vue';
 import TambemRecebe from '../onde/TambemRecebe.vue';
+import AvisoCanalSemSeguro from '../seguro/AvisoCanalSemSeguro.vue';
 import {
   MOTIVO,
   useComecarAAtender,
@@ -565,8 +566,16 @@ const rotuloVoltar = computed(() => {
           @update:onde="escolherOnde"
           @update:primeiro="escolherPrimeiro"
         >
-          <template v-if="mostrarOutras" #depoisDeOnde>
+          <template #depoisDeOnde>
+            <AvisoCanalSemSeguro
+              v-if="!soQuandoPassar"
+              :nome="nome"
+              :seguro="agente.seguro_do_cliente"
+              :canais="canais"
+              :onde="onde"
+            />
             <TambemRecebe
+              v-if="mostrarOutras"
               :agente-id="agente.id"
               :nome="nome"
               :canais="canais"

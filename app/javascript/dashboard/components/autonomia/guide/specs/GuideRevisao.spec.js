@@ -2,8 +2,8 @@ import { h } from 'vue';
 import { mount, flushPromises } from '@vue/test-utils';
 import AutonomiaGuideAPI from 'dashboard/api/autonomiaGuide';
 import GuideRevisao from '../GuideRevisao.vue';
-import en from 'dashboard/i18n/locale/en/crm.json';
-import ptBR from 'dashboard/i18n/locale/pt_BR/crm.json';
+import en from 'dashboard/i18n/locale/en/guia.json';
+import ptBR from 'dashboard/i18n/locale/pt_BR/guia.json';
 
 vi.mock('vue-i18n', () => ({
   useI18n: () => ({

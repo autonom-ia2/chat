@@ -165,6 +165,7 @@ usePageCommands(() => [
         </template>
         <template #actions>
           <Button
+            data-guia="settings-add-label"
             :label="$t('LABEL_MGMT.HEADER_BTN_TXT')"
             size="sm"
             @click="openAddPopup"

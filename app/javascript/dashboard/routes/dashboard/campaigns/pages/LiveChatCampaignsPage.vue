@@ -45,6 +45,7 @@ const handleDelete = campaign => {
 <template>
   <CampaignLayout
     :header-title="t('CAMPAIGN.LIVE_CHAT.HEADER_TITLE')"
+    guia="campaigns-new-livechat"
     :button-label="t('CAMPAIGN.LIVE_CHAT.NEW_CAMPAIGN')"
     @click="toggleLiveChatCampaignDialog()"
     @close="toggleLiveChatCampaignDialog(false)"

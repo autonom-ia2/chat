@@ -120,6 +120,7 @@ class ActionCableConnector extends BaseActionCableConnector {
       'prospecting.lead.updated': this.onProspectingLeadUpdated,
       'waha.trazida.terminou': this.onWahaTrazidaTerminou,
       'guide.aviso.created': this.onGuideAvisoCreated,
+      'guide.pedido.andamento': this.onGuidePedidoAndamento,
       'autonomia.build_thread.updated': this.onAutonomiaBuildThreadUpdated,
     };
   }
@@ -423,6 +424,12 @@ class ActionCableConnector extends BaseActionCableConnector {
   onGuideAvisoCreated = data => {
     if (!this.isAValidEvent(data)) return;
     emitter.emit(BUS_EVENTS.GUIDE_AVISO_CREATED, data);
+  };
+
+  // #4083 — o que o Guia está fazendo e já escreveu, enquanto ele trabalha.
+  onGuidePedidoAndamento = data => {
+    if (!this.isAValidEvent(data)) return;
+    emitter.emit(BUS_EVENTS.GUIDE_PEDIDO_ANDAMENTO, data);
   };
 
   // #1367 — o turno do Construtor terminou: a tela busca a conversa na hora.

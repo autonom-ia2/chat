@@ -23,6 +23,8 @@ module Autonomia
         include ::Autonomia::Agents::Operate::NoMeioDoTurno
         # #4009: pessoa próxima do dono e cliente (Operate::ComPessoaProxima, Agents::QuemFala).
         include ::Autonomia::Agents::Operate::ComPessoaProxima
+        # #4010: a venda na conversa do Instagram (Operate::NaVenda).
+        include ::Autonomia::Agents::Operate::NaVenda
 
         # Sinal de silêncio padrão (a instrução emite isto em vez de uma resposta). Override por agente
         # via config['silence_tokens'] (lista). Match exato após normalizar (trim + minúsculas + markdown).
@@ -163,6 +165,7 @@ module Autonomia
         # Best-effort: nunca derruba a resposta já postada.
         def handoff_if_signaled(result)
           return unless result&.handoff&.dig(:should)
+          return if sem_nada_a_dizer? # #4010: quem passa é o servidor, depois da fala (NaVenda)
           return avisou_que_chama_alguem(result) if agente_so_informa?
 
           passar_a_conversa(result)
@@ -210,7 +213,7 @@ module Autonomia
         # A marca que faz o 1º pedaço registrar o aviso e o último pedir a avaliação (#2154), com o motivo já curado (só o
         # código da allowlist viaja no job). Vazia quando o turno não avisou ou sem a flag.
         def marca_do_aviso(result)
-          return {} unless result&.handoff&.dig(:should) && agente_so_informa?
+          return {} unless result&.handoff&.dig(:should) && agente_so_informa? && !sem_nada_a_dizer?
 
           motivo = ::Autonomia::Agents::Operate::EventLogger.curated_reason(result)
           { ::Autonomia::Agents::AgenteSoInforma::META => { 'motivo' => motivo } }
@@ -535,7 +538,7 @@ module Autonomia
           {
             'confidence' => result.confidence, 'answered_from_knowledge' => result.answered_from_knowledge,
             'used_entry_ids' => ::Autonomia::Agents::Operate::EventLogger.used_entry_ids(result),
-            'posse' => @posse, **metadata_do_turno, **marca_do_aviso(result),
+            'posse' => @posse, **metadata_do_turno, **marca_do_aviso(result), **marca_da_venda,
             **::Autonomia::Agents::Operate::CartoesAntesDaFala.no_meta(cartoes_antes)
           }
         end
@@ -561,22 +564,24 @@ module Autonomia
         # MULTIMODAL (Onda 2 / Track B): passa as imagens/figurinhas do turno como input_image; a
         # transcrição de áudio já vem embutida em `query`.
         def answer
+          return if venda_sem_chave? # #4010
+
           question = query
           turns = history
           preparar_a_entrega
-          ::Autonomia::Agents::Answerer.new(
+          motor_da_resposta(
             agent: @agent,
             query: question,
             history: turns,
             retrieval_query: ::Autonomia::Agents::RetrievalQuery.new(agent: @agent, query: pergunta_da_busca(question),
                                                                      history: historico_da_busca(turns)).call,
-            images: media.images,
+            images: media.images + Array(story_no_turno&.imagens),
             documents: media.documents,
             trust_instruction: true,
             delivery: delivery,
             **rodadas_do_turno,
             **{ contexto_do_turno: contexto_do_turno_com_passagem, memoria: (memoria unless memoria.vazio?) }.compact
-          ).answer
+          )
         end
 
         # Only retrieval excludes the pending incoming turn; the model still receives every message unchanged.
@@ -648,6 +653,7 @@ module Autonomia
           if SILENCIOS_DE_FALHA.include?(motivo)
             soltar_posse
             refazer_pelo_dono_novo
+            passar_sem_resposta
           end
           dispatch_async(replied: false)
           fim_do_turno_com_segurado if motivo == 'sinal' # #3258: calar é a resposta deste turno
@@ -745,6 +751,7 @@ module Autonomia
           @entrega = outcome # #2154: a fala que saiu, para o aviso (avisou_que_chama_alguem)
           prever_o_fim_da_fala(outcome)
           handoff_if_signaled(result) unless @calou_pela_pessoa
+          depois_da_fala_da_venda(outcome)
           evento_da_pessoa
           fim_do_turno_com_segurado if outcome.message.present? # #3258: a resposta inteira saiu agora (pedaços: a cadeia)
         end
@@ -1058,18 +1065,30 @@ module Autonomia
         # (`HorarioDaEquipe.contexto_do_turno`): fica no turno, e não na instrução, para ela não mudar a cada hora.
         # #3606: e as ligações e as notas da equipe (LinhaDoTempo, a mesma memória da agente de voz).
         # #4012: e o anúncio que trouxe a pessoa, nas primeiras 24 horas depois do clique (`contexto_de_onde_veio`).
+        # #4011: e o story de que ela fala, quando há um (`story_no_turno`).
+        # #4010: e o que a empresa vende, na conversa do Instagram em que a venda está ligada (`contexto_da_venda`).
         # #4009: e como tratar quem é próximo do dono ou já é cliente (QuemFala#regra, com flag própria). Por último: vale sobre
         # o anúncio.
         def contexto_do_turno_com_passagem
           [contexto_do_turno, contexto_da_passagem, contexto_do_toque, contexto_da_localizacao,
            ::Autonomia::Agents::Contratados.contexto_da_cotacao(@agent, @conversation),
            ::Autonomia::Agents::HorarioDaEquipe.contexto_do_turno(@agent), contexto_da_linha_do_tempo,
-           contexto_de_onde_veio, quem_fala.regra].compact.join("\n\n").presence
+           contexto_de_onde_veio, story_no_turno&.regra, contexto_da_venda, quem_fala.regra].compact.join("\n\n").presence
         end
 
-        # #4012: com quem é próximo do dono o agente não oferece nada, então nem recebe o anúncio.
+        # #4012: com quem é próximo do dono o agente não oferece nada, então nem recebe o anúncio. #4010: nem a atendente que parou de
+        # vender, que só acolhe.
         def contexto_de_onde_veio
-          ::Autonomia::Agents::DeOndeVeio.contexto(@conversation, agent: @agent) unless quem_fala.proxima?
+          ::Autonomia::Agents::DeOndeVeio.contexto(@conversation, agent: @agent) unless quem_fala.proxima? || sem_nada_a_dizer?
+        end
+
+        # #4011: o story a que a pessoa respondeu ou que ela compartilhou, ou nil (StoryNoTurno, com a flag de `quem_fala`).
+        def story_no_turno
+          return @story_no_turno if defined?(@story_no_turno)
+
+          @story_no_turno = ::Autonomia::Agents::Operate::StoryNoTurno.do_turno(
+            delivery: delivery, recentes: recent_messages, fotos: media.images.size
+          )
         end
 
         # As notas entram só com a Fase 2: o portão fica na LinhaDoTempo, o mesmo da voz.

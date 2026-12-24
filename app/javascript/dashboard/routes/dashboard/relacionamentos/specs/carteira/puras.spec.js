@@ -561,6 +561,24 @@ describe('a frase do herói da aba', () => {
     );
   });
 
+  // #4066
+  it('os PDFs para conferir vêm depois de quem vence na semana e antes dos vencidos', () => {
+    const resumo = { total: 40, vence7: 0, pdfParaConferir: 2 };
+
+    expect(fraseDoHeroiDeSeguros(resumo, 5)).toMatchObject({
+      id: 'pdf_para_conferir',
+      frase: { count: 2 },
+      apoio: { count: 2 },
+      principal: {
+        rotulo: 'RELACIONAMENTOS_CARTEIRA.HEROI.CONFERIR',
+        grupo: 'pdf_para_conferir',
+      },
+    });
+    expect(fraseDoHeroiDeSeguros({ ...resumo, vence7: 1 }, 5).id).toBe(
+      'vence_7'
+    );
+  });
+
   it('sem ninguém vencendo nem vencido, resume a carteira e leva a todos', () => {
     expect(fraseDoHeroiDeSeguros({ total: 40, vence7: 0 })).toMatchObject({
       id: 'resumo',
