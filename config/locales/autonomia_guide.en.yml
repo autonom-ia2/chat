@@ -320,6 +320,9 @@ en:
             rotulo: 'Say who gets it'
             pedido: 'I want to say who gets this campaign. Which audiences and labels can I use?'
             mesmo_assim: 'Schedule it anyway'
+          caixa:
+            rotulo: 'Choose the number'
+            pedido: 'I want to choose which number sends this campaign. Which ones can I use?'
           mensagem:
             rotulo: 'Complete the message'
             pedido: 'I want to complete the message of this campaign. Ask me only for what is missing.'
@@ -335,6 +338,7 @@ en:
             sem_volta: 'If you send it now, it can no longer be canceled.'
             para_no_meio: 'If you send it now, you can only cancel for people who have not received it yet.'
         falta_o_publico: 'You still need to choose who gets it.'
+        falta_a_caixa: 'You still need to choose which number sends it.'
         hoje_ninguem: 'Nobody would get this campaign today.'
         falta_a_mensagem: 'Part of the message still needs to be filled in.'
         ninguem_por_enquanto: 'nobody for now'

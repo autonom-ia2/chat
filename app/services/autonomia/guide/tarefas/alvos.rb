@@ -54,7 +54,10 @@ class Autonomia::Guide::Tarefas::Alvos
 
   def pagina_de(pagina)
     dados = @consulta.json(@receita.recurso, @receita.parametros, 'page' => pagina)
-    ::Autonomia::Guide::Resumo.lista_e_total(dados, filtros: @receita.parametros)
+    lista, total = ::Autonomia::Guide::Resumo.lista_e_total(dados, filtros: @receita.parametros)
+    raise Recusada, "não consegui ler a lista de #{@receita.recurso}; não diga que está vazia" if lista.nil?
+
+    [lista, total]
   rescue ::Autonomia::Guide::Consulta::Recusada => e
     raise Recusada, e.message
   end

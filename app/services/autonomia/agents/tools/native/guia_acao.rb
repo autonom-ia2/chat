@@ -68,6 +68,7 @@ class Autonomia::Agents::Tools::Native::GuiaAcao < Autonomia::Agents::Tools::Nat
     return tem_volta if conhecida_com_volta?(@params['acao'].to_s, dados)
     return sem_leitura(nao_lidos) if nao_lidos.any?
 
+    dados = ::Autonomia::Guide::CartaoDaCampanha::CaixaDoPedido.new(@operador.account, @params['acao']).completar(dados)
     descricao = @operador.acoes.descrever(@params['acao'].to_s, dados)
     lugar = @operador.propor(nome: @params['acao'].to_s, dados: dados, descricao: descricao)
     @operador.tentativas.avancou unless lugar[:depois_de]

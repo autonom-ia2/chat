@@ -84,15 +84,22 @@ module Autonomia::Guide::CartaoDaCampanha::Publico
     []
   end
 
-  # O público salvo e quantas pessoas ele tem no canal, contadas quando ele foi salvo.
+  # O público salvo e quantas pessoas ele tem no canal, contadas quando ele foi salvo. Sem saber o canal, ou com o público
+  # ainda sendo salvo, não há conta: vai só o nome, e nunca "ninguém".
   def pelo_publico(publico, canal)
     return if publico.nil?
 
     nome = publico.name.presence || publico.campaign_name
-    total = contados_no(publico, canal) || importados(publico, canal)
+    total = quantos_no(publico, canal)
     return ninguem('do_publico', nome: nome) if total&.zero?
 
     total ? texto('publico', nome: nome, pessoas: ate(total)) : nome
+  end
+
+  def quantos_no(publico, canal)
+    return unless canal && ::CampaignJourney::AudienceCampaignCreator::READY_STATUSES.include?(publico.status)
+
+    contados_no(publico, canal) || importados(publico, canal)
   end
 
   # Com o canal desligado no público, a plataforma não manda para ninguém dele, mesmo com contatos contados.

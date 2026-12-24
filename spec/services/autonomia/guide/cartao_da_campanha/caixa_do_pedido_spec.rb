@@ -1,0 +1,132 @@
+require 'rails_helper'
+
+# #4085: o Guia monta a campanha e às vezes não diz o canal, ou diz um que não é o da caixa. O servidor resolve, e o cartão
+# só diz "ninguém" quando contou no canal certo e deu zero.
+RSpec.describe Autonomia::Guide::CartaoDaCampanha::CaixaDoPedido do
+  let(:conta_e_admin) { create_account_and_user }
+  let(:conta) { conta_e_admin.first }
+  let(:admin) { conta_e_admin.last }
+  let(:operador) { Autonomia::Guide::Contexto.new(account: conta, user: admin) }
+  let(:oficial) do
+    canal = create(:channel_whatsapp, account: conta, provider: 'whatsapp_cloud', sync_templates: false, validate_provider_config: false)
+    canal.inbox.tap { |caixa| caixa.update!(name: 'Vendas') }
+  end
+  let(:publico) { publico_com('whatsapp' => { 'enabled' => true, 'count' => 1 }) }
+  let(:campanha) do
+    { title: 'Entrega', template_params: { name: 'sample_shipping_confirmation', language: 'id' },
+      variable_bindings: { '1' => { source: 'fixed', value: '3' } } }
+  end
+
+  before { conta.enable_features!('whatsapp_campaign') }
+
+  def publico_com(canais, status: :completed)
+    conta.campaign_imports.create!(user: admin, status: status, mode: 'single_label', name: 'Clientes', campaign_name: 'Clientes',
+                                   options: { flow: CampaignImport::AUDIENCE_FLOW }, channels: canais)
+  end
+
+  def propor(corpo, acao: 'POST campaign_journey/campaigns')
+    I18n.with_locale(:pt_BR) do
+      Autonomia::Agents::Tools::Native::GuiaAcao.new(
+        agent: nil, params: { 'acao' => acao, 'descricao' => 'Mandar.', 'corpo_json' => corpo.to_json }, operador: operador
+      ).call
+      operador.proposta
+    end
+  end
+
+  def caixa_de_sms = create(:inbox, account: conta, name: 'Avisos', channel: create(:channel_sms, account: conta))
+
+  it 'sem canal, usa o da caixa escolhida e conta a pessoa que está no público', :aggregate_failures do
+    proposta = propor({ campaign_import_id: publico.id, campaign: campanha.merge(inbox_id: oficial.id) })
+
+    expect(proposta[:descricao][:frase]).to eq('Mandar para até 1 pessoa agora.')
+    expect(proposta[:descricao][:detalhe]).to include('Canal: Vendas (WhatsApp oficial)')
+    expect(proposta[:descricao]).not_to include(:conserto)
+    expect(proposta[:dados][:corpo]).to include(channel: 'whatsapp_cloud')
+  end
+
+  %w[sms whatsapp whatsapp_api email].each do |canal|
+    it "canal que não combina com a caixa (#{canal}) vira o da caixa", :aggregate_failures do
+      proposta = propor({ channel: canal, campaign_import_id: publico.id, campaign: campanha.merge(inbox_id: oficial.id) })
+
+      expect(proposta[:dados][:corpo]).to include(channel: 'whatsapp_cloud')
+      expect(proposta[:descricao][:frase]).to eq('Mandar para até 1 pessoa agora.')
+    end
+  end
+
+  it 'canal e público dentro da campanha vão para onde a plataforma lê', :aggregate_failures do
+    corpo = propor({ campaign: campanha.merge(inbox_id: oficial.id, channel: 'whatsapp_cloud', campaign_import_id: publico.id) })[:dados][:corpo]
+
+    expect(corpo).to include(channel: 'whatsapp_cloud', campaign_import_id: publico.id)
+    expect(corpo[:campaign].keys).not_to include(:channel, :campaign_import_id)
+  end
+
+  it 'sem caixa, usa a única que serve, sem perguntar', :aggregate_failures do
+    oficial
+    caixa_de_sms # não serve: o pedido traz um modelo do WhatsApp Oficial
+    proposta = propor({ campaign_import_id: publico.id, campaign: campanha })
+
+    expect(proposta[:dados][:corpo]).to include(channel: 'whatsapp_cloud', campaign: include(inbox_id: oficial.id))
+    expect(proposta[:descricao]).not_to include(:conserto)
+  end
+
+  it 'com duas que servem, pede o número e não fala em ninguém', :aggregate_failures do
+    oficial
+    create(:channel_whatsapp, account: conta, provider: 'whatsapp_cloud', sync_templates: false, validate_provider_config: false)
+    descricao = propor({ campaign_import_id: publico.id, campaign: campanha })[:descricao]
+
+    expect(descricao[:conserto]).to include(falta: 'Falta escolher de qual número a campanha sai.', rotulo: 'Escolher o número')
+    expect(descricao[:detalhe]).to include('Para quem: Clientes')
+    expect(descricao.values.join).not_to include('ninguém')
+  end
+
+  it 'caixa que não manda campanha pede outra, em vez de trocar calada', :aggregate_failures do
+    oficial
+    site = create(:inbox, account: conta, channel: create(:channel_widget, account: conta))
+    proposta = propor({ campaign_import_id: publico.id, campaign: campanha.merge(inbox_id: site.id) })
+
+    expect(proposta[:descricao][:conserto]).to include(rotulo: 'Escolher o número')
+    expect(proposta[:dados][:corpo][:campaign]).to include(inbox_id: site.id)
+  end
+
+  it 'público vazio de verdade diz que ninguém receberia', :aggregate_failures do
+    vazio = publico_com('whatsapp' => { 'enabled' => true, 'count' => 0 })
+    descricao = propor({ campaign_import_id: vazio.id, campaign: campanha.merge(inbox_id: oficial.id) })[:descricao]
+
+    expect(descricao[:detalhe]).to include('Para quem: ninguém do público Clientes por enquanto')
+    expect(descricao[:conserto]).to include(falta: 'Hoje ninguém receberia esta campanha.')
+  end
+
+  it 'público que ainda está sendo salvo não vira "ninguém"' do
+    salvando = publico_com({}, status: :importing)
+    descricao = propor({ campaign_import_id: salvando.id, campaign: campanha.merge(inbox_id: oficial.id) })[:descricao]
+
+    expect(descricao.values.join).not_to include('ninguém')
+  end
+
+  it 'o rascunho de e-mail segue como veio', :aggregate_failures do
+    oficial
+    por_email = publico_com('email' => { 'enabled' => true, 'count' => 4 })
+    proposta = propor({ channel: 'email', campaign_import_id: por_email.id, campaign: { title: 'Boletim', subject: 'Novidades' } })
+
+    expect(proposta[:dados][:corpo]).to eq(channel: 'email', campaign_import_id: por_email.id, campaign: { title: 'Boletim', subject: 'Novidades' })
+    expect(proposta[:descricao]).not_to include(:conserto)
+  end
+
+  it 'com assunto e sem canal é e-mail, e não sai pelo WhatsApp', :aggregate_failures do
+    oficial
+    proposta = propor({ campaign_import_id: publico.id, campaign: { title: 'Boletim', subject: 'Novidades' } })
+
+    expect(proposta[:dados][:corpo]).to include(channel: 'email')
+    expect(proposta[:dados][:corpo][:campaign].keys).not_to include(:inbox_id)
+  end
+
+  it 'por etiqueta, sem caixa, também usa a única que serve', :aggregate_failures do
+    sms = caixa_de_sms
+    vip = conta.labels.create!(title: 'vip')
+    create_labelled_contact(account: conta, label: vip, name: 'Ana', phone_number: '+5511911110001')
+    proposta = propor({ title: 'Natal', message: 'Oi', audience: [{ type: 'Label', id: vip.id }] }, acao: 'POST campaigns')
+
+    expect(proposta[:dados][:corpo]).to include(inbox_id: sms.id)
+    expect(proposta[:descricao][:frase]).to eq('Mandar para até 1 pessoa agora.')
+  end
+end

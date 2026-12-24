@@ -4,6 +4,7 @@ class Autonomia::Guide::CartaoDaCampanha::DoWhatsappApi < Autonomia::Guide::Cart
 
   def existe? = @id.nil? || gravada.present?
   def pede_publico? = true
+  def falta_a_caixa? = canal_da(caixa) != 'whatsapp_api'
   def para_no_meio? = true
   def por_etiqueta? = gravada.nil?
   def nome = gravada ? gravada.title : @valores['title']

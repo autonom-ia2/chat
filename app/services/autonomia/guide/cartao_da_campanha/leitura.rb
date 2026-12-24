@@ -22,6 +22,8 @@ class Autonomia::Guide::CartaoDaCampanha::Leitura
   def existe? = true
   def pede_publico? = false
   def pede_mensagem? = true
+  # Não se sabe de qual caixa ela sai, ou a escolhida não manda campanha.
+  def falta_a_caixa? = false
   # O público é lido na hora do envio, e não quando a campanha é marcada.
   def por_etiqueta? = false
   def assunto = nil
@@ -94,6 +96,8 @@ class Autonomia::Guide::CartaoDaCampanha::Leitura
 
   # "10h", ou "10h30".
   def hora_curta = marcada.strftime(texto(marcada.min.zero? ? 'hora_cheia' : 'hora_quebrada'))
+
+  def canal_da(caixa) = ::Autonomia::Guide::CartaoDaCampanha::CaixaDoPedido.canal_de(caixa)
 
   def texto(chave, **valores) = I18n.t("autonomia.guide.campanha.#{chave}", **valores)
 
