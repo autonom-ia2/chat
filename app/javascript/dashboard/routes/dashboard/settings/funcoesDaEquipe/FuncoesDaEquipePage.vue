@@ -212,6 +212,7 @@ const estadoDasPessoas = computed(() => {
             <Button
               v-if="estado === 'lista'"
               data-criar
+              data-guia="settings-add-role"
               :label="$t('FUNCOES_EQUIPE.CRIAR')"
               icon="i-lucide-plus"
               size="lg"
@@ -273,6 +274,7 @@ const estadoDasPessoas = computed(() => {
       />
       <Button
         data-criar-celular
+        data-guia="settings-add-role"
         :label="$t('FUNCOES_EQUIPE.CRIAR')"
         icon="i-lucide-plus"
         size="lg"

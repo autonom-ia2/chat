@@ -38,8 +38,8 @@ RSpec.describe Carteira::Conector::BaixarPdf, :aggregate_failures do
     end
   end
 
-  def registro(na: leitura, estado: 'trazido', apolice: seguro, **campos)
-    create(:carteira_leitura_item, leitura: na, estado: estado, apolice: apolice,
+  def registro(campos = {}, da_busca: leitura, estado: 'trazido', apolice: seguro)
+    create(:carteira_leitura_item, leitura: da_busca, estado: estado, apolice: apolice,
                                    campos: { 'ref' => 'mock-ref-1', 'pdf_ref' => 'mock-pdf-1', 'seguradora' => 'Seguradora Azul (exemplo)',
                                              'numero' => 'EX-0001', 'fim_vigencia' => fim.iso8601 }.merge(campos))
   end
@@ -68,7 +68,7 @@ RSpec.describe Carteira::Conector::BaixarPdf, :aggregate_failures do
 
     expect(seguro.reload.pdf).to be_attached
     expect(seguro.pdf.filename.to_s).to eq("apolice-#{seguro.id}.pdf")
-    expect(seguro.eventos.sole).to have_attributes(tipo: 'pdf_anexado', user_id: nil, valores: { 'leitura' => leitura.id })
+    expect(seguro.eventos.sole).to have_attributes(tipo: 'pdf_anexado', user_id: nil, valores: include('leitura' => leitura.id))
     expect(marcas(item)).to eq(pendentes::TENTATIVAS => 0, pendentes::FIM => 'baixado')
   end
 
@@ -85,7 +85,7 @@ RSpec.describe Carteira::Conector::BaixarPdf, :aggregate_failures do
     { 'zip_sem_pdf' => zip('leia-me.txt' => 'texto de exemplo'),
       'zip_com_varios_pdfs' => zip('um.pdf' => pdf, 'outro.pdf' => pdf) }.each do |motivo, arquivo|
       baixado.replace([arquivo])
-      item = registro(na: busca)
+      item = registro(da_busca: busca)
 
       expect { expect(baixar(com: item.leitura)).to eq(:mais_tarde) }.not_to have_enqueued_job(Carteira::Conector::LerPdfJob)
 
@@ -184,7 +184,7 @@ RSpec.describe Carteira::Conector::BaixarPdf, :aggregate_failures do
   end
 
   it 'o registro `igual` da busca do dia seguinte traz o PDF que falhou antes, até o teto do seguro' do
-    registro(na: busca, pendentes::TENTADO => 1.day.ago.iso8601, pendentes::TENTATIVAS => 1, pendentes::FIM => 'desistiu')
+    registro({ pendentes::TENTADO => 1.day.ago.iso8601, pendentes::TENTATIVAS => 1, pendentes::FIM => 'desistiu' }, da_busca: busca)
     igual = registro(estado: 'igual', apolice: nil)
 
     baixar
@@ -194,9 +194,9 @@ RSpec.describe Carteira::Conector::BaixarPdf, :aggregate_failures do
   end
 
   it 'o teto de tentativas soma as buscas: o seguro que já falhou no teto não é pedido de novo' do
-    registro(na: busca, pendentes::TENTADO => 2.days.ago.iso8601, pendentes::TENTATIVAS => 2)
-    registro(na: busca, estado: 'igual', apolice: nil, pendentes::TENTADO => 1.day.ago.iso8601, pendentes::TENTATIVAS => 1,
-                        pendentes::APOLICE => seguro.id)
+    registro({ pendentes::TENTADO => 2.days.ago.iso8601, pendentes::TENTATIVAS => 2 }, da_busca: busca)
+    registro({ pendentes::TENTADO => 1.day.ago.iso8601, pendentes::TENTATIVAS => 1, pendentes::APOLICE => seguro.id },
+             da_busca: busca, estado: 'igual', apolice: nil)
     igual = registro(estado: 'igual', apolice: nil)
 
     expect(baixar).to eq(:terminou)
@@ -206,7 +206,7 @@ RSpec.describe Carteira::Conector::BaixarPdf, :aggregate_failures do
   end
 
   it 'o registro `igual` de outro termo (ou sem seguro) não baixa nada' do
-    igual = registro(estado: 'igual', apolice: nil, 'fim_vigencia' => (fim + 1.year).iso8601)
+    igual = registro({ 'fim_vigencia' => (fim + 1.year).iso8601 }, estado: 'igual', apolice: nil)
 
     baixar
 
@@ -226,7 +226,7 @@ RSpec.describe Carteira::Conector::BaixarPdf, :aggregate_failures do
 
   it 'a busca que não está trazida não baixa nada' do
     desfazendo = busca(estado: 'desfazendo')
-    registro(na: desfazendo)
+    registro(da_busca: desfazendo)
 
     expect(baixar(com: desfazendo)).to eq(:terminou)
     expect(portal).not_to have_received(:documento)

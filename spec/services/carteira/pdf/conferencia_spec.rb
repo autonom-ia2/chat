@@ -23,7 +23,7 @@ RSpec.describe Carteira::Pdf::Conferencia, :aggregate_failures do
 
   before do
     travel_to(agora)
-    allow(Carteira::Coberturas).to receive(:liberada?).and_return(true)
+    allow(Carteira::Coberturas).to receive_messages(liberada?: true, confere?: true)
   end
 
   def avisar(aviso)
@@ -101,16 +101,53 @@ RSpec.describe Carteira::Pdf::Conferencia, :aggregate_failures do
       expect(described_class.aviso(apolice.reload)).to be_nil
     end
 
-    it 'trocado o número sem saber se o documento é o mesmo, o dono de antes sai, e o PDF é que diz o novo; desfeito, fica sem' do
+    it 'trocado o número sem saber se o documento é o mesmo, o dono de antes sai, e o PDF é que diz o novo; desfeito, volta o de antes' do
       avisar(igual.except('mesmo_documento'))
       expect { usar('pdf') }.to have_enqueued_job(Carteira::DonoPeloPdfJob).with(apolice.id, apolice.pdf.blob_id)
       expect(cadastro).to include('numero' => 'EX-000999', 'dono_documento' => nil)
       expect(apolice.coberturas.to_json).not_to include('12345678909')
       apolice.update!(dono_documento: '10020030088')
+      Carteira::Pdf::Desfazer.dono_lido_no_pdf(apolice)
+      expect(apolice.reload.coberturas.to_json).not_to include('10020030088')
 
       desfazer
 
-      expect(cadastro).to include('numero' => 'EX-000111', 'dono_documento' => nil)
+      expect(cadastro).to include('numero' => 'EX-000111', 'dono_documento' => '12345678909')
+    end
+
+    it 'o dono que chegou de outro lugar depois do toque sai com o número novo, e fica quando o número é o mesmo' do
+      avisar(igual.except('mesmo_documento'))
+      usar('pdf')
+      apolice.reload.update!(dono_documento: '10020030088')
+      desfazer
+      expect(cadastro).to include('numero' => 'EX-000111', 'dono_documento' => '12345678909')
+
+      avisar({ 'caso' => 'outro', 'numero' => 'EX-000111', 'segurado' => 'Outra Pessoa', 'outro_documento' => true })
+      usar('certo')
+      apolice.reload.update!(dono_documento: '10020030088')
+      desfazer
+      expect(cadastro).to include('numero' => 'EX-000111', 'dono_documento' => '10020030088')
+    end
+
+    it 'o dono que o número novo ganhou depois não fica no número de antes, mesmo quando o PDF era da mesma pessoa' do
+      avisar(igual)
+      usar('pdf')
+      expect(cadastro).to include('numero' => 'EX-000999', 'dono_documento' => '12345678909')
+      apolice.reload.update!(dono_documento: '10020030088')
+
+      desfazer
+
+      expect(cadastro).to include('numero' => 'EX-000111', 'dono_documento' => '12345678909')
+    end
+
+    # #4148
+    it 'depois de outra pessoa corrigir o número, não há o que desfazer, e o que ela corrigiu fica' do
+      usar('pdf')
+      do_toque = versao
+      Carteira::Corrigir.new(apolice.reload, { 'numero' => 'EX-000555' }, user: user).call
+
+      expect(recusa { desfazer(versao: do_toque) }).to eq('nada_para_desfazer')
+      expect(cadastro).to include('numero' => 'EX-000555')
     end
 
     it 'o seguro sem número que ganha o de outro documento também perde o dono de antes' do
@@ -132,6 +169,7 @@ RSpec.describe Carteira::Pdf::Conferencia, :aggregate_failures do
       apolice.update_columns(numero: nil, numero_chave: nil, dono_documento: nil) # rubocop:disable Rails/SkipsModelValidations
       expect { usar('pdf') }.to have_enqueued_job(Carteira::DonoPeloPdfJob).with(apolice.id, apolice.pdf.blob_id)
       apolice.update!(dono_documento: '12345678909')
+      Carteira::Pdf::Desfazer.dono_lido_no_pdf(apolice)
 
       desfazer
 
@@ -175,15 +213,16 @@ RSpec.describe Carteira::Pdf::Conferencia, :aggregate_failures do
       expect(described_class.aviso(apolice.reload)['caso']).to eq('outro')
     end
 
-    it 'com o número deste seguro e outro documento, o dono de antes sai e o PDF diz o novo; desfeito, fica sem' do
+    it 'com o número deste seguro e outro documento, o dono de antes sai e o PDF diz o novo; desfeito, volta o de antes' do
       avisar({ 'caso' => 'outro', 'numero' => 'EX-000111', 'fim_vigencia' => '2026-12-02', 'segurado' => 'Outra Pessoa', 'outro_documento' => true })
       expect { usar('certo') }.to have_enqueued_job(Carteira::DonoPeloPdfJob).with(apolice.id, apolice.pdf.blob_id).once
       expect(apolice.reload.dono_documento).to be_nil
 
       apolice.update!(dono_documento: '10020030088')
+      Carteira::Pdf::Desfazer.dono_lido_no_pdf(apolice)
       expect(apolice.reload.coberturas).to have_key('conferido')
       desfazer
-      expect(apolice.reload.dono_documento).to be_nil
+      expect(apolice.reload.dono_documento).to eq('12345678909')
       expect(described_class.aviso(apolice)['caso']).to eq('outro')
     end
 

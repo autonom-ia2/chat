@@ -29,6 +29,7 @@
 # POST seus_posts/posts/:post_id/cuidado/ler_antigos    → "Ler e mandar" (uma vez por cuidado ligado).
 # POST seus_posts/posts/:post_id/cuidado/agente(/ensaio) → criar o agente que só responde comentários (#3306,
 #      CriaAgenteDeComentarios).
+# PUT e DELETE seus_posts/posts/:post_id/cuidado/venda  → vender na conversa (#4010, VendeNaConversa).
 #      Mudar: administrador ou `posts_manage`.
 #
 # As mesmas guardas do post (SeusPostsComentariosController): ?perfil=, ver a caixa do perfil e o post ser do perfil
@@ -56,14 +57,16 @@ class Api::V1::Accounts::SeusPostsCuidadoController < Api::V1::Accounts::SeusPos
   skip_before_action :ensure_manage, :ensure_inbox_member, :load_post
   before_action :ensure_flag_da_rede, unless: :pausando?
   before_action :ensure_inbox_member
-  # rubocop:disable Rails/LexicallyScopedActionFilter -- `mandar_*` e `promessa` vêm do MandaOPrivadoDoAgente, não desta classe
+  # rubocop:disable Rails/LexicallyScopedActionFilter -- as que faltam aqui vêm do MandaOPrivadoDoAgente e do VendeNaConversa
   before_action :ensure_manage, only: [:update, :previa, :rascunho, :foto, :corrigir_foto, :ler_antigos, :mudar_todos, :mandar_privado,
-                                       :mandar_de_novo, :mandar_a_quem_pediu, :promessa]
+                                       :mandar_de_novo, :mandar_a_quem_pediu, :promessa, :vender, :parar_de_vender]
   # rubocop:enable Rails/LexicallyScopedActionFilter
   # Aqui, e não no topo: as guardas dela (a chave de criar agente e a de mudar) entram antes de ler o post na Meta.
   include CriaAgenteDeComentarios
+  include VendeNaConversa
 
-  before_action :load_post, except: [:cuidados, :mudar_todos, :ler_post]
+  # Parar de vender não lê o post: o apagado, ou o de antes dos 90 dias da lista, seguiria vendendo no Direct.
+  before_action :load_post, except: [:cuidados, :mudar_todos, :ler_post], unless: :parando_de_vender?
   skip_before_action :ensure_ids, only: [:cuidados, :mudar_todos]
 
   rescue_from Crm::MetaAds::ComentariosIa::Painel::Error, with: :render_error
@@ -94,7 +97,7 @@ class Api::V1::Accounts::SeusPostsCuidadoController < Api::V1::Accounts::SeusPos
   end
 
   def show
-    render json: para_quem_ve(painel.payload, pode_mudar: manage?)
+    render json: para_quem_ve(com_a_venda(painel.payload, pode_mudar: manage?), pode_mudar: manage?)
   end
 
   def resumo
@@ -102,11 +105,9 @@ class Api::V1::Accounts::SeusPostsCuidadoController < Api::V1::Accounts::SeusPos
   end
 
   def update
-    painel.salvar!(message: texto(:message), para_quem: texto(:para_quem),
-                   phrases: frases, status: cuidado_params[:status].to_s, user: Current.user, escrita: escrita,
-                   quem: quem_responde.merge(como_entrega))
+    salvar_o_cuidado!
     audit_care!('save')
-    render json: painel.payload
+    render_o_painel
   end
 
   def previa
@@ -156,7 +157,20 @@ class Api::V1::Accounts::SeusPostsCuidadoController < Api::V1::Accounts::SeusPos
     head :not_found unless FLAGS.all? { |flag| Current.account.feature_enabled?(flag) }
   end
 
+  def salvar_o_cuidado!
+    painel.salvar!(message: texto(:message), para_quem: texto(:para_quem),
+                   phrases: frases, status: cuidado_params[:status].to_s, user: Current.user, escrita: escrita,
+                   quem: quem_responde.merge(como_entrega))
+  end
+
+  def render_o_painel
+    render json: com_a_venda(painel.payload, pode_mudar: true)
+  end
+
+  # Parar de vender também passa sem a flag da rede, como pausar.
   def pausando?
+    return true if parando_de_vender?
+
     %w[update mudar_todos].include?(action_name) && cuidado_params[:status].to_s == 'paused'
   end
 
@@ -181,6 +195,10 @@ class Api::V1::Accounts::SeusPostsCuidadoController < Api::V1::Accounts::SeusPos
 
   def cuidados_do_perfil
     Crm::MetaAdsCommentCare.where(account_id: Current.account.id, target_kind: 'post', inbox_id: @canal.inbox.id).order(:id)
+  end
+
+  def load_para_parar
+    render_error_code('post_not_found') unless cuidados_do_perfil.exists?(target_id: post_id)
   end
 
   def item_da_lista(care, resultados)
@@ -225,12 +243,11 @@ class Api::V1::Accounts::SeusPostsCuidadoController < Api::V1::Accounts::SeusPos
   # (Painel#religar!). Devolve os cuidados mudados (com o status novo quando religados), para a Auditoria e o feed.
   def mudar_status!(status)
     Crm::MetaAdsCommentCare.transaction do
-      mudados = cuidados_do_perfil.where.not(status: status).includes(:account).lock.to_a
-      mudados = mudados.select { |care| care.tap { |novo| novo.status = status }.valid? } if status == 'on'
-      agora = Time.current
-      religados = status == 'on' ? { started_at: agora, read_old_at: nil } : {}
-      Crm::MetaAdsCommentCare.where(id: mudados.map(&:id)).update_all(status: status, updated_at: agora, **religados) # rubocop:disable Rails/SkipsModelValidations
-      mudados
+      mudados = cuidados_do_perfil.where.not(status: status).includes(:account).lock.to_a.each { |care| care.status = status }
+      mudados = mudados.select(&:valid?) if status == 'on'
+      religados = status == 'on' ? { started_at: Time.current, read_old_at: nil } : {}
+      # Pelo model, e não por SQL: é assim que o Desfazer do Guia vê a mudança (#4085).
+      mudados.each { |care| care.tap { |novo| novo.assign_attributes(religados) }.save!(validate: false) }
     end
   end
 

@@ -129,10 +129,19 @@ RSpec.describe Autonomia::Guide::Contexto do
       expect(Autonomia::Guide::Pedido.retirar_lidas(pedido).pluck('id')).to eq([primeira, segunda])
     end
 
-    it 'anota a etapa no pedido a cada ferramenta chamada' do
-      com_pedido.registrar_chamada({ 'name' => 'ler_da_central', 'arguments' => '{}' }, 'texto', 10)
+    # #4083 — o passo aparece quando começa, com o que está sendo lido.
+    it 'anota a etapa no pedido antes de cada ferramenta', :aggregate_failures do
+      com_pedido.comecar_chamada({ 'name' => 'ler_da_conta', 'arguments' => '{"recurso":"conversations","pagina":"2"}' })
+      expect(Autonomia::Guide::Pedido.ler(pedido, account: conta, user: admin)['andamento'])
+        .to eq('rodada' => 0, 'etapa' => 'ler_da_conta', 'sobre' => 'conversations')
 
+      com_pedido.comecar_chamada({ 'name' => 'ler_da_central', 'arguments' => 'quebrado' })
       expect(Autonomia::Guide::Pedido.ler(pedido, account: conta, user: admin)['etapa']).to eq('ler_da_central')
+    end
+
+    it 'sem pedido (bateria e specs), não há tela para avisar', :aggregate_failures do
+      expect(contexto.ao_vivo).to be_nil
+      expect { contexto.comecar_chamada({ 'name' => 'ler_da_conta', 'arguments' => '{}' }) }.not_to raise_error
     end
   end
 end

@@ -117,6 +117,7 @@ export default {
 <template>
   <ReportHeader :header-title="$t('CSAT_REPORTS.HEADER')">
     <V4Button
+      data-guia="reports-download-csat"
       :label="$t('CSAT_REPORTS.DOWNLOAD')"
       icon="i-ph-download-simple"
       size="sm"

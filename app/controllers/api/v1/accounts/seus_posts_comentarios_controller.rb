@@ -210,7 +210,7 @@ class Api::V1::Accounts::SeusPostsComentariosController < Api::V1::Accounts::Bas
   def render_error_code(code)
     status = if NOT_FOUND.include?(code)
                :not_found
-             elsif code == 'not_inbox_member'
+             elsif %w[not_inbox_member agent_not_allowed].include?(code)
                :forbidden
              else
                :unprocessable_content

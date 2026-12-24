@@ -9,6 +9,7 @@ RSpec.describe Carteira::Coberturas, :aggregate_failures do
     conta_com_carteira.tap do |conta|
       conta.enable_features!('agente_conhece_seguro')
       Carteira::Leitor::Liberado.ligar!(conta)
+      ligar_o_seguro_no!(criar_principal(conta))
     end
   end
   # O número e as datas do PDF fictício; o documento dele é outro, e o número basta.
@@ -178,6 +179,17 @@ RSpec.describe Carteira::Coberturas, :aggregate_failures do
       Carteira::Leitor::Liberado.ligar!(account)
       account.disable_features!('agente_conhece_seguro')
       expect { described_class.pedir(apolice) }.not_to have_enqueued_job
+    end
+
+    # A leitura é paga: sem agente que responda sobre o seguro, ninguém usaria.
+    it 'nada enquanto nenhum agente da conta responde sobre o seguro' do
+      agente = Autonomia::Agents::Agent.find_by!(account_id: account.id)
+      ligar_o_seguro_no!(agente, ligado: false)
+      expect { described_class.pedir(apolice) }.not_to have_enqueued_job
+      expect(described_class.confere?(account)).to be(true)
+
+      ligar_o_seguro_no!(agente)
+      expect(described_class.liberada?(account)).to be(true)
     end
   end
 

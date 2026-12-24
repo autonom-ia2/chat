@@ -58,6 +58,7 @@ const onReset = () => {
     </woot-input>
     <div class="flex flex-row gap-2">
       <NextButton
+        data-guia="profile-copy-access-token"
         :label="$t('PROFILE_SETTINGS.FORM.ACCESS_TOKEN.COPY')"
         slate
         outline
