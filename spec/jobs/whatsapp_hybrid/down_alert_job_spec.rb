@@ -164,6 +164,76 @@ RSpec.describe WhatsappHybrid::DownAlertJob do
       expect(avisos.sole.texto).not_to include('works')
     end
 
+    describe 'com o celular lendo as mensagens não suportadas' do
+      around do |exemplo|
+        with_modified_env('WAHA_API_URL' => 'https://waha.test', 'WAHA_API_KEY' => 'chave-waha-teste', 'WHATSAPP_HYBRID_ACCOUNT_IDS' => '*') do
+          exemplo.run
+        end
+      end
+
+      before { inbox.account.enable_features!(WhatsappHybrid::UnsupportedRecovery::FEATURE) }
+
+      def sem_origens!
+        connection.update!(disabled_origins: WhatsappHybrid::Connection::ORIGINS)
+      end
+
+      it 'só a leitura: avisa sem sino nem e-mail, e não promete as que já chegaram', :aggregate_failures do
+        sem_origens!
+
+        caiu!
+
+        expect(avisos.sole).to have_attributes(gravidade: 'agir', texto: a_string_including('without their text', 'the next ones', 'QR code'))
+        expect(avisos.sole.texto).not_to include('24 hours')
+        expect(avisos.sole.texto).not_to include('ringing')
+        expect(Notification.where(notification_type: :guide_alert)).to be_empty
+      end
+
+      it 'a leitura e as respostas: sem sino, e fala das duas', :aggregate_failures do
+        caiu!
+
+        expect(avisos.sole).to have_attributes(gravidade: 'agir', texto: a_string_including('24 hours', 'without their text'))
+      end
+
+      it 'a leitura e as ligações: urgente, e fala das duas', :aggregate_failures do
+        sem_origens!
+        atende_ligacoes!
+
+        caiu!
+
+        expect(avisos.sole).to have_attributes(gravidade: 'urgente', texto: a_string_including('stopped ringing', 'without their text'))
+        expect(avisos.sole.texto).not_to include('24 hours')
+      end
+
+      it 'a leitura, as respostas e as ligações: urgente, e fala das três', :aggregate_failures do
+        atende_ligacoes!
+
+        caiu!
+
+        expect(avisos.sole).to have_attributes(gravidade: 'urgente',
+                                               texto: a_string_including('stopped ringing', '24 hours', 'without their text'))
+      end
+
+      it 'só a leitura, com o oficial também sem acesso: urgente, a caixa parou', :aggregate_failures do
+        sem_origens!
+        channel.prompt_reauthorization!
+
+        caiu!
+
+        expect(avisos.sole).to have_attributes(gravidade: 'urgente', texto: a_string_including('may be down'))
+      end
+
+      it 'sem a flag, ou com o envio desligado, o celular não lê nada: não avisa', :aggregate_failures do
+        sem_origens!
+        inbox.account.disable_features!(WhatsappHybrid::UnsupportedRecovery::FEATURE)
+        caiu!
+        inbox.account.enable_features!(WhatsappHybrid::UnsupportedRecovery::FEATURE)
+        connection.reload.update!(status: 'connected', routing_enabled: false)
+        caiu!
+
+        expect(avisos).to be_empty
+      end
+    end
+
     it 'a caixa que não usa o celular para nada não avisa', :aggregate_failures do
       connection.update!(routing_enabled: false)
       caiu!
