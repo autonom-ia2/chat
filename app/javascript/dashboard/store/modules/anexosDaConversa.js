@@ -145,10 +145,13 @@ export const criarAnexosDaConversa = state => {
     return state.messages.splice(indice, 1)[0].texto;
   };
 
-  // O que vai de histórico com a pergunta: [{ role, content }].
+  // O que vai de histórico com a pergunta: [{ role, content }]. O aviso de que a resposta
+  // não veio (`falha`, do Copiloto) não é fala do agente.
   const toHistory = () =>
     state.messages
-      .filter(m => m.message?.content && !m.esperando && !m.naoEnviada)
+      .filter(
+        m => m.message?.content && !m.esperando && !m.naoEnviada && !m.falha
+      )
       .map(m => ({
         role: m.message_type === 'assistant' ? 'assistant' : 'user',
         content: m.message.content,

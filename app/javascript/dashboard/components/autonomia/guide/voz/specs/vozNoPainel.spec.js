@@ -250,6 +250,144 @@ describe('a conversa por voz no painel do Guia', () => {
     expect(deNovo.tela.selecionados.ids).toEqual([1, 2, 3]);
   });
 
+  describe('falou, e a internet caiu (#4189: o painel também manda de novo)', () => {
+    const { chat } = AutonomiaGuideAPI;
+    let semInternet;
+    let cai;
+    let fala;
+    const caiu = new Error('caiu');
+    const internet = async ligada => {
+      semInternet.mockReturnValue(ligada);
+      window.dispatchEvent(new Event(ligada ? 'online' : 'offline'));
+      await flushPromises();
+    };
+    const baloes = () =>
+      store.messages.map(({ message, message_type: quem }) => [
+        quem,
+        message.content,
+      ]);
+    const recados = () =>
+      contar.mock.calls.map(([recado]) => recado).join('\n');
+    // O servidor faz uma vez só o que chega com o mesmo número: aqui se confere que é sempre o mesmo.
+    const umNumeroSo = () =>
+      expect(
+        new Set(chat.mock.calls.map(([{ pedidoId }]) => pedidoId)).size
+      ).toBe(1);
+    const CERTO = [
+      ['user', 'Cria um funil'],
+      ['assistant', 'Pronto.'],
+    ];
+
+    beforeEach(async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      semInternet = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(true);
+      responder();
+      await conversar();
+      chat.mockImplementationOnce(
+        () =>
+          new Promise((_, naoDeu) => {
+            cai = naoDeu;
+          })
+      );
+      fala = daVoz.perguntar('Cria um funil', vi.fn());
+      fala.catch(() => {});
+      await flushPromises();
+    });
+    afterEach(() => {
+      semInternet.mockRestore();
+      vi.useRealTimers();
+    });
+    const esperarResposta = async () => {
+      await vi.advanceTimersByTimeAsync(5000);
+      await flushPromises();
+    };
+
+    it('a voz caiu junto: sai uma vez só na volta, e a voz conta que ficou pronto', async () => {
+      await internet(false);
+      cai(caiu);
+      await flushPromises();
+      daVoz.aoAcabar('caiu');
+      await internet(true);
+      await esperarResposta();
+      expect(chat).toHaveBeenCalledTimes(2);
+      umNumeroSo();
+      expect(baloes()).toEqual(CERTO);
+      expect(recados()).toContain('Pronto.');
+      expect(recados()).not.toContain('não deu certo');
+    });
+
+    it('a internet voltou antes de a voz cair: também uma vez só', async () => {
+      await internet(false);
+      cai(caiu);
+      await internet(true);
+      await esperarResposta();
+      expect(chat).toHaveBeenCalledTimes(2);
+      umNumeroSo();
+      expect(baloes()).toEqual(CERTO);
+    });
+
+    it('a internet voltou antes de a primeira ida cair: a voz não diz que falhou', async () => {
+      await internet(false);
+      await internet(true);
+      cai(caiu);
+      await esperarResposta();
+      expect(chat).toHaveBeenCalledTimes(2);
+      umNumeroSo();
+      expect(baloes()).toEqual(CERTO);
+      await expect(fala).resolves.toBe('Pronto.');
+    });
+
+    it('caiu de novo na volta: continua o mesmo pedido, um balão', async () => {
+      await internet(false);
+      cai(caiu);
+      await flushPromises();
+      daVoz.aoAcabar('caiu');
+      chat.mockRejectedValueOnce(caiu);
+      await internet(true);
+      await internet(false);
+      await internet(true);
+      await esperarResposta();
+      umNumeroSo();
+      expect(baloes()).toEqual(CERTO);
+    });
+
+    it('ela tocou em "Tentar de novo" na mesma hora: uma vez só', async () => {
+      await internet(false);
+      cai(caiu);
+      await flushPromises();
+      mockAberto.value = true;
+      await flushPromises();
+      semInternet.mockReturnValue(true);
+      naTela('[data-tentar-de-novo]').click();
+      window.dispatchEvent(new Event('online'));
+      await esperarResposta();
+      expect(chat).toHaveBeenCalledTimes(2);
+      umNumeroSo();
+      expect(baloes()).toEqual(CERTO);
+    });
+
+    it('o pedido chegou, e a resposta é que se perdeu: nada é mandado de novo', async () => {
+      fala = null;
+      cai(caiu);
+      await flushPromises();
+      store.reset();
+      await flushPromises();
+      chat.mockClear();
+      AutonomiaGuideAPI.resposta.mockRejectedValueOnce(caiu);
+      fala = daVoz.perguntar('Cria um funil', vi.fn());
+      fala.catch(() => {});
+      await internet(false);
+      await esperarResposta();
+      daVoz.aoAcabar('caiu');
+      expect(baloes()[1]).toEqual(['assistant', 'AUTONOMIA_GUIDE.ERROR']);
+      await internet(true);
+      await esperarResposta();
+      expect(chat).toHaveBeenCalledTimes(1);
+      expect(baloes()).toEqual(CERTO);
+      expect(recados()).not.toContain('não deu certo');
+    });
+  });
+
   it('com um cartão à espera, o botão forte é o dele, e não o Conversar', async () => {
     montar(AutonomiaGuideContainer);
     await flushPromises();

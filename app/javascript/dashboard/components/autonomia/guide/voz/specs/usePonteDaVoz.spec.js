@@ -37,6 +37,7 @@ describe('usePonteDaVoz', () => {
   let podeEnviar;
   let enviar;
   let reenviar;
+  let tentarDeNovo;
   let andamento;
   let aoResponder;
   let tela;
@@ -57,9 +58,11 @@ describe('usePonteDaVoz', () => {
   beforeEach(() => {
     store.reset();
     podeEnviar = ref(true);
-    enviar = vi.fn((texto, { idDoEnvio } = {}) =>
-      store.addUserMessage(texto, { idDoEnvio })
-    );
+    enviar = vi.fn(texto => store.addUserMessage(texto));
+    tentarDeNovo = vi.fn(({ id, retomar }) => {
+      if (retomar) store.tirarFalha(id);
+      return retomar ? true : store.repetirPergunta(id);
+    });
     reenviar = vi.fn(item => store.reenviar(item.id));
     mockVoz.semRede = false;
     andamento = ref(null);
@@ -70,6 +73,7 @@ describe('usePonteDaVoz', () => {
         usePonteDaVoz({
           enviar: (...dados) => enviar(...dados),
           reenviar: item => reenviar(item),
+          tentarDeNovo: falha => tentarDeNovo(falha),
           podeEnviar: () => podeEnviar.value,
           andamento,
           aoResponder,
@@ -150,13 +154,117 @@ describe('usePonteDaVoz', () => {
     await flushPromises();
     expect(pedido.fim).toBe('erro');
 
-    pedir('Cria um funil');
+    const denovo = estadoDe(pedir('Cria um funil'));
     await flushPromises();
-    expect(enviar).toHaveBeenLastCalledWith('Cria um funil', { idDoEnvio });
+    expect(tentarDeNovo).toHaveBeenCalledTimes(1);
+    expect(enviar).toHaveBeenCalledTimes(1);
+    expect(store.messages.map(item => item.idDoEnvio)).toEqual([idDoEnvio]);
+    guiaDiz('Criei o funil.');
+    await flushPromises();
+    expect(denovo).toEqual({ fim: 'ok', texto: 'Criei o funil.' });
     // Já foi: a mesma frase dita depois é outro pedido.
     pedir('Cria um funil');
     await flushPromises();
-    expect(enviar.mock.lastCall).toEqual(['Cria um funil', {}]);
+    expect(enviar).toHaveBeenCalledTimes(2);
+  });
+
+  describe('o painel mandou de novo sozinho (#4189)', () => {
+    const falhou = () => ({
+      repetir: 'Cria um funil',
+      idDoEnvio: store.messages[0].idDoEnvio,
+    });
+    const cair = async extra => {
+      mockVoz.semRede = true;
+      const pedido = estadoDe(pedir('Cria um funil'));
+      await flushPromises();
+      const falha = guiaDiz('Não deu.', extra || falhou());
+      await flushPromises();
+      expect(pedido.fim).toBe('erro');
+      mockVoz.semRede = false;
+      return falha;
+    };
+
+    it('antes de a voz pedir outra vez: ela só espera, conta a resposta e abre a tela', async () => {
+      const falha = await cair();
+      store.repetirPergunta(falha.id);
+      const denovo = estadoDe(pedir('Cria um funil'));
+      await flushPromises();
+      expect(enviar).toHaveBeenCalledTimes(1);
+      expect(tentarDeNovo).not.toHaveBeenCalled();
+      expect(store.messages).toHaveLength(1);
+      guiaDiz('Criei o funil.');
+      await flushPromises();
+      expect(denovo).toEqual({ fim: 'ok', texto: 'Criei o funil.' });
+      expect(aoResponder).toHaveBeenCalledTimes(1);
+    });
+
+    it('e já foi respondido quando a voz pede: ela conta, sem mandar', async () => {
+      const falha = await cair();
+      store.repetirPergunta(falha.id);
+      await flushPromises();
+      guiaDiz('Criei o funil.');
+      await flushPromises();
+      const denovo = estadoDe(pedir('Cria um funil'));
+      await flushPromises();
+      expect(denovo).toEqual({ fim: 'ok', texto: 'Criei o funil.' });
+      expect(enviar).toHaveBeenCalledTimes(1);
+      expect(tentarDeNovo).not.toHaveBeenCalled();
+    });
+
+    it('e falhou outra vez sem internet: a voz ainda pede o mesmo', async () => {
+      const falha = await cair();
+      mockVoz.semRede = true;
+      store.repetirPergunta(falha.id);
+      await flushPromises();
+      const outra = guiaDiz('Não deu.', falhou());
+      await flushPromises();
+      mockVoz.semRede = false;
+      pedir('Cria um funil');
+      await flushPromises();
+      expect(tentarDeNovo).toHaveBeenCalledTimes(1);
+      expect(tentarDeNovo.mock.calls[0][0].id).toBe(outra.id);
+      expect(enviar).toHaveBeenCalledTimes(1);
+    });
+
+    it('no instante da falha, com a internet já de volta: a voz nem fica sabendo que falhou', async () => {
+      const pedido = estadoDe(pedir('Cria um funil'));
+      await flushPromises();
+      const falha = guiaDiz('Não deu.', falhou());
+      store.repetirPergunta(falha.id);
+      await flushPromises();
+      expect(pedido.fim).toBe('esperando');
+      guiaDiz('Criei o funil.');
+      await flushPromises();
+      expect(pedido).toEqual({ fim: 'ok', texto: 'Criei o funil.' });
+    });
+
+    it('a resposta é que se perdeu: a voz busca a mesma, depois do que está em curso', async () => {
+      const retomar = { id: 7, pergunta: 'Cria um funil' };
+      await cair({ retomar });
+      const emCurso = store.abrirPendente(1, 'painel');
+      const denovo = estadoDe(pedir('Cria um funil'));
+      await flushPromises();
+      expect(tentarDeNovo).not.toHaveBeenCalled();
+      store.fecharPendente(emCurso);
+      await flushPromises();
+      expect(tentarDeNovo).toHaveBeenCalledTimes(1);
+      expect(enviar).toHaveBeenCalledTimes(1);
+      guiaDiz('Criei o funil.', { pedidoId: 7 });
+      await flushPromises();
+      expect(denovo).toEqual({ fim: 'ok', texto: 'Criei o funil.' });
+    });
+
+    it('com um aviso no fim da conversa: a fala que esperava a vez não se perde', async () => {
+      const falha = await cair();
+      guiaDiz('Três clientes esperam.', { aviso: { id: 1 } });
+      podeEnviar.value = false;
+      pedir('Põe quatro etapas');
+      await flushPromises();
+      store.repetirPergunta(falha.id);
+      podeEnviar.value = true;
+      await flushPromises();
+      expect(enviar).toHaveBeenLastCalledWith('Põe quatro etapas', {});
+    });
   });
 
   it('o pedido leva a tela em que ela pediu', async () => {
@@ -240,7 +348,9 @@ describe('usePonteDaVoz', () => {
     await flushPromises();
     pedir('Cria um funil');
     await flushPromises();
-    expect(enviar).toHaveBeenLastCalledWith('Cria um funil', { idDoEnvio });
+    expect(tentarDeNovo).toHaveBeenCalledTimes(1);
+    expect(enviar).toHaveBeenCalledTimes(1);
+    expect(store.messages.map(item => item.idDoEnvio)).toEqual([idDoEnvio]);
   });
 
   it('espera a vez quando o painel ainda não pode enviar', async () => {

@@ -1,4 +1,5 @@
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
+import { useEventListener } from '@vueuse/core';
 import { useI18n } from 'vue-i18n';
 import { useRoute } from 'vue-router';
 import { useAlert } from 'dashboard/composables';
@@ -522,13 +523,17 @@ export function useRespostaDoGuia({
     return tela;
   };
   // Onde a pessoa está ao pedir. O pedido que espera para sair guarda o de quando foi
-  // feito (`lugar`), e é esse que vai, também no "Tentar de novo".
+  // feito (`lugar`), e é esse que vai.
   const lugarDaPergunta = () => ({
     routeContext: route.name,
     // #859 — o registro aberto (ex.: a automação 42); o servidor guarda só números.
-    routeParams: route.params,
+    routeParams: { ...route.params },
     tela: telaDaPergunta(),
   });
+  // A mensagem que vai outra vez leva o que ia na primeira: a pessoa pode ter mudado de
+  // tela, ou tirado a tela da pergunta (#4189).
+  const contextoDa = registro =>
+    store.contextoDaPergunta(registro.id, lugarDaPergunta);
 
   const requestReply = async (requestAccount, message, requestId, registro) => {
     const chave = store.abrirPendente(requestAccount, cracha);
@@ -538,7 +543,7 @@ export function useRespostaDoGuia({
         {
           message,
           history: store.toHistory(),
-          ...(registro.lugar || lugarDaPergunta()),
+          ...contextoDa(registro),
           arquivos: store.arquivosProntos(),
           conversaId: store.conversaAtual(),
           anexos: anexosDe(registro),
@@ -706,9 +711,10 @@ export function useRespostaDoGuia({
 
   // Abre a vez de uma pergunta: prende a conta e o número do pedido. Se a pessoa
   // trocar de conta antes da resposta, ela não cai na conversa da outra conta.
-  const abrirPedido = () => {
+  // `sozinha`: a repetição sem toque não tira a pessoa da tela que ela está lendo.
+  const abrirPedido = ({ sozinha = false } = {}) => {
     requestSequence += 1;
-    aoPerguntar();
+    if (!sozinha) aoPerguntar();
     // Perguntar depois de a conversa antiga não abrir começa uma nova.
     falhouAoAbrir.value = false;
     isSending.value = true;
@@ -778,7 +784,7 @@ export function useRespostaDoGuia({
     };
     const payload = {
       message: texto,
-      ...(registro.lugar || lugarDaPergunta()),
+      ...contextoDa(registro),
       anexos: anexosDe(registro),
       pedidoId: registro.idDoEnvio,
     };
@@ -854,11 +860,11 @@ export function useRespostaDoGuia({
   // e decide o que fazer com ela — parar, mudar o caminho ou seguir. A resposta
   // continua sendo a do pedido em curso. Se ele terminou bem nessa hora, a
   // mensagem vira pergunta comum e a tela busca a resposta dela em seguida.
-  const enviarNaVez = registro => {
+  const enviarNaVez = (registro, { sozinha = false } = {}) => {
     const trabalhava = store.pendente()?.id || null;
     // Como em `abrirPedido`: a conversa que ainda abria não toma o lugar desta.
     if (!trabalhava) requestSequence += 1;
-    aoPerguntar();
+    if (!sozinha) aoPerguntar();
     falhouAoAbrir.value = false;
     store.marcarEsperando(registro.id, true);
     const fila = saindo;
@@ -874,10 +880,10 @@ export function useRespostaDoGuia({
   // thread, so return right away and let the reply load behind the loader; false keeps the text.
   // #895 — só anexos, sem texto, também vale: o balão mostra os anexos e o Guia
   // recebe uma frase padrão (o servidor não responde a pergunta vazia).
-  // `repetida`: a que vai outra vez igual. O que está no campo espera a próxima. `idDoEnvio`
-  // é o dela, quando não se sabe se a primeira ida chegou. `lugar`: `lugarDaPergunta` de
-  // quando ela pediu, se o pedido esperou para sair.
-  const sendMessage = (message, { repetida, idDoEnvio, lugar } = {}) => {
+  // `repetida`: a falha cuja pergunta vai outra vez, na mesma mensagem da tela. O que está
+  // no campo espera a próxima. `lugar`: `lugarDaPergunta` de quando ela pediu, se o pedido
+  // esperou para sair.
+  const sendMessage = (message, { repetida, sozinha, lugar } = {}) => {
     if (gravandoVoz.value) {
       useAlert(t('AUTONOMIA_GUIDE.VOICE.FINISH_FIRST'));
       return false;
@@ -891,26 +897,23 @@ export function useRespostaDoGuia({
       ? message
       : t('AUTONOMIA_GUIDE.FILE.DEFAULT_MESSAGE');
     const texto = temTexto ? message : '';
-    const doEnvio = {
-      texto,
-      semAnexos: Boolean(repetida),
-      idDoEnvio: idDoEnvio || undefined,
-      lugar:
-        lugar ||
-        (idDoEnvio && messages.find(m => m.idDoEnvio === idDoEnvio)?.lugar) ||
-        null,
-    };
+    const porNaConversa = ({ comTodos = false } = {}) =>
+      (repetida && store.repetirPergunta(repetida.id)) ||
+      store.addUserMessage(conteudo, {
+        texto,
+        semAnexos: Boolean(repetida),
+        idDoEnvio: repetida?.idDoEnvio || undefined,
+        comTodos,
+        contexto: lugar,
+      });
     const naVez =
       ocupado.value ||
       saindo.esperando.size > 0 ||
       levar.some(item => item.estado !== 'pronto');
-    if (naVez) {
-      return enviarNaVez(
-        store.addUserMessage(conteudo, { ...doEnvio, comTodos: true })
-      );
-    }
-    const { conta, pedido } = abrirPedido();
-    const registro = store.addUserMessage(conteudo, doEnvio);
+    if (naVez)
+      return enviarNaVez(porNaConversa({ comTodos: true }), { sozinha });
+    const { conta, pedido } = abrirPedido({ sozinha });
+    const registro = porNaConversa();
     requestReply(conta, conteudo, pedido, registro);
     return true;
   };
@@ -927,17 +930,41 @@ export function useRespostaDoGuia({
 
   // "Tentar de novo": volta a buscar a resposta do pedido que se perdeu no
   // caminho, ou manda a pergunta outra vez quando o Guia não fez nada.
-  const tentarDeNovo = item => {
-    if (item.retomar) {
-      acompanharSozinho(
-        item.retomar.id,
-        accountId.value,
-        item.retomar.pergunta
-      );
-      return;
-    }
-    sendMessage(item.repetir, { repetida: true, idDoEnvio: item.idDoEnvio });
+  const tentarDeNovo = (item, { sozinha = false } = {}) => {
+    if (!item.retomar)
+      return sendMessage(item.repetir, { repetida: item, sozinha });
+    store.tirarFalha(item.id);
+    acompanharSozinho(item.retomar.id, accountId.value, item.retomar.pergunta);
+    return true;
   };
+
+  // A internet voltou e a resposta tinha se perdido no caminho: ela vem sem o toque. A
+  // que falhou no servidor espera a pessoa. Se o Guia ainda esperava uma ida que caiu,
+  // gravava ou abria outra conversa, a busca fica para quando ele parar. O painel lateral
+  // segue montado atrás da conversa embutida: ali quem busca é ela, que conta à página o
+  // que o Guia fez, e ele só busca o que ela deixou ao sair.
+  let internetVoltou = false;
+  const parado = computed(
+    () =>
+      !ocupado.value &&
+      !gravandoVoz.value &&
+      !abrindoConversa.value &&
+      (embutido || !route.meta?.guiaEmbutido)
+  );
+  const buscarPerdida = () => {
+    if (!internetVoltou || !parado.value) return;
+    internetVoltou = false;
+    const ultima = messages.findLast(
+      m => m.message_type === 'assistant' && !m.aviso
+    );
+    if (ultima?.retomar || (ultima?.repetir && ultima.idDoEnvio))
+      tentarDeNovo(ultima, { sozinha: true });
+  };
+  useEventListener(window, 'online', () => {
+    internetVoltou = true;
+    buscarPerdida();
+  });
+  watch(parado, buscarPerdida);
 
   // #895 — a mensagem de voz vira texto aqui, e só com o texto o Guia é
   // chamado. Falhou: o balão mostra o erro e o "Tentar de novo"; nada é pedido.

@@ -1,4 +1,4 @@
-import { onBeforeUnmount, watch } from 'vue';
+import { nextTick, onBeforeUnmount, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useMapGetter } from 'dashboard/composables/store';
 import { usePainelDoGuia } from 'dashboard/composables/usePainelDoGuia';
@@ -9,12 +9,14 @@ import { useVozDoGuia } from './useVozDoGuia';
 // A voz pede pelo mesmo caminho do texto (#4086): a fala entra na conversa escrita como pergunta, e a resposta que chega
 // ali é a que a voz conta.
 //
-// `enviar`: o `sendMessage` do painel. `reenviar`: o "Tentar de novo" da mensagem que não saiu. `lugar`: a tela em que ela está agora. `podeEnviar`: nada impede uma mensagem agora. `andamento`: o que o Guia está
+// `enviar`: o `sendMessage` do painel. `reenviar`: o "Tentar de novo" da mensagem que não saiu; `tentarDeNovo`: o da
+// resposta que falhou. `lugar`: a tela em que ela está agora. `podeEnviar`: nada impede uma mensagem agora. `andamento`: o que o Guia está
 // fazendo e já escreveu no pedido em curso. `aoResponder`: a resposta chegou, para a tela acompanhar. Quem encerrou a
 // voz enquanto esperava fica onde está.
 export const usePonteDaVoz = ({
   enviar,
   reenviar,
+  tentarDeNovo,
   lugar: lugarDaTela,
   podeEnviar,
   andamento,
@@ -41,29 +43,41 @@ export const usePonteDaVoz = ({
     pedido.juntoDe === pedidoId &&
     !messages[posicaoDe(pedido.mensagem)].pedidoJunto;
 
-  // Sem internet, a voz guarda o pedido e o manda de novo: vai o mesmo, para o servidor não fazer duas vezes e o balão que
-  // não saiu não ficar para trás. `resposta`: ela mesma já mandou de novo, pelo balão.
-  // -> [{ texto, mensagem, idDoEnvio, naoSaiu, resposta }]
+  const esperar = pedido =>
+    new Promise((resolver, naoDeu) => {
+      esperando.push(Object.assign(pedido, { resolver, recusar: naoDeu }));
+    });
+
+  // Sem internet, a voz guarda o pedido e pede de novo quando ela volta. O painel também manda sozinho o que se perdeu
+  // (#4189), e a pessoa pode tocar em "Tentar de novo". Quem chegar primeiro manda, com o mesmo número e no mesmo balão;
+  // aos outros resta esperar a resposta. `falha`: o aviso de que não se sabe se chegou, na tela até o pedido ir outra
+  // vez. `naoSaiu`: o balão é que diz que não foi. `resposta`: já foi outra vez, e `espera` é quem a espera.
+  // -> [{ texto, mensagem, falha, naoSaiu, resposta, espera }]
   let deNovo = [];
-  const recusar = (pedido, motivo, naoChegou, idDoEnvio) => {
+  const semInternet = () => estado.semRede || !navigator.onLine;
+  const recusar = (pedido, motivo, naoChegou, falha) => {
     const { texto, mensagem } = pedido;
     // O que ela mandou de novo pelo balão ainda está na fila da voz: falhou outra vez, segue sendo o mesmo pedido.
     const naFila = deNovo.some(antes => antes.mensagem === mensagem);
     deNovo = deNovo.filter(antes => antes.mensagem !== mensagem);
-    if (naoChegou && (estado.semRede || naFila))
+    if (naoChegou && (semInternet() || naFila))
       deNovo.push({
         texto,
         mensagem,
-        idDoEnvio,
+        falha,
         naoSaiu: messages[posicaoDe(mensagem)].naoEnviada,
       });
     pedido.recusar(Object.assign(new Error(motivo), { naoChegou }));
   };
 
-  const esperar = pedido =>
-    new Promise((resolver, naoDeu) => {
-      esperando.push({ ...pedido, resolver, recusar: naoDeu });
-    });
+  // Não se sabe se o pedido chegou, ou a resposta se perdeu. Se a internet já tinha voltado, o painel o manda de novo
+  // neste instante: aí ele não falhou, e a voz continua esperando.
+  const conferirFalha = async (pedido, resposta) => {
+    await nextTick();
+    if (posicaoDe(pedido.mensagem) < 0) pedido.resolver(null);
+    else if (posicaoDe(resposta.id) < 0) esperando.push(pedido);
+    else recusar(pedido, resposta.message.content, true, resposta.id);
+  };
 
   const responder = resposta => {
     const falhou = Boolean(resposta.repetir || resposta.retomar);
@@ -81,13 +95,12 @@ export const usePonteDaVoz = ({
     // Uma resposta para vários pedidos: quem conta é o último, que é o assunto de agora.
     const ultimo = respondidos.pop();
     respondidos.forEach(pedido => pedido.resolver(null));
+    if (resposta.idDoEnvio || resposta.retomar) {
+      conferirFalha(ultimo, resposta);
+      return;
+    }
     if (falhou) {
-      recusar(
-        ultimo,
-        resposta.message.content,
-        Boolean(resposta.repetir),
-        resposta.idDoEnvio
-      );
+      recusar(ultimo, resposta.message.content, false);
       return;
     }
     ultimo.resolver(resposta.message.content);
@@ -101,6 +114,22 @@ export const usePonteDaVoz = ({
       messages[lugar].pedidoJunto &&
       messages.slice(lugar).some(item => item.pedidoId === juntoDe)
     );
+  };
+
+  const naoSaiu = ({ mensagem }) => messages[posicaoDe(mensagem)].naoEnviada;
+  // Já mandaram de novo o que a voz tinha guardado.
+  const jaFoi = pedido =>
+    pedido.falha ? posicaoDe(pedido.falha) < 0 : !naoSaiu(pedido);
+  const aguardar = pedido => {
+    if (pedido.resposta) return;
+    pedido.espera = {
+      texto: pedido.texto,
+      mensagem: pedido.mensagem,
+      juntoDe: pedido.falha ? undefined : store.pendente()?.id,
+      conversando: () => false,
+    };
+    pedido.resposta = esperar(pedido.espera);
+    pedido.resposta.catch(() => {});
   };
 
   let vistas = new Set(messages.map(item => item.id));
@@ -120,21 +149,7 @@ export const usePonteDaVoz = ({
         .forEach(pedido => pedido.resolver(null));
       esperando = esperando.filter(pedido => vistas.has(pedido.mensagem));
       deNovo = deNovo.filter(({ mensagem }) => vistas.has(mensagem));
-      const naoSaiu = ({ mensagem }) =>
-        messages[posicaoDe(mensagem)].naoEnviada;
-      deNovo
-        .filter(
-          pedido => pedido.naoSaiu && !pedido.resposta && !naoSaiu(pedido)
-        )
-        .forEach(pedido => {
-          pedido.resposta = esperar({
-            texto: pedido.texto,
-            mensagem: pedido.mensagem,
-            juntoDe: store.pendente()?.id,
-            conversando: () => false,
-          });
-          pedido.resposta.catch(() => {});
-        });
+      deNovo.filter(jaFoi).forEach(aguardar);
       const perdidos = esperando.filter(naoSaiu);
       esperando = esperando.filter(pedido => !naoSaiu(pedido));
       perdidos.forEach(pedido =>
@@ -166,17 +181,28 @@ export const usePonteDaVoz = ({
     const daConta = conta.value;
     const primeira = messages[0]?.id;
     return () =>
-      conta.value === daConta && (!primeira || messages[0]?.id === primeira);
+      conta.value === daConta && (!primeira || posicaoDe(primeira) >= 0);
   };
 
+  // Buscar uma resposta perdida troca o pedido que a tela acompanha: espera o que está em curso.
+  const podeIr = texto =>
+    podeEnviar() &&
+    !(
+      store.temPendente() &&
+      deNovo.some(
+        pedido =>
+          pedido.texto === texto && messages[posicaoDe(pedido.falha)]?.retomar
+      )
+    );
+
   // -> `false` quando ela já está em outro lugar.
-  const vezDeEnviar = aindaAqui =>
+  const vezDeEnviar = (texto, aindaAqui) =>
     new Promise(pode => {
-      if (!aindaAqui() || podeEnviar()) {
+      if (!aindaAqui() || podeIr(texto)) {
         pode(aindaAqui());
         return;
       }
-      const parar = watch([podeEnviar, aindaAqui], ([sim, aqui]) => {
+      const parar = watch([() => podeIr(texto), aindaAqui], ([sim, aqui]) => {
         if (!sim && aqui) return;
         parar();
         pode(aindaAqui());
@@ -186,8 +212,7 @@ export const usePonteDaVoz = ({
   // -> `false` quando o painel não aceitou.
   const mandar = (texto, antes, lugar) => {
     if (!antes) return enviar(texto, { lugar });
-    if (!antes.naoSaiu)
-      return enviar(texto, { idDoEnvio: antes.idDoEnvio, lugar });
+    if (antes.falha) return tentarDeNovo(messages[posicaoDe(antes.falha)]);
     reenviar(messages[posicaoDe(antes.mensagem)]);
     return true;
   };
@@ -195,7 +220,12 @@ export const usePonteDaVoz = ({
   const enviarJa = async (texto, andar, conversando, lugar) => {
     const antes = deNovo.find(pedido => pedido.texto === texto);
     deNovo = deNovo.filter(pedido => pedido !== antes);
-    if (antes?.resposta) return antes.resposta;
+    if (antes && jaFoi(antes)) {
+      aguardar(antes);
+      // Ela segue na conversa: a voz conta esta resposta, e a tela dela abre, como se tivesse ido agora.
+      Object.assign(antes.espera, { andar, conversando });
+      return antes.resposta;
+    }
     const juntoDe = store.pendente()?.id;
     if (!mandar(texto, antes, lugar)) throw new Error('');
     const daPessoa = messages.filter(item => item.message_type === 'user');
@@ -214,7 +244,7 @@ export const usePonteDaVoz = ({
     const aindaAqui = lugarDeAgora();
     return new Promise((resolver, naoDeu) => {
       vez = vez.then(async () => {
-        if (await vezDeEnviar(aindaAqui))
+        if (await vezDeEnviar(texto, aindaAqui))
           enviarJa(texto, andar, conversando, lugar).then(resolver, naoDeu);
         else resolver(null);
       });

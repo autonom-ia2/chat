@@ -173,7 +173,8 @@ const perguntar = async (
     entregar(texto, DE_ANTES);
     return texto;
   } catch (erro) {
-    if (erro.naoChegou && estado.semRede && fila === guardados) {
+    const semInternet = estado.semRede || !navigator.onLine;
+    if (erro.naoChegou && semInternet && fila === guardados) {
       guardados.unshift({ pedido, lugar });
       estado.guardou = true;
     } else entregar(erro.message, NAO_DEU);

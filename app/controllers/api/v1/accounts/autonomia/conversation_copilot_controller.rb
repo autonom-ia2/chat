@@ -9,7 +9,8 @@ class Api::V1::Accounts::Autonomia::ConversationCopilotController < Api::V1::Acc
   before_action :ensure_copilot_enabled
   before_action :set_conversation
   # #1872: cada pedido chama a IA paga da conta; limite por pessoa (LimiteDoCopiloto).
-  before_action :limitar_copiloto!, only: [:create, :chat]
+  before_action :limitar_copiloto!, only: :create
+  before_action :limitar_pergunta_nova!, only: :chat
 
   def create
     defer_interactive_ai('copilot_run', {
@@ -35,14 +36,32 @@ class Api::V1::Accounts::Autonomia::ConversationCopilotController < Api::V1::Acc
   # V2.3 — chat turn against the selected internal/both agent, grounded on its knowledge with the
   # live conversation transcript fed as untrusted context. Best-effort: never 500s.
   def chat
+    return aceitar_pedido(@ja_pedido) if @ja_pedido
+
     defer_interactive_ai('copilot_chat', {
                            conversation_id: @conversation.id, agent_id: params[:agent_id],
                            message: params[:message], history: params.permit(history: [:role, :content])[:history] || [],
                            arquivos: params.permit(arquivos: [])[:arquivos] || []
-                         })
+                         }, tela: pedido_da_tela)
   end
 
   private
+
+  # A mensagem com o id que a tela sorteou para ela (#4189). Sem id, ou com um fora do formato: um envio comum.
+  def pedido_da_tela
+    @pedido_da_tela ||= ActiveRecord::Type.lookup(:uuid, adapter: :postgresql).cast(params[:pedido_id].to_s)&.then do |id|
+      ::Crm::Ai::PedidoDaTela.new(id, account_user: Current.account_user, operation: 'copilot_chat', conversation_id: @conversation.id,
+                                      integration_token_id: current_integration_token&.id) do
+        ::Autonomia::Agents::Copilot.tempo_maximo(::Autonomia::Agents::Agent.find_by(account: Current.account, id: params[:agent_id]))
+      end
+    end
+  end
+
+  # A mensagem repetida recebe o pedido que já existe: não chama a IA, e não conta no limite.
+  def limitar_pergunta_nova!
+    @ja_pedido = pedido_da_tela&.atual
+    limitar_copiloto! unless @ja_pedido
+  end
 
   def ensure_copilot_enabled
     # Secure-by-default: BE default matches the FE (dashboard_controller exposes

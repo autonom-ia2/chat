@@ -486,6 +486,7 @@ if (!props.embutido) {
   usePonteDaVoz({
     enviar: sendMessage,
     reenviar,
+    tentarDeNovo: falha => tentarDeNovo(falha, { sozinha: true }),
     lugar: lugarDaPergunta,
     podeEnviar: () =>
       !gravandoVoz.value &&
