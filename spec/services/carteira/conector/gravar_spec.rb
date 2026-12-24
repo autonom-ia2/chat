@@ -262,12 +262,30 @@ RSpec.describe Carteira::Conector::Gravar, :aggregate_failures do
     um = registro(ref: 'ref-um', inicio: agora.to_date - 10)
     gravar_a_busca(busca_com(um))
     seguro = Carteira::Apolice.find_by!(account_id: account.id, origem_ref: 'ref-um')
+    travel(1.day)
     outra_busca = busca_com(um.merge('segurado' => um['segurado'].merge('documento' => '40050060007')))
     gravar_a_busca(outra_busca)
 
     expect(seguro.reload.dono_documento).to eq('40050060007')
     volta = Carteira::Trazer::Pdfs::SegurosDoLote.new(outra_busca.reload).volta(seguro)
     expect(volta).to eq(colunas: { dono_documento: '10020030088' }, tirar_pdf: false)
+  end
+
+  it 'a busca que diz pela primeira vez de quem é o seguro também se desfaz, e não segura o Desfazer de quem o criou' do
+    um = registro(ref: 'ref-um', inicio: agora.to_date - 10)
+    primeira = busca_com(um)
+    gravar_a_busca(primeira)
+    seguro = Carteira::Apolice.find_by!(account_id: account.id, origem_ref: 'ref-um')
+    seguro.update!(dono_documento: nil)
+    travel(1.day)
+    outra_busca = busca_com(um)
+    gravar_a_busca(outra_busca)
+
+    expect(seguro.reload.dono_documento).to eq('10020030088')
+    expect(outra_busca.reload.totais).to include('iguais' => 1)
+    lote = Carteira::Trazer::Pdfs::SegurosDoLote
+    expect(lote.new(outra_busca).volta(seguro)).to eq(colunas: { dono_documento: nil }, tirar_pdf: false)
+    expect(lote.new(primeira.reload).sai?(seguro)).to be(true)
   end
 
   it 'a renovação do confirmado, com outra referência e outro número, segue a marca dele' do

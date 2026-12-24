@@ -83,7 +83,7 @@ class Carteira::Conector::Gravar
     raise CustomExceptions::CarteiraRecusa.new('sem_pessoa'), cause: nil unless dono
 
     resultado = guardar(lido, dono)
-    return item.update!(estado: IGUAL) if nada_mudou?(resultado)
+    return item.update!(estado: IGUAL, **so_o_dono(lido, resultado)) if nada_mudou?(resultado)
 
     nasceu(resultado.apolice, dono) if resultado.situacao == Carteira::Guardar::NOVA
     item.update!(estado: 'trazido', apolice: resultado.apolice, contact: dono.pessoa, **campos_depois(lido, dono, resultado))
@@ -100,11 +100,17 @@ class Carteira::Conector::Gravar
     Carteira::SoPeloEmail.seguir(apolice, anterior) if anterior
   end
 
-  # `igual` com um passo desta busca no seguro é a origem que subiu (da planilha ou do PDF para o conector): mudou, e liga. Trocar o
-  # dono que já se sabia também é mudança, para o Desfazer devolver o de antes.
+  # `igual` com um passo desta busca no seguro é a origem que subiu (da planilha ou do PDF para o conector): mudou, e liga.
   def nada_mudou?(resultado)
-    resultado.situacao == Carteira::Guardar::IGUAL && !(resultado.dono_antes && resultado.trocou_o_dono?) &&
+    resultado.situacao == Carteira::Guardar::IGUAL &&
       !resultado.apolice.eventos.exists?(["carteira_apolice_eventos.valores ->> 'leitura' = ?", @leitura.id.to_s])
+  end
+
+  # O registro igual que só disse de quem é o seguro: o Desfazer devolve o dono de antes.
+  def so_o_dono(lido, resultado)
+    return {} unless resultado.trocou_o_dono?
+
+    { apolice: resultado.apolice, **lido.com(Carteira::ItemLido.com_o_dono_de_antes(resultado)) }
   end
 
   def guardar(lido, dono)

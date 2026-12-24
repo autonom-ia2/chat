@@ -406,6 +406,19 @@ RSpec.describe Carteira::Trazer::Pdfs::Conferir do
         expect(volta).to eq(colunas: { dono_documento: nil }, tirar_pdf: true)
       end
 
+      it 'e o dono que já estava no seguro antes do PDF fica' do
+        volta_do_pdf = { Carteira::Pdf::Desfazer::CHAVE => { 'dono' => Carteira::DonoDoSeguro.lacrar(nil),
+                                                             'dono_depois' => Carteira::DonoDoSeguro.lacrar('52998224725') } }
+        passo = seguro.eventos.create!(tipo: Carteira::Pdf::ANEXADO, quando: Time.current, valores: { 'leitura' => leitura.id, **volta_do_pdf })
+        lote = Carteira::Trazer::Pdfs::SegurosDoLote.new(leitura)
+
+        seguro.update!(dono_documento: '11144477735')
+        expect(lote.volta(seguro)).to eq(colunas: {}, tirar_pdf: true)
+        seguro.update!(dono_documento: '52998224725')
+        expect(lote.volta(seguro)).to eq(colunas: { dono_documento: nil }, tirar_pdf: true)
+        expect(passo.reload.valores.to_json).not_to include('52998224725')
+      end
+
       it 'do seguro que mudou de número depois, fica o de agora' do
         guardar_pdf_na(seguro)
         item(completo)

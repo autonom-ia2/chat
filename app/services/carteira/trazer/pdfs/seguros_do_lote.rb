@@ -14,7 +14,7 @@
 # renovação, desfecho, apólice anterior nem apólice nova; não foi corrigido à mão; e a origem continua `pdf`. O PDF dele
 # é o do lote (trocar o PDF deixaria outro passo) e sai junto.
 # VOLTA ao que era o seguro que já existia e que o lote completou, se nenhum passo de outra origem veio depois do do
-# lote, ele não está cancelado, não tem nada do que não deixa passo (card, desfecho, apólice nova, outra leitura) e cada
+# lote, ele não está cancelado, não tem nada do que não deixa passo (card, desfecho, apólice nova, outra leitura depois) e cada
 # campo mudado ainda tem o valor que o lote pôs. Voltam todos os campos e a origem, ou nada. O PDF que o lote pôs nele
 # sai. O dono do seguro (Carteira::DonoDoSeguro) volta a ser o de antes (guardado no item ao trazer) se ainda é o que o lote
 # pôs; trocado depois, fica. O seguro em que o lote só mudou o dono não tem passo na história, e volta também.
@@ -26,8 +26,13 @@ class Carteira::Trazer::Pdfs::SegurosDoLote
   BLOCO = DA_LISTA::BLOCO
   SO_PASSOS_DO_LOTE = 'NOT EXISTS (SELECT 1 FROM carteira_apolice_eventos passo WHERE passo.apolice_id = carteira_apolices.id ' \
                       "AND (passo.valores ->> 'leitura') IS DISTINCT FROM ?)".freeze
-  SEM_OUTRA_LEITURA = 'NOT EXISTS (SELECT 1 FROM carteira_leitura_itens item WHERE item.apolice_id = carteira_apolices.id ' \
-                      'AND item.leitura_id <> ?)'.freeze
+  # O registro `igual` do conector não conta: ele só disse de quem é o seguro.
+  OUTRA_LEITURA = "SELECT 1 FROM carteira_leitura_itens item WHERE item.apolice_id = carteira_apolices.id AND item.estado <> 'igual' " \
+                  'AND item.leitura_id <> ?'.freeze
+  SEM_OUTRA_LEITURA = "NOT EXISTS (#{OUTRA_LEITURA})".freeze
+  # A que foi trazida antes deste lote não atrapalha: o seguro volta ao que ela deixou.
+  ANTES_DO_LOTE = 'SELECT antes.id FROM carteira_leituras antes WHERE antes.account_id = ? AND antes.confirmada_em < ?'.freeze
+  SEM_LEITURA_DEPOIS = "NOT EXISTS (#{OUTRA_LEITURA} AND item.leitura_id NOT IN (#{ANTES_DO_LOTE}))".freeze
   MUDOU_O_DONO = "carteira_leitura_itens.campos -> '#{Carteira::ItemLido::DONO_DE_ANTES}' ->> 'mudou' = 'true'".freeze
 
   # A busca no conector (E7, #2900) é desfeita pela mesma regra: a origem dos seguros e o passo do "chegou de novo" são
@@ -111,21 +116,34 @@ class Carteira::Trazer::Pdfs::SegurosDoLote
             .where('carteira_apolices.leitura_id IS DISTINCT FROM ?', @leitura.id)
   end
 
-  def trazidos = @leitura.itens.where(estado: 'trazido')
+  def trazidos = @leitura.itens.where(estado: %w[trazido igual])
 
   # { dono_documento: } quando ele muda. Do último item gravado para o primeiro: dois podem ser do mesmo seguro. Sem item, o lote só
-  # trouxe o PDF (o registro do conector que veio igual), e quem diz o dono é ele.
+  # trouxe o PDF (o registro do conector que veio igual), e só sai o dono lido nele.
   def dono_de_antes(apolice, tirar_pdf)
     itens = trazidos.where(apolice_id: apolice.id).order(:posicao).map { |item| Carteira::ItemLido.new(item) }
     antes = itens.sort_by.with_index { |lido, posicao| [lido.dono_guardado_em, posicao] }.reverse.reduce(apolice.dono_documento) do |dono, lido|
       lido.dono_antes_de_trazer(dono, numero: apolice.numero_chave, tirou_o_pdf: tirar_pdf)
     end
-    antes = nil if itens.empty? && tirar_pdf
+    antes = dono_antes_do_pdf(apolice) if itens.empty? && tirar_pdf
     antes == apolice.dono_documento ? {} : { dono_documento: antes }
   end
 
+  # No passo de antes de se guardar o dono, não se sabe qual era: nil.
+  def dono_antes_do_pdf(apolice)
+    passo = passos_do_lote_em(apolice).where(tipo: Carteira::Pdf::ANEXADO).order(:id).last
+    marca = passo.valores[Carteira::Pdf::Desfazer::CHAVE]
+    return if marca.nil?
+
+    lido = Carteira::DonoDoSeguro.abrir(marca[Carteira::Pdf::Desfazer::DONO_DEPOIS])
+    lido == apolice.dono_documento ? Carteira::DonoDoSeguro.abrir(marca['dono']) : apolice.dono_documento
+  end
+
   def sem_cuidado_depois(apolices)
-    apolices.where(**DEPOIS_DO_LOTE.index_with { nil }).where(DA_LISTA::SEM_APOLICE_NOVA).where(SEM_OUTRA_LEITURA, @leitura.id)
+    quando = [@conta_id, @leitura.confirmada_em]
+    apolices.where(**(DEPOIS_DO_LOTE - [:leitura_id]).index_with { nil }).where(DA_LISTA::SEM_APOLICE_NOVA)
+            .where("carteira_apolices.leitura_id IS NULL OR carteira_apolices.leitura_id IN (#{ANTES_DO_LOTE})", *quando)
+            .where(SEM_LEITURA_DEPOIS, @leitura.id, *quando)
   end
 
   def do_lote?(passo)
