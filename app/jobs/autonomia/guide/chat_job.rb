@@ -61,7 +61,7 @@ class Autonomia::Guide::ChatJob < ApplicationJob
 
     # O pedido que veio da versão de antes do deploy não passou por `enfileirar`: o vigia passa a conhecê-lo aqui.
     ::Autonomia::Guide::Retomada.guardar(pedido_id, pergunta) unless ::Autonomia::Guide::Retomada.aberto?(pedido_id)
-    return if entregar_a_guardada(pedido_id, pergunta)
+    return if entregar_a_guardada(pedido_id, pergunta, tentativa)
 
     retomar(pedido_id, tentativa) if tentativa > 1
     atender(pedido_id, pergunta)
@@ -88,9 +88,11 @@ class Autonomia::Guide::ChatJob < ApplicationJob
   end
 
   # O processo caiu depois de gravar a resposta e antes de avisar a tela. -> se havia resposta guardada.
-  def entregar_a_guardada(pedido_id, pergunta)
+  # A falha só vale como resposta se foi um job que a gravou: na primeira tentativa, quem falhou foi o envio.
+  def entregar_a_guardada(pedido_id, pergunta, tentativa)
     turno = ::Autonomia::Guide::Turno.find_by(pedido_id: pedido_id)
     return false unless turno&.respondido?
+    return false if tentativa == 1 && turno.status == ::Autonomia::Guide::Turno::FALHOU
 
     @resultado = turno.resultado
     entregar(pedido_id, pergunta)
@@ -108,6 +110,9 @@ class Autonomia::Guide::ChatJob < ApplicationJob
     pedido_id, pergunta = arguments
     Rails.logger.error("[autonomia][guide][chat_job] pedido=#{pedido_id} #{error.class}: #{error.message}\n" \
                        "#{Array(error.backtrace).first(5).join("\n")}")
+    # O pedido já saiu, com a pergunta seguinte: encerrar outra vez, com as filas limpas, a apagaria.
+    return if ::Autonomia::Guide::Pedido.encerrado?(pedido_id)
+
     ::Autonomia::Guide::Retomada.conferir_vez_do_desfecho!
     turno_falhou(pedido_id, error) unless @resultado
     encerrar(pedido_id, pergunta, respondeu: @resultado.present? && respondeu?(@resultado)) { |seguinte| fechar(pedido_id, seguinte) }

@@ -20,7 +20,8 @@ module Autonomia::PerguntaRepetida
   def receber_de_novo(turno)
     aberta = levar_para_a_conversa_aberta(turno)
     if turno.pendente? || turno.status == ::Autonomia::Guide::Turno::FALHOU
-      return encaminhar(turno.pedido_id, turno.conversa, turno.conversa.historico(exceto: turno.pedido_id), repetida: true)
+      return encaminhar(turno.pedido_id, turno.conversa, turno.conversa.historico(exceto: turno.pedido_id),
+                        repetida: true, conversa_id: aberta.id)
     end
 
     repor_a_resposta(turno.junto_de ? turno.conversa.turnos.find_by(pedido_id: turno.junto_de) : turno)

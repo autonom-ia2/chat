@@ -1600,6 +1600,20 @@ describe('AutonomiaGuideContainer — voz e anexos', () => {
       expect(guia().messages.map(m => m.texto)).toEqual(['usa este logo']);
     });
 
+    it('a foto que entrou no trabalho de outra aba recebe a resposta dele', async () => {
+      await anexar('logo.png');
+      await mandar('usa este logo');
+      AutonomiaGuideAPI.chat.mockResolvedValueOnce({
+        data: { id: 'nova', status: 'pending', junto_de: 'de-outra-aba' },
+      });
+      subidas[0].pronto('foto-1');
+      await flushPromises();
+      await esperarUmaBusca();
+      await flushPromises();
+
+      expect(AutonomiaGuideAPI.resposta).toHaveBeenCalledWith('de-outra-aba');
+    });
+
     it('a repetida é de antes: o "pare" vai para o pedido em curso', async () => {
       await anexar('logo.png');
       await mandar('usa este logo');

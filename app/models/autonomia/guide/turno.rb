@@ -190,7 +190,7 @@ class Autonomia::Guide::Turno < ApplicationRecord
   # execução existe, a tela recebe o resumo ao vivo (com o botão de desfazer).
   # Depois, só o que foi feito.
   def execucao_para_tela
-    return execucao.resumo if execucao.present?
+    return execucao.resumo_do_feito if execucao.present?
     return nil if passos.blank?
 
     { 'passos' => passos, 'vencida' => true }

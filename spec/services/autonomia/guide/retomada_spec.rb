@@ -97,7 +97,37 @@ RSpec.describe Autonomia::Guide::Retomada do
       turno.update!(execution_id: execucao.id)
 
       expect(contexto.bloco_da_retomada).to include('NÃO SE SABE SE TERMINOU: Criei a etiqueta vip.')
-      expect(execucao.resumo['passos']).to eq([])
+      expect(turno.reload.execucao_para_tela).to be_nil
+    end
+
+    it 'os mesmos dados em outra ordem são a mesma ação' do
+      marcas = [{ title: 'vip', color: '#fff' }, { color: '#fff', title: 'vip' }].map do |corpo|
+        Autonomia::Guide::AndamentoAnterior.marca('POST labels', { caminho: {}, corpo: corpo })
+      end
+
+      expect(marcas.uniq.size).to eq(1)
+    end
+
+    # O envio deu erro depois de o trabalho entrar na fila: o turno está em falha, e ninguém respondeu ainda.
+    it 'a falha do envio não vira a resposta do Guia' do
+      Autonomia::Guide::Turno.falhar(pedido, {})
+      guia(texto: 'Aqui está.')
+      rodar
+
+      expect(lido).to include('status' => 'done', 'text' => 'Aqui está.')
+    end
+
+    it 'um erro depois de fechar o pedido não apaga a pergunta seguinte' do
+      nova = SecureRandom.uuid
+      Autonomia::Guide::Turno.abrir(conversa: conversa, pedido_id: nova, pergunta: 'e mais uma', tela: 'home')
+      guia { Autonomia::Guide::Pedido.acrescentar(pedido, account: conta, user: admin, nova: nova, mensagem: 'e mais uma') }
+      allow(Autonomia::Guide::Pedido).to receive(:limpar_filas).and_wrap_original do |original, *args|
+        original.call(*args)
+        raise Redis::TimeoutError
+      end
+      rodar
+
+      expect(lido).to include('status' => 'done', 'seguinte' => nova)
     end
 
     it 'a resposta que já estava gravada sai como está, sem perguntar ao modelo de novo', :aggregate_failures do

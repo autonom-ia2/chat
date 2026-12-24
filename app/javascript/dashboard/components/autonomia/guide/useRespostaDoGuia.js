@@ -97,6 +97,18 @@ export function useRespostaDoGuia({
   // escreveu bem quando o Guia terminava): a tela as busca depois, na ordem.
   // -> [{ id, pergunta }]
   const filaDepois = [];
+  // Os pedidos cuja resposta esta tela já mostrou.
+  const entregues = new Set();
+  // `deOutro`: a mensagem entrou num pedido que esta tela não abriu. Quando a vez
+  // dele chega, a resposta pode já estar aqui.
+  const proximaDaFila = () => {
+    const proxima = filaDepois.shift();
+    const jaVeio =
+      proxima?.deOutro &&
+      (entregues.has(proxima.id) ||
+        messages.some(item => item.pedidoId === proxima.id));
+    return jaVeio ? proximaDaFila() : proxima;
+  };
   // As mensagens de uma conversa que esperam anexo subir, ou a vez delas
   // (`enviarNaVez`): quais são, a promessa de quando todas tiverem saído e o que
   // as seguintes precisam das que já saíram, mesmo com outra conversa na tela.
@@ -238,6 +250,7 @@ export function useRespostaDoGuia({
   // Uma resposta que já chegou: entra na conversa, e a tela que embute o Guia
   // fica sabendo o que ele fez (#859).
   const entregarResposta = (data, pedidoId, pergunta = null) => {
+    entregues.add(pedidoId);
     // A resposta fica antes das mensagens que a pessoa escreveu depois da última
     // rodada do Guia: elas viraram a pergunta seguinte.
     const antesDosPedidos = data.tardias || null;
@@ -352,7 +365,7 @@ export function useRespostaDoGuia({
     // já começou a pergunta seguinte, e a tela continua esperando por ela.
     const proxima = data.seguinte
       ? { id: data.seguinte, pergunta: store.textoDosPedidos(data.tardias) }
-      : filaDepois.shift();
+      : proximaDaFila();
     if (!proxima) return;
     const seguinte = store.abrirPendente(requestAccount, cracha);
     store.registrarPedidoPendente(seguinte, proxima.id, proxima.pergunta);
@@ -382,7 +395,7 @@ export function useRespostaDoGuia({
 
   // Nada mais em curso: busca a resposta da pergunta que esperava na fila.
   const seguirFila = conta => {
-    const proxima = filaDepois.shift();
+    const proxima = proximaDaFila();
     if (proxima) acompanharSozinho(proxima.id, conta, proxima.pergunta);
   };
 
@@ -448,6 +461,15 @@ export function useRespostaDoGuia({
         const respondida = messages.some(m => m.pedidoId === pedido.junto_de);
         if (pedido.junto_de !== item.trabalhava && !respondida) {
           store.descerParaDepoisDaResposta(registroId);
+        }
+        // Pode ser o pedido de outra aba, que ninguém aqui está esperando.
+        if (!desmontado && !respondida) {
+          filaDepois.push({
+            id: pedido.junto_de,
+            pergunta: texto,
+            deOutro: true,
+          });
+          if (!ocupado.value) seguirFila(conta);
         }
       } else {
         // A primeira pergunta abre a conversa no servidor.

@@ -131,6 +131,9 @@ class Autonomia::Guide::Execucao < ApplicationRecord
       'criada_em' => created_at.iso8601 }
   end
 
+  # -> nil quando nenhum passo terminou: não há o que mostrar.
+  def resumo_do_feito = (resumo if passos_terminados.any?)
+
   # O que a tela mostra embaixo da resposta e na lista "Feito pelo Guia".
   def resumo
     { 'id' => id, 'passos' => passos_terminados.map { |passo| passo.slice('acao', 'frase', 'ok', 'registro') },

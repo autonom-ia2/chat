@@ -129,7 +129,7 @@ module Autonomia
         # alguém conseguir diagnosticar, e para a pessoa não achar que o produto caiu.
         # O que o Guia FEZ neste turno (#855) vai para a tela mesmo quando o texto
         # foi retido: a mudança já aconteceu, e a pessoa precisa ver e poder desfazer.
-        execucao = contexto.execucao&.resumo
+        execucao = contexto.execucao&.resumo_do_feito
         registrar_decisoes(result, diagnostics, text)
         veio_sem_texto(result.error || SEM_TEXTO) if text.blank?
         navs = navegacoes(result)
@@ -152,8 +152,7 @@ module Autonomia
         Rails.logger.error("[autonomia][guide][chat] account=#{@account&.id} #{e.class}: #{e.message}")
         # O erro pode vir depois de o Guia já ter mexido na conta: o que ele fez vai junto, para a tela
         # mostrar e poder desfazer — e para não oferecer "Tentar de novo", que faria tudo outra vez.
-        feita = @contexto&.execucao
-        execucao = feita.resumo if feita&.passos.present?
+        execucao = @contexto&.execucao&.resumo_do_feito
         veio_sem_texto(e.class.name)
         pelo_feito(execucao, acao: @contexto&.proposta, navs: @contexto&.telas.to_a) || unavailable(execucao)
       end

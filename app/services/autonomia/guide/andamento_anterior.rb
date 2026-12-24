@@ -7,7 +7,16 @@
 class Autonomia::Guide::AndamentoAnterior
   # A ação e os dados dela, num resumo: é o que diz que é a mesma, sem guardar o conteúdo.
   def self.marca(acao, dados)
-    Digest::SHA256.hexdigest([acao.to_s, dados[:caminho], dados[:corpo]].to_json)
+    Digest::SHA256.hexdigest([acao.to_s, em_ordem(dados[:caminho]), em_ordem(dados[:corpo])].to_json)
+  end
+
+  # O modelo pode escrever os mesmos campos em outra ordem.
+  def self.em_ordem(valor)
+    case valor
+    when Hash then valor.map { |chave, dentro| [chave.to_s, em_ordem(dentro)] }.sort_by(&:first)
+    when Array then valor.map { |item| em_ordem(item) }
+    else valor
+    end
   end
 
   attr_reader :execucao, :tarefa, :revisao
