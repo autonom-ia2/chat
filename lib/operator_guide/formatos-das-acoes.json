@@ -12289,15 +12289,21 @@
         },
         "tipo": "objeto"
       },
-      "message": {}
+      "message": {},
+      "pedido_id": {
+        "tipo": "string",
+        "tipo_pela_leitura": "uso"
+      }
     },
     "completo": false,
     "controller": "api/v1/accounts/autonomia/conversation_copilot#chat",
+    "modelo": "Autonomia::Agents::Agent",
     "motivos": [
       "leitura crua sem tipo: message"
     ],
     "origem": [
       "app/controllers/api/v1/accounts/autonomia/conversation_copilot_controller.rb#chat",
+      "app/controllers/api/v1/accounts/autonomia/conversation_copilot_controller.rb#pedido_da_tela",
       "app/controllers/api/v1/accounts/autonomia/conversation_copilot_controller.rb#set_conversation"
     ],
     "sem_corpo": false
