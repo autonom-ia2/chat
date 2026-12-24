@@ -9,8 +9,9 @@
 #
 # Fica de fora, de propósito (#3106): o evento que toda escrita manda aos webhooks que a própria conta configurou, a IA
 # da plataforma, os jobs internos, quem da conta enxerga o quê (membros de caixa, time e conversa), publicar página,
-# artigo ou perfil próprios, esconder comentário (o desfazer despublica) e o envio agendado de follow-up e campanha (o
-# desfazer cancela antes da hora).
+# artigo ou perfil próprios, esconder comentário (o desfazer despublica), o envio agendado de follow-up e campanha (o
+# desfazer cancela antes da hora) e "Este contato é" (o desfazer devolve o contato e os cards arquivados; só não voltam as
+# sugestões de assunto que esperavam, encerradas por update_all, #4085).
 
 confirma:
   - motivo: >-
@@ -104,11 +105,6 @@ confirma:
       - POST crm/meta_ads_connection/selection
       - PATCH crm/meta_ads_connection/funnel
       - PATCH crm/meta_ads_connection/destinations
-  - motivo: >-
-      "Este contato é" fora do funil expira as sugestões de card do contato e, com arquivar_cards, arquiva os cards
-      abertos dele em lote (#2084).
-    acoes:
-      - PUT crm/contacts/:contact_id/relacao
   - motivo: >-
       Trazer minha lista: a conferência grava com update_all, anexo e job, onde o caderno não chega. O Desfazer de
       uma lista apaga pessoas e esvazia campos em lote, num job, e não tem desfazer do desfazer (#2896).
