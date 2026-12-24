@@ -28,6 +28,7 @@ RSpec.describe 'O seguro com a equipe', :aggregate_failures, type: :request do
   let(:cpf) { '10020030088' }
   let(:base) { "/api/v1/accounts/#{account.id}/conversations/#{conversa.display_id}/seguro_com_a_equipe" }
   let(:notas) { [] }
+  let(:pedidos) { [] }
 
   around do |example|
     with_modified_env(AUTONOMIA_AGENTS_ENABLED: 'true', AI_AGENT_MEDIA: 'false', AI_HUMANIZE_DELIVERY: 'false') { example.run }
@@ -43,7 +44,8 @@ RSpec.describe 'O seguro com a equipe', :aggregate_failures, type: :request do
     resposta = Autonomia::Agents::AnswerResult.new(reply: texto, confidence: 0.9, handoff: { should: false, reason: nil }, used_knowledge: [],
                                                    answered_from_knowledge: false)
     allow(Autonomia::Agents::Answerer).to receive(:new) do |**opcoes|
-      notas << opcoes[:query]
+      pedidos << opcoes
+      notas << opcoes[:contexto_do_turno]
       instance_double(Autonomia::Agents::Answerer, answer: resposta)
     end
   end
@@ -107,6 +109,9 @@ RSpec.describe 'O seguro com a equipe', :aggregate_failures, type: :request do
       2.times { o_agente_volta! }
       expect(falas).to eq(['Vale até março.'])
       expect(notas.sole).to include('foi resolvido')
+      # No lugar da fala do cliente, o aviso seria recusado como se ele tentasse se passar pelo sistema.
+      expect(pedidos.sole[:query]).to eq(Carteira::ComAEquipe::Responder::NO_LUGAR_DA_FALA)
+      expect(Array(pedidos.sole[:retrieval_query]).join).to include('Meu seguro vence quando?')
       expect(Carteira::ClienteDoNumero.new(account, conversa.contact_inbox).seguros).to contain_exactly(apolice)
       expect(conversa.reload).to have_attributes(assignee: nil, ai_assignee: vinculo.agent_bot)
       expect(faixa).to be_nil
