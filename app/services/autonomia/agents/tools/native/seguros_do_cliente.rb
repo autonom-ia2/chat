@@ -207,15 +207,19 @@ class Autonomia::Agents::Tools::Native::SegurosDoCliente < Autonomia::Agents::To
   end
 
   # A apólice está sendo lida: o agente volta sozinho com a resposta.
-  #
-  # Sem mensagem de origem (o turno da passagem), conta a última que o turno leu: quem da equipe escreveu antes não cala a volta, e quem
-  # escreve enquanto a IA pensa, sim. Na ligação não há turno escrito: conta a última da conversa.
   def voltar_com(apolice, assunto)
     job = ::Autonomia::Agents::Operate::CoberturaLidaJob
-    pedido = { 'agente' => agent.id, 'apolice' => apolice.id, 'pedida_em' => apolice.coberturas_pedidas_em.to_i, 'assunto' => assunto,
-               'mensagem' => delivery.origin_message_id || delivery.janela.max || conversa.messages.maximum(:id) }
-    job.set(wait: job::ESPERA).perform_later(conversa.id, pedido)
+    pedido = { 'agente' => agent.id, 'apolice' => apolice.id, 'pedida_em' => apolice.coberturas_pedidas_em.to_i, 'assunto' => assunto }
+    job.set(wait: job::ESPERA).perform_later(conversa.id, pedido.merge(a_pergunta))
     ::Autonomia::Agents::Tools::EventoDaCobertura.do_pedido(apolice, assunto).prometida!(conversa, ligacao: delivery.ligacao)
+  end
+
+  # Sem mensagem de origem (o turno da passagem), conta a última que o turno leu: quem da equipe escreveu antes não cala a volta, e quem
+  # escreve enquanto a IA pensa, sim. Na ligação não há turno escrito: conta a última da conversa, com a hora em
+  # que ele perguntou.
+  def a_pergunta
+    { 'mensagem' => delivery.origin_message_id || delivery.janela.max || conversa.messages.maximum(:id),
+      'falou_em' => (Time.current.to_f if delivery.na_ligacao?) }.compact
   end
 
   def sem_os_seguros(situacao) = resposta(situacao, **assistencia)

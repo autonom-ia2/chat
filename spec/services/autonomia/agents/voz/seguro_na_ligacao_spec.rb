@@ -146,7 +146,7 @@ RSpec.describe Autonomia::Agents::Voz::SeguroNaLigacao, :aggregate_failures do
 
       resposta = nil
       expect { resposta = consultar(cobertura: true) }
-        .to have_enqueued_job(volta).with(conversa.id, include('agente' => agent.id, 'apolice' => apolice.id)).once
+        .to have_enqueued_job(volta).with(conversa.id, include('agente' => agent.id, 'apolice' => apolice.id, 'falou_em' => kind_of(Float))).once
       expect(resposta).to include('situacao' => 'lendo', 'orientacao' => described_class::ORIENTACOES[:lendo])
       expect(call.reload.meta[described_class::A_CAMINHO]).to be(true)
     end

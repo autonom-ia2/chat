@@ -384,6 +384,27 @@ RSpec.describe Autonomia::Agents::Operate::CoberturaLidaJob, :aggregate_failures
 
       expect(falas.size).to eq(1)
     end
+
+    it 'vale a hora da pergunta, e não a do pedido de leitura' do
+      lida!
+      pergunta.update!(created_at: 3.minutes.ago)
+      trocou!(2.minutes.ago)
+      rodar
+
+      expect(falas).to be_empty
+    end
+
+    it 'quem perguntou na ligação tem resposta, sem a mensagem escrita antes da troca' do
+      lida!
+      pergunta.update!(created_at: 3.minutes.ago)
+      Carteira::Confirmacao.create!(account: account, contact_inbox: conversa.contact_inbox, consultada_em: 1.hour.ago)
+      trocou!(2.minutes.ago)
+      rodar({}, falou_em: 1.minute.ago.to_f)
+
+      expect(falas.size).to eq(1)
+      sem_a_escrita = hash_including(query: Autonomia::Agents::Operate::VoltaDoSeguro::NO_LUGAR_DA_FALA)
+      expect(Autonomia::Agents::Answerer).to have_received(:new).with(sem_a_escrita)
+    end
   end
 
   it 'a leitura que não deu certo: o agente avisa, e a equipe é chamada mesmo que ele esqueça o sinal' do
