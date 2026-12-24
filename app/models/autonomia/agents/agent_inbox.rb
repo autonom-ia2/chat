@@ -85,6 +85,9 @@ module Autonomia
       # os remove). Espelho da nossa criação: outgoing_url NULL → NUNCA toca a Gabriela (webhook real).
       after_destroy :cleanup_mirror_bot
       after_destroy :parar_agente_sem_onde_trabalhar, unless: :saindo_com_o_agente?
+      # #4010: saiu de uma caixa que vende.
+      include ::Crm::AvisaDirectParado
+      after_commit -> { avisar_direct_parado([inbox_id]) }, on: %i[update destroy], if: -> { destroyed? || saved_change_to_deleted_at? }
 
       # #1035 — liga/desliga o espelho conforme o agente atende ou não. Desligando: inativa ANTES de
       # liberar, para que nenhuma conversa nova nasça com o bot enquanto as atuais voltam para a equipe.

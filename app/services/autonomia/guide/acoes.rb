@@ -252,8 +252,12 @@ class Autonomia::Guide::Acoes
   end
 
   # #2889: com o sinal PeloGuia, a automação que nasce deste pedido grava origem 'guia'.
+  # A conversa entra e sai pelo número da tela, como na leitura (`NumeroDaConversa`, #4082).
   def requisitar(verbo, caminho, corpo)
-    ::Autonomia::Guide::PeloGuia.durante { ::Autonomia::Guide::ChamadaInterna.new(user: @user).chamar(verbo, caminho, corpo: corpo) }
+    numero = ::Autonomia::Guide::NumeroDaConversa.new(@account)
+    enviado = numero.no_pedido(caminho, corpo)
+    ::Autonomia::Guide::PeloGuia.durante { ::Autonomia::Guide::ChamadaInterna.new(user: @user).chamar(verbo, caminho, corpo: enviado) }
+                                .tap { |resposta| resposta.corpo = numero.na_leitura(caminho, resposta.corpo) }
   end
 
   def sucesso?(resposta)
