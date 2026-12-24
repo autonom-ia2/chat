@@ -54,18 +54,27 @@ RSpec.describe Autonomia::Agents::Operate::Responder do
 
     [true, false].each do |so_informa|
       describe "com agente_so_informa #{so_informa ? 'ligada' : 'desligada'}" do
-        before { account.enable_features!(Autonomia::Agents::AgenteSoInforma::FLAG) if so_informa }
+        before { account.public_send(so_informa ? :enable_features! : :disable_features!, Autonomia::Agents::AgenteSoInforma::FLAG) }
 
-        def passou? = espera? || avisou?
+        # Com a flag, a passagem é só o registro do turno; sem ela, a conversa vai mesmo para a espera.
+        define_method(:passou?) { so_informa ? avisou? && !espera? : espera? && !avisou? }
 
         it 'compra: a dona é chamada uma vez, pela venda, e a pessoa segue com a atendente', :aggregate_failures do
           expect { responder }.to have_enqueued_job(venda::AvisarJob).with(kind_of(Integer), 'wants').once
 
           expect(Crm::MetaAdsCommentSale.sole.wants_at).to be_present
           expect(conversation.messages.outgoing.last.content).to eq('Já chamei a dona.')
-          expect(passou?).to be(false)
+          expect([espera?, avisou?]).to eq([false, false])
           expect(contrato).not_to have_received(:avaliar_depois_da_fala)
           expect(conversation.reload.ai_assignee).to eq(vinculo.agent_bot)
+        end
+
+        it 'compra, com o aviso entregue: um só no sino da dona, e o CRM não tira a conversa', :aggregate_failures do
+          responder
+          venda::AvisarJob.perform_now(Crm::MetaAdsCommentSale.sole.id, 'wants')
+
+          expect(user.notifications.where(primary_actor: conversation).pluck(:notification_type)).to eq(['venda_no_direct'])
+          expect(venda::Ativa.segura?(conversation.reload)).to be(true)
         end
 
         it 'reclamação sem compra: passa como sempre, sem aviso de venda', :aggregate_failures do
@@ -81,6 +90,13 @@ RSpec.describe Autonomia::Agents::Operate::Responder do
           responder
 
           expect(Crm::MetaAdsCommentSale.sole.wants_at).to be_present
+          expect(passou?).to be(true)
+        end
+
+        it 'ela já queria comprar e insiste em falar com alguém: não há aviso novo, e a passagem vale', :aggregate_failures do
+          Crm::MetaAdsCommentSale.create!(account: account, care: care, conversation: conversation, wants_at: 1.hour.ago)
+
+          expect { responder }.not_to have_enqueued_job(venda::AvisarJob)
           expect(passou?).to be(true)
         end
 

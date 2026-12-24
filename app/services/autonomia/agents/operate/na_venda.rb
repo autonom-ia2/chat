@@ -55,23 +55,21 @@ module Autonomia::Agents::Operate::NaVenda
     guardado = VENDA::Registrar.new(conversation: @conversation, care: care, message: message).call(dados)
     guardado.avisos.each { |caso| VENDA::AvisarJob.perform_later(guardado.sale.id, caso) }
     @equipe_sabe = [guardado.avisos.any?, @resposta_da_venda.sem_resposta?].any?
-    @compra = guardado.sale if dados[:quer_comprar] == true
+    @compra_avisada = guardado.avisos.include?('wants')
   rescue StandardError => e
     falhou_na_venda(e)
   end
 
-  # O modelo pediu a passagem no turno da compra, a compra está em aberto e alguém recebe o aviso dela. Se a dona já falou com a pessoa,
-  # não há aviso novo: aí a passagem é a que conta.
+  # O modelo pediu a passagem no turno em que a compra virou aviso, e alguém recebe esse aviso. Sem aviso novo (ela insiste, ou a dona já
+  # falou com ela), a passagem é a que conta.
   def passa_e_compra?(result)
-    return false unless compra_em_aberto? && result&.handoff&.dig(:should)
+    return false unless @compra_avisada && result&.handoff&.dig(:should)
 
     VENDA::QuemRecebe.new(account: @conversation.account, conversation: @conversation).pessoas('wants').any?
   rescue StandardError => e
     falhou_na_venda(e)
     false
   end
-
-  def compra_em_aberto? = @compra.present? && @compra.wants_at.present? && @compra.contacted_at.nil?
 
   def sem_passagem(result)
     ::Autonomia::Agents::AnswerResult.new(
