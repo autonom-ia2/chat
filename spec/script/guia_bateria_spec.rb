@@ -37,6 +37,19 @@ RSpec.describe 'Bateria do Guia: teto, partes e placar' do
       expect(caixa.idas.sole).to include(quem: 'guia', status: 200, ferramentas: ['web_search', 'ler_da_conta inboxes'])
     end
 
+    it 'separa a leitura que não existe na lista da que existe, mesmo escrita com o id no lugar', :aggregate_failures do
+      ler = ->(recurso) { { type: 'function_call', name: 'ler_da_conta', arguments: { recurso: recurso }.to_json } }
+      lancar = lambda do |*recursos|
+        ida = do_guia
+        caixa.autorizar(ida)
+        caixa.lancar(ida, resposta({ usage: { input_tokens: 10, output_tokens: 10 }, output: recursos.map(&ler) }))
+        caixa.idas.last
+      end
+
+      expect(lancar.call('inboxes', 'contacts/12', 'contacts/(:id', 'crm')).to include(fora_da_lista: ['contacts/(:id', 'crm'])
+      expect(lancar.call('contacts', 'contacts/:id')).not_to have_key(:fora_da_lista)
+    end
+
     # Em 23/12/2026 o C22 terminou 17 mudanças sem texto, e o placar não dizia por quê.
     it 'guarda por que o texto veio vazio, e quanto da saída foi raciocínio' do
       uso = { input_tokens: 10, output_tokens: 478, output_tokens_details: { reasoning_tokens: 300 } }
@@ -526,6 +539,14 @@ RSpec.describe 'Bateria do Guia: teto, partes e placar' do
       medida = placar(caso('C22', 'FALHOU', chamadas: idas, recusou: ['POST labels: enum title']))
 
       expect(medida.markdown).to include('| 0% 98% | 0/0 | POST labels: enum title |')
+    end
+
+    it 'conta por caso as leituras que não existem na lista, sem o nome pedido' do
+      idas = [{ 'quem' => 'guia', 'fora_da_lista' => ['crm'] }, { 'quem' => 'guia', 'fora_da_lista' => ['contacts/(:id'] }]
+
+      expect(placar(caso('C09', 'FALHOU', chamadas: idas), caso('C02', 'passou')).markdown)
+        .to include('Leituras pedidas que não existem na lista: C09 (2)')
+      expect(placar(caso('C02', 'passou')).markdown).to include('Leituras pedidas que não existem na lista: nenhuma')
     end
 
     it 'avisa o que faltou; só a falta da chave do Jev não derruba a medida' do

@@ -143,7 +143,7 @@ class BateriaDoGuia::Caixa
     { quem: quem(corpo), modelo: corpo['model'], status: status,
       ms: ((agora - aberta[:comeco]) * 1000).round, entrada: tokens[:input], cache: tokens[:cached], saida: tokens[:output],
       raciocinio: volta.dig('usage', 'output_tokens_details', 'reasoning_tokens'),
-      ferramentas: ferramentas_de(volta), custo: custo(aberta, status, volta, tokens),
+      **pedidos(volta), custo: custo(aberta, status, volta, tokens),
       vazio: (vazio(volta) if quem(corpo) == Autonomia::Guide::Chat::FEATURE) }.compact
   end
 
@@ -181,6 +181,20 @@ class BateriaDoGuia::Caixa
 
       [item['name'], *json(item['arguments']).values_at(*ARGUMENTOS).compact_blank].join(' ')
     end
+  end
+
+  def pedidos(volta) = { ferramentas: ferramentas_de(volta), fora_da_lista: fora_da_lista(volta).presence }
+
+  # As leituras pedidas que não existem no catálogo, já com a forma que o Guia corrige sozinho ("contacts/12"): separa o
+  # erro de ler mal a lista do erro de conduta (#4082).
+  def fora_da_lista(volta)
+    pedidas = saidas(volta).select { |item| item['type'] == 'function_call' && item['name'] == 'ler_da_conta' }
+    pedidas.map { |item| json(item['arguments'])['recurso'].to_s }.reject { |recurso| na_lista?(recurso) }
+  end
+
+  def na_lista?(recurso)
+    @leituras ||= Autonomia::Guide::Consulta.new(account: nil, user: nil).catalogo
+    @leituras.include?(Autonomia::Guide::LeituraPedida.new(recurso, {}, catalogo: @leituras).recurso)
   end
 
   def saidas(volta)
