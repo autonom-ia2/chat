@@ -96,12 +96,20 @@ RSpec.describe Crm::AvisoNoWhatsapp::Marca do
       expect(guardados(da_dona)).to eq([{ 'caso' => 'wants', 'conversation_id' => 1 }, { 'caso' => 'wants', 'conversation_id' => 2 }])
     end
 
+    it 'o resumo e o alerta dos Anúncios contam como um, o mais novo' do
+      avisar('summary', atras: 3.hours)
+      avisar('wants', 1, atras: 2.hours)
+      avisar('alert', atras: 1.hour)
+
+      expect(guardados(da_dona)).to eq([{ 'caso' => 'alert' }, { 'caso' => 'wants', 'conversation_id' => 1 }])
+    end
+
     it 'cada um vale 24 horas, e o novo não estica a vida do antigo' do
       avisar('wants', 1, atras: 25.hours)
       avisar('summary', atras: 23.hours)
-      avisar('alert')
+      avisar('wants', 2)
 
-      expect(guardados(da_dona)).to eq([{ 'caso' => 'alert' }, { 'caso' => 'summary' }])
+      expect(guardados(da_dona)).to eq([{ 'caso' => 'wants', 'conversation_id' => 2 }, { 'caso' => 'summary' }])
     end
   end
 

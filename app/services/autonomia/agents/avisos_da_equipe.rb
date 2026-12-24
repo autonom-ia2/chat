@@ -6,21 +6,19 @@
 #   avisos.schema(base)       o schema da resposta com o campo
 #   avisos.ler(resposta)      guarda o que o modelo declarou
 #   avisos.com_o_link(texto)  o texto que vai à pessoa
-#   avisos.so_o_link_dela(texto)  o texto sem os outros links do painel (a pergunta das opções)
+#   avisos.na_interacao(interacao)  a pergunta com opções, sem link do painel
 #
 # - Um aviso da lista: o link dele.
 # - `nao_sei_qual`: os três mais novos, cada um com o tipo e a hora. Sem o nome do cliente: o número foi digitado sem conferência, e quem
 #   recebeu o aviso por engano também pode responder.
 # - `nenhum` (ela testa o agente como cliente, ou fala de outra coisa): nenhum link do painel desta conta sai, nem o que o modelo tenha
-#   copiado de uma resposta anterior.
+#   copiado de uma resposta anterior (SemLinks).
 class Autonomia::Agents::AvisosDaEquipe
   CAMPO = 'aviso_da_equipe'.freeze
   NAO_SEI_QUAL = 'nao_sei_qual'.freeze
   NENHUM = 'nenhum'.freeze
   NA_DUVIDA = 3
-  URL = Autonomia::Agents::Operate::ReplyChunker::URL_REGEX
-  PONTUACAO = Autonomia::Agents::Answerer::LinkSemMarca::PONTUACAO_FINAL
-  DOS_ANUNCIOS = %w[summary alert].freeze
+  DOS_ANUNCIOS = Crm::AvisoNoWhatsapp::Aviso::DOS_ANUNCIOS
   DESCRICAO = "De qual aviso da lista a mensagem fala. `#{NAO_SEI_QUAL}`: ela responde a um aviso, e não dá para saber qual. " \
               "`#{NENHUM}`: ela escreve como cliente, ou fala de outra coisa.".freeze
 
@@ -65,37 +63,37 @@ class Autonomia::Agents::AvisosDaEquipe
   end
 
   def com_o_link(texto)
-    limpo = so_o_link_dela(texto.to_s)
-    return limpo if escolhidos.empty? || (unico && enderecos(limpo).include?(unico))
+    limpo = SemLinks.new(painel, menos: unico).tirar(texto.to_s)
+    # Tudo o que ela dizia era um link do painel: fala de um aviso, e só não disse qual.
+    return com_os_links(@avisos.values) if escolhidos.empty? && limpo.blank? && texto.present?
+    return limpo if escolhidos.empty? || (unico && limpo.include?(unico))
 
     # Uma quebra só: na entrega em pedaços, a linha em branco mandaria o link numa mensagem à parte, que a pessoa cancela ao escrever.
-    [limpo.strip, unico || no_idioma { escolhidos.map(&:linha).join("\n") }].compact_blank.join("\n")
+    [limpo.strip, com_os_links(escolhidos)].compact_blank.join("\n")
   end
 
-  # O endereço do painel desta conta é sempre do código. Os outros ficam como o modelo escreveu.
-  def so_o_link_dela(texto)
-    painel = Crm::AvisoNoWhatsapp::Aviso.painel(@account)
-    texto.gsub(URL) do |achado|
-      endereco = sem_pontuacao(achado)
-      endereco.start_with?(painel) && endereco != unico ? achado.delete_prefix(endereco) : achado
-    end
+  # A pergunta com opções, sem link do painel: o do aviso já vai na fala.
+  def na_interacao(interacao)
+    sem_links = SemLinks.new(painel)
+    limpa = Autonomia::Agents::Interacao.limpa(interacao) { |texto| sem_links.tirar(texto).presence || sem_links.so_o_link(texto) }
+    limpa unless limpa && limpa['pergunta'] == ''
   end
 
   private
 
+  def painel = Crm::AvisoNoWhatsapp::Aviso.painel(@account)
+
   def escolhidos
-    @declarado == NAO_SEI_QUAL ? @avisos.values.first(NA_DUVIDA) : [@avisos[@declarado]].compact
+    @declarado == NAO_SEI_QUAL ? @avisos.values : [@avisos[@declarado]].compact
   end
 
-  def unico = (escolhidos.first.link if escolhidos.one?)
+  def unico = (escolhidos.first.link if escolhidos.uniq(&:link).one?)
+
+  # Um aviso: o link puro. Mais de um: os mais novos, sem repetir endereço, cada um com o tipo e a hora.
+  def com_os_links(avisos)
+    diferentes = avisos.uniq(&:link).first(NA_DUVIDA)
+    diferentes.one? ? diferentes.first.link : no_idioma { diferentes.map(&:linha).join("\n") }
+  end
 
   def no_idioma(&) = I18n.with_locale(@account.locale, &)
-
-  def enderecos(texto) = texto.scan(URL).map { |achado| sem_pontuacao(achado) }
-
-  # A pontuação da frase, que o endereço achado leva junto.
-  def sem_pontuacao(achado)
-    achado = achado[0...-1] while PONTUACAO.include?(achado[-1])
-    achado
-  end
 end

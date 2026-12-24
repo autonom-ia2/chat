@@ -119,8 +119,7 @@ module Autonomia
           avisos = quem_fala.avisos
           return result if avisos.nil? || result.nil? || result.error.present? || silence_signal?(result)
 
-          interacao = ::Autonomia::Agents::Interacao.limpa(result.interacao) { |texto| avisos.so_o_link_dela(texto) }
-          result.com_a_fala(avisos.com_o_link(result.reply), interacao)
+          result.com_a_fala(avisos.com_o_link(result.reply), avisos.na_interacao(result.interacao))
         end
 
         # A resposta do agente é o sinal de silêncio? (compara o texto inteiro, normalizado, com o(s)

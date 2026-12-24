@@ -151,13 +151,38 @@ RSpec.describe Autonomia::Agents::Operate::Responder do
   context 'with the humanized delivery' do
     let(:humanizar) { 'true' }
 
-    it 'o link vai inteiro num pedaço só' do
+    it 'em mais de uma mensagem, o link sai uma vez, na última', :aggregate_failures do
       avisar('wants', cliente: clientes.first)
+      longo = "#{'Por aqui não chega a ela, porque este é o número que recebe os avisos da loja. ' * 4}\n\nResponda na conversa dela."
+      a_ia_responde(marcou: 'aviso_1', reply: longo)
+      perform_enqueued_jobs(only: Autonomia::Agents::Operate::ChunkedDeliveryJob) { turno }
+
+      saiu = conversation.messages.reload.outgoing.order(:id).pluck(:content)
+      expect(saiu.size).to be > 1
+      expect(saiu.last).to end_with(da_conversa(clientes.first))
+      expect(saiu.join(' ').scan(da_conversa(clientes.first)).size).to eq(1)
+    end
+  end
+
+  context 'when ela manda áudio e o agente responde em voz' do
+    before do
+      allow_any_instance_of(described_class).to receive(:voice_reply_applies?).and_return(true) # rubocop:disable RSpec/AnyInstance
+      allow_any_instance_of(described_class).to receive(:synthesize_audio).and_return('OggS-bytes') # rubocop:disable RSpec/AnyInstance
+      avisar('wants', cliente: clientes.first)
+    end
+
+    it 'com o aviso marcado, a resposta sai escrita, com o link uma vez', :aggregate_failures do
       a_ia_responde(marcou: 'aviso_1')
+
+      expect(turno).to eq("Por aqui não chega a ela.\n#{da_conversa(clientes.first)}")
+      expect(conversation.messages.outgoing.sole.content_attributes).not_to have_key('autonomia_voice')
+    end
+
+    it 'com "nenhum", a resposta segue em áudio' do
+      a_ia_responde(marcou: 'nenhum', reply: 'Fica R$ 205.')
       turno
 
-      pedacos = ActiveJob::Base.queue_adapter.enqueued_jobs.find { |job| job[:job].name.end_with?('ChunkedDeliveryJob') }[:args].to_s
-      expect(pedacos).to include(da_conversa(clientes.first))
+      expect(conversation.messages.outgoing.first.content_attributes['autonomia_voice']).to be(true)
     end
   end
 end

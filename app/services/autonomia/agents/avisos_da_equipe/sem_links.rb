@@ -1,0 +1,70 @@
+# Tira de um texto os links do painel desta conta (#4010), que o modelo pode ter copiado de uma resposta anterior. Sai a frase inteira que
+# leva o link, para não sobrar "Abra aqui:" sem nada depois. Os outros endereços e o resto do texto ficam como estão.
+#
+#   SemLinks.new(painel, menos: link).tirar(texto)   `menos` fica, quando está na última frase: é lá que o link do aviso sai
+#
+# Só método de string: separa por espaço e olha o começo e o fim de cada palavra.
+class Autonomia::Agents::AvisosDaEquipe::SemLinks
+  PONTUACAO = Autonomia::Agents::Answerer::LinkSemMarca::PONTUACAO_FINAL
+  FIM_DE_FRASE = %w[. ! ? …].freeze
+
+  def initialize(painel, menos: nil)
+    @painel = painel.downcase
+    @menos = menos
+  end
+
+  def tirar(texto)
+    return texto unless do_painel?(texto)
+
+    linhas = texto.strip.split("\n")
+    linhas.each_with_index.with_object([]) do |(linha, i), ficam|
+      next ficam << linha unless do_painel?(linha)
+
+      sobra = frases(linha, ultima: i == linhas.size - 1)
+      sobra.any? ? ficam << sobra.join(' ') : tirar_a_chamada(ficam)
+    end.join("\n").strip
+  end
+
+  # Quando a frase com o link é tudo o que há (a pergunta das opções), sai só o link.
+  def so_o_link(texto)
+    texto.split.reject { |palavra| do_painel?(palavra) }.join(' ')
+  end
+
+  private
+
+  def do_painel?(texto) = texto.downcase.include?(@painel)
+
+  # As frases da linha que ficam.
+  def frases(linha, ultima:)
+    *antes, ultima_frase = separar(linha.split)
+    ficam = antes.select { |frase| links(frase).empty? }
+    ficam << ultima_frase if links(ultima_frase).empty? || (ultima && links(ultima_frase) == [@menos])
+    ficam.map { |frase| frase.join(' ') }
+  end
+
+  def links(frase) = frase.select { |palavra| do_painel?(palavra) }.map { |palavra| sem_pontuacao(palavra) }
+
+  # O começo da linha não fecha frase: "1." é o número da lista.
+  def separar(palavras)
+    primeira = palavras.first
+    palavras.slice_when do |uma, outra|
+      (!uma.equal?(primeira) && uma.end_with?(*FIM_DE_FRASE)) || (do_painel?(uma) && maiuscula?(outra))
+    end.to_a
+  end
+
+  def maiuscula?(palavra) = palavra[0] != palavra[0].downcase
+
+  # O link estava sozinho na linha: a frase de cima, que termina em dois-pontos, chamava por ele.
+  def tirar_a_chamada(ficam)
+    ficam.pop while ficam.last&.strip == ''
+    return unless ficam.last&.strip&.end_with?(':')
+
+    sobra = separar(ficam.pop.split)[0...-1]
+    ficam << sobra.flatten.join(' ') if sobra.any?
+  end
+
+  def sem_pontuacao(palavra)
+    palavra = palavra[0...-1] while PONTUACAO.include?(palavra[-1])
+    palavra
+  end
+end

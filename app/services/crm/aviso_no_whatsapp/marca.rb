@@ -5,7 +5,8 @@
 #
 # Fica no Redis, por conta e número. O número vai embaralhado na chave, com o segredo da instalação, e o valor só leva o caso, a hora e os
 # ids: o texto é montado na hora de ler (Aviso). Valem os últimos `NO_MAXIMO`, cada um por 24 horas, e dois avisos da mesma conversa contam
-# como um, o mais novo. Redis fora do ar conta como "não é ela", e tudo segue como antes.
+# como um, o mais novo, e também o resumo e o alerta dos Anúncios, que abrem a mesma tela. Redis fora do ar conta como
+# "não é ela", e tudo segue como antes.
 module Crm::AvisoNoWhatsapp::Marca
   DURA = 24.hours
   NO_MAXIMO = 5
@@ -54,7 +55,10 @@ module Crm::AvisoNoWhatsapp::Marca
   end
 
   def do_que(dados)
-    dados['conversation_id'] ? "conversa:#{dados['conversation_id']}" : dados.values_at('caso', 'inbox_id').compact.join(':')
+    return "conversa:#{dados['conversation_id']}" if dados['conversation_id']
+    return 'anuncios' if Crm::AvisoNoWhatsapp::Aviso::DOS_ANUNCIOS.include?(dados['caso'])
+
+    dados.values_at('caso', 'inbox_id').compact.join(':')
   end
 
   def chave(account_id, phone)

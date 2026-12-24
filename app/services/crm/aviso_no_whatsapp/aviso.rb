@@ -12,6 +12,7 @@
 # O texto sai no idioma de quem chama. A conversa é achada dentro da conta: apagada, o aviso fica sem frase, e o link abre o painel.
 class Crm::AvisoNoWhatsapp::Aviso
   DA_PESSOA = %w[wants price].freeze
+  DOS_ANUNCIOS = %w[summary alert].freeze
   TITULOS = 'notifications.notification_title'.freeze
   TEXTOS = 'meta_ads_sale.whatsapp'.freeze
   PAINEL = '/app/accounts/'.freeze

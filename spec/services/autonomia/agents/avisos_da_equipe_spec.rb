@@ -65,9 +65,10 @@ RSpec.describe Autonomia::Agents::AvisosDaEquipe do
       expect(resposta('aviso_2')).to eq("Por aqui não chega a ela.\n#{link(1)}")
     end
 
-    it 'não se repete quando o modelo já o escreveu' do
-      texto = "Responda por aqui: #{link(1)}."
-      expect(resposta('aviso_2', texto)).to eq(texto)
+    it 'não se repete quando o modelo já o escreveu, e vai para o fim quando ele o pôs antes', :aggregate_failures do
+      no_fim = "Por aqui não chega a ela. Responda por aqui: #{link(1)}."
+      expect(resposta('aviso_2', no_fim)).to eq(no_fim)
+      expect(resposta('aviso_2', "Abra #{link(1)}. Por aqui não chega a ela.")).to eq("Por aqui não chega a ela.\n#{link(1)}")
     end
 
     it 'sem saber qual, saem os três mais novos, cada um com o tipo e a hora, sem nome', :aggregate_failures do
@@ -84,14 +85,27 @@ RSpec.describe Autonomia::Agents::AvisosDaEquipe do
       expect(um.com_o_link('Por aqui não chega a ela.')).to eq("Por aqui não chega a ela.\n#{link(0)}")
     end
 
-    it 'de outro aviso, que o modelo copiou, sai do texto, também quando um endereço começa como o outro' do
-      certo = link(1)
-      expect(resposta('aviso_2', "Veja #{certo}8, #{link(0)} e #{certo}.")).to eq("Veja ,  e #{certo}.")
+    it 'de outro aviso, que o modelo copiou, sai com a frase dele, também quando um endereço começa como o outro' do
+      expect(resposta('aviso_2', "Por aqui não chega a ela. Veja #{link(1)}8 e #{link(0)}.")).to eq("Por aqui não chega a ela.\n#{link(1)}")
     end
 
-    it 'com "nenhum", nenhum link do painel desta conta sai, e o do site da empresa fica', :aggregate_failures do
-      expect(resposta('nenhum', 'Fica R$ 205. Peça em https://loja.example/pedido.')).to eq('Fica R$ 205. Peça em https://loja.example/pedido.')
-      expect(resposta('nenhum', "Fica R$ 205. #{link(0)}")).to eq('Fica R$ 205. ')
+    it 'com "nenhum", nenhum link do painel desta conta sai, sem deixar frase pendurada', :aggregate_failures do
+      { "Fica R$ 205. Abra aqui: #{link(0)}" => 'Fica R$ 205.',
+        "Fica R$ 205. Abra aqui: #{link(0)} Depois me conte!" => 'Fica R$ 205. Depois me conte!',
+        "Fica R$ 205.\n\nAbra aqui:\n\n#{link(0)}\n\nAté já!" => "Fica R$ 205.\n\n\nAté já!",
+        "Fica R$ 205. Os links:\n1. #{link(0)}\n2. #{link(1)}" => 'Fica R$ 205.' }.each do |escreveu, sai|
+        expect(resposta('nenhum', escreveu)).to eq(sai)
+      end
+    end
+
+    it 'com "nenhum", o endereço do site e o do painel de outra conta ficam' do
+      texto = "Peça em https://loja.example/pedido.\n\nOu:  https://painel.example/app/accounts/#{account.id}9/dashboard"
+      expect(resposta('nenhum', texto)).to eq(texto)
+    end
+
+    it 'nunca deixa a resposta vazia: se ela era só o link, saem os avisos' do
+      expect(resposta('nenhum', "Abra aqui: #{link(3)}")).to eq("Quis comprar, às 14:20: #{link(0)}\nQuis comprar, às 14:10: #{link(1)}\n" \
+                                                                "Quis comprar, às 14:00: #{link(2)}")
     end
 
     it 'sem declaração, ou com uma que não existe, é como "nenhum"', :aggregate_failures do
@@ -109,6 +123,11 @@ RSpec.describe Autonomia::Agents::AvisosDaEquipe do
     it 'na entrega em pedaços, vai na mesma mensagem da frase' do
       pedacos = Autonomia::Agents::Operate::ReplyChunker.call(resposta('aviso_1')).pluck('text')
       expect(pedacos).to eq(["Por aqui não chega a ela.\n#{link(0)}"])
+    end
+
+    it 'sem saber qual, não repete o endereço de duas conversas apagadas' do
+      conversas.first(2).each(&:destroy!)
+      expect(resposta('nao_sei_qual').scan('/dashboard').size).to eq(1)
     end
 
     it 'da conversa apagada, abre o painel' do
