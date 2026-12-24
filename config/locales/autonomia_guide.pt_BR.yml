@@ -248,7 +248,7 @@ pt_BR:
           publico:
             rotulo: 'Dizer quem recebe'
             pedido: 'Quero dizer quem recebe esta campanha. Quais públicos e etiquetas eu posso usar?'
-            mesmo_assim: 'Marcar mesmo assim'
+            mesmo_assim: 'Agendar mesmo assim'
           mensagem:
             rotulo: 'Completar a mensagem'
             pedido: 'Quero completar a mensagem desta campanha. Me pergunte só o que falta.'

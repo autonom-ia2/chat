@@ -42,10 +42,9 @@ class Autonomia::Guide::CartaoDaCampanha
 
   # As linhas, já com o rótulo. O que não deu para saber não vira linha, e o que a frase já diz não se repete.
   def linhas
-    itens = { nome: (@lida.nome unless frase && pessoas.nil?), canal: @lida.canal, para_quem: para_quem }
-    return rotuladas(itens) if !@lida.envia? || falta_o_publico?
+    return rotuladas(cabecalho) if !@lida.envia? || falta_o_publico?
 
-    rotuladas(itens.merge(quando: (@lida.quando unless frase), assina: @lida.assina, **assuntos))
+    rotuladas(cabecalho.merge(quando: (@lida.quando unless frase), assina: @lida.assina, **assuntos))
   end
 
   # A mensagem vem separada, como o cliente a recebe. Com duas versões, as duas e quem recebe qual.
@@ -59,6 +58,10 @@ class Autonomia::Guide::CartaoDaCampanha
   delegate :contados, to: :@lida
 
   private
+
+  def cabecalho
+    { nome: (@lida.nome unless frase && pessoas.nil?), canal: @lida.canal, para_quem: (para_quem unless frase && para_quem == pessoas) }
+  end
 
   def para_quem = (@para_quem ||= @lida.para_quem)
 

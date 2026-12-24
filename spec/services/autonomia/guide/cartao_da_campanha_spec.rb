@@ -88,7 +88,7 @@ RSpec.describe Autonomia::Guide::CartaoDaCampanha do
       expect(texto[:frase]).to start_with('Mandar a campanha "Natal" no dia 24/12')
       expect(texto[:detalhe]).to include('Para quem: ninguém com a etiqueta "vip" por enquanto', 'Tem presente.')
       expect(texto[:conserto]).to include(falta: 'Hoje ninguém receberia esta campanha.', rotulo: 'Dizer quem recebe',
-                                          mesmo_assim: 'Marcar mesmo assim')
+                                          mesmo_assim: 'Agendar mesmo assim')
       expect(texto.keys).not_to include(:alcance)
     end
 
@@ -369,7 +369,7 @@ RSpec.describe Autonomia::Guide::CartaoDaCampanha do
 
     before { create_list(:email_campaign_recipient, 2, email_campaign: email) }
 
-    it 'mandar o e-mail agora diz o assunto e quantas pessoas', :aggregate_failures do
+    it 'mandar o e-mail agora diz o assunto e, uma vez só, quantas pessoas', :aggregate_failures do
       create(:campaign, account: conta, id: email.id, title: 'Outra campanha')
       texto = descrever('POST email_campaigns/campaigns/:id/send_now', caminho: { id: email.id })
 
@@ -377,7 +377,6 @@ RSpec.describe Autonomia::Guide::CartaoDaCampanha do
       expect(texto[:detalhe]).to eq(<<~TEXTO.chomp)
         Campanha: Boletim
         Canal: E-mail (sender@example.org)
-        Para quem: até 2 pessoas
         Assunto: Novidades para [#{rotulo('cliente.nome')}]
 
         Começo do e-mail:
