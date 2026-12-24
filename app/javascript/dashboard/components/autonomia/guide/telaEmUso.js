@@ -36,7 +36,11 @@ const antesDeDigitar = ({ target }) => {
 
 const aoDigitar = ({ target }) => {
   const campo = daTela(target, CAMPOS);
-  if (campo) tocados.add(campo);
+  if (!campo) return;
+  // A caixa de marcar não avisa antes: o valor que tinha é o contrário do novo.
+  if (campo.type === 'checkbox' && !valorInicial.has(campo))
+    valorInicial.set(campo, !campo.checked);
+  tocados.add(campo);
 };
 
 const aoEscolher = evento => {

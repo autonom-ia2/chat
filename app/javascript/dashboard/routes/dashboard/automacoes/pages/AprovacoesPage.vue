@@ -67,7 +67,10 @@ const carregarAvulso = async () => {
 };
 
 const carregar = async () => {
-  estado.value = 'carregando';
+  // Relendo, os cartões ficam, mesmo se a leitura falhar: a pessoa pode estar
+  // escrevendo o motivo da recusa.
+  const relendo = estado.value === 'pronto';
+  if (!relendo) estado.value = 'carregando';
   try {
     const [{ data }] = await Promise.all([
       AprovacoesAPI.get(),
@@ -76,7 +79,7 @@ const carregar = async () => {
     pedidos.value = data.pedidos;
     estado.value = 'pronto';
   } catch {
-    estado.value = 'erro';
+    if (!relendo) estado.value = 'erro';
   }
 };
 

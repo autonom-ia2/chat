@@ -461,6 +461,16 @@ RSpec.describe Autonomia::Agents::Answerer do
       expect(saidas.last[:content].first[:text]).to eq('usa este logo')
     end
 
+    # #4197 — a tela de quando ela escreveu vem logo antes da fala a que pertence.
+    it 'a tela entra colada na mensagem dela', :aggregate_failures do
+      novas = { textos: ['mova esses', 'e avisa a Ana'], telas: ['[tela com 2 cards]', nil], documentos: [] }
+
+      saidas = saidas_da_rodada(instance_double(Autonomia::Guide::Contexto, mensagens_novas: novas))
+
+      expect(saidas.pluck(:role)).to eq(%w[developer user user user])
+      expect(saidas.drop(1).map { |m| m[:content].first[:text] }).to eq(['[tela com 2 cards]', 'mova esses', 'e avisa a Ana'])
+    end
+
     it 'sem mensagem nova, a rodada segue igual' do
       expect(saidas_da_rodada(instance_double(Autonomia::Guide::Contexto, mensagens_novas: { textos: [], documentos: [] }))).to eq([])
     end

@@ -1,4 +1,4 @@
-import { defineComponent, h, KeepAlive, nextTick, shallowRef } from 'vue';
+import { defineComponent, h, KeepAlive, nextTick, ref, shallowRef } from 'vue';
 import { mount } from '@vue/test-utils';
 import {
   acoesFeitas,
@@ -9,10 +9,10 @@ import {
   useContaMudou,
 } from '../contaMudou';
 
-const telaQue = (familias, reler) =>
+const telaQue = (familias, reler, ocupada) =>
   defineComponent({
     setup() {
-      useContaMudou(familias, reler);
+      useContaMudou(familias, reler, ocupada);
       return () => h('div');
     },
   });
@@ -61,6 +61,24 @@ describe('contaMudou', () => {
   it('a tela que não dá conta sozinha devolve o recurso', () => {
     const wrapper = mount(telaQue(['crm'], () => false));
     expect(relerNasTelas(['crm/pipelines'])).toEqual(['crm/pipelines']);
+    wrapper.unmount();
+  });
+
+  it('com a pessoa no meio de algo espera, e relê uma vez quando ela termina', async () => {
+    const reler = vi.fn();
+    const editando = ref(true);
+    const wrapper = mount(telaQue(['contacts'], reler, () => editando.value));
+    expect(relerNasTelas(['contacts/:id'])).toEqual([]);
+    relerNasTelas(['contacts/:id']);
+    expect(reler).not.toHaveBeenCalled();
+    editando.value = false;
+    await nextTick();
+    expect(reler).toHaveBeenCalledTimes(1);
+    editando.value = true;
+    await nextTick();
+    editando.value = false;
+    await nextTick();
+    expect(reler).toHaveBeenCalledTimes(1);
     wrapper.unmount();
   });
 
