@@ -1523,3 +1523,4 @@ sem_efeito:
       - POST upload
       - POST whatsapp/manual/preview
       - POST whatsapp_template_suggestions
+      - PUT vendas_no_direct/visto

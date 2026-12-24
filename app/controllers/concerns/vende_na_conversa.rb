@@ -20,7 +20,8 @@ module VendeNaConversa
 
   included do
     before_action :ensure_venda, only: [:vender, :parar_de_vender, :exemplo_da_venda]
-    before_action :esquecer_o_pedido, only: [:vender, :parar_de_vender]
+    before_action :esquecer_o_pedido, only: [:vender]
+    before_action :desistir_do_pedido, only: [:parar_de_vender]
     before_action :load_para_parar, only: [:parar_de_vender]
   end
 
@@ -30,6 +31,7 @@ module VendeNaConversa
     ja_vendia = painel.cuidado&.selling_since.present?
     ligar = proc { salvar_o_cuidado! } if ligando?
     VENDA::Comecar.new(painel: painel, account_user: Current.account_user).call(sells_text: o_que_vende, mostrado: mostrado, &ligar)
+    pedido_na_fila.encerrar!
     audit_care!(ja_vendia ? 'sale_change' : 'sale_start')
     render_o_painel
   end
@@ -52,9 +54,14 @@ module VendeNaConversa
 
   def pedido_na_fila = VENDA::Pedido.new(Current.account, alvo)
 
-  # Ela tocou de novo ou parou: o que o servidor tentava não vale mais, dê certo este ou não. Parou: o que ela escreveu fica guardado.
+  # Ela tocou de novo ou parou: o que o servidor tentava não vale mais, dê certo este ou não. O que ela escreveu fica guardado
+  # até a venda começar com ele.
   def esquecer_o_pedido
-    @havia_pedido = parando_de_vender? ? pedido_na_fila.deixar_para_depois! : pedido_na_fila.encerrar!
+    pedido_na_fila.deixar_para_depois!(texto: o_que_vende)
+  end
+
+  def desistir_do_pedido
+    @havia_pedido = pedido_na_fila.deixar_para_depois!
   end
 
   # O pedido também começa a responder os comentários.
@@ -82,8 +89,6 @@ module VendeNaConversa
     sale = VENDA::NaTela.new(painel: painel, account_user: Current.account_user, pode_mudar: pode_mudar).payload
     return payload unless sale
 
-    # Só quem pode começar vê o motivo na tela.
-    pedido_na_fila.visto! if sale[:available]
     payload.merge(sale: sale.merge(request: (o_pedido if pode_mudar)))
   end
 

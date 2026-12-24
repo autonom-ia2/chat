@@ -2,10 +2,11 @@
 # que vende e ficou sem ninguém respondendo. Cada pessoa vê só as conversas e as caixas que já veria. Só com a chave da conta.
 #
 # GET  vendas_no_direct               → { waiting: [...], stopped: [{ inbox_id, entry: { action, name }, can_bring_back }],
-#      not_started: [{ kind, target_id, perfil, error, sells_text }] }. `waiting`: quem quer comprar, quem perguntou um preço e quem ficou sem
-#      resposta (Venda::Esperando). `entry`: quem volta (Venda::ComoEntra). `not_started`: o servidor tentou começar a vender e não deu
+#      not_started: [{ kind, target_id, perfil, error, sells_text, selling }] }. `waiting`: quem quer comprar, quem perguntou um preço e
+#      quem ficou sem resposta (Venda::Esperando). `entry`: quem volta (Venda::ComoEntra). `not_started`: o servidor tentou começar a vender e não deu
 #      (Venda::Pedido), só para quem pode mudar o cuidado. `sells_text`, só no post: o começo do que ela escreveu, para o
-#      reconhecer.
+#      reconhecer. `selling`: já vendia, e é a mudança do texto que não foi guardada.
+# PUT  vendas_no_direct/visto         kind, target_id → 204. Alguém viu na tela por que não deu: sai de `not_started` e continua na tela.
 # PUT  vendas_no_direct/:id/chamada   called → o mesmo. `id` é o `sale_id` da pessoa. `true`: alguém a chamou no WhatsApp, e ela sai daqui.
 #      `false`: "Ainda não falei", e ela volta. Pede poder escrever na conversa.
 # POST vendas_no_direct/volta         inbox_id, entry: { action, name } → { attendant: { id, name } }. Coloca de volta quem respondia, e quem
@@ -24,6 +25,12 @@ class Api::V1::Accounts::VendasNoDirectController < Api::V1::Accounts::BaseContr
 
   def index
     render json: faixa
+  end
+
+  def visto
+    kind, id = [params[:kind], params[:target_id]].map(&:to_s)
+    VENDA::Pedido.new(Current.account, 'kind' => kind, "#{kind}_id" => id).visto! if os_que_ela_ve.any? { |pedido| alvo_do(pedido) == [kind, id] }
+    head :no_content
   end
 
   def chamada
@@ -56,15 +63,23 @@ class Api::V1::Accounts::VendasNoDirectController < Api::V1::Accounts::BaseContr
 
   # O post, só de caixa que a pessoa vê, como na tela dele (SeusPosts::Caixa#ve?). O anúncio não guarda a caixa no pedido: vale a chave de
   # mudar os anúncios, e a tela dele confere o resto. Por isso vai sem o texto.
-  def nao_comecaram
+  def os_que_ela_ve
     pedidos = VENDA::Pedido.que_nao_deram(Current.account)
     return [] if pedidos.empty?
 
     caixas = Current.user.assigned_inboxes.where(id: pedidos.pluck('inbox_id').compact).ids
-    dela = pedidos.select { |pedido| pedido['kind'] == 'ad' ? muda_anuncio? : muda_post? && caixas.include?(pedido['inbox_id']) }
-    dela.map do |pedido|
+    pedidos.select { |pedido| pedido['kind'] == 'ad' ? muda_anuncio? : muda_post? && caixas.include?(pedido['inbox_id']) }
+  end
+
+  def alvo_do(pedido) = pedido.values_at('kind', 'target_id')
+
+  def nao_comecaram
+    pedidos = os_que_ela_ve
+    cuidados = Crm::MetaAdsCommentCare.where(account_id: Current.account.id, target_id: pedidos.pluck('target_id'))
+    vendem = cuidados.where.not(selling_since: nil).pluck(:target_kind, :target_id)
+    pedidos.map do |pedido|
       trecho = pedido['sells_text'].truncate(TRECHO) if pedido['kind'] == 'post'
-      pedido.slice('kind', 'target_id', 'perfil', 'error').merge('sells_text' => trecho)
+      pedido.slice('kind', 'target_id', 'perfil', 'error').merge('sells_text' => trecho, 'selling' => vendem.include?(alvo_do(pedido)))
     end
   end
 

@@ -279,6 +279,7 @@ Rails.application.routes.draw do
           put 'avisos_da_venda', to: 'avisos_da_venda#update'
           # Quem espera uma pessoa da equipe no Direct, de todos os posts, e a volta de quem respondia ali (#4010).
           get 'vendas_no_direct', to: 'vendas_no_direct#index'
+          put 'vendas_no_direct/visto', to: 'vendas_no_direct#visto'
           put 'vendas_no_direct/:id/chamada', to: 'vendas_no_direct#chamada'
           post 'vendas_no_direct/volta', to: 'vendas_no_direct#volta'
           # O cuidado de cada post ou anúncio como cartão em Agentes (#2469, PR 3a do #2436).

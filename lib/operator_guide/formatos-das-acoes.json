@@ -30542,9 +30542,28 @@
     },
     "completo": true,
     "controller": "api/v1/accounts/vendas_no_direct#chamada",
-    "modelo": "Crm::MetaAdsConnection",
+    "modelo": "Crm::MetaAdsCommentCare",
     "origem": [
       "app/controllers/api/v1/accounts/vendas_no_direct_controller.rb#chamada"
+    ],
+    "sem_corpo": false
+  },
+  "PUT vendas_no_direct/visto": {
+    "campos": {
+      "kind": {},
+      "target_id": {
+        "tipo": "id",
+        "tipo_pela_leitura": "nome"
+      }
+    },
+    "completo": false,
+    "controller": "api/v1/accounts/vendas_no_direct#visto",
+    "modelo": "Crm::MetaAdsConnection",
+    "motivos": [
+      "leitura crua sem tipo: kind"
+    ],
+    "origem": [
+      "app/controllers/api/v1/accounts/vendas_no_direct_controller.rb#visto"
     ],
     "sem_corpo": false
   },
