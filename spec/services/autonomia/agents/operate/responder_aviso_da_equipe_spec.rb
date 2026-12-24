@@ -187,7 +187,6 @@ RSpec.describe Autonomia::Agents::Operate::Responder do
     before do
       com_a_carteira!(account).enable_features!(seguros::FLAG)
       ligar_o_seguro_no!(agent)
-      allow(seguros).to receive(:na_conversa?).and_return(true)
       allow_any_instance_of(seguros).to receive(:call).and_return({ 'vidros' => 'contratada' }) # rubocop:disable RSpec/AnyInstance
     end
 
