@@ -102,9 +102,9 @@ class Autonomia::Agents::Tools::Native::GuiaAcao < Autonomia::Agents::Tools::Nat
   # os valores, e repetir os valores na resposta empurra o botão para fora da
   # vista de quem vai clicar.
   def confirmada(descricao, lugar)
+    o_que_dizer = lugar[:total] < 2 ? 'que é só confirmar ali embaixo' : 'quantas são e que ela responde uma de cada vez ali embaixo'
     [preparada(descricao, lugar), trocada(lugar),
-     'Responda em UMA frase curta dizendo que é só confirmar ali embaixo; não repita os valores e não diga que você não faz ' \
-     'alterações.'].compact.join(' ')
+     "Responda em UMA frase curta dizendo #{o_que_dizer}; não repita os valores e não diga que você não faz alterações."].compact.join(' ')
   end
 
   def preparada(descricao, lugar)
@@ -121,8 +121,8 @@ class Autonomia::Agents::Tools::Native::GuiaAcao < Autonomia::Agents::Tools::Nat
   def trocada(lugar)
     return if lugar[:no_lugar_de].blank?
 
-    "Ela tomou o lugar de \"#{lugar[:no_lugar_de]}\", que saiu. Se eram duas mudanças diferentes, chame propor_acao para as duas " \
-      'de novo, na mesma rodada.'
+    "Ela tomou o lugar de \"#{lugar[:no_lugar_de]}\", que saiu. Se eram duas mudanças, chame propor_acao de novo com as duas no " \
+      'mesmo corpo.'
   end
 
   # Alterar ou apagar aponta para UM registro, e o id dele sai de uma leitura da

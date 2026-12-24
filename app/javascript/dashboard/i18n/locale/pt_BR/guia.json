@@ -117,7 +117,7 @@
     "ACTION": {
       "CONFIRM": "Sim, pode fazer",
       "CANCEL": "Não, deixa como está",
-      "CANCELLED": "Cancelado. Nada foi alterado.",
+      "CANCELLED": "Certo, isto eu não fiz.",
       "RUNNING": "Fazendo agora…",
       "CHECKING": "Conferindo se deu certo. Pode continuar, o resultado aparece aqui.",
       "FAILED": "Não consegui fazer isso. Você pode fazer direto na tela.",

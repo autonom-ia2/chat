@@ -51,12 +51,12 @@ class Autonomia::Guide::FilaDeAcoes
     turno.fila_de.present? && turno.acao_estado.nil? && fila_de(turno).take_while { |outro| outro != turno }.any?(&:acao_aberta?)
   end
 
-  # As que a tela mostra depois desta, sem buscar de novo.
+  # As que a tela mostra depois desta, sem buscar de novo. Só a última aberta à vista as leva: com duas sem desfecho
+  # conhecido, a mesma próxima apareceria duas vezes.
   def proximas(turno)
-    return [] unless turno.acao.present? && turno.acao_aberta?
+    return [] unless turno.acao.present? && turno == fila_de(turno).select(&:acao_aberta?).reject { |outro| espera_a_vez?(outro) }.last
 
-    fila_de(turno).drop_while { |outro| outro != turno }.drop(1).select { |outro| outro.acao_estado.nil? }
-                  .map { |outro| { 'pedido_id' => outro.pedido_id, **outro.acao } }
+    fila_de(turno).select { |outro| espera_a_vez?(outro) }.map { |outro| { 'pedido_id' => outro.pedido_id, **outro.acao } }
   end
 
   private

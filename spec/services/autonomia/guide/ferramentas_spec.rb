@@ -229,7 +229,7 @@ RSpec.describe 'Ferramentas do Guia' do
       outra = pedido.merge('descricao' => 'Disparar a campanha Natal.',
                            'corpo_json' => JSON.parse(pedido['corpo_json']).merge('title' => 'Natal').to_json)
 
-      expect(propor(outra)).to include('São 2 neste turno', 'uma de cada vez')
+      expect(propor(outra)).to include('São 2 neste turno', 'dizendo quantas são')
       expect(operador.proposta[:descricao][:frase]).to eq('Disparar a campanha Boas-vindas.')
       expect(operador.proposta[:fila][:proximas].first[:descricao][:frase]).to eq('Disparar a campanha Natal.')
     end

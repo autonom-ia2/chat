@@ -37,11 +37,15 @@ class Autonomia::Guide::Memorias::EmAndamento
     abertas = ::Autonomia::Guide::Tarefa.de(@account, @user).where(status: TAREFA.keys)
                                         .select(:id, :status, :descricao, :feitos, :total, :created_at, :turno_id)
                                         .preload(:turno).order(id: :desc).reject { |tarefa| escondido?(tarefa.turno) }
-    linhas = abertas.first(MAX_ITENS).map do |tarefa|
+    com_teto(abertas) do |tarefa|
       "#{@linha.montar(tarefa.created_at, tarefa.descricao, MAX_ITEM)} " \
         "(tarefa id=#{tarefa.id}, #{TAREFA[tarefa.status]}: #{tarefa.feitos} de #{tarefa.total} feitos)"
     end
-    faltam = abertas.size - linhas.size
+  end
+
+  def com_teto(abertos, &)
+    faltam = abertos.size - MAX_ITENS
+    linhas = abertos.first(MAX_ITENS).map(&)
     faltam.positive? ? linhas + ["- e mais #{faltam}"] : linhas
   end
 
@@ -56,15 +60,14 @@ class Autonomia::Guide::Memorias::EmAndamento
   # respondeu, na ordem.
   def cartoes
     abertos = propostos.select { |turno| turno.acao_estado.nil? && !escondido?(turno) }
-    abertos.reverse.map do |turno|
+    com_teto(abertos) do |turno|
       "#{@linha.montar(turno.created_at, @linha.frase_da_acao(turno), MAX_ITEM)} (você propôs no cartão, e ela ainda não confirmou: não foi feito)"
     end
   end
 
   def propostos
-    recentes = ::Autonomia::Guide::Turno.de(@account, @user).where(created_at: CARTAO_VALE.ago..).where.not(acao: nil)
-                                        .order(created_at: :desc, id: :desc).limit(MAX_ITENS).to_a
-    pergunta = recentes.first&.da_pergunta
-    recentes.select { |turno| turno.da_pergunta == pergunta }
+    turnos = ::Autonomia::Guide::Turno.de(@account, @user).where(created_at: CARTAO_VALE.ago..).where.not(acao: nil)
+    ultimo = turnos.order(created_at: :desc, id: :desc).first
+    ultimo ? turnos.da_mesma_pergunta(ultimo).order(:created_at, :id).to_a : []
   end
 end

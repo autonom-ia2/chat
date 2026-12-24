@@ -42,6 +42,11 @@ class Autonomia::Guide::Turno < ApplicationRecord
   scope :de, ->(account, user) { where(account_id: account.id, user_id: user.id) }
   # Sem os turnos das ações que esperam a vez (`FilaDeAcoes`): eles não têm pergunta nem resposta.
   scope :sem_a_fila, -> { where("autonomia_guide_turns.diagnostico ->> 'fila_de' IS NULL") }
+  # Todos os da mesma pergunta: o dela e os da fila.
+  scope :da_mesma_pergunta, lambda { |turno|
+    where(conversation_id: turno.conversation_id)
+      .where("autonomia_guide_turns.pedido_id = :pedido OR autonomia_guide_turns.diagnostico ->> 'fila_de' = :pedido", pedido: turno.da_pergunta)
+  }
 
   # Os anexos que a tela mostrou no balão: só nome e tipo. O arquivo em si é
   # apagado em 1 dia (`LimparArquivosJob`), e o áudio da voz nunca é guardado.

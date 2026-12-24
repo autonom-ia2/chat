@@ -61,13 +61,22 @@ RSpec.describe Autonomia::Guide::FilaDeAcoes do
 
     it 'a correção numa ida seguinte toma o lugar da anterior, sem mudar a ordem', :aggregate_failures do
       na_ida(1)
-      propor('POST campaigns', corpo: { title: 'Natal' }, frase: 'Mandar a campanha Natal')
+      propor('PATCH automation_rules/:id', id: 4, corpo: { active: true }, frase: 'Ligar a regra')
       propor('DELETE inboxes/:id', id: 1, frase: 'Apagar a caixa')
       na_ida(2)
-      lugar = propor('POST campaigns', corpo: { title: 'Natal 2' }, frase: 'Mandar a campanha Natal 2')
+      lugar = propor('PATCH automation_rules/:id', id: '4', corpo: { active: true, name: 'Nova' }, frase: 'Ligar a regra Nova')
 
-      expect(lugar).to eq(total: 2, no_lugar_de: 'Mandar a campanha Natal')
-      expect(frases).to eq(['Mandar a campanha Natal 2', 'Apagar a caixa'])
+      expect(lugar).to eq(total: 2, no_lugar_de: 'Ligar a regra')
+      expect(frases).to eq(['Ligar a regra Nova', 'Apagar a caixa'])
+    end
+
+    it 'duas campanhas, uma em cada ida, são duas', :aggregate_failures do
+      na_ida(1)
+      propor('POST campaigns', corpo: { title: 'Natal' }, frase: 'Natal')
+      na_ida(2)
+
+      expect(propor('POST campaigns', corpo: { title: 'Páscoa' }, frase: 'Páscoa')).to eq(total: 2, no_lugar_de: nil)
+      expect(frases).to eq(%w[Natal Páscoa])
     end
 
     it 'a mesma proposta repetida é uma só' do
@@ -116,6 +125,14 @@ RSpec.describe Autonomia::Guide::FilaDeAcoes do
       expect(na_tela.first.dig('acao', 'fila', 'proximas').size).to eq(2)
     end
 
+    it 'com duas sem desfecho, a próxima vai junto de uma só', :aggregate_failures do
+      responder
+      %w[A B].each { |frase| turno_de(frase).update!(acao_estado: 'comecou') }
+
+      expect(cartoes).to eq(%w[A B])
+      expect(na_tela.map { |turno| Array(turno.dig('acao', 'fila', 'proximas')).size }).to eq([0, 1])
+    end
+
     it 'fica antes do que a pessoa escreveu enquanto o Guia trabalhava' do
       turno = Autonomia::Guide::Turno.abrir(conversa: conversa, pedido_id: SecureRandom.uuid, pergunta: 'apaga', tela: 'home')
       Autonomia::Guide::Turno.abrir(conversa: conversa, pedido_id: SecureRandom.uuid, pergunta: 'e os funis?', tela: 'home')
@@ -159,6 +176,14 @@ RSpec.describe Autonomia::Guide::FilaDeAcoes do
       expect(em_andamento).not_to include('Apagar a caixa A')
       expect(feitos).to be_nil
     end
+  end
+
+  it 'com mais ações do que cabem na lembrança, a que está à vista continua nela', :aggregate_failures do
+    7.times { |n| propor('DELETE inboxes/:id', id: n + 1, frase: "Apagar a caixa #{n + 1}") }
+    responder
+    bloco = Autonomia::Guide::Memorias::EmAndamento.new(account: conta, user: pessoa).bloco
+
+    expect(bloco).to include('Apagar a caixa 1', '- e mais 2')
   end
 
   describe Autonomia::Guide::Turno do

@@ -676,11 +676,12 @@ const classeDoPainel = computed(() =>
                 data-cartao-acao
                 class="ms-9 rounded-xl border-2 border-n-amber-7 bg-n-amber-2 p-4 flex flex-col gap-2"
               >
+                <!-- Recusada, ela já foi respondida: o "Sim" fica, sem a pergunta. -->
                 <div
-                  v-if="decidindo(item)"
+                  v-if="decidindo(item) && item.acaoEstado !== 'cancelada'"
                   class="flex items-baseline justify-between gap-3 text-sm font-semibold text-n-amber-12"
                 >
-                  <p class="mb-0">
+                  <p class="mb-0 text-sm">
                     {{ $t('AUTONOMIA_GUIDE.ACTION_CARD.TITLE') }}
                   </p>
                   <span
@@ -794,7 +795,14 @@ const classeDoPainel = computed(() =>
                     :label="$t('AUTONOMIA_GUIDE.ACTION.CONFIRM')"
                     :disabled="item.acaoEstado === 'executando'"
                     class="w-full min-h-12"
-                    blue
+                    :class="{
+                      'bg-n-solid-1 -outline-offset-1':
+                        item.acaoEstado === 'cancelada',
+                    }"
+                    :color="item.acaoEstado === 'cancelada' ? 'slate' : 'blue'"
+                    :variant="
+                      item.acaoEstado === 'cancelada' ? 'outline' : 'solid'
+                    "
                     @click="confirmarAcao(item)"
                   />
                   <Button

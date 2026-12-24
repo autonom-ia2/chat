@@ -113,9 +113,9 @@ class Autonomia::Guide::Contexto
 
   # As ações sem desfazer que o Guia propôs neste turno, na ordem. A tela mostra uma de cada vez (`FilaDeAcoes`).
   #
-  # O modelo também propõe de novo para corrigir: a mesma ação, no mesmo registro, pedida numa ida seguinte toma o lugar
-  # da anterior. Duas na mesma ida são duas mudanças: duas mensagens para o mesmo cliente, por exemplo. A que veio igual
-  # em tudo é a mesma, e fica uma só.
+  # O modelo também propõe de novo para corrigir: a mesma mudança, no mesmo registro, pedida numa ida seguinte toma o lugar
+  # da anterior. Criar e mandar (POST) sempre somam: duas campanhas ou duas mensagens podem vir uma em cada ida. A que veio
+  # igual em tudo é a mesma, e fica uma só.
   # -> { total:, no_lugar_de: a frase da que saiu, ou nil }
   def propor(nome:, dados:, descricao:)
     nova = { nome: nome, dados: dados, descricao: descricao }
@@ -132,7 +132,10 @@ class Autonomia::Guide::Contexto
   # O lugar da proposta que esta repete ou corrige; nil quando ela é outra mudança.
   def lugar_da(nova, ida)
     do_alvo = @propostas.each_index.select { |lugar| alvo_de(@propostas[lugar][:proposta]) == alvo_de(nova) }
-    do_alvo.find { |lugar| corpo_de(@propostas[lugar][:proposta]) == corpo_de(nova) } || do_alvo.find { |lugar| @propostas[lugar][:ida] != ida }
+    igual = do_alvo.find { |lugar| corpo_de(@propostas[lugar][:proposta]) == corpo_de(nova) }
+    return igual if igual || nova[:nome].start_with?('POST ')
+
+    do_alvo.find { |lugar| @propostas[lugar][:ida] != ida }
   end
 
   # A ação e o registro.
