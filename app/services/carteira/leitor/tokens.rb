@@ -45,8 +45,8 @@ class Carteira::Leitor::Tokens
   TAMANHO_DO_CPF = 11
   TAMANHO_DO_CNPJ = 14
   FILIAL = (8..11)
-  # "0800xxx0004", tudo junto, tem o tamanho de um CPF.
-  TELEFONES_DE_SERVICO = %w[0300 0500 0800 0900].freeze
+  # "0800xxx0004", tudo junto, tem o tamanho de um CPF. Só com o meio escondido: "080012345**" pode ser um CPF.
+  TELEFONES_DE_SERVICO = %w[0300### 0500### 0800### 0900###].freeze
   # 12/11/2026, 12/11/26 ou 2026-11-12.
   TAMANHOS_DA_DATA = [[2, 2, 4], [2, 2, 2], [4, 2, 2]].freeze
 
@@ -152,7 +152,9 @@ class Carteira::Leitor::Tokens
     documentos_nos(blocos, desde: 1).select { |documento| (MINIMO_A_VISTA...documento.length).cover?(documento.delete(ESCONDIDO).length) }
   end
 
-  def telefone?(bloco) = bloco.length == TAMANHO_DO_CPF && bloco.start_with?(*TELEFONES_DE_SERVICO)
+  def telefone?(bloco)
+    bloco.length == TAMANHO_DO_CPF && bloco.count(ESCONDIDO) == 3 && bloco.start_with?(*TELEFONES_DE_SERVICO)
+  end
 
   # Os blocos seguidos, de `desde` em diante, que juntos têm os pedaços de um CPF ou de um CNPJ.
   def documentos_nos(blocos, desde:)

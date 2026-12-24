@@ -89,7 +89,7 @@ RSpec.describe Carteira::Leitor::Tokens do
     ['CPF:***.982.247-**', 'cpf XXX.982.247-XX', 'CPF ●●● 982.247-●●', 'CPF *** 982 247 **', "CPF\u00A0***.982.247-**"].each do |texto|
       expect(escondidos.call(texto)).to eq(['###982247##'])
     end
-    expect(escondidos.call('CNPJ 11.***.***/0001-**')).to eq(['11######0001##'])
+    expect(escondidos.call('CNPJ 11.***.***/0001-**, CPF 080012345**')).to eq(['11######0001##', '080012345##'])
     expect(escondidos.call('CPF XXX.XXX.XXX-XX, 0800 xxx 0004, 0800xxx0004, cartão **** **** **** 1234, 529.982.247-25')).to eq([])
   end
 
