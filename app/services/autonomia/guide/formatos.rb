@@ -38,6 +38,17 @@ module Autonomia::Guide::Formatos
     campo.present? ? resumo.do_campo(campo) : resumo.texto
   end
 
+  # O que `formato_da_acao` devolve. A ação que leva a receita da Automação livre vai com a receita inteira (#4082), em vez
+  # da dica de descer pedaço por pedaço; o resto, e o pedaço pedido por `campo`, segue o resumo.
+  def para_montar(acao, campo: nil)
+    formato = para(acao)
+    nome, receita = formato && formato['campos'].to_h.find { |_nome, item| item['esquema_de'] == ReceitaInteira::ESQUEMA_DE }
+    return resumo_para_o_modelo(acao, campo: campo) unless receita && [nil, nome].include?(campo.presence)
+
+    por_fora = formato.merge('campos' => formato['campos'].merge(nome => receita.except('esquema')))
+    [Resumo.new(acao.to_s, por_fora).texto, ReceitaInteira.new(receita['esquema'], ::Autonomia::Automacao::Catalogo.todos).texto].join("\n")
+  end
+
   def todos
     @todos ||= Esquemas.resolver_referencias(JSON.parse(ARQUIVO.read)).freeze
   end

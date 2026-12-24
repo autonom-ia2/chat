@@ -401,6 +401,23 @@ RSpec.describe Autonomia::Guide::Acoes do
       expect(resumo.call('receita.condicao')).to include('igual')
     end
 
+    # #4082 — 8 das 10 idas ao modelo iam para descer o esquema pedaço por pedaço; não sobrava ida para criar e ligar.
+    it 'a primeira consulta traz a receita inteira, dentro do que a ferramenta devolve', :aggregate_failures do
+      limite = Autonomia::Agents::Tools::Bound::MAX_OUTPUT_CHARS
+      operador = Autonomia::Guide::Contexto.new(account: account, user: admin)
+      ['POST autonomia/automacoes', 'PATCH autonomia/automacoes/:id'].each do |acao|
+        texto = Autonomia::Agents::Tools::Native::GuiaFormato.new(agent: nil, params: { 'acao' => acao }, operador: operador).call
+
+        expect(texto.size).to be <= limite
+        expect(texto).to include('nome: ', 'mensagem.criada', '- condicao: ', '- rodizio ', 'no_horario (bool)', 'labels/alterar {por, tirar}')
+      end
+    end
+
+    it 'o pedaço pedido e a recusa seguem curtos', :aggregate_failures do
+      expect(Autonomia::Guide::Formatos.para_montar('POST autonomia/automacoes', campo: 'receita.gatilho.selecao')).to include('situacao')
+      expect(Autonomia::Guide::Formatos.resumo_para_o_modelo('POST autonomia/automacoes').size).to be <= Autonomia::Guide::Formatos::Resumo::TETO
+    end
+
     it 'o corpo fora do esquema da receita é recusado antes de chamar a plataforma' do
       errada = { 'nome' => 'x', 'receita' => { 'gatilho' => { 'tipo' => 'nao_existe' }, 'passos' => [] } }
 
