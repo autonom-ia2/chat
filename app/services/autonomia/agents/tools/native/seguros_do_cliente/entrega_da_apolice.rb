@@ -8,6 +8,9 @@
 #
 # UMA VEZ. O cliente que pede de novo antes de ver o arquivo não recebe dois (`enviada_ha_pouco?`); quem diz que não chegou recebe
 # outro (`de_novo`). A nota privada (há uma pessoa na conversa) e o envio que falhou não contam: não chegaram a ele.
+#
+# O AGENTE DISSE QUE FOI, E NÃO FOI (`mandar_depois`): o PDF que mudou, ou que não deu para postar, no turno do cliente, vira uma volta
+# do agente (`Operate::CoberturaLidaJob`), que manda o arquivo ou diz que a equipe manda. O cliente não fica esperando.
 class Autonomia::Agents::Tools::Native::SegurosDoCliente::EntregaDaApolice
   TIPO_DO_CARTAO = 'apolice_do_cliente'.freeze
   CHAVE = 'autonomia_apolice_do_cliente'.freeze
@@ -16,6 +19,8 @@ class Autonomia::Agents::Tools::Native::SegurosDoCliente::EntregaDaApolice
   HA_POUCO = 10.minutes
   DE_NOVO = 'de_novo'.freeze
   SEPARADOR = ':'.freeze
+  # O PDF foi trocado entre a conferência e o envio.
+  PdfMudou = Class.new(ActiveRecord::ActiveRecordError)
 
   class << self
     # A chave é o seguro e o arquivo: chamada duas vezes no turno, marca um cartão só.
@@ -56,6 +61,17 @@ class Autonomia::Agents::Tools::Native::SegurosDoCliente::EntregaDaApolice
                   .any? { |mensagem| !mensagem.failed? && mensagem.content_attributes.to_h[CHAVE_DO_BLOB].to_s == apolice.pdf.blob_id.to_s }
     end
 
+    # agente e mensagem: os ids do agente e da mensagem do cliente, a do turno que ficou devendo.
+    def mandar_depois(cartao, conversation, agente:, mensagem:)
+      assunto = Carteira::Coberturas::PDF
+      pedido = { 'agente' => agente, 'apolice' => partes(cartao).first.to_i, 'pedida_em' => Time.current.to_i, 'assunto' => assunto,
+                 'mensagem' => mensagem }
+      job = Autonomia::Agents::Operate::CoberturaLidaJob
+      job.set(wait: job::ESPERA).perform_later(conversation.id, pedido)
+      Autonomia::Agents::Tools::EventoDaCobertura.new(apolice_id: pedido['apolice'], apolice: nil, pedida_em: pedido['pedida_em'],
+                                                      lida: false, assunto: assunto).prometida!(conversation)
+    end
+
     private
 
     def dele?(apolice, conversation)
@@ -75,8 +91,11 @@ class Autonomia::Agents::Tools::Native::SegurosDoCliente::EntregaDaApolice
     @atributos = atributos
   end
 
-  # -> a mensagem com o PDF. Erro sobe para quem chama, que registra e deixa a resposta seguir.
+  # -> a mensagem com o PDF. Erro sobe para quem chama, que registra e deixa a resposta seguir. A conferência e o arquivo são do mesmo
+  # seguro carregado: o PDF que a corretora trocou neste meio-tempo não foi lido, e não sai.
   def postar!
+    raise PdfMudou unless Carteira::Coberturas.pdf_reconhecido?(@apolice)
+
     blob = @apolice.pdf.blob
     Messages::MessageBuilder.new(
       nil, @conversation,

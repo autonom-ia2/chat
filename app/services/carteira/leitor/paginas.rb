@@ -86,7 +86,19 @@ class Carteira::Leitor::Paginas
     @escolhidas ||= ler
   end
 
+  # Nenhuma página traz um CPF ou CNPJ que não esteja nas que foram lidas (#4146). Só depois de `escolhidas`. Falso também quando não dá
+  # para saber: página que não foi lida e não tem texto, ou arquivo com mais páginas do que se procura.
+  def sem_documento_de_fora?
+    return false if @total > TETO_DE_BUSCA || ocr_falhou? || ((0...@total).to_a - indices).any? { |indice| sem_texto?(texto(indice)) }
+
+    ((0...@total).flat_map { |indice| documentos_em(texto(indice)) } - escolhidas.flat_map { |pagina| documentos_em(pagina.texto) }).empty?
+  end
+
   private
+
+  def documentos_em(texto)
+    TOKENS.new(texto).numeros.compact.select { |numero| Relacionamentos::NumeroDeDocumento.guardado(numero).valido? }
+  end
 
   def ler
     abrir
@@ -125,7 +137,9 @@ class Carteira::Leitor::Paginas
     raise Ilegivel, e.class.name
   end
 
-  def indices
+  def indices = @indices ||= escolher
+
+  def escolher
     return (0...@total).to_a if @seguintes && @total <= @maximo
 
     com_o_documento = do_documento

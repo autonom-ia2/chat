@@ -37,6 +37,7 @@ class Autonomia::Agents::Operate::CartoesAntesDaFala
   ENTREGAS = [::Autonomia::Agents::Tools::Native::SeguroAuto::EntregaDaCotacao,
               ::Autonomia::Agents::Tools::Native::SeguroGarantia::EntregaDaMinuta,
               ::Autonomia::Agents::Tools::Native::SegurosDoCliente::EntregaDaApolice].freeze
+  DA_APOLICE = ::Autonomia::Agents::Tools::Native::SegurosDoCliente::EntregaDaApolice
   ANTES = 'antes'.freeze
   # A chave do meta da cadeia de pedaços com as referências dos cartões `antes`, e a marca de que já foram postados
   # (o pedaço 0 reagendado só espera o canal).
@@ -147,9 +148,13 @@ class Autonomia::Agents::Operate::CartoesAntesDaFala
 
   def postar_um!(cartao)
     motivo = @conversation.transaction(requires_new: true) { motivo_ou_postar!(cartao) }
-    descartar(motivo) if motivo
+    return if motivo.nil?
+
+    descartar(motivo)
+    mandar_depois(cartao) unless motivo == 'ja_saiu'
   rescue *FALHAS_AO_POSTAR => e
     nao_enviado(e)
+    mandar_depois(cartao)
   end
 
   private
@@ -167,6 +172,14 @@ class Autonomia::Agents::Operate::CartoesAntesDaFala
     entrega.new(conversation: @conversation, cotacao: entrega.cotacao_do(cartao, @conversation), sender_id: @sender_id,
                 atributos: { 'autonomia_agent_id' => @agent_id, CartoesDoTurno::TOKEN => cartao['token'] }).postar!
     nil
+  end
+
+  # A resposta diz que o PDF da apólice foi (#4146): no turno do cliente, o agente volta com ele. O turno de evento, que não tem mensagem
+  # do cliente, tenta de novo sozinho.
+  def mandar_depois(cartao)
+    return unless @msg && DA_APOLICE.cartao?(cartao)
+
+    DA_APOLICE.mandar_depois(cartao, @conversation, agente: @agent_id, mensagem: @msg)
   end
 
   def descartar(motivo)

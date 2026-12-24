@@ -196,9 +196,10 @@ RSpec.describe Carteira::SegurosParaOAgente, :aggregate_failures do
                    parcelas: ["#{(hoje - 1).iso8601}: R$ 1.260,50", "#{hoje.iso8601}: R$ 240,00"] }
       expect(do_agente).to eq('VALE' => esperado)
 
-      com_pagamento(seguro('OUTRO'), { 'quantidade' => 10, 'valor_de_cada_centavos' => 24_590, 'incompleta' => true })
+      uma = [{ 'vencimento' => hoje.iso8601, 'valor_centavos' => 24_590 }]
+      com_pagamento(seguro('OUTRO'), { 'quantidade' => 10, 'parcelas' => uma, 'incompleta' => true })
       expect(do_agente).to eq('VALE' => nil, 'OUTRO' => nil)
-      expect(do_agente(seguro: '2')).to eq('VALE' => nil, 'OUTRO' => { quantas: 10, valor_de_cada: 'R$ 245,90',
+      expect(do_agente(seguro: '2')).to eq('VALE' => nil, 'OUTRO' => { quantas: 10, parcelas: ["#{hoje.iso8601}: R$ 245,90"],
                                                                        atencao: described_class::Pagamento::INCOMPLETO })
     end
 
@@ -224,7 +225,7 @@ RSpec.describe Carteira::SegurosParaOAgente, :aggregate_failures do
 
   # #4146: de qual seguro é o PDF que o cliente pediu, e se ele pode sair.
   describe 'o PDF' do
-    def com_pdf(apolice, guardado = { 'linhas' => [{ 'nome' => 'Vidros', 'contratada' => true }], 'pagamento' => {} })
+    def com_pdf(apolice, guardado = { 'linhas' => [{ 'nome' => 'Vidros', 'contratada' => true }], 'pagamento' => {}, 'so_dele' => true })
       guardar_pdf_na(apolice)
       apolice.update!(coberturas: guardado, coberturas_do_pdf: apolice.pdf.blob_id)
       apolice
@@ -251,7 +252,7 @@ RSpec.describe Carteira::SegurosParaOAgente, :aggregate_failures do
       apolice = seguro('VALE')
       expect(pdf).to eq(described_class::PDF_COM_A_EQUIPE)
 
-      [{ 'linhas' => [], 'pagamento' => {} }, { 'linhas' => [], 'diferente' => { 'caso' => 'outro' } }].each do |guardado|
+      [{ 'linhas' => [{ 'nome' => 'Vidros' }], 'pagamento' => {} }, { 'linhas' => [], 'diferente' => { 'caso' => 'outro' } }].each do |guardado|
         com_pdf(apolice, guardado)
         expect(pdf).to eq(described_class::PDF_COM_A_EQUIPE)
       end

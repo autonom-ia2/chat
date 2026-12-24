@@ -70,7 +70,7 @@ RSpec.describe Autonomia::Agents::Operate::CoberturaLidaJob, :aggregate_failures
   # #4146
   describe 'a parcela e o PDF que o cliente pediu' do
     def com_pagamento!(pagamento)
-      apolice.update!(coberturas: { 'linhas' => [{ 'nome' => 'Vidros', 'contratada' => true }], 'pagamento' => pagamento })
+      apolice.update!(coberturas: { 'linhas' => [{ 'nome' => 'Vidros', 'contratada' => true }], 'pagamento' => pagamento, 'so_dele' => true })
     end
 
     it 'a parcela espera a leitura do pagamento, e não só a das coberturas' do
@@ -105,6 +105,19 @@ RSpec.describe Autonomia::Agents::Operate::CoberturaLidaJob, :aggregate_failures
       expect(arquivo.attachments.sole.file.blob).to eq(apolice.pdf.blob)
       expect(fala.content).to eq('Aqui está.')
       expect(falas.size).to eq(2)
+    end
+
+    it 'o PDF que não deu para postar não leva a fala que diz que ele foi: tenta de novo e, sem conseguir, a equipe manda' do
+      dele = instance_double(Carteira::ClienteDoNumero, seguros: Carteira::Apolice.where(id: apolice.id))
+      allow(Carteira::ClienteDoNumero).to receive(:new).and_return(dele)
+      entrega = Autonomia::Agents::Tools::Native::SegurosDoCliente::EntregaDaApolice
+      allow(entrega).to receive(:new).and_return(instance_double(entrega).tap { |uma| allow(uma).to receive(:postar!).and_raise(entrega::PdfMudou) })
+      com_pagamento!({})
+
+      expect { rodar(assunto: 'pdf') }.to have_enqueued_job(described_class).with(conversa.id, pedido(assunto: 'pdf'), passo(tentativa: 1)).once
+      rodar({ tentativa: 1 }, assunto: 'pdf')
+      expect(falas).to be_empty
+      expect(conversa.reload.bot_handoff_waiting?).to be(true)
     end
 
     it 'o PDF que não pode mais sair para esta conversa não é prometido: a equipe manda' do

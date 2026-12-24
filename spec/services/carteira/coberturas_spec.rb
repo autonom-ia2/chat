@@ -206,20 +206,18 @@ RSpec.describe Carteira::Coberturas, :aggregate_failures do
   end
 
   # Sem isso o PDF de outra pessoa, guardado por engano, iria para o cliente (#4146).
-  it 'o PDF pode ir ao cliente quando a leitura achou algo dele ou a corretora conferiu; nunca o que espera por ela nem o trocado' do
+  it 'o PDF só pode ir ao cliente com a leitura confirmando que é só dele; nunca o que espera a corretora nem o trocado' do
     guardar_pdf
     reconhecido = lambda do |guardado|
       described_class.gravar(apolice, coberturas: guardado, coberturas_do_pdf: apolice.pdf.blob_id)
       described_class.pdf_reconhecido?(apolice)
     end
 
-    vidros = { 'linhas' => [{ 'nome' => 'Vidros' }] }
+    lidas = { 'linhas' => [{ 'nome' => 'Vidros' }], 'pagamento' => { 'forma' => 'Pix' } }
 
-    expect([nil, { 'linhas' => [], 'pagamento' => {} }, { 'linhas' => [], 'diferente' => { 'caso' => 'outro' } }, vidros,
-            { 'conferido' => { 'usar' => 'cadastro' } }, { **vidros, 'pagamento' => { 'outros_segurados' => true } }].map(&reconhecido))
-      .to all(be(false))
-    expect([{ 'linhas' => [], 'pagamento' => {}, 'conferido' => { 'usar' => 'cadastro' } }, { 'linhas' => [], 'pagamento' => { 'forma' => 'Pix' } },
-            { **vidros, 'pagamento' => {} }].map(&reconhecido)).to all(be(true))
+    expect([nil, lidas, { **lidas, 'conferido' => { 'usar' => 'cadastro' } }, { **lidas, 'so_dele' => true, 'diferente' => { 'caso' => 'outro' } }]
+      .map(&reconhecido)).to all(be(false))
+    expect(reconhecido.call({ **lidas, 'so_dele' => true })).to be(true)
     guardar_pdf('apolice_empresarial.pdf')
     expect(described_class.pdf_reconhecido?(apolice.reload)).to be(false)
   end
@@ -227,7 +225,7 @@ RSpec.describe Carteira::Coberturas, :aggregate_failures do
   it 'o mesmo arquivo guardado no seguro de outra pessoa não vai ao cliente; no outro seguro dele, vai' do
     outro_dele = create(:carteira_apolice, account: account, dono_documento: apolice.dono_documento)
     [apolice, outro_dele].each { |seguro| guardar_pdf_na(seguro, conteudo: '%PDF-1') }
-    described_class.gravar(apolice, coberturas: { 'linhas' => [{ 'nome' => 'Vidros' }], 'pagamento' => {} }, coberturas_do_pdf: apolice.pdf.blob_id)
+    described_class.gravar(apolice, coberturas: { 'linhas' => [], 'pagamento' => {}, 'so_dele' => true }, coberturas_do_pdf: apolice.pdf.blob_id)
     expect(described_class.pdf_reconhecido?(apolice)).to be(true)
 
     guardar_pdf_na(create(:carteira_apolice, account: account, dono_documento: '40050060007'), conteudo: '%PDF-1')
@@ -578,6 +576,19 @@ RSpec.describe Carteira::Coberturas, :aggregate_failures do
         expect(described_class.pagamento_de(apolice)).to eq(parcelas)
         expect(described_class.parcelas_de(apolice)).to eq('quantidade' => 10, 'forma' => 'Pix')
         expect(described_class.completa?(apolice)).to be(true)
+      end
+
+      it 'o PDF só fica confirmado como só dele sem outro segurado, nem nas páginas que o modelo não leu' do
+        leitura = lambda do |outros, inteiro, sem_outros|
+          allow(pagamento).to receive(:call).and_return({ **do_pagamento, 'outros_segurados' => outros })
+          allow_any_instance_of(described_class::Ler).to receive(:inteiro?).and_return(inteiro) # rubocop:disable RSpec/AnyInstance
+          allow_any_instance_of(Carteira::Leitor::Paginas).to receive(:sem_documento_de_fora?).and_return(sem_outros) # rubocop:disable RSpec/AnyInstance
+          described_class.gravar(apolice, coberturas: { 'linhas' => [] })
+          ler.coberturas['so_dele']
+        end
+
+        expect([leitura.call(false, true, false), leitura.call(false, false, true)]).to all(be(true))
+        expect([leitura.call(true, true, true), leitura.call(false, false, false), leitura.call(nil, true, true)]).to all(be_nil)
       end
 
       it 'o seguro que já tinha as coberturas paga só a pergunta do pagamento, uma vez' do

@@ -15,16 +15,16 @@ RSpec.describe Autonomia::Agents::Tools::Native::SegurosDoCliente::EntregaDaApol
 
   def com_pdf(uma)
     guardar_pdf_na(uma)
-    uma.update!(coberturas: { 'linhas' => [{ 'nome' => 'Vidros', 'contratada' => true }], 'pagamento' => {} },
+    uma.update!(coberturas: { 'linhas' => [{ 'nome' => 'Vidros', 'contratada' => true }], 'pagamento' => {}, 'so_dele' => true },
                 coberturas_do_pdf: uma.pdf.blob_id)
     uma
   end
 
   def motivo(cartao = described_class.cartao(apolice)) = described_class.motivo_para_nao_postar(cartao, conversa)
 
-  def postar(cartao, token)
+  def postar(cartao, token, msg: 1)
     Autonomia::Agents::Operate::CartoesAntesDaFala.postar!(conversation: conversa, cartoes: [cartao.merge('token' => token)], sender_id: robo.id,
-                                                           agent_id: 1, msg: 1)
+                                                           agent_id: 1, msg: msg)
   end
 
   def enviados = conversa.messages.reload.where(sender_type: 'AgentBot')
@@ -71,6 +71,29 @@ RSpec.describe Autonomia::Agents::Tools::Native::SegurosDoCliente::EntregaDaApol
     apolice.update!(contact: create(:contact, account: account))
     expect(motivo).to eq('nao_e_dele')
     postar(described_class.cartao(apolice), 'turno-1')
+    expect(enviados).to be_empty
+  end
+
+  # A resposta do turno diz que o PDF foi. Sem isto o cliente ficaria esperando (#4146).
+  it 'o que não saiu no turno do cliente vira uma volta do agente; o repetido e o turno de evento, não' do
+    volta = Autonomia::Agents::Operate::CoberturaLidaJob
+    cartao = described_class.cartao(apolice)
+    apolice.update!(coberturas: { 'linhas' => [], 'diferente' => { 'caso' => 'outro' } })
+    expect { postar(cartao, 'turno-1') }
+      .to have_enqueued_job(volta).with(conversa.id, include('agente' => 1, 'apolice' => apolice.id, 'assunto' => 'pdf', 'mensagem' => 1)).once
+    expect { postar(cartao, 'evento', msg: nil) }.not_to have_enqueued_job(volta)
+
+    com_pdf(apolice)
+    expect { %w[turno-2 turno-3].each { |token| postar(described_class.cartao(apolice), token) } }.not_to have_enqueued_job(volta)
+    expect(enviados.count).to eq(1)
+  end
+
+  it 'o PDF que a corretora trocou entre a conferência e o envio não sai' do
+    cartao = described_class.cartao(apolice)
+    allow(described_class).to receive(:motivo_para_nao_postar).and_return(nil)
+    guardar_pdf_na(apolice, conteudo: '%PDF-1 de outra pessoa')
+
+    expect { postar(cartao, 'turno-1') }.to have_enqueued_job(Autonomia::Agents::Operate::CoberturaLidaJob)
     expect(enviados).to be_empty
   end
 

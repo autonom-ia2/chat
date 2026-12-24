@@ -22,11 +22,13 @@ RSpec.describe Carteira::Coberturas::Pagamento, :aggregate_failures do
       cliente = Crm::Ai::ResponsesClient.new(credential: { api_key: ENV.fetch('OPENAI_API_KEY'), api_base: 'https://api.openai.com', source: :eval },
                                              feature: described_class::FEATURE, account: account)
       paginas = caso['paginas'].map { |numero, texto| Carteira::Leitor::Paginas::Pagina.new(numero: numero, texto: texto) }
-      lido = described_class.new(account: account, cliente: cliente).call(paginas, documento: caso['documento'])['pagamento']
+      lido = described_class.new(account: account, cliente: cliente).call(paginas, documento: caso['documento'])
+      outros = lido['outros_segurados']
+      lido = lido['pagamento']
 
       expect(lido.except('corretor')).to be_empty if caso['pagamento'].empty?
       caso['pagamento'].each { |campo, valor| expect(lido[campo]).to eq(valor), "#{campo}: #{lido[campo].inspect}" }
-      expect(lido['outros_segurados']).to eq(caso['outros_segurados'])
+      expect(outros).to be(caso['outros_segurados'] == true)
       expect(lido['incompleta']).to be_nil unless Array(caso['livre']).include?('parcelas')
     end
   end

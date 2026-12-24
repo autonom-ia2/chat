@@ -134,6 +134,9 @@ class Carteira::Leitor::Ancora
     valor if valor.is_a?(Integer) && valor.positive? && @paginas.any? { |pagina| pagina.centavos.include?(valor) }
   end
 
+  # Quantas vezes o valor está escrito.
+  def vezes(valor) = @paginas.sum { |pagina| pagina.centavos.count(valor) }
+
   # O valor está escrito logo depois de "R$" em alguma página?
   def com_cifrao?(valor)
     @paginas.any? { |pagina| pagina.centavos_com_cifrao.include?(valor) }

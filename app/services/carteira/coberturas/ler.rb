@@ -16,6 +16,10 @@
 # mais uma leitura paga, a dos dados (Carteira::Leitor::DoSeguro), uma vez só. O PDF que ela já conferiu não passa pelas duas
 # conferências.
 #
+# O PDF É SÓ DELE? (`so_dele?`) O arquivo pode trazer a apólice de várias pessoas, e o agente manda o arquivo inteiro. Só com a
+# confirmação guardada aqui (`so_dele`) ele sai: o modelo não viu outro segurado nas páginas que leu, e nas que ele não leu não há
+# CPF nem CNPJ que não esteja nas lidas. Sem a confirmação, nada se relê: quem manda o PDF é a equipe.
+#
 # Fica com a lista vazia o PDF que não abre, o que não tem texto, o que não é deste seguro e o longo demais para a resposta: o
 # agente passa a pergunta para a equipe. Só é lido de novo se o PDF, o número, as datas ou o dono do seguro mudarem
 # (Carteira::ComCoberturas). O que pode dar certo depois sobe para quem chama tentar de novo: a falha do modelo, contada
@@ -85,7 +89,9 @@ class Carteira::Coberturas::Ler
   # O PDF em que nem as datas do seguro estão não é perguntado: as coberturas dele já tinham ficado vazias.
   def pagamento
     lido = perguntar(Carteira::Coberturas::Pagamento) if deste_seguro?
-    lido && desta_apolice?(lido) ? lido.slice('pagamento') : { 'pagamento' => {} }
+    return { 'pagamento' => {} } unless lido && desta_apolice?(lido)
+
+    { **lido.slice('pagamento'), 'so_dele' => (true if so_dele?(lido)) }.compact
   rescue Carteira::Leitor::Paginas::Ilegivel, Carteira::Coberturas::Pergunta::Cortada => e
     vazia(e.class.name, { 'pagamento' => {} })
   end
@@ -160,6 +166,8 @@ class Carteira::Coberturas::Ler
     escritos << ancora.codigo(lidas['numero']) unless lidas['numero'].blank? || mesmo_numero?(lidas)
     escritos.any?(&:nil?) && escritos.none?
   end
+
+  def so_dele?(lido) = lido['outros_segurados'] == false && (inteiro? || paginas.sem_documento_de_fora?)
 
   def inteiro?
     paginas.total == escolhidas.size && escolhidas.none? { |pagina| pagina.texto.length >= Carteira::Leitor::Paginas::MAXIMO_POR_PAGINA }

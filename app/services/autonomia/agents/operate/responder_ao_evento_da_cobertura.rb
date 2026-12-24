@@ -2,8 +2,11 @@
 # da pergunta, uma mensagem só, o silêncio como falha), com o evento da cobertura, que não tem execução. Quem decide a nova
 # tentativa e a equipe é o `CoberturaLidaJob`.
 #
-# O PDF QUE O CLIENTE PEDIU (#4146) já vai marcado: sai antes da fala, sem depender de o modelo pedir de novo.
+# O PDF QUE O CLIENTE PEDIU (#4146) já vai marcado: sai antes da fala, sem depender de o modelo pedir de novo. Se ele não
+# saiu, a fala também não sai, porque diria que foi: o job tenta de novo e, se não der, a equipe manda.
 class Autonomia::Agents::Operate::ResponderAoEventoDaCobertura < Autonomia::Agents::Operate::ResponderAoEvento
+  ENTREGA_DO_PDF = ::Autonomia::Agents::Tools::Native::SegurosDoCliente::EntregaDaApolice
+
   private
 
   # A pergunta veio antes da pausa ou do bloqueio: a resposta dela ainda sai.
@@ -28,7 +31,16 @@ class Autonomia::Agents::Operate::ResponderAoEventoDaCobertura < Autonomia::Agen
   def com_o_pdf(entrega)
     return unless @evento.lida && @evento.assunto == ::Carteira::Coberturas::PDF
 
-    entrega.marcar_cartao(::Autonomia::Agents::Tools::Native::SegurosDoCliente::EntregaDaApolice.cartao(@evento.apolice))
+    entrega.marcar_cartao(ENTREGA_DO_PDF.cartao(@evento.apolice))
+  end
+
+  def pdf_antes_no_canal
+    super || (silencio('pdf_nao_saiu') if faltou_o_pdf?)
+  end
+
+  def faltou_o_pdf?
+    cartoes_antes.any? { |cartao| !::Autonomia::Agents::Operate::CartoesAntesDaFala.postada?(@conversation, cartao['token']) } &&
+      !ENTREGA_DO_PDF.enviada_ha_pouco?(@conversation, @evento.apolice)
   end
 
   def chave_do_evento = ::Autonomia::Agents::Tools::EventoDaCobertura::CHAVE

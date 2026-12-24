@@ -60,8 +60,8 @@ module Carteira::Coberturas
     lidas && (lidas['pagamento'] || ({} if lidas['diferente']))
   end
 
-  # O pagamento sem o que não é resposta para o cliente. Vazio: a apólice não diz as parcelas.
-  def parcelas_de(apolice) = pagamento_de(apolice)&.except('corretor', 'outros_segurados')
+  # O pagamento sem o corretor, que não é resposta para o cliente. Vazio: a apólice não diz as parcelas.
+  def parcelas_de(apolice) = pagamento_de(apolice)&.except('corretor')
 
   # Já dá para responder deste assunto pelo PDF de agora, nem que seja para dizer que a apólice não diz?
   def pronta?(apolice, assunto)
@@ -83,17 +83,13 @@ module Carteira::Coberturas
   # Não falta perguntar nada deste PDF.
   def completa?(apolice) = lidas?(apolice) && !falta_o_pagamento?(apolice)
 
-  # O PDF guardado pode ir para o cliente: já foi lido por inteiro, é deste seguro (a corretora conferiu, ou a leitura o reconheceu) e
-  # é só dele. O arquivo único com a apólice de várias pessoas levaria os dados de uma para a outra: quem manda é a equipe.
+  # O PDF guardado pode ir para o cliente: a leitura confirmou que é deste seguro e que não traz a apólice de mais ninguém (`so_dele`,
+  # em Carteira::Coberturas::Ler). O arquivo único com a apólice de várias pessoas levaria os dados de uma para a outra, e na dúvida
+  # quem manda é a equipe.
   def pdf_reconhecido?(apolice)
     lidas = de(apolice).to_h
-    return false if lidas.key?('diferente') || !lidas.key?('pagamento')
-
-    lidas.values_at('conferido', 'linhas', 'pagamento').any?(&:present?) && !com_outras_pessoas?(apolice)
+    lidas['so_dele'] == true && !lidas.key?('diferente') && !tambem_de_outra_pessoa?(apolice)
   end
-
-  def com_outras_pessoas?(apolice) = apolice.coberturas['pagamento']['outros_segurados'] == true || tambem_de_outra_pessoa?(apolice)
-  private_class_method :com_outras_pessoas?
 
   # O mesmo arquivo está guardado no seguro de outro CPF ou CNPJ desta conta.
   def tambem_de_outra_pessoa?(apolice)

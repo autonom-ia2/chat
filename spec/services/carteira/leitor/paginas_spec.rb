@@ -235,4 +235,21 @@ RSpec.describe Carteira::Leitor::Paginas do
       expect(described_class::MAXIMO_DE_BYTES).to eq(Carteira::Pdf::LIMITE_PADRAO_MB.megabytes)
     end
   end
+
+  # #4146: o PDF inteiro só vai ao cliente se as páginas que ninguém leu não são de outra pessoa.
+  it 'diz se as páginas que não foram lidas trazem um CPF ou CNPJ que não está nas lidas' do
+    conferir = lambda do |*fim|
+      paginas = ['Dados do segurado de CPF 100.200.300-88 e corretora de CNPJ 11.222.333/0001-81',
+                 'Página dois das condições gerais do seguro', 'Página três das condições gerais do seguro', *fim]
+      com_pdf(paginas) do |caminho|
+        leitor = described_class.new(caminho, documento: '10020030088', maximo: 3, seguintes: true)
+        leitor.escolhidas
+        leitor.sem_documento_de_fora?
+      end
+    end
+
+    expect(conferir.call('CNPJ 11.222.333/0001-81, protocolo 123.456.789-01, segurado 100.200.300-88')).to be(true)
+    expect(conferir.call('Dados do segurado: Outra Pessoa, CPF 400.500.600-07')).to be(false)
+    expect(conferir.call(:sem_texto)).to be(false)
+  end
 end

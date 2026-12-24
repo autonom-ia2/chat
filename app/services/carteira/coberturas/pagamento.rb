@@ -4,8 +4,8 @@
 #
 # O que o modelo devolve é conferido na página que ele aponta (Carteira::Leitor::Ancora), e o que não confere não entra:
 # - a parcela só fica com a data e o valor escritos no mesmo `trecho`, sem o vencimento de outra parcela no meio: seria o valor
-#   dela. Quando todas têm o mesmo valor, não há o que trocar, e basta que a data e o valor estejam na página: é a tabela que o
-#   PDF entrega coluna por coluna;
+#   dela. Quando a página diz que todas têm o mesmo valor (`um_valor_so?`), não há o que trocar, e basta que a data esteja nela: é a
+#   tabela que o PDF entrega coluna por coluna;
 # - a quantidade e o valor de cada uma, quando a apólice só diz "10x de R$ 245,90", têm de estar no trecho em que ela diz isso;
 # - faltou alguma, ou a quantidade não bate com a lista: `incompleta`, e quem responde avisa.
 #
@@ -59,23 +59,22 @@ class Carteira::Coberturas::Pagamento < Carteira::Coberturas::Pergunta
   SCHEMA = { name: FEATURE, schema: { type: 'object', additionalProperties: false, required: CAMPOS.keys, properties: CAMPOS } }.freeze
 
   # paginas: as de Carteira::Leitor::Paginas#escolhidas. -> { 'pagamento' => { 'parcelas' => [{ 'vencimento', 'valor_centavos' }],
-  # 'quantidade', 'valor_de_cada_centavos', 'forma', 'corretor' => { 'nome', 'susep' }, 'incompleta' => true,
-  # 'outros_segurados' => true }, 'numero', 'fim_vigencia' }, sem as chaves vazias. O endosso fica sem as parcelas: as dele são só
-  # do que mudou. Levanta o mesmo que Carteira::Coberturas::Perguntar.
+  # 'quantidade', 'valor_de_cada_centavos', 'forma', 'corretor' => { 'nome', 'susep' }, 'incompleta' => true },
+  # 'outros_segurados', 'numero', 'fim_vigencia' }, sem as chaves vazias. O endosso fica sem as parcelas: as dele são só do que
+  # mudou. Levanta o mesmo que Carteira::Coberturas::Perguntar.
   def call(paginas, documento: nil)
     resposta = resposta_do_modelo(paginas, documento)
     @ancoras = ancoras_de(paginas)
     @todas = Carteira::Leitor::Ancora.new(paginas)
-    parcelas = resposta['endosso'] ? {} : das_parcelas(resposta)
-    mais = { 'corretor' => corretor(resposta), 'outros_segurados' => resposta['outros_segurados'] == true }
-    { 'pagamento' => parcelas.merge(mais).compact_blank, **resposta.slice('numero', 'fim_vigencia').compact }
+    pagamento = { **(resposta['endosso'] ? {} : das_parcelas(resposta)), 'corretor' => corretor(resposta) }.compact_blank
+    { 'pagamento' => pagamento, **resposta.slice('outros_segurados', 'numero', 'fim_vigencia').compact }
   end
 
   private
 
   def das_parcelas(resposta)
     listadas = resposta['parcelas'].grep(Hash)
-    lista = conferidas(listadas)
+    lista = conferidas(listadas, um_valor_so?(listadas, resposta))
     quantas = quantidade(resposta)
     faltou = faltou?(listadas, lista, quantas)
     { 'parcelas' => lista.first(MAXIMO), 'quantidade' => quantas || (lista.size if lista.any? && !faltou),
@@ -92,8 +91,7 @@ class Carteira::Coberturas::Pagamento < Carteira::Coberturas::Pergunta
   end
 
   # Por ordem de vencimento. Duas parcelas no mesmo dia com valores diferentes: não se sabe qual é, e nenhuma fica.
-  def conferidas(listadas)
-    mesmo_valor = listadas.many? && listadas.pluck('valor_centavos').uniq.one?
+  def conferidas(listadas, mesmo_valor)
     escritas = listadas.filter_map { |parcela| conferida(parcela, listadas, mesmo_valor) }.uniq
     escritas.group_by { |parcela| parcela['vencimento'] }.values.select(&:one?).flatten.sort_by { |parcela| parcela['vencimento'] }
   end
@@ -109,6 +107,19 @@ class Carteira::Coberturas::Pagamento < Carteira::Coberturas::Pergunta
   end
 
   def outros_vencimentos(todas, lida) = todas.pluck('vencimento').compact.uniq - [lida['vencimento']]
+
+  # Todas têm mesmo o mesmo valor? A página o diz: ele está escrito uma vez para cada parcela, ou no "10x de R$ 245,90". Sem isso, o
+  # modelo pode ter repetido o valor de uma nas outras.
+  def um_valor_so?(listadas, resposta)
+    valores = listadas.pluck('valor_centavos').uniq
+    return false unless listadas.many? && valores.one?
+
+    valores == [valor_de_cada(resposta)] || um_para_cada?(listadas.uniq { |parcela| parcela['vencimento'] }, valores.first)
+  end
+
+  def um_para_cada?(listadas, valor)
+    listadas.group_by { |parcela| @ancoras[parcela['pagina']] }.all? { |pagina, delas| pagina && pagina.vezes(valor) >= delas.size }
+  end
 
   # A quantidade só vale escrita no trecho: "10x", "10 x" ou "Parcelas: 10". À vista, basta o trecho.
   def quantidade(resposta)

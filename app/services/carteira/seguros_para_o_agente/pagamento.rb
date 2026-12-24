@@ -6,10 +6,10 @@ module Carteira::SegurosParaOAgente::Pagamento
   module_function
 
   # lidas: { 'parcelas', 'quantidade', 'valor_de_cada_centavos', 'forma', 'incompleta' }. -> o hash com o que a apólice diz.
-  # `proxima`: a primeira que vence de hoje em diante, para o modelo não errar a conta.
+  # `proxima`: a primeira que vence de hoje em diante, para o modelo não errar a conta. Se pode faltar parcela, não se sabe qual é.
   def do_seguro(lidas, hoje)
     parcelas = Array(lidas['parcelas'])
-    proxima = parcelas.find { |parcela| parcela['vencimento'] >= hoje.iso8601 }
+    proxima = parcelas.find { |parcela| parcela['vencimento'] >= hoje.iso8601 } unless lidas['incompleta']
     { quantas: lidas['quantidade'], valor_de_cada: em_reais(lidas['valor_de_cada_centavos']), forma: lidas['forma'],
       proxima: (em_texto(proxima) if proxima), parcelas: parcelas.map { |parcela| em_texto(parcela) }.presence,
       atencao: (INCOMPLETO if lidas['incompleta']) }.compact

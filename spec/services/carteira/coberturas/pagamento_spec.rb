@@ -84,8 +84,19 @@ RSpec.describe Carteira::Coberturas::Pagamento, :aggregate_failures do
     expect(lido).to eq('corretor' => { 'nome' => 'Corretora Amostra' })
   end
 
-  it 'o arquivo com a apólice de mais de um segurado fica marcado' do
-    expect(ler('Apólice de Marina. Apólice de João.', outros_segurados: true)).to eq('outros_segurados' => true)
+  it 'o valor de uma parcela repetido pelo modelo na outra não passa por valor igual' do
+    texto = "1 12/11/2026 R$ 300,00\n2 12/12/2026 R$ 250,00"
+    lido = ler(texto, parcela('2026-11-12', 25_000, '1 12/11/2026 R$ 300,00'), parcela('2026-12-12', 25_000, '2 12/12/2026 R$ 250,00'))
+
+    expect(lido).to eq('parcelas' => [{ 'vencimento' => '2026-12-12', 'valor_centavos' => 25_000 }], 'incompleta' => true)
+  end
+
+  it 'os vencimentos listados ao lado de "2x de R$ 240,00" valem com o valor escrito uma vez só' do
+    texto = "2x de R$ 240,00\nVencimentos: 12/11/2026 12/12/2026"
+    iguais = [parcela('2026-11-12', 24_000), parcela('2026-12-12', 24_000)]
+    lido = ler(texto, *iguais, quantidade: 2, valor_de_cada_centavos: 24_000, trecho: '2x de R$ 240,00', pagina: 1)
+
+    expect(lido).to eq('parcelas' => iguais.map { |uma| uma.slice('vencimento', 'valor_centavos') }, 'quantidade' => 2)
   end
 
   it 'a apólice sem nada disso volta vazia, e a leitura aparece na Gestão IA como Carteira de seguros' do

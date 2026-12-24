@@ -218,7 +218,8 @@ RSpec.describe Autonomia::Agents::Tools::Native::SegurosDoCliente, :aggregate_fa
       let(:apolice) { Carteira::Apolice.find_by!(numero: 'EX-000111') }
       let(:volta) { Autonomia::Agents::Operate::CoberturaLidaJob }
 
-      def com_pdf(uma, guardado = { 'linhas' => [{ 'nome' => 'Vidros', 'contratada' => true }], 'pagamento' => { 'quantidade' => 10 } })
+      def com_pdf(uma, guardado = { 'linhas' => [{ 'nome' => 'Vidros', 'contratada' => true }], 'pagamento' => { 'quantidade' => 10 },
+                                    'so_dele' => true })
         guardar_pdf_na(uma)
         uma.update!(coberturas: guardado, coberturas_do_pdf: uma.pdf.blob_id)
       end
@@ -283,7 +284,8 @@ RSpec.describe Autonomia::Agents::Tools::Native::SegurosDoCliente, :aggregate_fa
           .to have_enqueued_job(volta).with(conversa.id, include('assunto' => 'parcela'))
           .and have_enqueued_job(volta).with(conversa.id, include('assunto' => 'pdf'))
 
-        apolice.reload.update!(coberturas: { 'linhas' => [{ 'nome' => 'Vidros', 'contratada' => true }], 'pagamento' => { 'quantidade' => 10 } })
+        apolice.reload.update!(coberturas: { 'linhas' => [{ 'nome' => 'Vidros', 'contratada' => true }], 'pagamento' => { 'quantidade' => 10 },
+                                             'so_dele' => true })
         consultar(parcela: true, pdf: 'mandar')
         create(:message, account: account, conversation: conversa, message_type: :outgoing, sender: create(:agent_bot, account: account),
                          content_attributes: { 'autonomia_reply_to_message_id' => 1 })
