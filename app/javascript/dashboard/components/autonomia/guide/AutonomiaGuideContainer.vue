@@ -342,10 +342,14 @@ watch(
 //
 // #4085 — a ação recusada que já deu lugar à próxima da fila também não pergunta
 // mais: na tela há sempre uma só esperando resposta.
-const deuLugar = ({ acao, acaoEstado }) =>
-  acaoEstado === 'cancelada' && acao.fila?.posicao < acao.fila?.total;
+const temProxima = ({ acao }) => acao.fila?.posicao < acao.fila?.total;
+const deuLugar = item => item.acaoEstado === 'cancelada' && temProxima(item);
 const decidindo = item =>
   mostraBotoes(item.acaoEstado) && !item.acaoConferindo && !deuLugar(item);
+// Âmbar é só o cartão da vez. O já respondido fica neutro, para não parecer que
+// ainda pergunta, também enquanto a tela confere no que deu.
+const daVez = ({ acaoEstado, acaoConferindo }) =>
+  ['aguardando', 'executando'].includes(acaoEstado) && !acaoConferindo;
 
 const { telasValidas, layoutMultiplo, chaveDaTela, navigateTo, abrirArtigo } =
   useNavegacaoDoGuia({
@@ -674,7 +678,12 @@ const classeDoPainel = computed(() =>
               <div
                 v-if="item.acao"
                 data-cartao-acao
-                class="ms-9 rounded-xl border-2 border-n-amber-7 bg-n-amber-2 p-4 flex flex-col gap-2"
+                class="ms-9 rounded-xl border-2 p-4 flex flex-col gap-2"
+                :class="
+                  daVez(item)
+                    ? 'border-n-amber-7 bg-n-amber-2'
+                    : 'border-n-weak bg-n-solid-1'
+                "
               >
                 <!-- Recusada, ela já foi respondida: o "Sim" fica, sem a pergunta. -->
                 <div
@@ -764,6 +773,7 @@ const classeDoPainel = computed(() =>
                 <GuideAcaoSemCerteza
                   v-else-if="item.acaoEstado === 'sem_certeza'"
                   :tela="item.acaoTela"
+                  :discreto="temProxima(item)"
                   @abrir="navigateTo"
                   @conferir="conferirAcao(item)"
                 />
@@ -786,7 +796,8 @@ const classeDoPainel = computed(() =>
                 <p
                   v-if="decidindo(item) && item.acaoEstado !== 'executando'"
                   data-sem-desfazer
-                  class="mb-0 text-sm font-medium text-n-amber-12"
+                  class="mb-0 text-sm font-medium"
+                  :class="daVez(item) ? 'text-n-amber-12' : 'text-n-slate-12'"
                 >
                   {{
                     item.acaoEstado === 'cancelada'
@@ -800,8 +811,7 @@ const classeDoPainel = computed(() =>
                     :disabled="item.acaoEstado === 'executando'"
                     class="w-full min-h-12"
                     :class="{
-                      'bg-n-solid-1 -outline-offset-1':
-                        item.acaoEstado === 'cancelada',
+                      '-outline-offset-1': item.acaoEstado === 'cancelada',
                     }"
                     :color="item.acaoEstado === 'cancelada' ? 'slate' : 'blue'"
                     :variant="

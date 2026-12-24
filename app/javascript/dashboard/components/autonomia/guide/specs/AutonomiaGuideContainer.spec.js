@@ -717,6 +717,8 @@ describe('AutonomiaGuideContainer', () => {
       });
     const cartoes = () => wrapper.findAll('[data-cartao-acao]');
     const posicoes = () => wrapper.findAll('[data-posicao]').length;
+    const ambar = () =>
+      cartoes().map(cartao => cartao.classes('border-n-amber-7'));
     const tocar = async chave => {
       await findByLabel(wrapper, chave).trigger('click');
       await flushPromises();
@@ -737,6 +739,8 @@ describe('AutonomiaGuideContainer', () => {
       expect(AutonomiaGuideAPI.recusarAcao).toHaveBeenCalledWith('p1');
       expect(cartoes()).toHaveLength(2);
       expect(cartoes()[0].findAll('button')).toHaveLength(0);
+      // Âmbar é só o da vez.
+      expect(ambar()).toEqual([false, true]);
       expect(cartoes()[1].text()).toContain('Vou apagar a etiqueta antiga.');
       expect(wrapper.find('[data-sem-texto]').exists()).toBe(false);
 
@@ -757,6 +761,24 @@ describe('AutonomiaGuideContainer', () => {
         pedidoId: 'p2',
       });
       expect(cartoes()[1].text()).toContain('Etiqueta apagada.');
+      expect(ambar()).toEqual([false, false]);
+    });
+
+    it('conferir a anterior não tira o destaque da ação da vez', async () => {
+      comDuas();
+      AutonomiaGuideAPI.executarAcao.mockRejectedValueOnce({
+        response: { status: 422, data: { acao_estado: 'sem_certeza' } },
+      });
+      wrapper = mountGuide();
+      await flushPromises();
+      await tocar('AUTONOMIA_GUIDE.ACTION.CONFIRM');
+      expect(ambar()).toEqual([false, true]);
+
+      AutonomiaGuideAPI.executarAcao.mockReturnValueOnce(new Promise(() => {}));
+      await tocar('AUTONOMIA_GUIDE.ACTION.CHECK_AGAIN');
+
+      expect(cartoes()[0].find('[data-conferindo]').exists()).toBe(true);
+      expect(ambar()).toEqual([false, true]);
     });
 
     it('sem saber recusar no servidor, a próxima aparece igual', async () => {
