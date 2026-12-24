@@ -63,6 +63,21 @@ RSpec.describe Autonomia::Agents::Contratados::PdfSemLeitura do
     expect(avisos.first).to include(name: 'contrato.pdf', text: described_class::AVISO)
   end
 
+  # Os anexos entram carregados na ordem trocada, para o teste não depender do banco.
+  it 'além do teto, fica de fora o último que o cliente mandou, mesmo quando o banco devolve esse primeiro (#4213)' do
+    mensagem = mensagem_com('edital1.pdf', 'application/pdf')
+    (2..(described_class::MAX + 1)).each do |numero|
+      anexo = mensagem.attachments.new(account_id: account.id, file_type: :file)
+      anexo.file.attach(io: StringIO.new("edital#{numero}"), filename: "edital#{numero}.pdf", content_type: 'application/pdf')
+      anexo.save!
+    end
+    mensagem.association(:attachments).target = mensagem.attachments.sort_by(&:id).reverse
+
+    avisos = described_class.completar(vazio, agent: agente('seguro_garantia_akad'), messages: [mensagem]).documents
+
+    expect(avisos.pluck(:name)).to eq(%w[edital1.pdf edital2.pdf edital3.pdf edital4.pdf edital5.pdf])
+  end
+
   it 'o que o cliente apagou não volta como pedido de leitura' do
     apagada = mensagem_com('edital.pdf', 'application/pdf')
     apagada.update!(content_attributes: { 'deleted_by_contact_at' => Time.current.iso8601 })

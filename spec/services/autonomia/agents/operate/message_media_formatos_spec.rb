@@ -307,6 +307,43 @@ RSpec.describe Autonomia::Agents::Operate::MessageMedia do
     end
   end
 
+  # #4213: a associação não tem ordem, e o banco pode devolver primeiro um anexo já alterado. Os anexos entram carregados na ordem
+  # trocada, para o teste não depender do banco.
+  describe 'os primeiros são os que o cliente mandou primeiro' do
+    def trocada(*nomes)
+      mensagem_com(*nomes.map { |nome| ["texto de #{nome}", nome, 'text/plain'] }).tap do |mensagem|
+        mensagem.association(:attachments).target = mensagem.attachments.sort_by(&:id).reverse
+      end
+    end
+
+    it 'o teto deixa de fora o último que ele mandou, mesmo quando o banco devolve esse primeiro' do
+      docs = documentos(trocada('um.txt', 'dois.txt', 'tres.txt'))
+
+      expect(docs.map { |doc| [doc[:name], doc[:aviso].present?] }).to eq([['um.txt', false], ['dois.txt', false], ['tres.txt', true]])
+    end
+
+    it 'a ordem das mensagens é a que o turno passou' do
+      antiga = trocada('um.txt', 'dois.txt')
+      nova = trocada('tres.txt', 'quatro.txt')
+
+      docs = described_class.new(messages: [nova, antiga], agent: agent).extract.documents
+
+      expect(docs.pluck(:name)).to eq(%w[tres.txt quatro.txt um.txt dois.txt])
+    end
+
+    it 'o anexo ainda sem id fica depois dos gravados, na ordem em que entrou' do
+      mensagem = mensagem_com(['um', 'um.txt', 'text/plain'])
+      novos = %w[dois.zip tres.zip].map do |nome|
+        Attachment.new(account_id: account.id, file_type: :file).tap do |anexo|
+          anexo.file.attach(io: StringIO.new('x'), filename: nome, content_type: 'application/zip', identify: false)
+        end
+      end
+      mensagem.association(:attachments).target = novos + mensagem.attachments.to_a
+
+      expect(documentos(mensagem).pluck(:name)).to eq(%w[um.txt dois.zip tres.zip])
+    end
+  end
+
   describe 'o especialista e os anexos anteriores (`documents`)' do
     it 'leem o Word e deixam de fora o que não abre, sem aviso', :aggregate_failures do
       mensagem = mensagem_com([docx('Apólice 123'), 'apolice.docx', docx_tipo], ["\xD0\xCF\x11\xE0".b, 'velho.doc', 'application/msword'],
