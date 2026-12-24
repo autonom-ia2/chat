@@ -191,20 +191,21 @@ const lugarDoBalaoVazio = useLugarVazio(balaoRef, {
         aria-modal="false"
         :aria-label="$t('AUTONOMIA_GUIDE.LAUNCHER')"
         :style="posicaoDoBalao"
-        class="fixed z-50 w-72 p-3 rounded-xl bg-n-solid-2 outline outline-1 outline-n-container shadow-lg text-sm leading-6 text-n-slate-12 max-md:hidden"
+        class="fixed z-50 w-72 p-3 pb-2 rounded-xl bg-n-solid-2 outline outline-1 outline-n-container shadow-lg text-sm leading-6 text-n-slate-12 max-md:hidden"
         :class="{ invisible: !lugarDoBalaoVazio }"
       >
         <span
           aria-hidden="true"
           class="absolute bottom-4 ltr:-left-1.5 rtl:-right-1.5 size-3 rotate-45 bg-n-solid-2 ltr:border-l ltr:border-b rtl:border-r rtl:border-t border-n-container"
         />
-        <p class="mb-2">{{ $t('AUTONOMIA_GUIDE.INTRO.TEXT') }}</p>
+        <p class="mb-1">{{ $t('AUTONOMIA_GUIDE.INTRO.TEXT') }}</p>
         <div class="flex items-center gap-2">
           <Button
             data-guia-entendi
             :label="$t('AUTONOMIA_GUIDE.INTRO.OK')"
             color="blue"
             sm
+            class="!h-11"
             @click="entendi"
           />
           <Button
@@ -213,6 +214,7 @@ const lugarDoBalaoVazio = useLugarVazio(balaoRef, {
             color="slate"
             variant="ghost"
             sm
+            class="!h-11"
             @click="depois"
           />
         </div>
