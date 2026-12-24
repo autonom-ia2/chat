@@ -868,10 +868,10 @@ const classeDoPainel = computed(() =>
                     daVez(item)
                       ? [
                           'relative z-10 -mx-4 -mt-4 mb-1 px-4 pt-4 pb-1 rounded-t-xl bg-n-amber-2',
-                          'after:absolute after:inset-x-0 after:top-full after:h-4 after:bg-gradient-to-b after:from-n-amber-2 after:to-transparent after:pointer-events-none',
+                          'after:absolute after:inset-x-0 after:top-full after:h-4 after:bg-gradient-to-b after:from-n-amber-2 after:from-50% after:to-transparent after:pointer-events-none',
                           item.acao.descricao.conserto
-                            ? '[@container(min-height:360px)]:sticky [@container(min-height:360px)]:-top-4'
-                            : '[@container(min-height:280px)]:sticky [@container(min-height:280px)]:-top-4',
+                            ? '[@container(min-height:340px)]:sticky [@container(min-height:340px)]:-top-4'
+                            : '[@container(min-height:276px)]:sticky [@container(min-height:276px)]:-top-4',
                         ]
                       : 'mb-2'
                   "
@@ -897,7 +897,9 @@ const classeDoPainel = computed(() =>
                       }}
                     </span>
                   </div>
-                  <p class="mb-0 text-base break-words text-n-slate-12">
+                  <p
+                    class="mb-0 text-base break-words text-pretty text-n-slate-12"
+                  >
                     {{ item.acao.descricao.frase }}
                   </p>
                 </div>

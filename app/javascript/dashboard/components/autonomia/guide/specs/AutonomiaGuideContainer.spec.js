@@ -4067,7 +4067,7 @@ describe('AutonomiaGuideContainer — nunca no escuro', () => {
     expect(conversa.scrollTop).toBe(2000);
     const oQueMuda = wrapper.get('[data-o-que-muda]');
     expect(oQueMuda.text()).toContain(ACAO.descricao.frase);
-    const preso = '[@container(min-height:280px)]:sticky';
+    const preso = '[@container(min-height:276px)]:sticky';
     expect(oQueMuda.classes()).toContain(preso);
     expect(conversa.classList).toContain('isolate');
 
