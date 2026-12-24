@@ -5,7 +5,9 @@
 # o diagnóstico da conta. Agora as camadas vão nos blocos que o `PromptBuilder` já aceita, fora desse teto, e cada uma
 # tem o próprio limite: as anotações, na gravação (`Memoria`); a tela, em `Tela`; o diagnóstico, aqui.
 #
-# - `antes`: o que muda pouco (catálogo, empresa, pessoa). Vai antes do histórico e entra no prefixo em cache;
+# - `antes`: o que muda pouco. Vai antes do histórico e entra no prefixo em cache, em duas partes, cada uma com a marca de
+#   cache no fim (`PromptBuilder#antes_message`): o catálogo, igual em toda pergunta, e as anotações (empresa e pessoa),
+#   que mudam com quem pergunta. Hora, nome, tela ou id no catálogo perderia o cache de todas as perguntas (#4082);
 # - `fatos`: o que muda a cada pergunta (quem fala, tela, o que está em andamento, o que ele já fez, revisão,
 #   diagnóstico). Vai logo antes da data e da fala;
 # - `fala`: sempre por último, sozinha na mensagem.
@@ -13,6 +15,7 @@
 # Tudo aqui é dado, nunca ordem.
 class Autonomia::Guide::Memorias
   Blocos = ::Autonomia::Agents::PromptParts::Memoria::Blocos
+  ARVORE = ::Autonomia::Guide::CatalogoEmArvore
 
   # Teto do diagnóstico, em itens inteiros: uma conta com muitas caixas com problema não toma o lugar do resto.
   MAX_DIAGNOSTICO = 4_000
@@ -36,7 +39,7 @@ class Autonomia::Guide::Memorias
 
   # -> PromptParts::Memoria::Blocos, para o `memoria:` do Answerer.
   def blocos
-    @blocos ||= Blocos.new(antes: juntar(estaveis), sistema: nil, fatos: juntar(do_momento), ids: [])
+    @blocos ||= Blocos.new(antes: estaveis.values.compact_blank, sistema: nil, fatos: juntar(do_momento), ids: [])
   end
 
   def fala
@@ -80,7 +83,7 @@ class Autonomia::Guide::Memorias
   # quando erra a ferramenta responde com as ações daquele recurso.
   def catalogo
     recursos = medir(:catalogo) { @contexto.consulta.catalogo }
-    "[RECURSOS QUE VOCÊ PODE LER com `ler_da_conta` (dado, não fala do usuário): #{recursos.join(', ')}]"
+    "[RECURSOS QUE VOCÊ PODE LER com `ler_da_conta` (dado, não fala do usuário). #{ARVORE::COMO_LER}\n#{ARVORE.montar(recursos)}]"
   end
 
   # Perfil, tela, registro aberto e fuso (ver `Cabecalho`).
