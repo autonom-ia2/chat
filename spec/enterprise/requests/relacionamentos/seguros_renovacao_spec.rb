@@ -88,7 +88,7 @@ RSpec.describe 'Carteira de seguros: renovação e funções', type: :request do
 
       guardado = guardar_ajustes(monta, { funilId: outro_funil.id, etapaId: outra_etapa.id, dias: 30 })
 
-      expect(guardado).to eq([200, { 'funilId' => outro_funil.id, 'etapaId' => outra_etapa.id, 'dias' => 30 }])
+      expect(guardado).to match([200, hash_including('funilId' => outro_funil.id, 'etapaId' => outra_etapa.id, 'dias' => 30)])
       expect(ajustes.reload).to have_attributes(pipeline_id: outro_funil.id, user_id: monta.id)
     end
 

@@ -63,3 +63,6 @@ en:
       entraram:
         one: '1 insurance policy entered renewal today'
         other: '%{count} insurance policies entered renewal today'
+      pedido:
+        titulo: 'Your approval is needed'
+        texto: 'Approve the WhatsApp cost so the renewal reminder reaches your customers'

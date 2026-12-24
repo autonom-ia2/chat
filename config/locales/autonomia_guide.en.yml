@@ -191,6 +191,8 @@ en:
         email: 'Email'
         phone_number: 'Phone'
         color: 'Color'
+        avisarCliente: 'Renewal reminder to the customer'
+        avisoCaixaId: 'Reminder WhatsApp'
       tarefa:
         motivo:
           pessoa: 'You paused it.'
