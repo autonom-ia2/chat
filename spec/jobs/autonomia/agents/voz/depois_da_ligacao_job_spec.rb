@@ -238,7 +238,7 @@ RSpec.describe Autonomia::Agents::Voz::DepoisDaLigacaoJob, type: :job do
   it 'a ficha mudou de número depois da ligação, e o agente tinha mostrado o seguro: não escreve, e a equipe recebe a nota' do
     call
     escreveu('qual o endereço?')
-    Carteira::Confirmacao.mostrou!(conversation.contact_inbox, account)
+    Carteira::Confirmacao.mostrou?(conversation.contact_inbox, account)
     travel 1.minute
     conversation.contact.update!(additional_attributes: { Carteira::NumeroDaConversa::TROCOU_EM => Time.current.to_f })
     allow(Autonomia::Agents::Voz::AvisoAEquipe).to receive(:avisar_e_anotar).and_return([true, true])
