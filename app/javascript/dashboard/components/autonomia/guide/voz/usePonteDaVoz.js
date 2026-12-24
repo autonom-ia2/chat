@@ -37,11 +37,13 @@ export const usePonteDaVoz = ({
   // ela falou. Só o servidor sabe se a fala entrou nele ou virou a pergunta seguinte, e conta depois (`pedidoJunto`).
   let esperando = [];
   const posicaoDe = id => messages.findIndex(item => item.id === id);
-  // Ela falou com este trabalho em curso, e o servidor ainda não disse se a fala entrou nele.
-  const semLugar = (pedido, { pedidoId, retomar }) =>
-    pedido.juntoDe &&
-    pedido.juntoDe === (pedidoId || retomar?.id) &&
-    !messages[posicaoDe(pedido.mensagem)].pedidoJunto;
+  // Ela falou com este trabalho em curso, e o servidor ainda não disse se a fala entrou nele. O pedido que foi de novo
+  // pode ser o próprio trabalho: a primeira ida tinha chegado.
+  const semLugar = ({ mensagem, juntoDe }, { pedidoId, retomar }) => {
+    if (!juntoDe || juntoDe !== (pedidoId || retomar?.id)) return false;
+    const { pedidoJunto, idDoEnvio } = messages[posicaoDe(mensagem)];
+    return !pedidoJunto && juntoDe !== idDoEnvio;
+  };
 
   const esperar = pedido =>
     new Promise((resolver, naoDeu) => {

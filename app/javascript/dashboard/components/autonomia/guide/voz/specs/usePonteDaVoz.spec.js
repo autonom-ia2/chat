@@ -695,6 +695,37 @@ describe('usePonteDaVoz', () => {
       expect(denovo.texto).toBe('Pus quatro etapas.');
     });
 
+    describe('foi de novo, e o Guia já trabalhava nela', () => {
+      let denovo;
+      let idDoEnvio;
+      beforeEach(async () => {
+        mockVoz.quedas += 1;
+        store.marcarNaoEnviada(mensagem);
+        await flushPromises();
+        guiaDiz('Criei o funil.', { pedidoId: 10 });
+        store.fecharPendente(store.pendente().chave);
+        ({ idDoEnvio } = store.messages.find(({ id }) => id === mensagem));
+        store.registrarPedidoPendente(store.abrirPendente(1, 'x'), idDoEnvio);
+        await flushPromises();
+        denovo = estadoDe(pedir('Com quatro etapas'));
+        await flushPromises();
+        expect(denovo.fim).toBe('esperando');
+        store.fecharPendente(store.pendente().chave);
+      });
+
+      it('a voz conta a resposta', async () => {
+        guiaDiz('Pus quatro etapas.', { pedidoId: idDoEnvio });
+        await flushPromises();
+        expect(denovo.texto).toBe('Pus quatro etapas.');
+      });
+
+      it('a resposta se perdeu: a fila não fica presa', async () => {
+        guiaDiz('Não deu.', { retomar: { id: idDoEnvio, pergunta: 'x' } });
+        await flushPromises();
+        expect(denovo.fim).toBe('erro');
+      });
+    });
+
     it('foi de novo, e a resposta dela já estava na tela: a fila segue', async () => {
       mockVoz.quedas += 1;
       store.marcarNaoEnviada(mensagem);
