@@ -337,6 +337,27 @@ describe('SeguroNaPagina', () => {
     expect(rota.replace).toHaveBeenCalledWith({ query: {} });
   });
 
+  it('o agente já está no WhatsApp conectado: tirá-lo de lá depois não abre a confirmação do nada', async () => {
+    rota.query = { opcao: 'seguro', conectou: '5' };
+    const tela = montar({ seguro: { atende_em: [CORRETORA] } });
+    await flushPromises();
+    await tela.setProps({
+      agente: {
+        ...tela.props('agente'),
+        seguro_do_cliente: {
+          ...tela.props('agente').seguro_do_cliente,
+          atende_em: [],
+        },
+      },
+      canais: [{ ...WHATS }, SITE],
+    });
+    await flushPromises();
+    expect(tela.get('[data-resolver]').text()).toBe(
+      'Colocar no WhatsApp da corretora'
+    );
+    expect(tela.find('[data-dialogo]').exists()).toBe(false);
+  });
+
   it('de volta sem ter conectado, ou de trazer os seguros, nada abre sozinho', async () => {
     rota.query = { opcao: 'seguro' };
     const tela = montar();

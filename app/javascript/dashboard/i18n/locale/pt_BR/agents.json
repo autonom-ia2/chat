@@ -2653,6 +2653,8 @@
         "PRONTO": {
           "TITULO": "{nome} já está atendendo no {canal}",
           "TITULO_SEM_CANAL": "{nome} já está atendendo",
+          "TITULO_DESCONECTADO": "Falta conectar o WhatsApp para {nome} começar",
+          "DESCONECTADO": "Depois de conectar, quem mandar mensagem no {canal} fala com {nome}.",
           "TITULO_COPILOTO": "{nome} já está ajudando a equipe",
           "AGORA": "Quem mandar mensagem no {canal} agora fala com {nome}.",
           "DENTRO": "{nome} responde no {canal} só no horário de atendimento.",
@@ -2809,6 +2811,7 @@
         "PARADA_SO_VER": "Ainda não está funcionando. Quem administra a conta resolve.",
         "TESTAR": "Testar",
         "VOLTAR": "Voltar para {nome}",
+        "CONECTOU": "{nome} já pode responder por ele.",
         "PERGUNTA": "Meu seguro cobre vidro?",
         "EXEMPLO": "Teste com um seguro de exemplo.",
         "NAO_SALVOU": "Não deu para salvar. Tente de novo.",

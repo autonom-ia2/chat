@@ -2653,6 +2653,8 @@
         "PRONTO": {
           "TITULO": "{nome} is now answering on {canal}",
           "TITULO_SEM_CANAL": "{nome} is now answering",
+          "TITULO_DESCONECTADO": "Connect WhatsApp so {nome} can start",
+          "DESCONECTADO": "Once it is connected, whoever writes to {canal} talks to {nome}.",
           "TITULO_COPILOTO": "{nome} is already helping the team",
           "AGORA": "Whoever messages {canal} now talks to {nome}.",
           "DENTRO": "{nome} answers on {canal} only during business hours.",
@@ -2809,6 +2811,7 @@
         "PARADA_SO_VER": "Not working yet. Whoever manages the account can fix it.",
         "TESTAR": "Test",
         "VOLTAR": "Back to {nome}",
+        "CONECTOU": "{nome} can already answer on it.",
         "PERGUNTA": "Does my insurance cover glass?",
         "EXEMPLO": "Test with a sample insurance policy.",
         "NAO_SALVOU": "Could not save. Try again.",

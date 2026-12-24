@@ -96,16 +96,19 @@ const confirmacao = computed(() => {
 });
 
 // #4147: quem acabou de conectar o WhatsApp volta com ele no endereço (CanalPronto), e a confirmação de colocar o agente ali
-// abre sozinha, uma vez, quando a leitura das caixas chega.
+// abre sozinha quando a leitura das caixas chega. Decide nessa hora e esquece: mais tarde, a janela apareceria do nada.
 const conectado = ref(null);
 watch(
-  () => conectado.value && alvo.value?.inbox_id === conectado.value,
-  async chegou => {
-    if (!chegou) return;
-    conectado.value = null;
-    if (falta.value !== FALTA.CANAL || !props.podeGerenciar) return;
+  () => Boolean(conectado.value && canaisAgora.value.length),
+  async leu => {
+    if (!leu) return;
     await nextTick();
-    dialogo.value?.abrir();
+    const abre =
+      alvo.value?.inbox_id === conectado.value &&
+      falta.value === FALTA.CANAL &&
+      props.podeGerenciar;
+    conectado.value = null;
+    if (abre) dialogo.value?.abrir();
   }
 );
 

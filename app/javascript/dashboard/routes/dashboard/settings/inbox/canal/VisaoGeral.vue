@@ -3,9 +3,10 @@
 // para resolver, e a conexão de hoje (QR, saúde da conta) vem logo abaixo, no slot. Depois, um cartão clicável por parte
 // (#3776: só no celular e no tablet; no computador o menu preso à esquerda já leva às partes).
 // Neste PR o cartão diz o que a parte tem; o resumo com os dados de cada parte entra no PR que refaz aquela parte.
-import { computed, ref } from 'vue';
+import { computed, nextTick, ref, watch } from 'vue';
 import { ESTADOS } from '../canais/estadoDoCanal';
 import { VISAO_GERAL } from './partesDoCanal';
+import { useVoltaDeQuemVeioDoAgente } from 'dashboard/routes/dashboard/autonomia/agentes/composables/useVoltaAoAgente';
 
 const props = defineProps({
   estado: { type: String, required: true },
@@ -36,6 +37,18 @@ const focarConexao = () => {
   conexao.value?.focus({ preventScroll: true });
 };
 defineExpose({ focarConexao });
+
+// #4147: quem veio do agente já tocou em "Conectar o WhatsApp": a tela abre no QR Code, sem pedir o mesmo toque de novo.
+const veioDoAgente = Boolean(useVoltaDeQuemVeioDoAgente());
+const parar = watch(
+  () => props.conexaoComProblema,
+  async pede => {
+    if (!pede || !veioDoAgente) return;
+    parar();
+    await nextTick();
+    focarConexao();
+  }
+);
 
 const outrasPartes = computed(() =>
   props.partes.filter(({ chave }) => chave !== VISAO_GERAL)

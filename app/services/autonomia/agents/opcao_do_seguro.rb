@@ -41,7 +41,9 @@ module Autonomia::Agents::OpcaoDoSeguro
     return if conta.nil? || !cabe?(agent)
 
     caixas = agent.agent_inboxes.select { |vinculo| vinculo.deleted_at.nil? }.map(&:inbox_id)
-    conta.merge('ligado' => ligada?(agent), 'atende_em' => conta['canais'].select { |canal| caixas.include?(canal['id']) })
+    atende_em = conta['canais'].select { |canal| caixas.include?(canal['id']) }
+    # `oficiais` e `atende_no`: a aba do painel aberta antes do #4147 ainda os lê. Saem numa próxima entrega.
+    conta.merge('ligado' => ligada?(agent), 'atende_em' => atende_em, 'oficiais' => conta['canais'], 'atende_no' => atende_em.first)
   end
 
   def oficiais(account)

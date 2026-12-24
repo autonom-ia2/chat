@@ -13,7 +13,7 @@
 #   pode ter mudado de dono.
 # - O CPF tem de ter vindo deste número (`dito?`), escrito, ditado em áudio ou em foto de documento, desde o último intervalo
 #   maior que SEM_CONVERSA, ou falado na ligação de agora (Autonomia::Agents::Voz::OuvidoNaLigacao). O modelo lê o histórico da
-#   ficha inteira, e o CPF que está lá pode ser de outra pessoa.
+#   ficha inteira, e o CPF que está lá pode ser de outra pessoa. No WhatsApp por QR Code o recorte é menor (`desde_quando`).
 # - Depois de ERROS_MAXIMOS tentativas que não batem, recusa sem conferir até passar ESPERA_DOS_ERROS desde a última. O que
 #   está fora da forma é erro de digitação: não conta.
 # - `:nao_bateu` é uma resposta só: o CPF sem seguro, o seguro sem o segundo dado e o dado errado. Quem pergunta não fica
@@ -24,6 +24,7 @@
 # Nenhum número vai para log.
 class Carteira::ClienteDoNumero
   SEM_CONVERSA = 365.days
+  DITO_HA_POUCO = 1.day
   ERROS_MAXIMOS = 5
   ESPERA_DOS_ERROS = 1.hour
   MENSAGENS_LIDAS = 200
@@ -226,8 +227,19 @@ class Carteira::ClienteDoNumero
   end
 
   def mensagens_lidas
-    @mensagens_lidas ||= mensagens_do_cliente.where('messages.created_at >= ?', comeco_da_conversa.in_time_zone('UTC'))
+    @mensagens_lidas ||= mensagens_do_cliente.where('messages.created_at >= ?', desde_quando)
                                              .reorder(id: :desc).limit(MENSAGENS_LIDAS).includes(:attachments).to_a
+  end
+
+  # Desde quando o que foi dito é deste número. No WhatsApp por QR Code a corretora troca o telefone da ficha e a conversa segue no
+  # mesmo vínculo, sem a mensagem dizer de que número veio: vale o de há pouco, e nada de antes da última resposta a outro número.
+  def desde_quando
+    comeco = comeco_da_conversa.in_time_zone('UTC')
+    return comeco if @numero.chave.nil?
+
+    guardada = confirmacao
+    outro_numero = guardada.usada_em if guardada&.documento && guardada.numero != @numero.chave
+    [comeco, DITO_HA_POUCO.ago, outro_numero].compact.max
   end
 
   # O CPF dos documentos fotografados (CNH, RG, CPF). O que não deu para ler não traz nada, e o agente pede o CPF escrito.

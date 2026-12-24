@@ -26,6 +26,8 @@ const props = defineProps({
   ajudante: { type: Boolean, default: false },
   // #4066: embaixo do herói vem um passo que falta, com o botão dele: "Ver {nome}" deixa de ser a ação principal.
   comPasso: { type: Boolean, default: false },
+  // #4147: o canal escolhido está desconectado: ninguém fala com o agente até conectar, e o passo embaixo faz isso.
+  desconectado: { type: Boolean, default: false },
 });
 
 const emit = defineEmits(['ver', 'voltar']);
@@ -40,6 +42,7 @@ const titulo = computed(() => {
   if (props.interno) return t(`${NS}.TITULO_COPILOTO`, valores.value);
   if (props.equipe)
     return t('AGENTS.JORNADA.ONDE.PRONTO_TITULO', valores.value);
+  if (props.desconectado) return t(`${NS}.TITULO_DESCONECTADO`, valores.value);
   return props.canal
     ? t(`${NS}.TITULO`, valores.value)
     : t(`${NS}.TITULO_SEM_CANAL`, valores.value);
@@ -51,6 +54,7 @@ const QUANDO = {
 };
 const agora = computed(() => {
   if (!props.canal) return '';
+  if (props.desconectado) return t(`${NS}.DESCONECTADO`, valores.value);
   const chave = QUANDO[props.quando] || 'AGORA';
   return t(`${NS}.${chave}`, valores.value);
 });
@@ -117,9 +121,17 @@ const conversa = computed(() =>
         <div class="flex flex-col gap-4">
           <span
             aria-hidden="true"
-            class="grid rounded-full place-items-center size-12 bg-n-teal-9 text-white dark:text-n-slate-1"
+            class="grid rounded-full place-items-center size-12"
+            :class="
+              desconectado
+                ? 'bg-n-amber-9 text-n-heroi'
+                : 'bg-n-teal-9 text-white dark:text-n-slate-1'
+            "
           >
-            <span class="i-lucide-check size-6" />
+            <span
+              class="size-6"
+              :class="desconectado ? 'i-lucide-unplug' : 'i-lucide-check'"
+            />
           </span>
           <h1
             id="pronto-titulo"

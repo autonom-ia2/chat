@@ -18,7 +18,7 @@ RSpec.describe Autonomia::Agents::OpcaoDoSeguro, :aggregate_failures do
 
   it 'nasce desligada, e diz o que falta' do
     create(:inbox, account: account)
-    expect(described_class.para(agent)).to eq('ligado' => false, 'tem_seguros' => false, 'canais' => [], 'atende_em' => [])
+    expect(described_class.para(agent)).to include('ligado' => false, 'tem_seguros' => false, 'canais' => [], 'atende_em' => [])
   end
 
   it 'diz que há seguro guardado e em qual WhatsApp ele atende, oficial ou por QR Code' do
@@ -34,7 +34,8 @@ RSpec.describe Autonomia::Agents::OpcaoDoSeguro, :aggregate_failures do
 
     canais = [{ 'id' => dele.id, 'nome' => 'Atendimento' }, { 'id' => do_celular.id, 'nome' => 'Celular' },
               { 'id' => outro.id, 'nome' => 'Vendas' }]
-    expect(described_class.para(agent.reload)).to eq('ligado' => true, 'tem_seguros' => true, 'canais' => canais, 'atende_em' => [canais.first])
+    expect(described_class.para(agent.reload)).to eq('ligado' => true, 'tem_seguros' => true, 'canais' => canais, 'atende_em' => [canais.first],
+                                                     'oficiais' => canais, 'atende_no' => canais.first)
 
     por_na(do_celular)
     expect(described_class.para(agent.reload)['atende_em']).to eq(canais.first(2))

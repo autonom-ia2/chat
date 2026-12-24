@@ -1020,6 +1020,7 @@ onMounted(() => {
       :equipe="equipe"
       :ajudante="ajudante"
       :com-passo="Boolean(passoNoPronto)"
+      :desconectado="doSeguro.falta.value === FALTA.RECONECTAR"
       @ver="verAgente"
       @voltar="irParaLista"
     >

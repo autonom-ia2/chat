@@ -3,7 +3,7 @@ import { useRoute } from 'vue-router';
 import { FALTA } from '../utils/seguroDoCliente';
 import { DO_AGENTE, lerVolta } from '../utils/voltaAoAgente';
 
-// #4066 — no fim de trazer os seguros e de conectar o WhatsApp: `{ rotulo, rota }` do agente de onde a pessoa veio
+// #4066 — no fim de trazer os seguros e de conectar o WhatsApp: `{ rotulo, conectou, rota }` do agente de onde a pessoa veio
 // por este `passo`, ou null (os botões de sempre). A página do agente abre na opção (`?opcao=seguro`).
 export function useVoltaAoAgente(passo) {
   const { t } = useI18n();
@@ -12,6 +12,9 @@ export function useVoltaAoAgente(passo) {
   if (!volta) return null;
   return {
     rotulo: t('AGENTS.JORNADA.SEGURO_DO_CLIENTE.VOLTAR', { nome: volta.nome }),
+    conectou: t('AGENTS.JORNADA.SEGURO_DO_CLIENTE.CONECTOU', {
+      nome: volta.nome,
+    }),
     rota: {
       name: 'autonomia_agent_panel',
       params: { accountId: conta, agentId: volta.id },

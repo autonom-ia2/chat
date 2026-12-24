@@ -81,6 +81,24 @@ RSpec.describe Carteira::NumeroDaConversa, :aggregate_failures do
     expect(Carteira::Confirmacao.sole.as_json.keys).not_to include('documento', 'numero')
   end
 
+  it 'o CPF que o número de antes disse não serve para o novo, tenha ele sido reconhecido ou não' do
+    endereco!(chat_id: '5511900000031@c.us')
+    disse("Meu CPF é #{cpf}")
+    expect(consultar(cpf: cpf, placa: 'ABC1D23')['situacao']).to eq('seguros')
+
+    endereco!(chat_id: '5511900000099@c.us')
+    expect(consultar(placa: 'ABC1D23')).not_to have_key('seguros')
+    expect(consultar(cpf: cpf, placa: 'ABC1D23')).not_to have_key('seguros')
+
+    Carteira::Confirmacao.delete_all
+    travel_to(2.days.from_now) do
+      expect(consultar(placa: 'ABC1D23')).not_to have_key('seguros')
+
+      disse("Meu CPF é #{cpf}")
+      expect(consultar(placa: 'ABC1D23')['situacao']).to eq('seguros')
+    end
+  end
+
   describe 'na ligação' do
     let(:call) { create(:call, conversation: conversa, provider: :waha, status: 'in_progress') }
 

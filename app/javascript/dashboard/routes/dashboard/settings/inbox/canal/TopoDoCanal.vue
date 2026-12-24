@@ -214,7 +214,7 @@ const conversas = computed(() => ({
             v-if="voltaAoAgente && !comProblema"
             :to="voltaAoAgente.rota"
             data-voltar-ao-agente
-            class="inline-flex items-center justify-center gap-2 px-4 text-sm font-semibold transition bg-white min-h-11 rounded-xl text-n-heroi hover:bg-white/90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+            class="inline-flex items-center justify-center gap-2 px-4 text-sm font-semibold transition bg-white min-h-11 rounded-xl text-n-heroi w-full sm:w-auto hover:bg-white/90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
           >
             {{ voltaAoAgente.rotulo }}
           </router-link>
@@ -229,11 +229,12 @@ const conversas = computed(() => ({
                 : undefined
             "
             class="inline-flex items-center justify-center gap-2 text-sm font-semibold text-white transition min-h-11 rounded-xl bg-white/10 ring-1 ring-inset ring-white/25 hover:bg-white/15 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
-            :class="
+            :class="[
               comProblema
                 ? 'absolute top-0.5 end-0 px-3 sm:static sm:px-4'
-                : 'px-4'
-            "
+                : 'px-4',
+              { 'w-full sm:w-auto': voltaAoAgente && !comProblema },
+            ]"
           >
             <span class="i-lucide-message-square size-4" aria-hidden="true" />
             <!-- #3850: no celular, o canto diz "Conversas" escrito: o ícone sozinho não dizia para onde leva. -->

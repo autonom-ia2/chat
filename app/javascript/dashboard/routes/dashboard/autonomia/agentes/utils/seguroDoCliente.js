@@ -19,6 +19,7 @@ export const comOndeAtende = (seguro, conectado) => {
   const funciona = canais.find(conectado);
   return {
     ...seguro,
+    canais: seguro.canais || [],
     atende_no: funciona || canais[0] || null,
     desconectado: canais.length > 0 && !funciona,
   };

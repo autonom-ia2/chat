@@ -40,6 +40,16 @@ describe('EtapaPronto', () => {
     );
   });
 
+  it('#4147: with the channel disconnected, does not say it is already answering', () => {
+    const wrapper = montar({ desconectado: true, comPasso: true });
+    expect(wrapper.get('h1').text()).toBe(
+      'Falta conectar o WhatsApp para Duda começar'
+    );
+    expect(wrapper.get('[data-agora]').text()).toBe(
+      'Depois de conectar, quem mandar mensagem no WhatsApp da Loja fala com Duda.'
+    );
+  });
+
   it('tells who stopped answering after a swap', () => {
     expect(montar({ saiu: 'Bia' }).get('[data-saiu]').text()).toBe(
       'Bia parou de responder no WhatsApp da Loja.'

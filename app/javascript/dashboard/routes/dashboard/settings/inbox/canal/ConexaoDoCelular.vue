@@ -4,6 +4,7 @@
 // mesma lógica e os mesmos caminhos da jornada Conectar (ConexaoPorQr), e o "Pronto" com as conversas que faltaram.
 // Em conserto não se resolve com o celular: o topo diz o que acontece, e aqui fica o que fazer enquanto isso.
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
+import { useRouter } from 'vue-router';
 import { useStore } from 'dashboard/composables/store';
 import NextButton from 'dashboard/components-next/button/Button.vue';
 import TrazerConversas from 'dashboard/components-next/conversa-canal/trazer-conversas/TrazerConversas.vue';
@@ -12,6 +13,7 @@ import ConexaoPorQr from '../canais/conectar/ConexaoPorQr.vue';
 import PedirAjudaAEquipe from '../canais/conectar/PedirAjudaAEquipe.vue';
 import { telaDaConexao } from '../canais/conectar/telaDaConexao';
 import { ESTADOS } from '../canais/estadoDoCanal';
+import { useVoltaDeQuemVeioDoAgente } from 'dashboard/routes/dashboard/autonomia/agentes/composables/useVoltaAoAgente';
 import {
   soDigitosDoTelefone,
   telefoneComBandeira,
@@ -26,6 +28,9 @@ const props = defineProps({
 // funcionando" junto. `outroNumero`: o celular conectado é de outro número, e o topo diz isso no lugar de "Funcionando".
 const emit = defineEmits(['problema', 'outroNumero']);
 const store = useStore();
+const router = useRouter();
+// #4147: quem veio do agente só para conectar volta a ele por aqui. As conversas que faltaram ficam embaixo, sem o convite na frente.
+const voltaAoAgente = useVoltaDeQuemVeioDoAgente();
 
 const conexao = useConexaoPorQr(props);
 const {
@@ -144,7 +149,8 @@ const titulo = computed(() => TITULOS[tela.value]);
     v-if="conectado"
     v-slot="{ adiou }"
     :inbox="inbox"
-    :acabou-de-voltar="wasOut"
+    :acabou-de-voltar="wasOut && !voltaAoAgente"
+    :discreta="Boolean(voltaAoAgente)"
     na-aba
     @ver-conversas="openConversations"
     @escolhendo="escolhendo = $event"
@@ -152,7 +158,7 @@ const titulo = computed(() => TITULOS[tela.value]);
     <div
       v-if="wasOut && !adiou"
       data-conexao="pronto"
-      class="flex items-start gap-4 p-5 shadow-sm rounded-2xl bg-n-solid-1 ring-1 ring-inset ring-n-weak dark:ring-n-slate-6"
+      class="[&:not(:last-child)]:mb-4 flex items-start gap-4 p-5 shadow-sm rounded-2xl bg-n-solid-1 ring-1 ring-inset ring-n-weak dark:ring-n-slate-6"
     >
       <span
         class="grid shrink-0 rounded-lg size-8 place-items-center bg-n-teal-3 text-n-teal-11"
@@ -160,7 +166,7 @@ const titulo = computed(() => TITULOS[tela.value]);
       >
         <span class="i-lucide-check size-4" />
       </span>
-      <div class="flex flex-col items-start gap-3">
+      <div class="flex flex-col items-start flex-1 min-w-0 gap-3">
         <div class="flex flex-col gap-1">
           <p class="m-0 text-base font-semibold text-n-slate-12">
             <template v-if="switchedNumber">
@@ -184,6 +190,9 @@ const titulo = computed(() => TITULOS[tela.value]);
             <template v-else-if="sawBan">
               {{ $t('CONVERSA_CANAL.WHATSAPP_BLOQUEADO.PRONTO') }}
             </template>
+            <template v-else-if="voltaAoAgente">
+              {{ voltaAoAgente.conectou }}
+            </template>
             <template v-else>
               {{
                 neverSeenConnected
@@ -193,11 +202,25 @@ const titulo = computed(() => TITULOS[tela.value]);
             </template>
           </p>
         </div>
-        <NextButton
-          class="min-h-11"
-          :label="$t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.VER_CONVERSAS')"
-          @click="openConversations"
-        />
+        <div
+          class="flex gap-3"
+          :class="{ 'flex-col w-full sm:flex-row sm:w-auto': voltaAoAgente }"
+        >
+          <NextButton
+            v-if="voltaAoAgente"
+            data-voltar-ao-agente
+            class="min-h-11"
+            :label="voltaAoAgente.rotulo"
+            @click="router.push(voltaAoAgente.rota)"
+          />
+          <NextButton
+            class="min-h-11"
+            :variant="voltaAoAgente ? 'outline' : 'solid'"
+            :color="voltaAoAgente ? 'slate' : 'blue'"
+            :label="$t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.VER_CONVERSAS')"
+            @click="openConversations"
+          />
+        </div>
       </div>
     </div>
   </TrazerConversas>
