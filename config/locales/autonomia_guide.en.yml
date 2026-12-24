@@ -62,6 +62,7 @@ en:
         seguros_do_agger: 'Bringing policies from Agger, searching again and turning the daily search on or off is only done on screen: Relationships › Bring › From Agger.'
         seguro_com_a_equipe: 'The insurance question the agent handed to the team is resolved on screen: open the conversation and use the button at the top.'
         seguro_de_fora: 'A policy from another broker is only read, saved or deleted on screen: open the person (or the conversation panel) › Insurance › Save a policy from another broker.'
+        meus_seguros: "The link with the client's policies is only sent and cancelled on screen: in the conversation, in the Insurance block on the side, or in the person's profile."
         seguro_palavras: 'The policy in plain words is only written and sent to the client on screen: Relationships › Insurance › open the policy › Your policy in plain words.'
         seguro_proposta: 'The renewal proposal is only sent to the client on screen, with the Send button of the policy renewal.'
         plano_do_contratado: "Continuing or stopping the charge of a ready-made agent is only done on screen, by whoever manages the account: Agents › open the agent › the banner at the top."
@@ -108,8 +109,8 @@ en:
       in_progress: 'This is already being done. Wait a moment.'
       file:
         required: 'Choose a file to attach.'
-        invalid_type: 'I can read PDF, Word, Excel, CSV, text, JSON, audio and image files.'
-        too_large: 'This file is larger than 25 MB.'
+        invalid_type: 'I cannot open "%{nome}". Send a photo, a PDF, Word or Excel.'
+        too_large: '"%{nome}" is too big. Send a photo, a PDF, Word or Excel of up to 25 MB.'
         not_audio: 'I could not hear this recording. Try recording again.'
       avisos:
         pergunta: 'Want me to look into it with you?'

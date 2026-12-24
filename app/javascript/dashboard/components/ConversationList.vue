@@ -22,6 +22,8 @@ const props = defineProps({
   isOnExpandedLayout: { type: Boolean, default: false },
   // #3901: a lista nova mostra o esqueleto quando carrega do zero.
   comEsqueleto: { type: Boolean, default: false },
+  // #4087: o nome do "é aqui" do Guia, que acende só a primeira conversa.
+  guia: { type: String, default: undefined },
 });
 
 const emit = defineEmits(['loadMore']);
@@ -56,6 +58,9 @@ const onContextMenuToggle = state => {
   isContextMenuOpen.value = state;
 };
 
+const guiaDaPrimeira = ({ index }) =>
+  index === 0 ? { 'data-guia': props.guia } : undefined;
+
 const loadMoreConversations = () => {
   emit('loadMore');
 };
@@ -78,6 +83,7 @@ defineExpose({ conversationListRef });
       ref="virtualListRef"
       v-slot="{ item }"
       :data="conversationList"
+      :item-props="guiaDaPrimeira"
       class="[&>div:has(+_div_.active)>*]:!border-n-surface-1 [&>div:has(+_div_.selected)>*]:!border-n-surface-1"
     >
       <ConversationItem

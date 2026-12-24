@@ -171,6 +171,9 @@ watch(
   { immediate: true }
 );
 watch(escolhendo, aberta => emit('lista', aberta));
+const mudoComLista = computed(
+  () => emLigacao.value && props.silenciado && escolhendo.value
+);
 // A lista fecha quando o cartão não está mais em ligação nem em espera, ou some: a atualização dos colegas para.
 watch(podeEscolher, pode => {
   if (!pode) escolhendo.value = false;
@@ -712,6 +715,17 @@ watch(
 );
 
 const BOTAO = 'flex-1 !h-11';
+// Em tela baixa, o aviso da espera sai da vista: repete o selo "Em espera" e o botão, e empurrava o nome ou "Encerrar"
+// para fora (#4086). Chamando o colega ou falando com ele, fica o título. O leitor de tela continua lendo tudo.
+const DEITADO_SEM = '[@media(max-height:31rem)]:sr-only';
+const CHAMANDO_SEM_EXPLICACAO =
+  '[@media(max-height:38rem)]:group-data-[duas]/ligacao:sr-only';
+// Com a lista de colegas aberta, o aviso do microfone cabe na linha do telefone, sem aumentar o cartão.
+const COM_LISTA = {
+  sai: '[@media(max-height:52rem)]:group-data-[duas]/ligacao:sr-only',
+  entra: 'hidden [@media(max-height:52rem)]:group-data-[duas]/ligacao:flex',
+};
+const ESPERA_SEM_AVISO = `${DEITADO_SEM} [@media(max-height:45rem)]:group-data-[duas]/ligacao:sr-only`;
 </script>
 
 <template>
@@ -816,8 +830,18 @@ const BOTAO = 'flex-1 !h-11';
         <p
           v-if="contato.telefone"
           class="mb-0 text-sm text-n-call-widget-sub-text truncate"
+          :class="mudoComLista && COM_LISTA.sai"
         >
           {{ contato.telefone }}
+        </p>
+        <p
+          v-if="mudoComLista"
+          class="mb-0 items-center gap-1.5 text-sm text-n-amber-11"
+          :class="COM_LISTA.entra"
+          aria-hidden="true"
+        >
+          <Icon icon="i-ph-microphone-slash-bold" class="size-4 shrink-0" />
+          <span class="truncate">{{ tx('MICROFONE_DESLIGADO') }}</span>
         </p>
       </div>
       <span
@@ -888,7 +912,7 @@ const BOTAO = 'flex-1 !h-11';
     </div>
 
     <p
-      v-else-if="tocando && !indoProCelular && !deitado"
+      v-else-if="tocando && !indoProCelular && !deitado && !confirmandoRecusa"
       class="mb-0 text-sm text-n-call-widget-sub-text"
     >
       {{
@@ -927,6 +951,7 @@ const BOTAO = 'flex-1 !h-11';
     <p
       v-if="emLigacao && silenciado"
       class="mb-0 flex items-center gap-2 text-sm text-n-amber-11"
+      :class="mudoComLista && COM_LISTA.sai"
       role="status"
     >
       <Icon icon="i-ph-microphone-slash-bold" class="size-4 shrink-0" />
@@ -947,6 +972,7 @@ const BOTAO = 'flex-1 !h-11';
       v-if="escolhendo && podeEscolher"
       :colegas="colegas"
       :da-espera="emEspera"
+      :mudo="silenciado"
       :ficou-ocupado="ficouOcupado"
       @passar="id => passar(id, 'direto')"
       @falar-antes="id => passar(id, 'falar_antes')"
@@ -956,7 +982,11 @@ const BOTAO = 'flex-1 !h-11';
     <div
       v-else-if="aviso"
       class="flex gap-3 rounded-xl outline outline-1"
-      :class="[TONS[aviso.tom], deitado ? 'px-3 py-2.5' : 'p-3']"
+      :class="[
+        TONS[aviso.tom],
+        deitado ? 'px-3 py-2.5' : 'p-3',
+        emEspera && ESPERA_SEM_AVISO,
+      ]"
       role="status"
     >
       <Spinner
@@ -969,6 +999,10 @@ const BOTAO = 'flex-1 !h-11';
         <p
           v-if="aviso.texto"
           class="mb-0 text-sm text-n-slate-12"
+          :class="[
+            (passando || comColega) && DEITADO_SEM,
+            passando && CHAMANDO_SEM_EXPLICACAO,
+          ]"
           :aria-hidden="aviso.textoLeitor ? 'true' : undefined"
         >
           {{ aviso.texto }}
@@ -1031,14 +1065,14 @@ const BOTAO = 'flex-1 !h-11';
           :label="tx('RECUSAR_SIM')"
           icon="i-ph-phone-x-bold"
           ruby
-          :class="BOTAO"
+          class="!h-11 flex-auto"
           @click="emit('recusar')"
         />
         <NextButton
           :label="tx('VOLTAR')"
           slate
           faded
-          :class="BOTAO"
+          class="!h-11 flex-auto"
           @click="confirmandoRecusa = false"
         />
       </div>
