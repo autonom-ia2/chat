@@ -110,19 +110,24 @@ class Carteira::Leitor::Paginas
     escaneadas = (0...@total).select { |indice| escaneada?(indice) }
     return false if (escaneadas - @ocrs.keys).size > MAXIMO_A_CONFERIR
 
-    lidas = escaneadas.map { |indice| ocr(indice).to_s }
-    lidas.none? { |lida| sem_texto?(lida) } && de_fora(lidas + (0...@total).map { |indice| texto(indice) }).empty?
+    lidas = escaneadas.map { |indice| [indice, ocr(indice).to_s] }
+    return false if lidas.any? { |_, lida| sem_texto?(lida) }
+
+    de_fora(lidas + (0...@total).map { |indice| [indice, texto(indice)] }).empty?
   end
 
-  def de_fora(textos) = (documentos_em(textos) - das_escolhidas) + escondidos_de_fora(textos)
-
-  def das_escolhidas = @das_escolhidas ||= documentos_em(escolhidas.map(&:texto))
-
-  # O escondido que pode ser um dos lidos é dele mesmo: a seguradora costuma esconder o CPF do próprio segurado.
-  def escondidos_de_fora(textos)
-    de_fora = escondidos_em(textos) - escondidos_em(escolhidas.map(&:texto))
-    de_fora.reject { |escondido| das_escolhidas.any? { |documento| TOKENS.pode_ser?(escondido, documento) } }
+  # textos: [índice da página, texto]. O escondido só é procurado no que não foi lido, e o que se vê que é de um dos conhecidos é
+  # dele mesmo: a seguradora costuma esconder o CPF do próprio segurado.
+  def de_fora(textos)
+    lido = escolhidas.map(&:texto)
+    inteiros = documentos_em(lido)
+    conhecidos = [@documento, *inteiros, *escondidos_em(lido)]
+    escondidos = escondidos_em(textos.map { |indice, texto| sem_o_lido(indice, texto) })
+    (documentos_em(textos.map(&:last)) - inteiros) +
+      escondidos.reject { |escondido| conhecidos.any? { |conhecido| TOKENS.o_mesmo?(escondido, conhecido) } }
   end
+
+  def sem_o_lido(indice, texto) = texto.delete_prefix(escolhidas.find { |pagina| pagina.numero == indice + 1 }&.texto.to_s)
 
   def escondidos_em(textos) = textos.flat_map { |texto| TOKENS.new(texto).documentos_escondidos }
 

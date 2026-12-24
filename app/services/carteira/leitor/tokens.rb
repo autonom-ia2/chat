@@ -37,6 +37,8 @@ class Carteira::Leitor::Tokens
   FIM_DO_NUMERO = '|'.freeze
   # Com menos dígitos à vista que isto é o modelo de um formulário, e não o documento de alguém.
   MINIMO_A_VISTA = 2
+  # E com menos que isto não dá para dizer de quem é: dois CPF terminados em 25 ficam iguais em "***.***.***-25".
+  A_VISTA_QUE_IDENTIFICA = 5
   # 12/11/2026, 12/11/26 ou 2026-11-12.
   TAMANHOS_DA_DATA = [[2, 2, 4], [2, 2, 2], [4, 2, 2]].freeze
 
@@ -51,9 +53,10 @@ class Carteira::Leitor::Tokens
     (0..lista.size - trecho.size).any? { |inicio| lista[inicio] == trecho.first && lista[inicio, trecho.size] == trecho }
   end
 
-  # O documento escondido pode ser este, inteiro?
-  def self.pode_ser?(escondido, documento)
-    escondido.length == documento.length && escondido.chars.zip(documento.chars).all? { |um, outro| [ESCONDIDO, outro].include?(um) }
+  # O documento escondido é este? Só com dígitos à vista que bastem para dizer.
+  def self.o_mesmo?(escondido, documento)
+    escondido.length == documento.length && escondido.delete(ESCONDIDO).length >= A_VISTA_QUE_IDENTIFICA &&
+      escondido.chars.zip(documento.chars).all? { |um, outro| [ESCONDIDO, outro].include?(um) }
   end
 
   # O bloco tem a forma de uma data?
