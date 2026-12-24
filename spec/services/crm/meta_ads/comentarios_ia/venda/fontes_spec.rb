@@ -76,9 +76,10 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Venda::Fontes do
     travel_to(Time.zone.local(2027, 1, 5, 12)) do
       agenda = ->(*horas) { described_class.do_calendario(account) + described_class.da_ferramenta({ livres: horas }.to_json) }
       onze = agenda.call('2027-01-06T11:00')
-      inventadas = ['Tenho 10 ou 11 da manhã.', 'Tenho 10 e 11h.', 'Tenho às 11 ou 12.', 'Tenho 11h ou 12, qual prefere?']
+      inventadas = ['Tenho 10 ou 11 da manhã.', 'Tenho 10 e 11h.', 'Tenho às 11 ou 12.', 'Tenho 11h ou 12, qual prefere?', 'Às 11 ou 12 de manhã.']
       expect(inventadas.map { |fala| sai?(fala, onze) }).to all(be(false))
-      expect(['Dia 6 ou 7, às 11h.', 'É dia 6 e 11h está livre.', 'Dia 6 às 11h ou 7 às 11h.'].map { |fala| sai?(fala, onze) }).to all(be(true))
+      certas = ['Dia 6 ou 7, às 11h.', 'É dia 6 e 11h está livre.', 'Dia 6 às 11h ou 7 às 11h.', '6 de janeiro às 11h ou 7 de janeiro às 11h.']
+      expect(certas.map { |fala| sai?(fala, onze) }).to all(be(true))
 
       tarde = agenda.call('2027-01-06T15:00', '2027-01-06T16:00')
       expect(['Tenho 3 ou 4 da tarde.', 'Tenho às 3 ou 4.'].map { |fala| sai?(fala, tarde) }).to all(be(true))

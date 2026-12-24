@@ -46,9 +46,14 @@ module Crm::MetaAds::ComentariosIa::Venda::Ditos
     juntas.each do |vez|
       um, outro = lidos.values_at(vez - 1, vez + 1)
       tambem_e_hora(um, outro) unless vez > 1 && DIAS.include?(pedacos[vez - 2].downcase)
-      tambem_e_hora(outro, um) unless pedacos[vez + 2] == 'às'
+      tambem_e_hora(outro, um) unless dia_antes_de?(*pedacos[vez + 2, 2])
     end
     lidos
+  end
+
+  # "7 às 15h" e "7 de janeiro"; "10 de manhã", não.
+  def dia_antes_de?(seguinte = nil, outro = nil)
+    seguinte == 'às' || (seguinte == 'de' && PERIODOS.exclude?(palavra(outro)))
   end
 
   def tambem_e_hora(dito, par)
