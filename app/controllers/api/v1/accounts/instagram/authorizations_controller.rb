@@ -59,28 +59,25 @@ class Api::V1::Accounts::Instagram::AuthorizationsController < Api::V1::Accounts
 
   # O anúncio (#2196), o post (#3492) ou a conversa (#4093) para onde a pessoa volta: só num purpose que volta àquela tela e
   # só de dígitos, porque vira parte do endereço de volta. Purpose cujo caminho leva o id não sai sem ele.
+  # Cada id é lido pelo nome: é assim que o formato das ações do Guia (#900) o encontra.
   def return_ids(inbox)
-    ids = Instagram::Testers::OauthBinding::RETURN_IDS.to_h { |id, tela| [id, return_id(id, tela)] }
-    raise Instagram::Testers::Error, 'invalid_selection' if ids[:conversation_id] && !ve_a_conversa?(ids[:conversation_id], inbox)
+    ids = { ad_id: params[:ad_id], post_id: params[:post_id], conversation_id: params[:conversation_id] }
+    valid = Instagram::Testers::OauthBinding::RETURN_IDS.all? { |id, tela| valid_return_id?(id, tela, ids[id]) }
+    valid &&= ve_a_conversa?(ids[:conversation_id], inbox) if ids[:conversation_id]
+    raise Instagram::Testers::Error, 'invalid_selection' unless valid
 
     ids
   end
 
-  def return_id(id, tela)
-    value = params[id]
-    valid = if value.nil?
-              !Instagram::Testers::OauthBinding.volta_com?(reauth_purpose.to_h, id)
-            else
-              reauth_purpose&.dig(tela) && Instagram::Testers::OauthBinding.return_id?(value)
-            end
-    raise Instagram::Testers::Error, 'invalid_selection' unless valid
+  def valid_return_id?(id, tela, value)
+    return !Instagram::Testers::OauthBinding.volta_com?(reauth_purpose.to_h, id) if value.nil?
 
-    value
+    reauth_purpose&.dig(tela) && Instagram::Testers::OauthBinding.return_id?(value)
   end
 
-  # A conversa de volta é desta conta, desta caixa, e a pessoa que sai para o login a vê.
+  # A conversa de volta é desta caixa, que já é desta conta, e a pessoa que sai para o login a vê.
   def ve_a_conversa?(display_id, inbox)
-    conversation = Current.account.conversations.find_by(display_id: display_id, inbox_id: inbox.id)
+    conversation = inbox.conversations.find_by(display_id: display_id)
     conversation.present? && policy(conversation).view?
   end
 
