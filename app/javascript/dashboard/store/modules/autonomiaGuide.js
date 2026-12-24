@@ -564,6 +564,32 @@ const mostrarProxima = registro => {
   proxima.chegouEm = Date.now();
 };
 
+// Ninguém sabia no que deu, a próxima apareceu, e agora se sabe que esta não foi
+// feita: ela volta a perguntar, e a que esperava volta para a fila. As da mesma
+// fila ficam logo abaixo, também na conversa reaberta.
+const recolherProxima = registro => {
+  const daFila = registro.acao?.fila;
+  if (registro.acaoEstado !== 'aguardando' || !daFila) return;
+  let lugar = state.messages.findIndex(m => m.id === registro.id) + 1;
+  while (
+    state.messages[lugar]?.acao?.fila?.posicao > daFila.posicao &&
+    state.messages[lugar].acaoEstado !== 'aguardando'
+  )
+    lugar += 1;
+  const seguinte = state.messages[lugar];
+  if (!(seguinte?.acao?.fila?.posicao > daFila.posicao)) return;
+  const { acao, pedidoId } = seguinte;
+  const { proximas = [], ...fila } = acao.fila;
+  registro.acao = {
+    ...registro.acao,
+    fila: {
+      ...daFila,
+      proximas: [{ ...acao, fila, pedido_id: pedidoId }, ...proximas],
+    },
+  };
+  state.messages.splice(lugar, 1);
+};
+
 // Devolve `false` quando o registro não existe mais — troca de conta ou "Nova
 // conversa" durante os segundos da execução. Quem chama precisa saber disso:
 // a ação já rodou no servidor, e sem esse retorno o desfecho sumia em silêncio.
@@ -576,6 +602,7 @@ const marcarAcao = (id, estado, resultado = null, tela = null) => {
   registro.acaoTela = tela;
   registro.acaoConferindo = false;
   mostrarProxima(registro);
+  recolherProxima(registro);
   return true;
 };
 
