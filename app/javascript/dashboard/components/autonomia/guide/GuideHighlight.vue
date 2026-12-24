@@ -251,11 +251,8 @@ const balloonStyle = computed(() =>
 watch(
   [balao, espera],
   () => {
-    const largura = Math.max(
-      BALAO.largura,
-      balaoNaTela.value?.offsetWidth || 0
-    );
-    if (largura === larguraDoBalao.value) return;
+    const largura = balaoNaTela.value?.offsetWidth;
+    if (!largura || largura === larguraDoBalao.value) return;
     larguraDoBalao.value = largura;
     compute();
   },
