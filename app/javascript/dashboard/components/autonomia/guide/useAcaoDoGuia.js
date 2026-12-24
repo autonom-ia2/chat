@@ -59,6 +59,8 @@ export function useAcaoDoGuia({ aoConfirmar }) {
   const { t } = useI18n();
   const accountId = useMapGetter('getCurrentAccountId');
   const store = useAutonomiaGuideStore();
+  // Os cartões em que o último toque da pessoa foi "Não".
+  const recusadas = new Set();
 
   // O cartão da ação é o único lugar onde o desfecho aparece. Quando ele já não
   // existe — a pessoa trocou de conta ou clicou em "Nova conversa" durante os
@@ -77,10 +79,50 @@ export function useAcaoDoGuia({ aoConfirmar }) {
     useAlert(avisoSeSumiu);
   };
 
+  // O "Não" volta sozinho enquanto a rede não deixar chegar, ou enquanto a mesma
+  // ação, confirmada em outra aba, ainda estiver sendo feita. Ele nunca executa nada.
+  const guardarONao = async (item, conta, tentativa = 0) => {
+    // A pessoa mudou de ideia ou de conta.
+    const parou = () =>
+      item.acaoEstado !== 'cancelada' || accountId.value !== conta;
+    if (parou()) return;
+    let desfecho = {};
+    try {
+      const resposta = await AutonomiaGuideAPI.recusarAcao(item.pedidoId);
+      desfecho = resposta?.data || {};
+    } catch (erro) {
+      desfecho = { semResposta: aindaNaoSeSabe(erro) };
+    }
+    if (parou()) return;
+    if (desfecho.acao_estado === 'feita') {
+      store.marcarAcao(item.id, 'feita', desfecho.mensagem);
+      avisarContaMudou([item.acao.nome]);
+      aoConfirmar(item.acao.nome);
+      return;
+    }
+    const sendoFeita = desfecho.acao_estado === 'comecou';
+    if (sendoFeita) store.conferindoAcao(item.id);
+    if (!sendoFeita && !desfecho.semResposta) {
+      store.marcarAcao(item.id, 'cancelada');
+      return;
+    }
+    if (tentativa >= ESPERAS_MS.length) {
+      // O servidor parou no meio da ação: a tela confere, como na conversa reaberta.
+      if (item.acaoConferindo) store.marcarAcao(item.id, 'comecou');
+      return;
+    }
+    const semRede = !navigator.onLine;
+    await esperar(ESPERAS_MS[tentativa]);
+    await guardarONao(item, conta, semRede ? tentativa : tentativa + 1);
+  };
+
   // Manda o pedido e, enquanto ninguém souber o desfecho, volta com o mesmo
   // `pedidoId`. Sem ele, o servidor não tem como saber que é o mesmo: não repete.
   const executar = async (id, pedido, conta, tentativa = 0) => {
     try {
+      // Conferir depois de um "Não" guarda o "Não" antes: se a outra aba acabou de
+      // ver que nada foi feito, a repetição não pode fazer.
+      if (pedido.recusada) await AutonomiaGuideAPI.recusarAcao(pedido.pedidoId);
       return await AutonomiaGuideAPI.executarAcao(pedido);
     } catch (erro) {
       const acabou = !pedido.pedidoId || tentativa >= ESPERAS_MS.length;
@@ -112,6 +154,7 @@ export function useAcaoDoGuia({ aoConfirmar }) {
     // o desfecho não pode cair na conversa de outra conta.
     const conta = accountId.value;
     const mudouDeIdeia = item.acaoEstado === 'cancelada';
+    const recusada = recusadas.has(item.id);
     store.marcarAcao(item.id, 'executando');
     if (repeticao) store.conferindoAcao(item.id);
     try {
@@ -123,6 +166,7 @@ export function useAcaoDoGuia({ aoConfirmar }) {
           pedidoId: item.pedidoId,
           ...(repeticao && { repeticao }),
           ...(mudouDeIdeia && { mudouDeIdeia }),
+          ...(recusada && { recusada }),
         },
         conta
       );
@@ -154,6 +198,10 @@ export function useAcaoDoGuia({ aoConfirmar }) {
       }
       // #4083 — com certeza não foi feita: os botões voltam, com a frase.
       if (corpo?.acao_estado === 'nao_feita') {
+        if (recusada && store.marcarAcao(item.id, 'cancelada')) {
+          guardarONao(item, conta);
+          return;
+        }
         entregarDesfecho({
           conta,
           id: item.id,
@@ -208,33 +256,21 @@ export function useAcaoDoGuia({ aoConfirmar }) {
   // Porta de entrada única: `marcarAcao` muda o estado de forma síncrona, então
   // o segundo clique de um duplo-clique já encontra 'executando' e volta sem
   // disparar um segundo POST. Antes, dois cliques criavam dois registros.
-  const confirmarAcao = item =>
-    podeConfirmar(item.acaoEstado) && !acabouDeChegar(item)
-      ? levarAteOFim(item)
-      : undefined;
+  const confirmarAcao = item => {
+    if (!podeConfirmar(item.acaoEstado) || acabouDeChegar(item))
+      return undefined;
+    recusadas.delete(item.id);
+    return levarAteOFim(item);
+  };
 
   // O "Não". O servidor guarda, para a conversa reaberta não perguntar de novo; se
   // ele não souber, a pessoa só revê o cartão. Se ela já tinha dito "Sim" em outra
   // aba, o cartão mostra no que deu, em vez de dizer que não foi feito.
-  const recusarAcao = async item => {
+  const recusarAcao = item => {
     if (acabouDeChegar(item)) return;
-    const conta = accountId.value;
+    recusadas.add(item.id);
     store.marcarAcao(item.id, 'cancelada');
-    if (!item.pedidoId) return;
-    const resposta = await AutonomiaGuideAPI.recusarAcao(item.pedidoId).catch(
-      () => null
-    );
-    const { acao_estado: estado, mensagem } = resposta?.data || {};
-    // Enquanto a resposta vinha, a pessoa mudou de ideia ou de conta.
-    if (item.acaoEstado !== 'cancelada' || accountId.value !== conta) return;
-    if (estado === 'feita') {
-      store.marcarAcao(item.id, estado, mensagem);
-      avisarContaMudou([item.acao.nome]);
-      aoConfirmar(item.acao.nome);
-    } else if (estado === 'comecou') {
-      const frase = t('AUTONOMIA_GUIDE.ACTION.NOT_SURE');
-      store.marcarAcao(item.id, SEM_CERTEZA, frase);
-    }
+    if (item.pedidoId) guardarONao(item, accountId.value);
   };
 
   // Já houve um envio e o cartão não tem desfecho: pergunta ao servidor no que deu.

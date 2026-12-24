@@ -58,6 +58,7 @@ describe('useAcaoDoGuia, sem saber se a ação foi feita', () => {
     useAlert.mockReset();
     aoConfirmar.mockReset();
     AutonomiaGuideAPI.executarAcao.mockReset();
+    AutonomiaGuideAPI.recusarAcao.mockReset();
     internet(true);
   });
   afterEach(() => {
@@ -209,9 +210,9 @@ describe('useAcaoDoGuia, sem saber se a ação foi feita', () => {
         pedidoId: 'pedido-1',
       });
       const item = store.messages[store.messages.length - 1];
-      const { recusarAcao, confirmarAcao } = usar();
+      const { recusarAcao, confirmarAcao, conferirAcao } = usar();
       recusarAcao(item);
-      return { item, confirmarAcao };
+      return { item, confirmarAcao, conferirAcao };
     };
     const respostaDoServidor = data =>
       AutonomiaGuideAPI.recusarAcao.mockResolvedValueOnce({ data });
@@ -227,24 +228,89 @@ describe('useAcaoDoGuia, sem saber se a ação foi feita', () => {
       expect(AutonomiaGuideAPI.executarAcao).not.toHaveBeenCalled();
     });
 
-    it('ainda sendo feita: não garante que não foi', async () => {
+    it('ainda sendo feita: confere sozinha, sem nunca executar', async () => {
       respostaDoServidor({ acao_estado: 'comecou' });
+      respostaDoServidor({ acao_estado: 'feita', mensagem: 'Enviada.' });
       const { item } = recusar();
       await flushPromises();
-      expect(item.acaoEstado).toBe('sem_certeza');
-      expect(item.acaoResultado).toBe('AUTONOMIA_GUIDE.ACTION.NOT_SURE');
+      expect(item.acaoConferindo).toBe(true);
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(item.acaoEstado).toBe('feita');
+      expect(item.acaoConferindo).toBe(false);
+      expect(AutonomiaGuideAPI.executarAcao).not.toHaveBeenCalled();
     });
 
-    it('a recusa que valeu, ou que se perdeu, continua recusa', async () => {
+    it('a outra aba viu que não foi feita: vale o "Não"', async () => {
+      respostaDoServidor({ acao_estado: 'comecou' });
+      respostaDoServidor('');
+      const { item } = recusar();
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(item.acaoEstado).toBe('cancelada');
+      expect(item.acaoConferindo).toBe(false);
+    });
+
+    it('o servidor parou no meio: a tela confere no fim', async () => {
+      AutonomiaGuideAPI.recusarAcao.mockResolvedValue({
+        data: { acao_estado: 'comecou' },
+      });
+      const { item } = recusar();
+      await vi.advanceTimersByTimeAsync(60000);
+      expect(item.acaoEstado).toBe('comecou');
+      expect(AutonomiaGuideAPI.recusarAcao).toHaveBeenCalledTimes(7);
+    });
+
+    it('conferir depois do "Não" guarda o "Não" antes, e nada feito continua recusado', async () => {
+      const ordem = [];
+      AutonomiaGuideAPI.recusarAcao.mockImplementation(async () => {
+        ordem.push('recusar');
+        return { data: { acao_estado: 'comecou' } };
+      });
+      AutonomiaGuideAPI.executarAcao.mockImplementation(
+        async ({ repeticao }) => {
+          ordem.push(repeticao ? 'repetir' : 'executar');
+          throw desfecho('nao_feita');
+        }
+      );
+      const { item, conferirAcao } = recusar();
+      await vi.advanceTimersByTimeAsync(60000);
+      expect(item.acaoEstado).toBe('comecou');
+      ordem.length = 0;
+      AutonomiaGuideAPI.recusarAcao.mockImplementation(async () => {
+        ordem.push('recusar');
+        return { data: '' };
+      });
+      conferirAcao(item);
+      await flushPromises();
+      expect(ordem).toEqual(['recusar', 'repetir', 'recusar']);
+      expect(item.acaoEstado).toBe('cancelada');
+    });
+
+    it('sem internet, o "Não" chega quando ela volta, e conta o que foi feito', async () => {
+      internet(false);
+      AutonomiaGuideAPI.recusarAcao.mockRejectedValueOnce(new Error('caiu'));
+      respostaDoServidor({ acao_estado: 'feita', mensagem: 'Enviada.' });
+      const { item } = recusar();
+      await vi.advanceTimersByTimeAsync(60000);
+      expect(AutonomiaGuideAPI.recusarAcao).toHaveBeenCalledOnce();
+      internet(true);
+      window.dispatchEvent(new Event('online'));
+      await flushPromises();
+      expect(item.acaoEstado).toBe('feita');
+    });
+
+    it('a recusa que valeu, ou que o servidor não conhece, continua recusa', async () => {
       respostaDoServidor('');
       const { item } = recusar();
       await flushPromises();
       expect(item.acaoEstado).toBe('cancelada');
 
-      AutonomiaGuideAPI.recusarAcao.mockRejectedValueOnce(new Error('caiu'));
+      AutonomiaGuideAPI.recusarAcao.mockRejectedValueOnce({
+        response: { status: 404 },
+      });
       const { item: outro } = recusar();
-      await flushPromises();
+      await vi.advanceTimersByTimeAsync(60000);
       expect(outro.acaoEstado).toBe('cancelada');
+      expect(AutonomiaGuideAPI.recusarAcao).toHaveBeenCalledTimes(2);
     });
 
     it('a pessoa mudou de ideia antes da resposta: vale o toque dela', async () => {
