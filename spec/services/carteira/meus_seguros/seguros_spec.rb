@@ -117,6 +117,15 @@ RSpec.describe Carteira::MeusSeguros::Seguros, :aggregate_failures do
         expect(trava).to have_received(:locked?).once
       end
 
+      it 'a leitura que solta a trava enquanto a tela é montada: sem o PDF, a página ainda sabe que ele vem' do
+        leitura({ 'linhas' => [] })
+        carro.update!(coberturas_pedidas_em: 2.days.ago)
+        allow(Redis::LockManager).to receive(:new).and_return(instance_double(Redis::LockManager).tap do |trava|
+          allow(trava).to receive(:locked?).and_return(true, false)
+        end)
+        expect(na_tela.sole).to include(temPdf: false, lendo: true)
+      end
+
       it 'o lido antes desta conferência sai, e a visita não paga outra leitura' do
         leitura({ 'linhas' => [] })
         carro.update!(coberturas_pedidas_em: 2.days.ago)

@@ -58,7 +58,7 @@ class Carteira::MeusSeguros::Seguros
     return if apolice.nil?
 
     ler_ja([apolice])
-    apolice if pdf?(apolice)
+    apolice if pdf?(apolice, lendo?(apolice))
   end
 
   # O PDF que chegou agora: uma leitura por PDF, a mesma da rotina (Carteira::Coberturas), também no que venceu há pouco e ainda
@@ -98,11 +98,12 @@ class Carteira::MeusSeguros::Seguros
     apolices.filter_map(&:apolice_anterior_id) + apolices.select(&:renovado_em).map(&:id)
   end
 
-  def pdf?(apolice)
+  # lendo: perguntado uma vez só por seguro. Sem o PDF por causa da leitura, a tela precisa saber que ele ainda vem.
+  def pdf?(apolice, lendo)
     motivo = Carteira::Coberturas.motivo_do_pdf(apolice)
     return motivo.nil? unless motivo == Carteira::Coberturas::PDF_NAO_LIDO
 
-    !lendo?(apolice) && !Carteira::Coberturas.tambem_de_outra_pessoa?(apolice) && !recusou_agora?(apolice)
+    !lendo && !Carteira::Coberturas.tambem_de_outra_pessoa?(apolice) && !recusou_agora?(apolice)
   end
 
   # A leitura pode ter terminado depois que o seguro foi carregado: vale o que ela gravou.
@@ -118,10 +119,11 @@ class Carteira::MeusSeguros::Seguros
   end
 
   def linha(apolice)
+    lendo = lendo?(apolice)
     { id: apolice.id, tipo: apolice.tipo, ramo: apolice.ramo_original, seguradora: apolice.seguradora,
       bem: Carteira::BemSemPlaca.new(apolice).texto, situacao: situacao(apolice), comeca: apolice.inicio_vigencia&.iso8601,
-      termina: apolice.fim_vigencia.iso8601, dias: Carteira::Selo.dias(apolice, hoje: @hoje), temPdf: pdf?(apolice),
-      lendo: lendo?(apolice), assistencia: assistencia(apolice) }
+      termina: apolice.fim_vigencia.iso8601, dias: Carteira::Selo.dias(apolice, hoje: @hoje), temPdf: pdf?(apolice, lendo),
+      lendo: lendo, assistencia: assistencia(apolice) }
   end
 
   # Um por número, com o nome de todas as coberturas que o usam, sem cortar: a que falta pode ser a que a pessoa procura. O que
