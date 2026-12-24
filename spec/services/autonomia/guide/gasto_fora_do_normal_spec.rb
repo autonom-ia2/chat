@@ -51,6 +51,26 @@ RSpec.describe Autonomia::Guide::GastoForaDoNormal do
     expect(avisos.count).to eq(1)
   end
 
+  it 'a primeira passada fala só de hoje e de ontem, nunca de dias antigos, e de hora em hora não repete', :aggregate_failures do
+    outra = create(:user, account: account, role: :agent, name: 'Bruno')
+    (2..6).each { |dias| gastar(50, quando: dias.days.ago) }
+    gastar(6.0, quando: 1.day.ago)
+    gastar(6.0)
+    gastar(7.0, quem: outra)
+    Autonomia::Guide::GastoForaDoNormalJob.perform_now
+
+    esperados = [[pessoa.id, '2026-12-23'], [pessoa.id, '2026-12-24'], [outra.id, '2026-12-24']]
+    de_quem_e_de_quando = -> { avisos.reload.map { |aviso| [aviso.sinal['user_id'], aviso.chave.split(':').last] } }
+    expect(de_quem_e_de_quando.call).to match_array(esperados)
+
+    # Vira o dia no meio: 24 passadas depois, os mesmos três.
+    24.times do
+      travel 1.hour
+      Autonomia::Guide::GastoForaDoNormalJob.perform_now
+    end
+    expect(de_quem_e_de_quando.call).to match_array(esperados)
+  end
+
   it 'até 3 vezes o normal não avisa' do
     (1..7).each { |dias| gastar(1.0, quando: dias.days.ago) }
     gastar(2.9)
