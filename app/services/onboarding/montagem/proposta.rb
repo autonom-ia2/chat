@@ -172,7 +172,7 @@ class Onboarding::Montagem::Proposta
 
   # `sobre` numa linha só: é um fato na lista da instrução, e não abre um bloco novo nela.
   def agente(dados, base)
-    dados.merge('nome' => dados['nome'].squish.first(NOME_MAXIMO).presence || base['nome'], 'sobre' => dados['sobre'].squish)
+    dados.merge('nome' => dados['nome'].squish.first(nome_maximo).presence || base['nome'], 'sobre' => dados['sobre'].squish)
   end
 
   # Funil que a conta já tinha maior que o limite não perde etapa por causa de um pedido.
@@ -183,10 +183,13 @@ class Onboarding::Montagem::Proposta
   end
 
   def nomeadas(itens)
-    # Na correção, o nome que a conta já usa não é cortado.
-    maximo = @atual ? 255 : NOME_MAXIMO
-    itens.each { |item| item['nome'] = item['nome'].squish.first(maximo) }
+    itens.each { |item| item['nome'] = item['nome'].squish.first(nome_maximo) }
          .reject { |item| item['nome'].empty? }.uniq { |item| item['nome'].downcase }
+  end
+
+  # Na correção, o nome que a conta já usa não é cortado.
+  def nome_maximo
+    @atual ? 255 : NOME_MAXIMO
   end
 
   def registrar(erro)

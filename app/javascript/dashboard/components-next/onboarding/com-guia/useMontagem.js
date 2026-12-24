@@ -70,13 +70,14 @@ export const useMontagem = ({ aoDesistir }) => {
     vezDoEnsaio += 1;
     const minha = rodada;
     const esta = vezDoEnsaio;
+    // Vale o ensaio do agente como ele está agora: se este falhar, o de antes
+    // também não serve.
     ensaio = PrimeirosPassosAPI.pedir('ensaiar', {}, saida.signal)
+      .catch(() => ({ falas: [] }))
       .then(resultado => {
-        // Vale o ensaio do agente como ele está agora.
         if (minha === rodada && esta === vezDoEnsaio)
           falas.value = resultado.falas;
-      })
-      .catch(() => {});
+      });
     return ensaio;
   };
 
@@ -240,7 +241,11 @@ export const useMontagem = ({ aoDesistir }) => {
         return;
       }
       if (resposta.montado) montado.value = resposta.montado;
-      if (resposta.mudou) ensaiar();
+      if (resposta.mudou) {
+        // Ela está lendo a conversa do ensaio: fica até a nova chegar.
+        if (cena.value !== 'agente') falas.value = [];
+        ensaiar();
+      }
       conversa.value = { pessoa: texto, guia: resposta.fala };
     } catch {
       if (mesmaEmpresa()) conversa.value = { pessoa: texto, guia: null };

@@ -192,6 +192,37 @@ describe('useMontagem', () => {
     expect(montagem.conversa.value.guia).toBe('Feito.');
   });
 
+  it('depois da correção, não mostra o ensaio de antes dela', async () => {
+    await abrir();
+    await cenasAte(3);
+    expect(montagem.cena.value).toBe('loja');
+
+    respostas.corrigir = { montado: MONTADO, fala: 'Feito.', mudou: true };
+    respostas.ensaiar = new Error('ia');
+    await montagem.falar('A gente fecha às 17h');
+    await montagem.seguir();
+
+    expect(montagem.falas.value).toEqual([]);
+    expect(montagem.cena.value).toBe('montado');
+  });
+
+  it('na cena do agente, a conversa fica até chegar a nova', async () => {
+    await abrir();
+    await cenasAte(4);
+    const novas = [{ pergunta: 'Tem pneu?', resposta: 'Sim, até as 17h.' }];
+    let chegou;
+    respostas.corrigir = { montado: MONTADO, fala: 'Feito.', mudou: true };
+    respostas.ensaiar = new Promise(resolve => {
+      chegou = resolve;
+    });
+    await montagem.falar('A gente fecha às 17h');
+    expect(montagem.falas.value).toEqual(FALAS);
+
+    chegou({ falas: novas });
+    await flushPromises();
+    expect(montagem.falas.value).toEqual(novas);
+  });
+
   it('quando ela diz que a empresa é outra, volta a perguntar', async () => {
     await abrir();
     respostas.corrigir = { montado: MONTADO, outra_empresa: true };

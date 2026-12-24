@@ -92,6 +92,16 @@ RSpec.describe Onboarding::Montagem::Proposta do
       expect(resultado.dig('proposta', 'agente', 'nome')).to eq('Lu')
     end
 
+    it 'não corta o nome do agente que a conta já tinha' do
+      atual['agente']['nome'] = 'Atendimento da Corretora Horizonte Seguros de Vida'
+      nova = atual.deep_merge('horario' => { 'do_site' => false }).merge('fala' => 'Pronto.', 'mudou' => true, 'outra_empresa' => false)
+      allow(client).to receive(:create).and_return({ text: nova.to_json })
+
+      resultado = described_class.new(account: account, empresa: empresa, atual: atual).corrigir('Esse horário fui eu que disse')
+
+      expect(resultado.dig('proposta', 'agente', 'nome')).to eq('Atendimento da Corretora Horizonte Seguros de Vida')
+    end
+
     it 'não diz que fez o que não dá para fazer' do
       nova = resposta.deep_merge('fala' => 'Pronto, ficou uma só.', 'mudou' => true)
       nova['funil']['etapas'] = nova['funil']['etapas'].first(1)
