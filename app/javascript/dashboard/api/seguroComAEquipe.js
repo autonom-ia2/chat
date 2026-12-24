@@ -17,8 +17,8 @@ class SeguroComAEquipeAPI extends ApiClient {
     return axios.get(this.daConversa(id));
   }
 
-  // `acao`: 'cliente', 'confirmar', 'nao_e', 'ler', 'completar', 'pronto',
-  // 'desfazer' ou 'tentar'. `evento`: o do estado que a tela mostrava.
+  // `acao`: 'cliente', 'confirmar', 'nao_e', 'ler', 'completar', 'anexar',
+  // 'pronto', 'desfazer' ou 'tentar'. `evento`: o do estado que a tela mostrava.
   agir(id, { arquivo, ...pedido }) {
     if (!arquivo) return axios.post(this.daConversa(id), pedido);
     const corpo = new FormData();

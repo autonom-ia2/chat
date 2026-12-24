@@ -5,6 +5,7 @@ import { computed, onScopeDispose, ref } from 'vue';
 import SeguroComAEquipeAPI from 'dashboard/api/seguroComAEquipe';
 
 export const RELER_EM_MS = 3000;
+export const TENTAR_EM_MS = 15000;
 const EM_ANDAMENTO = ['lendo', 'pronto'];
 
 export const useSeguroComAEquipe = conversaId => {
@@ -21,8 +22,8 @@ export const useSeguroComAEquipe = conversaId => {
       relogio = setTimeout(carregar, RELER_EM_MS);
   };
 
-  // A leitura que falha não vira aviso: a faixa fica como está, e a próxima
-  // tenta de novo.
+  // A leitura que falha não vira aviso: a faixa fica como está. Se ainda não
+  // havia faixa e o servidor não respondeu, tenta de novo daqui a pouco.
   const carregar = async () => {
     if (ocupado.value) return;
     pedido += 1;
@@ -30,8 +31,12 @@ export const useSeguroComAEquipe = conversaId => {
     try {
       const { data } = await SeguroComAEquipeAPI.ler(conversaId);
       if (meu === pedido) receber(data.seguroComAEquipe);
-    } catch {
-      if (meu === pedido) receber(dados.value);
+    } catch (erro) {
+      if (meu !== pedido) return;
+      receber(dados.value);
+      const respondeu = erro?.response?.status < 500;
+      if (!dados.value && !respondeu)
+        relogio = setTimeout(carregar, TENTAR_EM_MS);
     }
   };
 

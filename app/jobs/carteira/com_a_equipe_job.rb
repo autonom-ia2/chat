@@ -4,8 +4,6 @@ class Carteira::ComAEquipeJob < ApplicationJob
   queue_as :medium
   sidekiq_options retry: false
 
-  ESPERA = Carteira::ComAEquipe::Andar::ESPERA
-
   def perform(registro_id)
     registro = Autonomia::Agents::AgentEvent.seguro_com_a_equipe.find_by(id: registro_id)
     return if registro.nil?

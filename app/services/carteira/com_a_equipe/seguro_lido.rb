@@ -18,12 +18,13 @@ class Carteira::ComAEquipe::SeguroLido
 
   def faltam = CAMPOS.reject { |_campo, nome| certo(nome).present? }.keys
 
-  # Sem nome nem CPF no PDF, quem o escolheu na conversa já disse de quem ele é.
+  # Sem nome no PDF, quem o escolheu na conversa já disse de quem ele é, a não ser que o CPF dele tenha seguro na ficha de outra pessoa.
   def de_outra_pessoa?
     return true if outro_documento?
     return false if documento && dela
 
-    certo('segurado_nome').present? && !Carteira::NomeDoSegurado.combina?(@pessoa.name, certo('segurado_nome'))
+    nome = certo('segurado_nome')
+    nome.present? ? !Carteira::NomeDoSegurado.combina?(@pessoa.name, nome) : documento_noutra_ficha?
   end
 
   def outro_documento? = documento.present? && dela.present? && documento != dela
@@ -62,6 +63,10 @@ class Carteira::ComAEquipe::SeguroLido
     @dela = Carteira::ComAEquipe::Reconhecido.new(@conversa).documento_da_pessoa
   end
 
+  def documento_noutra_ficha?
+    documento.present? && Carteira::Apolice.where(account_id: @pessoa.account_id, dono_documento: documento).where.not(contact_id: @pessoa.id).exists?
+  end
+
   def valor(campo, texto)
     recusar("falta_#{campo}") if texto.empty?
     recusar('tipo_desconhecido') if campo == 'tipo' && Carteira::Apolice::TIPOS.exclude?(texto)
@@ -95,8 +100,15 @@ class Carteira::ComAEquipe::SeguroLido
     arquivo.update!(filename: "apolice-#{apolice.id}.pdf")
     apolice.pdf = arquivo
     apolice.save!
+    ja_conferido(apolice, arquivo) if outro_documento?
     @item.pdf.detach
     apolice.eventos.create!(tipo: Carteira::Pdf::ANEXADO, quando: Time.current, user: user)
+  end
+
+  # A equipe já disse que o PDF com outro CPF é deste cliente: não se pergunta de novo.
+  def ja_conferido(apolice, arquivo)
+    marca = { 'usar' => Carteira::Pdf::Conferencia::CERTO, 'outro_documento' => true }
+    Carteira::Coberturas.gravar(apolice, **Carteira::Coberturas.conferido(arquivo.id, marca))
   end
 
   def recusar(codigo)

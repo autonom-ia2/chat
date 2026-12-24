@@ -23,10 +23,12 @@ import SoltarPdf from '../SoltarPdf.vue';
 
 // #4148 — guardar o seguro que falta, sem sair da conversa: um toque no PDF que
 // o cliente mandou (ou no do aparelho), o sistema lê e guarda. Só o que não deu
-// para achar no PDF vira pergunta.
+// para achar no PDF vira pergunta. Com `soOPdf`, o seguro já está na carteira e
+// só falta o PDF dele: a mesma escolha, sem leitura nem pergunta.
 const props = defineProps({
-  // 'escolher' | 'lendo' | 'falta'
+  // 'escolher' | 'lendo' | 'guardando' | 'falta'
   etapa: { type: String, default: 'escolher' },
+  soOPdf: { type: Boolean, default: false },
   nome: { type: String, default: '' },
   // Os PDFs da conversa: [{ id, nome, quando, doCliente }]
   arquivos: { type: Array, default: () => [] },
@@ -61,10 +63,22 @@ const opcoesDeTipo = computed(() =>
 );
 // A frase embaixo do título, no passo em que ela diz o que fazer.
 const recusou = computed(() => props.etapa === 'escolher' && props.naoLeu);
+const apoioDaEscolha = computed(() =>
+  tg(props.soOPdf ? 'APOIO_DO_PDF' : 'APOIO')
+);
+const tituloDaJanela = computed(() => {
+  if (props.soOPdf) return tg('TITULO_DO_PDF');
+  return props.nome
+    ? tg('TITULO', { nome: props.nome })
+    : tg('TITULO_SEM_NOME');
+});
+const TRABALHANDO = { lendo: 'LENDO', guardando: 'GUARDANDO' };
 const apoio = computed(() => {
   if (props.etapa === 'falta') return tg('FALTA');
   if (recusou.value) return tg('NAO_LEU');
-  return props.etapa === 'escolher' && props.arquivos.length ? tg('APOIO') : '';
+  return props.etapa === 'escolher' && props.arquivos.length
+    ? apoioDaEscolha.value
+    : '';
 });
 const pede = nome => props.faltam.includes(nome);
 const escritos = computed(() =>
@@ -133,17 +147,16 @@ defineExpose({
             tabindex="-1"
             class="m-0 text-lg font-semibold leading-7 outline-none text-n-slate-12"
           >
-            {{ nome ? tg('TITULO', { nome }) : tg('TITULO_SEM_NOME') }}
+            {{ tituloDaJanela }}
           </h3>
-          <Button
-            ghost
-            slate
+          <button
             type="button"
-            icon="i-lucide-x"
-            class="!size-11 -my-2 -me-3 shrink-0"
             :aria-label="tg('FECHAR')"
+            class="inline-flex items-center justify-center p-0 -my-2 bg-transparent border-0 -me-3 rounded-xl size-11 shrink-0 text-n-slate-11 hover:bg-n-alpha-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-brand"
             @click="dialogo?.close()"
-          />
+          >
+            <span class="i-lucide-x size-5" aria-hidden="true" />
+          </button>
         </div>
         <p
           v-if="apoio"
@@ -155,7 +168,7 @@ defineExpose({
         </p>
       </div>
       <p
-        v-if="etapa === 'lendo'"
+        v-if="TRABALHANDO[etapa]"
         role="status"
         aria-busy="true"
         class="flex items-center justify-center gap-2 p-8 m-0 text-base border rounded-xl border-n-weak bg-n-solid-1 text-n-slate-12"
@@ -164,7 +177,7 @@ defineExpose({
           class="i-lucide-loader-circle size-5 shrink-0 animate-spin motion-reduce:animate-none text-n-blue-11"
           aria-hidden="true"
         />
-        <span class="text-pretty">{{ tg('LENDO') }}</span>
+        <span class="text-pretty">{{ tg(TRABALHANDO[etapa]) }}</span>
       </p>
       <template v-else-if="etapa === 'falta'">
         <div v-if="pede('tipo')" class="flex flex-col">
@@ -298,7 +311,7 @@ defineExpose({
         </template>
         <SoltarPdf
           v-else
-          :apoio="tg('APOIO')"
+          :apoio="apoioDaEscolha"
           @arquivo="emit('arquivo', { arquivo: $event })"
         />
       </template>

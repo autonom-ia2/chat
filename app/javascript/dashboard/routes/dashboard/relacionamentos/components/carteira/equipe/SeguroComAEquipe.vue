@@ -6,6 +6,7 @@ import { useAlert } from 'dashboard/composables';
 import { carteiraFonteReal } from '../../../fonte/carteiraFonteReal';
 import { destinoDoCard } from '../../../carteira/cardNoCrm';
 import { chaveDaRecusa } from '../../../carteira/recusas';
+import { useAnexarPdf } from '../../../carteira/useAnexarPdf';
 import { useSeguroComAEquipe } from '../../../carteira/useSeguroComAEquipe';
 import { useTextosDoSeguro } from '../../../carteira/useTextosDoSeguro';
 import DialogoAnexarPdf from '../DialogoAnexarPdf.vue';
@@ -81,20 +82,28 @@ const escolher = async ({ id, documento }) => {
 // quando não há mais o que perguntar nela.
 const guardando = ref(false);
 const pdfs = ref([]);
+const enviandoPdf = ref(false);
 const etapa = computed(() => {
+  if (enviandoPdf.value) return 'guardando';
   if (dados.value?.estado === 'lendo') return 'lendo';
   if (dados.value?.estado !== 'pedindo') return '';
   if (dados.value.motivo === 'FALTA_DADO') return 'falta';
-  return ['QUEM', 'SEM_SEGURO'].includes(dados.value.motivo) ? 'escolher' : '';
+  return ['QUEM', 'SEM_SEGURO', 'SEM_PDF'].includes(dados.value.motivo)
+    ? 'escolher'
+    : '';
 });
-const abrirGuardar = async () => {
-  quem.value?.fechar();
-  guardando.value = true;
+const buscarPdfs = async () => {
   try {
-    pdfs.value = etapa.value === 'falta' ? [] : await arquivos();
+    pdfs.value = await arquivos();
   } catch {
     pdfs.value = [];
   }
+};
+const abrirGuardar = async () => {
+  quem.value?.fechar();
+  guardando.value = true;
+  pdfs.value = [];
+  if (etapa.value !== 'falta') await buscarPdfs();
   guardar.value?.abrir();
 };
 watch(etapa, nova => {
@@ -153,12 +162,37 @@ const abrirSegurado = ({ tipo, id }) =>
   });
 const abrirCard = cardId => router.push(destinoDoCard(cardId));
 const abrirAnexar = async () => {
-  evento.value = dados.value.evento;
   try {
     anexar.value?.abrir(await fonte.seguro(dados.value.apoliceId));
   } catch {
     useAlert(t(NAO_DEU));
   }
+};
+
+// Falta só o PDF: um toque no que o cliente mandou, ou no do aparelho. Sem
+// nenhum na conversa, é o diálogo de sempre.
+const doAparelho = useAnexarPdf(fonte);
+const abrirPdf = async () => {
+  evento.value = dados.value.evento;
+  await buscarPdfs();
+  if (!pdfs.value.length) {
+    await abrirAnexar();
+    return;
+  }
+  guardando.value = true;
+  guardar.value?.abrir();
+};
+const guardarDoAparelho = async arquivo => {
+  enviandoPdf.value = true;
+  doAparelho.comecar({ id: dados.value.apoliceId });
+  if (await doAparelho.guardar(arquivo)) await pdfPronto();
+  else useAlert(t(doAparelho.erro.value));
+  enviandoPdf.value = false;
+};
+const receberPdf = escolhido => {
+  if (dados.value?.motivo !== 'SEM_PDF') tentar('ler', escolhido);
+  else if (escolhido.anexoId) tentar('anexar', escolhido);
+  else guardarDoAparelho(escolhido.arquivo);
 };
 
 const AO_RESOLVER = {
@@ -169,7 +203,7 @@ const AO_RESOLVER = {
   CONFERIR: () => tentar('confirmar'),
   SEM_SEGURO: abrirGuardar,
   FALTA_DADO: abrirGuardar,
-  SEM_PDF: abrirAnexar,
+  SEM_PDF: abrirPdf,
   PDF_DIFERENTE: abrirGaveta,
 };
 
@@ -221,12 +255,13 @@ watch(
     <GuardarOSeguro
       ref="guardar"
       :etapa="etapa || 'lendo'"
+      :so-o-pdf="dados?.motivo === 'SEM_PDF'"
       :nome="nome"
       :arquivos="pdfs"
       :nao-leu="dados?.naoLeu"
       :faltam="dados?.faltam"
       :ocupado="ocupado"
-      @arquivo="tentar('ler', $event)"
+      @arquivo="receberPdf"
       @completar="tentar('completar', { campos: $event })"
       @fechou="guardando = false"
     />
@@ -235,6 +270,7 @@ watch(
       :apolice-id="seguroAberto"
       :fonte="fonteDaGaveta"
       :pode-editar="!soLer"
+      :voltar="soLer ? t('SEGURO_COM_A_EQUIPE.CONFERIR.VOLTAR') : ''"
       @fechar="fecharGaveta"
       @mudou="mudou = true"
       @abrir-seguro="abrirNova"

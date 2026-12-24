@@ -184,6 +184,17 @@ RSpec.describe 'O seguro com a equipe', :aggregate_failures, type: :request do
     end
   end
 
+  it 'escolhido o cliente, o seguro que chegou à ficha dele só pelo e-mail continua em dúvida' do
+    certo = do_marido
+    duvida = na_duvida(criar_apolice(certo.contact, dono_documento: nil, numero: 'EX-000444'))
+    o_agente_passou!
+    tocar('cliente', cliente: "pessoa:#{certo.contact_id}")
+    o_agente_volta!
+
+    expect(duvida.reload.dono_documento).to be_nil
+    expect(Carteira::ClienteDoNumero.new(account, conversa.contact_inbox).seguros).to contain_exactly(certo)
+  end
+
   describe 'este seguro é dele?' do
     let!(:apolice) { na_duvida(criar_apolice(marcela, dono_documento: nil, bem: 'Carro Exemplo 2022')) }
 
@@ -310,7 +321,25 @@ RSpec.describe 'O seguro com a equipe', :aggregate_failures, type: :request do
       vistos = Carteira::ClienteDoNumero.new(account, conversa.contact_inbox).seguros
       expect(vistos.sole).to have_attributes(numero: 'EX-000222', dono_documento: cpf)
       expect(vistos).not_to include(de_outro)
+      expect(vistos.sole.coberturas).to include('conferido' => { 'usar' => 'certo', 'outro_documento' => true })
       expect(falas.size).to eq(1)
+    end
+
+    it 'o PDF sem nome, com um CPF que tem seguro noutra ficha, pergunta antes e não abre os dela' do
+      Carteira::Confirmacao.delete_all
+      criar_apolice(create(:contact, account: account, name: 'Paulo Exemplo'), dono_documento: '11144477735')
+      tocar('ler', arquivo: pdf)
+      leram!(lido.merge('segurado_nome' => nil, 'segurado_documento' => '11144477735'))
+      expect(faixa).to include('motivo' => 'CONFERIR', 'estado' => 'pedindo', 'segurado' => nil)
+
+      tocar('confirmar')
+      o_agente_volta!
+      expect(Carteira::Confirmacao.where(documento: '11144477735')).to be_empty
+    end
+
+    it 'mesmo lido na hora, o PDF espera o prazo do "Desfazer"' do
+      expect { tocar('ler', arquivo: pdf) }
+        .to have_enqueued_job(Carteira::ComAEquipeJob).at(be_within(3.seconds).of(Carteira::ComAEquipe::PARA_DESFAZER.from_now))
     end
 
     it 'o PDF que não deu para ler volta à escolha, dizendo isso' do
@@ -348,6 +377,58 @@ RSpec.describe 'O seguro com a equipe', :aggregate_failures, type: :request do
       allow(Carteira::Coberturas).to receive(:lendo?).and_return(false)
       o_agente_volta!
       expect(falas.size).to eq(1)
+    end
+
+    describe 'o PDF que está na conversa' do
+      let!(:anexo) do
+        mensagem = create(:message, account: account, conversation: conversa, inbox: canal.inbox, message_type: :incoming, content: nil)
+        mensagem.attachments.new(account_id: account.id, file_type: :file).tap do |novo|
+          novo.file.attach(io: Rails.root.join('spec/assets/sample.pdf').open, filename: 'apolice.pdf', content_type: 'application/pdf')
+          novo.save!
+        end
+      end
+
+      before { o_agente_passou!(cobertura: true) }
+
+      it 'um toque nele guarda uma cópia no seguro, e o agente responde' do
+        expect(tocar('anexar', anexoId: anexo.id)).to include('estado' => 'pronto', 'podeDesfazer' => true)
+        expect(apolice.reload.pdf).not_to be_attached
+
+        allow(Carteira::Coberturas).to receive(:lendo?).and_return(false)
+        o_agente_volta!
+        expect(apolice.reload.pdf).to be_attached
+        expect(apolice.pdf.blob_id).not_to eq(anexo.file.blob_id)
+        expect(falas.size).to eq(1)
+      end
+
+      it 'desfeito, nada é guardado; e o PDF de outra conversa é recusado' do
+        tocar('anexar', anexoId: anexo.id)
+        expect(tocar('desfazer')).to include('motivo' => 'SEM_PDF', 'estado' => 'pedindo', 'podeDesfazer' => false)
+        o_agente_volta!
+        expect(apolice.reload.pdf).not_to be_attached
+
+        tocar('anexar', anexoId: 0)
+        expect(response.parsed_body).to eq('error' => 'arquivo_obrigatorio')
+      end
+
+      it 'o PDF apagado da conversa antes de ser guardado volta à pergunta' do
+        tocar('anexar', anexoId: anexo.id)
+        anexo.destroy!
+        o_agente_volta!
+        expect(faixa).to include('motivo' => 'SEM_PDF', 'estado' => 'pedindo', 'naoLeu' => true)
+        expect(falas).to be_empty
+      end
+    end
+
+    it 'o PDF tirado antes de o agente falar volta à pergunta, e ele não fala' do
+      o_agente_passou!(cobertura: true)
+      evento = faixa['evento']
+      guardar_pdf_na(apolice)
+      tocar('pronto', evento: evento)
+      Carteira::Pdf.new(apolice.reload, user: ana).tirar
+      o_agente_volta!
+      expect(faixa).to include('motivo' => 'SEM_PDF', 'estado' => 'pedindo')
+      expect(falas).to be_empty
     end
 
     it 'a pergunta que o agente soube responder não deixa faixa' do
@@ -407,6 +488,28 @@ RSpec.describe 'O seguro com a equipe', :aggregate_failures, type: :request do
       expect(falas).to be_empty
       expect(conversa.reload.assignee).to eq(bruno)
       expect(Carteira::Confirmacao.sole.documento).to eq(cpf)
+    end
+
+    it 'quem tocou e pegou a conversa para si não impede o agente de responder' do
+      o_agente_passou!
+      conversa.reload.update!(assignee: nil)
+      escolher!
+      conversa.reload.update!(assignee: ana)
+      o_agente_volta!
+      expect(falas.size).to eq(1)
+    end
+
+    it 'o agente que já respondeu no turno do cliente não responde de novo, e fica com a conversa' do
+      o_agente_passou!
+      escolher!
+      volta = Carteira::ComAEquipe.seguir(Carteira::ComAEquipe.ultimo(conversa), 'aplicando', aplicado: true)
+      Carteira::ComAEquipe::Reconhecido.new(conversa).reconhecer!(cpf)
+      expect(consultar).to eq('seguros')
+
+      expect(registros.last.metadata['passo']).to eq('passou')
+      expect(Carteira::ComAEquipe::Evento.new(volta).motivo_para_calar(conversa.reload)).to eq('ja_publicado')
+      Carteira::ComAEquipeJob.new.perform(volta.id)
+      expect(falas).to be_empty
     end
 
     it 'se o processo morre com a conversa na mão do agente, ela volta para a equipe' do

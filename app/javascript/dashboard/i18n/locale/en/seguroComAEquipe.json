@@ -10,14 +10,15 @@
       "FRASE": "Is this policy {nome}'s?",
       "VER": "See the policy",
       "BOTAO": "It is {nome}'s",
-      "NAO": "It is not"
+      "NAO": "It is not",
+      "VOLTAR": "Go back and answer"
     },
     "SEM_SEGURO": {
       "FRASE": "The agent did not find {nome}'s current insurance.",
       "BOTAO": "Save the policy"
     },
     "NAO_LEU": {
-      "FRASE": "The PDF could not be read. Choose another one or ask for the policy in the conversation.",
+      "FRASE": "I could not read this PDF. Choose another one or ask for the policy in the conversation.",
       "BOTAO": "Choose another PDF"
     },
     "SEM_PDF": {
@@ -25,7 +26,7 @@
       "BOTAO": "Save the PDF"
     },
     "PDF_DIFERENTE": {
-      "FRASE": "The PDF of this policy is different from the record.",
+      "FRASE": "The agent stopped because the PDF of this policy is different from the record.",
       "BOTAO": "Check the PDF"
     },
     "FALTA_DADO": {
@@ -72,7 +73,10 @@
       "BOTAO": "Save",
       "FECHAR": "Close",
       "NAO_LEU": "I could not read this PDF. Choose another one or ask for the policy in the conversation.",
-      "TERMINA": "When the policy ends"
+      "TERMINA": "When the policy ends",
+      "TITULO_DO_PDF": "Save the policy PDF",
+      "APOIO_DO_PDF": "Choose the policy PDF. The agent reads it and answers on its own.",
+      "GUARDANDO": "Saving the PDF..."
     }
   }
 }

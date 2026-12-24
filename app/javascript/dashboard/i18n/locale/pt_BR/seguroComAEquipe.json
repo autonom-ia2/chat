@@ -10,14 +10,15 @@
       "FRASE": "Este seguro é de {nome}?",
       "VER": "Ver o seguro",
       "BOTAO": "É de {nome}",
-      "NAO": "Não é"
+      "NAO": "Não é",
+      "VOLTAR": "Voltar e responder"
     },
     "SEM_SEGURO": {
       "FRASE": "O agente não achou o seguro atual de {nome}.",
       "BOTAO": "Guardar o seguro"
     },
     "NAO_LEU": {
-      "FRASE": "Não deu para ler o PDF. Escolha outro ou peça a apólice na conversa.",
+      "FRASE": "Não consegui ler esse PDF. Escolha outro ou peça a apólice na conversa.",
       "BOTAO": "Escolher outro PDF"
     },
     "SEM_PDF": {
@@ -25,7 +26,7 @@
       "BOTAO": "Guardar o PDF"
     },
     "PDF_DIFERENTE": {
-      "FRASE": "O PDF deste seguro está diferente do cadastro.",
+      "FRASE": "O agente parou porque o PDF deste seguro está diferente do cadastro.",
       "BOTAO": "Conferir o PDF"
     },
     "FALTA_DADO": {
@@ -72,7 +73,10 @@
       "BOTAO": "Guardar",
       "FECHAR": "Fechar",
       "NAO_LEU": "Não consegui ler esse PDF. Escolha outro ou peça a apólice na conversa.",
-      "TERMINA": "Quando o seguro termina"
+      "TERMINA": "Quando o seguro termina",
+      "TITULO_DO_PDF": "Guardar o PDF do seguro",
+      "APOIO_DO_PDF": "Escolha o PDF da apólice. O agente lê e responde sozinho.",
+      "GUARDANDO": "Guardando o PDF..."
     }
   }
 }

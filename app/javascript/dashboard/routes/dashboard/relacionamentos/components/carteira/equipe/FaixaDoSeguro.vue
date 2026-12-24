@@ -47,8 +47,9 @@ const larga = computed(() => width.value >= LARGURA_DE_UMA_LINHA);
 
 const pedindo = computed(() => props.estado === 'pedindo');
 const FRASES = { pronto: 'PRONTO', lendo: 'PRONTO_LENDO', falhou: 'FALHOU' };
+const PEDEM_PDF = ['SEM_SEGURO', 'SEM_PDF'];
 const textos = computed(() =>
-  props.naoLeu && props.motivo === 'SEM_SEGURO' ? 'NAO_LEU' : props.motivo
+  props.naoLeu && PEDEM_PDF.includes(props.motivo) ? 'NAO_LEU' : props.motivo
 );
 const frase = computed(() =>
   ts(pedindo.value ? `${textos.value}.FRASE` : FRASES[props.estado])

@@ -9,8 +9,11 @@ class Carteira::ComAEquipe::Andar
   OPERATE = Autonomia::Agents::Operate
   ESPERA = 5.seconds
   # A recusa que tentar de novo não resolve volta à pergunta que a resolve.
-  PERGUNTA_DA_RECUSA = { 'documento_obrigatorio' => EQUIPE::QUEM, 'cliente_sumiu' => EQUIPE::QUEM, 'seguro_sumiu' => EQUIPE::QUEM,
-                         'leitura_expirou' => EQUIPE::SEM_SEGURO }.freeze
+  PERGUNTA_DA_RECUSA = {
+    'documento_obrigatorio' => EQUIPE::QUEM, 'cliente_sumiu' => EQUIPE::QUEM, 'seguro_sumiu' => EQUIPE::QUEM, 'termo_ambiguo' => EQUIPE::QUEM,
+    'apolice_repetida' => EQUIPE::QUEM, 'leitura_expirou' => EQUIPE::SEM_SEGURO,
+    'arquivo_obrigatorio' => EQUIPE::SEM_PDF, 'arquivo_grande' => EQUIPE::SEM_PDF, 'tipo' => EQUIPE::SEM_PDF
+  }.freeze
   # Quantos seguros têm as coberturas lidas de uma vez, na pergunta que não disse de qual.
   SEGUROS_LIDOS = 3
 
@@ -73,25 +76,38 @@ class Carteira::ComAEquipe::Andar
 
   def nao_leu = perguntar(EQUIPE::SEM_SEGURO, leitura: nil, nao_leu: true)
 
-  # -> nil
+  # O que foi escolhido antes não vale para a pergunta nova. -> nil
   def perguntar(motivo, **novos)
-    seguir(EQUIPE::PEDINDO, motivo: motivo, volta: nil, **novos)
+    seguir(EQUIPE::PEDINDO, motivo: motivo, volta: nil, cliente: nil, anexo: nil, **novos)
     nil
   end
 
-  # O que muda e o passo que diz que mudou ficam juntos. -> o novo passo, ou nil.
+  # -> o novo passo, ou nil.
   def aplicar
-    @conversa.with_lock do
-      next unless ultimo?
-
-      apolice = dados['aplicado'] ? nil : EQUIPE::Aplicar.new(@conversa, @registro).call
-      @registro = EQUIPE.seguir(@registro, EQUIPE::APLICANDO, aplicado: true, volta: nil, **{ apolice: apolice&.id }.compact)
-    end
-    voltar_se_parar if @registro.metadata['passo'] == EQUIPE::APLICANDO
+    mudanca = EQUIPE::Aplicar.new(@conversa, @registro)
+    mudanca.com_o_pdf { mudar(mudanca) }
+    voltar_se_parar if passo == EQUIPE::APLICANDO
   rescue CustomExceptions::CarteiraRecusa => e
     raise unless PERGUNTA_DA_RECUSA.key?(e.codigo)
 
-    perguntar(PERGUNTA_DA_RECUSA[e.codigo], cliente: nil, leitura: nil, apolice: nil)
+    voltar_a_pergunta(PERGUNTA_DA_RECUSA[e.codigo])
+  end
+
+  # O que muda e o passo que diz que mudou ficam juntos.
+  def mudar(mudanca)
+    @conversa.with_lock do
+      next unless ultimo?
+
+      apolice = mudanca.call unless dados['aplicado']
+      @registro = EQUIPE.seguir(@registro, EQUIPE::APLICANDO, aplicado: true, volta: nil, **{ apolice: apolice&.id }.compact)
+    end
+  end
+
+  # -> nil
+  def voltar_a_pergunta(motivo)
+    return perguntar(motivo, nao_leu: true) if motivo == EQUIPE::SEM_PDF
+
+    perguntar(motivo, leitura: nil, apolice: nil, nao_leu: (true if motivo == EQUIPE::SEM_SEGURO))
   end
 
   # Se o processo morrer com a conversa já na mão do agente, este job a devolve à equipe. Se a resposta saiu, ele só encerra. -> o passo.
@@ -104,7 +120,14 @@ class Carteira::ComAEquipe::Andar
     evento = EQUIPE::Evento.new(@registro)
     return fim if evento.motivo_para_calar(@conversa)
     return falhou if @registro.created_at < EQUIPE::TETO.ago
+    return perguntar(EQUIPE::SEM_PDF, aplicado: nil) if pdf_desfeito?
     return ESPERA if esperar?
+
+    falar(evento)
+  end
+
+  # -> nil
+  def falar(evento)
     return perguntar(EQUIPE::PDF_DIFERENTE, aplicado: nil) if pdf_diferente?
 
     falou?(evento) || evento.motivo_para_calar(@conversa) ? fim : falhou
@@ -132,6 +155,11 @@ class Carteira::ComAEquipe::Andar
       Carteira::Coberturas.pedir(seguro, agora: true) unless Carteira::Coberturas.lendo?(seguro) || Carteira::Coberturas.desistiu?(seguro)
     end
     seguros.any? { |seguro| Carteira::Coberturas.lendo?(seguro.reload) }
+  end
+
+  # Quem guardou o PDF o tirou antes de o agente falar.
+  def pdf_desfeito?
+    [EQUIPE::SEM_PDF, EQUIPE::PDF_DIFERENTE].include?(dados['motivo']) && apolice.present? && !apolice.pdf.attached?
   end
 
   def pdf_diferente? = dados['cobertura'] && apolice.present? && Carteira::Pdf::Conferencia.aviso(apolice).present?

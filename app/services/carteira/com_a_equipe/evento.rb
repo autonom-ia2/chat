@@ -25,9 +25,14 @@ class Carteira::ComAEquipe::Evento
   # -> o rótulo do motivo, ou nil quando a volta ainda é devida.
   def motivo_para_calar(conversa)
     return 'resolvida' if conversa.resolved?
-    return 'ja_publicado' if publicado?(conversa)
+    return 'ja_publicado' if publicado?(conversa) || respondeu_ao_cliente?(conversa)
 
     'pessoa_respondeu' if Carteira::ComAEquipe.pessoa_respondeu?(conversa, @registro)
+  end
+
+  # O cliente escreveu de novo, e o agente respondeu no turno dele (Carteira::ComAEquipe::Motivo).
+  def respondeu_ao_cliente?(conversa)
+    Carteira::ComAEquipe.ultimo(conversa)&.metadata.to_h['passo'] == Carteira::ComAEquipe::PASSOU
   end
 
   # O `LIKE` é a peneira; quem decide é o atributo.

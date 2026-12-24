@@ -9,12 +9,23 @@ class Carteira::ComAEquipe::Aplicar
     @user = User.find_by(id: @dados['user'])
   end
 
+  # O PDF da conversa é baixado antes da trava, e fica aberto até a gravação fechar.
+  def com_o_pdf
+    return yield if @dados['anexo'].nil? || @dados['aplicado']
+
+    EQUIPE::PdfDaConversa.new(@conversa, user: @user).abrir(@dados['anexo']) do |pdf|
+      @pdf = pdf
+      yield
+    end
+  end
+
   def call
     return reconhecer if @dados['cliente']
     return guardar if @dados['leitura']
 
     apolice = Carteira::Apolice.find_by(id: @dados['apolice'], account_id: @conversa.account_id) || recusar('seguro_sumiu')
     confirmar(apolice) if @dados['motivo'] == EQUIPE::CONFERIR
+    Carteira::Pdf.new(apolice, user: @user).guardar(@pdf) if @pdf && !apolice.pdf.attached?
     apolice
   end
 
@@ -41,7 +52,13 @@ class Carteira::ComAEquipe::Aplicar
   def por_o_dono(apolices, documento)
     return unless (apolices.filter_map(&:dono_documento) - [documento]).empty?
 
-    apolices.each { |apolice| Carteira::Coberturas.gravar(apolice, dono_documento: documento) if apolice.dono_documento.nil? }
+    sem_duvida(apolices).each { |apolice| Carteira::Coberturas.gravar(apolice, dono_documento: documento) if apolice.dono_documento.nil? }
+  end
+
+  # O que chegou à ficha só pelo e-mail continua em dúvida. Quando todos chegaram assim, vale o que a equipe viu ao escolher: o primeiro.
+  def sem_duvida(apolices)
+    certos = Carteira::SoPeloEmail.fora_dos(Carteira::Apolice.where(id: apolices.map(&:id))).ids
+    apolices.select { |apolice| certos.include?(apolice.id) }.presence || apolices.first(1)
   end
 
   # O CPF que está no PDF passa a valer para o número: é por ele que o agente vê o seguro que ficou noutra ficha, e o da ficha que não

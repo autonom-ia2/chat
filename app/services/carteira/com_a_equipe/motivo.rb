@@ -31,13 +31,22 @@ class Carteira::ComAEquipe::Motivo
   def anotar
     EQUIPE::Documento.lembrar_o_do_cliente(@conversa, cpf_dito) if cpf_dito
     motivo, apolice = o_motivo
-    ultimo = EQUIPE.ultimo(@conversa)
-    return deu_certo(ultimo) if motivo.nil?
+    com_o_ultimo do |ultimo|
+      next deu_certo(ultimo) if motivo.nil?
 
-    registrar(motivo, apolice) unless a_equipe_resolve?(ultimo) || ja_anotado?(ultimo, motivo, apolice)
+      registrar(motivo, apolice) unless a_equipe_resolve?(ultimo) || ja_anotado?(ultimo, motivo, apolice)
+    end
   end
 
   private
+
+  # Na mesma trava do toque da equipe (Carteira::ComAEquipe::Resolver), numa cópia da conversa: a do turno pode ter mudança por gravar.
+  def com_o_ultimo
+    Conversation.transaction do
+      Conversation.lock.find(@conversa.id)
+      yield EQUIPE.ultimo(@conversa)
+    end
+  end
 
   def cpf_dito = (@pedido['cpf'].presence if DISSE_O_CPF.include?(@situacao))
 

@@ -2,13 +2,14 @@
 # relê. Aqui nada muda no seguro nem na ficha: quem aplica é o Carteira::ComAEquipeJob, depois do prazo do "Desfazer".
 #
 # Recusas (CustomExceptions::CarteiraRecusa): `mudou`, `pedido_invalido`, `cliente_sumiu`, `documento_invalido` e as de
-# Carteira::DeFora::Ler e Carteira::ComAEquipe::SeguroLido.
+# Carteira::DeFora::Ler, Carteira::ComAEquipe::SeguroLido e Carteira::ComAEquipe::PdfDaConversa.
 class Carteira::ComAEquipe::Resolver
   EQUIPE = Carteira::ComAEquipe
   # acao => os motivos em que ela cabe
   CABE = {
     'cliente' => [EQUIPE::QUEM], 'confirmar' => [EQUIPE::CONFERIR], 'nao_e' => [EQUIPE::CONFERIR],
-    'ler' => [EQUIPE::QUEM, EQUIPE::SEM_SEGURO], 'completar' => [EQUIPE::FALTA_DADO], 'pronto' => [EQUIPE::SEM_PDF, EQUIPE::PDF_DIFERENTE]
+    'ler' => [EQUIPE::QUEM, EQUIPE::SEM_SEGURO], 'completar' => [EQUIPE::FALTA_DADO], 'anexar' => [EQUIPE::SEM_PDF],
+    'pronto' => [EQUIPE::SEM_PDF, EQUIPE::PDF_DIFERENTE]
   }.freeze
   SEM_DADOS = %w[confirmar nao_e desfazer tentar].freeze
   # O que o "Desfazer" devolve.
@@ -47,7 +48,8 @@ class Carteira::ComAEquipe::Resolver
   def resolver(acao, dados, leitura)
     case acao
     when 'cliente' then escolher(dados['cliente'], dados['documento'])
-    when 'ler' then andar(EQUIPE::LENDO, leitura: leitura.id)
+    when 'ler' then andar(EQUIPE::LENDO, leitura: leitura.id, dono_confirmado: nil, completou: nil)
+    when 'anexar' then anexar(dados['anexo_id'])
     when 'completar' then completar(dados['campos'].to_h)
     when 'pronto' then pronto(dados['nova'])
     when *SEM_DADOS then send(acao)
@@ -89,6 +91,13 @@ class Carteira::ComAEquipe::Resolver
     andar(EQUIPE::PRONTO, completou: faltavam)
   end
 
+  # Um PDF desta conversa, para o seguro que já está na carteira.
+  def anexar(anexo_id)
+    recusar('mudou') unless @estado.vale?
+    anexo = EQUIPE::PdfDaConversa.new(@conversa, user: @user).achar!(anexo_id)
+    andar(EQUIPE::PRONTO, anexo: anexo.id, cliente: nil, leitura: nil)
+  end
+
   # O PDF foi guardado, ou conferido, na tela dele, que tem o próprio "Desfazer". nova: o seguro da renovação, que ficou com o PDF.
   def pronto(nova = nil)
     recusar('mudou') if @estado.vale?
@@ -103,7 +112,7 @@ class Carteira::ComAEquipe::Resolver
     recusar('mudou') unless @estado.pode_desfazer?
     lido.descompletar!(@registro.metadata['completou']) if @estado.item && @registro.metadata['completou']
     EQUIPE.seguir(@registro, EQUIPE::PEDINDO, **DO_PASSO.index_with { nil }, **@registro.metadata['volta'].to_h,
-                  cliente: nil, completou: nil, volta: nil)
+                  cliente: nil, anexo: nil, completou: nil, volta: nil)
   end
 
   # O PDF que ainda não virou seguro passa de novo pela conferência da leitura.
@@ -115,8 +124,7 @@ class Carteira::ComAEquipe::Resolver
 
   def andar(passo, **dados)
     novo = EQUIPE.seguir(@registro, passo, nao_leu: nil, user: @user&.id, com: @conversa.assignee_id.to_i, volta: deste_passo, **dados)
-    espera = passo == EQUIPE::LENDO ? Carteira::ComAEquipeJob::ESPERA : EQUIPE::PARA_DESFAZER
-    ActiveRecord.after_all_transactions_commit { Carteira::ComAEquipeJob.set(wait: espera).perform_later(novo.id) }
+    ActiveRecord.after_all_transactions_commit { Carteira::ComAEquipeJob.set(wait: EQUIPE::PARA_DESFAZER).perform_later(novo.id) }
     novo
   end
 

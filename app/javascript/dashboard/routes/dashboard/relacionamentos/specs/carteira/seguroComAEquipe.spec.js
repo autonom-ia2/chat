@@ -1,11 +1,11 @@
-import { defineComponent, h } from 'vue';
+import { h } from 'vue';
 import { flushPromises, mount } from '@vue/test-utils';
 import { withFullI18n } from 'test-i18n';
 import SeguroComAEquipeAPI from 'dashboard/api/seguroComAEquipe';
 import SegurosAPI from 'dashboard/api/relacionamentosSeguros';
 import { useAlert } from 'dashboard/composables';
 import SeguroComAEquipe from '../../components/carteira/equipe/SeguroComAEquipe.vue';
-import { RELER_EM_MS } from '../../carteira/useSeguroComAEquipe';
+import { RELER_EM_MS, TENTAR_EM_MS } from '../../carteira/useSeguroComAEquipe';
 import { erroHttp } from './apoio';
 
 // A faixa do seguro na conversa (#4148), com o texto de verdade em pt_BR e o
@@ -14,6 +14,9 @@ import { erroHttp } from './apoio';
 // diálogo do PDF e a gaveta têm teste próprio: aqui são pedaços de mentira.
 const irPara = vi.fn();
 vi.mock('vue-router', () => ({ useRouter: () => ({ push: irPara }) }));
+vi.mock('dashboard/composables/store', () => ({
+  useMapGetter: () => ({ value: { maximumFileUploadSize: 40 } }),
+}));
 vi.mock('dashboard/composables', () => ({ useAlert: vi.fn() }));
 vi.mock('dashboard/components-next/dialog/Dialog.vue', async () => ({
   default: (await import('./apoio')).DialogoFalso,
@@ -27,7 +30,7 @@ vi.mock('dashboard/api/seguroComAEquipe', () => ({
   },
 }));
 vi.mock('dashboard/api/relacionamentosSeguros', () => ({
-  default: { seguro: vi.fn() },
+  default: { seguro: vi.fn(), guardarPdf: vi.fn() },
 }));
 
 withFullI18n('pt_BR');
@@ -57,25 +60,26 @@ const estadoDe = (motivo, mais = {}) => ({
 const resposta = estado => ({ data: { seguroComAEquipe: estado } });
 
 const abrirDialogo = vi.fn();
-const DialogoAnexarPdf = defineComponent({
+const DialogoAnexarPdf = {
   name: 'DialogoAnexarPdf',
   setup(_, { expose }) {
     expose({ abrir: abrirDialogo });
     return () => null;
   },
-});
-const GavetaDoSeguro = defineComponent({
+};
+const GavetaDoSeguro = {
   name: 'GavetaDoSeguro',
   props: {
     apoliceId: { type: Number, default: null },
     podeEditar: { type: Boolean, default: false },
+    voltar: { type: String, default: '' },
   },
   setup: props => () =>
     h('div', {
       'data-gaveta': props.apoliceId ?? '',
       'data-pode-editar': String(props.podeEditar),
     }),
-});
+};
 
 const conversa = (mais = {}) => ({
   id: CONVERSA,
@@ -167,7 +171,7 @@ describe('o que a faixa diz', () => {
     ],
     [
       'PDF_DIFERENTE',
-      'O PDF deste seguro está diferente do cadastro.',
+      'O agente parou porque o PDF deste seguro está diferente do cadastro.',
       'Conferir o PDF',
     ],
     [
@@ -278,6 +282,7 @@ describe('Este seguro é dele?', () => {
     expect(gaveta().props()).toMatchObject({
       apoliceId: 12,
       podeEditar: false,
+      voltar: 'Voltar e responder',
     });
     expect(peca.find('[data-nao-e]').exists()).toBe(false);
 
@@ -386,7 +391,7 @@ describe('Guardar o seguro', () => {
 
   it('o PDF que não deu para ler é dito na faixa, com a janela já fechada', async () => {
     await montar(estadoDe('SEM_SEGURO', { naoLeu: true }));
-    expect(faixa().text()).toContain('Não deu para ler o PDF.');
+    expect(faixa().text()).toContain('Não consegui ler esse PDF.');
     expect(peca.find('[data-resolver]').text()).toBe('Escolher outro PDF');
   });
 
@@ -424,6 +429,56 @@ describe('o PDF do seguro que já está na carteira', () => {
       acao: 'pronto',
       evento: 7,
     });
+  });
+
+  const comPdfNaConversa = async () => {
+    SeguroComAEquipeAPI.arquivos.mockResolvedValue({
+      data: {
+        arquivos: [
+          { id: 9, nome: 'apolice.pdf', quando: 1790000000, doCliente: true },
+        ],
+      },
+    });
+    await montar(estadoDe('SEM_PDF', { apoliceId: 12, seguro: SEGURO }));
+    await tocar('[data-resolver]');
+  };
+  const janela = () => peca.find('[data-guardar-o-seguro]');
+
+  it('o que o cliente mandou é um toque, sem baixar nem enviar de novo', async () => {
+    await comPdfNaConversa();
+    expect(abrirDialogo).not.toHaveBeenCalled();
+    expect(janela().text()).toContain('Guardar o PDF do seguro');
+    await tocar('[data-pdf="9"]');
+    expect(SeguroComAEquipeAPI.agir).toHaveBeenCalledWith(CONVERSA, {
+      acao: 'anexar',
+      evento: 7,
+      anexoId: 9,
+    });
+    expect(janela().exists()).toBe(false);
+  });
+
+  it('o do aparelho é guardado no seguro, e a janela diz que está guardando', async () => {
+    await comPdfNaConversa();
+    let guardou;
+    SegurosAPI.guardarPdf.mockReturnValue(
+      new Promise(resolver => {
+        guardou = resolver;
+      })
+    );
+    const arquivo = new File(['%PDF-1.4'], 'a.pdf', {
+      type: 'application/pdf',
+    });
+    peca.findComponent({ name: 'EscolherPdf' }).vm.$emit('arquivo', arquivo);
+    await flushPromises();
+    expect(SegurosAPI.guardarPdf).toHaveBeenCalledWith(12, arquivo);
+    expect(janela().attributes('data-etapa')).toBe('guardando');
+    guardou({ data: { id: 12 } });
+    await flushPromises();
+    expect(SeguroComAEquipeAPI.agir).toHaveBeenCalledWith(CONVERSA, {
+      acao: 'pronto',
+      evento: 7,
+    });
+    expect(janela().exists()).toBe(false);
   });
 
   it('diferente do cadastro: fechar sem mexer não manda nada; conferido, manda', async () => {
@@ -536,6 +591,30 @@ describe('depois do toque', () => {
     await vi.advanceTimersByTimeAsync(RELER_EM_MS);
     await flushPromises();
     expect(faixa().exists()).toBe(false);
+  });
+
+  it('a primeira leitura que cai é tentada de novo; a recusada, não', async () => {
+    SeguroComAEquipeAPI.ler.mockRejectedValueOnce(new Error('caiu'));
+    SeguroComAEquipeAPI.ler.mockResolvedValue(resposta(estadoDe('QUEM')));
+    peca = mount(SeguroComAEquipe, {
+      props: { conversa: conversa() },
+      global: { stubs: { DialogoAnexarPdf, GavetaDoSeguro } },
+    });
+    await flushPromises();
+    expect(faixa().exists()).toBe(false);
+    await vi.advanceTimersByTimeAsync(TENTAR_EM_MS);
+    await flushPromises();
+    expect(faixa().exists()).toBe(true);
+
+    vi.clearAllMocks();
+    SeguroComAEquipeAPI.ler.mockRejectedValue(erroHttp(404, {}));
+    peca = mount(SeguroComAEquipe, {
+      props: { conversa: conversa() },
+      global: { stubs: { DialogoAnexarPdf, GavetaDoSeguro } },
+    });
+    await flushPromises();
+    await vi.advanceTimersByTimeAsync(TENTAR_EM_MS * 2);
+    expect(SeguroComAEquipeAPI.ler).toHaveBeenCalledOnce();
   });
 
   it('a conexão que cai diz o que houve, e o botão continua ali', async () => {

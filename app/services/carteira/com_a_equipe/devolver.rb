@@ -46,14 +46,14 @@ class Carteira::ComAEquipe::Devolver
     @conversa.with_lock do
       next if @conversa.resolved? || outra_pessoa_assumiu?
 
-      Redis::Alfred.set(chave, @conversa.assignee_id.to_i, ex: 1.day.to_i)
+      Redis::Alfred.set(chave, @conversa.assignee_id.to_i, ex: 7.days.to_i)
       Conversations::AssignmentService.new(conversation: @conversa, assignee_id: vinculo.agent_bot_id, assignee_type: 'AgentBot').perform
     end
   end
 
-  # `com`: quem estava com ela no toque (0: ninguém).
+  # `com`: quem estava com ela no toque (0: ninguém). `user`: quem tocou.
   def outra_pessoa_assumiu?
-    @conversa.assignee_id.present? && @conversa.assignee_id != @registro.metadata['com']
+    @conversa.assignee_id.present? && @registro.metadata.values_at('com', 'user').exclude?(@conversa.assignee_id)
   end
 
   def chave = format(PESSOA, origem: @registro.metadata['origem'])

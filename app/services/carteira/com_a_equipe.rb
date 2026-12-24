@@ -7,6 +7,7 @@
 # - `Clientes`: a busca de "Quem é este cliente?";
 # - `Resolver`: o toque de quem resolve, e o "Desfazer";
 # - `PdfResolvido`: o PDF que faltava foi guardado ou conferido, por qualquer tela;
+# - `PdfDaConversa`: o PDF que o cliente mandou, para o seguro que está sem ele;
 # - `SeguroLido`: o PDF do seguro que faltava, lido (Carteira::DeFora::Ler) e guardado na ficha do cliente;
 # - `Andar` (Carteira::ComAEquipeJob): espera a leitura, aplica o que foi resolvido e devolve a conversa ao agente.
 #
