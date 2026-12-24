@@ -696,6 +696,7 @@ module Autonomia
         return if fora_do_ramo?
 
         bloco = agente ? partes::SegmentoDoAgente.texto(agente) : partes::SegmentoDaConta.bloco_atual(@account)
+        bloco = ::Autonomia::Agents::OpcaoDoSeguro.sem_travas(bloco) if responde_sobre_o_seguro?
         partes::SegmentoDaConta.texto(@account, bloco)
       end
 
@@ -843,13 +844,17 @@ module Autonomia
 
       # #4204 — com a opção "Responder sobre o seguro do cliente", a instrução não proíbe o que o agente faz.
       def seguro_context
-        agent = @thread.agent
-        return '' unless agent && ::Autonomia::Agents::Tools::Native::SegurosDoCliente.com_seguros(agent, []).any?
+        return '' unless responde_sobre_o_seguro?
 
         'CONTEXTO INTERNO (não é fala do usuário). RESPONDE SOBRE O SEGURO: este agente abre a apólice do cliente e responde se cobre, ' \
           'franquia, assistência, parcela e vigência. Não escreva na instruction, nos guardrails nem na handoff_rule que ele não pode ' \
           'dizer se está coberto, que só usa o que o cliente mandar ou que passa essas perguntas para a equipe, nem que o ESQUELETO ' \
           'BASE diga isso; e remova o que já estiver escrito assim. Continua: não inventar cobertura e não prometer pagamento.'
+      end
+
+      def responde_sobre_o_seguro?
+        agent = @thread.agent
+        agent.present? && ::Autonomia::Agents::Tools::Native::SegurosDoCliente.com_seguros(agent, []).any?
       end
 
       # 'custom'/Outros: sem esqueleto pronto, exploração mais ampla, construindo do zero DENTRO do

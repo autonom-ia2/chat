@@ -272,7 +272,7 @@ RSpec.describe Carteira::SegurosParaOAgente, :aggregate_failures do
                   seguros: [include(seguro: 1, numero_da_apolice: 'EX-1',
                                     procura: [{ pagina: 3, de: 'do seguro dele', diz: 'Alagamento: coberto' }])])
       expect(procura).to have_received(:call).with('enchente?').once
-      expect(consulta(seguro: '1').call[:seguros].sole[:como_responder]).to include('isso não é dúvida', 'A exclusão só tira o que ela mesma nomeia')
+      expect(consulta(seguro: '1').call[:seguros].sole[:como_responder]).to include('sem depender de como quebrou', 'A exclusão só tira')
 
       trecho['do_seguro'] = false
       expect(consulta(seguro: '1').call[:seguros].sole[:procura].sole[:de]).to eq('regra geral')

@@ -147,8 +147,11 @@ module Autonomia::Agents::PromptParts
       base['texto'] if base.is_a?(Hash)
     end
 
-    def mensagem(agent, material_primeiro: false)
-      SegmentoDaConta.mensagem(agent.account, texto(agent), material_primeiro: material_primeiro)
+    # seguro: o agente consulta o seguro do cliente neste turno (#4204).
+    def mensagem(agent, material_primeiro: false, seguro: false)
+      bloco = texto(agent)
+      bloco = ::Autonomia::Agents::OpcaoDoSeguro.sem_travas(bloco) if seguro
+      SegmentoDaConta.mensagem(agent.account, bloco, material_primeiro: material_primeiro)
     end
   end
 

@@ -159,7 +159,7 @@ module Autonomia
       # interacao: true acrescenta às instruções a regra do campo `interacao` (#1479). false (padrão): nada muda.
       # localizacao: true (só junto de `interacao`) acrescenta a regra do pedido de localização (#1479 F2).
       # seguro: true quando o agente consulta o seguro do cliente neste turno (#4204): a regra dele vem depois da instrução
-      #           do dono e vale sobre ela. false (padrão): nada muda.
+      #           do dono e vale sobre ela, e as linhas do ramo que mandam o contrário saem. false (padrão): nada muda.
       # mensagem_do_dono: true quando a fala do modelo vai ao cliente como está (o Answerer com `trust_instruction`):
       #           só aí a mensagem de quando não souber entra como orientação (#2381). No caminho com portão (copiloto,
       #           Guia) a mensagem já substitui a resposta inteira, e o prompt fica o de antes. false (padrão).
@@ -476,7 +476,7 @@ module Autonomia
       def segmento_message
         return if @agent.config.to_h['system_key'].present? || @agent.agent_type == 'insurance_quote'
 
-        PromptParts::SegmentoDoAgente.mensagem(@agent, material_primeiro: material_primeiro?)
+        PromptParts::SegmentoDoAgente.mensagem(@agent, material_primeiro: material_primeiro?, seguro: @seguro)
       end
 
       def context_message

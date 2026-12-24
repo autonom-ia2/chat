@@ -122,6 +122,30 @@ RSpec.describe Autonomia::Agents::Tools::Native::SegurosDoCliente, :aggregate_fa
       expect(instrucoes.call(trust_instruction: true)).not_to include(regra)
     end
 
+    # #4204: o texto do ramo com que o agente nasceu também mandava passar para a equipe.
+    it 'com a consulta no turno, as travas do texto do ramo não vão ao modelo; sem a opção, o pedido é o de sempre' do
+      opcao = Autonomia::Agents::OpcaoDoSeguro
+      textos = Autonomia::Segmentos::Bloco::TEXTOS.select { |segmento, _| segmento.start_with?('seguros/') }.values
+      expect(opcao::TRAVAS_DO_RAMO - textos.flat_map { |texto| texto.lines.map(&:strip) }).to be_empty
+
+      textos.each do |texto|
+        agent.update!(config: agent.config.merge('base' => { 'segmento' => 'seguros/corretora', 'versao' => 'v', 'texto' => texto }))
+        pedido = lambda do |ligado|
+          Autonomia::Agents::Answerer.new(agent: ligar_o_seguro_no!(agent, ligado: ligado).reload, query: 'cobre?', trust_instruction: true)
+                                     .send(:montar_prompt, []).then { |prompt| [prompt.instructions, prompt.input] }
+        end
+        account.disable_features!(described_class::FLAG)
+        sem_a_opcao_existir = pedido.call(false)
+        account.enable_features!(described_class::FLAG)
+
+        expect(pedido.call(false)).to eq(sem_a_opcao_existir)
+        expect(sem_a_opcao_existir.to_json).to include(texto.to_json[1..-2])
+        com_a_opcao = pedido.call(true).last.to_json
+        expect(opcao::TRAVAS_DO_RAMO.select { |trava| com_a_opcao.include?(trava.to_json[1..-2]) }).to be_empty
+        expect(com_a_opcao).to include('CONTEXTO DA CONTA')
+      end
+    end
+
     it 'no turno: o atendimento no WhatsApp oficial e o Testar; não o Copiloto nem os outros canais' do
       no_turno = lambda do |confia, conversation = nil|
         entrega = conversation && Autonomia::Agents::Tools::Delivery.new(conversation: conversation, agent_inbox: nil, origin_message_id: 1)
