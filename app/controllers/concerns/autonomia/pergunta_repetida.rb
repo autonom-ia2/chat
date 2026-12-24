@@ -14,18 +14,19 @@ module Autonomia::PerguntaRepetida
     ::Autonomia::Guide::Turno.de(Current.account, Current.user).find_by(pedido_id: pedido_da_tela) if pedido_da_tela
   end
 
-  # A tela segue esperando pelo pedido que já existe. Se a primeira ida parou antes de o Guia receber, ela termina aqui.
+  # A tela segue esperando pelo pedido que já existe. Se a primeira ida parou no meio, ela termina aqui: quem sabe se
+  # parou é o `Encaminhamento`, com a conversa travada.
   # `repetida`: o pedido é de antes, e a tela não o toma pelo que está em curso.
   def receber_de_novo(turno)
     aberta = levar_para_a_conversa_aberta(turno)
-    if chegou_ao_guia?(turno)
-      repor_o_desfecho(turno)
-      return aceitar(turno.pedido_id, aberta, turno.junto_de, repetida: true)
+    if ainda_vai_ao_guia?(turno)
+      return encaminhar(turno.pedido_id, turno.conversa, turno.conversa.historico(exceto: turno.pedido_id),
+                        { repetida: true, conversa_id: aberta.id }, mensagem: com_as_juntas(turno))
     end
 
-    ::Autonomia::Guide::Turno.reabrir(turno.pedido_id)
-    encaminhar(turno.pedido_id, turno.conversa, turno.conversa.historico(exceto: turno.pedido_id),
-               mensagem: com_as_juntas(turno), na_tela: aberta)
+    quem_responde = turno.junto_de ? turno.conversa.turnos.find_by(pedido_id: turno.junto_de) : turno
+    repor_o_desfecho(quem_responde) if quem_responde
+    aceitar(turno.pedido_id, aberta, turno.junto_de, repetida: true)
   end
 
   # A pergunta seguinte cobre as mensagens que a pessoa escreveu antes dela (`ChatJob#seguir`): vão todas outra vez.
@@ -59,13 +60,12 @@ module Autonomia::PerguntaRepetida
     turno.conversa.turnos.da_mesma_pergunta(turno).where.not(id: turno.id)
   end
 
-  # Só vai para a fila outra vez a pergunta em que ninguém trabalhou: a que o envio não conseguiu pôr lá, e a que parou
-  # antes de abrir o pedido. O que o Guia começou pode ter mexido na conta: a tela recebe o desfecho.
-  def chegou_ao_guia?(turno)
-    return false if turno.nao_entrou_na_fila?
-    return true unless turno.pendente?
+  # Em andamento, ou sem ninguém ter trabalhado nela: o `Encaminhamento` diz qual. A que o Guia começou e falhou, ou se
+  # perdeu até o pedido vencer, pode ter mexido na conta: não se refaz, e a tela recebe o desfecho.
+  def ainda_vai_ao_guia?(turno)
+    return turno.nao_entrou_na_fila? unless turno.pendente?
 
-    pedido_guardado(turno).present? || turno.created_at < ::Autonomia::Guide::Pedido::VALIDADE.ago
+    pedido_guardado(turno).present? || turno.created_at >= ::Autonomia::Guide::Pedido::VALIDADE.ago
   end
 
   # O pedido vence em 30 minutos; o desfecho fica no turno, e quem volta depois disso ainda o recebe. O trabalho que
@@ -139,6 +139,32 @@ module Autonomia::PerguntaRepetida
 
   def pedido_guardado(turno)
     ::Autonomia::Guide::Pedido.ler(turno.pedido_id, account: Current.account, user: Current.user)
+  end
+
+  # O turno nasce antes do encaminhamento: se a mensagem entrar no trabalho em curso, ele fica junto daquele pedido
+  # (`Turno.juntar`). A conversa nova e o turno, juntos: a ida repetida não deixa uma conversa vazia na lista.
+  # -> [turno, histórico], ou nil quando a conversa não é de quem perguntou.
+  def abrir_turno
+    ::Autonomia::Guide::Turno.transaction do
+      conversa = conversa_do_pedido
+      next if conversa.nil?
+
+      historico = historico_de(conversa)
+      [::Autonomia::Guide::Turno.abrir(conversa: conversa, pedido_id: pedido_da_tela || SecureRandom.uuid, pergunta: params[:message],
+                                       tela: params[:route_context], anexos: params[:anexos]), historico]
+    end
+  end
+
+  # O trabalho em curso (a mensagem do meio) ou um Guia novo (`Encaminhamento`). Não deu para saber qual: o turno
+  # termina em falha — ao reabrir, a conversa mostra o "Tentar de novo" — e a tela diz que não deu.
+  def encaminhar(pedido, conversa, historico, extra = {}, mensagem: params[:message].to_s)
+    junto_de = ::Autonomia::Guide::Encaminhamento.encaminhar(pedido, conversa: conversa, junto_de: params[:junto_de].to_s,
+                                                                     pergunta: pergunta(historico, mensagem),
+                                                                     procurar: params[:acompanha_outro].present?)
+    aceitar(pedido, conversa, junto_de, extra)
+  rescue ::Autonomia::Guide::Encaminhamento::Ocupado, Redis::BaseError => e
+    ::Autonomia::Guide::Turno.nao_entrou_na_fila(pedido, e)
+    head :service_unavailable
   end
 
   def aceitar(pedido, conversa, junto_de, extra = {})

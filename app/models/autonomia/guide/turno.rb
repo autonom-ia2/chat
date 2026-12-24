@@ -75,7 +75,10 @@ class Autonomia::Guide::Turno < ApplicationRecord
 
       # Travado: a pergunta repetida pode estar levando o turno para outra conversa, e a fila vai com ele.
       turno.with_lock do
-        turno.update!(desfecho(dados).merge(diagnostico: com_graficos(diagnostico, dados[:graficos])))
+        # A execução em que nenhum passo terminou não vai para a tela, mas o turno continua ligado a ela: é onde está o que
+        # ficou na dúvida (`SemConfirmar`).
+        campos = desfecho(dados).reject { |campo, valor| campo == :execution_id && valor.nil? }
+        turno.update!(campos.merge(diagnostico: com_graficos(diagnostico, dados[:graficos])))
         ::Autonomia::Guide::FilaDeAcoes.guardar(turno, dados[:acao])
       end
     rescue StandardError => e
@@ -95,15 +98,19 @@ class Autonomia::Guide::Turno < ApplicationRecord
       Rails.logger.warn("[autonomia][guide][turno] juntar pedido=#{pedido_id} #{e.class}")
     end
 
+    def falhou?(pedido_id) = exists?(pedido_id: pedido_id, status: FALHOU)
+
     # O que o Guia fez antes de cair fica no turno, como em `concluir`: a execução some em 5 dias, e a conversa não. O
     # acesso com que ele agiu também fica (`Contexto#abrir_execucao`).
     def falhar(pedido_id, diagnostico)
       turno = find_by(pedido_id: pedido_id)
       return if turno.nil?
 
+      pelo_dado = ::Autonomia::Guide::RegistroDoPasso.fechar!(turno.execucao) ? pelo_feito(turno.execucao) : {}
       feito = turno.execucao ? { passos: turno.execucao.resumo['passos'] } : {}
       acesso = turno.diagnostico.to_h.slice(::Autonomia::Guide::AcessoDoTurno::CHAVE)
-      turno.update!(status: FALHOU, diagnostico: acesso.merge(diagnostico), **feito)
+      turno.update!(status: FALHOU, diagnostico: acesso.merge(diagnostico), **feito, **pelo_dado,
+                    **::Autonomia::Guide::SemConfirmar.new(turno).no_turno)
     rescue StandardError => e
       Rails.logger.warn("[autonomia][guide][turno] falhar pedido=#{pedido_id} #{e.class}")
     end
@@ -115,6 +122,11 @@ class Autonomia::Guide::Turno < ApplicationRecord
     end
 
     private
+
+    # O banco mostrou que foi feito: a pessoa lê isso no lugar da falha.
+    def pelo_feito(execucao)
+      { status: PRONTO, resposta: ::Autonomia::Guide::RespostaDoFeito.new(execucao.resumo).texto }
+    end
 
     def desfecho(resultado)
       execucao = resultado[:execucao].to_h.with_indifferent_access
@@ -149,6 +161,29 @@ class Autonomia::Guide::Turno < ApplicationRecord
     end
   end
 
+  def pendente? = status == PENDENTE
+
+  # O Guia já tinha respondido (ou desistido) quando o processo caiu: a resposta guardada é a que a tela recebe, sem
+  # perguntar ao modelo de novo (`ChatJob`).
+  def respondido? = [PRONTO, RETIDO, FALHOU].include?(status)
+
+  def resultado
+    feita = execucao_para_tela
+    ::Autonomia::Guide::Chat::Result.new(
+      text: resposta, navigation: navegacoes.first, navigations: navegacoes, artigo: artigos.first, artigos: artigos,
+      acao: acao_com_a_fila, execucao: feita, tarefa: tarefa_para_tela, graficos: graficos,
+      revisao: revisao_para_tela, available: status != FALHOU, retido: (true if status == RETIDO), escalate: false,
+      do_servidor: diagnostico.to_h.values_at('erro', 'falha').any?(&:present?)
+    )
+  end
+
+  # A ação deste turno com as que esperam a vez depois dela.
+  def acao_com_a_fila
+    return if acao.nil?
+
+    acao_para_tela(::Autonomia::Guide::FilaDeAcoes.new(conversa.turnos.da_mesma_pergunta(self).order(:created_at, :id).to_a).proximas(self))
+  end
+
   # A ida e a volta deste turno, no formato do histórico do Guia. O aviso (#935) não tem pergunta, e o
   # Guia lê o número dele para achar o sinal em `autonomia/avisos`.
   def mensagens
@@ -172,11 +207,6 @@ class Autonomia::Guide::Turno < ApplicationRecord
   def junto_de
     diagnostico.is_a?(Hash) ? diagnostico['junto_de'] : nil
   end
-
-  def pendente? = status == PENDENTE
-
-  # O trabalho do Guia terminou: com resposta, sem ela ou em falha.
-  def respondido? = [PRONTO, RETIDO, FALHOU].include?(status)
 
   def nao_entrou_na_fila?
     status == FALHOU && diagnostico.is_a?(Hash) && diagnostico['nao_entrou_na_fila'] == true
@@ -228,7 +258,7 @@ class Autonomia::Guide::Turno < ApplicationRecord
   # execução existe, a tela recebe o resumo ao vivo (com o botão de desfazer).
   # Depois, só o que foi feito.
   def execucao_para_tela
-    return execucao.resumo if execucao.present?
+    return execucao.resumo_do_feito if execucao.present?
     return nil if passos.blank?
 
     { 'passos' => passos, 'vencida' => true }

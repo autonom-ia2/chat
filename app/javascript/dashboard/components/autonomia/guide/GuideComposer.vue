@@ -95,6 +95,8 @@ const emit = defineEmits([
   'semMicrofone',
   'gravacaoFalhou',
   'gravando',
+  // A pessoa mandou o áudio; ele ainda pode esperar o Guia terminar.
+  'falou',
   'limiteDeAnexos',
 ]);
 
@@ -273,6 +275,7 @@ const enviarGravacao = () => {
     return;
   }
   if (voz.value !== 'gravando') return;
+  emit('falou');
   voz.value = 'finalizando';
   gravadorRef.value?.stopRecording();
 };

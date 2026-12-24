@@ -483,6 +483,29 @@ describe('a conversa por voz no painel do Guia', () => {
       expect(falso.push).toHaveBeenCalledTimes(1);
     });
 
+    it('com o Guia trabalhando em outra aba, a voz conta a resposta das duas', async () => {
+      AutonomiaGuideAPI.chat.mockResolvedValue({
+        data: { id: 'meu', status: 'pending', junto_de: 'da-outra-aba' },
+      });
+      await conversar();
+      expect(await pedir()).toBe('Pronto.');
+      expect(AutonomiaGuideAPI.resposta.mock.calls[0][0]).toBe('da-outra-aba');
+      expect(store.messages[0].trabalho).toBe('da-outra-aba');
+    });
+
+    it('tirou a etiqueta da tela: só o pedido falado seguinte vai sem ela', async () => {
+      await conversar();
+      mockAberto.value = true;
+      await flushPromises();
+      montados[0]
+        .findComponent({ name: 'GuideEtiquetaTela' })
+        .vm.$emit('remover');
+      await pedir();
+      await pedir();
+      const telas = AutonomiaGuideAPI.chat.mock.calls.map(([{ tela }]) => tela);
+      expect(telas).toEqual([undefined, expect.any(Object)]);
+    });
+
     it('com a pessoa no meio de um formulário, conta mas não troca a tela', async () => {
       await conversar();
       const campo = document.createElement('input');

@@ -1160,6 +1160,29 @@ describe('AutonomiaGuideContainer', () => {
     expect(findByLabel(wrapper, 'Ir para a tela 2')).toBeTruthy();
   });
 
+  // #4083 — o servidor não confirmou uma ação: o botão diz o que a pessoa vai ver.
+  it.each([
+    ['sozinha', [], ['Ver a conversa com Rita']],
+    [
+      'com outra tela',
+      ['TELA_A'],
+      ['Ver a conversa com Rita', 'Ir para: Etiquetas'],
+    ],
+  ])('uses the server button text as is (%s)', async (_, outras, botoes) => {
+    const store = useAutonomiaGuideStore();
+    store.addAssistantMessage({
+      content: 'Não deu para confirmar.',
+      navigations: [
+        { ...TELA_B, botao: 'Ver a conversa com Rita' },
+        ...outras.map(() => TELA_A),
+      ],
+    });
+    wrapper = mountGuide({ t: tComInterpolacao });
+    await flushPromises();
+
+    botoes.forEach(texto => expect(findByLabel(wrapper, texto)).toBeTruthy());
+  });
+
   // Exercita o filtro de `telasValidas`: uma rota que o roteador recusa (fora
   // do registro do Guia) não vira botão nem quebra as outras.
   it('drops a screen the router refuses to resolve, keeping the valid ones', async () => {
@@ -1514,6 +1537,93 @@ describe('AutonomiaGuideContainer — voz e anexos', () => {
     expect(balao.text()).toContain('quantos leads eu tenho');
   });
 
+  // #4197 — "mova esses" falado: vale o que estava na tela quando a pessoa mandou o áudio.
+  it('a pessoa muda de tela enquanto o áudio vira texto: vai a tela de quando ela falou', async () => {
+    pedidoAberto();
+    let transcrito;
+    AutonomiaGuideAPI.transcrever.mockReturnValue(
+      new Promise(pronto => {
+        transcrito = pronto;
+      })
+    );
+    const antes = rotaAtual.name;
+    rotaAtual.name = 'crm_kanban_index';
+    wrapper = mountGuide();
+    composer().props('onEnviarVoz')({ audio, duracao: 4 });
+    rotaAtual.name = 'agent_list';
+    transcrito({ data: { texto: 'mova esses' } });
+    await flushPromises();
+    rotaAtual.name = antes;
+
+    expect(AutonomiaGuideAPI.chat).toHaveBeenCalledWith(
+      expect.objectContaining({
+        message: 'mova esses',
+        routeContext: 'crm_kanban_index',
+      })
+    );
+  });
+
+  it('o áudio que esperou o Guia terminar leva a tela do toque de enviar', async () => {
+    pedidoAberto();
+    AutonomiaGuideAPI.transcrever.mockResolvedValue({
+      data: { texto: 'mova esses' },
+    });
+    const antes = rotaAtual.name;
+    rotaAtual.name = 'crm_kanban_index';
+    wrapper = mountGuide();
+    composer().vm.$emit('gravando', true);
+    composer().vm.$emit('falou');
+    rotaAtual.name = 'agent_list';
+    composer().props('onEnviarVoz')({ audio, duracao: 4 });
+    composer().vm.$emit('gravando', false);
+    await flushPromises();
+    rotaAtual.name = antes;
+
+    expect(AutonomiaGuideAPI.chat).toHaveBeenCalledWith(
+      expect.objectContaining({ routeContext: 'crm_kanban_index' })
+    );
+  });
+
+  it('a tela tirada enquanto o áudio esperava não vai com ele', async () => {
+    pedidoAberto();
+    AutonomiaGuideAPI.transcrever.mockResolvedValue({
+      data: { texto: 'mova esses' },
+    });
+    wrapper = mountGuide();
+    composer().vm.$emit('gravando', true);
+    composer().vm.$emit('falou');
+    wrapper.findComponent({ name: 'GuideEtiquetaTela' }).vm.$emit('remover');
+    composer().props('onEnviarVoz')({ audio, duracao: 4 });
+    composer().vm.$emit('gravando', false);
+    await flushPromises();
+
+    const [enviado] = AutonomiaGuideAPI.chat.mock.lastCall;
+    expect(enviado.routeContext).toBe(rotaAtual.name);
+    expect(enviado.tela).toBeUndefined();
+  });
+
+  it('o áudio apagado não deixa a tela dele para o próximo', async () => {
+    pedidoAberto();
+    AutonomiaGuideAPI.transcrever.mockResolvedValue({
+      data: { texto: 'mova esses' },
+    });
+    const antes = rotaAtual.name;
+    rotaAtual.name = 'crm_kanban_index';
+    wrapper = mountGuide();
+    composer().vm.$emit('gravando', true);
+    composer().vm.$emit('falou');
+    composer().vm.$emit('gravando', false);
+    await flushPromises();
+    rotaAtual.name = 'agent_list';
+    composer().props('onEnviarVoz')({ audio, duracao: 4 });
+    await flushPromises();
+    rotaAtual.name = antes;
+
+    expect(AutonomiaGuideAPI.chat).toHaveBeenCalledWith(
+      expect.objectContaining({ routeContext: 'agent_list' })
+    );
+  });
+
   it('transcrição que falha: erro no balão, nada pedido, e tentar de novo funciona', async () => {
     pedidoAberto();
     AutonomiaGuideAPI.transcrever
@@ -1853,6 +1963,20 @@ describe('AutonomiaGuideContainer — voz e anexos', () => {
       expect(segunda.pedidoId).toBe(primeira.pedidoId);
       expect(segunda.arquivos).toEqual(['foto-1']);
       expect(guia().messages.map(m => m.texto)).toEqual(['usa este logo']);
+    });
+
+    it('a foto que entrou no trabalho de outra aba recebe a resposta dele', async () => {
+      await anexar('logo.png');
+      await mandar('usa este logo');
+      AutonomiaGuideAPI.chat.mockResolvedValueOnce({
+        data: { id: 'nova', status: 'pending', junto_de: 'de-outra-aba' },
+      });
+      subidas[0].pronto('foto-1');
+      await flushPromises();
+      await esperarUmaBusca();
+      await flushPromises();
+
+      expect(AutonomiaGuideAPI.resposta).toHaveBeenCalledWith('de-outra-aba');
     });
 
     it('a repetida é de antes: o "pare" vai para o pedido em curso', async () => {
@@ -2890,6 +3014,25 @@ describe('AutonomiaGuideContainer — embutido', () => {
       ).toEqual(['usa este logo', 'Pronto.']);
     });
 
+    it('subiu e entrou no trabalho de outra aba: o painel busca a resposta dele', async () => {
+      AutonomiaGuideAPI.chat.mockResolvedValue({
+        data: { id: 'nova', status: 'pending', junto_de: 'de-outra-aba' },
+      });
+      AutonomiaGuideAPI.resposta.mockResolvedValue({
+        data: { status: 'done', available: true, text: 'Pronto.' },
+      });
+      await enviarESair();
+      subida.resolve({ data: { signed_id: 'foto-1' } });
+      await flushPromises();
+      await esperarUmaBusca();
+      await flushPromises();
+
+      expect(AutonomiaGuideAPI.resposta).toHaveBeenCalledWith('de-outra-aba');
+      expect(
+        useAutonomiaGuideStore().messages.map(m => m.message.content)
+      ).toEqual(['usa este logo', 'Pronto.']);
+    });
+
     it('duas perguntas próprias: o painel busca a resposta das duas, na ordem', async () => {
       URL.createObjectURL = vi.fn(() => 'blob:local');
       URL.revokeObjectURL = vi.fn();
@@ -3161,7 +3304,10 @@ describe('AutonomiaGuideContainer — embutido', () => {
         status: 'done',
         available: true,
         text: 'Montei a automação.',
-        navigations: [{ route: 'automacoes_lista' }],
+        navigations: [
+          { route_name: 'automacoes_lista', params: {} },
+          { route_name: 'labels_list', params: {}, botao: 'Ver a conversa' },
+        ],
       },
     });
     wrapper = montarEmbutido({
@@ -3179,6 +3325,8 @@ describe('AutonomiaGuideContainer — embutido', () => {
 
     expect(wrapper.find('[data-respostas-rapidas]').exists()).toBe(true);
     expect(wrapper.text()).not.toContain('AUTONOMIA_GUIDE.GO_TO_SCREEN');
+    // #4083 — o que ficou na dúvida leva a pessoa a conferir até aqui.
+    expect(wrapper.text()).toContain('Ver a conversa');
     expect(
       wrapper.findComponent({ name: 'GuideUserMessage' }).props('destaque')
     ).toBe(true);
@@ -3630,6 +3778,29 @@ describe('AutonomiaGuideContainer — nunca no escuro', () => {
     ]);
   });
 
+  // #4083 — esta aba não sabia que o Guia trabalhava em outra: a pergunta entrou
+  // no pedido de lá, e a resposta dele aparece aqui também.
+  it('a pergunta que entrou no trabalho de outra aba recebe a resposta dele', async () => {
+    AutonomiaGuideAPI.chat.mockResolvedValueOnce({
+      data: { id: 'pedido-2', status: 'pending', junto_de: 'pedido-1' },
+    });
+    AutonomiaGuideAPI.resposta.mockResolvedValue({
+      data: { status: 'done', available: true, text: 'Você tem 3 funis.' },
+    });
+    wrapper = mountGuide();
+
+    await perguntar(wrapper, 'quantos funis?');
+    await esperarUmaBusca();
+    await flushPromises();
+
+    expect(AutonomiaGuideAPI.chat.mock.calls[0][0].pedidoId).toBeTruthy();
+    expect(AutonomiaGuideAPI.resposta).toHaveBeenCalledWith('pedido-1');
+    expect(conteudos()).toEqual([
+      ['user', 'quantos funis?'],
+      ['assistant', 'Você tem 3 funis.'],
+    ]);
+  });
+
   // A mensagem chegou depois da última rodada: a resposta do pedido fica antes
   // dela, e a tela segue esperando a pergunta seguinte.
   it('mensagem que chegou depois da última rodada vira a pergunta seguinte', async () => {
@@ -4021,6 +4192,31 @@ describe('AutonomiaGuideContainer — nunca no escuro', () => {
       });
       expect(wrapper.find('[data-tentar-de-novo]').exists()).toBe(false);
     });
+
+    it.each([
+      ['o trabalho caiu', { status: 'failed' }],
+      ['o Guia saiu do ar', { status: 'done', available: false }],
+      [
+        'a resposta não veio',
+        { status: 'done', available: true, retido: true },
+      ],
+    ])(
+      '%s depois de planejar a tarefa longa: mostra o cartão dela, sem Tentar de novo',
+      async (_, desfecho) => {
+        const tarefa = { id: 7, status: 'amostra_pronta' };
+        const resposta = await responderCom({ ...desfecho, tarefa });
+
+        expect(resposta).toMatchObject({
+          message: { content: 'AUTONOMIA_GUIDE.DONE_NO_REPLY' },
+          tarefa,
+          repetir: null,
+        });
+        expect(wrapper.findComponent({ name: 'GuideTarefa' }).exists()).toBe(
+          true
+        );
+        expect(wrapper.find('[data-tentar-de-novo]').exists()).toBe(false);
+      }
+    );
 
     it('o trabalho falhou depois de agir: mostra o cartão, sem Tentar de novo', async () => {
       const resposta = await responderCom({
