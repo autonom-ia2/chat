@@ -427,8 +427,11 @@ const botaoPrincipal = ({ acaoEstado }) =>
     : { color: 'blue', variant: 'solid' };
 // Apagar já traz o próprio aviso, em vermelho, de que não tem volta.
 const apaga = ({ acao }) => acao.nome.startsWith('DELETE ');
-// Depois da resposta, o de apagar sai. O da automação fica: ele diz como parar.
-const avisoAVista = item => daVez(item) || !apaga(item);
+// Depois da resposta, o de apagar sai. O da automação fica se ela foi ligada, para
+// dizer como parar; na que não foi feita, pareceria que foi.
+const avisoAVista = item =>
+  daVez(item) ||
+  (!apaga(item) && (decidindo(item) || item.acaoEstado === 'feita'));
 // O que a pessoa precisa saber antes do "Sim". A campanha diz o dela: quantas
 // pessoas recebem, o que falta ou até quando dá para cancelar.
 const antesDoSim = item => {

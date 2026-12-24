@@ -450,6 +450,29 @@ describe('AutonomiaGuideContainer', () => {
     expect(wrapper.get('[data-aviso]').text()).toBe(aviso);
   });
 
+  // #4085 — recusada na fila, ela não foi ligada: o aviso de que começa agora sai.
+  it('drops the automation warning once a queued one is refused', async () => {
+    const store = useAutonomiaGuideStore();
+    store.addAssistantMessage({
+      content: 'São 2 coisas.',
+      acao: {
+        ...ACAO,
+        nome: 'POST autonomia/automacoes/:id/ligar',
+        descricao: { ...ACAO.descricao, aviso: 'Começa a funcionar agora.' },
+        fila: { posicao: 1, total: 2 },
+      },
+    });
+    wrapper = mountGuide();
+    await flushPromises();
+    expect(wrapper.find('[data-aviso]').exists()).toBe(true);
+
+    await findByLabel(wrapper, 'AUTONOMIA_GUIDE.ACTION.CANCEL').trigger(
+      'click'
+    );
+    await flushPromises();
+    expect(wrapper.find('[data-aviso]').exists()).toBe(false);
+  });
+
   // #4085 — junto do botão: quantas pessoas recebem e até quando dá para cancelar.
   it('says how many people get it and until when it can be cancelled', async () => {
     const store = useAutonomiaGuideStore();
