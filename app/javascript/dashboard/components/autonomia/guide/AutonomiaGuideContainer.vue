@@ -641,6 +641,14 @@ const larguraDoBotao = item => {
     ? 'w-full [@container(max-height:339.98px)]:w-auto [@container(max-height:339.98px)]:flex-auto [@container(max-height:339.98px)]:!px-2'
     : 'w-full';
 };
+// Na fila, em tela estreita, o "1 de 2" quebra o título em duas linhas. O topo preso sobe mais uma, e a frase aparece inteira.
+const tituloEmDuasLinhas = ({ acao }) => {
+  const { conserto } = acao.descricao;
+  if (!acao.fila || (conserto && !conserto.agora)) return null;
+  return conserto
+    ? '[@container(max-width:319.98px)_and_(min-height:276px)_and_(max-height:439.98px)]:!-top-[4.5rem]'
+    : '[@container(max-width:319.98px)_and_(min-height:276px)_and_(max-height:339.98px)]:!-top-[4.5rem]';
+};
 const linhaDosBotoes = item => {
   const agora = item.acao.descricao.conserto?.agora;
   if (soOEssencial(item) && agora)
@@ -1234,6 +1242,7 @@ const classeDoPainel = computed(() =>
                                 : item.acao.descricao.conserto
                                   ? '[@container(min-height:340px)]:sticky [@container(min-height:340px)]:-top-4'
                                   : '[@container(min-height:276px)]:sticky [@container(min-height:276px)_and_(max-height:339.98px)]:-top-[3.25rem] [@container(min-height:340px)]:-top-4',
+                            tituloEmDuasLinhas(item),
                           ]
                         : 'mb-2'
                   "

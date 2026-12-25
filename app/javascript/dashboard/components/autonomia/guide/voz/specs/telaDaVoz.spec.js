@@ -1,5 +1,9 @@
 import { fraseDeAgora, rostoDaBarra } from '../rostoDaBarra';
-import { botoesDoConserto, textoParaCliente } from '../mensagemDoCartao';
+import {
+  botoesDoConserto,
+  consertoRespondido,
+  textoParaCliente,
+} from '../mensagemDoCartao';
 
 describe('rostoDaBarra', () => {
   it.each([
@@ -37,6 +41,74 @@ describe('botoesDoConserto', () => {
     expect(botoesDoConserto(conserto)).toBe('Escolher o número');
     expect(botoesDoConserto({ ...conserto, opcoes })).toBe(
       'Loja Centro", "Loja Norte'
+    );
+  });
+});
+
+// A mesma regra do servidor (`TrocaNaFila#outra_campanha?`).
+describe('consertoRespondido, com a hora marcada que passou', () => {
+  const etiquetas = (...ids) => ({
+    audience: ids.map(id => ({ type: 'Label', id })),
+  });
+  const natal = (corpo, conserto) => ({
+    nome: 'POST campaigns',
+    dados: { caminho: {}, corpo: { title: 'Natal', ...corpo } },
+    descricao: { conserto },
+  });
+  const respondeu = (antiga, nova, escreveu = 'Manda o Natal também') => {
+    const conserto = { pedido: 'Quero outra hora.', agora: true };
+    const item = { id: 1, acao: natal(antiga, conserto) };
+    return consertoRespondido(
+      [
+        { ...item, message: { content: 'Confira.' } },
+        { id: 2, message_type: 'user', message: { content: escreveu } },
+        { id: 3, acao: natal(nova), message: { content: 'Confira.' } },
+      ],
+      item
+    );
+  };
+
+  it('a mesma campanha para outras pessoas não responde: os dois cartões perguntam', () => {
+    expect(respondeu(etiquetas(1), etiquetas(2))).toBe(false);
+    expect(
+      respondeu({ campaign_import_id: 1 }, { campaign_import_id: 2 })
+    ).toBe(false);
+  });
+
+  it.each([
+    ['as mesmas pessoas', etiquetas(1), etiquetas('1')],
+    ['uma etiqueta em comum', etiquetas(1), etiquetas(1, 2)],
+    ['público que não se conhece', etiquetas(1), {}],
+    [
+      'todos os contatos',
+      etiquetas(1),
+      { audience: [{ type: 'AllContacts' }] },
+    ],
+    ['etiqueta sem número', etiquetas(1), etiquetas(null)],
+    ['lista e etiqueta', { campaign_import_id: 1 }, etiquetas(2)],
+    [
+      'o público em texto',
+      etiquetas(1),
+      { audience: JSON.stringify(etiquetas(1).audience) },
+    ],
+  ])('%s: é a correção', (_, antiga, nova) => {
+    expect(respondeu(antiga, nova)).toBe(true);
+  });
+
+  it('a campanha que já existe é uma só, com qualquer público', () => {
+    const muda = (corpo, conserto) => ({
+      ...natal(corpo, conserto),
+      nome: 'PATCH campaigns/:id',
+      dados: { caminho: { id: 7 }, corpo },
+    });
+    const item = { id: 1, acao: muda(etiquetas(1), { agora: true }) };
+    const nova = { id: 2, acao: muda(etiquetas(2)), message: { content: '' } };
+    expect(consertoRespondido([nova], item)).toBe(true);
+  });
+
+  it('tocou em outra hora e respondeu com outro público: é a correção', () => {
+    expect(respondeu(etiquetas(1), etiquetas(2), 'Quero outra hora.')).toBe(
+      true
     );
   });
 });

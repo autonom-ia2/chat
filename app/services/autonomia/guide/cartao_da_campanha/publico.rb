@@ -10,10 +10,29 @@ module Autonomia::Guide::CartaoDaCampanha::Publico
     []
   end
 
+  # As etiquetas, ou a lista importada, de um pedido ou de uma campanha: [tipo, ids]. nil quando não dá para comparar.
+  def self.escolhido(publico, lista = nil)
+    return comparavel('lista', [lista]) if lista.present?
+
+    itens = em_lista(publico)
+    comparavel('etiqueta', itens.pluck(:id)) if itens.any? && itens.all? { |item| item[:type] == 'Label' }
+  end
+
+  def self.comparavel(tipo, ids)
+    ids = ids.map { |id| Integer(id.to_s, 10, exception: false) }
+    [tipo, ids] if ids.all?
+  end
+
+  # Os dois são conhecidos e não têm nada em comum. Lista com etiqueta não se compara: pode ser a mesma gente.
+  def self.outro?(este, outro)
+    este.present? && outro.present? && este.first == outro.first && !este.last.intersect?(outro.last)
+  end
+
   # Há público escolhido, mas hoje ninguém nele receberia.
   def vazio? = @vazio.present?
 
-  # Quantas pessoas vão receber, depois de lido o público; se a conta falhou, quem são. nil quando não dá para saber.
+  # Quantas pessoas vão receber, depois de lido o público, e quais, quando é uma etiqueta ou um público só; se a conta falhou,
+  # quem são. nil quando não dá para saber.
   attr_reader :pessoas
 
   def alcance = (texto('alcance', pessoas: pessoas) if envia? && sai?)
@@ -63,7 +82,10 @@ module Autonomia::Guide::CartaoDaCampanha::Publico
     etiquetas = { count: dentro.size, nomes: entre_aspas(dentro) }
     return ninguem(('com_etiqueta' unless todos), **etiquetas) if total.zero?
 
-    todos ? texto('todos', pessoas: ate(total)) : texto('etiquetas', **etiquetas, pessoas: ate(total))
+    return texto('todos', pessoas: ate(total)) if todos
+
+    quem = texto('etiquetas', **etiquetas, pessoas: ate(total))
+    dentro.one? ? @pessoas = quem : quem
   end
 
   def sem_numero(dentro, todos)
@@ -111,7 +133,7 @@ module Autonomia::Guide::CartaoDaCampanha::Publico
     total = quantos_no(publico, canal) if canal
     return ninguem('do_publico', nome: nome) if total&.zero?
 
-    total ? texto('publico', nome: nome, pessoas: ate(total)) : nome
+    total ? @pessoas = texto('publico', nome: nome, pessoas: ate(total)) : nome
   end
 
   def quantos_no(publico, canal) = contados_no(publico, canal) || importados(publico, canal)

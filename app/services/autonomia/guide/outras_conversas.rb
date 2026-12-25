@@ -1,6 +1,7 @@
 # O mesmo pedido, proposto em outra conversa da mesma pessoa, nesta conta (#4085). Dois cartões do mesmo pedido, um em cada
 # conversa, viravam dois envios: a proposta nova toma o lugar da antiga ao nascer (`TrocaNaFila`), e chega parada se a
-# antiga já foi confirmada.
+# antiga já foi confirmada. Fora de campanha, só se a pessoa confirmou depois de perguntar: quem criou, apagou e pede de novo,
+# ou quer repetir a mensagem, fez um pedido novo.
 #
 # O mesmo pedido é o idêntico, ou a mesma campanha (`CartaoDaCampanha::Identidade`). Campanha diferente não é tocada. Só sai a
 # antiga: as que esperavam atrás dela seguem na conversa delas.
@@ -9,13 +10,11 @@ class Autonomia::Guide::OutrasConversas
   RECENTE = 1.day
   CONFIRMADA = [::Autonomia::Guide::Turno::ACAO_COMECOU, ::Autonomia::Guide::Turno::ACAO_FEITA].freeze
   # O fim da rota do que só muda como um registro está. Repetir não manda nada duas vezes, e o registro pode ter mudado desde o
-  # primeiro toque: a automação que alguém ligou de novo, o número que caiu outra vez, a campanha remarcada, a etiqueta tirada.
-  SO_MUDAM = %w[ligar desligar parar pause resume schedule status comecar seguir reabrir deixar_de_fora
-                connect reconnect connection authorization reauthorize_page facebook_login request_code setup_webhook register_webhook
+  # primeiro toque: a automação que alguém ligou de novo, a campanha remarcada.
+  SO_MUDAM = %w[ligar desligar parar pause resume schedule comecar seguir register_webhook
                 enable_whatsapp_calling disable_whatsapp_calling set_agent_bot accept reject terminate
-                rotate rotate_hmac_token reset_secret reset_access_token trocar_segredo_do_webhook chave saml_settings
-                etiqueta tirar bulk_actions undo_labels desfazer cancel reschedule vencedora
-                selection pagina instagram receive provider_release].freeze
+                rotate rotate_hmac_token reset_secret reset_access_token trocar_segredo_do_webhook
+                undo_labels desfazer cancel reschedule vencedora].freeze
 
   # O que vai no pedido, sem a frase, que é do modelo e muda de uma pergunta para outra.
   def self.o_pedido(acao)
@@ -45,7 +44,7 @@ class Autonomia::Guide::OutrasConversas
     return unless self.class.cria_ou_manda?(nova)
 
     igual = nova.dig('dados', 'caminho', 'id').present? ? method(:identico?) : method(:mesmo?)
-    confirmadas = os_mesmos.select { |turno| CONFIRMADA.include?(turno.acao_estado) }
+    confirmadas = os_mesmos.select { |turno| ainda_vale?(turno, nova) }
     confirmadas.select { |turno| igual.call(turno.acao, nova) }.max_by(&:id) || a_da_apagada(nova)
   end
 
@@ -59,6 +58,11 @@ class Autonomia::Guide::OutrasConversas
   end
 
   private
+
+  # A confirmada, enquanto pedir de novo não for um pedido novo.
+  def ainda_vale?(turno, nova)
+    CONFIRMADA.include?(turno.acao_estado) && (identidade.de(nova).present? || turno.confirmada_depois_de?(@turno))
+  end
 
   # A pessoa confirmou em outra conversa e a apagou: quem conta é outro cartão do mesmo pedido, aqui ou em outra.
   def a_da_apagada(nova)
@@ -93,7 +97,7 @@ class Autonomia::Guide::OutrasConversas
     return true unless CONFIRMADA.include?(turno.acao_estado)
     return false unless recente?(turno) || ainda_vai_sair?(turno.acao)
 
-    campanha = ::Autonomia::Guide::CartaoDaCampanha::OndeEsta.new(@turno.conversa.account, turno.acao, desde: turno.confirmada_em)
+    campanha = turno.onde_esta_a_campanha
     turno.acao_estado == ::Autonomia::Guide::Turno::ACAO_COMECOU || !campanha.de_campanha? || campanha.campanha.present? || de_email?(turno.acao)
   end
 

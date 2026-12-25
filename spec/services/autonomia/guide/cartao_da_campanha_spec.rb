@@ -40,21 +40,21 @@ RSpec.describe Autonomia::Guide::CartaoDaCampanha do
       expect(texto[:detalhe]).to eq(<<~TEXTO.chomp)
         Campanha: Natal
         Canal: Vendas (SMS)
-        Para quem: até 2 pessoas com a etiqueta "vip"
 
         Mensagem que o cliente recebe:
         Oi [#{rotulo('cliente.primeiro_nome')}]!
         Tem presente.
       TEXTO
+      expect(texto[:frase]).to start_with('Mandar para até 2 pessoas com a etiqueta "vip" ')
       expect(texto[:ajustes]).to eq(0)
     end
 
     it 'com hora marcada, a frase diz o dia e o cartão diz que dá para cancelar', :aggregate_failures do
       pessoa('Ana', '+5511911110001')
       travel_to(Time.zone.parse('2030-12-01T12:00:00Z')) do
-        expect(descrever('POST campaigns', corpo: corpo)).to include(frase: 'Mandar para até 1 pessoa no dia 24/12 (terça), às 10h.',
-                                                                     campanha: 'Natal',
-                                                                     volta: 'Dá para cancelar até a hora do envio.')
+        expect(descrever('POST campaigns', corpo: corpo))
+          .to include(frase: 'Mandar para até 1 pessoa com a etiqueta "vip" no dia 24/12 (terça), às 10h.', campanha: 'Natal',
+                      volta: 'Dá para cancelar até a hora do envio.')
         expect(descrever('POST campaigns', corpo: corpo.merge(scheduled_at: '2030-12-24T13:30:00Z'))[:frase]).to end_with('às 10h30.')
         expect(descrever('POST campaigns', corpo: corpo.merge(scheduled_at: '2031-12-24T13:00:00Z'))[:frase]).to include('24/12/2031')
       end
@@ -64,7 +64,7 @@ RSpec.describe Autonomia::Guide::CartaoDaCampanha do
       pessoa('Ana', '+5511911110001')
       texto = descrever('POST campaigns', corpo: corpo.except(:scheduled_at))
 
-      expect(texto[:frase]).to eq('Mandar para até 1 pessoa agora.')
+      expect(texto[:frase]).to eq('Mandar para até 1 pessoa com a etiqueta "vip" agora.')
       expect(texto.keys).not_to include(:alcance, :volta, :conserto)
     end
 
@@ -121,14 +121,15 @@ RSpec.describe Autonomia::Guide::CartaoDaCampanha do
     pessoa('Sem telefone', nil, email: 'nada@example.org')
     create(:contact_inbox, inbox: canal.inbox, contact: pessoa('Só no WhatsApp', nil), source_id: 'BR.abc123')
     create(:contact_inbox, inbox: canal.inbox, contact: pessoa('Número sem identidade', nil), source_id: '5511911110009')
-    detalhe = descrever('POST campaigns', corpo: {
-                          title: 'Entrega', inbox_id: canal.inbox.id, message: 'texto que não sai', audience: [{ type: 'Label', id: etiqueta.id }],
-                          template_params: { name: 'sample_shipping_confirmation', language: 'id', processed_params: { body: { '1' => '3' } } }
-                        })[:detalhe]
+    texto = descrever('POST campaigns', corpo: {
+                        title: 'Entrega', inbox_id: canal.inbox.id, message: 'texto que não sai', audience: [{ type: 'Label', id: etiqueta.id }],
+                        template_params: { name: 'sample_shipping_confirmation', language: 'id', processed_params: { body: { '1' => '3' } } }
+                      })
 
-    expect(detalhe).to include('Canal: Loja (WhatsApp oficial)', 'Para quem: até 2 pessoas com a etiqueta "vip"',
-                               "Mensagem que o cliente recebe:\nPaket Anda sudah dikirim. Paket akan sampai dalam 3 hari kerja.")
-    expect(detalhe).not_to include('texto que não sai')
+    expect(texto[:frase]).to eq('Mandar para até 2 pessoas com a etiqueta "vip" agora.')
+    expect(texto[:detalhe]).to include('Canal: Loja (WhatsApp oficial)',
+                                       "Mensagem que o cliente recebe:\nPaket Anda sudah dikirim. Paket akan sampai dalam 3 hari kerja.")
+    expect(texto[:detalhe]).not_to include('texto que não sai')
   end
 
   it 'no site, diz quem vê, quando aparece e que dá para desligar', :aggregate_failures do
@@ -168,8 +169,8 @@ RSpec.describe Autonomia::Guide::CartaoDaCampanha do
                 audience: [{ type: 'Label', id: etiqueta.id }].to_json }
       texto = descrever('POST whatsapp_api_campaigns', caminho: { id: antiga.id }, corpo: corpo)
 
-      expect(texto[:frase]).to start_with('Mandar para até 1 pessoa no dia 24/12')
-      expect(texto[:detalhe]).to include('Campanha: Nova', 'com a etiqueta "vip"')
+      expect(texto[:frase]).to start_with('Mandar para até 1 pessoa com a etiqueta "vip" no dia 24/12')
+      expect(texto[:detalhe]).to include('Campanha: Nova')
       expect(texto.values.join).not_to include(antiga.title)
     end
 
@@ -263,10 +264,11 @@ RSpec.describe Autonomia::Guide::CartaoDaCampanha do
     corpo = { channel: 'whatsapp_cloud', campaign_import_id: publico.id,
               campaign: { title: 'Entrega', inbox_id: canal.inbox.id, variable_bindings: { '1' => { source: 'fixed', value: '20' } },
                           template_params: { name: 'sample_shipping_confirmation', language: 'id', processed_params: { body: { '1' => '10' } } } } }
-    detalhe = descrever('POST campaign_journey/campaigns', corpo: corpo)[:detalhe]
+    texto = descrever('POST campaign_journey/campaigns', corpo: corpo)
 
-    expect(detalhe).to include('Para quem: até 1.284 pessoas do público Clientes', 'dalam 20 hari kerja')
-    expect(detalhe).not_to include('dalam 10')
+    expect(texto[:frase]).to eq('Mandar para até 1.284 pessoas do público Clientes agora.')
+    expect(texto[:detalhe]).to include('dalam 20 hari kerja')
+    expect(texto[:detalhe]).not_to include('dalam 10', 'Para quem')
   end
 
   it 'lista antiga, sem a conta por canal, diz quantos contatos entraram', :aggregate_failures do
@@ -276,8 +278,7 @@ RSpec.describe Autonomia::Guide::CartaoDaCampanha do
     corpo = { channel: 'sms', campaign_import_id: publico.id, campaign: { title: 'Natal', inbox_id: caixa.id, message: 'Oi' } }
     texto = descrever('POST campaign_journey/campaigns', corpo: corpo)
 
-    expect(texto[:detalhe]).to include('Para quem: até 900 pessoas do público Clientes')
-    expect(texto[:frase]).to eq('Mandar para até 900 pessoas agora.')
+    expect(texto[:frase]).to eq('Mandar para até 900 pessoas do público Clientes agora.')
   end
 
   it 'variável do modelo sem ligação com o público leva a completar, mesmo preenchida no modelo' do

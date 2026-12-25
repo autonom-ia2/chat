@@ -12,7 +12,7 @@
 class Autonomia::Guide::TrocaNaFila
   # A que esperava e deu lugar a outro turno com a mesma ação: fica fora da tela, a pessoa nunca a viu. O valor é o pedido dele.
   CHAVE = 'trocada'.freeze
-  # A antiga que deu lugar à corrigida: o pedido da pergunta que a trouxe.
+  # A antiga que deu lugar à corrigida: o pedido do cartão dela.
   CORRIGIDA = 'corrigida_em'.freeze
   # No `acao` da corrigida, para a tela dizer por que ela não pergunta: a antiga foi confirmada enquanto o Guia preparava esta.
   JA_FOI = 'ja_foi'.freeze
@@ -57,12 +57,11 @@ class Autonomia::Guide::TrocaNaFila
   end
 
   # As frases das que vão entrar na fila desta proposta, para o Guia falar do que a tela vai mostrar. Só lê. A que também
-  # pede algo fica de fora: ela não passa na frente da corrigida.
+  # pede algo fica de fora, porque não passa na frente da corrigida; a adiada, não.
   def esperam
     return [] if @acao.blank?
 
-    prontas = levadas.reject { |acao| pede_algo?(acao) }
-    prontas.map { |acao| acao.dig('descricao', 'frase') }
+    [*levadas.reject { |acao| pede_algo?(acao) }, *adiadas.map(&:acao)].map { |acao| acao.dig('descricao', 'frase') }
   end
 
   private
@@ -84,7 +83,7 @@ class Autonomia::Guide::TrocaNaFila
   # conversa.
   def saiu
     @saiu ||= novas.index_with do |nova|
-      (confirmadas.find { |turno| a_mesma_na_caixa?(turno.acao, nova) } if corrigem.include?(nova)) || outras.ja_confirmada(nova)
+      (confirmada_antes(nova) if corrigem.include?(nova)) || outras.ja_confirmada(nova)
     end.compact
   end
 
@@ -93,7 +92,6 @@ class Autonomia::Guide::TrocaNaFila
 
   # A proposta igual a uma que ainda está aberta é ela de novo, e não a correção de outra de mesmo nome.
   def corrigem
-    abertas = anteriores.select { |turno| turno.acao_estado.nil? }
     @corrigem ||= novas.reject { |nova| abertas.any? { |turno| igual?(turno.acao, nova) } }
   end
 
@@ -114,12 +112,12 @@ class Autonomia::Guide::TrocaNaFila
 
   def a_que_ja_saiu(livres, nova) = livres & [saiu[nova]]
   def a_igual(livres, nova) = livres.select { |turno| igual?(turno.acao, nova) }
-  def a_da_caixa(livres, nova) = na_caixa(livres, nova).select { |turno| pede_algo?(turno.acao) }
+  def a_da_caixa(livres, nova) = na_caixa(livres, nova).select { |turno| pedia_esta?(turno, nova) }
 
   def a_de_outra_caixa(livres, nova)
     return [] if na_caixa(esperando, nova).any?
 
-    livres.select { |turno| pede_algo?(turno.acao) && mesma?(turno.acao, nova) }
+    livres.select { |turno| mesma?(turno.acao, nova) && pedia_esta?(turno, nova) }
   end
 
   def na_caixa(turnos, nova) = turnos.select { |turno| a_mesma_na_caixa?(turno.acao, nova) }
@@ -127,7 +125,7 @@ class Autonomia::Guide::TrocaNaFila
 
   def recusadas
     @recusadas ||= anteriores.select do |turno|
-      recusada?(turno) && (voltou_igual?(turno) || corrigem.any? { |nova| a_mesma_na_caixa?(turno.acao, nova) })
+      recusada?(turno) && (voltou_igual?(turno) || corrigem.any? { |nova| a_mesma_na_caixa?(turno.acao, nova) && !outra_campanha?(turno, nova) })
     end
   end
 
@@ -137,9 +135,11 @@ class Autonomia::Guide::TrocaNaFila
       (pede_algo?(turno.acao) || voltou_igual?(turno))
   end
 
-  def voltou_igual?(turno) = novas.any? { |nova| igual?(turno.acao, nova) }
+  # Só as propostas do Guia: `travar` pergunta antes de reler, e as adiadas ainda podem mudar.
+  def voltou_igual?(turno) = propostas.any? { |nova| igual?(turno.acao, nova) }
 
-  def a_vista = anteriores.select { |turno| turno.acao_estado.nil? && !fila.espera_a_vez?(turno) }
+  def abertas = anteriores.select { |turno| turno.acao_estado.nil? }
+  def a_vista = abertas.reject { |turno| fila.espera_a_vez?(turno) }
 
   # As que esperavam atrás das antigas e não voltaram: entram na fila desta proposta.
   def levadas
@@ -155,8 +155,7 @@ class Autonomia::Guide::TrocaNaFila
   def perguntam = novas - saiu.keys
 
   def onde_ver(turno, nova)
-    campanha = turno.campanha_que_ficou(::Autonomia::Guide::CartaoDaCampanha::Identidade.de(nova)) ||
-               ::Autonomia::Guide::CartaoDaCampanha::OndeEsta.new(turno.conversa.account, turno.acao, desde: turno.confirmada_em)
+    campanha = turno.campanha_que_ficou(identidade.de(nova)) || turno.onde_esta_a_campanha
     return campanha.tela if campanha.de_campanha?
 
     ::Autonomia::Guide::ConferenciaDaAcao.new(account: turno.conversa.account, user: turno.conversa.user, acao: turno.acao['nome'],
@@ -169,18 +168,16 @@ class Autonomia::Guide::TrocaNaFila
     @voltaram ||= perguntam.each_with_object(iguais) do |nova, pares|
       next if trocas.key?(nova) || pares.value?(nova)
 
-      completa = na_caixa(esperando - pares.keys, nova).find { |turno| pede_algo?(turno.acao) }
+      completa = na_caixa(esperando - pares.keys, nova).find { |turno| pedia_esta?(turno, nova) }
       pares[completa] = nova if completa
     end
   end
 
-  def iguais
-    esperando.index_with { |turno| saiu.key(turno) || perguntam.find { |nova| igual?(nova, turno.acao) } }.compact
-  end
+  def iguais = esperando.index_with { |turno| saiu.key(turno) || perguntam.find { |nova| igual?(nova, turno.acao) } }.compact
 
   # A primeira mora no turno da pergunta: se ela esperava, o turno que era dela sai, como o da que voltou nesta proposta.
   def tirar(acao)
-    antigas.each { |antiga| sair(antiga, CORRIGIDA => @turno.pedido_id) }
+    trocas.each { |nova, antiga| sair(antiga, CORRIGIDA => pedido_da(nova, acao)) }
     sair(turno_de(acao), CHAVE => @turno.pedido_id) if acao['pedido_id'] && turno_de(acao)
     voltaram.each { |turno, nova| sair(turno, destino_da(turno, nova, acao)) }
   end
@@ -226,23 +223,53 @@ class Autonomia::Guide::TrocaNaFila
     end
   end
 
-  def outras = (@outras ||= ::Autonomia::Guide::OutrasConversas.new(@turno, novas))
+  def outras = (@outras ||= ::Autonomia::Guide::OutrasConversas.new(@turno, propostas))
   def fila = (@fila ||= ::Autonomia::Guide::FilaDeAcoes.new(anteriores))
-  def novas = (@novas ||= [@acao, *Array(@acao.dig('fila', 'proximas'))].map { |nova| nova.except('fila') })
+  def propostas = (@propostas ||= [@acao, *Array(@acao.dig('fila', 'proximas'))].map { |nova| nova.except('fila') })
+
+  # As propostas e, atrás delas, as adiadas, como se o Guia as propusesse de novo.
+  def novas = (@novas ||= propostas + adiadas.map { |turno| turno.acao.except('fila', 'no_lugar_de').with_indifferent_access })
+
+  # A pessoa disse "Sim", a hora já tinha passado, e ela pediu a mesma campanha para outras pessoas. A primeira vem depois da
+  # nova: no lugar dela, lá em cima, ninguém mais a veria. Se já esperava atrás de outra, passa para trás da mais nova.
+  # Se a nova ainda pede algo, espera ela ficar pronta: atrás de um conserto, a primeira sairia da vista.
+  def adiadas
+    return [] if propostas.any? { |nova| pede_algo?(nova) }
+
+    abertas.select do |turno|
+      dela = propostas.select { |nova| mesma?(turno.acao, nova) }
+      dela.any? && dela.all? { |nova| outra_campanha?(turno, nova) }
+    end
+  end
 
   # As que a pessoa confirmou depois de pedir a correção.
   def confirmadas
     @confirmadas ||= anteriores.select do |turno|
       [::Autonomia::Guide::Turno::ACAO_COMECOU, ::Autonomia::Guide::Turno::ACAO_FEITA].include?(turno.acao_estado) &&
-        ::Autonomia::Guide::OutrasConversas.cria_ou_manda?(turno.acao) && confirmada_agora?(turno)
+        ::Autonomia::Guide::OutrasConversas.cria_ou_manda?(turno.acao) && turno.confirmada_depois_de?(@turno)
     end
   end
 
-  def confirmada_agora?(turno) = turno.confirmada_em.present? && turno.confirmada_em > @turno.created_at
+  # O mesmo nome, para outras pessoas, não é ela: a pessoa pediu as duas.
+  def confirmada_antes(nova) = confirmadas.find { |turno| a_mesma_na_caixa?(turno.acao, nova) && !para_outros?(turno, nova) }
+
+  # A antiga só pedia outra hora, e a nova é para outras pessoas: não é a correção dela. É, se faltava o público, ou se a pessoa
+  # tocou em "Escolher outra hora". A mesma regra na tela (`consertoRespondido`).
+  def outra_campanha?(turno, nova)
+    conserto = turno.acao.dig('descricao', 'conserto').to_h
+    return false unless conserto['agora'] && para_outros?(turno, nova)
+
+    @turno.conversa.turnos.where('autonomia_guide_turns.id > ?', turno.id).where(pergunta: conserto['pedido']).none?
+  end
+
+  def pedia_esta?(turno, nova) = pede_algo?(turno.acao) && !outra_campanha?(turno, nova)
+  def para_outros?(turno, nova) = identidade.de(turno.acao)&.outro_publico?(identidade.de(nova))
 
   def pede_algo?(acao) = acao.dig('descricao', 'conserto').present?
   def mesma?(antiga, nova) = qual(antiga).present? && qual(antiga) == qual(nova)
   def a_mesma_na_caixa?(antiga, nova) = mesma?(antiga, nova) && caixa(antiga) == caixa(nova)
+
+  def identidade = ::Autonomia::Guide::CartaoDaCampanha::Identidade
 
   def igual?(uma, outra) = ::Autonomia::Guide::OutrasConversas.o_pedido(uma) == ::Autonomia::Guide::OutrasConversas.o_pedido(outra)
 

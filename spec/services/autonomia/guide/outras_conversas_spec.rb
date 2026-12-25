@@ -12,8 +12,8 @@ RSpec.describe Autonomia::Guide::OutrasConversas do
     allow(plataforma).to receive(:executar) do |_acao, dados|
       saidas << dados[:corpo].slice(:title, :scheduled_at).values.compact.join(' ')
       if dados[:corpo][:title]
-        create(:campaign, account: conta, inbox: caixa, title: dados[:corpo][:title], audience: [{ type: 'Label', id: 1 }],
-                          scheduled_at: 1.day.from_now)
+        create(:campaign, account: conta, inbox: caixa, title: dados[:corpo][:title], scheduled_at: 1.day.from_now,
+                          audience: dados[:corpo][:audience] || [{ type: 'Label', id: 1 }])
       end
       Autonomia::Guide::Acoes::Resultado.new(ok: true, mensagem: 'Pronto.')
     end
@@ -93,6 +93,56 @@ RSpec.describe Autonomia::Guide::OutrasConversas do
       nova = propor(sem_nome('Renovação por SMS', hora: amanha.utc, publico: '1'))
       expect(antiga.reload).to be_corrigida
       [antiga, nova].each { |turno| tocar(turno) }
+      expect(saidas.size).to eq(1)
+    end
+
+    it 'o mesmo nome para outras pessoas é outra campanha, aberta ou já confirmada', :aggregate_failures do
+      clientes = propor(sem_nome('Natal'))
+      fornecedores = propor(sem_nome('Natal', publico: 2))
+      expect(clientes.reload).not_to be_corrigida
+      [clientes, fornecedores].each { |turno| tocar(turno) }
+      expect(saidas.size).to eq(2)
+      expect(propor(sem_nome('Natal', publico: 3)).acao).not_to have_key('ja_foi')
+      expect(propor(sem_nome('Natal', publico: 2)).acao).to include('ja_foi' => true)
+    end
+
+    describe 'na mesma conversa, com a hora da primeira vencida' do
+      let(:clientes) do
+        propor(sem_nome('Natal')).tap do |turno|
+          descricao = turno.acao['descricao'].to_h.merge('conserto' => { 'falta' => 'A hora passou.', 'agora' => true })
+          turno.update!(acao: turno.acao.merge('descricao' => descricao))
+        end
+      end
+      let(:da_fila) { clientes.conversa.turnos.reload.last }
+
+      it 'para outras pessoas, a primeira vem depois da nova, com a mesma pergunta', :aggregate_failures do
+        fornecedores = propor(sem_nome('Natal', publico: 2), onde: clientes.conversa)
+        expect(fornecedores.acao).to include('no_lugar_de' => [clientes.pedido_id], 'fila' => { 'posicao' => 1, 'total' => 2 })
+        expect(da_fila).to have_attributes(fila_de: fornecedores.pedido_id, acao: include('dados' => clientes.acao['dados']))
+        expect(da_fila.acao.dig('descricao', 'conserto', 'agora')).to be(true)
+        [clientes, fornecedores, da_fila].each { |turno| tocar(turno) }
+        expect(saidas.size).to eq(2)
+      end
+
+      it 'corrigida a segunda, a primeira passa para trás dela', :aggregate_failures do
+        propor(sem_nome('Natal', publico: 2), onde: clientes.conversa)
+        corrigida = propor(sem_nome('Natal', publico: 2, hora: 2.days.from_now), onde: clientes.conversa)
+        expect(da_fila).to have_attributes(fila_de: corrigida.pedido_id, acao: include('dados' => clientes.acao['dados']))
+        [corrigida, da_fila].each { |turno| tocar(turno) }
+        expect(saidas.size).to eq(2)
+      end
+
+      it 'para as mesmas, é a correção dela' do
+        propor(sem_nome('Natal'), onde: clientes.conversa)
+        expect([clientes.reload.corrigida?, da_fila.acao['fila']]).to eq([true, nil])
+      end
+    end
+
+    it 'a anotação que falha não impede o envio', :aggregate_failures do
+      propor(sem_nome('Natal'))
+      nova = propor(sem_nome('Natal'))
+      allow(described_class).to receive(:new).and_raise(ActiveRecord::QueryCanceled)
+      expect(tocar(nova).estado).to eq('feita')
       expect(saidas.size).to eq(1)
     end
 
@@ -298,6 +348,28 @@ RSpec.describe Autonomia::Guide::OutrasConversas do
       expect(propor(muda.call(nome, corpo)).acao).not_to have_key('ja_foi')
     end
     expect(propor(muda.call("#{email}send_now", {})).acao).not_to have_key('ja_foi')
+  end
+
+  describe 'o que não é campanha' do
+    let(:etiqueta) { { nome: 'POST labels', dados: { caminho: {}, corpo: { 'title' => 'vip' } }, descricao: { frase: 'Criar vip' } } }
+
+    it 'criou, apagou e pediu de novo em outra conversa: pergunta normalmente, e faz', :aggregate_failures do
+      tocar(propor(etiqueta))
+      nova = travel(1.minute) { propor(etiqueta) }
+      expect(nova.acao).not_to have_key('ja_foi')
+      expect(tocar(nova).estado).to eq('feita')
+    end
+
+    it 'confirmou enquanto o Guia preparava a outra: chega parada', :aggregate_failures do
+      antiga = propor(etiqueta)
+      conversa = Autonomia::Guide::Conversa.create!(account: conta, user: pessoa, titulo: 'x')
+      nova = Autonomia::Guide::Turno.abrir(conversa: conversa, pedido_id: SecureRandom.uuid, pergunta: 'x', tela: 'home')
+      travel(1.second) { tocar(antiga) }
+      Autonomia::Guide::Turno.concluir(nova.pedido_id, { text: 'Pronto.', available: true,
+                                                         acao: Autonomia::Guide::FilaDeAcoes.montar([etiqueta]) }, {})
+      expect(nova.reload.acao).to include('ja_foi' => true)
+      expect(saidas.size).to eq(1)
+    end
   end
 
   it 'a confirmada há dias, que já saiu, não segura a de mesmo nome' do
