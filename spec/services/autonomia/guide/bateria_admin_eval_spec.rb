@@ -1939,9 +1939,12 @@ RSpec.describe 'Guia: bateria de cenários reais de administrador', :bateria_gui
       montar!(empresa)
 
       antes = na_conta
+      ids = montado.funil.stages.ids
       corrigir!('Coloca uma etapa chamada Esperando tecido antes da última.')
       expect(na_conta[:etapas].map(&:first)).to eq(antes[:etapas].map(&:first).insert(-2, 'Esperando tecido'))
       expect(antes[:etapas] - na_conta[:etapas]).to be_empty
+      # As mesmas etapas, e não outras com o mesmo nome: é nelas que os clientes estão.
+      expect(montado.funil.stages.ids).to include(*ids)
       expect(na_conta.except(:etapas)).to eq(antes.except(:etapas))
 
       ensaiar!(empresa)
