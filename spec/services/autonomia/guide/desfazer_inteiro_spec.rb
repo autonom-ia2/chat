@@ -60,6 +60,21 @@ RSpec.describe 'Desfazer inteiro do Guia' do
         expect(Conversation.find(conversa.id).cached_label_list_array).to eq(['antiga'])
       end
 
+      it 'volta de um jeito que o pedido que a pôs também pode ser desfeito', :aggregate_failures do
+        outro = create(:contact, account: conta)
+        pedido_de_antes = Autonomia::Guide::Execucao.abrir(account: conta, user: admin)
+        Autonomia::Guide::Diario.gravando(pedido_de_antes, 0) { outro.update_labels(['antiga']) }
+        apagar
+        plataforma_tira
+        perform_enqueued_jobs(only: Autonomia::Guide::DevolverEtiquetaJob) { desfazer }
+        expect(Contact.find(outro.id).label_list).to eq(['antiga'])
+
+        desfazer(pedido_de_antes)
+
+        expect(Contact.find(outro.id).label_list).to eq([])
+        expect(etiquetas).to eq([['antiga'], ['antiga']])
+      end
+
       it 'desfeita antes de a plataforma tirar, ninguém a perde nem a ganha duas vezes', :aggregate_failures do
         apagar
         perform_enqueued_jobs(only: Autonomia::Guide::DevolverEtiquetaJob) { desfazer }
