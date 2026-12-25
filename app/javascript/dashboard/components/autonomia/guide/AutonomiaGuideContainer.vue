@@ -34,6 +34,7 @@ import GuideEtiquetaTela from './GuideEtiquetaTela.vue';
 import GuideAcaoSemCerteza from './GuideAcaoSemCerteza.vue';
 import GuidePreviaAutomacao from './GuidePreviaAutomacao.vue';
 import { ehAcaoDeAutomacao } from 'dashboard/helper/automacaoEmPortugues';
+import GuideDetalhe from './GuideDetalhe.vue';
 import GuideExecucao from './GuideExecucao.vue';
 import GuideHistorico from './GuideHistorico.vue';
 import GuideMemoria from './GuideMemoria.vue';
@@ -607,6 +608,9 @@ const alturaDaFrase = item =>
 //
 // Na hora que passou são três: o de escolher outra hora fica com a linha dele, e os curtos dividem a outra, também com a
 // conversa baixa, para o que vai sair e para quantos caber junto.
+// Marcar uma campanha ainda não muda nada na conta: o que ela confere é o que vai sair.
+const campanhaMarcada = ({ acao }) =>
+  Boolean(acao.descricao.marcada) && !acao.descricao.conserto;
 const larguraDoBotao = item => {
   if (soOEssencial(item)) return 'flex-auto !px-2';
   return item.acao.descricao.conserto?.agora
@@ -1240,7 +1244,11 @@ const classeDoPainel = computed(() =>
                     class="flex items-baseline justify-between gap-3 text-sm font-semibold text-n-amber-12"
                   >
                     <p class="mb-0 text-sm">
-                      {{ $t('AUTONOMIA_GUIDE.ACTION_CARD.TITLE') }}
+                      {{
+                        campanhaMarcada(item)
+                          ? $t('AUTONOMIA_GUIDE.ACTION_CARD.TITLE_SCHEDULE')
+                          : $t('AUTONOMIA_GUIDE.ACTION_CARD.TITLE')
+                      }}
                     </p>
                     <span
                       v-if="item.acao.fila"
@@ -1264,12 +1272,10 @@ const classeDoPainel = computed(() =>
                 <!-- O pedido literal, sempre visível: a frase acima pode
                      suavizar, isto não. É o que torna a confirmação informada —
                      por isso não fica no menor texto do cartão. -->
-                <p
+                <GuideDetalhe
                   v-if="item.acao.descricao.detalhe"
-                  class="mb-0 text-sm whitespace-pre-line break-words text-n-slate-11"
-                >
-                  {{ item.acao.descricao.detalhe }}
-                </p>
+                  :descricao="item.acao.descricao"
+                />
                 <!-- Criar ou mudar automação: como ela vai ficar, na língua do
                      resumo, com o que muda marcado. Outra ação com dados
                      compostos diz só quantos são — nunca a estrutura crua. -->

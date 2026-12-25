@@ -42,6 +42,7 @@ class Autonomia::Guide::CartaoDaCampanha
   # memória do Guia guarda os dois (`Memorias::Linha`).
   def decisao
     { frase: frase, campanha: (@lida.nome if frase && pessoas), alcance: alcance, volta: @lida.volta, conserto: conserto, marcada: marcada,
+      mensagens: (mensagens_na_tela if mensagem),
       vencida: (true if @lida.envia? && @lida.vencida?) }.compact
   end
 
@@ -142,6 +143,9 @@ class Autonomia::Guide::CartaoDaCampanha
     itens = { versao_2: @lida.segunda, nas_24h: @lida.texto_livre }
     { primeira => @lida.mensagem }.merge(itens).compact_blank
   end
+
+  # Para o cartão destacar o que o cliente recebe; o texto inteiro continua no detalhe (`mensagem`).
+  def mensagens_na_tela = mensagens.map { |titulo, conteudo| { titulo: rotulo(titulo), texto: conteudo } }
 
   def com_titulo(itens) = itens.map { |titulo, conteudo| "\n#{rotulo(titulo)}:\n#{conteudo}" }
 

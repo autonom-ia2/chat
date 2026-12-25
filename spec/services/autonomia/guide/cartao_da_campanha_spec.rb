@@ -45,6 +45,8 @@ RSpec.describe Autonomia::Guide::CartaoDaCampanha do
         Oi [#{rotulo('cliente.primeiro_nome')}]!
         Tem presente.
       TEXTO
+      expect(texto[:mensagens]).to eq([{ titulo: 'Mensagem que o cliente recebe',
+                                         texto: "Oi [#{rotulo('cliente.primeiro_nome')}]!\nTem presente." }])
       expect(texto[:frase]).to start_with('Mandar para até 2 pessoas com a etiqueta "vip" ')
       expect(texto[:ajustes]).to eq(0)
     end
