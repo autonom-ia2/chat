@@ -125,6 +125,14 @@ class AutonomiaGuideAPI extends ApiClient {
     return axios.post(`${this.url}/acoes/recusar`, { pedido_id: pedidoId });
   }
 
+  // #4085 — o "Cancelar campanha" do cartão já feito: { execucao }, com a campanha como ela ficou na conta.
+  cancelarCampanha(pedidoId) {
+    return axios.post(`${this.url}/acoes/recusar`, {
+      pedido_id: pedidoId,
+      cancelar_campanha: true,
+    });
+  }
+
   // #861 — a conversa mais recente, para reabrir ao abrir o painel; `{}` se
   // não houver nenhuma.
   conversaAtual() {

@@ -54,7 +54,7 @@ RSpec.describe 'Guia da Plataforma — campanha confirmada depois da hora marcad
   it 'antes da hora, o toque agenda como sempre', :aggregate_failures do
     turno = propor('POST campaigns', corpo: da_caixa)
 
-    expect(tocar(turno).keys).to eq(['mensagem'])
+    expect(tocar(turno)).to include('mensagem' => a_string_including('está marcada para 24/12'), 'execucao' => include('campanha'))
     expect(conta.campaigns.sole.scheduled_at).to eq(dez_horas)
     expect(turno.reload.acao['descricao']).not_to have_key('conserto')
   end

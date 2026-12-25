@@ -186,6 +186,11 @@
       "REST_UNTIL": "O resto dá para desfazer até {quando}",
       "PARTIAL": "Parte disto foi apagada sem cópia e não volta.",
       "UNDO_FAILED": "Não consegui desfazer agora. Tente de novo em instantes.",
+      "CANCEL_CAMPAIGN": "Cancelar campanha",
+      "CANCELING_CAMPAIGN": "Cancelando…",
+      "CANCEL_CAMPAIGN_FAILED": "Não consegui cancelar agora. Tente de novo em instantes.",
+      "CANCEL_CAMPAIGN_TOO_LATE": "Não deu tempo de cancelar.",
+      "SEE_CAMPAIGN": "Ver em Campanhas",
       "LIST_TITLE": "Feito pelo Guia",
       "BACK": "Voltar para a conversa",
       "LOADING": "Carregando o que eu fiz…",
@@ -395,6 +400,7 @@
     "ACTION_CARD": {
       "POSITION": "{posicao} de {total}",
       "TITLE": "O que vai mudar na sua conta:",
+      "TITLE_SCHEDULE": "Confira antes de marcar:",
       "NO_UNDO": "Isto não tem como desfazer depois.",
       "AFTER_NO": "Se mudar de ideia, ainda dá para fazer.",
       "NO_UNDO_AFTER_NO": "Se mudar de ideia, ainda dá para fazer. Depois de feito, não tem como desfazer."

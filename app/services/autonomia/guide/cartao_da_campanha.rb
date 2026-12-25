@@ -42,6 +42,7 @@ class Autonomia::Guide::CartaoDaCampanha
   # memória do Guia guarda os dois (`Memorias::Linha`).
   def decisao
     { frase: frase, campanha: (@lida.nome if frase && pessoas), alcance: alcance, volta: @lida.volta, conserto: conserto, marcada: marcada,
+      mensagens: (mensagens_na_tela if mensagem),
       vencida: (true if @lida.envia? && @lida.vencida?) }.compact
   end
 
@@ -49,14 +50,14 @@ class Autonomia::Guide::CartaoDaCampanha
   def linhas
     return rotuladas(cabecalho) if !@lida.envia? || falta_o_publico?
 
-    rotuladas(cabecalho.merge(quando: (@lida.quando unless frase), assina: @lida.assina, **assuntos))
+    rotuladas(cabecalho.merge(quando: (@lida.quando unless frase), assina: @lida.assina))
   end
 
-  # A mensagem vem separada, como o cliente a recebe. Com duas versões, as duas e quem recebe qual.
+  # A mensagem vem separada, como o cliente a recebe, com o assunto do e-mail na frente. Com duas versões, as duas e quem recebe qual.
   def mensagem
     return if !@lida.envia? || falta_o_publico?
 
-    [("\n#{@lida.divisao}" if duas_versoes?), *textos].compact_blank.join("\n").presence
+    [("\n#{@lida.divisao}" if duas_versoes?), *com_titulo(assuntos.compact_blank), *textos].compact_blank.join("\n").presence
   end
 
   # Os campos do pedido que as linhas já contam; o resto continua aparecendo como em qualquer ação.
@@ -98,7 +99,8 @@ class Autonomia::Guide::CartaoDaCampanha
 
     { ate: @lida.marcada.iso8601, depois: rotulo("conserto.hora.#{se_mandar_agora}"), sem_a_frase: sem_a_frase,
       pedido: outra_hora, nao: (rotulo('conserto.hora.nao') unless @lida.ja_marcada?), espera_o_horario: @lida.espera_o_horario?,
-      frase: @lida.frase_de_agora(pessoas), campanha: (@lida.nome if pessoas), linha: rotuladas(quando: @lida.quando).first }.compact
+      frase: @lida.frase_de_agora(pessoas), campanha: (@lida.nome if pessoas), linha: rotuladas(quando: @lida.quando).first,
+      nome: @lida.nome, pessoas: pessoas }.compact
   end
 
   def se_mandar_agora = @lida.para_no_meio? ? 'para_no_meio' : 'sem_volta'
@@ -141,6 +143,9 @@ class Autonomia::Guide::CartaoDaCampanha
     itens = { versao_2: @lida.segunda, nas_24h: @lida.texto_livre }
     { primeira => @lida.mensagem }.merge(itens).compact_blank
   end
+
+  # Para o cartão destacar o que o cliente recebe; o texto inteiro continua no detalhe (`mensagem`).
+  def mensagens_na_tela = assuntos.compact_blank.merge(mensagens).map { |titulo, conteudo| { titulo: rotulo(titulo), texto: conteudo } }
 
   def com_titulo(itens) = itens.map { |titulo, conteudo| "\n#{rotulo(titulo)}:\n#{conteudo}" }
 

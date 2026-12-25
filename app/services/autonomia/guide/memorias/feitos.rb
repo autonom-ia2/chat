@@ -89,6 +89,9 @@ class Autonomia::Guide::Memorias::Feitos
   def desfecho_do_sim(turno)
     return 'não deu certo' unless turno.acao_estado == ::Autonomia::Guide::Turno::ACAO_FEITA
 
+    campanha = ::Autonomia::Guide::CartaoDaCampanha::NaConta.do_turno(turno)
+    return "foi feito. Agora: #{campanha.frase}" if campanha
+
     execucao = ::Autonomia::Guide::Execucao.find_by(id: turno.diagnostico.to_h[::Autonomia::Guide::PassoDoSim::NO_TURNO])
     return 'foi feito' unless execucao&.desfeita?
 

@@ -132,7 +132,7 @@ class Autonomia::Guide::AcaoConfirmada
 
     return anotar(::Autonomia::Guide::Turno::ACAO_FALHOU, resultado.mensagem) unless resultado.ok
 
-    anotar(::Autonomia::Guide::Turno::ACAO_FEITA, a_caminho || resultado.mensagem)
+    anotar(::Autonomia::Guide::Turno::ACAO_FEITA, a_caminho || marcada(resultado.registro) || resultado.mensagem)
   rescue ::Autonomia::Guide::Acoes::Recusada => e
     # Nada rodou: a lista do que o Guia fez não ganha uma linha vazia.
     passo.esquecer
@@ -141,6 +141,9 @@ class Autonomia::Guide::AcaoConfirmada
 
   # Depois de "Mandar agora", quando a campanha começa a sair; nil se já saiu. Lido do turno: quem conclui pode ser outro processo.
   def a_caminho = (hora.feita(@account) if turno && hora.mandou_agora?)
+
+  # A campanha que ficou para depois: o resultado diz para quando, e o cartão passa a mostrar como ela está na conta.
+  def marcada(registro) = (::Autonomia::Guide::CartaoDaCampanha::NaConta.anotar(turno, registro)&.frase if turno)
 
   def passo = @passo ||= ::Autonomia::Guide::PassoDoSim.new(account: @account, user: @user, turno: turno)
 
@@ -168,7 +171,7 @@ class Autonomia::Guide::AcaoConfirmada
 
   def dar_por_feita
     passo.dar_por_feito
-    anotar(::Autonomia::Guide::Turno::ACAO_FEITA, a_caminho || traduzir('done'))
+    anotar(::Autonomia::Guide::Turno::ACAO_FEITA, a_caminho || marcada(passo.registro) || traduzir('done'))
   end
 
   def sem_certeza = Desfecho.new(estado: SEM_CERTEZA, mensagem: traduzir('not_sure'), tela: conferencia.tela)

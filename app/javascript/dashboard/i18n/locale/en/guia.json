@@ -186,6 +186,11 @@
       "REST_UNTIL": "You can undo the rest until {quando}",
       "PARTIAL": "Part of this was deleted without a copy and cannot come back.",
       "UNDO_FAILED": "I could not undo this right now. Try again in a moment.",
+      "CANCEL_CAMPAIGN": "Cancel campaign",
+      "CANCELING_CAMPAIGN": "Canceling…",
+      "CANCEL_CAMPAIGN_FAILED": "I could not cancel it right now. Try again in a moment.",
+      "CANCEL_CAMPAIGN_TOO_LATE": "It was too late to cancel.",
+      "SEE_CAMPAIGN": "See in Campaigns",
       "LIST_TITLE": "Done by the Guide",
       "BACK": "Back to the chat",
       "LOADING": "Loading what I did…",
@@ -395,6 +400,7 @@
     "ACTION_CARD": {
       "POSITION": "{posicao} of {total}",
       "TITLE": "What will change in your account:",
+      "TITLE_SCHEDULE": "Check before scheduling:",
       "NO_UNDO": "This can't be undone afterwards.",
       "AFTER_NO": "If you change your mind, I can still do it.",
       "NO_UNDO_AFTER_NO": "If you change your mind, I can still do it. Once done, it can't be undone."
