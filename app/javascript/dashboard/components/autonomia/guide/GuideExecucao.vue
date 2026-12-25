@@ -73,6 +73,11 @@ const textosDosConflitos = computed(() => [
 const pausadas = computed(() =>
   conflitos.value.filter(c => c.motivo === PAUSADA)
 );
+// #4085: a mensagem que já saiu, o que foi apagado de vez. A pessoa pediu, e o
+// Desfazer não alcança: a tela diz quais são.
+const semVolta = computed(() =>
+  passos.value.filter(passo => passo.ok && passo.sem_volta)
+);
 const temPendencias = computed(() => (atual.value.pendencias || []).length > 0);
 // Só faltou religar: o ajuste voltou inteiro, e o título diz o que falta.
 const aLigar = computed(() => pausadas.value.filter(c => !c.ligada).length);
@@ -81,6 +86,7 @@ const soPausadas = computed(
     pausadas.value.length > 0 &&
     pausadas.value.length === conflitos.value.length &&
     !temPendencias.value &&
+    !semVolta.value.length &&
     atual.value.relatorio.desfeitas > 0
 );
 const conflitosSemTexto = computed(
@@ -89,7 +95,9 @@ const conflitosSemTexto = computed(
 // #3140: "tudo voltou" só quando nada ficou. Com conflito, a frase de cima diz
 // se voltou uma parte ou nada; antes ela dizia "tudo voltou" em verde logo
 // acima do aviso de que algo ficou.
-const tudoVoltou = computed(() => !conflitos.value.length);
+const tudoVoltou = computed(
+  () => !conflitos.value.length && !semVolta.value.length
+);
 const tudoCerto = computed(
   () => tudoVoltou.value || (soPausadas.value && !aLigar.value)
 );
@@ -169,6 +177,17 @@ const desfazer = async () => {
       class="mb-0 text-sm text-n-amber-11"
     >
       {{ $t('AUTONOMIA_GUIDE.DONE.PARTIAL') }}
+    </p>
+    <p
+      v-if="semVolta.length && (atual.desfazivel || atual.desfeita_em)"
+      data-test="sem-volta"
+      class="mb-0 text-sm break-words text-n-slate-11"
+    >
+      {{
+        $t('AUTONOMIA_GUIDE.DONE.STAYS', {
+          lista: semVolta.map(passo => passo.frase).join(' · '),
+        })
+      }}
     </p>
     <template v-if="atual.desfeita_em">
       <p

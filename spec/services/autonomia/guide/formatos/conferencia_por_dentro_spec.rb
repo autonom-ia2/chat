@@ -174,23 +174,24 @@ RSpec.describe Autonomia::Guide::Formatos::Conferencia, '#por_dentro' do
   describe 'sem volta pelo esquema' do
     let(:transcricao) { regra([{ action_name: 'send_email_transcript', action_params: ['gestor@exemplo.com'] }]) }
 
-    it 'regra que manda e-mail vai para propor_acao; só etiqueta executa direto, com desfazer', :aggregate_failures do
+    # #4085: o Guia cria a regra que a pessoa pediu; quem pede o "sim" pelo que o corpo faz é o app conectado.
+    it 'regra que manda e-mail o Guia cria direto; o app conectado pede confirmação, e só etiqueta não', :aggregate_failures do
       conta.labels.create!(title: 'vip')
+      app = Mcp::Plataforma::Acoes.new(app_name: 'App', account: conta, user: admin)
+      etiqueta = regra([{ action_name: 'add_label', action_params: ['vip'] }])
       params = { 'acao' => 'POST automation_rules', 'descricao' => 'Criar a regra.', 'corpo_json' => transcricao.to_json }
 
-      expect(ferramenta(Autonomia::Agents::Tools::Native::GuiaExecucao, params)).to include('Use propor_acao')
-      expect(ferramenta(Autonomia::Agents::Tools::Native::GuiaAcao, params)).to include('Proposta preparada')
-      expect(conta.automation_rules.count).to eq(0)
-
-      etiqueta = params.merge('corpo_json' => regra([{ action_name: 'add_label', action_params: ['vip'] }]).to_json)
-      expect(ferramenta(Autonomia::Agents::Tools::Native::GuiaExecucao, etiqueta)).to include('Feito')
+      expect([transcricao, etiqueta].map { |corpo| app.desfazivel?('POST automation_rules', { corpo: corpo }) }).to eq([false, true])
+      expect(ferramenta(Autonomia::Agents::Tools::Native::GuiaExecucao, params)).to include('Feito')
+      expect(conta.automation_rules.count).to eq(1)
       expect(Autonomia::Guide::Execucao.last.desfazivel?).to be(true)
     end
 
-    it 'passo que manda mensagem sozinho também pede confirmação' do
+    it 'no app conectado, passo que manda mensagem sozinho também pede confirmação' do
+      app = Mcp::Plataforma::Acoes.new(app_name: 'App', account: conta, user: admin)
       corpo = { name: 'E', steps: [{ action_type: 'create_follow_up', action_config: { title: 'x', automation_mode: 'auto_send_message' } }] }
 
-      expect(acoes.desfazivel?('POST crm/stages/:stage_id/stage_automations', { corpo: corpo })).to be(false)
+      expect(app.desfazivel?('POST crm/stages/:stage_id/stage_automations', { corpo: corpo })).to be(false)
     end
 
     it 'não existe arquivo de sem volta por domínio no Guia' do

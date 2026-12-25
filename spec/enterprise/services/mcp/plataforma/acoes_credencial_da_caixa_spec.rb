@@ -2,11 +2,11 @@ require 'rails_helper'
 
 # #3106 (revisão do Codex): editar a caixa pode trocar a credencial do canal em uso. O token do Telegram refaz o
 # webhook lá fora, e o desfazer devolve a coluna, não o que o provedor já trocou. Então a pessoa confirma antes.
-RSpec.describe Autonomia::Guide::Acoes do
+RSpec.describe Mcp::Plataforma::Acoes do
   let(:conta_e_admin) { create_account_and_user }
   let(:conta) { conta_e_admin.first }
   let(:admin) { conta_e_admin.last }
-  let(:acoes) { described_class.new(account: conta, user: admin) }
+  let(:acoes) { described_class.new(app_name: 'App', account: conta, user: admin) }
   let(:caixa) { create(:inbox, account: conta) }
 
   it 'trocar a credencial do canal pede confirmação, por PATCH ou PUT' do

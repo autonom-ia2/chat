@@ -20,16 +20,18 @@ module Autonomia::Guide::Contexto::Passos
   private
 
   def fazer(acao, dados, marca:, alvo:)
-    @execucao ||= abrir_execucao
-    passo = @execucao.comecar_passo(acao: acao, frase: dados[:descricao], marca: marca, alvo: alvo)
-    resultado, respondidos = ::Autonomia::Guide::CartoesAbertos.new(conversa, acao: acao, dados: dados).respondidos do
-      gravar(passo, alvo, com_volta: acoes.desfazivel?(acao)) { acoes.executar(acao, dados) }
+    passo = nil
+    com_volta = acoes.desfazivel?(acao)
+    resultado, respondidos = ::Autonomia::Guide::CartoesAbertos.new(turno_de_agora, acao: acao, dados: dados, lembrados: @tocados).respondidos do
+      @execucao ||= abrir_execucao
+      passo = @execucao.comecar_passo(acao: acao, frase: dados[:descricao], marca: marca, alvo: alvo, sem_volta: !com_volta)
+      gravar(passo, alvo, com_volta: com_volta) { acoes.executar(acao, dados) }
     end
     @cartoes_respondidos |= respondidos
     na_duvida?(resultado, alvo) ? pelo_dado(passo) : resultado
   end
 
-  def conversa = @conversa ||= (::Autonomia::Guide::Turno.find_by(id: @turno_id)&.conversa if @turno_id)
+  def turno_de_agora = @turno_de_agora ||= (::Autonomia::Guide::Turno.find_by(id: @turno_id) if @turno_id)
 
   # O desfecho do passo e o que dá para desfazer dele são gravados juntos. O que ficou na dúvida não ganha desfecho.
   def gravar(passo, alvo, com_volta:, &)

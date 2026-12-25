@@ -113,7 +113,7 @@ class Autonomia::Guide::Conversa < ApplicationRecord
   # Uma ação de cada vez: a que espera a vez fica fora, e vai junto da que está à vista.
   def na_vez(visiveis)
     fila = ::Autonomia::Guide::FilaDeAcoes.new(visiveis)
-    visiveis.reject { |turno| fila.espera_a_vez?(turno) }.map { |turno| turno.para_tela(proximas: fila.proximas(turno)) }
+    visiveis.reject { |turno| turno.trocada? || fila.espera_a_vez?(turno) }.map { |turno| turno.para_tela(proximas: fila.proximas(turno)) }
   end
 
   # O acesso de hoje de quem é dono da conversa.

@@ -5,8 +5,8 @@
 # uma máquina a aplica item a item (`Tarefas::Lote`, `TarefaJob`), em lotes de
 # 25. Cada lote é uma `Execucao` do diário, com o desfazer de 5 dias.
 #
-# Quem autoriza é a pessoa, sempre: `comecar` e `seguir` só pela tela (estão em
-# `Acoes::SEM_DESFAZER`). Depois do primeiro lote a tarefa para sozinha
+# Quem autoriza é a pessoa: tocando no cartão, ou pedindo ao Guia, que começa e
+# segue por ela (#4085). Depois do primeiro lote a tarefa para sozinha
 # (`aguardando_ok_canario`) e mostra o que mudou, para a pessoa conferir.
 #
 # `receita_digest` é gravado no OK: se a receita mudar depois, o próximo lote

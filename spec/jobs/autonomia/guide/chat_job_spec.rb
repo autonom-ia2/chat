@@ -57,11 +57,11 @@ RSpec.describe Autonomia::Guide::ChatJob do
     resposta = resposta_do_guia('O cartão está pronto.')
     resposta.acao = { nome: 'POST campaigns', dados: {}, descricao: { frase: 'Natal' } }
     allow(Autonomia::Guide::Chat).to receive(:new).and_return(instance_double(Autonomia::Guide::Chat, perform: resposta))
-    allow(Autonomia::Guide::TrocaNaFila).to receive(:no_desfecho).and_raise(ActiveRecord::LockWaitTimeout)
+    allow(Autonomia::Guide::CartoesAbertos).to receive(:new).and_raise(ActiveRecord::LockWaitTimeout)
 
     rodar
 
-    expect(Autonomia::Guide::TrocaNaFila).to have_received(:no_desfecho).twice
+    expect(Autonomia::Guide::CartoesAbertos).to have_received(:new).twice
     expect(Autonomia::Guide::Pedido.ler(pedido, account: conta, user: admin)).to eq('status' => 'failed')
     expect(turno.reload.status).to eq('failed')
   end

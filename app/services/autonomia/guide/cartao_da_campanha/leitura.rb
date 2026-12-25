@@ -93,6 +93,13 @@ class Autonomia::Guide::CartaoDaCampanha::Leitura
     @marcada = nil
   end
 
+  # O pedido traz uma hora que já passou, e a plataforma mandaria agora. A folga é a do disparo, que roda a cada 5 minutos.
+  def vencida?
+    muda_a_hora? && marcada.nil? && hora.present? && hora < 5.minutes.ago
+  rescue ArgumentError
+    false
+  end
+
   private
 
   # A hora marcada, como a plataforma a lê; ArgumentError quando não é uma hora.

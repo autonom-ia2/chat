@@ -44,6 +44,7 @@ class Autonomia::Guide::Contexto
     @lembrancas = {}
     @propostas = []
     @cartoes_respondidos = []
+    @tocados = []
     @andamento_anterior = ::Autonomia::Guide::AndamentoAnterior.new(turno_id)
     continuar
   end

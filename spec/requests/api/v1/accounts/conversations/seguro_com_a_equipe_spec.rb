@@ -1074,13 +1074,13 @@ RSpec.describe 'O seguro com a equipe', :aggregate_failures, type: :request do
     end
   end
 
-  it 'o Guia não resolve: só na tela, com a frase nos dois idiomas' do
+  it 'o app conectado não resolve: só na tela, com a frase nos dois idiomas' do
     trava = Carteira::ComAEquipe::SO_NA_TELA_DOS_APPS
     rotas = Rails.application.routes.routes.map do |rota|
       "#{rota.verb} #{Autonomia::Guide::Rotas.recurso(rota.path.spec.to_s.sub('(.:format)', ''))}"
     end
     expect(rotas).to include(*trava.keys)
-    expect(Autonomia::Guide::Acoes::SO_NA_TELA).to include(trava)
+    expect(Mcp::Plataforma::Acoes.lista_so_na_tela).to include(trava)
     expect(%i[en pt_BR].map { |idioma| I18n.exists?('autonomia.guide.only_on_screen.seguro_com_a_equipe', idioma) }).to eq([true, true])
   end
 end

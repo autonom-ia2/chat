@@ -3,8 +3,8 @@ require 'rails_helper'
 # Ação em lote pelo Guia (#934): "move esses para Cotação".
 #
 # Os ids vêm no CORPO, não no caminho. Antes só o caminho era conferido, e um
-# id chutado ao lado dos lidos passava calado (AC-CT5). E o lote precisa ter
-# desfazer de verdade para o Guia poder fazê-lo sem clique (AC-CT6).
+# id chutado ao lado dos lidos passava calado (AC-CT5). E o lote tem desfazer de
+# verdade (AC-CT6).
 # rubocop:disable RSpec/DescribeClass
 RSpec.describe 'Ação em lote do Guia' do
   let(:conta_e_admin) { create_account_and_user }

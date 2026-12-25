@@ -69,7 +69,7 @@ class Autonomia::Guide::Memorias::EmAndamento
   # Só os cartões da última pergunta com proposta, a desta conversa e a da pessoa: a proposta nova é a que vale. Com várias
   # (`FilaDeAcoes`), as que ela ainda não respondeu, na ordem.
   def cartoes
-    abertos = propostos.select { |turno| turno.acao_estado.nil? && !escondido?(turno) }
+    abertos = propostos.select { |turno| turno.acao_estado.nil? && !turno.respondida? && !escondido?(turno) }
     linhas = com_teto(abertos) do |turno|
       "#{@linha.montar(turno.created_at, @linha.frase_da_acao(turno), MAX_ITEM)} " \
         "(você propôs no cartão, e ela ainda não confirmou: não foi feito; #{CARTAO[onde_esta(turno)]})"

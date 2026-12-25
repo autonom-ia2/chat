@@ -55,6 +55,39 @@ const montar = props =>
 describe('GuideExecucao', () => {
   beforeEach(() => vi.clearAllMocks());
 
+  it('diz o que o Desfazer não muda, antes e depois de desfazer', () => {
+    const passos = [
+      { frase: 'Criei a etiqueta VIP.', ok: true },
+      { frase: 'Mandei a mensagem para a Ana.', ok: true, sem_volta: true },
+      { frase: 'Mandei a mensagem para o Beto.', ok: false, sem_volta: true },
+    ];
+    const fica =
+      'AUTONOMIA_GUIDE.DONE.STAYS:{"lista":"Mandei a mensagem para a Ana."}';
+    const antes = montar({ execucao: execucao({ passos }) });
+    expect(antes.find('[data-test="sem-volta"]').text()).toBe(fica);
+
+    const depois = montar({
+      execucao: execucao({
+        passos,
+        desfazivel: false,
+        desfeita_em: '2026-10-03T10:00:00Z',
+        relatorio: { desfeitas: 1, conflitos: [] },
+      }),
+    });
+    expect(depois.find('[data-test="desfecho"]').text()).toBe(
+      'AUTONOMIA_GUIDE.DONE.UNDONE_PARTIAL'
+    );
+    expect(depois.find('[data-test="sem-volta"]').text()).toBe(fica);
+  });
+
+  it('sem nada para desfazer, não fala do Desfazer', () => {
+    const passos = [{ frase: 'Mandei.', ok: true, sem_volta: true }];
+    const wrapper = montar({
+      execucao: execucao({ passos, desfazivel: false }),
+    });
+    expect(wrapper.find('[data-test="sem-volta"]').exists()).toBe(false);
+  });
+
   it('lista cada passo, dizendo o que deu certo e o que não deu', () => {
     const texto = montar().text();
 

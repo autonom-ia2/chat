@@ -1,8 +1,8 @@
 require 'rails_helper'
 
-# #858 — "a automação com Decisor só liga depois que a pessoa aprova o teste" é garantido aqui, não no
-# texto do manual: deixar ligada uma regra com Decisor não tem desfazer (a regra já agiu) e pede confirmação.
-RSpec.describe Autonomia::Guide::Acoes do
+# #858 — no app conectado, deixar ligada uma regra com Decisor não tem desfazer (a regra já agiu) e pede confirmação.
+# O Guia faz o que a pessoa pede (#4085).
+RSpec.describe Mcp::Plataforma::Acoes do
   let(:conta_e_admin) { create_account_and_user }
   let(:conta) { conta_e_admin.first }
   let(:admin) { conta_e_admin.last }
@@ -10,7 +10,7 @@ RSpec.describe Autonomia::Guide::Acoes do
   let(:passos) do
     [{ action_name: 'perguntar_ao_decisor', action_params: [decisor.id, 'sim'] }, { action_name: 'add_label', action_params: ['lead'] }]
   end
-  let(:acoes) { described_class.new(account: conta, user: admin) }
+  let(:acoes) { described_class.new(app_name: 'App', account: conta, user: admin) }
 
   def corpo(**campos)
     { descricao: 'Regra do lead.', corpo: { name: 'Lead', event_name: 'message_created', actions: passos }.merge(campos) }
@@ -23,7 +23,6 @@ RSpec.describe Autonomia::Guide::Acoes do
   it 'criar a regra com Decisor ligada, ou sem dizer (nasce ligada), pede confirmação' do
     expect(acoes.desfazivel?('POST automation_rules', corpo(active: true))).to be(false)
     expect(acoes.desfazivel?('POST automation_rules', corpo)).to be(false)
-    expect { acoes.conferir!('POST automation_rules', corpo) }.to raise_error(described_class::Recusada)
   end
 
   it 'ligar uma regra que tem Decisor pede confirmação; ligar regra sem Decisor não' do
@@ -41,8 +40,6 @@ RSpec.describe Autonomia::Guide::Acoes do
 
     expect(acoes.desfazivel?('PUT automation_rules/:id', { caminho: caminho, corpo: { active: true } })).to be(false)
     expect(acoes.desfazivel?('PATCH automation_rules/:id', { caminho: caminho, corpo: { automation_rule: { active: true } } })).to be(false)
-    expect { acoes.conferir!('PUT automation_rules/:id', { caminho: caminho, corpo: { active: true } }) }
-      .to raise_error(described_class::Recusada)
   end
 
   # #4085: a pessoa pediu e dá para desligar. Só o Decisor, que ela aprova no teste, e a ação nova no pedido confirmam.
