@@ -72,7 +72,7 @@ class Autonomia::Guide::Memorias::EmAndamento
     abertos = propostos.select { |turno| turno.acao_estado.nil? && !turno.respondida? && !escondido?(turno) }
     linhas = com_teto(abertos) do |turno|
       "#{@linha.montar(turno.created_at, @linha.frase_da_acao(turno), MAX_ITEM)} " \
-        "(você propôs no cartão, e ela ainda não confirmou: não foi feito; #{CARTAO[onde_esta(turno)]})"
+        "(ideia sua, proposta no cartão, e ela ainda não respondeu: não foi feito; #{CARTAO[onde_esta(turno)]})"
     end
     abertos.any? ? linhas + [RESPONDER] : linhas
   end

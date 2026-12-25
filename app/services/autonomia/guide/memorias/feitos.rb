@@ -1,5 +1,5 @@
 # O que o Guia já fez para esta pessoa, em qualquer conversa, com o desfecho (#4082): sem isto ele esquecia, na pergunta
-# seguinte, o que tinha acabado de fazer, o que ela confirmou no cartão e o que falhou.
+# seguinte, o que tinha acabado de fazer, a ideia dele que ela aceitou no cartão e o que falhou.
 #
 # Sai do estado real, e não da conversa: o turno que caiu depois de agir e o que ela desfez pelo painel entram certos.
 # O que ele fez com um acesso que a pessoa perdeu fica fora, como na conversa (`AcessoDoTurno`): a frase traz nome de cliente.
@@ -70,12 +70,12 @@ class Autonomia::Guide::Memorias::Feitos
     relatorio['desfeitas'].to_i.positive? ? 'o desfazer desse pedido voltou só uma parte' : 'a pessoa pediu para desfazer, mas não voltou'
   end
 
-  # As ações sem desfazer, que só rodam quando a pessoa confirma no cartão.
+  # As ideias do Guia que viraram cartão e a pessoa aceitou. O que ela pediu está nas execuções, acima.
   def confirmados
     a_vista(turnos.where.not(acao_estado: [nil, ::Autonomia::Guide::Turno::ACAO_CANCELADA]).order(created_at: :desc)).first(MAX_ITENS).map do |turno|
       feita = turno.acao_estado == ::Autonomia::Guide::Turno::ACAO_FEITA
       Feito.new(turno.updated_at, @linha.frase_da_acao(turno),
-                feita ? 'a pessoa confirmou no cartão, e foi feito' : 'a pessoa confirmou no cartão, e não deu certo')
+                feita ? 'ideia sua, que a pessoa aceitou no cartão; foi feito' : 'ideia sua, que a pessoa aceitou no cartão; não deu certo')
     end
   end
 

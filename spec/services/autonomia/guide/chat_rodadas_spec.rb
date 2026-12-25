@@ -13,7 +13,7 @@ RSpec.describe Autonomia::Guide::Chat do
   let(:conta) { conta_e_admin.first }
   let(:admin) { conta_e_admin.last }
 
-  it 'deixa o Guia ler até dez vezes antes de responder' do
+  it 'deixa o Guia ler até dez vezes e pensar mais que o atendimento', :aggregate_failures do
     agente = instance_double(Autonomia::Agents::Agent)
     allow(Autonomia::Guide::Seed).to receive(:ready_agent_for).and_return(agente)
     allow(Autonomia::Agents::Retriever).to receive(:new)
@@ -29,6 +29,8 @@ RSpec.describe Autonomia::Guide::Chat do
     described_class.new(account: conta, user: admin, message: 'quantas conversas eu tenho?').perform
 
     expect(recebido[:max_rodadas]).to eq(10)
+    expect(recebido[:esforco]).to eq('high')
+    expect(Autonomia::Agents::Config::ANSWERER_REASONING_EFFORT).to eq('medium')
   end
 
   it 'nunca responde dentro da requisição: o controller só abre o pedido' do

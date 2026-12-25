@@ -81,8 +81,6 @@ RSpec.describe 'Guia: arquivos e internet' do
     it 'pesquisa na web e leva os arquivos da conversa como documento', :aggregate_failures do
       agente = instance_double(Autonomia::Agents::Agent)
       allow(Autonomia::Guide::Seed).to receive_messages(ready_agent_for: agente, eligible?: true)
-      # O diagnóstico busca fluxos por embedding; não é o que se testa aqui.
-      allow_any_instance_of(Autonomia::Guide::Chat).to receive(:diagnostic_context).and_return(nil) # rubocop:disable RSpec/AnyInstance
       txt = blob('Tabela de comissões: 10%.', nome: 'comissoes.txt', tipo: 'text/plain')
       recebido = nil
       allow(Autonomia::Agents::Answerer).to receive(:new) do |**kwargs|

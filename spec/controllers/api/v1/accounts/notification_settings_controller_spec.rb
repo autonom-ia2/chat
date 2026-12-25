@@ -25,6 +25,16 @@ RSpec.describe 'Notification Settings API', type: :request do
         expect(json_response['user_id']).to eq(agent.id)
         expect(json_response['account_id']).to eq(account.id)
       end
+
+      # #4082: o Guia vê por que o aviso não chega: nenhum aparelho desta pessoa está inscrito.
+      it 'conta os aparelhos inscritos só desta pessoa' do
+        create(:notification_subscription, user: agent)
+        create(:notification_subscription, user: create(:user, account: account), identifier: 'outro')
+
+        get "/api/v1/accounts/#{account.id}/notification_settings", headers: agent.create_new_auth_token, as: :json
+
+        expect(response.parsed_body['push_subscriptions']).to eq('browser_push' => 1)
+      end
     end
   end
 

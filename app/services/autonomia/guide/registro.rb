@@ -93,11 +93,11 @@ class Autonomia::Guide::Registro
 
   # O que o `Chat` decidiu no turno. Só id e título dos fluxos: o texto deles é
   # a base do Guia, não dado do pedido.
-  def decidir(fluxos: [], check: nil, confianca: nil, grounded: nil, escalate: nil, retido: false, # rubocop:disable Metrics/ParameterLists
+  def decidir(fluxos: [], confianca: nil, grounded: nil, escalate: nil, retido: false, # rubocop:disable Metrics/ParameterLists
               resposta_retida: nil, telas: [], artigos: [], execution_id: nil)
     @decisoes = {
       'fluxos' => Array(fluxos).map { |fluxo| { 'id' => fluxo[:id], 'titulo' => fluxo[:source].to_s.truncate(MAX_TITULO) } },
-      'check' => check, 'confianca' => confianca, 'grounded' => grounded, 'escalate' => escalate,
+      'confianca' => confianca, 'grounded' => grounded, 'escalate' => escalate,
       'retido' => retido == true,
       'resposta_retida' => (resposta_retida.to_s.first(MAX_RESPOSTA_RETIDA).presence if retido),
       'telas' => Array(telas).pluck(:route_name), 'artigos' => Array(artigos).pluck(:ref),

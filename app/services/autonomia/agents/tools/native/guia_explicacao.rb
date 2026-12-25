@@ -15,7 +15,8 @@ class Autonomia::Agents::Tools::Native::GuiaExplicacao < Autonomia::Agents::Tool
 
     def description
       'Traz o texto de uma explicação da lista TODAS AS EXPLICAÇÕES DA PLATAFORMA: onde fica, a rota da tela, os passos, ' \
-        'os cuidados e quem pode. Para ler várias, uma chamada por número, todas juntas.'
+        'os cuidados e quem pode. Os passos são o caminho da pessoa na tela; o que existe como ação, você mesmo faz com ' \
+        'executar_acao. Para ler várias, uma chamada por número, todas juntas.'
     end
 
     def params

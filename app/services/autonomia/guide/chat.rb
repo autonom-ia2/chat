@@ -44,6 +44,10 @@ module Autonomia
       # tem que cair para 1 — senão o Guia volta a morrer em pergunta aberta.
       MAX_RODADAS = 10
 
+      # O esforço do raciocínio do Guia, separado do dos agentes de atendimento (`ANSWERER_REASONING_EFFORT`, #4082). Pedido
+      # aberto pede pensar entre uma leitura e outra.
+      ESFORCO = 'high'.freeze
+
       # O modelo devolveu a resposta no formato certo, com o texto em branco.
       SEM_TEXTO = 'sem_texto'.freeze
 
@@ -88,12 +92,9 @@ module Autonomia
         # V2 (#4082): a reescrita da busca começa já e corre enquanto o resto do preparo anda.
         reescrita = ::Autonomia::Guide::ReescritaAdiantada.new(agent: agent, mensagem: @message, historico: sanitized_history, registro: @registro)
 
-        # V3: se o melhor fluxo recuperado é de diagnóstico (campo `diagnostic:`), lê o ESTADO REAL da
-        # conta (read-only) e injeta como contexto — o Answerer explica com base no estado, não inventa.
-        diagnostics = medir(:diagnostico) { diagnostic_context(agent) }
-
-        # Cada camada no próprio lugar, e a fala sozinha no fim (#3893).
-        memorias = montar_memorias(diagnostics)
+        # Cada camada no próprio lugar, e a fala sozinha no fim (#3893). Nenhuma traz conclusão pronta: por que algo não
+        # anda na conta, quem investiga é o modelo, lendo (#4082).
+        memorias = montar_memorias
         motor = ::Autonomia::Agents::Answerer.new(
           agent: agent, query: memorias.fala, memoria: memorias.blocos, history: sanitized_history,
           # A busca (`retrieval_query`) é pela pergunta como a pessoa escreveu e por ela reescrita com o assunto da
@@ -105,13 +106,13 @@ module Autonomia
           # arquivos que a pessoa anexou na conversa. O que vem de fora é dado, nunca ordem.
           allow_web_search: true,
           documents: medir(:anexos) { ::Autonomia::Guide::Arquivos.new(account: @account).ler(@arquivos) } + memorias.documentos,
-          retrieval_query: medir(:reescrita) { reescrita.perguntas }, vetores: vetores,
+          retrieval_query: medir(:reescrita) { reescrita.perguntas },
           # #568 — QUEM está perguntando. É com a permissão dela que as ferramentas
           # leem a conta e preparam a mudança; não existe permissão "do agente".
           operador: contexto,
           # Ler, olhar o que voltou e ler de novo, até dez vezes — e sempre
           # dentro do orçamento de tempo do cliente.
-          max_rodadas: MAX_RODADAS,
+          max_rodadas: MAX_RODADAS, esforco: ESFORCO,
           # O custo do Guia separado do atendimento na Gestão IA (#861).
           feature: FEATURE
         )
@@ -135,7 +136,7 @@ module Autonomia
         # O que o Guia FEZ neste turno (#855) vai para a tela mesmo quando o texto
         # foi retido: a mudança já aconteceu, e a pessoa precisa ver e poder desfazer.
         execucao = contexto.execucao&.resumo_do_feito
-        registrar_decisoes(result, diagnostics, text)
+        registrar_decisoes(result, text)
         veio_sem_texto(result.error || SEM_TEXTO) if text.blank?
         navs = navegacoes(result)
         falha = explicar(result.error, execucao: execucao, acao: acao) if text.blank?
@@ -196,56 +197,14 @@ module Autonomia
                    na_conversa: @contexto&.na_conversa)
       end
 
-      # O vetor da mensagem, pago uma vez: serve ao diagnóstico e à resposta.
-      def vetores = @vetores ||= ::Autonomia::Agents::VetoresDoTurno.new
-
       # #4082 — o tempo da etapa vai para o registro do pedido. Sem registro (bateria, specs), só roda o bloco.
       def medir(etapa, &) = @registro ? @registro.medir(etapa, &) : yield
 
       # O que vai ao modelo além da conversa. O tamanho de cada camada fica no diagnóstico do turno.
-      def montar_memorias(diagnostics)
+      def montar_memorias
         ::Autonomia::Guide::Memorias.new(contexto: contexto, fala: @message, rota: @route_context, parametros: @route_params,
-                                         tela: @tela, escritas_antes: @escritas_antes, diagnostico: diagnostics)
+                                         tela: @tela, escritas_antes: @escritas_antes)
                                     .tap { |memorias| @registro&.medir_contexto(memorias.tamanhos) }
-      end
-
-      # Checks que expõem estado de CONFIGURAÇÃO da conta → só para administrador. Notificações são
-      # preferências do próprio usuário → liberadas a qualquer perfil.
-      ADMIN_CHECKS = %w[channel routing ai_agent calendar].freeze
-
-      def admin?
-        @account_user&.role.to_s == 'administrator'
-      end
-
-      # Procura nos melhores fluxos um de diagnóstico (`diagnostic:`) e roda a checagem read-only do
-      # estado real da conta.
-      #
-      # Não há filtro de palavra decidindo se a mensagem "é um relato de problema": quem seleciona é o
-      # próprio buscador, trazendo — ou não — um fluxo de diagnóstico para o assunto. Uma lista de
-      # sintomas escrita à mão deixaria de fora o sintoma escrito com outras palavras, e o Guia
-      # responderia pelo manual sem nunca olhar o estado real.
-      def diagnostic_context(agent)
-        # Best-effort: se o retrieval falhar por INFRA (#14, RetrievalError), apenas pula o diagnóstico
-        # (não derruba a Guia) — o Answerer abaixo trata a mesma falha no caminho gateado (handoff seguro).
-        tops = begin
-          ::Autonomia::Agents::Retriever.new(agent: agent, vetores: vetores).retrieve(@message, top_k: 3)
-        rescue ::Autonomia::Agents::Retriever::RetrievalError
-          []
-        end
-        entry = tops.find { |t| campo(t.content.to_s, 'diagnostic').present? }
-        return nil if entry.nil?
-
-        check = campo(entry.content.to_s, 'diagnostic')
-        return nil if check.blank?
-        return nil if ADMIN_CHECKS.include?(check) && !admin?
-
-        findings = ::Autonomia::Guide::Diagnostics.run(check, account: @account, user: @user)
-        return nil if findings.nil? # checagem falhou → não injeta (não vira falso "tudo certo")
-
-        { check: check, findings: findings }
-      rescue StandardError => e
-        Rails.logger.warn("[autonomia][guide][chat] diagnostic_context account=#{@account&.id} #{e.class}: #{e.message}")
-        nil
       end
 
       def contexto
@@ -256,11 +215,11 @@ module Autonomia
 
       # O que o Guia decidiu, para o registro do pedido (#861). Quando o portão reteve, guarda o texto
       # que o modelo escreveu: é o que se perdia, e é por ele que se entende uma resposta que não veio.
-      def registrar_decisoes(result, diagnostics, text)
+      def registrar_decisoes(result, text)
         return if @registro.nil?
 
         @registro.decidir(
-          fluxos: Array(result.used_knowledge), check: diagnostics&.dig(:check), confianca: result.confidence,
+          fluxos: Array(result.used_knowledge), confianca: result.confidence,
           grounded: result.answered_from_knowledge == true, escalate: result.handoff.to_h[:should] == true,
           retido: text.blank? && ::Autonomia::Guide::MotivoDaIa::TODOS.exclude?(result.error),
           resposta_retida: result.raw_reply, telas: contexto.telas, artigos: contexto.artigos,
