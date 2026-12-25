@@ -107,8 +107,10 @@ module Autonomia::Guide::LugarDaAcao
 
   private
 
+  # Os cartões confirmados antes de #4083 não têm a hora do toque: vale a da proposta, que veio antes dele.
   def a_confirmacao
-    ::Autonomia::Guide::CartaoDaCampanha::Identidade.de(acao).marca.merge('em' => confirmada_em.iso8601(6), 'pedido' => pedido_id)
+    em = confirmada_em || created_at
+    ::Autonomia::Guide::CartaoDaCampanha::Identidade.de(acao).marca.merge('em' => em.iso8601(6), 'pedido' => pedido_id)
   end
 
   def confirmacoes(pedida)
