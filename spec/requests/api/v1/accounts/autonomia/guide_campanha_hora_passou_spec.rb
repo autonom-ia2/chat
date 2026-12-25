@@ -69,6 +69,8 @@ RSpec.describe 'Guia da Plataforma — campanha confirmada depois da hora marcad
     expect(corpo).to include('acao_estado' => 'hora_passou', 'error' => sem_cancelar)
     expect(corpo.dig('descricao', 'conserto')).to include('rotulo' => 'Escolher outra hora', 'mesmo_assim' => 'Mandar agora', 'agora' => true,
                                                           'nao' => 'Não mandar',
+                                                          'sem_a_frase' => 'A hora marcada já passou. Se mandar agora, vai para até 1 pessoa ' \
+                                                                           'com a etiqueta "vip" e não dá mais para cancelar.',
                                                           'pedido' => 'Quero escolher outra hora para a campanha "Natal", que vai para ' \
                                                                       'até 1 pessoa com a etiqueta "vip".')
     expect(conta.campaigns.count).to eq(0)

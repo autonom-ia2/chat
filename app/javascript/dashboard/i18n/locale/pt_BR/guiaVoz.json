@@ -34,6 +34,7 @@
     "DEPOIS_DA_LIGACAO": "Guardei o pedido. Ele volta depois da ligação.",
     "FECHE_O_AVISO": "Feche o aviso da ligação e o pedido volta.",
     "DEIXEI_COMO_ESTA": "Tudo bem, deixei como está.",
+    "MUDOU": "Este pedido já teve resposta na conversa com o Guia.",
     "NAO_CONSEGUI": "Não consegui agora.",
     "TENTAR_DE_NOVO": "Quer que eu tente de novo?",
     "AJUDO_A_RESOLVER": "Quer ajuda para resolver?",
@@ -68,8 +69,10 @@
       "ESCREVA": "Escreva aqui"
     },
     "MICROFONE": {
+      "SEM_VOZ": "A voz não abriu agora. Pode escrever que eu faço do mesmo jeito.",
       "DESLIGADO": "Oi, {nome}! O microfone está desligado aqui. Pode escrever que eu faço do mesmo jeito.",
       "DESLIGADO_SEM_NOME": "Oi! O microfone está desligado aqui. Pode escrever que eu faço do mesmo jeito.",
+      "DESLIGADO_NO_MEIO": "O microfone está desligado aqui. Pode escrever que eu faço do mesmo jeito.",
       "DEPOIS": "Depois, toque em Conversar.",
       "COMPUTADOR": {
         "UM": "1. Toque em {icone} ao lado do endereço do site.",
@@ -99,6 +102,7 @@
       "MESMO_ASSIM": "Se ela preferir deixar assim, diga para tocar em \"{botao}\".",
       "HORA_PASSOU": "A pessoa confirmou a campanha depois da hora marcada. Nada foi enviado. A tela diz: \"{falta}\" Diga isso em uma frase curta e faça a pergunta.",
       "HORA_PASSOU_BOTOES": "Para mandar agora, ela pode tocar em \"{agora}\" ou dizer que sim: aí peça para mandar agora. Para outra hora, ela pode falar qual, ou tocar em \"{outra}\".",
+      "MUDOU": "A pessoa tocou no botão de um cartão que já tinha tido resposta na conversa. Nada foi feito por este toque. Conte isto em uma frase curta, com o mesmo sentido: \"{mudou}\" Não diga que deu errado e não ofereça fazer de novo por conta própria.",
       "RECUSOU": "A pessoa escolheu não fazer. Nada foi feito nem enviado. Diga só isso, em uma frase curta, como em: \"Tudo bem, deixei como está.\" Não faça pergunta e não mande tocar no botão.",
       "FICOU_DE_LADO": "A pessoa foi para outro assunto, e o pedido que esperava o toque ficou de lado. Nada foi feito nem enviado, e o botão não está mais na tela. Não cite mais esse botão nem esse pedido, a não ser que ela pergunte.",
       "FICOU_NO_HISTORICO": "A pessoa foi para outro assunto depois de confirmar o pedido. Ele já foi confirmado, e o resultado fica na conversa anterior, no histórico do Guia. Não cite mais o botão e não diga que nada foi enviado. Fale disso só se ela perguntar.",

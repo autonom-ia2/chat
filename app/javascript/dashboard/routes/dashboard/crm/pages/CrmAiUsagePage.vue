@@ -1,6 +1,8 @@
 <script setup>
 import { computed, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { startOfDay } from 'date-fns';
+import { utcToZonedTime } from 'date-fns-tz';
 import { useLocale } from 'shared/composables/useLocale';
 import { useEmitter } from 'dashboard/composables/emitter';
 import { BUS_EVENTS } from 'shared/constants/busEvents';
@@ -16,7 +18,7 @@ const { t } = useI18n();
 const { resolvedLocale } = useLocale();
 
 const PERIODS = [
-  { key: 'TODAY', days: 0, groupBy: 'hour' },
+  { key: 'TODAY', days: 1, groupBy: 'hour' },
   { key: 'WEEK', days: 7, groupBy: 'day' },
   { key: 'MONTH', days: 30, groupBy: 'day' },
 ];
@@ -73,21 +75,12 @@ const selectedPeriod = computed(
     PERIODS.find(period => period.key === selectedPeriodKey.value) || PERIODS[1]
 );
 
-const periodStart = computed(() => {
-  const since = new Date();
-  if (selectedPeriod.value.key === 'TODAY') {
-    since.setHours(0, 0, 0, 0);
-    return since;
-  }
-  since.setDate(since.getDate() - selectedPeriod.value.days);
-  return since;
-});
-
+// O servidor é quem sabe o fuso da conta: a tela pede os dias, e ele devolve onde o período começa e termina.
 const requestParams = computed(() => ({
-  since: periodStart.value.toISOString(),
-  until: new Date().toISOString(),
+  last_days: selectedPeriod.value.days,
   group_by: selectedPeriod.value.groupBy,
 }));
+const reportPeriod = computed(() => payload.value?.period || {});
 
 const totals = computed(() => payload.value?.totals || {});
 // #1969: os valores em dinheiro são os custos da conta (administrador ou Financeiro em Ver). Sem eles o servidor manda
@@ -128,14 +121,27 @@ const formatMoney = (value, currency = 'BRL') =>
     currency,
   }).format(Number(value || 0));
 
+// O que custou menos de um centavo não vira zero: pareceria grátis.
+const formatCost = (value, currency) =>
+  value > 0 && value < 0.01
+    ? t('CRM_AI_USAGE.LESS_THAN', { value: formatMoney(0.01, currency) })
+    : formatMoney(value, currency);
+
 // Sem valor é "não se sabe quem pagou", e não zero.
 const formatMoneyPayload = value => {
   if (value?.cost_usd == null) return '—';
   if (value.rate_unavailable || value.cost_brl == null) {
-    return formatMoney(value.cost_usd, 'USD');
+    return formatCost(value.cost_usd, 'USD');
   }
-  return formatMoney(value.cost_brl, 'BRL');
+  return formatCost(value.cost_brl, 'BRL');
 };
+
+// Toda data da página sai no fuso da conta, o mesmo que corta o dia no gráfico.
+const formatDate = (date, formato) =>
+  new Intl.DateTimeFormat(resolvedLocale.value, {
+    ...formato,
+    timeZone: reportPeriod.value.timezone,
+  }).format(date);
 
 // No celular a data cabe numa linha: "23/12, 14:12".
 const DATA_CURTA = {
@@ -149,25 +155,22 @@ const formatDateTime = (value, formato = DATA_INTEIRA) => {
   if (!value) return '—';
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return '—';
-  return new Intl.DateTimeFormat(resolvedLocale.value, formato).format(date);
+  return formatDate(date, formato);
 };
 
 const formatBucket = value => {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return value;
   if (selectedPeriod.value.groupBy === 'hour') {
-    return new Intl.DateTimeFormat(resolvedLocale.value, {
-      hour: '2-digit',
-      minute: '2-digit',
-    }).format(date);
+    return formatDate(date, { hour: '2-digit', minute: '2-digit' });
   }
   // Na semana, só o dia: com o mês, a data não cabe embaixo da barra no celular. Em 30 dias o mesmo dia pode vir de dois
   // meses.
   const umaSemana = selectedPeriod.value.key === 'WEEK';
-  return new Intl.DateTimeFormat(
-    resolvedLocale.value,
+  return formatDate(
+    date,
     umaSemana ? { day: 'numeric' } : { day: '2-digit', month: '2-digit' }
-  ).format(date);
+  );
 };
 
 const moneyForDelta = delta => {
@@ -315,8 +318,7 @@ const fetchUsage = async () => {
   loadError.value = false;
   try {
     // Sem `until`, o servidor vai até agora: a recarga traz também o uso que acabou de chegar.
-    const { since, group_by: groupBy } = requestParams.value;
-    const { data } = await CrmAiUsageAPI.get({ since, group_by: groupBy });
+    const { data } = await CrmAiUsageAPI.get(requestParams.value);
     if (leitura !== ultimaLeitura) return;
     payload.value = data.payload;
     const ids = historyRows.value.map(row => row.id);
@@ -335,10 +337,15 @@ const fetchUsage = async () => {
 const exportCsv = async () => {
   isExporting.value = true;
   try {
+    // O mesmo começo da tela, até agora: o que chegou ao vivo também sai. Sem o relatório do período escolhido na tela,
+    // vai o pedido dele.
+    const semRelatorio = isLoading.value || loadError.value;
+    const { last_days: lastDays, group_by: groupBy } = requestParams.value;
     const { data } = await CrmAiUsageAPI.export({
-      ...requestParams.value,
-      // Até agora, e não até a abertura da tela: o que chegou ao vivo também sai.
-      until: new Date().toISOString(),
+      ...(semRelatorio
+        ? { last_days: lastDays }
+        : { since: reportPeriod.value.since }),
+      group_by: groupBy,
       export_format: 'csv',
     });
     const url = URL.createObjectURL(data);
@@ -429,26 +436,34 @@ const applyDeltaToResource = delta => {
   );
 };
 
-const seriesBucketTimestamp = value => {
+const accountClock = value =>
+  utcToZonedTime(value, reportPeriod.value.timezone);
+
+const accountDay = value => startOfDay(accountClock(value)).getTime();
+
+// O começo da hora no relógio da conta. Volta os minutos sem passar pela hora local: no fim do horário de verão, a hora
+// que se repete são duas barras.
+const hourStart = value => {
+  const minutos = accountClock(value).getMinutes();
   const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return value;
-  if (selectedPeriod.value.groupBy === 'hour') {
-    date.setMinutes(0, 0, 0);
-  } else {
-    date.setHours(0, 0, 0, 0);
-  }
-  return date.toISOString();
+  date.setUTCMinutes(date.getUTCMinutes() - minutos, 0, 0);
+  return date;
 };
 
+// A barra em que o servidor pôs, ou poria, este uso.
+const isInBucket = (point, value) =>
+  selectedPeriod.value.groupBy === 'hour'
+    ? hourStart(point.timestamp).getTime() === hourStart(value).getTime()
+    : accountDay(point.timestamp) === accountDay(value);
+
 const applyDeltaToSeries = delta => {
-  const timestamp = seriesBucketTimestamp(delta.created_at);
   const series = [...timeSeries.value];
-  const index = series.findIndex(point => point.timestamp === timestamp);
+  const index = series.findIndex(point => isInBucket(point, delta.created_at));
   const base =
     index >= 0
       ? series[index]
       : {
-          timestamp,
+          timestamp: hourStart(delta.created_at).toISOString(),
           usage_count: 0,
           ...(comValores.value && {
             cost_usd: 0,
@@ -511,11 +526,19 @@ const applyRealtimeUsage = delta => {
   if (historyRows.value.some(row => row.id === delta?.id)) return;
 
   const createdAt = new Date(delta?.created_at);
-  if (Number.isNaN(createdAt.getTime()) || createdAt < periodStart.value)
+  if (
+    Number.isNaN(createdAt.getTime()) ||
+    createdAt < new Date(reportPeriod.value.since)
+  )
     return;
 
+  // Virou o dia na conta: o relatório recomeça, sem o gasto de ontem em Hoje.
+  const virouODia =
+    accountDay(createdAt) > accountDay(reportPeriod.value.until);
   // O primeiro uso com valor: a tela passa a mostrar o gasto.
-  if (podeVerValores.value && !comValores.value && delta.cost_usd != null) {
+  const primeiroValor =
+    podeVerValores.value && !comValores.value && delta.cost_usd != null;
+  if (virouODia || primeiroValor) {
     fetchUsage();
     return;
   }
@@ -636,11 +659,11 @@ onMounted(fetchUsage);
       </div>
 
       <FraseIaVsHumano
-        :since="requestParams.since"
-        :until="requestParams.until"
+        :since="reportPeriod.since"
+        :until="reportPeriod.until"
       />
 
-      <div class="grid grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-2">
+      <div class="grid grid-cols-1 gap-4 sm:gap-6 xl:grid-cols-2">
         <section
           class="p-4 border rounded-xl sm:p-6 border-n-weak bg-n-solid-1"
         >
@@ -661,7 +684,7 @@ onMounted(fetchUsage);
             <div
               v-for="resource in resourceRows"
               :key="resource.resource"
-              class="grid items-center grid-cols-[minmax(0,1fr)_auto] sm:grid-cols-[minmax(0,11rem)_minmax(0,1fr)_5rem] gap-x-3 gap-y-2"
+              class="grid items-center grid-cols-[minmax(0,1fr)_auto] sm:grid-cols-[minmax(0,11rem)_minmax(0,1fr)_8.5rem] gap-x-3 gap-y-2"
             >
               <span class="text-sm truncate text-n-slate-11">
                 {{ resource.resource }}
@@ -675,7 +698,9 @@ onMounted(fetchUsage);
                   :class="resource.widthClass"
                 />
               </div>
-              <span class="text-sm font-medium text-right text-n-slate-12">
+              <span
+                class="text-sm font-medium text-right whitespace-nowrap text-n-slate-12"
+              >
                 {{ resourceValue(resource) }}
               </span>
             </div>

@@ -485,6 +485,49 @@
         },
         "CONVERSAS": "See my conversations",
         "NO_TEXTO": "(OpenAI key)"
+      },
+      "COLEGA": {
+        "ESPERANDO": {
+          "TITULO": "{cliente} is waiting",
+          "TITULO_SEM_NOME": "A customer is waiting",
+          "CLIENTE": "Customer",
+          "FALA": "Hi, {nome}! This customer contacted the company. Reply as you would on WhatsApp.",
+          "BOTAO": "Reply to {cliente}",
+          "BOTAO_SEM_NOME": "Reply now",
+          "AUDIO": "Sent an audio message",
+          "FOTO": "Sent a photo",
+          "VIDEO": "Sent a video",
+          "ARQUIVO": "Sent a file",
+          "MENSAGEM": "Sent a message"
+        },
+        "EM_DIA": {
+          "TITULO": "No customers waiting for you",
+          "ESPERA": "Anyone who needs you shows up here.",
+          "FALA": "Hi, {nome}! Turn on notifications and I'll call you. If the browser asks, tap Allow.",
+          "FALA_LIGOU": "Done! I'll let you know when a customer needs you.",
+          "FALA_NAO_LIGOU": "That's fine. Customers also show up in Conversations.",
+          "BOTAO": "Turn on notifications",
+          "FALA_SEM_AVISOS": "Hi, {nome}! Customers also show up in Conversations."
+        },
+        "LIBERAR": {
+          "TITULO": "{quem} still needs to give you access",
+          "TITULO_SEM_NOME": "You still need access to reply",
+          "TITULO_SEM_WHATSAPP": "The company's WhatsApp still needs to be connected",
+          "PEDIDO": "Hi, {quem}! I'm in the system now. You still need to add me so I can reply to customers. It's here: {link}",
+          "PEDIDO_SEM_NOME": "Hi! I'm in the system now. You still need to add me so I can reply to customers. It's here: {link}",
+          "PEDIDO_SEM_WHATSAPP": "Hi, {quem}! I'm in the system now. The company's WhatsApp still needs to be connected so I can reply to customers. It's here: {link}",
+          "PEDIDO_SEM_WHATSAPP_SEM_NOME": "Hi! I'm in the system now. The company's WhatsApp still needs to be connected so I can reply to customers. It's here: {link}",
+          "FALA": "Hi, {nome}! Send this request to {quem}. Once you have access, I'll take it from here.",
+          "FALA_SEM_WHATSAPP": "Hi, {nome}! Send this request to {quem}. Once it's connected, I'll take it from here.",
+          "QUEM_CONVIDOU": "the person who invited you",
+          "FALA_PEDIU": "Sent it? Then just wait. Once you have access, I'll take it from here.",
+          "FALA_SEM_WHATSAPP_PEDIU": "Sent it? Then just wait. Once WhatsApp is connected, I'll take it from here.",
+          "BOTAO": "Ask on WhatsApp",
+          "BOTAO_DE_NOVO": "Ask again",
+          "ESPERA": "Waiting for {quem}",
+          "DEPOIS": "Leave it for later"
+        },
+        "VER": "See the conversations"
       }
     }
   }

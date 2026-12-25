@@ -485,6 +485,49 @@
         },
         "CONVERSAS": "Ver minhas conversas",
         "NO_TEXTO": "(chave da OpenAI)"
+      },
+      "COLEGA": {
+        "ESPERANDO": {
+          "TITULO": "{cliente} está esperando",
+          "TITULO_SEM_NOME": "Um cliente está esperando",
+          "CLIENTE": "Cliente",
+          "FALA": "Oi, {nome}! Este cliente chamou a empresa. Responda como no WhatsApp.",
+          "BOTAO": "Responder {cliente}",
+          "BOTAO_SEM_NOME": "Responder agora",
+          "AUDIO": "Mandou um áudio",
+          "FOTO": "Mandou uma foto",
+          "VIDEO": "Mandou um vídeo",
+          "ARQUIVO": "Mandou um arquivo",
+          "MENSAGEM": "Mandou uma mensagem"
+        },
+        "EM_DIA": {
+          "TITULO": "Nenhum cliente esperando você",
+          "ESPERA": "Quem precisar de você aparece aqui.",
+          "FALA": "Oi, {nome}! Ligue os avisos, que eu chamo você. Se o navegador perguntar, toque em Permitir.",
+          "FALA_LIGOU": "Pronto! Eu aviso quando um cliente precisar de você.",
+          "FALA_NAO_LIGOU": "Tudo bem. Os clientes também aparecem em Conversas.",
+          "BOTAO": "Ligar avisos",
+          "FALA_SEM_AVISOS": "Oi, {nome}! Os clientes também aparecem em Conversas."
+        },
+        "LIBERAR": {
+          "TITULO": "Falta {quem} liberar você",
+          "TITULO_SEM_NOME": "Falta liberar você para atender",
+          "TITULO_SEM_WHATSAPP": "Falta conectar o WhatsApp da empresa",
+          "PEDIDO": "Oi, {quem}! Já entrei no sistema. Falta você me colocar para atender. É aqui: {link}",
+          "PEDIDO_SEM_NOME": "Oi! Já entrei no sistema. Falta você me colocar para atender. É aqui: {link}",
+          "PEDIDO_SEM_WHATSAPP": "Oi, {quem}! Já entrei no sistema. Falta conectar o WhatsApp da empresa para eu atender. É aqui: {link}",
+          "PEDIDO_SEM_WHATSAPP_SEM_NOME": "Oi! Já entrei no sistema. Falta conectar o WhatsApp da empresa para eu atender. É aqui: {link}",
+          "FALA": "Oi, {nome}! Mande este pedido para {quem}. Quando liberar, eu sigo daqui.",
+          "FALA_SEM_WHATSAPP": "Oi, {nome}! Mande este pedido para {quem}. Quando conectar, eu sigo daqui.",
+          "QUEM_CONVIDOU": "quem convidou você",
+          "FALA_PEDIU": "Mandou? Então é só esperar. Quando liberarem você, eu sigo daqui.",
+          "FALA_SEM_WHATSAPP_PEDIU": "Mandou? Então é só esperar. Quando conectarem o WhatsApp, eu sigo daqui.",
+          "BOTAO": "Pedir pelo WhatsApp",
+          "BOTAO_DE_NOVO": "Pedir de novo",
+          "ESPERA": "Esperando {quem}",
+          "DEPOIS": "Deixar para depois"
+        },
+        "VER": "Ver as conversas"
       }
     }
   }

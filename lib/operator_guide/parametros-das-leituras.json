@@ -1362,6 +1362,7 @@
     "controller": "api/v1/accounts/crm/ai_usage#index",
     "parametros": [
       "group_by",
+      "last_days",
       "page",
       "pipeline_id",
       "since",
@@ -1373,6 +1374,7 @@
     "parametros": [
       "export_format",
       "group_by",
+      "last_days",
       "page",
       "pipeline_id",
       "since",
@@ -2499,6 +2501,10 @@
   },
   "primeiros_passos": {
     "controller": "api/v1/accounts/primeiros_passos#show",
+    "parametros": []
+  },
+  "primeiros_passos/colega": {
+    "controller": "api/v1/accounts/primeiros_passos/colegas#show",
     "parametros": []
   },
   "primeiros_passos/teste": {

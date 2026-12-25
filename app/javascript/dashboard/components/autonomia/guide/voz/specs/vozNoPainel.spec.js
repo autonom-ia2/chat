@@ -15,7 +15,10 @@ import GuiaNaTela from '../../GuiaNaTela.vue';
 import { useTelaComGuia } from '../../telaComGuia';
 import { acompanharTelaEmUso } from '../../telaEmUso';
 import { useVozDoGuia } from '../useVozDoGuia';
+import { usePainelDoGuia } from 'dashboard/composables/usePainelDoGuia';
 import VozNaTela from '../VozNaTela.vue';
+import MicrofoneDesligado from '../MicrofoneDesligado.vue';
+import GuideResposta from '../../GuideResposta.vue';
 
 // #4086 — a conversa por voz dentro do painel e da tela de verdade: só o GPT-Live, o microfone e a rede são de mentira.
 const falso = vi.hoisted(() => ({
@@ -33,8 +36,9 @@ const falso = vi.hoisted(() => ({
 vi.mock('vue-i18n', () => ({
   // A ação que a voz apresenta aparece, para conferir de qual delas ela fala; e o botão que ela manda tocar de novo.
   useI18n: () => ({
-    t: (chave, { acao, acoes, botao } = {}) => {
-      const dentro = acao || acoes || (chave.endsWith('.NAO_FOI') && botao);
+    t: (chave, { acao, acoes, mudou, botao } = {}) => {
+      const dentro =
+        acao || acoes || mudou || (chave.endsWith('.NAO_FOI') && botao);
       return dentro ? `${chave}(${dentro})` : chave;
     },
     locale: { value: 'pt_BR' },
@@ -510,6 +514,67 @@ describe('a conversa por voz no painel do Guia', () => {
     expect(naTela('[aria-label="AUTONOMIA_GUIDE.VOICE.START"]')).not.toBeNull();
   });
 
+  it('na conversa embutida, o recado da voz recusada fica quando a da automação reabre', async () => {
+    AutonomiaGuideAPI.conversaDaAutomacao = vi.fn().mockResolvedValue({
+      data: {
+        id: 9,
+        turnos: [
+          {
+            pedido_id: 'p9',
+            pergunta: 'Agradece o cliente',
+            status: 'done',
+            resposta: 'Montei.',
+          },
+        ],
+      },
+    });
+    falso.pedirMicrofone.mockRejectedValue(new Error('negado'));
+    montar(VozNaTela);
+    await useVozDoGuia().conversar();
+    const embutida = montar(AutonomiaGuideContainer, {
+      props: {
+        embutido: true,
+        automacaoId: 7,
+        automacaoDoMotor: true,
+        vozRecusada: true,
+      },
+    });
+    await flushPromises();
+    expect(document.body.textContent).toContain('Agradece o cliente');
+    expect(naTela('[data-microfone-desligado]')).not.toBeNull();
+    expect(
+      embutida
+        .findComponent(MicrofoneDesligado)
+        .findComponent(GuideResposta)
+        .props('message').content
+    ).toBe('GUIA_VOZ.MICROFONE.DESLIGADO_NO_MEIO');
+    // O microfone do campo também não gravaria: ele volta com a conversa.
+    const gravar = '[aria-label="AUTONOMIA_GUIDE.VOICE.START"]';
+    expect(naTela(gravar)).toBeNull();
+    expect(naTela('textarea').placeholder).toBe('GUIA_VOZ.PAINEL.ESCREVA');
+
+    store.addUserMessage('Deixa mais curta');
+    await flushPromises();
+    expect(naTela('[data-microfone-desligado]')).toBeNull();
+    expect(naTela(gravar)).not.toBeNull();
+  });
+
+  it('a voz que não abre leva ao Guia escrito, com o recado e o campo pronto', async () => {
+    vi.useFakeTimers();
+    falso.ligarVoz.mockRejectedValue(
+      Object.assign(new Error('caiu'), { recusada: true })
+    );
+    await conversar();
+    await vi.advanceTimersByTimeAsync(3000);
+    vi.useRealTimers();
+    await flushPromises();
+    expect(estado.situacao).toBe('desligada');
+    expect(naTela('[data-barra-da-voz]')).toBeNull();
+    expect(naTela('[data-microfone-desligado]')).not.toBeNull();
+    expect(naTela('[data-conversar]').className).not.toContain('bg-n-blue-11');
+    expect(naTela('textarea').placeholder).toBe('GUIA_VOZ.PAINEL.ESCREVA');
+  });
+
   it('Conversar tira o painel da frente e põe a barra', async () => {
     await conversar();
     expect(estado.situacao).toBe('ligada');
@@ -684,6 +749,21 @@ describe('a conversa por voz no painel do Guia', () => {
       expect(contar).toHaveBeenLastCalledWith('GUIA_VOZ.PARA_A_VOZ.NO_PAINEL');
     });
 
+    it('o cartão já teve resposta em outra aba: a voz conta, sem dizer que deu errado, e o painel abre', async () => {
+      AutonomiaGuideAPI.executarAcao.mockReset().mockRejectedValueOnce({
+        response: { status: 409, data: { acao_estado: 'cancelada' } },
+      });
+      await conversar();
+      await propor();
+      expect(usePainelDoGuia().aberto.value).toBe(false);
+      contar.mockClear();
+      await tocar('[data-pode-fazer]');
+      expect(contar.mock.calls).toEqual([
+        ['GUIA_VOZ.PARA_A_VOZ.MUDOU(GUIA_VOZ.MUDOU)'],
+      ]);
+      expect(usePainelDoGuia().aberto.value).toBe(true);
+    });
+
     describe('a campanha no painel', () => {
       const CAMPANHA = {
         ...MANDAR,
@@ -692,7 +772,7 @@ describe('a conversa por voz no painel do Guia', () => {
       };
       const pedirCampanha = async (acao = CAMPANHA) => {
         await conversar();
-        store.addUserMessage('Dispara a campanha');
+        store.addUserMessage('Dispara a campanha', { idDoEnvio: 'p1' });
         await nextTick();
         store.addAssistantMessage({
           content: 'Confira.',
@@ -1074,6 +1154,26 @@ describe('a conversa por voz no painel do Guia', () => {
           expect(doCartao(conserto.mesmo_assim)).toBeDefined();
         });
 
+        it.each([
+          ['já respondeu', true, 0],
+          ['não respondeu', false, 1],
+        ])(
+          'fechou o Guia e voltou, e ela %s: a voz só pergunta o que falta responder',
+          async (_, respondeu, vezes) => {
+            await tocarTarde();
+            if (respondeu) store.addUserMessage('Amanhã às 15h');
+            await flushPromises();
+            contar.mockClear();
+            mockAberto.value = false;
+            await flushPromises();
+            mockAberto.value = true;
+            await flushPromises();
+            expect(
+              contar.mock.calls.filter(([recado]) => recado === PERGUNTA)
+            ).toHaveLength(vezes);
+          }
+        );
+
         it('"Mandar agora" vai uma vez só, e a voz conta no que deu', async () => {
           await tocarTarde();
           executarAcao.mockResolvedValue({
@@ -1143,14 +1243,18 @@ describe('a conversa por voz no painel do Guia', () => {
             rotulo: 'Escolher quem recebe',
             pedido: 'Quero escolher quem recebe a campanha "Ano novo".',
           };
-          await tocarTarde({
+          const campanha = title => ({
             ...CAMPANHA,
+            dados: { corpo: { title } },
+          });
+          await tocarTarde({
+            ...campanha('Natal'),
             fila: {
               posicao: 1,
               total: 2,
               proximas: [
                 {
-                  ...CAMPANHA,
+                  ...campanha('Ano novo'),
                   pedido_id: 'p2',
                   descricao: { frase: 'Mandar?', conserto: semPublico },
                   fila: { posicao: 2, total: 2 },
@@ -1166,9 +1270,272 @@ describe('a conversa por voz no painel do Guia', () => {
           await flushPromises();
           expect(doCartao(semPublico.rotulo)).toBeDefined();
 
+          // A nova hora é da primeira campanha, e não responde a quem recebe a segunda.
+          store.addUserMessage('Amanhã às 15h');
+          await flushPromises();
+          expect(doCartao(semPublico.rotulo)).toBeDefined();
+          store.addAssistantMessage({
+            content: 'Confira.',
+            acao: campanha('Natal'),
+            pedidoId: 'p3',
+          });
+          await flushPromises();
+          store.addUserMessage('Melhor às 16h');
+          await flushPromises();
+          expect(doCartao(semPublico.rotulo)).toBeDefined();
+
+          store.marcarAcao(store.messages.at(-2).id, 'feita', 'Agendada.');
+          await flushPromises();
+          expect(doCartao(semPublico.rotulo)).toBeDefined();
           store.addUserMessage('Os clientes ativos');
+          store.addAssistantMessage({
+            content: 'Confira.',
+            acao: campanha('Ano novo'),
+            pedidoId: 'p4',
+          });
           await flushPromises();
           expect(doCartao(semPublico.rotulo)).toBeUndefined();
+        });
+
+        describe('disse a nova hora com outra campanha na fila', () => {
+          const daFila = (title, posicao, resto = {}) => ({
+            ...CAMPANHA,
+            dados: { corpo: { title } },
+            descricao: { frase: `${title}.` },
+            fila: { posicao, total: 2 },
+            ...resto,
+          });
+          const PASSAR = 'GUIA_VOZ.PARA_A_VOZ.PROXIMA';
+          const dizerAHora = async corrigida => {
+            const anoNovo = { ...daFila('Ano novo', 2), pedido_id: 'p2' };
+            await tocarTarde(
+              daFila('Natal', 1, {
+                fila: { posicao: 1, total: 2, proximas: [anoNovo] },
+              })
+            );
+            store.addUserMessage('Amanhã às 15h');
+            await flushPromises();
+            contar.mockClear();
+            store.addAssistantMessage({
+              content: 'Confira.',
+              acao: { ...corrigida, no_lugar_de: ['p1'] },
+              pedidoId: 'p3',
+            });
+            await flushPromises();
+          };
+          const passarAdiante = async () => {
+            contar.mockClear();
+            store.marcarAcao(store.messages.at(-1).id, 'cancelada');
+            await flushPromises();
+          };
+
+          it('a corrigida vem primeiro, sem a voz dizer que deixou como está, e depois a outra', async () => {
+            await dizerAHora(
+              daFila('Natal', 1, {
+                fila: {
+                  posicao: 1,
+                  total: 2,
+                  proximas: [{ ...daFila('Ano novo', 2), pedido_id: 'p2' }],
+                },
+              })
+            );
+            expect(contar.mock.calls).toEqual([
+              ['GUIA_VOZ.PARA_A_VOZ.NO_PAINEL'],
+            ]);
+            await passarAdiante();
+            expect(contar.mock.calls.map(([recado]) => recado)).toEqual([
+              'GUIA_VOZ.PARA_A_VOZ.RECUSOU_E_SEGUE',
+              `${PASSAR}(Ano novo.) GUIA_VOZ.PARA_A_VOZ.NO_PAINEL`,
+            ]);
+          });
+
+          it('a corrigida ainda pede algo: a voz diz que o cartão é da outra, e volta a ela depois', async () => {
+            const semPublico = {
+              falta: 'Falta dizer quem recebe.',
+              rotulo: 'Escolher quem recebe',
+              pedido: 'Quero escolher quem recebe a campanha "Natal".',
+            };
+            await dizerAHora(
+              daFila('Ano novo', 1, {
+                // Com quantas pessoas, a frase do servidor não traz o nome.
+                descricao: {
+                  frase: 'Mandar para até 640 pessoas agora.',
+                  campanha: 'Ano novo',
+                },
+                fila: {
+                  posicao: 1,
+                  total: 2,
+                  proximas: [
+                    {
+                      ...daFila('Natal', 2),
+                      descricao: { frase: 'Natal.', conserto: semPublico },
+                      pedido_id: 'p4',
+                    },
+                  ],
+                },
+              })
+            );
+            expect(contar.mock.calls).toEqual([
+              [
+                `${PASSAR}(Ano novo: Mandar para até 640 pessoas agora.) GUIA_VOZ.PARA_A_VOZ.NO_PAINEL`,
+              ],
+            ]);
+            await passarAdiante();
+            expect(contar.mock.calls.at(-1)[0]).toContain(`${PASSAR}(Natal.)`);
+            expect(doCartao(semPublico.rotulo)).toBeDefined();
+          });
+        });
+
+        // Ela pediu a mesma campanha para outras pessoas: são duas, e a primeira continua sem resposta.
+        describe('pediu a mesma campanha para outras pessoas', () => {
+          const natal = (etiqueta, resto) => ({
+            ...CAMPANHA,
+            dados: {
+              corpo: {
+                title: 'Natal',
+                audience: [{ type: 'Label', id: etiqueta }],
+              },
+            },
+            ...resto,
+          });
+          const deFornecedores = {
+            campanha: 'Natal',
+            frase:
+              'Mandar para até 96 pessoas com a etiqueta "fornecedores" às 15h.',
+            conserto,
+          };
+          const APRESENTA = `GUIA_VOZ.PARA_A_VOZ.PROXIMA(Natal: ${deFornecedores.frase}) ${PERGUNTA}`;
+          const semMensagem = {
+            falta: 'Falta preencher uma parte da mensagem.',
+            rotulo: 'Escrever a mensagem',
+            pedido: 'Quero escrever a mensagem.',
+          };
+          const pedirParaOutros = async (acao, resto) => {
+            await tocarTarde(natal(1));
+            store.atualizarDescricao(
+              store.messages.find(({ pedidoId }) => pedidoId === 'p1').id,
+              deFornecedores
+            );
+            store.addUserMessage('Manda também para os clientes', {
+              idDoEnvio: 'p3',
+            });
+            store.addAssistantMessage({
+              content: 'Confira.',
+              acao: natal(2, acao),
+              pedidoId: 'p3',
+              ...resto,
+            });
+            await flushPromises();
+            contar.mockClear();
+          };
+          const ditos = () => contar.mock.calls.map(([recado]) => recado);
+
+          it('a primeira volta atrás da nova, e a voz diz qual é antes de perguntar', async () => {
+            await pedirParaOutros({
+              no_lugar_de: ['p1'],
+              fila: {
+                posicao: 1,
+                total: 2,
+                proximas: [
+                  natal(1, {
+                    descricao: deFornecedores,
+                    fila: { posicao: 2, total: 2 },
+                    pedido_id: 'p4',
+                  }),
+                ],
+              },
+            });
+            const { id } = store.messages.at(-1);
+            store.marcarAcao(id, 'executando');
+            await flushPromises();
+            store.marcarAcao(id, 'feita', 'Agendada.');
+            await flushPromises();
+            expect(ditos()).toEqual([
+              'GUIA_VOZ.PARA_A_VOZ.DEPOIS_DO_TOQUE',
+              APRESENTA,
+            ]);
+          });
+
+          it('a corrigida ainda pede algo, e passa na frente a de mesmo nome para outras pessoas: a voz diz qual é', async () => {
+            await tocarTarde(natal(1));
+            store.addUserMessage('Amanhã às 15h', { idDoEnvio: 'p3' });
+            await flushPromises();
+            contar.mockClear();
+            store.addAssistantMessage({
+              content: 'Falta a mensagem da campanha.',
+              acao: natal(2, {
+                descricao: {
+                  campanha: 'Natal',
+                  frase:
+                    'Mandar para até 640 pessoas com a etiqueta "clientes".',
+                },
+                no_lugar_de: ['p1'],
+                fila: {
+                  posicao: 1,
+                  total: 2,
+                  proximas: [
+                    natal(1, {
+                      descricao: { frase: 'Mandar?', conserto: semMensagem },
+                      fila: { posicao: 2, total: 2 },
+                      pedido_id: 'p4',
+                    }),
+                  ],
+                },
+              }),
+              pedidoId: 'p3',
+            });
+            await flushPromises();
+            expect(ditos()).toEqual([
+              'GUIA_VOZ.PARA_A_VOZ.PROXIMA(Natal: Mandar para até 640 pessoas com a etiqueta "clientes".) GUIA_VOZ.PARA_A_VOZ.NO_PAINEL',
+            ]);
+          });
+
+          it('disse não à nova, que pedia algo: a voz diz qual é a primeira antes de perguntar', async () => {
+            await pedirParaOutros({
+              descricao: { frase: 'Mandar?', conserto: semMensagem },
+            });
+            store.marcarAcao(store.messages.at(-1).id, 'cancelada');
+            await flushPromises();
+            expect(ditos()).toEqual(['GUIA_VOZ.PARA_A_VOZ.RECUSOU', APRESENTA]);
+          });
+
+          it('respondeu ao que faltava na nova, e ela chega pronta: a voz fala dela, e não da primeira', async () => {
+            await pedirParaOutros({
+              descricao: { frase: 'Mandar?', conserto: semMensagem },
+            });
+            store.addUserMessage('Feliz Natal!', { idDoEnvio: 'p5' });
+            const chave = store.abrirPendente(1, 'voz');
+            await flushPromises();
+            store.fecharPendente(chave);
+            store.addAssistantMessage({
+              content: 'Confira.',
+              acao: natal(2),
+              pedidoId: 'p5',
+            });
+            await flushPromises();
+            expect(ditos()).toEqual(['GUIA_VOZ.PARA_A_VOZ.NO_PAINEL']);
+          });
+
+          it('respondeu ao que faltava na nova: com o Guia trabalhando, a voz não volta à primeira', async () => {
+            await pedirParaOutros({
+              descricao: { frase: 'Mandar?', conserto: semMensagem },
+            });
+            store.addUserMessage('Feliz Natal!', { idDoEnvio: 'p5' });
+            const chave = store.abrirPendente(1, 'voz');
+            await flushPromises();
+            expect(ditos()).toEqual([]);
+
+            // Fechou o painel enquanto esperava: ele volta com a pergunta.
+            usePainelDoGuia().fechar();
+            await flushPromises();
+            expect(ditos()).toEqual([]);
+
+            store.fecharPendente(chave);
+            store.addAssistantMessage({ content: 'Pronto, anotei.' });
+            await flushPromises();
+            expect(usePainelDoGuia().aberto.value).toBe(true);
+            expect(ditos()).toEqual([APRESENTA]);
+          });
         });
 
         // #4085 — o Guia fez na hora o que ela pediu falando, ou trouxe outro cartão no lugar.
@@ -1249,6 +1616,156 @@ describe('a conversa por voz no painel do Guia', () => {
           // Nem ficou outro à espera da resposta deste.
           expect(estado.guardou).toBe(false);
           olhar.mockRestore();
+        });
+
+        it.each([
+          ['escreveu a nova hora', () => store.addUserMessage('Às 15h')],
+          [
+            'na barra, sem internet, e o pedido ainda espera a vez',
+            () => {
+              store.abrirPendente(1, 'outra pergunta');
+              useVozDoGuia().escrever('Às 15h');
+            },
+          ],
+        ])(
+          'ela já respondeu (%s): a voz que volta não pergunta de novo',
+          async (_, responde) => {
+            useVozDoGuia().esquecerGuardados();
+            await tocarTarde();
+            passouOToqueDuplo();
+            const olhar = vi.spyOn(navigator, 'onLine', 'get');
+            await internet(olhar, false);
+            daVoz.aoAcabar('caiu');
+            await responde();
+            await flushPromises();
+            contar.mockClear();
+            await internet(olhar, true);
+            expect(estado.situacao).toBe('ligada');
+            expect(contar).not.toHaveBeenCalledWith(PERGUNTA);
+            useVozDoGuia().esquecerGuardados();
+            olhar.mockRestore();
+          }
+        );
+
+        it.each([
+          ['respondeu falando', true],
+          ['não respondeu', false],
+        ])(
+          'resolveu a hora da primeira, e a segunda pergunta quem recebe; ela %s, e a voz caiu e voltou',
+          async (_, respondeu) => {
+            useVozDoGuia().esquecerGuardados();
+            const campanha = title => ({
+              ...CAMPANHA,
+              dados: { corpo: { title } },
+            });
+            const falta = {
+              falta: 'Falta dizer quem recebe.',
+              rotulo: 'Escolher quem recebe',
+              pedido: 'Quero escolher quem recebe.',
+            };
+            const anoNovo = {
+              ...campanha('Ano novo'),
+              pedido_id: 'p2',
+              descricao: { frase: 'Mandar?', conserto: falta },
+              fila: { posicao: 2, total: 2 },
+            };
+            await tocarTarde({
+              ...campanha('Natal'),
+              fila: { posicao: 1, total: 2, proximas: [anoNovo] },
+            });
+            passouOToqueDuplo();
+            doCartao(conserto.rotulo).click();
+            await flushPromises();
+            store.addUserMessage(conserto.pedido);
+            store.addUserMessage('Amanhã às 15h');
+            store.addAssistantMessage({
+              content: 'Confira.',
+              acao: campanha('Natal'),
+              pedidoId: 'p3',
+            });
+            await flushPromises();
+            store.marcarAcao(store.messages.at(-1).id, 'feita', 'Agendada.');
+            await flushPromises();
+            if (respondeu) store.addUserMessage('Os clientes ativos');
+            await flushPromises();
+            expect(doCartao(falta.rotulo)).toBeDefined();
+            contar.mockClear();
+            daVoz.aoAcabar('caiu');
+            const olhar = vi.spyOn(navigator, 'onLine', 'get');
+            await internet(olhar, false);
+            await internet(olhar, true);
+            expect(estado.situacao).toBe('ligada');
+            const perguntas = contar.mock.calls.filter(([recado]) =>
+              recado.includes('CONSERTO')
+            );
+            expect(perguntas).toHaveLength(respondeu ? 0 : 1);
+            olhar.mockRestore();
+          }
+        );
+
+        it.each([
+          ['já respondeu', true, false],
+          ['não respondeu', false, true],
+        ])(
+          'reabriu a conversa, e a voz caiu e voltou; ela %s',
+          async (_, respondeu, pergunta) => {
+            useVozDoGuia().esquecerGuardados();
+            store.definirConversa(9);
+            // Esta não chegou ao servidor, e some quando a conversa reabre.
+            store.marcarNaoEnviada(store.addUserMessage('Oi, tudo bem?').id);
+            await tocarTarde();
+            if (respondeu) store.addUserMessage('Amanhã às 15h');
+            await flushPromises();
+            const proposto = store.messages.find(({ acao }) => acao);
+            const turnos = store.messages
+              .filter(item => item.message_type === 'user' && !item.naoEnviada)
+              .map(({ message, idDoEnvio }) => ({
+                pedido_id: idDoEnvio,
+                pergunta: message.content,
+                status: 'done',
+                resposta: 'Certo.',
+                acao: idDoEnvio === proposto.pedidoId ? proposto.acao : null,
+              }));
+            store.hidratar({ id: 9, turnos }, {});
+            await flushPromises();
+            expect(doCartao(conserto.rotulo)).toBeDefined();
+            contar.mockClear();
+            daVoz.aoAcabar('caiu');
+            vi.useFakeTimers();
+            const olhar = vi.spyOn(navigator, 'onLine', 'get');
+            await internet(olhar, false);
+            await internet(olhar, true);
+            vi.useRealTimers();
+            expect(estado.situacao).toBe('ligada');
+            expect(contar.mock.calls.flat().includes(PERGUNTA)).toBe(pergunta);
+            olhar.mockRestore();
+          }
+        );
+
+        it.each([
+          ['com o teclado aberto, no lugar da frase', undefined, true],
+          ['ao retomar, que não traz a frase', 'Vai para 640 pessoas.', false],
+        ])('para quantos vai fica à vista: %s', async (_, alcance, teclado) => {
+          const largura = window.innerWidth;
+          window.innerWidth = 390;
+          window.dispatchEvent(new Event('resize'));
+          await pedirCampanha({
+            ...CAMPANHA,
+            descricao: {
+              frase: 'Mandar?',
+              alcance,
+              conserto: { ...conserto, sem_a_frase: 'Vai para 640 pessoas.' },
+            },
+          });
+          const antesDoToque = () => naTela('[data-sem-desfazer]').textContent;
+          if (teclado) {
+            expect(antesDoToque()).not.toContain('640');
+            naTela('[data-escrever]').click();
+            await flushPromises();
+          }
+          expect(antesDoToque()).toContain('Vai para 640 pessoas.');
+          window.innerWidth = largura;
+          window.dispatchEvent(new Event('resize'));
         });
 
         it.each([
@@ -1793,6 +2310,20 @@ describe('a conversa por voz no painel do Guia', () => {
     expect(naTela('[data-guia-painel]').contains(document.activeElement)).toBe(
       true
     );
+  });
+
+  it('na tela que já traz a conversa, o recado e o cursor ficam nela', async () => {
+    falso.rota.meta = { guiaEmbutido: true };
+    const embutida = montar(AutonomiaGuideContainer, {
+      props: { embutido: true },
+    });
+    falso.pedirMicrofone.mockRejectedValue(new Error('negado'));
+    montar(VozNaTela);
+    await useVozDoGuia().conversar();
+    await flushPromises();
+    const recado = naTela('[data-microfone-desligado]');
+    expect(embutida.element.contains(recado)).toBe(true);
+    expect(embutida.element.contains(document.activeElement)).toBe(true);
   });
 
   it('ligação tocando não muda nada; atendida, a voz fica em pausa', async () => {

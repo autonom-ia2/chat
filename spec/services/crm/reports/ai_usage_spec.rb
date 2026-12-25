@@ -194,6 +194,96 @@ RSpec.describe Crm::Reports::AiUsage do
     expect(series.second[:cost_usd]).to be_within(0.000001).of(0.03)
   end
 
+  # #4231: cada gasto no dia em que aconteceu, no relógio da conta, em todos os períodos.
+  describe 'the day of the account' do
+    def uso(account, custo, quando)
+      create(:crm_ai_usage_event, account: account, cost_estimate: custo, chave: 'conta', created_at: Time.zone.parse(quando))
+    end
+
+    def relatorio(account, last_days, group_by = 'day')
+      described_class.new(account: account, com_valores: true, params: { last_days: last_days, group_by: group_by }).perform
+    end
+
+    def dias(resultado)
+      resultado[:time_series].reject { |ponto| ponto[:usage_count].zero? }.to_h { |ponto| [ponto[:timestamp], ponto[:cost_usd]] }
+    end
+
+    it 'keeps the uses around midnight in Brasília each in its own day', :aggregate_failures do
+      account = create(:account)
+      uso(account, 0.01, '2026-06-28T02:59:00Z') # 27/06 às 23:59
+      uso(account, 0.02, '2026-06-28T03:01:00Z') # 28/06 às 00:01
+
+      hoje = relatorio(account, 1, 'hour')
+      semana = relatorio(account, 7)
+
+      expect(hoje[:period]).to include(since: '2026-06-28T00:00:00-03:00', timezone: 'America/Sao_Paulo')
+      expect(hoje.dig(:totals, :period_spend, :cost_usd)).to eq(0.02)
+      expect(dias(hoje)).to eq('2026-06-28T03:00:00Z' => 0.02)
+      expect(dias(semana)).to eq('2026-06-27T03:00:00Z' => 0.01, '2026-06-28T03:00:00Z' => 0.02)
+      expect(semana.dig(:history, :rows).pluck(:created_at)).to eq(%w[2026-06-28T00:01:00-03:00 2026-06-27T23:59:00-03:00])
+    end
+
+    it 'cuts the day in the time zone of an account elsewhere', :aggregate_failures do
+      account = create(:account, reporting_timezone: 'Asia/Tokyo')
+      uso(account, 0.01, '2026-06-27T14:59:00Z') # 27/06 às 23:59
+      uso(account, 0.02, '2026-06-27T15:01:00Z') # 28/06 às 00:01
+
+      expect(dias(relatorio(account, 7))).to eq('2026-06-26T15:00:00Z' => 0.01, '2026-06-27T15:00:00Z' => 0.02)
+      expect(relatorio(account, 1)).to include(period: include(since: '2026-06-28T00:00:00+09:00', timezone: 'Asia/Tokyo'),
+                                               totals: include(usage_count: 1))
+    end
+
+    # Hoje, Semana e Mês: a primeira barra é o começo do período, e a última é a de agora, tudo no mesmo fuso.
+    [['America/Sao_Paulo', '2026-06-28', '-03:00'], ['Asia/Tokyo', '2026-06-28', '+09:00'],
+     ['Pacific/Auckland', '2026-06-29', '+12:00']].each do |fuso, hoje, diferenca|
+      it "starts and ends every period in the same time zone as the bars in #{fuso}", :aggregate_failures do
+        account = create(:account, reporting_timezone: fuso)
+        periodos = { 1 => 'hour', 7 => 'day', 30 => 'day' }
+
+        periodos.each do |last_days, group_by|
+          resultado = relatorio(account, last_days, group_by)
+          periodo = resultado[:period]
+          comeco = "#{Date.parse(hoje) - (last_days - 1)}T00:00:00#{diferenca}"
+          barras = resultado[:time_series].map { |ponto| Time.zone.parse(ponto[:timestamp]) }
+
+          expect(periodo).to include(since: comeco, until: Time.current.in_time_zone(fuso).iso8601, timezone: fuso)
+          expect(barras.first).to eq(Time.zone.parse(comeco))
+          expect(barras.last).to eq(Time.current.in_time_zone(fuso).public_send("beginning_of_#{group_by}"))
+        end
+      end
+    end
+
+    it 'shows the days and the hours without any use as zero', :aggregate_failures do
+      account = create(:account)
+      uso(account, 0.01, '2026-06-26T15:00:00Z')
+
+      semana = relatorio(account, 7)[:time_series]
+      expect(semana.pluck(:timestamp)).to eq((22..28).map { |dia| "2026-06-#{dia}T03:00:00Z" })
+      expect(semana.pluck(:cost_usd)).to eq([0, 0, 0, 0, 0.01, 0, 0])
+      # São 9h em Brasília: da meia-noite até agora, sem as horas que ainda não vieram.
+      hoje = relatorio(account, 1, 'hour')[:time_series]
+      expect(hoje.pluck(:usage_count)).to eq([0] * 10)
+      expect(hoje.last[:timestamp]).to eq('2026-06-28T12:00:00Z')
+    end
+
+    it 'starts at midnight even when today has none, as when the clock moves forward in Santiago' do
+      account = create(:account, reporting_timezone: 'America/Santiago')
+      travel_to(Time.zone.parse('2026-09-06T15:00:00Z'))
+
+      expect(relatorio(account, 7)[:period][:since]).to eq('2026-08-31T00:00:00-04:00')
+    end
+
+    it 'gives whole days, so the same day costs the same in the week and in the month', :aggregate_failures do
+      account = create(:account)
+      uso(account, 0.01, '2026-06-22T03:00:00Z') # 22/06 às 00:00, o primeiro da semana
+      uso(account, 0.02, '2026-06-22T20:00:00Z')
+      uso(account, 0.04, '2026-06-22T02:59:00Z') # 21/06
+
+      expect(dias(relatorio(account, 7))).to eq('2026-06-22T03:00:00Z' => 0.03)
+      expect(dias(relatorio(account, 30))).to eq('2026-06-21T03:00:00Z' => 0.04, '2026-06-22T03:00:00Z' => 0.03)
+    end
+  end
+
   it 'paginates history and never serializes model' do
     account = create(:account)
     create_list(:crm_ai_usage_event, 30, account: account, model: 'gpt-5.4', cost_estimate: 0.01)

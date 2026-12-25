@@ -81,6 +81,7 @@ export const ligarVoz = async ({
   aoAcabar,
 }) => {
   let acabou = false;
+  let pediu = false;
   let sessaoId = null;
   let conexao = null;
   let contexto = null;
@@ -130,10 +131,10 @@ export const ligarVoz = async ({
 
   sinal?.addEventListener('abort', () => acabar(FIM.PESSOA));
 
-  const falhar = fim => {
+  const falhar = (fim, recusada) => {
     acabou = true;
     soltar();
-    throw Object.assign(new Error(fim), { fim });
+    throw Object.assign(new Error(fim), { fim, recusada });
   };
 
   const cuidarDoSom = () => {
@@ -222,6 +223,7 @@ export const ligarVoz = async ({
     await conexao.setLocalDescription(await conexao.createOffer());
     await rotasProntas(conexao);
     if (acabou) return null;
+    pediu = true;
     const aberta = await api.abrir({
       sdp: conexao.localDescription.sdp,
       conversaId: conversaId(),
@@ -248,8 +250,15 @@ export const ligarVoz = async ({
     document.addEventListener('visibilitychange', manterAcesa);
     await manterAcesa();
     if (acabou) return null;
-  } catch {
-    return acabou ? null : falhar(FIM.CAIU);
+  } catch (erro) {
+    // `recusada`: este navegador não faz a ligação, o servidor respondeu que não abre, ou abriu e a voz não chega a esta
+    // rede. Não foi a internet que caiu.
+    return acabou
+      ? null
+      : falhar(
+          FIM.CAIU,
+          Boolean(!pediu || erro.response || (sessaoId && navigator.onLine))
+        );
   }
 
   return {

@@ -394,6 +394,70 @@ describe('usePonteDaVoz', () => {
       expect(esquecerGuardados).toHaveBeenCalledTimes(1);
     });
 
+    it('a pergunta em curso continua dela: a voz conta a resposta, uma vez só', async () => {
+      const espera = estadoDe(pedir('Quantos vão receber?'));
+      await flushPromises();
+      const turno = {
+        pedido_id: store.messages[1].idDoEnvio,
+        pergunta: 'Quantos vão receber?',
+        status: 'pending',
+      };
+      store.hidratar({ id: 9, turnos: [turno] }, {});
+      await flushPromises();
+      guiaDiz('Vão 300 pessoas.', { pedidoId: turno.pedido_id });
+      await flushPromises();
+      expect(espera.texto).toBe('Vão 300 pessoas.');
+      expect(aoResponder).toHaveBeenCalledTimes(1);
+    });
+
+    it('a que o painel devolveu à conversa reaberta também continua dela', async () => {
+      const espera = estadoDe(pedir('Só de hoje'));
+      await flushPromises();
+      const { idDoEnvio } = store.messages[1];
+      store.hidratar({ id: 9, turnos: [] }, {});
+      await flushPromises();
+      // O histórico chegou antes de o envio terminar, com a resposta de outra pergunta.
+      guiaDiz('Pronto.', { pedidoId: 'outro' });
+      await flushPromises();
+      expect(espera.fim).toBe('esperando');
+      store.devolverPergunta('Só de hoje', { idDoEnvio });
+      await flushPromises();
+      guiaDiz('Hoje foram 12.', { pedidoId: idDoEnvio });
+      await flushPromises();
+      expect(espera.texto).toBe('Hoje foram 12.');
+      expect(aoResponder).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([
+      ['o balão não volta', () => vi.advanceTimersByTime(30000)],
+      ['ela abre outra conversa', () => reabrir(8)],
+    ])('a fala some e %s: a fila não fica presa', async (_, acontece) => {
+      const espera = estadoDe(pedir('Só de hoje'));
+      await flushPromises();
+      vi.useFakeTimers();
+      store.hidratar({ id: 9, turnos: [] }, {});
+      await flushPromises();
+      expect(espera.fim).toBe('esperando');
+      acontece();
+      await flushPromises();
+      vi.useRealTimers();
+      expect(espera).toEqual({ fim: 'ok', texto: null });
+    });
+
+    it('a resposta que já veio com a conversa reaberta também é contada', async () => {
+      const espera = estadoDe(pedir('Quantos vão receber?'));
+      await flushPromises();
+      const turno = {
+        pedido_id: store.messages[1].idDoEnvio,
+        pergunta: 'Quantos vão receber?',
+        status: 'done',
+        resposta: 'Vão 300 pessoas.',
+      };
+      store.hidratar({ id: 9, turnos: [turno] }, {});
+      await flushPromises();
+      expect(espera.texto).toBe('Vão 300 pessoas.');
+    });
+
     it('o que esperava a vez vai', async () => {
       podeEnviar.value = false;
       pedir('Cria um funil');

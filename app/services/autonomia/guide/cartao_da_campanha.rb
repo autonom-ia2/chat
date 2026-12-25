@@ -96,10 +96,15 @@ class Autonomia::Guide::CartaoDaCampanha
   def marcada
     return unless @lida.envia? && @lida.muda_a_hora? && @lida.marcada
 
-    { ate: @lida.marcada.iso8601, depois: rotulo("conserto.hora.#{@lida.para_no_meio? ? 'para_no_meio' : 'sem_volta'}"),
+    { ate: @lida.marcada.iso8601, depois: rotulo("conserto.hora.#{se_mandar_agora}"), sem_a_frase: sem_a_frase,
       pedido: outra_hora, nao: (rotulo('conserto.hora.nao') unless @lida.ja_marcada?), espera_o_horario: @lida.espera_o_horario?,
       frase: @lida.frase_de_agora(pessoas), campanha: (@lida.nome if pessoas), linha: rotuladas(quando: @lida.quando).first }.compact
   end
+
+  def se_mandar_agora = @lida.para_no_meio? ? 'para_no_meio' : 'sem_volta'
+
+  # O que o cartão diz quando a frase com a quantidade não está à vista.
+  def sem_a_frase = (I18n.t("autonomia.guide.campanha.conserto.hora.sem_a_frase.#{se_mandar_agora}", pessoas: pessoas) if pessoas)
 
   # Com quantas pessoas: duas campanhas podem ter o mesmo nome.
   def outra_hora
