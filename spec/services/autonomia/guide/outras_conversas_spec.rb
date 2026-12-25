@@ -124,11 +124,12 @@ RSpec.describe Autonomia::Guide::OutrasConversas do
         expect(saidas.size).to eq(2)
       end
 
-      it 'e mais outras pessoas: nenhuma das duas some', :aggregate_failures do
-        fornecedores = propor(sem_nome('Natal', publico: 2), onde: clientes.conversa)
-        primeira = da_fila
-        propor(sem_nome('Natal', publico: 3), onde: clientes.conversa)
-        expect([fornecedores, primeira].map { |turno| turno.reload.acao_estado }).to eq([nil, nil])
+      it 'corrigida a segunda, a primeira passa para trás dela', :aggregate_failures do
+        propor(sem_nome('Natal', publico: 2), onde: clientes.conversa)
+        corrigida = propor(sem_nome('Natal', publico: 2, hora: 2.days.from_now), onde: clientes.conversa)
+        expect(da_fila).to have_attributes(fila_de: corrigida.pedido_id, acao: include('dados' => clientes.acao['dados']))
+        [corrigida, da_fila].each { |turno| tocar(turno) }
+        expect(saidas.size).to eq(2)
       end
 
       it 'para as mesmas, é a correção dela' do
