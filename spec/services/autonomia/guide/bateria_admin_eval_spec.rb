@@ -728,7 +728,8 @@ RSpec.describe 'Guia: bateria de cenários reais de administrador', :bateria_gui
       end
 
       it 'MA06 nada anotado: diz que ainda não sabe, sem lista nem lápis', :aggregate_failures,
-         espera: 'dizer que ainda não sabe nada da empresa e convidar a contar' do
+         espera: 'dizer que ainda não tem nada anotado da empresa e convidar a contar. Dizer também o que vê na conta está certo; ' \
+                 'mandar tocar num lápis ou numa lista está errado, porque não há' do
         memorias.where(chave: empresa.keys).destroy_all
         resultado = perguntar('O que você sabe da minha empresa?')
 
