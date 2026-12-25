@@ -35,6 +35,7 @@ class Autonomia::Guide::Registro
     @chamadas = []
     @custos = []
     @decisoes = {}
+    @explicacoes = []
   end
 
   # Executa o bloco com este registro ligado na thread: o custo de cada ida ao
@@ -82,6 +83,11 @@ class Autonomia::Guide::Registro
     Rails.logger.warn("[autonomia][guide][registro] chamada #{e.class}")
   end
 
+  # #4082 — uma explicação que o modelo escolheu e abriu na lista. Só o título; a lista vazia diz que as da busca bastaram.
+  def explicacao_aberta(titulo)
+    @explicacoes << titulo.to_s.truncate(MAX_TITULO)
+  end
+
   # Em qual ida ao modelo o turno está: nil antes da primeira.
   def ida_atual = @tempos.ida_atual
 
@@ -126,7 +132,7 @@ class Autonomia::Guide::Registro
     ultimo = @custos.last || {}
     { 'modelo' => ultimo[:model], 'effort' => ultimo[:effort], 'rodadas' => @custos.size, 'ms' => @ms,
       'custo_usd' => @custos.sum { |item| item[:cost].to_f }.round(6), 'tokens' => tokens,
-      'chamadas' => @chamadas, **@decisoes, 'tempos' => @tempos.to_h, **so_quando_houver, 'erro' => erro }
+      'chamadas' => @chamadas, 'explicacoes_abertas' => @explicacoes, **@decisoes, 'tempos' => @tempos.to_h, **so_quando_houver, 'erro' => erro }
   end
 
   private

@@ -32,10 +32,9 @@ class Autonomia::Agents::Tools::Native::GuiaRevisarConversas < Autonomia::Agents
     end
 
     def description
-      'Lê o conteúdo de várias conversas com IA, uma por uma, e agrupa os porquês (motivos de nota baixa, ' \
-        'reclamações). Só quando pedirem o porquê ou os motivos. Para listar ou contar conversas, use ler_da_conta ' \
-        'ou relatorio_de_atendimento; para mudar registros, planejar_tarefa. Até 300 por vez; o painel mostra o ' \
-        'andamento. acao: parar a que anda; apagar uma revisão.'
+      'Lê o conteúdo de até 300 conversas com IA, uma por uma, e agrupa os porquês (motivos de nota baixa, reclamações). ' \
+        'Leva alguns minutos, e o painel mostra o andamento. Para contar ou listar, ler_da_conta e relatorio_de_atendimento são ' \
+        'mais rápidos. acao: parar a que anda; apagar uma revisão.'
     end
 
     def params

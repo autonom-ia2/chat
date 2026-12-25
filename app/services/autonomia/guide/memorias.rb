@@ -5,9 +5,10 @@
 # o diagnóstico da conta. Agora as camadas vão nos blocos que o `PromptBuilder` já aceita, fora desse teto, e cada uma
 # tem o próprio limite: as anotações, na gravação (`Memoria`); a tela, em `Tela`; o diagnóstico, aqui.
 #
-# - `antes`: o que muda pouco. Vai antes do histórico e entra no prefixo em cache, em duas partes, cada uma com a marca de
-#   cache no fim (`PromptBuilder#antes_message`): o catálogo, igual em toda pergunta, e as anotações (empresa e pessoa),
-#   que mudam com quem pergunta. Hora, nome, tela ou id no catálogo perderia o cache de todas as perguntas (#4082);
+# - `antes`: o que muda pouco. Vai antes do histórico e entra no prefixo em cache, em três partes, cada uma com a marca de
+#   cache no fim (`PromptBuilder#antes_message`): o catálogo, igual em toda pergunta; a lista de explicações, que muda com
+#   a permissão e os recursos da conta; e as anotações (empresa e pessoa), que mudam com quem pergunta. Hora, nome, tela ou
+#   id no catálogo perderia o cache de todas as perguntas (#4082);
 # - `fatos`: o que muda a cada pergunta (quem fala, tela, o que está em andamento, o que ele já fez, revisão,
 #   diagnóstico). Vai logo antes da data e da fala;
 # - `fala`: sempre por último, sozinha na mensagem.
@@ -71,7 +72,8 @@ class Autonomia::Guide::Memorias
   def juntar(camadas) = camadas.values.compact_blank.join("\n\n").presence
 
   def estaveis
-    @estaveis ||= { 'catalogo' => catalogo, 'memoria' => ::Autonomia::Guide::Memoria.bloco(@contexto.account, @contexto.user) }
+    @estaveis ||= { 'catalogo' => catalogo, 'explicacoes' => medir(:explicacoes) { @contexto.explicacoes.bloco },
+                    'memoria' => ::Autonomia::Guide::Memoria.bloco(@contexto.account, @contexto.user) }
   end
 
   def do_momento
@@ -132,13 +134,11 @@ class Autonomia::Guide::Memorias
 
     if @diagnostico[:findings].blank?
       return '[ESTADO REAL DA CONTA (diagnóstico só-leitura): nenhum problema detectado nesta área para esta conta agora. ' \
-             'Se a pessoa só queria saber se está tudo certo, diga que sim. Se ela descreveu um sintoma, a causa está em outro ' \
-             'lugar: procure você mesmo, lendo na conta o registro de que ela falou, e só então responda. Faltou um dado ' \
-             'que só ela tem, faça uma pergunta curta, a que mais aproxima da causa.]'
+             'Se a pessoa descreveu um sintoma, a causa está em outro lugar.]'
     end
 
-    '[ESTADO REAL DA CONTA (diagnóstico só-leitura — explique o usuário com base EXATAMENTE nestes achados e oriente ' \
-      "o conserto; não invente outros problemas):\n#{itens_que_cabem(@diagnostico[:findings]).join("\n")}]"
+    '[ESTADO REAL DA CONTA (diagnóstico só-leitura, feito agora): os problemas achados nesta área. ' \
+      "Pode haver outros fora dela:\n#{itens_que_cabem(@diagnostico[:findings]).join("\n")}]"
   end
 
   def itens_que_cabem(achados)

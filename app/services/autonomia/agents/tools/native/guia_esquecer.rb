@@ -17,8 +17,7 @@ class Autonomia::Agents::Tools::Native::GuiaEsquecer < Autonomia::Agents::Tools:
     end
 
     def description
-      'Apaga uma anotação do bloco "O QUE VOCÊ JÁ SABE", pelo número (#), quando a pessoa pedir para ' \
-        'esquecer ou disser que ela está errada. Não muda nada na conta.'
+      'Apaga uma anotação do bloco "O QUE VOCÊ JÁ SABE", pelo número (#).'
     end
 
     def params

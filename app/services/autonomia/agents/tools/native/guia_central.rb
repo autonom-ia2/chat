@@ -31,14 +31,8 @@ class Autonomia::Agents::Tools::Native::GuiaCentral < Autonomia::Agents::Tools::
     end
 
     def description
-      'Lê um artigo da Central de Ajuda — o passo a passo que a própria pessoa leria na tela. Use ' \
-        'quando a pergunta for "como eu faço X": procure primeiro aqui, antes de responder pelo que ' \
-        'você já sabe. Informe "ref" quando já souber qual artigo (de uma busca anterior ou dos ' \
-        'fluxos que você recebeu); informe "termo" para buscar pelo que a pessoa perguntou. A busca ' \
-        'por termo devolve a LISTA de resultados e o corpo do primeiro, só para você ler rápido — ' \
-        'ele nem sempre é o artigo certo. Se o certo for outro da lista, chame de novo com o "ref" dele ' \
-        'para ler o texto. Se for o primeiro, você já leu: não chame de novo. O link "Ler o artigo" ' \
-        'que a pessoa vê sai do campo `artigos` da resposta final.'
+      'Lê a Central de Ajuda, o passo a passo que a própria pessoa lê. Com "termo", devolve a lista do que achou e o texto do ' \
+        'primeiro; com "ref", o texto daquele artigo. O link "Ler o artigo" sai do campo `artigos` da resposta final.'
     end
 
     # Como começa o texto de um artigo na saída desta ferramenta: é por aqui que se sabe quais foram lidos no turno.
@@ -47,11 +41,9 @@ class Autonomia::Agents::Tools::Native::GuiaCentral < Autonomia::Agents::Tools::
     def params
       [
         { 'name' => 'termo', 'type' => 'string', 'required' => false,
-          'description' => 'Palavras para buscar, como a pessoa perguntaria (ex.: "como conecto o ' \
-                           'whatsapp"). Use quando não tiver a referência exata do artigo.' },
+          'description' => 'O que buscar, como a pessoa perguntaria (ex.: "como conecto o whatsapp").' },
         { 'name' => 'ref', 'type' => 'string', 'required' => false,
-          'description' => 'A referência do artigo, quando você já sabe qual é (ex.: "02.04" ou ' \
-                           '"02-04"), vinda de uma busca anterior ou dos fluxos que você recebeu.' }
+          'description' => 'A referência do artigo (ex.: "02-04").' }
       ]
     end
   end

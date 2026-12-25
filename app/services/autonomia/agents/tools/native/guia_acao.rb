@@ -27,26 +27,21 @@ class Autonomia::Agents::Tools::Native::GuiaAcao < Autonomia::Agents::Tools::Nat
     end
 
     def description
-      'Prepara, para a pessoa confirmar na tela, uma ação que NÃO tem desfazer: enviar mensagem a cliente, ' \
-        'disparar campanha, trocar credencial, importar em lote. NÃO executa: a tela mostra o resumo com ' \
-        'Confirmar e Cancelar logo abaixo da sua resposta. Todo o resto você faz direto com executar_acao. ' \
-        'Vale para qualquer pessoa da conta: a plataforma confirma com a permissão de quem clica.'
+      'Prepara uma ação que não tem volta (mensagem a cliente, campanha, ligação, credencial, importação em lote). Não ' \
+        'executa: a tela mostra o resumo com Confirmar e Cancelar abaixo da sua resposta, e vale a permissão de quem confirma.'
     end
 
     def params
       [
         { 'name' => 'acao', 'type' => 'string',
-          'description' => 'A ação, em linguagem de rota, exatamente como está no catálogo que você ' \
-                           'recebeu: "POST crm/pipelines", "PATCH inboxes/:id", "DELETE labels/:id".' },
+          'description' => 'A ação, em linguagem de rota: "POST conversations/:conversation_id/messages".' },
         { 'name' => 'descricao', 'type' => 'string',
-          'description' => 'UMA frase curta, no idioma da pessoa, dizendo o que vai acontecer — é o que ' \
-                           'ela lê antes de confirmar. Nunca suavize: apagar se diz apagar.' },
+          'description' => 'O que vai acontecer, numa frase curta no idioma da pessoa: ela lê isso antes de ' \
+                           'confirmar. Apagar se diz apagar.' },
         { 'name' => 'caminho_json', 'type' => 'string', 'required' => false,
-          'description' => 'Preenche os ":id" da rota, como objeto JSON: {"id":"12"}. Sem isso, alterar ' \
-                           'ou apagar não tem como apontar para o registro certo.' },
+          'description' => 'Preenche os ":id" da rota, como objeto JSON: {"id":"12"}.' },
         { 'name' => 'corpo_json', 'type' => 'string', 'required' => false,
-          'description' => 'Os campos a gravar, como objeto JSON, montados pelo que formato_da_acao ' \
-                           'devolveu para esta ação, e só valores que a pessoa disse.' }
+          'description' => 'Os campos a gravar, como objeto JSON, no formato que formato_da_acao devolve.' }
       ]
     end
   end

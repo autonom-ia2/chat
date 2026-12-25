@@ -29,11 +29,10 @@ class Autonomia::Agents::Tools::Native::GuiaExecucao < Autonomia::Agents::Tools:
     end
 
     def description
-      'Faz uma mudança na conta AGORA (criar, alterar, apagar), com a permissão de quem pediu. Tudo o que ' \
-        'você fizer pode ser desfeito pela pessoa por 5 dias. Chame uma vez por passo, na ordem: o retorno ' \
-        'traz o que a plataforma respondeu, inclusive o id do que foi criado, para usar no passo seguinte. ' \
-        'Vale para qualquer pessoa da conta, até onde a permissão dela alcança: se a plataforma recusar por ' \
-        'permissão, diga isso e pare os passos que dependiam deste.'
+      'Faz uma mudança na conta agora (criar, alterar, apagar), com a permissão de quem pediu. A pessoa desfaz com um toque ' \
+        'por 5 dias. Alcança tudo o que a tela faz, inclusive vigiar a conta e avisar a pessoa ("me avisa se…" é POST ' \
+        'autonomia/vigias). Devolve o registro como ficou, com o id: campo que não voltou não foi gravado. O que não tem volta, ' \
+        'ela recusa e aponta para propor_acao.'
     end
 
     def params
@@ -42,13 +41,12 @@ class Autonomia::Agents::Tools::Native::GuiaExecucao < Autonomia::Agents::Tools:
           'description' => 'A ação, em linguagem de rota: "POST crm/pipelines", "PATCH inboxes/:id", ' \
                            '"DELETE labels/:id".' },
         { 'name' => 'descricao', 'type' => 'string',
-          'description' => 'UMA frase curta, no idioma da pessoa, dizendo o que este passo fez — é o que ela ' \
-                           'lê na lista do que você fez. Nunca suavize: apagar se diz apagar.' },
+          'description' => 'O que este passo fez, numa frase curta no idioma da pessoa: ela lê isso ao lado do ' \
+                           'Desfazer. Apagar se diz apagar.' },
         { 'name' => 'caminho_json', 'type' => 'string', 'required' => false,
           'description' => 'Preenche os ":id" da rota, como objeto JSON: {"id":"12"}.' },
         { 'name' => 'corpo_json', 'type' => 'string', 'required' => false,
-          'description' => 'Os campos a gravar, como objeto JSON, montados pelo que formato_da_acao ' \
-                           'devolveu para esta ação: só os campos e valores que estão lá.' }
+          'description' => 'Os campos a gravar, como objeto JSON, no formato que formato_da_acao devolve.' }
       ]
     end
   end

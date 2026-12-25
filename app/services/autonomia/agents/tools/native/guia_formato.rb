@@ -20,9 +20,8 @@ class Autonomia::Agents::Tools::Native::GuiaFormato < Autonomia::Agents::Tools::
     end
 
     def description
-      'Diz o que uma ação de escrita aceita: onde vão os campos, quais existem, de que tipo, quais são ' \
-        'obrigatórios e quais valores cada lista aceita. Consulte ANTES de executar_acao ou propor_acao e ' \
-        'monte o corpo só com o que vier aqui. Não muda nada na conta.'
+      'Diz o que uma ação de escrita aceita: os campos, o tipo de cada um, quais são obrigatórios e os valores de cada ' \
+        'lista. Não muda nada na conta. Campo que a ação não tem, a plataforma ignora sem avisar.'
     end
 
     def params
@@ -31,7 +30,7 @@ class Autonomia::Agents::Tools::Native::GuiaFormato < Autonomia::Agents::Tools::
           'description' => 'A ação, em linguagem de rota: "POST custom_roles", "PATCH inboxes/:id", ' \
                            '"POST crm/pipelines".' },
         { 'name' => 'campo', 'type' => 'string', 'required' => false,
-          'description' => 'Só um campo JSON da ação, ou um ramo dele, quando o resumo mandar pedir: "actions", ' \
+          'description' => 'Só um campo JSON da ação, ou um ramo dele: "actions", ' \
                            '"actions.send_email_to_team", "steps.action_config.move_stage".' }
       ]
     end

@@ -113,6 +113,16 @@ class Autonomia::Guide::Contexto
       documentos: ::Autonomia::Guide::Arquivos.new(account: @account).ler(novos) }
   end
 
+  # #4082 — todas as explicações da plataforma que valem para esta conta, para o modelo escolher.
+  def explicacoes = @explicacoes ||= ::Autonomia::Guide::Explicacoes.new(account: @account, account_user: @account_user)
+
+  # Devolve se é a primeira vez neste turno: repetida, a ferramenta não manda o mesmo texto de novo.
+  def explicacao_aberta(explicacao, parte)
+    @abertas ||= Set.new
+    @registro&.explicacao_aberta(explicacao.titulo) if @abertas.none? { |numero, _parte| numero == explicacao.numero }
+    @abertas.add?([explicacao.numero, parte]).present?
+  end
+
   # #4085 — o que já foi tentado neste turno sem avançar.
   def tentativas = @tentativas ||= ::Autonomia::Guide::Tentativas.new
 

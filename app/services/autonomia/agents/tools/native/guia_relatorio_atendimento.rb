@@ -29,7 +29,7 @@ class Autonomia::Agents::Tools::Native::GuiaRelatorioAtendimento < Autonomia::Ag
       'Números da tela Relatórios (conversas, resolvidas, mensagens, tempos de resposta e de resolução), no fuso ' \
         'da conta. resumo = o total do período; serie = por dia, semana ou mês; ranking = por agente, caixa, ' \
         'etiqueta ou time. Com grafico, devolve o marcador [grafico:N] para pôr na resposta. Notas de satisfação ' \
-        'continuam com ler_da_conta.'
+        'estão em ler_da_conta.'
     end
 
     def params
@@ -45,7 +45,7 @@ class Autonomia::Agents::Tools::Native::GuiaRelatorioAtendimento < Autonomia::Ag
         { 'name' => 'agrupar', 'type' => 'string', 'enum' => Autonomia::Guide::Relatorio::Pedido::AGRUPAR.keys,
           'required' => false, 'description' => 'Só na serie. Acima de 31 pontos agrupa no período seguinte.' },
         { 'name' => 'grafico', 'type' => 'boolean', 'required' => false,
-          'description' => 'Só quando a pessoa pedir gráfico ou quando ele explicar melhor que o texto.' }
+          'description' => 'Desenha o gráfico destes números.' }
       ]
     end
   end

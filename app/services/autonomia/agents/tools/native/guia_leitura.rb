@@ -23,11 +23,10 @@ class Autonomia::Agents::Tools::Native::GuiaLeitura < Autonomia::Agents::Tools::
   # #4082 (1.7) — ler até o fim um texto que não coube.
   TEXTO_COMPRIDO = [
     { 'name' => 'item', 'type' => 'string', 'required' => false,
-      'description' => 'O id de UM item da lista, para ler só ele: é assim que se lê até o fim um texto comprido, como um ' \
-                       'e-mail. Mande junto `campos` com o campo do texto.' },
+      'description' => 'O id de UM item da lista, para ler até o fim um texto comprido, como um e-mail, junto com ' \
+                       '`campos`.' },
     { 'name' => 'parte', 'type' => 'string', 'required' => false,
-      'description' => 'Qual parte de um texto comprido ler, começando em 1. Use quando a leitura disser "parte 1 de 4" e ' \
-                       'a resposta puder estar no resto.' }
+      'description' => 'Qual parte de um texto comprido ler, começando em 1.' }
   ].freeze
 
   class << self
@@ -44,17 +43,15 @@ class Autonomia::Agents::Tools::Native::GuiaLeitura < Autonomia::Agents::Tools::
     end
 
     def description
-      'Lê dados reais da conta de quem está falando com você, com a permissão dela. Use sempre que a ' \
-        'pergunta for sobre o que a conta TEM (quantas caixas, quais funis, quais conversas, quem são os ' \
-        'agentes). Pode ser chamada várias vezes: leia, olhe o que voltou e leia de novo se precisar de ' \
-        'outro recurso, de outra página ou de outros campos.'
+      'Lê dados reais da conta, com a permissão de quem está falando. Devolve os itens, quantos existem ao todo e os ' \
+        'campos que cada um tem. Nome, idioma, fuso e outras configurações da própria conta são o recurso "conta".'
     end
 
     def params
       [
         { 'name' => 'recurso', 'type' => 'string',
-          'description' => 'O recurso, em linguagem de rota: "inboxes", "conversations", "crm/pipelines", ' \
-                           '"contacts/:id". Use exatamente um dos nomes do catálogo que você recebeu.' },
+          'description' => 'O recurso, com o nome que está na lista RECURSOS QUE VOCÊ PODE LER: "inboxes", ' \
+                           '"crm/pipelines", "contacts/:id".' },
         # Objeto de chaves livres não existe em strict mode — a OpenAI recusa a
         # chamada inteira com 400 e o agente fica MUDO. Por isso o que varia vem
         # como texto JSON, e o que é fixo vem como campo próprio.
@@ -65,12 +62,10 @@ class Autonomia::Agents::Tools::Native::GuiaLeitura < Autonomia::Agents::Tools::
         { 'name' => 'status', 'type' => 'string', 'required' => false,
           'description' => 'Filtra a listagem por situação, quando o recurso aceitar (ex.: "open", "resolved").' },
         { 'name' => 'pagina', 'type' => 'string', 'required' => false,
-          'description' => 'Número da página. A lista vem paginada pela plataforma; peça a 2 para ver ' \
-                           'o que veio depois da 1.' },
+          'description' => 'Número da página da lista.' },
         { 'name' => 'campos', 'type' => 'array', 'items' => 'string', 'required' => false,
-          'description' => 'Quais campos de cada item você quer, como vieram no catálogo de campos da ' \
-                           'leitura anterior (ex.: "meta.sender.name"). Pedindo poucos campos cabem muito ' \
-                           'mais itens na resposta — é assim que se lê uma lista inteira.' }
+          'description' => 'Quais campos de cada item você quer (ex.: "meta.sender.name"). Com poucos campos ' \
+                           'cabem muito mais itens na resposta.' }
       ] + TEXTO_COMPRIDO
     end
   end

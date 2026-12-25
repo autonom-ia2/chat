@@ -13,10 +13,9 @@ class Autonomia::Agents::Tools::Native::GuiaTarefa < Autonomia::Agents::Tools::N
     end
 
     def description
-      'Planeja um trabalho grande na conta (mais de uns 20 registros, até 5.000): aplica a MESMA ação a ' \
-        'cada registro de uma leitura, em lotes, com desfazer. NÃO muda nada agora: devolve a amostra de 10 ' \
-        '(antes e depois), o custo e o tempo, e a tela mostra o botão Começar para a pessoa. Mensagem em ' \
-        'massa não entra (é campanha). Cada registro muda com a permissão de quem pediu.'
+      'Prepara a MESMA mudança em muitos registros (de uns 20 até 5.000), em lotes, com desfazer. Não muda nada agora: devolve ' \
+        'uma amostra de 10 com o antes e o depois, o custo e o tempo, e a tela mostra o botão Começar. O andamento se lê em ' \
+        'autonomia/tarefas. Mensagem em massa é campanha, não tarefa.'
     end
 
     def params

@@ -39,6 +39,8 @@ module Autonomia::Agents::Tools::Registry
     # agente do Guia, que o `Seed` semeia — nenhum agente de conta as enxerga
     # (`permitidas_para`, que a API e o catálogo do turno consultam).
     Autonomia::Agents::Tools::Native::GuiaLeitura,
+    # #4082 — o Guia abre a explicação que escolheu na lista de todas.
+    Autonomia::Agents::Tools::Native::GuiaExplicacao,
     Autonomia::Agents::Tools::Native::GuiaAcao,
     # #855 — o Guia executa o que tem desfazer, passo a passo, no mesmo turno.
     Autonomia::Agents::Tools::Native::GuiaExecucao,

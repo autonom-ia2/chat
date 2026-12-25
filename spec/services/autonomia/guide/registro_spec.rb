@@ -49,6 +49,14 @@ RSpec.describe Autonomia::Guide::Registro do
     end
   end
 
+  # #4082 — é por aqui que se mede quantas vezes as explicações da busca não bastaram.
+  it 'guarda o título de cada explicação que o modelo abriu, e a lista vazia quando não abriu nenhuma', :aggregate_failures do
+    expect(registro.diagnostico['explicacoes_abertas']).to eq([])
+
+    registro.explicacao_aberta('Criar etiqueta')
+    expect(registro.diagnostico['explicacoes_abertas']).to eq(['Criar etiqueta'])
+  end
+
   describe '#ativo' do
     it 'soma o custo e os tokens de cada ida ao modelo pela notificação', :aggregate_failures do
       registro.ativo do
