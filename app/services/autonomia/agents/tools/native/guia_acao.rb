@@ -126,7 +126,12 @@ class Autonomia::Agents::Tools::Native::GuiaAcao < Autonomia::Agents::Tools::Nat
     end
 
     "Proposta preparada: \"#{descricao[:frase]}\". São #{quantas(lugar)}. A tela mostra uma de cada vez, na ordem, com os " \
-      'botões de confirmar e cancelar logo abaixo da sua resposta: respondeu uma, a próxima aparece sozinha.'
+      "botões de confirmar e cancelar logo abaixo da sua resposta: respondeu uma, a próxima aparece sozinha.#{a_que_falta(lugar)}"
+  end
+
+  # Proposta antes desta, ela já tinha mandado o Guia falar do botão, e agora o primeiro cartão é outro.
+  def a_que_falta(lugar)
+    ' A que ainda pede algo fica por último: não fale do botão dela.' if lugar[:falta_em_outra]
   end
 
   # A correção não pode apagar calada o que era outra mudança (#4085).
@@ -164,7 +169,7 @@ class Autonomia::Agents::Tools::Native::GuiaAcao < Autonomia::Agents::Tools::Nat
   def como_resolver(lugar)
     return 'é só tocar no botão ou responder aqui' if sozinha?(lugar)
 
-    'antes ela responde à outra, que está logo abaixo; não fale do botão'
+    'antes ela responde ao que está logo abaixo (diga o que é, em poucas palavras); não fale do botão'
   end
 
   def sozinha?(lugar) = lugar[:total] < 2 && lugar[:esperavam].blank?

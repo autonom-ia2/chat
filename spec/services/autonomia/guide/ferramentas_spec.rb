@@ -256,9 +256,21 @@ RSpec.describe 'Ferramentas do Guia' do
 
       fala = propor(pedido.merge('corpo_json' => sem_publico.to_json), quem: quem)
 
-      expect(fala).to include('são 2', '"Apagar a etiqueta"', 'antes ela responde à outra', 'não fale do botão')
+      expect(fala).to include('são 2', '"Apagar a etiqueta"', 'antes ela responde ao que está logo abaixo', 'não fale do botão')
       expect(fala).not_to include('é só tocar no botão')
       expect(propor(pedido.merge('corpo_json' => sem_publico.to_json))).to include('é só tocar no botão')
+    end
+
+    # A completa passa à frente da que falta, mesmo proposta depois.
+    it 'com a que falta proposta antes, corrige a fala sobre o botão dela', :aggregate_failures do
+      vip = conta.labels.create!(title: 'vip')
+      create_labelled_contact(account: conta, label: vip, name: 'Ana', phone_number: '+5511911110001')
+      campanha = lambda do |titulo, publico|
+        propor(pedido.merge('corpo_json' => JSON.parse(pedido['corpo_json']).merge('title' => titulo, 'audience' => publico).to_json))
+      end
+
+      expect(campanha.call('Boas-vindas', [])).to include('é só tocar no botão')
+      expect(campanha.call('Natal', [{ 'type' => 'Label', 'id' => vip.id }])).to include('não fale do botão dela')
     end
 
     # O que tem desfazer o Guia faz direto (#855); propor só atrasaria.

@@ -21,7 +21,8 @@ class Autonomia::Guide::Propostas
 
     saiu = @propostas[lugar][:proposta] if lugar
     @propostas[lugar || @propostas.size] = { proposta: nova, ida: ida }
-    { total: @propostas.size, no_lugar_de: frase_da_que_saiu(saiu, nova) }
+    { total: @propostas.size, no_lugar_de: frase_da_que_saiu(saiu, nova),
+      falta_em_outra: @propostas.pluck(:proposta).without(nova).any? { |proposta| falta_algo?(proposta) } }
   end
 
   # O `acao` da resposta: a primeira, com as próximas na fila; nil sem nenhuma.
