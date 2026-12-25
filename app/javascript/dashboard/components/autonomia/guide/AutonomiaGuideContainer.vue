@@ -361,6 +361,10 @@ const {
 
 // #4083 — a que não foi enviada fica no fim, depois até da resposta em curso.
 const naConversa = computed(() => messages.filter(m => !m.naoEnviada));
+// #4082 — o aviso de que a resposta não veio não conta.
+const respondidos = computed(() =>
+  messages.filter(m => m.pedidoId && !m.semResposta).map(m => m.pedidoId)
+);
 // #4253 — o mesmo WhatsApp pedido de novo: vale o cartão de baixo, um só pede o código.
 const cartaoEmDia = ({ id, naConversa: cartao }) =>
   Boolean(cartao) &&
@@ -467,6 +471,8 @@ const corDaTela = (nav, item) =>
   !nav.botao && telasValidas(item).some(entrada => entrada.nav.botao)
     ? 'slate'
     : 'blue';
+// O azul do botão clareado não chega ao contraste de leitura no tema claro.
+const AZUL_LEGIVEL = '!text-n-blue-12 dark:!text-n-blue-11';
 const irParaATela = (nav, item) => {
   navigateTo(nav, item);
   const lista = chatContainer.value;
@@ -1127,6 +1133,7 @@ const classeDoPainel = computed(() =>
                 v-if="item.revisao"
                 class="ms-9"
                 :revisao-id="item.revisao.id"
+                :respondidos="respondidos"
                 @concluiu="acompanharConclusao"
               />
               <!-- #4253 — o que só a mão da pessoa faz, como ler o QR Code do WhatsApp. -->
@@ -1466,6 +1473,9 @@ const classeDoPainel = computed(() =>
                     :color="corDaTela(entrada.nav, item)"
                     faded
                     class="max-w-full !h-auto min-h-11 py-2 [&>span]:whitespace-normal [&>span]:text-start [&>span]:text-balance"
+                    :class="
+                      corDaTela(entrada.nav, item) === 'blue' && AZUL_LEGIVEL
+                    "
                     @click="irParaATela(entrada.nav, item)"
                   />
                 </div>
@@ -1515,6 +1525,7 @@ const classeDoPainel = computed(() =>
                   blue
                   faded
                   class="max-w-full !h-auto min-h-11 py-2 [&>span]:whitespace-normal [&>span]:text-start [&>span]:text-balance"
+                  :class="AZUL_LEGIVEL"
                   @click="irParaATela(telasValidas(item)[0].nav, item)"
                 />
                 <!-- Botão secundário, separado do de navegação: ele não leva

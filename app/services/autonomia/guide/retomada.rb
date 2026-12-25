@@ -20,8 +20,9 @@ module Autonomia::Guide::Retomada
   ESPERA_PELA_VEZ = 0.5
 
   MAX_TENTATIVAS = 3
-  # Depois disto, recomeçar passaria dos 10 minutos que a pessoa pode esperar por uma resposta ou um aviso.
-  PRAZO = 6.minutes
+  # Até quando dá para recomeçar. Passa do trabalho mais longo (`Chat::MAX_SEGUNDOS`): a queda no fim dele ainda continua de
+  # onde parou, e o que recomeça no último minuto termina antes de o pedido vencer (`Pedido::VALIDADE`).
+  PRAZO = 20.minutes
   # O job que ainda não começou está na fila, ou no worker de antes do deploy, que não segura a vez: só depois deste
   # tempo ele conta como perdido.
   SEM_COMECAR = 5.minutes

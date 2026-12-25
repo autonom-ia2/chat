@@ -92,8 +92,24 @@ RSpec.describe Crm::Ai::ResponsesClient do
     expect(corpos.last[:tools]).to be_nil
   end
 
-  # Teto duro acima do que qualquer chamador pede: o painel do Guia é síncrono e
-  # o Puma roda em modo single. Ninguém segura uma thread indefinidamente.
+  # #4082
+  it 'com `no_limite`, a ida final diz ao modelo por que ele ficou sem ferramenta; as outras não', :aggregate_failures do
+    corpos = responder_com([pedindo_ferramenta, respondendo, respondendo])
+
+    2.times do
+      cliente.create_with_tool_executor(model: 'm', instructions: 'i', input: 'oi', schema: nil, tools: ferramentas,
+                                        no_limite: 'acabou') do |_calls|
+        [{ type: 'function_call_output', call_id: 'c1', output: 'ok' }]
+      end
+    end
+
+    # A primeira chegou ao limite (duas idas); a segunda respondeu sozinha (uma).
+    expect(corpos.map { |corpo| corpo[:input].last }).to eq([corpos[0][:input].last,
+                                                             { role: 'developer', content: [{ type: 'input_text', text: 'acabou' }] },
+                                                             corpos[0][:input].last])
+  end
+
+  # Teto duro, igual ao que o Guia pede (#4082), que roda num job. Ninguém segura uma thread indefinidamente.
   it 'não passa do teto duro de rodadas, mesmo se pedirem mais' do
     insistentes = Array.new(described_class::MAX_RODADAS_DE_FERRAMENTA) { pedindo_ferramenta }
     corpos = responder_com(insistentes + [respondendo])

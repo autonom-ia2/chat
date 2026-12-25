@@ -28,8 +28,11 @@ module Autonomia::Guide::Contexto::Passos
       gravar(passo, alvo, com_volta: com_volta) { acoes.executar(acao, dados) }
     end
     @cartoes_respondidos |= respondidos
-    na_duvida?(resultado, alvo) ? pelo_dado(passo) : resultado
+    (na_duvida?(resultado, alvo) ? pelo_dado(passo) : resultado).tap { ao_vivo&.feitos(frases_do_feito) }
   end
+
+  # O que já deu certo neste pedido, nas palavras do próprio Guia.
+  def frases_do_feito = (@execucao&.passos || []).select { |passo| passo['ok'] }.pluck('frase').compact_blank
 
   def turno_de_agora = @turno_de_agora ||= (::Autonomia::Guide::Turno.find_by(id: @turno_id) if @turno_id)
 

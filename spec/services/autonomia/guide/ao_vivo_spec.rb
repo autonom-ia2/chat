@@ -96,6 +96,21 @@ RSpec.describe Autonomia::Guide::AoVivo do
     expect(na_busca).not_to have_key('andamento')
   end
 
+  # #4082 — num trabalho longo, quem fecha o painel e volta vê o que ele está fazendo e o que já ficou pronto.
+  it 'mostra os últimos feitos e quantos são, e a busca os traz junto do passo de agora', :aggregate_failures do
+    ao_vivo.nova_rodada
+    ao_vivo.etapa('executar_acao')
+    ao_vivo.feitos(%w[um dois três quatro])
+    feitos = { 'total' => 4, 'ultimos' => %w[quatro três dois] }
+
+    expect(dados.last).to eq('rodada' => 1, 'feitos' => feitos)
+    expect(na_busca['andamento']).to eq('rodada' => 1, 'etapa' => 'executar_acao', 'feitos' => feitos)
+
+    ao_vivo.nova_rodada
+    ao_vivo.etapa('ler_da_conta', sobre: 'inboxes')
+    expect(na_busca['andamento']).to include('sobre' => 'inboxes', 'feitos' => feitos)
+  end
+
   it 'o fim do pedido avisa a tela para buscar, na falha também', :aggregate_failures do
     Autonomia::Guide::Pedido.falhar(pedido)
 

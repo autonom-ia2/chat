@@ -103,13 +103,22 @@ RSpec.describe 'Guia: o que já fez e o que está em andamento' do
       expect(feitos).not_to include('Mudar um telefone')
     end
 
-    it 'mostra os 8 mais novos, com a hora no fuso da conta', :aggregate_failures do
-      travel_to(Time.utc(2026, 12, 23, 15, 0)) { 10.times { |n| fez("Item #{n}.") } }
+    it 'mostra os 40 mais novos, com a hora no fuso da conta', :aggregate_failures do
+      travel_to(Time.utc(2026, 12, 23, 15, 0)) { 42.times { |n| fez("Item #{n}.") } }
 
       travel_to(Time.utc(2026, 12, 23, 16, 0)) do
-        expect(feitos.scan('Item ').size).to eq(8)
+        expect(feitos.scan('Item ').size).to eq(40)
         expect(feitos).to include('- 23/12 11:00 Item')
       end
+    end
+
+    it 'o pedido mais novo vai inteiro, mesmo com mais de 40 passos', :aggregate_failures do
+      travel_to(1.hour.ago) { fez('Item de antes') }
+      longo = fez('Item 1.')
+      (2..60).each { |n| longo.registrar_passo(acao: 'POST labels', frase: "Item #{n}.", feito: true) }
+
+      expect((1..60).reject { |n| feitos.include?("Item #{n}. (feito)") }).to eq([])
+      expect(feitos).not_to include('Item de antes')
     end
 
     it 'esquece o que passou de 5 dias e nunca mostra o que fez para outra pessoa', :aggregate_failures do

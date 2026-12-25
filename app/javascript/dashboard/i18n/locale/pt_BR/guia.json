@@ -105,6 +105,9 @@
     "WRITE_WHILE_WORKING": "Pode escrever enquanto eu trabalho. Se quiser que eu pare, é só dizer.",
     "NOT_SENT": "Não foi enviada.",
     "DONE_NO_REPLY": "Fiz o que está abaixo, mas não consegui escrever a resposta. Confira antes de pedir de novo.",
+    "READY_SO_FAR": "Já ficou pronto",
+    "READY_MORE": "e mais {count}",
+    "READY_CAN_CLOSE": "Pode fechar o painel: eu continuo.",
     "STEP": {
       "READ_ACCOUNT": "Procurando as informações…",
       "READ_CONVERSATIONS": "Lendo as conversas…",

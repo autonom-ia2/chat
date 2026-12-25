@@ -43,7 +43,7 @@ RSpec.describe 'Desfazer inteiro do Guia' do
       end
 
       def plataforma_tira
-        Labels::RemoveAssociationsJob.perform_now(label_title: 'antiga', account_id: conta.id, label_deleted_at: apagada_em)
+        Labels::RemoveAssociationsJob.perform_now(label_title: 'antiga', account_id: conta.id, label_deleted_at: apagada_em, label_id: etiqueta.id)
       end
 
       def etiquetas = [Conversation.find(conversa.id).label_list, Contact.find(contato.id).label_list]
@@ -60,6 +60,17 @@ RSpec.describe 'Desfazer inteiro do Guia' do
         expect(Conversation.find(conversa.id).cached_label_list_array).to eq(['antiga'])
       end
 
+      it 'o job que caiu depois de marcar acerta a lista da conversa quando recomeça' do
+        apagar
+        plataforma_tira
+        perform_enqueued_jobs(only: Autonomia::Guide::DevolverEtiquetaJob) { desfazer }
+        Conversation.where(id: conversa.id).update_all(cached_label_list: '') # rubocop:disable Rails/SkipsModelValidations
+
+        Autonomia::Guide::DevolverEtiquetaJob.perform_now(conta.id, Autonomia::Guide::Mudanca.find_by!(operacao: 'destroy', record_type: 'Label').id)
+
+        expect(Conversation.find(conversa.id).cached_label_list_array).to eq(['antiga'])
+      end
+
       it 'desfeita antes de a plataforma tirar, ninguém a perde nem a ganha duas vezes', :aggregate_failures do
         apagar
         perform_enqueued_jobs(only: Autonomia::Guide::DevolverEtiquetaJob) { desfazer }
@@ -68,16 +79,6 @@ RSpec.describe 'Desfazer inteiro do Guia' do
         expect(etiquetas).to eq([['antiga'], ['antiga']])
         expect(ActsAsTaggableOn::Tagging.where(taggable: conversa, context: 'labels').count).to eq(1)
       end
-    end
-
-    it 'a devolução interrompida se completa quando o job roda de novo' do
-      mudanca = gravando { etiqueta.destroy! } && execucao.mudancas.find_by(record_type: 'Label')
-      desfazer
-      conversa.update_columns(cached_label_list: '') # rubocop:disable Rails/SkipsModelValidations
-
-      Autonomia::Guide::DevolverEtiquetaJob.perform_now(conta.id, mudanca.id)
-
-      expect(Conversation.find(conversa.id).cached_label_list_array).to eq(['antiga'])
     end
 
     it 'renomeada volta também nas conversas e nos contatos', :aggregate_failures do

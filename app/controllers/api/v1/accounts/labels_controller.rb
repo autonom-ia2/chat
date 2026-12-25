@@ -25,7 +25,8 @@ class Api::V1::Accounts::LabelsController < Api::V1::Accounts::BaseController
     Labels::RemoveAssociationsJob.perform_later(
       label_title: label_title,
       account_id: account_id,
-      label_deleted_at: label_deleted_at
+      label_deleted_at: label_deleted_at,
+      label_id: @label.id
     )
     head :ok
   end

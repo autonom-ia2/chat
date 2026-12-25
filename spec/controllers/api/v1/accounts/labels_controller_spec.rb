@@ -128,7 +128,8 @@ RSpec.describe 'Label API', type: :request do
           end.to have_enqueued_job(Labels::RemoveAssociationsJob).with(
             label_title: label.title,
             account_id: account.id,
-            label_deleted_at: label_deleted_at
+            label_deleted_at: label_deleted_at,
+            label_id: label.id
           )
         end
 

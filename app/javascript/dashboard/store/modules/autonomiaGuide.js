@@ -196,6 +196,7 @@ const addAssistantMessage = ({
   acaoResultado = null,
   acaoExecucao = null,
   repetir = null,
+  semResposta: naoRespondeu = false,
   idDoEnvio = null,
   retomar = null,
   antesDosPedidos = null,
@@ -238,6 +239,8 @@ const addAssistantMessage = ({
     // A pergunta que o "Tentar de novo" manda outra vez, quando a resposta não
     // veio (falha, Guia fora do ar ou resposta retida) e o Guia não fez nada.
     repetir,
+    // O balão é um aviso no lugar da resposta que não veio, com ou sem botão.
+    semResposta: naoRespondeu,
     // O id da pergunta que não se sabe se chegou: ela vai de novo com ele.
     idDoEnvio,
     // A resposta se perdeu no caminho: o "Tentar de novo" volta a buscar a
@@ -529,6 +532,7 @@ const respostaDoTurno = (turno, avisos, pergunta = turno.pergunta) => {
       naConversa: cartaoGuardado(turno),
       pedidoId: turno.pedido_id,
       // O Guia mexeu na conta: o cartão mostra, e repetir faria duas vezes.
+      semResposta: true,
       ...semResposta(turno, avisos.retido, avisos, pergunta),
     };
   }
@@ -540,6 +544,7 @@ const respostaDoTurno = (turno, avisos, pergunta = turno.pergunta) => {
       revisao: turno.revisao || null,
       naConversa: cartaoGuardado(turno),
       pedidoId: turno.pedido_id,
+      semResposta: true,
       ...semResposta(
         turno,
         turno.fora_do_ar ? avisos.indisponivel : avisos.falhou,

@@ -105,20 +105,16 @@ describe Labels::DestroyService do
       expect(other_conversation.reload.label_list).to eq([label.title])
     end
 
-    # #4085: the Guide's undo restores the row with its original creation time, possibly before this job runs.
+    # #4085: the Guide's undo brings the same row back, possibly before this job runs.
     it 'keeps the associations when the same label was restored', :aggregate_failures do
-      label.update!(created_at: label_deleted_at - 1.day, updated_at: label_deleted_at - 1.day)
-
-      described_class.new(label_title: label.title, account_id: account.id, label_deleted_at: label_deleted_at).perform
+      described_class.new(label_title: label.title, account_id: account.id, label_deleted_at: label_deleted_at, label_id: label.id).perform
 
       expect(conversation.reload.label_list).to include(label.title)
       expect(contact.reload.label_list).to include(label.title)
     end
 
-    it 'still cleans up when an older label was renamed to the same title' do
-      label.update!(created_at: label_deleted_at - 1.day, updated_at: label_deleted_at + 1.second)
-
-      described_class.new(label_title: label.title, account_id: account.id, label_deleted_at: label_deleted_at).perform
+    it 'still cleans up when another label took the title' do
+      described_class.new(label_title: label.title, account_id: account.id, label_deleted_at: label_deleted_at, label_id: 0).perform
 
       expect(conversation.reload.label_list).not_to include(label.title)
     end

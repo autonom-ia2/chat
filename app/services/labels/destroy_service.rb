@@ -1,5 +1,5 @@
 class Labels::DestroyService
-  pattr_initialize [:label_title!, :account_id!, :label_deleted_at!]
+  pattr_initialize [:label_title!, :account_id!, :label_deleted_at!, :label_id]
 
   def perform
     conversation_labels_removed = remove_conversation_labels
@@ -44,11 +44,8 @@ class Labels::DestroyService
     end
   end
 
-  # The Guide's undo brought this same label back, untouched (#4085). A new label with the same title, or an older one
-  # renamed to it, changed after the deletion.
-  def label_restored?
-    account.labels.exists?(title: label_title, created_at: ..label_deleted_at, updated_at: ..label_deleted_at)
-  end
+  # The Guide's undo brings this same label back, with its id (#4085). Another label with the same title doesn't count.
+  def label_restored? = label_id.present? && account.labels.exists?(id: label_id)
 
   def update_conversation_cached_labels(conversation)
     label_list = conversation.label_list.dup

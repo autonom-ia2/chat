@@ -34,6 +34,10 @@ const LEITURAS = [
 // que aparece no lugar dela assim que chega.
 const TEMPO_DE_LER_MS = 1000;
 
+// Num trabalho de vários minutos o Guia pode ficar sem contar nada novo. Depois
+// deste tempo a tela volta a seguir os passos, para a pessoa ver que ele anda.
+const TEMPO_DA_FALA_MS = 15000;
+
 const leituraDe = sobre =>
   LEITURAS.find(
     ([caminho]) => sobre === caminho || sobre?.startsWith(`${caminho}/`)
@@ -74,10 +78,24 @@ export const useFraseDaEtapa = andamento => {
     juntando: t('AUTONOMIA_GUIDE.STEP.PUT_TOGETHER'),
   }));
 
+  const falaNova = ref(true);
+  let relogioDaFala = null;
+  watch(
+    () => andamento()?.fala,
+    () => {
+      falaNova.value = true;
+      clearTimeout(relogioDaFala);
+      relogioDaFala = setTimeout(() => {
+        falaNova.value = false;
+      }, TEMPO_DA_FALA_MS);
+    },
+    { immediate: true }
+  );
+
   const atual = computed(() => {
     const { etapa, sobre, fala } = andamento() || {};
-    // O que o próprio Guia contou vale mais do que a frase do passo (#4082).
-    if (fala) return fala;
+    // O que o próprio Guia acabou de contar vale mais do que a frase do passo (#4082).
+    if (fala && (falaNova.value || !etapa)) return fala;
     if (!etapa) return t('AUTONOMIA_GUIDE.THINKING');
     const chave = etapa === 'ler_da_conta' ? leituraDe(sobre) : etapa;
     return frases.value[chave] || frases.value.READ_ACCOUNT;
@@ -98,7 +116,10 @@ export const useFraseDaEtapa = andamento => {
     if (falta <= 0) trocar();
     else relogio = setTimeout(trocar, falta);
   });
-  onBeforeUnmount(() => clearTimeout(relogio));
+  onBeforeUnmount(() => {
+    clearTimeout(relogio);
+    clearTimeout(relogioDaFala);
+  });
 
   return frase;
 };
