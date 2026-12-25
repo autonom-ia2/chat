@@ -166,7 +166,7 @@
       "UNDO": "Undo",
       "UNDOING": "Undoing…",
       "UNDONE": "Undone. Everything went back to how it was.",
-      "UNDONE_PARTIAL": "I undid only part of it.",
+      "UNDONE_PARTIAL": "Done. I undid what could be undone.",
       "UNDONE_TURN_ON": "Undone. Just turn the automation on. | Undone. Just turn the automations on.",
       "UNDONE_ALL_ON": "Undone.",
       "UNDONE_NONE": "I could not undo it.",

@@ -59,10 +59,10 @@ onBeforeUnmount(() => clearTimeout(relogio));
         <span class="i-lucide-sparkles size-4" />
       </span>
       <p
-        class="flex flex-1 items-center gap-2 mb-0 min-w-0 rounded-xl border border-n-weak bg-n-solid-1 px-4 py-3 text-base leading-relaxed text-n-slate-11"
+        class="flex flex-1 items-start gap-2 mb-0 min-w-0 rounded-xl border border-n-weak bg-n-solid-1 px-4 py-3 text-base leading-relaxed text-n-slate-11"
       >
         <span
-          class="i-lucide-loader-circle animate-spin motion-reduce:animate-none size-4 shrink-0 text-n-blue-11"
+          class="i-lucide-loader-circle animate-spin motion-reduce:animate-none size-4 mt-[5px] shrink-0 text-n-blue-11"
         />
         {{ frase }}
       </p>

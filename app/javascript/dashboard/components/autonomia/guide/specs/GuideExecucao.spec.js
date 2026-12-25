@@ -87,6 +87,20 @@ describe('GuideExecucao', () => {
       fica,
       null,
     ]);
+    // O que voltou deixa de parecer feito, na tela e no leitor de tela.
+    const feitos = wrapper =>
+      wrapper
+        .findAll('li')
+        .map(li => [
+          li.find('.i-lucide-check').exists(),
+          li.text().includes('AUTONOMIA_GUIDE.DONE.STEP_OK'),
+        ]);
+    const [sim, nao] = [
+      [true, true],
+      [false, false],
+    ];
+    expect(feitos(antes)).toEqual([sim, sim, nao]);
+    expect(feitos(depois)).toEqual([nao, sim, nao]);
   });
 
   it('sem nada para desfazer, não fala do Desfazer', () => {

@@ -102,17 +102,31 @@ const tudoCerto = computed(
   () => tudoVoltou.value || (soPausadas.value && !aLigar.value)
 );
 const voltouParte = computed(() => atual.value.relatorio?.desfeitas > 0);
-// Só com passo sem volta: aí ela precisa saber qual ficou e qual voltou. Com
-// conflito, o relatório não diz de qual passo ele é.
+// O passo que voltou deixa de parecer feito. Com conflito, o relatório não diz de
+// qual passo ele é, e nenhum muda.
+const voltou = passo =>
+  passo.ok &&
+  !passo.sem_volta &&
+  Boolean(atual.value.desfeita_em) &&
+  voltouParte.value &&
+  !conflitos.value.length &&
+  !temPendencias.value;
+const corDo = passo => {
+  if (!passo.ok) return 'text-n-ruby-11';
+  return voltou(passo) ? 'text-n-slate-11' : 'text-n-slate-12';
+};
+const iconeDo = passo => {
+  if (!passo.ok) return 'i-lucide-x';
+  return voltou(passo) ? 'i-lucide-undo-2' : 'i-lucide-check text-n-teal-11';
+};
+// Só com passo sem volta: aí ela precisa saber qual ficou e qual voltou.
 const situacaoDe = passo => {
   if (!passo.ok || !semVolta.value.length) return '';
   if (passo.sem_volta)
     return atual.value.desfazivel || atual.value.desfeita_em
       ? t('AUTONOMIA_GUIDE.DONE.STAYS')
       : '';
-  return voltouParte.value && !conflitos.value.length && !temPendencias.value
-    ? t('AUTONOMIA_GUIDE.DONE.STEP_UNDONE')
-    : '';
+  return voltou(passo) ? t('AUTONOMIA_GUIDE.DONE.STEP_UNDONE') : '';
 };
 const podeDesfazer = computed(
   () => atual.value.desfazivel && !desfazendo.value
@@ -160,20 +174,20 @@ const desfazer = async () => {
           : $t('AUTONOMIA_GUIDE.DONE.TITLE')
       }}
     </p>
-    <ul class="flex flex-col gap-2 mb-0 list-none p-0">
+    <ul class="flex flex-col gap-3 mb-0 list-none p-0">
       <li
         v-for="(passo, indice) in passos"
         :key="indice"
         class="flex items-start gap-2 text-sm break-words"
-        :class="passo.ok ? 'text-n-slate-12' : 'text-n-ruby-11'"
+        :class="corDo(passo)"
       >
         <span
-          class="size-4 shrink-0 mt-1"
-          :class="passo.ok ? 'i-lucide-check text-n-teal-11' : 'i-lucide-x'"
+          class="size-4 shrink-0 mt-0.5"
+          :class="iconeDo(passo)"
           aria-hidden="true"
         />
         <span>
-          <span class="sr-only">
+          <span v-if="!voltou(passo)" class="sr-only">
             {{
               passo.ok
                 ? $t('AUTONOMIA_GUIDE.DONE.STEP_OK')
@@ -277,7 +291,7 @@ const desfazer = async () => {
         faded
         @click="desfazer"
       />
-      <span class="text-xs text-n-slate-11">
+      <span class="text-sm text-n-slate-11">
         {{
           semVolta.length
             ? $t('AUTONOMIA_GUIDE.DONE.REST_UNTIL', {

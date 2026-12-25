@@ -166,7 +166,7 @@
       "UNDO": "Desfazer",
       "UNDOING": "Desfazendo…",
       "UNDONE": "Desfeito. Tudo voltou a ser como era.",
-      "UNDONE_PARTIAL": "Desfiz só uma parte.",
+      "UNDONE_PARTIAL": "Pronto. Desfiz o que dava para desfazer.",
       "UNDONE_TURN_ON": "Desfeito. Falta só ligar a automação. | Desfeito. Falta só ligar as automações.",
       "UNDONE_ALL_ON": "Desfeito.",
       "UNDONE_NONE": "Não deu para desfazer.",
