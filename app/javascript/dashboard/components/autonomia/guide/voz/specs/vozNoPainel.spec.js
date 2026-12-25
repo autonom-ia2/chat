@@ -1459,6 +1459,40 @@ describe('a conversa por voz no painel do Guia', () => {
             ]);
           });
 
+          it('a corrigida ainda pede algo, e passa na frente a de mesmo nome para outras pessoas: a voz diz qual é', async () => {
+            await tocarTarde(natal(1));
+            store.addUserMessage('Amanhã às 15h', { idDoEnvio: 'p3' });
+            await flushPromises();
+            contar.mockClear();
+            store.addAssistantMessage({
+              content: 'Falta a mensagem da campanha.',
+              acao: natal(2, {
+                descricao: {
+                  campanha: 'Natal',
+                  frase:
+                    'Mandar para até 640 pessoas com a etiqueta "clientes".',
+                },
+                no_lugar_de: ['p1'],
+                fila: {
+                  posicao: 1,
+                  total: 2,
+                  proximas: [
+                    natal(1, {
+                      descricao: { frase: 'Mandar?', conserto: semMensagem },
+                      fila: { posicao: 2, total: 2 },
+                      pedido_id: 'p4',
+                    }),
+                  ],
+                },
+              }),
+              pedidoId: 'p3',
+            });
+            await flushPromises();
+            expect(ditos()).toEqual([
+              'GUIA_VOZ.PARA_A_VOZ.PROXIMA(Natal: Mandar para até 640 pessoas com a etiqueta "clientes".) GUIA_VOZ.PARA_A_VOZ.NO_PAINEL',
+            ]);
+          });
+
           it('disse não à nova, que pedia algo: a voz diz qual é a primeira antes de perguntar', async () => {
             await pedirParaOutros({
               descricao: { frase: 'Mandar?', conserto: semMensagem },

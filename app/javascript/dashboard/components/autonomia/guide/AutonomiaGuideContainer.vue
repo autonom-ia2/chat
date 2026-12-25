@@ -588,7 +588,7 @@ const antesDoSim = item => {
 };
 
 // Na hora que passou ao mudar a campanha, a frase é mais comprida e o aviso já diz para quantas pessoas vai: numa tela
-// baixa ela rola junto, em vez de ficar cortada debaixo do aviso.
+// baixa ela rola junto, em vez de ficar cortada debaixo do aviso. Na estreita, em que ela ocupa mais linhas, também na média.
 const fraseSolta = ({ acao: { descricao } }) =>
   Boolean(descricao.alcance && descricao.conserto?.sem_a_frase);
 
@@ -611,10 +611,9 @@ const larguraDoBotao = item => {
 // Na fila, em tela estreita, o "1 de 2" quebra o título em duas linhas. O topo preso sobe mais uma, e a frase aparece inteira.
 const tituloEmDuasLinhas = ({ acao }) => {
   const { conserto } = acao.descricao;
-  if (!acao.fila || (conserto && !conserto.agora)) return null;
-  // Preso só a partir da altura em que o topo dele prende: antes disso, subiria por cima do cartão de cima.
-  if (fraseSolta({ acao }))
-    return '[@container(max-width:319.98px)_and_(min-height:340px)_and_(max-height:439.98px)]:!-top-[4.5rem]';
+  // A frase solta, nessa largura, ainda rola junto: subiria por cima do cartão de cima.
+  if (!acao.fila || (conserto && !conserto.agora) || fraseSolta({ acao }))
+    return null;
   return conserto
     ? '[@container(max-width:319.98px)_and_(min-height:276px)_and_(max-height:439.98px)]:!-top-[4.5rem]'
     : '[@container(max-width:319.98px)_and_(min-height:276px)_and_(max-height:339.98px)]:!-top-[4.5rem]';
@@ -1211,7 +1210,7 @@ const classeDoPainel = computed(() =>
                             'relative z-10 -mx-4 -mt-4 mb-1 px-4 pt-4 pb-1 rounded-t-xl bg-n-amber-2',
                             'after:absolute after:inset-x-0 after:top-full after:h-4 after:bg-gradient-to-b after:from-n-amber-2 after:from-50% after:to-transparent after:pointer-events-none',
                             fraseSolta(item)
-                              ? '[@container(min-height:340px)]:sticky [@container(min-height:340px)_and_(max-height:439.98px)]:-top-[3.25rem] [@container(min-height:440px)]:-top-4'
+                              ? '[@container(min-width:320px)_and_(min-height:340px)]:sticky [@container(min-width:320px)_and_(min-height:340px)_and_(max-height:439.98px)]:-top-[3.25rem] [@container(min-height:440px)]:sticky [@container(min-height:440px)]:-top-4'
                               : item.acao.descricao.conserto?.agora
                                 ? '[@container(min-height:276px)]:sticky [@container(min-height:276px)_and_(max-height:439.98px)]:-top-[3.25rem] [@container(min-height:440px)]:-top-4'
                                 : item.acao.descricao.conserto?.opcoes

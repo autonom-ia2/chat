@@ -56,18 +56,6 @@ const qualAcao = ({ nome, dados }) => {
   return `${nome} ${dados?.caminho?.id ?? titulo}`;
 };
 
-// A corrigida ainda pede algo, e a que esperava na fila veio antes dela (#4212): a resposta fala de uma campanha, e o cartão
-// é de outra.
-export const passouNaFrente = (messages, { acao }) => {
-  const antigas = messages.filter(({ pedidoId }) =>
-    acao.no_lugar_de?.includes(pedidoId)
-  );
-  return (
-    antigas.length > 0 &&
-    antigas.every(antiga => qualAcao(antiga.acao) !== qualAcao(acao))
-  );
-};
-
 // #4085 — o toque foi num cartão cujo pedido mudou: onde está o que vale, igual na tela e na voz.
 export const fraseDeQueMudou = ({ acao: { mudou } }) => {
   if (!mudou) return 'GUIA_VOZ.MUDOU';
@@ -111,6 +99,22 @@ const paraOutros = (uma, outra) => {
     de !== null &&
     de.tipo === para?.tipo &&
     !de.ids.some(id => para.ids.includes(id))
+  );
+};
+
+// A corrigida ainda pede algo, e a que esperava na fila veio antes dela (#4212): a resposta fala de uma campanha, e o cartão
+// é de outra.
+export const passouNaFrente = (messages, { acao }) => {
+  const antigas = messages.filter(({ pedidoId }) =>
+    acao.no_lugar_de?.includes(pedidoId)
+  );
+  return (
+    antigas.length > 0 &&
+    antigas.every(
+      antiga =>
+        qualAcao(antiga.acao) !== qualAcao(acao) ||
+        paraOutros(antiga.acao, acao)
+    )
   );
 };
 
