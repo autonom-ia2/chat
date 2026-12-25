@@ -146,14 +146,14 @@ class Autonomia::Guide::Contexto
     abertas = cartao_aberto.perguntar(nova, no_lugar_de)
     return if marcadas.empty? && abertas.empty?
 
-    # Com uma já marcada, ele pode ter mudado a que existe.
-    cartao_aberto.esperar(nova) if marcadas.empty?
+    # Com uma já marcada, ele pode mudar a que existe: a nova só entra se ele propuser de novo.
+    marcadas.empty? ? cartao_aberto.esperar(nova) : cartao_aberto.esquecer(nova)
     { marcadas: marcadas, abertas: abertas }
   end
 
   # O `acao` da resposta: a primeira, com as próximas na fila; nil sem nenhuma.
   def proposta
-    cartao_aberto.sem_resposta.each { |nova| @propostas.propor(com_a_decisao(nova, nil), @registro&.ida_atual) }
+    cartao_aberto.sem_resposta.each { |nova| @propostas.propor(nova, @registro&.ida_atual) }
     @propostas.montar
   end
 

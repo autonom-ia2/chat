@@ -60,6 +60,16 @@ RSpec.describe Autonomia::Guide::CartaoAberto do
     expect(responder(operador).acao).to include('ja_foi' => true)
   end
 
+  it 'confirmado no meio, muda a campanha que existe: nada fica pendente', :aggregate_failures do
+    operador = perguntar
+    propor(operador, corpo(daqui: 2.days))
+    antigo.update!(acao_estado: Autonomia::Guide::Turno::ACAO_FEITA)
+    conta.campaigns.create!(corpo)
+
+    expect(propor(operador, corpo(daqui: 2.days), { no_lugar_de: antigo.id })).to include('já confirmou esta campanha')
+    expect(operador.proposta).to be_nil
+  end
+
   it 'mais um envio: ficam os dois', :aggregate_failures do
     operador = perguntar
     2.times { propor(operador, corpo(daqui: 2.days)) }

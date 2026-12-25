@@ -156,10 +156,10 @@ class Autonomia::Agents::Tools::Native::GuiaAcao < Autonomia::Agents::Tools::Nat
 
   # O cartão que a pessoa ainda não respondeu (`CartaoAberto`).
   def cartao_aberto(abertas)
-    quais = abertas.map { |cartao| "o cartão #{cartao[:id]}, \"#{cartao[:frase]}\"" }.join('; ')
+    quais = abertas.map { |cartao| "\"#{cartao[:frase]}\" (caminho_json #{{ no_lugar_de: cartao[:id] }.to_json})" }.join('; ')
     "Ainda não preparei: esta campanha já está na tela, esperando a resposta da pessoa: #{quais}. Chame propor_acao de novo com esta, " \
-      "igual. Se ela está MUDANDO a que está na tela, com caminho_json #{{ no_lugar_de: abertas.last[:id] }.to_json}: o cartão antigo " \
-      'sai e fica só este. Se ela quer MAIS UM envio, sem isso no caminho_json: ficam os dois.'
+      'igual. Se ela está MUDANDO uma que está na tela, com o caminho_json daquela que ela quer mudar: o cartão antigo sai e fica ' \
+      'este no lugar. Se ela quer MAIS UM envio, sem isso no caminho_json: ficam todos.'
   end
 
   # A pessoa já confirmou esta campanha, e ela ainda vai sair (`JaMarcada`). O modelo decide se é mudança ou outra.

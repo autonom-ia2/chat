@@ -23,8 +23,10 @@ class Autonomia::Guide::CartaoAberto
     faltam.map { |turno| { id: turno.id, frase: ::Autonomia::Guide::Memorias::Linha.new(turno.conversa.account).frase_da_acao(turno) } }
   end
 
-  # O modelo pode terminar sem dizer: a nova entra assim mesmo, ao lado da antiga.
+  # O modelo pode terminar sem dizer: a nova entra assim mesmo, ao lado da antiga. Se a pessoa confirmou a antiga no meio, a nova
+  # chega parada, porque ninguém disse que são duas.
   def esperar(nova) = @sem_resposta << nova
+  def esquecer(nova) = @sem_resposta.reject! { |outra| a_mesma_hora?(outra, nova) }
 
   # -> as que ficaram sem resposta, uma vez só.
   def sem_resposta = @sem_resposta.shift(@sem_resposta.size)
@@ -32,7 +34,7 @@ class Autonomia::Guide::CartaoAberto
   # O que ele decidiu, para a fila: a que sai, e os pedidos das que ficam ao lado da nova. A que ele mudou não fica ao lado nem se
   # a pessoa a confirmou no meio: aí a nova chega parada (`TrocaNaFila#saiu`), e não sai uma segunda.
   def decisao(nova, no_lugar_de)
-    @sem_resposta.reject! { |outra| a_mesma_hora?(outra, nova) }
+    esquecer(nova)
     ficam = @perguntados.reject { |_, numero| numero.to_s == no_lugar_de.to_s }.keys
     { ::Autonomia::Guide::TrocaNaFila::TROCA => escolhido(da_mesma(nova), no_lugar_de)&.pedido_id,
       ::Autonomia::Guide::OutrasConversas::AS_DUAS => ficam }
