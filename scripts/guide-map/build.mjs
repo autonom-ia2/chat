@@ -24,6 +24,8 @@ const r = p => path.resolve(raiz, p);
 const ENTRADA_ROTAS =
   '/app/javascript/dashboard/routes/dashboard/dashboard.routes.js';
 const PORQUES = 'lib/operator_guide/porques.md';
+// Os pedidos de gente comum que só servem para achar cada explicação (falas.mjs, #4082).
+export const FALAS = 'lib/operator_guide/falas.json';
 const SAIDA_KB = 'lib/operator_guide/guia-produto.md';
 const SAIDA_REGISTRY = 'app/javascript/dashboard/helper/guideRouteRegistry.js';
 export const PASTA_PACOTES = 'lib/operator_guide/pacotes';
@@ -186,7 +188,10 @@ const descreverPorta = rota => {
   return partes.length ? partes.join('; ') : 'sem restrição declarada na rota';
 };
 
-const montarFluxo = (chave, humano, rota) => {
+export const lerFalas = () =>
+  fs.existsSync(r(FALAS)) ? JSON.parse(fs.readFileSync(r(FALAS), 'utf8')) : {};
+
+export const montarFluxo = (chave, humano, rota, falas = {}) => {
   const linhas = [`### ${humano.titulo || chave}`];
   const campo = (nome, valor) => {
     if (valor) linhas.push(`- ${nome}: ${valor}`);
@@ -219,6 +224,8 @@ const montarFluxo = (chave, humano, rota) => {
     linhas.push(`- nav_target: \`${rota?.nome || chave}\``);
   }
   campo('highlight', humano.highlight);
+  // O servidor tira esta linha do texto que o Guia lê: ela só serve para achar.
+  campo('falas', falas[chave]?.falas.join('; '));
   return linhas.join('\n');
 };
 
@@ -230,7 +237,7 @@ const montarKb = fluxos =>
     '> permissão saem do roteador do painel, e o texto humano fica em',
     '> `lib/operator_guide/porques.md`. Editar aqui é trabalho perdido no próximo build.',
     '',
-    `Cada bloco é um fluxo: intent (perguntas), onde fica, ${CAMPOS_GERADOS.join(' e ')} (do código), perfil, pré-requisitos, passos, gotchas, nav_target.`,
+    `Cada bloco é um fluxo: intent (perguntas), onde fica, ${CAMPOS_GERADOS.join(' e ')} (do código), perfil, pré-requisitos, passos, gotchas, nav_target, falas (só para a busca).`,
     '',
     fluxos.join('\n\n'),
     '',
@@ -352,17 +359,18 @@ const humanosDoPacote = (camada, humanos, pacotes) =>
       humanos
     );
 
-const montarFluxos = (humanos, porNome) =>
+const montarFluxos = (humanos, porNome, falas) =>
   Object.entries(humanos)
     .filter(([chave]) => chave !== FORA_DO_GUIA)
     .map(([chave, humano]) =>
-      montarFluxo(chave, humano, porNome.get(humano.rota))
+      montarFluxo(chave, humano, porNome.get(humano.rota), falas)
     );
 
 export const construir = async ({ escrever = true } = {}) => {
   const rotas = await lerRotas();
   const porNome = new Map(rotas.map(rota => [rota.nome, rota]));
   const humanos = lerPorques(fs.readFileSync(r(PORQUES), 'utf8'));
+  const falas = lerFalas();
 
   // Vários fluxos podem ensinar coisas diferentes na MESMA tela, então a chave do
   // bloco é o nome do fluxo e a tela vem no campo `rota`.
@@ -374,7 +382,7 @@ export const construir = async ({ escrever = true } = {}) => {
     const rota = porNome.get(humano.rota);
     if (rota) rotasExplicadas.add(rota.nome);
     else semRota.push(chave);
-    fluxos.push(montarFluxo(chave, humano, rota));
+    fluxos.push(montarFluxo(chave, humano, rota, falas));
   });
 
   // Um fluxo explica mais de uma tela quando elas são etapas do mesmo caminho
@@ -410,7 +418,9 @@ export const construir = async ({ escrever = true } = {}) => {
   const pacotes = Object.fromEntries(
     camadas.map(camada => [
       camada,
-      montarKb(montarFluxos(humanosDoPacote(camada, humanos, lidos), porNome)),
+      montarKb(
+        montarFluxos(humanosDoPacote(camada, humanos, lidos), porNome, falas)
+      ),
     ])
   );
 
