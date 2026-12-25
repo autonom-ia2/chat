@@ -4,14 +4,18 @@
 # Cada fluxo leva também uma linha curta, com o título e as falas dele. O vetor do fluxo inteiro é feito sobretudo dos
 # passos e cuidados, e as falas da pessoa se perdiam nele: a explicação certa ficava fora das 12 que o modelo lê. A linha
 # só serve para achar: a busca põe no lugar dela o fluxo inteiro (`SecoesDosItens`).
+#
+# E outra linha com os pedidos de gente comum (`- falas:`, scripts/guide-map/falas.mjs), que diz com as palavras da pessoa o
+# que o manual diz com as da tela. Separada, para uma não diluir a outra, e fora do fluxo que o modelo lê.
 class Autonomia::Guide::ManualGravado
   # Entra na versão do manual (`Seed.kb_version`): mudou o jeito de gravar, os Guias de hoje são refeitos sozinhos.
   FORMATO = 'fluxo+linha-curta'.freeze
   FALAS = '- intent:'.freeze
+  PEDIDOS = '- falas:'.freeze
   # Segundos por lote. Sem prazo, uma OpenAI lenta prenderia a pergunta que espera o preparo.
   PRAZO_DO_LOTE = 20
-  # Cada fluxo vai com a linha dele, então o dobro de textos por lote: o preparo faz as mesmas idas à IA de antes.
-  TEXTOS_POR_LOTE = ::Autonomia::Agents::EmbeddingService::EMBED_BATCH_SIZE * 2
+  # Cada fluxo vai com as duas linhas dele, então o triplo de textos por lote: o preparo faz as mesmas idas à IA de antes.
+  TEXTOS_POR_LOTE = ::Autonomia::Agents::EmbeddingService::EMBED_BATCH_SIZE * 3
 
   def initialize(account:, agent:)
     @account = account
@@ -58,25 +62,31 @@ class Autonomia::Guide::ManualGravado
 
   # Os fluxos e, depois deles, as linhas curtas. `trecho_da_secao` é o fluxo que a busca devolve no lugar da linha.
   def trechos_de(fluxos)
-    inteiros = fluxos.each_with_index.map { |fluxo, indice| { content: fluxo, chunk_index: indice, metadata: { source_type: 'md' } } }
-    linhas = inteiros.filter_map do |inteiro|
-      linha = linha_curta(inteiro[:content])
-      next if linha.nil?
+    inteiros = fluxos.each_with_index.map do |fluxo, indice|
+      { content: sem_os_pedidos(fluxo), chunk_index: indice, metadata: { source_type: 'md' } }
+    end
+    linhas = [FALAS, PEDIDOS].flat_map.with_index(1) do |campo, volta|
+      fluxos.each_with_index.filter_map do |fluxo, indice|
+        linha = linha_curta(fluxo, campo)
+        next if linha.nil?
 
-      { content: linha, chunk_index: fluxos.size + inteiro[:chunk_index],
-        metadata: { source_type: 'md', material_type: 'item', trecho_da_secao: inteiro[:chunk_index] } }
+        { content: linha, chunk_index: (fluxos.size * volta) + indice,
+          metadata: { source_type: 'md', material_type: 'item', trecho_da_secao: indice } }
+      end
     end
     inteiros + linhas
   end
 
+  def sem_os_pedidos(fluxo) = fluxo.lines(chomp: true).reject { |linha| linha.start_with?(PEDIDOS) }.join("\n")
+
   # Leva também o `depende_de` do fluxo: desligado o recurso, a linha sai junto (`tirar_desligados`).
-  def linha_curta(fluxo)
+  def linha_curta(fluxo, campo_das_falas)
     titulo, *campos = fluxo.lines(chomp: true)
-    falas = campos.find { |campo| campo.start_with?(FALAS) }
+    falas = campos.find { |campo| campo.start_with?(campo_das_falas) }
     return if falas.nil?
 
     dependencia = campos.find { |campo| campo.start_with?(::Autonomia::Guide::FluxosLigados::CAMPO) }
-    [titulo.delete_prefix(::Autonomia::Guide::FluxosLigados::CABECALHO), falas.delete_prefix(FALAS).strip, dependencia].compact.join("\n")
+    [titulo.delete_prefix(::Autonomia::Guide::FluxosLigados::CABECALHO), falas.delete_prefix(campo_das_falas).strip, dependencia].compact.join("\n")
   end
 
   # Grava um trecho na coluna do modelo ativo (mesma regra do Ingestor). large -> halfvec

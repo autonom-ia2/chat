@@ -208,6 +208,7 @@ export const pedirAoGpt = async ({
   nome,
   chave,
   modelo = MODELO_PADRAO,
+  esforco = 'medium',
   buscar = fetch,
 }) => {
   let resposta;
@@ -222,7 +223,7 @@ export const pedirAoGpt = async ({
         model: modelo,
         instructions: instrucoes,
         input: entrada,
-        reasoning: { effort: 'medium' },
+        reasoning: { effort: esforco },
         text: {
           format: {
             type: 'json_schema',
@@ -234,7 +235,9 @@ export const pedirAoGpt = async ({
       }),
     });
   } catch (erro) {
-    throw new Error(`não consegui falar com a OpenAI (${nome}): ${erro.message}`);
+    throw new Error(
+      `não consegui falar com a OpenAI (${nome}): ${erro.message}`
+    );
   }
 
   // A chave nunca vai para a mensagem de erro — só o que a OpenAI disse.
@@ -247,7 +250,9 @@ export const pedirAoGpt = async ({
 
   const texto = textoDaResposta(await resposta.json());
   if (!texto) {
-    throw new Error(`a OpenAI respondeu sem ${nome} (resposta vazia ou recusada)`);
+    throw new Error(
+      `a OpenAI respondeu sem ${nome} (resposta vazia ou recusada)`
+    );
   }
   return JSON.parse(texto);
 };
@@ -290,7 +295,9 @@ export const pedirRascunho = async ({
     // quem lê o log do CI precisa (achado da #579). "Resposta vazia" reconstrói o texto de
     // sempre; os outros casos só ganham a tela ao final, sem perder o detalhe original.
     if (erro.message.includes('resposta vazia ou recusada')) {
-      throw new Error(`a OpenAI respondeu sem rascunho para ${tela.nome} (resposta vazia ou recusada)`);
+      throw new Error(
+        `a OpenAI respondeu sem rascunho para ${tela.nome} (resposta vazia ou recusada)`
+      );
     }
     throw new Error(`${erro.message} (tela: ${tela.nome})`);
   }
@@ -545,6 +552,9 @@ const executar = async () => {
 // (etapa C), scripts/central-de-ajuda/aprendiz.mjs importa este módulo e tem o MESMO nome
 // de arquivo — um `endsWith('aprendiz.mjs')` disparava este `executar()` também quando
 // quem rodava era o outro script (mesmo problema achado em trava.mjs, etapa B).
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (
+  process.argv[1] &&
+  import.meta.url === pathToFileURL(process.argv[1]).href
+) {
   await executar();
 }
