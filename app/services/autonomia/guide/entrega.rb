@@ -135,7 +135,7 @@ class Autonomia::Guide::Entrega
   def gasto_fora_do_normal!(pessoa, quando, dia, gasto:, normal:)
     quem_tem('financial_view').each do |user|
       entregar(user, chave: "gasto:#{@account.id}:#{user.id}:#{pessoa.id}:#{dia.iso8601}", gravidade: 'agir',
-                     sinal: { 'user_id' => pessoa.id, 'valor' => gasto.round(2), 'media' => normal&.round(2) },
+                     sinal: { 'user_id' => pessoa.id, 'valor' => gasto.round(6), 'media' => normal&.round(6) },
                      texto: @texto.gasto_fora_do_normal((pessoa.name unless pessoa == user), quando, dia, gasto: gasto, normal: normal))
     end
   end
