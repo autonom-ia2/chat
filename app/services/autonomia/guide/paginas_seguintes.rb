@@ -117,15 +117,15 @@ class Autonomia::Guide::PaginasSeguintes
     return if @item.nil? || !lista.is_a?(Array) || !lista.all?(Hash) || veio_o_item?
 
     lidas = @paginas == 1 ? 'na página 1' : "nas páginas 1 a #{@paginas}"
-    resto = falta_ler? ? "A próxima, se existir, é a página #{@paginas + 1}." : 'A lista acaba aí: confira o id e os filtros.'
-    "O item #{@item} não está #{lidas} desta leitura, já lidas até o fim: não leia de novo. #{resto}"
+    resto = falta_ler? ? "A próxima, se existir, é a página #{@paginas + 1}." : 'A lista acaba aí.'
+    "O item #{@item} não está #{lidas} desta leitura, já lidas até o fim. #{resto}"
   end
 
   def aviso
     return if @item || (@paginas == 1 && @primeira == 1) || !falta_ler?
 
-    " [NOTA INTERNA, não repita: aqui estão as páginas #{@primeira} a #{ultima}, e a lista NÃO está completa#{quantos_faltam}: não conte " \
-      "estes itens como o total. Para ver o resto, leia a página #{ultima + 1}.]"
+    " [NOTA INTERNA, não repita: aqui estão as páginas #{@primeira} a #{ultima}, e a lista NÃO está completa#{quantos_faltam}. " \
+      "O resto começa na página #{ultima + 1}.]"
   end
 
   # Só com o total da plataforma: sem ele, não se sabe quantos faltam.

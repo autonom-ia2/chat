@@ -631,6 +631,28 @@ export function useRespostaDoGuia({
     });
   };
 
+  // #4082 — a leitura em lote terminou, e o Guia já responde sem ninguém perguntar:
+  // a conversa espera por ele, como numa pergunta. Com outra em curso, espera a vez.
+  const acompanharConclusao = async id => {
+    const conta = accountId.value;
+    const conversa = store.conversaAtual();
+    const jaVeio = () =>
+      store.pendente()?.id === id || messages.some(m => m.pedidoId === id);
+    const interessa = () =>
+      !desmontado &&
+      accountId.value === conta &&
+      store.conversaAtual() === conversa &&
+      !jaVeio();
+    await quando(() => !ocupado.value || !interessa());
+    if (!interessa()) return;
+    // O painel lateral e a conversa embutida acordam juntos: o primeiro ocupa a vez.
+    if (ocupado.value) {
+      acompanharConclusao(id);
+      return;
+    }
+    acompanharSozinho(id, conta, null);
+  };
+
   const avisosDoTurno = () => ({
     fezSemResposta: t('AUTONOMIA_GUIDE.DONE_NO_REPLY'),
     retido: t('AUTONOMIA_GUIDE.WITHHELD'),
@@ -1089,6 +1111,7 @@ export function useRespostaDoGuia({
     abrirConversa,
     reabrirConversaAtual,
     abrirDoHistorico,
+    acompanharConclusao,
     resetConversation,
     conversaApagada,
     recomecar,

@@ -21,6 +21,10 @@ const props = defineProps({
   },
 });
 
+// #4082 — a leitura terminou e o Guia já responde por ela: leva o pedido em que a
+// resposta chega.
+const emit = defineEmits(['concluiu']);
+
 const { t } = useI18n();
 const router = useRouter();
 const accountId = useMapGetter('getCurrentAccountId');
@@ -62,13 +66,16 @@ const diaMes = iso => {
   return dia && mes ? `${dia}/${mes}` : '';
 };
 
-const cabecalho = computed(() =>
-  t('AUTONOMIA_GUIDE.REVISAO.CABECALHO', {
-    titulo: revisao.value.titulo,
-    de: diaMes(revisao.value.de),
-    ate: diaMes(revisao.value.ate),
-  })
-);
+// Sem os dois dias (conversas que a IA separou de outro jeito), fica só o título.
+const cabecalho = computed(() => {
+  const { titulo, de, ate } = revisao.value;
+  if (!de || !ate) return titulo;
+  return t('AUTONOMIA_GUIDE.REVISAO.CABECALHO', {
+    titulo,
+    de: diaMes(de),
+    ate: diaMes(ate),
+  });
+});
 
 const categorias = computed(() => revisao.value?.categorias || []);
 const falhou = computed(() => status.value === 'falhou');
@@ -197,6 +204,7 @@ const buscar = async () => {
     falhaAoCarregar.value = '';
     errosSeguidos = 0;
     desatualizada.value = false;
+    if (data.conclusao) emit('concluiu', data.conclusao);
   } catch (error) {
     // Sem a revisão, ou sem volta (4xx): diz o que houve. Sem isto o cartão
     // seguiria girando "Lendo" para sempre.

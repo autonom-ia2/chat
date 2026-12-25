@@ -206,12 +206,12 @@ class Autonomia::Guide::Turno < ApplicationRecord
     acao_para_tela(::Autonomia::Guide::FilaDeAcoes.new(conversa.turnos.da_mesma_pergunta(self).order(:created_at, :id).to_a).proximas(self))
   end
 
-  # A ida e a volta deste turno, no formato do histórico do Guia. O aviso (#935) não tem pergunta, e o
-  # Guia lê o número dele para achar o sinal em `autonomia/avisos`.
+  # A ida e a volta deste turno, no formato do histórico do Guia. A resposta do fim de uma leitura em lote
+  # (`Revisoes::Conclusao`) e o aviso (#935) não têm pergunta, e o Guia lê o número dele para achar o sinal em `autonomia/avisos`.
   def mensagens
     return [{ role: 'assistant', content: "#{resposta}\n(aviso #{aviso_id})" }] if aviso_id
 
-    [{ role: 'user', content: pergunta }, ({ role: 'assistant', content: resposta } if resposta.present?)].compact
+    [({ role: 'user', content: pergunta } if pergunta.present?), ({ role: 'assistant', content: resposta } if resposta.present?)].compact
   end
 
   # O pedido da pergunta em que esta ação foi proposta, quando ela não foi a primeira (`FilaDeAcoes`).

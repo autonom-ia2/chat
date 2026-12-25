@@ -12,6 +12,8 @@ class Autonomia::Guide::Revisoes::Revisor
   PRAZO = 90
   Falhou = Class.new(StandardError)
   SemChave = Class.new(StandardError)
+  # A pessoa parou ou apagou a revisão no meio de uma conversa comprida.
+  Interrompida = Class.new(StandardError)
 
   INSTRUCOES = <<~TEXTO.freeze
     Você revisa UMA conversa de atendimento de uma empresa, para responder ao pedido de quem gerencia a equipe.
@@ -26,6 +28,9 @@ class Autonomia::Guide::Revisoes::Revisor
     "categorias_conhecidas" são as que as conversas anteriores desta revisão ganharam: repita uma delas, palavra
     por palavra, quando servir; senão, escreva uma nova.
     "motivo" é uma frase curta que explica a categoria nesta conversa, sem nome, e-mail ou telefone de ninguém.
+    "trecho" copia, palavra por palavra e até 300 caracteres, a parte de UMA mensagem que mais mostra o motivo, de
+    preferência do cliente. "mensagem" é o id dela. Quando nenhuma mensagem mostra (ninguém respondeu, por exemplo),
+    "trecho" fica vazio e "mensagem" nula.
     "parte" diz qual pedaço da conversa você está lendo. "ate_aqui" é o que as partes anteriores mostraram: mantenha ou
     corrija, e responda pela conversa toda.
     Quando "mensagens_omitidas" for maior que zero, faltam mensagens no meio da conversa: decida pelo que vê.
@@ -33,8 +38,9 @@ class Autonomia::Guide::Revisoes::Revisor
 
   SCHEMA = {
     name: 'revisao_da_conversa', strict: true,
-    schema: { type: 'object', additionalProperties: false, required: %w[categoria motivo],
-              properties: { categoria: { type: 'string' }, motivo: { type: 'string' } } }
+    schema: { type: 'object', additionalProperties: false, required: %w[categoria motivo trecho mensagem],
+              properties: { categoria: { type: 'string' }, motivo: { type: 'string' }, trecho: { type: 'string' },
+                            mensagem: { type: %w[integer null] } } }
   }.freeze
 
   attr_reader :custo
@@ -44,13 +50,16 @@ class Autonomia::Guide::Revisoes::Revisor
     @custo = 0.0
   end
 
-  # -> { 'categoria' => ..., 'motivo' => ... }. Falhou quando a IA não respondeu direito; SemChave quando a conta
-  # não tem chave de IA (aí nenhuma conversa vai abrir). O bloco roda antes de cada parte seguinte: a conversa comprida
-  # passa do tempo da vaga e do batimento.
+  # -> { 'categoria' => ..., 'motivo' => ... }, com o 'trecho' que prova, a 'mensagem' dele e quem 'disse', quando há.
+  # Falhou quando a IA não respondeu direito; SemChave quando a conta
+  # não tem chave de IA (aí nenhuma conversa vai abrir). O bloco roda antes de cada parte seguinte e diz se a
+  # revisão continua: cada parte é uma chamada paga, e a que a pessoa parou não segue.
   def revisar(conversa)
     vendas = vendas_da(conversa)
+    @lidas = []
     ::Autonomia::Guide::Revisoes::Leitor.new(conversa).partes.reduce(nil) do |ate_aqui, parte|
-      yield if ate_aqui && block_given?
+      raise Interrompida if ate_aqui && block_given? && !yield
+
       ler(parte, vendas, ate_aqui)
     end
   end
@@ -58,6 +67,7 @@ class Autonomia::Guide::Revisoes::Revisor
   private
 
   def ler(parte, vendas, ate_aqui)
+    @lidas.concat(parte[:mensagens])
     resposta = cliente.create(model: MODELO, instructions: INSTRUCOES, schema: SCHEMA, reasoning_effort: ESFORCO,
                               input: entrada(parte, vendas, ate_aqui).to_json, total_timeout: PRAZO)
     @custo += Crm::Ai::UsageRecorder.cost_for(MODELO, Crm::Ai::UsageRecorder.extract_tokens(resposta[:usage])).to_f
@@ -91,7 +101,18 @@ class Autonomia::Guide::Revisoes::Revisor
     motivo = linha['motivo'].to_s.squish.first(300)
     raise Falhou, 'resposta_vazia' if categoria.empty? || motivo.empty?
 
-    { 'categoria' => categoria, 'motivo' => motivo }
+    { 'categoria' => categoria, 'motivo' => motivo }.merge(prova(linha['trecho'], linha['mensagem']))
+  end
+
+  # O Guia cita este trecho como fala de alguém: só fica o que está mesmo escrito numa mensagem lida.
+  def prova(trecho, id)
+    dito = trecho.to_s.squish.first(400)
+    return {} if dito.empty?
+
+    # A apontada primeiro: a mesma frase pode estar em outra.
+    candidatas = @lidas.select { |mensagem| mensagem[:id] == id } + @lidas
+    onde = candidatas.find { |mensagem| mensagem[:texto].to_s.squish.downcase.include?(dito.downcase) }
+    onde ? { 'trecho' => dito, 'mensagem' => onde[:id], 'disse' => onde[:de] } : {}
   end
 
   def cliente

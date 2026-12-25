@@ -324,6 +324,7 @@ const {
   abrirConversa,
   reabrirConversaAtual,
   abrirDoHistorico: abrirConversaDoHistorico,
+  acompanharConclusao,
   resetConversation,
   conversaApagada,
   recomecar,
@@ -1048,6 +1049,7 @@ const classeDoPainel = computed(() =>
                 v-if="item.revisao"
                 class="ms-9"
                 :revisao-id="item.revisao.id"
+                @concluiu="acompanharConclusao"
               />
               <!-- #933 — o que o Guia anotou neste turno, com "Esquecer". -->
               <GuideAnotei

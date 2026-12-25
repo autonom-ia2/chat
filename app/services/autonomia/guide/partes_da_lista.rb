@@ -15,7 +15,7 @@ class Autonomia::Guide::PartesDaLista
   def nota
     return " Esta é a parte #{numero} de #{partes.size}, a última." if numero >= partes.size
 
-    " Esta é a parte #{numero} de #{partes.size}. O resto existe: antes de concluir sobre o todo, repita esta leitura com " \
+    " Esta é a parte #{numero} de #{partes.size}. O resto vem nesta mesma leitura com " \
       "`parte` #{numero + 1}."
   end
 

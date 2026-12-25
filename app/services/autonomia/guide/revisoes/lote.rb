@@ -87,12 +87,17 @@ class Autonomia::Guide::Revisoes::Lote
     Rails.logger.warn("[autonomia][guide][revisao] revisao=#{@revisao.id} conversa=#{conversa_id} #{e.message}")
     @seguidas += 1
     avancar(nil)
+  rescue ::Autonomia::Guide::Revisoes::Revisor::Interrompida
+    # Não avança a revisão parada, mas guarda o gasto das partes já lidas.
+    avancar(nil)
   end
 
   # Entre as partes de uma conversa comprida: a vaga vence em 3 minutos, e o vigia retoma o que ficou sem batimento.
+  # -> false quando a pessoa parou ou apagou a revisão: aí a conversa não segue.
   def segurar_a_vaga
-    SEMAFORO.entrar(@revisao)
-    REVISAO.where(id: @revisao.id).update_all(batimento_em: Time.current) # rubocop:disable Rails/SkipsModelValidations
+    rodando = REVISAO.where(id: @revisao.id, status: REVISAO::RODANDO).update_all(batimento_em: Time.current) == 1 # rubocop:disable Rails/SkipsModelValidations
+    SEMAFORO.entrar(@revisao) if rodando
+    rodando
   end
 
   def avancar(resultado)
@@ -108,7 +113,9 @@ class Autonomia::Guide::Revisoes::Lote
   end
 
   def terminar
-    @revisao.mudar!(REVISAO::RODANDO, REVISAO::CONCLUIDA)
+    conclusao = ::Autonomia::Guide::Revisoes::Conclusao.new(@revisao)
+    REVISAO.transaction { @revisao.mudar!(REVISAO::RODANDO, REVISAO::CONCLUIDA) && conclusao.abrir }
+    conclusao.responder
     FIM
   end
 

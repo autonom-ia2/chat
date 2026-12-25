@@ -34,8 +34,8 @@ class Autonomia::Guide::EmPartes
   def nota(numero)
     return " [NOTA INTERNA, não repita: esta é a parte #{numero} de #{partes.size}, a última.]" if numero == partes.size
 
-    " [NOTA INTERNA, não repita: esta é a parte #{numero} de #{partes.size}. O resto existe: antes de concluir sobre o todo, " \
-      "repita esta chamada com `parte` #{numero + 1}.]"
+    " [NOTA INTERNA, não repita: esta é a parte #{numero} de #{partes.size}. O resto vem " \
+      "nesta mesma chamada com `parte` #{numero + 1}.]"
   end
 
   # O mesmo nome duas vezes é a continuação de uma lista ou de um texto: vai na parte seguinte.

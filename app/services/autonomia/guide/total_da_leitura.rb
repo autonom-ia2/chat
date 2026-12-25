@@ -60,17 +60,17 @@ class Autonomia::Guide::TotalDaLeitura
       return " [NOTA INTERNA, não repita: são #{total} no total, com os filtros desta leitura.]" unless cortou
 
       return " [NOTA INTERNA, não repita: são #{total} no total, com os filtros desta leitura, e só #{mostrados} couberam nesta " \
-             'lista. Diga o total e que está mostrando uma parte.]'
+             'lista.]'
     end
 
     if cortou
       return " [NOTA INTERNA, não repita: vieram #{@vieram} e mostrei #{mostrados}; o resto ficou " \
-             'de fora. NÃO afirme um total.]'
+             'de fora. A plataforma não informou o total.]'
     end
 
     if tem_mais?
-      return " [NOTA INTERNA, não repita: vieram #{mostrados} nesta página e existem mais. NÃO afirme um total; " \
-             'para ver o resto, leia a página seguinte com `page`.]'
+      return " [NOTA INTERNA, não repita: vieram #{mostrados} nesta página e existem mais nas seguintes " \
+             '(`pagina`). A plataforma não informou o total.]'
     end
 
     # Aqui a lista veio inteira do jeito que a plataforma entregou, e ela não
@@ -86,18 +86,25 @@ class Autonomia::Guide::TotalDaLeitura
     # consulta retornou 3; a plataforma não informou o total". Ela não fez
     # consulta nenhuma, fez uma pergunta — e "plataforma não informou" é a minha
     # encanação aparecendo na conversa dela.
-    " [NOTA INTERNA, não repita: vieram #{mostrados} e estão todos aqui. Diga quantos são; se " \
-      'achar que a conta pode ter mais, diga que podem existir outros fora desta lista.]'
+    " [NOTA INTERNA, não repita: vieram #{mostrados} e estão todos aqui. " \
+      'A plataforma não informou se existem outros.]'
   end
 
   # A lista desta página não coube numa leitura, e o resto se lê pedindo a parte seguinte.
   def nota_da_parte(resto)
     total = valor
     quantos = total.present? ? "são #{total} no total, com os filtros desta leitura; esta página tem #{@vieram}" : "esta página tem #{@vieram}"
-    " [NOTA INTERNA, não repita: #{quantos}.#{resto}]"
+    " [NOTA INTERNA, não repita: #{quantos}.#{resto}#{outras_paginas(total)}]"
   end
 
   private
+
+  # A última parte é a última DESTA página, não da lista.
+  def outras_paginas(total)
+    ' Existem outras páginas depois desta (`pagina`).' if tem_mais? || (total.to_i > @vieram && !ultima_pagina? && primeira_pagina?)
+  end
+
+  def primeira_pagina? = @filtros['page'].to_i <= 1
 
   # Procura no nível em que a lista mora, não só no topo: em notificações e conversas o `meta` fica dentro de `data`.
   def meta_de(dados)

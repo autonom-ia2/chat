@@ -1,7 +1,7 @@
 # As vendas que fecharam no período, para a revisão ler as conversas delas (#4082): "leia as conversas que perdemos este mês e
 # me diga por quê". Vale a data em que o card fechou, contando os arquivados depois, como nos números do CRM.
 #
-# Só os cards que a pessoa vê (`Crm::CardPolicy::Scope`); as conversas passam de novo pela permissão delas (`Selecao`).
+# Só os cards que a pessoa vê (`CardsDaPessoa`); as conversas passam de novo pela permissão delas (`Selecao`).
 class Autonomia::Guide::Revisoes::Vendas
   DESFECHOS = { 'perdida' => 'lost', 'ganha' => 'won' }.freeze
 
@@ -15,12 +15,8 @@ class Autonomia::Guide::Revisoes::Vendas
 
   def total = cards.count
 
-  # A conversa principal do card e as outras ligadas a ele. -> subconsulta de ids.
-  def conversas
-    ligadas = Crm::CardConversation.where(account_id: @account.id, card_id: cards.select(:id))
-    Conversation.where(id: cards.where.not(conversation_id: nil).select(:conversation_id))
-                .or(Conversation.where(id: ligadas.select(:conversation_id))).select(:id)
-  end
+  # -> subconsulta de ids.
+  def conversas = da_pessoa.conversas_de(cards)
 
   # Quantas dessas vendas têm alguma destas conversas.
   def com_conversa(ids)
@@ -32,16 +28,17 @@ class Autonomia::Guide::Revisoes::Vendas
   def da(conversa)
     ligadas = Crm::CardConversation.where(account_id: @account.id, conversation_id: conversa.id).select(:card_id)
     cards.where(conversation_id: conversa.id).or(cards.where(id: ligadas)).includes(:pipeline, :stage).map do |card|
-      { funil: card.pipeline.name, etapa: card.stage.name, fechou_em: card.closed_at.to_date.iso8601,
+      { funil: card.pipeline.name, etapa: card.stage.name, fechou_em: dia(card.closed_at),
         motivo_registrado: ::Autonomia::Guide::Revisoes::Mascara.new.call(card.lost_reason).presence }.compact
     end
   end
 
   private
 
-  def cards
-    conta_da_pessoa = @account.account_users.find_by(user_id: @user.id)
-    Crm::Cards::VisibleScopeQuery.new(scope: Crm::Card.all, account: @account, user: @user, account_user: conta_da_pessoa).perform
-                                 .com_desfecho(@desfecho).where(closed_at: @periodo)
-  end
+  def cards = da_pessoa.todos.com_desfecho(@desfecho).where(closed_at: @periodo)
+
+  def da_pessoa = @da_pessoa ||= ::Autonomia::Guide::Revisoes::CardsDaPessoa.new(account: @account, user: @user)
+
+  # O dia no fuso da conta, o mesmo do período.
+  def dia(quando) = quando.in_time_zone(Filters::DateFilterHelper.fuso_da_conta(@account)).to_date.iso8601
 end

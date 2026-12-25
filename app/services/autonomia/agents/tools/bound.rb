@@ -53,9 +53,7 @@ class Autonomia::Agents::Tools::Bound
     @record ? @record.openai_schema : @native.openai_schema(@agent, especialista: @especialista)
   end
 
-  def native?
-    @native.present?
-  end
+  def native? = @native.present?
 
   # A ferramenta é assíncrona? Só nativa pode ser: a HTTP cadastrada pelo dono da conta não tem como
   # declarar o contrato start/poll.

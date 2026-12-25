@@ -109,8 +109,7 @@ class Autonomia::Guide::Resumo
     return "#{JSON.generate(partes.itens)} [NOTA INTERNA, não repita: são #{lista.size} nesta leitura.#{partes.nota}]" if partes
 
     mostrados = cabem(lista, teto - MARGEM_DA_NOTA)
-    "#{JSON.generate(mostrados)} [NOTA INTERNA, não repita: são #{lista.size} nesta leitura, e só #{mostrados.size} couberam. " \
-      'Diga que está mostrando uma parte.]'
+    "#{JSON.generate(mostrados)} [NOTA INTERNA, não repita: são #{lista.size} nesta leitura, e só #{mostrados.size} couberam.]"
   end
 
   # Um item só, escolhido pelo id: é como se lê até o fim o texto comprido de um deles.
@@ -118,7 +117,7 @@ class Autonomia::Guide::Resumo
     item = lista.find { |um| um['id'].to_s == @item }
     return em_partes(sem_segredos(item), campos, teto) if item
 
-    "O item #{@item} não está nesta página da leitura. Confira o id ou leia a página em que ele está, com os mesmos filtros."
+    "O item #{@item} não está nesta página da leitura. Ele pode estar em outra página, ou o id pode ser outro."
   end
 
   def resumir_objetos(dados, lista, campos, teto)
@@ -177,7 +176,7 @@ class Autonomia::Guide::Resumo
     return nil if ausentes.empty?
 
     " [NOTA INTERNA, não repita: estes campos NÃO existem neste recurso e não vieram: #{ausentes.join(', ')}. " \
-      "Os que existem são: #{existentes.join(', ')}. Não tire conclusão do que faltou: leia de novo com os nomes certos.]"
+      "Os que existem são: #{existentes.join(', ')}. Não é que estejam vazios: o nome é outro.]"
   end
 
   # O que mais existe neste recurso, para quem chamou poder pedir na próxima.
@@ -190,8 +189,8 @@ class Autonomia::Guide::Resumo
     return nil if nomes.blank?
 
     ' [NOTA INTERNA, não repita: cada item acima veio resumido. Os campos ' \
-      "disponíveis neste recurso são: #{nomes.join(', ')}. Precisando de algum que não veio, " \
-      'leia de novo passando `campos` — aí cabem mais itens na mesma resposta.]'
+      "disponíveis neste recurso são: #{nomes.join(', ')}. Eles vêm quando pedidos em " \
+      '`campos`, e assim cabem mais itens na mesma resposta.]'
   end
 
   # O que não é lista é o detalhe de um item: vai inteiro, menos os segredos.
@@ -205,8 +204,8 @@ class Autonomia::Guide::Resumo
 
     return em_partes(limpos, campos, teto) if @da_para_reler && limpos.is_a?(Hash)
 
-    "#{texto[0, teto]} (esta resposta foi cortada no meio; NÃO afirme totais nem trate a lista " \
-      'acima como completa.)'
+    "#{texto[0, teto]} (esta resposta foi cortada no meio: a lista " \
+      'acima não está completa.)'
   end
 
   # O registro que não cabe numa leitura, inteiro, uma parte de cada vez (`EmPartes`).

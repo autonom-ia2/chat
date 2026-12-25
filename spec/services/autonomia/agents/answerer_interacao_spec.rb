@@ -68,7 +68,7 @@ RSpec.describe Autonomia::Agents::Answerer do
   end
 
   def ferramenta_devolve(saida, slug: 'pedido')
-    bound = instance_double(Autonomia::Agents::Tools::Bound, slug: slug, async?: false, disparar: nil,
+    bound = instance_double(Autonomia::Agents::Tools::Bound, slug: slug, async?: false, disparar: nil, max_saida: 8_000,
                                                              consulta_em_andamento?: false, situacao_da_pronta: nil,
                                                              openai_schema: { type: 'function', name: slug, parameters: {} })
     allow(bound).to receive(:execute).and_return(saida)
