@@ -17,9 +17,11 @@ module Autonomia::Agents::DeOndeVeio::Comentario
   REGRA_DO_DONO = 'O "texto_do_dono" é o que a empresa diz hoje a quem comenta ali e vale como informação dela: responda com ' \
                   'o que está nele, com as suas palavras, copiando preço e link como estão. Ele pode ter mudado depois do ' \
                   'privado: não diga que ela o recebeu. Se um preço ou condição dele for diferente do que a conversa mostra, ' \
-                  'reconheça a diferença e diga qual vale hoje. O botão e o arquivo de que ele falar não vão na sua ' \
-                  'resposta: só diga que estão na mensagem do privado se ela, na conversa, mostrar o botão, o arquivo ou o ' \
-                  'endereço. Se as suas instruções ou o seu material disserem outra coisa, valem eles.'.freeze
+                  'reconheça a diferença e diga qual vale hoje. Se só a pessoa citou outro preço ou condição, e a conversa não ' \
+                  'mostra isso, diga com gentileza o que vale hoje e siga daí, sem tratar o que ela citou como possível. O ' \
+                  'botão e o arquivo de que ele falar não vão na sua resposta: só diga que estão na mensagem do privado se ' \
+                  'ela, na conversa, mostrar o botão, o arquivo ou o endereço. Se as suas instruções ou o seu material ' \
+                  'disserem outra coisa, valem eles.'.freeze
 
   module_function
 

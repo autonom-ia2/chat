@@ -81,13 +81,15 @@ RSpec.describe Autonomia::Agents::Operate::Responder do
     end
 
     # #4247. Pega: o cliente diz por áudio que o link não abriu e ouve o endereço, sem ter onde tocar.
-    ['Abrir o arquivo', 'https://exemplo.com/guia.pdf'].each do |rotulo|
-      it "o link que o atendimento já mandou vai de novo em texto (rótulo: #{rotulo})", :aggregate_failures do
-        automatica("Aqui está o guia.\n\n[#{rotulo}](https://exemplo.com/guia.pdf)")
-        responde('Que pena que não abriu! Tenta por aqui: https://exemplo.com/guia.pdf')
+    endereco = 'https://exemplo.com/guia.pdf'
+    formas = { 'solto' => endereco, 'com rótulo' => "[Abrir o arquivo](#{endereco})", 'com o endereço no rótulo' => "[#{endereco}](#{endereco})" }
+    formas.to_a.product(formas.to_a).each do |(nome_antes, antes), (nome_agora, agora)|
+      it "o link já mandado (#{nome_antes}) vai de novo (#{nome_agora}) em texto", :aggregate_failures do
+        automatica("Aqui está o guia.\n\n#{antes}")
+        responde("Que pena que não abriu! Tenta por aqui: #{agora}")
         perform
 
-        expect(enviadas.sole.content).to include('https://exemplo.com/guia.pdf')
+        expect(enviadas.sole.content).to include(endereco)
         expect(enviadas.sole.content_attributes).not_to have_key('autonomia_voice')
       end
     end

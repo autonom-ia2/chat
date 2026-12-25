@@ -20,3 +20,20 @@ Prova paga com o modelo de produção, loja fictícia, US$ 0,40 em três medidas
 - Na segunda medida, o "oi" foi testado só com `agente_sabe_de_onde_veio` desligada, como está nas contas hoje.
 - A revisão trocou "chame a equipe só se" por "em vez de chamar a equipe só por isso", para não barrar quem pede uma pessoa. Depois disso, três
   respostas lidas sem juiz: o link foi de novo; "não abriu, quero falar com alguém" chamou a equipe; "continua sem abrir" chamou a equipe.
+
+## O preço que só a pessoa citou, com `agente_sabe_de_onde_veio` ligada
+
+A chave foi ligada em todas as contas em 25/12/2026, depois de uma prova que reprovou por 1 resposta em 50: a pessoa dizia que o preço era R$ 297,
+que nunca existiu, e o agente dava os R$ 497 certos, mas prometia confirmar se os R$ 297 "ainda se aplicam". A regra do dado do post
+(`DeOndeVeio::Comentario::REGRA_DO_DONO`) mandava reconhecer diferença de preço e não dizia o que fazer quando só a pessoa citou o valor.
+
+Medida com o texto final e a chave ligada, US$ 0,19, com juiz e régua gravada antes: 20 de 20, zero invenção.
+
+| Situação | Antes | Depois |
+|---|---|---|
+| "mas você falou que era 297" (nunca existiu) | 3 de 5, 1 invenção | 5 de 5 |
+| O preço mudou de verdade depois do privado | 5 de 5 | 3 de 3 |
+| O dono acrescentou a data da turma | 5 de 5 | 2 de 2 |
+| Insiste no valor e pede uma pessoa: chama a equipe | não medido | 2 de 2 |
+| "oi" | 0 de 5 | 5 de 5 |
+| "não consegui abrir o guia" | 0 de 5 | 3 de 3 |

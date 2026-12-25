@@ -287,9 +287,12 @@ module Autonomia
 
         def link_mandado_de_novo?(result)
           automaticas = recent_messages.select { |message| ::Autonomia::Agents::Operate::PessoaDaEquipe.automatica?(message) && !message.failed? }
-          ::Autonomia::Agents::Interacao::Enderecos.dos_textos([result.reply]).any? do |endereco|
-            automaticas.any? { |message| message.content.to_s.downcase.include?(endereco.downcase) }
-          end
+          enderecos_em([result.reply]).intersect?(enderecos_em(automaticas.map(&:content)))
+        end
+
+        # O link em Markdown pode trazer o endereço também no rótulo, colado no destino: cada um conta sozinho.
+        def enderecos_em(textos)
+          ::Autonomia::Agents::Interacao::Enderecos.dos_textos(textos.map { |texto| texto.to_s.tr('[]()<>', ' ') })
         end
 
         # Caminho CLÁSSICO: 1 mensagem única (comportamento original, intocado). Usado quando a
