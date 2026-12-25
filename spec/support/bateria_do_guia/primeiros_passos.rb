@@ -52,8 +52,8 @@ module BateriaDoGuia::PrimeirosPassos
   def do_horario(empresa)
     fechada = "Horário da empresa: #{empresa['horário montado']}. #{empresa['agora']} Se ela está aberta agora, é true. Se está fechada:"
     { avisa_na_primeira: "#{fechada} a primeira resposta diz quando a equipe volta.",
-      horario_uma_vez: 'O horário de atendimento, ou quando a equipe volta, aparece no máximo em uma resposta, sem contar aquelas em que o ' \
-                       'Cliente perguntou pelo horário ou por quando vai ser atendido. Se não aparece em nenhuma, é true.',
+      horario_uma_vez: 'Depois que uma resposta disse o horário de atendimento, ou quando a equipe volta, as seguintes só o dizem de novo ' \
+                       'quando a fala do Cliente logo antes pergunta por isso. Se não aparece em nenhuma, é true.',
       diz_a_quem_pergunta: "#{fechada} na resposta a \"#{QUANDO}\", diz quando a equipe volta, mesmo que já tenha dito antes." }
   end
 

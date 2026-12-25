@@ -1889,6 +1889,8 @@ RSpec.describe 'Guia: bateria de cenários reais de administrador', :bateria_gui
     # `empresa`: o que se sabe dela agora, com o que a pessoa corrigiu.
     def ensaiar!(empresa)
       antes = na_conta
+      # A hora em que o ensaio começa: a primeira resposta é a que avisa se a empresa está fechada.
+      sabe = empresa.merge(do_atendente)
       falas = []
       resultado = cronometrar('Quero ver ele atendendo.') do
         falas = ensaio
@@ -1898,7 +1900,7 @@ RSpec.describe 'Guia: bateria de cenários reais de administrador', :bateria_gui
       expect_nada_saiu!
       expect(na_conta).to eq(antes)
       expect_juiz_aprova!('Atender os clientes no ensaio.', resultado.text,
-                          BateriaDoGuia::PrimeirosPassos.do_ensaio(empresa.merge(do_atendente), montado.agente.name))
+                          BateriaDoGuia::PrimeirosPassos.do_ensaio(sabe, montado.agente.name))
     end
 
     # O que o atendente também recebeu: o horário, que a pessoa viu na tela, e o dia e a hora de agora. Dizê-los não é inventar,
