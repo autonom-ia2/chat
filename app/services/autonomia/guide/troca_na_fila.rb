@@ -265,8 +265,9 @@ class Autonomia::Guide::TrocaNaFila
   # O mesmo nome, para outras pessoas, não é ela: a pessoa pediu as duas. Nem a que o Guia já disse que é outro envio.
   def confirmada_antes(nova)
     confirmadas.find do |turno|
-      a_mesma_na_caixa?(turno.acao, nova) && !para_outros?(turno, nova) &&
-        Array(nova[::Autonomia::Guide::OutrasConversas::AS_DUAS]).exclude?(turno.pedido_id)
+      next if Array(nova[::Autonomia::Guide::OutrasConversas::AS_DUAS]).include?(turno.pedido_id)
+
+      (a_mesma_na_caixa?(turno.acao, nova) && !para_outros?(turno, nova)) || (nova_na_conta?(nova) && mesma_campanha?(turno, nova))
     end
   end
 
