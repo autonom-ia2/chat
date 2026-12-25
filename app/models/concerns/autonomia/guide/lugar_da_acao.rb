@@ -59,6 +59,9 @@ module Autonomia::Guide::LugarDaAcao
     Time.zone.parse(hora) if hora.present?
   end
 
+  # Confirmada enquanto o Guia preparava a resposta de `outro`.
+  def confirmada_depois_de?(outro) = confirmada_em.present? && confirmada_em > outro.created_at
+
   # A pessoa confirmou a campanha neste cartão: os que deram lugar a ele ficam sabendo quando e qual, mesmo que a conversa dele
   # seja apagada depois. Sem mexer na data das conversas deles. Com a conversa do meio apagada, quem liga um ao outro é o
   # próprio pedido.

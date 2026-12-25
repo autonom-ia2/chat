@@ -328,6 +328,28 @@ RSpec.describe Autonomia::Guide::OutrasConversas do
     expect(propor(muda.call("#{email}send_now", {})).acao).not_to have_key('ja_foi')
   end
 
+  describe 'o que não é campanha' do
+    let(:etiqueta) { { nome: 'POST labels', dados: { caminho: {}, corpo: { 'title' => 'vip' } }, descricao: { frase: 'Criar vip' } } }
+
+    it 'criou, apagou e pediu de novo em outra conversa: pergunta normalmente, e faz', :aggregate_failures do
+      tocar(propor(etiqueta))
+      nova = travel(1.minute) { propor(etiqueta) }
+      expect(nova.acao).not_to have_key('ja_foi')
+      expect(tocar(nova).estado).to eq('feita')
+    end
+
+    it 'confirmou enquanto o Guia preparava a outra: chega parada', :aggregate_failures do
+      antiga = propor(etiqueta)
+      conversa = Autonomia::Guide::Conversa.create!(account: conta, user: pessoa, titulo: 'x')
+      nova = Autonomia::Guide::Turno.abrir(conversa: conversa, pedido_id: SecureRandom.uuid, pergunta: 'x', tela: 'home')
+      travel(1.second) { tocar(antiga) }
+      Autonomia::Guide::Turno.concluir(nova.pedido_id, { text: 'Pronto.', available: true,
+                                                         acao: Autonomia::Guide::FilaDeAcoes.montar([etiqueta]) }, {})
+      expect(nova.reload.acao).to include('ja_foi' => true)
+      expect(saidas.size).to eq(1)
+    end
+  end
+
   it 'a confirmada há dias, que já saiu, não segura a de mesmo nome' do
     travel_to(8.days.ago) { tocar(propor(campanha)) }
 

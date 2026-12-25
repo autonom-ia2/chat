@@ -233,7 +233,7 @@ class Autonomia::Guide::TrocaNaFila
   def confirmadas
     @confirmadas ||= anteriores.select do |turno|
       [::Autonomia::Guide::Turno::ACAO_COMECOU, ::Autonomia::Guide::Turno::ACAO_FEITA].include?(turno.acao_estado) &&
-        ::Autonomia::Guide::OutrasConversas.cria_ou_manda?(turno.acao) && confirmada_agora?(turno)
+        ::Autonomia::Guide::OutrasConversas.cria_ou_manda?(turno.acao) && turno.confirmada_depois_de?(@turno)
     end
   end
 
@@ -252,8 +252,6 @@ class Autonomia::Guide::TrocaNaFila
   end
 
   def para_outros?(turno, nova) = identidade.de(turno.acao)&.outro_publico?(identidade.de(nova))
-
-  def confirmada_agora?(turno) = turno.confirmada_em.present? && turno.confirmada_em > @turno.created_at
 
   def pede_algo?(acao) = acao.dig('descricao', 'conserto').present?
   def mesma?(antiga, nova) = qual(antiga).present? && qual(antiga) == qual(nova)
