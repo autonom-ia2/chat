@@ -114,12 +114,12 @@ class Autonomia::Guide::TrocaNaFila
 
   def a_que_ja_saiu(livres, nova) = livres & [saiu[nova]]
   def a_igual(livres, nova) = livres.select { |turno| igual?(turno.acao, nova) }
-  def a_da_caixa(livres, nova) = na_caixa(livres, nova).select { |turno| pede_algo?(turno.acao) }
+  def a_da_caixa(livres, nova) = na_caixa(livres, nova).select { |turno| pede_algo?(turno.acao) && !outra_campanha?(turno, nova) }
 
   def a_de_outra_caixa(livres, nova)
     return [] if na_caixa(esperando, nova).any?
 
-    livres.select { |turno| pede_algo?(turno.acao) && mesma?(turno.acao, nova) }
+    livres.select { |turno| pede_algo?(turno.acao) && mesma?(turno.acao, nova) && !outra_campanha?(turno, nova) }
   end
 
   def na_caixa(turnos, nova) = turnos.select { |turno| a_mesma_na_caixa?(turno.acao, nova) }
@@ -127,7 +127,7 @@ class Autonomia::Guide::TrocaNaFila
 
   def recusadas
     @recusadas ||= anteriores.select do |turno|
-      recusada?(turno) && (voltou_igual?(turno) || corrigem.any? { |nova| a_mesma_na_caixa?(turno.acao, nova) })
+      recusada?(turno) && (voltou_igual?(turno) || corrigem.any? { |nova| a_mesma_na_caixa?(turno.acao, nova) && !outra_campanha?(turno, nova) })
     end
   end
 
@@ -239,8 +239,12 @@ class Autonomia::Guide::TrocaNaFila
 
   # O mesmo nome, para outras pessoas, não é ela: a pessoa pediu as duas.
   def confirmada_antes(nova)
-    confirmadas.find { |turno| a_mesma_na_caixa?(turno.acao, nova) && !identidade.de(turno.acao)&.outro_publico?(identidade.de(nova)) }
+    confirmadas.find { |turno| a_mesma_na_caixa?(turno.acao, nova) && !para_outros?(turno, nova) }
   end
+
+  # A antiga só pedia outra hora, e a nova é para outras pessoas: não é a correção dela. Se faltava o público, é.
+  def outra_campanha?(turno, nova) = turno.acao.dig('descricao', 'conserto', 'agora') && para_outros?(turno, nova)
+  def para_outros?(turno, nova) = identidade.de(turno.acao)&.outro_publico?(identidade.de(nova))
 
   def confirmada_agora?(turno) = turno.confirmada_em.present? && turno.confirmada_em > @turno.created_at
 

@@ -106,6 +106,16 @@ RSpec.describe Autonomia::Guide::OutrasConversas do
       expect(propor(sem_nome('Natal', publico: 2)).acao).to include('ja_foi' => true)
     end
 
+    it 'na mesma conversa, com a hora vencida, para outras pessoas a primeira continua', :aggregate_failures do
+      clientes = propor(sem_nome('Natal'))
+      descricao = clientes.acao['descricao'].to_h.merge('conserto' => { 'falta' => 'A hora passou.', 'agora' => true })
+      clientes.update!(acao: clientes.acao.merge('descricao' => descricao))
+      propor(sem_nome('Natal', publico: 2), onde: clientes.conversa)
+      expect(clientes.reload).not_to be_corrigida
+      propor(sem_nome('Natal'), onde: clientes.conversa)
+      expect(clientes.reload).to be_corrigida
+    end
+
     it 'a anotação que falha não impede o envio', :aggregate_failures do
       propor(sem_nome('Natal'))
       nova = propor(sem_nome('Natal'))
