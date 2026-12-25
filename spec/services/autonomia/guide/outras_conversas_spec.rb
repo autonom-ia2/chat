@@ -138,6 +138,46 @@ RSpec.describe Autonomia::Guide::OutrasConversas do
       end
     end
 
+    describe 'na mesma conversa, mudada antes de a pessoa responder' do
+      it 'a de antes dá lugar à nova, e sai uma vez', :aggregate_failures do
+        antiga = propor(sem_nome('Natal'))
+        nova = propor(sem_nome('Natal', hora: 2.days.from_now), onde: antiga.conversa)
+
+        expect(nova.acao).to include('no_lugar_de' => [antiga.pedido_id])
+        expect(tocar(antiga).estado).to eq('corrigida')
+        tocar(nova)
+        expect(saidas.size).to eq(1)
+      end
+
+      it 'a pessoa quer as duas: o Guia propõe as duas, e cada uma sai uma vez', :aggregate_failures do
+        antiga = propor(sem_nome('Natal'))
+        nova = propor(sem_nome('Natal', hora: 2.days.from_now), antiga.acao.except('fila').deep_symbolize_keys, onde: antiga.conversa)
+        [antiga, nova, antiga.conversa.turnos.reload.last].each { |turno| tocar(turno) }
+
+        expect(saidas.size).to eq(2)
+      end
+
+      it 'com duas abertas da mesma campanha, nenhuma some' do
+        antiga = propor(sem_nome('Natal'), sem_nome('Natal', hora: 2.days.from_now))
+        propor(sem_nome('Natal', hora: 3.days.from_now), onde: antiga.conversa)
+        expect(antiga.conversa.turnos.reload.map(&:acao_estado)).to all(be_nil)
+      end
+
+      it 'o Guia só repetiu a segunda: a primeira continua' do
+        segunda = sem_nome('Natal', hora: 2.days.from_now)
+        antiga = propor(sem_nome('Natal'), segunda)
+        propor(segunda, onde: antiga.conversa)
+        expect(antiga.reload.acao_estado).to be_nil
+      end
+
+      it 'todos menos uma etiqueta, e depois só ela: as duas perguntam' do
+        todos_menos = sem_nome('Natal').deep_merge(dados: { corpo: { audience: [{ type: 'AllContacts' }, { type: 'ExcludeLabel', id: 1 }] } })
+        antiga = propor(todos_menos)
+        propor(sem_nome('Natal', hora: 2.days.from_now), onde: antiga.conversa)
+        expect(antiga.reload.acao_estado).to be_nil
+      end
+    end
+
     it 'a anotação que falha não impede o envio', :aggregate_failures do
       propor(sem_nome('Natal'))
       nova = propor(sem_nome('Natal'))
