@@ -28,7 +28,7 @@ class Autonomia::Guide::TrocaNaFila
     travar
     # A tela já tinha guardado o "Não" da antiga, para a próxima da fila aparecer: o toque nela também não vale mais.
     recusadas.each { |turno| turno.update!(diagnostico: turno.diagnostico.to_h.merge(CORRIGIDA => @turno.pedido_id)) }
-    saiu.empty? && antigas.empty? && recusadas.empty? ? @acao : trocar
+    [saiu, antigas, recusadas, soltas].all?(&:empty?) ? @acao : trocar
   end
 
   # As frases das que vão entrar na fila desta proposta, para o Guia falar do que a tela vai mostrar. Só lê. A que também
@@ -47,7 +47,8 @@ class Autonomia::Guide::TrocaNaFila
     acao = montar(esperam)
     tirar(repetidas, acao)
     acao = acao.except('pedido_id')
-    antigas.empty? ? acao : acao.merge('no_lugar_de' => antigas.map(&:pedido_id))
+    sairam = antigas + soltas
+    sairam.empty? ? acao : acao.merge('no_lugar_de' => sairam.map(&:pedido_id))
   end
 
   # Sempre na mesma ordem, e já relidos: o toque que chegou primeiro aparece aqui, e o que chegou depois espera.
@@ -88,9 +89,18 @@ class Autonomia::Guide::TrocaNaFila
 
   # A que já foi fica por último: ela não pergunta, e na frente seguraria as outras.
   def montar(esperam)
-    perguntam = (novas - saiu).reject { |nova| ja_na_fila?(nova) }
     ::Autonomia::Guide::FilaDeAcoes.montar([*perguntam, *esperam.map(&:with_indifferent_access)],
                                            saiu.map { |nova| nova.merge(JA_FOI => true) })
+  end
+
+  def perguntam = (@perguntam ||= (novas - saiu).reject { |nova| ja_na_fila?(nova) })
+
+  # As que esperavam atrás de um cartão que continua à vista, e voltaram: saem da fila dele, e a tela também as tira de lá.
+  def soltas
+    @soltas ||= begin
+      levadas = atras_de_antigas.pluck('pedido_id')
+      esperando.select { |turno| levadas.exclude?(turno.pedido_id) && proposta_de_novo?(turno.acao) }
+    end
   end
 
   # A fila da que já foi, ou que a tela recusou, segue onde está: o que voltou igual já tem cartão lá.
@@ -103,7 +113,7 @@ class Autonomia::Guide::TrocaNaFila
   def tirar(repetidas, acao)
     antigas.each { |antiga| sair(antiga, CORRIGIDA => @turno.pedido_id) }
     sair(turno_de(acao), CHAVE => @turno.pedido_id) if acao['pedido_id'] && turno_de(acao)
-    repetidas.each { |repetida| sair(turno_de(repetida), destino_da(repetida, acao)) }
+    (repetidas.map { |repetida| turno_de(repetida) } + soltas).each { |turno| sair(turno, destino_da(turno.acao, acao)) }
   end
 
   def sair(turno, destino)
@@ -149,7 +159,7 @@ class Autonomia::Guide::TrocaNaFila
   def a_mesma_na_caixa?(antiga, nova) = mesma?(antiga, nova) && caixa(antiga) == caixa(nova)
 
   # A que esperava só sai se é a mesma de fato, ou se pedia algo e voltou completa. Outra campanha de mesmo nome fica.
-  def proposta_de_novo?(acao) = novas.any? { |nova| volta?(nova, acao) }
+  def proposta_de_novo?(acao) = perguntam.any? { |nova| volta?(nova, acao) }
 
   # A proposta que corrige a que estava à vista não é também a completa da que esperava.
   def volta?(nova, acao)

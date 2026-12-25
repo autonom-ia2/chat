@@ -447,7 +447,8 @@ RSpec.describe Autonomia::Guide::FilaDeAcoes do
       end
 
       def completa(caixa)
-        contexto_de_agora.propor(nome: 'POST campaigns', dados: { caminho: {}, corpo: { 'title' => 'Natal', 'inbox_id' => caixa } },
+        corpo = { 'title' => 'Natal', 'inbox_id' => caixa, 'audience' => [{ 'type' => 'Label', 'id' => 1 }] }
+        contexto_de_agora.propor(nome: 'POST campaigns', dados: { caminho: {}, corpo: corpo },
                                  descricao: { frase: "Natal da #{caixa}, completa" })
       end
 
@@ -460,12 +461,14 @@ RSpec.describe Autonomia::Guide::FilaDeAcoes do
         expect(esperava.reload).to be_trocada
       end
 
-      it 'só a que esperava voltou: a que está à vista continua', :aggregate_failures do
+      it 'só a que esperava voltou: a que está à vista continua, e a outra é um cartão só', :aggregate_failures do
         completa(9)
         _nova, acao = responder_de_novo
 
-        expect(acao).not_to have_key('no_lugar_de')
+        expect(acao['no_lugar_de']).to eq([esperava.pedido_id])
         expect(antiga.reload.acao_estado).to be_nil
+        expect(esperava.reload).to be_trocada
+        expect(cartoes).to eq(['Natal da 8', 'Natal da 9, completa'])
       end
     end
 
