@@ -140,11 +140,11 @@ class Autonomia::Guide::Entrega
     end
   end
 
-  # O resumo dos adiados de dias anteriores: um por pessoa, no primeiro pulso do dia.
+  # O resumo dos adiados de dias anteriores: um por pessoa em cada conta, na primeira passada do dia.
   def resumir_adiados!
     adiados = AVISO.where(account: @account, estado: AVISO::ADIADO).where(created_at: ...@agora.beginning_of_day).includes(:user)
     adiados.group_by(&:user).each do |user, lista|
-      aviso = entregar(user, chave: "#{RESUMO}#{user.id}:#{@agora.to_date.iso8601}", gravidade: 'info',
+      aviso = entregar(user, chave: "#{RESUMO}#{@account.id}:#{user.id}:#{@agora.to_date.iso8601}", gravidade: 'info',
                              sinal: { 'avisos' => lista.map(&:id) }, texto: @texto.resumo(lista))
       AVISO.where(id: lista.map(&:id)).update_all(estado: AVISO::RESUMIDO, updated_at: @agora) if aviso # rubocop:disable Rails/SkipsModelValidations
     end

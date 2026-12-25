@@ -144,12 +144,15 @@ RSpec.describe Autonomia::Guide::AcessoDoTurno do
       end
       resumo = Autonomia::Guide::Aviso.create!(account: conta, user: pessoa, chave: 'resumo:1:2026-12-25', gravidade: 'info', texto: 'Resumo.',
                                                sinal: { 'avisos' => repetidos })
-      recebe = -> { described_class.de(conta, pessoa).recebe_aviso?(resumo.id) }
+      turno = Autonomia::Guide::Turno.do_aviso(conversa, resumo)
+      ve = -> { described_class.de(conta, pessoa).then { |acesso| [acesso.recebe_aviso?(resumo.id), !acesso.esconde?(turno)] } }
 
       com_funcao('integration_manage', 'financial_view')
-      expect(recebe.call).to be(true)
+      expect(ve.call).to eq([true, true])
       com_funcao('integration_manage')
-      expect(recebe.call).to be(false)
+      expect(ve.call).to eq([false, false])
+      com_funcao('financial_view')
+      expect(ve.call).to eq([false, false])
     end
 
     it 'o que ela ainda pode ver não perde o lugar para os que ela não pode mais' do

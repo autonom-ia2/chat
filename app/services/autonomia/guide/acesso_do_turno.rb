@@ -30,12 +30,27 @@ class Autonomia::Guide::AcessoDoTurno
   def self.de(account, user) = new(account.account_users.find_by(user_id: user.id))
 
   # A marca do turno do aviso que traz o custo da conta, ou do resumo que o repete (#4085): quem deixa de ver os custos deixa de
-  # ver o valor na conversa. {} nos outros avisos, que não têm marca.
+  # ver o valor na conversa. O resumo pede o acesso de todos os que ele repete. {} nos outros avisos, que não têm marca.
   def self.marca_do_aviso(aviso)
-    chaves = [aviso.chave, *::Autonomia::Guide::Aviso.where(id: Array(aviso.sinal['avisos'])).pluck(:chave)]
-    return {} unless chaves.any? { |chave| chave.start_with?(AVISO_DO_GASTO) }
+    permissoes = permissoes_do_aviso(aviso.chave, aviso.sinal)
+    return {} unless permissoes.include?('financial_view')
 
-    { CHAVE => { 'permissoes' => ['financial_view'], 'caixas' => [], 'times' => [] } }
+    { CHAVE => { 'permissoes' => permissoes, 'caixas' => [], 'times' => [] } }
+  end
+
+  # O que é preciso ter para receber o aviso, ou todos os que o resumo repete: um que já se apagou conta como de administrador.
+  def self.permissoes_do_aviso(chave, sinal)
+    resumidos = Array(sinal.to_h['avisos'])
+    chaves = resumidos.empty? ? [chave.to_s] : ::Autonomia::Guide::Aviso.where(id: resumidos).pluck(:chave)
+    permissoes = chaves.map { |uma| permissao_da_chave(uma) }
+    permissoes << 'administrator' if chaves.size < resumidos.size
+    permissoes.uniq
+  end
+
+  def self.permissao_da_chave(chave)
+    return 'financial_view' if chave.start_with?(AVISO_DO_GASTO)
+
+    chave.start_with?(*AVISOS_DAS_INTEGRACOES) ? 'integration_manage' : 'administrator'
   end
 
   # O que gravar no turno que está sendo respondido.
@@ -69,18 +84,10 @@ class Autonomia::Guide::AcessoDoTurno
     return true if @hoje.administrator?
 
     chave, sinal = ::Autonomia::Guide::Aviso.where(id: aviso_id).pick(:chave, :sinal)
-    resumidos = Array(sinal.to_h['avisos'])
-    chaves = resumidos.empty? ? [chave.to_s] : ::Autonomia::Guide::Aviso.where(id: resumidos).pluck(:chave)
-    chaves.size == [resumidos.size, 1].max && chaves.all? { |uma| recebe_chave?(uma) }
+    self.class.permissoes_do_aviso(chave, sinal).all? { |permissao| @hoje.permission_granted?(permissao) }
   end
 
   private
-
-  def recebe_chave?(chave)
-    return @hoje.permission_granted?('financial_view') if chave.start_with?(AVISO_DO_GASTO)
-
-    @hoje.permission_granted?('integration_manage') && chave.start_with?(*AVISOS_DAS_INTEGRACOES)
-  end
 
   def marca_de(turno)
     turno.diagnostico.is_a?(Hash) ? turno.diagnostico[CHAVE] : nil

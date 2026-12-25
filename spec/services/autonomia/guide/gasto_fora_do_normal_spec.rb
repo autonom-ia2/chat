@@ -85,6 +85,20 @@ RSpec.describe Autonomia::Guide::GastoForaDoNormal do
     expect(resumo).not_to include('hoje')
   end
 
+  it 'quem administra duas contas recebe o resumo de cada uma', :aggregate_failures do
+    outra = create(:account, locale: 'pt_BR')
+    create(:account_user, account: outra, user: admin, role: :administrator)
+    [account, outra].each do |conta|
+      Autonomia::Guide::Aviso.create!(account: conta, user: admin, chave: "gasto:#{conta.id}:1:1:2026-12-23", estado: 'adiado', gravidade: 'agir',
+                                      texto: 'Olhe isto.', created_at: 1.day.ago)
+      described_class.new(conta).avisar!
+    end
+
+    resumos = Autonomia::Guide::Aviso.where('chave LIKE ?', 'resumo:%')
+    expect(resumos.pluck(:account_id)).to contain_exactly(account.id, outra.id)
+    expect(Autonomia::Guide::Aviso.where(estado: 'adiado')).to be_empty
+  end
+
   it 'até 3 vezes o normal não avisa' do
     (1..7).each { |dias| gastar(1.0, quando: dias.days.ago) }
     gastar(2.9)
