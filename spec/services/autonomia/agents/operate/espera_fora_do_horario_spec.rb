@@ -131,6 +131,46 @@ RSpec.describe Autonomia::Agents::Operate::EsperaForaDoHorario do
     end
   end
 
+  # #4087: a volta que cai num feriado nacional, no agente que os Primeiros passos criaram.
+  describe 'feriado nacional' do
+    let(:account) { conta_da_fase2.tap { |conta| conta.update!(reporting_timezone: 'America/Sao_Paulo') } }
+    let(:duda) { Autonomia::Agents::Agent.new(account: account, config: { 'primeiros_passos' => true }) }
+
+    def texto(agente)
+      described_class.new(conversation: conversation, agent: agente).texto
+    end
+
+    it 'na véspera do Natal: diz que o dia é feriado e quando a equipe volta depois dele' do
+      em(2026, 12, 24, 22, 10) do
+        esperando!
+        expect(texto(duda)).to include('A equipe volta amanhã (sexta-feira, 25/12) às 09:00. Esse dia é feriado nacional.',
+                                       'a hora que vale é outra: a equipe volta segunda-feira, 28/12, às 09:00.')
+      end
+    end
+
+    it 'dois feriados seguidos (Carnaval): pula os dois' do
+      em(2027, 2, 5, 22, 0) do
+        esperando!
+        expect(texto(duda)).to include('a equipe volta quarta-feira, 10/02, às 09:00.')
+      end
+    end
+
+    it 'a volta num dia comum fica como sempre' do
+      em(2026, 12, 9, 22, 0) do
+        esperando!
+        expect(texto(duda)).not_to include('feriado')
+      end
+    end
+
+    it 'os outros agentes ficam como estão' do
+      em(2026, 12, 24, 22, 10) do
+        esperando!
+        expect(texto(Autonomia::Agents::Agent.new(account: account, config: {}))).not_to include('feriado')
+        expect(described_class.new(conversation: conversation).texto).not_to include('feriado')
+      end
+    end
+  end
+
   # Revisão do 95d90020ad, item 1 e item 6: a volta não vira promessa, a IA não fala pela equipe e a hora que vale é a do
   # horário de atendimento, mesmo que outra mensagem (a de fora do horário da caixa) cite outra.
   it 'o texto proíbe prometer resposta no horário exato da volta e falar em nome da equipe, e diz qual hora vale' do

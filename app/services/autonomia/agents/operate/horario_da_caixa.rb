@@ -38,15 +38,11 @@ class Autonomia::Agents::Operate::HorarioDaCaixa
   # Horário de verão: se a abertura cair numa hora que não existe no fuso (relógio adiantado à meia-noite, por exemplo),
   # o ActiveSupport::TimeZone#local a empurra para a primeira hora que existe (00:00 vira 01:00), que é quando a caixa
   # de fato abre naquele dia.
-  def proxima_abertura
+  # Com bloco, pula o dia para o qual ele diz sim (o feriado de EsperaForaDoHorario).
+  def proxima_abertura(&)
     return unless calendario || @inbox&.working_hours_enabled?
 
-    (0..DIAS_PROCURADOS).each do |dias|
-      dia = local.to_date + dias
-      abre = inicios_do_dia(dia).find { |inicio| inicio > @agora }
-      return abre if abre
-    end
-    nil
+    dias_procurados(&).flat_map { |dia| inicios_do_dia(dia) }.find { |inicio| inicio > @agora }
   end
 
   def fuso
@@ -58,6 +54,11 @@ class Autonomia::Agents::Operate::HorarioDaCaixa
   end
 
   private
+
+  def dias_procurados(&pula)
+    dias = (0..DIAS_PROCURADOS).map { |adiante| local.to_date + adiante }
+    pula ? dias.reject(&pula) : dias
+  end
 
   # Com a flag `horario_unico_caixa`, o calendário de caixa do CRM não é lido (#1619).
   def calendario
