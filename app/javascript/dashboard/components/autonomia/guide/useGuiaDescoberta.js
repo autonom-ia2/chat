@@ -1,8 +1,8 @@
 import { computed, ref } from 'vue';
-import { useRoute } from 'vue-router';
 import { useUISettings } from 'dashboard/composables/useUISettings';
 import { usePainelDoGuia } from 'dashboard/composables/usePainelDoGuia';
 import { useMapGetter } from 'dashboard/composables/store';
+import { useTelaTemGuia } from './telaComGuia';
 
 // #697 — descoberta do Guia da Plataforma, comum aos dois pontos de entrada: o botão
 // no pé da barra lateral (computador) e a bolinha flutuante (celular, onde não há
@@ -26,16 +26,16 @@ export function useGuiaDescoberta() {
   const currentAccount = useMapGetter('accounts/getAccount');
   const accountId = useMapGetter('getCurrentAccountId');
 
-  const route = useRoute();
+  const telaTemGuia = useTelaTemGuia();
 
   // Gate = `autonomia_guide_available`: a elegibilidade EXATA do backend (ENV mestre +
   // flag da conta + credencial de IA), então a entrada nunca aparece sem Guia de verdade.
-  // #859 — na tela que já traz a conversa embutida (`meta.guiaEmbutido`), a entrada
+  // #859 — na tela que já traz a conversa embutida (telaComGuia.js), a entrada
   // some: abriria a mesma conversa uma segunda vez.
   const guiaDisponivel = computed(
     () =>
       currentAccount.value(accountId.value)?.autonomia_guide_available ===
-        true && route?.meta?.guiaEmbutido !== true
+        true && !telaTemGuia.value
   );
   const { aberto: painelAberto, abrir, fechar } = usePainelDoGuia();
 

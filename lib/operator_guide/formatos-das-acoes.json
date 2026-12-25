@@ -8672,6 +8672,26 @@
       "related_category_ids"
     ]
   },
+  "PATCH primeiros_passos/teste": {
+    "campos": {
+      "conversa": {},
+      "inbox_id": {
+        "tipo": "id",
+        "tipo_pela_leitura": "nome"
+      }
+    },
+    "completo": false,
+    "controller": "api/v1/accounts/primeiros_passos/testes#update",
+    "modelo": "Inbox",
+    "motivos": [
+      "leitura crua sem tipo: conversa (repassada a teste.escolher)"
+    ],
+    "origem": [
+      "app/controllers/api/v1/accounts/primeiros_passos/testes_controller.rb#update",
+      "app/controllers/api/v1/accounts/primeiros_passos/testes_controller.rb#teste"
+    ],
+    "sem_corpo": false
+  },
   "PATCH relacionamentos/grupos_de_compra": {
     "campos": {
       "campeao_compras": {},
@@ -21352,10 +21372,14 @@
   },
   "POST primeiros_passos": {
     "campos": {
+      "caixa": {},
       "candidata": {},
       "conta": {},
       "etapa": {},
+      "no_celular": {},
+      "oficial": {},
       "pedido": {},
+      "tela": {},
       "vez": {
         "tipo": "string",
         "tipo_pela_leitura": "uso"
@@ -21366,6 +21390,88 @@
     "origem": [
       "app/controllers/api/v1/accounts/primeiros_passos_controller.rb#create",
       "app/controllers/api/v1/accounts/primeiros_passos_controller.rb#chave_da_vez"
+    ],
+    "sem_corpo": false
+  },
+  "POST primeiros_passos/chave": {
+    "campos": {
+      "api_key": {}
+    },
+    "completo": false,
+    "controller": "api/v1/accounts/primeiros_passos/chaves#create",
+    "motivos": [
+      "leitura crua sem tipo: api_key (repassada a etapa.receber)"
+    ],
+    "origem": [
+      "app/controllers/api/v1/accounts/primeiros_passos/chaves_controller.rb#create"
+    ],
+    "sem_corpo": false
+  },
+  "POST primeiros_passos/teste": {
+    "campos": {
+      "inbox_id": {
+        "tipo": "id",
+        "tipo_pela_leitura": "nome"
+      }
+    },
+    "completo": true,
+    "controller": "api/v1/accounts/primeiros_passos/testes#create",
+    "modelo": "Inbox",
+    "origem": [
+      "app/controllers/api/v1/accounts/primeiros_passos/testes_controller.rb#create",
+      "app/controllers/api/v1/accounts/primeiros_passos/testes_controller.rb#teste"
+    ],
+    "sem_corpo": false
+  },
+  "POST primeiros_passos/teste/ligar": {
+    "campos": {
+      "inbox_id": {
+        "tipo": "id",
+        "tipo_pela_leitura": "nome"
+      }
+    },
+    "completo": true,
+    "controller": "api/v1/accounts/primeiros_passos/testes#ligar",
+    "modelo": "Inbox",
+    "origem": [
+      "app/controllers/api/v1/accounts/primeiros_passos/testes_controller.rb#ligar",
+      "app/controllers/api/v1/accounts/primeiros_passos/testes_controller.rb#teste"
+    ],
+    "sem_corpo": false
+  },
+  "POST primeiros_passos/teste/mandar": {
+    "campos": {
+      "inbox_id": {
+        "tipo": "id",
+        "tipo_pela_leitura": "nome"
+      }
+    },
+    "completo": true,
+    "controller": "api/v1/accounts/primeiros_passos/testes#mandar",
+    "modelo": "Inbox",
+    "origem": [
+      "app/controllers/api/v1/accounts/primeiros_passos/testes_controller.rb#mandar",
+      "app/controllers/api/v1/accounts/primeiros_passos/testes_controller.rb#teste"
+    ],
+    "sem_corpo": false
+  },
+  "POST primeiros_passos/teste/tentar": {
+    "campos": {
+      "inbox_id": {
+        "tipo": "id",
+        "tipo_pela_leitura": "nome"
+      },
+      "sozinho": {}
+    },
+    "completo": false,
+    "controller": "api/v1/accounts/primeiros_passos/testes#tentar",
+    "modelo": "Inbox",
+    "motivos": [
+      "leitura crua sem tipo: sozinho"
+    ],
+    "origem": [
+      "app/controllers/api/v1/accounts/primeiros_passos/testes_controller.rb#tentar",
+      "app/controllers/api/v1/accounts/primeiros_passos/testes_controller.rb#teste"
     ],
     "sem_corpo": false
   },
@@ -30068,6 +30174,26 @@
     "so_no_envelope": [
       "related_category_ids"
     ]
+  },
+  "PUT primeiros_passos/teste": {
+    "campos": {
+      "conversa": {},
+      "inbox_id": {
+        "tipo": "id",
+        "tipo_pela_leitura": "nome"
+      }
+    },
+    "completo": false,
+    "controller": "api/v1/accounts/primeiros_passos/testes#update",
+    "modelo": "Inbox",
+    "motivos": [
+      "leitura crua sem tipo: conversa (repassada a teste.escolher)"
+    ],
+    "origem": [
+      "app/controllers/api/v1/accounts/primeiros_passos/testes_controller.rb#update",
+      "app/controllers/api/v1/accounts/primeiros_passos/testes_controller.rb#teste"
+    ],
+    "sem_corpo": false
   },
   "PUT relacionamentos/seguros/:id": {
     "campos": {

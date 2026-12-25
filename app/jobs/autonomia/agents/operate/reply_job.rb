@@ -67,7 +67,7 @@ module Autonomia
           # desligada na janela entre o enqueue e a execução -> para de responder.
           return unless ::Autonomia::Agents::Config.enabled?(conversation.account)
 
-          agent_inbox = eligible_agent_inbox(conversation)
+          agent_inbox = eligible_agent_inbox(conversation) || em_teste(conversation, message_id, phase)
           return sem_quem_responda(conversation, message_id, phase) if agent_inbox.blank?
 
           return passagem(conversation, agent_inbox, message_id, posse) if phase == ::Autonomia::Agents::Operate::AoReceberPassagem::FASE
@@ -83,6 +83,13 @@ module Autonomia
         # reusada no momento de postar (Responder/ChunkedDelivery) para revalidar com estado fresco.
         def eligible_agent_inbox(conversation)
           ::Autonomia::Agents::Operate.eligible_agent_inbox(conversation)
+        end
+
+        # O "oi" do teste nos Primeiros passos (#4087): a conversa passa a ser a do agente que está sendo testado.
+        def em_teste(conversation, message_id, phase)
+          return unless phase == 'trigger' && ::Autonomia::Agents::Teste.new(conversation.account).reconhecer!(conversation, message_id)
+
+          eligible_agent_inbox(conversation.reload)
         end
 
         # Fase 'trigger': grava o stamp (last-writer-wins) e agenda o settle. Cada incoming

@@ -4,16 +4,18 @@ import {
   nextTick,
   onBeforeUnmount,
   onMounted,
+  provide,
   ref,
   watch,
 } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { useRouter } from 'vue-router';
 import { useStore } from 'vuex';
 import { useAccount } from 'dashboard/composables/useAccount';
 import { useOcuparCantoDaBolinha } from 'dashboard/components/autonomia/guide/cantoDaBolinha';
+import { useTelaComGuia } from 'dashboard/components/autonomia/guide/telaComGuia';
 import Button from 'dashboard/components-next/button/Button.vue';
 import BarraDoGuia from './BarraDoGuia.vue';
+import { chaveNoTexto, semChaves } from './chave/usePassoDaChave';
 import CenaAgente from './CenaAgente.vue';
 import CenaDeTexto from './CenaDeTexto.vue';
 import CenaDuvida from './CenaDuvida.vue';
@@ -21,6 +23,8 @@ import CenaEmpresa from './CenaEmpresa.vue';
 import CenaFunil from './CenaFunil.vue';
 import CenaLoja from './CenaLoja.vue';
 import CenaMontado from './CenaMontado.vue';
+import ConectarWhatsapp from './conectar/ConectarWhatsapp.vue';
+import { ondeEstaOWhatsapp } from './conectar/ondeEstaOWhatsapp';
 import LogoDaEmpresa from './LogoDaEmpresa.vue';
 import PonteiroDoGuia from './PonteiroDoGuia.vue';
 import { tempoDeLeitura } from './leitura';
@@ -33,22 +37,29 @@ import { useMontagem } from './useMontagem';
 const emit = defineEmits(['sozinha']);
 
 const { t } = useI18n();
-const router = useRouter();
 const store = useStore();
-const { currentAccount, accountScopedRoute } = useAccount();
+const { currentAccount } = useAccount();
 const texto = (chave, dados) =>
   t(`ONBOARDING_TRAIL.COM_GUIA.${chave}`, dados || {});
+
+// A cena de conectar e o lugar do botão dela, no celular.
+const conectando = ref(null);
+const falaDeConectar = ref('');
+const acaoNoPainel = ref(null);
+provide('acaoNoPainel', acaoNoPainel);
 
 const {
   cena,
   empresa,
   candidatas,
   montado,
+  caixaDoTeste,
   falas,
   ensaiando,
   revendo,
   pensando,
   conversa,
+  naoAbriu,
   respondeu,
   voltou,
   andaSozinha,
@@ -58,7 +69,20 @@ const {
   naoEhMinha,
   escolher,
   rever,
-} = useMontagem({ aoDesistir: () => emit('sozinha') });
+  conectar,
+  esquecerConversa,
+} = useMontagem({
+  aoDesistir: () => emit('sozinha'),
+  ondeConectou: async () => {
+    await store.dispatch('inboxes/get');
+    return Boolean(ondeEstaOWhatsapp(store.getters['inboxes/getInboxes']));
+  },
+  aoLevar: async resposta => {
+    conectando.value?.levar(resposta);
+    // A fala da tela nova chega primeiro; a resposta dele vale mais.
+    await nextTick();
+  },
+});
 
 const raiz = ref(null);
 const palco = ref(null);
@@ -78,7 +102,12 @@ const NO_MENU = {
   loja: [['CRM', 'Settings'], 'Settings'],
   agente: [['CRM', 'Settings', 'Agents'], 'Agents'],
   montado: [['CRM', 'Settings', 'Agents']],
+  conectar: [['CRM', 'Settings', 'Agents']],
 };
+const COM_CONVERSAS = [
+  ['Conversation', 'CRM', 'Settings', 'Agents'],
+  'Conversation',
+];
 
 const azul = computed(() => NO_AZUL.includes(cena.value));
 const nome = computed(
@@ -107,7 +136,13 @@ const falaDaCena = computed(() => {
         quem
       );
     case 'nada':
-      return texto('NADA.FALA');
+      if (!naoAbriu.value) return texto('NADA.FALA');
+      if (naoAbriu.value.deNovo) return texto('NADA.AINDA_NAO_ABRIU');
+      return texto(
+        naoAbriu.value.qual === 'cnpj'
+          ? 'NADA.CNPJ_NAO_ABRIU'
+          : 'NADA.SITE_NAO_ABRIU'
+      );
     case 'funil':
       return texto('FUNIL.FALA', {
         cliente: montado.value.funil.exemplo?.cliente,
@@ -125,6 +160,8 @@ const falaDaCena = computed(() => {
         voltou.value ? 'MONTADO.FALA_DE_VOLTA' : 'MONTADO.FALA',
         quem
       );
+    case 'conectar':
+      return falaDeConectar.value;
     default:
       return '';
   }
@@ -188,10 +225,25 @@ const apontar = async destino => {
 
 const dizer = conteudo => {
   parar();
-  falar(conteudo);
+  const { tela, temOficial, noCelular } = conectando.value || {};
+  // A chave colada aqui vai para o campo dela. Fora de hora, não sai daqui: o
+  // Guia só fica sabendo que era uma chave.
+  const chave = chaveNoTexto(conteudo);
+  if (chave && conectando.value?.colar(chave)) return;
+  falar(
+    semChaves(conteudo, texto('CHAVE.NO_TEXTO')),
+    tela && { tela, oficial: temOficial, no_celular: noCelular }
+  );
 };
 
-const conectar = () => router.push(accountScopedRoute('settings_inbox_new'));
+const ouvirACena = dita => {
+  falaDeConectar.value = dita;
+  esquecerConversa();
+};
+watch(
+  () => conectando.value?.tela,
+  () => palco.value?.scrollTo?.({ top: 0 })
+);
 
 const medirMenu = () => {
   const lugar = raiz.value?.getBoundingClientRect();
@@ -229,6 +281,7 @@ watch(montado, (agora, antes) => {
 });
 
 useOcuparCantoDaBolinha(computed(() => true));
+useTelaComGuia();
 mostrarNoMenu([]);
 onMounted(comecar);
 onBeforeUnmount(() => {
@@ -346,6 +399,17 @@ onBeforeUnmount(() => {
               @pronta="terminouDeMontar"
               @apontar="apontar"
             />
+            <ConectarWhatsapp
+              v-else-if="cena === 'conectar'"
+              ref="conectando"
+              :nome="nome"
+              :empresa="nomeDaEmpresa"
+              :agente="montado.agente?.nome"
+              :voltou="voltou"
+              :em-teste="caixaDoTeste"
+              @fala="ouvirACena"
+              @conectou="mostrarNoMenu(...COM_CONVERSAS)"
+            />
             <CenaMontado
               v-else
               :montado="montado"
@@ -361,10 +425,15 @@ onBeforeUnmount(() => {
         ref="barra"
         :fala="fala"
         :dito="conversa?.pessoa"
+        :no-campo="cena === 'nada' ? naoAbriu?.dito : ''"
         :status="status"
         :trabalhando="trabalhando"
         :ocupado="pensando || cena === 'lendo'"
-        :pode-sozinha="!['duvida', 'nada'].includes(cena)"
+        :pode-sozinha="
+          !['duvida', 'nada'].includes(cena) &&
+          !['ligado', 'chave', 'colar'].includes(conectando?.tela)
+        "
+        :sem-campo="['numero', 'colar'].includes(conectando?.tela)"
         @falar="dizer"
         @mexeu="parar"
         @sozinha="emit('sozinha')"
@@ -392,6 +461,11 @@ onBeforeUnmount(() => {
           class="!rounded-xl font-semibold md:!hidden"
           :label="texto('MONTADO.CONECTAR')"
           @click="conectar"
+        />
+        <div
+          v-else-if="cena === 'conectar'"
+          ref="acaoNoPainel"
+          class="grid empty:hidden md:hidden"
         />
       </BarraDoGuia>
 

@@ -1,6 +1,9 @@
 # What the Guide builds on first access (#4087): the proposal used when the AI does not answer, and the agent's text.
 en:
   onboarding:
+    resposta:
+      # What the WhatsApp link already has written. The agent answers whoever sends exactly this.
+      oi: "Hi, %{empresa}! Can you help me here?"
     montagem:
       fechado: closed
       aberto: "%{abre} to %{fecha}"

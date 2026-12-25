@@ -320,6 +320,15 @@ RSpec.describe SentryHttpAuthScrubber do
     expect(filtered).to eq('broker_id' => '[FILTERED]', 'cnpj' => '[FILTERED]', 'comissao_percentual' => 15)
   end
 
+  # #4087 (POST primeiros_passos/chave).
+  it 'filters api_key from a JSON body' do
+    data = { body: JSON.generate(api_key: 'chave-de-teste', etapa: 'chave') }
+
+    filtered = JSON.parse(described_class.scrub(data)[:body])
+
+    expect(filtered).to eq('api_key' => '[FILTERED]', 'etapa' => 'chave')
+  end
+
   %i[before_send before_send_transaction].each do |callback_name|
     it "preserves #{callback_name} behavior and sanitizes its returned event" do
       hint = { background: false }

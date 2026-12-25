@@ -122,6 +122,11 @@ describe('CampoDeTelefone: opções de quem usa (#2896)', () => {
     expect(numero().attributes('aria-describedby')).toBeUndefined();
   });
 
+  it('grande com erro: quem volta a digitar vê que está no campo', () => {
+    montar('', { grande: true, erro: 'Confira o número' });
+    expect(numero().classes().join(' ')).toContain('focus:');
+  });
+
   it('alto: o número e o país ficam com 44 px', () => {
     montar('', { alto: true });
     expect(numero().classes()).toContain('!h-11');

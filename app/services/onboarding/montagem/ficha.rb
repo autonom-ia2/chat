@@ -6,9 +6,15 @@ class Onboarding::Montagem::Ficha
   DO_SITE = %w[descricao trecho].freeze
   DA_EMPRESA = %w[nome atividade cidade uf cnpj site conta].freeze
 
-  def initialize(account)
+  # `recusas`: quantas havia quando o pedido entrou na fila; sem ela, as de agora.
+  def initialize(account, recusas: nil)
     @account = account
-    @recusas = dados['recusas'].to_i
+    @recusas = recusas || self.recusas
+  end
+
+  # Cada "não é a minha" conta uma: o que foi pedido antes dela não vale mais.
+  def recusas
+    dados['recusas'].to_i
   end
 
   # Quem é a empresa, sem o texto do site.
@@ -27,6 +33,15 @@ class Onboarding::Montagem::Ficha
   # As etiquetas que o Guia criou, para a correção tirar só as dele.
   def etiquetas_criadas
     Array(dados['etiquetas']).dup
+  end
+
+  # { id da caixa que conectou => o horário que o Guia pôs nela, ou nil se ela já tinha o seu }
+  def horarios_das_caixas
+    dados['caixas'].to_h
+  end
+
+  def guardar_horario_da_caixa(id, horario)
+    guardar { |atual| atual.merge('caixas' => atual['caixas'].to_h.merge(id.to_s => horario)) }
   end
 
   # A pessoa disse que a empresa achada não é a dela, e ainda não disse qual é.

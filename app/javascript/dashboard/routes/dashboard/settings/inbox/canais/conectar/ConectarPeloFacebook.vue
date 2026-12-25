@@ -1,35 +1,17 @@
 <script setup>
 // #3651 PR 2 — Conectar o WhatsApp oficial pelo Facebook: um botão principal, o que vai acontecer e o aviso do que muda
 // no celular (a regra da Meta para número que já está no WhatsApp). A lógica da janela do Facebook é a de sempre
-// (`useWhatsappEmbeddedSignup`); esta tela só troca a casca. Cada caminho que não conecta fica na tela, com a saída: a
+// (`useConectarPeloFacebook`); esta tela só troca a casca. Cada caminho que não conecta fica na tela, com a saída: a
 // janela fechou (ou o navegador bloqueou), o Facebook não confirmou (confere a lista por um minuto e segue sozinha), o
 // Facebook devolveu um erro, a conexão não terminou do nosso lado, o número já está em um canal e a Meta fora do ar.
 // "Conectar de outro jeito" leva aos dados da Meta e à Twilio, para quem já tem conta lá.
-import {
-  computed,
-  nextTick,
-  onBeforeUnmount,
-  onMounted,
-  ref,
-  watch,
-} from 'vue';
+import { computed, nextTick, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
-import { useStore, useMapGetter } from 'dashboard/composables/store';
-import {
-  useWhatsappEmbeddedSignup,
-  SIGNUP_TIMEOUT_CODE,
-} from 'dashboard/composables/useWhatsappEmbeddedSignup';
-import { setupFacebookSdk } from '../../channels/whatsapp/utils';
-import { parseAPIErrorResponse } from 'dashboard/store/utils/api';
-import { INBOX_TYPES } from 'dashboard/helper/inbox';
-import {
-  soDigitosDoTelefone,
-  telefoneLegivel,
-} from 'dashboard/components-next/conversa-canal/mais/telefoneDoPais';
+import { telefoneLegivel } from 'dashboard/components-next/conversa-canal/mais/telefoneDoPais';
 import MolduraDaJornada from './MolduraDaJornada.vue';
 import AvisoDaJornada from './AvisoDaJornada.vue';
-import { useJanelaEscondida } from './useJanelaEscondida';
+import { useConectarPeloFacebook } from './useConectarPeloFacebook';
 import BotaoDaJornada from './BotaoDaJornada.vue';
 import PedirAjudaAEquipe from './PedirAjudaAEquipe.vue';
 import { ROTAS, rotaDoPasso } from './jornada';
@@ -42,25 +24,32 @@ const props = defineProps({
 const { t } = useI18n();
 const route = useRoute();
 const router = useRouter();
-const store = useStore();
-const { runEmbeddedSignup, reopenEmbeddedSignup } = useWhatsappEmbeddedSignup();
 // eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys
 const tk = (chave, valores) =>
   t(`CANAIS_DE_ATENDIMENTO.CONECTAR.OFICIAL.${chave}`, valores);
 
-// 'inicio' | 'janela' | 'conectando' | 'conferindo' | 'nao-confirmou' | 'fechou' | 'falhou' | 'nao-terminou' |
-// 'repetido' | 'sem-facebook' (a janela do Facebook não carregou nesta página)
-const estado = ref('inicio');
-const respostaDoFacebook = ref('');
-const numeroRepetido = ref('');
 const outroJeitoAberto = ref(false);
 const verResposta = ref(false);
-
-const caixas = useMapGetter('inboxes/getInboxes');
-const idsDoOficial = () =>
-  caixas.value
-    .filter(caixa => caixa.channel_type === INBOX_TYPES.WHATSAPP)
-    .map(caixa => caixa.id);
+const {
+  estado,
+  respostaDoFacebook,
+  numeroRepetido,
+  canalDoNumero,
+  prepararFacebook,
+  conectar: abrirOFacebook,
+  naoVeAJanela,
+  abrirAJanelaDeNovo,
+} = useConectarPeloFacebook({
+  foraDoAr: () => props.foraDoAr,
+  aoConectar: id =>
+    router.replace(
+      rotaDoPasso({ ...route, query: {} }, ROTAS.QUEM, Number(id))
+    ),
+});
+const conectar = () => {
+  verResposta.value = false;
+  abrirOFacebook();
+};
 
 const outroJeito = provider => ({
   name: 'settings_inboxes_page_channel',
@@ -75,86 +64,6 @@ const listaDeCanais = computed(() => ({
   name: 'settings_inbox_list',
   params: { accountId: route.params.accountId },
 }));
-// O número que já está num canal: se o canal é desta conta, o botão leva direto a ele.
-const canalDoNumero = computed(() => {
-  const digitos = soDigitosDoTelefone(numeroRepetido.value);
-  if (!digitos) return null;
-  return (
-    // Só o oficial: é ele que a Meta recusa repetir. O do celular com o mesmo número não é "este canal".
-    caixas.value.find(
-      caixa =>
-        caixa.channel_type === INBOX_TYPES.WHATSAPP &&
-        soDigitosDoTelefone(caixa.phone_number || '') === digitos
-    ) || null
-  );
-});
-
-// Carregar o Facebook antes do toque: com ele já na página, o navegador abre a janela sem tratar como propaganda.
-const prepararFacebook = async () => {
-  try {
-    await setupFacebookSdk(
-      window.chatwootConfig?.whatsappAppId,
-      window.chatwootConfig?.whatsappApiVersion
-    );
-    if (estado.value === 'sem-facebook') estado.value = 'inicio';
-  } catch {
-    estado.value = 'sem-facebook';
-  }
-};
-// A lista de canais em dia antes do toque: é contra ela que a conferência acha o canal novo. Buscar depois do toque
-// atrasaria a janela, e o navegador a trataria como propaganda. Sem ela em dia, a conferência não adivinha.
-const listaEmDia = ref(false);
-onMounted(async () => {
-  if (props.foraDoAr) return;
-  prepararFacebook();
-  listaEmDia.value = !!(await store.dispatch('inboxes/get'));
-});
-
-const seguir = id =>
-  router.replace(rotaDoPasso({ ...route, query: {} }, ROTAS.QUEM, Number(id)));
-
-// O Facebook não confirmou: pode ter dado certo do lado de lá. Confere a lista de canais por até um minuto e segue
-// sozinha se um WhatsApp oficial novo aparecer (`antes`: os que já existiam). Com o número do canal (`id`: criado, mas a
-// lista não veio), espera só ele aparecer na lista inteira.
-const UM_MINUTO = 60 * 1000;
-const A_CADA = 5 * 1000;
-let conferencia = null;
-// Quem saiu da tela não é levado de volta por uma rodada que ainda estava esperando a lista.
-let naTela = true;
-const pararDeConferir = () => {
-  clearTimeout(conferencia);
-  conferencia = null;
-};
-const conferir = ({ antes = [], id = null }) => {
-  estado.value = 'conferindo';
-  const ate = Date.now() + UM_MINUTO;
-  const rodada = async () => {
-    // Sem a lista (a busca falhou), não procura: o que está guardado pode ser só o resumo do canal criado.
-    const veio = await store.dispatch('inboxes/get');
-    if (!naTela) return;
-    if (veio) listaEmDia.value = true;
-    const oficiais = veio ? idsDoOficial() : [];
-    const novo = id
-      ? oficiais.find(cada => cada === id)
-      : oficiais.find(cada => !antes.includes(cada));
-    if (novo) {
-      pararDeConferir();
-      seguir(novo);
-      return;
-    }
-    if (Date.now() >= ate) {
-      pararDeConferir();
-      estado.value = 'nao-confirmou';
-      return;
-    }
-    conferencia = setTimeout(rodada, A_CADA);
-  };
-  rodada();
-};
-const { naoVeAJanela, abrirAJanelaDeNovo } = useJanelaEscondida(
-  computed(() => estado.value === 'janela'),
-  reopenEmbeddedSignup
-);
 
 // Quem usa o teclado não perde o lugar: quando a tela muda de estado, o foco vai para a primeira ação do aviso novo.
 const quadro = ref(null);
@@ -162,65 +71,6 @@ watch(estado, async () => {
   await nextTick();
   quadro.value?.querySelector('[data-aviso] :is(a[href], button)')?.focus();
 });
-
-onBeforeUnmount(() => {
-  naTela = false;
-  pararDeConferir();
-});
-
-const conectar = async () => {
-  if (['janela', 'conectando', 'conferindo'].includes(estado.value)) return;
-  respostaDoFacebook.value = '';
-  verResposta.value = false;
-  estado.value = 'janela';
-  // Sem a lista em dia, um canal que já existia pareceria novo: aí a conferência não acontece.
-  const antes = listaEmDia.value ? idsDoOficial() : null;
-
-  let credenciais;
-  try {
-    credenciais = await runEmbeddedSignup();
-  } catch (erro) {
-    if (erro?.code === SIGNUP_TIMEOUT_CODE) {
-      if (antes) conferir({ antes });
-      else estado.value = 'nao-confirmou';
-      return;
-    }
-    respostaDoFacebook.value = erro?.message || '';
-    estado.value = 'falhou';
-    return;
-  }
-  // A pessoa fechou a janela, ou o navegador não deixou abrir.
-  if (!credenciais) {
-    estado.value = 'fechou';
-    return;
-  }
-
-  estado.value = 'conectando';
-  try {
-    const criada = await store.dispatch(
-      'inboxes/createWhatsAppEmbeddedSignup',
-      credenciais
-    );
-    // A resposta traz só o número do canal: Quem atende precisa dele inteiro, então segue com a lista em dia. Se ela
-    // não vier, a conferência busca de novo até achar o canal.
-    const veio = criada?.id && (await store.dispatch('inboxes/get'));
-    if (!naTela) return;
-    if (veio) seguir(criada.id);
-    else if (criada?.id) conferir({ id: criada.id });
-    else if (antes) conferir({ antes });
-    else estado.value = 'nao-confirmou';
-  } catch (erro) {
-    const dados = erro?.response?.data;
-    if (dados?.code === 'phone_number_taken') {
-      numeroRepetido.value = dados.phone_number || '';
-      estado.value = 'repetido';
-      return;
-    }
-    respostaDoFacebook.value =
-      (erro?.response ? parseAPIErrorResponse(erro) : erro?.message) || '';
-    estado.value = 'nao-terminou';
-  }
-};
 
 // O que fica no topo de cada estado: título da tela e a frase de apoio.
 const TOPO = {

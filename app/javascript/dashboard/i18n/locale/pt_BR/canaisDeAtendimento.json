@@ -794,7 +794,7 @@
             },
             "NAO_CHEGOU": {
               "TITULO": "A mensagem não chegou. Confira o endereço na Twilio",
-              "TEXTO": "No painel da Twilio, o endereço abaixo precisa estar colado em \"When a message comes in\", e salvo. Confira, salve e faça o teste de novo."
+              "TEXTO": "Ele precisa estar em \"When a message comes in\". Cole, salve e teste de novo."
             },
             "TESTE_DE_NOVO": "Já conferi. Testar de novo"
           },

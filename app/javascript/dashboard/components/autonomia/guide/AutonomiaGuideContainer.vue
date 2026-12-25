@@ -46,6 +46,7 @@ import { quando } from './useSubidaDeAnexos';
 import { useAcaoDoGuia } from './useAcaoDoGuia';
 import { useNavegacaoDoGuia } from './useNavegacaoDoGuia';
 import { useAvisosNaConversa } from './useAvisosNaConversa';
+import { useTelaTemGuia } from './telaComGuia';
 import { telaEmUso } from './telaEmUso';
 import ConversarNoPainel from './voz/ConversarNoPainel.vue';
 import MicrofoneDesligado from './voz/MicrofoneDesligado.vue';
@@ -175,7 +176,7 @@ const isEnabled = computed(
 );
 
 // Na tela que já traz a conversa embutida, o painel lateral não abre por cima.
-const telaTemGuiaEmbutido = computed(() => route?.meta?.guiaEmbutido === true);
+const telaTemGuiaEmbutido = useTelaTemGuia();
 
 const showPanel = computed(() => {
   if (props.embutido) return isEnabled.value;
@@ -488,8 +489,11 @@ const irParaATela = (nav, item) => {
 };
 
 // Com um formulário aberto ao lado, a pessoa já está na tela: "Ir para a tela" sai.
-const { temJanela } = useJanelaAberta();
+const { temJanela, noMeio } = useJanelaAberta();
 const jaEstaFazendo = computed(() => guiaAoLado.value && temJanela.value);
+// #4083 — o botão de conferir fica: com o card de um cliente aberto, falta ver o do outro.
+const mostraTela = ({ nav }) =>
+  !jaEstaFazendo.value || Boolean(nav.botao && !noMeio.value);
 
 // #4086 — a conversa por voz mora no painel lateral. Ela pede pelo mesmo `sendMessage`, e a tela da resposta abre
 // sozinha, a não ser que a pessoa esteja no meio de alguma coisa.
@@ -1373,11 +1377,12 @@ const classeDoPainel = computed(() =>
               <div v-if="layoutMultiplo(item)" class="flex flex-col gap-3 ms-9">
                 <div
                   v-if="telasValidas(item).length"
-                  v-show="!jaEstaFazendo"
+                  v-show="telasValidas(item).some(mostraTela)"
                   class="flex flex-wrap gap-3"
                 >
                   <Button
                     v-for="(entrada, indice) in telasValidas(item)"
+                    v-show="mostraTela(entrada)"
                     :key="chaveDaTela(entrada.nav)"
                     :label="
                       entrada.nav.botao ||
@@ -1434,7 +1439,7 @@ const classeDoPainel = computed(() =>
                      servidor escreve quando a pessoa precisa conferir algo. -->
                 <Button
                   v-if="telasValidas(item).length"
-                  v-show="!jaEstaFazendo"
+                  v-show="mostraTela(telasValidas(item)[0])"
                   :label="
                     telasValidas(item)[0].nav.botao ||
                     $t('AUTONOMIA_GUIDE.GO_TO_SCREEN')
