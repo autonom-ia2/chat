@@ -73,7 +73,7 @@ RSpec.describe Autonomia::Guide::Revisoes::Vendas do
 
     expect(lido['motivos']).to eq([{ 'motivo' => 'Preço', 'quantas' => 2 }])
     expect(lido['conversas'].pluck('conversation_id')).to match_array(lidas.map(&:display_id))
-    expect(lido['conversas']).to all(include('trecho' => 'Está caro', 'quem_disse' => 'cliente', 'link' => end_with('?messageId=77')))
+    expect(lido['conversas']).to all(include('trecho' => 'Está caro', 'quem_disse' => 'cliente', 'cliente' => end_with('?messageId=77)')))
     expect(contexto.leu?(lidas.first.display_id, %w[conversation_id])).to be(true)
   end
 

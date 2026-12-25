@@ -69,11 +69,11 @@ RSpec.describe 'Guia: o que já fez e o que está em andamento' do
     end
 
     # A frase do cartão da campanha diz para quantas pessoas vai, e não o nome (#4085).
-    it 'sabe qual campanha a pessoa confirmou' do
+    it 'sabe qual campanha a pessoa aceitou no cartão' do
       descricao = { frase: 'Mandar para até 312 pessoas agora.', campanha: 'Boletim' }
       turno(resposta: 'Confirma?', acao: { nome: 'POST campaigns', descricao: descricao }, acao_estado: 'feita')
 
-      expect(feitos).to include('Mandar para até 312 pessoas agora. Campanha: "Boletim". (a pessoa confirmou')
+      expect(feitos).to include('Mandar para até 312 pessoas agora. Campanha: "Boletim". (ideia sua, que a pessoa aceitou no cartão')
     end
 
     it 'não afirma que voltou quando o desfazer deixou alguma coisa', :aggregate_failures do

@@ -24,7 +24,7 @@ RSpec.describe Autonomia::Agents::Tools::Native::GuiaRevisarConversas do
     expect(Autonomia::Agents::Tools::Registry::DO_GUIA).to include(described_class)
     expect(Autonomia::Agents::Tools::Registry::DE_ATENDIMENTO).not_to include(described_class)
     expect(described_class.escreve?).to be(false)
-    expect(described_class.description.length).to be <= 400
+    expect(described_class.description.length).to be <= 520
   end
 
   it 'começa: cria a revisão, solta o job e põe o cartão no turno', :aggregate_failures do

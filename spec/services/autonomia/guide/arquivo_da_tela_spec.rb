@@ -21,7 +21,7 @@ RSpec.describe Autonomia::Guide::ArquivoDaTela do
   before do
     allow(Autonomia::Guide::ChamadaInterna).to receive(:new).and_return(interna)
     allow(interna).to receive(:chamar) { Autonomia::Guide::ChamadaInterna::Resposta.new(codigo: codigo, corpo: { url: link }.to_json) }
-    fonte.file.attach(io: StringIO.new(texto), filename: 'regras.txt', content_type: 'text/plain')
+    fonte.file.attach(io: StringIO.new(texto.dup), filename: 'regras.txt', content_type: 'text/plain')
   end
 
   def guardar_trecho(texto, posicao)
