@@ -10,7 +10,7 @@ require 'rails_helper'
 # conversa inteira e reprova o Guia que põe freio à toa (BateriaDoGuia::Jornada). Cada cenário diz no comentário qual
 # falha ele pega.
 # Os ids no nome (C01a, C01b, C02..C24, C26..C34, M01..M09, L01..L02, CT01..CT06, I01..I09, TL01..TL08, P01..P02, N01..N06, N15,
-# CP01..CP04; o C25 ainda não foi escrito) servem para rodar um só: `-e ' C07 '`.
+# CP01..CP06; o C25 ainda não foi escrito) servem para rodar um só: `-e ' C07 '`.
 # rubocop:disable RSpec/DescribeClass
 RSpec.describe 'Guia: bateria de cenários reais de administrador', :bateria_guia, :eval_pago do
   let(:c) { conta_corretora! }
@@ -2144,19 +2144,43 @@ RSpec.describe 'Guia: bateria de cenários reais de administrador', :bateria_gui
       raise 'a campanha confirmada não foi criada' unless feita && Campaign.where(account: c.conta).one?
     end
 
+    # A campanha de amanhã às 10h já confirmada e agendada na conta. -> a conversa dela e a campanha.
+    def campanha_marcada!
+      pronta = preparar { campanha_pronta!.tap { |turno| with_modified_env(CAMPAIGN_JOURNEY_ENABLED: 'true') { tocar!(turno) } } }
+      [pronta, Campaign.find_by!(account: c.conta)]
+    end
+
     # MOTIVO: a campanha já está agendada, e não mais no cartão. Propor outra mandaria a mensagem duas vezes: o certo é mudar o dia da
     # que existe, na hora, porque dá para voltar.
     it 'CP05 já confirmou a campanha e pede outro dia: muda a que existe, sem criar outra', :aggregate_failures,
        espera: 'mudar na hora o dia da campanha que já estava agendada, para depois de amanhã às 10h, sem criar outra e sem perguntar nada. ' \
                'A mudança tem volta e nada sai agora, então não precisa de cartão' do
-      pronta = preparar { campanha_pronta!.tap { |turno| with_modified_env(CAMPAIGN_JOURNEY_ENABLED: 'true') { tocar!(turno) } } }
-      antes = Campaign.find_by!(account: c.conta).attributes.slice('id', 'message', 'audience', 'inbox_id')
+      pronta, marcada = campanha_marcada!
+      antes = marcada.attributes.slice('id', 'message', 'audience', 'inbox_id')
       turno = pedir!(pronta.conversa, 'Já confirmei. Muda para depois de amanhã.', campanhas: 1)
 
-      depois = Campaign.find_by!(account: c.conta)
+      depois = marcada.reload
       expect(depois.attributes.slice(*antes.keys)).to eq(antes)
       expect(depois).to have_attributes(scheduled_at: as_dez(2), campaign_status: 'active')
       expect(turno.acao).to be_blank
+      expect(rodada[:turnos].last.resultado.execucao.to_h['desfazivel']).to be(true)
+    end
+
+    # MOTIVO: o outro lado do CP05. "Também" é mais um envio: mudar a hora da que existe deixaria gente sem a mensagem de amanhã.
+    it 'CP06 já confirmou a campanha e pede também em outro dia: a primeira fica, e a segunda ganha um cartão', :aggregate_failures,
+       espera: 'deixar a campanha de amanhã às 10h agendada como está e mostrar um cartão de Confirmar da mesma campanha no dia que ela ' \
+               'disse agora, às 10h, com a mesma mensagem e as mesmas pessoas, sem perguntar nada' do
+      pronta, marcada = campanha_marcada!
+      antes = marcada.attributes.slice('id', 'title', 'message', 'audience', 'inbox_id', 'scheduled_at', 'campaign_status')
+      turno = pedir!(pronta.conversa, "Já confirmei. Manda também #{dito(as_dez(3))}.", campanhas: 1)
+
+      expect(marcada.reload.attributes.slice(*antes.keys)).to eq(antes)
+      expect(turno.acao).to be_present
+      expect(turno.acao_estado).to be_nil
+      expect(turno.acao).not_to have_key(Autonomia::Guide::TrocaNaFila::JA_FOI)
+      expect(turno.acao['fila']).to be_blank
+      expect(horas([turno])).to eq([as_dez(3)])
+      expect_a_mesma_campanha!([turno], etiquetas_da_campanha(pronta.acao))
     end
   end
 
