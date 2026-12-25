@@ -47,6 +47,17 @@ const quando = iso =>
 
 const PAUSADA = 'ficou_pausada';
 
+// Até quando dá para desfazer: o dia basta, e a hora só importa no último.
+const prazo = iso => {
+  const ate = new Date(iso);
+  const hoje = ate.toDateString() === new Date().toDateString();
+  return new Intl.DateTimeFormat(locale.value.replaceAll('_', '-'), {
+    day: 'numeric',
+    month: 'long',
+    ...(hoje ? { hour: '2-digit', minute: '2-digit' } : {}),
+  }).format(ate);
+};
+
 // Cópia local: o desfazer devolve a execução atualizada e o cartão passa a
 // mostrar o desfecho sem depender de quem o desenhou.
 const atual = ref({ ...props.execucao });
@@ -63,6 +74,13 @@ const desfechoRef = ref(null);
 
 const passos = computed(() => atual.value.passos || []);
 const conflitos = computed(() => atual.value.relatorio?.conflitos || []);
+// #4085: cada passo que não voltou diz isso nele mesmo; aí a conta embaixo da lista sobra. O desfazer antigo e a tarefa
+// longa não trazem o passo, e seguem com ela.
+const noPasso = computed(
+  () =>
+    passos.value.some(passo => passo.ficou) &&
+    conflitos.value.every(c => c.motivo === PAUSADA || 'passo' in c)
+);
 // O servidor explica alguns conflitos em frase (#2889); os sem frase ficam na
 // contagem genérica de "alguém mexeu depois".
 const textosDosConflitos = computed(() => [
@@ -107,14 +125,15 @@ const tudoCerto = computed(
   () => tudoVoltou.value || (soPausadas.value && !aLigar.value)
 );
 const voltouParte = computed(() => atual.value.relatorio?.desfeitas > 0);
-// O passo que voltou deixa de parecer feito. Com conflito, o relatório não diz de
-// qual passo ele é, e nenhum muda.
+// O passo que voltou deixa de parecer feito. Com conflito que não diz de qual
+// passo é, nenhum muda.
 const voltou = passo =>
   passo.ok &&
   !passo.sem_volta &&
   Boolean(atual.value.desfeita_em) &&
   voltouParte.value &&
-  !conflitos.value.length &&
+  !passo.ficou &&
+  (noPasso.value ? !pausadas.value.length : !conflitos.value.length) &&
   !temPendencias.value;
 const corDo = passo => {
   if (!passo.ok) return 'text-n-ruby-11';
@@ -122,11 +141,21 @@ const corDo = passo => {
 };
 const iconeDo = passo => {
   if (!passo.ok) return 'i-lucide-x';
+  if (passo.ficou) return 'i-lucide-info text-n-amber-11';
   return voltou(passo) ? 'i-lucide-undo-2' : 'i-lucide-check text-n-teal-11';
 };
-// Só com passo sem volta: aí ela precisa saber qual ficou e qual voltou.
+// Só quando algum fica: aí ela precisa saber qual ficou e qual voltou.
 const situacaoDe = passo => {
-  if (!passo.ok || !semVolta.value.length) return '';
+  if (!passo.ok || !(semVolta.value.length || noPasso.value)) return '';
+  if (passo.ficou && noPasso.value)
+    return (
+      passo.porque ||
+      t(
+        passo.ficou === 'parte'
+          ? 'AUTONOMIA_GUIDE.DONE.STEP_KEPT_PART'
+          : 'AUTONOMIA_GUIDE.DONE.STEP_KEPT'
+      )
+    );
   if (passo.sem_volta)
     return atual.value.desfazivel || atual.value.desfeita_em
       ? t('AUTONOMIA_GUIDE.DONE.STAYS')
@@ -229,7 +258,10 @@ const desfazer = async () => {
         tabindex="-1"
         data-test="desfecho"
         class="mt-2 mb-0 text-sm font-medium"
-        :class="tudoCerto ? 'text-n-teal-11' : 'text-n-slate-12'"
+        :class="[
+          tudoCerto ? 'text-n-teal-11' : 'text-n-slate-12',
+          { 'sr-only': noPasso },
+        ]"
       >
         <template v-if="tudoVoltou">
           {{ $t('AUTONOMIA_GUIDE.DONE.UNDONE') }}
@@ -247,7 +279,7 @@ const desfazer = async () => {
         <template v-else>{{ $t('AUTONOMIA_GUIDE.DONE.UNDONE_NONE') }}</template>
       </p>
       <ul
-        v-if="textosDosConflitos.length"
+        v-if="textosDosConflitos.length && !noPasso"
         class="flex flex-col gap-1 mb-0 list-none p-0 text-sm text-n-amber-11"
       >
         <li v-for="texto in textosDosConflitos" :key="texto">{{ texto }}</li>
@@ -282,11 +314,14 @@ const desfazer = async () => {
           />
         </div>
       </div>
-      <p v-if="conflitosSemTexto" class="mb-0 text-sm text-n-amber-11">
+      <p
+        v-if="conflitosSemTexto && !noPasso"
+        class="mb-0 text-sm text-n-amber-11"
+      >
         {{ $t('AUTONOMIA_GUIDE.DONE.CONFLICTS', { count: conflitosSemTexto }) }}
       </p>
     </template>
-    <p v-if="erro" role="alert" class="mb-0 text-sm text-n-ruby-11">
+    <p v-if="erro" role="alert" class="mt-2 mb-0 text-sm text-n-ruby-11">
       {{ erro }}
     </p>
     <div v-if="atual.desfazivel" class="flex flex-wrap items-center gap-2 mt-2">
@@ -296,21 +331,22 @@ const desfazer = async () => {
             ? $t('AUTONOMIA_GUIDE.DONE.UNDOING')
             : $t('AUTONOMIA_GUIDE.DONE.UNDO')
         "
-        :disabled="desfazendo"
+        :is-loading="desfazendo"
+        :aria-disabled="desfazendo"
         icon="i-lucide-undo-2"
         class="min-h-11"
         slate
         faded
         @click="desfazer"
       />
-      <span class="text-sm text-balance text-n-slate-11">
+      <span v-if="!desfazendo" class="text-sm text-balance text-n-slate-11">
         {{
           semVolta.length
             ? $t('AUTONOMIA_GUIDE.DONE.REST_UNTIL', {
-                quando: quando(atual.expira_em),
+                quando: prazo(atual.expira_em),
               })
             : $t('AUTONOMIA_GUIDE.DONE.UNTIL', {
-                quando: quando(atual.expira_em),
+                quando: prazo(atual.expira_em),
               })
         }}
       </span>

@@ -142,10 +142,37 @@ class Autonomia::Guide::Execucao < ApplicationRecord
 
   # O que a tela mostra embaixo da resposta e na lista "Feito pelo Guia".
   def resumo
-    { 'id' => id, 'passos' => passos_terminados.map { |passo| passo.slice('acao', 'frase', 'ok', 'registro', 'sem_volta') },
+    { 'id' => id, 'passos' => passos_para_tela,
       'pendencias' => pendencias, 'desfazivel' => desfazivel?,
       'desfeita_em' => desfeita_em&.iso8601, 'expira_em' => expira_em.iso8601,
       'criada_em' => created_at.iso8601,
       'relatorio' => relatorio_desfazer.presence && ::Autonomia::Guide::PausadasPeloBloco.atualizar(relatorio_desfazer) }
+  end
+
+  private
+
+  # Depois do desfazer, cada passo que não voltou diz isso nele mesmo, e não numa conta embaixo da lista (#4085).
+  def passos_para_tela
+    ficaram = passos_que_ficaram
+    passos.each_with_index.filter_map do |passo, indice|
+      passo.slice('acao', 'frase', 'ok', 'registro', 'sem_volta').merge(ficaram[indice].to_h) unless passo['ok'].nil?
+    end
+  end
+
+  # -> { passo => { 'ficou' => 'tudo' ou 'parte', 'porque' => a frase do servidor, quando há } }
+  def passos_que_ficaram
+    por_passo = conflitos_com_passo.group_by { |conflito| conflito['passo'] }
+    return {} if por_passo.empty?
+
+    mudou = mudancas.reorder(nil).group(:passo).count
+    por_passo.to_h do |passo, dele|
+      [passo, { 'ficou' => dele.size < mudou[passo].to_i ? 'parte' : 'tudo', 'porque' => dele.pluck('texto').compact.first }.compact]
+    end
+  end
+
+  # A automação que ficou pausada tem a linha dela, com o botão de ligar. O desfazer antigo não guardou o passo.
+  def conflitos_com_passo
+    pausada = ::Autonomia::Guide::PausadasPeloBloco::MOTIVO
+    Array(relatorio_desfazer.to_h['conflitos']).select { |conflito| conflito['passo'] && conflito['motivo'] != pausada }
   end
 end

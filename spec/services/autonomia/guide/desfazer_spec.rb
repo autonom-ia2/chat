@@ -212,6 +212,22 @@ RSpec.describe 'Caderno e desfazer do Guia' do
       expect(execucao.reload.desfeita_em).to be_present
     end
 
+    # O cartão diz em cada passo o que ficou: antes, uma conta embaixo da lista não dizia qual.
+    it 'cada passo diz se voltou, se ficou ou se voltou só uma parte', :aggregate_failures do
+      mexida, inteira, parte, outra = %w[a b c d].map { |titulo| conta.labels.create!(title: titulo) }
+      [[mexida], [inteira], [parte, outra]].each do |etiquetas|
+        passo = execucao.comecar_passo(acao: 'PATCH labels/:id', frase: 'Mudei.')
+        Autonomia::Guide::Diario.gravando(execucao, passo) { etiquetas.each { |etiqueta| etiqueta.update!(description: 'do Guia') } }
+        execucao.terminar_passo(passo, feito: true)
+      end
+      [mexida, parte].each { |etiqueta| Label.find(etiqueta.id).update!(description: 'de outra pessoa') }
+
+      desfazer
+
+      expect(execucao.reload.resumo['passos'].pluck('ficou')).to eq(['tudo', nil, 'parte'])
+      expect(outra.reload.description).to be_nil
+    end
+
     it 'não desfaz duas vezes nem depois do prazo', :aggregate_failures do
       gravando { conta.labels.create!(title: 'nova') }
       desfazer

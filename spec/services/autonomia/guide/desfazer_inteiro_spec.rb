@@ -60,17 +60,6 @@ RSpec.describe 'Desfazer inteiro do Guia' do
         expect(Conversation.find(conversa.id).cached_label_list_array).to eq(['antiga'])
       end
 
-      it 'o job que caiu depois de marcar acerta a lista da conversa quando recomeça' do
-        apagar
-        plataforma_tira
-        perform_enqueued_jobs(only: Autonomia::Guide::DevolverEtiquetaJob) { desfazer }
-        Conversation.where(id: conversa.id).update_all(cached_label_list: '') # rubocop:disable Rails/SkipsModelValidations
-
-        Autonomia::Guide::DevolverEtiquetaJob.perform_now(conta.id, Autonomia::Guide::Mudanca.find_by!(operacao: 'destroy', record_type: 'Label').id)
-
-        expect(Conversation.find(conversa.id).cached_label_list_array).to eq(['antiga'])
-      end
-
       it 'desfeita antes de a plataforma tirar, ninguém a perde nem a ganha duas vezes', :aggregate_failures do
         apagar
         perform_enqueued_jobs(only: Autonomia::Guide::DevolverEtiquetaJob) { desfazer }

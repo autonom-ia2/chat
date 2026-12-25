@@ -200,7 +200,7 @@ class Autonomia::Guide::Desfazer
 
   def conflito(mudanca, motivo, colunas = [], nome: nil)
     @relatorio['conflitos'] << { 'tipo' => mudanca.record_type, 'id' => mudanca.record_id,
-                                 'motivo' => motivo, 'campos' => colunas, 'nome' => nome,
+                                 'passo' => mudanca.passo, 'motivo' => motivo, 'campos' => colunas, 'nome' => nome,
                                  'texto' => texto_do_conflito(motivo, nome) }.compact
   end
 
