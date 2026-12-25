@@ -149,8 +149,9 @@ class Autonomia::Guide::Tarefa < ApplicationRecord
       'jev_estimado' => jev_estimado, 'jev_restante' => relatorio['jev_restante'], 'tempo_estimado' => tempo_estimado }
   end
 
+  # Os lotes que o desfazer ainda alcança. O que não tem volta não anota mudança nenhuma.
   def execucoes_vigentes
-    execucoes.vigentes.where(desfeita_em: nil)
+    execucoes.vigentes.where(desfeita_em: nil, id: ::Autonomia::Guide::Mudanca.select(:execution_id))
   end
 
   def motivo_legivel

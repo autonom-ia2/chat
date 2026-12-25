@@ -174,7 +174,7 @@
       "IS_ON": "A automação \"{name}\" está ligada.",
       "UNTIL": "Dá para desfazer até {quando}",
       "CONFLICTS": "{count} mudança ficou como está porque alguém mexeu nela depois. | {count} mudanças ficaram como estão porque alguém mexeu nelas depois.",
-      "STAYS": "O Desfazer não muda isto: {lista}",
+      "STAYS": "Não dá para desfazer",
       "PARTIAL": "Parte disto foi apagada sem cópia e não volta.",
       "UNDO_FAILED": "Não consegui desfazer agora. Tente de novo em instantes.",
       "LIST_TITLE": "Feito pelo Guia",

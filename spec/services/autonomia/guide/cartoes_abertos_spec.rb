@@ -76,15 +76,36 @@ RSpec.describe Autonomia::Guide::CartoesAbertos do
     expect(conta.labels.exists?(etiqueta.id)).to be(false)
   end
 
-  it 'de duas mensagens propostas ao mesmo cliente, mandar uma deixa a outra perguntando', :aggregate_failures do
-    mandar = 'POST conversations/:conversation_id/messages'
-    dados = ->(texto) { { caminho: { conversation_id: 7 }, corpo: { content: texto } } }
-    primeira, segunda = ['Oi, Ana!', 'Segue o boleto.'].map do |texto|
-      turno_novo.first.tap { |turno| turno.update!(acao: { nome: mandar, dados: dados.call(texto), descricao: { frase: texto } }) }
-    end
+  it 'disse "Não" e depois mudou de ideia por escrito: o "Sim" daquele cartão não faz de novo', :aggregate_failures do
+    turno, = oferecer
+    turno.reload.update!(acao_estado: 'cancelada')
+    _outro, contexto = turno_novo
+    fazer(contexto)
 
-    expect(described_class.new(turno_novo.first, acao: mandar, dados: dados.call('Oi, Ana!')).fechar_pedidos).to eq([primeira.pedido_id])
-    expect(segunda.reload).to have_attributes(acao_estado: nil, respondida?: false)
+    expect(contexto.cartoes_respondidos).to eq([turno.pedido_id])
+    expect(turno.reload).to be_respondida
+  end
+
+  it 'não deu certo: o recusado volta a ser o recusado', :aggregate_failures do
+    turno, = oferecer
+    turno.reload.update!(acao_estado: 'cancelada')
+    etiqueta.destroy!
+    fazer(turno_novo.last)
+
+    expect(turno.reload.acao_estado).to eq('cancelada')
+    expect(turno).not_to be_respondida
+  end
+
+  it 'a mensagem pedida não fecha a ideia de outra mensagem ao mesmo cliente' do
+    cliente = create(:conversation, account: conta)
+    mandar = 'POST conversations/:conversation_id/messages'
+    dados = { caminho: { conversation_id: cliente.display_id }, corpo: { content: 'Orçamento' } }
+    orcamento, = oferecer
+    orcamento.reload.update!(acao: orcamento.acao.merge('nome' => mandar, 'dados' => dados))
+    cartoes = described_class.new(turno_novo.first, acao: mandar, dados: dados.merge(corpo: { content: 'Endereço' }))
+    cartoes.respondidos { Autonomia::Guide::Acoes::Resultado.new(ok: true) }
+
+    expect(orcamento.reload.acao_estado).to be_nil
   end
 
   it 'não deu certo: o cartão volta a perguntar', :aggregate_failures do
