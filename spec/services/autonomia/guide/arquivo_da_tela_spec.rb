@@ -24,6 +24,10 @@ RSpec.describe Autonomia::Guide::ArquivoDaTela do
     fonte.file.attach(io: StringIO.new(texto), filename: 'regras.txt', content_type: 'text/plain')
   end
 
+  def guardar_trecho(texto, posicao)
+    Autonomia::Agents::KnowledgeEntry.create!(account: account, agent: agente, source: fonte, content: texto, chunk_index: posicao)
+  end
+
   def ler(params = pedido)
     operador = Autonomia::Guide::Contexto.new(account: account, user: admin)
     Autonomia::Agents::Tools::Native::GuiaLeitura.new(agent: nil, params: params, operador: operador).call
@@ -32,7 +36,7 @@ RSpec.describe Autonomia::Guide::ArquivoDaTela do
   it 'entrega o texto do arquivo, sem o link', :aggregate_failures do
     lido = ler
 
-    expect(JSON.parse(lido)).to eq('arquivo' => 'regras.txt', 'texto_do_arquivo' => texto)
+    expect(JSON.parse(lido)).to eq('arquivo' => 'regras.txt', described_class::TEXTO => texto)
     expect(lido).not_to include('assinatura')
   end
 
@@ -40,7 +44,7 @@ RSpec.describe Autonomia::Guide::ArquivoDaTela do
     consulta = Autonomia::Guide::Consulta.new(account: account, user: admin)
     ids = { 'agent_id' => fonte.autonomia_agent_id.to_s, 'source_id' => fonte.id.to_s }
 
-    expect(consulta.json(pedido['recurso'], ids)).to include('texto_do_arquivo' => texto)
+    expect(consulta.json(pedido['recurso'], ids)).to include(described_class::TEXTO => texto)
     expect(consulta.ler_cru(pedido['recurso'], ids).corpo).not_to include('assinatura')
   end
 
@@ -58,9 +62,9 @@ RSpec.describe Autonomia::Guide::ArquivoDaTela do
 
     it 'vem em partes, até o fim', :aggregate_failures do
       primeira = ler
-      expect(JSON.parse(primeira.split(' [NOTA INTERNA').first)['texto_do_arquivo']).to start_with('Cláusula 1:')
+      expect(JSON.parse(primeira.split(' [NOTA INTERNA').first)[described_class::TEXTO]).to start_with('Cláusula 1:')
       partes = primeira.split('esta é a parte 1 de ').last.to_i
-      lido = (1..partes).map { |parte| JSON.parse(ler(pedido.merge('parte' => parte.to_s)).split(' [NOTA INTERNA').first)['texto_do_arquivo'] }
+      lido = (1..partes).map { |parte| JSON.parse(ler(pedido.merge('parte' => parte.to_s)).split(' [NOTA INTERNA').first)[described_class::TEXTO] }
 
       expect(lido.join).to eq(texto)
     end
@@ -75,6 +79,22 @@ RSpec.describe Autonomia::Guide::ArquivoDaTela do
     expect(JSON.parse(ler)).to eq('erro' => described_class::NAO_ABRIU)
   end
 
+  it 'a fonte escaneada sai do que a base do agente guardou, na ordem' do
+    allow(Autonomia::Guide::LeitorDeMidia).to receive(:new).and_return(instance_double(Autonomia::Guide::LeitorDeMidia, ler: ''))
+    guardar_trecho('Segundo', 1)
+    guardar_trecho('Primeiro', 0)
+
+    expect(JSON.parse(ler)).to include(described_class::TEXTO => "Primeiro\n\nSegundo", 'de_onde' => described_class::DOS_TRECHOS)
+  end
+
+  it 'a fonte enorme também, sem abrir o original', :aggregate_failures do
+    stub_const("#{described_class}::MUITOS_TRECHOS", 1)
+    2.times { |n| guardar_trecho("Trecho #{n}", n) }
+
+    expect(Autonomia::Guide::LeitorDeMidia).not_to receive(:new)
+    expect(JSON.parse(ler)).to include(described_class::TEXTO => "Trecho 0\n\nTrecho 1")
+  end
+
   it 'o PDF do seguro é o desta conta', :aggregate_failures do
     seguro = create(:carteira_apolice, account: account)
     de_outra = create(:carteira_apolice)
@@ -84,7 +104,7 @@ RSpec.describe Autonomia::Guide::ArquivoDaTela do
     allow(Autonomia::Guide::LeitorDeMidia).to receive(:new).and_return(instance_double(Autonomia::Guide::LeitorDeMidia, ler: 'Vigência'))
 
     expect(JSON.parse(ler('recurso' => 'relacionamentos/seguros/:id/pdf', 'parametros_json' => { id: seguro.id }.to_json)))
-      .to eq('arquivo' => 'apolice.pdf', 'texto_do_arquivo' => 'Vigência')
+      .to eq('arquivo' => 'apolice.pdf', described_class::TEXTO => 'Vigência')
     expect(JSON.parse(ler('recurso' => 'relacionamentos/seguros/:id/pdf', 'parametros_json' => { id: de_outra.id }.to_json)))
       .to eq('erro' => described_class::NAO_ABRIU)
   end

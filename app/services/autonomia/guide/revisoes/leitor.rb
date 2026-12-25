@@ -9,6 +9,7 @@
 # (também as que o cliente apagou no WhatsApp) e as vazias. E-mail e telefone saem pela `Revisoes::Mascara`.
 #
 # O áudio que ninguém transcreveu ainda é transcrito aqui, e o texto fica gravado nele: a próxima leitura não paga de novo.
+# A gravação de uma ligação não: ela tem os dois lados num áudio só, e a ligação já guarda o que cada um disse.
 class Autonomia::Guide::Revisoes::Leitor
   POR_PARTE = 120_000
   MAX_PARTES = 5
@@ -18,9 +19,12 @@ class Autonomia::Guide::Revisoes::Leitor
   # não transcrito.
   TEMPO_DE_AUDIO = 60.seconds
   PAPEIS = { 'Contact' => 'cliente', 'User' => 'equipe' }.freeze
+  LIGACAO = 'voice_call'.freeze
 
-  def initialize(conversa)
+  # `continua`: chamado antes de cada áudio, que é pago; falso quando a pessoa parou a leitura.
+  def initialize(conversa, continua: nil)
     @conversa = conversa
+    @continua = continua
     contato = conversa.contact
     @mascara = ::Autonomia::Guide::Revisoes::Mascara.new(literais: [contato&.email, contato&.phone_number].compact)
   end
@@ -50,9 +54,10 @@ class Autonomia::Guide::Revisoes::Leitor
 
   def mensagens
     @mensagens ||= legiveis.reorder(created_at: :asc, id: :asc)
-                           .pluck(:id, :content, :sender_type, :private).filter_map do |id, texto, quem, interna|
-      dito = [texto, *dos_anexos[id]].compact_blank.join("\n")
-      { id: id, de: interna ? 'nota interna' : papel(quem), texto: cabendo(@mascara.call(dito)) } if dito.present?
+                           .pluck(:id, :content, :sender_type, :private, :content_type).filter_map do |id, texto, quem, interna, tipo|
+      dito = [texto, *dos_anexos[id], das_ligacoes[id]].compact_blank.join("\n")
+      de = tipo == LIGACAO ? 'ligação' : papel(quem)
+      { id: id, de: interna ? 'nota interna' : de, texto: cabendo(@mascara.call(dito)) } if dito.present?
     end
   end
 
@@ -69,8 +74,27 @@ class Autonomia::Guide::Revisoes::Leitor
                               .group_by(&:message_id).transform_values { |anexos| anexos.filter_map { |anexo| texto_do(anexo) } }
   end
 
+  # O que se falou em cada ligação, com quem disse cada frase: { id da mensagem => texto }. Sem o Enterprise não há ligação.
+  def das_ligacoes
+    @das_ligacoes ||= if Message.reflect_on_association(:call)
+                        ::Call.where(message_id: legiveis.voice_calls.reorder(nil).select(:id)).pluck(:message_id, :transcript).to_h
+                      else
+                        {}
+                      end
+  end
+
   def texto_do(anexo)
-    (transcrito(anexo) if anexo.audio?).presence || ::Crm::Ai::TextoDaMidia.fragmento(anexo, pdf: true)
+    return if anexo.message.voice_call?
+
+    (anexo.audio? ? transcrito(anexo) : ja_lido(anexo)).presence || ::Crm::Ai::TextoDaMidia.fragmento(anexo, pdf: true)
+  end
+
+  # O que a plataforma já leu do arquivo, inteiro: o `TextoDaMidia` corta o PDF no começo e não conhece a leitura do Guia.
+  def ja_lido(anexo)
+    documento, imagem = anexo.meta.to_h.values_at('ai_text', 'guia_texto_da_imagem')
+    return "[documento #{::Crm::Ai::TextoDaMidia.nome(anexo)}]: #{documento}" if anexo.file? && documento.present?
+
+    "[imagem]: #{imagem}" if anexo.image? && imagem.present?
   end
 
   def transcrito(anexo)
@@ -78,7 +102,14 @@ class Autonomia::Guide::Revisoes::Leitor
     return gravado if gravado.present?
 
     @ate ||= TEMPO_DE_AUDIO.from_now
-    ::Autonomia::Guide::LeitorDeMidia.new(account: @conversa.account).ler_anexo(anexo) if Time.current < @ate
+    return if Time.current >= @ate
+    raise ::Autonomia::Guide::Revisoes::Revisor::Interrompida if @continua && !@continua.call
+
+    transcrever(anexo)
+  end
+
+  def transcrever(anexo)
+    ::Autonomia::Guide::LeitorDeMidia.new(account: @conversa.account).ler_anexo(anexo)
   rescue StandardError => e
     # Um áudio que não abriu não derruba a conversa: ele aparece como não transcrito.
     Rails.logger.warn("[autonomia][guide][revisao] conversa=#{@conversa.id} anexo=#{anexo.id} #{e.class}")

@@ -47,11 +47,38 @@ RSpec.describe Autonomia::Guide::Revisoes::Leitor do
     expect(textos).to eq(['Achei caro', '[áudio recebido, não transcrito]'])
   end
 
-  it 'mostra o arquivo que foi mandado, com o que a plataforma já leu dele' do
-    com_anexo(:image, meta: { 'ai_caption' => 'print do preço de outra loja' }, nome: 'a.png', content_type: 'image/png')
-    com_anexo(:file, nome: 'proposta.pdf', content_type: 'application/pdf')
+  it 'para antes do próximo áudio quando a pessoa parou a leitura', :aggregate_failures do
+    2.times { com_anexo(:audio) }
+    leitor = instance_double(Autonomia::Guide::LeitorDeMidia, ler_anexo: 'Achei caro')
+    allow(Autonomia::Guide::LeitorDeMidia).to receive(:new).and_return(leitor)
+    respostas = [true, false]
 
-    expect(textos).to eq(['[imagem]: print do preço de outra loja', '[documento recebido]'])
+    expect { described_class.new(conversa, continua: -> { respostas.shift }).partes }
+      .to raise_error(Autonomia::Guide::Revisoes::Revisor::Interrompida)
+    expect(leitor).to have_received(:ler_anexo).once
+  end
+
+  it 'mostra o arquivo que foi mandado, com tudo o que a plataforma já leu dele' do
+    com_anexo(:image, meta: { 'ai_caption' => 'print do preço de outra loja' }, nome: 'a.png', content_type: 'image/png')
+    com_anexo(:image, meta: { 'guia_texto_da_imagem' => 'Total R$ 900' }, nome: 'b.png', content_type: 'image/png')
+    com_anexo(:file, meta: { 'ai_text' => "#{'x ' * 2000}preço final" }, nome: 'proposta.pdf', content_type: 'application/pdf')
+    com_anexo(:file, nome: 'outra.pdf', content_type: 'application/pdf')
+
+    expect(textos).to eq(['[imagem]: print do preço de outra loja', '[imagem]: Total R$ 900',
+                          "[documento proposta.pdf]: #{'x ' * 2000}preço final", '[documento recebido]'])
+  end
+
+  it 'da ligação, lê o que cada um disse e não transcreve a gravação', :aggregate_failures do
+    skip 'ligação é do Enterprise' unless Message.reflect_on_association(:call)
+    cartao = mensagem('Ligação', content_type: :voice_call)
+    cartao.attachments.create!(account_id: account.id, file_type: :audio, meta: { 'gravacao_da_ligacao' => true },
+                               file: { io: StringIO.new('x'), filename: 'l.mp3', content_type: 'audio/mpeg' })
+    create(:call, account: account, conversation: conversa, inbox: conversa.inbox, contact: conversa.contact, message: cartao,
+                  transcript: "Cliente: Achei caro\nAtendente: Posso rever")
+
+    expect(Autonomia::Guide::LeitorDeMidia).not_to receive(:new)
+    expect(described_class.new(conversa).partes.first[:mensagens].map { |uma| uma.slice(:de, :texto) })
+      .to eq([{ de: 'ligação', texto: 'Ligação Cliente: Achei caro Atendente: Posso rever' }])
   end
 
   it 'a conversa comprida vem em partes, sem perder nenhuma mensagem', :aggregate_failures do
