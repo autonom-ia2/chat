@@ -156,7 +156,7 @@ RSpec.describe Autonomia::Guide::CartaoDaCampanha::CaixaDoPedido do
     conta.disable_features!('whatsapp_campaign')
     descricao = propor({ campaign_import_id: publico.id, campaign: campanha })[:descricao]
 
-    expect(descricao[:conserto]).to include(rotulo: 'Ver como ligar')
+    expect(descricao[:conserto]).to include(rotulo: 'Ver como pedir')
   end
 
   it 'com um número só, que o público não recebe, não pede para conectar outro' do

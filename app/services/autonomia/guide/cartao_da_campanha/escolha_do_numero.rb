@@ -1,6 +1,6 @@
 # De qual número a campanha sai, quando só a pessoa sabe (#4085): com poucos, cada número é um botão e um toque resolve; com
 # muitos, o Guia mostra a lista. Sem nenhum que sirva, o botão leva ao que resolve: conectar um, ver quem libera
-# o acesso ou ver como ligar as campanhas.
+# o acesso ou ver como pedir para ligar as campanhas.
 class Autonomia::Guide::CartaoDaCampanha::EscolhaDoNumero
   CABEM = 3
 

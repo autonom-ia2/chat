@@ -336,9 +336,9 @@ pt_BR:
             rotulo: 'Ver quem pode liberar'
             pedido: 'Preciso de acesso ao número que manda campanhas. Quem pode liberar para mim?'
           desligado:
-            falta: 'As campanhas por este número ainda não estão ligadas na sua conta.'
-            rotulo: 'Ver como ligar'
-            pedido: 'Quero ligar as campanhas deste número na minha conta. Como eu faço?'
+            falta: 'As campanhas por este número ainda não estão ligadas na sua conta. Quem liga é a nossa equipe.'
+            rotulo: 'Ver como pedir'
+            pedido: 'Quero pedir para a equipe da plataforma ligar as campanhas deste número na minha conta. Como eu peço?'
           mensagem:
             rotulo: 'Completar a mensagem'
             pedido: 'Quero completar a mensagem desta campanha. Me pergunte só o que falta.'
