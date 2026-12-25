@@ -331,6 +331,10 @@ pt_BR:
             falta: 'Falta conectar um número que mande campanhas.'
             rotulo: 'Conectar um número'
             pedido: 'Quero conectar um número para mandar esta campanha.'
+          acesso:
+            falta: 'Você ainda não tem acesso ao número que manda campanhas.'
+            rotulo: 'Pedir acesso'
+            pedido: 'Preciso de acesso ao número que manda campanhas. Quem pode liberar para mim?'
           mensagem:
             rotulo: 'Completar a mensagem'
             pedido: 'Quero completar a mensagem desta campanha. Me pergunte só o que falta.'

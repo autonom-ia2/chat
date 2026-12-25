@@ -25,8 +25,10 @@ class Autonomia::Guide::CartaoDaCampanha::Leitura
   # Não se sabe de qual caixa ela sai, ou a escolhida não manda campanha.
   def falta_a_caixa? = false
 
-  def caixas_que_servem(account_user)
-    ::Autonomia::Guide::CartaoDaCampanha::CaixaDoPedido.new(@account, @acao, account_user).servem(campos(@valores))
+  def conserto_da_caixa(account_user)
+    pedido = ::Autonomia::Guide::CartaoDaCampanha::CaixaDoPedido.new(@account, @acao, account_user)
+    ::Autonomia::Guide::CartaoDaCampanha::EscolhaDoNumero
+      .new(pedido.servem(campos(@valores)), sem_acesso: pedido.sem_acesso?(campos(@valores))).conserto
   end
 
   # O público é lido na hora do envio, e não quando a campanha é marcada.

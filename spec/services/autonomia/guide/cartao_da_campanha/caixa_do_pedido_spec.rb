@@ -126,6 +126,36 @@ RSpec.describe Autonomia::Guide::CartaoDaCampanha::CaixaDoPedido do
     expect(corpo).to eq(channel: 'email', campaign_import_id: publico.id, campaign: { title: 'Boletim' })
   end
 
+  it 'sem assunto, a caixa escolhida vale mais que o canal de e-mail' do
+    sms = caixa_de_sms
+    campanha_dela = { title: 'Natal', message: 'Oi', inbox_id: sms.id }
+    corpo = propor({ channel: 'email', campaign_import_id: publico.id, campaign: campanha_dela })[:dados][:corpo]
+
+    expect(corpo).to include(channel: 'sms', campaign: include(inbox_id: sms.id))
+  end
+
+  it 'público que não recebe por nenhum número pergunta quem recebe, e não o número', :aggregate_failures do
+    caixa_de_sms
+    pedido = { campaign: { title: 'Natal', message: 'Oi' } }
+    so_whatsapp = propor(pedido.merge(campaign_import_id: publico.id))[:descricao]
+    oficial
+    so_email = publico_com({ 'email' => { 'enabled' => true, 'count' => 4 } })
+    com_duas = propor(pedido.merge(campaign_import_id: so_email.id))[:descricao]
+
+    expect([so_whatsapp, com_duas].pluck(:conserto)).to all(include(falta: 'Hoje ninguém receberia esta campanha.', rotulo: 'Dizer quem recebe'))
+  end
+
+  it 'quem não vê o número da conta é levado a pedir acesso, e não a conectar outro' do
+    oficial
+    pessoa = create(:user, account: conta, role: :agent)
+    leitura = Autonomia::Guide::CartaoDaCampanha::DaJornada.new(
+      account: conta, acao: 'POST campaign_journey/campaigns', id: nil, valores: { 'campaign_import_id' => publico.id }
+    )
+    conserto = I18n.with_locale(:pt_BR) { leitura.conserto_da_caixa(conta.account_users.find_by(user: pessoa)) }
+
+    expect(conserto).to include(falta: 'Você ainda não tem acesso ao número que manda campanhas.', rotulo: 'Pedir acesso')
+  end
+
   it 'sem nenhum número que sirva, leva a conectar um' do
     descricao = propor({ campaign_import_id: publico.id, campaign: campanha })[:descricao]
 

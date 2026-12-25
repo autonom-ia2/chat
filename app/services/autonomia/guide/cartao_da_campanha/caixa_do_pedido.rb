@@ -46,13 +46,18 @@ class Autonomia::Guide::CartaoDaCampanha::CaixaDoPedido
     dados.merge(corpo: com_a_caixa(corpo, campos))
   end
 
-  # As caixas da conta por onde este pedido pode sair.
+  # As caixas por onde este pedido pode sair: das que a pessoa vê, as que o público salvo recebe. Se ele não recebe por
+  # nenhuma, vale a primeira: o que falta é escolher quem recebe, e o cartão pergunta isso em vez do número.
   def servem(campos)
-    canais = no_publico(possiveis(campos).select { |canal| ligado?(canal) }, campos)
-    return [] if canais.empty?
+    caixas = por_onde_sai(a_vista, campos)
+    recebidos = recebidos_por(publico_de(campos))
+    return caixas if recebidos.nil?
 
-    a_vista.includes(:channel).select { |caixa| canais.include?(self.class.canal_de(caixa)) }
+    caixas.select { |caixa| recebidos.include?(NO_PUBLICO[self.class.canal_de(caixa)]) }.presence || caixas.first(1)
   end
+
+  # A conta tem um número que serve, mas a pessoa não o vê.
+  def sem_acesso?(campos) = por_onde_sai(a_vista, campos).empty? && por_onde_sai(@account.inboxes, campos).any?
 
   private
 
@@ -62,13 +67,20 @@ class Autonomia::Guide::CartaoDaCampanha::CaixaDoPedido
     @account.inboxes.where(id: ::InboxMember.where(user_id: @account_user&.user_id).select(:inbox_id))
   end
 
-  # O público salvo só recebe pelos canais ligados nele. Sem nenhum deles, o cartão diz que ninguém receberia.
-  def no_publico(canais, campos)
-    publico = @account.campaign_imports.campaign_flows.find_by(id: campos[:campaign_import_id]) if jornada?
-    return canais unless publico&.audience?
+  def por_onde_sai(caixas, campos)
+    canais = possiveis(campos).select { |canal| ligado?(canal) }
+    caixas.includes(:channel).select { |caixa| canais.include?(self.class.canal_de(caixa)) }
+  end
 
-    ligados = publico.channels.to_h.select { |_, canal| canal.to_h['enabled'] == true }.keys
-    canais.select { |canal| ligados.include?(NO_PUBLICO[canal]) }.presence || canais
+  def publico_de(campos)
+    @account.campaign_imports.campaign_flows.find_by(id: campos[:campaign_import_id]) if jornada?
+  end
+
+  # Os canais em que o público salvo tem gente; nil quando não dá para saber (a lista antiga, ou a que ainda está sendo salva).
+  def recebidos_por(publico)
+    return unless publico&.audience? && ::CampaignJourney::AudienceCampaignCreator::READY_STATUSES.include?(publico.status)
+
+    publico.channels.to_h.select { |_, canal| canal.to_h['enabled'] == true && canal['count'].to_i.positive? }.keys
   end
 
   def jornada? = @acao == JORNADA
@@ -80,7 +92,7 @@ class Autonomia::Guide::CartaoDaCampanha::CaixaDoPedido
   end
 
   def com_a_caixa(corpo, campos)
-    return de_email(corpo) if jornada? && pedido(campos) == EMAIL
+    return de_email(corpo) if jornada? && de_email?(campos)
 
     achada = unica(campos)
     corpo = com_o_numero(corpo, achada.id) if achada
@@ -114,6 +126,11 @@ class Autonomia::Guide::CartaoDaCampanha::CaixaDoPedido
     return OFICIAL if campos[:template_params].present?
 
     campos[:channel].presence&.to_s || (EMAIL if campos[:subject].present?)
+  end
+
+  # Sem assunto, a caixa escolhida vale mais que o canal escrito.
+  def de_email?(campos)
+    pedido(campos) == EMAIL && (campos[:subject].present? || [nil, EMAIL].include?(self.class.canal_de(escolhida(campos))))
   end
 
   # A caixa que veio junto não é a que manda o e-mail: o cartão não pode dizer o nome dela.

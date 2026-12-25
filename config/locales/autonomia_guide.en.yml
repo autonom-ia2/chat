@@ -331,6 +331,10 @@ en:
             falta: 'You still need to connect a number that can send campaigns.'
             rotulo: 'Connect a number'
             pedido: 'I want to connect a number to send this campaign.'
+          acesso:
+            falta: 'You do not have access to the number that sends campaigns yet.'
+            rotulo: 'Ask for access'
+            pedido: 'I need access to the number that sends campaigns. Who can give it to me?'
           mensagem:
             rotulo: 'Complete the message'
             pedido: 'I want to complete the message of this campaign. Ask me only for what is missing.'
