@@ -660,6 +660,53 @@ describe('AutonomiaGuideContainer', () => {
       expect(findByLabel(wrapper, conserto.nao)).toBeTruthy();
     });
 
+    it.each([
+      ['baixa, a frase rola e o aviso diz para quem vai', 439, true],
+      ['alta, a frase fica à vista e o aviso só pergunta', 440, false],
+    ])('numa tela %s', async (_, altura, comQuem) => {
+      class ComAltura {
+        constructor(avisar) {
+          this.avisar = avisar;
+        }
+
+        observe(target) {
+          const tamanho = [{ inlineSize: 360, blockSize: altura }];
+          this.avisar([
+            {
+              target,
+              borderBoxSize: tamanho,
+              contentBoxSize: tamanho,
+              contentRect: { width: 360, height: altura },
+            },
+          ]);
+        }
+
+        disconnect() {
+          this.avisar = null;
+        }
+      }
+      vi.stubGlobal('ResizeObserver', ComAltura);
+      const comNome = {
+        ...conserto,
+        sem_a_frase: 'Vai para até 96 pessoas com a etiqueta "vip".',
+      };
+      useAutonomiaGuideStore().addAssistantMessage({
+        content: 'Confira.',
+        acao: {
+          ...CAMPANHA,
+          descricao: { frase: 'Mandar às 10h.', conserto: comNome },
+        },
+        pedidoId: 'p1',
+      });
+      wrapper = mountGuide();
+      await flushPromises();
+      vi.unstubAllGlobals();
+
+      expect(wrapper.get('[data-sem-desfazer]').text()).toBe(
+        comQuem ? comNome.sem_a_frase : conserto.falta
+      );
+    });
+
     it('"Mandar agora" vai uma vez só, e o cartão deixa de falar na hora velha', async () => {
       await tocarTarde();
       AutonomiaGuideAPI.executarAcao.mockResolvedValue({

@@ -558,6 +558,11 @@ const poucoEspaco = computed(
   () => isSmallScreen.value && digitando.value && confirmandoPorVoz.value
 );
 const soOEssencial = item => poucoEspaco.value && campanhaAEspera(item);
+// A mesma altura do `@container` do cartão, para o texto e a posição mudarem juntos.
+const { height: alturaDaLista } = useElementSize(chatContainer);
+const listaBaixa = computed(
+  () => alturaDaLista.value > 0 && alturaDaLista.value < 440
+);
 
 // O que a pessoa precisa saber antes do "Sim". A campanha diz o dela: quantas
 // pessoas recebem, o que falta ou até quando dá para cancelar.
@@ -572,10 +577,11 @@ const antesDoSim = item => {
         ? null
         : t('AUTONOMIA_GUIDE.ACTION.AGAIN_NO_UNDO', { botao: outraVez(item) })
     );
-  // A frase com a quantidade sai com o teclado aberto, e ao retomar a campanha ela nem a traz.
+  // A frase com a quantidade sai com o teclado aberto, rola para fora na tela baixa, e ao retomar a campanha nem a traz.
   if (conserto)
     return (
-      ((alcance || soOEssencial(item)) && conserto.sem_a_frase) ||
+      ((alcance || listaBaixa.value || soOEssencial(item)) &&
+        conserto.sem_a_frase) ||
       conserto.falta
     );
   if (item.acaoEstado !== 'cancelada')
@@ -587,10 +593,16 @@ const antesDoSim = item => {
   return aviso(volta ? 'AFTER_NO' : 'NO_UNDO_AFTER_NO');
 };
 
-// Na hora que passou ao mudar a campanha, a frase é mais comprida e o aviso já diz para quantas pessoas vai: numa tela
-// baixa ela rola junto, em vez de ficar cortada debaixo do aviso. Na estreita, em que ela ocupa mais linhas, também na média.
-const fraseSolta = ({ acao: { descricao } }) =>
-  Boolean(descricao.alcance && descricao.conserto?.sem_a_frase);
+// Na hora que passou, a frase cresce com o nome da campanha ou da etiqueta, e o aviso já diz para quem vai: numa tela
+// baixa ela rola junto, em vez de ficar cortada debaixo do aviso. Ao mudar, a etiqueta não está nela: numa tela larga, cabe antes.
+const PRESA_SE_ALTA =
+  '[@container(min-height:440px)]:sticky [@container(min-height:440px)]:-top-4';
+const fraseSolta = ({ acao: { descricao } }) => {
+  if (!descricao.conserto?.sem_a_frase) return '';
+  return descricao.alcance
+    ? `[@container(min-width:320px)_and_(min-height:340px)]:sticky [@container(min-width:320px)_and_(min-height:340px)_and_(max-height:439.98px)]:-top-[3.25rem] ${PRESA_SE_ALTA}`
+    : PRESA_SE_ALTA;
+};
 
 // Uma frase comprida rola por dentro: o que ela precisa saber antes do "Sim" continua à vista.
 const alturaDaFrase = item =>
@@ -611,7 +623,7 @@ const larguraDoBotao = item => {
 // Na fila, em tela estreita, o "1 de 2" quebra o título em duas linhas. O topo preso sobe mais uma, e a frase aparece inteira.
 const tituloEmDuasLinhas = ({ acao }) => {
   const { conserto } = acao.descricao;
-  // A frase solta, nessa largura, ainda rola junto: subiria por cima do cartão de cima.
+  // A frase solta ainda rola junto nessas medidas: subiria por cima do cartão de cima.
   if (!acao.fila || (conserto && !conserto.agora) || fraseSolta({ acao }))
     return null;
   return conserto
@@ -668,7 +680,6 @@ if (!props.embutido) {
 }
 // A barra cresce, o campo sai, o teclado abre: quem estava no fim da conversa continua no fim.
 const PERTO_DO_FIM_PX = 40;
-const { height: alturaDaLista } = useElementSize(chatContainer);
 let listaAberta = null;
 // O teclado sobe em etapas: a frase fica à vista até ele parar, ou até ela rolar por conta própria.
 let trazendoAFrase = false;
@@ -1209,15 +1220,14 @@ const classeDoPainel = computed(() =>
                         ? [
                             'relative z-10 -mx-4 -mt-4 mb-1 px-4 pt-4 pb-1 rounded-t-xl bg-n-amber-2',
                             'after:absolute after:inset-x-0 after:top-full after:h-4 after:bg-gradient-to-b after:from-n-amber-2 after:from-50% after:to-transparent after:pointer-events-none',
-                            fraseSolta(item)
-                              ? '[@container(min-width:320px)_and_(min-height:340px)]:sticky [@container(min-width:320px)_and_(min-height:340px)_and_(max-height:439.98px)]:-top-[3.25rem] [@container(min-height:440px)]:sticky [@container(min-height:440px)]:-top-4'
-                              : item.acao.descricao.conserto?.agora
+                            fraseSolta(item) ||
+                              (item.acao.descricao.conserto?.agora
                                 ? '[@container(min-height:276px)]:sticky [@container(min-height:276px)_and_(max-height:439.98px)]:-top-[3.25rem] [@container(min-height:440px)]:-top-4'
                                 : item.acao.descricao.conserto?.opcoes
                                   ? '[@container(min-height:480px)]:sticky [@container(min-height:480px)]:-top-4'
                                   : item.acao.descricao.conserto
                                     ? '[@container(min-height:340px)]:sticky [@container(min-height:340px)]:-top-4'
-                                    : '[@container(min-height:276px)]:sticky [@container(min-height:276px)_and_(max-height:339.98px)]:-top-[3.25rem] [@container(min-height:340px)]:-top-4',
+                                    : '[@container(min-height:276px)]:sticky [@container(min-height:276px)_and_(max-height:339.98px)]:-top-[3.25rem] [@container(min-height:340px)]:-top-4'),
                             tituloEmDuasLinhas(item),
                           ]
                         : 'mb-2'
