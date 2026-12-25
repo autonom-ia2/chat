@@ -10,6 +10,24 @@ module Autonomia::Guide::CartaoDaCampanha::Publico
     []
   end
 
+  # As etiquetas, ou a lista importada, de um pedido ou de uma campanha: [tipo, ids]. nil quando não dá para comparar.
+  def self.escolhido(publico, lista = nil)
+    return comparavel('lista', [lista]) if lista.present?
+
+    itens = em_lista(publico)
+    comparavel('etiqueta', itens.pluck(:id)) if itens.any? && itens.all? { |item| item[:type] == 'Label' }
+  end
+
+  def self.comparavel(tipo, ids)
+    ids = ids.map { |id| Integer(id.to_s, 10, exception: false) }
+    [tipo, ids] if ids.all?
+  end
+
+  # Os dois são conhecidos e não têm nada em comum. Lista com etiqueta não se compara: pode ser a mesma gente.
+  def self.outro?(este, outro)
+    este.present? && outro.present? && este.first == outro.first && !este.last.intersect?(outro.last)
+  end
+
   # Há público escolhido, mas hoje ninguém nele receberia.
   def vazio? = @vazio.present?
 

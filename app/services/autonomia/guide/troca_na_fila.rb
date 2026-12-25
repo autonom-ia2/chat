@@ -84,7 +84,7 @@ class Autonomia::Guide::TrocaNaFila
   # conversa.
   def saiu
     @saiu ||= novas.index_with do |nova|
-      (confirmadas.find { |turno| a_mesma_na_caixa?(turno.acao, nova) } if corrigem.include?(nova)) || outras.ja_confirmada(nova)
+      (confirmada_antes(nova) if corrigem.include?(nova)) || outras.ja_confirmada(nova)
     end.compact
   end
 
@@ -155,8 +155,7 @@ class Autonomia::Guide::TrocaNaFila
   def perguntam = novas - saiu.keys
 
   def onde_ver(turno, nova)
-    campanha = turno.campanha_que_ficou(::Autonomia::Guide::CartaoDaCampanha::Identidade.de(nova)) ||
-               ::Autonomia::Guide::CartaoDaCampanha::OndeEsta.new(turno.conversa.account, turno.acao, desde: turno.confirmada_em)
+    campanha = turno.campanha_que_ficou(identidade.de(nova)) || turno.onde_esta_a_campanha
     return campanha.tela if campanha.de_campanha?
 
     ::Autonomia::Guide::ConferenciaDaAcao.new(account: turno.conversa.account, user: turno.conversa.user, acao: turno.acao['nome'],
@@ -238,11 +237,18 @@ class Autonomia::Guide::TrocaNaFila
     end
   end
 
+  # O mesmo nome, para outras pessoas, não é ela: a pessoa pediu as duas.
+  def confirmada_antes(nova)
+    confirmadas.find { |turno| a_mesma_na_caixa?(turno.acao, nova) && !identidade.de(turno.acao)&.outro_publico?(identidade.de(nova)) }
+  end
+
   def confirmada_agora?(turno) = turno.confirmada_em.present? && turno.confirmada_em > @turno.created_at
 
   def pede_algo?(acao) = acao.dig('descricao', 'conserto').present?
   def mesma?(antiga, nova) = qual(antiga).present? && qual(antiga) == qual(nova)
   def a_mesma_na_caixa?(antiga, nova) = mesma?(antiga, nova) && caixa(antiga) == caixa(nova)
+
+  def identidade = ::Autonomia::Guide::CartaoDaCampanha::Identidade
 
   def igual?(uma, outra) = ::Autonomia::Guide::OutrasConversas.o_pedido(uma) == ::Autonomia::Guide::OutrasConversas.o_pedido(outra)
 

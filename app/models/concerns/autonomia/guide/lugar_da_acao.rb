@@ -64,6 +64,8 @@ module Autonomia::Guide::LugarDaAcao
   # próprio pedido.
   #
   # O que ainda pergunta também fica sabendo: ele pode dar lugar a outro depois, e aí conta o que já saiu.
+  #
+  # Se a anotação falha, o envio que a pessoa confirmou segue.
   def contar_aos_antigos
     return if ::Autonomia::Guide::CartaoDaCampanha::Identidade.de(acao).nil?
 
@@ -74,6 +76,8 @@ module Autonomia::Guide::LugarDaAcao
       novos = que_deram_lugar_a(novos).where.not(pedido_id: vistos).pluck(:pedido_id)
     end
     guardar_a_confirmacao(vistos.without(pedido_id), a_confirmacao)
+  rescue StandardError => e
+    Rails.logger.warn("[autonomia][guide][turno] contar_aos_antigos pedido=#{pedido_id} #{e.class}")
   end
 
   # Esta chegou parada (`TrocaNaFila::JA_FOI`), depois do toque: ela também guarda qual já saiu, porque a conversa daquela pode
@@ -105,6 +109,12 @@ module Autonomia::Guide::LugarDaAcao
     confirmacoes(pedida).reverse.lazy.map { |marca| onde_ficou(marca) }.find { |lugar| lugar.campanha.present? }
   end
 
+  # A campanha que o toque neste cartão criou, mudou ou mandou.
+  def onde_esta_a_campanha
+    publico = ::Autonomia::Guide::CartaoDaCampanha::Identidade.de(acao)&.marca&.dig('publico')
+    ::Autonomia::Guide::CartaoDaCampanha::OndeEsta.new(conversa.account, acao, desde: confirmada_em, publico: publico)
+  end
+
   private
 
   # Os cartões confirmados antes de #4083 não têm a hora do toque: vale a da proposta, que veio antes dele.
@@ -122,7 +132,7 @@ module Autonomia::Guide::LugarDaAcao
 
   def onde_ficou(marca)
     dela = acao.merge('dados' => { 'corpo' => { 'title' => marca['nome'], 'inbox_id' => marca['caixa'] } })
-    ::Autonomia::Guide::CartaoDaCampanha::OndeEsta.new(conversa.account, dela, desde: Time.zone.parse(marca['em']))
+    ::Autonomia::Guide::CartaoDaCampanha::OndeEsta.new(conversa.account, dela, desde: Time.zone.parse(marca['em']), publico: marca['publico'])
   end
 
   # Um por vez, fora de transação: uma resposta nova pode estar com eles travados em outra ordem (`TrocaNaFila#travar`). Quem

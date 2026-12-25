@@ -93,7 +93,7 @@ class Autonomia::Guide::OutrasConversas
     return true unless CONFIRMADA.include?(turno.acao_estado)
     return false unless recente?(turno) || ainda_vai_sair?(turno.acao)
 
-    campanha = ::Autonomia::Guide::CartaoDaCampanha::OndeEsta.new(@turno.conversa.account, turno.acao, desde: turno.confirmada_em)
+    campanha = turno.onde_esta_a_campanha
     turno.acao_estado == ::Autonomia::Guide::Turno::ACAO_COMECOU || !campanha.de_campanha? || campanha.campanha.present? || de_email?(turno.acao)
   end
 

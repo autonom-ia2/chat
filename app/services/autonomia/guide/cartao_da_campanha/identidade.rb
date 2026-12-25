@@ -1,8 +1,9 @@
 # Qual campanha é a de um cartão, para saber se dois cartões mandam a mesma coisa (#4085). A que já existe é a do registro. A
 # nova é a de mesmo nome na mesma caixa, ou a que manda a mesma mensagem às mesmas pessoas na mesma hora: quando a pessoa não
-# dá um nome, o Guia inventa um em cada conversa.
+# dá um nome, o Guia inventa um em cada conversa. O mesmo nome para outras pessoas é outra campanha: ela pediu as duas.
 #
-# `marca` é o que fica guardado de uma campanha confirmada: do que ela diz e para quem, só o resumo cifrado.
+# `marca` é o que fica guardado de uma campanha confirmada: do que ela diz, só o resumo cifrado; de para quem, só os números das
+# etiquetas ou da lista.
 class Autonomia::Guide::CartaoDaCampanha::Identidade
   attr_reader :marca
 
@@ -14,7 +15,12 @@ class Autonomia::Guide::CartaoDaCampanha::Identidade
   def self.marcar(acao)
     campos = ::Autonomia::Guide::OutrasConversas.campos(acao)
     { 'id' => acao.dig('dados', 'caminho', 'id').presence&.to_s, 'nome' => campos['title'].presence&.to_s, 'caixa' => campos['inbox_id'].to_s,
-      'conteudo' => ::Autonomia::Guide::CartaoDaCampanha::Conteudo.new(acao, campos).resumo, 'hora' => hora(acao, campos)&.iso8601 }.compact
+      'conteudo' => ::Autonomia::Guide::CartaoDaCampanha::Conteudo.new(acao, campos).resumo, 'hora' => hora(acao, campos)&.iso8601,
+      'publico' => publico(acao, campos) }.compact
+  end
+
+  def self.publico(acao, campos)
+    ::Autonomia::Guide::CartaoDaCampanha::Publico.escolhido(campos['audience'], acao.dig('dados', 'corpo', 'campaign_import_id'))
   end
 
   # A que o cartão mostrou, já no fuso em que a campanha é lida.
@@ -35,6 +41,8 @@ class Autonomia::Guide::CartaoDaCampanha::Identidade
     marca['caixa'] == outra.marca['caixa'] && (mesmo_nome?(outra) || (mesmo_conteudo?(outra) && hora_futura == outra.hora_futura))
   end
 
+  def outro_publico?(outra) = ::Autonomia::Guide::CartaoDaCampanha::Publico.outro?(marca['publico'], outra.marca['publico'])
+
   # nil: é para agora, ou a hora já passou.
   def hora_futura
     hora = Time.zone.parse(marca['hora'].to_s)
@@ -44,6 +52,9 @@ class Autonomia::Guide::CartaoDaCampanha::Identidade
   private
 
   # Guardado como a campanha foi criada, para achá-la na conta; o espaço a mais não faz dela outra.
-  def mesmo_nome?(outra) = marca['nome'].present? && marca['nome'].strip == outra.marca['nome'].to_s.strip
+  def mesmo_nome?(outra)
+    marca['nome'].present? && marca['nome'].strip == outra.marca['nome'].to_s.strip && !outro_publico?(outra)
+  end
+
   def mesmo_conteudo?(outra) = marca['conteudo'].present? && marca['conteudo'] == outra.marca['conteudo']
 end

@@ -12,8 +12,8 @@ RSpec.describe Autonomia::Guide::OutrasConversas do
     allow(plataforma).to receive(:executar) do |_acao, dados|
       saidas << dados[:corpo].slice(:title, :scheduled_at).values.compact.join(' ')
       if dados[:corpo][:title]
-        create(:campaign, account: conta, inbox: caixa, title: dados[:corpo][:title], audience: [{ type: 'Label', id: 1 }],
-                          scheduled_at: 1.day.from_now)
+        create(:campaign, account: conta, inbox: caixa, title: dados[:corpo][:title], scheduled_at: 1.day.from_now,
+                          audience: dados[:corpo][:audience] || [{ type: 'Label', id: 1 }])
       end
       Autonomia::Guide::Acoes::Resultado.new(ok: true, mensagem: 'Pronto.')
     end
@@ -93,6 +93,24 @@ RSpec.describe Autonomia::Guide::OutrasConversas do
       nova = propor(sem_nome('Renovação por SMS', hora: amanha.utc, publico: '1'))
       expect(antiga.reload).to be_corrigida
       [antiga, nova].each { |turno| tocar(turno) }
+      expect(saidas.size).to eq(1)
+    end
+
+    it 'o mesmo nome para outras pessoas é outra campanha, aberta ou já confirmada', :aggregate_failures do
+      clientes = propor(sem_nome('Natal'))
+      fornecedores = propor(sem_nome('Natal', publico: 2))
+      expect(clientes.reload).not_to be_corrigida
+      [clientes, fornecedores].each { |turno| tocar(turno) }
+      expect(saidas.size).to eq(2)
+      expect(propor(sem_nome('Natal', publico: 3)).acao).not_to have_key('ja_foi')
+      expect(propor(sem_nome('Natal', publico: 2)).acao).to include('ja_foi' => true)
+    end
+
+    it 'a anotação que falha não impede o envio', :aggregate_failures do
+      propor(sem_nome('Natal'))
+      nova = propor(sem_nome('Natal'))
+      allow(described_class).to receive(:new).and_raise(ActiveRecord::QueryCanceled)
+      expect(tocar(nova).estado).to eq('feita')
       expect(saidas.size).to eq(1)
     end
 
