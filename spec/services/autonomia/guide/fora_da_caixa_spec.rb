@@ -15,8 +15,8 @@ RSpec.describe Autonomia::Guide::ForaDaCaixa do
                                      { caminho: { conversation_id: conversa.display_id }, corpo: { assignee_id: para.id, **corpo } })
   end
 
-  def passar_varias(*conversas, por: admin)
-    corpo = { type: 'Conversation', ids: conversas.map(&:display_id), fields: { assignee_id: caio.id } }
+  def passar_varias(*conversas, por: admin, tipo: 'Conversation')
+    corpo = { type: tipo, ids: conversas.map(&:display_id), fields: { assignee_id: caio.id } }
     Autonomia::Guide::Acoes.new(account: conta, user: por).executar('POST bulk_actions', { corpo: corpo })
   end
 
@@ -62,6 +62,10 @@ RSpec.describe Autonomia::Guide::ForaDaCaixa do
     atendente = create(:user, account: conta, role: :agent)
 
     expect(passar_varias(conversa, por: atendente).aviso).to be_nil
+  end
+
+  it 'em massa de contatos, não fala das conversas de mesmo número' do
+    expect(passar_varias(conversa, tipo: 'Contact').aviso).to be_nil
   end
 
   it 'a falha do aviso não impede passar a conversa', :aggregate_failures do

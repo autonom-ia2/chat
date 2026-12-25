@@ -48,7 +48,12 @@ class Autonomia::Guide::ForaDaCaixa
 
   def uma? = @caminho.key?(:conversation_id)
 
-  def quem = uma? ? @valores[:assignee_id] : @valores.dig(:fields, :assignee_id)
+  # Em massa, os números também podem ser de contatos (`BulkActionsController#normalized_type`).
+  def quem
+    return @valores[:assignee_id] if uma?
+
+    @valores.dig(:fields, :assignee_id) if @valores[:type].to_s.camelize == 'Conversation'
+  end
 
   def administra? = @account.account_users.find_by(user_id: pessoa.id).administrator?
 
