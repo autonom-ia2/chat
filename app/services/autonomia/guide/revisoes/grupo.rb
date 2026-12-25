@@ -9,8 +9,10 @@ class Autonomia::Guide::Revisoes::Grupo
   LISTAS = %w[conversations conversations/search].freeze
   FILTRO = 'conversations/filter'.freeze
   CARDS = 'crm/cards'.freeze
-  # Nestas, o item é a conversa, e o id dele é o número da tela.
-  DE_CONVERSAS = %w[conversations conversas].freeze
+  # Nestas, o item é a conversa, e o id dele é o número da tela. Nas outras o id é de outra coisa: num relatório, do atendente.
+  DE_CONVERSAS = %w[contacts/:contact_id/conversations companies/:company_id/conversations search/conversations
+                    relacionamentos/empresas/:id/conversas relacionamentos/pessoas/:id/conversas].freeze
+  VALORES = ::Autonomia::Guide::Revisoes::ValoresDosFiltros
   DENTRO = %w[conversation source_conversation].freeze
   # Tempo para começar a ler mais uma página: a pessoa está esperando a resposta.
   PRAZO = 30
@@ -26,7 +28,7 @@ class Autonomia::Guide::Revisoes::Grupo
   # -> o que vai em `where(id: ...)`.
   def conversas
     @conversas ||= como_a_pessoa { escolher }
-  rescue CustomExceptions::Base => e
+  rescue CustomExceptions::Base, VALORES::Estranho => e
     raise Recusado, e.message
   rescue ActiveRecord::RecordNotFound
     raise Recusado, "Um dos ids do grupo (#{@recurso}) não existe nesta conta."
@@ -50,7 +52,7 @@ class Autonomia::Guide::Revisoes::Grupo
 
   def escolher
     case @recurso
-    when *LISTAS then ids_de(::Autonomia::Guide::Revisoes::ListaDaTela.new(@user, conferidos).escopo)
+    when *LISTAS then ids_de(::Autonomia::Guide::Revisoes::ListaDaTela.new(@user, da_lista).escopo)
     when FILTRO then ids_de(::Autonomia::Guide::Revisoes::FiltroDaTela.new({ payload: condicoes }, @user, @account).escopo)
     when CARDS then cards.conversas_de(cards.da_lista(dos_cards))
     else @account.conversations.where(display_id: numeros).select(:id)
@@ -66,15 +68,22 @@ class Autonomia::Guide::Revisoes::Grupo
     recusa = consulta.parametros_recusados(@recurso, @parametros)
     raise Recusado, recusa if recusa
 
-    @parametros.with_indifferent_access
+    @parametros
   end
+
+  def da_lista = VALORES.new(conferidos, VALORES::DE_CONVERSAS).conferidos.with_indifferent_access
 
   def dos_cards
     filtros = @parametros.stringify_keys.except('page', 'per_page', 'sort', 'direction')
-    estranhos = filtros.keys - ::Autonomia::Guide::Revisoes::CardsDaPessoa::FILTROS
-    return filtros if estranhos.empty?
+    existem = ::Autonomia::Guide::Revisoes::CardsDaPessoa::FILTROS
+    estranhos = filtros.keys - existem
+    raise Recusado, "crm/cards não lê #{estranhos.join(', ')}. O que ele lê: #{existem.join(', ')}." if estranhos.any?
 
-    raise Recusado, "crm/cards não lê #{estranhos.join(', ')}. O que ele lê: #{::Autonomia::Guide::Revisoes::CardsDaPessoa::FILTROS.join(', ')}."
+    filtros = VALORES.new(filtros, VALORES::DE_CARDS).conferidos
+    fora = cards.fora_do_alcance(filtros)
+    return filtros if fora.empty?
+
+    raise Recusado, "O perfil de quem perguntou não filtra os cards por #{fora.join(', ')}."
   end
 
   def condicoes
@@ -115,7 +124,7 @@ class Autonomia::Guide::Revisoes::Grupo
     return [] unless item.is_a?(Hash)
 
     dentro = DENTRO.filter_map { |campo| item[campo]['id'] if item[campo].is_a?(Hash) }
-    proprio = item['id'] if DE_CONVERSAS.include?(@recurso.split('/').last)
+    proprio = item['id'] if DE_CONVERSAS.include?(@recurso)
     [proprio, item['conversation_id'], *Array(item['conversation_ids']), *dentro]
   end
 

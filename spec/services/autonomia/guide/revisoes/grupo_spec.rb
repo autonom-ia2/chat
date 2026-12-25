@@ -59,6 +59,17 @@ RSpec.describe Autonomia::Guide::Revisoes::Grupo do
 
       expect { ids(lista(vendedor: '7')) }.to raise_error(Autonomia::Guide::Revisoes::Selecao::Recusado, /vendedor/)
     end
+
+    it 'diz os valores que existem quando o valor não é da tela', :aggregate_failures do
+      [[{ conversation_type: 'sem resposta' }, /unattended/], [{ assignee_type: 'eu' }, /unassigned/], [{ inbox_id: 'WhatsApp' }, /número/]]
+        .each { |filtro, dito| expect { ids(lista(**filtro)) }.to raise_error(Autonomia::Guide::Revisoes::Selecao::Recusado, dito) }
+    end
+
+    it 'o número e o sim valem como na tela' do
+      conversa
+
+      expect([ids(lista(status: 'all', da_ia: 1)), ids(lista(status: 'all', da_ia: true))]).to eq([[], []])
+    end
   end
 
   it 'o filtro avançado da tela' do
@@ -91,6 +102,11 @@ RSpec.describe Autonomia::Guide::Revisoes::Grupo do
       expect(ids(cards(owner_id: admin.id.to_s))).to contain_exactly(dele.id, aberta.id)
     end
 
+    it 'diz os valores que existem quando o valor não é do CRM', :aggregate_failures do
+      expect { ids(cards(result: 'perdida')) }.to raise_error(Autonomia::Guide::Revisoes::Selecao::Recusado, /lost/)
+      expect { ids(cards(label_ids: 'vip')) }.to raise_error(Autonomia::Guide::Revisoes::Selecao::Recusado, /número/)
+    end
+
     it 'diz o filtro que o CRM não lê' do
       expect { ids(cards(vendedor: '7')) }.to raise_error(Autonomia::Guide::Revisoes::Selecao::Recusado, /vendedor.*owner_id/)
     end
@@ -111,6 +127,13 @@ RSpec.describe Autonomia::Guide::Revisoes::Grupo do
       expect(ids({ recurso: 'calls', parametros: {} })).to contain_exactly(primeira.id, segunda.id)
     end
 
+    it 'o id de um relatório é do atendente, e não de uma conversa' do
+      numero = conversa.display_id
+      allow(consulta).to receive(:json).and_return([{ 'id' => numero, 'name' => 'Ana' }])
+
+      expect(ids({ recurso: 'v2/reports/conversations', parametros: { type: 'agent' } })).to eq([])
+    end
+
     it 'devolve o motivo quando a pessoa não tem acesso à leitura' do
       allow(consulta).to receive(:json).and_raise(Autonomia::Guide::Consulta::Recusada, 'sem acesso a calls')
 
@@ -126,8 +149,16 @@ RSpec.describe Autonomia::Guide::Revisoes::Grupo do
     expect(selecao.ids).to eq([escolhida.id])
   end
 
+  it 'recusa a lista de conversas sem número, em vez de ler a conta inteira', :aggregate_failures do
+    conversa
+    [[0], ['a da Ana'], [nil]].each do |numeros|
+      expect { Autonomia::Guide::Revisoes::Selecao.new(account: account, user: admin, params: { 'conversas' => numeros }).ids }
+        .to raise_error(Autonomia::Guide::Revisoes::Selecao::Recusado, /números das conversas/)
+    end
+  end
+
   it 'recusa o grupo que não é um objeto JSON com o recurso', :aggregate_failures do
-    ['as perdidas', '[]', '{"parametros":{}}'].each do |grupo|
+    ['as perdidas', 'null', '[]', '{"parametros":{}}'].each do |grupo|
       expect { Autonomia::Guide::Revisoes::Selecao.new(account: account, user: admin, params: { grupo: grupo }).ids }
         .to raise_error(Autonomia::Guide::Revisoes::Selecao::Recusado, /objeto JSON/)
     end

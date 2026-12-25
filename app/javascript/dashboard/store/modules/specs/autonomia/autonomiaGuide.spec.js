@@ -206,6 +206,26 @@ describe('autonomiaGuide store — conversa guardada', () => {
     expect(textos()).toEqual(['quantos funis?', 'São 3.']);
   });
 
+  it('a resposta da leitura que falhou não repete a última coisa que a pessoa pediu', () => {
+    store.hidratar(
+      {
+        id: 9,
+        turnos: [
+          turno({ pergunta: 'mova os cards' }),
+          turno({
+            pedido_id: 'fim',
+            pergunta: '',
+            status: 'failed',
+            resposta: null,
+          }),
+        ],
+      },
+      { ...avisos, daLeitura: 'RESPONDA COM O QUE LEU' }
+    );
+
+    expect(store.messages.at(-1).repetir).toBe('RESPONDA COM O QUE LEU');
+  });
+
   it('retida e falha mostram o aviso da tela, e a pendente volta para buscar', () => {
     const pendente = store.hidratar(
       {

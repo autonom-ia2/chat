@@ -5,6 +5,7 @@
     },
     "REVISAO": {
       "CABECALHO": "{titulo} · {de} to {ate}",
+      "RESPONDER": "Answer me with what you read in the conversations.",
       "CARREGANDO": "Loading the review…",
       "NAO_CARREGOU": "I couldn't load the review. Check that your internet is working and tap Try again.",
       "SESSAO_TERMINOU": "Your session ended. Reload the page to sign in again.",
