@@ -79,7 +79,8 @@ class Autonomia::Guide::Revisoes::Lote
     leitor = conversa && ::Autonomia::Guide::Revisoes::Leitor.new(conversa)
     return avancar(nil) if leitor.nil? || leitor.vazia?
 
-    resultado = @revisor.revisar(conversa) { segurar_a_vaga }.merge('conversa_id' => conversa.id, 'numero' => conversa.display_id)
+    # nil: a conversa ficou sem texto entre a conferência e a leitura.
+    resultado = @revisor.revisar(conversa) { segurar_a_vaga }&.merge('conversa_id' => conversa.id, 'numero' => conversa.display_id)
     @seguidas = 0
     avancar(resultado)
   rescue ::Autonomia::Guide::Revisoes::Revisor::Falhou => e
