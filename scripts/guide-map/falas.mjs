@@ -1,4 +1,4 @@
-/* eslint-disable no-console -- script de linha de comando: o log do CI é a saída dele */
+/* eslint-disable no-console -- script de linha de comando: o log é a saída dele */
 // As falas da busca do Guia (issue #4082): como gente comum pede ajuda.
 //
 // O manual fala com as palavras da tela, e quem usa fala com as dela. Quando as
