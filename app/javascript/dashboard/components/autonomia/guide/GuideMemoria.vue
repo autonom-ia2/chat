@@ -10,7 +10,7 @@ import { useAnotacoesEmDia } from './useAnotacoesEmDia';
 
 // #933 — "O que eu sei": o que o Guia lembra da pessoa e da corretora. Dá para
 // corrigir no lugar e apagar com um toque: a linha fica riscada, com "Desfazer",
-// até a pessoa sair daqui. Vazio, ensina a primeira frase e deixa tocar num
+// até a pessoa mudar de conversa. Vazio, ensina a primeira frase e deixa tocar num
 // exemplo, que vai para o Guia.
 //
 // Também entra na resposta de "o que você sabe da minha empresa?" (`mostrar`): só o que ela quis ver.

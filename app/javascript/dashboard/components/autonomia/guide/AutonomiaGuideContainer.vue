@@ -1,6 +1,7 @@
 <script setup>
 import {
   ref,
+  shallowRef,
   computed,
   watch,
   nextTick,
@@ -248,9 +249,17 @@ const listasNasRespostas = computed(() => {
   });
   return listas;
 });
-// Uma por conversa e por conta.
-const listaDaConversa = computed(
-  () => [accountId.value, store.conversaAtual()] && novaListaAnotada()
+// Uma por conversa e por conta, a mesma da tela "O que o Guia anotou": o que ela começou numa continua na outra. A
+// conversa apagada em outra aba ganha outro id com as mesmas mensagens, e a lista continua.
+const listaDaConversa = shallowRef(novaListaAnotada());
+watch(
+  () => [accountId.value, store.conversaAtual(), messages[0]?.id],
+  ([conta, conversa, primeira], [contaAntes, conversaAntes, primeiraAntes]) => {
+    const outraConversa =
+      primeira !== primeiraAntes && (!primeira || conversa !== conversaAntes);
+    if (conta !== contaAntes || outraConversa)
+      listaDaConversa.value = novaListaAnotada();
+  }
 );
 // Ela pediu a mudança na conversa ("a cidade é Santos"), ou tocou em "Esquecer": a lista que está à vista acompanha.
 const atualizarListas = () => {
@@ -840,6 +849,9 @@ watch(
 watch(ocupado, trabalhando => {
   if (trabalhando) aoFim();
 });
+// A lista chega depois da resposta e muda a altura da conversa.
+const listaCarregou = () =>
+  naConversa.value.at(-1)?.acao ? mostrarDecisao() : acompanharResposta();
 
 // Esc fecha o painel de onde quer que o foco esteja (o painel é uma região
 // lateral, não um modal, então o foco pode estar fora dele).
@@ -1053,7 +1065,7 @@ const classeDoPainel = computed(() =>
         v-else-if="vendoMemoria"
         class="relative flex-1 flex px-4 py-4 overflow-y-auto"
       >
-        <GuideMemoria @perguntar="sendMessage" />
+        <GuideMemoria :lista="listaDaConversa" @perguntar="sendMessage" />
       </div>
 
       <!-- `isolate`: as camadas do cartão ficam aqui, e o menu do topo abre por cima. -->
@@ -1199,7 +1211,7 @@ const classeDoPainel = computed(() =>
                   :mostrar="listasNasRespostas[item.id]"
                   :lista="listaDaConversa"
                   @perguntar="sendMessage"
-                  @carregou="acompanharResposta"
+                  @carregou="listaCarregou"
                 />
               </div>
               <!-- Ação que não tem volta: a pessoa lê o que vai acontecer, com
