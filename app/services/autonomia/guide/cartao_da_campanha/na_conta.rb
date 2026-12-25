@@ -31,7 +31,7 @@ class Autonomia::Guide::CartaoDaCampanha::NaConta
   # A campanha que este "Sim" marcou, já anotada no turno (quem chama grava); nil quando ele não marcou nenhuma para depois.
   # `registro`: o número que a plataforma devolveu.
   def self.anotar(turno, registro)
-    campanha = criada(turno.conversa.account, turno.acao['nome'], turno.acao['dados'].to_h, registro)
+    campanha = criada(turno.conversa.account, *turno.acao.to_h.values_at('nome', 'dados'), registro)
     return unless para_depois?(campanha)
 
     turno.diagnostico = turno.diagnostico.to_h.merge(NO_TURNO => identidade(campanha))

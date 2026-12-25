@@ -3,6 +3,7 @@
 class Autonomia::Guide::CartaoDaCampanha::DoPasso < Autonomia::Guide::CartaoDaCampanha::NaConta
   # No passo: { tipo, id, publico, nome, cancelada }.
   NO_PASSO = 'campanha'.freeze
+  PODE_VER = 'campaign_view'.freeze
 
   # Só a que ficou para depois e que o Desfazer não alcança.
   def self.anotar(execucao, indice, acao, dados)
@@ -13,8 +14,11 @@ class Autonomia::Guide::CartaoDaCampanha::DoPasso < Autonomia::Guide::CartaoDaCa
     execucao.anotar_no_passo(indice, NO_PASSO => identidade(campanha).merge('nome' => nome_de(campanha))) if para_depois?(campanha)
   end
 
+  # nil também para quem não vê mais as Campanhas: fica a frase de quando foi feito, sem o que mudou nela depois.
   def self.da_execucao(execucao, indice)
-    new(execucao, indice) if indice.between?(0, execucao.passos.size - 1) && execucao.passos[indice][NO_PASSO].present?
+    return unless indice.between?(0, execucao.passos.size - 1) && execucao.passos[indice][NO_PASSO].present?
+
+    new(execucao, indice) if execucao.account.account_users.find_by(user_id: execucao.user_id)&.permission_granted?(PODE_VER)
   end
 
   def initialize(execucao, indice) # rubocop:disable Lint/MissingSuper

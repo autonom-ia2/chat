@@ -187,7 +187,6 @@
       "PARTIAL": "Part of this was deleted without a copy and cannot come back.",
       "UNDO_FAILED": "I could not undo this right now. Try again in a moment.",
       "CANCEL_CAMPAIGN": "Cancel campaign",
-      "CANCEL_CAMPAIGN_NAMED": "Cancel \"{name}\"",
       "CANCELING_CAMPAIGN": "Canceling…",
       "CANCEL_CAMPAIGN_FAILED": "I could not cancel it right now. Try again in a moment.",
       "CANCEL_CAMPAIGN_TOO_LATE": "It was too late to cancel.",

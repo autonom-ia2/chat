@@ -262,7 +262,7 @@ describe('GuideExecucao', () => {
     });
 
     // #4082 — pedidas direto, no meio de outras coisas do mesmo pedido.
-    it('duas no mesmo pedido: cada botão diz qual, cancela só ela, e o Desfazer continua', async () => {
+    it('duas no mesmo pedido: cada uma tem o seu botão, cancela só ela, e o Desfazer continua', async () => {
       const passo = (nome, indice, situacao) => ({
         acao: 'POST campaigns',
         frase: `${nome} ${situacao}.`,
@@ -287,11 +287,14 @@ describe('GuideExecucao', () => {
         data: { execucao: pedido('apagada') },
       });
       const wrapper = montar({ execucao: pedido('marcada') });
-      expect(
-        wrapper.findAll('[data-cancelar-campanha]').map(um => um.text())
-      ).toEqual([
-        'AUTONOMIA_GUIDE.DONE.CANCEL_CAMPAIGN_NAMED',
-        'AUTONOMIA_GUIDE.DONE.CANCEL_CAMPAIGN_NAMED',
+      const comBotao = () =>
+        wrapper
+          .findAll('li')
+          .filter(um => um.find('[data-cancelar-campanha]').exists())
+          .map(um => um.text());
+      expect(comBotao()).toEqual([
+        expect.stringContaining('Natal marcada.'),
+        expect.stringContaining('Ano novo marcada.'),
       ]);
 
       await botao(wrapper).trigger('click');
@@ -301,9 +304,9 @@ describe('GuideExecucao', () => {
         [execucao().id, 1],
       ]);
       expect(wrapper.text()).toContain('Natal apagada.');
-      expect(
-        wrapper.findAll('[data-cancelar-campanha]').map(um => um.text())
-      ).toEqual(['AUTONOMIA_GUIDE.DONE.CANCEL_CAMPAIGN']);
+      expect(comBotao()).toEqual([
+        expect.stringContaining('Ano novo marcada.'),
+      ]);
       expect(wrapper.text()).toContain('AUTONOMIA_GUIDE.DONE.UNDO');
       expect(wrapper.find('[role="alert"]').exists()).toBe(false);
     });

@@ -9,6 +9,7 @@ import useAutonomiaGuideStore, {
   motivoUtilizavel,
 } from 'dashboard/store/modules/autonomiaGuide';
 import Button from 'dashboard/components-next/button/Button.vue';
+import BotoesDaCampanha from './BotoesDaCampanha.vue';
 
 // O que o Guia FEZ num turno (#855), com o botão de desfazer. O Guia age sem
 // pedir confirmação; o que protege a conta é poder voltar atrás por 5 dias.
@@ -71,6 +72,7 @@ watch(
 const desfazendo = ref(false);
 // A campanha que está sendo cancelada agora.
 const cancelando = ref(null);
+const ocupado = computed(() => desfazendo.value || Boolean(cancelando.value));
 const erro = ref('');
 const desfechoRef = ref(null);
 const passosRef = ref(null);
@@ -106,9 +108,6 @@ const naoVai = passo =>
   ['cancelada', 'apagada'].includes(campanhaDe(passo)?.situacao);
 const parou = passo =>
   ['pausada', 'falhou', 'sem_data'].includes(campanhaDe(passo)?.situacao);
-const campanhas = computed(() =>
-  passos.value.map(campanhaDe).filter(item => item?.cancela || item?.tela)
-);
 // #4085: a mensagem que já saiu, o que foi apagado de vez. A pessoa pediu, e o
 // Desfazer não alcança: a tela diz no próprio passo.
 const semVolta = computed(() =>
@@ -179,9 +178,7 @@ const situacaoDe = passo => {
       : '';
   return voltou(passo) ? t('AUTONOMIA_GUIDE.DONE.STEP_UNDONE') : '';
 };
-const podeDesfazer = computed(
-  () => atual.value.desfazivel && !desfazendo.value && !cancelando.value
-);
+const podeDesfazer = computed(() => atual.value.desfazivel && !ocupado.value);
 
 const verELigar = id =>
   router.push({
@@ -192,7 +189,7 @@ const verELigar = id =>
 
 // Um toque cancela. O servidor devolve a campanha como ela ficou: se não deu, o botão continua.
 const cancelarCampanha = async campanha => {
-  if (desfazendo.value || cancelando.value) return;
+  if (ocupado.value) return;
   cancelando.value = campanha;
   erro.value = '';
   const { passo } = campanha;
@@ -220,15 +217,6 @@ const cancelarCampanha = async campanha => {
   } finally {
     cancelando.value = null;
   }
-};
-
-// Com mais de uma, o botão diz qual.
-const rotuloDoCancelar = campanha => {
-  if (cancelando.value === campanha)
-    return t('AUTONOMIA_GUIDE.DONE.CANCELING_CAMPAIGN');
-  return campanhas.value.length > 1
-    ? t('AUTONOMIA_GUIDE.DONE.CANCEL_CAMPAIGN_NAMED', { name: campanha.nome })
-    : t('AUTONOMIA_GUIDE.DONE.CANCEL_CAMPAIGN');
 };
 
 const desfazer = async () => {
@@ -282,7 +270,7 @@ const desfazer = async () => {
           :class="iconeDo(passo)"
           aria-hidden="true"
         />
-        <span>
+        <div class="min-w-0">
           <span v-if="!voltou(passo) && !campanhaDe(passo)" class="sr-only">
             {{
               passo.ok
@@ -298,7 +286,14 @@ const desfazer = async () => {
           >
             {{ situacaoDe(passo) }}
           </span>
-        </span>
+          <BotoesDaCampanha
+            v-if="passo.campanha"
+            :campanha="passo.campanha"
+            :cancelando="cancelando === passo.campanha"
+            :ocupado="ocupado"
+            @cancelar="cancelarCampanha(passo.campanha)"
+          />
+        </div>
       </li>
     </ul>
     <p
@@ -386,33 +381,13 @@ const desfazer = async () => {
     <p v-if="erro" role="alert" class="mt-2 mb-0 text-sm text-n-ruby-11">
       {{ erro }}
     </p>
-    <div
-      v-for="campanha in campanhas"
-      :key="campanha.passo"
-      class="flex flex-wrap gap-3 mt-2"
-    >
-      <Button
-        v-if="campanha.cancela"
-        data-cancelar-campanha
-        :label="rotuloDoCancelar(campanha)"
-        :is-loading="cancelando === campanha"
-        :aria-disabled="desfazendo || Boolean(cancelando)"
-        icon="i-lucide-undo-2"
-        class="min-h-11"
-        slate
-        faded
-        @click="cancelarCampanha(campanha)"
-      />
-      <Button
-        v-if="campanha.tela"
-        data-ver-campanha
-        :label="$t('AUTONOMIA_GUIDE.DONE.SEE_CAMPAIGN')"
-        class="min-h-11"
-        slate
-        faded
-        @click="router.push({ name: campanha.tela, params: { accountId } })"
-      />
-    </div>
+    <BotoesDaCampanha
+      v-if="atual.campanha"
+      :campanha="atual.campanha"
+      :cancelando="cancelando === atual.campanha"
+      :ocupado="ocupado"
+      @cancelar="cancelarCampanha(atual.campanha)"
+    />
     <div v-if="atual.desfazivel" class="flex flex-wrap items-center gap-2 mt-2">
       <Button
         :label="
