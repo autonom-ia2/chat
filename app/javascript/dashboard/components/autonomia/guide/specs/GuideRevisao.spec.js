@@ -70,9 +70,9 @@ const categorias = [
   { nome: null, outros: true, conversas: [{ numero: 15, motivo: 'Outro' }] },
 ];
 
-const montar = () =>
+const montar = (props = {}) =>
   mount(GuideRevisao, {
-    props: { revisaoId: 3 },
+    props: { revisaoId: 3, ...props },
     global: {
       stubs: {
         Spinner: { template: '<span data-spinner />' },
@@ -164,6 +164,28 @@ describe('GuideRevisao', () => {
     expect(wrapper.emitted('concluiu')).toEqual([['p-fim']]);
   });
 
+  // #4082 — a resposta já diz o que mais pesou: o cartão fica com a lista.
+  it('quando a resposta do Guia chega, o cartão para de repetir os motivos', async () => {
+    AutonomiaGuideAPI.revisao.mockResolvedValue({
+      data: revisao({
+        status: 'concluida',
+        faltam: 0,
+        resposta: 'p-fim',
+        categorias,
+      }),
+    });
+    const wrapper = montar({ respondidos: ['p-outro'] });
+    await flushPromises();
+    expect(wrapper.find('[data-conclusao]').exists()).toBe(true);
+    expect(wrapper.text()).toContain('MOTIVOS.TITULO');
+
+    await wrapper.setProps({ respondidos: ['p-outro', 'p-fim'] });
+    expect(wrapper.find('[data-conclusao]').exists()).toBe(false);
+    expect(wrapper.text()).not.toContain('MOTIVOS.TITULO');
+    expect(wrapper.text()).toContain('MOTIVOS.TOQUE');
+    expect(wrapper.text()).toContain('Demora na resposta');
+  });
+
   it('sem período escolhido, o cabeçalho é só o título', async () => {
     AutonomiaGuideAPI.revisao.mockResolvedValue({
       data: revisao({ de: null, ate: null }),
@@ -195,6 +217,9 @@ describe('GuideRevisao', () => {
     expect(links[0].text()).not.toContain('11');
     expect(links[1].text()).toContain('MOTIVOS.CONVERSA:{"numero":12}');
     expect(wrapper.text()).toContain('Esperou dois dias');
+    // Lista curta: está inteira na tela, e tocar no motivo já a fecha.
+    expect(wrapper.text()).not.toContain('MOTIVOS.MOSTRANDO');
+    expect(wrapper.text()).not.toContain('MOTIVOS.FECHAR');
   });
 
   it('acima de 300, resume as lidas e oferece ler mais 300', async () => {
