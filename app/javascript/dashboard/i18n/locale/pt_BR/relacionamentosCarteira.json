@@ -239,7 +239,7 @@
         "PALAVRAS_ENVIADAS": "Mensagem enviada na conversa.",
         "PROPOSTA_ENVIADA": "Proposta enviada ao cliente.",
         "NAO_PODE_ENVIAR_A_PROPOSTA": "Você não pode enviar esta proposta. Quem envia precisa poder alterar a pessoa e ver o card da renovação no CRM.",
-        "E_A_APOLICE": "Certo, é a apólice. O agente vai tentar responder com ela. O que ele não souber, a equipe responde."
+        "E_A_APOLICE": "Certo, é a apólice. O agente vai tentar responder com ela. O resto, a equipe responde."
       },
       "DADOS": {
         "TITULO": "Dados do seguro",
@@ -744,7 +744,7 @@
       "AINDA_LENDO": "Ainda estou lendo o PDF. Deixe esta janela aberta até eu terminar.",
       "DUVIDA": {
         "TITULO": "Este PDF é a apólice?",
-        "APOIO": "Fiquei em dúvida. Se for, eu guardo e o agente tenta responder ao cliente com ele. O que ele não souber, a equipe responde.",
+        "APOIO": "Fiquei em dúvida. Se for, eu guardo e o agente tenta responder com este PDF. O resto, a equipe responde.",
         "GUARDAR": "É a apólice, guardar"
       }
     },
@@ -956,6 +956,7 @@
       },
       "ITEM": {
         "TITULO": "PDF {posicao}",
+        "PREENCHA": "Preencha os dados do seguro.",
         "FALTAM": "Não achei isto. Escreva para trazer este seguro, ou deixe o PDF de fora.",
         "SALVAR": "Salvar o que escrevi",
         "FALTA_CAMPO": {

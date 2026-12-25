@@ -48,7 +48,6 @@ const dialogo = useTemplateRef('dialogo');
 const dialogoDeTroca = useTemplateRef('dialogoDeTroca');
 const tituloNaTela = useTemplateRef('tituloNaTela');
 const lendoNaTela = useTemplateRef('lendoNaTela');
-const perguntaNaTela = useTemplateRef('perguntaNaTela');
 const idDoTitulo = useId();
 const pdf = useAnexarPdf(props.fonte);
 // O arquivo escolhido para entrar no lugar do que está guardado, à espera do
@@ -88,18 +87,16 @@ const temEscolha = computed(() => pdf.escolhidos.value.length > 0);
 const titulo = computed(() => {
   if (!pdf.seguro.value) return '';
   if (comparando.value) return tp('MUDOU.TITULO');
+  if (pdf.emDuvida.value && !ocupado.value) return tp('DUVIDA.TITULO');
   return tp(tinhaPdf.value ? 'TITULO_OUTRO' : 'TITULO', {
     tipo: textos.tipo(pdf.seguro.value),
   });
 });
 
-watch(
-  () => pdf.etapa.value,
-  async () => {
-    await nextTick();
-    (lendoNaTela.value ?? perguntaNaTela.value ?? tituloNaTela.value)?.focus();
-  }
-);
+watch([() => pdf.etapa.value, ocupado], async () => {
+  await nextTick();
+  (lendoNaTela.value ?? tituloNaTela.value)?.focus();
+});
 
 const terminar = guardado => {
   if (!guardado) return;
@@ -192,10 +189,9 @@ defineExpose({
         data-carteira="guardando-pdf"
         role="status"
         aria-busy="true"
-        class="p-8 mt-5 mb-0 text-lg text-center border rounded-3xl border-n-weak bg-n-solid-1 text-n-slate-12"
+        class="p-8 mt-5 mb-0 text-lg text-center border outline-none rounded-3xl border-n-weak bg-n-solid-1 text-n-slate-12"
       >
         <span
-          v-if="!pdf.guardando.value"
           aria-hidden="true"
           class="block mx-auto mb-3 i-lucide-loader-circle size-6 text-n-blue-11 animate-spin motion-reduce:animate-none"
         />
@@ -242,16 +238,9 @@ defineExpose({
       <div
         v-else-if="pdf.emDuvida.value"
         data-carteira="pdf-em-duvida"
-        class="flex flex-col gap-6 mt-5"
+        class="flex flex-col gap-6 mt-2"
       >
         <div class="flex flex-col gap-2">
-          <h4
-            ref="perguntaNaTela"
-            tabindex="-1"
-            class="m-0 text-xl font-semibold outline-none text-n-slate-12"
-          >
-            {{ tp('DUVIDA.TITULO') }}
-          </h4>
           <p class="m-0 text-base text-n-slate-11">
             {{ tp('DUVIDA.APOIO') }}
           </p>

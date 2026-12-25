@@ -313,6 +313,7 @@ const guardar = async pedido => {
       <template v-else-if="emDuvida">
         <Button
           size="lg"
+          class="!basis-full sm:!basis-auto"
           data-carteira="e-a-apolice"
           :label="td('DUVIDA.E_A_APOLICE')"
           @click="seguro.dizerQueE()"
@@ -322,12 +323,14 @@ const guardar = async pedido => {
           slate
           faded
           size="lg"
+          class="!basis-full sm:!basis-auto"
           data-carteira="escolher-outro-pdf"
           :label="td('OUTRO_ARQUIVO')"
           @click="seguro.outroArquivo()"
         />
         <EscolherPdf
           v-else
+          class="!basis-full sm:!basis-auto"
           :rotulo="td('OUTRO_ARQUIVO')"
           @arquivo="escolher({ arquivo: $event })"
         />

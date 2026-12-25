@@ -239,7 +239,7 @@
         "PALAVRAS_ENVIADAS": "Message sent in the conversation.",
         "PROPOSTA_ENVIADA": "Proposal sent to the client.",
         "NAO_PODE_ENVIAR_A_PROPOSTA": "You cannot send this proposal. Whoever sends it must be able to change the person and see the renewal card in the CRM.",
-        "E_A_APOLICE": "Got it, it is the policy. The agent will try to answer with it. What it does not know, the team answers."
+        "E_A_APOLICE": "Got it, it is the policy. The agent will try to answer with it. The team answers the rest."
       },
       "DADOS": {
         "TITULO": "Policy details",
@@ -744,7 +744,7 @@
       "AINDA_LENDO": "I am still reading the PDF. Keep this window open until I finish.",
       "DUVIDA": {
         "TITULO": "Is this PDF the policy?",
-        "APOIO": "I was not sure. If it is, I save it and the agent tries to answer the client with it. What it does not know, the team answers.",
+        "APOIO": "I was not sure. If it is, I save it and the agent tries to answer with this PDF. The team answers the rest.",
         "GUARDAR": "It is the policy, save it"
       }
     },
@@ -956,6 +956,7 @@
       },
       "ITEM": {
         "TITULO": "PDF {posicao}",
+        "PREENCHA": "Fill in the policy details.",
         "FALTAM": "I could not find this. Type it to bring this policy, or leave the PDF out.",
         "SALVAR": "Save what I typed",
         "FALTA_CAMPO": {

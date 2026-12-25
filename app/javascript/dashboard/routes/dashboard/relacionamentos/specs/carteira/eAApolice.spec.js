@@ -41,7 +41,8 @@ let tela;
 beforeEach(() => {
   URL.createObjectURL = vi.fn(() => 'blob:apolice');
   URL.revokeObjectURL = vi.fn();
-  // O jsdom não abre <dialog>.
+  // O jsdom não abre <dialog> nem rola a tela.
+  Element.prototype.scrollIntoView = vi.fn();
   HTMLDialogElement.prototype.showModal = vi.fn();
   HTMLDialogElement.prototype.close = vi.fn();
 });
@@ -169,6 +170,7 @@ describe('vários PDFs', () => {
       props: { item: item(), arquivo: ARQUIVO },
     });
     expect(tela.text()).toContain(PERGUNTA);
+    expect(tela.text()).toContain('apolice.pdf');
     expect(tela.find(marca('ver-pdf-escolhido')).exists()).toBe(true);
 
     await tela.find(marca('e-a-apolice')).trigger('click');
@@ -179,6 +181,8 @@ describe('vários PDFs', () => {
     });
     await flushPromises();
     expect(tela.text()).not.toContain(PERGUNTA);
+    expect(tela.text()).toContain('Preencha os dados do seguro.');
+    expect(tela.element.scrollIntoView).toHaveBeenCalled();
     expect(tela.find(marca('ver-pdf-escolhido')).exists()).toBe(true);
     expect(document.activeElement.id).toContain('seguradora');
   });
