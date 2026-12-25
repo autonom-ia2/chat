@@ -44,13 +44,24 @@ RSpec.describe Autonomia::Guide::CartaoDaCampanha::CaixaDoPedido do
     expect(proposta[:dados][:corpo]).to include(channel: 'whatsapp_cloud')
   end
 
-  %w[sms whatsapp whatsapp_api email].each do |canal|
+  # O caso visto no ar: uma pessoa no público, e o cartão dizia "ninguém" e tirava o botão de mandar.
+  %w[sms whatsapp whatsapp_api email inventado].each do |canal|
     it "canal que não combina com a caixa (#{canal}) vira o da caixa", :aggregate_failures do
       proposta = propor({ channel: canal, campaign_import_id: publico.id, campaign: campanha.merge(inbox_id: oficial.id) })
 
       expect(proposta[:dados][:corpo]).to include(channel: 'whatsapp_cloud')
       expect(proposta[:descricao][:frase]).to eq('Mandar para até 1 pessoa agora.')
+      expect(proposta[:descricao]).not_to include(:conserto)
     end
+  end
+
+  it 'canal ligado sem a conta gravada não vira ninguém', :aggregate_failures do
+    oficial
+    sem_conta = publico_com({ 'whatsapp' => { 'enabled' => true } })
+    descricao = propor({ campaign_import_id: sem_conta.id, campaign: campanha })[:descricao]
+
+    expect(descricao[:detalhe]).to include('Para quem: Clientes')
+    expect(descricao).not_to include(:conserto)
   end
 
   it 'canal e público dentro da campanha vão para onde a plataforma lê', :aggregate_failures do

@@ -370,6 +370,13 @@ pt_BR:
           escolhida: 'As outras pessoas recebem a versão %{versao}, que já foi escolhida.'
         todos: '%{pessoas}, de todos os seus contatos'
         menos: 'menos quem tem a etiqueta %{nomes}'
+        sem_conta:
+          todos: 'todos os seus contatos (não deu para contar agora)'
+          etiquetas:
+            one: 'quem tem a etiqueta %{nomes} (não deu para contar agora)'
+            other: 'quem tem as etiquetas %{nomes} (não deu para contar agora)'
+          lista: 'quem está na lista desta campanha (não deu para contar agora)'
+          faltam: 'quem ainda não recebeu (não deu para contar agora)'
         publico: '%{pessoas} do público %{nome}'
         ate_pessoas:
           one: 'até 1 pessoa'

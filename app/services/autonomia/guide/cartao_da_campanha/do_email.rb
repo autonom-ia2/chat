@@ -21,12 +21,7 @@ class Autonomia::Guide::CartaoDaCampanha::DoEmail < Autonomia::Guide::CartaoDaCa
 
   # Quem falta receber. Antes do primeiro envio a lista é refeita pelo público salvo: conta como ela vai ficar.
   def para_quem
-    total = campanha.email_campaign_recipients.pending.count
-    if envia?
-      mudanca = ::CampaignJourney::EmailAudienceRecipients.new(campanha).preview
-      total = [total + mudanca[:to_add] - mudanca[:to_remove], 0].max
-    end
-    faltam(total, ja_saiu: campanha.email_campaign_recipients.where.not(sent_at: nil).exists?)
+    faltam(contar { quantos_faltam }, ja_saiu: campanha.email_campaign_recipients.where.not(sent_at: nil).exists?)
   end
 
   # Um e-mail só com imagens não tem texto para mostrar, e pode sair.
@@ -49,6 +44,14 @@ class Autonomia::Guide::CartaoDaCampanha::DoEmail < Autonomia::Guide::CartaoDaCa
   def mensagem = legivel(texto_do_corpo).truncate(COMECO, separator: ' ', omission: '…')
 
   private
+
+  def quantos_faltam
+    total = campanha.email_campaign_recipients.pending.count
+    return total unless envia?
+
+    mudanca = ::CampaignJourney::EmailAudienceRecipients.new(campanha).preview
+    [total + mudanca[:to_add] - mudanca[:to_remove], 0].max
+  end
 
   def hora = (Time.zone.parse(@valores['scheduled_at'].to_s) if @acao.end_with?('/schedule') && @valores['scheduled_at'].present?)
 

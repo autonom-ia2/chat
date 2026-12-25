@@ -370,6 +370,13 @@ en:
           escolhida: 'The others get version %{versao}, which was already chosen.'
         todos: '%{pessoas}, out of all your contacts'
         menos: 'except whoever has the label %{nomes}'
+        sem_conta:
+          todos: 'all your contacts (could not count them right now)'
+          etiquetas:
+            one: 'whoever has the label %{nomes} (could not count them right now)'
+            other: 'whoever has the labels %{nomes} (could not count them right now)'
+          lista: 'whoever is on the list of this campaign (could not count them right now)'
+          faltam: 'whoever has not received it yet (could not count them right now)'
         publico: '%{pessoas} from the audience %{nome}'
         ate_pessoas:
           one: 'up to 1 person'

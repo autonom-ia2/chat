@@ -22,10 +22,16 @@ module Autonomia::Guide::CartaoDaCampanha::Publico
     return ninguem_escolhido unless todos || dentro.any?
 
     fora = titulos(itens, FORA)
-    total = quantas_recebem(escolhidos(dentro, fora, todos), caixa)
-    return ninguem(('com_etiqueta' unless todos), count: dentro.size, nomes: entre_aspas(dentro)) if total.zero?
+    total = contar { quantas_recebem(escolhidos(dentro, fora, todos), caixa) }
+    menos(quem_recebe(dentro, todos, total), fora)
+  end
 
-    menos(quem_recebe(dentro, todos, ate(total)), fora)
+  # A conta que falhou ou demorou demais é nil, e nunca zero: o cartão segue, com quem recebe e sem o número.
+  def contar
+    yield
+  rescue ActiveRecord::ActiveRecordError => e
+    Rails.logger.warn("[autonomia][guide][campanha] account=#{@account.id} sem a conta de pessoas: #{e.class}")
+    nil
   end
 
   # nil ao mandar: o cartão pede o público em vez de mostrar o resto.
@@ -44,9 +50,15 @@ module Autonomia::Guide::CartaoDaCampanha::Publico
     caixa ? itens : itens.select { |item| item[:type] == 'Label' }
   end
 
-  def quem_recebe(dentro, todos, pessoas)
-    todos ? texto('todos', pessoas: pessoas) : texto('etiquetas', count: dentro.size, nomes: entre_aspas(dentro), pessoas: pessoas)
+  def quem_recebe(dentro, todos, total)
+    etiquetas = { count: dentro.size, nomes: entre_aspas(dentro) }
+    return sem_conta(todos, etiquetas) if total.nil?
+    return ninguem(('com_etiqueta' unless todos), **etiquetas) if total.zero?
+
+    todos ? texto('todos', pessoas: ate(total)) : texto('etiquetas', **etiquetas, pessoas: ate(total))
   end
+
+  def sem_conta(todos, etiquetas) = todos ? texto('sem_conta.todos') : texto('sem_conta.etiquetas', **etiquetas)
 
   def titulos(itens, tipo)
     ids = itens.filter_map { |item| item[:id] if item[:type] == tipo }
@@ -111,6 +123,7 @@ module Autonomia::Guide::CartaoDaCampanha::Publico
 
   # "que ainda não receberam" só quando uma parte já recebeu: antes disso, parece que alguém vai receber de novo.
   def faltam(total, ja_saiu:)
+    return texto(ja_saiu ? 'sem_conta.faltam' : 'sem_conta.lista') if total.nil?
     return ninguem if total.zero?
 
     pessoas = ate(total)

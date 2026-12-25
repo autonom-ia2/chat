@@ -93,6 +93,17 @@ RSpec.describe Autonomia::Guide::CartaoDaCampanha do
       expect(texto.keys).not_to include(:alcance)
     end
 
+    it 'conta que falha ou demora não vira ninguém: diz quem recebe, e dá para mandar', :aggregate_failures do
+      pessoa('Ana', '+5511911110001')
+      allow(Contact).to receive(:campaign_reachable).and_raise(ActiveRecord::QueryCanceled)
+      texto = descrever('POST campaigns', corpo: corpo.except(:scheduled_at))
+
+      expect(texto[:frase]).to eq('Mandar a campanha "Natal" agora.')
+      expect(texto[:detalhe]).to include('Para quem: quem tem a etiqueta "vip" (não deu para contar agora)', 'Tem presente.')
+      expect(texto.keys).not_to include(:conserto, :alcance)
+      expect(texto.values.join).not_to include('ninguém')
+    end
+
     it 'não monta campanha na conta nem revela caixa ou etiqueta de outra conta', :aggregate_failures do
       outra = create(:account)
       corpo_de_fora = corpo.merge(inbox_id: create(:inbox, account: outra, name: 'Caixa alheia').id,
@@ -442,6 +453,14 @@ RSpec.describe Autonomia::Guide::CartaoDaCampanha do
 
       expect(conserto).to include(rotulo: 'Dizer quem recebe')
       expect(conserto.keys).not_to include(:mesmo_assim)
+    end
+
+    it 'e-mail com a conta que falha não vira ninguém', :aggregate_failures do
+      allow(CampaignJourney::EmailAudienceRecipients).to receive(:new).and_raise(ActiveRecord::QueryCanceled)
+      texto = descrever('POST email_campaigns/campaigns/:id/send_now', caminho: { id: email.id })
+
+      expect(texto[:detalhe]).to include('Para quem: quem está na lista desta campanha (não deu para contar agora)')
+      expect(texto.keys).not_to include(:conserto)
     end
 
     it 'ao retomar, conta só quem ainda não recebeu' do

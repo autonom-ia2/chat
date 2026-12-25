@@ -68,12 +68,16 @@ class Autonomia::Guide::CartaoDaCampanha::DaJornada < Autonomia::Guide::CartaoDa
   def sorteados
     return unless publico && CANAIS.key?(@valores['channel'])
 
-    recebem = ::CampaignJourney::RecipientPreview.new(
+    recebem = contar { previa.receive_ids.size }
+    recebem - (recebem * inteiro(@valores['grupo_de_controle_pct']).to_i / 100) if recebem
+  end
+
+  def previa
+    ::CampaignJourney::RecipientPreview.new(
       publico, channel: @valores['channel'], message_body: texto_da_mensagem,
                variable_bindings: campos(@valores['variable_bindings']).select { |_, ligacao| ligacao.is_a?(Hash) },
                variable_defaults: preenchidos(@valores['variable_defaults'])
-    ).receive_ids.size
-    recebem - (recebem * inteiro(@valores['grupo_de_controle_pct']).to_i / 100)
+    )
   end
 
   def variaveis = do_publico(@valores['variable_bindings'], @valores['variable_defaults'])
