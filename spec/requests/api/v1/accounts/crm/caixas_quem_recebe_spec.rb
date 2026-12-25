@@ -95,8 +95,8 @@ RSpec.describe 'CRM Caixas no CRM: quem recebe', type: :request do
 
     before { account.enable_features!('agente_so_informa') }
 
-    def ligar(funil, ai: {}, **handoff)
-      funil.update!(metadata: funil.metadata.deep_merge('ai' => { 'handoff' => { 'enabled' => true }.merge(handoff.stringify_keys) }.merge(ai)))
+    def ligar(funil, ajustes: {}, **handoff)
+      funil.update!(metadata: funil.metadata.deep_merge('ai' => { 'handoff' => { 'enabled' => true }.merge(handoff.stringify_keys) }.merge(ajustes)))
     end
 
     it 'lists the funnels where the agent does not call the team' do
@@ -106,7 +106,7 @@ RSpec.describe 'CRM Caixas no CRM: quem recebe', type: :request do
     end
 
     it 'counts a funnel with its AI off as not calling the team' do
-      ligar(vendas.first, ai: { 'enabled' => false })
+      ligar(vendas.first, ajustes: { 'enabled' => false })
       ligar(pos_venda.first)
 
       expect(quem_recebe['sem_passagem']).to eq(['triagem', vendas.first.id])

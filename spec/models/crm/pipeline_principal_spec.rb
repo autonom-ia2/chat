@@ -44,7 +44,7 @@ RSpec.describe Crm::Pipeline do
     expect(principais).to eq(['Suporte'])
   end
 
-  context 'com a conta antiga, que tem dois principais' do
+  describe 'conta antiga, com dois principais' do
     let!(:vendas) { funil('Vendas') }
     let!(:suporte) { funil('Suporte').tap { |novo| novo.update_columns(is_default: true) } } # rubocop:disable Rails/SkipsModelValidations
 
