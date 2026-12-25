@@ -82,10 +82,17 @@ class Autonomia::Guide::Memorias::Feitos
   # As ideias do Guia que viraram cartão e a pessoa aceitou. O que ela pediu está nas execuções, acima.
   def confirmados
     a_vista(turnos.where.not(acao_estado: [nil, ::Autonomia::Guide::Turno::ACAO_CANCELADA]).order(created_at: :desc)).first(MAX_ITENS).map do |turno|
-      feita = turno.acao_estado == ::Autonomia::Guide::Turno::ACAO_FEITA
-      Feito.new(turno.updated_at, @linha.frase_da_acao(turno),
-                feita ? 'ideia sua, que a pessoa aceitou no cartão; foi feito' : 'ideia sua, que a pessoa aceitou no cartão; não deu certo')
+      Feito.new(turno.updated_at, @linha.frase_da_acao(turno), "ideia sua, que a pessoa aceitou no cartão; #{desfecho_do_sim(turno)}")
     end
+  end
+
+  def desfecho_do_sim(turno)
+    return 'não deu certo' unless turno.acao_estado == ::Autonomia::Guide::Turno::ACAO_FEITA
+
+    execucao = ::Autonomia::Guide::Execucao.find_by(id: turno.diagnostico.to_h[::Autonomia::Guide::PassoDoSim::NO_TURNO])
+    return 'foi feito' unless execucao&.desfeita?
+
+    "foi #{desfecho(execucao, { 'ok' => true })}"
   end
 
   TAREFA = {

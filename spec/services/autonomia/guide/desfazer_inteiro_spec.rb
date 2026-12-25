@@ -34,6 +34,42 @@ RSpec.describe 'Desfazer inteiro do Guia' do
       Labels::UpdateJob.perform_now('nova', 'antiga', conta.id)
     end
 
+    describe 'apagada' do
+      let(:apagada_em) { Time.current }
+
+      def apagar
+        gravando { etiqueta.destroy! }
+        apagada_em
+      end
+
+      def plataforma_tira
+        Labels::RemoveAssociationsJob.perform_now(label_title: 'antiga', account_id: conta.id, label_deleted_at: apagada_em)
+      end
+
+      def etiquetas = [Conversation.find(conversa.id).label_list, Contact.find(contato.id).label_list]
+
+      it 'volta com as conversas e os contatos que a usavam, sem avisar ninguém', :aggregate_failures do
+        apagar
+        plataforma_tira
+        expect(etiquetas).to eq([[], []])
+
+        expect { perform_enqueued_jobs(only: Autonomia::Guide::DevolverEtiquetaJob) { desfazer } }.not_to(change(Message, :count))
+
+        expect(conta.labels.find(etiqueta.id).title).to eq('antiga')
+        expect(etiquetas).to eq([['antiga'], ['antiga']])
+        expect(Conversation.find(conversa.id).cached_label_list_array).to eq(['antiga'])
+      end
+
+      it 'desfeita antes de a plataforma tirar, ninguém a perde nem a ganha duas vezes', :aggregate_failures do
+        apagar
+        perform_enqueued_jobs(only: Autonomia::Guide::DevolverEtiquetaJob) { desfazer }
+        plataforma_tira
+
+        expect(etiquetas).to eq([['antiga'], ['antiga']])
+        expect(ActsAsTaggableOn::Tagging.where(taggable: conversa, context: 'labels').count).to eq(1)
+      end
+    end
+
     it 'renomeada volta também nas conversas e nos contatos', :aggregate_failures do
       renomear
       expect(Conversation.find(conversa.id).label_list).to eq(['nova'])

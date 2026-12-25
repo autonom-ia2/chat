@@ -369,7 +369,7 @@ RSpec.describe Autonomia::Guide::Acoes do
     it 'o cartão de ligar diz qual automação', :aggregate_failures do
       automacao = Autonomia::Automacao::Definicao.find(criar.registro)
 
-      expect(para(admin).descrever(ligar, dados_de_ligar(automacao))[:detalhe]).to include('Lembrete')
+      expect(para(admin).descrever(ligar, dados_de_ligar(automacao).merge(descricao: 'Ligar.'))[:detalhe]).to include('Lembrete')
     end
 
     # Quem liga assume os passos da versão: se outra pessoa salvou, o cartão diz quem e quando, no fuso da conta.

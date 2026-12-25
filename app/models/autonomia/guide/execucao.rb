@@ -120,11 +120,11 @@ class Autonomia::Guide::Execucao < ApplicationRecord
   end
 
   # A lista "Feito pelo Guia": cada turno numa linha, e os lotes de uma tarefa longa (#936) juntos
-  # numa linha só, com os totais da tarefa, no lugar do lote mais recente dela.
+  # numa linha só, com os totais da tarefa, no lugar do lote mais recente dela. A que não tem passo terminado não aparece.
   def self.resumos(lista)
     vistas = Set.new
     lista.filter_map do |execucao|
-      next execucao.resumo if execucao.task_id.nil?
+      next execucao.resumo_do_feito if execucao.task_id.nil?
       next unless vistas.add?(execucao.task_id)
 
       execucao.tarefa&.resumo_feito

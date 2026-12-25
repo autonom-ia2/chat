@@ -442,6 +442,8 @@ const botaoPrincipal = ({ acaoEstado }) =>
     : { color: 'blue', variant: 'solid' };
 // Apagar já traz o próprio aviso, em vermelho, de que não tem volta.
 const apaga = ({ acao }) => acao.nome.startsWith('DELETE ');
+// #4085 — depois do "Sim", o cartão vira "O que eu fiz", com o Desfazer, como no pedido escrito.
+const virouFeito = item => item.acaoEstado === 'feita' && item.acaoExecucao;
 // Depois da resposta, o de apagar sai. O da automação fica se ela foi ligada, para
 // dizer como parar; na que não foi feita, pareceria que foi.
 const avisoAVista = item =>
@@ -547,7 +549,13 @@ const listaBaixa = computed(
 // O que a pessoa precisa saber antes do "Sim". A campanha diz o dela: quantas
 // pessoas recebem, o que falta ou até quando dá para cancelar.
 const antesDoSim = item => {
-  const { alcance, volta, conserto, aviso: avisado } = item.acao.descricao;
+  const {
+    alcance,
+    volta,
+    conserto,
+    aviso: avisado,
+    tem_desfazer: temDesfazer,
+  } = item.acao.descricao;
   const aviso = chave => t(`AUTONOMIA_GUIDE.ACTION_CARD.${chave}`);
   const juntar = (...frases) => frases.filter(Boolean).join(' ');
   // A frase com a quantidade sai com o teclado aberto, rola para fora na tela baixa, e ao retomar a campanha nem a traz.
@@ -560,10 +568,11 @@ const antesDoSim = item => {
   if (item.acaoEstado !== 'cancelada')
     return juntar(
       alcance,
-      volta || (avisado && apaga(item) ? null : aviso('NO_UNDO'))
+      volta ||
+        (temDesfazer || (avisado && apaga(item)) ? null : aviso('NO_UNDO'))
     );
   // Sem o alcance: "Vai para 640 pessoas" logo depois do "Não" parece que vai sair.
-  return aviso(volta ? 'AFTER_NO' : 'NO_UNDO_AFTER_NO');
+  return aviso(volta || temDesfazer ? 'AFTER_NO' : 'NO_UNDO_AFTER_NO');
 };
 
 // Na hora que passou, a frase cresce com o nome da campanha ou da etiqueta, e o aviso já diz para quem vai: numa tela
@@ -1143,18 +1152,24 @@ const classeDoPainel = computed(() =>
                 :lembranca="lembranca"
                 @esqueceu="store.esquecerLembranca(item.id, $event)"
               />
+              <GuideExecucao
+                v-if="virouFeito(item)"
+                class="ms-9"
+                :execucao="item.acaoExecucao"
+                :aviso="apaga(item) ? null : item.acao.descricao.aviso"
+              />
               <!-- A ideia do Guia: a pessoa lê o que vai acontecer, com os valores, e
                    confirma aqui ou responde na conversa. Nada executa antes disso. -->
               <!-- #3184 — cartão próprio, âmbar, diferente dos botões de pergunta:
                    aqui a pessoa decide mudar algo na conta. -->
               <div
-                v-if="item.acao"
+                v-else-if="item.acao"
                 data-cartao-acao
-                class="ms-9 rounded-xl border-2 p-4 flex flex-col gap-2"
+                class="ms-9 rounded-xl p-4 flex flex-col gap-2"
                 :class="
                   daVez(item)
-                    ? 'border-n-amber-7 bg-n-amber-2'
-                    : 'border-n-weak bg-n-solid-1'
+                    ? 'border-2 border-n-amber-7 bg-n-amber-2'
+                    : 'border border-n-weak bg-n-solid-1'
                 "
               >
                 <!-- O que vai sair fica à vista até a pessoa responder: num cartão mais

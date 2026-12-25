@@ -93,8 +93,8 @@ confirma:
       - POST captain/bulk_actions
       - POST macros/:id/execute
   - motivo: >-
-      A plataforma termina a exclusão num job (DeleteObjectJob, dependent: :destroy_async,
-      Labels::RemoveAssociationsJob): o desfazer traria de volta só metade (#855, #1809).
+      A plataforma termina a exclusão num job (DeleteObjectJob, dependent: :destroy_async): o desfazer traria de volta
+      só metade (#855, #1809).
     acoes:
       - DELETE inboxes/:id
       - DELETE companies/:id
@@ -102,7 +102,6 @@ confirma:
       - DELETE teams/:id
       - DELETE portals/:id
       - DELETE sla_policies/:id
-      - DELETE labels/:id
       - DELETE conversa_canal/pastas_do_email/:conversation_id
   - motivo: >-
       Resolver um caso parado do Decisor retoma a automação num job, que pode mandar mensagem ou mover card fora do
@@ -509,6 +508,11 @@ depende:
       - POST portals/:portal_id/articles/bulk_actions/translate
 
 parcial:
+  - motivo: >-
+      A etiqueta volta e, por job, também em cada conversa e contato que a usava (#4085). A automação ligada que começava
+      por ela foi desligada: religar é na tela dela.
+    acoes:
+      - DELETE labels/:id
   - motivo: >-
       O ajuste volta como estava, e a conversa que o agente de IA pegou volta para a equipe. Só fica o que ele já
       disse ao cliente.

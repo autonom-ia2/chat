@@ -18,7 +18,9 @@ import {
   usePedidoPendente,
 } from 'dashboard/composables/useGuiaPedido';
 
-vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: key => key }) }));
+vi.mock('vue-i18n', () => ({
+  useI18n: () => ({ t: key => key, locale: { value: 'pt_BR' } }),
+}));
 // Espião estável: `useRouter()` roda de novo a cada teste, e um `vi.fn()`
 // novo a cada chamada não deixaria como afirmar QUAL rota o clique pediu.
 const { routerPush, routerReplace, rotaAtual, abrirGuia, aoNavegar } =
@@ -425,6 +427,95 @@ describe('AutonomiaGuideContainer', () => {
     expect(wrapper.get('[data-sem-desfazer]').text()).toBe(
       'AUTONOMIA_GUIDE.ACTION_CARD.NO_UNDO_AFTER_NO'
     );
+  });
+
+  // #4085 — o que o Desfazer alcança não assusta antes do "Sim", e depois dele o
+  // cartão vira "O que eu fiz", no mesmo lugar.
+  describe('a ação que volta', () => {
+    const descricao = {
+      frase: 'Criar a etiqueta vip.',
+      detalhe: 'Aparece no menu: Sim',
+      tem_desfazer: true,
+    };
+    const feito = (extra = {}) => ({
+      id: 9,
+      passos: [{ acao: 'POST labels', frase: descricao.frase, ok: true }],
+      pendencias: [],
+      desfazivel: true,
+      desfeita_em: null,
+      expira_em: '2026-12-30T12:00:00Z',
+      criada_em: '2026-12-25T12:00:00Z',
+      relatorio: null,
+      ...extra,
+    });
+    const abrir = async (dados = {}) => {
+      useAutonomiaGuideStore().addAssistantMessage({
+        content: 'Posso criar uma etiqueta.',
+        acao: { nome: 'POST labels', dados: {}, descricao },
+        pedidoId: 'p1',
+        ...dados,
+      });
+      wrapper = mountGuide();
+      await flushPromises();
+    };
+    const tocar = async rotulo => {
+      await findByLabel(wrapper, rotulo).trigger('click');
+      await flushPromises();
+    };
+
+    it('não diz que não tem volta, nem antes nem depois do "Não"', async () => {
+      await abrir();
+      expect(wrapper.find('[data-sem-desfazer]').exists()).toBe(false);
+
+      await tocar('AUTONOMIA_GUIDE.ACTION.CANCEL');
+      expect(wrapper.get('[data-sem-desfazer]').text()).toBe(
+        'AUTONOMIA_GUIDE.ACTION_CARD.AFTER_NO'
+      );
+    });
+
+    it('depois do "Sim", mostra o que foi feito com o Desfazer', async () => {
+      AutonomiaGuideAPI.executarAcao.mockResolvedValue({
+        data: { mensagem: 'Pronto, feito.', execucao: feito() },
+      });
+      await abrir();
+      await tocar('AUTONOMIA_GUIDE.ACTION.CONFIRM');
+
+      expect(wrapper.find('[data-cartao-acao]').exists()).toBe(false);
+      const cartao = wrapper.getComponent({ name: 'GuideExecucao' });
+      expect(cartao.text()).toContain(descricao.frase);
+      expect(findByLabel(wrapper, 'AUTONOMIA_GUIDE.DONE.UNDO')).toBeTruthy();
+      expect(wrapper.text()).not.toContain('Pronto, feito.');
+      expect(wrapper.text()).not.toContain(descricao.detalhe);
+    });
+
+    it('na conversa reaberta, continua no lugar do cartão', async () => {
+      await abrir({ acaoEstado: 'feita', acaoExecucao: feito() });
+
+      expect(wrapper.find('[data-cartao-acao]').exists()).toBe(false);
+      expect(findByLabel(wrapper, 'AUTONOMIA_GUIDE.DONE.UNDO')).toBeTruthy();
+    });
+
+    it('sem ter o que desfazer, fica o cartão com o resultado', async () => {
+      await abrir({ acaoEstado: 'feita', acaoResultado: 'Pronto, feito.' });
+
+      expect(wrapper.get('[data-cartao-acao]').text()).toContain(
+        'Pronto, feito.'
+      );
+    });
+
+    it('desfeita em outro lugar, o cartão acompanha', async () => {
+      await abrir({ acaoEstado: 'feita', acaoExecucao: feito() });
+      useAutonomiaGuideStore().atualizarExecucao(
+        feito({
+          desfazivel: false,
+          desfeita_em: '2026-12-25T13:00:00Z',
+          relatorio: { desfeitas: 1, conflitos: [] },
+        })
+      );
+      await flushPromises();
+
+      expect(findByLabel(wrapper, 'AUTONOMIA_GUIDE.DONE.UNDO')).toBeFalsy();
+    });
   });
 
   // #4085 — ligada a automação, o cartão continua dizendo como parar.

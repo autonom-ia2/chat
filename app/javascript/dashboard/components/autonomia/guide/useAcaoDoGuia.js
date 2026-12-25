@@ -71,11 +71,13 @@ export function useAcaoDoGuia({ aoConfirmar }) {
     resultado,
     tela = null,
     descricao = null,
+    execucao = null,
     avisoSeSumiu,
   }) => {
     const mesmaConta = accountId.value === conta;
     if (mesmaConta && descricao) store.atualizarDescricao(id, descricao);
-    if (mesmaConta && store.marcarAcao(id, estado, resultado, tela)) return;
+    if (mesmaConta && store.marcarAcao(id, estado, resultado, tela, execucao))
+      return;
     useAlert(avisoSeSumiu);
   };
 
@@ -139,6 +141,7 @@ export function useAcaoDoGuia({ aoConfirmar }) {
         estado: 'feita',
         resultado: data.mensagem,
         descricao: data.descricao,
+        execucao: data.execucao,
         avisoSeSumiu: t('AUTONOMIA_GUIDE.ACTION.LOST'),
       });
       aoConfirmar(item.acao.nome);
@@ -153,6 +156,7 @@ export function useAcaoDoGuia({ aoConfirmar }) {
           estado: 'feita',
           resultado: corpo.mensagem,
           descricao: corpo.descricao,
+          execucao: corpo.execucao,
           avisoSeSumiu: t('AUTONOMIA_GUIDE.ACTION.LOST'),
         });
         // Feita em outra aba também mudou o registro: a tela que o mostra relê.
@@ -250,9 +254,15 @@ export function useAcaoDoGuia({ aoConfirmar }) {
       desfecho.semResposta = aindaNaoSeSabe(erro, item.acaoConferindo);
     }
     if (parou()) return;
-    const { acao_estado: estado, mensagem, tela, semResposta } = desfecho;
+    const {
+      acao_estado: estado,
+      mensagem,
+      tela,
+      execucao,
+      semResposta,
+    } = desfecho;
     if (estado === 'feita') {
-      store.marcarAcao(item.id, estado, mensagem);
+      store.marcarAcao(item.id, estado, mensagem, null, execucao);
       avisarContaMudou([item.acao.nome]);
       aoConfirmar(item.acao.nome);
       return;

@@ -126,10 +126,29 @@ RSpec.describe Autonomia::Guide::Acoes do
     # aparecem — mas em linguagem de gente, não em rota HTTP.
     it 'mostra os valores que vão mudar, sem rota nem jargão', :aggregate_failures do
       texto = para(admin).descrever('POST crm/pipelines',
-                                    { descricao: 'Criar o funil Comercial.', corpo: { name: 'Comercial' } })
+                                    { descricao: 'Criar o funil do time.', corpo: { name: 'Comercial' } })
 
-      expect(texto[:frase]).to eq('Criar o funil Comercial.')
+      expect(texto[:frase]).to eq('Criar o funil do time.')
       expect(texto[:detalhe]).to eq("#{I18n.t(%(autonomia.guide.fields.name))}: Comercial")
+    end
+
+    # Conta de teste, 25/12/2026: o cartão dizia "Nome: vip · Cor: #1F93FF · Show on sidebar: Sim" embaixo de "Criar a etiqueta vip."
+    it 'não repete o que a frase diz, não mostra código de cor e só conta o campo sem nome', :aggregate_failures do
+      corpo = { title: 'vip', color: '#1F93FF', show_on_sidebar: true }
+      na_frase = para(admin).descrever('POST labels', { descricao: 'Criar a etiqueta vip.', corpo: corpo })
+      webhook = para(admin).descrever('POST webhooks', { descricao: 'Criar.',
+                                                         corpo: { url: 'https://a.example', subscriptions: ['message_created'] } })
+
+      expect(na_frase).to include(detalhe: "#{I18n.t('autonomia.guide.fields.show_on_sidebar')}: #{I18n.t('autonomia.guide.values.yes')}", ajustes: 0)
+      expect(webhook).to include(detalhe: "#{I18n.t('autonomia.guide.fields.url')}: https://a.example", ajustes: 1)
+    end
+
+    # O nome vem do banco: "vip" embaixo de "Apagar a etiqueta vip-ouro." mostra que o registro é outro.
+    it 'mostra o nome que a frase não traz inteiro' do
+      vip = create(:label, account: conta, title: 'vip')
+      texto = para(admin).descrever('DELETE labels/:id', { caminho: { id: vip.id }, descricao: 'Apagar a etiqueta vip-ouro.' })
+
+      expect(texto[:detalhe]).to eq("#{I18n.t('autonomia.guide.records.label')}: vip")
     end
 
     # #4167: o cartão mostrava "true" para quem ia confirmar.
@@ -152,10 +171,11 @@ RSpec.describe Autonomia::Guide::Acoes do
       expect(tudo).not_to include('{')
     end
 
-    it 'avisa quando a ação não tem volta' do
-      texto = para(admin).descrever('DELETE labels/:id', { caminho: { id: 7 }, descricao: 'Apagar a etiqueta 7.' })
+    it 'avisa quando a ação não tem volta, e só nela', :aggregate_failures do
+      apagar = ->(acao) { para(admin).descrever(acao, { caminho: { id: 7 }, descricao: 'Apagar.' }) }
 
-      expect(texto[:aviso]).to eq(I18n.t('autonomia.guide.irreversible'))
+      expect(apagar.call('DELETE teams/:id')).to include(aviso: I18n.t('autonomia.guide.irreversible'), tem_desfazer: false)
+      expect(apagar.call('DELETE labels/:id')).to include(aviso: nil, tem_desfazer: true)
     end
 
     # A pessoa confere o que vai sumir: "Etiqueta: antiga", nunca "Registro: 7".

@@ -86,7 +86,7 @@ class Api::V1::Accounts::Autonomia::GuideController < Api::V1::Accounts::BaseCon
                                                       pedido: { pedido_id: params[:pedido_id] }).recusar
     return head :no_content if desfecho.nil?
 
-    render json: { acao_estado: desfecho.estado, mensagem: desfecho.mensagem, tela: desfecho.tela }.compact
+    render json: { acao_estado: desfecho.estado, mensagem: desfecho.mensagem, tela: desfecho.tela, execucao: desfecho.execucao }.compact
   end
 
   # #857 — um arquivo que a pessoa anexou na conversa. Sobe aqui e volta como signed_id; quem lê é o
@@ -199,11 +199,13 @@ class Api::V1::Accounts::Autonomia::GuideController < Api::V1::Accounts::BaseCon
 
   def render_desfecho(desfecho)
     feita = desfecho.estado == ::Autonomia::Guide::Turno::ACAO_FEITA
-    return render json: { mensagem: desfecho.mensagem, descricao: desfecho.descricao }.compact if feita && desfecho.na_hora
+    if feita && desfecho.na_hora
+      return render json: { mensagem: desfecho.mensagem, descricao: desfecho.descricao, execucao: desfecho.execucao }.compact
+    end
 
     recusada = [::Autonomia::Guide::Turno::ACAO_FALHOU, ::Autonomia::Guide::AcaoConfirmada::HORA_PASSOU].include?(desfecho.estado)
     render json: { error: feita ? I18n.t('autonomia.guide.already_done') : desfecho.mensagem, acao_estado: desfecho.estado,
-                   mensagem: desfecho.mensagem, tela: desfecho.tela, descricao: desfecho.descricao }.compact,
+                   mensagem: desfecho.mensagem, tela: desfecho.tela, descricao: desfecho.descricao, execucao: desfecho.execucao }.compact,
            status: recusada ? :unprocessable_entity : :conflict
   end
 

@@ -194,6 +194,7 @@ const addAssistantMessage = ({
   pedidoId = null,
   acaoEstado = null,
   acaoResultado = null,
+  acaoExecucao = null,
   repetir = null,
   semResposta: naoRespondeu = false,
   idDoEnvio = null,
@@ -214,6 +215,8 @@ const addAssistantMessage = ({
     acao,
     acaoEstado: acao ? acaoEstado || 'aguardando' : null,
     acaoResultado,
+    // #4085 — o que o "Sim" fez, com o Desfazer: fica no lugar do cartão.
+    acaoExecucao,
     // Os artigos da Central que o Guia leu, na ordem de leitura (#617, #636):
     // o link "Ler" de cada um abre o artigo completo dele.
     artigos: paraLista(artigos, artigo),
@@ -502,6 +505,7 @@ const respostaDoTurno = (turno, avisos, pergunta = turno.pergunta) => {
       acao: turno.acao,
       acaoEstado: turno.acao_estado,
       acaoResultado: turno.acao_resultado,
+      acaoExecucao: turno.acao_execucao || null,
       execucao: turno.execucao,
       tarefa: turno.tarefa || null,
       graficos: turno.graficos || null,
@@ -518,6 +522,7 @@ const respostaDoTurno = (turno, avisos, pergunta = turno.pergunta) => {
       acao: turno.acao,
       acaoEstado: turno.acao_estado,
       acaoResultado: turno.acao_resultado,
+      acaoExecucao: turno.acao_execucao || null,
       execucao: turno.execucao,
       tarefa: turno.tarefa || null,
       // #3158 — o número veio da ferramenta, não do modelo: o gráfico fica.
@@ -762,13 +767,20 @@ const umaPorVez = registro => {
 // Devolve `false` quando o registro não existe mais — troca de conta ou "Nova
 // conversa" durante os segundos da execução. Quem chama precisa saber disso:
 // a ação já rodou no servidor, e sem esse retorno o desfecho sumia em silêncio.
-const marcarAcao = (id, estado, resultado = null, tela = null) => {
+const marcarAcao = (
+  id,
+  estado,
+  resultado = null,
+  tela = null,
+  execucao = null
+) => {
   const registro = state.messages.find(m => m.id === id);
   if (!registro) return false;
   registro.acaoEstado = estado;
   registro.acaoResultado = resultado;
   // #4083 — onde ver se foi feito, quando nem o servidor sabe.
   registro.acaoTela = tela;
+  registro.acaoExecucao = execucao;
   registro.acaoConferindo = false;
   umaPorVez(registro);
   return true;
@@ -809,16 +821,16 @@ const conferindoAcao = id => {
 
 // #4085 — o cartão desfeito continua desfeito quando a conversa é montada de novo em outra tela.
 const atualizarExecucao = execucao =>
-  state.messages
-    .filter(m => m.execucao?.id === execucao.id)
-    .forEach(m => {
-      m.execucao = execucao;
-    });
+  state.messages.forEach(m => {
+    if (m.execucao?.id === execucao.id) m.execucao = execucao;
+    if (m.acaoExecucao?.id === execucao.id) m.acaoExecucao = execucao;
+  });
 
 // Ligou ou desligou a automação que tinha ficado pausada: o cartão acompanha.
 const marcarAutomacao = (id, ligada) =>
   state.messages.forEach(m => {
-    (m.execucao?.relatorio?.conflitos || [])
+    [m.execucao, m.acaoExecucao]
+      .flatMap(execucao => execucao?.relatorio?.conflitos || [])
       .filter(c => c.motivo === 'ficou_pausada' && c.id === id)
       .forEach(c => {
         c.ligada = ligada;

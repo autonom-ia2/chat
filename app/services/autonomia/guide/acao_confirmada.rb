@@ -8,7 +8,8 @@
 class Autonomia::Guide::AcaoConfirmada
   # `tela`: onde a pessoa vê se foi feito, quando nem o dado responde.
   # `descricao`: o que o cartão passa a mostrar, quando a hora marcada passou.
-  Desfecho = Struct.new(:estado, :mensagem, :tela, :na_hora, :descricao, keyword_init: true)
+  # `execucao`: o que foi feito, com o Desfazer, para ficar no lugar do cartão (`PassoDoSim`).
+  Desfecho = Struct.new(:estado, :mensagem, :tela, :na_hora, :descricao, :execucao, keyword_init: true)
 
   # O que só a tela lê; no turno ficam `comecou`, `feita` e `falhou`.
   EXECUTANDO = 'executando'.freeze
@@ -123,8 +124,11 @@ class Autonomia::Guide::AcaoConfirmada
     Desfecho.new(estado: HORA_PASSOU, mensagem: turno.acao.dig('descricao', 'conserto', 'falta'))
   end
 
+  # Recusada antes de abrir a execução: a lista do que o Guia fez não ganha uma linha vazia.
   def executar
-    resultado = ::Autonomia::Guide::Acoes.new(account: @account, user: @user, account_user: @account_user).executar(@acao, @dados)
+    acoes = ::Autonomia::Guide::Acoes.new(account: @account, user: @user, account_user: @account_user)
+    acoes.conferir!(@acao, @dados)
+    resultado = passo.executar(acoes, @acao, @dados)
     registrar(resultado)
     return conferir if resultado.incerto
 
@@ -138,18 +142,26 @@ class Autonomia::Guide::AcaoConfirmada
   # Depois de "Mandar agora", quando a campanha começa a sair; nil se já saiu. Lido do turno: quem conclui pode ser outro processo.
   def a_caminho = (hora.feita(@account) if turno && hora.mandou_agora?)
 
+  def passo = @passo ||= ::Autonomia::Guide::PassoDoSim.new(account: @account, user: @user, turno: turno)
+
   def conferir
-    return anotar(::Autonomia::Guide::Turno::ACAO_FEITA, a_caminho || traduzir('done')) if turno && hora.gravada?(@account)
+    return dar_por_feita if passo.feito? || (turno && hora.gravada?(@account))
 
     case conferencia.estado
-    when ::Autonomia::Guide::Turno::ACAO_FEITA then anotar(::Autonomia::Guide::Turno::ACAO_FEITA, traduzir('done'))
+    when ::Autonomia::Guide::Turno::ACAO_FEITA then dar_por_feita
     when NAO_FEITA
+      passo.esquecer
       # O turno volta a esperar o toque: os botões da proposta valem de novo.
       turno.update!(acao_estado: nil, acao_resultado: nil)
       Desfecho.new(estado: NAO_FEITA, mensagem: traduzir('not_done_yet'))
     when EXECUTANDO then em_curso
     else sem_certeza
     end
+  end
+
+  def dar_por_feita
+    passo.dar_por_feito
+    anotar(::Autonomia::Guide::Turno::ACAO_FEITA, a_caminho || traduzir('done'))
   end
 
   def sem_certeza = Desfecho.new(estado: SEM_CERTEZA, mensagem: traduzir('not_sure'), tela: conferencia.tela)
@@ -162,14 +174,14 @@ class Autonomia::Guide::AcaoConfirmada
 
   def anotar(estado, mensagem)
     turno&.update!(acao_estado: estado, acao_resultado: mensagem.to_s)
-    Desfecho.new(estado: estado, mensagem: mensagem, na_hora: true)
+    Desfecho.new(estado: estado, mensagem: mensagem, na_hora: true, execucao: turno&.feito_pelo_sim)
   end
 
   def feita? = turno.acao_estado == ::Autonomia::Guide::Turno::ACAO_FEITA
 
   def comecou? = turno.acao_estado == ::Autonomia::Guide::Turno::ACAO_COMECOU
 
-  def guardado = Desfecho.new(estado: turno.acao_estado, mensagem: turno.acao_resultado)
+  def guardado = Desfecho.new(estado: turno.acao_estado, mensagem: turno.acao_resultado, execucao: turno.feito_pelo_sim)
 
   # Quem pediu, o que mudou e quando — para uma ação feita pelo Guia nunca virar
   # mudança sem dono.
