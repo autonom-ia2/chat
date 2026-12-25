@@ -75,12 +75,23 @@ export function useNavegacaoDoGuia({ semTelas, cobreATela, closePanel }) {
     if (!target) return;
     if (cobreATela() && item?.message?.content) {
       guardarPassos({
+        mensagem: item.id,
         texto: item.message.content,
         graficos: item.graficos,
         destaque: nav.highlight,
         enderecos: telasValidas(item).map(
           ({ alvo }) => router.resolve(alvo).path
         ),
+        aConferir: telasValidas(item)
+          .filter(entrada => entrada.nav.botao)
+          .map(entrada => ({
+            chave: chaveDaTela(entrada.nav),
+            rotulo: entrada.nav.botao,
+            alvo: entrada.alvo,
+            card:
+              entrada.nav.query?.card_id && String(entrada.nav.query.card_id),
+          })),
+        vendo: chaveDaTela(nav),
       });
     }
     const indo = router.push(target);

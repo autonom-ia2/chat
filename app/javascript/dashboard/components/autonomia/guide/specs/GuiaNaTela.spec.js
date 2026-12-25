@@ -1,7 +1,8 @@
-import { nextTick, ref } from 'vue';
+import { nextTick, reactive, ref } from 'vue';
 import { flushPromises, mount } from '@vue/test-utils';
 import Dialog from 'dashboard/components-next/dialog/Dialog.vue';
 import Modal from 'dashboard/components/Modal.vue';
+import { declararContexto } from 'dashboard/composables/useContextoDaTela';
 import { JANELA_DO_GUIA } from 'dashboard/composables/useJanelaAberta';
 import { usePassosDoGuia } from 'dashboard/composables/usePassosDoGuia';
 import { useGuideHighlight } from 'dashboard/store/modules/guideHighlight';
@@ -9,8 +10,12 @@ import GuiaNaTela from '../GuiaNaTela.vue';
 
 // #4084 (3.2) — no celular, os passos ficam a um toque enquanto a pessoa faz, e
 // mexer neles nunca fecha o formulário nem apaga o que ela digitou.
-const rota = vi.hoisted(() => ({ path: '/app/accounts/1/settings/labels' }));
-vi.mock('vue-router', () => ({ useRoute: () => rota }));
+const rota = reactive({ path: '/app/accounts/1/settings/labels', query: {} });
+const irPara = vi.hoisted(() => vi.fn());
+vi.mock('vue-router', () => ({
+  useRoute: () => rota,
+  useRouter: () => ({ push: irPara, currentRoute: { value: rota } }),
+}));
 vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: chave => chave }) }));
 vi.mock('dashboard/composables/store', () => ({
   useMapGetter: getter => ref(getter === 'getCurrentAccountId' ? 1 : false),
@@ -194,6 +199,109 @@ describe('GuiaNaTela', () => {
     await flushPromises();
     await tocar('[data-ver-passos]');
     expect(lista().scrollTop).toBe(0);
+  });
+
+  // #4083 — o servidor não confirmou o pedido de dois clientes: visto um, o outro fica a um toque.
+  describe('clientes para conferir', () => {
+    const cliente = (chave, nome) => ({
+      chave,
+      card: chave,
+      rotulo: `Ver o card de ${nome}`,
+      alvo: { name: 'crm_kanban_index', query: { card_id: chave } },
+    });
+    const RITA = cliente('7', 'Rita');
+    const MARCOS = cliente('9', 'Marcos');
+    const aberto = ref(7);
+    const abrir = async (id, endereco = {}) => {
+      aberto.value = id;
+      rota.query = endereco;
+      await flushPromises();
+    };
+    beforeEach(async () => {
+      irPara.mockClear();
+      tela = mount({
+        setup: () => {
+          declararContexto({
+            aberto: () => [{ recurso: 'crm/cards', id: aberto.value }],
+          });
+          return () => null;
+        },
+      });
+      await abrir(7);
+      guardar({
+        texto: 'Toque abaixo para ver.',
+        enderecos: [rota.path],
+        aConferir: [RITA, MARCOS],
+        vendo: RITA.chave,
+      });
+      await nextTick();
+    });
+
+    it('a barra é o botão do próximo; visto o último, volta a ser "Ver a resposta"', async () => {
+      expect(naTela('[data-ver-proximo]').textContent).toContain(MARCOS.rotulo);
+
+      await tocar('[data-ver-proximo]');
+      expect(irPara).toHaveBeenCalledWith(MARCOS.alvo);
+      await abrir(9, { card_id: '9' });
+      expect(naTela('[data-ver-proximo]')).toBeNull();
+      expect(naTela('[data-ver-passos]').textContent).toContain('VER_RESPOSTA');
+    });
+
+    it('"Continuar editando" não abriu o card: o botão dele continua', async () => {
+      await tocar('[data-ver-proximo]');
+      await abrir(7, { card_id: '9' });
+      await abrir(7);
+      expect(naTela('[data-ver-proximo]').textContent).toContain(MARCOS.rotulo);
+
+      // "Sair sem salvar": ele abre sem passar pelo endereço.
+      await tocar('[data-ver-proximo]');
+      await abrir(9);
+      expect(naTela('[data-ver-proximo]')).toBeNull();
+    });
+
+    it('o card que já estava aberto só conta se a pessoa tocou no botão dele', async () => {
+      const resposta = {
+        mensagem: 2,
+        texto: 'Toque abaixo para ver.',
+        enderecos: [rota.path],
+        aConferir: [RITA, MARCOS],
+      };
+      guardar({ ...resposta, vendo: MARCOS.chave });
+      await abrir(9, { card_id: '9' });
+      expect(naTela('[data-ver-proximo]').textContent).toContain(RITA.rotulo);
+
+      await abrir(7);
+      guardar({ ...resposta, mensagem: 3, vendo: RITA.chave });
+      await abrir(7, { card_id: '7' });
+      await abrir(undefined);
+      expect(naTela('[data-ver-proximo]').textContent).toContain(MARCOS.rotulo);
+    });
+
+    it('"Toque abaixo" tem os botões abaixo, e tocar num deles mostra a tela', async () => {
+      await tocar('[data-ver-passos]');
+      const botoes = [...document.querySelectorAll('[data-a-conferir]')];
+      expect(botoes.map(botao => botao.textContent.trim())).toEqual([
+        RITA.rotulo,
+        MARCOS.rotulo,
+      ]);
+
+      await tocar('[data-a-conferir]');
+      expect(irPara).toHaveBeenCalledWith(RITA.alvo);
+      expect(naTela('[data-a-conferir]')).toBeNull();
+    });
+
+    it('com um formulário no meio da tela, a barra não leva a pessoa embora', async () => {
+      tela.unmount();
+      tela = mount(Dialog, {
+        attachTo: document.body,
+        slots: { default: '<input id="nome" />' },
+        global: { ...global, stubs: { teleport: false } },
+      });
+      tela.vm.open();
+      await quadro();
+      expect(naTela('[data-ver-proximo]')).toBeNull();
+      expect(naTela('[data-ver-passos]')).not.toBeNull();
+    });
   });
 
   const JANELAS = {

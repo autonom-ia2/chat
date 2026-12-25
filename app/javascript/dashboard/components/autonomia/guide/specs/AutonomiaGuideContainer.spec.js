@@ -11,6 +11,7 @@ import {
 } from 'dashboard/store/modules/autonomiaGuide';
 import AutonomiaGuideContainer from '../AutonomiaGuideContainer.vue';
 import { declararContexto } from 'dashboard/composables/useContextoDaTela';
+import { useObservarJanelas } from 'dashboard/composables/useJanelaAberta';
 import {
   useGuiaPedido,
   usePedidoPendente,
@@ -1594,6 +1595,48 @@ describe('AutonomiaGuideContainer', () => {
     await flushPromises();
 
     botoes.forEach(texto => expect(findByLabel(wrapper, texto)).toBeTruthy());
+  });
+
+  // #4083 — com o card de um cliente aberto ao lado, a pessoa ainda vai ver o do outro. Num formulário no meio da tela,
+  // nenhum botão a leva embora.
+  it.each([
+    ['uma gaveta', '<div role="dialog" aria-modal="true"></div>', true],
+    ['um formulário', '<dialog open></dialog>', false],
+  ])('com %s ao lado, o botão de conferir', async (_, janela, fica) => {
+    const larguraDaJanela = window.innerWidth;
+    window.innerWidth = 1440;
+    window.dispatchEvent(new Event('resize'));
+    const medir = vi
+      .spyOn(Element.prototype, 'getClientRects')
+      .mockReturnValue([{}]);
+    const aoLado = document.createElement('div');
+    aoLado.innerHTML = janela;
+    document.body.appendChild(aoLado);
+    const observar = mount({
+      setup: () => {
+        useObservarJanelas(ref(true));
+        return () => null;
+      },
+    });
+    useAutonomiaGuideStore().addAssistantMessage({
+      content: 'Toque abaixo para ver.',
+      navigations: [{ ...TELA_B, botao: 'Ver o card de Rita' }, TELA_A],
+    });
+    wrapper = mountGuide({ t: tComInterpolacao });
+    await flushPromises();
+
+    const aVista = texto =>
+      findByLabel(wrapper, texto).element.style.display !== 'none' &&
+      findByLabel(wrapper, texto).element.parentElement.style.display !==
+        'none';
+    expect(aVista('Ver o card de Rita')).toBe(fica);
+    expect(aVista('Ir para: Etiquetas')).toBe(false);
+
+    observar.unmount();
+    aoLado.remove();
+    medir.mockRestore();
+    window.innerWidth = larguraDaJanela;
+    window.dispatchEvent(new Event('resize'));
   });
 
   // Exercita o filtro de `telasValidas`: uma rota que o roteador recusa (fora
