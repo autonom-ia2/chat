@@ -729,19 +729,25 @@ const scrollSignal = computed(() =>
 // Várias chegaram paradas: não há o que decidir, e a pessoa lê da primeira para baixo.
 const primeiraDasParadas = () => {
   const itens = naConversa.value;
-  let lugar = itens.length - 1;
-  while (itens[lugar]?.acao?.fila?.posicao > 1 && parada(itens[lugar]))
+  const ehParada = item => item?.acao && parada(item);
+  const ultima = itens.length - 1;
+  if (!ehParada(itens[ultima])) return null;
+  let lugar = ultima;
+  while (itens[lugar].acao.fila?.posicao > 1 && ehParada(itens[lugar - 1]))
     lugar -= 1;
-  const primeira = itens[lugar];
-  return lugar < itens.length - 1 && primeira?.acao && parada(primeira)
-    ? primeira
-    : null;
+  return lugar < ultima ? itens[lugar] : null;
 };
+let paradaMostrada = null;
 // O toque numa parada que tem outra embaixo: o desfecho aparece nela, e o botão da outra não pode cair sob o dedo.
 const mexeuNumaParadaDeCima = (agora, antes) => {
   const sinais = antes.split('|');
   const lugar = agora.split('|').findIndex((sinal, i) => sinal !== sinais[i]);
-  return lugar < messages.length - 1 && messages[lugar]?.acao?.ja_foi;
+  const item = messages[lugar];
+  return (
+    lugar < messages.length - 1 &&
+    item?.acao?.ja_foi &&
+    sinais[lugar]?.startsWith(`${item.id}:`)
+  );
 };
 
 // #4083 — a fala do Guia aparece pelo começo (`useRolagemDoGuia`); o resto (a
@@ -753,13 +759,15 @@ watch(
       mostrarFalha();
       return;
     }
-    const primeira = messages.length !== antes && primeiraDasParadas();
-    if (primeira) {
-      mostrarDoComeco(primeira.id);
+    if (mexeuNumaParadaDeCima(sinal, sinalAntes)) return;
+    const primeira = primeiraDasParadas();
+    if (primeira && primeira.id !== paradaMostrada) {
+      paradaMostrada = primeira.id;
+      // Logo depois de responder a de cima, o desfecho dela continua à vista.
+      if (primeira.chegouEm) mostrarFala(primeira.id);
+      else mostrarDoComeco(primeira.id);
       return;
     }
-    if (messages.length === antes && mexeuNumaParadaDeCima(sinal, sinalAntes))
-      return;
     const nova = messages.reduce((a, b) => (b.id > a.id ? b : a), { id: 0 });
     const falouAgora =
       messages.length === antes + 1 && nova.message_type === 'assistant';

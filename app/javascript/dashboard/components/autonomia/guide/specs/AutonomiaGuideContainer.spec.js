@@ -981,23 +981,30 @@ describe('AutonomiaGuideContainer', () => {
           );
         });
 
+        // Cada fala começa 900 abaixo da anterior.
+        const medir = () => {
+          const conversa = wrapper.find('[role="log"]').element;
+          Object.defineProperties(conversa, {
+            scrollHeight: { value: 5000 },
+            clientHeight: { value: 500 },
+          });
+          vi.spyOn(
+            Element.prototype,
+            'getBoundingClientRect'
+          ).mockImplementation(function medida() {
+            if (this === conversa) return { top: 0, bottom: 500 };
+            const falas = [...conversa.querySelectorAll('[data-fala]')];
+            const top = 900 * (falas.indexOf(this) + 1) - conversa.scrollTop;
+            return { top, bottom: top + 800 };
+          });
+          return conversa;
+        };
+        afterEach(() => vi.restoreAllMocks());
+
         it('a conversa chega no começo da primeira, e o toque nela não a tira do lugar', async () => {
           wrapper = mountGuide();
           await flushPromises();
-          const conversa = wrapper.find('[role="log"]').element;
-          Object.defineProperties(conversa, {
-            scrollHeight: { value: 3000 },
-            clientHeight: { value: 500 },
-          });
-          // A primeira fala começa em 900, e a segunda, em 1800.
-          const medida = vi
-            .spyOn(Element.prototype, 'getBoundingClientRect')
-            .mockImplementation(function medir() {
-              if (this === conversa) return { top: 0, bottom: 500 };
-              const falas = [...conversa.querySelectorAll('[data-fala]')];
-              const topo = falas.indexOf(this) === 1 ? 1800 : 900;
-              return { top: topo - conversa.scrollTop, bottom: 0 };
-            });
+          const conversa = medir();
           chegar();
           await flushPromises();
           expect(conversa.scrollTop).toBe(884);
@@ -1007,9 +1014,72 @@ describe('AutonomiaGuideContainer', () => {
           });
           await cartoes()[0].findAll('button')[1].trigger('click');
           await flushPromises();
-          medida.mockRestore();
           expect(AutonomiaGuideAPI.executarAcao).toHaveBeenCalledOnce();
           expect(conversa.scrollTop).toBe(884);
+        });
+
+        it('aberta pelo histórico, com o mesmo tamanho da anterior, também', async () => {
+          const store = useAutonomiaGuideStore();
+          store.addUserMessage('um');
+          store.addAssistantMessage({ content: 'dois' });
+          store.addUserMessage('três');
+          wrapper = mountGuide();
+          await flushPromises();
+          const conversa = medir();
+          const proximas = [
+            { ...parada('Mandar o Ano Novo.', 2), pedido_id: 'p4' },
+          ];
+          const acao = parada('Mandar o Natal.', 1);
+          store.hidratar({
+            id: 7,
+            turnos: [
+              {
+                pedido_id: 'p3',
+                status: 'done',
+                pergunta: 'manda as duas',
+                resposta: 'Confira.',
+                acao: { ...acao, fila: { ...acao.fila, proximas } },
+              },
+            ],
+          });
+          await flushPromises();
+          expect(cartoes()).toHaveLength(2);
+          expect(conversa.scrollTop).toBe(884);
+        });
+
+        it('atrás da que a pessoa acabou de responder, o desfecho dela continua à vista', async () => {
+          const store = useAutonomiaGuideStore();
+          const primeira = {
+            ...CAMPANHA,
+            descricao: { frase: 'Mandar a Páscoa.' },
+            fila: {
+              posicao: 1,
+              total: 3,
+              proximas: [2, 3].map(posicao => ({
+                ...parada(`Mandar a ${posicao}.`, posicao),
+                pedido_id: `f${posicao}`,
+              })),
+            },
+          };
+          store.addAssistantMessage({
+            content: 'Confira.',
+            acao: primeira,
+            pedidoId: 'f1',
+          });
+          wrapper = mountGuide();
+          await flushPromises();
+          const conversa = medir();
+          conversa.scrollTop = 900;
+          AutonomiaGuideAPI.executarAcao.mockResolvedValueOnce({
+            data: { acao_estado: 'feita', mensagem: 'Pronto.' },
+          });
+          await findByLabel(wrapper, 'AUTONOMIA_GUIDE.ACTION.CONFIRM').trigger(
+            'click'
+          );
+          await flushPromises();
+          expect(cartoes()).toHaveLength(3);
+          // A segunda fala vai de 1800 a 2600: entra o preciso, e não o fim da conversa (5000).
+          expect(conversa.scrollTop).toBe(2116);
         });
       });
 

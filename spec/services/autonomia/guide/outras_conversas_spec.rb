@@ -126,6 +126,21 @@ RSpec.describe Autonomia::Guide::OutrasConversas do
     expect(propor(campanha, onde: antiga.conversa).acao).to include('ja_foi' => true)
   end
 
+  it 'o "Mandar outra vez" que falhou não faz esquecer a que já saiu' do
+    antiga = propor(campanha)
+    nova = propor(campanha)
+    tocar(nova)
+    nova.conversa.destroy!
+    de_novo = propor(campanha)
+    allow(Autonomia::Guide::Acoes).to receive(:new).and_return(
+      instance_double(Autonomia::Guide::Acoes, executar: Autonomia::Guide::Acoes::Resultado.new(ok: false, mensagem: 'Não deu.'))
+    )
+    travel_to(1.minute.from_now) { tocar(de_novo) }
+    de_novo.conversa.destroy!
+
+    expect(propor(campanha, onde: antiga.conversa).acao).to include('ja_foi' => true)
+  end
+
   it 'apagou a conversa nova sem confirmar: a campanha de um colega não vale por ela', :aggregate_failures do
     antiga = propor(campanha)
     propor(campanha).conversa.destroy!
@@ -139,7 +154,8 @@ RSpec.describe Autonomia::Guide::OutrasConversas do
     email = 'POST email_campaigns/campaigns/:id/'
     id = create(:email_campaign, account: conta).id.to_s
     muda = ->(nome, corpo) { { nome: nome, dados: { caminho: { 'id' => id }, corpo: corpo }, descricao: { frase: 'x' } } }
-    [["#{email}schedule", { 'scheduled_at' => 'dia 25' }], ['POST autonomia/automacoes/:id/desligar', {}]].each do |nome, corpo|
+    [["#{email}schedule", { 'scheduled_at' => 'dia 25' }], ['POST autonomia/automacoes/:id/desligar', {}],
+     ['POST relacionamentos/etiqueta', { 'etiqueta' => 'vip' }]].each do |nome, corpo|
       tocar(propor(muda.call(nome, corpo)))
       expect(propor(muda.call(nome, corpo)).acao).not_to have_key('ja_foi')
     end

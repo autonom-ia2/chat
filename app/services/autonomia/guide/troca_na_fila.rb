@@ -16,7 +16,7 @@ class Autonomia::Guide::TrocaNaFila
   CORRIGIDA = 'corrigida_em'.freeze
   # No `acao` da corrigida, para a tela dizer por que ela não pergunta: a antiga foi confirmada enquanto o Guia preparava esta.
   JA_FOI = 'ja_foi'.freeze
-  # Na antiga: quando a pessoa confirmou no cartão que tomou o lugar dela. Fica aqui porque a conversa dele pode ser apagada.
+  # Na antiga: cada vez que a pessoa confirmou no cartão que tomou o lugar dela. Fica aqui porque a conversa dele pode ser apagada.
   CONFIRMADA_NO_NOVO = 'confirmada_no_novo'.freeze
   # Junto dela, a tela em que a pessoa vê o que já confirmou.
   ONDE_VER = 'onde_ver'.freeze
@@ -153,7 +153,8 @@ class Autonomia::Guide::TrocaNaFila
   def perguntam = novas - saiu.keys
 
   def onde_ver(turno)
-    campanha = ::Autonomia::Guide::CartaoDaCampanha::OndeEsta.new(turno.conversa.account, turno.acao, desde: turno.confirmada_em)
+    campanha = turno.campanha_que_ficou ||
+               ::Autonomia::Guide::CartaoDaCampanha::OndeEsta.new(turno.conversa.account, turno.acao, desde: turno.confirmada_em)
     return campanha.tela if campanha.de_campanha?
 
     ::Autonomia::Guide::ConferenciaDaAcao.new(account: turno.conversa.account, user: turno.conversa.user, acao: turno.acao['nome'],

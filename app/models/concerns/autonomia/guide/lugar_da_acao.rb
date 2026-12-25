@@ -3,6 +3,9 @@ module Autonomia::Guide::LugarDaAcao
   extend ActiveSupport::Concern
 
   TRAVA_DA_PESSOA = 'autonomia_guide_cartoes'.freeze
+  # Cada confirmação entra no fim da lista.
+  GUARDAR_A_HORA = 'diagnostico = jsonb_set(diagnostico, ARRAY[:chave], COALESCE(diagnostico -> :chave, CAST(\'[]\' AS jsonb)) || ' \
+                   'CAST(:hora AS jsonb))'.freeze
 
   class_methods do
     # Uma troca de cartões por vez para cada pessoa, em qualquer conversa dela. Sem isto, duas respostas no mesmo instante
@@ -50,9 +53,9 @@ module Autonomia::Guide::LugarDaAcao
     { 'mudou' => { 'conversa_id' => conversa_nova, 'onde_ver' => (campanha_que_ficou&.tela if conversa_nova.nil?) }.compact }
   end
 
-  # Quando a pessoa tocou no "Sim": neste cartão, ou no que tomou o lugar dele.
+  # Quando a pessoa tocou no "Sim" deste cartão.
   def confirmada_em
-    hora = deu_lugar_a(::Autonomia::Guide::TrocaNaFila::CONFIRMADA_NO_NOVO) || deu_lugar_a(::Autonomia::Guide::ConferenciaDaAcao::COMECOU_EM)
+    hora = deu_lugar_a(::Autonomia::Guide::ConferenciaDaAcao::COMECOU_EM)
     Time.zone.parse(hora) if hora.present?
   end
 
@@ -65,18 +68,23 @@ module Autonomia::Guide::LugarDaAcao
       vistos += novos
       novos = que_deram_lugar_a(novos).where.not(pedido_id: vistos).pluck(:pedido_id)
     end
-    marca = { ::Autonomia::Guide::TrocaNaFila::CONFIRMADA_NO_NOVO => confirmada_em.iso8601(6) }.to_json
     antigos = self.class.where(pedido_id: vistos.without(pedido_id))
-    antigos.update_all(['diagnostico = diagnostico || ?::jsonb', marca]) # rubocop:disable Rails/SkipsModelValidations
+    antigos.update_all([GUARDAR_A_HORA, { chave: ::Autonomia::Guide::TrocaNaFila::CONFIRMADA_NO_NOVO, # rubocop:disable Rails/SkipsModelValidations
+                                          hora: [confirmada_em.iso8601(6)].to_json }])
   end
 
   # A conversa do cartão novo foi apagada, mas a pessoa já tinha confirmado nele: a campanha está na conta. Sem olhar para
   # ela, o cartão antigo convidaria a pedir de novo, e sairia duas vezes. nil: não confirmou, ou não há campanha.
+  #
+  # Da última confirmação para a primeira: o "Mandar outra vez" que falhou não criou campanha, e vale a que já tinha saído.
   def campanha_que_ficou
-    return if acao.dig('dados', 'caminho', 'id').present? || !corrigida? || confirmada_no_novo.blank? || conversa_do_novo
+    return if acao.dig('dados', 'caminho', 'id').present? || !corrigida? || conversa_do_novo
 
-    lugar = ::Autonomia::Guide::CartaoDaCampanha::OndeEsta.new(conversa.account, acao, desde: confirmada_em)
-    lugar if lugar.de_campanha? && lugar.campanha.present?
+    Array(deu_lugar_a(::Autonomia::Guide::TrocaNaFila::CONFIRMADA_NO_NOVO)).reverse_each do |hora|
+      lugar = ::Autonomia::Guide::CartaoDaCampanha::OndeEsta.new(conversa.account, acao, desde: Time.zone.parse(hora))
+      return lugar if lugar.de_campanha? && lugar.campanha.present?
+    end
+    nil
   end
 
   private
@@ -87,6 +95,4 @@ module Autonomia::Guide::LugarDaAcao
       corrigida: ::Autonomia::Guide::TrocaNaFila::CORRIGIDA, trocada: ::Autonomia::Guide::TrocaNaFila::CHAVE, pedidos: pedidos
     )
   end
-
-  def confirmada_no_novo = deu_lugar_a(::Autonomia::Guide::TrocaNaFila::CONFIRMADA_NO_NOVO)
 end
