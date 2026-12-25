@@ -136,10 +136,19 @@ class Autonomia::Agents::Tools::Native::GuiaAcao < Autonomia::Agents::Tools::Nat
 
   # A correção não pode apagar calada o que era outra mudança (#4085).
   def trocada(lugar)
-    return if lugar[:no_lugar_de].blank?
+    return mudada(lugar) if lugar[:no_lugar_de].blank?
 
     "Ela tomou o lugar de \"#{lugar[:no_lugar_de]}\", que saiu. Se eram duas mudanças, chame propor_acao de novo com as duas no " \
       'mesmo corpo.'
+  end
+
+  # O cartão que a pessoa ainda não tinha respondido (`TrocaNaFila`). "Manda também na sexta" é outro pedido, e não a hora nova.
+  def mudada(lugar)
+    return if lugar[:mudadas].blank?
+
+    frases = lugar[:mudadas].map { |frase| "\"#{frase}\"" }.join('; ')
+    "Ela tomou o lugar do cartão #{frases}, que a pessoa ainda não tinha respondido e que sai da tela. Se ela quer as duas, " \
+      'proponha também a que saiu, igual ao que era.'
   end
 
   # A campanha sem público ou com a mensagem pela metade (#4085): o cartão mostra o que falta e o botão que resolve.
