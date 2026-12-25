@@ -139,6 +139,12 @@ class Autonomia::Guide::Contexto
     lugar.merge(esperavam: troca.esperam, mudadas: troca.mudadas)
   end
 
+  # As campanhas já marcadas que esta proposta pode estar mudando (`JaMarcada`), com o id valendo como lido da conta.
+  def ja_marcadas(proposta)
+    @ja_marcada ||= ::Autonomia::Guide::JaMarcada.new(@account, @user)
+    @ja_marcada.avisar(proposta).each { |campanha| lido(campanha.slice(:id).to_json) }
+  end
+
   # O `acao` da resposta: a primeira, com as próximas na fila; nil sem nenhuma.
   def proposta = @propostas.montar
 
