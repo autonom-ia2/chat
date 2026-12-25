@@ -37,6 +37,8 @@ const PENDENTE = 'pending';
 const PRONTO = 'done';
 
 const ESPERA_DO_ESQUELETO_MS = 300;
+const ESPERA_PARA_RELER_MS = 5000;
+const MAIOR_ESPERA_PARA_RELER_MS = 60000;
 
 // #861 — o que o balão mostrou de anexo, para a conversa reabrir igual.
 const anexosDe = registro =>
@@ -753,10 +755,11 @@ export function useRespostaDoGuia({
   };
 
   // #4082 — a pessoa voltou ao painel muito depois de a leitura em lote terminar: a
-  // resposta está guardada na conversa, que é relida uma vez. A mensagem que não foi
+  // resposta está guardada na conversa, que é relida uma vez (se a rede cair, tenta de
+  // novo, cada vez mais devagar). A mensagem que não foi
   // enviada só existe nesta tela, e a releitura a apagaria.
   const relidas = new Set();
-  const trazerDaLeitura = async id => {
+  const trazerDaLeitura = async (id, espera = ESPERA_PARA_RELER_MS) => {
     const conversa = store.conversaAtual();
     const falta = () =>
       !desmontado &&
@@ -769,7 +772,14 @@ export function useRespostaDoGuia({
     relidas.add(id);
     abrirConversa(
       () => AutonomiaGuideAPI.conversa(conversa),
-      () => relidas.delete(id)
+      () => {
+        relidas.delete(id);
+        if (espera < MAIOR_ESPERA_PARA_RELER_MS)
+          setTimeout(() => {
+            if (store.conversaAtual() === conversa)
+              trazerDaLeitura(id, espera * 2);
+          }, espera);
+      }
     );
   };
 

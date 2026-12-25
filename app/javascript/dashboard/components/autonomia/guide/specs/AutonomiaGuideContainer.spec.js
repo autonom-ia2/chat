@@ -3681,12 +3681,13 @@ describe('AutonomiaGuideContainer — conversa guardada', () => {
     expect(cartao.props('respondidos')).toContain('fim');
   });
 
-  it('voltou horas depois de a leitura terminar: a resposta guardada aparece, e a conversa é relida uma vez', async () => {
+  it('voltou horas depois de a leitura terminar: a resposta guardada aparece, e a conversa é relida até a rede deixar', async () => {
     const lendo = turno({
       revisao: { id: 3, status: 'concluida' },
       resposta: 'Lendo.',
     });
     conversaGuardada([lendo]);
+    AutonomiaGuideAPI.conversa.mockRejectedValueOnce(new Error('rede'));
     AutonomiaGuideAPI.conversa.mockResolvedValueOnce({
       data: {
         id: 7,
@@ -3702,12 +3703,14 @@ describe('AutonomiaGuideContainer — conversa guardada', () => {
       .findComponent({ name: 'GuideRevisao' })
       .vm.$emit('respondeu', 'fim');
     await flushPromises();
+    await vi.advanceTimersByTimeAsync(5000);
+    await flushPromises();
     wrapper
       .findComponent({ name: 'GuideRevisao' })
       .vm.$emit('respondeu', 'fim');
     await flushPromises();
 
-    expect(AutonomiaGuideAPI.conversa).toHaveBeenCalledTimes(1);
+    expect(AutonomiaGuideAPI.conversa).toHaveBeenCalledTimes(2);
     expect(AutonomiaGuideAPI.conversa).toHaveBeenCalledWith(7);
     expect(
       useAutonomiaGuideStore().messages.map(m => m.message.content)
