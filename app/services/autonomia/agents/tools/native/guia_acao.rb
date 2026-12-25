@@ -54,8 +54,9 @@ class Autonomia::Agents::Tools::Native::GuiaAcao < Autonomia::Agents::Tools::Nat
   def call
     return recusa_sem_contexto if @operador.nil?
 
-    dados = { caminho: objeto('caminho_json'), corpo: objeto('corpo_json'),
-              descricao: @params['descricao'].to_s }
+    caminho = objeto('caminho_json')
+    @no_lugar_de = caminho.delete(::Autonomia::Guide::CartaoAberto::NO_LUGAR_DE)
+    dados = { caminho: caminho, corpo: objeto('corpo_json'), descricao: @params['descricao'].to_s }
     nao_lidos = ids_nao_lidos(dados)
     @operador.tentativas.tentar(self.class.slug, @params['acao'].to_s, dados[:caminho], dados[:corpo], nao_lidos) do
       preparar(dados, nao_lidos)
@@ -81,10 +82,10 @@ class Autonomia::Agents::Tools::Native::GuiaAcao < Autonomia::Agents::Tools::Nat
   end
 
   def propor(proposta)
-    marcadas = @operador.ja_marcadas(proposta)
-    return ja_marcada(marcadas) if marcadas.any?
+    duvida = @operador.em_duvida(proposta, @no_lugar_de)
+    return ja_existe(**duvida) if duvida
 
-    lugar = @operador.propor(**proposta)
+    lugar = @operador.propor(no_lugar_de: @no_lugar_de, **proposta)
     @operador.tentativas.avancou unless lugar[:depois_de]
     confirmada(proposta[:descricao], lugar)
   end
@@ -142,19 +143,23 @@ class Autonomia::Agents::Tools::Native::GuiaAcao < Autonomia::Agents::Tools::Nat
 
   # A correção não pode apagar calada o que era outra mudança (#4085).
   def trocada(lugar)
-    return mudada(lugar) if lugar[:no_lugar_de].blank?
+    return if lugar[:no_lugar_de].blank?
 
     "Ela tomou o lugar de \"#{lugar[:no_lugar_de]}\", que saiu. Se eram duas mudanças, chame propor_acao de novo com as duas no " \
       'mesmo corpo.'
   end
 
-  # O cartão que a pessoa ainda não tinha respondido (`TrocaNaFila`). "Manda também na sexta" é outro pedido, e não a hora nova.
-  def mudada(lugar)
-    return if lugar[:mudadas].blank?
+  # Mudança ou mais um envio? O modelo decide pelo que a pessoa pediu, antes de o cartão dela sair ou de a campanha dobrar.
+  def ja_existe(marcadas:, abertas:)
+    [(ja_marcada(marcadas) if marcadas.any?), (cartao_aberto(abertas) if abertas.any?)].compact.join(' ')
+  end
 
-    frases = lugar[:mudadas].map { |frase| "\"#{frase}\"" }.join('; ')
-    "Ela tomou o lugar do cartão #{frases}, que a pessoa ainda não tinha respondido e que sai da tela. Se ela quer as duas, " \
-      'proponha também a que saiu, igual ao que era.'
+  # O cartão que a pessoa ainda não respondeu (`CartaoAberto`).
+  def cartao_aberto(abertas)
+    quais = abertas.map { |cartao| "o cartão #{cartao[:id]}, \"#{cartao[:frase]}\"" }.join('; ')
+    "Ainda não preparei: esta campanha já está na tela, esperando a resposta da pessoa: #{quais}. Chame propor_acao de novo com esta, " \
+      "igual. Se ela está MUDANDO a que está na tela, com caminho_json #{{ no_lugar_de: abertas.last[:id] }.to_json}: o cartão antigo " \
+      'sai e fica só este. Se ela quer MAIS UM envio, sem isso no caminho_json: ficam os dois.'
   end
 
   # A pessoa já confirmou esta campanha, e ela ainda vai sair (`JaMarcada`). O modelo decide se é mudança ou outra.
