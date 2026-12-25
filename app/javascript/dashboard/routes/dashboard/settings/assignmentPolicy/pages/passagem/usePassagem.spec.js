@@ -282,6 +282,22 @@ describe('usePassagem', () => {
       expect(enviado().ai_settings).not.toHaveProperty('enabled');
     });
 
+    it('mudar só a regra de uma etapa que já chamava não liga a IA; fazer uma etapa chamar liga', async () => {
+      const passagem = await abrir(
+        { ligaIaJunto: true },
+        { handoff: HANDOFF, stages: [ajustes.stages[0], ajustes.stages[2]] }
+      );
+      const [novo, fechado] = passagem.etapas.value;
+      passagem.etapas.value = [{ ...novo, modo: ETAPA_PROPRIA }, fechado];
+      await passagem.salvar(9);
+      expect(enviado().ai_settings).not.toHaveProperty('enabled');
+
+      CrmKanbanAPI.updateAiSettings.mockClear();
+      passagem.etapas.value = [novo, { ...fechado, modo: ETAPA_IGUAL }];
+      await passagem.salvar(9);
+      expect(enviado().ai_settings.enabled).toBe(true);
+    });
+
     it('com todas as etapas em "Não chamar ninguém", ligar a regra faz elas a seguirem', async () => {
       const passagem = await abrir(
         { ligaIaJunto: true },

@@ -6,6 +6,7 @@ import {
   ETAPA_PROPRIA,
   PREFIXO_IA,
   ehAgente,
+  etapaLigada,
   faltaPessoa,
   modoDaEtapa,
 } from './passagem';
@@ -171,19 +172,21 @@ export function usePassagem({ ligaIaJunto = false } = {}) {
     return faltas;
   });
 
-  const propria = etapa => etapa.modo === ETAPA_PROPRIA;
-
-  // O que a pessoa acabou de ligar, comparado com o que está salvo.
+  // O que a pessoa acabou de ligar, comparado com o que está salvo. Etapa que já chamava a equipe e só mudou de regra
+  // não conta.
   const oQueLigou = () => {
     const salvo = JSON.parse(original.value);
-    const etapasProprias = salvo.etapas.filter(propria).map(({ id }) => id);
+    const chamavam = salvo.etapas
+      .filter(etapa => etapaLigada(etapa, salvo.regra))
+      .map(({ id }) => id);
     const regraLigou = regra.value.enabled && !salvo.regra.enabled;
     return {
       regraLigou,
       algoLigou:
         regraLigou ||
         etapas.value.some(
-          etapa => propria(etapa) && !etapasProprias.includes(etapa.id)
+          etapa =>
+            etapaLigada(etapa, regra.value) && !chamavam.includes(etapa.id)
         ),
     };
   };
