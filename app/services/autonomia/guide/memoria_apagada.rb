@@ -34,14 +34,18 @@ class Autonomia::Guide::MemoriaApagada
     end
 
     # O CNPJ ou o site de onde o fato veio (e o CNPJ de onde veio esse site): trocado depois, o fato é de outra empresa.
+    # A fonte já foi apagada: vale o que ainda diz qual é a empresa.
     def lido_de(memoria)
+      agora = MEMORIA.fatos_da_empresa(memoria.account_id).where(chave: MEMORIA::FONTES_PUBLICAS).index_by(&:chave)
       fontes = {}
-      while memoria&.publico? && memoria.chave != memoria.fonte && !fontes.key?(memoria.fonte)
+      while memoria.publico? && memoria.chave != memoria.fonte && !fontes.key?(memoria.fonte)
         fonte = memoria.fonte
-        memoria = MEMORIA.fatos_da_empresa(memoria.account_id).find_by(chave: fonte)
-        fontes[fonte] = memoria&.texto
+        memoria = agora[fonte]
+        return agora.transform_values(&:texto) if memoria.nil?
+
+        fontes[fonte] = memoria.texto
       end
-      fontes.compact
+      fontes
     end
 
     def cifra
@@ -59,7 +63,11 @@ class Autonomia::Guide::MemoriaApagada
   # -> a anotação que vale agora: a que voltou, ou a mais nova, se alguém já gravou o mesmo dado. nil quando ela era da
   # empresa que a conta não é mais.
   def devolver
-    MEMORIA.transaction(requires_new: true) { a_de_agora || (recriar unless de_outra_empresa?) }
+    MEMORIA.transaction(requires_new: true) do
+      # A releitura da empresa trava a conta antes das linhas. Aqui também a conta vem primeiro, para um não prender o outro.
+      Account.lock('FOR KEY SHARE').find(@campos['account_id'])
+      a_de_agora || (recriar unless de_outra_empresa?)
+    end
   rescue ActiveRecord::RecordNotUnique
     a_de_agora
   end
@@ -77,10 +85,12 @@ class Autonomia::Guide::MemoriaApagada
   end
 
   # Sem CNPJ (ou site) agora, não há outra empresa: ela pode ter apagado os dois e estar trazendo de volta um por um.
-  # Com a linha travada, a troca que está no meio termina antes.
+  # Com a linha travada, a troca que está no meio termina antes. Só uma: a troca do CNPJ trava as duas na ordem dela.
   def de_outra_empresa?
+    travada = nil
     @campos['lido_de'].any? do |chave, texto|
-      atual = fatos.lock.find_by(chave: chave)
+      atual = (travada ? fatos : fatos.lock).find_by(chave: chave)
+      travada ||= atual
       atual.present? && !atual.mesmo?(texto)
     end
   end

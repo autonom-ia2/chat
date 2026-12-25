@@ -150,7 +150,9 @@ const gravar = async (secao, item, texto) => {
   try {
     const { data } = await AutonomiaGuideAPI.corrigirMemoria(item.id, texto);
     trocar(secao, item.id, { ...item, ...data, erro: '' });
-    if (editando.value === item.id) cancelar();
+    // Continuou escrevendo enquanto salvava: o que veio depois fica no campo.
+    if (editando.value === item.id && rascunho.value.trim() === texto)
+      cancelar();
     useAlert(
       tirarAsAntigas(item, data.sairam),
       data.sairam?.length ? { duration: 5000 } : null
@@ -187,14 +189,17 @@ const linhaDe = (secao, id) =>
 
 // O que ela escreveu na linha aberta. Tocar no lápis de outra não joga fora: salva antes. -> pode sair dela?
 const guardarAAberta = async () => {
-  if (salvamento) return salvamento;
+  // Não salvou: fica nela, a não ser que ela já tenha tocado em Cancelar.
+  if (salvamento && !(await salvamento)) return editando.value === null;
   const secao = Object.keys(memorias.value).find(nome =>
     linhaDe(nome, editando.value)
   );
   const aberta = secao && linhaDe(secao, editando.value);
   const texto = rascunho.value.trim();
   if (!aberta || !texto || texto === aberta.texto) return true;
-  return salvar(secao, aberta);
+  salvar(secao, aberta);
+  // De novo, até não sobrar nada do que ela escreveu enquanto salvava.
+  return guardarAAberta();
 };
 
 const editar = async (secao, { id }) => {
@@ -217,11 +222,12 @@ let mudou = { id: null, quando: 0 };
 const semQuerer = ({ id, mexendo }) =>
   mexendo || (mudou.id === id && Date.now() - mudou.quando < TOQUE_DUPLO_MS);
 
-// O botão em que ela tocou deu lugar a outro: o foco vai junto, se ela não estiver escrevendo.
+// O botão em que ela tocou deu lugar a outro: o foco vai junto, se ela ainda não foi para outro lugar.
 const terminou = async id => {
   mudou = { id, quando: Date.now() };
   await nextTick();
-  if (editando.value !== null) return;
+  if (document.activeElement && document.activeElement !== document.body)
+    return;
   raiz.value
     ?.querySelector(`[data-memoria="${id}"] [data-apaga-ou-volta]`)
     ?.focus({ preventScroll: true });

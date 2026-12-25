@@ -232,6 +232,17 @@ RSpec.describe 'Guia da Plataforma — o que eu sei', type: :request do
       expect(fatos.pluck(:chave)).to eq(['cnpj'])
     end
 
+    it 'apagou o site, depois o que veio dele, e trocou de empresa: não volta' do
+      cnpj = perfil.gravar(:cnpj, '12.345.678/0001-95', fonte: :cnpj)
+      site = perfil.gravar(:site, 'docecarla.com.br', fonte: :cnpj)
+      vende = perfil.gravar(:o_que_vende, 'Bolos', fonte: :site)
+      apagar(site)
+      token = apagar(vende)
+      cnpj.corrigir('98.765.432/0001-98', autor: admin)
+
+      expect(desfazer(token)).to be_nil
+    end
+
     it 'apagou o CNPJ e a cidade: os dois voltam, em qualquer ordem' do
       cnpj = perfil.gravar(:cnpj, '12.345.678/0001-95', fonte: :cnpj)
       cidade = apagar(perfil.gravar(:cidade, 'Campinas', fonte: :cnpj))

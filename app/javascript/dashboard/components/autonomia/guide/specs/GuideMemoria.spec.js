@@ -209,6 +209,40 @@ describe('GuideMemoria', () => {
       expect(wrapper.find('[data-erro]').exists()).toBe(true);
     });
 
+    it('continuou escrevendo enquanto salvava: salva o resto antes de trocar', async () => {
+      AutonomiaGuideAPI.corrigirMemoria.mockImplementation((id, texto) =>
+        Promise.resolve({ data: { id, texto } })
+      );
+      const wrapper = await escrever('Prefere tópicos');
+      lapis(wrapper, 'corretora').trigger('click');
+      await wrapper.find('[data-rascunho]').setValue('Prefere tópicos curtos');
+      await flushPromises();
+
+      expect(
+        AutonomiaGuideAPI.corrigirMemoria.mock.calls.map(([, texto]) => texto)
+      ).toEqual(['Prefere tópicos', 'Prefere tópicos curtos']);
+      expect(wrapper.text()).toContain('Prefere tópicos curtos');
+      expect(rascunho(wrapper)).toBe('Funil do Zé = funil Comercial');
+    });
+
+    it('cancelou enquanto salvava e não salvou: a outra abre assim mesmo', async () => {
+      let falhar;
+      AutonomiaGuideAPI.corrigirMemoria.mockReturnValue(
+        new Promise((_, reject) => {
+          falhar = reject;
+        })
+      );
+      const wrapper = await escrever('Outra coisa');
+      await wrapper.find('form').trigger('submit');
+      await botao(wrapper, 'AUTONOMIA_GUIDE.MEMORY.CANCEL').trigger('click');
+      await lapis(wrapper, 'corretora').trigger('click');
+      falhar(new Error('x'));
+      await flushPromises();
+
+      expect(rascunho(wrapper)).toBe('Funil do Zé = funil Comercial');
+      expect(wrapper.find('[data-erro]').exists()).toBe(false);
+    });
+
     it('não mudou nada, ou apagou o texto: só troca de linha', async () => {
       const wrapper = await escrever(' ');
       await lapis(wrapper, 'corretora').trigger('click');
@@ -299,6 +333,18 @@ describe('GuideMemoria', () => {
 
       expect(wrapper.find('[data-rascunho]').exists()).toBe(false);
       expect(linha(wrapper).find('.line-through').exists()).toBe(true);
+    });
+
+    it('já foi escrever em outro campo: o foco fica onde ela está', async () => {
+      const campo = document.createElement('textarea');
+      document.body.appendChild(campo);
+      linha(wrapper).find('[data-apaga-ou-volta]').trigger('click');
+      campo.focus();
+      await flushPromises();
+
+      expect(linha(wrapper).find('.line-through').exists()).toBe(true);
+      expect(document.activeElement).toBe(campo);
+      campo.remove();
     });
 
     it('toque duplo não desfaz nem apaga de novo sem querer', async () => {
