@@ -68,6 +68,7 @@ class Autonomia::Guide::Turno < ApplicationRecord
     # O desfecho do pedido, com o diagnóstico. Best-effort: a resposta sai pelo
     # `Pedido`, e uma falha aqui não pode segurá-la. Roda antes do `Pedido`
     # terminar: a pergunta seguinte (`ChatJob#encerrar`) já lê esta resposta no histórico.
+    # -> o `acao` que ficou, que pode ter recebido as que esperavam em outra fila (`TrocaNaFila`); nil se nada foi gravado.
     def concluir(pedido_id, resultado, diagnostico)
       turno = find_by(pedido_id: pedido_id)
       dados = resultado.to_h.with_indifferent_access
@@ -77,12 +78,15 @@ class Autonomia::Guide::Turno < ApplicationRecord
       turno.with_lock do
         # A execução em que nenhum passo terminou não vai para a tela, mas o turno continua ligado a ela: é onde está o que
         # ficou na dúvida (`SemConfirmar`).
+        dados[:acao] = ::Autonomia::Guide::TrocaNaFila.new(turno, dados[:acao]).perform
         campos = desfecho(dados).reject { |campo, valor| campo == :execution_id && valor.nil? }
         turno.update!(campos.merge(diagnostico: com_graficos(diagnostico, dados[:graficos])))
         ::Autonomia::Guide::FilaDeAcoes.guardar(turno, dados[:acao])
+        dados[:acao]
       end
     rescue StandardError => e
       Rails.logger.warn("[autonomia][guide][turno] concluir pedido=#{pedido_id} #{e.class}")
+      nil
     end
 
     # A mensagem junta que vai ser respondida por conta própria: virou a pergunta seguinte (`ChatJob#encerrar`).
@@ -199,6 +203,11 @@ class Autonomia::Guide::Turno < ApplicationRecord
 
   # O pedido da pergunta que propôs a ação deste turno.
   def da_pergunta = fila_de || pedido_id
+
+  # Deu lugar a outro turno com a mesma ação antes de a pessoa a ver (`TrocaNaFila`).
+  def trocada?
+    acao_estado == ACAO_CANCELADA && diagnostico.is_a?(Hash) && diagnostico[::Autonomia::Guide::TrocaNaFila::CHAVE] == true
+  end
 
   # Sem toque da pessoa, ou sem desfecho conhecido.
   def acao_aberta? = [nil, ACAO_COMECOU].include?(acao_estado)

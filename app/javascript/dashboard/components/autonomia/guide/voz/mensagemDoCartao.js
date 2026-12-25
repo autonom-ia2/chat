@@ -56,28 +56,50 @@ const qualAcao = ({ nome, dados }) => {
   return `${nome} ${dados?.caminho?.id ?? titulo}`;
 };
 
+// A corrigida ainda pede algo, e a que esperava na fila veio antes dela (#4212): a resposta fala de uma campanha, e o cartão
+// é de outra.
+export const passouNaFrente = (messages, { acao }) => {
+  const antigas = messages.filter(({ pedidoId }) =>
+    acao.no_lugar_de?.includes(pedidoId)
+  );
+  return (
+    antigas.length > 0 &&
+    antigas.every(antiga => qualAcao(antiga.acao) !== qualAcao(acao))
+  );
+};
+
+// O que os botões do conserto escrevem na conversa: a pergunta, ou cada escolha à vista.
+const pedidosDo = conserto => [
+  conserto.pedido,
+  ...(conserto.opcoes || []).map(({ pedido }) => pedido),
+];
+
+// Os botões que estão na tela, para a voz dizer o nome deles. O texto que os recebe já traz as aspas de fora.
+export const botoesDoConserto = ({ opcoes, rotulo }) =>
+  opcoes?.map(opcao => opcao.rotulo).join('", "') || rotulo;
+
 export const consertoRespondido = (messages, { id, acao, chegouEm }) => {
   const conserto = acao?.descricao?.conserto;
   if (!conserto) return false;
 
+  const pedidos = pedidosDo(conserto);
   const depois = messages.filter(outra => outra.id > id);
   if (conserto.agora || (acao.fila?.posicao > 1 && !chegouEm))
     return depois.some(
       outra =>
-        outra.message.content === conserto.pedido ||
+        pedidos.includes(outra.message.content) ||
         (outra.acao && qualAcao(outra.acao) === qualAcao(acao))
     );
   // O botão de outro cartão abre o assunto do outro, e o que ela escreve depois pode ser sobre ele: daí em diante, só o
   // toque neste conserto ou a mesma ação proposta de novo respondem a este. Pela voz, a pergunta do botão entra depois que
   // este já apareceu.
   const deOutroCartao = messages
-    .filter(outra => outra.id !== id)
-    .map(outra => outra.acao?.descricao?.conserto?.pedido)
-    .filter(Boolean);
+    .filter(outra => outra.id !== id && outra.acao?.descricao?.conserto)
+    .flatMap(outra => pedidosDo(outra.acao.descricao.conserto));
   let outroAssunto = false;
   return depois.some(outra => {
     const { message_type: quem, message, acao: nova } = outra;
-    if (message.content === conserto.pedido) return true;
+    if (pedidos.includes(message.content)) return true;
     if (quem !== 'user')
       return outroAssunto && Boolean(nova) && qualAcao(nova) === qualAcao(acao);
     if (deOutroCartao.includes(message.content)) outroAssunto = true;

@@ -68,6 +68,8 @@ class Autonomia::Agents::Tools::Native::GuiaAcao < Autonomia::Agents::Tools::Nat
     return tem_volta if conhecida_com_volta?(@params['acao'].to_s, dados)
     return sem_leitura(nao_lidos) if nao_lidos.any?
 
+    dados = ::Autonomia::Guide::CartaoDaCampanha::CaixaDoPedido
+            .new(@operador.account, @params['acao'], @operador.account_user).completar(dados)
     descricao = @operador.acoes.descrever(@params['acao'].to_s, dados)
     lugar = @operador.propor(nome: @params['acao'].to_s, dados: dados, descricao: descricao)
     @operador.tentativas.avancou unless lugar[:depois_de]
@@ -139,8 +141,10 @@ class Autonomia::Agents::Tools::Native::GuiaAcao < Autonomia::Agents::Tools::Nat
   def falta_algo(descricao, lugar)
     return ninguem_hoje(descricao, lugar) if descricao[:conserto][:mesmo_assim]
 
-    "Ainda não dá para confirmar \"#{descricao[:frase]}\". A tela mostra o que falta e o botão " \
-      "\"#{descricao[:conserto][:rotulo]}\" #{onde(lugar)}. Diga em UMA frase curta o que falta e que é só " \
+    opcoes = descricao[:conserto][:opcoes]
+    botao = opcoes ? "um botão para cada número (#{opcoes.pluck(:rotulo).join('; ')})" : "o botão \"#{descricao[:conserto][:rotulo]}\""
+    "Ainda não dá para confirmar \"#{descricao[:frase]}\". A tela mostra o que falta e #{botao} #{onde(lugar)}. Diga em UMA frase " \
+      'curta o que falta e que é só ' \
       'tocar no botão ou responder aqui; não diga que está pronto.'
   end
 

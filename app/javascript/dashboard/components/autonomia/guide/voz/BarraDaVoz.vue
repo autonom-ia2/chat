@@ -28,8 +28,10 @@ import CartaoDaVoz from './CartaoDaVoz.vue';
 import { FASES } from './conversaPorVoz';
 import {
   anterioresDaFila,
+  botoesDoConserto,
   confirmaNoPainel,
   consertoRespondido,
+  passouNaFrente,
   temProxima,
   textoParaCliente,
 } from './mensagemDoCartao';
@@ -232,7 +234,7 @@ const contarOQueFalta = () => {
   const recados = [
     t('GUIA_VOZ.PARA_A_VOZ.CONSERTO', {
       falta,
-      botao: aberto ? rotulo : t('GUIA_VOZ.VER'),
+      botao: aberto ? botoesDoConserto(conserto.value) : t('GUIA_VOZ.VER'),
     }),
   ];
   if (aberto && assim)
@@ -324,11 +326,12 @@ watch(
     if (!id || id === ultima.value?.id) return;
     ultima.value = proposta.value;
     const { fila, descricao } = proposta.value.acao;
-    falaDeAntes = estado.quem === 'pessoa' || fila?.posicao > 1;
-    apresentacao =
-      fila?.posicao > 1
-        ? t('GUIA_VOZ.PARA_A_VOZ.PROXIMA', { acao: descricao.frase })
-        : '';
+    const semAviso =
+      fila?.posicao > 1 || passouNaFrente(store.messages, proposta.value);
+    falaDeAntes = estado.quem === 'pessoa' || semAviso;
+    apresentacao = semAviso
+      ? t('GUIA_VOZ.PARA_A_VOZ.PROXIMA', { acao: descricao.frase })
+      : '';
     abrirDepois = faltaVer.value && lugarDaLigacao.value;
     if (faltaVer.value && !abrirDepois) abrirPainel();
     else contarOndeToca();

@@ -6,7 +6,7 @@ module Autonomia::Guide::CartaoDaCampanha::Publico
   # Há público escolhido, mas hoje ninguém nele receberia.
   def vazio? = @vazio.present?
 
-  # Quantas pessoas vão receber, depois de lido o público. nil quando não dá para saber.
+  # Quantas pessoas vão receber, depois de lido o público; se a conta falhou, quem são. nil quando não dá para saber.
   attr_reader :pessoas
 
   def alcance = (texto('alcance', pessoas: pessoas) if envia? && sai?)
@@ -22,10 +22,18 @@ module Autonomia::Guide::CartaoDaCampanha::Publico
     return ninguem_escolhido unless todos || dentro.any?
 
     fora = titulos(itens, FORA)
-    total = quantas_recebem(escolhidos(dentro, fora, todos), caixa)
-    return ninguem(('com_etiqueta' unless todos), count: dentro.size, nomes: entre_aspas(dentro)) if total.zero?
+    total = contar { quantas_recebem(escolhidos(dentro, fora, todos), caixa) }
+    return sem_conta(menos(sem_numero(dentro, todos), fora)) if total.nil?
 
-    menos(quem_recebe(dentro, todos, ate(total)), fora)
+    menos(quem_recebe(dentro, todos, total), fora)
+  end
+
+  # A conta que falhou ou demorou demais é nil, e nunca zero: o cartão segue, com quem recebe no lugar do número.
+  def contar
+    yield
+  rescue ActiveRecord::ActiveRecordError => e
+    Rails.logger.warn("[autonomia][guide][campanha] account=#{@account.id} sem a conta de pessoas: #{e.class}")
+    nil
   end
 
   # nil ao mandar: o cartão pede o público em vez de mostrar o resto.
@@ -44,9 +52,19 @@ module Autonomia::Guide::CartaoDaCampanha::Publico
     caixa ? itens : itens.select { |item| item[:type] == 'Label' }
   end
 
-  def quem_recebe(dentro, todos, pessoas)
-    todos ? texto('todos', pessoas: pessoas) : texto('etiquetas', count: dentro.size, nomes: entre_aspas(dentro), pessoas: pessoas)
+  def quem_recebe(dentro, todos, total)
+    etiquetas = { count: dentro.size, nomes: entre_aspas(dentro) }
+    return ninguem(('com_etiqueta' unless todos), **etiquetas) if total.zero?
+
+    todos ? texto('todos', pessoas: ate(total)) : texto('etiquetas', **etiquetas, pessoas: ate(total))
   end
+
+  def sem_numero(dentro, todos)
+    todos ? texto('sem_conta.todos') : texto('sem_conta.etiquetas', count: dentro.size, nomes: entre_aspas(dentro))
+  end
+
+  # A frase diz quem recebe, e a linha explica por que falta o número: ninguém manda sem ver para quem.
+  def sem_conta(quem) = texto('sem_conta.linha', quem: @pessoas = quem)
 
   def titulos(itens, tipo)
     ids = itens.filter_map { |item| item[:id] if item[:type] == tipo }
@@ -84,16 +102,19 @@ module Autonomia::Guide::CartaoDaCampanha::Publico
     []
   end
 
-  # O público salvo e quantas pessoas ele tem no canal, contadas quando ele foi salvo.
+  # O público salvo e quantas pessoas ele tem no canal, contadas quando ele foi salvo. Sem o canal não há conta: vai só o
+  # nome, e nunca "ninguém".
   def pelo_publico(publico, canal)
     return if publico.nil?
 
     nome = publico.name.presence || publico.campaign_name
-    total = contados_no(publico, canal) || importados(publico, canal)
+    total = quantos_no(publico, canal) if canal
     return ninguem('do_publico', nome: nome) if total&.zero?
 
     total ? texto('publico', nome: nome, pessoas: ate(total)) : nome
   end
+
+  def quantos_no(publico, canal) = contados_no(publico, canal) || importados(publico, canal)
 
   # Com o canal desligado no público, a plataforma não manda para ninguém dele, mesmo com contatos contados.
   def contados_no(publico, canal)
@@ -108,6 +129,7 @@ module Autonomia::Guide::CartaoDaCampanha::Publico
 
   # "que ainda não receberam" só quando uma parte já recebeu: antes disso, parece que alguém vai receber de novo.
   def faltam(total, ja_saiu:)
+    return sem_conta(texto(ja_saiu ? 'sem_conta.faltam' : 'sem_conta.lista')) if total.nil?
     return ninguem if total.zero?
 
     pessoas = ate(total)

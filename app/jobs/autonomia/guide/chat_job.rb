@@ -86,7 +86,8 @@ class Autonomia::Guide::ChatJob < ApplicationJob
     ::Autonomia::Guide::Retomada.conferir_vez_do_desfecho!
     # Daqui em diante a resposta existe: um erro no fim do turno não pode reescrevê-la como falha.
     @resultado = resultado
-    ::Autonomia::Guide::Turno.concluir(pedido_id, resultado.to_h, diagnostico_de(resultado))
+    acao = ::Autonomia::Guide::Turno.concluir(pedido_id, resultado.to_h, diagnostico_de(resultado))
+    @resultado.acao = acao if acao
     entregar(pedido_id, pergunta)
   end
 

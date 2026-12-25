@@ -29,11 +29,12 @@ class Autonomia::Guide::CartaoDaCampanha
     return unless leitor && account_user&.permission_granted?(CHAVE)
 
     lida = const_get(leitor).new(account: account, acao: acao.to_s, id: caminho['id'], valores: valores)
-    new(lida) if lida.existe?
+    new(lida, account_user) if lida.existe?
   end
 
-  def initialize(lida)
+  def initialize(lida, account_user)
     @lida = lida
+    @account_user = account_user
   end
 
   # O que muda no resto do cartão: a frase com quantas pessoas, o dia e a hora, se dá para cancelar e, faltando algo, o
@@ -72,8 +73,12 @@ class Autonomia::Guide::CartaoDaCampanha
   def falta_o_publico? = @lida.envia? && @lida.pede_publico? && para_quem.blank?
 
   def falta_a_mensagem?
-    @lida.envia? && @lida.pede_mensagem? && (@lida.incompleta? || textos.any? { |texto| texto.include?(rotulo(:falta_preencher)) })
+    return if !@lida.envia? || !@lida.pede_mensagem? || espera_o_publico?
+
+    @lida.incompleta? || textos.any? { |texto| texto.include?(rotulo(:falta_preencher)) }
   end
+
+  def espera_o_publico? = @lida.publico_antes_da_mensagem? && ninguem_hoje?
 
   # Público escolhido, mas ninguém nele receberia.
   def ninguem_hoje? = @lida.manda? && para_quem.present? && @lida.vazio?
@@ -108,10 +113,13 @@ class Autonomia::Guide::CartaoDaCampanha
 
   def conserto
     return falta(:publico, :falta_o_publico) if falta_o_publico?
+    return @lida.conserto_da_caixa(@account_user) || hoje_ninguem if @lida.manda? && @lida.falta_a_caixa?
     return falta(:mensagem, :falta_a_mensagem) if falta_a_mensagem?
 
-    falta(:publico, :hoje_ninguem).merge(mesmo_assim).compact if ninguem_hoje?
+    hoje_ninguem if ninguem_hoje?
   end
+
+  def hoje_ninguem = falta(:publico, :hoje_ninguem).merge(mesmo_assim).compact
 
   # Com hora marcada, a etiqueta ainda pode ganhar gente até lá: dá para deixar marcada. O e-mail e o público salvo
   # sem ninguém a plataforma recusa.

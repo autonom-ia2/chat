@@ -3,9 +3,10 @@ class Autonomia::Guide::CartaoDaCampanha::DaJornada < Autonomia::Guide::CartaoDa
   CAMPOS = %w[title channel inbox_id campaign_import_id scheduled_at message message_body template_params subject draft_id
               variable_bindings variable_defaults free_text duas_versoes].freeze
   CANAIS = { 'whatsapp_cloud' => 'whatsapp', 'whatsapp_api' => 'whatsapp_api', 'sms' => 'sms', 'email' => 'email' }.freeze
-  NO_PUBLICO = { 'whatsapp_cloud' => 'whatsapp', 'whatsapp_api' => 'whatsapp', 'sms' => 'sms', 'email' => 'email' }.freeze
 
   def pede_publico? = true
+  def publico_antes_da_mensagem? = true
+  def falta_a_caixa? = !email? && (canal_da(caixa).nil? || canal_da(caixa) != @valores['channel'])
   def para_no_meio? = @valores['channel'] == 'whatsapp_api'
   def nome = @valores['title']
   def contados = @valores.keys & CAMPOS
@@ -18,7 +19,8 @@ class Autonomia::Guide::CartaoDaCampanha::DaJornada < Autonomia::Guide::CartaoDa
     caixa_e_canal(caixa, tipo) || texto("canais.#{tipo}")
   end
 
-  def para_quem = pelo_publico(publico, NO_PUBLICO[@valores['channel']])
+  # O público que ainda está sendo salvo não tem conta.
+  def para_quem = pelo_publico(publico, (::Autonomia::Guide::CartaoDaCampanha::CaixaDoPedido::NO_PUBLICO[@valores['channel']] if pronto?))
 
   def sai? = !email?
   def volta = email? ? texto('volta.rascunho') : super
@@ -32,7 +34,7 @@ class Autonomia::Guide::CartaoDaCampanha::DaJornada < Autonomia::Guide::CartaoDa
   def mensagem
     return if email?
 
-    do_modelo(caixa, @valores['template_params'], variaveis) || legivel((@valores['message_body'] || @valores['message']).to_s)
+    do_modelo(caixa, @valores['template_params'], variaveis) || legivel(texto_da_mensagem)
   end
 
   def segunda
@@ -50,6 +52,8 @@ class Autonomia::Guide::CartaoDaCampanha::DaJornada < Autonomia::Guide::CartaoDa
 
   private
 
+  def texto_da_mensagem = (@valores['message_body'].presence || @valores['message']).to_s
+  def pronto? = ::CampaignJourney::AudienceCampaignCreator::READY_STATUSES.include?(publico&.status)
   def oficial? = @valores['channel'] == 'whatsapp_cloud'
   def do_pedido = campos(@valores['template_params'])
   def modelo = modelo_da(caixa, do_pedido)
@@ -64,12 +68,16 @@ class Autonomia::Guide::CartaoDaCampanha::DaJornada < Autonomia::Guide::CartaoDa
   def sorteados
     return unless publico && CANAIS.key?(@valores['channel'])
 
-    recebem = ::CampaignJourney::RecipientPreview.new(
-      publico, channel: @valores['channel'], message_body: @valores['message_body'] || @valores['message'],
+    recebem = contar { previa.receive_ids.size }
+    recebem - (recebem * inteiro(@valores['grupo_de_controle_pct']).to_i / 100) if recebem
+  end
+
+  def previa
+    ::CampaignJourney::RecipientPreview.new(
+      publico, channel: @valores['channel'], message_body: texto_da_mensagem,
                variable_bindings: campos(@valores['variable_bindings']).select { |_, ligacao| ligacao.is_a?(Hash) },
                variable_defaults: preenchidos(@valores['variable_defaults'])
-    ).receive_ids.size
-    recebem - (recebem * inteiro(@valores['grupo_de_controle_pct']).to_i / 100)
+    )
   end
 
   def variaveis = do_publico(@valores['variable_bindings'], @valores['variable_defaults'])

@@ -1135,57 +1135,87 @@ describe('a conversa por voz no painel do Guia', () => {
           expect(doCartao(semPublico.rotulo)).toBeUndefined();
         });
 
-        it.each([
-          ['a corrigida chega antes de a antiga sair', false],
-          ['a antiga sai primeiro', true],
-        ])(
-          'disse a nova hora com outra na fila, e %s: a voz não diz que deixou como está',
-          async (_, saiAntes) => {
-            const campanha = title => ({
-              ...CAMPANHA,
-              dados: { corpo: { title } },
-            });
-            await tocarTarde({
-              ...campanha('Natal'),
-              fila: {
-                posicao: 1,
-                total: 2,
-                proximas: [
-                  {
-                    ...campanha('Ano novo'),
-                    pedido_id: 'p2',
-                    fila: { posicao: 2, total: 2 },
-                  },
-                ],
-              },
-            });
-            const antiga = store.messages.find(({ acao }) => acao);
+        describe('disse a nova hora com outra campanha na fila', () => {
+          const daFila = (title, posicao, resto = {}) => ({
+            ...CAMPANHA,
+            dados: { corpo: { title } },
+            descricao: { frase: `${title}.` },
+            fila: { posicao, total: 2 },
+            ...resto,
+          });
+          const PASSAR = 'GUIA_VOZ.PARA_A_VOZ.PROXIMA';
+          const dizerAHora = async corrigida => {
+            const anoNovo = { ...daFila('Ano novo', 2), pedido_id: 'p2' };
+            await tocarTarde(
+              daFila('Natal', 1, {
+                fila: { posicao: 1, total: 2, proximas: [anoNovo] },
+              })
+            );
             store.addUserMessage('Amanhã às 15h');
             await flushPromises();
             contar.mockClear();
-            const trocar = () => {
-              antiga.acaoSubstituida = true;
-              store.marcarAcao(antiga.id, 'cancelada');
-            };
-            if (saiAntes) trocar();
             store.addAssistantMessage({
               content: 'Confira.',
-              acao: campanha('Natal'),
+              acao: { ...corrigida, no_lugar_de: ['p1'] },
               pedidoId: 'p3',
             });
-            if (!saiAntes) trocar();
             await flushPromises();
-            // Um assunto por vez: primeiro a corrigida, e a próxima só depois dela.
+          };
+          const passarAdiante = async () => {
+            contar.mockClear();
+            store.marcarAcao(store.messages.at(-1).id, 'cancelada');
+            await flushPromises();
+          };
+
+          it('a corrigida vem primeiro, sem a voz dizer que deixou como está, e depois a outra', async () => {
+            await dizerAHora(
+              daFila('Natal', 1, {
+                fila: {
+                  posicao: 1,
+                  total: 2,
+                  proximas: [{ ...daFila('Ano novo', 2), pedido_id: 'p2' }],
+                },
+              })
+            );
             expect(contar.mock.calls).toEqual([
               ['GUIA_VOZ.PARA_A_VOZ.NO_PAINEL'],
             ]);
-            store.marcarAcao(store.messages.at(-1).id, 'cancelada');
-            await flushPromises();
-            expect(contar.mock.calls.at(-1)[0]).toContain(
-              'GUIA_VOZ.PARA_A_VOZ.PROXIMA'
+            await passarAdiante();
+            expect(contar.mock.calls.map(([recado]) => recado)).toEqual([
+              'GUIA_VOZ.PARA_A_VOZ.RECUSOU_E_SEGUE',
+              `${PASSAR}(Ano novo.) GUIA_VOZ.PARA_A_VOZ.NO_PAINEL`,
+            ]);
+          });
+
+          it('a corrigida ainda pede algo: a voz diz que o cartão é da outra, e volta a ela depois', async () => {
+            const semPublico = {
+              falta: 'Falta dizer quem recebe.',
+              rotulo: 'Escolher quem recebe',
+              pedido: 'Quero escolher quem recebe a campanha "Natal".',
+            };
+            await dizerAHora(
+              daFila('Ano novo', 1, {
+                fila: {
+                  posicao: 1,
+                  total: 2,
+                  proximas: [
+                    {
+                      ...daFila('Natal', 2),
+                      descricao: { frase: 'Natal.', conserto: semPublico },
+                      pedido_id: 'p4',
+                    },
+                  ],
+                },
+              })
             );
-          }
-        );
+            expect(contar.mock.calls).toEqual([
+              [`${PASSAR}(Ano novo.) GUIA_VOZ.PARA_A_VOZ.NO_PAINEL`],
+            ]);
+            await passarAdiante();
+            expect(contar.mock.calls.at(-1)[0]).toContain(`${PASSAR}(Natal.)`);
+            expect(doCartao(semPublico.rotulo)).toBeDefined();
+          });
+        });
 
         const internet = async (olhar, ligada) => {
           olhar.mockReturnValue(ligada);

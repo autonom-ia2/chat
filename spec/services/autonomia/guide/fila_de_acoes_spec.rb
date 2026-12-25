@@ -232,6 +232,95 @@ RSpec.describe Autonomia::Guide::FilaDeAcoes do
     end
   end
 
+  # #4212: a hora passou, e a pessoa respondeu escrevendo em vez de tocar em "Escolher outra hora".
+  describe 'a ação corrigida em outra pergunta' do
+    let(:contexto_de_agora) { Autonomia::Guide::Contexto.new(account: conta, user: pessoa, registro: registro) }
+    let!(:antiga) do
+      campanha(contexto, 'Natal', frase: 'Natal às 10h')
+      propor('DELETE inboxes/:id', id: 1, frase: 'Apagar a caixa')
+      responder
+    end
+
+    def campanha(quem, titulo, frase: titulo, conserto: nil)
+      quem.propor(nome: 'POST campaigns', dados: { caminho: {}, corpo: { 'title' => titulo } },
+                  descricao: { frase: frase, conserto: conserto }.compact)
+    end
+
+    def responder_de_novo
+      turno = Autonomia::Guide::Turno.abrir(conversa: conversa, pedido_id: SecureRandom.uuid, pergunta: 'amanhã às 15h', tela: 'home')
+      acao = Autonomia::Guide::Turno.concluir(turno.pedido_id, { text: 'Confira.', available: true, acao: contexto_de_agora.proposta }, {})
+      [turno.reload, acao]
+    end
+
+    # O que `AcaoConfirmada` grava quando a pessoa toca depois da hora.
+    def passar_a_hora(turno)
+      conserto = { 'falta' => 'A hora marcada já passou.', 'pedido' => 'Quero outra hora.', 'agora' => true }
+      turno.update!(acao: turno.acao.deep_merge('descricao' => { 'conserto' => conserto }))
+    end
+
+    it 'toma o lugar da antiga e leva a que esperava, na hora e ao reabrir', :aggregate_failures do
+      passar_a_hora(antiga)
+      campanha(contexto_de_agora, 'Natal', frase: 'Natal às 15h')
+      nova, acao = responder_de_novo
+
+      expect(acao['no_lugar_de']).to eq([antiga.pedido_id])
+      expect(frases(acao)).to eq(['Natal às 15h', 'Apagar a caixa'])
+      expect(acao['fila']).to include('posicao' => 1, 'total' => 2)
+      expect(antiga.reload.acao_estado).to eq('cancelada')
+      expect(cartoes).to eq(['Natal às 10h', 'Natal às 15h'])
+      expect(na_tela.last['acao']['no_lugar_de']).to eq([antiga.pedido_id])
+      expect(na_tela.last.dig('acao', 'fila', 'proximas').pluck('pedido_id')).to eq([turno_de('Apagar a caixa').pedido_id])
+
+      nova.update!(acao_estado: 'feita')
+      expect(cartoes).to eq(['Natal às 10h', 'Natal às 15h', 'Apagar a caixa'])
+    end
+
+    it 'a que esperava e voltou junto aparece uma vez só', :aggregate_failures do
+      passar_a_hora(antiga)
+      campanha(contexto_de_agora, 'Natal', frase: 'Natal às 15h')
+      contexto_de_agora.propor(nome: 'DELETE inboxes/:id', dados: { caminho: { id: 1 }, corpo: {} }, descricao: { frase: 'Apagar a caixa' })
+      nova, acao = responder_de_novo
+
+      expect(frases(acao)).to eq(['Natal às 15h', 'Apagar a caixa'])
+      nova.update!(acao_estado: 'feita')
+      expect(cartoes).to eq(['Natal às 10h', 'Natal às 15h', 'Apagar a caixa'])
+    end
+
+    # Quem responde ao que falta escreve, e o cartão dela perde os botões: na frente, seguraria as outras.
+    it 'a corrigida que ainda pede algo fica por último', :aggregate_failures do
+      passar_a_hora(antiga)
+      campanha(contexto_de_agora, 'Natal', frase: 'Natal sem público', conserto: { falta: 'Falta o público.', pedido: 'Quais?' })
+      nova, acao = responder_de_novo
+
+      expect(frases(acao)).to eq(['Apagar a caixa', 'Natal sem público'])
+      expect(cartoes).to eq(['Natal às 10h', 'Apagar a caixa'])
+      expect(nova.acao.keys).not_to include('pedido_id')
+
+      nova.update!(acao_estado: 'feita')
+      expect(cartoes).to eq(['Natal às 10h', 'Apagar a caixa', 'Natal sem público'])
+    end
+
+    it 'outra campanha não mexe na que ainda espera a hora', :aggregate_failures do
+      passar_a_hora(antiga)
+      campanha(contexto_de_agora, 'Páscoa')
+      _nova, acao = responder_de_novo
+
+      expect(acao).not_to have_key('no_lugar_de')
+      expect(antiga.reload.acao_estado).to be_nil
+      expect(na_tela.first.dig('acao', 'fila', 'proximas').size).to eq(1)
+    end
+
+    it 'a que já começou não é trocada', :aggregate_failures do
+      passar_a_hora(antiga)
+      antiga.update!(acao_estado: 'comecou')
+      campanha(contexto_de_agora, 'Natal', frase: 'Natal às 15h')
+      _nova, acao = responder_de_novo
+
+      expect(acao).not_to have_key('no_lugar_de')
+      expect(antiga.reload.acao_estado).to eq('comecou')
+    end
+  end
+
   describe 'o que o Guia lembra' do
     before { %w[A B].each_with_index { |frase, n| propor('DELETE inboxes/:id', id: n + 1, frase: "Apagar a caixa #{frase}") } }
 
