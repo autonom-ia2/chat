@@ -99,7 +99,7 @@ const formatar = texto => {
         <div
           v-else
           v-dompurify-html="formatar(pedaco.texto)"
-          class="rounded-xl border border-n-weak bg-n-solid-1 px-4 py-3 text-base leading-relaxed break-words text-n-slate-12 [&_p]:text-base [&_p]:leading-relaxed [&_p]:mb-2 [&_p:last-child]:mb-0 [&_ul]:my-2 [&_ul]:ps-5 [&_ul]:list-disc [&_ol]:my-2 [&_ol]:ps-5 [&_ol]:list-decimal [&>ul:last-child]:mb-0 [&>ol:last-child]:mb-0 [&_a]:text-n-blue-11 [&_a]:underline"
+          class="rounded-xl border border-n-weak bg-n-solid-1 px-4 py-3 text-base leading-relaxed break-words text-n-slate-12 [&_p]:text-base [&_p]:leading-relaxed [&_p]:mb-2 [&_p:last-child]:mb-0 [&_ul]:my-2 [&_ul]:ps-5 [&_ul]:list-disc [&_ol]:my-2 [&_ol]:ps-5 [&_ol]:list-decimal [&>ul:last-child]:mb-0 [&>ol:last-child]:mb-0 [&_a]:text-base [&_a]:text-n-blue-11 [&_a]:underline"
           data-trecho
         />
       </template>

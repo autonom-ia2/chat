@@ -50,11 +50,15 @@ class Autonomia::Guide::Revisoes::Conclusao
     TURNO.nao_entrou_na_fila(pedido_id, PEDIDO::TravaOcupada.new) unless ::Autonomia::Guide::Retomada.aberto?(pedido_id)
   end
 
-  # O pedido em que a resposta chega, para a tela buscar enquanto ele vale. nil quando não há o que esperar.
-  def pedido_na_tela
-    return if turno.nil? || turno.created_at < PEDIDO::VALIDADE.ago || turno.nao_entrou_na_fila?
+  # `conclusao`: o pedido em que a resposta chega, para a tela buscar enquanto ele vale; nil quando não há o que esperar.
+  # `resposta`: o mesmo pedido, sem prazo: na conversa reaberta, é por ele que o cartão sabe que o Guia já respondeu.
+  def para_tela
+    turno = self.turno
+    return {} if turno.nil?
 
-    turno.junto_de || turno.pedido_id
+    pedido = turno.junto_de || turno.pedido_id
+    venceu = turno.created_at < PEDIDO::VALIDADE.ago || turno.nao_entrou_na_fila?
+    { 'conclusao' => (pedido unless venceu), 'resposta' => pedido }
   end
 
   private

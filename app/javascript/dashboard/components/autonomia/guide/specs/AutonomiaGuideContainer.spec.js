@@ -3585,6 +3585,7 @@ describe('AutonomiaGuideContainer — conversa guardada', () => {
     expect(
       useAutonomiaGuideStore().messages.map(m => m.message.content)
     ).toEqual([expect.any(String), 'Lendo.', 'É o preço.']);
+    expect(cartao.props('respondidos')).toContain('fim');
   });
 
   it('a resposta da leitura falhou: tentar de novo não repete o último pedido da pessoa', async () => {
@@ -3604,6 +3605,9 @@ describe('AutonomiaGuideContainer — conversa guardada', () => {
     expect(useAutonomiaGuideStore().messages.at(-1).repetir).toContain(
       'REVISAO.RESPONDER'
     );
+    expect(
+      wrapper.findComponent({ name: 'GuideRevisao' }).props('respondidos')
+    ).not.toContain('fim');
   });
 
   it('com uma pergunta em curso, a resposta da leitura espera a vez', async () => {

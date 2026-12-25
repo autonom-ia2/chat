@@ -120,7 +120,7 @@ class Autonomia::Guide::Revisao < ApplicationRecord
     { 'id' => id, 'status' => status, 'titulo' => titulo, 'de' => selecao['de'], 'ate' => selecao['ate'],
       'total' => total, 'limite' => ate, 'lidas' => lidas, 'falhas' => falhas, 'faltam' => total - posicao,
       'motivo' => motivo, 'categorias' => categorias(visiveis), 'ocultas' => resultados.size - lidos(visiveis).size,
-      'conclusao' => (::Autonomia::Guide::Revisoes::Conclusao.new(self).pedido_na_tela if turno_id && status == CONCLUIDA) }
+      **(turno_id && status == CONCLUIDA ? ::Autonomia::Guide::Revisoes::Conclusao.new(self).para_tela : {}) }
   end
 
   # Os motivos agrupados, do mais comum ao menos; acima de `CATEGORIAS`, o resto junto em "outros" (o rótulo é

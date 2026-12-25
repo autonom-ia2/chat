@@ -361,6 +361,10 @@ const {
 
 // #4083 — a que não foi enviada fica no fim, depois até da resposta em curso.
 const naConversa = computed(() => messages.filter(m => !m.naoEnviada));
+// #4082 — a falha não conta: ela traz o "Tentar de novo".
+const respondidos = computed(() =>
+  messages.filter(m => m.pedidoId && !m.repetir).map(m => m.pedidoId)
+);
 // #4253 — o mesmo WhatsApp pedido de novo: vale o cartão de baixo, um só pede o código.
 const cartaoEmDia = ({ id, naConversa: cartao }) =>
   Boolean(cartao) &&
@@ -1118,6 +1122,7 @@ const classeDoPainel = computed(() =>
                 v-if="item.revisao"
                 class="ms-9"
                 :revisao-id="item.revisao.id"
+                :respondidos="respondidos"
                 @concluiu="acompanharConclusao"
               />
               <!-- #4253 — o que só a mão da pessoa faz, como ler o QR Code do WhatsApp. -->

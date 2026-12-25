@@ -35,11 +35,12 @@ RSpec.describe Autonomia::Guide::Revisoes::Conclusao do
   end
 
   it 'o cartão sabe qual resposta esperar, e deixa de esperar quando ela venceu', :aggregate_failures do
-    expect(revisao.para_tela['conclusao']).to be_nil
+    expect(revisao.para_tela.values_at('conclusao', 'resposta')).to eq([nil, nil])
     terminar
     expect(revisao.reload.para_tela['conclusao']).to eq(resposta.pedido_id)
 
-    travel_to(1.hour.from_now) { expect(revisao.para_tela['conclusao']).to be_nil }
+    # Na conversa reaberta, o cartão ainda sabe qual foi a resposta.
+    travel_to(1.hour.from_now) { expect(revisao.para_tela.values_at('conclusao', 'resposta')).to eq([nil, resposta.pedido_id]) }
   end
 
   it 'quando o aviso entrou numa pergunta em curso, a resposta vem por ela' do
