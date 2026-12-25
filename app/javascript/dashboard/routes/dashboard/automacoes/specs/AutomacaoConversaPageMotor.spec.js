@@ -1,4 +1,4 @@
-import { ref } from 'vue';
+import { reactive, ref } from 'vue';
 import { mount, flushPromises } from '@vue/test-utils';
 import { useAlert } from 'dashboard/composables';
 import AutomacoesAPI from 'dashboard/api/autonomia/automacoes';
@@ -8,12 +8,9 @@ import AutomacaoConversaPage from '../pages/AutomacaoConversaPage.vue';
 import catalogoReal from '../../../../../../../lib/operator_guide/automacao-passos.json';
 
 vi.mock('dashboard/components/autonomia/guide/voz/useVozDoGuia', async () => {
-  const { reactive } = await import('vue');
-  const estado = reactive({ recusas: 0, microfone: 'livre' });
-  return {
-    MICROFONE: { SEM_VOZ: 'sem_voz' },
-    useVozDoGuia: () => ({ estado }),
-  };
+  const { reactive: criarReativo } = await import('vue');
+  const estado = criarReativo({ recusas: 0, microfone: 'livre' });
+  return { useVozDoGuia: () => ({ estado }) };
 });
 
 // #2889 parte 2 — com a porta (automacao_porta + automacao_editor), o Guia monta
@@ -84,6 +81,7 @@ const GuiaFalso = {
     anexosIniciais: { type: Array, default: () => [] },
     automacaoId: { type: Number, default: null },
     automacaoDoMotor: Boolean,
+    vozRecusada: Boolean,
   },
   emits: [
     'execucao',
@@ -91,7 +89,7 @@ const GuiaFalso = {
     'pedidoInicialEnviado',
     'respostaRapida',
   ],
-  template: '<div data-guia-falso />',
+  template: '<div data-guia-falso><textarea /></div>',
 };
 
 const automacao = (extra = {}) => ({
@@ -110,14 +108,17 @@ const automacao = (extra = {}) => ({
   ...extra,
 });
 
-const montar = () =>
-  mount(AutomacaoConversaPage, {
+let montada;
+const montar = () => {
+  montada = mount(AutomacaoConversaPage, {
     attachTo: document.body,
     global: {
       mocks: { $t: key => key },
       stubs: { AutonomiaGuideContainer: GuiaFalso, RouterLink: true },
     },
   });
+  return montada;
+};
 
 const abrirNoMotor = id => {
   rota.name = 'automacoes_guia_editar';
@@ -125,6 +126,8 @@ const abrirNoMotor = id => {
 };
 
 describe('AutomacaoConversaPage no motor novo', () => {
+  afterEach(() => montada.unmount());
+
   beforeEach(() => {
     vi.clearAllMocks();
     rota.name = 'automacoes_nova';
@@ -204,26 +207,19 @@ describe('AutomacaoConversaPage no motor novo', () => {
     });
   });
 
-  it.each([
-    ['a voz', 'sem_voz', 'SEM_VOZ'],
-    ['o microfone', 'desligado', 'DESLIGADO_SEM_NOME'],
-  ])(
-    'com ?ligar=1, %s não abriu: a conversa por escrito aparece, com o motivo',
-    async (_, microfone, motivo) => {
-      abrirNoMotor(7);
-      rota.query = { ligar: '1' };
-      montar();
-      await flushPromises();
-      const { estado } = useVozDoGuia();
-      Object.assign(estado, { recusas: estado.recusas + 1, microfone });
-      await flushPromises();
-      expect(routerReplace).toHaveBeenCalledWith(
-        expect.objectContaining({ name: 'automacoes_guia_editar', query: {} })
-      );
-      expect(useAlert).toHaveBeenCalledWith(`GUIA_VOZ.MICROFONE.${motivo}`);
-      Object.assign(estado, { microfone: 'livre' });
-    }
-  );
+  it('com ?ligar=1, a voz não abriu: a conversa por escrito aparece com o recado, e nada cobre o campo', async () => {
+    abrirNoMotor(7);
+    rota.query = reactive({ ligar: '1' });
+    routerReplace.mockImplementation(async () => delete rota.query.ligar);
+    const wrapper = montar();
+    await flushPromises();
+    useVozDoGuia().estado.recusas += 1;
+    await flushPromises();
+    routerReplace.mockReset();
+    expect(wrapper.findComponent(GuiaFalso).props('vozRecusada')).toBe(true);
+    expect(document.activeElement).toBe(wrapper.find('textarea').element);
+    expect(useAlert).not.toHaveBeenCalled();
+  });
 
   it('com ?ligar=1, o "Ligada!" preso no rodapé já avisa: nada aparece por cima dele', async () => {
     abrirNoMotor(7);

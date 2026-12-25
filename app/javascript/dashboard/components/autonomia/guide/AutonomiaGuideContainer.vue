@@ -95,6 +95,8 @@ const props = defineProps({
   automacaoId: { type: Number, default: null },
   // #2889: a automação aberta é do motor novo (autonomia/automacoes).
   automacaoDoMotor: { type: Boolean, default: false },
+  // #4212: a voz ou o microfone não abriu, e por isso a tela mostrou a conversa: ela já nasce com o recado.
+  vozRecusada: { type: Boolean, default: false },
 });
 // O que o Guia fez no turno (#855), para a tela que o embute reagir; e o aviso de
 // que o pedido inicial saiu, para a tela gastá-lo (#859). #2889: e o nome da
@@ -637,22 +639,34 @@ watch(alturaDaLista, (altura, antes) => {
 });
 // O recado do microfone fica no fim da conversa até ela escrever ou tentar de novo.
 const ultimaMensagem = () => messages[messages.length - 1]?.id || 0;
-const recusouDepoisDe = ref(null);
+const recusouDepoisDe = ref(props.vozRecusada ? ultimaMensagem() : null);
 const microfoneRecusado = computed(
   () =>
-    temVoz.value &&
+    recursoDeVoz.value &&
     voz.microfone !== MICROFONE.LIVRE &&
     recusouDepoisDe.value === ultimaMensagem()
 );
 watch(
   () => voz.recusas,
   async () => {
-    if (props.embutido) return;
+    // Quem mostra é a conversa que está na tela: o painel lateral, ou a embutida onde ele não aparece.
+    if (props.embutido !== telaTemGuiaEmbutido.value) return;
     recusouDepoisDe.value = ultimaMensagem();
     await aoFim();
     // A conversa segue por escrito: o campo já espera.
     panelRef.value?.querySelector('textarea')?.focus();
   }
+);
+// A conversa da automação volta com outros balões, e o recado continua no fim dela.
+let recadoFica = false;
+watch(
+  abrindoConversa,
+  abrindo => {
+    if (!props.embutido) return;
+    if (abrindo) recadoFica = microfoneRecusado.value;
+    else if (recadoFica) recusouDepoisDe.value = ultimaMensagem();
+  },
+  { flush: 'sync' }
 );
 const convidaAEscrever = computed(() => {
   if (!temVoz.value) return '';
@@ -1524,6 +1538,7 @@ const classeDoPainel = computed(() =>
               {{ suggestion.rotulo }}
             </button>
           </div>
+          <MicrofoneDesligado v-if="microfoneRecusado" />
         </div>
       </div>
 

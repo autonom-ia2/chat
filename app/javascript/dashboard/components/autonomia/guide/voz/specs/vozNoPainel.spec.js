@@ -432,6 +432,40 @@ describe('a conversa por voz no painel do Guia', () => {
     expect(naTela('[aria-label="AUTONOMIA_GUIDE.VOICE.START"]')).not.toBeNull();
   });
 
+  it('na conversa embutida, o recado da voz recusada fica quando a da automação reabre', async () => {
+    AutonomiaGuideAPI.conversaDaAutomacao = vi.fn().mockResolvedValue({
+      data: {
+        id: 9,
+        turnos: [
+          {
+            pedido_id: 'p9',
+            pergunta: 'Agradece o cliente',
+            status: 'done',
+            resposta: 'Montei.',
+          },
+        ],
+      },
+    });
+    falso.pedirMicrofone.mockRejectedValue(new Error('negado'));
+    montar(VozNaTela);
+    await useVozDoGuia().conversar();
+    montar(AutonomiaGuideContainer, {
+      props: {
+        embutido: true,
+        automacaoId: 7,
+        automacaoDoMotor: true,
+        vozRecusada: true,
+      },
+    });
+    await flushPromises();
+    expect(document.body.textContent).toContain('Agradece o cliente');
+    expect(naTela('[data-microfone-desligado]')).not.toBeNull();
+
+    store.addUserMessage('Deixa mais curta');
+    await flushPromises();
+    expect(naTela('[data-microfone-desligado]')).toBeNull();
+  });
+
   it('a voz que não abre leva ao Guia escrito, com o recado e o campo pronto', async () => {
     vi.useFakeTimers();
     falso.ligarVoz.mockRejectedValue(
@@ -1961,6 +1995,20 @@ describe('a conversa por voz no painel do Guia', () => {
     expect(naTela('[data-guia-painel]').contains(document.activeElement)).toBe(
       true
     );
+  });
+
+  it('na tela que já traz a conversa, o recado e o cursor ficam nela', async () => {
+    falso.rota.meta = { guiaEmbutido: true };
+    const embutida = montar(AutonomiaGuideContainer, {
+      props: { embutido: true },
+    });
+    falso.pedirMicrofone.mockRejectedValue(new Error('negado'));
+    montar(VozNaTela);
+    await useVozDoGuia().conversar();
+    await flushPromises();
+    const recado = naTela('[data-microfone-desligado]');
+    expect(embutida.element.contains(recado)).toBe(true);
+    expect(embutida.element.contains(document.activeElement)).toBe(true);
   });
 
   it('ligação tocando não muda nada; atendida, a voz fica em pausa', async () => {

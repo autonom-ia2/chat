@@ -4,10 +4,7 @@ import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
 import { useAlert } from 'dashboard/composables';
 import { useContaMudou } from 'dashboard/components/autonomia/guide/contaMudou';
-import {
-  MICROFONE,
-  useVozDoGuia,
-} from 'dashboard/components/autonomia/guide/voz/useVozDoGuia';
+import { useVozDoGuia } from 'dashboard/components/autonomia/guide/voz/useVozDoGuia';
 import { useMapGetter } from 'dashboard/composables/store';
 import { useCanManage } from 'dashboard/composables/useCanManage';
 import AutomationAPI from 'dashboard/api/automation';
@@ -73,17 +70,16 @@ const mudarAntes = async () => {
   conversaRef.value?.focus();
 };
 // #4212: a voz ou o microfone não abriu, e a conversa segue por escrito. O painel lateral não aparece nesta tela: quem recebe é a
-// conversa dela, que o "Ver e ligar" deixa guardada.
+// conversa dela, que o "Ver e ligar" deixa guardada. O campo já espera.
 const { estado: voz } = useVozDoGuia();
+const vozRecusada = ref(false);
 watch(
   () => voz.recusas,
-  () => {
-    useAlert(
-      voz.microfone === MICROFONE.SEM_VOZ
-        ? t('GUIA_VOZ.MICROFONE.SEM_VOZ')
-        : t('GUIA_VOZ.MICROFONE.DESLIGADO_SEM_NOME')
-    );
-    if (soLigar.value) mudarAntes();
+  async () => {
+    if (!soLigar.value) return;
+    vozRecusada.value = true;
+    await mudarAntes();
+    conversaRef.value?.querySelector('textarea')?.focus();
   }
 );
 const motor = useAutomacaoDoMotor(motorId, { ligadaAVista: soLigar });
@@ -456,6 +452,7 @@ const mudarLigada = async ligar => {
                   :introducao="introducaoDoGuia"
                   :automacao-id="regraId || motorId"
                   :automacao-do-motor="Boolean(motorId)"
+                  :voz-recusada="vozRecusada"
                   :pedido-inicial="pedidoInicial"
                   :respostas-rapidas="respostasRapidas"
                   :comecar-por-voz="comecarPorVoz"
