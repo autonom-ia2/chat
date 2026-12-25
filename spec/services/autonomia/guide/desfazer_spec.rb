@@ -214,7 +214,7 @@ RSpec.describe 'Caderno e desfazer do Guia' do
 
     # O cartão diz em cada passo o que ficou: antes, uma conta embaixo da lista não dizia qual.
     it 'cada passo diz se voltou, se ficou ou se voltou só uma parte', :aggregate_failures do
-      mexida, inteira, parte, outra = %w[a b c d].map { |titulo| conta.labels.create!(title: titulo) }
+      mexida, inteira, parte, outra = %w[mexida inteira parte outra].map { |titulo| conta.labels.create!(title: titulo) }
       [[mexida], [inteira], [parte, outra]].each do |etiquetas|
         passo = execucao.comecar_passo(acao: 'PATCH labels/:id', frase: 'Mudei.')
         Autonomia::Guide::Diario.gravando(execucao, passo) { etiquetas.each { |etiqueta| etiqueta.update!(description: 'do Guia') } }
