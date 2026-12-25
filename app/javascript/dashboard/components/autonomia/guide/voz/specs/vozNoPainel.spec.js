@@ -102,6 +102,14 @@ vi.mock('dashboard/api/autonomiaGuide', () => ({
     conversaAtual: async () => ({ data: {} }),
   },
 }));
+vi.mock('dashboard/api/wahaInbox', () => ({
+  default: {
+    connection: vi.fn(async () => ({
+      data: { status: 'awaiting_scan', qr: 'abc' },
+    })),
+    reconnect: vi.fn(async () => ({})),
+  },
+}));
 vi.mock('../../useAvisosNaConversa', () => ({ useAvisosNaConversa: vi.fn() }));
 vi.mock('../../useAvisosDoGuia', () => ({
   useAvisosDoGuia: () => ({ quantidade: ref(0), carregar: vi.fn() }),
@@ -245,6 +253,37 @@ describe('a conversa por voz no painel do Guia', () => {
     await flushPromises();
     expect(estado.situacao).toBe('desligada');
     expect(naTela('[data-conversar]')).not.toBeNull();
+  });
+
+  it('disse que o WhatsApp caiu com o painel fechado: ele abre com o QR Code (#4253)', async () => {
+    const pedir = async () => {
+      responder({
+        na_conversa: {
+          tipo: 'whatsapp',
+          caixas: [{ id: 5, name: 'Loja', via: 'gestor' }],
+        },
+      });
+      await daVoz.perguntar('Meu WhatsApp caiu', vi.fn());
+      await flushPromises();
+    };
+    await conversar();
+    mockAberto.value = false;
+    await flushPromises();
+    await pedir();
+    expect(mockAberto.value).toBe(true);
+    expect(
+      document.querySelectorAll('[data-guia-painel] [data-cartao-do-whatsapp]')
+    ).toHaveLength(1);
+
+    // O mesmo WhatsApp pedido de novo: só o cartão de baixo, para um não trocar o código do outro.
+    AutonomiaGuideAPI.chat.mockResolvedValue({
+      data: { id: 'pedido-2', status: 'pending' },
+    });
+    await pedir();
+    expect(store.messages.filter(item => item.naConversa)).toHaveLength(2);
+    expect(document.querySelectorAll('[data-cartao-do-whatsapp]')).toHaveLength(
+      1
+    );
   });
 
   it('escreveu sem internet e mudou de seleção: o Guia recebe a de quando ela pediu, também no "Tentar de novo"', async () => {
