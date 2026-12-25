@@ -3,7 +3,7 @@ require 'rails_helper'
 # #4087 (5.10): o primeiro dia de quem não administra a conta.
 RSpec.describe 'Primeiros passos: o primeiro dia do colega', type: :request do
   let(:account) { create(:account, name: 'Pneus Sul', locale: 'pt_BR') }
-  let!(:admin) { create(:user, account: account, role: :administrator, name: 'Carla Souza', display_name: nil) }
+  let!(:admin) { create(:user, account: account, role: :administrator, name: 'Carla Souza', display_name: nil, email: 'carla@example.com') }
   let(:ana) { create(:user, account: account, role: :agent) }
   let(:vinculo) { account.account_users.find_by(user_id: ana.id) }
   let(:inbox) { create(:inbox, account: account) }
@@ -13,7 +13,7 @@ RSpec.describe 'Primeiros passos: o primeiro dia do colega', type: :request do
 
   def olhar(quem: ana)
     get url, headers: quem.create_new_auth_token, as: :json
-    response.parsed_body
+    response.parsed_body if response.successful?
   end
 
   def chega(nome: 'Marcos', espera: 1.hour)
@@ -147,7 +147,7 @@ RSpec.describe 'Primeiros passos: o primeiro dia do colega', type: :request do
     end
 
     it 'prefere quem a convidou, se ainda administra; e não mostra e-mail como nome' do
-      bruno = create(:user, account: account, role: :administrator, name: 'Bruno Reis', display_name: nil)
+      bruno = create(:user, account: account, role: :administrator, name: 'Bruno Reis', display_name: nil, email: 'bruno@example.com')
       account.account_users.find_by(user_id: admin.id).update!(active_at: 1.minute.ago)
       vinculo.update!(inviter_id: bruno.id)
       expect(olhar['quem_ajuda']).to eq('Bruno')

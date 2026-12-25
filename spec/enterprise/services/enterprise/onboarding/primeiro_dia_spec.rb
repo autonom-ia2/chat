@@ -30,8 +30,8 @@ RSpec.describe Onboarding::PrimeiroDia do
   end
 
   it 'quem a convidou com função de cuidar dos canais também pode liberá-la' do
-    create(:user, account: account, role: :administrator, name: 'Carla Souza', display_name: nil)
-    rui = create(:user, account: account, role: :agent, name: 'Rui Melo', display_name: nil)
+    create(:user, account: account, role: :administrator, name: 'Carla Souza', display_name: nil, email: 'carla@example.com')
+    rui = create(:user, account: account, role: :agent, name: 'Rui Melo', display_name: nil, email: 'rui@example.com')
     account.account_users.find_by(user_id: rui.id).update!(custom_role: create(:custom_role, account: account, permissions: ['inbox_manage']))
     vinculo.update!(inviter_id: rui.id)
     expect(described_class.new(account, vinculo).to_h[:quem_ajuda]).to eq('Rui')
