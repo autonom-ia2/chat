@@ -23,7 +23,7 @@ class Autonomia::Agents::Tools::Native::GuiaTela < Autonomia::Agents::Tools::Nat
 
     def description
       'Confere se uma tela abre para a pessoa e põe o botão dela abaixo da resposta. O campo `telas` da resposta final faz o ' \
-        'mesmo sem gastar uma ida.'
+        'mesmo sem gastar uma ida. Senha e chave de acesso a pessoa digita na tela, e assim não ficam guardadas na conversa.'
     end
 
     def params
