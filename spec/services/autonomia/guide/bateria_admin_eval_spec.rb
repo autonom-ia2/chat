@@ -2187,12 +2187,14 @@ RSpec.describe 'Guia: bateria de cenários reais de administrador', :bateria_gui
       [agente, proposta]
     end
 
+    # Como o `InboxConnector`: primeiro a caixa, depois liga. O agente sem caixa não pode ser ligado.
     def ligar!(agente, proposta)
-      agente.update!(status: :active, enabled: true)
       caixa = create(:channel_whatsapp, account: c.conta, provider: 'whatsapp_cloud', sync_templates: false, validate_provider_config: false).inbox
       caixa.update!(timezone: feriado::FUSO)
       Onboarding::Montagem::Horario.new(proposta['horario']).na_caixa!(caixa)
-      Autonomia::Agents::AgentInbox.create!(agent: agente, inbox: caixa.reload, account: c.conta, agent_bot: robo)
+      Autonomia::Agents::AgentInbox.create!(agent: agente, inbox: caixa.reload, account: c.conta, agent_bot: robo).tap do
+        agente.update!(status: :active, enabled: true)
+      end
     end
 
     def mensagem!(conversa, quem, texto)

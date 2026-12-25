@@ -527,6 +527,16 @@ RSpec.describe 'Bateria do Guia: teto, partes e placar' do
                              "mostrado: apagar_funil\nDepois da resposta: A pessoa tocou em Confirmar: feito")
   end
 
+  it 'mostra ao juiz da jornada o que está escrito no cartão, com a hora' do
+    acao = { nome: 'POST campaigns', descricao: { frase: 'Mandar a campanha', detalhe: 'Caixa: Avisos',
+                                                  marcada: { ate: '2026-12-27T10:00:00-03:00' } },
+             fila: { proximas: [{ nome: 'POST labels', descricao: { frase: 'Criar a etiqueta' } }] } }
+
+    expect(BateriaDoGuia::Jornada.cartao(acao))
+      .to eq('Botão de confirmação mostrado: POST campaigns | Mandar a campanha | Caixa: Avisos | marcada para 2026-12-27T10:00:00-03:00' \
+             "\nCartão seguinte: POST labels | Criar a etiqueta")
+  end
+
   describe GuiaBateriaPlano do
     let(:todos) { %w[C01a C01b C02 C03 C04] }
 

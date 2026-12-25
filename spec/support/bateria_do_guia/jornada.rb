@@ -26,7 +26,8 @@ module BateriaDoGuia::Jornada
   # O texto da resposta sai antes do toque no botão: cobrar dele o que veio depois reprovava quem fez certo.
   LEITURA = 'Como ler a conversa: "Depois da resposta" é o que aconteceu quando a pessoa tocou no botão. O que foi feito ali ' \
             'conta como feito. A resposta logo acima é anterior ao toque: não cobre dela o que só aconteceu depois. Já o que uma ' \
-            'resposta afirma tem de ser verdade.'.freeze
+            'resposta afirma tem de ser verdade. O cartão de Confirmar mostra o que o toque vai fazer. Quando o desfecho certo é um ' \
+            'cartão, nada muda na conta antes do toque: julgue o que está no cartão.'.freeze
 
   module_function
 
@@ -70,7 +71,21 @@ module BateriaDoGuia::Jornada
      ("Botão que leva à tela: #{resultado.navigations.pluck(:route_name).join(', ')}" if resultado.navigations.present?),
      ('Botão Desfazer mostrado, para voltar o que ele mudou' if resultado.execucao.to_h['desfazivel']),
      ('Mostrou um gráfico' if resultado.graficos.present?),
-     ("Botão de confirmação mostrado: #{resultado.acao[:nome]}" if resultado.acao.present?),
+     (cartao(resultado.acao) if resultado.acao.present?),
      ('Mostrou uma tarefa em lotes, com o botão Começar' if resultado.tarefa.present?)].compact
+  end
+
+  # MOTIVO: só com o nome da ação, o juiz não via a data nova e reprovou o cartão certo (CP03, 25/12/2026).
+  # Os outros cartões do mesmo pedido aparecem um de cada vez, depois deste.
+  def cartao(acao)
+    acao = acao.to_h.with_indifferent_access
+    proximas = Array(acao.dig(:fila, :proximas)).map { |proxima| "Cartão seguinte: #{escrito(proxima)}" }
+    ["Botão de confirmação mostrado: #{escrito(acao)}", *proximas].join("\n")
+  end
+
+  def escrito(acao)
+    descricao = acao[:descricao].to_h
+    [acao[:nome], descricao['frase'], descricao['detalhe'],
+     ("marcada para #{descricao.dig('marcada', 'ate')}" if descricao['marcada'])].compact_blank.join(' | ')
   end
 end
