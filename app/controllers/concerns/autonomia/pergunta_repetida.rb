@@ -119,7 +119,7 @@ module Autonomia::PerguntaRepetida
   def resposta_guardada(turno)
     na_tela = turno.conversa.para_tela['turnos'].index_by { |outro| outro['pedido_id'] }
     guardado = na_tela[turno.pedido_id].to_h
-    campos = %w[artigos execucao tarefa graficos revisao junto_de]
+    campos = %w[artigos execucao tarefa graficos revisao anotacoes junto_de]
     campos << 'acao' if guardado['acao_estado'].blank?
     guardado.slice(*campos).merge('text' => guardado['resposta'], 'navigations' => guardado['navegacoes'],
                                   'available' => guardado['status'] == ::Autonomia::Guide::Turno::PRONTO,

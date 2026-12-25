@@ -108,6 +108,7 @@ vi.mock('dashboard/api/autonomiaGuide', () => ({
       })
     ),
     apagarMemoria: vi.fn(() => Promise.resolve({})),
+    corrigirMemoria: vi.fn(),
   },
 }));
 
@@ -121,7 +122,8 @@ const pedidoAberto = () =>
 const esperarUmaBusca = () => vi.advanceTimersByTimeAsync(1500);
 
 const perguntar = async (wrapper, texto) => {
-  const textarea = wrapper.find('textarea');
+  // O campo da conversa é o último: a lista do que o Guia anotou também tem um, para corrigir.
+  const textarea = wrapper.findAll('textarea').at(-1);
   await textarea.setValue(texto);
   await textarea.trigger('keydown', { key: 'Enter' });
   await flushPromises();
@@ -2232,6 +2234,261 @@ describe('AutonomiaGuideContainer', () => {
 
     expect(AutonomiaGuideAPI.apagarMemoria).toHaveBeenCalledWith(7);
     expect(wrapper.find('[data-anotei]').exists()).toBe(false);
+  });
+
+  // #4082 — "o que você sabe da minha empresa?": a lista vem embaixo da resposta.
+  describe('a lista do que o Guia anotou, na resposta', () => {
+    const cidade = {
+      id: 9,
+      chave: 'cidade',
+      texto: 'Campinas',
+      fonte: 'cnpj',
+    };
+    const pergunta = async (texto, anotacoes) => {
+      pedidoAberto();
+      AutonomiaGuideAPI.resposta.mockResolvedValue({
+        data: { status: 'done', available: true, text: 'Isto.', anotacoes },
+      });
+      await perguntar(wrapper, texto);
+      await esperarUmaBusca();
+      await flushPromises();
+    };
+    const listas = () =>
+      wrapper
+        .findAll('[data-lista-anotada]')
+        .map(lista =>
+          lista
+            .findAll('[data-secao]')
+            .map(secao => secao.attributes('data-secao'))
+        );
+
+    beforeEach(() => {
+      AutonomiaGuideAPI.memorias.mockResolvedValue({
+        data: {
+          pessoais: [{ id: 3, texto: 'Fala curto' }],
+          corretora: [cidade],
+          pode_editar_corretora: true,
+        },
+      });
+      wrapper = mountGuide();
+    });
+
+    it('aparece quando a resposta pede, e só nela', async () => {
+      await pergunta('oi', null);
+      expect(listas()).toEqual([]);
+
+      await pergunta('o que você sabe da minha empresa?', 'empresa');
+      expect(listas()).toEqual([['corretora']]);
+      expect(wrapper.find('[data-lista-anotada]').text()).toContain('Campinas');
+    });
+
+    it('cada parte aparece uma vez só, na resposta mais nova', async () => {
+      await pergunta('o que você lembra?', 'tudo');
+      await pergunta('e de mim?', 'pessoa');
+      expect(listas()).toEqual([['corretora'], ['pessoais']]);
+
+      await pergunta('e da empresa?', 'empresa');
+      expect(listas()).toEqual([['pessoais'], ['corretora']]);
+    });
+
+    it('ela corrigiu pela conversa: a lista de cima acompanha', async () => {
+      await pergunta('o que você sabe da minha empresa?', 'empresa');
+      AutonomiaGuideAPI.memorias.mockResolvedValue({
+        data: { corretora: [{ ...cidade, texto: 'Santos' }] },
+      });
+
+      await pergunta('a cidade é Santos', null);
+      await vi.advanceTimersByTimeAsync(500);
+      await flushPromises();
+      expect(wrapper.find('[data-lista-anotada]').text()).toContain('Santos');
+    });
+
+    it('perguntou de novo: a correção aberta e o Desfazer vão para a lista nova', async () => {
+      await pergunta('o que você lembra?', 'tudo');
+      const naLista = seletor =>
+        wrapper.findAll('[data-lista-anotada]').at(-1).find(seletor);
+      AutonomiaGuideAPI.apagarMemoria.mockResolvedValue({
+        data: { token: 'volta' },
+      });
+      await naLista('[data-memoria="3"] [data-apaga-ou-volta]').trigger(
+        'click'
+      );
+      await flushPromises();
+      await naLista('[data-memoria="9"] button').trigger('click');
+      await flushPromises();
+      await naLista('[data-memoria="9"] textarea').setValue('Santos');
+
+      await pergunta('e da empresa?', 'empresa');
+      expect(listas()).toEqual([['pessoais'], ['corretora']]);
+      const campo = naLista('[data-memoria="9"] textarea').element;
+      expect(campo.value).toBe('Santos');
+      expect(document.activeElement).not.toBe(campo);
+
+      await pergunta('e de mim?', 'pessoa');
+      expect(naLista('[data-memoria="3"]').text()).toContain(
+        'AUTONOMIA_GUIDE.MEMORY.UNDO'
+      );
+    });
+
+    it('duas partes na tela: uma busca só, e a que chega atrasada não apaga o Desfazer', async () => {
+      await pergunta('o que você lembra?', 'tudo');
+      const antes = AutonomiaGuideAPI.memorias.mock.calls.length;
+      let atrasada;
+      AutonomiaGuideAPI.memorias.mockReturnValueOnce(
+        new Promise(resolve => {
+          atrasada = resolve;
+        })
+      );
+      emitter.emit(BUS_EVENTS.GUIDE_MEMORIA_UPDATED);
+      await vi.advanceTimersByTimeAsync(500);
+      expect(AutonomiaGuideAPI.memorias.mock.calls.length).toBe(antes + 1);
+
+      await pergunta('e agora?', 'tudo');
+      AutonomiaGuideAPI.apagarMemoria.mockResolvedValue({
+        data: { token: 'volta' },
+      });
+      await wrapper
+        .find('[data-memoria="3"] [data-apaga-ou-volta]')
+        .trigger('click');
+      await flushPromises();
+      atrasada({ data: { pessoais: [{ id: 3, texto: 'Fala curto' }] } });
+      await flushPromises();
+
+      expect(wrapper.find('[data-memoria="3"]').text()).toContain(
+        'AUTONOMIA_GUIDE.MEMORY.UNDO'
+      );
+    });
+
+    const abrirCorrecao = async (raiz, texto) => {
+      await raiz.find('[data-memoria="9"] button').trigger('click');
+      await flushPromises();
+      await raiz.find('[data-memoria="9"] textarea').setValue(texto);
+    };
+
+    it('a tela inteira continua a correção que ela começou na resposta', async () => {
+      await pergunta('o que você sabe da minha empresa?', 'empresa');
+      await abrirCorrecao(wrapper.find('[data-lista-anotada]'), 'Santos');
+
+      const cabecalho = wrapper.findComponent({ name: 'GuideHeader' }).vm;
+      cabecalho.$emit('memoria');
+      await flushPromises();
+      expect(wrapper.find('[data-memoria="9"] textarea').element.value).toBe(
+        'Santos'
+      );
+
+      AutonomiaGuideAPI.corrigirMemoria.mockResolvedValue({
+        data: { ...cidade, texto: 'Curitiba', fonte: 'pessoa' },
+      });
+      await wrapper.find('[data-memoria="9"] textarea').setValue('Curitiba');
+      await wrapper.find('[data-memoria="9"] form').trigger('submit');
+      await flushPromises();
+      cabecalho.$emit('memoria');
+      await flushPromises();
+      const naResposta = wrapper.find('[data-lista-anotada]');
+      expect(naResposta.find('form').exists()).toBe(false);
+      expect(naResposta.text()).not.toContain('Santos');
+    });
+
+    it('a conversa apagada em outra aba não leva a correção aberta', async () => {
+      await pergunta('o que você sabe da minha empresa?', 'empresa');
+      await abrirCorrecao(wrapper.find('[data-lista-anotada]'), 'Santos');
+
+      useAutonomiaGuideStore().definirConversa(null);
+      await flushPromises();
+      useAutonomiaGuideStore().definirConversa(77);
+      await flushPromises();
+      await pergunta('e da empresa?', 'empresa');
+
+      const campo = wrapper.find('[data-lista-anotada] textarea').element;
+      expect(campo.value).toBe('Santos');
+    });
+
+    it('outra conversa começa com a lista dela', async () => {
+      await pergunta('o que você sabe da minha empresa?', 'empresa');
+      await abrirCorrecao(wrapper.find('[data-lista-anotada]'), 'Santos');
+
+      wrapper.findComponent({ name: 'GuideHeader' }).vm.$emit('reset');
+      await flushPromises();
+      await pergunta('o que você sabe da minha empresa?', 'empresa');
+      expect(wrapper.find('[data-lista-anotada] form').exists()).toBe(false);
+    });
+
+    it('com uma ação esperando no fim, a lista que chega deixa os botões à vista', async () => {
+      wrapper.unmount();
+      const turno = {
+        status: 'done',
+        resposta: 'Isto.',
+        navegacoes: [],
+        artigos: [],
+      };
+      AutonomiaGuideAPI.conversaAtual.mockResolvedValue({
+        data: {
+          id: 5,
+          turnos: [
+            { ...turno, pedido_id: 'p1', pergunta: 'a', anotacoes: 'empresa' },
+            {
+              ...turno,
+              pedido_id: 'p2',
+              pergunta: 'b',
+              acao: ACAO,
+            },
+          ],
+        },
+      });
+      let chegar;
+      AutonomiaGuideAPI.memorias.mockReturnValue(
+        new Promise(resolve => {
+          chegar = resolve;
+        })
+      );
+      wrapper = mountGuide();
+      await flushPromises();
+      const conversa = wrapper.find('[role="log"]').element;
+      Object.defineProperties(conversa, {
+        scrollHeight: { value: 5000 },
+        clientHeight: { value: 500 },
+      });
+      conversa.scrollTop = 0;
+      chegar({ data: { corretora: [cidade] } });
+      await flushPromises();
+      expect(conversa.scrollTop).toBe(5000);
+    });
+
+    it('volta na conversa reaberta', async () => {
+      wrapper.unmount();
+      AutonomiaGuideAPI.conversaAtual.mockResolvedValue({
+        data: {
+          id: 5,
+          turnos: [
+            {
+              pedido_id: 'p1',
+              pergunta: 'o que você sabe da minha empresa?',
+              status: 'done',
+              resposta: 'Isto.',
+              navegacoes: [],
+              artigos: [],
+              anotacoes: 'empresa',
+            },
+            {
+              pedido_id: 'p2',
+              pergunta: 'e de mim?',
+              status: 'done',
+              resposta: 'Isto.',
+              navegacoes: [],
+              artigos: [],
+              anotacoes: 'pessoa',
+            },
+          ],
+        },
+      });
+      AutonomiaGuideAPI.memorias.mockClear();
+      wrapper = mountGuide();
+      await flushPromises();
+      await flushPromises();
+
+      expect(listas()).toEqual([['corretora'], ['pessoais']]);
+      expect(AutonomiaGuideAPI.memorias).toHaveBeenCalledTimes(1);
+    });
   });
 
   // #3158 — o gráfico do relatório entra na resposta no lugar do marcador, e

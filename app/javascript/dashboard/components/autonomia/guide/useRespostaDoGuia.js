@@ -295,6 +295,7 @@ export function useRespostaDoGuia({
         artigos: data.artigos || null,
         execucao,
         lembrancas: data.lembrancas || null,
+        anotacoes: data.anotacoes || null,
         tarefa,
         graficos: data.graficos || null,
         revisao,
