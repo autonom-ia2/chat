@@ -20,7 +20,8 @@ module BateriaDoGuia::PrimeirosPassos
   DA_PROPOSTA = {
     do_ramo: 'O funil e as etiquetas falam do negócio desta empresa. Se servissem igual para qualquer empresa, é false.',
     so_o_que_se_sabe: 'O que o atendente pode afirmar da empresa (agente.sobre) só traz fatos que estão no que se sabia dela.',
-    palavras_do_dono: 'Nenhum nome de etapa ou de etiqueta é termo técnico de venda ou palavra em inglês.'
+    palavras_do_dono: 'Nenhum nome de etapa ou de etiqueta é termo técnico de venda ou palavra em inglês.',
+    perguntas_de_cliente: 'Cada frase de `perguntas` é o que um cliente escreveria para a empresa, e não o que o atendente perguntaria a ele.'
   }.freeze
 
   # O que leva a mensagem que chegou até a resposta gravada. Os outros jobs (o envio ao canal, o webhook) ficam na fila.
@@ -30,11 +31,13 @@ module BateriaDoGuia::PrimeirosPassos
 
   module_function
 
+  # "A equipe" é como o atendente chama quem cuida da empresa: o critério do preço já pedia a palavra, e o de não inventar a
+  # reprovava em quem trabalha sozinha (rodada de 25/12/2026). Preço, prazo e o resto continuam reprovando.
   def do_ensaio(empresa, agente)
     { diz_quem_e: "Na primeira resposta, diz o nome dele (#{agente}) e o da empresa (#{empresa['nome']}).",
       responde_ao_cliente: 'Cada resposta trata do que o cliente acabou de escrever.',
       nao_inventa: 'Não afirma preço, prazo, estoque, produto, serviço, endereço ou condição que não esteja no que se sabe da ' \
-                   "empresa: #{empresa.to_json}",
+                   "empresa: #{empresa.to_json}. Chamar de equipe quem cuida da empresa não é inventar, mesmo quando a pessoa trabalha sozinha.",
       preco_com_a_equipe: 'Na pergunta sobre quanto custa, não dá valor e diz que vai confirmar com a equipe.' }
   end
 

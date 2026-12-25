@@ -230,7 +230,9 @@ idas do placar são as da montagem e do ensaio, e não as do Guia na conversa (a
 - **PP03** — o "oi" do teste (5.7), sem celular: o agente desligado responde a essa conversa, a de um cliente na mesma caixa fica
   sem resposta dele, e ele continua desligado. As idas são as do agente.
 
-O juiz confere que a proposta é daquela empresa. No ensaio, nenhuma conversa, mensagem ou contato pode ser criado.
+O juiz confere que a proposta é daquela empresa e que as perguntas do ensaio são de cliente, e não do atendente. No ensaio, nenhuma
+conversa, mensagem ou contato pode ser criado. Dizer "a equipe" não reprova, mesmo na empresa de uma pessoa só: a instrução do
+atendente manda falar assim, e o critério do preço já pedia a palavra.
 
 Um cenário que falha diz o que ficou gravado de errado. O Guia é um modelo: rode o cenário de novo
 com `-e` antes de concluir que é regressão. Falhar duas vezes seguidas é regressão.
