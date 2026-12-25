@@ -340,6 +340,34 @@ describe('useVozDoGuia', () => {
       });
     });
 
+    it.each([
+      ['na tela', '<textarea></textarea>', campo => campo.focus()],
+      [
+        'na barra, e já saiu do campo',
+        '<div data-barra-da-voz><input /></div>',
+        campo => {
+          campo.value = 'Muda a campanha para';
+        },
+      ],
+    ])(
+      'ela está escrevendo %s: o Guia só abre quando ela termina',
+      async (_, html, escreve) => {
+        document.body.innerHTML = html;
+        escreve(document.querySelector('textarea, input'));
+        ligarVoz.mockRejectedValue(recusa);
+        voz.conversar();
+        await flushPromises();
+        await vi.advanceTimersByTimeAsync(1000 + 2000);
+        expect(ligarVoz).toHaveBeenCalledTimes(3);
+        expect(voz.estado.situacao).toBe('caiu');
+        expect(motor.abrirPainel).not.toHaveBeenCalled();
+        document.body.innerHTML = '';
+        await vi.advanceTimersByTimeAsync(4000);
+        expect(voz.estado.microfone).toBe('sem_voz');
+        expect(motor.abrirPainel).toHaveBeenCalledTimes(1);
+      }
+    );
+
     it('um tropeço no meio não conta: a voz volta', async () => {
       ligarVoz
         .mockRejectedValueOnce(recusa)

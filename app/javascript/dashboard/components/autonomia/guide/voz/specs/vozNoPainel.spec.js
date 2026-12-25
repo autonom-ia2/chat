@@ -1123,7 +1123,14 @@ describe('a conversa por voz no painel do Guia', () => {
           expect(doCartao(semPublico.rotulo)).toBeDefined();
 
           store.marcarAcao(store.messages.at(-2).id, 'feita', 'Agendada.');
+          await flushPromises();
+          expect(doCartao(semPublico.rotulo)).toBeDefined();
           store.addUserMessage('Os clientes ativos');
+          store.addAssistantMessage({
+            content: 'Confira.',
+            acao: campanha('Ano novo'),
+            pedidoId: 'p4',
+          });
           await flushPromises();
           expect(doCartao(semPublico.rotulo)).toBeUndefined();
         });
@@ -1178,6 +1185,44 @@ describe('a conversa por voz no painel do Guia', () => {
             expect(estado.situacao).toBe('ligada');
             expect(contar).not.toHaveBeenCalledWith(PERGUNTA);
             useVozDoGuia().esquecerGuardados();
+            olhar.mockRestore();
+          }
+        );
+
+        it.each([
+          ['já respondeu', true, false],
+          ['não respondeu', false, true],
+        ])(
+          'reabriu a conversa, e a voz caiu e voltou; ela %s',
+          async (_, respondeu, pergunta) => {
+            useVozDoGuia().esquecerGuardados();
+            store.definirConversa(9);
+            await tocarTarde();
+            if (respondeu) store.addUserMessage('Amanhã às 15h');
+            await flushPromises();
+            const proposto = store.messages.find(({ acao }) => acao);
+            const perguntas = store.messages
+              .filter(item => item.message_type === 'user')
+              .map(({ message }) => message.content);
+            const turnos = perguntas.map((texto, i) => ({
+              pedido_id: i ? `t${i}` : proposto.pedidoId,
+              pergunta: texto,
+              status: 'done',
+              resposta: 'Certo.',
+              acao: i ? null : proposto.acao,
+            }));
+            store.hidratar({ id: 9, turnos }, {});
+            await flushPromises();
+            expect(doCartao(conserto.rotulo)).toBeDefined();
+            contar.mockClear();
+            daVoz.aoAcabar('caiu');
+            vi.useFakeTimers();
+            const olhar = vi.spyOn(navigator, 'onLine', 'get');
+            await internet(olhar, false);
+            await internet(olhar, true);
+            vi.useRealTimers();
+            expect(estado.situacao).toBe('ligada');
+            expect(contar.mock.calls.flat().includes(PERGUNTA)).toBe(pergunta);
             olhar.mockRestore();
           }
         );

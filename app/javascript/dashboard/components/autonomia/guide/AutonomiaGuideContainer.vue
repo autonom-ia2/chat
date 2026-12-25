@@ -527,6 +527,11 @@ const antesDoSim = item => {
   return aviso(volta ? 'AFTER_NO' : 'NO_UNDO_AFTER_NO');
 };
 
+// Na hora que passou ao mudar a campanha, a frase é mais comprida e o aviso já diz para quantas pessoas vai: numa tela
+// baixa ela rola junto, em vez de ficar cortada debaixo do aviso.
+const fraseSolta = ({ acao: { descricao } }) =>
+  Boolean(descricao.alcance && descricao.conserto?.sem_a_frase);
+
 // Uma frase comprida rola por dentro: o que ela precisa saber antes do "Sim" continua à vista.
 const alturaDaFrase = item =>
   soOEssencial(item) && [
@@ -1082,11 +1087,13 @@ const classeDoPainel = computed(() =>
                         ? [
                             'relative z-10 -mx-4 -mt-4 mb-1 px-4 pt-4 pb-1 rounded-t-xl bg-n-amber-2',
                             'after:absolute after:inset-x-0 after:top-full after:h-4 after:bg-gradient-to-b after:from-n-amber-2 after:from-50% after:to-transparent after:pointer-events-none',
-                            item.acao.descricao.conserto?.agora
-                              ? '[@container(min-height:276px)]:sticky [@container(min-height:276px)_and_(max-height:439.98px)]:-top-[3.25rem] [@container(min-height:440px)]:-top-4'
-                              : item.acao.descricao.conserto
-                                ? '[@container(min-height:340px)]:sticky [@container(min-height:340px)]:-top-4'
-                                : '[@container(min-height:276px)]:sticky [@container(min-height:276px)_and_(max-height:339.98px)]:-top-[3.25rem] [@container(min-height:340px)]:-top-4',
+                            fraseSolta(item)
+                              ? '[@container(min-height:340px)]:sticky [@container(min-height:340px)_and_(max-height:439.98px)]:-top-[3.25rem] [@container(min-height:440px)]:-top-4'
+                              : item.acao.descricao.conserto?.agora
+                                ? '[@container(min-height:276px)]:sticky [@container(min-height:276px)_and_(max-height:439.98px)]:-top-[3.25rem] [@container(min-height:440px)]:-top-4'
+                                : item.acao.descricao.conserto
+                                  ? '[@container(min-height:340px)]:sticky [@container(min-height:340px)]:-top-4'
+                                  : '[@container(min-height:276px)]:sticky [@container(min-height:276px)_and_(max-height:339.98px)]:-top-[3.25rem] [@container(min-height:340px)]:-top-4',
                           ]
                         : 'mb-2'
                   "

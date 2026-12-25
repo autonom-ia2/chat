@@ -4,6 +4,7 @@ import { emPedacos, FASES } from './conversaPorVoz';
 import { calarGravada, falarGravada, FALAS } from './falaGravada';
 import { paraFalar } from './falaPorFrase';
 import { FIM, ligarVoz, pedirMicrofone } from './ligarVoz';
+import { escrevendoAgora } from '../telaEmUso';
 
 // A conversa por voz com o Guia, uma só para a aba inteira (#4086): ela segue a pessoa entre as telas. A barra
 // (BarraDaVoz) mostra o que está aqui; quem faz o que ela pede é o Guia do texto, que o painel entrega em `ligarMotor`.
@@ -304,7 +305,8 @@ const ligar = async saudacao => {
   } catch ({ recusada }) {
     if (!daLigacao()) return false;
     recusadas = recusada ? recusadas + 1 : 0;
-    if (recusadas >= maxRecusas && !estado.segredo)
+    // Escrevendo, ela não é interrompida: a barra manda o que ela escreve, e a próxima recusa decide.
+    if (recusadas >= maxRecusas && !estado.segredo && !escrevendoAgora())
       seguirPorEscrito(MICROFONE.SEM_VOZ);
     else cair();
     return false;

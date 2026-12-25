@@ -189,7 +189,9 @@ export const usePonteDaVoz = ({
       .filter(({ mensagem }) => posicaoDe(mensagem) < 0)
       .forEach(pedido => {
         const mesma = messages.find(
-          item => pedido.numero && item.pedidoDaPergunta === pedido.numero
+          ({ idDoEnvio, pedidoDaPergunta }) =>
+            pedido.numero &&
+            [idDoEnvio, pedidoDaPergunta].includes(pedido.numero)
         );
         if (mesma) pedido.mensagem = mesma.id;
       });

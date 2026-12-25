@@ -67,25 +67,20 @@ export const consertoRespondido = (messages, { id, acao, chegouEm }) => {
         outra.message.content === conserto.pedido ||
         (outra.acao && qualAcao(outra.acao) === qualAcao(acao))
     );
-  // O botão de outro cartão abre o assunto do outro: o que ela escreve depois é sobre ele, até ela responder ao cartão novo
-  // daquela ação. Pela voz, essa pergunta entra depois que este já apareceu.
-  const outros = messages.filter(
-    outra => outra.id !== id && outra.acao?.descricao?.conserto
-  );
-  let doOutro = null;
+  // O botão de outro cartão abre o assunto do outro, e o que ela escreve depois pode ser sobre ele: daí em diante, só o
+  // toque neste conserto ou a mesma ação proposta de novo respondem a este. Pela voz, a pergunta do botão entra depois que
+  // este já apareceu.
+  const deOutroCartao = messages
+    .filter(outra => outra.id !== id)
+    .map(outra => outra.acao?.descricao?.conserto?.pedido)
+    .filter(Boolean);
+  let outroAssunto = false;
   return depois.some(outra => {
-    const { message_type: quem, message, acao: nova, acaoEstado } = outra;
-    if (nova && doOutro) {
-      if (qualAcao(nova) === qualAcao(acao)) return true;
-      const aberta = ['aguardando', 'executando'].includes(acaoEstado);
-      if (!aberta && qualAcao(nova) === qualAcao(doOutro)) doOutro = null;
-    }
-    if (quem !== 'user') return false;
+    const { message_type: quem, message, acao: nova } = outra;
     if (message.content === conserto.pedido) return true;
-    doOutro =
-      outros.find(
-        ({ acao: dele }) => dele.descricao.conserto.pedido === message.content
-      )?.acao || doOutro;
-    return !doOutro;
+    if (quem !== 'user')
+      return outroAssunto && Boolean(nova) && qualAcao(nova) === qualAcao(acao);
+    if (deOutroCartao.includes(message.content)) outroAssunto = true;
+    return !outroAssunto;
   });
 };

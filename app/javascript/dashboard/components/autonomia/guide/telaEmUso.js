@@ -72,6 +72,14 @@ export const useRascunhoNaTela = temRascunho => {
   onBeforeUnmount(() => rascunhos.delete(temRascunho));
 };
 
+// Ela está escrevendo neste instante, ou deixou algo pela metade na barra da voz (#4086): abrir o Guia agora levaria o
+// cursor, ou o que ela escreveu.
+export const escrevendoAgora = () =>
+  Boolean(
+    document.activeElement?.matches(CAMPOS) ||
+      document.querySelector('[data-barra-da-voz] input')?.value
+  );
+
 const emUso = elemento =>
   tocados.has(elemento) &&
   (elemento.matches(ESCOLHAS) ||

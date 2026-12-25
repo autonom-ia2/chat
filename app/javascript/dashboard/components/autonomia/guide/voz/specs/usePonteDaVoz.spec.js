@@ -410,6 +410,18 @@ describe('usePonteDaVoz', () => {
       expect(aoResponder).toHaveBeenCalledTimes(1);
     });
 
+    it('a que o painel devolveu à conversa reaberta também continua dela', async () => {
+      const espera = estadoDe(pedir('Só de hoje'));
+      await flushPromises();
+      const { idDoEnvio } = store.messages[1];
+      store.hidratar({ id: 9, turnos: [] }, {});
+      store.devolverPergunta('Só de hoje', { idDoEnvio });
+      await flushPromises();
+      guiaDiz('Hoje foram 12.', { pedidoId: idDoEnvio });
+      await flushPromises();
+      expect(espera.texto).toBe('Hoje foram 12.');
+    });
+
     it('a resposta que já veio com a conversa reaberta também é contada', async () => {
       const espera = estadoDe(pedir('Quantos vão receber?'));
       await flushPromises();
