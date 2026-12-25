@@ -43,13 +43,20 @@ class Autonomia::Guide::EtiquetaApagada
 
   # Quem já está com ela (o job ainda não a tirou, ou alguém a pôs de volta) não a ganha de novo. A cópia da conversa é
   # refeita em todas: a plataforma pode ter caído depois de mudar a cópia e antes de tirar a etiqueta.
+  # Quem já desfez o pedido que a pôs, antes de este job rodar, também não: a etiqueta voltaria a quem a pessoa a tirou.
   def marcar(tipo, ids, vinculos)
     faltam = ids - self.class.marcados(tipo, @etiqueta.title).where(taggable_id: ids).pluck(:taggable_id)
-    linhas = faltam.map do |id|
+    tirados = tirados_no_desfazer(vinculos.values_at(*faltam))
+    linhas = faltam.reject { |id| tirados.include?(vinculos[id]) }.map do |id|
       { id: vinculos[id], tag_id: tag.id, taggable_type: tipo, taggable_id: id, context: 'labels', created_at: Time.current }
     end
     ::ActsAsTaggableOn::Tagging.insert_all(linhas) if linhas.any? # rubocop:disable Rails/SkipsModelValidations
     ::Autonomia::Guide::CopiaDasEtiquetas.refazer(@account, ids) if tipo == 'Conversation'
+  end
+
+  def tirados_no_desfazer(vinculos)
+    ::Autonomia::Guide::Mudanca.joins(:execucao).merge(::Autonomia::Guide::Execucao.where(account: @account).where.not(desfeita_em: nil))
+                               .where(operacao: 'create', record_type: 'ActsAsTaggableOn::Tagging', record_id: vinculos).pluck(:record_id).to_set
   end
 
   def tag = @tag ||= ::ActsAsTaggableOn::Tag.find_or_create_all_with_like_by_name(@etiqueta.title).first
