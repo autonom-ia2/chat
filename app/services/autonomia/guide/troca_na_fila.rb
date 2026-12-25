@@ -267,9 +267,12 @@ class Autonomia::Guide::TrocaNaFila
     confirmadas.find do |turno|
       next if Array(nova[::Autonomia::Guide::OutrasConversas::AS_DUAS]).include?(turno.pedido_id)
 
-      (a_mesma_na_caixa?(turno.acao, nova) && !para_outros?(turno, nova)) || (nova_na_conta?(nova) && mesma_campanha?(turno, nova))
+      (a_mesma_na_caixa?(turno.acao, nova) && !para_outros?(turno, nova)) || com_outro_nome?(turno, nova)
     end
   end
+
+  # Pela mesma rota: por outra, o nome igual pode ser outro texto, para uma lista que não se compara com etiqueta.
+  def com_outro_nome?(turno, nova) = nova_na_conta?(nova) && turno.acao['nome'] == nova['nome'] && mesma_campanha?(turno, nova)
 
   # A antiga só pedia outra hora, e a nova é para outras pessoas: não é a correção dela. É, se faltava o público, ou se a pessoa
   # tocou em "Escolher outra hora". A mesma regra na tela (`consertoRespondido`).
