@@ -157,14 +157,17 @@ const paraLista = (lista, unico) => {
 
 // #4212 — a mesma ação voltou corrigida: ela toma o lugar da antiga e já traz as que
 // esperavam atrás dela. A pessoa não disse "Não": o cartão antigo só deixa de perguntar.
+const substituir = m => {
+  m.acaoSubstituida = true;
+  if (m.acao.fila)
+    m.acao = { ...m.acao, fila: { ...m.acao.fila, proximas: [] } };
+  if (m.acaoEstado === 'aguardando') m.acaoEstado = 'cancelada';
+};
+
 const tirarAsTrocadas = acao =>
   state.messages
     .filter(m => m.acao && acao?.no_lugar_de?.includes(m.pedidoId))
-    .forEach(m => {
-      m.acaoSubstituida = true;
-      m.acao = { ...m.acao, fila: { ...m.acao.fila, proximas: [] } };
-      if (m.acaoEstado === 'aguardando') m.acaoEstado = 'cancelada';
-    });
+    .forEach(substituir);
 
 const addAssistantMessage = ({
   content,
@@ -199,7 +202,10 @@ const addAssistantMessage = ({
     navigations: paraLista(navigations, navigation),
     // Ação proposta: fica aguardando confirmação e guarda o desfecho depois.
     acao,
-    acaoEstado: acao ? acaoEstado || 'aguardando' : null,
+    // `ja_foi`: a antiga foi confirmada enquanto o Guia corrigia esta. Ela não pergunta.
+    acaoEstado: acao
+      ? acaoEstado || (acao.ja_foi ? 'cancelada' : 'aguardando')
+      : null,
     acaoResultado,
     // Os artigos da Central que o Guia leu, na ordem de leitura (#617, #636):
     // o link "Ler" de cada um abre o artigo completo dele.
@@ -751,6 +757,26 @@ const marcarAcao = (id, estado, resultado = null, tela = null) => {
   return true;
 };
 
+// #4212 — o toque chegou depois de a ação voltar corrigida em outro cartão: nada foi
+// feito. Sem o cartão novo nesta tela, quem a mostra busca a conversa (`semACorrigida`).
+const marcarCorrigida = id => {
+  const registro = state.messages.find(m => m.id === id);
+  if (!registro) return false;
+  registro.acaoEstado = 'cancelada';
+  registro.acaoConferindo = false;
+  substituir(registro);
+  return true;
+};
+
+const semACorrigida = () =>
+  state.messages.some(
+    m =>
+      m.acaoSubstituida &&
+      !state.messages.some(outra =>
+        outra.acao?.no_lugar_de?.includes(m.pedidoId)
+      )
+  );
+
 // #4085 — a hora marcada passou: o servidor devolve o que o cartão mostra agora.
 // Os botões trocam de lugar, e o segundo toque de um toque duplo não vale.
 const atualizarDescricao = (id, descricao) => {
@@ -814,6 +840,8 @@ export const useAutonomiaGuideStore = () => ({
   textoDosPedidos,
   perguntaPendente,
   marcarAcao,
+  marcarCorrigida,
+  semACorrigida,
   atualizarDescricao,
   conferindoAcao,
   atualizarExecucao,

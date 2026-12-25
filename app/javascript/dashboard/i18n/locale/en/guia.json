@@ -141,6 +141,7 @@
       "CONFIRM": "Yes, go ahead",
       "CANCEL": "No, leave it as is",
       "CANCELLED": "Okay, I didn't do this.",
+      "ALREADY_SENT": "You already confirmed the earlier version. This one is on hold, so it doesn't go out twice.",
       "RUNNING": "Doing it now…",
       "CHECKING": "Checking whether it worked. You can carry on, the result shows up here.",
       "FAILED": "I couldn't do that. You can do it from the screen.",

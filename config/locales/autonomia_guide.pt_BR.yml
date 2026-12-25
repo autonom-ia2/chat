@@ -120,6 +120,7 @@ pt_BR:
       not_done_yet: 'Não foi feito. Toque em "Sim, pode fazer" para tentar outra vez.'
       not_sure: 'Não deu para saber se isto foi feito. Dê uma olhada antes de pedir de novo.'
       in_progress: 'Isto já está sendo feito. Espere um instante.'
+      corrigida: 'Isto mudou. O que vale está no cartão novo, na conversa com o Guia.'
       file:
         required: 'Escolha um arquivo para anexar.'
         invalid_type: 'Não consigo abrir "%{nome}". Mande uma foto, um PDF, Word ou Excel.'

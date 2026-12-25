@@ -141,6 +141,7 @@
       "CONFIRM": "Sim, pode fazer",
       "CANCEL": "Não, deixa como está",
       "CANCELLED": "Certo, isto eu não fiz.",
+      "ALREADY_SENT": "Você já confirmou a versão anterior. Esta ficou parada, para não sair duas vezes.",
       "RUNNING": "Fazendo agora…",
       "CHECKING": "Conferindo se deu certo. Pode continuar, o resultado aparece aqui.",
       "FAILED": "Não consegui fazer isso. Você pode fazer direto na tela.",

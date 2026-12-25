@@ -389,6 +389,14 @@ watch(
   { immediate: true }
 );
 
+// #4212 — a pessoa tocou no cartão antigo numa aba que não tem o novo: a conversa volta
+// com ele. Com uma resposta a caminho, ele pode ser ela.
+watch(
+  () => showPanel.value && !store.temPendente() && store.semACorrigida(),
+  falta => falta && abrirConversaDoHistorico(store.conversaAtual()),
+  { immediate: true }
+);
+
 // A que não foi enviada ainda não respondeu nada: o botão do conserto continua.
 const respondida = item =>
   item.acaoSubstituida || consertoRespondido(naConversa.value, item);
@@ -1214,7 +1222,11 @@ const classeDoPainel = computed(() =>
                   "
                   class="mb-0 mt-4 text-sm text-n-slate-11"
                 >
-                  {{ $t('AUTONOMIA_GUIDE.ACTION.CANCELLED') }}
+                  {{
+                    item.acao.ja_foi
+                      ? $t('AUTONOMIA_GUIDE.ACTION.ALREADY_SENT')
+                      : $t('AUTONOMIA_GUIDE.ACTION.CANCELLED')
+                  }}
                 </p>
                 <GuideAcaoSemCerteza
                   v-else-if="item.acaoEstado === 'sem_certeza'"
