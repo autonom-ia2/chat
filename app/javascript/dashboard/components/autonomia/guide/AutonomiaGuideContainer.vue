@@ -558,6 +558,10 @@ const listaBaixa = computed(
   () => alturaDaLista.value > 0 && alturaDaLista.value < 440
 );
 
+// Marcar uma campanha ainda não muda nada na conta: o que ela confere é o que vai sair.
+const campanhaMarcada = ({ acao }) =>
+  Boolean(acao.descricao.marcada) && !acao.descricao.conserto;
+
 // O que a pessoa precisa saber antes do "Sim". A campanha diz o dela: quantas
 // pessoas recebem, o que falta ou até quando dá para cancelar.
 const antesDoSim = item => {
@@ -608,9 +612,6 @@ const alturaDaFrase = item =>
 //
 // Na hora que passou são três: o de escolher outra hora fica com a linha dele, e os curtos dividem a outra, também com a
 // conversa baixa, para o que vai sair e para quantos caber junto.
-// Marcar uma campanha ainda não muda nada na conta: o que ela confere é o que vai sair.
-const campanhaMarcada = ({ acao }) =>
-  Boolean(acao.descricao.marcada) && !acao.descricao.conserto;
 const larguraDoBotao = item => {
   if (soOEssencial(item)) return 'flex-auto !px-2';
   return item.acao.descricao.conserto?.agora
