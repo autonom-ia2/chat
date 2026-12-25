@@ -69,8 +69,8 @@ module Api::V1::Accounts::Concerns::ConectorDaCaixa
 
   # `only_if_out`: de pé, nada é pedido (#3390). `start_over`: fora, descarta o login que não voltou (#4253).
   def como_religar
-    sim = ActiveModel::Type::Boolean.new
-    { sem_ver: sim.cast(params[:only_if_out]) || false, do_zero: sim.cast(params[:start_over]) || false }
+    { sem_ver: ActiveModel::Type::Boolean.new.cast(params[:only_if_out]) || false,
+      do_zero: ActiveModel::Type::Boolean.new.cast(params[:start_over]) || false }
   end
 
   # #3419: `cancel_other_number` desiste do outro número antes de ler o QR Code. Só vale com a caixa bloqueada pelo WhatsApp.

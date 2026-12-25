@@ -12906,6 +12906,10 @@
       "same_number": {
         "tipo": "booleano",
         "tipo_pela_leitura": "uso"
+      },
+      "start_over": {
+        "tipo": "booleano",
+        "tipo_pela_leitura": "uso"
       }
     },
     "completo": true,
@@ -12913,6 +12917,7 @@
     "origem": [
       "app/controllers/api/v1/accounts/autonomia/invite_connections_controller.rb#reconnect",
       "app/controllers/api/v1/accounts/concerns/conector_da_caixa.rb#escolha_do_numero",
+      "app/controllers/api/v1/accounts/concerns/conector_da_caixa.rb#como_religar",
       "app/controllers/api/v1/accounts/concerns/conector_da_caixa.rb#desistiu_do_outro_numero?",
       "app/controllers/api/v1/accounts/autonomia/invite_connections_controller.rb#fetch_inbox"
     ],
@@ -23139,6 +23144,10 @@
       "same_number": {
         "tipo": "booleano",
         "tipo_pela_leitura": "uso"
+      },
+      "start_over": {
+        "tipo": "booleano",
+        "tipo_pela_leitura": "uso"
       }
     },
     "completo": true,
@@ -23146,6 +23155,7 @@
     "origem": [
       "app/controllers/api/v1/accounts/waha_inboxes_controller.rb#reconnect",
       "app/controllers/api/v1/accounts/concerns/conector_da_caixa.rb#escolha_do_numero",
+      "app/controllers/api/v1/accounts/concerns/conector_da_caixa.rb#como_religar",
       "app/controllers/api/v1/accounts/concerns/conector_da_caixa.rb#desistiu_do_outro_numero?",
       "app/controllers/api/v1/accounts/waha_inboxes_controller.rb#fetch_inbox"
     ],
