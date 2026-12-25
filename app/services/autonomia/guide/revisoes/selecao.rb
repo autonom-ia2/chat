@@ -4,7 +4,8 @@
 # que vê na caixa (`Conversations::PermissionFilterService`, com `for_reading`, como a lista de conversas).
 #
 # O período são dias de calendário no fuso da conta (`de` e `ate` incluídos). Com `notas`, vale a data da nota de
-# satisfação; sem, a data em que a conversa começou. A ordem é da mais nova para a mais antiga.
+# satisfação; com `vendas` (perdida ou ganha), a data em que a venda fechou; sem nenhum dos dois, a data em que a conversa
+# começou. A ordem é da mais nova para a mais antiga.
 class Autonomia::Guide::Revisoes::Selecao
   Recusado = Class.new(StandardError)
 
@@ -20,19 +21,27 @@ class Autonomia::Guide::Revisoes::Selecao
     ler_datas
   end
 
-  # -> os ids das conversas, até `Revisao::MAX_IDS`.
+  # -> os ids das conversas, das mais novas, até `Revisao::MAX_IDS`.
   def ids
-    ids = escopo.order(id: :desc).limit(::Autonomia::Guide::Revisao::MAX_IDS + 1).pluck(:id)
-    if ids.size > ::Autonomia::Guide::Revisao::MAX_IDS
-      raise Recusado, "Achei mais de #{::Autonomia::Guide::Revisao::MAX_IDS} conversas. Peça um período menor ou um filtro a mais."
-    end
+    @ids ||= escopo.order(id: :desc).limit(::Autonomia::Guide::Revisao::MAX_IDS).pluck(:id)
+  end
 
-    ids
+  # Quantas atendem ao filtro, mesmo as que não couberam em `ids`.
+  def total = ids.size < ::Autonomia::Guide::Revisao::MAX_IDS ? ids.size : escopo.count
+
+  # O pedido é de vendas, sem outro filtro, e todas couberam: a conta das que não têm conversa fecha com a do funil.
+  def so_vendas? = vendas.present? && selecao.keys.size == 3 && total == ids.size
+
+  # As vendas do pedido, ou nil quando ele não fala de venda.
+  def vendas
+    return if desfecho.nil?
+
+    @vendas ||= ::Autonomia::Guide::Revisoes::Vendas.new(account: @account, user: @user, desfecho: desfecho, periodo: inicio...fim)
   end
 
   # O filtro como ficou, para o cartão, o registro e a IA saberem como as conversas foram escolhidas.
   def selecao
-    { 'de' => de.iso8601, 'ate' => ate.iso8601, 'notas' => notas.presence, 'etiqueta' => etiqueta,
+    { 'de' => de.iso8601, 'ate' => ate.iso8601, 'notas' => notas.presence, 'vendas' => desfecho, 'etiqueta' => etiqueta,
       'caixa_id' => caixa_id, 'agente_id' => agente_id, 'status' => status }.compact
   end
 
@@ -40,12 +49,19 @@ class Autonomia::Guide::Revisoes::Selecao
 
   def escopo
     escopo = Conversations::PermissionFilterService.new(@account.conversations, @user, @account, for_reading: true).perform
-    escopo = notas.present? ? com_nota(escopo) : escopo.where(created_at: inicio...fim)
+    escopo = do_periodo(escopo)
     escopo = escopo.tagged_with(etiqueta) if etiqueta
     escopo = escopo.where(inbox_id: caixa_id) if caixa_id
     escopo = escopo.where(assignee_id: agente_id) if agente_id
     escopo = escopo.where(status: status) if status
     escopo
+  end
+
+  def do_periodo(escopo)
+    return escopo.where(created_at: inicio...fim) if notas.empty? && vendas.nil?
+
+    escopo = com_nota(escopo) if notas.any?
+    vendas ? escopo.where(id: vendas.conversas) : escopo
   end
 
   def com_nota(escopo)
@@ -67,6 +83,14 @@ class Autonomia::Guide::Revisoes::Selecao
 
   def notas
     @notas ||= Array(@params['notas']).map(&:to_i).select { |nota| NOTAS.cover?(nota) }.uniq.sort
+  end
+
+  def desfecho
+    valor = @params['vendas'].to_s.presence
+    return nil if valor.nil?
+    return valor if ::Autonomia::Guide::Revisoes::Vendas::DESFECHOS.key?(valor)
+
+    raise Recusado, "vendas precisa ser um destes: #{::Autonomia::Guide::Revisoes::Vendas::DESFECHOS.keys.join(', ')}."
   end
 
   def etiqueta = @params['etiqueta'].to_s.strip.presence

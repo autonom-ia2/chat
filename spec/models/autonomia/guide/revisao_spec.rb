@@ -49,11 +49,11 @@ RSpec.describe Autonomia::Guide::Revisao do
   end
 
   describe 'ler as que faltam' do
-    it 'soma mais 300 a partir de onde parou e volta para a fila', :aggregate_failures do
+    it 'lê todas as que faltam a partir de onde parou e volta para a fila', :aggregate_failures do
       escolhida = revisao(ids: (1..400).to_a, posicao: 300, lidas: 300)
 
       expect(escolhida.continuar!).to be(true)
-      expect(escolhida).to have_attributes(status: 'na_fila', limite: 600, ate: 400)
+      expect(escolhida).to have_attributes(status: 'na_fila', limite: 5_300, ate: 400)
     end
 
     it 'recusa quando já leu tudo, ou enquanto ainda lê', :aggregate_failures do

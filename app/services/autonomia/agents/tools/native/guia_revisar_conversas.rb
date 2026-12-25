@@ -1,8 +1,10 @@
 # O Guia lendo conversas em lote (#3158, B8b): "revise as conversas com nota 1 e 2 desta semana e diga os motivos".
 #
 # `comecar` escolhe as conversas (`Revisoes::Selecao`, com a permissão de quem pergunta), cria a revisão e solta o
-# `RevisaoJob`; o cartão do Guia mostra o andamento e, no fim, os motivos agrupados. Até 300 por vez; acima disso o
-# cartão oferece ler as que faltam.
+# `RevisaoJob`; o cartão do Guia mostra o andamento e, no fim, os motivos agrupados. Lê todas as escolhidas, cada uma
+# inteira (#4082).
+#
+# `ler`: os motivos já achados, para o Guia responder com eles e continuar o assunto. Sem isso, só o cartão sabia.
 #
 # `parar`: a pessoa para a revisão escrevendo no Guia, e quem decide é a IA (#3143), sem botão nem lista de palavras.
 # Enquanto uma revisão anda, a pergunta leva o aviso dela (`Guide::Chat#bloco_revisao`).
@@ -16,8 +18,17 @@ class Autonomia::Agents::Tools::Native::GuiaRevisarConversas < Autonomia::Agents
   REVISAO = ::Autonomia::Guide::Revisao
   SELECAO = ::Autonomia::Guide::Revisoes::Selecao
   SEMAFORO = ::Autonomia::Guide::Revisoes::Semaforo
-  ACOES = %w[comecar parar apagar].freeze
+  VENDAS = ::Autonomia::Guide::Revisoes::Vendas
+  ACOES = %w[comecar ler parar apagar].freeze
   TODAS = 'todas'.freeze
+  DA_REVISAO_GUARDADA = [
+    { 'name' => 'acao', 'type' => 'string', 'enum' => ACOES, 'required' => false, 'description' => 'Sem valor, comecar.' },
+    { 'name' => 'revisao', 'type' => 'string', 'required' => false,
+      'description' => 'Com acao ler ou apagar: o id da revisão. Sem valor, a última (ler) ou a única que houver (apagar). ' \
+                       '"todas" só para apagar.' },
+    { 'name' => 'parte', 'type' => 'string', 'required' => false,
+      'description' => 'Com acao ler: qual parte, quando a resposta diz que veio em partes.' }
+  ].freeze
 
   class << self
     # Não muda nada da conta: só lê conversas.
@@ -27,21 +38,21 @@ class Autonomia::Agents::Tools::Native::GuiaRevisarConversas < Autonomia::Agents
       'revisar_conversas'
     end
 
+    def max_saida = ::Autonomia::Agents::Tools::Native::GuiaLeitura::MAX_SAIDA
+
     def args_registraveis
-      %w[acao de ate notas status]
+      %w[acao de ate notas vendas status parte]
     end
 
     def description
-      'Lê o conteúdo de até 300 conversas com IA, uma por uma, e agrupa os porquês (motivos de nota baixa, reclamações). ' \
-        'Leva alguns minutos, e o painel mostra o andamento. Para contar ou listar, ler_da_conta e relatorio_de_atendimento são ' \
-        'mais rápidos. acao: parar a que anda; apagar uma revisão.'
+      'Lê conversas inteiras com IA, uma por uma, quantas forem, e agrupa os porquês (venda perdida, nota baixa, reclamação). ' \
+        'Leva minutos, e o painel mostra o andamento. Para contar ou listar, ler_da_conta e relatorio_de_atendimento são mais ' \
+        'rápidos. acao: ler os motivos já achados; parar a que anda; apagar uma revisão.'
     end
 
     def params
       [
-        { 'name' => 'acao', 'type' => 'string', 'enum' => ACOES, 'required' => false, 'description' => 'Sem valor, comecar.' },
-        { 'name' => 'revisao', 'type' => 'string', 'required' => false,
-          'description' => 'Só com acao apagar: o id da revisão, ou "todas". Sem valor, a única que houver.' },
+        *DA_REVISAO_GUARDADA,
         { 'name' => 'titulo', 'type' => 'string', 'required' => false,
           'description' => 'O que está sendo revisado, em até 6 palavras. Ex.: "Revisão das notas 1 e 2".' },
         { 'name' => 'pedido', 'type' => 'string', 'required' => false,
@@ -50,6 +61,8 @@ class Autonomia::Agents::Tools::Native::GuiaRevisarConversas < Autonomia::Agents
         { 'name' => 'ate', 'type' => 'string', 'required' => false, 'description' => 'Último dia, incluído, AAAA-MM-DD.' },
         { 'name' => 'notas', 'type' => 'array', 'items' => 'integer', 'required' => false,
           'description' => 'Só conversas com estas notas de satisfação (1 a 5). Aí o período vale para a data da nota.' },
+        { 'name' => 'vendas', 'type' => 'string', 'enum' => VENDAS::DESFECHOS.keys, 'required' => false,
+          'description' => 'Só conversas de vendas perdidas ou ganhas no funil. Aí o período vale para o dia em que a venda fechou.' },
         { 'name' => 'etiqueta', 'type' => 'string', 'required' => false, 'description' => 'O nome lido da etiqueta.' },
         { 'name' => 'caixa_id', 'type' => 'string', 'required' => false, 'description' => 'O id lido da caixa.' },
         { 'name' => 'agente_id', 'type' => 'string', 'required' => false, 'description' => 'O id lido de quem atende.' },
@@ -61,11 +74,7 @@ class Autonomia::Agents::Tools::Native::GuiaRevisarConversas < Autonomia::Agents
   def call
     return recusa_sem_contexto if @operador.nil? || @operador.user.nil?
 
-    case @params['acao'].to_s
-    when 'parar' then parar
-    when 'apagar' then apagar
-    else comecar
-    end
+    send(@params['acao'].presence_in(ACOES) || 'comecar')
   rescue SELECAO::Recusado => e
     e.message
   rescue ActiveRecord::RecordNotUnique
@@ -93,8 +102,33 @@ class Autonomia::Agents::Tools::Native::GuiaRevisarConversas < Autonomia::Agents
     # aqui não vira "não consegui começar": a revisão começou, e a pessoa pediria outra.
     @operador.revisao_iniciada(revisao)
     enfileirar(revisao)
-    "Achei #{ids.size} conversas (#{periodo(selecao)}). Comecei a ler #{revisao.ate}; o painel mostra o andamento e o " \
+    "Achei #{quantas(selecao)} (#{periodo(selecao)}). Comecei a ler #{revisao.ate}; o painel mostra o andamento e o " \
       'resultado. Diga à pessoa quantas achou e o período que você entendeu; não invente motivos agora.'
+  end
+
+  # A venda sem conversa não tem o que ler: ela é dita, para a conta fechar com a do funil.
+  def quantas(selecao)
+    achadas = "#{selecao.total} conversas"
+    achadas += ', e comecei pelas mais novas' if selecao.total > selecao.ids.size
+    return achadas unless selecao.so_vendas?
+
+    total = selecao.vendas.total
+    sem = total - selecao.vendas.com_conversa(selecao.ids)
+    achadas += " de #{total} vendas"
+    sem.positive? ? "#{achadas}; #{sem} sem conversa que esta pessoa veja: delas existe o motivo registrado no card" : achadas
+  end
+
+  def ler
+    minhas = REVISAO.de(@operador.account, @operador.user)
+    qual = @params['revisao'].to_s.strip.presence
+    revisao = qual ? minhas.find_by(id: qual) : minhas.order(:id).last
+    return 'Não há revisão guardada desta pessoa.' if revisao.nil?
+
+    lido = revisao.para_o_guia(::Autonomia::Guide::Revisoes::Visiveis.de(revisao))
+    texto = ::Autonomia::Guide::EmPartes.new(lido, teto: ::Autonomia::Agents::Tools::Native::GuiaLeitura::TETO).texto(@params['parte'])
+    # Os números das conversas valem como lidos (#590), e a resposta se apoia na conta (#593).
+    @operador.lido(texto)
+    texto
   end
 
   # Savepoint: o índice único (uma andando por pessoa) recusando não estraga a transação de quem chamou.
@@ -162,8 +196,15 @@ class Autonomia::Agents::Tools::Native::GuiaRevisarConversas < Autonomia::Agents
   end
 
   def nenhuma(selecao)
-    "Nenhuma conversa atende a este pedido (#{periodo(selecao)}, filtro usado: #{selecao.selecao.except('de', 'ate').to_json}). " \
+    "Nenhuma conversa atende a este pedido (#{periodo(selecao)}, filtro usado: #{selecao.selecao.except('de', 'ate').to_json})." \
+      "#{so_no_card(selecao)} " \
       'Diga à pessoa o período e o filtro que você usou e ofereça olhar um período maior.'
+  end
+
+  # Vendas fechadas sem conversa: o motivo registrado está no card, e o Guia responde por ele.
+  def so_no_card(selecao)
+    total = selecao.vendas&.total.to_i
+    " Existem #{total} vendas no período, sem conversa que atenda a isto: o motivo registrado está em crm/cards." if total.positive?
   end
 
   def periodo(selecao)

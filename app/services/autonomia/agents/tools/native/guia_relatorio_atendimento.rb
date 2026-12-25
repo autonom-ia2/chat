@@ -20,6 +20,8 @@ class Autonomia::Agents::Tools::Native::GuiaRelatorioAtendimento < Autonomia::Ag
       'relatorio_de_atendimento'
     end
 
+    def max_saida = ::Autonomia::Agents::Tools::Native::GuiaLeitura::MAX_SAIDA
+
     # #861 — o que pode ir para o registro de diagnóstico, com valor.
     def args_registraveis
       %w[tipo metrica por de ate]
@@ -43,9 +45,11 @@ class Autonomia::Agents::Tools::Native::GuiaRelatorioAtendimento < Autonomia::Ag
         { 'name' => 'de', 'type' => 'string', 'description' => 'Primeiro dia, AAAA-MM-DD.' },
         { 'name' => 'ate', 'type' => 'string', 'description' => 'Último dia, incluído, AAAA-MM-DD.' },
         { 'name' => 'agrupar', 'type' => 'string', 'enum' => Autonomia::Guide::Relatorio::Pedido::AGRUPAR.keys,
-          'required' => false, 'description' => 'Só na serie. Acima de 31 pontos agrupa no período seguinte.' },
+          'required' => false, 'description' => 'Só na serie. Com grafico, acima de 31 pontos agrupa no período seguinte.' },
         { 'name' => 'grafico', 'type' => 'boolean', 'required' => false,
-          'description' => 'Desenha o gráfico destes números.' }
+          'description' => 'Desenha o gráfico destes números.' },
+        { 'name' => 'parte', 'type' => 'string', 'required' => false,
+          'description' => 'Qual parte ler, quando o relatório diz que veio em partes.' }
       ]
     end
   end

@@ -14,19 +14,19 @@
 #
 # Aqui quem pede é o modelo, e ele pode pedir de novo.
 class Autonomia::Agents::Tools::Native::GuiaLeitura < Autonomia::Agents::Tools::Native::Base
-  # Orçamento de UMA leitura. Fica abaixo do teto de saída de ferramenta
-  # (`Tools::Bound::MAX_OUTPUT_CHARS`, 8.000) porque estourá-lo corta JSON no
-  # meio. É pequeno de propósito: o modelo tem mais rodadas, e uma resposta que
-  # ele consegue usar vale mais do que uma resposta grande que ele ignora.
-  TETO = 6_000
+  # Orçamento de UMA leitura. Fica abaixo do teto de saída (`max_saida`) porque
+  # estourá-lo corta JSON no meio. Era 6.000, e com dez rodadas o Guia via uma
+  # amostra da conta (#4082). Não sobe mais: com 67 mil o modelo se perdia no
+  # próprio dado (21/09). O que passa disto vem na `parte` seguinte.
+  TETO = 24_000
+  MAX_SAIDA = 30_000
 
-  # #4082 (1.7) — ler até o fim um texto que não coube.
-  TEXTO_COMPRIDO = [
+  # #4082 — ler até o fim o que não coube.
+  O_QUE_NAO_COUBE = [
     { 'name' => 'item', 'type' => 'string', 'required' => false,
-      'description' => 'O id de UM item da lista, para ler até o fim um texto comprido, como um e-mail, junto com ' \
-                       '`campos`.' },
+      'description' => 'O id de UM item da lista, para ler inteiro o que não coube, como um e-mail comprido.' },
     { 'name' => 'parte', 'type' => 'string', 'required' => false,
-      'description' => 'Qual parte de um texto comprido ler, começando em 1.' }
+      'description' => 'Qual parte ler, quando a leitura diz que veio em partes.' }
   ].freeze
 
   class << self
@@ -36,6 +36,8 @@ class Autonomia::Agents::Tools::Native::GuiaLeitura < Autonomia::Agents::Tools::
     def slug
       'ler_da_conta'
     end
+
+    def max_saida = MAX_SAIDA
 
     # #861 — o que pode ir para o registro de diagnóstico, com valor.
     def args_registraveis
@@ -59,7 +61,8 @@ class Autonomia::Agents::Tools::Native::GuiaLeitura < Autonomia::Agents::Tools::
         { 'name' => 'parametros_json', 'type' => 'string', 'required' => false,
           'description' => 'Preenche os ":id" da rota, como objeto JSON. Para "contacts/:id", ' \
                            '{"id":"123"}. O que não for ":" da rota vai como filtro da leitura, do jeito que ' \
-                           'a tela manda: para "crm/kanban", {"pipeline_id":"10"} traz o funil 10.' },
+                           'a tela manda: para "crm/kanban", {"pipeline_id":"10"} traz o funil 10. Nas leituras "v2/", ' \
+                           'since e until são dias, AAAA-MM-DD.' },
         { 'name' => 'status', 'type' => 'string', 'required' => false,
           'description' => 'Filtra a listagem por situação, quando o recurso aceitar (ex.: "open", "resolved").' },
         { 'name' => 'pagina', 'type' => 'string', 'required' => false,
@@ -67,7 +70,7 @@ class Autonomia::Agents::Tools::Native::GuiaLeitura < Autonomia::Agents::Tools::
         { 'name' => 'campos', 'type' => 'array', 'items' => 'string', 'required' => false,
           'description' => 'Quais campos de cada item você quer (ex.: "meta.sender.name"). Com poucos campos ' \
                            'cabem muito mais itens na resposta.' }
-      ] + TEXTO_COMPRIDO
+      ] + O_QUE_NAO_COUBE
     end
   end
 

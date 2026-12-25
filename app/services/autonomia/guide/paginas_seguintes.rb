@@ -5,19 +5,23 @@
 #
 # Só entra página INTEIRA: a que não coube fica para o modelo pedir, e o aviso diz qual é a próxima.
 class Autonomia::Guide::PaginasSeguintes
-  MAX_PAGINAS = 6
+  MAX_PAGINAS = 20
   # Tempo para começar a ler mais uma página. Numa plataforma lenta, o que já veio é entregue.
-  PRAZO = 3
+  PRAZO = 8
 
   # `resumir`: do corpo para um `Resumo`. O bloco de `texto` lê a página de número n e devolve a resposta da plataforma.
   # `item`: o id do único item que interessa. A lista de várias páginas mostra o começo de um texto comprido, e a releitura
   # dele não sabe em que página ele estava.
-  def initialize(corpo:, filtros:, resumir:, item: nil)
+  # `primeira`: a página que `corpo` já é.
+  def initialize(corpo:, filtros:, resumir:, item: nil, primeira: nil)
     @corpo = corpo
     @filtros = filtros
     @resumir = resumir
     @item = item.presence&.to_s
     @paginas = 1
+    @primeira = [primeira.to_i, 1].max
+    # Os itens das páginas de antes, pelo tamanho desta: sem eles, a última página pareceria incompleta.
+    @de_antes = (@primeira - 1) * lista_em(dados_de(corpo)).to_a.size
   end
 
   def texto(&)
@@ -51,6 +55,9 @@ class Autonomia::Guide::PaginasSeguintes
       texto.length + (texto.length / @paginas) <= resumo.teto
   end
 
+  # A última página que já veio.
+  def ultima = @primeira + @paginas - 1
+
   def veio_o_item? = lista_em(dados_de(@corpo)).any? { |item| item['id'].to_s == @item }
 
   def falta_ler?
@@ -61,14 +68,14 @@ class Autonomia::Guide::PaginasSeguintes
     return false if lista.blank? || !lista.all?(Hash)
 
     total = total_de(dados, lista)
-    !total.ultima_pagina? && (total.valor.nil? || total.valor > lista.size)
+    !total.ultima_pagina? && (total.valor.nil? || total.valor > @de_antes + lista.size)
   end
 
   def total_de(dados, lista) = ::Autonomia::Guide::TotalDaLeitura.new(dados, filtros: @filtros, vieram: lista.size)
 
   # -> [corpo, resumo] com a página seguinte junto, ou nil quando ela não veio, não trouxe nada novo ou não coube.
   def com_mais_uma
-    resposta = yield(@paginas + 1)
+    resposta = yield(ultima + 1)
     return if resposta.codigo.to_i != 200
 
     dados = dados_de(resposta.corpo)
@@ -115,10 +122,10 @@ class Autonomia::Guide::PaginasSeguintes
   end
 
   def aviso
-    return if @item || @paginas == 1 || !falta_ler?
+    return if @item || (@paginas == 1 && @primeira == 1) || !falta_ler?
 
-    " [NOTA INTERNA, não repita: aqui estão as páginas 1 a #{@paginas}, e a lista NÃO está completa#{quantos_faltam}: não conte " \
-      "estes itens como o total. Para ver o resto, leia a página #{@paginas + 1}.]"
+    " [NOTA INTERNA, não repita: aqui estão as páginas #{@primeira} a #{ultima}, e a lista NÃO está completa#{quantos_faltam}: não conte " \
+      "estes itens como o total. Para ver o resto, leia a página #{ultima + 1}.]"
   end
 
   # Só com o total da plataforma: sem ele, não se sabe quantos faltam.
@@ -126,6 +133,6 @@ class Autonomia::Guide::PaginasSeguintes
     dados = dados_de(@corpo)
     lista = lista_em(dados)
     total = total_de(dados, lista).valor
-    " (faltam #{total - lista.size})" if total
+    " (faltam #{total - @de_antes - lista.size})" if total
   end
 end

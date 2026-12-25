@@ -27,7 +27,7 @@ RSpec.describe 'Guia da Plataforma — revisão de conversas', type: :request do
     expect(response).to have_http_status(:not_found)
   end
 
-  it 'lê as que faltam: mais 300 e um job novo', :aggregate_failures do
+  it 'lê as que faltam: todas, num job novo', :aggregate_failures do
     expect do
       post "#{rota}/#{revisao.id}/continuar", headers: dono.create_new_auth_token, as: :json
     end.to have_enqueued_job(Autonomia::Guide::RevisaoJob).with(revisao.id)

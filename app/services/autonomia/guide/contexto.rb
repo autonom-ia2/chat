@@ -52,7 +52,7 @@ class Autonomia::Guide::Contexto
   def registrar_chamada(call, output, milissegundos)
     @registro&.registrar_chamada(call, output, milissegundos)
     # O mesmo corte que o modelo recebe (Answerer): número que só existe depois do corte não tem fonte.
-    saidas << output.to_s.truncate(::Autonomia::Agents::Tools::Bound::MAX_OUTPUT_CHARS)
+    saidas << output.to_s.truncate(::Autonomia::Agents::Tools::Native::GuiaLeitura::MAX_SAIDA)
   end
 
   # #4083 — quem mostra na tela o que o Guia faz e escreve, enquanto ele trabalha. nil sem pedido (bateria, specs).

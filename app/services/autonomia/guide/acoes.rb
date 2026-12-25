@@ -58,6 +58,9 @@ class Autonomia::Guide::Acoes
 
   def self.fora_do_catalogo?(acao) = so_na_tela?(acao) || ENCANAMENTO.include?(acao.to_s)
 
+  # O que não se lê. Fazer e ler são listas diferentes: o que só a mão da pessoa faz, o Guia ainda vê (#4082).
+  def self.fora_da_leitura?(recurso) = ::Autonomia::Guide::ForaDaLeitura.include?(recurso)
+
   def self.so_na_tela?(acao) = lista_so_na_tela.key?(acao.to_s)
 
   # Os apps conectados têm a deles (`Mcp::Plataforma::Acoes`).

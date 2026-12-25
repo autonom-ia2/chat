@@ -17,6 +17,11 @@ class Mcp::Plataforma::Acoes < Autonomia::Guide::Acoes
 
   def self.fora_do_catalogo?(acao) = super || Autonomia::Guide::SoNaTelaDosModulos::FORA_DOS_APPS.include?(acao.to_s)
 
+  # Reads keep the limits they had: what is only on screen, and the Reports screen numbers (v2), stay out.
+  def self.fora_da_leitura?(recurso)
+    fora_do_catalogo?("GET #{recurso}") || recurso.to_s.start_with?("#{Autonomia::Guide::Rotas::V2}/")
+  end
+
   # Also by what the body does: turning on something that acts by itself, changing a credential.
   def desfazivel?(acao, dados = nil)
     super && !Autonomia::Guide::PeloQueFaz.sem_volta?(@account, acao.to_s, dados, dados && conferencia(acao, dados))

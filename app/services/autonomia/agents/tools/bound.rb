@@ -93,16 +93,18 @@ class Autonomia::Agents::Tools::Bound
     recusar('invalid_tool_arguments', delivery)
   end
 
+  # Quanto a saída pode ter. O padrão é o do atendimento. As que leem para o Guia dizem o delas (`max_saida`, #4082): cada ida
+  # ao modelo custa segundos à pessoa, e dez leituras curtas não cobrem um mês de conversas.
+  def max_saida = @native.try(:max_saida) || MAX_OUTPUT_CHARS
+
   # Cortar a saída em silêncio entrega ao modelo um JSON partido que parece
   # inteiro — o mesmo defeito que fazia o Guia contar a amostra como se fosse o
   # total. Cortando, ele precisa saber que cortou.
   def cabendo(output)
     texto = output.to_s
-    return texto if texto.length <= MAX_OUTPUT_CHARS
-
     # O aviso entra DENTRO do teto, não depois dele: o teto existe para uma
     # ferramenta não comer o contexto, e um aviso que o estoura desmente o teto.
-    "#{texto[0, MAX_OUTPUT_CHARS - AVISO_DE_CORTE.length]}#{AVISO_DE_CORTE}"
+    texto.length <= max_saida ? texto : "#{texto[0, max_saida - AVISO_DE_CORTE.length]}#{AVISO_DE_CORTE}"
   end
 
   # O texto que o modelo lê quando a ferramenta HTTP falha, SEM registrar recusa: é o que o teste da

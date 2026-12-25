@@ -24,7 +24,7 @@ class Autonomia::Guide::Relatorio
   def call(params)
     pedido = Pedido.new(account: @account, params: params)
     relatorio = pedido.tipo == 'ranking' ? Ranking.new(pedido).call : Serie.new(pedido).call
-    Saida.caber(desenhar(relatorio, pedido))
+    Saida.caber(desenhar(relatorio, pedido), parte: params['parte'])
   end
 
   private
