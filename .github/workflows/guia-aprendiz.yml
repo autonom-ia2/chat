@@ -57,6 +57,15 @@ jobs:
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
           CORPO_DO_PR: ${{ runner.temp }}/corpo-do-pr.md
 
+      # Os pedidos de gente comum que só servem para achar a explicação (#4082). Sem eles, ela continua sendo achada pelo
+      # título e pelo `intent`: uma falha aqui não segura o rascunho.
+      - name: Escrever as falas da busca
+        if: steps.aprendiz.outputs.mudou == 'true'
+        continue-on-error: true
+        run: node scripts/guide-map/falas.mjs
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+
       - name: Abrir o Pull Request do rascunho
         if: steps.aprendiz.outputs.mudou == 'true'
         env:
@@ -69,7 +78,7 @@ jobs:
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git switch -c "$ramo"
           git add lib/operator_guide/porques.md lib/operator_guide/guia-produto.md \
-                  lib/operator_guide/pacotes \
+                  lib/operator_guide/pacotes lib/operator_guide/falas.json \
                   app/javascript/dashboard/helper/guideRouteRegistry.js
           git commit -m "docs(guia): rascunho do modo aprendiz para ${curto}"
           git push origin "$ramo"
