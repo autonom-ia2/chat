@@ -378,6 +378,18 @@ RSpec.describe Autonomia::Guide::FilaDeAcoes do
         expect(cartoes).to eq(['Natal às 10h', 'Apagar a caixa', 'Natal às 15h'])
       end
 
+      it 'antes da troca, com outra para responder: a fala leva a ela, sem dizer que mudou', :aggregate_failures do
+        passar_a_hora(antiga)
+        campanha(contexto_de_agora, 'Natal', frase: 'Natal às 15h')
+        campanha(contexto_de_agora, 'Páscoa', frase: 'Páscoa')
+        turno = Autonomia::Guide::Turno.abrir(conversa: conversa, pedido_id: SecureRandom.uuid, pergunta: 'às 15h', tela: 'home')
+        travel(1.second) { tocar(antiga) }
+        acao = Autonomia::Guide::Turno.concluir(turno.pedido_id, { text: 'Mudei.', available: true, acao: contexto_de_agora.proposta }, {})
+
+        expect(frases(acao)).to eq(['Páscoa', 'Natal às 15h'])
+        expect(turno.reload.resposta).to eq(I18n.t('autonomia.guide.ja_foi_e_segue'))
+      end
+
       it 'a próxima que voltou sozinha e igual já tem cartão: fica a resposta, sem outro', :aggregate_failures do
         passar_a_hora(antiga)
         recusar(antiga)
@@ -385,7 +397,7 @@ RSpec.describe Autonomia::Guide::FilaDeAcoes do
         nova, acao = responder_de_novo
 
         expect(acao).to eq({})
-        expect(nova.reload).to have_attributes(status: 'done', acao: nil)
+        expect(nova.reload).to have_attributes(status: 'done', acao: nil, resposta: 'Confira.')
         expect(antiga.reload).not_to be_corrigida
         expect(cartoes).to eq(['Natal às 10h', 'Apagar a caixa'])
       end

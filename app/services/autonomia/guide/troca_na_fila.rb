@@ -15,9 +15,14 @@ class Autonomia::Guide::TrocaNaFila
   # No `acao` da corrigida, para a tela dizer por que ela não pergunta: a antiga foi confirmada enquanto o Guia preparava esta.
   JA_FOI = 'ja_foi'.freeze
 
-  # O Guia escreveu "mudei" sem saber que a antiga já tinha sido confirmada. -> a frase que vale no lugar, quando não sobrou
-  # outra ação para responder; nil nos outros casos.
-  def self.fala(acao) = (I18n.t('autonomia.guide.ja_foi') if acao.present? && acao.with_indifferent_access[JA_FOI])
+  # O Guia escreveu "mudei" sem saber que a antiga já tinha sido confirmada. -> a frase que vale no lugar, com o convite
+  # para responder a outra, se houver; nil quando nenhuma chegou parada.
+  def self.fala(acao)
+    acao = acao.to_h.with_indifferent_access
+    return I18n.t('autonomia.guide.ja_foi') if acao[JA_FOI]
+
+    I18n.t('autonomia.guide.ja_foi_e_segue') if Array(acao.dig(:fila, :proximas)).pluck(JA_FOI).any?
+  end
 
   # -> a ação e o texto com que a resposta fica gravada.
   def self.no_desfecho(turno, dados)
