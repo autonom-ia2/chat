@@ -25,13 +25,14 @@ module Autonomia
       # desfazer (#855), propor o que não tem volta (#568), levar a pessoa até a
       # tela (#590), abrir uma explicação do manual (#4082), ler a Central de Ajuda (#617) e ler uma página da internet
       # (#857), consultar o formato de uma ação antes de montar o corpo (#900) e classificar muitos itens
-      # de uma vez com o Jev (#858), responder com os números da tela Relatórios e revisar conversas em lote (#3158).
+      # de uma vez com o Jev (#858), responder com os números da tela Relatórios, revisar conversas em lote (#3158) e
+      # reconectar o WhatsApp do QR Code (#4253).
       # Ficam no config canônico, então a cura reasserta: ninguém desliga
       # por acidente, e nenhum agente de conta as herda.
       FERRAMENTAS = %w[
         ler_da_conta abrir_explicacao formato_da_acao executar_acao propor_acao mostrar_tela ler_da_central ler_pagina ler_anexo classificar_com_jev
         anotar_lembranca apagar_lembranca
-        planejar_tarefa relatorio_de_atendimento revisar_conversas
+        planejar_tarefa relatorio_de_atendimento revisar_conversas reconectar_whatsapp
       ].freeze
 
       # Elegibilidade = Autonomia habilitada (ENV master + conta) E uma credencial de IA resolvível

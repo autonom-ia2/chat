@@ -14,10 +14,11 @@ module Autonomia
       # sempre o PRIMEIRO item de `navigations`/`artigos`. O front novo lê as listas.
       # `graficos` (#3158): os gráficos que a `relatorio_de_atendimento` montou, com os números da ferramenta.
       # `revisao` (#3158, B8b): a revisão de conversas começada no turno; vai também na retida, porque gasta.
+      # `na_conversa` (#4253): o ponto em que a mão da pessoa é necessária, como o QR Code do WhatsApp.
       # `cartoes_respondidos` (#4085): os pedidos dos cartões que a pessoa respondeu escrevendo; a tela para de perguntar.
       # `do_servidor` (#4082): o texto conta o que foi feito, porque o modelo não escreveu a resposta (`RespostaDoFeito`).
       Result = Struct.new(:text, :navigation, :navigations, :grounded, :confidence, :available, :escalate,
-                          :acao, :retido, :artigo, :artigos, :execucao, :lembrancas, :tarefa, :graficos, :revisao, :do_servidor,
+                          :acao, :retido, :artigo, :artigos, :execucao, :lembrancas, :tarefa, :graficos, :revisao, :na_conversa, :do_servidor,
                           :cartoes_respondidos,
                           keyword_init: true)
 
@@ -149,6 +150,7 @@ module Autonomia
         Result.new(text: text, navigation: navs.first, navigations: navs, acao: acao, execucao: execucao,
                    artigo: contexto.artigos.first, artigos: contexto.artigos, lembrancas: contexto.lembrancas,
                    tarefa: contexto.tarefa, graficos: contexto.graficos.presence, revisao: contexto.revisao,
+                   na_conversa: contexto.na_conversa,
                    cartoes_respondidos: contexto.cartoes_respondidos.presence,
                    grounded: result.answered_from_knowledge == true,
                    confidence: result.confidence,
@@ -190,7 +192,8 @@ module Autonomia
         navs = [resposta[:navigation]].compact
         Result.new(text: resposta[:text], navigation: navs.first, navigations: navs, grounded: false, confidence: nil,
                    available: true, escalate: false, execucao: execucao, acao: acao,
-                   tarefa: @contexto&.tarefa, graficos: @contexto&.graficos.presence, revisao: @contexto&.revisao)
+                   tarefa: @contexto&.tarefa, graficos: @contexto&.graficos.presence, revisao: @contexto&.revisao,
+                   na_conversa: @contexto&.na_conversa)
       end
 
       # O vetor da mensagem, pago uma vez: serve ao diagnóstico e à resposta.

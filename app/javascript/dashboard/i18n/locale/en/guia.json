@@ -131,7 +131,8 @@
       "REMEMBER": "Taking a note…",
       "FORGET": "Deleting the note…",
       "READ_REPORTS": "Reading the reports…",
-      "REVIEW_CONVERSATIONS": "Picking the conversations to read…"
+      "REVIEW_CONVERSATIONS": "Picking the conversations to read…",
+      "CHECK_WHATSAPP": "Checking the WhatsApp connection…"
     },
     "SUGGESTIONS": {
       "KANBAN": "Create a pipeline called Sales",
@@ -393,6 +394,48 @@
       "AFTER_NO": "If you change your mind, I can still do it.",
       "NO_UNDO_AFTER_NO": "If you change your mind, I can still do it. Once done, it can't be undone."
     },
-    "WELCOME_TITLE": "Hi! I'm the Guide."
+    "WELCOME_TITLE": "Hi! I'm the Guide.",
+    "NA_CONVERSA": {
+      "SEM_FALA": "Just follow what is below.",
+      "WHATSAPP": {
+        "QR_TITULO": "Point the phone at this code",
+        "PASSO_QR_1": "Open {onde} on that number",
+        "PASSO_QR_1_ONDE": "WhatsApp",
+        "PASSO_QR_2": "Tap {menu} (Android) or {onde} (iPhone), then {depois}",
+        "PASSO_QR_2_ONDE": "Settings",
+        "PASSO_QR_2_DEPOIS": "Linked devices",
+        "PASSO_QR_3": "Tap {onde}",
+        "PASSO_QR_3_ONDE": "Link a device",
+        "DIGITE_TITULO": "Type this code on the phone",
+        "PASSO_CODIGO_1": "A notification arrives in WhatsApp. {onde}",
+        "PASSO_CODIGO_1_ONDE": "Tap it",
+        "PASSO_CODIGO_2": "{onde} the code",
+        "PASSO_CODIGO_2_ONDE": "Type",
+        "PASSO_AVISO_1": "In WhatsApp, tap {menu} (Android) or {onde} (iPhone)",
+        "PASSO_AVISO_1_ONDE": "Settings",
+        "PASSO_AVISO_2": "Tap {onde}, then {depois}",
+        "PASSO_AVISO_2_ONDE": "Linked devices",
+        "PASSO_AVISO_2_DEPOIS": "Link a device",
+        "PASSO_AVISO_3": "Tap {onde} and type the code",
+        "PASSO_AVISO_3_ONDE": "Link with phone number",
+        "PASSO_AVISO_3_COLE": "Tap {onde} and paste the code",
+        "PASSO_AVISO_3_COLE_ONDE": "Link with phone number",
+        "TRES_PONTINHOS": "three dots",
+        "DICA_COLE": "A notification arrives in WhatsApp. Tap it and paste.",
+        "DICA_DIGITE": "A notification arrives in WhatsApp. Tap it and type.",
+        "EM_OUTRO_CELULAR": "It's on another phone",
+        "OUTRO_TEXTO": "Use the phone with the number {numero}.",
+        "NOSSO_TEXTO": "It's not your phone. When it's back, the code appears here on its own.",
+        "PRESO_TITULO": "This number is linked somewhere else",
+        "PRESO_TEXTO": "The connection screen shows where and how to release it.",
+        "ABRIR_CONEXAO": "Open the connection",
+        "SEM_ACESSO": "You no longer have access to this WhatsApp.",
+        "CONECTADO": "WhatsApp connected",
+        "CONECTADO_TEXTO": "Messages are arriving again.",
+        "CONTINUA_FORA": "WhatsApp is still disconnected",
+        "MOSTRAR_QR": "Show the QR code",
+        "MOSTRAR_CODIGO": "Show the code"
+      }
+    }
   }
 }

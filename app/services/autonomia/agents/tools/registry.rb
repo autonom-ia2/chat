@@ -65,7 +65,9 @@ module Autonomia::Agents::Tools::Registry
     # #3158 — os números da tela Relatórios, com gráfico quando a pessoa pede.
     Autonomia::Agents::Tools::Native::GuiaRelatorioAtendimento,
     # #3158 (B8b) — lê conversas inteiras com IA, quantas forem, e agrupa os motivos.
-    Autonomia::Agents::Tools::Native::GuiaRevisarConversas
+    Autonomia::Agents::Tools::Native::GuiaRevisarConversas,
+    # #4253 — "meu WhatsApp caiu": olha o estado e põe o QR Code na conversa.
+    Autonomia::Agents::Tools::Native::GuiaReconectarWhatsapp
   ].freeze
 
   DO_CONTRATADO = [

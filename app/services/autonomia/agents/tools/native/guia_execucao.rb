@@ -56,6 +56,10 @@ class Autonomia::Agents::Tools::Native::GuiaExecucao < Autonomia::Agents::Tools:
 
     acao = @params['acao'].to_s
     dados = { caminho: objeto('caminho_json'), corpo: objeto('corpo_json'), descricao: @params['descricao'].to_s }
+    # #4253 — o que a mão da pessoa termina (ler o QR Code do WhatsApp) vira o cartão na conversa.
+    na_conversa = ::Autonomia::Guide::NaConversa.no_lugar_de(acao, dados[:caminho], @operador)
+    return na_conversa if na_conversa
+
     nao_lidos = @operador.nao_lidos(dados[:caminho], dados[:corpo], rota: acao)
     return sem_leitura(nao_lidos) if nao_lidos.any?
 

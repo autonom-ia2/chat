@@ -16,7 +16,7 @@ class Autonomia::Guide::Contexto
   include Passos
 
   attr_reader :account, :user, :account_user, :telas, :artigos, :execucao, :registro, :turno_id, :tarefa,
-              :revisao, :pedido_id
+              :revisao, :pedido_id, :na_conversa
 
   # Até 5 telas e 5 artigos por turno (#636). Cinco porque é mais do que uma
   # pergunta com várias partes precisa na prática, e um painel estreito não
@@ -159,6 +159,13 @@ class Autonomia::Guide::Contexto
   # {id, status}` na resposta) e acompanha em `GET guide/revisoes/:id`.
   def revisao_iniciada(revisao)
     @revisao = { 'id' => revisao.id, 'status' => revisao.status }
+  end
+
+  # #4253 — o que só a mão da pessoa faz, trazido para a conversa (`NaConversa`). O último vale. No turno já agora: se o
+  # processo cair, o cartão continua na tela.
+  def abrir_na_conversa(cartao)
+    @na_conversa = cartao
+    marcar_no_turno(na_conversa: cartao)
   end
 
   # Até 5 telas por turno, na ordem em que o modelo chamou `mostrar_tela`, sem

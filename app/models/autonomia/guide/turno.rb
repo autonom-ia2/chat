@@ -106,8 +106,8 @@ class Autonomia::Guide::Turno < ApplicationRecord
 
       pelo_dado = ::Autonomia::Guide::RegistroDoPasso.fechar!(turno.execucao) ? pelo_feito(turno.execucao) : {}
       feito = turno.execucao ? { passos: turno.execucao.resumo['passos'] } : {}
-      acesso = turno.diagnostico.to_h.slice(::Autonomia::Guide::AcessoDoTurno::CHAVE)
-      turno.update!(status: FALHOU, diagnostico: acesso.merge(diagnostico), **feito, **pelo_dado,
+      guardado = turno.diagnostico.to_h.slice(::Autonomia::Guide::AcessoDoTurno::CHAVE, ::Autonomia::Guide::NaConversa::CHAVE)
+      turno.update!(status: FALHOU, diagnostico: guardado.merge(diagnostico), **feito, **pelo_dado,
                     **::Autonomia::Guide::SemConfirmar.new(turno).no_turno)
     rescue StandardError => e
       Rails.logger.warn("[autonomia][guide][turno] falhar pedido=#{pedido_id} #{e.class}")
@@ -131,7 +131,7 @@ class Autonomia::Guide::Turno < ApplicationRecord
         turno.lock!
         dados[:acao] = no_lugar_dos_de_antes(turno, dados[:acao]) if dados[:acao].present?
         campos = desfecho(dados).reject { |campo, valor| campo == :execution_id && valor.nil? }
-        turno.update!(campos.merge(diagnostico: com_graficos(diagnostico, dados[:graficos])))
+        turno.update!(campos.merge(diagnostico: ::Autonomia::Guide::NaConversa.no_diagnostico(com_graficos(diagnostico, dados[:graficos]), dados)))
         ::Autonomia::Guide::FilaDeAcoes.guardar(turno, dados[:acao])
         dados[:acao]
       end
@@ -194,7 +194,8 @@ class Autonomia::Guide::Turno < ApplicationRecord
     ::Autonomia::Guide::Chat::Result.new(
       text: resposta, navigation: navegacoes.first, navigations: navegacoes, artigo: artigos.first, artigos: artigos,
       acao: acao_com_a_fila, execucao: feita, tarefa: tarefa_para_tela, graficos: graficos,
-      revisao: revisao_para_tela, available: status != FALHOU, retido: (true if status == RETIDO), escalate: false,
+      revisao: revisao_para_tela, na_conversa: na_conversa_para_tela,
+      available: status != FALHOU, retido: (true if status == RETIDO), escalate: false,
       do_servidor: diagnostico.to_h.values_at('erro', 'falha').any?(&:present?)
     )
   end
@@ -247,7 +248,8 @@ class Autonomia::Guide::Turno < ApplicationRecord
       'resposta' => resposta, 'navegacoes' => navegacoes, 'artigos' => artigos, 'acao' => acao_para_tela(proximas),
       'acao_estado' => acao_estado || (ACAO_CANCELADA if respondida?), 'acao_resultado' => acao_resultado, 'execucao' => execucao_para_tela,
       'aviso_id' => aviso_id, 'tarefa' => tarefa_para_tela, 'junto_de' => junto_de, 'fora_do_ar' => fora_do_ar?,
-      'graficos' => graficos, 'revisao' => revisao_para_tela, 'criado_em' => created_at.iso8601 }
+      'graficos' => graficos, 'revisao' => revisao_para_tela, 'na_conversa' => na_conversa_para_tela,
+      'criado_em' => created_at.iso8601 }
   end
 
   # #3158 — os gráficos do turno, para o painel redesenhar ao reabrir a conversa. -> Array ou nil.
@@ -268,6 +270,9 @@ class Autonomia::Guide::Turno < ApplicationRecord
     revisao = ::Autonomia::Guide::Revisao.where(turno_id: id).order(:id).last
     revisao && { 'id' => revisao.id, 'status' => revisao.status }
   end
+
+  # #4253 — o ponto em que a mão da pessoa é necessária: volta ao reabrir a conversa, com a permissão de agora.
+  def na_conversa_para_tela = ::Autonomia::Guide::NaConversa.para_tela(diagnostico, conversa)
 
   # O desfazer vale 5 dias; a conversa fica guardada sem prazo. Enquanto a
   # execução existe, a tela recebe o resumo ao vivo (com o botão de desfazer).
