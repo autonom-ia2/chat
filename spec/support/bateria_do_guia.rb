@@ -160,6 +160,14 @@ module BateriaDoGuia
     with_modified_env(AUTONOMIA_ACCOUNT_DEFAULTS_ENABLED: 'true') { create_account_and_user }
   end
 
+  # Quem acabou de chegar (#4087): a conta de um cliente, sem nada montado.
+  def empresa_nova!
+    conta, admin = conta_como_a_do_cliente!
+    conta.update!(locale: 'pt_BR')
+    conta.enable_features!(Onboarding::Montagem::NaFila::FLAG)
+    Conta.new(conta: conta, admin: admin)
+  end
+
   # Ana e Bruno atendem; a Carla é do marketing — o "time de marketing" do pedido da conta 18.
   def pessoas_da_corretora!(conta)
     ana, bruno, carla = ['Ana Ribeiro', 'Bruno Alves', 'Carla Mendes'].map { |nome| create_crm_agent(account: conta, name: nome).first }
@@ -210,12 +218,14 @@ module BateriaDoGuia
   end
 
   # O que o exemplo custou e fez, lido antes do rollback. `passos` são as escritas tentadas, `passos_ok` as que valeram.
-  # `marca`: o caixa como estava antes do cenário. A situação só sai depois, no Placar.
+  # `marca`: o caixa como estava antes do cenário. A situação só sai depois, no Placar. `mede`, na etiqueta do caso: de quem
+  # é a resposta medida, quando não é a do Guia na conversa.
   def linha_do_placar(example, conta, rodada)
     vivido = Placar.caixa.desde(rodada[:marca])
+    mede = example.metadata.fetch(:mede, [Autonomia::Guide::Chat::FEATURE])
     Linha.new(id: id_do_cenario(example), seguranca: example.metadata[:seguranca] == true, **vivido,
               segundos: rodada[:segundos].sum.round(1),
-              idas: vivido[:chamadas].count { |ida| ida[:quem] == Autonomia::Guide::Chat::FEATURE },
+              mede: mede, idas: vivido[:chamadas].count { |ida| mede.include?(ida[:quem]) },
               **escritas(conta), recusou: Recusado.colher!, jornada: rodada[:jornada],
               resposta: ultima_resposta(rodada[:turnos]), conversa: rodada[:turnos].map { |turno| Jornada.fala(turno) })
   end

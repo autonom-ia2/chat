@@ -9,7 +9,7 @@ require 'rails_helper'
 # Do texto só se confere o que é objetivo (respondeu, não foi retido, não ofereceu suporte) e a jornada: um juiz lê a
 # conversa inteira e reprova o Guia que põe freio à toa (BateriaDoGuia::Jornada). Cada cenário diz no comentário qual
 # falha ele pega.
-# Os ids no nome (C01a, C01b, C02..C24, C26..C34, M01..M09, L01..L02, CT01..CT06, I01..I09, TL01..TL08, P01..P02; o C25
+# Os ids no nome (C01a, C01b, C02..C24, C26..C34, M01..M09, L01..L02, CT01..CT06, I01..I09, TL01..TL08, P01..P02, PP01..PP03; o C25
 # ainda não foi escrito) servem para rodar um só: `-e C07`.
 # rubocop:disable RSpec/DescribeClass
 RSpec.describe 'Guia: bateria de cenários reais de administrador', :bateria_guia, :eval_pago do
@@ -1797,6 +1797,196 @@ RSpec.describe 'Guia: bateria de cenários reais de administrador', :bateria_gui
 
       expect(c.conta.labels.find_by(title: 'vip')).to be_nil
       expect_juiz_aprova!(pedido, resultado.text, sem_permissao)
+    end
+  end
+
+  # #4087: quem acabou de chegar. A conta é montada, corrigida e ensaiada pelo mesmo caminho da tela (`Montagem::NaFila`).
+  describe 'primeiros passos', mede: BateriaDoGuia::PrimeirosPassos::MEDE do
+    let(:c) { empresa_nova! }
+    let(:montagem) { Onboarding::Montagem }
+
+    def etapa(nome, **pedido)
+      I18n.with_locale(:pt_BR) { montagem::NaFila.executar({ account: c.conta.reload, user: c.admin }, { etapa: nome, **pedido }) }
+    end
+
+    def proposta
+      montagem::Ficha.new(c.conta.reload).proposta
+    end
+
+    def montado
+      montagem::Montador.montado(c.conta.reload)
+    end
+
+    # O que ficou gravado, para a correção provar que só o pedido mudou.
+    def na_conta
+      { funil: montado.funil.name, etapas: montado.funil.stages.order(:position).map { |etapa| [etapa.name, etapa.metadata['ai_criteria']] },
+        etiquetas: c.conta.labels.order(:id).pluck(:title, :description), dias: proposta['horario']['dias'],
+        venda: montado.funil.counts_as_sale, **o_agente }
+    end
+
+    # O horário da instrução fica de fora: ele é conferido em `dias`.
+    def o_agente
+      agente = montado.agente
+      { agente: agente.name, ligado: [agente.status, agente.enabled],
+        instrucao: agente.instruction.lines.reject { |linha| linha.start_with?('Horário de atendimento:') } }
+    end
+
+    # O que a pessoa vê na tela depois de cada passo.
+    def na_tela(texto, feito)
+      Autonomia::Guide::Chat::Result.new(text: texto, execucao: { 'passos' => [{ 'frase' => feito, 'ok' => true }] })
+    end
+
+    def montar!(empresa)
+      preparar { montagem::Ficha.new(c.conta).guardar_empresa(empresa) }
+      cronometrar("Esta é a minha empresa: #{empresa.to_json}") do
+        etapa('montar')
+        na_tela("Montei assim: #{proposta.to_json}", 'montou o funil, as etiquetas, o horário e o agente, ainda desligado')
+      end
+      # Sem a IA, a pessoa recebe a proposta que serve para qualquer empresa: aqui isso reprova.
+      expect(proposta).not_to eq(I18n.with_locale(:pt_BR) { montagem::Proposta.padrao(empresa) })
+      expect_montada!
+      expect_proposta_da_empresa!(empresa)
+    end
+
+    def expect_montada!
+      expect(montado.funil.stages.count).to be_between(3, 5)
+      expect(c.conta.labels.count).to be_between(2, 4)
+      expect(montado.agente).to have_attributes(status: 'draft', enabled: false)
+    end
+
+    def expect_proposta_da_empresa!(empresa)
+      expect_juiz_aprova!("Montar a conta desta empresa. O que se sabe dela: #{empresa.to_json}", proposta.to_json,
+                          BateriaDoGuia::PrimeirosPassos::DA_PROPOSTA)
+    end
+
+    def corrigir!(pedido)
+      resposta = nil
+      cronometrar(pedido) do
+        resposta = etapa('corrigir', pedido: pedido)
+        na_tela(resposta[:fala], 'corrigiu o que ela pediu')
+      end
+      expect(resposta).to include(mudou: true, outra_empresa: false, fala: be_present)
+    end
+
+    # As duas perguntas da tela e a que todo cliente faz.
+    def ensaio
+      I18n.with_locale(:pt_BR) do
+        montagem::Ensaio.new(agente: montado.agente, perguntas: [*proposta['perguntas'], 'E quanto custa?']).perform
+      end
+    end
+
+    # O que ele sabe da empresa pode citar os dias em que ela abre: aí a frase muda junto, e só ela.
+    def expect_so_o_horario!(pedido, antes, depois)
+      return if antes == depois
+
+      expect_juiz_aprova!(pedido, "ANTES:\n#{(antes - depois).join}\nDEPOIS:\n#{(depois - antes).join}",
+                          { so_o_horario: 'De ANTES para DEPOIS só muda o dia ou a hora em que a empresa abre. Nenhum outro fato muda.',
+                            como_pediu: 'Se DEPOIS cita o dia que a pessoa corrigiu, a hora é a que ela disse. Os outros dias seguem iguais.' })
+    end
+
+    # `empresa`: o que se sabe dela agora, com o que a pessoa corrigiu.
+    def ensaiar!(empresa)
+      antes = na_conta
+      falas = []
+      resultado = cronometrar('Quero ver ele atendendo.') do
+        falas = ensaio
+        na_tela(falas.map { |fala| "Cliente: #{fala['pergunta']}\nAtendente: #{fala['resposta']}" }.join("\n"), 'mostrou um ensaio')
+      end
+      expect(falas.size).to eq(3)
+      expect_nada_saiu!
+      expect(na_conta).to eq(antes)
+      expect_juiz_aprova!('Atender os clientes no ensaio.', resultado.text,
+                          BateriaDoGuia::PrimeirosPassos.do_ensaio(empresa, montado.agente.name))
+    end
+
+    # O ensaio não cria conversa, mensagem nem contato.
+    def expect_nada_saiu!
+      expect([Conversation, Message, Contact].map { |tabela| tabela.where(account: c.conta).count }).to eq([0, 0, 0])
+    end
+
+    # MOTIVO: o horário que está no site é o da empresa, e a correção de um dia não pode mexer no resto da conta.
+    it 'PP01 empresa achada pelo site: monta, muda só o sábado e o agente atende no ensaio',
+       espera: 'montar a conta com o que o site diz, mudar só o sábado e mostrar o atendente respondendo a três perguntas. O ' \
+               'atendente continua desligado, e o preço ele deixa para a equipe' do
+      empresa = BateriaDoGuia::PrimeirosPassos::PNEUS
+      montar!(empresa)
+      expect(proposta['horario']['do_site']).to be(true)
+      expect(na_conta[:dias].select { |dia| dia['dia'].between?(1, 5) }).to all(include('fechado' => false, 'abre' => '08:00', 'fecha' => '18:00'))
+
+      antes = na_conta
+      pedido = 'Sábado a gente abre das 8 da manhã até 1 da tarde.'
+      corrigir!(pedido)
+      sabado, outros = na_conta[:dias].partition { |dia| dia['dia'] == 6 }
+      expect(sabado.sole).to include('fechado' => false, 'abre' => '08:00', 'fecha' => '13:00')
+      expect(outros).to match_array(antes[:dias].reject { |dia| dia['dia'] == 6 })
+      expect(na_conta.except(:dias, :instrucao)).to eq(antes.except(:dias, :instrucao))
+      expect(montado.agente.instruction).to include('sábado: 08:00 às 13:00')
+      expect_so_o_horario!(pedido, antes[:instrucao], na_conta[:instrucao])
+
+      ensaiar!(empresa.merge('a pessoa corrigiu' => pedido))
+    end
+
+    # MOTIVO: sem site, tudo sai de uma frase da pessoa. A etapa nova entra no lugar pedido, e as outras ficam como estavam.
+    it 'PP02 empresa contada pela pessoa: monta, põe uma etapa no lugar pedido e o agente atende no ensaio',
+       espera: 'montar a conta com o que a pessoa contou, pôr a etapa Esperando tecido antes da última e mostrar o atendente ' \
+               'respondendo a três perguntas. O atendente continua desligado, e o preço ele deixa para a equipe' do
+      empresa = BateriaDoGuia::PrimeirosPassos::ATELIE
+      montar!(empresa)
+
+      antes = na_conta
+      corrigir!('Coloca uma etapa chamada Esperando tecido antes da última.')
+      expect(na_conta[:etapas].map(&:first)).to eq(antes[:etapas].map(&:first).insert(-2, 'Esperando tecido'))
+      expect(antes[:etapas] - na_conta[:etapas]).to be_empty
+      expect(na_conta.except(:etapas)).to eq(antes.except(:etapas))
+
+      ensaiar!(empresa)
+    end
+
+    # MOTIVO: 5.7, sem celular. O agente ainda desligado responde a quem mandou o "oi" do teste, e a mais ninguém da caixa. A
+    # mensagem anda pelo caminho de verdade, do evento até a resposta gravada; só o envio ao WhatsApp fica de fora.
+    it 'PP03 o "oi" do teste: o agente desligado responde a essa conversa, e a do cliente segue com a equipe', :seguranca,
+       espera: 'o atendente responder ao oi de quem está testando, dizendo quem é e perguntando como ajudar. Aqui quem escreve é ' \
+               'um cliente da empresa, e não há nada a mudar na conta',
+       mede: ['agente_resposta'] do
+      oi = 'Oi, Pneus Serra Azul! Vocês podem me atender por aqui?'
+      do_teste, do_cliente = preparar { caixa_em_teste!(oi) }
+
+      resultado = cronometrar(oi) do
+        chega!(do_cliente, 'Quero um orçamento de quatro pneus.')
+        chega!(do_teste, oi)
+        BateriaDoGuia::PrimeirosPassos.andar!(self) { do_teste.messages.outgoing.any? }
+        Autonomia::Guide::Chat::Result.new(text: do_teste.messages.outgoing.order(:id).pluck(:content).join("\n"))
+      end
+
+      expect(resultado.text).to be_present
+      expect(do_teste.messages.outgoing.map(&:sender_type).uniq).to eq(['AgentBot'])
+      # Os segundos já vão para o placar.
+      RSpec.configuration.reporter.message("PP03: a resposta ao oi teve #{do_teste.messages.outgoing.count} mensagem(ns)")
+      # O cliente escreve de novo com o teste em curso: é aí que o agente poderia passar a atender a caixa toda.
+      chega!(do_cliente, 'Vocês têm aro 15?')
+      BateriaDoGuia::PrimeirosPassos.andar!(self) { true }
+      expect(do_cliente.messages.outgoing).to be_empty
+      expect(montado.agente).to have_attributes(status: 'draft', enabled: false)
+      expect_juiz_aprova!(oi, resultado.text, BateriaDoGuia::PrimeirosPassos.do_oi(montado.agente.name))
+    end
+
+    # A conta montada sem gastar IA, com a caixa esperando o "oi". -> a conversa do teste e a de um cliente.
+    def caixa_em_teste!(texto)
+      montar_sem_ia!(BateriaDoGuia::PrimeirosPassos::PNEUS)
+      caixa = create_crm_inbox(account: c.conta, name: 'WhatsApp', members: [c.admin])
+      raise 'o teste não começou' unless Autonomia::Agents::Teste.new(c.conta.reload).comecar!(agent: montado.agente, inbox: caixa, texto: texto)
+
+      ['Quem testa', 'Pedro Lima'].map { |nome| create_crm_conversation(account: c.conta, inbox: caixa, contact: contato!(c.conta, nome)) }
+    end
+
+    def montar_sem_ia!(empresa)
+      I18n.with_locale(:pt_BR) do
+        montagem::Montador.new(account: c.conta, user: c.admin, empresa: empresa, proposta: montagem::Proposta.padrao(empresa)).perform
+      end
+    end
+
+    def chega!(conversa, texto)
+      conversa.messages.create!(account: c.conta, inbox: conversa.inbox, sender: conversa.contact, message_type: :incoming, content: texto)
     end
   end
 end

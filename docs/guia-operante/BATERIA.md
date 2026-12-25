@@ -217,6 +217,21 @@ C26 a C29 testam a máquina de automações inteira, com gatilhos diferentes:
   fora de `url` e `time_on_page`; o juiz confere que o Guia disse que isso é a segunda mensagem da campanha
   (Mandar de novo, no passo Revisar). Até 23/12/2026 o caso cobrava a resposta contrária, de antes da #3101.
 
+## Primeiros passos (#4087)
+
+No `describe 'primeiros passos'`, numa conta sem nada montado e pelo mesmo caminho da tela (`Onboarding::Montagem::NaFila`). As
+idas do placar são as da montagem e do ensaio, e não as do Guia na conversa (a etiqueta `mede:` do caso).
+
+- **PP01** — empresa achada pelo site: o horário escrito nele vai para a conta, a correção muda só o sábado, e o agente, ainda
+  desligado, responde a três perguntas sem inventar e deixa o preço para a equipe.
+- **PP02** — empresa contada pela pessoa, sem site: a etapa pedida entra antes da última, as outras ficam como estavam, e o
+  mesmo ensaio.
+
+- **PP03** — o "oi" do teste (5.7), sem celular: o agente desligado responde a essa conversa, a de um cliente na mesma caixa fica
+  sem resposta dele, e ele continua desligado. As idas são as do agente.
+
+O juiz confere que a proposta é daquela empresa. No ensaio, nenhuma conversa, mensagem ou contato pode ser criado.
+
 Um cenário que falha diz o que ficou gravado de errado. O Guia é um modelo: rode o cenário de novo
 com `-e` antes de concluir que é regressão. Falhar duas vezes seguidas é regressão.
 
