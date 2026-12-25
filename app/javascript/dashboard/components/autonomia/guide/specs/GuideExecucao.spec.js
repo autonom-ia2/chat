@@ -62,11 +62,14 @@ describe('GuideExecucao', () => {
       { frase: 'Mandei a mensagem para o Beto.', ok: false, sem_volta: true },
     ];
     const antes = montar({ execucao: execucao({ passos }) });
-    const marcados = wrapper =>
-      wrapper
-        .findAll('li')
-        .map(li => li.find('[data-test="sem-volta"]').exists());
-    expect(marcados(antes)).toEqual([false, true, false]);
+    const situacoes = wrapper =>
+      wrapper.findAll('li').map(li => {
+        const situacao = li.find('[data-test="situacao"]');
+        return situacao.exists() ? situacao.text() : null;
+      });
+    const fica = 'AUTONOMIA_GUIDE.DONE.STAYS';
+    expect(situacoes(antes)).toEqual([null, fica, null]);
+    expect(antes.text()).toContain('AUTONOMIA_GUIDE.DONE.REST_UNTIL');
 
     const depois = montar({
       execucao: execucao({
@@ -79,7 +82,11 @@ describe('GuideExecucao', () => {
     expect(depois.find('[data-test="desfecho"]').text()).toBe(
       'AUTONOMIA_GUIDE.DONE.UNDONE_PARTIAL'
     );
-    expect(marcados(depois)).toEqual([false, true, false]);
+    expect(situacoes(depois)).toEqual([
+      'AUTONOMIA_GUIDE.DONE.STEP_UNDONE',
+      fica,
+      null,
+    ]);
   });
 
   it('sem nada para desfazer, não fala do Desfazer', () => {
@@ -87,7 +94,7 @@ describe('GuideExecucao', () => {
     const wrapper = montar({
       execucao: execucao({ passos, desfazivel: false }),
     });
-    expect(wrapper.find('[data-test="sem-volta"]').exists()).toBe(false);
+    expect(wrapper.find('[data-test="situacao"]').exists()).toBe(false);
   });
 
   it('lista cada passo, dizendo o que deu certo e o que não deu', () => {

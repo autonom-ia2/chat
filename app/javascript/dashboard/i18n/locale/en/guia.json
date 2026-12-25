@@ -175,6 +175,8 @@
       "UNTIL": "You can undo until {quando}",
       "CONFLICTS": "{count} change was kept because someone edited it afterwards. | {count} changes were kept because someone edited them afterwards.",
       "STAYS": "This cannot be undone",
+      "STEP_UNDONE": "Undone",
+      "REST_UNTIL": "You can undo the rest until {quando}",
       "PARTIAL": "Part of this was deleted without a copy and cannot come back.",
       "UNDO_FAILED": "I could not undo this right now. Try again in a moment.",
       "LIST_TITLE": "Done by the Guide",
