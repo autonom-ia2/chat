@@ -1898,12 +1898,13 @@
 # #4010 Vender na conversa: com a flag, a dona diz no post ou no anúncio do Instagram o que vende, e a atendente responde no Direct
 # com o preço e o link dela, conferidos, e avisa quando alguém quer comprar (Crm::MetaAds::ComentariosIa::Venda). Precisa também da
 # meta_ads_comentarios_ia e da chave de IA da conta. Desligada: nada muda na conversa, e quem vendia ainda consegue parar.
-# As tabelas são do PR #4122. Nasce desligada; a Orquestração liga conta a conta, com o OK do Rodrigo. Rollback: desligar a flag na conta.
+# As tabelas são do PR #4122. Rollback: desligar a flag na conta.
+# Conta nova nasce com ela desde a migration 20261225093000 (decisão do Rodrigo, 25/12/2026). Nada é vendido até a dona escrever num post o que vende.
 # Só da plataforma, como a eco_do_whatsapp_sem_autor (`hidden` e `chatwoot_internal`): liga e desliga por SQL, no bit.
 # Posição 28 da feature_flags_ext_3 (1 << 27 = 134217728), depois da agente_sabe_de_onde_veio.
 - name: meta_ads_venda_na_conversa
   display_name: Instagram › vender na conversa
-  enabled: false
+  enabled: true
   hidden: true
   chatwoot_internal: true
   column: feature_flags_ext_3
