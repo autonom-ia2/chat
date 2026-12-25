@@ -10,9 +10,13 @@ class Autonomia::Guide::PassoDoSim
   # Ao lado dele: que a pessoa desfez, e no que deu. A execução some depois do prazo, e a conversa fica.
   DESFEITO = 'sim_desfeito'.freeze
 
-  # O que a tela põe no lugar do cartão feito, ou nil. A campanha que saiu segue no cartão dela: para quem, quando e a mensagem.
+  # O que a tela põe no lugar do cartão feito, ou nil. A campanha marcada para depois mostra como ela está na conta; a que saiu
+  # segue no cartão dela: para quem e a mensagem.
   # Depois do prazo de desfazer a execução some, e fica o que foi feito.
   def self.para_tela(turno)
+    marcada = ::Autonomia::Guide::CartaoDaCampanha::NaConta.do_turno(turno)
+    return marcada.para_tela if marcada
+
     id = turno.diagnostico.to_h[NO_TURNO]
     acao = turno.acao.to_h
     return if id.nil? || campanha_que_saiu?(acao)
@@ -78,6 +82,9 @@ class Autonomia::Guide::PassoDoSim
 
   # A conferência achou o resultado no dado: a lista do que o Guia fez também o mostra.
   def dar_por_feito = (execucao.terminar_passo(0, feito: true) if execucao&.passos.present? && !feito?)
+
+  # O número do que a ação criou.
+  def registro = execucao&.passos&.first&.fetch('registro', nil)
 
   # Com certeza nada foi feito: a lista não ganha uma linha vazia.
   def esquecer = execucao&.destroy!

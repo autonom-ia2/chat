@@ -1,0 +1,130 @@
+# A campanha que o "Sim" deixou marcada (#4085): como ela está na conta agora, e o "Cancelar campanha" no próprio cartão.
+#
+# A situação é lida na conta a cada vez, e não do que o cartão dizia: ela pode já ter saído, ou alguém pode ter cancelado na
+# tela de Campanhas. Um botão que cancela o que já saiu enganaria a pessoa.
+class Autonomia::Guide::CartaoDaCampanha::NaConta
+  include Autonomia::Guide::CartaoDaCampanha::DiaEHora
+
+  # No diagnóstico do turno: { tipo, id, cancelada }.
+  NO_TURNO = 'campanha_do_sim'.freeze
+  PODE_CANCELAR = 'campaign_manage'.freeze
+
+  # O tipo da campanha -> [a ação que a cancela, o número dela na rota].
+  CANCELAR = {
+    'Campaign' => ['DELETE campaigns/:id', :display_id],
+    'WhatsappApiCampaign' => ['POST whatsapp_api_campaigns/:id/cancel', :id],
+    'EmailCampaign' => ['POST email_campaigns/campaigns/:id/cancel', :id]
+  }.freeze
+  # O estado de cada canal -> como o cartão o diz.
+  SITUACOES = {
+    'active' => 'marcada', 'scheduled' => 'marcada', 'processing' => 'saindo', 'running' => 'saindo', 'sending' => 'saindo',
+    'completed' => 'saiu', 'completed_with_failures' => 'saiu', 'sent' => 'saiu', 'paused' => 'pausada',
+    'cancelled' => 'cancelada', 'canceled' => 'cancelada', 'failed' => 'falhou'
+  }.freeze
+
+  # A campanha que este "Sim" marcou, já anotada no turno (quem chama grava); nil quando ele não marcou nenhuma para depois.
+  # `registro`: o número que a plataforma devolveu.
+  def self.anotar(turno, registro)
+    campanha = criada(turno, registro)
+    return unless campanha&.scheduled_at&.future?
+
+    turno.diagnostico = turno.diagnostico.to_h.merge(NO_TURNO => { 'tipo' => campanha.class.name, 'id' => campanha.id })
+    new(turno)
+  end
+
+  def self.do_turno(turno) = (new(turno) if turno.diagnostico.to_h[NO_TURNO].present?)
+
+  def self.criada(turno, registro)
+    conta = turno.conversa.account
+    dados = turno.acao['dados'].to_h
+    case turno.acao['nome']
+    when 'POST campaigns' then conta.campaigns.find_by(display_id: registro)
+    when 'POST whatsapp_api_campaigns' then conta.whatsapp_api_campaigns.find_by(id: registro)
+    when 'POST email_campaigns/campaigns/:id/schedule' then ::EmailCampaign.find_by(account_id: conta.id, id: dados.dig('caminho', 'id'))
+    when 'POST campaign_journey/campaigns' then da_jornada(conta, dados.dig('corpo', 'channel'), registro)
+    end
+  end
+  private_class_method :criada
+
+  # O e-mail nasce rascunho: não fica marcado.
+  def self.da_jornada(conta, canal, registro)
+    return if canal == ::CampaignJourney::EmailCampaignCreator::CHANNEL
+
+    lista = canal == ::CampaignJourney::WhatsappApiCampaignCreator::CHANNEL ? conta.whatsapp_api_campaigns : conta.campaigns
+    lista.find_by(id: registro)
+  end
+  private_class_method :da_jornada
+
+  def initialize(turno)
+    @turno = turno
+  end
+
+  # No formato do que o "Sim" fez (`PassoDoSim`): o mesmo cartão, com o "Cancelar campanha" no lugar do Desfazer.
+  def para_tela
+    { 'id' => @turno.pedido_id,
+      'passos' => [{ 'acao' => @turno.acao['nome'], 'frase' => frase, 'ok' => true, 'detalhe' => para_quem }.compact],
+      'campanha' => { 'situacao' => situacao, 'cancela' => marcada? && pode_cancelar? } }
+  end
+
+  def frase
+    return texto('marcada', nome: nome, dia: dia(hora), hora: hora_curta(hora)) if marcada?
+
+    texto(cancelada_aqui? ? 'cancelada_aqui' : situacao, nome: nome)
+  end
+
+  # Só cancela a que ainda está marcada; a que já mudou, o cartão mostra como está.
+  def cancelar
+    return if !marcada? || !pode_cancelar?
+
+    acao, numero = CANCELAR.fetch(guardada['tipo'])
+    ::Autonomia::Guide::Acoes.new(account: conta, user: @turno.conversa.user)
+                             .executar(acao, { descricao: texto('cancelar', nome: nome), caminho: { id: campanha[numero] } })
+    remove_instance_variable(:@campanha)
+    anotar_o_cancelamento if %w[apagada cancelada].include?(situacao)
+  rescue ::Autonomia::Guide::Acoes::Recusada
+    nil
+  end
+
+  private
+
+  def conta = @turno.conversa.account
+  def guardada = @turno.diagnostico[NO_TURNO]
+
+  # nil: não está mais na conta. A do WhatsApp Oficial e a do SMS são apagadas ao cancelar.
+  def campanha
+    return @campanha if defined?(@campanha)
+
+    @campanha = guardada['tipo'].constantize.find_by(account_id: @turno.account_id, id: guardada['id'])
+  end
+
+  def situacao
+    return 'apagada' if campanha.nil?
+
+    SITUACOES.fetch(campanha.try(:campaign_status) || campanha.status, 'sem_data')
+  end
+
+  def marcada? = situacao == 'marcada'
+  def cancelada_aqui? = guardada['cancelada'] == true && %w[apagada cancelada].include?(situacao)
+  def pode_cancelar? = conta.account_users.find_by(user_id: @turno.user_id)&.permission_granted?(PODE_CANCELAR) == true
+  def hora = campanha.scheduled_at.in_time_zone(::Crm::Timezone::Resolver.new(account: conta).zone_or_default)
+
+  # Apagada, o nome vem do que a pessoa confirmou.
+  def nome = campanha.try(:title) || campanha.try(:name) || marcada_no_cartao['nome']
+
+  # Quem recebe, como o cartão dizia quando ela tocou no "Sim".
+  def para_quem
+    pessoas = marcada_no_cartao['pessoas']
+    I18n.t('autonomia.guide.campanha.alcance', pessoas: pessoas) if marcada? && pessoas
+  end
+
+  def marcada_no_cartao = @turno.acao.dig('descricao', 'marcada').to_h
+
+  def anotar_o_cancelamento
+    @turno.with_lock do
+      @turno.diagnostico = @turno.diagnostico.merge(NO_TURNO => guardada.merge('cancelada' => true))
+      @turno.update!(acao_resultado: frase)
+    end
+  end
+
+  def texto(chave, **valores) = I18n.t("autonomia.guide.campanha.na_conta.#{chave}", **valores)
+end

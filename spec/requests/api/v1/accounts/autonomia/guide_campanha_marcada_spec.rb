@@ -1,0 +1,113 @@
+require 'rails_helper'
+
+# #4085: depois do "Sim", a campanha marcada para depois não pode parecer enviada. O cartão diz para quando ela está marcada,
+# como está na conta, e cancela com um toque.
+RSpec.describe 'Guia da Plataforma — campanha marcada pelo cartão', type: :request do
+  let(:conta_e_admin) { create_account_and_user }
+  let(:conta) { conta_e_admin.first }
+  let(:admin) { conta_e_admin.last }
+  let(:etiqueta) { conta.labels.create!(title: 'vip') }
+  let(:sms) { create(:inbox, account: conta, name: 'Vendas', channel: create(:channel_sms, account: conta)) }
+  let(:dez_horas) { Time.zone.parse('2030-12-23T13:00:00Z') }
+  let(:conversa) { Autonomia::Guide::Conversa.create!(account: conta, user: admin, titulo: 'manda a campanha') }
+  let(:marcada) { 'A campanha "Natal" está marcada para 23/12 (segunda), às 10h.' }
+
+  before do
+    allow(Autonomia::Guide::Seed).to receive(:eligible?).and_return(true)
+    conta.update!(reporting_timezone: 'America/Sao_Paulo', locale: 'pt_BR')
+    create_labelled_contact(account: conta, label: etiqueta, name: 'Ana', phone_number: '+5511911110001')
+    travel_to(dez_horas - 2.days)
+  end
+
+  def chamar(acao, corpo)
+    post "/api/v1/accounts/#{conta.id}/autonomia/guide/acoes/#{acao}", params: corpo, headers: admin.create_new_auth_token, as: :json
+    response.parsed_body
+  end
+
+  # O cartão como o Guia o propõe, já com o "Sim" da pessoa.
+  def marcar
+    dados = { descricao: 'Mandar a campanha.',
+              corpo: { title: 'Natal', inbox_id: sms.id, message: 'Oi', audience: [{ type: 'Label', id: etiqueta.id }],
+                       scheduled_at: dez_horas.iso8601 } }
+    descricao = I18n.with_locale(:pt_BR) { Autonomia::Guide::Acoes.new(account: conta, user: admin).descrever('POST campaigns', dados) }
+    turno = Autonomia::Guide::Turno.abrir(conversa: conversa, pedido_id: SecureRandom.uuid, pergunta: 'manda', tela: 'home')
+    turno.update!(status: 'done', acao: { nome: 'POST campaigns', dados: dados, descricao: descricao })
+    turno.reload
+    chamar('executar', acao: turno.acao['nome'], dados: turno.acao['dados'], pedido_id: turno.pedido_id)
+    turno.reload
+  end
+
+  def cancelar(turno) = chamar('recusar', pedido_id: turno.pedido_id, cancelar_campanha: true)['execucao']
+  def campanha = conta.campaigns.sole
+  def reaberto(turno) = I18n.with_locale(:pt_BR) { Autonomia::Guide::Turno.find(turno.id).para_tela['acao_execucao'] }
+  def frase(cartao) = cartao['passos'].sole['frase']
+
+  it 'marcada: diz para quando e deixa cancelar, na hora e ao reabrir a conversa', :aggregate_failures do
+    turno = marcar
+    resposta = response.parsed_body
+
+    expect(resposta).to include('mensagem' => marcada)
+    expect(resposta['execucao']).to eq(
+      'id' => turno.pedido_id, 'campanha' => { 'situacao' => 'marcada', 'cancela' => true },
+      'passos' => [{ 'acao' => 'POST campaigns', 'frase' => marcada, 'ok' => true, 'detalhe' => 'Vai para até 1 pessoa com a etiqueta "vip".' }]
+    )
+    expect(reaberto(turno)).to eq(resposta['execucao'])
+  end
+
+  it 'cancelada aqui: um toque, ninguém recebe, e a conversa reaberta diz o mesmo', :aggregate_failures do
+    turno = marcar
+
+    cartao = cancelar(turno)
+
+    expect(conta.campaigns.count).to eq(0)
+    expect(frase(cartao)).to eq('A campanha "Natal" foi cancelada. Ninguém recebeu.')
+    expect(cartao['campanha']).to eq('situacao' => 'apagada', 'cancela' => false)
+    expect(reaberto(turno)).to eq(cartao)
+  end
+
+  it 'cancelada em outro lugar: diz isso, sem botão', :aggregate_failures do
+    turno = marcar
+    campanha.destroy!
+
+    expect(frase(reaberto(turno))).to eq('A campanha "Natal" foi apagada.')
+    expect(reaberto(turno)['campanha']).to include('cancela' => false)
+  end
+
+  it 'já saindo: o toque atrasado não apaga nada e mostra a verdade', :aggregate_failures do
+    turno = marcar
+    campanha.update!(campaign_status: :processing)
+
+    cartao = cancelar(turno)
+
+    expect(campanha).to be_processing
+    expect(frase(cartao)).to eq('A campanha "Natal" já começou a sair.')
+    expect(cartao['campanha']).to eq('situacao' => 'saindo', 'cancela' => false)
+  end
+
+  it 'não deu para cancelar: continua marcada, com o botão', :aggregate_failures do
+    turno = marcar
+    allow_any_instance_of(Campaign).to receive(:destroy!).and_raise(ActiveRecord::RecordNotDestroyed) # rubocop:disable RSpec/AnyInstance
+
+    cartao = cancelar(turno)
+
+    expect(frase(cartao)).to eq(marcada)
+    expect(cartao['campanha']).to eq('situacao' => 'marcada', 'cancela' => true)
+  end
+
+  it 'sem a permissão das Campanhas, diz a data e não cancela', :aggregate_failures do
+    turno = marcar
+    conta.account_users.find_by(user: admin).update!(role: :agent)
+
+    expect(cancelar(turno)['campanha']).to eq('situacao' => 'marcada', 'cancela' => false)
+    expect(conta.campaigns.count).to eq(1)
+  end
+
+  it 'o Guia sabe como ela está na próxima pergunta', :aggregate_failures do
+    turno = marcar
+    memoria = -> { I18n.with_locale(:pt_BR) { Autonomia::Guide::Memorias::Feitos.new(account: conta, user: admin).bloco } }
+
+    expect(memoria.call).to include(marcada)
+    cancelar(turno)
+    expect(memoria.call).to include('foi cancelada. Ninguém recebeu.')
+  end
+end

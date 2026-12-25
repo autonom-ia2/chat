@@ -398,6 +398,17 @@ pt_BR:
             sem_a_frase:
               sem_volta: 'A hora marcada já passou. Se mandar agora, vai para %{pessoas} e não dá mais para cancelar.'
               para_no_meio: 'A hora marcada já passou. Se mandar agora, vai para %{pessoas} e só dá para cancelar para quem ainda não recebeu.'
+        na_conta:
+          marcada: 'A campanha "%{nome}" está marcada para %{dia}, às %{hora}.'
+          saindo: 'A campanha "%{nome}" já começou a sair.'
+          saiu: 'A campanha "%{nome}" já saiu.'
+          pausada: 'A campanha "%{nome}" está pausada.'
+          cancelada: 'A campanha "%{nome}" foi cancelada.'
+          cancelada_aqui: 'A campanha "%{nome}" foi cancelada. Ninguém recebeu.'
+          apagada: 'A campanha "%{nome}" foi apagada.'
+          falhou: 'A campanha "%{nome}" parou por causa de um erro.'
+          sem_data: 'A campanha "%{nome}" está sem data para sair.'
+          cancelar: 'Cancelar a campanha "%{nome}".'
         falta_o_publico: 'Falta escolher quem vai receber.'
         hoje_ninguem: 'Hoje ninguém receberia esta campanha.'
         falta_a_mensagem: 'Falta preencher uma parte da mensagem.'

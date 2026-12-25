@@ -71,6 +71,7 @@ watch(
 const desfazendo = ref(false);
 const erro = ref('');
 const desfechoRef = ref(null);
+const passosRef = ref(null);
 
 const passos = computed(() => atual.value.passos || []);
 const conflitos = computed(() => atual.value.relatorio?.conflitos || []);
@@ -135,17 +136,28 @@ const voltou = passo =>
   !passo.ficou &&
   (noPasso.value ? !passo.pausou : !conflitos.value.length) &&
   !temPendencias.value;
+// #4085: a campanha que o "Sim" deixou marcada, como ela está na conta. No lugar do Desfazer, o cancelar.
+const campanha = computed(() => atual.value.campanha);
+const campanhaNaoVai = computed(() =>
+  ['cancelada', 'apagada'].includes(campanha.value?.situacao)
+);
+const campanhaParou = computed(() =>
+  ['pausada', 'falhou', 'sem_data'].includes(campanha.value?.situacao)
+);
 const corDo = passo => {
   if (!passo.ok) return 'text-n-ruby-11';
   return voltou(passo) ? 'text-n-slate-11' : 'text-n-slate-12';
 };
 const iconeDo = passo => {
   if (!passo.ok) return 'i-lucide-x';
-  if (passo.ficou) return 'i-lucide-info text-n-amber-11';
+  if (passo.ficou || campanhaParou.value)
+    return 'i-lucide-info text-n-amber-11';
+  if (campanhaNaoVai.value) return 'i-lucide-undo-2 text-n-slate-11';
   return voltou(passo) ? 'i-lucide-undo-2' : 'i-lucide-check text-n-teal-11';
 };
 // Só quando algum fica: aí ela precisa saber qual ficou e qual voltou.
 const situacaoDe = passo => {
+  if (passo.detalhe) return passo.detalhe;
   if (!passo.ok || !(semVolta.value.length || noPasso.value)) return '';
   if (passo.ficou && noPasso.value)
     return (
@@ -172,6 +184,30 @@ const verELigar = id =>
     params: { accountId: accountId.value, id },
     query: { ligar: '1' },
   });
+
+// Um toque cancela. O servidor devolve a campanha como ela ficou: se não deu, o botão continua.
+const cancelarCampanha = async () => {
+  if (desfazendo.value) return;
+  desfazendo.value = true;
+  erro.value = '';
+  try {
+    const { data } = await AutonomiaGuideAPI.cancelarCampanha(atual.value.id);
+    atual.value = data.execucao;
+    guia.atualizarExecucao(data.execucao);
+    avisarContaMudou(acoesFeitas(data.execucao));
+    if (campanha.value.cancela) {
+      erro.value = t('AUTONOMIA_GUIDE.DONE.CANCEL_CAMPAIGN_FAILED');
+      return;
+    }
+    // O botão sai da tela: o foco vai para como a campanha ficou.
+    await nextTick();
+    passosRef.value?.focus();
+  } catch {
+    erro.value = t('AUTONOMIA_GUIDE.DONE.CANCEL_CAMPAIGN_FAILED');
+  } finally {
+    desfazendo.value = false;
+  }
+};
 
 const desfazer = async () => {
   if (!podeDesfazer.value) return;
@@ -208,7 +244,11 @@ const desfazer = async () => {
           : $t('AUTONOMIA_GUIDE.DONE.TITLE')
       }}
     </p>
-    <ul class="flex flex-col gap-3 mb-0 list-none p-0">
+    <ul
+      ref="passosRef"
+      tabindex="-1"
+      class="flex flex-col gap-3 mb-0 list-none p-0 focus:outline-none"
+    >
       <li
         v-for="(passo, indice) in passos"
         :key="indice"
@@ -221,7 +261,7 @@ const desfazer = async () => {
           aria-hidden="true"
         />
         <span>
-          <span v-if="!voltou(passo)" class="sr-only">
+          <span v-if="!voltou(passo) && !campanha" class="sr-only">
             {{
               passo.ok
                 ? $t('AUTONOMIA_GUIDE.DONE.STEP_OK')
@@ -324,6 +364,23 @@ const desfazer = async () => {
     <p v-if="erro" role="alert" class="mt-2 mb-0 text-sm text-n-ruby-11">
       {{ erro }}
     </p>
+    <div v-if="campanha?.cancela" class="mt-2">
+      <Button
+        data-cancelar-campanha
+        :label="
+          desfazendo
+            ? $t('AUTONOMIA_GUIDE.DONE.CANCELING_CAMPAIGN')
+            : $t('AUTONOMIA_GUIDE.DONE.CANCEL_CAMPAIGN')
+        "
+        :is-loading="desfazendo"
+        :aria-disabled="desfazendo"
+        icon="i-lucide-undo-2"
+        class="min-h-11"
+        slate
+        faded
+        @click="cancelarCampanha"
+      />
+    </div>
     <div v-if="atual.desfazivel" class="flex flex-wrap items-center gap-2 mt-2">
       <Button
         :label="

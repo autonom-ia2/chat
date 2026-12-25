@@ -81,7 +81,11 @@ class Api::V1::Accounts::Autonomia::GuideController < Api::V1::Accounts::BaseCon
 
   # #4085 — o "Não" no cartão, guardado: ao reabrir a conversa, a pessoa volta para a próxima ação que falta responder,
   # e não para a que já recusou. Confirmada antes em outra aba, a resposta diz no que deu, e o cartão mostra isso.
+  #
+  # `cancelar_campanha`: o "Cancelar campanha" do cartão já feito. Devolve como a campanha ficou na conta.
   def recusar_acao
+    return cancelar_campanha if ActiveModel::Type::Boolean.new.cast(params[:cancelar_campanha])
+
     desfecho = ::Autonomia::Guide::AcaoConfirmada.new(account: Current.account, user: Current.user, account_user: Current.account_user,
                                                       pedido: { pedido_id: params[:pedido_id] }).recusar
     return head :no_content if desfecho.nil?
@@ -188,6 +192,12 @@ class Api::V1::Accounts::Autonomia::GuideController < Api::V1::Accounts::BaseCon
       'tela' => params[:route_context].to_s, 'parametros' => parametros_da_tela, 'contexto_tela' => contexto_da_tela,
       'locale' => I18n.locale.to_s,
       'arquivos' => Array(params[:arquivos]).map(&:to_s).first(::Autonomia::Guide::Arquivos::MAX_POR_TURNO) }
+  end
+
+  def cancelar_campanha
+    turno = ::Autonomia::Guide::Turno.de(Current.account, Current.user).find_by!(pedido_id: params[:pedido_id].to_s)
+    ::Autonomia::Guide::CartaoDaCampanha::NaConta.do_turno(turno)&.cancelar
+    render json: { execucao: turno.feito_pelo_sim }.compact
   end
 
   def levar_ao_desfecho(repeticao:)

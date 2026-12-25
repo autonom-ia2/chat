@@ -98,7 +98,8 @@ class Autonomia::Guide::CartaoDaCampanha
 
     { ate: @lida.marcada.iso8601, depois: rotulo("conserto.hora.#{se_mandar_agora}"), sem_a_frase: sem_a_frase,
       pedido: outra_hora, nao: (rotulo('conserto.hora.nao') unless @lida.ja_marcada?), espera_o_horario: @lida.espera_o_horario?,
-      frase: @lida.frase_de_agora(pessoas), campanha: (@lida.nome if pessoas), linha: rotuladas(quando: @lida.quando).first }.compact
+      frase: @lida.frase_de_agora(pessoas), campanha: (@lida.nome if pessoas), linha: rotuladas(quando: @lida.quando).first,
+      nome: @lida.nome, pessoas: pessoas }.compact
   end
 
   def se_mandar_agora = @lida.para_no_meio? ? 'para_no_meio' : 'sem_volta'

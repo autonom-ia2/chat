@@ -398,6 +398,17 @@ en:
             sem_a_frase:
               sem_volta: 'The scheduled time has passed. If you send it now, it goes to %{pessoas} and can no longer be canceled.'
               para_no_meio: 'The scheduled time has passed. If you send it now, it goes to %{pessoas} and you can only cancel for people who have not received it yet.'
+        na_conta:
+          marcada: 'The campaign "%{nome}" is scheduled for %{dia} at %{hora}.'
+          saindo: 'The campaign "%{nome}" has started going out.'
+          saiu: 'The campaign "%{nome}" already went out.'
+          pausada: 'The campaign "%{nome}" is paused.'
+          cancelada: 'The campaign "%{nome}" was canceled.'
+          cancelada_aqui: 'The campaign "%{nome}" was canceled. Nobody received it.'
+          apagada: 'The campaign "%{nome}" was deleted.'
+          falhou: 'The campaign "%{nome}" stopped because of an error.'
+          sem_data: 'The campaign "%{nome}" has no date to go out.'
+          cancelar: 'Cancel the campaign "%{nome}".'
         falta_o_publico: 'You still need to choose who gets it.'
         hoje_ninguem: 'Nobody would get this campaign today.'
         falta_a_mensagem: 'Part of the message still needs to be filled in.'

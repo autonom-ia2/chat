@@ -13,7 +13,7 @@ vi.mock('dashboard/composables/store', () => ({
   useMapGetter: () => ref(18),
 }));
 vi.mock('dashboard/api/autonomiaGuide', () => ({
-  default: { desfazer: vi.fn() },
+  default: { desfazer: vi.fn(), cancelarCampanha: vi.fn() },
 }));
 
 // #855 — o Guia age sem confirmação; o cartão é onde a pessoa vê o que mudou e
@@ -228,6 +228,54 @@ describe('GuideExecucao', () => {
       'AUTONOMIA_GUIDE.DONE.STEP_KEPT',
     ]);
     expect(wrapper.find('[data-test="pausada"]').exists()).toBe(true);
+  });
+
+  describe('campanha marcada', () => {
+    const marcada = (situacao, cancela, frase = 'Marcada.') => ({
+      id: 'pedido-1',
+      passos: [{ acao: 'POST campaigns', frase, ok: true }],
+      campanha: { situacao, cancela },
+    });
+    const botao = wrapper => wrapper.find('[data-cancelar-campanha]');
+
+    it('um toque cancela, e o cartão diz como ficou', async () => {
+      AutonomiaGuideAPI.cancelarCampanha.mockResolvedValue({
+        data: { execucao: marcada('apagada', false, 'Foi cancelada.') },
+      });
+      const wrapper = montar({ execucao: marcada('marcada', true) });
+
+      const cancelar = botao(wrapper);
+      cancelar.trigger('click');
+      cancelar.trigger('click');
+      await flushPromises();
+
+      expect(AutonomiaGuideAPI.cancelarCampanha.mock.calls).toEqual([
+        ['pedido-1'],
+      ]);
+      expect(wrapper.text()).toContain('Foi cancelada.');
+      expect(botao(wrapper).exists()).toBe(false);
+      expect(wrapper.find('[role="alert"]').exists()).toBe(false);
+    });
+
+    it.each([
+      ['a rede caiu', () => Promise.reject(new Error('rede'))],
+      [
+        'a plataforma não cancelou',
+        () => Promise.resolve({ data: { execucao: marcada('marcada', true) } }),
+      ],
+    ])('%s: avisa, e o botão continua', async (_, resposta) => {
+      AutonomiaGuideAPI.cancelarCampanha.mockImplementation(resposta);
+      const wrapper = montar({ execucao: marcada('marcada', true) });
+
+      await botao(wrapper).trigger('click');
+      await flushPromises();
+
+      expect(wrapper.get('[role="alert"]').text()).toBe(
+        'AUTONOMIA_GUIDE.DONE.CANCEL_CAMPAIGN_FAILED'
+      );
+      expect(botao(wrapper).exists()).toBe(true);
+      expect(wrapper.text()).toContain('Marcada.');
+    });
   });
 
   it('enquanto desfaz, o segundo toque não repete, e o prazo sai', async () => {
