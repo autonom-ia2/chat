@@ -472,6 +472,21 @@ RSpec.describe Autonomia::Guide::FilaDeAcoes do
       end
     end
 
+    it 'duas esperando com o mesmo nome e a mesma caixa, e uma voltou completa: a outra continua', :aggregate_failures do
+      falta = { 'nome' => 'POST campaigns', 'dados' => { 'caminho' => {}, 'corpo' => { 'title' => 'Natal', 'inbox_id' => 9 } },
+                'descricao' => { 'frase' => 'Natal da 9', 'conserto' => { 'falta' => 'Falta o público.' } } }
+      uma = turno_de('Apagar a caixa')
+      uma.update!(acao: uma.acao.merge(falta))
+      outra = conversa.turnos.create!(uma.attributes.slice('account_id', 'user_id', 'status', 'resposta', 'diagnostico', 'acao')
+                                         .merge('pedido_id' => SecureRandom.uuid, 'created_at' => uma.created_at + Rational(1, 1_000_000)))
+      corpo = { 'title' => 'Natal', 'inbox_id' => 9, 'audience' => [{ 'type' => 'Label', 'id' => 1 }] }
+      contexto_de_agora.propor(nome: 'POST campaigns', dados: { caminho: {}, corpo: corpo }, descricao: { frase: 'Natal da 9, completa' })
+      responder_de_novo
+
+      expect(uma.reload).to be_trocada
+      expect(outra.reload.acao_estado).to be_nil
+    end
+
     it 'sem outra atrás, a antiga também dá lugar', :aggregate_failures do
       turno_de('Apagar a caixa').update!(acao_estado: 'cancelada')
       passar_a_hora(antiga)

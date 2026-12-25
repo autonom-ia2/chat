@@ -877,6 +877,7 @@ describe('AutonomiaGuideContainer', () => {
         await flushPromises();
 
         expect(cartoes()).toHaveLength(2);
+        expect(cartoes()[1].text()).toContain('Vou apagar a etiqueta certa.');
         expect(wrapper.text()).not.toContain('Vou apagar a etiqueta antiga.');
       });
 
