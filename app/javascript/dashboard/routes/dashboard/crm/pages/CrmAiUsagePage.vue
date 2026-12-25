@@ -645,7 +645,7 @@ onMounted(fetchUsage);
         :until="reportPeriod.until"
       />
 
-      <div class="grid grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-2">
+      <div class="grid grid-cols-1 gap-4 sm:gap-6 xl:grid-cols-2">
         <section
           class="p-4 border rounded-xl sm:p-6 border-n-weak bg-n-solid-1"
         >
@@ -666,7 +666,7 @@ onMounted(fetchUsage);
             <div
               v-for="resource in resourceRows"
               :key="resource.resource"
-              class="grid items-center grid-cols-[minmax(0,1fr)_auto] sm:grid-cols-[minmax(0,11rem)_minmax(0,1fr)_7.5rem] gap-x-3 gap-y-2"
+              class="grid items-center grid-cols-[minmax(0,1fr)_auto] sm:grid-cols-[minmax(0,11rem)_minmax(0,1fr)_8.5rem] gap-x-3 gap-y-2"
             >
               <span class="text-sm truncate text-n-slate-11">
                 {{ resource.resource }}

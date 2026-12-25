@@ -1,4 +1,5 @@
 class Crm::Reports::AiUsage < Crm::Reports::BaseReport
+  include Crm::Reports::AiUsage::Serie
   include Crm::Reports::AiUsage::Valores
 
   HISTORY_PER_PAGE = 25
@@ -143,15 +144,6 @@ class Crm::Reports::AiUsage < Crm::Reports::BaseReport
     data.except(:cost_usd).merge(resource: resource).merge(money_payload(data[:cost_usd]))
   end
 
-  def time_series
-    costs = mostra_valores? ? paid_scope.group(bucket_expression).sum(:cost_estimate) : {}
-    sem_valor = sem_saber_scope.group(bucket_expression).count
-    usage_scope.group(bucket_expression).count.sort_by { |bucket, _count| bucket.to_s }.map do |bucket, count|
-      custo = costs[bucket] || (0 unless sem_valor.key?(bucket))
-      { timestamp: bucket_timestamp(bucket), usage_count: count }.merge(custo ? money_payload(custo) : {})
-    end
-  end
-
   def history_payload
     paginated = history_scope.page(page).per(HISTORY_PER_PAGE)
     {
@@ -183,23 +175,6 @@ class Crm::Reports::AiUsage < Crm::Reports::BaseReport
 
   def page
     @page ||= [params[:page].to_i, 1].max
-  end
-
-  # O dia e a hora são os da conta. `created_at` fica em UTC sem fuso; o corte devolve o instante em que o dia dela começa.
-  def bucket_expression
-    local_zone = Crm::AiUsageEvent.connection.quote(zone.tzinfo.name)
-    Arel.sql("date_trunc('#{group_by}', crm_ai_usage_events.created_at AT TIME ZONE 'UTC', #{local_zone})")
-  end
-
-  def bucket_timestamp(bucket)
-    case bucket
-    when Time
-      bucket.utc.iso8601
-    when DateTime
-      bucket.to_time.utc.iso8601
-    else
-      Time.zone.parse(bucket.to_s).utc.iso8601
-    end
   end
 
   def empty_resource_totals
