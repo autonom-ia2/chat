@@ -14,8 +14,6 @@ class Autonomia::Guide::EfeitosDoDesfazer
   # A troca do nome que o Guia fez pode ainda estar andando, em job, quando a pessoa desfaz: a segunda passada pega o
   # que ela renomeou depois da primeira.
   SEGUNDA_PASSADA = 10.minutes
-  # O lote que a plataforma estava tirando na hora do desfazer. Curta: quem tirar a etiqueta depois não a vê voltar.
-  SOBRA_DA_APAGADA = 30.seconds
   LISTA_DO_MEMBRO = { 'InboxMember' => 'inbox', 'TeamMember' => 'team' }.freeze
 
   def initialize(account, user)
@@ -45,7 +43,7 @@ class Autonomia::Guide::EfeitosDoDesfazer
   def aplicar
     refazer_copia_das_etiquetas
     devolver_nomes if @trocas.any?
-    devolver_apagadas
+    @apagadas.each { |mudanca_id| ::Autonomia::Guide::DevolverEtiquetaJob.perform_later(@account.id, mudanca_id) }
     acertar_quem_atende
     acertar_sugestoes
     @account.crm_cards.where(id: @cards.to_a).find_each { |card| ::Crm::FollowUps::CardNextDueUpdater.update(card, validar: false) }
@@ -109,13 +107,6 @@ class Autonomia::Guide::EfeitosDoDesfazer
   def acertar_quem_atende
     ::Autonomia::Agents::AgentInbox.kept.where(account_id: @account.id, autonomia_agent_id: @agentes.to_a).includes(:agent).find_each do |vinculo|
       vinculo.sync_mirror!(operating: vinculo.agent.operating?)
-    end
-  end
-
-  def devolver_apagadas
-    @apagadas.each do |mudanca_id|
-      ::Autonomia::Guide::DevolverEtiquetaJob.perform_later(@account.id, mudanca_id)
-      ::Autonomia::Guide::DevolverEtiquetaJob.set(wait: SOBRA_DA_APAGADA).perform_later(@account.id, mudanca_id)
     end
   end
 

@@ -153,6 +153,62 @@ describe('GuideExecucao', () => {
     expect(wrapper.find('button').exists()).toBe(false);
   });
 
+  it('o passo que ficou diz isso nele mesmo, sem a conta embaixo', () => {
+    const wrapper = montar({
+      execucao: execucao({
+        passos: [
+          { frase: 'Criei a etiqueta VIP.', ok: true },
+          { frase: 'Mudei o time.', ok: true, ficou: 'tudo' },
+          { frase: 'Mudei as caixas.', ok: true, ficou: 'parte' },
+          {
+            frase: 'Criei o time.',
+            ok: true,
+            ficou: 'tudo',
+            porque: 'Tem conversas.',
+          },
+        ],
+        desfazivel: false,
+        desfeita_em: '2026-10-02T18:05:00Z',
+        relatorio: {
+          desfeitas: 2,
+          conflitos: [
+            { motivo: 'changed_after', passo: 1 },
+            { motivo: 'changed_after', passo: 2 },
+            { motivo: 'has_children', passo: 3, texto: 'Tem conversas.' },
+          ],
+        },
+      }),
+    });
+
+    expect(
+      wrapper.findAll('[data-test="situacao"]').map(item => item.text())
+    ).toEqual([
+      'AUTONOMIA_GUIDE.DONE.STEP_UNDONE',
+      'AUTONOMIA_GUIDE.DONE.STEP_KEPT',
+      'AUTONOMIA_GUIDE.DONE.STEP_KEPT_PART',
+      'Tem conversas.',
+    ]);
+    expect(wrapper.find('.i-lucide-check').exists()).toBe(false);
+    expect(wrapper.text()).not.toContain('AUTONOMIA_GUIDE.DONE.CONFLICTS');
+    expect(wrapper.text().split('Tem conversas.')).toHaveLength(2);
+    // Quem usa leitor de tela ainda ouve o desfecho.
+    expect(wrapper.get('[data-test="desfecho"]').classes()).toContain(
+      'sr-only'
+    );
+  });
+
+  it('enquanto desfaz, o segundo toque não repete, e o prazo sai', async () => {
+    AutonomiaGuideAPI.desfazer.mockReturnValue(new Promise(() => {}));
+    const wrapper = montar();
+    expect(wrapper.text()).toContain('7 de outubro');
+
+    await wrapper.find('button').trigger('click');
+    await wrapper.find('button').trigger('click');
+
+    expect(AutonomiaGuideAPI.desfazer).toHaveBeenCalledTimes(1);
+    expect(wrapper.text()).not.toContain('AUTONOMIA_GUIDE.DONE.UNTIL');
+  });
+
   // Desfazer não apaga trabalho de outra pessoa — e a tela tem que dizer.
   it('avisa o que ficou porque alguém mexeu depois', () => {
     const wrapper = montar({
