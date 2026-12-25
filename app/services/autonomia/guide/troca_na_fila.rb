@@ -88,7 +88,8 @@ class Autonomia::Guide::TrocaNaFila
     end.compact
   end
 
-  def confirmadas_aqui = saiu.select { |_, antiga| anteriores.include?(antiga) }.keys
+  # A que ainda pergunta não é a confirmada: ela só guarda que o pedido já saiu por outra (`contar_aos_antigos`), e sai também.
+  def confirmadas_aqui = saiu.select { |_, antiga| anteriores.include?(antiga) && antiga.acao_estado }.keys
 
   # A proposta igual a uma que ainda está aberta é ela de novo, e não a correção de outra de mesmo nome.
   def corrigem
@@ -99,9 +100,9 @@ class Autonomia::Guide::TrocaNaFila
   # As que estavam à vista e voltaram.
   def antigas = trocas.values
 
-  # Cada proposta e a antiga de que ela toma o lugar: a igual, a que pedia algo na mesma caixa, ou a que mudou de caixa.
+  # Cada proposta e a antiga de que ela toma o lugar: a do pedido que já saiu, a igual, a que pedia algo na mesma caixa, ou a que mudou de caixa.
   def trocas
-    @trocas ||= %i[a_igual a_da_caixa a_de_outra_caixa].each_with_object({}) do |qual, pares|
+    @trocas ||= %i[a_que_ja_saiu a_igual a_da_caixa a_de_outra_caixa].each_with_object({}) do |qual, pares|
       (novas - confirmadas_aqui).each do |nova|
         next if pares.key?(nova)
 
@@ -111,6 +112,7 @@ class Autonomia::Guide::TrocaNaFila
     end
   end
 
+  def a_que_ja_saiu(livres, nova) = livres & [saiu[nova]]
   def a_igual(livres, nova) = livres.select { |turno| igual?(turno.acao, nova) }
   def a_da_caixa(livres, nova) = na_caixa(livres, nova).select { |turno| pede_algo?(turno.acao) }
 
@@ -173,7 +175,7 @@ class Autonomia::Guide::TrocaNaFila
   end
 
   def iguais
-    esperando.index_with { |turno| perguntam.find { |nova| igual?(nova, turno.acao) } }.compact
+    esperando.index_with { |turno| saiu.key(turno) || perguntam.find { |nova| igual?(nova, turno.acao) } }.compact
   end
 
   # A primeira mora no turno da pergunta: se ela esperava, o turno que era dela sai, como o da que voltou nesta proposta.

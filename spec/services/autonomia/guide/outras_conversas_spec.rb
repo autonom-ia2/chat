@@ -164,6 +164,14 @@ RSpec.describe Autonomia::Guide::OutrasConversas do
       expect(propor(sem_nome('Aviso C')).acao).to include('ja_foi' => true)
     end
 
+    it 'a original apagada depois de outra chegar parada: a seguinte também chega parada' do
+      original = propor(sem_nome('Renovação'))
+      tocar(original)
+      propor(sem_nome('Aviso'))
+      original.conversa.destroy!
+      expect(propor(sem_nome('Aviso B')).acao).to include('ja_foi' => true)
+    end
+
     it 'confirmou outra mensagem na conversa apagada: a primeira pergunta, e a confirmada chega parada', :aggregate_failures do
       propor(sem_nome('Renovação'))
       conversa = propor(sem_nome('Renovação por SMS')).conversa

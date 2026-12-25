@@ -65,8 +65,7 @@ module Autonomia::Guide::LugarDaAcao
   #
   # O que ainda pergunta também fica sabendo: ele pode dar lugar a outro depois, e aí conta o que já saiu.
   def contar_aos_antigos
-    identidade = ::Autonomia::Guide::CartaoDaCampanha::Identidade.de(acao)
-    return if identidade.nil?
+    return if ::Autonomia::Guide::CartaoDaCampanha::Identidade.de(acao).nil?
 
     vistos = []
     novos = [pedido_id, *::Autonomia::Guide::OutrasConversas.new(self, [acao]).cartoes.map(&:pedido_id)].uniq
@@ -74,7 +73,22 @@ module Autonomia::Guide::LugarDaAcao
       vistos += novos
       novos = que_deram_lugar_a(novos).where.not(pedido_id: vistos).pluck(:pedido_id)
     end
-    guardar_a_confirmacao(vistos.without(pedido_id), identidade.marca.merge('em' => confirmada_em.iso8601(6), 'pedido' => pedido_id))
+    guardar_a_confirmacao(vistos.without(pedido_id), a_confirmacao)
+  end
+
+  # Esta chegou parada (`TrocaNaFila::JA_FOI`), depois do toque: ela também guarda qual já saiu, porque a conversa daquela pode
+  # ser apagada.
+  def lembrar_a_que_saiu
+    return unless acao[::Autonomia::Guide::TrocaNaFila::JA_FOI] && ::Autonomia::Guide::CartaoDaCampanha::Identidade.de(acao)
+
+    marcas = ::Autonomia::Guide::OutrasConversas.new(self, [acao]).ja_confirmada(acao)&.confirmacoes_de(acao)
+    update!(diagnostico: diagnostico.to_h.merge(::Autonomia::Guide::TrocaNaFila::CONFIRMADA_NO_NOVO => marcas)) if marcas.present?
+  end
+
+  # A deste cartão, se foi nele que a pessoa confirmou, e as que ele guarda dos outros.
+  def confirmacoes_de(nova)
+    aqui = ::Autonomia::Guide::OutrasConversas::CONFIRMADA.include?(acao_estado)
+    [*confirmacoes(::Autonomia::Guide::CartaoDaCampanha::Identidade.de(nova)), (a_confirmacao if aqui)].compact
   end
 
   # A conversa do cartão novo foi apagada, mas a pessoa já tinha confirmado nele: a campanha está na conta. Sem olhar para
@@ -92,6 +106,10 @@ module Autonomia::Guide::LugarDaAcao
   end
 
   private
+
+  def a_confirmacao
+    ::Autonomia::Guide::CartaoDaCampanha::Identidade.de(acao).marca.merge('em' => confirmada_em.iso8601(6), 'pedido' => pedido_id)
+  end
 
   def confirmacoes(pedida)
     todas = Array(deu_lugar_a(::Autonomia::Guide::TrocaNaFila::CONFIRMADA_NO_NOVO))
