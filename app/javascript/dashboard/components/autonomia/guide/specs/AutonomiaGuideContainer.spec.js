@@ -139,9 +139,8 @@ const ACAO = {
 };
 
 // `t` é substituível (revisão #637 do PR): a maioria dos testes só precisa da CHAVE de volta, mas
-// o teste de interpolação do rótulo (`AUTONOMIA_GUIDE.GO_TO_SCREEN_NAMED`) precisa do texto FINAL,
-// com `{rotulo}`/`{titulo}`/`{numero}` substituídos — senão duas chaves diferentes ("Ir para: X" e
-// "Ir para a tela 2") virariam a mesma string e o teste não provaria nada.
+// o teste do nome no botão precisa do texto FINAL, com `{titulo}`/`{numero}` substituídos — senão
+// "Ir para a tela 2" sairia só como a chave e o teste não provaria nada.
 const mountGuide = ({ t = key => key } = {}) =>
   mount(AutonomiaGuideContainer, {
     attachTo: document.body,
@@ -163,7 +162,6 @@ const interpolar = (modelo, params) =>
 // o vue-i18n de verdade.
 const MENSAGENS_PT = {
   'AUTONOMIA_GUIDE.GO_TO_SCREEN': 'Ir para a tela',
-  'AUTONOMIA_GUIDE.GO_TO_SCREEN_NAMED': 'Ir para: {rotulo}',
   'AUTONOMIA_GUIDE.GO_TO_SCREEN_NUMBERED': 'Ir para a tela {numero}',
   'AUTONOMIA_GUIDE.READ_ARTICLE_NAMED': 'Ler: {titulo}',
 };
@@ -172,7 +170,7 @@ const tComInterpolacao = (chave, params) =>
   interpolar(MENSAGENS_PT[chave] || chave, params);
 
 // Comparação EXATA, não `includes` (revisão #637 do PR): com `includes`, o botão
-// "AUTONOMIA_GUIDE.GO_TO_SCREEN_NAMED" passaria também num `findByLabel(wrapper,
+// "AUTONOMIA_GUIDE.GO_TO_SCREEN_NUMBERED" passaria também num `findByLabel(wrapper,
 // 'AUTONOMIA_GUIDE.GO_TO_SCREEN')" — são chaves diferentes, e o teste não pegaria o rótulo trocado.
 const findByLabel = (wrapper, chave) =>
   wrapper.findAll('button').find(botao => botao.text() === chave);
@@ -1728,13 +1726,15 @@ describe('AutonomiaGuideContainer', () => {
     wrapper = mountGuide();
     await flushPromises();
 
-    // Revisão #637 do PR: sem título de seção para os botões de tela — o texto de
-    // cada botão já diz "Ir para", repetir isso acima deles seria redundante.
+    // Revisão #637 do PR: sem título de seção para os botões de tela — o nome e a
+    // seta já dizem que cada um leva a uma tela.
     expect(wrapper.text()).not.toContain('AUTONOMIA_GUIDE.GO_TO_SECTION');
     expect(wrapper.text()).toContain('AUTONOMIA_GUIDE.READ_SECTION');
     const irPara = wrapper
       .findAll('button')
-      .filter(b => b.text().includes('AUTONOMIA_GUIDE.GO_TO_SCREEN_NAMED'));
+      .filter(b =>
+        ['Etiquetas', 'Nova caixa', 'Primeiros passos'].includes(b.text())
+      );
     const ler = wrapper
       .findAll('button')
       .filter(b => b.text().includes('AUTONOMIA_GUIDE.READ_ARTICLE_NAMED'));
@@ -1754,15 +1754,13 @@ describe('AutonomiaGuideContainer', () => {
     await flushPromises();
 
     expect(wrapper.text()).not.toContain('AUTONOMIA_GUIDE.READ_SECTION');
-    expect(
-      findByLabel(wrapper, 'AUTONOMIA_GUIDE.GO_TO_SCREEN_NAMED')
-    ).toBeTruthy();
+    expect(findByLabel(wrapper, 'Etiquetas')).toBeTruthy();
     expect(findByLabel(wrapper, 'AUTONOMIA_GUIDE.READ_ARTICLE')).toBeTruthy();
   });
 
   // #4082 — o botão tem o nome que o Guia cita na resposta; sem nome, a frase de sempre.
   it.each([
-    ['com nome', 'TELA_A', 'Ir para: Etiquetas'],
+    ['com nome', 'TELA_A', 'Etiquetas'],
     ['sem nome', 'TELA_SEM_ROTULO', 'Ir para a tela'],
   ])('names the only screen button (%s)', async (_, tela, botao) => {
     useAutonomiaGuideStore().addAssistantMessage({
@@ -1794,13 +1792,13 @@ describe('AutonomiaGuideContainer', () => {
     await esperarUmaBusca();
     await flushPromises();
 
-    expect(findByLabel(wrapper, 'Ir para: Etiquetas')).toBeTruthy();
+    expect(findByLabel(wrapper, 'Etiquetas')).toBeTruthy();
   });
 
   // Revisão #637 do PR: o rótulo chega no botão de verdade, interpolado — não
   // só a chave de tradução. Sem rótulo (TELA_B), o botão fica numerado pela
   // posição entre as telas VÁLIDAS, não pela posição na lista original.
-  it('shows the screen label on the "Ir para" button, interpolated, and numbers the ones without a label', async () => {
+  it('shows only the screen label on the button, and numbers the ones without a label', async () => {
     const store = useAutonomiaGuideStore();
     store.addAssistantMessage({
       content: 'Aqui.',
@@ -1809,18 +1807,14 @@ describe('AutonomiaGuideContainer', () => {
     wrapper = mountGuide({ t: tComInterpolacao });
     await flushPromises();
 
-    expect(findByLabel(wrapper, 'Ir para: Etiquetas')).toBeTruthy();
+    expect(findByLabel(wrapper, 'Etiquetas')).toBeTruthy();
     expect(findByLabel(wrapper, 'Ir para a tela 2')).toBeTruthy();
   });
 
   // #4083 — o servidor não confirmou uma ação: o botão diz o que a pessoa vai ver.
   it.each([
     ['sozinha', [], ['Ver a conversa com Rita']],
-    [
-      'com outra tela',
-      ['TELA_A'],
-      ['Ver a conversa com Rita', 'Ir para: Etiquetas'],
-    ],
+    ['com outra tela', ['TELA_A'], ['Ver a conversa com Rita', 'Etiquetas']],
   ])('uses the server button text as is (%s)', async (_, outras, botoes) => {
     const store = useAutonomiaGuideStore();
     store.addAssistantMessage({
@@ -1869,7 +1863,7 @@ describe('AutonomiaGuideContainer', () => {
       findByLabel(wrapper, texto).element.parentElement.style.display !==
         'none';
     expect(aVista('Ver o card de Rita')).toBe(fica);
-    expect(aVista('Ir para: Etiquetas')).toBe(false);
+    expect(aVista('Etiquetas')).toBe(false);
 
     observar.unmount();
     aoLado.remove();
@@ -1895,7 +1889,7 @@ describe('AutonomiaGuideContainer', () => {
     wrapper = mountGuide({ t: tComInterpolacao });
     await flushPromises();
 
-    expect(findByLabel(wrapper, 'Ir para: Etiquetas')).toBeTruthy();
+    expect(findByLabel(wrapper, 'Etiquetas')).toBeTruthy();
     expect(wrapper.text()).not.toContain('Fantasma');
   });
 
@@ -1908,10 +1902,7 @@ describe('AutonomiaGuideContainer', () => {
     wrapper = mountGuide();
     await flushPromises();
 
-    const botoes = wrapper
-      .findAll('button')
-      .filter(b => b.text().includes('AUTONOMIA_GUIDE.GO_TO_SCREEN_NAMED'));
-    await botoes[1].trigger('click');
+    await findByLabel(wrapper, 'Nova caixa').trigger('click');
 
     expect(routerPush).toHaveBeenCalledWith({
       name: 'settings_inbox_new',

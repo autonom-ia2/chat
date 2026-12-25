@@ -1394,8 +1394,8 @@ const classeDoPainel = computed(() =>
               <!-- Uma pergunta com várias partes ganha um botão por tela e um link por artigo
                    (#636). Com no máximo uma tela e um artigo, fica exatamente como antes — um
                    botão de cada, rótulo curto e fixo, que não estoura a largura do painel. Com
-                   mais de um item numa lista, os botões de tela ficam soltos (o texto de cada um
-                   já diz "Ir para", repetir isso num título de seção seria redundante — revisão
+                   mais de um item numa lista, os botões de tela ficam soltos (o nome e a seta já
+                   dizem que cada um leva a uma tela; um título de seção seria redundante — revisão
                    #637); só os links de artigo ganham título, porque "Ler: {título}" sozinho não
                    deixa óbvio que a lista inteira é "para ler depois". -->
               <div v-if="layoutMultiplo(item)" class="flex flex-col gap-3 ms-9">
@@ -1410,19 +1410,16 @@ const classeDoPainel = computed(() =>
                     :key="chaveDaTela(entrada.nav)"
                     :label="
                       entrada.nav.botao ||
-                      (entrada.nav.rotulo
-                        ? $t('AUTONOMIA_GUIDE.GO_TO_SCREEN_NAMED', {
-                            rotulo: entrada.nav.rotulo,
-                          })
-                        : $t('AUTONOMIA_GUIDE.GO_TO_SCREEN_NUMBERED', {
-                            numero: indice + 1,
-                          }))
+                      entrada.nav.rotulo ||
+                      $t('AUTONOMIA_GUIDE.GO_TO_SCREEN_NUMBERED', {
+                        numero: indice + 1,
+                      })
                     "
                     icon="i-lucide-arrow-right"
                     trailing-icon
                     :color="corDaTela(entrada.nav, item)"
                     faded
-                    class="max-w-full min-h-11 [&>span]:truncate"
+                    class="max-w-full !h-auto min-h-11 py-2 [&>span]:whitespace-normal [&>span]:text-start [&>span]:text-balance"
                     @click="irParaATela(entrada.nav, item)"
                   />
                 </div>
@@ -1456,25 +1453,22 @@ const classeDoPainel = computed(() =>
                 class="flex flex-wrap gap-2 ms-9"
               >
                 <!-- O nome é o que o Guia deu à tela, curto, o mesmo que ele
-                     cita na resposta (#4082); sem ele, a frase fixa. O que
-                     sobrar é cortado. #4083 — `botao` é o texto inteiro que o
+                     cita na resposta (#4082), inteiro, em duas linhas se
+                     precisar; sem ele, a frase fixa. #4083 — `botao` é o texto inteiro que o
                      servidor escreve quando a pessoa precisa conferir algo. -->
                 <Button
                   v-if="telasValidas(item).length"
                   v-show="mostraTela(telasValidas(item)[0])"
                   :label="
                     telasValidas(item)[0].nav.botao ||
-                    (telasValidas(item)[0].nav.rotulo
-                      ? $t('AUTONOMIA_GUIDE.GO_TO_SCREEN_NAMED', {
-                          rotulo: telasValidas(item)[0].nav.rotulo,
-                        })
-                      : $t('AUTONOMIA_GUIDE.GO_TO_SCREEN'))
+                    telasValidas(item)[0].nav.rotulo ||
+                    $t('AUTONOMIA_GUIDE.GO_TO_SCREEN')
                   "
                   icon="i-lucide-arrow-right"
                   trailing-icon
                   blue
                   faded
-                  class="max-w-full min-h-11 [&>span]:truncate"
+                  class="max-w-full !h-auto min-h-11 py-2 [&>span]:whitespace-normal [&>span]:text-start [&>span]:text-balance"
                   @click="irParaATela(telasValidas(item)[0].nav, item)"
                 />
                 <!-- Botão secundário, separado do de navegação: ele não leva
