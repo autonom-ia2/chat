@@ -60,8 +60,9 @@ const esperar = prazo =>
   });
 
 // O cartão da ação que pede confirmação (#4084): o que ele mostra em cada estado
-// e a execução. `aoConfirmar` recebe o nome da ação feita.
-export function useAcaoDoGuia({ aoConfirmar }) {
+// e a execução. `aoConfirmar` recebe o nome da ação feita, e `aoMudarDeConversa`, a
+// conversa em que está o cartão que vale no lugar do que a pessoa tocou.
+export function useAcaoDoGuia({ aoConfirmar, aoMudarDeConversa = () => {} }) {
   const { t } = useI18n();
   const accountId = useMapGetter('getCurrentAccountId');
   const store = useAutonomiaGuideStore();
@@ -189,9 +190,13 @@ export function useAcaoDoGuia({ aoConfirmar }) {
       }
       // #4212 — o que vale agora é o cartão novo: é para ele que a pessoa vai.
       if (corpo?.acao_estado === 'corrigida') {
+        const nova = corpo.conversa_id || null;
         const naTela =
-          accountId.value === conta && store.marcarCorrigida(item.id);
+          accountId.value === conta &&
+          store.marcarCorrigida(item.id, nova, corpo.tela);
         if (!naTela) useAlert(corpo.error);
+        else if (nova && nova !== store.conversaAtual())
+          aoMudarDeConversa(nova);
         return;
       }
       // Em outra aba a pessoa disse "Não" antes de este "Sim" chegar: fica o "Não".

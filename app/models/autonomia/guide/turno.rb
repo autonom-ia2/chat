@@ -13,6 +13,8 @@
 # existe e evita uma migration. Eles trazem só o que a resposta do turno já diz
 # (nomes e números do relatório), e é daqui que voltam ao reabrir a conversa.
 class Autonomia::Guide::Turno < ApplicationRecord
+  include Autonomia::Guide::LugarDaAcao
+
   self.table_name = 'autonomia_guide_turns'
 
   PENDENTE = 'pending'.freeze
@@ -69,24 +71,15 @@ class Autonomia::Guide::Turno < ApplicationRecord
     # `Pedido`, e uma falha aqui não pode segurá-la. Roda antes do `Pedido`
     # terminar: a pergunta seguinte (`ChatJob#encerrar`) já lê esta resposta no histórico.
     # -> o `acao` que ficou, que pode ter recebido as que esperavam em outra fila (`TrocaNaFila`); nil se nada foi gravado.
+    #
+    # Falhou no meio (banco ocupado, trava vencida)? Nada ficou pela metade, e a segunda vez costuma dar certo: a pessoa nem
+    # percebe.
     def concluir(pedido_id, resultado, diagnostico)
-      turno = find_by(pedido_id: pedido_id)
-      dados = resultado.to_h.with_indifferent_access
-      return if turno.nil?
-
-      # Travado: a pergunta repetida pode estar levando o turno para outra conversa, e a fila vai com ele.
-      turno.with_lock do
-        # A execução em que nenhum passo terminou não vai para a tela, mas o turno continua ligado a ela: é onde está o que
-        # ficou na dúvida (`SemConfirmar`).
-        dados.merge!(::Autonomia::Guide::TrocaNaFila.no_desfecho(turno, dados))
-        campos = desfecho(dados).reject { |campo, valor| campo == :execution_id && valor.nil? }
-        turno.update!(campos.merge(diagnostico: com_graficos(diagnostico, dados[:graficos])))
-        ::Autonomia::Guide::FilaDeAcoes.guardar(turno, dados[:acao])
-        dados[:acao]
-      end
+      tentativa ||= 1
+      gravar_o_desfecho(find_by(pedido_id: pedido_id), resultado.to_h.with_indifferent_access, diagnostico)
     rescue StandardError => e
-      Rails.logger.warn("[autonomia][guide][turno] concluir pedido=#{pedido_id} #{e.class}")
-      nil
+      Rails.logger.warn("[autonomia][guide][turno] concluir pedido=#{pedido_id} tentativa=#{tentativa} #{e.class}")
+      retry if (tentativa += 1) <= 2
     end
 
     # A mensagem junta que vai ser respondida por conta própria: virou a pergunta seguinte (`ChatJob#encerrar`).
@@ -126,6 +119,22 @@ class Autonomia::Guide::Turno < ApplicationRecord
     end
 
     private
+
+    # A execução em que nenhum passo terminou não vai para a tela, mas o turno continua ligado a ela: é onde está o que ficou
+    # na dúvida (`SemConfirmar`).
+    def gravar_o_desfecho(turno, dados, diagnostico)
+      return if turno.nil?
+
+      na_vez_da_pessoa(turno.user_id) do
+        # Travado: a pergunta repetida pode estar levando o turno para outra conversa, e a fila vai com ele.
+        turno.lock!
+        dados.merge!(::Autonomia::Guide::TrocaNaFila.no_desfecho(turno, dados))
+        campos = desfecho(dados).reject { |campo, valor| campo == :execution_id && valor.nil? }
+        turno.update!(campos.merge(diagnostico: com_graficos(diagnostico, dados[:graficos])))
+        ::Autonomia::Guide::FilaDeAcoes.guardar(turno, dados[:acao])
+        dados[:acao]
+      end
+    end
 
     # O banco mostrou que foi feito: a pessoa lê isso no lugar da falha.
     def pelo_feito(execucao)
@@ -204,23 +213,6 @@ class Autonomia::Guide::Turno < ApplicationRecord
   # O pedido da pergunta que propôs a ação deste turno.
   def da_pergunta = fila_de || pedido_id
 
-  # Deu lugar a outro turno com a mesma ação antes de a pessoa a ver (`TrocaNaFila`).
-  def trocada?
-    acao_estado == ACAO_CANCELADA && deu_lugar_a(::Autonomia::Guide::TrocaNaFila::CHAVE).present?
-  end
-
-  # A pessoa pediu outra hora, ou completou o que faltava, e a mesma ação voltou em outro cartão.
-  def corrigida? = deu_lugar_a(::Autonomia::Guide::TrocaNaFila::CORRIGIDA).present?
-
-  # O turno em que a ação deste está agora. O mesmo pedido, quando ela não mudou de lugar.
-  def onde_esta_a_acao
-    return self if !trocada? || corrigida?
-
-    conversa.turnos.find_by(pedido_id: deu_lugar_a(::Autonomia::Guide::TrocaNaFila::CHAVE))&.onde_esta_a_acao || self
-  end
-
-  def deu_lugar_a(chave) = diagnostico.is_a?(Hash) ? diagnostico[chave] : nil
-
   # Sem toque da pessoa, ou sem desfecho conhecido.
   def acao_aberta? = [nil, ACAO_COMECOU].include?(acao_estado)
 
@@ -253,6 +245,8 @@ class Autonomia::Guide::Turno < ApplicationRecord
   end
 
   def acao_para_tela(proximas)
+    return acao.merge(mudou_de_conversa) if acao_estado == ACAO_CANCELADA && corrigida?
+
     proximas.empty? ? acao : acao.merge('fila' => acao['fila'].to_h.merge('proximas' => proximas))
   end
 

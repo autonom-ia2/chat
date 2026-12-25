@@ -44,6 +44,21 @@ describe('PrimeirosPassosAPI', () => {
     expect(axiosMock.delete).toHaveBeenCalledTimes(4);
   });
 
+  it('a chave vai no corpo, e a rede que cai não a perde', async () => {
+    axiosMock.post
+      .mockRejectedValueOnce(semRede())
+      .mockResolvedValue({ data: { situacao: 'certa' } });
+
+    const resposta = PrimeirosPassosAPI.chave('sk-dela');
+    await vi.runAllTimersAsync();
+
+    expect(await resposta).toBe('certa');
+    const [url, corpo] = axiosMock.post.mock.calls.at(-1);
+    expect(url).toContain('primeiros_passos/chave');
+    expect(url).not.toContain('sk-dela');
+    expect(corpo).toEqual({ api_key: 'sk-dela' });
+  });
+
   it('o pedido que não chegou vai de novo com a mesma vez', async () => {
     axiosMock.post.mockRejectedValueOnce(semRede()).mockResolvedValue(PEDIDO);
     axiosMock.get.mockResolvedValue({ data: { status: 'done', result: {} } });

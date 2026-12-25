@@ -247,7 +247,8 @@ RSpec.describe 'Ferramentas do Guia' do
       etiqueta = { 'nome' => 'DELETE labels/:id', 'dados' => { 'caminho' => { 'id' => 9 }, 'corpo' => {} },
                    'descricao' => { 'frase' => 'Apagar a etiqueta' } }
       antiga = Autonomia::Guide::Turno.abrir(conversa: conversa, pedido_id: SecureRandom.uuid, pergunta: 'manda e apaga', tela: 'home')
-      acao = Autonomia::Guide::FilaDeAcoes.montar([campanha, etiqueta].map(&:with_indifferent_access))
+      # A hora passou no toque: a campanha já estava na frente quando ganhou o conserto.
+      acao = Autonomia::Guide::FilaDeAcoes.montar([campanha.merge('descricao' => {}), etiqueta].map(&:with_indifferent_access))
       antiga.update!(status: 'done', acao: campanha)
       Autonomia::Guide::FilaDeAcoes.guardar(antiga, acao)
       agora = Autonomia::Guide::Turno.abrir(conversa: conversa, pedido_id: SecureRandom.uuid, pergunta: 'às 15h', tela: 'home')

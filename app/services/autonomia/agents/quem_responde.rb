@@ -17,6 +17,10 @@ module Autonomia::Agents::QuemResponde
   def agent_inbox(conversation)
     return if conversation.blank?
 
+    # A conversa do teste nos Primeiros passos (#4087): quem responde é o agente ainda desligado, e só ela.
+    em_teste = ::Autonomia::Agents::Teste.vinculo(conversation)
+    return em_teste if em_teste
+
     vinculos = ::Autonomia::Agents::AgentInbox.kept.where(inbox_id: conversation.inbox_id, account_id: conversation.account_id)
     return vinculos.porta.take unless ::Autonomia::Agents::Fase2.ligada?(conversation.account)
 

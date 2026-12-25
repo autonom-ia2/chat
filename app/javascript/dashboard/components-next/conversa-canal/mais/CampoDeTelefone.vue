@@ -32,6 +32,8 @@ const props = defineProps({
   erroDescritoPor: { type: String, default: '' },
   // O número e o país com 44 px de altura (alvo de toque).
   alto: { type: Boolean, default: false },
+  // #4087 — o campo único da tela: 48 px, letra de 16 px, fundo da cena e borda visível.
+  grande: { type: Boolean, default: false },
   // Quem confere o número é quem usa (o servidor): o valor sai também enquanto
   // não é um número válido do país, com o código do país e os dígitos
   // (+551198), ou como a pessoa escreveu quando o + ainda não diz o país.
@@ -62,6 +64,29 @@ const formatado = computed(
 const exemplo = computed(() => exemploDoPais(pais.value));
 const idDaMensagem = `${id}-mensagem`;
 const comErro = computed(() => Boolean(props.erro || props.erroDescritoPor));
+const classesDoNumero = computed(() => {
+  if (!props.grande)
+    return [props.alto && '!h-11 !min-h-[44px]', comErro.value && FOCO_NO_ERRO];
+  return [
+    '!h-12 !min-h-12 !rounded-xl !bg-n-solid-1 !px-4 !text-base placeholder:!text-n-slate-11',
+    comErro.value
+      ? ['!outline-n-ruby-9', FOCO_NO_ERRO]
+      : '!outline-n-slate-7 focus:!outline-n-brand',
+  ];
+});
+const corDaMensagem = computed(() => {
+  if (!props.erro) return 'text-n-slate-11';
+  return props.grande ? 'text-n-ruby-11' : 'text-n-ruby-9';
+});
+const classesDoPais = computed(() => {
+  if (!props.grande) return props.alto ? '[&_[role=combobox]]:h-11' : '';
+  return [
+    '[&_[role=combobox]]:!h-12 [&_[role=combobox]]:!rounded-xl [&_[role=combobox]]:!bg-n-solid-1 [&_[role=combobox]]:!text-base',
+    comErro.value
+      ? '[&_[role=combobox]]:!outline-n-ruby-9'
+      : '[&_[role=combobox]]:!outline-n-slate-7',
+  ];
+});
 const descritoPor = computed(
   () =>
     [props.erro || props.ajuda ? idDaMensagem : '', props.erroDescritoPor]
@@ -142,14 +167,15 @@ const aoDigitar = evento => {
 
 <template>
   <div class="flex flex-col gap-1 min-w-0">
-    <label :for="id" class="mb-1 text-heading-3 text-n-slate-12">
+    <label
+      :for="id"
+      class="mb-1 text-n-slate-12"
+      :class="grande ? 'text-base font-semibold' : 'text-heading-3'"
+    >
       {{ props.label }}
     </label>
     <div class="flex items-start gap-2 min-w-0">
-      <div
-        class="w-[7.5rem] flex-shrink-0"
-        :class="{ '[&_[role=combobox]]:h-11': alto }"
-      >
+      <div class="w-[7.5rem] flex-shrink-0" :class="classesDoPais">
         <ChoiceSelect
           v-model="pais"
           :options="paises"
@@ -164,10 +190,7 @@ const aoDigitar = evento => {
         inputmode="tel"
         autocomplete="tel-national"
         :placeholder="exemplo"
-        :custom-input-class="[
-          alto && '!h-11 !min-h-[44px]',
-          comErro && FOCO_NO_ERRO,
-        ]"
+        :custom-input-class="classesDoNumero"
         :message-type="comErro ? 'error' : 'info'"
         :aria-invalid="comErro || undefined"
         :aria-describedby="descritoPor"
@@ -180,8 +203,8 @@ const aoDigitar = evento => {
       v-if="erro || ajuda"
       :id="idDaMensagem"
       aria-live="polite"
-      class="min-w-0 mt-1 mb-0 text-sm"
-      :class="erro ? 'text-n-ruby-9' : 'text-n-slate-11'"
+      class="min-w-0 mb-0 text-sm"
+      :class="[grande ? 'mt-0' : 'mt-1', corDaMensagem]"
     >
       {{ erro || ajuda }}
     </p>

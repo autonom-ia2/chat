@@ -10,6 +10,7 @@ import {
 } from 'dashboard/helper/permissionsHelper';
 import { QUEM_TRAZ_LISTA } from 'dashboard/routes/dashboard/relacionamentos/trazer/quemTraz';
 import { conexaoDoCanal } from 'dashboard/routes/dashboard/settings/inbox/canais/conectar/conexaoDoCanal';
+import { esquecerVoltaAoGuia } from 'dashboard/routes/dashboard/settings/inbox/canais/conectar/fimDaJornada';
 import { usePermissoesDaJornada } from './usePermissoesDaJornada';
 import { DO_AGENTE, guardarVolta } from '../utils/voltaAoAgente';
 import {
@@ -95,6 +96,8 @@ export function useSeguroDoCliente(agente, { aoMudar = () => {} } = {}) {
   // Adicionar canal, com o WhatsApp do celular e o oficial lado a lado.
   const irResolver = () => {
     const trazer = falta.value === FALTA.SEGUROS;
+    // Quem antes conectava pelos Primeiros passos e desistiu agora termina no agente, e não neles (#4087).
+    esquecerVoltaAoGuia();
     guardarVolta({
       conta: contaId.value,
       passo: trazer ? FALTA.SEGUROS : FALTA.CONECTAR,

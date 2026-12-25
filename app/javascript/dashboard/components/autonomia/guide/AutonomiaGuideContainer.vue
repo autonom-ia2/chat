@@ -34,6 +34,7 @@ import GuideEtiquetaTela from './GuideEtiquetaTela.vue';
 import GuideAcaoSemCerteza from './GuideAcaoSemCerteza.vue';
 import GuidePreviaAutomacao from './GuidePreviaAutomacao.vue';
 import { ehAcaoDeAutomacao } from 'dashboard/helper/automacaoEmPortugues';
+import { useLevarAteLa } from 'dashboard/composables/useLevarAteLa';
 import GuideExecucao from './GuideExecucao.vue';
 import GuideHistorico from './GuideHistorico.vue';
 import GuideMemoria from './GuideMemoria.vue';
@@ -46,6 +47,7 @@ import { quando } from './useSubidaDeAnexos';
 import { useAcaoDoGuia } from './useAcaoDoGuia';
 import { useNavegacaoDoGuia } from './useNavegacaoDoGuia';
 import { useAvisosNaConversa } from './useAvisosNaConversa';
+import { useTelaTemGuia } from './telaComGuia';
 import { telaEmUso } from './telaEmUso';
 import ConversarNoPainel from './voz/ConversarNoPainel.vue';
 import MicrofoneDesligado from './voz/MicrofoneDesligado.vue';
@@ -53,7 +55,12 @@ import OiDoGuia from './voz/OiDoGuia.vue';
 import { usePonteDaVoz } from './voz/usePonteDaVoz';
 import { useTemVoz } from './voz/useTemVoz';
 import { vistaBaixa } from './voz/useVistaDoCelular';
-import { confirmaNoPainel, consertoRespondido } from './voz/mensagemDoCartao';
+import {
+  confirmaNoPainel,
+  consertoRespondido,
+  fraseDeQueMudou,
+  textoParaCliente,
+} from './voz/mensagemDoCartao';
 import { MICROFONE, SITUACOES, useVozDoGuia } from './voz/useVozDoGuia';
 import GuideResposta from './GuideResposta.vue';
 import GuideAoVivo from './GuideAoVivo.vue';
@@ -177,7 +184,7 @@ const isEnabled = computed(
 );
 
 // Na tela que já traz a conversa embutida, o painel lateral não abre por cima.
-const telaTemGuiaEmbutido = computed(() => route?.meta?.guiaEmbutido === true);
+const telaTemGuiaEmbutido = useTelaTemGuia();
 
 const showPanel = computed(() => {
   if (props.embutido) return isEnabled.value;
@@ -283,6 +290,7 @@ const {
   manterResposta,
   ficarAqui,
   mostrarFala,
+  mostrarDoComeco,
   mostrarFalha,
   mostrarDecisao,
   pessoaRolou,
@@ -376,6 +384,8 @@ const {
   conferirAcao,
 } = useAcaoDoGuia({
   aoConfirmar: nome => emit('acaoConfirmada', nome),
+  // Com uma resposta a caminho nesta conversa, ela fica: o cartão tem o botão que leva.
+  aoMudarDeConversa: id => !store.temPendente() && abrirConversaDoHistorico(id),
 });
 
 // #4083 — a conversa reaberta com uma ação que começou e não tem desfecho: o
@@ -399,7 +409,9 @@ watch(
 
 // A que não foi enviada ainda não respondeu nada: o botão do conserto continua.
 const respondida = item =>
-  item.acaoSubstituida || consertoRespondido(naConversa.value, item);
+  item.acaoSubstituida ||
+  Boolean(item.acao.mudou) ||
+  consertoRespondido(naConversa.value, item);
 
 // Enquanto a tela confere no que deu, não há o que decidir: saem o título do
 // que vai mudar e os botões.
@@ -407,10 +419,32 @@ const respondida = item =>
 // #4085 — a ação recusada que já deu lugar à próxima da fila também não pergunta
 // mais: na tela há sempre uma só esperando resposta.
 const temProxima = ({ acao }) => acao.fila?.posicao < acao.fila?.total;
-const deuLugar = item => item.acaoEstado === 'cancelada' && temProxima(item);
-// #4212 — a antiga foi confirmada enquanto o Guia corrigia esta: ela chegou parada, e o
-// botão manda as duas. Se ainda falta algo, ela só diz por que parou.
+// #4212 — a pessoa já tinha confirmado este pedido: o cartão chegou parado. O botão leva ao
+// que ela confirmou (`onde_ver`), e mandar outra vez é escolha dela, embaixo. Se ainda falta
+// algo neste, só o que já foi.
 const parada = item => item.acao.ja_foi && item.acaoEstado === 'cancelada';
+const outraVez = ({ acao }) =>
+  t(
+    confirmaNoPainel(acao) || textoParaCliente(acao)
+      ? 'AUTONOMIA_GUIDE.ACTION.SEND_AGAIN'
+      : 'AUTONOMIA_GUIDE.ACTION.DO_AGAIN'
+  );
+const deuLugar = item =>
+  item.acaoEstado === 'cancelada' && temProxima(item) && !parada(item);
+const { destino } = useLevarAteLa();
+// No cartão que mudou de conversa, se a conversa nova foi apagada: a campanha que ficou.
+const ondeVer = item => {
+  const daParada = parada(item) && !respondida(item) && item.acao.onde_ver;
+  const tela = item.acao.mudou ? item.acao.mudou.onde_ver : daParada;
+  return tela && destino(tela.route_name, tela.params) ? tela : null;
+};
+const rotuloDeOndeVer = ({ route_name: rota }) => {
+  if (rota.startsWith('campaigns_'))
+    return 'AUTONOMIA_GUIDE.ACTION.SEE_CAMPAIGN';
+  return rota === 'inbox_conversation'
+    ? 'AUTONOMIA_GUIDE.ACTION.OPEN_CONVERSATION'
+    : 'AUTONOMIA_GUIDE.GO_TO_SCREEN';
+};
 const decidindo = item =>
   mostraBotoes(item.acaoEstado) &&
   !item.acaoConferindo &&
@@ -469,8 +503,11 @@ const irParaATela = (nav, item) => {
 };
 
 // Com um formulário aberto ao lado, a pessoa já está na tela: "Ir para a tela" sai.
-const { temJanela } = useJanelaAberta();
+const { temJanela, noMeio } = useJanelaAberta();
 const jaEstaFazendo = computed(() => guiaAoLado.value && temJanela.value);
+// #4083 — o botão de conferir fica: com o card de um cliente aberto, falta ver o do outro.
+const mostraTela = ({ nav }) =>
+  !jaEstaFazendo.value || Boolean(nav.botao && !noMeio.value);
 
 // #4086 — a conversa por voz mora no painel lateral. Ela pede pelo mesmo `sendMessage`, e a tela da resposta abre
 // sozinha, a não ser que a pessoa esteja no meio de alguma coisa.
@@ -531,7 +568,9 @@ const antesDoSim = item => {
   if (parada(item))
     return juntar(
       t('AUTONOMIA_GUIDE.ACTION.ALREADY_SENT'),
-      t(`AUTONOMIA_GUIDE.ACTION.${volta ? 'BOTH' : 'BOTH_NO_UNDO'}`)
+      volta
+        ? null
+        : t('AUTONOMIA_GUIDE.ACTION.AGAIN_NO_UNDO', { botao: outraVez(item) })
     );
   // A frase com a quantidade sai com o teclado aberto, e ao retomar a campanha ela nem a traz.
   if (conserto)
@@ -715,13 +754,46 @@ const scrollSignal = computed(() =>
     .join('|')
 );
 
+// Várias chegaram paradas: não há o que decidir, e a pessoa lê da primeira para baixo.
+const primeiraDasParadas = () => {
+  const itens = naConversa.value;
+  const ehParada = item => item?.acao && parada(item);
+  const ultima = itens.length - 1;
+  if (!ehParada(itens[ultima])) return null;
+  let lugar = ultima;
+  while (itens[lugar].acao.fila?.posicao > 1 && ehParada(itens[lugar - 1]))
+    lugar -= 1;
+  return lugar < ultima ? itens[lugar] : null;
+};
+let paradaMostrada = null;
+// O toque numa parada que tem outra embaixo: o desfecho aparece nela, e o botão da outra não pode cair sob o dedo.
+const mexeuNumaParadaDeCima = (agora, antes) => {
+  const sinais = antes.split('|');
+  const lugar = agora.split('|').findIndex((sinal, i) => sinal !== sinais[i]);
+  const item = messages[lugar];
+  return (
+    lugar < messages.length - 1 &&
+    item?.acao?.ja_foi &&
+    sinais[lugar]?.startsWith(`${item.id}:`)
+  );
+};
+
 // #4083 — a fala do Guia aparece pelo começo (`useRolagemDoGuia`); o resto (a
 // pergunta que saiu, o desfecho de um cartão) fica no fim.
 watch(
   [scrollSignal, () => messages.length, () => naoEnviadas.value.length],
-  ([, , falhas], [, antes, falhasAntes]) => {
+  ([sinal, , falhas], [sinalAntes, antes, falhasAntes]) => {
     if (falhas > falhasAntes) {
       mostrarFalha();
+      return;
+    }
+    if (mexeuNumaParadaDeCima(sinal, sinalAntes)) return;
+    const primeira = primeiraDasParadas();
+    if (primeira && primeira.id !== paradaMostrada) {
+      paradaMostrada = primeira.id;
+      // Logo depois de responder a de cima, o desfecho dela continua à vista.
+      if (primeira.chegouEm) mostrarFala(primeira.id);
+      else mostrarDoComeco(primeira.id);
       return;
     }
     const nova = messages.reduce((a, b) => (b.id > a.id ? b : a), { id: 0 });
@@ -1173,9 +1245,10 @@ const classeDoPainel = computed(() =>
                 </div>
                 <!-- O pedido literal, sempre visível: a frase acima pode
                      suavizar, isto não. É o que torna a confirmação informada —
-                     por isso não fica no menor texto do cartão. -->
+                     por isso não fica no menor texto do cartão. No que mudou de
+                     conversa não há o que confirmar: ele está no cartão de lá. -->
                 <p
-                  v-if="item.acao.descricao.detalhe"
+                  v-if="item.acao.descricao.detalhe && !item.acao.mudou"
                   class="mb-0 text-sm whitespace-pre-line break-words text-n-slate-11"
                 >
                   {{ item.acao.descricao.detalhe }}
@@ -1232,6 +1305,26 @@ const classeDoPainel = computed(() =>
                   />
                   {{ $t('AUTONOMIA_GUIDE.ACTION.RUNNING') }}
                 </p>
+                <!-- #4085 — o mesmo pedido, feito em outra conversa: o cartão que vale é o de lá. -->
+                <template
+                  v-else-if="item.acaoEstado === 'cancelada' && item.acao.mudou"
+                >
+                  <p
+                    data-mudou
+                    class="mb-0 mt-2 text-sm font-medium break-words text-n-slate-12"
+                  >
+                    {{ $t(fraseDeQueMudou(item)) }}
+                  </p>
+                  <Button
+                    v-if="item.acao.mudou.conversa_id"
+                    :label="$t('AUTONOMIA_GUIDE.ACTION.SEE_NEW_CARD')"
+                    blue
+                    class="w-full min-h-12 mt-1"
+                    @click="
+                      abrirConversaDoHistorico(item.acao.mudou.conversa_id)
+                    "
+                  />
+                </template>
                 <p
                   v-else-if="
                     item.acaoEstado === 'cancelada' &&
@@ -1300,6 +1393,14 @@ const classeDoPainel = computed(() =>
                 >
                   {{ antesDoSim(item) }}
                 </p>
+                <Button
+                  v-if="ondeVer(item)"
+                  data-onde-ver
+                  :label="$t(rotuloDeOndeVer(ondeVer(item)))"
+                  blue
+                  class="w-full min-h-12 mt-1"
+                  @click="navigateTo(ondeVer(item))"
+                />
                 <!-- Os botões e os avisos passam por cima do topo preso: uma frase muito
                      comprida nunca impede de responder nem esconde o que não tem volta. -->
                 <div
@@ -1348,13 +1449,20 @@ const classeDoPainel = computed(() =>
                     v-else
                     :label="
                       parada(item)
-                        ? $t('AUTONOMIA_GUIDE.ACTION.CONFIRM_BOTH')
+                        ? outraVez(item)
                         : $t('AUTONOMIA_GUIDE.ACTION.CONFIRM')
                     "
                     :disabled="item.acaoEstado === 'executando'"
-                    v-bind="botaoPrincipal(item)"
-                    class="min-h-12"
-                    :class="larguraDoBotao(item)"
+                    v-bind="
+                      ondeVer(item)
+                        ? { slate: true, link: true }
+                        : botaoPrincipal(item)
+                    "
+                    :class="
+                      ondeVer(item)
+                        ? 'w-full min-h-11 underline underline-offset-4'
+                        : ['min-h-12', larguraDoBotao(item)]
+                    "
                     @click="confirmarAcao(item)"
                   />
                   <Button
@@ -1408,11 +1516,12 @@ const classeDoPainel = computed(() =>
               <div v-if="layoutMultiplo(item)" class="flex flex-col gap-3 ms-9">
                 <div
                   v-if="telasValidas(item).length"
-                  v-show="!jaEstaFazendo"
+                  v-show="telasValidas(item).some(mostraTela)"
                   class="flex flex-wrap gap-3"
                 >
                   <Button
                     v-for="(entrada, indice) in telasValidas(item)"
+                    v-show="mostraTela(entrada)"
                     :key="chaveDaTela(entrada.nav)"
                     :label="
                       entrada.nav.botao ||
@@ -1469,7 +1578,7 @@ const classeDoPainel = computed(() =>
                      servidor escreve quando a pessoa precisa conferir algo. -->
                 <Button
                   v-if="telasValidas(item).length"
-                  v-show="!jaEstaFazendo"
+                  v-show="mostraTela(telasValidas(item)[0])"
                   :label="
                     telasValidas(item)[0].nav.botao ||
                     $t('AUTONOMIA_GUIDE.GO_TO_SCREEN')

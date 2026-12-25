@@ -6,9 +6,10 @@
 #
 # A trava impede que dois cliques ao mesmo tempo passem.
 class Autonomia::Guide::AcaoConfirmada
-  # `tela`: onde a pessoa vê se foi feito, quando nem o dado responde.
+  # `tela`: onde a pessoa vê se foi feito, quando nem o dado responde, ou o que já foi, quando o cartão novo foi apagado.
   # `descricao`: o que o cartão passa a mostrar, quando a hora marcada passou.
-  Desfecho = Struct.new(:estado, :mensagem, :tela, :na_hora, :descricao, keyword_init: true)
+  # `conversa_id`: onde está o cartão que vale, quando a ação voltou corrigida.
+  Desfecho = Struct.new(:estado, :mensagem, :tela, :na_hora, :descricao, :conversa_id, keyword_init: true)
 
   # O que só a tela lê; no turno ficam `comecou`, `feita` e `falhou`.
   EXECUTANDO = 'executando'.freeze
@@ -105,12 +106,15 @@ class Autonomia::Guide::AcaoConfirmada
 
     # A proposta corrigida trava o mesmo turno (`TrocaNaFila`): ou este toque começa antes dela, ou não começa.
     parou = turno.with_lock { o_que_impede || comecar }
-    parou || executar
+    return parou if parou
+
+    turno.contar_aos_antigos
+    executar
   end
 
   # -> o desfecho de quem não vai executar; nil quando a ação pode começar.
   def o_que_impede
-    return Desfecho.new(estado: CORRIGIDA, mensagem: traduzir('corrigida')) if turno.corrigida?
+    return corrigida if turno.corrigida?
     return guardado if turno.trocada?
     # A recusa já foi dada e só a resposta se perdeu, ou a pessoa disse "Não" em outra aba antes de o "Sim" chegar aqui: a
     # repetição da tela não executa. Um toque novo da pessoa tenta de novo.
@@ -134,8 +138,9 @@ class Autonomia::Guide::AcaoConfirmada
   def hora = ::Autonomia::Guide::CartaoDaCampanha::HoraMarcada.new(turno.acao)
 
   # Fica no turno, à espera do toque: a conversa reaberta já mostra a pergunta nova, mesmo depois de um "Não".
+  # Na que chegou parada, este toque já respondeu ao aviso (`TrocaNaFila::JA_FOI`): agora ela pergunta como as outras.
   def perguntar_a_hora
-    turno.update!(acao: hora.com_a_pergunta, acao_estado: nil, acao_resultado: nil)
+    turno.update!(acao: hora.com_a_pergunta.except(::Autonomia::Guide::TrocaNaFila::JA_FOI), acao_estado: nil, acao_resultado: nil)
     Desfecho.new(estado: HORA_PASSOU, mensagem: turno.acao.dig('descricao', 'conserto', 'falta'))
   end
 
@@ -166,6 +171,10 @@ class Autonomia::Guide::AcaoConfirmada
     when EXECUTANDO then em_curso
     else sem_certeza
     end
+  end
+
+  def corrigida
+    Desfecho.new(estado: CORRIGIDA, mensagem: traduzir('corrigida'), conversa_id: turno.conversa_do_novo, tela: turno.campanha_que_ficou&.tela)
   end
 
   def sem_certeza = Desfecho.new(estado: SEM_CERTEZA, mensagem: traduzir('not_sure'), tela: conferencia.tela)

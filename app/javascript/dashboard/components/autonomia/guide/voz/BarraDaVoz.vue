@@ -22,6 +22,7 @@ import { useEscutaStore } from 'dashboard/stores/escuta';
 import { useLigacoesWahaStore } from 'dashboard/stores/ligacoesWaha';
 import { emitter } from 'shared/helpers/mitt';
 import { BUS_EVENTS } from 'shared/constants/busEvents';
+import { telaConversa, useTelaTemGuia } from '../telaComGuia';
 import { useAcaoDoGuia } from '../useAcaoDoGuia';
 import BolinhaDaVoz from './BolinhaDaVoz.vue';
 import CartaoDaVoz from './CartaoDaVoz.vue';
@@ -32,6 +33,7 @@ import {
   confirmaNoPainel,
   consertoRespondido,
   passouNaFrente,
+  fraseDeQueMudou,
   temProxima,
   textoParaCliente,
 } from './mensagemDoCartao';
@@ -72,6 +74,8 @@ const {
 } = useVozDoGuia();
 
 const visivel = computed(() => estado.situacao !== SITUACOES.DESLIGADA);
+// Ela entrou nos Primeiros passos (#4087): lá o Guia conversa na própria tela, e este sai, com o microfone desligado.
+watch(telaConversa, conversa => conversa && desligar(), { immediate: true });
 const acabou = computed(() => estado.situacao === SITUACOES.FIM);
 const noCelular = computed(
   () => larguraDaTela.value < wootConstants.SMALL_SCREEN_BREAKPOINT
@@ -138,9 +142,8 @@ const soNoPainel = computed(
   () => proposta.value && confirmaNoPainel(proposta.value.acao)
 );
 // Na tela que já traz a conversa embutida, o painel lateral não aparece, mesmo aberto.
-const painelNaTela = computed(
-  () => painelAberto.value && route.meta?.guiaEmbutido !== true
-);
+const telaTemGuia = useTelaTemGuia();
+const painelNaTela = computed(() => painelAberto.value && !telaTemGuia.value);
 const noPainel = computed(
   () => proposta.value && (painelNaTela.value || soNoPainel.value)
 );
@@ -373,9 +376,11 @@ const oferta = falharam =>
       : 'GUIA_VOZ.AJUDO_A_RESOLVER'
   );
 // #4212 — a que chegou parada, porque a antiga já foi, fica no fim da fila e não pergunta nada.
-const segueOutra = item =>
-  temProxima(item) &&
-  !store.messages.find(({ id, acao }) => id > item.id && acao)?.acao.ja_foi;
+const segueOutra = item => {
+  if (!temProxima(item)) return false;
+  const depois = store.messages.filter(({ id, acao }) => id > item.id && acao);
+  return !depois.length || depois.some(({ acao }) => !acao.ja_foi);
+};
 // O que não deu certo antes, na mesma fila. A voz volta a isso só no fim, com todas respondidas.
 const faltouNaFila = item =>
   segueOutra(item)
@@ -409,6 +414,13 @@ watch(
 );
 const contarDesfecho = item => {
   const resultado = item.acaoResultado;
+  // #4085 — nada foi feito por este cartão: quem leva ao que vale é o painel.
+  if (item.acaoSubstituida && item.acaoEstado === 'cancelada') {
+    const mudou = t(fraseDeQueMudou(item));
+    contar(t('GUIA_VOZ.PARA_A_VOZ.MUDOU', { mudou }), mudou);
+    if (!painelAberto.value && !lugarDaLigacao.value) abrirPainel();
+    return;
+  }
   if (!resultado) {
     // Os botões do cartão trocaram, e a pergunta agora é outra.
     if (esperaOToque.value && conserto.value?.agora) {
@@ -533,8 +545,9 @@ const FALA_CURTA = 90;
 // No fim da fila e na ação que não deu, o que houve vem antes da pergunta: só a última frase não diria o motivo.
 const contaNoQueDeu = computed(() => {
   if (proposta.value || !ultima.value || !contando.value) return false;
-  const { acao, acaoEstado } = ultima.value;
+  const { acao, acaoEstado, acaoSubstituida } = ultima.value;
   return (
+    acaoSubstituida ||
     ['falhou', 'sem_certeza'].includes(acaoEstado) ||
     (acao.fila?.posicao > 1 && acaoEstado !== 'aguardando')
   );

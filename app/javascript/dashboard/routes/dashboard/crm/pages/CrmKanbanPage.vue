@@ -283,10 +283,11 @@ const showDrawer = ref(false);
 const drawerInitialTab = ref(null);
 const openedRouteCardId = ref(null);
 const pipelineDrawerMode = ref('create');
-// #934 — o card aberto (inclusive pelo `card_id` da rota), a seleção da lista e os filtros vão ao Guia.
+// #934 — o card aberto (inclusive pelo `card_id` da rota), a seleção da lista e os filtros vão ao Guia. O card conta
+// como aberto com os dados na tela (o funil vem com eles): se a leitura falha, a pessoa não o viu (#4083).
 declararContexto({
   aberto: () =>
-    showDrawer.value && selectedCard.value?.id
+    showDrawer.value && selectedCard.value?.pipeline_id
       ? [{ recurso: 'crm/cards', id: selectedCard.value.id }]
       : [],
   selecionados: () => ({ recurso: 'crm/cards', ids: listSelection.value }),
@@ -1548,10 +1549,18 @@ const clearContactCreationIntent = () => {
 const openCreateDrawer = () => {
   creationContact.value = null;
   clearContactCreationIntent();
+  openedRouteCardId.value = null;
   selectedCard.value = null;
   drawerInitialTab.value = null;
   drawerMode.value = 'create';
   showDrawer.value = true;
+};
+
+// #4083 — o card aberto pelo endereço sai dele quando a gaveta fecha ou mostra outro: o mesmo botão abre o card outra vez.
+const tirarCardDoEndereco = () => {
+  openedRouteCardId.value = null;
+  if (route.query.card_id !== undefined)
+    router.replace({ query: semChaves(route.query, ['card_id']) });
 };
 
 // `detalhado`: o card já veio completo do servidor (a compra do selo "Já é cliente", #2710); não busca de novo.
@@ -1559,6 +1568,7 @@ const openCardDrawer = async (
   card,
   { initialTab = null, detalhado = false } = {}
 ) => {
+  if (openedRouteCardId.value !== String(card.id)) tirarCardDoEndereco();
   cardDrawerStages.value = [];
   drawerInitialTab.value = initialTab;
   selectedCard.value = card;
@@ -1600,10 +1610,8 @@ const openCardConversation = card => {
   });
 };
 
-const openRouteCardIfNeeded = async () => {
-  const cardId = route.query.card_id;
-  if (!cardId || openedRouteCardId.value === String(cardId)) return;
-
+const cardDrawerRef = ref(null);
+const abrirCardDoEndereco = async cardId => {
   const originAccount = route.params.accountId;
   openedRouteCardId.value = String(cardId);
   await openCardDrawer({ id: Number(cardId) });
@@ -1618,13 +1626,30 @@ const openRouteCardIfNeeded = async () => {
   }
 };
 
+const openRouteCardIfNeeded = async () => {
+  const cardId = route.query.card_id;
+  if (!cardId || openedRouteCardId.value === String(cardId)) return;
+  if (!showDrawer.value || selectedCard.value?.id === Number(cardId)) {
+    await abrirCardDoEndereco(cardId);
+    return;
+  }
+  // Com outro card aberto, vale a guarda do quadro: o que foi digitado nele não se perde. Enquanto ela segura, o
+  // endereço volta, e o mesmo botão ainda serve.
+  let abrindo = null;
+  cardDrawerRef.value?.guardNavigation(
+    () => {
+      abrindo = abrirCardDoEndereco(cardId);
+    },
+    { leaving: true }
+  );
+  if (abrindo) await abrindo;
+  else tirarCardDoEndereco();
+};
+
 const closeDrawer = () => {
   showDrawer.value = false;
   selectedCard.value = null;
-  // #4083 — o card aberto pelo endereço sai dele ao fechar: o mesmo botão abre o card outra vez.
-  openedRouteCardId.value = null;
-  if (route.query.card_id !== undefined)
-    router.replace({ query: semChaves(route.query, ['card_id']) });
+  tirarCardDoEndereco();
 };
 
 // Re-fetch the open card after a child action mutated it server-side (e.g. the
@@ -1682,7 +1707,6 @@ const saveCard = async (payload, failed, saved) => {
   }
 };
 
-const cardDrawerRef = ref(null);
 const openOpportunityForContact = contact => {
   const open = () => {
     openCreateDrawer();

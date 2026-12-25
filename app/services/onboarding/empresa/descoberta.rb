@@ -61,24 +61,27 @@ class Onboarding::Empresa::Descoberta
   end
 
   def pelo_cnpj
-    cnpj = Autonomia::Prospecting::Research::Cnpj.normalize(@resposta[:cnpj])
+    cnpj = Autonomia::FerramentasProntas::Parametro.cnpj(@resposta[:cnpj])
     cadastro = Cadastro.ativos([cnpj], @prazo).first if cnpj
     return if cadastro.nil?
 
     @fontes << 'cnpj'
-    [:clara, [Achada.de(nome: @nome, cadastro: cadastro)]]
+    # O nome da conta só vale se for o desta empresa; senão, o do cadastro.
+    [:clara, [Achada.de(nome: (@nome if @nome && cadastro.bate?(@nome)), cadastro: cadastro)]]
   end
 
   def pelo_dominio
     informado = Site.dominio_de(@resposta[:site])
-    dominio = informado || Site.dominio_de(@dominio_do_email)
+    # Mandou o CNPJ e ele não abriu: o e-mail pode ser de outra empresa dela.
+    dominio = informado || (Site.dominio_de(@dominio_do_email) if @resposta[:cnpj].blank?)
     return if dominio.nil? || (DE_TODO_MUNDO + DE_REDE_SOCIAL).include?(dominio)
 
     procurar(Onboarding::Empresa::PeloDominio.new(dominio, nome: @nome, pessoa: @pessoa, prazo: @prazo, informado: informado.present?))
   end
 
+  # Ela mandou o CNPJ ou o site e ele não abriu: o nome da conta pode ser de outra empresa dela.
   def pelo_nome
-    return if @nome.nil?
+    return if @nome.nil? || @resposta.values_at(:cnpj, :site).any?(&:present?)
 
     procurar(Onboarding::Empresa::PeloNome.new(@nome, pessoa: @pessoa, prazo: @prazo, paga: @paga))
   end

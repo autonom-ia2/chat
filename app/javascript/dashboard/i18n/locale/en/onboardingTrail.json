@@ -82,7 +82,10 @@
       "NADA": {
         "TITULO": "What does your company do?",
         "TEXTO": "Tell me the way you would tell a friend.",
-        "FALA": "Speak or type here. If your company has a website, you can send the address."
+        "FALA": "Speak or type here. If your company has a website, you can send the address.",
+        "CNPJ_NAO_ABRIU": "I couldn't find that CNPJ. Check the number or tell me what your company does.",
+        "SITE_NAO_ABRIU": "That website didn't open. Check the address or tell me what your company does.",
+        "AINDA_NAO_ABRIU": "Still no luck. No problem: tell me in your own words."
       },
       "FUNIL": {
         "TITULO": "Your customer's path",
@@ -135,7 +138,354 @@
         "5": "Friday",
         "6": "Saturday"
       },
-      "APAGAR_GRAVACAO": "Delete the recording"
+      "APAGAR_GRAVACAO": "Delete the recording",
+      "CONECTAR": {
+        "PARA": "For {numero}",
+        "TROCAR": "Change",
+        "USAR_OUTRO_NUMERO": "Use another number",
+        "VOLTAR_AO_QR": "Back to the QR code",
+        "VOLTAR_AO_CODIGO": "Back to the code",
+        "CONTINUAR_COM_O_GUIA": "Continue with the Guide",
+        "JA_COLEI": "Done. Continue with the Guide",
+        "FALA_DE_VOLTA": "Good to see you again, {nome}! I saved everything. Now we just need to connect WhatsApp.",
+        "FALA_VENCEU": "That code expired, so I already replaced it with a new one. You can use this one.",
+        "NOSSO_LADO": {
+          "TITULO": "We're fixing the connection",
+          "PREPARANDO": "We're preparing your number",
+          "TEXTO": "It's not your phone or your number. When it's back, this screen continues on its own.",
+          "FALA": "This one is on us. If you need to leave, I'll save everything and you can continue from here.",
+          "BOTAO": "Try now",
+          "SUPORTE": "Ask support for help",
+          "PREPARANDO_TEXTO": "Only our part is left. When it's ready, this screen continues on its own."
+        },
+        "NUMERO": {
+          "TITULO": "What is your company's WhatsApp?",
+          "CAMPO": "Number with area code",
+          "PAIS": "Country",
+          "BOTAO": "Prepare the code",
+          "CONFIRA": "Write the number with the area code, like (11) 96123-4567.",
+          "FALA": "Tell me your company's WhatsApp and I'll prepare the code.",
+          "NAO_DEU": "I couldn't prepare the code right now. Tap the button again.",
+          "SUPORTE": "Ask support for help"
+        },
+        "QR": {
+          "TITULO": "Point your company's phone at this code",
+          "FALA": "Your turn. I'll keep watching and continue on my own once it connects.",
+          "FALA_SEM_CODIGO": "The code to type didn't come. You can connect with the QR code right now.",
+          "IMAGEM": "QR code to connect WhatsApp",
+          "PASSO_1": "Open the company's {onde} on the phone",
+          "PASSO_1_ONDE": "WhatsApp",
+          "PASSO_2": "Tap the {onde} (Android) or {depois} (iPhone), then {fim}",
+          "PASSO_2_ONDE": "three dots ⋮",
+          "PASSO_2_DEPOIS": "Settings",
+          "PASSO_2_FIM": "Linked devices",
+          "PASSO_3": "Tap {onde} and point it here",
+          "PASSO_3_ONDE": "Link a device",
+          "ESPERA": "Waiting for you to scan the code",
+          "NAO_CONSEGUI": "I couldn't scan it"
+        },
+        "CODIGO": {
+          "TITULO": "Type this code on your company's phone",
+          "TITULO_CELULAR": "Paste this code in WhatsApp",
+          "FALA": "No problem. This code works too, and I'll continue on my own once it connects.",
+          "FALA_CELULAR": "Copy the code and paste it in your company's WhatsApp. Once it connects, I'll continue on my own.",
+          "FALA_JA_COLOU": "If you already pasted it, just wait a moment. I'll continue on my own once it connects.",
+          "PREPARANDO": "Preparing the code",
+          "DICA": "A notification arrives in your company's WhatsApp. Tap it and paste.",
+          "PASSO_1": "A notification arrives in your company's WhatsApp. {onde}",
+          "PASSO_1_ONDE": "Tap it",
+          "PASSO_2": "{onde} the code",
+          "PASSO_2_ONDE": "Type",
+          "ESPERA": "Waiting for the code",
+          "NAO_CHEGOU": "No notification?",
+          "COPIAR": "Copy and open WhatsApp",
+          "COPIAR_DE_NOVO": "Copy and open again",
+          "FALA_NAO_COPIOU": "I couldn't copy it. Write the code down.",
+          "TITULO_DIGITE": "Type the code in WhatsApp",
+          "DICA_DIGITE": "A notice arrives in your company's WhatsApp. Tap it and type the code.",
+          "ABRIR": "Open WhatsApp"
+        },
+        "SEM_CODIGO": {
+          "TITULO": "Let's get another code",
+          "FALA": "The code didn't come this time. Tap the button and I'll get another one.",
+          "BOTAO": "Get another code",
+          "FALA_DE_NOVO": "The code didn't come again. Try once more or ask support for help."
+        },
+        "AVISO": {
+          "TITULO": "Enter the code inside WhatsApp",
+          "FALA": "You can enter it inside WhatsApp. I'll keep watching from here.",
+          "PASSO_1": "In WhatsApp, tap the {onde} (Android) or {depois} (iPhone)",
+          "PASSO_1_ONDE": "three dots ⋮",
+          "PASSO_1_DEPOIS": "Settings",
+          "PASSO_2": "Tap {onde}, then {depois}",
+          "PASSO_2_ONDE": "Linked devices",
+          "PASSO_2_DEPOIS": "Link a device",
+          "PASSO_3": "Tap {onde} and type the code",
+          "PASSO_3_ONDE": "Link with phone number",
+          "PASSO_3_CELULAR": "Tap {onde} and paste the code",
+          "PASSO_3_CELULAR_ONDE": "Link with phone number"
+        },
+        "TERMINANDO": {
+          "TITULO": "Connecting WhatsApp",
+          "ESPERA": "This takes a few seconds",
+          "FALA": "It worked! WhatsApp is finishing the connection."
+        },
+        "EM_USO": {
+          "TITULO": "The number {numero} is already in use",
+          "OUTRA_CONTA": "It is already used by another account.",
+          "OUTRO_SISTEMA": "It is connected to another system.",
+          "FALA": "Choose another number. If this one is yours, ask support to check it.",
+          "BOTAO": "Choose another number",
+          "SUPORTE": "Ask support",
+          "MESMA_CONTA": "It is already connected to this account.",
+          "PRESO": "Support needs to check this number."
+        },
+        "OFICIAL": {
+          "OPCAO": "Official WhatsApp",
+          "OPCAO_TEXTO": "To message many customers",
+          "OUTRO_JEITO": "Connect another way",
+          "FORA_DO_AR": "Facebook didn't open right now. You can connect with the QR code right away.",
+          "INICIO": {
+            "TITULO": "Sign in with your company's Facebook",
+            "TEXTO": "Choose the number in the window that opens. It closes by itself, and I continue from here.",
+            "FALA": "Here you sign in with your company's Facebook. Meta, the owner of WhatsApp, charges for some messages.",
+            "BOTAO": "Continue with Facebook",
+            "FIGURA": "In the Facebook window, tap your company's number",
+            "ENDERECO": "facebook.com",
+            "NUMERO": "(41) 99888-0142"
+          },
+          "JANELA": {
+            "TITULO": "Finish in the Facebook window",
+            "TEXTO": "Waiting for you to choose the number",
+            "FALA": "Choose the number in the Facebook window. I'll wait here and continue on my own.",
+            "NAO_VEJO": "I can't see the window",
+            "PEDIU_PARA_APAGAR": "Facebook asked me to delete WhatsApp"
+          },
+          "LIGANDO": {
+            "TITULO": "Connecting the number",
+            "TEXTO": "This takes a few seconds",
+            "FALA": "Facebook approved it. I'm connecting the number."
+          },
+          "CONFERINDO": {
+            "TITULO": "Checking if the number is in",
+            "TEXTO": "This takes up to a minute",
+            "FALA": "Facebook hasn't answered yet. I'm checking and will continue on my own."
+          },
+          "FECHOU": {
+            "TITULO": "The Facebook window closed",
+            "TEXTO": "Tap the button to open it again.",
+            "TEXTO_DE_NOVO": "If it doesn't open, tap the notice near the site address and allow pop-ups.",
+            "FALA": "Nothing was lost. Just open it again.",
+            "BOTAO": "Open the window again",
+            "FALA_DE_NOVO": "Let's try again. If you prefer, you can connect with the QR code right away.",
+            "FALA_DE_NOVO_CELULAR": "Let's try again. If you prefer, you can connect with the code right away."
+          },
+          "ERRADO": {
+            "TITULO": "Facebook didn't approve the number",
+            "TEXTO": "If the window opens in your own Facebook, sign out there and sign in with the company's.",
+            "FALA": "It's almost always the wrong Facebook. Use the one that manages your company's page.",
+            "BOTAO": "Use another Facebook"
+          },
+          "DEMORA": {
+            "TITULO": "Let's try again",
+            "TEXTO": "Nothing was lost. Choose the same number.",
+            "FALA": "Facebook didn't answer. If the number is already in, I'll notice and continue.",
+            "BOTAO": "Try again",
+            "SUPORTE": "Ask support for help"
+          },
+          "CADASTRO": {
+            "TITULO": "One step left on Facebook",
+            "TEXTO": "Sign in again with your company's Facebook.",
+            "FALA": "The number is already here. We just need to finish its registration on Facebook.",
+            "BOTAO": "Finish the registration"
+          },
+          "APAGAR": {
+            "TITULO": "Don't delete WhatsApp",
+            "TEXTO": "This number connects just as it is, and your chats stay on the phone.",
+            "FALA": "No need to delete anything. Just connect with the QR code.",
+            "FALA_CELULAR": "No need to delete anything. Just connect with the code.",
+            "BOTAO": "Connect with the QR code",
+            "BOTAO_CELULAR": "Connect with the code",
+            "OUTRO": "Choose another number on Facebook"
+          },
+          "FORA_DO_AR_CELULAR": "Facebook didn't open right now. You can connect with the code right away."
+        },
+        "DADOS": {
+          "TITULO": "Where is your number?",
+          "FALA": "Already have the number on Meta or Twilio? Choose here. If not, just go back.",
+          "META": "I have the Meta details",
+          "META_TEXTO": "An app in Meta's developer dashboard",
+          "TWILIO": "My number is on Twilio",
+          "TWILIO_TEXTO": "I got WhatsApp through Twilio"
+        },
+        "CONECTOU": {
+          "TITULO": "WhatsApp connected",
+          "TEXTO": "{empresa}, {numero}",
+          "FALA": "Connected! Your company's conversations now arrive here.",
+          "BOTAO": "See my conversations"
+        },
+        "BLOQUEADO": {
+          "TITULO": "WhatsApp blocked this number",
+          "TEXTO": "Was it a mistake? Open WhatsApp on the phone and, if the button appears, ask for a review.",
+          "FALA": "With another number, you can start right away. If you'd rather wait, I'll keep everything saved.",
+          "ATE": "Blocked until {quando}."
+        },
+        "DEMORANDO": {
+          "TITULO": "It's taking longer than usual",
+          "TEXTO": "Nothing was lost.",
+          "BOTAO": "Start over",
+          "FALA": "Tap the button and I'll start over."
+        },
+        "ENTROU_OUTRO": {
+          "TITULO": "Another phone scanned the code",
+          "TEXTO": "Your company's WhatsApp is {numero}. Use the phone with that number.",
+          "FALA": "It happens! Get your company's phone and I'll show another code.",
+          "BOTAO": "Show another code"
+        },
+        "OUTRA_PESSOA": {
+          "COM_NOME": "{nome} is connecting this WhatsApp",
+          "SEM_NOME": "Someone else is connecting this WhatsApp",
+          "ESPERA": "Waiting for them to finish",
+          "FALA": "You don't need to do anything. When they finish, I'll continue on my own."
+        },
+        "VENCEU": {
+          "TITULO": "The code expired",
+          "TEXTO": "Tap the button to see a new one.",
+          "BOTAO": "Show another code",
+          "FALA": "No problem. I'll show another one right away."
+        },
+        "VOLTAR_AO_NUMERO": "Back to the number"
+      },
+      "RESPOSTA": {
+        "OI": {
+          "TITULO": "Send a “hi” to your business",
+          "PC_1": "Now use {seu} phone, not the business one.",
+          "PC_1_SEU": "your own",
+          "PC_2": "Point the camera and tap send. The message is already written.",
+          "QR": "QR code to send a hi",
+          "OI": "hi",
+          "ESPERA": "Waiting for your “hi”",
+          "SEM_CELULAR": "I only have the business phone",
+          "FALA": "Pretend you are a customer. {agente} will answer."
+        },
+        "PEDIR": {
+          "TITULO": "Ask someone to send a “hi”",
+          "ENVIAR": "Send the link",
+          "COPIAR": "Copy the link",
+          "COPIADO": "Link copied",
+          "CONVITE": "Can you help me with a test? Tap the link and send the message that is already written: {link}",
+          "ESPERA": "Waiting for the “hi” to arrive",
+          "VOLTAR": "I have another phone here",
+          "NAO_CHEGOU": "Didn’t arrive? Check the address",
+          "FALA": "When the “hi” arrives, {agente} answers, and I show it here.",
+          "FALA_NAO_CHEGOU": "My “hi” did not arrive. Send the link to someone, and {agente} will answer.",
+          "TEXTO_ENVIAR": "Send the link to a friend or to another phone of yours. The message is already written:",
+          "TEXTO_COPIAR": "Copy the link and send it to a friend. The message is already written:",
+          "FALA_COPIOU": "Copied! Now paste it in a chat with your friend."
+        },
+        "GUIA": {
+          "TITULO": "A “hi” is on its way",
+          "ESPERA": "Sending the “hi”",
+          "FALA": "Now I will send a “hi” from my number, as a customer. Watch this."
+        },
+        "OUTRAS": {
+          "CHEGOU": "Another message arrived. Was it your test?",
+          "TITULO": "Which one is your test?",
+          "SEM_TEXTO": "Sent a file or audio",
+          "NENHUMA": "None of these",
+          "FALA": "Tap the message that you or your friend sent."
+        },
+        "CONVERSA": {
+          "SEM_TEXTO": "File or audio",
+          "CHEGOU": "The “hi” arrived!",
+          "VOCE": "You",
+          "CLIENTE": "Customer",
+          "NAO_ERA": "This was not it",
+          "FALA": "It arrived! {agente} is answering.",
+          "DE_NOVO": "Ask for the answer again",
+          "FALA_DEMORA": "Tap the button and I will ask again.",
+          "FUNCIONOU": "It worked!",
+          "SEGUNDOS": "{agente} answered in 1 second. | {agente} answered in {n} seconds.",
+          "RESPONDEU": "{agente} answered on WhatsApp.",
+          "LIGAR": "Turn {agente} on for everyone",
+          "FALA_RESPONDEU": "{agente} answered! Now just turn it on to serve all your customers.",
+          "FALA_FALTA_CHAVE": "{agente} answered! To serve all your customers, you still need your own OpenAI account, the company behind ChatGPT. I will help you.",
+          "FALA_NAO_LIGOU": "I could not turn it on right now. Tap the button again.",
+          "AINDA_NAO": "{agente} has not answered yet",
+          "FALA_INSISTIU": "Still no luck. Try again or ask support for help. I'll keep everything saved.",
+          "FALA_NAO_LIGOU_DE_NOVO": "I couldn't turn it on. Try again or ask support for help. I'll keep everything saved."
+        },
+        "LIGADO": {
+          "TITULO": "{empresa} is open for customers",
+          "TEXTO": "Turn on alerts to know when {agente} calls you.",
+          "TEXTO_SEM_AVISO": "When {agente} needs you, the conversation shows up in Conversations.",
+          "AVISOS": "Turn on alerts",
+          "VER": "See my conversations",
+          "FALA": "Done! {agente} is serving your customers."
+        },
+        "AJUDA": {
+          "ASSUNTO": "Help with the service agent on account {conta}",
+          "INTRO": "Hi! I need help getting my agent to answer on WhatsApp.",
+          "MOTIVO": {
+            "NAO_RESPONDEU": "the agent didn't answer the test, even after I asked again",
+            "NAO_LIGOU": "the agent answered the test, but I couldn't turn it on for all customers"
+          }
+        }
+      },
+      "CHAVE": {
+        "PASSO": "Step {n} of {total}",
+        "SITE": "openai.com",
+        "FIGURA": "On the OpenAI website, the {botao} button",
+        "DEPOIS": "Leave it for later",
+        "ABRIR_DE_NOVO": "Open the page again",
+        "GUARDADA": "Your key is already saved here.",
+        "ENTRAR": {
+          "TITULO": "Sign in to your OpenAI account",
+          "TEXTO": "Sign in with your Google account, at {onde}. The first time, the account is created right away.",
+          "ONDE": "Continue with Google",
+          "ABRIR": "Open OpenAI",
+          "FEITO": "I am in",
+          "FALA": "{agente} uses the intelligence of ChatGPT. You pay OpenAI only for what {agente} uses.",
+          "LIMITE": "I saved everything we did. For {agente} to answer, you still need your own OpenAI account, the company behind ChatGPT."
+        },
+        "CREDITO": {
+          "TITULO": "Add credit with your card",
+          "TEXTO": "Add your card, at {onde}. 5 dollars are enough to start.",
+          "ONDE": "Add payment details",
+          "ABRIR": "Open the credit page",
+          "FEITO": "Done",
+          "FALA": "{agente} spends from this balance when chatting. You choose how much to add."
+        },
+        "COLAR": {
+          "TITULO": "Create the key and paste it here",
+          "TEXTO": "Create a key, at {onde}, and click {depois}. Come back and paste it here.",
+          "ONDE": "Create new secret key",
+          "DEPOIS": "Copy",
+          "ABRIR": "Open the key page",
+          "CAMPO": "Your key",
+          "COLE": "Paste it here",
+          "ERRADA": "What you pasted did not work.",
+          "FALA": "This is the last one. As soon as you paste it, I check it and turn {agente} on.",
+          "FALA_CONFERINDO": "Got it. I am checking it with OpenAI. It takes a few seconds.",
+          "FALA_ERRADA": "Copy the whole key, or create another one, and paste it here.",
+          "FALA_SEM_REDE": "The internet failed on the way. I am already trying again.",
+          "BOTAO": "Paste the key",
+          "FALA_LIMITE": "This is the last one. As soon as you paste it, I check it and carry on."
+        },
+        "sem_credito": {
+          "TITULO": "You still need to add credit",
+          "BOTAO": "Add credit",
+          "OUTRA": "Paste another key",
+          "FALA": "The key is right, you just need credit at OpenAI. Add 5 dollars and I carry on by myself.",
+          "ESPERA": "Waiting for the credit"
+        },
+        "sem_resposta": {
+          "TITULO": "I am checking your key",
+          "FALA": "OpenAI is taking a while to answer. If you need to leave, go ahead: I carry on by myself."
+        },
+        "CONVERSAS": "See my conversations",
+        "NO_TEXTO": "(OpenAI key)"
+      }
     }
   }
 }

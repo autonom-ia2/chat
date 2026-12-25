@@ -1,0 +1,236 @@
+require 'rails_helper'
+
+# O mesmo pedido em duas conversas da mesma pessoa (#4085): dois cartões nunca viram dois envios.
+RSpec.describe Autonomia::Guide::OutrasConversas do
+  let(:conta) { create(:account) }
+  let(:pessoa) { create(:user, account: conta, role: :administrator) }
+  let(:caixa) { create(:inbox, account: conta, channel: create(:channel_sms, account: conta)) }
+  let(:saidas) { [] }
+
+  before do
+    plataforma = instance_double(Autonomia::Guide::Acoes)
+    allow(plataforma).to receive(:executar) do |_acao, dados|
+      saidas << dados[:corpo].slice(:title, :scheduled_at).values.compact.join(' ')
+      if dados[:corpo][:title]
+        create(:campaign, account: conta, inbox: caixa, title: dados[:corpo][:title], audience: [{ type: 'Label', id: 1 }],
+                          scheduled_at: 1.day.from_now)
+      end
+      Autonomia::Guide::Acoes::Resultado.new(ok: true, mensagem: 'Pronto.')
+    end
+    allow(Autonomia::Guide::Acoes).to receive(:new).and_return(plataforma)
+  end
+
+  def campanha(titulo = 'Natal', hora: 'dia 25', inbox_id: caixa.id, nome: 'POST campaigns')
+    { nome: nome, dados: { caminho: {}, corpo: { 'title' => titulo, 'inbox_id' => inbox_id, 'scheduled_at' => hora } },
+      descricao: { frase: "#{titulo} #{hora}" } }
+  end
+
+  # A pergunta numa conversa nova, respondida com estas propostas.
+  def propor(*acoes, quem: pessoa, onde: nil)
+    onde ||= Autonomia::Guide::Conversa.create!(account: conta, user: quem, titulo: 'x')
+    turno = Autonomia::Guide::Turno.abrir(conversa: onde, pedido_id: SecureRandom.uuid, pergunta: 'x', tela: 'home')
+    Autonomia::Guide::Turno.concluir(turno.pedido_id, { text: 'O cartão está pronto.', available: true,
+                                                        acao: Autonomia::Guide::FilaDeAcoes.montar(acoes) }, {})
+    turno.reload
+  end
+
+  def pedido(turno) = { acao: turno.acao['nome'], dados: turno.acao['dados'].deep_symbolize_keys, pedido_id: turno.pedido_id }
+  def confirmada(turno) = Autonomia::Guide::AcaoConfirmada.new(account: conta, user: pessoa, account_user: nil, pedido: pedido(turno))
+  def tocar(turno) = confirmada(turno).perform
+  def na_tela(turno) = Autonomia::Guide::Conversa.find(turno.conversation_id).para_tela['turnos']
+
+  it 'a nova toma o lugar da antiga: só ela sai, e o toque na antiga leva à conversa nova', :aggregate_failures do
+    antiga = propor(campanha)
+    nova = propor(campanha(hora: 'dia 26'))
+
+    expect(tocar(antiga).to_h).to include(estado: 'corrigida', conversa_id: nova.conversation_id)
+    expect(saidas).to be_empty
+    expect(na_tela(antiga).first.dig('acao', 'mudou')).to eq('conversa_id' => nova.conversation_id)
+    tocar(nova)
+    tocar(antiga)
+    expect(saidas).to eq(['Natal dia 26'])
+  end
+
+  it 'as que esperavam atrás da antiga seguem na conversa dela', :aggregate_failures do
+    antiga = propor(campanha, campanha('Aviso'))
+    nova = propor(campanha)
+
+    expect(na_tela(antiga).last).to include('acao_estado' => nil, 'acao' => hash_including('descricao' => { 'frase' => 'Aviso dia 25' }))
+    expect(nova.acao).not_to include('fila', 'no_lugar_de')
+  end
+
+  it 'a que ainda esperava a vez some da fila de lá, sem deixar um cartão a mais', :aggregate_failures do
+    antiga = propor(campanha('Aviso'), campanha)
+    propor(campanha)
+
+    expect(na_tela(antiga).size).to eq(1)
+    expect(na_tela(antiga).first.dig('acao', 'fila', 'proximas')).to be_blank
+  end
+
+  it 'a antiga já confirmada: a nova chega parada, diz isso e leva à campanha que existe', :aggregate_failures do
+    tocar(propor(campanha))
+    nova = propor(campanha(hora: 'dia 26'))
+
+    expect(nova.acao).to include('ja_foi' => true)
+    expect(nova.acao['onde_ver']).to include('route_name' => 'campaigns_journey_result',
+                                             'params' => { 'channel' => 'sms', 'campaignId' => conta.campaigns.last.display_id.to_s })
+    expect(nova.resposta).to eq(I18n.t('autonomia.guide.ja_foi'))
+    expect(saidas).to eq(['Natal dia 25'])
+  end
+
+  it 'as duas já confirmadas: a fala conta das duas' do
+    tocar(propor(campanha))
+    tocar(propor(campanha('Páscoa')))
+
+    expect(propor(campanha, campanha('Páscoa')).resposta).to eq(I18n.t('autonomia.guide.ja_foram'))
+  end
+
+  it 'a campanha confirmada foi apagada: pedir de novo é um pedido novo' do
+    tocar(propor(campanha))
+    conta.campaigns.destroy_all
+
+    expect(propor(campanha).acao).not_to have_key('ja_foi')
+  end
+
+  # O cartão antigo convidava a pedir de novo, e o que a pessoa já tinha confirmado saía outra vez.
+  it 'confirmou na conversa nova e a apagou: a antiga leva à campanha, e pedir de novo chega parado', :aggregate_failures do
+    antiga = propor(campanha)
+    nova = propor(campanha)
+    tocar(nova)
+    nova.conversa.destroy!
+    tela = hash_including('route_name' => 'campaigns_journey_result')
+
+    expect(tocar(antiga).to_h).to include(estado: 'corrigida', conversa_id: nil, tela: tela)
+    expect(na_tela(antiga).first.dig('acao', 'mudou')).to match('onde_ver' => tela)
+    expect(propor(campanha, onde: antiga.conversa).acao).to include('ja_foi' => true, 'onde_ver' => tela)
+    expect(propor(campanha).acao).to include('ja_foi' => true)
+    expect(saidas.size).to eq(1)
+  end
+
+  it 'com outra de mesmo nome feita por um colega, leva à que a pessoa confirmou' do
+    tocar(propor(campanha))
+    dela = conta.campaigns.last
+    travel_to(1.minute.from_now) { create(:campaign, account: conta, inbox: caixa, title: 'Natal', audience: [{ type: 'Label', id: 1 }]) }
+
+    expect(propor(campanha).acao.dig('onde_ver', 'params', 'campaignId')).to eq(dela.display_id.to_s)
+  end
+
+  it 'apagada a conversa do meio, a primeira ainda sabe o que foi confirmado na última' do
+    antiga = propor(campanha)
+    do_meio = propor(campanha)
+    ultima = propor(campanha)
+    do_meio.conversa.destroy!
+    tocar(ultima)
+    ultima.conversa.destroy!
+
+    expect(propor(campanha, onde: antiga.conversa).acao).to include('ja_foi' => true)
+  end
+
+  it 'o "Mandar outra vez" que falhou não faz esquecer a que já saiu' do
+    antiga = propor(campanha)
+    nova = propor(campanha)
+    tocar(nova)
+    nova.conversa.destroy!
+    de_novo = propor(campanha)
+    allow(Autonomia::Guide::Acoes).to receive(:new).and_return(
+      instance_double(Autonomia::Guide::Acoes, executar: Autonomia::Guide::Acoes::Resultado.new(ok: false, mensagem: 'Não deu.'))
+    )
+    travel_to(1.minute.from_now) { tocar(de_novo) }
+    de_novo.conversa.destroy!
+
+    expect(propor(campanha, onde: antiga.conversa).acao).to include('ja_foi' => true)
+  end
+
+  it 'apagou a conversa nova sem confirmar: a campanha de um colega não vale por ela', :aggregate_failures do
+    antiga = propor(campanha)
+    propor(campanha).conversa.destroy!
+    create(:campaign, account: conta, inbox: caixa, title: 'Natal', audience: [{ type: 'Label', id: 1 }])
+
+    expect(na_tela(antiga).first.dig('acao', 'mudou')).to eq({})
+    expect(propor(campanha).acao).not_to have_key('ja_foi')
+  end
+
+  it 'o que só muda um registro pergunta de novo: mandar agora a agendada, e desligar outra vez', :aggregate_failures do
+    email = 'POST email_campaigns/campaigns/:id/'
+    id = create(:email_campaign, account: conta).id.to_s
+    muda = ->(nome, corpo) { { nome: nome, dados: { caminho: { 'id' => id }, corpo: corpo }, descricao: { frase: 'x' } } }
+    [["#{email}schedule", { 'scheduled_at' => 'dia 25' }], ['POST autonomia/automacoes/:id/desligar', {}],
+     ['POST relacionamentos/etiqueta', { 'etiqueta' => 'vip' }]].each do |nome, corpo|
+      tocar(propor(muda.call(nome, corpo)))
+      expect(propor(muda.call(nome, corpo)).acao).not_to have_key('ja_foi')
+    end
+    expect(propor(muda.call("#{email}send_now", {})).acao).not_to have_key('ja_foi')
+  end
+
+  it 'a confirmada há dias, que já saiu, não segura a de mesmo nome' do
+    travel_to(8.days.ago) { tocar(propor(campanha)) }
+
+    expect(propor(campanha).acao).not_to have_key('ja_foi')
+  end
+
+  it 'depois do "Não", o botão que ficou no cartão antigo também não manda', :aggregate_failures do
+    [nil, :mesma].each do |onde|
+      antiga = propor(campanha(onde.to_s.presence || 'Natal'))
+      confirmada(antiga).recusar
+      propor(campanha(onde.to_s.presence || 'Natal'), onde: (antiga.conversa if onde))
+
+      expect(tocar(antiga).estado).to eq('corrigida')
+    end
+    expect(saidas).to be_empty
+  end
+
+  it 'a mesma campanha, por outro caminho, é a mesma' do
+    antiga = propor(campanha)
+    propor(campanha(nome: 'POST campaign_journey/campaigns'))
+
+    expect(antiga.reload).to be_corrigida
+  end
+
+  it 'outra campanha, outra caixa e outra pessoa não mexem na antiga', :aggregate_failures do
+    antiga = propor(campanha)
+    novas = [propor(campanha('Páscoa')), propor(campanha(inbox_id: 0)), propor(campanha, quem: create(:user, account: conta, role: :administrator))]
+
+    expect(antiga.reload.acao_estado).to be_nil
+    expect(antiga).not_to be_corrigida
+    expect(novas.map(&:acao)).to all(satisfy { |acao| !acao.key?('ja_foi') })
+  end
+
+  it 'trocada duas vezes, leva à última; apagada a conversa dela, diz sem levar', :aggregate_failures do
+    antiga = propor(campanha)
+    propor(campanha)
+    ultima = propor(campanha)
+
+    expect(tocar(antiga).conversa_id).to eq(ultima.conversation_id)
+    ultima.conversa.destroy!
+    expect(tocar(antiga).to_h).to include(estado: 'corrigida', conversa_id: nil)
+    expect(na_tela(antiga).first.dig('acao', 'mudou')).to eq({})
+  end
+
+  describe 'o erro no meio da troca' do
+    def falhar(vezes)
+      faltam = vezes
+      allow(Autonomia::Guide::TrocaNaFila).to receive(:no_desfecho).and_wrap_original do |metodo, *args|
+        raise ActiveRecord::LockWaitTimeout if (faltam -= 1) >= 0
+
+        metodo.call(*args)
+      end
+    end
+
+    it 'grava na segunda vez, sem a pessoa perceber', :aggregate_failures do
+      antiga = propor(campanha)
+      falhar(1)
+
+      expect(propor(campanha).acao).to be_present
+      expect(antiga.reload).to be_corrigida
+    end
+
+    it 'falhou de novo: nada fica pela metade, e o cartão antigo continua valendo', :aggregate_failures do
+      antiga = propor(campanha)
+      falhar(2)
+
+      expect(propor(campanha).acao).to be_nil
+      expect(tocar(antiga).estado).to eq('feita')
+      expect(saidas.size).to eq(1)
+    end
+  end
+end

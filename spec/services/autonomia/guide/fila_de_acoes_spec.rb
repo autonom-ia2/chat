@@ -363,6 +363,27 @@ RSpec.describe Autonomia::Guide::FilaDeAcoes do
         expect(saidas).to eq(['Natal'])
       end
 
+      it 'a parada cuja hora passou no toque volta a perguntar, com os botões, ao reabrir', :aggregate_failures do
+        passar_a_hora(antiga)
+        contexto_de_agora.propor(nome: 'POST campaigns', dados: { caminho: {}, corpo: { 'title' => 'Natal' } },
+                                 descricao: { frase: 'Natal às 15h', marcada: { ate: 1.hour.from_now.iso8601, pedido: 'Outra hora.' } })
+        turno = Autonomia::Guide::Turno.abrir(conversa: conversa, pedido_id: SecureRandom.uuid, pergunta: 'às 15h', tela: 'home')
+        travel(1.second) { tocar(antiga) }
+        Autonomia::Guide::Turno.concluir(turno.pedido_id, { text: 'Confira.', available: true, acao: contexto_de_agora.proposta }, {})
+        nova = turno.reload
+        expect(nova.acao).to include('ja_foi' => true)
+        pedido = { acao: nova.acao['nome'], dados: nova.acao['dados'].deep_symbolize_keys, pedido_id: nova.pedido_id }
+
+        travel(2.hours) do
+          desfecho = Autonomia::Guide::AcaoConfirmada.new(account: conta, user: pessoa, account_user: nil, pedido: pedido).perform
+          expect(desfecho.estado).to eq('hora_passou')
+        end
+
+        expect(saidas).to eq(['Natal'])
+        expect(nova.reload.acao).not_to have_key('ja_foi')
+        expect(nova.acao.dig('descricao', 'conserto', 'agora')).to be(true)
+      end
+
       # Com outra atrás, tocar em "Escolher outra hora" guarda o "Não" da antiga, e a próxima aparece.
       it 'na que a tela já recusou para mostrar a próxima, também não sai nada', :aggregate_failures do
         passar_a_hora(antiga)
@@ -467,7 +488,7 @@ RSpec.describe Autonomia::Guide::FilaDeAcoes do
 
     it 'a que esperava com o mesmo nome e a mesma caixa também continua: só uma proposta voltou', :aggregate_failures do
       passar_a_hora(antiga)
-      outra = { 'nome' => 'POST campaigns', 'dados' => { 'caminho' => {}, 'corpo' => { 'title' => 'Natal' } },
+      outra = { 'nome' => 'POST campaigns', 'dados' => { 'caminho' => {}, 'corpo' => { 'title' => 'Natal', 'message' => 'Outra' } },
                 'descricao' => { 'frase' => 'Natal para outro público', 'conserto' => { 'falta' => 'Falta o público.' } } }
       esperava = turno_de('Apagar a caixa')
       esperava.update!(acao: esperava.acao.merge(outra))
@@ -501,7 +522,7 @@ RSpec.describe Autonomia::Guide::FilaDeAcoes do
         _nova, acao = responder_de_novo
 
         expect(frases(acao)).to eq(['Natal da 9, completa', 'Natal da 8, completa'])
-        expect(acao['no_lugar_de']).to eq([antiga.pedido_id])
+        expect(acao['no_lugar_de']).to contain_exactly(antiga.pedido_id, esperava.pedido_id)
         expect(esperava.reload).to be_trocada
       end
 

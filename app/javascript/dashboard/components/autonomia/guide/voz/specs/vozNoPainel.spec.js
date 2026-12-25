@@ -12,8 +12,10 @@ import { BUS_EVENTS } from 'shared/constants/busEvents';
 import { emitter } from 'shared/helpers/mitt';
 import AutonomiaGuideContainer from '../../AutonomiaGuideContainer.vue';
 import GuiaNaTela from '../../GuiaNaTela.vue';
+import { useTelaComGuia } from '../../telaComGuia';
 import { acompanharTelaEmUso } from '../../telaEmUso';
 import { useVozDoGuia } from '../useVozDoGuia';
+import { usePainelDoGuia } from 'dashboard/composables/usePainelDoGuia';
 import VozNaTela from '../VozNaTela.vue';
 import MicrofoneDesligado from '../MicrofoneDesligado.vue';
 import GuideResposta from '../../GuideResposta.vue';
@@ -21,33 +23,44 @@ import GuideResposta from '../../GuideResposta.vue';
 // #4086 — a conversa por voz dentro do painel e da tela de verdade: só o GPT-Live, o microfone e a rede são de mentira.
 const falso = vi.hoisted(() => ({
   push: vi.fn(),
-  rota: { name: 'home', path: '/app/accounts/1/home', meta: {}, params: {} },
+  rota: {
+    name: 'home',
+    path: '/app/accounts/1/home',
+    meta: {},
+    params: {},
+    query: {},
+  },
   ligarVoz: vi.fn(),
   pedirMicrofone: vi.fn(),
 }));
 vi.mock('vue-i18n', () => ({
   // A ação que a voz apresenta aparece, para conferir de qual delas ela fala; e o botão que ela manda tocar de novo.
   useI18n: () => ({
-    t: (chave, { acao, acoes, botao } = {}) => {
-      const dentro = acao || acoes || (chave.endsWith('.NAO_FOI') && botao);
+    t: (chave, { acao, acoes, mudou, botao } = {}) => {
+      const dentro =
+        acao || acoes || mudou || (chave.endsWith('.NAO_FOI') && botao);
       return dentro ? `${chave}(${dentro})` : chave;
     },
     locale: { value: 'pt_BR' },
   }),
   I18nT: { template: '<span />' },
 }));
-vi.mock('vue-router', () => ({
-  NavigationFailureType: { duplicated: 16 },
-  isNavigationFailure: () => false,
-  useRoute: () => falso.rota,
-  useRouter: () => ({
-    resolve: () => ({ matched: [{}], path: '/x' }),
-    currentRoute: { value: { path: '/app/accounts/1/home' } },
-    push: falso.push,
-    replace: vi.fn(),
-    afterEach: () => () => {},
-  }),
-}));
+vi.mock('vue-router', async () => {
+  const { reactive } = await vi.importActual('vue');
+  falso.rota = reactive(falso.rota);
+  return {
+    NavigationFailureType: { duplicated: 16 },
+    isNavigationFailure: () => false,
+    useRoute: () => falso.rota,
+    useRouter: () => ({
+      resolve: () => ({ matched: [{}], path: '/x' }),
+      currentRoute: { value: { path: '/app/accounts/1/home' } },
+      push: falso.push,
+      replace: vi.fn(),
+      afterEach: () => () => {},
+    }),
+  };
+});
 vi.mock('dashboard/composables', () => ({ useAlert: vi.fn() }));
 vi.mock('dashboard/composables/useAccount', () => ({
   useAccount: () => ({
@@ -209,6 +222,34 @@ describe('a conversa por voz no painel do Guia', () => {
     await flushPromises();
     await tocar('[data-conversar]');
   };
+
+  it('entrou nos Primeiros passos conversando: a barra e o painel saem, e o microfone desliga', async () => {
+    const parar = vi.fn();
+    falso.pedirMicrofone.mockResolvedValue({
+      getTracks: () => [{ stop: parar }],
+      getAudioTracks: () => [],
+    });
+    responder();
+    await conversar();
+    expect(estado.situacao).toBe('ligada');
+
+    mockAberto.value = true;
+    const passos = montar({
+      template: '<div />',
+      setup: () => useTelaComGuia(),
+    });
+    await flushPromises();
+    expect(estado.situacao).toBe('desligada');
+    expect(parar).toHaveBeenCalled();
+    expect(naTela('[data-frase]')).toBeNull();
+    expect(naTela('[data-conversar]')).toBeNull();
+
+    montados = montados.filter(montado => montado !== passos);
+    passos.unmount();
+    await flushPromises();
+    expect(estado.situacao).toBe('desligada');
+    expect(naTela('[data-conversar]')).not.toBeNull();
+  });
 
   it('escreveu sem internet e mudou de seleção: o Guia recebe a de quando ela pediu, também no "Tentar de novo"', async () => {
     const ids = ref([1, 2, 3]);
@@ -668,6 +709,32 @@ describe('a conversa por voz no painel do Guia', () => {
       expect(naTela('[data-barra-da-voz]')).not.toBeNull();
       expect(contar).toHaveBeenLastCalledWith('GUIA_VOZ.PARA_A_VOZ.NO_PAINEL');
     });
+
+    it.each([
+      ['MOVED', { conversa_id: 12 }],
+      ['MOVED_DONE', { tela: { route_name: 'x', params: {} } }],
+      ['MOVED_GONE', {}],
+    ])(
+      'o pedido mudou em outra conversa (%s): a voz diz o mesmo que a tela, e o painel abre',
+      async (frase, resposta) => {
+        AutonomiaGuideAPI.executarAcao.mockReset().mockRejectedValueOnce({
+          response: {
+            status: 409,
+            data: { acao_estado: 'corrigida', error: 'x', ...resposta },
+          },
+        });
+        await conversar();
+        await propor();
+        store.definirConversa(9);
+        expect(usePainelDoGuia().aberto.value).toBe(false);
+        contar.mockClear();
+        await tocar('[data-pode-fazer]');
+        expect(contar.mock.calls).toEqual([
+          [`GUIA_VOZ.PARA_A_VOZ.MUDOU(AUTONOMIA_GUIDE.ACTION.${frase})`],
+        ]);
+        expect(usePainelDoGuia().aberto.value).toBe(true);
+      }
+    );
 
     describe('a campanha no painel', () => {
       const CAMPANHA = {
@@ -1234,7 +1301,7 @@ describe('a conversa por voz no painel do Guia', () => {
             await flushPromises();
           };
 
-          it('a corrigida chega parada: a voz não manda tocar, e "Quero as duas" conta só no que deu', async () => {
+          it('a corrigida chega parada: a voz não manda tocar, e "Mandar outra vez" conta só no que deu', async () => {
             await dizerAHora(daFila('Natal', 1, { fila: null, ja_foi: true }));
             const { id } = store.messages.at(-1);
             contar.mockClear();
@@ -1321,6 +1388,58 @@ describe('a conversa por voz no painel do Guia', () => {
             expect(doCartao(semPublico.rotulo)).toBeDefined();
           });
         });
+
+        it.each([
+          ['a corrigida chega antes de a antiga sair', false],
+          ['a antiga sai primeiro', true],
+        ])(
+          'disse a nova hora com outra na fila, e %s: a voz não diz que deixou como está',
+          async (_, saiAntes) => {
+            const campanha = title => ({
+              ...CAMPANHA,
+              dados: { corpo: { title } },
+            });
+            await tocarTarde({
+              ...campanha('Natal'),
+              fila: {
+                posicao: 1,
+                total: 2,
+                proximas: [
+                  {
+                    ...campanha('Ano novo'),
+                    pedido_id: 'p2',
+                    fila: { posicao: 2, total: 2 },
+                  },
+                ],
+              },
+            });
+            const antiga = store.messages.find(({ acao }) => acao);
+            store.addUserMessage('Amanhã às 15h');
+            await flushPromises();
+            contar.mockClear();
+            const trocar = () => {
+              antiga.acaoSubstituida = true;
+              store.marcarAcao(antiga.id, 'cancelada');
+            };
+            if (saiAntes) trocar();
+            store.addAssistantMessage({
+              content: 'Confira.',
+              acao: campanha('Natal'),
+              pedidoId: 'p3',
+            });
+            if (!saiAntes) trocar();
+            await flushPromises();
+            // Um assunto por vez: primeiro a corrigida, e a próxima só depois dela.
+            expect(contar.mock.calls).toEqual([
+              ['GUIA_VOZ.PARA_A_VOZ.NO_PAINEL'],
+            ]);
+            store.marcarAcao(store.messages.at(-1).id, 'cancelada');
+            await flushPromises();
+            expect(contar.mock.calls.at(-1)[0]).toContain(
+              'GUIA_VOZ.PARA_A_VOZ.PROXIMA'
+            );
+          }
+        );
 
         const internet = async (olhar, ligada) => {
           olhar.mockReturnValue(ligada);

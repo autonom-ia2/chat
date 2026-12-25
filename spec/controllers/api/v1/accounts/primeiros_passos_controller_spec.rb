@@ -71,6 +71,117 @@ RSpec.describe 'Primeiros passos com o Guia', type: :request do
     expect(etapa('empresa', conta: 'É a de Curitiba')).to include('situacao' => 'clara')
   end
 
+  describe 'quando ela responde com o CNPJ ou o site' do
+    let(:cnpj) { '81.403.412/0001-74' }
+
+    def a_frase(diz)
+      allow(Onboarding::Montagem::DizOQueFaz).to receive(:new).and_return(instance_double(Onboarding::Montagem::DizOQueFaz, perform: diz))
+    end
+
+    it 'o CNPJ que abre resolve sozinho, mesmo com candidatas na tela' do
+      descoberta(:duvida, achada.candidata, achada.candidata)
+      etapa('empresa')
+      allow(Onboarding::Montagem::Escolha).to receive(:new).and_raise('não era para comparar')
+      descoberta(:clara, achada)
+
+      expect(etapa('empresa', conta: cnpj)).to include('situacao' => 'clara')
+      expect(Onboarding::Empresa::Descoberta).to have_received(:new).with(hash_including(resposta: { cnpj: '81403412000174' }))
+    end
+
+    # Como a transcrição do áudio o traz, com letras (o formato novo) e com um dígito errado.
+    ['81.403.412/0001-74', '81403412000174', '81 403 412 0001 74', '12.ABC.345/01DE-35', '12.ABC.345/01DE-36',
+     '81.403.412/0001-75'].each do |numero|
+      it "o CNPJ #{numero} que não abre não monta nada, nem se vier de novo", :aggregate_failures do
+        descoberta(:nada)
+        2.times { expect(etapa('empresa', conta: numero)).to eq('situacao' => 'nada', 'achadas' => [], 'nao_abriu' => 'cnpj') }
+        expect(etapa('montar')).to eq('empresa' => nil, 'montado' => nil)
+
+        expect(etapa('empresa', conta: 'Vendo pneu usado')).to include('situacao' => 'clara')
+      end
+    end
+
+    it 'o site que não abre não monta nada', :aggregate_failures do
+      descoberta(:nada)
+
+      expect(etapa('empresa', conta: 'https://www.pneussul.com.br/contato')).to include('situacao' => 'nada', 'nao_abriu' => 'site')
+      expect(etapa('montar')['montado']).to be_nil
+    end
+
+    it 'o site sozinho que leva a uma empresa a confirmar vira a pergunta' do
+      descoberta(:duvida, achada.candidata)
+
+      expect(etapa('empresa', conta: 'pneussul.com.br')).to include('situacao' => 'duvida', 'achadas' => [include('nome' => 'Pneus Sul')])
+    end
+
+    ['Vendo pneu usado, é a 81.403.412/0001-74.', 'Meu CNPJ é 81 403 412 0001 74, da Loja 24',
+     'Pneu aro 13. É 81 403 412 barra 0001 traço 74, da Loja 24'].each do |frase|
+      it "acha o CNPJ no meio de '#{frase}'" do
+        descoberta(:clara, achada)
+        etapa('empresa', conta: frase)
+
+        expect(Onboarding::Empresa::Descoberta).to have_received(:new).with(hash_including(resposta: { cnpj: '81403412000174' }))
+      end
+    end
+
+    ['Meu CNPJ é 81.403.412/0001-74', 'meu cnpj é 81 403 412 0001 7', '81.403.412/0001-74 pneussul.com.br'].each do |frase|
+      it "'#{frase}' que não abre não diz o que a empresa faz: a pergunta volta" do
+        descoberta(:nada)
+        a_frase(false)
+
+        expect(etapa('empresa', conta: frase)).to eq('situacao' => 'nada', 'achadas' => [], 'nao_abriu' => 'cnpj')
+      end
+    end
+
+    it 'acha o CNPJ com letras ditado no meio da frase' do
+      descoberta(:clara, achada)
+      etapa('empresa', conta: 'Meu CNPJ é 12 ABC 345 barra 01DE traço 35')
+
+      expect(Onboarding::Empresa::Descoberta).to have_received(:new).with(hash_including(resposta: { cnpj: '12ABC34501DE35' }))
+    end
+
+    it 'o que ainda estava na fila quando ela desistiu não troca a resposta nova', :aggregate_failures do
+      descoberta(:clara, achada)
+      post base, params: { etapa: 'empresa', conta: cnpj }, headers: admin.create_new_auth_token, as: :json
+      antigo = response.parsed_body['id']
+      delete base, headers: admin.create_new_auth_token, as: :json
+      descoberta(:nada)
+      etapa('empresa', conta: 'Vendo bolo')
+      descoberta(:clara, achada)
+      Crm::Ai::InteractiveJob.perform_now(antigo)
+
+      expect(Onboarding::Montagem::Ficha.new(account.reload).identidade).to eq('nome' => 'Pneus Sul', 'conta' => 'Vendo bolo')
+    end
+
+    it 'o site apresentado numa frase volta à pergunta, ou à empresa a confirmar', :aggregate_failures do
+      a_frase(false)
+      descoberta(:nada)
+      expect(etapa('empresa', conta: 'O site é pneussul.com.br')).to include('situacao' => 'nada', 'nao_abriu' => 'site')
+
+      descoberta(:duvida, achada.candidata)
+      expect(etapa('empresa', conta: 'O site é pneussul.com.br')).to include('situacao' => 'duvida')
+    end
+
+    it 'no meio da frase e sem abrir, vale o que ela contou' do
+      descoberta(:nada)
+      a_frase(true)
+
+      expect(etapa('empresa', conta: "Vendo pneu usado, CNPJ #{cnpj}")).to eq(
+        'situacao' => 'clara', 'achadas' => [{ 'nome' => 'Pneus Sul', 'conta' => "Vendo pneu usado, CNPJ #{cnpj}" }]
+      )
+    end
+
+    it 'um número curto ainda escolhe a candidata' do
+      descoberta(:duvida, achada.candidata, achada.candidata)
+      etapa('empresa')
+      allow(Onboarding::Montagem::Escolha).to receive(:new) do |candidatas:, **|
+        instance_double(Onboarding::Montagem::Escolha, perform: candidatas.last)
+      end
+      descoberta(:nada)
+
+      expect(etapa('empresa', conta: '2')).to include('situacao' => 'clara')
+    end
+  end
+
   it 'escolhe a candidata tocada na lista' do
     descoberta(:duvida, achada.candidata, Onboarding::Empresa::Achada.new(nome: 'Pneus Sul', cidade: 'Londrina', uf: 'PR'))
     etapa('empresa')
@@ -161,5 +272,40 @@ RSpec.describe 'Primeiros passos com o Guia', type: :request do
     post base, params: { etapa: 'apagar' }, headers: admin.create_new_auth_token, as: :json
 
     expect(response).to have_http_status(:unprocessable_entity)
+  end
+
+  it 'o WhatsApp conectou: o horário da empresa passa a valer nele' do
+    descoberta(:clara, achada)
+    etapa('empresa')
+    etapa('montar')
+    caixa = create(:inbox, account: account)
+
+    expect(etapa('conectou', caixa: caixa.id)).to eq({})
+    expect(caixa.reload.working_hours_enabled).to be(true)
+  end
+
+  describe 'o que ela diz enquanto conecta o WhatsApp' do
+    def resposta(dados)
+      allow(Onboarding::Conexao::Pedido).to receive(:new).and_return(instance_double(Onboarding::Conexao::Pedido, perform: dados))
+    end
+
+    it 'diz para onde a tela vai', :aggregate_failures do
+      resposta('ir' => 'codigo', 'numero' => '', 'fala' => 'Sem problema.')
+
+      expect(etapa('conectar', pedido: 'Não consegui ler', tela: 'qr', oficial: true))
+        .to eq('ir' => 'codigo', 'numero' => '', 'fala' => 'Sem problema.')
+      expect(Onboarding::Conexao::Pedido).to have_received(:new).with(hash_including(tela: 'qr', oficial: true, pedido: 'Não consegui ler'))
+    end
+
+    it 'sobre o que já está montado, corrige e fica na mesma tela', :aggregate_failures do
+      descoberta(:clara, achada)
+      etapa('empresa')
+      etapa('montar')
+      resposta('ir' => 'montagem', 'numero' => '', 'fala' => '')
+
+      retorno = etapa('conectar', pedido: 'Quero que ela se chame Lu', tela: 'qr')
+      expect(retorno['ir']).to eq('fica')
+      expect(retorno).to include('montado', 'mudou')
+    end
   end
 end

@@ -137,7 +137,16 @@ Rails.application.routes.draw do
           # Tela inicial da caixa (#1801): o resumo do dia, só leitura.
           get 'tela_inicial/resumo', to: 'tela_inicial#resumo'
           # Primeiros passos junto com o Guia (#4087): a empresa, a montagem, a correção e o ensaio.
-          resource :primeiros_passos, only: [:show, :create, :destroy], controller: 'primeiros_passos'
+          resource :primeiros_passos, only: [:show, :create, :destroy], controller: 'primeiros_passos' do
+            # O "oi" que o agente responde antes de ser ligado.
+            resource :teste, only: [:show, :create, :update], module: 'primeiros_passos', controller: 'testes' do
+              post :tentar
+              post :mandar
+              post :ligar
+            end
+            # A chave da OpenAI da pessoa, para o agente atender todos.
+            resource :chave, only: [:create], module: 'primeiros_passos', controller: 'chaves'
+          end
           # Trilha de onboarding (épico #485): progresso pelo estado real da conta.
           resources :onboarding_progress, only: [:index], path: 'onboarding/progress' do
             member do

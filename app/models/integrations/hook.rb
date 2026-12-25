@@ -199,9 +199,14 @@ class Integrations::Hook < ApplicationRecord
   end
 
   def validate_openai_api_key
-    return if Integrations::Openai::KeyValidator.valid?(settings_api_key(settings))
+    return if Integrations::Openai::KeyValidator.valid?(settings_api_key(settings), endpoint: endereco_da_chave)
 
     errors.add(:base, I18n.t('errors.openai.invalid_api_key'))
+  end
+
+  # #4087: a chave da conta é usada na OpenAI (Crm::Ai::CredentialResolver), e não no endereço da instalação.
+  def endereco_da_chave
+    'https://api.openai.com' if crm_kanban_ai? && settings_value(settings, 'api_base').blank?
   end
 
   def validate_cloudflare_realtimekit_credentials

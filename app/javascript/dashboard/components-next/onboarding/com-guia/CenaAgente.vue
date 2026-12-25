@@ -1,6 +1,8 @@
 <script setup>
 import { computed, nextTick, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
+import BalaoDaConversa from './BalaoDaConversa.vue';
+import EscrevendoNaConversa from './EscrevendoNaConversa.vue';
 import { useAparecer } from './useAparecer';
 import { tempoDeLeitura } from './leitura';
 
@@ -62,9 +64,6 @@ watch(visiveis, async lista => {
   if (!el) return;
   emit('apontar', { el, x: 0.5 });
 });
-
-const BALAO =
-  'mb-0 w-fit max-w-[90%] whitespace-pre-line break-words rounded-2xl px-3 py-2 text-base text-n-slate-12 motion-safe:animate-fade-in-up md:max-w-[80%] md:px-4 md:py-3';
 </script>
 
 <template>
@@ -92,42 +91,19 @@ const BALAO =
       </div>
     </div>
     <div class="mt-4 flex flex-col gap-2 md:mt-6 md:gap-3 md:baixa:mt-0">
-      <p
+      <BalaoDaConversa
         v-for="(mensagem, indice) in visiveis"
         :key="indice"
-        :ref="el => (baloes[indice] = el)"
-        :class="[
-          BALAO,
+        :ref="balao => (baloes[indice] = balao?.$el)"
+        :do-agente="mensagem.doAgente"
+        :quem="
           mensagem.doAgente
-            ? 'self-end bg-n-blue-3 rounded-ee'
-            : 'self-start bg-n-slate-3 rounded-es dark:md:bg-n-solid-3',
-        ]"
-      >
-        <small
-          class="hidden text-[0.8125rem] font-semibold text-n-slate-11 md:block"
-        >
-          {{
-            mensagem.doAgente
-              ? agente.nome
-              : t('ONBOARDING_TRAIL.COM_GUIA.AGENTE.CLIENTE')
-          }}
-        </small>
-        {{ mensagem.texto }}
-      </p>
-      <p
-        v-if="escrevendo"
-        class="mb-0 flex h-11 items-center gap-1 self-end rounded-2xl rounded-ee bg-n-blue-3 px-4"
-      >
-        <span class="sr-only">
-          {{ t('ONBOARDING_TRAIL.COM_GUIA.AGENTE.ESCREVENDO') }}
-        </span>
-        <span
-          v-for="ponto in 3"
-          :key="ponto"
-          class="size-1.5 rounded-full bg-n-slate-11 motion-safe:animate-pulse"
-          aria-hidden="true"
-        />
-      </p>
+            ? agente.nome
+            : t('ONBOARDING_TRAIL.COM_GUIA.AGENTE.CLIENTE')
+        "
+        :texto="mensagem.texto"
+      />
+      <EscrevendoNaConversa v-if="escrevendo" />
     </div>
   </div>
 </template>

@@ -68,6 +68,15 @@ export const passouNaFrente = (messages, { acao }) => {
   );
 };
 
+// #4085 — o toque foi num cartão cujo pedido mudou: onde está o que vale, igual na tela e na voz.
+export const fraseDeQueMudou = ({ acao: { mudou } }) => {
+  if (!mudou) return 'GUIA_VOZ.MUDOU';
+  if (mudou.conversa_id) return 'AUTONOMIA_GUIDE.ACTION.MOVED';
+  return mudou.onde_ver
+    ? 'AUTONOMIA_GUIDE.ACTION.MOVED_DONE'
+    : 'AUTONOMIA_GUIDE.ACTION.MOVED_GONE';
+};
+
 // O que os botões do conserto escrevem na conversa: a pergunta, ou cada escolha à vista.
 const pedidosDo = conserto => [
   conserto.pedido,

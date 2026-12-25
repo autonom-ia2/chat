@@ -4,6 +4,7 @@ import { contaQueFazSozinha } from '../com-guia/jeitoDeFazer';
 import PrimeirosPassosPorta from '../PrimeirosPassosPorta.vue';
 
 const ligada = ref(true);
+const isAdmin = ref(true);
 const router = { push: vi.fn(), replace: vi.fn() };
 vi.mock('vue-router', async original => ({
   ...(await original()),
@@ -20,6 +21,9 @@ vi.mock('dashboard/composables/useAccount', () => ({
     isCloudFeatureEnabled: () => ligada.value,
   }),
 }));
+vi.mock('dashboard/composables/useAdmin', () => ({
+  useAdmin: () => ({ isAdmin }),
+}));
 
 describe('PrimeirosPassosPorta', () => {
   const abrir = props =>
@@ -31,6 +35,7 @@ describe('PrimeirosPassosPorta', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     ligada.value = true;
+    isAdmin.value = true;
     contaQueFazSozinha.value = null;
   });
 
@@ -39,6 +44,16 @@ describe('PrimeirosPassosPorta', () => {
     const wrapper = abrir({ naConversa: true });
 
     expect(wrapper.find('first-steps-stub').exists()).toBe(true);
+    expect(wrapper.find('button').exists()).toBe(false);
+    expect(router.replace).not.toHaveBeenCalled();
+  });
+
+  it('ligada, quem não é administrador fica com a lista dele, sem convite para montar a conta', () => {
+    isAdmin.value = false;
+    const wrapper = abrir({ naConversa: true });
+
+    expect(wrapper.find('first-steps-stub').exists()).toBe(true);
+    expect(wrapper.find('com-o-guia-stub').exists()).toBe(false);
     expect(wrapper.find('button').exists()).toBe(false);
     expect(router.replace).not.toHaveBeenCalled();
   });

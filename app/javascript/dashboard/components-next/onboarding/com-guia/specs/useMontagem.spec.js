@@ -23,11 +23,11 @@ describe('useMontagem', () => {
   let montagem;
   let wrapper;
 
-  const abrir = async () => {
+  const abrir = async (conexao = {}) => {
     wrapper = mount(
       defineComponent({
         setup() {
-          montagem = useMontagem({ aoDesistir });
+          montagem = useMontagem({ aoDesistir, ...conexao });
           return () => h('div');
         },
       })
@@ -123,6 +123,106 @@ describe('useMontagem', () => {
       expect.anything()
     );
     expect(montagem.cena.value).toBe('empresa');
+  });
+
+  it('o CNPJ que não abriu volta à pergunta, sem montar nem prender', async () => {
+    respostas.empresa = { situacao: 'nada', achadas: [] };
+    await abrir();
+    expect(montagem.naoAbriu.value).toBeNull();
+
+    respostas.empresa = { situacao: 'nada', achadas: [], nao_abriu: 'cnpj' };
+    montagem.falar('81.403.412/0001-75');
+    await flushPromises();
+    expect(montagem.cena.value).toBe('nada');
+    expect(montagem.naoAbriu.value).toEqual({
+      dito: '81.403.412/0001-75',
+      qual: 'cnpj',
+      deNovo: false,
+    });
+
+    montagem.falar('81.403.412/0001-75');
+    await flushPromises();
+    expect(montagem.cena.value).toBe('nada');
+    expect(montagem.naoAbriu.value.deNovo).toBe(true);
+    expect(PrimeirosPassosAPI.pedir).not.toHaveBeenCalledWith(
+      'montar',
+      undefined,
+      expect.anything()
+    );
+
+    respostas.empresa = { situacao: 'clara', achadas: [EMPRESA] };
+    montagem.falar('Vendo pneu usado');
+    await flushPromises();
+    expect(montagem.cena.value).toBe('empresa');
+    montagem.naoEhMinha();
+    expect(montagem.naoAbriu.value).toBeNull();
+  });
+
+  it.each([
+    ['demorou', () => new Promise(() => {})],
+    ['caiu', () => Promise.reject(new Error('rede'))],
+  ])('o CNPJ que %s segue o caminho do que não abriu', async (_, espera) => {
+    respostas.empresa = { situacao: 'nada', achadas: [] };
+    await abrir();
+    vi.useFakeTimers();
+    let sinal;
+    PrimeirosPassosAPI.pedir.mockImplementation((etapa, dados, signal) => {
+      sinal = signal;
+      return Promise.race([
+        espera(),
+        new Promise((_ok, falhou) => {
+          signal.addEventListener('abort', () => falhou(new Error('parou')));
+        }),
+      ]);
+    });
+    montagem.falar('12.ABC.345/01DE-35');
+    await vi.advanceTimersByTimeAsync(8000);
+    vi.useRealTimers();
+
+    expect(montagem.cena.value).toBe('nada');
+    expect(montagem.naoAbriu.value.dito).toBe('12.ABC.345/01DE-35');
+    expect(sinal.aborted).toBe(_ === 'demorou');
+    // O que o servidor ainda achar daquele número não vale mais.
+    expect(PrimeirosPassosAPI.recusar).toHaveBeenCalledOnce();
+    expect(aoDesistir).not.toHaveBeenCalled();
+  });
+
+  it('o aviso que não chega para de tentar, e a resposta seguinte segue', async () => {
+    respostas.empresa = { situacao: 'nada', achadas: [] };
+    await abrir();
+    vi.useFakeTimers();
+    PrimeirosPassosAPI.pedir.mockRejectedValue(new Error('rede'));
+    PrimeirosPassosAPI.recusar.mockImplementation(
+      signal =>
+        new Promise((_, falhou) => {
+          signal.addEventListener('abort', () => falhou(new Error('parou')));
+        })
+    );
+    montagem.falar('81.403.412/0001-75');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(montagem.cena.value).toBe('nada');
+
+    PrimeirosPassosAPI.pedir.mockResolvedValue({
+      situacao: 'clara',
+      achadas: [EMPRESA],
+    });
+    montagem.falar('Vendo pneu');
+    await vi.advanceTimersByTimeAsync(3000);
+    vi.useRealTimers();
+
+    expect(montagem.cena.value).toBe('empresa');
+  });
+
+  it('frase comum não tem o prazo do CNPJ', async () => {
+    respostas.empresa = { situacao: 'nada', achadas: [] };
+    await abrir();
+    vi.useFakeTimers();
+    PrimeirosPassosAPI.pedir.mockReturnValue(new Promise(() => {}));
+    montagem.falar('Vendo pneu aro13');
+    await vi.advanceTimersByTimeAsync(9000);
+    vi.useRealTimers();
+
+    expect(montagem.cena.value).toBe('lendo');
   });
 
   it('se ela já contou e o servidor caiu, leva para a lista', async () => {
@@ -335,5 +435,51 @@ describe('useMontagem', () => {
     await montagem.seguir();
 
     expect(montagem.cena.value).toBe('montado');
+  });
+
+  describe('na hora de conectar o WhatsApp', () => {
+    const aoLevar = vi.fn();
+    const abrirMontada = async ondeConectou => {
+      PrimeirosPassosAPI.get.mockResolvedValue({
+        data: { empresa: EMPRESA, montado: MONTADO },
+      });
+      await abrir({ ondeConectou, aoLevar });
+    };
+
+    it('quem parou no meio da conexão volta para ela', async () => {
+      await abrirMontada(async () => true);
+      expect(montagem.cena.value).toBe('conectar');
+      expect(montagem.voltou.value).toBe(true);
+    });
+
+    it('sabe em que caixa ficou o teste', async () => {
+      PrimeirosPassosAPI.get.mockResolvedValue({
+        data: { empresa: EMPRESA, montado: MONTADO, caixa_do_teste: 8 },
+      });
+      await abrir({ ondeConectou: async () => true });
+      expect(montagem.caixaDoTeste.value).toBe(8);
+    });
+
+    it('a lista de canais que não veio não prende ninguém', async () => {
+      await abrirMontada(async () => {
+        throw new Error('rede');
+      });
+      expect(montagem.cena.value).toBe('montado');
+    });
+
+    it('o que ela diz leva a tela, e a resposta fica até a tela andar', async () => {
+      await abrirMontada(async () => true);
+      respostas.conectar = { ir: 'codigo', numero: '', fala: 'Sem problema.' };
+      await montagem.falar('Não consegui ler', { tela: 'qr', oficial: true });
+      expect(PrimeirosPassosAPI.pedir).toHaveBeenCalledWith(
+        'conectar',
+        { pedido: 'Não consegui ler', tela: 'qr', oficial: true },
+        expect.anything()
+      );
+      expect(aoLevar).toHaveBeenCalledWith(respostas.conectar);
+      expect(montagem.conversa.value.guia).toBe('Sem problema.');
+      montagem.esquecerConversa();
+      expect(montagem.conversa.value).toBeNull();
+    });
   });
 });

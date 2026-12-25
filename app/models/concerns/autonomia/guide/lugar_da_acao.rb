@@ -1,0 +1,98 @@
+# Onde está agora a ação de um turno, quando outro cartão tomou o lugar do dele (`TrocaNaFila`).
+module Autonomia::Guide::LugarDaAcao
+  extend ActiveSupport::Concern
+
+  TRAVA_DA_PESSOA = 'autonomia_guide_cartoes'.freeze
+  # Cada confirmação entra no fim da lista.
+  GUARDAR_A_HORA = 'diagnostico = jsonb_set(diagnostico, ARRAY[:chave], COALESCE(diagnostico -> :chave, CAST(\'[]\' AS jsonb)) || ' \
+                   'CAST(:hora AS jsonb))'.freeze
+
+  class_methods do
+    # Uma troca de cartões por vez para cada pessoa, em qualquer conversa dela. Sem isto, duas respostas no mesmo instante
+    # não veriam o cartão uma da outra, e o mesmo pedido ficava com dois.
+    #
+    # A ordem das travas é uma só em todos os caminhos: esta, os turnos e, por último, as conversas. O toque e o "Não" travam só
+    # o turno deles e a conversa dele.
+    def na_vez_da_pessoa(user_id)
+      transaction do
+        connection.execute(sanitize_sql_array(['SELECT pg_advisory_xact_lock(hashtext(?), ?)', TRAVA_DA_PESSOA, user_id]))
+        yield
+      end
+    end
+  end
+
+  # Deu lugar a outro turno com a mesma ação antes de a pessoa a ver (`TrocaNaFila`).
+  def trocada?
+    acao_estado == self.class::ACAO_CANCELADA && deu_lugar_a(::Autonomia::Guide::TrocaNaFila::CHAVE).present?
+  end
+
+  # A pessoa pediu outra hora, ou completou o que faltava, e a mesma ação voltou em outro cartão.
+  def corrigida? = deu_lugar_a(::Autonomia::Guide::TrocaNaFila::CORRIGIDA).present?
+
+  # O turno em que a ação deste está agora. O mesmo pedido, quando ela não mudou de lugar.
+  def onde_esta_a_acao
+    return self if !trocada? || corrigida?
+
+    conversa.turnos.find_by(pedido_id: deu_lugar_a(::Autonomia::Guide::TrocaNaFila::CHAVE))&.onde_esta_a_acao || self
+  end
+
+  # A conversa em que está o cartão que vale no lugar deste. nil: ela foi apagada.
+  def conversa_do_novo
+    novo = self.class.find_by(user_id: user_id, account_id: account_id, pedido_id: deu_lugar_a(::Autonomia::Guide::TrocaNaFila::CORRIGIDA))
+    novo = novo&.onde_esta_a_acao
+    novo&.corrigida? ? novo.conversa_do_novo : novo&.conversation_id
+  end
+
+  def deu_lugar_a(chave) = diagnostico.is_a?(Hash) ? diagnostico[chave] : nil
+
+  # O cartão que vale está em outra conversa: a tela diz isso e leva até ele.
+  def mudou_de_conversa
+    conversa_nova = conversa_do_novo
+    return {} if conversa_nova == conversation_id
+
+    { 'mudou' => { 'conversa_id' => conversa_nova, 'onde_ver' => (campanha_que_ficou&.tela if conversa_nova.nil?) }.compact }
+  end
+
+  # Quando a pessoa tocou no "Sim" deste cartão.
+  def confirmada_em
+    hora = deu_lugar_a(::Autonomia::Guide::ConferenciaDaAcao::COMECOU_EM)
+    Time.zone.parse(hora) if hora.present?
+  end
+
+  # A pessoa confirmou neste cartão: os que deram lugar a ele ficam sabendo, mesmo que a conversa dele seja apagada depois.
+  # Sem mexer na data das conversas deles. Com a conversa do meio apagada, quem liga um ao outro é o próprio pedido.
+  def contar_aos_antigos
+    vistos = []
+    novos = [pedido_id, *::Autonomia::Guide::OutrasConversas.new(self, [acao]).que_deram_lugar.map(&:pedido_id)]
+    until novos.empty?
+      vistos += novos
+      novos = que_deram_lugar_a(novos).where.not(pedido_id: vistos).pluck(:pedido_id)
+    end
+    antigos = self.class.where(pedido_id: vistos.without(pedido_id))
+    antigos.update_all([GUARDAR_A_HORA, { chave: ::Autonomia::Guide::TrocaNaFila::CONFIRMADA_NO_NOVO, # rubocop:disable Rails/SkipsModelValidations
+                                          hora: [confirmada_em.iso8601(6)].to_json }])
+  end
+
+  # A conversa do cartão novo foi apagada, mas a pessoa já tinha confirmado nele: a campanha está na conta. Sem olhar para
+  # ela, o cartão antigo convidaria a pedir de novo, e sairia duas vezes. nil: não confirmou, ou não há campanha.
+  #
+  # Da última confirmação para a primeira: o "Mandar outra vez" que falhou não criou campanha, e vale a que já tinha saído.
+  def campanha_que_ficou
+    return if acao.dig('dados', 'caminho', 'id').present? || !corrigida? || conversa_do_novo
+
+    Array(deu_lugar_a(::Autonomia::Guide::TrocaNaFila::CONFIRMADA_NO_NOVO)).reverse_each do |hora|
+      lugar = ::Autonomia::Guide::CartaoDaCampanha::OndeEsta.new(conversa.account, acao, desde: Time.zone.parse(hora))
+      return lugar if lugar.de_campanha? && lugar.campanha.present?
+    end
+    nil
+  end
+
+  private
+
+  def que_deram_lugar_a(pedidos)
+    self.class.where(account_id: account_id, user_id: user_id).where(
+      'autonomia_guide_turns.diagnostico ->> :corrigida IN (:pedidos) OR autonomia_guide_turns.diagnostico ->> :trocada IN (:pedidos)',
+      corrigida: ::Autonomia::Guide::TrocaNaFila::CORRIGIDA, trocada: ::Autonomia::Guide::TrocaNaFila::CHAVE, pedidos: pedidos
+    )
+  end
+end

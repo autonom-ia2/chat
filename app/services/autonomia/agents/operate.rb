@@ -84,7 +84,8 @@ module Autonomia
 
         agent = agent_inbox.agent
         return unless agent && agent.account_id == conversation.account_id
-        return unless agent.atende_cliente?
+        # O agente desligado só fala na conversa do teste (#4087).
+        return unless agent.atende_cliente? || ::Autonomia::Agents::Teste.vinculo(conversation) == agent_inbox
         return unless test_allowlist_permits?(conversation, agent)
         # #3332: em grupo do WhatsApp a IA não fala por nenhum caminho do turno; a resposta iria para todos.
         return if ::Crm::WhatsappGroupDetector.group_conversation?(conversation)

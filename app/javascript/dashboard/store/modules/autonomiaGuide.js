@@ -178,6 +178,28 @@ const tirarAsTrocadas = acao => {
     });
 };
 
+// Onde a resposta entra na conversa. -> ela, já na tela.
+const colocar = (record, depoisDe, antesDosPedidos) => {
+  // #4085 — a próxima ação da fila entra logo abaixo da que foi respondida.
+  if (depoisDe) {
+    const lugar = state.messages.findIndex(m => m.id === depoisDe) + 1;
+    state.messages.splice(lugar, 0, record);
+    return state.messages[lugar];
+  }
+  // A pessoa escreveu depois da última rodada do Guia: essas mensagens viram a
+  // pergunta seguinte (`seguinte`), e esta resposta fica antes delas, no lugar
+  // em que aconteceu.
+  const antes = (antesDosPedidos || []).length
+    ? state.messages.findIndex(m => antesDosPedidos.includes(m.pedidoJunto))
+    : -1;
+  if (antes >= 0) {
+    state.messages.splice(antes, 0, record);
+    return state.messages[antes];
+  }
+  state.messages.push(record);
+  return record;
+};
+
 const addAssistantMessage = ({
   content,
   navigation = null,
@@ -246,24 +268,22 @@ const addAssistantMessage = ({
   };
   nextId += 1;
   tirarAsTrocadas(acao);
-  // #4085 — a próxima ação da fila entra logo abaixo da que foi respondida.
-  if (depoisDe) {
-    const lugar = state.messages.findIndex(m => m.id === depoisDe) + 1;
-    state.messages.splice(lugar, 0, record);
-    return state.messages[lugar];
+  // #4085 — a que chegou parada não pergunta: a de trás aparece junto, sem esperar
+  // por uma resposta que não vem.
+  const atras = acao?.ja_foi ? acao.fila?.proximas || [] : [];
+  if (atras.length)
+    record.acao = { ...acao, fila: { ...acao.fila, proximas: [] } };
+  const naTela = colocar(record, depoisDe, antesDosPedidos);
+  if (atras.length) {
+    const [{ pedido_id: pedidoDela, ...dela }, ...proximas] = atras;
+    addAssistantMessage({
+      content: '',
+      acao: { ...dela, fila: { ...dela.fila, proximas } },
+      pedidoId: pedidoDela,
+      depoisDe: record.id,
+    });
   }
-  // A pessoa escreveu depois da última rodada do Guia: essas mensagens viram a
-  // pergunta seguinte (`seguinte`), e esta resposta fica antes delas, no lugar
-  // em que aconteceu.
-  const antes = (antesDosPedidos || []).length
-    ? state.messages.findIndex(m => antesDosPedidos.includes(m.pedidoJunto))
-    : -1;
-  if (antes >= 0) {
-    state.messages.splice(antes, 0, record);
-    return state.messages[antes];
-  }
-  state.messages.push(record);
-  return record;
+  return naTela;
 };
 
 // A mensagem que a pessoa mandou enquanto o Guia trabalhava ganha o pedido
@@ -768,11 +788,17 @@ const marcarAcao = (id, estado, resultado = null, tela = null) => {
 
 // #4212 — o toque chegou depois de a ação voltar corrigida em outro cartão: nada foi
 // feito. Sem o cartão novo nesta tela, quem a mostra busca a conversa (`semACorrigida`).
-const marcarCorrigida = id => {
+// Em outra conversa (#4085), o cartão diz isso e leva até ela.
+const marcarCorrigida = (id, conversaId = null, ondeVer = null) => {
   const registro = state.messages.find(m => m.id === id);
   if (!registro) return false;
   registro.acaoEstado = 'cancelada';
   registro.acaoConferindo = false;
+  if (conversaId !== state.conversaId)
+    registro.acao = {
+      ...registro.acao,
+      mudou: { conversa_id: conversaId, onde_ver: ondeVer },
+    };
   substituir(registro);
   return true;
 };
@@ -781,6 +807,7 @@ const semACorrigida = () =>
   state.messages.some(
     m =>
       m.acaoSubstituida &&
+      !m.acao.mudou &&
       !state.messages.some(outra =>
         outra.acao?.no_lugar_de?.includes(m.pedidoId)
       )
@@ -791,7 +818,8 @@ const semACorrigida = () =>
 const atualizarDescricao = (id, descricao) => {
   const registro = state.messages.find(m => m.id === id);
   if (!registro) return;
-  registro.acao = { ...registro.acao, descricao };
+  // #4212 — a que chegou parada já teve o toque dela: agora pergunta como as outras.
+  registro.acao = { ...registro.acao, descricao, ja_foi: false };
   registro.trocouEm = Date.now();
 };
 
