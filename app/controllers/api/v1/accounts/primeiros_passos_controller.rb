@@ -4,9 +4,11 @@ class Api::V1::Accounts::PrimeirosPassosController < Api::V1::Accounts::BaseCont
 
   before_action :ensure_liberado
 
-  # Onde a pessoa parou: a empresa e o que já está montado.
+  # Onde a pessoa parou: a empresa, o que já está montado e a caixa do teste, ou da chave que falta.
   def show
-    render json: Onboarding::Montagem::Retrato.new(Current.account).to_h
+    no_meio = [Onboarding::Chave::Etapa.new(Current.account).espera, Autonomia::Agents::Teste.new(Current.account).marca]
+    caixa_id = no_meio.compact.filter_map { |marca| marca['caixa_id'] }.first
+    render json: Onboarding::Montagem::Retrato.new(Current.account).to_h.merge({ caixa_do_teste: caixa_id }.compact)
   end
 
   # Uma etapa do trabalho (`Montagem::NaFila::ETAPAS`), feita na fila. Com a mesma `vez`, é o mesmo pedido: a rede caiu e a
@@ -17,17 +19,27 @@ class Api::V1::Accounts::PrimeirosPassosController < Api::V1::Accounts::BaseCont
     ja_pedido = Redis::Alfred.get(chave_da_vez) if params[:vez].present?
     return render json: ja_pedido, status: :accepted if ja_pedido.present?
 
-    defer_interactive_ai(Onboarding::Montagem::NaFila::OPERACAO, params.permit(:etapa, :candidata, :conta, :pedido).to_h)
+    pedido = params.permit(:etapa, :candidata, :conta, :pedido, :tela, :oficial, :no_celular, :caixa).to_h
+    defer_interactive_ai(Onboarding::Montagem::NaFila::OPERACAO, com_as_recusas(pedido))
     Redis::Alfred.set(chave_da_vez, response.body, ex: Crm::Ai::InteractiveRequest::TTL.to_i) if params[:vez].present?
   end
 
   # "Não é a minha empresa": o que estava sendo montado para ela não vale mais, nem se a pessoa sair agora.
   def destroy
-    Onboarding::Montagem::Ficha.new(Current.account).recusar_empresa
+    ficha.recusar_empresa
     head :ok
   end
 
   private
+
+  def ficha
+    Onboarding::Montagem::Ficha.new(Current.account)
+  end
+
+  # As de agora: se ela desistir antes de o pedido rodar, ele não vale mais.
+  def com_as_recusas(pedido)
+    pedido.merge(recusas: ficha.recusas)
+  end
 
   def chave_da_vez
     "onboarding:primeiros_passos:vez:#{Current.account_user.id}:#{params[:vez].to_s.first(64)}"

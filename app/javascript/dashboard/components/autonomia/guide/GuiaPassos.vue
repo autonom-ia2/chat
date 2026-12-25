@@ -16,6 +16,7 @@ import Button from 'dashboard/components-next/button/Button.vue';
 import GuideDot from './GuideDot.vue';
 import GuideGrafico from './GuideGrafico.vue';
 import { pedacosDaResposta } from './graficosNaResposta';
+import { useTelaTemGuia } from './telaComGuia';
 import { useAvisosDoGuia } from './useAvisosDoGuia';
 import { SITUACOES, useVozDoGuia } from './voz/useVozDoGuia';
 
@@ -43,6 +44,7 @@ const { quantidade: avisosNovos } = useAvisosDoGuia();
 const { temJanela, noMeio } = useJanelaAberta();
 const destaque = useGuideHighlight();
 const digitando = useDigitando();
+const telaTemGuia = useTelaTemGuia();
 const { estado: voz } = useVozDoGuia();
 
 const noCelular = computed(
@@ -53,6 +55,7 @@ const visivel = computed(
     Boolean(passos.value) &&
     noCelular.value &&
     !painelAberto.value &&
+    !telaTemGuia.value &&
     !digitando.value &&
     // #4086: conversando por voz, a barra dela ocupa este lugar.
     voz.situacao === SITUACOES.DESLIGADA

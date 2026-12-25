@@ -9,6 +9,7 @@ import {
   useAutonomiaGuideStore,
   motivoUtilizavel,
 } from 'dashboard/store/modules/autonomiaGuide';
+import { useTelaComGuia } from '../telaComGuia';
 import AutonomiaGuideContainer from '../AutonomiaGuideContainer.vue';
 import { declararContexto } from 'dashboard/composables/useContextoDaTela';
 import { useObservarJanelas } from 'dashboard/composables/useJanelaAberta';
@@ -3594,6 +3595,26 @@ describe('AutonomiaGuideContainer — embutido', () => {
     expect(AutonomiaGuideAPI.chat).not.toHaveBeenCalled();
     expect(wrapper.find('textarea').element.value).toBe('resume isto');
     expect(wrapper.emitted('pedidoInicialEnviado')).toHaveLength(1);
+  });
+
+  it('o painel aberto some enquanto os Primeiros passos mostram o Guia, e volta', async () => {
+    wrapper = mountGuide();
+    await flushPromises();
+    const painel = () => wrapper.find('[role="complementary"]').exists();
+    expect(painel()).toBe(true);
+
+    const tela = mount({
+      setup() {
+        useTelaComGuia();
+        return () => null;
+      },
+    });
+    await flushPromises();
+    expect(painel()).toBe(false);
+
+    tela.unmount();
+    await flushPromises();
+    expect(painel()).toBe(true);
   });
 
   // Decisão da integração do lote 10: a página de Automações começa limpa — não

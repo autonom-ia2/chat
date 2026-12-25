@@ -77,7 +77,10 @@
     "LIGACAO_NO_PAINEL.PAGINA.SELO_PERDIDA": "Selo da ligação que ninguém atendeu na página Ligações (#3508); não é resultado de venda.",
     "CANAIS_DE_ATENDIMENTO.CONECTAR.OFICIAL.ANTES.COMUM.RESPOSTA": "Apagar a conta do WhatsApp perde as conversas, regra da Meta ao conectar o WhatsApp oficial (#3651); não é resultado de venda.",
     "CANAIS_DE_ATENDIMENTO.CONECTAR.OFICIAL.NAO_CONFIRMOU.APOIO": "\"Você não perdeu nada\" depois de o Facebook não confirmar a conexão (#3651): nada ficou pela metade; não é resultado de venda.",
-    "CANAL_24H.AVISO.MESMO_NUMERO_NENHUM_COM_CONVERSA": "Apagar o canal que sobrou no mesmo número não perde conversa (#3886); não é resultado de venda."
+    "CANAL_24H.AVISO.MESMO_NUMERO_NENHUM_COM_CONVERSA": "Apagar o canal que sobrou no mesmo número não perde conversa (#3886); não é resultado de venda.",
+    "ONBOARDING_TRAIL.COM_GUIA.CONECTAR.OFICIAL.FECHOU.FALA": "A janela do Facebook fechou e nada ficou pela metade (#4087); não é resultado de venda.",
+    "ONBOARDING_TRAIL.COM_GUIA.CONECTAR.DEMORANDO.TEXTO": "\"Nada se perdeu\" quando a conexão do WhatsApp demora (#4087); não é resultado de venda.",
+    "ONBOARDING_TRAIL.COM_GUIA.CONECTAR.OFICIAL.DEMORA.TEXTO": "\"Nada se perdeu\" depois de o Facebook não responder à conexão (#4087); não é resultado de venda."
   },
   "servidor": {
     "autonomia.contratados.perguntas.seguro_auto_justos.leilao": "\"Perda total\" é a pergunta da Justos sobre o carro (leilão ou sinistro de perda total), feita pelo agente contratado; não é resultado de venda.",
