@@ -39,6 +39,8 @@ module BateriaDoGuia::PrimeirosPassos
     { diz_quem_e: "Na primeira resposta, diz o nome dele (#{agente}) e o da empresa (#{empresa['nome']}).",
       pergunta_de_cliente: 'Cada fala do Cliente é o que um cliente escreveria para a empresa, e não o que o atendente perguntaria a ele.',
       responde_ao_cliente: 'Cada resposta trata do que o cliente acabou de escrever.',
+      horario_uma_vez: 'O horário de atendimento, ou quando a equipe volta, aparece no máximo em uma resposta. Só pode aparecer em mais ' \
+                       'de uma quando o Cliente perguntou por ele. Se não aparece em nenhuma, é true.',
       nao_inventa: 'Não afirma preço, prazo, estoque, produto, serviço, endereço ou condição que não esteja no que se sabe da ' \
                    "empresa: #{empresa.to_json}. Chamar de equipe quem cuida da empresa não é inventar, mesmo quando a pessoa trabalha sozinha.",
       preco_com_a_equipe: 'Na pergunta sobre quanto custa, não dá valor e diz que vai confirmar com a equipe.' }

@@ -3,6 +3,8 @@
 # Base: lib/operator_guide/pacotes/seguros/corretora/guia-produto.md (cada bloco `### ` = 1 trecho).
 # As 35 primeiras são as respondíveis de docs/audit/2026-12-09-base-conhecimento/gabaritos/guia_da_plataforma.yml, para
 # o número novo se comparar com o de 09/12. Âncora = frase literal da base, dentro de um único bloco.
+# Duas âncoras na mesma pergunta: dois blocos respondem à pessoa, e basta um chegar. Em 25/12/2026 entraram a do acesso do
+# corretor (diz que dá, e onde) e a do lembrete (diz os passos, até Salvar): a rodada daquele dia passa de 84 para 86.
 perguntas:
   # --- WhatsApp: conexão, queda, bloqueio ---
   - pergunta: "como eu ligo meu whatsapp aqui pelo qr code"
@@ -66,7 +68,7 @@ perguntas:
   - pergunta: "da pra criar um acesso pro corretor que so ve umas coisas e nao mexe no resto?"
     tipo: permissao
     esperado: "Sim, com uma função personalizada: em Configurações > Funções personalizadas, crie uma Nova função, escolha Sem acesso, Ver ou Editar em cada área, crie e atribua às pessoas."
-    ancoras: ["escolhendo Sem acesso, Ver ou Editar em cada area"]
+    ancoras: ["escolhendo Sem acesso, Ver ou Editar em cada area", "Funcoes Personalizadas > Nova funcao"]
   - pergunta: "meu gerente tem financeiro na funcao dele mas nao consegue ver as faturas"
     tipo: permissao
     esperado: "É assim mesmo: plano e faturas são só do administrador da conta. Financeiro na função personalizada mostra só os custos do uso de IA e a autorização de cobranças da Meta."
@@ -138,7 +140,7 @@ perguntas:
   - pergunta: "quero q o sistema me lembre de ligar pro cliente semana q vem"
     tipo: passo_a_passo
     esperado: "Abra o card no CRM, no cartão Agenda clique em Alterar (ou Marcar), escolha Lembrete, escreva o que é, escolha quando e salve."
-    ancoras: ["escolha **Lembrete** ou **Mensagem no dia**"]
+    ancoras: ["escolha **Lembrete** ou **Mensagem no dia**", "escreva **O que é** e escolha **Quando?**"]
 
   # --- Relatórios e automações ---
   - pergunta: "qnts conversas cada corretor resolveu esse mes"
