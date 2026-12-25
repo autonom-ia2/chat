@@ -155,7 +155,7 @@ RSpec.describe 'Guia da Plataforma — o que eu sei', type: :request do
 
     def desfazer(token, quem: admin, onde: base)
       post "#{onde}/desfazer", params: { token: token }, headers: quem.create_new_auth_token, as: :json
-      response.parsed_body['memoria']
+      response.parsed_body['memoria'] if response.successful?
     end
 
     it 'o dado sai do banco na hora, e volta igual: número, texto, origem, autor e datas', :aggregate_failures do
