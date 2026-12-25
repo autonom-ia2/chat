@@ -34,6 +34,7 @@
     "DEPOIS_DA_LIGACAO": "I kept your request. It comes back after the call.",
     "FECHE_O_AVISO": "Close the call notice and the request comes back.",
     "DEIXEI_COMO_ESTA": "All right, I left it as it is.",
+    "MUDOU": "This request changed. The one that counts is on the new card, in your chat with the Guide.",
     "NAO_CONSEGUI": "I couldn't do it now.",
     "TENTAR_DE_NOVO": "Do you want me to try again?",
     "AJUDO_A_RESOLVER": "Want help fixing it?",
@@ -68,8 +69,10 @@
       "ESCREVA": "Type here"
     },
     "MICROFONE": {
+      "SEM_VOZ": "The voice didn't start this time. You can type and I'll do it just the same.",
       "DESLIGADO": "Hi, {nome}! The microphone is off here. You can type and I'll do it just the same.",
       "DESLIGADO_SEM_NOME": "Hi! The microphone is off here. You can type and I'll do it just the same.",
+      "DESLIGADO_NO_MEIO": "The microphone is off here. You can type and I'll do it just the same.",
       "DEPOIS": "Then tap Talk.",
       "COMPUTADOR": {
         "UM": "1. Tap {icone} next to the site address.",
@@ -99,6 +102,7 @@
       "MESMO_ASSIM": "If they would rather leave it as is, tell them to tap \"{botao}\".",
       "HORA_PASSOU": "The person confirmed the campaign after its scheduled time. Nothing was sent. The screen says: \"{falta}\" Say so in one short sentence and ask the question.",
       "HORA_PASSOU_BOTOES": "To send it now, only their tap on \"{agora}\" counts: if they say yes, tell them to tap that button. For another time, they can say which one, or tap \"{outra}\".",
+      "MUDOU": "The person tapped the button on a card that no longer counted, because the request changed. Nothing was done by it. Say this in one short sentence, with the same meaning: \"{mudou}\" Do not say it went wrong and do not offer to do it again on your own.",
       "RECUSOU": "The person chose not to do it. Nothing was done or sent. Say only that, in one short sentence, as in: \"All right, I left it as it is.\" Do not ask a question and do not tell them to tap the button.",
       "FICOU_DE_LADO": "The person moved on to another subject, and the request that was waiting for their tap was set aside. Nothing was done or sent, and the button is no longer on the screen. Do not mention that button or that request again unless they ask.",
       "FICOU_NO_HISTORICO": "The person moved on to another subject after confirming the request. It was already confirmed, and the result stays in the previous conversation, in the Guide history. Do not mention the button again and do not say that nothing was sent. Only talk about it if they ask.",

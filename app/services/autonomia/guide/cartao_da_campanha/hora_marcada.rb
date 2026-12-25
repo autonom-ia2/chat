@@ -19,7 +19,8 @@ class Autonomia::Guide::CartaoDaCampanha::HoraMarcada
   # A mesma ação, com os dois caminhos no lugar do "Sim".
   def com_a_pergunta
     conserto = { 'falta' => "#{texto(:falta)} #{@marcada['depois']}", 'rotulo' => texto(:rotulo), 'pedido' => @marcada['pedido'],
-                 'nao' => @marcada['nao'], 'mesmo_assim' => texto(:mesmo_assim), 'agora' => true }.compact
+                 'nao' => @marcada['nao'], 'mesmo_assim' => texto(:mesmo_assim), 'sem_a_frase' => @marcada['sem_a_frase'],
+                 'agora' => true }.compact
     com(@descricao.merge('conserto' => conserto))
   end
 

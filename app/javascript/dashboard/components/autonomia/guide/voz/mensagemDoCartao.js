@@ -56,6 +56,15 @@ const qualAcao = ({ nome, dados }) => {
   return `${nome} ${dados?.caminho?.id ?? titulo}`;
 };
 
+// #4085 — o toque foi num cartão cujo pedido mudou: onde está o que vale, igual na tela e na voz.
+export const fraseDeQueMudou = ({ acao: { mudou } }) => {
+  if (!mudou) return 'GUIA_VOZ.MUDOU';
+  if (mudou.conversa_id) return 'AUTONOMIA_GUIDE.ACTION.MOVED';
+  return mudou.onde_ver
+    ? 'AUTONOMIA_GUIDE.ACTION.MOVED_DONE'
+    : 'AUTONOMIA_GUIDE.ACTION.MOVED_GONE';
+};
+
 const emLista = publico => {
   if (typeof publico !== 'string') return publico;
   try {
@@ -93,6 +102,22 @@ const paraOutros = (uma, outra) => {
   );
 };
 
+// A corrigida ainda pede algo, e a que esperava na fila veio antes dela (#4212): a resposta fala de uma campanha, e o cartão
+// é de outra.
+export const passouNaFrente = (messages, { acao }) => {
+  const antigas = messages.filter(({ pedidoId }) =>
+    acao.no_lugar_de?.includes(pedidoId)
+  );
+  return (
+    antigas.length > 0 &&
+    antigas.every(
+      antiga =>
+        qualAcao(antiga.acao) !== qualAcao(acao) ||
+        paraOutros(antiga.acao, acao)
+    )
+  );
+};
+
 // O que os botões do conserto escrevem na conversa: a pergunta, ou cada escolha à vista.
 const pedidosDo = conserto => [
   conserto.pedido,
@@ -117,13 +142,26 @@ export const consertoRespondido = (messages, { id, acao, chegouEm }) => {
           qualAcao(outra.acao) === qualAcao(acao) &&
           !(conserto.agora && paraOutros(acao, outra.acao)))
     );
-  // O botão de outro cartão responde ao outro. Pela voz, essa pergunta entra depois que este já apareceu.
+  // O botão de outro cartão abre o assunto do outro, e o que ela escreve depois pode ser sobre ele: daí em diante, só o
+  // toque neste conserto ou a mesma ação proposta de novo respondem a este. Pela voz, a pergunta do botão entra depois que
+  // este já apareceu.
   const deOutroCartao = messages
     .filter(outra => outra.id !== id && outra.acao?.descricao?.conserto)
     .flatMap(outra => pedidosDo(outra.acao.descricao.conserto));
-  return depois.some(
-    ({ message_type: quem, message: { content } }) =>
-      quem === 'user' &&
-      (pedidos.includes(content) || !deOutroCartao.includes(content))
-  );
+  // Por escrito, a pergunta do botão entra antes: é ela que tira o outro cartão do caminho e faz este aparecer.
+  const antes = messages
+    .filter(outra => outra.id < id)
+    .reduce((a, b) => (b.id > a.id ? b : a), { id: 0 });
+  let outroAssunto =
+    Boolean(chegouEm) &&
+    antes.message_type === 'user' &&
+    deOutroCartao.includes(antes.message.content);
+  return depois.some(outra => {
+    const { message_type: quem, message, acao: nova } = outra;
+    if (pedidos.includes(message.content)) return true;
+    if (quem !== 'user')
+      return outroAssunto && Boolean(nova) && qualAcao(nova) === qualAcao(acao);
+    if (deOutroCartao.includes(message.content)) outroAssunto = true;
+    return !outroAssunto;
+  });
 };

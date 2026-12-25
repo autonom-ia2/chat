@@ -660,6 +660,53 @@ describe('AutonomiaGuideContainer', () => {
       expect(findByLabel(wrapper, conserto.nao)).toBeTruthy();
     });
 
+    it.each([
+      ['baixa, a frase rola e o aviso diz para quem vai', 439, true],
+      ['alta, a frase fica à vista e o aviso só pergunta', 440, false],
+    ])('numa tela %s', async (_, altura, comQuem) => {
+      class ComAltura {
+        constructor(avisar) {
+          this.avisar = avisar;
+        }
+
+        observe(target) {
+          const tamanho = [{ inlineSize: 360, blockSize: altura }];
+          this.avisar([
+            {
+              target,
+              borderBoxSize: tamanho,
+              contentBoxSize: tamanho,
+              contentRect: { width: 360, height: altura },
+            },
+          ]);
+        }
+
+        disconnect() {
+          this.avisar = null;
+        }
+      }
+      vi.stubGlobal('ResizeObserver', ComAltura);
+      const comNome = {
+        ...conserto,
+        sem_a_frase: 'Vai para até 96 pessoas com a etiqueta "vip".',
+      };
+      useAutonomiaGuideStore().addAssistantMessage({
+        content: 'Confira.',
+        acao: {
+          ...CAMPANHA,
+          descricao: { frase: 'Mandar às 10h.', conserto: comNome },
+        },
+        pedidoId: 'p1',
+      });
+      wrapper = mountGuide();
+      await flushPromises();
+      vi.unstubAllGlobals();
+
+      expect(wrapper.get('[data-sem-desfazer]').text()).toBe(
+        comQuem ? comNome.sem_a_frase : conserto.falta
+      );
+    });
+
     it('"Mandar agora" vai uma vez só, e o cartão deixa de falar na hora velha', async () => {
       await tocarTarde();
       AutonomiaGuideAPI.executarAcao.mockResolvedValue({
@@ -719,6 +766,41 @@ describe('AutonomiaGuideContainer', () => {
       expect(findByLabel(wrapper, conserto.mesmo_assim)).toBeFalsy();
       expect(wrapper.text()).toContain('Vou apagar a etiqueta antiga.');
       expect(AutonomiaGuideAPI.executarAcao).toHaveBeenCalledOnce();
+    });
+
+    it('"Escolher outra hora" e a hora nova são do primeiro cartão: o seguinte segue perguntando quem recebe', async () => {
+      const semPublico = {
+        falta: 'Falta dizer quem recebe.',
+        rotulo: 'Dizer quem recebe',
+        pedido: 'Quero dizer quem recebe.',
+      };
+      await tocarTarde({
+        fila: {
+          posicao: 1,
+          total: 2,
+          proximas: [
+            {
+              ...CAMPANHA,
+              pedido_id: 'p2',
+              dados: { corpo: { title: 'Ano novo' } },
+              descricao: { frase: 'Mandar?', conserto: semPublico },
+              fila: { posicao: 2, total: 2 },
+            },
+          ],
+        },
+      });
+      const relogio = depois();
+      await findByLabel(wrapper, conserto.rotulo).trigger('click');
+      relogio.mockRestore();
+      await flushPromises();
+      const store = useAutonomiaGuideStore();
+      store.addUserMessage('Amanhã às 15h');
+      await flushPromises();
+      expect(findByLabel(wrapper, semPublico.rotulo)).toBeTruthy();
+
+      store.addUserMessage(semPublico.pedido);
+      await flushPromises();
+      expect(findByLabel(wrapper, semPublico.rotulo)).toBeFalsy();
     });
 
     // #4212 — em vez de tocar em "Escolher outra hora", ela escreve a hora nova.

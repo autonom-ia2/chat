@@ -58,6 +58,7 @@ import { vistaBaixa } from './voz/useVistaDoCelular';
 import {
   confirmaNoPainel,
   consertoRespondido,
+  fraseDeQueMudou,
   textoParaCliente,
 } from './voz/mensagemDoCartao';
 import { MICROFONE, SITUACOES, useVozDoGuia } from './voz/useVozDoGuia';
@@ -101,6 +102,8 @@ const props = defineProps({
   automacaoId: { type: Number, default: null },
   // #2889: a automação aberta é do motor novo (autonomia/automacoes).
   automacaoDoMotor: { type: Boolean, default: false },
+  // #4212: a voz ou o microfone não abriu, e por isso a tela mostrou a conversa: ela já nasce com o recado.
+  vozRecusada: { type: Boolean, default: false },
 });
 // O que o Guia fez no turno (#855), para a tela que o embute reagir; e o aviso de
 // que o pedido inicial saiu, para a tela gastá-lo (#859). #2889: e o nome da
@@ -435,12 +438,6 @@ const ondeVer = item => {
   const tela = item.acao.mudou ? item.acao.mudou.onde_ver : daParada;
   return tela && destino(tela.route_name, tela.params) ? tela : null;
 };
-const fraseDeQueMudou = item => {
-  if (item.acao.mudou.conversa_id) return 'AUTONOMIA_GUIDE.ACTION.MOVED';
-  return item.acao.mudou.onde_ver
-    ? 'AUTONOMIA_GUIDE.ACTION.MOVED_DONE'
-    : 'AUTONOMIA_GUIDE.ACTION.MOVED_GONE';
-};
 const rotuloDeOndeVer = ({ route_name: rota }) => {
   if (rota.startsWith('campaigns_'))
     return 'AUTONOMIA_GUIDE.ACTION.SEE_CAMPAIGN';
@@ -477,29 +474,6 @@ const avisoAVista = item =>
 const botaoBaixo = item =>
   item.acao.descricao.conserto?.agora &&
   '[@container(max-height:339.98px)]:min-h-11';
-
-// O que a pessoa precisa saber antes do "Sim". A campanha diz o dela: quantas
-// pessoas recebem, o que falta ou até quando dá para cancelar.
-const antesDoSim = item => {
-  const { alcance, volta, conserto, aviso: avisado } = item.acao.descricao;
-  const aviso = chave => t(`AUTONOMIA_GUIDE.ACTION_CARD.${chave}`);
-  const juntar = (...frases) => frases.filter(Boolean).join(' ');
-  if (parada(item))
-    return juntar(
-      t('AUTONOMIA_GUIDE.ACTION.ALREADY_SENT'),
-      volta
-        ? null
-        : t('AUTONOMIA_GUIDE.ACTION.AGAIN_NO_UNDO', { botao: outraVez(item) })
-    );
-  if (conserto) return conserto.falta;
-  if (item.acaoEstado !== 'cancelada')
-    return juntar(
-      alcance,
-      volta || (avisado && apaga(item) ? null : aviso('NO_UNDO'))
-    );
-  // Sem o alcance: "Vai para 640 pessoas" logo depois do "Não" parece que vai sair.
-  return aviso(volta ? 'AFTER_NO' : 'NO_UNDO_AFTER_NO');
-};
 
 const { telasValidas, layoutMultiplo, chaveDaTela, navigateTo, abrirArtigo } =
   useNavegacaoDoGuia({
@@ -584,6 +558,52 @@ const poucoEspaco = computed(
   () => isSmallScreen.value && digitando.value && confirmandoPorVoz.value
 );
 const soOEssencial = item => poucoEspaco.value && campanhaAEspera(item);
+// A mesma altura do `@container` do cartão, para o texto e a posição mudarem juntos.
+const { height: alturaDaLista } = useElementSize(chatContainer);
+const listaBaixa = computed(
+  () => alturaDaLista.value > 0 && alturaDaLista.value < 440
+);
+
+// O que a pessoa precisa saber antes do "Sim". A campanha diz o dela: quantas
+// pessoas recebem, o que falta ou até quando dá para cancelar.
+const antesDoSim = item => {
+  const { alcance, volta, conserto, aviso: avisado } = item.acao.descricao;
+  const aviso = chave => t(`AUTONOMIA_GUIDE.ACTION_CARD.${chave}`);
+  const juntar = (...frases) => frases.filter(Boolean).join(' ');
+  if (parada(item))
+    return juntar(
+      t('AUTONOMIA_GUIDE.ACTION.ALREADY_SENT'),
+      volta
+        ? null
+        : t('AUTONOMIA_GUIDE.ACTION.AGAIN_NO_UNDO', { botao: outraVez(item) })
+    );
+  // A frase com a quantidade sai com o teclado aberto, rola para fora na tela baixa, e ao retomar a campanha nem a traz.
+  if (conserto)
+    return (
+      ((alcance || listaBaixa.value || soOEssencial(item)) &&
+        conserto.sem_a_frase) ||
+      conserto.falta
+    );
+  if (item.acaoEstado !== 'cancelada')
+    return juntar(
+      alcance,
+      volta || (avisado && apaga(item) ? null : aviso('NO_UNDO'))
+    );
+  // Sem o alcance: "Vai para 640 pessoas" logo depois do "Não" parece que vai sair.
+  return aviso(volta ? 'AFTER_NO' : 'NO_UNDO_AFTER_NO');
+};
+
+// Na hora que passou, a frase cresce com o nome da campanha ou da etiqueta, e o aviso já diz para quem vai: numa tela
+// baixa ela rola junto, em vez de ficar cortada debaixo do aviso. Ao mudar, a etiqueta não está nela: numa tela larga, cabe antes.
+const PRESA_SE_ALTA =
+  '[@container(min-height:440px)]:sticky [@container(min-height:440px)]:-top-4';
+const fraseSolta = ({ acao: { descricao } }) => {
+  if (!descricao.conserto?.sem_a_frase) return '';
+  return descricao.alcance
+    ? `[@container(min-width:320px)_and_(min-height:340px)]:sticky [@container(min-width:320px)_and_(min-height:340px)_and_(max-height:439.98px)]:-top-[3.25rem] ${PRESA_SE_ALTA}`
+    : PRESA_SE_ALTA;
+};
+
 // Uma frase comprida rola por dentro: o que ela precisa saber antes do "Sim" continua à vista.
 const alturaDaFrase = item =>
   soOEssencial(item) && [
@@ -603,7 +623,9 @@ const larguraDoBotao = item => {
 // Na fila, em tela estreita, o "1 de 2" quebra o título em duas linhas. O topo preso sobe mais uma, e a frase aparece inteira.
 const tituloEmDuasLinhas = ({ acao }) => {
   const { conserto } = acao.descricao;
-  if (!acao.fila || (conserto && !conserto.agora)) return null;
+  // A frase solta ainda rola junto nessas medidas: subiria por cima do cartão de cima.
+  if (!acao.fila || (conserto && !conserto.agora) || fraseSolta({ acao }))
+    return null;
   return conserto
     ? '[@container(max-width:319.98px)_and_(min-height:276px)_and_(max-height:439.98px)]:!-top-[4.5rem]'
     : '[@container(max-width:319.98px)_and_(min-height:276px)_and_(max-height:339.98px)]:!-top-[4.5rem]';
@@ -658,7 +680,6 @@ if (!props.embutido) {
 }
 // A barra cresce, o campo sai, o teclado abre: quem estava no fim da conversa continua no fim.
 const PERTO_DO_FIM_PX = 40;
-const { height: alturaDaLista } = useElementSize(chatContainer);
 let listaAberta = null;
 // O teclado sobe em etapas: a frase fica à vista até ele parar, ou até ela rolar por conta própria.
 let trazendoAFrase = false;
@@ -695,29 +716,49 @@ watch(alturaDaLista, (altura, antes) => {
 });
 // O recado do microfone fica no fim da conversa até ela escrever ou tentar de novo.
 const ultimaMensagem = () => messages[messages.length - 1]?.id || 0;
-const recusouDepoisDe = ref(null);
+const recusouDepoisDe = ref(props.vozRecusada ? ultimaMensagem() : null);
 const microfoneRecusado = computed(
   () =>
-    temVoz.value &&
+    recursoDeVoz.value &&
     voz.microfone !== MICROFONE.LIVRE &&
     recusouDepoisDe.value === ultimaMensagem()
 );
 watch(
   () => voz.recusas,
   async () => {
-    if (props.embutido) return;
+    // Quem mostra é a conversa que está na tela: o painel lateral, ou a embutida onde ele não aparece.
+    if (props.embutido !== telaTemGuiaEmbutido.value) return;
     recusouDepoisDe.value = ultimaMensagem();
     await aoFim();
     // A conversa segue por escrito: o campo já espera.
     panelRef.value?.querySelector('textarea')?.focus();
   }
 );
+// A conversa da automação volta com outros balões, e o recado continua no fim dela.
+let recadoFica = false;
+watch(
+  abrindoConversa,
+  abrindo => {
+    if (!props.embutido) return;
+    if (abrindo) recadoFica = microfoneRecusado.value;
+    else if (recadoFica) recusouDepoisDe.value = ultimaMensagem();
+  },
+  { flush: 'sync' }
+);
+// Com o microfone desligado, o do campo também não gravaria. Quando só a voz não abriu, ele grava uma mensagem.
+const semGravar = computed(
+  () =>
+    temVoz.value ||
+    (microfoneRecusado.value && voz.microfone !== MICROFONE.SEM_VOZ)
+);
 const convidaAEscrever = computed(() => {
-  if (!temVoz.value) return '';
+  if (!temVoz.value)
+    return microfoneRecusado.value ? t('GUIA_VOZ.PAINEL.ESCREVA') : '';
   const temBotao =
     [SITUACOES.DESLIGADA, SITUACOES.FIM].includes(voz.situacao) &&
     !voz.emLigacao;
-  return temBotao && voz.microfone !== MICROFONE.DESLIGADO
+  return temBotao &&
+    ![MICROFONE.DESLIGADO, MICROFONE.SEM_VOZ].includes(voz.microfone)
     ? t('GUIA_VOZ.PAINEL.OU_ESCREVA')
     : t('GUIA_VOZ.PAINEL.ESCREVA');
 });
@@ -1179,13 +1220,14 @@ const classeDoPainel = computed(() =>
                         ? [
                             'relative z-10 -mx-4 -mt-4 mb-1 px-4 pt-4 pb-1 rounded-t-xl bg-n-amber-2',
                             'after:absolute after:inset-x-0 after:top-full after:h-4 after:bg-gradient-to-b after:from-n-amber-2 after:from-50% after:to-transparent after:pointer-events-none',
-                            item.acao.descricao.conserto?.agora
-                              ? '[@container(min-height:276px)]:sticky [@container(min-height:276px)_and_(max-height:439.98px)]:-top-[3.25rem] [@container(min-height:440px)]:-top-4'
-                              : item.acao.descricao.conserto?.opcoes
-                                ? '[@container(min-height:480px)]:sticky [@container(min-height:480px)]:-top-4'
-                                : item.acao.descricao.conserto
-                                  ? '[@container(min-height:340px)]:sticky [@container(min-height:340px)]:-top-4'
-                                  : '[@container(min-height:276px)]:sticky [@container(min-height:276px)_and_(max-height:339.98px)]:-top-[3.25rem] [@container(min-height:340px)]:-top-4',
+                            fraseSolta(item) ||
+                              (item.acao.descricao.conserto?.agora
+                                ? '[@container(min-height:276px)]:sticky [@container(min-height:276px)_and_(max-height:439.98px)]:-top-[3.25rem] [@container(min-height:440px)]:-top-4'
+                                : item.acao.descricao.conserto?.opcoes
+                                  ? '[@container(min-height:480px)]:sticky [@container(min-height:480px)]:-top-4'
+                                  : item.acao.descricao.conserto
+                                    ? '[@container(min-height:340px)]:sticky [@container(min-height:340px)]:-top-4'
+                                    : '[@container(min-height:276px)]:sticky [@container(min-height:276px)_and_(max-height:339.98px)]:-top-[3.25rem] [@container(min-height:340px)]:-top-4'),
                             tituloEmDuasLinhas(item),
                           ]
                         : 'mb-2'
@@ -1618,7 +1660,7 @@ const classeDoPainel = computed(() =>
             destaque
             @reenviar="reenviar(item)"
           />
-          <MicrofoneDesligado v-if="microfoneRecusado" />
+          <MicrofoneDesligado v-if="microfoneRecusado" no-meio />
         </div>
         <!-- #4086 — com a conversa por voz, o painel vazio é uma saudação e um exemplo. -->
         <div
@@ -1669,6 +1711,7 @@ const classeDoPainel = computed(() =>
               {{ suggestion.rotulo }}
             </button>
           </div>
+          <MicrofoneDesligado v-if="microfoneRecusado" />
         </div>
       </div>
 
@@ -1696,8 +1739,8 @@ const classeDoPainel = computed(() =>
           :is-busy="ocupado"
           :escreve-no-meio="podeEscreverNoMeio"
           :arquivos="pendentes"
-          :on-enviar-voz="temVoz ? null : enviarVoz"
-          :enviar-so-com-conteudo="temVoz"
+          :on-enviar-voz="semGravar ? null : enviarVoz"
+          :enviar-so-com-conteudo="semGravar"
           :placeholder="convidaAEscrever"
           :vagas="vagas"
           :recado="recado"

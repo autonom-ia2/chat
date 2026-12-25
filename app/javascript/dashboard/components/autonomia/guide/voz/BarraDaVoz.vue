@@ -32,6 +32,8 @@ import {
   botoesDoConserto,
   confirmaNoPainel,
   consertoRespondido,
+  passouNaFrente,
+  fraseDeQueMudou,
   temProxima,
   textoParaCliente,
 } from './mensagemDoCartao';
@@ -68,6 +70,7 @@ const {
   entrouNoSegredo,
   saiuDoSegredo,
   segredoErrado,
+  pedidoACaminho,
 } = useVozDoGuia();
 
 const visivel = computed(() => estado.situacao !== SITUACOES.DESLIGADA);
@@ -205,6 +208,17 @@ const contarDoCartao = recado => {
   // Com a voz caída ninguém ouviu: ela apresenta o cartão quando volta.
   if (estado.situacao === SITUACOES.LIGADA) apresentacao = '';
 };
+// O cartão que perguntou o que falta, e o que ela já tinha dito: { cartao, ditas }. Na conversa reaberta os balões são
+// outros, com os mesmos números.
+let perguntou = null;
+const qualCartao = ({ id, pedidoId }) => pedidoId || id;
+const falasDela = () =>
+  store.messages
+    .filter(({ message_type: quem }) => quem === 'user')
+    .map(({ idDoEnvio, pedidoDaPergunta }) => idDoEnvio || pedidoDaPergunta);
+const guardarAPergunta = item => {
+  perguntou = { cartao: qualCartao(item), ditas: falasDela() };
+};
 // Falta algo na campanha: a voz pergunta o que falta, e não pede o "sim".
 const conserto = computed(() => proposta.value?.acao.descricao.conserto);
 const contarOQueFalta = () => {
@@ -269,6 +283,15 @@ const contarOndeToca = () => {
       : t('GUIA_VOZ.PARA_A_VOZ.FECHOU_O_PAINEL', { botao: t('GUIA_VOZ.VER') })
   );
 };
+// #4085 — ela respondeu à outra campanha, e o cartão de antes voltou a ser o da vez: a voz espera o Guia terminar.
+let esperaOGuia = false;
+// Ela já respondeu ao que falta: o pedido espera para sair, ou o Guia ainda trabalha nele.
+const jaRespondeu = () =>
+  esperaOGuia ||
+  (Boolean(conserto.value) &&
+    (pedidoACaminho() ||
+      (perguntou?.cartao === qualCartao(proposta.value) &&
+        falasDela().some(numero => !perguntou.ditas.includes(numero)))));
 // A campanha que chega durante a ligação não cobre a tela: o painel abre quando a ligação sai.
 let abrirDepois = false;
 let abertura;
@@ -287,7 +310,7 @@ watch([painelAberto, painelNaTela, lugarDaLigacao], (_, [, , haviaLigacao]) => {
       return;
     }
   }
-  if (esperaOToque.value) contarOndeToca();
+  if (esperaOToque.value && !jaRespondeu()) contarOndeToca();
 });
 // A voz que volta da pausa ou de uma queda é outra sessão, e não sabe do cartão que ficou esperando.
 watch(
@@ -296,11 +319,17 @@ watch(
     if (
       agora === SITUACOES.LIGADA &&
       [SITUACOES.LIGANDO, SITUACOES.CAIU].includes(antes) &&
-      esperaOToque.value
+      esperaOToque.value &&
+      !jaRespondeu()
     )
       contarOndeToca();
   }
 );
+const mostrarOCartao = () => {
+  abrirDepois = faltaVer.value && lugarDaLigacao.value;
+  if (faltaVer.value && !abrirDepois) abrirPainel();
+  else contarOndeToca();
+};
 // Até a voz falar do cartão novo, o que ela disser ainda é do que veio antes: o "sim" dele, que pode chegar atrasado, não
 // chama a atenção para este.
 let falaDeAntes = false;
@@ -309,18 +338,37 @@ watch(
   id => {
     chamar.value = false;
     if (!id || id === ultima.value?.id) return;
+    const voltou = id < ultima.value?.id;
     ultima.value = proposta.value;
+    esperaOGuia = voltou && store.temPendente();
+    // A que chegou parada só aparece aqui depois do toque: já não há o que mandar tocar.
+    if (proposta.value.acaoEstado === 'executando') return;
+    if (conserto.value) guardarAPergunta(proposta.value);
     const { fila, descricao } = proposta.value.acao;
-    falaDeAntes = estado.quem === 'pessoa' || fila?.posicao > 1;
-    apresentacao =
-      fila?.posicao > 1
-        ? t('GUIA_VOZ.PARA_A_VOZ.PROXIMA', { acao: descricao.frase })
-        : '';
-    abrirDepois = faltaVer.value && lugarDaLigacao.value;
-    if (faltaVer.value && !abrirDepois) abrirPainel();
-    else contarOndeToca();
+    // Com quantas pessoas, a frase da campanha não traz o nome, que vem à parte.
+    const acao = [descricao.campanha, descricao.frase]
+      .filter(Boolean)
+      .join(': ');
+    const semAviso =
+      voltou ||
+      fila?.posicao > 1 ||
+      passouNaFrente(store.messages, proposta.value);
+    falaDeAntes = estado.quem === 'pessoa' || semAviso;
+    apresentacao = semAviso ? t('GUIA_VOZ.PARA_A_VOZ.PROXIMA', { acao }) : '';
+    if (!esperaOGuia) mostrarOCartao();
   },
   // Depois de a troca de conversa acertar o `desde`: um cartão antigo não passa por novo.
+  { flush: 'post' }
+);
+watch(
+  () => store.temPendente(),
+  () => {
+    if (!esperaOGuia || store.temPendente()) return;
+    esperaOGuia = false;
+    // Com a resposta veio outro cartão: é dele que a voz fala.
+    if (esperaOToque.value && proposta.value.id === ultima.value?.id)
+      mostrarOCartao();
+  },
   { flush: 'post' }
 );
 watch(
@@ -348,9 +396,15 @@ const oferta = falharam =>
       ? 'GUIA_VOZ.TENTAR_DE_NOVO'
       : 'GUIA_VOZ.AJUDO_A_RESOLVER'
   );
+// #4212 — a que chegou parada, porque a antiga já foi, fica no fim da fila e não pergunta nada.
+const segueOutra = item => {
+  if (!temProxima(item)) return false;
+  const depois = store.messages.filter(({ id, acao }) => id > item.id && acao);
+  return !depois.length || depois.some(({ acao }) => !acao.ja_foi);
+};
 // O que não deu certo antes, na mesma fila. A voz volta a isso só no fim, com todas respondidas.
 const faltouNaFila = item =>
-  temProxima(item)
+  segueOutra(item)
     ? []
     : anterioresDaFila(store.messages, item)
         .filter(({ acaoEstado }) => acaoEstado === 'falhou')
@@ -381,13 +435,23 @@ watch(
 );
 const contarDesfecho = item => {
   const resultado = item.acaoResultado;
+  // #4085 — nada foi feito por este cartão: quem leva ao que vale é o painel.
+  if (item.acaoSubstituida && item.acaoEstado === 'cancelada') {
+    const mudou = t(fraseDeQueMudou(item));
+    contar(t('GUIA_VOZ.PARA_A_VOZ.MUDOU', { mudou }), mudou);
+    if (!painelAberto.value && !lugarDaLigacao.value) abrirPainel();
+    return;
+  }
   if (!resultado) {
     // Os botões do cartão trocaram, e a pergunta agora é outra.
-    if (esperaOToque.value && conserto.value?.agora) contarOndeToca();
+    if (esperaOToque.value && conserto.value?.agora) {
+      guardarAPergunta(item);
+      contarOndeToca();
+    }
     return;
   }
   // Com outra ação já esperando resposta, a voz só conta: duas perguntas juntas confundem.
-  const segue = temProxima(item);
+  const segue = segueOutra(item);
   const faltou = faltouNaFila(item);
   // Pode já ter sido feito: oferecer de novo mandaria a mesma mensagem duas vezes.
   if (item.acaoEstado === 'sem_certeza') {
@@ -447,7 +511,7 @@ const contarRecusa = item => {
   if (item.acaoSubstituida) return;
   const faltou = faltouNaFila(item);
   let recado = 'RECUSOU';
-  if (temProxima(item)) recado = 'RECUSOU_E_SEGUE';
+  if (segueOutra(item)) recado = 'RECUSOU_E_SEGUE';
   else if (faltou.length) recado = 'RECUSOU_E_FALTOU';
   contarComOQueFaltou(
     t(`GUIA_VOZ.PARA_A_VOZ.${recado}`),
@@ -502,8 +566,9 @@ const FALA_CURTA = 90;
 // No fim da fila e na ação que não deu, o que houve vem antes da pergunta: só a última frase não diria o motivo.
 const contaNoQueDeu = computed(() => {
   if (proposta.value || !ultima.value || !contando.value) return false;
-  const { acao, acaoEstado } = ultima.value;
+  const { acao, acaoEstado, acaoSubstituida } = ultima.value;
   return (
+    acaoSubstituida ||
     ['falhou', 'sem_certeza'].includes(acaoEstado) ||
     (acao.fila?.posicao > 1 && acaoEstado !== 'aguardando')
   );
