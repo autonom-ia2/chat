@@ -106,7 +106,10 @@ class Autonomia::Guide::AcaoConfirmada
 
     # A proposta corrigida trava o mesmo turno (`TrocaNaFila`): ou este toque começa antes dela, ou não começa.
     parou = turno.with_lock { o_que_impede || comecar }
-    parou || executar
+    return parou if parou
+
+    turno.contar_aos_antigos
+    executar
   end
 
   # -> o desfecho de quem não vai executar; nil quando a ação pode começar.

@@ -411,11 +411,12 @@ const respondida = item =>
 // #4085 — a ação recusada que já deu lugar à próxima da fila também não pergunta
 // mais: na tela há sempre uma só esperando resposta.
 const temProxima = ({ acao }) => acao.fila?.posicao < acao.fila?.total;
-const deuLugar = item => item.acaoEstado === 'cancelada' && temProxima(item);
 // #4212 — a pessoa já tinha confirmado este pedido: o cartão chegou parado. O botão leva ao
 // que ela confirmou (`onde_ver`), e mandar as duas é escolha dela, embaixo. Se ainda falta
 // algo neste, só o que já foi.
 const parada = item => item.acao.ja_foi && item.acaoEstado === 'cancelada';
+const deuLugar = item =>
+  item.acaoEstado === 'cancelada' && temProxima(item) && !parada(item);
 const { destino } = useLevarAteLa();
 // No cartão que mudou de conversa, se a conversa nova foi apagada: a campanha que ficou.
 const ondeVer = item => {

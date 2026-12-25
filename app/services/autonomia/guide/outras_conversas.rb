@@ -8,11 +8,20 @@ class Autonomia::Guide::OutrasConversas
   # A confirmada há mais tempo é outro pedido, a não ser que a hora dela ainda vá chegar.
   RECENTE = 1.day
   CONFIRMADA = [::Autonomia::Guide::Turno::ACAO_COMECOU, ::Autonomia::Guide::Turno::ACAO_FEITA].freeze
+  # O fim da rota do que só muda como um registro está. Repetir não manda nada duas vezes, e o registro pode ter mudado desde o
+  # primeiro toque: a automação que alguém ligou de novo, o número que caiu outra vez, a campanha remarcada.
+  SO_MUDAM = %w[ligar desligar parar pause resume schedule status comecar seguir reabrir deixar_de_fora
+                connect reconnect connection authorization reauthorize_page facebook_login request_code setup_webhook register_webhook
+                enable_whatsapp_calling disable_whatsapp_calling set_agent_bot accept reject terminate
+                rotate rotate_hmac_token reset_secret reset_access_token trocar_segredo_do_webhook].freeze
 
   # O que vai no pedido, sem a frase, que é do modelo e muda de uma pergunta para outra.
   def self.o_pedido(acao)
     [acao['nome'].to_s, acao.dig('dados', 'caminho').to_h.to_h { |campo, valor| [campo.to_s, valor.to_s] }, acao.dig('dados', 'corpo').to_h.as_json]
   end
+
+  # Feita duas vezes, faz duas coisas: a mensagem, a campanha, a reunião.
+  def self.cria_ou_manda?(acao) = acao['nome'].start_with?('POST ') && SO_MUDAM.exclude?(acao['nome'].split('/').last)
 
   def self.campos(acao)
     corpo = acao.dig('dados', 'corpo').to_h
@@ -28,12 +37,14 @@ class Autonomia::Guide::OutrasConversas
   # As que o toque ainda pode mandar, e as que ele está mandando agora: `TrocaNaFila` trava junto com as da conversa.
   def a_travar = os_mesmos.reject { |turno| turno.corrigida? || turno.acao_estado == ::Autonomia::Guide::Turno::ACAO_FEITA }
 
-  # O turno em que a pessoa já confirmou este pedido, ou nil. Só o que cria ou manda: mudar de novo o mesmo registro não faz
-  # nada duas vezes.
+  # O turno em que a pessoa já confirmou este pedido, ou nil. A campanha que já existe só é o mesmo pedido se for idêntico:
+  # mandar agora a que estava agendada é outro.
   def ja_confirmada(nova)
-    return unless nova['nome'].start_with?('POST ')
+    return unless self.class.cria_ou_manda?(nova)
 
-    os_mesmos.select { |turno| CONFIRMADA.include?(turno.acao_estado) && mesmo?(turno.acao, nova) }.max_by(&:id) || a_da_apagada(nova)
+    igual = nova.dig('dados', 'caminho', 'id').present? ? method(:identico?) : method(:mesmo?)
+    confirmadas = os_mesmos.select { |turno| CONFIRMADA.include?(turno.acao_estado) }
+    confirmadas.select { |turno| igual.call(turno.acao, nova) }.max_by(&:id) || a_da_apagada(nova)
   end
 
   # A proposta nova que toma o lugar de cada antiga.
@@ -76,13 +87,12 @@ class Autonomia::Guide::OutrasConversas
     return true unless CONFIRMADA.include?(turno.acao_estado)
     return false unless recente?(turno) || ainda_vai_sair?(turno.acao)
 
-    campanha = ::Autonomia::Guide::CartaoDaCampanha::OndeEsta.new(@turno.conversa.account, turno.acao)
+    campanha = ::Autonomia::Guide::CartaoDaCampanha::OndeEsta.new(@turno.conversa.account, turno.acao, desde: turno.confirmada_em)
     turno.acao_estado == ::Autonomia::Guide::Turno::ACAO_COMECOU || !campanha.de_campanha? || campanha.campanha.present? || de_email?(turno.acao)
   end
 
   def recente?(turno)
-    comecou = turno.diagnostico.to_h[::Autonomia::Guide::ConferenciaDaAcao::COMECOU_EM]
-    comecou.present? && Time.zone.parse(comecou) > RECENTE.ago
+    turno.confirmada_em.present? && turno.confirmada_em > RECENTE.ago
   end
 
   def ainda_vai_sair?(acao)
@@ -96,10 +106,10 @@ class Autonomia::Guide::OutrasConversas
   def de_email?(acao) = acao.dig('dados', 'corpo', 'channel') == ::Autonomia::Guide::CartaoDaCampanha::CaixaDoPedido::EMAIL
 
   def mesmo?(uma, outra)
-    return true if self.class.o_pedido(uma) == self.class.o_pedido(outra)
-
-    campanha_de(uma).present? && campanha_de(uma) == campanha_de(outra)
+    identico?(uma, outra) || (campanha_de(uma).present? && campanha_de(uma) == campanha_de(outra))
   end
+
+  def identico?(uma, outra) = self.class.o_pedido(uma) == self.class.o_pedido(outra)
 
   # Qual campanha é: a que já existe, pelo registro; a nova, pelo nome e pela caixa, seja qual for o caminho que a cria.
   def campanha_de(acao)

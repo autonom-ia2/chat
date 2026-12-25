@@ -944,6 +944,36 @@ describe('AutonomiaGuideContainer', () => {
         expect(AutonomiaGuideAPI.executarAcao).not.toHaveBeenCalled();
       });
 
+      it('duas paradas aparecem juntas, cada uma com os botões dela', async () => {
+        const parada = (frase, posicao) => ({
+          ...CAMPANHA,
+          descricao: { frase },
+          ja_foi: true,
+          onde_ver: { route_name: 'campaigns_journey_index', params: {} },
+          fila: { posicao, total: 2 },
+        });
+        const primeira = parada('Mandar o Natal.', 1);
+        primeira.fila.proximas = [
+          { ...parada('Mandar o Ano Novo.', 2), pedido_id: 'p4' },
+        ];
+        useAutonomiaGuideStore().addAssistantMessage({
+          content: 'Confira.',
+          acao: primeira,
+          pedidoId: 'p3',
+        });
+        wrapper = mountGuide();
+        await flushPromises();
+
+        expect(cartoes()).toHaveLength(2);
+        expect(cartoes()[1].text()).toContain('Mandar o Ano Novo.');
+        cartoes().forEach(cartao =>
+          expect(cartao.findAll('button').map(botao => botao.text())).toEqual([
+            'AUTONOMIA_GUIDE.ACTION.SEE_CAMPAIGN',
+            'AUTONOMIA_GUIDE.ACTION.CONFIRM_BOTH',
+          ])
+        );
+      });
+
       it('o toque no cartão que mudou de conversa abre a conversa nova', async () => {
         const store = useAutonomiaGuideStore();
         store.definirConversa(9);

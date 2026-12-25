@@ -98,6 +98,33 @@ RSpec.describe Autonomia::Guide::OutrasConversas do
     expect(saidas.size).to eq(1)
   end
 
+  it 'com outra de mesmo nome feita por um colega, leva à que a pessoa confirmou' do
+    tocar(propor(campanha))
+    dela = conta.campaigns.last
+    travel_to(1.minute.from_now) { create(:campaign, account: conta, inbox: caixa, title: 'Natal', audience: [{ type: 'Label', id: 1 }]) }
+
+    expect(propor(campanha).acao.dig('onde_ver', 'params', 'campaignId')).to eq(dela.display_id.to_s)
+  end
+
+  it 'apagou a conversa nova sem confirmar: a campanha de um colega não vale por ela', :aggregate_failures do
+    antiga = propor(campanha)
+    propor(campanha).conversa.destroy!
+    create(:campaign, account: conta, inbox: caixa, title: 'Natal', audience: [{ type: 'Label', id: 1 }])
+
+    expect(na_tela(antiga).first.dig('acao', 'mudou')).to eq({})
+    expect(propor(campanha).acao).not_to have_key('ja_foi')
+  end
+
+  it 'o que só muda um registro pergunta de novo: mandar agora a agendada, e desligar outra vez', :aggregate_failures do
+    email = 'POST email_campaigns/campaigns/:id/'
+    muda = ->(nome, corpo) { { nome: nome, dados: { caminho: { 'id' => '7' }, corpo: corpo }, descricao: { frase: 'x' } } }
+    [["#{email}schedule", { 'scheduled_at' => 'dia 25' }], ['POST autonomia/automacoes/:id/desligar', {}]].each do |nome, corpo|
+      tocar(propor(muda.call(nome, corpo)))
+      expect(propor(muda.call(nome, corpo)).acao).not_to have_key('ja_foi')
+    end
+    expect(propor(muda.call("#{email}send_now", {})).acao).not_to have_key('ja_foi')
+  end
+
   it 'a confirmada há dias, que já saiu, não segura a de mesmo nome' do
     travel_to(8.days.ago) { tocar(propor(campanha)) }
 

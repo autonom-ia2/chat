@@ -16,6 +16,8 @@ class Autonomia::Guide::TrocaNaFila
   CORRIGIDA = 'corrigida_em'.freeze
   # No `acao` da corrigida, para a tela dizer por que ela não pergunta: a antiga foi confirmada enquanto o Guia preparava esta.
   JA_FOI = 'ja_foi'.freeze
+  # Na antiga: quando a pessoa confirmou no cartão que tomou o lugar dela. Fica aqui porque a conversa dele pode ser apagada.
+  CONFIRMADA_NO_NOVO = 'confirmada_no_novo'.freeze
   # Junto dela, a tela em que a pessoa vê o que já confirmou.
   ONDE_VER = 'onde_ver'.freeze
 
@@ -149,7 +151,7 @@ class Autonomia::Guide::TrocaNaFila
   def perguntam = novas - saiu.keys
 
   def onde_ver(turno)
-    campanha = ::Autonomia::Guide::CartaoDaCampanha::OndeEsta.new(turno.conversa.account, turno.acao)
+    campanha = ::Autonomia::Guide::CartaoDaCampanha::OndeEsta.new(turno.conversa.account, turno.acao, desde: turno.confirmada_em)
     return campanha.tela if campanha.de_campanha?
 
     ::Autonomia::Guide::ConferenciaDaAcao.new(account: turno.conversa.account, user: turno.conversa.user, acao: turno.acao['nome'],
@@ -223,19 +225,15 @@ class Autonomia::Guide::TrocaNaFila
   def fila = (@fila ||= ::Autonomia::Guide::FilaDeAcoes.new(anteriores))
   def novas = (@novas ||= [@acao, *Array(@acao.dig('fila', 'proximas'))].map { |nova| nova.except('fila') })
 
-  # As que a pessoa confirmou depois de pedir a correção. Só as que criam ou mandam: mudar de novo o mesmo registro não faz
-  # nada duas vezes.
+  # As que a pessoa confirmou depois de pedir a correção.
   def confirmadas
     @confirmadas ||= anteriores.select do |turno|
       [::Autonomia::Guide::Turno::ACAO_COMECOU, ::Autonomia::Guide::Turno::ACAO_FEITA].include?(turno.acao_estado) &&
-        turno.acao['nome'].start_with?('POST ') && confirmada_agora?(turno)
+        ::Autonomia::Guide::OutrasConversas.cria_ou_manda?(turno.acao) && confirmada_agora?(turno)
     end
   end
 
-  def confirmada_agora?(turno)
-    comecou = turno.diagnostico.to_h[::Autonomia::Guide::ConferenciaDaAcao::COMECOU_EM]
-    comecou.present? && Time.zone.parse(comecou) > @turno.created_at
-  end
+  def confirmada_agora?(turno) = turno.confirmada_em.present? && turno.confirmada_em > @turno.created_at
 
   def pede_algo?(acao) = acao.dig('descricao', 'conserto').present?
   def mesma?(antiga, nova) = qual(antiga).present? && qual(antiga) == qual(nova)

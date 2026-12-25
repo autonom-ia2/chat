@@ -50,12 +50,43 @@ module Autonomia::Guide::LugarDaAcao
     { 'mudou' => { 'conversa_id' => conversa_nova, 'onde_ver' => (campanha_que_ficou&.tela if conversa_nova.nil?) }.compact }
   end
 
-  # A conversa do cartão novo foi apagada, mas a pessoa já tinha confirmado nele: a campanha está na conta. Sem olhar para
-  # ela, o cartão antigo convidaria a pedir de novo, e sairia duas vezes. nil: não há campanha.
-  def campanha_que_ficou
-    return if acao.dig('dados', 'caminho', 'id').present? || !corrigida? || conversa_do_novo
-
-    lugar = ::Autonomia::Guide::CartaoDaCampanha::OndeEsta.new(conversa.account, acao)
-    lugar if lugar.de_campanha? && lugar.campanha.present? && lugar.campanha.created_at > created_at
+  # Quando a pessoa tocou no "Sim": neste cartão, ou no que tomou o lugar dele.
+  def confirmada_em
+    hora = deu_lugar_a(::Autonomia::Guide::TrocaNaFila::CONFIRMADA_NO_NOVO) || deu_lugar_a(::Autonomia::Guide::ConferenciaDaAcao::COMECOU_EM)
+    Time.zone.parse(hora) if hora.present?
   end
+
+  # A pessoa confirmou neste cartão: os que deram lugar a ele ficam sabendo, mesmo que a conversa dele seja apagada depois.
+  # Sem mexer na data das conversas deles.
+  def contar_aos_antigos
+    marca = { ::Autonomia::Guide::TrocaNaFila::CONFIRMADA_NO_NOVO => confirmada_em.iso8601(6) }.to_json
+    vistos = []
+    novos = [pedido_id]
+    until novos.empty?
+      vistos += novos
+      antigos = que_deram_lugar_a(novos).where.not(pedido_id: vistos)
+      novos = antigos.pluck(:pedido_id)
+      self.class.where(pedido_id: novos).update_all(['diagnostico = diagnostico || ?::jsonb', marca]) # rubocop:disable Rails/SkipsModelValidations
+    end
+  end
+
+  # A conversa do cartão novo foi apagada, mas a pessoa já tinha confirmado nele: a campanha está na conta. Sem olhar para
+  # ela, o cartão antigo convidaria a pedir de novo, e sairia duas vezes. nil: não confirmou, ou não há campanha.
+  def campanha_que_ficou
+    return if acao.dig('dados', 'caminho', 'id').present? || !corrigida? || confirmada_no_novo.blank? || conversa_do_novo
+
+    lugar = ::Autonomia::Guide::CartaoDaCampanha::OndeEsta.new(conversa.account, acao, desde: confirmada_em)
+    lugar if lugar.de_campanha? && lugar.campanha.present?
+  end
+
+  private
+
+  def que_deram_lugar_a(pedidos)
+    self.class.where(account_id: account_id, user_id: user_id).where(
+      'autonomia_guide_turns.diagnostico ->> :corrigida IN (:pedidos) OR autonomia_guide_turns.diagnostico ->> :trocada IN (:pedidos)',
+      corrigida: ::Autonomia::Guide::TrocaNaFila::CORRIGIDA, trocada: ::Autonomia::Guide::TrocaNaFila::CHAVE, pedidos: pedidos
+    )
+  end
+
+  def confirmada_no_novo = deu_lugar_a(::Autonomia::Guide::TrocaNaFila::CONFIRMADA_NO_NOVO)
 end
