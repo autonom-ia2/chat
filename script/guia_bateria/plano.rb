@@ -14,8 +14,8 @@ module GuiaBateriaPlano
   # O que foi aprovado para uma rodada (23/12/2026). Mudar aqui é decisão, não digitação no formulário.
   TETO_MAXIMO = 15.0
   PARTES_MAXIMO = 8
-  # Abaixo disto a fatia não paga um cenário comum (a primeira ida já reserva perto de US$ 0,60).
-  FATIA_MINIMA = 1.2
+  # Abaixo disto a fatia não paga um cenário comum (a primeira ida já reserva perto de US$ 0,45).
+  FATIA_MINIMA = 1.0
 
   module_function
 
