@@ -133,7 +133,7 @@ const voltou = passo =>
   Boolean(atual.value.desfeita_em) &&
   voltouParte.value &&
   !passo.ficou &&
-  (noPasso.value ? !pausadas.value.length : !conflitos.value.length) &&
+  (noPasso.value ? !passo.pausou : !conflitos.value.length) &&
   !temPendencias.value;
 const corDo = passo => {
   if (!passo.ok) return 'text-n-ruby-11';

@@ -197,6 +197,39 @@ describe('GuideExecucao', () => {
     );
   });
 
+  it('a automação pausada só tira o "Desfeito" do passo dela', () => {
+    const wrapper = montar({
+      execucao: execucao({
+        passos: [
+          { frase: 'Mudei a etiqueta.', ok: true },
+          { frase: 'Ajustei o bloco.', ok: true, pausou: true },
+          { frase: 'Mudei o time.', ok: true, ficou: 'tudo' },
+        ],
+        desfazivel: false,
+        desfeita_em: '2026-10-02T18:05:00Z',
+        relatorio: {
+          desfeitas: 2,
+          conflitos: [
+            { motivo: 'ficou_pausada', passo: 1, id: 42, texto: 'Desligada.' },
+            { motivo: 'changed_after', passo: 2 },
+          ],
+        },
+      }),
+    });
+
+    expect(
+      wrapper
+        .findAll('li')
+        .map(li => li.find('[data-test="situacao"]'))
+        .map(item => (item.exists() ? item.text() : null))
+    ).toEqual([
+      'AUTONOMIA_GUIDE.DONE.STEP_UNDONE',
+      null,
+      'AUTONOMIA_GUIDE.DONE.STEP_KEPT',
+    ]);
+    expect(wrapper.find('[data-test="pausada"]').exists()).toBe(true);
+  });
+
   it('enquanto desfaz, o segundo toque não repete, e o prazo sai', async () => {
     AutonomiaGuideAPI.desfazer.mockReturnValue(new Promise(() => {}));
     const wrapper = montar();

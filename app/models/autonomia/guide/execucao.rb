@@ -159,9 +159,15 @@ class Autonomia::Guide::Execucao < ApplicationRecord
     end
   end
 
-  # -> { passo => { 'ficou' => 'tudo' ou 'parte', 'porque' => a frase do servidor, quando há } }
+  # -> { passo => { 'ficou' => 'tudo' ou 'parte', 'porque' => a frase do servidor, quando há } }. O passo que deixou uma
+  # automação pausada traz só 'pausou': a automação tem a linha dela, com o botão de ligar.
   def passos_que_ficaram
-    por_passo = conflitos_com_passo.group_by { |conflito| conflito['passo'] }
+    pausadas, outros = conflitos_com_passo.partition { |conflito| conflito['motivo'] == ::Autonomia::Guide::PausadasPeloBloco::MOTIVO }
+    pausou = pausadas.to_h { |conflito| [conflito['passo'], { 'pausou' => true }] }
+    pausou.merge(o_que_ficou(outros.group_by { |conflito| conflito['passo'] }))
+  end
+
+  def o_que_ficou(por_passo)
     return {} if por_passo.empty?
 
     mudou = mudancas.reorder(nil).group(:passo).count
@@ -170,9 +176,6 @@ class Autonomia::Guide::Execucao < ApplicationRecord
     end
   end
 
-  # A automação que ficou pausada tem a linha dela, com o botão de ligar. O desfazer antigo não guardou o passo.
-  def conflitos_com_passo
-    pausada = ::Autonomia::Guide::PausadasPeloBloco::MOTIVO
-    Array(relatorio_desfazer.to_h['conflitos']).select { |conflito| conflito['passo'] && conflito['motivo'] != pausada }
-  end
+  # O desfazer antigo não guardou o passo.
+  def conflitos_com_passo = Array(relatorio_desfazer.to_h['conflitos']).select { |conflito| conflito['passo'] }
 end

@@ -21,7 +21,15 @@ class Autonomia::Guide::PassoDoSim
     return execucao.resumo_do_feito if execucao
 
     { 'passos' => [{ 'acao' => acao['nome'], 'frase' => acao.dig('descricao', 'frase'), 'ok' => true }], 'vencida' => true,
-      **turno.diagnostico[DESFEITO].to_h }
+      **o_que_deu_o_desfazer(turno) }
+  end
+
+  # A automação que ficou pausada pode ter sido ligada desde então.
+  def self.o_que_deu_o_desfazer(turno)
+    desfeito = turno.diagnostico[DESFEITO].to_h
+    return desfeito if desfeito['relatorio'].blank?
+
+    desfeito.merge('relatorio' => ::Autonomia::Guide::PausadasPeloBloco.atualizar(desfeito['relatorio']))
   end
 
   # Chamado pelo `Desfazer`, na transação dele.
