@@ -20,19 +20,27 @@ class Autonomia::Guide::TrocaNaFila
     antigas = trocadas
     return @acao if antigas.empty?
 
-    repetidas, esperam = antigas.flat_map { |antiga| fila.proximas(antiga) }.partition { |acao| proposta_de_novo?(acao) }
+    repetidas, esperam = atras_de(antigas).partition { |acao| proposta_de_novo?(acao) }
     acao = ::Autonomia::Guide::FilaDeAcoes.montar([*novas, *esperam.map(&:with_indifferent_access)])
     # A primeira mora no turno da pergunta: se ela esperava, o turno que era dela sai.
     tirar(antigas, [*repetidas.pluck('pedido_id'), acao['pedido_id']])
     acao.except('pedido_id').merge('no_lugar_de' => antigas.map(&:pedido_id))
   end
 
+  # As frases das que vão entrar na fila desta proposta, para o Guia falar do que a tela vai mostrar. Só lê. A que também
+  # pede algo fica de fora: ela não passa na frente da corrigida.
+  def esperam
+    return [] if @acao.blank?
+
+    prontas = atras_de(a_trocar).reject { |acao| proposta_de_novo?(acao) || acao.dig('descricao', 'conserto') }
+    prontas.map { |acao| acao.dig('descricao', 'frase') }
+  end
+
   private
 
-  def trocadas
-    anteriores.select { |turno| turno.acao_estado.nil? && corrigida?(turno.acao) && fila.proximas(turno).any? }
-              .select { |turno| turno.lock!.acao_estado.nil? }
-  end
+  def a_trocar = anteriores.select { |turno| turno.acao_estado.nil? && corrigida?(turno.acao) && fila.proximas(turno).any? }
+  def trocadas = a_trocar.select { |turno| turno.lock!.acao_estado.nil? }
+  def atras_de(antigas) = antigas.flat_map { |antiga| fila.proximas(antiga) }
 
   def tirar(antigas, escondidas)
     antigas.each { |antiga| antiga.update!(acao_estado: ::Autonomia::Guide::Turno::ACAO_CANCELADA) }

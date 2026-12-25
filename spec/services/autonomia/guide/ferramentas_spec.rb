@@ -238,6 +238,29 @@ RSpec.describe 'Ferramentas do Guia' do
       expect(operador.proposta[:fila][:proximas].first[:descricao][:campanha]).to eq('Natal')
     end
 
+    # #4212: a campanha volta corrigida, mas ainda pede algo, e a que esperava vem antes dela. Falar do botão levaria a pessoa a
+    # confirmar a outra.
+    it 'com outra esperando na frente, não manda tocar no botão da que falta', :aggregate_failures do
+      conversa = Autonomia::Guide::Conversa.create!(account: conta, user: admin, titulo: 'Boas-vindas')
+      campanha = { 'nome' => 'POST campaigns', 'dados' => { 'caminho' => {}, 'corpo' => { 'title' => 'Boas-vindas' } },
+                   'descricao' => { 'frase' => 'Boas-vindas às 10h', 'conserto' => { 'agora' => true } } }
+      etiqueta = { 'nome' => 'DELETE labels/:id', 'dados' => { 'caminho' => { 'id' => 9 }, 'corpo' => {} },
+                   'descricao' => { 'frase' => 'Apagar a etiqueta' } }
+      antiga = Autonomia::Guide::Turno.abrir(conversa: conversa, pedido_id: SecureRandom.uuid, pergunta: 'manda e apaga', tela: 'home')
+      acao = Autonomia::Guide::FilaDeAcoes.montar([campanha, etiqueta].map(&:with_indifferent_access))
+      antiga.update!(status: 'done', acao: campanha)
+      Autonomia::Guide::FilaDeAcoes.guardar(antiga, acao)
+      agora = Autonomia::Guide::Turno.abrir(conversa: conversa, pedido_id: SecureRandom.uuid, pergunta: 'às 15h', tela: 'home')
+      quem = Autonomia::Guide::Contexto.new(account: conta, user: admin, turno_id: agora.id)
+      sem_publico = JSON.parse(pedido['corpo_json']).merge('title' => 'Boas-vindas', 'audience' => [])
+
+      fala = propor(pedido.merge('corpo_json' => sem_publico.to_json), quem: quem)
+
+      expect(fala).to include('são 2', '"Apagar a etiqueta"', 'antes ela responde à outra', 'não fale do botão')
+      expect(fala).not_to include('é só tocar no botão')
+      expect(propor(pedido.merge('corpo_json' => sem_publico.to_json))).to include('é só tocar no botão')
+    end
+
     # O que tem desfazer o Guia faz direto (#855); propor só atrasaria.
     it 'manda fazer direto o que tem desfazer', :aggregate_failures do
       resposta = propor({ 'acao' => 'POST labels', 'descricao' => 'Criar a etiqueta.', 'corpo_json' => '{"title":"x"}' })
