@@ -16,6 +16,9 @@ class Autonomia::Guide::ChatJob < ApplicationJob
   # As tentativas ou o tempo de recomeçar acabaram: a pessoa recebe o aviso, com o que o Guia já tinha feito.
   class Esgotado < StandardError; end
 
+  # A proposta não ficou gravada: o cartão dela não teria como saber se já foi feito, nem tomaria o lugar do antigo.
+  class CartaoNaoGravado < StandardError; end
+
   include PerguntaSeguinte
 
   queue_as :medium
@@ -86,12 +89,28 @@ class Autonomia::Guide::ChatJob < ApplicationJob
     ::Autonomia::Guide::Retomada.conferir_vez_do_desfecho!
     # Daqui em diante a resposta existe: um erro no fim do turno não pode reescrevê-la como falha.
     @resultado = resultado
-    ::Autonomia::Guide::Turno.concluir(pedido_id, resultado.to_h, diagnostico_de(resultado))
+    I18n.with_locale(pergunta['locale']) { concluir(pedido_id) }
     entregar(pedido_id, pergunta)
   end
 
+  # A tela recebe o que ficou gravado: a ação pode ter mudado de lugar na fila, ou ter sido confirmada antes desta resposta.
+  def concluir(pedido_id)
+    acao = ::Autonomia::Guide::Turno.concluir(pedido_id, @resultado.to_h, diagnostico_de(@resultado))
+    return (nao_gravou(pedido_id) if @resultado.acao.present?) if acao.nil?
+
+    @resultado.acao = acao
+    @resultado.text = ::Autonomia::Guide::TrocaNaFila.fala(acao) || @resultado.text
+  end
+
+  # A tela não recebe o cartão nem a fala que o anuncia. Fica o "Tentar de novo", ou o que o Guia já fez nesta resposta; o
+  # cartão antigo, se havia, continua valendo.
+  def nao_gravou(pedido_id)
+    @resultado = nil
+    @resultado = turno_falhou(pedido_id, CartaoNaoGravado.new)
+  end
+
   def entregar(pedido_id, pergunta)
-    encerrar(pedido_id, pergunta, respondeu: respondeu?(@resultado)) { |seguinte| fechar(pedido_id, seguinte) }
+    encerrar(pedido_id, pergunta, respondeu: @resultado.present? && respondeu?(@resultado)) { |seguinte| fechar(pedido_id, seguinte) }
   end
 
   # O processo caiu depois de gravar a resposta e antes de avisar a tela. -> se havia resposta guardada.

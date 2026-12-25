@@ -3,6 +3,13 @@ module Autonomia::Guide::CartaoDaCampanha::Publico
   TODOS = ::Autonomia::Automacao::CampanhaSemEtiquetas::TODOS
   FORA = ::Autonomia::Automacao::CampanhaSemEtiquetas::TIPO
 
+  # O WhatsApp API aceita o público como texto JSON; o que não se lê é público vazio, como no envio.
+  def self.em_lista(publico)
+    Array.wrap(publico.is_a?(String) ? JSON.parse(publico) : publico).grep(Hash).map(&:with_indifferent_access)
+  rescue JSON::ParserError
+    []
+  end
+
   # Há público escolhido, mas hoje ninguém nele receberia.
   def vazio? = @vazio.present?
 
@@ -48,7 +55,7 @@ module Autonomia::Guide::CartaoDaCampanha::Publico
   def menos(quem, fora) = fora.empty? || vazio? ? quem : "#{quem}, #{texto('menos', nomes: entre_aspas(fora))}"
 
   def itens_do(publico, caixa)
-    itens = em_lista(publico).grep(Hash).map(&:with_indifferent_access)
+    itens = ::Autonomia::Guide::CartaoDaCampanha::Publico.em_lista(publico)
     caixa ? itens : itens.select { |item| item[:type] == 'Label' }
   end
 
@@ -93,13 +100,6 @@ module Autonomia::Guide::CartaoDaCampanha::Publico
     ligados = caixa.contact_inboxes.where(contact_id: sem_telefone).pluck(:contact_id, :source_id)
     identidades = ligados.select { |_, id| id.to_s.delete_prefix('whatsapp:').match?(RegexHelper::WHATSAPP_BSUID_REGEX) }
     identidades.group_by(&:first).count { |_, da_pessoa| da_pessoa.one? }
-  end
-
-  # O WhatsApp API aceita o público como texto JSON; o que não se lê é público vazio, como no envio.
-  def em_lista(publico)
-    Array.wrap(publico.is_a?(String) ? JSON.parse(publico) : publico)
-  rescue JSON::ParserError
-    []
   end
 
   # O público salvo e quantas pessoas ele tem no canal, contadas quando ele foi salvo. Sem o canal não há conta: vai só o

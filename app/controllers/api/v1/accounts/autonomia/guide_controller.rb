@@ -203,7 +203,7 @@ class Api::V1::Accounts::Autonomia::GuideController < Api::V1::Accounts::BaseCon
 
     recusada = [::Autonomia::Guide::Turno::ACAO_FALHOU, ::Autonomia::Guide::AcaoConfirmada::HORA_PASSOU].include?(desfecho.estado)
     render json: { error: feita ? I18n.t('autonomia.guide.already_done') : desfecho.mensagem, acao_estado: desfecho.estado,
-                   mensagem: desfecho.mensagem, tela: desfecho.tela, descricao: desfecho.descricao }.compact,
+                   mensagem: desfecho.mensagem, tela: desfecho.tela, descricao: desfecho.descricao, conversa_id: desfecho.conversa_id }.compact,
            status: recusada ? :unprocessable_entity : :conflict
   end
 

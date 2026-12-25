@@ -720,6 +720,494 @@ describe('AutonomiaGuideContainer', () => {
       expect(wrapper.text()).toContain('Vou apagar a etiqueta antiga.');
       expect(AutonomiaGuideAPI.executarAcao).toHaveBeenCalledOnce();
     });
+
+    // #4212 — em vez de tocar em "Escolher outra hora", ela escreve a hora nova.
+    describe('a mesma ação volta corrigida, com a que esperava', () => {
+      const PROXIMA = {
+        pedido_id: 'p2',
+        nome: 'apagar_etiqueta',
+        dados: { id: 3 },
+        descricao: { frase: 'Vou apagar a etiqueta antiga.' },
+        fila: { posicao: 2, total: 2 },
+      };
+      const fila = { posicao: 1, total: 2, proximas: [PROXIMA] };
+      const CORRIGIDA = {
+        ...CAMPANHA,
+        descricao: { frase: 'Mandar amanhã às 15h.' },
+        no_lugar_de: ['p1'],
+        fila,
+      };
+      const cartoes = () => wrapper.findAll('[data-cartao-acao]');
+      const conferir = async () => {
+        await flushPromises();
+        expect(cartoes()).toHaveLength(2);
+        expect(cartoes()[0].findAll('button')).toHaveLength(0);
+        expect(cartoes()[0].classes('border-n-amber-7')).toBe(false);
+        // Ela não disse "Não" a este.
+        expect(cartoes()[0].text()).not.toContain(
+          'AUTONOMIA_GUIDE.ACTION.CANCELLED'
+        );
+        expect(cartoes()[1].text()).toContain('Mandar amanhã às 15h.');
+
+        AutonomiaGuideAPI.executarAcao.mockResolvedValue({
+          data: { mensagem: 'Agendada.' },
+        });
+        const relogio = depois();
+        await findByLabel(wrapper, 'AUTONOMIA_GUIDE.ACTION.CONFIRM').trigger(
+          'click'
+        );
+        await flushPromises();
+        relogio.mockRestore();
+
+        expect(cartoes()).toHaveLength(3);
+        expect(cartoes()[2].text()).toContain('Vou apagar a etiqueta antiga.');
+        expect(cartoes()[2].findAll('button').length).toBeGreaterThan(0);
+        expect(AutonomiaGuideAPI.recusarAcao).not.toHaveBeenCalled();
+      };
+
+      it('na hora', async () => {
+        await tocarTarde({ fila });
+        const store = useAutonomiaGuideStore();
+        store.addUserMessage('Amanhã às 15h');
+        store.addAssistantMessage({
+          content: 'Confira.',
+          acao: CORRIGIDA,
+          pedidoId: 'p3',
+        });
+        expect(store.messages.find(m => m.pedidoId === 'p1')).toMatchObject({
+          acaoEstado: 'cancelada',
+          acaoSubstituida: true,
+          acao: { fila: { proximas: [] } },
+        });
+
+        await conferir();
+      });
+
+      it('ao reabrir a conversa', async () => {
+        const turno = (pedidoId, pergunta, acao, estado = null) => ({
+          pedido_id: pedidoId,
+          pergunta,
+          status: 'done',
+          resposta: 'Confira.',
+          acao,
+          acao_estado: estado,
+        });
+        const antiga = {
+          ...CAMPANHA,
+          descricao: { frase: 'Mandar às 10h.', conserto },
+          fila: { posicao: 1, total: 2 },
+        };
+        useAutonomiaGuideStore().hidratar({
+          id: 9,
+          turnos: [
+            turno('p1', 'Manda e apaga', antiga, 'cancelada'),
+            turno('p3', 'Amanhã às 15h', CORRIGIDA),
+          ],
+        });
+        wrapper = mountGuide();
+
+        await conferir();
+      });
+
+      // A aba ficou aberta com o cartão antigo; a correção foi pedida em outra.
+      it('o toque numa aba atrasada não manda nada e traz o cartão novo', async () => {
+        await tocarTarde({ fila });
+        useAutonomiaGuideStore().definirConversa(9);
+        const turno = (pedidoId, acao, estado = null) => ({
+          pedido_id: pedidoId,
+          pergunta: `Pergunta ${pedidoId}`,
+          status: 'done',
+          resposta: 'Confira.',
+          acao,
+          acao_estado: estado,
+        });
+        AutonomiaGuideAPI.conversa.mockResolvedValueOnce({
+          data: {
+            id: 9,
+            turnos: [
+              turno(
+                'p1',
+                { ...CAMPANHA, fila: { posicao: 1, total: 2 } },
+                'cancelada'
+              ),
+              turno('p3', CORRIGIDA),
+            ],
+          },
+        });
+        AutonomiaGuideAPI.executarAcao.mockRejectedValueOnce({
+          response: {
+            status: 409,
+            data: {
+              acao_estado: 'corrigida',
+              error: 'Isto mudou.',
+              conversa_id: 9,
+            },
+          },
+        });
+        const relogio = depois();
+        await findByLabel(wrapper, conserto.mesmo_assim).trigger('click');
+        await flushPromises();
+        relogio.mockRestore();
+
+        expect(AutonomiaGuideAPI.conversa).toHaveBeenCalledExactlyOnceWith(9);
+        await conferir();
+      });
+
+      it('a que esperava voltou completa: ela não aparece de novo na fila antiga', async () => {
+        const store = useAutonomiaGuideStore();
+        store.addAssistantMessage({
+          content: 'Confira.',
+          acao: { ...CAMPANHA, descricao: { frase: 'Mandar hoje.' }, fila },
+          pedidoId: 'p1',
+        });
+        store.addAssistantMessage({
+          content: 'Confira.',
+          acao: {
+            nome: 'apagar_etiqueta',
+            dados: { id: 3 },
+            descricao: { frase: 'Vou apagar a etiqueta certa.' },
+            no_lugar_de: ['p2'],
+          },
+          pedidoId: 'p3',
+        });
+        wrapper = mountGuide();
+        await flushPromises();
+        AutonomiaGuideAPI.executarAcao.mockResolvedValue({
+          data: { mensagem: 'Agendada.' },
+        });
+        expect(cartoes()[0].findAll('button').length).toBeGreaterThan(0);
+        await findByLabel(
+          cartoes()[0],
+          'AUTONOMIA_GUIDE.ACTION.CONFIRM'
+        ).trigger('click');
+        await flushPromises();
+
+        expect(cartoes()).toHaveLength(2);
+        expect(cartoes()[1].text()).toContain('Vou apagar a etiqueta certa.');
+        expect(wrapper.text()).not.toContain('Vou apagar a etiqueta antiga.');
+      });
+
+      it('a antiga foi confirmada antes: a corrigida chega parada, sem perguntar', async () => {
+        useAutonomiaGuideStore().addAssistantMessage({
+          content: 'Confira.',
+          acao: {
+            ...CAMPANHA,
+            descricao: { frase: 'Mandar amanhã às 15h.' },
+            ja_foi: true,
+          },
+          pedidoId: 'p3',
+        });
+        wrapper = mountGuide();
+        await flushPromises();
+
+        expect(cartoes()[0].classes('border-n-amber-7')).toBe(false);
+        expect(cartoes()[0].text()).toContain(
+          'AUTONOMIA_GUIDE.ACTION.ALREADY_SENT'
+        );
+        expect(cartoes()[0].text()).not.toContain(
+          'AUTONOMIA_GUIDE.ACTION.CANCELLED'
+        );
+        // O botão diz o que faz: ela não toca achando que muda a hora.
+        expect(cartoes()[0].text()).toContain(
+          'AUTONOMIA_GUIDE.ACTION.AGAIN_NO_UNDO'
+        );
+        expect(
+          findByLabel(wrapper, 'AUTONOMIA_GUIDE.ACTION.SEND_AGAIN')
+        ).toBeTruthy();
+      });
+
+      it('a parada leva à campanha que já existe, e mandar as duas fica embaixo', async () => {
+        useAutonomiaGuideStore().addAssistantMessage({
+          content: 'Confira.',
+          acao: {
+            ...CAMPANHA,
+            descricao: { frase: 'Mandar amanhã às 15h.', volta: 'Dá.' },
+            ja_foi: true,
+            onde_ver: { route_name: 'campaigns_journey_index', params: {} },
+          },
+          pedidoId: 'p3',
+        });
+        wrapper = mountGuide();
+        await flushPromises();
+
+        const botoes = cartoes()[0].findAll('button');
+        expect(botoes.map(botao => botao.text())).toEqual([
+          'AUTONOMIA_GUIDE.ACTION.SEE_CAMPAIGN',
+          'AUTONOMIA_GUIDE.ACTION.SEND_AGAIN',
+        ]);
+        // Agendada dá para cancelar: não assusta.
+        expect(cartoes()[0].text()).not.toContain('AGAIN_NO_UNDO');
+        await botoes[0].trigger('click');
+        expect(routerPush).toHaveBeenCalledWith(
+          expect.objectContaining({ name: 'campaigns_journey_index' })
+        );
+        expect(AutonomiaGuideAPI.executarAcao).not.toHaveBeenCalled();
+      });
+
+      describe('duas paradas', () => {
+        const parada = (frase, posicao) => ({
+          ...CAMPANHA,
+          descricao: { frase },
+          ja_foi: true,
+          onde_ver: { route_name: 'campaigns_journey_index', params: {} },
+          fila: { posicao, total: 2 },
+        });
+        const chegar = () => {
+          const primeira = parada('Mandar o Natal.', 1);
+          primeira.fila.proximas = [
+            { ...parada('Mandar o Ano Novo.', 2), pedido_id: 'p4' },
+          ];
+          useAutonomiaGuideStore().addAssistantMessage({
+            content: 'Confira.',
+            acao: primeira,
+            pedidoId: 'p3',
+          });
+        };
+
+        it('aparecem juntas, cada uma com os botões dela', async () => {
+          chegar();
+          wrapper = mountGuide();
+          await flushPromises();
+
+          expect(cartoes()).toHaveLength(2);
+          expect(cartoes()[1].text()).toContain('Mandar o Ano Novo.');
+          cartoes().forEach(cartao =>
+            expect(cartao.findAll('button').map(botao => botao.text())).toEqual(
+              [
+                'AUTONOMIA_GUIDE.ACTION.SEE_CAMPAIGN',
+                'AUTONOMIA_GUIDE.ACTION.SEND_AGAIN',
+              ]
+            )
+          );
+        });
+
+        // Cada fala começa 900 abaixo da anterior.
+        const medir = () => {
+          const conversa = wrapper.find('[role="log"]').element;
+          Object.defineProperties(conversa, {
+            scrollHeight: { value: 5000 },
+            clientHeight: { value: 500 },
+          });
+          vi.spyOn(
+            Element.prototype,
+            'getBoundingClientRect'
+          ).mockImplementation(function medida() {
+            if (this === conversa) return { top: 0, bottom: 500 };
+            const falas = [...conversa.querySelectorAll('[data-fala]')];
+            const top = 900 * (falas.indexOf(this) + 1) - conversa.scrollTop;
+            return { top, bottom: top + 800 };
+          });
+          return conversa;
+        };
+        afterEach(() => vi.restoreAllMocks());
+
+        it('a conversa chega no começo da primeira, e o toque nela não a tira do lugar', async () => {
+          wrapper = mountGuide();
+          await flushPromises();
+          const conversa = medir();
+          chegar();
+          await flushPromises();
+          expect(conversa.scrollTop).toBe(884);
+
+          AutonomiaGuideAPI.executarAcao.mockResolvedValueOnce({
+            data: { acao_estado: 'feita', mensagem: 'Pronto.' },
+          });
+          await cartoes()[0].findAll('button')[1].trigger('click');
+          await flushPromises();
+          expect(AutonomiaGuideAPI.executarAcao).toHaveBeenCalledOnce();
+          expect(conversa.scrollTop).toBe(884);
+        });
+
+        it('aberta pelo histórico, com o mesmo tamanho da anterior, também', async () => {
+          const store = useAutonomiaGuideStore();
+          store.addUserMessage('um');
+          store.addAssistantMessage({ content: 'dois' });
+          store.addUserMessage('três');
+          wrapper = mountGuide();
+          await flushPromises();
+          const conversa = medir();
+          const proximas = [
+            { ...parada('Mandar o Ano Novo.', 2), pedido_id: 'p4' },
+          ];
+          const acao = parada('Mandar o Natal.', 1);
+          store.hidratar({
+            id: 7,
+            turnos: [
+              {
+                pedido_id: 'p3',
+                status: 'done',
+                pergunta: 'manda as duas',
+                resposta: 'Confira.',
+                acao: { ...acao, fila: { ...acao.fila, proximas } },
+              },
+            ],
+          });
+          await flushPromises();
+          expect(cartoes()).toHaveLength(2);
+          expect(conversa.scrollTop).toBe(884);
+        });
+
+        it('atrás da que a pessoa acabou de responder, o desfecho dela continua à vista', async () => {
+          const store = useAutonomiaGuideStore();
+          const primeira = {
+            ...CAMPANHA,
+            descricao: { frase: 'Mandar a Páscoa.' },
+            fila: {
+              posicao: 1,
+              total: 3,
+              proximas: [2, 3].map(posicao => ({
+                ...parada(`Mandar a ${posicao}.`, posicao),
+                pedido_id: `f${posicao}`,
+              })),
+            },
+          };
+          store.addAssistantMessage({
+            content: 'Confira.',
+            acao: primeira,
+            pedidoId: 'f1',
+          });
+          wrapper = mountGuide();
+          await flushPromises();
+          const conversa = medir();
+          conversa.scrollTop = 900;
+          AutonomiaGuideAPI.executarAcao.mockResolvedValueOnce({
+            data: { acao_estado: 'feita', mensagem: 'Pronto.' },
+          });
+          await findByLabel(wrapper, 'AUTONOMIA_GUIDE.ACTION.CONFIRM').trigger(
+            'click'
+          );
+          await flushPromises();
+          expect(cartoes()).toHaveLength(3);
+          // A segunda fala vai de 1800 a 2600: entra o preciso, e não o fim da conversa (5000).
+          expect(conversa.scrollTop).toBe(2116);
+        });
+      });
+
+      it('o toque no cartão que mudou de conversa abre a conversa nova', async () => {
+        const store = useAutonomiaGuideStore();
+        store.definirConversa(9);
+        store.addAssistantMessage({
+          content: 'Confira.',
+          acao: { ...CAMPANHA, descricao: { frase: 'Mandar hoje.' } },
+          pedidoId: 'p1',
+        });
+        wrapper = mountGuide();
+        await flushPromises();
+        AutonomiaGuideAPI.conversa.mockResolvedValue({
+          data: { id: 12, turnos: [] },
+        });
+        AutonomiaGuideAPI.executarAcao.mockRejectedValueOnce({
+          response: {
+            status: 409,
+            data: { acao_estado: 'corrigida', conversa_id: 12 },
+          },
+        });
+        await findByLabel(wrapper, 'AUTONOMIA_GUIDE.ACTION.CONFIRM').trigger(
+          'click'
+        );
+        await flushPromises();
+        expect(AutonomiaGuideAPI.conversa).toHaveBeenCalledExactlyOnceWith(12);
+      });
+
+      it.each([
+        [12, 'MOVED', ['AUTONOMIA_GUIDE.ACTION.SEE_NEW_CARD']],
+        [null, 'MOVED_GONE', []],
+        [
+          null,
+          'MOVED_DONE',
+          ['AUTONOMIA_GUIDE.ACTION.SEE_CAMPAIGN'],
+          { route_name: 'campaigns_journey_index', params: {} },
+        ],
+      ])(
+        'reaberto, o que mudou de conversa (%s) diz %s, sem o "Sim"',
+        async (id, frase, botoes, ondeVer) => {
+          useAutonomiaGuideStore().addAssistantMessage({
+            content: 'Confira.',
+            acao: {
+              ...CAMPANHA,
+              mudou: { conversa_id: id, onde_ver: ondeVer },
+            },
+            acaoEstado: 'cancelada',
+            pedidoId: 'p1',
+          });
+          wrapper = mountGuide();
+          await flushPromises();
+          expect(cartoes()[0].find('[data-mudou]').text()).toBe(
+            `AUTONOMIA_GUIDE.ACTION.${frase}`
+          );
+          expect(
+            cartoes()[0]
+              .findAll('button')
+              .map(botao => botao.text())
+          ).toEqual(botoes);
+        }
+      );
+
+      it('a parada cuja hora passou no toque pergunta como as outras, também depois do "Não"', async () => {
+        useAutonomiaGuideStore().addAssistantMessage({
+          content: 'Confira.',
+          acao: { ...CAMPANHA, ja_foi: true },
+          pedidoId: 'p3',
+        });
+        AutonomiaGuideAPI.executarAcao.mockRejectedValueOnce({
+          response: {
+            status: 422,
+            data: {
+              acao_estado: 'hora_passou',
+              error: conserto.falta,
+              descricao: { frase: 'Mandar às 10h.', conserto },
+            },
+          },
+        });
+        AutonomiaGuideAPI.recusarAcao.mockResolvedValue({});
+        wrapper = mountGuide();
+        await flushPromises();
+        const relogio = depois();
+        await findByLabel(wrapper, 'AUTONOMIA_GUIDE.ACTION.SEND_AGAIN').trigger(
+          'click'
+        );
+        await flushPromises();
+        relogio.mockRestore();
+        expect(findByLabel(wrapper, conserto.rotulo)).toBeTruthy();
+
+        const maisTarde = vi
+          .spyOn(Date, 'now')
+          .mockReturnValue(Date.now() + 5000);
+        await findByLabel(wrapper, conserto.nao).trigger('click');
+        await flushPromises();
+        maisTarde.mockRestore();
+
+        expect(cartoes()[0].text()).toContain(
+          'AUTONOMIA_GUIDE.ACTION.CANCELLED'
+        );
+        expect(cartoes()[0].text()).not.toContain(
+          'AUTONOMIA_GUIDE.ACTION.ALREADY_SENT'
+        );
+      });
+
+      it('parada e ainda falta algo: diz por que parou, sem pergunta nem botão', async () => {
+        useAutonomiaGuideStore().addAssistantMessage({
+          content: 'Confira.',
+          acao: {
+            ...CAMPANHA,
+            descricao: {
+              frase: 'Mandar amanhã às 15h.',
+              conserto: { falta: 'Falta o número.', rotulo: 'Escolher' },
+            },
+            ja_foi: true,
+          },
+          pedidoId: 'p3',
+        });
+        wrapper = mountGuide();
+        await flushPromises();
+
+        expect(cartoes()[0].text()).toContain(
+          'AUTONOMIA_GUIDE.ACTION.ALREADY_SENT'
+        );
+        expect(cartoes()[0].text()).not.toContain('Falta o número.');
+        expect(cartoes()[0].findAll('button')).toHaveLength(0);
+      });
+    });
   });
 
   it('sends a single request when confirm is clicked twice', async () => {

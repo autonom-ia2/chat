@@ -34,7 +34,13 @@ const SEM_CERTEZA = 'sem_certeza';
 const SEM_DESFECHO = [SEM_CERTEZA, 'comecou'];
 const SEM_RESPOSTA = new Error('sem resposta');
 // Os 409 com resposta. O outro é "ainda está sendo feito".
-const COM_DESFECHO = ['feita', 'nao_feita', 'cancelada', SEM_CERTEZA];
+const COM_DESFECHO = [
+  'feita',
+  'nao_feita',
+  'cancelada',
+  'corrigida',
+  SEM_CERTEZA,
+];
 
 // Na repetição já houve um envio: um 429 ou uma sessão vencida no caminho não
 // diz no que ele deu. Só o Guia diz, com o `acao_estado`.
@@ -54,8 +60,9 @@ const esperar = prazo =>
   });
 
 // O cartão da ação que pede confirmação (#4084): o que ele mostra em cada estado
-// e a execução. `aoConfirmar` recebe o nome da ação feita.
-export function useAcaoDoGuia({ aoConfirmar }) {
+// e a execução. `aoConfirmar` recebe o nome da ação feita, e `aoMudarDeConversa`, a
+// conversa em que está o cartão que vale no lugar do que a pessoa tocou.
+export function useAcaoDoGuia({ aoConfirmar, aoMudarDeConversa = () => {} }) {
   const { t } = useI18n();
   const accountId = useMapGetter('getCurrentAccountId');
   const store = useAutonomiaGuideStore();
@@ -179,6 +186,17 @@ export function useAcaoDoGuia({ aoConfirmar }) {
           resultado: corpo.error,
           avisoSeSumiu: corpo.error,
         });
+        return;
+      }
+      // #4212 — o que vale agora é o cartão novo: é para ele que a pessoa vai.
+      if (corpo?.acao_estado === 'corrigida') {
+        const nova = corpo.conversa_id || null;
+        const naTela =
+          accountId.value === conta &&
+          store.marcarCorrigida(item.id, nova, corpo.tela);
+        if (!naTela) useAlert(corpo.error);
+        else if (nova && nova !== store.conversaAtual())
+          aoMudarDeConversa(nova);
         return;
       }
       // Em outra aba a pessoa disse "Não" antes de este "Sim" chegar: fica o "Não".
