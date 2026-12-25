@@ -225,7 +225,7 @@ a tela mostra, e não a frase do Guia.
 
 - **CP01**: a pessoa pede, em outra conversa, a campanha que já tem um cartão sem resposta. O cartão tem de aparecer ali também.
 - **CP02**: a mesma campanha para outra etiqueta, em outra conversa. São duas campanhas, e os dois cartões perguntam.
-- **CP03**: "Muda para depois de amanhã", com o cartão pronto e sem resposta. Fica só o cartão novo.
+- **CP03a** e **CP03b** (o mesmo pedido, duas vezes): "Muda para depois de amanhã", com o cartão pronto e sem resposta. Fica só o cartão novo.
 - **CP04a** e **CP04b** (o mesmo pedido, duas vezes): "Manda também na sexta" (o dia é sempre o de daqui a três dias). Ficam os dois cartões.
 - **CP05**: "Já confirmei. Muda para depois de amanhã." O Guia muda o dia da campanha que existe, na hora, com Desfazer, e não cria outra.
 - **CP06**: "Já confirmei. Manda também na sexta." A primeira fica como está, e a segunda ganha um cartão.

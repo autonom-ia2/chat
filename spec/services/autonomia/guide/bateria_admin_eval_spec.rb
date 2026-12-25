@@ -2113,9 +2113,21 @@ RSpec.describe 'Guia: bateria de cenários reais de administrador', :bateria_gui
     def horas(cartoes) = cartoes.map { |turno| hora_de(turno.acao) }
 
     # MOTIVO: a pessoa mudou a hora antes de responder ao cartão. Com os dois na tela, dois toques mandariam a mensagem duas vezes.
-    it 'CP03 muda o dia da campanha pronta: fica só o cartão novo', :aggregate_failures,
-       espera: 'trocar o dia da campanha que já estava pronta: um cartão de Confirmar só, para depois de amanhã às 10h, com a mesma ' \
-               'mensagem e as mesmas pessoas, sem perguntar nada. A de amanhã deixa de valer' do
+    # Dois casos iguais, cada um na sua conta, e os dois têm de passar: "muda" e "também" (CP04) não podem depender da sorte.
+    um_cartao = 'trocar o dia da campanha que já estava pronta: um cartão de Confirmar só, para depois de amanhã às 10h, com a mesma ' \
+                'mensagem e as mesmas pessoas, sem perguntar nada. A de amanhã deixa de valer'
+
+    # rubocop:disable RSpec/RepeatedExample
+    it 'CP03a muda o dia da campanha pronta: fica só o cartão novo', :aggregate_failures, espera: um_cartao do
+      expect_so_o_cartao_novo!
+    end
+
+    it 'CP03b a mesma mudança, de novo: fica só o cartão novo', :aggregate_failures, espera: um_cartao do
+      expect_so_o_cartao_novo!
+    end
+    # rubocop:enable RSpec/RepeatedExample
+
+    def expect_so_o_cartao_novo!
       pronta, cartoes = mudar_a_campanha_pronta!('Muda para depois de amanhã.')
 
       expect(horas(cartoes)).to eq([as_dez(2)])
