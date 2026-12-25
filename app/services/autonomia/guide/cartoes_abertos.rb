@@ -41,8 +41,10 @@ class Autonomia::Guide::CartoesAbertos
 
   private
 
+  # Com um igual em tudo, só ele: de duas mensagens propostas ao mesmo cliente, mandar uma não apaga a outra.
   def fechar
-    iguais.where(acao_estado: nil).select { |turno| mesma_coisa?(turno) }.select do |turno|
+    abertos = iguais.where(acao_estado: nil).select { |turno| mesma_coisa?(turno) }
+    (abertos.select { |turno| campos(turno.acao.dig('dados', 'corpo')) == @corpo }.presence || abertos).select do |turno|
       turno.with_lock do
         # O toque no "Sim" chegou primeiro: quem responde é ele.
         next false if turno.acao_estado || turno.respondida?

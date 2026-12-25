@@ -76,6 +76,17 @@ RSpec.describe Autonomia::Guide::CartoesAbertos do
     expect(conta.labels.exists?(etiqueta.id)).to be(false)
   end
 
+  it 'de duas mensagens propostas ao mesmo cliente, mandar uma deixa a outra perguntando', :aggregate_failures do
+    mandar = 'POST conversations/:conversation_id/messages'
+    dados = ->(texto) { { caminho: { conversation_id: 7 }, corpo: { content: texto } } }
+    primeira, segunda = ['Oi, Ana!', 'Segue o boleto.'].map do |texto|
+      turno_novo.first.tap { |turno| turno.update!(acao: { nome: mandar, dados: dados.call(texto), descricao: { frase: texto } }) }
+    end
+
+    expect(described_class.new(turno_novo.first, acao: mandar, dados: dados.call('Oi, Ana!')).fechar_pedidos).to eq([primeira.pedido_id])
+    expect(segunda.reload).to have_attributes(acao_estado: nil, respondida?: false)
+  end
+
   it 'não deu certo: o cartão volta a perguntar', :aggregate_failures do
     turno, = oferecer
     _outro, contexto = turno_novo
