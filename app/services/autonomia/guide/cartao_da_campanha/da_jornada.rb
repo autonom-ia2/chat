@@ -19,7 +19,8 @@ class Autonomia::Guide::CartaoDaCampanha::DaJornada < Autonomia::Guide::CartaoDa
     caixa_e_canal(caixa, tipo) || texto("canais.#{tipo}")
   end
 
-  def para_quem = pelo_publico(publico, NO_PUBLICO[@valores['channel']])
+  # O público que ainda está sendo salvo não tem conta.
+  def para_quem = pelo_publico(publico, (NO_PUBLICO[@valores['channel']] if pronto?))
 
   def sai? = !email?
   def volta = email? ? texto('volta.rascunho') : super
@@ -51,6 +52,7 @@ class Autonomia::Guide::CartaoDaCampanha::DaJornada < Autonomia::Guide::CartaoDa
 
   private
 
+  def pronto? = ::CampaignJourney::AudienceCampaignCreator::READY_STATUSES.include?(publico&.status)
   def oficial? = @valores['channel'] == 'whatsapp_cloud'
   def do_pedido = campos(@valores['template_params'])
   def modelo = modelo_da(caixa, do_pedido)

@@ -13,7 +13,7 @@ class Autonomia::Guide::CartaoDaCampanha::CaixaDoPedido
   # Quem escreve o pedido chama os dois WhatsApp pelo mesmo nome.
   WHATSAPP = 'whatsapp'.freeze
   # A jornada lê estes fora do `campaign`.
-  NA_RAIZ = %i[channel campaign_import_id].freeze
+  NA_RAIZ = %i[channel campaign_import_id draft_id].freeze
 
   # Por onde a campanha desta caixa sai, no nome que a plataforma usa; nil quando ela não manda campanha.
   def self.canal_de(caixa)
@@ -53,11 +53,13 @@ class Autonomia::Guide::CartaoDaCampanha::CaixaDoPedido
   end
 
   def com_a_caixa(corpo, campos)
-    caixa = escolhida(campos) || unica(campos)
-    corpo = com_o_numero(corpo, caixa.id) if caixa && campos[:inbox_id].blank?
+    return corpo.merge(channel: EMAIL) if jornada? && rascunho_de_email?(campos)
+
+    achada = unica(campos)
+    corpo = com_o_numero(corpo, achada.id) if achada
     return corpo unless jornada?
 
-    corpo.merge({ channel: self.class.canal_de(caixa) || pedido(campos) }.compact)
+    corpo.merge({ channel: self.class.canal_de(achada || escolhida(campos)) || pedido(campos) }.compact)
   end
 
   def escolhida(campos) = (@account.inboxes.find_by(id: campos[:inbox_id]) if campos[:inbox_id].present?)
@@ -77,18 +79,18 @@ class Autonomia::Guide::CartaoDaCampanha::CaixaDoPedido
     servem.first if servem.one?
   end
 
-  # O modelo aprovado só existe no WhatsApp Oficial.
   def possiveis(campos)
-    da_acao = CANAIS[@acao]
-    da_acao &= [OFICIAL] if campos[:template_params].present?
-    canal = pedido(campos) if jornada?
-    return da_acao if canal.nil?
+    canal = pedido(campos)
+    return CANAIS[@acao] if canal.nil?
 
-    da_acao & (canal == WHATSAPP ? [OFICIAL, API] : [canal])
+    CANAIS[@acao] & (canal == WHATSAPP ? [OFICIAL, API] : [canal])
   end
 
-  # Só o e-mail tem assunto.
-  def pedido(campos) = campos[:channel].presence&.to_s || (EMAIL if campos[:subject].present?)
+  # O modelo aprovado só existe no WhatsApp Oficial: com ele, vale mais que o canal escrito.
+  def pedido(campos) = campos[:template_params].present? ? OFICIAL : campos[:channel].presence&.to_s
+
+  # Só o e-mail tem assunto. A caixa que vier junto não é a que manda.
+  def rascunho_de_email?(campos) = campos[:subject].present? && [nil, EMAIL].include?(pedido(campos))
 
   def ligado?(canal)
     case canal
