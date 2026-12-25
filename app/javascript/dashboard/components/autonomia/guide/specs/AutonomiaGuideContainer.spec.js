@@ -3610,6 +3610,29 @@ describe('AutonomiaGuideContainer — conversa guardada', () => {
     ).not.toContain('fim');
   });
 
+  it('a resposta da leitura falhou depois de o Guia mexer na conta: o cartão segue com os motivos', async () => {
+    conversaGuardada([
+      turno({ revisao: { id: 3, status: 'rodando' }, resposta: 'Lendo.' }),
+    ]);
+    AutonomiaGuideAPI.resposta.mockResolvedValue({
+      data: {
+        status: 'failed',
+        execucao: { id: 9, passos: [{ frase: 'Criei.', ok: true }] },
+      },
+    });
+    wrapper = mountGuide();
+    await flushPromises();
+    wrapper.findComponent({ name: 'GuideRevisao' }).vm.$emit('concluiu', 'fim');
+    await flushPromises();
+    await esperarUmaBusca();
+    await flushPromises();
+
+    expect(useAutonomiaGuideStore().messages.at(-1).repetir).toBeNull();
+    expect(
+      wrapper.findComponent({ name: 'GuideRevisao' }).props('respondidos')
+    ).not.toContain('fim');
+  });
+
   it('com uma pergunta em curso, a resposta da leitura espera a vez', async () => {
     conversaGuardada([
       turno({ revisao: { id: 3, status: 'rodando' }, resposta: 'Lendo.' }),

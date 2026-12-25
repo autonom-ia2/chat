@@ -245,6 +245,7 @@ export function useRespostaDoGuia({
     store.addAssistantMessage({
       content: t('AUTONOMIA_GUIDE.ERROR'),
       repetir,
+      semResposta: true,
       ...extra,
     });
 
@@ -342,6 +343,7 @@ export function useRespostaDoGuia({
         naConversa,
         pedidoId,
         repetir,
+        semResposta: true,
       });
       store.acrescentarDaFila(data.da_fila || [], id);
       contarOQueFez(execucao);
@@ -357,6 +359,7 @@ export function useRespostaDoGuia({
         naConversa,
         pedidoId,
         repetir,
+        semResposta: true,
       });
       contarOQueFez(execucao);
     }

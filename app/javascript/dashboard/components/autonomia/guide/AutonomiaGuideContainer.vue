@@ -361,9 +361,9 @@ const {
 
 // #4083 — a que não foi enviada fica no fim, depois até da resposta em curso.
 const naConversa = computed(() => messages.filter(m => !m.naoEnviada));
-// #4082 — a falha não conta: ela traz o "Tentar de novo".
+// #4082 — o aviso de que a resposta não veio não conta.
 const respondidos = computed(() =>
-  messages.filter(m => m.pedidoId && !m.repetir).map(m => m.pedidoId)
+  messages.filter(m => m.pedidoId && !m.semResposta).map(m => m.pedidoId)
 );
 // #4253 — o mesmo WhatsApp pedido de novo: vale o cartão de baixo, um só pede o código.
 const cartaoEmDia = ({ id, naConversa: cartao }) =>

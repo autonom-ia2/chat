@@ -6,7 +6,7 @@
 class Autonomia::Guide::Memorias::Feitos
   # O prazo em que dá para desfazer, o mesmo da `Execucao`.
   JANELA = ::Autonomia::Guide::Execucao::PRAZO
-  # Cabe tudo o que um pedido longo faz (`Chat::MAX_RODADAS`): quem diz "continua" não vê o começo ser feito de novo.
+  # Quando o pedido mais novo fez mais do que isto, vai ele inteiro: quem diz "continua" não vê o começo ser feito de novo.
   MAX_ITENS = 40
   MAX_ITEM = 160
 
@@ -29,19 +29,27 @@ class Autonomia::Guide::Memorias::Feitos
   private
 
   def itens
-    @itens ||= (passos + confirmados + tarefas).sort_by.with_index { |feito, ordem| [feito.quando, ordem] }.last(MAX_ITENS).reverse.map do |feito|
+    @itens ||= na_ordem(passos + confirmados + tarefas).last([MAX_ITENS, execucoes.first&.passos.to_a.size].max).reverse.map do |feito|
       "#{@linha.montar(feito.quando, feito.texto, MAX_ITEM)} (#{feito.desfecho})"
     end
   end
 
+  # Os passos de um pedido têm a mesma hora: vale a ordem em que ele os fez.
+  def na_ordem(feitos) = feitos.sort_by.with_index { |feito, ordem| [feito.quando, ordem] }
+
   # Só o que saiu de uma conversa com ela. A automação que ela ligou também anota `Execucao` no nome dela, a cada rodada, e
   # os lotes de uma tarefa longa também: a tarefa inteira é um item só.
   def passos
-    das_conversas = a_vista(turnos.where.not(execution_id: nil).select(:id, :execution_id, :diagnostico))
-    execucoes = ::Autonomia::Guide::Execucao.de(@account, @user).where(id: das_conversas.map(&:execution_id))
-                                            .order(id: :desc).limit(MAX_ITENS)
     execucoes.flat_map do |execucao|
-      execucao.passos.last(MAX_ITENS).map { |passo| Feito.new(execucao.created_at, passo['frase'], desfecho(execucao, passo)) }
+      execucao.passos.map { |passo| Feito.new(execucao.created_at, passo['frase'], desfecho(execucao, passo)) }
+    end
+  end
+
+  # Do mais novo para o mais antigo.
+  def execucoes
+    @execucoes ||= begin
+      das_conversas = a_vista(turnos.where.not(execution_id: nil).select(:id, :execution_id, :diagnostico))
+      ::Autonomia::Guide::Execucao.de(@account, @user).where(id: das_conversas.map(&:execution_id)).order(id: :desc).limit(MAX_ITENS).to_a
     end
   end
 
