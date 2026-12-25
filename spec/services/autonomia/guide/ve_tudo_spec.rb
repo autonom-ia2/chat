@@ -23,9 +23,9 @@ RSpec.describe 'Guia: vê tudo o que a pessoa vê' do
     expect(catalogo).to include('v2/reports/summary', 'v2/reports/bot_metrics', 'v2/live_reports/conversation_metrics')
   end
 
-  it 'fica de fora o endereço assinado de arquivo, o que não tem tela e o próprio Guia', :aggregate_failures do
+  it 'fica de fora só o que não tem tela e o próprio Guia', :aggregate_failures do
     expect(catalogo).not_to include(*Autonomia::Guide::ForaDaLeitura::RECURSOS)
-    expect(catalogo).not_to include('relacionamentos/seguros/:id/pdf', 'autonomia/agents/:agent_id/sources/:source_id/file')
+    expect(catalogo).to include('relacionamentos/seguros/:id/pdf', 'autonomia/agents/:agent_id/sources/:source_id/file')
     expect(catalogo.select { |recurso| recurso.start_with?('autonomia/guide') }).to eq([])
   end
 

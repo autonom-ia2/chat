@@ -16,9 +16,10 @@ class Autonomia::Guide::RevisaoJob < ApplicationJob
   VIGIA = ::Autonomia::Guide::RevisoesVigiaJob
   ENTRE_LOTES = 1.second
   NA_FILA = 15.seconds
-  # Acima do pior lote: 20 s de lote mais uma conversa de cinco partes, cada uma no prazo inteiro da IA (`Revisor::PRAZO`).
+  # Acima do pior lote: 20 s de lote, os áudios que faltava transcrever (`Leitor::TEMPO_DE_AUDIO`, mais o último em 2 min) e
+  # uma conversa de cinco partes, cada uma no prazo inteiro da IA (`Revisor::PRAZO`).
   # Se o processo morrer, a trava vence sozinha.
-  TRAVA = 9.minutes
+  TRAVA = 11.minutes
   INFRA = [Redis::BaseError, ActiveRecord::ConnectionNotEstablished].freeze
 
   def perform(revisao_id)

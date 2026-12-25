@@ -31,6 +31,8 @@ class Autonomia::Guide::Revisoes::Revisor
     "trecho" copia, palavra por palavra e até 300 caracteres, a parte de UMA mensagem que mais mostra o motivo, de
     preferência do cliente. "mensagem" é o id dela. Quando nenhuma mensagem mostra (ninguém respondeu, por exemplo),
     "trecho" fica vazio e "mensagem" nula.
+    "de" diz quem escreveu. Em "ligação", cada fala vem depois de quem falou, Cliente ou Atendente.
+    O que vem depois de "[imagem]" ou "[documento ...]" descreve um arquivo que foi mandado: não é fala de ninguém.
     "parte" diz qual pedaço da conversa você está lendo. "ate_aqui" é o que as partes anteriores mostraram: mantenha ou
     corrija, e responda pela conversa toda.
     Quando "mensagens_omitidas" for maior que zero, faltam mensagens no meio da conversa: decida pelo que vê.
@@ -52,13 +54,13 @@ class Autonomia::Guide::Revisoes::Revisor
 
   # -> { 'categoria' => ..., 'motivo' => ... }, com o 'trecho' que prova, a 'mensagem' dele e quem 'disse', quando há.
   # Falhou quando a IA não respondeu direito; SemChave quando a conta
-  # não tem chave de IA (aí nenhuma conversa vai abrir). O bloco roda antes de cada parte seguinte e diz se a
-  # revisão continua: cada parte é uma chamada paga, e a que a pessoa parou não segue.
-  def revisar(conversa)
+  # não tem chave de IA (aí nenhuma conversa vai abrir). O bloco roda antes de cada áudio e de cada parte e diz se a
+  # revisão continua: cada um é uma chamada paga, e a que a pessoa parou não segue.
+  def revisar(conversa, &continua)
     vendas = vendas_da(conversa)
     @lidas = []
-    ::Autonomia::Guide::Revisoes::Leitor.new(conversa).partes.reduce(nil) do |ate_aqui, parte|
-      raise Interrompida if ate_aqui && block_given? && !yield
+    ::Autonomia::Guide::Revisoes::Leitor.new(conversa, continua: continua).partes.reduce(nil) do |ate_aqui, parte|
+      raise Interrompida if block_given? && !yield
 
       ler(parte, vendas, ate_aqui)
     end

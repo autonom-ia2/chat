@@ -92,7 +92,7 @@ class Autonomia::Guide::Revisoes::Lote
     avancar(nil)
   end
 
-  # Entre as partes de uma conversa comprida: a vaga vence em 3 minutos, e o vigia retoma o que ficou sem batimento.
+  # Antes de cada áudio e de cada parte de uma conversa: a vaga vence em 3 minutos, e o vigia retoma o que ficou sem batimento.
   # -> false quando a pessoa parou ou apagou a revisão: aí a conversa não segue.
   def segurar_a_vaga
     rodando = REVISAO.where(id: @revisao.id, status: REVISAO::RODANDO).update_all(batimento_em: Time.current) == 1 # rubocop:disable Rails/SkipsModelValidations
