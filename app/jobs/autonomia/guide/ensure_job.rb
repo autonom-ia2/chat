@@ -1,8 +1,8 @@
 module Autonomia
   module Guide
     # Prepara o manual do Guia de uma conta. Falhou, tenta de novo sozinho; se nenhuma das tentativas der certo, avisa a
-    # equipe em até 10 minutos (#4082, termo 1.6). A pessoa não espera por ele: o Guia responde com o manual anterior ou
-    # prepara o primeiro na própria pergunta (`Chat#preparar_agora`).
+    # equipe em até 10 minutos (#4082, termo 1.6). A pessoa não espera por ele: o Guia responde com o manual anterior
+    # ou, na conta sem nenhum, com a lista de explicações, a conta e a internet (`Seed#ready_agent`).
     class EnsureJob < ApplicationJob
       queue_as :medium
 

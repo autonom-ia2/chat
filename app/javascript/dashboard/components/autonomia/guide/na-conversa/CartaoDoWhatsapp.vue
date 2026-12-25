@@ -82,82 +82,84 @@ watch(passo, () => emit('mudou'), { flush: 'post' });
 </script>
 
 <template>
-  <div
-    v-if="passo !== 'olhando'"
-    class="rounded-xl border border-n-weak bg-n-solid-1 p-4 shadow-sm"
-    data-cartao-do-whatsapp
-  >
-    <template v-if="passo === 'conectou' || passo === 'escolher'">
-      <div
-        v-if="passo === 'conectou'"
-        class="flex items-start gap-2"
-        role="status"
-      >
-        <span
-          class="grid size-6 shrink-0 place-items-center rounded-full bg-n-teal-9 text-white"
-          aria-hidden="true"
+  <div class="empty:hidden">
+    <div
+      v-if="passo !== 'olhando'"
+      class="rounded-xl border border-n-weak bg-n-solid-1 p-4 shadow-sm"
+      data-cartao-do-whatsapp
+    >
+      <template v-if="passo === 'conectou' || passo === 'escolher'">
+        <div
+          v-if="passo === 'conectou'"
+          class="flex items-start gap-2"
+          role="status"
         >
-          <Icon icon="i-lucide-check" class="size-4" />
-        </span>
-        <div class="min-w-0">
-          <p class="mb-0 text-base font-semibold text-n-slate-12">
-            {{ texto('CONECTADO') }}
-          </p>
-          <p class="mb-0 mt-2 break-words text-base text-n-slate-11">
-            {{
-              varias && caixa
-                ? texto('UM_VOLTOU', { nome: caixa.name })
-                : texto('CONECTADO_TEXTO')
-            }}
-          </p>
-        </div>
-      </div>
-      <div
-        v-if="faltam.length"
-        class="flex flex-col gap-3"
-        :class="{ 'mt-4': passo === 'conectou' }"
-      >
-        <button
-          v-for="opcao in faltam"
-          :key="opcao.id"
-          type="button"
-          class="flex min-h-14 w-full items-center gap-3 rounded-lg px-4 py-2 text-start text-base text-n-slate-12 outline outline-1 -outline-offset-1 outline-n-weak hover:bg-n-alpha-1 focus-visible:outline-2 focus-visible:outline-n-brand"
-          @click="escolher(opcao)"
-        >
-          <span class="min-w-0 flex-1 break-words">
-            {{ opcao.name }}
-            <span class="block text-sm text-n-slate-11">
-              {{
-                passo === 'conectou'
-                  ? texto('AINDA_FORA', { numero: numeroDe(opcao) })
-                  : numeroDe(opcao)
-              }}
-            </span>
+          <span
+            class="grid size-6 shrink-0 place-items-center rounded-full bg-n-teal-9 text-white"
+            aria-hidden="true"
+          >
+            <Icon icon="i-lucide-check" class="size-4" />
           </span>
-          <Icon icon="i-lucide-chevron-right" class="size-5 shrink-0" />
-        </button>
-      </div>
-    </template>
+          <div class="min-w-0">
+            <p class="mb-0 text-base font-semibold text-n-slate-12">
+              {{ texto('CONECTADO') }}
+            </p>
+            <p class="mb-0 mt-2 break-words text-base text-n-slate-11">
+              {{
+                varias && caixa
+                  ? texto('UM_VOLTOU', { nome: caixa.name })
+                  : texto('CONECTADO_TEXTO')
+              }}
+            </p>
+          </div>
+        </div>
+        <div
+          v-if="faltam.length"
+          class="flex flex-col gap-3"
+          :class="{ 'mt-4': passo === 'conectou' }"
+        >
+          <button
+            v-for="opcao in faltam"
+            :key="opcao.id"
+            type="button"
+            class="flex min-h-14 w-full items-center gap-3 rounded-lg px-4 py-2 text-start text-base text-n-slate-12 outline outline-1 -outline-offset-1 outline-n-weak hover:bg-n-alpha-1 focus-visible:outline-2 focus-visible:outline-n-brand"
+            @click="escolher(opcao)"
+          >
+            <span class="min-w-0 flex-1 break-words">
+              {{ opcao.name }}
+              <span class="block text-sm text-n-slate-11">
+                {{
+                  passo === 'conectou'
+                    ? texto('AINDA_FORA', { numero: numeroDe(opcao) })
+                    : numeroDe(opcao)
+                }}
+              </span>
+            </span>
+            <Icon icon="i-lucide-chevron-right" class="size-5 shrink-0" />
+          </button>
+        </div>
+      </template>
 
-    <template v-else-if="passo === 'fora'">
-      <p class="mb-0 text-base font-semibold text-n-slate-12">
-        {{ texto('CONTINUA_FORA') }}
-      </p>
-      <p class="mb-0 mt-2 text-base text-n-slate-11">{{ numeroDe(caixa) }}</p>
-      <Button
-        lg
-        class="mt-4 w-full"
-        :label="texto(noCelular ? 'MOSTRAR_CODIGO' : 'MOSTRAR_QR')"
-        @click="passo = 'conectando'"
+      <template v-else-if="passo === 'fora'">
+        <p class="mb-0 text-base font-semibold text-n-slate-12">
+          {{ texto('CONTINUA_FORA') }}
+        </p>
+        <p class="mb-0 mt-2 text-base text-n-slate-11">{{ numeroDe(caixa) }}</p>
+        <Button
+          lg
+          class="mt-4 w-full"
+          :label="texto(noCelular ? 'MOSTRAR_CODIGO' : 'MOSTRAR_QR')"
+          @click="passo = 'conectando'"
+        />
+      </template>
+
+      <WhatsappConectar
+        v-else
+        :inbox="caixa"
+        :api="api"
+        @conectou="conectou"
+        @mudou="emit('mudou')"
       />
-    </template>
-
-    <WhatsappConectar
-      v-else
-      :inbox="caixa"
-      :api="api"
-      @conectou="conectou"
-      @mudou="emit('mudou')"
-    />
+    </div>
   </div>
 </template>

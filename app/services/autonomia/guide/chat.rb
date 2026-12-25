@@ -30,7 +30,6 @@ module Autonomia
       # pergunta. Quem corta é `Conversa#historico`, que não conta os avisos do Guia,
       # e o controller, na lista que a tela antiga manda.
       MAX_HISTORY = 20
-      NAV_MIN_CONFIDENCE = 0.45
 
       # Quantas idas ao modelo podem sair COM ferramenta (#568). Dez, por decisão
       # do Rodrigo em 21/09/2026 — o número que ele já operava no n8n.
@@ -84,10 +83,9 @@ module Autonomia
 
         @registro&.acesso = ::Autonomia::Guide::AcessoDoTurno.new(@account_user).marca
 
-        # O Guia nasce sozinho em conta elegível. Na primeira pergunta o manual é preparado aqui mesmo, em segundos: esta
-        # classe roda num job, e a pessoa recebe a resposta em vez de um "tente de novo".
-        agent = medir(:agente) { ::Autonomia::Guide::Seed.ready_agent_for(@account) || preparar_agora }
-        return sem_agente if agent.nil?
+        # O Guia nasce sozinho em conta elegível e responde já: o manual é preparado na fila (`Seed#ready_agent`).
+        agent = medir(:agente) { ::Autonomia::Guide::Seed.ready_agent_for(@account) }
+        return explicar(::Autonomia::Guide::MotivoDaIa.sem_chave(@account)) || unavailable if agent.nil?
 
         # V2 (#4082): a reescrita da busca começa já e corre enquanto o resto do preparo anda.
         reescrita = ::Autonomia::Guide::ReescritaAdiantada.new(agent: agent, mensagem: @message, historico: sanitized_history, registro: @registro)
@@ -167,22 +165,6 @@ module Autonomia
 
       private
 
-      # O manual ainda não existe nesta conta. Se não der agora, o `EnsureJob` continua tentando.
-      def preparar_agora
-        ::Autonomia::Guide::Seed.preparar!(@account)
-      rescue StandardError => e
-        Rails.logger.warn("[autonomia][guide][chat] preparo account=#{@account&.id} #{e.class}")
-        @falha_do_preparo = ::Autonomia::Guide::MotivoDaIa.do_preparo(e, @account)
-        @preparando = @falha_do_preparo.nil? && ::Autonomia::Guide::Seed.ensure_async_for(@account)
-        nil
-      end
-
-      def sem_agente
-        return preparing if @preparando
-
-        explicar(@falha_do_preparo || ::Autonomia::Guide::MotivoDaIa.sem_chave(@account)) || unavailable
-      end
-
       # Sem crédito, chave recusada ou conta sem chave (#4082, termo 1.6): o Guia diz o motivo e leva a quem resolve. O que
       # ele já fez no turno vai junto. Nil quando a falha não é dessas.
       def explicar(motivo, execucao: nil, acao: nil)
@@ -237,58 +219,10 @@ module Autonomia
         end
       end
 
-      # As telas dos botões (#590, #636). Valem as que o modelo escolheu com `mostrar_tela` — até
-      # 5, na ordem em que ele chamou: são as únicas que sabem QUAL caixa, conversa ou agente,
-      # porque ele leu a conta. Quando ele não escolhe nenhuma, fica a do fluxo do manual — que
-      # leva à tela geral, como antes.
+      # As telas dos botões (#590, #636): só as que o modelo escolheu, até 5, na ordem dele. Ele leu a conta e sabe QUAL caixa,
+      # conversa ou agente. Não pôs botão, não há botão: a busca não escolhe por ele (#4082).
       def navegacoes(result)
-        return [] if result.handoff.to_h[:should] == true
-        return contexto.telas if contexto.telas.any?
-
-        fallback = resolve_navigation(result)
-        fallback ? [fallback] : []
-      end
-
-      # Sugestão de navegação extraída do MELHOR fluxo recuperado (campo nav_target do KB). Só sugere
-      # quando ancorado + confiante + sem escala. A AUTORIDADE final de "pode navegar" é o FE (valida
-      # route name no registry + permissão da rota). Aqui é só candidato.
-      def resolve_navigation(result)
-        return nil if result.handoff.to_h[:should] == true
-        return nil if result.confidence.to_f < NAV_MIN_CONFIDENCE
-
-        top = Array(result.used_knowledge).first
-        return nil if top.nil?
-
-        content = top[:content].to_s
-        route = campo(content, 'nav_target')
-        return nil if route.blank? || route == '—'
-
-        # Sem `rotulo`: o mapa (`guia-produto.md`) é gerado sem acento, e o título do fluxo descreve
-        # uma AÇÃO ("Criar contato"), não o nome da tela — medido em 24/09/2026, uma pergunta de
-        # importar contatos ganhava o botão "Criar contato". O rótulo humano só existe quando o
-        # MODELO manda um em `mostrar_tela` (#636); este é o caminho de reserva, sem `mostrar_tela`
-        # nenhum — cai no rótulo genérico "Ir para a tela".
-        { route_name: route, highlight: campo(content, 'highlight') }
-      end
-
-      # O gerador escreve cada campo como ITEM DE LISTA:
-      #   - nav_target: `crm_kanban_index`
-      # O traço faz parte do formato (scripts/guide-map/build.mjs) e é cobrado
-      # pelo teste do registro no front. A primeira versão deste método ancorava
-      # em "nav_target:" no começo da linha e devolvia nil nos 163 blocos — o
-      # botão de navegação, o destaque e o diagnóstico morreram juntos, calados.
-      # O comentário que eu escrevi virou a especificação no lugar do arquivo.
-      MARCADOR_DE_LISTA = '- '.freeze
-
-      def campo(conteudo, nome)
-        prefixo = "#{nome}:"
-        linha = conteudo.lines
-                        .map { |l| l.strip.delete_prefix(MARCADOR_DE_LISTA).lstrip }
-                        .find { |l| l.downcase.start_with?(prefixo) }
-        return nil if linha.nil?
-
-        # Fatia por posição, não por separador: valor que contenha ':' sobrevive.
-        linha[prefixo.length..].to_s.delete('`').strip.presence
+        result.handoff.to_h[:should] == true ? [] : contexto.telas
       end
     end
   end

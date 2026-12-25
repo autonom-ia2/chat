@@ -9,11 +9,13 @@ require 'rails_helper'
 RSpec.describe Autonomia::Guide::Seed do
   let(:conta) { create_account_and_user.first }
   let(:embedder) { instance_double(Autonomia::Agents::EmbeddingService) }
+  let(:dimensao) do
+    coluna = Autonomia::Agents::Config.embedding_column(Autonomia::Agents::Config.active_embedding_model)
+    coluna == Autonomia::Agents::Config::EMBEDDING_LARGE_COLUMN ? 3072 : 1536
+  end
 
   before do
     allow(described_class).to receive(:eligible?).and_return(true)
-    coluna = Autonomia::Agents::Config.embedding_column(Autonomia::Agents::Config.active_embedding_model)
-    dimensao = coluna == Autonomia::Agents::Config::EMBEDDING_LARGE_COLUMN ? 3072 : 1536
     allow(embedder).to receive(:embed_batch) { |textos| textos.map { Array.new(dimensao, 0.01) } }
     allow(Autonomia::Agents::EmbeddingService).to receive(:new).and_return(embedder)
   end
@@ -83,11 +85,52 @@ RSpec.describe Autonomia::Guide::Seed do
       expect(guia.knowledge_entries.count).to eq(anterior)
     end
 
-    it 'sem versão gravada por nós, o que está no agente não responde' do
+    it 'sem versão gravada por nós, o Guia responde sem ler o que está na base do agente', :aggregate_failures do
       guia = described_class.ensure_for(conta)
+      expect(guia).not_to be_knowledge_disabled
       guia.update!(config: guia.config.except('guide_kb_version'))
 
-      expect(described_class.ready_agent_for(conta)).to be_nil
+      expect(described_class.ready_agent_for(conta)).to eq(guia).and be_knowledge_disabled
+      expect(described_class.ensure_for(conta)).not_to be_knowledge_disabled
+    end
+  end
+
+  # #4082: a pessoa não espera o preparo do manual, nem na primeira pergunta da conta.
+  describe 'a conta que ainda não tem manual' do
+    it 'responde já, sem gastar a IA, e o manual vai para a fila uma vez só', :aggregate_failures do
+      allow(Rails).to receive(:cache).and_return(ActiveSupport::Cache::MemoryStore.new)
+
+      guia = nil
+      expect do
+        guia = described_class.ready_agent_for(conta)
+        described_class.ensure_async_for(conta)
+        expect(described_class.ready_agent_for(conta)).to eq(guia)
+      end.to have_enqueued_job(Autonomia::Guide::EnsureJob).with(conta.id).once
+
+      expect(guia).to be_knowledge_disabled
+      expect(guia.instruction).to eq(described_class.instrucao_para(conta))
+      expect(guia.native_tool_slugs).to eq(described_class::FERRAMENTAS)
+      expect(embedder).not_to have_received(:embed_batch)
+    end
+
+    it 'pronto o manual, a busca volta no mesmo Guia', :aggregate_failures do
+      guia = described_class.ready_agent_for(conta)
+      described_class.ensure_for(conta)
+
+      expect(described_class.ready_agent_for(conta)).to eq(guia)
+      expect(guia.reload).not_to be_knowledge_disabled
+      expect(described_class.new(conta)).to be_em_dia
+    end
+
+    it 'quem pergunta durante o preparo é respondido, e não desfaz o preparo', :aggregate_failures do
+      durante = nil
+      allow(embedder).to receive(:embed_batch) do |textos|
+        durante = described_class.ready_agent_for(conta)
+        textos.map { Array.new(dimensao, 0.01) }
+      end
+
+      expect(described_class.ensure_for(conta)).to eq(durante)
+      expect(described_class.new(conta)).to be_em_dia
     end
   end
 

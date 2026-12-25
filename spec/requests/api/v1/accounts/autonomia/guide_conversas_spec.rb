@@ -98,6 +98,12 @@ RSpec.describe 'Guia da Plataforma — conversas guardadas', type: :request do
 
       expect(response.parsed_body).to eq({})
     end
+
+    # #4082: é o painel abrindo. O manual fica pronto antes da primeira pergunta, sem a pessoa ver.
+    it 'põe o preparo do manual na fila' do
+      expect { get "#{base}/conversas/atual", headers: agente.create_new_auth_token, as: :json }
+        .to have_enqueued_job(Autonomia::Guide::EnsureJob).with(account.id)
+    end
   end
 
   describe 'GET conversas' do

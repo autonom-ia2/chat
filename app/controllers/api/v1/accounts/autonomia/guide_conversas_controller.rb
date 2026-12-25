@@ -21,7 +21,9 @@ class Api::V1::Accounts::Autonomia::GuideConversasController < Api::V1::Accounts
 
   # A conversa mais recente, para a tela reabrir ao abrir o painel. Sem
   # nenhuma, `{}`: a tela mostra as sugestões de começo.
+  # #4082 — é o painel abrindo: o manual da conta começa a ser preparado já, na fila, se não estiver em dia.
   def atual
+    ::Autonomia::Guide::Seed.ensure_async_for(Current.account)
     conversa = conversas.recentes.first
     render json: conversa ? conversa.para_tela : {}
   end

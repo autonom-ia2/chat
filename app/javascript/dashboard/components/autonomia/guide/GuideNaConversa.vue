@@ -22,10 +22,12 @@ onBeforeUnmount(() => emit('saiu'));
 </script>
 
 <template>
-  <component
-    :is="componente"
-    v-if="componente"
-    v-bind="dados"
-    @mudou="emit('mudou')"
-  />
+  <div class="empty:hidden">
+    <component
+      :is="componente"
+      v-if="componente"
+      v-bind="dados"
+      @mudou="emit('mudou')"
+    />
+  </div>
 </template>

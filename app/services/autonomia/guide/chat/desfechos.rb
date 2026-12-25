@@ -42,12 +42,4 @@ module Autonomia::Guide::Chat::Desfechos
              tarefa: contexto.tarefa, graficos: contexto.graficos.presence, revisao: contexto.revisao,
              na_conversa: contexto.na_conversa, cartoes_respondidos: contexto.cartoes_respondidos.presence)
   end
-
-  def preparing
-    @registro&.sem_resposta('preparando')
-    desfecho(
-      text: I18n.t('autonomia.guide.preparando'),
-      navigation: nil, grounded: false, confidence: nil, available: true, escalate: false, graficos: nil
-    )
-  end
 end

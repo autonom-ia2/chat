@@ -47,6 +47,14 @@ RSpec.describe Autonomia::Guide::NaConversa do
     expect(motor.chamadas).not_to include(:logout_session, :restart_session, :start_session)
   end
 
+  it 'só pede a data da queda quando ela existe', :aggregate_failures do
+    cair!
+    expect(reconectar).not_to include('desde')
+
+    Waha::Conexao.aberta_da(caixa).update!(conectada_em: 3.days.ago, caiu_em: 1.hour.ago)
+    expect(reconectar(contexto_de(admin))).to include('fora desde', 'desde quando')
+  end
+
   it 'quem não pode reconectar ouve a quem pedir', :aggregate_failures do
     admin
     cair!

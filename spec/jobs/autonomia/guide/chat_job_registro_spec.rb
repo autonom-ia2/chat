@@ -115,7 +115,6 @@ RSpec.describe Autonomia::Guide::ChatJob do
 
   it 'marca o Guia fora do ar como falha no turno, com o motivo', :aggregate_failures do
     allow(Autonomia::Guide::Seed).to receive(:ready_agent_for).and_return(nil)
-    allow(Autonomia::Guide::Seed).to receive(:ensure_async_for).and_return(false)
 
     rodar
 

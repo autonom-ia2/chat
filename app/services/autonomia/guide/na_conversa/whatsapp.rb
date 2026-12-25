@@ -108,7 +108,8 @@ class Autonomia::Guide::NaConversa::Whatsapp
     return escolher(dela) if dela.many?
 
     "Desconectado: #{nomes(dela)}. O cartão logo abaixo da sua resposta já mostra o que ela faz (o QR Code; no celular, o código), " \
-      'renova o código e avisa sozinho quando conectar. Diga em uma frase que ele caiu, desde quando, e que é só seguir o cartão. ' \
+      "renova o código e avisa sozinho quando conectar. Diga em uma frase que ele caiu#{', desde quando,' if desde(dela.first)} e que é só " \
+      'seguir o cartão. ' \
       'Não explique os passos nem diga que já conectou.'
   end
 

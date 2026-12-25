@@ -7,8 +7,9 @@ module Autonomia
     # ENV master + chave de IA do Kanban resolvível). Idempotente: chamado no boot do chat (lazy)
     # e re-semeia só quando a versão do KB embarcado muda (config['guide_kb_version']).
     #
-    # Manual novo não tira o Guia do ar (#4082, termo 1.6): até ele ficar pronto, `ready_agent` devolve o Guia com o
-    # manual anterior, já com a instrução e as ferramentas de agora.
+    # O manual não segura o Guia (#4082, termo 1.6): até o novo ficar pronto, `ready_agent` devolve o Guia com o anterior, já
+    # com a instrução e as ferramentas de agora. Sem manual nenhum, ele responde com a lista de explicações, a conta e a
+    # internet. O painel aberto (`GuideConversasController#atual`) já põe o preparo na fila, antes da primeira pergunta.
     #
     # A base é NOSSA e GLOBAL (mesmo conteúdo em todas as contas), versionada pelo arquivo embarcado
     # na imagem. Só super-admin/engenharia atualiza (trocando o arquivo + nova versão).
@@ -81,17 +82,16 @@ module Autonomia
         @account = account
       end
 
-      # O Guia que responde agora: em dia, ou com o manual anterior enquanto o novo é preparado. Nil: não há manual nenhum.
+      # O Guia que responde agora: em dia, ou com o que já houver enquanto o manual é preparado na fila.
       def ready_agent
         return nil unless self.class.eligible?(@account)
 
-        agent = guide_agent_scope.first
-        return agent if agent.nil? || fresh?(agent)
-        return nil unless manual_anterior?(agent)
+        agent = garantir_agente
+        return agent if fresh?(agent)
 
         # Só banco: a instrução e as ferramentas de agora valem já. O manual, que usa a IA da conta, vai para o job.
         canonicalize!(agent)
-        tirar_desligados(agent)
+        tirar_desligados(agent) if com_manual?(agent)
         self.class.ensure_async_for(@account)
         agent
       rescue StandardError => e
@@ -119,10 +119,12 @@ module Autonomia
         existing = guide_agent_scope.first
         return existing if existing && fresh?(existing)
 
-        # Precisa criar/atualizar: serializa o seed INTEIRO (agente + ingestão) por conta com um
+        # Antes, e com a trava só do tempo de criar: quem pergunta agora não espera o preparo.
+        garantir_agente
+        # Precisa atualizar: serializa o seed INTEIRO (estado + ingestão) por conta com um
         # advisory lock de SESSÃO (não segura transação durante o embedding, que é chamada externa).
         with_account_lock do
-          agent = guide_agent_scope.first || create_guide_agent
+          agent = guide_agent_scope.first
           unless fresh?(agent)
             # Auto-cura/anti-tamper: força o estado CANÔNICO do Guia (instruction/scaffold/atuação/
             # flags são NOSSOS) — repara qualquer row que tenha sido adulterado antes do bloqueio de forja.
@@ -190,9 +192,13 @@ module Autonomia
           canonical_state?(agent)
       end
 
-      # Um manual que nós gravamos (a versão é chave reservada: ninguém a põe pela API) e que a busca de agora consegue ler.
-      def manual_anterior?(agent)
-        agent.config.to_h['guide_kb_version'].present? && active_column_populated?(agent)
+      def garantir_agente
+        guide_agent_scope.first || with_account_lock { guide_agent_scope.first || create_guide_agent }
+      end
+
+      # Um manual que nós gravamos: a versão é chave reservada, ninguém a põe pela API.
+      def com_manual?(agent)
+        agent.config.to_h['guide_kb_version'].present?
       end
 
       # O manual que perdeu fluxos deixa de ser o da versão dele: religado o recurso, ele é refeito.
@@ -231,8 +237,7 @@ module Autonomia
           name: 'Guia da Plataforma', agent_type: 'custom',
           mode: :manual, status: :active, enabled: false, actuation: :internal,
           instruction: self.class.instrucao_para(@account), scaffold: GUIDE_SCAFFOLD,
-          config: { 'system_key' => SYSTEM_KEY, 'hidden_from_hub' => true,
-                    'native_tool_slugs' => FERRAMENTAS, 'guide_kb_version' => nil }
+          config: config_do_guia(nil)
         )
       end
 
@@ -248,10 +253,14 @@ module Autonomia
           instruction: self.class.instrucao_para(@account), scaffold: GUIDE_SCAFFOLD,
           tone: nil, handoff_rule: nil, fallback_message: nil, greeting: nil,
           human_card: nil, starter_questions: [],
-          config: { 'system_key' => SYSTEM_KEY, 'hidden_from_hub' => true,
-                    'native_tool_slugs' => FERRAMENTAS,
-                    'guide_kb_version' => agent.config.to_h['guide_kb_version'] }
+          config: config_do_guia(agent.config.to_h['guide_kb_version'].presence)
         )
+      end
+
+      # Sem manual gravado por nós, a busca fica desligada: o que houver na base do agente não é do Guia.
+      def config_do_guia(versao)
+        { 'system_key' => SYSTEM_KEY, 'hidden_from_hub' => true, 'native_tool_slugs' => FERRAMENTAS,
+          'guide_kb_version' => versao }.merge(versao ? {} : { 'with_knowledge' => false })
       end
 
       # O manual da conta na base de busca (`ManualGravado`), e a versão dele no agente.
@@ -260,7 +269,7 @@ module Autonomia
         return if flows.empty?
 
         ::Autonomia::Guide::ManualGravado.new(account: @account, agent: agent).garantir(flows)
-        agent.update!(config: agent.config.to_h.merge('guide_kb_version' => self.class.kb_version(@account)))
+        agent.update!(config: config_do_guia(self.class.kb_version(@account)))
       end
     end
   end

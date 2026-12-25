@@ -96,7 +96,6 @@ pt_BR:
       missing_param: 'Para isso eu preciso saber qual %{campo}.'
       no_description: 'Não consegui explicar o que ia fazer, então não vou fazer.'
       irreversible: 'Isto apaga de vez. Não tem volta.'
-      preparando: 'Ainda estou me preparando para esta conta. Leva poucos minutos: me pergunte de novo daqui a pouco.'
       conectar_ia: 'Conectar a IA da conta'
       resposta_do_feito:
         feito: 'Já fiz isto:'

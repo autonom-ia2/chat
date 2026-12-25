@@ -5,6 +5,7 @@ import { I18nT } from 'vue-i18n';
 // em negrito no lugar de {onde} e {depois} (as chaves com _ONDE e _DEPOIS), e
 // {menu} é o botão de três pontinhos do Android.
 defineProps({ passos: { type: Array, required: true } });
+const TRES_PONTINHOS = '⋮';
 </script>
 
 <template>
@@ -22,7 +23,7 @@ defineProps({ passos: { type: Array, required: true } });
       </span>
       <I18nT :keypath="passo" tag="span" scope="global">
         <template #menu>
-          <b class="font-semibold" aria-hidden="true">{{ '⋮' }}</b>
+          <b class="font-semibold" aria-hidden="true">{{ TRES_PONTINHOS }}</b>
           <span class="sr-only">
             {{ $t('AUTONOMIA_GUIDE.NA_CONVERSA.WHATSAPP.TRES_PONTINHOS') }}
           </span>
