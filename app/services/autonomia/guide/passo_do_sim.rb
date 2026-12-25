@@ -34,7 +34,7 @@ class Autonomia::Guide::PassoDoSim
 
   # Chamado pelo `Desfazer`, na transação dele.
   def self.desfeito(execucao)
-    marca = { DESFEITO => execucao.resumo.slice('desfeita_em', 'relatorio', 'pendencias') }
+    marca = { DESFEITO => execucao.resumo.slice('passos', 'desfeita_em', 'relatorio', 'pendencias') }
     ::Autonomia::Guide::Turno.de(execucao.account, execucao.user).where('diagnostico ->> ? = ?', NO_TURNO, execucao.id.to_s)
                              .update_all(['diagnostico = diagnostico || ?::jsonb', marca.to_json]) # rubocop:disable Rails/SkipsModelValidations
   end

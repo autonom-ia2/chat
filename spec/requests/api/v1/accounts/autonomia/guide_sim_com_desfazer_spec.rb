@@ -107,6 +107,17 @@ RSpec.describe 'Guia da Plataforma — o "Sim" do cartão com Desfazer', type: :
                                                                'relatorio' => include('desfeitas' => 1))
   end
 
+  it 'o que ficou porque outra pessoa mexeu continua dito no passo, depois do prazo' do
+    etiqueta = create(:label, account: account, title: 'vip', description: 'antes')
+    turno = cartao('PATCH labels/:id', { descricao: 'Mudar a descrição.', caminho: { id: etiqueta.id }, corpo: { description: 'do Guia' } })
+    feito = tocar(turno)['execucao']
+    etiqueta.reload.update!(description: 'de outra pessoa')
+    chamar("execucoes/#{feito['id']}/desfazer")
+    Autonomia::Guide::Execucao.find(feito['id']).destroy!
+
+    expect(turno.reload.para_tela['acao_execucao']['passos']).to contain_exactly(include('ficou' => 'tudo'))
+  end
+
   it 'a memória do Guia sabe que a ideia aceita foi desfeita' do
     feito = tocar(cartao('POST labels', criar))['execucao']
     chamar("execucoes/#{feito['id']}/desfazer")
