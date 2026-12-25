@@ -90,6 +90,44 @@ RSpec.describe 'CRM AI usage API', type: :request do
     expect(CSV.parse(response.body, headers: true).first.to_h).to include('Custo USD' => nil, 'Custo BRL' => nil)
   end
 
+  # #4085: uso sem valor fica vazio no arquivo, nunca zero, e não entra na soma nem na média.
+  context 'with a paid use and an old one nobody knows who paid for' do
+    let(:account_and_admin) { create_account_and_user }
+    let(:account) { account_and_admin.first }
+
+    before do
+      create(:crm_ai_usage_event, account: account, cost_estimate: 0.02, chave: 'conta', created_at: 1.day.ago)
+      create(:crm_ai_usage_event, account: account, cost_estimate: 9.87, chave: nil, created_at: 3.days.ago)
+    end
+
+    def exportar(formato)
+      get "/api/v1/accounts/#{account.id}/crm/ai_usage/export", params: { export_format: formato },
+                                                                headers: auth_headers(account_and_admin.second)
+    end
+
+    it 'leaves only the old use empty in the CSV', :aggregate_failures do
+      exportar('csv')
+
+      pago, antigo = CSV.parse(response.body, headers: true).map(&:to_h)
+      expect(pago).to include('Custo USD' => '0.02', 'Custo BRL' => '0.1')
+      expect(antigo).to include('Custo USD' => nil, 'Custo BRL' => nil)
+      expect(response.body).not_to include('9.87')
+    end
+
+    it 'leaves the old use without a value in the JSON, and out of the total and the average', :aggregate_failures do
+      exportar('json')
+
+      body = response.parsed_body
+      pago, antigo = body.dig('history', 'rows')
+      expect(pago).to include('cost_usd' => 0.02, 'cost_brl' => 0.1)
+      expect(antigo.values_at('cost_usd', 'cost_brl')).to eq([nil, nil])
+      expect(body['time_series'].pluck('cost_usd')).to eq([nil, 0.02])
+      expect(body['totals']).to include('usage_count' => 2, 'sem_valor_count' => 1, 'period_spend' => include('cost_usd' => 0.02),
+                                        'average_cost' => include('cost_usd' => 0.02))
+      expect(response.body).not_to include('9.87')
+    end
+  end
+
   it 'neutralizes CSV formula injection in text cells' do
     account, admin = create_account_and_user
     account.update!(name: '=cmd()')
