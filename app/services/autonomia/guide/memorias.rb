@@ -76,7 +76,7 @@ class Autonomia::Guide::Memorias
 
   def do_momento
     @do_momento ||= { 'cabecalho' => cabecalho, 'tela' => tela.strip, 'telas_de_antes' => telas_de_antes,
-                      'em_andamento' => do_estado(EmAndamento), 'feitos' => do_estado(Feitos),
+                      'em_andamento' => do_estado(EmAndamento, turno_id: @contexto.turno_id), 'feitos' => do_estado(Feitos),
                       'retomada' => @contexto.bloco_da_retomada.strip,
                       'revisao' => revisao.strip, 'diagnostico' => diagnostico.to_s }
   end
@@ -116,8 +116,8 @@ class Autonomia::Guide::Memorias
   end
 
   # Falhou a leitura, a pergunta segue sem o bloco: lembrar do que fez ajuda, mas não pode calar o Guia.
-  def do_estado(classe)
-    classe.new(account: @contexto.account, user: @contexto.user).bloco.to_s
+  def do_estado(classe, **)
+    classe.new(account: @contexto.account, user: @contexto.user, **).bloco.to_s
   rescue ActiveRecord::ActiveRecordError => e
     Rails.logger.error("[autonomia][guide][memorias] #{classe} account=#{@contexto.account&.id} #{e.class}")
     ''
