@@ -204,6 +204,11 @@ class Autonomia::Guide::Turno < ApplicationRecord
   # O pedido da pergunta que propôs a ação deste turno.
   def da_pergunta = fila_de || pedido_id
 
+  # Deu lugar a outro turno com a mesma ação antes de a pessoa a ver (`TrocaNaFila`).
+  def trocada?
+    acao_estado == ACAO_CANCELADA && diagnostico.is_a?(Hash) && diagnostico[::Autonomia::Guide::TrocaNaFila::CHAVE] == true
+  end
+
   # Sem toque da pessoa, ou sem desfecho conhecido.
   def acao_aberta? = [nil, ACAO_COMECOU].include?(acao_estado)
 

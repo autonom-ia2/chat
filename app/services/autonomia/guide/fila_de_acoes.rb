@@ -19,7 +19,7 @@ class Autonomia::Guide::FilaDeAcoes
 
       na_ordem = propostas.partition { |proposta| proposta.dig(:descricao, :conserto).nil? }.flatten(1)
       primeira, *proximas = na_ordem.map.with_index(1) { |proposta, posicao| proposta.merge(fila: { posicao: posicao, total: propostas.size }) }
-      proximas = proximas.map { |proposta| { pedido_id: SecureRandom.uuid, **proposta } }
+      proximas = proximas.map { |proposta| proposta.reverse_merge(pedido_id: SecureRandom.uuid) }
       primeira.merge(fila: primeira[:fila].merge(proximas: proximas))
     end
 

@@ -286,6 +286,20 @@ RSpec.describe Autonomia::Guide::FilaDeAcoes do
       expect(cartoes).to eq(['Natal às 10h', 'Natal às 15h', 'Apagar a caixa'])
     end
 
+    # Quem responde ao que falta escreve, e o cartão dela perde os botões: na frente, seguraria as outras.
+    it 'a corrigida que ainda pede algo fica por último', :aggregate_failures do
+      passar_a_hora(antiga)
+      campanha(contexto_de_agora, 'Natal', frase: 'Natal sem público', conserto: { falta: 'Falta o público.', pedido: 'Quais?' })
+      nova, acao = responder_de_novo
+
+      expect(frases(acao)).to eq(['Apagar a caixa', 'Natal sem público'])
+      expect(cartoes).to eq(['Natal às 10h', 'Apagar a caixa'])
+      expect(nova.acao.keys).not_to include('pedido_id')
+
+      nova.update!(acao_estado: 'feita')
+      expect(cartoes).to eq(['Natal às 10h', 'Apagar a caixa', 'Natal sem público'])
+    end
+
     it 'outra campanha não mexe na que ainda espera a hora', :aggregate_failures do
       passar_a_hora(antiga)
       campanha(contexto_de_agora, 'Páscoa')

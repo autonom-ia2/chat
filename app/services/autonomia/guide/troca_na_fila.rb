@@ -3,14 +3,17 @@
 # a fila (`FilaDeAcoes`), e o resto do pedido nunca aparecia.
 #
 # Só troca a que pedia conserto e tinha outra atrás. A tela sabe quais saíram por `no_lugar_de`: a pessoa não disse "Não".
+# A que esperava e deu lugar a outro turno fica fora da tela (`CHAVE`): a pessoa nunca a viu.
 class Autonomia::Guide::TrocaNaFila
+  CHAVE = 'trocada'.freeze
+
   # `turno`: o da pergunta de agora, travado. `acao`: a proposta dele, com as próximas.
   def initialize(turno, acao)
     @turno = turno
     @acao = acao
   end
 
-  # -> o `acao` que vale: o mesmo, ou com as que esperavam na fila antiga depois das dele.
+  # -> o `acao` que vale: o mesmo, ou com as que esperavam na fila antiga. Se a corrigida ainda pede algo, elas vêm antes.
   def perform
     return @acao if @acao.blank?
 
@@ -18,8 +21,10 @@ class Autonomia::Guide::TrocaNaFila
     return @acao if antigas.empty?
 
     repetidas, esperam = antigas.flat_map { |antiga| fila.proximas(antiga) }.partition { |acao| proposta_de_novo?(acao) }
-    tirar(antigas, repetidas.pluck('pedido_id'))
-    com_as_que(esperam).merge('no_lugar_de' => antigas.map(&:pedido_id))
+    acao = ::Autonomia::Guide::FilaDeAcoes.montar([*novas, *esperam.map(&:with_indifferent_access)])
+    # A primeira mora no turno da pergunta: se ela esperava, o turno que era dela sai.
+    tirar(antigas, [*repetidas.pluck('pedido_id'), acao['pedido_id']])
+    acao.except('pedido_id').merge('no_lugar_de' => antigas.map(&:pedido_id))
   end
 
   private
@@ -29,10 +34,11 @@ class Autonomia::Guide::TrocaNaFila
               .select { |turno| turno.lock!.acao_estado.nil? }
   end
 
-  # A que esperava e o Guia também propôs de novo a pessoa nunca viu: vale a nova.
-  def tirar(antigas, repetidas)
+  def tirar(antigas, escondidas)
     antigas.each { |antiga| antiga.update!(acao_estado: ::Autonomia::Guide::Turno::ACAO_CANCELADA) }
-    anteriores.select { |turno| repetidas.include?(turno.pedido_id) }.each(&:destroy!)
+    anteriores.select { |turno| escondidas.include?(turno.pedido_id) }.each do |turno|
+      turno.update!(acao_estado: ::Autonomia::Guide::Turno::ACAO_CANCELADA, diagnostico: turno.diagnostico.to_h.merge(CHAVE => true))
+    end
   end
 
   # O que saiu com um acesso que a pessoa perdeu não volta para a tela dela.
@@ -61,13 +67,5 @@ class Autonomia::Guide::TrocaNaFila
     corpo = corpo['campaign'] if corpo['campaign'].is_a?(Hash)
     alvo = acao.dig('dados', 'caminho', 'id').presence || corpo['title'].presence
     [acao['nome'], alvo.to_s] if alvo
-  end
-
-  def com_as_que(esperam)
-    return @acao if esperam.empty?
-
-    todas = [*novas, *esperam]
-    primeira, *proximas = todas.map.with_index(1) { |acao, posicao| acao.merge('fila' => { 'posicao' => posicao, 'total' => todas.size }) }
-    primeira.merge('fila' => primeira['fila'].merge('proximas' => proximas))
   end
 end
