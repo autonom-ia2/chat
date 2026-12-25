@@ -4,8 +4,8 @@ require 'rails_helper'
 # cuida da IA do CRM.
 RSpec.describe 'Autonomia passagem, por função', type: :request do
   let(:account) { create(:account, internal_attributes: { 'autonomia_agents_enabled' => true }) }
-  let(:admin) { create(:user, account: account, role: :administrator) }
-  let(:gestora) { create(:user, account: account, role: :agent) }
+  let(:admin) { create(:user, account: account, role: :administrator, email: 'admin@example.com') }
+  let(:gestora) { create(:user, account: account, role: :agent, email: 'gestora@example.com') }
   let(:ana) { create_crm_agent(account: account, name: 'Ana Souza').first }
   let(:caixa) { create_crm_inbox(account: account, name: 'WhatsApp', members: [ana]) }
   let(:clara) { Autonomia::Agents::Agent.create!(account: account, name: 'Clara', agent_type: 'custom', status: :active, enabled: true) }

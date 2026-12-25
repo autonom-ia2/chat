@@ -4,7 +4,10 @@ require 'rails_helper'
 # que falta (funil, caixa, passagem e pessoa) num pedido só.
 RSpec.describe 'Autonomia passagem', type: :request do
   let(:account) { create(:account, locale: 'pt_BR', internal_attributes: { 'autonomia_agents_enabled' => true }) }
-  let(:rita) { create(:user, account: account, role: :administrator, name: 'Rita Lopes', display_name: 'Rita Lopes') }
+  let(:rita) do
+    # A fábrica monta o e-mail com o display_name, e o espaço o deixa inválido.
+    create(:user, account: account, role: :administrator, name: 'Rita Lopes', display_name: 'Rita Lopes', email: 'rita@example.com')
+  end
   let(:ana) { create_crm_agent(account: account, name: 'Ana Souza').first }
   let(:whatsapp) { create_crm_inbox(account: account, name: 'WhatsApp', members: [rita, ana]) }
   let(:clara) { agente('Clara') }
@@ -400,7 +403,7 @@ RSpec.describe 'Autonomia passagem', type: :request do
     end
 
     it 'recusa pessoa de outra conta, sem mudar nada' do
-      escolher(user_id: create(:user, account: create(:account)).id)
+      escolher(user_id: create(:user, account: create(:account), email: 'de-fora@example.com').id)
 
       expect(response).to have_http_status(:not_found)
       expect(account.crm_pipelines).to be_empty
