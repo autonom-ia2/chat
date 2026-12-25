@@ -57,13 +57,51 @@ RSpec.describe Autonomia::Guide::Revisoes::Conclusao do
     expect(Autonomia::Guide::Encaminhamento).not_to have_received(:encaminhar)
   end
 
-  it 'uma falha ao pedir a resposta não desfaz a leitura', :aggregate_failures do
-    allow(Autonomia::Guide::Encaminhamento).to receive(:encaminhar).and_raise(Redis::CannotConnectError)
+  describe 'quando o pedido da resposta não sai' do
+    before { allow(Autonomia::Guide::Encaminhamento).to receive(:encaminhar).and_raise(Redis::CannotConnectError) }
+
+    it 'a leitura fica, e o vigia pede de novo', :aggregate_failures do
+      terminar
+      expect([revisao.reload.status, resposta.status]).to eq(%w[concluida pending])
+      expect(revisao.para_tela['conclusao']).to eq(resposta.pedido_id)
+
+      allow(Autonomia::Guide::Encaminhamento).to receive(:encaminhar).and_return(nil)
+      Autonomia::Guide::RevisoesVigiaJob.perform_now
+      expect(Autonomia::Guide::Encaminhamento).to have_received(:encaminhar).with(resposta.pedido_id, any_args).twice
+    end
+
+    it 'depois do prazo, a tela deixa de esperar', :aggregate_failures do
+      terminar
+
+      travel_to(25.minutes.from_now) do
+        Autonomia::Guide::RevisoesVigiaJob.perform_now
+        expect(resposta.status).to eq('failed')
+        expect(revisao.reload.para_tela['conclusao']).to be_nil
+      end
+    end
+  end
+
+  it 'o vigia não pede outra vez a resposta que já veio' do
+    terminar
+    resposta.update!(status: 'done', resposta: 'Você perde por preço.')
+    Autonomia::Guide::RevisoesVigiaJob.perform_now
+
+    expect(Autonomia::Guide::Encaminhamento).to have_received(:encaminhar).once
+  end
+
+  it 'a tela que chega antes do Guia começar acha o pedido à espera' do
     terminar
 
-    expect(revisao.reload.status).to eq('concluida')
-    expect(resposta.status).to eq('failed')
-    expect(revisao.para_tela['conclusao']).to be_nil
+    expect(Autonomia::Guide::Pedido.ler(resposta.pedido_id, account: account, user: user)).to include('status' => 'pending')
+  end
+
+  it 'diz ao Guia quando o grupo tinha mais conversas do que as lidas' do
+    revisao.update!(selecao: { 'conversas_no_grupo' => 6_000 })
+    terminar
+
+    expect(Autonomia::Guide::Encaminhamento).to have_received(:encaminhar) do |_pedido, pergunta:, **|
+      expect(pergunta['mensagem']).to include('o grupo tem 6000 conversas')
+    end
   end
 
   it 'na conversa fica só a fala do Guia, sem pergunta em branco', :aggregate_failures do

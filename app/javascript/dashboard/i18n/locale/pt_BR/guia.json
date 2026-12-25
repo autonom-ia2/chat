@@ -5,6 +5,7 @@
     },
     "REVISAO": {
       "CABECALHO": "{titulo} · {de} a {ate}",
+      "RESPONDER": "Me responda com o que você leu nas conversas.",
       "CARREGANDO": "Carregando a revisão…",
       "NAO_CARREGOU": "Não consegui carregar a revisão. Confira se a internet está funcionando e toque em Tentar de novo.",
       "SESSAO_TERMINOU": "Sua sessão terminou. Recarregue a página para entrar de novo.",

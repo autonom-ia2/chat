@@ -3496,6 +3496,25 @@ describe('AutonomiaGuideContainer — conversa guardada', () => {
     ).toEqual([expect.any(String), 'Lendo.', 'É o preço.']);
   });
 
+  it('a resposta da leitura falhou: tentar de novo não repete o último pedido da pessoa', async () => {
+    conversaGuardada([
+      turno({ revisao: { id: 3, status: 'rodando' }, resposta: 'Lendo.' }),
+    ]);
+    AutonomiaGuideAPI.resposta.mockResolvedValue({
+      data: { status: 'failed' },
+    });
+    wrapper = mountGuide();
+    await flushPromises();
+    wrapper.findComponent({ name: 'GuideRevisao' }).vm.$emit('concluiu', 'fim');
+    await flushPromises();
+    await esperarUmaBusca();
+    await flushPromises();
+
+    expect(useAutonomiaGuideStore().messages.at(-1).repetir).toContain(
+      'REVISAO.RESPONDER'
+    );
+  });
+
   it('com uma pergunta em curso, a resposta da leitura espera a vez', async () => {
     conversaGuardada([
       turno({ revisao: { id: 3, status: 'rodando' }, resposta: 'Lendo.' }),

@@ -84,14 +84,22 @@ class Autonomia::Guide::Revisoes::Selecao
 
     bruto = @params['grupo'].presence
     lido = bruto.is_a?(String) ? JSON.parse(bruto) : bruto
-    raise Recusado, GRUPO_ERRADO unless lido.nil? || (lido.is_a?(Hash) && lido['recurso'].present?)
+    raise Recusado, GRUPO_ERRADO unless bruto.nil? || (lido.is_a?(Hash) && lido['recurso'].present?)
 
     @pedido_do_grupo = lido
   rescue JSON::ParserError
     raise Recusado, GRUPO_ERRADO
   end
 
-  def numeros = @numeros ||= Array(@params['conversas']).map(&:to_i).select(&:positive?).uniq
+  # Um que não é número não sai calado: sem nenhum, a leitura seria da conta inteira.
+  def numeros
+    @numeros ||= Array(@params['conversas']).map do |numero|
+      lido = Integer(numero.to_s.strip.delete_prefix('#'), 10, exception: false)
+      raise Recusado, "conversas é a lista dos números das conversas, e veio #{numero.inspect}." unless lido&.positive?
+
+      lido
+    end.uniq
+  end
 
   def do_periodo(escopo)
     return (de || ate ? escopo.where(created_at: inicio...fim) : escopo) if notas.empty? && vendas.nil?

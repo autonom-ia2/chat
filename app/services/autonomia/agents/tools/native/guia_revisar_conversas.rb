@@ -155,7 +155,12 @@ class Autonomia::Agents::Tools::Native::GuiaRevisarConversas < Autonomia::Agents
     REVISAO.create!(account: @operador.account, user: @operador.user, turno_id: @operador.turno_id, status: REVISAO::NA_FILA,
                     titulo: @params['titulo'].to_s.squish.first(80).presence || 'Revisão de conversas',
                     pedido: @params['pedido'].to_s.squish.first(1_000).presence || 'Por que cada conversa teve esse resultado.',
-                    selecao: selecao.selecao, ids: ids, limite: REVISAO::POR_VEZ, batimento_em: Time.current)
+                    selecao: selecao.selecao.merge(o_que_ficou(selecao)), ids: ids, limite: REVISAO::POR_VEZ, batimento_em: Time.current)
+  end
+
+  # O grupo que não coube inteiro fica escrito na revisão: a resposta do fim é sobre a parte lida (`Revisoes::Conclusao`).
+  def o_que_ficou(selecao)
+    { 'conversas_no_grupo' => (selecao.total if selecao.total > selecao.ids.size), 'grupo_tem_outras' => selecao.incompleta?.presence }.compact
   end
 
   def enfileirar(revisao)

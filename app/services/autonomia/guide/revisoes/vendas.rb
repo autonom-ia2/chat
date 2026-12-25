@@ -39,6 +39,6 @@ class Autonomia::Guide::Revisoes::Vendas
 
   def da_pessoa = @da_pessoa ||= ::Autonomia::Guide::Revisoes::CardsDaPessoa.new(account: @account, user: @user)
 
-  # O dia no fuso da conta, o mesmo do período.
-  def dia(quando) = quando.in_time_zone(Filters::DateFilterHelper.fuso_da_conta(@account)).to_date.iso8601
+  # O dia no fuso da conta, o mesmo do período. Sem período, vem também a venda antiga que não guardou quando fechou.
+  def dia(quando) = quando&.in_time_zone(Filters::DateFilterHelper.fuso_da_conta(@account))&.to_date&.iso8601
 end
