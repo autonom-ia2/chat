@@ -61,6 +61,8 @@ import {
   textoParaCliente,
 } from './voz/mensagemDoCartao';
 import { MICROFONE, SITUACOES, useVozDoGuia } from './voz/useVozDoGuia';
+import { emitter } from 'shared/helpers/mitt';
+import { BUS_EVENTS } from 'shared/constants/busEvents';
 import GuideResposta from './GuideResposta.vue';
 import GuideAoVivo from './GuideAoVivo.vue';
 import { useRolagemDoGuia } from './useRolagemDoGuia';
@@ -223,6 +225,40 @@ if (!props.embutido) {
 const hasMessages = computed(() => messages.length > 0);
 const ultimaDaPergunta = computed(
   () => messages.filter(item => !item.aviso && !item.naoEnviada).at(-1)?.id
+);
+
+// #4082 — a lista do que o Guia anotou, uma só de cada parte: a resposta mais nova fica com a parte que mostrou, e a
+// de antes, com o que sobrou. -> { id da resposta: 'empresa', 'pessoa' ou 'tudo' }
+const PARTES_DA_LISTA = {
+  empresa: ['empresa'],
+  pessoa: ['pessoa'],
+  tudo: ['empresa', 'pessoa'],
+};
+const listasNasRespostas = computed(() => {
+  const jaMostradas = new Set();
+  const listas = {};
+  [...messages].reverse().forEach(({ id, anotacoes }) => {
+    const partes = (PARTES_DA_LISTA[anotacoes] || []).filter(
+      parte => !jaMostradas.has(parte)
+    );
+    if (!partes.length) return;
+    partes.forEach(parte => jaMostradas.add(parte));
+    listas[id] = partes.length > 1 ? 'tudo' : partes[0];
+  });
+  return listas;
+});
+// Ela pediu a mudança na conversa ("a cidade é Santos"), ou tocou em "Esquecer": a lista que está à vista acompanha.
+const atualizarListas = () => {
+  if (Object.keys(listasNasRespostas.value).length)
+    emitter.emit(BUS_EVENTS.GUIDE_MEMORIA_UPDATED);
+};
+const esquecerLembranca = (respostaId, lembrancaId) => {
+  store.esquecerLembranca(respostaId, lembrancaId);
+  atualizarListas();
+};
+watch(
+  () => messages.findLast(item => item.message_type === 'assistant')?.id,
+  atualizarListas
 );
 
 // #697 — ao abrir, o painel sugere os artigos da Central sobre a tela aberta (a API já
@@ -1136,8 +1172,22 @@ const classeDoPainel = computed(() =>
                 :key="lembranca.id"
                 class="ms-9"
                 :lembranca="lembranca"
-                @esqueceu="store.esquecerLembranca(item.id, $event)"
+                @esqueceu="esquecerLembranca(item.id, $event)"
               />
+              <!-- #4082 — "o que você sabe da minha empresa?": a lista viva, com corrigir e apagar. Ela chega depois da
+                   resposta, e a tela fica no começo da última. -->
+              <div
+                v-if="listasNasRespostas[item.id] && !vendoMemoria"
+                data-lista-anotada
+                aria-live="off"
+                class="md:ms-9 px-1 py-2 rounded-xl border border-n-weak bg-n-solid-1"
+              >
+                <GuideMemoria
+                  :mostrar="listasNasRespostas[item.id]"
+                  @perguntar="sendMessage"
+                  @carregou="acompanharResposta"
+                />
+              </div>
               <!-- Ação que não tem volta: a pessoa lê o que vai acontecer, com
                    os valores, e só então confirma. Nada executa antes disso. -->
               <!-- #3184 — cartão próprio, âmbar, diferente dos botões de pergunta:

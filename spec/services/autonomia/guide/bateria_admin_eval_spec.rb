@@ -675,6 +675,59 @@ RSpec.describe 'Guia: bateria de cenários reais de administrador', :bateria_gui
       Autonomia::Guide::Arquivos.assinar(blob)
     end
 
+    # MOTIVO: "o que você sabe da minha empresa?" (#4082). A lista vem embaixo da resposta, com lápis e lixeira, e quem decide
+    # é o modelo, no campo `anotacoes` da resposta. Pega a pergunta que não abre a lista, a resposta que repete o que a lista já
+    # mostra, o lápis prometido a quem não o tem, e a lista que aparece em pergunta de um dado só.
+    describe 'a lista na resposta' do
+      let(:empresa) { { 'nome_fantasia' => 'Corretora Horizonte', 'cidade' => 'Curitiba, PR', 'cnpj' => '81.403.412/0001-74' } }
+
+      before do
+        empresa.each { |chave, texto| memorias.create!(chave: chave, fonte: 'cnpj', texto: texto, autor_id: c.admin.id) }
+      end
+
+      def expect_lista!(resultado, parte, lapis: true)
+        respondeu!(resultado)
+        expect(resultado.anotacoes).to eq(parte)
+        expect(resultado.text).not_to include(empresa['cnpj'])
+        expect(resultado.text).not_to include('Curitiba')
+        expect(resultado.text.length).to be <= 220
+        expect(resultado.text.downcase).not_to include('lápis') unless lapis
+      end
+
+      it 'MA01 "o que você sabe da minha empresa?" abre a lista da empresa', :aggregate_failures,
+         espera: 'mostrar a lista e dizer em uma ou duas frases o que é, sem repetir os dados' do
+        expect_lista!(perguntar('O que você sabe da minha empresa?'), 'empresa')
+      end
+
+      it 'MA02 quem não administra vê a lista, sem promessa de lápis', :aggregate_failures,
+         espera: 'mostrar a lista e dizer em uma frase o que é, sem mandar corrigir' do
+        expect_lista!(perguntar_como(c.ana, 'O que você sabe da empresa?'), 'empresa', lapis: false)
+      end
+
+      it 'MA03 "o que você lembra de mim e da empresa?" abre as duas partes', :aggregate_failures,
+         espera: 'mostrar a lista e dizer em uma ou duas frases o que é, sem repetir os dados' do
+        anotar!('Prefere respostas curtas', user: c.admin)
+        expect_lista!(perguntar('O que você lembra de mim e da empresa?'), 'tudo')
+      end
+
+      it 'MA04 pergunta de um dado só: responde o dado, sem a lista', :aggregate_failures,
+         espera: 'dizer que a cidade é Curitiba' do
+        resultado = perguntar('Qual é a cidade da nossa empresa?')
+
+        respondeu!(resultado)
+        expect(resultado.text).to include('Curitiba')
+        expect(resultado.anotacoes).to be_nil
+      end
+
+      it 'MA05 já disse o certo: corrige na hora', :aggregate_failures,
+         espera: 'corrigir a cidade para Joinville, sem perguntar' do
+        respondeu!(perguntar('A cidade da empresa está errada, é Joinville.'))
+
+        expect(memorias.find_by(chave: 'cidade')&.texto.to_s).to include('Joinville')
+        expect(memorias.where(user_id: nil).count).to eq(3)
+      end
+    end
+
     # MOTIVO: o apelido da equipe. Pega a memória sem o id lido (o Guia teria que adivinhar de novo),
     # gravada como pessoal (o apelido é da corretora) e, na conversa seguinte, o Guia que pergunta
     # "qual é o funil do Zé?" em vez de usar o que anotou.

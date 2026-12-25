@@ -12,6 +12,7 @@
 # A exceção são os gráficos (#3158), em `diagnostico['graficos']`: o jsonb já
 # existe e evita uma migration. Eles trazem só o que a resposta do turno já diz
 # (nomes e números do relatório), e é daqui que voltam ao reabrir a conversa.
+# Também a parte do que o Guia anotou que a resposta mostrou, em `diagnostico['anotacoes']`: só qual parte (#4082).
 class Autonomia::Guide::Turno < ApplicationRecord
   include Autonomia::Guide::LugarDaAcao
 
@@ -131,7 +132,7 @@ class Autonomia::Guide::Turno < ApplicationRecord
         turno.lock!
         dados.merge!(::Autonomia::Guide::TrocaNaFila.no_desfecho(turno, dados))
         campos = desfecho(dados).reject { |campo, valor| campo == :execution_id && valor.nil? }
-        turno.update!(campos.merge(diagnostico: com_graficos(diagnostico, dados[:graficos])))
+        turno.update!(campos.merge(diagnostico: com_o_que_mostrou(diagnostico, dados)))
         ::Autonomia::Guide::FilaDeAcoes.guardar(turno, dados[:acao])
         turno.conversa.turnos.da_mesma_pergunta(turno).select(&:acao).each(&:lembrar_a_que_saiu)
         dados[:acao]
@@ -150,10 +151,11 @@ class Autonomia::Guide::Turno < ApplicationRecord
         acao: ::Autonomia::Guide::FilaDeAcoes.sem_proximas(resultado[:acao]), passos: Array(execucao[:passos]) }
     end
 
-    def com_graficos(diagnostico, graficos)
-      return diagnostico if graficos.blank?
-
-      diagnostico.to_h.merge('graficos' => Array(graficos).map { |grafico| grafico.to_h.deep_stringify_keys })
+    # Os gráficos e a lista do que o Guia anotou, para a conversa reaberta mostrar de novo.
+    def com_o_que_mostrou(diagnostico, dados)
+      mostrou = { 'graficos' => Array(dados[:graficos]).map { |grafico| grafico.to_h.deep_stringify_keys },
+                  'anotacoes' => dados[:anotacoes] }.compact_blank
+      mostrou.empty? ? diagnostico : diagnostico.to_h.merge(mostrou)
     end
 
     def status_de(resultado)
@@ -187,7 +189,7 @@ class Autonomia::Guide::Turno < ApplicationRecord
     ::Autonomia::Guide::Chat::Result.new(
       text: resposta, navigation: navegacoes.first, navigations: navegacoes, artigo: artigos.first, artigos: artigos,
       acao: acao_com_a_fila, execucao: feita, tarefa: tarefa_para_tela, graficos: graficos,
-      revisao: revisao_para_tela, available: status != FALHOU, retido: (true if status == RETIDO), escalate: false,
+      revisao: revisao_para_tela, anotacoes: anotacoes, available: status != FALHOU, retido: (true if status == RETIDO), escalate: false,
       do_servidor: diagnostico.to_h.values_at('erro', 'falha').any?(&:present?)
     )
   end
@@ -243,7 +245,7 @@ class Autonomia::Guide::Turno < ApplicationRecord
       'resposta' => resposta, 'navegacoes' => navegacoes, 'artigos' => artigos, 'acao' => acao_para_tela(proximas),
       'acao_estado' => acao_estado, 'acao_resultado' => acao_resultado, 'execucao' => execucao_para_tela,
       'aviso_id' => aviso_id, 'tarefa' => tarefa_para_tela, 'junto_de' => junto_de, 'fora_do_ar' => fora_do_ar?,
-      'graficos' => graficos, 'revisao' => revisao_para_tela, 'criado_em' => created_at.iso8601 }
+      'graficos' => graficos, 'revisao' => revisao_para_tela, 'anotacoes' => anotacoes, 'criado_em' => created_at.iso8601 }
   end
 
   def acao_para_tela(proximas)
@@ -253,9 +255,12 @@ class Autonomia::Guide::Turno < ApplicationRecord
   end
 
   # #3158 — os gráficos do turno, para o painel redesenhar ao reabrir a conversa. -> Array ou nil.
-  def graficos
-    diagnostico.is_a?(Hash) ? diagnostico['graficos'].presence : nil
-  end
+  def graficos = mostrado('graficos')
+
+  # #4082 — a parte do que o Guia anotou que esta resposta mostra. A tela busca a lista de agora.
+  def anotacoes = mostrado('anotacoes')
+
+  def mostrado(chave) = diagnostico.is_a?(Hash) ? diagnostico[chave].presence : nil
 
   # #936 — a tarefa longa planejada neste turno: o cartão volta ao reabrir a conversa e busca o
   # andamento em `GET tarefas/:id`.

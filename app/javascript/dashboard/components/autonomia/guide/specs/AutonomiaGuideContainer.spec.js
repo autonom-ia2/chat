@@ -2234,6 +2234,99 @@ describe('AutonomiaGuideContainer', () => {
     expect(wrapper.find('[data-anotei]').exists()).toBe(false);
   });
 
+  // #4082 — "o que você sabe da minha empresa?": a lista vem embaixo da resposta.
+  describe('a lista do que o Guia anotou, na resposta', () => {
+    const cidade = {
+      id: 9,
+      chave: 'cidade',
+      texto: 'Campinas',
+      fonte: 'cnpj',
+    };
+    const pergunta = async (texto, anotacoes) => {
+      pedidoAberto();
+      AutonomiaGuideAPI.resposta.mockResolvedValue({
+        data: { status: 'done', available: true, text: 'Isto.', anotacoes },
+      });
+      await perguntar(wrapper, texto);
+      await esperarUmaBusca();
+      await flushPromises();
+    };
+    const listas = () =>
+      wrapper
+        .findAll('[data-lista-anotada]')
+        .map(lista =>
+          lista
+            .findAll('[data-secao]')
+            .map(secao => secao.attributes('data-secao'))
+        );
+
+    beforeEach(() => {
+      AutonomiaGuideAPI.memorias.mockResolvedValue({
+        data: {
+          pessoais: [{ id: 3, texto: 'Fala curto' }],
+          corretora: [cidade],
+          pode_editar_corretora: true,
+        },
+      });
+      wrapper = mountGuide();
+    });
+
+    it('aparece quando a resposta pede, e só nela', async () => {
+      await pergunta('oi', null);
+      expect(listas()).toEqual([]);
+
+      await pergunta('o que você sabe da minha empresa?', 'empresa');
+      expect(listas()).toEqual([['corretora']]);
+      expect(wrapper.find('[data-lista-anotada]').text()).toContain('Campinas');
+    });
+
+    it('cada parte aparece uma vez só, na resposta mais nova', async () => {
+      await pergunta('o que você lembra?', 'tudo');
+      await pergunta('e de mim?', 'pessoa');
+      expect(listas()).toEqual([['corretora'], ['pessoais']]);
+
+      await pergunta('e da empresa?', 'empresa');
+      expect(listas()).toEqual([['pessoais'], ['corretora']]);
+    });
+
+    it('ela corrigiu pela conversa: a lista de cima acompanha', async () => {
+      await pergunta('o que você sabe da minha empresa?', 'empresa');
+      AutonomiaGuideAPI.memorias.mockResolvedValue({
+        data: { corretora: [{ ...cidade, texto: 'Santos' }] },
+      });
+
+      await pergunta('a cidade é Santos', null);
+      await vi.advanceTimersByTimeAsync(500);
+      await flushPromises();
+      expect(wrapper.find('[data-lista-anotada]').text()).toContain('Santos');
+    });
+
+    it('volta na conversa reaberta', async () => {
+      wrapper.unmount();
+      AutonomiaGuideAPI.conversaAtual.mockResolvedValue({
+        data: {
+          id: 5,
+          turnos: [
+            {
+              pedido_id: 'p1',
+              pergunta: 'o que você sabe da minha empresa?',
+              status: 'done',
+              resposta: 'Isto.',
+              navegacoes: [],
+              artigos: [],
+              anotacoes: 'empresa',
+            },
+          ],
+        },
+      });
+      wrapper = mountGuide();
+      await flushPromises();
+      await flushPromises();
+
+      expect(listas()).toEqual([['corretora']]);
+    });
+  });
+
   // #3158 — o gráfico do relatório entra na resposta no lugar do marcador, e
   // aparece também na resposta retida: o número veio da ferramenta.
   describe('gráfico do relatório', () => {

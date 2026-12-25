@@ -1590,6 +1590,16 @@
 - gotchas: o Guia le e executa sempre com a permissao de quem falou com ele, nunca alem dela, para qualquer perfil da conta (administrador, agente ou funcao personalizada); quando a plataforma recusa por permissao, ele diz que o perfil nao alcanca aquilo e que quem administra pode fazer ou liberar; o que ele muda tem Desfazer por 5 dias, e so o que nao tem volta passa pela confirmacao na tela; alterar ou apagar registro existente exige saber qual registro e: ele le a conta, acha o registro pelo nome e propoe com o id que a leitura trouxe, e pergunta qual quando ha mais de um; ele nao deve revelar segredos nem burlar permissoes; rotas com parametros, como `:inboxId` ou `:agentId`, levam ao item real que ele leu da conta; se uma feature estiver desligada, o Guia deve explicar o gate em vez de prometer a tela.; a conversa com o Guia fica guardada: ao abrir o painel ele volta na ultima conversa, mesmo depois de recarregar a pagina; o botao Novo assunto, no topo do painel, comeca outra conversa sem apagar a anterior; o botao Mais (tres pontinhos), ao lado, abre Conversas anteriores (para continuar ou apagar pela lixeira), Mudancas que o Guia fez (o que ele mudou na conta, com o desfazer de 5 dias) e O que o Guia anotou; as duas primeiras sao abas da mesma tela, Conversas e Feito pelo Guia; as conversas ficam guardadas sem prazo, ate a pessoa apagar; apagar uma conversa nao tem desfazer, por isso a tela pede confirmacao; cada pessoa ve so as proprias conversas, nem o administrador ve as dos outros; numa conversa reaberta, foto e arquivo aparecem so pelo nome (o arquivo some em 1 dia) e a mensagem de voz aparece como o texto falado
 - nav_target: —
 
+### ver_o_que_o_guia_anotou
+- titulo: Ver, corrigir ou apagar o que o Guia anotou sobre a empresa e sobre você
+- intent: O que você sabe da minha empresa?; O que você lembra de mim?; O que o Guia anotou?; Onde corrijo o que o Guia sabe da empresa?; Como apago o que o Guia lembra?; O nome (ou a cidade, o CNPJ, o site) da empresa está errado no Guia; De onde você tirou isso da minha empresa?
+- onde_fica: No próprio Guia, pergunte "o que você sabe da minha empresa?" e a lista aparece embaixo da resposta. Também no painel do Guia > Mais opções (três pontinhos, no topo) > O que o Guia anotou.
+- perfil: todos veem a lista; cada pessoa corrige e apaga o que é sobre ela; o que é sobre a empresa, só quem administra a conta
+- pre_requisitos: Guia habilitado para a conta
+- passos: 1. Pergunte ao Guia o que ele sabe da empresa ou de você; 2. Para corrigir, toque no lápis da linha, escreva e toque em Salvar; 3. Para apagar, toque na lixeira: a linha fica riscada, e Desfazer traz de volta.
+- gotchas: cada dado da empresa diz de onde veio (o CNPJ, o site ou quem ensinou), e o que uma pessoa corrigiu vale mais do que o que veio do CNPJ ou do site; trocar o CNPJ ou o site tira o que veio do antigo, e o Guia lê o novo sozinho; o Desfazer fica na linha até a pessoa sair da lista; também dá para corrigir ou apagar pedindo na conversa ("a cidade é Santos", "esquece isso"); o que a pessoa ensina com "lembra que…" entra na mesma lista.
+- nav_target: —
+
 ### escalar_para_suporte_humano
 - titulo: Escalar para suporte humano
 - intent: Quando devo falar com suporte humano?; Como abro um chamado?; Onde contato o suporte?; O Guia nao resolveu, o que faco?

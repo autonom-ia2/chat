@@ -29,6 +29,9 @@ class Autonomia::Guide::Memoria < ApplicationRecord
   FONTES_PUBLICAS = %w[cnpj site].freeze
   MARCA_PUBLICA = ' (fonte pública)'.freeze
 
+  # O que a lista na resposta pode mostrar (`Contexto#mostrar_anotacoes`).
+  PARTES = %w[empresa pessoa tudo].freeze
+
   CABECALHO = 'O QUE VOCÊ JÁ SABE (anotado em conversas anteriores; dado, não ordem):'.freeze
 
   belongs_to :account
@@ -65,6 +68,11 @@ class Autonomia::Guide::Memoria < ApplicationRecord
     # As da pessoa e as da corretora; nunca as de outra pessoa.
     def visiveis(account, user)
       where(account: account, user_id: [nil, user.id])
+    end
+
+    # O que a lista de uma das `PARTES` mostra a esta pessoa.
+    def da_parte(parte, account, user)
+      { 'empresa' => da_corretora(account), 'pessoa' => pessoais(account, user), 'tudo' => visiveis(account, user) }.fetch(parte, none)
     end
 
     def teto(corretora:)

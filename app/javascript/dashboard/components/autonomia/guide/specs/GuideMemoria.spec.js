@@ -21,8 +21,9 @@ vi.mock('dashboard/api/autonomiaGuide', () => ({
 
 // #933 — "O que eu sei": o que o Guia lembra da pessoa e da corretora, com
 // corrigir no lugar e apagar com um toque, com Desfazer.
-const montar = () =>
+const montar = (props = {}) =>
   mount(GuideMemoria, {
+    props,
     attachTo: document.body,
     global: {
       mocks: {
@@ -684,11 +685,83 @@ describe('GuideMemoria', () => {
     });
   });
 
-  it('erro ao carregar diz o que fazer e deixa tentar de novo', async () => {
+  describe('na resposta do Guia', () => {
+    const cidade = {
+      id: 9,
+      chave: 'cidade',
+      texto: 'Campinas',
+      fonte: 'cnpj',
+    };
+    const secoes = wrapper =>
+      wrapper.findAll('[data-secao]').map(secao => secao.attributes());
+    const abrir = async (mostrar, extra) => {
+      AutonomiaGuideAPI.memorias.mockResolvedValue(resposta(extra));
+      const wrapper = montar({ mostrar });
+      await flushPromises();
+      return wrapper;
+    };
+
+    it('mostra só a parte que ela pediu, com corrigir e apagar', async () => {
+      const wrapper = await abrir('empresa', { corretora: [cidade] });
+
+      expect(secoes(wrapper)).toMatchObject([{ 'data-secao': 'corretora' }]);
+      expect(wrapper.text()).toContain('Campinas');
+      expect(wrapper.text()).not.toContain('AUTONOMIA_GUIDE.MEMORY.KEPT');
+      expect(wrapper.find('h3').classes()).toContain('sr-only');
+      expect(wrapper.findAll('[data-memoria] button')).toHaveLength(2);
+      expect(wrapper.emitted('carregou')).toHaveLength(1);
+    });
+
+    it('com as duas partes, os títulos aparecem; a vazia não', async () => {
+      const cheias = await abrir('tudo');
+      expect(secoes(cheias)).toHaveLength(2);
+      expect(cheias.find('h3').classes()).not.toContain('sr-only');
+
+      const soDela = await abrir('tudo', { corretora: [] });
+      expect(secoes(soDela)).toMatchObject([{ 'data-secao': 'pessoais' }]);
+    });
+
+    it('quem não administra só vê, sem frase de proibição', async () => {
+      const wrapper = await abrir('empresa', { pode_editar_corretora: false });
+
+      expect(wrapper.findAll('[data-memoria] button')).toHaveLength(0);
+      expect(wrapper.find('[data-so-admin]').exists()).toBe(false);
+    });
+
+    it('ficou sem nada: diz isso e ensina o primeiro passo', async () => {
+      const wrapper = await abrir('empresa', { corretora: [] });
+
+      expect(wrapper.find('[data-vazio]').text()).toContain(
+        'AUTONOMIA_GUIDE.MEMORY.EMPTY_COMPANY_TITLE'
+      );
+      expect(wrapper.findAll('[data-exemplo]')).toHaveLength(2);
+    });
+  });
+
+  it('falha passageira ao carregar: tenta de novo sem ela ver', async () => {
+    vi.useFakeTimers();
     AutonomiaGuideAPI.memorias
       .mockRejectedValueOnce(new Error('rede'))
       .mockResolvedValueOnce(resposta());
     const wrapper = montar();
+    await flushPromises();
+    expect(wrapper.find('[role="status"]').exists()).toBe(true);
+
+    await vi.advanceTimersByTimeAsync(2000);
+    await flushPromises();
+    expect(wrapper.findAll('[data-memoria]')).toHaveLength(2);
+    vi.useRealTimers();
+  });
+
+  it('erro ao carregar diz o que fazer e deixa tentar de novo', async () => {
+    vi.useFakeTimers();
+    AutonomiaGuideAPI.memorias
+      .mockRejectedValueOnce(new Error('rede'))
+      .mockRejectedValueOnce(new Error('rede'))
+      .mockRejectedValueOnce(new Error('rede'))
+      .mockResolvedValueOnce(resposta());
+    const wrapper = montar();
+    await vi.advanceTimersByTimeAsync(7000);
     await flushPromises();
 
     expect(wrapper.find('[role="alert"]').text()).toContain(
@@ -698,5 +771,6 @@ describe('GuideMemoria', () => {
     await flushPromises();
 
     expect(wrapper.findAll('[data-memoria]')).toHaveLength(2);
+    vi.useRealTimers();
   });
 });
