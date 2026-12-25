@@ -286,9 +286,10 @@ module Autonomia
         end
 
         def link_mandado_de_novo?(result)
-          automaticas = recent_messages.select { |message| ::Autonomia::Agents::Operate::PessoaDaEquipe.automatica?(message) }
-          enderecos = ::Autonomia::Agents::Interacao::Enderecos
-          enderecos.dos_textos([result.reply]).intersect?(enderecos.dos_textos(automaticas.map(&:content)))
+          automaticas = recent_messages.select { |message| ::Autonomia::Agents::Operate::PessoaDaEquipe.automatica?(message) && !message.failed? }
+          ::Autonomia::Agents::Interacao::Enderecos.dos_textos([result.reply]).any? do |endereco|
+            automaticas.any? { |message| message.content.to_s.downcase.include?(endereco.downcase) }
+          end
         end
 
         # Caminho CLÁSSICO: 1 mensagem única (comportamento original, intocado). Usado quando a

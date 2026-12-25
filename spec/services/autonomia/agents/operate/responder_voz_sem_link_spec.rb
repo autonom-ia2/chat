@@ -34,6 +34,11 @@ RSpec.describe Autonomia::Agents::Operate::Responder do
     end
   end
 
+  def automatica(texto, **extras)
+    create(:message, account: account, inbox: inbox, conversation: conversation, message_type: :template, created_at: 1.hour.ago,
+                     content: texto, **extras)
+  end
+
   def perform
     described_class.new(conversation: conversation, agent_inbox: agent_inbox, reply_to_message_id: pergunta.id).perform
   end
@@ -76,15 +81,23 @@ RSpec.describe Autonomia::Agents::Operate::Responder do
     end
 
     # #4247. Pega: o cliente diz por áudio que o link não abriu e ouve o endereço, sem ter onde tocar.
-    it 'o link que o atendimento já mandou vai de novo em texto', :aggregate_failures do
-      create(:message, account: account, inbox: inbox, conversation: conversation, message_type: :template, created_at: 1.hour.ago,
-                       content: "Aqui está o guia.\n\n[Abrir o arquivo](https://exemplo.com/guia.pdf)")
-      responde('Que pena que não abriu! Tenta por aqui: https://exemplo.com/guia.pdf')
+    ['Abrir o arquivo', 'https://exemplo.com/guia.pdf'].each do |rotulo|
+      it "o link que o atendimento já mandou vai de novo em texto (rótulo: #{rotulo})", :aggregate_failures do
+        automatica("Aqui está o guia.\n\n[#{rotulo}](https://exemplo.com/guia.pdf)")
+        responde('Que pena que não abriu! Tenta por aqui: https://exemplo.com/guia.pdf')
+        perform
+
+        expect(enviadas.sole.content).to include('https://exemplo.com/guia.pdf')
+        expect(enviadas.sole.content_attributes).not_to have_key('autonomia_voice')
+      end
+    end
+
+    it 'o link de uma mensagem automática que falhou no envio segue em áudio' do
+      automatica('Aqui está o guia: https://exemplo.com/guia.pdf', status: :failed)
+      responde('O guia está em https://exemplo.com/guia.pdf')
       perform
 
-      ultima = enviadas.last
-      expect(ultima.content).to include('https://exemplo.com/guia.pdf')
-      expect(ultima.content_attributes).not_to have_key('autonomia_voice')
+      expect(enviadas.last.content_attributes['autonomia_voice']).to be(true)
     end
 
     it 'para quem é da equipe, a resposta com link sai em texto', :aggregate_failures do
