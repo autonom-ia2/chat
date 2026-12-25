@@ -189,6 +189,8 @@
       "CANCEL_CAMPAIGN": "Cancel campaign",
       "CANCELING_CAMPAIGN": "Canceling…",
       "CANCEL_CAMPAIGN_FAILED": "I could not cancel it right now. Try again in a moment.",
+      "CANCEL_CAMPAIGN_TOO_LATE": "It was too late to cancel.",
+      "SEE_CAMPAIGN": "See campaign",
       "LIST_TITLE": "Done by the Guide",
       "BACK": "Back to the chat",
       "LOADING": "Loading what I did…",

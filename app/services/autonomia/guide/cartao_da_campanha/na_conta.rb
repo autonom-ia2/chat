@@ -5,7 +5,7 @@
 class Autonomia::Guide::CartaoDaCampanha::NaConta
   include Autonomia::Guide::CartaoDaCampanha::DiaEHora
 
-  # No diagnóstico do turno: { tipo, id, cancelada }.
+  # No diagnóstico do turno: { tipo, id, publico, cancelada }; `cancelada` é a frase de quem cancelou aqui.
   NO_TURNO = 'campanha_do_sim'.freeze
   PODE_CANCELAR = 'campaign_manage'.freeze
 
@@ -15,6 +15,12 @@ class Autonomia::Guide::CartaoDaCampanha::NaConta
     'WhatsappApiCampaign' => ['POST whatsapp_api_campaigns/:id/cancel', :id],
     'EmailCampaign' => ['POST email_campaigns/campaigns/:id/cancel', :id]
   }.freeze
+  # As que param no meio: cancelar poupa quem ainda não recebeu.
+  PARAM_NO_MEIO = %w[WhatsappApiCampaign EmailCampaign].freeze
+  # Onde ver a que parou. A do WhatsApp Oficial e a do SMS só param quando alguém as passa para a caixa do site.
+  TELAS = { 'Campaign' => 'campaigns_livechat_index', 'WhatsappApiCampaign' => 'campaigns_whatsapp_api_index',
+            'EmailCampaign' => 'campaigns_email_index' }.freeze
+  PARADAS = %w[pausada falhou sem_data].freeze
   # O estado de cada canal -> como o cartão o diz.
   SITUACOES = {
     'active' => 'marcada', 'scheduled' => 'marcada', 'processing' => 'saindo', 'running' => 'saindo', 'sending' => 'saindo',
@@ -28,11 +34,15 @@ class Autonomia::Guide::CartaoDaCampanha::NaConta
     campanha = criada(turno, registro)
     return unless campanha&.scheduled_at&.future?
 
-    turno.diagnostico = turno.diagnostico.to_h.merge(NO_TURNO => { 'tipo' => campanha.class.name, 'id' => campanha.id })
+    guardada = { 'tipo' => campanha.class.name, 'id' => campanha.id, 'publico' => publico_de(campanha) }
+    turno.diagnostico = turno.diagnostico.to_h.merge(NO_TURNO => guardada)
     new(turno)
   end
 
   def self.do_turno(turno) = (new(turno) if turno.diagnostico.to_h[NO_TURNO].present?)
+
+  # O que decide quem recebe e que dá para trocar depois na tela de Campanhas.
+  def self.publico_de(campanha) = [campanha.try(:inbox_id), campanha.try(:audience)].as_json
 
   def self.criada(turno, registro)
     conta = turno.conversa.account
@@ -63,24 +73,26 @@ class Autonomia::Guide::CartaoDaCampanha::NaConta
   def para_tela
     { 'id' => @turno.pedido_id,
       'passos' => [{ 'acao' => @turno.acao['nome'], 'frase' => frase, 'ok' => true, 'detalhe' => para_quem }.compact],
-      'campanha' => { 'situacao' => situacao, 'cancela' => marcada? && pode_cancelar? } }
+      'campanha' => { 'situacao' => situacao, 'cancela' => cancela?, 'tela' => tela }.compact }
   end
 
   def frase
     return texto('marcada', nome: nome, dia: dia(hora), hora: hora_curta(hora)) if marcada?
 
-    texto(cancelada_aqui? ? 'cancelada_aqui' : situacao, nome: nome)
+    texto(cancelada_aqui? ? guardada['cancelada'] : situacao, nome: nome)
   end
 
-  # Só cancela a que ainda está marcada; a que já mudou, o cartão mostra como está.
+  # Só cancela a que ainda dá para cancelar; a que já mudou, o cartão mostra como está.
   def cancelar
-    return if !marcada? || !pode_cancelar?
+    return unless cancela?
 
     acao, numero = CANCELAR.fetch(guardada['tipo'])
+    # Antes da hora, o envio não tinha como começar. Depois dela, ele pode ter começado junto com o toque.
+    antes_da_hora = marcada? && hora.future?
     ::Autonomia::Guide::Acoes.new(account: conta, user: @turno.conversa.user)
                              .executar(acao, { descricao: texto('cancelar', nome: nome), caminho: { id: campanha[numero] } })
     remove_instance_variable(:@campanha)
-    anotar_o_cancelamento if %w[apagada cancelada].include?(situacao)
+    anotar_o_cancelamento(antes_da_hora) if %w[apagada cancelada].include?(situacao)
   rescue ::Autonomia::Guide::Acoes::Recusada
     nil
   end
@@ -100,28 +112,35 @@ class Autonomia::Guide::CartaoDaCampanha::NaConta
   def situacao
     return 'apagada' if campanha.nil?
 
-    SITUACOES.fetch(campanha.try(:campaign_status) || campanha.status, 'sem_data')
+    estado = SITUACOES.fetch(campanha.try(:campaign_status) || campanha.status, 'sem_data')
+    # A que passou para a caixa do site continua ativa e perde a data.
+    estado == 'marcada' && campanha.scheduled_at.nil? ? 'sem_data' : estado
   end
 
   def marcada? = situacao == 'marcada'
-  def cancelada_aqui? = guardada['cancelada'] == true && %w[apagada cancelada].include?(situacao)
+  def para_no_meio? = PARAM_NO_MEIO.include?(guardada['tipo'])
+  def cancela? = (marcada? || (para_no_meio? && %w[saindo pausada].include?(situacao))) && pode_cancelar?
+  def tela = (TELAS[guardada['tipo']] if PARADAS.include?(situacao) && pode_cancelar?)
+  def cancelada_aqui? = guardada['cancelada'].present? && %w[apagada cancelada].include?(situacao)
   def pode_cancelar? = conta.account_users.find_by(user_id: @turno.user_id)&.permission_granted?(PODE_CANCELAR) == true
   def hora = campanha.scheduled_at.in_time_zone(::Crm::Timezone::Resolver.new(account: conta).zone_or_default)
 
   # Apagada, o nome vem do que a pessoa confirmou.
   def nome = campanha.try(:title) || campanha.try(:name) || marcada_no_cartao['nome']
 
-  # Quem recebe, como o cartão dizia quando ela tocou no "Sim".
+  # Quem recebe, como o cartão dizia quando ela tocou no "Sim"; nada se alguém trocou o público depois.
   def para_quem
     pessoas = marcada_no_cartao['pessoas']
-    I18n.t('autonomia.guide.campanha.alcance', pessoas: pessoas) if marcada? && pessoas
+    I18n.t('autonomia.guide.campanha.alcance', pessoas: pessoas) if marcada? && pessoas && guardada['publico'] == self.class.publico_de(campanha)
   end
 
   def marcada_no_cartao = @turno.acao.dig('descricao', 'marcada').to_h
 
-  def anotar_o_cancelamento
+  def anotar_o_cancelamento(antes_da_hora)
+    como = para_no_meio? ? 'cancelada_no_meio' : 'cancelada_na_hora'
+    como = 'cancelada_aqui' if antes_da_hora
     @turno.with_lock do
-      @turno.diagnostico = @turno.diagnostico.merge(NO_TURNO => guardada.merge('cancelada' => true))
+      @turno.diagnostico = @turno.diagnostico.merge(NO_TURNO => guardada.merge('cancelada' => como))
       @turno.update!(acao_resultado: frase)
     end
   end

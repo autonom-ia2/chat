@@ -257,6 +257,35 @@ describe('GuideExecucao', () => {
       expect(wrapper.find('[role="alert"]').exists()).toBe(false);
     });
 
+    it('não deu tempo: diz, e o botão sai', async () => {
+      AutonomiaGuideAPI.cancelarCampanha.mockResolvedValue({
+        data: { execucao: marcada('saindo', false, 'Já começou a sair.') },
+      });
+      const wrapper = montar({ execucao: marcada('marcada', true) });
+
+      await botao(wrapper).trigger('click');
+      await flushPromises();
+
+      expect(wrapper.get('[role="alert"]').text()).toBe(
+        'AUTONOMIA_GUIDE.DONE.CANCEL_CAMPAIGN_TOO_LATE'
+      );
+      expect(botao(wrapper).exists()).toBe(false);
+    });
+
+    it('pausada: cancela ali ou abre a tela dela', async () => {
+      const parada = marcada('pausada', true);
+      parada.campanha.tela = 'campaigns_email_index';
+      const wrapper = montar({ execucao: parada });
+
+      await wrapper.get('[data-ver-campanha]').trigger('click');
+
+      expect(push).toHaveBeenCalledWith({
+        name: 'campaigns_email_index',
+        params: { accountId: 18 },
+      });
+      expect(botao(wrapper).exists()).toBe(true);
+    });
+
     it.each([
       ['a rede caiu', () => Promise.reject(new Error('rede'))],
       [

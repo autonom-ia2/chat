@@ -189,6 +189,8 @@
       "CANCEL_CAMPAIGN": "Cancelar campanha",
       "CANCELING_CAMPAIGN": "Cancelando…",
       "CANCEL_CAMPAIGN_FAILED": "Não consegui cancelar agora. Tente de novo em instantes.",
+      "CANCEL_CAMPAIGN_TOO_LATE": "Não deu tempo de cancelar.",
+      "SEE_CAMPAIGN": "Ver campanha",
       "LIST_TITLE": "Feito pelo Guia",
       "BACK": "Voltar para a conversa",
       "LOADING": "Carregando o que eu fiz…",

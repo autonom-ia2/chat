@@ -10,7 +10,7 @@ RSpec.describe 'Guia da Plataforma — campanha marcada pelo cartão', type: :re
   let(:sms) { create(:inbox, account: conta, name: 'Vendas', channel: create(:channel_sms, account: conta)) }
   let(:dez_horas) { Time.zone.parse('2030-12-23T13:00:00Z') }
   let(:conversa) { Autonomia::Guide::Conversa.create!(account: conta, user: admin, titulo: 'manda a campanha') }
-  let(:marcada) { 'A campanha "Natal" está marcada para 23/12 (segunda), às 10h.' }
+  let(:marcada) { "A campanha \"Natal\" está marcada para 23/12 (segunda), às\u00a010h." }
 
   before do
     allow(Autonomia::Guide::Seed).to receive(:eligible?).and_return(true)
@@ -69,7 +69,7 @@ RSpec.describe 'Guia da Plataforma — campanha marcada pelo cartão', type: :re
     turno = marcar
     campanha.destroy!
 
-    expect(frase(reaberto(turno))).to eq('A campanha "Natal" foi apagada.')
+    expect(frase(reaberto(turno))).to eq('Marquei a campanha "Natal". Depois, ela foi apagada.')
     expect(reaberto(turno)['campanha']).to include('cancela' => false)
   end
 
@@ -92,6 +92,30 @@ RSpec.describe 'Guia da Plataforma — campanha marcada pelo cartão', type: :re
 
     expect(frase(cartao)).to eq(marcada)
     expect(cartao['campanha']).to eq('situacao' => 'marcada', 'cancela' => true)
+  end
+
+  it 'cancelada depois da hora: não garante que ninguém recebeu', :aggregate_failures do
+    turno = marcar
+    travel_to(dez_horas + 1.minute)
+
+    expect(frase(cancelar(turno))).to eq('A campanha "Natal" foi cancelada.')
+    expect(frase(reaberto(turno))).to eq('A campanha "Natal" foi cancelada.')
+  end
+
+  it 'público trocado depois: não repete o que o cartão dizia', :aggregate_failures do
+    turno = marcar
+    campanha.update!(audience: [{ type: 'Label', id: conta.labels.create!(title: 'todos').id }])
+
+    expect(reaberto(turno)['passos'].sole).to include('frase' => marcada)
+    expect(reaberto(turno)['passos'].sole).not_to have_key('detalhe')
+  end
+
+  it 'passada para a caixa do site, fica sem data, e a conversa continua abrindo', :aggregate_failures do
+    turno = marcar
+    campanha.update!(inbox: create(:inbox, account: conta), trigger_rules: { url: 'https://exemplo.com' })
+
+    expect(frase(reaberto(turno))).to eq('A campanha "Natal" está sem data para sair.')
+    expect(reaberto(turno)['campanha']).to eq('situacao' => 'sem_data', 'cancela' => false, 'tela' => 'campaigns_livechat_index')
   end
 
   it 'sem a permissão das Campanhas, diz a data e não cancela', :aggregate_failures do

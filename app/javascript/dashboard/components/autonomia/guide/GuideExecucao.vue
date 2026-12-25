@@ -199,6 +199,8 @@ const cancelarCampanha = async () => {
       erro.value = t('AUTONOMIA_GUIDE.DONE.CANCEL_CAMPAIGN_FAILED');
       return;
     }
+    if (['saindo', 'saiu'].includes(campanha.value.situacao))
+      erro.value = t('AUTONOMIA_GUIDE.DONE.CANCEL_CAMPAIGN_TOO_LATE');
     // O botão sai da tela: o foco vai para como a campanha ficou.
     await nextTick();
     passosRef.value?.focus();
@@ -364,8 +366,12 @@ const desfazer = async () => {
     <p v-if="erro" role="alert" class="mt-2 mb-0 text-sm text-n-ruby-11">
       {{ erro }}
     </p>
-    <div v-if="campanha?.cancela" class="mt-2">
+    <div
+      v-if="campanha?.cancela || campanha?.tela"
+      class="flex flex-wrap gap-3 mt-2"
+    >
       <Button
+        v-if="campanha.cancela"
         data-cancelar-campanha
         :label="
           desfazendo
@@ -379,6 +385,15 @@ const desfazer = async () => {
         slate
         faded
         @click="cancelarCampanha"
+      />
+      <Button
+        v-if="campanha.tela"
+        data-ver-campanha
+        :label="$t('AUTONOMIA_GUIDE.DONE.SEE_CAMPAIGN')"
+        class="min-h-11"
+        slate
+        faded
+        @click="router.push({ name: campanha.tela, params: { accountId } })"
       />
     </div>
     <div v-if="atual.desfazivel" class="flex flex-wrap items-center gap-2 mt-2">
