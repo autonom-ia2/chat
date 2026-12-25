@@ -35,9 +35,10 @@ module Autonomia::Guide::Diario
   # Jobs que apagam ou alteram dado DEPOIS da requisição, fora do caderno. Se um
   # passo deixou um deles na fila, parte do que ele fez não volta com o desfazer.
   # As ações conhecidas por isso já pedem confirmação (`Acoes::SEM_DESFAZER`);
-  # esta é a rede para o caso que ninguém previu.
+  # esta é a rede para o caso que ninguém previu. O que tira a etiqueta apagada de quem a usava não entra: ela volta com
+  # todos (`EtiquetaApagada`).
   JOBS_QUE_APAGAM = %w[
-    ActiveRecord::DestroyAssociationAsyncJob DeleteObjectJob Labels::RemoveAssociationsJob
+    ActiveRecord::DestroyAssociationAsyncJob DeleteObjectJob
     Companies::DeleteJob MacrosExecutionJob BulkActionsJob
   ].freeze
   EVENTOS_DE_JOB = %w[enqueue.active_job enqueue_at.active_job].freeze
@@ -237,7 +238,7 @@ module Autonomia::Guide::Diario
   def antes_de_apagar(objeto)
     return unless registravel?(objeto)
 
-    sessao.guardar_antes(objeto, linha(objeto, trava: TRAVA_DE_APAGAR))
+    sessao.guardar_antes(objeto, linha(objeto, trava: TRAVA_DE_APAGAR).merge(::Autonomia::Guide::EtiquetaApagada.em_uso(objeto)))
     Pendurados.new(objeto, sessao).anotar
   end
 

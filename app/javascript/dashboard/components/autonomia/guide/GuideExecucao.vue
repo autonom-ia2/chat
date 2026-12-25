@@ -23,6 +23,11 @@ const props = defineProps({
     type: Boolean,
     default: false,
   },
+  // Do cartão que a pessoa confirmou: como parar o que ela ligou. Só no que o Desfazer não alcança.
+  aviso: {
+    type: String,
+    default: '',
+  },
 });
 
 const { t, locale } = useI18n();
@@ -205,6 +210,13 @@ const desfazer = async () => {
         </span>
       </li>
     </ul>
+    <p
+      v-if="aviso && semVolta.length"
+      data-test="aviso"
+      class="mb-0 text-sm text-n-slate-12"
+    >
+      {{ aviso }}
+    </p>
     <p
       v-if="temPendencias && !atual.desfeita_em"
       class="mb-0 text-sm text-n-amber-11"

@@ -145,7 +145,8 @@ class Autonomia::Guide::Acoes
       **::Autonomia::Guide::ValoresLegiveis.new(
         account: @account, account_user: @account_user, acao: acao, dados: dados, conferencia: conferencia
       ).para_tela,
-      aviso: verbo_de(acao) == DESTRUTIVO ? traduzir('irreversible') : aviso_do_pedido(acao, dados) }
+      tem_desfazer: desfazivel?(acao),
+      aviso: apaga_de_vez?(acao) ? traduzir('irreversible') : aviso_do_pedido(acao, dados) }
   end
 
   # Executa pela API da conta, como o usuário: se a
@@ -175,6 +176,8 @@ class Autonomia::Guide::Acoes
   end
 
   private
+
+  def apaga_de_vez?(acao) = verbo_de(acao) == DESTRUTIVO && !desfazivel?(acao)
 
   # O que este pedido faz além do que a frase diz, ou nil.
   def aviso_do_pedido(acao, dados)

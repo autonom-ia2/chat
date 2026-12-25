@@ -247,7 +247,8 @@ class Autonomia::Guide::Turno < ApplicationRecord
   def para_tela(proximas: [])
     { 'pedido_id' => pedido_id, 'pergunta' => pergunta, 'anexos' => anexos, 'status' => status,
       'resposta' => resposta, 'navegacoes' => navegacoes, 'artigos' => artigos, 'acao' => acao_para_tela(proximas),
-      'acao_estado' => acao_estado || (ACAO_CANCELADA if respondida?), 'acao_resultado' => acao_resultado, 'execucao' => execucao_para_tela,
+      'acao_estado' => acao_estado || (ACAO_CANCELADA if respondida?), 'acao_resultado' => acao_resultado, 'acao_execucao' => feito_pelo_sim,
+      'execucao' => execucao_para_tela,
       'aviso_id' => aviso_id, 'tarefa' => tarefa_para_tela, 'junto_de' => junto_de, 'fora_do_ar' => fora_do_ar?,
       'graficos' => graficos, 'revisao' => revisao_para_tela, 'na_conversa' => na_conversa_para_tela,
       'criado_em' => created_at.iso8601 }

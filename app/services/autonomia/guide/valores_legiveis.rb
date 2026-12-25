@@ -11,7 +11,11 @@
 # Valor composto (as condições de uma automação, uma lista de passos) não vira
 # texto aqui: impresso cru, saía `{"values" => [3], ...}` na tela (conta 16,
 # 05/10/2026). Ele é contado em `ajustes`, e a tela mostra a prévia da
-# automação ou "e mais N ajustes".
+# automação ou "e mais N ajustes". O campo sem nome na língua da pessoa também:
+# "Show on sidebar: Sim" não diz nada a ela (#4085).
+#
+# O que a frase do cartão já diz não se repete embaixo. O nome vem do banco: se
+# o modelo apontou o registro errado, ele não está na frase, e aparece.
 class Autonomia::Guide::ValoresLegiveis
   # Rotas em que o formato não traz o modelo do `:id`, ou traz o de outra tabela (apagar um funil mexe em cards).
   MODELO_DA_ROTA = {
@@ -19,6 +23,12 @@ class Autonomia::Guide::ValoresLegiveis
     'crm/meetings' => 'Crm::Meeting', 'crm/pipelines' => 'Crm::Pipeline', 'crm/stages' => 'Crm::PipelineStage',
     'email_campaigns/ai/campaigns' => 'EmailCampaign', 'email_campaigns/campaigns' => 'EmailCampaign'
   }.freeze
+  # O registro que um campo do funil aponta.
+  MODELO_DO_CAMPO = { 'card_id' => 'Crm::Card', 'pipeline_id' => 'Crm::Pipeline', 'stage_id' => 'Crm::PipelineStage' }.freeze
+  # Código de cor: não há o que ler.
+  SEM_O_QUE_LER = %w[color icon_color].freeze
+  HORAS = %w[scheduled_at due_at starts_at ends_at].freeze
+  AJUSTE = :ajuste
 
   def initialize(account:, acao:, dados:, conferencia:, account_user: nil)
     @account = account
@@ -40,9 +50,7 @@ class Autonomia::Guide::ValoresLegiveis
     textos.join(' · ').presence
   end
 
-  def ajustes
-    por_contar.values.count { |valor| composto?(valor) }
-  end
+  def ajustes = lidos.count(AJUSTE)
 
   private
 
@@ -56,7 +64,10 @@ class Autonomia::Guide::ValoresLegiveis
 
   def alvo = (@dados[:caminho] || {}).to_h.transform_keys(&:to_s).slice(*parametros_da_rota)
   def por_contar = campanha ? @conferencia.valores.except(*campanha.contados) : @conferencia.valores
-  def campos_legiveis = por_contar.filter_map { |campo, valor| campo_legivel(campo, valor) }
+  def campos_legiveis = lidos.compact - [AJUSTE]
+
+  # Cada campo a gravar: a linha dele, AJUSTE (só entra na conta) ou nil (nada a ler, ou a frase já diz).
+  def lidos = @lidos ||= por_contar.map { |campo, valor| lido(campo.to_s, valor) }
 
   # Só o que a rota da ação declara (`:id` em `automation_rules/:id`). O resto do
   # caminho veio do modelo e nem é usado na chamada — não vira nome de registro.
@@ -64,18 +75,44 @@ class Autonomia::Guide::ValoresLegiveis
     @acao.split.last.to_s.split('/').filter_map { |parte| parte.delete_prefix(':') if parte.start_with?(':') }
   end
 
-  def campo_legivel(campo, valor)
-    return if composto?(valor)
+  def lido(campo, valor)
+    return AJUSTE if composto?(valor)
+    return if nada_a_ler?(campo, valor)
+    return registro_legivel(campo, valor) if registro_com_nome?(campo, valor)
 
-    texto = Array.wrap(valor).map { |item| valor_legivel(item) }.join(', ')
-    "#{rotulo(campo)}: #{texto}" if texto.present?
+    rotulo?(campo) ? escrito(campo, valor) : AJUSTE
   end
 
-  # Sim ou não, no idioma de quem está olhando (#4167).
-  def valor_legivel(valor)
+  # A mensagem que não é nota interna já é o que a frase diz.
+  def nada_a_ler?(campo, valor)
+    return true if SEM_O_QUE_LER.include?(campo) || (campo == 'private' && valor.to_s == 'false')
+
+    Array.wrap(valor).all? { |item| item.to_s.blank? }
+  end
+
+  def escrito(campo, valor)
+    texto = Array.wrap(valor).map { |item| valor_legivel(campo, item) }.join(', ')
+    "#{rotulo(campo)}: #{texto}" unless na_frase?(texto)
+  end
+
+  def registro_com_nome?(campo, valor)
+    modelo = modelo_do_registro(campo) if campo.end_with?('_id')
+    modelo.present? && nome_do_registro(modelo, valor).present?
+  end
+
+  # Sim ou não, no idioma de quem está olhando (#4167), e a hora no fuso da conta.
+  def valor_legivel(campo, valor)
+    return hora_legivel(valor.to_s) if HORAS.include?(campo)
     return valor.to_s unless [true, false].include?(valor)
 
     I18n.t(valor ? 'yes' : 'no', scope: 'autonomia.guide.values')
+  end
+
+  def hora_legivel(texto)
+    fuso = ActiveSupport::TimeZone[::Autonomia::Guide::Cabecalho.nome_do_fuso(@account).to_s] || Time.zone
+    Time.zone.parse(texto)&.in_time_zone(fuso)&.strftime('%d/%m/%Y %H:%M') || texto
+  rescue ArgumentError
+    texto
   end
 
   def composto?(valor)
@@ -89,8 +126,19 @@ class Autonomia::Guide::ValoresLegiveis
     return "#{rotulo(campo)}: #{valor}" if modelo.nil?
 
     tipo = I18n.t("autonomia.guide.records.#{modelo.model_name.i18n_key}", default: rotulo(campo))
-    "#{tipo}: #{nome_do_registro(modelo, valor) || valor}"
+    nome = nome_do_registro(modelo, valor)
+    "#{tipo}: #{nome || valor}" unless na_frase?(nome)
   end
+
+  # A frase do cartão já traz este texto, inteiro: "vip" não está em "vip-ouro".
+  def na_frase?(texto)
+    return false if texto.blank?
+
+    antes, achado, depois = @dados[:descricao].to_s.downcase.partition(texto.to_s.strip.downcase)
+    achado.present? && !de_palavra?(antes.last) && !de_palavra?(depois.first)
+  end
+
+  def de_palavra?(letra) = letra.present? && (letra.upcase != letra.downcase || ('0'..'9').cover?(letra) || %w[- _].include?(letra))
 
   # `id` é o registro da própria ação (o modelo vem da rota ou do formato dela); `inbox_id`
   # e afins, o registro que o nome do campo diz.
@@ -98,7 +146,7 @@ class Autonomia::Guide::ValoresLegiveis
   def modelo_do_registro(campo)
     return if ::Autonomia::Guide::CartaoDaCampanha::LEITORES.key?(@acao)
 
-    modelo = (campo == 'id' ? modelo_da_acao : campo.delete_suffix('_id').classify).to_s.safe_constantize
+    modelo = (campo == 'id' ? modelo_da_acao : MODELO_DO_CAMPO[campo] || campo.delete_suffix('_id').classify).to_s.safe_constantize
     modelo if da_conta?(modelo) && (campo != 'id' || modelo.table_name.end_with?(colecao.split('/').last))
   end
 
@@ -116,12 +164,7 @@ class Autonomia::Guide::ValoresLegiveis
   end
 
   # Nome de campo da API vira etiqueta legível, no idioma de quem está olhando.
-  # Campo sem tradução aparece com o próprio nome, sem underline: melhor mostrar
-  # um nome feio do que esconder o valor que vai ser gravado.
-  def rotulo(campo)
-    chave = "autonomia.guide.fields.#{campo}"
-    return I18n.t(chave) if I18n.exists?(chave)
+  def rotulo(campo) = I18n.t("autonomia.guide.fields.#{rotulo?(campo) ? campo : 'id'}")
 
-    campo.to_s.tr('_', ' ').capitalize
-  end
+  def rotulo?(campo) = I18n.exists?("autonomia.guide.fields.#{campo}")
 end

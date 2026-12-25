@@ -17,6 +17,9 @@ module Autonomia::Guide::CartaoRespondido
   # Sem toque da pessoa, ou sem desfecho conhecido.
   def acao_aberta? = acao_estado == self.class::ACAO_COMECOU || (acao_estado.nil? && !respondida?)
 
+  # O que o "Sim" fez, com o Desfazer; nil no cartão que não foi feito.
+  def feito_pelo_sim = (::Autonomia::Guide::PassoDoSim.para_tela(self) if acao_estado == self.class::ACAO_FEITA)
+
   def acao_para_tela(proximas)
     na_tela = respondida? ? acao.merge(::Autonomia::Guide::CartoesAbertos::RESPONDIDA => true) : acao
     proximas.empty? ? na_tela : na_tela.merge('fila' => na_tela['fila'].to_h.merge('proximas' => proximas))

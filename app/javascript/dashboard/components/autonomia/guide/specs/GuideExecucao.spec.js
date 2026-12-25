@@ -55,6 +55,20 @@ const montar = props =>
 describe('GuideExecucao', () => {
   beforeEach(() => vi.clearAllMocks());
 
+  // #4085 — ligada pelo cartão, a pessoa continua sabendo como parar.
+  it('repete o aviso do cartão só no que não tem volta', () => {
+    const aviso = 'Para parar, peça para desligar.';
+    const ligada = execucao({
+      passos: [{ frase: 'Liguei a automação.', ok: true, sem_volta: true }],
+      desfazivel: false,
+    });
+
+    expect(
+      montar({ execucao: ligada, aviso }).get('[data-test="aviso"]').text()
+    ).toBe(aviso);
+    expect(montar({ aviso }).find('[data-test="aviso"]').exists()).toBe(false);
+  });
+
   it('diz o que o Desfazer não muda, antes e depois de desfazer', () => {
     const passos = [
       { frase: 'Criei a etiqueta VIP.', ok: true },

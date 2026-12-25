@@ -22,8 +22,13 @@ class Mcp::Plataforma::Acoes < Autonomia::Guide::Acoes
     fora_do_catalogo?("GET #{recurso}") || recurso.to_s.start_with?("#{Autonomia::Guide::Rotas::V2}/")
   end
 
+  # The Guide's undo brings a deleted label back (#4085). The apps keep asking first, as before.
+  STILL_CONFIRM = ['DELETE labels/:id'].freeze
+
   # Also by what the body does: turning on something that acts by itself, changing a credential.
   def desfazivel?(acao, dados = nil)
+    return false if STILL_CONFIRM.include?(acao.to_s)
+
     super && !Autonomia::Guide::PeloQueFaz.sem_volta?(@account, acao.to_s, dados, dados && conferencia(acao, dados))
   end
 

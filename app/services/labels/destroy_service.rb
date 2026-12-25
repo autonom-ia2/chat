@@ -13,6 +13,8 @@ class Labels::DestroyService
     conversation_labels_removed = false
 
     tagged_conversations.find_in_batches do |conversation_batch|
+      break if label_restored?
+
       conversation_batch.each do |conversation|
         update_conversation_cached_labels(conversation)
       end
@@ -25,8 +27,15 @@ class Labels::DestroyService
 
   def remove_contact_labels
     contact_label_taggings.in_batches do |tagging_batch|
+      break if label_restored?
+
       ActsAsTaggableOn::Tagging.where(id: tagging_batch.select(:id)).delete_all
     end
+  end
+
+  # The Guide's undo brought this same label back (#4085). A new label with the same title is younger than the deletion.
+  def label_restored?
+    account.labels.exists?(title: label_title, created_at: ..label_deleted_at)
   end
 
   def update_conversation_cached_labels(conversation)
