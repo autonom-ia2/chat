@@ -72,6 +72,12 @@ class PrimeirosPassosAPI extends ApiClient {
     return data.situacao;
   }
 
+  // O primeiro dia de quem não administra a conta: o que fazer agora.
+  async colega() {
+    const { data } = await axios.get(`${this.url}/colega`);
+    return data;
+  }
+
   // "Não é a minha empresa."
   recusar(signal = undefined) {
     // A conta é a de agora, mesmo que a pessoa troque de conta no meio.

@@ -366,7 +366,7 @@ module Autonomia
       def agora_message
         return unless Config.data_do_turno_enabled?
 
-        message('developer', PromptParts::Agora.texto(@agent.account))
+        message('developer', PromptParts::Agora.do_agente(@agent))
       end
 
       # nil sem nenhuma das duas flags: o input termina na pergunta, como antes. Com as duas, o "Antes de responder:" sai

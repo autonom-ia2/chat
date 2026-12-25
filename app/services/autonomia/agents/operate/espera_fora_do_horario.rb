@@ -28,6 +28,7 @@ class Autonomia::Agents::Operate::EsperaForaDoHorario
   # e o contratado que ainda não escolheu, o da caixa, como sempre. Os dois respondem às mesmas três perguntas.
   def initialize(conversation:, agent: nil)
     @conversation = conversation
+    @agent = agent
     @horario = (agent && ::Autonomia::Agents::HorarioDaEquipe.do_agente(agent)) ||
                ::Autonomia::Agents::Operate::HorarioDaCaixa.new(conversation: conversation)
   end
@@ -49,12 +50,28 @@ class Autonomia::Agents::Operate::EsperaForaDoHorario
     return unless esperando_pessoa? && @horario.aberta_agora == false
 
     abertura = @horario.proxima_abertura
-    volta = abertura ? "A equipe volta #{quando(abertura)}." : SEM_DATA_DE_VOLTA
+    volta = no_feriado(abertura) || (abertura ? "A equipe volta #{quando(abertura)}." : SEM_DATA_DE_VOLTA)
     'SITUAÇÃO DESTA CONVERSA NESTE TURNO: o cliente está esperando alguém da equipe, e a equipe está fora do horário ' \
       "de atendimento agora (#{quando(@horario.local, atual: true)}). #{volta} #{COMO_DIZER}"
   end
 
   private
+
+  # #4087: a volta cai num feriado nacional, e o horário da caixa só tem os dias da semana. Só no agente dos Primeiros
+  # passos (`PromptParts::Feriado`), a mesma regra que ele recebe junto do "Agora".
+  # A empresa pode ter dito que abre, e até em outra hora: por isso a hora de sempre só vale com a palavra dela.
+  def no_feriado(abertura)
+    return unless abertura && feriado?(abertura.to_date) && ::Autonomia::Agents::PromptParts::Feriado.vale?(@agent)
+
+    depois = @horario.proxima_abertura { |dia| feriado?(dia) }
+    volta = depois ? "a equipe volta #{quando(depois)}." : 'não prometa a equipe nesse dia.'
+    "O próximo dia de atendimento seria #{quando(abertura)}, mas é feriado nacional. Se o que você sabe da empresa diz como " \
+      "ela atende em feriado, vale o que ela disse, inclusive a hora. Se não diz, #{volta}"
+  end
+
+  def feriado?(dia)
+    ::Crm::Calendar::Holidays.holiday?(dia)
+  end
 
   def esperando_pessoa?
     @conversation.assignee_id.blank? && (@conversation.bot_handoff_waiting? || @conversation.crm_delivery_pending?)

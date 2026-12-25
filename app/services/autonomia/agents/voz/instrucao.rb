@@ -141,7 +141,7 @@ class Autonomia::Agents::Voz::Instrucao < Autonomia::Agents::PromptBuilder
     voz = da_voz(agent)
     retomada = Autonomia::Agents::Voz::Retomada.da_ligacao(agent: agent, conversation: conversation)
     { base: new(agent: agent, query: '', instrucao: voz).instruction_blocks.compact_blank, conversa: conversation, agente: agent,
-      agora: (Autonomia::Agents::PromptParts::Agora.texto(agent.account) if Autonomia::Agents::Config.data_do_turno_enabled?),
+      agora: (Autonomia::Agents::PromptParts::Agora.do_agente(agent) if Autonomia::Agents::Config.data_do_turno_enabled?),
       mensagens: Autonomia::Agents::LinhaDoTempo::Escritas.linhas(conversation, agent), memoria: memoria(agent, conversation),
       retomada: retomada[:bloco], cotacao: retomada[:dados],
       dona: Autonomia::Agents::Voz::ConversaComDona.bloco(conversation),
