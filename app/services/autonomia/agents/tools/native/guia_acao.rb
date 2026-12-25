@@ -70,10 +70,7 @@ class Autonomia::Agents::Tools::Native::GuiaAcao < Autonomia::Agents::Tools::Nat
 
     dados = ::Autonomia::Guide::CartaoDaCampanha::CaixaDoPedido
             .new(@operador.account, @params['acao'], @operador.account_user).completar(dados)
-    descricao = @operador.acoes.descrever(@params['acao'].to_s, dados)
-    lugar = @operador.propor(nome: @params['acao'].to_s, dados: dados, descricao: descricao)
-    @operador.tentativas.avancou unless lugar[:depois_de]
-    confirmada(descricao, lugar)
+    propor(nome: @params['acao'].to_s, dados: dados, descricao: @operador.acoes.descrever(@params['acao'].to_s, dados))
   rescue ::Autonomia::Guide::Acoes::CorpoForaDoFormato => e
     # A ação existe; o que falta corrigir é o corpo. A recusa já traz o formato.
     e.message
@@ -81,6 +78,15 @@ class Autonomia::Agents::Tools::Native::GuiaAcao < Autonomia::Agents::Tools::Nat
     # A recusa da própria plataforma, em português, volta PARA O MODELO — que
     # pergunta o que falta em vez de prometer o que não vai acontecer.
     "#{e.message}#{vizinhas}"
+  end
+
+  def propor(proposta)
+    marcadas = @operador.ja_marcadas(proposta)
+    return ja_marcada(marcadas) if marcadas.any?
+
+    lugar = @operador.propor(**proposta)
+    @operador.tentativas.avancou unless lugar[:depois_de]
+    confirmada(proposta[:descricao], lugar)
   end
 
   # Do caminho e do corpo (#934): `ids` e `*_ids` também apontam registro.
@@ -149,6 +155,23 @@ class Autonomia::Agents::Tools::Native::GuiaAcao < Autonomia::Agents::Tools::Nat
     frases = lugar[:mudadas].map { |frase| "\"#{frase}\"" }.join('; ')
     "Ela tomou o lugar do cartão #{frases}, que a pessoa ainda não tinha respondido e que sai da tela. Se ela quer as duas, " \
       'proponha também a que saiu, igual ao que era.'
+  end
+
+  # A pessoa já confirmou esta campanha, e ela ainda vai sair (`JaMarcada`). O modelo decide se é mudança ou outra.
+  def ja_marcada(marcadas)
+    quais = marcadas.map { |campanha| "\"#{campanha[:nome]}\", para #{campanha[:hora]}. Para mudar: #{como_mudar(campanha)}" }
+    "Ainda não preparei: a pessoa já confirmou esta campanha, e ela está marcada. #{quais.join(' ')} Se ela está mudando a que já " \
+      'está marcada, faça isso, senão o cliente recebe duas vezes. Se ela quer as duas, chame propor_acao de novo com esta, igual.'
+  end
+
+  def como_mudar(campanha)
+    registro = campanha.slice(:id).to_json
+    unless campanha[:remarca]
+      return "esta não se remarca; cancele com executar_acao, POST whatsapp_api_campaigns/:id/cancel e caminho_json #{registro}, " \
+             'e chame propor_acao de novo com esta, igual.'
+    end
+
+    "use executar_acao com PUT campaigns/:id, caminho_json #{registro} e só o que muda no corpo, a hora com o fuso, como esta."
   end
 
   # A campanha sem público ou com a mensagem pela metade (#4085): o cartão mostra o que falta e o botão que resolve.

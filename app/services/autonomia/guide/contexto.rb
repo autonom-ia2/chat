@@ -131,12 +131,20 @@ class Autonomia::Guide::Contexto
   # Uma ação sem desfazer que o Guia propõe. -> o de `Propostas#propor`, com `esperavam`: as frases das que já esperavam a
   # resposta da pessoa e entram na fila desta, e `mudadas`: as das que deram lugar a ela (`TrocaNaFila`).
   def propor(nome:, dados:, descricao:)
-    lugar = @propostas.propor({ nome: nome, dados: dados, descricao: descricao }, @registro&.ida_atual)
+    nova = { nome: nome, dados: dados, descricao: descricao }
+    as_duas = ja_marcada.as_duas(nova)
+    nova[::Autonomia::Guide::OutrasConversas::AS_DUAS] = as_duas if as_duas.any?
+    lugar = @propostas.propor(nova, @registro&.ida_atual)
     turno = ::Autonomia::Guide::Turno.find_by(id: @turno_id) if @turno_id
     return lugar if turno.nil?
 
     troca = ::Autonomia::Guide::TrocaNaFila.new(turno, proposta.with_indifferent_access)
     lugar.merge(esperavam: troca.esperam, mudadas: troca.mudadas)
+  end
+
+  # As campanhas já marcadas que esta proposta pode estar mudando (`JaMarcada`), com o id valendo como lido da conta.
+  def ja_marcadas(proposta)
+    ja_marcada.avisar(proposta).each { |campanha| lido(campanha.slice(:id).to_json) }
   end
 
   # O `acao` da resposta: a primeira, com as próximas na fila; nil sem nenhuma.
@@ -282,6 +290,8 @@ class Autonomia::Guide::Contexto
     @onde = onde
     ::Autonomia::Guide::OndeEscreveu.new(contexto: self, onde: onde).bloco('A MENSAGEM A SEGUIR')
   end
+
+  def ja_marcada = (@ja_marcada ||= ::Autonomia::Guide::JaMarcada.new(@account, @user))
 
   # O nome do recurso é do catálogo ("conversations"), nunca dado da conta. JSON quebrado fica sem ele.
   def recurso_lido(call)
