@@ -13,15 +13,15 @@ class Api::V1::Accounts::Autonomia::GuideMemoriasController < Api::V1::Accounts:
   def index
     render json: {
       pessoais: MEMORIA.pessoais(Current.account, Current.user).em_ordem.includes(:turno).map(&:para_tela),
-      corretora: MEMORIA.da_corretora(Current.account).em_ordem.includes(:autor).map(&:para_tela),
+      corretora: MEMORIA.da_corretora_em_ordem(Current.account).map(&:para_tela),
       pode_editar_corretora: administrador?,
       limites: { pessoais: MEMORIA::TETO_PESSOAL, corretora: MEMORIA::TETO_CORRETORA }
     }
   end
 
   def update
-    if @memoria.update(texto: params[:texto].to_s.squish)
-      render json: @memoria.para_tela
+    if @memoria.corrigir(params[:texto].to_s.squish, autor: Current.user)
+      render json: @memoria.para_tela.merge('sairam' => Array(@memoria.sairam))
     else
       render json: { error: @memoria.errors.full_messages.to_sentence }, status: :unprocessable_entity
     end

@@ -36,6 +36,17 @@ RSpec.describe 'Guia da Plataforma — o que eu sei', type: :request do
       expect(corpo['limites']).to eq('pessoais' => 12, 'corretora' => 20)
     end
 
+    it 'mostra os fatos da empresa primeiro, sempre na mesma ordem' do
+      anotar('Sábado não abre')
+      perfil = Autonomia::Guide::PerfilDaEmpresa.new(account: account, autor: admin)
+      perfil.gravar(:cidade, 'Campinas', fonte: :cnpj)
+      perfil.gravar(:nome_fantasia, 'Doce Carla', fonte: :site)
+
+      get base, headers: admin.create_new_auth_token, as: :json
+
+      expect(response.parsed_body['corretora'].pluck('texto')).to eq(['Doce Carla', 'Campinas', 'Sábado não abre'])
+    end
+
     it 'diz ao administrador que ele pode editar as da corretora' do
       get base, headers: admin.create_new_auth_token, as: :json
 
@@ -60,6 +71,34 @@ RSpec.describe 'Guia da Plataforma — o que eu sei', type: :request do
       expect(response).to have_http_status(:ok)
       expect(dela.reload.texto).to eq('Prefere tópicos')
       expect(response.parsed_body['texto']).to eq('Prefere tópicos')
+    end
+
+    it 'o administrador corrige um fato da empresa, e ele deixa de ser de fonte pública', :aggregate_failures do
+      fato = Autonomia::Guide::Memoria.create!(account: account, texto: 'Campinas', chave: 'cidade', fonte: 'cnpj',
+                                               conferida_em: Time.current, autor_id: admin.id)
+      get base, headers: admin.create_new_auth_token, as: :json
+      expect(response.parsed_body['corretora'].first).to include('chave' => 'cidade', 'fonte' => 'cnpj', 'autor' => nil)
+
+      patch "#{base}/#{fato.id}", params: { texto: 'Jundiaí' }, headers: admin.create_new_auth_token, as: :json
+
+      expect(response.parsed_body).to include('texto' => 'Jundiaí', 'fonte' => 'pessoa', 'autor' => admin.name)
+    end
+
+    it 'trocar o CNPJ tira o que foi lido do antigo; escrever o mesmo de outro jeito não tira nada', :aggregate_failures do
+      perfil = Autonomia::Guide::PerfilDaEmpresa.new(account: account, autor: admin)
+      cnpj = perfil.gravar(:cnpj, '12.345.678/0001-90', fonte: :cnpj)
+      cidade = perfil.gravar(:cidade, 'Campinas', fonte: :cnpj)
+      perfil.gravar(:nome_fantasia, 'Doce Carla', fonte: :site)
+      perfil.gravar(:atividade, 'Confeitaria', fonte: 'pessoa')
+      chaves = -> { Autonomia::Guide::Memoria.fatos_da_empresa(account).pluck(:chave) }
+
+      patch "#{base}/#{cnpj.id}", params: { texto: '12345678000190' }, headers: admin.create_new_auth_token, as: :json
+      expect(chaves.call).to include('cidade')
+      expect(response.parsed_body['sairam']).to eq([])
+
+      patch "#{base}/#{cnpj.id}", params: { texto: '98.765.432/0001-98' }, headers: admin.create_new_auth_token, as: :json
+      expect(chaves.call).to contain_exactly('cnpj', 'nome_fantasia', 'atividade')
+      expect(response.parsed_body['sairam']).to eq([cidade.id])
     end
 
     it 'recusa texto vazio ou acima de 200 caracteres', :aggregate_failures do

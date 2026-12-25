@@ -229,7 +229,7 @@ defineExpose({ open, close });
               <p
                 v-if="description"
                 :id="descriptionId"
-                class="mb-0 text-sm text-n-slate-11"
+                class="mb-0 text-sm break-words text-n-slate-11"
               >
                 {{ description }}
               </p>
