@@ -401,12 +401,15 @@ const {
   aoConfirmar: nome => emit('acaoConfirmada', nome),
 });
 
-// #4085 — o botão tocado some com o cartão: o foco vai para o que foi feito, se a pessoa não foi para outro lugar.
+// #4085 — o botão tocado some com o cartão: o foco vai para o que foi feito, se a pessoa não foi para outro lugar. Sem
+// rolar: com outra ação na fila, a conversa já desceu até ela.
 const confirmar = async item => {
   await confirmarAcao(item);
   await nextTick();
   if (document.activeElement !== document.body) return;
-  panelRef.value?.querySelector(`[data-feito="${item.id}"]`)?.focus();
+  panelRef.value
+    ?.querySelector(`[data-feito="${item.id}"]`)
+    ?.focus({ preventScroll: true });
 };
 
 // #4083 — a conversa reaberta com uma ação que começou e não tem desfecho: o
