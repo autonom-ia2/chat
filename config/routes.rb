@@ -874,7 +874,9 @@ Rails.application.routes.draw do
             patch 'guide/voz/:id', to: 'guide_voz#update'
             delete 'guide/voz/:id', to: 'guide_voz#destroy'
             # #933 — o que o Guia lembra: o painel "O que eu sei".
-            resources :guide_memorias, only: [:index, :update, :destroy]
+            resources :guide_memorias, only: [:index, :update, :destroy] do
+              post :desfazer, on: :collection
+            end
             # #935 — o Guia volta sozinho: as vigias ("me avisa se…") e os avisos de cada pessoa.
             resources :vigias, only: [:index, :show, :create, :update, :destroy]
             # #2414 F5 — a Automação livre pelo editor: o catálogo de passos, as automações, ligar, desligar, o histórico
