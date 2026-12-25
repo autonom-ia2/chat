@@ -29,11 +29,12 @@ class Api::V1::Accounts::Relacionamentos::Pessoas::SegurosDeForaController < Api
     render json: ::Carteira::DeFora::Andamento.new(@pessoa, params[:leitura_id]).call
   end
 
-  # POST pessoas/:id/seguros_de_fora { leituraId, querLembrete, campos: {...}, confirmados: [] }
+  # POST pessoas/:id/seguros_de_fora { leituraId, querLembrete, campos: {...}, confirmados: [], eApolice: }
+  # `eApolice: true`: a leitura disse que o PDF não é uma apólice, e a pessoa disse que é.
   # `jaEstava`: o mesmo seguro já estava na ficha, e só a resposta do lembrete mudou.
   def create
-    pedido = corpo(:leituraId, :querLembrete, campos: CAMPOS, confirmados: [])
-    guardar = ::Carteira::DeFora::Guardar.new(@pessoa, user: Current.user)
+    pedido = corpo(:leituraId, :querLembrete, :eApolice, campos: CAMPOS, confirmados: [])
+    guardar = ::Carteira::DeFora::Guardar.new(@pessoa, user: Current.user, e_apolice: pedido['eApolice'] == true)
     seguro = guardar.call(leitura_id: pedido['leituraId'], quer_lembrete: pedido['querLembrete'],
                           campos: pedido.fetch('campos', {}), confirmados: pedido.fetch('confirmados', []))
     render json: apresentacao.de(seguro).merge(jaEstava: guardar.ja_estava.present?), status: :created

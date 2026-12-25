@@ -4,10 +4,13 @@ import { useI18n } from 'vue-i18n';
 import Button from 'dashboard/components-next/button/Button.vue';
 import Dialog from 'dashboard/components-next/dialog/Dialog.vue';
 import { ETAPAS, useAnexarPdf } from '../../carteira/useAnexarPdf';
+import { useLeituraDemorada } from '../../carteira/useLeituraDemorada';
 import { useTextosDoSeguro } from '../../carteira/useTextosDoSeguro';
 import DialogoDeConfirmacao from './DialogoDeConfirmacao.vue';
+import EscolherPdf from './EscolherPdf.vue';
 import OQueMudou from './OQueMudou.vue';
 import SoltarPdf from './SoltarPdf.vue';
+import VerPdfEscolhido from './VerPdfEscolhido.vue';
 
 // #2897 — guardar o PDF de um seguro. Sem PDF antes é um passo só: a pessoa
 // solta (ou escolhe) o arquivo e ele já é guardado. Um PDF por seguro: quando
@@ -27,6 +30,9 @@ import SoltarPdf from './SoltarPdf.vue';
 // os botões ficam presos no pé e só os campos rolam. O azul é o que a pessoa
 // está fazendo: com algo escolhido, "Guardar"; sem nada, "Manter o cadastro
 // como está", que aí é o único.
+// #4222 — o PDF que a leitura disse que não é uma apólice vira uma pergunta, com
+// "Ver PDF": a pessoa diz que é, e ele é guardado, ou escolhe outro. A troca já
+// foi confirmada: escolher outro não pergunta de novo.
 const props = defineProps({
   fonte: { type: Object, required: true },
 });
@@ -66,6 +72,11 @@ const perguntarSeLe = async () => {
 };
 
 const tinhaPdf = computed(() => Boolean(pdf.seguro.value?.temPdf));
+const demorando = useLeituraDemorada(() => pdf.etapa.value === ETAPAS.LENDO);
+const fraseDeOcupado = computed(() => {
+  if (pdf.guardando.value) return tp('GUARDANDO');
+  return tp(demorando.value ? 'AINDA_LENDO' : 'LENDO');
+});
 const ocupado = computed(
   () => pdf.guardando.value || pdf.etapa.value === ETAPAS.LENDO
 );
@@ -76,18 +87,16 @@ const temEscolha = computed(() => pdf.escolhidos.value.length > 0);
 const titulo = computed(() => {
   if (!pdf.seguro.value) return '';
   if (comparando.value) return tp('MUDOU.TITULO');
+  if (pdf.emDuvida.value && !ocupado.value) return tp('DUVIDA.TITULO');
   return tp(tinhaPdf.value ? 'TITULO_OUTRO' : 'TITULO', {
     tipo: textos.tipo(pdf.seguro.value),
   });
 });
 
-watch(
-  () => pdf.etapa.value,
-  async () => {
-    await nextTick();
-    (lendoNaTela.value ?? tituloNaTela.value)?.focus();
-  }
-);
+watch([() => pdf.etapa.value, ocupado], async () => {
+  await nextTick();
+  (lendoNaTela.value ?? tituloNaTela.value)?.focus();
+});
 
 const terminar = guardado => {
   if (!guardado) return;
@@ -103,6 +112,11 @@ const guardar = async arquivo => {
 
 const guardarSemLer = async () =>
   terminar(await pdf.guardar(pdf.naoLido.value));
+
+const guardarEmDuvida = async () => terminar(await pdf.guardarEmDuvida());
+const escolherOutro = arquivo => {
+  if (pdf.conferir(arquivo)) guardar(arquivo);
+};
 
 const guardarLido = async usar => terminar(await pdf.guardarLido(usar));
 
@@ -175,9 +189,13 @@ defineExpose({
         data-carteira="guardando-pdf"
         role="status"
         aria-busy="true"
-        class="p-8 mt-5 mb-0 text-lg text-center border rounded-3xl border-n-weak bg-n-solid-1 text-n-slate-12"
+        class="p-8 mt-5 mb-0 text-lg text-center border outline-none rounded-3xl border-n-weak bg-n-solid-1 text-n-slate-12"
       >
-        {{ tp(pdf.guardando.value ? 'GUARDANDO' : 'LENDO') }}
+        <span
+          aria-hidden="true"
+          class="block mx-auto mb-3 i-lucide-loader-circle size-6 text-n-blue-11 animate-spin motion-reduce:animate-none"
+        />
+        {{ fraseDeOcupado }}
       </p>
       <template v-else-if="comparando">
         <OQueMudou
@@ -217,6 +235,39 @@ defineExpose({
           />
         </div>
       </template>
+      <div
+        v-else-if="pdf.emDuvida.value"
+        data-carteira="pdf-em-duvida"
+        class="flex flex-col gap-6 mt-2"
+      >
+        <div class="flex flex-col gap-2">
+          <p class="m-0 text-base text-n-slate-11">
+            {{ tp('DUVIDA.APOIO') }}
+          </p>
+          <VerPdfEscolhido :arquivo="pdf.emDuvida.value" />
+        </div>
+        <p
+          v-if="pdf.erro.value"
+          role="alert"
+          data-carteira="erro-pdf"
+          class="m-0 text-base text-n-ruby-11"
+        >
+          {{ t(pdf.erro.value) }}
+        </p>
+        <div class="flex flex-col gap-3 sm:flex-row">
+          <Button
+            size="lg"
+            type="button"
+            data-carteira="e-a-apolice"
+            :label="tp('DUVIDA.GUARDAR')"
+            @click="guardarEmDuvida"
+          />
+          <EscolherPdf
+            :rotulo="t('RELACIONAMENTOS_CARTEIRA.DE_FORA.OUTRO_ARQUIVO')"
+            @arquivo="escolherOutro"
+          />
+        </div>
+      </div>
       <div v-else class="flex flex-col gap-5 mt-5">
         <SoltarPdf
           v-if="!pdf.podeTentarDeNovo.value"

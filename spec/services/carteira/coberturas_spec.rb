@@ -675,6 +675,95 @@ RSpec.describe Carteira::Coberturas, :aggregate_failures do
       end
     end
 
+    # #4222: o PDF é a apólice de Marina Exemplo de Souza, e o cadastro tem outro número e outras datas.
+    describe 'o PDF que a IA disse que não é uma apólice' do
+      let(:do_pdf) { Carteira::Leitor::Resultado.recusado(Carteira::Leitor::Resultado::NAO_E_APOLICE) }
+      let(:danos) { { 'nome' => 'Danos materiais a terceiros', 'contratada' => true } }
+
+      before do
+        apolice.contact.update!(name: 'Marina Exemplo de Souza')
+        apolice.update!(dono_documento: nil, numero: 'EX-9', numero_chave: 'EX9', inicio_vigencia: '2024-01-10', fim_vigencia: '2025-01-10')
+        responde({ 'nome' => 'Danos materiais a terceiros' })
+      end
+
+      def dizer_que_e
+        described_class::EApolice.marcar(apolice)
+        described_class.pedir(apolice, agora: true)
+      end
+
+      it 'espera a corretora dizer se é' do
+        described_class.pedir(apolice)
+
+        expect(lidas).to eq('linhas' => [], 'diferente' => { 'caso' => 'nao_e_apolice' })
+      end
+
+      it 'com a palavra dela, as coberturas são lidas e respondem, sem perguntar de novo se é uma apólice' do
+        dizer_que_e
+
+        expect(lidas).to eq('linhas' => [danos], 'e_apolice' => {})
+        expect(described_class.serve?(apolice, described_class::COBERTURA)).to be(true)
+        expect(Carteira::Leitor::DoSeguro).not_to have_received(:new)
+      end
+
+      it 'o papel em que o dono do seguro não está escrito não é lido, e o aviso não volta' do
+        apolice.contact.update!(name: 'Renata Amostra Lima')
+        dizer_que_e
+
+        expect(lidas).to eq('linhas' => [], 'e_apolice' => {})
+        expect(cliente).not_to have_received(:create)
+      end
+
+      describe 'com o número de outro seguro da conta' do
+        let(:do_pdf) do
+          campos = { 'numero' => 'EX-2026.001234', 'fim_vigencia' => '2027-11-12' }
+          Carteira::Leitor::Resultado.lido(campos: campos, paginas_total: 2, paginas_enviadas: [1, 2])
+        end
+
+        it 'continua parado, com o aviso' do
+          create(:carteira_apolice, account: account, numero: 'EX-2026.001234', numero_chave: 'EX2026001234', fim_vigencia: '2027-11-12')
+          dizer_que_e
+
+          expect(lidas).to include('linhas' => [], 'diferente' => include('caso' => 'numero'))
+        end
+
+        it 'continua com o aviso quando a IA repete que não é uma apólice' do
+          create(:carteira_apolice, account: account, numero: 'EX-2026.001234', numero_chave: 'EX2026001234', fim_vigencia: '2027-11-12')
+          nao = Carteira::Leitor::Resultado.recusado(Carteira::Leitor::Resultado::NAO_E_APOLICE)
+          allow(Carteira::Leitor::DoSeguro).to receive(:new).and_return(instance_double(Carteira::Leitor::DoSeguro, call: nao))
+          dizer_que_e
+
+          expect(lidas).to include('linhas' => [], 'diferente' => include('caso' => 'numero'))
+        end
+
+        it 'também quando este seguro está sem número e termina no mesmo dia' do
+          create(:carteira_apolice, account: account, numero: 'EX-2026.001234', numero_chave: 'EX2026001234', fim_vigencia: '2027-11-12')
+          apolice.update!(numero: nil, numero_chave: nil, fim_vigencia: '2027-11-12')
+          dizer_que_e
+
+          expect(lidas).to include('linhas' => [], 'diferente' => include('caso' => 'numero'))
+        end
+      end
+
+      it 'corrigir o cadastro faz ler de novo sem perder a palavra dela; trocar o PDF a apaga' do
+        dizer_que_e
+        ler
+        apolice.update!(fim_vigencia: '2025-01-20')
+        expect(apolice.reload).to have_attributes(coberturas: { 'e_apolice' => {} }, coberturas_do_pdf: apolice.pdf.blob_id)
+        expect(described_class.lendo?(apolice)).to be(false)
+
+        described_class.esquecer(apolice)
+        expect(apolice.reload.coberturas).to be_nil
+      end
+
+      it 'o papel que confere com o cadastro não ganha o aviso' do
+        apolice.update!(numero: 'EX-2026.001234', numero_chave: 'EX2026001234', inicio_vigencia: '2026-11-12', fim_vigencia: '2027-11-12')
+        described_class.pedir(apolice)
+        responde({ 'nome' => 'Danos materiais a terceiros' }, fim: '2026-11-12', numero: 'EX-2026.001243')
+
+        expect(lidas).to eq('linhas' => [])
+      end
+    end
+
     it 'a IA que falhou ao ler a diferença sobe para a nova tentativa, contada como paga' do
       falhou = Carteira::Leitor::Resultado.recusado(Carteira::Leitor::Resultado::NAO_DEU, motivo: :modelo_falhou)
       allow(Carteira::Leitor::DoSeguro).to receive(:new).and_return(instance_double(Carteira::Leitor::DoSeguro, call: falhou))

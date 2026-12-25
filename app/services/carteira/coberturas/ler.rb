@@ -18,6 +18,9 @@
 # conferências. O da mesma pessoa e do mesmo carro, só com o número ou as datas diferentes, também não (`mesmo_carro?`, #4184): o
 # agente responde por ele, e a corretora acerta a diferença depois.
 #
+# A pessoa que disse "é a apólice" (`e_apolice`, #4222) já respondeu se o papel é uma: basta o dono do seguro estar escrito nele. O que
+# tem o número de outro seguro da conta continua sem servir.
+#
 # O PDF É SÓ DELE? (`so_dele?`) O arquivo pode trazer a apólice de várias pessoas, e o agente manda o arquivo inteiro. Só com a
 # confirmação guardada aqui (`so_dele`) ele sai: o modelo não viu outro segurado nas páginas que leu, e no arquivo inteiro, com o que
 # está escaneado, não há CPF nem CNPJ que não esteja nas lidas. Sem a confirmação, nada se relê: quem manda o PDF é a equipe.
@@ -161,11 +164,25 @@ class Carteira::Coberturas::Ler
   # A diferença não muda de quem é o seguro nem qual é o carro (`diferente`).
   def vale_mesmo_diferente? = conferido.present? || @apolice.coberturas.to_h.dig('diferente', 'mesmo_carro') == true
 
+  # A pessoa disse que é a apólice, e quem é o dono deste seguro está escrito no papel: o CPF ou o CNPJ; sem ele no cadastro, o nome.
+  def e_a_apolice_do_dono?
+    return false unless Carteira::Coberturas::EApolice.dita?(@apolice)
+
+    ancora = Carteira::Leitor::Ancora.new(escolhidas)
+    (documento ? ancora.documento(documento) : ancora.escrito(segurado.name)).present?
+  end
+
+  # O número que foi lido já é de outro seguro da conta. -> o aviso, ou nil.
+  def aviso_do_numero(lidas)
+    aviso = Carteira::Coberturas::Diferenca.new(@apolice, lidas.to_h.slice('numero', 'fim_vigencia')).call
+    aviso if aviso.to_h['caso'] == Carteira::Coberturas::Diferenca::NUMERO
+  end
+
   # O PDF conferido pode ter outro documento: com o do seguro, a IA ignoraria as páginas dele.
   def documento_do_pdf = (documento unless conferido.to_h['outro_documento'])
 
   def deste_seguro?
-    return true if vale_mesmo_diferente? || escrito_nele?
+    return true if vale_mesmo_diferente? || escrito_nele? || e_a_apolice_do_dono?
     raise Carteira::Leitor::Campos::Falhou, 'ocr' if paginas.ocr_falhou?
 
     false
@@ -179,6 +196,7 @@ class Carteira::Coberturas::Ler
 
   def mesma_apolice?(lidas, paginas)
     return true if vale_mesmo_diferente?
+    return aviso_do_numero(lidas).nil? if e_a_apolice_do_dono?
 
     mesmo_fim?(lidas) && (mesmo_numero?(lidas) || (lidas['numero'].blank? && Carteira::Leitor::Ancora.new(paginas).codigo(@apolice.numero).present?))
   end
@@ -215,12 +233,25 @@ class Carteira::Coberturas::Ler
     pago = lido.motivo == :modelo_falhou || motivo == 'outra_apolice'
     raise (pago ? Carteira::Coberturas::Pergunta::FalhouPago : Carteira::Leitor::Campos::Falhou), 'diferenca' if FALHAS.include?(lido.motivo)
 
-    aviso = Carteira::Coberturas::Diferenca.do_resultado(@apolice, lido)
+    aviso = aviso_de(lido, lidas)
     return vazia(motivo).merge({ 'diferente' => aviso }.compact) unless Carteira::Coberturas::Diferenca.da_mesma_pessoa?(aviso)
 
     return do_mesmo_carro(aviso, lidas) if mesmo_carro?
 
     vazia(motivo).merge(paginas.ocr_falhou? ? { 'diferente' => aviso } : de_outro_carro(aviso))
+  end
+
+  # Com a palavra da pessoa, o "não é uma apólice" da IA cai, e o número de outro seguro, já lido nas coberturas, continua avisado.
+  def aviso_de(lido, lidas)
+    aviso = Carteira::Coberturas::Diferenca.do_resultado(@apolice, lido)
+    return aviso unless aviso.to_h['caso'] == Carteira::Coberturas::Diferenca::NAO_E_APOLICE && e_apolice?
+
+    aviso_do_numero(lidas) if Carteira::Coberturas::EApolice.dita?(@apolice)
+  end
+
+  # Alguém disse que é, ou o papel traz o número, as datas e o segurado deste seguro (#4222).
+  def e_apolice?
+    Carteira::Coberturas::EApolice.dita?(@apolice) || Carteira::Leitor::DoCadastro.do_seguro(@apolice).campos(escolhidas).present?
   end
 
   # O aviso já estava guardado: só falta a placa, que não custa. A folha que o OCR não leu pode ser a que a tem.

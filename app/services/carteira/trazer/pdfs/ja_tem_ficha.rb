@@ -7,6 +7,9 @@
 #    quando a 2 só acha uma ficha com dúvida.
 # Em todas, a ficha não pode ter outro documento do mesmo tipo; na 3, nem seguro de outro documento.
 #
+# Sem CPF nem CNPJ lido, só a 1 serve, e só com o nome do segurado igual ao da ficha (#4222): o PDF que entrou por conferir com o
+# cadastro (Carteira::Leitor::DoCadastro) é de um seguro que já está na carteira.
+#
 # A ficha achada não é alterada: o documento fica no seguro que entra, e a regra 2 a acha da próxima vez.
 #
 # `duvida`: quem liga a ficha ao segurado é só o e-mail, que qualquer um informa numa conversa, ou um seguro guardado numa ficha com
@@ -30,7 +33,7 @@ class Carteira::Trazer::Pdfs::JaTemFicha
   # Só pela regra 1. -> Achada, ou nil.
   def pelo_proprio_seguro(lido)
     ler(lido)
-    pelo_seguro if @documento
+    @documento ? pelo_seguro : pelo_seguro_e_nome
   end
 
   # Só pela regra 2. -> Achada, ou nil.
@@ -51,10 +54,20 @@ class Carteira::Trazer::Pdfs::JaTemFicha
   def da_conta = Carteira::Apolice.where(account_id: @account.id)
 
   def pelo_seguro
-    seguro = dados && Carteira::Termo.achar(@account.id, dados)
-    return if seguro.nil? || seguro == Carteira::Termo::AMBIGUO || [nil, @documento].exclude?(seguro.dono_documento)
+    seguro = o_seguro
+    return if seguro.nil? || [nil, @documento].exclude?(seguro.dono_documento)
 
     do_seguro(seguro) if cabe?(seguro.contact)
+  end
+
+  def pelo_seguro_e_nome
+    seguro = o_seguro
+    do_seguro(seguro) if seguro && nome.present? && mesmo_nome?(seguro.company || seguro.contact)
+  end
+
+  def o_seguro
+    seguro = dados && Carteira::Termo.achar(@account.id, dados)
+    seguro unless seguro == Carteira::Termo::AMBIGUO
   end
 
   def dados

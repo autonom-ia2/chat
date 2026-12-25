@@ -19,6 +19,8 @@
 # - `conferido`: ela já conferiu (Carteira::Pdf::Conferencia, Carteira::Pdf::Aceitar), e o PDF vale para este seguro mesmo
 #   diferente. Sem `linhas`, falta ler. A marca fica quando a leitura é pedida e quando ela termina.
 #
+# - `e_apolice`: a IA disse que este PDF não é uma apólice, e a pessoa disse que é (Carteira::Coberturas::EApolice; #4222).
+#
 # Quem pede: a rotina (Carteira::CoberturasPendentesJob), antes de o cliente perguntar, e, para o PDF que chegou agora, a consulta do
 # agente (Carteira::SegurosParaOAgente) e a página "Meus seguros" (Carteira::MeusSeguros::Seguros).
 module Carteira::Coberturas
