@@ -143,9 +143,9 @@ RSpec.describe 'Guia: o que já fez e o que está em andamento' do
       expect(em_andamento).to include('- e mais 2')
     end
 
-    # A pessoa pediu a campanha de novo em outro assunto, e o Guia disse que o cartão estava pronto sem propor nada (#4085).
+    # #4085: o cartão pode estar em outra conversa, e o "sim" escrito nesta já basta.
     describe 'onde está o cartão que ela ainda não confirmou' do
-      let(:de_novo) { 'proponha de novo com `propor_acao`' }
+      let(:responder) { 'Se ela disser que sim aqui, faça com `executar_acao`' }
 
       # A pergunta que o Guia está respondendo agora.
       def agora(titulo)
@@ -154,18 +154,17 @@ RSpec.describe 'Guia: o que já fez e o que está em andamento' do
         Autonomia::Guide::Memorias::EmAndamento.new(account: conta, user: pessoa, turno_id: turno.id).bloco
       end
 
-      it 'nesta conversa: está à vista', :aggregate_failures do
+      it 'nesta conversa: está à vista' do
         propos('Mandar a campanha')
 
-        expect(agora('teste')).to include('Mandar a campanha (você propôs no cartão', 'está à vista nesta conversa)')
-        expect(agora('teste')).not_to include(de_novo)
+        expect(agora('teste')).to include('Mandar a campanha (você propôs no cartão', 'está à vista nesta conversa)', responder)
       end
 
-      it 'na conversa que acabou de nascer: ficou em outra, e pedido de novo é proposto de novo', :aggregate_failures do
+      it 'na conversa que acabou de nascer: ficou em outra, e o sim escrito aqui já faz', :aggregate_failures do
         propos('Mandar a campanha')
         bloco = agora('assunto novo')
 
-        expect(bloco).to include('Mandar a campanha (você propôs no cartão', 'ficou em OUTRA conversa e não aparece nesta tela)', de_novo)
+        expect(bloco).to include('Mandar a campanha (você propôs no cartão', 'ficou em OUTRA conversa e não aparece nesta tela)', responder)
         expect(bloco).not_to include('à vista')
       end
 
@@ -173,10 +172,10 @@ RSpec.describe 'Guia: o que já fez e o que está em andamento' do
         agora('outro assunto')
         propos('Mandar a campanha')
 
-        expect(agora('outro assunto')).to include('ficou em OUTRA conversa', de_novo)
+        expect(agora('outro assunto')).to include('ficou em OUTRA conversa')
       end
 
-      it 'com várias propostas, diz qual está à vista e quais esperam a vez; em outra conversa, avisa uma vez só', :aggregate_failures do
+      it 'com várias propostas, diz qual está à vista e quais esperam a vez, e como responder uma vez só', :aggregate_failures do
         primeira = propos('Mandar a campanha')
         propos('Apagar a etiqueta', diagnostico: { 'fila_de' => primeira.pedido_id })
 
@@ -186,7 +185,7 @@ RSpec.describe 'Guia: o que já fez e o que está em andamento' do
 
         fora = agora('assunto novo')
         expect(fora.scan('ficou em OUTRA conversa').size).to eq(2)
-        expect(fora.scan(de_novo).size).to eq(1)
+        expect(fora.scan(responder).size).to eq(1)
       end
 
       it 'o cartão desta conversa continua à vista quando nasceu outro depois, em outra', :aggregate_failures do

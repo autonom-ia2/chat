@@ -93,17 +93,16 @@ RSpec.describe 'Guia da Plataforma — tarefas longas', type: :request do
     expect(linha['tarefa']).to include('total' => 30, 'feitos' => 30, 'desfazivel' => true)
   end
 
-  # AC-TL4 — o Guia não começa nem segue sozinho: pela ação direta é recusado (precisa de propor_acao).
-  it 'recusa o Guia chamando comecar ou seguir por executar_acao', :aggregate_failures do
+  # #4085 — a pessoa pediu para fazer: o Guia planeja, confere a amostra e começa, sem esperar o toque.
+  it 'o Guia começa por executar_acao, com a permissão de quem pediu', :aggregate_failures do
     contexto = Autonomia::Guide::Contexto.new(account: account, user: admin)
     contexto.lido({ id: tarefa.id }.to_json)
-    %w[comecar seguir].each do |comando|
-      ferramenta = Autonomia::Agents::Tools::Native::GuiaExecucao.new(
-        agent: nil, operador: contexto,
-        params: { 'acao' => "POST autonomia/tarefas/:id/#{comando}", 'descricao' => 'Começar', 'caminho_json' => { id: tarefa.id }.to_json }
-      )
-      expect(ferramenta.call).to include('Use propor_acao')
-    end
-    expect(tarefa.reload.status).to eq('amostra_pronta')
+    ferramenta = Autonomia::Agents::Tools::Native::GuiaExecucao.new(
+      agent: nil, operador: contexto,
+      params: { 'acao' => 'POST autonomia/tarefas/:id/comecar', 'descricao' => 'Começar', 'caminho_json' => { id: tarefa.id }.to_json }
+    )
+
+    expect { expect(ferramenta.call).to start_with('Feito.') }.to have_enqueued_job(Autonomia::Guide::TarefaJob).with(tarefa.id)
+    expect(tarefa.reload.status).to eq('na_fila')
   end
 end

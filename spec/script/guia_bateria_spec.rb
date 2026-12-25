@@ -263,7 +263,7 @@ RSpec.describe 'Bateria do Guia: teto, partes e placar' do
       expect(described_class.lista).to be_empty
     end
 
-    it 'diz por que a ação nem saiu: não existe, falta o id ou pede confirmação' do
+    it 'diz por que a ação nem saiu: não existe ou falta o id' do
       user = create(:user, account: conta, role: :administrator)
       acoes = Autonomia::Guide::Acoes.new(account: conta, user: user, account_user: conta.account_users.first).extend(described_class::Acao)
 

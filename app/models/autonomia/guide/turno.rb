@@ -13,6 +13,8 @@
 # existe e evita uma migration. Eles trazem só o que a resposta do turno já diz
 # (nomes e números do relatório), e é daqui que voltam ao reabrir a conversa.
 class Autonomia::Guide::Turno < ApplicationRecord
+  include Autonomia::Guide::CartaoRespondido
+
   self.table_name = 'autonomia_guide_turns'
 
   PENDENTE = 'pending'.freeze
@@ -138,7 +140,7 @@ class Autonomia::Guide::Turno < ApplicationRecord
     # O cartão que ainda perguntava a mesma coisa sai: vale o de baixo.
     def no_lugar_dos_de_antes(turno, acao)
       saiu = [acao, *acao.dig(:fila, :proximas)].flat_map do |nova|
-        ::Autonomia::Guide::CartoesAbertos.new(turno.conversa, acao: nova[:nome], dados: nova[:dados]).fechar_pedidos
+        ::Autonomia::Guide::CartoesAbertos.new(turno, acao: nova[:nome], dados: nova[:dados]).fechar_pedidos
       end
       saiu.empty? ? acao : acao.merge(no_lugar_de: saiu)
     end
@@ -220,9 +222,6 @@ class Autonomia::Guide::Turno < ApplicationRecord
   # O pedido da pergunta que propôs a ação deste turno.
   def da_pergunta = fila_de || pedido_id
 
-  # Sem toque da pessoa, ou sem desfecho conhecido.
-  def acao_aberta? = [nil, ACAO_COMECOU].include?(acao_estado)
-
   # O pedido que leu esta mensagem e respondeu por ela (status `junto`).
   def junto_de
     diagnostico.is_a?(Hash) ? diagnostico['junto_de'] : nil
@@ -246,13 +245,9 @@ class Autonomia::Guide::Turno < ApplicationRecord
   def para_tela(proximas: [])
     { 'pedido_id' => pedido_id, 'pergunta' => pergunta, 'anexos' => anexos, 'status' => status,
       'resposta' => resposta, 'navegacoes' => navegacoes, 'artigos' => artigos, 'acao' => acao_para_tela(proximas),
-      'acao_estado' => acao_estado, 'acao_resultado' => acao_resultado, 'execucao' => execucao_para_tela,
+      'acao_estado' => acao_estado || (ACAO_CANCELADA if respondida?), 'acao_resultado' => acao_resultado, 'execucao' => execucao_para_tela,
       'aviso_id' => aviso_id, 'tarefa' => tarefa_para_tela, 'junto_de' => junto_de, 'fora_do_ar' => fora_do_ar?,
       'graficos' => graficos, 'revisao' => revisao_para_tela, 'criado_em' => created_at.iso8601 }
-  end
-
-  def acao_para_tela(proximas)
-    proximas.empty? ? acao : acao.merge('fila' => acao['fila'].to_h.merge('proximas' => proximas))
   end
 
   # #3158 — os gráficos do turno, para o painel redesenhar ao reabrir a conversa. -> Array ou nil.

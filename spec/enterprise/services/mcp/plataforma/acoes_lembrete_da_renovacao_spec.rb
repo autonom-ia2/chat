@@ -1,10 +1,10 @@
 require 'rails_helper'
 
-# #4143: o lembrete da renovação ligado passa a falar com os clientes sozinho. O Guia pede a confirmação da pessoa antes de
-# ligar; desligar e mudar o funil têm desfazer.
-RSpec.describe Autonomia::Guide::Acoes do
+# #4143: o lembrete da renovação ligado passa a falar com os clientes sozinho. O app conectado pede a confirmação da pessoa
+# antes de ligar; desligar e mudar o funil têm desfazer.
+RSpec.describe Mcp::Plataforma::Acoes do
   let(:conta_e_admin) { create_account_and_user }
-  let(:acoes) { described_class.new(account: conta_e_admin.first, user: conta_e_admin.last) }
+  let(:acoes) { described_class.new(app_name: 'App', account: conta_e_admin.first, user: conta_e_admin.last) }
 
   def desfazivel?(corpo)
     acoes.desfazivel?('PUT relacionamentos/seguros/renovacoes', { corpo: corpo })
@@ -28,8 +28,8 @@ RSpec.describe Autonomia::Guide::Acoes do
     expect(desfazivel?({ funilId: 1, etapaId: 2, dias: 45 })).to be(true)
   end
 
-  # O formato gerado precisa ter os campos desta ação: sem eles, o Guia recusa o pedido antes de perguntar.
-  it 'o Guia aceita ligar, e a pessoa vê o que vai mudar; desligar segue sem perguntar', :aggregate_failures do
+  # O formato gerado precisa ter os campos desta ação: sem eles, o pedido é recusado antes de perguntar.
+  it 'aceita ligar, e a pessoa vê o que vai mudar; desligar segue sem perguntar', :aggregate_failures do
     acao = 'PUT relacionamentos/seguros/renovacoes'
     cartao = acoes.descrever(acao, { corpo: { avisarCliente: true }, descricao: 'Ligar o lembrete da renovação' })
 
