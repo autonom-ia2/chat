@@ -348,7 +348,7 @@ const CODIGO =
 
       <template v-if="cena === 'qr'">
         <div
-          class="mx-auto my-3 grid size-[12.75rem] place-items-center rounded-xl border border-n-weak bg-white p-2 md:size-[14.75rem]"
+          class="mx-auto my-3 grid size-[12.75rem] place-items-center rounded-xl border border-n-weak bg-white p-2 md:size-[14.75rem] md:[@media(max-height:700px)]:size-[12.75rem]"
           data-qr
         >
           <img
