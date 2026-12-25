@@ -143,8 +143,17 @@ RSpec.describe Autonomia::Agents::Operate::EsperaForaDoHorario do
     it 'na véspera do Natal: diz que o dia é feriado e quando a equipe volta depois dele' do
       em(2026, 12, 24, 22, 10) do
         esperando!
-        expect(texto(duda)).to include('A equipe volta amanhã (sexta-feira, 25/12) às 09:00. Esse dia é feriado nacional.',
-                                       'a hora que vale é outra: a equipe volta segunda-feira, 28/12, às 09:00.')
+        expect(texto(duda)).to include('O próximo dia de atendimento seria amanhã (sexta-feira, 25/12) às 09:00, mas é feriado nacional.',
+                                       'vale o que ela disse, inclusive a hora', 'Se não diz, a equipe volta segunda-feira, 28/12, às 09:00.')
+        expect(texto(duda)).not_to include('A equipe volta amanhã')
+      end
+    end
+
+    it 'quem só abre às sextas passa pelo Natal e pelo Ano-Novo' do
+      inbox.working_hours.where.not(day_of_week: 5).update_all(closed_all_day: true) # rubocop:disable Rails/SkipsModelValidations
+      em(2026, 12, 24, 22, 10) do
+        esperando!
+        expect(texto(duda)).to include('a equipe volta sexta-feira, 08/01, às 09:00.')
       end
     end
 

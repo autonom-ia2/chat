@@ -14,6 +14,8 @@
 # a menos de microssegundos).
 class Autonomia::Agents::Operate::HorarioDaCaixa
   DIAS_PROCURADOS = 7
+  # Pulando dias: quem só abre às sextas passa por dois feriados seguidos, o Natal e o Ano-Novo.
+  DIAS_PROCURADOS_PULANDO = 21
 
   # A caixa que não tem horário nenhum (nem calendário de CRM, nem horário de atendimento ligado): conta como sempre
   # aberta, e "fora do horário" nunca acontece nela (#3471). `aberta_agora` nil é o único sinal.
@@ -56,7 +58,7 @@ class Autonomia::Agents::Operate::HorarioDaCaixa
   private
 
   def dias_procurados(&pula)
-    dias = (0..DIAS_PROCURADOS).map { |adiante| local.to_date + adiante }
+    dias = (0..(pula ? DIAS_PROCURADOS_PULANDO : DIAS_PROCURADOS)).map { |adiante| local.to_date + adiante }
     pula ? dias.reject(&pula) : dias
   end
 
