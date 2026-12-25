@@ -29,11 +29,12 @@ class Autonomia::Guide::CartaoDaCampanha
     return unless leitor && account_user&.permission_granted?(CHAVE)
 
     lida = const_get(leitor).new(account: account, acao: acao.to_s, id: caminho['id'], valores: valores)
-    new(lida) if lida.existe?
+    new(lida, account_user) if lida.existe?
   end
 
-  def initialize(lida)
+  def initialize(lida, account_user)
     @lida = lida
+    @account_user = account_user
   end
 
   # O que muda no resto do cartão: a frase com quantas pessoas, o dia e a hora, se dá para cancelar e, faltando algo, o
@@ -103,7 +104,7 @@ class Autonomia::Guide::CartaoDaCampanha
 
   def conserto
     return falta(:publico, :falta_o_publico) if falta_o_publico?
-    return EscolhaDoNumero.new(@lida.caixas_que_servem).conserto if @lida.manda? && @lida.falta_a_caixa?
+    return EscolhaDoNumero.new(@lida.caixas_que_servem(@account_user)).conserto if @lida.manda? && @lida.falta_a_caixa?
     return falta(:mensagem, :falta_a_mensagem) if falta_a_mensagem?
 
     falta(:publico, :hoje_ninguem).merge(mesmo_assim).compact if ninguem_hoje?

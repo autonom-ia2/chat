@@ -1252,7 +1252,7 @@ const classeDoPainel = computed(() =>
                       variant="outline"
                       @click="consertar(item, opcao)"
                     >
-                      <span class="min-w-0 break-words line-clamp-2">
+                      <span class="min-w-0 break-words">
                         {{ opcao.rotulo }}
                       </span>
                     </Button>

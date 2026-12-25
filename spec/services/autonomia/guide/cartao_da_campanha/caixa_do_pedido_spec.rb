@@ -80,7 +80,8 @@ RSpec.describe Autonomia::Guide::CartaoDaCampanha::CaixaDoPedido do
   it 'com duas que servem, pede o número e não fala em ninguém', :aggregate_failures do
     oficial
     caixa_de_sms
-    descricao = propor({ campaign_import_id: publico.id, campaign: { title: 'Natal', message: 'Oi' } })[:descricao]
+    nos_dois = publico_com({ 'whatsapp' => { 'enabled' => true, 'count' => 1 }, 'sms' => { 'enabled' => true, 'count' => 1 } })
+    descricao = propor({ campaign_import_id: nos_dois.id, campaign: { title: 'Natal', message: 'Oi' } })[:descricao]
 
     expect(descricao[:conserto]).to include(falta: 'De qual número a campanha sai?')
     expect(descricao[:conserto][:opcoes]).to include({ rotulo: 'Vendas', pedido: 'Quero que esta campanha saia pelo número Vendas.' })
@@ -96,6 +97,33 @@ RSpec.describe Autonomia::Guide::CartaoDaCampanha::CaixaDoPedido do
 
     expect(proposta[:descricao][:conserto][:opcoes].pluck(:rotulo)).to eq(['Vendas'])
     expect(proposta[:dados][:corpo][:campaign]).to include(inbox_id: site.id)
+  end
+
+  it 'só vale o número por onde o público recebe, sem perguntar' do
+    oficial
+    caixa_de_sms
+    corpo = propor({ campaign_import_id: publico.id, campaign: { title: 'Natal', message: 'Oi' } })[:dados][:corpo]
+
+    expect(corpo).to include(channel: 'whatsapp_cloud', campaign: include(inbox_id: oficial.id))
+  end
+
+  it 'quem não vê uma caixa não a recebe como escolha' do
+    outra = create(:channel_whatsapp, account: conta, provider: 'whatsapp_cloud', sync_templates: false, validate_provider_config: false).inbox
+    pessoa = create(:user, account: conta, role: :agent)
+    create(:inbox_member, user: pessoa, inbox: oficial)
+    pedido = { campaign_import_id: publico.id }
+    vistas = [pessoa, admin].map do |quem|
+      described_class.new(conta, 'POST campaign_journey/campaigns', conta.account_users.find_by(user: quem)).servem(pedido)
+    end
+
+    expect(vistas).to match([[oficial], contain_exactly(oficial, outra)])
+  end
+
+  it 'e-mail sem assunto continua sendo e-mail' do
+    caixa_de_sms
+    corpo = propor({ channel: 'email', campaign_import_id: publico.id, campaign: { title: 'Boletim' } })[:dados][:corpo]
+
+    expect(corpo).to eq(channel: 'email', campaign_import_id: publico.id, campaign: { title: 'Boletim' })
   end
 
   it 'sem nenhum número que sirva, leva a conectar um' do
@@ -131,7 +159,7 @@ RSpec.describe Autonomia::Guide::CartaoDaCampanha::CaixaDoPedido do
   it 'com assunto é e-mail, e não sai pelo WhatsApp, mesmo com uma caixa dele junto' do
     [{ campaign: {} }, { channel: 'email', campaign: { inbox_id: oficial.id } }].each do |jeito|
       corpo = jeito.deep_merge(campaign_import_id: publico.id, campaign: { title: 'Boletim', subject: 'Novidades' })
-      completo = described_class.new(conta, 'POST campaign_journey/campaigns').completar({ corpo: corpo })
+      completo = described_class.new(conta, 'POST campaign_journey/campaigns', operador.account_user).completar({ corpo: corpo })
 
       expect(completo[:corpo]).to eq(corpo.merge(channel: 'email', campaign: corpo[:campaign].except(:inbox_id)))
     end

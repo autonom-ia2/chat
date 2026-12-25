@@ -24,7 +24,11 @@ class Autonomia::Guide::CartaoDaCampanha::Leitura
   def pede_mensagem? = true
   # Não se sabe de qual caixa ela sai, ou a escolhida não manda campanha.
   def falta_a_caixa? = false
-  def caixas_que_servem = ::Autonomia::Guide::CartaoDaCampanha::CaixaDoPedido.new(@account, @acao).servem(campos(@valores))
+
+  def caixas_que_servem(account_user)
+    ::Autonomia::Guide::CartaoDaCampanha::CaixaDoPedido.new(@account, @acao, account_user).servem(campos(@valores))
+  end
+
   # O público é lido na hora do envio, e não quando a campanha é marcada.
   def por_etiqueta? = false
   def assunto = nil

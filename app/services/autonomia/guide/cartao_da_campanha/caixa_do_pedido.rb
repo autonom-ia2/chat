@@ -12,6 +12,8 @@ class Autonomia::Guide::CartaoDaCampanha::CaixaDoPedido
   CANAIS = { JORNADA => [OFICIAL, API, SMS], 'POST campaigns' => [OFICIAL, SMS], 'POST whatsapp_api_campaigns' => [API] }.freeze
   # Quem escreve o pedido chama os dois WhatsApp pelo mesmo nome.
   WHATSAPP = 'whatsapp'.freeze
+  # O canal do público salvo que cada um usa.
+  NO_PUBLICO = { OFICIAL => 'whatsapp', API => 'whatsapp', SMS => 'sms', EMAIL => 'email' }.freeze
   # A jornada lê estes fora do `campaign`.
   NA_RAIZ = %i[channel campaign_import_id draft_id].freeze
 
@@ -25,9 +27,11 @@ class Autonomia::Guide::CartaoDaCampanha::CaixaDoPedido
     end
   end
 
-  def initialize(account, acao)
+  # `account_user`: quem pede. Só vale a caixa que essa pessoa vê, como na lista de caixas.
+  def initialize(account, acao, account_user)
     @account = account
     @acao = acao.to_s
+    @account_user = account_user
   end
 
   def completar(dados)
@@ -44,13 +48,28 @@ class Autonomia::Guide::CartaoDaCampanha::CaixaDoPedido
 
   # As caixas da conta por onde este pedido pode sair.
   def servem(campos)
-    canais = possiveis(campos).select { |canal| ligado?(canal) }
+    canais = no_publico(possiveis(campos).select { |canal| ligado?(canal) }, campos)
     return [] if canais.empty?
 
-    @account.inboxes.includes(:channel).select { |caixa| canais.include?(self.class.canal_de(caixa)) }
+    a_vista.includes(:channel).select { |caixa| canais.include?(self.class.canal_de(caixa)) }
   end
 
   private
+
+  def a_vista
+    return @account.inboxes if @account_user&.permission_granted?('inbox_view')
+
+    @account.inboxes.where(id: ::InboxMember.where(user_id: @account_user&.user_id).select(:inbox_id))
+  end
+
+  # O público salvo só recebe pelos canais ligados nele. Sem nenhum deles, o cartão diz que ninguém receberia.
+  def no_publico(canais, campos)
+    publico = @account.campaign_imports.campaign_flows.find_by(id: campos[:campaign_import_id]) if jornada?
+    return canais unless publico&.audience?
+
+    ligados = publico.channels.to_h.select { |_, canal| canal.to_h['enabled'] == true }.keys
+    canais.select { |canal| ligados.include?(NO_PUBLICO[canal]) }.presence || canais
+  end
 
   def jornada? = @acao == JORNADA
 
@@ -61,7 +80,7 @@ class Autonomia::Guide::CartaoDaCampanha::CaixaDoPedido
   end
 
   def com_a_caixa(corpo, campos)
-    return de_email(corpo) if jornada? && rascunho_de_email?(campos)
+    return de_email(corpo) if jornada? && pedido(campos) == EMAIL
 
     achada = unica(campos)
     corpo = com_o_numero(corpo, achada.id) if achada
@@ -90,17 +109,18 @@ class Autonomia::Guide::CartaoDaCampanha::CaixaDoPedido
     (CANAIS[@acao] & (canal == WHATSAPP ? [OFICIAL, API] : [canal])).presence || CANAIS[@acao]
   end
 
-  # O modelo aprovado só existe no WhatsApp Oficial: com ele, vale mais que o canal escrito.
-  def pedido(campos) = campos[:template_params].present? ? OFICIAL : campos[:channel].presence&.to_s
+  # O modelo aprovado só existe no WhatsApp Oficial: com ele, vale mais que o canal escrito. E só o e-mail tem assunto.
+  def pedido(campos)
+    return OFICIAL if campos[:template_params].present?
+
+    campos[:channel].presence&.to_s || (EMAIL if campos[:subject].present?)
+  end
 
   # A caixa que veio junto não é a que manda o e-mail: o cartão não pode dizer o nome dela.
   def de_email(corpo)
     corpo = corpo.merge(campaign: corpo[:campaign].except(:inbox_id)) if corpo[:campaign].is_a?(Hash)
     corpo.except(:inbox_id).merge(channel: EMAIL)
   end
-
-  # Só o e-mail tem assunto.
-  def rascunho_de_email?(campos) = campos[:subject].present? && [nil, EMAIL].include?(pedido(campos))
 
   def ligado?(canal)
     case canal

@@ -3,7 +3,6 @@ class Autonomia::Guide::CartaoDaCampanha::DaJornada < Autonomia::Guide::CartaoDa
   CAMPOS = %w[title channel inbox_id campaign_import_id scheduled_at message message_body template_params subject draft_id
               variable_bindings variable_defaults free_text duas_versoes].freeze
   CANAIS = { 'whatsapp_cloud' => 'whatsapp', 'whatsapp_api' => 'whatsapp_api', 'sms' => 'sms', 'email' => 'email' }.freeze
-  NO_PUBLICO = { 'whatsapp_cloud' => 'whatsapp', 'whatsapp_api' => 'whatsapp', 'sms' => 'sms', 'email' => 'email' }.freeze
 
   def pede_publico? = true
   def falta_a_caixa? = !email? && (canal_da(caixa).nil? || canal_da(caixa) != @valores['channel'])
@@ -20,7 +19,7 @@ class Autonomia::Guide::CartaoDaCampanha::DaJornada < Autonomia::Guide::CartaoDa
   end
 
   # O público que ainda está sendo salvo não tem conta.
-  def para_quem = pelo_publico(publico, (NO_PUBLICO[@valores['channel']] if pronto?))
+  def para_quem = pelo_publico(publico, (::Autonomia::Guide::CartaoDaCampanha::CaixaDoPedido::NO_PUBLICO[@valores['channel']] if pronto?))
 
   def sai? = !email?
   def volta = email? ? texto('volta.rascunho') : super

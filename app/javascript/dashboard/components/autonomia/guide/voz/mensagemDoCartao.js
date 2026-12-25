@@ -62,6 +62,10 @@ const pedidosDo = conserto => [
   ...(conserto.opcoes || []).map(({ pedido }) => pedido),
 ];
 
+// Os botões que estão na tela, para a voz dizer o nome deles. O texto que os recebe já traz as aspas de fora.
+export const botoesDoConserto = ({ opcoes, rotulo }) =>
+  opcoes?.map(opcao => opcao.rotulo).join('", "') || rotulo;
+
 export const consertoRespondido = (messages, { id, acao, chegouEm }) => {
   const conserto = acao?.descricao?.conserto;
   if (!conserto) return false;
