@@ -107,7 +107,7 @@
     "DONE_NO_REPLY": "I did what is below, but could not write the answer. Check it before asking again.",
     "READY_SO_FAR": "Done so far",
     "READY_MORE": "and {count} more",
-    "READY_CAN_CLOSE": "You can close this panel. I'll keep going.",
+    "READY_CAN_CLOSE": "You can leave this page: I will keep going.",
     "STEP": {
       "READ_ACCOUNT": "Looking for the information…",
       "READ_CONVERSATIONS": "Reading the conversations…",
