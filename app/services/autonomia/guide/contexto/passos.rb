@@ -22,14 +22,19 @@ module Autonomia::Guide::Contexto::Passos
   def fazer(acao, dados, marca:, alvo:)
     @execucao ||= abrir_execucao
     passo = @execucao.comecar_passo(acao: acao, frase: dados[:descricao], marca: marca, alvo: alvo)
-    resultado = gravar(passo, alvo) { acoes.executar(acao, dados) }
+    resultado, respondidos = ::Autonomia::Guide::CartoesAbertos.new(conversa, acao: acao, dados: dados).respondidos do
+      gravar(passo, alvo, com_volta: acoes.desfazivel?(acao)) { acoes.executar(acao, dados) }
+    end
+    @cartoes_respondidos |= respondidos
     na_duvida?(resultado, alvo) ? pelo_dado(passo) : resultado
   end
 
+  def conversa = @conversa ||= (::Autonomia::Guide::Turno.find_by(id: @turno_id)&.conversa if @turno_id)
+
   # O desfecho do passo e o que dá para desfazer dele são gravados juntos. O que ficou na dúvida não ganha desfecho.
-  def gravar(passo, alvo, &)
+  def gravar(passo, alvo, com_volta:, &)
     concluir = ->(feito) { @execucao.terminar_passo(passo, feito: feito.ok, registro: feito.registro) unless na_duvida?(feito, alvo) }
-    ::Autonomia::Guide::Diario.gravando(@execucao, passo, ao_persistir: concluir, &)
+    ::Autonomia::Guide::Diario.gravando(@execucao, passo, ao_persistir: concluir, com_volta: com_volta, &)
   rescue ActiveRecord::ActiveRecordError
     # A ação rodou, e a anotação dela falhou.
     raise if alvo.nil?

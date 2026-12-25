@@ -118,7 +118,10 @@ module Autonomia::Guide::Diario
   # mudanças: o item de uma tarefa longa fica `feito` junto com o que dá para desfazer dele, nunca
   # um sem o outro. O bloco em si fica fora de transação, de propósito: o que a plataforma enfileira
   # ao confirmar (`after_commit`) tem de acontecer aqui dentro, onde o caderno ouve.
-  def gravando(execucao, passo, ao_persistir: nil)
+  #
+  # `com_volta: false` (#4085): a ação sai da plataforma ou termina num job (`Acoes::SEM_DESFAZER`). O que ela mudou não é
+  # guardado: desfazer só a parte daqui apagaria a mensagem que o cliente já recebeu.
+  def gravando(execucao, passo, ao_persistir: nil, com_volta: true)
     raise ArgumentError, 'o caderno do Guia já está aberto nesta thread' if ativo?
 
     atual = Sessao.new(ao_criar: ->(criado) { ::Autonomia::Guide::RegistroDoPasso.nasceu(execucao, passo, criado) })
@@ -128,7 +131,7 @@ module Autonomia::Guide::Diario
     resultado = yield
     Thread.current[CHAVE] = nil
     ActiveRecord::Base.transaction do
-      persistir(execucao, passo, atual)
+      persistir(execucao, passo, atual) if com_volta
       ao_persistir&.call(resultado)
     end
     resultado

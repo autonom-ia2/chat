@@ -91,7 +91,7 @@ RSpec.describe ContactCarteira, type: :request do
   end
 
   it 'o Guia não guarda, tira, lê nem recebe o link do PDF, e não traz seguros por PDF: só na tela, com a frase nos dois idiomas' do
-    trava = Carteira::Pdf::SO_NA_TELA_DO_GUIA
+    trava = Carteira::Pdf::SO_NA_TELA_DOS_APPS
     rotas = Rails.application.routes.routes.map do |rota|
       "#{rota.verb} #{Autonomia::Guide::Rotas.recurso(rota.path.spec.to_s.sub('(.:format)', ''))}"
     end

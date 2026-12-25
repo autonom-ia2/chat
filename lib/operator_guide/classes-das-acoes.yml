@@ -1,16 +1,17 @@
 # A classe de cada ação de escrita do Guia da Plataforma, com o motivo (#4085). `Autonomia::Guide::ClassesDasAcoes` lê
-# este arquivo, e `Autonomia::Guide::Acoes` decide por ele o que o Guia faz na hora e o que espera o toque da pessoa.
+# este arquivo, e `Autonomia::Guide::Acoes` sabe por ele o que o desfazer alcança. O Guia faz todas quando a pessoa pede
+# (Rodrigo, 25/12/2026); quem espera um sim antes são os apps conectados pelo MCP.
 # Os nomes são os do catálogo do Guia (verbo e rota), os mesmos de formatos-das-acoes.json. Toda ação está aqui, uma vez
 # só: o spec `classes_das_acoes_spec.rb` reprova a ação nova sem classe.
 #
 # Pergunte, nesta ordem, e leia a action, os callbacks e os jobs antes de responder:
-# 1. Gasta fora da plataforma, manda mensagem agora ou perde dado sem volta, sempre? `confirma`: o Guia mostra o cartão,
-#    e no MCP vai o `confirmed`.
+# 1. Gasta fora da plataforma, manda mensagem agora ou perde dado sem volta, sempre? `confirma`: não tem desfazer, o
+#    Guia diz isso, e no MCP vai o `confirmed`.
 # 2. Só em alguns pedidos? `depende`: a regra que decide é código (`Autonomia::Guide::PeloQueFaz`), e o motivo diz qual.
 # 3. Faz na hora, mas algo fica para trás ao desfazer (SQL, job, arquivo)? `parcial`, com o que fica.
 # 4. O desfazer devolve tudo? `faz`. Não muda dado da conta (prévia, conferência, leitura)? `sem_efeito`.
 #
-# Mais confirmação não é melhor: só pede toque o que cai em 1 ou 2. Ajuste que a pessoa pediu e que dá para desligar segue
+# Mais confirmação não é melhor: no MCP, só pede o sim o que cai em 1 ou 2. Ajuste que a pessoa pediu e que dá para desligar segue
 # na hora, mesmo que ponha alguém para falar com o cliente dali em diante: a saudação da caixa, a tradução, o agente de IA
 # que passa a atender, a IA dos comentários, o retorno do funil, quando e para quem uma automação ligada age.
 #
@@ -371,6 +372,72 @@ confirma:
       (#4085).
     acoes:
       - DELETE crm/booking_pages/:id
+  - motivo: >-
+      Apaga de vez (#2096, #2899): o contato leva as conversas, os cards ficam sem dado pessoal ou saem junto, e a reunião
+      futura é cancelada com aviso ao cliente. No seguro, o arquivo do PDF sai do armazenamento.
+    acoes:
+      - DELETE contacts/:id
+      - POST relacionamentos/apagar
+      - POST crm/contacts/:contact_id/permanent_delete
+      - POST crm/cards/permanent_delete
+      - POST crm/pipelines/:id/permanent_delete
+      - DELETE relacionamentos/seguros/:id
+      - DELETE relacionamentos/seguros/:id/pdf
+  - motivo: >-
+      Dinheiro da conta: começa ou para uma cobrança, autoriza gasto com a Meta (o histórico só aceita linha nova, #1586) ou
+      faz a consulta paga.
+    acoes:
+      - POST autonomia/agents/:agent_id/plano/aceitar
+      - POST autonomia/agents/:agent_id/plano/parar
+      - POST autonomia/insurance/oferta/comecar
+      - POST autonomia/insurance/plano/aceitar
+      - POST autonomia/insurance/plano/parar
+      - POST autonomia/prospecting/oferta/comecar
+      - POST autonomia/prospecting/plano/aceitar
+      - POST autonomia/prospecting/plano/parar
+      - POST autonomia/ferramentas_prontas/experimentar
+      - POST whatsapp_template_consent
+  - motivo: >-
+      Manda ao cliente a proposta de renovação, o seguro em palavras simples ou o link dos seguros dele, e o link cancelado
+      não abre mais (#2901, #2899, #4145).
+    acoes:
+      - POST relacionamentos/seguros/:id/enviar_proposta
+      - POST relacionamentos/seguros/:id/palavras/enviar
+      - POST relacionamentos/pessoas/:id/meus_seguros
+      - DELETE relacionamentos/pessoas/:id/meus_seguros
+  - motivo: >-
+      Lê PDF ou busca no Agger, e o que acha vira pessoa e seguro num job, em lote (#2899, #2900, #4066, #4148). Cada uma tem
+      o próprio desfazer, que também é uma ação daqui.
+    acoes:
+      - POST relacionamentos/seguros/:id/pdf
+      - POST relacionamentos/seguros/:id/pdf/leitura
+      - POST relacionamentos/seguros/:id/pdf/conferencia
+      - DELETE relacionamentos/seguros/:id/pdf/conferencia
+      - POST relacionamentos/pessoas/:id/seguros_de_fora
+      - POST relacionamentos/pessoas/:id/seguros_de_fora/leitura
+      - POST relacionamentos/trazer/seguros/busca
+      - POST relacionamentos/trazer/seguros/leituras
+      - POST relacionamentos/trazer/seguros/leituras/:id/trazer
+      - POST relacionamentos/trazer/seguros/leituras/:id/desfazer
+      - POST relacionamentos/trazer/seguros/leituras/:id/de_novo
+      - PATCH relacionamentos/trazer/seguros/leituras/:leitura_id/itens/:id
+      - PUT relacionamentos/trazer/seguros/leituras/:leitura_id/itens/:id
+      - POST conversations/:conversation_id/seguro_com_a_equipe
+  - motivo: >-
+      Mexe na ligação que está acontecendo, avisa o administrador, refaz o resumo com a IA paga, reinicia o WhatsApp da caixa
+      ou apaga o arquivo da música (#3502, #3508, #3512, #3530).
+    acoes:
+      - POST waha_calls/:id/reject
+      - POST waha_calls/:id/terminate
+      - POST waha_calls/:id/agente
+      - POST waha_calls/:id/avisar_admin
+      - POST waha_calls/:id/resumir
+      - PATCH waha_calls/chave
+      - DELETE waha_calls/musica
+  - motivo: >-
+      Guarda o login da seguradora, depois de conferir com ela (#3211). A senha é digitada pela pessoa (`ExigeAMao`).
+    acoes:
+      - POST autonomia/agents/:agent_id/acesso_da_seguradora
 
 depende:
   - motivo: >-
@@ -1134,6 +1201,14 @@ parcial:
       - DELETE automation_rules/:id
 faz:
   - motivo: >-
+      Troca um campo do registro por update!, sem chamar ninguém de fora: a comissão do agente pronto (#3273), a busca de todo
+      dia no Agger (#2900) e o texto do seguro em palavras simples, que fica só guardado (#2899). E o limite de ligações por dia da caixa (#3509).
+    acoes:
+      - PATCH autonomia/agents/:agent_id/acesso_da_seguradora
+      - PUT relacionamentos/trazer/seguros/busca_diaria
+      - POST relacionamentos/seguros/:id/palavras/escrever
+      - PATCH waha_calls/limite
+  - motivo: >-
       Para de vender no Direct (#4010): só a data de começo sai do cuidado, por update!. O texto e a atendente ficam.
     acoes:
       - DELETE seus_posts/posts/:post_id/cuidado/venda
@@ -1457,6 +1532,8 @@ sem_efeito:
   - motivo: >-
       Prévia, conferência, sugestão, contagem ou marca de visto: não muda dado da conta.
     acoes:
+      - POST conversations/:conversation_id/seguro_com_a_equipe/clientes
+      - POST inboxes/:inbox_id/conferencia_do_site
       - POST agentes_do_post/:id/testar
       - POST assignment_policies/:assignment_policy_id/inboxes
       - DELETE assignment_policies/:assignment_policy_id/inboxes/:id

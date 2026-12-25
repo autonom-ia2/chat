@@ -86,7 +86,7 @@
       }
     },
     "PARA_A_VOZ": {
-      "CARTAO": "A card appeared on the screen, right above the bar, with a button only the person can tap. When you say it is ready, say the button is up here. If they say go ahead, tell them to tap the button.",
+      "CARTAO": "A card appeared on the screen, right above the bar, with an idea of yours. Offer it in one short sentence. They can tap the button or answer by speaking: if they say go ahead, ask for it to be done now.",
       "CHEGOU_LIGACAO": "A call came in for the person. The card for the request left the screen to make room for it and comes back afterwards. Do not tell them to tap any button. If they bring up the request, say in one short sentence that it is saved and comes back once the call leaves the screen.",
       "DEPOIS_DO_TOQUE": "The person tapped the button on the card. The result was: {resultado} Tell them in one short sentence.",
       "NAO_DEU": "The person tapped the button on the card, but it did not work: {resultado} Say first what was not done, with the reason in a few words, and ask a single question. If the reason has to be fixed first, trying again would fail the same way: ask if they want you to open the screen where it is fixed, as in: \"The message was not sent: the channel is off. Shall I open the screen to connect it?\" If trying again could already work, ask if they want you to try and, if so, ask for the same thing again.",
@@ -98,11 +98,11 @@
       "CONSERTO": "It cannot be confirmed yet. {falta} Say so in one short sentence and ask for what is missing. They can answer by speaking, or tap \"{botao}\". Do not say it is ready and do not ask for a yes.",
       "MESMO_ASSIM": "If they would rather leave it as is, tell them to tap \"{botao}\".",
       "HORA_PASSOU": "The person confirmed the campaign after its scheduled time. Nothing was sent. The screen says: \"{falta}\" Say so in one short sentence and ask the question.",
-      "HORA_PASSOU_BOTOES": "To send it now, only their tap on \"{agora}\" counts: if they say yes, tell them to tap that button. For another time, they can say which one, or tap \"{outra}\".",
+      "HORA_PASSOU_BOTOES": "To send it now, they can tap \"{agora}\" or say yes: then ask for it to be sent now. For another time, they can say which one, or tap \"{outra}\".",
       "RECUSOU": "The person chose not to do it. Nothing was done or sent. Say only that, in one short sentence, as in: \"All right, I left it as it is.\" Do not ask a question and do not tell them to tap the button.",
       "FICOU_DE_LADO": "The person moved on to another subject, and the request that was waiting for their tap was set aside. Nothing was done or sent, and the button is no longer on the screen. Do not mention that button or that request again unless they ask.",
       "FICOU_NO_HISTORICO": "The person moved on to another subject after confirming the request. It was already confirmed, and the result stays in the previous conversation, in the Guide history. Do not mention the button again and do not say that nothing was sent. Only talk about it if they ask.",
-      "NO_PAINEL": "The confirmation opened in the written Guide, on the screen, with the \"{botao}\" button, which only the person can tap. Say in one short sentence that everything is written there to check and that they just need to tap \"{botao}\". If they say go ahead, tell them to tap the button.",
+      "NO_PAINEL": "Your idea opened in the written Guide, on the screen, with the \"{botao}\" button. Say in one short sentence that everything is written there to check. They can tap \"{botao}\" or answer by speaking: if they say go ahead, ask for it to be done now.",
       "PROXIMA": "Another action has just appeared for the person to answer, and they have not heard about it yet: \"{acao}\" Start by saying in a few words what it is. The \"yes\" they said before was for the other one and does not count for this one.",
       "NAO_DEU_E_SEGUE": "The person tapped the button on the card, but it did not work: {resultado} Say this in one short sentence. Do not ask anything: another action is already on the screen waiting for them.",
       "SEM_CERTEZA_E_SEGUE": "The person tapped the button on the card, and it was not possible to know whether it was done. Say this in one short sentence and that they can check it in the Guide later. Do not say it failed, do not offer to do it again and do not ask anything: another action is already on the screen waiting for them.",

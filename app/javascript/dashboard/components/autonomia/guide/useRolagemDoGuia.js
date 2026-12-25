@@ -70,15 +70,6 @@ export const useRolagemDoGuia = recipiente => {
     el.scrollTop = Math.max(peloFim, Math.min(peloComeco, el.scrollTop));
   };
 
-  // A que se lê de cima para baixo, sem nada a decidir.
-  const mostrarDoComeco = async id => {
-    soltou = false;
-    await nextTick();
-    const el = recipiente.value;
-    const alvo = ultimo(`[data-fala="${id}"]`);
-    if (alvo) el.scrollTop += topoDe(alvo) - topoDe(el) - FOLGA_PX;
-  };
-
   // A resposta com uma ação para confirmar: os botões à vista, menos para quem rolou.
   const mostrarDecisao = async () => {
     if (!soltou) await aoFim();
@@ -121,7 +112,6 @@ export const useRolagemDoGuia = recipiente => {
     acompanharResposta,
     manterResposta,
     mostrarFala,
-    mostrarDoComeco,
     mostrarDecisao,
     ficarAqui,
     mostrarFalha,

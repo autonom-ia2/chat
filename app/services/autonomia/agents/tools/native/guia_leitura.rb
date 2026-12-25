@@ -74,12 +74,6 @@ class Autonomia::Agents::Tools::Native::GuiaLeitura < Autonomia::Agents::Tools::
   def call
     return recusa_sem_contexto if @operador.nil?
 
-    @operador.tentativas.tentar(self.class.slug, @params['recurso'].to_s, parametros.merge(filtros, trecho)) { ler }
-  end
-
-  private
-
-  def ler
     lido = @operador.consulta.ler(@params['recurso'].to_s, parametros, filtros, campos: campos, teto: TETO, trecho: trecho)
     # O botão de UM registro confere o id contra o que foi lido (#590), e o
     # portão de confiança sabe que a resposta se apoia na conta (#593). Só conta
@@ -87,10 +81,11 @@ class Autonomia::Agents::Tools::Native::GuiaLeitura < Autonomia::Agents::Tools::
     # "não encontrei". Recusa e falha voltam em texto, não em JSON.
     return lido unless lido.start_with?('[', '{')
 
-    @operador.tentativas.avancou
     @operador.lido(lido)
     lido
   end
+
+  private
 
   def trecho = { item: @params['item'], parte: @params['parte'] }
 

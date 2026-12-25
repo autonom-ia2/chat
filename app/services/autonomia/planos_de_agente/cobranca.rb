@@ -30,20 +30,18 @@ class Autonomia::PlanosDeAgente::Cobranca
   # O texto da janela (itens com ícone, datas e preço): `TextoDaJanela` (#3896).
   Texto = Autonomia::PlanosDeAgente::TextoDaJanela
   delegate :data, to: :Texto, private: true
-  # Aceitar e parar a cobrança é dinheiro da conta: só o administrador, tocando na janela que leu na tela. O Guia não
-  # faz por ninguém (`Guide::SoNaTelaDosModulos`), como o consentimento de cobranças da Meta.
-  SO_NA_TELA_DO_GUIA = ['POST autonomia/agents/:agent_id/plano/aceitar', 'POST autonomia/agents/:agent_id/plano/parar']
-                       .index_with('plano_do_contratado')
-                       .merge(['POST autonomia/insurance/plano/aceitar', 'POST autonomia/insurance/plano/parar',
-                               'POST autonomia/insurance/oferta/comecar'].index_with('plano_da_cotacao'))
-                       .merge(['POST autonomia/prospecting/oferta/comecar', 'POST autonomia/prospecting/plano/aceitar',
-                               'POST autonomia/prospecting/plano/parar'].index_with('plano_da_prospeccao')).freeze
-  # Ler o plano e o histórico também fica fora do Guia: dinheiro da conta não entra no catálogo dele (`Guide::Acoes`).
-  # A faixa da página do agente já mostra a situação a quem abre a tela.
-  FORA_DO_GUIA = ['GET autonomia/agents/:agent_id/plano', 'GET autonomia/agents/:agent_id/plano/historico',
-                  'GET autonomia/insurance/plano', 'GET autonomia/insurance/plano/historico', 'GET autonomia/insurance/oferta',
-                  'GET autonomia/prospecting/oferta', 'GET autonomia/prospecting/plano',
-                  'GET autonomia/prospecting/plano/historico'].freeze
+  # Aceitar e parar a cobrança é dinheiro da conta: só o administrador. Um app conectado não faz.
+  SO_NA_TELA_DOS_APPS = ['POST autonomia/agents/:agent_id/plano/aceitar', 'POST autonomia/agents/:agent_id/plano/parar']
+                        .index_with('plano_do_contratado')
+                        .merge(['POST autonomia/insurance/plano/aceitar', 'POST autonomia/insurance/plano/parar',
+                                'POST autonomia/insurance/oferta/comecar'].index_with('plano_da_cotacao'))
+                        .merge(['POST autonomia/prospecting/oferta/comecar', 'POST autonomia/prospecting/plano/aceitar',
+                                'POST autonomia/prospecting/plano/parar'].index_with('plano_da_prospeccao')).freeze
+  # Ler o plano e o histórico também fica fora do catálogo dos apps.
+  FORA_DOS_APPS = ['GET autonomia/agents/:agent_id/plano', 'GET autonomia/agents/:agent_id/plano/historico',
+                   'GET autonomia/insurance/plano', 'GET autonomia/insurance/plano/historico', 'GET autonomia/insurance/oferta',
+                   'GET autonomia/prospecting/oferta', 'GET autonomia/prospecting/plano',
+                   'GET autonomia/prospecting/plano/historico'].freeze
 
   class Invalida < StandardError
     attr_reader :codigo

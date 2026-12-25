@@ -5,8 +5,7 @@
 # conferência inteira da ação, inclusive por dentro dos campos JSON (`Conferencia#por_dentro`, #932):
 # um corpo errado aqui seria gravado 500 vezes.
 #
-# Recusa, com o motivo: ação sem desfazer (`SEM_DESFAZER` ou `x-sem-volta`),
-# mais de 5.000 itens, cota do Jev que não cabe e corpo fora do formato.
+# Recusa, com o motivo: mais de 5.000 itens, cota do Jev que não cabe e corpo fora do formato.
 class Autonomia::Guide::Tarefas::Amostra
   Recusada = ::Autonomia::Guide::Tarefas::Recusada
   Tarefa = ::Autonomia::Guide::Tarefa
@@ -34,9 +33,6 @@ class Autonomia::Guide::Tarefas::Amostra
   def conferir_pedido!
     raise Recusada, "a receita não está completa: #{@receita.problemas.join('; ')}" if @receita.problemas.any?
     raise Recusada, "#{@receita.acao} não existe; o que existe é: #{vizinhas}" unless acoes.catalogo.include?(@receita.acao)
-    return if acoes.desfazivel?(@receita.acao)
-
-    raise Recusada, "#{@receita.acao} não tem desfazer; mensagem em massa é campanha, e o resto vai por propor_acao"
   end
 
   def listar!
@@ -71,8 +67,6 @@ class Autonomia::Guide::Tarefas::Amostra
   def par(preparado)
     rotulo = ::Autonomia::Guide::Tarefas::Preparo.rotulo(preparado.registro, preparado.id)
     return { 'ref' => rotulo, 'pulado' => preparado.motivo } if preparado.motivo
-    raise Recusada, "o corpo de #{rotulo} faz algo sem desfazer (sai da conta); isso não vira tarefa" unless
-      acoes.desfazivel?(@receita.acao, preparado.dados)
 
     acoes.conferir!(@receita.acao, preparado.dados)
     depois = conferencia(preparado).valores

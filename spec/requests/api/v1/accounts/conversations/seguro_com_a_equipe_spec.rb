@@ -1075,7 +1075,7 @@ RSpec.describe 'O seguro com a equipe', :aggregate_failures, type: :request do
   end
 
   it 'o Guia não resolve: só na tela, com a frase nos dois idiomas' do
-    trava = Carteira::ComAEquipe::SO_NA_TELA_DO_GUIA
+    trava = Carteira::ComAEquipe::SO_NA_TELA_DOS_APPS
     rotas = Rails.application.routes.routes.map do |rota|
       "#{rota.verb} #{Autonomia::Guide::Rotas.recurso(rota.path.spec.to_s.sub('(.:format)', ''))}"
     end

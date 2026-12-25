@@ -1,7 +1,6 @@
 # As leituras do catálogo do Guia (`ler_da_conta`), cada uma com o controller e a action que a
-# atendem (#942). O critério é o MESMO de `Consulta#catalogo` — GET, `Rotas.recurso` e fora do que só se faz na tela
-# (`Acoes::SO_NA_TELA`) —, para os parâmetros nunca falarem de uma leitura que o Guia não vê, nem deixarem de fora uma
-# que ele vê.
+# atendem (#942). O critério é o MESMO de `Consulta#catalogo`, para os parâmetros nunca falarem de uma leitura que o Guia
+# não vê, nem deixarem de fora uma que ele vê.
 module Autonomia::Guide::Formatos::RotasDeLeitura
   Rota = ::Autonomia::Guide::Formatos::RotasDeEscrita::Rota
 

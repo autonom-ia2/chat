@@ -51,6 +51,16 @@ pt_BR:
       done: 'Pronto, feito.'
       failed: 'Não consegui fazer isso agora.'
       unknown_action: 'Isto o Guia não faz.'
+      by_hand:
+        seguro_pdf: 'O PDF que está no seu aparelho é você quem escolhe ou abre: Relacionamentos › Seguros › abra o seguro.'
+        seguros_por_pdf: 'Os PDFs que estão no seu aparelho é você quem escolhe: Relacionamentos › Trazer › Por PDFs das apólices. Depois eu sigo com você.'
+        planilha: 'A planilha que está no seu aparelho é você quem escolhe: Relacionamentos › Trazer minha lista. Depois eu sigo com você.'
+        planilha_da_campanha: 'A lista que está no seu aparelho é você quem escolhe: Campanhas › Público › Novo público. Depois eu sigo com você.'
+        acesso_da_cotacao: 'O login e a senha da cotação é você quem digita, para não ficarem guardados nesta conversa: Cotação › Conexões.'
+        login_no_provedor: 'Aqui é você quem entra na sua conta, na janela do próprio serviço. Abra a tela de conectar: canais em Configurações › Canais de atendimento; os outros em Configurações › Integrações. Depois eu sigo com você.'
+        microfone: 'A ligação usa o seu microfone: abra a conversa ou o contato e toque no botão de ligar ou de atender.'
+        agent_source_file: 'Abra os documentos originais do agente na tela: Agentes › abra o agente › O que sabe.'
+        acesso_da_seguradora: 'O login da seguradora de um agente pronto só se cadastra na tela, para a senha não passar por esta conversa: Agentes › abra o agente › login da seguradora.'
       only_on_screen:
         whatsapp_template_consent: 'Isto só se faz na tela: Modelos › Autorização.'
         crm_permanent_delete: 'Excluir de vez só se faz na tela, digitando a confirmação: no CRM, em Arquivados, ou ao excluir o contato.'
@@ -120,10 +130,6 @@ pt_BR:
       not_done_yet: 'Não foi feito. Toque em "Sim, pode fazer" para tentar outra vez.'
       not_sure: 'Não deu para saber se isto foi feito. Dê uma olhada antes de pedir de novo.'
       in_progress: 'Isto já está sendo feito. Espere um instante.'
-      corrigida: 'Isto mudou. O que vale está no cartão novo, na conversa com o Guia.'
-      ja_foi: 'Não mudei nada: este pedido você já tinha confirmado, e vale como estava.'
-      ja_foram: 'Não mudei nada: estes pedidos você já tinha confirmado, e valem como estavam.'
-      ja_foi_e_segue: 'Um destes pedidos você já tinha confirmado, e nele não mudei nada. Agora responda ao que está aqui embaixo.'
       file:
         required: 'Escolha um arquivo para anexar.'
         invalid_type: 'Não consigo abrir "%{nome}". Mande uma foto, um PDF, Word ou Excel.'
@@ -207,7 +213,6 @@ pt_BR:
         google: 'A venda é informada ao Google.'
         meta_e_google: 'A venda é informada à Meta e ao Google.'
         fidelidade: 'A compra também conta no cartão fidelidade.'
-      needs_confirmation: 'Isto não tem volta, então precisa da sua confirmação na tela antes.'
       undo:
         already_undone: 'Isto já foi desfeito.'
         expired: 'Os 5 dias para desfazer isto já passaram.'

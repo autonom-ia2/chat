@@ -2,8 +2,8 @@
 # cancelar e desfazer tudo.
 #
 # A tarefa é de quem a pediu: de outra pessoa responde 404, igual a uma que não existe. Começar e
-# seguir soltam lotes em centenas de registros, então estão em `Acoes::SEM_DESFAZER`: o Guia não
-# chama direto, quem clica é a pessoa. Os lotes e o desfazer rodam em job (teto de 15 s do servidor).
+# seguir soltam lotes em centenas de registros: quem começa é a pessoa, no cartão, ou o Guia
+# quando ela pediu para fazer (#4085). Os lotes e o desfazer rodam em job (teto de 15 s do servidor).
 class Api::V1::Accounts::Autonomia::TarefasController < Api::V1::Accounts::BaseController
   TAREFA = ::Autonomia::Guide::Tarefa
   LIMITE = 20

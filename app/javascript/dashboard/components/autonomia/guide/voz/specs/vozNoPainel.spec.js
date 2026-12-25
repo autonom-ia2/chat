@@ -1132,57 +1132,60 @@ describe('a conversa por voz no painel do Guia', () => {
           expect(doCartao(semPublico.rotulo)).toBeUndefined();
         });
 
+        // #4085 — o Guia fez na hora o que ela pediu falando, ou trouxe outro cartão no lugar.
         it.each([
-          ['a corrigida chega antes de a antiga sair', false],
-          ['a antiga sai primeiro', true],
+          ['outro cartão no lugar', true],
+          ['já feita', false],
         ])(
-          'disse a nova hora com outra na fila, e %s: a voz não diz que deixou como está',
-          async (_, saiAntes) => {
+          'respondeu falando, e veio %s: a voz não diz que deixou como está',
+          async (_, comCartaoNovo) => {
             const campanha = title => ({
               ...CAMPANHA,
               dados: { corpo: { title } },
             });
-            await tocarTarde({
-              ...campanha('Natal'),
-              fila: {
-                posicao: 1,
-                total: 2,
-                proximas: [
-                  {
-                    ...campanha('Ano novo'),
-                    pedido_id: 'p2',
-                    fila: { posicao: 2, total: 2 },
-                  },
-                ],
-              },
-            });
+            await tocarTarde(campanha('Natal'));
             const antiga = store.messages.find(({ acao }) => acao);
             store.addUserMessage('Amanhã às 15h');
             await flushPromises();
             contar.mockClear();
-            const trocar = () => {
-              antiga.acaoSubstituida = true;
-              store.marcarAcao(antiga.id, 'cancelada');
-            };
-            if (saiAntes) trocar();
+            store.pararDePerguntar([antiga.pedidoId]);
             store.addAssistantMessage({
               content: 'Confira.',
-              acao: campanha('Natal'),
+              acao: comCartaoNovo ? campanha('Natal') : null,
               pedidoId: 'p3',
             });
-            if (!saiAntes) trocar();
             await flushPromises();
-            // Um assunto por vez: primeiro a corrigida, e a próxima só depois dela.
-            expect(contar.mock.calls).toEqual([
-              ['GUIA_VOZ.PARA_A_VOZ.NO_PAINEL'],
-            ]);
-            store.marcarAcao(store.messages.at(-1).id, 'cancelada');
-            await flushPromises();
-            expect(contar.mock.calls.at(-1)[0]).toContain(
-              'GUIA_VOZ.PARA_A_VOZ.PROXIMA'
+            expect(contar.mock.calls).toEqual(
+              comCartaoNovo ? [['GUIA_VOZ.PARA_A_VOZ.NO_PAINEL']] : []
             );
           }
         );
+
+        it('respondeu falando com outra na fila: a voz apresenta a próxima', async () => {
+          await pedirCampanha({
+            ...CAMPANHA,
+            fila: {
+              posicao: 1,
+              total: 2,
+              proximas: [
+                {
+                  ...CAMPANHA,
+                  dados: { corpo: { title: 'Ano novo' } },
+                  pedido_id: 'p2',
+                  fila: { posicao: 2, total: 2 },
+                },
+              ],
+            },
+          });
+          const antiga = store.messages.find(({ acao }) => acao);
+          contar.mockClear();
+          store.pararDePerguntar([antiga.pedidoId]);
+          await flushPromises();
+          expect(contar).toHaveBeenCalledOnce();
+          expect(contar.mock.calls[0][0]).toContain(
+            'GUIA_VOZ.PARA_A_VOZ.PROXIMA'
+          );
+        });
 
         const internet = async (olhar, ligada) => {
           olhar.mockReturnValue(ligada);
