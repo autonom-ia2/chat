@@ -794,7 +794,7 @@
             },
             "NAO_CHEGOU": {
               "TITULO": "The message didn't arrive. Check the address in Twilio",
-              "TEXTO": "In the Twilio console, the address below must be pasted in \"When a message comes in\", and saved. Check it, save, and run the test again."
+              "TEXTO": "It needs to be in \"When a message comes in\". Paste it, save and test again."
             },
             "TESTE_DE_NOVO": "Checked it. Test again"
           },

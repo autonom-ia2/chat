@@ -12,6 +12,7 @@ import { BUS_EVENTS } from 'shared/constants/busEvents';
 import { emitter } from 'shared/helpers/mitt';
 import AutonomiaGuideContainer from '../../AutonomiaGuideContainer.vue';
 import GuiaNaTela from '../../GuiaNaTela.vue';
+import { useTelaComGuia } from '../../telaComGuia';
 import { acompanharTelaEmUso } from '../../telaEmUso';
 import { useVozDoGuia } from '../useVozDoGuia';
 import VozNaTela from '../VozNaTela.vue';
@@ -34,18 +35,22 @@ vi.mock('vue-i18n', () => ({
   }),
   I18nT: { template: '<span />' },
 }));
-vi.mock('vue-router', () => ({
-  NavigationFailureType: { duplicated: 16 },
-  isNavigationFailure: () => false,
-  useRoute: () => falso.rota,
-  useRouter: () => ({
-    resolve: () => ({ matched: [{}], path: '/x' }),
-    currentRoute: { value: { path: '/app/accounts/1/home' } },
-    push: falso.push,
-    replace: vi.fn(),
-    afterEach: () => () => {},
-  }),
-}));
+vi.mock('vue-router', async () => {
+  const { reactive } = await vi.importActual('vue');
+  falso.rota = reactive(falso.rota);
+  return {
+    NavigationFailureType: { duplicated: 16 },
+    isNavigationFailure: () => false,
+    useRoute: () => falso.rota,
+    useRouter: () => ({
+      resolve: () => ({ matched: [{}], path: '/x' }),
+      currentRoute: { value: { path: '/app/accounts/1/home' } },
+      push: falso.push,
+      replace: vi.fn(),
+      afterEach: () => () => {},
+    }),
+  };
+});
 vi.mock('dashboard/composables', () => ({ useAlert: vi.fn() }));
 vi.mock('dashboard/composables/useAccount', () => ({
   useAccount: () => ({
@@ -207,6 +212,34 @@ describe('a conversa por voz no painel do Guia', () => {
     await flushPromises();
     await tocar('[data-conversar]');
   };
+
+  it('entrou nos Primeiros passos conversando: a barra e o painel saem, e o microfone desliga', async () => {
+    const parar = vi.fn();
+    falso.pedirMicrofone.mockResolvedValue({
+      getTracks: () => [{ stop: parar }],
+      getAudioTracks: () => [],
+    });
+    responder();
+    await conversar();
+    expect(estado.situacao).toBe('ligada');
+
+    mockAberto.value = true;
+    const passos = montar({
+      template: '<div />',
+      setup: () => useTelaComGuia(),
+    });
+    await flushPromises();
+    expect(estado.situacao).toBe('desligada');
+    expect(parar).toHaveBeenCalled();
+    expect(naTela('[data-frase]')).toBeNull();
+    expect(naTela('[data-conversar]')).toBeNull();
+
+    montados = montados.filter(montado => montado !== passos);
+    passos.unmount();
+    await flushPromises();
+    expect(estado.situacao).toBe('desligada');
+    expect(naTela('[data-conversar]')).not.toBeNull();
+  });
 
   it('escreveu sem internet e mudou de seleção: o Guia recebe a de quando ela pediu, também no "Tentar de novo"', async () => {
     const ids = ref([1, 2, 3]);

@@ -82,7 +82,10 @@
       "NADA": {
         "TITULO": "O que a sua empresa faz?",
         "TEXTO": "Conte do jeito que você contaria para um amigo.",
-        "FALA": "Fale ou escreva aqui. Se a sua empresa tem site, pode mandar o endereço."
+        "FALA": "Fale ou escreva aqui. Se a sua empresa tem site, pode mandar o endereço.",
+        "CNPJ_NAO_ABRIU": "Não achei esse CNPJ. Confira o número ou me conte o que a empresa faz.",
+        "SITE_NAO_ABRIU": "Esse site não abriu. Confira o endereço ou me conte o que a empresa faz.",
+        "AINDA_NAO_ABRIU": "Ainda não deu. Sem problema: me conte com as suas palavras."
       },
       "FUNIL": {
         "TITULO": "O caminho do seu cliente",
@@ -135,7 +138,354 @@
         "5": "sexta",
         "6": "sábado"
       },
-      "APAGAR_GRAVACAO": "Apagar a gravação"
+      "APAGAR_GRAVACAO": "Apagar a gravação",
+      "CONECTAR": {
+        "PARA": "Para {numero}",
+        "TROCAR": "Trocar",
+        "USAR_OUTRO_NUMERO": "Usar outro número",
+        "VOLTAR_AO_QR": "Voltar para o QR Code",
+        "VOLTAR_AO_CODIGO": "Voltar para o código",
+        "CONTINUAR_COM_O_GUIA": "Continuar com o Guia",
+        "JA_COLEI": "Já colei. Continuar com o Guia",
+        "FALA_DE_VOLTA": "Que bom te ver de novo, {nome}! Guardei tudo. Falta conectar o WhatsApp.",
+        "FALA_VENCEU": "Aquele código venceu, então já troquei por um novo. Pode usar este.",
+        "NOSSO_LADO": {
+          "TITULO": "Estamos arrumando a conexão",
+          "PREPARANDO": "Estamos preparando o seu número",
+          "TEXTO": "Não é o seu celular nem o seu número. Quando voltar, esta tela segue sozinha.",
+          "FALA": "Isto é com a gente. Se precisar sair, eu guardo tudo e você continua daqui.",
+          "BOTAO": "Tentar agora",
+          "SUPORTE": "Pedir ajuda ao suporte",
+          "PREPARANDO_TEXTO": "Falta só a nossa parte. Quando ficar pronto, esta tela segue sozinha."
+        },
+        "NUMERO": {
+          "TITULO": "Qual é o WhatsApp da empresa?",
+          "CAMPO": "Número com DDD",
+          "PAIS": "País",
+          "BOTAO": "Preparar o código",
+          "CONFIRA": "Escreva o número com DDD, como (11) 96123-4567.",
+          "FALA": "Me diga o WhatsApp da empresa, que eu preparo o código.",
+          "NAO_DEU": "Não consegui preparar o código agora. Toque no botão de novo.",
+          "SUPORTE": "Pedir ajuda ao suporte"
+        },
+        "QR": {
+          "TITULO": "Aponte o celular da empresa para este código",
+          "FALA": "Agora é com você. Eu fico olhando e sigo sozinho quando conectar.",
+          "FALA_SEM_CODIGO": "O código para digitar não veio. Pelo QR Code dá para conectar já.",
+          "IMAGEM": "QR Code para conectar o WhatsApp",
+          "PASSO_1": "Abra o {onde} da empresa no celular",
+          "PASSO_1_ONDE": "WhatsApp",
+          "PASSO_2": "Toque nos {onde} (Android) ou em {depois} (iPhone), depois em {fim}",
+          "PASSO_2_ONDE": "três pontinhos ⋮",
+          "PASSO_2_DEPOIS": "Configurações",
+          "PASSO_2_FIM": "Aparelhos conectados",
+          "PASSO_3": "Toque em {onde} e aponte para cá",
+          "PASSO_3_ONDE": "Conectar um aparelho",
+          "ESPERA": "Esperando você ler o código",
+          "NAO_CONSEGUI": "Não consegui ler"
+        },
+        "CODIGO": {
+          "TITULO": "Digite este código no celular da empresa",
+          "TITULO_CELULAR": "Cole este código no WhatsApp",
+          "FALA": "Sem problema. Com este código também dá, e eu sigo sozinho quando conectar.",
+          "FALA_CELULAR": "Copie o código e cole no WhatsApp da empresa. Quando conectar, eu sigo sozinho.",
+          "FALA_JA_COLOU": "Se você já colou, é só esperar um pouquinho. Eu sigo sozinho quando conectar.",
+          "PREPARANDO": "Preparando o código",
+          "DICA": "Chega um aviso no WhatsApp da empresa. Toque nele e cole.",
+          "PASSO_1": "Chega um aviso no WhatsApp da empresa. {onde}",
+          "PASSO_1_ONDE": "Toque nele",
+          "PASSO_2": "{onde} o código",
+          "PASSO_2_ONDE": "Digite",
+          "ESPERA": "Esperando o código",
+          "NAO_CHEGOU": "Não chegou o aviso?",
+          "COPIAR": "Copiar e abrir o WhatsApp",
+          "COPIAR_DE_NOVO": "Copiar e abrir de novo",
+          "FALA_NAO_COPIOU": "Não deu para copiar. Anote o código.",
+          "TITULO_DIGITE": "Digite o código no WhatsApp",
+          "DICA_DIGITE": "Chega um aviso no WhatsApp da empresa. Toque nele e digite.",
+          "ABRIR": "Abrir o WhatsApp"
+        },
+        "SEM_CODIGO": {
+          "TITULO": "Vamos pedir outro código",
+          "FALA": "O código não veio desta vez. Toque no botão, que eu peço outro.",
+          "BOTAO": "Pedir outro código",
+          "FALA_DE_NOVO": "O código não veio de novo. Tente outra vez ou peça ajuda ao suporte."
+        },
+        "AVISO": {
+          "TITULO": "Coloque o código por dentro do WhatsApp",
+          "FALA": "Dá para colocar por dentro do WhatsApp. Eu continuo olhando daqui.",
+          "PASSO_1": "No WhatsApp, toque nos {onde} (Android) ou em {depois} (iPhone)",
+          "PASSO_1_ONDE": "três pontinhos ⋮",
+          "PASSO_1_DEPOIS": "Configurações",
+          "PASSO_2": "Toque em {onde} e em {depois}",
+          "PASSO_2_ONDE": "Aparelhos conectados",
+          "PASSO_2_DEPOIS": "Conectar um aparelho",
+          "PASSO_3": "Toque em {onde} e digite o código",
+          "PASSO_3_ONDE": "Conectar com número de telefone",
+          "PASSO_3_CELULAR": "Toque em {onde} e cole o código",
+          "PASSO_3_CELULAR_ONDE": "Conectar com número de telefone"
+        },
+        "TERMINANDO": {
+          "TITULO": "Conectando o WhatsApp",
+          "ESPERA": "Leva alguns segundos",
+          "FALA": "Deu certo! O WhatsApp está terminando de conectar."
+        },
+        "EM_USO": {
+          "TITULO": "O número {numero} já está em uso",
+          "OUTRA_CONTA": "Ele já atende em outra conta.",
+          "OUTRO_SISTEMA": "Ele está conectado em outro sistema.",
+          "FALA": "Escolha outro número. Se este é seu, peça ao suporte para conferir.",
+          "BOTAO": "Escolher outro número",
+          "SUPORTE": "Pedir ao suporte",
+          "MESMA_CONTA": "Ele já está conectado nesta conta.",
+          "PRESO": "O suporte precisa conferir este número."
+        },
+        "OFICIAL": {
+          "OPCAO": "WhatsApp oficial",
+          "OPCAO_TEXTO": "Para avisar muitos clientes",
+          "OUTRO_JEITO": "Conectar de outro jeito",
+          "FORA_DO_AR": "O Facebook não abriu agora. Pelo QR Code dá para conectar já.",
+          "INICIO": {
+            "TITULO": "Entre com o Facebook da empresa",
+            "TEXTO": "Escolha o número na janela que abre. Ela fecha sozinha, e eu sigo daqui.",
+            "FALA": "Aqui você entra com o Facebook da empresa. A Meta, dona do WhatsApp, cobra algumas mensagens.",
+            "BOTAO": "Continuar com o Facebook",
+            "FIGURA": "Na janela do Facebook, toque no número da empresa",
+            "ENDERECO": "facebook.com",
+            "NUMERO": "(41) 99888-0142"
+          },
+          "JANELA": {
+            "TITULO": "Termine na janela do Facebook",
+            "TEXTO": "Esperando você escolher o número",
+            "FALA": "Escolha o número na janela do Facebook. Eu espero aqui e sigo sozinho.",
+            "NAO_VEJO": "Não estou vendo a janela",
+            "PEDIU_PARA_APAGAR": "O Facebook pediu para apagar o WhatsApp"
+          },
+          "LIGANDO": {
+            "TITULO": "Conectando o número",
+            "TEXTO": "Leva alguns segundos",
+            "FALA": "O Facebook liberou. Estou conectando o número."
+          },
+          "CONFERINDO": {
+            "TITULO": "Conferindo se o número entrou",
+            "TEXTO": "Leva até um minuto",
+            "FALA": "O Facebook ainda não respondeu. Estou conferindo e sigo sozinho."
+          },
+          "FECHOU": {
+            "TITULO": "A janela do Facebook fechou",
+            "TEXTO": "Toque no botão para ela abrir outra vez.",
+            "TEXTO_DE_NOVO": "Se ela não abrir, toque no aviso perto do endereço do site e permita janelas.",
+            "FALA": "Não perdemos nada. É só abrir de novo.",
+            "BOTAO": "Abrir a janela de novo",
+            "FALA_DE_NOVO": "Vamos de novo. Se preferir, pelo QR Code dá para conectar já.",
+            "FALA_DE_NOVO_CELULAR": "Vamos de novo. Se preferir, com o código dá para conectar já."
+          },
+          "ERRADO": {
+            "TITULO": "O Facebook não liberou o número",
+            "TEXTO": "Se a janela já abrir no seu Facebook, saia dele lá mesmo e entre com o da empresa.",
+            "FALA": "Quase sempre é o Facebook errado. Entre com o de quem cuida da página da empresa.",
+            "BOTAO": "Entrar com outro Facebook"
+          },
+          "DEMORA": {
+            "TITULO": "Vamos tentar de novo",
+            "TEXTO": "Nada se perdeu. Escolha o mesmo número.",
+            "FALA": "O Facebook não respondeu. Se o número já entrou, eu percebo e sigo.",
+            "BOTAO": "Tentar de novo",
+            "SUPORTE": "Pedir ajuda ao suporte"
+          },
+          "CADASTRO": {
+            "TITULO": "Falta um passo no Facebook",
+            "TEXTO": "Entre de novo com o Facebook da empresa.",
+            "FALA": "O número já está aqui. Falta só terminar o cadastro dele no Facebook.",
+            "BOTAO": "Terminar o cadastro"
+          },
+          "APAGAR": {
+            "TITULO": "Não apague o WhatsApp",
+            "TEXTO": "Este número conecta do jeito que está, e as conversas continuam no celular.",
+            "FALA": "Não precisa apagar nada. É só conectar pelo QR Code.",
+            "FALA_CELULAR": "Não precisa apagar nada. É só conectar com o código.",
+            "BOTAO": "Conectar pelo QR Code",
+            "BOTAO_CELULAR": "Conectar com o código",
+            "OUTRO": "Escolher outro número no Facebook"
+          },
+          "FORA_DO_AR_CELULAR": "O Facebook não abriu agora. Com o código dá para conectar já."
+        },
+        "DADOS": {
+          "TITULO": "Onde está o seu número?",
+          "FALA": "Já tem o número na Meta ou na Twilio? Escolha aqui. Se não tem, é só voltar.",
+          "META": "Tenho os dados da Meta",
+          "META_TEXTO": "Um aplicativo no painel da Meta para desenvolvedores",
+          "TWILIO": "Meu número é da Twilio",
+          "TWILIO_TEXTO": "Contratei o WhatsApp pela Twilio"
+        },
+        "CONECTOU": {
+          "TITULO": "WhatsApp conectado",
+          "TEXTO": "{empresa}, {numero}",
+          "FALA": "Conectou! As conversas da empresa já chegam aqui.",
+          "BOTAO": "Ver minhas conversas"
+        },
+        "BLOQUEADO": {
+          "TITULO": "O WhatsApp bloqueou este número",
+          "TEXTO": "Foi engano? Abra o WhatsApp no celular e, se aparecer o botão, peça uma análise.",
+          "FALA": "Com outro número, dá para começar já. Se preferir esperar, eu guardo tudo.",
+          "ATE": "Bloqueado até {quando}."
+        },
+        "DEMORANDO": {
+          "TITULO": "Está demorando mais que o normal",
+          "TEXTO": "Nada se perdeu.",
+          "BOTAO": "Começar de novo",
+          "FALA": "Toque no botão, que eu começo de novo."
+        },
+        "ENTROU_OUTRO": {
+          "TITULO": "Outro celular leu o código",
+          "TEXTO": "O WhatsApp da empresa é o {numero}. Use o celular desse número.",
+          "FALA": "Acontece! Pegue o celular da empresa, que eu mostro outro código.",
+          "BOTAO": "Mostrar outro código"
+        },
+        "OUTRA_PESSOA": {
+          "COM_NOME": "{nome} está conectando este WhatsApp",
+          "SEM_NOME": "Outra pessoa está conectando este WhatsApp",
+          "ESPERA": "Esperando terminar",
+          "FALA": "Você não precisa fazer nada. Quando terminar, eu sigo sozinho."
+        },
+        "VENCEU": {
+          "TITULO": "O código venceu",
+          "TEXTO": "Toque no botão para ver um novo.",
+          "BOTAO": "Mostrar outro código",
+          "FALA": "Sem problema. Eu mostro outro na hora."
+        },
+        "VOLTAR_AO_NUMERO": "Voltar para o número"
+      },
+      "RESPOSTA": {
+        "OI": {
+          "TITULO": "Mande um “oi” para a sua empresa",
+          "PC_1": "Agora com o {seu} celular, não o da empresa.",
+          "PC_1_SEU": "seu",
+          "PC_2": "Aponte a câmera e toque em enviar. A mensagem já vai escrita.",
+          "QR": "QR Code para mandar um oi",
+          "OI": "oi",
+          "ESPERA": "Esperando o seu “oi”",
+          "SEM_CELULAR": "Só tenho o celular da empresa",
+          "FALA": "Faça de conta que você é um cliente. Quem responde é {agente}."
+        },
+        "PEDIR": {
+          "TITULO": "Peça para alguém mandar um “oi”",
+          "ENVIAR": "Enviar o link",
+          "COPIAR": "Copiar o link",
+          "COPIADO": "Link copiado",
+          "CONVITE": "Me ajuda num teste? Toque no link e mande a mensagem que já vai escrita: {link}",
+          "ESPERA": "Esperando o “oi” chegar",
+          "VOLTAR": "Tenho outro celular aqui",
+          "NAO_CHEGOU": "Não chegou? Conferir o endereço",
+          "FALA": "Quando o “oi” chegar, {agente} responde, e eu mostro aqui.",
+          "FALA_NAO_CHEGOU": "O meu “oi” não chegou. Mande o link para alguém, que {agente} responde.",
+          "TEXTO_ENVIAR": "Envie o link para um amigo ou para outro celular seu. A mensagem já vai escrita:",
+          "TEXTO_COPIAR": "Copie o link e mande para um amigo. A mensagem já vai escrita:",
+          "FALA_COPIOU": "Copiado! Agora cole numa conversa com o seu amigo."
+        },
+        "GUIA": {
+          "TITULO": "Um “oi” está chegando",
+          "ESPERA": "Mandando o “oi”",
+          "FALA": "Agora eu mando um “oi” do meu número, como um cliente. Olha só."
+        },
+        "OUTRAS": {
+          "CHEGOU": "Chegou outra mensagem. Foi o seu teste?",
+          "TITULO": "Qual destas é o seu teste?",
+          "SEM_TEXTO": "Mandou um arquivo ou áudio",
+          "NENHUMA": "Nenhuma destas",
+          "FALA": "Toque na mensagem que você ou o seu amigo mandou."
+        },
+        "CONVERSA": {
+          "SEM_TEXTO": "Arquivo ou áudio",
+          "CHEGOU": "O “oi” chegou!",
+          "VOCE": "Você",
+          "CLIENTE": "Cliente",
+          "NAO_ERA": "Não era este",
+          "FALA": "Chegou! {agente} está respondendo.",
+          "DE_NOVO": "Pedir a resposta de novo",
+          "FALA_DEMORA": "Toque no botão, que eu peço de novo.",
+          "FUNCIONOU": "Funcionou!",
+          "SEGUNDOS": "{agente} respondeu em 1 segundo. | {agente} respondeu em {n} segundos.",
+          "RESPONDEU": "{agente} respondeu pelo WhatsApp.",
+          "LIGAR": "Ligar {agente} para todos",
+          "FALA_RESPONDEU": "{agente} já respondeu! Agora é só ligar para atender todos os clientes.",
+          "FALA_FALTA_CHAVE": "{agente} já respondeu! Para atender todos os clientes, falta a sua conta da OpenAI, a dona do ChatGPT. Eu te ajudo.",
+          "FALA_NAO_LIGOU": "Não consegui ligar agora. Toque no botão de novo.",
+          "AINDA_NAO": "{agente} ainda não respondeu",
+          "FALA_INSISTIU": "Ainda não deu. Tente de novo ou peça ajuda ao suporte. Eu guardo tudo.",
+          "FALA_NAO_LIGOU_DE_NOVO": "Não consegui ligar. Tente de novo ou peça ajuda ao suporte. Eu guardo tudo."
+        },
+        "LIGADO": {
+          "TITULO": "{empresa} está atendendo",
+          "TEXTO": "Ligue os avisos para saber quando {agente} chamar você.",
+          "TEXTO_SEM_AVISO": "Quando {agente} precisar de você, a conversa aparece em Conversas.",
+          "AVISOS": "Ligar avisos",
+          "VER": "Ver minhas conversas",
+          "FALA": "Pronto! {agente} está atendendo os seus clientes."
+        },
+        "AJUDA": {
+          "ASSUNTO": "Ajuda com o agente de atendimento na conta {conta}",
+          "INTRO": "Olá! Preciso de ajuda para o meu agente atender no WhatsApp.",
+          "MOTIVO": {
+            "NAO_RESPONDEU": "o agente não respondeu ao teste, nem quando pedi de novo",
+            "NAO_LIGOU": "o agente respondeu ao teste, mas não consegui ligar para todos os clientes"
+          }
+        }
+      },
+      "CHAVE": {
+        "PASSO": "Passo {n} de {total}",
+        "SITE": "openai.com",
+        "FIGURA": "No site da OpenAI, o botão {botao}",
+        "DEPOIS": "Deixar para depois",
+        "ABRIR_DE_NOVO": "Abrir a página de novo",
+        "GUARDADA": "A sua chave já está guardada aqui.",
+        "ENTRAR": {
+          "TITULO": "Entre na sua conta da OpenAI",
+          "TEXTO": "Entre com o seu Google, em {onde}. Na primeira vez, a conta é criada na hora.",
+          "ONDE": "Continue with Google",
+          "ABRIR": "Abrir a OpenAI",
+          "FEITO": "Já entrei",
+          "FALA": "{agente} usa a inteligência do ChatGPT. Você paga à OpenAI só o que {agente} usar.",
+          "LIMITE": "Guardei tudo o que fizemos. Para {agente} responder, falta a sua conta da OpenAI, a dona do ChatGPT."
+        },
+        "CREDITO": {
+          "TITULO": "Coloque crédito com o seu cartão",
+          "TEXTO": "Ponha o seu cartão, em {onde}. 5 dólares já dão para começar.",
+          "ONDE": "Add payment details",
+          "ABRIR": "Abrir a página do crédito",
+          "FEITO": "Já coloquei",
+          "FALA": "{agente} gasta desse saldo quando conversa. Quanto colocar, você escolhe."
+        },
+        "COLAR": {
+          "TITULO": "Crie a chave e cole aqui",
+          "TEXTO": "Crie uma chave, em {onde}, e toque em {depois}. Volte e cole aqui.",
+          "ONDE": "Create new secret key",
+          "DEPOIS": "Copy",
+          "ABRIR": "Abrir a página da chave",
+          "CAMPO": "Sua chave",
+          "COLE": "Cole aqui",
+          "ERRADA": "Não deu certo com o que você colou.",
+          "FALA": "Este é o último. Assim que você colar, eu confiro e ligo {agente}.",
+          "FALA_CONFERINDO": "Recebi. Estou conferindo com a OpenAI. Leva alguns segundos.",
+          "FALA_ERRADA": "Copie a chave inteira, ou crie outra, e cole aqui.",
+          "FALA_SEM_REDE": "A internet falhou no caminho. Já estou tentando de novo.",
+          "BOTAO": "Colar a chave",
+          "FALA_LIMITE": "Este é o último. Assim que você colar, eu confiro e continuo."
+        },
+        "sem_credito": {
+          "TITULO": "Falta colocar crédito",
+          "BOTAO": "Colocar crédito",
+          "OUTRA": "Colar outra chave",
+          "FALA": "A chave está certa, só falta crédito na OpenAI. Coloque 5 dólares, que eu continuo sozinho.",
+          "ESPERA": "Esperando o crédito entrar"
+        },
+        "sem_resposta": {
+          "TITULO": "Estou conferindo a sua chave",
+          "FALA": "A OpenAI está demorando a responder. Se precisar sair, pode ir: eu continuo sozinho."
+        },
+        "CONVERSAS": "Ver minhas conversas",
+        "NO_TEXTO": "(chave da OpenAI)"
+      }
     }
   }
 }

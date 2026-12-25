@@ -12,6 +12,7 @@ import MolduraDaJornada from './MolduraDaJornada.vue';
 import AvisoDaJornada from './AvisoDaJornada.vue';
 import BotaoDaJornada from './BotaoDaJornada.vue';
 import PedirAjudaAEquipe from './PedirAjudaAEquipe.vue';
+import { useFimDaJornada } from './fimDaJornada';
 import { ROTAS, rotaDoPasso } from './jornada';
 
 const props = defineProps({
@@ -30,8 +31,9 @@ const tk = (chave, valores) =>
 const tp = chave => t(`CANAIS_DE_ATENDIMENTO.CONECTAR.PRONTO.${chave}`);
 
 const testando = ref(false);
-// O teste não deu: a tela volta ao passo com o que conferir, e o suporte vira a saída principal.
-const naoChegou = ref(false);
+// O teste não deu, aqui ou nos Primeiros passos: a tela volta ao passo com o que conferir, e o suporte vira a saída
+// principal.
+const naoChegou = ref(route.query.nao_chegou === '1');
 const endereco = computed(() => props.caixa.callback_webhook_url || '');
 const copiou = ref(false);
 // O navegador pode recusar a cópia: o endereço continua na tela, inteiro, para copiar à mão.
@@ -49,10 +51,26 @@ const numeroInteiro = computed(() =>
     .replaceAll(' ', ' ')
     .replaceAll('-', '‑')
 );
-const verConversas = computed(() => ({
-  name: 'inbox_dashboard',
-  params: { accountId: route.params.accountId, inbox_id: props.caixa.id },
-}));
+// Quem veio do Guia testa com ele: a tela do teste daqui pediria o mesmo "oi" duas vezes (#4087).
+const {
+  comOGuia,
+  destino: verConversas,
+  rotulo: rotuloFinal,
+} = useFimDaJornada({
+  canal: () => props.caixa,
+  conversas: () => ({
+    name: 'inbox_dashboard',
+    params: { accountId: route.params.accountId, inbox_id: props.caixa.id },
+  }),
+  rotulo: () => tk('TESTE.ABRIR'),
+});
+const suportePrimeiro = computed(() => naoChegou.value && !comOGuia.value);
+const rotuloDoTeste = computed(() => {
+  if (naoChegou.value) return tk('TESTE_DE_NOVO');
+  return comOGuia.value
+    ? t('ONBOARDING_TRAIL.COM_GUIA.CONECTAR.JA_COLEI')
+    : tk('JA_COLEI');
+});
 const pendentes = computed(() => [...(props.semEquipe ? [2] : []), 3]);
 const passosDoTeste = computed(() => [
   tk('TESTE.PASSO_1', { numero: numeroInteiro.value }),
@@ -67,7 +85,8 @@ const passosDoTeste = computed(() => [
     :titulo="testando ? tk('TESTE.TITULO') : tk('TITULO')"
     :pendentes="testando ? [] : pendentes"
   >
-    <template #apoio>
+    <!-- Quem veio do Guia: o título já diz o que falta, e o botão cabe na primeira tela do celular. -->
+    <template v-if="!comOGuia" #apoio>
       <p>{{ testando ? tk('TESTE.APOIO') : tk('APOIO') }}</p>
     </template>
 
@@ -121,7 +140,10 @@ const passosDoTeste = computed(() => [
       <dl
         data-resumo
         class="grid grid-cols-1 gap-3 p-0 m-0"
-        :class="quemAtende ? 'sm:grid-cols-3' : 'sm:grid-cols-2'"
+        :class="[
+          quemAtende ? 'sm:grid-cols-3' : 'sm:grid-cols-2',
+          { 'order-1': comOGuia },
+        ]"
       >
         <div class="flex flex-col gap-1 p-4 rounded-2xl bg-n-alpha-1">
           <dt class="text-sm text-n-slate-11">{{ tp('RESUMO.CANAL') }}</dt>
@@ -147,9 +169,10 @@ const passosDoTeste = computed(() => [
       </dl>
 
       <div class="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-start">
-        <!-- Depois do teste que não chegou, o suporte vem primeiro, como o botão principal de toda a jornada. -->
+        <!-- Depois do teste que não chegou, o suporte vem primeiro, como o botão principal de toda a jornada. Quem está
+        com o Guia confere e testa de novo com ele. -->
         <PedirAjudaAEquipe
-          v-if="naoChegou"
+          v-if="suportePrimeiro"
           motivo="TWILIO_ENDERECO"
           :caixa="caixa"
           principal
@@ -158,9 +181,10 @@ const passosDoTeste = computed(() => [
           v-if="endereco"
           data-fazer-teste
           seta
-          :rotulo="naoChegou ? tk('TESTE_DE_NOVO') : tk('JA_COLEI')"
-          :secundario="naoChegou"
-          @click="testando = true"
+          :para="comOGuia ? verConversas : null"
+          :rotulo="rotuloDoTeste"
+          :secundario="suportePrimeiro"
+          @click="testando = !comOGuia"
         />
         <BotaoDaJornada
           v-if="semEquipe"
@@ -171,7 +195,7 @@ const passosDoTeste = computed(() => [
           :rotulo="tp('SEM_EQUIPE.ESCOLHER')"
         />
         <PedirAjudaAEquipe
-          v-if="!naoChegou"
+          v-if="!suportePrimeiro"
           motivo="TWILIO_ENDERECO"
           :caixa="caixa"
           :principal="!endereco"
@@ -206,7 +230,7 @@ const passosDoTeste = computed(() => [
           data-abrir-conversas
           seta
           :para="verConversas"
-          :rotulo="tk('TESTE.ABRIR')"
+          :rotulo="rotuloFinal"
         />
         <BotaoDaJornada
           data-nao-chegou

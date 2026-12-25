@@ -46,6 +46,7 @@ import { quando } from './useSubidaDeAnexos';
 import { useAcaoDoGuia } from './useAcaoDoGuia';
 import { useNavegacaoDoGuia } from './useNavegacaoDoGuia';
 import { useAvisosNaConversa } from './useAvisosNaConversa';
+import { useTelaTemGuia } from './telaComGuia';
 import { telaEmUso } from './telaEmUso';
 import ConversarNoPainel from './voz/ConversarNoPainel.vue';
 import MicrofoneDesligado from './voz/MicrofoneDesligado.vue';
@@ -175,7 +176,7 @@ const isEnabled = computed(
 );
 
 // Na tela que já traz a conversa embutida, o painel lateral não abre por cima.
-const telaTemGuiaEmbutido = computed(() => route?.meta?.guiaEmbutido === true);
+const telaTemGuiaEmbutido = useTelaTemGuia();
 
 const showPanel = computed(() => {
   if (props.embutido) return isEnabled.value;

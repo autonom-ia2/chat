@@ -34,6 +34,11 @@ class Onboarding::Montagem::Horario
     end
   end
 
+  def igual_ao_da?(inbox)
+    da_caixa = inbox.working_hours.index_by(&:day_of_week)
+    valido? && para_a_caixa.all? { |dia| da_caixa[dia['day_of_week']]&.attributes.to_h.slice(*dia.keys) == dia }
+  end
+
   # "segunda-feira: 08:00 às 18:00; domingo: fechado", para a instrução do agente.
   def por_extenso
     nomes = I18n.t('onboarding.montagem.dias')

@@ -34,6 +34,14 @@ confirma:
       - POST conversa_canal/reacoes
       - POST whatsapp_calls/initiate
   - motivo: >-
+      Primeiros passos: o "oi" do teste sai do nosso número, ou o agente responde na hora a conversa escolhida. O que a
+      pessoa já recebeu não volta (#4087).
+    acoes:
+      - PATCH primeiros_passos/teste
+      - PUT primeiros_passos/teste
+      - POST primeiros_passos/teste/mandar
+      - POST primeiros_passos/teste/tentar
+  - motivo: >-
       Solta ou agenda campanha, ou manda as instruções do portal por e-mail: sai para muita gente (#855).
     acoes:
       - POST campaigns
@@ -158,6 +166,7 @@ confirma:
       - POST integrations/hooks
       - PATCH integrations/hooks/:id
       - PUT integrations/hooks/:id
+      - POST primeiros_passos/chave
       - POST integrations/slack
       - PATCH integrations/slack
       - PUT integrations/slack
@@ -773,6 +782,12 @@ parcial:
       foi montado não muda (#4087).
     acoes:
       - DELETE primeiros_passos
+  - motivo: >-
+      Primeiros passos: o teste abre com o agente ainda desligado, e "Ligar" o põe para atender a caixa. A conversa que
+      ele já pegou fica com ele até alguém da equipe assumir (#4087).
+    acoes:
+      - POST primeiros_passos/teste
+      - POST primeiros_passos/teste/ligar
   - motivo: >-
       O rascunho mora no Redis; o texto apagado não volta.
     acoes:

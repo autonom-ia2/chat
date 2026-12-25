@@ -239,6 +239,31 @@ RSpec.describe Onboarding::Empresa::Descoberta do
       expect(site).not_to have_received(:baixar)
     end
 
+    it 'o CNPJ que ela mandou e não abriu não leva à empresa do e-mail' do
+      abre('https://pneussul.com.br', "#{sobre} CNPJ 81.403.412/0001-74")
+      cadastro(pneus, 'PNEUS SUL COMERCIO LTDA')
+
+      expect(descobrir(nome: nil, resposta: { cnpj: '45.987.005/0001-98' }).situacao).to eq(:nada)
+    end
+
+    [{ cnpj: '45.987.005/0001-98' }, { site: 'docelar.com.br' }].each do |resposta|
+      it "o #{resposta.keys.first} que ela mandou e não abriu não leva à empresa dela que tem o nome da conta" do
+        abre('https://pneussul.com.br', "#{sobre} CNPJ 81.403.412/0001-74")
+        cadastro(pneus, 'PNEUS SUL COMERCIO LTDA')
+        quadro(pneus, 'CARLA MARIA DE SOUZA')
+        dela = { email: 'carla@gmail.com', pessoa: 'Carla Souza' }
+
+        expect(descobrir(**dela).situacao).to eq(:clara)
+        expect(descobrir(**dela, resposta: resposta)).to have_attributes(situacao: :nada, achadas: [])
+      end
+    end
+
+    it 'com o CNPJ de outra empresa, o nome é o do cadastro, não o da conta' do
+      cadastro(pneus, 'PNEUS SUL COMERCIO LTDA')
+
+      expect(descobrir(nome: 'Teste da Carla', email: 'carla@gmail.com', resposta: { cnpj: pneus }).achadas.sole.nome).to eq('Pneus Sul Comercio')
+    end
+
     it 'o CNPJ que ela mandou vale' do
       cadastro(pneus, 'PNEUS SUL COMERCIO LTDA')
 

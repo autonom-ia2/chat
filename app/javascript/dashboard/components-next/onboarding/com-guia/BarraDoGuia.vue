@@ -11,10 +11,14 @@ const props = defineProps({
   fala: { type: String, default: '' },
   // O que a pessoa acabou de dizer.
   dito: { type: String, default: '' },
+  // O que ela mandou e não abriu: volta ao campo, para corrigir.
+  noCampo: { type: String, default: '' },
   status: { type: String, default: '' },
   trabalhando: { type: Boolean, default: false },
   ocupado: { type: Boolean, default: false },
   podeSozinha: { type: Boolean, default: true },
+  // A cena tem o próprio campo: dois na mesma tela confundem.
+  semCampo: { type: Boolean, default: false },
 });
 
 const emit = defineEmits(['falar', 'mexeu', 'sozinha']);
@@ -33,6 +37,13 @@ const semVoz = ref(false);
 const mexendo = ref(false);
 
 const temTexto = computed(() => Boolean(mensagem.value.trim()));
+// Ela ainda não mexeu no que voltou ao campo.
+const comoVoltou = computed(
+  () => Boolean(props.noCampo) && mensagem.value === props.noCampo
+);
+// Tocou nele: a seta aparece, para mandar de novo do jeito que está. Antes
+// disso, o microfone continua à mão.
+const tocado = ref(false);
 const podeGravar =
   typeof window.MediaRecorder !== 'undefined' &&
   Boolean(navigator.mediaDevices?.getUserMedia);
@@ -42,21 +53,33 @@ const situacao = computed(() => {
   return props.status;
 });
 
+// Escrever por cima troca tudo; a seta do teclado, ou o segundo toque, leva ao
+// algarismo errado.
+const selecionar = () =>
+  campo.value?.setSelectionRange(0, mensagem.value.length, 'backward');
+
 const focar = async () => {
   await nextTick();
   campo.value?.focus();
+  if (comoVoltou.value) selecionar();
+};
+
+const tocou = () => {
+  if (!comoVoltou.value || tocado.value) return;
+  tocado.value = true;
+  selecionar();
 };
 
 const dizer = conteudo => {
   semVoz.value = false;
   mexendo.value = false;
+  mensagem.value = '';
   emit('falar', conteudo);
 };
 
 const enviar = () => {
   if (!temTexto.value || props.ocupado) return;
   const conteudo = mensagem.value.trim();
-  mensagem.value = '';
   voz.value = 'parada';
   dizer(conteudo);
 };
@@ -113,6 +136,18 @@ watch(
   }
 );
 
+watch(
+  () => props.noCampo,
+  async volta => {
+    tocado.value = false;
+    if (!volta || temTexto.value) return;
+    mensagem.value = volta;
+    await nextTick();
+    // No celular, com o teclado ainda aberto.
+    if (document.activeElement === campo.value) selecionar();
+  }
+);
+
 const pegouOCampo = () => {
   mexendo.value = true;
   emit('mexeu');
@@ -165,11 +200,11 @@ const REDONDO =
 
     <div
       role="log"
-      class="mt-2 max-h-[11.5rem] min-h-[3.625rem] overflow-y-auto md:baixa:row-span-2 md:baixa:max-h-[7.25rem]"
+      class="mt-2 max-h-[11.5rem] min-h-[3.625rem] overflow-y-auto max-md:baixa:min-h-7 md:baixa:row-span-2 md:baixa:max-h-[7.25rem]"
     >
       <p
         v-if="dito"
-        class="mb-1 text-base font-medium text-n-blue-11 motion-safe:animate-fade-in-up"
+        class="mb-1 text-base font-medium text-n-blue-11 [overflow-wrap:anywhere] motion-safe:animate-fade-in-up"
       >
         {{ dito }}
       </p>
@@ -181,7 +216,10 @@ const REDONDO =
       </p>
     </div>
 
-    <div class="relative mt-4 grid gap-4 md:baixa:mt-2">
+    <div
+      class="relative mt-4 grid gap-4 md:baixa:mt-2"
+      :class="{ 'md:hidden': semCampo && voz === 'parada' }"
+    >
       <slot />
       <div
         v-if="voz !== 'parada'"
@@ -229,7 +267,7 @@ const REDONDO =
         </button>
       </div>
       <form
-        v-if="voz === 'parada' || voz === 'pedindo'"
+        v-if="!semCampo && (voz === 'parada' || voz === 'pedindo')"
         class="flex gap-3"
         @submit.prevent="enviar"
       >
@@ -240,13 +278,14 @@ const REDONDO =
           autocomplete="off"
           :aria-label="texto('CAMPO')"
           :placeholder="texto('CAMPO')"
-          class="reset-base !mb-0 h-12 min-w-0 flex-1 rounded-xl border border-solid border-n-slate-7 bg-n-solid-1 px-4 text-base text-n-slate-12 placeholder:text-n-slate-11 focus:border-n-brand focus:outline-none focus:ring-1 focus:ring-n-brand"
+          class="reset-base !mb-0 h-12 min-w-0 flex-1 rounded-xl border border-solid border-n-slate-7 bg-n-solid-1 px-4 text-base text-n-slate-12 selection:bg-n-blue-6 selection:text-n-slate-12 placeholder:text-n-slate-11 focus:border-n-brand focus:outline-none focus:ring-1 focus:ring-n-brand"
+          @click="tocou"
           @focus="pegouOCampo"
           @input="mexendo = true"
           @blur="mexendo = false"
         />
         <button
-          v-if="temTexto"
+          v-if="temTexto && (!comoVoltou || tocado)"
           type="submit"
           :aria-label="texto('ENVIAR')"
           :disabled="ocupado"

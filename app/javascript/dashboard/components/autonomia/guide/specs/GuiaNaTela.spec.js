@@ -5,6 +5,7 @@ import Modal from 'dashboard/components/Modal.vue';
 import { JANELA_DO_GUIA } from 'dashboard/composables/useJanelaAberta';
 import { usePassosDoGuia } from 'dashboard/composables/usePassosDoGuia';
 import { useGuideHighlight } from 'dashboard/store/modules/guideHighlight';
+import { useTelaComGuia } from '../telaComGuia';
 import GuiaNaTela from '../GuiaNaTela.vue';
 
 // #4084 (3.2) — no celular, os passos ficam a um toque enquanto a pessoa faz, e
@@ -118,6 +119,70 @@ describe('GuiaNaTela', () => {
     await tocar('[data-tirar-passos]');
     expect(passos.value).toBeNull();
     expect(naTela('[data-guia-passos]')).toBeNull();
+  });
+
+  it('some onde o Guia já está, devolve o lugar dela, e volta com os mesmos passos', async () => {
+    const ALTURA = 56;
+    class ComAltura {
+      constructor(avisar) {
+        this.avisar = avisar;
+      }
+
+      observe(target) {
+        const tamanho = [{ inlineSize: 390, blockSize: ALTURA }];
+        this.avisar([
+          {
+            target,
+            borderBoxSize: tamanho,
+            contentBoxSize: tamanho,
+            contentRect: { width: 390, height: ALTURA },
+          },
+        ]);
+      }
+
+      disconnect() {
+        this.avisar = null;
+      }
+    }
+    vi.stubGlobal('ResizeObserver', ComAltura);
+    guia.unmount();
+    guia = mount(GuiaNaTela, { attachTo: document.body, global });
+    await flushPromises();
+    const espaco = () =>
+      document.documentElement.style.getPropertyValue('--guia-embaixo');
+    expect(espaco()).toBe(`${ALTURA}px`);
+
+    abrirGuia.mockClear();
+    tela = mount({
+      setup() {
+        useTelaComGuia();
+        return () => null;
+      },
+    });
+    await flushPromises();
+    expect(naTela('[data-guia-passos]')).toBeNull();
+    expect(espaco()).toBe('');
+
+    // "Fazer sozinho": a tela sai e o endereço é o mesmo.
+    tela.unmount();
+    tela = null;
+    await flushPromises();
+    expect(naTela('[data-ver-passos]')).not.toBeNull();
+    expect(espaco()).toBe(`${ALTURA}px`);
+    expect(mockAberto.value).toBe(false);
+    expect(abrirGuia).not.toHaveBeenCalled();
+    await tocar('[data-ver-passos]');
+    expect(document.querySelectorAll('ol li')).toHaveLength(2);
+    vi.unstubAllGlobals();
+  });
+
+  it('some também na rota que traz o Guia embutido', async () => {
+    rota.meta = { guiaEmbutido: true };
+    guia.unmount();
+    guia = mount(GuiaNaTela, { attachTo: document.body, global });
+    await flushPromises();
+    expect(naTela('[data-guia-passos]')).toBeNull();
+    delete rota.meta;
   });
 
   it('aviso novo: só um ponto na barra, e o número em "Perguntar ao Guia"', async () => {

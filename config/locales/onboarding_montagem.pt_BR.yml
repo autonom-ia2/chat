@@ -1,6 +1,9 @@
 # O que o Guia monta no primeiro acesso (#4087): a proposta quando a IA não responde, e as frases que vão para o agente.
 pt_BR:
   onboarding:
+    resposta:
+      # O que vai escrito no link do WhatsApp. O agente responde a quem mandar exatamente isto.
+      oi: "Oi, %{empresa}! Vocês podem me atender por aqui?"
     montagem:
       fechado: fechado
       aberto: "%{abre} às %{fecha}"

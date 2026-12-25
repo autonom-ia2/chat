@@ -3,6 +3,7 @@ import { computed, onMounted } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRouter } from 'vue-router';
 import { useAccount } from 'dashboard/composables/useAccount';
+import { useAdmin } from 'dashboard/composables/useAdmin';
 import { FEATURE_FLAGS } from 'dashboard/featureFlags';
 import Button from 'dashboard/components-next/button/Button.vue';
 import ComOGuia from './com-guia/ComOGuia.vue';
@@ -11,6 +12,7 @@ import FirstSteps from './FirstSteps.vue';
 
 // #4087 — a porta dos Primeiros passos: com primeiros_passos_conversados
 // ligada, o Guia monta a empresa conversando; desligada, a lista de sempre.
+// Montar a conta é do administrador: os colegas ficam com a lista deles, curta.
 const props = defineProps({
   // Em Conversas, enquanto não há canal: leva para a tela inteira.
   naConversa: { type: Boolean, default: false },
@@ -19,9 +21,12 @@ const props = defineProps({
 const { t } = useI18n();
 const router = useRouter();
 const { accountId, accountScopedRoute, isCloudFeatureEnabled } = useAccount();
+const { isAdmin } = useAdmin();
 
-const ligada = computed(() =>
-  isCloudFeatureEnabled(FEATURE_FLAGS.PRIMEIROS_PASSOS_CONVERSADOS)
+const ligada = computed(
+  () =>
+    isAdmin.value &&
+    isCloudFeatureEnabled(FEATURE_FLAGS.PRIMEIROS_PASSOS_CONVERSADOS)
 );
 const sozinha = computed(() => contaQueFazSozinha.value === accountId.value);
 const levar = computed(

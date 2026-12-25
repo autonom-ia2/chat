@@ -3,6 +3,7 @@
 # da pessoa (classes `confirma` e `depende` de `ClassesDasAcoes`) tem a sua: sem tela, o cartão mandaria olhar sem dizer onde.
 module Autonomia::Guide::TelaDoAssunto
   TELAS = {
+    'first_steps' => %w[primeiros_passos],
     'home' => %w[conversations conversa_canal bulk_actions autonomia/tarefas],
     'calls_dashboard_index' => %w[whatsapp_calls],
     'contacts_dashboard_index' => %w[contacts crm/contacts actions],

@@ -4,7 +4,8 @@ import QuemAtende from '../QuemAtende.vue';
 import CanalPronto from '../CanalPronto.vue';
 import WhatsappOficialPorta from '../WhatsappOficialPorta.vue';
 import InboxMembersAPI from 'dashboard/api/inboxMembers';
-import { EU, criarLoja, global } from './apoio';
+import { esquecerVoltaAoGuia, guardarVoltaAoGuia } from '../fimDaJornada';
+import { EU, criarLoja, destino, global } from './apoio';
 
 // #3651 PR 2 — Quem atende e Pronto com o WhatsApp oficial, e a porta que escolhe a jornada ou as telas de sempre.
 
@@ -577,6 +578,52 @@ describe('Pronto no WhatsApp oficial', () => {
     expect(wrapper.find('[data-fazer-teste]').text()).toContain(
       'Já conferi. Testar de novo'
     );
+  });
+
+  describe('quem veio dos Primeiros passos com o Guia (#4087)', () => {
+    beforeEach(() => guardarVoltaAoGuia(7));
+    afterEach(() => {
+      esquecerVoltaAoGuia();
+      rota.query = {};
+    });
+
+    it('na Twilio, colou e volta direto ao Guia, que é quem faz o teste', async () => {
+      rota.params.inbox_id = '51';
+      const wrapper = await montar(CanalPronto);
+      const botao = wrapper.find('[data-fazer-teste]');
+      expect(botao.text()).toContain('COM_GUIA.CONECTAR.JA_COLEI');
+      expect(destino(botao).name).toBe('first_steps');
+      await botao.trigger('click');
+      expect(wrapper.find('[data-teste]').exists()).toBe(false);
+    });
+
+    it('o "oi" não chegou ao Guia: abre no endereço a conferir, e testar de novo volta a ele', async () => {
+      rota.params.inbox_id = '51';
+      rota.query = { nao_chegou: '1' };
+      const wrapper = await montar(CanalPronto);
+      expect(wrapper.find('[data-nao-chegou-aviso]').text()).toContain(
+        'https://app.exemplo.com.br/twilio/callback'
+      );
+      expect(wrapper.find('[data-resumo]').text()).toContain('Vendas Twilio');
+      const botao = wrapper.find('[data-fazer-teste]');
+      expect(botao.text()).toContain('Já conferi. Testar de novo');
+      expect(destino(botao).name).toBe('first_steps');
+      // O teste com o Guia é o principal; o suporte vem depois.
+      const html = wrapper.html();
+      expect(html.indexOf('data-fazer-teste')).toBeLessThan(
+        html.indexOf('data-pedir-ajuda')
+      );
+    });
+
+    it('na Meta, o Pronto tem um caminho só: o Guia', async () => {
+      rota.params.inbox_id = '50';
+      const wrapper = await montar(CanalPronto);
+      expect(destino(wrapper.find('[data-ver-conversas]')).name).toBe(
+        'first_steps'
+      );
+      expect(wrapper.find('[data-outro-canal]').exists()).toBe(false);
+      expect(wrapper.find('[data-proximos]').exists()).toBe(false);
+    });
   });
 });
 

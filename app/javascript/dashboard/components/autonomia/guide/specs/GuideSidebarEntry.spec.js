@@ -1,5 +1,6 @@
 import { nextTick, ref } from 'vue';
 import { mount } from '@vue/test-utils';
+import { useTelaComGuia } from '../telaComGuia';
 import GuideSidebarEntry from '../GuideSidebarEntry.vue';
 
 const disponivel = ref(true);
@@ -49,6 +50,15 @@ const intro = w => w.find('[data-guia-intro]');
 const ponto = w => w.find('[data-guia-ponto]');
 
 // #697 — entrada do Guia no pé da barra lateral (computador).
+// Uma tela com o Guia dentro dela, como os Primeiros passos.
+const telaComOGuia = () =>
+  mount({
+    setup() {
+      useTelaComGuia();
+      return () => null;
+    },
+  });
+
 describe('GuideSidebarEntry', () => {
   beforeEach(() => {
     disponivel.value = true;
@@ -74,6 +84,27 @@ describe('GuideSidebarEntry', () => {
     const wrapper = montar();
     expect(wrapper.find('[data-guia-abrir]').exists()).toBe(false);
     expect(intro(wrapper).exists()).toBe(false);
+    wrapper.unmount();
+  });
+
+  it('some enquanto uma tela com o Guia está montada, e volta quando ela sai', async () => {
+    const wrapper = montar();
+    const entrada = () => wrapper.find('[data-guia-abrir]').exists();
+    expect(entrada()).toBe(true);
+
+    const primeira = telaComOGuia();
+    await nextTick();
+    expect(entrada()).toBe(false);
+
+    // A tela nova entra antes de a antiga sair.
+    const segunda = telaComOGuia();
+    primeira.unmount();
+    await nextTick();
+    expect(entrada()).toBe(false);
+
+    segunda.unmount();
+    await nextTick();
+    expect(entrada()).toBe(true);
     wrapper.unmount();
   });
 

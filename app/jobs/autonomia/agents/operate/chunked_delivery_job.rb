@@ -49,7 +49,8 @@ module Autonomia
         def entregar(conversation, agent_inbox_id, reply_to_message_id, chunks, index, meta)
           return unless ::Autonomia::Agents::Config.enabled?(conversation.account)
 
-          agent_inbox = ::Autonomia::Agents::AgentInbox.kept.find_by(id: agent_inbox_id)
+          agent_inbox = ::Autonomia::Agents::AgentInbox.kept.find_by(id: agent_inbox_id) ||
+                        ::Autonomia::Agents::Teste.vinculo_da_entrega(conversation, agent_inbox_id)
           return if agent_inbox.blank? || agent_inbox.agent.blank?
 
           deliver(conversation, agent_inbox, reply_to_message_id, Array(chunks), index.to_i, meta || {})

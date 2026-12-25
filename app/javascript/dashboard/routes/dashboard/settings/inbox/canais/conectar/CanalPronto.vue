@@ -33,6 +33,7 @@ import ProntoDaMeta from './meta/ProntoDaMeta.vue';
 import { useVoltaAoAgente } from 'dashboard/routes/dashboard/autonomia/agentes/composables/useVoltaAoAgente';
 import { FALTA } from 'dashboard/routes/dashboard/autonomia/agentes/utils/seguroDoCliente';
 import { INBOX_TYPES } from 'dashboard/helper/inbox';
+import { useFimDaJornada } from './fimDaJornada';
 import { ROTAS, rotaDoPasso } from './jornada';
 import { canalDaMeta } from './meta/metaDaJornada';
 
@@ -186,6 +187,16 @@ const verConversas = computed(() => ({
   name: 'inbox_dashboard',
   params: { accountId: accountId.value, inbox_id: inboxId.value },
 }));
+// Para quem veio do Guia, o caminho é um só: voltar a ele (#4087).
+const {
+  comOGuia,
+  destino: destinoFinal,
+  rotulo: rotuloFinal,
+} = useFimDaJornada({
+  canal: () => caixa.value,
+  conversas: () => verConversas.value,
+  rotulo: () => tk('VER_CONVERSAS'),
+});
 // #4066: a pessoa veio do agente para conectar um canal; o botão principal leva de volta a ele, com o canal que ela acabou
 // de conectar. #4147: também no Pronto do Instagram, do Messenger, do e-mail e do site.
 const voltaAoAgente = useVoltaAoAgente(FALTA.CONECTAR);
@@ -708,11 +719,11 @@ const pendentes = computed(() => [
             data-ver-conversas
             :secundario="semEquipe || Boolean(volta)"
             :seta="!semEquipe && !volta"
-            :para="verConversas"
-            :rotulo="tk('VER_CONVERSAS')"
+            :para="destinoFinal"
+            :rotulo="rotuloFinal"
           />
           <BotaoDaJornada
-            v-if="!semEquipe && !volta"
+            v-if="!semEquipe && !volta && !comOGuia"
             data-outro-canal
             secundario
             icone="i-lucide-plus"
@@ -800,7 +811,7 @@ const pendentes = computed(() => [
     </section>
 
     <section
-      v-if="atende"
+      v-if="atende && !comOGuia"
       data-proximos
       aria-labelledby="canal-pronto-proximos"
       class="flex flex-col gap-4"

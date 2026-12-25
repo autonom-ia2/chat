@@ -5,18 +5,18 @@ Gerado por `bundle exec rails autonomia:guia:formatos` a partir do código (#900
 
 | | Ações |
 |---|---|
-| No catálogo | 809 |
+| No catálogo | 816 |
 | Sem corpo | 227 |
-| Com corpo | 582 |
-| Com corpo e formato completo | 486 (83,5%) |
-| Com corpo e formato incompleto | 96 |
+| Com corpo | 589 |
+| Com corpo e formato completo | 489 (83,0%) |
+| Com corpo e formato incompleto | 100 |
 
 ## Por dentro dos campos
 
 | | Total |
 |---|---|
 | Campos aninhados com vocabulário | 23 de 269 |
-| Leituras cruas tipadas | 283 de 383 |
+| Leituras cruas tipadas | 288 de 391 |
 
 ## Incompletas por motivo
 
@@ -24,7 +24,7 @@ Uma ação pode ter mais de um motivo.
 
 | Motivo | Ações |
 |---|---|
-| leitura crua sem tipo | 81 |
+| leitura crua sem tipo | 85 |
 | aceita qualquer campo | 5 |
 | params inteiro repassado | 10 |
 | lê o corpo cru | 2 |
@@ -42,6 +42,7 @@ Uma ação pode ter mais de um motivo.
 - `PATCH crm/pipelines/:pipeline_id/ai_settings` — aceita qualquer campo (permit! em app/controllers/api/v1/accounts/crm/ai_settings_controller.rb#stage_criteria_params)
 - `PATCH ctwa_tracked_links/:id` — leitura crua sem tipo: ctwa_tracked_link
 - `PATCH portals/:id` — leitura crua sem tipo: portal.config.analytics
+- `PATCH primeiros_passos/teste` — leitura crua sem tipo: conversa (repassada a teste.escolher)
 - `PATCH relationships/:entity/:id/values` — leitura crua sem tipo: field
 - `PATCH relationships/configuration` — leitura crua sem tipo: configuration
 - `POST agentes_do_post/:id/materiais` — leitura crua sem tipo: file
@@ -115,6 +116,8 @@ Uma ação pode ter mais de um motivo.
 - `POST portals` — leitura crua sem tipo: portal.config.analytics
 - `POST portals/:portal_id/articles/reorder` — leitura crua sem tipo: positions_hash (repassada a Article.update_positions)
 - `POST portals/:portal_id/categories/reorder` — leitura crua sem tipo: positions_hash (repassada a Category.update_positions)
+- `POST primeiros_passos/chave` — leitura crua sem tipo: api_key (repassada a etapa.receber)
+- `POST primeiros_passos/teste/tentar` — leitura crua sem tipo: sozinho
 - `POST seus_posts/posts/:post_id/cuidado/agente` — leitura crua sem tipo: arquivo
 - `POST seus_posts/posts/:post_id/cuidado/agente/ensaio` — leitura crua sem tipo: arquivo
 - `POST tiktok/authorization` — leitura crua sem tipo: return_to
@@ -127,6 +130,7 @@ Uma ação pode ter mais de um motivo.
 - `PUT crm/pipelines/:pipeline_id/ai_settings` — aceita qualquer campo (permit! em app/controllers/api/v1/accounts/crm/ai_settings_controller.rb#stage_criteria_params)
 - `PUT ctwa_tracked_links/:id` — leitura crua sem tipo: ctwa_tracked_link
 - `PUT portals/:id` — leitura crua sem tipo: portal.config.analytics
+- `PUT primeiros_passos/teste` — leitura crua sem tipo: conversa (repassada a teste.escolher)
 - `PUT relationships/configuration` — leitura crua sem tipo: configuration
 - `PUT vendas_no_direct/visto` — leitura crua sem tipo: kind
 
@@ -222,6 +226,9 @@ Uma ação pode ter mais de um motivo.
 - `api/v1/accounts/microsoft/authorizations#create` email — repassada a ::EmailOauth::Estado.gerar
 - `api/v1/accounts/portals#create` portal.config.analytics — o código não converte nem compara o valor
 - `api/v1/accounts/portals#update` portal.config.analytics — o código não converte nem compara o valor
+- `api/v1/accounts/primeiros_passos/chaves#create` api_key — repassada a etapa.receber
+- `api/v1/accounts/primeiros_passos/testes#tentar` sozinho — o código não converte nem compara o valor
+- `api/v1/accounts/primeiros_passos/testes#update` conversa — repassada a teste.escolher
 - `api/v1/accounts/relationships/configurations#update` configuration — o código não converte nem compara o valor
 - `api/v1/accounts/relationships/values#update` field — o código não converte nem compara o valor
 - `api/v1/accounts/seus_posts_cuidado#criar_agente` arquivo — o código não converte nem compara o valor
@@ -239,8 +246,8 @@ O Guia recusa parâmetro que a leitura não lê. Leitura sem lista conhecida nã
 
 | | Leituras |
 |---|---|
-| No catálogo | 514 |
-| Com parâmetros conhecidos | 468 |
+| No catálogo | 515 |
+| Com parâmetros conhecidos | 469 |
 | Sem parâmetros conhecidos | 46 |
 
 ### Leituras sem parâmetros conhecidos
