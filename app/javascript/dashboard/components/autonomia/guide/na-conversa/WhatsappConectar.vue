@@ -214,7 +214,7 @@ const CODIGO =
       </p>
       <PedirAoSuporte
         principal
-        class="mt-4 [&_button]:w-full"
+        class="mt-4 [&_button]:w-full [&_button]:!rounded-lg [&_button]:!font-normal"
         :motivo="DO_NOSSO_LADO[tela]"
         :caixa="inbox"
         :rotulo="daJornada('NOSSO_LADO.SUPORTE')"
@@ -419,7 +419,7 @@ const CODIGO =
         </template>
         <template v-else>
           <PassosDoCartao class="mt-3" :passos="passos('PASSO_CODIGO', 2)" />
-          <p class="-mb-2 flex flex-wrap gap-x-6">
+          <div class="-mb-2 flex flex-wrap gap-x-6">
             <LinkDaCena
               :rotulo="daJornada('CODIGO.NAO_CHEGOU')"
               @click="modo = 'aviso'"
@@ -428,7 +428,7 @@ const CODIGO =
               :rotulo="daJornada('VOLTAR_AO_QR')"
               @click="modo = 'qr'"
             />
-          </p>
+          </div>
         </template>
       </template>
     </template>

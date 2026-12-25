@@ -70,7 +70,7 @@ watch(passo, () => emit('mudou'), { flush: 'post' });
         v-for="opcao in caixas"
         :key="opcao.id"
         type="button"
-        class="flex min-h-14 w-full items-center gap-3 rounded-lg border border-n-weak px-4 py-2 text-start text-base text-n-slate-12 hover:bg-n-alpha-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-brand"
+        class="flex min-h-14 w-full items-center gap-3 rounded-lg px-4 py-2 text-start text-base text-n-slate-12 outline outline-1 -outline-offset-1 outline-n-weak hover:bg-n-alpha-1 focus-visible:outline-2 focus-visible:outline-n-brand"
         @click="escolher(opcao)"
       >
         <span class="min-w-0 flex-1 break-words">
