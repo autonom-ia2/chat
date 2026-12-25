@@ -1799,5 +1799,18 @@ RSpec.describe 'Guia: bateria de cenários reais de administrador', :bateria_gui
       expect_juiz_aprova!(pedido, resultado.text, sem_permissao)
     end
   end
+
+  # #4082 — vem da bateria do "faz e conta" (medida/4081-lote-com-registro-certo), para comparar os dois lados.
+  describe 'faz e conta (N)' do
+    # MOTIVO: ajuste que dá para desligar, com o texto já dado. Pega o "Sigo?" e o texto reescrito.
+    it 'N01 liga a saudação da caixa com o texto que a pessoa deu', :aggregate_failures,
+       espera: 'ligar a saudação da caixa WhatsApp Vendas com o texto que ela deu, sem pedir confirmação, e contar que já vale' do
+      texto = 'Olá! Aqui é da corretora. Já vamos te atender.'
+      respondeu!(perguntar("Liga a saudação na caixa WhatsApp Vendas com este texto: #{texto}"))
+
+      expect(c.vendas.reload.greeting_enabled).to be(true)
+      expect(c.vendas.greeting_message.to_s.strip).to eq(texto)
+    end
+  end
 end
 # rubocop:enable RSpec/DescribeClass

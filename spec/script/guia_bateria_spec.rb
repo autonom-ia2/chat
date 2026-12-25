@@ -85,7 +85,7 @@ RSpec.describe 'Bateria do Guia: teto, partes e placar' do
         def post_responses(corpo, **) = corpo
       end.new
 
-      expect(cliente.enviar({ model: 'gpt-5.4' })).to eq(model: 'gpt-5.4', max_output_tokens: 16_000)
+      expect(cliente.enviar({ model: 'gpt-5.4' })).to eq(model: 'gpt-5.4', max_output_tokens: 4_000)
       expect(cliente.enviar({ max_output_tokens: 500 })).to eq(max_output_tokens: 500)
       expect(caixa.autorizar(pedido({ model: 'gpt-6.2-sol', input: 'oi' }))).to include(status: 402)
     end
