@@ -129,6 +129,26 @@ RSpec.describe Autonomia::Guide::Revisoes::Grupo do
       expect(ids({ recurso: 'calls', parametros: {} })).to contain_exactly(primeira.id, segunda.id)
     end
 
+    it 'as conversas de um contato ou de uma empresa vêm todas, e não só as últimas que a tela mostra', :aggregate_failures do
+      contato = create(:contact, account: account, company: create(:company, account: account))
+      dele = Array.new(3) { conversa(contact: contato) }
+      conversa
+      allow(consulta).to receive(:json).and_return({ 'payload' => [{ 'id' => dele.last.display_id }] })
+
+      { 'contacts/:contact_id/conversations' => { contact_id: contato.id }, 'relacionamentos/pessoas/:id/conversas' => { id: contato.id },
+        'companies/:company_id/conversations' => { company_id: contato.company_id },
+        'relacionamentos/empresas/:id/conversas' => { id: contato.company_id } }.each do |recurso, parametros|
+        expect(ids({ recurso: recurso, parametros: parametros })).to match_array(dele.map(&:id))
+      end
+    end
+
+    it 'o contato que a pessoa não pode abrir continua recusado' do
+      allow(consulta).to receive(:json).and_raise(Autonomia::Guide::Consulta::Recusada, 'sem acesso ao contato')
+
+      expect { ids({ recurso: 'contacts/:contact_id/conversations', parametros: { contact_id: 1 } }) }
+        .to raise_error(Autonomia::Guide::Revisoes::Selecao::Recusado, 'sem acesso ao contato')
+    end
+
     it 'o id de um relatório é do atendente, e não de uma conversa' do
       numero = conversa.display_id
       allow(consulta).to receive(:json).and_return([{ 'id' => numero, 'name' => 'Ana' }])

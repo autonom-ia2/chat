@@ -2,7 +2,8 @@
 # permissão da pessoa. "As sem resposta", "as do vendedor X", "as que vieram do anúncio Y".
 #
 # A lista de Conversas, o filtro avançado e a Lista do CRM vão direto ao banco, numa consulta só. As outras leituras
-# (ligações, notas, conversas de um contato) são lidas página a página, e o número da conversa sai de cada item.
+# (ligações, notas) são lidas página a página, e o número da conversa sai de cada item. As conversas de um contato ou de uma
+# empresa também vão ao banco: a tela mostra só as últimas 20 ou 25, e a leitura é de todas.
 class Autonomia::Guide::Revisoes::Grupo
   Recusado = Class.new(StandardError)
 
@@ -10,8 +11,10 @@ class Autonomia::Guide::Revisoes::Grupo
   FILTRO = 'conversations/filter'.freeze
   CARDS = 'crm/cards'.freeze
   # Nestas, o item é a conversa, e o id dele é o número da tela. Nas outras o id é de outra coisa: num relatório, do atendente.
-  DE_CONVERSAS = %w[contacts/:contact_id/conversations companies/:company_id/conversations search/conversations
-                    relacionamentos/empresas/:id/conversas relacionamentos/pessoas/:id/conversas].freeze
+  DE_CONVERSAS = %w[contacts/:contact_id/conversations search/conversations].freeze
+  # A leitura -> o parâmetro dela que diz de quem são as conversas.
+  DO_CONTATO = { 'contacts/:contact_id/conversations' => 'contact_id', 'relacionamentos/pessoas/:id/conversas' => 'id' }.freeze
+  DA_EMPRESA = { 'companies/:company_id/conversations' => 'company_id', 'relacionamentos/empresas/:id/conversas' => 'id' }.freeze
   VALORES = ::Autonomia::Guide::Revisoes::ValoresDosFiltros
   DENTRO = %w[conversation source_conversation].freeze
   # Tempo para começar a ler mais uma página: a pessoa está esperando a resposta.
@@ -55,8 +58,23 @@ class Autonomia::Guide::Revisoes::Grupo
     when *LISTAS then ids_de(::Autonomia::Guide::Revisoes::ListaDaTela.new(@user, da_lista).escopo)
     when FILTRO then ids_de(::Autonomia::Guide::Revisoes::FiltroDaTela.new({ payload: condicoes }, @user, @account).escopo)
     when CARDS then cards.conversas_de(cards.da_lista(dos_cards))
-    else @account.conversations.where(display_id: numeros).select(:id)
+    else pessoas ? todas_das(pessoas) : @account.conversations.where(display_id: numeros).select(:id)
     end
+  end
+
+  # Os contatos de quem são as conversas, ou nil nas outras leituras. Com `conversation_id`, a tela traz só as vizinhas dela.
+  def pessoas
+    dados = @parametros.stringify_keys
+    return if dados['conversation_id'].present?
+    return @account.contacts.where(id: dados[DO_CONTATO[@recurso]]).select(:id) if DO_CONTATO.key?(@recurso)
+
+    @account.contacts.where(company_id: dados[DA_EMPRESA[@recurso]]).select(:id) if DA_EMPRESA.key?(@recurso)
+  end
+
+  # A leitura da tela vem antes: é ela que diz se a pessoa pode ver este contato ou esta empresa.
+  def todas_das(pessoas)
+    lista_da(1)
+    ids_de(::Contacts::ConversasLegiveis.call(pessoas, user: @user, account: @account))
   end
 
   def ids_de(escopo) = escopo.except(:includes, :preload, :order).reselect('conversations.id')
