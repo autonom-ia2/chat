@@ -129,11 +129,22 @@ class Autonomia::Guide::Entrega
     end
   end
 
-  # O resumo dos adiados de dias anteriores: um por pessoa, no primeiro pulso do dia.
+  # O gasto de `pessoa` com o Guia fugiu do normal dela (`GastoForaDoNormal`, #4085). A `chave` leva a conta e o dia: um aviso
+  # por pessoa por dia, em cada conta. `quando`: `:hoje` ou `:ontem`. Vai a quem vê os custos da conta: o administrador e a
+  # função com financial_view, como na Gestão de IA.
+  def gasto_fora_do_normal!(pessoa, quando, dia, gasto:, normal:)
+    quem_tem('financial_view').each do |user|
+      entregar(user, chave: "gasto:#{@account.id}:#{user.id}:#{pessoa.id}:#{dia.iso8601}", gravidade: 'agir',
+                     sinal: { 'user_id' => pessoa.id, 'valor' => gasto.round(6), 'media' => normal&.round(6) },
+                     texto: @texto.gasto_fora_do_normal((pessoa.name unless pessoa == user), quando, dia, gasto: gasto, normal: normal))
+    end
+  end
+
+  # O resumo dos adiados de dias anteriores: um por pessoa em cada conta, na primeira passada do dia.
   def resumir_adiados!
     adiados = AVISO.where(account: @account, estado: AVISO::ADIADO).where(created_at: ...@agora.beginning_of_day).includes(:user)
     adiados.group_by(&:user).each do |user, lista|
-      aviso = entregar(user, chave: "#{RESUMO}#{user.id}:#{@agora.to_date.iso8601}", gravidade: 'info',
+      aviso = entregar(user, chave: "#{RESUMO}#{@account.id}:#{user.id}:#{@agora.to_date.iso8601}", gravidade: 'info',
                              sinal: { 'avisos' => lista.map(&:id) }, texto: @texto.resumo(lista))
       AVISO.where(id: lista.map(&:id)).update_all(estado: AVISO::RESUMIDO, updated_at: @agora) if aviso # rubocop:disable Rails/SkipsModelValidations
     end
@@ -156,9 +167,11 @@ class Autonomia::Guide::Entrega
     end.map(&:user)
   end
 
-  def quem_cuida_das_integracoes
+  def quem_cuida_das_integracoes = quem_tem('integration_manage')
+
+  def quem_tem(permissao)
     junto = AccountUser.reflect_on_association(:custom_role) ? %i[user custom_role] : %i[user]
-    @account.account_users.includes(*junto).select { |account_user| account_user.permission_granted?('integration_manage') }.map(&:user)
+    @account.account_users.includes(*junto).select { |account_user| account_user.permission_granted?(permissao) }.map(&:user)
   end
 
   def por_pessoa(sinais)
@@ -214,10 +227,15 @@ class Autonomia::Guide::Entrega
   def na_conversa!(aviso)
     conversa = Autonomia::Guide::Conversa.de(@account, aviso.user).recentes.first ||
                Autonomia::Guide::Conversa.create!(account: @account, user: aviso.user,
-                                                  titulo: Autonomia::Guide::Conversa.titulo_para(aviso.texto))
+                                                  titulo: Autonomia::Guide::Conversa.titulo_para(titulo_de(aviso)))
     aviso.transaction { aviso.update!(turno: Autonomia::Guide::Turno.do_aviso(conversa, aviso)) }
     ActionCableBroadcastJob.perform_later([aviso.user.pubsub_token], EVENTO,
                                           { account_id: @account.id, id: aviso.id, gravidade: aviso.gravidade })
+  end
+
+  # O título fica na lista de conversas: o do aviso com o custo da conta é a pergunta dele, sem o valor (#4085).
+  def titulo_de(aviso)
+    Autonomia::Guide::AcessoDoTurno.marca_do_aviso(aviso).empty? ? aviso.texto : aviso.texto.lines.last
   end
 
   def notificar!(aviso)

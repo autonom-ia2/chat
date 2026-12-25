@@ -109,12 +109,24 @@ class Crm::Numeros::IaNoTime
     conta.atendidas.distinct.limit(MAX_ROBOS).pluck(:sender_id)
   end
 
+  # Só o que a conta paga (#4085), como na Gestão de IA. nil: não se sabe quem pagou nada do mês.
   def custo
-    usd = Crm::AiUsageEvent.for_account(@account.id).where(feature: [FEATURE_RESPOSTA, FEATURE_VOLTA, FEATURE_BUSCA], created_at: @range)
-                           .sum(:cost_estimate).to_d
+    desde = Crm::AiUsageEvent.chave_da_conta_desde(@account.id)
+    usos = Crm::AiUsageEvent.for_account(@account.id).where(feature: [FEATURE_RESPOSTA, FEATURE_VOLTA, FEATURE_BUSCA], created_at: @range)
+    pagos = usos.pagos_pela_conta(desde)
+    sem_saber = usos.sem_saber_quem_pagou(desde).exists?
+    return if sem_saber && pagos.none?
+
+    em_dinheiro(pagos.sum(:cost_estimate).to_d, parcial: sem_saber)
+  end
+
+  # `parcial`: há uso de que não se sabe quem pagou. A tela diz que o custo não inclui todos, e não mostra a média por conversa,
+  # que sairia menor que a real.
+  def em_dinheiro(usd, parcial:)
     taxa = Crm::Ai::ExchangeRate.current[:rate]
     valor, moeda = @moeda == 'BRL' && taxa.present? ? [usd * taxa.to_d, 'BRL'] : [usd, 'USD']
     conversas = conta.respostas_da_ia.where(created_at: @range).distinct.count(:conversation_id)
-    { valor: valor.round(2).to_f, porConversa: conversas.zero? ? nil : (valor / conversas).round(2).to_f, moeda: moeda }
+    por_conversa = (valor / conversas).round(2).to_f unless parcial || conversas.zero?
+    { valor: valor.round(2).to_f, porConversa: por_conversa, moeda: moeda, parcial: parcial }
   end
 end

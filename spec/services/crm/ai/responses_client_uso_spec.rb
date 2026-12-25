@@ -43,6 +43,16 @@ RSpec.describe Crm::Ai::ResponsesClient do
     expect(Crm::Ai::UsageRecorder).to have_received(:record).once
   end
 
+  it 'conta só as buscas cobradas e diz de quem é a chave' do
+    responder_com([respondendo.merge('output' => %w[search search open_page find_in_page].map do |tipo|
+      { 'type' => 'web_search_call', 'action' => { 'type' => tipo } }
+    end)])
+
+    cliente.create(model: 'm', instructions: 'i', input: 'oi')
+
+    expect(Crm::Ai::UsageRecorder).to have_received(:record).with(hash_including(buscas: 2, chave: 'spec'))
+  end
+
   # Ida que volta sem texto foi cobrada pela OpenAI: grava antes de levantar `empty_response`.
   it 'sem ferramentas e com texto vazio, grava uma vez e levanta', :aggregate_failures do
     responder_com([{ 'usage' => uso, 'output' => [] }])

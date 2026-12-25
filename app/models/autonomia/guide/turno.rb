@@ -57,7 +57,8 @@ class Autonomia::Guide::Turno < ApplicationRecord
     # O aviso do Guia (#935) entra na conversa como um turno sem pergunta: o Guia falou primeiro.
     def do_aviso(conversa, aviso)
       create!(conversa: conversa, account_id: conversa.account_id, user_id: conversa.user_id, pedido_id: SecureRandom.uuid,
-              pergunta: '', status: PRONTO, resposta: aviso.texto, diagnostico: { 'aviso_id' => aviso.id })
+              pergunta: '', status: PRONTO, resposta: aviso.texto,
+              diagnostico: { 'aviso_id' => aviso.id }.merge(::Autonomia::Guide::AcessoDoTurno.marca_do_aviso(aviso)))
     end
 
     def abrir(conversa:, pedido_id:, pergunta:, tela:, anexos: [])

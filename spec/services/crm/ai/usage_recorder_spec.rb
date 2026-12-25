@@ -49,6 +49,38 @@ RSpec.describe Crm::Ai::UsageRecorder do
       expect(event.cost_estimate.to_f).to be_within(1e-6).of(0.000524425)
     end
 
+    it 'grava de quem é a chave: a da conta, a nossa, e sempre a nossa no Jev', :aggregate_failures do
+      account, = create_account_and_user
+      gravar = ->(model, chave) { described_class.record(account: account, feature: 'guia', model: model, chave: chave).chave }
+
+      expect(gravar.call('gpt-6-luna', :hook)).to eq('conta')
+      expect(gravar.call('gpt-6-luna', :system)).to eq('plataforma')
+      expect(gravar.call('gpt-6-luna', nil)).to be_nil
+      expect(gravar.call('jev-1.13.0', nil)).to eq('plataforma')
+    end
+
+    it 'nunca grava a origem desconhecida nem a chave em si: o uso fica, sem a marca', :aggregate_failures do
+      account, = create_account_and_user
+      segredo = "sk-proj-#{'x' * 40}"
+
+      [:env, 'outra', segredo, { api_key: segredo, source: :hook }].each do |origem|
+        evento = described_class.record(account: account, feature: 'guia', model: 'gpt-6-luna', chave: origem)
+        expect(evento).to be_persisted
+        expect(evento.chave).to be_nil
+      end
+      expect(Crm::AiUsageEvent.where(account: account).to_json).not_to include(segredo)
+    end
+
+    it 'soma a tarifa de cada busca na internet ao custo dos tokens' do
+      account, = create_account_and_user
+
+      event = described_class.record(account: account, feature: 'guia', model: 'gpt-6-luna', buscas: 3,
+                                     usage: { 'input_tokens' => 1_000_000, 'output_tokens' => 0 })
+
+      # 1M de tokens a US$ 0,10 + 3 buscas a US$ 0,01
+      expect(event.cost_estimate.to_f).to be_within(1e-6).of(0.13)
+    end
+
     it 'defaults cache write tokens to zero when the model does not report them' do
       account, = create_account_and_user
 

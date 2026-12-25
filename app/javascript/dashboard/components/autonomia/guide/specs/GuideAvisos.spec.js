@@ -7,10 +7,13 @@ import { mount, flushPromises } from '@vue/test-utils';
 // tudo de novo (`vi.resetModules`).
 
 const papel = ref('administrator');
+const permissoes = ref([]);
 vi.mock('dashboard/composables/store', () => ({
   useMapGetter: getter => {
     if (getter === 'getCurrentRole') return papel;
     if (getter === 'getCurrentAccountId') return ref(1);
+    if (getter === 'getCurrentUser')
+      return ref({ accounts: [{ id: 1, permissions: permissoes.value }] });
     if (getter === 'accounts/getAccount') {
       return ref(() => ({ autonomia_guide_available: true }));
     }
@@ -156,8 +159,21 @@ describe('avisos do Guia', () => {
       expect(avisos.quantidade.value).toBe(2);
     });
 
+    it('quem vê os custos da conta por função também recebe a contagem', async () => {
+      papel.value = 'agent';
+      permissoes.value = ['financial_view', 'custom_role'];
+      const { API, useAvisosDoGuia } = await carregarModulos();
+      comDoisNovos(API);
+      const avisos = useAvisosDoGuia();
+
+      await avisos.carregar();
+
+      expect(avisos.quantidade.value).toBe(2);
+    });
+
     it('agente comum não busca aviso nenhum', async () => {
       papel.value = 'agent';
+      permissoes.value = ['agent'];
       const { API, useAvisosDoGuia } = await carregarModulos();
       const avisos = useAvisosDoGuia();
 

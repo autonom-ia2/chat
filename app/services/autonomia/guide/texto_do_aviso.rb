@@ -20,7 +20,7 @@ class Autonomia::Guide::TextoDoAviso
 
   def resumo(adiados)
     I18n.with_locale(@locale) do
-      itens = adiados.map { |aviso| "- #{aviso.texto.lines.first.to_s.strip.truncate(140)}" }
+      itens = adiados.map { |aviso| "- #{(gasto_adiado(aviso) || aviso.texto).lines.first.to_s.strip.truncate(140)}" }
       [t('resumo', n: adiados.size), itens.join("\n"), t('pergunta')].join("\n\n")
     end
   end
@@ -72,12 +72,34 @@ class Autonomia::Guide::TextoDoAviso
     I18n.with_locale(@locale) { t(chave, count: dias, data: I18n.l(vence_em, format: t('formato_da_data'))) }
   end
 
+  # `nome`: nil quando o gasto é de quem lê. Em reais, como na tela da Gestão de IA; sem a cotação, em dólar. A pergunta fica em
+  # outro parágrafo: o resumo do dia seguinte copia só o primeiro.
+  def gasto_fora_do_normal(nome, quando, dia, gasto:, normal:)
+    I18n.with_locale(@locale) do
+      quando = t("gasto.#{quando}", data: I18n.l(dia, format: t('gasto.formato_do_dia')))
+      fato = t("gasto.#{normal ? 'fora_do_normal' : 'dia_alto'}", quem: nome || t('gasto.voce'), quando: quando, gasto: dinheiro(gasto),
+                                                                  normal: dinheiro(normal.to_f))
+      [fato, t('gasto.pergunta')].join("\n\n")
+    end
+  end
+
   # Alerta do proxy do WhatsApp (#1516): só nº de caixa/conta, plano e IP mascarado.
   def whatsapp_proxy(codigo, detalhes)
     I18n.with_locale(@locale) { t("whatsapp_proxy.#{codigo}", **detalhes) }
   end
 
   private
+
+  # O aviso de gasto que ficou para o resumo do dia seguinte: o "hoje" dele já passou, e fica só a data (#4085).
+  def gasto_adiado(aviso)
+    return unless aviso.chave.start_with?(::Autonomia::Guide::AcessoDoTurno::AVISO_DO_GASTO)
+
+    pessoa = User.find_by(id: aviso.sinal['user_id'])
+    return if pessoa.nil?
+
+    gasto_fora_do_normal((pessoa.name unless pessoa == aviso.user), :no_dia, Date.iso8601(aviso.chave.split(':').last),
+                         gasto: aviso.sinal['valor'], normal: aviso.sinal['media'])
+  end
 
   # Só vírgula: o `to_sentence` puro cai no inglês em pt_BR.
   def nomes(vigias) = vigias.map { |vigia| "\"#{vigia.nome}\"" }.join(', ')
@@ -98,6 +120,11 @@ class Autonomia::Guide::TextoDoAviso
     return t('linha_acima', **valores, limite: numero(gatilho['acima_de'])) if gatilho.key?('acima_de')
 
     t('linha_abaixo', **valores, limite: numero(gatilho['abaixo_de']))
+  end
+
+  def dinheiro(usd)
+    taxa = ::Crm::Ai::ExchangeRate.current[:rate]
+    taxa ? ::TemplateFields::Format.money(usd * taxa.to_f) : ::TemplateFields::Format.money(usd, 'US$')
   end
 
   def numero(valor)

@@ -1,5 +1,5 @@
 import { fraseDeAgora, rostoDaBarra } from '../rostoDaBarra';
-import { textoParaCliente } from '../mensagemDoCartao';
+import { botoesDoConserto, textoParaCliente } from '../mensagemDoCartao';
 
 describe('rostoDaBarra', () => {
   it.each([
@@ -26,6 +26,18 @@ describe('rostoDaBarra', () => {
 
   it('sem voz, há sempre onde escrever', () => {
     expect(rostoDaBarra({ situacao: 'caiu' }).campo).toBe(true);
+  });
+});
+
+describe('botoesDoConserto', () => {
+  it('a voz diz os botões que estão na tela', () => {
+    const conserto = { rotulo: 'Escolher o número' };
+    const opcoes = [{ rotulo: 'Loja Centro' }, { rotulo: 'Loja Norte' }];
+
+    expect(botoesDoConserto(conserto)).toBe('Escolher o número');
+    expect(botoesDoConserto({ ...conserto, opcoes })).toBe(
+      'Loja Centro", "Loja Norte'
+    );
   });
 });
 

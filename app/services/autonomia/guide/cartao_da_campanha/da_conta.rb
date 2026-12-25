@@ -6,6 +6,7 @@ class Autonomia::Guide::CartaoDaCampanha::DaConta < Autonomia::Guide::CartaoDaCa
   def existe? = campanha.present?
   # Trocar só o nome, ou a hora, não pede para completar o que a pessoa não mexeu: ela confirma o que pediu.
   def pede_publico? = caixa.present? && !no_site? && mexe_em?('audience')
+  def falta_a_caixa? = caixa.nil? && campanha.trigger_rules.blank?
   def pede_mensagem? = mexe_em?('message', 'template_params')
   def por_etiqueta? = publico.nil?
   def ja_marcada? = campanha.persisted?
@@ -17,6 +18,8 @@ class Autonomia::Guide::CartaoDaCampanha::DaConta < Autonomia::Guide::CartaoDaCa
 
   def para_quem
     return visitante if no_site?
+    # Quantas pessoas a etiqueta alcança depende da caixa.
+    return if caixa.nil?
 
     oficial = caixa if tipo == 'Whatsapp'
     return pelas_etiquetas(campanha.audience, caixa: oficial) unless publico

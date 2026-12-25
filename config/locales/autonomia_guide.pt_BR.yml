@@ -140,6 +140,15 @@ pt_BR:
         vigias_desligadas:
           one: 'Desliguei a vigia %{nomes}: não consegui abrir com o seu acesso o que ela acompanhava, e quem criou não é mais administrador.'
           other: 'Desliguei as vigias %{nomes}: não consegui abrir com o seu acesso o que elas acompanhavam, e quem criou não é mais administrador.'
+        gasto:
+          voce: 'Você'
+          formato_do_dia: '%d/%m'
+          hoje: 'hoje (%{data})'
+          ontem: 'ontem (%{data})'
+          no_dia: 'em %{data}'
+          fora_do_normal: '%{quem} gastou %{gasto} com o Guia %{quando}. Nos outros dias, a média é de %{normal}.'
+          dia_alto: '%{quem} gastou %{gasto} com o Guia %{quando}. É um valor alto para um dia.'
+          pergunta: 'Quer ver quanto a conta está gastando com IA?'
         canal_caiu: 'O %{canal} desconectou a caixa "%{caixa}". Até reconectar, as mensagens dela podem não chegar nem sair. Abra a caixa e entre de novo com a mesma conta. Quer que eu mostre como?'
         whatsapp_api_caiu:
           respostas: 'Na caixa "%{caixa}", responder depois de 24 horas voltou a pedir modelo aprovado, porque o celular dela desconectou. O resto funciona. Para voltar, gere um novo QR Code na tela da caixa e leia com esse celular. Quer que eu mostre como?'
@@ -320,6 +329,25 @@ pt_BR:
             rotulo: 'Dizer quem recebe'
             pedido: 'Quero dizer quem recebe esta campanha. Quais públicos e etiquetas eu posso usar?'
             mesmo_assim: 'Agendar mesmo assim'
+          caixa:
+            falta: 'Falta escolher de qual número a campanha sai.'
+            rotulo: 'Escolher o número'
+            pedido: 'Quero escolher de qual número esta campanha sai. Quais eu posso usar?'
+            qual: 'De qual número a campanha sai?'
+            este: 'Quero que esta campanha saia pelo número %{numero}.'
+            com_final: '%{nome}, final %{final}'
+          conectar:
+            falta: 'Falta conectar um número que mande campanhas.'
+            rotulo: 'Conectar um número'
+            pedido: 'Quero conectar um número para mandar esta campanha.'
+          acesso:
+            falta: 'Você ainda não tem acesso ao número que manda campanhas.'
+            rotulo: 'Ver quem pode liberar'
+            pedido: 'Preciso de acesso ao número que manda campanhas. Quem pode liberar para mim?'
+          desligado:
+            falta: 'As campanhas por este número ainda não estão ligadas na sua conta. Quem liga é a nossa equipe.'
+            rotulo: 'Ver como pedir'
+            pedido: 'Quero pedir para a equipe da plataforma ligar as campanhas deste número na minha conta. Como eu peço?'
           mensagem:
             rotulo: 'Completar a mensagem'
             pedido: 'Quero completar a mensagem desta campanha. Me pergunte só o que falta.'
@@ -351,6 +379,14 @@ pt_BR:
           escolhida: 'As outras pessoas recebem a versão %{versao}, que já foi escolhida.'
         todos: '%{pessoas}, de todos os seus contatos'
         menos: 'menos quem tem a etiqueta %{nomes}'
+        sem_conta:
+          linha: '%{quem} (não deu para contar agora)'
+          todos: 'todos os seus contatos'
+          etiquetas:
+            one: 'as pessoas com a etiqueta %{nomes}'
+            other: 'as pessoas com as etiquetas %{nomes}'
+          lista: 'as pessoas da lista desta campanha'
+          faltam: 'as pessoas que ainda não receberam'
         publico: '%{pessoas} do público %{nome}'
         ate_pessoas:
           one: 'até 1 pessoa'
