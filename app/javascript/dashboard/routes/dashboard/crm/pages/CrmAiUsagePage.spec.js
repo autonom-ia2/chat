@@ -662,8 +662,8 @@ describe('CrmAiUsagePage', () => {
       last_days: 30,
       group_by: 'day',
     });
-    expect(wrapper.text()).toContain('Monthly spend');
-    expect(wrapper.text()).toContain('Monthly spend (by day)');
+    expect(wrapper.text()).toContain('Spend in 30 days');
+    expect(wrapper.text()).toContain('Spend in 30 days (by day)');
   });
 
   // #2000 — o "IA vs humano" saiu de Números e virou esta frase, sobre todos os funis que a pessoa vê.

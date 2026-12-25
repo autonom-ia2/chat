@@ -190,7 +190,7 @@
       "SPEND_BY_PERIOD": {
         "TODAY": "Today's spend",
         "WEEK": "Weekly spend",
-        "MONTH": "Monthly spend"
+        "MONTH": "Spend in 30 days"
       },
       "SPEND_INFO": "How much the AI uses your account paid for cost in this period.",
       "USAGE": "AI uses",
@@ -206,7 +206,7 @@
       "SPEND_BY_PERIOD": {
         "TODAY": "Spend today (by hour)",
         "WEEK": "Weekly spend (by day)",
-        "MONTH": "Monthly spend (by day)"
+        "MONTH": "Spend in 30 days (by day)"
       },
       "HISTORY": "Usage history"
     },
@@ -226,7 +226,7 @@
     },
     "TABLE_NOTICE": "We only show usage. Conversation content never appears here.",
     "LESS_THAN": "less than {value}",
-    "RATE_UNAVAILABLE": "BRL exchange rate is unavailable right now; showing values in USD.",
+    "RATE_UNAVAILABLE": "The exchange rate to reais is not available right now. Amounts are in dollars.",
     "RESOURCE_FALLBACK": "Other",
     "IA_VS_HUMANO": {
       "TITULO": "What the AI did in the pipeline",
@@ -246,7 +246,7 @@
       "SERIE": {
         "TODAY": "Uses per hour today",
         "WEEK": "Uses per day this week",
-        "MONTH": "Uses per day this month"
+        "MONTH": "Uses per day in 30 days"
       }
     }
   },
