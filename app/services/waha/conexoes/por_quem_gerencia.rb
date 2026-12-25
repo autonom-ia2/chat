@@ -66,15 +66,16 @@ class Waha::Conexoes::PorQuemGerencia
     DE_PE.include?(status) && !presa?(status)
   end
 
-  # Não sai disso sozinha, e ninguém está reconectando (#4253): com o conector desligado, nada chega; numa queda confirmada, a sessão
-  # que perdeu a internet fica ligando sem fim. É o que as telas mostram como desconectado (ConectorDaCaixa#stuck?).
+  # Não sai disso sozinha (#4253): com o conector desligado, nada chega; a sessão que perdeu a internet fica ligando sem fim, numa
+  # queda confirmada ou depois de um pedido que já teve tempo (Pedido#demorando?). O pedido novo e o de um membro seguem o curso deles.
   def presa?(status)
-    return false if @pedido.atual
+    pedido = @pedido.atual.to_h
+    return false if pedido['papel'] == Pedido::MEMBRO || !@pedido.demorando?
 
     conexao = Waha::Conexao.abertas.find_by(inbox_id: @inbox.id)
     return false if conexao.nil?
 
-    conexao.conector_desligado_em.present? || (status == Waha::Conexoes::Reconexao::LIGANDO && conexao.queda?)
+    conexao.conector_desligado_em.present? || (status == Waha::Conexoes::Reconexao::LIGANDO && (pedido.present? || conexao.queda?))
   end
 
   def assumir!(user)
