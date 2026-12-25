@@ -154,11 +154,11 @@ class Autonomia::Guide::Acoes
     garantir_permitida!(acao, dados)
     caminho = montar_caminho(acao, dados)
     conferencia = conferir_corpo!(acao, dados)
-    ao_ligar = aviso_ao_ligar(acao, dados, conferencia)
+    de_antes = aviso_de_antes(acao, dados, conferencia)
     saiu = true
     resposta = requisitar(verbo_de(acao), caminho, conferencia.corpo)
 
-    return concluida(acao, dados, resposta, conferencia, ao_ligar) if sucesso?(resposta)
+    return concluida(acao, dados, resposta, conferencia, de_antes) if sucesso?(resposta)
 
     ::Autonomia::Guide::RecusaDaPlataforma.new(acao, resposta).resultado
   rescue Recusada
@@ -182,15 +182,17 @@ class Autonomia::Guide::Acoes
       ::Autonomia::Guide::RenovacaoGanha.aviso(@account, acao, dados, { user: @user, account: @account, account_user: @account_user })
   end
 
-  def aviso_ao_ligar(acao, dados, conferencia)
-    ::Autonomia::Guide::LigaComEnvio.aviso(@account, acao.to_s, dados.merge(corpo: conferencia.corpo))
+  # O fato que se lê antes de executar e vai junto do "feito": depois, a automação já está ligada e a conversa já é de outro.
+  def aviso_de_antes(acao, dados, conferencia)
+    ::Autonomia::Guide::LigaComEnvio.aviso(@account, acao.to_s, dados.merge(corpo: conferencia.corpo)) ||
+      ::Autonomia::Guide::ForaDaCaixa.aviso(@account, @user, acao, dados[:caminho], conferencia.valores)
   end
 
-  def concluida(acao, dados, resposta, conferencia, ao_ligar)
+  def concluida(acao, dados, resposta, conferencia, de_antes)
     registro = identificador(resposta)
     auditar(acao, dados, registro)
     descartadas = ::Autonomia::Guide::Formatos::Retorno.new(acao, resposta).descartadas(conferencia)
-    avisos = [descartadas, relido(acao, dados, resposta, conferencia), ao_ligar]
+    avisos = [descartadas, relido(acao, dados, resposta, conferencia), de_antes]
     Resultado.new(ok: true, mensagem: traduzir('done'), registro: registro, corpo: resposta.corpo, aviso: avisos.compact.join(' ').presence)
   end
 
