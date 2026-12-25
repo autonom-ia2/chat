@@ -52,6 +52,7 @@ RSpec.describe 'Autonomia passagem, por função', type: :request do
   end
 
   it 'cuidando dos funis, mas não da IA do CRM, também não escolhe na conta sem funil' do
+    account.crm_pipeline_inboxes.destroy_all
     account.crm_pipelines.destroy_all
     headers = com_a_funcao('autonomia_view', 'autonomia_manage', 'crm_view', 'crm_manage_pipelines')
 

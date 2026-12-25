@@ -42,15 +42,18 @@ class Crm::Entrega::PassagemDaCaixa
   def account = inbox.account
 
   def passa?(entrada)
+    return false if entrada.etapa.nil? # funil sem etapa: o card não nasce
+
     Crm::Ai::Config.pipeline_ai_enabled?(entrada.pipeline) && regra(entrada)[:enabled] && quem_cuida(entrada.pipeline.id).any?
   end
 
+  # Também com a IA do funil desligada: é o funil dele, e a escolha feita na página dele não pode cair no de outro agente.
   def da_area
     return [] if Crm::Ai::Config.agent_inbox_for(inbox: inbox, agent: @agente).nil?
+    return [] unless account.crm_inbox_settings.exists?(inbox_id: inbox.id, crm_enabled: true)
 
-    linhas = Crm::InboxAiAgent.where(account_id: account.id, inbox_id: inbox.id, autonomia_agent_id: @agente.id)
-    account.crm_pipelines.active.where(id: linhas.select(:pipeline_id)).order(:position, :id)
-           .select { |funil| Crm::Ai::Config.funil_de_destino?(funil, inbox) }.map { |funil| pela_primeira_etapa(funil) }
+    da_caixa.where(id: Crm::InboxAiAgent.where(inbox_id: inbox.id, autonomia_agent_id: @agente.id).select(:pipeline_id))
+            .map { |funil| pela_primeira_etapa(funil) }
   end
 
   def do_card
@@ -63,8 +66,11 @@ class Crm::Entrega::PassagemDaCaixa
   def pelo_assunto
     return [] unless account.crm_inbox_settings.subject_ai_auto.exists?(inbox_id: inbox.id, crm_enabled: true)
 
+    da_caixa.select { |funil| Crm::Subjects.ia_do_funil?(funil) }.map { |funil| pela_primeira_etapa(funil) }.select(&:etapa)
+  end
+
+  def da_caixa
     account.crm_pipelines.active.where(id: account.crm_pipeline_inboxes.where(inbox_id: inbox.id).select(:pipeline_id)).order(:position, :id)
-           .select { |funil| Crm::Subjects.ia_do_funil?(funil) }.map { |funil| pela_primeira_etapa(funil) }
   end
 
   def pela_primeira_etapa(funil) = Entrada.new(funil, Crm::Subjects::Etapa.primeira(funil))

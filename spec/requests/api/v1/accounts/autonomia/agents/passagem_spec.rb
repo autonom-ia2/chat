@@ -4,7 +4,7 @@ require 'rails_helper'
 # que falta (funil, caixa, passagem e pessoa) num pedido só.
 RSpec.describe 'Autonomia passagem', type: :request do
   let(:account) { create(:account, locale: 'pt_BR', internal_attributes: { 'autonomia_agents_enabled' => true }) }
-  let(:rita) { create(:user, account: account, role: :administrator, name: 'Rita Lopes') }
+  let(:rita) { create(:user, account: account, role: :administrator, name: 'Rita Lopes', display_name: 'Rita Lopes') }
   let(:ana) { create_crm_agent(account: account, name: 'Ana Souza').first }
   let(:whatsapp) { create_crm_inbox(account: account, name: 'WhatsApp', members: [rita, ana]) }
   let(:clara) { agente('Clara') }
@@ -55,6 +55,15 @@ RSpec.describe 'Autonomia passagem', type: :request do
   def nova_conversa(caixa = whatsapp)
     create_crm_conversation(account: account, inbox: caixa, contact: create(:contact, account: account)).tap do |conversa|
       Crm::Conversations::CardSyncer.new(conversation: conversa).perform
+    end
+  end
+
+  # Um agente da equipe na caixa, que cuida do `funil`.
+  def da_equipe!(nome, caixa, funil)
+    agente(nome).tap do |agent|
+      espelho = create(:agent_bot, account: account, name: nome, outgoing_url: nil)
+      Autonomia::Agents::AgentInbox.create!(agent: agent, inbox: caixa, account: account, agent_bot: espelho, papel: 'area')
+      Crm::InboxAiAgent.create!(account: account, inbox: caixa, pipeline: funil, agent: agent)
     end
   end
 
@@ -120,17 +129,34 @@ RSpec.describe 'Autonomia passagem', type: :request do
       funil!(whatsapp, handoff: { 'enabled' => true, 'pool_type' => 'user', 'pool_id' => ana.id })
       Crm::InboxSetting.create!(account: account, inbox: whatsapp, crm_enabled: true, auto_create_card: true)
       suporte = funil!(whatsapp, nome: 'Suporte', handoff: { 'enabled' => false })
-      leo = agente('Léo')
-      espelho = create(:agent_bot, account: account, name: 'Léo', outgoing_url: nil)
-      Autonomia::Agents::AgentInbox.create!(agent: leo, inbox: whatsapp, account: account, agent_bot: espelho, papel: 'area')
-      Crm::InboxAiAgent.create!(account: account, inbox: whatsapp, pipeline: suporte, agent: leo)
-
+      leo = da_equipe!('Léo', whatsapp, suporte)
       expect(ler['passa']).to be(true)
+      expect(ler(agent: leo)['passa']).to be(false)
+
+      suporte.update!(metadata: { 'ai' => { 'enabled' => false } })
       expect(ler(agent: leo)['passa']).to be(false)
 
       put caminho(leo), params: { user_id: rita.id }, headers: rita.create_new_auth_token, as: :json
       expect(regra(suporte)).to include('enabled' => true, 'pool_id' => rita.id)
       expect(ler['quem']).to eq('id' => ana.id, 'name' => 'Ana Souza')
+    end
+
+    it 'agente de IA que recebe: aparece só enquanto recebe mesmo, e completa o canal que falta' do
+      Autonomia::Agents::Fase2.ligar!(account)
+      vendas = funil!(whatsapp)
+      leo = da_equipe!('Léo', whatsapp, funil!(whatsapp, nome: 'Suporte'))
+      vendas.update!(metadata: { 'ai' => { 'enabled' => true, 'handoff' => { 'enabled' => true, 'pool_type' => 'ai_agent', 'pool_id' => leo.id } } })
+      expect(ler).to include('passa' => true, 'quem' => { 'name' => 'Léo' })
+
+      site = create_crm_inbox(account: account, name: 'Site', members: [ana])
+      atende!(site)
+      do_site = funil!(site, nome: 'Site')
+      expect(ler).to include('passa' => false, 'sem_aviso' => ['Site'], 'quem' => { 'name' => 'Léo' })
+      expect(escolher(manter: true)['passa']).to be(true)
+      expect([regra(vendas), regra(do_site)]).to all(include('pool_type' => 'ai_agent', 'pool_id' => leo.id))
+
+      leo.update!(status: :paused)
+      expect(ler).to include('passa' => true, 'quem' => nil)
     end
 
     it 'quem recebia e saiu da caixa não aparece mais: vai para alguém da equipe' do
@@ -231,6 +257,26 @@ RSpec.describe 'Autonomia passagem', type: :request do
       expect(account.crm_pipelines.count).to eq(1)
       expect(regra(funil)).to include('enabled' => true, 'trigger' => 'O cliente quer desconto', 'handoff_mode' => 'r3_invite',
                                       'pool_type' => 'user', 'pool_id' => ana.id)
+    end
+
+    it 'avisa também o canal em que a IA de assunto leva a conversa para o mesmo funil' do
+      funil = funil!(whatsapp)
+      site = create_crm_inbox(account: account, name: 'Site')
+      Crm::PipelineInbox.create!(account: account, pipeline: funil, inbox: site, auto_create_card: false, created_by: rita)
+      expect(ler['tambem']).to eq([])
+
+      Crm::InboxSetting.create!(account: account, inbox: site, crm_enabled: true, auto_create_card: false, subject_ai_mode: :auto)
+      expect(ler['tambem']).to eq(['Site'])
+    end
+
+    it 'funil sem etapa não passa a conversa, e escolher cria as etapas' do
+      funil = funil!(whatsapp, handoff: { 'enabled' => true })
+      funil.pipeline_inboxes.sole.update!(default_stage: nil)
+      funil.stages.destroy_all
+      expect(ler['passa']).to be(false)
+
+      expect(escolher['passa']).to be(true)
+      expect(funil.stages.count).to eq(4)
     end
 
     it 'a etapa de entrada com regra própria não deixa a escolha sem efeito' do

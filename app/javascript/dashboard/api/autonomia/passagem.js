@@ -16,6 +16,11 @@ class AutonomiaPassagemAPI extends ApiClient {
   escolher(agentId, userId = null) {
     return axios.put(`${this.url}/${agentId}/passagem`, { user_id: userId });
   }
+
+  // O agente de IA que já recebe em parte dos canais, nos outros também.
+  manter(agentId) {
+    return axios.put(`${this.url}/${agentId}/passagem`, { manter: true });
+  }
 }
 
 export default new AutonomiaPassagemAPI();

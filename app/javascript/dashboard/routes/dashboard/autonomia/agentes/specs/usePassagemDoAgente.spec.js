@@ -2,7 +2,11 @@ import { ref } from 'vue';
 import { flushPromises } from '@vue/test-utils';
 import { usePassagemDoAgente } from '../composables/usePassagemDoAgente';
 
-const api = vi.hoisted(() => ({ ler: vi.fn(), escolher: vi.fn() }));
+const api = vi.hoisted(() => ({
+  ler: vi.fn(),
+  escolher: vi.fn(),
+  manter: vi.fn(),
+}));
 vi.mock('dashboard/api/autonomia/passagem', () => ({ default: api }));
 vi.mock('dashboard/composables', () => ({ useAlert: vi.fn() }));
 vi.mock('dashboard/composables/store', async () => {
@@ -85,6 +89,18 @@ describe('usePassagemDoAgente', () => {
     });
     expect(passagem.inicial.value).toBe(4);
     expect(passagem.semAviso.value).toEqual(['Site']);
+  });
+
+  it('completes the missing channels with the AI agent that already receives', async () => {
+    const passagem = await ler({
+      passa: false,
+      quem: { name: 'Léo' },
+      sem_aviso: ['Site'],
+    });
+    api.manter.mockResolvedValue({ data: { passa: true } });
+    await passagem.salvar('atual');
+    expect(api.manter).toHaveBeenCalledWith(7);
+    expect(passagem.passa.value).toBe(true);
   });
 
   it('drops the reading of the previous agent as soon as the agent changes', async () => {

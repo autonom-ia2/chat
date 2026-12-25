@@ -25199,6 +25199,10 @@
   },
   "PUT autonomia/agents/:agent_id/passagem": {
     "campos": {
+      "manter": {
+        "tipo": "booleano",
+        "tipo_pela_leitura": "uso"
+      },
       "user_id": {
         "tipo": "inteiro",
         "tipo_pela_leitura": "uso"

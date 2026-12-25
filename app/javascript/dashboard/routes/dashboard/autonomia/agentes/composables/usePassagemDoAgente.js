@@ -5,7 +5,7 @@ import { useAlert } from 'dashboard/composables';
 import AutonomiaPassagemAPI from 'dashboard/api/autonomia/passagem';
 
 export const EQUIPE = 'equipe';
-// Quem recebe hoje e não é uma pessoa da lista (um agente de IA): aparece marcado, e salvar sem trocar não muda nada.
+// Quem recebe hoje e não é uma pessoa da lista (um agente de IA): aparece marcado, e salvar sem trocar não o tira.
 export const ATUAL = 'atual';
 
 // #4229 — a tela só diz que o agente passa a conversa quando isso acontece de verdade (`passa`). Quando não acontece,
@@ -105,17 +105,20 @@ export function usePassagemDoAgente(agenteId, { nome, focar }) {
 
   const salvar = async escolha => {
     if (salvando.value) return;
-    if (escolha === ATUAL) {
+    if (escolha === ATUAL && passa.value) {
       fechar();
       return;
     }
     salvando.value = true;
     falhou.value = false;
     try {
-      const { data } = await AutonomiaPassagemAPI.escolher(
-        agenteId.value,
-        escolha === EQUIPE ? null : escolha
-      );
+      const { data } =
+        escolha === ATUAL
+          ? await AutonomiaPassagemAPI.manter(agenteId.value)
+          : await AutonomiaPassagemAPI.escolher(
+              agenteId.value,
+              escolha === EQUIPE ? null : escolha
+            );
       leitura.value = data;
       fechar();
       useAlert(t(`${NS}.SALVO`));

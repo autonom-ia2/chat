@@ -39,6 +39,16 @@ class Autonomia::Agents::PassagemDoAgente
     @pessoas ||= em_ordem(administrador? ? alcancaveis : em_todos)
   end
 
+  # O agente de IA que recebe a conversa, nos canais que já passam. A mesma regra da entrega (Crm::Entrega::ParaIa): parado,
+  # fora do canal ou o próprio agente, não recebe, e a conversa vai para alguém da equipe.
+  def agente_de_ia
+    tipo, id = destino_unico
+    return if tipo != 'ai_agent' || id == @agent.id
+
+    passagens.select(&:acontece?).map { |passagem| ::Autonomia::Agents::PassarParaIa.destinos_na_caixa(passagem.inbox) }
+             .reduce(:&)&.find { |agente| agente.id == id }
+  end
+
   def inboxes = passagens.map(&:inbox)
 
   private
@@ -82,10 +92,9 @@ class Autonomia::Agents::PassagemDoAgente
     return unless so_informa?
 
     tipo, id = destino_unico
-    case tipo
-    when 'user' then quem_e(id)
-    when 'ai_agent' then agente_de_ia(id) if passa
-    end
+    return quem_e(id) if tipo == 'user'
+
+    { name: agente_de_ia.name } if agente_de_ia
   end
 
   def destino_unico
@@ -98,11 +107,6 @@ class Autonomia::Agents::PassagemDoAgente
   def quem_e(id)
     user = (passa ? em_todos : pessoas).find { |candidato| candidato.id == id }
     pessoa(user) if user
-  end
-
-  def agente_de_ia(id)
-    agente = ::Autonomia::Agents::Agent.kept.find_by(account_id: @account.id, id: id)
-    { name: agente.name } if agente
   end
 
   def pessoa(user) = { id: user.id, name: user.available_name }
@@ -151,10 +155,11 @@ class Autonomia::Agents::PassagemDoAgente
     @funis_alvo ||= passagens.flat_map { |passagem| funis_de(passagem) }.uniq
   end
 
-  # A passagem é do funil inteiro: a escolha vale também para os outros canais dele.
+  # A passagem é do funil inteiro: a escolha vale também para os outros canais em que a conversa cai nele.
   def tambem
-    @account.inboxes.where(id: ::Crm::PipelineInbox.where(pipeline_id: funis_alvo.map(&:id), auto_create_card: true).select(:inbox_id))
-            .where.not(id: inboxes.map(&:id)).order(:name, :id).pluck(:name)
+    @account.inboxes.where(id: ::Crm::PipelineInbox.where(pipeline_id: funis_alvo.map(&:id)).select(:inbox_id))
+            .where.not(id: inboxes.map(&:id)).order(:name, :id)
+            .select { |inbox| ::Crm::Entrega::PassagemDaCaixa.new(inbox).entradas.map(&:pipeline).intersect?(funis_alvo) }.map(&:name)
   end
 
   # O que falta também precisa ser dele: ligar o canal a um funil, e pôr gente num canal sem ninguém.
