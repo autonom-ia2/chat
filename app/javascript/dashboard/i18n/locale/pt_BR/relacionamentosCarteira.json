@@ -238,7 +238,8 @@
         "DESFAZER": "Desfazer",
         "PALAVRAS_ENVIADAS": "Mensagem enviada na conversa.",
         "PROPOSTA_ENVIADA": "Proposta enviada ao cliente.",
-        "NAO_PODE_ENVIAR_A_PROPOSTA": "Você não pode enviar esta proposta. Quem envia precisa poder alterar a pessoa e ver o card da renovação no CRM."
+        "NAO_PODE_ENVIAR_A_PROPOSTA": "Você não pode enviar esta proposta. Quem envia precisa poder alterar a pessoa e ver o card da renovação no CRM.",
+        "E_A_APOLICE": "Certo, é a apólice. O agente vai tentar responder com ela. O que ele não souber, a equipe responde."
       },
       "DADOS": {
         "TITULO": "Dados do seguro",
@@ -285,7 +286,8 @@
         "MAIS": "Mais opções deste seguro",
         "APAGAR_DE_FORA": "Apagar este seguro",
         "ENVIAR_PROPOSTA": "Enviar proposta",
-        "ENVIAR_DE_NOVO": "Enviar de novo"
+        "ENVIAR_DE_NOVO": "Enviar de novo",
+        "E_A_APOLICE": "É a apólice"
       },
       "SEM_CONVERSA": "Vocês ainda não conversaram por aqui. O telefone está na ficha.",
       "CONVERSAS_NAO_LIDAS": "Não consegui ver as conversas dessa pessoa agora. Tente de novo."
@@ -712,8 +714,8 @@
           "APOIO": "O número dele já é de outro seguro. Guarde aqui o PDF certo."
         },
         "NAO_E_APOLICE": {
-          "TITULO": "Este PDF não parece ser uma apólice",
-          "APOIO": "Guarde aqui o PDF certo."
+          "TITULO": "Este PDF é a apólice?",
+          "APOIO": "Fiquei em dúvida. Por isso o agente ainda não responde sobre as coberturas."
         },
         "NO_CADASTRO": "No cadastro",
         "NO_PDF": "No PDF",
@@ -738,7 +740,13 @@
       "DO_CELULAR": "Escolher do celular",
       "DO_COMPUTADOR": "Escolher do computador",
       "ESCOLHER_VARIOS": "Escolher os PDFs",
-      "OU": "ou"
+      "OU": "ou",
+      "AINDA_LENDO": "Ainda estou lendo o PDF. Deixe esta janela aberta até eu terminar.",
+      "DUVIDA": {
+        "TITULO": "Este PDF é a apólice?",
+        "APOIO": "Fiquei em dúvida. Se for, eu guardo e o agente tenta responder ao cliente com ele. O que ele não souber, a equipe responde.",
+        "GUARDAR": "É a apólice, guardar"
+      }
     },
     "RECUSAS": {
       "FALTA_NUMERO": "Falta o número da apólice. Escreva o número e salve de novo.",
@@ -940,8 +948,7 @@
       },
       "CONFERIR": {
         "ENTRAM": "{seguros} seguros prontos para entrar, de {pessoas} pessoas.",
-        "PRECISAM": "{n} precisam de você",
-        "RECUSADOS": "{n} não são apólices",
+        "PRECISAM": "{n} precisa de você | {n} precisam de você",
         "NAO_LEU": "{n} não deram para ler",
         "FORA": "{n} deixados de fora",
         "TRAZER": "Trazer {count} seguro dos PDFs | Trazer {count} seguros dos PDFs",
@@ -973,12 +980,16 @@
           "NAO_E_DO_CLIENTE": "Não, não é do cliente"
         },
         "ESTADO": {
-          "RECUSADO": "Este PDF não é uma apólice de seguro. Ele não entra.",
           "FALHOU": "Não consegui ler este PDF. Envie este PDF outra vez, ou peça à seguradora o PDF da apólice, não a cópia escaneada.",
           "FORA": "Deixado de fora. Ele não entra.",
           "NAO_ENTROU": "Este seguro não entrou. Ele pode já estar guardado de outro jeito: confira na lista de seguros. Se não estiver lá, envie este PDF outra vez.",
           "LENDO": "Ainda lendo.",
           "TRAZIDO": "Trazido."
+        },
+        "DUVIDA": {
+          "TITULO": "Este PDF é a apólice?",
+          "APOIO": "Fiquei em dúvida. Se for, preencha os dados e ele entra junto com os outros.",
+          "PREENCHER": "É a apólice, preencher os dados"
         }
       },
       "HISTORICO": {
@@ -1188,6 +1199,12 @@
         "AVISO": "O seguro e o PDF dele saem da ficha e não voltam. Se precisar dele depois, guarde de novo.",
         "CONFIRMAR": "Apagar o seguro",
         "VOLTAR": "Voltar"
+      },
+      "AINDA_LENDO": "Ainda estou lendo o PDF.",
+      "DUVIDA": {
+        "TITULO": "Este PDF é a apólice?",
+        "APOIO": "Fiquei em dúvida. Se for, você me diz o tipo, a seguradora e quando termina, e eu guardo.",
+        "E_A_APOLICE": "É a apólice"
       }
     },
     "PALAVRAS": {

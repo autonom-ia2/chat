@@ -238,7 +238,8 @@
         "DESFAZER": "Undo",
         "PALAVRAS_ENVIADAS": "Message sent in the conversation.",
         "PROPOSTA_ENVIADA": "Proposal sent to the client.",
-        "NAO_PODE_ENVIAR_A_PROPOSTA": "You cannot send this proposal. Whoever sends it must be able to change the person and see the renewal card in the CRM."
+        "NAO_PODE_ENVIAR_A_PROPOSTA": "You cannot send this proposal. Whoever sends it must be able to change the person and see the renewal card in the CRM.",
+        "E_A_APOLICE": "Got it, it is the policy. The agent will try to answer with it. What it does not know, the team answers."
       },
       "DADOS": {
         "TITULO": "Policy details",
@@ -285,7 +286,8 @@
         "MAIS": "More options for this policy",
         "APAGAR_DE_FORA": "Delete this policy",
         "ENVIAR_PROPOSTA": "Send proposal",
-        "ENVIAR_DE_NOVO": "Send again"
+        "ENVIAR_DE_NOVO": "Send again",
+        "E_A_APOLICE": "It is the policy"
       },
       "SEM_CONVERSA": "You have not talked here yet. The phone number is on the person’s page.",
       "CONVERSAS_NAO_LIDAS": "I could not check this person’s conversations right now. Try again."
@@ -712,8 +714,8 @@
           "APOIO": "Its number already belongs to another policy. Save the right PDF here."
         },
         "NAO_E_APOLICE": {
-          "TITULO": "This PDF does not seem to be a policy",
-          "APOIO": "Save the right PDF here."
+          "TITULO": "Is this PDF the policy?",
+          "APOIO": "I was not sure. That is why the agent does not answer about the coverage yet."
         },
         "NO_CADASTRO": "In the record",
         "NO_PDF": "In the PDF",
@@ -738,7 +740,13 @@
       "DO_CELULAR": "Choose from phone",
       "DO_COMPUTADOR": "Choose from computer",
       "ESCOLHER_VARIOS": "Choose the PDFs",
-      "OU": "or"
+      "OU": "or",
+      "AINDA_LENDO": "I am still reading the PDF. Keep this window open until I finish.",
+      "DUVIDA": {
+        "TITULO": "Is this PDF the policy?",
+        "APOIO": "I was not sure. If it is, I save it and the agent tries to answer the client with it. What it does not know, the team answers.",
+        "GUARDAR": "It is the policy, save it"
+      }
     },
     "RECUSAS": {
       "FALTA_NUMERO": "The policy number is missing. Type the number and save again.",
@@ -940,8 +948,7 @@
       },
       "CONFERIR": {
         "ENTRAM": "{seguros} policies are ready to come in, from {pessoas} people.",
-        "PRECISAM": "{n} need you",
-        "RECUSADOS": "{n} are not policies",
+        "PRECISAM": "{n} needs you | {n} need you",
         "NAO_LEU": "{n} could not be read",
         "FORA": "{n} left out",
         "TRAZER": "Bring {count} policy from the PDFs | Bring {count} policies from the PDFs",
@@ -973,12 +980,16 @@
           "NAO_E_DO_CLIENTE": "No, it is not the client's"
         },
         "ESTADO": {
-          "RECUSADO": "This PDF is not an insurance policy. It does not come in.",
           "FALHOU": "I could not read this PDF. Send this PDF again, or ask the insurer for the policy PDF, not a scanned copy.",
           "FORA": "Left out. It does not come in.",
           "NAO_ENTROU": "This policy did not come in. It may already be saved in another way: check the list of policies. If it is not there, send this PDF again.",
           "LENDO": "Still reading.",
           "TRAZIDO": "Brought in."
+        },
+        "DUVIDA": {
+          "TITULO": "Is this PDF the policy?",
+          "APOIO": "I was not sure. If it is, fill in the details and it comes in with the others.",
+          "PREENCHER": "It is the policy, fill in the details"
         }
       },
       "HISTORICO": {
@@ -1188,6 +1199,12 @@
         "AVISO": "The policy and its PDF leave the profile and do not come back. If you need it later, save it again.",
         "CONFIRMAR": "Delete the policy",
         "VOLTAR": "Go back"
+      },
+      "AINDA_LENDO": "I am still reading the PDF.",
+      "DUVIDA": {
+        "TITULO": "Is this PDF the policy?",
+        "APOIO": "I was not sure. If it is, tell me the type, the insurer and when it ends, and I save it.",
+        "E_A_APOLICE": "It is the policy"
       }
     },
     "PALAVRAS": {

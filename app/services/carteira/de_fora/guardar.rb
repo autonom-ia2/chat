@@ -28,15 +28,18 @@ class Carteira::DeFora::Guardar
   VALOR = 'valor'.freeze
   # Os que podem ficar vazios e são lidos como no "Corrigir" do seguro.
   OPCIONAIS = %w[comeca valor bem].freeze
+  PODE_GUARDAR = %w[lendo lido].freeze
   VIGENCIA = %i[inicio_vigencia fim_vigencia].freeze
 
   # O seguro devolvido já estava na ficha, de outra leitura?
   attr_reader :ja_estava
 
-  def initialize(pessoa, user:)
+  # e_apolice: a IA disse que o PDF não é uma apólice, e a pessoa disse que é e escreveu os dados (#4222).
+  def initialize(pessoa, user:, e_apolice: false)
     @pessoa = pessoa
     @account = pessoa.account
     @user = user
+    @estados = e_apolice ? [*PODE_GUARDAR, 'recusado'] : PODE_GUARDAR
   end
 
   def call(leitura_id:, quer_lembrete:, campos:, confirmados: [])
@@ -97,7 +100,7 @@ class Carteira::DeFora::Guardar
 
   def item_da(leitura_id)
     item = Carteira::DeFora.item_da(@pessoa, leitura_id)
-    recusar('leitura_expirou') unless item&.pdf&.attached? && %w[lendo lido].include?(item.estado)
+    recusar('leitura_expirou') unless item&.pdf&.attached? && @estados.include?(item.estado)
     recusar('leitura_nao_pronta') if item.estado == 'lendo'
     item
   end
@@ -155,6 +158,7 @@ class Carteira::DeFora::Guardar
                                                                          lembrete_aceito_em: (Time.current if quer_lembrete)))
     apolice.eventos.create!(tipo: CHEGOU, quando: Time.current, user: @user, valores: { lembrete: quer_lembrete, leitura: item.leitura_id })
     passar_o_pdf(item, apolice)
+    Carteira::Coberturas::EApolice.marcar(apolice) if item.estado == 'recusado'
     item.leitura.destroy!
     apolice
   end

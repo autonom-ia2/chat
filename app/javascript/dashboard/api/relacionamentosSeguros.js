@@ -66,9 +66,11 @@ class RelacionamentosSegurosAPI extends ApiClient {
     return axios.get(`${this.url}/seguros/${id}/pdf`);
   }
 
-  guardarPdf(id, arquivo) {
+  // `eApolice`: a leitura disse que não é uma apólice, e a pessoa disse que é.
+  guardarPdf(id, arquivo, { eApolice = false } = {}) {
     const corpo = new FormData();
     corpo.append('arquivo', arquivo);
+    if (eApolice) corpo.append('eApolice', true);
     return axios.post(`${this.url}/seguros/${id}/pdf`, corpo, {
       headers: { 'Content-Type': 'multipart/form-data' },
     });
@@ -106,8 +108,8 @@ class RelacionamentosSegurosAPI extends ApiClient {
   }
 
   // #4066 — o PDF guardado está diferente do cadastro: resolver com um toque
-  // (`usar`: 'pdf', 'cadastro', 'certo' ou 'apolice_nova', que devolve o seguro
-  // novo) e desfazer. `versao` é a do aviso que a pessoa viu.
+  // (`usar`: 'pdf', 'cadastro', 'certo', 'e_apolice' ou 'apolice_nova', que
+  // devolve o seguro novo) e desfazer. `versao` é a do aviso que a pessoa viu.
   conferirPdf(id, { usar, versao }) {
     return axios.post(`${this.url}/seguros/${id}/pdf/conferencia`, {
       usar,

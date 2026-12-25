@@ -84,6 +84,8 @@ const chegaram = computed(() => ({
 }));
 
 const continuar = id => {
+  // Outro lote: os arquivos desta página não são os dele.
+  leitura.enviados.value = [];
   router.replace({ query: { ...route.query, lote: id } });
   leitura.abrir(id);
 };
@@ -181,10 +183,7 @@ onBeforeUnmount(leitura.parar);
           class="flex flex-wrap gap-2 p-0 m-0 text-sm list-none text-n-slate-11"
         >
           <li v-if="lote.precisam">
-            {{ tp('CONFERIR.PRECISAM', { n: lote.precisam }) }}
-          </li>
-          <li v-if="lote.recusados">
-            {{ tp('CONFERIR.RECUSADOS', { n: lote.recusados }) }}
+            {{ tp('CONFERIR.PRECISAM', { n: lote.precisam }, lote.precisam) }}
           </li>
           <li v-if="lote.naoDeuParaLer">
             {{ tp('CONFERIR.NAO_LEU', { n: lote.naoDeuParaLer }) }}
@@ -196,6 +195,7 @@ onBeforeUnmount(leitura.parar);
             v-for="item in itensDoConferir"
             :key="item.id"
             :item="item"
+            :arquivo="leitura.enviados.value[item.posicao - 1]"
             :ocupado="ocupado"
             @mudar="pedido => leitura.mudarItem(item.id, pedido)"
           />

@@ -410,12 +410,14 @@ const CONFERIDO = {
   [USAR.PDF]: 'CADASTRO_CORRIGIDO',
   [USAR.CADASTRO]: 'CADASTRO_MANTIDO',
   [USAR.CERTO]: 'PDF_CONFERIDO',
+  [USAR.E_APOLICE]: 'E_A_APOLICE',
 };
 // Pode sobrar diferença depois de "Sim, é deste seguro": aí o aviso continua,
 // com o que sobrou, e nada é dito no rodapé.
 const conferirPdf = async (usar, versao = paraConferir.value.versao) => {
   // O botão que a pessoa tocou some, e levaria o foco junto.
-  const botaoVaiSumir = rodape.value.usarNoAviso || usar === USAR.CERTO;
+  const botaoVaiSumir =
+    rodape.value.usarNoAviso || [USAR.CERTO, USAR.E_APOLICE].includes(usar);
   const certo = await agir(() => aberto.conferirPdf({ usar, versao }), '');
   dialogoDoAviso.value?.fechar();
   if (!certo) return;
@@ -679,6 +681,7 @@ const DO_SEGURO = {
     fazer: () => conferirPdf(USAR.CADASTRO),
   },
   [DO_RODAPE.PDF_CERTO]: { fazer: perguntarDoPdf },
+  [DO_RODAPE.E_A_APOLICE]: { fazer: () => conferirPdf(USAR.E_APOLICE) },
   [DO_RODAPE.GUARDAR_NOVA_DO_PDF]: {
     icone: 'i-lucide-file-plus',
     fazer: perguntarDoPdf,
@@ -700,6 +703,7 @@ const MARCA_DO_SECUNDARIO = {
   [DO_RODAPE.GUARDAR_APOLICE_NOVA]: 'guardar-apolice-nova',
   [DO_RODAPE.GUARDAR_OUTRO_PDF]: 'trocar-o-pdf',
   [DO_RODAPE.PDF_CERTO]: 'pdf-certo',
+  [DO_RODAPE.E_A_APOLICE]: 'e-a-apolice',
   [DO_RODAPE.CONFERIR_PROXIMO]: 'conferir-proximo',
 };
 const conferindoPdf = computed(() => aberto.ocupado.value === 'conferirPdf');

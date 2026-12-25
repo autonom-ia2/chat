@@ -321,6 +321,81 @@ RSpec.describe Carteira::Leitor do
                                          paginas_enviadas: [1])
   end
 
+  # #4222: o mesmo PDF pode ter duas respostas da IA. O papel aqui é a apólice de verdade.
+  describe 'a IA disse que a apólice não é uma apólice' do
+    let(:cadastro) { {} }
+    let(:marina) { create(:contact, account: account, name: 'Marina Exemplo de Souza') }
+    let(:apolice) do
+      criar_apolice(marina, seguradora: 'Seguradora Exemplo', numero: 'EX-2026.001234', inicio_vigencia: '2026-11-12',
+                            fim_vigencia: '2027-11-12', **cadastro)
+    end
+
+    def responde_em_ordem(*respostas)
+      allow(cliente).to receive(:create) do |**opcoes|
+        perguntas << opcoes
+        { text: sem_resposta.merge(respostas[perguntas.size - 1]).to_json, usage: {} }
+      end
+    end
+
+    it 'aceita com o número, as datas e o segurado do cadastro escritos no papel, sem perguntar de novo' do
+      modelo_responde('e_apolice' => false)
+
+      resultado = ler('apolice_auto.pdf', cadastro: Carteira::Leitor::DoCadastro.do_seguro(apolice))
+
+      expect(resultado).to have_attributes(lido?: true, recusa: nil, valores_a_confirmar: {})
+      expect(resultado.campos).to include('numero' => 'EX-2026.001234', 'inicio_vigencia' => '2026-11-12', 'fim_vigencia' => '2027-11-12',
+                                          'segurado_nome' => 'Marina Exemplo de Souza', 'tipo' => 'auto', 'seguradora' => 'Seguradora Exemplo')
+      expect(resultado.campos['segurado_documento']).to be_nil
+      expect(perguntas.size).to eq(1)
+    end
+
+    [['o número', { numero: 'EX-000999' }], ['o começo', { inicio_vigencia: '2026-11-13' }], ['o começo no cadastro', { inicio_vigencia: nil }],
+     ['o fim', { fim_vigencia: '2027-11-13' }]].each do |falta, dados|
+      describe "sem conferir #{falta}" do
+        let(:cadastro) { dados }
+
+        it 'pergunta mais uma vez, e só uma' do
+          modelo_responde('e_apolice' => false)
+
+          expect(ler('apolice_auto.pdf', cadastro: Carteira::Leitor::DoCadastro.do_seguro(apolice)).recusa).to eq('nao_e_apolice')
+          expect(perguntas.size).to eq(2)
+        end
+      end
+    end
+
+    it 'o papel de outra pessoa não é aceito pelo cadastro, mesmo com o número e as datas' do
+      marina.update!(name: 'Renata Amostra Lima')
+      modelo_responde('e_apolice' => false)
+
+      expect(ler('apolice_auto.pdf', cadastro: Carteira::Leitor::DoCadastro.do_seguro(apolice)).recusa).to eq('nao_e_apolice')
+    end
+
+    it 'a segunda resposta vale, com tudo o que ela leu, e o registro só diz o que aconteceu' do
+      responde_em_ordem({ 'e_apolice' => false }, do_auto)
+      allow(Rails.logger).to receive(:info)
+
+      resultado = ler('apolice_auto.pdf')
+
+      expect(resultado.campos).to include('numero' => 'EX-2026.001234', 'segurado_documento' => '12345678900')
+      expect(perguntas.size).to eq(2)
+      expect(Rails.logger).to have_received(:info).with("[carteira][leitor] account_id=#{account.id} primeiro_nao=aceito_na_segunda")
+    end
+
+    it 'sem saber qual é o seguro, procura na carteira da conta: de outra conta não serve, e entre dois não escolhe' do
+      modelo_responde('e_apolice' => false)
+      da_conta = Carteira::Leitor::DoCadastro.da_conta(account)
+      criar_apolice(create(:contact, account: create(:account), name: marina.name), numero: 'EX-2026.001234', inicio_vigencia: '2026-11-12',
+                                                                                    fim_vigencia: '2027-11-12')
+      expect(ler('apolice_auto.pdf', cadastro: da_conta).recusa).to eq('nao_e_apolice')
+
+      apolice
+      expect(ler('apolice_auto.pdf', cadastro: da_conta).campos).to include('numero' => 'EX-2026.001234')
+
+      criar_apolice(marina, seguradora: 'Outra Exemplo', numero: 'EX-2026.001234', inicio_vigencia: '2026-11-12', fim_vigencia: '2027-11-12')
+      expect(ler('apolice_auto.pdf', cadastro: da_conta).recusa).to eq('nao_e_apolice')
+    end
+  end
+
   describe 'falha do modelo' do
     let(:respostas_ruins) do
       [{ text: 'isto não é JSON', usage: {} }, { text: '["lista"]', usage: {} }, { text: { 'e_apolice' => 'sim' }.to_json, usage: {} },

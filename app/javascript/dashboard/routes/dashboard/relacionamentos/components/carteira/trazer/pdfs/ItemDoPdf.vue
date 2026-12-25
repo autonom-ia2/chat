@@ -1,5 +1,13 @@
 <script setup>
-import { computed, nextTick, reactive, ref, useId, useTemplateRef } from 'vue';
+import {
+  computed,
+  nextTick,
+  reactive,
+  ref,
+  useId,
+  useTemplateRef,
+  watch,
+} from 'vue';
 import { useI18n } from 'vue-i18n';
 import Button from 'dashboard/components-next/button/Button.vue';
 import ChoiceSelect from 'dashboard/components-next/choice-select/ChoiceSelect.vue';
@@ -7,6 +15,7 @@ import {
   TIPOS_DE_SEGURO,
   chaveDoTipo,
 } from '../../../../carteira/tiposDeSeguro';
+import VerPdfEscolhido from '../../VerPdfEscolhido.vue';
 
 // #2899 (E6.4) — um PDF do lote no Conferir. Diz o que aconteceu com ele (não
 // é apólice, não deu para ler, deixado de fora, não entrou) e, no PDF lido, o
@@ -15,9 +24,13 @@ import {
 // cliente. "Não, não é do cliente" tira o dado do seguro e da ficha.
 // "Salvar o que escrevi" está sempre ligado: com campo faltando, marca o campo
 // (aria-invalid), diz o que falta e leva o foco ao primeiro.
+// #4222 — o que a leitura disse que não é uma apólice pergunta à pessoa: ela diz
+// que é e escreve os dados. `arquivo`: o que ela enviou nesta página, para o
+// "Ver PDF"; sem ele (a página foi recarregada), o link não aparece.
 //   item: { id, posicao, estado, nome, seguradora, numero, faltam, confira }
 const props = defineProps({
   item: { type: Object, required: true },
+  arquivo: { type: Object, default: null },
   ocupado: { type: Boolean, default: false },
 });
 const emit = defineEmits(['mudar']);
@@ -32,6 +45,7 @@ const raiz = useTemplateRef('raiz');
 const tentados = ref([]);
 
 const lido = computed(() => props.item.estado === 'lido');
+const emDuvida = computed(() => props.item.estado === 'recusado');
 const opcoesDeTipo = computed(() =>
   TIPOS_DE_SEGURO.map(tipo => ({ value: tipo, label: t(chaveDoTipo(tipo)) }))
 );
@@ -58,6 +72,19 @@ const salvar = async () => {
   );
   emit('mudar', { campos });
 };
+
+// Os campos abrem no lugar do botão: o foco vai ao primeiro.
+let focarNosCampos = false;
+const dizerQueE = () => {
+  focarNosCampos = true;
+  emit('mudar', { eApolice: true });
+};
+watch(lido, async agora => {
+  if (!agora || !focarNosCampos) return;
+  focarNosCampos = false;
+  await nextTick();
+  raiz.value?.querySelector(`[id="${id}-${props.item.faltam[0]}"]`)?.focus();
+});
 </script>
 
 <template>
@@ -72,8 +99,31 @@ const salvar = async () => {
         {{ titulo }}
       </span>
     </p>
+    <template v-if="emDuvida">
+      <div class="flex flex-col gap-1">
+        <p
+          data-carteira="estado-do-pdf"
+          class="m-0 text-base font-medium text-n-slate-12"
+        >
+          {{ tp('DUVIDA.TITULO') }}
+        </p>
+        <p class="m-0 text-base text-n-slate-11">{{ tp('DUVIDA.APOIO') }}</p>
+      </div>
+      <VerPdfEscolhido :arquivo="arquivo" class="-my-2" />
+      <Button
+        slate
+        faded
+        size="lg"
+        type="button"
+        class="w-full sm:w-auto sm:self-start"
+        data-carteira="e-a-apolice"
+        :disabled="ocupado"
+        :label="tp('DUVIDA.PREENCHER')"
+        @click="dizerQueE"
+      />
+    </template>
     <p
-      v-if="!lido"
+      v-else-if="!lido"
       data-carteira="estado-do-pdf"
       class="m-0 text-base text-n-slate-11"
     >
@@ -86,6 +136,7 @@ const salvar = async () => {
       @submit.prevent="salvar"
     >
       <p class="m-0 text-sm text-n-slate-11">{{ tp('FALTAM') }}</p>
+      <VerPdfEscolhido :arquivo="arquivo" class="-my-2" />
       <div
         v-for="campo in item.faltam"
         :key="campo"

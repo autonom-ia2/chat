@@ -31,9 +31,9 @@
 // "Renovou" fica ao lado e "Não renovou" desce para o "⋯".
 // #4066 — com o PDF diferente do cadastro (`caso`, carteira/pdfParaConferir.js)
 // o próximo passo é conferir, e o azul resolve: "Usar o que está no PDF",
-// "Guardar a apólice nova" (o PDF é da renovação) ou "Trocar o PDF" (o PDF não é
-// deste seguro ou não é uma apólice). A ação do dia (conversar, dizer se
-// renovou) desce para o começo do "⋯". A exceção é quem não veio da fila de
+// "Guardar a apólice nova" (o PDF é da renovação), "É a apólice" (a leitura ficou
+// em dúvida; #4222) ou "Trocar o PDF" (o PDF não é deste seguro). A ação do dia
+// (conversar, dizer se renovou) desce para o começo do "⋯". A exceção é quem não veio da fila de
 // conferir (`naFila`) e tem uma ação do dia: o rodapé fica o de sempre e "Usar o
 // que está no PDF" vai para dentro do aviso (`usarNoAviso`). Conferido, quem
 // está na fila e ainda tem outro (`temProximo`) ganha "Conferir o próximo". Quem
@@ -73,6 +73,7 @@ export const DO_RODAPE = {
   USAR_O_PDF: 'USAR_O_PDF',
   MANTER_O_CADASTRO: 'MANTER_O_CADASTRO',
   PDF_CERTO: 'PDF_CERTO',
+  E_A_APOLICE: 'E_A_APOLICE',
   GUARDAR_NOVA_DO_PDF: 'GUARDAR_NOVA_DO_PDF',
   CONFERIR_PROXIMO: 'CONFERIR_PROXIMO',
 };
@@ -213,7 +214,7 @@ const BOTOES_DE_CONFERIR = {
   ],
   [CASOS.OUTRO]: [DO_RODAPE.GUARDAR_OUTRO_PDF, DO_RODAPE.PDF_CERTO],
   [CASOS.NUMERO]: [DO_RODAPE.GUARDAR_OUTRO_PDF, null],
-  [CASOS.NAO_E_APOLICE]: [DO_RODAPE.GUARDAR_OUTRO_PDF, null],
+  [CASOS.NAO_E_APOLICE]: [DO_RODAPE.E_A_APOLICE, DO_RODAPE.GUARDAR_OUTRO_PDF],
 };
 // Só nestes o cadastro pode ficar como está.
 const DEIXA_MANTER = [CASOS.IGUAL, CASOS.RENOVACAO];
