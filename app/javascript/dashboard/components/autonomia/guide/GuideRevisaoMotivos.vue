@@ -91,7 +91,7 @@ const linkDaConversa = numero =>
     <p class="mb-0 text-xs text-n-slate-11">
       {{ t('AUTONOMIA_GUIDE.REVISAO.MOTIVOS.TOQUE') }}
     </p>
-    <ul class="flex flex-col m-0 p-0 list-none">
+    <ul class="flex flex-col m-0 -mb-2 p-0 list-none">
       <li v-for="(categoria, indice) in categorias" :key="indice">
         <button
           :ref="el => (botoes[chave(categoria)] = el)"
@@ -137,7 +137,7 @@ const linkDaConversa = numero =>
           >
             <router-link
               :to="linkDaConversa(conversa.numero)"
-              class="flex flex-col gap-0.5 min-h-11 rounded-lg -mx-2 px-2 py-2 hover:bg-n-alpha-2"
+              class="flex flex-col gap-0.5 min-h-11 rounded-lg -mx-2 px-2 py-2 hover:bg-n-alpha-1"
             >
               <span class="min-w-0 text-sm text-n-blue-11 break-words">
                 {{ quemE(conversa) }}
