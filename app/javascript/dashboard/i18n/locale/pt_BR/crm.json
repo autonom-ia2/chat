@@ -190,7 +190,7 @@
       "SPEND_BY_PERIOD": {
         "TODAY": "Gasto hoje",
         "WEEK": "Gasto na semana",
-        "MONTH": "Gasto no mês"
+        "MONTH": "Gasto em 30 dias"
       },
       "SPEND_INFO": "Quanto custaram os usos da IA que a conta pagou no período.",
       "USAGE": "Usos da IA",
@@ -206,7 +206,7 @@
       "SPEND_BY_PERIOD": {
         "TODAY": "Gasto hoje (por hora)",
         "WEEK": "Gasto na semana (por dia)",
-        "MONTH": "Gasto no mês (por dia)"
+        "MONTH": "Gasto em 30 dias (por dia)"
       },
       "HISTORY": "Histórico de uso"
     },
@@ -225,7 +225,8 @@
       "HINT": "Você não paga por isso."
     },
     "TABLE_NOTICE": "Mostramos só o uso. O conteúdo das conversas nunca aparece aqui.",
-    "RATE_UNAVAILABLE": "A cotação em BRL está indisponível agora; mostrando valores em USD.",
+    "LESS_THAN": "menos de {value}",
+    "RATE_UNAVAILABLE": "A cotação em reais não está disponível agora. Os valores estão em dólares.",
     "RESOURCE_FALLBACK": "Outros",
     "IA_VS_HUMANO": {
       "TITULO": "O que a IA fez no funil",
@@ -245,7 +246,7 @@
       "SERIE": {
         "TODAY": "Usos por hora hoje",
         "WEEK": "Usos por dia na semana",
-        "MONTH": "Usos por dia no mês"
+        "MONTH": "Usos por dia em 30 dias"
       }
     }
   },
