@@ -486,6 +486,35 @@ describe('CrmAiUsagePage', () => {
     expect(grafico.props('data').series[0].data).toEqual([0, 5.5]);
   });
 
+  it('uses the bar of the day also when that day has no midnight', async () => {
+    const base = makePayload();
+    const wrapper = await mountPage({
+      ...base,
+      period: {
+        since: '2026-08-31T00:00:00-04:00',
+        until: '2026-09-06T11:00:00-03:00',
+        group_by: 'day',
+        timezone: 'America/Santiago',
+      },
+      // Em Santiago, o dia 6 começa à 01:00.
+      time_series: ['2026-09-05T04:00:00Z', '2026-09-06T04:00:00Z'].map(
+        timestamp => ({ timestamp, cost_usd: 0, cost_brl: 0 })
+      ),
+    });
+    emitterHandlers[BUS_EVENTS.CRM_AI_USAGE_CREATED]({
+      id: 9,
+      resource: 'Resumos',
+      created_at: '2026-09-06T15:00:00Z',
+      total_tokens: 90,
+      cost_usd: 1,
+    });
+    await wrapper.vm.$nextTick();
+
+    const grafico = wrapper.findComponent({ name: 'BarChart' });
+    expect(grafico.text()).toBe('5,6');
+    expect(grafico.props('data').series[0].data).toEqual([0, 5.5]);
+  });
+
   it('follows an account in another time zone', async () => {
     const base = makePayload();
     const wrapper = await mountPage({

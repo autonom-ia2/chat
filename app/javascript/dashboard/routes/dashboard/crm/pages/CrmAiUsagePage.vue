@@ -2,7 +2,7 @@
 import { computed, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { startOfDay } from 'date-fns';
-import { utcToZonedTime, zonedTimeToUtc } from 'date-fns-tz';
+import { utcToZonedTime } from 'date-fns-tz';
 import { useLocale } from 'shared/composables/useLocale';
 import { useEmitter } from 'dashboard/composables/emitter';
 import { BUS_EVENTS } from 'shared/constants/busEvents';
@@ -439,32 +439,31 @@ const applyDeltaToResource = delta => {
 const accountClock = value =>
   utcToZonedTime(value, reportPeriod.value.timezone);
 
-// O começo do dia, ou da hora, na conta: a mesma barra em que o servidor põe o uso.
-const seriesBucketStart = value => {
-  if (selectedPeriod.value.groupBy === 'hour') {
-    // Volta os minutos do relógio da conta: no fim do horário de verão, a hora que se repete são duas barras.
-    const minutos = accountClock(value).getMinutes();
-    const date = new Date(value);
-    date.setUTCMinutes(date.getUTCMinutes() - minutos, 0, 0);
-    return date;
-  }
-  return zonedTimeToUtc(
-    startOfDay(accountClock(value)),
-    reportPeriod.value.timezone
-  );
+const accountDay = value => startOfDay(accountClock(value)).getTime();
+
+// O começo da hora no relógio da conta. Volta os minutos sem passar pela hora local: no fim do horário de verão, a hora
+// que se repete são duas barras.
+const hourStart = value => {
+  const minutos = accountClock(value).getMinutes();
+  const date = new Date(value);
+  date.setUTCMinutes(date.getUTCMinutes() - minutos, 0, 0);
+  return date;
 };
 
+// A barra em que o servidor pôs, ou poria, este uso.
+const isInBucket = (point, value) =>
+  selectedPeriod.value.groupBy === 'hour'
+    ? hourStart(point.timestamp).getTime() === hourStart(value).getTime()
+    : accountDay(point.timestamp) === accountDay(value);
+
 const applyDeltaToSeries = delta => {
-  const start = seriesBucketStart(delta.created_at);
   const series = [...timeSeries.value];
-  const index = series.findIndex(
-    point => new Date(point.timestamp).getTime() === start.getTime()
-  );
+  const index = series.findIndex(point => isInBucket(point, delta.created_at));
   const base =
     index >= 0
       ? series[index]
       : {
-          timestamp: start.toISOString(),
+          timestamp: hourStart(delta.created_at).toISOString(),
           usage_count: 0,
           ...(comValores.value && {
             cost_usd: 0,
@@ -535,8 +534,7 @@ const applyRealtimeUsage = delta => {
 
   // Virou o dia na conta: o relatório recomeça, sem o gasto de ontem em Hoje.
   const virouODia =
-    startOfDay(accountClock(createdAt)) >
-    startOfDay(accountClock(reportPeriod.value.until));
+    accountDay(createdAt) > accountDay(reportPeriod.value.until);
   // O primeiro uso com valor: a tela passa a mostrar o gasto.
   const primeiroValor =
     podeVerValores.value && !comValores.value && delta.cost_usd != null;
