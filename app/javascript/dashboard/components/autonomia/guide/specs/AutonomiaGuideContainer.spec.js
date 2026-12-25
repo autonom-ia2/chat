@@ -882,6 +882,40 @@ describe('AutonomiaGuideContainer', () => {
         await conferir();
       });
 
+      it('a que esperava voltou completa: ela não aparece de novo na fila antiga', async () => {
+        const store = useAutonomiaGuideStore();
+        store.addAssistantMessage({
+          content: 'Confira.',
+          acao: { ...CAMPANHA, descricao: { frase: 'Mandar hoje.' }, fila },
+          pedidoId: 'p1',
+        });
+        store.addAssistantMessage({
+          content: 'Confira.',
+          acao: {
+            nome: 'apagar_etiqueta',
+            dados: { id: 3 },
+            descricao: { frase: 'Vou apagar a etiqueta certa.' },
+            no_lugar_de: ['p2'],
+          },
+          pedidoId: 'p3',
+        });
+        wrapper = mountGuide();
+        await flushPromises();
+        AutonomiaGuideAPI.executarAcao.mockResolvedValue({
+          data: { mensagem: 'Agendada.' },
+        });
+        expect(cartoes()[0].findAll('button').length).toBeGreaterThan(0);
+        await findByLabel(
+          cartoes()[0],
+          'AUTONOMIA_GUIDE.ACTION.CONFIRM'
+        ).trigger('click');
+        await flushPromises();
+
+        expect(cartoes()).toHaveLength(2);
+        expect(cartoes()[1].text()).toContain('Vou apagar a etiqueta certa.');
+        expect(wrapper.text()).not.toContain('Vou apagar a etiqueta antiga.');
+      });
+
       it('a antiga foi confirmada antes: a corrigida chega parada, sem perguntar', async () => {
         useAutonomiaGuideStore().addAssistantMessage({
           content: 'Confira.',
@@ -902,10 +936,36 @@ describe('AutonomiaGuideContainer', () => {
         expect(cartoes()[0].text()).not.toContain(
           'AUTONOMIA_GUIDE.ACTION.CANCELLED'
         );
-        // Se ela quiser mesmo as duas, ainda dá.
+        // O botão diz o que faz: ela não toca achando que muda a hora.
+        expect(cartoes()[0].text()).toContain(
+          'AUTONOMIA_GUIDE.ACTION.BOTH_NO_UNDO'
+        );
         expect(
-          findByLabel(wrapper, 'AUTONOMIA_GUIDE.ACTION.CONFIRM')
+          findByLabel(wrapper, 'AUTONOMIA_GUIDE.ACTION.CONFIRM_BOTH')
         ).toBeTruthy();
+      });
+
+      it('parada e ainda falta algo: diz por que parou, sem pergunta nem botão', async () => {
+        useAutonomiaGuideStore().addAssistantMessage({
+          content: 'Confira.',
+          acao: {
+            ...CAMPANHA,
+            descricao: {
+              frase: 'Mandar amanhã às 15h.',
+              conserto: { falta: 'Falta o número.', rotulo: 'Escolher' },
+            },
+            ja_foi: true,
+          },
+          pedidoId: 'p3',
+        });
+        wrapper = mountGuide();
+        await flushPromises();
+
+        expect(cartoes()[0].text()).toContain(
+          'AUTONOMIA_GUIDE.ACTION.ALREADY_SENT'
+        );
+        expect(cartoes()[0].text()).not.toContain('Falta o número.');
+        expect(cartoes()[0].findAll('button')).toHaveLength(0);
       });
     });
   });

@@ -164,10 +164,19 @@ const substituir = m => {
   if (m.acaoEstado === 'aguardando') m.acaoEstado = 'cancelada';
 };
 
-const tirarAsTrocadas = acao =>
+// A que esperava atrás de um cartão que continua sai só da fila dele.
+const tirarAsTrocadas = acao => {
+  const saiu = pedidoId => acao?.no_lugar_de?.includes(pedidoId);
   state.messages
-    .filter(m => m.acao && acao?.no_lugar_de?.includes(m.pedidoId))
-    .forEach(substituir);
+    .filter(m => m.acao)
+    .forEach(m => {
+      if (saiu(m.pedidoId)) substituir(m);
+      const proximas = m.acao.fila?.proximas || [];
+      const ficam = proximas.filter(({ pedido_id: id }) => !saiu(id));
+      if (ficam.length < proximas.length)
+        m.acao = { ...m.acao, fila: { ...m.acao.fila, proximas: ficam } };
+    });
+};
 
 const addAssistantMessage = ({
   content,

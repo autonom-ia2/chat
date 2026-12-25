@@ -408,10 +408,14 @@ const respondida = item =>
 // mais: na tela há sempre uma só esperando resposta.
 const temProxima = ({ acao }) => acao.fila?.posicao < acao.fila?.total;
 const deuLugar = item => item.acaoEstado === 'cancelada' && temProxima(item);
+// #4212 — a antiga foi confirmada enquanto o Guia corrigia esta: ela chegou parada, e o
+// botão manda as duas. Se ainda falta algo, ela só diz por que parou.
+const parada = item => item.acao.ja_foi && item.acaoEstado === 'cancelada';
 const decidindo = item =>
   mostraBotoes(item.acaoEstado) &&
   !item.acaoConferindo &&
   !deuLugar(item) &&
+  !(parada(item) && item.acao.descricao.conserto) &&
   !respondida(item);
 // Âmbar é só o cartão da vez. O já respondido fica neutro, para não parecer que
 // ainda pergunta, também enquanto a tela confere no que deu.
@@ -524,6 +528,11 @@ const antesDoSim = item => {
   const { alcance, volta, conserto, aviso: avisado } = item.acao.descricao;
   const aviso = chave => t(`AUTONOMIA_GUIDE.ACTION_CARD.${chave}`);
   const juntar = (...frases) => frases.filter(Boolean).join(' ');
+  if (parada(item))
+    return juntar(
+      t('AUTONOMIA_GUIDE.ACTION.ALREADY_SENT'),
+      t(`AUTONOMIA_GUIDE.ACTION.${volta ? 'BOTH' : 'BOTH_NO_UNDO'}`)
+    );
   // A frase com a quantidade sai com o teclado aberto, e ao retomar a campanha ela nem a traz.
   if (conserto)
     return (
@@ -1225,12 +1234,19 @@ const classeDoPainel = computed(() =>
                 </p>
                 <p
                   v-else-if="
-                    item.acaoEstado === 'cancelada' && !item.acaoSubstituida
+                    item.acaoEstado === 'cancelada' &&
+                    !item.acaoSubstituida &&
+                    !(parada(item) && decidindo(item))
                   "
-                  class="mb-0 mt-4 text-sm text-n-slate-11"
+                  class="mb-0 mt-4 text-sm"
+                  :class="
+                    parada(item)
+                      ? 'font-medium text-n-slate-12'
+                      : 'text-n-slate-11'
+                  "
                 >
                   {{
-                    item.acao.ja_foi
+                    parada(item)
                       ? $t('AUTONOMIA_GUIDE.ACTION.ALREADY_SENT')
                       : $t('AUTONOMIA_GUIDE.ACTION.CANCELLED')
                   }}
@@ -1275,7 +1291,11 @@ const classeDoPainel = computed(() =>
                     daVez(item)
                       ? 'relative z-20 pb-3 -mb-3 bg-n-amber-2 text-n-amber-12'
                       : 'mb-0 text-n-slate-12',
-                    { 'mt-4': daVez(item) && !item.acao.descricao.aviso },
+                    {
+                      'mt-4':
+                        parada(item) ||
+                        (daVez(item) && !item.acao.descricao.aviso),
+                    },
                   ]"
                 >
                   {{ antesDoSim(item) }}
@@ -1326,7 +1346,11 @@ const classeDoPainel = computed(() =>
                   />
                   <Button
                     v-else
-                    :label="$t('AUTONOMIA_GUIDE.ACTION.CONFIRM')"
+                    :label="
+                      parada(item)
+                        ? $t('AUTONOMIA_GUIDE.ACTION.CONFIRM_BOTH')
+                        : $t('AUTONOMIA_GUIDE.ACTION.CONFIRM')
+                    "
                     :disabled="item.acaoEstado === 'executando'"
                     v-bind="botaoPrincipal(item)"
                     class="min-h-12"

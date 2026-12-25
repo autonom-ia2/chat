@@ -78,7 +78,7 @@ class Autonomia::Guide::Turno < ApplicationRecord
       turno.with_lock do
         # A execução em que nenhum passo terminou não vai para a tela, mas o turno continua ligado a ela: é onde está o que
         # ficou na dúvida (`SemConfirmar`).
-        dados[:acao] = ::Autonomia::Guide::TrocaNaFila.new(turno, dados[:acao]).perform
+        dados.merge!(::Autonomia::Guide::TrocaNaFila.no_desfecho(turno, dados))
         campos = desfecho(dados).reject { |campo, valor| campo == :execution_id && valor.nil? }
         turno.update!(campos.merge(diagnostico: com_graficos(diagnostico, dados[:graficos])))
         ::Autonomia::Guide::FilaDeAcoes.guardar(turno, dados[:acao])

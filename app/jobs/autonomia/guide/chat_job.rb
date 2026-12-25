@@ -86,9 +86,17 @@ class Autonomia::Guide::ChatJob < ApplicationJob
     ::Autonomia::Guide::Retomada.conferir_vez_do_desfecho!
     # Daqui em diante a resposta existe: um erro no fim do turno não pode reescrevê-la como falha.
     @resultado = resultado
-    acao = ::Autonomia::Guide::Turno.concluir(pedido_id, resultado.to_h, diagnostico_de(resultado))
-    @resultado.acao = acao if acao
+    I18n.with_locale(pergunta['locale']) { concluir(pedido_id) }
     entregar(pedido_id, pergunta)
+  end
+
+  # A tela recebe o que ficou gravado: a ação pode ter mudado de lugar na fila, ou ter sido confirmada antes desta resposta.
+  def concluir(pedido_id)
+    acao = ::Autonomia::Guide::Turno.concluir(pedido_id, @resultado.to_h, diagnostico_de(@resultado))
+    return if acao.nil?
+
+    @resultado.acao = acao
+    @resultado.text = ::Autonomia::Guide::TrocaNaFila.fala(acao) || @resultado.text
   end
 
   def entregar(pedido_id, pergunta)

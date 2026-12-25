@@ -121,6 +121,8 @@ pt_BR:
       not_sure: 'Não deu para saber se isto foi feito. Dê uma olhada antes de pedir de novo.'
       in_progress: 'Isto já está sendo feito. Espere um instante.'
       corrigida: 'Isto mudou. O que vale está no cartão novo, na conversa com o Guia.'
+      ja_foi: 'Não deu tempo de mudar: você já tinha confirmado a primeira.'
+      ja_foi_e_segue: 'Não deu tempo de mudar: você já tinha confirmado a primeira. Agora responda a que está aqui embaixo.'
       file:
         required: 'Escolha um arquivo para anexar.'
         invalid_type: 'Não consigo abrir "%{nome}". Mande uma foto, um PDF, Word ou Excel.'

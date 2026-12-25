@@ -59,11 +59,14 @@ class Autonomia::Guide::Memorias::EmAndamento
   # Só os cartões da última pergunta: a proposta nova é a que vale. Com várias (`FilaDeAcoes`), as que ela ainda não
   # respondeu, na ordem.
   def cartoes
-    abertos = propostos.select { |turno| turno.acao_estado.nil? && !escondido?(turno) }
+    abertos = propostos.select { |turno| espera_o_toque?(turno) && !escondido?(turno) }
     com_teto(abertos) do |turno|
       "#{@linha.montar(turno.created_at, @linha.frase_da_acao(turno), MAX_ITEM)} (você propôs no cartão, e ela ainda não confirmou: não foi feito)"
     end
   end
+
+  # A que chegou parada, porque a antiga já foi (`TrocaNaFila`), não pergunta nada.
+  def espera_o_toque?(turno) = turno.acao_estado.nil? && !turno.acao[::Autonomia::Guide::TrocaNaFila::JA_FOI]
 
   def propostos
     turnos = ::Autonomia::Guide::Turno.de(@account, @user).where(created_at: CARTAO_VALE.ago..).where.not(acao: nil)
