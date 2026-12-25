@@ -162,6 +162,7 @@ const interpolar = (modelo, params) =>
 // que os testes de interpolação usam — duplicar aqui é o preço de testar o texto final sem montar
 // o vue-i18n de verdade.
 const MENSAGENS_PT = {
+  'AUTONOMIA_GUIDE.GO_TO_SCREEN': 'Ir para a tela',
   'AUTONOMIA_GUIDE.GO_TO_SCREEN_NAMED': 'Ir para: {rotulo}',
   'AUTONOMIA_GUIDE.GO_TO_SCREEN_NUMBERED': 'Ir para a tela {numero}',
   'AUTONOMIA_GUIDE.READ_ARTICLE_NAMED': 'Ler: {titulo}',
@@ -1753,8 +1754,25 @@ describe('AutonomiaGuideContainer', () => {
     await flushPromises();
 
     expect(wrapper.text()).not.toContain('AUTONOMIA_GUIDE.READ_SECTION');
-    expect(findByLabel(wrapper, 'AUTONOMIA_GUIDE.GO_TO_SCREEN')).toBeTruthy();
+    expect(
+      findByLabel(wrapper, 'AUTONOMIA_GUIDE.GO_TO_SCREEN_NAMED')
+    ).toBeTruthy();
     expect(findByLabel(wrapper, 'AUTONOMIA_GUIDE.READ_ARTICLE')).toBeTruthy();
+  });
+
+  // #4082 — o botão tem o nome que o Guia cita na resposta; sem nome, a frase de sempre.
+  it.each([
+    ['com nome', 'TELA_A', 'Ir para: Etiquetas'],
+    ['sem nome', 'TELA_SEM_ROTULO', 'Ir para a tela'],
+  ])('names the only screen button (%s)', async (_, tela, botao) => {
+    useAutonomiaGuideStore().addAssistantMessage({
+      content: 'Aqui está.',
+      navigations: [{ TELA_A, TELA_SEM_ROTULO }[tela]],
+    });
+    wrapper = mountGuide({ t: tComInterpolacao });
+    await flushPromises();
+
+    expect(findByLabel(wrapper, botao)).toBeTruthy();
   });
 
   // Backend antigo (deploy blue/green, #636): manda só o campo singular
@@ -1770,13 +1788,13 @@ describe('AutonomiaGuideContainer', () => {
         navigation: TELA_A,
       },
     });
-    wrapper = mountGuide();
+    wrapper = mountGuide({ t: tComInterpolacao });
 
     await perguntar(wrapper, 'onde ficam as etiquetas?');
     await esperarUmaBusca();
     await flushPromises();
 
-    expect(findByLabel(wrapper, 'AUTONOMIA_GUIDE.GO_TO_SCREEN')).toBeTruthy();
+    expect(findByLabel(wrapper, 'Ir para: Etiquetas')).toBeTruthy();
   });
 
   // Revisão #637 do PR: o rótulo chega no botão de verdade, interpolado — não
@@ -1874,10 +1892,10 @@ describe('AutonomiaGuideContainer', () => {
       content: 'Aqui.',
       navigations: [TELA_A, recusada],
     });
-    wrapper = mountGuide();
+    wrapper = mountGuide({ t: tComInterpolacao });
     await flushPromises();
 
-    expect(findByLabel(wrapper, 'AUTONOMIA_GUIDE.GO_TO_SCREEN')).toBeTruthy();
+    expect(findByLabel(wrapper, 'Ir para: Etiquetas')).toBeTruthy();
     expect(wrapper.text()).not.toContain('Fantasma');
   });
 

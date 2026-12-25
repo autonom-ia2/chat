@@ -1455,10 +1455,8 @@ const classeDoPainel = computed(() =>
                 "
                 class="flex flex-wrap gap-2 ms-9"
               >
-                <!-- O rótulo vinha do título do fluxo, escrito para o manual
-                     e longo demais para um painel estreito: ele estourava a
-                     largura e levava a seta junto, deixando o botão com cara
-                     de texto solto. Agora é frase curta e fixa, e o que
+                <!-- O nome é o que o Guia deu à tela, curto, o mesmo que ele
+                     cita na resposta (#4082); sem ele, a frase fixa. O que
                      sobrar é cortado. #4083 — `botao` é o texto inteiro que o
                      servidor escreve quando a pessoa precisa conferir algo. -->
                 <Button
@@ -1466,7 +1464,11 @@ const classeDoPainel = computed(() =>
                   v-show="mostraTela(telasValidas(item)[0])"
                   :label="
                     telasValidas(item)[0].nav.botao ||
-                    $t('AUTONOMIA_GUIDE.GO_TO_SCREEN')
+                    (telasValidas(item)[0].nav.rotulo
+                      ? $t('AUTONOMIA_GUIDE.GO_TO_SCREEN_NAMED', {
+                          rotulo: telasValidas(item)[0].nav.rotulo,
+                        })
+                      : $t('AUTONOMIA_GUIDE.GO_TO_SCREEN'))
                   "
                   icon="i-lucide-arrow-right"
                   trailing-icon
