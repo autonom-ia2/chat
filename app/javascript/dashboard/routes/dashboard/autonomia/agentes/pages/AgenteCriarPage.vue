@@ -1070,6 +1070,7 @@ onMounted(() => {
         v-if="conviteNoPronto"
         :nome="nome"
         :pode-escolher="passagem.podeEscolher.value"
+        :sem-aviso="passagem.semAviso.value"
         @escolher="passagem.abrir"
       />
       <FaltaUmPasso

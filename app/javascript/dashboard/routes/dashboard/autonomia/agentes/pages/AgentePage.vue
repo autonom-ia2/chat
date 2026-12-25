@@ -1170,6 +1170,7 @@ const tirarPergunta = id => {
           v-if="passagem.convida.value"
           :nome="nome"
           :pode-escolher="passagem.podeEscolher.value"
+          :sem-aviso="passagem.semAviso.value"
           @escolher="passagem.abrir"
         />
         <ContratadoNaPagina

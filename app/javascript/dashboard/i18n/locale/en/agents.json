@@ -2875,13 +2875,15 @@
         "FRASE_EQUIPE": "When it does not know, {nome} hands the conversation to someone from the team.",
         "LINHA": "Who receives when {nome} does not know",
         "ALTERAR_ARIA": "Change who receives the conversation",
-        "SALVO": "Done, you have chosen who receives.",
+        "SALVO": "Done. It is already on.",
         "CONVITE": {
           "TITULO": "Who helps when {nome} does not know?",
           "TEXTO": "For now, no one on the team is notified.",
           "ACAO": "Choose who receives",
           "TITULO_SEM_PERMISSAO": "No one receives when {nome} does not know",
-          "TEXTO_SEM_PERMISSAO": "Ask an administrator to choose who receives."
+          "TEXTO_SEM_PERMISSAO": "Ask an administrator to choose who receives.",
+          "TEXTO_PARCIAL": "For now, no one is notified in: {canais}.",
+          "TEXTO_PARCIAL_SEM_PERMISSAO": "For now, no one is notified in: {canais}. Ask an administrator to choose who receives."
         },
         "GAVETA": {
           "TITULO": "Who receives the conversation?",

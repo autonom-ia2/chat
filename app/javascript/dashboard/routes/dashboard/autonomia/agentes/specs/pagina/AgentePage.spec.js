@@ -635,6 +635,17 @@ describe('AgentePage', () => {
       sem.unmount();
     });
 
+    it('names the channel where no one is notified when the others already hand off', async () => {
+      passagemApi.ler.mockResolvedValue({
+        data: passagem({ passa: false, sem_aviso: ['Site'] }),
+      });
+      const wrapper = await montar();
+      expect(no('[data-convite-quem-recebe]').textContent).toContain(
+        'CONVITE.TEXTO_PARCIAL'
+      );
+      wrapper.unmount();
+    });
+
     it('says nothing when the reading fails', async () => {
       passagemApi.ler.mockRejectedValue(new Error('500'));
       const wrapper = await montar();

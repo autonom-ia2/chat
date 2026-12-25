@@ -1,34 +1,37 @@
 # Quando o agente avisa "vou chamar alguém", a conversa desta caixa chega mesmo a uma pessoa? (#4229) As telas do agente só
 # prometem a passagem quando a resposta é sim.
 #
-# É sim quando a conversa ganha card num funil (Crm::Conversations::FunilDaCaixa, ou a IA de assunto em Automática, que
-# escolhe um dos funis da caixa), a IA do funil está ligada, a passagem está ligada na etapa de entrada e alguém cuida desse
-# funil na caixa (Crm::Entrega::QuemCuida). As mesmas condições de Crm::Ai::AvaliacaoDepoisDaFala, antes de haver conversa.
+# É sim quando a conversa ganha card num funil, a IA do funil está ligada, a passagem está ligada na etapa de entrada e
+# alguém cuida desse funil na caixa (Crm::Entrega::QuemCuida). As mesmas condições de Crm::Ai::AvaliacaoDepoisDaFala, antes
+# de haver conversa. Etapa mais adiante com a passagem desligada é escolha da conta, e não conta aqui.
+#
+# `agente`: quem atende. O da equipe (papel `area`) fala com as conversas dos funis de que ele cuida (Crm::InboxAiAgent), e
+# não com as do funil em que a caixa cria o card.
 class Crm::Entrega::PassagemDaCaixa
+  # Um funil em que a conversa pode cair, e a etapa por onde ela entra.
+  Entrada = Struct.new(:pipeline, :etapa)
+
   attr_reader :inbox
 
-  def initialize(inbox)
+  def initialize(inbox, agente: nil)
     @inbox = inbox
+    @agente = agente
   end
 
   def acontece?
-    vinculos.any? && vinculos.all? { |vinculo| passa?(vinculo) }
+    entradas.any? && entradas.all? { |entrada| passa?(entrada) }
   end
 
-  # Os funis (Crm::PipelineInbox) em que a conversa desta caixa pode ganhar card sozinha.
-  def vinculos
-    @vinculos ||= [Crm::Conversations::FunilDaCaixa.vinculo(account: account, inbox_id: inbox.id)].compact.presence || pelo_assunto
-  end
-
-  def passa?(vinculo)
-    Crm::Ai::Config.pipeline_ai_enabled?(vinculo.pipeline) && regra(vinculo)[:enabled] && quem_cuida(vinculo.pipeline_id).any?
+  def entradas
+    @entradas ||= da_area.presence || do_card.presence || pelo_assunto
   end
 
   # A regra de passagem que vale quando a conversa entra no funil.
-  def regra(vinculo)
-    Crm::Ai::Config.handoff_settings(Crm::Conversations::FunilDaCaixa.entrada(vinculo), vinculo.pipeline)
+  def regra(entrada)
+    Crm::Ai::Config.handoff_settings(entrada.etapa, entrada.pipeline)
   end
 
+  # pipeline_id nil: a conversa sem card.
   def quem_cuida(pipeline_id)
     @quem_cuida ||= {}
     @quem_cuida[pipeline_id] ||= Crm::Entrega::QuemCuida.na_caixa(inbox: inbox, pipeline_id: pipeline_id)
@@ -38,12 +41,31 @@ class Crm::Entrega::PassagemDaCaixa
 
   def account = inbox.account
 
-  # Caixa de vários funis: nenhum card nasce num funil fixo, e a IA de assunto escolhe entre os que têm a IA ligada.
+  def passa?(entrada)
+    Crm::Ai::Config.pipeline_ai_enabled?(entrada.pipeline) && regra(entrada)[:enabled] && quem_cuida(entrada.pipeline.id).any?
+  end
+
+  def da_area
+    return [] if Crm::Ai::Config.agent_inbox_for(inbox: inbox, agent: @agente).nil?
+
+    linhas = Crm::InboxAiAgent.where(account_id: account.id, inbox_id: inbox.id, autonomia_agent_id: @agente.id)
+    account.crm_pipelines.active.where(id: linhas.select(:pipeline_id)).order(:position, :id)
+           .select { |funil| Crm::Ai::Config.funil_de_destino?(funil, inbox) }.map { |funil| pela_primeira_etapa(funil) }
+  end
+
+  def do_card
+    vinculo = Crm::Conversations::FunilDaCaixa.vinculo(account: account, inbox_id: inbox.id)
+    vinculo ? [Entrada.new(vinculo.pipeline, Crm::Conversations::FunilDaCaixa.entrada(vinculo))] : []
+  end
+
+  # Caixa de vários funis: nenhum card nasce num funil fixo, e a IA de assunto escolhe entre os que têm a IA ligada. O card
+  # nasce na primeira etapa (Crm::Subjects::Acoes), e não na etapa do vínculo.
   def pelo_assunto
     return [] unless account.crm_inbox_settings.subject_ai_auto.exists?(inbox_id: inbox.id, crm_enabled: true)
 
-    account.crm_pipeline_inboxes.includes(:pipeline, :default_stage).joins(:pipeline).merge(Crm::Pipeline.active)
-           .where(inbox_id: inbox.id).order('crm_pipelines.position ASC, crm_pipeline_inboxes.id ASC')
-           .select { |vinculo| Crm::Subjects.ia_do_funil?(vinculo.pipeline) }
+    account.crm_pipelines.active.where(id: account.crm_pipeline_inboxes.where(inbox_id: inbox.id).select(:pipeline_id)).order(:position, :id)
+           .select { |funil| Crm::Subjects.ia_do_funil?(funil) }.map { |funil| pela_primeira_etapa(funil) }
   end
+
+  def pela_primeira_etapa(funil) = Entrada.new(funil, Crm::Subjects::Etapa.primeira(funil))
 end

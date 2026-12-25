@@ -3,6 +3,7 @@
 #
 # `passa` nil: não há o que dizer (não fala com cliente, sem canal, ou sem a IA do CRM, que é quem passa).
 # `quem` nil: alguém da equipe. Sem `id`: quem recebe não é uma pessoa da lista (um agente de IA).
+# `sem_aviso`: quando só parte dos canais passa, os canais em que ninguém recebe.
 class Autonomia::Agents::PassagemDoAgente
   def initialize(agent:, contexto:)
     @agent = agent
@@ -13,10 +14,10 @@ class Autonomia::Agents::PassagemDoAgente
   def leitura
     return { passa: nil, pode_escolher: false } if passa.nil?
 
-    resposta = { passa: passa, pode_escolher: pode_escolher?, quem: quem }
+    resposta = { passa: passa, pode_escolher: pode_escolher?, quem: quem, sem_aviso: sem_aviso }
     return resposta unless pode_escolher?
 
-    resposta.merge(equipe: sem_ninguem.empty?, pessoas: pessoas.map { |user| pessoa(user) }, tambem: tambem)
+    resposta.merge(equipe: !alguma_vazia?, pessoas: pessoas.map { |user| pessoa(user) }, tambem: tambem)
   end
 
   def passa
@@ -32,9 +33,10 @@ class Autonomia::Agents::PassagemDoAgente
   end
 
   # Quem já cuida de todos estes canais. O administrador também pode escolher quem cuida só de um deles, ele mesmo e, em
-  # canal sem ninguém, qualquer um da conta: a pessoa entra no canal ao salvar.
+  # canal sem ninguém, qualquer um da conta: a pessoa entra no canal ao salvar. Nunca quem já está no canal e o acesso por
+  # funil deixa de fora: a conversa não chegaria a essa pessoa.
   def pessoas
-    @pessoas ||= administrador? ? em_ordem(equipes.flatten + [@contexto[:user]] + da_conta) : em_ordem(equipes.reduce(:&).to_a)
+    @pessoas ||= em_ordem(administrador? ? alcancaveis : em_todos)
   end
 
   def inboxes = passagens.map(&:inbox)
@@ -43,10 +45,17 @@ class Autonomia::Agents::PassagemDoAgente
 
   def calcular
     return if @agent.actuation_internal? || @agent.so_comentarios? || passagens.empty?
-    # Sem a chave, o próprio agente entrega a conversa à equipe (Operate::Responder#handoff_if_signaled).
-    return true unless so_informa?
 
+    so_informa? ? pela_atribuicao : pelo_agente
+  end
+
+  def pela_atribuicao
     passagens.all?(&:acontece?) if ia_do_crm?
+  end
+
+  # Sem a chave, o próprio agente entrega a conversa à equipe (Operate::Responder#handoff_if_signaled), se houver alguém.
+  def pelo_agente
+    true unless alguma_vazia?
   end
 
   def ia_do_crm?
@@ -57,29 +66,37 @@ class Autonomia::Agents::PassagemDoAgente
 
   def passagens
     @passagens ||= ::Inbox.where(id: @agent.agent_inboxes.kept.select(:inbox_id), account_id: @account.id).order(:name, :id)
-                          .map { |inbox| ::Crm::Entrega::PassagemDaCaixa.new(inbox) }
+                          .map { |inbox| ::Crm::Entrega::PassagemDaCaixa.new(inbox, agente: @agent) }
   end
 
-  # Um destino só em todos os canais tem nome; com mais de um, é alguém da equipe.
+  def sem_aviso
+    return [] if passa
+
+    faltam = passagens.reject(&:acontece?)
+    faltam.size < passagens.size ? faltam.map { |passagem| passagem.inbox.name } : []
+  end
+
+  # Um destino só tem nome; com mais de um, é alguém da equipe. Com só parte dos canais passando, é quem já recebe nela: a
+  # escolha abre marcada nessa pessoa, e completar o que falta não a troca.
   def quem
-    return unless passa && so_informa?
+    return unless so_informa?
 
     tipo, id = destino_unico
     case tipo
     when 'user' then quem_e(id)
-    when 'ai_agent' then agente_de_ia(id)
+    when 'ai_agent' then agente_de_ia(id) if passa
     end
   end
 
   def destino_unico
-    regras = passagens.flat_map { |passagem| passagem.vinculos.map { |vinculo| passagem.regra(vinculo) } }
-    destinos = regras.map { |regra| [regra[:pool_type], regra[:pool_id]] }.uniq
+    regras = passagens.flat_map { |passagem| passagem.entradas.map { |entrada| passagem.regra(entrada) } }
+    destinos = regras.select { |regra| regra[:enabled] }.map { |regra| [regra[:pool_type], regra[:pool_id]] }.uniq
     destinos.first if destinos.one?
   end
 
   # Quem saiu dos canais não recebe mais: a entrega vai para alguém da equipe (HandoffMemberSelector).
   def quem_e(id)
-    user = equipes.reduce(:&).find { |candidato| candidato.id == id }
+    user = (passa ? em_todos : pessoas).find { |candidato| candidato.id == id }
     pessoa(user) if user
   end
 
@@ -90,15 +107,28 @@ class Autonomia::Agents::PassagemDoAgente
 
   def pessoa(user) = { id: user.id, name: user.available_name }
 
-  # Quem cuida de cada canal no funil em que a conversa cai (ou vai cair).
+  # Quem cuida de cada canal, em todos os funis em que a conversa dele cai (ou vai cair).
   def equipes
-    @equipes ||= passagens.map { |passagem| passagem.quem_cuida(funis_de(passagem).first&.id) }
+    @equipes ||= passagens.to_h { |passagem| [passagem, funis_ids(passagem).map { |id| passagem.quem_cuida(id) }.reduce(:&)] }
   end
 
-  def sem_ninguem = equipes.select(&:empty?)
+  def em_todos = equipes.values.reduce(:&)
+
+  def alcancaveis
+    (equipes.values.flatten + [@contexto[:user]] + da_conta).reject do |user|
+      equipes.any? { |passagem, equipe| equipe.exclude?(user) && passagem.inbox.members.include?(user) }
+    end
+  end
+
+  def alguma_vazia?
+    passagens.any? { |passagem| funis_ids(passagem).any? { |id| passagem.quem_cuida(id).empty? } }
+  end
+
+  # [nil]: ainda sem funil, quem cuida da conversa sem card.
+  def funis_ids(passagem) = funis_de(passagem).map(&:id).presence || [nil]
 
   def da_conta
-    return [] if sem_ninguem.empty?
+    return [] unless alguma_vazia?
 
     @account.users.where(account_users: { integration: false }).to_a
   end
@@ -108,11 +138,13 @@ class Autonomia::Agents::PassagemDoAgente
   end
 
   def sem_funil
-    @sem_funil ||= passagens.select { |passagem| passagem.vinculos.empty? }
+    @sem_funil ||= passagens.select { |passagem| passagem.entradas.empty? }
   end
 
   def funis_de(passagem)
-    passagem.vinculos.map(&:pipeline).presence || [::Crm::Entrega::EscolherQuemRecebe.funil_para(passagem.inbox)].compact
+    @funis_de ||= {}
+    @funis_de[passagem] ||= passagem.entradas.map(&:pipeline).presence ||
+                            [::Crm::Entrega::EscolherQuemRecebe.funil_para(passagem.inbox)].compact
   end
 
   def funis_alvo
@@ -127,11 +159,17 @@ class Autonomia::Agents::PassagemDoAgente
 
   # O que falta também precisa ser dele: ligar o canal a um funil, e pôr gente num canal sem ninguém.
   def pode_completar?
-    (sem_funil.empty? || pode_ligar_ao_funil?) && (sem_ninguem.empty? || administrador?)
+    (sem_funil.empty? || pode_ligar_ao_funil?) && (!alguma_vazia? || administrador?)
   end
 
   def pode_ligar_ao_funil?
-    policy(::Crm::InboxSetting.new(account: @account)).update? && (funis_alvo.any? || policy(@account.crm_pipelines.new).create?)
+    policy(::Crm::InboxSetting.new(account_id: @account.id)).update? && (sem_funil.all? { |passagem| funis_de(passagem).any? } || pode_criar_funil?)
+  end
+
+  # O funil que vai nascer já nasce com a IA e a passagem ligadas.
+  def pode_criar_funil?
+    novo = policy(::Crm::Pipeline.new(account_id: @account.id))
+    novo.create? && novo.manage_ai?
   end
 
   def administrador? = @contexto[:account_user]&.administrator? == true

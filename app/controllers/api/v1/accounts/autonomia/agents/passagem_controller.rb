@@ -2,6 +2,7 @@
 #
 # GET .../agents/:agent_id/passagem -> Autonomia::Agents::PassagemDoAgente#leitura
 # PUT .../agents/:agent_id/passagem { user_id } -> a leitura de depois. Sem `user_id`, alguém da equipe.
+# 422 quando a conversa não chegaria a ninguém (o canal ficou sem gente nesse meio tempo): nada muda.
 class Api::V1::Accounts::Autonomia::Agents::PassagemController < Api::V1::Accounts::Autonomia::BaseController
   before_action :fetch_agent
 
@@ -12,7 +13,9 @@ class Api::V1::Accounts::Autonomia::Agents::PassagemController < Api::V1::Accoun
   def update
     raise Pundit::NotAuthorizedError unless passagem.pode_escolher?
 
-    ::Crm::Entrega::EscolherQuemRecebe.new(account: Current.account, inboxes: passagem.inboxes, user: Current.user, pessoa: pessoa).perform
+    escolha = ::Crm::Entrega::EscolherQuemRecebe.new(agente: @agent, inboxes: passagem.inboxes, user: Current.user, pessoa: pessoa)
+    return render_unprocessable(I18n.t('crm.quem_recebe.nao_chega')) unless escolha.perform
+
     render json: nova_passagem.leitura
   end
 

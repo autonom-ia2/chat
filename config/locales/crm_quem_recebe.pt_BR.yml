@@ -2,6 +2,7 @@
 pt_BR:
   crm:
     quem_recebe:
+      nao_chega: "Ninguém deste canal pode receber a conversa agora. Nada mudou."
       quando: "O cliente pedir para falar com uma pessoa, ou o atendente disser que vai chamar alguém da equipe."
       funil:
         nome: "Atendimento"

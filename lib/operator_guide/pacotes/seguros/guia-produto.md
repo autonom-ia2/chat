@@ -1610,7 +1610,7 @@ Cada bloco é um fluxo: intent (perguntas), onde fica, rota e gate (do código),
 - gate: papel `administrator` ou `autonomia_view` ou `autonomia_manage`
 - pre_requisitos: agente que fala com o cliente num canal; a IA da conta conectada; administrador ou função que cuida dos agentes e da IA do CRM.
 - passos: 1. Abra o agente; 2. Toque em Escolher quem recebe (ou em Alterar, se alguém já recebe); 3. Escolha Alguém da equipe, você ou outra pessoa; 4. Toque em Salvar.
-- gotchas: a página só diz que alguém recebe quando isso vale em todos os canais do agente; ao salvar, a plataforma liga a passagem do funil e, se faltar, cria o funil Atendimento e põe a pessoa escolhida no canal; a escolha vale para o funil inteiro, e a tela diz em que outros canais também passa a valer; Alguém da equipe entrega para quem está online e com menos conversas; para mudar quando passar, a entrega por convite ou a regra de uma etapa, use Configurações > Atribuição > passagem para a pessoa.
+- gotchas: a página só diz que alguém recebe quando isso vale em todos os canais do agente; ao salvar, a plataforma liga a passagem do funil e põe a pessoa escolhida no canal; o canal que ainda não tem funil só entra num que não mande mensagem sozinho ao cliente, e sem nenhum assim ela cria o funil Atendimento; quem está no canal mas não cuida daquele funil não aparece na lista; a escolha vale para o funil inteiro, e a tela diz em que outros canais também passa a valer; Alguém da equipe entrega para quem está online e com menos conversas; para mudar quando passar, a entrega por convite ou a regra de uma etapa, use Configurações > Atribuição > passagem para a pessoa.
 - nav_target: `autonomia_agent_panel`
 
 ### Configurar as ligações de voz do agente de IA

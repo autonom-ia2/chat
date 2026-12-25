@@ -5,6 +5,8 @@ import { useAlert } from 'dashboard/composables';
 import AutonomiaPassagemAPI from 'dashboard/api/autonomia/passagem';
 
 export const EQUIPE = 'equipe';
+// Quem recebe hoje e não é uma pessoa da lista (um agente de IA): aparece marcado, e salvar sem trocar não muda nada.
+export const ATUAL = 'atual';
 
 // #4229 — a tela só diz que o agente passa a conversa quando isso acontece de verdade (`passa`). Quando não acontece,
 // convida a escolher quem recebe, ali mesmo. Sem leitura (carregando, ou falhou), nem a frase nem o convite.
@@ -18,14 +20,21 @@ export function usePassagemDoAgente(agenteId, { nome, focar }) {
   const salvando = ref(false);
   const falhou = ref(false);
 
+  let lido = null;
   const carregar = async () => {
     const id = agenteId.value;
     if (!id) return;
+    // A página é a mesma ao ir de um agente para outro: não mostra o de antes enquanto lê.
+    if (lido !== id) {
+      leitura.value = null;
+      aberta.value = false;
+    }
+    lido = id;
     try {
       const { data } = await AutonomiaPassagemAPI.ler(id);
       if (agenteId.value === id) leitura.value = data;
     } catch {
-      leitura.value = null;
+      if (agenteId.value === id) leitura.value = null;
     }
   };
 
@@ -49,6 +58,13 @@ export function usePassagemDoAgente(agenteId, { nome, focar }) {
       : t(`${NS}.FRASE`, { nome: nome.value, quem: pessoa.name });
   });
 
+  // Só parte dos canais passa: os canais em que ninguém é avisado.
+  const semAviso = computed(() => leitura.value?.sem_aviso || []);
+
+  const agenteDeIa = computed(() => {
+    const atual = leitura.value?.quem;
+    return atual && !atual.id ? atual.name : '';
+  });
   // Uma pessoa só: "alguém da equipe" seria ela mesma.
   const opcoes = computed(() => {
     const pessoas = leitura.value?.pessoas || [];
@@ -65,6 +81,7 @@ export function usePassagemDoAgente(agenteId, { nome, focar }) {
           ]
         : [];
     return [
+      ...(agenteDeIa.value ? [{ valor: ATUAL, titulo: agenteDeIa.value }] : []),
       ...equipe,
       ...[...eu, ...outras].map(pessoa => ({
         valor: pessoa.id,
@@ -73,7 +90,7 @@ export function usePassagemDoAgente(agenteId, { nome, focar }) {
     ];
   });
   const inicial = computed(() => {
-    const id = leitura.value?.quem?.id;
+    const id = agenteDeIa.value ? ATUAL : leitura.value?.quem?.id;
     const naLista = opcoes.value.some(({ valor }) => valor === id);
     return naLista ? id : opcoes.value[0]?.valor;
   });
@@ -88,6 +105,10 @@ export function usePassagemDoAgente(agenteId, { nome, focar }) {
 
   const salvar = async escolha => {
     if (salvando.value) return;
+    if (escolha === ATUAL) {
+      fechar();
+      return;
+    }
     salvando.value = true;
     falhou.value = false;
     try {
@@ -112,6 +133,7 @@ export function usePassagemDoAgente(agenteId, { nome, focar }) {
     carregar,
     passa,
     convida,
+    semAviso,
     podeEscolher,
     quem,
     frase,

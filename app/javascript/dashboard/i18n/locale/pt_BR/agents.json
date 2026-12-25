@@ -2875,13 +2875,15 @@
         "FRASE_EQUIPE": "Quando não souber, {nome} passa a conversa para alguém da equipe.",
         "LINHA": "Quem recebe quando {nome} não souber",
         "ALTERAR_ARIA": "Alterar quem recebe a conversa",
-        "SALVO": "Pronto, quem recebe está escolhido.",
+        "SALVO": "Pronto. Já está valendo.",
         "CONVITE": {
           "TITULO": "Quem ajuda quando {nome} não souber?",
           "TEXTO": "Por enquanto, ninguém da equipe é avisado.",
           "ACAO": "Escolher quem recebe",
           "TITULO_SEM_PERMISSAO": "Ninguém recebe quando {nome} não souber",
-          "TEXTO_SEM_PERMISSAO": "Peça a um administrador para escolher quem recebe."
+          "TEXTO_SEM_PERMISSAO": "Peça a um administrador para escolher quem recebe.",
+          "TEXTO_PARCIAL": "Por enquanto, ninguém é avisado em: {canais}.",
+          "TEXTO_PARCIAL_SEM_PERMISSAO": "Por enquanto, ninguém é avisado em: {canais}. Peça a um administrador para escolher quem recebe."
         },
         "GAVETA": {
           "TITULO": "Quem recebe a conversa?",

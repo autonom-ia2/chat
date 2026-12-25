@@ -2,43 +2,62 @@
 # funil, a caixa dentro dele, a passagem ligada e a pessoa na caixa.
 #
 # O resto do ajuste do CRM fica como está: quando chamar, como entregar, as outras etapas e os outros funis.
-# Tudo ou nada, numa transação.
+# Tudo ou nada, numa transação: no fim, confere se a conversa chega mesmo a quem foi escolhido. Não chega, nada muda.
 #
-#   EscolherQuemRecebe.new(account:, inboxes:, user:, pessoa: nil).perform   # pessoa nil: alguém da equipe
+#   EscolherQuemRecebe.new(agente:, inboxes:, user:, pessoa: nil).perform   # pessoa nil: alguém da equipe. -> true | false
 class Crm::Entrega::EscolherQuemRecebe
   # O funil em que as conversas desta caixa vão cair quando nenhum as recebe hoje: um a que ela já está ligada, o principal
-  # da conta, o primeiro. nil numa conta sem funil.
+  # da conta, o primeiro. Só um que não mande nada sozinho ao cliente: quem escolheu quem recebe não pediu lembrete nem
+  # retorno. nil: nenhum serve, e nasce um.
   def self.funil_para(inbox)
-    ativos = inbox.account.crm_pipelines.active.order(:position, :id)
-    ativos.joins(:pipeline_inboxes).find_by(crm_pipeline_inboxes: { inbox_id: inbox.id }) || ativos.find_by(is_default: true) || ativos.first
+    ativos = inbox.account.crm_pipelines.active.order(:position, :id).select { |funil| nao_escreve_ao_cliente?(funil) }
+    ligados = inbox.crm_pipeline_inboxes.pluck(:pipeline_id)
+    ativos.find { |funil| ligados.include?(funil.id) } || ativos.find(&:is_default?) || ativos.first
   end
 
-  def initialize(account:, inboxes:, user:, pessoa: nil)
-    @account = account
+  def self.nao_escreve_ao_cliente?(funil)
+    config = Crm::Ai::Config
+    return false if config.auto_followup_settings(funil)[:enabled]
+    return false if config.service_reminders_settings(funil).slice(*config::SERVICE_REMINDER_KINDS).values.any?
+    return false if config.pipeline_callback_enabled?(funil) && config.pipeline_callback_mode(funil) != 'reminder'
+
+    Crm::StageAutomation.enabled.where(pipeline_id: funil.id).none?
+  end
+
+  def initialize(agente:, inboxes:, user:, pessoa: nil)
+    @agente = agente
+    @account = agente.account
     @inboxes = inboxes
     @user = user
     @pessoa = pessoa
   end
 
   def perform
+    chega = false
     ActiveRecord::Base.transaction do
       # Dois toques, ou duas abas, não criam dois funis.
       @account.lock!
       @inboxes.each { |inbox| completar(inbox) }
+      chega = @inboxes.all? { |inbox| chega?(inbox.reload) }
+      raise ActiveRecord::Rollback unless chega
     end
+    chega
   end
 
   private
 
   def completar(inbox)
     por_na_caixa(inbox)
-    passagem = Crm::Entrega::PassagemDaCaixa.new(inbox)
-    if passagem.vinculos.empty?
-      ligar_ao_funil(inbox)
-      passagem = Crm::Entrega::PassagemDaCaixa.new(inbox)
-    end
-    passagem.vinculos.each { |vinculo| ligar_passagem(vinculo) }
+    ligar_ao_funil(inbox) if passagem(inbox).entradas.empty?
+    passagem(inbox).entradas.each { |entrada| ligar_passagem(entrada) }
   end
+
+  def chega?(inbox)
+    final = passagem(inbox)
+    final.acontece? && (@pessoa.nil? || final.entradas.all? { |entrada| final.quem_cuida(entrada.pipeline.id).include?(@pessoa) })
+  end
+
+  def passagem(inbox) = Crm::Entrega::PassagemDaCaixa.new(inbox, agente: @agente)
 
   def por_na_caixa(inbox)
     inbox.add_members([@pessoa.id]) if @pessoa && inbox.inbox_members.where(user_id: @pessoa.id).none?
@@ -62,7 +81,7 @@ class Crm::Entrega::EscolherQuemRecebe
   # combinado. Quem quiser liga depois, no funil.
   def criar_funil
     textos = I18n.t('crm.quem_recebe.funil')
-    funil = @account.crm_pipelines.create!(name: textos[:nome], is_default: true, counts_as_sale: false, created_by: @user,
+    funil = @account.crm_pipelines.create!(name: textos[:nome], is_default: sem_principal?, counts_as_sale: false, created_by: @user,
                                            metadata: { 'ai' => { 'callback_enabled' => false } })
     ultima = textos[:etapas].size - 1
     textos[:etapas].each_with_index do |nome, ordem|
@@ -71,13 +90,14 @@ class Crm::Entrega::EscolherQuemRecebe
     funil
   end
 
-  def ligar_passagem(vinculo)
+  def sem_principal? = @account.crm_pipelines.active.where(is_default: true).none?
+
+  def ligar_passagem(entrada)
     # A mesma linha pode ter mudado agora há pouco, por outra caixa do agente.
-    funil = vinculo.pipeline.reload
-    entrada = Crm::Conversations::FunilDaCaixa.entrada(vinculo)
+    funil = entrada.pipeline.reload
     quando = Crm::Ai::Config.handoff_settings(nil, funil)[:trigger].presence || I18n.t('crm.quem_recebe.quando')
     Crm::Ai::SettingsUpdater.new(
-      pipeline: funil, params: { enabled: true, handoff: { enabled: true, trigger: quando, **destino } }, stage_handoff: na_etapa(entrada)
+      pipeline: funil, params: { enabled: true, handoff: { enabled: true, trigger: quando, **destino } }, stage_handoff: na_etapa(entrada.etapa)
     ).perform
   end
 

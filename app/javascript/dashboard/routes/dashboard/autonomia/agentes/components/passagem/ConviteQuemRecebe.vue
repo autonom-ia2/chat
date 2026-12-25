@@ -1,17 +1,35 @@
 <script setup>
+import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import AgenteBotao from '../AgenteBotao.vue';
 
 // #4229 — ninguém recebe a conversa quando o agente não sabe: o convite para escolher, no Pronto e na página do agente.
-defineProps({
+const props = defineProps({
   nome: { type: String, required: true },
   podeEscolher: { type: Boolean, default: false },
+  // Os canais em que ninguém é avisado, quando nos outros a conversa já chega a alguém.
+  semAviso: { type: Array, default: () => [] },
 });
 
 const emit = defineEmits(['escolher']);
 
-const { t } = useI18n();
+const { t, locale } = useI18n();
 const NS = 'AGENTS.JORNADA.PASSAGEM.CONVITE';
+
+const parcial = computed(() => props.semAviso.length > 0);
+const texto = computed(() => {
+  if (!parcial.value) {
+    return props.podeEscolher
+      ? t(`${NS}.TEXTO`)
+      : t(`${NS}.TEXTO_SEM_PERMISSAO`);
+  }
+  const canais = new Intl.ListFormat(locale.value.replace('_', '-'), {
+    type: 'conjunction',
+  }).format(props.semAviso);
+  return props.podeEscolher
+    ? t(`${NS}.TEXTO_PARCIAL`, { canais })
+    : t(`${NS}.TEXTO_PARCIAL_SEM_PERMISSAO`, { canais });
+});
 </script>
 
 <template>
@@ -33,13 +51,13 @@ const NS = 'AGENTS.JORNADA.PASSAGEM.CONVITE';
           class="m-0 text-base font-semibold text-n-slate-12"
         >
           {{
-            podeEscolher
+            podeEscolher || parcial
               ? t(`${NS}.TITULO`, { nome })
               : t(`${NS}.TITULO_SEM_PERMISSAO`, { nome })
           }}
         </h2>
         <p class="m-0 text-sm text-n-slate-11">
-          {{ podeEscolher ? t(`${NS}.TEXTO`) : t(`${NS}.TEXTO_SEM_PERMISSAO`) }}
+          {{ texto }}
         </p>
       </div>
     </div>

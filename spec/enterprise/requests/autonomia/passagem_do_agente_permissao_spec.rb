@@ -32,7 +32,7 @@ RSpec.describe 'Autonomia passagem, por função', type: :request do
     headers = com_a_funcao('autonomia_view', 'autonomia_manage')
 
     get url, headers: headers, as: :json
-    expect(response.parsed_body).to eq('passa' => false, 'pode_escolher' => false, 'quem' => nil)
+    expect(response.parsed_body).to eq('passa' => false, 'pode_escolher' => false, 'quem' => nil, 'sem_aviso' => [])
 
     put url, params: { user_id: ana.id }, headers: headers, as: :json
     expect(response).to have_http_status(:unauthorized)
@@ -49,5 +49,15 @@ RSpec.describe 'Autonomia passagem, por função', type: :request do
 
     put url, params: { user_id: ana.id }, headers: headers, as: :json
     expect(response.parsed_body).to include('passa' => true, 'quem' => { 'id' => ana.id, 'name' => 'Ana Souza' })
+  end
+
+  it 'cuidando dos funis, mas não da IA do CRM, também não escolhe na conta sem funil' do
+    account.crm_pipelines.destroy_all
+    headers = com_a_funcao('autonomia_view', 'autonomia_manage', 'crm_view', 'crm_manage_pipelines')
+
+    put url, params: {}, headers: headers, as: :json
+
+    expect(response).to have_http_status(:unauthorized)
+    expect(account.crm_pipelines).to be_empty
   end
 end

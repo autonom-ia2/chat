@@ -306,8 +306,8 @@ const escolherOnde = inboxId => {
         <p class="m-0 text-sm text-n-slate-12">
           <span class="font-medium">{{ atual.titulo }}</span>
           <span v-if="atual.texto" class="text-n-slate-11">
-            · {{ atual.texto }}</span
-          >
+            {{ `· ${atual.texto}` }}
+          </span>
         </p>
         <!-- Sem horário só some quando já está em "Sempre": salvo em "só no horário", precisa poder voltar. -->
         <button

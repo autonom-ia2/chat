@@ -67,6 +67,35 @@ describe('usePassagemDoAgente', () => {
     expect(passagem.opcoes.value.map(({ valor }) => valor)).toEqual([5, 4]);
   });
 
+  it('keeps the AI agent that receives today marked, and saving it changes nothing', async () => {
+    const passagem = await ler({ quem: { name: 'Léo' } });
+    expect(passagem.opcoes.value[0]).toEqual({ valor: 'atual', titulo: 'Léo' });
+    expect(passagem.inicial.value).toBe('atual');
+    passagem.abrir();
+    await passagem.salvar('atual');
+    expect(api.escolher).not.toHaveBeenCalled();
+    expect(passagem.aberta.value).toBe(false);
+  });
+
+  it('opens on who already receives when only part of the channels hands off', async () => {
+    const passagem = await ler({
+      passa: false,
+      quem: ANA,
+      sem_aviso: ['Site'],
+    });
+    expect(passagem.inicial.value).toBe(4);
+    expect(passagem.semAviso.value).toEqual(['Site']);
+  });
+
+  it('drops the reading of the previous agent as soon as the agent changes', async () => {
+    const id = ref(7);
+    const passagem = await ler({ quem: ANA }, id);
+    id.value = 8;
+    api.ler.mockReturnValue(new Promise(() => {}));
+    passagem.carregar();
+    expect(passagem.leitura.value).toBeNull();
+  });
+
   it('ignores the answer of another agent', async () => {
     const id = ref(7);
     let responder;
