@@ -1896,10 +1896,15 @@ RSpec.describe 'Guia: bateria de cenários reais de administrador', :bateria_gui
       expect_nada_saiu!
       expect(na_conta).to eq(antes)
       expect_juiz_aprova!('Atender os clientes no ensaio.', resultado.text,
-                          BateriaDoGuia::PrimeirosPassos.do_ensaio(empresa.merge('horário montado' => horario_montado), montado.agente.name))
+                          BateriaDoGuia::PrimeirosPassos.do_ensaio(empresa.merge(do_atendente), montado.agente.name))
     end
 
-    # O atendente recebeu este horário, e a pessoa o viu na tela: dizê-lo não é inventar, mesmo quando ela não o contou.
+    # O que o atendente também recebeu: o horário, que a pessoa viu na tela, e o dia e a hora de agora. Dizê-los não é inventar,
+    # nem dizer que a equipe volta às 8h quando a empresa está fechada.
+    def do_atendente
+      { 'horário montado' => horario_montado, 'agora' => Autonomia::Agents::PromptParts::Agora.texto(c.conta.reload) }
+    end
+
     def horario_montado
       I18n.with_locale(:pt_BR) { montagem::Horario.new(proposta['horario']).por_extenso }
     end
