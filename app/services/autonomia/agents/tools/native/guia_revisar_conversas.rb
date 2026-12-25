@@ -63,7 +63,8 @@ class Autonomia::Agents::Tools::Native::GuiaRevisarConversas < Autonomia::Agents
     def description
       'Lê com IA conversas inteiras, uma por uma, quantas forem, e responde a uma pergunta sobre todas: por que perdemos, do que ' \
         'reclamam, como o vendedor atende. Leva minutos; no fim, você volta sozinho com a resposta. Contar ou listar é mais rápido ' \
-        'com ler_da_conta e relatorio_de_atendimento. acao: ler o que já foi achado; parar; apagar.'
+        'com ler_da_conta e relatorio_de_atendimento. acao: ler o que já foi achado, com o nome do cliente já ' \
+        'em link para a conversa e, quando há, a frase que mostra o motivo; parar; apagar.'
     end
 
     def params

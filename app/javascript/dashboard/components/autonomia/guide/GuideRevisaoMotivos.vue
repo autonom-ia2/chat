@@ -64,6 +64,11 @@ const aMostrar = categoria => categoria.conversas.slice(0, vistas.value);
 const faltamVer = categoria =>
   Math.min(A_MAIS, categoria.conversas.length - vistas.value);
 
+// Pelo nome a pessoa sabe de quem se trata; o número só quando não há nome.
+const quemE = conversa =>
+  conversa.cliente ||
+  t('AUTONOMIA_GUIDE.REVISAO.MOTIVOS.CONVERSA', { numero: conversa.numero });
+
 const linkDaConversa = numero =>
   frontendURL(conversationUrl({ accountId: accountId.value, id: numero }));
 </script>
@@ -127,12 +132,8 @@ const linkDaConversa = numero =>
               :to="linkDaConversa(conversa.numero)"
               class="flex flex-col gap-0.5 min-h-11 rounded-lg -mx-2 px-2 py-2 hover:bg-n-alpha-2"
             >
-              <span class="text-sm text-n-blue-11 tabular-nums">
-                {{
-                  t('AUTONOMIA_GUIDE.REVISAO.MOTIVOS.CONVERSA', {
-                    numero: conversa.numero,
-                  })
-                }}
+              <span class="min-w-0 text-sm text-n-blue-11 break-words">
+                {{ quemE(conversa) }}
               </span>
               <span class="min-w-0 text-n-slate-11 break-words">
                 {{ conversa.motivo }}

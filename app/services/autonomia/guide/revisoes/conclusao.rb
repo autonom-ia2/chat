@@ -74,8 +74,9 @@ class Autonomia::Guide::Revisoes::Conclusao
 
   def mensagem
     "[AVISO DA PLATAFORMA, a pessoa não escreveu nada agora: terminou a leitura das conversas \"#{@revisao.titulo}\", id " \
-      "#{@revisao.id}, #{@revisao.resumo}#{o_que_ficou}. Os motivos, com o trecho e o link de cada conversa, estão em revisar_conversas, acao " \
-      "ler. Esta é a hora de responder ao que a pessoa pediu: \"#{@revisao.pedido}\"]"
+      "#{@revisao.id}, #{@revisao.resumo}#{o_que_ficou}. Os motivos estão em revisar_conversas, acao ler, e cada conversa traz o nome do " \
+      'cliente já com o link e, quando há, a frase que mostra o motivo: é por eles que a pessoa sabe de quem se trata, abre e ' \
+      "confere. Esta é a hora de responder ao que a pessoa pediu: \"#{@revisao.pedido}\"]"
   end
 
   # O grupo que não coube inteiro: a resposta é sobre a parte lida.
