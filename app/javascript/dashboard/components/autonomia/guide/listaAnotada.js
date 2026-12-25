@@ -8,6 +8,8 @@ export const novaListaAnotada = () => ({
   // Já chegou alguma vez: a próxima abre com o que se sabe e se atualiza por trás.
   carregou: ref(false),
   carregando: ref(true),
+  // A primeira busca é uma só, mesmo com duas partes na tela.
+  carregamento: ref(null),
   falhou: ref(false),
   editando: ref(null),
   rascunho: ref(''),

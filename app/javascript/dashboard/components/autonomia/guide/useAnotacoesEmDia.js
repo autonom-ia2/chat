@@ -72,6 +72,8 @@ export function useAnotacoesEmDia({ ocupada, buscar, aplicar }) {
 
   onBeforeUnmount(() => {
     fechada = true;
+    // O que ela pediu antes de sair da tela chegaria velho na lista que ficou.
+    rodada += 1;
     clearTimeout(relogio);
   });
 

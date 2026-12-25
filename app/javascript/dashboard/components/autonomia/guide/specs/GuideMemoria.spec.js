@@ -202,7 +202,8 @@ describe('GuideMemoria', () => {
     it('não salvou: fica nela, com o texto e o erro', async () => {
       AutonomiaGuideAPI.corrigirMemoria.mockRejectedValue(new Error('x'));
       const wrapper = await escrever('Outra coisa');
-      await wrapper.find('form').trigger('submit');
+      // Os dois toques antes de o servidor responder.
+      wrapper.find('form').trigger('submit');
       await lapis(wrapper, 'corretora').trigger('click');
       await flushPromises();
 

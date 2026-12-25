@@ -35,6 +35,7 @@ const {
   podeEditarCorretora,
   carregou,
   carregando,
+  carregamento,
   falhou,
   editando,
   rascunho,
@@ -119,7 +120,7 @@ const buscar = async (falhas = 0) => {
   }
 };
 
-const carregar = async () => {
+const trazer = async () => {
   carregando.value = true;
   falhou.value = false;
   try {
@@ -129,8 +130,13 @@ const carregar = async () => {
     falhou.value = true;
   } finally {
     carregando.value = false;
-    emit('carregou');
+    carregamento.value = null;
   }
+};
+const carregar = async () => {
+  carregamento.value ||= trazer();
+  await carregamento.value;
+  emit('carregou');
 };
 
 // O fato da empresa tem nome ("Cidade"); a anotação livre é só a frase.
@@ -210,9 +216,6 @@ const gravar = async (secao, item, texto, calada) => {
       texto.length > TAMANHO
         ? t('AUTONOMIA_GUIDE.MEMORY.TOO_LONG')
         : t('AUTONOMIA_GUIDE.MEMORY.SAVE_FAILED');
-    // Salvou pelo teclado com o fim do formulário fora da tela: o erro e o Salvar aparecem. Já à vista, nada se mexe.
-    await nextTick();
-    botoes.value[0]?.scrollIntoView?.({ block: 'nearest' });
     return false;
   } finally {
     salvando.value = false;
@@ -332,6 +335,13 @@ const { atualizar } = useAnotacoesEmDia({
 // Mexeu no texto: o erro de antes não vale mais.
 watch(rascunho, () => {
   erro.value = '';
+});
+// Não salvou com o fim do formulário fora da tela, pelo teclado ou pelo lápis de outra resposta: o erro e o Salvar
+// aparecem. Já à vista, nada se mexe.
+watch(erro, async novo => {
+  if (!novo) return;
+  await nextTick();
+  botoes.value[0]?.scrollIntoView?.({ block: 'nearest' });
 });
 
 onMounted(() => {

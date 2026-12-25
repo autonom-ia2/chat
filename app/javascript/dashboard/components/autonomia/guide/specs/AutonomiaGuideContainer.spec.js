@@ -2329,6 +2329,35 @@ describe('AutonomiaGuideContainer', () => {
       );
     });
 
+    it('duas partes na tela: uma busca só, e a que chega atrasada não apaga o Desfazer', async () => {
+      await pergunta('o que você lembra?', 'tudo');
+      const antes = AutonomiaGuideAPI.memorias.mock.calls.length;
+      let atrasada;
+      AutonomiaGuideAPI.memorias.mockReturnValueOnce(
+        new Promise(resolve => {
+          atrasada = resolve;
+        })
+      );
+      emitter.emit(BUS_EVENTS.GUIDE_MEMORIA_UPDATED);
+      await vi.advanceTimersByTimeAsync(500);
+      expect(AutonomiaGuideAPI.memorias.mock.calls.length).toBe(antes + 1);
+
+      await pergunta('e agora?', 'tudo');
+      AutonomiaGuideAPI.apagarMemoria.mockResolvedValue({
+        data: { token: 'volta' },
+      });
+      await wrapper
+        .find('[data-memoria="3"] [data-apaga-ou-volta]')
+        .trigger('click');
+      await flushPromises();
+      atrasada({ data: { pessoais: [{ id: 3, texto: 'Fala curto' }] } });
+      await flushPromises();
+
+      expect(wrapper.find('[data-memoria="3"]').text()).toContain(
+        'AUTONOMIA_GUIDE.MEMORY.UNDO'
+      );
+    });
+
     it('volta na conversa reaberta', async () => {
       wrapper.unmount();
       AutonomiaGuideAPI.conversaAtual.mockResolvedValue({
@@ -2344,14 +2373,25 @@ describe('AutonomiaGuideContainer', () => {
               artigos: [],
               anotacoes: 'empresa',
             },
+            {
+              pedido_id: 'p2',
+              pergunta: 'e de mim?',
+              status: 'done',
+              resposta: 'Isto.',
+              navegacoes: [],
+              artigos: [],
+              anotacoes: 'pessoa',
+            },
           ],
         },
       });
+      AutonomiaGuideAPI.memorias.mockClear();
       wrapper = mountGuide();
       await flushPromises();
       await flushPromises();
 
-      expect(listas()).toEqual([['corretora']]);
+      expect(listas()).toEqual([['corretora'], ['pessoais']]);
+      expect(AutonomiaGuideAPI.memorias).toHaveBeenCalledTimes(1);
     });
   });
 
