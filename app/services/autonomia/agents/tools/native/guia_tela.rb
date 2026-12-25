@@ -59,7 +59,7 @@ class Autonomia::Agents::Tools::Native::GuiaTela < Autonomia::Agents::Tools::Nat
 
     return ja_mostrada unless @operador.mostrar(destino.merge(rotulo: rotulo))
 
-    "Pronto: o botão para a tela já aparece logo abaixo da sua resposta. Não escreva o endereço nem um link.#{registros}"
+    "Pronto: o botão para a tela já aparece logo abaixo da sua resposta. Não escreva o endereço dela no texto.#{registros}"
   rescue ::Autonomia::Guide::Telas::Recusada => e
     e.message
   end

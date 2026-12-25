@@ -10,17 +10,26 @@ class Autonomia::Guide::BotoesDaResposta
   CENTRAL = ::Autonomia::Agents::Tools::Native::GuiaCentral
 
   class << self
-    # O formato da resposta do Guia: o de sempre, com `telas` e `artigos` depois dos campos que já existiam.
+    # O formato da resposta do Guia: o de sempre, com `telas` e `artigos` depois dos campos que já existiam, e o jeito de
+    # citar um cliente dito no próprio texto.
     def schema
       @schema ||= begin
         base = ::Autonomia::Agents::PromptBuilder::ANSWER_SCHEMA[:schema]
         { name: 'autonomia_guide_answer',
-          schema: base.merge(properties: base[:properties].merge(telas: telas, artigos: artigos),
+          schema: base.merge(properties: base[:properties].merge(reply: texto, telas: telas, artigos: artigos),
                              required: base[:required] + %w[telas artigos]) }.freeze
       end
     end
 
     private
+
+    # Quem lê "a Renata esperou dez dias" quer abrir a conversa da Renata ali mesmo, e não procurar qual delas é.
+    def texto
+      { type: 'string',
+        description: 'A resposta, em Markdown. O cliente que você cita pelo nome já é o link da conversa dele, na primeira vez em ' \
+                     'que aparece: [Renata Bastos](endereço). O endereço de uma conversa está no CONTEXTO INTERNO. Leia o ' \
+                     'conversation_id junto com o que for contar do cliente; sem conversa, só o nome.' }
+    end
 
     def telas
       campos = TELA.params.index_by { |campo| campo['name'] }
@@ -34,7 +43,8 @@ class Autonomia::Guide::BotoesDaResposta
     def sobre_as_telas
       'As telas que a pessoa abre pelos botões abaixo da resposta, na ordem dela, até ' \
         "#{::Autonomia::Guide::Contexto::MAX_ITENS}. Para UM registro, a tela dele, com o id lido nesta pergunta ou que está na " \
-        'tela da pessoa: sem isso o botão não aparece. ' \
+        'tela da pessoa: sem isso o botão não aparece. A conversa que já tem link no texto só vem aqui quando a pessoa pediu ' \
+        'para abri-la. ' \
         "As telas de um registro: #{::Autonomia::Guide::Telas.padrao.de_registro.join('; ')}. Vazia quando nenhuma ajuda."
     end
 
