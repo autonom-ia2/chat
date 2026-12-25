@@ -43,7 +43,7 @@ class Crm::Entrega::PassagemDaCaixa
     caem_em = do_card.map(&:pipeline) + (assunto_automatico? ? da_caixa.to_a : [])
     return true if caem_em.intersect?(funis)
 
-    crm_ligado? && Crm::Ai::Config.areas_ligadas?(account) && da_caixa.where(id: funis).exists?(id: com_agente_da_equipe)
+    crm_ligado? && Crm::Ai::Config.areas_ligadas?(account) && da_caixa.where(id: funis.map(&:id)).exists?(id: com_agente_da_equipe)
   end
 
   private
@@ -61,10 +61,13 @@ class Crm::Entrega::PassagemDaCaixa
     return [] if Crm::Ai::Config.agent_inbox_for(inbox: inbox, agent: @agente).nil?
     return [] unless crm_ligado?
 
-    da_caixa.where(id: com_agente_da_equipe.where(autonomia_agent_id: @agente.id)).map { |funil| pela_primeira_etapa(funil) }
+    da_caixa.where(id: com_agente_da_equipe(@agente.id)).map { |funil| pela_primeira_etapa(funil) }
   end
 
-  def com_agente_da_equipe = Crm::InboxAiAgent.where(inbox_id: inbox.id).select(:pipeline_id)
+  # A linha de quem saiu do canal fica gravada, sem efeito: conta só quem ainda está nele.
+  def com_agente_da_equipe(agente_id = Autonomia::Agents::AgentInbox.kept.area.where(inbox_id: inbox.id).select(:autonomia_agent_id))
+    Crm::InboxAiAgent.where(inbox_id: inbox.id, autonomia_agent_id: agente_id).select(:pipeline_id)
+  end
 
   def do_card
     vinculo = Crm::Conversations::FunilDaCaixa.vinculo(account: account, inbox_id: inbox.id)

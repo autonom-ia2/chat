@@ -123,6 +123,16 @@ RSpec.describe 'Autonomia passagem', type: :request do
       expect(ler['pessoas'].pluck('name')).to eq(['Rita Lopes'])
     end
 
+    it 'sem funil ainda, oferece quem vai cuidar do que nascer: quem cuida de todos, e não quem só faz a triagem' do
+      acesso = Crm::InboxAgentAccess.create!(account: account, inbox: whatsapp, user: ana, all_pipelines: true, triage: false)
+      expect(ler['pessoas'].pluck('name')).to eq(['Ana Souza', 'Rita Lopes'])
+
+      acesso.update!(all_pipelines: false, triage: true)
+      expect(ler['pessoas'].pluck('name')).to eq(['Rita Lopes'])
+      acesso.update!(all_pipelines: true, triage: false)
+      expect(escolher(user_id: ana.id)).to include('passa' => true, 'quem' => { 'id' => ana.id, 'name' => 'Ana Souza' })
+    end
+
     it 'não oferece quem está no canal e não cuida do funil' do
       acesso!(ana, whatsapp, funil!(create_crm_inbox(account: account, name: 'Site'), nome: 'Outro'))
       funil!(whatsapp, handoff: { 'enabled' => true })
@@ -358,8 +368,12 @@ RSpec.describe 'Autonomia passagem', type: :request do
       Crm::InboxSetting.create!(account: account, inbox: instagram, crm_enabled: true, auto_create_card: false)
       expect(ler['tambem']).to eq([])
 
-      da_equipe!('Bia', instagram, funil)
+      bia = da_equipe!('Bia', instagram, funil)
       expect(ler['tambem']).to eq(['Instagram'])
+
+      # Fora do canal, a linha dela fica gravada e não vale mais.
+      bia.agent_inboxes.find_by!(inbox: instagram).update!(deleted_at: Time.current)
+      expect(ler['tambem']).to eq([])
     end
 
     it 'funil sem etapa não passa a conversa, e escolher cria as etapas' do

@@ -5,6 +5,9 @@
 # `quem` nil: alguém da equipe. Sem `id`: quem recebe não é uma pessoa da lista (um agente de IA).
 # `sem_aviso`: quando só parte dos canais passa, os canais em que ninguém recebe.
 class Autonomia::Agents::PassagemDoAgente
+  # Nenhum funil tem este id: nenhum acesso por funil o inclui pelo nome.
+  FUNIL_QUE_VAI_NASCER = 0
+
   def initialize(agent:, contexto:)
     @agent = agent
     @account = agent.account
@@ -117,7 +120,7 @@ class Autonomia::Agents::PassagemDoAgente
 
   # Quem cuida de cada canal, em todos os funis em que a conversa dele cai (ou vai cair).
   def equipes
-    @equipes ||= passagens.to_h { |passagem| [passagem, funis_ids(passagem).map { |id| passagem.quem_cuida(id) }.reduce(:&)] }
+    @equipes ||= passagens.index_with { |passagem| funis_ids(passagem).map { |id| passagem.quem_cuida(id) }.reduce(:&) }
   end
 
   def em_todos = equipes.values.reduce(:&)
@@ -132,8 +135,9 @@ class Autonomia::Agents::PassagemDoAgente
     passagens.any? { |passagem| funis_ids(passagem).any? { |id| passagem.quem_cuida(id).empty? } }
   end
 
-  # [nil]: ainda sem funil, quem cuida da conversa sem card.
-  def funis_ids(passagem) = funis_de(passagem).map(&:id).presence || [nil]
+  # Ainda sem funil: a escolha vai criar um, e recebe quem cuida de todos os funis. Quando o próprio agente entrega (nil), a
+  # conversa segue sem card, com quem faz a triagem.
+  def funis_ids(passagem) = funis_de(passagem).map(&:id).presence || [(FUNIL_QUE_VAI_NASCER if so_informa?)]
 
   def da_conta
     return [] unless alguma_vazia?
