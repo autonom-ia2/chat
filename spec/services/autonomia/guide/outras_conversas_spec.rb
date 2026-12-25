@@ -105,6 +105,50 @@ RSpec.describe Autonomia::Guide::OutrasConversas do
       expect(propor(sem_nome('Aviso de renovação'), onde: antiga.conversa).acao).to include('ja_foi' => true)
     end
 
+    it 'mudou de hora na conversa apagada: o pedido igual ao confirmado chega parado' do
+      propor(sem_nome('Renovação'))
+      conversa = propor(sem_nome('Renovação por SMS')).conversa
+      onze = sem_nome('Renovação por SMS', hora: amanha + 1.hour)
+      nova = propor(onze, onde: conversa)
+      tocar(nova)
+      conversa.destroy!
+      expect(propor(onze).acao).to include('ja_foi' => true)
+    end
+
+    # `corpo`: o que muda de um pedido para o outro. -> se o segundo toma o lugar do primeiro.
+    def mesma?(nome, *corpos)
+      primeiro, = corpos.map.with_index do |corpo, vez|
+        propor({ nome: nome, descricao: { frase: 'x' }, dados: { caminho: {}, corpo: { title: "Nome #{vez}", inbox_id: caixa.id }.merge(corpo) } })
+      end
+      primeiro.reload.corrigida?
+    end
+
+    it 'com um modelo salvo, vale o modelo e o que o preenche, e não o texto que o Guia escreveu', :aggregate_failures do
+      modelo = { template_params: { name: 'aviso', language: 'pt_BR' } }
+      jornada = 'POST campaign_journey/campaigns'
+      expect(mesma?('POST whatsapp_api_campaigns', { template_id: 7 }, { template_id: '7', message_body: 'Oi' })).to be(true)
+      expect(mesma?('POST whatsapp_api_campaigns', { template_id: 8 }, { template_id: 9 })).to be(false)
+      expect(mesma?('POST campaigns', modelo.merge(message: 'Oi'), modelo.merge(message: 'Olá'))).to be(true)
+      expect(mesma?(jornada, modelo.merge(variable_defaults: { '1': 'Natal' }), modelo.merge(variable_defaults: { '1': 'Ano Novo' }))).to be(false)
+    end
+
+    it 'o público em texto é o mesmo da lista; o convite de outra página do site é outro', :aggregate_failures do
+      publico = [{ type: 'Label', id: 1 }]
+      corpos = [publico.to_json, publico].map { |audience| { message_body: 'Oi', audience: audience } }
+      expect(mesma?('POST whatsapp_api_campaigns', *corpos)).to be(true)
+      paginas = %w[precos contato].map { |pagina| { message: 'Precisa de ajuda?', trigger_rules: { url: "https://x.com/#{pagina}" } } }
+      expect(mesma?('POST campaigns', *paginas)).to be(false)
+    end
+
+    it 'a hora é a que o cartão mostrou, no fuso da conta', :aggregate_failures do
+      com_hora = ->(titulo, hora) { sem_nome(titulo).tap { |acao| acao[:descricao][:marcada] = { ate: hora.iso8601 } } }
+      antiga = propor(com_hora.call('Renovação', amanha))
+      propor(com_hora.call('Lembrete', amanha + 1.hour))
+      expect(antiga.reload).not_to be_corrigida
+      propor(sem_nome('Aviso', hora: amanha))
+      expect(antiga.reload).to be_corrigida
+    end
+
     it 'com outra hora, outra mensagem ou outro público, é outra campanha', :aggregate_failures do
       antiga = propor(sem_nome('Renovação'))
       propor(sem_nome('Lembrete', hora: amanha + 7.days))

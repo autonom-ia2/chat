@@ -2,8 +2,7 @@
 # conversa, viravam dois envios: a proposta nova toma o lugar da antiga ao nascer (`TrocaNaFila`), e chega parada se a
 # antiga já foi confirmada.
 #
-# O mesmo pedido é o idêntico, a campanha de mesmo nome na mesma caixa, ou a que manda a mesma mensagem às mesmas pessoas na
-# mesma hora: quando a pessoa não dá um nome, o Guia inventa um em cada conversa. Campanha diferente não é tocada. Só sai a
+# O mesmo pedido é o idêntico, ou a mesma campanha (`CartaoDaCampanha::Identidade`). Campanha diferente não é tocada. Só sai a
 # antiga: as que esperavam atrás dela seguem na conversa delas.
 class Autonomia::Guide::OutrasConversas
   # A confirmada há mais tempo é outro pedido, a não ser que a hora dela ainda vá chegar.
@@ -50,8 +49,8 @@ class Autonomia::Guide::OutrasConversas
     confirmadas.select { |turno| igual.call(turno.acao, nova) }.max_by(&:id) || a_da_apagada(nova)
   end
 
-  # Os cartões do mesmo pedido que já deram lugar a outro.
-  def que_deram_lugar = do_mesmo_pedido.select { |turno| turno.corrigida? && @novas.any? { |nova| mesmo?(turno.acao, nova) } }
+  # Todos os cartões do mesmo pedido, em qualquer conversa e em qualquer estado.
+  def cartoes = do_mesmo_pedido.select { |turno| @novas.any? { |nova| mesmo?(turno.acao, nova) } }
 
   # A proposta nova que toma o lugar de cada antiga.
   def trocas
@@ -63,9 +62,10 @@ class Autonomia::Guide::OutrasConversas
 
   # A pessoa confirmou em outra conversa e a apagou: quem conta é o cartão que tinha dado lugar àquele, aqui ou em outra.
   def a_da_apagada(nova)
-    do_mesmo_pedido.select { |turno| mesmo?(turno.acao, nova) && !acesso.esconde?(turno) }.reverse.find do |turno|
-      nova_na_conta?(turno.campanha_que_ficou&.campanha)
+    antigas = do_mesmo_pedido.select do |turno|
+      (mesmo?(turno.acao, nova) || turno.confirmacoes.any? { |marca| identidade.new(marca).mesma?(identidade.de(nova)) }) && !acesso.esconde?(turno)
     end
+    antigas.reverse.find { |turno| nova_na_conta?(turno.campanha_que_ficou&.campanha) }
   end
 
   def nova_na_conta?(campanha)
@@ -101,46 +101,16 @@ class Autonomia::Guide::OutrasConversas
     turno.confirmada_em.present? && turno.confirmada_em > RECENTE.ago
   end
 
-  def ainda_vai_sair?(acao)
-    hora_futura(acao).present?
-  end
-
-  # nil: é para agora, ou a hora já passou.
-  def hora_futura(acao)
-    Time.zone.parse(self.class.campos(acao)['scheduled_at'].to_s)&.then { |hora| hora if hora.future? }
-  rescue ArgumentError
-    nil
-  end
+  def ainda_vai_sair?(acao) = identidade.hora(acao, self.class.campos(acao))&.future? == true
 
   # A jornada de e-mail só cria o rascunho, que `OndeEsta` não procura.
   def de_email?(acao) = acao.dig('dados', 'corpo', 'channel') == ::Autonomia::Guide::CartaoDaCampanha::CaixaDoPedido::EMAIL
 
   def mesmo?(uma, outra)
-    identico?(uma, outra) || %i[campanha_de o_que_manda].any? { |qual| send(qual, uma).present? && send(qual, uma) == send(qual, outra) }
+    identico?(uma, outra) || identidade.de(uma)&.mesma?(identidade.de(outra)) || false
   end
+
+  def identidade = ::Autonomia::Guide::CartaoDaCampanha::Identidade
 
   def identico?(uma, outra) = self.class.o_pedido(uma) == self.class.o_pedido(outra)
-
-  # Qual campanha é: a que já existe, pelo registro; a nova, pelo nome e pela caixa, seja qual for o caminho que a cria.
-  def campanha_de(acao)
-    return unless ::Autonomia::Guide::CartaoDaCampanha::Leitura::MANDAM.include?(acao['nome'])
-
-    id = acao.dig('dados', 'caminho', 'id').presence
-    return [id.to_s] if id
-
-    campos = self.class.campos(acao)
-    [campos['title'].to_s.strip, campos['inbox_id'].to_s] if campos['title'].present?
-  end
-
-  # A campanha nova sem o nome: de onde sai, para quem, o que diz e quando.
-  def o_que_manda(acao)
-    return unless ::Autonomia::Guide::CartaoDaCampanha::Leitura::MANDAM.include?(acao['nome'])
-
-    campos = self.class.campos(acao)
-    mensagem = [(campos['message'] || campos['message_body']).to_s.strip, campos['template_params'].presence]
-    return if mensagem.none?(&:present?)
-
-    publico = Array.wrap(campos['audience']).map { |item| item.to_h.values_at('type', 'id').map(&:to_s) }.sort
-    [campos['inbox_id'].to_s, publico, acao.dig('dados', 'corpo', 'campaign_import_id').to_s, mensagem, hora_futura(acao)]
-  end
 end

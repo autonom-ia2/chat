@@ -3,7 +3,7 @@ module Autonomia::Guide::LugarDaAcao
   extend ActiveSupport::Concern
 
   TRAVA_DA_PESSOA = 'autonomia_guide_cartoes'.freeze
-  # Cada confirmação entra no fim da lista: quando, e o nome da campanha, que pode ser outro no cartão novo.
+  # Cada confirmação entra no fim da lista.
   GUARDAR = 'diagnostico = jsonb_set(diagnostico, ARRAY[:chave], COALESCE(diagnostico -> :chave, CAST(\'[]\' AS jsonb)) || ' \
             'CAST(:valor AS jsonb))'.freeze
 
@@ -59,30 +59,38 @@ module Autonomia::Guide::LugarDaAcao
     Time.zone.parse(hora) if hora.present?
   end
 
-  # A pessoa confirmou neste cartão: os que deram lugar a ele ficam sabendo, mesmo que a conversa dele seja apagada depois.
-  # Sem mexer na data das conversas deles. Com a conversa do meio apagada, quem liga um ao outro é o próprio pedido.
+  # A pessoa confirmou a campanha neste cartão: os que deram lugar a ele ficam sabendo quando e qual, mesmo que a conversa dele
+  # seja apagada depois. Sem mexer na data das conversas deles. Com a conversa do meio apagada, quem liga um ao outro é o
+  # próprio pedido.
   def contar_aos_antigos
+    identidade = ::Autonomia::Guide::CartaoDaCampanha::Identidade.de(acao)
+    return if identidade.nil?
+
     vistos = []
-    novos = [pedido_id, *::Autonomia::Guide::OutrasConversas.new(self, [acao]).que_deram_lugar.map(&:pedido_id)]
+    novos = [pedido_id, *::Autonomia::Guide::OutrasConversas.new(self, [acao]).cartoes.map(&:pedido_id)].uniq
     until novos.empty?
       vistos += novos
       novos = que_deram_lugar_a(novos).where.not(pedido_id: vistos).pluck(:pedido_id)
     end
     antigos = self.class.where(pedido_id: vistos.without(pedido_id))
-    confirmacao = { 'em' => confirmada_em.iso8601(6), 'nome' => ::Autonomia::Guide::OutrasConversas.campos(acao)['title'] }
+    confirmacao = identidade.marca.merge('em' => confirmada_em.iso8601(6))
     antigos.update_all([GUARDAR, { chave: ::Autonomia::Guide::TrocaNaFila::CONFIRMADA_NO_NOVO, valor: [confirmacao].to_json }]) # rubocop:disable Rails/SkipsModelValidations
   end
+
+  def confirmacoes = Array(deu_lugar_a(::Autonomia::Guide::TrocaNaFila::CONFIRMADA_NO_NOVO))
 
   # A conversa do cartão novo foi apagada, mas a pessoa já tinha confirmado nele: a campanha está na conta. Sem olhar para
   # ela, o cartão antigo convidaria a pedir de novo, e sairia duas vezes. nil: não confirmou, ou não há campanha.
   #
-  # Da última confirmação para a primeira: o "Mandar outra vez" que falhou não criou campanha, e vale a que já tinha saído.
+  # Da última confirmação para a primeira: o "Mandar outra vez" que falhou não criou campanha, e vale a que já tinha saído. Cada
+  # uma se acha pelo que foi confirmado: o nome, a hora e a caixa podem ter mudado depois deste cartão.
   def campanha_que_ficou
     return if acao.dig('dados', 'caminho', 'id').present? || !corrigida? || conversa_do_novo
 
-    Array(deu_lugar_a(::Autonomia::Guide::TrocaNaFila::CONFIRMADA_NO_NOVO)).reverse_each do |confirmacao|
+    confirmacoes.reverse_each do |confirmacao|
       desde = Time.zone.parse(confirmacao['em'])
-      lugar = ::Autonomia::Guide::CartaoDaCampanha::OndeEsta.new(conversa.account, acao, desde: desde, nome: confirmacao['nome'])
+      dela = acao.merge('dados' => { 'corpo' => { 'title' => confirmacao['nome'], 'inbox_id' => confirmacao['caixa'] } })
+      lugar = ::Autonomia::Guide::CartaoDaCampanha::OndeEsta.new(conversa.account, dela, desde: desde)
       return lugar if lugar.de_campanha? && lugar.campanha.present?
     end
     nil
