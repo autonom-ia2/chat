@@ -371,12 +371,13 @@ pt_BR:
         todos: '%{pessoas}, de todos os seus contatos'
         menos: 'menos quem tem a etiqueta %{nomes}'
         sem_conta:
-          todos: 'todos os seus contatos (não deu para contar agora)'
+          linha: '%{quem} (não deu para contar agora)'
+          todos: 'todos os seus contatos'
           etiquetas:
-            one: 'quem tem a etiqueta %{nomes} (não deu para contar agora)'
-            other: 'quem tem as etiquetas %{nomes} (não deu para contar agora)'
-          lista: 'quem está na lista desta campanha (não deu para contar agora)'
-          faltam: 'quem ainda não recebeu (não deu para contar agora)'
+            one: 'as pessoas com a etiqueta %{nomes}'
+            other: 'as pessoas com as etiquetas %{nomes}'
+          lista: 'as pessoas da lista desta campanha'
+          faltam: 'as pessoas que ainda não receberam'
         publico: '%{pessoas} do público %{nome}'
         ate_pessoas:
           one: 'até 1 pessoa'

@@ -55,15 +55,6 @@ RSpec.describe Autonomia::Guide::CartaoDaCampanha::CaixaDoPedido do
     end
   end
 
-  it 'canal ligado sem a conta gravada não vira ninguém', :aggregate_failures do
-    oficial
-    sem_conta = publico_com({ 'whatsapp' => { 'enabled' => true } })
-    descricao = propor({ campaign_import_id: sem_conta.id, campaign: campanha })[:descricao]
-
-    expect(descricao[:detalhe]).to include('Para quem: Clientes')
-    expect(descricao).not_to include(:conserto)
-  end
-
   it 'canal e público dentro da campanha vão para onde a plataforma lê', :aggregate_failures do
     de_fora = { channel: 'whatsapp_cloud', campaign_import_id: publico.id, draft_id: 5 }
     corpo = propor({ campaign: campanha.merge(inbox_id: oficial.id, **de_fora) })[:dados][:corpo]

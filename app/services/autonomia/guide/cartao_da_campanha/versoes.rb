@@ -18,11 +18,11 @@ module Autonomia::Guide::CartaoDaCampanha::Versoes
   end
 
   # Com pouca gente cada pessoa recebe uma das duas; com muita, uma parte testa e as outras recebem a vencedora.
-  # `total`: quem vai receber, já sem o grupo de controle, como no sorteio.
+  # `total`: quem vai receber, já sem o grupo de controle, como no sorteio. Sem ele (nil), diz só o que vale nos dois casos.
   def como_divide(regra, total)
     regra = campos(regra)
     divisao = opcao(Motor::DIVISOES, inteiro(regra[:divisao]))
-    return texto('versoes.todos') if total && Motor.plano(total, divisao)[:modo] == 'todos'
+    return texto('versoes.todos') if total.nil? || Motor.plano(total, divisao)[:modo] == 'todos'
 
     criterio = opcao(Motor::CRITERIOS, regra[:criterio])
     espera = Motor::ESPERAS.find { |horas| horas == inteiro(regra[:espera_horas]) } || Motor::ESPERA_POR_CRITERIO[criterio]

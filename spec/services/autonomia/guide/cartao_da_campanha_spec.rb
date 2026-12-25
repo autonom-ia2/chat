@@ -98,8 +98,8 @@ RSpec.describe Autonomia::Guide::CartaoDaCampanha do
       allow(Contact).to receive(:campaign_reachable).and_raise(ActiveRecord::QueryCanceled)
       texto = descrever('POST campaigns', corpo: corpo.except(:scheduled_at))
 
-      expect(texto[:frase]).to eq('Mandar a campanha "Natal" agora.')
-      expect(texto[:detalhe]).to include('Para quem: quem tem a etiqueta "vip" (não deu para contar agora)', 'Tem presente.')
+      expect(texto[:frase]).to eq('Mandar para as pessoas com a etiqueta "vip" agora.')
+      expect(texto[:detalhe]).to include('Campanha: Natal', 'Para quem: as pessoas com a etiqueta "vip" (não deu para contar agora)', 'Tem presente.')
       expect(texto.keys).not_to include(:conserto, :alcance)
       expect(texto.values.join).not_to include('ninguém')
     end
@@ -359,6 +359,15 @@ RSpec.describe Autonomia::Guide::CartaoDaCampanha do
     it 'com pouca gente, cada pessoa recebe uma' do
       expect(com_publico_de(120, 'respostas')).to include('Cada pessoa recebe a versão 1 ou a versão 2.')
     end
+
+    it 'sem a conta, não promete a segunda etapa' do
+      com_publico_de(1284, 'respostas')
+      allow(CampaignJourney::RecipientPreview).to receive(:new).and_raise(ActiveRecord::QueryCanceled)
+      corpo = { channel: 'sms', campaign_import_id: conta.campaign_imports.last.id,
+                campaign: { title: 'Teste', inbox_id: caixa.id, message: '10% hoje', duas_versoes: { segunda: { message_body: '20% hoje' } } } }
+
+      expect(descrever('POST campaign_journey/campaigns', corpo: corpo)[:detalhe]).to include('Cada pessoa recebe a versão 1 ou a versão 2.')
+    end
   end
 
   it 'variável do modelo sem valor aparece como falta, e não como código', :aggregate_failures do
@@ -459,7 +468,8 @@ RSpec.describe Autonomia::Guide::CartaoDaCampanha do
       allow(CampaignJourney::EmailAudienceRecipients).to receive(:new).and_raise(ActiveRecord::QueryCanceled)
       texto = descrever('POST email_campaigns/campaigns/:id/send_now', caminho: { id: email.id })
 
-      expect(texto[:detalhe]).to include('Para quem: quem está na lista desta campanha (não deu para contar agora)')
+      expect(texto[:frase]).to eq('Mandar para as pessoas da lista desta campanha agora.')
+      expect(texto[:detalhe]).to include('Para quem: as pessoas da lista desta campanha (não deu para contar agora)')
       expect(texto.keys).not_to include(:conserto)
     end
 

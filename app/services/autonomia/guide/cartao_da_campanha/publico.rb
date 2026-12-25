@@ -6,7 +6,7 @@ module Autonomia::Guide::CartaoDaCampanha::Publico
   # Há público escolhido, mas hoje ninguém nele receberia.
   def vazio? = @vazio.present?
 
-  # Quantas pessoas vão receber, depois de lido o público. nil quando não dá para saber.
+  # Quantas pessoas vão receber, depois de lido o público; se a conta falhou, quem são. nil quando não dá para saber.
   attr_reader :pessoas
 
   def alcance = (texto('alcance', pessoas: pessoas) if envia? && sai?)
@@ -23,10 +23,12 @@ module Autonomia::Guide::CartaoDaCampanha::Publico
 
     fora = titulos(itens, FORA)
     total = contar { quantas_recebem(escolhidos(dentro, fora, todos), caixa) }
+    return sem_conta(menos(sem_numero(dentro, todos), fora)) if total.nil?
+
     menos(quem_recebe(dentro, todos, total), fora)
   end
 
-  # A conta que falhou ou demorou demais é nil, e nunca zero: o cartão segue, com quem recebe e sem o número.
+  # A conta que falhou ou demorou demais é nil, e nunca zero: o cartão segue, com quem recebe no lugar do número.
   def contar
     yield
   rescue ActiveRecord::ActiveRecordError => e
@@ -52,13 +54,17 @@ module Autonomia::Guide::CartaoDaCampanha::Publico
 
   def quem_recebe(dentro, todos, total)
     etiquetas = { count: dentro.size, nomes: entre_aspas(dentro) }
-    return sem_conta(todos, etiquetas) if total.nil?
     return ninguem(('com_etiqueta' unless todos), **etiquetas) if total.zero?
 
     todos ? texto('todos', pessoas: ate(total)) : texto('etiquetas', **etiquetas, pessoas: ate(total))
   end
 
-  def sem_conta(todos, etiquetas) = todos ? texto('sem_conta.todos') : texto('sem_conta.etiquetas', **etiquetas)
+  def sem_numero(dentro, todos)
+    todos ? texto('sem_conta.todos') : texto('sem_conta.etiquetas', count: dentro.size, nomes: entre_aspas(dentro))
+  end
+
+  # A frase diz quem recebe, e a linha explica por que falta o número: ninguém manda sem ver para quem.
+  def sem_conta(quem) = texto('sem_conta.linha', quem: @pessoas = quem)
 
   def titulos(itens, tipo)
     ids = itens.filter_map { |item| item[:id] if item[:type] == tipo }
@@ -123,7 +129,7 @@ module Autonomia::Guide::CartaoDaCampanha::Publico
 
   # "que ainda não receberam" só quando uma parte já recebeu: antes disso, parece que alguém vai receber de novo.
   def faltam(total, ja_saiu:)
-    return texto(ja_saiu ? 'sem_conta.faltam' : 'sem_conta.lista') if total.nil?
+    return sem_conta(texto(ja_saiu ? 'sem_conta.faltam' : 'sem_conta.lista')) if total.nil?
     return ninguem if total.zero?
 
     pessoas = ate(total)

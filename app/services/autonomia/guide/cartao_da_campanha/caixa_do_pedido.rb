@@ -95,12 +95,11 @@ class Autonomia::Guide::CartaoDaCampanha::CaixaDoPedido
     @account.campaign_imports.campaign_flows.find_by(id: campos[:campaign_import_id]) if jornada?
   end
 
-  # Os canais em que o público salvo tem gente, ou em que falta a conta; nil quando não dá para saber (a lista antiga, ou a
-  # que ainda está sendo salva).
+  # Os canais em que o público salvo tem gente; nil quando não dá para saber (a lista antiga, ou a que ainda está sendo salva).
   def recebidos_por(publico)
     return unless publico&.audience? && ::CampaignJourney::AudienceCampaignCreator::READY_STATUSES.include?(publico.status)
 
-    publico.channels.to_h.select { |_, canal| canal.to_h['enabled'] == true && canal['count']&.to_i != 0 }.keys
+    publico.channels.to_h.select { |_, canal| canal.to_h['enabled'] == true && canal['count'].to_i.positive? }.keys
   end
 
   def jornada? = @acao == JORNADA
