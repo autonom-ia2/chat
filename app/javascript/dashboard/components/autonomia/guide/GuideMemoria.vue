@@ -4,13 +4,13 @@ import { useI18n } from 'vue-i18n';
 import { useAlert } from 'dashboard/composables';
 import AutonomiaGuideAPI from 'dashboard/api/autonomiaGuide';
 import Button from 'dashboard/components-next/button/Button.vue';
-import Dialog from 'dashboard/components-next/dialog/Dialog.vue';
 import TextArea from 'dashboard/components-next/textarea/TextArea.vue';
 import { useAnotacoesEmDia } from './useAnotacoesEmDia';
 
 // #933 — "O que eu sei": o que o Guia lembra da pessoa e da corretora. Dá para
-// corrigir no lugar e apagar (com confirmação, porque não tem desfazer). Vazio,
-// ensina a primeira frase e deixa tocar num exemplo, que vai para o Guia.
+// corrigir no lugar e apagar com um toque: a linha fica riscada, com "Desfazer",
+// até a pessoa sair daqui. Vazio, ensina a primeira frase e deixa tocar num
+// exemplo, que vai para o Guia.
 const emit = defineEmits(['perguntar']);
 
 const { t } = useI18n();
@@ -26,9 +26,7 @@ const rascunho = ref('');
 const salvando = ref(false);
 const erro = ref('');
 const botoes = ref([]);
-const paraApagar = ref(null);
-const apagando = ref(false);
-const dialogo = ref(null);
+const raiz = ref(null);
 
 const secoes = computed(() => [
   {
@@ -55,11 +53,23 @@ const secoes = computed(() => [
   },
 ]);
 
+// A linha apagada fica no lugar, com o "Desfazer", quando a lista se atualiza. Sai se o mesmo dado já voltou.
+const comAsApagadas = (secao, novas = []) => {
+  const lista = [...novas];
+  memorias.value[secao].forEach((item, posicao) => {
+    const voltou = novas.some(
+      nova => nova.id === item.id || (item.chave && nova.chave === item.chave)
+    );
+    if (item.token && !voltou) lista.splice(posicao, 0, item);
+  });
+  return lista;
+};
+
 const aplicar = data => {
   falhou.value = false;
   memorias.value = {
-    pessoais: data?.pessoais || [],
-    corretora: data?.corretora || [],
+    pessoais: comAsApagadas('pessoais', data?.pessoais),
+    corretora: comAsApagadas('corretora', data?.corretora),
   };
   podeEditarCorretora.value = data?.pode_editar_corretora === true;
 };
@@ -106,12 +116,6 @@ const trocar = (secao, id, novo) => {
   };
 };
 
-const editar = item => {
-  editando.value = item.id;
-  rascunho.value = item.texto;
-  erro.value = '';
-};
-
 const cancelar = () => {
   editando.value = null;
   rascunho.value = '';
@@ -120,32 +124,39 @@ const cancelar = () => {
 // Trocou o CNPJ ou o site: o servidor tira o que veio do antigo e diz quais linhas saíram.
 const tirarAsAntigas = (item, sairam = []) => {
   if (!sairam.length) return t('AUTONOMIA_GUIDE.MEMORY.SAVED');
-  sairam.forEach(id => trocar('corretora', id, null));
+  const antigas = [item.chave];
+  // O site que veio do CNPJ antigo leva junto o que foi lido dele.
+  if (
+    memorias.value.corretora.some(
+      ({ chave, fonte }) => chave === 'site' && fonte === 'cnpj'
+    )
+  )
+    antigas.push('site');
+  // A riscada que era do antigo também sai: não há o que trazer de volta.
+  const riscadas = memorias.value.corretora
+    .filter(linha => linha.token && antigas.includes(linha.fonte))
+    .map(linha => linha.id);
+  [...sairam, ...riscadas].forEach(id => trocar('corretora', id, null));
   if (sairam.includes(editando.value)) cancelar();
   return item.chave === 'cnpj'
     ? t('AUTONOMIA_GUIDE.MEMORY.SAVED_NEW_CNPJ')
     : t('AUTONOMIA_GUIDE.MEMORY.SAVED_NEW_SITE');
 };
 
-const salvar = async (secao, item) => {
-  const texto = rascunho.value.trim();
-  if (!texto || salvando.value) return;
+// -> salvou?
+const gravar = async (secao, item, texto) => {
   salvando.value = true;
   erro.value = '';
   try {
     const { data } = await AutonomiaGuideAPI.corrigirMemoria(item.id, texto);
-    trocar(secao, item.id, { ...item, ...data });
+    trocar(secao, item.id, { ...item, ...data, erro: '' });
     if (editando.value === item.id) cancelar();
     useAlert(
       tirarAsAntigas(item, data.sairam),
       data.sairam?.length ? { duration: 5000 } : null
     );
+    return true;
   } catch {
-    // Já está corrigindo outra linha: o erro não é dela.
-    if (editando.value !== item.id) {
-      useAlert(t('AUTONOMIA_GUIDE.MEMORY.SAVE_FAILED'));
-      return;
-    }
     // Embaixo do campo, e não num aviso que some: no celular ele cobria o botão Salvar.
     erro.value =
       texto.length > TAMANHO
@@ -154,37 +165,102 @@ const salvar = async (secao, item) => {
     // Salvou pelo teclado com o fim do formulário fora da tela: o erro e o Salvar aparecem. Já à vista, nada se mexe.
     await nextTick();
     botoes.value[0]?.scrollIntoView?.({ block: 'nearest' });
+    return false;
   } finally {
     salvando.value = false;
   }
 };
 
-// A lista fica borrada atrás da pergunta: é aqui que a pessoa vê se tocou na linha certa.
-const oQueVaiSair = computed(() => {
-  const item = paraApagar.value?.item;
-  if (!item) return '';
-  return item.chave ? `${nomeDoFato(item)}: ${item.texto}` : item.texto;
-});
-
-const pedirParaApagar = (secao, item) => {
-  paraApagar.value = { secao, item };
-  dialogo.value?.open();
+let salvamento = null;
+const salvar = (secao, item) => {
+  const texto = rascunho.value.trim();
+  if (!salvamento && texto) {
+    salvamento = gravar(secao, item, texto).finally(() => {
+      salvamento = null;
+    });
+  }
+  return salvamento;
 };
 
-const apagar = async () => {
-  const alvo = paraApagar.value;
-  if (!alvo || apagando.value) return;
-  apagando.value = true;
+const linhaDe = (secao, id) =>
+  memorias.value[secao].find(item => item.id === id);
+
+// O que ela escreveu na linha aberta. Tocar no lápis de outra não joga fora: salva antes. -> pode sair dela?
+const guardarAAberta = async () => {
+  if (salvamento) return salvamento;
+  const secao = Object.keys(memorias.value).find(nome =>
+    linhaDe(nome, editando.value)
+  );
+  const aberta = secao && linhaDe(secao, editando.value);
+  const texto = rascunho.value.trim();
+  if (!aberta || !texto || texto === aberta.texto) return true;
+  return salvar(secao, aberta);
+};
+
+const editar = async (secao, { id }) => {
+  if (!(await guardarAAberta())) return;
+  // A troca do CNPJ pode ter levado esta linha, ou ela acabou de tocar na lixeira.
+  const item = linhaDe(secao, id);
+  if (!item || item.mexendo || item.token) return;
+  editando.value = id;
+  rascunho.value = item.texto;
+  erro.value = '';
+};
+
+// Só com o mouse em cima. No toque, ou com o foco que volta para a lixeira, a dica cobriria a linha de cima.
+const semMouse = window.matchMedia?.('(hover: none)')?.matches;
+const dica = content => ({ content, triggers: ['hover'], disabled: semMouse });
+
+// O "Desfazer" nasce em cima da lixeira: o segundo toque de quem toca duas vezes não vale.
+const TOQUE_DUPLO_MS = 500;
+let mudou = { id: null, quando: 0 };
+const semQuerer = ({ id, mexendo }) =>
+  mexendo || (mudou.id === id && Date.now() - mudou.quando < TOQUE_DUPLO_MS);
+
+// O botão em que ela tocou deu lugar a outro: o foco vai junto, se ela não estiver escrevendo.
+const terminou = async id => {
+  mudou = { id, quando: Date.now() };
+  await nextTick();
+  if (editando.value !== null) return;
+  raiz.value
+    ?.querySelector(`[data-memoria="${id}"] [data-apaga-ou-volta]`)
+    ?.focus({ preventScroll: true });
+};
+
+const apagar = async (secao, item) => {
+  if (semQuerer(item)) return;
+  trocar(secao, item.id, { ...item, mexendo: true, erro: '' });
   try {
-    await AutonomiaGuideAPI.apagarMemoria(alvo.item.id);
-    trocar(alvo.secao, alvo.item.id, null);
-    dialogo.value?.close();
-    useAlert(t('AUTONOMIA_GUIDE.MEMORY.FORGOTTEN'));
-  } catch {
-    useAlert(t('AUTONOMIA_GUIDE.MEMORY.DELETE_FAILED'));
-  } finally {
-    apagando.value = false;
+    const { data } = await AutonomiaGuideAPI.apagarMemoria(item.id);
+    trocar(secao, item.id, { ...item, token: data.token, erro: '' });
+  } catch (falha) {
+    // 404: já não existe, porque outra pessoa apagou ou porque só a resposta se perdeu.
+    const naoExiste = falha.response?.status === 404;
+    const comErro = {
+      ...item,
+      erro: t('AUTONOMIA_GUIDE.MEMORY.NOT_DELETED'),
+    };
+    trocar(secao, item.id, naoExiste ? null : comErro);
   }
+  terminou(item.id);
+};
+
+const desfazer = async (secao, item) => {
+  if (semQuerer(item)) return;
+  trocar(secao, item.id, { ...item, mexendo: true, erro: '' });
+  let { id } = item;
+  try {
+    const { data } = await AutonomiaGuideAPI.desfazerMemoria(item.token);
+    id = data.memoria?.id ?? id;
+    // Volta a que vale agora, que pode ser uma mais nova. Nenhuma: era de uma empresa que não é mais a dela.
+    trocar(secao, item.id, data.memoria);
+  } catch {
+    trocar(secao, item.id, {
+      ...item,
+      erro: t('AUTONOMIA_GUIDE.MEMORY.NOT_RESTORED'),
+    });
+  }
+  terminou(id);
 };
 
 useAnotacoesEmDia({
@@ -192,9 +268,10 @@ useAnotacoesEmDia({
     () =>
       carregando.value ||
       salvando.value ||
-      apagando.value ||
       editando.value !== null ||
-      paraApagar.value !== null
+      Object.values(memorias.value)
+        .flat()
+        .some(item => item.mexendo)
   ),
   buscar: () => AutonomiaGuideAPI.memorias(),
   aplicar,
@@ -209,7 +286,7 @@ onMounted(carregar);
 </script>
 
 <template>
-  <div class="flex flex-col gap-6 w-full">
+  <div ref="raiz" class="flex flex-col gap-6 w-full">
     <p
       v-if="carregando"
       class="flex items-center gap-2 mb-0 text-n-slate-11"
@@ -248,7 +325,7 @@ onMounted(carregar);
         class="flex flex-col gap-2"
         :data-secao="secao.id"
       >
-        <h3 class="mb-0 text-xs font-medium text-n-slate-11">
+        <h3 class="mb-0 text-sm font-medium text-n-slate-12">
           {{ secao.titulo }}
         </h3>
         <p
@@ -282,8 +359,8 @@ onMounted(carregar);
           <li
             v-for="item in memorias[secao.id]"
             :key="item.id"
-            data-memoria
-            class="flex items-stretch gap-3 rounded-lg [@media(hover:hover)]:hover:bg-n-alpha-1"
+            :data-memoria="item.id"
+            class="flex items-stretch gap-3 min-h-[52px] rounded-lg [@media(hover:hover)]:hover:bg-n-alpha-1"
             :class="{ 'bg-n-alpha-1': editando === item.id }"
           >
             <form
@@ -300,7 +377,7 @@ onMounted(carregar);
                   "
                   custom-text-area-class="!text-base"
                   min-height="1.5rem"
-                  class="!gap-1.5"
+                  class="!gap-2"
                   :message-type="erro ? 'error' : 'info'"
                   auto-height
                   autofocus
@@ -339,70 +416,91 @@ onMounted(carregar);
               <p
                 class="flex flex-col flex-1 justify-center min-w-0 min-h-11 px-3 py-2 mb-0 text-sm text-n-slate-12 break-words"
               >
-                <span>
+                <span
+                  :class="{ 'line-through text-n-slate-11': item.token }"
+                  data-dado
+                >
                   <span v-if="item.chave" class="text-n-slate-11">
                     {{ `${nomeDoFato(item)}: ` }}
                   </span>
                   {{ item.texto }}
                 </span>
                 <span
-                  v-if="origem(item)"
+                  v-if="item.erro"
+                  class="text-xs text-n-ruby-11"
+                  role="alert"
+                  data-erro
+                >
+                  {{ item.erro }}
+                </span>
+                <span
+                  v-else-if="item.token || origem(item)"
                   class="text-xs text-n-slate-11"
                   data-origem
                 >
-                  {{ origem(item) }}
+                  {{
+                    item.token
+                      ? $t('AUTONOMIA_GUIDE.MEMORY.DELETED')
+                      : origem(item)
+                  }}
                 </span>
               </p>
-              <template v-if="secao.editavel">
+              <div
+                v-if="secao.editavel"
+                class="flex shrink-0 self-center justify-end gap-3 w-[108px]"
+              >
                 <Button
-                  v-tooltip="$t('AUTONOMIA_GUIDE.MEMORY.EDIT')"
+                  v-if="item.token"
+                  :label="$t('AUTONOMIA_GUIDE.MEMORY.UNDO')"
                   :aria-label="
-                    $t('AUTONOMIA_GUIDE.MEMORY.EDIT_NAMED', {
+                    $t('AUTONOMIA_GUIDE.MEMORY.UNDO_NAMED', {
                       texto: porExtenso(item),
                     })
                   "
-                  icon="i-lucide-pencil"
-                  ghost
+                  :is-loading="item.mexendo"
                   slate
-                  lg
-                  class="shrink-0 self-center"
-                  @click="editar(item)"
+                  faded
+                  class="min-h-11 !px-3"
+                  data-apaga-ou-volta
+                  @click="desfazer(secao.id, item)"
                 />
-                <Button
-                  v-tooltip="$t('AUTONOMIA_GUIDE.MEMORY.DELETE')"
-                  :aria-label="
-                    $t('AUTONOMIA_GUIDE.MEMORY.DELETE_NAMED', {
-                      texto: porExtenso(item),
-                    })
-                  "
-                  icon="i-lucide-trash-2"
-                  ghost
-                  slate
-                  lg
-                  class="shrink-0 self-center"
-                  @click="pedirParaApagar(secao.id, item)"
-                />
-              </template>
+                <template v-else>
+                  <Button
+                    v-tooltip="dica($t('AUTONOMIA_GUIDE.MEMORY.EDIT'))"
+                    :aria-label="
+                      $t('AUTONOMIA_GUIDE.MEMORY.EDIT_NAMED', {
+                        texto: porExtenso(item),
+                      })
+                    "
+                    icon="i-lucide-pencil"
+                    ghost
+                    slate
+                    lg
+                    class="!text-n-slate-11"
+                    @click="editar(secao.id, item)"
+                  />
+                  <Button
+                    v-tooltip="dica($t('AUTONOMIA_GUIDE.MEMORY.DELETE'))"
+                    :aria-label="
+                      $t('AUTONOMIA_GUIDE.MEMORY.DELETE_NAMED', {
+                        texto: porExtenso(item),
+                      })
+                    "
+                    icon="i-lucide-trash-2"
+                    :is-loading="item.mexendo"
+                    ghost
+                    slate
+                    lg
+                    class="!text-n-slate-11"
+                    data-apaga-ou-volta
+                    @click="apagar(secao.id, item)"
+                  />
+                </template>
+              </div>
             </template>
           </li>
         </ul>
       </section>
     </template>
-
-    <Dialog
-      ref="dialogo"
-      type="alert"
-      width="sm"
-      mobile-margin
-      :title="$t('AUTONOMIA_GUIDE.MEMORY.CONFIRM_TITLE')"
-      :description="
-        $t('AUTONOMIA_GUIDE.MEMORY.CONFIRM_TEXT', { texto: oQueVaiSair })
-      "
-      :confirm-button-label="$t('AUTONOMIA_GUIDE.MEMORY.CONFIRM')"
-      :cancel-button-label="$t('AUTONOMIA_GUIDE.MEMORY.KEEP')"
-      :is-loading="apagando"
-      @confirm="apagar"
-      @close="paraApagar = null"
-    />
   </div>
 </template>
