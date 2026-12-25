@@ -3681,6 +3681,59 @@ describe('AutonomiaGuideContainer — conversa guardada', () => {
     expect(cartao.props('respondidos')).toContain('fim');
   });
 
+  it('voltou horas depois de a leitura terminar: a resposta guardada aparece, e a conversa é relida uma vez', async () => {
+    const lendo = turno({
+      revisao: { id: 3, status: 'concluida' },
+      resposta: 'Lendo.',
+    });
+    conversaGuardada([lendo]);
+    AutonomiaGuideAPI.conversa.mockResolvedValueOnce({
+      data: {
+        id: 7,
+        turnos: [
+          lendo,
+          turno({ pedido_id: 'fim', pergunta: '', resposta: 'É o preço.' }),
+        ],
+      },
+    });
+    wrapper = mountGuide();
+    await flushPromises();
+    wrapper
+      .findComponent({ name: 'GuideRevisao' })
+      .vm.$emit('respondeu', 'fim');
+    await flushPromises();
+    wrapper
+      .findComponent({ name: 'GuideRevisao' })
+      .vm.$emit('respondeu', 'fim');
+    await flushPromises();
+
+    expect(AutonomiaGuideAPI.conversa).toHaveBeenCalledTimes(1);
+    expect(AutonomiaGuideAPI.conversa).toHaveBeenCalledWith(7);
+    expect(
+      useAutonomiaGuideStore().messages.map(m => m.message.content)
+    ).toEqual(['quantos funis?', 'Lendo.', 'É o preço.']);
+  });
+
+  it('escolheu um de dois WhatsApps escrevendo: o outro continua no cartão de cima', async () => {
+    const caixa = id => ({ id, name: `Loja ${id}`, via: 'gestor' });
+    const cartao = (...ids) => ({ tipo: 'whatsapp', caixas: ids.map(caixa) });
+    conversaGuardada([
+      turno({ na_conversa: cartao(1, 2) }),
+      turno({ pedido_id: 'p2', na_conversa: cartao(1) }),
+    ]);
+    wrapper = mountGuide();
+    await flushPromises();
+
+    const cartoes = wrapper
+      .findAllComponents({ name: 'GuideNaConversa' })
+      .map(um => um.props('cartao'));
+    expect(cartoes.map(um => um.caixas.map(({ id }) => id))).toEqual([
+      [2],
+      [1],
+    ]);
+    expect(cartoes[0].reaberta).toBe(true);
+  });
+
   it('a resposta da leitura falhou: tentar de novo não repete o último pedido da pessoa', async () => {
     conversaGuardada([
       turno({ revisao: { id: 3, status: 'rodando' }, resposta: 'Lendo.' }),

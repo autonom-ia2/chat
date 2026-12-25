@@ -334,6 +334,7 @@ const {
   reabrirConversaAtual,
   abrirDoHistorico: abrirConversaDoHistorico,
   acompanharConclusao,
+  trazerDaLeitura,
   resetConversation,
   conversaApagada,
   recomecar,
@@ -367,16 +368,22 @@ const respondidos = computed(() =>
   messages.filter(m => m.pedidoId && !m.semResposta).map(m => m.pedidoId)
 );
 // #4253 — o mesmo WhatsApp pedido de novo: vale o cartão de baixo, um só pede o código.
-const cartaoEmDia = ({ id, naConversa: cartao }) =>
-  Boolean(cartao) &&
-  !messages.some(
-    outra =>
-      outra.id > id &&
-      outra.naConversa?.tipo === cartao.tipo &&
-      outra.naConversa.caixas?.some(caixa =>
-        cartao.caixas?.some(minha => minha.id === caixa.id)
+// Os outros do cartão de cima continuam nele, e o código deles espera o toque.
+const cartaoEmDia = ({ id, naConversa: cartao }) => {
+  if (!cartao) return null;
+  const caixas = cartao.caixas?.filter(
+    minha =>
+      !messages.some(
+        outra =>
+          outra.id > id &&
+          outra.naConversa?.tipo === cartao.tipo &&
+          outra.naConversa.caixas?.some(caixa => caixa.id === minha.id)
       )
   );
+  if (caixas?.length === cartao.caixas?.length) return cartao;
+  return caixas.length ? { ...cartao, caixas, reaberta: true } : null;
+};
+const chaveDoCartao = cartao => cartao.caixas?.map(caixa => caixa.id).join('-');
 const naoEnviadas = computed(() => messages.filter(m => m.naoEnviada));
 
 const abrirDoHistorico = id => {
@@ -1164,12 +1171,14 @@ const classeDoPainel = computed(() =>
                 :revisao-id="item.revisao.id"
                 :respondidos="respondidos"
                 @concluiu="acompanharConclusao"
+                @respondeu="trazerDaLeitura"
               />
               <!-- #4253 — o que só a mão da pessoa faz, como ler o QR Code do WhatsApp. -->
               <GuideNaConversa
                 v-if="cartaoEmDia(item)"
+                :key="chaveDoCartao(cartaoEmDia(item))"
                 class="ms-9"
-                :cartao="item.naConversa"
+                :cartao="cartaoEmDia(item)"
                 @mudou="mostrarCartao(item.id)"
                 @saiu="item.naConversa.reaberta = true"
               />

@@ -752,6 +752,27 @@ export function useRespostaDoGuia({
     );
   };
 
+  // #4082 — a pessoa voltou ao painel muito depois de a leitura em lote terminar: a
+  // resposta está guardada na conversa, que é relida uma vez. A mensagem que não foi
+  // enviada só existe nesta tela, e a releitura a apagaria.
+  const relidas = new Set();
+  const trazerDaLeitura = async id => {
+    const conversa = store.conversaAtual();
+    const falta = () =>
+      !desmontado &&
+      store.conversaAtual() === conversa &&
+      !relidas.has(id) &&
+      !messages.some(m => m.pedidoId === id || m.naoEnviada);
+    if (!conversa || !falta()) return;
+    await quando(() => !ocupado.value || !falta());
+    if (ocupado.value || !falta()) return;
+    relidas.add(id);
+    abrirConversa(
+      () => AutonomiaGuideAPI.conversa(conversa),
+      () => relidas.delete(id)
+    );
+  };
+
   const avisarLimiteDeAnexos = () =>
     useAlert(t('AUTONOMIA_GUIDE.FILE.LIMIT', { max: MAX_ANEXOS_POR_CONVERSA }));
 
@@ -1132,6 +1153,7 @@ export function useRespostaDoGuia({
     reabrirConversaAtual,
     abrirDoHistorico,
     acompanharConclusao,
+    trazerDaLeitura,
     resetConversation,
     conversaApagada,
     recomecar,

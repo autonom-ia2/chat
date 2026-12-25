@@ -27,8 +27,8 @@ const props = defineProps({
 });
 
 // #4082 — a leitura terminou e o Guia já responde por ela: leva o pedido em que a
-// resposta chega.
-const emit = defineEmits(['concluiu']);
+// resposta chega. `respondeu`: a resposta já está guardada, e o pedido venceu.
+const emit = defineEmits(['concluiu', 'respondeu']);
 
 const { t } = useI18n();
 const router = useRouter();
@@ -215,6 +215,7 @@ const buscar = async () => {
     errosSeguidos = 0;
     desatualizada.value = false;
     if (data.conclusao) emit('concluiu', data.conclusao);
+    else if (data.resposta) emit('respondeu', data.resposta);
   } catch (error) {
     // Sem a revisão, ou sem volta (4xx): diz o que houve. Sem isto o cartão
     // seguiria girando "Lendo" para sempre.
