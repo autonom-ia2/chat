@@ -58,6 +58,7 @@ export const useFraseDaEtapa = andamento => {
     READ_LABELS: t('AUTONOMIA_GUIDE.STEP.READ_LABELS'),
     relatorio_de_atendimento: t('AUTONOMIA_GUIDE.STEP.READ_REPORTS'),
     revisar_conversas: t('AUTONOMIA_GUIDE.STEP.REVIEW_CONVERSATIONS'),
+    reconectar_whatsapp: t('AUTONOMIA_GUIDE.STEP.CHECK_WHATSAPP'),
     ler_da_central: t('AUTONOMIA_GUIDE.STEP.READ_HELP'),
     ler_anexo: t('AUTONOMIA_GUIDE.STEP.READ_ATTACHMENT'),
     ler_pagina: t('AUTONOMIA_GUIDE.STEP.READ_PAGE'),

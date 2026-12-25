@@ -63,11 +63,12 @@ module Autonomia::Guide::Contexto::Passos
   end
 
   # Com o acesso de quem pediu: se o turno cair, quem perder o acesso não ouve de novo o que ele fez ou planejou.
-  def marcar_no_turno(**dados)
+  def marcar_no_turno(na_conversa: nil, **dados)
     turno = ::Autonomia::Guide::Turno.find_by(id: @turno_id) if @turno_id
     return if turno.nil?
 
     acesso = ::Autonomia::Guide::AcessoDoTurno.new(@account_user).marca
-    turno.update!(**dados, diagnostico: turno.diagnostico.to_h.merge(::Autonomia::Guide::AcessoDoTurno::CHAVE => acesso))
+    turno.update!(**dados, diagnostico: turno.diagnostico.to_h.merge(::Autonomia::Guide::AcessoDoTurno::CHAVE => acesso)
+                                             .merge(::Autonomia::Guide::NaConversa.para_guardar(na_conversa).to_h))
   end
 end

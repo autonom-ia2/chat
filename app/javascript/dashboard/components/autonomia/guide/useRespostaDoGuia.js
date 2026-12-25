@@ -269,10 +269,14 @@ export function useRespostaDoGuia({
     // começou (#3158, B8b) também contam: repetir faria outra, e a revisão é paga.
     const tarefa = data.tarefa || null;
     const revisao = data.revisao || null;
+    // #4253 — o cartão do que só a pessoa faz já resolve: pedir de novo não ajuda.
+    const naConversa = data.na_conversa || null;
     const fez = fezAlgo(execucao) || Boolean(tarefa || revisao);
-    const repetir = fez ? null : pergunta || ultimaPergunta();
-    const aviso = chave =>
-      fez ? t('AUTONOMIA_GUIDE.DONE_NO_REPLY') : t(chave);
+    const repetir = fez || naConversa ? null : pergunta || ultimaPergunta();
+    const aviso = chave => {
+      if (fez) return t('AUTONOMIA_GUIDE.DONE_NO_REPLY');
+      return t(naConversa ? 'AUTONOMIA_GUIDE.NA_CONVERSA.SEM_FALA' : chave);
+    };
     if (data.status !== PRONTO) {
       avisarFalha({
         antesDosPedidos,
@@ -281,6 +285,7 @@ export function useRespostaDoGuia({
         execucao,
         tarefa,
         revisao,
+        naConversa,
         pedidoId,
       });
       contarOQueFez(execucao);
@@ -298,6 +303,7 @@ export function useRespostaDoGuia({
         tarefa,
         graficos: data.graficos || null,
         revisao,
+        naConversa,
         pedidoId,
       });
       store.acrescentarDaFila(data.da_fila || [], id);
@@ -321,6 +327,7 @@ export function useRespostaDoGuia({
         // #3158 — o número veio da ferramenta, não do modelo: o gráfico fica.
         graficos: data.graficos || null,
         revisao,
+        naConversa,
         pedidoId,
         repetir,
       });
@@ -335,6 +342,7 @@ export function useRespostaDoGuia({
         execucao,
         tarefa,
         revisao,
+        naConversa,
         pedidoId,
         repetir,
       });
@@ -628,6 +636,7 @@ export function useRespostaDoGuia({
 
   const avisosDoTurno = () => ({
     fezSemResposta: t('AUTONOMIA_GUIDE.DONE_NO_REPLY'),
+    sigaOCartao: t('AUTONOMIA_GUIDE.NA_CONVERSA.SEM_FALA'),
     retido: t('AUTONOMIA_GUIDE.WITHHELD'),
     falhou: t('AUTONOMIA_GUIDE.ERROR'),
     indisponivel: t('AUTONOMIA_GUIDE.UNAVAILABLE'),

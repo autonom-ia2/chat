@@ -70,6 +70,12 @@ export const useRolagemDoGuia = recipiente => {
     el.scrollTop = Math.max(peloFim, Math.min(peloComeco, el.scrollTop));
   };
 
+  // #4253 — o cartão em que a pessoa trabalha agora (o QR Code do WhatsApp) mudou de
+  // tamanho: ele fica inteiro à vista, menos para quem rolou.
+  const mostrarCartao = async id => {
+    if (!soltou) await mostrarFala(id);
+  };
+
   // A que se lê de cima para baixo, sem nada a decidir.
   const mostrarDoComeco = async id => {
     soltou = false;
@@ -121,6 +127,7 @@ export const useRolagemDoGuia = recipiente => {
     acompanharResposta,
     manterResposta,
     mostrarFala,
+    mostrarCartao,
     mostrarDoComeco,
     mostrarDecisao,
     ficarAqui,

@@ -40,6 +40,7 @@ import GuideHistorico from './GuideHistorico.vue';
 import GuideMemoria from './GuideMemoria.vue';
 import GuideAnotei from './GuideAnotei.vue';
 import GuideTarefa from './GuideTarefa.vue';
+import GuideNaConversa from './GuideNaConversa.vue';
 import GuideRevisao from './GuideRevisao.vue';
 import GuideUserMessage from './GuideUserMessage.vue';
 import { useRespostaDoGuia } from './useRespostaDoGuia';
@@ -114,7 +115,11 @@ const emit = defineEmits([
 
 const { t } = useI18n();
 const route = useRoute();
-const { aberto: isPanelOpen, fechar: closePanel } = usePainelDoGuia();
+const {
+  aberto: isPanelOpen,
+  abrir: abrirOPainel,
+  fechar: closePanel,
+} = usePainelDoGuia();
 const currentAccount = useMapGetter('accounts/getAccount');
 const accountId = useMapGetter('getCurrentAccountId');
 
@@ -287,6 +292,7 @@ const {
   manterResposta,
   ficarAqui,
   mostrarFala,
+  mostrarCartao,
   mostrarDoComeco,
   mostrarFalha,
   mostrarDecisao,
@@ -358,6 +364,17 @@ const {
 
 // #4083 — a que não foi enviada fica no fim, depois até da resposta em curso.
 const naConversa = computed(() => messages.filter(m => !m.naoEnviada));
+// #4253 — o mesmo WhatsApp pedido de novo: vale o cartão de baixo, um só pede o código.
+const cartaoEmDia = ({ id, naConversa: cartao }) =>
+  Boolean(cartao) &&
+  !messages.some(
+    outra =>
+      outra.id > id &&
+      outra.naConversa?.tipo === cartao.tipo &&
+      outra.naConversa.caixas?.some(caixa =>
+        cartao.caixas?.some(minha => minha.id === caixa.id)
+      )
+  );
 const naoEnviadas = computed(() => messages.filter(m => m.naoEnviada));
 
 const abrirDoHistorico = id => {
@@ -650,6 +667,11 @@ if (!props.embutido) {
     aoResponder: resposta => {
       // A confirmação abre aqui, no Guia: ir para a tela a tiraria da frente no celular.
       if (resposta.acao && confirmaNoPainel(resposta.acao)) return;
+      // #4253 — o QR Code aparece aqui: quem pediu falando precisa vê-lo.
+      if (resposta.naConversa) {
+        abrirOPainel();
+        return;
+      }
       const [tela] = telasValidas(resposta);
       if (tela && !temJanela.value && !telaEmUso())
         navigateTo(tela.nav, resposta);
@@ -790,7 +812,8 @@ watch(
     if (!falouAgora || pedeOToque) aoFim();
     else if (nova.chegouEm) mostrarFala(nova.id);
     // A que pede uma decisão chega com os botões à vista.
-    else if (ehAUltima && !ocupado.value && nova.acao) mostrarDecisao();
+    else if (ehAUltima && !ocupado.value && (nova.acao || nova.naConversa))
+      mostrarDecisao();
     // Com outra pergunta já em curso, a pessoa ainda vai ler esta.
     else if (ehAUltima && !ocupado.value) acompanharResposta();
     else manterResposta();
@@ -1137,6 +1160,14 @@ const classeDoPainel = computed(() =>
                 v-if="item.revisao"
                 class="ms-9"
                 :revisao-id="item.revisao.id"
+              />
+              <!-- #4253 — o que só a mão da pessoa faz, como ler o QR Code do WhatsApp. -->
+              <GuideNaConversa
+                v-if="cartaoEmDia(item)"
+                class="ms-9"
+                :cartao="item.naConversa"
+                @mudou="mostrarCartao(item.id)"
+                @saiu="item.naConversa.reaberta = true"
               />
               <!-- #933 — o que o Guia anotou neste turno, com "Esquecer". -->
               <GuideAnotei
