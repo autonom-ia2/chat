@@ -74,6 +74,7 @@ RSpec.describe Autonomia::Guide::Tarefas::Lote do
 
     expect(Contact.where(id: contatos.map(&:id)).count).to eq(35)
     expect(Autonomia::Guide::Mudanca.joins(:execucao).where(autonomia_guide_executions: { task_id: apagar.id })).to be_empty
+    expect(apagar.reload.para_tela).to include('desfazivel' => false, 'desfazer_ate' => nil)
   end
 
   # AC-TL3 — a receita mudou depois do OK: o próximo lote não roda.

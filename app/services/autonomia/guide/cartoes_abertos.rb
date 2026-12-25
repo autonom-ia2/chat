@@ -5,6 +5,8 @@ class Autonomia::Guide::CartoesAbertos
   # No `acao` do cartão: ele já teve resposta na conversa, e nem o toque de uma aba atrasada vale mais.
   RESPONDIDA = 'respondida'.freeze
   NOMES = %w[title name nome].freeze
+  # Os estados em que o "Sim" do cartão ainda faz.
+  PARADOS = [nil, ::Autonomia::Guide::Turno::ACAO_CANCELADA].freeze
   # A pessoa tocou no "Sim" enquanto o Guia lia o que ela escreveu: um pedido só, feito uma vez.
   JA_TOCADO = 'Não executei: a pessoa acabou de tocar no "Sim" deste cartão, e o toque já faz isto: "%<frase>s". Se é a mesma coisa, diga ' \
               'em uma frase curta que já está sendo cuidado e siga para o que falta. Só se ela pediu outra, além dessa, chame de novo.'.freeze
@@ -22,13 +24,13 @@ class Autonomia::Guide::CartoesAbertos
   # Fecha antes de fazer, por causa do toque que chegar no meio. O que não foi feito volta a perguntar.
   # -> [o resultado do bloco, os pedidos dos cartões que pararam]
   def respondidos
-    fechados = fechar
+    fechados = fechar { |turno| !outra_mensagem?(turno) }
     lembrar!(tocado_agora)
 
     resultado = yield
     # Sem saber se foi feito, o toque também não pode repetir.
     feito = resultado.ok || resultado.incerto
-    [resultado, feito ? fechados.map(&:pedido_id) : []]
+    [resultado, feito ? fechados.keys.map(&:pedido_id) : []]
   rescue ::Autonomia::Guide::AndamentoAnterior::NaoRepetir
     feito = true
     raise
@@ -37,23 +39,27 @@ class Autonomia::Guide::CartoesAbertos
   end
 
   # -> os pedidos dos cartões que pararam de perguntar.
-  def fechar_pedidos = fechar.map(&:pedido_id)
+  def fechar_pedidos = fechar.keys.map(&:pedido_id)
 
   private
 
+  # O que a pessoa recusou também: o "Sim" continua no cartão, para ela mudar de ideia. -> { turno => o estado em que estava }
   def fechar
-    iguais.where(acao_estado: nil).select { |turno| mesma_coisa?(turno) }.select do |turno|
+    parados = iguais.where(acao_estado: PARADOS).select { |turno| mesma_coisa?(turno) && (!block_given? || yield(turno)) }
+    parados.each_with_object({}) do |turno, fechados|
       turno.with_lock do
         # O toque no "Sim" chegou primeiro: quem responde é ele.
-        next false if turno.acao_estado || turno.respondida?
+        next if PARADOS.exclude?(turno.acao_estado) || turno.respondida?
 
+        antes = turno.acao_estado
         turno.update!(acao_estado: ::Autonomia::Guide::Turno::ACAO_CANCELADA, acao: turno.acao.merge(RESPONDIDA => true))
+        fechados[turno] = antes
       end
     end
   end
 
   def reabrir(fechados)
-    Array(fechados).each { |turno| turno.update!(acao_estado: nil, acao: turno.acao.except(RESPONDIDA)) }
+    fechados.to_h.each { |turno, antes| turno.update!(acao_estado: antes, acao: turno.acao.except(RESPONDIDA)) }
   end
 
   def lembrar!(turno)
@@ -70,7 +76,7 @@ class Autonomia::Guide::CartoesAbertos
     tocados = iguais.where(acao_estado: [::Autonomia::Guide::Turno::ACAO_COMECOU, ::Autonomia::Guide::Turno::ACAO_FEITA])
     tocados.where(updated_at: @turno.created_at..).where.not(id: @lembrados).find do |turno|
       comecou = turno.diagnostico.to_h[::Autonomia::Guide::ConferenciaDaAcao::COMECOU_EM]
-      comecou.present? && Time.zone.parse(comecou) > @turno.created_at && mesma_coisa?(turno)
+      comecou.present? && Time.zone.parse(comecou) > @turno.created_at && mesma_coisa?(turno) && !outra_mensagem?(turno)
     end
   end
 
@@ -92,6 +98,11 @@ class Autonomia::Guide::CartoesAbertos
     return outro.keys.intersect?(@corpo.keys) && turno.conversation_id == @turno.conversation_id if @caminho.any?
 
     quem(outro) == quem(@corpo) && (turno.conversation_id == @turno.conversation_id ? outro.keys.intersect?(@corpo.keys) : nome(@corpo).any?)
+  end
+
+  # Duas mensagens ao mesmo cliente são duas: a que ela pediu sai, e a outra ideia continua esperando.
+  def outra_mensagem?(turno)
+    @acao == ::Autonomia::Guide::ConferenciaDaAcao::MENSAGEM && campos(turno.acao.dig('dados', 'corpo'))[:content] != @corpo[:content]
   end
 
   def nome(corpo) = corpo.values_at(*NOMES).map { |nome| nome.to_s.strip }.compact_blank
