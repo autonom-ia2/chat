@@ -1,8 +1,17 @@
 # O manual do Guia gravado na base de busca de uma conta, um trecho por fluxo (1 fluxo = 1 KnowledgeEntry): a busca
 # devolve o fluxo inteiro, não pedaços. Saiu do `Seed` (#4082), que decide quando gravar.
+#
+# Cada fluxo leva também uma linha curta, com o título e as falas dele. O vetor do fluxo inteiro é feito sobretudo dos
+# passos e cuidados, e as falas da pessoa se perdiam nele: a explicação certa ficava fora das 12 que o modelo lê. A linha
+# só serve para achar: a busca põe no lugar dela o fluxo inteiro (`SecoesDosItens`).
 class Autonomia::Guide::ManualGravado
+  # Entra na versão do manual (`Seed.kb_version`): mudou o jeito de gravar, os Guias de hoje são refeitos sozinhos.
+  FORMATO = 'fluxo+linha-curta'.freeze
+  FALAS = '- intent:'.freeze
   # Segundos por lote. Sem prazo, uma OpenAI lenta prenderia a pergunta que espera o preparo.
   PRAZO_DO_LOTE = 20
+  # Cada fluxo vai com a linha dele, então o dobro de textos por lote: o preparo faz as mesmas idas à IA de antes.
+  TEXTOS_POR_LOTE = ::Autonomia::Agents::EmbeddingService::EMBED_BATCH_SIZE * 2
 
   def initialize(account:, agent:)
     @account = account
@@ -23,38 +32,59 @@ class Autonomia::Guide::ManualGravado
   # Enquanto o manual novo não fica pronto, o anterior não ensina a abrir o que a instalação desligou (#3960). -> quantos saíram.
   def tirar_desligados
     dependentes = @agent.knowledge_entries.where('content LIKE ?', "%\n#{::Autonomia::Guide::FluxosLigados::CAMPO}%")
-    desligados = dependentes.pluck(:id, :content).reject { |_id, fluxo| ::Autonomia::Guide::FluxosLigados.ligado?(fluxo) }
-    @agent.knowledge_entries.where(id: desligados.map(&:first)).delete_all
+    desligados = dependentes.pluck(:id, :chunk_index, :content).reject { |_id, _indice, fluxo| ::Autonomia::Guide::FluxosLigados.ligado?(fluxo) }
+    linhas = @agent.knowledge_entries.where("metadata->>'trecho_da_secao' IN (?)", desligados.map { |_id, indice| indice.to_s })
+    @agent.knowledge_entries.where(id: desligados.map(&:first)).or(linhas).delete_all
   end
 
   private
 
   def gravado?(fluxos)
-    @agent.knowledge_entries.ready.where.not(@coluna => nil).order(:chunk_index).pluck(:content) == fluxos
+    @agent.knowledge_entries.ready.where.not(@coluna => nil).order(:chunk_index).pluck(:content) == trechos_de(fluxos).pluck(:content)
   end
 
   def gravar(fluxos)
-    vetores = ::Autonomia::Agents::EmbeddingService.new(account: @account, model: @modelo, prazo: PRAZO_DO_LOTE).embed_batch(fluxos)
+    trechos = trechos_de(fluxos).sort_by { |trecho| [trecho[:metadata][:trecho_da_secao] || trecho[:chunk_index], trecho[:chunk_index]] }
+    vetores = ::Autonomia::Agents::EmbeddingService.new(account: @account, model: @modelo, prazo: PRAZO_DO_LOTE)
+                                                   .embed_batch(trechos.pluck(:content), por_lote: TEXTOS_POR_LOTE)
     fonte = garantir_fonte
 
     ::Autonomia::Agents::KnowledgeEntry.transaction do
       # Purga TODO o conhecimento do agente Guia (não só desta fonte): o Retriever lê todas as
       # entries ready do agente, então qualquer entry estranha/antiga (de um row adulterado) some.
       ::Autonomia::Agents::KnowledgeEntry.where(autonomia_agent_id: @agent.id).delete_all
-      fluxos.each_with_index do |fluxo, indice|
-        criar_trecho(fonte, fluxo, vetores[indice], indice) if vetores[indice].present?
-      end
+      trechos.zip(vetores).each { |trecho, vetor| criar_trecho(fonte, trecho, vetor) if vetor.present? }
     end
+  end
+
+  # Os fluxos e, depois deles, as linhas curtas. `trecho_da_secao` é o fluxo que a busca devolve no lugar da linha.
+  def trechos_de(fluxos)
+    inteiros = fluxos.each_with_index.map { |fluxo, indice| { content: fluxo, chunk_index: indice, metadata: { source_type: 'md' } } }
+    linhas = inteiros.filter_map do |inteiro|
+      linha = linha_curta(inteiro[:content])
+      next if linha.nil?
+
+      { content: linha, chunk_index: fluxos.size + inteiro[:chunk_index],
+        metadata: { source_type: 'md', material_type: 'item', trecho_da_secao: inteiro[:chunk_index] } }
+    end
+    inteiros + linhas
+  end
+
+  def linha_curta(fluxo)
+    titulo, *campos = fluxo.lines(chomp: true)
+    falas = campos.find { |campo| campo.start_with?(FALAS) }
+    return if falas.nil?
+
+    [titulo.delete_prefix(::Autonomia::Guide::FluxosLigados::CABECALHO), falas.delete_prefix(FALAS)].map(&:strip).join("\n")
   end
 
   # Grava um trecho na coluna do modelo ativo (mesma regra do Ingestor). large -> halfvec
   # via SQL sanitizado (a gem neighbor não casta halfvec); small -> :embedding pela gem.
-  def criar_trecho(fonte, fluxo, vetor, indice)
+  def criar_trecho(fonte, dados, vetor)
     large = @coluna == ::Autonomia::Agents::Config::EMBEDDING_LARGE_COLUMN
     trecho = ::Autonomia::Agents::KnowledgeEntry.create!(
       autonomia_agent_id: @agent.id, account_id: @account.id, source_id: fonte.id,
-      content: fluxo, chunk_index: indice, status: :ready, metadata: { source_type: 'md' },
-      **(large ? {} : { embedding: vetor })
+      status: :ready, **dados, **(large ? {} : { embedding: vetor })
     )
     return unless large
 

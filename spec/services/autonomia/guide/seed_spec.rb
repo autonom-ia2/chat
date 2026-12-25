@@ -67,7 +67,7 @@ RSpec.describe Autonomia::Guide::Seed do
       expect(guia.knowledge_entries.pluck(:content).join).not_to include('Fluxo novo')
 
       described_class.ensure_for(conta)
-      expect(guia.knowledge_entries.pluck(:content)).to eq(["### Fluxo novo\n- intent: novo"])
+      expect(guia.knowledge_entries.pluck(:content)).to contain_exactly("### Fluxo novo\n- intent: novo", "Fluxo novo\nnovo")
       expect(versao_do(guia)).to eq(described_class.kb_version(conta))
     end
 
@@ -247,7 +247,7 @@ RSpec.describe Autonomia::Guide::Seed do
     end
 
     def versao(base, instrucao)
-      Digest::SHA256.hexdigest(File.read(base) + instrucao)[0, 16]
+      Digest::SHA256.hexdigest(File.read(base) + instrucao + Autonomia::Guide::ManualGravado::FORMATO)[0, 16]
     end
 
     it 'keeps the general account byte for byte as before, instruction and version', :aggregate_failures do
