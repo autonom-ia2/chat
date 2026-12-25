@@ -401,7 +401,7 @@ pt_BR:
         na_conta:
           marcada: "A campanha \"%{nome}\" está marcada para %{dia}, às\_%{hora}."
           saindo: 'A campanha "%{nome}" já começou a sair.'
-          saiu: 'A campanha "%{nome}" já saiu.'
+          saiu: 'O envio da campanha "%{nome}" já terminou.'
           pausada: 'A campanha "%{nome}" está pausada. Quem ainda não recebeu está esperando.'
           cancelada: 'Marquei a campanha "%{nome}". Depois, ela foi cancelada.'
           cancelada_aqui: 'A campanha "%{nome}" foi cancelada. Ninguém recebeu.'

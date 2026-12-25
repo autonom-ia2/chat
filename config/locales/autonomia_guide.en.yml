@@ -401,7 +401,7 @@ en:
         na_conta:
           marcada: 'The campaign "%{nome}" is scheduled for %{dia} at %{hora}.'
           saindo: 'The campaign "%{nome}" has started going out.'
-          saiu: 'The campaign "%{nome}" already went out.'
+          saiu: 'The campaign "%{nome}" has finished sending.'
           pausada: 'The campaign "%{nome}" is paused. People who have not received it yet are waiting.'
           cancelada: 'I scheduled the campaign "%{nome}". It was canceled later.'
           cancelada_aqui: 'The campaign "%{nome}" was canceled. Nobody received it.'

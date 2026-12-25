@@ -194,8 +194,11 @@ class Api::V1::Accounts::Autonomia::GuideController < Api::V1::Accounts::BaseCon
       'arquivos' => Array(params[:arquivos]).map(&:to_s).first(::Autonomia::Guide::Arquivos::MAX_POR_TURNO) }
   end
 
+  # O turno que saiu com um acesso que a pessoa perdeu não aparece na conversa, e aqui também não.
   def cancelar_campanha
     turno = ::Autonomia::Guide::Turno.de(Current.account, Current.user).find_by!(pedido_id: params[:pedido_id].to_s)
+    return head :not_found if ::Autonomia::Guide::AcessoDoTurno.new(Current.account_user).esconde?(turno)
+
     ::Autonomia::Guide::CartaoDaCampanha::NaConta.do_turno(turno)&.cancelar
     render json: { execucao: turno.feito_pelo_sim }.compact
   end

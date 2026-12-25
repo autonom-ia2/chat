@@ -110,6 +110,33 @@ RSpec.describe 'Guia da Plataforma — campanha marcada pelo cartão', type: :re
     expect(reaberto(turno)['passos'].sole).not_to have_key('detalhe')
   end
 
+  it 'a etiqueta ganhou gente: conta de novo', :aggregate_failures do
+    turno = marcar
+    create_labelled_contact(account: conta, label: etiqueta, name: 'Bia', phone_number: '+5511911110002')
+
+    expect(reaberto(turno)['passos'].sole['detalhe']).to eq('Vai para até 2 pessoas com a etiqueta "vip".')
+  end
+
+  it 'parada pela plataforma: diz que está pausada, cancela e abre a tela dela', :aggregate_failures do
+    turno = marcar
+    CampaignPauses::Pauser.new(campanha, source: 'template', reason_code: 'template_paused').perform
+
+    expect(reaberto(turno)['campanha']).to eq('situacao' => 'pausada', 'cancela' => true, 'tela' => 'campaigns_whatsapp_index')
+    expect(frase(cancelar(turno))).to eq('A campanha "Natal" foi cancelada. Quem ainda não tinha recebido não vai mais receber.')
+    expect(conta.campaigns.count).to eq(0)
+  end
+
+  it 'quem perdeu o acesso com que perguntou não lê a campanha nem a cancela', :aggregate_failures do
+    turno = marcar
+    turno.update!(diagnostico: turno.diagnostico.merge('acesso' => Autonomia::Guide::AcessoDoTurno.de(conta, admin).marca))
+    conta.account_users.find_by(user: admin).update!(role: :agent)
+
+    cancelar(turno)
+
+    expect(response).to have_http_status(:not_found)
+    expect(conta.campaigns.count).to eq(1)
+  end
+
   it 'passada para a caixa do site, fica sem data, e a conversa continua abrindo', :aggregate_failures do
     turno = marcar
     campanha.update!(inbox: create(:inbox, account: conta), trigger_rules: { url: 'https://exemplo.com' })
