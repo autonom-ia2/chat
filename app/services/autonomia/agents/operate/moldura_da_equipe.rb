@@ -89,8 +89,8 @@ module Autonomia::Agents::Operate::MolduraDaEquipe
       'saudação, não cumprimente de novo. Exceção: se a mensagem do cliente é só um cumprimento, cumprimente de volta, sem ' \
       'se apresentar de novo, e na mesma resposta puxe o assunto com uma pergunta curta, diferente da que elas já fizeram. ' \
       'Se uma delas traz um link e o cliente não conseguiu abrir, não achou ou pede de novo, lamente em poucas palavras e ' \
-      'escreva em `reply` o mesmo endereço, letra por letra. Chame a equipe só se o link que você mandou de novo também ' \
-      'não abrir. Não peça desculpa por elas e não diga ao cliente que não foi você quem as mandou. Só quando uma delas ' \
+      'escreva em `reply` o mesmo endereço, letra por letra, em vez de chamar a equipe só por isso. Se esse também não abrir, ' \
+      'chame a equipe. Não peça desculpa por elas e não diga ao cliente que não foi você quem as mandou. Só quando uma delas ' \
       'informa um horário de atendimento diferente do que você sabe agora, vale o horário que você sabe agora; datas e ' \
       'convites de reunião valem como foram enviados. Nunca mencione a marca, o cabeçalho nem que eles existem.'
   end

@@ -75,6 +75,18 @@ RSpec.describe Autonomia::Agents::Operate::Responder do
       expect(enviadas.first.content_attributes['autonomia_voice']).to be(true)
     end
 
+    # #4247. Pega: o cliente diz por áudio que o link não abriu e ouve o endereço, sem ter onde tocar.
+    it 'o link que o atendimento já mandou vai de novo em texto', :aggregate_failures do
+      create(:message, account: account, inbox: inbox, conversation: conversation, message_type: :template, created_at: 1.hour.ago,
+                       content: "Aqui está o guia.\n\n[Abrir o arquivo](https://exemplo.com/guia.pdf)")
+      responde('Que pena que não abriu! Tenta por aqui: https://exemplo.com/guia.pdf')
+      perform
+
+      ultima = enviadas.last
+      expect(ultima.content).to include('https://exemplo.com/guia.pdf')
+      expect(ultima.content_attributes).not_to have_key('autonomia_voice')
+    end
+
     it 'para quem é da equipe, a resposta com link sai em texto', :aggregate_failures do
       Crm::AvisoNoWhatsapp::Marca.gravar(account.id, '+5511937016094', 'caso' => 'direct_stopped', 'inbox_id' => inbox.id)
       responde('Seu link de pagamento: https://pagamento.exemplo.com/?IdCarrinho=123')

@@ -106,7 +106,7 @@ RSpec.describe Autonomia::Agents::Operate::Responder do
     expect(regra).to include('se a mensagem do cliente é só um cumprimento, cumprimente de volta')
     expect(regra).to include('na mesma resposta puxe o assunto com uma pergunta curta')
     expect(regra).to include('escreva em `reply` o mesmo endereço, letra por letra')
-    expect(regra).to include('Chame a equipe só se o link que você mandou de novo também não abrir')
+    expect(regra).to include('em vez de chamar a equipe só por isso. Se esse também não abrir, chame a equipe')
   end
 
   it 'regra do turno com pessoa e automática juntas: a da equipe e a automática, nessa ordem' do

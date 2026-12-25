@@ -277,12 +277,18 @@ module Autonomia
         # com ou sem as opções de paridade: a resposta com link sai em texto, o caminho de fuga de sempre. A interação de
         # link (`result.interacao`) não conta: ela já sai numa mensagem própria depois do áudio. Só método de string.
         # Fora da Lia (`insurance_quote`): regra da casa, o comportamento dela não muda (o mesmo corte do item Agora). Só com quem
-        # é da equipe o link do aviso sai em texto também nela (#4010).
+        # é da equipe o link do aviso sai em texto também nela (#4010), e o que o atendimento já mandou e ela manda de novo (#4247).
         def resposta_com_link?(result)
-          return false if @agent.agent_type == 'insurance_quote' && quem_fala.avisos.nil?
+          return false if @agent.agent_type == 'insurance_quote' && quem_fala.avisos.nil? && !link_mandado_de_novo?(result)
 
           texto = result.reply.to_s.downcase
           texto.include?('http://') || texto.include?('https://')
+        end
+
+        def link_mandado_de_novo?(result)
+          automaticas = recent_messages.select { |message| ::Autonomia::Agents::Operate::PessoaDaEquipe.automatica?(message) }
+          enderecos = ::Autonomia::Agents::Interacao::Enderecos
+          enderecos.dos_textos([result.reply]).intersect?(enderecos.dos_textos(automaticas.map(&:content)))
         end
 
         # Caminho CLÁSSICO: 1 mensagem única (comportamento original, intocado). Usado quando a
