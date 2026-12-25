@@ -56,9 +56,10 @@ RSpec.describe Autonomia::Guide::ManualGravado do
     expect(gravadas.count).to eq(2)
   end
 
-  it 'tira a linha junto com a explicação do que a instalação desligou' do
+  it 'tira a linha junto com a explicação do que a instalação desligou', :aggregate_failures do
     allow(Autonomia::Guide::FluxosLigados).to receive(:ligado?) { |fluxo| fluxo.exclude?('depende_de') }
     manual.garantir([macros, cotacao, conta_nova])
+    expect(gravadas.pluck(:content)).to include("Ver a cotação\nOnde vejo a cotação?\n- depende_de: cotacao")
 
     expect(manual.tirar_desligados).to eq(2)
     expect(gravadas.pluck(:content).join).not_to include('cotação')

@@ -32,9 +32,8 @@ class Autonomia::Guide::ManualGravado
   # Enquanto o manual novo não fica pronto, o anterior não ensina a abrir o que a instalação desligou (#3960). -> quantos saíram.
   def tirar_desligados
     dependentes = @agent.knowledge_entries.where('content LIKE ?', "%\n#{::Autonomia::Guide::FluxosLigados::CAMPO}%")
-    desligados = dependentes.pluck(:id, :chunk_index, :content).reject { |_id, _indice, fluxo| ::Autonomia::Guide::FluxosLigados.ligado?(fluxo) }
-    linhas = @agent.knowledge_entries.where("metadata->>'trecho_da_secao' IN (?)", desligados.map { |_id, indice| indice.to_s })
-    @agent.knowledge_entries.where(id: desligados.map(&:first)).or(linhas).delete_all
+    desligados = dependentes.pluck(:id, :content).reject { |_id, trecho| ::Autonomia::Guide::FluxosLigados.ligado?(trecho) }
+    @agent.knowledge_entries.where(id: desligados.map(&:first)).delete_all
   end
 
   private
@@ -70,12 +69,14 @@ class Autonomia::Guide::ManualGravado
     inteiros + linhas
   end
 
+  # Leva também o `depende_de` do fluxo: desligado o recurso, a linha sai junto (`tirar_desligados`).
   def linha_curta(fluxo)
     titulo, *campos = fluxo.lines(chomp: true)
     falas = campos.find { |campo| campo.start_with?(FALAS) }
     return if falas.nil?
 
-    [titulo.delete_prefix(::Autonomia::Guide::FluxosLigados::CABECALHO), falas.delete_prefix(FALAS)].map(&:strip).join("\n")
+    dependencia = campos.find { |campo| campo.start_with?(::Autonomia::Guide::FluxosLigados::CAMPO) }
+    [titulo.delete_prefix(::Autonomia::Guide::FluxosLigados::CABECALHO), falas.delete_prefix(FALAS).strip, dependencia].compact.join("\n")
   end
 
   # Grava um trecho na coluna do modelo ativo (mesma regra do Ingestor). large -> halfvec
