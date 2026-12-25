@@ -81,11 +81,15 @@ RSpec.describe Autonomia::Guide::JaMarcada do
     expect(avisa.call(corpo(titulo: 'Páscoa', mensagem: 'Boa Páscoa', daqui: 2.days))).to be(false)
   end
 
-  it 'a que já saiu, foi apagada ou falhou não segura a nova', :aggregate_failures do
+  it 'a que já saiu ou foi apagada não segura a nova', :aggregate_failures do
     campanha.update!(campaign_status: :completed)
     expect(propor(corpo(daqui: 2.days))).to include('Proposta preparada')
 
     campanha.destroy!
+    expect(described_class.new(conta, admin).avisar({ nome: 'POST campaigns', dados: { caminho: {}, corpo: corpo(daqui: 2.days) } })).to be_empty
+  end
+
+  it 'a que falhou não segura a nova' do
     confirmada(estado: Autonomia::Guide::Turno::ACAO_FALHOU)
     expect(described_class.new(conta, admin).avisar({ nome: 'POST campaigns', dados: { caminho: {}, corpo: corpo(daqui: 2.days) } })).to be_empty
   end

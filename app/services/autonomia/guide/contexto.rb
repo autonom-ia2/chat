@@ -129,26 +129,33 @@ class Autonomia::Guide::Contexto
   end
 
   # Uma ação sem desfazer que o Guia propõe. -> o de `Propostas#propor`, com `esperavam`: as frases das que já esperavam a
-  # resposta da pessoa e entram na fila desta, e `mudadas`: as das que deram lugar a ela (`TrocaNaFila`).
-  def propor(nome:, dados:, descricao:)
-    nova = { nome: nome, dados: dados, descricao: descricao }
-    as_duas = ja_marcada.as_duas(nova)
-    nova[::Autonomia::Guide::OutrasConversas::AS_DUAS] = as_duas if as_duas.any?
+  # resposta da pessoa e entram na fila desta (`TrocaNaFila`). `no_lugar_de`: o número do cartão que ela muda (`CartaoAberto`).
+  def propor(no_lugar_de: nil, **nova)
+    nova = com_a_decisao(nova, no_lugar_de)
     lugar = @propostas.propor(nova, @registro&.ida_atual)
     turno = ::Autonomia::Guide::Turno.find_by(id: @turno_id) if @turno_id
     return lugar if turno.nil?
 
-    troca = ::Autonomia::Guide::TrocaNaFila.new(turno, proposta.with_indifferent_access)
-    lugar.merge(esperavam: troca.esperam, mudadas: troca.mudadas)
+    lugar.merge(esperavam: ::Autonomia::Guide::TrocaNaFila.new(turno, @propostas.montar.with_indifferent_access).esperam)
   end
 
-  # As campanhas já marcadas que esta proposta pode estar mudando (`JaMarcada`), com o id valendo como lido da conta.
-  def ja_marcadas(proposta)
-    ja_marcada.avisar(proposta).each { |campanha| lido(campanha.slice(:id).to_json) }
+  # O que o Guia precisa saber antes de preparar esta campanha: as já marcadas que ela pode estar mudando (`JaMarcada`), com o id
+  # valendo como lido da conta, e os cartões dela sem resposta (`CartaoAberto`). nil quando não há dúvida.
+  def em_duvida(nova, no_lugar_de)
+    marcadas = ja_marcada.avisar(nova).each { |campanha| lido(campanha.slice(:id).to_json) }
+    abertas = cartao_aberto.perguntar(nova, no_lugar_de)
+    return if marcadas.empty? && abertas.empty?
+
+    # Com uma já marcada, ele pode mudar a que existe: a nova só entra se ele propuser de novo.
+    marcadas.empty? ? cartao_aberto.esperar(nova) : cartao_aberto.esquecer(nova)
+    { marcadas: marcadas, abertas: abertas }
   end
 
   # O `acao` da resposta: a primeira, com as próximas na fila; nil sem nenhuma.
-  def proposta = @propostas.montar
+  def proposta
+    cartao_aberto.sem_resposta.each { |nova| @propostas.propor(nova, @registro&.ida_atual) }
+    @propostas.montar
+  end
 
   # #936 — a tarefa longa que o Guia planejou neste turno: a tela mostra o cartão dela (`tarefa:
   # {id, status}` na resposta) e busca o resto em `GET tarefas/:id`. A última vale.
@@ -292,6 +299,14 @@ class Autonomia::Guide::Contexto
   end
 
   def ja_marcada = (@ja_marcada ||= ::Autonomia::Guide::JaMarcada.new(@account, @user))
+  def cartao_aberto = (@cartao_aberto ||= ::Autonomia::Guide::CartaoAberto.new(@turno_id))
+
+  # Mudar um cartão, ou ficar ao lado dos que já existem.
+  def com_a_decisao(nova, no_lugar_de)
+    decisao = cartao_aberto.decisao(nova, no_lugar_de)
+    decisao[::Autonomia::Guide::OutrasConversas::AS_DUAS] += ja_marcada.as_duas(nova)
+    nova.merge(decisao.compact_blank)
+  end
 
   # O nome do recurso é do catálogo ("conversations"), nunca dado da conta. JSON quebrado fica sem ele.
   def recurso_lido(call)
