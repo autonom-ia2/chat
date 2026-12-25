@@ -39,7 +39,7 @@ const leituraDe = sobre =>
     ([caminho]) => sobre === caminho || sobre?.startsWith(`${caminho}/`)
   )?.[1] || 'READ_ACCOUNT';
 
-// A frase do que o Guia está fazendo agora. `andamento` devolve { etapa, sobre }:
+// A frase do que o Guia está fazendo agora. `andamento` devolve { etapa, sobre, fala }:
 // o nome da ferramenta que ele começou a usar e o que ela lê.
 export const useFraseDaEtapa = andamento => {
   const { t } = useI18n();
@@ -74,7 +74,9 @@ export const useFraseDaEtapa = andamento => {
   }));
 
   const atual = computed(() => {
-    const { etapa, sobre } = andamento() || {};
+    const { etapa, sobre, fala } = andamento() || {};
+    // O que o próprio Guia contou vale mais do que a frase do passo (#4082).
+    if (fala) return fala;
     if (!etapa) return t('AUTONOMIA_GUIDE.THINKING');
     const chave = etapa === 'ler_da_conta' ? leituraDe(sobre) : etapa;
     return frases.value[chave] || frases.value.READ_ACCOUNT;

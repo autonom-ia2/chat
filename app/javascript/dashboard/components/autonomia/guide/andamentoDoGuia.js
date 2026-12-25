@@ -22,6 +22,8 @@ const abrir = id => {
       rodada: 0,
       etapa: null,
       sobre: null,
+      // O que o Guia disse antes de consultar: vale até a próxima fala (#4082).
+      fala: '',
       // O que está na tela e o que esta rodada já escreveu. São iguais, menos
       // quando o Guia recomeça: o que a pessoa lia fica até o novo alcançar.
       texto: '',
@@ -70,6 +72,7 @@ const receber = data => {
   }
   item.peloCabo = true;
   if (!naRodada(item, data.rodada)) return;
+  if (data.fala) item.fala = data.fala;
   if (data.etapa) {
     comEtapa(item, data);
     return;
@@ -100,9 +103,16 @@ export const andamentoDaBusca = (id, data) => {
   if (rodada < item.rodada) return;
   const mesma = rodada === item.rodada;
   naRodada(item, rodada);
+  // A fala que já veio pelo cabo nesta rodada pode ser mais nova que a da busca.
+  if (vindo.fala && !(mesma && item.peloCabo && item.fala)) {
+    item.fala = vindo.fala;
+  }
   if (vindo.texto) {
     if (vindo.texto.length > item.chegando.length) comTexto(item, vindo.texto);
-  } else if (!mesma || !(item.chegando || (item.etapa && item.peloCabo))) {
+  } else if (
+    vindo.etapa &&
+    (!mesma || !(item.chegando || (item.etapa && item.peloCabo)))
+  ) {
     comEtapa(item, vindo);
   }
 };

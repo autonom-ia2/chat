@@ -576,10 +576,11 @@ module Crm
         nil
       end
 
+      # O que o modelo disse enquanto trabalhava (`commentary`) não é a resposta: junto com ela, o JSON não se lê.
       def extract_output_text(payload)
-        Array(payload['output']).flat_map do |item|
-          next [] unless item['type'] == 'message'
-
+        mensagens = Array(payload['output']).select { |item| item['type'] == 'message' }
+        finais = mensagens.reject { |item| item['phase'] == 'commentary' }
+        (finais.presence || mensagens).flat_map do |item|
           Array(item['content']).filter_map do |part|
             part['text'] if part['type'] == 'output_text'
           end

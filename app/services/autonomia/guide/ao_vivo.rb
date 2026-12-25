@@ -5,6 +5,8 @@
 # `RoomChannel.account_user_stream`: qualquer mensagem ali derruba a conexão da pessoa.
 #
 # Evento `guide.pedido.andamento`, com `account_id`, `pedido_id`, `rodada` e:
+# - `fala`: o que ele escreveu para a pessoa antes de usar uma ferramenta ("Vou olhar as vendas perdidas deste mês");
+#   fica à vista até a próxima fala ou até a resposta (#4082);
 # - `etapa` (e `sobre`, o recurso lido): o que ele COMEÇOU a fazer;
 # - `de` e `texto`: um pedaço novo do texto e a posição dele, contada como o JavaScript conta. Rodada nova recomeça;
 # - `fim`: a resposta final está pronta, e quem escuta busca. Ela não vem por aqui.
@@ -57,7 +59,7 @@ class Autonomia::Guide::AoVivo
     @usou_ferramenta = false
   end
 
-  # `comentario`: o modelo fala consigo antes de usar uma ferramenta. Não é a resposta: não vai para a tela, porque sumiria.
+  # `comentario`: o que o modelo diz antes de usar uma ferramenta. Não é a resposta: aparece no lugar do passo, não no texto.
   def nova_mensagem(comentario: false)
     recomecar
     @comentario = comentario
@@ -67,7 +69,7 @@ class Autonomia::Guide::AoVivo
 
   # O texto cru do modelo (JSON): daqui sai só o que a pessoa lê.
   def texto(pedaco)
-    return if @comentario
+    return comentar(pedaco) if @comentario
 
     novo = @leitor.ler(pedaco)
     @espera << novo
@@ -80,7 +82,7 @@ class Autonomia::Guide::AoVivo
     @usou_ferramenta = true
     @registro&.marcar(:primeira_etapa)
     recomecar
-    dados = { 'etapa' => nome.to_s.first(::Autonomia::Guide::Pedido::MAX_ETAPA), 'sobre' => sobre }.compact
+    dados = { 'etapa' => nome.to_s.first(::Autonomia::Guide::Pedido::MAX_ETAPA), 'sobre' => sobre, 'fala' => @fala }.compact
     return if dados == @ultima_etapa
 
     @ultima_etapa = dados
@@ -96,6 +98,20 @@ class Autonomia::Guide::AoVivo
     @espera = +''
     @posicao = 0
     @comentario = false
+  end
+
+  # Sai inteira, assim que ele termina a frase: ela é curta, e em pedaços o leitor de tela a repetiria.
+  def comentar(pedaco)
+    return if @leitor.fim?
+
+    @espera << @leitor.ler(pedaco)
+    return unless @leitor.fim? && @espera.present?
+
+    @fala = @espera
+    @espera = +''
+    @registro&.marcar(:primeira_fala)
+    guardar('fala' => @fala)
+    publicar('fala' => @fala)
   end
 
   def descarregar

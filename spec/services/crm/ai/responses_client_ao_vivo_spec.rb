@@ -46,6 +46,15 @@ RSpec.describe Crm::Ai::ResponsesClient do
 
   before { allow(cliente).to receive(:sleep) }
 
+  it 'o que o modelo disse antes de terminar não entra na resposta' do
+    mensagem = ->(texto, fase) { { 'type' => 'message', 'phase' => fase, 'content' => [{ 'type' => 'output_text', 'text' => texto }] } }
+    saida = [mensagem.call('{"reply":"Vou olhar."}', 'commentary'), mensagem.call('{"reply":"São 12."}', 'final_answer')]
+    stub_request(:post, url).to_return(eventos({ 'type' => 'response.completed',
+                                                 'response' => { 'id' => 'r1', 'status' => 'completed', 'output' => saida } }))
+
+    expect(perguntar(ouvinte: ouvinte)[:text]).to eq('{"reply":"São 12."}')
+  end
+
   it 'avisa a ferramenta quando o modelo a pede e o texto em pedaços, e devolve a resposta inteira', :aggregate_failures do
     pedido = stub_request(:post, url).to_return(eventos(*pedindo_ferramenta)).then.to_return(
       eventos({ 'type' => 'response.output_item.added', 'item' => { 'type' => 'message' } }, pedaco('Olá, '), pedaco('João'), completa('Olá, João'))

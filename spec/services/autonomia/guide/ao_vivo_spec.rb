@@ -60,13 +60,28 @@ RSpec.describe Autonomia::Guide::AoVivo do
                          { 'rodada' => 2, 'etapa' => 'juntando' }, { 'rodada' => 3 }])
   end
 
-  # Texto que aparece e some assusta: o que o modelo diz antes de usar uma ferramenta não é a resposta.
-  it 'o comentário do modelo não vai para a tela' do
+  # #4082 — a pessoa espera segundos até a resposta: o que ele diz antes de consultar aparece na hora, no lugar do passo.
+  it 'o que o modelo diz antes de usar uma ferramenta sai inteiro, como fala, e segue com o passo', :aggregate_failures do
     ao_vivo.nova_rodada
     ao_vivo.nova_mensagem(comentario: true)
-    escrever('{"reply":"vou olhar"')
+    escrever('{"reply":"Vou olhar ', 'as vendas."', ',"confidence":1}')
+    ao_vivo.etapa('ler_da_conta', sobre: 'crm/cards')
 
-    expect(dados).to eq([{ 'rodada' => 1 }])
+    expect(dados.drop(1)).to eq([{ 'rodada' => 1, 'fala' => 'Vou olhar as vendas.' },
+                                 { 'rodada' => 1, 'etapa' => 'ler_da_conta', 'sobre' => 'crm/cards', 'fala' => 'Vou olhar as vendas.' }])
+    expect(na_busca['andamento']).to include('fala' => 'Vou olhar as vendas.', 'etapa' => 'ler_da_conta')
+    expect(registro.diagnostico['tempos']).to include('primeira_fala_ms')
+    expect(registro.diagnostico['tempos']).not_to have_key('primeira_palavra_ms')
+  end
+
+  it 'depois da fala, a resposta começa do zero' do
+    ao_vivo.nova_rodada
+    ao_vivo.nova_mensagem(comentario: true)
+    escrever('{"reply":"Vou olhar."}')
+    ao_vivo.nova_mensagem
+    escrever('{"reply":"São 12."')
+
+    expect(dados.last).to eq('rodada' => 1, 'de' => 0, 'texto' => 'São 12.')
   end
 
   it 'quem está sem o cabo acha a etapa e o texto na busca, só enquanto o Guia trabalha', :aggregate_failures do

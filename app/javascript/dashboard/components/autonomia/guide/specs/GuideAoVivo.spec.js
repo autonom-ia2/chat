@@ -37,6 +37,18 @@ describe('GuideAoVivo', () => {
     expect(frase(wrapper)).toBe('AUTONOMIA_GUIDE.STEP.READ_ACCOUNT');
   });
 
+  it('o que o Guia contou aparece no lugar do passo, e a próxima fala troca', async () => {
+    const fala = 'Vou olhar as vendas perdidas deste mês.';
+    const wrapper = montar({ fala, etapa: 'ler_da_conta', sobre: 'crm/cards' });
+    expect(frase(wrapper)).toBe(fala);
+
+    await passo(wrapper, { fala, etapa: 'juntando' }, 1000);
+    expect(frase(wrapper)).toBe(fala);
+
+    await passo(wrapper, { fala: 'Achei 14. Vejo os motivos.' }, 1000);
+    expect(frase(wrapper)).toBe('Achei 14. Vejo os motivos.');
+  });
+
   it('cada frase fica 1 segundo, e a última é a que vale', async () => {
     const wrapper = montar({ etapa: 'ler_anexo' });
 
