@@ -5,30 +5,51 @@ import { useAlert } from 'dashboard/composables';
 import AutonomiaGuideAPI from 'dashboard/api/autonomiaGuide';
 import Button from 'dashboard/components-next/button/Button.vue';
 import TextArea from 'dashboard/components-next/textarea/TextArea.vue';
+import { novaListaAnotada } from './listaAnotada';
 import { useAnotacoesEmDia } from './useAnotacoesEmDia';
 
 // #933 — "O que eu sei": o que o Guia lembra da pessoa e da corretora. Dá para
 // corrigir no lugar e apagar com um toque: a linha fica riscada, com "Desfazer",
-// até a pessoa sair daqui. Vazio, ensina a primeira frase e deixa tocar num
+// até a pessoa mudar de conversa. Vazio, ensina a primeira frase e deixa tocar num
 // exemplo, que vai para o Guia.
-const emit = defineEmits(['perguntar']);
+//
+// Também entra na resposta de "o que você sabe da minha empresa?" (`mostrar`): só o que ela quis ver.
+const props = defineProps({
+  // '' é a tela inteira, no lugar da conversa.
+  mostrar: {
+    type: String,
+    default: '',
+    validator: valor => ['', 'empresa', 'pessoa', 'tudo'].includes(valor),
+  },
+  // A que as respostas da conversa dividem (`novaListaAnotada`).
+  lista: { type: Object, default: null },
+});
+const emit = defineEmits(['perguntar', 'carregou']);
 
 const { t } = useI18n();
 
 const TAMANHO = 200;
 
-const memorias = ref({ pessoais: [], corretora: [] });
-const podeEditarCorretora = ref(false);
-const carregando = ref(true);
-const falhou = ref(false);
-const editando = ref(null);
-const rascunho = ref('');
-const salvando = ref(false);
-const erro = ref('');
+const {
+  memorias,
+  podeEditarCorretora,
+  carregou,
+  carregando,
+  carregamento,
+  falhou,
+  editando,
+  rascunho,
+  salvando,
+  erro,
+  salvamento,
+} = props.lista || novaListaAnotada();
+// A linha aberta que veio de outra resposta não puxa o foco: ela pode estar escrevendo a próxima mensagem.
+const abertaAqui = ref(null);
 const botoes = ref([]);
+const mensagemDeErro = ref([]);
 const raiz = ref(null);
 
-const secoes = computed(() => [
+const todas = computed(() => [
   {
     id: 'pessoais',
     titulo: t('AUTONOMIA_GUIDE.MEMORY.ABOUT_YOU'),
@@ -53,6 +74,19 @@ const secoes = computed(() => [
   },
 ]);
 
+const PEDIDAS = { empresa: ['corretora'], pessoa: ['pessoais'] };
+const secoes = computed(() => {
+  if (!props.mostrar) return todas.value;
+  const pedidas = todas.value.filter(
+    ({ id }) => !PEDIDAS[props.mostrar] || PEDIDAS[props.mostrar].includes(id)
+  );
+  // Na resposta, a parte vazia só ensina o primeiro passo quando não há mais nada para ver.
+  const comAlgo = pedidas.filter(({ id }) => memorias.value[id].length);
+  return comAlgo.length ? comAlgo : pedidas;
+});
+// Com uma parte só, a pergunta e a fala já dizem qual é.
+const semTitulo = computed(() => props.mostrar && secoes.value.length === 1);
+
 // A linha apagada fica no lugar, com o "Desfazer", quando a lista se atualiza. Sai se o mesmo dado já voltou.
 const comAsApagadas = (secao, novas = []) => {
   const lista = [...novas];
@@ -67,6 +101,7 @@ const comAsApagadas = (secao, novas = []) => {
 
 const aplicar = data => {
   falhou.value = false;
+  carregou.value = true;
   memorias.value = {
     pessoais: comAsApagadas('pessoais', data?.pessoais),
     corretora: comAsApagadas('corretora', data?.corretora),
@@ -74,17 +109,37 @@ const aplicar = data => {
   podeEditarCorretora.value = data?.pode_editar_corretora === true;
 };
 
-const carregar = async () => {
+// A resposta acabou de chegar: uma falha passageira se resolve sem ela ver.
+const ESPERAS_MS = [2000, 5000];
+const buscar = async (falhas = 0) => {
+  try {
+    return await AutonomiaGuideAPI.memorias();
+  } catch (falha) {
+    if (falhas >= ESPERAS_MS.length) throw falha;
+    await new Promise(pronto => {
+      setTimeout(pronto, ESPERAS_MS[falhas]);
+    });
+    return buscar(falhas + 1);
+  }
+};
+
+const trazer = async () => {
   carregando.value = true;
   falhou.value = false;
   try {
-    const { data } = await AutonomiaGuideAPI.memorias();
+    const { data } = await buscar();
     aplicar(data);
   } catch {
     falhou.value = true;
   } finally {
     carregando.value = false;
+    carregamento.value = null;
   }
+};
+const carregar = async () => {
+  carregamento.value ||= trazer();
+  await carregamento.value;
+  emit('carregou');
 };
 
 // O fato da empresa tem nome ("Cidade"); a anotação livre é só a frase.
@@ -164,24 +219,20 @@ const gravar = async (secao, item, texto, calada) => {
       texto.length > TAMANHO
         ? t('AUTONOMIA_GUIDE.MEMORY.TOO_LONG')
         : t('AUTONOMIA_GUIDE.MEMORY.SAVE_FAILED');
-    // Salvou pelo teclado com o fim do formulário fora da tela: o erro e o Salvar aparecem. Já à vista, nada se mexe.
-    await nextTick();
-    botoes.value[0]?.scrollIntoView?.({ block: 'nearest' });
     return false;
   } finally {
     salvando.value = false;
   }
 };
 
-let salvamento = null;
 const salvar = (secao, item, calada = false) => {
   const texto = rascunho.value.trim();
-  if (!salvamento && texto) {
-    salvamento = gravar(secao, item, texto, calada).finally(() => {
-      salvamento = null;
+  if (!salvamento.value && texto) {
+    salvamento.value = gravar(secao, item, texto, calada).finally(() => {
+      salvamento.value = null;
     });
   }
-  return salvamento;
+  return salvamento.value;
 };
 
 const linhaDe = (secao, id) =>
@@ -190,7 +241,8 @@ const linhaDe = (secao, id) =>
 // O que ela escreveu na linha aberta. Tocar no lápis de outra não joga fora: salva antes. -> pode sair dela?
 const guardarAAberta = async () => {
   // Não salvou: fica nela, a não ser que ela já tenha tocado em Cancelar.
-  if (salvamento && !(await salvamento)) return editando.value === null;
+  if (salvamento.value && !(await salvamento.value))
+    return editando.value === null;
   const secao = Object.keys(memorias.value).find(nome =>
     linhaDe(nome, editando.value)
   );
@@ -207,6 +259,7 @@ const editar = async (secao, { id }) => {
   // A troca do CNPJ pode ter levado esta linha, ou ela acabou de tocar na lixeira.
   const item = linhaDe(secao, id);
   if (!item || item.mexendo || item.token) return;
+  abertaAqui.value = id;
   editando.value = id;
   rascunho.value = item.texto;
   erro.value = '';
@@ -269,7 +322,7 @@ const desfazer = async (secao, item) => {
   terminou(id);
 };
 
-useAnotacoesEmDia({
+const { atualizar } = useAnotacoesEmDia({
   ocupada: computed(
     () =>
       carregando.value ||
@@ -287,8 +340,21 @@ useAnotacoesEmDia({
 watch(rascunho, () => {
   erro.value = '';
 });
+// Não salvou com o fim do formulário fora da tela, pelo teclado ou pelo lápis de outra resposta: o campo, o erro
+// e o Salvar aparecem. Já à vista, nada se mexe.
+watch(erro, async novo => {
+  if (!novo) return;
+  await nextTick();
+  [botoes, mensagemDeErro].forEach(({ value }) =>
+    value[0]?.scrollIntoView?.({ block: 'nearest' })
+  );
+});
 
-onMounted(carregar);
+onMounted(() => {
+  if (!carregou.value) return carregar();
+  emit('carregou');
+  return atualizar();
+});
 </script>
 
 <template>
@@ -296,6 +362,7 @@ onMounted(carregar);
     <p
       v-if="carregando"
       class="flex items-center gap-2 mb-0 text-n-slate-11"
+      :class="{ 'px-3 py-2': mostrar }"
       role="status"
     >
       <span
@@ -307,6 +374,7 @@ onMounted(carregar);
     <div
       v-else-if="falhou"
       class="flex flex-col items-start gap-2"
+      :class="{ 'px-3 py-2': mostrar }"
       role="alert"
     >
       <p class="mb-0 text-n-ruby-11">
@@ -322,21 +390,29 @@ onMounted(carregar);
       />
     </div>
     <template v-else-if="!carregando && !falhou">
-      <p class="mb-0 text-xs text-n-slate-11">
+      <p v-if="!mostrar" class="mb-0 text-xs text-n-slate-11">
         {{ $t('AUTONOMIA_GUIDE.MEMORY.KEPT') }}
       </p>
       <section
-        v-for="secao in secoes"
+        v-for="(secao, indice) in secoes"
         :key="secao.id"
         class="flex flex-col gap-2"
         :data-secao="secao.id"
       >
-        <h3 class="mb-0 text-sm font-medium text-n-slate-12">
+        <h3
+          class="mb-0 text-sm font-medium text-n-slate-12"
+          :class="{
+            'px-3': mostrar,
+            'pt-2': mostrar && indice === 0,
+            'sr-only': semTitulo,
+          }"
+        >
           {{ secao.titulo }}
         </h3>
         <p
-          v-if="!secao.editavel"
+          v-if="!secao.editavel && !semTitulo"
           class="mb-0 text-xs text-n-slate-11"
+          :class="{ 'px-3': mostrar }"
           data-so-admin
         >
           {{ $t('AUTONOMIA_GUIDE.MEMORY.ONLY_ADMIN') }}
@@ -344,6 +420,7 @@ onMounted(carregar);
         <div
           v-if="!memorias[secao.id].length"
           class="flex flex-col gap-2"
+          :class="{ 'px-3 py-2': mostrar }"
           data-vazio
         >
           <p class="mb-0 font-medium text-n-slate-12">{{ secao.vazio }}</p>
@@ -386,13 +463,14 @@ onMounted(carregar);
                   class="!gap-1.5"
                   :message-type="erro ? 'error' : 'info'"
                   auto-height
-                  autofocus
+                  :autofocus="abertaAqui === item.id"
                   @keydown.enter.prevent="salvar(secao.id, item)"
                   @keydown.esc.prevent="cancelar"
                 />
                 <p
                   v-if="erro"
-                  class="mb-0 text-xs text-n-ruby-11"
+                  ref="mensagemDeErro"
+                  class="mb-0 text-xs text-n-ruby-11 scroll-mt-28"
                   role="alert"
                   data-erro
                 >
@@ -467,6 +545,7 @@ onMounted(carregar);
                   slate
                   faded
                   class="min-h-11 !px-3"
+                  :class="{ 'me-3 [@media(hover:hover)]:me-2': mostrar }"
                   data-apaga-ou-volta
                   @click="desfazer(secao.id, item)"
                 />

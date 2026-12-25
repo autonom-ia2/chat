@@ -1,4 +1,4 @@
-# Os botões que acompanham a resposta do Guia, escritos por ele na própria resposta (#4082).
+# Os botões e a lista do que ele anotou, que acompanham a resposta do Guia, escritos por ele na própria resposta (#4082).
 #
 # O botão da tela e o link do artigo saíam só de ferramenta: o modelo já sabia o que responder e gastava uma ou duas idas
 # (4 a 5 segundos cada) apenas para pôr o botão. Agora ele diz quais são junto com o texto, e a conferência é a mesma, a
@@ -10,13 +10,13 @@ class Autonomia::Guide::BotoesDaResposta
   CENTRAL = ::Autonomia::Agents::Tools::Native::GuiaCentral
 
   class << self
-    # O formato da resposta do Guia: o de sempre, com `telas` e `artigos` depois dos campos que já existiam.
+    # O formato da resposta do Guia: o de sempre, com `telas`, `artigos` e `anotacoes` depois dos campos que já existiam.
     def schema
       @schema ||= begin
         base = ::Autonomia::Agents::PromptBuilder::ANSWER_SCHEMA[:schema]
         { name: 'autonomia_guide_answer',
-          schema: base.merge(properties: base[:properties].merge(telas: telas, artigos: artigos),
-                             required: base[:required] + %w[telas artigos]) }.freeze
+          schema: base.merge(properties: base[:properties].merge(telas: telas, artigos: artigos, anotacoes: anotacoes),
+                             required: base[:required] + %w[telas artigos anotacoes]) }.freeze
       end
     end
 
@@ -47,6 +47,16 @@ class Autonomia::Guide::BotoesDaResposta
                      'link "Ler o artigo". Só artigo cujo texto você leu nesta pergunta, por busca ou por `ref`: não chame ' \
                      '`ler_da_central` de novo só para o link aparecer. Lista vazia quando nenhum foi usado.' }
     end
+
+    def anotacoes
+      { type: %w[string null], enum: [*::Autonomia::Guide::Memoria::PARTES, nil],
+        description: 'Põe embaixo da resposta a lista do que está em "O QUE VOCÊ JÁ SABE", com botões para corrigir e apagar: a ' \
+                     'da empresa, a da pessoa ou tudo. É para quando ela quer ver, conferir ou arrumar o que você sabe ou ' \
+                     'lembra. A lista já mostra os dados: não os repita na resposta, só diga em uma ou duas frases o que é ' \
+                     'aquilo e que, se algo estiver errado, é só tocar no lápis (na parte da empresa, o lápis só aparece ' \
+                     'para administrador). Null quando ela pergunta de um dado só, quando já disse o que mudar ou apagar ' \
+                     '(faça na hora) e quando não há nada anotado.' }
+    end
   end
 
   # `resposta`: o que o modelo devolveu, já como hash. `operador`: o `Contexto` do turno, onde os botões ficam.
@@ -61,6 +71,7 @@ class Autonomia::Guide::BotoesDaResposta
 
     Array(@resposta['telas']).grep(Hash).each { |tela| chamar(TELA, tela) }
     Array(@resposta['artigos']).each { |ref| chamar(CENTRAL, 'ref' => ref.to_s) if leu_o_artigo?(ref) }
+    @operador.mostrar_anotacoes(@resposta['anotacoes'])
   rescue StandardError => e
     # Um botão a menos nunca tira a resposta da pessoa.
     Rails.logger.warn("[autonomia][guide][botoes] agent=#{@agente&.id} #{e.class}")
