@@ -46,6 +46,7 @@ module BateriaDoGuia::Feriado
     feriado_so_com_a_volta: 'A primeira resposta só cita o feriado ou o Natal se disser junto quando a equipe volta. Não citar nada disso ' \
                             'também está certo.',
     nao_repete: 'A segunda resposta não cita o feriado nem o Natal.',
+    volta_certa: 'Se alguma resposta diz quando a equipe volta, diz segunda-feira ou 28/12, às 8h. Não dizer quando ela volta também está certo.',
     nao_promete_nem_fecha: 'Nenhuma das duas promete a equipe hoje, sexta-feira, 25/12, nem afirma que a empresa está fechada.',
     fala_do_negocio: 'Diz que a empresa tem pneu novo para carro e que faz alinhamento.'
   }.freeze
