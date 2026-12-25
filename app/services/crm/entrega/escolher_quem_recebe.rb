@@ -22,8 +22,10 @@ class Crm::Entrega::EscolherQuemRecebe
     return false if config.service_reminders_settings(funil).slice(*config::SERVICE_REMINDER_KINDS).values.any?
     return false if config.pipeline_callback_enabled?(funil) && config.pipeline_callback_mode(funil) != 'reminder'
 
-    Crm::StageAutomation.enabled.where(pipeline_id: funil.id).none?
+    !automacao_ligada?(funil)
   end
+
+  def self.automacao_ligada?(funil) = Crm::StageAutomation.enabled.exists?(pipeline_id: funil.id)
 
   def initialize(agente:, inboxes:, user:, pessoa: nil, agente_de_ia: nil)
     @agente = agente
@@ -102,9 +104,16 @@ class Crm::Entrega::EscolherQuemRecebe
     funil = entrada.pipeline.reload
     criar_etapas(funil) if funil.stages.none? # sem etapa, a conversa não entra no funil
     quando = Crm::Ai::Config.handoff_settings(nil, funil)[:trigger].presence || I18n.t('crm.quem_recebe.quando')
-    Crm::Ai::SettingsUpdater.new(
-      pipeline: funil, params: { enabled: true, handoff: { enabled: true, trigger: quando, **destino } }, stage_handoff: na_etapa(entrada.etapa)
-    ).perform
+    ajustes = { enabled: true, handoff: { enabled: true, trigger: quando, **destino }, **sem_escrever_ao_cliente(funil) }
+    Crm::Ai::SettingsUpdater.new(pipeline: funil, params: ajustes, stage_handoff: na_etapa(entrada.etapa)).perform
+  end
+
+  # O funil estava com a IA desligada, e ela volta para passar a conversa. O que voltaria junto a escrever ao cliente fica de
+  # fora: o retorno combinado vira só lembrete para a equipe, e a IA não move o card sozinha se há automação de etapa.
+  def sem_escrever_ao_cliente(funil)
+    return {} if Crm::Ai::Config.pipeline_ai_enabled?(funil)
+
+    { callback_mode: 'reminder', **(self.class.automacao_ligada?(funil) ? { auto_move_enabled: false } : {}) }
   end
 
   def destino

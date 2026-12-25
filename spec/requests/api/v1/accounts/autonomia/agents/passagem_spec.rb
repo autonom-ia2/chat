@@ -213,6 +213,51 @@ RSpec.describe 'Autonomia passagem', type: :request do
       expect(vendas.reload.metadata['ai']).not_to have_key('handoff')
     end
 
+    describe 'no funil em que a conversa já cai' do
+      let(:zap) { create_crm_whatsapp_api_inbox(account: account, members: [rita, ana]) }
+      let(:leo) { agente('Léo') }
+      let(:funil) { funil!(zap) }
+
+      before { atende!(zap, leo) }
+
+      def ajusta!(**ajustes)
+        funil.update!(metadata: { 'ai' => ajustes.stringify_keys })
+        automacao = account.crm_stage_automations.create!(pipeline: funil, stage: funil.stages.first, name: 'Boas-vindas', trigger_event: :on_enter)
+        expect(automacao).to be_enabled
+      end
+
+      def escolher_no_leo
+        put caminho(leo), params: { user_id: ana.id }, headers: rita.create_new_auth_token, as: :json
+        expect(response.parsed_body).to include('passa' => true)
+      end
+
+      # O cliente pediu para voltarem a falar: o que a IA do CRM agenda no card.
+      def retornos
+        card = account.crm_cards.find_by!(conversation_id: nova_conversa(zap).id)
+        pedido = { detected: true, confidence: 1.0, requested_at: 2.days.from_now.strftime('%Y-%m-%dT%H:%M'), requested_at_text: 'depois de amanhã' }
+        Crm::FollowUps::CallbackScheduler.new(card: card, callback: pedido).perform
+        card.follow_ups.pluck(:automation_mode)
+      end
+
+      %w[message both].each do |modo|
+        it "religar a IA não faz o funil escrever sozinho ao cliente (retorno em #{modo})" do
+          ajusta!(enabled: false, callback_mode: modo, auto_move_enabled: true)
+          escolher_no_leo
+
+          expect(funil.reload.metadata['ai']).to include('enabled' => true, 'callback_mode' => 'reminder', 'auto_move_enabled' => false)
+          expect(retornos).to eq(['reminder_only'])
+        end
+      end
+
+      it 'com a IA já ligada, o que a conta ajustou continua como estava' do
+        ajusta!(enabled: true, callback_mode: 'message', auto_move_enabled: true)
+        escolher_no_leo
+
+        expect(funil.reload.metadata['ai']).to include('callback_mode' => 'message', 'auto_move_enabled' => true)
+        expect(retornos).to eq(['auto_send_message'])
+      end
+    end
+
     it 'ninguém do canal pode mais receber: diz que não deu, sem mudar nada' do
       whatsapp.inbox_members.destroy_all
 
