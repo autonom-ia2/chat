@@ -266,6 +266,13 @@ RSpec.describe Crm::Reports::AiUsage do
       expect(hoje.last[:timestamp]).to eq('2026-06-28T12:00:00Z')
     end
 
+    it 'starts at midnight even when today has none, as when the clock moves forward in Santiago' do
+      account = create(:account, reporting_timezone: 'America/Santiago')
+      travel_to(Time.zone.parse('2026-09-06T15:00:00Z')) do
+        expect(relatorio(account, 7)[:period][:since]).to eq('2026-08-31T00:00:00-04:00')
+      end
+    end
+
     it 'gives whole days, so the same day costs the same in the week and in the month', :aggregate_failures do
       account = create(:account)
       uso(account, 0.01, '2026-06-22T03:00:00Z') # 22/06 às 00:00, o primeiro da semana

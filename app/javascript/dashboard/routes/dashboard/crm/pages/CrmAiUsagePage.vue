@@ -1,6 +1,7 @@
 <script setup>
 import { computed, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { startOfDay } from 'date-fns';
 import { utcToZonedTime, zonedTimeToUtc } from 'date-fns-tz';
 import { useLocale } from 'shared/composables/useLocale';
 import { useEmitter } from 'dashboard/composables/emitter';
@@ -336,8 +337,15 @@ const fetchUsage = async () => {
 const exportCsv = async () => {
   isExporting.value = true;
   try {
+    // O mesmo começo da tela, até agora: o que chegou ao vivo também sai. Sem o relatório do período escolhido na tela,
+    // vai o pedido dele.
+    const semRelatorio = isLoading.value || loadError.value;
+    const { last_days: lastDays, group_by: groupBy } = requestParams.value;
     const { data } = await CrmAiUsageAPI.export({
-      ...requestParams.value,
+      ...(semRelatorio
+        ? { last_days: lastDays }
+        : { since: reportPeriod.value.since }),
+      group_by: groupBy,
       export_format: 'csv',
     });
     const url = URL.createObjectURL(data);
@@ -428,16 +436,22 @@ const applyDeltaToResource = delta => {
   );
 };
 
+const accountClock = value =>
+  utcToZonedTime(value, reportPeriod.value.timezone);
+
 // O começo do dia, ou da hora, na conta: a mesma barra em que o servidor põe o uso.
 const seriesBucketStart = value => {
-  const { timezone } = reportPeriod.value;
-  const local = utcToZonedTime(value, timezone);
   if (selectedPeriod.value.groupBy === 'hour') {
-    local.setMinutes(0, 0, 0);
-  } else {
-    local.setHours(0, 0, 0, 0);
+    // Volta os minutos do relógio da conta: no fim do horário de verão, a hora que se repete são duas barras.
+    const minutos = accountClock(value).getMinutes();
+    const date = new Date(value);
+    date.setUTCMinutes(date.getUTCMinutes() - minutos, 0, 0);
+    return date;
   }
-  return zonedTimeToUtc(local, timezone);
+  return zonedTimeToUtc(
+    startOfDay(accountClock(value)),
+    reportPeriod.value.timezone
+  );
 };
 
 const applyDeltaToSeries = delta => {
@@ -519,8 +533,14 @@ const applyRealtimeUsage = delta => {
   )
     return;
 
+  // Virou o dia na conta: o relatório recomeça, sem o gasto de ontem em Hoje.
+  const virouODia =
+    startOfDay(accountClock(createdAt)) >
+    startOfDay(accountClock(reportPeriod.value.until));
   // O primeiro uso com valor: a tela passa a mostrar o gasto.
-  if (podeVerValores.value && !comValores.value && delta.cost_usd != null) {
+  const primeiroValor =
+    podeVerValores.value && !comValores.value && delta.cost_usd != null;
+  if (virouODia || primeiroValor) {
     fetchUsage();
     return;
   }

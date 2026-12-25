@@ -78,7 +78,7 @@ class Crm::Reports::AiUsage < Crm::Reports::BaseReport
     days = params[:last_days].to_i
     return unless days.positive?
 
-    @first_day ||= now.beginning_of_day - ([days, MAX_RANGE_DAYS].min - 1).days
+    @first_day ||= (now.to_date - ([days, MAX_RANGE_DAYS].min - 1)).in_time_zone(zone)
   end
 
   def usage_scope

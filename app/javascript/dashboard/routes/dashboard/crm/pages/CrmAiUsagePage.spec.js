@@ -395,6 +395,97 @@ describe('CrmAiUsagePage', () => {
     expect(grafico().text()).toBe('27,28');
   });
 
+  it('reads the report again when the day turns, and exports the period on the screen', async () => {
+    const base = makePayload();
+    const wrapper = await mountPage(base);
+    CrmAiUsageAPI.export.mockRejectedValue(new Error('sem arquivo no teste'));
+    const baixar = () =>
+      wrapper.vm.exportCsv().catch(() => CrmAiUsageAPI.export.mock.lastCall[0]);
+
+    expect(await baixar()).toEqual({
+      since: base.period.since,
+      group_by: 'day',
+      export_format: 'csv',
+    });
+
+    const amanha = {
+      ...base.period,
+      since: '2026-06-23T00:00:00-03:00',
+      until: '2026-06-29T00:05:00-03:00',
+    };
+    CrmAiUsageAPI.get.mockResolvedValueOnce({
+      data: { payload: makePayload({ period: amanha }) },
+    });
+    const usoAoVivo = (id, quando) =>
+      emitterHandlers[BUS_EVENTS.CRM_AI_USAGE_CREATED]({
+        id,
+        resource: 'Resumos',
+        created_at: quando,
+        total_tokens: 90,
+        cost_usd: 1,
+      });
+    // 23:59 ainda é o dia do relatório; 00:05 já é outro.
+    usoAoVivo(8, '2026-06-29T02:59:00Z');
+    expect(CrmAiUsageAPI.get).toHaveBeenCalledTimes(1);
+    usoAoVivo(9, '2026-06-29T03:05:00Z');
+    await flushPromises();
+
+    expect(CrmAiUsageAPI.get).toHaveBeenCalledTimes(2);
+    expect(await baixar()).toMatchObject({ since: amanha.since });
+
+    // Baixou antes de o mês chegar: sai o mês, e não a semana que ainda está na tela.
+    CrmAiUsageAPI.get.mockReturnValueOnce(new Promise(() => {}));
+    await wrapper
+      .findAll('button')
+      .find(button => button.text() === 'Month')
+      .trigger('click');
+    expect(await baixar()).toEqual({
+      last_days: 30,
+      group_by: 'day',
+      export_format: 'csv',
+    });
+  });
+
+  it('keeps apart the hour that repeats when daylight saving time ends', async () => {
+    const horas = ['2026-11-01T05:00:00Z', '2026-11-01T06:00:00Z'];
+    const base = makePayload();
+    const wrapper = await mountPage();
+    CrmAiUsageAPI.get.mockResolvedValueOnce({
+      data: {
+        payload: {
+          ...base,
+          period: {
+            since: '2026-11-01T00:00:00-04:00',
+            until: '2026-11-01T01:20:00-05:00',
+            group_by: 'hour',
+            timezone: 'America/New_York',
+          },
+          time_series: horas.map(timestamp => ({
+            timestamp,
+            cost_usd: 0,
+            cost_brl: 0,
+          })),
+        },
+      },
+    });
+    await wrapper
+      .findAll('button')
+      .find(button => button.text() === 'Today')
+      .trigger('click');
+    await flushPromises();
+    emitterHandlers[BUS_EVENTS.CRM_AI_USAGE_CREATED]({
+      id: 9,
+      resource: 'Resumos',
+      created_at: '2026-11-01T06:30:00Z',
+      total_tokens: 90,
+      cost_usd: 1,
+    });
+    await wrapper.vm.$nextTick();
+
+    const grafico = wrapper.findComponent({ name: 'BarChart' });
+    expect(grafico.props('data').series[0].data).toEqual([0, 5.5]);
+  });
+
   it('follows an account in another time zone', async () => {
     const base = makePayload();
     const wrapper = await mountPage({
