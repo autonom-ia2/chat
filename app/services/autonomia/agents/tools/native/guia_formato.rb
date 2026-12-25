@@ -40,7 +40,7 @@ class Autonomia::Agents::Tools::Native::GuiaFormato < Autonomia::Agents::Tools::
     return recusa_sem_contexto if @operador.nil?
 
     acao = @params['acao'].to_s.strip
-    return ::Autonomia::Guide::Acoes.so_na_tela(acao) if ::Autonomia::Guide::Acoes::SO_NA_TELA.key?(acao)
+    return ::Autonomia::Guide::Acoes.so_na_tela(acao) if ::Autonomia::Guide::Acoes.so_na_tela?(acao)
     return fora_do_catalogo(acao) unless @operador.acoes.catalogo.include?(acao)
 
     campo = @params['campo'].to_s.strip.presence
@@ -66,7 +66,7 @@ class Autonomia::Agents::Tools::Native::GuiaFormato < Autonomia::Agents::Tools::
   end
 
   def sem_volta
-    'Esta ação não tem desfazer: use propor_acao, para a pessoa confirmar na tela.'
+    'Esta ação não tem desfazer. Se a pessoa pediu, faça; só não diga que dá para desfazer.'
   end
 
   # #4085: dito antes de fazer, para a pessoa não descobrir só na hora de desfazer.

@@ -14,15 +14,13 @@ class Autonomia::Guide::Memorias::EmAndamento
     ::Autonomia::Guide::Tarefa::PAUSADA => 'pausada', ::Autonomia::Guide::Tarefa::DESFAZENDO => 'sendo desfeita'
   }.freeze
 
-  # Onde está o cartão que ela ainda não confirmou. O de outra conversa não aparece na tela de agora: sem dizer isso, o Guia
-  # o dava por pronto e não propunha de novo, e a pessoa ficava sem cartão nenhum (#4085).
+  # Onde está o cartão que ela ainda não confirmou. O de outra conversa não aparece na tela de agora (#4085).
   CARTAO = {
     a_vista: 'está à vista nesta conversa',
     na_fila: 'aparece nesta conversa depois que ela responder ao cartão da frente',
     de_outra: 'ficou em OUTRA conversa e não aparece nesta tela'
   }.freeze
-  DE_OUTRA = 'O cartão que ficou em outra conversa não serve aqui. Se ela pedir isso de novo, proponha de novo com `propor_acao`, ' \
-             'e só diga que há um cartão pronto depois de propor nesta resposta.'.freeze
+  RESPONDER = 'Se ela disser que sim aqui, faça com `executar_acao`: o cartão se fecha sozinho.'.freeze
 
   # `turno_id`: o turno da pergunta de agora, para saber em que conversa ela está. Sem ele, todo cartão é de outra.
   def initialize(account:, user:, turno_id: nil)
@@ -71,16 +69,13 @@ class Autonomia::Guide::Memorias::EmAndamento
   # Só os cartões da última pergunta com proposta, a desta conversa e a da pessoa: a proposta nova é a que vale. Com várias
   # (`FilaDeAcoes`), as que ela ainda não respondeu, na ordem.
   def cartoes
-    abertos = propostos.select { |turno| espera_o_toque?(turno) && !escondido?(turno) }
+    abertos = propostos.select { |turno| turno.acao_estado.nil? && !escondido?(turno) }
     linhas = com_teto(abertos) do |turno|
       "#{@linha.montar(turno.created_at, @linha.frase_da_acao(turno), MAX_ITEM)} " \
         "(você propôs no cartão, e ela ainda não confirmou: não foi feito; #{CARTAO[onde_esta(turno)]})"
     end
-    abertos.any? { |turno| de_outra?(turno) } ? linhas + [DE_OUTRA] : linhas
+    abertos.any? ? linhas + [RESPONDER] : linhas
   end
-
-  # A que chegou parada, porque a antiga já foi (`TrocaNaFila`), não pergunta nada.
-  def espera_o_toque?(turno) = turno.acao_estado.nil? && !turno.acao[::Autonomia::Guide::TrocaNaFila::JA_FOI]
 
   def onde_esta(turno)
     return :de_outra if de_outra?(turno)

@@ -19,10 +19,10 @@ module Carteira::Conector
   MODO_DE_VERDADE = 'http'.freeze
   DESCOBRINDO = 'discovering'.freeze
   LOGIN_RECUSADO = 'auth_required'.freeze
-  # O Guia não busca no Agger, não liga a busca de todo dia e não busca de novo por ninguém (`Guide::Acoes::SO_NA_TELA`):
-  # a busca chama a plataforma da corretora com o login dela, traz pessoas e seguros em lote, e a de todo dia passa a
-  # gravar sozinha. O trazer e o desfazer são as rotas do lote, já só na tela (Carteira::Pdf::SO_NA_TELA_DO_GUIA).
-  SO_NA_TELA_DO_GUIA = {
+  # Um app conectado não busca no Agger, não liga a busca de todo dia e não busca de novo: a busca chama a plataforma da
+  # corretora com o login dela, traz pessoas e seguros em lote, e a de todo dia passa a gravar sozinha. O trazer e o
+  # desfazer são as rotas do lote (Carteira::Pdf::SO_NA_TELA_DOS_APPS).
+  SO_NA_TELA_DOS_APPS = {
     'POST relacionamentos/trazer/seguros/busca' => 'seguros_do_agger',
     'PUT relacionamentos/trazer/seguros/busca_diaria' => 'seguros_do_agger',
     'POST relacionamentos/trazer/seguros/leituras/:id/de_novo' => 'seguros_do_agger'

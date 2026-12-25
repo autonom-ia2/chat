@@ -51,6 +51,16 @@ en:
       done: 'Done.'
       failed: 'I could not do this right now.'
       unknown_action: 'The Guide does not do that.'
+      by_hand:
+        seguro_pdf: 'You choose or open the PDF on your device: Relationships › Insurance › open the policy.'
+        seguros_por_pdf: 'You choose the PDFs on your device: Relationships › Bring › From policy PDFs. Then I carry on with you.'
+        planilha: 'You choose the spreadsheet on your device: Relationships › Bring my list. Then I carry on with you.'
+        planilha_da_campanha: 'You choose the list on your device: Campaigns › Audience › New audience. Then I carry on with you.'
+        acesso_da_cotacao: 'You type the quoting login and password, so they are not kept in this chat: Quoting › Connections.'
+        login_no_provedor: 'Here you sign in to your own account, in the service''s own window. Open the connect screen: channels in Settings › Channels; the others in Settings › Integrations. Then I carry on with you.'
+        microfone: 'The call uses your microphone: open the conversation or the contact and tap the call or answer button.'
+        agent_source_file: 'Open original agent documents on screen: Agents › open the agent › What it knows.'
+        acesso_da_seguradora: "The insurer login of a ready-made agent is only saved on screen, so the password never goes through this chat: Agents › open the agent › insurer login."
       only_on_screen:
         whatsapp_template_consent: 'This is only done on screen: Templates › Permission.'
         crm_permanent_delete: 'Permanent deletion is only done on screen, typing the confirmation: CRM › Archived, or when deleting the contact.'
@@ -120,10 +130,6 @@ en:
       not_done_yet: 'It was not done. Tap "Yes, go ahead" to try again.'
       not_sure: 'I could not tell whether this was done. Take a look before asking again.'
       in_progress: 'This is already being done. Wait a moment.'
-      corrigida: 'This changed. The one that counts is on the new card, in your chat with the Guide.'
-      ja_foi: 'I changed nothing: you had already confirmed this request, and it stands as it was.'
-      ja_foram: 'I changed nothing: you had already confirmed these requests, and they stand as they were.'
-      ja_foi_e_segue: 'You had already confirmed one of these requests, and I changed nothing in it. Now answer the one below.'
       file:
         required: 'Choose a file to attach.'
         invalid_type: 'I cannot open "%{nome}". Send a photo, a PDF, Word or Excel.'
@@ -207,7 +213,6 @@ en:
         google: 'The sale is reported to Google.'
         meta_e_google: 'The sale is reported to Meta and Google.'
         fidelidade: 'The purchase also counts on the loyalty card.'
-      needs_confirmation: 'This cannot be undone, so it needs your confirmation on screen first.'
       undo:
         already_undone: 'This was already undone.'
         expired: 'The 5 days to undo this have passed.'

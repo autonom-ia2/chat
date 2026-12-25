@@ -443,8 +443,8 @@ watch(
 );
 const contarRecusa = item => {
   recusada.value = item;
-  // Ela não disse "não": a mesma ação voltou corrigida, e a voz já fala do cartão novo.
-  if (item.acaoSubstituida) return;
+  // Ela não disse "não": pediu falando, e a voz já conta o que foi feito ou fala do cartão novo.
+  if (item.acao.respondida) return;
   const faltou = faltouNaFila(item);
   let recado = 'RECUSOU';
   if (temProxima(item)) recado = 'RECUSOU_E_SEGUE';

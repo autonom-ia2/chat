@@ -58,6 +58,25 @@ describe('andamentoDoGuia', () => {
     expect(texto()).toBe('Você tem 12');
   });
 
+  it('a fala do Guia fica enquanto os passos mudam, até a próxima fala', () => {
+    const fala = () => andamentoDoPedido('p1').fala;
+    chegou({ fala: 'Vou olhar as vendas.' });
+    chegou({ etapa: 'ler_da_conta', sobre: 'crm/cards' });
+    chegou({ rodada: 2, etapa: 'juntando' });
+    expect(fala()).toBe('Vou olhar as vendas.');
+
+    chegou({ rodada: 2, fala: 'Achei 14.' });
+    andamentoDaBusca('p1', {
+      andamento: { rodada: 2, etapa: 'juntando', fala: 'Vou olhar as vendas.' },
+    });
+    expect(fala()).toBe('Achei 14.');
+  });
+
+  it('sem o cabo, a fala vem pela busca', () => {
+    andamentoDaBusca('p1', { andamento: { rodada: 1, fala: 'Vou olhar.' } });
+    expect(andamentoDoPedido('p1').fala).toBe('Vou olhar.');
+  });
+
   it('quando o Guia recomeça, o que a pessoa lia fica até o novo alcançar', () => {
     chegou({ de: 0, texto: 'Primeira' });
     chegou({ rodada: 2 });

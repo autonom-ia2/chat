@@ -45,7 +45,6 @@ describe('botoesDoConserto', () => {
   });
 });
 
-// A mesma regra do servidor (`TrocaNaFila#outra_campanha?`).
 describe('consertoRespondido, com a hora marcada que passou', () => {
   const etiquetas = (...ids) => ({
     audience: ids.map(id => ({ type: 'Label', id })),

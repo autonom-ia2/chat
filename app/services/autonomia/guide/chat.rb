@@ -4,8 +4,8 @@ module Autonomia
     # navegação, leitura do que a conta tem e proposta de ação. Reusa o motor Autonomia (Answerer →
     # Retriever → ResponsesClient → portão de confiança). Best-effort: nunca levanta.
     #
-    # Nada é EXECUTADO aqui: esta classe monta a proposta; quem executa é o controller, e só depois
-    # da confirmação na tela.
+    # O que a pessoa pediu o Guia faz durante a resposta (`executar_acao`); a ideia que é dele vira um cartão, e só o toque
+    # dela, pelo controller, a executa.
     class Chat
       include Desfechos
 
@@ -15,9 +15,11 @@ module Autonomia
       # `graficos` (#3158): os gráficos que a `relatorio_de_atendimento` montou, com os números da ferramenta.
       # `revisao` (#3158, B8b): a revisão de conversas começada no turno; vai também na retida, porque gasta.
       # `na_conversa` (#4253): o ponto em que a mão da pessoa é necessária, como o QR Code do WhatsApp.
+      # `cartoes_respondidos` (#4085): os pedidos dos cartões que a pessoa respondeu escrevendo; a tela para de perguntar.
       # `do_servidor` (#4082): o texto conta o que foi feito, porque o modelo não escreveu a resposta (`RespostaDoFeito`).
       Result = Struct.new(:text, :navigation, :navigations, :grounded, :confidence, :available, :escalate,
                           :acao, :retido, :artigo, :artigos, :execucao, :lembrancas, :tarefa, :graficos, :revisao, :na_conversa, :do_servidor,
+                          :cartoes_respondidos,
                           keyword_init: true)
 
       # Quantas mensagens da conversa seguem junto. Eram 12 — seis idas e voltas,
@@ -149,6 +151,7 @@ module Autonomia
                    artigo: contexto.artigos.first, artigos: contexto.artigos, lembrancas: contexto.lembrancas,
                    tarefa: contexto.tarefa, graficos: contexto.graficos.presence, revisao: contexto.revisao,
                    na_conversa: contexto.na_conversa,
+                   cartoes_respondidos: contexto.cartoes_respondidos.presence,
                    grounded: result.answered_from_knowledge == true,
                    confidence: result.confidence,
                    available: true, escalate: result.handoff.to_h[:should] == true)

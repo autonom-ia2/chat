@@ -25,7 +25,9 @@ class Autonomia::Guide::Consulta
   # O número e o porquê dele moram no `Resumo`, que é quem corta.
   TETO_PADRAO = ::Autonomia::Guide::Resumo::MAX_TEXTO
 
-  def initialize(account:, user:, account_user: nil)
+  # `acoes`: de quem é o catálogo. Os apps conectados têm o deles (`Mcp::Plataforma::Acoes`).
+  def initialize(account:, user:, account_user: nil, acoes: ::Autonomia::Guide::Acoes)
+    @acoes = acoes
     @account = account
     @user = user
     @account_user = account_user || account&.account_users&.find_by(user_id: user&.id)
@@ -33,13 +35,13 @@ class Autonomia::Guide::Consulta
 
   # O que o modelo pode pedir, em linguagem de rota: 'inboxes', 'labels',
   # 'crm/pipelines'. Deriva do roteador, então nasce completo e cresce sozinho.
-  # O que só se faz na tela (`Acoes::SO_NA_TELA`) também fica de fora da leitura.
+  # Fora dele, só o encanamento do painel e o arquivo que se abre na tela (`Acoes.fora_do_catalogo?`).
   def catalogo
     @catalogo ||= Rails.application.routes.routes.filter_map do |rota|
       next unless rota.verb.to_s == 'GET'
 
       recurso = ::Autonomia::Guide::Rotas.recurso(rota.path.spec.to_s.sub('(.:format)', ''))
-      recurso unless ::Autonomia::Guide::Acoes.fora_do_catalogo?("GET #{recurso}")
+      recurso unless @acoes.fora_do_catalogo?("GET #{recurso}")
     end.uniq.sort
   end
 

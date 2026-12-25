@@ -7,7 +7,8 @@ module Autonomia::Guide::Chat::Desfechos
   def unavailable(execucao = nil)
     desfecho(text: nil, navigation: nil, grounded: false, confidence: nil,
              available: false, escalate: false, execucao: execucao, tarefa: @contexto&.tarefa, graficos: nil,
-             revisao: @contexto&.revisao, na_conversa: @contexto&.na_conversa)
+             revisao: @contexto&.revisao, na_conversa: @contexto&.na_conversa,
+             cartoes_respondidos: @contexto&.cartoes_respondidos.presence)
   end
 
   # Por que o texto não veio, para quem for investigar: só um código ou a classe do erro.
@@ -25,7 +26,8 @@ module Autonomia::Guide::Chat::Desfechos
     desfecho(text: texto, navigation: navs.first, navigations: navs, grounded: false, confidence: nil, available: true,
              escalate: false, execucao: execucao, acao: acao, artigo: contexto.artigos.first, artigos: contexto.artigos,
              lembrancas: contexto.lembrancas, tarefa: contexto.tarefa, graficos: contexto.graficos.presence,
-             revisao: contexto.revisao, na_conversa: contexto.na_conversa, do_servidor: true)
+             revisao: contexto.revisao, na_conversa: contexto.na_conversa, do_servidor: true,
+             cartoes_respondidos: contexto.cartoes_respondidos.presence)
   end
 
   # O Guia está no ar, mas o modelo não devolveu resposta (o portão não retém mais
@@ -38,7 +40,7 @@ module Autonomia::Guide::Chat::Desfechos
     desfecho(text: nil, navigation: navs.first, navigations: navs, grounded: false, confidence: nil,
              available: true, escalate: false, retido: true, execucao: execucao, acao: acao,
              tarefa: contexto.tarefa, graficos: contexto.graficos.presence, revisao: contexto.revisao,
-             na_conversa: contexto.na_conversa)
+             na_conversa: contexto.na_conversa, cartoes_respondidos: contexto.cartoes_respondidos.presence)
   end
 
   def preparing

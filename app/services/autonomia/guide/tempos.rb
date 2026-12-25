@@ -10,7 +10,8 @@
 # - `preparo_ms`: do começo do job até a primeira ida sair (relógio, não a soma das partes);
 # - `modelo_ms`: a soma das idas; `ferramentas_ms`: o relógio entre uma ida e a seguinte (inclui gravar o consumo);
 # - `resposta_ms`: a busca, as idas e as ferramentas juntas;
-# - `primeira_etapa_ms`, `primeira_palavra_ms`: do começo do job até cada uma sair para a tela (`AoVivo`, #4083);
+# - `primeira_fala_ms`, `primeira_etapa_ms`, `primeira_palavra_ms`: do começo do job até cada uma sair para a tela
+#   (`AoVivo`, #4083). A fala é o que ele diz antes de consultar ("Vou olhar…"); a palavra é a da resposta;
 # - `idas`: cada ida ao modelo que respondeu, com começo, duração e tokens. As ferramentas que ela pediu levam o
 #   número dela em `chamadas[]['ida']`. A ida que falhou não grava consumo e aparece só dentro de `resposta_ms`.
 #

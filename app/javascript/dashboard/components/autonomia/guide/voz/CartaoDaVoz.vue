@@ -6,8 +6,8 @@ import Button from 'dashboard/components-next/button/Button.vue';
 import GuidePreviaAutomacao from '../GuidePreviaAutomacao.vue';
 import { textoParaCliente } from './mensagemDoCartao';
 
-// O toque que só a pessoa dá (#4086): o que não tem volta espera aqui, em cima da barra, com o que vai acontecer
-// escrito. Falar "pode mandar" não vale; só chama a atenção para o botão.
+// A ideia do Guia (#4086) espera a pessoa aqui, em cima da barra, com o que vai acontecer escrito. Se ela responde
+// falando, o cartão chama a atenção até a resposta chegar.
 const props = defineProps({
   item: { type: Object, required: true },
   chamar: { type: Boolean, default: false },

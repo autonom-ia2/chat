@@ -10,8 +10,8 @@
 # construção da ferramenta vazaria a pessoa de um turno para o turno seguinte.
 #
 # Também é aqui que fica o que o Guia FEZ neste turno (#855): a execução, com
-# cada passo anotado para desfazer, e — só para o que não tem volta — a
-# PROPOSTA que a tela mostra com o botão Confirmar.
+# cada passo anotado para desfazer, e as ideias do próprio Guia, que a tela
+# mostra num cartão para a pessoa aceitar.
 class Autonomia::Guide::Contexto
   include Passos
 
@@ -42,7 +42,8 @@ class Autonomia::Guide::Contexto
     @telas = []
     @artigos = []
     @lembrancas = {}
-    @propostas = ::Autonomia::Guide::Propostas.new
+    @propostas = []
+    @cartoes_respondidos = []
     @andamento_anterior = ::Autonomia::Guide::AndamentoAnterior.new(turno_id)
     continuar
   end
@@ -105,8 +106,6 @@ class Autonomia::Guide::Contexto
     return { textos: [], telas: [], documentos: [] } if @pedido_id.blank?
 
     juntas = ::Autonomia::Guide::Pedido.ler_juntas(@pedido_id)
-    # Ela pode ter trazido o que faltava: a mesma tentativa merece ser feita de novo.
-    tentativas.mudou if juntas.any?
     novos = juntas.flat_map { |junta| Array(junta['arquivos']) }.uniq - @arquivos
     @arquivos += novos
     { textos: juntas.map { |junta| junta['texto'].to_s }, telas: juntas.map { |junta| tela_nova(junta['onde']) },
@@ -123,9 +122,6 @@ class Autonomia::Guide::Contexto
     @abertas.add?([explicacao.numero, parte]).present?
   end
 
-  # #4085 — o que já foi tentado neste turno sem avançar.
-  def tentativas = @tentativas ||= ::Autonomia::Guide::Tentativas.new
-
   def administrador?
     @account_user&.role.to_s == 'administrator'
   end
@@ -138,19 +134,18 @@ class Autonomia::Guide::Contexto
     @acoes ||= ::Autonomia::Guide::Acoes.new(account: @account, user: @user, account_user: @account_user)
   end
 
-  # Uma ação sem desfazer que o Guia propõe. -> o de `Propostas#propor`, com `esperavam`: as frases das que já esperavam a
-  # resposta da pessoa e entram na fila desta, e `mudadas`: as das que deram lugar a ela (`TrocaNaFila`).
+  # Uma ideia do Guia, para a pessoa aceitar no cartão. A mesma, igual em tudo, vale uma. -> quantas são.
   def propor(nome:, dados:, descricao:)
-    lugar = @propostas.propor({ nome: nome, dados: dados, descricao: descricao }, @registro&.ida_atual)
-    turno = ::Autonomia::Guide::Turno.find_by(id: @turno_id) if @turno_id
-    return lugar if turno.nil?
-
-    troca = ::Autonomia::Guide::TrocaNaFila.new(turno, proposta.with_indifferent_access)
-    lugar.merge(esperavam: troca.esperam, mudadas: troca.mudadas)
+    nova = { nome: nome, dados: dados, descricao: descricao }
+    @propostas |= [nova]
+    @propostas.size
   end
 
   # O `acao` da resposta: a primeira, com as próximas na fila; nil sem nenhuma.
-  def proposta = @propostas.montar
+  def proposta = ::Autonomia::Guide::FilaDeAcoes.montar(@propostas)
+
+  # Os cartões de antes que a pessoa respondeu escrevendo, e o Guia fez agora (`CartoesAbertos`): a tela para de perguntar.
+  attr_reader :cartoes_respondidos
 
   # #936 — a tarefa longa que o Guia planejou neste turno: a tela mostra o cartão dela (`tarefa:
   # {id, status}` na resposta) e busca o resto em `GET tarefas/:id`. A última vale.
