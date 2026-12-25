@@ -45,7 +45,7 @@ class Autonomia::Agents::Tools::Native::GuiaFormato < Autonomia::Agents::Tools::
     return fora_do_catalogo(acao) unless @operador.acoes.catalogo.include?(acao)
 
     campo = @params['campo'].to_s.strip.presence
-    formato = ::Autonomia::Guide::Formatos.resumo_para_o_modelo(acao, campo: campo, conta: @operador.account)
+    formato = ::Autonomia::Guide::Formatos.para_montar(acao, campo: campo, conta: @operador.account)
     return sem_formato(acao) if formato.nil?
 
     [formato, @operador.acoes.desfazivel?(acao) ? volta_em_parte(acao) : sem_volta].compact.join("\n")
