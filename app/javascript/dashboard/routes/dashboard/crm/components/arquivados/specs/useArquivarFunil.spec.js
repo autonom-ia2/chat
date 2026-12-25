@@ -51,6 +51,7 @@ describe('useArquivarFunil', () => {
     await estado.abrir({ alvo: vendas, ativos: [vendas, pos, extra] });
     expect(estado.passo.value).toBe('principal');
     expect(estado.pronto.value).toBe(false);
+    expect(estado.novoPrincipal.value).toBe(2);
     estado.novoPrincipal.value = 3;
     await estado.continuarComPrincipal();
     await flushPromises();
@@ -63,6 +64,17 @@ describe('useArquivarFunil', () => {
       inboxes_to_pipeline_id: 3,
       new_default_pipeline_id: 3,
     });
+  });
+
+  it('outro funil já é principal (#4255): não pergunta, vai direto ao que fazer', async () => {
+    previa();
+    const estado = montar();
+    await estado.abrir({
+      alvo: vendas,
+      ativos: [vendas, { ...pos, is_default: true }, extra],
+    });
+    expect(estado.passo.value).toBe('escolha');
+    expect(estado.pronto.value).toBe(true);
   });
 
   it('já vem marcado: mover os cards e passar as caixas para o mesmo funil', async () => {

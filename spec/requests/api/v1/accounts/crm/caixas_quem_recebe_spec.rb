@@ -89,6 +89,45 @@ RSpec.describe 'CRM Caixas no CRM: quem recebe', type: :request do
     end
   end
 
+  # #4255: a tela só promete alguém da equipe nos funis em que o agente da plataforma chama a equipe.
+  context 'with our agent only telling, and the assignment AI handing over' do
+    let(:inbox) { create_crm_inbox(account: account, name: 'WhatsApp', members: [ana, bruno]) }
+
+    before { account.enable_features!('agente_so_informa') }
+
+    def ligar(funil, ai: {}, **handoff)
+      funil.update!(metadata: funil.metadata.deep_merge('ai' => { 'handoff' => { 'enabled' => true }.merge(handoff.stringify_keys) }.merge(ai)))
+    end
+
+    it 'lists the funnels where the agent does not call the team' do
+      ligar(vendas.first)
+
+      expect(quem_recebe['sem_passagem']).to eq(['triagem', pos_venda.first.id])
+    end
+
+    it 'counts a funnel with its AI off as not calling the team' do
+      ligar(vendas.first, ai: { 'enabled' => false })
+      ligar(pos_venda.first)
+
+      expect(quem_recebe['sem_passagem']).to eq(['triagem', vendas.first.id])
+    end
+
+    it 'counts a funnel where any stage calls the team as calling it' do
+      ligar(vendas.first)
+      pos_venda.last.update!(metadata: { 'ai_handoff' => { 'enabled' => false } })
+      proposta = create_crm_stage(account: account, pipeline: pos_venda.first, name: 'Proposta')
+      proposta.update!(metadata: { 'ai_handoff' => { 'enabled' => true } })
+
+      expect(quem_recebe['sem_passagem']).to eq(['triagem'])
+    end
+
+    it 'without the flag the agent hands over by itself: nothing to say' do
+      account.disable_features!('agente_so_informa')
+
+      expect(quem_recebe['sem_passagem']).to eq([])
+    end
+  end
+
   context 'with an integration user in the inbox' do
     let(:robo) { create_crm_agent(account: account, name: 'n8n').first }
     let(:inbox) { create_crm_inbox(account: account, name: 'WhatsApp', members: [ana, bruno, robo]) }

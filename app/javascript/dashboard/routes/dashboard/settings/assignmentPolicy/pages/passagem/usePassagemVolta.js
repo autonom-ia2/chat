@@ -11,6 +11,8 @@ import { useMapGetter } from 'dashboard/composables/store';
 // e a função com assignment_manage (#1797) a encontram no menu; quem não chega lá (outra função, ou conta sem
 // Atribuição) volta ao Kanban.
 export const ORIGEM_KANBAN = 'crm';
+// #4255 — quem veio da conferência de um canal ("Canais de cada funil") volta a ela, com o que já tinha marcado.
+export const ORIGEM_CAIXA = 'caixa';
 
 const kanban = pipelineId => ({
   name: 'crm_kanban_index',
@@ -26,6 +28,16 @@ export function usePassagemVolta() {
 
   // A volta da tela de um funil.
   const doFunil = computed(() => {
+    if (route.query.from === ORIGEM_CAIXA && route.query.caixa) {
+      return {
+        rotulo: t('CRM_KANBAN.PASSAGEM.HEROI.VOLTAR_CAIXA'),
+        destino: {
+          name: 'crm_caixa',
+          params: { inboxId: route.query.caixa },
+          query: { etapa: 4, volta: 1 },
+        },
+      };
+    }
     if (route.query.from === ORIGEM_KANBAN) {
       return {
         rotulo: t('CRM_KANBAN.PASSAGEM.HEROI.VOLTAR_KANBAN'),

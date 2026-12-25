@@ -40,6 +40,19 @@ describe('usePassagemVolta: a tela de um funil', () => {
     });
   });
 
+  it('aberta pela conferência de um canal (#4255): volta para ela', () => {
+    estado.query = { from: 'caixa', caixa: '7' };
+    const { doFunil } = usePassagemVolta();
+    expect(doFunil.value).toEqual({
+      rotulo: 'CRM_KANBAN.PASSAGEM.HEROI.VOLTAR_CAIXA',
+      destino: {
+        name: 'crm_caixa',
+        params: { inboxId: '7' },
+        query: { etapa: 4, volta: 1 },
+      },
+    });
+  });
+
   it('aberta pelo Kanban: volta para o Kanban, no mesmo funil', () => {
     estado.query = { from: 'crm' };
     const { doFunil } = usePassagemVolta();

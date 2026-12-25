@@ -947,7 +947,9 @@
         "MAIS_FACIL": "O jeito mais fácil"
       },
       "CONFERIR": {
-        "ENTRAM": "{seguros} seguros prontos para entrar, de {pessoas} pessoas.",
+        "ENTRAM": "{count} seguro pronto para entrar, | {count} seguros prontos para entrar,",
+        "DE_PESSOAS": "de {count} pessoa. | de {count} pessoas.",
+        "NENHUM": "Nenhum seguro pronto para entrar ainda.",
         "PRECISAM": "{n} precisa de você | {n} precisam de você",
         "NAO_LEU": "{n} não deram para ler",
         "FORA": "{n} deixados de fora",
@@ -976,7 +978,9 @@
         "CONFIRA": {
           "TELEFONE": "Achei o telefone {valor}, mas ele pode ser do corretor. É do cliente?",
           "EMAIL": "Achei o e-mail {valor}, mas ele pode ser do corretor. É do cliente?",
-          "VALOR": "Achei o valor {valor} sem \"R$\". É o valor que o cliente paga?",
+          "VALOR": "O cliente paga {valor} por este seguro?",
+          "SIM": "Sim",
+          "NAO": "Não",
           "E_DO_CLIENTE": "Sim, é do cliente",
           "NAO_E_DO_CLIENTE": "Não, não é do cliente"
         },

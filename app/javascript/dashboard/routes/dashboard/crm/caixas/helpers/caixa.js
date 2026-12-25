@@ -112,6 +112,15 @@ export const roboExterno = robo => robo?.tipo_do_principal === 'externo';
 export const portaOuRobo = (porta, robo) =>
   porta || (roboExterno(robo) ? null : robo);
 
+// #4255 — o agente da plataforma com quem a conversa fica quando ele não chama
+// a equipe: o que cuida do funil ou, sem ele, o que atende primeiro. '' quando
+// há quem receba (o agente de outro sistema passa a conversa por conta própria).
+// `chave`: o id do funil, ou 'triagem' para a conversa ainda sem card.
+export const comQuemFica = ({ quemRecebe, chave, form, daArea = '' }) =>
+  quemRecebe?.sem_passagem?.includes(chave)
+    ? daArea || portaOuRobo(form.ai_agents?.porta, form.agent_bot)?.name || ''
+    : '';
+
 // O que muda em relação ao que está salvo, em frases curtas para a etapa
 // Confira. Cada item: { chave, valores } para o i18n. `semAssunto` é o nome
 // das conversas ainda sem assunto na língua da tela.

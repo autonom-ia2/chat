@@ -65,7 +65,14 @@ class MessageTemplates::HookExecutionService
     # Only react to a contact's incoming message, not to the template messages this hook creates.
     return false unless message.incoming?
 
-    !contact_has_email? && inbox.web_widget? && !email_collect_was_sent?
+    !contact_has_email? && inbox.web_widget? && !email_collect_was_sent? && !agente_da_plataforma_responde?
+  end
+
+  # Fork (#4255): com o nosso agente respondendo, quem perguntou recebe a resposta, e não um formulário antes dela. Fora do
+  # horário ou do público dele, ou com uma pessoa na conversa, o pedido de e-mail sai como sempre.
+  def agente_da_plataforma_responde?
+    vinculo = ::Autonomia::Agents::Operate.eligible_agent_inbox(conversation)
+    vinculo.present? && ::Autonomia::Agents::Operate::EngagementGate.new(agent: vinculo.agent, conversation: conversation).blocked_reason.nil?
   end
 
   def contact_has_email?

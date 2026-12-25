@@ -13,6 +13,10 @@ const props = defineProps({
   funil: { type: String, default: '' },
   etapa: { type: String, default: '' },
   pessoa: { type: String, default: '' },
+  // #4255 — o agente com quem a conversa fica quando ele não chama a equipe.
+  agente: { type: String, default: '' },
+  // O mesmo para a conversa que ainda não virou card.
+  agenteSemCard: { type: String, default: '' },
   // Funis marcados com a IA desligada: a IA de assunto não os reconhece.
   funisSemIa: { type: Array, default: () => [] },
 });
@@ -30,6 +34,11 @@ const chave = opcao => chaveDoModo(opcao, props.umFunil, iaDeAssunto.value);
 // IA de assunto entende o assunto como o 'auto' de vários.
 const entendeAssunto = opcao =>
   ['AUTO', 'AUTO_UM', 'SUGGEST'].includes(chave(opcao));
+const exemplo = opcao => {
+  const fica =
+    props.agente && ['AUTO', 'CHEGOU', 'CHEGOU_IA'].includes(chave(opcao));
+  return `CRM_CAIXAS.SOZINHO.${chave(opcao)}_EXEMPLO${fica ? '_FICA' : ''}`;
+};
 const usaIaDoFunil = opcao =>
   ['AUTO', 'AUTO_UM', 'SUGGEST', 'CHEGOU_IA'].includes(chave(opcao));
 </script>
@@ -107,15 +116,22 @@ const usaIaDoFunil = opcao =>
             aria-hidden="true"
           />
           {{
-            $t(`CRM_CAIXAS.SOZINHO.${chave(opcao)}_EXEMPLO`, {
+            $t(exemplo(opcao), {
               funil,
               etapa,
               pessoa,
+              agente,
             })
           }}
         </p>
         <p v-if="entendeAssunto(opcao)" class="mb-0 text-sm text-n-slate-11">
-          {{ $t('CRM_CAIXAS.SOZINHO.NAO_ENTENDEU') }}
+          {{
+            agenteSemCard
+              ? $t('CRM_CAIXAS.SOZINHO.NAO_ENTENDEU_FICA', {
+                  agente: agenteSemCard,
+                })
+              : $t('CRM_CAIXAS.SOZINHO.NAO_ENTENDEU')
+          }}
         </p>
         <p
           v-if="usaIaDoFunil(opcao) && funisSemIa.length"

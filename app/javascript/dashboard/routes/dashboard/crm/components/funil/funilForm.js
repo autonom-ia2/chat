@@ -109,7 +109,6 @@ export const payloadDoFunil = ({ form, pipeline, editando, ia, modelo }) => ({
     name: form.name.trim(),
     description: form.description.trim(),
     when_to_use: form.whenToUse.trim(),
-    is_default: pipeline?.is_default ?? !editando,
     position: pipeline?.position || 1,
     counts_as_sale: form.countsAsSale,
     outcome_labels: {

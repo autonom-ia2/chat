@@ -8,6 +8,7 @@ import { useAgenteIaPorCaixa } from 'dashboard/routes/dashboard/autonomia/agente
 import FunilSelo from './FunilSelo.vue';
 import {
   assuntosDe,
+  comQuemFica,
   corDoFunil,
   funisDaCaixa,
   juntar,
@@ -39,9 +40,11 @@ const props = defineProps({
   // #1140 — { triagem, funis } do servidor; null enquanto confere.
   quemRecebe: { type: Object, default: null },
   quemRecebeErro: { type: Boolean, default: false },
+  // #4255 — a pessoa pode mudar quando a equipe é chamada.
+  podeAlterarPassagem: { type: Boolean, default: false },
 });
 
-defineEmits(['conferirDeNovo']);
+defineEmits(['conferirDeNovo', 'alterarPassagem']);
 
 const { t, locale } = useI18n();
 // #1648 — com a aba "Agente de IA" por caixa, o agente de outro sistema é um agente de IA como os nossos.
@@ -202,24 +205,52 @@ const rodizio = computed(() => [
           ...linhaDoRodizio('triagem', quemFazTriagem(props.form)),
           nome: t('CRM_CAIXAS.CONFIRA.SEM_ASSUNTO_TITULO'),
           cor: 'bg-n-slate-8',
+          fica: comQuemFica({
+            quemRecebe: props.quemRecebe,
+            chave: 'triagem',
+            form: props.form,
+          }),
         },
       ]
     : []),
   // #1447: com agente de área, ele atende primeiro e fica fora do rodízio; as
   // pessoas recebem quando o cliente pede uma pessoa.
-  ...funisMarcados.value.map(funil => ({
-    ...linhaDoRodizio(funil.id, quemCuida(props.form, funil.id)),
-    nome: funil.name,
-    cor: corDoFunil(props.funis, funil.id),
-    agente: donoDoFunil(areas.value, funil.id)?.name || '',
-  })),
+  ...funisMarcados.value.map(funil => {
+    const agente = donoDoFunil(areas.value, funil.id)?.name || '';
+    return {
+      ...linhaDoRodizio(funil.id, quemCuida(props.form, funil.id)),
+      nome: funil.name,
+      cor: corDoFunil(props.funis, funil.id),
+      agente,
+      funilId: funil.id,
+      fica: comQuemFica({
+        quemRecebe: props.quemRecebe,
+        chave: funil.id,
+        form: props.form,
+        daArea: agente,
+      }),
+    };
+  }),
 ]);
+// #4255 — só promete alguém da equipe onde alguém é chamado.
+const algumFica = computed(() => rodizio.value.some(item => item.fica));
+const alguemRecebe = computed(() => rodizio.value.some(item => !item.fica));
+const fraseDoRobo = computed(() => {
+  const nome = props.form.agent_bot?.name;
+  if (roboExterno(props.form.agent_bot) && !porCaixa.value)
+    return t('CRM_CAIXAS.CONFIRA.ROBO_EXTERNO', { nome });
+  return t(`CRM_CAIXAS.CONFIRA.${algumFica.value ? 'ROBO_SO' : 'ROBO'}`, {
+    nome,
+  });
+});
 
 const ninguemRecebe = computed(() => {
   if (!props.quemRecebe) return '';
   // Assunto com agente de área: ele assume a conversa, e a linha dele já diz
   // quando não há pessoa para quem o cliente pedir.
-  const vazios = rodizio.value.filter(item => !item.quantas && !item.agente);
+  const vazios = rodizio.value.filter(
+    item => !item.quantas && !item.agente && !item.fica
+  );
   return vazios.length
     ? t('CRM_CAIXAS.CONFIRA.NINGUEM_RECEBE', {
         assuntos: juntar(
@@ -256,14 +287,14 @@ const lista = computed(() =>
   <div class="flex flex-col gap-4">
     <section
       v-if="!funisMarcados.length"
-      class="rounded-2xl border border-n-amber-7 bg-n-amber-2 p-5 text-base text-n-slate-12"
+      class="rounded-2xl border border-n-amber-7 bg-n-amber-2 p-4 md:p-6 text-base text-n-slate-12"
     >
       {{ $t('CRM_CAIXAS.CONFIRA.SAI_DO_CRM') }}
     </section>
 
     <template v-else>
       <section
-        class="flex flex-col gap-3 rounded-2xl border border-n-weak bg-n-solid-1 p-5"
+        class="flex flex-col gap-3 rounded-2xl border border-n-weak bg-n-solid-1 p-4 md:p-6"
       >
         <h3 class="mb-0 text-base font-semibold text-n-slate-12">
           {{ $t('CRM_CAIXAS.ETAPAS.CHEGA') }}
@@ -284,7 +315,7 @@ const lista = computed(() =>
       <section
         v-if="agentes.length"
         data-confira-agentes
-        class="flex flex-col gap-3 rounded-2xl border border-n-weak bg-n-solid-1 p-5"
+        class="flex flex-col gap-3 rounded-2xl border border-n-weak bg-n-solid-1 p-4 md:p-6"
       >
         <h3 class="mb-0 text-base font-semibold text-n-slate-12">
           {{ $t('CRM_CAIXAS.PESSOAS.AGENTES_TITULO') }}
@@ -307,7 +338,7 @@ const lista = computed(() =>
       </section>
 
       <section
-        class="flex flex-col gap-3 rounded-2xl border border-n-weak bg-n-solid-1 p-5"
+        class="flex flex-col gap-3 rounded-2xl border border-n-weak bg-n-solid-1 p-4 md:p-6"
       >
         <h3 class="mb-0 text-base font-semibold text-n-slate-12">
           {{ $t('CRM_CAIXAS.CONFIRA.QUEM_VE') }}
@@ -328,24 +359,25 @@ const lista = computed(() =>
       </section>
 
       <section
-        class="flex flex-col gap-3 rounded-2xl border border-n-weak bg-n-solid-1 p-5"
+        class="flex flex-col gap-3 rounded-2xl border border-n-weak bg-n-solid-1 p-4 md:p-6"
       >
         <h3 class="mb-0 text-base font-semibold text-n-slate-12">
           {{ $t('CRM_CAIXAS.CONFIRA.RODIZIO') }}
         </h3>
         <p
-          v-if="form.agent_bot && !porta"
+          v-if="quemRecebe && alguemRecebe"
+          data-rodizio-apoio
+          class="-mt-2 mb-0 text-sm text-n-slate-11"
+        >
+          {{ $t('CRM_CAIXAS.CONFIRA.RODIZIO_APOIO') }}
+        </p>
+        <p
+          v-if="form.agent_bot && !porta && alguemRecebe"
           data-robo
           class="mb-0 flex items-center gap-2 text-[0.9375rem] text-n-slate-12"
         >
           <span class="i-lucide-bot size-4" aria-hidden="true" />
-          {{
-            roboExterno(form.agent_bot) && !porCaixa
-              ? $t('CRM_CAIXAS.CONFIRA.ROBO_EXTERNO', {
-                  nome: form.agent_bot.name,
-                })
-              : $t('CRM_CAIXAS.CONFIRA.ROBO', { nome: form.agent_bot.name })
-          }}
+          {{ fraseDoRobo }}
         </p>
         <div
           v-if="quemRecebeErro"
@@ -398,7 +430,35 @@ const lista = computed(() =>
               {{ $t('CRM_CAIXAS.CONFIRA.RODIZIO_NOME', { nome: item.nome }) }}
             </strong>
             <span
-              v-if="!item.agente"
+              v-if="item.fica"
+              data-rodizio-fica
+              class="flex basis-full flex-wrap items-center gap-x-3 ps-4"
+            >
+              <span class="flex items-start gap-2">
+                <span
+                  class="i-lucide-bot mt-0.5 size-4 shrink-0 text-n-iris-11"
+                  aria-hidden="true"
+                />
+                {{
+                  $t(
+                    `CRM_CAIXAS.CONFIRA.${item.funilId ? 'FICA' : 'FICA_SEM_CARD'}`,
+                    { nome: item.fica }
+                  )
+                }}
+              </span>
+              <Button
+                v-if="item.funilId && podeAlterarPassagem"
+                link
+                :label="$t('CRM_CAIXAS.CONFIRA.ALTERAR')"
+                :aria-label="
+                  $t('CRM_CAIXAS.CONFIRA.ALTERAR_ROTULO', { funil: item.nome })
+                "
+                class="-my-2 !min-h-11"
+                @click="$emit('alterarPassagem', item.funilId)"
+              />
+            </span>
+            <span
+              v-else-if="!item.agente"
               :class="item.quem ? '' : 'text-n-ruby-11'"
             >
               {{ item.quem || $t('CRM_CAIXAS.CONFIRA.NINGUEM') }}
@@ -406,7 +466,7 @@ const lista = computed(() =>
             <span
               v-else
               data-rodizio-agente
-              class="flex basis-full flex-col gap-1 ps-[1.125rem]"
+              class="flex basis-full flex-col gap-1 ps-4"
             >
               <span class="flex items-start gap-2">
                 <span
@@ -437,10 +497,10 @@ const lista = computed(() =>
               </span>
             </span>
             <span
-              v-for="frase in item.fora"
+              v-for="frase in item.fica ? [] : item.fora"
               :key="frase"
               data-rodizio-fora
-              class="flex basis-full items-start gap-2 ps-[1.125rem] text-sm text-n-slate-11"
+              class="flex basis-full items-start gap-2 ps-4 text-sm text-n-slate-11"
             >
               <span
                 class="i-lucide-eye-off mt-0.5 size-4 shrink-0"
@@ -456,7 +516,7 @@ const lista = computed(() =>
     <section
       v-if="avisos.length"
       data-aviso-antes-de-salvar
-      class="flex flex-col gap-2 rounded-2xl border border-n-amber-7 bg-n-amber-2 p-5"
+      class="flex flex-col gap-2 rounded-2xl border border-n-amber-7 bg-n-amber-2 p-4 md:p-6"
     >
       <p
         v-for="(frase, indice) in avisos"
@@ -472,7 +532,7 @@ const lista = computed(() =>
     </section>
 
     <section
-      class="flex flex-col gap-3 rounded-2xl border border-n-blue-7 bg-n-blue-2 p-5"
+      class="flex flex-col gap-3 rounded-2xl border border-n-blue-7 bg-n-blue-2 p-4 md:p-6"
     >
       <h3 class="mb-0 text-base font-semibold text-n-slate-12">
         {{ $t('CRM_CAIXAS.CONFIRA.MUDA') }}
