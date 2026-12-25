@@ -103,7 +103,7 @@ class Autonomia::Guide::CartaoDaCampanha
 
   def conserto
     return falta(:publico, :falta_o_publico) if falta_o_publico?
-    return falta(:caixa, :falta_a_caixa) if @lida.manda? && @lida.falta_a_caixa?
+    return EscolhaDoNumero.new(@lida.caixas_que_servem).conserto if @lida.manda? && @lida.falta_a_caixa?
     return falta(:mensagem, :falta_a_mensagem) if falta_a_mensagem?
 
     falta(:publico, :hoje_ninguem).merge(mesmo_assim).compact if ninguem_hoje?

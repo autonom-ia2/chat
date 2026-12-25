@@ -34,7 +34,7 @@ class Autonomia::Guide::CartaoDaCampanha::DaJornada < Autonomia::Guide::CartaoDa
   def mensagem
     return if email?
 
-    do_modelo(caixa, @valores['template_params'], variaveis) || legivel((@valores['message_body'] || @valores['message']).to_s)
+    do_modelo(caixa, @valores['template_params'], variaveis) || legivel(texto_da_mensagem)
   end
 
   def segunda
@@ -52,6 +52,7 @@ class Autonomia::Guide::CartaoDaCampanha::DaJornada < Autonomia::Guide::CartaoDa
 
   private
 
+  def texto_da_mensagem = (@valores['message_body'].presence || @valores['message']).to_s
   def pronto? = ::CampaignJourney::AudienceCampaignCreator::READY_STATUSES.include?(publico&.status)
   def oficial? = @valores['channel'] == 'whatsapp_cloud'
   def do_pedido = campos(@valores['template_params'])
@@ -68,7 +69,7 @@ class Autonomia::Guide::CartaoDaCampanha::DaJornada < Autonomia::Guide::CartaoDa
     return unless publico && CANAIS.key?(@valores['channel'])
 
     recebem = ::CampaignJourney::RecipientPreview.new(
-      publico, channel: @valores['channel'], message_body: @valores['message_body'] || @valores['message'],
+      publico, channel: @valores['channel'], message_body: texto_da_mensagem,
                variable_bindings: campos(@valores['variable_bindings']).select { |_, ligacao| ligacao.is_a?(Hash) },
                variable_defaults: preenchidos(@valores['variable_defaults'])
     ).receive_ids.size

@@ -140,8 +140,10 @@ class Autonomia::Agents::Tools::Native::GuiaAcao < Autonomia::Agents::Tools::Nat
   def falta_algo(descricao, lugar)
     return ninguem_hoje(descricao, lugar) if descricao[:conserto][:mesmo_assim]
 
-    "Ainda não dá para confirmar \"#{descricao[:frase]}\". A tela mostra o que falta e o botão " \
-      "\"#{descricao[:conserto][:rotulo]}\" #{onde(lugar)}. Diga em UMA frase curta o que falta e que é só " \
+    opcoes = descricao[:conserto][:opcoes]
+    botao = opcoes ? "um botão para cada número (#{opcoes.pluck(:rotulo).join('; ')})" : "o botão \"#{descricao[:conserto][:rotulo]}\""
+    "Ainda não dá para confirmar \"#{descricao[:frase]}\". A tela mostra o que falta e #{botao} #{onde(lugar)}. Diga em UMA frase " \
+      'curta o que falta e que é só ' \
       'tocar no botão ou responder aqui; não diga que está pronto.'
   end
 

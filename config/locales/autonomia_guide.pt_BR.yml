@@ -321,8 +321,16 @@ pt_BR:
             pedido: 'Quero dizer quem recebe esta campanha. Quais públicos e etiquetas eu posso usar?'
             mesmo_assim: 'Agendar mesmo assim'
           caixa:
+            falta: 'Falta escolher de qual número a campanha sai.'
             rotulo: 'Escolher o número'
             pedido: 'Quero escolher de qual número esta campanha sai. Quais eu posso usar?'
+            qual: 'De qual número a campanha sai?'
+            este: 'Quero que esta campanha saia pelo número %{numero}.'
+            com_final: '%{nome}, final %{final}'
+          conectar:
+            falta: 'Falta conectar um número que mande campanhas.'
+            rotulo: 'Conectar um número'
+            pedido: 'Quero conectar um número para mandar esta campanha.'
           mensagem:
             rotulo: 'Completar a mensagem'
             pedido: 'Quero completar a mensagem desta campanha. Me pergunte só o que falta.'
@@ -338,7 +346,6 @@ pt_BR:
             sem_volta: 'Se mandar agora, não dá mais para cancelar.'
             para_no_meio: 'Se mandar agora, só dá para cancelar para quem ainda não recebeu.'
         falta_o_publico: 'Falta escolher quem vai receber.'
-        falta_a_caixa: 'Falta escolher de qual número a campanha sai.'
         hoje_ninguem: 'Hoje ninguém receberia esta campanha.'
         falta_a_mensagem: 'Falta preencher uma parte da mensagem.'
         ninguem_por_enquanto: 'ninguém por enquanto'

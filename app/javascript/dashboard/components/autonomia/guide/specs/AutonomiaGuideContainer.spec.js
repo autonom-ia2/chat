@@ -532,6 +532,42 @@ describe('AutonomiaGuideContainer', () => {
     );
   });
 
+  it('com poucos números para escolher, cada um é um botão e um toque responde', async () => {
+    const store = useAutonomiaGuideStore();
+    const opcoes = ['Loja Centro', 'Loja Norte'].map(rotulo => ({
+      rotulo,
+      pedido: `Quero que saia pelo número ${rotulo}.`,
+    }));
+    const conserto = {
+      falta: 'De qual número a campanha sai?',
+      rotulo: 'Escolher o número',
+      pedido: 'Quais eu posso usar?',
+      opcoes,
+    };
+    store.addAssistantMessage({
+      content: 'Falta o número.',
+      acao: { ...ACAO, descricao: { ...ACAO.descricao, conserto } },
+    });
+    pedidoAberto();
+    wrapper = mountGuide();
+    await flushPromises();
+
+    expect(wrapper.find('[data-conserto]').exists()).toBe(false);
+    const botoes = wrapper.findAll('[data-opcao]');
+    expect(botoes.map(botao => botao.text())).toEqual([
+      'Loja Centro',
+      'Loja Norte',
+    ]);
+
+    await botoes[1].trigger('click');
+    await flushPromises();
+
+    expect(AutonomiaGuideAPI.executarAcao).not.toHaveBeenCalled();
+    expect(AutonomiaGuideAPI.chat).toHaveBeenCalledOnce();
+    expect(wrapper.text()).toContain(opcoes[1].pedido);
+    expect(wrapper.find('[data-opcao]').exists()).toBe(false);
+  });
+
   // #4085 — a etiqueta sem ninguém hoje pode ganhar gente até a hora marcada.
   it('still lets the person keep the schedule when the fix is optional', async () => {
     const store = useAutonomiaGuideStore();

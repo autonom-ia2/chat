@@ -42,6 +42,14 @@ class Autonomia::Guide::CartaoDaCampanha::CaixaDoPedido
     dados.merge(corpo: com_a_caixa(corpo, campos))
   end
 
+  # As caixas da conta por onde este pedido pode sair.
+  def servem(campos)
+    canais = possiveis(campos).select { |canal| ligado?(canal) }
+    return [] if canais.empty?
+
+    @account.inboxes.includes(:channel).select { |caixa| canais.include?(self.class.canal_de(caixa)) }
+  end
+
   private
 
   def jornada? = @acao == JORNADA
@@ -53,7 +61,7 @@ class Autonomia::Guide::CartaoDaCampanha::CaixaDoPedido
   end
 
   def com_a_caixa(corpo, campos)
-    return corpo.merge(channel: EMAIL) if jornada? && rascunho_de_email?(campos)
+    return de_email(corpo) if jornada? && rascunho_de_email?(campos)
 
     achada = unica(campos)
     corpo = com_o_numero(corpo, achada.id) if achada
@@ -72,24 +80,26 @@ class Autonomia::Guide::CartaoDaCampanha::CaixaDoPedido
   def unica(campos)
     return if campos[:inbox_id].present?
 
-    canais = possiveis(campos).select { |canal| ligado?(canal) }
-    return if canais.empty?
-
-    servem = @account.inboxes.includes(:channel).select { |caixa| canais.include?(self.class.canal_de(caixa)) }
-    servem.first if servem.one?
+    caixas = servem(campos)
+    caixas.first if caixas.one?
   end
 
+  # O canal que esta ação não conhece não diz nada: valem todos os dela.
   def possiveis(campos)
     canal = pedido(campos)
-    return CANAIS[@acao] if canal.nil?
-
-    CANAIS[@acao] & (canal == WHATSAPP ? [OFICIAL, API] : [canal])
+    (CANAIS[@acao] & (canal == WHATSAPP ? [OFICIAL, API] : [canal])).presence || CANAIS[@acao]
   end
 
   # O modelo aprovado só existe no WhatsApp Oficial: com ele, vale mais que o canal escrito.
   def pedido(campos) = campos[:template_params].present? ? OFICIAL : campos[:channel].presence&.to_s
 
-  # Só o e-mail tem assunto. A caixa que vier junto não é a que manda.
+  # A caixa que veio junto não é a que manda o e-mail: o cartão não pode dizer o nome dela.
+  def de_email(corpo)
+    corpo = corpo.merge(campaign: corpo[:campaign].except(:inbox_id)) if corpo[:campaign].is_a?(Hash)
+    corpo.except(:inbox_id).merge(channel: EMAIL)
+  end
+
+  # Só o e-mail tem assunto.
   def rascunho_de_email?(campos) = campos[:subject].present? && [nil, EMAIL].include?(pedido(campos))
 
   def ligado?(canal)

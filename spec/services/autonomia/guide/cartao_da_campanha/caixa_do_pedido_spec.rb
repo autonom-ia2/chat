@@ -82,7 +82,9 @@ RSpec.describe Autonomia::Guide::CartaoDaCampanha::CaixaDoPedido do
     caixa_de_sms
     descricao = propor({ campaign_import_id: publico.id, campaign: { title: 'Natal', message: 'Oi' } })[:descricao]
 
-    expect(descricao[:conserto]).to include(falta: 'Falta escolher de qual número a campanha sai.', rotulo: 'Escolher o número')
+    expect(descricao[:conserto]).to include(falta: 'De qual número a campanha sai?')
+    expect(descricao[:conserto][:opcoes]).to include({ rotulo: 'Vendas', pedido: 'Quero que esta campanha saia pelo número Vendas.' })
+    expect(descricao[:conserto][:opcoes].size).to eq(2)
     expect(descricao[:detalhe]).to include('Para quem: Clientes')
     expect(descricao.values.join).not_to include('ninguém')
   end
@@ -92,8 +94,14 @@ RSpec.describe Autonomia::Guide::CartaoDaCampanha::CaixaDoPedido do
     site = create(:inbox, account: conta, channel: create(:channel_widget, account: conta))
     proposta = propor({ campaign_import_id: publico.id, campaign: campanha.merge(inbox_id: site.id) })
 
-    expect(proposta[:descricao][:conserto]).to include(rotulo: 'Escolher o número')
+    expect(proposta[:descricao][:conserto][:opcoes].pluck(:rotulo)).to eq(['Vendas'])
     expect(proposta[:dados][:corpo][:campaign]).to include(inbox_id: site.id)
+  end
+
+  it 'sem nenhum número que sirva, leva a conectar um' do
+    descricao = propor({ campaign_import_id: publico.id, campaign: campanha })[:descricao]
+
+    expect(descricao[:conserto]).to include(falta: 'Falta conectar um número que mande campanhas.', rotulo: 'Conectar um número')
   end
 
   it 'público vazio de verdade diz que ninguém receberia', :aggregate_failures do
@@ -125,7 +133,7 @@ RSpec.describe Autonomia::Guide::CartaoDaCampanha::CaixaDoPedido do
       corpo = jeito.deep_merge(campaign_import_id: publico.id, campaign: { title: 'Boletim', subject: 'Novidades' })
       completo = described_class.new(conta, 'POST campaign_journey/campaigns').completar({ corpo: corpo })
 
-      expect(completo[:corpo]).to eq(corpo.merge(channel: 'email'))
+      expect(completo[:corpo]).to eq(corpo.merge(channel: 'email', campaign: corpo[:campaign].except(:inbox_id)))
     end
   end
 
