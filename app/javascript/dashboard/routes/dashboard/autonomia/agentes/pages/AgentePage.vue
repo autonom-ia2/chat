@@ -26,6 +26,8 @@ import GavetaFotoNome from '../components/pagina/GavetaFotoNome.vue';
 import GavetaVersoes from '../components/pagina/GavetaVersoes.vue';
 import GavetaInstrucoes from '../components/pagina/GavetaInstrucoes.vue';
 import GavetaAtendimento from '../components/pagina/GavetaAtendimento.vue';
+import ConviteQuemRecebe from '../components/passagem/ConviteQuemRecebe.vue';
+import GavetaQuemRecebe from '../components/passagem/GavetaQuemRecebe.vue';
 import LinhaLigacoes from '../components/pagina/LinhaLigacoes.vue';
 import LinhaStories from '../components/pagina/LinhaStories.vue';
 import LinhaVende from '../components/pagina/LinhaVende.vue';
@@ -59,6 +61,7 @@ import { useNumerosDaSemana } from '../composables/useNumerosDaSemana';
 import { useAgendaNovaNaConta } from '../composables/useAgendaNovaNaConta';
 import { useSalvarEquipe } from '../composables/useSalvarEquipe';
 import { useAjudaDoAgente } from '../composables/useAjudaDoAgente';
+import { usePassagemDoAgente } from '../composables/usePassagemDoAgente';
 import { useFase2 } from '../composables/useFase2';
 import { usePainelDesempenho } from '../composables/usePainelDesempenho';
 import { useFerramentasDelegadas } from '../composables/useFerramentasDelegadas';
@@ -221,6 +224,11 @@ const ajudaDoAgente = useAjudaDoAgente();
 // Tema 14: ligar e parar o ajudante falam de ajudar outros agentes, nunca de atender nem de passar conversas
 // para a equipe. #3306: o que só responde comentários fala dos comentários. Os demais seguem com os textos de sempre.
 const soComentarios = computed(() => agente.value?.so_comentarios === true);
+// #4229 — a frase de quem recebe, ou o convite para escolher.
+const passagem = usePassagemDoAgente(idRef, {
+  nome,
+  focar: 'quem-recebe-titulo',
+});
 const doInterruptor = (deSempre, chave) => {
   const valores = { nome: nome.value };
   if (ajudante.value) {
@@ -654,6 +662,7 @@ const lerPerguntas = async () => {
 
 const carregarTudo = async () => {
   canais.carregar();
+  passagem.carregar();
   await carregar();
   if (estado.value !== ESTADO_PAGINA.PRONTO) return;
   if (ajudante.value) ajudaDoAgente.carregar(Number(props.agentId));
@@ -820,6 +829,7 @@ const salvarMudancaDaAjuda = async ({ principais, quando: frase }) => {
 // #1366 — tirar o agente do último canal o para no servidor: relê o agente junto com as caixas, para o
 // herói não continuar dizendo "Atendendo". A releitura é só para a tela; falhando, a próxima acerta.
 const depoisDeMudarOnde = async () => {
+  passagem.carregar();
   if (passoDoContratado.value) contratadoComecou.value = true;
   canais.carregar();
   try {
@@ -1156,6 +1166,12 @@ const tirarPergunta = id => {
                 : t('AGENTS.JORNADA.PAGINA.SO_VER')
           }}
         </p>
+        <ConviteQuemRecebe
+          v-if="passagem.convida.value"
+          :nome="nome"
+          :pode-escolher="passagem.podeEscolher.value"
+          @escolher="passagem.abrir"
+        />
         <ContratadoNaPagina
           v-if="contratado"
           :agente="agente"
@@ -1218,6 +1234,9 @@ const tirarPergunta = id => {
           :caixas="caixas"
           :ajuda="ajuda"
           :contratado="contratado"
+          :quem-recebe="passagem.passa.value ? passagem.quem.value : ''"
+          :pode-escolher-quem-recebe="passagem.podeEscolher.value"
+          @escolher-quem-recebe="passagem.abrir"
           @perguntar="perguntar"
           @abrir="abrir"
           @mudar="mudar"
@@ -1269,6 +1288,18 @@ const tirarPergunta = id => {
         </PaginaBlocos>
       </template>
     </div>
+
+    <GavetaQuemRecebe
+      v-if="pronto && passagem.aberta.value"
+      :nome="nome"
+      :opcoes="passagem.opcoes.value"
+      :inicial="passagem.inicial.value"
+      :tambem="passagem.leitura.value.tambem"
+      :salvando="passagem.salvando.value"
+      :falhou="passagem.falhou.value"
+      @fechar="passagem.fechar"
+      @salvar="passagem.salvar"
+    />
 
     <template v-if="pronto && vista === 'pagina'">
       <GavetaTestar

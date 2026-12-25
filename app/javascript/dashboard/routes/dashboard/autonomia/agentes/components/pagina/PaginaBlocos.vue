@@ -24,18 +24,18 @@ import { resumoDoHorario } from '../../utils/horarioDaEquipe';
 // #1181 PR3 (protótipo T07, blocksT07) — os blocos claros da página do agente:
 // - Testar: a pergunta vai para a gaveta Testar;
 // - resumo com "Alterar": O que sabe, Onde e quando responde, Nome e jeito de falar;
-// - Quando passa para a equipe: a frase da Atribuição e "Escolher quem recebe" só para quem pode
-//   (DECISOES.md item 8); quem recebe é definido lá, de propósito.
+// - Quem recebe quando ele não souber (#4229): só quando a conversa chega mesmo a alguém; "Alterar" abre a mesma gaveta do
+//   convite (usePassagemDoAgente).
 // Agente escrito à mão troca "Mudar conversando" por "Editar instruções". Interno não tem onde e quando. Quem só vê lê
 // e testa.
 // #3504 — a Lia (cotação) tem a mesma página base dos modelos: O que sabe, Onde e quando, Endereço e telefone, Marca
-// reuniões e Quando passa para a equipe. #3518: o nome da corretora e o jeito de atender saem de "Nome e jeito de
+// reuniões e Quem recebe. #3518: o nome da corretora e o jeito de atender saem de "Nome e jeito de
 // falar" para o bloco "Corretora e equipe" da página (CotacaoNaPagina), com "Alterar". A base do agente é a oficial, mantida por nós e
 // travada (a linha "Base", sem "Atualizar"). Sem "Testar" (a Lia fica fora do playground, decisão de 30/10, D6).
 // #1433 (tema 13): o agente da equipe troca "Onde e quando responde" por "Onde {nome} trabalha" (caixa e
 // papel); "Mudar" abre direto nos passos do agente da equipe.
-// Tema 14 (#1434): o ajudante não fala com cliente: sem "Testar" (como cliente) e sem "Quando passa para a
-// equipe". No lugar, "Quem {nome} ajuda" e "Quando chamar", e cada "Mudar" abre direto os passos do ajudante.
+// Tema 14 (#1434): o ajudante não fala com cliente: sem "Testar" (como cliente) e sem "Quem recebe".
+// No lugar, "Quem {nome} ajuda" e "Quando chamar", e cada "Mudar" abre direto os passos do ajudante.
 const props = defineProps({
   agente: { type: Object, required: true },
   nome: { type: String, required: true },
@@ -62,9 +62,12 @@ const props = defineProps({
   // #3505 — o agente contratado tem a mesma página dos outros. "Nome e jeito de falar" mostra o nome, a corretora e o
   // jeito de atender e abre a gaveta do contratado (`alterarContratado`, 'falar'); "Endereço e telefone" e "Marca
   // reuniões" valem como no agente comum (o servidor soma a agenda e os cartões às ferramentas do modelo); a base é a
-  // oficial do modelo, travada (sem Atualizar: a Base de seguros geral poderia contradizer regra do fornecedor); e
-  // "Quando passa para a equipe" traz o horário da equipe ('horario'). Sem Mudar conversando: a instrução é nossa.
+  // oficial do modelo, travada (sem Atualizar: a Base de seguros geral poderia contradizer regra do fornecedor); o
+  // horário da equipe é uma linha do resumo ('horario'). Sem Mudar conversando: a instrução é nossa.
   contratado: { type: Boolean, default: false },
+  // #4229: quem recebe a conversa quando ele não souber. Vazio quando ninguém recebe, ou enquanto a página não sabe.
+  quemRecebe: { type: String, default: '' },
+  podeEscolherQuemRecebe: { type: Boolean, default: false },
 });
 
 const emit = defineEmits([
@@ -77,16 +80,12 @@ const emit = defineEmits([
   'mudarAjuda',
   'alterarAtendimento',
   'alterarContratado',
+  'escolherQuemRecebe',
 ]);
 
 const { t } = useI18n();
 const router = useRouter();
-const {
-  podeEscolherQuemRecebe,
-  podeAbrirAgendamento,
-  podeAbrirCotacao,
-  crmLigado,
-} = usePermissoesDaJornada();
+const { podeAbrirAgendamento, podeAbrirCotacao } = usePermissoesDaJornada();
 const NS = 'AGENTS.JORNADA.PAGINA';
 const base = `blocos-${useId()}`;
 const pergunta = ref('');
@@ -107,9 +106,6 @@ const atendimento = computed(() => {
   return { endereco, telefone: formatado || telefone };
 });
 
-const linkQuemRecebe = computed(
-  () => router.resolve({ name: 'crm_handoff_settings_index' }).href
-);
 const { installationName } = useBranding();
 const linkCotacao = computed(
   () => router.resolve({ name: 'autonomia_insurance_agent' }).href
@@ -873,91 +869,95 @@ const horarioDaEquipe = computed(() =>
           {{ t(`${NS}.ALTERAR`) }}
         </AgenteBotao>
       </div>
-    </section>
 
-    <section
-      v-if="!ajuda"
-      data-bloco="passa"
-      :aria-labelledby="`${base}-passa`"
-      class="flex flex-col gap-3 p-5 shadow-sm rounded-2xl bg-n-solid-1 ring-1 ring-inset ring-n-weak dark:ring-n-slate-6"
-    >
-      <div class="flex items-start gap-3">
-        <span
-          class="grid rounded-lg place-items-center size-9 shrink-0 bg-n-alpha-2"
-          aria-hidden="true"
-        >
-          <span class="i-lucide-users size-5 text-n-slate-11" />
-        </span>
-        <div class="flex flex-col flex-1 min-w-0 gap-1">
-          <h2
-            :id="`${base}-passa`"
-            class="m-0 text-base font-semibold text-n-slate-12"
+      <!-- #4229: só quando a conversa chega mesmo a alguém. Quando não chega, a página mostra o convite (ConviteQuemRecebe). -->
+      <div
+        v-if="quemRecebe"
+        data-linha="passa"
+        role="group"
+        aria-labelledby="quem-recebe-titulo"
+        class="flex flex-col gap-3 p-5 sm:flex-row sm:items-start"
+      >
+        <div class="flex items-start flex-1 min-w-0 gap-3">
+          <span
+            class="grid rounded-lg place-items-center size-9 shrink-0 bg-n-alpha-2"
+            aria-hidden="true"
           >
-            {{ t(`${NS}.BLOCO_PASSA.TITULO`) }}
-          </h2>
-          <p class="m-0 text-sm text-n-slate-11">
-            {{
-              t(`${NS}.BLOCO_PASSA.${cotacao ? 'COTACAO' : 'TEXTO'}`, { nome })
-            }}
-          </p>
+            <span class="i-lucide-users size-5 text-n-slate-11" />
+          </span>
+          <div class="flex flex-col flex-1 min-w-0 gap-1">
+            <h3
+              id="quem-recebe-titulo"
+              tabindex="-1"
+              class="m-0 text-sm font-semibold rounded text-n-slate-11 focus:outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
+            >
+              {{ t('AGENTS.JORNADA.PASSAGEM.LINHA', { nome }) }}
+            </h3>
+            <p data-quem-recebe class="m-0 text-sm text-n-slate-12">
+              {{ quemRecebe }}
+            </p>
+            <p v-if="cotacao" class="m-0 text-sm text-n-slate-11">
+              {{ t(`${NS}.BLOCO_PASSA.COTACAO`, { nome }) }}
+            </p>
+          </div>
         </div>
+        <AgenteBotao
+          v-if="podeEscolherQuemRecebe"
+          data-alterar="quem-recebe"
+          class="max-sm:w-full max-sm:ring-1 max-sm:ring-inset max-sm:ring-n-blue-9 shrink-0"
+          variante="fantasma"
+          :aria-label="t('AGENTS.JORNADA.PASSAGEM.ALTERAR_ARIA')"
+          @click="emit('escolherQuemRecebe')"
+        >
+          {{ t(`${NS}.ALTERAR`) }}
+        </AgenteBotao>
       </div>
-      <a
-        v-if="podeEscolherQuemRecebe"
-        data-quem-recebe
-        :href="linkQuemRecebe"
-        target="_blank"
-        rel="noopener noreferrer"
-        class="relative inline-flex items-center gap-1 text-sm font-semibold underline min-h-11 w-fit text-n-blue-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
-      >
-        {{ t('AGENTS.JORNADA.ONDE_QUANDO.ESCOLHER_QUEM_RECEBE') }}
-        <span class="i-lucide-external-link size-4" aria-hidden="true" />
-        <span class="sr-only">{{ t('AGENTS.JORNADA.COMUM.NOVA_ABA') }}</span>
-      </a>
-      <p
-        v-else-if="crmLigado"
-        data-sem-permissao
-        class="m-0 text-sm text-n-slate-11"
-      >
-        {{ t('AGENTS.JORNADA.ONDE_QUANDO.QUEM_RECEBE_SEM_PERMISSAO') }}
-      </p>
+
       <div
         v-if="contratado"
         data-horario-da-equipe
         role="group"
         :aria-labelledby="`${base}-horario`"
-        class="flex flex-col items-stretch gap-3 pt-3 border-t sm:flex-row sm:items-start border-n-weak"
+        class="flex flex-col gap-3 p-5 sm:flex-row sm:items-start"
       >
-        <div class="flex flex-col flex-1 min-w-0 gap-1 pl-12">
-          <h3
-            :id="`${base}-horario`"
-            class="m-0 text-sm font-semibold text-n-slate-11"
+        <div class="flex items-start flex-1 min-w-0 gap-3">
+          <span
+            class="grid rounded-lg place-items-center size-9 shrink-0 bg-n-alpha-2"
+            aria-hidden="true"
           >
-            {{ t('AGENTS.CONTRATADOS.PAGINA.HORARIO') }}
-          </h3>
-          <template v-if="horarioDaEquipe.length">
-            <p
-              v-for="grupo in horarioDaEquipe"
-              :key="grupo"
-              class="m-0 text-sm text-n-slate-12 first-letter:uppercase"
+            <span class="i-lucide-clock size-5 text-n-slate-11" />
+          </span>
+          <div class="flex flex-col flex-1 min-w-0 gap-1">
+            <h3
+              :id="`${base}-horario`"
+              class="m-0 text-sm font-semibold text-n-slate-11"
             >
-              {{ grupo }}
-            </p>
-          </template>
-          <template v-else>
-            <p
-              class="flex items-center gap-1.5 m-0 text-sm font-medium text-n-slate-12"
-            >
-              <span
-                class="i-lucide-circle-dashed size-4 shrink-0 text-n-amber-11"
-                aria-hidden="true"
-              />
-              {{ t('AGENTS.CONTRATADOS.PAGINA.HORARIO_NAO_INFORMADO') }}
-            </p>
-            <p class="m-0 text-sm text-n-slate-11">
-              {{ t('AGENTS.CONTRATADOS.PAGINA.HORARIO_SEM', { nome }) }}
-            </p>
-          </template>
+              {{ t('AGENTS.CONTRATADOS.PAGINA.HORARIO') }}
+            </h3>
+            <template v-if="horarioDaEquipe.length">
+              <p
+                v-for="grupo in horarioDaEquipe"
+                :key="grupo"
+                class="m-0 text-sm text-n-slate-12 first-letter:uppercase"
+              >
+                {{ grupo }}
+              </p>
+            </template>
+            <template v-else>
+              <p
+                class="flex items-center gap-1.5 m-0 text-sm font-medium text-n-slate-12"
+              >
+                <span
+                  class="i-lucide-circle-dashed size-4 shrink-0 text-n-amber-11"
+                  aria-hidden="true"
+                />
+                {{ t('AGENTS.CONTRATADOS.PAGINA.HORARIO_NAO_INFORMADO') }}
+              </p>
+              <p class="m-0 text-sm text-n-slate-11">
+                {{ t('AGENTS.CONTRATADOS.PAGINA.HORARIO_SEM', { nome }) }}
+              </p>
+            </template>
+          </div>
         </div>
         <AgenteBotao
           v-if="podeGerenciar"
@@ -978,16 +978,6 @@ const horarioDaEquipe = computed(() =>
           }}
         </AgenteBotao>
       </div>
-      <p
-        v-if="podeGerenciar && !contratado && !cotacao"
-        class="m-0 text-sm text-n-slate-11"
-      >
-        {{
-          manual
-            ? t(`${NS}.BLOCO_PASSA.MANUAL`, { nome })
-            : t(`${NS}.BLOCO_PASSA.MUDAR`, { nome })
-        }}
-      </p>
     </section>
   </div>
 </template>

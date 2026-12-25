@@ -9,8 +9,6 @@ import { cenarioPrecisaDeVoce } from './cenarioPrecisaDeVoce';
 // Excluir, Mudar conversando, cotação e interno.
 const estado = vi.hoisted(() => ({
   podeGerenciar: true,
-  quemRecebe: true,
-  crm: true,
 }));
 const store = vi.hoisted(() => ({
   dispatch: vi.fn(),
@@ -37,9 +35,8 @@ vi.mock('../../composables/usePermissoesDaJornada', async () => {
   return {
     usePermissoesDaJornada: () => ({
       podeConectarCanal: computed(() => estado.podeGerenciar),
-      podeEscolherQuemRecebe: computed(() => estado.quemRecebe),
+      podeEscolherQuemRecebe: computed(() => true),
       podeAbrirAgendamento: computed(() => estado.podeGerenciar),
-      crmLigado: computed(() => estado.crm),
     }),
   };
 });
@@ -82,6 +79,19 @@ const canaisApi = vi.hoisted(() => ({
   ondeAtende: vi.fn(),
 }));
 vi.mock('dashboard/api/autonomia/channels', () => ({ default: canaisApi }));
+const passagemApi = vi.hoisted(() => ({ ler: vi.fn(), escolher: vi.fn() }));
+vi.mock('dashboard/api/autonomia/passagem', () => ({ default: passagemApi }));
+const passagem = dados => ({
+  pode_escolher: true,
+  equipe: true,
+  quem: null,
+  pessoas: [
+    { id: 4, name: 'Rita Lopes' },
+    { id: 5, name: 'Ana Souza' },
+  ],
+  tambem: [],
+  ...dados,
+});
 const faqApi = vi.hoisted(() => ({ list: vi.fn() }));
 vi.mock('dashboard/api/autonomia/faqSuggestions', () => ({ default: faqApi }));
 const paginasApi = vi.hoisted(() => ({ get: vi.fn() }));
@@ -216,8 +226,7 @@ describe('AgentePage', () => {
 
   beforeEach(() => {
     estado.podeGerenciar = true;
-    estado.quemRecebe = true;
-    estado.crm = true;
+    passagemApi.ler.mockResolvedValue({ data: { passa: null } });
     rota.params = { agentId: '7' };
     store.dispatch.mockReset();
     store.commit.mockReset();
@@ -589,26 +598,48 @@ describe('AgentePage', () => {
       wrapper.unmount();
     });
 
-    it('shows the Assignment link only with permission', async () => {
-      const com = await montar();
-      expect(no('[data-quem-recebe]').getAttribute('href')).toBe(
-        '/app/crm_handoff_settings_index'
+    // #4229 — a página só diz que passa quando a conversa chega a alguém; senão, convida a escolher quem recebe.
+    it('says who receives and changes it right there', async () => {
+      passagemApi.ler.mockResolvedValue({ data: passagem({ passa: true }) });
+      const wrapper = await montar();
+      expect(no('[data-convite-quem-recebe]')).toBeNull();
+      expect(no('[data-linha="passa"]').textContent).toContain(
+        'AGENTS.JORNADA.PASSAGEM.EQUIPE'
       );
-      com.unmount();
+      await clicar('[data-alterar="quem-recebe"]');
+      todos('[role="dialog"] [role="radio"]')[2].click();
+      passagemApi.escolher.mockResolvedValue({
+        data: passagem({ passa: true, quem: { id: 5, name: 'Ana Souza' } }),
+      });
+      await clicar('[role="dialog"] [data-salvar]');
+      expect(passagemApi.escolher).toHaveBeenCalledWith('7', 5);
+      expect(no('[data-quem-recebe]').textContent.trim()).toBe('Ana Souza');
+      expect(document.activeElement.id).toBe('quem-recebe-titulo');
+      wrapper.unmount();
+    });
 
-      estado.quemRecebe = false;
+    it('invites to choose when no one receives, and does not claim it hands off', async () => {
+      passagemApi.ler.mockResolvedValue({ data: passagem({ passa: false }) });
+      const wrapper = await montar();
+      expect(no('[data-linha="passa"]')).toBeNull();
+      await clicar('[data-escolher-quem-recebe]');
+      expect(no('[role="dialog"] [data-salvar]')).not.toBeNull();
+      wrapper.unmount();
+
+      passagemApi.ler.mockResolvedValue({
+        data: { passa: false, pode_escolher: false },
+      });
       const sem = await montar();
-      expect(no('[data-quem-recebe]')).toBeNull();
-      expect(no('[data-sem-permissao]')).not.toBeNull();
+      expect(no('[data-convite-quem-recebe]')).not.toBeNull();
+      expect(no('[data-escolher-quem-recebe]')).toBeNull();
       sem.unmount();
     });
 
-    it('does not ask for an administrator when the install has no CRM assignment screen', async () => {
-      estado.quemRecebe = false;
-      estado.crm = false;
+    it('says nothing when the reading fails', async () => {
+      passagemApi.ler.mockRejectedValue(new Error('500'));
       const wrapper = await montar();
-      expect(no('[data-quem-recebe]')).toBeNull();
-      expect(no('[data-sem-permissao]')).toBeNull();
+      expect(no('[data-linha="passa"]')).toBeNull();
+      expect(no('[data-convite-quem-recebe]')).toBeNull();
       wrapper.unmount();
     });
 
@@ -2117,7 +2148,7 @@ describe('AgentePage', () => {
       wrapper.unmount();
     });
 
-    it('keeps the team copilot page as it was: testing, the hand over block and no "Quem ajuda"', async () => {
+    it('keeps the team copilot page as it was: testing and no "Quem ajuda"', async () => {
       preparar({
         agente: bia({ actuation: 'internal', ajudante: false, ajuda: [] }),
         canais: [],
@@ -2125,7 +2156,6 @@ describe('AgentePage', () => {
       agentesApi.getAjuda.mockReset();
       const wrapper = await montar();
       expect(no('[data-bloco="testar"]')).not.toBeNull();
-      expect(no('[data-bloco="passa"]')).not.toBeNull();
       expect(no('[data-linha="quem-ajuda"]')).toBeNull();
       expect(agentesApi.getAjuda).not.toHaveBeenCalled();
       expect(no('[data-interruptor]').getAttribute('aria-label')).toBe(

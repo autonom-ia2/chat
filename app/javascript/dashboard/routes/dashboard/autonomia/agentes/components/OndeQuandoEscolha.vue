@@ -57,8 +57,7 @@ const emit = defineEmits(['update:onde', 'update:quando', 'update:primeiro']);
 
 const { t } = useI18n();
 const router = useRouter();
-const { podeEscolherQuemRecebe, crmLigado, podeConectarCanal } =
-  usePermissoesDaJornada();
+const { podeConectarCanal } = usePermissoesDaJornada();
 const { ligado: horarioUnico } = useHorarioUnicoCaixa();
 
 const NS = 'AGENTS.JORNADA.ONDE_QUANDO';
@@ -231,10 +230,6 @@ const escolherOnde = inboxId => {
     emit('update:quando', 'always');
   }
 };
-
-const linkQuemRecebe = computed(
-  () => router.resolve({ name: 'crm_handoff_settings_index' }).href
-);
 </script>
 
 <template>
@@ -349,26 +344,5 @@ const linkQuemRecebe = computed(
         :horario="horarioDe(ondeDoHorario)"
       />
     </section>
-
-    <div class="flex flex-col gap-1 p-3 text-sm rounded-xl bg-n-blue-2">
-      <p class="m-0 text-n-slate-12">
-        {{ t('AGENTS.JORNADA.ONDE_QUANDO.QUEM_RECEBE', { nome }) }}
-      </p>
-      <a
-        v-if="podeEscolherQuemRecebe"
-        data-quem-recebe
-        :href="linkQuemRecebe"
-        target="_blank"
-        rel="noopener noreferrer"
-        class="relative inline-flex items-center gap-1 font-medium underline min-h-11 w-fit text-n-blue-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
-      >
-        {{ t('AGENTS.JORNADA.ONDE_QUANDO.ESCOLHER_QUEM_RECEBE') }}
-        <span class="i-lucide-external-link size-4" aria-hidden="true" />
-        <span class="sr-only">{{ t('AGENTS.JORNADA.COMUM.NOVA_ABA') }}</span>
-      </a>
-      <p v-else-if="crmLigado" class="m-0 text-n-slate-11">
-        {{ t('AGENTS.JORNADA.ONDE_QUANDO.QUEM_RECEBE_SEM_PERMISSAO') }}
-      </p>
-    </div>
   </div>
 </template>

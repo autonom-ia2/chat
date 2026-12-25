@@ -1065,9 +1065,6 @@
         "SEM_HORARIO": "Para {nome} atender só em alguns horários, o canal precisa ter um horário de atendimento.",
         "SEM_HORARIO_SALVO": "O canal ainda não tem horário de atendimento, por isso a escolha de antes não vale agora. Defina o horário do canal ou escolha Sempre.",
         "ESCOLHA_DE_ANTES": "Escolha de antes",
-        "QUEM_RECEBE": "Quando não souber, {nome} passa a conversa para a sua equipe.",
-        "ESCOLHER_QUEM_RECEBE": "Escolher quem recebe",
-        "QUEM_RECEBE_SEM_PERMISSAO": "Peça a um administrador para escolher quem recebe.",
         "TAMBEM": "Recebe quando alguém passar em:",
         "TAMBEM_TEXTO": "Marque os canais em que {nome} recebe a conversa quando alguém passar. Neles, {nome} não atende primeiro.",
         "TAMBEM_NENHUMA": "Ainda não há outro canal para escolher.",
@@ -1450,10 +1447,6 @@
           "MANUAL": "Para mudar o jeito de falar, edite as instruções."
         },
         "BLOCO_PASSA": {
-          "TITULO": "Quando passa para a equipe",
-          "TEXTO": "Quando não souber, {nome} passa a conversa para a sua equipe.",
-          "MUDAR": "Para mudar quando {nome} passa, use Mudar conversando.",
-          "MANUAL": "Para mudar quando {nome} passa, use Editar instruções.",
           "COTACAO": "{nome} passa a conversa para a equipe quando a pessoa quer fechar, já tem seguro e precisa de ajuda (batida, guincho, boleto, cancelamento) ou pede algo que não dá para resolver com segurança. Essa regra é fixa."
         },
         "BLOCO_AGENDA": {
@@ -2677,7 +2670,6 @@
           "AGORA": "Quem mandar mensagem no {canal} agora fala com {nome}.",
           "DENTRO": "{nome} responde no {canal} só no horário de atendimento.",
           "FORA": "{nome} responde no {canal} só fora do horário de atendimento.",
-          "EQUIPE": "Quando não souber, {nome} passa a conversa para a equipe.",
           "EQUIPE_COPILOTO": "Dentro das conversas, a equipe pede ajuda a {nome}. {nome} nunca fala com cliente.",
           "TROCA": "{outro} parou de responder no {canal}.",
           "VER": "Ver {nome}",
@@ -2872,6 +2864,33 @@
           "CONFIRMAR_TROCA": "Trocar para {nome}",
           "COLOCANDO": "Colocando…",
           "ERRO": "Não deu para colocar {nome} no {canal}."
+        }
+      },
+      "PASSAGEM": {
+        "VOCE": "Você",
+        "EQUIPE": "Alguém da equipe",
+        "EQUIPE_TEXTO": "Quem estiver online e com menos conversas.",
+        "FRASE": "Quando não souber, {nome} passa a conversa para {quem}.",
+        "FRASE_VOCE": "Quando não souber, {nome} passa a conversa para você.",
+        "FRASE_EQUIPE": "Quando não souber, {nome} passa a conversa para alguém da equipe.",
+        "LINHA": "Quem recebe quando {nome} não souber",
+        "ALTERAR_ARIA": "Alterar quem recebe a conversa",
+        "SALVO": "Pronto, quem recebe está escolhido.",
+        "CONVITE": {
+          "TITULO": "Quem ajuda quando {nome} não souber?",
+          "TEXTO": "Por enquanto, ninguém da equipe é avisado.",
+          "ACAO": "Escolher quem recebe",
+          "TITULO_SEM_PERMISSAO": "Ninguém recebe quando {nome} não souber",
+          "TEXTO_SEM_PERMISSAO": "Peça a um administrador para escolher quem recebe."
+        },
+        "GAVETA": {
+          "TITULO": "Quem recebe a conversa?",
+          "TEXTO": "Quando {nome} não souber, ou o cliente pedir uma pessoa, a conversa vai para:",
+          "TAMBEM": "Vale também para {canais}.",
+          "SALVAR": "Salvar",
+          "SALVANDO": "Salvando",
+          "ERRO": "Não deu para salvar agora.",
+          "ERRO_GARANTIA": "Nada mudou."
         }
       }
     },

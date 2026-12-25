@@ -25197,6 +25197,22 @@
     ],
     "sem_corpo": false
   },
+  "PUT autonomia/agents/:agent_id/passagem": {
+    "campos": {
+      "user_id": {
+        "tipo": "inteiro",
+        "tipo_pela_leitura": "uso"
+      }
+    },
+    "completo": true,
+    "controller": "api/v1/accounts/autonomia/agents/passagem#update",
+    "origem": [
+      "app/controllers/api/v1/accounts/autonomia/agents/passagem_controller.rb#update",
+      "app/controllers/api/v1/accounts/autonomia/agents/passagem_controller.rb#pessoa",
+      "app/controllers/api/v1/accounts/autonomia/agents/passagem_controller.rb#fetch_agent"
+    ],
+    "sem_corpo": false
+  },
   "PUT autonomia/agents/:agent_id/tools/:id": {
     "campos": {
       "description": {

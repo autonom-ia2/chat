@@ -1,0 +1,88 @@
+import { ref } from 'vue';
+import { flushPromises } from '@vue/test-utils';
+import { usePassagemDoAgente } from '../composables/usePassagemDoAgente';
+
+const api = vi.hoisted(() => ({ ler: vi.fn(), escolher: vi.fn() }));
+vi.mock('dashboard/api/autonomia/passagem', () => ({ default: api }));
+vi.mock('dashboard/composables', () => ({ useAlert: vi.fn() }));
+vi.mock('dashboard/composables/store', async () => {
+  const { computed } = await import('vue');
+  return { useMapGetter: () => computed(() => 5) };
+});
+vi.mock('vue-i18n', () => ({
+  useI18n: () => ({
+    t: (chave, valores) =>
+      [chave.split('.').pop(), valores?.quem].filter(Boolean).join(':'),
+  }),
+}));
+
+const ANA = { id: 4, name: 'Ana' };
+const EU = { id: 5, name: 'Rita' };
+const ler = async (dados, id = ref(7)) => {
+  api.ler.mockResolvedValue({
+    data: {
+      passa: true,
+      pode_escolher: true,
+      quem: null,
+      equipe: true,
+      pessoas: [ANA, EU],
+      tambem: [],
+      ...dados,
+    },
+  });
+  const passagem = usePassagemDoAgente(id, { nome: ref('Clara'), focar: 'x' });
+  await passagem.carregar();
+  return passagem;
+};
+
+describe('usePassagemDoAgente', () => {
+  it('names who receives: the team, me or someone', async () => {
+    expect((await ler({})).frase.value).toBe('FRASE_EQUIPE');
+    expect((await ler({ quem: EU })).frase.value).toBe('FRASE_VOCE');
+    const ana = await ler({ quem: ANA });
+    expect(ana.frase.value).toBe('FRASE:Ana');
+    expect(ana.quem.value).toBe('Ana');
+    expect((await ler({ passa: false })).frase.value).toBe('');
+  });
+
+  it('offers the team first, then me, with the current one marked', async () => {
+    const passagem = await ler({ quem: ANA });
+    expect(passagem.opcoes.value.map(({ valor }) => valor)).toEqual([
+      'equipe',
+      5,
+      4,
+    ]);
+    expect(passagem.inicial.value).toBe(4);
+    expect((await ler({})).inicial.value).toBe('equipe');
+  });
+
+  it('with one person only, offers just that person, already marked', async () => {
+    const passagem = await ler({ pessoas: [EU] });
+    expect(passagem.opcoes.value.map(({ titulo }) => titulo)).toEqual(['VOCE']);
+    expect(passagem.inicial.value).toBe(5);
+  });
+
+  it('does not offer the team when a channel has no one', async () => {
+    const passagem = await ler({ passa: false, equipe: false });
+    expect(passagem.opcoes.value.map(({ valor }) => valor)).toEqual([5, 4]);
+  });
+
+  it('ignores the answer of another agent', async () => {
+    const id = ref(7);
+    let responder;
+    api.ler.mockReturnValue(
+      new Promise(resolve => {
+        responder = resolve;
+      })
+    );
+    const passagem = usePassagemDoAgente(id, {
+      nome: ref('Clara'),
+      focar: 'x',
+    });
+    passagem.carregar();
+    id.value = 8;
+    responder({ data: { passa: true } });
+    await flushPromises();
+    expect(passagem.leitura.value).toBeNull();
+  });
+});

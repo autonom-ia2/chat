@@ -89,6 +89,9 @@ vi.mock('dashboard/api/autonomia/builderImages', () => ({
   default: { upload: vi.fn() },
 }));
 
+const passagemApi = vi.hoisted(() => ({ ler: vi.fn(), escolher: vi.fn() }));
+vi.mock('dashboard/api/autonomia/passagem', () => ({ default: passagemApi }));
+
 const L2 = [
   {
     inbox_id: 10,
@@ -683,6 +686,64 @@ describe('AgenteCriarPage', () => {
       });
       wrapper.unmount();
     }, 15000);
+
+    // #4229 — um convite por vez: quem recebe se resolve ali, e só depois vem o passo do seguro.
+    describe('quem recebe, no Pronto', () => {
+      const pronto = async passagem => {
+        prepararStore({
+          agente: {
+            ...AGENTE,
+            status: 'active',
+            enabled: true,
+            seguro_do_cliente: { ...SEGURO, ligado: true },
+          },
+        });
+        passagemApi.ler.mockResolvedValue({ data: passagem });
+        return montar({ query: { agente: '90', etapa: 'pronto' } });
+      };
+      const PASSAGEM = {
+        pode_escolher: true,
+        equipe: true,
+        quem: null,
+        pessoas: [
+          { id: 4, name: 'Rita Lopes' },
+          { id: 5, name: 'Ana Souza' },
+        ],
+        tambem: [],
+      };
+
+      it('asks first who receives, then shows the insurance step', async () => {
+        const wrapper = await pronto({ ...PASSAGEM, passa: false });
+        expect(wrapper.find('[data-que-faz]').exists()).toBe(false);
+        expect(wrapper.find('[data-falta-um-passo]').exists()).toBe(false);
+        await wrapper.get('[data-escolher-quem-recebe]').trigger('click');
+
+        passagemApi.escolher.mockRejectedValueOnce(new Error('500'));
+        corpo().querySelector('[role="dialog"] [data-salvar]').click();
+        await flushPromises();
+        const erro = corpo().querySelector('[data-erro]');
+        expect(erro).not.toBeNull();
+        expect(wrapper.find('[data-convite-quem-recebe]').exists()).toBe(true);
+
+        passagemApi.escolher.mockResolvedValue({
+          data: { ...PASSAGEM, passa: true },
+        });
+        erro.querySelector('button').click();
+        await flushPromises();
+        expect(passagemApi.escolher).toHaveBeenLastCalledWith(90, null);
+        expect(wrapper.find('[data-que-faz]').exists()).toBe(true);
+        expect(wrapper.find('[data-convite-quem-recebe]').exists()).toBe(false);
+        expect(wrapper.find('[data-falta-um-passo]').exists()).toBe(true);
+        wrapper.unmount();
+      });
+
+      it('shows the step the person can take when they cannot choose', async () => {
+        const wrapper = await pronto({ passa: false, pode_escolher: false });
+        expect(wrapper.find('[data-convite-quem-recebe]').exists()).toBe(false);
+        expect(wrapper.find('[data-falta-um-passo]').exists()).toBe(true);
+        wrapper.unmount();
+      });
+    });
 
     it('shows no step on Pronto when nothing is missing', async () => {
       prepararStore({

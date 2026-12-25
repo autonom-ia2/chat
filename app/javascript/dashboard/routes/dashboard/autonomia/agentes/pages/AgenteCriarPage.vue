@@ -68,6 +68,9 @@ import RamoJaSabe from '../components/criar/RamoJaSabe.vue';
 import RamoNaConfira from '../components/criar/RamoNaConfira.vue';
 import OpcaoDoSeguro from '../components/seguro/OpcaoDoSeguro.vue';
 import FaltaUmPasso from '../components/seguro/FaltaUmPasso.vue';
+import ConviteQuemRecebe from '../components/passagem/ConviteQuemRecebe.vue';
+import GavetaQuemRecebe from '../components/passagem/GavetaQuemRecebe.vue';
+import { usePassagemDoAgente } from '../composables/usePassagemDoAgente';
 import EquipeCanais from '../components/onde/EquipeCanais.vue';
 import ResumoOndeTrabalha from '../components/onde/ResumoOndeTrabalha.vue';
 import AjudanteNaCriacao from '../components/onde/AjudanteNaCriacao.vue';
@@ -249,6 +252,17 @@ const nome = computed(
   () => nomeDado.value || t('AGENTS.JORNADA.COMUM.NOVO_AGENTE')
 );
 const semNome = computed(() => !nomeDado.value);
+// #4229 — no Pronto, quem recebe quando ele não souber. Um convite por vez: este se resolve ali; depois vem o passo do
+// seguro. Quem não pode escolher vê primeiro o passo que pode dar.
+const passagem = usePassagemDoAgente(conversa.agenteId, {
+  nome,
+  focar: 'pronto-titulo',
+});
+const conviteNoPronto = computed(
+  () =>
+    passagem.convida.value &&
+    (passagem.podeEscolher.value || !passoNoPronto.value)
+);
 const modelo = computed(() =>
   modeloDoTipo(agente.value?.agent_type, modeloPedido)
 );
@@ -559,6 +573,7 @@ watch(conversa.pensando, (agora, antes) => {
 watch(etapa, async nova => {
   await nextTick();
   if (nova === ETAPA.PRONTO) {
+    passagem.carregar();
     document.getElementById('pronto-titulo')?.focus();
   } else if (celular.value && nova !== ETAPA.COMECE) {
     titulo.value?.focus();
@@ -1019,7 +1034,10 @@ onMounted(() => {
       :interno="interno"
       :equipe="equipe"
       :ajudante="ajudante"
-      :com-passo="Boolean(passoNoPronto)"
+      :com-passo="
+        conviteNoPronto ? passagem.podeEscolher.value : Boolean(passoNoPronto)
+      "
+      :quem-recebe="passagem.frase.value"
       :desconectado="doSeguro.falta.value === FALTA.RECONECTAR"
       :tipo-do-canal="doSeguro.seguro.value?.atende_no?.canal"
       @ver="verAgente"
@@ -1048,8 +1066,14 @@ onMounted(() => {
         :nome="nome"
         :principais="pronto.ajuda"
       />
+      <ConviteQuemRecebe
+        v-if="conviteNoPronto"
+        :nome="nome"
+        :pode-escolher="passagem.podeEscolher.value"
+        @escolher="passagem.abrir"
+      />
       <FaltaUmPasso
-        v-if="passoNoPronto"
+        v-else-if="passoNoPronto"
         :nome="nome"
         :falta="passoNoPronto"
         :canal="doSeguro.seguro.value.atende_no"
@@ -1384,6 +1408,18 @@ onMounted(() => {
       :seguro="doSeguro.seguro.value"
       @fechar="fecharComece"
       @comecar="comecarNoCanal"
+    />
+
+    <GavetaQuemRecebe
+      v-if="passagem.aberta.value"
+      :nome="nome"
+      :opcoes="passagem.opcoes.value"
+      :inicial="passagem.inicial.value"
+      :tambem="passagem.leitura.value.tambem"
+      :salvando="passagem.salvando.value"
+      :falhou="passagem.falhou.value"
+      @fechar="passagem.fechar"
+      @salvar="passagem.salvar"
     />
 
     <AgenteGaveta
