@@ -155,6 +155,17 @@ const paraLista = (lista, unico) => {
   return unico ? [unico] : [];
 };
 
+// #4212 — a mesma ação voltou corrigida: ela toma o lugar da antiga e já traz as que
+// esperavam atrás dela. A pessoa não disse "Não": o cartão antigo só deixa de perguntar.
+const tirarAsTrocadas = acao =>
+  state.messages
+    .filter(m => m.acao && acao?.no_lugar_de?.includes(m.pedidoId))
+    .forEach(m => {
+      m.acaoSubstituida = true;
+      m.acao = { ...m.acao, fila: { ...m.acao.fila, proximas: [] } };
+      if (m.acaoEstado === 'aguardando') m.acaoEstado = 'cancelada';
+    });
+
 const addAssistantMessage = ({
   content,
   navigation = null,
@@ -219,6 +230,7 @@ const addAssistantMessage = ({
     antesDosPedidos: antesDosPedidos || [],
   };
   nextId += 1;
+  tirarAsTrocadas(acao);
   // #4085 — a próxima ação da fila entra logo abaixo da que foi respondida.
   if (depoisDe) {
     const lugar = state.messages.findIndex(m => m.id === depoisDe) + 1;

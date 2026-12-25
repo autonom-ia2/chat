@@ -388,7 +388,8 @@ watch(
 );
 
 // A que não foi enviada ainda não respondeu nada: o botão do conserto continua.
-const respondida = item => consertoRespondido(naConversa.value, item);
+const respondida = item =>
+  item.acaoSubstituida || consertoRespondido(naConversa.value, item);
 
 // Enquanto a tela confere no que deu, não há o que decidir: saem o título do
 // que vai mudar e os botões.
@@ -1180,7 +1181,9 @@ const classeDoPainel = computed(() =>
                   {{ $t('AUTONOMIA_GUIDE.ACTION.RUNNING') }}
                 </p>
                 <p
-                  v-else-if="item.acaoEstado === 'cancelada'"
+                  v-else-if="
+                    item.acaoEstado === 'cancelada' && !item.acaoSubstituida
+                  "
                   class="mb-0 mt-4 text-sm text-n-slate-11"
                 >
                   {{ $t('AUTONOMIA_GUIDE.ACTION.CANCELLED') }}
