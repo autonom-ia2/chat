@@ -23,4 +23,4 @@ Uma linha por decisão, com a data. Quem revisa lê antes: ponto que contraria u
 - **24/10/2026, confirmada em 22/12/2026, funil sem passagem para pessoas (#2154):** quando o agente diz que a equipe vai responder e o funil não tem a passagem ligada, ninguém é avisado, e a conversa fica com ele até alguém pegar. "Deixa como está." Não propor aviso automático. Exceção: posts com "Vender na conversa" (#4010).
 - **23/12/2026, o que o Guia sabe da empresa (#4082):** a tela "O que o Guia anotou" mostra cada dado da empresa com o nome e, embaixo, de onde veio, em poucas palavras. Sem coluna nem passo a mais.
 - **25/12/2026, Guia da Plataforma (#4082):** o Guia vê e faz tudo o que a pessoa que fala com ele pode; administrador pode tudo. O pedido claro já é a autorização.
-- **25/12/2026, Guia da Plataforma (#4082):** quem entende o pedido e decide o que fazer é o Guia. A instrução não vira lista de regras.
+- **25/12/2026, Guia da Plataforma (#4082):** a IA precisa entender os pedidos do usuário, e o Guia não pode virar "macaco adestrado".
