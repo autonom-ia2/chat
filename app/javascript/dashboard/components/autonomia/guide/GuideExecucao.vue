@@ -291,7 +291,7 @@ const desfazer = async () => {
         faded
         @click="desfazer"
       />
-      <span class="text-sm text-n-slate-11">
+      <span class="text-sm text-balance text-n-slate-11">
         {{
           semVolta.length
             ? $t('AUTONOMIA_GUIDE.DONE.REST_UNTIL', {
