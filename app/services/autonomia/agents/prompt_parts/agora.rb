@@ -10,6 +10,11 @@ module Autonomia::Agents::PromptParts::Agora
 
   module_function
 
+  # O "Agora" do turno de um agente, com o feriado que está perto quando ele conta (`Feriado`). -> String
+  def do_agente(agent)
+    [texto(agent.account), ::Autonomia::Agents::PromptParts::Feriado.texto(agent)].compact.join("\n")
+  end
+
   # account pode ser nil: cai no fuso padrão. -> String
   def texto(account, agora: Time.current)
     fuso = ::Crm::Timezone::Resolver.new(account: account).name_or_default

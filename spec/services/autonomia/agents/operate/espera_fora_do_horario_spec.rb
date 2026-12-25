@@ -131,6 +131,55 @@ RSpec.describe Autonomia::Agents::Operate::EsperaForaDoHorario do
     end
   end
 
+  # #4087: a volta que cai num feriado nacional, no agente que os Primeiros passos criaram.
+  describe 'feriado nacional' do
+    let(:account) { conta_da_fase2.tap { |conta| conta.update!(reporting_timezone: 'America/Sao_Paulo') } }
+    let(:duda) { Autonomia::Agents::Agent.new(account: account, config: { 'primeiros_passos' => true }) }
+
+    def texto(agente)
+      described_class.new(conversation: conversation, agent: agente).texto
+    end
+
+    it 'na véspera do Natal: diz que o dia é feriado e quando a equipe volta depois dele' do
+      em(2026, 12, 24, 22, 10) do
+        esperando!
+        expect(texto(duda)).to include('O próximo dia de atendimento seria amanhã (sexta-feira, 25/12) às 09:00, mas é feriado nacional.',
+                                       'vale o que ela disse, inclusive a hora', 'Se não diz, a equipe volta segunda-feira, 28/12, às 09:00.')
+        expect(texto(duda)).not_to include('A equipe volta amanhã')
+      end
+    end
+
+    it 'quem só abre às sextas passa pelo Natal e pelo Ano-Novo' do
+      inbox.working_hours.where.not(day_of_week: 5).update_all(closed_all_day: true) # rubocop:disable Rails/SkipsModelValidations
+      em(2026, 12, 24, 22, 10) do
+        esperando!
+        expect(texto(duda)).to include('a equipe volta sexta-feira, 08/01, às 09:00.')
+      end
+    end
+
+    it 'dois feriados seguidos (Carnaval): pula os dois' do
+      em(2027, 2, 5, 22, 0) do
+        esperando!
+        expect(texto(duda)).to include('a equipe volta quarta-feira, 10/02, às 09:00.')
+      end
+    end
+
+    it 'a volta num dia comum fica como sempre' do
+      em(2026, 12, 9, 22, 0) do
+        esperando!
+        expect(texto(duda)).not_to include('feriado')
+      end
+    end
+
+    it 'os outros agentes ficam como estão' do
+      em(2026, 12, 24, 22, 10) do
+        esperando!
+        expect(texto(Autonomia::Agents::Agent.new(account: account, config: {}))).not_to include('feriado')
+        expect(described_class.new(conversation: conversation).texto).not_to include('feriado')
+      end
+    end
+  end
+
   # Revisão do 95d90020ad, item 1 e item 6: a volta não vira promessa, a IA não fala pela equipe e a hora que vale é a do
   # horário de atendimento, mesmo que outra mensagem (a de fora do horário da caixa) cite outra.
   it 'o texto proíbe prometer resposta no horário exato da volta e falar em nome da equipe, e diz qual hora vale' do

@@ -7,8 +7,9 @@
 # leitor do EngagementGate: a IA nunca anuncia uma hora diferente da que o gate usa. Fuso: o da fonte (o calendário do
 # CRM da caixa, ou `inbox.timezone`, que sem a flag `horario_unico_caixa` é o fuso gravado na caixa e, com ela, o da
 # conta). Exceção (#3505): o agente com horário da equipe escolhido (`HorarioDaEquipe`) anuncia a volta das pessoas por
-# esse horário, no fuso da conta; o gate (`response_window`, quando o agente fica ligado) continua no da caixa. Só com a Fase 2 (quem chama checa), para todo agente da conta, a Lia inclusive (decisão do Rodrigo, 16/10/2026,
-# como no #1710).
+# esse horário, no fuso da conta; o gate (`response_window`, quando o agente fica ligado) continua no da caixa. Só com
+# a Fase 2 (quem chama checa), para todo agente da conta, a Lia inclusive (decisão do Rodrigo, 16/10/2026, como no
+# #1710).
 #
 # O instante é o relógio de agora (Time.current, lido uma vez pelo HorarioDaCaixa); nos specs, com travel_to.
 class Autonomia::Agents::Operate::EsperaForaDoHorario
@@ -28,6 +29,7 @@ class Autonomia::Agents::Operate::EsperaForaDoHorario
   # e o contratado que ainda não escolheu, o da caixa, como sempre. Os dois respondem às mesmas três perguntas.
   def initialize(conversation:, agent: nil)
     @conversation = conversation
+    @agent = agent
     @horario = (agent && ::Autonomia::Agents::HorarioDaEquipe.do_agente(agent)) ||
                ::Autonomia::Agents::Operate::HorarioDaCaixa.new(conversation: conversation)
   end
@@ -49,12 +51,28 @@ class Autonomia::Agents::Operate::EsperaForaDoHorario
     return unless esperando_pessoa? && @horario.aberta_agora == false
 
     abertura = @horario.proxima_abertura
-    volta = abertura ? "A equipe volta #{quando(abertura)}." : SEM_DATA_DE_VOLTA
+    volta = no_feriado(abertura) || (abertura ? "A equipe volta #{quando(abertura)}." : SEM_DATA_DE_VOLTA)
     'SITUAÇÃO DESTA CONVERSA NESTE TURNO: o cliente está esperando alguém da equipe, e a equipe está fora do horário ' \
       "de atendimento agora (#{quando(@horario.local, atual: true)}). #{volta} #{COMO_DIZER}"
   end
 
   private
+
+  # #4087: a volta cai num feriado nacional, e o horário da caixa só tem os dias da semana. Só no agente dos Primeiros
+  # passos (`PromptParts::Feriado`), a mesma regra que ele recebe junto do "Agora".
+  # A empresa pode ter dito que abre, e até em outra hora: por isso a hora de sempre só vale com a palavra dela.
+  def no_feriado(abertura)
+    return unless abertura && feriado?(abertura.to_date) && ::Autonomia::Agents::PromptParts::Feriado.vale?(@agent)
+
+    depois = @horario.proxima_abertura { |dia| feriado?(dia) }
+    volta = depois ? "a equipe volta #{quando(depois)}." : 'não prometa a equipe nesse dia.'
+    "O próximo dia de atendimento seria #{quando(abertura)}, mas é feriado nacional. Se o que você sabe da empresa diz como " \
+      "ela atende em feriado, vale o que ela disse, inclusive a hora. Se não diz, #{volta}"
+  end
+
+  def feriado?(dia)
+    ::Crm::Calendar::Holidays.holiday?(dia)
+  end
 
   def esperando_pessoa?
     @conversation.assignee_id.blank? && (@conversation.bot_handoff_waiting? || @conversation.crm_delivery_pending?)

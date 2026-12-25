@@ -67,7 +67,7 @@ class Onboarding::Montagem::Proposta
     - horario: os 7 dias. Com o horário escrito no site, copie e marque do_site. Sem ele, use o costume do ramo e do_site
       false. Quem fecha depois da meia-noite: 'fecha' é a hora da madrugada (abre 18:00, fecha 01:00).
     - agente: um primeiro nome de pessoa, curto. `sobre` só traz o que está em `empresa`; não invente preço, prazo,
-      produto, endereço nem promessa.
+      produto, endereço nem promessa. Se o site ou a pessoa disser como a empresa atende em feriado, isso vai em `sobre`.
     - perguntas: exatamente 2 falas do CLIENTE, curtas, perguntando ou pedindo algo à empresa. Nunca o que o atendente
       perguntaria a ele. Num pet shop, o cliente diz "Vocês dão banho em gato?"; "Qual é o porte do seu animal?" é do
       atendente e não serve. A segunda continua a primeira. Que dê para responder sem saber preço.
