@@ -101,6 +101,22 @@ describe('andamentoDoGuia', () => {
     expect(andamentoDoPedido('p1').sobre).toBe('conversations');
   });
 
+  it('o que já ficou pronto só cresce, pelo cabo ou pela busca', () => {
+    const total = () => andamentoDoPedido('p1').feitos?.total;
+    const feitos = quantos => ({ total: quantos, ultimos: ['Criei.'] });
+    andamentoDaBusca('p1', {
+      andamento: { rodada: 1, etapa: 'executar_acao', feitos: feitos(2) },
+    });
+    expect(total()).toBe(2);
+
+    chegou({ rodada: 2, feitos: feitos(3) });
+    andamentoDaBusca('p1', {
+      andamento: { rodada: 2, etapa: 'executar_acao', feitos: feitos(2) },
+    });
+    chegou({ rodada: 3, etapa: 'juntando' });
+    expect(total()).toBe(3);
+  });
+
   it('a etapa diz a ferramenta e o que ela lê', () => {
     chegou({ etapa: 'ler_da_conta', sobre: 'contacts' });
 

@@ -73,6 +73,17 @@ RSpec.describe 'Guia: o pedido longo', type: :job do
     expect(turno.reload).to have_attributes(status: 'done', resposta: include('Falta o resto'))
   end
 
+  it 'na espera, quem abre o painel de novo vê quantas já ficaram prontas, antes e depois da queda', :aggregate_failures do
+    queda << 16 << 20
+    prontas = -> { Autonomia::Guide::Pedido.ler(pedido, account: conta, user: admin)['andamento']['feitos'] }
+
+    expect { rodar }.to raise_error(Interrupt)
+    expect(prontas.call).to eq('total' => 15, 'ultimos' => ['Criei a etiqueta 15.', 'Criei a etiqueta 14.', 'Criei a etiqueta 13.'])
+
+    expect { rodar }.to raise_error(Interrupt)
+    expect(prontas.call['total']).to eq(15)
+  end
+
   it 'com um deploy no meio, termina as trinta sem repetir nenhuma', :aggregate_failures do
     queda << 16
     expect { rodar }.to raise_error(Interrupt)

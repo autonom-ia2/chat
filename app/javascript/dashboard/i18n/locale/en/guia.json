@@ -105,6 +105,8 @@
     "WRITE_WHILE_WORKING": "You can write while I work. If you want me to stop, just say so.",
     "NOT_SENT": "Not sent.",
     "DONE_NO_REPLY": "I did what is below, but could not write the answer. Check it before asking again.",
+    "READY_SO_FAR": "Done so far",
+    "READY_MORE": "and {count} more",
     "STEP": {
       "READ_ACCOUNT": "Looking for the information…",
       "READ_CONVERSATIONS": "Reading the conversations…",

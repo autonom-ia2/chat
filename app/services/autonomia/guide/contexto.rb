@@ -58,7 +58,10 @@ class Autonomia::Guide::Contexto
 
   # #4083 — quem mostra na tela o que o Guia faz e escreve, enquanto ele trabalha. nil sem pedido (bateria, specs).
   def ao_vivo
-    @ao_vivo ||= ::Autonomia::Guide::AoVivo.new(pedido_id: @pedido_id, account: @account, user: @user, registro: @registro) if @pedido_id
+    return if @pedido_id.nil?
+
+    @ao_vivo ||= ::Autonomia::Guide::AoVivo.new(pedido_id: @pedido_id, account: @account, user: @user, registro: @registro)
+                                           .tap { |ao_vivo| ao_vivo.feitos(frases_do_feito) }
   end
 
   # O `Answerer` avisa antes de executar cada ferramenta: a pessoa lê o que ele está fazendo, não o que já fez.

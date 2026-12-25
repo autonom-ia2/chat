@@ -8,6 +8,7 @@
 # - `fala`: o que ele escreveu para a pessoa antes de usar uma ferramenta ("Vou olhar as vendas perdidas deste mês");
 #   fica à vista até a próxima fala ou até a resposta (#4082);
 # - `etapa` (e `sobre`, o recurso lido): o que ele COMEÇOU a fazer;
+# - `feitos`: o que já ficou pronto na conta neste pedido, os mais novos primeiro (#4082);
 # - `de` e `texto`: um pedaço novo do texto e a posição dele, contada como o JavaScript conta. Rodada nova recomeça;
 # - `fim`: a resposta final está pronta, e quem escuta busca. Ela não vem por aqui.
 #
@@ -19,6 +20,9 @@ class Autonomia::Guide::AoVivo
   GUARDAR = 0.5
   # Depois de usar uma ferramenta, o modelo volta a pensar com o que ela trouxe.
   JUNTANDO = 'juntando'.freeze
+  # Quantos dos feitos a tela mostra pelo nome, e até onde vai cada frase.
+  FEITOS_A_VISTA = 3
+  MAX_FEITO = 160
 
   class << self
     # O resultado já está gravado: nada daqui pode desfazer isso.
@@ -90,6 +94,15 @@ class Autonomia::Guide::AoVivo
     publicar(dados)
   end
 
+  # O que já ficou pronto: num trabalho de vários minutos, a pessoa vê que ele anda. `frases`: todas, na ordem em que saíram.
+  def feitos(frases)
+    return if frases.empty?
+
+    @feitos = { 'total' => frases.size, 'ultimos' => frases.last(FEITOS_A_VISTA).reverse.map { |frase| frase.truncate(MAX_FEITO) } }
+    guardar(@ultima_etapa.to_h)
+    publicar('feitos' => @feitos)
+  end
+
   private
 
   def recomecar
@@ -129,7 +142,7 @@ class Autonomia::Guide::AoVivo
 
   def guardar(dados)
     @guardado_em = agora
-    ::Autonomia::Guide::Pedido.anotar_andamento(@pedido_id, { 'rodada' => @rodada, **dados })
+    ::Autonomia::Guide::Pedido.anotar_andamento(@pedido_id, { 'rodada' => @rodada, 'feitos' => @feitos, **dados }.compact)
   end
 
   def passou?(desde, segundos) = desde.nil? || agora - desde >= segundos

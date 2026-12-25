@@ -64,6 +64,30 @@ describe('GuideAoVivo', () => {
     expect(frase(wrapper)).toBe('Falta uma caixa.');
   });
 
+  it('mostra o que já ficou pronto, e quantos mais', async () => {
+    const wrapper = montar({ etapa: 'executar_acao' });
+    expect(wrapper.find('[data-feitos]').exists()).toBe(false);
+
+    await passo(
+      wrapper,
+      {
+        etapa: 'executar_acao',
+        feitos: {
+          total: 5,
+          ultimos: ['Criei a C.', 'Criei a B.', 'Criei a A.'],
+        },
+      },
+      0
+    );
+    expect(wrapper.findAll('[data-feitos] li').map(li => li.text())).toEqual([
+      'Criei a C.',
+      'Criei a B.',
+      'Criei a A.',
+    ]);
+    expect(wrapper.find('[data-feitos]').text()).toContain('READY_MORE');
+    expect(wrapper.emitted('cresceu')).toBeTruthy();
+  });
+
   it('cada frase fica 1 segundo, e a última é a que vale', async () => {
     const wrapper = montar({ etapa: 'ler_anexo' });
 
