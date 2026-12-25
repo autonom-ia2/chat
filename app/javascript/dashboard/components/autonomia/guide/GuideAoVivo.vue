@@ -103,7 +103,7 @@ onBeforeUnmount(() => clearTimeout(relogio));
           </p>
           <p
             v-if="andamento.feitos.total > 1"
-            class="mb-0 text-sm text-n-slate-11"
+            class="mt-2 mb-0 text-sm text-n-slate-11"
           >
             {{ $t('AUTONOMIA_GUIDE.READY_CAN_CLOSE') }}
           </p>
