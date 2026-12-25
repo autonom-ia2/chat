@@ -15,7 +15,7 @@ class Autonomia::Guide::OutrasConversas
                 enable_whatsapp_calling disable_whatsapp_calling set_agent_bot accept reject terminate
                 rotate rotate_hmac_token reset_secret reset_access_token trocar_segredo_do_webhook chave saml_settings
                 etiqueta tirar bulk_actions undo_labels desfazer cancel reschedule vencedora
-                selection pagina instagram receive csat_template provider_release].freeze
+                selection pagina instagram receive provider_release].freeze
 
   # O que vai no pedido, sem a frase, que é do modelo e muda de uma pergunta para outra.
   def self.o_pedido(acao)
