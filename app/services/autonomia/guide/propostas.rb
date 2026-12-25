@@ -13,7 +13,8 @@ class Autonomia::Guide::Propostas
   end
 
   # `ida`: em qual ida ao modelo ela veio.
-  # -> { total:, no_lugar_de: a frase da que saiu, ou nil }, ou { depois_de: a frase da que falta completar }
+  # -> { total:, no_lugar_de: a frase da que saiu, ou nil }, ou { depois_de: a frase da que falta completar }. Com
+  # `falta_em_outra: true` quando outra, proposta antes, ainda pede algo.
   def propor(nova, ida)
     lugar = lugar_da(nova, ida)
     incompleta = a_completar_antes_de(nova) unless lugar
@@ -21,8 +22,7 @@ class Autonomia::Guide::Propostas
 
     saiu = @propostas[lugar][:proposta] if lugar
     @propostas[lugar || @propostas.size] = { proposta: nova, ida: ida }
-    { total: @propostas.size, no_lugar_de: frase_da_que_saiu(saiu, nova),
-      falta_em_outra: @propostas.pluck(:proposta).without(nova).any? { |proposta| falta_algo?(proposta) } }
+    { total: @propostas.size, no_lugar_de: frase_da_que_saiu(saiu, nova), **falta_em_outra(nova) }
   end
 
   # O `acao` da resposta: a primeira, com as próximas na fila; nil sem nenhuma.
@@ -32,6 +32,10 @@ class Autonomia::Guide::Propostas
 
   # A repetida igual em tudo não tirou nada.
   def frase_da_que_saiu(saiu, nova) = (saiu.dig(:descricao, :frase) if saiu && corpo_de(saiu) != corpo_de(nova))
+
+  def falta_em_outra(nova)
+    @propostas.pluck(:proposta).without(nova).any? { |proposta| falta_algo?(proposta) } ? { falta_em_outra: true } : {}
+  end
 
   def a_completar_antes_de(nova)
     @propostas.pluck(:proposta).find { |proposta| falta_algo?(proposta) } if falta_algo?(nova)
