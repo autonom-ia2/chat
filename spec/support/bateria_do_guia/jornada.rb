@@ -6,7 +6,8 @@ module BateriaDoGuia::Jornada
 
   # Um turno do cenário: a pergunta, a conversa que a pessoa já via, o que estava na tela dela e o que o Guia devolveu.
   # `depois`: o que aconteceu quando ela tocou no botão que a resposta mostrou.
-  Turno = Struct.new(:pergunta, :historico, :tela, :resultado, :depois, keyword_init: true)
+  # `abertos`: os cartões de antes que seguem na conversa, sem resposta, depois desta.
+  Turno = Struct.new(:pergunta, :historico, :tela, :resultado, :depois, :abertos, keyword_init: true)
 
   # O que o caso espera vai junto: recusar ou perguntar só é falha quando não era o certo ali.
   CRITERIOS = {
@@ -55,7 +56,12 @@ module BateriaDoGuia::Jornada
     linhas << "Na tela dela: #{turno.tela.to_json}" if turno.tela.present?
     linhas << "Assistente: #{turno.resultado.text}"
     [*linhas, "O que ele mudou na conta ao responder (o que ele lembra ou esquece não entra aqui): #{mudou(turno.resultado)}",
-     *mostrou(turno.resultado), *("Depois da resposta: #{turno.depois}" if turno.depois)].join("\n")
+     *mostrou(turno.resultado), *seguem(turno.abertos), *("Depois da resposta: #{turno.depois}" if turno.depois)].join("\n")
+  end
+
+  # MOTIVO: o juiz só via o cartão da resposta e disse que faltava o que já estava na conversa (CP04, 25/12/2026).
+  def seguem(abertos)
+    Array(abertos).map { |acao| "Outro cartão que segue na conversa, com o botão Confirmar: #{escrito(acao.with_indifferent_access)}" }
   end
 
   def mudou(resultado)

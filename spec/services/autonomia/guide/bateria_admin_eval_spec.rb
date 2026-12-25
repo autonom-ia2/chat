@@ -1998,9 +1998,16 @@ RSpec.describe 'Guia: bateria de cenários reais de administrador', :bateria_gui
                                           turno_id: aberto.id)
         with_modified_env(CAMPAIGN_JOURNEY_ENABLED: 'true') { cronometrar(pedido, historico: historico) { chat.perform } }
       end
+      rodada[:turnos].last.abertos = outros_abertos(turno)
       respondeu!(resultado)
       expect(Campaign.where(account: c.conta).count).to eq(campanhas)
       turno
+    end
+
+    # Os cartões de antes, na mesma conversa, que a pessoa ainda pode confirmar.
+    def outros_abertos(turno)
+      outros = turno.conversa.turnos.where.not(id: turno.id).order(:id)
+      outros.select { |outro| outro.acao.present? && outro.acao_estado.nil? && !outro.corrigida? }.map(&:acao)
     end
 
     def as_dez(dias) = (hoje + dias.days).change(hour: 10)

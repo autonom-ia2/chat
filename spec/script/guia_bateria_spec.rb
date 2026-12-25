@@ -537,6 +537,15 @@ RSpec.describe 'Bateria do Guia: teto, partes e placar' do
              "\nCartão seguinte: POST labels | Criar a etiqueta")
   end
 
+  it 'mostra ao juiz da jornada o cartão de antes que segue sem resposta' do
+    resposta = Struct.new(:text, :execucao, :acao, :tarefa, :lembrancas, :navigations, :graficos)
+    turno = BateriaDoGuia::Jornada::Turno.new(pergunta: 'Manda também.', resultado: resposta.new('Pronto.', nil, { nome: 'POST campaigns' }),
+                                              abertos: [{ 'nome' => 'POST campaigns', 'descricao' => { 'frase' => 'Mandar no sábado' } }])
+
+    expect(BateriaDoGuia::Jornada.fala(turno))
+      .to end_with("mostrado: POST campaigns\nOutro cartão que segue na conversa, com o botão Confirmar: POST campaigns | Mandar no sábado")
+  end
+
   describe GuiaBateriaPlano do
     let(:todos) { %w[C01a C01b C02 C03 C04] }
 
