@@ -49,6 +49,21 @@ describe('GuideAoVivo', () => {
     expect(frase(wrapper)).toBe('Achei 14. Vejo os motivos.');
   });
 
+  // Num trabalho de vários minutos, a mesma frase parada pareceria travada.
+  it('passado um tempo sem fala nova, a tela volta a seguir os passos', async () => {
+    const fala = 'Vou arrumar a sua conta.';
+    const wrapper = montar({ fala, etapa: 'ler_da_conta', sobre: 'inboxes' });
+
+    await passo(wrapper, { fala, etapa: 'executar_acao' }, 14000);
+    expect(frase(wrapper)).toBe(fala);
+
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(frase(wrapper)).toBe('AUTONOMIA_GUIDE.STEP.CHANGE');
+
+    await passo(wrapper, { fala: 'Falta uma caixa.', etapa: 'juntando' }, 1000);
+    expect(frase(wrapper)).toBe('Falta uma caixa.');
+  });
+
   it('cada frase fica 1 segundo, e a última é a que vale', async () => {
     const wrapper = montar({ etapa: 'ler_anexo' });
 

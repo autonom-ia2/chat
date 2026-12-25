@@ -26,13 +26,13 @@ import {
 // própria requisição, que o servidor mata aos 15 segundos: pergunta que pedia
 // duas leituras morria com erro 500.
 //
-// A janela acompanha o TTL de 30 minutos do pedido no servidor, para a tela
+// A janela acompanha o TTL de uma hora do pedido no servidor, para a tela
 // nunca desistir de uma resposta que ainda vai chegar.
 //
 // #4083 — com o cabo do painel vivo, o andamento e o fim chegam por ele, e a
 // busca só confirma de vez em quando.
 const ESPERA_ENTRE_BUSCAS = { semAviso: 1500, comAviso: 5000 };
-const JANELA_DE_BUSCA_MS = 30 * 60 * 1000;
+const JANELA_DE_BUSCA_MS = 60 * 60 * 1000;
 const PENDENTE = 'pending';
 const PRONTO = 'done';
 
@@ -187,7 +187,7 @@ export function useRespostaDoGuia({
   //
   // Para sozinha quando a resposta deixou de interessar: o painel saiu da tela,
   // ou a pessoa trocou de conta. Sem isso a tela seguiria consultando por até
-  // trinta minutos uma resposta que não ia mostrar a ninguém. -> null quando parou.
+  // uma hora uma resposta que não ia mostrar a ninguém. -> null quando parou.
   const buscarResposta = async (
     id,
     requestAccount,
@@ -630,7 +630,7 @@ export function useRespostaDoGuia({
   };
 
   // #861 — a conversa reaberta tinha uma pergunta ainda sem resposta: o pedido
-  // segue valendo no servidor (30 minutos), e a tela volta a buscar. Ela entra
+  // segue valendo no servidor (uma hora), e a tela volta a buscar. Ela entra
   // na store como pendente (#859): se esta tela sair, o painel lateral adota.
   const retomarPendente = (pedidoId, conta) => {
     const chave = store.abrirPendente(conta, cracha);

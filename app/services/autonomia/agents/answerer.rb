@@ -83,7 +83,7 @@ module Autonomia
                      trust_instruction: false, audience: :customer, retrieval_query: nil, delivery: nil,
                      operador: nil, max_rodadas: 1, max_segundos: nil, feature: 'agente_resposta',
                      fixos: [], contexto_do_turno: nil, memoria: nil, prova: false, formato: FormatoDoComentario::CONVERSA,
-                     care_id: nil, uma_escrita_por_turno: false, esforco: Config::ANSWERER_REASONING_EFFORT, so_consulta: false)
+                     care_id: nil, uma_escrita_por_turno: false, esforco: Config::ANSWERER_REASONING_EFFORT, so_consulta: false, no_limite: nil)
         @agent = agent
         # #2918: nas rodadas das prontas e do contratado cujo modelo diz rodadas (`Contratados.rodadas`, #3273), a
         # ferramenta que escreve roda uma vez por turno (`RodadasDoTurno`).
@@ -140,8 +140,8 @@ module Autonomia
         # novo (outra página, outros campos, outro recurso). O default fica em 1
         # de propósito: subir isso para o Agente de Cotação, cujas ferramentas
         # são caras e assíncronas, é decisão que exige medição própria.
-        @max_rodadas = max_rodadas
-        @max_segundos = max_segundos
+        # `no_limite`: o que o modelo lê se as rodadas ou o tempo acabarem antes do trabalho (#4082).
+        @laco = { max_rodadas: max_rodadas, max_segundos: max_segundos, no_limite: no_limite }.compact
         # A etiqueta do custo na Gestão IA (#861). O Guia passa 'guia': com a do atendimento, o gasto
         # dele sumia dentro de "Assistente de respostas".
         @feature = feature
@@ -388,8 +388,8 @@ module Autonomia
           schema: campos_do_turno.reduce(schema_da_resposta) { |base, campo| campo.schema(base) },
           reasoning_effort: @esforco,
           tools: answer_tools,
-          max_rodadas: @max_rodadas,
-          **{ max_segundos: @max_segundos, timeout: (PROVA_TIMEOUT_S if @prova), leitura: leitura_no_turno,
+          **@laco,
+          **{ timeout: (PROVA_TIMEOUT_S if @prova), leitura: leitura_no_turno,
               ouvinte: ouvinte_do_operador, primeira_ferramenta: @delivery&.volta&.ferramenta(answer_tools) }.compact
         ) { |calls| execute_tool_calls(calls).tap { |saidas| guardar_para_a_volta(saidas) } }
         insistir_na_volta(resposta_do_modelo(raw[:text]).tap { |parsed| campos_do_turno.each { |campo| campo.ler(parsed) } }) # #4148

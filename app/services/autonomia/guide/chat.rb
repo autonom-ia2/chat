@@ -31,8 +31,8 @@ module Autonomia
       # e o controller, na lista que a tela antiga manda.
       MAX_HISTORY = 20
 
-      # Quantas idas ao modelo podem sair COM ferramenta (#568). Dez, por decisão
-      # do Rodrigo em 21/09/2026 — o número que ele já operava no n8n.
+      # Quantas idas ao modelo podem sair COM ferramenta (#568). Eram dez; um pedido
+      # de arrumação já usava nove, e parava no meio numa conta maior (#4082).
       #
       # Só é possível porque esta classe roda num JOB (`Autonomia::Guide::ChatJob`,
       # #572), e não na requisição. Na requisição o `rack-timeout` de produção
@@ -41,7 +41,16 @@ module Autonomia
       #
       # Se alguém voltar a chamar isto de dentro de uma requisição, este número
       # tem que cair para 1 — senão o Guia volta a morrer em pergunta aberta.
-      MAX_RODADAS = 10
+      MAX_RODADAS = 30
+
+      # O tempo das idas com ferramenta. Uma ida leva alguns segundos: as trinta cabem com folga. A validade do pedido e o prazo
+      # de recomeçar depois de uma queda contam com este número (`Pedido::VALIDADE`, `Retomada::PRAZO`).
+      MAX_SEGUNDOS = 15.minutes.to_i
+
+      # O que o modelo lê quando as idas ou o tempo acabam no meio do trabalho. É fato, e não ordem.
+      NO_LIMITE = 'As ferramentas deste turno acabaram, talvez antes do trabalho: o que você ainda ia fazer não foi feito. A pessoa ' \
+                  'só sabe disso pela sua resposta: o que ficou pronto, o que falta e que basta ela dizer para você continuar. ' \
+                  'Quando ela disser, você segue daqui, com as ferramentas de novo.'.freeze
 
       # O esforço do raciocínio do Guia, separado do dos agentes de atendimento (`ANSWERER_REASONING_EFFORT`, #4082). Pedido
       # aberto pede pensar entre uma leitura e outra.
@@ -108,9 +117,8 @@ module Autonomia
           # #568 — QUEM está perguntando. É com a permissão dela que as ferramentas
           # leem a conta e preparam a mudança; não existe permissão "do agente".
           operador: contexto,
-          # Ler, olhar o que voltou e ler de novo, até dez vezes — e sempre
-          # dentro do orçamento de tempo do cliente.
-          max_rodadas: MAX_RODADAS, esforco: ESFORCO,
+          # Ler, agir, olhar o que voltou e seguir, até o trabalho acabar.
+          max_rodadas: MAX_RODADAS, max_segundos: MAX_SEGUNDOS, no_limite: NO_LIMITE, esforco: ESFORCO,
           # O custo do Guia separado do atendimento na Gestão IA (#861).
           feature: FEATURE
         )

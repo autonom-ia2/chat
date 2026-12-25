@@ -6,7 +6,8 @@
 class Autonomia::Guide::Memorias::Feitos
   # O prazo em que dá para desfazer, o mesmo da `Execucao`.
   JANELA = ::Autonomia::Guide::Execucao::PRAZO
-  MAX_ITENS = 8
+  # Cabe tudo o que um pedido longo faz (`Chat::MAX_RODADAS`): quem diz "continua" não vê o começo ser feito de novo.
+  MAX_ITENS = 40
   MAX_ITEM = 160
 
   Feito = Struct.new(:quando, :texto, :desfecho)
@@ -28,7 +29,7 @@ class Autonomia::Guide::Memorias::Feitos
   private
 
   def itens
-    @itens ||= (passos + confirmados + tarefas).sort_by(&:quando).last(MAX_ITENS).reverse.map do |feito|
+    @itens ||= (passos + confirmados + tarefas).sort_by.with_index { |feito, ordem| [feito.quando, ordem] }.last(MAX_ITENS).reverse.map do |feito|
       "#{@linha.montar(feito.quando, feito.texto, MAX_ITEM)} (#{feito.desfecho})"
     end
   end
