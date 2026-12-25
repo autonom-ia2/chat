@@ -29,11 +29,14 @@ class Autonomia::Guide::GastoForaDoNormal
 
   def initialize(account, agora: Time.current)
     @account = account
+    @entrega = ::Autonomia::Guide::Entrega.new(account, agora: agora)
     @fuso = ActiveSupport::TimeZone[::Autonomia::Guide::Cabecalho.nome_do_fuso(account).to_s] || Time.zone
     @hoje = agora.in_time_zone(@fuso).to_date
   end
 
   def avisar!
+    # O que passou do orçamento de ontem sai no resumo de hoje. O pulso também resume, mas nem toda conta tem.
+    @entrega.resumir_adiados!
     @desde = paga_desde
     return if @desde.nil?
 
@@ -61,7 +64,7 @@ class Autonomia::Guide::GastoForaDoNormal
       normal = normal_de(user, dia)
       next unless gasto > (normal ? VEZES * normal : PISO_SEM_COMPARAR)
 
-      ::Autonomia::Guide::Entrega.new(@account).gasto_fora_do_normal!(user, quando, dia, gasto: gasto, normal: normal)
+      @entrega.gasto_fora_do_normal!(user, quando, dia, gasto: gasto, normal: normal)
     end
   end
 

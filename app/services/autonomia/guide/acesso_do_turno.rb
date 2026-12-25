@@ -62,18 +62,25 @@ class Autonomia::Guide::AcessoDoTurno
   # Saiu com um acesso que a pessoa perdeu. O turno sem marca continua à vista dela.
   def esconde?(turno) = !sem_marca?(turno) && !cabe?(turno)
 
-  # O aviso do Guia (#935) não tem marca: vale se a pessoa ainda o receberia hoje.
+  # O aviso do Guia (#935) não tem marca: vale se a pessoa ainda o receberia hoje. O resumo, se ela receberia todos os que ele
+  # repete.
   def recebe_aviso?(aviso_id)
     return false if @hoje.nil?
     return true if @hoje.administrator?
 
-    chave = ::Autonomia::Guide::Aviso.where(id: aviso_id).pick(:chave).to_s
+    chave, sinal = ::Autonomia::Guide::Aviso.where(id: aviso_id).pick(:chave, :sinal)
+    resumidos = Array(sinal.to_h['avisos'])
+    chaves = resumidos.empty? ? [chave.to_s] : ::Autonomia::Guide::Aviso.where(id: resumidos).pluck(:chave)
+    chaves.size == [resumidos.size, 1].max && chaves.all? { |uma| recebe_chave?(uma) }
+  end
+
+  private
+
+  def recebe_chave?(chave)
     return @hoje.permission_granted?('financial_view') if chave.start_with?(AVISO_DO_GASTO)
 
     @hoje.permission_granted?('integration_manage') && chave.start_with?(*AVISOS_DAS_INTEGRACOES)
   end
-
-  private
 
   def marca_de(turno)
     turno.diagnostico.is_a?(Hash) ? turno.diagnostico[CHAVE] : nil
