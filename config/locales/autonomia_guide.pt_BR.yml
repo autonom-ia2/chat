@@ -335,6 +335,10 @@ pt_BR:
             falta: 'Você ainda não tem acesso ao número que manda campanhas.'
             rotulo: 'Ver quem pode liberar'
             pedido: 'Preciso de acesso ao número que manda campanhas. Quem pode liberar para mim?'
+          desligado:
+            falta: 'As campanhas por este número ainda não estão ligadas na sua conta.'
+            rotulo: 'Ver como ligar'
+            pedido: 'Quero ligar as campanhas deste número na minha conta. Como eu faço?'
           mensagem:
             rotulo: 'Completar a mensagem'
             pedido: 'Quero completar a mensagem desta campanha. Me pergunte só o que falta.'

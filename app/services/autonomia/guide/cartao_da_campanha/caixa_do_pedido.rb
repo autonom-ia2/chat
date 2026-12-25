@@ -46,22 +46,21 @@ class Autonomia::Guide::CartaoDaCampanha::CaixaDoPedido
     dados.merge(corpo: com_a_caixa(corpo, campos))
   end
 
-  # As caixas que a pessoa vê e por onde este pedido chega a alguém. Se não chega por nenhuma da conta, vale a primeira: o que
-  # falta é escolher quem recebe, e o cartão pergunta isso em vez do número.
+  # As caixas que a pessoa vê e por onde este pedido chega a alguém. Se o público não recebe por nenhuma, vale a primeira: o
+  # cartão pergunta quem recebe, em vez do número.
   def servem(campos)
     vistas = que_alcancam(a_vista, campos)
-    vistas.any? || sem_acesso?(campos) ? vistas : por_onde_sai(a_vista, campos).first(1)
+    vistas.empty? && motivo(campos) == :publico ? por_onde_sai(a_vista, campos).first(1) : vistas
   end
 
-  # O número que serve existe na conta, mas a pessoa não o vê.
-  def sem_acesso?(campos) = que_alcancam(a_vista, campos).empty? && que_alcancam(@account.inboxes, campos).any?
+  # Por que nenhuma caixa serve; nil quando alguma serve.
+  def motivo(campos)
+    return if que_alcancam(a_vista, campos).any?
+    return :acesso if que_alcancam(@account.inboxes, campos).any?
+    # O número existe, mas a conta não manda campanha por esse canal.
+    return :desligado if que_alcancam(@account.inboxes, campos, possiveis(campos)).any?
 
-  # O público salvo não recebe por nenhum número da conta, ou por nenhum canal deste pedido: conectar outro não resolve.
-  def ninguem_recebe?(campos)
-    recebidos = recebidos_por(publico_de(campos))
-    return false if recebidos.nil? || que_alcancam(@account.inboxes, campos).any?
-
-    por_onde_sai(@account.inboxes, campos).any? || !recebidos.intersect?(NO_PUBLICO.values_at(*canais(campos)))
+    publico_de_fora?(campos) ? :publico : :conectar
   end
 
   private
@@ -72,17 +71,24 @@ class Autonomia::Guide::CartaoDaCampanha::CaixaDoPedido
     @account.inboxes.where(id: ::InboxMember.where(user_id: @account_user&.user_id).select(:inbox_id))
   end
 
-  def canais(campos) = possiveis(campos).select { |canal| ligado?(canal) }
+  def ligados(campos) = possiveis(campos).select { |canal| ligado?(canal) }
 
-  def por_onde_sai(caixas, campos)
-    ligados = canais(campos)
-    caixas.includes(:channel).select { |caixa| ligados.include?(self.class.canal_de(caixa)) }
+  def por_onde_sai(caixas, campos, canais = ligados(campos))
+    caixas.includes(:channel).select { |caixa| canais.include?(self.class.canal_de(caixa)) }
   end
 
-  def que_alcancam(caixas, campos)
+  def que_alcancam(caixas, campos, canais = ligados(campos))
     recebidos = recebidos_por(publico_de(campos))
-    caixas = por_onde_sai(caixas, campos)
+    caixas = por_onde_sai(caixas, campos, canais)
     recebidos ? caixas.select { |caixa| recebidos.include?(NO_PUBLICO[self.class.canal_de(caixa)]) } : caixas
+  end
+
+  # O público não recebe pelos números da conta, ou por nenhum canal deste pedido: conectar outro não resolve.
+  def publico_de_fora?(campos)
+    recebidos = recebidos_por(publico_de(campos))
+    return false if recebidos.nil?
+
+    por_onde_sai(@account.inboxes, campos).any? || !recebidos.intersect?(NO_PUBLICO.values_at(*possiveis(campos)))
   end
 
   def publico_de(campos)

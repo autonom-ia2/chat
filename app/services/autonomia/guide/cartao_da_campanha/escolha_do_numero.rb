@@ -1,17 +1,17 @@
 # De qual número a campanha sai, quando só a pessoa sabe (#4085): com poucos, cada número é um botão e um toque resolve; com
-# muitos, o Guia mostra a lista. Sem nenhum que sirva, o botão leva a conectar um, ou a pedir acesso ao que a
-# conta já tem.
+# muitos, o Guia mostra a lista. Sem nenhum que sirva, o botão leva ao que resolve: conectar um, ver quem libera
+# o acesso ou ver como ligar as campanhas.
 class Autonomia::Guide::CartaoDaCampanha::EscolhaDoNumero
   CABEM = 3
 
-  # `caixas`: as que servem para a campanha (`CaixaDoPedido#servem`).
-  def initialize(caixas, sem_acesso: false)
+  # `caixas`: as que servem para a campanha (`CaixaDoPedido#servem`); `motivo`: por que nenhuma serve.
+  def initialize(caixas, motivo = :conectar)
     @caixas = caixas
-    @sem_acesso = sem_acesso
+    @motivo = motivo
   end
 
   def conserto
-    return botao(@sem_acesso ? :acesso : :conectar) if @caixas.empty?
+    return botao(@motivo) if @caixas.empty?
     return botao(:caixa) if @caixas.size > CABEM || nomes.uniq.size < nomes.size
 
     botao(:caixa).merge(falta: texto('caixa.qual'), opcoes: nomes.map { |nome| { rotulo: nome, pedido: texto('caixa.este', numero: nome) } })

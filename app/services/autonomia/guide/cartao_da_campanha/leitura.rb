@@ -28,10 +28,10 @@ class Autonomia::Guide::CartaoDaCampanha::Leitura
   # nil quando o número não é o que falta: o público não recebe por nenhum.
   def conserto_da_caixa(account_user)
     pedido = ::Autonomia::Guide::CartaoDaCampanha::CaixaDoPedido.new(@account, @acao, account_user)
-    return if pedido.ninguem_recebe?(campos(@valores))
+    motivo = pedido.motivo(campos(@valores))
+    return if motivo == :publico
 
-    ::Autonomia::Guide::CartaoDaCampanha::EscolhaDoNumero
-      .new(pedido.servem(campos(@valores)), sem_acesso: pedido.sem_acesso?(campos(@valores))).conserto
+    ::Autonomia::Guide::CartaoDaCampanha::EscolhaDoNumero.new(pedido.servem(campos(@valores)), motivo || :conectar).conserto
   end
 
   # Sem ninguém no público, a mensagem espera: antes vem quem recebe.

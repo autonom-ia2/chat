@@ -335,6 +335,10 @@ en:
             falta: 'You do not have access to the number that sends campaigns yet.'
             rotulo: 'See who can give access'
             pedido: 'I need access to the number that sends campaigns. Who can give it to me?'
+          desligado:
+            falta: 'Campaigns from this number are not turned on in your account yet.'
+            rotulo: 'See how to turn them on'
+            pedido: 'I want to turn on campaigns from this number in my account. How do I do it?'
           mensagem:
             rotulo: 'Complete the message'
             pedido: 'I want to complete the message of this campaign. Ask me only for what is missing.'

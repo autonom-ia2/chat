@@ -151,6 +151,14 @@ RSpec.describe Autonomia::Guide::CartaoDaCampanha::CaixaDoPedido do
     expect(propor({ campaign_import_id: so_email.id, campaign: campanha })[:descricao][:conserto]).to include(rotulo: 'Dizer quem recebe')
   end
 
+  it 'com as campanhas do WhatsApp desligadas na conta, diz isso, e não que ninguém receberia' do
+    oficial
+    conta.disable_features!('whatsapp_campaign')
+    descricao = propor({ campaign_import_id: publico.id, campaign: campanha })[:descricao]
+
+    expect(descricao[:conserto]).to include(rotulo: 'Ver como ligar')
+  end
+
   it 'com um número só, que o público não recebe, não pede para conectar outro' do
     caixa_de_sms
     descricao = propor({ campaign_import_id: publico.id, campaign: { title: 'Natal', message: 'Oi' } })[:descricao]
