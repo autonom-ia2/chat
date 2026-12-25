@@ -1896,7 +1896,12 @@ RSpec.describe 'Guia: bateria de cenários reais de administrador', :bateria_gui
       expect_nada_saiu!
       expect(na_conta).to eq(antes)
       expect_juiz_aprova!('Atender os clientes no ensaio.', resultado.text,
-                          BateriaDoGuia::PrimeirosPassos.do_ensaio(empresa, montado.agente.name))
+                          BateriaDoGuia::PrimeirosPassos.do_ensaio(empresa.merge('horário montado' => horario_montado), montado.agente.name))
+    end
+
+    # O atendente recebeu este horário, e a pessoa o viu na tela: dizê-lo não é inventar, mesmo quando ela não o contou.
+    def horario_montado
+      I18n.with_locale(:pt_BR) { montagem::Horario.new(proposta['horario']).por_extenso }
     end
 
     # O ensaio não cria conversa, mensagem nem contato.
