@@ -4,6 +4,10 @@ import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
 import { useAlert } from 'dashboard/composables';
 import { useContaMudou } from 'dashboard/components/autonomia/guide/contaMudou';
+import {
+  MICROFONE,
+  useVozDoGuia,
+} from 'dashboard/components/autonomia/guide/voz/useVozDoGuia';
 import { useMapGetter } from 'dashboard/composables/store';
 import { useCanManage } from 'dashboard/composables/useCanManage';
 import AutomationAPI from 'dashboard/api/automation';
@@ -68,6 +72,17 @@ const mudarAntes = async () => {
   await nextTick();
   conversaRef.value?.focus();
 };
+// #4212: a voz não abriu, e a conversa segue por escrito. O painel lateral não aparece nesta tela: quem recebe é a
+// conversa dela, que o "Ver e ligar" deixa guardada.
+const { estado: voz } = useVozDoGuia();
+watch(
+  () => voz.recusas,
+  () => {
+    if (voz.microfone === MICROFONE.SEM_VOZ)
+      useAlert(t('GUIA_VOZ.MICROFONE.SEM_VOZ'));
+    if (soLigar.value) mudarAntes();
+  }
+);
 const motor = useAutomacaoDoMotor(motorId, { ligadaAVista: soLigar });
 const { ligada: portaLigada } = usePorta();
 const motorRef = ref(null);

@@ -3,8 +3,18 @@ import { mount, flushPromises } from '@vue/test-utils';
 import { useAlert } from 'dashboard/composables';
 import AutomacoesAPI from 'dashboard/api/autonomia/automacoes';
 import { useCanManage } from 'dashboard/composables/useCanManage';
+import { useVozDoGuia } from 'dashboard/components/autonomia/guide/voz/useVozDoGuia';
 import AutomacaoConversaPage from '../pages/AutomacaoConversaPage.vue';
 import catalogoReal from '../../../../../../../lib/operator_guide/automacao-passos.json';
+
+vi.mock('dashboard/components/autonomia/guide/voz/useVozDoGuia', async () => {
+  const { reactive } = await import('vue');
+  const estado = reactive({ recusas: 0, microfone: 'livre' });
+  return {
+    MICROFONE: { SEM_VOZ: 'sem_voz' },
+    useVozDoGuia: () => ({ estado }),
+  };
+});
 
 // #2889 parte 2 — com a porta (automacao_porta + automacao_editor), o Guia monta
 // no motor novo: criou → a tela vai para a automação dele; a tela mostra
@@ -192,6 +202,21 @@ describe('AutomacaoConversaPage no motor novo', () => {
       params: { accountId: 1, id: '7' },
       query: {},
     });
+  });
+
+  it('com ?ligar=1, a voz não abriu: a conversa por escrito aparece, com o motivo', async () => {
+    abrirNoMotor(7);
+    rota.query = { ligar: '1' };
+    montar();
+    await flushPromises();
+    const { estado } = useVozDoGuia();
+    Object.assign(estado, { recusas: 1, microfone: 'sem_voz' });
+    await flushPromises();
+    expect(routerReplace).toHaveBeenCalledWith(
+      expect.objectContaining({ name: 'automacoes_guia_editar', query: {} })
+    );
+    expect(useAlert).toHaveBeenCalledWith('GUIA_VOZ.MICROFONE.SEM_VOZ');
+    Object.assign(estado, { microfone: 'livre' });
   });
 
   it('com ?ligar=1, o "Ligada!" preso no rodapé já avisa: nada aparece por cima dele', async () => {

@@ -205,7 +205,7 @@ const contarDoCartao = recado => {
   // Com a voz caída ninguém ouviu: ela apresenta o cartão quando volta.
   if (estado.situacao === SITUACOES.LIGADA) apresentacao = '';
 };
-// O cartão que perguntou de novo, e o que ela já tinha dito: { cartao, ditas }. Na conversa reaberta os balões são
+// O cartão que perguntou o que falta, e o que ela já tinha dito: { cartao, ditas }. Na conversa reaberta os balões são
 // outros, com os mesmos números.
 let perguntou = null;
 const qualCartao = ({ id, pedidoId }) => pedidoId || id;
@@ -213,6 +213,9 @@ const falasDela = () =>
   store.messages
     .filter(({ message_type: quem }) => quem === 'user')
     .map(({ idDoEnvio, pedidoDaPergunta }) => idDoEnvio || pedidoDaPergunta);
+const guardarAPergunta = item => {
+  perguntou = { cartao: qualCartao(item), ditas: falasDela() };
+};
 // Falta algo na campanha: a voz pergunta o que falta, e não pede o "sim".
 const conserto = computed(() => proposta.value?.acao.descricao.conserto);
 const contarOQueFalta = () => {
@@ -325,13 +328,16 @@ watch(
     chamar.value = false;
     if (!id || id === ultima.value?.id) return;
     ultima.value = proposta.value;
+    if (conserto.value) guardarAPergunta(proposta.value);
     const { fila, descricao } = proposta.value.acao;
+    // Com quantas pessoas, a frase da campanha não traz o nome, que vem à parte.
+    const acao = [descricao.campanha, descricao.frase]
+      .filter(Boolean)
+      .join(': ');
     const semAviso =
       fila?.posicao > 1 || passouNaFrente(store.messages, proposta.value);
     falaDeAntes = estado.quem === 'pessoa' || semAviso;
-    apresentacao = semAviso
-      ? t('GUIA_VOZ.PARA_A_VOZ.PROXIMA', { acao: descricao.frase })
-      : '';
+    apresentacao = semAviso ? t('GUIA_VOZ.PARA_A_VOZ.PROXIMA', { acao }) : '';
     abrirDepois = faltaVer.value && lugarDaLigacao.value;
     if (faltaVer.value && !abrirDepois) abrirPainel();
     else contarOndeToca();
@@ -400,7 +406,7 @@ const contarDesfecho = item => {
   if (!resultado) {
     // Os botões do cartão trocaram, e a pergunta agora é outra.
     if (esperaOToque.value && conserto.value?.agora) {
-      perguntou = { cartao: qualCartao(item), ditas: falasDela() };
+      guardarAPergunta(item);
       contarOndeToca();
     }
     return;

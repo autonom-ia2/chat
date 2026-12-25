@@ -1195,6 +1195,11 @@ describe('a conversa por voz no painel do Guia', () => {
             };
             await dizerAHora(
               daFila('Ano novo', 1, {
+                // Com quantas pessoas, a frase do servidor não traz o nome.
+                descricao: {
+                  frase: 'Mandar para até 640 pessoas agora.',
+                  campanha: 'Ano novo',
+                },
                 fila: {
                   posicao: 1,
                   total: 2,
@@ -1209,7 +1214,9 @@ describe('a conversa por voz no painel do Guia', () => {
               })
             );
             expect(contar.mock.calls).toEqual([
-              [`${PASSAR}(Ano novo.) GUIA_VOZ.PARA_A_VOZ.NO_PAINEL`],
+              [
+                `${PASSAR}(Ano novo: Mandar para até 640 pessoas agora.) GUIA_VOZ.PARA_A_VOZ.NO_PAINEL`,
+              ],
             ]);
             await passarAdiante();
             expect(contar.mock.calls.at(-1)[0]).toContain(`${PASSAR}(Natal.)`);
@@ -1267,6 +1274,62 @@ describe('a conversa por voz no painel do Guia', () => {
             expect(estado.situacao).toBe('ligada');
             expect(contar).not.toHaveBeenCalledWith(PERGUNTA);
             useVozDoGuia().esquecerGuardados();
+            olhar.mockRestore();
+          }
+        );
+
+        it.each([
+          ['respondeu falando', true],
+          ['não respondeu', false],
+        ])(
+          'resolveu a hora da primeira, e a segunda pergunta quem recebe; ela %s, e a voz caiu e voltou',
+          async (_, respondeu) => {
+            useVozDoGuia().esquecerGuardados();
+            const campanha = title => ({
+              ...CAMPANHA,
+              dados: { corpo: { title } },
+            });
+            const falta = {
+              falta: 'Falta dizer quem recebe.',
+              rotulo: 'Escolher quem recebe',
+              pedido: 'Quero escolher quem recebe.',
+            };
+            const anoNovo = {
+              ...campanha('Ano novo'),
+              pedido_id: 'p2',
+              descricao: { frase: 'Mandar?', conserto: falta },
+              fila: { posicao: 2, total: 2 },
+            };
+            await tocarTarde({
+              ...campanha('Natal'),
+              fila: { posicao: 1, total: 2, proximas: [anoNovo] },
+            });
+            passouOToqueDuplo();
+            doCartao(conserto.rotulo).click();
+            await flushPromises();
+            store.addUserMessage(conserto.pedido);
+            store.addUserMessage('Amanhã às 15h');
+            store.addAssistantMessage({
+              content: 'Confira.',
+              acao: campanha('Natal'),
+              pedidoId: 'p3',
+            });
+            await flushPromises();
+            store.marcarAcao(store.messages.at(-1).id, 'feita', 'Agendada.');
+            await flushPromises();
+            if (respondeu) store.addUserMessage('Os clientes ativos');
+            await flushPromises();
+            expect(doCartao(falta.rotulo)).toBeDefined();
+            contar.mockClear();
+            daVoz.aoAcabar('caiu');
+            const olhar = vi.spyOn(navigator, 'onLine', 'get');
+            await internet(olhar, false);
+            await internet(olhar, true);
+            expect(estado.situacao).toBe('ligada');
+            const perguntas = contar.mock.calls.filter(([recado]) =>
+              recado.includes('CONSERTO')
+            );
+            expect(perguntas).toHaveLength(respondeu ? 0 : 1);
             olhar.mockRestore();
           }
         );
