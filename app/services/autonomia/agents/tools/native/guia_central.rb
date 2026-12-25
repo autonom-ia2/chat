@@ -11,11 +11,8 @@
 # completo" existe para quem quer o texto todo (#590, `mostrar_tela` guarda o
 # mesmo tipo de estado; este guarda o artigo lido, do mesmo jeito).
 class Autonomia::Agents::Tools::Native::GuiaCentral < Autonomia::Agents::Tools::Native::Base
-  # Mesmo raciocínio do `GuiaLeitura::TETO`: abaixo do teto de saída da
-  # ferramenta (`Tools::Bound::MAX_OUTPUT_CHARS`, 8.000), porque estourá-lo
-  # corta no meio sem aviso nenhum chegar ao modelo.
-  TETO = 6_000
-  AVISO_DE_CORTE = ' […cortado por tamanho: o artigo continua na tela — use o botão que abre o artigo completo.]'.freeze
+  # Mesmo raciocínio do `GuiaLeitura::TETO`: abaixo do teto de saída da ferramenta. O artigo maior vem em partes (#4082).
+  TETO = 20_000
 
   class << self
     # #2918: LÊ (lê a Central de Ajuda). Nas rodadas das prontas, a que escreve roda uma vez por turno.
@@ -24,6 +21,8 @@ class Autonomia::Agents::Tools::Native::GuiaCentral < Autonomia::Agents::Tools::
     def slug
       'ler_da_central'
     end
+
+    def max_saida = ::Autonomia::Agents::Tools::Native::GuiaLeitura::MAX_SAIDA
 
     # #861 — o que pode ir para o registro de diagnóstico, com valor.
     def args_registraveis
@@ -44,7 +43,9 @@ class Autonomia::Agents::Tools::Native::GuiaCentral < Autonomia::Agents::Tools::
         { 'name' => 'termo', 'type' => 'string', 'required' => false,
           'description' => 'O que buscar, como a pessoa perguntaria (ex.: "como conecto o whatsapp").' },
         { 'name' => 'ref', 'type' => 'string', 'required' => false,
-          'description' => 'A referência do artigo (ex.: "02-04").' }
+          'description' => 'A referência do artigo (ex.: "02-04").' },
+        { 'name' => 'parte', 'type' => 'string', 'required' => false,
+          'description' => 'Qual parte ler, quando o artigo diz que veio em partes.' }
       ]
     end
   end
@@ -103,16 +104,14 @@ class Autonomia::Agents::Tools::Native::GuiaCentral < Autonomia::Agents::Tools::
     @operador.artigo_lido(ref: resumo[:ref], titulo: resumo[:titulo])
   end
 
-  # Só formata e corta pelo teto — não registra nada (ver `guardar_artigo_lido`).
+  # Só formata e divide pelo teto — não registra nada (ver `guardar_artigo_lido`).
   def formatar(artigo)
     resumo = leitura.resumo(artigo)
     cabendo("#{self.class.cabecalho(resumo[:ref])}#{resumo[:titulo]}\n\n#{artigo.content}")
   end
 
   def cabendo(texto)
-    return texto if texto.length <= TETO
-
-    "#{texto[0, TETO - AVISO_DE_CORTE.length]}#{AVISO_DE_CORTE}"
+    ::Autonomia::Guide::TextosLongos.new(parte: @params['parte'], reler: true).puro(texto, TETO)
   end
 
   # Sem saber a CONTA não há como filtrar o que a Central mostra (papel e

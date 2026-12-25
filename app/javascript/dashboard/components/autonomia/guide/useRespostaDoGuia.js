@@ -234,6 +234,13 @@ export function useRespostaDoGuia({
       m => m.message_type === 'user' && !m.esperando && !m.naoEnviada
     )?.message?.content || null;
 
+  // #4082 — o que o "Tentar de novo" manda. A resposta do fim de uma leitura em lote não
+  // tem pergunta: repetir a última da pessoa faria outra coisa, e o que já foi lido serve.
+  const perguntaDoPedido = id =>
+    messages.some(m => m.pedidoDaPergunta === id || m.idDoEnvio === id)
+      ? ultimaPergunta()
+      : t('AUTONOMIA_GUIDE.REVISAO.RESPONDER');
+
   const avisarFalha = ({ repetir, ...extra }) =>
     store.addAssistantMessage({
       content: t('AUTONOMIA_GUIDE.ERROR'),
@@ -628,7 +635,7 @@ export function useRespostaDoGuia({
   const retomarPendente = (pedidoId, conta) => {
     const chave = store.abrirPendente(conta, cracha);
     // A pergunta dela é a última da conversa agora; depois podem vir outras.
-    store.registrarPedidoPendente(chave, pedidoId, ultimaPergunta());
+    store.registrarPedidoPendente(chave, pedidoId, perguntaDoPedido(pedidoId));
     requestSequence += 1;
     isSending.value = true;
     acompanharResposta({
@@ -639,12 +646,35 @@ export function useRespostaDoGuia({
     });
   };
 
+  // #4082 — a leitura em lote terminou, e o Guia já responde sem ninguém perguntar:
+  // a conversa espera por ele, como numa pergunta. Com outra em curso, espera a vez.
+  const acompanharConclusao = async id => {
+    const conta = accountId.value;
+    const conversa = store.conversaAtual();
+    const jaVeio = () =>
+      store.pendente()?.id === id || messages.some(m => m.pedidoId === id);
+    const interessa = () =>
+      !desmontado &&
+      accountId.value === conta &&
+      store.conversaAtual() === conversa &&
+      !jaVeio();
+    await quando(() => !ocupado.value || !interessa());
+    if (!interessa()) return;
+    // O painel lateral e a conversa embutida acordam juntos: o primeiro ocupa a vez.
+    if (ocupado.value) {
+      acompanharConclusao(id);
+      return;
+    }
+    acompanharSozinho(id, conta, perguntaDoPedido(id));
+  };
+
   const avisosDoTurno = () => ({
     fezSemResposta: t('AUTONOMIA_GUIDE.DONE_NO_REPLY'),
     sigaOCartao: t('AUTONOMIA_GUIDE.NA_CONVERSA.SEM_FALA'),
     retido: t('AUTONOMIA_GUIDE.WITHHELD'),
     falhou: t('AUTONOMIA_GUIDE.ERROR'),
     indisponivel: t('AUTONOMIA_GUIDE.UNAVAILABLE'),
+    daLeitura: t('AUTONOMIA_GUIDE.REVISAO.RESPONDER'),
   });
 
   // #861 — põe uma conversa guardada na tela. `carregar` é a chamada à API (a
@@ -1098,6 +1128,7 @@ export function useRespostaDoGuia({
     abrirConversa,
     reabrirConversaAtual,
     abrirDoHistorico,
+    acompanharConclusao,
     resetConversation,
     conversaApagada,
     recomecar,

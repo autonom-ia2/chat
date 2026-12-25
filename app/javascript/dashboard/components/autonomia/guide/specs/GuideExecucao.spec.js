@@ -55,6 +55,48 @@ const montar = props =>
 describe('GuideExecucao', () => {
   beforeEach(() => vi.clearAllMocks());
 
+  it('diz o que o Desfazer não muda, antes e depois de desfazer', () => {
+    const passos = [
+      { frase: 'Criei a etiqueta VIP.', ok: true },
+      { frase: 'Mandei a mensagem para a Ana.', ok: true, sem_volta: true },
+      { frase: 'Mandei a mensagem para o Beto.', ok: false, sem_volta: true },
+    ];
+    const antes = montar({ execucao: execucao({ passos }) });
+    const situacoes = wrapper =>
+      wrapper.findAll('li').map(li => {
+        const situacao = li.find('[data-test="situacao"]');
+        return situacao.exists() ? situacao.text() : null;
+      });
+    const fica = 'AUTONOMIA_GUIDE.DONE.STAYS';
+    expect(situacoes(antes)).toEqual([null, fica, null]);
+    expect(antes.text()).toContain('AUTONOMIA_GUIDE.DONE.REST_UNTIL');
+
+    const depois = montar({
+      execucao: execucao({
+        passos,
+        desfazivel: false,
+        desfeita_em: '2026-10-03T10:00:00Z',
+        relatorio: { desfeitas: 1, conflitos: [] },
+      }),
+    });
+    expect(depois.find('[data-test="desfecho"]').text()).toBe(
+      'AUTONOMIA_GUIDE.DONE.UNDONE_PARTIAL'
+    );
+    expect(situacoes(depois)).toEqual([
+      'AUTONOMIA_GUIDE.DONE.STEP_UNDONE',
+      fica,
+      null,
+    ]);
+  });
+
+  it('sem nada para desfazer, não fala do Desfazer', () => {
+    const passos = [{ frase: 'Mandei.', ok: true, sem_volta: true }];
+    const wrapper = montar({
+      execucao: execucao({ passos, desfazivel: false }),
+    });
+    expect(wrapper.find('[data-test="situacao"]').exists()).toBe(false);
+  });
+
   it('lista cada passo, dizendo o que deu certo e o que não deu', () => {
     const texto = montar().text();
 

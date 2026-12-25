@@ -95,6 +95,13 @@ RSpec.describe Autonomia::Guide::Tarefas::Amostra do
     end
   end
 
+  # #4085: o pedido da pessoa já é a autorização, também em lote e sem volta.
+  it 'aceita a ação sem desfazer que a pessoa pediu' do
+    contatos_em_maiusculas!(conta, 3)
+
+    expect(planejar!(conta, admin, receita_de_nomes('acao' => 'DELETE contacts/:id', 'corpo' => {})).status).to eq('amostra_pronta')
+  end
+
   # AC-TL2 — as recusas, sem criar tarefa.
   describe 'as recusas' do
     before { contatos_em_maiusculas!(conta, 3) }
@@ -106,11 +113,8 @@ RSpec.describe Autonomia::Guide::Tarefas::Amostra do
       mensagem
     end
 
-    it 'recusa ação sem desfazer (mensagem em massa)' do
-      receita = receita_de_nomes('alvo' => { 'recurso' => 'conversations' }, 'acao' => 'POST conversations/:conversation_id/messages',
-                                 'caminho' => { 'conversation_id' => { '$item' => 'id' } }, 'corpo' => { 'content' => 'Feliz aniversário!' })
-
-      expect(recusa(admin, receita)).to include('não tem desfazer')
+    it 'recusa ação que não existe' do
+      expect(recusa(admin, receita_de_nomes('acao' => 'POST contacts/:id/inventada'))).to include('não existe')
     end
 
     # #3117: quem não administra também planeja; cada registro muda com a permissão dele.
@@ -130,12 +134,6 @@ RSpec.describe Autonomia::Guide::Tarefas::Amostra do
       receita = receita_de_nomes('corpo' => { 'apelido_inventado' => 'x' })
 
       expect(recusa(admin, receita)).to include('não passou na conferência', 'apelido_inventado')
-    end
-
-    it 'recusa o corpo que cai num nó x-sem-volta' do
-      allow_any_instance_of(Autonomia::Guide::Formatos::Conferencia).to receive(:sem_volta?).and_return(true) # rubocop:disable RSpec/AnyInstance
-
-      expect(recusa(admin, receita_de_nomes)).to include('sem desfazer')
     end
 
     it 'recusa a receita incompleta, dizendo o que falta' do

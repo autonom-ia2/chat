@@ -13,6 +13,7 @@
 # existe e evita uma migration. Eles trazem só o que a resposta do turno já diz
 # (nomes e números do relatório), e é daqui que voltam ao reabrir a conversa.
 class Autonomia::Guide::Turno < ApplicationRecord
+  include ::Autonomia::Guide::CartaoRespondido
   include ::Autonomia::Guide::CartoesDoTurno
 
   self.table_name = 'autonomia_guide_turns'
@@ -140,7 +141,7 @@ class Autonomia::Guide::Turno < ApplicationRecord
     # O cartão que ainda perguntava a mesma coisa sai: vale o de baixo.
     def no_lugar_dos_de_antes(turno, acao)
       saiu = [acao, *acao.dig(:fila, :proximas)].flat_map do |nova|
-        ::Autonomia::Guide::CartoesAbertos.new(turno.conversa, acao: nova[:nome], dados: nova[:dados]).fechar_pedidos
+        ::Autonomia::Guide::CartoesAbertos.new(turno, acao: nova[:nome], dados: nova[:dados]).fechar_pedidos
       end
       saiu.empty? ? acao : acao.merge(no_lugar_de: saiu)
     end
@@ -207,12 +208,12 @@ class Autonomia::Guide::Turno < ApplicationRecord
     acao_para_tela(::Autonomia::Guide::FilaDeAcoes.new(conversa.turnos.da_mesma_pergunta(self).order(:created_at, :id).to_a).proximas(self))
   end
 
-  # A ida e a volta deste turno, no formato do histórico do Guia. O aviso (#935) não tem pergunta, e o
-  # Guia lê o número dele para achar o sinal em `autonomia/avisos`.
+  # A ida e a volta deste turno, no formato do histórico do Guia. A resposta do fim de uma leitura em lote
+  # (`Revisoes::Conclusao`) e o aviso (#935) não têm pergunta, e o Guia lê o número dele para achar o sinal em `autonomia/avisos`.
   def mensagens
     return [{ role: 'assistant', content: "#{resposta}\n(aviso #{aviso_id})" }] if aviso_id
 
-    [{ role: 'user', content: pergunta }, ({ role: 'assistant', content: resposta } if resposta.present?)].compact
+    [({ role: 'user', content: pergunta } if pergunta.present?), ({ role: 'assistant', content: resposta } if resposta.present?)].compact
   end
 
   # O pedido da pergunta em que esta ação foi proposta, quando ela não foi a primeira (`FilaDeAcoes`).
@@ -222,9 +223,6 @@ class Autonomia::Guide::Turno < ApplicationRecord
 
   # O pedido da pergunta que propôs a ação deste turno.
   def da_pergunta = fila_de || pedido_id
-
-  # Sem toque da pessoa, ou sem desfecho conhecido.
-  def acao_aberta? = [nil, ACAO_COMECOU].include?(acao_estado)
 
   # O pedido que leu esta mensagem e respondeu por ela (status `junto`).
   def junto_de
@@ -249,14 +247,10 @@ class Autonomia::Guide::Turno < ApplicationRecord
   def para_tela(proximas: [])
     { 'pedido_id' => pedido_id, 'pergunta' => pergunta, 'anexos' => anexos, 'status' => status,
       'resposta' => resposta, 'navegacoes' => navegacoes, 'artigos' => artigos, 'acao' => acao_para_tela(proximas),
-      'acao_estado' => acao_estado, 'acao_resultado' => acao_resultado, 'execucao' => execucao_para_tela,
+      'acao_estado' => acao_estado || (ACAO_CANCELADA if respondida?), 'acao_resultado' => acao_resultado, 'execucao' => execucao_para_tela,
       'aviso_id' => aviso_id, 'tarefa' => tarefa_para_tela, 'junto_de' => junto_de, 'fora_do_ar' => fora_do_ar?,
       'graficos' => graficos, 'revisao' => revisao_para_tela, 'na_conversa' => na_conversa_para_tela,
       'criado_em' => created_at.iso8601 }
-  end
-
-  def acao_para_tela(proximas)
-    proximas.empty? ? acao : acao.merge('fila' => acao['fila'].to_h.merge('proximas' => proximas))
   end
 
   # O desfazer vale 5 dias; a conversa fica guardada sem prazo. Enquanto a

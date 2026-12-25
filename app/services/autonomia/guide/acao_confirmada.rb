@@ -95,7 +95,7 @@ class Autonomia::Guide::AcaoConfirmada
 
   # -> o desfecho de quem não vai executar; nil quando a ação pode começar.
   def o_que_impede
-    return guardado if turno.acao[::Autonomia::Guide::CartoesAbertos::RESPONDIDA]
+    return Desfecho.new(estado: ::Autonomia::Guide::Turno::ACAO_CANCELADA) if turno.respondida?
     # A recusa já foi dada e só a resposta se perdeu, ou a pessoa disse "Não" em outra aba antes de o "Sim" chegar aqui: a
     # repetição da tela não executa. Um toque novo da pessoa tenta de novo.
     return guardado if @repeticao && RECUSADAS.include?(turno.acao_estado)

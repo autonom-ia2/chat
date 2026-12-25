@@ -56,7 +56,7 @@ class Autonomia::Guide::Memorias::Feitos
 
     return 'feito' unless execucao.desfeita?
 
-    "feito; depois, #{volta(execucao.relatorio_desfazer, faltou: execucao.pendencias.any?)}"
+    "feito; depois, #{volta(execucao.relatorio_desfazer, faltou: execucao.pendencias.any? || execucao.sem_volta?)}"
   end
 
   # O desfazer é do pedido inteiro e preserva o que outra pessoa mudou depois: pode voltar só em parte, ou não voltar. O

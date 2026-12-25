@@ -607,8 +607,17 @@ const hidratar = (conversa, avisos = {}) => {
     const grupo = turnos.filter(
       t => t === turno || t.junto_de === turno.pedido_id
     );
-    const pergunta = grupo.map(t => t.pergunta).join('\n\n');
-    const resposta = respostaDoTurno(turno, avisos, pergunta);
+    const pergunta = grupo
+      .map(t => t.pergunta)
+      .filter(Boolean)
+      .join('\n\n');
+    // #4082 — o Guia respondeu sozinho, no fim de uma leitura em lote.
+    const semPergunta = !pergunta && !grupo.some(t => t.anexos?.length);
+    const resposta = respostaDoTurno(
+      turno,
+      avisos,
+      semPergunta ? avisos.daLeitura : pergunta
+    );
     // A que falhou e foi repetida em seguida aparece uma vez, com o desfecho da repetição.
     // Com arquivo, fica: duas fotos sem legenda levam a mesma frase e não são a mesma.
     const seguinte = turnos
@@ -619,7 +628,7 @@ const hidratar = (conversa, avisos = {}) => {
       seguinte?.pergunta === pergunta &&
       !grupo.some(t => t.anexos?.length);
     if (repetida && !trouxeAlgo(resposta)) return;
-    grupo.forEach(mensagemDaPessoa);
+    grupo.filter(t => t.pergunta || t.anexos?.length).forEach(mensagemDaPessoa);
     if (resposta) addAssistantMessage(resposta);
     pendente = turno.status === 'pending' ? turno.pedido_id : null;
   });

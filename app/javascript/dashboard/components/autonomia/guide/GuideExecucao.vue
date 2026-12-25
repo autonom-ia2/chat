@@ -73,6 +73,11 @@ const textosDosConflitos = computed(() => [
 const pausadas = computed(() =>
   conflitos.value.filter(c => c.motivo === PAUSADA)
 );
+// #4085: a mensagem que já saiu, o que foi apagado de vez. A pessoa pediu, e o
+// Desfazer não alcança: a tela diz no próprio passo.
+const semVolta = computed(() =>
+  passos.value.filter(passo => passo.ok && passo.sem_volta)
+);
 const temPendencias = computed(() => (atual.value.pendencias || []).length > 0);
 // Só faltou religar: o ajuste voltou inteiro, e o título diz o que falta.
 const aLigar = computed(() => pausadas.value.filter(c => !c.ligada).length);
@@ -81,6 +86,7 @@ const soPausadas = computed(
     pausadas.value.length > 0 &&
     pausadas.value.length === conflitos.value.length &&
     !temPendencias.value &&
+    !semVolta.value.length &&
     atual.value.relatorio.desfeitas > 0
 );
 const conflitosSemTexto = computed(
@@ -89,11 +95,25 @@ const conflitosSemTexto = computed(
 // #3140: "tudo voltou" só quando nada ficou. Com conflito, a frase de cima diz
 // se voltou uma parte ou nada; antes ela dizia "tudo voltou" em verde logo
 // acima do aviso de que algo ficou.
-const tudoVoltou = computed(() => !conflitos.value.length);
+const tudoVoltou = computed(
+  () => !conflitos.value.length && !semVolta.value.length
+);
 const tudoCerto = computed(
   () => tudoVoltou.value || (soPausadas.value && !aLigar.value)
 );
 const voltouParte = computed(() => atual.value.relatorio?.desfeitas > 0);
+// Só com passo sem volta: aí ela precisa saber qual ficou e qual voltou. Com
+// conflito, o relatório não diz de qual passo ele é.
+const situacaoDe = passo => {
+  if (!passo.ok || !semVolta.value.length) return '';
+  if (passo.sem_volta)
+    return atual.value.desfazivel || atual.value.desfeita_em
+      ? t('AUTONOMIA_GUIDE.DONE.STAYS')
+      : '';
+  return voltouParte.value && !conflitos.value.length && !temPendencias.value
+    ? t('AUTONOMIA_GUIDE.DONE.STEP_UNDONE')
+    : '';
+};
 const podeDesfazer = computed(
   () => atual.value.desfazivel && !desfazendo.value
 );
@@ -140,7 +160,7 @@ const desfazer = async () => {
           : $t('AUTONOMIA_GUIDE.DONE.TITLE')
       }}
     </p>
-    <ul class="flex flex-col gap-1 mb-0 list-none p-0">
+    <ul class="flex flex-col gap-2 mb-0 list-none p-0">
       <li
         v-for="(passo, indice) in passos"
         :key="indice"
@@ -161,6 +181,13 @@ const desfazer = async () => {
             }}
           </span>
           {{ passo.frase }}
+          <span
+            v-if="situacaoDe(passo)"
+            data-test="situacao"
+            class="block text-n-slate-11"
+          >
+            {{ situacaoDe(passo) }}
+          </span>
         </span>
       </li>
     </ul>
@@ -236,7 +263,7 @@ const desfazer = async () => {
     <p v-if="erro" role="alert" class="mb-0 text-sm text-n-ruby-11">
       {{ erro }}
     </p>
-    <div v-if="atual.desfazivel" class="flex flex-wrap items-center gap-2">
+    <div v-if="atual.desfazivel" class="flex flex-wrap items-center gap-2 mt-2">
       <Button
         :label="
           desfazendo
@@ -252,9 +279,13 @@ const desfazer = async () => {
       />
       <span class="text-xs text-n-slate-11">
         {{
-          $t('AUTONOMIA_GUIDE.DONE.UNTIL', {
-            quando: quando(atual.expira_em),
-          })
+          semVolta.length
+            ? $t('AUTONOMIA_GUIDE.DONE.REST_UNTIL', {
+                quando: quando(atual.expira_em),
+              })
+            : $t('AUTONOMIA_GUIDE.DONE.UNTIL', {
+                quando: quando(atual.expira_em),
+              })
         }}
       </span>
     </div>

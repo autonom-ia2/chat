@@ -42,6 +42,16 @@ RSpec.describe Autonomia::Guide::Revisao do
     expect(tela['categorias'].first['conversas'].pluck('numero')).to eq([1])
   end
 
+  it 'o Guia recebe um exemplo de cada motivo antes de repetir, com o link de cada conversa', :aggregate_failures do
+    lidos = [resultado('Demora', 1), resultado('Demora', 2), resultado('Preço', 3).merge('mensagem' => 9, 'trecho' => 'caro')]
+    lido = revisao(resultados: lidos).para_o_guia(nil)
+
+    expect(lido['conversas'].pluck('conversation_id')).to eq([1, 3, 2])
+    expect(lido['conversas'].pluck('link')).to eq(["/app/accounts/#{account.id}/conversations/1",
+                                                   "/app/accounts/#{account.id}/conversations/3?messageId=9",
+                                                   "/app/accounts/#{account.id}/conversations/2"])
+  end
+
   it 'repete as categorias já dadas, da mais comum' do
     lidos = [resultado('B', 1), resultado('A', 2), resultado('A', 3)]
 
@@ -49,11 +59,11 @@ RSpec.describe Autonomia::Guide::Revisao do
   end
 
   describe 'ler as que faltam' do
-    it 'soma mais 300 a partir de onde parou e volta para a fila', :aggregate_failures do
+    it 'lê todas as que faltam a partir de onde parou e volta para a fila', :aggregate_failures do
       escolhida = revisao(ids: (1..400).to_a, posicao: 300, lidas: 300)
 
       expect(escolhida.continuar!).to be(true)
-      expect(escolhida).to have_attributes(status: 'na_fila', limite: 600, ate: 400)
+      expect(escolhida).to have_attributes(status: 'na_fila', limite: 5_300, ate: 400)
     end
 
     it 'recusa quando já leu tudo, ou enquanto ainda lê', :aggregate_failures do

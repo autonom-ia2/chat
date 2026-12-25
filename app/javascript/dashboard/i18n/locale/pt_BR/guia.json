@@ -5,6 +5,7 @@
     },
     "REVISAO": {
       "CABECALHO": "{titulo} · {de} a {ate}",
+      "RESPONDER": "Me responda com o que você leu nas conversas.",
       "CARREGANDO": "Carregando a revisão…",
       "NAO_CARREGOU": "Não consegui carregar a revisão. Confira se a internet está funcionando e toque em Tentar de novo.",
       "SESSAO_TERMINOU": "Sua sessão terminou. Recarregue a página para entrar de novo.",
@@ -175,6 +176,9 @@
       "IS_ON": "A automação \"{name}\" está ligada.",
       "UNTIL": "Dá para desfazer até {quando}",
       "CONFLICTS": "{count} mudança ficou como está porque alguém mexeu nela depois. | {count} mudanças ficaram como estão porque alguém mexeu nelas depois.",
+      "STAYS": "Não dá para desfazer",
+      "STEP_UNDONE": "Desfeito",
+      "REST_UNTIL": "O resto dá para desfazer até {quando}",
       "PARTIAL": "Parte disto foi apagada sem cópia e não volta.",
       "UNDO_FAILED": "Não consegui desfazer agora. Tente de novo em instantes.",
       "LIST_TITLE": "Feito pelo Guia",

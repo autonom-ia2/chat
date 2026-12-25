@@ -2907,6 +2907,174 @@
     "controller": "api/v1/accounts/tela_inicial#resumo",
     "parametros": []
   },
+  "v2/live_reports/conversation_metrics": {
+    "controller": "api/v2/accounts/live_reports#conversation_metrics",
+    "parametros": [
+      "group_by",
+      "team_id"
+    ]
+  },
+  "v2/live_reports/grouped_conversation_metrics": {
+    "controller": "api/v2/accounts/live_reports#grouped_conversation_metrics",
+    "parametros": [
+      "group_by",
+      "team_id"
+    ]
+  },
+  "v2/reports": {
+    "controller": "api/v2/accounts/reports#index",
+    "parametros": [
+      "business_hours",
+      "group_by",
+      "id",
+      "metric",
+      "since",
+      "timezone_offset",
+      "type",
+      "until"
+    ]
+  },
+  "v2/reports/agents": {
+    "controller": "api/v2/accounts/reports#agents",
+    "parametros": []
+  },
+  "v2/reports/bot_metrics": {
+    "controller": "api/v2/accounts/reports#bot_metrics",
+    "parametros": [
+      "since",
+      "until"
+    ]
+  },
+  "v2/reports/bot_summary": {
+    "controller": "api/v2/accounts/reports#bot_summary",
+    "parametros": [
+      "business_hours",
+      "group_by",
+      "id",
+      "since",
+      "timezone_offset",
+      "type",
+      "until"
+    ]
+  },
+  "v2/reports/conversation_traffic": {
+    "controller": "api/v2/accounts/reports#conversation_traffic",
+    "parametros": [
+      "timezone_offset"
+    ]
+  },
+  "v2/reports/conversations": {
+    "controller": "api/v2/accounts/reports#conversations",
+    "parametros": [
+      "page",
+      "type",
+      "user_id"
+    ]
+  },
+  "v2/reports/conversations_summary": {
+    "controller": "api/v2/accounts/reports#conversations_summary",
+    "parametros": []
+  },
+  "v2/reports/drilldown": {
+    "controller": "api/v2/accounts/reports#drilldown",
+    "motivos": [
+      "params inteiro repassado a Reports::DrilldownTimestampValidator.valid?"
+    ]
+  },
+  "v2/reports/first_response_time_distribution": {
+    "controller": "api/v2/accounts/reports#first_response_time_distribution",
+    "parametros": [
+      "since",
+      "until"
+    ]
+  },
+  "v2/reports/inbox_label_matrix": {
+    "controller": "api/v2/accounts/reports#inbox_label_matrix",
+    "parametros": [
+      "inbox_ids",
+      "label_ids",
+      "since",
+      "until"
+    ]
+  },
+  "v2/reports/inboxes": {
+    "controller": "api/v2/accounts/reports#inboxes",
+    "parametros": []
+  },
+  "v2/reports/labels": {
+    "controller": "api/v2/accounts/reports#labels",
+    "parametros": []
+  },
+  "v2/reports/outgoing_messages_count": {
+    "controller": "api/v2/accounts/reports#outgoing_messages_count",
+    "parametros": [
+      "group_by",
+      "since",
+      "until"
+    ]
+  },
+  "v2/reports/summary": {
+    "controller": "api/v2/accounts/reports#summary",
+    "parametros": [
+      "business_hours",
+      "group_by",
+      "id",
+      "since",
+      "timezone_offset",
+      "type",
+      "until"
+    ]
+  },
+  "v2/reports/teams": {
+    "controller": "api/v2/accounts/reports#teams",
+    "parametros": []
+  },
+  "v2/summary_reports/agent": {
+    "controller": "api/v2/accounts/summary_reports#agent",
+    "parametros": [
+      "business_hours",
+      "since",
+      "until"
+    ]
+  },
+  "v2/summary_reports/channel": {
+    "controller": "api/v2/accounts/summary_reports#channel",
+    "parametros": [
+      "business_hours",
+      "since",
+      "until"
+    ]
+  },
+  "v2/summary_reports/inbox": {
+    "controller": "api/v2/accounts/summary_reports#inbox",
+    "parametros": [
+      "business_hours",
+      "since",
+      "until"
+    ]
+  },
+  "v2/summary_reports/label": {
+    "controller": "api/v2/accounts/summary_reports#label",
+    "parametros": [
+      "business_hours",
+      "since",
+      "until"
+    ]
+  },
+  "v2/summary_reports/team": {
+    "controller": "api/v2/accounts/summary_reports#team",
+    "parametros": [
+      "business_hours",
+      "since",
+      "until"
+    ]
+  },
+  "v2/year_in_review": {
+    "controller": "api/v2/accounts/year_in_reviews#show",
+    "parametros": [
+      "year"
+    ]
+  },
   "vendas_no_direct": {
     "controller": "api/v1/accounts/vendas_no_direct#index",
     "parametros": []

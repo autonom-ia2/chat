@@ -330,6 +330,7 @@ const {
   abrirConversa,
   reabrirConversaAtual,
   abrirDoHistorico: abrirConversaDoHistorico,
+  acompanharConclusao,
   resetConversation,
   conversaApagada,
   recomecar,
@@ -1071,6 +1072,7 @@ const classeDoPainel = computed(() =>
                 v-if="item.revisao"
                 class="ms-9"
                 :revisao-id="item.revisao.id"
+                @concluiu="acompanharConclusao"
               />
               <!-- #4253 — o que só a mão da pessoa faz, como ler o QR Code do WhatsApp. -->
               <GuideNaConversa

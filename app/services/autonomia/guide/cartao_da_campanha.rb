@@ -41,7 +41,8 @@ class Autonomia::Guide::CartaoDaCampanha
   # que falta e o botão que leva ao conserto no lugar do "Sim". `campanha` é o nome que a frase com o número não diz: a
   # memória do Guia guarda os dois (`Memorias::Linha`).
   def decisao
-    { frase: frase, campanha: (@lida.nome if frase && pessoas), alcance: alcance, volta: @lida.volta, conserto: conserto, marcada: marcada }.compact
+    { frase: frase, campanha: (@lida.nome if frase && pessoas), alcance: alcance, volta: @lida.volta, conserto: conserto, marcada: marcada,
+      vencida: (true if @lida.envia? && @lida.vencida?) }.compact
   end
 
   # As linhas, já com o rótulo. O que não deu para saber não vira linha, e o que a frase já diz não se repete.

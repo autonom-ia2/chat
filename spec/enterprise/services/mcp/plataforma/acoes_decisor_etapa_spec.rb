@@ -1,15 +1,15 @@
 require 'rails_helper'
 
-# #858 etapa 2 — a mesma garantia das regras vale para as automações de etapa do CRM: deixar ligada uma
+# #858 etapa 2 — a mesma garantia das regras vale, no app conectado, para as automações de etapa do CRM: deixar ligada uma
 # automação com Decisor não tem desfazer (ela já agiu) e pede a confirmação da pessoa.
-RSpec.describe Autonomia::Guide::Acoes do
+RSpec.describe Mcp::Plataforma::Acoes do
   let(:conta_e_admin) { create_account_and_user }
   let(:conta) { conta_e_admin.first }
   let(:admin) { conta_e_admin.last }
   let(:etapa) { create_crm_pipeline(account: conta, user: admin).last }
   let(:decisor) { create(:autonomia_decisor, account: conta, leituras: %w[card]) }
   let(:passo_do_decisor) { { action_type: 'perguntar_ao_decisor', action_config: { decisor_id: decisor.id, chave_que_segue: 'sim' } } }
-  let(:acoes) { described_class.new(account: conta, user: admin) }
+  let(:acoes) { described_class.new(app_name: 'App', account: conta, user: admin) }
 
   def automacao(enabled:)
     conta.crm_stage_automations.create!(pipeline: etapa.pipeline, stage: etapa, name: 'Grande', trigger_event: :on_enter, enabled: enabled)

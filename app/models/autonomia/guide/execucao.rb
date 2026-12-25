@@ -76,9 +76,10 @@ class Autonomia::Guide::Execucao < ApplicationRecord
   # #4083 — o passo entra antes de a ação rodar, com `ok` vazio, e recebe o desfecho depois. Se o processo cair no
   # meio, a retomada sabe que aquele passo pode ou não ter acontecido. `marca`: a ação e os dados dela, resumidos.
   # `alvo`: o cliente em que ela toca (`AlvoDoPasso`), ou nil. `item`: o da tarefa longa.
-  def comecar_passo(acao:, frase:, marca: nil, alvo: nil, item: nil)
+  # `sem_volta`: o desfazer não alcança.
+  def comecar_passo(acao:, frase:, marca: nil, alvo: nil, item: nil, sem_volta: false) # rubocop:disable Metrics/ParameterLists
     self.passos = passos + [{ 'acao' => acao.to_s, 'frase' => frase.to_s, 'ok' => nil, 'registro' => nil,
-                              'marca' => marca, 'alvo' => alvo, 'item' => item }]
+                              'marca' => marca, 'alvo' => alvo, 'item' => item, **(sem_volta ? { 'sem_volta' => true } : {}) }]
     save!
     passos.size - 1
   end
@@ -87,6 +88,9 @@ class Autonomia::Guide::Execucao < ApplicationRecord
     self.passos = passos.each_with_index.map { |passo, i| i == indice ? passo.merge('ok' => feito, 'registro' => registro) : passo }
     save!
   end
+
+  # O que foi feito e o desfazer não alcança.
+  def sem_volta? = passos.any? { |passo| passo['ok'] && passo['sem_volta'] }
 
   def passos_terminados = passos.reject { |passo| passo['ok'].nil? }
 
@@ -138,7 +142,7 @@ class Autonomia::Guide::Execucao < ApplicationRecord
 
   # O que a tela mostra embaixo da resposta e na lista "Feito pelo Guia".
   def resumo
-    { 'id' => id, 'passos' => passos_terminados.map { |passo| passo.slice('acao', 'frase', 'ok', 'registro') },
+    { 'id' => id, 'passos' => passos_terminados.map { |passo| passo.slice('acao', 'frase', 'ok', 'registro', 'sem_volta') },
       'pendencias' => pendencias, 'desfazivel' => desfazivel?,
       'desfeita_em' => desfeita_em&.iso8601, 'expira_em' => expira_em.iso8601,
       'criada_em' => created_at.iso8601,

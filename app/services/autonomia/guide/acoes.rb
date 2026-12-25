@@ -58,6 +58,9 @@ class Autonomia::Guide::Acoes
 
   def self.fora_do_catalogo?(acao) = so_na_tela?(acao) || ENCANAMENTO.include?(acao.to_s)
 
+  # O que não se lê. Fazer e ler são listas diferentes: o que só a mão da pessoa faz, o Guia ainda vê (#4082).
+  def self.fora_da_leitura?(recurso) = ::Autonomia::Guide::ForaDaLeitura.include?(recurso)
+
   def self.so_na_tela?(acao) = lista_so_na_tela.key?(acao.to_s)
 
   # Os apps conectados têm a deles (`Mcp::Plataforma::Acoes`).
@@ -107,9 +110,12 @@ class Autonomia::Guide::Acoes
   # O caderno alcança o que esta ação faz? Os apps conectados perguntam também pelo que o corpo faz (`dados`).
   def desfazivel?(acao, _dados = nil) = SEM_DESFAZER.exclude?(acao.to_s)
 
-  # O que falta na campanha antes de mandar (número, público, mensagem), como o cartão diria; nil quando está inteira.
+  # O que falta na campanha antes de mandar (número, público, mensagem, uma hora que ainda vai chegar); nil quando está inteira.
   def o_que_falta(acao, dados)
-    descrever(acao, dados)[:conserto] if ::Autonomia::Guide::CartaoDaCampanha::LEITORES.key?(acao.to_s)
+    return unless ::Autonomia::Guide::CartaoDaCampanha::LEITORES.key?(acao.to_s)
+
+    descricao = descrever(acao, dados)
+    descricao[:conserto] || ({ falta: traduzir('campanha.conserto.hora.falta') } if descricao[:vencida])
   end
 
   # O texto que a pessoa lê ANTES de confirmar. Sem isso não há confirmação
