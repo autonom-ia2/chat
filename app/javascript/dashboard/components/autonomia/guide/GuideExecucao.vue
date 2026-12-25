@@ -106,6 +106,7 @@ const pausadas = computed(() =>
 // #4085: a campanha que ficou marcada, como ela está na conta. No lugar do Desfazer, o cancelar. A do cartão é a única
 // dele; a que a pessoa pediu direto (#4082) vem no passo, e pode haver mais de uma.
 const campanhaDe = passo => passo.campanha || atual.value.campanha;
+const temBotao = campanha => Boolean(campanha?.cancela || campanha?.tela);
 const naoVai = passo =>
   ['cancelada', 'apagada'].includes(campanhaDe(passo)?.situacao);
 const parou = passo =>
@@ -293,7 +294,7 @@ const desfazer = async () => {
             {{ situacaoDe(passo) }}
           </span>
           <BotoesDaCampanha
-            v-if="passo.campanha"
+            v-if="temBotao(passo.campanha)"
             :campanha="passo.campanha"
             :cancelando="cancelando === passo.campanha"
             :ocupado="ocupado"
@@ -402,7 +403,7 @@ const desfazer = async () => {
       {{ erro }}
     </p>
     <BotoesDaCampanha
-      v-if="atual.campanha"
+      v-if="temBotao(atual.campanha)"
       :campanha="atual.campanha"
       :cancelando="cancelando === atual.campanha"
       :ocupado="ocupado"

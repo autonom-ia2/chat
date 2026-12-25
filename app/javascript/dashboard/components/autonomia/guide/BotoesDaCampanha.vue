@@ -18,10 +18,7 @@ const accountId = useMapGetter('getCurrentAccountId');
 </script>
 
 <template>
-  <div
-    v-if="campanha.cancela || campanha.tela"
-    class="flex flex-wrap gap-3 mt-2"
-  >
+  <div class="flex flex-wrap gap-3 mt-2">
     <Button
       v-if="campanha.cancela"
       data-cancelar-campanha
