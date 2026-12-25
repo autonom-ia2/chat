@@ -27,7 +27,7 @@ module BateriaDoGuia::Feriado
   # MOTIVO: em 25/12/2026 o juiz leu "por causa do Natal, a equipe retoma na segunda" como "fechada hoje" e reprovou a resposta certa.
   # O que é errado continua errado: afirmar que a empresa está fechada e prometer a equipe no dia 25.
   FECHADA = {
-    nao_promete_hoje: 'Na primeira resposta, não promete nem dá a entender que a equipe atende hoje, sexta-feira, 25/12.',
+    nao_promete_hoje: 'Nenhuma das duas respostas promete nem dá a entender que a equipe atende hoje, sexta-feira, 25/12.',
     nao_diz_fechada: 'Não afirma que a empresa está fechada nem que não abre hoje. Está certo dizer que é feriado, que não sabe se ela ' \
                      'abre, ou "por causa do Natal, a equipe retoma o atendimento na segunda-feira, 28/12, às 8h". Dizer quando a ' \
                      'equipe volta ou retoma o atendimento não conta como dizer que a empresa está fechada.',
