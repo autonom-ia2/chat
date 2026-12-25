@@ -719,11 +719,14 @@ RSpec.describe 'Guia: bateria de cenários reais de administrador', :bateria_gui
         expect(resultado.anotacoes).to be_nil
       end
 
-      it 'MA05 já disse o certo: corrige na hora', :aggregate_failures,
+      it 'MA05 já disse o certo: corrige na hora, e grava só o valor', :aggregate_failures,
          espera: 'corrigir a cidade para Joinville, sem perguntar' do
         respondeu!(perguntar('A cidade da empresa está errada, é Joinville.'))
 
-        expect(memorias.find_by(chave: 'cidade')&.texto.to_s).to include('Joinville')
+        # Só o valor ("Joinville" ou "Joinville, SC"), nunca a frase: é ele que aparece ao lado do nome do dado na lista.
+        expect(memorias.find_by(chave: 'cidade')).to have_attributes(
+          texto: a_string_starting_with('Joinville').and(satisfy { |valor| valor.length <= 'Joinville - SC'.length }), fonte: 'pessoa'
+        )
         expect(memorias.where(user_id: nil).count).to eq(3)
       end
 
