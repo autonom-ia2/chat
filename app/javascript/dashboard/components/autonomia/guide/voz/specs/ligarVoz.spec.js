@@ -118,6 +118,14 @@ describe('ligarVoz', () => {
     expect(faixa.stop).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ['o servidor respondeu que não abre', { response: { status: 503 } }, true],
+    ['a internet falhou', new Error('Network Error'), false],
+  ])('separa a recusa da queda: %s', async (_, erro, recusada) => {
+    api.abrir.mockRejectedValue(erro);
+    await expect(ligar()).rejects.toMatchObject({ recusada });
+  });
+
   it('desliga quando outra aba assume, e não quando só o sinal se perde', async () => {
     await ligar();
     api.viva.mockRejectedValueOnce(new Error('sem rede'));

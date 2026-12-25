@@ -130,10 +130,10 @@ export const ligarVoz = async ({
 
   sinal?.addEventListener('abort', () => acabar(FIM.PESSOA));
 
-  const falhar = fim => {
+  const falhar = (fim, recusada) => {
     acabou = true;
     soltar();
-    throw Object.assign(new Error(fim), { fim });
+    throw Object.assign(new Error(fim), { fim, recusada });
   };
 
   const cuidarDoSom = () => {
@@ -248,8 +248,9 @@ export const ligarVoz = async ({
     document.addEventListener('visibilitychange', manterAcesa);
     await manterAcesa();
     if (acabou) return null;
-  } catch {
-    return acabou ? null : falhar(FIM.CAIU);
+  } catch (erro) {
+    // `recusada`: o servidor respondeu que não abre, e não foi a internet.
+    return acabou ? null : falhar(FIM.CAIU, Boolean(erro.response));
   }
 
   return {

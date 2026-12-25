@@ -21,6 +21,7 @@ export const MICROFONE = {
   LIVRE: 'livre',
   DESLIGADO: 'desligado',
   PASSOS: 'passos', // o navegador não pergunta de novo: só ela liga, nos ajustes dele
+  SEM_VOZ: 'sem_voz', // o microfone abriu, mas a voz não: a conversa segue por escrito
 };
 
 const PARADA = [SITUACOES.DESLIGADA, SITUACOES.FIM];
@@ -28,6 +29,9 @@ const SEM_VOZ = [SITUACOES.CAIU, SITUACOES.PAUSA, SITUACOES.LIGANDO];
 const ESPERA_PELA_PERGUNTA_MS = 400;
 const RELIGAR_MS = [1000, 2000, 4000, 8000, 15000, 30000];
 const FIM_NA_TELA_MS = 10000;
+// Seguidas. Menos que isso pode ser um tropeço do servidor; daí em diante, esperar não adianta. Quem já conversava espera
+// mais: meio minuto.
+const MAX_RECUSAS = { AO_LIGAR: 3, NA_VOLTA: RELIGAR_MS.length };
 
 const NO_SEGREDO =
   'A pessoa vai digitar uma senha ou chave na tela, e você não está ouvindo. Diga em uma frase para digitar no campo da tela e que, se precisar de ajuda, é só tocar em Voltar a falar.';
@@ -53,7 +57,7 @@ const estado = reactive({
   ...INICIAL,
   emLigacao: false,
   microfone: MICROFONE.LIVRE,
-  // Quantas vezes ela tentou e o microfone não abriu.
+  // Quantas vezes ela tentou e o microfone ou a voz não abriu.
   recusas: 0,
   // O que o Guia está fazendo no pedido em curso, na mesma frase do painel.
   passo: '',
@@ -72,6 +76,8 @@ let conversa = 0;
 let ligacao = null;
 let tentando = null;
 let tentativas = 0;
+let recusadas = 0;
+let maxRecusas = MAX_RECUSAS.AO_LIGAR;
 let relogio = null;
 let pedidos = 0;
 // O que ela pediu e ainda não chegou ao Guia: { pedido, lugar, antes }, com a tela em que ela pediu e, se já tentou ir, a
@@ -113,6 +119,8 @@ const comecar = situacao => {
   conversa += 1;
   clearTimeout(relogio);
   tentativas = 0;
+  recusadas = 0;
+  maxRecusas = MAX_RECUSAS.AO_LIGAR;
   Object.assign(estado, INICIAL, {
     situacao,
     escrevendo: estado.escrevendo,
@@ -241,6 +249,14 @@ const acabou = fim => {
     Object.assign(estado, { situacao: SITUACOES.PAUSA, quem: null, frase: '' });
 };
 
+// A conversa segue no Guia escrito, com um recado no fim dela.
+const seguirPorEscrito = microfone => {
+  desligar();
+  estado.microfone = microfone;
+  estado.recusas += 1;
+  motor.abrirPainel();
+};
+
 // Ela está digitando uma senha ou chave: ninguém ouve, nem se a voz acabou de ligar ou de voltar.
 const calarNoSegredo = () => {
   estado.situacao = SITUACOES.SEGREDO;
@@ -277,14 +293,20 @@ const ligar = async saudacao => {
       return false;
     }
     tentativas = 0;
+    recusadas = 0;
+    maxRecusas = MAX_RECUSAS.NA_VOLTA;
     if (estado.segredo) calarNoSegredo();
     else {
       estado.situacao = SITUACOES.LIGADA;
       ouvir(true);
     }
     return true;
-  } catch {
-    if (daLigacao()) cair();
+  } catch ({ recusada }) {
+    if (!daLigacao()) return false;
+    recusadas = recusada ? recusadas + 1 : 0;
+    if (recusadas >= maxRecusas && !estado.segredo)
+      seguirPorEscrito(MICROFONE.SEM_VOZ);
+    else cair();
     return false;
   } finally {
     if (tentando === minha) tentando = null;
@@ -340,11 +362,10 @@ const microfoneLiberado = async () => {
 };
 
 const semMicrofone = () => {
-  const jaTentou = estado.microfone !== MICROFONE.LIVRE;
-  desligar();
-  estado.microfone = jaTentou ? MICROFONE.PASSOS : MICROFONE.DESLIGADO;
-  estado.recusas += 1;
-  motor.abrirPainel();
+  const jaTentou = [MICROFONE.DESLIGADO, MICROFONE.PASSOS].includes(
+    estado.microfone
+  );
+  seguirPorEscrito(jaTentou ? MICROFONE.PASSOS : MICROFONE.DESLIGADO);
 };
 
 const conversar = async () => {
@@ -423,7 +444,7 @@ const voltarAFalar = () => {
 // Um de cada vez, na ordem em que ela escreveu. Outra conta ou conversa nova troca a fila, e esta para.
 const mandarGuardados = async () => {
   const fila = guardados;
-  if (mandando === fila) return;
+  if (!fila.length || mandando === fila) return;
   mandando = fila;
   const seguinte = async () => {
     if (fila !== guardados || !fila.length || semInternet()) return;
@@ -500,6 +521,8 @@ window.addEventListener('online', () => {
 
 export const useVozDoGuia = () => ({
   estado: readonly(estado),
+  // O que ela disse sem internet ainda não saiu, ou não teve resposta.
+  pedidoACaminho: () => guardados.length > 0 || mandando === guardados,
   esquecerGuardados,
   // Quem faz: { perguntar, lugar, conversaId, idioma, abrirPainel, fecharPainel }.
   ligarMotor: novo => {

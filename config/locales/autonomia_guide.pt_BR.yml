@@ -334,6 +334,9 @@ pt_BR:
             feita_no_horario: 'Pronto. A campanha começa a sair quando abrir o horário de envio da sua conta.'
             sem_volta: 'Se mandar agora, não dá mais para cancelar.'
             para_no_meio: 'Se mandar agora, só dá para cancelar para quem ainda não recebeu.'
+            sem_a_frase:
+              sem_volta: 'A hora marcada já passou. Se mandar agora, vai para %{pessoas} e não dá mais para cancelar.'
+              para_no_meio: 'A hora marcada já passou. Se mandar agora, vai para %{pessoas} e só dá para cancelar para quem ainda não recebeu.'
         falta_o_publico: 'Falta escolher quem vai receber.'
         hoje_ninguem: 'Hoje ninguém receberia esta campanha.'
         falta_a_mensagem: 'Falta preencher uma parte da mensagem.'

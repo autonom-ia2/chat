@@ -49,8 +49,11 @@ export const usePonteDaVoz = ({
 
   const esperar = pedido =>
     new Promise((resolver, naoDeu) => {
+      const { idDoEnvio, pedidoDaPergunta } =
+        messages[posicaoDe(pedido.mensagem)];
       esperando.push(
         Object.assign(pedido, {
+          numero: idDoEnvio || pedidoDaPergunta,
           quedas: estado.quedas,
           resolver,
           recusar: naoDeu,
@@ -180,6 +183,16 @@ export const usePonteDaVoz = ({
     !primeira ||
     posicaoDe(primeira) >= 0 ||
     Boolean(conversa && conversa === store.conversaAtual());
+  // Reaberta, a pergunta dela está em outro balão, com o mesmo número: a voz continua esperando a resposta.
+  const reencontrar = () =>
+    esperando
+      .filter(({ mensagem }) => posicaoDe(mensagem) < 0)
+      .forEach(pedido => {
+        const mesma = messages.find(
+          item => pedido.numero && item.pedidoDaPergunta === pedido.numero
+        );
+        if (mesma) pedido.mensagem = mesma.id;
+      });
   let conversaVista = store.conversaAtual();
   let vistas = new Set(messages.map(item => item.id));
   watch(
@@ -193,6 +206,7 @@ export const usePonteDaVoz = ({
       const novas = messages.filter(item => !vistas.has(item.id));
       const [primeira] = vistas;
       if (!mesmaConversa(primeira, conversaVista)) esquecerGuardados();
+      else reencontrar();
       conversaVista = store.conversaAtual();
       vistas = new Set(messages.map(item => item.id));
       // A conversa da tela mudou: ninguém mais vai responder ao que era da outra.

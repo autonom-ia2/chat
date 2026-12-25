@@ -394,6 +394,36 @@ describe('usePonteDaVoz', () => {
       expect(esquecerGuardados).toHaveBeenCalledTimes(1);
     });
 
+    it('a pergunta em curso continua dela: a voz conta a resposta, uma vez só', async () => {
+      const espera = estadoDe(pedir('Quantos vão receber?'));
+      await flushPromises();
+      const turno = {
+        pedido_id: store.messages[1].idDoEnvio,
+        pergunta: 'Quantos vão receber?',
+        status: 'pending',
+      };
+      store.hidratar({ id: 9, turnos: [turno] }, {});
+      await flushPromises();
+      guiaDiz('Vão 300 pessoas.', { pedidoId: turno.pedido_id });
+      await flushPromises();
+      expect(espera.texto).toBe('Vão 300 pessoas.');
+      expect(aoResponder).toHaveBeenCalledTimes(1);
+    });
+
+    it('a resposta que já veio com a conversa reaberta também é contada', async () => {
+      const espera = estadoDe(pedir('Quantos vão receber?'));
+      await flushPromises();
+      const turno = {
+        pedido_id: store.messages[1].idDoEnvio,
+        pergunta: 'Quantos vão receber?',
+        status: 'done',
+        resposta: 'Vão 300 pessoas.',
+      };
+      store.hidratar({ id: 9, turnos: [turno] }, {});
+      await flushPromises();
+      expect(espera.texto).toBe('Vão 300 pessoas.');
+    });
+
     it('o que esperava a vez vai', async () => {
       podeEnviar.value = false;
       pedir('Cria um funil');

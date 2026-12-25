@@ -66,6 +66,7 @@ const {
   entrouNoSegredo,
   saiuDoSegredo,
   segredoErrado,
+  pedidoACaminho,
 } = useVozDoGuia();
 
 const visivel = computed(() => estado.situacao !== SITUACOES.DESLIGADA);
@@ -202,6 +203,8 @@ const contarDoCartao = recado => {
   // Com a voz caída ninguém ouviu: ela apresenta o cartão quando volta.
   if (estado.situacao === SITUACOES.LIGADA) apresentacao = '';
 };
+// Onde a conversa estava quando o cartão perguntou de novo: { cartao, ate }.
+let perguntou = null;
 // Falta algo na campanha: a voz pergunta o que falta, e não pede o "sim".
 const conserto = computed(() => proposta.value?.acao.descricao.conserto);
 const contarOQueFalta = () => {
@@ -286,6 +289,14 @@ watch([painelAberto, painelNaTela, lugarDaLigacao], (_, [, , haviaLigacao]) => {
   }
   if (esperaOToque.value) contarOndeToca();
 });
+// Ela já respondeu ao que falta: o pedido espera para sair, ou o Guia ainda trabalha nele.
+const jaRespondeu = () =>
+  Boolean(conserto.value) &&
+  (pedidoACaminho() ||
+    (perguntou?.cartao === proposta.value.id &&
+      store.messages.some(
+        ({ id, message_type: quem }) => quem === 'user' && id > perguntou.ate
+      )));
 // A voz que volta da pausa ou de uma queda é outra sessão, e não sabe do cartão que ficou esperando.
 watch(
   () => estado.situacao,
@@ -293,7 +304,8 @@ watch(
     if (
       agora === SITUACOES.LIGADA &&
       [SITUACOES.LIGANDO, SITUACOES.CAIU].includes(antes) &&
-      esperaOToque.value
+      esperaOToque.value &&
+      !jaRespondeu()
     )
       contarOndeToca();
   }
@@ -380,7 +392,10 @@ const contarDesfecho = item => {
   const resultado = item.acaoResultado;
   if (!resultado) {
     // Os botões do cartão trocaram, e a pergunta agora é outra.
-    if (esperaOToque.value && conserto.value?.agora) contarOndeToca();
+    if (esperaOToque.value && conserto.value?.agora) {
+      perguntou = { cartao: item.id, ate: store.messages.at(-1).id };
+      contarOndeToca();
+    }
     return;
   }
   // Com outra ação já esperando resposta, a voz só conta: duas perguntas juntas confundem.

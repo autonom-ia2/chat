@@ -426,22 +426,6 @@ const botaoBaixo = item =>
   item.acao.descricao.conserto?.agora &&
   '[@container(max-height:339.98px)]:min-h-11';
 
-// O que a pessoa precisa saber antes do "Sim". A campanha diz o dela: quantas
-// pessoas recebem, o que falta ou até quando dá para cancelar.
-const antesDoSim = item => {
-  const { alcance, volta, conserto, aviso: avisado } = item.acao.descricao;
-  const aviso = chave => t(`AUTONOMIA_GUIDE.ACTION_CARD.${chave}`);
-  const juntar = (...frases) => frases.filter(Boolean).join(' ');
-  if (conserto) return conserto.falta;
-  if (item.acaoEstado !== 'cancelada')
-    return juntar(
-      alcance,
-      volta || (avisado && apaga(item) ? null : aviso('NO_UNDO'))
-    );
-  // Sem o alcance: "Vai para 640 pessoas" logo depois do "Não" parece que vai sair.
-  return aviso(volta ? 'AFTER_NO' : 'NO_UNDO_AFTER_NO');
-};
-
 const { telasValidas, layoutMultiplo, chaveDaTela, navigateTo, abrirArtigo } =
   useNavegacaoDoGuia({
     semTelas: () => props.semTelas,
@@ -521,6 +505,28 @@ const poucoEspaco = computed(
   () => isSmallScreen.value && digitando.value && confirmandoPorVoz.value
 );
 const soOEssencial = item => poucoEspaco.value && campanhaAEspera(item);
+
+// O que a pessoa precisa saber antes do "Sim". A campanha diz o dela: quantas
+// pessoas recebem, o que falta ou até quando dá para cancelar.
+const antesDoSim = item => {
+  const { alcance, volta, conserto, aviso: avisado } = item.acao.descricao;
+  const aviso = chave => t(`AUTONOMIA_GUIDE.ACTION_CARD.${chave}`);
+  const juntar = (...frases) => frases.filter(Boolean).join(' ');
+  // A frase com a quantidade sai com o teclado aberto, e ao retomar a campanha ela nem a traz.
+  if (conserto)
+    return (
+      ((alcance || soOEssencial(item)) && conserto.sem_a_frase) ||
+      conserto.falta
+    );
+  if (item.acaoEstado !== 'cancelada')
+    return juntar(
+      alcance,
+      volta || (avisado && apaga(item) ? null : aviso('NO_UNDO'))
+    );
+  // Sem o alcance: "Vai para 640 pessoas" logo depois do "Não" parece que vai sair.
+  return aviso(volta ? 'AFTER_NO' : 'NO_UNDO_AFTER_NO');
+};
+
 // Uma frase comprida rola por dentro: o que ela precisa saber antes do "Sim" continua à vista.
 const alturaDaFrase = item =>
   soOEssencial(item) && [
@@ -646,7 +652,8 @@ const convidaAEscrever = computed(() => {
   const temBotao =
     [SITUACOES.DESLIGADA, SITUACOES.FIM].includes(voz.situacao) &&
     !voz.emLigacao;
-  return temBotao && voz.microfone !== MICROFONE.DESLIGADO
+  return temBotao &&
+    ![MICROFONE.DESLIGADO, MICROFONE.SEM_VOZ].includes(voz.microfone)
     ? t('GUIA_VOZ.PAINEL.OU_ESCREVA')
     : t('GUIA_VOZ.PAINEL.ESCREVA');
 });

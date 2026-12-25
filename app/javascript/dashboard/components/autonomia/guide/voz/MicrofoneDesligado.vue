@@ -1,13 +1,14 @@
 <script setup>
 import { computed } from 'vue';
-import { I18nT } from 'vue-i18n';
+import { I18nT, useI18n } from 'vue-i18n';
 import { MICROFONE, useVozDoGuia } from './useVozDoGuia';
 import GuideResposta from '../GuideResposta.vue';
 import GuideUserMessage from '../GuideUserMessage.vue';
 import { usePrimeiroNome } from './usePrimeiroNome';
 
-// O microfone não foi liberado (#4086): a conversa segue por escrito, e o caminho para ligar está aqui. Os passos só
-// aparecem quando o navegador não pergunta de novo, com os nomes que estão na tela do aparelho dela.
+// O microfone não foi liberado, ou a voz não abriu (#4086): a conversa segue por escrito, e o caminho para ligar está
+// aqui. Os passos só aparecem quando o navegador não pergunta de novo, com os nomes que estão na tela do aparelho dela.
+const { t } = useI18n();
 const { estado } = useVozDoGuia();
 const nome = usePrimeiroNome();
 
@@ -22,6 +23,13 @@ const icone = ehIphone
   ? 'i-lucide-text-align-start'
   : 'i-lucide-sliders-horizontal';
 const mostraPassos = computed(() => estado.microfone === MICROFONE.PASSOS);
+const recado = computed(() => {
+  if (estado.microfone === MICROFONE.SEM_VOZ)
+    return t('GUIA_VOZ.MICROFONE.SEM_VOZ');
+  return nome.value
+    ? t('GUIA_VOZ.MICROFONE.DESLIGADO', { nome: nome.value })
+    : t('GUIA_VOZ.MICROFONE.DESLIGADO_SEM_NOME');
+});
 </script>
 
 <template>
@@ -30,13 +38,7 @@ const mostraPassos = computed(() => estado.microfone === MICROFONE.PASSOS);
     data-microfone-desligado
     class="flex flex-col gap-4 w-full"
   >
-    <GuideResposta
-      :message="{
-        content: nome
-          ? $t('GUIA_VOZ.MICROFONE.DESLIGADO', { nome })
-          : $t('GUIA_VOZ.MICROFONE.DESLIGADO_SEM_NOME'),
-      }"
-    />
+    <GuideResposta :message="{ content: recado }" />
     <template v-if="mostraPassos">
       <GuideUserMessage
         :item="{ texto: $t('GUIA_VOZ.LIGAR_MICROFONE') }"

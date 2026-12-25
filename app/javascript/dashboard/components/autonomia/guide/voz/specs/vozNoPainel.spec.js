@@ -432,6 +432,22 @@ describe('a conversa por voz no painel do Guia', () => {
     expect(naTela('[aria-label="AUTONOMIA_GUIDE.VOICE.START"]')).not.toBeNull();
   });
 
+  it('a voz que não abre leva ao Guia escrito, com o recado e o campo pronto', async () => {
+    vi.useFakeTimers();
+    falso.ligarVoz.mockRejectedValue(
+      Object.assign(new Error('caiu'), { recusada: true })
+    );
+    await conversar();
+    await vi.advanceTimersByTimeAsync(3000);
+    vi.useRealTimers();
+    await flushPromises();
+    expect(estado.situacao).toBe('desligada');
+    expect(naTela('[data-barra-da-voz]')).toBeNull();
+    expect(naTela('[data-microfone-desligado]')).not.toBeNull();
+    expect(naTela('[data-conversar]').className).not.toContain('bg-n-blue-11');
+    expect(naTela('textarea').placeholder).toBe('GUIA_VOZ.PAINEL.ESCREVA');
+  });
+
   it('Conversar tira o painel da frente e põe a barra', async () => {
     await conversar();
     expect(estado.situacao).toBe('ligada');
@@ -1065,14 +1081,18 @@ describe('a conversa por voz no painel do Guia', () => {
             rotulo: 'Escolher quem recebe',
             pedido: 'Quero escolher quem recebe a campanha "Ano novo".',
           };
-          await tocarTarde({
+          const campanha = title => ({
             ...CAMPANHA,
+            dados: { corpo: { title } },
+          });
+          await tocarTarde({
+            ...campanha('Natal'),
             fila: {
               posicao: 1,
               total: 2,
               proximas: [
                 {
-                  ...CAMPANHA,
+                  ...campanha('Ano novo'),
                   pedido_id: 'p2',
                   descricao: { frase: 'Mandar?', conserto: semPublico },
                   fila: { posicao: 2, total: 2 },
@@ -1088,6 +1108,21 @@ describe('a conversa por voz no painel do Guia', () => {
           await flushPromises();
           expect(doCartao(semPublico.rotulo)).toBeDefined();
 
+          // A nova hora é da primeira campanha, e não responde a quem recebe a segunda.
+          store.addUserMessage('Amanhã às 15h');
+          await flushPromises();
+          expect(doCartao(semPublico.rotulo)).toBeDefined();
+          store.addAssistantMessage({
+            content: 'Confira.',
+            acao: campanha('Natal'),
+            pedidoId: 'p3',
+          });
+          await flushPromises();
+          store.addUserMessage('Melhor às 16h');
+          await flushPromises();
+          expect(doCartao(semPublico.rotulo)).toBeDefined();
+
+          store.marcarAcao(store.messages.at(-2).id, 'feita', 'Agendada.');
           store.addUserMessage('Os clientes ativos');
           await flushPromises();
           expect(doCartao(semPublico.rotulo)).toBeUndefined();
@@ -1116,6 +1151,61 @@ describe('a conversa por voz no painel do Guia', () => {
           // Nem ficou outro à espera da resposta deste.
           expect(estado.guardou).toBe(false);
           olhar.mockRestore();
+        });
+
+        it.each([
+          ['escreveu a nova hora', () => store.addUserMessage('Às 15h')],
+          [
+            'na barra, sem internet, e o pedido ainda espera a vez',
+            () => {
+              store.abrirPendente(1, 'outra pergunta');
+              useVozDoGuia().escrever('Às 15h');
+            },
+          ],
+        ])(
+          'ela já respondeu (%s): a voz que volta não pergunta de novo',
+          async (_, responde) => {
+            useVozDoGuia().esquecerGuardados();
+            await tocarTarde();
+            passouOToqueDuplo();
+            const olhar = vi.spyOn(navigator, 'onLine', 'get');
+            await internet(olhar, false);
+            daVoz.aoAcabar('caiu');
+            await responde();
+            await flushPromises();
+            contar.mockClear();
+            await internet(olhar, true);
+            expect(estado.situacao).toBe('ligada');
+            expect(contar).not.toHaveBeenCalledWith(PERGUNTA);
+            useVozDoGuia().esquecerGuardados();
+            olhar.mockRestore();
+          }
+        );
+
+        it.each([
+          ['com o teclado aberto, no lugar da frase', undefined, true],
+          ['ao retomar, que não traz a frase', 'Vai para 640 pessoas.', false],
+        ])('para quantos vai fica à vista: %s', async (_, alcance, teclado) => {
+          const largura = window.innerWidth;
+          window.innerWidth = 390;
+          window.dispatchEvent(new Event('resize'));
+          await pedirCampanha({
+            ...CAMPANHA,
+            descricao: {
+              frase: 'Mandar?',
+              alcance,
+              conserto: { ...conserto, sem_a_frase: 'Vai para 640 pessoas.' },
+            },
+          });
+          const antesDoToque = () => naTela('[data-sem-desfazer]').textContent;
+          if (teclado) {
+            expect(antesDoToque()).not.toContain('640');
+            naTela('[data-escrever]').click();
+            await flushPromises();
+          }
+          expect(antesDoToque()).toContain('Vai para 640 pessoas.');
+          window.innerWidth = largura;
+          window.dispatchEvent(new Event('resize'));
         });
 
         it.each([

@@ -298,6 +298,62 @@ describe('useVozDoGuia', () => {
     expect(voz.estado.situacao).toBe('caiu');
   });
 
+  describe('o servidor recusa a voz', () => {
+    const recusa = Object.assign(new Error('caiu'), { recusada: true });
+
+    it('três vezes seguidas: para de tentar, solta o microfone e segue no Guia escrito', async () => {
+      ligarVoz.mockRejectedValue(recusa);
+      voz.conversar();
+      await flushPromises();
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(voz.estado.situacao).toBe('caiu');
+      expect(motor.abrirPainel).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(2000);
+      expect(voz.estado).toMatchObject({
+        situacao: 'desligada',
+        microfone: 'sem_voz',
+        recusas: 1,
+      });
+      expect(faixa.stop).toHaveBeenCalled();
+      expect(motor.abrirPainel).toHaveBeenCalledTimes(1);
+      await vi.advanceTimersByTimeAsync(60000);
+      expect(ligarVoz).toHaveBeenCalledTimes(3);
+
+      // Tocar em Conversar tenta de verdade, e o microfone negado agora é outro assunto.
+      pedirMicrofone.mockRejectedValue(new Error('negado'));
+      voz.conversar();
+      await flushPromises();
+      expect(voz.estado.microfone).toBe('desligado');
+    });
+
+    it('quem já conversava espera meio minuto: o servidor pode só estar trocando de versão', async () => {
+      voz.conversar();
+      await flushPromises();
+      ligarVoz.mockRejectedValue(recusa);
+      opcoes.aoAcabar('caiu');
+      await vi.advanceTimersByTimeAsync(1000 + 2000 + 4000 + 8000 + 15000);
+      expect(voz.estado.situacao).toBe('caiu');
+      await vi.advanceTimersByTimeAsync(30000);
+      expect(voz.estado).toMatchObject({
+        situacao: 'desligada',
+        microfone: 'sem_voz',
+      });
+    });
+
+    it('um tropeço no meio não conta: a voz volta', async () => {
+      ligarVoz
+        .mockRejectedValueOnce(recusa)
+        .mockRejectedValueOnce(recusa)
+        .mockRejectedValueOnce(new Error('caiu'))
+        .mockRejectedValueOnce(recusa);
+      voz.conversar();
+      await flushPromises();
+      await vi.advanceTimersByTimeAsync(1000 + 2000 + 4000 + 8000);
+      expect(voz.estado.situacao).toBe('ligada');
+      expect(motor.abrirPainel).not.toHaveBeenCalled();
+    });
+  });
+
   it('enquanto a voz não volta, o que ela escreve é feito e respondido na barra', async () => {
     ligarVoz.mockRejectedValue(new Error('caiu'));
     voz.conversar();

@@ -14,6 +14,8 @@ const parada = computed(
 );
 // Recusado uma vez, o botão pede de novo; nos passos, ela já sabe o que fazer e volta a ser "Conversar".
 const pedirDeNovo = computed(() => estado.microfone === MICROFONE.DESLIGADO);
+// A voz acabou de não abrir: dá para tentar outra vez, mas o caminho agora é escrever.
+const naoAbriu = computed(() => estado.microfone === MICROFONE.SEM_VOZ);
 </script>
 
 <template>
@@ -23,7 +25,7 @@ const pedirDeNovo = computed(() => estado.microfone === MICROFONE.DESLIGADO);
     data-conversar
     class="flex items-center justify-center w-full gap-2 mb-3 text-[1.0625rem] font-medium h-[3.25rem] rounded-2xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-n-blue-9"
     :class="
-      pedirDeNovo || discreto
+      pedirDeNovo || naoAbriu || discreto
         ? 'ring-1 ring-inset ring-n-strong bg-n-solid-1 text-n-slate-12'
         : 'bg-n-blue-11 text-white hover:bg-n-blue-12 dark:bg-n-blue-9 dark:text-n-slate-1 dark:hover:bg-n-blue-11'
     "

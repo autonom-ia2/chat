@@ -68,6 +68,7 @@
       "ESCREVA": "Escreva aqui"
     },
     "MICROFONE": {
+      "SEM_VOZ": "A voz não abriu agora. Pode escrever que eu faço do mesmo jeito.",
       "DESLIGADO": "Oi, {nome}! O microfone está desligado aqui. Pode escrever que eu faço do mesmo jeito.",
       "DESLIGADO_SEM_NOME": "Oi! O microfone está desligado aqui. Pode escrever que eu faço do mesmo jeito.",
       "DEPOIS": "Depois, toque em Conversar.",
