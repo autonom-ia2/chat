@@ -7,6 +7,8 @@
 class Autonomia::Guide::PassoDoSim
   # No diagnóstico do turno. O `execution_id` dele é o do que foi feito na resposta.
   NO_TURNO = 'execucao_do_sim'.freeze
+  # Ao lado dele: que a pessoa desfez, e no que deu. A execução some depois do prazo, e a conversa fica.
+  DESFEITO = 'sim_desfeito'.freeze
 
   # O que a tela põe no lugar do cartão feito, ou nil. A campanha que saiu segue no cartão dela: para quem, quando e a mensagem.
   # Depois do prazo de desfazer a execução some, e fica o que foi feito.
@@ -18,7 +20,15 @@ class Autonomia::Guide::PassoDoSim
     execucao = ::Autonomia::Guide::Execucao.find_by(id: id)
     return execucao.resumo_do_feito if execucao
 
-    { 'passos' => [{ 'acao' => acao['nome'], 'frase' => acao.dig('descricao', 'frase'), 'ok' => true }], 'vencida' => true }
+    { 'passos' => [{ 'acao' => acao['nome'], 'frase' => acao.dig('descricao', 'frase'), 'ok' => true }], 'vencida' => true,
+      **turno.diagnostico[DESFEITO].to_h }
+  end
+
+  # Chamado pelo `Desfazer`, na transação dele.
+  def self.desfeito(execucao)
+    marca = { DESFEITO => execucao.resumo.slice('desfeita_em', 'relatorio', 'pendencias') }
+    ::Autonomia::Guide::Turno.de(execucao.account, execucao.user).where('diagnostico ->> ? = ?', NO_TURNO, execucao.id.to_s)
+                             .update_all(['diagnostico = diagnostico || ?::jsonb', marca.to_json]) # rubocop:disable Rails/SkipsModelValidations
   end
 
   def self.campanha_que_saiu?(acao)

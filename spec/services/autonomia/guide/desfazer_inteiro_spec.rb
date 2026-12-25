@@ -70,6 +70,16 @@ RSpec.describe 'Desfazer inteiro do Guia' do
       end
     end
 
+    it 'a devolução interrompida se completa quando o job roda de novo' do
+      mudanca = gravando { etiqueta.destroy! } && execucao.mudancas.find_by(record_type: 'Label')
+      desfazer
+      conversa.update_columns(cached_label_list: '') # rubocop:disable Rails/SkipsModelValidations
+
+      Autonomia::Guide::DevolverEtiquetaJob.perform_now(conta.id, mudanca.id)
+
+      expect(Conversation.find(conversa.id).cached_label_list_array).to eq(['antiga'])
+    end
+
     it 'renomeada volta também nas conversas e nos contatos', :aggregate_failures do
       renomear
       expect(Conversation.find(conversa.id).label_list).to eq(['nova'])

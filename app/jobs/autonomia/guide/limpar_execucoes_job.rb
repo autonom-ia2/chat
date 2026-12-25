@@ -7,8 +7,12 @@
 class Autonomia::Guide::LimparExecucoesJob < ApplicationJob
   queue_as :scheduled_jobs
 
+  # O que a pessoa acabou de desfazer ainda pode ter job na fila lendo o "antes" (`DevolverEtiquetaJob`).
+  ACABOU_DE_DESFAZER = 1.day
+
   def perform
-    ::Autonomia::Guide::Execucao.where(expira_em: ..Time.current).in_batches(of: 500).delete_all
+    vencidas = ::Autonomia::Guide::Execucao.where(expira_em: ..Time.current)
+    vencidas.where(desfeita_em: nil).or(vencidas.where(desfeita_em: ..ACABOU_DE_DESFAZER.ago)).in_batches(of: 500).delete_all
     ::Autonomia::Guide::Tarefa.where(expira_em: ..Time.current).find_each(&:destroy!)
   end
 end

@@ -32,18 +32,20 @@ class Autonomia::Guide::EtiquetaApagada
     return if @etiqueta.nil?
 
     @em_uso.each do |tipo, ids|
-      ids.each_slice(LOTE) { |lote| marcar(tipo, @account.public_send(USAM.fetch(tipo)).where(id: lote).pluck(:id)) }
+      ids.each_slice(LOTE) do |lote|
+        ::Labels::Trava.com(@account) { marcar(tipo, @account.public_send(USAM.fetch(tipo)).where(id: lote).pluck(:id)) }
+      end
     end
   end
 
   private
 
-  # Quem já está com ela (o job ainda não a tirou, ou alguém a pôs de volta) fica como está.
+  # Quem já está com ela (o job ainda não a tirou, ou alguém a pôs de volta) não a ganha de novo. A cópia da conversa é
+  # refeita em todas: a plataforma pode ter caído depois de mudar a cópia e antes de tirar a etiqueta.
   def marcar(tipo, ids)
     faltam = ids - self.class.marcados(tipo, @etiqueta.title).where(taggable_id: ids).pluck(:taggable_id)
     linhas = faltam.map { |id| { tag_id: tag.id, taggable_type: tipo, taggable_id: id, context: 'labels', created_at: Time.current } }
     ::ActsAsTaggableOn::Tagging.insert_all!(linhas) if linhas.any? # rubocop:disable Rails/SkipsModelValidations
-    # De todas: o job que caiu depois de marcar e antes daqui recomeça sem nenhuma faltando.
     ::Autonomia::Guide::CopiaDasEtiquetas.refazer(@account, ids) if tipo == 'Conversation'
   end
 

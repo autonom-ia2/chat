@@ -92,8 +92,11 @@ class Autonomia::Guide::ValoresLegiveis
 
   def escrito(campo, valor)
     texto = Array.wrap(valor).map { |item| valor_legivel(campo, item) }.join(', ')
-    "#{rotulo(campo)}: #{texto}" unless na_frase?(texto)
+    "#{rotulo(campo)}: #{texto}" unless so_texto?(valor) && na_frase?(texto)
   end
+
+  # "Não" e "30" podem estar na frase por outro motivo: sim, não e número aparecem sempre.
+  def so_texto?(valor) = Array.wrap(valor).all?(String)
 
   def registro_com_nome?(campo, valor)
     modelo = modelo_do_registro(campo) if campo.end_with?('_id')
@@ -157,11 +160,7 @@ class Autonomia::Guide::ValoresLegiveis
   def colecao = @acao.split.last.to_s.split('/:id').first.to_s
   def modelo_da_acao = MODELO_DA_ROTA[colecao] || ::Autonomia::Guide::Formatos.para(@acao)&.dig('modelo')
 
-  # `nome` é o da automação do motor novo (#2889).
-  def nome_do_registro(modelo, id)
-    registro = modelo.find_by(id: id, account_id: @account.id)
-    %i[name title nome].filter_map { |atributo| registro.try(atributo).presence }.first if registro
-  end
+  def nome_do_registro(modelo, id) = ::Autonomia::Guide::NomeDoRegistro.new(@account, @account_user).de(modelo, id)
 
   # Nome de campo da API vira etiqueta legível, no idioma de quem está olhando.
   def rotulo(campo) = I18n.t("autonomia.guide.fields.#{rotulo?(campo) ? campo : 'id'}")
