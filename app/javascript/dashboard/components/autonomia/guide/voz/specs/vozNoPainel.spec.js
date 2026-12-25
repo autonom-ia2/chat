@@ -1234,6 +1234,37 @@ describe('a conversa por voz no painel do Guia', () => {
             await flushPromises();
           };
 
+          it('a corrigida chega parada: a voz não manda tocar, e "Quero as duas" conta só no que deu', async () => {
+            await dizerAHora(daFila('Natal', 1, { fila: null, ja_foi: true }));
+            const { id } = store.messages.at(-1);
+            contar.mockClear();
+            store.marcarAcao(id, 'executando');
+            await flushPromises();
+            expect(contar).not.toHaveBeenCalled();
+            store.marcarAcao(id, 'feita', 'Agendada.');
+            await flushPromises();
+            expect(contar.mock.calls.map(([recado]) => recado)).toEqual([
+              'GUIA_VOZ.PARA_A_VOZ.DEPOIS_DO_TOQUE',
+            ]);
+          });
+
+          it('depois da outra só resta a parada: a voz não diz que há mais uma esperando', async () => {
+            const parada = daFila('Natal', 2, { ja_foi: true });
+            await dizerAHora(
+              daFila('Ano novo', 1, {
+                fila: {
+                  posicao: 1,
+                  total: 2,
+                  proximas: [{ ...parada, pedido_id: 'p4' }],
+                },
+              })
+            );
+            await passarAdiante();
+            expect(contar.mock.calls.map(([recado]) => recado)).toEqual([
+              'GUIA_VOZ.PARA_A_VOZ.RECUSOU',
+            ]);
+          });
+
           it('a corrigida vem primeiro, sem a voz dizer que deixou como está, e depois a outra', async () => {
             await dizerAHora(
               daFila('Natal', 1, {

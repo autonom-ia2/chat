@@ -328,6 +328,8 @@ watch(
     chamar.value = false;
     if (!id || id === ultima.value?.id) return;
     ultima.value = proposta.value;
+    // A que chegou parada só aparece aqui depois do toque: já não há o que mandar tocar.
+    if (proposta.value.acaoEstado === 'executando') return;
     if (conserto.value) guardarAPergunta(proposta.value);
     const { fila, descricao } = proposta.value.acao;
     // Com quantas pessoas, a frase da campanha não traz o nome, que vem à parte.
@@ -370,9 +372,13 @@ const oferta = falharam =>
       ? 'GUIA_VOZ.TENTAR_DE_NOVO'
       : 'GUIA_VOZ.AJUDO_A_RESOLVER'
   );
+// #4212 — a que chegou parada, porque a antiga já foi, fica no fim da fila e não pergunta nada.
+const segueOutra = item =>
+  temProxima(item) &&
+  !store.messages.find(({ id, acao }) => id > item.id && acao)?.acao.ja_foi;
 // O que não deu certo antes, na mesma fila. A voz volta a isso só no fim, com todas respondidas.
 const faltouNaFila = item =>
-  temProxima(item)
+  segueOutra(item)
     ? []
     : anterioresDaFila(store.messages, item)
         .filter(({ acaoEstado }) => acaoEstado === 'falhou')
@@ -412,7 +418,7 @@ const contarDesfecho = item => {
     return;
   }
   // Com outra ação já esperando resposta, a voz só conta: duas perguntas juntas confundem.
-  const segue = temProxima(item);
+  const segue = segueOutra(item);
   const faltou = faltouNaFila(item);
   // Pode já ter sido feito: oferecer de novo mandaria a mesma mensagem duas vezes.
   if (item.acaoEstado === 'sem_certeza') {
@@ -472,7 +478,7 @@ const contarRecusa = item => {
   if (item.acaoSubstituida) return;
   const faltou = faltouNaFila(item);
   let recado = 'RECUSOU';
-  if (temProxima(item)) recado = 'RECUSOU_E_SEGUE';
+  if (segueOutra(item)) recado = 'RECUSOU_E_SEGUE';
   else if (faltou.length) recado = 'RECUSOU_E_FALTOU';
   contarComOQueFaltou(
     t(`GUIA_VOZ.PARA_A_VOZ.${recado}`),
