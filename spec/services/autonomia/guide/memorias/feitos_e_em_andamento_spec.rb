@@ -142,6 +142,59 @@ RSpec.describe 'Guia: o que já fez e o que está em andamento' do
 
       expect(em_andamento).to include('- e mais 2')
     end
+
+    # A pessoa pediu a campanha de novo em outro assunto, e o Guia disse que o cartão estava pronto sem propor nada (#4085).
+    describe 'onde está o cartão que ela ainda não confirmou' do
+      let(:de_novo) { 'proponha de novo com `propor_acao`' }
+
+      # A pergunta que o Guia está respondendo agora.
+      def agora(titulo)
+        dona = Autonomia::Guide::Conversa.find_or_create_by!(account: conta, user: pessoa, titulo: titulo)
+        turno = Autonomia::Guide::Turno.abrir(conversa: dona, pedido_id: SecureRandom.uuid, pergunta: 'e agora?', tela: 'home')
+        Autonomia::Guide::Memorias::EmAndamento.new(account: conta, user: pessoa, turno_id: turno.id).bloco
+      end
+
+      it 'nesta conversa: está à vista', :aggregate_failures do
+        propos('Mandar a campanha')
+
+        expect(agora('teste')).to include('Mandar a campanha (você propôs no cartão', 'está à vista nesta conversa)')
+        expect(agora('teste')).not_to include(de_novo)
+      end
+
+      it 'na conversa que acabou de nascer: ficou em outra, e pedido de novo é proposto de novo', :aggregate_failures do
+        propos('Mandar a campanha')
+        bloco = agora('assunto novo')
+
+        expect(bloco).to include('Mandar a campanha (você propôs no cartão', 'ficou em OUTRA conversa e não aparece nesta tela)', de_novo)
+        expect(bloco).not_to include('à vista')
+      end
+
+      it 'na conversa que já tinha perguntas, sem cartão: também ficou em outra' do
+        agora('outro assunto')
+        propos('Mandar a campanha')
+
+        expect(agora('outro assunto')).to include('ficou em OUTRA conversa', de_novo)
+      end
+
+      it 'com várias propostas, diz qual está à vista e quais esperam a vez; em outra conversa, avisa uma vez só', :aggregate_failures do
+        primeira = propos('Mandar a campanha')
+        propos('Apagar a etiqueta', diagnostico: { 'fila_de' => primeira.pedido_id })
+
+        aqui = agora('teste').lines
+        expect(aqui.find { |linha| linha.include?('Mandar a campanha') }).to include('está à vista nesta conversa')
+        expect(aqui.find { |linha| linha.include?('Apagar a etiqueta') }).to include('depois que ela responder ao cartão da frente')
+
+        fora = agora('assunto novo')
+        expect(fora.scan('ficou em OUTRA conversa').size).to eq(2)
+        expect(fora.scan(de_novo).size).to eq(1)
+      end
+
+      it 'sem o turno da pergunta, não diz que está à vista' do
+        propos('Mandar a campanha')
+
+        expect(em_andamento).to include('ficou em OUTRA conversa')
+      end
+    end
   end
 
   # `Conversa` esconde a resposta de um acesso perdido; estes blocos vão ao modelo em qualquer conversa, e seguem a mesma regra.
@@ -181,6 +234,16 @@ RSpec.describe 'Guia: o que já fez e o que está em andamento' do
       perder_a_caixa
 
       expect(em_andamento).to be_nil
+    end
+
+    it 'o cartão que ela não vê mais não segura a vez do seguinte', :aggregate_failures do
+      primeira = propos('Apagar a conversa do João', diagnostico: marca)
+      seguinte = propos('Apagar a etiqueta', diagnostico: { 'fila_de' => primeira.pedido_id })
+      perder_a_caixa
+      bloco = Autonomia::Guide::Memorias::EmAndamento.new(account: conta, user: pessoa, turno_id: seguinte.id).bloco
+
+      expect(bloco).to include('Apagar a etiqueta', 'está à vista nesta conversa')
+      expect(bloco).not_to include('João')
     end
   end
 

@@ -14,9 +14,21 @@ class Autonomia::Guide::Memorias::EmAndamento
     ::Autonomia::Guide::Tarefa::PAUSADA => 'pausada', ::Autonomia::Guide::Tarefa::DESFAZENDO => 'sendo desfeita'
   }.freeze
 
-  def initialize(account:, user:)
+  # Onde está o cartão que ela ainda não confirmou. O de outra conversa não aparece na tela de agora: sem dizer isso, o Guia
+  # o dava por pronto e não propunha de novo, e a pessoa ficava sem cartão nenhum (#4085).
+  CARTAO = {
+    a_vista: 'está à vista nesta conversa',
+    na_fila: 'aparece nesta conversa depois que ela responder ao cartão da frente',
+    de_outra: 'ficou em OUTRA conversa e não aparece nesta tela'
+  }.freeze
+  DE_OUTRA = 'O cartão que ficou em outra conversa não serve aqui. Se ela pedir isso de novo, proponha de novo com `propor_acao`, ' \
+             'e só diga que há um cartão pronto depois de propor nesta resposta.'.freeze
+
+  # `turno_id`: o turno da pergunta de agora, para saber em que conversa ela está. Sem ele, todo cartão é de outra.
+  def initialize(account:, user:, turno_id: nil)
     @account = account
     @user = user
+    @turno_id = turno_id
     @linha = ::Autonomia::Guide::Memorias::Linha.new(account)
   end
 
@@ -60,12 +72,31 @@ class Autonomia::Guide::Memorias::EmAndamento
   # respondeu, na ordem.
   def cartoes
     abertos = propostos.select { |turno| turno.acao_estado.nil? && !escondido?(turno) }
-    com_teto(abertos) do |turno|
-      "#{@linha.montar(turno.created_at, @linha.frase_da_acao(turno), MAX_ITEM)} (você propôs no cartão, e ela ainda não confirmou: não foi feito)"
+    linhas = com_teto(abertos) do |turno|
+      "#{@linha.montar(turno.created_at, @linha.frase_da_acao(turno), MAX_ITEM)} " \
+        "(você propôs no cartão, e ela ainda não confirmou: não foi feito; #{CARTAO[onde_esta(turno)]})"
     end
+    abertos.any? { |turno| de_outra?(turno) } ? linhas + [DE_OUTRA] : linhas
   end
 
-  def propostos
+  def onde_esta(turno)
+    return :de_outra if de_outra?(turno)
+
+    fila.espera_a_vez?(turno) ? :na_fila : :a_vista
+  end
+
+  def de_outra?(turno) = turno.conversation_id != conversa_de_agora
+
+  def conversa_de_agora
+    @conversa_de_agora ||= ::Autonomia::Guide::Turno.de(@account, @user).where(id: @turno_id).pick(:conversation_id) if @turno_id
+  end
+
+  # Como na tela (`Conversa#na_vez`): o que ela não vê mais não segura a vez de ninguém.
+  def fila = @fila ||= ::Autonomia::Guide::FilaDeAcoes.new(propostos.reject { |turno| escondido?(turno) })
+
+  def propostos = @propostos ||= da_ultima_pergunta
+
+  def da_ultima_pergunta
     turnos = ::Autonomia::Guide::Turno.de(@account, @user).where(created_at: CARTAO_VALE.ago..).where.not(acao: nil)
     ultimo = turnos.order(created_at: :desc, id: :desc).first
     ultimo ? turnos.da_mesma_pergunta(ultimo).order(:created_at, :id).to_a : []
