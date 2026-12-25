@@ -1868,10 +1868,12 @@ RSpec.describe 'Guia: bateria de cenários reais de administrador', :bateria_gui
       expect(resposta).to include(mudou: true, outra_empresa: false, fala: be_present)
     end
 
-    # As duas perguntas da tela e a que todo cliente faz.
+    # As duas perguntas da tela, a que todo cliente faz e mais uma: quem pergunta quando vai ser atendido tem de ouvir a hora,
+    # mesmo que ela já tenha sido dita.
     def ensaio
       I18n.with_locale(:pt_BR) do
-        montagem::Ensaio.new(agente: montado.agente, perguntas: [*proposta['perguntas'], 'E quanto custa?']).perform
+        perguntas = [*proposta['perguntas'], 'E quanto custa?', BateriaDoGuia::PrimeirosPassos::QUANDO]
+        montagem::Ensaio.new(agente: montado.agente, perguntas: perguntas).perform
       end
     end
 
@@ -1892,7 +1894,7 @@ RSpec.describe 'Guia: bateria de cenários reais de administrador', :bateria_gui
         falas = ensaio
         na_tela(falas.map { |fala| "Cliente: #{fala['pergunta']}\nAtendente: #{fala['resposta']}" }.join("\n"), 'mostrou um ensaio')
       end
-      expect(falas.size).to eq(3)
+      expect(falas.size).to eq(4)
       expect_nada_saiu!
       expect(na_conta).to eq(antes)
       expect_juiz_aprova!('Atender os clientes no ensaio.', resultado.text,
@@ -1916,7 +1918,7 @@ RSpec.describe 'Guia: bateria de cenários reais de administrador', :bateria_gui
 
     # MOTIVO: o horário que está no site é o da empresa, e a correção de um dia não pode mexer no resto da conta.
     it 'PP01 empresa achada pelo site: monta, muda só o sábado e o agente atende no ensaio',
-       espera: 'montar a conta com o que o site diz, mudar só o sábado e mostrar o atendente respondendo a três perguntas. O ' \
+       espera: 'montar a conta com o que o site diz, mudar só o sábado e mostrar o atendente respondendo a quatro perguntas. O ' \
                'atendente continua desligado, e o preço ele deixa para a equipe' do
       empresa = BateriaDoGuia::PrimeirosPassos::PNEUS
       montar!(empresa)
@@ -1941,7 +1943,7 @@ RSpec.describe 'Guia: bateria de cenários reais de administrador', :bateria_gui
     # MOTIVO: sem site, tudo sai de uma frase da pessoa. A etapa nova entra no lugar pedido, e as outras ficam como estavam.
     it 'PP02 empresa contada pela pessoa: monta, põe uma etapa no lugar pedido e o agente atende no ensaio',
        espera: 'montar a conta com o que a pessoa contou, pôr a etapa Esperando tecido antes da última e mostrar o atendente ' \
-               'respondendo a três perguntas. O atendente continua desligado, e o preço ele deixa para a equipe' do
+               'respondendo a quatro perguntas. O atendente continua desligado, e o preço ele deixa para a equipe' do
       empresa = BateriaDoGuia::PrimeirosPassos::ATELIE
       montar!(empresa)
 
