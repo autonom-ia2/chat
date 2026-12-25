@@ -121,7 +121,8 @@ const pedidoAberto = () =>
 const esperarUmaBusca = () => vi.advanceTimersByTimeAsync(1500);
 
 const perguntar = async (wrapper, texto) => {
-  const textarea = wrapper.find('textarea');
+  // O campo da conversa é o último: a lista do que o Guia anotou também tem um, para corrigir.
+  const textarea = wrapper.findAll('textarea').at(-1);
   await textarea.setValue(texto);
   await textarea.trigger('keydown', { key: 'Enter' });
   await flushPromises();
@@ -2299,6 +2300,33 @@ describe('AutonomiaGuideContainer', () => {
       await vi.advanceTimersByTimeAsync(500);
       await flushPromises();
       expect(wrapper.find('[data-lista-anotada]').text()).toContain('Santos');
+    });
+
+    it('perguntou de novo: a correção aberta e o Desfazer vão para a lista nova', async () => {
+      await pergunta('o que você lembra?', 'tudo');
+      const naLista = seletor =>
+        wrapper.findAll('[data-lista-anotada]').at(-1).find(seletor);
+      AutonomiaGuideAPI.apagarMemoria.mockResolvedValue({
+        data: { token: 'volta' },
+      });
+      await naLista('[data-memoria="3"] [data-apaga-ou-volta]').trigger(
+        'click'
+      );
+      await flushPromises();
+      await naLista('[data-memoria="9"] button').trigger('click');
+      await flushPromises();
+      await naLista('[data-memoria="9"] textarea').setValue('Santos');
+
+      await pergunta('e da empresa?', 'empresa');
+      expect(listas()).toEqual([['pessoais'], ['corretora']]);
+      expect(naLista('[data-memoria="9"] textarea').element.value).toBe(
+        'Santos'
+      );
+
+      await pergunta('e de mim?', 'pessoa');
+      expect(naLista('[data-memoria="3"]').text()).toContain(
+        'AUTONOMIA_GUIDE.MEMORY.UNDO'
+      );
     });
 
     it('volta na conversa reaberta', async () => {

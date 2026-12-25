@@ -5,6 +5,7 @@ import { useAlert } from 'dashboard/composables';
 import AutonomiaGuideAPI from 'dashboard/api/autonomiaGuide';
 import Button from 'dashboard/components-next/button/Button.vue';
 import TextArea from 'dashboard/components-next/textarea/TextArea.vue';
+import { novaListaAnotada } from './listaAnotada';
 import { useAnotacoesEmDia } from './useAnotacoesEmDia';
 
 // #933 — "O que eu sei": o que o Guia lembra da pessoa e da corretora. Dá para
@@ -20,6 +21,8 @@ const props = defineProps({
     default: '',
     validator: valor => ['', 'empresa', 'pessoa', 'tudo'].includes(valor),
   },
+  // A que as respostas da conversa dividem (`novaListaAnotada`).
+  lista: { type: Object, default: null },
 });
 const emit = defineEmits(['perguntar', 'carregou']);
 
@@ -27,14 +30,18 @@ const { t } = useI18n();
 
 const TAMANHO = 200;
 
-const memorias = ref({ pessoais: [], corretora: [] });
-const podeEditarCorretora = ref(false);
-const carregando = ref(true);
-const falhou = ref(false);
-const editando = ref(null);
-const rascunho = ref('');
-const salvando = ref(false);
-const erro = ref('');
+const {
+  memorias,
+  podeEditarCorretora,
+  carregou,
+  carregando,
+  falhou,
+  editando,
+  rascunho,
+  salvando,
+  erro,
+  salvamento,
+} = props.lista || novaListaAnotada();
 const botoes = ref([]);
 const raiz = ref(null);
 
@@ -90,6 +97,7 @@ const comAsApagadas = (secao, novas = []) => {
 
 const aplicar = data => {
   falhou.value = false;
+  carregou.value = true;
   memorias.value = {
     pessoais: comAsApagadas('pessoais', data?.pessoais),
     corretora: comAsApagadas('corretora', data?.corretora),
@@ -211,15 +219,14 @@ const gravar = async (secao, item, texto, calada) => {
   }
 };
 
-let salvamento = null;
 const salvar = (secao, item, calada = false) => {
   const texto = rascunho.value.trim();
-  if (!salvamento && texto) {
-    salvamento = gravar(secao, item, texto, calada).finally(() => {
-      salvamento = null;
+  if (!salvamento.value && texto) {
+    salvamento.value = gravar(secao, item, texto, calada).finally(() => {
+      salvamento.value = null;
     });
   }
-  return salvamento;
+  return salvamento.value;
 };
 
 const linhaDe = (secao, id) =>
@@ -228,7 +235,8 @@ const linhaDe = (secao, id) =>
 // O que ela escreveu na linha aberta. Tocar no lápis de outra não joga fora: salva antes. -> pode sair dela?
 const guardarAAberta = async () => {
   // Não salvou: fica nela, a não ser que ela já tenha tocado em Cancelar.
-  if (salvamento && !(await salvamento)) return editando.value === null;
+  if (salvamento.value && !(await salvamento.value))
+    return editando.value === null;
   const secao = Object.keys(memorias.value).find(nome =>
     linhaDe(nome, editando.value)
   );
@@ -307,7 +315,7 @@ const desfazer = async (secao, item) => {
   terminou(id);
 };
 
-useAnotacoesEmDia({
+const { atualizar } = useAnotacoesEmDia({
   ocupada: computed(
     () =>
       carregando.value ||
@@ -326,7 +334,11 @@ watch(rascunho, () => {
   erro.value = '';
 });
 
-onMounted(carregar);
+onMounted(() => {
+  if (!carregou.value) return carregar();
+  emit('carregou');
+  return atualizar();
+});
 </script>
 
 <template>

@@ -38,6 +38,7 @@ import { useLevarAteLa } from 'dashboard/composables/useLevarAteLa';
 import GuideExecucao from './GuideExecucao.vue';
 import GuideHistorico from './GuideHistorico.vue';
 import GuideMemoria from './GuideMemoria.vue';
+import { novaListaAnotada } from './listaAnotada';
 import GuideAnotei from './GuideAnotei.vue';
 import GuideTarefa from './GuideTarefa.vue';
 import GuideRevisao from './GuideRevisao.vue';
@@ -247,6 +248,10 @@ const listasNasRespostas = computed(() => {
   });
   return listas;
 });
+// Uma por conversa e por conta.
+const listaDaConversa = computed(
+  () => [accountId.value, store.conversaAtual()] && novaListaAnotada()
+);
 // Ela pediu a mudança na conversa ("a cidade é Santos"), ou tocou em "Esquecer": a lista que está à vista acompanha.
 const atualizarListas = () => {
   if (Object.keys(listasNasRespostas.value).length)
@@ -1184,6 +1189,7 @@ const classeDoPainel = computed(() =>
               >
                 <GuideMemoria
                   :mostrar="listasNasRespostas[item.id]"
+                  :lista="listaDaConversa"
                   @perguntar="sendMessage"
                   @carregou="acompanharResposta"
                 />

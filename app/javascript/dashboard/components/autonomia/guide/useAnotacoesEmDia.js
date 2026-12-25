@@ -74,4 +74,6 @@ export function useAnotacoesEmDia({ ocupada, buscar, aplicar }) {
     fechada = true;
     clearTimeout(relogio);
   });
+
+  return { atualizar };
 }
