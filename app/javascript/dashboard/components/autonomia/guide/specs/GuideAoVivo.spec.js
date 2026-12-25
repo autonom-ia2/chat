@@ -85,6 +85,7 @@ describe('GuideAoVivo', () => {
       'Criei a A.',
     ]);
     expect(wrapper.find('[data-feitos]').text()).toContain('READY_MORE');
+    expect(wrapper.find('[data-feitos]').text()).toContain('READY_CAN_CLOSE');
     expect(wrapper.emitted('cresceu')).toBeTruthy();
   });
 

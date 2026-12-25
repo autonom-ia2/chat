@@ -65,9 +65,13 @@ onBeforeUnmount(() => clearTimeout(relogio));
         <span class="i-lucide-sparkles size-4" />
       </span>
       <div
-        class="flex flex-col flex-1 gap-3 min-w-0 rounded-xl border border-n-weak bg-n-solid-1 px-4 py-3 text-base leading-relaxed text-n-slate-11"
+        class="flex flex-col flex-1 gap-3 min-w-0 rounded-xl border border-n-weak bg-n-solid-1 px-4 py-3 text-n-slate-11"
       >
-        <p data-etapa aria-hidden="true" class="flex items-start gap-2 mb-0">
+        <p
+          data-etapa
+          aria-hidden="true"
+          class="flex items-start gap-2 mb-0 text-base leading-relaxed"
+        >
           <span
             class="i-lucide-loader-circle animate-spin motion-reduce:animate-none size-4 mt-[5px] shrink-0 text-n-blue-11"
           />
@@ -76,12 +80,12 @@ onBeforeUnmount(() => clearTimeout(relogio));
         <div
           v-if="feitos.length"
           data-feitos
-          class="flex flex-col gap-1 border-t border-n-weak pt-3"
+          class="flex flex-col gap-2 border-t border-n-weak pt-3"
         >
           <p class="mb-0 text-sm font-medium text-n-slate-12">
             {{ $t('AUTONOMIA_GUIDE.READY_SO_FAR') }}
           </p>
-          <ul class="flex flex-col gap-1 p-0 mb-0 list-none">
+          <ul class="flex flex-col gap-3 p-0 mb-0 list-none">
             <li
               v-for="(feito, indice) in feitos"
               :key="`${indice}-${feito}`"
@@ -96,6 +100,12 @@ onBeforeUnmount(() => clearTimeout(relogio));
           </ul>
           <p v-if="maisFeitos > 0" class="mb-0 text-sm text-n-slate-11 ps-6">
             {{ $t('AUTONOMIA_GUIDE.READY_MORE', { count: maisFeitos }) }}
+          </p>
+          <p
+            v-if="andamento.feitos.total > 1"
+            class="mb-0 text-sm text-n-slate-11"
+          >
+            {{ $t('AUTONOMIA_GUIDE.READY_CAN_CLOSE') }}
           </p>
         </div>
       </div>
